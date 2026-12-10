@@ -1,0 +1,21 @@
+{
+  "name": "ObbyEscalada",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "ObbyCompartido": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Obby": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
+    }
+  }
+}
