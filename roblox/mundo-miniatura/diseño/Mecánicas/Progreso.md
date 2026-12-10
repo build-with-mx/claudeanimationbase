@@ -9,7 +9,7 @@ Parte de [[Mundo Miniatura]]. Combina "la fuerza viene del equipo" con "puntos p
 > **El equipo te hace fuerte, el nivel te hace distinto y la habilidad decide las peleas.**
 
 ## 1. El equipo es lo principal
-- Cada habitación tiene mejores materiales: [[Sala]] (clips, botones) → [[Cocina]] (tenedores, tapas de lata) → … → [[Sótano]] (tornillos, alambre).
+- Cada habitación tiene mejores materiales: [[Sala]] (clips, botones) → [[Baño]] (algodón, jabón) → … → [[Cochera]] (tornillos, alambre) → [[Ático]] (piezas de laboratorio).
 - Las **piezas de jefe** permiten fabricar las armas más fuertes.
 - Ejemplo de escala: espada de clip = **10** de daño; arma con pieza de jefe = **60**.
 

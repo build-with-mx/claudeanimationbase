@@ -30,7 +30,9 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 3. [[Arena]] y [[PvP]].
 
 ## Habitaciones (de menos a más peligrosa)
-[[Sala]] → [[Cocina]] → [[Baño]] → [[Jardín]] → [[Sótano]]
+[[Sala]] → [[Baño]] → [[Cuarto]] → [[Jardín]] → [[Cochera]] → [[Sótano]] → [[Ático]]
+
+También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro, la lluvia) y [[Personajes]] (Don Grillo, el Inventor, coleccionables).
 
 ## Decisiones tomadas
 | # | Tema | Decisión |
@@ -43,10 +45,11 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 | 7 | Personaje e historia | Tu propio avatar de Roblox encogido por un rayo encogedor que explotó; cada jefe guarda una pieza; meta final: reconstruir el rayo. |
 | 8 | Primeros 30 segundos | Despertar bajo el sofá → clip → espada de clip → hormiga y migaja → ver la primera pieza del rayo y construir el primer escondite. Ver [[Primeros 30 segundos]]. |
 | 9 | Progreso | El equipo da la mayor fuerza; el nivel da puntos en 3 ramas (Guerrero, Explorador, Inventor) con tope; protección de novato; en la Arena se iguala el nivel. Ver [[Progreso]]. |
+| 10 | Zonas | Sala → Baño → Cuarto → Jardín → Cochera → Sótano → Ático (zona final, laboratorio del inventor). Cocina quitada. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
-- Jefes y enemigos de cada habitación
+- Revisar jefes y enemigos (propuestos) y sus números (vida, daño)
 - Detalles de [[Equipos]] y [[Arena]]
 - Controles en celular
 - Cómo se gana dinero sin "pagar para ganar"

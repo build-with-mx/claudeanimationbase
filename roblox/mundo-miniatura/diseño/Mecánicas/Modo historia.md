@@ -15,12 +15,16 @@ En la casa vivía un inventor con un **rayo encogedor**. La máquina explotó y 
 ## Meta final
 Reunir todas las piezas y **reconstruir el rayo encogedor** para volver a tu tamaño.
 
-| Habitación | Jefe | Pieza del rayo |
-|-----------|------|----------------|
-| [[Sala]] | por decidir | por decidir |
-| [[Cocina]] | por decidir | por decidir |
-| [[Baño]] | por decidir | por decidir |
-| [[Jardín]] | por decidir | por decidir |
-| [[Sótano]] | por decidir | por decidir |
+| # | Zona | Jefe | Pieza del rayo |
+|--:|------|------|----------------|
+| 1 | [[Sala]] | [[Rey Ácaro]] | Lente |
+| 2 | [[Baño]] | [[Ciempiés del Desagüe]] | Bobina |
+| 3 | [[Cuarto]] | [[Reina Polilla]] | Antena |
+| 4 | [[Jardín]] | [[Mantis Esmeralda]] | Cristal Verde |
+| 5 | [[Cochera]] | [[Madame Cucaracha]] | Batería |
+| 6 | [[Sótano]] | [[Viuda del Sótano]] | Gatillo |
+| 7 | [[Ático]] | [[Rey Rata]] | Núcleo |
+
+Al vencer al [[Rey Rata]] encuentras al **inventor** encogido, atrapado en una jaula: te ayuda a reconstruir el rayo. Ver [[Personajes]].
 
 Cada jefe vencido = una pieza. El mundo es abierto ([[Aventura por habitaciones]]): las misiones recomiendan el orden, no lo obligan.

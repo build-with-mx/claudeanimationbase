@@ -16,7 +16,7 @@ La columna vertebral de [[Mundo Miniatura]].
 Explorar → recoger materiales → fabricar mejores armas → pelear contra insectos → vencer al jefe de la habitación → avanzar en la historia y conseguir sus piezas especiales.
 
 ## Habitaciones (de menos a más peligrosa)
-[[Sala]] → [[Cocina]] → [[Baño]] → [[Jardín]] → [[Sótano]]
+[[Sala]] → [[Baño]] → [[Cuarto]] → [[Jardín]] → [[Cochera]] → [[Sótano]] → [[Ático]]
 
 Cada habitación nueva es una actualización natural del juego.
 
