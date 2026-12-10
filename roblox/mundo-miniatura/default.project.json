@@ -1,0 +1,24 @@
+{
+  "name": "MundoMiniatura",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Compartido": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Juego": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      },
+      "StarterCharacterScripts": {
+        "$path": "src/personaje"
+      }
+    }
+  }
+}

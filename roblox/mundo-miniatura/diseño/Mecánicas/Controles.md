@@ -16,7 +16,7 @@ Parte de [[Mundo Miniatura]]. Se programan con el **Input Action System** de Rob
 | Atacar | Clic izquierdo |
 | Bloquear | Clic derecho (mantener) |
 | Esquivar rodando | Q |
-| Fijar mira | Clic de rueda o Tab |
+| Fijar mira | R o clic de rueda (Tab lo reserva Roblox para la lista de jugadores) |
 | Interactuar | E |
 | Cambiar arma/objeto | 1 2 3 4 o rueda |
 | Mochila y fabricar | I |
