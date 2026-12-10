@@ -14,7 +14,7 @@ Explora una casa enorme habitación por habitación, fabrica armas con objetos c
 
 ## Los tres pilares
 1. [[Aventura por habitaciones]] — la columna vertebral: **mundo abierto** con [[Modo historia]] que guía; cada habitación tiene su peligro y su jefe.
-2. [[Ataques al refugio]] — evento: los insectos atacan tu base bajo el sofá cada cierto tiempo.
+2. [[Campamento]] — base compartida bajo el sofá; los insectos la atacan y todo el servidor la defiende junto.
 3. [[Supervivencia]] — tensión ligera: barra de energía (migajas y gotas de agua). Sin muerte por hambre.
 
 Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tubo, juguete grande) como punto de regreso, descanso y baúl.
@@ -23,6 +23,7 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 - [[Equipos]] para explorar y vencer jefes juntos.
 - [[PvP]] con interruptor 🗡️, zonas de batalla y escondites como zona segura.
 - [[Arena]]: modo pelea aparte para ganar dinero y apariencias más rápido.
+- [[Ranking]] de jugadores (semanal y de siempre) en el campamento.
 
 ## Orden de construcción
 1. Una habitación jugable ([[Sala]]) con su jefe.
@@ -49,9 +50,11 @@ También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro,
 | 11 | Vendedor ambulante | El Caracol Mercader viaja entre zonas y vende objetos sorpresa con probabilidades visibles de salir buenos o malos. Sólo con moneda del juego. Ver [[Vendedor ambulante]]. |
 | 12 | Monedas | 🔘 Botones (se ganan jugando, nunca por Robux) y ✨ Chispas del Rayo (Robux o gratis lento; sólo apariencia). Ver [[Economía]]. |
 | 13 | Niveles | 1 a 40 (~25 h); 1 punto cada nivel par = 20 puntos; después del 40, Estrellas de veterano. Ver [[Progreso]]. |
+| 14 | Equipos | Hasta 4; botín personal; sin fuego amigo; escondites compartidos; +10% experiencia. Base compartida: [[Campamento]]. Ver [[Equipos]]. |
+| 15 | Ranking | Experiencia, cazadores de jefes, récords de velocidad y arena; semanal y de siempre; rangos de arena de Hormiga a Rey de la Casa. Ver [[Ranking]]. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
 - Revisar jefes y enemigos (propuestos) y sus números (vida, daño)
-- Detalles de [[Equipos]] y [[Arena]]
+- Detalles de la [[Arena]]
 - Controles en celular

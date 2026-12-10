@@ -8,7 +8,7 @@ estado: propuesta
 ---
 # Sala
 
-Donde despiertas. Tranquila, para aprender. Aquí está tu refugio bajo el sofá.
+Donde despiertas. Tranquila, para aprender. Aquí está el [[Campamento]] bajo el sofá, la base de todos.
 
 Zona 1 de 8 · niveles recomendados 1-5 · [[Mundo Miniatura]]
 [[Baño]] →
