@@ -16,6 +16,8 @@ Explora una casa enorme habitación por habitación, fabrica armas con objetos c
 2. [[Ataques al refugio]] — evento: los insectos atacan tu base bajo el sofá cada cierto tiempo.
 3. [[Supervivencia]] — tensión ligera: barra de energía (migajas y gotas de agua). Sin muerte por hambre.
 
+Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tubo, juguete grande) como punto de regreso, descanso y baúl.
+
 ## Jugar con otros
 - [[Equipos]] para explorar y vencer jefes juntos.
 - [[PvP]] en el mundo (cómo, por decidir).
@@ -35,6 +37,7 @@ Explora una casa enorme habitación por habitación, fabrica armas con objetos c
 | 1 | Enfoque del juego | Combinar las tres: aventura por habitaciones (base) + ataques al refugio (evento) + supervivencia suave (energía). |
 | 2 | Mundo | Abierto desde el inicio, sin puertas cerradas; limita el peligro de cada habitación. Modo historia guía con misiones. |
 | 3 | Multijugador | Equipos con otros jugadores + PvP + modo [[Arena]] aparte. |
+| 5 | Escondites | El jugador construye hasta 3 escondites por el mapa: reaparición, descanso, baúl y esconderse de insectos. El progreso se guarda solo siempre. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
