@@ -41,10 +41,10 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 | 5 | Escondites | El jugador construye hasta 3 escondites por el mapa: reaparición, descanso, baúl y esconderse de insectos. El progreso se guarda solo siempre. |
 | 6 | PvP | Interruptor (apagar tarda 10 s), zonas de batalla con mejores materiales, escondites = zona segura, al perder se pierde parte de lo que cargas (nunca armas). |
 | 7 | Personaje e historia | Tu propio avatar de Roblox encogido por un rayo encogedor que explotó; cada jefe guarda una pieza; meta final: reconstruir el rayo. |
+| 8 | Primeros 30 segundos | Despertar bajo el sofá → clip → espada de clip → hormiga y migaja → ver la primera pieza del rayo y construir el primer escondite. Ver [[Primeros 30 segundos]]. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
-- Los primeros 30 segundos
 - Progreso: cómo se abren habitaciones y se mejoran armas
 - Jefes y enemigos de cada habitación
 - Detalles de [[Equipos]] y [[Arena]]
