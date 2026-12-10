@@ -12,20 +12,34 @@ generos: [supervivencia, peleas, aventura]
 Explora una casa enorme habitación por habitación, fabrica armas con objetos cotidianos (clips, botones, tapas, hilo), sobrevive a los insectos y derrota al jefe de cada habitación para abrir la siguiente.
 
 ## Los tres pilares
-1. [[Aventura por habitaciones]] — la columna vertebral: cada habitación tiene su meta y su jefe.
+1. [[Aventura por habitaciones]] — la columna vertebral: **mundo abierto** con [[Modo historia]] que guía; cada habitación tiene su peligro y su jefe.
 2. [[Ataques al refugio]] — evento: los insectos atacan tu base bajo el sofá cada cierto tiempo.
 3. [[Supervivencia]] — tensión ligera: barra de energía (migajas y gotas de agua). Sin muerte por hambre.
 
-## Habitaciones (orden tentativo)
+## Jugar con otros
+- [[Equipos]] para explorar y vencer jefes juntos.
+- [[PvP]] en el mundo (cómo, por decidir).
+- [[Arena]]: modo pelea aparte para ganar dinero y apariencias más rápido.
+
+## Orden de construcción
+1. Una habitación jugable ([[Sala]]) con su jefe.
+2. [[Equipos]].
+3. [[Arena]] y [[PvP]].
+
+## Habitaciones (de menos a más peligrosa)
 [[Sala]] → [[Cocina]] → [[Baño]] → [[Jardín]] → [[Sótano]]
 
 ## Decisiones tomadas
 | # | Tema | Decisión |
 |---|------|----------|
 | 1 | Enfoque del juego | Combinar las tres: aventura por habitaciones (base) + ataques al refugio (evento) + supervivencia suave (energía). |
+| 2 | Mundo | Abierto desde el inicio, sin puertas cerradas; limita el peligro de cada habitación. Modo historia guía con misiones. |
+| 3 | Multijugador | Equipos con otros jugadores + PvP + modo [[Arena]] aparte. |
+| 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
-- Los primeros 30 segundos
+- Cómo funciona el [[PvP]] en el mundo abierto
+- Los primeros 30 segundos y quién es el personaje
 - Progreso: cómo se abren habitaciones y se mejoran armas
 - Jefes y enemigos de cada habitación
 - Juego con amigos

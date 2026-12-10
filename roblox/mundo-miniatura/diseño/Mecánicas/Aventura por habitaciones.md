@@ -1,16 +1,24 @@
 ---
 tipo: mecanica
 pilar: 1
-estado: propuesta
+estado: decidido
 ---
-# Aventura por habitaciones
+# Aventura por habitaciones (mundo abierto)
 
 La columna vertebral de [[Mundo Miniatura]].
 
-## El ciclo
-Explorar la habitación → recoger materiales → fabricar mejores armas → pelear contra insectos → vencer al jefe → se abre la siguiente habitación.
+## Mundo abierto
+- Toda la casa se puede explorar desde el inicio: **no hay puertas cerradas**.
+- Lo que limita es el **peligro**: cada habitación tiene un nivel de dificultad. Entrar al [[Sótano]] con equipo débil es posible, pero muy arriesgado.
+- El **modo historia** (misiones) guía en orden recomendado, sin obligar.
 
-## Habitaciones
+## El ciclo
+Explorar → recoger materiales → fabricar mejores armas → pelear contra insectos → vencer al jefe de la habitación → avanzar en la historia y conseguir sus piezas especiales.
+
+## Habitaciones (de menos a más peligrosa)
 [[Sala]] → [[Cocina]] → [[Baño]] → [[Jardín]] → [[Sótano]]
 
 Cada habitación nueva es una actualización natural del juego.
+
+## Relacionado
+[[Modo historia]] · [[Equipos]] · [[PvP]] · [[Arena]]
