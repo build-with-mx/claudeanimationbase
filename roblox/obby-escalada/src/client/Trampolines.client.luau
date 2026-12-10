@@ -8,6 +8,11 @@ local Players = game:GetService("Players")
 local jugador = Players.LocalPlayer
 local ultimoSalto = 0
 
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
 local function configurar(pad: Instance)
 	if not pad:IsA("BasePart") then
 		return
@@ -27,7 +32,7 @@ local function configurar(pad: Instance)
 		end
 		ultimoSalto = os.clock()
 		local v = raiz.AssemblyLinearVelocity
-		raiz.AssemblyLinearVelocity = Vector3.new(v.X, pad:GetAttribute("Fuerza") or 80, v.Z)
+		raiz.AssemblyLinearVelocity = Vector3.new(v.X, numero(pad:GetAttribute("Fuerza"), 80), v.Z)
 	end)
 end
 

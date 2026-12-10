@@ -33,8 +33,10 @@ local function crearParte(padre: Instance, props: { [string]: any }, etiquetas: 
 			(p :: any)[k] = v
 		end
 	end
-	for _, tag in etiquetas or {} do
-		CollectionService:AddTag(p, tag)
+	if etiquetas then
+		for _, tag in etiquetas do
+			CollectionService:AddTag(p, tag)
+		end
 	end
 	if not sinPadre then
 		p.Parent = padre
@@ -310,7 +312,7 @@ function Generador.construir(): Mapa
 		local carpeta = Instance.new("Folder")
 		carpeta.Name = string.format("Etapa%02d_%s", i, etapa.nombre)
 		carpeta.Parent = raiz
-		local ctx = { carpeta = carpeta, color = colorEtapa(i) }
+		local ctx: Ctx = { carpeta = carpeta, color = colorEtapa(i) }
 
 		for _, tramo in etapa.tramos do
 			local construir = Tramos[tramo.tipo]

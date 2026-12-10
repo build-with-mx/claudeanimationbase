@@ -14,6 +14,11 @@ local TweenService = game:GetService("TweenService")
 
 local Mecanismos = {}
 
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
 -- Si `parte` pertenece a un personaje vivo, devuelve su modelo y su Humanoid.
 function Mecanismos.personajeDesdeParte(parte: BasePart): (Model?, Humanoid?)
 	local modelo = parte:FindFirstAncestorOfClass("Model")
@@ -69,7 +74,7 @@ local function desaparece(parte: BasePart)
 		fundido.Completed:Wait()
 		parte.CanCollide = false
 		parte.Transparency = 1
-		task.wait(parte:GetAttribute("TiempoFuera") or 2.5)
+		task.wait(numero(parte:GetAttribute("TiempoFuera"), 2.5))
 		parte.CanCollide = true
 		parte.Transparency = transparenciaOriginal
 		ocupada = false
@@ -83,8 +88,8 @@ local function movil(parte: BasePart)
 		return
 	end
 	servidorEsDueno(parte)
-	local amplitud = parte:GetAttribute("Amplitud") or 5
-	local periodo = parte:GetAttribute("Periodo") or 3
+	local amplitud = numero(parte:GetAttribute("Amplitud"), 5)
+	local periodo = numero(parte:GetAttribute("Periodo"), 3)
 	-- Recorre la distancia en el 75% del periodo y espera el resto en la orilla.
 	riel.Speed = (2 * amplitud) / (periodo * 0.75)
 	local destino = -amplitud

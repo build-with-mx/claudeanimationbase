@@ -22,7 +22,26 @@ Config.HuecoAntesDeCheckpoint = 4 -- salto final de cada etapa hacia su checkpoi
 	  Giratorio   { barras, velocidad }              barras mortales que giran
 	  Trampolin   { cantidad, subida, fuerza }       te lanzan hacia arriba
 ]]
-Config.Etapas = {
+-- Un tramo tiene `tipo` y los campos que use ese tipo (los demás quedan vacíos).
+export type Tramo = {
+	tipo: string,
+	cantidad: number?,
+	hueco: number?,
+	tamano: number?,
+	ancho: number?,
+	subida: number?,
+	zigzag: boolean?,
+	largo: number?,
+	franjas: number?,
+	altura: number?,
+	periodo: number?,
+	barras: number?,
+	velocidad: number?,
+	fuerza: number?,
+}
+export type Etapa = { nombre: string, tramos: { Tramo } }
+
+local etapas: { Etapa } = {
 	{
 		nombre = "Calentamiento",
 		tramos = {
@@ -88,6 +107,7 @@ Config.Etapas = {
 		},
 	},
 }
+Config.Etapas = etapas
 
 return Config
 ]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000C"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000006"><Properties><string name="Name">Obby</string><ProtectedString name="Source"><![CDATA[-- Script principal del servidor (ServerScriptService > Obby).
@@ -138,8 +158,10 @@ local function crearParte(padre: Instance, props: { [string]: any }, etiquetas: 
 			(p :: any)[k] = v
 		end
 	end
-	for _, tag in etiquetas or {} do
-		CollectionService:AddTag(p, tag)
+	if etiquetas then
+		for _, tag in etiquetas do
+			CollectionService:AddTag(p, tag)
+		end
 	end
 	if not sinPadre then
 		p.Parent = padre
@@ -415,7 +437,7 @@ function Generador.construir(): Mapa
 		local carpeta = Instance.new("Folder")
 		carpeta.Name = string.format("Etapa%02d_%s", i, etapa.nombre)
 		carpeta.Parent = raiz
-		local ctx = { carpeta = carpeta, color = colorEtapa(i) }
+		local ctx: Ctx = { carpeta = carpeta, color = colorEtapa(i) }
 
 		for _, tramo in etapa.tramos do
 			local construir = Tramos[tramo.tipo]
@@ -474,6 +496,11 @@ local TweenService = game:GetService("TweenService")
 
 local Mecanismos = {}
 
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
 -- Si `parte` pertenece a un personaje vivo, devuelve su modelo y su Humanoid.
 function Mecanismos.personajeDesdeParte(parte: BasePart): (Model?, Humanoid?)
 	local modelo = parte:FindFirstAncestorOfClass("Model")
@@ -529,7 +556,7 @@ local function desaparece(parte: BasePart)
 		fundido.Completed:Wait()
 		parte.CanCollide = false
 		parte.Transparency = 1
-		task.wait(parte:GetAttribute("TiempoFuera") or 2.5)
+		task.wait(numero(parte:GetAttribute("TiempoFuera"), 2.5))
 		parte.CanCollide = true
 		parte.Transparency = transparenciaOriginal
 		ocupada = false
@@ -543,8 +570,8 @@ local function movil(parte: BasePart)
 		return
 	end
 	servidorEsDueno(parte)
-	local amplitud = parte:GetAttribute("Amplitud") or 5
-	local periodo = parte:GetAttribute("Periodo") or 3
+	local amplitud = numero(parte:GetAttribute("Amplitud"), 5)
+	local periodo = numero(parte:GetAttribute("Periodo"), 3)
 	-- Recorre la distancia en el 75% del periodo y espera el resto en la orilla.
 	riel.Speed = (2 * amplitud) / (periodo * 0.75)
 	local destino = -amplitud
@@ -572,8 +599,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("ObbyCompartido"):WaitForChild("Config"))
 local Mecanismos = require(script.Parent:WaitForChild("Mecanismos"))
+local GeneradorMapa = require(script.Parent:WaitForChild("GeneradorMapa"))
 
 local Progreso = {}
+
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
 
 local almacen: DataStore? = nil
 if Config.GuardarProgreso then
@@ -609,7 +642,9 @@ local function guardar(jugador: Player)
 	if not almacen or not stats then
 		return
 	end
-	local datos = { etapa = stats.Etapa.Value, victorias = stats.Victorias.Value }
+	local etapa = stats:FindFirstChild("Etapa") :: IntValue
+	local victorias = stats:FindFirstChild("Victorias") :: IntValue
+	local datos = { etapa = etapa.Value, victorias = victorias.Value }
 	local ok, err = pcall(function()
 		almacen:SetAsync(clave(jugador), datos)
 	end)
@@ -624,7 +659,7 @@ local function empezarCarrera(jugador: Player)
 	jugador:SetAttribute("TiempoFinal", nil)
 end
 
-function Progreso.iniciar(mapa)
+function Progreso.iniciar(mapa: GeneradorMapa.Mapa)
 	Players.RespawnTime = Config.TiempoReaparicion
 
 	local eventos = Instance.new("Folder")
@@ -702,9 +737,10 @@ function Progreso.iniciar(mapa)
 			return
 		end
 		jugador:SetAttribute("Ganado", true)
-		jugador:SetAttribute("TiempoFinal", workspace:GetServerTimeNow() - (jugador:GetAttribute("Inicio") or 0))
-		jugador.leaderstats.Victorias.Value += 1
-		local confeti = mapa.meta:FindFirstChild("Confeti")
+		jugador:SetAttribute("TiempoFinal", workspace:GetServerTimeNow() - numero(jugador:GetAttribute("Inicio"), 0))
+		local victorias = (jugador :: any).leaderstats.Victorias :: IntValue
+		victorias.Value += 1
+		local confeti = mapa.meta:FindFirstChildOfClass("ParticleEmitter")
 		if confeti then
 			confeti:Emit(120)
 		end
@@ -722,7 +758,7 @@ function Progreso.iniciar(mapa)
 		if etapa then
 			etapa.Value = 1
 			empezarCarrera(jugador)
-			jugador:LoadCharacter()
+			jugador:LoadCharacterAsync()
 		end
 	end)
 
@@ -770,6 +806,11 @@ local victorias = stats:WaitForChild("Victorias") :: IntValue
 local TOTAL = #Config.Etapas
 
 local FUENTE = Enum.Font.FredokaOne
+
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
 
 local function crear(clase: string, props: { [string]: any }, padre: Instance?): any
 	local inst = Instance.new(clase)
@@ -846,10 +887,10 @@ actualizarEtapa()
 
 RunService.RenderStepped:Connect(function()
 	local final = jugador:GetAttribute("TiempoFinal")
-	if final then
+	if type(final) == "number" then
 		textoTiempo.Text = "⏱ " .. formatoTiempo(final)
 	else
-		local inicio = jugador:GetAttribute("Inicio") or workspace:GetServerTimeNow()
+		local inicio = numero(jugador:GetAttribute("Inicio"), workspace:GetServerTimeNow())
 		textoTiempo.Text = "⏱ " .. formatoTiempo(workspace:GetServerTimeNow() - inicio)
 	end
 end)
@@ -936,7 +977,7 @@ local function actualizarVictoria()
 	if gano then
 		resultado.Text = string.format(
 			"Tiempo: %s\nVictorias: %d",
-			formatoTiempo(jugador:GetAttribute("TiempoFinal") or 0),
+			formatoTiempo(numero(jugador:GetAttribute("TiempoFinal"), 0)),
 			victorias.Value
 		)
 	end
@@ -959,6 +1000,11 @@ local Players = game:GetService("Players")
 local jugador = Players.LocalPlayer
 local ultimoSalto = 0
 
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
 local function configurar(pad: Instance)
 	if not pad:IsA("BasePart") then
 		return
@@ -978,7 +1024,7 @@ local function configurar(pad: Instance)
 		end
 		ultimoSalto = os.clock()
 		local v = raiz.AssemblyLinearVelocity
-		raiz.AssemblyLinearVelocity = Vector3.new(v.X, pad:GetAttribute("Fuerza") or 80, v.Z)
+		raiz.AssemblyLinearVelocity = Vector3.new(v.X, numero(pad:GetAttribute("Fuerza"), 80), v.Z)
 	end)
 end
 

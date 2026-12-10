@@ -22,7 +22,26 @@ Config.HuecoAntesDeCheckpoint = 4 -- salto final de cada etapa hacia su checkpoi
 	  Giratorio   { barras, velocidad }              barras mortales que giran
 	  Trampolin   { cantidad, subida, fuerza }       te lanzan hacia arriba
 ]]
-Config.Etapas = {
+-- Un tramo tiene `tipo` y los campos que use ese tipo (los demás quedan vacíos).
+export type Tramo = {
+	tipo: string,
+	cantidad: number?,
+	hueco: number?,
+	tamano: number?,
+	ancho: number?,
+	subida: number?,
+	zigzag: boolean?,
+	largo: number?,
+	franjas: number?,
+	altura: number?,
+	periodo: number?,
+	barras: number?,
+	velocidad: number?,
+	fuerza: number?,
+}
+export type Etapa = { nombre: string, tramos: { Tramo } }
+
+local etapas: { Etapa } = {
 	{
 		nombre = "Calentamiento",
 		tramos = {
@@ -88,5 +107,6 @@ Config.Etapas = {
 		},
 	},
 }
+Config.Etapas = etapas
 
 return Config

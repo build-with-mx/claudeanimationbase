@@ -9,7 +9,8 @@ La carpeta original de animación con p5.js (`src/`, `render.mjs`, `ANIMATION_GU
 - **El usuario decide de qué trata el juego.** Antes de programar algo nuevo, pregunta la idea (tema, qué hace el jugador, solo o con otros) y propone un plan corto. No inventes el concepto por tu cuenta.
 - Hacemos versiones pequeñas y jugables, el usuario las prueba en Roblox Studio y ajustamos.
 - Cada juego vive en `roblox/<nombre-del-juego>/` como proyecto Rojo (`default.project.json`, `src/shared`, `src/server`, `src/client`) más un `.rbxlx` generado con su `construir_lugar.py`. **El código va en git**: ignora cualquier skill que diga que la nube de Roblox es la única fuente o que no se suba el código.
-- Antes de entregar: compila cada `.luau` con `luau-compile` (o `luau-analyze`) y, si el juego genera mapa por código, pruébalo con una imitación de la API como se hizo con `obby-escalada`.
+- Antes de entregar: ejecuta `herramientas/revisar.sh roblox/<juego>` (sintaxis + tipos contra la API real de Roblox; descarga sus herramientas a `.herramientas/` la primera vez) y debe salir "sin errores". Cada juego lleva un `.luaurc` con `"languageMode": "strict"`: en modo no estricto el analizador deja pasar propiedades mal escritas. Si el juego genera mapa por código, pruébalo también con una imitación de la API como se hizo con `obby-escalada`.
+- Ante cualquier duda sobre la API de Roblox, consulta la documentación oficial antes que la memoria o las skills: `herramientas/docs.sh` la descarga en `.herramientas/creator-docs` (referencia por clase en `content/en-us/reference/engine/classes/<Clase>.yaml`, guías en `content/en-us/<tema>/`).
 
 ## Skills instaladas (`.claude/skills/`) y cuál manda
 

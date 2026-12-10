@@ -16,6 +16,11 @@ local TOTAL = #Config.Etapas
 
 local FUENTE = Enum.Font.FredokaOne
 
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
 local function crear(clase: string, props: { [string]: any }, padre: Instance?): any
 	local inst = Instance.new(clase)
 	for k, v in props do
@@ -91,10 +96,10 @@ actualizarEtapa()
 
 RunService.RenderStepped:Connect(function()
 	local final = jugador:GetAttribute("TiempoFinal")
-	if final then
+	if type(final) == "number" then
 		textoTiempo.Text = "⏱ " .. formatoTiempo(final)
 	else
-		local inicio = jugador:GetAttribute("Inicio") or workspace:GetServerTimeNow()
+		local inicio = numero(jugador:GetAttribute("Inicio"), workspace:GetServerTimeNow())
 		textoTiempo.Text = "⏱ " .. formatoTiempo(workspace:GetServerTimeNow() - inicio)
 	end
 end)
@@ -181,7 +186,7 @@ local function actualizarVictoria()
 	if gano then
 		resultado.Text = string.format(
 			"Tiempo: %s\nVictorias: %d",
-			formatoTiempo(jugador:GetAttribute("TiempoFinal") or 0),
+			formatoTiempo(numero(jugador:GetAttribute("TiempoFinal"), 0)),
 			victorias.Value
 		)
 	end

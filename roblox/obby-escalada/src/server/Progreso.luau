@@ -7,8 +7,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("ObbyCompartido"):WaitForChild("Config"))
 local Mecanismos = require(script.Parent:WaitForChild("Mecanismos"))
+local GeneradorMapa = require(script.Parent:WaitForChild("GeneradorMapa"))
 
 local Progreso = {}
+
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
 
 local almacen: DataStore? = nil
 if Config.GuardarProgreso then
@@ -44,7 +50,9 @@ local function guardar(jugador: Player)
 	if not almacen or not stats then
 		return
 	end
-	local datos = { etapa = stats.Etapa.Value, victorias = stats.Victorias.Value }
+	local etapa = stats:FindFirstChild("Etapa") :: IntValue
+	local victorias = stats:FindFirstChild("Victorias") :: IntValue
+	local datos = { etapa = etapa.Value, victorias = victorias.Value }
 	local ok, err = pcall(function()
 		almacen:SetAsync(clave(jugador), datos)
 	end)
@@ -59,7 +67,7 @@ local function empezarCarrera(jugador: Player)
 	jugador:SetAttribute("TiempoFinal", nil)
 end
 
-function Progreso.iniciar(mapa)
+function Progreso.iniciar(mapa: GeneradorMapa.Mapa)
 	Players.RespawnTime = Config.TiempoReaparicion
 
 	local eventos = Instance.new("Folder")
@@ -137,9 +145,10 @@ function Progreso.iniciar(mapa)
 			return
 		end
 		jugador:SetAttribute("Ganado", true)
-		jugador:SetAttribute("TiempoFinal", workspace:GetServerTimeNow() - (jugador:GetAttribute("Inicio") or 0))
-		jugador.leaderstats.Victorias.Value += 1
-		local confeti = mapa.meta:FindFirstChild("Confeti")
+		jugador:SetAttribute("TiempoFinal", workspace:GetServerTimeNow() - numero(jugador:GetAttribute("Inicio"), 0))
+		local victorias = (jugador :: any).leaderstats.Victorias :: IntValue
+		victorias.Value += 1
+		local confeti = mapa.meta:FindFirstChildOfClass("ParticleEmitter")
 		if confeti then
 			confeti:Emit(120)
 		end
@@ -157,7 +166,7 @@ function Progreso.iniciar(mapa)
 		if etapa then
 			etapa.Value = 1
 			empezarCarrera(jugador)
-			jugador:LoadCharacter()
+			jugador:LoadCharacterAsync()
 		end
 	end)
 
