@@ -20,7 +20,7 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 
 ## Jugar con otros
 - [[Equipos]] para explorar y vencer jefes juntos.
-- [[PvP]] en el mundo (cómo, por decidir).
+- [[PvP]] con interruptor 🗡️, zonas de batalla y escondites como zona segura.
 - [[Arena]]: modo pelea aparte para ganar dinero y apariencias más rápido.
 
 ## Orden de construcción
@@ -38,10 +38,10 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 | 2 | Mundo | Abierto desde el inicio, sin puertas cerradas; limita el peligro de cada habitación. Modo historia guía con misiones. |
 | 3 | Multijugador | Equipos con otros jugadores + PvP + modo [[Arena]] aparte. |
 | 5 | Escondites | El jugador construye hasta 3 escondites por el mapa: reaparición, descanso, baúl y esconderse de insectos. El progreso se guarda solo siempre. |
+| 6 | PvP | Interruptor (apagar tarda 10 s), zonas de batalla con mejores materiales, escondites = zona segura, al perder se pierde parte de lo que cargas (nunca armas). |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
-- Cómo funciona el [[PvP]] en el mundo abierto
 - Los primeros 30 segundos y quién es el personaje
 - Progreso: cómo se abren habitaciones y se mejoran armas
 - Jefes y enemigos de cada habitación
