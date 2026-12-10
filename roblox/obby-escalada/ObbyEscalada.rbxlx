@@ -1,0 +1,1035 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4"><Item class="Workspace" referent="RBX0000000A"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="ReplicatedStorage" referent="RBX0000000B"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000002"><Properties><string name="Name">ObbyCompartido</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Configuración del juego. Cambia números aquí y el mapa se reconstruye solo
+-- la próxima vez que le des Play en Roblox Studio.
+
+local Config = {}
+
+Config.NombreJuego = "Obby Escalada"
+Config.AlturaInicial = 40 -- altura (en studs) del primer checkpoint
+Config.TiempoReaparicion = 1.5 -- segundos para reaparecer tras caer
+Config.GuardarProgreso = true -- guarda etapa y victorias (requiere publicar el juego)
+Config.NombreDataStore = "ObbyEscalada_v1"
+Config.HuecoAntesDeCheckpoint = 4 -- salto final de cada etapa hacia su checkpoint
+
+--[[
+	Cada etapa es una lista de "tramos" que se construyen uno detrás de otro.
+	Tipos de tramo disponibles (ver GeneradorMapa):
+
+	  Saltos      { cantidad, hueco, tamano, ancho?, subida?, zigzag? }
+	  Lava        { largo, franjas }                 pasarela con franjas mortales
+	  Escalera    { altura }                         escalera de mano (truss) para trepar
+	  Desaparece  { cantidad, hueco, tamano }        baldosas que se desvanecen al pisarlas
+	  Movil       { cantidad, hueco, periodo }       plataformas que van y vienen
+	  Giratorio   { barras, velocidad }              barras mortales que giran
+	  Trampolin   { cantidad, subida, fuerza }       te lanzan hacia arriba
+]]
+-- Un tramo tiene `tipo` y los campos que use ese tipo (los demás quedan vacíos).
+export type Tramo = {
+	tipo: string,
+	cantidad: number?,
+	hueco: number?,
+	tamano: number?,
+	ancho: number?,
+	subida: number?,
+	zigzag: boolean?,
+	largo: number?,
+	franjas: number?,
+	altura: number?,
+	periodo: number?,
+	barras: number?,
+	velocidad: number?,
+	fuerza: number?,
+}
+export type Etapa = { nombre: string, tramos: { Tramo } }
+
+local etapas: { Etapa } = {
+	{
+		nombre = "Calentamiento",
+		tramos = {
+			{ tipo = "Saltos", cantidad = 5, hueco = 4, tamano = 6, subida = 1 },
+		},
+	},
+	{
+		nombre = "Suelo de lava",
+		tramos = {
+			{ tipo = "Lava", largo = 44, franjas = 5 },
+		},
+	},
+	{
+		nombre = "A trepar",
+		tramos = {
+			{ tipo = "Escalera", altura = 20 },
+			{ tipo = "Saltos", cantidad = 3, hueco = 5, tamano = 5 },
+		},
+	},
+	{
+		nombre = "Baldosas traicioneras",
+		tramos = {
+			{ tipo = "Desaparece", cantidad = 7, hueco = 3, tamano = 5 },
+		},
+	},
+	{
+		nombre = "Plataformas móviles",
+		tramos = {
+			{ tipo = "Movil", cantidad = 2, hueco = 20, periodo = 3 },
+		},
+	},
+	{
+		nombre = "El molino",
+		tramos = {
+			{ tipo = "Giratorio", barras = 1, velocidad = 1.6 },
+		},
+	},
+	{
+		nombre = "Vigas finas",
+		tramos = {
+			{ tipo = "Saltos", cantidad = 6, hueco = 3, tamano = 3, ancho = 2, subida = 0.5, zigzag = true },
+		},
+	},
+	{
+		nombre = "Trampolines",
+		tramos = {
+			{ tipo = "Trampolin", cantidad = 2, subida = 14, fuerza = 85 },
+		},
+	},
+	{
+		nombre = "Todo junto",
+		tramos = {
+			{ tipo = "Movil", cantidad = 1, hueco = 22, periodo = 2.5 },
+			{ tipo = "Lava", largo = 32, franjas = 4 },
+			{ tipo = "Desaparece", cantidad = 4, hueco = 3, tamano = 4 },
+		},
+	},
+	{
+		nombre = "La última prueba",
+		tramos = {
+			{ tipo = "Giratorio", barras = 2, velocidad = 2.4 },
+			{ tipo = "Saltos", cantidad = 3, hueco = 5, tamano = 3, subida = 2 },
+		},
+	},
+}
+Config.Etapas = etapas
+
+return Config
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000C"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000006"><Properties><string name="Name">Obby</string><ProtectedString name="Source"><![CDATA[-- Script principal del servidor (ServerScriptService > Obby).
+-- Orden: primero los mecanismos (para que escuchen las etiquetas),
+-- luego se construye el mapa y al final se maneja a los jugadores.
+
+local Mecanismos = require(script:WaitForChild("Mecanismos"))
+local GeneradorMapa = require(script:WaitForChild("GeneradorMapa"))
+local Progreso = require(script:WaitForChild("Progreso"))
+
+Mecanismos.iniciar()
+local mapa = GeneradorMapa.construir()
+Progreso.iniciar(mapa)
+
+print(string.format("[Obby] Mapa listo: %d etapas.", mapa.total))
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">GeneradorMapa</string><ProtectedString name="Source"><![CDATA[-- Construye todo el obby con código a partir de Config.Etapas.
+-- El recorrido avanza hacia +X y va subiendo. Debajo hay un mar de lava.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("ObbyCompartido"):WaitForChild("Config"))
+
+local Generador = {}
+
+-- Paleta: cada etapa recibe un color del arcoíris.
+local function colorEtapa(i: number): Color3
+	return Color3.fromHSV(((i - 1) / #Config.Etapas) * 0.85, 0.55, 0.95)
+end
+
+local ROJO_MORTAL = Color3.fromRGB(255, 60, 40)
+
+-- Crea una parte anclada. `etiquetas` son tags de CollectionService que
+-- activan comportamientos (ver Mecanismos). Si `sinPadre` es true, no la
+-- coloca en el mundo todavía (útil para montarle constraints antes).
+local function crearParte(padre: Instance, props: { [string]: any }, etiquetas: { string }?, sinPadre: boolean?): BasePart
+	local clase = props.ClassName or "Part"
+	local p = Instance.new(clase) :: BasePart
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	if props.Size then
+		p.Size = props.Size
+	end
+	for k, v in props do
+		if k ~= "ClassName" and k ~= "Size" then
+			(p :: any)[k] = v
+		end
+	end
+	if etiquetas then
+		for _, tag in etiquetas do
+			CollectionService:AddTag(p, tag)
+		end
+	end
+	if not sinPadre then
+		p.Parent = padre
+	end
+	return p
+end
+
+-- Plataforma rectangular cuya cara superior está a la altura `arriba`
+-- y que va de x = `izq` a x = `der`.
+local function plataforma(padre: Instance, izq: number, der: number, arriba: number, z: number, ancho: number, color: Color3, etiquetas: { string }?): BasePart
+	return crearParte(padre, {
+		Name = "Plataforma",
+		Size = Vector3.new(der - izq, 1, ancho),
+		CFrame = CFrame.new((izq + der) / 2, arriba - 0.5, z),
+		Color = color,
+	}, etiquetas)
+end
+
+-- Cada tramo recibe `p`: el borde derecho del suelo firme anterior
+-- (a la altura de su cara superior) y devuelve el nuevo borde derecho.
+type Ctx = { carpeta: Instance, color: Color3 }
+local Tramos: { [string]: (t: any, p: Vector3, ctx: Ctx) -> Vector3 } = {}
+
+function Tramos.Saltos(t, p, ctx)
+	local x, y = p.X, p.Y
+	for i = 1, t.cantidad do
+		local izq = x + t.hueco
+		local der = izq + t.tamano
+		y += t.subida or 0
+		local z = 0
+		if t.zigzag then
+			z = if i % 2 == 0 then 2.5 else -2.5
+		end
+		plataforma(ctx.carpeta, izq, der, y, z, t.ancho or t.tamano, ctx.color)
+		x = der
+	end
+	return Vector3.new(x, y, 0)
+end
+
+function Tramos.Lava(t, p, ctx)
+	plataforma(ctx.carpeta, p.X, p.X + t.largo, p.Y, 0, 6, ctx.color)
+	for i = 1, t.franjas do
+		local cx = p.X + t.largo * i / (t.franjas + 1)
+		crearParte(ctx.carpeta, {
+			Name = "FranjaLava",
+			Size = Vector3.new(2.5, 1, 6.2),
+			CFrame = CFrame.new(cx, p.Y + 0.5, 0),
+			Color = ROJO_MORTAL,
+			Material = Enum.Material.Neon,
+		}, { "Mortal" })
+	end
+	return p + Vector3.new(t.largo, 0, 0)
+end
+
+function Tramos.Escalera(t, p, ctx)
+	local altura = math.max(2, math.floor(t.altura / 2) * 2) -- múltiplo de 2
+	crearParte(ctx.carpeta, {
+		ClassName = "TrussPart",
+		Name = "Escalera",
+		Size = Vector3.new(2, altura, 2),
+		CFrame = CFrame.new(p.X + 1, p.Y + altura / 2, 0),
+		Color = Color3.fromRGB(90, 90, 100),
+		Material = Enum.Material.Metal,
+	})
+	plataforma(ctx.carpeta, p.X + 2, p.X + 10, p.Y + altura, 0, 8, ctx.color)
+	return Vector3.new(p.X + 10, p.Y + altura, 0)
+end
+
+function Tramos.Desaparece(t, p, ctx)
+	local x = p.X
+	local claro = ctx.color:Lerp(Color3.new(1, 1, 1), 0.5)
+	for _ = 1, t.cantidad do
+		local izq = x + t.hueco
+		local der = izq + t.tamano
+		local baldosa = plataforma(ctx.carpeta, izq, der, p.Y, 0, t.tamano, claro, { "Desaparece" })
+		baldosa.Name = "Baldosa"
+		baldosa.Material = Enum.Material.Glass
+		baldosa.Transparency = 0.15
+		x = der
+	end
+	return Vector3.new(x, p.Y, 0)
+end
+
+function Tramos.Movil(t, p, ctx)
+	local x = p.X
+	local TAM = 6
+	for _ = 1, t.cantidad do
+		local centro = Vector3.new(x + t.hueco / 2, p.Y - 0.5, 0)
+		local amplitud = t.hueco / 2 - TAM / 2 - 0.5
+
+		-- Ancla invisible en medio del hueco: la plataforma se desliza respecto a ella.
+		local ancla = crearParte(ctx.carpeta, {
+			Name = "AnclaMovil",
+			Size = Vector3.new(1, 1, 1),
+			CFrame = CFrame.new(centro),
+			Transparency = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CanQuery = false,
+		})
+		local a0 = Instance.new("Attachment")
+		a0.Parent = ancla
+
+		-- La plataforma NO está anclada: la mueve la física, así arrastra al jugador.
+		local movil = crearParte(ctx.carpeta, {
+			Name = "PlataformaMovil",
+			Size = Vector3.new(TAM, 1, TAM),
+			CFrame = CFrame.new(centro),
+			Color = ctx.color:Lerp(Color3.new(0, 0, 0), 0.25),
+			Material = Enum.Material.DiamondPlate,
+			Anchored = false,
+		}, { "Movil" }, true)
+		movil:SetAttribute("Amplitud", amplitud)
+		movil:SetAttribute("Periodo", t.periodo)
+		local a1 = Instance.new("Attachment")
+		a1.Parent = movil
+
+		local riel = Instance.new("PrismaticConstraint")
+		riel.Attachment0 = a0
+		riel.Attachment1 = a1
+		riel.ActuatorType = Enum.ActuatorType.Servo
+		riel.ServoMaxForce = math.huge
+		riel.Speed = 8
+		riel.LimitsEnabled = true
+		riel.LowerLimit = -amplitud
+		riel.UpperLimit = amplitud
+		riel.Parent = movil
+		movil.Parent = ctx.carpeta
+
+		-- Repisa fija al otro lado del hueco.
+		plataforma(ctx.carpeta, x + t.hueco, x + t.hueco + 6, p.Y, 0, 6, ctx.color)
+		x += t.hueco + 6
+	end
+	return Vector3.new(x, p.Y, 0)
+end
+
+function Tramos.Giratorio(t, p, ctx)
+	local SEPARACION = 17 -- cada barra barre un círculo de radio 7.5
+	local largo = SEPARACION * t.barras + 1
+	plataforma(ctx.carpeta, p.X, p.X + largo, p.Y, 0, 16, ctx.color)
+	for i = 1, t.barras do
+		local cx = p.X + SEPARACION * (i - 0.5) + 0.5
+		local centro = CFrame.new(cx, p.Y + 1.5, 0)
+		local eje = CFrame.Angles(0, 0, math.pi / 2) -- el eje X del attachment apunta hacia arriba
+
+		local poste = crearParte(ctx.carpeta, {
+			Name = "Poste",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(3, 1.5, 1.5),
+			CFrame = centro * eje,
+			Color = Color3.fromRGB(60, 60, 70),
+			Material = Enum.Material.Metal,
+		})
+		local a0 = Instance.new("Attachment")
+		a0.Parent = poste -- el cilindro ya está girado: su eje X apunta arriba
+
+		local barra = crearParte(ctx.carpeta, {
+			Name = "BarraGiratoria",
+			Size = Vector3.new(15, 1, 1),
+			CFrame = centro,
+			Color = ROJO_MORTAL,
+			Material = Enum.Material.Neon,
+			Anchored = false,
+			CanCollide = false,
+		}, { "Mortal", "Giratorio" }, true)
+		local a1 = Instance.new("Attachment")
+		a1.CFrame = eje
+		a1.Parent = barra
+
+		local motor = Instance.new("HingeConstraint")
+		motor.Attachment0 = a0
+		motor.Attachment1 = a1
+		motor.ActuatorType = Enum.ActuatorType.Motor
+		motor.AngularVelocity = t.velocidad * (if i % 2 == 0 then -1 else 1)
+		motor.MotorMaxTorque = math.huge
+		motor.MotorMaxAcceleration = math.huge
+		motor.Parent = barra
+		barra.Parent = ctx.carpeta
+	end
+	return p + Vector3.new(largo, 0, 0)
+end
+
+function Tramos.Trampolin(t, p, ctx)
+	local x, y = p.X, p.Y
+	for _ = 1, t.cantidad do
+		local pad = plataforma(ctx.carpeta, x, x + 4, y, 0, 6, Color3.fromRGB(80, 255, 120), { "Trampolin" })
+		pad.Name = "Trampolin"
+		pad.Material = Enum.Material.Neon
+		pad:SetAttribute("Fuerza", t.fuerza)
+		y += t.subida
+		plataforma(ctx.carpeta, x + 8, x + 18, y, 0, 8, ctx.color)
+		x += 18
+	end
+	return Vector3.new(x, y, 0)
+end
+
+-- Checkpoint: cuadrado de 10x10 con su número pintado encima.
+local function crearCheckpoint(padre: Instance, numero: number, izq: number, arriba: number, esMeta: boolean): BasePart
+	local props = {
+		Name = if esMeta then "Meta" else "Checkpoint" .. numero,
+		Size = Vector3.new(10, 1, 10),
+		CFrame = CFrame.new(izq + 5, arriba - 0.5, 0),
+		Color = if esMeta then Color3.fromRGB(255, 205, 50) else Color3.fromRGB(245, 245, 245),
+		Material = if esMeta then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+	}
+	if numero == 1 then
+		props.ClassName = "SpawnLocation"
+	end
+	local cp = crearParte(padre, props, { if esMeta then "Meta" else "Checkpoint" })
+	cp:SetAttribute("Etapa", numero)
+	if cp:IsA("SpawnLocation") then
+		cp.Neutral = true
+		cp.Duration = 0
+		cp.AllowTeamChangeOnTouch = false
+	end
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	local texto = Instance.new("TextLabel")
+	texto.Size = UDim2.fromScale(1, 1)
+	texto.BackgroundTransparency = 1
+	texto.Text = if esMeta then "META" else tostring(numero)
+	texto.TextScaled = true
+	texto.Font = Enum.Font.FredokaOne
+	texto.TextColor3 = Color3.fromRGB(40, 40, 50)
+	texto.Rotation = 90 -- legible mirando hacia +X
+	texto.Parent = gui
+	gui.Parent = cp
+
+	if esMeta then
+		local confeti = Instance.new("ParticleEmitter")
+		confeti.Name = "Confeti"
+		confeti.Enabled = false
+		confeti.Rate = 0
+		confeti.Lifetime = NumberRange.new(2, 3)
+		confeti.Speed = NumberRange.new(25, 40)
+		confeti.SpreadAngle = Vector2.new(35, 35)
+		confeti.Acceleration = Vector3.new(0, -30, 0)
+		confeti.Rotation = NumberRange.new(0, 360)
+		confeti.RotSpeed = NumberRange.new(-200, 200)
+		confeti.Size = NumberSequence.new(0.5)
+		confeti.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 220, 60)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(80, 200, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 90, 255)),
+		})
+		confeti.Parent = cp
+	end
+	return cp
+end
+
+export type Mapa = { checkpoints: { BasePart }, meta: BasePart, total: number }
+
+function Generador.construir(): Mapa
+	local viejo = workspace:FindFirstChild("Obby")
+	if viejo then
+		viejo:Destroy()
+	end
+	local raiz = Instance.new("Folder")
+	raiz.Name = "Obby"
+	raiz.Parent = workspace
+
+	local checkpoints = {}
+	local y0 = Config.AlturaInicial
+	checkpoints[1] = crearCheckpoint(raiz, 1, -5, y0, false)
+	local p = Vector3.new(5, y0, 0)
+	local meta: BasePart
+
+	for i, etapa in Config.Etapas do
+		local carpeta = Instance.new("Folder")
+		carpeta.Name = string.format("Etapa%02d_%s", i, etapa.nombre)
+		carpeta.Parent = raiz
+		local ctx: Ctx = { carpeta = carpeta, color = colorEtapa(i) }
+
+		for _, tramo in etapa.tramos do
+			local construir = Tramos[tramo.tipo]
+			if not construir then
+				error(string.format("Etapa %d: tipo de tramo desconocido '%s'", i, tostring(tramo.tipo)))
+			end
+			p = construir(tramo, p, ctx)
+		end
+
+		local izq = p.X + Config.HuecoAntesDeCheckpoint
+		local arriba = p.Y + 1
+		local esMeta = i == #Config.Etapas
+		local cp = crearCheckpoint(raiz, i + 1, izq, arriba, esMeta)
+		if esMeta then
+			meta = cp
+		else
+			checkpoints[i + 1] = cp
+		end
+		p = Vector3.new(izq + 10, arriba, 0)
+	end
+
+	-- Mar de lava bajo todo el recorrido (partido en trozos: una parte mide 2048 como máximo).
+	local inicio, fin = -80, p.X + 80
+	local nivelLava = y0 - 30
+	local TROZO = 1024
+	local x = inicio
+	while x < fin do
+		local largo = math.min(TROZO, fin - x)
+		crearParte(raiz, {
+			Name = "MarDeLava",
+			Size = Vector3.new(largo, 2, 400),
+			CFrame = CFrame.new(x + largo / 2, nivelLava, 0),
+			Color = Color3.fromRGB(255, 90, 20),
+			Material = Enum.Material.Neon,
+		}, { "Mortal" })
+		x += largo
+	end
+
+	return { checkpoints = checkpoints, meta = meta, total = #Config.Etapas }
+end
+
+return Generador
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000004"><Properties><string name="Name">Mecanismos</string><ProtectedString name="Source"><![CDATA[-- Comportamientos activados por etiquetas (tags de CollectionService).
+-- Funcionan con las partes que crea el generador y también con cualquier
+-- parte que tú etiquetes a mano en Studio (pestaña "Tags" en Propiedades):
+--
+--   Mortal      mata al tocarla
+--   Desaparece  se desvanece al pisarla y vuelve a los pocos segundos
+--   Movil       plataforma con PrismaticConstraint que va y viene
+--   Giratorio   barra con HingeConstraint (aquí solo se fija su dueño de red)
+--
+-- "Trampolin" se maneja en el cliente (scripts de StarterPlayerScripts).
+
+local CollectionService = game:GetService("CollectionService")
+local TweenService = game:GetService("TweenService")
+
+local Mecanismos = {}
+
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
+-- Si `parte` pertenece a un personaje vivo, devuelve su modelo y su Humanoid.
+function Mecanismos.personajeDesdeParte(parte: BasePart): (Model?, Humanoid?)
+	local modelo = parte:FindFirstAncestorOfClass("Model")
+	if not modelo then
+		return nil, nil
+	end
+	local humanoide = modelo:FindFirstChildOfClass("Humanoid")
+	if not humanoide or humanoide.Health <= 0 then
+		return nil, nil
+	end
+	return modelo, humanoide
+end
+
+local function alEtiquetar(tag: string, fn: (BasePart) -> ())
+	local function intentar(inst: Instance)
+		if inst:IsA("BasePart") then
+			task.spawn(fn, inst)
+		end
+	end
+	for _, inst in CollectionService:GetTagged(tag) do
+		intentar(inst)
+	end
+	CollectionService:GetInstanceAddedSignal(tag):Connect(intentar)
+end
+
+-- El servidor controla la física de lo que se mueve: así nadie hace trampa
+-- y todos los jugadores lo ven igual.
+local function servidorEsDueno(parte: BasePart)
+	pcall(function()
+		parte:SetNetworkOwner(nil)
+	end)
+end
+
+local function mortal(parte: BasePart)
+	parte.Touched:Connect(function(golpe)
+		local _, humanoide = Mecanismos.personajeDesdeParte(golpe)
+		if humanoide then
+			humanoide.Health = 0
+		end
+	end)
+end
+
+local function desaparece(parte: BasePart)
+	local ocupada = false
+	local transparenciaOriginal = parte.Transparency
+	parte.Touched:Connect(function(golpe)
+		if ocupada or not Mecanismos.personajeDesdeParte(golpe) then
+			return
+		end
+		ocupada = true
+		local fundido = TweenService:Create(parte, TweenInfo.new(0.6), { Transparency = 0.85 })
+		fundido:Play()
+		fundido.Completed:Wait()
+		parte.CanCollide = false
+		parte.Transparency = 1
+		task.wait(numero(parte:GetAttribute("TiempoFuera"), 2.5))
+		parte.CanCollide = true
+		parte.Transparency = transparenciaOriginal
+		ocupada = false
+	end)
+end
+
+local function movil(parte: BasePart)
+	local riel = parte:FindFirstChildWhichIsA("PrismaticConstraint")
+	if not riel then
+		warn("Movil sin PrismaticConstraint:", parte:GetFullName())
+		return
+	end
+	servidorEsDueno(parte)
+	local amplitud = numero(parte:GetAttribute("Amplitud"), 5)
+	local periodo = numero(parte:GetAttribute("Periodo"), 3)
+	-- Recorre la distancia en el 75% del periodo y espera el resto en la orilla.
+	riel.Speed = (2 * amplitud) / (periodo * 0.75)
+	local destino = -amplitud
+	while parte.Parent do
+		riel.TargetPosition = destino
+		task.wait(periodo)
+		destino = -destino
+	end
+end
+
+function Mecanismos.iniciar()
+	alEtiquetar("Mortal", mortal)
+	alEtiquetar("Desaparece", desaparece)
+	alEtiquetar("Movil", movil)
+	alEtiquetar("Giratorio", servidorEsDueno)
+end
+
+return Mecanismos
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">Progreso</string><ProtectedString name="Source"><![CDATA[-- Progreso de cada jugador: etapa actual, victorias, tiempo de carrera,
+-- checkpoints, reaparición y guardado en DataStore.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("ObbyCompartido"):WaitForChild("Config"))
+local Mecanismos = require(script.Parent:WaitForChild("Mecanismos"))
+local GeneradorMapa = require(script.Parent:WaitForChild("GeneradorMapa"))
+
+local Progreso = {}
+
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
+local almacen: DataStore? = nil
+if Config.GuardarProgreso then
+	local ok, resultado = pcall(function()
+		return DataStoreService:GetDataStore(Config.NombreDataStore)
+	end)
+	if ok then
+		almacen = resultado
+	else
+		warn("No se pudo abrir el DataStore (¿juego sin publicar o sin acceso a API?):", resultado)
+	end
+end
+
+local function clave(jugador: Player): string
+	return "jugador_" .. jugador.UserId
+end
+
+local function cargar(jugador: Player): { etapa: number, victorias: number }?
+	if not almacen then
+		return nil
+	end
+	local ok, datos = pcall(function()
+		return almacen:GetAsync(clave(jugador))
+	end)
+	if ok and type(datos) == "table" then
+		return datos
+	end
+	return nil
+end
+
+local function guardar(jugador: Player)
+	local stats = jugador:FindFirstChild("leaderstats")
+	if not almacen or not stats then
+		return
+	end
+	local etapa = stats:FindFirstChild("Etapa") :: IntValue
+	local victorias = stats:FindFirstChild("Victorias") :: IntValue
+	local datos = { etapa = etapa.Value, victorias = victorias.Value }
+	local ok, err = pcall(function()
+		almacen:SetAsync(clave(jugador), datos)
+	end)
+	if not ok then
+		warn("No se pudo guardar a", jugador.Name, err)
+	end
+end
+
+local function empezarCarrera(jugador: Player)
+	jugador:SetAttribute("Inicio", workspace:GetServerTimeNow())
+	jugador:SetAttribute("Ganado", false)
+	jugador:SetAttribute("TiempoFinal", nil)
+end
+
+function Progreso.iniciar(mapa: GeneradorMapa.Mapa)
+	Players.RespawnTime = Config.TiempoReaparicion
+
+	local eventos = Instance.new("Folder")
+	eventos.Name = "ObbyEventos"
+	local nuevaEtapa = Instance.new("RemoteEvent")
+	nuevaEtapa.Name = "NuevaEtapa" -- servidor -> cliente: llegaste a un checkpoint nuevo
+	nuevaEtapa.Parent = eventos
+	local reiniciar = Instance.new("RemoteEvent")
+	reiniciar.Name = "Reiniciar" -- cliente -> servidor: volver a empezar desde la etapa 1
+	reiniciar.Parent = eventos
+	eventos.Parent = ReplicatedStorage
+
+	local function etapaDe(jugador: Player): IntValue?
+		local stats = jugador:FindFirstChild("leaderstats")
+		return stats and stats:FindFirstChild("Etapa") :: IntValue?
+	end
+
+	local function llevarAlCheckpoint(jugador: Player, personaje: Model)
+		local raiz = personaje:WaitForChild("HumanoidRootPart", 10)
+		local etapa = etapaDe(jugador)
+		if not raiz or not etapa then
+			return
+		end
+		task.wait() -- deja que Roblox termine de colocar al personaje
+		local cp = mapa.checkpoints[etapa.Value] or mapa.checkpoints[1]
+		personaje:PivotTo(cp.CFrame * CFrame.new(0, 4, 0))
+	end
+
+	local function alEntrar(jugador: Player)
+		local stats = Instance.new("Folder")
+		stats.Name = "leaderstats" -- este nombre hace que salga en la tabla de jugadores
+		local etapa = Instance.new("IntValue")
+		etapa.Name = "Etapa"
+		etapa.Value = 1
+		etapa.Parent = stats
+		local victorias = Instance.new("IntValue")
+		victorias.Name = "Victorias"
+		victorias.Parent = stats
+		stats.Parent = jugador
+		empezarCarrera(jugador)
+
+		jugador.CharacterAdded:Connect(function(personaje)
+			llevarAlCheckpoint(jugador, personaje)
+		end)
+
+		local datos = cargar(jugador)
+		if datos and jugador.Parent then
+			etapa.Value = math.clamp(tonumber(datos.etapa) or 1, 1, mapa.total)
+			victorias.Value = tonumber(datos.victorias) or 0
+		end
+		-- Si el personaje apareció antes de que conectáramos CharacterAdded
+		-- (o antes de cargar los datos), lo llevamos a su checkpoint ahora.
+		if jugador.Character then
+			llevarAlCheckpoint(jugador, jugador.Character)
+		end
+	end
+
+	for numero, cp in mapa.checkpoints do
+		cp.Touched:Connect(function(golpe)
+			local personaje = Mecanismos.personajeDesdeParte(golpe)
+			local jugador = personaje and Players:GetPlayerFromCharacter(personaje)
+			local etapa = jugador and etapaDe(jugador)
+			if etapa and numero > etapa.Value then
+				etapa.Value = numero
+				nuevaEtapa:FireClient(jugador, numero)
+			end
+		end)
+	end
+
+	mapa.meta.Touched:Connect(function(golpe)
+		local personaje = Mecanismos.personajeDesdeParte(golpe)
+		local jugador = personaje and Players:GetPlayerFromCharacter(personaje)
+		local etapa = jugador and etapaDe(jugador)
+		if not etapa or etapa.Value < mapa.total or jugador:GetAttribute("Ganado") then
+			return
+		end
+		jugador:SetAttribute("Ganado", true)
+		jugador:SetAttribute("TiempoFinal", workspace:GetServerTimeNow() - numero(jugador:GetAttribute("Inicio"), 0))
+		local victorias = (jugador :: any).leaderstats.Victorias :: IntValue
+		victorias.Value += 1
+		local confeti = mapa.meta:FindFirstChildOfClass("ParticleEmitter")
+		if confeti then
+			confeti:Emit(120)
+		end
+		guardar(jugador)
+	end)
+
+	local ultimoReinicio: { [Player]: number } = {}
+	reiniciar.OnServerEvent:Connect(function(jugador)
+		local ahora = os.clock()
+		if ahora - (ultimoReinicio[jugador] or 0) < 2 then
+			return -- evita que alguien lo spamee
+		end
+		ultimoReinicio[jugador] = ahora
+		local etapa = etapaDe(jugador)
+		if etapa then
+			etapa.Value = 1
+			empezarCarrera(jugador)
+			jugador:LoadCharacterAsync()
+		end
+	end)
+
+	Players.PlayerAdded:Connect(alEntrar)
+	for _, jugador in Players:GetPlayers() do
+		task.spawn(alEntrar, jugador)
+	end
+
+	Players.PlayerRemoving:Connect(function(jugador)
+		ultimoReinicio[jugador] = nil
+		guardar(jugador)
+	end)
+
+	game:BindToClose(function()
+		local pendientes = 0
+		for _, jugador in Players:GetPlayers() do
+			pendientes += 1
+			task.spawn(function()
+				guardar(jugador)
+				pendientes -= 1
+			end)
+		end
+		local limite = os.clock() + 20
+		while pendientes > 0 and os.clock() < limite do
+			task.wait(0.1)
+		end
+	end)
+end
+
+return Progreso
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX0000000D"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000009"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000007"><Properties><string name="Name">HUD</string><ProtectedString name="Source"><![CDATA[-- Interfaz del jugador: etapa actual, cronómetro, aviso de checkpoint
+-- y pantalla de victoria con botón para jugar de nuevo.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage:WaitForChild("ObbyCompartido"):WaitForChild("Config"))
+local eventos = ReplicatedStorage:WaitForChild("ObbyEventos")
+local jugador = Players.LocalPlayer
+local stats = jugador:WaitForChild("leaderstats")
+local etapa = stats:WaitForChild("Etapa") :: IntValue
+local victorias = stats:WaitForChild("Victorias") :: IntValue
+local TOTAL = #Config.Etapas
+
+local FUENTE = Enum.Font.FredokaOne
+
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
+local function crear(clase: string, props: { [string]: any }, padre: Instance?): any
+	local inst = Instance.new(clase)
+	for k, v in props do
+		(inst :: any)[k] = v
+	end
+	inst.Parent = padre
+	return inst
+end
+
+local function redondear(padre: Instance, radio: number)
+	crear("UICorner", { CornerRadius = UDim.new(0, radio) }, padre)
+end
+
+local function formatoTiempo(segundos: number): string
+	segundos = math.max(0, segundos)
+	return string.format("%02d:%04.1f", segundos // 60, segundos % 60)
+end
+
+local gui = crear("ScreenGui", { Name = "ObbyHUD", ResetOnSpawn = false }, jugador:WaitForChild("PlayerGui"))
+
+-- Escala automática: la interfaz está diseñada para una pantalla de ~1000x560;
+-- en celulares y tablets se encoge para caber sin tapar el joystick ni el botón de saltar.
+local escala = crear("UIScale", {}, gui)
+local function ajustarEscala()
+	local camara = workspace.CurrentCamera
+	if not camara then
+		return
+	end
+	local vista = camara.ViewportSize
+	escala.Scale = math.clamp(math.min(vista.X / 1000, vista.Y / 560), 0.55, 1)
+end
+ajustarEscala()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(ajustarEscala)
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarEscala)
+end
+
+-- Panel superior -------------------------------------------------------------
+local panel = crear("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 10),
+	Size = UDim2.fromOffset(340, 70),
+	BackgroundColor3 = Color3.fromRGB(20, 22, 30),
+	BackgroundTransparency = 0.3,
+}, gui)
+redondear(panel, 14)
+
+local textoEtapa = crear("TextLabel", {
+	Position = UDim2.fromOffset(0, 6),
+	Size = UDim2.new(1, 0, 0, 30),
+	BackgroundTransparency = 1,
+	Font = FUENTE,
+	TextSize = 24,
+	TextColor3 = Color3.new(1, 1, 1),
+}, panel)
+
+local textoTiempo = crear("TextLabel", {
+	Position = UDim2.fromOffset(0, 38),
+	Size = UDim2.new(1, 0, 0, 24),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Code,
+	TextSize = 20,
+	TextColor3 = Color3.fromRGB(255, 220, 90),
+}, panel)
+
+local function actualizarEtapa()
+	local info = Config.Etapas[etapa.Value]
+	local nombre = if info then info.nombre else ""
+	textoEtapa.Text = string.format("Etapa %d/%d · %s", etapa.Value, TOTAL, nombre)
+end
+etapa.Changed:Connect(actualizarEtapa)
+actualizarEtapa()
+
+RunService.RenderStepped:Connect(function()
+	local final = jugador:GetAttribute("TiempoFinal")
+	if type(final) == "number" then
+		textoTiempo.Text = "⏱ " .. formatoTiempo(final)
+	else
+		local inicio = numero(jugador:GetAttribute("Inicio"), workspace:GetServerTimeNow())
+		textoTiempo.Text = "⏱ " .. formatoTiempo(workspace:GetServerTimeNow() - inicio)
+	end
+end)
+
+-- Aviso al llegar a un checkpoint --------------------------------------------
+local aviso = crear("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.3),
+	Size = UDim2.fromOffset(600, 60),
+	BackgroundTransparency = 1,
+	Font = FUENTE,
+	TextSize = 44,
+	TextColor3 = Color3.fromRGB(120, 255, 160),
+	TextStrokeTransparency = 0.4,
+	TextTransparency = 1,
+	TextStrokeColor3 = Color3.new(0, 0, 0),
+}, gui)
+
+local avisoTween: Tween? = nil
+eventos:WaitForChild("NuevaEtapa").OnClientEvent:Connect(function(numero: number)
+	local info = Config.Etapas[numero]
+	aviso.Text = string.format("¡Checkpoint! Etapa %d: %s", numero, if info then info.nombre else "")
+	aviso.TextTransparency = 0
+	aviso.TextStrokeTransparency = 0.4
+	aviso.Size = UDim2.fromOffset(700, 70)
+	if avisoTween then
+		avisoTween:Cancel()
+	end
+	local t = TweenService:Create(aviso, TweenInfo.new(1.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+		Size = UDim2.fromOffset(600, 60),
+	})
+	avisoTween = t
+	t:Play()
+end)
+
+-- Pantalla de victoria -------------------------------------------------------
+local victoria = crear("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(380, 230),
+	BackgroundColor3 = Color3.fromRGB(25, 25, 40),
+	BackgroundTransparency = 0.1,
+	Visible = false,
+}, gui)
+redondear(victoria, 18)
+crear("UIStroke", { Color = Color3.fromRGB(255, 205, 50), Thickness = 3 }, victoria)
+
+crear("TextLabel", {
+	Position = UDim2.fromOffset(0, 18),
+	Size = UDim2.new(1, 0, 0, 44),
+	BackgroundTransparency = 1,
+	Font = FUENTE,
+	TextSize = 38,
+	TextColor3 = Color3.fromRGB(255, 205, 50),
+	Text = "¡Llegaste a la cima!",
+}, victoria)
+
+local resultado = crear("TextLabel", {
+	Position = UDim2.fromOffset(0, 72),
+	Size = UDim2.new(1, 0, 0, 60),
+	BackgroundTransparency = 1,
+	Font = FUENTE,
+	TextSize = 22,
+	TextColor3 = Color3.new(1, 1, 1),
+}, victoria)
+
+local boton = crear("TextButton", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 150),
+	Size = UDim2.fromOffset(220, 52),
+	BackgroundColor3 = Color3.fromRGB(80, 200, 120),
+	Font = FUENTE,
+	TextSize = 26,
+	TextColor3 = Color3.new(1, 1, 1),
+	Text = "Jugar de nuevo",
+}, victoria)
+redondear(boton, 12)
+
+local function actualizarVictoria()
+	local gano = jugador:GetAttribute("Ganado") == true
+	victoria.Visible = gano
+	if gano then
+		resultado.Text = string.format(
+			"Tiempo: %s\nVictorias: %d",
+			formatoTiempo(numero(jugador:GetAttribute("TiempoFinal"), 0)),
+			victorias.Value
+		)
+	end
+end
+jugador:GetAttributeChangedSignal("Ganado"):Connect(actualizarVictoria)
+victorias.Changed:Connect(actualizarVictoria)
+actualizarVictoria()
+
+boton.Activated:Connect(function()
+	victoria.Visible = false
+	eventos:WaitForChild("Reiniciar"):FireServer()
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000008"><Properties><string name="Name">Trampolines</string><ProtectedString name="Source"><![CDATA[-- Trampolines: cualquier parte con la etiqueta "Trampolin" lanza al jugador
+-- hacia arriba. Se hace en el cliente porque cada jugador controla la
+-- física de su propio personaje. La fuerza se lee del atributo "Fuerza".
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+
+local jugador = Players.LocalPlayer
+local ultimoSalto = 0
+
+-- Lee un atributo numérico; si falta o no es número, usa `defecto`.
+local function numero(valor: any, defecto: number): number
+	return if type(valor) == "number" then valor else defecto
+end
+
+local function configurar(pad: Instance)
+	if not pad:IsA("BasePart") then
+		return
+	end
+	pad.Touched:Connect(function(golpe)
+		local personaje = jugador.Character
+		if not personaje or not golpe:IsDescendantOf(personaje) then
+			return
+		end
+		local raiz = personaje:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local humanoide = personaje:FindFirstChildOfClass("Humanoid")
+		if not raiz or not humanoide or humanoide.Health <= 0 then
+			return
+		end
+		if os.clock() - ultimoSalto < 0.4 then
+			return
+		end
+		ultimoSalto = os.clock()
+		local v = raiz.AssemblyLinearVelocity
+		raiz.AssemblyLinearVelocity = Vector3.new(v.X, numero(pad:GetAttribute("Fuerza"), 80), v.Z)
+	end)
+end
+
+for _, pad in CollectionService:GetTagged("Trampolin") do
+	configurar(pad)
+end
+CollectionService:GetInstanceAddedSignal("Trampolin"):Connect(configurar)
+]]></ProtectedString></Properties></Item></Item></Item></roblox>

@@ -1,2 +1,7 @@
 node_modules
 out/
+.herramientas/
+sourcemap.json
+*.rbxl.lock
+*.rbxlx.lock
+__pycache__/

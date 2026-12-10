@@ -1,0 +1,3 @@
+-- Este script vacío reemplaza al "Health" por defecto de Roblox, que regenera vida sola.
+-- En Mundo Miniatura la vida se regenera desde el servidor sólo si tienes energía
+-- (ver server/Jugadores.luau).
