@@ -9,7 +9,7 @@ generos: [supervivencia, peleas, aventura]
 > Eres del tamaño de un juguete dentro de una casa gigante.
 
 ## La idea en una frase
-Explora una casa enorme habitación por habitación, fabrica armas con objetos cotidianos (clips, botones, tapas, hilo), sobrevive a los insectos y derrota al jefe de cada habitación para abrir la siguiente.
+Explora una casa enorme habitación por habitación, fabrica armas con objetos cotidianos (clips, botones, tapas, hilo), sobrevive a los insectos, derrota al jefe de cada habitación y pelea solo, en equipo o contra otros jugadores.
 
 ## Los tres pilares
 1. [[Aventura por habitaciones]] — la columna vertebral: **mundo abierto** con [[Modo historia]] que guía; cada habitación tiene su peligro y su jefe.
@@ -42,6 +42,6 @@ Explora una casa enorme habitación por habitación, fabrica armas con objetos c
 - Los primeros 30 segundos y quién es el personaje
 - Progreso: cómo se abren habitaciones y se mejoran armas
 - Jefes y enemigos de cada habitación
-- Juego con amigos
+- Detalles de [[Equipos]] y [[Arena]]
 - Controles en celular
 - Cómo se gana dinero sin "pagar para ganar"
