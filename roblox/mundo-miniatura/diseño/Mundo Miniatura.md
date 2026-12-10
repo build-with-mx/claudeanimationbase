@@ -47,10 +47,11 @@ También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro,
 | 9 | Progreso | El equipo da la mayor fuerza; el nivel da puntos en 3 ramas (Guerrero, Explorador, Inventor) con tope; protección de novato; en la Arena se iguala el nivel. Ver [[Progreso]]. |
 | 10 | Zonas | Sala → Baño → Cuarto → Cocina → Jardín → Cochera → Sótano → Ático (zona final, laboratorio del inventor). 8 jefes, 8 piezas del rayo. |
 | 11 | Vendedor ambulante | El Caracol Mercader viaja entre zonas y vende objetos sorpresa con probabilidades visibles de salir buenos o malos. Sólo con moneda del juego. Ver [[Vendedor ambulante]]. |
+| 12 | Monedas | 🔘 Botones (se ganan jugando, nunca por Robux) y ✨ Chispas del Rayo (Robux o gratis lento; sólo apariencia). Ver [[Economía]]. |
+| 13 | Niveles | 1 a 40 (~25 h); 1 punto cada nivel par = 20 puntos; después del 40, Estrellas de veterano. Ver [[Progreso]]. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
 - Revisar jefes y enemigos (propuestos) y sus números (vida, daño)
 - Detalles de [[Equipos]] y [[Arena]]
 - Controles en celular
-- Cómo se gana dinero sin "pagar para ganar"
