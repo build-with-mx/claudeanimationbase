@@ -6,7 +6,8 @@ generos: [supervivencia, peleas, aventura]
 ---
 # Mundo Miniatura
 
-> Eres del tamaño de un juguete dentro de una casa gigante.
+> Un rayo encogedor explotó y ahora eres del tamaño de una hormiga dentro de una casa gigante.
+> Meta final: reunir las piezas del rayo, custodiadas por jefes, y volver a tu tamaño. Ver [[Modo historia]].
 
 ## La idea en una frase
 Explora una casa enorme habitación por habitación, fabrica armas con objetos cotidianos (clips, botones, tapas, hilo), sobrevive a los insectos, derrota al jefe de cada habitación y pelea solo, en equipo o contra otros jugadores.
@@ -39,10 +40,11 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 | 3 | Multijugador | Equipos con otros jugadores + PvP + modo [[Arena]] aparte. |
 | 5 | Escondites | El jugador construye hasta 3 escondites por el mapa: reaparición, descanso, baúl y esconderse de insectos. El progreso se guarda solo siempre. |
 | 6 | PvP | Interruptor (apagar tarda 10 s), zonas de batalla con mejores materiales, escondites = zona segura, al perder se pierde parte de lo que cargas (nunca armas). |
+| 7 | Personaje e historia | Tu propio avatar de Roblox encogido por un rayo encogedor que explotó; cada jefe guarda una pieza; meta final: reconstruir el rayo. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
-- Los primeros 30 segundos y quién es el personaje
+- Los primeros 30 segundos
 - Progreso: cómo se abren habitaciones y se mejoran armas
 - Jefes y enemigos de cada habitación
 - Detalles de [[Equipos]] y [[Arena]]
