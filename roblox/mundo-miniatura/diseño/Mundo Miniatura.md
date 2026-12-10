@@ -26,7 +26,7 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 - [[Ranking]] de jugadores (semanal y de siempre) en el campamento.
 
 ## Orden de construcción
-1. Una habitación jugable ([[Sala]]) con su jefe.
+1. [[Primer pedazo jugable]]: la [[Sala]] con su jefe.
 2. [[Equipos]].
 3. [[Arena]] y [[PvP]].
 
@@ -52,9 +52,9 @@ También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro,
 | 13 | Niveles | 1 a 40 (~25 h); 1 punto cada nivel par = 20 puntos; después del 40, Estrellas de veterano. Ver [[Progreso]]. |
 | 14 | Equipos | Hasta 4; botín personal; sin fuego amigo; escondites compartidos; +10% experiencia. Base compartida: [[Campamento]]. Ver [[Equipos]]. |
 | 15 | Ranking | Experiencia, cazadores de jefes, récords de velocidad y arena; semanal y de siempre; rangos de arena de Hormiga a Rey de la Casa. Ver [[Ranking]]. |
+| 16 | Controles | Input Action System: PC (WASD, clic atacar/bloquear, Q esquivar, E interactuar…) y celular (joystick + 4 botones al pulgar, botón contextual, mira automática suave). Ver [[Controles]]. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir
 - Revisar jefes y enemigos (propuestos) y sus números (vida, daño)
 - Detalles de la [[Arena]]
-- Controles en celular
