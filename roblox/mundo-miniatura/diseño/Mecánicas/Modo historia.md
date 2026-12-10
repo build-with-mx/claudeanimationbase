@@ -20,10 +20,11 @@ Reunir todas las piezas y **reconstruir el rayo encogedor** para volver a tu tam
 | 1 | [[Sala]] | [[Rey Ácaro]] | Lente |
 | 2 | [[Baño]] | [[Ciempiés del Desagüe]] | Bobina |
 | 3 | [[Cuarto]] | [[Reina Polilla]] | Antena |
-| 4 | [[Jardín]] | [[Mantis Esmeralda]] | Cristal Verde |
-| 5 | [[Cochera]] | [[Madame Cucaracha]] | Batería |
-| 6 | [[Sótano]] | [[Viuda del Sótano]] | Gatillo |
-| 7 | [[Ático]] | [[Rey Rata]] | Núcleo |
+| 4 | [[Cocina]] | [[General Gorgojo]] | Engranaje |
+| 5 | [[Jardín]] | [[Mantis Esmeralda]] | Cristal Verde |
+| 6 | [[Cochera]] | [[Madame Cucaracha]] | Batería |
+| 7 | [[Sótano]] | [[Viuda del Sótano]] | Gatillo |
+| 8 | [[Ático]] | [[Rey Rata]] | Núcleo |
 
 Al vencer al [[Rey Rata]] encuentras al **inventor** encogido, atrapado en una jaula: te ayuda a reconstruir el rayo. Ver [[Personajes]].
 

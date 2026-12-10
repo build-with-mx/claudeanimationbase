@@ -1,7 +1,7 @@
 ---
 tipo: zona
-orden: 6
-niveles: "25-30"
+orden: 7
+niveles: "30-35"
 jefe: "[[Viuda del Sótano]]"
 pieza_del_rayo: Gatillo
 estado: propuesta
@@ -10,7 +10,7 @@ estado: propuesta
 
 Oscuro y lleno de telarañas. Necesitas una antorcha de cerillo para ver.
 
-Zona 6 de 7 · niveles recomendados 25-30 · [[Mundo Miniatura]]
+Zona 7 de 8 · niveles recomendados 30-35 · [[Mundo Miniatura]]
 ← [[Cochera]] · [[Ático]] →
 
 ## Materiales

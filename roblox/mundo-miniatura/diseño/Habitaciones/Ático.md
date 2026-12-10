@@ -1,7 +1,7 @@
 ---
 tipo: zona
-orden: 7
-niveles: "30+"
+orden: 8
+niveles: "35+"
 jefe: "[[Rey Rata]]"
 pieza_del_rayo: Núcleo
 estado: propuesta
@@ -10,7 +10,7 @@ estado: propuesta
 
 El sótano del techo. Aquí está el laboratorio secreto del inventor… y el reino de las ratas.
 
-Zona 7 de 7 · niveles recomendados 30+ · [[Mundo Miniatura]]
+Zona 8 de 8 · niveles recomendados 35+ · [[Mundo Miniatura]]
 ← [[Sótano]]
 
 ## Materiales

@@ -10,7 +10,7 @@ estado: propuesta
 
 Donde despiertas. Tranquila, para aprender. Aquí está tu refugio bajo el sofá.
 
-Zona 1 de 7 · niveles recomendados 1-5 · [[Mundo Miniatura]]
+Zona 1 de 8 · niveles recomendados 1-5 · [[Mundo Miniatura]]
 [[Baño]] →
 
 ## Materiales

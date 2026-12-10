@@ -1,7 +1,7 @@
 ---
 tipo: zona
-orden: 4
-niveles: "15-20"
+orden: 5
+niveles: "20-25"
 jefe: "[[Mantis Esmeralda]]"
 pieza_del_rayo: Cristal Verde
 estado: propuesta
@@ -10,8 +10,8 @@ estado: propuesta
 
 Al aire libre: pasto como selva, flores gigantes y charcos que parecen lagos.
 
-Zona 4 de 7 · niveles recomendados 15-20 · [[Mundo Miniatura]]
-← [[Cuarto]] · [[Cochera]] →
+Zona 5 de 8 · niveles recomendados 20-25 · [[Mundo Miniatura]]
+← [[Cocina]] · [[Cochera]] →
 
 ## Materiales
 - espinas

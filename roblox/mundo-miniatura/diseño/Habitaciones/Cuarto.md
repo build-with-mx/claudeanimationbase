@@ -10,8 +10,8 @@ estado: propuesta
 
 El cuarto de un niño: juguetes enormes por todas partes, perfectos para escondites.
 
-Zona 3 de 7 · niveles recomendados 10-15 · [[Mundo Miniatura]]
-← [[Baño]] · [[Jardín]] →
+Zona 3 de 8 · niveles recomendados 10-15 · [[Mundo Miniatura]]
+← [[Baño]] · [[Cocina]] →
 
 ## Materiales
 - botones de ropa

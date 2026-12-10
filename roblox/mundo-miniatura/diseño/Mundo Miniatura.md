@@ -30,9 +30,9 @@ Además: [[Escondites]] que construyes por el mapa (nido de ratas, pedazo de tub
 3. [[Arena]] y [[PvP]].
 
 ## Habitaciones (de menos a más peligrosa)
-[[Sala]] → [[Baño]] → [[Cuarto]] → [[Jardín]] → [[Cochera]] → [[Sótano]] → [[Ático]]
+[[Sala]] → [[Baño]] → [[Cuarto]] → [[Cocina]] → [[Jardín]] → [[Cochera]] → [[Sótano]] → [[Ático]]
 
-También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro, la lluvia) y [[Personajes]] (Don Grillo, el Inventor, coleccionables).
+También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro, la lluvia) y [[Personajes]] (Don Grillo, el [[Vendedor ambulante|Caracol Mercader]], el Inventor, coleccionables).
 
 ## Decisiones tomadas
 | # | Tema | Decisión |
@@ -45,7 +45,8 @@ También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro,
 | 7 | Personaje e historia | Tu propio avatar de Roblox encogido por un rayo encogedor que explotó; cada jefe guarda una pieza; meta final: reconstruir el rayo. |
 | 8 | Primeros 30 segundos | Despertar bajo el sofá → clip → espada de clip → hormiga y migaja → ver la primera pieza del rayo y construir el primer escondite. Ver [[Primeros 30 segundos]]. |
 | 9 | Progreso | El equipo da la mayor fuerza; el nivel da puntos en 3 ramas (Guerrero, Explorador, Inventor) con tope; protección de novato; en la Arena se iguala el nivel. Ver [[Progreso]]. |
-| 10 | Zonas | Sala → Baño → Cuarto → Jardín → Cochera → Sótano → Ático (zona final, laboratorio del inventor). Cocina quitada. |
+| 10 | Zonas | Sala → Baño → Cuarto → Cocina → Jardín → Cochera → Sótano → Ático (zona final, laboratorio del inventor). 8 jefes, 8 piezas del rayo. |
+| 11 | Vendedor ambulante | El Caracol Mercader viaja entre zonas y vende objetos sorpresa con probabilidades visibles de salir buenos o malos. Sólo con moneda del juego. Ver [[Vendedor ambulante]]. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir

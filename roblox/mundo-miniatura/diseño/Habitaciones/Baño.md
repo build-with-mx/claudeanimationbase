@@ -10,7 +10,7 @@ estado: propuesta
 
 Húmedo y resbaloso. Las gotas de la llave caen como bombas de agua.
 
-Zona 2 de 7 · niveles recomendados 5-10 · [[Mundo Miniatura]]
+Zona 2 de 8 · niveles recomendados 5-10 · [[Mundo Miniatura]]
 ← [[Sala]] · [[Cuarto]] →
 
 ## Materiales

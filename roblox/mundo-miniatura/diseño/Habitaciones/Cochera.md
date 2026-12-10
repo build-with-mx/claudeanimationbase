@@ -1,7 +1,7 @@
 ---
 tipo: zona
-orden: 5
-niveles: "20-25"
+orden: 6
+niveles: "25-30"
 jefe: "[[Madame Cucaracha]]"
 pieza_del_rayo: Batería
 estado: propuesta
@@ -10,7 +10,7 @@ estado: propuesta
 
 Herramientas gigantes, olor a aceite y el carro del inventor.
 
-Zona 5 de 7 · niveles recomendados 20-25 · [[Mundo Miniatura]]
+Zona 6 de 8 · niveles recomendados 25-30 · [[Mundo Miniatura]]
 ← [[Jardín]] · [[Sótano]] →
 
 ## Materiales
