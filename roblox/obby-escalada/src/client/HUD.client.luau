@@ -36,6 +36,23 @@ end
 
 local gui = crear("ScreenGui", { Name = "ObbyHUD", ResetOnSpawn = false }, jugador:WaitForChild("PlayerGui"))
 
+-- Escala automática: la interfaz está diseñada para una pantalla de ~1000x560;
+-- en celulares y tablets se encoge para caber sin tapar el joystick ni el botón de saltar.
+local escala = crear("UIScale", {}, gui)
+local function ajustarEscala()
+	local camara = workspace.CurrentCamera
+	if not camara then
+		return
+	end
+	local vista = camara.ViewportSize
+	escala.Scale = math.clamp(math.min(vista.X / 1000, vista.Y / 560), 0.55, 1)
+end
+ajustarEscala()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(ajustarEscala)
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarEscala)
+end
+
 -- Panel superior -------------------------------------------------------------
 local panel = crear("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),

@@ -29,6 +29,18 @@ y guardado del progreso en DataStore.
 
 En la ventana **Output** debe salir `[Obby] Mapa listo: 10 etapas.`
 
+## Jugar en celular o tablet
+
+Roblox agrega solo los controles táctiles (joystick a la izquierda, botón de saltar a la derecha),
+y la interfaz del juego se encoge sola para caber en pantallas pequeñas.
+
+- **Probarlo como celular en Studio:** pestaña **Test → Device** (o el icono de celular arriba del visor)
+  y elige un teléfono, por ejemplo iPhone o Galaxy. Luego pulsa Play.
+- **Jugarlo en tu celular de verdad:** publícalo (ver abajo), revisa en **Game Settings → Basic Info →
+  Playable Devices** que estén marcados *Phone* y *Tablet*, y ábrelo desde la app de Roblox en tu
+  celular (aparece en **Creations** de tu perfil). Si el juego es privado, solo tú puedes entrar;
+  para invitar amigos ponlo en **Public**.
+
 ## Cómo está organizado
 
 ```
