@@ -1,5 +1,5 @@
 --!strict
--- Mundo Miniatura (versión 0.1, etapa 3): arranque del servidor.
+-- Mundo Miniatura (versión 0.1, etapa 5): arranque del servidor.
 -- Construye la Sala, prepara los sistemas y conecta las misiones del inicio.
 local Lighting = game:GetService("Lighting")
 
@@ -13,6 +13,7 @@ local Subjefes = require(script.Subjefes)
 local Errantes = require(script.Errantes)
 local Juguetes = require(script.Juguetes)
 local Encargos = require(script.Encargos)
+local Habilidades = require(script.Habilidades)
 
 -- luz de tarde entrando a la sala
 Lighting.ClockTime = 16.5
@@ -53,3 +54,4 @@ Subjefes.iniciar(mapa)
 Errantes.iniciar(mapa)
 Juguetes.iniciar(mapa)
 Encargos.iniciar(mapa)
+Habilidades.iniciar(mapa)

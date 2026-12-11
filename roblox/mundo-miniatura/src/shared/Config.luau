@@ -214,6 +214,64 @@ Config.Defensa = {
 	EsquivarDuracion = 0.22,
 }
 
+-- ===================== Habilidades =====================
+-- Se desbloquean subiendo de nivel: 1 punto por cada nivel subido. Cada rama tiene 3, en orden
+-- (para la 2 necesitas la 1). Llevas 2 equipadas. En el campamento puedes olvidarlas gratis y repartir otra vez.
+export type Rama = "Guerrero" | "Explorador" | "Inventor"
+export type Habilidad = {
+	id: string,
+	nombre: string,
+	icono: string,
+	rama: Rama,
+	nivel: number,
+	requiere: string?,
+	espera: number, -- segundos hasta poder usarla otra vez
+	descripcion: string,
+	dano: number?,
+	radio: number?,
+	duracion: number?,
+	fuerza: number?, -- velocidad del impulso / salto
+	cura: number?,
+	reduccion: number?, -- fracción del daño que te quitas de encima
+}
+Config.Ramas = {
+	{ id = "Guerrero", nombre = "Guerrero", icono = "⚔️", color = Color3.fromRGB(200, 70, 60) },
+	{ id = "Explorador", nombre = "Explorador", icono = "🧭", color = Color3.fromRGB(70, 150, 210) },
+	{ id = "Inventor", nombre = "Inventor", icono = "🔧", color = Color3.fromRGB(90, 170, 90) },
+}
+Config.Habilidades = {
+	-- ⚔️ Guerrero: ataques fuertes
+	{ id = "Giro", nombre = "Giro de clip", icono = "🌪️", rama = "Guerrero", nivel = 2, espera = 7, dano = 20, radio = 12,
+		descripcion = "Giras con tu arma y golpeas a todos los bichos a tu alrededor." },
+	{ id = "Aplastar", nombre = "Golpe aplastante", icono = "💥", rama = "Guerrero", nivel = 3, requiere = "Giro", espera = 12, dano = 38, radio = 11,
+		descripcion = "Saltas y caes golpeando el suelo: mucho daño alrededor." },
+	{ id = "Furia", nombre = "Furia", icono = "🔥", rama = "Guerrero", nivel = 5, requiere = "Aplastar", espera = 30, duracion = 8, reduccion = 0,
+		descripcion = "Durante 8 s todos tus golpes hacen la mitad más de daño." },
+	-- 🧭 Explorador: movimiento
+	{ id = "Impulso", nombre = "Impulso", icono = "💨", rama = "Explorador", nivel = 2, espera = 5, fuerza = 85, duracion = 0.35,
+		descripcion = "Te lanzas hacia delante muy rápido y nada te daña mientras. También te suelta si estás atascado." },
+	{ id = "Supersalto", nombre = "Supersalto", icono = "🦘", rama = "Explorador", nivel = 3, requiere = "Impulso", espera = 7, fuerza = 95,
+		descripcion = "Un salto altísimo: sube a muebles o escapa de un jefe." },
+	{ id = "Planeo", nombre = "Planeo de pétalo", icono = "🍃", rama = "Explorador", nivel = 5, requiere = "Supersalto", espera = 15, duracion = 6,
+		descripcion = "Durante 6 s caes despacio, como con un pétalo. Para cruzar la sala desde lo alto." },
+	-- 🔧 Inventor: apoyo al equipo
+	{ id = "Botiquin", nombre = "Botiquín de pelusa", icono = "🩹", rama = "Inventor", nivel = 2, espera = 20, cura = 30, radio = 25,
+		descripcion = "Curas 30 de vida a ti y a tus amigos cercanos." },
+	{ id = "Cupula", nombre = "Cúpula de botón", icono = "🔘", rama = "Inventor", nivel = 3, requiere = "Botiquin", espera = 25, radio = 12, duracion = 7, reduccion = 0.5,
+		descripcion = "Pones una cúpula 7 s: quien esté dentro recibe la mitad del daño." },
+	{ id = "Silbato", nombre = "Silbato", icono = "📯", rama = "Inventor", nivel = 5, requiere = "Cupula", espera = 25, radio = 40, duracion = 6, reduccion = 0.4,
+		descripcion = "Los bichos cercanos van a por ti (no los jefes) y recibes menos daño 6 s: protege a tus amigos." },
+} :: { Habilidad }
+
+function Config.habilidad(id: string): Habilidad?
+	for _, h in Config.Habilidades do
+		if h.id == id then
+			return h
+		end
+	end
+	return nil
+end
+
 export type InfoEnemigo = {
 	Vida: number,
 	Dano: number,

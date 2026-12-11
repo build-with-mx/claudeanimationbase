@@ -63,7 +63,7 @@ local function atacar(jugador: Player)
 		local llega = alcance + enemigo.radio - 2
 		if d <= llega and math.abs(hacia.Y) < 8 + enemigo.radio and (d < 3 + enemigo.radio or plano.Unit:Dot(frente) > 0.1) then
 			local empuje = (if d > 0.01 then plano.Unit else frente) * (receta.empuje or 20)
-			Enemigos.danar(enemigo, jugador, receta.dano or 10, empuje)
+			Enemigos.danar(enemigo, jugador, (receta.dano or 10) * Jugadores.multiplicadorDano(jugador), empuje)
 		end
 	end
 end

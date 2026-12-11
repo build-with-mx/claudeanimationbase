@@ -1,4 +1,4 @@
-# Mundo Miniatura (versión 0.1 · etapa 4)
+# Mundo Miniatura (versión 0.1 · etapa 5)
 
 Te encogió el rayo de un inventor y ahora eres del tamaño de un clip. Sobrevive en la casa gigante,
 fabrica armas con lo que encuentres y recupera las piezas del rayo.
@@ -13,7 +13,7 @@ El diseño completo está en `diseño/` (ábrelo como bóveda de Obsidian).
    *Game Settings → Security → Enable Studio Access to API Services*. Sin eso se juega igual,
    pero avisa que esa vez no se guarda.
 
-## Qué hay (etapas 1 a 4)
+## Qué hay (etapas 1 a 5)
 - La **Sala gigante** en versión gris: sofá con el campamento debajo, alfombra, mesa con un lápiz de rampa,
   estantería que se escala libro por libro (con la Lente brillando arriba), calcetín, maceta y cubo de juguete.
 - **Inicio guiado** sin textos largos: destello del rayo → clip → fabricar espada → hormiga → migaja → salir del sofá.
@@ -53,6 +53,11 @@ El diseño completo está en `diseño/` (ábrelo como bóveda de Obsidian).
     **rueda (Q / 🌀) para soltarte.** El carrito avisa con ❗ antes de arrancar.
   - **🐸 Rita la ranita**, en el campamento: habla con ella (E / tocar) y te da 5 encargos seguidos
     (pulgas, pelusa, arañas, escarabajos y el General). El encargo que llevas se ve bajo tus materiales.
+- **🌟 Habilidades** (H o 🌟): 1 punto por cada nivel subido, 3 por rama y en orden. Llevas 2 equipadas.
+  - ⚔️ Guerrero: 🌪️ Giro de clip · 💥 Golpe aplastante · 🔥 Furia
+  - 🧭 Explorador: 💨 Impulso · 🦘 Supersalto · 🍃 Planeo de pétalo
+  - 🔧 Inventor (apoyo): 🩹 Botiquín (cura a los amigos) · 🔘 Cúpula de botón · 📯 Silbato (atrae a los bichos)
+  - "Repartir otra vez" es gratis, pero sólo en el campamento.
 - **Energía**: baja al moverte; sin energía vas lento y no recuperas vida. Las migajas la suben.
 - **Nido de pelusa** (B o 🪺): reapareces ahí y descansas. Máximo 3; al hacer otro desaparece el más viejo.
 - **Niveles 1 a 5** (más vida por nivel). **Guardado automático** con candado de sesión.
@@ -68,14 +73,16 @@ El diseño completo está en `diseño/` (ábrelo como bóveda de Obsidian).
 | Nido | B | 🪺 | Cruceta arriba |
 | Cambiar objeto | 1 2 3 4 | barra de abajo | — |
 | Hablar (Rita) | E | tocar el aviso | X |
+| Habilidad 1 / 2 | Z / X | botones 🌟 de abajo | R1 / L1 |
+| Menú de habilidades | H | 🌟 Habilidades | Cruceta abajo |
 
 ## Archivos
 - `src/shared/Config.luau` – todos los números (vida, daño, recetas, misiones…). Ajusta aquí la dificultad.
 - `src/server/` – el servidor: `Mapa` (la Sala), `Jugadores` (nivel, energía, misiones), `Datos` (guardado),
   `Recoger`, `Enemigos` (todos los bichos normales), `Jefe` (Rey Ácaro), `Subjefes` (Capitana Hormiga),
-  `Errantes` (jefes que llegan con el tiempo), `Juguetes` (General Cuerda, carritos, trompo), `Encargos` (Rita), `Grandes` (lo común a jefes: premios, ondas, charcos), `Acciones` (atacar y fabricar),
+  `Errantes` (jefes que llegan con el tiempo), `Juguetes` (General Cuerda, carritos, trompo), `Encargos` (Rita), `Habilidades`, `Grandes` (lo común a jefes: premios, ondas, charcos), `Acciones` (atacar y fabricar),
   `Escondites`, `Herramientas`.
-- `src/client/Interfaz.client.luau` – pantalla y controles.
+- `src/client/Interfaz.client.luau` – pantalla y controles; `Habilidades.client.luau` – menú y botones de habilidades.
 - `src/personaje/Health.server.luau` – apaga la curación automática de Roblox (aquí sólo curas con energía).
 
 Para regenerar el `.rbxlx` tras cambiar código:

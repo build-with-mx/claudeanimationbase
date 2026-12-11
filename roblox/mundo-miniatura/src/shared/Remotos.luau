@@ -30,6 +30,11 @@ return {
 	Bloquear = evento("Bloquear"), -- cliente -> servidor: boolean
 	Esquivar = evento("Esquivar"), -- cliente -> servidor: sin datos (el cliente rueda; el servidor da invulnerabilidad)
 	Fabricar = evento("Fabricar"), -- cliente -> servidor: id de receta (string)
+	Habilidad = evento("Habilidad"), -- cliente -> servidor: casilla (1 o 2)
+	UsarHabilidad = evento("UsarHabilidad"), -- servidor -> cliente: id y espera (el cliente hace el movimiento)
+	Aprender = evento("Aprender"), -- cliente -> servidor: id de habilidad
+	Equipar = evento("Equipar"), -- cliente -> servidor: id de habilidad, casilla (1 o 2)
+	Olvidar = evento("Olvidar"), -- cliente -> servidor: sin datos (sólo en el campamento)
 	Aviso = evento("Aviso"), -- servidor -> cliente: texto, tipo ("bien" | "mal" | "nivel")
 	Golpe = evento("Golpe"), -- servidor -> clientes: posición y texto de un golpe ("10", "¡Rebota!", "🛡️")
 }

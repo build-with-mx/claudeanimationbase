@@ -23,6 +23,9 @@ export type Estado = {
 	invulnerableHasta: number, -- os.clock(): mientras rueda al esquivar, nada lo daña
 	lentoHasta: number, -- os.clock(): enredado en telaraña
 	atascadoHasta: number, -- os.clock(): atrapado por un juguete (no se mueve; rodar lo suelta)
+	furiaHasta: number, -- habilidad Furia: más daño
+	aguanteHasta: number, -- habilidad Silbato: menos daño recibido
+	aguante: number, -- fracción que se quita mientras dure
 	ultimoGolpe: number, -- os.clock() del último daño recibido
 	ultimaAccion: { [string]: number }, -- para limitar la frecuencia de cada remoto
 }
@@ -326,6 +329,9 @@ local function alEntrar(jugador: Player)
 		invulnerableHasta = 0,
 		lentoHasta = 0,
 		atascadoHasta = 0,
+		furiaHasta = 0,
+		aguanteHasta = 0,
+		aguante = 0,
 		ultimoGolpe = 0,
 		ultimaAccion = {},
 	}
@@ -444,6 +450,48 @@ function Jugadores.atascar(jugador: Player, segundos: number): boolean
 	return true
 end
 
+-- Cúpulas de botón (habilidad del Inventor): quien esté dentro recibe menos daño.
+type Cupula = { pos: Vector3, radio: number, hasta: number, reduccion: number }
+local cupulas: { Cupula } = {}
+function Jugadores.agregarCupula(pos: Vector3, radio: number, duracion: number, reduccion: number)
+	table.insert(cupulas, { pos = pos, radio = radio, hasta = os.clock() + duracion, reduccion = reduccion })
+end
+
+-- Cuánto multiplica el daño que hace el jugador (Furia).
+function Jugadores.multiplicadorDano(jugador: Player): number
+	local e = estados[jugador]
+	return if e and os.clock() < e.furiaHasta then 1.5 else 1
+end
+
+function Jugadores.darFuria(jugador: Player, segundos: number)
+	local e = estados[jugador]
+	if e then
+		e.furiaHasta = os.clock() + segundos
+	end
+end
+
+function Jugadores.darAguante(jugador: Player, segundos: number, reduccion: number)
+	local e = estados[jugador]
+	if e then
+		e.aguanteHasta = os.clock() + segundos
+		e.aguante = reduccion
+	end
+end
+
+-- Impulso del Explorador: invulnerable un momento y suelta si estaba atascado.
+function Jugadores.impulso(jugador: Player, segundos: number)
+	local e = estados[jugador]
+	if not e then
+		return
+	end
+	e.invulnerableHasta = math.max(e.invulnerableHasta, os.clock() + segundos)
+	if os.clock() < e.atascadoHasta then
+		e.atascadoHasta = 0
+		jugador:SetAttribute("Atascado", false)
+		aplicarVelocidad(e)
+	end
+end
+
 -- Daño que un enemigo hace a un jugador. Aquí se aplican la esquiva, el bloqueo y el campamento.
 -- Devuelve el daño que de verdad recibió.
 function Jugadores.danar(jugador: Player, dano: number, origen: Vector3): number
@@ -467,6 +515,19 @@ function Jugadores.danar(jugador: Player, dano: number, origen: Vector3): number
 				else Config.Defensa.BloqueoSinEscudo
 			dano *= 1 - para
 			Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		end
+	end
+	local ahora = os.clock()
+	if ahora < e.aguanteHasta then
+		dano *= 1 - e.aguante
+	end
+	for i = #cupulas, 1, -1 do
+		local c = cupulas[i]
+		if ahora > c.hasta then
+			table.remove(cupulas, i)
+		elseif (r.Position - c.pos).Magnitude < c.radio then
+			dano *= 1 - c.reduccion
+			break
 		end
 	end
 	h:TakeDamage(dano)

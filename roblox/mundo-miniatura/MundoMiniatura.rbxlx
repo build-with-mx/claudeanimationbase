@@ -214,6 +214,64 @@ Config.Defensa = {
 	EsquivarDuracion = 0.22,
 }
 
+-- ===================== Habilidades =====================
+-- Se desbloquean subiendo de nivel: 1 punto por cada nivel subido. Cada rama tiene 3, en orden
+-- (para la 2 necesitas la 1). Llevas 2 equipadas. En el campamento puedes olvidarlas gratis y repartir otra vez.
+export type Rama = "Guerrero" | "Explorador" | "Inventor"
+export type Habilidad = {
+	id: string,
+	nombre: string,
+	icono: string,
+	rama: Rama,
+	nivel: number,
+	requiere: string?,
+	espera: number, -- segundos hasta poder usarla otra vez
+	descripcion: string,
+	dano: number?,
+	radio: number?,
+	duracion: number?,
+	fuerza: number?, -- velocidad del impulso / salto
+	cura: number?,
+	reduccion: number?, -- fracción del daño que te quitas de encima
+}
+Config.Ramas = {
+	{ id = "Guerrero", nombre = "Guerrero", icono = "⚔️", color = Color3.fromRGB(200, 70, 60) },
+	{ id = "Explorador", nombre = "Explorador", icono = "🧭", color = Color3.fromRGB(70, 150, 210) },
+	{ id = "Inventor", nombre = "Inventor", icono = "🔧", color = Color3.fromRGB(90, 170, 90) },
+}
+Config.Habilidades = {
+	-- ⚔️ Guerrero: ataques fuertes
+	{ id = "Giro", nombre = "Giro de clip", icono = "🌪️", rama = "Guerrero", nivel = 2, espera = 7, dano = 20, radio = 12,
+		descripcion = "Giras con tu arma y golpeas a todos los bichos a tu alrededor." },
+	{ id = "Aplastar", nombre = "Golpe aplastante", icono = "💥", rama = "Guerrero", nivel = 3, requiere = "Giro", espera = 12, dano = 38, radio = 11,
+		descripcion = "Saltas y caes golpeando el suelo: mucho daño alrededor." },
+	{ id = "Furia", nombre = "Furia", icono = "🔥", rama = "Guerrero", nivel = 5, requiere = "Aplastar", espera = 30, duracion = 8, reduccion = 0,
+		descripcion = "Durante 8 s todos tus golpes hacen la mitad más de daño." },
+	-- 🧭 Explorador: movimiento
+	{ id = "Impulso", nombre = "Impulso", icono = "💨", rama = "Explorador", nivel = 2, espera = 5, fuerza = 85, duracion = 0.35,
+		descripcion = "Te lanzas hacia delante muy rápido y nada te daña mientras. También te suelta si estás atascado." },
+	{ id = "Supersalto", nombre = "Supersalto", icono = "🦘", rama = "Explorador", nivel = 3, requiere = "Impulso", espera = 7, fuerza = 95,
+		descripcion = "Un salto altísimo: sube a muebles o escapa de un jefe." },
+	{ id = "Planeo", nombre = "Planeo de pétalo", icono = "🍃", rama = "Explorador", nivel = 5, requiere = "Supersalto", espera = 15, duracion = 6,
+		descripcion = "Durante 6 s caes despacio, como con un pétalo. Para cruzar la sala desde lo alto." },
+	-- 🔧 Inventor: apoyo al equipo
+	{ id = "Botiquin", nombre = "Botiquín de pelusa", icono = "🩹", rama = "Inventor", nivel = 2, espera = 20, cura = 30, radio = 25,
+		descripcion = "Curas 30 de vida a ti y a tus amigos cercanos." },
+	{ id = "Cupula", nombre = "Cúpula de botón", icono = "🔘", rama = "Inventor", nivel = 3, requiere = "Botiquin", espera = 25, radio = 12, duracion = 7, reduccion = 0.5,
+		descripcion = "Pones una cúpula 7 s: quien esté dentro recibe la mitad del daño." },
+	{ id = "Silbato", nombre = "Silbato", icono = "📯", rama = "Inventor", nivel = 5, requiere = "Cupula", espera = 25, radio = 40, duracion = 6, reduccion = 0.4,
+		descripcion = "Los bichos cercanos van a por ti (no los jefes) y recibes menos daño 6 s: protege a tus amigos." },
+} :: { Habilidad }
+
+function Config.habilidad(id: string): Habilidad?
+	for _, h in Config.Habilidades do
+		if h.id == id then
+			return h
+		end
+	end
+	return nil
+end
+
 export type InfoEnemigo = {
 	Vida: number,
 	Dano: number,
@@ -536,11 +594,16 @@ return {
 	Bloquear = evento("Bloquear"), -- cliente -> servidor: boolean
 	Esquivar = evento("Esquivar"), -- cliente -> servidor: sin datos (el cliente rueda; el servidor da invulnerabilidad)
 	Fabricar = evento("Fabricar"), -- cliente -> servidor: id de receta (string)
+	Habilidad = evento("Habilidad"), -- cliente -> servidor: casilla (1 o 2)
+	UsarHabilidad = evento("UsarHabilidad"), -- servidor -> cliente: id y espera (el cliente hace el movimiento)
+	Aprender = evento("Aprender"), -- cliente -> servidor: id de habilidad
+	Equipar = evento("Equipar"), -- cliente -> servidor: id de habilidad, casilla (1 o 2)
+	Olvidar = evento("Olvidar"), -- cliente -> servidor: sin datos (sólo en el campamento)
 	Aviso = evento("Aviso"), -- servidor -> cliente: texto, tipo ("bien" | "mal" | "nivel")
 	Golpe = evento("Golpe"), -- servidor -> clientes: posición y texto de un golpe ("10", "¡Rebota!", "🛡️")
 }
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000014"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000013"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
--- Mundo Miniatura (versión 0.1, etapa 3): arranque del servidor.
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000015"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000014"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Mundo Miniatura (versión 0.1, etapa 5): arranque del servidor.
 -- Construye la Sala, prepara los sistemas y conecta las misiones del inicio.
 local Lighting = game:GetService("Lighting")
 
@@ -554,6 +617,7 @@ local Subjefes = require(script.Subjefes)
 local Errantes = require(script.Errantes)
 local Juguetes = require(script.Juguetes)
 local Encargos = require(script.Encargos)
+local Habilidades = require(script.Habilidades)
 
 -- luz de tarde entrando a la sala
 Lighting.ClockTime = 16.5
@@ -594,6 +658,7 @@ Subjefes.iniciar(mapa)
 Errantes.iniciar(mapa)
 Juguetes.iniciar(mapa)
 Encargos.iniciar(mapa)
+Habilidades.iniciar(mapa)
 ]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">Acciones</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Lo que el jugador pide al servidor: atacar (o usar vendas) y fabricar.
 -- Todo se valida aquí: tipo de dato, receta existente, nivel, materiales y frecuencia.
@@ -659,7 +724,7 @@ local function atacar(jugador: Player)
 		local llega = alcance + enemigo.radio - 2
 		if d <= llega and math.abs(hacia.Y) < 8 + enemigo.radio and (d < 3 + enemigo.radio or plano.Unit:Dot(frente) > 0.1) then
 			local empuje = (if d > 0.01 then plano.Unit else frente) * (receta.empuje or 20)
-			Enemigos.danar(enemigo, jugador, receta.dano or 10, empuje)
+			Enemigos.danar(enemigo, jugador, (receta.dano or 10) * Jugadores.multiplicadorDano(jugador), empuje)
 		end
 	end
 end
@@ -762,6 +827,8 @@ export type Partida = {
 	encargo: number, -- índice del encargo de Rita (más que el total = todos hechos)
 	encargoAceptado: boolean,
 	encargoProgreso: number,
+	habilidades: { string }, -- aprendidas
+	equipadas: { string }, -- 2 casillas ("" = vacía)
 }
 
 local VERSION = 1
@@ -793,6 +860,8 @@ function Datos.nueva(): Partida
 		encargo = 1,
 		encargoAceptado = false,
 		encargoProgreso = 0,
+		habilidades = {},
+		equipadas = { "", "" },
 	}
 end
 
@@ -817,6 +886,21 @@ local function normalizar(crudo: any): Partida
 	p.encargo = math.floor(numero(crudo.encargo, 1, 1, 1000))
 	p.encargoAceptado = crudo.encargoAceptado == true
 	p.encargoProgreso = math.floor(numero(crudo.encargoProgreso, 0, 0, 1e6))
+	if type(crudo.habilidades) == "table" then
+		for _, id in crudo.habilidades do
+			if type(id) == "string" and #id < 40 and not table.find(p.habilidades, id) and #p.habilidades < 50 then
+				table.insert(p.habilidades, id)
+			end
+		end
+	end
+	if type(crudo.equipadas) == "table" then
+		for i = 1, 2 do
+			local id = crudo.equipadas[i]
+			if type(id) == "string" and table.find(p.habilidades, id) then
+				p.equipadas[i] = id
+			end
+		end
+	end
 	if type(crudo.materiales) == "table" then
 		for clave in p.materiales do
 			p.materiales[clave] = math.floor(numero(crudo.materiales[clave], 0, 0, 1e6))
@@ -2747,7 +2831,277 @@ function Grandes.charco(pos: Vector3, radio: number, porSegundo: number, duracio
 end
 
 return Grandes
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Herramientas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Habilidades</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Habilidades: se aprenden con puntos de nivel (1 por nivel subido), se equipan 2 y se usan con
+-- Z / X (PC), R1 / L1 (control) o los dos botones de habilidad (celular).
+-- El servidor decide todo: si la tienes, si está lista y qué daño o curación hace. Los movimientos
+-- (impulso, supersalto, planeo) los hace el cliente cuando el servidor le dice que sí, como al rodar.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Jugadores = require(script.Parent.Jugadores)
+local Enemigos = require(script.Parent.Enemigos)
+local Grandes = require(script.Parent.Grandes)
+local Mapa = require(script.Parent.Mapa)
+
+local Habilidades = {}
+
+local listas: { [Player]: { [string]: number } } = {} -- jugador -> id -> os.clock() en que vuelve a estar lista
+
+local function puntosLibres(e: Jugadores.Estado): number
+	return math.max(0, (e.partida.nivel - 1) - #e.partida.habilidades)
+end
+Habilidades.puntosLibres = puntosLibres
+
+-- Quita lo que ya no existe en Config (por si cambiamos habilidades entre versiones).
+local function limpiar(e: Jugadores.Estado)
+	local p = e.partida
+	for i = #p.habilidades, 1, -1 do
+		if not Config.habilidad(p.habilidades[i]) then
+			table.remove(p.habilidades, i)
+		end
+	end
+	while #p.habilidades > math.max(0, p.nivel - 1) do
+		table.remove(p.habilidades) -- nunca más de las que permiten los puntos
+	end
+	for i = 1, 2 do
+		local id = p.equipadas[i]
+		if type(id) ~= "string" or not table.find(p.habilidades, id) then
+			p.equipadas[i] = ""
+		end
+	end
+end
+
+local function publicar(jugador: Player)
+	local e = Jugadores.estado(jugador)
+	if not e then
+		return
+	end
+	limpiar(e)
+	jugador:SetAttribute("Habilidades", table.concat(e.partida.habilidades, ","))
+	jugador:SetAttribute("Equipada1", e.partida.equipadas[1] or "")
+	jugador:SetAttribute("Equipada2", e.partida.equipadas[2] or "")
+	jugador:SetAttribute("PuntosHabilidad", puntosLibres(e))
+end
+Habilidades.publicar = publicar
+
+local function aprender(jugador: Player, id: unknown)
+	local e = Jugadores.estado(jugador)
+	if not e or type(id) ~= "string" or not Jugadores.permitir(e, "Aprender", 0.3) then
+		return
+	end
+	local h = Config.habilidad(id)
+	local p = e.partida
+	if not h or table.find(p.habilidades, id) then
+		return
+	end
+	if p.nivel < h.nivel then
+		Jugadores.aviso(jugador, "🔒 Necesitas nivel " .. h.nivel, "mal")
+		return
+	end
+	local antes = h.requiere
+	if antes and not table.find(p.habilidades, antes) then
+		local previa = Config.habilidad(antes)
+		Jugadores.aviso(jugador, "🔒 Primero aprende " .. (if previa then previa.nombre else antes), "mal")
+		return
+	end
+	if puntosLibres(e) <= 0 then
+		Jugadores.aviso(jugador, "No tienes puntos: sube de nivel", "mal")
+		return
+	end
+	table.insert(p.habilidades, id)
+	-- se equipa sola si hay una casilla libre
+	for i = 1, 2 do
+		if p.equipadas[i] == "" then
+			p.equipadas[i] = id
+			break
+		end
+	end
+	Jugadores.aviso(jugador, "🌟 ¡Aprendiste " .. h.icono .. " " .. h.nombre .. "!", "nivel")
+	publicar(jugador)
+end
+
+local function equipar(jugador: Player, id: unknown, casilla: unknown)
+	local e = Jugadores.estado(jugador)
+	if not e or type(id) ~= "string" or (casilla ~= 1 and casilla ~= 2) or not Jugadores.permitir(e, "Equipar", 0.2) then
+		return
+	end
+	local p = e.partida
+	if not table.find(p.habilidades, id) then
+		return
+	end
+	local c = casilla :: number
+	local otra = if c == 1 then 2 else 1
+	if p.equipadas[otra] == id then
+		p.equipadas[otra] = p.equipadas[c] -- intercambia
+	end
+	p.equipadas[c] = id
+	publicar(jugador)
+end
+
+local function olvidar(jugador: Player)
+	local e = Jugadores.estado(jugador)
+	local r = Jugadores.raiz(jugador)
+	if not e or not r or not Jugadores.permitir(e, "Olvidar", 1) then
+		return
+	end
+	if not Config.enZonaSegura(r.Position) then
+		Jugadores.aviso(jugador, "Sólo puedes repartir otra vez en el campamento", "mal")
+		return
+	end
+	table.clear(e.partida.habilidades)
+	e.partida.equipadas = { "", "" }
+	Jugadores.aviso(jugador, "🌟 Puntos devueltos: elige otra vez", "bien")
+	publicar(jugador)
+end
+
+-- ===================== Efectos =====================
+local function golpeAlrededor(jugador: Player, centro: Vector3, radio: number, dano: number, texto: string)
+	local total = dano * Jugadores.multiplicadorDano(jugador)
+	for _, enemigo in table.clone(Enemigos.vivos()) do
+		local hacia = Vector3.new(enemigo.pos.X - centro.X, 0, enemigo.pos.Z - centro.Z)
+		if hacia.Magnitude <= radio + enemigo.radio and math.abs(enemigo.pos.Y - centro.Y) < 10 + enemigo.radio then
+			local empuje = (if hacia.Magnitude > 0.1 then hacia.Unit else Vector3.new(0, 0, 1)) * 40
+			Enemigos.danar(enemigo, jugador, total, empuje)
+		end
+	end
+	Grandes.marca(centro - Vector3.new(0, 2.8, 0), radio, Color3.fromRGB(255, 230, 150), 0.4, 0.3)
+	Remotos.Golpe:FireAllClients(centro + Vector3.new(0, 4, 0), texto)
+end
+
+local function cupulaVisible(pos: Vector3, radio: number, duracion: number)
+	local c = Instance.new("Part")
+	c.Name = "CupulaBoton"
+	c.Shape = Enum.PartType.Ball
+	c.Size = Vector3.new(radio * 2, radio * 2, radio * 2)
+	c.Position = pos
+	c.Anchored = true
+	c.CanCollide = false
+	c.CanQuery = false
+	c.CanTouch = false
+	c.Color = Color3.fromRGB(230, 90, 90)
+	c.Material = Enum.Material.ForceField
+	c.Transparency = 0.3
+	c.Parent = workspace
+	task.delay(duracion, function()
+		c:Destroy()
+	end)
+end
+
+local function usar(jugador: Player, h: Config.Habilidad, r: BasePart)
+	local id = h.id
+	if id == "Giro" then
+		golpeAlrededor(jugador, r.Position, h.radio or 12, h.dano or 20, "🌪️")
+	elseif id == "Aplastar" then
+		-- el cliente da el salto; el golpe llega al caer
+		task.delay(0.55, function()
+			local r2 = Jugadores.raiz(jugador)
+			if r2 then
+				golpeAlrededor(jugador, r2.Position, h.radio or 11, h.dano or 38, "💥")
+			end
+		end)
+	elseif id == "Furia" then
+		Jugadores.darFuria(jugador, h.duracion or 8)
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 4, 0), "🔥 ¡FURIA!")
+	elseif id == "Impulso" then
+		Jugadores.impulso(jugador, (h.duracion or 0.35) + 0.1)
+	elseif id == "Supersalto" or id == "Planeo" then
+		-- todo lo hace el cliente (su personaje es suyo)
+	elseif id == "Botiquin" then
+		for _, otro in Players:GetPlayers() do
+			local ro, ho = Enemigos.personajeVivo(otro)
+			if ro and ho and (ro.Position - r.Position).Magnitude <= (h.radio or 25) then
+				ho.Health = math.min(ho.MaxHealth, ho.Health + (h.cura or 30))
+				Remotos.Golpe:FireAllClients(ro.Position + Vector3.new(0, 4, 0), "🩹 +" .. (h.cura or 30))
+			end
+		end
+	elseif id == "Cupula" then
+		local radio, dur = h.radio or 12, h.duracion or 7
+		Jugadores.agregarCupula(r.Position, radio, dur, h.reduccion or 0.5)
+		cupulaVisible(r.Position, radio, dur)
+	elseif id == "Silbato" then
+		Jugadores.darAguante(jugador, h.duracion or 6, h.reduccion or 0.4)
+		local atraidos = 0
+		for _, enemigo in Enemigos.vivos() do
+			-- sólo bichos normales (los jefes tienen su propia cabeza)
+			if not enemigo.actualizarPropio and not enemigo.tutorialDe and (enemigo.pos - r.Position).Magnitude <= (h.radio or 40) then
+				if not enemigo.zona or enemigo.zona(r.Position) then
+					enemigo.objetivo = jugador
+					atraidos += 1
+				end
+			end
+		end
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 4, 0), "📯 ¡Aquí! (" .. atraidos .. ")")
+	end
+end
+
+local function pedir(jugador: Player, casilla: unknown)
+	if casilla ~= 1 and casilla ~= 2 then
+		return
+	end
+	local e = Jugadores.estado(jugador)
+	local r = Jugadores.raiz(jugador)
+	local c = jugador.Character
+	local hum = if c then c:FindFirstChildOfClass("Humanoid") else nil
+	if not e or not r or not hum or hum.Health <= 0 then
+		return
+	end
+	local id = e.partida.equipadas[casilla :: number]
+	local h = if id and id ~= "" then Config.habilidad(id) else nil
+	if not h or not table.find(e.partida.habilidades, h.id) then
+		return
+	end
+	local mias = listas[jugador]
+	if not mias then
+		mias = {}
+		listas[jugador] = mias
+	end
+	local ahora = os.clock()
+	if ahora < (mias[h.id] or 0) - 0.15 then
+		return -- todavía recargando (con un margen por el retraso de la red)
+	end
+	mias[h.id] = ahora + h.espera
+	usar(jugador, h, r)
+	Remotos.UsarHabilidad:FireClient(jugador, h.id, h.espera)
+end
+Habilidades.pedir = pedir
+
+function Habilidades.iniciar(_mapa: Mapa.Datos)
+	Remotos.Habilidad.OnServerEvent:Connect(pedir)
+	Remotos.Aprender.OnServerEvent:Connect(aprender)
+	Remotos.Equipar.OnServerEvent:Connect(equipar)
+	Remotos.Olvidar.OnServerEvent:Connect(olvidar)
+
+	local function alEntrar(jugador: Player)
+		-- al subir de nivel cambian los puntos
+		jugador:GetAttributeChangedSignal("Nivel"):Connect(function()
+			publicar(jugador)
+		end)
+		for _ = 1, 60 do
+			if not jugador.Parent then
+				return
+			end
+			if Jugadores.estado(jugador) then
+				publicar(jugador)
+				return
+			end
+			task.wait(0.5)
+		end
+	end
+	Players.PlayerAdded:Connect(alEntrar)
+	for _, j in Players:GetPlayers() do
+		task.spawn(alEntrar, j)
+	end
+	Players.PlayerRemoving:Connect(function(j)
+		listas[j] = nil
+	end)
+end
+
+return Habilidades
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Herramientas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Crea las herramientas (Tools) que el jugador lleva en la barra 1-4.
 -- El ataque no usa Tool.Activated: lo manda la acción "Atacar" (clic / botón ⚔️) y el servidor decide.
 local Herramientas = {}
@@ -2805,7 +3159,7 @@ function Herramientas.crear(id: string): Tool?
 end
 
 return Herramientas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Jefe</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">Jefe</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Rey Ácaro, jefe de la Sala. Vive en su castillo de pelusa junto a la estantería.
 --   1. Se hace bola (❗) y rueda hacia ti: la bola no recibe daño ("¡Rebota!").
 --   2. Si choca contra un muro queda 💫 MAREADO: ese es el momento de pegarle.
@@ -3240,7 +3594,7 @@ function Jefe.iniciar(mapa: Mapa.Datos)
 end
 
 return Jefe
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Estado de cada jugador: materiales, nivel, energía, misiones, objetos y escondites.
 -- El servidor es la única fuente de verdad; al cliente se le muestra con atributos del Player.
 local Players = game:GetService("Players")
@@ -3265,6 +3619,9 @@ export type Estado = {
 	invulnerableHasta: number, -- os.clock(): mientras rueda al esquivar, nada lo daña
 	lentoHasta: number, -- os.clock(): enredado en telaraña
 	atascadoHasta: number, -- os.clock(): atrapado por un juguete (no se mueve; rodar lo suelta)
+	furiaHasta: number, -- habilidad Furia: más daño
+	aguanteHasta: number, -- habilidad Silbato: menos daño recibido
+	aguante: number, -- fracción que se quita mientras dure
 	ultimoGolpe: number, -- os.clock() del último daño recibido
 	ultimaAccion: { [string]: number }, -- para limitar la frecuencia de cada remoto
 }
@@ -3568,6 +3925,9 @@ local function alEntrar(jugador: Player)
 		invulnerableHasta = 0,
 		lentoHasta = 0,
 		atascadoHasta = 0,
+		furiaHasta = 0,
+		aguanteHasta = 0,
+		aguante = 0,
 		ultimoGolpe = 0,
 		ultimaAccion = {},
 	}
@@ -3686,6 +4046,48 @@ function Jugadores.atascar(jugador: Player, segundos: number): boolean
 	return true
 end
 
+-- Cúpulas de botón (habilidad del Inventor): quien esté dentro recibe menos daño.
+type Cupula = { pos: Vector3, radio: number, hasta: number, reduccion: number }
+local cupulas: { Cupula } = {}
+function Jugadores.agregarCupula(pos: Vector3, radio: number, duracion: number, reduccion: number)
+	table.insert(cupulas, { pos = pos, radio = radio, hasta = os.clock() + duracion, reduccion = reduccion })
+end
+
+-- Cuánto multiplica el daño que hace el jugador (Furia).
+function Jugadores.multiplicadorDano(jugador: Player): number
+	local e = estados[jugador]
+	return if e and os.clock() < e.furiaHasta then 1.5 else 1
+end
+
+function Jugadores.darFuria(jugador: Player, segundos: number)
+	local e = estados[jugador]
+	if e then
+		e.furiaHasta = os.clock() + segundos
+	end
+end
+
+function Jugadores.darAguante(jugador: Player, segundos: number, reduccion: number)
+	local e = estados[jugador]
+	if e then
+		e.aguanteHasta = os.clock() + segundos
+		e.aguante = reduccion
+	end
+end
+
+-- Impulso del Explorador: invulnerable un momento y suelta si estaba atascado.
+function Jugadores.impulso(jugador: Player, segundos: number)
+	local e = estados[jugador]
+	if not e then
+		return
+	end
+	e.invulnerableHasta = math.max(e.invulnerableHasta, os.clock() + segundos)
+	if os.clock() < e.atascadoHasta then
+		e.atascadoHasta = 0
+		jugador:SetAttribute("Atascado", false)
+		aplicarVelocidad(e)
+	end
+end
+
 -- Daño que un enemigo hace a un jugador. Aquí se aplican la esquiva, el bloqueo y el campamento.
 -- Devuelve el daño que de verdad recibió.
 function Jugadores.danar(jugador: Player, dano: number, origen: Vector3): number
@@ -3709,6 +4111,19 @@ function Jugadores.danar(jugador: Player, dano: number, origen: Vector3): number
 				else Config.Defensa.BloqueoSinEscudo
 			dano *= 1 - para
 			Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		end
+	end
+	local ahora = os.clock()
+	if ahora < e.aguanteHasta then
+		dano *= 1 - e.aguante
+	end
+	for i = #cupulas, 1, -1 do
+		local c = cupulas[i]
+		if ahora > c.hasta then
+			table.remove(cupulas, i)
+		elseif (r.Position - c.pos).Magnitude < c.radio then
+			dano *= 1 - c.reduccion
+			break
 		end
 	end
 	h:TakeDamage(dano)
@@ -3886,7 +4301,7 @@ function Jugadores.iniciar(datosMapa: Mapa.Datos)
 end
 
 return Jugadores
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">Juguetes</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Juguetes</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Juguetes que el rayo encogedor despertó en la Sala.
 --   🪖 General Cuerda (jefe): soldadito de cuerda de lata. Por delante casi no le haces daño.
 --      Marcha pisando, dispara corchos (❗) y barre con la bayoneta (❗🌀). Cada ataque le gasta
@@ -4379,7 +4794,7 @@ function Juguetes.iniciar(mapa: Mapa.Datos)
 end
 
 return Juguetes
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Construye la Sala gigante en versión gris (bloques de colores, sin modelos detallados).
 -- Escala: el jugador mide ~5 studs; el sofá ~170; la estantería ~290.
 -- Ejes: el sofá está contra la pared del fondo (z = -400) y la estantería contra la pared derecha (x = +400).
@@ -4904,7 +5319,7 @@ function Mapa.construir(): Datos
 end
 
 return Mapa
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Recoger</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Recoger</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Materiales y migajas que se recogen solos al pasar cerca (el servidor mide la distancia).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -5073,7 +5488,7 @@ function Recoger.iniciar(mapa: Mapa.Datos)
 end
 
 return Recoger
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Subjefes</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Subjefes</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Subjefe de la Sala: Capitana Hormiga, en el hormiguero bajo la maceta.
 --   - Mordida fuerte de cerca.
 --   - Embestida en línea recta (❗ antes). Al terminar queda 💫 aturdida: ¡pégale ahí!
@@ -5329,7 +5744,401 @@ function Subjefes.iniciar(mapa: Mapa.Datos)
 end
 
 return Subjefes
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000019"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000016"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000015"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX0000001B"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000018"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000016"><Properties><string name="Name">Habilidades</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Habilidades en la pantalla: menú para aprender y equipar (H, 🌟 o cruceta abajo) y los dos botones
+-- de uso (Z y X en PC, R1 y L1 en control, botones grandes en celular).
+-- El servidor decide si se puede; cuando dice que sí, aquí se hace el movimiento (impulso, saltos, planeo).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+
+local jugador = Players.LocalPlayer
+local FUENTE = Enum.Font.FredokaOne
+local BLANCO = Color3.new(1, 1, 1)
+local OSCURO = Color3.fromRGB(30, 26, 24)
+local GRIS = Color3.fromRGB(90, 90, 90)
+
+local function texto(nombre: string): string
+	local v = jugador:GetAttribute(nombre)
+	return if type(v) == "string" then v else ""
+end
+
+local function numero(nombre: string): number
+	local v = jugador:GetAttribute(nombre)
+	return if type(v) == "number" then v else 0
+end
+
+local function aprendidas(): { string }
+	local t = texto("Habilidades")
+	return if t == "" then {} else string.split(t, ",")
+end
+
+local function esquinas(g: GuiObject, radio: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radio)
+	c.Parent = g
+end
+
+local function borde(g: GuiObject, grosor: number)
+	local s = Instance.new("UIStroke")
+	s.Thickness = grosor
+	s.Color = OSCURO
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = g
+end
+
+local function etiqueta(padre: Instance, t: string, tam: UDim2, pos: UDim2): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = tam
+	l.Position = pos
+	l.Text = t
+	l.Font = FUENTE
+	l.TextScaled = true
+	l.TextColor3 = BLANCO
+	l.TextStrokeTransparency = 0.5
+	l.Parent = padre
+	return l
+end
+
+local function boton(padre: Instance, t: string, tam: UDim2, pos: UDim2, color: Color3): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = tam
+	b.Position = pos
+	b.BackgroundColor3 = color
+	b.Text = t
+	b.Font = FUENTE
+	b.TextScaled = true
+	b.TextColor3 = BLANCO
+	b.TextStrokeTransparency = 0.4
+	b.Parent = padre
+	esquinas(b, 10)
+	borde(b, 2)
+	return b
+end
+
+-- ===================== Pantalla =====================
+local gui = Instance.new("ScreenGui")
+gui.Name = "Habilidades"
+gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+gui.DisplayOrder = 2
+gui.Parent = jugador:WaitForChild("PlayerGui")
+local escala = Instance.new("UIScale")
+escala.Parent = gui
+local function ajustarEscala()
+	local camara = workspace.CurrentCamera
+	if camara then
+		local corto = math.min(camara.ViewportSize.X, camara.ViewportSize.Y)
+		escala.Scale = math.clamp(corto / 720, 0.6, 1.25)
+	end
+end
+ajustarEscala()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarEscala)
+end
+
+-- Botón para abrir el menú (debajo de 🔨 Fabricar)
+local botonMenu = boton(gui, "🌟 Habilidades", UDim2.fromOffset(150, 50), UDim2.new(1, -162, 0, 132), Color3.fromRGB(150, 90, 200))
+local aviso = etiqueta(botonMenu, "", UDim2.fromOffset(26, 26), UDim2.new(1, -14, 0, -12))
+aviso.BackgroundColor3 = Color3.fromRGB(230, 60, 60)
+aviso.BackgroundTransparency = 0
+esquinas(aviso, 13)
+
+-- Los dos botones de uso (abajo a la derecha, a la izquierda de los botones táctiles)
+local barraUso = Instance.new("Frame")
+barraUso.AnchorPoint = Vector2.new(1, 1)
+barraUso.Size = UDim2.fromOffset(156, 76)
+barraUso.Position = UDim2.new(1, -262, 1, -140)
+barraUso.BackgroundTransparency = 1
+barraUso.Parent = gui
+
+type Casilla = { boton: TextButton, tecla: TextLabel, espera: TextLabel }
+local casillas: { Casilla } = {}
+for i = 1, 2 do
+	local b = boton(barraUso, "", UDim2.fromOffset(72, 72), UDim2.fromOffset((i - 1) * 82, 2), Color3.fromRGB(110, 80, 160))
+	local tecla = etiqueta(b, "", UDim2.fromOffset(26, 20), UDim2.fromOffset(2, 50))
+	local espera = etiqueta(b, "", UDim2.fromScale(1, 1), UDim2.new())
+	espera.BackgroundColor3 = OSCURO
+	espera.BackgroundTransparency = 0.35
+	espera.Visible = false
+	esquinas(espera, 10)
+	casillas[i] = { boton = b, tecla = tecla, espera = espera }
+end
+
+local function ponerTeclas()
+	local tactil = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local mando = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	casillas[1].tecla.Text = if tactil then "" elseif mando then "R1" else "Z"
+	casillas[2].tecla.Text = if tactil then "" elseif mando then "L1" else "X"
+	botonMenu.Text = if tactil then "🌟 Habilidades" elseif mando then "🌟 Habilidades ⬇" else "🌟 Habilidades (H)"
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(ponerTeclas)
+ponerTeclas()
+
+-- ===================== Menú =====================
+local menu = Instance.new("Frame")
+menu.AnchorPoint = Vector2.new(0.5, 0.5)
+menu.Size = UDim2.fromOffset(600, 420)
+menu.Position = UDim2.fromScale(0.5, 0.52)
+menu.BackgroundColor3 = Color3.fromRGB(45, 35, 60)
+menu.Visible = false
+menu.Parent = gui
+esquinas(menu, 16)
+borde(menu, 4)
+local titulo = etiqueta(menu, "🌟 Habilidades", UDim2.new(1, -330, 0, 40), UDim2.fromOffset(16, 8))
+titulo.TextXAlignment = Enum.TextXAlignment.Left
+local repartir = boton(menu, "♻️ Repartir otra vez", UDim2.fromOffset(200, 40), UDim2.new(1, -264, 0, 10), Color3.fromRGB(110, 100, 90))
+local cerrar = boton(menu, "✖", UDim2.fromOffset(44, 44), UDim2.new(1, -54, 0, 8), Color3.fromRGB(170, 60, 50))
+local ayuda = etiqueta(menu, "1 punto por cada nivel. Llevas 2 equipadas. Repartir otra vez: sólo en el campamento.", UDim2.new(1, -24, 0, 20), UDim2.new(0, 12, 1, -28))
+ayuda.TextColor3 = Color3.fromRGB(210, 200, 230)
+
+type Tarjeta = { h: Config.Habilidad, estado: TextLabel, accion: TextButton, a1: TextButton, a2: TextButton }
+local tarjetas: { Tarjeta } = {}
+for c, rama in Config.Ramas do
+	local columna = Instance.new("Frame")
+	columna.Size = UDim2.fromOffset(186, 330)
+	columna.Position = UDim2.fromOffset(12 + (c - 1) * 194, 56)
+	columna.BackgroundColor3 = rama.color
+	columna.BackgroundTransparency = 0.55
+	columna.Parent = menu
+	esquinas(columna, 12)
+	etiqueta(columna, rama.icono .. " " .. rama.nombre, UDim2.new(1, -10, 0, 28), UDim2.fromOffset(5, 4))
+	local fila = 0
+	for _, h in Config.Habilidades do
+		if h.rama == rama.id then
+			local t = Instance.new("Frame")
+			t.Size = UDim2.new(1, -12, 0, 94)
+			t.Position = UDim2.fromOffset(6, 36 + fila * 98)
+			t.BackgroundColor3 = OSCURO
+			t.BackgroundTransparency = 0.25
+			t.Parent = columna
+			esquinas(t, 10)
+			local nombre = etiqueta(t, h.icono .. " " .. h.nombre, UDim2.new(1, -8, 0, 22), UDim2.fromOffset(4, 2))
+			nombre.TextXAlignment = Enum.TextXAlignment.Left
+			local estado = etiqueta(t, h.descripcion, UDim2.new(1, -8, 0, 36), UDim2.fromOffset(4, 24))
+			estado.TextXAlignment = Enum.TextXAlignment.Left
+			estado.TextWrapped = true
+			estado.TextColor3 = Color3.fromRGB(225, 220, 235)
+			local accion = boton(t, "Aprender", UDim2.new(1, -8, 0, 28), UDim2.fromOffset(4, 62), Color3.fromRGB(70, 150, 80))
+			local a1 = boton(t, "→ 1", UDim2.new(0.5, -6, 0, 28), UDim2.fromOffset(4, 62), Color3.fromRGB(110, 80, 160))
+			local a2 = boton(t, "→ 2", UDim2.new(0.5, -6, 0, 28), UDim2.new(0.5, 2, 0, 62), Color3.fromRGB(110, 80, 160))
+			accion.Activated:Connect(function()
+				Remotos.Aprender:FireServer(h.id)
+			end)
+			a1.Activated:Connect(function()
+				Remotos.Equipar:FireServer(h.id, 1)
+			end)
+			a2.Activated:Connect(function()
+				Remotos.Equipar:FireServer(h.id, 2)
+			end)
+			table.insert(tarjetas, { h = h, estado = estado, accion = accion, a1 = a1, a2 = a2 })
+			fila += 1
+		end
+	end
+end
+
+local function actualizar()
+	local mias = aprendidas()
+	local nivel = numero("Nivel")
+	local puntos = numero("PuntosHabilidad")
+	local e1, e2 = texto("Equipada1"), texto("Equipada2")
+	titulo.Text = "🌟 Habilidades · Puntos: " .. puntos
+	aviso.Text = tostring(puntos)
+	aviso.Visible = puntos > 0
+	for _, t in tarjetas do
+		local h = t.h
+		local la = table.find(mias, h.id) ~= nil
+		t.accion.Visible = not la
+		t.a1.Visible = la
+		t.a2.Visible = la
+		if la then
+			t.a1.Text = if e1 == h.id then "✔ 1" else "→ 1"
+			t.a2.Text = if e2 == h.id then "✔ 2" else "→ 2"
+			t.a1.BackgroundColor3 = if e1 == h.id then Color3.fromRGB(200, 160, 40) else Color3.fromRGB(110, 80, 160)
+			t.a2.BackgroundColor3 = if e2 == h.id then Color3.fromRGB(200, 160, 40) else Color3.fromRGB(110, 80, 160)
+		else
+			local falta = h.requiere and not table.find(mias, h.requiere)
+			if nivel < h.nivel then
+				t.accion.Text = "🔒 Nivel " .. h.nivel
+				t.accion.BackgroundColor3 = GRIS
+			elseif falta then
+				local previa = Config.habilidad(h.requiere or "")
+				t.accion.Text = "🔒 Antes: " .. (if previa then previa.icono else "")
+				t.accion.BackgroundColor3 = GRIS
+			else
+				t.accion.Text = "Aprender (1 ⭐)"
+				t.accion.BackgroundColor3 = if puntos > 0 then Color3.fromRGB(70, 150, 80) else Color3.fromRGB(120, 100, 80)
+			end
+		end
+	end
+	-- botones de uso
+	for i, cas in casillas do
+		local id = if i == 1 then e1 else e2
+		local h = Config.habilidad(id)
+		cas.boton.Text = if h then h.icono else ""
+		barraUso.Visible = e1 ~= "" or e2 ~= ""
+		cas.boton.Visible = h ~= nil
+	end
+end
+for _, nombre in { "Habilidades", "Equipada1", "Equipada2", "PuntosHabilidad", "Nivel" } do
+	jugador:GetAttributeChangedSignal(nombre):Connect(actualizar)
+end
+actualizar()
+
+local function abrir(si: boolean)
+	menu.Visible = si
+	if si then
+		actualizar()
+	end
+end
+cerrar.Activated:Connect(function()
+	abrir(false)
+end)
+repartir.Activated:Connect(function()
+	Remotos.Olvidar:FireServer()
+end)
+
+-- ===================== Usar =====================
+local listaEn: { [string]: number } = {} -- id -> os.clock() en que vuelve a estar lista
+
+local function partes(): (Humanoid?, BasePart?)
+	local c = jugador.Character
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if h and r and r:IsA("BasePart") and h.Health > 0 then
+		return h, r
+	end
+	return nil, nil
+end
+
+local function pedir(casilla: number)
+	if UserInputService:GetFocusedTextBox() or menu.Visible then
+		return
+	end
+	local id = texto(if casilla == 1 then "Equipada1" else "Equipada2")
+	if id == "" or os.clock() < (listaEn[id] or 0) then
+		return
+	end
+	Remotos.Habilidad:FireServer(casilla)
+end
+
+-- El servidor aceptó: hacer el movimiento que toque.
+Remotos.UsarHabilidad.OnClientEvent:Connect(function(id: unknown, espera: unknown)
+	if type(id) ~= "string" or type(espera) ~= "number" then
+		return
+	end
+	listaEn[id] = os.clock() + espera
+	local hab = Config.habilidad(id)
+	local h, r = partes()
+	if not hab or not h or not r then
+		return
+	end
+	if id == "Impulso" then
+		local dir = h.MoveDirection
+		if dir.Magnitude < 0.1 then
+			dir = r.CFrame.LookVector
+		end
+		dir = Vector3.new(dir.X, 0, dir.Z).Unit
+		local ancla = Instance.new("Attachment")
+		ancla.Parent = r
+		local empuje = Instance.new("LinearVelocity")
+		empuje.Attachment0 = ancla
+		empuje.RelativeTo = Enum.ActuatorRelativeTo.World
+		empuje.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		empuje.PrimaryTangentAxis = Vector3.new(1, 0, 0)
+		empuje.SecondaryTangentAxis = Vector3.new(0, 0, 1)
+		empuje.PlaneVelocity = Vector2.new(dir.X, dir.Z) * (hab.fuerza or 85)
+		empuje.MaxForce = 1e6
+		empuje.Parent = r
+		task.delay(hab.duracion or 0.35, function()
+			empuje:Destroy()
+			ancla:Destroy()
+		end)
+	elseif id == "Supersalto" or id == "Aplastar" then
+		local subida = if id == "Supersalto" then (hab.fuerza or 95) else 45
+		h:ChangeState(Enum.HumanoidStateType.Jumping)
+		task.defer(function()
+			local v = r.AssemblyLinearVelocity
+			r.AssemblyLinearVelocity = Vector3.new(v.X, subida, v.Z)
+		end)
+	elseif id == "Planeo" then
+		local fin = os.clock() + (hab.duracion or 6)
+		local conexion: RBXScriptConnection
+		conexion = RunService.Heartbeat:Connect(function()
+			local _, r2 = partes()
+			if not r2 or os.clock() > fin then
+				conexion:Disconnect()
+				return
+			end
+			local v = r2.AssemblyLinearVelocity
+			if v.Y < -8 then
+				r2.AssemblyLinearVelocity = Vector3.new(v.X, -8, v.Z)
+			end
+		end)
+	end
+end)
+
+-- Cuenta atrás sobre los botones
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		for i, cas in casillas do
+			local id = texto(if i == 1 then "Equipada1" else "Equipada2")
+			local falta = (listaEn[id] or 0) - os.clock()
+			cas.espera.Visible = falta > 0
+			if falta > 0 then
+				cas.espera.Text = tostring(math.ceil(falta))
+			end
+		end
+	end
+end)
+
+-- ===================== Controles (Input Action System) =====================
+local contexto = Instance.new("InputContext")
+contexto.Name = "Habilidades"
+contexto.Priority = 1000
+
+local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton): InputAction
+	local a = Instance.new("InputAction")
+	a.Name = nombre
+	a.Type = Enum.InputActionType.Bool
+	for i, k in teclas do
+		local b = Instance.new("InputBinding")
+		b.Name = nombre .. i
+		b.KeyCode = k
+		b.Parent = a
+	end
+	local b = Instance.new("InputBinding")
+	b.Name = nombre .. "Boton"
+	b.UIButton = ui
+	b.Parent = a
+	a.Parent = contexto
+	return a
+end
+
+local usar1 = accion("Habilidad1", { Enum.KeyCode.Z, Enum.KeyCode.ButtonR1 }, casillas[1].boton)
+local usar2 = accion("Habilidad2", { Enum.KeyCode.X, Enum.KeyCode.ButtonL1 }, casillas[2].boton)
+local abrirMenu = accion("MenuHabilidades", { Enum.KeyCode.H, Enum.KeyCode.DPadDown }, botonMenu)
+contexto.Parent = jugador:WaitForChild("PlayerScripts")
+
+usar1.Pressed:Connect(function()
+	pedir(1)
+end)
+usar2.Pressed:Connect(function()
+	pedir(2)
+end)
+abrirMenu.Pressed:Connect(function()
+	if not UserInputService:GetFocusedTextBox() then
+		abrir(not menu.Visible)
+	end
+end)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000017"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Pantalla del jugador y controles (PC, celular y control).
 -- Controles con el Input Action System: cada acción tiene tecla, botón de control y botón táctil.
 local Players = game:GetService("Players")
@@ -6134,7 +6943,7 @@ if numeroAtributo("Mision") == 1 then
 	destello:Destroy()
 end
 
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000018"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000017"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Este script vacío reemplaza al "Health" por defecto de Roblox, que regenera vida sola.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX0000001A"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000019"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Este script vacío reemplaza al "Health" por defecto de Roblox, que regenera vida sola.
 -- En Mundo Miniatura la vida se regenera desde el servidor sólo si tienes energía
 -- (ver server/Jugadores.luau).
 ]]></ProtectedString></Properties></Item></Item></Item></roblox>
