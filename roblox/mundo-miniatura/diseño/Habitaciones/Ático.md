@@ -5,6 +5,7 @@ niveles: "35+"
 jefe: "[[Rey Rata]]"
 pieza_del_rayo: Núcleo
 estado: propuesta
+subjefe: "[[Capitán Rata]]"
 ---
 # Ático
 
@@ -25,6 +26,9 @@ Zona 8 de 8 · niveles recomendados 35+ · [[Mundo Miniatura]]
 | Rata exploradora | corre en grupo y roba materiales |
 | Murciélago | ataca desde el techo |
 | Polilla gigante | versión grande de las del cuarto |
+| Araña lobo | caza en la oscuridad; muy fuerte |
+| Escarabajo del rayo | brilla con energía del rayo y explota al morir |
+| Ratón mensajero | si no lo detienes, llama a las ratas |
 
 ## Lugares
 - Laboratorio del inventor
@@ -36,3 +40,9 @@ Vigas estrechas sobre el vacío; el polvo del rayo te encoge aún más por unos 
 
 ## Jefe
 [[Rey Rata]] → suelta la pieza del rayo: **Núcleo**
+
+## Subjefe
+[[Capitán Rata]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
+
+## Jefe errante que puede llegar
+[[Rata Gris Gigante]] — ver [[Jefes que aparecen con el tiempo]].

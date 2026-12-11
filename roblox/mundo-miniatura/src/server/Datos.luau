@@ -39,7 +39,7 @@ function Datos.nueva(): Partida
 		version = VERSION,
 		nivel = 1,
 		exp = 0,
-		materiales = { Clips = 0, Botones = 0, Pelusa = 0, Hilo = 0 },
+		materiales = { Clips = 0, Botones = 0, Pelusa = 0, Hilo = 0, Mandibula = 0, PataSaltamontes = 0 },
 		objetos = {},
 		vendas = 0,
 		mision = 1,

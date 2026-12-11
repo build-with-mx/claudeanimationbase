@@ -2,13 +2,14 @@
 -- Números y listas del juego en un solo lugar, para ajustar la dificultad sin tocar la lógica.
 -- Escala: un jugador mide ~5 studs. Todo lo de la casa es gigante a su lado.
 
-export type Material = "Clips" | "Botones" | "Pelusa" | "Hilo"
+export type Material = "Clips" | "Botones" | "Pelusa" | "Hilo" | "Mandibula" | "PataSaltamontes"
 
 export type InfoMaterial = {
 	id: Material,
 	nombre: string,
 	icono: string,
 	color: Color3,
+	trofeo: boolean?, -- trofeos de subjefes y jefes: no se ven en la barra ni se pueden robar
 }
 
 export type Receta = {
@@ -28,6 +29,7 @@ export type Receta = {
 	cura: number?,
 	-- equipo (se lleva puesto, no ocupa la barra)
 	bloqueo: number?, -- fracción del daño que detiene al bloquear de frente
+	salto: number?, -- altura de salto con este equipo
 }
 
 export type Mision = {
@@ -43,6 +45,8 @@ Config.Materiales = {
 	{ id = "Botones", nombre = "Botones", icono = "🔘", color = Color3.fromRGB(230, 90, 90) },
 	{ id = "Pelusa", nombre = "Pelusa", icono = "☁️", color = Color3.fromRGB(205, 205, 215) },
 	{ id = "Hilo", nombre = "Hilo", icono = "🧵", color = Color3.fromRGB(90, 140, 240) },
+	{ id = "Mandibula", nombre = "Mandíbula de capitana", icono = "🦷", color = Color3.fromRGB(120, 40, 30), trofeo = true },
+	{ id = "PataSaltamontes", nombre = "Pata de saltamontes", icono = "🦵", color = Color3.fromRGB(90, 160, 60), trofeo = true },
 } :: { InfoMaterial }
 
 local recetas: { Receta } = {
@@ -93,6 +97,29 @@ local recetas: { Receta } = {
 		empuje = 60,
 	},
 	{
+		id = "Lanza",
+		nombre = "Lanza de mandíbula",
+		icono = "🔱",
+		descripcion = "Trofeo de la Capitana Hormiga. Largo alcance.",
+		nivel = 4,
+		costo = { Mandibula = 1, Clips = 3, Hilo = 2 },
+		tipo = "arma",
+		dano = 18,
+		espera = 0.5,
+		alcance = 12,
+		empuje = 25,
+	},
+	{
+		id = "Ancas",
+		nombre = "Ancas de saltamontes",
+		icono = "🦗",
+		descripcion = "Trofeo del Saltamontes Tronador. Saltas mucho más alto.",
+		nivel = 5,
+		costo = { PataSaltamontes = 1, Hilo = 3, Botones = 5 },
+		tipo = "equipo",
+		salto = 13,
+	},
+	{
 		id = "Nido",
 		nombre = "Nido de pelusa",
 		icono = "🪺",
@@ -126,6 +153,12 @@ Config.Exp = {
 	Acaro = 15,
 	Pececillo = 10,
 	Rey = 120,
+	Pulga = 4,
+	Arana = 12,
+	Escarabajo = 20,
+	HormigaSoldado = 15,
+	Capitana = 150,
+	Saltamontes = 250,
 	Mision = 15,
 }
 
@@ -217,7 +250,128 @@ Config.Enemigos = {
 		ProbMigaja = 0.3,
 		Radio = 3,
 	},
+	-- salta en grupos, muy rápida y en zigzag
+	Pulga = {
+		Vida = 8,
+		Dano = 4,
+		EsperaGolpe = 0.8,
+		Velocidad = 19,
+		RadioAlerta = 35,
+		RadioCorrea = 70,
+		Reaparece = 25,
+		ProbMigaja = 0.15,
+		Radio = 1.5,
+	},
+	-- se queda lejos y lanza telaraña (❗) que te frena
+	Arana = {
+		Vida = 28,
+		Dano = 6,
+		EsperaGolpe = 3, -- entre disparos
+		Velocidad = 12,
+		RadioAlerta = 50,
+		RadioCorrea = 90,
+		Reaparece = 30,
+		ProbMigaja = 0.5,
+		Radio = 2.5,
+	},
+	-- coraza al frente; embiste (❗). Pégale por los lados o por detrás
+	Escarabajo = {
+		Vida = 90,
+		Dano = 20,
+		EsperaGolpe = 1.5, -- descanso tras embestir
+		Velocidad = 7,
+		RadioAlerta = 40,
+		RadioCorrea = 90,
+		Reaparece = 40,
+		ProbMigaja = 0.8,
+		Radio = 3.5,
+	},
+	-- escolta de la Capitana Hormiga
+	HormigaSoldado = {
+		Vida = 45,
+		Dano = 10,
+		EsperaGolpe = 1.0,
+		Velocidad = 13,
+		RadioAlerta = 45,
+		RadioCorrea = 80,
+		Reaparece = 30,
+		ProbMigaja = 0.4,
+		Radio = 3.5,
+	},
 } :: { [string]: InfoEnemigo }
+
+Config.Arana = {
+	DistanciaIdeal = 24, -- se mantiene a esta distancia
+	Apuntar = 0.7, -- aviso antes de disparar
+	VelocidadTela = 45,
+	RadioTela = 4.5,
+	Lento = 3, -- segundos frenado
+}
+
+Config.Escarabajo = {
+	Apuntar = 0.8,
+	VelocidadCarga = 34,
+	DuracionCarga = 1.2,
+	CorazaFrente = 0.15, -- daño que recibe por delante
+	Espalda = 1.3, -- daño que recibe por los lados o detrás
+}
+
+Config.Lento = {
+	Factor = 0.5, -- velocidad al estar enredado en telaraña
+}
+
+-- Subjefe de la Sala: Capitana Hormiga, en el hormiguero bajo la maceta
+Config.Capitana = {
+	VidaBase = 900,
+	VidaPorJugadorExtra = 350,
+	DanoMordida = 15,
+	DanoCarga = 28,
+	DanoAcido = 7, -- por segundo dentro del charco
+	Velocidad = 12,
+	VelocidadCarga = 42,
+	Apuntar = 0.8,
+	DuracionCarga = 1.0,
+	Aturdida = 2.2,
+	MultiplicadorNormal = 0.5,
+	MultiplicadorAturdida = 1.6,
+	RadioCorrea = 75, -- no se aleja más de su hormiguero
+	Escolta = 2, -- hormigas soldado que siempre la acompañan
+	EscoltaMax = 5,
+	Charco = 6, -- segundos que dura el ácido
+	RadioCharco = 7,
+	Reaparece = 240,
+	PremioBotones = 25,
+}
+
+-- Jefe errante: Saltamontes Tronador (aparece con el tiempo, entra por la ventana)
+Config.Saltamontes = {
+	VidaBase = 1800,
+	VidaPorJugadorExtra = 600,
+	DanoAplastar = 45, -- si te cae encima
+	DanoOnda = 28, -- onda de choque por el suelo (sáltala)
+	DanoChirrido = 26,
+	DanoPatada = 32,
+	RadioAplastar = 9,
+	RadioOnda = 26,
+	AlcanceChirrido = 42,
+	Velocidad = 10,
+	AireSalto = 1.4, -- segundos en el aire (su sombra marca dónde cae)
+	AlturaSalto = 55,
+	DistanciaSalto = 70,
+	SaltosAntesDeCansarse = 3,
+	Cansado = 4,
+	MultiplicadorNormal = 0.5,
+	MultiplicadorCansado = 1.5,
+	Furioso = 0.4, -- con menos de esta fracción de vida salta dos veces seguidas
+	RadioPelea = 160, -- sólo ataca a jugadores a esta distancia
+	Duracion = 6 * 60, -- si nadie lo vence, se va
+	PrimeraVez = 8 * 60,
+	PrimeraVezEnStudio = 90,
+	IntervaloMin = 12 * 60,
+	IntervaloMax = 18 * 60,
+	Aviso = 60, -- segundos de aviso antes de llegar
+	PremioBotones = 60,
+}
 
 Config.Acaro = {
 	Agacharse = 0.6, -- aviso antes de saltar

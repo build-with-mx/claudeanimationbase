@@ -25,6 +25,9 @@ export type Datos = {
 	salidaSofa: BasePart,
 	cima: BasePart,
 	clipInicial: BasePart,
+	hormiguero: Vector3, -- donde vive la Capitana Hormiga
+	ventana: Vector3, -- por donde entra el Saltamontes Tronador
+	llegadaSaltamontes: Vector3,
 }
 
 local carpeta: Folder
@@ -285,6 +288,47 @@ local function decoracion()
 	luz(foco, Color3.fromRGB(255, 235, 200), 60, 1)
 end
 
+-- Hormiguero junto a la maceta: un montículo de tierra con la entrada al nido.
+-- Devuelve el punto del suelo donde espera la Capitana Hormiga.
+local function hormiguero(): Vector3
+	local tierra = Color3.fromRGB(120, 85, 55)
+	local monticulo = bloque("Hormiguero", Vector3.new(44, 44, 44), CFrame.new(-340, -10, -250), tierra, Enum.Material.Ground)
+	monticulo.Shape = Enum.PartType.Ball
+	local cima = bloque("Hormiguero", Vector3.new(22, 22, 22), CFrame.new(-342, 8, -252), Color3.fromRGB(105, 75, 50), Enum.Material.Ground)
+	cima.Shape = Enum.PartType.Ball
+	local boca = bloque("BocaHormiguero", Vector3.new(1, 9, 9), CFrame.new(-320, 4, -246) * CFrame.Angles(0, math.rad(-20), 0), Color3.fromRGB(25, 18, 12))
+	boca.CanCollide = false
+	-- granitos de tierra alrededor
+	local azar = Random.new(5)
+	for _ = 1, 14 do
+		local a = azar:NextNumber(0, math.pi * 2)
+		local d = azar:NextNumber(24, 36)
+		local r = azar:NextNumber(2, 4)
+		local g = bloque("Tierra", Vector3.new(r, r, r), CFrame.new(-340 + math.cos(a) * d, r / 2 - 0.5, -250 + math.sin(a) * d), tierra, Enum.Material.Ground)
+		g.Shape = Enum.PartType.Ball
+		g.CanCollide = false
+	end
+	local cartel = caja("CartelHormiguero", Vector3.new(-300, 0, -276), Vector3.new(-299, 14, -260), MADERA_OSCURA)
+	letrero(cartel, "🐜 Hormiguero de la CAPITANA", Enum.NormalId.Right)
+	return Vector3.new(-290, 1, -230)
+end
+
+-- Ventana en la pared del frente: por ahí entra el Saltamontes Tronador.
+local function ventana(): Vector3
+	local marco = Color3.fromRGB(245, 245, 240)
+	local x0, x1, y0, y1 = -230, -70, 160, 300
+	caja("MarcoVentana", Vector3.new(x0 - 6, y0 - 6, 396), Vector3.new(x1 + 6, y0, 400), marco)
+	caja("MarcoVentana", Vector3.new(x0 - 6, y1, 396), Vector3.new(x1 + 6, y1 + 6, 400), marco)
+	caja("MarcoVentana", Vector3.new(x0 - 6, y0, 396), Vector3.new(x0, y1, 400), marco)
+	caja("MarcoVentana", Vector3.new(x1, y0, 396), Vector3.new(x1 + 6, y1, 400), marco)
+	caja("MarcoVentana", Vector3.new(-153, y0, 397), Vector3.new(-147, y1, 400), marco)
+	local vidrio = caja("Vidrio", Vector3.new(x0, y0, 398), Vector3.new(x1, y1, 399), Color3.fromRGB(170, 215, 255), Enum.Material.Glass)
+	vidrio.Transparency = 0.6
+	-- alféizar ancho: ahí se asoma el saltamontes antes de entrar
+	caja("Alfeizar", Vector3.new(x0 - 10, y0 - 10, 380), Vector3.new(x1 + 10, y0 - 6, 400), marco)
+	return Vector3.new(-150, y0 - 6, 388)
+end
+
 -- Dónde aparecen materiales. Unos cuantos dentro del campamento para la primera misión.
 local function puntos_de_materiales(): { PuntoMaterial }
 	local puntos: { PuntoMaterial } = {}
@@ -312,6 +356,7 @@ local function puntos_de_materiales(): { PuntoMaterial }
 				and not (x > 195 and x < 245 and z > 215 and z < 265) -- cubo
 				and not (x > -335 and x < -225 and z > 145 and z < 265) -- calcetín
 				and not (x > 160 and z < -105) -- castillo del Rey Ácaro
+				and not (x > -370 and x < -310 and z > -280 and z < -220) -- hormiguero
 			if libre then
 				local y = if math.abs(x) < 170 and z > -110 and z < 130 then 2.5 else 1.5
 				agregar(material, x, y, z)
@@ -351,6 +396,20 @@ local function puntos_de_enemigos(): { PuntoEnemigo }
 	-- pececillos de plata
 	for _, p in { { 150, 150 }, { -150, -70 }, { 280, 200 } } do
 		agregar("Pececillo", p[1], p[2])
+	end
+	-- pulgas en grupos de 4
+	for _, p in { { -280, 100 }, { 60, 300 }, { 300, 250 } } do
+		for i = 0, 3 do
+			agregar("Pulga", p[1] + (i % 2) * 8, p[2] + math.floor(i / 2) * 8)
+		end
+	end
+	-- arañas de rincón
+	for _, p in { { -370, -30 }, { 370, 300 }, { -340, 380 }, { 160, 370 } } do
+		agregar("Arana", p[1], p[2])
+	end
+	-- escarabajos de alfombra
+	for _, p in { { -60, 100 }, { 110, -90 }, { -200, 230 } } do
+		agregar("Escarabajo", p[1], p[2])
 	end
 	return puntos
 end
@@ -415,6 +474,8 @@ function Mapa.construir(): Datos
 	local cima = estanteria()
 	local arena = castillo()
 	decoracion()
+	local nido = hormiguero()
+	local puntoVentana = ventana()
 
 	local clip = bloque("ClipInicial", Vector3.new(0.5, 1.2, 3), CFrame.new(0, 1.5, -312) * CFrame.Angles(0, math.rad(30), math.rad(70)), Color3.fromRGB(200, 210, 225), Enum.Material.Metal)
 	clip.CanCollide = false
@@ -432,6 +493,9 @@ function Mapa.construir(): Datos
 		salidaSofa = salida,
 		cima = cima,
 		clipInicial = clip,
+		hormiguero = nido,
+		ventana = puntoVentana,
+		llegadaSaltamontes = Vector3.new(-150, 1, 260),
 	}
 end
 

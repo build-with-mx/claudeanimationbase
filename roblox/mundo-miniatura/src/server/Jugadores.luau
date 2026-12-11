@@ -21,6 +21,7 @@ export type Estado = {
 	corriendo: boolean,
 	bloqueando: boolean,
 	invulnerableHasta: number, -- os.clock(): mientras rueda al esquivar, nada lo daña
+	lentoHasta: number, -- os.clock(): enredado en telaraña
 	ultimoGolpe: number, -- os.clock() del último daño recibido
 	ultimaAccion: { [string]: number }, -- para limitar la frecuencia de cada remoto
 }
@@ -28,6 +29,7 @@ export type Estado = {
 local Jugadores = {}
 
 local estados: { [Player]: Estado } = {}
+local aplicarVelocidad: (Estado) -> () -- se define más abajo
 local mapa: Mapa.Datos
 
 -- Lo que pasa al empezar cada misión (lo conecta init: p. ej. sacar la hormiga del tutorial).
@@ -197,6 +199,7 @@ function Jugadores.darObjeto(jugador: Player, id: string)
 	end
 	publicarMateriales(e)
 	equipar(e)
+	aplicarVelocidad(e)
 end
 
 function Jugadores.usarVenda(jugador: Player, cura: number): boolean
@@ -293,6 +296,7 @@ local function alAparecer(e: Estado, personaje: Model)
 		end
 	end)
 	task.defer(equipar, e)
+	task.defer(aplicarVelocidad, e)
 	local nidos = e.partida.escondites
 	local ultimo = nidos[#nidos]
 	if ultimo then
@@ -319,6 +323,7 @@ local function alEntrar(jugador: Player)
 		corriendo = false,
 		bloqueando = false,
 		invulnerableHasta = 0,
+		lentoHasta = 0,
 		ultimoGolpe = 0,
 		ultimaAccion = {},
 	}
@@ -349,22 +354,60 @@ local function alSalir(jugador: Player)
 end
 
 local function velocidadDe(e: Estado): number
+	local v = Config.Velocidad.Normal
 	if e.bloqueando then
-		return Config.Defensa.VelocidadBloqueando
+		v = Config.Defensa.VelocidadBloqueando
 	elseif e.partida.energia <= 0 then
-		return Config.Velocidad.SinEnergia
+		v = Config.Velocidad.SinEnergia
 	elseif e.corriendo then
-		return Config.Velocidad.Corriendo
+		v = Config.Velocidad.Corriendo
 	end
-	return Config.Velocidad.Normal
+	if os.clock() < e.lentoHasta then
+		v *= Config.Lento.Factor
+	end
+	return v
 end
 
-local function aplicarVelocidad(e: Estado)
+local function alturaSalto(e: Estado): number
+	local mejor = 7.2 -- la de Roblox
+	for _, r in Config.Recetas do
+		local s = r.salto
+		if s and e.partida.objetos[r.id] and s > mejor then
+			mejor = s
+		end
+	end
+	return mejor
+end
+
+function aplicarVelocidad(e: Estado)
 	local h = humanoide(e.jugador)
 	local v = velocidadDe(e)
 	if h and h.WalkSpeed ~= v then
 		h.WalkSpeed = v
 	end
+	local s = alturaSalto(e)
+	if h and (h.UseJumpPower or h.JumpHeight ~= s) then
+		h.UseJumpPower = false
+		h.JumpHeight = s
+	end
+end
+Jugadores.aplicarVelocidad = aplicarVelocidad
+
+-- Telaraña: frena al jugador unos segundos.
+function Jugadores.ralentizar(jugador: Player, segundos: number)
+	local e = estados[jugador]
+	if not e or os.clock() < e.invulnerableHasta then
+		return
+	end
+	e.lentoHasta = math.max(e.lentoHasta, os.clock() + segundos)
+	jugador:SetAttribute("Enredado", true)
+	aplicarVelocidad(e)
+	task.delay(segundos + 0.05, function()
+		if estados[jugador] == e and os.clock() >= e.lentoHasta then
+			jugador:SetAttribute("Enredado", false)
+			aplicarVelocidad(e)
+		end
+	end)
 end
 
 -- Daño que un enemigo hace a un jugador. Aquí se aplican la esquiva, el bloqueo y el campamento.
@@ -408,9 +451,9 @@ function Jugadores.robar(jugador: Player): string?
 		return nil
 	end
 	local opciones = {}
-	for material, n in e.partida.materiales do
-		if n > 0 then
-			table.insert(opciones, material)
+	for _, info in Config.Materiales do
+		if not info.trofeo and (e.partida.materiales[info.id] or 0) > 0 then
+			table.insert(opciones, info.id)
 		end
 	end
 	if #opciones == 0 then

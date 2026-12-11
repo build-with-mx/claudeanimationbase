@@ -118,6 +118,7 @@ local function modelo(): (Model, BasePart)
 end
 
 local function publicar(e: Enemigo)
+	e.modelo:SetAttribute("Nombre", if e.vida < e.vidaMax / 2 then "👑 Rey Ácaro 😡 ¡FURIOSO!" else "👑 Rey Ácaro")
 	e.modelo:SetAttribute("Vida", math.max(0, math.floor(e.vida)))
 	e.modelo:SetAttribute("VidaMax", e.vidaMax)
 	e.modelo:SetAttribute("Peleando", peleando)

@@ -44,9 +44,11 @@ export type Enemigo = {
 	saltoDesde: Vector3,
 	saltoHasta: Vector3,
 	robado: string?,
+	siguienteAtaque: number,
+	golpeados: { [Player]: boolean }, -- para no golpear dos veces en la misma embestida
 	-- para el jefe y sus esbirros
 	zona: ((Vector3) -> boolean)?, -- si existe, sólo persigue a jugadores dentro
-	multiplicador: ((Enemigo) -> number)?, -- cuánto daño recibe (0 = rebota)
+	multiplicador: ((Enemigo, Player?) -> number)?, -- cuánto daño recibe (0 = rebota)
 	actualizarPropio: ((Enemigo, number, number) -> ())?,
 	alDanar: ((Enemigo, Player) -> ())?,
 	alMorir: ((Enemigo) -> ())?,
@@ -58,6 +60,7 @@ carpeta.Parent = workspace
 Enemigos.carpeta = carpeta
 
 local lista: { Enemigo } = {}
+local corazaEscarabajo: (Enemigo, Player?) -> number
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 
@@ -126,19 +129,84 @@ local function patas(m: Model, color: Color3, n: number, largo: number, ancho: n
 	return salida
 end
 
-local function modeloHormiga(nombre: string): (Model, BasePart)
-	local cafe = Color3.fromRGB(70, 40, 30)
-	return Enemigos.armarModelo(nombre, Vector3.new(3, 3, 8), function(m)
+-- Hormiga: también sirve para la hormiga soldado y la Capitana (más grandes y rojizas).
+local function modeloHormiga(nombre: string, color: Color3?, escala: number?): (Model, BasePart)
+	local cafe = color or Color3.fromRGB(70, 40, 30)
+	local k = escala or 1
+	return Enemigos.armarModelo(nombre, Vector3.new(3, 3, 8) * k, function(m)
+		local function bolaH(n: string, d: number, x: number, y: number, z: number, c: Color3): Pieza
+			return { p = pieza(m, n, Vector3.new(d, d, d) * k, c, Enum.PartType.Ball), off = CFrame.new(x * k, y * k, z * k) }
+		end
 		local piezas: { Pieza } = {
-			{ p = pieza(m, "Abdomen", Vector3.new(4.2, 4.2, 4.2), cafe, Enum.PartType.Ball), off = CFrame.new(0, 0.6, 2.4) },
-			{ p = pieza(m, "Torax", Vector3.new(2.6, 2.6, 2.6), cafe, Enum.PartType.Ball), off = CFrame.new(0, 0.3, -0.3) },
-			{ p = pieza(m, "Cabeza", Vector3.new(2.8, 2.8, 2.8), cafe, Enum.PartType.Ball), off = CFrame.new(0, 0.6, -2.6) },
+			bolaH("Abdomen", 4.2, 0, 0.6, 2.4, cafe),
+			bolaH("Torax", 2.6, 0, 0.3, -0.3, cafe),
+			bolaH("Cabeza", 2.8, 0, 0.6, -2.6, cafe),
 		}
 		for _, lado in { -1, 1 } do
-			table.insert(piezas, { p = pieza(m, "Ojo", Vector3.new(0.6, 0.6, 0.6), Color3.new(1, 1, 1), Enum.PartType.Ball), off = CFrame.new(lado * 0.9, 1.2, -3.6) })
+			table.insert(piezas, bolaH("Ojo", 0.6, lado * 0.9, 1.2, -3.6, Color3.new(1, 1, 1)))
+			if k > 1 then -- mandíbulas visibles en las grandes
+				table.insert(piezas, { p = pieza(m, "Mandibula", Vector3.new(0.5, 0.5, 2) * k, Color3.fromRGB(40, 20, 15), nil), off = CFrame.new(lado * 0.6 * k, 0.2 * k, -4.2 * k) * CFrame.Angles(0, lado * math.rad(25), 0) })
+			end
 		end
-		for _, p in patas(m, cafe, 3, 3.2, 1.8) do
+		for _, p in patas(m, cafe, 3, 3.2 * k, 1.8 * k) do
 			table.insert(piezas, p)
+		end
+		return piezas
+	end)
+end
+Enemigos.modeloHormiga = modeloHormiga
+
+local function modeloPulga(nombre: string): (Model, BasePart)
+	local color = Color3.fromRGB(110, 60, 40)
+	return Enemigos.armarModelo(nombre, Vector3.new(1.6, 1.6, 2), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Cuerpo", Vector3.new(1.4, 1.8, 2.2), color, nil), off = CFrame.new(0, 0.2, 0) },
+			{ p = pieza(m, "Cabeza", Vector3.new(0.8, 0.8, 0.8), color, Enum.PartType.Ball), off = CFrame.new(0, 0.3, -1.3) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = pieza(m, "PataSalto", Vector3.new(0.3, 0.3, 2.2), color, nil), off = CFrame.new(lado * 0.8, -0.4, 0.6) * CFrame.Angles(math.rad(30), 0, 0) })
+		end
+		return piezas
+	end)
+end
+
+local function modeloArana(nombre: string): (Model, BasePart)
+	local color = Color3.fromRGB(45, 40, 40)
+	return Enemigos.armarModelo(nombre, Vector3.new(3, 3, 4), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Abdomen", Vector3.new(3, 3, 3), color, Enum.PartType.Ball), off = CFrame.new(0, 0.5, 1.2) },
+			{ p = pieza(m, "Cabeza", Vector3.new(1.8, 1.8, 1.8), color, Enum.PartType.Ball), off = CFrame.new(0, 0.2, -1) },
+			{ p = pieza(m, "Marca", Vector3.new(1, 0.2, 1), Color3.fromRGB(200, 60, 40), nil), off = CFrame.new(0, 2, 1.2) },
+		}
+		for _, lado in { -1, 1 } do
+			for i = 1, 2 do
+				table.insert(piezas, { p = pieza(m, "Ojo", Vector3.new(0.4, 0.4, 0.4), Color3.fromRGB(230, 40, 40), Enum.PartType.Ball), off = CFrame.new(lado * 0.4 * i, 0.7, -1.8) })
+			end
+		end
+		for _, p in patas(m, color, 4, 4, 1.8) do
+			table.insert(piezas, p)
+		end
+		return piezas
+	end)
+end
+
+local function modeloEscarabajo(nombre: string): (Model, BasePart)
+	local negro = Color3.fromRGB(35, 30, 30)
+	local manchas = Color3.fromRGB(200, 170, 110)
+	return Enemigos.armarModelo(nombre, Vector3.new(5, 4, 7), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Caparazon", Vector3.new(5.5, 4, 6.5), negro, Enum.PartType.Ball), off = CFrame.new(0, 0.6, 0.6) },
+			{ p = pieza(m, "Coraza", Vector3.new(5, 3.4, 1.2), Color3.fromRGB(90, 85, 80), nil), off = CFrame.new(0, 0.4, -2.8) },
+			{ p = pieza(m, "Cabeza", Vector3.new(2, 1.5, 1.5), negro, nil), off = CFrame.new(0, -0.2, -3.8) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = pieza(m, "Mancha", Vector3.new(1.2, 1.2, 1.2), manchas, Enum.PartType.Ball), off = CFrame.new(lado * 1.4, 2.4, 1) })
+		end
+		for _, p in patas(m, negro, 3, 3, 2.4) do
+			table.insert(piezas, p)
+		end
+		for _, info in piezas do
+			info.p.Material = Enum.Material.Metal
 		end
 		return piezas
 	end)
@@ -239,6 +307,8 @@ function Enemigos.nuevo(tipo: string, cfg: Config.InfoEnemigo, modelo: Model, ra
 		saltoDesde = casa,
 		saltoHasta = casa,
 		robado = nil,
+		siguienteAtaque = 0,
+		golpeados = {},
 		zona = nil,
 		multiplicador = nil,
 		actualizarPropio = nil,
@@ -257,6 +327,55 @@ function Enemigos.colocar(e: Enemigo, extra: CFrame?)
 	e.modelo:PivotTo(if extra then cf * extra else cf)
 end
 
+-- La coraza del escarabajo para casi todo el daño que llega por delante.
+function corazaEscarabajo(e: Enemigo, atacante: Player?): number
+	local c = if atacante then atacante.Character else nil
+	local r = if c then c:FindFirstChild("HumanoidRootPart") else nil
+	if r and r:IsA("BasePart") then
+		local hacia = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+		if hacia.Magnitude > 0.1 and hacia.Unit:Dot(e.mira) > 0.35 then
+			return Config.Escarabajo.CorazaFrente
+		end
+	end
+	return Config.Escarabajo.Espalda
+end
+
+-- ===================== Proyectiles (telaraña, ácido) =====================
+type Proyectil = { parte: Part, desde: Vector3, hasta: Vector3, inicio: number, duracion: number, alLlegar: (Vector3) -> () }
+local proyectiles: { Proyectil } = {}
+
+-- Lanza una bola visible de `desde` a `hasta` (en línea recta, con un pequeño arco).
+-- Al llegar llama a alLlegar con el punto de impacto: así se puede esquivar moviéndose.
+function Enemigos.disparar(desde: Vector3, hasta: Vector3, velocidad: number, color: Color3, tamano: number, alLlegar: (Vector3) -> ())
+	local p = Instance.new("Part")
+	p.Name = "Proyectil"
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(tamano, tamano, tamano)
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Color = color
+	p.Material = Enum.Material.Neon
+	p.Position = desde
+	p.Parent = carpeta
+	local duracion = math.max(0.15, (hasta - desde).Magnitude / velocidad)
+	table.insert(proyectiles, { parte = p, desde = desde, hasta = hasta, inicio = os.clock(), duracion = duracion, alLlegar = alLlegar })
+end
+
+local function moverProyectiles(ahora: number)
+	for i = #proyectiles, 1, -1 do
+		local pr = proyectiles[i]
+		local t = math.clamp((ahora - pr.inicio) / pr.duracion, 0, 1)
+		pr.parte.Position = pr.desde:Lerp(pr.hasta, t) + Vector3.new(0, 4 * 3 * t * (1 - t), 0)
+		if t >= 1 then
+			table.remove(proyectiles, i)
+			pr.parte:Destroy()
+			pr.alLlegar(pr.hasta)
+		end
+	end
+end
+
 export type Opciones = { tutorialDe: Player?, reaparece: boolean?, zona: ((Vector3) -> boolean)? }
 
 function Enemigos.crear(tipo: string, casa: Vector3, opciones: Opciones?): Enemigo?
@@ -267,7 +386,19 @@ function Enemigos.crear(tipo: string, casa: Vector3, opciones: Opciones?): Enemi
 	local tutorialDe = if opciones then opciones.tutorialDe else nil
 	local nombre = if tutorialDe then "HormigaInicial_" .. tutorialDe.UserId else tipo
 	local modelo, raiz, alto
-	if tipo == "Acaro" then
+	if tipo == "Pulga" then
+		modelo, raiz = modeloPulga(nombre)
+		alto = 1
+	elseif tipo == "Arana" then
+		modelo, raiz = modeloArana(nombre)
+		alto = 1.6
+	elseif tipo == "Escarabajo" then
+		modelo, raiz = modeloEscarabajo(nombre)
+		alto = 2.2
+	elseif tipo == "HormigaSoldado" then
+		modelo, raiz = modeloHormiga(nombre, Color3.fromRGB(130, 40, 25), 1.25)
+		alto = 1.9
+	elseif tipo == "Acaro" then
 		modelo, raiz = modeloAcaro(nombre)
 		alto = 1.8
 	elseif tipo == "Pececillo" then
@@ -279,6 +410,9 @@ function Enemigos.crear(tipo: string, casa: Vector3, opciones: Opciones?): Enemi
 	end
 	local e = Enemigos.nuevo(tipo, cfg, modelo, raiz, alto, casa)
 	e.barra = barraDeVida(raiz, alto + 2.5)
+	if tipo == "Escarabajo" then
+		e.multiplicador = corazaEscarabajo
+	end
 	if opciones then
 		e.tutorialDe = tutorialDe
 		e.objetivo = tutorialDe
@@ -363,7 +497,7 @@ function Enemigos.danar(e: Enemigo, atacante: Player, dano: number, empuje: Vect
 	if not e.vivo then
 		return
 	end
-	local mult = if e.multiplicador then e.multiplicador(e) else 1
+	local mult = if e.multiplicador then e.multiplicador(e, atacante) else 1
 	local final = math.floor(dano * mult + 0.5)
 	Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, e.alto + 1, 0), if final <= 0 then "¡Rebota!" else tostring(final))
 	if final <= 0 then
@@ -667,6 +801,171 @@ local function pececillo(e: Enemigo, dt: number, ahora: number)
 	end
 end
 
+local function pulga(e: Enemigo, dt: number, ahora: number)
+	local r = elegirObjetivo(e, nil)
+	local destino: Vector3? = nil
+	if r then
+		-- zigzag: cada medio segundo cambia de lado
+		if ahora >= e.estadoHasta then
+			e.estadoHasta = ahora + 0.5
+			local lado = Vector3.new(-e.mira.Z, 0, e.mira.X) * (math.random() * 16 - 8)
+			e.paseo = lado
+		end
+		local plano = distanciaPlana(r.Position, e.pos)
+		destino = r.Position + (if plano > 6 then e.paseo or Vector3.zero else Vector3.zero)
+		if plano < e.radio + 2 and math.abs(r.Position.Y - e.pos.Y) < 6 and ahora - e.ultimoGolpe > e.cfg.EsperaGolpe then
+			e.ultimoGolpe = ahora
+			Jugadores.danar(e.objetivo :: Player, e.cfg.Dano, e.pos)
+		end
+	else
+		destino = pasear(e, ahora)
+	end
+	Enemigos.mover(e, destino, if r then e.cfg.Velocidad else e.cfg.Velocidad * 0.4, dt)
+	if e.vivo then
+		Enemigos.colocar(e, CFrame.new(0, math.abs(math.sin(ahora * 9)) * 1.5, 0)) -- saltitos
+	end
+end
+
+local function arana(e: Enemigo, dt: number, ahora: number)
+	local cfg = Config.Arana
+	if e.estado == "apunta" then
+		local r = if e.objetivo then personajeVivo(e.objetivo :: Player) else nil
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+		end
+		Enemigos.colocar(e, CFrame.Angles(math.rad(15), 0, 0)) -- se levanta para disparar
+		if ahora >= e.estadoHasta then
+			e.estado = "anda"
+			Enemigos.cartel(e, nil)
+			e.siguienteAtaque = ahora + e.cfg.EsperaGolpe
+			if r then
+				-- dispara a donde estabas: si te mueves, falla
+				local punto = r.Position - Vector3.new(0, 2.5, 0)
+				local dano = e.cfg.Dano
+				Enemigos.disparar(e.pos + Vector3.new(0, 2, 0), punto, cfg.VelocidadTela, Color3.fromRGB(240, 240, 250), 1.6, function(impacto)
+					local alguno = false
+					for _, j in Players:GetPlayers() do
+						local rj = personajeVivo(j)
+						if rj and distanciaPlana(rj.Position, impacto) < cfg.RadioTela and math.abs(rj.Position.Y - 3 - impacto.Y) < 6 then
+							if Jugadores.danar(j, dano, impacto) > 0 then
+								Jugadores.ralentizar(j, cfg.Lento)
+								Jugadores.aviso(j, "🕸️ ¡Telaraña! Vas más lento", "mal")
+								alguno = true
+							end
+						end
+					end
+					-- la tela queda un momento en el suelo
+					local tela = Instance.new("Part")
+					tela.Name = "Telarana"
+					tela.Shape = Enum.PartType.Cylinder
+					tela.Size = Vector3.new(0.2, cfg.RadioTela * 2, cfg.RadioTela * 2)
+					tela.CFrame = CFrame.new(impacto + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+					tela.Anchored = true
+					tela.CanCollide = false
+					tela.CanQuery = false
+					tela.Color = Color3.fromRGB(245, 245, 250)
+					tela.Transparency = if alguno then 0.1 else 0.4
+					tela.Parent = carpeta
+					task.delay(cfg.Lento, function()
+						tela:Destroy()
+					end)
+				end)
+			end
+		end
+		return
+	end
+
+	local r = elegirObjetivo(e, nil)
+	if not r then
+		Enemigos.mover(e, pasear(e, ahora), e.cfg.Velocidad * 0.5, dt)
+		return
+	end
+	local d = distanciaPlana(r.Position, e.pos)
+	if d < e.radio + 2 and ahora - e.ultimoGolpe > 1.2 then
+		e.ultimoGolpe = ahora
+		Jugadores.danar(e.objetivo :: Player, e.cfg.Dano, e.pos) -- mordida si te acercas
+	end
+	if ahora >= e.siguienteAtaque and d < e.cfg.RadioAlerta then
+		e.estado, e.estadoHasta = "apunta", ahora + cfg.Apuntar
+		Enemigos.cartel(e, "❗")
+		return
+	end
+	-- se mantiene a distancia: se acerca si estás lejos, se aleja si estás cerca
+	local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+	local destino: Vector3? = nil
+	if d > cfg.DistanciaIdeal + 4 then
+		destino = r.Position
+	elseif d < cfg.DistanciaIdeal - 8 and plano.Magnitude > 0.1 then
+		destino = e.pos - plano.Unit * 10
+	end
+	Enemigos.mover(e, destino, e.cfg.Velocidad, dt)
+	if plano.Magnitude > 0.1 then
+		e.mira = plano.Unit -- siempre te mira
+		Enemigos.colocar(e, nil)
+	end
+end
+
+local function escarabajo(e: Enemigo, dt: number, ahora: number)
+	local cfg = Config.Escarabajo
+	if e.estado == "apunta" then
+		local r = if e.objetivo then personajeVivo(e.objetivo :: Player) else nil
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+		end
+		Enemigos.colocar(e, CFrame.new((math.random() - 0.5) * 0.5, 0, 0)) -- escarba el suelo
+		if ahora >= e.estadoHasta then
+			e.estado, e.estadoHasta = "carga", ahora + cfg.DuracionCarga
+			table.clear(e.golpeados)
+			Enemigos.cartel(e, nil)
+		end
+		return
+	elseif e.estado == "carga" then
+		local antes = e.pos
+		Enemigos.mover(e, e.pos + e.mira * 20, cfg.VelocidadCarga, dt)
+		for _, j in Players:GetPlayers() do
+			local rj = personajeVivo(j)
+			if rj and not e.golpeados[j] and distanciaPlana(rj.Position, e.pos) < e.radio + 2 and math.abs(rj.Position.Y - 3 - e.pos.Y) < 5 then
+				e.golpeados[j] = true
+				Jugadores.danar(j, e.cfg.Dano, e.pos - e.mira * 4)
+			end
+		end
+		-- se detiene al acabar o si chocó con algo
+		if ahora >= e.estadoHasta or (e.pos - antes).Magnitude < 0.01 then
+			e.estado, e.estadoHasta = "descansa", ahora + e.cfg.EsperaGolpe
+			e.siguienteAtaque = ahora + e.cfg.EsperaGolpe + 2.5
+		end
+		return
+	elseif e.estado == "descansa" then
+		if ahora >= e.estadoHasta then
+			e.estado = "anda"
+		end
+		return
+	end
+
+	local r = elegirObjetivo(e, nil)
+	if not r then
+		Enemigos.mover(e, pasear(e, ahora), e.cfg.Velocidad, dt)
+		return
+	end
+	local d = distanciaPlana(r.Position, e.pos)
+	if d > 9 and d < 35 and ahora >= e.siguienteAtaque then
+		e.estado, e.estadoHasta = "apunta", ahora + cfg.Apuntar
+		Enemigos.cartel(e, "❗")
+		return
+	end
+	if d < e.radio + 2 and ahora - e.ultimoGolpe > 1.2 then
+		e.ultimoGolpe = ahora
+		Jugadores.danar(e.objetivo :: Player, math.floor(e.cfg.Dano * 0.5), e.pos)
+	end
+	Enemigos.mover(e, if d > e.radio + 1 then r.Position else nil, e.cfg.Velocidad, dt)
+end
+
 local function actualizar(e: Enemigo, dt: number, ahora: number)
 	local tutorial = e.tutorialDe
 	if tutorial and not tutorial.Parent then
@@ -680,6 +979,12 @@ local function actualizar(e: Enemigo, dt: number, ahora: number)
 		acaro(e, dt, ahora)
 	elseif e.tipo == "Pececillo" then
 		pececillo(e, dt, ahora)
+	elseif e.tipo == "Pulga" then
+		pulga(e, dt, ahora)
+	elseif e.tipo == "Arana" then
+		arana(e, dt, ahora)
+	elseif e.tipo == "Escarabajo" then
+		escarabajo(e, dt, ahora)
 	else
 		hormiga(e, dt, ahora)
 	end
@@ -692,6 +997,7 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 	end
 	RunService.Heartbeat:Connect(function(dt)
 		local ahora = os.clock()
+		moverProyectiles(ahora)
 		for i = #lista, 1, -1 do
 			local e = lista[i]
 			if e and e.vivo then

@@ -144,8 +144,13 @@ lista.FillDirection = Enum.FillDirection.Horizontal
 lista.Padding = UDim.new(0, 6)
 lista.Parent = fila
 local textosMaterial: { [string]: TextLabel } = {}
+local cajasTrofeo: { [string]: Frame } = {} -- los trofeos sólo se ven cuando tienes alguno
 for _, m in Config.Materiales do
 	local caja = Instance.new("Frame")
+	if m.trofeo then
+		cajasTrofeo[m.id] = caja
+		caja.Visible = false
+	end
 	caja.Size = UDim2.fromOffset(56, 34)
 	caja.BackgroundColor3 = OSCURO
 	caja.BackgroundTransparency = 0.25
@@ -567,6 +572,9 @@ local function actualizarMateriales()
 	for id, t in textosMaterial do
 		t.Text = (ICONO_MATERIAL[id] or "") .. numeroAtributo(id)
 	end
+	for id, caja in cajasTrofeo do
+		caja.Visible = numeroAtributo(id) > 0
+	end
 	if menu.Visible then
 		actualizarMenu()
 	end
@@ -682,7 +690,7 @@ barraJefe.Position = UDim2.new(0.5, 0, 0, 64)
 barraJefe.BackgroundTransparency = 1
 barraJefe.Visible = false
 barraJefe.Parent = gui
-local nombreJefe = etiqueta(barraJefe, "👑 Rey Ácaro", UDim2.new(1, 0, 0, 22), UDim2.new())
+local nombreJefe = etiqueta(barraJefe, "", UDim2.new(1, 0, 0, 22), UDim2.new())
 local ponerVidaJefe = barra(barraJefe, UDim2.fromOffset(0, 26), Color3.fromRGB(200, 60, 160), "👑")
 
 local polvo = Instance.new("Frame")
@@ -693,6 +701,11 @@ polvo.Visible = false
 polvo.ZIndex = 0
 polvo.Parent = gui
 
+-- aviso de telaraña: vas más lento un momento
+local enredado = etiqueta(gui, "🕸️ ¡Enredado! Vas más lento", UDim2.fromOffset(320, 30), UDim2.new(0.5, -160, 1, -170))
+enredado.TextColor3 = Color3.fromRGB(230, 230, 240)
+enredado.Visible = false
+
 -- cada momento: muestra la barra del jefe si peleas cerca (y baja los avisos) y el polvo si estás dentro
 task.spawn(function()
 	while true do
@@ -700,16 +713,29 @@ task.spawn(function()
 		local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart")
 		local pos = if raiz and raiz:IsA("BasePart") then raiz.Position else nil
 
+		-- el jefe, subjefe o jefe errante peleando más cerca (publican Nombre, Vida y VidaMax)
 		local enemigos = workspace:FindFirstChild("Enemigos")
-		local rey = if enemigos then enemigos:FindFirstChild("ReyAcaro") else nil
 		local mostrar = false
-		if rey and rey:IsA("Model") and rey:GetAttribute("Peleando") == true and pos and rey.PrimaryPart then
-			mostrar = (rey.PrimaryPart.Position - pos).Magnitude < 220
-			local vida = rey:GetAttribute("Vida")
-			local maximo = rey:GetAttribute("VidaMax")
-			if type(vida) == "number" and type(maximo) == "number" then
-				ponerVidaJefe(vida, maximo, nil)
-				nombreJefe.Text = if vida < maximo / 2 then "👑 Rey Ácaro 😡 ¡FURIOSO!" else "👑 Rey Ácaro"
+		if enemigos and pos then
+			local mejor: Model? = nil
+			local mejorDist = 220
+			for _, m in enemigos:GetChildren() do
+				if m:IsA("Model") and m:GetAttribute("Peleando") == true and m.PrimaryPart then
+					local d = (m.PrimaryPart.Position - pos).Magnitude
+					if d < mejorDist then
+						mejor, mejorDist = m, d
+					end
+				end
+			end
+			if mejor then
+				local vida = mejor:GetAttribute("Vida")
+				local maximo = mejor:GetAttribute("VidaMax")
+				local nombre = mejor:GetAttribute("Nombre")
+				if type(vida) == "number" and type(maximo) == "number" and maximo > 0 then
+					mostrar = true
+					ponerVidaJefe(vida, maximo, nil)
+					nombreJefe.Text = if type(nombre) == "string" then nombre else ""
+				end
 			end
 		end
 		barraJefe.Visible = mostrar
@@ -726,6 +752,7 @@ task.spawn(function()
 			end
 		end
 		polvo.Visible = dentro
+		enredado.Visible = jugador:GetAttribute("Enredado") == true
 	end
 end)
 

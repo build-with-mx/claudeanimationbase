@@ -5,6 +5,7 @@ niveles: "5-10"
 jefe: "[[Ciempiés del Desagüe]]"
 pieza_del_rayo: Bobina
 estado: propuesta
+subjefe: "[[Babosa Gelatina]]"
 ---
 # Baño
 
@@ -25,6 +26,9 @@ Zona 2 de 8 · niveles recomendados 5-10 · [[Mundo Miniatura]]
 | Mosquito | vuela; su picadura te roba energía |
 | Larva del desagüe | lenta, aguanta mucho |
 | Babosa | deja un rastro resbaloso |
+| Mosca del desagüe | sale en nube; tapa la vista |
+| Araña de tina | teje redes junto al agua que te atrapan |
+| Caracol de humedad | se mete en su concha: sólo se daña cuando saca la cabeza |
 
 ## Lugares
 - Lavabo (se sube por el cable del secador)
@@ -36,3 +40,9 @@ Gotas gigantes que caen de la llave y te empujan.
 
 ## Jefe
 [[Ciempiés del Desagüe]] → suelta la pieza del rayo: **Bobina**
+
+## Subjefe
+[[Babosa Gelatina]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
+
+## Jefe errante que puede llegar
+[[Saltamontes Tronador]] — ver [[Jefes que aparecen con el tiempo]].
