@@ -27,7 +27,9 @@ end
 return {
 	Atacar = evento("Atacar"), -- cliente -> servidor: sin datos
 	Correr = evento("Correr"), -- cliente -> servidor: boolean
+	Bloquear = evento("Bloquear"), -- cliente -> servidor: boolean
+	Esquivar = evento("Esquivar"), -- cliente -> servidor: sin datos (el cliente rueda; el servidor da invulnerabilidad)
 	Fabricar = evento("Fabricar"), -- cliente -> servidor: id de receta (string)
 	Aviso = evento("Aviso"), -- servidor -> cliente: texto, tipo ("bien" | "mal" | "nivel")
-	Golpe = evento("Golpe"), -- servidor -> clientes: posición de un golpe (para efectos)
+	Golpe = evento("Golpe"), -- servidor -> clientes: posición y texto de un golpe ("10", "¡Rebota!", "🛡️")
 }

@@ -18,7 +18,7 @@ export type Receta = {
 	descripcion: string,
 	nivel: number, -- nivel mínimo para fabricarla
 	costo: { [string]: number }, -- material -> cantidad
-	tipo: "arma" | "curacion" | "escondite",
+	tipo: "arma" | "curacion" | "escondite" | "equipo",
 	-- armas
 	dano: number?,
 	espera: number?, -- segundos entre golpes
@@ -26,6 +26,8 @@ export type Receta = {
 	empuje: number?,
 	-- curación
 	cura: number?,
+	-- equipo (se lleva puesto, no ocupa la barra)
+	bloqueo: number?, -- fracción del daño que detiene al bloquear de frente
 }
 
 export type Mision = {
@@ -66,6 +68,16 @@ local recetas: { Receta } = {
 		costo = { Pelusa = 3, Hilo = 1 },
 		tipo = "curacion",
 		cura = 40,
+	},
+	{
+		id = "Escudo",
+		nombre = "Escudo de botón",
+		icono = "🛡️",
+		descripcion = "Al bloquear detienes casi todo el daño.",
+		nivel = 2,
+		costo = { Botones = 4, Hilo = 2 },
+		tipo = "equipo",
+		bloqueo = 0.8,
 	},
 	{
 		id = "Martillo",
@@ -111,6 +123,9 @@ Config.Exp = {
 	Material = 1,
 	Fabricar = 5,
 	Hormiga = 12,
+	Acaro = 15,
+	Pececillo = 10,
+	Rey = 120,
 	Mision = 15,
 }
 
@@ -142,15 +157,99 @@ Config.Escondites = {
 	DistanciaMinimaCampamento = 60,
 }
 
-Config.Hormiga = {
-	Vida = 30,
-	Dano = 8,
-	EsperaGolpe = 1.2,
-	Velocidad = 11, -- más lenta que el jugador: siempre puedes huir
-	RadioAlerta = 45,
-	RadioCorrea = 90, -- si se aleja tanto de su casa, vuelve
-	Reaparece = 20,
-	ProbMigaja = 0.7,
+-- Bloquear y esquivar
+Config.Defensa = {
+	BloqueoSinEscudo = 0.5, -- fracción del daño que detienes bloqueando sin escudo
+	VelocidadBloqueando = 8,
+	EsquivarEspera = 0.9, -- segundos entre esquivas
+	EsquivarInvulnerable = 0.45, -- segundos en que nada te daña al rodar
+	EsquivarEnergia = 5,
+	EsquivarVelocidad = 70, -- studs por segundo durante el rodar
+	EsquivarDuracion = 0.22,
+}
+
+export type InfoEnemigo = {
+	Vida: number,
+	Dano: number,
+	EsperaGolpe: number,
+	Velocidad: number,
+	RadioAlerta: number,
+	RadioCorrea: number, -- si se aleja tanto de su casa, vuelve
+	Reaparece: number,
+	ProbMigaja: number,
+	Radio: number, -- tamaño para recibir golpes
+}
+
+Config.Enemigos = {
+	-- débil, lenta: siempre puedes huir
+	Hormiga = {
+		Vida = 30,
+		Dano = 8,
+		EsperaGolpe = 1.2,
+		Velocidad = 11,
+		RadioAlerta = 45,
+		RadioCorrea = 90,
+		Reaparece = 20,
+		ProbMigaja = 0.7,
+		Radio = 3,
+	},
+	-- se agacha (❗) y salta hacia donde estabas: esquiva o bloquea, y pégale al aterrizar
+	Acaro = {
+		Vida = 20,
+		Dano = 12,
+		EsperaGolpe = 1.6, -- descanso después de cada salto
+		Velocidad = 9,
+		RadioAlerta = 32,
+		RadioCorrea = 80,
+		Reaparece = 25,
+		ProbMigaja = 0.5,
+		Radio = 2.5,
+	},
+	-- rápido: te roba un material y huye. Corre (Shift) para alcanzarlo
+	Pececillo = {
+		Vida = 15,
+		Dano = 0,
+		EsperaGolpe = 3,
+		Velocidad = 20, -- más rápido que caminar (16), más lento que correr (24)
+		RadioAlerta = 40,
+		RadioCorrea = 120,
+		Reaparece = 30,
+		ProbMigaja = 0.3,
+		Radio = 3,
+	},
+} :: { [string]: InfoEnemigo }
+
+Config.Acaro = {
+	Agacharse = 0.6, -- aviso antes de saltar
+	DuracionSalto = 0.7,
+	AlturaSalto = 10,
+	DistanciaSalto = 30,
+	RadioImpacto = 5,
+}
+
+Config.Pececillo = {
+	TiempoHuida = 7, -- si no lo alcanzas en este tiempo, se escapa con tu material
+	VelocidadHuida = 21,
+}
+
+Config.Rey = {
+	VidaBase = 600,
+	VidaPorJugadorExtra = 300, -- con más gente peleando tiene más vida
+	DanoBola = 22,
+	DanoContacto = 10,
+	VelocidadCaminar = 8,
+	VelocidadBola = 46,
+	VelocidadBolaFurioso = 60, -- con menos de la mitad de vida
+	PreparaBola = 1.0, -- aviso (❗) antes de rodar
+	Mareado = 3.5, -- segundos vulnerable tras chocar contra el muro
+	MareadoFurioso = 2.6,
+	MultiplicadorMareado = 1.5, -- daño que recibe mareado
+	MultiplicadorNormal = 0.35, -- daño que recibe de pie (la bola rebota: 0)
+	Polvo = 7, -- segundos que dura la nube de polvo
+	RadioPolvo = 38,
+	EsbirrosMax = 5,
+	Reaparece = 60,
+	PremioBotones = 30,
 }
 
 Config.Recoger = {
@@ -166,9 +265,10 @@ local misiones: { Mision } = {
 	{ id = "salir", texto = "Sal de debajo del sofá", objetivo = "SalidaSofa" },
 	{ id = "materiales", texto = "Junta 10 pelusas ☁️ y 3 hilos 🧵" },
 	{ id = "nido", texto = "Construye tu primer escondite (🪺 Nido)" },
-	{ id = "estanteria", texto = "Sube a lo alto de la estantería, libro por libro", objetivo = "CimaEstanteria" },
+	{ id = "estanteria", texto = "Sube a lo alto de la estantería y mira la Lente", objetivo = "CimaEstanteria" },
 	{ id = "nivel3", texto = "Llega a nivel 3 y fabrica el martillo de botón" },
-	{ id = "fin", texto = "El Rey Ácaro guarda la Lente… (llega en la próxima versión)" },
+	{ id = "rey", texto = "Vence al Rey Ácaro: esquiva su bola y pégale cuando quede mareado", objetivo = "CastilloRey" },
+	{ id = "fin", texto = "¡Tienes la Lente! 🔍 Pieza 1 de 8 del rayo. El Baño llega pronto…" },
 }
 Config.Misiones = misiones
 

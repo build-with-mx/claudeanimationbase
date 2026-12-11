@@ -19,6 +19,8 @@ export type Estado = {
 	partida: Partida,
 	puedeGuardar: boolean,
 	corriendo: boolean,
+	bloqueando: boolean,
+	invulnerableHasta: number, -- os.clock(): mientras rueda al esquivar, nada lo daña
 	ultimoGolpe: number, -- os.clock() del último daño recibido
 	ultimaAccion: { [string]: number }, -- para limitar la frecuencia de cada remoto
 }
@@ -74,6 +76,12 @@ local function publicarMateriales(e: Estado)
 		e.jugador:SetAttribute(clave, valor)
 	end
 	e.jugador:SetAttribute("Vendas", e.partida.vendas)
+	local objetos = {}
+	for id in e.partida.objetos do
+		table.insert(objetos, id)
+	end
+	table.sort(objetos)
+	e.jugador:SetAttribute("Objetos", table.concat(objetos, ","))
 end
 
 local function publicarNivel(e: Estado)
@@ -309,6 +317,8 @@ local function alEntrar(jugador: Player)
 		partida = partida,
 		puedeGuardar = puedeGuardar,
 		corriendo = false,
+		bloqueando = false,
+		invulnerableHasta = 0,
 		ultimoGolpe = 0,
 		ultimaAccion = {},
 	}
@@ -338,6 +348,81 @@ local function alSalir(jugador: Player)
 	end
 end
 
+local function velocidadDe(e: Estado): number
+	if e.bloqueando then
+		return Config.Defensa.VelocidadBloqueando
+	elseif e.partida.energia <= 0 then
+		return Config.Velocidad.SinEnergia
+	elseif e.corriendo then
+		return Config.Velocidad.Corriendo
+	end
+	return Config.Velocidad.Normal
+end
+
+local function aplicarVelocidad(e: Estado)
+	local h = humanoide(e.jugador)
+	local v = velocidadDe(e)
+	if h and h.WalkSpeed ~= v then
+		h.WalkSpeed = v
+	end
+end
+
+-- Daño que un enemigo hace a un jugador. Aquí se aplican la esquiva, el bloqueo y el campamento.
+-- Devuelve el daño que de verdad recibió.
+function Jugadores.danar(jugador: Player, dano: number, origen: Vector3): number
+	local e = estados[jugador]
+	local h = humanoide(jugador)
+	local r = raiz(jugador)
+	if not e or not h or not r or h.Health <= 0 or Config.enZonaSegura(r.Position) then
+		return 0
+	end
+	if os.clock() < e.invulnerableHasta then
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "💨")
+		return 0
+	end
+	if e.bloqueando then
+		local hacia = Vector3.new(origen.X - r.Position.X, 0, origen.Z - r.Position.Z)
+		local frente = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+		if hacia.Magnitude < 0.1 or hacia.Unit:Dot(frente.Unit) > 0.2 then
+			local escudo = Config.receta("Escudo")
+			local para = if e.partida.objetos.Escudo and escudo and escudo.bloqueo
+				then escudo.bloqueo
+				else Config.Defensa.BloqueoSinEscudo
+			dano *= 1 - para
+			Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		end
+	end
+	h:TakeDamage(dano)
+	return dano
+end
+
+-- Un pececillo intenta robar: quita 1 de un material al azar. Devuelve cuál, o nil si no pudo.
+function Jugadores.robar(jugador: Player): string?
+	local e = estados[jugador]
+	local r = raiz(jugador)
+	if not e or not r or os.clock() < e.invulnerableHasta or Config.enZonaSegura(r.Position) then
+		return nil
+	end
+	if e.bloqueando then
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		return nil
+	end
+	local opciones = {}
+	for material, n in e.partida.materiales do
+		if n > 0 then
+			table.insert(opciones, material)
+		end
+	end
+	if #opciones == 0 then
+		return nil
+	end
+	local material = opciones[math.random(1, #opciones)]
+	e.partida.materiales[material] -= 1
+	publicarMateriales(e)
+	e.ultimoGolpe = os.clock()
+	return material
+end
+
 -- Cada segundo: energía, velocidad, regeneración, descanso y misiones de "llegar a un lugar".
 local function tic(e: Estado, dt: number)
 	local jugador = e.jugador
@@ -362,13 +447,7 @@ local function tic(e: Estado, dt: number)
 	p.energia = math.clamp(p.energia - gasto * dt, 0, Config.Energia.Maxima)
 	jugador:SetAttribute("Energia", math.floor(p.energia + 0.5))
 
-	local velocidad = if p.energia <= 0
-		then Config.Velocidad.SinEnergia
-		elseif e.corriendo then Config.Velocidad.Corriendo
-		else Config.Velocidad.Normal
-	if h.WalkSpeed ~= velocidad then
-		h.WalkSpeed = velocidad
-	end
+	aplicarVelocidad(e)
 
 	-- vida: sólo se regenera con energía y si no te golpearon hace poco
 	if h.Health < h.MaxHealth and os.clock() - e.ultimoGolpe > Config.Vida.EsperaTrasGolpe then
@@ -391,6 +470,8 @@ local function tic(e: Estado, dt: number)
 		Jugadores.completarMision(jugador, "estanteria")
 	elseif m.id == "nivel3" and p.objetos.Martillo then
 		Jugadores.completarMision(jugador, "nivel3")
+	elseif m.id == "rey" and p.objetos.Lente then
+		Jugadores.completarMision(jugador, "rey")
 	end
 end
 
@@ -408,7 +489,36 @@ function Jugadores.iniciar(datosMapa: Mapa.Datos)
 		local e = estados[jugador]
 		if e and type(valor) == "boolean" then
 			e.corriendo = valor
+			aplicarVelocidad(e)
 		end
+	end)
+
+	Remotos.Bloquear.OnServerEvent:Connect(function(jugador, valor: unknown)
+		local e = estados[jugador]
+		if e and type(valor) == "boolean" then
+			e.bloqueando = valor
+			jugador:SetAttribute("Bloqueando", valor)
+			aplicarVelocidad(e)
+		end
+	end)
+
+	-- Esquivar: el cliente rueda (su personaje es suyo); el servidor sólo decide si es válido
+	-- y da la invulnerabilidad breve.
+	Remotos.Esquivar.OnServerEvent:Connect(function(jugador)
+		local e = estados[jugador]
+		local h = humanoide(jugador)
+		if not e or not h or h.Health <= 0 then
+			return
+		end
+		if e.partida.energia < Config.Defensa.EsquivarEnergia then
+			return
+		end
+		if not Jugadores.permitir(e, "Esquivar", Config.Defensa.EsquivarEspera - 0.1) then
+			return
+		end
+		e.partida.energia -= Config.Defensa.EsquivarEnergia
+		jugador:SetAttribute("Energia", math.floor(e.partida.energia + 0.5))
+		e.invulnerableHasta = os.clock() + Config.Defensa.EsquivarInvulnerable
 	end)
 
 	task.spawn(function()

@@ -7,11 +7,21 @@ local Mapa = {}
 
 export type PuntoMaterial = { material: string, posicion: Vector3 }
 
+export type PuntoEnemigo = { tipo: string, posicion: Vector3 }
+
+-- Interior del castillo del Rey Ácaro (sin contar los muros).
+export type Arena = {
+	minimo: Vector3,
+	maximo: Vector3,
+	centro: Vector3,
+}
+
 export type Datos = {
 	carpeta: Folder,
 	aparicion: CFrame,
 	materiales: { PuntoMaterial },
-	hormigas: { Vector3 },
+	enemigos: { PuntoEnemigo },
+	arena: Arena,
 	salidaSofa: BasePart,
 	cima: BasePart,
 	clipInicial: BasePart,
@@ -301,6 +311,7 @@ local function puntos_de_materiales(): { PuntoMaterial }
 				and not (x > -360 and x < -300 and z > -370 and z < -290) -- maceta
 				and not (x > 195 and x < 245 and z > 215 and z < 265) -- cubo
 				and not (x > -335 and x < -225 and z > 145 and z < 265) -- calcetín
+				and not (x > 160 and z < -105) -- castillo del Rey Ácaro
 			if libre then
 				local y = if math.abs(x) < 170 and z > -110 and z < 130 then 2.5 else 1.5
 				agregar(material, x, y, z)
@@ -323,17 +334,72 @@ local function puntos_de_materiales(): { PuntoMaterial }
 	return puntos
 end
 
-local function puntos_de_hormigas(): { Vector3 }
+local function puntos_de_enemigos(): { PuntoEnemigo }
+	local puntos: { PuntoEnemigo } = {}
+	local function agregar(tipo: string, x: number, z: number)
+		table.insert(puntos, { tipo = tipo, posicion = Vector3.new(x, 1, z) })
+	end
+	-- hormigas en parejas
+	for _, p in { { -200, -150 }, { 220, -40 }, { -250, 40 }, { 230, 80 }, { -100, 200 }, { 120, 250 }, { -300, 300 }, { 300, 330 }, { 0, 330 } } do
+		agregar("Hormiga", p[1], p[2])
+		agregar("Hormiga", p[1] + 10, p[2] + 6)
+	end
+	-- ácaros saltarines: uno cerca del castillo para practicar antes del jefe
+	for _, p in { { -220, -60 }, { 80, 180 }, { -150, 320 }, { 270, -70 }, { -320, 120 } } do
+		agregar("Acaro", p[1], p[2])
+	end
+	-- pececillos de plata
+	for _, p in { { 150, 150 }, { -150, -70 }, { 280, 200 } } do
+		agregar("Pececillo", p[1], p[2])
+	end
+	return puntos
+end
+
+-- Castillo de pelusa del Rey Ácaro, junto a la estantería. Muros altos (no se saltan)
+-- y una sola entrada al norte. El jefe se marea cuando su bola choca contra un muro.
+local function castillo(): Arena
+	local x0, x1, z0, z1 = 170, 330, -250, -120
+	local grosor, alto = 8, 24
+	local puerta0, puerta1 = 235, 265
+	local gris = Color3.fromRGB(175, 172, 180)
+	caja("MuroCastillo", Vector3.new(x0, 0, z0), Vector3.new(x1, alto, z0 + grosor), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x0, 0, z0), Vector3.new(x0 + grosor, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x1 - grosor, 0, z0), Vector3.new(x1, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x0, 0, z1 - grosor), Vector3.new(puerta0, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(puerta1, 0, z1 - grosor), Vector3.new(x1, alto, z1), gris, Enum.Material.Fabric)
+	-- bolas de pelusa encima de los muros y torres en las esquinas
+	local azar = Random.new(11)
+	local function bolaPelusa(pos: Vector3, d: number)
+		local b = bloque("PelusaCastillo", Vector3.new(d, d, d), CFrame.new(pos), Color3.fromRGB(195, 192, 200), Enum.Material.Fabric)
+		b.Shape = Enum.PartType.Ball
+	end
+	for x = x0 + 6, x1 - 6, 14 do
+		bolaPelusa(Vector3.new(x, alto + 2, z0 + 4), azar:NextNumber(9, 13))
+		if x < puerta0 - 6 or x > puerta1 + 6 then
+			bolaPelusa(Vector3.new(x, alto + 2, z1 - 4), azar:NextNumber(9, 13))
+		end
+	end
+	for z = z0 + 6, z1 - 6, 14 do
+		bolaPelusa(Vector3.new(x0 + 4, alto + 2, z), azar:NextNumber(9, 13))
+		bolaPelusa(Vector3.new(x1 - 4, alto + 2, z), azar:NextNumber(9, 13))
+	end
+	for _, esquina in { { x0, z0 }, { x1, z0 }, { x0, z1 }, { x1, z1 } } do
+		for i = 0, 2 do
+			bolaPelusa(Vector3.new(esquina[1], alto + 6 + i * 9, esquina[2]), 16 - i * 3)
+		end
+	end
+	-- arco de la entrada con letrero
+	local arco = caja("ArcoCastillo", Vector3.new(puerta0 - 4, alto, z1 - grosor), Vector3.new(puerta1 + 4, alto + 10, z1), gris, Enum.Material.Fabric)
+	letrero(arco, "👑 Castillo del Rey Ácaro", Enum.NormalId.Front)
+	-- suelo polvoriento
+	caja("SueloCastillo", Vector3.new(x0 + grosor, 0, z0 + grosor), Vector3.new(x1 - grosor, 0.4, z1 - grosor), Color3.fromRGB(160, 150, 140), Enum.Material.Sand)
+	local marca = caja("CastilloRey", Vector3.new(puerta0, 0, z1 + 2), Vector3.new(puerta1, 0.2, z1 + 6), gris)
+	marca.CanCollide = false
+	marca.Transparency = 1
 	return {
-		Vector3.new(-200, 1, -150),
-		Vector3.new(200, 1, -170),
-		Vector3.new(-250, 1, 40),
-		Vector3.new(230, 1, 80),
-		Vector3.new(-100, 1, 200),
-		Vector3.new(120, 1, 250),
-		Vector3.new(-300, 1, 300),
-		Vector3.new(300, 1, 330),
-		Vector3.new(0, 1, 330),
+		minimo = Vector3.new(x0 + grosor, 0, z0 + grosor),
+		maximo = Vector3.new(x1 - grosor, 40, z1 - grosor),
+		centro = Vector3.new((x0 + x1) / 2, 0.4, (z0 + z1) / 2),
 	}
 end
 
@@ -347,6 +413,7 @@ function Mapa.construir(): Datos
 	local aparicion, salida = sofa()
 	alfombra_y_mesa()
 	local cima = estanteria()
+	local arena = castillo()
 	decoracion()
 
 	local clip = bloque("ClipInicial", Vector3.new(0.5, 1.2, 3), CFrame.new(0, 1.5, -312) * CFrame.Angles(0, math.rad(30), math.rad(70)), Color3.fromRGB(200, 210, 225), Enum.Material.Metal)
@@ -360,7 +427,8 @@ function Mapa.construir(): Datos
 		carpeta = f,
 		aparicion = aparicion,
 		materiales = puntos_de_materiales(),
-		hormigas = puntos_de_hormigas(),
+		enemigos = puntos_de_enemigos(),
+		arena = arena,
 		salidaSofa = salida,
 		cima = cima,
 		clipInicial = clip,

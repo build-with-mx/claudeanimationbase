@@ -40,6 +40,9 @@ local function atacar(jugador: Player)
 	if receta.tipo ~= "arma" or not e.partida.objetos[receta.id] then
 		return
 	end
+	if e.bloqueando then
+		return -- no se ataca mientras se bloquea
+	end
 	if not Jugadores.permitir(e, "Atacar", receta.espera or 0.5) then
 		return
 	end
@@ -57,7 +60,8 @@ local function atacar(jugador: Player)
 		local hacia = enemigo.pos - raiz.Position
 		local plano = Vector3.new(hacia.X, 0, hacia.Z)
 		local d = plano.Magnitude
-		if d <= alcance and math.abs(hacia.Y) < 8 and (d < 3 or plano.Unit:Dot(frente) > 0.1) then
+		local llega = alcance + enemigo.radio - 2
+		if d <= llega and math.abs(hacia.Y) < 8 + enemigo.radio and (d < 3 + enemigo.radio or plano.Unit:Dot(frente) > 0.1) then
 			local empuje = (if d > 0.01 then plano.Unit else frente) * (receta.empuje or 20)
 			Enemigos.danar(enemigo, jugador, receta.dano or 10, empuje)
 		end
@@ -80,7 +84,7 @@ local function fabricar(jugador: Player, id: unknown)
 		Jugadores.aviso(jugador, "🔒 Necesitas nivel " .. receta.nivel, "mal")
 		return
 	end
-	if receta.tipo == "arma" and e.partida.objetos[receta.id] then
+	if (receta.tipo == "arma" or receta.tipo == "equipo") and e.partida.objetos[receta.id] then
 		Jugadores.aviso(jugador, "Ya tienes " .. receta.nombre, "mal")
 		return
 	end
