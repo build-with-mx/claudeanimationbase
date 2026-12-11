@@ -159,6 +159,28 @@ for _, m in Config.Materiales do
 	textosMaterial[m.id] = etiqueta(caja, m.icono .. "0", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3))
 end
 
+-- Encargo de Rita (debajo de los materiales)
+local encargo = etiqueta(panel, "", UDim2.fromOffset(250, 24), UDim2.fromOffset(0, 148))
+encargo.TextXAlignment = Enum.TextXAlignment.Left
+encargo.BackgroundColor3 = OSCURO
+encargo.BackgroundTransparency = 0.3
+encargo.Visible = false
+esquinas(encargo, 8)
+local function actualizarEncargo()
+	local texto = jugador:GetAttribute("Encargo")
+	local listo = jugador:GetAttribute("EncargoListo") == true
+	if type(texto) == "string" and texto ~= "" then
+		encargo.Visible = true
+		encargo.Text = if listo then " 🐸 ¡Listo! Vuelve con Rita" else " 🐸 " .. texto
+		encargo.TextColor3 = if listo then Color3.fromRGB(255, 230, 90) else Color3.new(1, 1, 1)
+	else
+		encargo.Visible = false
+	end
+end
+jugador:GetAttributeChangedSignal("Encargo"):Connect(actualizarEncargo)
+jugador:GetAttributeChangedSignal("EncargoListo"):Connect(actualizarEncargo)
+actualizarEncargo()
+
 -- Misión (arriba al centro)
 local mision = Instance.new("Frame")
 mision.AnchorPoint = Vector2.new(0.5, 0)
@@ -752,7 +774,9 @@ task.spawn(function()
 			end
 		end
 		polvo.Visible = dentro
-		enredado.Visible = jugador:GetAttribute("Enredado") == true
+		local atascado = jugador:GetAttribute("Atascado") == true
+		enredado.Visible = atascado or jugador:GetAttribute("Enredado") == true
+		enredado.Text = if atascado then "🔩 ¡Atascado! Rueda 🌀 para soltarte" else "🕸️ ¡Enredado! Vas más lento"
 	end
 end)
 

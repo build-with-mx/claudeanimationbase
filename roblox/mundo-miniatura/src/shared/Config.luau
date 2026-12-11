@@ -2,7 +2,7 @@
 -- Números y listas del juego en un solo lugar, para ajustar la dificultad sin tocar la lógica.
 -- Escala: un jugador mide ~5 studs. Todo lo de la casa es gigante a su lado.
 
-export type Material = "Clips" | "Botones" | "Pelusa" | "Hilo" | "Mandibula" | "PataSaltamontes"
+export type Material = "Clips" | "Botones" | "Pelusa" | "Hilo" | "Mandibula" | "PataSaltamontes" | "LlaveCuerda"
 
 export type InfoMaterial = {
 	id: Material,
@@ -30,6 +30,7 @@ export type Receta = {
 	-- equipo (se lleva puesto, no ocupa la barra)
 	bloqueo: number?, -- fracción del daño que detiene al bloquear de frente
 	salto: number?, -- altura de salto con este equipo
+	carrera: number?, -- velocidad al correr con este equipo
 }
 
 export type Mision = {
@@ -47,6 +48,7 @@ Config.Materiales = {
 	{ id = "Hilo", nombre = "Hilo", icono = "🧵", color = Color3.fromRGB(90, 140, 240) },
 	{ id = "Mandibula", nombre = "Mandíbula de capitana", icono = "🦷", color = Color3.fromRGB(120, 40, 30), trofeo = true },
 	{ id = "PataSaltamontes", nombre = "Pata de saltamontes", icono = "🦵", color = Color3.fromRGB(90, 160, 60), trofeo = true },
+	{ id = "LlaveCuerda", nombre = "Llave de cuerda", icono = "🔑", color = Color3.fromRGB(210, 180, 60), trofeo = true },
 } :: { InfoMaterial }
 
 local recetas: { Receta } = {
@@ -120,6 +122,16 @@ local recetas: { Receta } = {
 		salto = 13,
 	},
 	{
+		id = "Botas",
+		nombre = "Botas de cuerda",
+		icono = "👢",
+		descripcion = "Trofeo del General Cuerda. Corres mucho más rápido.",
+		nivel = 4,
+		costo = { LlaveCuerda = 1, Clips = 4, Pelusa = 6 },
+		tipo = "equipo",
+		carrera = 31,
+	},
+	{
 		id = "Nido",
 		nombre = "Nido de pelusa",
 		icono = "🪺",
@@ -159,6 +171,7 @@ Config.Exp = {
 	HormigaSoldado = 15,
 	Capitana = 150,
 	Saltamontes = 250,
+	General = 200,
 	Mision = 15,
 }
 
@@ -342,6 +355,59 @@ Config.Capitana = {
 	Reaparece = 240,
 	PremioBotones = 25,
 }
+
+-- Jefe juguete de la Sala: General Cuerda, un soldadito de cuerda que el rayo despertó.
+-- Por delante es de lata (casi no le haces daño). Gasta cuerda en cada ataque; cuando se le
+-- acaba se queda quieto con la llave parada: ahí recibe muchísimo daño.
+Config.General = {
+	VidaBase = 1800,
+	VidaPorJugadorExtra = 500,
+	DanoPisoton = 18, -- marchando, si te pisa
+	DanoCorcho = 14,
+	DanoGiro = 24, -- barrido con la bayoneta alrededor
+	RadioGiro = 14,
+	Velocidad = 9,
+	VelocidadCorchos = 55,
+	CuerdaMax = 160,
+	GastoMarcha = 7, -- por segundo
+	GastoCorchos = 22,
+	GastoGiro = 28,
+	SinCuerda = 4, -- segundos quieto
+	DandoCuerda = 1.6, -- se da cuerda solo (la llave gira rápido)
+	MultiplicadorFrente = 0.35,
+	MultiplicadorEspalda = 1.2,
+	MultiplicadorSinCuerda = 2.0,
+	RadioCorrea = 85,
+	Reaparece = 300,
+	PremioBotones = 50,
+}
+
+-- Juguetes que rondan: no se pueden vencer; si te pillan te dejan atascado un momento.
+-- Rodar (🌀) te suelta.
+Config.Juguetes = {
+	Carrito = { Velocidad = 34, Dano = 8, Atasca = 1.8, Pausa = 2.5, Radio = 4 },
+	Trompo = { Velocidad = 11, Dano = 6, Atasca = 1.3, Radio = 4.5 },
+}
+
+-- Encargos de Rita, la ranita de cuerda del campamento (uno detrás de otro).
+export type Encargo = {
+	id: string,
+	pide: string, -- lo que dice Rita al darlo
+	texto: string, -- en la pantalla
+	tipo: "vencer" | "entregar",
+	enemigo: string?,
+	material: string?,
+	cantidad: number,
+	botones: number,
+	exp: number,
+}
+Config.Encargos = {
+	{ id = "pulgas", pide = "¡Croac! Unas pulgas no me dejan dormir. ¿Vences 8?", texto = "Vence pulgas", tipo = "vencer", enemigo = "Pulga", cantidad = 8, botones = 15, exp = 40 },
+	{ id = "pelusa", pide = "Se me rompió la cama. ¿Me traes 10 pelusas?", texto = "Lleva pelusa a Rita", tipo = "entregar", material = "Pelusa", cantidad = 10, botones = 20, exp = 40 },
+	{ id = "aranas", pide = "Las arañas de los rincones me asustan. Vence 3, por favor.", texto = "Vence arañas", tipo = "vencer", enemigo = "Arana", cantidad = 3, botones = 25, exp = 60 },
+	{ id = "escarabajos", pide = "Dos escarabajos se comen la alfombra. ¡Pégales por detrás!", texto = "Vence escarabajos", tipo = "vencer", enemigo = "Escarabajo", cantidad = 2, botones = 25, exp = 60 },
+	{ id = "general", pide = "Mi amigo el General Cuerda se volvió loco con el rayo. ¡Para su cuerda!", texto = "Vence al General Cuerda", tipo = "vencer", enemigo = "General", cantidad = 1, botones = 40, exp = 100 },
+} :: { Encargo }
 
 -- Jefe errante: Saltamontes Tronador (aparece con el tiempo, entra por la ventana)
 Config.Saltamontes = {

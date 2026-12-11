@@ -22,6 +22,7 @@ export type Estado = {
 	bloqueando: boolean,
 	invulnerableHasta: number, -- os.clock(): mientras rueda al esquivar, nada lo daña
 	lentoHasta: number, -- os.clock(): enredado en telaraña
+	atascadoHasta: number, -- os.clock(): atrapado por un juguete (no se mueve; rodar lo suelta)
 	ultimoGolpe: number, -- os.clock() del último daño recibido
 	ultimaAccion: { [string]: number }, -- para limitar la frecuencia de cada remoto
 }
@@ -324,6 +325,7 @@ local function alEntrar(jugador: Player)
 		bloqueando = false,
 		invulnerableHasta = 0,
 		lentoHasta = 0,
+		atascadoHasta = 0,
 		ultimoGolpe = 0,
 		ultimaAccion = {},
 	}
@@ -361,6 +363,15 @@ local function velocidadDe(e: Estado): number
 		v = Config.Velocidad.SinEnergia
 	elseif e.corriendo then
 		v = Config.Velocidad.Corriendo
+		for _, r in Config.Recetas do
+			local c = r.carrera
+			if c and e.partida.objetos[r.id] and c > v then
+				v = c
+			end
+		end
+	end
+	if os.clock() < e.atascadoHasta then
+		return 0
 	end
 	if os.clock() < e.lentoHasta then
 		v *= Config.Lento.Factor
@@ -369,6 +380,9 @@ local function velocidadDe(e: Estado): number
 end
 
 local function alturaSalto(e: Estado): number
+	if os.clock() < e.atascadoHasta then
+		return 0
+	end
 	local mejor = 7.2 -- la de Roblox
 	for _, r in Config.Recetas do
 		local s = r.salto
@@ -408,6 +422,26 @@ function Jugadores.ralentizar(jugador: Player, segundos: number)
 			aplicarVelocidad(e)
 		end
 	end)
+end
+
+-- Un juguete te atrapa: no puedes moverte ni saltar unos segundos. Rodar (🌀) te suelta.
+-- Devuelve si de verdad quedó atascado.
+function Jugadores.atascar(jugador: Player, segundos: number): boolean
+	local e = estados[jugador]
+	local r = raiz(jugador)
+	if not e or not r or os.clock() < e.invulnerableHasta or Config.enZonaSegura(r.Position) then
+		return false
+	end
+	e.atascadoHasta = math.max(e.atascadoHasta, os.clock() + segundos)
+	jugador:SetAttribute("Atascado", true)
+	aplicarVelocidad(e)
+	task.delay(segundos + 0.05, function()
+		if estados[jugador] == e and os.clock() >= e.atascadoHasta then
+			jugador:SetAttribute("Atascado", false)
+			aplicarVelocidad(e)
+		end
+	end)
+	return true
 end
 
 -- Daño que un enemigo hace a un jugador. Aquí se aplican la esquiva, el bloqueo y el campamento.
@@ -562,6 +596,12 @@ function Jugadores.iniciar(datosMapa: Mapa.Datos)
 		e.partida.energia -= Config.Defensa.EsquivarEnergia
 		jugador:SetAttribute("Energia", math.floor(e.partida.energia + 0.5))
 		e.invulnerableHasta = os.clock() + Config.Defensa.EsquivarInvulnerable
+		if os.clock() < e.atascadoHasta then
+			-- rodar te suelta del juguete
+			e.atascadoHasta = 0
+			jugador:SetAttribute("Atascado", false)
+			aplicarVelocidad(e)
+		end
 	end)
 
 	task.spawn(function()

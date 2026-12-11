@@ -44,5 +44,12 @@ Gotas gigantes que caen de la llave y te empujan.
 ## Subjefe
 [[Babosa Gelatina]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🦆 Capitán Patito: pato de hule gigante
+- **Rondan y te atascan:** ⛵ Barquito de cuerda, 🐠 Pez nadador de cuerda
+- **Amigo con encargos:** 🐙 Tintín, pulpo de baño
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Saltamontes Tronador]] — ver [[Jefes que aparecen con el tiempo]].

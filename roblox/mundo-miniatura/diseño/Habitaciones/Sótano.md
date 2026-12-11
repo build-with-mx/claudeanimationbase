@@ -44,5 +44,12 @@ Oscuridad total sin antorcha. Las telarañas te atrapan unos segundos.
 ## Subjefe
 [[Escutígera]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🤡 Payaso Resorte: caja sorpresa
+- **Rondan y te atascan:** 🔮 Canicas rodando, 🎎 Marioneta enredada
+- **Amigo con encargos:** 🚂 Don Vapor, tren viejo
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Rata Gris Gigante]] — ver [[Jefes que aparecen con el tiempo]].

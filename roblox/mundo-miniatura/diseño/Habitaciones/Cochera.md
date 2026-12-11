@@ -44,5 +44,12 @@ Charcos de aceite: resbalas y no puedes frenar.
 ## Subjefe
 [[Tijereta Maestra]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🏎️ Turbo: carrito a control remoto
+- **Rondan y te atascan:** 🚚 Camión volteo que tira canicas
+- **Amigo con encargos:** 🏗️ Gancho, grúa de juguete
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Avispón Real]] — ver [[Jefes que aparecen con el tiempo]].

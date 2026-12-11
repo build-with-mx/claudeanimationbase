@@ -45,5 +45,12 @@ Pocas amenazas: es la zona segura para empezar.
 ## Subjefe
 [[Capitana Hormiga]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🪖 [[General Cuerda]]: soldadito de cuerda
+- **Rondan y te atascan:** 🚗 Carritos de cuerda, 🌀 Trompo
+- **Amigo con encargos:** 🐸 [[Rita la ranita]]
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Saltamontes Tronador]] — ver [[Jefes que aparecen con el tiempo]].

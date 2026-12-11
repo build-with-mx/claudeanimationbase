@@ -45,5 +45,12 @@ Lluvia: gotas gigantes y charcos que crecen. La sombra del pájaro cruza el jard
 ## Subjefe
 [[Escarabajo Rinoceronte Campeón]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🦖 Rex Plasti: dinosaurio de plástico
+- **Rondan y te atascan:** ✈️ Avioncito en picada
+- **Amigo con encargos:** 🌻 Molinete, girasol de cuerda
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Avispón Real]] — ver [[Jefes que aparecen con el tiempo]].

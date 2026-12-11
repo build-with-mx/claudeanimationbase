@@ -28,6 +28,8 @@ export type Datos = {
 	hormiguero: Vector3, -- donde vive la Capitana Hormiga
 	ventana: Vector3, -- por donde entra el Saltamontes Tronador
 	llegadaSaltamontes: Vector3,
+	cuartelGeneral: Vector3, -- donde marcha el General Cuerda
+	rita: Vector3, -- la ranita de los encargos (dentro del campamento)
 }
 
 local carpeta: Folder
@@ -313,6 +315,24 @@ local function hormiguero(): Vector3
 	return Vector3.new(-290, 1, -230)
 end
 
+-- Rincón de juguetes junto al cubo: el cuartel del General Cuerda.
+local function cuartel(): Vector3
+	local centro = Vector3.new(250, 1, 300)
+	local colores = { Color3.fromRGB(230, 80, 80), Color3.fromRGB(250, 210, 70), Color3.fromRGB(90, 190, 110), Color3.fromRGB(150, 100, 210) }
+	local letras = { "B", "C", "D", "E" }
+	for i, p in { { 300, 340 }, { 190, 350 }, { 315, 255 }, { 200, 300 } } do
+		local bloqueJ = caja("BloqueJuguete", Vector3.new(p[1] - 6, 0, p[2] - 6), Vector3.new(p[1] + 6, 12, p[2] + 6), colores[i])
+		letrero(bloqueJ, letras[i], Enum.NormalId.Front)
+	end
+	-- tambor de juguete y bandera
+	local tambor = bloque("Tambor", Vector3.new(10, 14, 14), CFrame.new(280, 5, 370) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(220, 60, 60))
+	tambor.Shape = Enum.PartType.Cylinder
+	caja("Asta", Vector3.new(229, 0, 369), Vector3.new(231, 40, 371), MADERA_OSCURA)
+	local bandera = caja("Bandera", Vector3.new(231, 28, 369.5), Vector3.new(251, 40, 370.5), Color3.fromRGB(60, 90, 200))
+	letrero(bandera, "🪖 Cuartel del General", Enum.NormalId.Front)
+	return centro
+end
+
 -- Ventana en la pared del frente: por ahí entra el Saltamontes Tronador.
 local function ventana(): Vector3
 	local marco = Color3.fromRGB(245, 245, 240)
@@ -385,7 +405,7 @@ local function puntos_de_enemigos(): { PuntoEnemigo }
 		table.insert(puntos, { tipo = tipo, posicion = Vector3.new(x, 1, z) })
 	end
 	-- hormigas en parejas
-	for _, p in { { -200, -150 }, { 220, -40 }, { -250, 40 }, { 230, 80 }, { -100, 200 }, { 120, 250 }, { -300, 300 }, { 300, 330 }, { 0, 330 } } do
+	for _, p in { { -200, -150 }, { 220, -40 }, { -250, 40 }, { 230, 80 }, { -100, 200 }, { 120, 250 }, { -300, 300 }, { 330, 170 }, { 0, 330 } } do
 		agregar("Hormiga", p[1], p[2])
 		agregar("Hormiga", p[1] + 10, p[2] + 6)
 	end
@@ -398,7 +418,7 @@ local function puntos_de_enemigos(): { PuntoEnemigo }
 		agregar("Pececillo", p[1], p[2])
 	end
 	-- pulgas en grupos de 4
-	for _, p in { { -280, 100 }, { 60, 300 }, { 300, 250 } } do
+	for _, p in { { -280, 100 }, { 60, 300 }, { -60, 260 } } do
 		for i = 0, 3 do
 			agregar("Pulga", p[1] + (i % 2) * 8, p[2] + math.floor(i / 2) * 8)
 		end
@@ -476,6 +496,7 @@ function Mapa.construir(): Datos
 	decoracion()
 	local nido = hormiguero()
 	local puntoVentana = ventana()
+	local puntoCuartel = cuartel()
 
 	local clip = bloque("ClipInicial", Vector3.new(0.5, 1.2, 3), CFrame.new(0, 1.5, -312) * CFrame.Angles(0, math.rad(30), math.rad(70)), Color3.fromRGB(200, 210, 225), Enum.Material.Metal)
 	clip.CanCollide = false
@@ -496,6 +517,8 @@ function Mapa.construir(): Datos
 		hormiguero = nido,
 		ventana = puntoVentana,
 		llegadaSaltamontes = Vector3.new(-150, 1, 260),
+		cuartelGeneral = puntoCuartel,
+		rita = Vector3.new(80, 0.3, -268),
 	}
 end
 

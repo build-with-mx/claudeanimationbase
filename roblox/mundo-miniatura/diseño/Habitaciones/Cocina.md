@@ -46,5 +46,12 @@ La estufa: los quemadores se encienden por turnos. Si estás encima cuando se ca
 ## Subjefe
 [[Sargento Hormiga del Azúcar]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🤖 Robot RB-7: robot de lata
+- **Rondan y te atascan:** 🐭 Ratoncitos de cuerda
+- **Amigo con encargos:** 🫖 Doña Té, tetera de juguete
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Cucaracha Voladora Colosal]] — ver [[Jefes que aparecen con el tiempo]].

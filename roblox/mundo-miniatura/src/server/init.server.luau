@@ -11,6 +11,8 @@ local Acciones = require(script.Acciones)
 local Jefe = require(script.Jefe)
 local Subjefes = require(script.Subjefes)
 local Errantes = require(script.Errantes)
+local Juguetes = require(script.Juguetes)
+local Encargos = require(script.Encargos)
 
 -- luz de tarde entrando a la sala
 Lighting.ClockTime = 16.5
@@ -49,3 +51,5 @@ Acciones.iniciar(mapa)
 Jefe.iniciar(mapa)
 Subjefes.iniciar(mapa)
 Errantes.iniciar(mapa)
+Juguetes.iniciar(mapa)
+Encargos.iniciar(mapa)

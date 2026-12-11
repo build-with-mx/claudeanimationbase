@@ -59,6 +59,9 @@ carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
 Enemigos.carpeta = carpeta
 
+-- Avisa a quien le interese (los encargos de Rita) cada vez que un jugador ayuda a vencer a un enemigo.
+Enemigos.alVencer = nil :: ((Player, string) -> ())?
+
 local lista: { Enemigo } = {}
 local corazaEscarabajo: (Enemigo, Player?) -> number
 local params = RaycastParams.new()
@@ -462,9 +465,13 @@ local function morir(e: Enemigo)
 	quitar(e)
 	local pos = e.pos
 	local exp = (Config.Exp :: { [string]: number })[e.tipo] or 0
+	local avisar = Enemigos.alVencer
 	for j in e.atacantes do
 		if j.Parent then
 			Jugadores.darExp(j, exp)
+			if avisar then
+				task.spawn(avisar, j, e.tipo)
+			end
 		end
 	end
 	local robado = e.robado

@@ -44,5 +44,12 @@ Vigas estrechas sobre el vacío; el polvo del rayo te encoge aún más por unos 
 ## Subjefe
 [[Capitán Rata]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🐴 Galope: caballito mecedor
+- **Rondan y te atascan:** 🐭 Ratoncitos de cuerda
+- **Amigo con encargos:** 🎶 Cajita, bailarina de caja musical
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Rata Gris Gigante]] — ver [[Jefes que aparecen con el tiempo]].

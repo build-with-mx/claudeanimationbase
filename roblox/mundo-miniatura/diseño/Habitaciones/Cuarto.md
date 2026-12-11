@@ -45,5 +45,12 @@ Debajo de la cama está oscuro: sin luz no ves a los enemigos.
 ## Subjefe
 [[Araña Saltarina Dorada]] — opcional, más difícil que los enemigos normales; reaparece cada pocos minutos.
 
+## Juguetes despertados
+- **Jefe juguete:** 🧸 Don Algodón: osito de peluche
+- **Rondan y te atascan:** 🏀 Pelota saltarina, 🌈 Resorte arcoíris
+- **Amigo con encargos:** 🪆 Remendón, muñeco de trapo
+
+Ver [[Juguetes despertados]].
+
 ## Jefe errante que puede llegar
 [[Cucaracha Voladora Colosal]] — ver [[Jefes que aparecen con el tiempo]].

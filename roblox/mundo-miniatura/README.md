@@ -1,4 +1,4 @@
-# Mundo Miniatura (versión 0.1 · etapa 3)
+# Mundo Miniatura (versión 0.1 · etapa 4)
 
 Te encogió el rayo de un inventor y ahora eres del tamaño de un clip. Sobrevive en la casa gigante,
 fabrica armas con lo que encuentres y recupera las piezas del rayo.
@@ -13,14 +13,15 @@ El diseño completo está en `diseño/` (ábrelo como bóveda de Obsidian).
    *Game Settings → Security → Enable Studio Access to API Services*. Sin eso se juega igual,
    pero avisa que esa vez no se guarda.
 
-## Qué hay (etapas 1, 2 y 3)
+## Qué hay (etapas 1 a 4)
 - La **Sala gigante** en versión gris: sofá con el campamento debajo, alfombra, mesa con un lápiz de rampa,
   estantería que se escala libro por libro (con la Lente brillando arriba), calcetín, maceta y cubo de juguete.
 - **Inicio guiado** sin textos largos: destello del rayo → clip → fabricar espada → hormiga → migaja → salir del sofá.
 - **Misiones** con flecha que señala a dónde ir.
 - **Materiales** que se recogen solos: clips 📎, botones 🔘, pelusa ☁️ e hilo 🧵.
 - **Fabricar** (I o 🔨): espada de clip, vendas de pelusa, escudo de botón (nivel 2), martillo de botón (nivel 3), nido de pelusa,
-  **lanza de mandíbula** (nivel 4, necesita la 🦷 de la Capitana) y **ancas de saltamontes** (nivel 5, necesita la 🦵 del Saltamontes: saltas casi el doble).
+  **lanza de mandíbula** (nivel 4, necesita la 🦷 de la Capitana) y **ancas de saltamontes** (nivel 5, necesita la 🦵 del Saltamontes: saltas casi el doble),
+  **botas de cuerda** (nivel 4, necesitan la 🔑 del General Cuerda: corres más rápido).
 - **Enemigos**:
   - 🐜 **Hormiga obrera**: lenta, muerde; siempre puedes huir.
   - 🕷️ **Ácaro saltarín**: se agacha (❗) y salta a donde estabas. Muévete o rueda, y pégale cuando aterriza.
@@ -44,6 +45,14 @@ El diseño completo está en `diseño/` (ábrelo como bóveda de Obsidian).
   delante de él (sal hacia un lado) y patea a quien se pone detrás. Tras 3 saltos se **cansa**: ahí es el momento.
   Con poca vida salta dos veces seguidas. Si en 6 minutos nadie lo vence, se va. Más vida si pelean más personas;
   todos los que ayudan reciben 60 🔘 y la 🦵 Pata de saltamontes.
+- **🧸 Juguetes despertados** por las chispas del rayo:
+  - **🪖 General Cuerda** (jefe juguete) en su cuartel junto al cubo de juguete. Por delante es de lata (casi no le
+    haces daño); por la espalda, más. Marcha pisando, dispara corchos (❗) y barre con la bayoneta (❗🌀).
+    Cada ataque le gasta cuerda: **sin cuerda se queda quieto 🔑 y recibe el doble.** Premio: 50 🔘 y la 🔑 Llave de cuerda.
+  - **🚗 Carritos de cuerda** y **🌀 trompo** que rondan: no se pueden vencer. Si te pillan quedas **atascado**;
+    **rueda (Q / 🌀) para soltarte.** El carrito avisa con ❗ antes de arrancar.
+  - **🐸 Rita la ranita**, en el campamento: habla con ella (E / tocar) y te da 5 encargos seguidos
+    (pulgas, pelusa, arañas, escarabajos y el General). El encargo que llevas se ve bajo tus materiales.
 - **Energía**: baja al moverte; sin energía vas lento y no recuperas vida. Las migajas la suben.
 - **Nido de pelusa** (B o 🪺): reapareces ahí y descansas. Máximo 3; al hacer otro desaparece el más viejo.
 - **Niveles 1 a 5** (más vida por nivel). **Guardado automático** con candado de sesión.
@@ -58,12 +67,13 @@ El diseño completo está en `diseño/` (ábrelo como bóveda de Obsidian).
 | Fabricar | I | 🔨 | Y |
 | Nido | B | 🪺 | Cruceta arriba |
 | Cambiar objeto | 1 2 3 4 | barra de abajo | — |
+| Hablar (Rita) | E | tocar el aviso | X |
 
 ## Archivos
 - `src/shared/Config.luau` – todos los números (vida, daño, recetas, misiones…). Ajusta aquí la dificultad.
 - `src/server/` – el servidor: `Mapa` (la Sala), `Jugadores` (nivel, energía, misiones), `Datos` (guardado),
   `Recoger`, `Enemigos` (todos los bichos normales), `Jefe` (Rey Ácaro), `Subjefes` (Capitana Hormiga),
-  `Errantes` (jefes que llegan con el tiempo), `Grandes` (lo común a jefes: premios, ondas, charcos), `Acciones` (atacar y fabricar),
+  `Errantes` (jefes que llegan con el tiempo), `Juguetes` (General Cuerda, carritos, trompo), `Encargos` (Rita), `Grandes` (lo común a jefes: premios, ondas, charcos), `Acciones` (atacar y fabricar),
   `Escondites`, `Herramientas`.
 - `src/client/Interfaz.client.luau` – pantalla y controles.
 - `src/personaje/Health.server.luau` – apaga la curación automática de Roblox (aquí sólo curas con energía).
@@ -75,12 +85,12 @@ herramientas/revisar.sh roblox/mundo-miniatura
 ```
 
 ## Dificultad (simulada, sin bloquear ni rodar)
-Un jugador solo con martillo tarda ~1,5 minutos en vencer a la Capitana y ~2 minutos al Saltamontes,
+Un jugador solo con martillo tarda ~1,5 minutos en vencer a la Capitana o al General Cuerda y ~2 minutos al Saltamontes,
 recibiendo varias veces su vida en daño: **solo es muy difícil; con 2 o 3 amigos y usando bloquear y rodar
-es lo pensado.** Los números están en `Config.luau` (`Config.Capitana`, `Config.Saltamontes`).
+es lo pensado.** Los números están en `Config.luau` (`Config.Capitana`, `Config.Saltamontes`, `Config.General`, `Config.Juguetes`, `Config.Encargos`).
 
-Las otras 7 zonas ya tienen diseñados sus enemigos, subjefes y jefes errantes en `diseño/` (Bestiario,
-Subjefes, Jefes errantes); se programan cuando se construya cada zona.
+Las otras 7 zonas ya tienen diseñados sus enemigos, subjefes, jefes errantes y juguetes en `diseño/` (Bestiario,
+Subjefes, Jefes errantes, Juguetes); se programan cuando se construya cada zona.
 
 ## Pendiente
 - Fijar mira (R) todavía no está: por ahora el golpe acierta a lo que tengas más o menos enfrente.
