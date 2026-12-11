@@ -35,5 +35,5 @@ Otras zonas, [[PvP]], [[Arena]], [[Equipos]], [[Ranking]], Don Grillo, el [[Vend
 El usuario quiere que el inicio **no sea demasiado simple**. Primero se prueba esta versión tal cual; luego se le agregan más cosas al arranque (más enemigos, secretos en la Sala, más recetas).
 
 ## Etapas de construcción
-1. **Etapa 1** – Sala gigante, campamento, materiales, fabricar, hormigas, energía, niveles, nido de pelusa, misiones de inicio, guardado.
-2. **Etapa 2** – Ácaro saltarín, pececillo de plata, bloquear y esquivar, Rey Ácaro y la Lente.
+1. **Etapa 1** ✅ – Sala gigante, campamento, materiales, fabricar, hormigas, energía, niveles, nido de pelusa, misiones de inicio, guardado.
+2. **Etapa 2** ✅ – Ácaro saltarín, pececillo de plata, bloquear y esquivar, escudo de botón, Rey Ácaro y la Lente.

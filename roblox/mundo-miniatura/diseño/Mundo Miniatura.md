@@ -53,6 +53,8 @@ También: [[Peligros del mundo]] (aspiradora robot, el gato Bigotes, el pájaro,
 | 14 | Equipos | Hasta 4; botín personal; sin fuego amigo; escondites compartidos; +10% experiencia. Base compartida: [[Campamento]]. Ver [[Equipos]]. |
 | 15 | Ranking | Experiencia, cazadores de jefes, récords de velocidad y arena; semanal y de siempre; rangos de arena de Hormiga a Rey de la Casa. Ver [[Ranking]]. |
 | 16 | Controles | Input Action System: PC (WASD, clic atacar/bloquear, Q esquivar, E interactuar…) y celular (joystick + 4 botones al pulgar, botón contextual, mira automática suave). Ver [[Controles]]. |
+| 17 | Más enemigos | 6 enemigos por zona, un subjefe por zona y 4 jefes errantes que aparecen con el tiempo (cada 12–18 min) para todo el servidor. Difíciles; premian a todos los que ayudan. Ver [[Bestiario]] y [[Jefes que aparecen con el tiempo]]. |
+| 18 | Juguetes despertados | Las chispas del rayo dieron vida a juguetes: un jefe juguete fijo por zona (con punto débil de juguete), jefes juguete que llegan con el tiempo, juguetes que rondan y te atascan (rodar suelta) y juguetes amigos con encargos. Ver [[Juguetes despertados]]. |
 | 4 | Recompensas por modo | Arena: más dinero y apariencias exclusivas. Historia: piezas especiales de jefe (mejores armas). Cada modo tiene su razón de ser. |
 
 ## Pendiente de decidir

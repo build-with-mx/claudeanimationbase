@@ -144,8 +144,13 @@ lista.FillDirection = Enum.FillDirection.Horizontal
 lista.Padding = UDim.new(0, 6)
 lista.Parent = fila
 local textosMaterial: { [string]: TextLabel } = {}
+local cajasTrofeo: { [string]: Frame } = {} -- los trofeos sólo se ven cuando tienes alguno
 for _, m in Config.Materiales do
 	local caja = Instance.new("Frame")
+	if m.trofeo then
+		cajasTrofeo[m.id] = caja
+		caja.Visible = false
+	end
 	caja.Size = UDim2.fromOffset(56, 34)
 	caja.BackgroundColor3 = OSCURO
 	caja.BackgroundTransparency = 0.25
@@ -153,6 +158,28 @@ for _, m in Config.Materiales do
 	esquinas(caja, 8)
 	textosMaterial[m.id] = etiqueta(caja, m.icono .. "0", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3))
 end
+
+-- Encargo de Rita (debajo de los materiales)
+local encargo = etiqueta(panel, "", UDim2.fromOffset(250, 24), UDim2.fromOffset(0, 148))
+encargo.TextXAlignment = Enum.TextXAlignment.Left
+encargo.BackgroundColor3 = OSCURO
+encargo.BackgroundTransparency = 0.3
+encargo.Visible = false
+esquinas(encargo, 8)
+local function actualizarEncargo()
+	local texto = jugador:GetAttribute("Encargo")
+	local listo = jugador:GetAttribute("EncargoListo") == true
+	if type(texto) == "string" and texto ~= "" then
+		encargo.Visible = true
+		encargo.Text = if listo then " 🐸 ¡Listo! Vuelve con Rita" else " 🐸 " .. texto
+		encargo.TextColor3 = if listo then Color3.fromRGB(255, 230, 90) else Color3.new(1, 1, 1)
+	else
+		encargo.Visible = false
+	end
+end
+jugador:GetAttributeChangedSignal("Encargo"):Connect(actualizarEncargo)
+jugador:GetAttributeChangedSignal("EncargoListo"):Connect(actualizarEncargo)
+actualizarEncargo()
 
 -- Misión (arriba al centro)
 local mision = Instance.new("Frame")
@@ -227,6 +254,8 @@ local listaRecetas = Instance.new("UIListLayout")
 listaRecetas.Padding = UDim.new(0, 8)
 listaRecetas.Parent = recetasCaja
 
+local tieneObjeto: (string) -> boolean
+
 type Fila = { receta: Config.Receta, costo: TextLabel, boton: TextButton }
 local filas: { Fila } = {}
 
@@ -267,10 +296,7 @@ local function actualizarMenu()
 			table.insert(partes, (ICONO_MATERIAL[material] or material) .. tengo .. "/" .. n)
 		end
 		table.sort(partes)
-		local yaLaTiene = r.tipo == "arma" and jugador:FindFirstChild("Backpack") ~= nil and (
-			(jugador:FindFirstChild("Backpack") :: Instance):FindFirstChild(r.id) ~= nil
-			or (jugador.Character ~= nil and (jugador.Character :: Model):FindFirstChild(r.id) ~= nil)
-		)
+		local yaLaTiene = (r.tipo == "arma" or r.tipo == "equipo") and tieneObjeto(r.id)
 		if nivel < r.nivel then
 			f.costo.Text = "🔒 Nivel " .. r.nivel .. " · " .. r.descripcion
 			f.boton.Text = "🔒"
@@ -285,6 +311,10 @@ local function actualizarMenu()
 			f.boton.BackgroundColor3 = if alcanza then Color3.fromRGB(70, 150, 80) else Color3.fromRGB(120, 100, 80)
 		end
 	end
+end
+
+function tieneObjeto(id: string): boolean
+	return table.find(string.split(textoAtributo("Objetos"), ","), id) ~= nil
 end
 
 local function abrirMenu(abrir: boolean)
@@ -302,14 +332,16 @@ local botonFabricar = boton(gui, "🔨 Fabricar", UDim2.fromOffset(150, 56), UDi
 
 -- ===================== Botones táctiles =====================
 local tactil = Instance.new("Frame")
-tactil.Size = UDim2.fromOffset(230, 230)
+tactil.Size = UDim2.fromOffset(240, 260)
 tactil.AnchorPoint = Vector2.new(1, 1)
 tactil.Position = UDim2.new(1, -16, 1, -130) -- encima del botón de salto de Roblox
 tactil.BackgroundTransparency = 1
 tactil.Parent = gui
 local botonAtacar = boton(tactil, "⚔️", UDim2.fromOffset(110, 110), UDim2.new(1, -110, 1, -110), Color3.fromRGB(200, 70, 60))
 local botonCorrer = boton(tactil, "🏃", UDim2.fromOffset(76, 76), UDim2.new(1, -200, 1, -86), Color3.fromRGB(70, 130, 200))
-local botonNido = boton(tactil, "🪺", UDim2.fromOffset(66, 66), UDim2.new(1, -96, 1, -190), Color3.fromRGB(150, 120, 90))
+local botonBloquear = boton(tactil, "🛡️", UDim2.fromOffset(76, 76), UDim2.new(1, -200, 1, -172), Color3.fromRGB(120, 120, 140))
+local botonEsquivar = boton(tactil, "🌀", UDim2.fromOffset(70, 70), UDim2.new(1, -104, 1, -186), Color3.fromRGB(120, 80, 170))
+local botonNido = boton(tactil, "🪺", UDim2.fromOffset(56, 56), UDim2.new(1, -60, 1, -256), Color3.fromRGB(150, 120, 90))
 
 local function mostrarTactil()
 	tactil.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -356,6 +388,17 @@ local mochila = accion("Fabricar", {
 	{ tecla = Enum.KeyCode.ButtonY },
 	{ ui = botonFabricar },
 })
+local bloquear = accion("Bloquear", {
+	{ tecla = Enum.KeyCode.MouseRightButton },
+	{ tecla = Enum.KeyCode.F },
+	{ tecla = Enum.KeyCode.ButtonL2 },
+	{ ui = botonBloquear },
+})
+local esquivar = accion("Esquivar", {
+	{ tecla = Enum.KeyCode.Q },
+	{ tecla = Enum.KeyCode.ButtonB },
+	{ ui = botonEsquivar },
+})
 local nido = accion("Nido", {
 	{ tecla = Enum.KeyCode.B },
 	{ tecla = Enum.KeyCode.DPadUp },
@@ -386,6 +429,81 @@ mochila.Pressed:Connect(function()
 		abrirMenu(not menu.Visible)
 	end
 end)
+-- Bloquear: mientras lo mantienes, caminas lento y paras el daño de frente
+local escudoVisible: BillboardGui? = nil
+local function ponerBloqueo(activo: boolean)
+	Remotos.Bloquear:FireServer(activo)
+	botonBloquear.BackgroundColor3 = if activo then Color3.fromRGB(200, 200, 230) else Color3.fromRGB(120, 120, 140)
+	local viejo = escudoVisible
+	if viejo then
+		viejo:Destroy()
+		escudoVisible = nil
+	end
+	local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart")
+	if activo and raiz then
+		local b = Instance.new("BillboardGui")
+		b.Size = UDim2.fromOffset(40, 40)
+		b.StudsOffset = Vector3.new(0, 3.5, 0)
+		b.Adornee = raiz
+		b.Parent = gui
+		etiqueta(b, "🛡️", UDim2.fromScale(1, 1), UDim2.new())
+		escudoVisible = b
+	end
+end
+bloquear.Pressed:Connect(function()
+	if not escribiendo() then
+		ponerBloqueo(true)
+	end
+end)
+bloquear.Released:Connect(function()
+	ponerBloqueo(false)
+end)
+
+-- Esquivar: el personaje es del jugador, así que el rodar se hace aquí;
+-- el servidor valida y da la invulnerabilidad breve.
+local ultimaEsquiva = 0
+esquivar.Pressed:Connect(function()
+	if escribiendo() or menu.Visible then
+		return
+	end
+	local personaje = jugador.Character
+	local h = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
+	if not (h and raiz and raiz:IsA("BasePart")) or h.Health <= 0 then
+		return
+	end
+	local ahora = os.clock()
+	if ahora - ultimaEsquiva < Config.Defensa.EsquivarEspera or numeroAtributo("Energia") < Config.Defensa.EsquivarEnergia then
+		return
+	end
+	ultimaEsquiva = ahora
+	local dir = h.MoveDirection
+	if dir.Magnitude < 0.1 then
+		dir = -raiz.CFrame.LookVector -- quieto: rueda hacia atrás
+	end
+	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+	Remotos.Esquivar:FireServer()
+	local ancla = Instance.new("Attachment")
+	ancla.Parent = raiz
+	local empuje = Instance.new("LinearVelocity")
+	empuje.Attachment0 = ancla
+	empuje.RelativeTo = Enum.ActuatorRelativeTo.World
+	empuje.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	empuje.PrimaryTangentAxis = Vector3.new(1, 0, 0)
+	empuje.SecondaryTangentAxis = Vector3.new(0, 0, 1)
+	empuje.PlaneVelocity = Vector2.new(dir.X, dir.Z) * Config.Defensa.EsquivarVelocidad
+	empuje.MaxForce = 1e6
+	empuje.Parent = raiz
+	botonEsquivar.BackgroundColor3 = Color3.fromRGB(70, 50, 100)
+	task.delay(Config.Defensa.EsquivarDuracion, function()
+		empuje:Destroy()
+		ancla:Destroy()
+	end)
+	task.delay(Config.Defensa.EsquivarEspera, function()
+		botonEsquivar.BackgroundColor3 = Color3.fromRGB(120, 80, 170)
+	end)
+end)
+
 nido.Pressed:Connect(function()
 	if not escribiendo() then
 		Remotos.Fabricar:FireServer("Nido")
@@ -393,7 +511,12 @@ nido.Pressed:Connect(function()
 end)
 
 -- Ayuda de teclas en PC
-local ayuda = etiqueta(gui, "Clic: atacar · Shift: correr · I: fabricar · B: nido · 1-4: objetos", UDim2.fromOffset(520, 22), UDim2.new(0.5, -260, 1, -30))
+local ayuda = etiqueta(
+	gui,
+	"Clic: atacar · Clic der./F: bloquear · Q: esquivar · Shift: correr · I: fabricar · B: nido · 1-4: objetos",
+	UDim2.fromOffset(700, 22),
+	UDim2.new(0.5, -350, 1, -30)
+)
 ayuda.TextTransparency = 0.2
 local function mostrarAyuda()
 	ayuda.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
@@ -470,6 +593,9 @@ end
 local function actualizarMateriales()
 	for id, t in textosMaterial do
 		t.Text = (ICONO_MATERIAL[id] or "") .. numeroAtributo(id)
+	end
+	for id, caja in cajasTrofeo do
+		caja.Visible = numeroAtributo(id) > 0
 	end
 	if menu.Visible then
 		actualizarMenu()
@@ -553,8 +679,8 @@ end)
 
 -- ===================== Efectos =====================
 -- Número de daño que sube y se desvanece
-Remotos.Golpe.OnClientEvent:Connect(function(pos: unknown, dano: unknown)
-	if typeof(pos) ~= "Vector3" or type(dano) ~= "number" then
+Remotos.Golpe.OnClientEvent:Connect(function(pos: unknown, texto: unknown)
+	if typeof(pos) ~= "Vector3" or type(texto) ~= "string" then
 		return
 	end
 	local ancla = Instance.new("Part")
@@ -566,16 +692,92 @@ Remotos.Golpe.OnClientEvent:Connect(function(pos: unknown, dano: unknown)
 	ancla.Position = pos
 	ancla.Parent = workspace
 	local b = Instance.new("BillboardGui")
-	b.Size = UDim2.fromOffset(60, 30)
+	b.Size = UDim2.fromOffset(120, 34)
 	b.AlwaysOnTop = true
 	b.Parent = ancla
-	local t = etiqueta(b, tostring(math.floor(dano)), UDim2.fromScale(1, 1), UDim2.new())
+	local t = etiqueta(b, texto, UDim2.fromScale(1, 1), UDim2.new())
 	t.TextColor3 = Color3.fromRGB(255, 230, 120)
 	TweenService:Create(b, TweenInfo.new(0.6), { StudsOffset = Vector3.new(0, 3, 0) }):Play()
 	TweenService:Create(t, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	task.delay(0.65, function()
 		ancla:Destroy()
 	end)
+end)
+
+-- ===================== Jefe: barra de vida y polvo =====================
+local barraJefe = Instance.new("Frame")
+barraJefe.AnchorPoint = Vector2.new(0.5, 0)
+barraJefe.Size = UDim2.fromOffset(420, 52)
+barraJefe.Position = UDim2.new(0.5, 0, 0, 64)
+barraJefe.BackgroundTransparency = 1
+barraJefe.Visible = false
+barraJefe.Parent = gui
+local nombreJefe = etiqueta(barraJefe, "", UDim2.new(1, 0, 0, 22), UDim2.new())
+local ponerVidaJefe = barra(barraJefe, UDim2.fromOffset(0, 26), Color3.fromRGB(200, 60, 160), "👑")
+
+local polvo = Instance.new("Frame")
+polvo.Size = UDim2.fromScale(1, 1)
+polvo.BackgroundColor3 = Color3.fromRGB(165, 155, 145)
+polvo.BackgroundTransparency = 0.15
+polvo.Visible = false
+polvo.ZIndex = 0
+polvo.Parent = gui
+
+-- aviso de telaraña: vas más lento un momento
+local enredado = etiqueta(gui, "🕸️ ¡Enredado! Vas más lento", UDim2.fromOffset(320, 30), UDim2.new(0.5, -160, 1, -170))
+enredado.TextColor3 = Color3.fromRGB(230, 230, 240)
+enredado.Visible = false
+
+-- cada momento: muestra la barra del jefe si peleas cerca (y baja los avisos) y el polvo si estás dentro
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart")
+		local pos = if raiz and raiz:IsA("BasePart") then raiz.Position else nil
+
+		-- el jefe, subjefe o jefe errante peleando más cerca (publican Nombre, Vida y VidaMax)
+		local enemigos = workspace:FindFirstChild("Enemigos")
+		local mostrar = false
+		if enemigos and pos then
+			local mejor: Model? = nil
+			local mejorDist = 220
+			for _, m in enemigos:GetChildren() do
+				if m:IsA("Model") and m:GetAttribute("Peleando") == true and m.PrimaryPart then
+					local d = (m.PrimaryPart.Position - pos).Magnitude
+					if d < mejorDist then
+						mejor, mejorDist = m, d
+					end
+				end
+			end
+			if mejor then
+				local vida = mejor:GetAttribute("Vida")
+				local maximo = mejor:GetAttribute("VidaMax")
+				local nombre = mejor:GetAttribute("Nombre")
+				if type(vida) == "number" and type(maximo) == "number" and maximo > 0 then
+					mostrar = true
+					ponerVidaJefe(vida, maximo, nil)
+					nombreJefe.Text = if type(nombre) == "string" then nombre else ""
+				end
+			end
+		end
+		barraJefe.Visible = mostrar
+		avisos.Position = UDim2.new(0.5, 0, 0, if mostrar then 122 else 70)
+
+		local dentro = false
+		local efectos = workspace:FindFirstChild("EfectosJefe")
+		if efectos and pos then
+			for _, nube in efectos:GetChildren() do
+				if nube:IsA("BasePart") and (nube.Position - pos).Magnitude < nube.Size.X / 2 then
+					dentro = true
+					break
+				end
+			end
+		end
+		polvo.Visible = dentro
+		local atascado = jugador:GetAttribute("Atascado") == true
+		enredado.Visible = atascado or jugador:GetAttribute("Enredado") == true
+		enredado.Text = if atascado then "🔩 ¡Atascado! Rueda 🌀 para soltarte" else "🕸️ ¡Enredado! Vas más lento"
+	end
 end)
 
 -- Destello verde del rayo encogedor la primera vez (espera a que el servidor cargue la partida)

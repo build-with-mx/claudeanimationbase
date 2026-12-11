@@ -2,13 +2,14 @@
 -- Números y listas del juego en un solo lugar, para ajustar la dificultad sin tocar la lógica.
 -- Escala: un jugador mide ~5 studs. Todo lo de la casa es gigante a su lado.
 
-export type Material = "Clips" | "Botones" | "Pelusa" | "Hilo"
+export type Material = "Clips" | "Botones" | "Pelusa" | "Hilo" | "Mandibula" | "PataSaltamontes" | "LlaveCuerda"
 
 export type InfoMaterial = {
 	id: Material,
 	nombre: string,
 	icono: string,
 	color: Color3,
+	trofeo: boolean?, -- trofeos de subjefes y jefes: no se ven en la barra ni se pueden robar
 }
 
 export type Receta = {
@@ -18,7 +19,7 @@ export type Receta = {
 	descripcion: string,
 	nivel: number, -- nivel mínimo para fabricarla
 	costo: { [string]: number }, -- material -> cantidad
-	tipo: "arma" | "curacion" | "escondite",
+	tipo: "arma" | "curacion" | "escondite" | "equipo",
 	-- armas
 	dano: number?,
 	espera: number?, -- segundos entre golpes
@@ -26,6 +27,10 @@ export type Receta = {
 	empuje: number?,
 	-- curación
 	cura: number?,
+	-- equipo (se lleva puesto, no ocupa la barra)
+	bloqueo: number?, -- fracción del daño que detiene al bloquear de frente
+	salto: number?, -- altura de salto con este equipo
+	carrera: number?, -- velocidad al correr con este equipo
 }
 
 export type Mision = {
@@ -41,6 +46,9 @@ Config.Materiales = {
 	{ id = "Botones", nombre = "Botones", icono = "🔘", color = Color3.fromRGB(230, 90, 90) },
 	{ id = "Pelusa", nombre = "Pelusa", icono = "☁️", color = Color3.fromRGB(205, 205, 215) },
 	{ id = "Hilo", nombre = "Hilo", icono = "🧵", color = Color3.fromRGB(90, 140, 240) },
+	{ id = "Mandibula", nombre = "Mandíbula de capitana", icono = "🦷", color = Color3.fromRGB(120, 40, 30), trofeo = true },
+	{ id = "PataSaltamontes", nombre = "Pata de saltamontes", icono = "🦵", color = Color3.fromRGB(90, 160, 60), trofeo = true },
+	{ id = "LlaveCuerda", nombre = "Llave de cuerda", icono = "🔑", color = Color3.fromRGB(210, 180, 60), trofeo = true },
 } :: { InfoMaterial }
 
 local recetas: { Receta } = {
@@ -68,6 +76,16 @@ local recetas: { Receta } = {
 		cura = 40,
 	},
 	{
+		id = "Escudo",
+		nombre = "Escudo de botón",
+		icono = "🛡️",
+		descripcion = "Al bloquear detienes casi todo el daño.",
+		nivel = 2,
+		costo = { Botones = 4, Hilo = 2 },
+		tipo = "equipo",
+		bloqueo = 0.8,
+	},
+	{
 		id = "Martillo",
 		nombre = "Martillo de botón",
 		icono = "🔨",
@@ -79,6 +97,39 @@ local recetas: { Receta } = {
 		espera = 0.9,
 		alcance = 9,
 		empuje = 60,
+	},
+	{
+		id = "Lanza",
+		nombre = "Lanza de mandíbula",
+		icono = "🔱",
+		descripcion = "Trofeo de la Capitana Hormiga. Largo alcance.",
+		nivel = 4,
+		costo = { Mandibula = 1, Clips = 3, Hilo = 2 },
+		tipo = "arma",
+		dano = 18,
+		espera = 0.5,
+		alcance = 12,
+		empuje = 25,
+	},
+	{
+		id = "Ancas",
+		nombre = "Ancas de saltamontes",
+		icono = "🦗",
+		descripcion = "Trofeo del Saltamontes Tronador. Saltas mucho más alto.",
+		nivel = 5,
+		costo = { PataSaltamontes = 1, Hilo = 3, Botones = 5 },
+		tipo = "equipo",
+		salto = 13,
+	},
+	{
+		id = "Botas",
+		nombre = "Botas de cuerda",
+		icono = "👢",
+		descripcion = "Trofeo del General Cuerda. Corres mucho más rápido.",
+		nivel = 4,
+		costo = { LlaveCuerda = 1, Clips = 4, Pelusa = 6 },
+		tipo = "equipo",
+		carrera = 31,
 	},
 	{
 		id = "Nido",
@@ -111,6 +162,16 @@ Config.Exp = {
 	Material = 1,
 	Fabricar = 5,
 	Hormiga = 12,
+	Acaro = 15,
+	Pececillo = 10,
+	Rey = 120,
+	Pulga = 4,
+	Arana = 12,
+	Escarabajo = 20,
+	HormigaSoldado = 15,
+	Capitana = 150,
+	Saltamontes = 250,
+	General = 200,
 	Mision = 15,
 }
 
@@ -142,15 +203,273 @@ Config.Escondites = {
 	DistanciaMinimaCampamento = 60,
 }
 
-Config.Hormiga = {
-	Vida = 30,
-	Dano = 8,
-	EsperaGolpe = 1.2,
-	Velocidad = 11, -- más lenta que el jugador: siempre puedes huir
-	RadioAlerta = 45,
-	RadioCorrea = 90, -- si se aleja tanto de su casa, vuelve
-	Reaparece = 20,
-	ProbMigaja = 0.7,
+-- Bloquear y esquivar
+Config.Defensa = {
+	BloqueoSinEscudo = 0.5, -- fracción del daño que detienes bloqueando sin escudo
+	VelocidadBloqueando = 8,
+	EsquivarEspera = 0.9, -- segundos entre esquivas
+	EsquivarInvulnerable = 0.45, -- segundos en que nada te daña al rodar
+	EsquivarEnergia = 5,
+	EsquivarVelocidad = 70, -- studs por segundo durante el rodar
+	EsquivarDuracion = 0.22,
+}
+
+export type InfoEnemigo = {
+	Vida: number,
+	Dano: number,
+	EsperaGolpe: number,
+	Velocidad: number,
+	RadioAlerta: number,
+	RadioCorrea: number, -- si se aleja tanto de su casa, vuelve
+	Reaparece: number,
+	ProbMigaja: number,
+	Radio: number, -- tamaño para recibir golpes
+}
+
+Config.Enemigos = {
+	-- débil, lenta: siempre puedes huir
+	Hormiga = {
+		Vida = 30,
+		Dano = 8,
+		EsperaGolpe = 1.2,
+		Velocidad = 11,
+		RadioAlerta = 45,
+		RadioCorrea = 90,
+		Reaparece = 20,
+		ProbMigaja = 0.7,
+		Radio = 3,
+	},
+	-- se agacha (❗) y salta hacia donde estabas: esquiva o bloquea, y pégale al aterrizar
+	Acaro = {
+		Vida = 20,
+		Dano = 12,
+		EsperaGolpe = 1.6, -- descanso después de cada salto
+		Velocidad = 9,
+		RadioAlerta = 32,
+		RadioCorrea = 80,
+		Reaparece = 25,
+		ProbMigaja = 0.5,
+		Radio = 2.5,
+	},
+	-- rápido: te roba un material y huye. Corre (Shift) para alcanzarlo
+	Pececillo = {
+		Vida = 15,
+		Dano = 0,
+		EsperaGolpe = 3,
+		Velocidad = 20, -- más rápido que caminar (16), más lento que correr (24)
+		RadioAlerta = 40,
+		RadioCorrea = 120,
+		Reaparece = 30,
+		ProbMigaja = 0.3,
+		Radio = 3,
+	},
+	-- salta en grupos, muy rápida y en zigzag
+	Pulga = {
+		Vida = 8,
+		Dano = 4,
+		EsperaGolpe = 0.8,
+		Velocidad = 19,
+		RadioAlerta = 35,
+		RadioCorrea = 70,
+		Reaparece = 25,
+		ProbMigaja = 0.15,
+		Radio = 1.5,
+	},
+	-- se queda lejos y lanza telaraña (❗) que te frena
+	Arana = {
+		Vida = 28,
+		Dano = 6,
+		EsperaGolpe = 3, -- entre disparos
+		Velocidad = 12,
+		RadioAlerta = 50,
+		RadioCorrea = 90,
+		Reaparece = 30,
+		ProbMigaja = 0.5,
+		Radio = 2.5,
+	},
+	-- coraza al frente; embiste (❗). Pégale por los lados o por detrás
+	Escarabajo = {
+		Vida = 90,
+		Dano = 20,
+		EsperaGolpe = 1.5, -- descanso tras embestir
+		Velocidad = 7,
+		RadioAlerta = 40,
+		RadioCorrea = 90,
+		Reaparece = 40,
+		ProbMigaja = 0.8,
+		Radio = 3.5,
+	},
+	-- escolta de la Capitana Hormiga
+	HormigaSoldado = {
+		Vida = 45,
+		Dano = 10,
+		EsperaGolpe = 1.0,
+		Velocidad = 13,
+		RadioAlerta = 45,
+		RadioCorrea = 80,
+		Reaparece = 30,
+		ProbMigaja = 0.4,
+		Radio = 3.5,
+	},
+} :: { [string]: InfoEnemigo }
+
+Config.Arana = {
+	DistanciaIdeal = 24, -- se mantiene a esta distancia
+	Apuntar = 0.7, -- aviso antes de disparar
+	VelocidadTela = 45,
+	RadioTela = 4.5,
+	Lento = 3, -- segundos frenado
+}
+
+Config.Escarabajo = {
+	Apuntar = 0.8,
+	VelocidadCarga = 34,
+	DuracionCarga = 1.2,
+	CorazaFrente = 0.15, -- daño que recibe por delante
+	Espalda = 1.3, -- daño que recibe por los lados o detrás
+}
+
+Config.Lento = {
+	Factor = 0.5, -- velocidad al estar enredado en telaraña
+}
+
+-- Subjefe de la Sala: Capitana Hormiga, en el hormiguero bajo la maceta
+Config.Capitana = {
+	VidaBase = 900,
+	VidaPorJugadorExtra = 350,
+	DanoMordida = 15,
+	DanoCarga = 28,
+	DanoAcido = 7, -- por segundo dentro del charco
+	Velocidad = 12,
+	VelocidadCarga = 42,
+	Apuntar = 0.8,
+	DuracionCarga = 1.0,
+	Aturdida = 2.2,
+	MultiplicadorNormal = 0.5,
+	MultiplicadorAturdida = 1.6,
+	RadioCorrea = 75, -- no se aleja más de su hormiguero
+	Escolta = 2, -- hormigas soldado que siempre la acompañan
+	EscoltaMax = 5,
+	Charco = 6, -- segundos que dura el ácido
+	RadioCharco = 7,
+	Reaparece = 240,
+	PremioBotones = 25,
+}
+
+-- Jefe juguete de la Sala: General Cuerda, un soldadito de cuerda que el rayo despertó.
+-- Por delante es de lata (casi no le haces daño). Gasta cuerda en cada ataque; cuando se le
+-- acaba se queda quieto con la llave parada: ahí recibe muchísimo daño.
+Config.General = {
+	VidaBase = 1800,
+	VidaPorJugadorExtra = 500,
+	DanoPisoton = 18, -- marchando, si te pisa
+	DanoCorcho = 14,
+	DanoGiro = 24, -- barrido con la bayoneta alrededor
+	RadioGiro = 14,
+	Velocidad = 9,
+	VelocidadCorchos = 55,
+	CuerdaMax = 160,
+	GastoMarcha = 7, -- por segundo
+	GastoCorchos = 22,
+	GastoGiro = 28,
+	SinCuerda = 4, -- segundos quieto
+	DandoCuerda = 1.6, -- se da cuerda solo (la llave gira rápido)
+	MultiplicadorFrente = 0.35,
+	MultiplicadorEspalda = 1.2,
+	MultiplicadorSinCuerda = 2.0,
+	RadioCorrea = 85,
+	Reaparece = 300,
+	PremioBotones = 50,
+}
+
+-- Juguetes que rondan: no se pueden vencer; si te pillan te dejan atascado un momento.
+-- Rodar (🌀) te suelta.
+Config.Juguetes = {
+	Carrito = { Velocidad = 34, Dano = 8, Atasca = 1.8, Pausa = 2.5, Radio = 4 },
+	Trompo = { Velocidad = 11, Dano = 6, Atasca = 1.3, Radio = 4.5 },
+}
+
+-- Encargos de Rita, la ranita de cuerda del campamento (uno detrás de otro).
+export type Encargo = {
+	id: string,
+	pide: string, -- lo que dice Rita al darlo
+	texto: string, -- en la pantalla
+	tipo: "vencer" | "entregar",
+	enemigo: string?,
+	material: string?,
+	cantidad: number,
+	botones: number,
+	exp: number,
+}
+Config.Encargos = {
+	{ id = "pulgas", pide = "¡Croac! Unas pulgas no me dejan dormir. ¿Vences 8?", texto = "Vence pulgas", tipo = "vencer", enemigo = "Pulga", cantidad = 8, botones = 15, exp = 40 },
+	{ id = "pelusa", pide = "Se me rompió la cama. ¿Me traes 10 pelusas?", texto = "Lleva pelusa a Rita", tipo = "entregar", material = "Pelusa", cantidad = 10, botones = 20, exp = 40 },
+	{ id = "aranas", pide = "Las arañas de los rincones me asustan. Vence 3, por favor.", texto = "Vence arañas", tipo = "vencer", enemigo = "Arana", cantidad = 3, botones = 25, exp = 60 },
+	{ id = "escarabajos", pide = "Dos escarabajos se comen la alfombra. ¡Pégales por detrás!", texto = "Vence escarabajos", tipo = "vencer", enemigo = "Escarabajo", cantidad = 2, botones = 25, exp = 60 },
+	{ id = "general", pide = "Mi amigo el General Cuerda se volvió loco con el rayo. ¡Para su cuerda!", texto = "Vence al General Cuerda", tipo = "vencer", enemigo = "General", cantidad = 1, botones = 40, exp = 100 },
+} :: { Encargo }
+
+-- Jefe errante: Saltamontes Tronador (aparece con el tiempo, entra por la ventana)
+Config.Saltamontes = {
+	VidaBase = 1800,
+	VidaPorJugadorExtra = 600,
+	DanoAplastar = 45, -- si te cae encima
+	DanoOnda = 28, -- onda de choque por el suelo (sáltala)
+	DanoChirrido = 26,
+	DanoPatada = 32,
+	RadioAplastar = 9,
+	RadioOnda = 26,
+	AlcanceChirrido = 42,
+	Velocidad = 10,
+	AireSalto = 1.4, -- segundos en el aire (su sombra marca dónde cae)
+	AlturaSalto = 55,
+	DistanciaSalto = 70,
+	SaltosAntesDeCansarse = 3,
+	Cansado = 4,
+	MultiplicadorNormal = 0.5,
+	MultiplicadorCansado = 1.5,
+	Furioso = 0.4, -- con menos de esta fracción de vida salta dos veces seguidas
+	RadioPelea = 160, -- sólo ataca a jugadores a esta distancia
+	Duracion = 6 * 60, -- si nadie lo vence, se va
+	PrimeraVez = 8 * 60,
+	PrimeraVezEnStudio = 90,
+	IntervaloMin = 12 * 60,
+	IntervaloMax = 18 * 60,
+	Aviso = 60, -- segundos de aviso antes de llegar
+	PremioBotones = 60,
+}
+
+Config.Acaro = {
+	Agacharse = 0.6, -- aviso antes de saltar
+	DuracionSalto = 0.7,
+	AlturaSalto = 10,
+	DistanciaSalto = 30,
+	RadioImpacto = 5,
+}
+
+Config.Pececillo = {
+	TiempoHuida = 7, -- si no lo alcanzas en este tiempo, se escapa con tu material
+	VelocidadHuida = 21,
+}
+
+Config.Rey = {
+	VidaBase = 600,
+	VidaPorJugadorExtra = 300, -- con más gente peleando tiene más vida
+	DanoBola = 22,
+	DanoContacto = 10,
+	VelocidadCaminar = 8,
+	VelocidadBola = 46,
+	VelocidadBolaFurioso = 60, -- con menos de la mitad de vida
+	PreparaBola = 1.0, -- aviso (❗) antes de rodar
+	Mareado = 3.5, -- segundos vulnerable tras chocar contra el muro
+	MareadoFurioso = 2.6,
+	MultiplicadorMareado = 1.5, -- daño que recibe mareado
+	MultiplicadorNormal = 0.35, -- daño que recibe de pie (la bola rebota: 0)
+	Polvo = 7, -- segundos que dura la nube de polvo
+	RadioPolvo = 38,
+	EsbirrosMax = 5,
+	Reaparece = 60,
+	PremioBotones = 30,
 }
 
 Config.Recoger = {
@@ -166,9 +485,10 @@ local misiones: { Mision } = {
 	{ id = "salir", texto = "Sal de debajo del sofá", objetivo = "SalidaSofa" },
 	{ id = "materiales", texto = "Junta 10 pelusas ☁️ y 3 hilos 🧵" },
 	{ id = "nido", texto = "Construye tu primer escondite (🪺 Nido)" },
-	{ id = "estanteria", texto = "Sube a lo alto de la estantería, libro por libro", objetivo = "CimaEstanteria" },
+	{ id = "estanteria", texto = "Sube a lo alto de la estantería y mira la Lente", objetivo = "CimaEstanteria" },
 	{ id = "nivel3", texto = "Llega a nivel 3 y fabrica el martillo de botón" },
-	{ id = "fin", texto = "El Rey Ácaro guarda la Lente… (llega en la próxima versión)" },
+	{ id = "rey", texto = "Vence al Rey Ácaro: esquiva su bola y pégale cuando quede mareado", objetivo = "CastilloRey" },
+	{ id = "fin", texto = "¡Tienes la Lente! 🔍 Pieza 1 de 8 del rayo. El Baño llega pronto…" },
 }
 Config.Misiones = misiones
 
@@ -213,12 +533,14 @@ end
 return {
 	Atacar = evento("Atacar"), -- cliente -> servidor: sin datos
 	Correr = evento("Correr"), -- cliente -> servidor: boolean
+	Bloquear = evento("Bloquear"), -- cliente -> servidor: boolean
+	Esquivar = evento("Esquivar"), -- cliente -> servidor: sin datos (el cliente rueda; el servidor da invulnerabilidad)
 	Fabricar = evento("Fabricar"), -- cliente -> servidor: id de receta (string)
 	Aviso = evento("Aviso"), -- servidor -> cliente: texto, tipo ("bien" | "mal" | "nivel")
-	Golpe = evento("Golpe"), -- servidor -> clientes: posición de un golpe (para efectos)
+	Golpe = evento("Golpe"), -- servidor -> clientes: posición y texto de un golpe ("10", "¡Rebota!", "🛡️")
 }
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000E"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX0000000D"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
--- Mundo Miniatura (versión 0.1, etapa 1): arranque del servidor.
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000014"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000013"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Mundo Miniatura (versión 0.1, etapa 3): arranque del servidor.
 -- Construye la Sala, prepara los sistemas y conecta las misiones del inicio.
 local Lighting = game:GetService("Lighting")
 
@@ -227,6 +549,11 @@ local Jugadores = require(script.Jugadores)
 local Recoger = require(script.Recoger)
 local Enemigos = require(script.Enemigos)
 local Acciones = require(script.Acciones)
+local Jefe = require(script.Jefe)
+local Subjefes = require(script.Subjefes)
+local Errantes = require(script.Errantes)
+local Juguetes = require(script.Juguetes)
+local Encargos = require(script.Encargos)
 
 -- luz de tarde entrando a la sala
 Lighting.ClockTime = 16.5
@@ -262,6 +589,11 @@ Jugadores.iniciar(mapa)
 Recoger.iniciar(mapa)
 Enemigos.iniciar(mapa)
 Acciones.iniciar(mapa)
+Jefe.iniciar(mapa)
+Subjefes.iniciar(mapa)
+Errantes.iniciar(mapa)
+Juguetes.iniciar(mapa)
+Encargos.iniciar(mapa)
 ]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">Acciones</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Lo que el jugador pide al servidor: atacar (o usar vendas) y fabricar.
 -- Todo se valida aquí: tipo de dato, receta existente, nivel, materiales y frecuencia.
@@ -304,6 +636,9 @@ local function atacar(jugador: Player)
 	if receta.tipo ~= "arma" or not e.partida.objetos[receta.id] then
 		return
 	end
+	if e.bloqueando then
+		return -- no se ataca mientras se bloquea
+	end
 	if not Jugadores.permitir(e, "Atacar", receta.espera or 0.5) then
 		return
 	end
@@ -321,7 +656,8 @@ local function atacar(jugador: Player)
 		local hacia = enemigo.pos - raiz.Position
 		local plano = Vector3.new(hacia.X, 0, hacia.Z)
 		local d = plano.Magnitude
-		if d <= alcance and math.abs(hacia.Y) < 8 and (d < 3 or plano.Unit:Dot(frente) > 0.1) then
+		local llega = alcance + enemigo.radio - 2
+		if d <= llega and math.abs(hacia.Y) < 8 + enemigo.radio and (d < 3 + enemigo.radio or plano.Unit:Dot(frente) > 0.1) then
 			local empuje = (if d > 0.01 then plano.Unit else frente) * (receta.empuje or 20)
 			Enemigos.danar(enemigo, jugador, receta.dano or 10, empuje)
 		end
@@ -344,7 +680,7 @@ local function fabricar(jugador: Player, id: unknown)
 		Jugadores.aviso(jugador, "🔒 Necesitas nivel " .. receta.nivel, "mal")
 		return
 	end
-	if receta.tipo == "arma" and e.partida.objetos[receta.id] then
+	if (receta.tipo == "arma" or receta.tipo == "equipo") and e.partida.objetos[receta.id] then
 		Jugadores.aviso(jugador, "Ya tienes " .. receta.nombre, "mal")
 		return
 	end
@@ -423,6 +759,9 @@ export type Partida = {
 	mision: number,
 	energia: number,
 	escondites: { { number } }, -- posiciones {x, y, z}, la última es la más nueva
+	encargo: number, -- índice del encargo de Rita (más que el total = todos hechos)
+	encargoAceptado: boolean,
+	encargoProgreso: number,
 }
 
 local VERSION = 1
@@ -445,12 +784,15 @@ function Datos.nueva(): Partida
 		version = VERSION,
 		nivel = 1,
 		exp = 0,
-		materiales = { Clips = 0, Botones = 0, Pelusa = 0, Hilo = 0 },
+		materiales = { Clips = 0, Botones = 0, Pelusa = 0, Hilo = 0, Mandibula = 0, PataSaltamontes = 0, LlaveCuerda = 0 },
 		objetos = {},
 		vendas = 0,
 		mision = 1,
 		energia = 100,
 		escondites = {},
+		encargo = 1,
+		encargoAceptado = false,
+		encargoProgreso = 0,
 	}
 end
 
@@ -472,6 +814,9 @@ local function normalizar(crudo: any): Partida
 	p.vendas = math.floor(numero(crudo.vendas, 0, 0, 999))
 	p.mision = math.floor(numero(crudo.mision, 1, 1, 1000))
 	p.energia = numero(crudo.energia, 100, 0, 100)
+	p.encargo = math.floor(numero(crudo.encargo, 1, 1, 1000))
+	p.encargoAceptado = crudo.encargoAceptado == true
+	p.encargoProgreso = math.floor(numero(crudo.encargoProgreso, 0, 0, 1e6))
 	if type(crudo.materiales) == "table" then
 		for clave in p.materiales do
 			p.materiales[clave] = math.floor(numero(crudo.materiales[clave], 0, 0, 1e6))
@@ -565,9 +910,209 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 end
 
 return Datos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">Enemigos</string><ProtectedString name="Source"><![CDATA[--!strict
--- Hormigas obreras. Se mueven desde el servidor (piezas ancladas), pegadas al suelo con un rayo.
--- Son más lentas que el jugador: siempre se puede huir. No entran al campamento.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">Encargos</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Rita, la ranita de cuerda del campamento: un juguete amigo que el rayo también despertó.
+-- Da encargos uno detrás de otro (vencer bichos o llevarle materiales) y premia con botones y experiencia.
+-- Se habla con ella con el aviso de cerca (E en PC, tocar en celular, botón en control).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
+local Jugadores = require(script.Parent.Jugadores)
+local Enemigos = require(script.Parent.Enemigos)
+local Mapa = require(script.Parent.Mapa)
+
+local Encargos = {}
+
+local function actual(jugador: Player): (Jugadores.Estado?, Config.Encargo?)
+	local e = Jugadores.estado(jugador)
+	if not e then
+		return nil, nil
+	end
+	return e, Config.Encargos[e.partida.encargo]
+end
+
+-- Lo que ve el jugador en pantalla: "Vence pulgas 3/8" (vacío si no tiene encargo aceptado).
+local function publicar(jugador: Player)
+	local e, encargo = actual(jugador)
+	if not e then
+		return
+	end
+	if encargo and e.partida.encargoAceptado then
+		local progreso = e.partida.encargoProgreso
+		if encargo.tipo == "entregar" and encargo.material then
+			progreso = e.partida.materiales[encargo.material] or 0
+		end
+		local listo = progreso >= encargo.cantidad
+		jugador:SetAttribute("Encargo", encargo.texto .. " " .. math.min(progreso, encargo.cantidad) .. "/" .. encargo.cantidad)
+		jugador:SetAttribute("EncargoListo", listo)
+	else
+		jugador:SetAttribute("Encargo", "")
+		jugador:SetAttribute("EncargoListo", false)
+	end
+end
+Encargos.publicar = publicar
+
+local function premiar(jugador: Player, e: Jugadores.Estado, encargo: Config.Encargo)
+	Jugadores.darMaterial(jugador, "Botones", encargo.botones)
+	Jugadores.darExp(jugador, encargo.exp)
+	e.partida.encargo += 1
+	e.partida.encargoAceptado = false
+	e.partida.encargoProgreso = 0
+	Jugadores.aviso(jugador, "🐸 ¡Croac, gracias! +" .. encargo.botones .. " 🔘 +" .. encargo.exp .. " ⭐", "nivel")
+	publicar(jugador)
+end
+
+local function hablar(jugador: Player)
+	local e, encargo = actual(jugador)
+	if not e then
+		return
+	end
+	if not Jugadores.permitir(e, "Rita", 0.5) then
+		return
+	end
+	if not encargo then
+		Jugadores.aviso(jugador, "🐸 ¡Gracias por todo! Cuando abramos otra habitación tendré más encargos.", nil)
+		return
+	end
+	local p = e.partida
+	if not p.encargoAceptado then
+		p.encargoAceptado = true
+		p.encargoProgreso = 0
+		Jugadores.aviso(jugador, "🐸 " .. encargo.pide, nil)
+		publicar(jugador)
+		return
+	end
+	if encargo.tipo == "entregar" then
+		local material = encargo.material
+		if material and (p.materiales[material] or 0) >= encargo.cantidad then
+			Jugadores.pagar(e, { [material] = encargo.cantidad })
+			premiar(jugador, e, encargo)
+		else
+			Jugadores.aviso(jugador, "🐸 Todavía me falta: " .. encargo.texto .. " (" .. (p.materiales[material or ""] or 0) .. "/" .. encargo.cantidad .. ")", nil)
+		end
+	elseif p.encargoProgreso >= encargo.cantidad then
+		premiar(jugador, e, encargo)
+	else
+		Jugadores.aviso(jugador, "🐸 Ánimo: " .. encargo.texto .. " " .. p.encargoProgreso .. "/" .. encargo.cantidad, nil)
+	end
+end
+Encargos.hablar = hablar
+
+-- Cada vez que el jugador ayuda a vencer a un enemigo.
+local function alVencer(jugador: Player, tipo: string)
+	local e, encargo = actual(jugador)
+	if not e or not encargo or not e.partida.encargoAceptado or encargo.tipo ~= "vencer" or encargo.enemigo ~= tipo then
+		return
+	end
+	if e.partida.encargoProgreso < encargo.cantidad then
+		e.partida.encargoProgreso += 1
+		if e.partida.encargoProgreso >= encargo.cantidad then
+			Jugadores.aviso(jugador, "🐸 ¡Encargo listo! Vuelve con Rita al campamento", "nivel")
+		end
+		publicar(jugador)
+	end
+end
+Encargos.alVencer = alVencer
+
+local function modeloRita(pos: Vector3): BasePart
+	local m = Instance.new("Model")
+	m.Name = "Rita"
+	local verde = Color3.fromRGB(90, 190, 80)
+	local function parte(nombre: string, tamano: Vector3, cf: CFrame, color: Color3, forma: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Name = nombre
+		p.Anchored = true
+		p.Size = tamano
+		p.CFrame = cf
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		if forma then
+			p.Shape = forma
+		end
+		p.Parent = m
+		return p
+	end
+	-- mira hacia la salida del sofá
+	local base = CFrame.lookAt(pos, pos + Vector3.new(-1, 0, 1))
+	local cuerpo = parte("Cuerpo", Vector3.new(6, 5, 6), base * CFrame.new(0, 2.6, 0), verde, Enum.PartType.Ball)
+	parte("Panza", Vector3.new(4, 3.4, 1), base * CFrame.new(0, 2.2, -2.6), Color3.fromRGB(235, 240, 170), Enum.PartType.Ball)
+	for _, lado in { -1, 1 } do
+		parte("Ojo", Vector3.new(2, 2, 2), base * CFrame.new(lado * 1.4, 5, -1.2), Color3.new(1, 1, 1), Enum.PartType.Ball)
+		parte("Pupila", Vector3.new(0.9, 0.9, 0.9), base * CFrame.new(lado * 1.4, 5.1, -2.1), Color3.new(0, 0, 0), Enum.PartType.Ball)
+		parte("Pata", Vector3.new(2, 1, 3), base * CFrame.new(lado * 2.6, 0.5, -1), verde, nil)
+	end
+	parte("Llave", Vector3.new(3, 2, 0.4), base * CFrame.new(0, 3.5, 3.2), Color3.fromRGB(230, 190, 60), nil)
+	m.PrimaryPart = cuerpo
+	m.Parent = workspace
+
+	local nombre = Instance.new("BillboardGui")
+	nombre.Size = UDim2.fromOffset(160, 40)
+	nombre.StudsOffset = Vector3.new(0, 5.5, 0)
+	nombre.MaxDistance = 80
+	nombre.Parent = cuerpo
+	local texto = Instance.new("TextLabel")
+	texto.Size = UDim2.fromScale(1, 1)
+	texto.BackgroundTransparency = 1
+	texto.Text = "🐸 Rita\nencargos"
+	texto.TextScaled = true
+	texto.Font = Enum.Font.FredokaOne
+	texto.TextColor3 = Color3.fromRGB(200, 255, 170)
+	texto.TextStrokeTransparency = 0.3
+	texto.Parent = nombre
+	return cuerpo
+end
+
+function Encargos.iniciar(mapa: Mapa.Datos)
+	local cuerpo = modeloRita(mapa.rita)
+	local aviso = Instance.new("ProximityPrompt")
+	aviso.ActionText = "Hablar"
+	aviso.ObjectText = "Rita la ranita"
+	aviso.MaxActivationDistance = 14
+	aviso.RequiresLineOfSight = false
+	aviso.Parent = cuerpo
+	aviso.Triggered:Connect(hablar)
+
+	Enemigos.alVencer = alVencer
+
+	-- publicar al entrar (cuando la partida ya cargó)
+	local function alEntrar(jugador: Player)
+		for _ = 1, 60 do
+			if not jugador.Parent then
+				return
+			end
+			if Jugadores.estado(jugador) then
+				publicar(jugador)
+				return
+			end
+			task.wait(0.5)
+		end
+	end
+	Players.PlayerAdded:Connect(alEntrar)
+	for _, j in Players:GetPlayers() do
+		task.spawn(alEntrar, j)
+	end
+	-- lo que hay que llevar cambia al recoger: refresca cada segundo
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, j in Players:GetPlayers() do
+				local e, encargo = actual(j)
+				if e and encargo and e.partida.encargoAceptado and encargo.tipo == "entregar" then
+					publicar(j)
+				end
+			end
+		end
+	end)
+end
+
+return Encargos
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Enemigos</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Enemigos de la Sala. Se mueven desde el servidor (piezas ancladas), pegados al suelo con un rayo.
+--   Hormiga obrera: lenta, muerde. Siempre puedes huir.
+--   Ácaro saltarín: se agacha (❗) y salta hacia donde estabas. Esquiva y pégale al aterrizar.
+--   Pececillo de plata: rápido; te roba un material y huye. Corre para alcanzarlo.
+-- Ninguno entra al campamento. El jefe (Jefe.luau) usa esta misma base.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -582,15 +1127,18 @@ local Mapa = require(script.Parent.Mapa)
 local Enemigos = {}
 
 export type Enemigo = {
+	tipo: string,
+	cfg: Config.InfoEnemigo,
 	modelo: Model,
 	raiz: BasePart,
-	barra: Frame,
+	barra: Frame?,
+	alto: number, -- altura del centro del modelo sobre el suelo
 	casa: Vector3,
-	pos: Vector3,
+	pos: Vector3, -- punto del suelo bajo el enemigo
 	mira: Vector3, -- dirección horizontal a la que mira
 	vida: number,
 	vidaMax: number,
-	dano: number,
+	radio: number,
 	objetivo: Player?,
 	paseo: Vector3?,
 	esperarHasta: number,
@@ -599,72 +1147,73 @@ export type Enemigo = {
 	atacantes: { [Player]: boolean },
 	tutorialDe: Player?,
 	vivo: boolean,
+	reaparece: boolean,
+	estado: string,
+	estadoHasta: number,
+	saltoDesde: Vector3,
+	saltoHasta: Vector3,
+	robado: string?,
+	siguienteAtaque: number,
+	golpeados: { [Player]: boolean }, -- para no golpear dos veces en la misma embestida
+	-- para el jefe y sus esbirros
+	zona: ((Vector3) -> boolean)?, -- si existe, sólo persigue a jugadores dentro
+	multiplicador: ((Enemigo, Player?) -> number)?, -- cuánto daño recibe (0 = rebota)
+	actualizarPropio: ((Enemigo, number, number) -> ())?,
+	alDanar: ((Enemigo, Player) -> ())?,
+	alMorir: ((Enemigo) -> ())?,
 }
 
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
+Enemigos.carpeta = carpeta
+
+-- Avisa a quien le interese (los encargos de Rita) cada vez que un jugador ayuda a vencer a un enemigo.
+Enemigos.alVencer = nil :: ((Player, string) -> ())?
 
 local lista: { Enemigo } = {}
+local corazaEscarabajo: (Enemigo, Player?) -> number
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 
-local CAFE = Color3.fromRGB(70, 40, 30)
+-- ===================== Modelos =====================
+export type Pieza = { p: Part, off: CFrame }
 
-local function bola(m: Model, nombre: string, d: number, color: Color3): Part
+local function pieza(m: Model, nombre: string, tamano: Vector3, color: Color3, forma: Enum.PartType?): Part
 	local p = Instance.new("Part")
 	p.Name = nombre
-	p.Shape = Enum.PartType.Ball
-	p.Size = Vector3.new(d, d, d)
+	p.Size = tamano
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
 	p.Color = color
 	p.Material = Enum.Material.SmoothPlastic
+	if forma then
+		p.Shape = forma
+	end
 	p.Parent = m
 	return p
 end
+Enemigos.pieza = pieza
 
-local function modeloHormiga(nombre: string): (Model, BasePart, Frame)
+-- Crea el modelo con una raíz invisible y coloca las piezas respecto a ella (el frente es -Z).
+function Enemigos.armarModelo(nombre: string, tamanoRaiz: Vector3, piezas: (Model) -> { Pieza }): (Model, BasePart)
 	local m = Instance.new("Model")
 	m.Name = nombre
-	local raiz = Instance.new("Part")
-	raiz.Name = "Raiz"
-	raiz.Size = Vector3.new(3, 3, 8)
+	local raiz = pieza(m, "Raiz", tamanoRaiz, Color3.new(), nil)
 	raiz.Transparency = 1
-	raiz.Anchored = true
-	raiz.CanCollide = false
-	raiz.CanQuery = false
-	raiz.Parent = m
 	m.PrimaryPart = raiz
-	-- partes colocadas respecto a la raíz (el frente es -Z)
-	local partes: { { p: Part, off: CFrame } } = {
-		{ p = bola(m, "Abdomen", 4.2, CAFE), off = CFrame.new(0, 0.6, 2.4) },
-		{ p = bola(m, "Torax", 2.6, CAFE), off = CFrame.new(0, 0.3, -0.3) },
-		{ p = bola(m, "Cabeza", 2.8, CAFE), off = CFrame.new(0, 0.6, -2.6) },
-	}
-	for _, lado in { -1, 1 } do
-		for i = -1, 1 do
-			local pata = Instance.new("Part")
-			pata.Name = "Pata"
-			pata.Size = Vector3.new(3.2, 0.35, 0.35)
-			pata.Anchored = true
-			pata.CanCollide = false
-			pata.CanQuery = false
-			pata.Color = CAFE
-			pata.Parent = m
-			table.insert(partes, { p = pata, off = CFrame.new(lado * 1.8, -0.6, i * 0.9) * CFrame.Angles(0, 0, lado * math.rad(-25)) })
-		end
-		local ojo = bola(m, "Ojo", 0.6, Color3.new(1, 1, 1))
-		table.insert(partes, { p = ojo, off = CFrame.new(lado * 0.9, 1.2, -3.6) })
-	end
-	for _, info in partes do
+	for _, info in piezas(m) do
 		info.p.CFrame = raiz.CFrame * info.off
 	end
+	return m, raiz
+end
 
+local function barraDeVida(raiz: BasePart, alto: number): Frame
 	local gui = Instance.new("BillboardGui")
+	gui.Name = "BarraVida"
 	gui.Size = UDim2.fromOffset(60, 8)
-	gui.StudsOffset = Vector3.new(0, 4, 0)
+	gui.StudsOffset = Vector3.new(0, alto, 0)
 	gui.MaxDistance = 80
 	gui.Parent = raiz
 	local fondo = Instance.new("Frame")
@@ -677,41 +1226,325 @@ local function modeloHormiga(nombre: string): (Model, BasePart, Frame)
 	barra.BackgroundColor3 = Color3.fromRGB(230, 70, 60)
 	barra.BorderSizePixel = 0
 	barra.Parent = fondo
-	return m, raiz, barra
+	return barra
 end
 
-local function crear(casa: Vector3, tutorialDe: Player?): Enemigo
-	local nombre = if tutorialDe then "HormigaInicial_" .. tutorialDe.UserId else "Hormiga"
-	local modelo, raiz, barra = modeloHormiga(nombre)
+local function patas(m: Model, color: Color3, n: number, largo: number, ancho: number): { Pieza }
+	local salida: { Pieza } = {}
+	for _, lado in { -1, 1 } do
+		for i = 1, n do
+			local z = (i - (n + 1) / 2) * 0.9
+			local pata = pieza(m, "Pata", Vector3.new(largo, 0.3, 0.3), color, nil)
+			table.insert(salida, { p = pata, off = CFrame.new(lado * ancho, -0.5, z) * CFrame.Angles(0, 0, lado * math.rad(-25)) })
+		end
+	end
+	return salida
+end
+
+-- Hormiga: también sirve para la hormiga soldado y la Capitana (más grandes y rojizas).
+local function modeloHormiga(nombre: string, color: Color3?, escala: number?): (Model, BasePart)
+	local cafe = color or Color3.fromRGB(70, 40, 30)
+	local k = escala or 1
+	return Enemigos.armarModelo(nombre, Vector3.new(3, 3, 8) * k, function(m)
+		local function bolaH(n: string, d: number, x: number, y: number, z: number, c: Color3): Pieza
+			return { p = pieza(m, n, Vector3.new(d, d, d) * k, c, Enum.PartType.Ball), off = CFrame.new(x * k, y * k, z * k) }
+		end
+		local piezas: { Pieza } = {
+			bolaH("Abdomen", 4.2, 0, 0.6, 2.4, cafe),
+			bolaH("Torax", 2.6, 0, 0.3, -0.3, cafe),
+			bolaH("Cabeza", 2.8, 0, 0.6, -2.6, cafe),
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, bolaH("Ojo", 0.6, lado * 0.9, 1.2, -3.6, Color3.new(1, 1, 1)))
+			if k > 1 then -- mandíbulas visibles en las grandes
+				table.insert(piezas, { p = pieza(m, "Mandibula", Vector3.new(0.5, 0.5, 2) * k, Color3.fromRGB(40, 20, 15), nil), off = CFrame.new(lado * 0.6 * k, 0.2 * k, -4.2 * k) * CFrame.Angles(0, lado * math.rad(25), 0) })
+			end
+		end
+		for _, p in patas(m, cafe, 3, 3.2 * k, 1.8 * k) do
+			table.insert(piezas, p)
+		end
+		return piezas
+	end)
+end
+Enemigos.modeloHormiga = modeloHormiga
+
+local function modeloPulga(nombre: string): (Model, BasePart)
+	local color = Color3.fromRGB(110, 60, 40)
+	return Enemigos.armarModelo(nombre, Vector3.new(1.6, 1.6, 2), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Cuerpo", Vector3.new(1.4, 1.8, 2.2), color, nil), off = CFrame.new(0, 0.2, 0) },
+			{ p = pieza(m, "Cabeza", Vector3.new(0.8, 0.8, 0.8), color, Enum.PartType.Ball), off = CFrame.new(0, 0.3, -1.3) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = pieza(m, "PataSalto", Vector3.new(0.3, 0.3, 2.2), color, nil), off = CFrame.new(lado * 0.8, -0.4, 0.6) * CFrame.Angles(math.rad(30), 0, 0) })
+		end
+		return piezas
+	end)
+end
+
+local function modeloArana(nombre: string): (Model, BasePart)
+	local color = Color3.fromRGB(45, 40, 40)
+	return Enemigos.armarModelo(nombre, Vector3.new(3, 3, 4), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Abdomen", Vector3.new(3, 3, 3), color, Enum.PartType.Ball), off = CFrame.new(0, 0.5, 1.2) },
+			{ p = pieza(m, "Cabeza", Vector3.new(1.8, 1.8, 1.8), color, Enum.PartType.Ball), off = CFrame.new(0, 0.2, -1) },
+			{ p = pieza(m, "Marca", Vector3.new(1, 0.2, 1), Color3.fromRGB(200, 60, 40), nil), off = CFrame.new(0, 2, 1.2) },
+		}
+		for _, lado in { -1, 1 } do
+			for i = 1, 2 do
+				table.insert(piezas, { p = pieza(m, "Ojo", Vector3.new(0.4, 0.4, 0.4), Color3.fromRGB(230, 40, 40), Enum.PartType.Ball), off = CFrame.new(lado * 0.4 * i, 0.7, -1.8) })
+			end
+		end
+		for _, p in patas(m, color, 4, 4, 1.8) do
+			table.insert(piezas, p)
+		end
+		return piezas
+	end)
+end
+
+local function modeloEscarabajo(nombre: string): (Model, BasePart)
+	local negro = Color3.fromRGB(35, 30, 30)
+	local manchas = Color3.fromRGB(200, 170, 110)
+	return Enemigos.armarModelo(nombre, Vector3.new(5, 4, 7), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Caparazon", Vector3.new(5.5, 4, 6.5), negro, Enum.PartType.Ball), off = CFrame.new(0, 0.6, 0.6) },
+			{ p = pieza(m, "Coraza", Vector3.new(5, 3.4, 1.2), Color3.fromRGB(90, 85, 80), nil), off = CFrame.new(0, 0.4, -2.8) },
+			{ p = pieza(m, "Cabeza", Vector3.new(2, 1.5, 1.5), negro, nil), off = CFrame.new(0, -0.2, -3.8) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = pieza(m, "Mancha", Vector3.new(1.2, 1.2, 1.2), manchas, Enum.PartType.Ball), off = CFrame.new(lado * 1.4, 2.4, 1) })
+		end
+		for _, p in patas(m, negro, 3, 3, 2.4) do
+			table.insert(piezas, p)
+		end
+		for _, info in piezas do
+			info.p.Material = Enum.Material.Metal
+		end
+		return piezas
+	end)
+end
+
+local function modeloAcaro(nombre: string): (Model, BasePart)
+	local piel = Color3.fromRGB(225, 200, 160)
+	return Enemigos.armarModelo(nombre, Vector3.new(3, 3, 3), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Cuerpo", Vector3.new(3.4, 3.4, 3.4), piel, Enum.PartType.Ball), off = CFrame.new(0, 0.4, 0) },
+			{ p = pieza(m, "Boca", Vector3.new(1.2, 1.2, 1.2), Color3.fromRGB(150, 90, 70), Enum.PartType.Ball), off = CFrame.new(0, 0.2, -1.7) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = pieza(m, "Ojo", Vector3.new(0.5, 0.5, 0.5), Color3.fromRGB(30, 20, 20), Enum.PartType.Ball), off = CFrame.new(lado * 0.6, 1.2, -1.4) })
+		end
+		for _, p in patas(m, piel, 4, 2.4, 1.4) do
+			table.insert(piezas, p)
+		end
+		return piezas
+	end)
+end
+
+local function modeloPececillo(nombre: string): (Model, BasePart)
+	local plata = Color3.fromRGB(190, 200, 210)
+	return Enemigos.armarModelo(nombre, Vector3.new(2.5, 1.5, 7), function(m)
+		local piezas: { Pieza } = {
+			{ p = pieza(m, "Cabeza", Vector3.new(2.2, 1.2, 2.2), plata, nil), off = CFrame.new(0, 0, -2.4) },
+			{ p = pieza(m, "Cuerpo", Vector3.new(1.9, 1.0, 2.6), plata, nil), off = CFrame.new(0, 0, 0) },
+			{ p = pieza(m, "Cola", Vector3.new(1.2, 0.8, 2.2), plata, nil), off = CFrame.new(0, 0, 2.3) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = pieza(m, "Antena", Vector3.new(0.15, 0.15, 3), plata, nil), off = CFrame.new(lado * 0.6, 0.3, -4.5) * CFrame.Angles(0, lado * math.rad(20), 0) })
+			table.insert(piezas, { p = pieza(m, "Cerda", Vector3.new(0.15, 0.15, 2.4), plata, nil), off = CFrame.new(lado * 0.4, 0, 4.4) * CFrame.Angles(0, lado * math.rad(-20), 0) })
+		end
+		for _, p in patas(m, plata, 3, 1.8, 1.0) do
+			table.insert(piezas, p)
+		end
+		for _, info in piezas do
+			info.p.Material = Enum.Material.Metal
+		end
+		return piezas
+	end)
+end
+
+-- Cartel flotante sobre un enemigo ("❗" antes de atacar, "💫" mareado, icono de lo robado).
+function Enemigos.cartel(e: Enemigo, texto: string?)
+	local viejo = e.raiz:FindFirstChild("Cartel")
+	if viejo then
+		viejo:Destroy()
+	end
+	if not texto then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Cartel"
+	gui.Size = UDim2.fromOffset(70, 40)
+	gui.StudsOffset = Vector3.new(0, e.alto + e.radio + 3, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 120
+	gui.Parent = e.raiz
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Text = texto
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.fromRGB(255, 230, 90)
+	t.TextStrokeTransparency = 0.2
+	t.Parent = gui
+end
+
+-- ===================== Base común =====================
+function Enemigos.nuevo(tipo: string, cfg: Config.InfoEnemigo, modelo: Model, raiz: BasePart, alto: number, casa: Vector3): Enemigo
 	local e: Enemigo = {
+		tipo = tipo,
+		cfg = cfg,
 		modelo = modelo,
 		raiz = raiz,
-		barra = barra,
+		barra = nil,
+		alto = alto,
 		casa = casa,
 		pos = casa,
 		mira = Vector3.new(0, 0, 1),
-		vida = Config.Hormiga.Vida,
-		vidaMax = Config.Hormiga.Vida,
-		dano = if tutorialDe then 3 else Config.Hormiga.Dano,
-		objetivo = tutorialDe,
+		vida = cfg.Vida,
+		vidaMax = cfg.Vida,
+		radio = cfg.Radio,
+		objetivo = nil,
 		paseo = nil,
 		esperarHasta = 0,
 		ultimoGolpe = 0,
 		empuje = Vector3.zero,
 		atacantes = {},
-		tutorialDe = tutorialDe,
+		tutorialDe = nil,
 		vivo = true,
+		reaparece = true,
+		estado = "anda",
+		estadoHasta = 0,
+		saltoDesde = casa,
+		saltoHasta = casa,
+		robado = nil,
+		siguienteAtaque = 0,
+		golpeados = {},
+		zona = nil,
+		multiplicador = nil,
+		actualizarPropio = nil,
+		alDanar = nil,
+		alMorir = nil,
 	}
-	modelo:PivotTo(CFrame.lookAt(casa + Vector3.new(0, 1.5, 0), casa + Vector3.new(0, 1.5, 1)))
+	Enemigos.colocar(e, nil)
 	modelo.Parent = carpeta
 	table.insert(lista, e)
 	return e
+end
+
+function Enemigos.colocar(e: Enemigo, extra: CFrame?)
+	local centro = e.pos + Vector3.new(0, e.alto, 0)
+	local cf = CFrame.lookAt(centro, centro + e.mira)
+	e.modelo:PivotTo(if extra then cf * extra else cf)
+end
+
+-- La coraza del escarabajo para casi todo el daño que llega por delante.
+function corazaEscarabajo(e: Enemigo, atacante: Player?): number
+	local c = if atacante then atacante.Character else nil
+	local r = if c then c:FindFirstChild("HumanoidRootPart") else nil
+	if r and r:IsA("BasePart") then
+		local hacia = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+		if hacia.Magnitude > 0.1 and hacia.Unit:Dot(e.mira) > 0.35 then
+			return Config.Escarabajo.CorazaFrente
+		end
+	end
+	return Config.Escarabajo.Espalda
+end
+
+-- ===================== Proyectiles (telaraña, ácido) =====================
+type Proyectil = { parte: Part, desde: Vector3, hasta: Vector3, inicio: number, duracion: number, alLlegar: (Vector3) -> () }
+local proyectiles: { Proyectil } = {}
+
+-- Lanza una bola visible de `desde` a `hasta` (en línea recta, con un pequeño arco).
+-- Al llegar llama a alLlegar con el punto de impacto: así se puede esquivar moviéndose.
+function Enemigos.disparar(desde: Vector3, hasta: Vector3, velocidad: number, color: Color3, tamano: number, alLlegar: (Vector3) -> ())
+	local p = Instance.new("Part")
+	p.Name = "Proyectil"
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(tamano, tamano, tamano)
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Color = color
+	p.Material = Enum.Material.Neon
+	p.Position = desde
+	p.Parent = carpeta
+	local duracion = math.max(0.15, (hasta - desde).Magnitude / velocidad)
+	table.insert(proyectiles, { parte = p, desde = desde, hasta = hasta, inicio = os.clock(), duracion = duracion, alLlegar = alLlegar })
+end
+
+local function moverProyectiles(ahora: number)
+	for i = #proyectiles, 1, -1 do
+		local pr = proyectiles[i]
+		local t = math.clamp((ahora - pr.inicio) / pr.duracion, 0, 1)
+		pr.parte.Position = pr.desde:Lerp(pr.hasta, t) + Vector3.new(0, 4 * 3 * t * (1 - t), 0)
+		if t >= 1 then
+			table.remove(proyectiles, i)
+			pr.parte:Destroy()
+			pr.alLlegar(pr.hasta)
+		end
+	end
+end
+
+export type Opciones = { tutorialDe: Player?, reaparece: boolean?, zona: ((Vector3) -> boolean)? }
+
+function Enemigos.crear(tipo: string, casa: Vector3, opciones: Opciones?): Enemigo?
+	local cfg = Config.Enemigos[tipo]
+	if not cfg then
+		return nil
+	end
+	local tutorialDe = if opciones then opciones.tutorialDe else nil
+	local nombre = if tutorialDe then "HormigaInicial_" .. tutorialDe.UserId else tipo
+	local modelo, raiz, alto
+	if tipo == "Pulga" then
+		modelo, raiz = modeloPulga(nombre)
+		alto = 1
+	elseif tipo == "Arana" then
+		modelo, raiz = modeloArana(nombre)
+		alto = 1.6
+	elseif tipo == "Escarabajo" then
+		modelo, raiz = modeloEscarabajo(nombre)
+		alto = 2.2
+	elseif tipo == "HormigaSoldado" then
+		modelo, raiz = modeloHormiga(nombre, Color3.fromRGB(130, 40, 25), 1.25)
+		alto = 1.9
+	elseif tipo == "Acaro" then
+		modelo, raiz = modeloAcaro(nombre)
+		alto = 1.8
+	elseif tipo == "Pececillo" then
+		modelo, raiz = modeloPececillo(nombre)
+		alto = 1.1
+	else
+		modelo, raiz = modeloHormiga(nombre)
+		alto = 1.5
+	end
+	local e = Enemigos.nuevo(tipo, cfg, modelo, raiz, alto, casa)
+	e.barra = barraDeVida(raiz, alto + 2.5)
+	if tipo == "Escarabajo" then
+		e.multiplicador = corazaEscarabajo
+	end
+	if opciones then
+		e.tutorialDe = tutorialDe
+		e.objetivo = tutorialDe
+		if opciones.reaparece == false then
+			e.reaparece = false
+		end
+		e.zona = opciones.zona
+	end
+	return e
+end
+
+function Enemigos.vivos(): { Enemigo }
+	return lista
 end
 
 local function sueloEn(x: number, yRef: number, z: number): number?
 	local golpe = workspace:Raycast(Vector3.new(x, yRef + 6, z), Vector3.new(0, -30, 0), params)
 	return if golpe then golpe.Position.Y else nil
 end
+Enemigos.sueloEn = sueloEn
 
 local function personajeVivo(j: Player): (BasePart?, Humanoid?)
 	local c = j.Character
@@ -725,19 +1558,38 @@ local function personajeVivo(j: Player): (BasePart?, Humanoid?)
 	end
 	return nil, nil
 end
+Enemigos.personajeVivo = personajeVivo
 
-local function morir(e: Enemigo)
+local function quitar(e: Enemigo)
 	e.vivo = false
 	local i = table.find(lista, e)
 	if i then
 		table.remove(lista, i)
 	end
-	local pos = e.pos
 	e.modelo:Destroy()
+end
+Enemigos.quitar = quitar
+
+local function morir(e: Enemigo)
+	quitar(e)
+	local pos = e.pos
+	local exp = (Config.Exp :: { [string]: number })[e.tipo] or 0
+	local avisar = Enemigos.alVencer
 	for j in e.atacantes do
 		if j.Parent then
-			Jugadores.darExp(j, Config.Exp.Hormiga)
+			Jugadores.darExp(j, exp)
+			if avisar then
+				task.spawn(avisar, j, e.tipo)
+			end
 		end
+	end
+	local robado = e.robado
+	if robado then
+		Recoger.soltar(robado, pos + Vector3.new(2, 0, 0), nil, nil)
+	end
+	local cb = e.alMorir
+	if cb then
+		cb(e)
 	end
 	local duenio = e.tutorialDe
 	if duenio then
@@ -745,13 +1597,15 @@ local function morir(e: Enemigo)
 		Jugadores.completarMision(duenio, "hormiga")
 		return
 	end
-	if math.random() < Config.Hormiga.ProbMigaja then
+	if math.random() < e.cfg.ProbMigaja then
 		Recoger.soltarMigaja(pos, nil, nil)
 	end
-	local casa = e.casa
-	task.delay(Config.Hormiga.Reaparece, function()
-		crear(casa, nil)
-	end)
+	if e.reaparece then
+		local tipo, casa = e.tipo, e.casa
+		task.delay(e.cfg.Reaparece, function()
+			Enemigos.crear(tipo, casa, nil)
+		end)
+	end
 end
 
 -- Daño desde un jugador.
@@ -759,12 +1613,24 @@ function Enemigos.danar(e: Enemigo, atacante: Player, dano: number, empuje: Vect
 	if not e.vivo then
 		return
 	end
-	e.vida -= dano
+	local mult = if e.multiplicador then e.multiplicador(e, atacante) else 1
+	local final = math.floor(dano * mult + 0.5)
+	Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, e.alto + 1, 0), if final <= 0 then "¡Rebota!" else tostring(final))
+	if final <= 0 then
+		return
+	end
+	e.vida -= final
 	e.atacantes[atacante] = true
-	e.empuje = empuje
-	e.objetivo = atacante
-	e.barra.Size = UDim2.fromScale(math.max(e.vida, 0) / e.vidaMax, 1)
-	Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, 2, 0), dano)
+	if not e.actualizarPropio then
+		e.empuje = empuje
+		if not e.zona or e.zona(e.pos) then
+			e.objetivo = atacante
+		end
+	end
+	local barra = e.barra
+	if barra then
+		barra.Size = UDim2.fromScale(math.max(e.vida, 0) / e.vidaMax, 1)
+	end
 	-- destello blanco breve
 	local luz = Instance.new("Highlight")
 	luz.FillColor = Color3.new(1, 1, 1)
@@ -774,13 +1640,13 @@ function Enemigos.danar(e: Enemigo, atacante: Player, dano: number, empuje: Vect
 	task.delay(0.12, function()
 		luz:Destroy()
 	end)
+	local cb = e.alDanar
+	if cb then
+		cb(e, atacante)
+	end
 	if e.vida <= 0 then
 		morir(e)
 	end
-end
-
-function Enemigos.vivos(): { Enemigo }
-	return lista
 end
 
 -- Hormiga personal del tutorial, sale de entre las pelusas cerca del jugador.
@@ -794,92 +1660,65 @@ function Enemigos.hormigaTutorial(jugador: Player)
 	local r = personajeVivo(jugador)
 	local base = if r then r.Position else Vector3.new(0, 0, -320)
 	local casa = Vector3.new(math.clamp(base.X + 20, -120, 120), 0.3, math.clamp(base.Z + 25, -380, -262))
-	crear(casa, jugador)
+	local e = Enemigos.crear("Hormiga", casa, { tutorialDe = jugador, reaparece = false })
+	if e then
+		e.vida, e.vidaMax = 30, 30
+	end
 end
 
-local function actualizar(e: Enemigo, dt: number, ahora: number)
-	local cfg = Config.Hormiga
-	local tutorial = e.tutorialDe
-	if tutorial and not tutorial.Parent then
-		e.vivo = false -- su jugador se fue: desaparece sin premio
-		local i = table.find(lista, e)
-		if i then
-			table.remove(lista, i)
-		end
-		e.modelo:Destroy()
-		return
+-- ===================== Comportamiento =====================
+local function puedePerseguir(e: Enemigo, r: BasePart): boolean
+	if Config.enZonaSegura(r.Position) then
+		return false
 	end
+	local zona = e.zona
+	if zona then
+		return zona(r.Position)
+	end
+	return (r.Position - e.casa).Magnitude <= e.cfg.RadioCorrea
+end
 
-	-- elegir objetivo
+-- Revisa el objetivo actual y busca otro si hace falta. Devuelve su HumanoidRootPart.
+local function elegirObjetivo(e: Enemigo, filtro: ((Player) -> boolean)?): BasePart?
+	local tutorial = e.tutorialDe
+	if tutorial then
+		return (personajeVivo(tutorial))
+	end
 	local objetivo = e.objetivo
-	local raizObj: BasePart? = nil
 	if objetivo then
 		local r = personajeVivo(objetivo)
-		if not r or (not tutorial and ((r.Position - e.casa).Magnitude > cfg.RadioCorrea or Config.enZonaSegura(r.Position))) then
-			e.objetivo = if tutorial then tutorial else nil
-		else
-			raizObj = r
+		if r and puedePerseguir(e, r) then
+			return r
 		end
+		e.objetivo = nil
 	end
-	if not e.objetivo and not tutorial then
-		local mejor, mejorDist = nil :: Player?, cfg.RadioAlerta
-		for _, j in Players:GetPlayers() do
-			local r = personajeVivo(j)
-			if r and not Config.enZonaSegura(r.Position) then
-				local d = (r.Position - e.pos).Magnitude
-				if d < mejorDist then
-					mejor, mejorDist = j, d
-				end
+	local mejor, mejorRaiz, mejorDist = nil :: Player?, nil :: BasePart?, e.cfg.RadioAlerta
+	for _, j in Players:GetPlayers() do
+		local r = personajeVivo(j)
+		if r and puedePerseguir(e, r) and (not filtro or filtro(j)) then
+			local d = (r.Position - e.pos).Magnitude
+			if d < mejorDist then
+				mejor, mejorRaiz, mejorDist = j, r, d
 			end
 		end
-		e.objetivo = mejor
-		if mejor then
-			raizObj = personajeVivo(mejor)
-		end
 	end
+	e.objetivo = mejor
+	return mejorRaiz
+end
 
-	-- a dónde ir
-	local destino: Vector3? = nil
-	if raizObj then
-		local hacia = raizObj.Position
-		destino = hacia
-		local plano = Vector3.new(hacia.X - e.pos.X, 0, hacia.Z - e.pos.Z)
-		if plano.Magnitude < 4.5 and math.abs(hacia.Y - e.pos.Y) < 6 then
-			destino = nil -- ya está encima: morder
-			if plano.Magnitude > 0.01 then
-				e.mira = plano.Unit
-			end
-			if ahora - e.ultimoGolpe > cfg.EsperaGolpe then
-				e.ultimoGolpe = ahora
-				local _, h = personajeVivo(e.objetivo :: Player)
-				if h then
-					h:TakeDamage(e.dano)
-				end
-			end
-		end
-	elseif ahora > e.esperarHasta then
-		local paseo = e.paseo
-		if not paseo or (Vector3.new(paseo.X - e.pos.X, 0, paseo.Z - e.pos.Z)).Magnitude < 2 then
-			local a = math.random() * math.pi * 2
-			local d = math.random() * 30
-			e.paseo = e.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
-			e.esperarHasta = ahora + math.random() * 2
-			return
-		end
-		destino = paseo
-	end
-
+-- Paso hacia un destino, pegado al suelo y sin entrar al campamento.
+function Enemigos.mover(e: Enemigo, destino: Vector3?, velocidad: number, dt: number)
 	local mover = e.empuje * dt
 	e.empuje *= math.max(0, 1 - 8 * dt)
 	if destino then
 		local plano = Vector3.new(destino.X - e.pos.X, 0, destino.Z - e.pos.Z)
 		if plano.Magnitude > 0.1 then
 			e.mira = plano.Unit
-			mover += e.mira * math.min(cfg.Velocidad * dt, plano.Magnitude)
+			mover += e.mira * math.min(velocidad * dt, plano.Magnitude)
 		end
 	end
 	local nueva = e.pos + Vector3.new(mover.X, 0, mover.Z)
-	if not tutorial and Config.enZonaSegura(nueva) then
+	if not e.tutorialDe and Config.enZonaSegura(nueva) then
 		nueva = e.pos -- no entra al campamento
 		e.paseo = nil
 	end
@@ -889,22 +1728,392 @@ local function actualizar(e: Enemigo, dt: number, ahora: number)
 	elseif not y then
 		e.pos = Vector3.new(e.pos.X, e.pos.Y - 30 * dt, e.pos.Z) -- cae
 		if e.pos.Y < -50 then
-			morir(e)
+			quitar(e)
 			return
 		end
 	end
-	local centro = e.pos + Vector3.new(0, 1.5, 0)
-	e.modelo:PivotTo(CFrame.lookAt(centro, centro + e.mira))
+	Enemigos.colocar(e, nil)
+end
+
+-- Pasear cerca de casa. Devuelve el destino o nil si está esperando.
+local function pasear(e: Enemigo, ahora: number): Vector3?
+	if ahora < e.esperarHasta then
+		return nil
+	end
+	local paseo = e.paseo
+	if not paseo or Vector3.new(paseo.X - e.pos.X, 0, paseo.Z - e.pos.Z).Magnitude < 2 then
+		local a = math.random() * math.pi * 2
+		local d = math.random() * 30
+		e.paseo = e.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		e.esperarHasta = ahora + math.random() * 2
+		return nil
+	end
+	return paseo
+end
+
+local function distanciaPlana(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function hormiga(e: Enemigo, dt: number, ahora: number)
+	local r = elegirObjetivo(e, nil)
+	local destino: Vector3? = nil
+	if r then
+		destino = r.Position
+		if distanciaPlana(r.Position, e.pos) < e.radio + 1.5 and math.abs(r.Position.Y - e.pos.Y) < 6 then
+			destino = nil -- ya está encima: morder
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.01 then
+				e.mira = plano.Unit
+			end
+			local objetivo = e.objetivo
+			if objetivo and ahora - e.ultimoGolpe > e.cfg.EsperaGolpe then
+				e.ultimoGolpe = ahora
+				Jugadores.danar(objetivo, if e.tutorialDe then 3 else e.cfg.Dano, e.pos)
+			end
+		end
+	else
+		destino = pasear(e, ahora)
+	end
+	Enemigos.mover(e, destino, e.cfg.Velocidad, dt)
+end
+
+local function acaro(e: Enemigo, dt: number, ahora: number)
+	local cfg = Config.Acaro
+	if e.estado == "agachado" then
+		-- aviso: se aplasta un poco y mira al objetivo
+		local r = if e.objetivo then personajeVivo(e.objetivo :: Player) else nil
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+		end
+		Enemigos.colocar(e, CFrame.new(0, -0.6, 0))
+		if ahora >= e.estadoHasta then
+			-- salta hacia donde estaba el jugador en este instante (no lo sigue en el aire)
+			local hasta = e.pos
+			if r then
+				local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+				local largo = math.min(plano.Magnitude, cfg.DistanciaSalto)
+				local punto = e.pos + (if plano.Magnitude > 0.1 then plano.Unit * largo else Vector3.zero)
+				local y = sueloEn(punto.X, math.max(e.pos.Y, r.Position.Y - 3), punto.Z)
+				hasta = Vector3.new(punto.X, y or e.pos.Y, punto.Z)
+				if Config.enZonaSegura(hasta) then
+					hasta = e.pos
+				end
+			end
+			e.saltoDesde, e.saltoHasta = e.pos, hasta
+			e.estado, e.estadoHasta = "salta", ahora + cfg.DuracionSalto
+			Enemigos.cartel(e, nil)
+		end
+		return
+	elseif e.estado == "salta" then
+		local t = 1 - math.clamp((e.estadoHasta - ahora) / cfg.DuracionSalto, 0, 1)
+		local base = e.saltoDesde:Lerp(e.saltoHasta, t)
+		e.pos = base + Vector3.new(0, 4 * cfg.AlturaSalto * t * (1 - t), 0)
+		Enemigos.colocar(e, nil)
+		if t >= 1 then
+			e.pos = e.saltoHasta
+			e.estado, e.estadoHasta = "descansa", ahora + e.cfg.EsperaGolpe
+			-- aterrizaje: daña a quien esté cerca
+			for _, j in Players:GetPlayers() do
+				local rj = personajeVivo(j)
+				if rj and distanciaPlana(rj.Position, e.pos) < cfg.RadioImpacto and math.abs(rj.Position.Y - 3 - e.pos.Y) < 5 then
+					Jugadores.danar(j, e.cfg.Dano, e.saltoDesde)
+				end
+			end
+			Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, 1, 0), "💥")
+		end
+		return
+	elseif e.estado == "descansa" then
+		Enemigos.colocar(e, nil)
+		if ahora >= e.estadoHasta then
+			e.estado = "anda"
+		end
+		return
+	end
+
+	local r = elegirObjetivo(e, nil)
+	if r then
+		local d = distanciaPlana(r.Position, e.pos)
+		if d < cfg.DistanciaSalto then
+			e.estado, e.estadoHasta = "agachado", ahora + cfg.Agacharse
+			Enemigos.cartel(e, "❗")
+			return
+		end
+		Enemigos.mover(e, r.Position, e.cfg.Velocidad, dt)
+	else
+		Enemigos.mover(e, pasear(e, ahora), e.cfg.Velocidad * 0.6, dt)
+	end
+end
+
+local ICONOS: { [string]: string } = {}
+for _, m in Config.Materiales do
+	ICONOS[m.id] = m.icono
+end
+
+local function tieneMateriales(j: Player): boolean
+	local est = Jugadores.estado(j)
+	if not est then
+		return false
+	end
+	for _, n in est.partida.materiales do
+		if n > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+local function pececillo(e: Enemigo, dt: number, ahora: number)
+	if e.estado == "huye" then
+		local victima = e.objetivo
+		local r = if victima then personajeVivo(victima) else nil
+		local lejos = e.pos + e.mira * 10
+		if r then
+			local plano = Vector3.new(e.pos.X - r.Position.X, 0, e.pos.Z - r.Position.Z)
+			if plano.Magnitude > 0.1 then
+				lejos = e.pos + plano.Unit * 10
+			end
+		end
+		Enemigos.mover(e, lejos, Config.Pececillo.VelocidadHuida, dt)
+		if ahora >= e.estadoHasta and e.vivo then
+			-- se escapa con el material
+			local robado = e.robado
+			if victima and robado then
+				Jugadores.aviso(victima, "🐟 El pececillo escapó con tu " .. (ICONOS[robado] or robado), "mal")
+			end
+			e.robado = nil
+			quitar(e)
+			local tipo, casa = e.tipo, e.casa
+			task.delay(e.cfg.Reaparece, function()
+				Enemigos.crear(tipo, casa, nil)
+			end)
+		end
+		return
+	end
+
+	local r = elegirObjetivo(e, tieneMateriales)
+	if r and ahora - e.ultimoGolpe > e.cfg.EsperaGolpe then
+		if distanciaPlana(r.Position, e.pos) < e.radio + 1.5 then
+			e.ultimoGolpe = ahora
+			local victima = e.objetivo :: Player
+			local robado = Jugadores.robar(victima)
+			if robado then
+				e.robado = robado
+				e.estado, e.estadoHasta = "huye", ahora + Config.Pececillo.TiempoHuida
+				Enemigos.cartel(e, ICONOS[robado] or "?")
+				Jugadores.aviso(victima, "🐟 ¡Te robó " .. (ICONOS[robado] or robado) .. "! Corre (Shift / 🏃) y atrápalo", "mal")
+			else
+				-- bloqueado o sin nada que robar: rebota hacia atrás
+				e.empuje = -e.mira * 30
+			end
+			return
+		end
+		Enemigos.mover(e, r.Position, e.cfg.Velocidad, dt)
+	else
+		Enemigos.mover(e, if r then nil else pasear(e, ahora), e.cfg.Velocidad * 0.5, dt)
+	end
+end
+
+local function pulga(e: Enemigo, dt: number, ahora: number)
+	local r = elegirObjetivo(e, nil)
+	local destino: Vector3? = nil
+	if r then
+		-- zigzag: cada medio segundo cambia de lado
+		if ahora >= e.estadoHasta then
+			e.estadoHasta = ahora + 0.5
+			local lado = Vector3.new(-e.mira.Z, 0, e.mira.X) * (math.random() * 16 - 8)
+			e.paseo = lado
+		end
+		local plano = distanciaPlana(r.Position, e.pos)
+		destino = r.Position + (if plano > 6 then e.paseo or Vector3.zero else Vector3.zero)
+		if plano < e.radio + 2 and math.abs(r.Position.Y - e.pos.Y) < 6 and ahora - e.ultimoGolpe > e.cfg.EsperaGolpe then
+			e.ultimoGolpe = ahora
+			Jugadores.danar(e.objetivo :: Player, e.cfg.Dano, e.pos)
+		end
+	else
+		destino = pasear(e, ahora)
+	end
+	Enemigos.mover(e, destino, if r then e.cfg.Velocidad else e.cfg.Velocidad * 0.4, dt)
+	if e.vivo then
+		Enemigos.colocar(e, CFrame.new(0, math.abs(math.sin(ahora * 9)) * 1.5, 0)) -- saltitos
+	end
+end
+
+local function arana(e: Enemigo, dt: number, ahora: number)
+	local cfg = Config.Arana
+	if e.estado == "apunta" then
+		local r = if e.objetivo then personajeVivo(e.objetivo :: Player) else nil
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+		end
+		Enemigos.colocar(e, CFrame.Angles(math.rad(15), 0, 0)) -- se levanta para disparar
+		if ahora >= e.estadoHasta then
+			e.estado = "anda"
+			Enemigos.cartel(e, nil)
+			e.siguienteAtaque = ahora + e.cfg.EsperaGolpe
+			if r then
+				-- dispara a donde estabas: si te mueves, falla
+				local punto = r.Position - Vector3.new(0, 2.5, 0)
+				local dano = e.cfg.Dano
+				Enemigos.disparar(e.pos + Vector3.new(0, 2, 0), punto, cfg.VelocidadTela, Color3.fromRGB(240, 240, 250), 1.6, function(impacto)
+					local alguno = false
+					for _, j in Players:GetPlayers() do
+						local rj = personajeVivo(j)
+						if rj and distanciaPlana(rj.Position, impacto) < cfg.RadioTela and math.abs(rj.Position.Y - 3 - impacto.Y) < 6 then
+							if Jugadores.danar(j, dano, impacto) > 0 then
+								Jugadores.ralentizar(j, cfg.Lento)
+								Jugadores.aviso(j, "🕸️ ¡Telaraña! Vas más lento", "mal")
+								alguno = true
+							end
+						end
+					end
+					-- la tela queda un momento en el suelo
+					local tela = Instance.new("Part")
+					tela.Name = "Telarana"
+					tela.Shape = Enum.PartType.Cylinder
+					tela.Size = Vector3.new(0.2, cfg.RadioTela * 2, cfg.RadioTela * 2)
+					tela.CFrame = CFrame.new(impacto + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+					tela.Anchored = true
+					tela.CanCollide = false
+					tela.CanQuery = false
+					tela.Color = Color3.fromRGB(245, 245, 250)
+					tela.Transparency = if alguno then 0.1 else 0.4
+					tela.Parent = carpeta
+					task.delay(cfg.Lento, function()
+						tela:Destroy()
+					end)
+				end)
+			end
+		end
+		return
+	end
+
+	local r = elegirObjetivo(e, nil)
+	if not r then
+		Enemigos.mover(e, pasear(e, ahora), e.cfg.Velocidad * 0.5, dt)
+		return
+	end
+	local d = distanciaPlana(r.Position, e.pos)
+	if d < e.radio + 2 and ahora - e.ultimoGolpe > 1.2 then
+		e.ultimoGolpe = ahora
+		Jugadores.danar(e.objetivo :: Player, e.cfg.Dano, e.pos) -- mordida si te acercas
+	end
+	if ahora >= e.siguienteAtaque and d < e.cfg.RadioAlerta then
+		e.estado, e.estadoHasta = "apunta", ahora + cfg.Apuntar
+		Enemigos.cartel(e, "❗")
+		return
+	end
+	-- se mantiene a distancia: se acerca si estás lejos, se aleja si estás cerca
+	local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+	local destino: Vector3? = nil
+	if d > cfg.DistanciaIdeal + 4 then
+		destino = r.Position
+	elseif d < cfg.DistanciaIdeal - 8 and plano.Magnitude > 0.1 then
+		destino = e.pos - plano.Unit * 10
+	end
+	Enemigos.mover(e, destino, e.cfg.Velocidad, dt)
+	if plano.Magnitude > 0.1 then
+		e.mira = plano.Unit -- siempre te mira
+		Enemigos.colocar(e, nil)
+	end
+end
+
+local function escarabajo(e: Enemigo, dt: number, ahora: number)
+	local cfg = Config.Escarabajo
+	if e.estado == "apunta" then
+		local r = if e.objetivo then personajeVivo(e.objetivo :: Player) else nil
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+		end
+		Enemigos.colocar(e, CFrame.new((math.random() - 0.5) * 0.5, 0, 0)) -- escarba el suelo
+		if ahora >= e.estadoHasta then
+			e.estado, e.estadoHasta = "carga", ahora + cfg.DuracionCarga
+			table.clear(e.golpeados)
+			Enemigos.cartel(e, nil)
+		end
+		return
+	elseif e.estado == "carga" then
+		local antes = e.pos
+		Enemigos.mover(e, e.pos + e.mira * 20, cfg.VelocidadCarga, dt)
+		for _, j in Players:GetPlayers() do
+			local rj = personajeVivo(j)
+			if rj and not e.golpeados[j] and distanciaPlana(rj.Position, e.pos) < e.radio + 2 and math.abs(rj.Position.Y - 3 - e.pos.Y) < 5 then
+				e.golpeados[j] = true
+				Jugadores.danar(j, e.cfg.Dano, e.pos - e.mira * 4)
+			end
+		end
+		-- se detiene al acabar o si chocó con algo
+		if ahora >= e.estadoHasta or (e.pos - antes).Magnitude < 0.01 then
+			e.estado, e.estadoHasta = "descansa", ahora + e.cfg.EsperaGolpe
+			e.siguienteAtaque = ahora + e.cfg.EsperaGolpe + 2.5
+		end
+		return
+	elseif e.estado == "descansa" then
+		if ahora >= e.estadoHasta then
+			e.estado = "anda"
+		end
+		return
+	end
+
+	local r = elegirObjetivo(e, nil)
+	if not r then
+		Enemigos.mover(e, pasear(e, ahora), e.cfg.Velocidad, dt)
+		return
+	end
+	local d = distanciaPlana(r.Position, e.pos)
+	if d > 9 and d < 35 and ahora >= e.siguienteAtaque then
+		e.estado, e.estadoHasta = "apunta", ahora + cfg.Apuntar
+		Enemigos.cartel(e, "❗")
+		return
+	end
+	if d < e.radio + 2 and ahora - e.ultimoGolpe > 1.2 then
+		e.ultimoGolpe = ahora
+		Jugadores.danar(e.objetivo :: Player, math.floor(e.cfg.Dano * 0.5), e.pos)
+	end
+	Enemigos.mover(e, if d > e.radio + 1 then r.Position else nil, e.cfg.Velocidad, dt)
+end
+
+local function actualizar(e: Enemigo, dt: number, ahora: number)
+	local tutorial = e.tutorialDe
+	if tutorial and not tutorial.Parent then
+		quitar(e) -- su jugador se fue: desaparece sin premio
+		return
+	end
+	local propio = e.actualizarPropio
+	if propio then
+		propio(e, dt, ahora)
+	elseif e.tipo == "Acaro" then
+		acaro(e, dt, ahora)
+	elseif e.tipo == "Pececillo" then
+		pececillo(e, dt, ahora)
+	elseif e.tipo == "Pulga" then
+		pulga(e, dt, ahora)
+	elseif e.tipo == "Arana" then
+		arana(e, dt, ahora)
+	elseif e.tipo == "Escarabajo" then
+		escarabajo(e, dt, ahora)
+	else
+		hormiga(e, dt, ahora)
+	end
 end
 
 function Enemigos.iniciar(mapa: Mapa.Datos)
 	params.FilterDescendantsInstances = { mapa.carpeta }
-	for _, punto in mapa.hormigas do
-		crear(punto, nil)
-		crear(punto + Vector3.new(10, 0, 6), nil)
+	for _, punto in mapa.enemigos do
+		Enemigos.crear(punto.tipo, punto.posicion, nil)
 	end
 	RunService.Heartbeat:Connect(function(dt)
 		local ahora = os.clock()
+		moverProyectiles(ahora)
 		for i = #lista, 1, -1 do
 			local e = lista[i]
 			if e and e.vivo then
@@ -915,7 +2124,340 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 end
 
 return Enemigos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Escondites</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">Errantes</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Jefes que aparecen con el tiempo. En la Sala: el Saltamontes Tronador, que entra por la ventana.
+-- Aviso a todo el servidor 1 minuto antes; se queda 6 minutos; si nadie lo vence, se va.
+--   - Salto aplastante: su SOMBRA marca dónde cae. Al caer suelta una onda por el suelo: ¡sáltala!
+--   - Chirrido (❗🎵): golpe en abanico delante de él. Ponte detrás o a un lado…
+--   - …pero cuidado: patea hacia atrás (❗) a quien se le pone detrás.
+--   - Cada 3 saltos se cansa unos segundos: ahí recibe más daño.
+--   - Con poca vida salta dos veces seguidas.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Jugadores = require(script.Parent.Jugadores)
+local Enemigos = require(script.Parent.Enemigos)
+local Grandes = require(script.Parent.Grandes)
+local Mapa = require(script.Parent.Mapa)
+
+type Enemigo = Enemigos.Enemigo
+
+local Errantes = {}
+
+local cfg = Config.Saltamontes
+local NOMBRE = "🦗 Saltamontes Tronador"
+local LIMITE = 385 -- no sale de la sala
+local ventana: Vector3
+local llegada: Vector3
+
+-- estado del saltamontes actual (hay uno a la vez)
+local actual: Enemigo? = nil
+local participantes: { [Player]: boolean } = {}
+local saltos = 0
+local saltoDoble = false
+local sombra: Part? = nil
+local seVa = false
+local duracionSalto = 1.4
+
+local function modelo(): (Model, BasePart)
+	local verde = Color3.fromRGB(110, 170, 60)
+	local oscuro = Color3.fromRGB(70, 120, 40)
+	return Enemigos.armarModelo("SaltamontesTronador", Vector3.new(8, 8, 20), function(m)
+		local p = Enemigos.pieza
+		local piezas: { Enemigos.Pieza } = {
+			{ p = p(m, "Cuerpo", Vector3.new(7, 7, 18), verde, nil), off = CFrame.new(0, 1, 2) },
+			{ p = p(m, "Cabeza", Vector3.new(6.5, 8, 6), verde, nil), off = CFrame.new(0, 2.5, -9) },
+			{ p = p(m, "Ala", Vector3.new(7.4, 1, 16), oscuro, nil), off = CFrame.new(0, 4.8, 3.5) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = p(m, "Ojo", Vector3.new(2.2, 2.2, 2.2), Color3.fromRGB(40, 30, 20), Enum.PartType.Ball), off = CFrame.new(lado * 3.2, 4, -10) })
+			table.insert(piezas, { p = p(m, "Antena", Vector3.new(0.4, 0.4, 14), oscuro, nil), off = CFrame.new(lado * 1.5, 8, -15) * CFrame.Angles(math.rad(25), lado * math.rad(15), 0) })
+			-- patas traseras enormes
+			table.insert(piezas, { p = p(m, "Muslo", Vector3.new(2.2, 3.5, 14), oscuro, nil), off = CFrame.new(lado * 4.6, 4, 6) * CFrame.Angles(math.rad(-30), 0, 0) })
+			table.insert(piezas, { p = p(m, "Canilla", Vector3.new(1.2, 1.2, 13), verde, nil), off = CFrame.new(lado * 5.2, -0.5, 9) * CFrame.Angles(math.rad(18), 0, 0) })
+			for i = 1, 2 do
+				table.insert(piezas, { p = p(m, "Pata", Vector3.new(0.8, 6, 0.8), oscuro, nil), off = CFrame.new(lado * 3.6, -2.5, -6 + i * 4) * CFrame.Angles(0, 0, lado * math.rad(20)) })
+			end
+		end
+		return piezas
+	end)
+end
+
+local function cambiar(e: Enemigo, estado: string, duracion: number, cartel: string?)
+	e.estado = estado
+	e.estadoHasta = os.clock() + duracion
+	Enemigos.cartel(e, cartel)
+end
+
+local function furioso(e: Enemigo): boolean
+	return e.vida < e.vidaMax * cfg.Furioso
+end
+
+local function dentroDeLaSala(p: Vector3): Vector3
+	return Vector3.new(math.clamp(p.X, -LIMITE, LIMITE), p.Y, math.clamp(p.Z, -LIMITE, LIMITE))
+end
+
+-- Salto en parábola de donde está a `destino`, sin límites (entrar o salir por la ventana).
+local function saltoLibre(e: Enemigo, destino: Vector3, duracion: number)
+	local plano = Vector3.new(destino.X - e.pos.X, 0, destino.Z - e.pos.Z)
+	if plano.Magnitude > 0.1 then
+		e.mira = plano.Unit
+	end
+	e.saltoDesde, e.saltoHasta = e.pos, destino
+	duracionSalto = duracion
+	cambiar(e, "salto", duracion, nil)
+end
+
+-- Salto de ataque hacia `objetivo` (punto en el suelo): como mucho DistanciaSalto, nunca al
+-- campamento. Su SOMBRA marca dónde va a caer.
+local function saltarA(e: Enemigo, objetivo: Vector3)
+	local plano = Vector3.new(objetivo.X - e.pos.X, 0, objetivo.Z - e.pos.Z)
+	local largo = math.min(plano.Magnitude, cfg.DistanciaSalto)
+	local destino = dentroDeLaSala(e.pos + (if plano.Magnitude > 0.1 then plano.Unit * largo else Vector3.zero))
+	local y = Enemigos.sueloEn(destino.X, math.max(objetivo.Y, 0) + 4, destino.Z)
+	destino = Vector3.new(destino.X, y or 0, destino.Z)
+	if Config.enZonaSegura(destino) or Config.enZonaSegura(destino + Vector3.new(0, 3, 0)) then
+		destino = llegada
+	end
+	saltoLibre(e, destino, cfg.AireSalto)
+	local s = Grandes.marca(destino, cfg.RadioAplastar, Color3.fromRGB(20, 20, 20), 0.35, cfg.AireSalto + 0.2)
+	sombra = s
+end
+
+local function aterrizar(e: Enemigo)
+	e.pos = e.saltoHasta
+	Enemigos.colocar(e, nil)
+	local s = sombra
+	if s then
+		s:Destroy()
+		sombra = nil
+	end
+	for _, j in Grandes.jugadoresCerca(e.pos, cfg.RadioAplastar) do
+		Jugadores.danar(j, cfg.DanoAplastar, e.pos + Vector3.new(0, 10, 0))
+	end
+	Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, 6, 0), "¡BUUM!")
+	Grandes.onda(e.pos, cfg.RadioOnda, cfg.DanoOnda, 0.7)
+	saltos += 1
+	if saltoDoble then
+		-- furioso: vuelve a saltar enseguida
+		saltoDoble = false
+		local _, r = Grandes.masCercano(e.pos, cfg.RadioPelea)
+		if r then
+			saltarA(e, r.Position - Vector3.new(0, 3, 0))
+			return
+		end
+	end
+	if saltos >= cfg.SaltosAntesDeCansarse then
+		saltos = 0
+		cambiar(e, "cansado", cfg.Cansado, "💫 ¡Cansado!")
+	else
+		cambiar(e, "persigue", 2.2, nil)
+	end
+end
+
+local function actualizar(e: Enemigo, dt: number, ahora: number)
+	local cerca = Grandes.jugadoresCerca(e.pos, cfg.RadioPelea)
+	Grandes.sumarParticipantes(e, participantes, cerca, cfg.VidaPorJugadorExtra)
+	Grandes.publicar(e, if furioso(e) then NOMBRE .. " 😡 ¡FURIOSO!" else NOMBRE, true)
+
+	local estado = e.estado
+	if estado == "salto" then
+		local t = 1 - math.clamp((e.estadoHasta - ahora) / duracionSalto, 0, 1)
+		e.pos = e.saltoDesde:Lerp(e.saltoHasta, t) + Vector3.new(0, 4 * cfg.AlturaSalto * t * (1 - t), 0)
+		Enemigos.colocar(e, CFrame.Angles(math.rad(20 - 40 * t), 0, 0))
+		if t >= 1 then
+			if seVa then
+				Enemigos.quitar(e)
+				return
+			end
+			aterrizar(e)
+		end
+		return
+	end
+
+	if seVa then
+		Enemigos.cartel(e, nil)
+		saltoLibre(e, ventana, 2.2)
+		return
+	end
+
+	if estado == "persigue" then
+		local objetivo, r = Grandes.masCercano(e.pos, cfg.RadioPelea)
+		if objetivo and r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			-- ¿alguien se le puso detrás? patada
+			for _, j in Grandes.jugadoresCerca(e.pos, 16) do
+				local rj = Enemigos.personajeVivo(j)
+				if rj then
+					local hacia = Vector3.new(rj.Position.X - e.pos.X, 0, rj.Position.Z - e.pos.Z)
+					if hacia.Magnitude > 0.1 and hacia.Unit:Dot(e.mira) < -0.5 and ahora >= e.siguienteAtaque then
+						cambiar(e, "patea", 0.55, "❗")
+						return
+					end
+				end
+			end
+			if plano.Magnitude > 14 then
+				Enemigos.mover(e, r.Position, cfg.Velocidad, dt)
+			elseif plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+				Enemigos.colocar(e, nil)
+			end
+		else
+			Enemigos.colocar(e, nil)
+		end
+		if ahora >= e.estadoHasta and r then
+			if math.random() < 0.6 then
+				saltoDoble = furioso(e)
+				saltarA(e, r.Position - Vector3.new(0, 3, 0))
+			else
+				local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+				if plano.Magnitude > 0.1 then
+					e.mira = plano.Unit
+				end
+				cambiar(e, "chirrido", 1.2, "❗🎵")
+			end
+		end
+	elseif estado == "chirrido" then
+		-- apuntó sólo al empezar (en "persigue"): así puedes salirte del abanico
+		Enemigos.colocar(e, CFrame.new((math.random() - 0.5) * 0.6, 0, 0))
+		if ahora >= e.estadoHasta then
+			-- abanico de sonido frente a él
+			for _, j in Grandes.jugadoresCerca(e.pos, cfg.AlcanceChirrido) do
+				local rj = Enemigos.personajeVivo(j)
+				if rj then
+					local hacia = Vector3.new(rj.Position.X - e.pos.X, 0, rj.Position.Z - e.pos.Z)
+					if hacia.Magnitude < 6 or hacia.Unit:Dot(e.mira) > 0.8 then
+						Jugadores.danar(j, cfg.DanoChirrido, e.pos)
+					end
+				end
+			end
+			-- se ve el abanico un momento
+			for _, giro in { -25, 0, 25 } do
+				local rayo = Instance.new("Part")
+				rayo.Name = "Chirrido"
+				rayo.Anchored = true
+				rayo.CanCollide = false
+				rayo.CanQuery = false
+				rayo.CanTouch = false
+				rayo.Size = Vector3.new(4, 0.4, cfg.AlcanceChirrido)
+				rayo.CFrame = CFrame.lookAt(e.pos + Vector3.new(0, 3, 0), e.pos + Vector3.new(0, 3, 0) + e.mira)
+					* CFrame.Angles(0, math.rad(giro), 0)
+					* CFrame.new(0, 0, -cfg.AlcanceChirrido / 2)
+				rayo.Color = Color3.fromRGB(255, 240, 150)
+				rayo.Material = Enum.Material.Neon
+				rayo.Transparency = 0.4
+				rayo.Parent = Enemigos.carpeta
+				task.delay(0.3, function()
+					rayo:Destroy()
+				end)
+			end
+			cambiar(e, "persigue", 2.0, nil)
+		end
+	elseif estado == "patea" then
+		Enemigos.colocar(e, CFrame.Angles(math.rad(-15), 0, 0))
+		if ahora >= e.estadoHasta then
+			for _, j in Grandes.jugadoresCerca(e.pos, 18) do
+				local rj = Enemigos.personajeVivo(j)
+				if rj then
+					local hacia = Vector3.new(rj.Position.X - e.pos.X, 0, rj.Position.Z - e.pos.Z)
+					if hacia.Magnitude > 0.1 and hacia.Unit:Dot(e.mira) < -0.3 then
+						Jugadores.danar(j, cfg.DanoPatada, e.pos)
+					end
+				end
+			end
+			Remotos.Golpe:FireAllClients(e.pos - e.mira * 10 + Vector3.new(0, 4, 0), "¡PATADA!")
+			e.siguienteAtaque = ahora + 4
+			cambiar(e, "persigue", 1.5, nil)
+		end
+	elseif estado == "cansado" then
+		Enemigos.colocar(e, CFrame.new(0, -1.5, 0) * CFrame.Angles(0, 0, math.sin(ahora * 4) * math.rad(8)))
+		if ahora >= e.estadoHasta then
+			cambiar(e, "persigue", 1.5, nil)
+		end
+	end
+end
+
+local function multiplicador(e: Enemigo, _atacante: Player?): number
+	if e.estado == "cansado" then
+		return cfg.MultiplicadorCansado
+	elseif e.estado == "salto" then
+		return 0 -- en el aire no se le alcanza
+	end
+	return cfg.MultiplicadorNormal
+end
+
+local function aparecer()
+	local m, raiz = modelo()
+	local info: Config.InfoEnemigo = {
+		Vida = cfg.VidaBase,
+		Dano = cfg.DanoAplastar,
+		EsperaGolpe = 1,
+		Velocidad = cfg.Velocidad,
+		RadioAlerta = cfg.RadioPelea,
+		RadioCorrea = 1000,
+		Reaparece = 0,
+		ProbMigaja = 1,
+		Radio = 8,
+	}
+	local e = Enemigos.nuevo("Saltamontes", info, m, raiz, 5, ventana)
+	e.reaparece = false
+	e.multiplicador = multiplicador
+	e.actualizarPropio = actualizar
+	e.alMorir = function(jefe: Enemigo)
+		local s = sombra
+		if s then
+			s:Destroy()
+		end
+		Grandes.premiar(jefe, Grandes.jugadoresCerca(jefe.pos, 120), cfg.PremioBotones, "PataSaltamontes", "al Saltamontes Tronador")
+		actual = nil
+	end
+	table.clear(participantes)
+	saltos, saltoDoble, seVa = 0, false, false
+	actual = e
+	-- entrada: salta desde la ventana; su sombra avisa dónde cae
+	saltoLibre(e, llegada, 2.2)
+	local s = Grandes.marca(llegada, cfg.RadioAplastar, Color3.fromRGB(20, 20, 20), 0.35, 2.4)
+	sombra = s
+	Grandes.publicar(e, NOMBRE, true)
+end
+
+local function ciclo()
+	local primera = if RunService:IsStudio() then cfg.PrimeraVezEnStudio else cfg.PrimeraVez
+	task.wait(math.max(0, primera - cfg.Aviso))
+	while true do
+		Grandes.anunciar("⚠️ Algo ENORME salta hacia la ventana de la Sala… ¡llega en 1 minuto!", "mal")
+		task.wait(cfg.Aviso)
+		Grandes.anunciar("🦗 ¡El SALTAMONTES TRONADOR entró a la Sala! Juntos pueden vencerlo", "nivel")
+		aparecer()
+		local fin = os.clock() + cfg.Duracion
+		while actual and os.clock() < fin do
+			task.wait(1)
+		end
+		local e = actual
+		if e and e.vivo then
+			-- nadie lo venció: se va por la ventana
+			seVa = true
+			Grandes.anunciar("🦗 El Saltamontes Tronador se fue por la ventana… volverá", "mal")
+			while e.vivo do
+				task.wait(0.5)
+			end
+			actual = nil
+		end
+		task.wait(math.random(cfg.IntervaloMin, cfg.IntervaloMax) - cfg.Aviso)
+	end
+end
+
+function Errantes.iniciar(mapa: Mapa.Datos)
+	ventana = mapa.ventana
+	llegada = mapa.llegadaSaltamontes
+	task.spawn(ciclo)
+end
+
+return Errantes
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">Escondites</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Nidos de pelusa: escondites que cada jugador construye (máximo 3).
 -- Aquí sólo se dibujan y se consultan; las posiciones viven en la partida guardada.
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
@@ -1028,7 +2570,184 @@ function Escondites.lugarValido(personaje: Model, mapa: Folder): (Vector3?, stri
 end
 
 return Escondites
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">Herramientas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">Grandes</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Herramientas comunes para subjefes y jefes errantes: quién pelea, vida según cuántos son,
+-- premios para todos los que ayudan, anuncios y efectos de ataque (ondas, charcos, sombras).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Jugadores = require(script.Parent.Jugadores)
+local Enemigos = require(script.Parent.Enemigos)
+
+type Enemigo = Enemigos.Enemigo
+
+local Grandes = {}
+
+local efectos = Instance.new("Folder")
+efectos.Name = "EfectosGrandes"
+efectos.Parent = workspace
+
+-- Jugadores vivos a menos de `radio` y fuera del campamento.
+function Grandes.jugadoresCerca(pos: Vector3, radio: number): { Player }
+	local salida = {}
+	for _, j in Players:GetPlayers() do
+		local r = Enemigos.personajeVivo(j)
+		if r and not Config.enZonaSegura(r.Position) and (r.Position - pos).Magnitude <= radio then
+			table.insert(salida, j)
+		end
+	end
+	return salida
+end
+
+function Grandes.masCercano(pos: Vector3, radio: number): (Player?, BasePart?)
+	local mejor, mejorRaiz, mejorDist = nil :: Player?, nil :: BasePart?, radio
+	for _, j in Grandes.jugadoresCerca(pos, radio) do
+		local r = Enemigos.personajeVivo(j)
+		if r then
+			local d = (r.Position - pos).Magnitude
+			if d <= mejorDist then
+				mejor, mejorRaiz, mejorDist = j, r, d
+			end
+		end
+	end
+	return mejor, mejorRaiz
+end
+
+-- Lo que ve la barra de vida del cliente (arriba de la pantalla).
+function Grandes.publicar(e: Enemigo, nombre: string, peleando: boolean)
+	e.modelo:SetAttribute("Nombre", nombre)
+	e.modelo:SetAttribute("Vida", math.max(0, math.floor(e.vida)))
+	e.modelo:SetAttribute("VidaMax", e.vidaMax)
+	e.modelo:SetAttribute("Peleando", peleando)
+end
+
+-- Cada jugador nuevo que se une a la pelea le sube la vida (máxima y actual).
+function Grandes.sumarParticipantes(e: Enemigo, participantes: { [Player]: boolean }, nuevos: { Player }, extra: number)
+	for _, j in nuevos do
+		if not participantes[j] then
+			local habia = next(participantes) ~= nil
+			participantes[j] = true
+			if habia then
+				e.vidaMax += extra
+				e.vida += extra
+			end
+		end
+	end
+end
+
+function Grandes.anunciar(texto: string, tipo: string)
+	for _, j in Players:GetPlayers() do
+		Jugadores.aviso(j, texto, tipo)
+	end
+end
+
+-- Premio para todos los que le pegaron y los que estaban peleando cerca.
+-- `nombre` lleva su artículo: "a la Capitana Hormiga", "al Saltamontes Tronador".
+function Grandes.premiar(e: Enemigo, cerca: { Player }, botones: number, trofeo: string?, nombre: string)
+	local premiados: { [Player]: boolean } = {}
+	for j in e.atacantes do
+		premiados[j] = true
+	end
+	for _, j in cerca do
+		premiados[j] = true
+	end
+	local icono = ""
+	for _, m in Config.Materiales do
+		if m.id == trofeo then
+			icono = m.icono .. " " .. m.nombre
+		end
+	end
+	for j in premiados do
+		if j.Parent and Jugadores.estado(j) then
+			Jugadores.darMaterial(j, "Botones", botones)
+			if trofeo then
+				Jugadores.darMaterial(j, trofeo, 1)
+			end
+			Jugadores.aviso(j, "🏆 ¡Vencieron " .. nombre .. "! +" .. botones .. " 🔘" .. (if trofeo then " y " .. icono else ""), "nivel")
+		end
+	end
+end
+
+-- Disco plano en el suelo: sombra de dónde va a caer algo, o aviso de zona.
+function Grandes.marca(pos: Vector3, radio: number, color: Color3, transparencia: number, duracion: number): Part
+	local p = Instance.new("Part")
+	p.Name = "Marca"
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(0.2, radio * 2, radio * 2)
+	p.CFrame = CFrame.new(pos + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.Transparency = transparencia
+	p.Parent = efectos
+	task.delay(duracion, function()
+		p:Destroy()
+	end)
+	return p
+end
+
+-- Onda de choque por el suelo que crece desde `centro`. Golpea una vez a cada jugador
+-- cuando el anillo le pasa por debajo, salvo que esté en el aire (¡hay que saltarla!).
+function Grandes.onda(centro: Vector3, radio: number, dano: number, duracion: number)
+	local anillo = Grandes.marca(centro, 1, Color3.fromRGB(255, 220, 120), 0.3, duracion + 0.1)
+	anillo.Material = Enum.Material.Neon
+	local golpeados: { [Player]: boolean } = {}
+	task.spawn(function()
+		local inicio = os.clock()
+		while true do
+			local t = math.clamp((os.clock() - inicio) / duracion, 0, 1)
+			local r = radio * t
+			anillo.Size = Vector3.new(0.3, math.max(r * 2, 1), math.max(r * 2, 1))
+			for _, j in Players:GetPlayers() do
+				local rj = Enemigos.personajeVivo(j)
+				if rj and not golpeados[j] then
+					local d = Vector3.new(rj.Position.X - centro.X, 0, rj.Position.Z - centro.Z).Magnitude
+					local enElSuelo = rj.Position.Y - centro.Y < 4.3
+					if math.abs(d - r) < 3.5 and math.abs(rj.Position.Y - centro.Y) < 12 then
+						golpeados[j] = true
+						if enElSuelo then
+							Jugadores.danar(j, dano, centro)
+						else
+							Remotos.Golpe:FireAllClients(rj.Position + Vector3.new(0, 3, 0), "¡Saltado!")
+						end
+					end
+				end
+			end
+			if t >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+	end)
+end
+
+-- Charco que quema a quien se quede encima.
+function Grandes.charco(pos: Vector3, radio: number, porSegundo: number, duracion: number)
+	local c = Grandes.marca(pos, radio, Color3.fromRGB(150, 220, 60), 0.25, duracion)
+	c.Material = Enum.Material.Neon
+	task.spawn(function()
+		local fin = os.clock() + duracion
+		while os.clock() < fin do
+			task.wait(0.5)
+			for _, j in Players:GetPlayers() do
+				local rj = Enemigos.personajeVivo(j)
+				if rj and Vector3.new(rj.Position.X - pos.X, 0, rj.Position.Z - pos.Z).Magnitude < radio and math.abs(rj.Position.Y - 3 - pos.Y) < 4 then
+					Jugadores.danar(j, porSegundo * 0.5, pos)
+				end
+			end
+		end
+	end)
+end
+
+return Grandes
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Herramientas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Crea las herramientas (Tools) que el jugador lleva en la barra 1-4.
 -- El ataque no usa Tool.Activated: lo manda la acción "Atacar" (clic / botón ⚔️) y el servidor decide.
 local Herramientas = {}
@@ -1086,7 +2805,442 @@ function Herramientas.crear(id: string): Tool?
 end
 
 return Herramientas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Jefe</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Rey Ácaro, jefe de la Sala. Vive en su castillo de pelusa junto a la estantería.
+--   1. Se hace bola (❗) y rueda hacia ti: la bola no recibe daño ("¡Rebota!").
+--   2. Si choca contra un muro queda 💫 MAREADO: ese es el momento de pegarle.
+--   3. Levanta una nube de polvo que tapa la vista… y rueda desde dentro.
+--   4. Llama a ácaros saltarines.
+-- Con menos de la mitad de vida se enfurece: rueda más rápido y se marea menos.
+-- Gana vida según cuántos pelean. Todos los que ayudan reciben la Lente.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Jugadores = require(script.Parent.Jugadores)
+local Enemigos = require(script.Parent.Enemigos)
+local Mapa = require(script.Parent.Mapa)
+
+type Enemigo = Enemigos.Enemigo
+
+local Jefe = {}
+
+local cfg = Config.Rey
+local RADIO_BOLA = 6.5
+local arena: Mapa.Arena
+
+local efectos = Instance.new("Folder")
+efectos.Name = "EfectosJefe"
+efectos.Parent = workspace
+
+-- estado propio del jefe (hay uno solo)
+local partesCuerpo: { BasePart } = {}
+local partesBola: { BasePart } = {}
+local direccionBola = Vector3.new(0, 0, 1)
+local giro = 0
+local golpeadosEnBola: { [Player]: boolean } = {}
+local esbirros: { Enemigo } = {}
+local peleando = false
+local sinJugadoresDesde = 0
+local jugadoresMax = 0
+
+local function enArena(p: Vector3): boolean
+	return p.X > arena.minimo.X and p.X < arena.maximo.X and p.Z > arena.minimo.Z and p.Z < arena.maximo.Z and p.Y < arena.maximo.Y
+end
+
+local function jugadoresEnArena(): { Player }
+	local salida = {}
+	for _, j in Players:GetPlayers() do
+		local r = Enemigos.personajeVivo(j)
+		if r and enArena(r.Position) then
+			table.insert(salida, j)
+		end
+	end
+	return salida
+end
+
+local function masCercano(e: Enemigo): BasePart?
+	local mejor, mejorDist = nil :: BasePart?, math.huge
+	for _, j in jugadoresEnArena() do
+		local r = Enemigos.personajeVivo(j)
+		if r then
+			local d = (r.Position - e.pos).Magnitude
+			if d < mejorDist then
+				mejor, mejorDist = r, d
+			end
+		end
+	end
+	return mejor
+end
+
+local function modoBola(bola: boolean)
+	for _, p in partesCuerpo do
+		p.Transparency = if bola then 1 else 0
+	end
+	for _, p in partesBola do
+		p.Transparency = if bola then 0 else 1
+	end
+end
+
+local function modelo(): (Model, BasePart)
+	local piel = Color3.fromRGB(215, 190, 150)
+	local oro = Color3.fromRGB(240, 200, 60)
+	return Enemigos.armarModelo("ReyAcaro", Vector3.new(10, 10, 10), function(m)
+		local function cuerpo(nombre: string, tam: Vector3, color: Color3, forma: Enum.PartType?, off: CFrame)
+			local p = Enemigos.pieza(m, nombre, tam, color, forma)
+			table.insert(partesCuerpo, p)
+			return { p = p, off = off }
+		end
+		local piezas = {
+			cuerpo("Cuerpo", Vector3.new(11, 11, 11), piel, Enum.PartType.Ball, CFrame.new(0, 0, 0.5)),
+			cuerpo("Cabeza", Vector3.new(6, 6, 6), piel, Enum.PartType.Ball, CFrame.new(0, 0.5, -5)),
+			cuerpo("Boca", Vector3.new(2.6, 2.6, 2.6), Color3.fromRGB(140, 70, 60), Enum.PartType.Ball, CFrame.new(0, -0.6, -7.4)),
+			cuerpo("Corona", Vector3.new(2.5, 5, 5), oro, Enum.PartType.Cylinder, CFrame.new(0, 6.4, 0) * CFrame.Angles(0, 0, math.rad(90))),
+		}
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			table.insert(piezas, cuerpo("Pico", Vector3.new(0.8, 2.2, 0.8), oro, nil, CFrame.new(math.cos(a) * 2, 8.5, math.sin(a) * 2)))
+		end
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, cuerpo("Ojo", Vector3.new(1.3, 1.3, 1.3), Color3.fromRGB(220, 40, 40), Enum.PartType.Ball, CFrame.new(lado * 1.4, 2, -7.2)))
+			for i = 1, 4 do
+				local z = (i - 2.5) * 2.4
+				table.insert(piezas, cuerpo("Pata", Vector3.new(7, 0.8, 0.8), piel, nil, CFrame.new(lado * 6.5, -3.5, z) * CFrame.Angles(0, 0, lado * math.rad(-30))))
+			end
+		end
+		-- la bola (invisible hasta que rueda), con bandas para que se note el giro
+		local function bola(nombre: string, tam: Vector3, color: Color3, forma: Enum.PartType?, off: CFrame)
+			local p = Enemigos.pieza(m, nombre, tam, color, forma)
+			p.Transparency = 1
+			table.insert(partesBola, p)
+			table.insert(piezas, { p = p, off = off })
+		end
+		bola("Bola", Vector3.new(RADIO_BOLA * 2, RADIO_BOLA * 2, RADIO_BOLA * 2), piel, Enum.PartType.Ball, CFrame.new())
+		bola("Banda", Vector3.new(1.2, RADIO_BOLA * 2 + 0.3, RADIO_BOLA * 2 + 0.3), Color3.fromRGB(170, 140, 100), Enum.PartType.Cylinder, CFrame.new())
+		bola("Banda", Vector3.new(1.2, RADIO_BOLA * 2 + 0.3, RADIO_BOLA * 2 + 0.3), oro, Enum.PartType.Cylinder, CFrame.Angles(0, math.rad(90), 0))
+		return piezas
+	end)
+end
+
+local function publicar(e: Enemigo)
+	e.modelo:SetAttribute("Nombre", if e.vida < e.vidaMax / 2 then "👑 Rey Ácaro 😡 ¡FURIOSO!" else "👑 Rey Ácaro")
+	e.modelo:SetAttribute("Vida", math.max(0, math.floor(e.vida)))
+	e.modelo:SetAttribute("VidaMax", e.vidaMax)
+	e.modelo:SetAttribute("Peleando", peleando)
+	e.modelo:SetAttribute("Estado", e.estado)
+end
+
+local function cambiar(e: Enemigo, estado: string, duracion: number, cartel: string?)
+	e.estado = estado
+	e.estadoHasta = os.clock() + duracion
+	Enemigos.cartel(e, cartel)
+	publicar(e)
+end
+
+local function furioso(e: Enemigo): boolean
+	return e.vida < e.vidaMax / 2
+end
+
+local function limpiarEsbirros()
+	for _, s in esbirros do
+		if s.vivo then
+			Enemigos.quitar(s)
+		end
+	end
+	table.clear(esbirros)
+end
+
+local function nubeDePolvo(centro: Vector3)
+	local azar = Random.new()
+	for i = 1, 9 do
+		local a = i / 9 * math.pi * 2
+		local d = if i == 1 then 0 else azar:NextNumber(10, cfg.RadioPolvo - 10)
+		local tam = azar:NextNumber(24, 34)
+		local p = Instance.new("Part")
+		p.Name = "NubePolvo"
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.new(tam, tam, tam)
+		p.Position = centro + Vector3.new(math.cos(a) * d, tam * 0.3, math.sin(a) * d)
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Color = Color3.fromRGB(170, 160, 150)
+		p.Material = Enum.Material.SmoothPlastic
+		p.Transparency = 0.25
+		p:SetAttribute("Radio", cfg.RadioPolvo)
+		p.Parent = efectos
+		task.delay(cfg.Polvo, function()
+			p:Destroy()
+		end)
+	end
+end
+
+local function elegirAtaque(e: Enemigo)
+	local vivos = 0
+	for _, s in esbirros do
+		if s.vivo then
+			vivos += 1
+		end
+	end
+	local azar = math.random()
+	if vivos < 2 and azar < 0.22 then
+		cambiar(e, "llamar", 1.2, "📣")
+	elseif azar < 0.45 then
+		cambiar(e, "polvo", 1.0, "❗")
+	else
+		modoBola(true)
+		cambiar(e, "preparaBola", cfg.PreparaBola, "❗")
+	end
+end
+
+local function empezarPelea(e: Enemigo, cuantos: number)
+	peleando = true
+	jugadoresMax = cuantos
+	e.vidaMax = cfg.VidaBase + cfg.VidaPorJugadorExtra * (cuantos - 1)
+	e.vida = e.vidaMax
+	e.atacantes = {}
+	cambiar(e, "persigue", 1.5, nil)
+	for _, j in jugadoresEnArena() do
+		Jugadores.aviso(j, "👑 ¡El Rey Ácaro despierta! Esquiva (Q / 🌀) su bola", "mal")
+	end
+end
+
+local function reiniciar(e: Enemigo)
+	peleando = false
+	modoBola(false)
+	limpiarEsbirros()
+	e.vidaMax = cfg.VidaBase
+	e.vida = e.vidaMax
+	e.atacantes = {}
+	e.pos = arena.centro
+	e.mira = Vector3.new(0, 0, 1)
+	cambiar(e, "espera", 0, nil)
+	Enemigos.colocar(e, nil)
+end
+
+-- Mueve al jefe sin salir del castillo. Devuelve true si chocó contra un muro.
+local function moverDentro(e: Enemigo, paso: Vector3): boolean
+	local nueva = e.pos + Vector3.new(paso.X, 0, paso.Z)
+	local margen = RADIO_BOLA + 0.5
+	local x = math.clamp(nueva.X, arena.minimo.X + margen, arena.maximo.X - margen)
+	local z = math.clamp(nueva.Z, arena.minimo.Z + margen, arena.maximo.Z - margen)
+	e.pos = Vector3.new(x, arena.centro.Y, z)
+	return x ~= nueva.X or z ~= nueva.Z
+end
+
+local function actualizar(e: Enemigo, dt: number, ahora: number)
+	local presentes = jugadoresEnArena()
+
+	if not peleando then
+		Enemigos.colocar(e, CFrame.new(0, math.sin(ahora * 2) * 0.3, 0)) -- respira dormido
+		if #presentes > 0 then
+			empezarPelea(e, #presentes)
+		end
+		return
+	end
+
+	-- si todos salen o caen, el rey se recupera
+	if #presentes == 0 then
+		if sinJugadoresDesde == 0 then
+			sinJugadoresDesde = ahora
+		elseif ahora - sinJugadoresDesde > 8 then
+			sinJugadoresDesde = 0
+			reiniciar(e)
+			return
+		end
+	else
+		sinJugadoresDesde = 0
+		if #presentes > jugadoresMax then
+			-- llegó ayuda: el rey se hace más fuerte
+			local extra = cfg.VidaPorJugadorExtra * (#presentes - jugadoresMax)
+			jugadoresMax = #presentes
+			e.vidaMax += extra
+			e.vida += extra
+			publicar(e)
+		end
+	end
+
+	local estado = e.estado
+	if estado == "persigue" then
+		local r = masCercano(e)
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+			if plano.Magnitude > RADIO_BOLA + 3 then
+				moverDentro(e, e.mira * cfg.VelocidadCaminar * dt)
+			elseif ahora - e.ultimoGolpe > 1 then
+				e.ultimoGolpe = ahora
+				for _, j in presentes do
+					local rj = Enemigos.personajeVivo(j)
+					if rj and (rj.Position - e.pos).Magnitude < RADIO_BOLA + 5 then
+						Jugadores.danar(j, cfg.DanoContacto, e.pos)
+					end
+				end
+			end
+		end
+		Enemigos.colocar(e, nil)
+		if ahora >= e.estadoHasta then
+			elegirAtaque(e)
+		end
+	elseif estado == "preparaBola" then
+		local r = masCercano(e)
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+		end
+		-- tiembla antes de salir rodando
+		Enemigos.colocar(e, CFrame.new((math.random() - 0.5) * 0.8, 0, (math.random() - 0.5) * 0.8))
+		if ahora >= e.estadoHasta then
+			direccionBola = e.mira
+			table.clear(golpeadosEnBola)
+			cambiar(e, "bola", 4, nil)
+		end
+	elseif estado == "bola" then
+		local velocidad = if furioso(e) then cfg.VelocidadBolaFurioso else cfg.VelocidadBola
+		local choco = moverDentro(e, direccionBola * velocidad * dt)
+		giro += velocidad * dt / RADIO_BOLA
+		e.mira = direccionBola
+		Enemigos.colocar(e, CFrame.Angles(-giro, 0, 0))
+		for _, j in presentes do
+			local rj = Enemigos.personajeVivo(j)
+			if rj and not golpeadosEnBola[j] then
+				local plano = Vector3.new(rj.Position.X - e.pos.X, 0, rj.Position.Z - e.pos.Z)
+				if plano.Magnitude < RADIO_BOLA + 2 then
+					golpeadosEnBola[j] = true
+					Jugadores.danar(j, cfg.DanoBola, e.pos - direccionBola * 5)
+				end
+			end
+		end
+		if choco then
+			modoBola(false)
+			Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, 8, 0), "¡PUM!")
+			cambiar(e, "mareado", if furioso(e) then cfg.MareadoFurioso else cfg.Mareado, "💫 ¡MAREADO!")
+		elseif ahora >= e.estadoHasta then
+			modoBola(false)
+			cambiar(e, "persigue", 1.5, nil)
+		end
+	elseif estado == "mareado" then
+		Enemigos.colocar(e, CFrame.Angles(0, 0, math.sin(ahora * 6) * math.rad(20)))
+		if ahora >= e.estadoHasta then
+			cambiar(e, "persigue", if furioso(e) then 1.0 else 2.0, nil)
+		end
+	elseif estado == "polvo" then
+		-- pisotones antes de levantar el polvo
+		Enemigos.colocar(e, CFrame.new(0, math.abs(math.sin(ahora * 12)) * 1.5, 0))
+		if ahora >= e.estadoHasta then
+			nubeDePolvo(e.pos)
+			modoBola(true)
+			cambiar(e, "preparaBola", cfg.PreparaBola + 0.6, nil) -- desde el polvo no se ve el aviso
+		end
+	elseif estado == "llamar" then
+		Enemigos.colocar(e, CFrame.Angles(math.rad(-15), 0, 0))
+		if ahora >= e.estadoHasta then
+			local vivos = 0
+			for i = #esbirros, 1, -1 do
+				if esbirros[i].vivo then
+					vivos += 1
+				else
+					table.remove(esbirros, i)
+				end
+			end
+			for _ = 1, math.min(3, cfg.EsbirrosMax - vivos) do
+				local punto = Vector3.new(
+					math.random(math.floor(arena.minimo.X) + 8, math.floor(arena.maximo.X) - 8),
+					arena.centro.Y,
+					math.random(math.floor(arena.minimo.Z) + 8, math.floor(arena.maximo.Z) - 8)
+				)
+				local s = Enemigos.crear("Acaro", punto, { reaparece = false, zona = enArena })
+				if s then
+					table.insert(esbirros, s)
+				end
+			end
+			cambiar(e, "persigue", 2.0, nil)
+		end
+	end
+end
+
+local function multiplicador(e: Enemigo): number
+	if e.estado == "bola" or e.estado == "preparaBola" then
+		return 0
+	elseif e.estado == "mareado" then
+		return cfg.MultiplicadorMareado
+	end
+	return cfg.MultiplicadorNormal
+end
+
+local crear: () -> ()
+
+local function alMorir(e: Enemigo)
+	peleando = false
+	limpiarEsbirros()
+	for _, p in efectos:GetChildren() do
+		p:Destroy()
+	end
+	-- premio para todos los que ayudaron: los que le pegaron y los que siguen en el castillo
+	local premiados: { [Player]: boolean } = {}
+	for j in e.atacantes do
+		premiados[j] = true
+	end
+	for _, j in jugadoresEnArena() do
+		premiados[j] = true
+	end
+	for j in premiados do
+		local est = Jugadores.estado(j)
+		if est and j.Parent then
+			Jugadores.darMaterial(j, "Botones", cfg.PremioBotones)
+			if not est.partida.objetos.Lente then
+				Jugadores.darObjeto(j, "Lente")
+				Jugadores.aviso(j, "🔍 ¡Conseguiste la LENTE! Pieza 1 de 8 del rayo encogedor", "nivel")
+			else
+				Jugadores.aviso(j, "👑 ¡Venciste otra vez al Rey Ácaro! +" .. cfg.PremioBotones .. " 🔘", "nivel")
+			end
+			Jugadores.completarMision(j, "rey")
+		end
+	end
+	task.delay(cfg.Reaparece, crear)
+end
+
+crear = function()
+	table.clear(partesCuerpo)
+	table.clear(partesBola)
+	local m, raiz = modelo()
+	local info: Config.InfoEnemigo = {
+		Vida = cfg.VidaBase,
+		Dano = cfg.DanoContacto,
+		EsperaGolpe = 1,
+		Velocidad = cfg.VelocidadCaminar,
+		RadioAlerta = 0,
+		RadioCorrea = 0,
+		Reaparece = cfg.Reaparece,
+		ProbMigaja = 1,
+		Radio = RADIO_BOLA,
+	}
+	local e = Enemigos.nuevo("Rey", info, m, raiz, RADIO_BOLA, arena.centro)
+	e.reaparece = false
+	e.zona = enArena
+	e.multiplicador = multiplicador
+	e.actualizarPropio = actualizar
+	e.alMorir = alMorir
+	e.alDanar = function(jefe: Enemigo)
+		publicar(jefe)
+	end
+	reiniciar(e)
+end
+
+function Jefe.iniciar(mapa: Mapa.Datos)
+	arena = mapa.arena
+	crear()
+end
+
+return Jefe
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Estado de cada jugador: materiales, nivel, energía, misiones, objetos y escondites.
 -- El servidor es la única fuente de verdad; al cliente se le muestra con atributos del Player.
 local Players = game:GetService("Players")
@@ -1107,6 +3261,10 @@ export type Estado = {
 	partida: Partida,
 	puedeGuardar: boolean,
 	corriendo: boolean,
+	bloqueando: boolean,
+	invulnerableHasta: number, -- os.clock(): mientras rueda al esquivar, nada lo daña
+	lentoHasta: number, -- os.clock(): enredado en telaraña
+	atascadoHasta: number, -- os.clock(): atrapado por un juguete (no se mueve; rodar lo suelta)
 	ultimoGolpe: number, -- os.clock() del último daño recibido
 	ultimaAccion: { [string]: number }, -- para limitar la frecuencia de cada remoto
 }
@@ -1114,6 +3272,7 @@ export type Estado = {
 local Jugadores = {}
 
 local estados: { [Player]: Estado } = {}
+local aplicarVelocidad: (Estado) -> () -- se define más abajo
 local mapa: Mapa.Datos
 
 -- Lo que pasa al empezar cada misión (lo conecta init: p. ej. sacar la hormiga del tutorial).
@@ -1162,6 +3321,12 @@ local function publicarMateriales(e: Estado)
 		e.jugador:SetAttribute(clave, valor)
 	end
 	e.jugador:SetAttribute("Vendas", e.partida.vendas)
+	local objetos = {}
+	for id in e.partida.objetos do
+		table.insert(objetos, id)
+	end
+	table.sort(objetos)
+	e.jugador:SetAttribute("Objetos", table.concat(objetos, ","))
 end
 
 local function publicarNivel(e: Estado)
@@ -1277,6 +3442,7 @@ function Jugadores.darObjeto(jugador: Player, id: string)
 	end
 	publicarMateriales(e)
 	equipar(e)
+	aplicarVelocidad(e)
 end
 
 function Jugadores.usarVenda(jugador: Player, cura: number): boolean
@@ -1373,6 +3539,7 @@ local function alAparecer(e: Estado, personaje: Model)
 		end
 	end)
 	task.defer(equipar, e)
+	task.defer(aplicarVelocidad, e)
 	local nidos = e.partida.escondites
 	local ultimo = nidos[#nidos]
 	if ultimo then
@@ -1397,6 +3564,10 @@ local function alEntrar(jugador: Player)
 		partida = partida,
 		puedeGuardar = puedeGuardar,
 		corriendo = false,
+		bloqueando = false,
+		invulnerableHasta = 0,
+		lentoHasta = 0,
+		atascadoHasta = 0,
 		ultimoGolpe = 0,
 		ultimaAccion = {},
 	}
@@ -1426,6 +3597,151 @@ local function alSalir(jugador: Player)
 	end
 end
 
+local function velocidadDe(e: Estado): number
+	local v = Config.Velocidad.Normal
+	if e.bloqueando then
+		v = Config.Defensa.VelocidadBloqueando
+	elseif e.partida.energia <= 0 then
+		v = Config.Velocidad.SinEnergia
+	elseif e.corriendo then
+		v = Config.Velocidad.Corriendo
+		for _, r in Config.Recetas do
+			local c = r.carrera
+			if c and e.partida.objetos[r.id] and c > v then
+				v = c
+			end
+		end
+	end
+	if os.clock() < e.atascadoHasta then
+		return 0
+	end
+	if os.clock() < e.lentoHasta then
+		v *= Config.Lento.Factor
+	end
+	return v
+end
+
+local function alturaSalto(e: Estado): number
+	if os.clock() < e.atascadoHasta then
+		return 0
+	end
+	local mejor = 7.2 -- la de Roblox
+	for _, r in Config.Recetas do
+		local s = r.salto
+		if s and e.partida.objetos[r.id] and s > mejor then
+			mejor = s
+		end
+	end
+	return mejor
+end
+
+function aplicarVelocidad(e: Estado)
+	local h = humanoide(e.jugador)
+	local v = velocidadDe(e)
+	if h and h.WalkSpeed ~= v then
+		h.WalkSpeed = v
+	end
+	local s = alturaSalto(e)
+	if h and (h.UseJumpPower or h.JumpHeight ~= s) then
+		h.UseJumpPower = false
+		h.JumpHeight = s
+	end
+end
+Jugadores.aplicarVelocidad = aplicarVelocidad
+
+-- Telaraña: frena al jugador unos segundos.
+function Jugadores.ralentizar(jugador: Player, segundos: number)
+	local e = estados[jugador]
+	if not e or os.clock() < e.invulnerableHasta then
+		return
+	end
+	e.lentoHasta = math.max(e.lentoHasta, os.clock() + segundos)
+	jugador:SetAttribute("Enredado", true)
+	aplicarVelocidad(e)
+	task.delay(segundos + 0.05, function()
+		if estados[jugador] == e and os.clock() >= e.lentoHasta then
+			jugador:SetAttribute("Enredado", false)
+			aplicarVelocidad(e)
+		end
+	end)
+end
+
+-- Un juguete te atrapa: no puedes moverte ni saltar unos segundos. Rodar (🌀) te suelta.
+-- Devuelve si de verdad quedó atascado.
+function Jugadores.atascar(jugador: Player, segundos: number): boolean
+	local e = estados[jugador]
+	local r = raiz(jugador)
+	if not e or not r or os.clock() < e.invulnerableHasta or Config.enZonaSegura(r.Position) then
+		return false
+	end
+	e.atascadoHasta = math.max(e.atascadoHasta, os.clock() + segundos)
+	jugador:SetAttribute("Atascado", true)
+	aplicarVelocidad(e)
+	task.delay(segundos + 0.05, function()
+		if estados[jugador] == e and os.clock() >= e.atascadoHasta then
+			jugador:SetAttribute("Atascado", false)
+			aplicarVelocidad(e)
+		end
+	end)
+	return true
+end
+
+-- Daño que un enemigo hace a un jugador. Aquí se aplican la esquiva, el bloqueo y el campamento.
+-- Devuelve el daño que de verdad recibió.
+function Jugadores.danar(jugador: Player, dano: number, origen: Vector3): number
+	local e = estados[jugador]
+	local h = humanoide(jugador)
+	local r = raiz(jugador)
+	if not e or not h or not r or h.Health <= 0 or Config.enZonaSegura(r.Position) then
+		return 0
+	end
+	if os.clock() < e.invulnerableHasta then
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "💨")
+		return 0
+	end
+	if e.bloqueando then
+		local hacia = Vector3.new(origen.X - r.Position.X, 0, origen.Z - r.Position.Z)
+		local frente = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+		if hacia.Magnitude < 0.1 or hacia.Unit:Dot(frente.Unit) > 0.2 then
+			local escudo = Config.receta("Escudo")
+			local para = if e.partida.objetos.Escudo and escudo and escudo.bloqueo
+				then escudo.bloqueo
+				else Config.Defensa.BloqueoSinEscudo
+			dano *= 1 - para
+			Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		end
+	end
+	h:TakeDamage(dano)
+	return dano
+end
+
+-- Un pececillo intenta robar: quita 1 de un material al azar. Devuelve cuál, o nil si no pudo.
+function Jugadores.robar(jugador: Player): string?
+	local e = estados[jugador]
+	local r = raiz(jugador)
+	if not e or not r or os.clock() < e.invulnerableHasta or Config.enZonaSegura(r.Position) then
+		return nil
+	end
+	if e.bloqueando then
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		return nil
+	end
+	local opciones = {}
+	for _, info in Config.Materiales do
+		if not info.trofeo and (e.partida.materiales[info.id] or 0) > 0 then
+			table.insert(opciones, info.id)
+		end
+	end
+	if #opciones == 0 then
+		return nil
+	end
+	local material = opciones[math.random(1, #opciones)]
+	e.partida.materiales[material] -= 1
+	publicarMateriales(e)
+	e.ultimoGolpe = os.clock()
+	return material
+end
+
 -- Cada segundo: energía, velocidad, regeneración, descanso y misiones de "llegar a un lugar".
 local function tic(e: Estado, dt: number)
 	local jugador = e.jugador
@@ -1450,13 +3766,7 @@ local function tic(e: Estado, dt: number)
 	p.energia = math.clamp(p.energia - gasto * dt, 0, Config.Energia.Maxima)
 	jugador:SetAttribute("Energia", math.floor(p.energia + 0.5))
 
-	local velocidad = if p.energia <= 0
-		then Config.Velocidad.SinEnergia
-		elseif e.corriendo then Config.Velocidad.Corriendo
-		else Config.Velocidad.Normal
-	if h.WalkSpeed ~= velocidad then
-		h.WalkSpeed = velocidad
-	end
+	aplicarVelocidad(e)
 
 	-- vida: sólo se regenera con energía y si no te golpearon hace poco
 	if h.Health < h.MaxHealth and os.clock() - e.ultimoGolpe > Config.Vida.EsperaTrasGolpe then
@@ -1479,6 +3789,8 @@ local function tic(e: Estado, dt: number)
 		Jugadores.completarMision(jugador, "estanteria")
 	elseif m.id == "nivel3" and p.objetos.Martillo then
 		Jugadores.completarMision(jugador, "nivel3")
+	elseif m.id == "rey" and p.objetos.Lente then
+		Jugadores.completarMision(jugador, "rey")
 	end
 end
 
@@ -1496,6 +3808,41 @@ function Jugadores.iniciar(datosMapa: Mapa.Datos)
 		local e = estados[jugador]
 		if e and type(valor) == "boolean" then
 			e.corriendo = valor
+			aplicarVelocidad(e)
+		end
+	end)
+
+	Remotos.Bloquear.OnServerEvent:Connect(function(jugador, valor: unknown)
+		local e = estados[jugador]
+		if e and type(valor) == "boolean" then
+			e.bloqueando = valor
+			jugador:SetAttribute("Bloqueando", valor)
+			aplicarVelocidad(e)
+		end
+	end)
+
+	-- Esquivar: el cliente rueda (su personaje es suyo); el servidor sólo decide si es válido
+	-- y da la invulnerabilidad breve.
+	Remotos.Esquivar.OnServerEvent:Connect(function(jugador)
+		local e = estados[jugador]
+		local h = humanoide(jugador)
+		if not e or not h or h.Health <= 0 then
+			return
+		end
+		if e.partida.energia < Config.Defensa.EsquivarEnergia then
+			return
+		end
+		if not Jugadores.permitir(e, "Esquivar", Config.Defensa.EsquivarEspera - 0.1) then
+			return
+		end
+		e.partida.energia -= Config.Defensa.EsquivarEnergia
+		jugador:SetAttribute("Energia", math.floor(e.partida.energia + 0.5))
+		e.invulnerableHasta = os.clock() + Config.Defensa.EsquivarInvulnerable
+		if os.clock() < e.atascadoHasta then
+			-- rodar te suelta del juguete
+			e.atascadoHasta = 0
+			jugador:SetAttribute("Atascado", false)
+			aplicarVelocidad(e)
 		end
 	end)
 
@@ -1539,7 +3886,500 @@ function Jugadores.iniciar(datosMapa: Mapa.Datos)
 end
 
 return Jugadores
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">Juguetes</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Juguetes que el rayo encogedor despertó en la Sala.
+--   🪖 General Cuerda (jefe): soldadito de cuerda de lata. Por delante casi no le haces daño.
+--      Marcha pisando, dispara corchos (❗) y barre con la bayoneta (❗🌀). Cada ataque le gasta
+--      cuerda; sin cuerda se queda quieto (🔑) y ahí recibe muchísimo daño. Luego se da cuerda solo.
+--   🚗 Carritos de cuerda: cruzan la sala a toda velocidad (❗ antes de arrancar). Si te pillan quedas atascado.
+--   🌀 Trompo: gira y vaga por la alfombra; si lo tocas te marea y te atasca.
+-- Los carritos y el trompo no se pueden vencer: hay que esquivarlos. Rodar (🌀) te suelta.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Jugadores = require(script.Parent.Jugadores)
+local Enemigos = require(script.Parent.Enemigos)
+local Grandes = require(script.Parent.Grandes)
+local Mapa = require(script.Parent.Mapa)
+
+type Enemigo = Enemigos.Enemigo
+
+local Juguetes = {}
+
+-- ===================== General Cuerda =====================
+local cfg = Config.General
+local NOMBRE = "🪖 General Cuerda"
+local cuartel: Vector3
+local participantes: { [Player]: boolean } = {}
+local peleando = false
+local solaDesde = 0
+local cuerda = cfg.CuerdaMax
+local giroLlave = 0
+local partes: { llave: Part?, piernaI: Part?, piernaD: Part? } = {}
+
+local OFF_LLAVE = CFrame.new(0, 2, 3.6)
+local OFF_PIERNA_I = CFrame.new(-1.4, -4.5, 0)
+local OFF_PIERNA_D = CFrame.new(1.4, -4.5, 0)
+
+local function modeloGeneral(): (Model, BasePart)
+	local rojo = Color3.fromRGB(200, 40, 40)
+	local azul = Color3.fromRGB(40, 60, 140)
+	local negro = Color3.fromRGB(25, 25, 30)
+	local oro = Color3.fromRGB(230, 190, 60)
+	local piel = Color3.fromRGB(240, 200, 170)
+	return Enemigos.armarModelo("GeneralCuerda", Vector3.new(6, 16, 6), function(m)
+		local p = Enemigos.pieza
+		local piernaI = p(m, "Pierna", Vector3.new(2.2, 6, 2.4), azul, nil)
+		local piernaD = p(m, "Pierna", Vector3.new(2.2, 6, 2.4), azul, nil)
+		local llave = p(m, "Llave", Vector3.new(5, 3, 0.8), oro, nil)
+		partes = { llave = llave, piernaI = piernaI, piernaD = piernaD }
+		local cabeza = p(m, "Cabeza", Vector3.new(3.4, 3.4, 3.4), piel, Enum.PartType.Ball)
+		local sombrero = p(m, "Sombrero", Vector3.new(3.6, 5, 3.6), negro, Enum.PartType.Cylinder)
+		local piezas: { Enemigos.Pieza } = {
+			{ p = piernaI, off = OFF_PIERNA_I },
+			{ p = piernaD, off = OFF_PIERNA_D },
+			{ p = llave, off = OFF_LLAVE },
+			{ p = p(m, "Casaca", Vector3.new(5.4, 6, 4), rojo, nil), off = CFrame.new(0, 1.5, 0) },
+			{ p = p(m, "Cinturon", Vector3.new(5.6, 1, 4.2), Color3.new(1, 1, 1), nil), off = CFrame.new(0, -1.2, 0) },
+			{ p = p(m, "Hebilla", Vector3.new(1, 0.8, 0.3), oro, nil), off = CFrame.new(0, -1.2, -2.2) },
+			{ p = cabeza, off = CFrame.new(0, 6, 0) },
+			{ p = sombrero, off = CFrame.new(0, 9.4, 0) * CFrame.Angles(0, 0, math.rad(90)) },
+			{ p = p(m, "Brazo", Vector3.new(1.4, 5, 1.6), rojo, nil), off = CFrame.new(-3.4, 1.4, 0) },
+			{ p = p(m, "Brazo", Vector3.new(1.4, 5, 1.6), rojo, nil), off = CFrame.new(3.4, 1.4, -0.6) },
+			-- fusil con bayoneta
+			{ p = p(m, "Fusil", Vector3.new(0.8, 0.8, 9), Color3.fromRGB(110, 70, 40), nil), off = CFrame.new(3.6, 0.5, -3.5) },
+			{ p = p(m, "Bayoneta", Vector3.new(0.3, 0.6, 3), Color3.fromRGB(200, 205, 215), nil), off = CFrame.new(3.6, 0.5, -9.4) },
+			{ p = p(m, "EjeLlave", Vector3.new(0.6, 0.6, 1.6), oro, nil), off = CFrame.new(0, 2, 2.6) },
+		}
+		for _, lado in { -1, 1 } do
+			table.insert(piezas, { p = p(m, "Ojo", Vector3.new(0.5, 0.5, 0.5), negro, Enum.PartType.Ball), off = CFrame.new(lado * 0.7, 6.3, -1.6) })
+			table.insert(piezas, { p = p(m, "Mejilla", Vector3.new(0.7, 0.7, 0.2), Color3.fromRGB(240, 120, 120), Enum.PartType.Ball), off = CFrame.new(lado * 1.2, 5.6, -1.6) })
+			table.insert(piezas, { p = p(m, "Charretera", Vector3.new(1.8, 0.6, 2), oro, nil), off = CFrame.new(lado * 3.1, 4.4, 0) })
+		end
+		return piezas
+	end)
+end
+
+local function cambiar(e: Enemigo, estado: string, duracion: number, cartel: string?)
+	e.estado = estado
+	e.estadoHasta = os.clock() + duracion
+	Enemigos.cartel(e, cartel)
+end
+
+-- Coloca el modelo y mueve las piernas (marcha) y la llave (gira según la cuerda).
+local function colocarGeneral(e: Enemigo, paso: number, velocidadLlave: number, dt: number)
+	Enemigos.colocar(e, nil)
+	local centro = e.pos + Vector3.new(0, e.alto, 0)
+	local base = CFrame.lookAt(centro, centro + e.mira)
+	giroLlave += velocidadLlave * dt
+	local llave, pi, pd = partes.llave, partes.piernaI, partes.piernaD
+	if llave then
+		llave.CFrame = base * OFF_LLAVE * CFrame.Angles(0, 0, giroLlave)
+	end
+	if pi and pd then
+		pi.CFrame = base * OFF_PIERNA_I * CFrame.Angles(math.sin(paso) * 0.5, 0, 0)
+		pd.CFrame = base * OFF_PIERNA_D * CFrame.Angles(-math.sin(paso) * 0.5, 0, 0)
+	end
+end
+
+local function enCuartel(p: Vector3): boolean
+	return Vector3.new(p.X - cuartel.X, 0, p.Z - cuartel.Z).Magnitude < cfg.RadioCorrea + 10
+end
+
+local function luchadores(): { Player }
+	return Grandes.jugadoresCerca(cuartel, cfg.RadioCorrea + 15)
+end
+
+local function reiniciar(e: Enemigo)
+	peleando = false
+	table.clear(participantes)
+	e.vidaMax = cfg.VidaBase
+	e.vida = e.vidaMax
+	e.atacantes = {}
+	cuerda = cfg.CuerdaMax
+	cambiar(e, "espera", 0, nil)
+	Grandes.publicar(e, NOMBRE, false)
+end
+
+local function moverEnCuartel(e: Enemigo, destino: Vector3?, velocidad: number, dt: number)
+	Enemigos.mover(e, destino, velocidad, dt)
+	local plano = Vector3.new(e.pos.X - cuartel.X, 0, e.pos.Z - cuartel.Z)
+	if plano.Magnitude > cfg.RadioCorrea then
+		local borde = cuartel + plano.Unit * cfg.RadioCorrea
+		e.pos = Vector3.new(borde.X, e.pos.Y, borde.Z)
+	end
+end
+
+local function gastar(e: Enemigo, cuanto: number): boolean
+	cuerda -= cuanto
+	if cuerda <= 0 then
+		cuerda = 0
+		cambiar(e, "sincuerda", cfg.SinCuerda, "🔑 ¡Sin cuerda!")
+		Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, 18, 0), "¡Ahora! ¡Pégale!")
+		return true
+	end
+	return false
+end
+
+local function furioso(e: Enemigo): boolean
+	return e.vida < e.vidaMax * 0.4
+end
+
+local function actualizarGeneral(e: Enemigo, dt: number, ahora: number)
+	local cerca = luchadores()
+	if not peleando then
+		local lejos = Vector3.new(e.pos.X - cuartel.X, 0, e.pos.Z - cuartel.Z).Magnitude > 4
+		moverEnCuartel(e, if lejos then cuartel else nil, 6, dt)
+		colocarGeneral(e, if lejos then ahora * 6 else 0, 1.5, dt)
+		if #cerca > 0 then
+			peleando = true
+			Grandes.sumarParticipantes(e, participantes, cerca, cfg.VidaPorJugadorExtra)
+			for _, j in cerca do
+				Jugadores.aviso(j, "🪖 ¡El General Cuerda despertó! Pégale por la espalda… o espera a que se le acabe la cuerda", "mal")
+			end
+			cambiar(e, "marcha", 2.5, nil)
+		end
+		Grandes.publicar(e, NOMBRE, peleando)
+		return
+	end
+
+	if #cerca == 0 then
+		if solaDesde == 0 then
+			solaDesde = ahora
+		elseif ahora - solaDesde > 10 then
+			solaDesde = 0
+			reiniciar(e)
+			return
+		end
+	else
+		solaDesde = 0
+		Grandes.sumarParticipantes(e, participantes, cerca, cfg.VidaPorJugadorExtra)
+	end
+	local nombre = NOMBRE .. " · cuerda " .. math.floor(cuerda / cfg.CuerdaMax * 100 + 0.5) .. "%"
+	Grandes.publicar(e, if furioso(e) then nombre .. " 😡" else nombre, true)
+
+	local estado = e.estado
+	if estado == "marcha" then
+		local objetivo, r = Grandes.masCercano(e.pos, cfg.RadioCorrea + 15)
+		if objetivo and r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > e.radio + 1 then
+				moverEnCuartel(e, r.Position, cfg.Velocidad, dt)
+			elseif plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+			if plano.Magnitude < e.radio + 3 and ahora - e.ultimoGolpe > 1.2 then
+				e.ultimoGolpe = ahora
+				Jugadores.danar(objetivo, cfg.DanoPisoton, e.pos)
+			end
+		end
+		colocarGeneral(e, ahora * 7, 3, dt)
+		if gastar(e, cfg.GastoMarcha * dt) then
+			return
+		end
+		if ahora >= e.estadoHasta and r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude < cfg.RadioGiro + 2 and math.random() < 0.6 then
+				cambiar(e, "apuntaGiro", 0.9, "❗🌀")
+			else
+				if plano.Magnitude > 0.1 then
+					e.mira = plano.Unit
+				end
+				cambiar(e, "apuntaCorchos", 0.8, "❗")
+			end
+		end
+	elseif estado == "apuntaCorchos" then
+		colocarGeneral(e, 0, 3, dt)
+		if ahora >= e.estadoHasta then
+			-- abanico de corchos hacia donde estaba cada jugador cercano
+			local n = if furioso(e) then 5 else 3
+			for _, j in Grandes.jugadoresCerca(e.pos, cfg.RadioCorrea + 15) do
+				local rj = Enemigos.personajeVivo(j)
+				if rj then
+					local suelo = rj.Position - Vector3.new(0, 2, 0)
+					local hacia = Vector3.new(suelo.X - e.pos.X, 0, suelo.Z - e.pos.Z)
+					local lado = if hacia.Magnitude > 0.1 then Vector3.new(-hacia.Unit.Z, 0, hacia.Unit.X) else Vector3.new(1, 0, 0)
+					for i = 1, n do
+						local desvio = lado * ((i - (n + 1) / 2) * 7)
+						Enemigos.disparar(e.pos + Vector3.new(0, 9, 0) + e.mira * 8, suelo + desvio, cfg.VelocidadCorchos, Color3.fromRGB(205, 160, 110), 2.4, function(impacto)
+							for _, k in Grandes.jugadoresCerca(impacto, 4.5) do
+								Jugadores.danar(k, cfg.DanoCorcho, impacto)
+							end
+						end)
+					end
+				end
+			end
+			Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, 12, 0) + e.mira * 8, "¡POP!")
+			if not gastar(e, cfg.GastoCorchos) then
+				cambiar(e, "marcha", 2.2, nil)
+			end
+		end
+	elseif estado == "apuntaGiro" then
+		colocarGeneral(e, 0, 6, dt)
+		if ahora >= e.estadoHasta then
+			for _, j in Grandes.jugadoresCerca(e.pos, cfg.RadioGiro) do
+				Jugadores.danar(j, cfg.DanoGiro, e.pos)
+			end
+			Grandes.marca(e.pos, cfg.RadioGiro, Color3.fromRGB(255, 240, 200), 0.5, 0.35)
+			Remotos.Golpe:FireAllClients(e.pos + Vector3.new(0, 10, 0), "¡ZAS!")
+			cambiar(e, "gira", 0.5, nil)
+		end
+	elseif estado == "gira" then
+		e.mira = Vector3.new(math.cos(ahora * 14), 0, math.sin(ahora * 14))
+		colocarGeneral(e, 0, 6, dt)
+		if ahora >= e.estadoHasta and not gastar(e, cfg.GastoGiro) then
+			cambiar(e, "marcha", 2.2, nil)
+		end
+	elseif estado == "sincuerda" then
+		Enemigos.colocar(e, CFrame.Angles(math.rad(12), 0, 0))
+		if ahora >= e.estadoHasta then
+			cambiar(e, "dandoCuerda", cfg.DandoCuerda, "🔑🔄")
+		end
+	elseif estado == "dandoCuerda" then
+		colocarGeneral(e, 0, 25, dt)
+		if ahora >= e.estadoHasta then
+			cuerda = cfg.CuerdaMax
+			cambiar(e, "marcha", 2.0, nil)
+		end
+	else
+		cambiar(e, "marcha", 2.0, nil)
+	end
+end
+
+-- Lata por delante, llave por detrás; sin cuerda, todo le duele.
+local function multiplicadorGeneral(e: Enemigo, atacante: Player?): number
+	if e.estado == "sincuerda" then
+		return cfg.MultiplicadorSinCuerda
+	end
+	local r = if atacante then Enemigos.personajeVivo(atacante) else nil
+	if r then
+		local hacia = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+		if hacia.Magnitude > 0.1 then
+			local d = hacia.Unit:Dot(e.mira)
+			if d < -0.3 then
+				return cfg.MultiplicadorEspalda
+			elseif d < 0.3 then
+				return (cfg.MultiplicadorFrente + cfg.MultiplicadorEspalda) / 2
+			end
+		end
+	end
+	return cfg.MultiplicadorFrente
+end
+
+local crearGeneral: () -> ()
+
+local function alMorirGeneral(e: Enemigo)
+	peleando = false
+	Grandes.premiar(e, Grandes.jugadoresCerca(e.pos, 100), cfg.PremioBotones, "LlaveCuerda", "al General Cuerda")
+	task.delay(cfg.Reaparece, crearGeneral)
+end
+
+crearGeneral = function()
+	local m, raiz = modeloGeneral()
+	local info: Config.InfoEnemigo = {
+		Vida = cfg.VidaBase,
+		Dano = cfg.DanoPisoton,
+		EsperaGolpe = 1.2,
+		Velocidad = cfg.Velocidad,
+		RadioAlerta = 0,
+		RadioCorrea = cfg.RadioCorrea,
+		Reaparece = cfg.Reaparece,
+		ProbMigaja = 1,
+		Radio = 4,
+	}
+	local e = Enemigos.nuevo("General", info, m, raiz, 7.5, cuartel)
+	e.reaparece = false
+	e.zona = enCuartel
+	e.multiplicador = multiplicadorGeneral
+	e.actualizarPropio = actualizarGeneral
+	e.alMorir = alMorirGeneral
+	reiniciar(e)
+end
+
+-- ===================== Juguetes que rondan =====================
+local function sinDano(_e: Enemigo, _a: Player?): number
+	return 0
+end
+
+local function infoJuguete(radio: number): Config.InfoEnemigo
+	return {
+		Vida = 1,
+		Dano = 0,
+		EsperaGolpe = 1,
+		Velocidad = 0,
+		RadioAlerta = 0,
+		RadioCorrea = 1000,
+		Reaparece = 0,
+		ProbMigaja = 0,
+		Radio = radio,
+	}
+end
+
+-- Atrapa a los jugadores que toque (en el suelo, cerca). `golpeados` evita repetir.
+local function atrapar(e: Enemigo, dano: number, segundos: number, golpeados: { [Player]: boolean }, texto: string)
+	for _, j in Grandes.jugadoresCerca(e.pos, e.radio + 2.5) do
+		local r = Enemigos.personajeVivo(j)
+		if r and not golpeados[j] and r.Position.Y - e.pos.Y < 6 then
+			golpeados[j] = true
+			Jugadores.danar(j, dano, e.pos)
+			if Jugadores.atascar(j, segundos) then
+				Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 4, 0), texto)
+			end
+		end
+	end
+end
+
+local rutasCarrito = {
+	Vector3.new(-220, 1, -190),
+	Vector3.new(-140, 1, 0),
+	Vector3.new(-60, 1, 160),
+	Vector3.new(100, 1, 190),
+	Vector3.new(20, 1, 330),
+	Vector3.new(-180, 1, 360),
+	Vector3.new(140, 1, 90),
+	Vector3.new(120, 1, -150),
+	Vector3.new(-230, 1, 110),
+}
+
+local function modeloCarrito(color: Color3): (Model, BasePart)
+	return Enemigos.armarModelo("CarritoCuerda", Vector3.new(6, 3, 9), function(m)
+		local p = Enemigos.pieza
+		local piezas: { Enemigos.Pieza } = {
+			{ p = p(m, "Chasis", Vector3.new(6, 2.2, 9), color, nil), off = CFrame.new(0, 0.4, 0) },
+			{ p = p(m, "Cabina", Vector3.new(4.6, 2, 4), Color3.fromRGB(170, 220, 255), nil), off = CFrame.new(0, 2.4, 0.8) },
+			{ p = p(m, "LlaveCarrito", Vector3.new(3, 2, 0.4), Color3.fromRGB(230, 190, 60), nil), off = CFrame.new(0, 2.2, 4.8) },
+		}
+		for _, x in { -3, 3 } do
+			for _, z in { -3, 3 } do
+				table.insert(piezas, { p = p(m, "Rueda", Vector3.new(1, 2.6, 2.6), Color3.fromRGB(30, 30, 30), Enum.PartType.Cylinder), off = CFrame.new(x, -0.6, z) })
+			end
+		end
+		for _, x in { -1.8, 1.8 } do
+			table.insert(piezas, { p = p(m, "Faro", Vector3.new(1, 0.8, 0.3), Color3.fromRGB(255, 250, 200), nil), off = CFrame.new(x, 0.6, -4.6) })
+		end
+		return piezas
+	end)
+end
+
+local function crearCarrito(color: Color3, inicio: Vector3)
+	local m, raiz = modeloCarrito(color)
+	local e = Enemigos.nuevo("Carrito", infoJuguete(Config.Juguetes.Carrito.Radio), m, raiz, 2, inicio)
+	e.reaparece = false
+	e.multiplicador = sinDano
+	local c = Config.Juguetes.Carrito
+	local destino = inicio
+	local atascadoDesde = 0
+	local ultimaPos = inicio
+	e.estado = "pausa"
+	e.estadoHasta = os.clock() + math.random() * c.Pausa
+	e.actualizarPropio = function(yo: Enemigo, dt: number, ahora: number)
+		if yo.estado == "pausa" then
+			Enemigos.colocar(yo, nil)
+			if ahora >= yo.estadoHasta then
+				-- elige otra punta de la sala y avisa antes de arrancar
+				local nuevo = rutasCarrito[math.random(1, #rutasCarrito)]
+				if (nuevo - yo.pos).Magnitude > 60 then
+					destino = nuevo
+					local plano = Vector3.new(destino.X - yo.pos.X, 0, destino.Z - yo.pos.Z)
+					yo.mira = plano.Unit
+					cambiar(yo, "arranca", 0.9, "❗")
+				end
+			end
+		elseif yo.estado == "arranca" then
+			Enemigos.colocar(yo, CFrame.new((math.random() - 0.5) * 0.5, 0, 0))
+			if ahora >= yo.estadoHasta then
+				table.clear(yo.golpeados)
+				atascadoDesde = ahora
+				ultimaPos = yo.pos
+				cambiar(yo, "corre", 30, nil)
+			end
+		elseif yo.estado == "corre" then
+			Enemigos.mover(yo, destino, c.Velocidad, dt)
+			atrapar(yo, c.Dano, c.Atasca, yo.golpeados, "🔩 ¡Atascado!")
+			-- se queda frenado contra un mueble: da la vuelta
+			if (yo.pos - ultimaPos).Magnitude > 2 then
+				ultimaPos = yo.pos
+				atascadoDesde = ahora
+			end
+			local llego = Vector3.new(destino.X - yo.pos.X, 0, destino.Z - yo.pos.Z).Magnitude < 4
+			if llego or ahora - atascadoDesde > 0.8 or ahora >= yo.estadoHasta then
+				cambiar(yo, "pausa", c.Pausa, nil)
+			end
+		else
+			cambiar(yo, "pausa", c.Pausa, nil)
+		end
+	end
+end
+
+local function crearTrompo(inicio: Vector3)
+	local m, raiz = Enemigos.armarModelo("Trompo", Vector3.new(7, 7, 7), function(m)
+		local p = Enemigos.pieza
+		local cuerpo = p(m, "Cuerpo", Vector3.new(8, 8, 8), Color3.fromRGB(240, 120, 40), Enum.PartType.Ball)
+		local franja = p(m, "Franja", Vector3.new(1.2, 8.6, 8.6), Color3.fromRGB(60, 120, 220), Enum.PartType.Cylinder)
+		local franja2 = p(m, "Franja", Vector3.new(8.6, 1.2, 8.6), Color3.fromRGB(250, 220, 70), nil)
+		local punta = p(m, "Punta", Vector3.new(1.4, 3, 1.4), Color3.fromRGB(80, 80, 90), nil)
+		local mango = p(m, "Mango", Vector3.new(1.2, 3, 1.2), Color3.fromRGB(200, 40, 40), nil)
+		return {
+			{ p = cuerpo, off = CFrame.new() },
+			{ p = franja, off = CFrame.Angles(0, 0, math.rad(90)) },
+			{ p = franja2, off = CFrame.new(0, 0, 0) },
+			{ p = punta, off = CFrame.new(0, -4.5, 0) },
+			{ p = mango, off = CFrame.new(0, 5, 0) },
+		}
+	end)
+	local c = Config.Juguetes.Trompo
+	local e = Enemigos.nuevo("Trompo", infoJuguete(c.Radio), m, raiz, 5.5, inicio)
+	e.reaparece = false
+	e.multiplicador = sinDano
+	local giro = 0
+	local rumbo = math.random() * math.pi * 2
+	local golpeados: { [Player]: number } = {}
+	e.actualizarPropio = function(yo: Enemigo, dt: number, ahora: number)
+		-- vaga en curvas por la alfombra y vuelve si se aleja de su casa
+		rumbo += (math.noise(ahora * 0.3, inicio.X) * 2.5) * dt
+		local haciaCasa = Vector3.new(inicio.X - yo.pos.X, 0, inicio.Z - yo.pos.Z)
+		if haciaCasa.Magnitude > 90 then
+			rumbo = math.atan2(haciaCasa.Z, haciaCasa.X)
+		end
+		local antes = yo.pos
+		Enemigos.mover(yo, yo.pos + Vector3.new(math.cos(rumbo), 0, math.sin(rumbo)) * 10, c.Velocidad, dt)
+		if (yo.pos - antes).Magnitude < c.Velocidad * dt * 0.3 then
+			rumbo += math.pi * 0.7 -- chocó: rebota
+		end
+		giro += dt * 20
+		yo.mira = Vector3.new(math.cos(giro), 0, math.sin(giro))
+		Enemigos.colocar(yo, CFrame.Angles(math.sin(ahora * 3) * 0.12, 0, math.cos(ahora * 2.3) * 0.12))
+		local tocados: { [Player]: boolean } = {}
+		for j, cuando in golpeados do
+			if ahora - cuando < 2.5 then
+				tocados[j] = true
+			end
+		end
+		local antesDe = {}
+		for j in tocados do
+			antesDe[j] = true
+		end
+		atrapar(yo, c.Dano, c.Atasca, tocados, "💫 ¡Mareado!")
+		for j in tocados do
+			if not antesDe[j] then
+				golpeados[j] = ahora
+			end
+		end
+	end
+end
+
+function Juguetes.iniciar(mapa: Mapa.Datos)
+	cuartel = mapa.cuartelGeneral
+	crearGeneral()
+	crearCarrito(Color3.fromRGB(60, 160, 230), Vector3.new(-140, 1, 0))
+	crearCarrito(Color3.fromRGB(240, 200, 50), Vector3.new(100, 1, 190))
+	crearTrompo(Vector3.new(0, 1, 100))
+end
+
+return Juguetes
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Construye la Sala gigante en versión gris (bloques de colores, sin modelos detallados).
 -- Escala: el jugador mide ~5 studs; el sofá ~170; la estantería ~290.
 -- Ejes: el sofá está contra la pared del fondo (z = -400) y la estantería contra la pared derecha (x = +400).
@@ -1548,14 +4388,29 @@ local Mapa = {}
 
 export type PuntoMaterial = { material: string, posicion: Vector3 }
 
+export type PuntoEnemigo = { tipo: string, posicion: Vector3 }
+
+-- Interior del castillo del Rey Ácaro (sin contar los muros).
+export type Arena = {
+	minimo: Vector3,
+	maximo: Vector3,
+	centro: Vector3,
+}
+
 export type Datos = {
 	carpeta: Folder,
 	aparicion: CFrame,
 	materiales: { PuntoMaterial },
-	hormigas: { Vector3 },
+	enemigos: { PuntoEnemigo },
+	arena: Arena,
 	salidaSofa: BasePart,
 	cima: BasePart,
 	clipInicial: BasePart,
+	hormiguero: Vector3, -- donde vive la Capitana Hormiga
+	ventana: Vector3, -- por donde entra el Saltamontes Tronador
+	llegadaSaltamontes: Vector3,
+	cuartelGeneral: Vector3, -- donde marcha el General Cuerda
+	rita: Vector3, -- la ranita de los encargos (dentro del campamento)
 }
 
 local carpeta: Folder
@@ -1816,6 +4671,65 @@ local function decoracion()
 	luz(foco, Color3.fromRGB(255, 235, 200), 60, 1)
 end
 
+-- Hormiguero junto a la maceta: un montículo de tierra con la entrada al nido.
+-- Devuelve el punto del suelo donde espera la Capitana Hormiga.
+local function hormiguero(): Vector3
+	local tierra = Color3.fromRGB(120, 85, 55)
+	local monticulo = bloque("Hormiguero", Vector3.new(44, 44, 44), CFrame.new(-340, -10, -250), tierra, Enum.Material.Ground)
+	monticulo.Shape = Enum.PartType.Ball
+	local cima = bloque("Hormiguero", Vector3.new(22, 22, 22), CFrame.new(-342, 8, -252), Color3.fromRGB(105, 75, 50), Enum.Material.Ground)
+	cima.Shape = Enum.PartType.Ball
+	local boca = bloque("BocaHormiguero", Vector3.new(1, 9, 9), CFrame.new(-320, 4, -246) * CFrame.Angles(0, math.rad(-20), 0), Color3.fromRGB(25, 18, 12))
+	boca.CanCollide = false
+	-- granitos de tierra alrededor
+	local azar = Random.new(5)
+	for _ = 1, 14 do
+		local a = azar:NextNumber(0, math.pi * 2)
+		local d = azar:NextNumber(24, 36)
+		local r = azar:NextNumber(2, 4)
+		local g = bloque("Tierra", Vector3.new(r, r, r), CFrame.new(-340 + math.cos(a) * d, r / 2 - 0.5, -250 + math.sin(a) * d), tierra, Enum.Material.Ground)
+		g.Shape = Enum.PartType.Ball
+		g.CanCollide = false
+	end
+	local cartel = caja("CartelHormiguero", Vector3.new(-300, 0, -276), Vector3.new(-299, 14, -260), MADERA_OSCURA)
+	letrero(cartel, "🐜 Hormiguero de la CAPITANA", Enum.NormalId.Right)
+	return Vector3.new(-290, 1, -230)
+end
+
+-- Rincón de juguetes junto al cubo: el cuartel del General Cuerda.
+local function cuartel(): Vector3
+	local centro = Vector3.new(250, 1, 300)
+	local colores = { Color3.fromRGB(230, 80, 80), Color3.fromRGB(250, 210, 70), Color3.fromRGB(90, 190, 110), Color3.fromRGB(150, 100, 210) }
+	local letras = { "B", "C", "D", "E" }
+	for i, p in { { 300, 340 }, { 190, 350 }, { 315, 255 }, { 200, 300 } } do
+		local bloqueJ = caja("BloqueJuguete", Vector3.new(p[1] - 6, 0, p[2] - 6), Vector3.new(p[1] + 6, 12, p[2] + 6), colores[i])
+		letrero(bloqueJ, letras[i], Enum.NormalId.Front)
+	end
+	-- tambor de juguete y bandera
+	local tambor = bloque("Tambor", Vector3.new(10, 14, 14), CFrame.new(280, 5, 370) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(220, 60, 60))
+	tambor.Shape = Enum.PartType.Cylinder
+	caja("Asta", Vector3.new(229, 0, 369), Vector3.new(231, 40, 371), MADERA_OSCURA)
+	local bandera = caja("Bandera", Vector3.new(231, 28, 369.5), Vector3.new(251, 40, 370.5), Color3.fromRGB(60, 90, 200))
+	letrero(bandera, "🪖 Cuartel del General", Enum.NormalId.Front)
+	return centro
+end
+
+-- Ventana en la pared del frente: por ahí entra el Saltamontes Tronador.
+local function ventana(): Vector3
+	local marco = Color3.fromRGB(245, 245, 240)
+	local x0, x1, y0, y1 = -230, -70, 160, 300
+	caja("MarcoVentana", Vector3.new(x0 - 6, y0 - 6, 396), Vector3.new(x1 + 6, y0, 400), marco)
+	caja("MarcoVentana", Vector3.new(x0 - 6, y1, 396), Vector3.new(x1 + 6, y1 + 6, 400), marco)
+	caja("MarcoVentana", Vector3.new(x0 - 6, y0, 396), Vector3.new(x0, y1, 400), marco)
+	caja("MarcoVentana", Vector3.new(x1, y0, 396), Vector3.new(x1 + 6, y1, 400), marco)
+	caja("MarcoVentana", Vector3.new(-153, y0, 397), Vector3.new(-147, y1, 400), marco)
+	local vidrio = caja("Vidrio", Vector3.new(x0, y0, 398), Vector3.new(x1, y1, 399), Color3.fromRGB(170, 215, 255), Enum.Material.Glass)
+	vidrio.Transparency = 0.6
+	-- alféizar ancho: ahí se asoma el saltamontes antes de entrar
+	caja("Alfeizar", Vector3.new(x0 - 10, y0 - 10, 380), Vector3.new(x1 + 10, y0 - 6, 400), marco)
+	return Vector3.new(-150, y0 - 6, 388)
+end
+
 -- Dónde aparecen materiales. Unos cuantos dentro del campamento para la primera misión.
 local function puntos_de_materiales(): { PuntoMaterial }
 	local puntos: { PuntoMaterial } = {}
@@ -1842,6 +4756,8 @@ local function puntos_de_materiales(): { PuntoMaterial }
 				and not (x > -360 and x < -300 and z > -370 and z < -290) -- maceta
 				and not (x > 195 and x < 245 and z > 215 and z < 265) -- cubo
 				and not (x > -335 and x < -225 and z > 145 and z < 265) -- calcetín
+				and not (x > 160 and z < -105) -- castillo del Rey Ácaro
+				and not (x > -370 and x < -310 and z > -280 and z < -220) -- hormiguero
 			if libre then
 				local y = if math.abs(x) < 170 and z > -110 and z < 130 then 2.5 else 1.5
 				agregar(material, x, y, z)
@@ -1864,17 +4780,86 @@ local function puntos_de_materiales(): { PuntoMaterial }
 	return puntos
 end
 
-local function puntos_de_hormigas(): { Vector3 }
+local function puntos_de_enemigos(): { PuntoEnemigo }
+	local puntos: { PuntoEnemigo } = {}
+	local function agregar(tipo: string, x: number, z: number)
+		table.insert(puntos, { tipo = tipo, posicion = Vector3.new(x, 1, z) })
+	end
+	-- hormigas en parejas
+	for _, p in { { -200, -150 }, { 220, -40 }, { -250, 40 }, { 230, 80 }, { -100, 200 }, { 120, 250 }, { -300, 300 }, { 330, 170 }, { 0, 330 } } do
+		agregar("Hormiga", p[1], p[2])
+		agregar("Hormiga", p[1] + 10, p[2] + 6)
+	end
+	-- ácaros saltarines: uno cerca del castillo para practicar antes del jefe
+	for _, p in { { -220, -60 }, { 80, 180 }, { -150, 320 }, { 270, -70 }, { -320, 120 } } do
+		agregar("Acaro", p[1], p[2])
+	end
+	-- pececillos de plata
+	for _, p in { { 150, 150 }, { -150, -70 }, { 280, 200 } } do
+		agregar("Pececillo", p[1], p[2])
+	end
+	-- pulgas en grupos de 4
+	for _, p in { { -280, 100 }, { 60, 300 }, { -60, 260 } } do
+		for i = 0, 3 do
+			agregar("Pulga", p[1] + (i % 2) * 8, p[2] + math.floor(i / 2) * 8)
+		end
+	end
+	-- arañas de rincón
+	for _, p in { { -370, -30 }, { 370, 300 }, { -340, 380 }, { 160, 370 } } do
+		agregar("Arana", p[1], p[2])
+	end
+	-- escarabajos de alfombra
+	for _, p in { { -60, 100 }, { 110, -90 }, { -200, 230 } } do
+		agregar("Escarabajo", p[1], p[2])
+	end
+	return puntos
+end
+
+-- Castillo de pelusa del Rey Ácaro, junto a la estantería. Muros altos (no se saltan)
+-- y una sola entrada al norte. El jefe se marea cuando su bola choca contra un muro.
+local function castillo(): Arena
+	local x0, x1, z0, z1 = 170, 330, -250, -120
+	local grosor, alto = 8, 24
+	local puerta0, puerta1 = 235, 265
+	local gris = Color3.fromRGB(175, 172, 180)
+	caja("MuroCastillo", Vector3.new(x0, 0, z0), Vector3.new(x1, alto, z0 + grosor), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x0, 0, z0), Vector3.new(x0 + grosor, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x1 - grosor, 0, z0), Vector3.new(x1, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x0, 0, z1 - grosor), Vector3.new(puerta0, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(puerta1, 0, z1 - grosor), Vector3.new(x1, alto, z1), gris, Enum.Material.Fabric)
+	-- bolas de pelusa encima de los muros y torres en las esquinas
+	local azar = Random.new(11)
+	local function bolaPelusa(pos: Vector3, d: number)
+		local b = bloque("PelusaCastillo", Vector3.new(d, d, d), CFrame.new(pos), Color3.fromRGB(195, 192, 200), Enum.Material.Fabric)
+		b.Shape = Enum.PartType.Ball
+	end
+	for x = x0 + 6, x1 - 6, 14 do
+		bolaPelusa(Vector3.new(x, alto + 2, z0 + 4), azar:NextNumber(9, 13))
+		if x < puerta0 - 6 or x > puerta1 + 6 then
+			bolaPelusa(Vector3.new(x, alto + 2, z1 - 4), azar:NextNumber(9, 13))
+		end
+	end
+	for z = z0 + 6, z1 - 6, 14 do
+		bolaPelusa(Vector3.new(x0 + 4, alto + 2, z), azar:NextNumber(9, 13))
+		bolaPelusa(Vector3.new(x1 - 4, alto + 2, z), azar:NextNumber(9, 13))
+	end
+	for _, esquina in { { x0, z0 }, { x1, z0 }, { x0, z1 }, { x1, z1 } } do
+		for i = 0, 2 do
+			bolaPelusa(Vector3.new(esquina[1], alto + 6 + i * 9, esquina[2]), 16 - i * 3)
+		end
+	end
+	-- arco de la entrada con letrero
+	local arco = caja("ArcoCastillo", Vector3.new(puerta0 - 4, alto, z1 - grosor), Vector3.new(puerta1 + 4, alto + 10, z1), gris, Enum.Material.Fabric)
+	letrero(arco, "👑 Castillo del Rey Ácaro", Enum.NormalId.Front)
+	-- suelo polvoriento
+	caja("SueloCastillo", Vector3.new(x0 + grosor, 0, z0 + grosor), Vector3.new(x1 - grosor, 0.4, z1 - grosor), Color3.fromRGB(160, 150, 140), Enum.Material.Sand)
+	local marca = caja("CastilloRey", Vector3.new(puerta0, 0, z1 + 2), Vector3.new(puerta1, 0.2, z1 + 6), gris)
+	marca.CanCollide = false
+	marca.Transparency = 1
 	return {
-		Vector3.new(-200, 1, -150),
-		Vector3.new(200, 1, -170),
-		Vector3.new(-250, 1, 40),
-		Vector3.new(230, 1, 80),
-		Vector3.new(-100, 1, 200),
-		Vector3.new(120, 1, 250),
-		Vector3.new(-300, 1, 300),
-		Vector3.new(300, 1, 330),
-		Vector3.new(0, 1, 330),
+		minimo = Vector3.new(x0 + grosor, 0, z0 + grosor),
+		maximo = Vector3.new(x1 - grosor, 40, z1 - grosor),
+		centro = Vector3.new((x0 + x1) / 2, 0.4, (z0 + z1) / 2),
 	}
 end
 
@@ -1888,7 +4873,11 @@ function Mapa.construir(): Datos
 	local aparicion, salida = sofa()
 	alfombra_y_mesa()
 	local cima = estanteria()
+	local arena = castillo()
 	decoracion()
+	local nido = hormiguero()
+	local puntoVentana = ventana()
+	local puntoCuartel = cuartel()
 
 	local clip = bloque("ClipInicial", Vector3.new(0.5, 1.2, 3), CFrame.new(0, 1.5, -312) * CFrame.Angles(0, math.rad(30), math.rad(70)), Color3.fromRGB(200, 210, 225), Enum.Material.Metal)
 	clip.CanCollide = false
@@ -1901,15 +4890,21 @@ function Mapa.construir(): Datos
 		carpeta = f,
 		aparicion = aparicion,
 		materiales = puntos_de_materiales(),
-		hormigas = puntos_de_hormigas(),
+		enemigos = puntos_de_enemigos(),
+		arena = arena,
 		salidaSofa = salida,
 		cima = cima,
 		clipInicial = clip,
+		hormiguero = nido,
+		ventana = puntoVentana,
+		llegadaSaltamontes = Vector3.new(-150, 1, 260),
+		cuartelGeneral = puntoCuartel,
+		rita = Vector3.new(80, 0.3, -268),
 	}
 end
 
 return Mapa
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Recoger</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Recoger</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Materiales y migajas que se recogen solos al pasar cerca (el servidor mide la distancia).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1999,9 +4994,10 @@ local function agregar(tipo: string, pos: Vector3, duenio: Player?, alTomar: ((P
 	return o
 end
 
--- Suelta una migaja. Si tiene dueño, sólo él puede comerla (la del tutorial).
-function Recoger.soltarMigaja(pos: Vector3, duenio: Player?, nombre: string?)
-	local o = agregar("Migaja", pos + Vector3.new(0, 1, 0), duenio, nil, nombre)
+-- Suelta algo en el suelo (una migaja o un material). Si tiene dueño, sólo él puede tomarlo
+-- (la migaja del tutorial) y no desaparece; si no, desaparece al minuto.
+function Recoger.soltar(tipo: string, pos: Vector3, duenio: Player?, nombre: string?)
+	local o = agregar(tipo, pos + Vector3.new(0, 1, 0), duenio, nil, nombre)
 	if not duenio then
 		task.delay(60, function()
 			local i = table.find(activos, o)
@@ -2011,6 +5007,10 @@ function Recoger.soltarMigaja(pos: Vector3, duenio: Player?, nombre: string?)
 			end
 		end)
 	end
+end
+
+function Recoger.soltarMigaja(pos: Vector3, duenio: Player?, nombre: string?)
+	Recoger.soltar("Migaja", pos, duenio, nombre)
 end
 
 local function tomar(o: Objeto, jugador: Player)
@@ -2073,7 +5073,263 @@ function Recoger.iniciar(mapa: Mapa.Datos)
 end
 
 return Recoger
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000013"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000010"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000F"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Subjefes</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Subjefe de la Sala: Capitana Hormiga, en el hormiguero bajo la maceta.
+--   - Mordida fuerte de cerca.
+--   - Embestida en línea recta (❗ antes). Al terminar queda 💫 aturdida: ¡pégale ahí!
+--   - Escupe ácido (❗): deja charcos que queman. Sal de ellos.
+--   - Llama a sus hormigas soldado (siempre lleva escolta).
+-- Coraza dura: de pie recibe la mitad del daño. No se aleja de su hormiguero.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
+local Jugadores = require(script.Parent.Jugadores)
+local Enemigos = require(script.Parent.Enemigos)
+local Grandes = require(script.Parent.Grandes)
+local Mapa = require(script.Parent.Mapa)
+
+type Enemigo = Enemigos.Enemigo
+
+local Subjefes = {}
+
+local cfg = Config.Capitana
+local NOMBRE = "🐜 Capitana Hormiga"
+local ESCALA = 2.4
+local nido: Vector3
+local escolta: { Enemigo } = {}
+local participantes: { [Player]: boolean } = {}
+local peleando = false
+local solaDesde = 0
+
+local function enTerritorio(p: Vector3): boolean
+	return Vector3.new(p.X - nido.X, 0, p.Z - nido.Z).Magnitude < cfg.RadioCorrea + 10
+end
+
+local function cambiar(e: Enemigo, estado: string, duracion: number, cartel: string?)
+	e.estado = estado
+	e.estadoHasta = os.clock() + duracion
+	Enemigos.cartel(e, cartel)
+end
+
+local function escoltaViva(): number
+	local n = 0
+	for i = #escolta, 1, -1 do
+		if escolta[i].vivo then
+			n += 1
+		else
+			table.remove(escolta, i)
+		end
+	end
+	return n
+end
+
+local function llamarSoldados(e: Enemigo, cuantos: number)
+	for _ = 1, math.min(cuantos, cfg.EscoltaMax - escoltaViva()) do
+		local a = math.random() * math.pi * 2
+		local punto = e.pos + Vector3.new(math.cos(a) * 10, 0.5, math.sin(a) * 10)
+		local s = Enemigos.crear("HormigaSoldado", punto, { reaparece = false, zona = enTerritorio })
+		if s then
+			table.insert(escolta, s)
+		end
+	end
+end
+
+local function luchadores(): { Player }
+	local salida = {}
+	for _, j in Grandes.jugadoresCerca(nido, cfg.RadioCorrea + 15) do
+		table.insert(salida, j)
+	end
+	return salida
+end
+
+local function reiniciar(e: Enemigo)
+	peleando = false
+	table.clear(participantes)
+	e.vidaMax = cfg.VidaBase
+	e.vida = e.vidaMax
+	e.atacantes = {}
+	cambiar(e, "espera", 0, nil)
+	Grandes.publicar(e, NOMBRE, false)
+end
+
+local function moverEnTerritorio(e: Enemigo, destino: Vector3?, velocidad: number, dt: number)
+	Enemigos.mover(e, destino, velocidad, dt)
+	local plano = Vector3.new(e.pos.X - nido.X, 0, e.pos.Z - nido.Z)
+	if plano.Magnitude > cfg.RadioCorrea then
+		local borde = nido + plano.Unit * cfg.RadioCorrea
+		e.pos = Vector3.new(borde.X, e.pos.Y, borde.Z)
+		Enemigos.colocar(e, nil)
+	end
+end
+
+local function actualizar(e: Enemigo, dt: number, ahora: number)
+	local cerca = luchadores()
+
+	if not peleando then
+		-- vigila su hormiguero
+		moverEnTerritorio(e, if (e.pos - nido).Magnitude > 4 then nido else nil, 6, dt)
+		if #cerca > 0 then
+			peleando = true
+			Grandes.sumarParticipantes(e, participantes, cerca, cfg.VidaPorJugadorExtra)
+			llamarSoldados(e, cfg.Escolta)
+			for _, j in cerca do
+				Jugadores.aviso(j, "🐜 ¡La Capitana Hormiga defiende su hormiguero!", "mal")
+			end
+			cambiar(e, "persigue", 1.5, nil)
+		end
+		Grandes.publicar(e, NOMBRE, peleando)
+		return
+	end
+
+	-- si todos se van, vuelve a casa y se cura
+	if #cerca == 0 then
+		if solaDesde == 0 then
+			solaDesde = ahora
+		elseif ahora - solaDesde > 10 then
+			solaDesde = 0
+			reiniciar(e)
+			return
+		end
+	else
+		solaDesde = 0
+		Grandes.sumarParticipantes(e, participantes, cerca, cfg.VidaPorJugadorExtra)
+	end
+	Grandes.publicar(e, NOMBRE, true)
+
+	local estado = e.estado
+	if estado == "persigue" then
+		local objetivo, r = Grandes.masCercano(e.pos, cfg.RadioCorrea + 15)
+		if objetivo and r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > e.radio + 2 then
+				moverEnTerritorio(e, r.Position, cfg.Velocidad, dt)
+			else
+				if plano.Magnitude > 0.1 then
+					e.mira = plano.Unit
+				end
+				Enemigos.colocar(e, nil)
+				if ahora - e.ultimoGolpe > 1.5 then
+					e.ultimoGolpe = ahora
+					Jugadores.danar(objetivo, cfg.DanoMordida, e.pos)
+				end
+			end
+		end
+		if ahora >= e.estadoHasta then
+			local azar = math.random()
+			if azar < 0.25 and ahora >= e.siguienteAtaque and escoltaViva() < cfg.EscoltaMax - 1 then
+				e.siguienteAtaque = ahora + 20 -- llama refuerzos como mucho cada 20 s
+				cambiar(e, "llama", 1.0, "📣")
+			elseif azar < 0.5 then
+				cambiar(e, "apuntaAcido", 0.9, "❗")
+			else
+				cambiar(e, "apunta", cfg.Apuntar, "❗")
+			end
+		end
+	elseif estado == "apunta" then
+		local _, r = Grandes.masCercano(e.pos, cfg.RadioCorrea + 15)
+		if r then
+			local plano = Vector3.new(r.Position.X - e.pos.X, 0, r.Position.Z - e.pos.Z)
+			if plano.Magnitude > 0.1 then
+				e.mira = plano.Unit
+			end
+		end
+		Enemigos.colocar(e, CFrame.new((math.random() - 0.5) * 0.6, 0, 0))
+		if ahora >= e.estadoHasta then
+			table.clear(e.golpeados)
+			cambiar(e, "carga", cfg.DuracionCarga, nil)
+		end
+	elseif estado == "carga" then
+		moverEnTerritorio(e, e.pos + e.mira * 20, cfg.VelocidadCarga, dt)
+		for _, j in Grandes.jugadoresCerca(e.pos, e.radio + 3) do
+			if not e.golpeados[j] then
+				e.golpeados[j] = true
+				Jugadores.danar(j, cfg.DanoCarga, e.pos - e.mira * 4)
+			end
+		end
+		if ahora >= e.estadoHasta then
+			cambiar(e, "aturdida", cfg.Aturdida, "💫")
+		end
+	elseif estado == "aturdida" then
+		Enemigos.colocar(e, CFrame.Angles(0, 0, math.sin(ahora * 7) * math.rad(15)))
+		if ahora >= e.estadoHasta then
+			cambiar(e, "persigue", 2.5, nil)
+		end
+	elseif estado == "apuntaAcido" then
+		Enemigos.colocar(e, CFrame.Angles(math.rad(-20), 0, 0))
+		if ahora >= e.estadoHasta then
+			-- tres escupitajos: al objetivo y a los lados
+			for _, j in Grandes.jugadoresCerca(e.pos, cfg.RadioCorrea + 15) do
+				local r = Enemigos.personajeVivo(j)
+				if r then
+					local suelo = r.Position - Vector3.new(0, 3, 0)
+					for _, desvio in { Vector3.zero, Vector3.new(9, 0, 0), Vector3.new(-6, 0, 8) } do
+						Enemigos.disparar(e.pos + Vector3.new(0, 5, 0), suelo + desvio, 40, Color3.fromRGB(150, 220, 60), 2, function(impacto)
+							Grandes.charco(impacto, cfg.RadioCharco, cfg.DanoAcido, cfg.Charco)
+						end)
+					end
+				end
+			end
+			cambiar(e, "persigue", 2.5, nil)
+		end
+	elseif estado == "llama" then
+		Enemigos.colocar(e, CFrame.Angles(math.rad(-25), 0, 0))
+		if ahora >= e.estadoHasta then
+			llamarSoldados(e, 2)
+			cambiar(e, "persigue", 2.0, nil)
+		end
+	end
+end
+
+local function multiplicador(e: Enemigo, _atacante: Player?): number
+	return if e.estado == "aturdida" then cfg.MultiplicadorAturdida else cfg.MultiplicadorNormal
+end
+
+local crear: () -> ()
+
+local function alMorir(e: Enemigo)
+	peleando = false
+	for _, s in escolta do
+		if s.vivo then
+			Enemigos.quitar(s)
+		end
+	end
+	table.clear(escolta)
+	Grandes.premiar(e, Grandes.jugadoresCerca(e.pos, 90), cfg.PremioBotones, "Mandibula", "a la Capitana Hormiga")
+	task.delay(cfg.Reaparece, crear)
+end
+
+crear = function()
+	local m, raiz = Enemigos.modeloHormiga("CapitanaHormiga", Color3.fromRGB(150, 30, 20), ESCALA)
+	local info: Config.InfoEnemigo = {
+		Vida = cfg.VidaBase,
+		Dano = cfg.DanoMordida,
+		EsperaGolpe = 1.5,
+		Velocidad = cfg.Velocidad,
+		RadioAlerta = 0,
+		RadioCorrea = cfg.RadioCorrea,
+		Reaparece = cfg.Reaparece,
+		ProbMigaja = 1,
+		Radio = 5,
+	}
+	local e = Enemigos.nuevo("Capitana", info, m, raiz, 1.5 * ESCALA, nido)
+	e.reaparece = false
+	e.zona = enTerritorio
+	e.multiplicador = multiplicador
+	e.actualizarPropio = actualizar
+	e.alMorir = alMorir
+	e.alDanar = function(jefe: Enemigo)
+		Grandes.publicar(jefe, NOMBRE, true)
+	end
+	reiniciar(e)
+end
+
+function Subjefes.iniciar(mapa: Mapa.Datos)
+	nido = mapa.hormiguero
+	crear()
+end
+
+return Subjefes
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000019"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000016"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000015"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Pantalla del jugador y controles (PC, celular y control).
 -- Controles con el Input Action System: cada acción tiene tecla, botón de control y botón táctil.
 local Players = game:GetService("Players")
@@ -2219,8 +5475,13 @@ lista.FillDirection = Enum.FillDirection.Horizontal
 lista.Padding = UDim.new(0, 6)
 lista.Parent = fila
 local textosMaterial: { [string]: TextLabel } = {}
+local cajasTrofeo: { [string]: Frame } = {} -- los trofeos sólo se ven cuando tienes alguno
 for _, m in Config.Materiales do
 	local caja = Instance.new("Frame")
+	if m.trofeo then
+		cajasTrofeo[m.id] = caja
+		caja.Visible = false
+	end
 	caja.Size = UDim2.fromOffset(56, 34)
 	caja.BackgroundColor3 = OSCURO
 	caja.BackgroundTransparency = 0.25
@@ -2228,6 +5489,28 @@ for _, m in Config.Materiales do
 	esquinas(caja, 8)
 	textosMaterial[m.id] = etiqueta(caja, m.icono .. "0", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3))
 end
+
+-- Encargo de Rita (debajo de los materiales)
+local encargo = etiqueta(panel, "", UDim2.fromOffset(250, 24), UDim2.fromOffset(0, 148))
+encargo.TextXAlignment = Enum.TextXAlignment.Left
+encargo.BackgroundColor3 = OSCURO
+encargo.BackgroundTransparency = 0.3
+encargo.Visible = false
+esquinas(encargo, 8)
+local function actualizarEncargo()
+	local texto = jugador:GetAttribute("Encargo")
+	local listo = jugador:GetAttribute("EncargoListo") == true
+	if type(texto) == "string" and texto ~= "" then
+		encargo.Visible = true
+		encargo.Text = if listo then " 🐸 ¡Listo! Vuelve con Rita" else " 🐸 " .. texto
+		encargo.TextColor3 = if listo then Color3.fromRGB(255, 230, 90) else Color3.new(1, 1, 1)
+	else
+		encargo.Visible = false
+	end
+end
+jugador:GetAttributeChangedSignal("Encargo"):Connect(actualizarEncargo)
+jugador:GetAttributeChangedSignal("EncargoListo"):Connect(actualizarEncargo)
+actualizarEncargo()
 
 -- Misión (arriba al centro)
 local mision = Instance.new("Frame")
@@ -2302,6 +5585,8 @@ local listaRecetas = Instance.new("UIListLayout")
 listaRecetas.Padding = UDim.new(0, 8)
 listaRecetas.Parent = recetasCaja
 
+local tieneObjeto: (string) -> boolean
+
 type Fila = { receta: Config.Receta, costo: TextLabel, boton: TextButton }
 local filas: { Fila } = {}
 
@@ -2342,10 +5627,7 @@ local function actualizarMenu()
 			table.insert(partes, (ICONO_MATERIAL[material] or material) .. tengo .. "/" .. n)
 		end
 		table.sort(partes)
-		local yaLaTiene = r.tipo == "arma" and jugador:FindFirstChild("Backpack") ~= nil and (
-			(jugador:FindFirstChild("Backpack") :: Instance):FindFirstChild(r.id) ~= nil
-			or (jugador.Character ~= nil and (jugador.Character :: Model):FindFirstChild(r.id) ~= nil)
-		)
+		local yaLaTiene = (r.tipo == "arma" or r.tipo == "equipo") and tieneObjeto(r.id)
 		if nivel < r.nivel then
 			f.costo.Text = "🔒 Nivel " .. r.nivel .. " · " .. r.descripcion
 			f.boton.Text = "🔒"
@@ -2360,6 +5642,10 @@ local function actualizarMenu()
 			f.boton.BackgroundColor3 = if alcanza then Color3.fromRGB(70, 150, 80) else Color3.fromRGB(120, 100, 80)
 		end
 	end
+end
+
+function tieneObjeto(id: string): boolean
+	return table.find(string.split(textoAtributo("Objetos"), ","), id) ~= nil
 end
 
 local function abrirMenu(abrir: boolean)
@@ -2377,14 +5663,16 @@ local botonFabricar = boton(gui, "🔨 Fabricar", UDim2.fromOffset(150, 56), UDi
 
 -- ===================== Botones táctiles =====================
 local tactil = Instance.new("Frame")
-tactil.Size = UDim2.fromOffset(230, 230)
+tactil.Size = UDim2.fromOffset(240, 260)
 tactil.AnchorPoint = Vector2.new(1, 1)
 tactil.Position = UDim2.new(1, -16, 1, -130) -- encima del botón de salto de Roblox
 tactil.BackgroundTransparency = 1
 tactil.Parent = gui
 local botonAtacar = boton(tactil, "⚔️", UDim2.fromOffset(110, 110), UDim2.new(1, -110, 1, -110), Color3.fromRGB(200, 70, 60))
 local botonCorrer = boton(tactil, "🏃", UDim2.fromOffset(76, 76), UDim2.new(1, -200, 1, -86), Color3.fromRGB(70, 130, 200))
-local botonNido = boton(tactil, "🪺", UDim2.fromOffset(66, 66), UDim2.new(1, -96, 1, -190), Color3.fromRGB(150, 120, 90))
+local botonBloquear = boton(tactil, "🛡️", UDim2.fromOffset(76, 76), UDim2.new(1, -200, 1, -172), Color3.fromRGB(120, 120, 140))
+local botonEsquivar = boton(tactil, "🌀", UDim2.fromOffset(70, 70), UDim2.new(1, -104, 1, -186), Color3.fromRGB(120, 80, 170))
+local botonNido = boton(tactil, "🪺", UDim2.fromOffset(56, 56), UDim2.new(1, -60, 1, -256), Color3.fromRGB(150, 120, 90))
 
 local function mostrarTactil()
 	tactil.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -2431,6 +5719,17 @@ local mochila = accion("Fabricar", {
 	{ tecla = Enum.KeyCode.ButtonY },
 	{ ui = botonFabricar },
 })
+local bloquear = accion("Bloquear", {
+	{ tecla = Enum.KeyCode.MouseRightButton },
+	{ tecla = Enum.KeyCode.F },
+	{ tecla = Enum.KeyCode.ButtonL2 },
+	{ ui = botonBloquear },
+})
+local esquivar = accion("Esquivar", {
+	{ tecla = Enum.KeyCode.Q },
+	{ tecla = Enum.KeyCode.ButtonB },
+	{ ui = botonEsquivar },
+})
 local nido = accion("Nido", {
 	{ tecla = Enum.KeyCode.B },
 	{ tecla = Enum.KeyCode.DPadUp },
@@ -2461,6 +5760,81 @@ mochila.Pressed:Connect(function()
 		abrirMenu(not menu.Visible)
 	end
 end)
+-- Bloquear: mientras lo mantienes, caminas lento y paras el daño de frente
+local escudoVisible: BillboardGui? = nil
+local function ponerBloqueo(activo: boolean)
+	Remotos.Bloquear:FireServer(activo)
+	botonBloquear.BackgroundColor3 = if activo then Color3.fromRGB(200, 200, 230) else Color3.fromRGB(120, 120, 140)
+	local viejo = escudoVisible
+	if viejo then
+		viejo:Destroy()
+		escudoVisible = nil
+	end
+	local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart")
+	if activo and raiz then
+		local b = Instance.new("BillboardGui")
+		b.Size = UDim2.fromOffset(40, 40)
+		b.StudsOffset = Vector3.new(0, 3.5, 0)
+		b.Adornee = raiz
+		b.Parent = gui
+		etiqueta(b, "🛡️", UDim2.fromScale(1, 1), UDim2.new())
+		escudoVisible = b
+	end
+end
+bloquear.Pressed:Connect(function()
+	if not escribiendo() then
+		ponerBloqueo(true)
+	end
+end)
+bloquear.Released:Connect(function()
+	ponerBloqueo(false)
+end)
+
+-- Esquivar: el personaje es del jugador, así que el rodar se hace aquí;
+-- el servidor valida y da la invulnerabilidad breve.
+local ultimaEsquiva = 0
+esquivar.Pressed:Connect(function()
+	if escribiendo() or menu.Visible then
+		return
+	end
+	local personaje = jugador.Character
+	local h = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
+	if not (h and raiz and raiz:IsA("BasePart")) or h.Health <= 0 then
+		return
+	end
+	local ahora = os.clock()
+	if ahora - ultimaEsquiva < Config.Defensa.EsquivarEspera or numeroAtributo("Energia") < Config.Defensa.EsquivarEnergia then
+		return
+	end
+	ultimaEsquiva = ahora
+	local dir = h.MoveDirection
+	if dir.Magnitude < 0.1 then
+		dir = -raiz.CFrame.LookVector -- quieto: rueda hacia atrás
+	end
+	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+	Remotos.Esquivar:FireServer()
+	local ancla = Instance.new("Attachment")
+	ancla.Parent = raiz
+	local empuje = Instance.new("LinearVelocity")
+	empuje.Attachment0 = ancla
+	empuje.RelativeTo = Enum.ActuatorRelativeTo.World
+	empuje.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	empuje.PrimaryTangentAxis = Vector3.new(1, 0, 0)
+	empuje.SecondaryTangentAxis = Vector3.new(0, 0, 1)
+	empuje.PlaneVelocity = Vector2.new(dir.X, dir.Z) * Config.Defensa.EsquivarVelocidad
+	empuje.MaxForce = 1e6
+	empuje.Parent = raiz
+	botonEsquivar.BackgroundColor3 = Color3.fromRGB(70, 50, 100)
+	task.delay(Config.Defensa.EsquivarDuracion, function()
+		empuje:Destroy()
+		ancla:Destroy()
+	end)
+	task.delay(Config.Defensa.EsquivarEspera, function()
+		botonEsquivar.BackgroundColor3 = Color3.fromRGB(120, 80, 170)
+	end)
+end)
+
 nido.Pressed:Connect(function()
 	if not escribiendo() then
 		Remotos.Fabricar:FireServer("Nido")
@@ -2468,7 +5842,12 @@ nido.Pressed:Connect(function()
 end)
 
 -- Ayuda de teclas en PC
-local ayuda = etiqueta(gui, "Clic: atacar · Shift: correr · I: fabricar · B: nido · 1-4: objetos", UDim2.fromOffset(520, 22), UDim2.new(0.5, -260, 1, -30))
+local ayuda = etiqueta(
+	gui,
+	"Clic: atacar · Clic der./F: bloquear · Q: esquivar · Shift: correr · I: fabricar · B: nido · 1-4: objetos",
+	UDim2.fromOffset(700, 22),
+	UDim2.new(0.5, -350, 1, -30)
+)
 ayuda.TextTransparency = 0.2
 local function mostrarAyuda()
 	ayuda.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
@@ -2545,6 +5924,9 @@ end
 local function actualizarMateriales()
 	for id, t in textosMaterial do
 		t.Text = (ICONO_MATERIAL[id] or "") .. numeroAtributo(id)
+	end
+	for id, caja in cajasTrofeo do
+		caja.Visible = numeroAtributo(id) > 0
 	end
 	if menu.Visible then
 		actualizarMenu()
@@ -2628,8 +6010,8 @@ end)
 
 -- ===================== Efectos =====================
 -- Número de daño que sube y se desvanece
-Remotos.Golpe.OnClientEvent:Connect(function(pos: unknown, dano: unknown)
-	if typeof(pos) ~= "Vector3" or type(dano) ~= "number" then
+Remotos.Golpe.OnClientEvent:Connect(function(pos: unknown, texto: unknown)
+	if typeof(pos) ~= "Vector3" or type(texto) ~= "string" then
 		return
 	end
 	local ancla = Instance.new("Part")
@@ -2641,16 +6023,92 @@ Remotos.Golpe.OnClientEvent:Connect(function(pos: unknown, dano: unknown)
 	ancla.Position = pos
 	ancla.Parent = workspace
 	local b = Instance.new("BillboardGui")
-	b.Size = UDim2.fromOffset(60, 30)
+	b.Size = UDim2.fromOffset(120, 34)
 	b.AlwaysOnTop = true
 	b.Parent = ancla
-	local t = etiqueta(b, tostring(math.floor(dano)), UDim2.fromScale(1, 1), UDim2.new())
+	local t = etiqueta(b, texto, UDim2.fromScale(1, 1), UDim2.new())
 	t.TextColor3 = Color3.fromRGB(255, 230, 120)
 	TweenService:Create(b, TweenInfo.new(0.6), { StudsOffset = Vector3.new(0, 3, 0) }):Play()
 	TweenService:Create(t, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	task.delay(0.65, function()
 		ancla:Destroy()
 	end)
+end)
+
+-- ===================== Jefe: barra de vida y polvo =====================
+local barraJefe = Instance.new("Frame")
+barraJefe.AnchorPoint = Vector2.new(0.5, 0)
+barraJefe.Size = UDim2.fromOffset(420, 52)
+barraJefe.Position = UDim2.new(0.5, 0, 0, 64)
+barraJefe.BackgroundTransparency = 1
+barraJefe.Visible = false
+barraJefe.Parent = gui
+local nombreJefe = etiqueta(barraJefe, "", UDim2.new(1, 0, 0, 22), UDim2.new())
+local ponerVidaJefe = barra(barraJefe, UDim2.fromOffset(0, 26), Color3.fromRGB(200, 60, 160), "👑")
+
+local polvo = Instance.new("Frame")
+polvo.Size = UDim2.fromScale(1, 1)
+polvo.BackgroundColor3 = Color3.fromRGB(165, 155, 145)
+polvo.BackgroundTransparency = 0.15
+polvo.Visible = false
+polvo.ZIndex = 0
+polvo.Parent = gui
+
+-- aviso de telaraña: vas más lento un momento
+local enredado = etiqueta(gui, "🕸️ ¡Enredado! Vas más lento", UDim2.fromOffset(320, 30), UDim2.new(0.5, -160, 1, -170))
+enredado.TextColor3 = Color3.fromRGB(230, 230, 240)
+enredado.Visible = false
+
+-- cada momento: muestra la barra del jefe si peleas cerca (y baja los avisos) y el polvo si estás dentro
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart")
+		local pos = if raiz and raiz:IsA("BasePart") then raiz.Position else nil
+
+		-- el jefe, subjefe o jefe errante peleando más cerca (publican Nombre, Vida y VidaMax)
+		local enemigos = workspace:FindFirstChild("Enemigos")
+		local mostrar = false
+		if enemigos and pos then
+			local mejor: Model? = nil
+			local mejorDist = 220
+			for _, m in enemigos:GetChildren() do
+				if m:IsA("Model") and m:GetAttribute("Peleando") == true and m.PrimaryPart then
+					local d = (m.PrimaryPart.Position - pos).Magnitude
+					if d < mejorDist then
+						mejor, mejorDist = m, d
+					end
+				end
+			end
+			if mejor then
+				local vida = mejor:GetAttribute("Vida")
+				local maximo = mejor:GetAttribute("VidaMax")
+				local nombre = mejor:GetAttribute("Nombre")
+				if type(vida) == "number" and type(maximo) == "number" and maximo > 0 then
+					mostrar = true
+					ponerVidaJefe(vida, maximo, nil)
+					nombreJefe.Text = if type(nombre) == "string" then nombre else ""
+				end
+			end
+		end
+		barraJefe.Visible = mostrar
+		avisos.Position = UDim2.new(0.5, 0, 0, if mostrar then 122 else 70)
+
+		local dentro = false
+		local efectos = workspace:FindFirstChild("EfectosJefe")
+		if efectos and pos then
+			for _, nube in efectos:GetChildren() do
+				if nube:IsA("BasePart") and (nube.Position - pos).Magnitude < nube.Size.X / 2 then
+					dentro = true
+					break
+				end
+			end
+		end
+		polvo.Visible = dentro
+		local atascado = jugador:GetAttribute("Atascado") == true
+		enredado.Visible = atascado or jugador:GetAttribute("Enredado") == true
+		enredado.Text = if atascado then "🔩 ¡Atascado! Rueda 🌀 para soltarte" else "🕸️ ¡Enredado! Vas más lento"
+	end
 end)
 
 -- Destello verde del rayo encogedor la primera vez (espera a que el servidor cargue la partida)
@@ -2676,7 +6134,7 @@ if numeroAtributo("Mision") == 1 then
 	destello:Destroy()
 end
 
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000012"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000011"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Este script vacío reemplaza al "Health" por defecto de Roblox, que regenera vida sola.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000018"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000017"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Este script vacío reemplaza al "Health" por defecto de Roblox, que regenera vida sola.
 -- En Mundo Miniatura la vida se regenera desde el servidor sólo si tienes energía
 -- (ver server/Jugadores.luau).
 ]]></ProtectedString></Properties></Item></Item></Item></roblox>

@@ -19,6 +19,10 @@ export type Estado = {
 	partida: Partida,
 	puedeGuardar: boolean,
 	corriendo: boolean,
+	bloqueando: boolean,
+	invulnerableHasta: number, -- os.clock(): mientras rueda al esquivar, nada lo daña
+	lentoHasta: number, -- os.clock(): enredado en telaraña
+	atascadoHasta: number, -- os.clock(): atrapado por un juguete (no se mueve; rodar lo suelta)
 	ultimoGolpe: number, -- os.clock() del último daño recibido
 	ultimaAccion: { [string]: number }, -- para limitar la frecuencia de cada remoto
 }
@@ -26,6 +30,7 @@ export type Estado = {
 local Jugadores = {}
 
 local estados: { [Player]: Estado } = {}
+local aplicarVelocidad: (Estado) -> () -- se define más abajo
 local mapa: Mapa.Datos
 
 -- Lo que pasa al empezar cada misión (lo conecta init: p. ej. sacar la hormiga del tutorial).
@@ -74,6 +79,12 @@ local function publicarMateriales(e: Estado)
 		e.jugador:SetAttribute(clave, valor)
 	end
 	e.jugador:SetAttribute("Vendas", e.partida.vendas)
+	local objetos = {}
+	for id in e.partida.objetos do
+		table.insert(objetos, id)
+	end
+	table.sort(objetos)
+	e.jugador:SetAttribute("Objetos", table.concat(objetos, ","))
 end
 
 local function publicarNivel(e: Estado)
@@ -189,6 +200,7 @@ function Jugadores.darObjeto(jugador: Player, id: string)
 	end
 	publicarMateriales(e)
 	equipar(e)
+	aplicarVelocidad(e)
 end
 
 function Jugadores.usarVenda(jugador: Player, cura: number): boolean
@@ -285,6 +297,7 @@ local function alAparecer(e: Estado, personaje: Model)
 		end
 	end)
 	task.defer(equipar, e)
+	task.defer(aplicarVelocidad, e)
 	local nidos = e.partida.escondites
 	local ultimo = nidos[#nidos]
 	if ultimo then
@@ -309,6 +322,10 @@ local function alEntrar(jugador: Player)
 		partida = partida,
 		puedeGuardar = puedeGuardar,
 		corriendo = false,
+		bloqueando = false,
+		invulnerableHasta = 0,
+		lentoHasta = 0,
+		atascadoHasta = 0,
 		ultimoGolpe = 0,
 		ultimaAccion = {},
 	}
@@ -338,6 +355,151 @@ local function alSalir(jugador: Player)
 	end
 end
 
+local function velocidadDe(e: Estado): number
+	local v = Config.Velocidad.Normal
+	if e.bloqueando then
+		v = Config.Defensa.VelocidadBloqueando
+	elseif e.partida.energia <= 0 then
+		v = Config.Velocidad.SinEnergia
+	elseif e.corriendo then
+		v = Config.Velocidad.Corriendo
+		for _, r in Config.Recetas do
+			local c = r.carrera
+			if c and e.partida.objetos[r.id] and c > v then
+				v = c
+			end
+		end
+	end
+	if os.clock() < e.atascadoHasta then
+		return 0
+	end
+	if os.clock() < e.lentoHasta then
+		v *= Config.Lento.Factor
+	end
+	return v
+end
+
+local function alturaSalto(e: Estado): number
+	if os.clock() < e.atascadoHasta then
+		return 0
+	end
+	local mejor = 7.2 -- la de Roblox
+	for _, r in Config.Recetas do
+		local s = r.salto
+		if s and e.partida.objetos[r.id] and s > mejor then
+			mejor = s
+		end
+	end
+	return mejor
+end
+
+function aplicarVelocidad(e: Estado)
+	local h = humanoide(e.jugador)
+	local v = velocidadDe(e)
+	if h and h.WalkSpeed ~= v then
+		h.WalkSpeed = v
+	end
+	local s = alturaSalto(e)
+	if h and (h.UseJumpPower or h.JumpHeight ~= s) then
+		h.UseJumpPower = false
+		h.JumpHeight = s
+	end
+end
+Jugadores.aplicarVelocidad = aplicarVelocidad
+
+-- Telaraña: frena al jugador unos segundos.
+function Jugadores.ralentizar(jugador: Player, segundos: number)
+	local e = estados[jugador]
+	if not e or os.clock() < e.invulnerableHasta then
+		return
+	end
+	e.lentoHasta = math.max(e.lentoHasta, os.clock() + segundos)
+	jugador:SetAttribute("Enredado", true)
+	aplicarVelocidad(e)
+	task.delay(segundos + 0.05, function()
+		if estados[jugador] == e and os.clock() >= e.lentoHasta then
+			jugador:SetAttribute("Enredado", false)
+			aplicarVelocidad(e)
+		end
+	end)
+end
+
+-- Un juguete te atrapa: no puedes moverte ni saltar unos segundos. Rodar (🌀) te suelta.
+-- Devuelve si de verdad quedó atascado.
+function Jugadores.atascar(jugador: Player, segundos: number): boolean
+	local e = estados[jugador]
+	local r = raiz(jugador)
+	if not e or not r or os.clock() < e.invulnerableHasta or Config.enZonaSegura(r.Position) then
+		return false
+	end
+	e.atascadoHasta = math.max(e.atascadoHasta, os.clock() + segundos)
+	jugador:SetAttribute("Atascado", true)
+	aplicarVelocidad(e)
+	task.delay(segundos + 0.05, function()
+		if estados[jugador] == e and os.clock() >= e.atascadoHasta then
+			jugador:SetAttribute("Atascado", false)
+			aplicarVelocidad(e)
+		end
+	end)
+	return true
+end
+
+-- Daño que un enemigo hace a un jugador. Aquí se aplican la esquiva, el bloqueo y el campamento.
+-- Devuelve el daño que de verdad recibió.
+function Jugadores.danar(jugador: Player, dano: number, origen: Vector3): number
+	local e = estados[jugador]
+	local h = humanoide(jugador)
+	local r = raiz(jugador)
+	if not e or not h or not r or h.Health <= 0 or Config.enZonaSegura(r.Position) then
+		return 0
+	end
+	if os.clock() < e.invulnerableHasta then
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "💨")
+		return 0
+	end
+	if e.bloqueando then
+		local hacia = Vector3.new(origen.X - r.Position.X, 0, origen.Z - r.Position.Z)
+		local frente = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+		if hacia.Magnitude < 0.1 or hacia.Unit:Dot(frente.Unit) > 0.2 then
+			local escudo = Config.receta("Escudo")
+			local para = if e.partida.objetos.Escudo and escudo and escudo.bloqueo
+				then escudo.bloqueo
+				else Config.Defensa.BloqueoSinEscudo
+			dano *= 1 - para
+			Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		end
+	end
+	h:TakeDamage(dano)
+	return dano
+end
+
+-- Un pececillo intenta robar: quita 1 de un material al azar. Devuelve cuál, o nil si no pudo.
+function Jugadores.robar(jugador: Player): string?
+	local e = estados[jugador]
+	local r = raiz(jugador)
+	if not e or not r or os.clock() < e.invulnerableHasta or Config.enZonaSegura(r.Position) then
+		return nil
+	end
+	if e.bloqueando then
+		Remotos.Golpe:FireAllClients(r.Position + Vector3.new(0, 3, 0), "🛡️")
+		return nil
+	end
+	local opciones = {}
+	for _, info in Config.Materiales do
+		if not info.trofeo and (e.partida.materiales[info.id] or 0) > 0 then
+			table.insert(opciones, info.id)
+		end
+	end
+	if #opciones == 0 then
+		return nil
+	end
+	local material = opciones[math.random(1, #opciones)]
+	e.partida.materiales[material] -= 1
+	publicarMateriales(e)
+	e.ultimoGolpe = os.clock()
+	return material
+end
+
 -- Cada segundo: energía, velocidad, regeneración, descanso y misiones de "llegar a un lugar".
 local function tic(e: Estado, dt: number)
 	local jugador = e.jugador
@@ -362,13 +524,7 @@ local function tic(e: Estado, dt: number)
 	p.energia = math.clamp(p.energia - gasto * dt, 0, Config.Energia.Maxima)
 	jugador:SetAttribute("Energia", math.floor(p.energia + 0.5))
 
-	local velocidad = if p.energia <= 0
-		then Config.Velocidad.SinEnergia
-		elseif e.corriendo then Config.Velocidad.Corriendo
-		else Config.Velocidad.Normal
-	if h.WalkSpeed ~= velocidad then
-		h.WalkSpeed = velocidad
-	end
+	aplicarVelocidad(e)
 
 	-- vida: sólo se regenera con energía y si no te golpearon hace poco
 	if h.Health < h.MaxHealth and os.clock() - e.ultimoGolpe > Config.Vida.EsperaTrasGolpe then
@@ -391,6 +547,8 @@ local function tic(e: Estado, dt: number)
 		Jugadores.completarMision(jugador, "estanteria")
 	elseif m.id == "nivel3" and p.objetos.Martillo then
 		Jugadores.completarMision(jugador, "nivel3")
+	elseif m.id == "rey" and p.objetos.Lente then
+		Jugadores.completarMision(jugador, "rey")
 	end
 end
 
@@ -408,6 +566,41 @@ function Jugadores.iniciar(datosMapa: Mapa.Datos)
 		local e = estados[jugador]
 		if e and type(valor) == "boolean" then
 			e.corriendo = valor
+			aplicarVelocidad(e)
+		end
+	end)
+
+	Remotos.Bloquear.OnServerEvent:Connect(function(jugador, valor: unknown)
+		local e = estados[jugador]
+		if e and type(valor) == "boolean" then
+			e.bloqueando = valor
+			jugador:SetAttribute("Bloqueando", valor)
+			aplicarVelocidad(e)
+		end
+	end)
+
+	-- Esquivar: el cliente rueda (su personaje es suyo); el servidor sólo decide si es válido
+	-- y da la invulnerabilidad breve.
+	Remotos.Esquivar.OnServerEvent:Connect(function(jugador)
+		local e = estados[jugador]
+		local h = humanoide(jugador)
+		if not e or not h or h.Health <= 0 then
+			return
+		end
+		if e.partida.energia < Config.Defensa.EsquivarEnergia then
+			return
+		end
+		if not Jugadores.permitir(e, "Esquivar", Config.Defensa.EsquivarEspera - 0.1) then
+			return
+		end
+		e.partida.energia -= Config.Defensa.EsquivarEnergia
+		jugador:SetAttribute("Energia", math.floor(e.partida.energia + 0.5))
+		e.invulnerableHasta = os.clock() + Config.Defensa.EsquivarInvulnerable
+		if os.clock() < e.atascadoHasta then
+			-- rodar te suelta del juguete
+			e.atascadoHasta = 0
+			jugador:SetAttribute("Atascado", false)
+			aplicarVelocidad(e)
 		end
 	end)
 

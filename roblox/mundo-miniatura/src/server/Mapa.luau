@@ -7,14 +7,29 @@ local Mapa = {}
 
 export type PuntoMaterial = { material: string, posicion: Vector3 }
 
+export type PuntoEnemigo = { tipo: string, posicion: Vector3 }
+
+-- Interior del castillo del Rey Ácaro (sin contar los muros).
+export type Arena = {
+	minimo: Vector3,
+	maximo: Vector3,
+	centro: Vector3,
+}
+
 export type Datos = {
 	carpeta: Folder,
 	aparicion: CFrame,
 	materiales: { PuntoMaterial },
-	hormigas: { Vector3 },
+	enemigos: { PuntoEnemigo },
+	arena: Arena,
 	salidaSofa: BasePart,
 	cima: BasePart,
 	clipInicial: BasePart,
+	hormiguero: Vector3, -- donde vive la Capitana Hormiga
+	ventana: Vector3, -- por donde entra el Saltamontes Tronador
+	llegadaSaltamontes: Vector3,
+	cuartelGeneral: Vector3, -- donde marcha el General Cuerda
+	rita: Vector3, -- la ranita de los encargos (dentro del campamento)
 }
 
 local carpeta: Folder
@@ -275,6 +290,65 @@ local function decoracion()
 	luz(foco, Color3.fromRGB(255, 235, 200), 60, 1)
 end
 
+-- Hormiguero junto a la maceta: un montículo de tierra con la entrada al nido.
+-- Devuelve el punto del suelo donde espera la Capitana Hormiga.
+local function hormiguero(): Vector3
+	local tierra = Color3.fromRGB(120, 85, 55)
+	local monticulo = bloque("Hormiguero", Vector3.new(44, 44, 44), CFrame.new(-340, -10, -250), tierra, Enum.Material.Ground)
+	monticulo.Shape = Enum.PartType.Ball
+	local cima = bloque("Hormiguero", Vector3.new(22, 22, 22), CFrame.new(-342, 8, -252), Color3.fromRGB(105, 75, 50), Enum.Material.Ground)
+	cima.Shape = Enum.PartType.Ball
+	local boca = bloque("BocaHormiguero", Vector3.new(1, 9, 9), CFrame.new(-320, 4, -246) * CFrame.Angles(0, math.rad(-20), 0), Color3.fromRGB(25, 18, 12))
+	boca.CanCollide = false
+	-- granitos de tierra alrededor
+	local azar = Random.new(5)
+	for _ = 1, 14 do
+		local a = azar:NextNumber(0, math.pi * 2)
+		local d = azar:NextNumber(24, 36)
+		local r = azar:NextNumber(2, 4)
+		local g = bloque("Tierra", Vector3.new(r, r, r), CFrame.new(-340 + math.cos(a) * d, r / 2 - 0.5, -250 + math.sin(a) * d), tierra, Enum.Material.Ground)
+		g.Shape = Enum.PartType.Ball
+		g.CanCollide = false
+	end
+	local cartel = caja("CartelHormiguero", Vector3.new(-300, 0, -276), Vector3.new(-299, 14, -260), MADERA_OSCURA)
+	letrero(cartel, "🐜 Hormiguero de la CAPITANA", Enum.NormalId.Right)
+	return Vector3.new(-290, 1, -230)
+end
+
+-- Rincón de juguetes junto al cubo: el cuartel del General Cuerda.
+local function cuartel(): Vector3
+	local centro = Vector3.new(250, 1, 300)
+	local colores = { Color3.fromRGB(230, 80, 80), Color3.fromRGB(250, 210, 70), Color3.fromRGB(90, 190, 110), Color3.fromRGB(150, 100, 210) }
+	local letras = { "B", "C", "D", "E" }
+	for i, p in { { 300, 340 }, { 190, 350 }, { 315, 255 }, { 200, 300 } } do
+		local bloqueJ = caja("BloqueJuguete", Vector3.new(p[1] - 6, 0, p[2] - 6), Vector3.new(p[1] + 6, 12, p[2] + 6), colores[i])
+		letrero(bloqueJ, letras[i], Enum.NormalId.Front)
+	end
+	-- tambor de juguete y bandera
+	local tambor = bloque("Tambor", Vector3.new(10, 14, 14), CFrame.new(280, 5, 370) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(220, 60, 60))
+	tambor.Shape = Enum.PartType.Cylinder
+	caja("Asta", Vector3.new(229, 0, 369), Vector3.new(231, 40, 371), MADERA_OSCURA)
+	local bandera = caja("Bandera", Vector3.new(231, 28, 369.5), Vector3.new(251, 40, 370.5), Color3.fromRGB(60, 90, 200))
+	letrero(bandera, "🪖 Cuartel del General", Enum.NormalId.Front)
+	return centro
+end
+
+-- Ventana en la pared del frente: por ahí entra el Saltamontes Tronador.
+local function ventana(): Vector3
+	local marco = Color3.fromRGB(245, 245, 240)
+	local x0, x1, y0, y1 = -230, -70, 160, 300
+	caja("MarcoVentana", Vector3.new(x0 - 6, y0 - 6, 396), Vector3.new(x1 + 6, y0, 400), marco)
+	caja("MarcoVentana", Vector3.new(x0 - 6, y1, 396), Vector3.new(x1 + 6, y1 + 6, 400), marco)
+	caja("MarcoVentana", Vector3.new(x0 - 6, y0, 396), Vector3.new(x0, y1, 400), marco)
+	caja("MarcoVentana", Vector3.new(x1, y0, 396), Vector3.new(x1 + 6, y1, 400), marco)
+	caja("MarcoVentana", Vector3.new(-153, y0, 397), Vector3.new(-147, y1, 400), marco)
+	local vidrio = caja("Vidrio", Vector3.new(x0, y0, 398), Vector3.new(x1, y1, 399), Color3.fromRGB(170, 215, 255), Enum.Material.Glass)
+	vidrio.Transparency = 0.6
+	-- alféizar ancho: ahí se asoma el saltamontes antes de entrar
+	caja("Alfeizar", Vector3.new(x0 - 10, y0 - 10, 380), Vector3.new(x1 + 10, y0 - 6, 400), marco)
+	return Vector3.new(-150, y0 - 6, 388)
+end
+
 -- Dónde aparecen materiales. Unos cuantos dentro del campamento para la primera misión.
 local function puntos_de_materiales(): { PuntoMaterial }
 	local puntos: { PuntoMaterial } = {}
@@ -301,6 +375,8 @@ local function puntos_de_materiales(): { PuntoMaterial }
 				and not (x > -360 and x < -300 and z > -370 and z < -290) -- maceta
 				and not (x > 195 and x < 245 and z > 215 and z < 265) -- cubo
 				and not (x > -335 and x < -225 and z > 145 and z < 265) -- calcetín
+				and not (x > 160 and z < -105) -- castillo del Rey Ácaro
+				and not (x > -370 and x < -310 and z > -280 and z < -220) -- hormiguero
 			if libre then
 				local y = if math.abs(x) < 170 and z > -110 and z < 130 then 2.5 else 1.5
 				agregar(material, x, y, z)
@@ -323,17 +399,86 @@ local function puntos_de_materiales(): { PuntoMaterial }
 	return puntos
 end
 
-local function puntos_de_hormigas(): { Vector3 }
+local function puntos_de_enemigos(): { PuntoEnemigo }
+	local puntos: { PuntoEnemigo } = {}
+	local function agregar(tipo: string, x: number, z: number)
+		table.insert(puntos, { tipo = tipo, posicion = Vector3.new(x, 1, z) })
+	end
+	-- hormigas en parejas
+	for _, p in { { -200, -150 }, { 220, -40 }, { -250, 40 }, { 230, 80 }, { -100, 200 }, { 120, 250 }, { -300, 300 }, { 330, 170 }, { 0, 330 } } do
+		agregar("Hormiga", p[1], p[2])
+		agregar("Hormiga", p[1] + 10, p[2] + 6)
+	end
+	-- ácaros saltarines: uno cerca del castillo para practicar antes del jefe
+	for _, p in { { -220, -60 }, { 80, 180 }, { -150, 320 }, { 270, -70 }, { -320, 120 } } do
+		agregar("Acaro", p[1], p[2])
+	end
+	-- pececillos de plata
+	for _, p in { { 150, 150 }, { -150, -70 }, { 280, 200 } } do
+		agregar("Pececillo", p[1], p[2])
+	end
+	-- pulgas en grupos de 4
+	for _, p in { { -280, 100 }, { 60, 300 }, { -60, 260 } } do
+		for i = 0, 3 do
+			agregar("Pulga", p[1] + (i % 2) * 8, p[2] + math.floor(i / 2) * 8)
+		end
+	end
+	-- arañas de rincón
+	for _, p in { { -370, -30 }, { 370, 300 }, { -340, 380 }, { 160, 370 } } do
+		agregar("Arana", p[1], p[2])
+	end
+	-- escarabajos de alfombra
+	for _, p in { { -60, 100 }, { 110, -90 }, { -200, 230 } } do
+		agregar("Escarabajo", p[1], p[2])
+	end
+	return puntos
+end
+
+-- Castillo de pelusa del Rey Ácaro, junto a la estantería. Muros altos (no se saltan)
+-- y una sola entrada al norte. El jefe se marea cuando su bola choca contra un muro.
+local function castillo(): Arena
+	local x0, x1, z0, z1 = 170, 330, -250, -120
+	local grosor, alto = 8, 24
+	local puerta0, puerta1 = 235, 265
+	local gris = Color3.fromRGB(175, 172, 180)
+	caja("MuroCastillo", Vector3.new(x0, 0, z0), Vector3.new(x1, alto, z0 + grosor), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x0, 0, z0), Vector3.new(x0 + grosor, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x1 - grosor, 0, z0), Vector3.new(x1, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(x0, 0, z1 - grosor), Vector3.new(puerta0, alto, z1), gris, Enum.Material.Fabric)
+	caja("MuroCastillo", Vector3.new(puerta1, 0, z1 - grosor), Vector3.new(x1, alto, z1), gris, Enum.Material.Fabric)
+	-- bolas de pelusa encima de los muros y torres en las esquinas
+	local azar = Random.new(11)
+	local function bolaPelusa(pos: Vector3, d: number)
+		local b = bloque("PelusaCastillo", Vector3.new(d, d, d), CFrame.new(pos), Color3.fromRGB(195, 192, 200), Enum.Material.Fabric)
+		b.Shape = Enum.PartType.Ball
+	end
+	for x = x0 + 6, x1 - 6, 14 do
+		bolaPelusa(Vector3.new(x, alto + 2, z0 + 4), azar:NextNumber(9, 13))
+		if x < puerta0 - 6 or x > puerta1 + 6 then
+			bolaPelusa(Vector3.new(x, alto + 2, z1 - 4), azar:NextNumber(9, 13))
+		end
+	end
+	for z = z0 + 6, z1 - 6, 14 do
+		bolaPelusa(Vector3.new(x0 + 4, alto + 2, z), azar:NextNumber(9, 13))
+		bolaPelusa(Vector3.new(x1 - 4, alto + 2, z), azar:NextNumber(9, 13))
+	end
+	for _, esquina in { { x0, z0 }, { x1, z0 }, { x0, z1 }, { x1, z1 } } do
+		for i = 0, 2 do
+			bolaPelusa(Vector3.new(esquina[1], alto + 6 + i * 9, esquina[2]), 16 - i * 3)
+		end
+	end
+	-- arco de la entrada con letrero
+	local arco = caja("ArcoCastillo", Vector3.new(puerta0 - 4, alto, z1 - grosor), Vector3.new(puerta1 + 4, alto + 10, z1), gris, Enum.Material.Fabric)
+	letrero(arco, "👑 Castillo del Rey Ácaro", Enum.NormalId.Front)
+	-- suelo polvoriento
+	caja("SueloCastillo", Vector3.new(x0 + grosor, 0, z0 + grosor), Vector3.new(x1 - grosor, 0.4, z1 - grosor), Color3.fromRGB(160, 150, 140), Enum.Material.Sand)
+	local marca = caja("CastilloRey", Vector3.new(puerta0, 0, z1 + 2), Vector3.new(puerta1, 0.2, z1 + 6), gris)
+	marca.CanCollide = false
+	marca.Transparency = 1
 	return {
-		Vector3.new(-200, 1, -150),
-		Vector3.new(200, 1, -170),
-		Vector3.new(-250, 1, 40),
-		Vector3.new(230, 1, 80),
-		Vector3.new(-100, 1, 200),
-		Vector3.new(120, 1, 250),
-		Vector3.new(-300, 1, 300),
-		Vector3.new(300, 1, 330),
-		Vector3.new(0, 1, 330),
+		minimo = Vector3.new(x0 + grosor, 0, z0 + grosor),
+		maximo = Vector3.new(x1 - grosor, 40, z1 - grosor),
+		centro = Vector3.new((x0 + x1) / 2, 0.4, (z0 + z1) / 2),
 	}
 end
 
@@ -347,7 +492,11 @@ function Mapa.construir(): Datos
 	local aparicion, salida = sofa()
 	alfombra_y_mesa()
 	local cima = estanteria()
+	local arena = castillo()
 	decoracion()
+	local nido = hormiguero()
+	local puntoVentana = ventana()
+	local puntoCuartel = cuartel()
 
 	local clip = bloque("ClipInicial", Vector3.new(0.5, 1.2, 3), CFrame.new(0, 1.5, -312) * CFrame.Angles(0, math.rad(30), math.rad(70)), Color3.fromRGB(200, 210, 225), Enum.Material.Metal)
 	clip.CanCollide = false
@@ -360,10 +509,16 @@ function Mapa.construir(): Datos
 		carpeta = f,
 		aparicion = aparicion,
 		materiales = puntos_de_materiales(),
-		hormigas = puntos_de_hormigas(),
+		enemigos = puntos_de_enemigos(),
+		arena = arena,
 		salidaSofa = salida,
 		cima = cima,
 		clipInicial = clip,
+		hormiguero = nido,
+		ventana = puntoVentana,
+		llegadaSaltamontes = Vector3.new(-150, 1, 260),
+		cuartelGeneral = puntoCuartel,
+		rita = Vector3.new(80, 0.3, -268),
 	}
 end
 
