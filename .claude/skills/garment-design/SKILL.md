@@ -1,0 +1,77 @@
+---
+name: garment-design
+description: Design streetwear garments and print-ready graphics (oversize and vintage tees, hoodies, crewnecks) for this project's clothing brand. Covers the garment spec (fit, fabric weight, wash), the graphic (placement, size, colour count, distressing), the print method (screen print, DTG, DTF, embroidery, puff), print-ready file rules, a tech sheet per design, and an IP check. Use when the user asks for a shirt/hoodie design, a drop or collection, a graphic or print, mockup briefs, a tech pack, size chart, "estampado", "diseño de playera", "sudadera", "ficha técnica", or which print method to use.
+---
+
+# Garment design (streetwear: oversize + vintage)
+
+Written for this project. `references/design-language.md` and `references/ip-and-restricted.md` are adapted
+from Xelent Product Studio (MIT, see LICENSE); the rest of this file is ours.
+
+Talk to the user in Spanish. They decide the theme and the look; propose, then wait for a yes before producing
+final files or spending generation credits.
+
+## 1. Before designing
+
+Read, if they exist: the brand context (`.claude/brand-context.md`), the visual identity brief and the logo files.
+Ask only for what is missing:
+- Garment(s): tee, hoodie, crewneck, cap… and the base colours available.
+- Print method and supplier (print-on-demand such as Printful/Printify, or a local screen printer). The method
+  limits the design (see section 4), so settle it first.
+- Theme of the drop and how many designs.
+
+## 2. One idea per garment
+
+Read `references/design-language.md` section 2 and the Streetwear part of section 4. In short:
+- One loud idea: a big back graphic plus a small front mark (chest 7–10 cm), or one strong front graphic.
+- 60/30/10 colour split; three ink colours plus the garment colour is plenty.
+- It must read in a 200 px thumbnail.
+- Original artwork and type only. Check `references/ip-and-restricted.md` before showing anything: no real band
+  names, car or sports logos, cartoon characters, celebrity faces or other brands.
+
+## 3. Garment spec (oversize / vintage)
+
+State these for every product; they are selling points:
+- **Fit**: boxy, dropped shoulder, wide body, slightly cropped or regular length. Give a size chart from the real
+  blank the supplier uses; never invent one. Typical oversize tee, size M, as a sanity check only: body width
+  58–62 cm, length 70–74 cm.
+- **Fabric**: heavyweight cotton. Tees 220–300 gsm; hoodies 350–450 gsm. Say the gsm.
+- **Finish**: garment-dyed, acid or stone wash, faded black, vintage cream. Wide or ribbed collar.
+
+## 4. Print method decides the artwork
+
+| Method | Use it for | Artwork rules |
+|---|---|---|
+| Screen print | runs of ~24+ per design, best vintage look, cracked/plastisol, puff | spot colours only (each is a screen, cost rises per colour); gradients as halftones (45–65 lpi); white underbase on dark garments; one vector or 300 dpi file per colour |
+| DTG | print-on-demand, short runs, full colour | 300 dpi PNG at print size, transparent background; no semi-transparent pixels (they print as muddy dots, especially on dark shirts); avoid thin lines under 1 mm |
+| DTF | full colour on any fabric, short runs | same file rules as DTG; large solid areas feel like a film, so break them up with texture |
+| Embroidery / puff | small front marks, logos | no text under 5 mm, no hairlines; simplify to flat shapes |
+
+**Vintage distressing:** make wear and cracks by knocking holes out of the artwork (fully transparent pixels or
+removed vector areas), never by lowering opacity. Keep the texture consistent across a drop.
+
+## 5. Print-ready files
+
+For each design deliver:
+- Artwork at real print size: back up to ~30×40 cm (check the supplier's print area), front chest 8–10 cm wide.
+- PNG at 300 dpi with transparency (DTG/DTF) or SVG/vector with one layer per ink (screen print).
+- Colour codes for each ink (hex for screen; Pantone if the printer asks).
+- A mockup on the real garment colour for approval and for the store.
+
+Check the files yourself: open the PNG and look at it; confirm the size in pixels = cm ÷ 2.54 × 300.
+
+## 6. Tech sheet (one per design)
+
+```
+Design: <name>          Drop: <name>          Garment: <blank + supplier>
+Colours (garment): ...  Sizes: ...            Fabric: <gsm, composition, wash>
+Front: <graphic, width cm, distance from collar cm, method, inks>
+Back:  <graphic, width cm, distance from collar cm, method, inks>
+Other: <sleeve mark, neck label, hem tag>
+Files: <file names>     Price: <cost, suggested retail, margin>
+```
+
+## 7. Ads note
+
+Meta and TikTok often reject ads with profanity, even partly masked. When a graphic carries the full brand name,
+also design a clean variant (the star mark alone) for ad creatives.
