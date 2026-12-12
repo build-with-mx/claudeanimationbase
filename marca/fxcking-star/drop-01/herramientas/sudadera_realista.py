@@ -413,15 +413,38 @@ def embroidery():
         bot = lerp(NB, SH_BOT, k)
         top = (top[0], top[1] + 0.35 * S)
         return lerp(bot, top, (v + 1) / 2)
+    def quad(p0, c, p2, ta):
+        return ((1 - ta) ** 2 * p0[0] + 2 * (1 - ta) * ta * c[0] + ta * ta * p2[0],
+                (1 - ta) ** 2 * p0[1] + 2 * (1 - ta) * ta * c[1] + ta * ta * p2[1])
+    raw = []   # (punto, theta, rotacion, tipo)
+    drop = 2.0 * S
+    # 1) rodea el cuello: por el frente (de su hombro izquierdo al derecho) ...
+    for i in range(500):
+        ta = 0.97 - 0.94 * i / 499
+        p = quad(ol, cc, orr, ta)
+        raw.append(((p[0], p[1] + drop), 0.0, -8.0, "cuello"))
+    # ... y por la espalda, de regreso
+    ccb = (CX, y + 3.0 * S + w * 1.6)
+    for i in range(500):
+        ta = 0.03 + 0.94 * i / 499
+        p = quad(ol, ccb, orr, ta)
+        raw.append(((p[0], p[1] + drop * 0.8), 180.0, -8.0, "cuello"))
+    # 2) espiral por el hombro y el brazo hasta el puno (vuelta y cuarto)
     n = 4000
     for i in range(n + 1):
         t = i / n
-        ug = -1.0 + t / 0.29 if t < 0.29 else (t - 0.29) / 0.71 * 0.85   # por largo real: hombro 20 cm, manga 49 cm
+        ug = -1.0 + t / 0.29 if t < 0.29 else (t - 0.29) / 0.71 * 0.85   # hombro 20 cm, manga 49 cm
         th = 90 - 450 * t
         th = (th + 180) % 360 - 180
-        vis = abs(th) <= 90
         v = math.sin(math.radians(th)) * 0.95
-        pts.append((t, tube(ug, v), vis, th, -12 - 35 * min(1.0, t / 0.35), False))
+        raw.append((tube(ug, v), th, -12 - 35 * min(1.0, t / 0.35), "hombro" if ug < 0 else "manga"))
+    total = sum(math.hypot(raw[i][0][0] - raw[i - 1][0][0], raw[i][0][1] - raw[i - 1][0][1])
+                for i in range(1, len(raw)))
+    run = 0.0
+    for i, (p, th, rot0, kind) in enumerate(raw):
+        if i:
+            run += math.hypot(p[0] - raw[i - 1][0][0], p[1] - raw[i - 1][0][1])
+        pts.append((run / total, p, True, th, rot0, kind))
     # recorre la espiral por distancia (en cm de tela), dejando puntos visibles y ocultos
     acc, nxt = 0.0, 0.0
     for i in range(1, len(pts)):
@@ -430,14 +453,14 @@ def embroidery():
         acc += math.hypot(p[0] - p0[0], p[1] - p0[1]) / S
         if acc < nxt:
             continue
-        f = t                                   # 0 arriba -> 1 en el puno
-        nxt = acc + 0.7 + 2.0 * f ** 1.5        # separacion en cm
+        f = t                                   # 0 en el cuello -> 1 en el puno
+        nxt = acc + 0.75 + 2.2 * f ** 1.6        # separacion en cm
         if t > 0.98:
             break
         R = (1.3 - 0.85 * f) * S * rnd.uniform(0.6, 1.1) * min(1.0, 0.55 + acc / 6)       # radio: 13 mm -> 4.5 mm
         spread = (2.6 - 1.9 * f) * S * min(1.0, 0.25 + acc / 4)
         dx, dy = rnd.uniform(-spread, spread) * 0.6, rnd.uniform(-spread, spread)
-        sc = 0.7 if t < 0.29 else 1.0
+        sc = {'cuello': 0.3, 'hombro': 0.7}.get(cuerpo, 1.0)
         q = (p[0] + (dx * N[0] + dy * D[0]) * sc, p[1] + (dx * N[1] + dy * D[1]) * sc)
         vis_here = abs(th) <= 86 if VIEW[0] == 'frente' else abs(th) >= 94
         base = 0.08 - 0.35 * f                  # plata -> acero
@@ -563,11 +586,11 @@ def main(out):
          f'{prenda("espalda")}</g>']
     s.append(f'<text x="{cf((CX, 0))[0]:.0f}" y="690" text-anchor="middle" class="vista">FRENTE</text>')
     s.append(f'<text x="{cb((CX, 0))[0]:.0f}" y="690" text-anchor="middle" class="vista">ESPALDA</text>')
-    z1 = cf((SH_TOP[0] - 4 * S, SH_TOP[1] + 6 * S))
-    z2 = cb(sleeve_pt(0.5, 0.0))
+    z1 = cf((CX + 8 * S, 250 + 3 * S))
+    z2 = cb((CX + 3 * S, 214 + 3.5 * S))
     z3 = cf(lerp(sleeve_pt(0.83, 0.0), sleeve_pt(0.905, 0.0), 0.5))
-    zooms = [("frente", z1, (60, 800, 570, 390), "Frente: desde el cuello ya va girando por el hombro"),
-             ("espalda", z2, (665, 800, 570, 390), "Espalda: la estela sigue por atrás del brazo"),
+    zooms = [("frente", z1, (60, 800, 570, 390), "Frente: rodea el cuello y baja girando por el hombro"),
+             ("espalda", z2, (665, 800, 570, 390), "Espalda: la estela cierra la vuelta completa al cuello"),
              ("frente", z3, (1270, 800, 570, 390), "Puño: se apagan a hilo acero y llega la estrella")]
     ZS = 3.2
     for k, (ref, (ZX, ZY), (bx, by, bw, bh), cap) in enumerate(zooms):
@@ -589,9 +612,9 @@ def main(out):
              '.tag2{font:600 12px Inter,sans-serif;fill:#8A939D}'
              '.vista{font:600 13px Inter,sans-serif;fill:#8A939D;letter-spacing:4px}</style>')
     s.append('<text x="60" y="70" class="h1">Sudadera sin capucha · Del cuello al puño</text>')
-    s.append('<text x="60" y="100" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · una sola espiral de '
-             'destellos bordados en plata que gira desde el cuello y se apaga hacia acero hasta la estrella del puño</text>')
-    s.append(f'<text x="60" y="{H - 28}" class="cap">La espiral da una vuelta y cuarto: lo que no se ve de frente '
+    s.append('<text x="60" y="100" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · una estela de '
+             'destellos bordados en plata que rodea el cuello, baja en espiral por el brazo y se apaga hacia acero hasta la estrella del puño</text>')
+    s.append(f'<text x="60" y="{H - 28}" class="cap">Rodea el cuello completo y luego da vuelta y cuarto al brazo: lo que no se ve de frente '
              f'está en la espalda. Manga izquierda de quien la usa.</text>')
     s.append('</svg>')
     with open(out, "w") as f:
