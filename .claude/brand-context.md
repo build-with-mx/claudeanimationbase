@@ -5,6 +5,7 @@
 ## Brand
 - **Name**: FXCKING STAR (short form for ads: the star mark, or "F✦STAR")
 - **Category**: Streetwear de lujo (oversize, vintage, urbano)
+- **Tagline (official)**: "Stars never fade." (support line: "The fabric fades. The star doesn't."; always in English)
 - **Description**: Streetwear mexicano de lujo para quien se hizo estrella sin que nadie le diera permiso.
 - **Stage**: Prototipo de marca (sin tienda, sin producción todavía)
 - **Website**: N/A

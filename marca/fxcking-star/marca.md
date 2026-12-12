@@ -122,7 +122,7 @@ Para jóvenes y adultos de 18 a 35 años de la cultura urbana mexicana que se ga
 > No eres una estrella porque alguien te eligió.
 > Eres una pinche estrella porque te elegiste tú.
 >
-> **FXCKING STAR.**
+> **FXCKING STAR. Stars never fade.**
 
 ### Versión corta (para la web o una publicación)
 
@@ -131,11 +131,18 @@ Para jóvenes y adultos de 18 a 35 años de la cultura urbana mexicana que se ga
 > Piezas que pesan, numeradas, sin rebajas.
 > No eres una estrella porque alguien te eligió.
 > **Eres una pinche estrella porque te elegiste tú.**
+> *Stars never fade.*
 
-**Frase de marca (opciones):**
-1. **"Self-made star."** (corta, sirve en anuncios sin grosería)
-2. **"Nadie te dio el escenario."**
-3. **"Hecho desde abajo."**
+## Frase oficial
+
+# **Stars never fade.**
+
+"Fade" significa *apagarse* y también *deslavarse*: tu brillo no se apaga, y aunque la prenda vintage se deslave, la estrella sigue ahí.
+
+- **Dónde va:** web, bio de redes, etiquetas, cierre de videos y anuncios (no lleva grosería, así que sirve en Meta y TikTok).
+- **Frase de apoyo:** *"The fabric fades. The star doesn't."* para la etiqueta interior y la ficha de producto.
+- **Siempre igual:** en inglés, con "S" mayúscula y punto final. No se traduce.
+- **Pendiente:** buscarla en el IMPI antes de imprimirla en ropa (es una frase común en inglés).
 
 ---
 
