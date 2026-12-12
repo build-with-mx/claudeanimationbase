@@ -91,12 +91,12 @@ def glyph(ch):
 
 CAP = 770  # altura de mayúsculas de Pirata One (unidades de 1000)
 
-def custom_x(star_hole=False):
+def custom_x(star_hole=False, thin_w=82, halo=26, star_r=172):
     """X gótica dibujada a mano: trazo grueso hacia abajo-derecha, trazo fino hacia abajo-izquierda,
     extremos cortados en bisel como pluma ancha."""
     W = 470
     thick = Polygon([(20, CAP), (165, CAP), (450, 0), (305, 0)])
-    thin = Polygon([(368, CAP), (450, CAP), (102, 0), (20, 0)])
+    thin = Polygon([(450-thin_w, CAP), (450, CAP), (20+thin_w, 0), (20, 0)])
     g = unary_union([thick, thin])
     # biseles de pluma: corta la esquina exterior de cada extremo
     for tri in ([(20, CAP+1), (70, CAP+1), (20, CAP-60)], [(450, -1), (400, -1), (450, 60)],
@@ -104,8 +104,8 @@ def custom_x(star_hole=False):
         g = g.difference(Polygon(tri))
     if star_hole:
         cx, cy = 235, CAP/2
-        s = star(cx, cy, 172, 0.42, rot=90)        # y hacia arriba aquí: rot=90 apunta arriba al voltear
-        g = g.difference(s.buffer(26, join_style=2))
+        s = star(cx, cy, star_r, 0.42, rot=90)        # y hacia arriba aquí: rot=90 apunta arriba al voltear
+        g = g.difference(s.buffer(halo, join_style=2))
         g = clean(g, 900).buffer(-5, join_style=2).buffer(5, join_style=2).union(s)
     return g, W
 
@@ -177,9 +177,9 @@ def concept_b():
 def concept_b_small():
     return unary_union([concept_b(), Polygon(star_pts(C, 140, 40, 1.0)[::2])])
 
-def concept_c():
+def concept_c(**kw):
     """La X censurada se vuelve el símbolo: X gótica con una estrella en el cruce."""
-    g, w = custom_x(star_hole=True)
+    g, w = custom_x(star_hole=True, **kw)
     g = affinity.scale(g, 1, -1, origin=(0, 0))
     minx, miny, maxx, maxy = g.bounds
     s = 228 / (maxy - miny)

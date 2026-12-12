@@ -192,7 +192,7 @@ Bocetos en `logo/conceptos.png` (v2). Archivos en `logo/conceptos/`.
 
 - **Logo principal: C · La X que brilla.** La X que censura el nombre se abre y deja brillar una estrella en el centro. Va en etiquetas, redes, gorras y anuncios. Sola no muestra la grosería, así que sirve en Meta y TikTok.
 - **Logotipo:** "FXCKING STAR" en la gótica callejera (Pirata One convertida a trazos), con la X de estrella dibujada a mano.
-- **Pendiente para el kit:** colores (fríos + plata), versión a una tinta y en negativo, versión para bordar chico, nombre a lo ancho y apilado, guía de uso.
+- **Kit listo (v1):** `logo/kit/` con versiones, colores, íconos y la guía `logo/kit/guia.png`.
 
 ### Objeto firma: el Dije
 La estrella tallada con argolla (concepto A) no es logo: es **el objeto de metal de la marca**.
