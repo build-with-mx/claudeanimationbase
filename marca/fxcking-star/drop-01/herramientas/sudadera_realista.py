@@ -226,12 +226,12 @@ def satin_color(theta, base=0.0):
 
 
 def spiral_state(t):
-    """theta 88 -> -326 grados (1.15 vueltas). Devuelve (u, v, visible)."""
-    u = 0.05 + (0.85 - 0.05) * t
-    th = 88 - 414 * t
+    """theta 540 -> 0 grados (vuelta y media). Devuelve (u, v, visible)."""
+    u = 0.04 + (0.85 - 0.04) * t
+    th = 540 - 540 * t
     th = (th + 180) % 360 - 180
     vis = abs(th) <= 90
-    return u, math.sin(math.radians(th)) * 0.97, vis
+    return u, math.sin(math.radians(th)) * 0.97, vis, th
 
 
 def ribbon(t0, t1, w_fn, n=260):
@@ -240,7 +240,7 @@ def ribbon(t0, t1, w_fn, n=260):
     pts, ts = [], []
     for i in range(n + 1):
         t = t0 + (t1 - t0) * i / n
-        u, v, vis = spiral_state(t)
+        u, v, vis, _ = spiral_state(t)
         if vis:
             pts.append(sleeve_pt(u, v))
             ts.append(t)
@@ -294,7 +294,7 @@ def dots(t0, t1):
     t = t0
     while t < t1:
         f = (t - t0) / (t1 - t0)
-        u, v, vis = spiral_state(t)
+        u, v, vis, _ = spiral_state(t)
         if vis:
             p = sleeve_pt(u, v)
             r = (0.17 - 0.07 * f) * S * 1.05
@@ -345,22 +345,95 @@ def star(cx, cy, size, rot_deg):
     return "".join(out)
 
 
+def sparkle(cx, cy, R, rot, base=0.0):
+    """Estrellita de 4 puntas tipo destello, bordada en satinado (puntada en V por punta)."""
+    r0 = math.radians(rot)
+    C = (cx, cy)
+    tips = [(cx + R * math.cos(r0 + k * math.pi / 2 - math.pi / 2),
+             cy + R * math.sin(r0 + k * math.pi / 2 - math.pi / 2)) for k in range(4)]
+
+    def curve(i, n=10):
+        p0, p2 = tips[i], tips[(i + 1) % 4]
+        ang = r0 + i * math.pi / 2 - math.pi / 4
+        c = (cx + 0.1 * R * math.cos(ang), cy + 0.1 * R * math.sin(ang))
+        return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p2[0],
+                 (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p2[1]) for t in (j / n for j in range(n + 1))]
+    curves = [curve(i) for i in range(4)]
+    outline = []
+    for cv in curves:
+        outline += cv[:-1]
+    d = "M" + fmt(outline) + " Z"
+    out = [f'<path d="{d}" fill="#80878E"/>']
+    if R < 2.2:      # muy chica: solo relleno con brillo
+        out.append(f'<path d="{d}" fill="{satin_color(math.radians(-100), base)}"/>')
+        return "".join(out)
+    for i in range(4):
+        tip = tips[i]
+        spine = math.atan2(tip[1] - cy, tip[0] - cx)
+        halves = [(curves[i - 1][5:], -1), (curves[i][:6], 1)]
+        for pts, side in halves:
+            cid = f"sp{RND.randint(0, 10 ** 12)}"
+            out.append(f'<clipPath id="{cid}"><path d="M{fmt([C] + pts)} Z"/></clipPath>')
+            n = max(4, int(R / 0.4))
+            lines = []
+            for j in range(n):
+                q = lerp(C, tip, j / n)
+                ang = spine + side * math.radians(64)
+                x2, y2 = q[0] + math.cos(ang) * R * 0.5, q[1] + math.sin(ang) * R * 0.5
+                col = satin_color(ang, base + (0.05 if side < 0 else -0.03))
+                lines.append(f'<line x1="{q[0]:.2f}" y1="{q[1]:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" stroke="{col}"/>')
+            out.append(f'<g clip-path="url(#{cid})" stroke-width=".34">{"".join(lines)}</g>')
+    out.append(f'<path d="{d}" fill="url(#gSheen)" opacity=".28"/>')
+    out.append(f'<path d="{d}" fill="none" stroke="#5E656C" stroke-width=".3"/>')
+    return "".join(out)
+
+
 def embroidery():
-    out = []
-    # tramo satinado que se adelgaza: 1 cm -> 0.4 cm
-    out.append(ribbon(0.0, 0.42, lambda t: S * (1.25 - 0.8 * (t / 0.42)) * min(1, 0.12 + t * 9)))
-    # trazos cortados (por detras del brazo en esta vista, se dejan por si cambian las vueltas)
-    t = 0.44
-    while t < 0.7:
-        f = (t - 0.44) / 0.26
-        seg, gap = 0.04 - 0.028 * f, 0.009 + 0.014 * f
-        out.append(ribbon(t, t + seg, lambda _t, f=f: S * (0.32 - 0.12 * f), n=30))
-        t += seg + gap
-    out.append(dots(0.73, 0.965))
-    u = 0.905
-    p = sleeve_pt(u, 0.4)
-    out.append(star(p[0], p[1], 5.0 * S, -20))
-    return (f'<g filter="url(#raise)">{"".join(out)}</g>')
+    """Estela de destellos: grandes y juntos arriba, cada vez mas chicos y separados, y la estrella al final."""
+    out, dust = [], []
+    rnd = random.Random(5)
+    n = 3000
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        u, v, vis, th = spiral_state(t)
+        pts.append((t, sleeve_pt(u, v), vis, th))
+    # recorre la espiral por distancia (en cm de tela), dejando puntos visibles y ocultos
+    acc, nxt = 0.0, 0.0
+    for i in range(1, len(pts)):
+        t, p, vis, th = pts[i]
+        _, p0, _, _ = pts[i - 1]
+        acc += math.hypot(p[0] - p0[0], p[1] - p0[1]) / S
+        if acc < nxt:
+            continue
+        f = t                                   # 0 arriba -> 1 en el puno
+        nxt = acc + 0.75 + 2.0 * f ** 1.4        # separacion en cm
+        if t > 0.975:
+            break
+        R = (1.3 - 0.85 * f) * S * rnd.uniform(0.6, 1.1)       # radio: 13 mm -> 4.5 mm
+        spread = (2.6 - 1.9 * f) * S
+        dx, dy = rnd.uniform(-spread, spread) * 0.6, rnd.uniform(-spread, spread)
+        q = (p[0] + dx * N[0] + dy * D[0], p[1] + dx * N[1] + dy * D[1])
+        if not vis or abs(th) > 86:
+            continue
+        base = 0.08 - 0.35 * f                  # plata -> acero
+        rot = -47 + rnd.uniform(-14, 14)
+        out.append(sparkle(q[0], q[1], max(R, 2.6), rot, base))
+        # satelites: 1-2 destellos chicos como en el emoji
+        for _ in range(rnd.choice((0, 1, 1, 2)) if f < 0.8 else 0):
+            a = rnd.uniform(0, 2 * math.pi)
+            dd = R * rnd.uniform(1.5, 2.3)
+            out.append(sparkle(q[0] + math.cos(a) * dd, q[1] + math.sin(a) * dd, max(R * 0.42, 2.6),
+                               rot, base - 0.05))
+        # polvo de estrellas: puntos de 2 mm
+        for _ in range(int(3 * (1 - f)) + 1):
+            a = rnd.uniform(0, 2 * math.pi)
+            dd = R * rnd.uniform(1.6, 3.4)
+            dust.append(f'<circle cx="{q[0] + math.cos(a) * dd:.2f}" cy="{q[1] + math.sin(a) * dd:.2f}" '
+                        f'r="{0.1 * S:.2f}" fill="url(#gDot)"/>')
+    p = sleeve_pt(0.905, 0.0)
+    out.append(star(p[0], p[1], 5.0 * S, -40))
+    return f'<g filter="url(#raise)">{"".join(dust)}{"".join(out)}</g>'
 
 
 # ---------- documento ----------
@@ -447,10 +520,10 @@ def main(out):
          f'<rect width="{W}" height="{H}" filter="url(#concrete)" opacity=".16"/>',
          f'<rect width="{W}" height="{H}" fill="url(#gVig)"/>',
          f'<g id="prenda" transform="translate(0 40)">{prenda()}</g>']
-    t0 = sleeve_pt(*spiral_state(0.2)[:2])
-    s0 = lerp(sleeve_pt(*spiral_state(0.93)[:2]), sleeve_pt(0.905, 0.4), 0.6)
-    zooms = [((t0[0], t0[1] + 40), 3.4, (1300, 150, 540, 390), "Arriba: satinado plata que se adelgaza"),
-             ((s0[0], s0[1] + 40), 3.4, (1300, 590, 540, 390), "Puño: puntos que se apagan y la estrella de 5 cm")]
+    t0 = sleeve_pt(*spiral_state(0.3)[:2])
+    s0 = lerp(sleeve_pt(*spiral_state(0.92)[:2]), sleeve_pt(0.9, 0.0), 0.55)
+    zooms = [((t0[0], t0[1] + 40), 3.4, (1300, 150, 540, 390), "Arriba: destellos grandes y juntos, en satinado plata"),
+             ((s0[0], s0[1] + 40), 3.4, (1300, 590, 540, 390), "Puño: se hacen chicos y se apagan a hilo acero; llega la estrella")]
     for k, ((ZX, ZY), ZS, (bx, by, bw, bh), cap) in enumerate(zooms):
         s.append(f'<clipPath id="cZoom{k}"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6"/></clipPath>')
         s.append(f'<g clip-path="url(#cZoom{k})"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="#101318"/>'
@@ -469,10 +542,10 @@ def main(out):
              '.cap{font:14px Inter,sans-serif;fill:#8A939D}.tag{font:600 15px Inter,sans-serif;fill:#D6DBE0}'
              '.tag2{font:600 12px Inter,sans-serif;fill:#8A939D}</style>')
     s.append('<text x="60" y="78" class="h1">Sudadera sin capucha · La estrella que da la vuelta</text>')
-    s.append('<text x="60" y="108" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · bordado satinado '
-             'en hilo plata que se apaga hacia acero</text>')
-    s.append(f'<text x="60" y="{H - 40}" class="cap">Vista de frente. La estela sale del hombro, cruza el frente, '
-             f'da la vuelta por atrás del brazo y regresa por fuera hasta el puño.</text>')
+    s.append('<text x="60" y="108" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · estela de destellos bordados en satinado plata '
+             'que se apagan hacia acero</text>')
+    s.append(f'<text x="60" y="{H - 40}" class="cap">Vista de frente. La estela da vuelta y media al brazo: sale del hombro, '
+             f'cruza el frente, sigue por atrás (también lleva destellos) y regresa al frente hasta la estrella del puño.</text>')
     s.append('</svg>')
     with open(out, "w") as f:
         f.write("\n".join(s))
