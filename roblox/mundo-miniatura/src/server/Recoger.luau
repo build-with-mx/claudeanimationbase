@@ -88,9 +88,10 @@ local function agregar(tipo: string, pos: Vector3, duenio: Player?, alTomar: ((P
 	return o
 end
 
--- Suelta una migaja. Si tiene dueño, sólo él puede comerla (la del tutorial).
-function Recoger.soltarMigaja(pos: Vector3, duenio: Player?, nombre: string?)
-	local o = agregar("Migaja", pos + Vector3.new(0, 1, 0), duenio, nil, nombre)
+-- Suelta algo en el suelo (una migaja o un material). Si tiene dueño, sólo él puede tomarlo
+-- (la migaja del tutorial) y no desaparece; si no, desaparece al minuto.
+function Recoger.soltar(tipo: string, pos: Vector3, duenio: Player?, nombre: string?)
+	local o = agregar(tipo, pos + Vector3.new(0, 1, 0), duenio, nil, nombre)
 	if not duenio then
 		task.delay(60, function()
 			local i = table.find(activos, o)
@@ -100,6 +101,10 @@ function Recoger.soltarMigaja(pos: Vector3, duenio: Player?, nombre: string?)
 			end
 		end)
 	end
+end
+
+function Recoger.soltarMigaja(pos: Vector3, duenio: Player?, nombre: string?)
+	Recoger.soltar("Migaja", pos, duenio, nombre)
 end
 
 local function tomar(o: Objeto, jugador: Player)

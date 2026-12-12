@@ -44,6 +44,9 @@ La experiencia da ⭐ **Estrellas de veterano** (sólo para presumir). Si sube e
 | 🧭 Explorador | velocidad, energía, espacio de mochila | quien recorre la casa |
 | 🔧 Inventor | fabricar más rápido, recetas especiales, [[Escondites]] más resistentes | quien construye |
 
+### Habilidades
+Aparte de estas mejoras, cada nivel subido da **1 punto de habilidad** para aprender poderes activos de la rama que quieras. Ver [[Habilidades]].
+
 ## 4. Topes (para que sea justo)
 - Cada punto = **+2%**; máximo **10 puntos por rama** (+20%).
 - 20 puntos **no alcanzan** para llenar las tres ramas (30): hay que especializarse.

@@ -17,6 +17,11 @@ export type Partida = {
 	mision: number,
 	energia: number,
 	escondites: { { number } }, -- posiciones {x, y, z}, la última es la más nueva
+	encargo: number, -- índice del encargo de Rita (más que el total = todos hechos)
+	encargoAceptado: boolean,
+	encargoProgreso: number,
+	habilidades: { string }, -- aprendidas
+	equipadas: { string }, -- 2 casillas ("" = vacía)
 }
 
 local VERSION = 1
@@ -39,12 +44,17 @@ function Datos.nueva(): Partida
 		version = VERSION,
 		nivel = 1,
 		exp = 0,
-		materiales = { Clips = 0, Botones = 0, Pelusa = 0, Hilo = 0 },
+		materiales = { Clips = 0, Botones = 0, Pelusa = 0, Hilo = 0, Mandibula = 0, PataSaltamontes = 0, LlaveCuerda = 0 },
 		objetos = {},
 		vendas = 0,
 		mision = 1,
 		energia = 100,
 		escondites = {},
+		encargo = 1,
+		encargoAceptado = false,
+		encargoProgreso = 0,
+		habilidades = {},
+		equipadas = { "", "" },
 	}
 end
 
@@ -66,6 +76,24 @@ local function normalizar(crudo: any): Partida
 	p.vendas = math.floor(numero(crudo.vendas, 0, 0, 999))
 	p.mision = math.floor(numero(crudo.mision, 1, 1, 1000))
 	p.energia = numero(crudo.energia, 100, 0, 100)
+	p.encargo = math.floor(numero(crudo.encargo, 1, 1, 1000))
+	p.encargoAceptado = crudo.encargoAceptado == true
+	p.encargoProgreso = math.floor(numero(crudo.encargoProgreso, 0, 0, 1e6))
+	if type(crudo.habilidades) == "table" then
+		for _, id in crudo.habilidades do
+			if type(id) == "string" and #id < 40 and not table.find(p.habilidades, id) and #p.habilidades < 50 then
+				table.insert(p.habilidades, id)
+			end
+		end
+	end
+	if type(crudo.equipadas) == "table" then
+		for i = 1, 2 do
+			local id = crudo.equipadas[i]
+			if type(id) == "string" and table.find(p.habilidades, id) then
+				p.equipadas[i] = id
+			end
+		end
+	end
 	if type(crudo.materiales) == "table" then
 		for clave in p.materiales do
 			p.materiales[clave] = math.floor(numero(crudo.materiales[clave], 0, 0, 1e6))
