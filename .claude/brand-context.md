@@ -14,7 +14,7 @@
 ## Product
 - Todo bordado (nada impreso). Dos líneas: Silencio (bordado pequeño tono sobre tono, estrella plata) y Ruido (bordado grande, chenille, aplique, un color vivo)
 - Colores fríos (negro hielo, grafito, acero, niebla) + plata como firma; color vivo máximo 5 % (azul cobalto; rojo señal muy raro)
-- Logo principal: "La X que brilla" (X gótica abierta con estrella al centro; logotipo con esa X). Objeto firma: el Dije (estrella tallada con argolla) en metal: llavero, jalador, etiqueta numerada
+- Logo principal: "La X que brilla" (X gótica abierta con estrella al centro; logotipo con esa X). Gráfico de la línea Ruido: la Estrella de cuchillas (5 cuchillas góticas con piedra pentagonal), bordado grande de espalda. Objeto firma: el Dije (estrella tallada con argolla) en metal: llavero, jalador, etiqueta numerada
 - Letra de marca: gótica callejera (Pirata One, OFL), redibujada a mano para el logo final
 - Estética: lujo silencioso + detalles góticos + vintage
 - Playeras y sudaderas oversize, tela pesada (playera 280–300 gsm, sudadera 400–450 gsm), lavados vintage

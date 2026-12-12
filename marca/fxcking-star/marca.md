@@ -194,6 +194,13 @@ Bocetos en `logo/conceptos.png` (v2). Archivos en `logo/conceptos/`.
 - **Logotipo:** "FXCKING STAR" en la gótica callejera (Pirata One convertida a trazos), con la X de estrella dibujada a mano.
 - **Kit listo (v1):** `logo/kit/` con versiones, colores, íconos y la guía `logo/kit/guia.png`.
 
+### Gráfico de la línea Ruido: la Estrella de cuchillas
+Cinco cuchillas de pluma gótica alrededor de una piedra pentagonal (concepto B, `logo/conceptos/b-cuchillas.svg`). No es logo: es el **gráfico firma de la línea Ruido**.
+- Bordado grande en la espalda (25–30 cm), en chenille o aplique, o como parche con relieve.
+- Es el lugar del color vivo: una cuchilla o la piedra en Azul Cobalto, el resto en tonos fríos.
+- Abajo de 4 cm se usa la versión sólida (`b-cuchillas-chico.svg`), porque los espacios entre cuchillas se cierran con el hilo.
+- No se usa en la línea Silencio ni junto al logo como si fuera otro logo.
+
 ### Objeto firma: el Dije
 La estrella tallada con argolla (concepto A) no es logo: es **el objeto de metal de la marca**.
 - Llavero de metal (plateado o acero envejecido) con *Stars never fade.* grabado atrás.
