@@ -181,15 +181,15 @@ La marca tiene **dos voces de prenda**, con las mismas reglas de color y calidad
 
 Nota: los hex son para pantalla. En hilo de bordado se eligen con la carta de colores del taller (Madeira, Isacord o similar) sobre la tela real.
 
-### Tipografía (gratis y con licencia libre, Google Fonts) ✎
+### Tipografía (gratis y con licencia libre, Google Fonts)
 
-- **Marca y bordados grandes:** una letra **gótica (blackletter)**, por ejemplo *Pirata One* o *UnifrakturCook*. Al bordar, se redibuja más gruesa para que no se pierdan los trazos finos.
+- **Letra de la marca (elegida): gótica callejera, *Pirata One*** (estilo 4 de `bocetos/letras-goticas.png`). Para el nombre, bordados y piezas especiales; nunca para textos largos. Licencia libre (SIL OFL): se puede usar en ropa y logo. Para el logo final se redibujan a mano algunas letras (sobre todo la X) para que sea única y registrable; al bordar se engrosan los trazos finos.
 - **Títulos y etiquetas:** grotesca ancha en mayúsculas con espacio entre letras, por ejemplo *Archivo* (versión expandida).
 - **Texto:** *Inter* o *Archivo* normal.
 
 ### Dirección del logo (para la siguiente etapa)
 - **Símbolo:** una **estrella de 5 puntas** con un detalle gótico (puntas afiladas, contorno doble o forma de dije de joyería). Debe bordarse limpia a 1 cm en el pecho, en hilo plata.
-- **Logotipo:** "FXCKING STAR" en letra gótica para bordados y piezas de lujo; en grotesca ancha para etiquetas.
+- **Logotipo:** "FXCKING STAR" en la gótica callejera (Pirata One, redibujada) para bordados y piezas de lujo; en grotesca ancha para etiquetas.
 - **Versión limpia para anuncios:** solo la estrella, o "F✦STAR".
 - **Prueba obligatoria:** que se borde bien chico (1 cm), a un solo color y sobre tela oscura y clara.
 
