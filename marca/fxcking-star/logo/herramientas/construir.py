@@ -27,6 +27,12 @@ def star_pts(cx, cy, R, ratio, rot=-90):
 def star(cx, cy, R, ratio=0.382, rot=-90):
     return Polygon(star_pts(cx, cy, R, ratio, rot))
 
+def clean(geom, min_area=40):
+    """Quita astillas y piezas diminutas que no se pueden bordar."""
+    polys = [geom] if isinstance(geom, Polygon) else list(geom.geoms)
+    keep = [p for p in polys if p.area >= min_area]
+    return unary_union(keep).buffer(0.6, join_style=2).buffer(-0.6, join_style=2)
+
 def to_d(geom, nd=1):
     polys = [geom] if isinstance(geom, Polygon) else list(geom.geoms)
     out = []
@@ -90,7 +96,7 @@ def custom_x(star_hole=False):
     extremos cortados en bisel como pluma ancha."""
     W = 470
     thick = Polygon([(20, CAP), (165, CAP), (450, 0), (305, 0)])
-    thin = Polygon([(375, CAP), (450, CAP), (95, 0), (20, 0)])
+    thin = Polygon([(368, CAP), (450, CAP), (102, 0), (20, 0)])
     g = unary_union([thick, thin])
     # biseles de pluma: corta la esquina exterior de cada extremo
     for tri in ([(20, CAP+1), (70, CAP+1), (20, CAP-60)], [(450, -1), (400, -1), (450, 60)],
@@ -98,8 +104,9 @@ def custom_x(star_hole=False):
         g = g.difference(Polygon(tri))
     if star_hole:
         cx, cy = 235, CAP/2
-        s = star(cx, cy, 168, 0.42, rot=90)        # y hacia arriba aquí: rot=90 apunta arriba al voltear
-        g = g.difference(s.buffer(22, join_style=2)).union(s)
+        s = star(cx, cy, 172, 0.42, rot=90)        # y hacia arriba aquí: rot=90 apunta arriba al voltear
+        g = g.difference(s.buffer(26, join_style=2))
+        g = clean(g, 900).buffer(-5, join_style=2).buffer(5, join_style=2).union(s)
     return g, W
 
 def wordmark(text="FXCKING STAR", track=22, x_star=False):
@@ -132,9 +139,21 @@ def concave_star(cx, cy, R, ratio, pull, steps=16):
             pts.append(((1-t_)**2*a[0]+2*(1-t_)*t_*ctl[0]+t_*t_*b[0], (1-t_)**2*a[1]+2*(1-t_)*t_*ctl[1]+t_*t_*b[1]))
     return Polygon(pts)
 
+def facets(shape, cx, cy, R, ratio, gap):
+    """Aristas talladas: un corte fino del centro hacia cada punta, que no llega al borde.
+    La estrella se lee biselada, como una joya."""
+    v = star_pts(cx, cy, R, ratio)
+    cuts = []
+    for i in range(0, 10, 2):
+        x, y = v[i]; dx, dy = x-cx, y-cy; L = math.hypot(dx, dy)
+        nx_, ny_ = -dy/L*gap, dx/L*gap
+        a, b = 0.10, 0.62
+        cuts.append(Polygon([(cx+dx*a+nx_, cy+dy*a+ny_), (cx+dx*b, cy+dy*b), (cx+dx*a-nx_, cy+dy*a-ny_)]))
+    return clean(shape.difference(unary_union(cuts)), 200)
+
 def concept_a():
     """Dije: estrella de lados curvos, afilada como joya, colgando de una argolla."""
-    s = concave_star(C, 152, 106, 0.40, 0.10)
+    s = facets(concave_star(C, 152, 106, 0.40, 0.10), C, 152, 106, 0.40, 3)
     ring = Point(C, 32).buffer(21, 64).difference(Point(C, 32).buffer(11, 64))
     neck = Polygon([(C-6, 46), (C+6, 46), (C+6, 62), (C-6, 62)])
     return unary_union([s, ring, neck])
@@ -148,14 +167,15 @@ def concept_b():
     for i in range(5):
         a = math.radians(-90 + i*72)
         ux, uy = math.cos(a), math.sin(a); nx_, ny_ = -uy, ux
-        r0, r1, rm, w = 16, 122, 44, 22
+        r0, r1, rm, w = 30, 122, 56, 22
         cx, cy = C, 140
         parts.append(Polygon([(cx+ux*r0, cy+uy*r0), (cx+ux*rm+nx_*w, cy+uy*rm+ny_*w),
                               (cx+ux*r1, cy+uy*r1), (cx+ux*rm-nx_*w, cy+uy*rm-ny_*w)]))
-    return unary_union(parts)
+    gem = Polygon(star_pts(C, 140, 20, 1.0)[::2])          # pentágono: la piedra del centro
+    return unary_union(parts + [gem])
 
 def concept_b_small():
-    return unary_union([concept_b(), Point(C, 140).buffer(30)])
+    return unary_union([concept_b(), Polygon(star_pts(C, 140, 40, 1.0)[::2])])
 
 def concept_c():
     """La X censurada se vuelve el símbolo: X gótica con una estrella en el cruce."""
