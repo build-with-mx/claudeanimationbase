@@ -1,7 +1,7 @@
 """Sudadera sin capucha segun el boceto del usuario (libreta).
 
 - Manga raglan.
-- Pecho (lado derecho de quien la usa): recuadro bordado con "I am star".
+- Pecho (lado derecho de quien la usa): "I am star" bordado, sin recuadro.
 - Manga izquierda: destellos de 4 puntas por todo alrededor (frente y espalda),
   con una fila siguiendo la costura raglan desde el cuello; estrella en el puno.
 - Resorte de abajo: "star star star star" alrededor (frente y espalda).
@@ -113,12 +113,10 @@ def embroidery():
         a, d, c, b = sr.cuff_path(False)
         cc = ((a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4)
         out.append(sr.star(cc[0], cc[1], 3.4 * S, -47))
-    # 4) recuadro "I am star" en el pecho (lado derecho de quien la usa = izquierda del dibujo)
+    # 4) "I am star" en el pecho, sin recuadro (lado derecho de quien la usa = izquierda del dibujo)
     if view == "frente":
         cx, cy = CX - 14.5 * S, 250 + 13 * S
         bw, bh = 9.5 * S, 3.9 * S
-        out.append(f'<g filter="url(#raise)"><rect x="{cx - bw / 2:.1f}" y="{cy - bh / 2:.1f}" width="{bw:.1f}" '
-                   f'height="{bh:.1f}" fill="none" stroke="url(#pSatin)" stroke-width="{0.32 * S:.2f}"/></g>')
         out.append(satin_text("I am star", cx, cy + 0.15 * S, 7.6))
     # 5) "star" alrededor del resorte de abajo
     hem_y = 245 + 70 * S
@@ -161,7 +159,7 @@ def main(out):
     z1 = cf((CX - 14.5 * S, 250 + 13 * S))
     z2 = cf(sr.sleeve_pt(0.82, 0.0))
     z3 = cb((CX - 5 * S, 245 + 66.5 * S))
-    zooms = [("frente", z1, 3.6, (60, 800, 570, 390), "Pecho: recuadro bordado «I am star»"),
+    zooms = [("frente", z1, 3.6, (60, 800, 570, 390), "Pecho: «I am star» bordado en plata, sin recuadro"),
              ("frente", z2, 2.6, (665, 800, 570, 390), "Manga: destellos por todo alrededor y estrella en el puño"),
              ("espalda", z3, 2.6, (1270, 800, 570, 390), "Resorte de abajo: «star» alrededor, frente y espalda")]
     for k, (ref, (ZX, ZY), ZS, (bx, by, bw, bh), cap) in enumerate(zooms):
@@ -185,7 +183,7 @@ def main(out):
     s.append('<text x="60" y="70" class="h1">Sudadera sin capucha · I am star</text>')
     s.append('<text x="60" y="100" class="sub">Drop 01 · según tu boceto · manga raglan · felpa grafito 400 g · '
              'todo bordado en hilo plata</text>')
-    s.append(f'<text x="60" y="{H - 28}" class="cap">Recuadro «I am star» 9.5 × 4 cm · destellos de 1.8 a 2.5 cm '
+    s.append(f'<text x="60" y="{H - 28}" class="cap">«I am star» de 7.6 cm de ancho · destellos de 1.8 a 2.5 cm '
              f'por toda la manga izquierda · estrella de 3.4 cm en el puño · «star» de 6.6 cm en el resorte.</text>')
     s.append('</svg>')
     with open(out, "w") as f:
