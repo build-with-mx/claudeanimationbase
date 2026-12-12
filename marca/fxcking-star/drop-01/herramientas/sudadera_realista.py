@@ -226,9 +226,9 @@ def satin_color(theta, base=0.0):
 
 
 def spiral_state(t):
-    """theta 540 -> 0 grados (vuelta y media). Devuelve (u, v, visible)."""
-    u = 0.04 + (0.85 - 0.04) * t
-    th = 540 - 540 * t
+    """theta 60 -> -360 grados (vuelta y algo). Devuelve (u, v, visible)."""
+    u = 0.0 + (0.85 - 0.0) * t
+    th = 60 - 420 * t
     th = (th + 180) % 360 - 180
     vis = abs(th) <= 90
     return u, math.sin(math.radians(th)) * 0.97, vis, th
@@ -392,32 +392,49 @@ def embroidery():
     """Estela de destellos: grandes y juntos arriba, cada vez mas chicos y separados, y la estrella al final."""
     out, dust = [], []
     rnd = random.Random(5)
-    n = 3000
     pts = []
+    # 1) del cuello al hombro, por el pecho
+    w, y = 2.6 * S, 214.0
+    ol, orr = (CX - 10.5 * S - w * 0.95, y - 2), (CX + 10.5 * S + w * 0.95, y - 2)
+    cc = (CX, y + 9.5 * S + w * 1.6)
+    ta = 0.8
+    A = ((1 - ta) ** 2 * ol[0] + 2 * (1 - ta) * ta * cc[0] + ta * ta * orr[0],
+         (1 - ta) ** 2 * ol[1] + 2 * (1 - ta) * ta * cc[1] + ta * ta * orr[1] + 0.6 * S)
+    u0, v0, _, _ = spiral_state(0)
+    B = sleeve_pt(u0, v0)
+    K = (A[0] * 0.4 + B[0] * 0.6, max(A[1], B[1]) + 4.5 * S)
+    nb = 600
+    for i in range(nb):
+        t = i / nb
+        p = ((1 - t) ** 2 * A[0] + 2 * (1 - t) * t * K[0] + t * t * B[0],
+             (1 - t) ** 2 * A[1] + 2 * (1 - t) * t * K[1] + t * t * B[1])
+        pts.append((0.2 * t, p, True, 0.0, -12 - 35 * t))
+    # 2) la espiral de la manga
+    n = 3000
     for i in range(n + 1):
         t = i / n
         u, v, vis, th = spiral_state(t)
-        pts.append((t, sleeve_pt(u, v), vis, th))
+        pts.append((0.2 + 0.8 * t, sleeve_pt(u, v), vis, th, -47))
     # recorre la espiral por distancia (en cm de tela), dejando puntos visibles y ocultos
     acc, nxt = 0.0, 0.0
     for i in range(1, len(pts)):
-        t, p, vis, th = pts[i]
-        _, p0, _, _ = pts[i - 1]
+        t, p, vis, th, rot0 = pts[i]
+        p0 = pts[i - 1][1]
         acc += math.hypot(p[0] - p0[0], p[1] - p0[1]) / S
         if acc < nxt:
             continue
         f = t                                   # 0 arriba -> 1 en el puno
         nxt = acc + 0.75 + 2.0 * f ** 1.4        # separacion en cm
-        if t > 0.975:
+        if t > 0.98:
             break
-        R = (1.3 - 0.85 * f) * S * rnd.uniform(0.6, 1.1)       # radio: 13 mm -> 4.5 mm
-        spread = (2.6 - 1.9 * f) * S
+        R = (1.3 - 0.85 * f) * S * rnd.uniform(0.6, 1.1) * min(1.0, 0.55 + acc / 6)       # radio: 13 mm -> 4.5 mm
+        spread = (2.6 - 1.9 * f) * S * min(1.0, 0.25 + acc / 4)
         dx, dy = rnd.uniform(-spread, spread) * 0.6, rnd.uniform(-spread, spread)
         q = (p[0] + dx * N[0] + dy * D[0], p[1] + dx * N[1] + dy * D[1])
         if not vis or abs(th) > 86:
             continue
         base = 0.08 - 0.35 * f                  # plata -> acero
-        rot = -47 + rnd.uniform(-14, 14)
+        rot = rot0 + rnd.uniform(-14, 14)
         out.append(sparkle(q[0], q[1], max(R, 2.6), rot, base))
         # satelites: 1-2 destellos chicos como en el emoji
         for _ in range(rnd.choice((0, 1, 1, 2)) if f < 0.8 else 0):
@@ -520,9 +537,9 @@ def main(out):
          f'<rect width="{W}" height="{H}" filter="url(#concrete)" opacity=".16"/>',
          f'<rect width="{W}" height="{H}" fill="url(#gVig)"/>',
          f'<g id="prenda" transform="translate(0 40)">{prenda()}</g>']
-    t0 = sleeve_pt(*spiral_state(0.3)[:2])
+    t0 = lerp(sleeve_pt(*spiral_state(0.0)[:2]), (CX + 13 * S, 250.0), 0.45)
     s0 = lerp(sleeve_pt(*spiral_state(0.92)[:2]), sleeve_pt(0.9, 0.0), 0.55)
-    zooms = [((t0[0], t0[1] + 40), 3.4, (1300, 150, 540, 390), "Arriba: destellos grandes y juntos, en satinado plata"),
+    zooms = [((t0[0], t0[1] + 40), 3.4, (1300, 150, 540, 390), "Sale del cuello y cruza el hombro hacia la manga"),
              ((s0[0], s0[1] + 40), 3.4, (1300, 590, 540, 390), "Puño: se hacen chicos y se apagan a hilo acero; llega la estrella")]
     for k, ((ZX, ZY), ZS, (bx, by, bw, bh), cap) in enumerate(zooms):
         s.append(f'<clipPath id="cZoom{k}"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6"/></clipPath>')
@@ -541,10 +558,10 @@ def main(out):
     s.append('<style>.h1{font:40px "Pirata One",serif;fill:#D6DBE0}.sub{font:16px Inter,sans-serif;fill:#8A939D}'
              '.cap{font:14px Inter,sans-serif;fill:#8A939D}.tag{font:600 15px Inter,sans-serif;fill:#D6DBE0}'
              '.tag2{font:600 12px Inter,sans-serif;fill:#8A939D}</style>')
-    s.append('<text x="60" y="78" class="h1">Sudadera sin capucha · La estrella que da la vuelta</text>')
+    s.append('<text x="60" y="78" class="h1">Sudadera sin capucha · Del cuello al puño</text>')
     s.append('<text x="60" y="108" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · estela de destellos bordados en satinado plata '
              'que se apagan hacia acero</text>')
-    s.append(f'<text x="60" y="{H - 40}" class="cap">Vista de frente. La estela da vuelta y media al brazo: sale del hombro, '
+    s.append(f'<text x="60" y="{H - 40}" class="cap">Vista de frente. La estela sale del cuello, baja por el hombro y da la vuelta al brazo: '
              f'cruza el frente, sigue por atrás (también lleva destellos) y regresa al frente hasta la estrella del puño.</text>')
     s.append('</svg>')
     with open(out, "w") as f:
