@@ -187,11 +187,21 @@ Nota: los hex son para pantalla. En hilo de bordado se eligen con la carta de co
 - **Títulos y etiquetas:** grotesca ancha en mayúsculas con espacio entre letras, por ejemplo *Archivo* (versión expandida).
 - **Texto:** *Inter* o *Archivo* normal.
 
-### Dirección del logo (para la siguiente etapa)
-- **Símbolo:** una **estrella de 5 puntas** con un detalle gótico (puntas afiladas, contorno doble o forma de dije de joyería). Debe bordarse limpia a 1 cm en el pecho, en hilo plata.
-- **Logotipo:** "FXCKING STAR" en la gótica callejera (Pirata One, redibujada) para bordados y piezas de lujo; en grotesca ancha para etiquetas.
-- **Versión limpia para anuncios:** solo la estrella, o "F✦STAR".
-- **Prueba obligatoria:** que se borde bien chico (1 cm), a un solo color y sobre tela oscura y clara.
+### Logo (elegido: "La X que brilla")
+Bocetos en `logo/conceptos.png` (v2). Archivos en `logo/conceptos/`.
+
+- **Logo principal: C · La X que brilla.** La X que censura el nombre se abre y deja brillar una estrella en el centro. Va en etiquetas, redes, gorras y anuncios. Sola no muestra la grosería, así que sirve en Meta y TikTok.
+- **Logotipo:** "FXCKING STAR" en la gótica callejera (Pirata One convertida a trazos), con la X de estrella dibujada a mano.
+- **Pendiente para el kit:** colores (fríos + plata), versión a una tinta y en negativo, versión para bordar chico, nombre a lo ancho y apilado, guía de uso.
+
+### Objeto firma: el Dije
+La estrella tallada con argolla (concepto A) no es logo: es **el objeto de metal de la marca**.
+- Llavero de metal (plateado o acero envejecido) con *Stars never fade.* grabado atrás.
+- Jalador del cierre en sudaderas con cierre.
+- Dije en la etiqueta colgante de cada prenda, con el número de pieza grabado ("027/150").
+- Regalo para los primeros compradores del primer drop (comunidad sin descuentos).
+- Más adelante: collar como producto propio.
+- Para fabricarlo: argolla con hueco más grande y aristas talladas como relieve.
 
 ### Fotografía y estilo
 - Luz fría de noche (flash directo, luz de luminarias, neón azul), grano de película, tonos desaturados y azulados.
