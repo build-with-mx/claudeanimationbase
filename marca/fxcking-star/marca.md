@@ -1,6 +1,6 @@
 # FXCKING STAR: prototipo de marca
 
-> Versión 0.1 · diciembre 2026 · estado: **propuesta para revisar**.
+> Versión 0.2 · diciembre 2026 · estado: **propuesta para revisar**.
 > Todo aquí se puede cambiar. Lo marcado con ✎ es una suposición mía que debes confirmar.
 
 ---
@@ -9,7 +9,7 @@
 
 **Streetwear mexicano de lujo para quien se hizo estrella sin que nadie le diera permiso.**
 
-El nombre lo dice todo: no eres "una estrella" de las que salen en la tele; eres una *pinche estrella*: te hiciste solo, desde abajo, y lo sabes. La marca convierte esa ambición en ropa que se siente cara, porque lo es.
+El nombre lo dice todo: no eres "una estrella" de las que salen en la tele; eres una *pinche estrella*: te hiciste solo, desde abajo, y lo sabes. Nace en **Monterrey, Nuevo León**, y vende a todo México. La marca convierte esa ambición en ropa que se siente cara, porque lo es.
 
 ---
 
@@ -24,7 +24,7 @@ El nombre lo dice todo: no eres "una estrella" de las que salen en la tele; eres
 |  | Básico / limpio | Gráfico / ruidoso |
 |---|---|---|
 | **Lujo** | Fear of God Essentials | Chrome Hearts, Hellstar |
-| **Lujo + barrio** | **FXCKING STAR** ← limpio con un detalle de lujo gótico | Corteiz, Trapstar |
+| **Lujo + barrio** | **FXCKING STAR** (línea Silencio) ← | **FXCKING STAR** (línea Ruido) ← · Corteiz, Trapstar |
 | **Accesible** | básicos de centro comercial | marcas urbanas locales |
 
 **Declaración de posicionamiento:**
@@ -33,7 +33,7 @@ Para jóvenes y adultos de 18 a 35 años de la cultura urbana mexicana que se ga
 **Pruebas (lo que lo hace creíble):** ✎ depende de producción
 1. Tela pesada de verdad: playera 280–300 gsm, sudadera 400–450 gsm, y lo decimos en cada etiqueta.
 2. Drops numerados: cada pieza trae su número ("027/150"). Cuando se acaba, no vuelve.
-3. Detalle de lujo: estrella metálica plateada o bordado en tono plata en cada prenda (guiño a la joyería gótica).
+3. **Todo bordado, nada impreso:** cada gráfico es bordado (estrella en hilo plata en cada prenda). El bordado no se cae ni se cuartea con las lavadas.
 4. ✎ Hecho en México: si se produce aquí, se dice con orgullo.
 
 **Lo que FXCKING STAR NO es:**
@@ -46,7 +46,7 @@ Para jóvenes y adultos de 18 a 35 años de la cultura urbana mexicana que se ga
 
 ## 3. Público
 
-**Rango:** 18–35 años, ciudades de México (CDMX, Monterrey, Guadalajara y similares) ✎, hombres y mujeres. Cortes unisex.
+**Rango:** 18–35 años, todo México, empezando por Monterrey y el norte (CDMX y Guadalajara después) ✎, hombres y mujeres. Cortes unisex.
 
 **Lo que comparten no es la edad, es la mentalidad:** trabajan duro, vienen de abajo o de un lugar donde nadie les prometió nada, consumen música urbana (rap, corridos tumbados, reguetón), viven en Instagram y TikTok, y para ellos la ropa es una forma de decir "llegué".
 
@@ -60,7 +60,7 @@ Para jóvenes y adultos de 18 a 35 años de la cultura urbana mexicana que se ga
 - Tiene su negocio o un buen trabajo; compró Essentials y Chrome Hearts en viajes.
 - Quiere algo con historia local que se vea igual de bien.
 - **Qué quiere de nosotros:** calidad, corte limpio y un detalle que la distinga.
-- **Qué la frena:** que la marca se vea "barata" o demasiado ruidosa.
+- **Qué la frena:** que la marca se vea "barata". Va directo a la línea Silencio.
 
 **Cómo hablan:** "ir por todo", "desde abajo", "a mi manera", "nadie me regaló nada", "la neta", "pieza", "drop", "el fit", "está cabrón".
 
@@ -148,46 +148,70 @@ Para jóvenes y adultos de 18 a 35 años de la cultura urbana mexicana que se ga
 
 ## 6. Identidad visual (dirección, no logo final)
 
-**Idea:** *lujo silencioso con un detalle gótico.* La base es limpia y neutra como Essentials; el detalle (la estrella, la letra gótica, el plata) viene de la joyería de lujo; la actitud y los drops, del barrio.
+**Idea:** *lujo silencioso con detalles góticos y vintage, y piezas que hacen ruido. Todo bordado.*
 
-### Colores
+La marca tiene **dos voces de prenda**, con las mismas reglas de color y calidad:
 
-| Nombre | Hex | Uso |
+| | **Silencio** | **Ruido** |
 |---|---|---|
-| **Negro Noche** | `#0E0E0E` | Fondo principal, prendas, texto |
-| **Hueso** | `#E9E3D8` | Fondo claro, prendas, aire |
-| **Concreto** | `#8B8780` | Texto secundario, detalles, lavados |
-| **Plata** | `#C4C4C2` (en impresión: tinta metálica o hilo plata) | La estrella y los detalles de lujo, **solo acentos** |
-| **Vino Quemado** | `#5A1E22` | Acento raro: una pieza por drop, etiquetas numeradas |
+| Qué es | Básicos de lujo: lo que te pones diario | Piezas que se notan a una cuadra |
+| Bordado | Pequeño y en tono sobre tono: estrella plata en el pecho, letra gótica chica en la nuca o la manga | Grande: espalda completa, mangas, letras góticas enormes, parches con relieve |
+| Colores | Solo fríos y neutros | Fríos y neutros + **un** color vivo |
+| Cuántas por drop ✎ | La mayoría | 1 o 2, más limitadas |
 
-Regla 70/20/10: 70 % neutro (negro u hueso), 20 % concreto, 10 % plata o vino.
+### Todo bordado (lo que eso significa)
+- **Ventajas:** se siente caro, dura más que cualquier estampado y se nota al tacto. Justifica el precio.
+- **Reglas del diseño:** nada de degradados ni fotos; formas planas con contornos claros; letras de al menos 5 mm de alto; líneas no más delgadas que 1 mm.
+- **Para las piezas ruidosas:** bordado grande de espalda, **chenille** (bordado de toalla con relieve, muy vintage), **aplique** (tela cosida y bordada encima) y **bordado 3D (puff)** para la estrella.
+- **Costo:** el bordado se cobra por puntadas. Un bordado de espalda completa puede costar varias veces lo de una estrella de pecho, así que las piezas Ruido deben ser pocas y más caras.
+
+### Colores: fríos, con pocos vivos
+
+| Nombre | Hex (pantalla) | Uso |
+|---|---|---|
+| **Negro Hielo** | `#0B0D10` | Prenda y fondo principal |
+| **Grafito** | `#2B3038` | Prendas, lavados oscuros |
+| **Acero** | `#6B7580` | Prendas y lavados vintage, detalles |
+| **Niebla** | `#D6DBE0` | El "blanco" de la marca: prendas claras, fondos |
+| **Plata** | `#C3C8CD` (hilo plateado o metálico) | La estrella y los detalles góticos: **firma de la marca** |
+| **Azul Cobalto** ✎ | `#1F4FFF` | **Color vivo principal**, solo en la línea Ruido |
+| **Rojo Señal** ✎ | `#E1261C` | Segundo vivo, rarísimo: una pieza al año o un drop especial |
+
+**Regla:** 80 % fríos (negro hielo, grafito, acero, niebla), 15 % plata, **5 % vivo como máximo**. Un solo color vivo por prenda.
+
+Nota: los hex son para pantalla. En hilo de bordado se eligen con la carta de colores del taller (Madeira, Isacord o similar) sobre la tela real.
 
 ### Tipografía (gratis y con licencia libre, Google Fonts) ✎
 
-- **Marca y títulos grandes:** una letra **gótica (blackletter)**, por ejemplo *Pirata One* o *UnifrakturCook*, solo para el nombre y piezas especiales.
+- **Marca y bordados grandes:** una letra **gótica (blackletter)**, por ejemplo *Pirata One* o *UnifrakturCook*. Al bordar, se redibuja más gruesa para que no se pierdan los trazos finos.
 - **Títulos y etiquetas:** grotesca ancha en mayúsculas con espacio entre letras, por ejemplo *Archivo* (versión expandida).
-- **Texto:** *Inter* o *Archivo* normal, tamaño cómodo.
+- **Texto:** *Inter* o *Archivo* normal.
 
 ### Dirección del logo (para la siguiente etapa)
-- **Símbolo:** una **estrella de 5 puntas** con un detalle gótico (puntas afiladas, contorno doble o forma de dije de joyería). Debe funcionar sola, en plata, a 1 cm en el pecho.
-- **Logotipo:** "FXCKING STAR" en letra gótica para piezas de lujo, y en grotesca ancha para etiquetas y la web.
+- **Símbolo:** una **estrella de 5 puntas** con un detalle gótico (puntas afiladas, contorno doble o forma de dije de joyería). Debe bordarse limpia a 1 cm en el pecho, en hilo plata.
+- **Logotipo:** "FXCKING STAR" en letra gótica para bordados y piezas de lujo; en grotesca ancha para etiquetas.
 - **Versión limpia para anuncios:** solo la estrella, o "F✦STAR".
-- Prueba obligatoria: que se vea bien bordado chico, en una sola tinta y en negativo.
+- **Prueba obligatoria:** que se borde bien chico (1 cm), a un solo color y sobre tela oscura y clara.
 
 ### Fotografía y estilo
-- Luz dura de noche (flash directo, faros, luces de la calle), grano de película, tonos desaturados.
-- Lugares reales: azoteas, estacionamientos, calles de noche, talleres. Nada de estudio blanco.
-- Modelos reales de la comunidad, serios, mirando a cámara; poses tranquilas, nunca exageradas.
-- Detalles de producto muy cerca: la tela, el número, la estrella plateada.
+- Luz fría de noche (flash directo, luz de luminarias, neón azul), grano de película, tonos desaturados y azulados.
+- Lugares reales de Monterrey: azoteas con el cerro de fondo, estacionamientos, puentes, calles de noche. Nada de estudio blanco.
+- Gente real de la comunidad, seria, mirando a cámara; poses tranquilas.
+- Detalles muy cerca: la tela, el relieve del bordado, la estrella plateada, el número de pieza.
 
-### Prendas (cómo se ve la marca puesta) ✎
-- Oversize de hombro caído, tela pesada, lavado vintage (negro deslavado, hueso, concreto).
-- Gráficos discretos al frente (estrella pequeña en el pecho) y la pieza fuerte en la espalda.
-- Detalle de lujo: estrella metálica, bordado plata o etiqueta numerada en el dobladillo.
+### Prendas ✎
+- Oversize de hombro caído, tela pesada, lavados vintage fríos (negro deslavado, grafito, acero, niebla).
+- **Silencio:** estrella bordada plata en el pecho, letra gótica chica en la nuca o la manga.
+- **Ruido:** bordado de espalda completa, chenille o aplique, con el color vivo como acento.
+- Etiqueta numerada bordada en el dobladillo ("027/150") y la frase *The fabric fades. The star doesn't.* en la etiqueta interior.
 
 ---
 
-## 7. Siguientes pasos (cuando tú digas)
+## 7. Pendiente
+
+- **Historia de la marca:** se escribe después, cuando quieras contarla.
+
+## 8. Siguientes pasos (cuando tú digas)
 
 1. Revisa este documento: marca lo que no te guste o lo que cambiarías.
 2. **Logo:** 3 propuestas en SVG siguiendo la sección 6 (skill `logo-design`).

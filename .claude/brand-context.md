@@ -9,9 +9,12 @@
 - **Description**: Streetwear mexicano de lujo para quien se hizo estrella sin que nadie le diera permiso.
 - **Stage**: Prototipo de marca (sin tienda, sin producción todavía)
 - **Website**: N/A
-- **Market**: México (ventas en línea), precios en MXN
+- **Market**: Hecha en Monterrey, Nuevo León; vende en línea a todo México, precios en MXN
 
 ## Product
+- Todo bordado (nada impreso). Dos líneas: Silencio (bordado pequeño tono sobre tono, estrella plata) y Ruido (bordado grande, chenille, aplique, un color vivo)
+- Colores fríos (negro hielo, grafito, acero, niebla) + plata como firma; color vivo máximo 5 % (azul cobalto; rojo señal muy raro)
+- Estética: lujo silencioso + detalles góticos + vintage
 - Playeras y sudaderas oversize, tela pesada (playera 280–300 gsm, sudadera 400–450 gsm), lavados vintage
 - Precio: playera desde $1,200 MXN; sudadera ~$2,400–$2,900 MXN
 - Drops limitados y numerados; sin rebajas
