@@ -421,9 +421,11 @@ def embroidery():
     # sale del centro del cuello, sigue la linea del cuello y del hombro, baja por la manga
     # ondulando como espiral y termina en la estrella del puno.
     trazo = [(455, 240), (480, 258), (500, 268), (512, 272), (522, 262), (545, 249), (575, 239), (605, 233),
-             (628, 235), (645, 250), (654, 280), (657, 320), (660, 360), (670, 386), (692, 401), (722, 411),
-             (758, 421), (783, 434), (794, 456), (796, 480), (796, 500), (806, 515), (813, 527), (816, 536)]
+             (628, 235), (645, 250)]
     gp = [((X + 56) / 0.82, (Y - 18) / 0.82 - 40 + (2.2 * S if 520 < X < 660 and Y < 262 else 0)) for X, Y in trazo]
+    # union con la manga: punto de la costura del hombro donde llega el trazo
+    V0 = 0.62
+    gp.append(sleeve_pt(0.0, V0))
 
     def catmull(p0, p1, p2, p3, t):
         t2, t3 = t * t, t * t * t
@@ -434,8 +436,17 @@ def embroidery():
     for i in range(m):
         for j in range(60):
             p = catmull(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], j / 60)
-            g = (i + j / 60) / m
-            raw.append((p, 0.0, -8 - 39 * min(1.0, g / 0.45), "cuello" if g < 0.3 else "manga"))
+            raw.append((p, 0.0, -8 - 30 * (i + j / 60) / m, "cuello"))
+    # espiral alrededor de la manga: dos vueltas, termina al frente junto al puno
+    th0 = math.degrees(math.asin(V0 / 0.95))
+    TH_END = -710.0
+    n = 4000
+    for i in range(n + 1):
+        t = i / n
+        th = th0 + (TH_END - th0) * t
+        thn = (th + 180) % 360 - 180
+        v = math.sin(math.radians(thn)) * 0.95
+        raw.append((sleeve_pt(0.86 * t, v), thn, -47, "manga"))
     total = sum(math.hypot(raw[i][0][0] - raw[i - 1][0][0], raw[i][0][1] - raw[i - 1][0][1])
                 for i in range(1, len(raw)))
     run = 0.0
@@ -481,7 +492,7 @@ def embroidery():
             out += items
             dust += dd_items
     if VIEW[0] == 'frente':
-        p = ((838 + 56) / 0.82, (530 - 18) / 0.82 - 40)
+        p = sleeve_pt(0.905, math.sin(math.radians(-710 + 720)) * 0.95)
         out.append(star(p[0], p[1], 5.0 * S, -40))
     return (f'<g clip-path="url(#cPrenda{VIEW[0]})"><g filter="url(#raise)">{"".join(dust)}{"".join(out)}</g></g>')
 
@@ -565,25 +576,37 @@ def prenda(view):
 
 
 def main(out):
-    W, H = 1900, 1100
+    W, H = 1900, 1260
+    SC, OY = 0.82, 18
+    OXF, OXB = -56.0, 874.0
+
+    def cf(p):        # coordenadas de la prenda -> lienzo (frente)
+        return (OXF + p[0] * SC, OY + (p[1] + 40) * SC)
+
+    def cb(p):        # espalda (vista en espejo)
+        return (OXB + (2 * CX - p[0]) * SC, OY + (p[1] + 40) * SC)
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {W} {H}" '
          f'width="{W}" height="{H}">', defs(),
          f'<rect width="{W}" height="{H}" fill="#101318"/>',
          f'<rect width="{W}" height="{H}" filter="url(#concrete)" opacity=".16"/>',
          f'<rect width="{W}" height="{H}" fill="url(#gVig)"/>',
-         f'<g id="frente" transform="translate(0 40)">{prenda("frente")}</g>']
-
-    def cf(p):
-        return (p[0], p[1] + 40)
-    z1 = cf(((600 + 56) / 0.82, (262 - 18) / 0.82 - 40))
-    z2 = cf(((790 + 56) / 0.82, (492 - 18) / 0.82 - 40))
-    zooms = [(z1, 2.6, (1300, 150, 540, 390), "Sigue la línea del cuello y del hombro, con los destellos más grandes"),
-             (z2, 2.6, (1300, 590, 540, 390), "Baja ondulando por la manga, se apaga y llega a la estrella del puño")]
-    for k, ((ZX, ZY), ZS, (bx, by, bw, bh), cap) in enumerate(zooms):
+         f'<g id="frente" transform="translate({OXF} {OY}) scale({SC}) translate(0 40)">{prenda("frente")}</g>',
+         f'<g id="espalda" transform="translate({OXB} {OY}) scale({SC}) translate({2 * CX} 40) scale(-1 1)">'
+         f'{prenda("espalda")}</g>']
+    s.append(f'<text x="{cf((CX, 0))[0]:.0f}" y="690" text-anchor="middle" class="vista">FRENTE</text>')
+    s.append(f'<text x="{cb((CX, 0))[0]:.0f}" y="690" text-anchor="middle" class="vista">ESPALDA</text>')
+    z1 = cf((CX + 10 * S, 250 + 2.5 * S))
+    z2 = cb(sleeve_pt(0.45, 0.0))
+    z3 = cf(lerp(sleeve_pt(0.83, 0.0), sleeve_pt(0.905, 0.0), 0.5))
+    zooms = [("frente", z1, (60, 800, 570, 390), "Frente: sigue la línea del cuello y del hombro y empieza a girar"),
+             ("espalda", z2, (665, 800, 570, 390), "Espalda: la espiral pasa por atrás del brazo"),
+             ("frente", z3, (1270, 800, 570, 390), "Puño: se apagan a hilo acero y llega la estrella")]
+    ZS = 3.2
+    for k, (ref, (ZX, ZY), (bx, by, bw, bh), cap) in enumerate(zooms):
         s.append(f'<clipPath id="cZoom{k}"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6"/></clipPath>')
         s.append(f'<g clip-path="url(#cZoom{k})"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="#101318"/>'
                  f'<g transform="translate({bx + bw / 2} {by + bh / 2}) scale({ZS}) translate({-ZX:.1f} {-ZY:.1f})">'
-                 f'<use href="#frente"/></g>'
+                 f'<use href="#{ref}"/></g>'
                  f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="url(#gVig)" opacity=".45"/></g>')
         s.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="none" stroke="#3A414B" '
                  f'stroke-width="1.2"/>')
@@ -595,12 +618,13 @@ def main(out):
         s.append(f'<text x="{bx}" y="{by - 14}" class="cap">{k + 1} · {cap}</text>')
     s.append('<style>.h1{font:40px "Pirata One",serif;fill:#D6DBE0}.sub{font:16px Inter,sans-serif;fill:#8A939D}'
              '.cap{font:14px Inter,sans-serif;fill:#8A939D}.tag{font:600 15px Inter,sans-serif;fill:#D6DBE0}'
-             '.tag2{font:600 12px Inter,sans-serif;fill:#8A939D}</style>')
+             '.tag2{font:600 12px Inter,sans-serif;fill:#8A939D}'
+             '.vista{font:600 13px Inter,sans-serif;fill:#8A939D;letter-spacing:4px}</style>')
     s.append('<text x="60" y="70" class="h1">Sudadera sin capucha · Del cuello al puño</text>')
-    s.append('<text x="60" y="100" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · estela de destellos '
-             'bordados en plata, del cuello a la estrella del puño</text>')
-    s.append(f'<text x="60" y="{H - 40}" class="cap">Recorrido según tu dibujo: sale del centro del cuello, sigue su '
-             f'línea y la del hombro, baja ondulando por la manga izquierda y se apaga hacia acero.</text>')
+    s.append('<text x="60" y="100" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · una estela de '
+             'destellos bordados en plata que sigue el cuello y el hombro, gira en espiral por la manga y se apaga hacia acero hasta la estrella del puño</text>')
+    s.append(f'<text x="60" y="{H - 28}" class="cap">Sigue tu trazo por el cuello y el hombro; en la manga da dos vueltas en espiral: lo que no se ve de frente '
+             f'está en la espalda. Manga izquierda de quien la usa.</text>')
     s.append('</svg>')
     with open(out, "w") as f:
         f.write("\n".join(s))
