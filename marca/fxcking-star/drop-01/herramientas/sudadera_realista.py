@@ -228,7 +228,7 @@ def satin_color(theta, base=0.0):
 def spiral_state(t):
     """theta 60 -> -360 grados (vuelta y algo). Devuelve (u, v, visible)."""
     u = 0.0 + (0.85 - 0.0) * t
-    th = 60 - 420 * t
+    th = 72 - 432 * t
     th = (th + 180) % 360 - 180
     vis = abs(th) <= 90
     return u, math.sin(math.radians(th)) * 0.97, vis, th
@@ -397,28 +397,28 @@ def embroidery():
     w, y = 2.6 * S, 214.0
     ol, orr = (CX - 10.5 * S - w * 0.95, y - 2), (CX + 10.5 * S + w * 0.95, y - 2)
     cc = (CX, y + 9.5 * S + w * 1.6)
-    ta = 0.8
+    ta = 0.93
     A = ((1 - ta) ** 2 * ol[0] + 2 * (1 - ta) * ta * cc[0] + ta * ta * orr[0],
          (1 - ta) ** 2 * ol[1] + 2 * (1 - ta) * ta * cc[1] + ta * ta * orr[1] + 0.6 * S)
     u0, v0, _, _ = spiral_state(0)
     B = sleeve_pt(u0, v0)
-    K = (A[0] * 0.4 + B[0] * 0.6, max(A[1], B[1]) + 4.5 * S)
+    K = (A[0] * 0.5 + B[0] * 0.5, (A[1] + B[1]) / 2 + 1.2 * S)
     nb = 600
     for i in range(nb):
         t = i / nb
         p = ((1 - t) ** 2 * A[0] + 2 * (1 - t) * t * K[0] + t * t * B[0],
              (1 - t) ** 2 * A[1] + 2 * (1 - t) * t * K[1] + t * t * B[1])
-        pts.append((0.2 * t, p, True, 0.0, -12 - 35 * t))
+        pts.append((0.2 * t, p, True, 0.0, -12 - 35 * t, True))
     # 2) la espiral de la manga
     n = 3000
     for i in range(n + 1):
         t = i / n
         u, v, vis, th = spiral_state(t)
-        pts.append((0.2 + 0.8 * t, sleeve_pt(u, v), vis, th, -47))
+        pts.append((0.2 + 0.8 * t, sleeve_pt(u, v), vis, th, -47, False))
     # recorre la espiral por distancia (en cm de tela), dejando puntos visibles y ocultos
     acc, nxt = 0.0, 0.0
     for i in range(1, len(pts)):
-        t, p, vis, th, rot0 = pts[i]
+        t, p, vis, th, rot0, cuerpo = pts[i]
         p0 = pts[i - 1][1]
         acc += math.hypot(p[0] - p0[0], p[1] - p0[1]) / S
         if acc < nxt:
@@ -430,7 +430,10 @@ def embroidery():
         R = (1.3 - 0.85 * f) * S * rnd.uniform(0.6, 1.1) * min(1.0, 0.55 + acc / 6)       # radio: 13 mm -> 4.5 mm
         spread = (2.6 - 1.9 * f) * S * min(1.0, 0.25 + acc / 4)
         dx, dy = rnd.uniform(-spread, spread) * 0.6, rnd.uniform(-spread, spread)
-        q = (p[0] + dx * N[0] + dy * D[0], p[1] + dx * N[1] + dy * D[1])
+        if cuerpo:   # por la linea del hombro: solo hacia abajo, sin salirse de la prenda
+            q = (p[0] + dx * 0.5, p[1] + abs(dy) * 0.45 + 0.4 * S)
+        else:
+            q = (p[0] + dx * N[0] + dy * D[0], p[1] + dx * N[1] + dy * D[1])
         if not vis or abs(th) > 86:
             continue
         base = 0.08 - 0.35 * f                  # plata -> acero
@@ -450,7 +453,7 @@ def embroidery():
                         f'r="{0.1 * S:.2f}" fill="url(#gDot)"/>')
     p = sleeve_pt(0.905, 0.0)
     out.append(star(p[0], p[1], 5.0 * S, -40))
-    return f'<g filter="url(#raise)">{"".join(dust)}{"".join(out)}</g>'
+    return (f'<g clip-path="url(#cPrenda)"><g filter="url(#raise)">{"".join(dust)}{"".join(out)}</g></g>')
 
 
 # ---------- documento ----------
@@ -539,7 +542,7 @@ def main(out):
          f'<g id="prenda" transform="translate(0 40)">{prenda()}</g>']
     t0 = lerp(sleeve_pt(*spiral_state(0.0)[:2]), (CX + 13 * S, 250.0), 0.45)
     s0 = lerp(sleeve_pt(*spiral_state(0.92)[:2]), sleeve_pt(0.9, 0.0), 0.55)
-    zooms = [((t0[0], t0[1] + 40), 3.4, (1300, 150, 540, 390), "Sale del cuello y cruza el hombro hacia la manga"),
+    zooms = [((t0[0], t0[1] + 40), 3.4, (1300, 150, 540, 390), "Sale del cuello y sigue la línea del hombro hasta la manga"),
              ((s0[0], s0[1] + 40), 3.4, (1300, 590, 540, 390), "Puño: se hacen chicos y se apagan a hilo acero; llega la estrella")]
     for k, ((ZX, ZY), ZS, (bx, by, bw, bh), cap) in enumerate(zooms):
         s.append(f'<clipPath id="cZoom{k}"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6"/></clipPath>')
@@ -561,7 +564,7 @@ def main(out):
     s.append('<text x="60" y="78" class="h1">Sudadera sin capucha · Del cuello al puño</text>')
     s.append('<text x="60" y="108" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · estela de destellos bordados en satinado plata '
              'que se apagan hacia acero</text>')
-    s.append(f'<text x="60" y="{H - 40}" class="cap">Vista de frente. La estela sale del cuello, baja por el hombro y da la vuelta al brazo: '
+    s.append(f'<text x="60" y="{H - 40}" class="cap">Vista de frente. La estela sale del cuello, sigue la línea del hombro y en la manga da la vuelta al brazo: '
              f'cruza el frente, sigue por atrás (también lleva destellos) y regresa al frente hasta la estrella del puño.</text>')
     s.append('</svg>')
     with open(out, "w") as f:
