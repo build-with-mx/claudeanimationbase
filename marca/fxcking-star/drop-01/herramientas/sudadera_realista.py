@@ -13,6 +13,8 @@ CX = 640          # centro de la prenda
 RND = random.Random(11)
 
 TELA = "#2B3038"
+NECK = [9.5]      # profundidad del cuello en cm (frente 9.5, espalda 3)
+VIEW = ['frente']
 LOGO_STAR = [(140.6, 110.7), (176.4, 112.3), (148.3, 134.6), (157.9, 169.2), (128.0, 149.4),
              (98.1, 169.2), (107.7, 134.6), (79.6, 112.3), (115.4, 110.7), (128.0, 77.1)]
 
@@ -70,7 +72,7 @@ def body_path():
     x = BX
     neck_l, neck_r = (CX - 10.5 * S, 214.0), (CX + 10.5 * S, 214.0)
     pts = [f"M{neck_l[0]:.1f} {neck_l[1]:.1f}",
-           f"Q{CX} {214 + 9.5 * S:.1f} {neck_r[0]:.1f} {neck_r[1]:.1f}",
+           f"Q{CX} {214 + NECK[0] * S:.1f} {neck_r[0]:.1f} {neck_r[1]:.1f}",
            f"L{SH_TOP[0]:.1f} {SH_TOP[1]:.1f}",
            f"L{SH_BOT[0]:.1f} {SH_BOT[1]:.1f}",
            f"Q{x + 2} {hem_y - 160:.1f} {x} {hem_y:.1f}",
@@ -130,14 +132,14 @@ def collar():
     out = []
     lx, rx, y = CX - 10.5 * S, CX + 10.5 * S, 214.0
     # interior (espalda vista por dentro del cuello)
-    out.append(f'<path d="M{lx:.1f} {y:.1f} Q{CX} {y + 9.5 * S:.1f} {rx:.1f} {y:.1f} Q{CX} {y - 4.5 * S:.1f} {lx:.1f} '
+    out.append(f'<path d="M{lx:.1f} {y:.1f} Q{CX} {y + NECK[0] * S:.1f} {rx:.1f} {y:.1f} Q{CX} {y - 4.5 * S:.1f} {lx:.1f} '
                f'{y:.1f} Z" fill="#1A1D22"/>')
     out.append(f'<path d="M{lx + 12:.1f} {y + 2:.1f} Q{CX} {y - 3.2 * S:.1f} {rx - 12:.1f} {y + 2:.1f}" '
                f'fill="none" stroke="#0E1013" stroke-width="5" filter="url(#blur3)" opacity=".8"/>')
     # banda de resorte
     outer_l, outer_r = (lx - w * 0.95, y - 2), (rx + w * 0.95, y - 2)
-    band = (f'M{outer_l[0]:.1f} {outer_l[1]:.1f} Q{CX} {y + 9.5 * S + w * 1.6:.1f} {outer_r[0]:.1f} {outer_r[1]:.1f} '
-            f'L{rx:.1f} {y:.1f} Q{CX} {y + 9.5 * S:.1f} {lx:.1f} {y:.1f} Z')
+    band = (f'M{outer_l[0]:.1f} {outer_l[1]:.1f} Q{CX} {y + NECK[0] * S + w * 1.6:.1f} {outer_r[0]:.1f} {outer_r[1]:.1f} '
+            f'L{rx:.1f} {y:.1f} Q{CX} {y + NECK[0] * S:.1f} {lx:.1f} {y:.1f} Z')
     out.append(f'<path d="{band}" fill="url(#gRibCollar)"/>')
     for i in range(141):
         t = i / 140
@@ -145,12 +147,12 @@ def collar():
         def q(p0, p1, p2, t):
             return ((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
                     (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
-        a = q((lx, y), (CX, y + 9.5 * S), (rx, y), t)
-        b = q(outer_l, (CX, y + 9.5 * S + w * 1.6), outer_r, t)
+        a = q((lx, y), (CX, y + NECK[0] * S), (rx, y), t)
+        b = q(outer_l, (CX, y + NECK[0] * S + w * 1.6), outer_r, t)
         out.append(f'<line x1="{a[0]:.2f}" y1="{a[1]:.2f}" x2="{b[0]:.2f}" y2="{b[1]:.2f}" class="rib"/>')
-    out.append(f'<path d="M{outer_l[0]:.1f} {outer_l[1]:.1f} Q{CX} {y + 9.5 * S + w * 1.6:.1f} {outer_r[0]:.1f} '
+    out.append(f'<path d="M{outer_l[0]:.1f} {outer_l[1]:.1f} Q{CX} {y + NECK[0] * S + w * 1.6:.1f} {outer_r[0]:.1f} '
                f'{outer_r[1]:.1f}" class="costura" fill="none"/>')
-    out.append(f'<path d="M{outer_l[0] - 3:.1f} {outer_l[1] + 3:.1f} Q{CX} {y + 9.5 * S + w * 1.6 + 5:.1f} '
+    out.append(f'<path d="M{outer_l[0] - 3:.1f} {outer_l[1] + 3:.1f} Q{CX} {y + NECK[0] * S + w * 1.6 + 5:.1f} '
                f'{outer_r[0] + 3:.1f} {outer_r[1] + 3:.1f}" class="pespunte" fill="none"/>')
     return out
 
@@ -393,28 +395,33 @@ def embroidery():
     out, dust = [], []
     rnd = random.Random(5)
     pts = []
-    # 1) del cuello al hombro, por el pecho
+    # Una sola espiral del cuello al puno: el hombro es un cono (cuello -> sisa) y sigue la manga.
     w, y = 2.6 * S, 214.0
     ol, orr = (CX - 10.5 * S - w * 0.95, y - 2), (CX + 10.5 * S + w * 0.95, y - 2)
     cc = (CX, y + 9.5 * S + w * 1.6)
-    ta = 0.93
-    A = ((1 - ta) ** 2 * ol[0] + 2 * (1 - ta) * ta * cc[0] + ta * ta * orr[0],
-         (1 - ta) ** 2 * ol[1] + 2 * (1 - ta) * ta * cc[1] + ta * ta * orr[1] + 0.6 * S)
-    u0, v0, _, _ = spiral_state(0)
-    B = sleeve_pt(u0, v0)
-    K = (A[0] * 0.5 + B[0] * 0.5, (A[1] + B[1]) / 2 + 1.2 * S)
-    nb = 600
-    for i in range(nb):
-        t = i / nb
-        p = ((1 - t) ** 2 * A[0] + 2 * (1 - t) * t * K[0] + t * t * B[0],
-             (1 - t) ** 2 * A[1] + 2 * (1 - t) * t * K[1] + t * t * B[1])
-        pts.append((0.2 * t, p, True, 0.0, -12 - 35 * t, True))
-    # 2) la espiral de la manga
-    n = 3000
+
+    def collar_pt(ta, drop=0.6 * S):
+        return ((1 - ta) ** 2 * ol[0] + 2 * (1 - ta) * ta * cc[0] + ta * ta * orr[0],
+                (1 - ta) ** 2 * ol[1] + 2 * (1 - ta) * ta * cc[1] + ta * ta * orr[1] + drop)
+    NT, NB = collar_pt(0.97, 0.3 * S), collar_pt(0.78, 0.8 * S)
+
+    def tube(ug, v):
+        if ug >= 0:
+            return sleeve_pt(ug, v)
+        k = ug + 1.0                      # 0 en el cuello -> 1 en la costura del hombro
+        top = lerp(NT, SH_TOP, k)
+        bot = lerp(NB, SH_BOT, k)
+        top = (top[0], top[1] + 0.35 * S)
+        return lerp(bot, top, (v + 1) / 2)
+    n = 4000
     for i in range(n + 1):
         t = i / n
-        u, v, vis, th = spiral_state(t)
-        pts.append((0.2 + 0.8 * t, sleeve_pt(u, v), vis, th, -47, False))
+        ug = -1.0 + t / 0.29 if t < 0.29 else (t - 0.29) / 0.71 * 0.85   # por largo real: hombro 20 cm, manga 49 cm
+        th = 90 - 450 * t
+        th = (th + 180) % 360 - 180
+        vis = abs(th) <= 90
+        v = math.sin(math.radians(th)) * 0.95
+        pts.append((t, tube(ug, v), vis, th, -12 - 35 * min(1.0, t / 0.35), False))
     # recorre la espiral por distancia (en cm de tela), dejando puntos visibles y ocultos
     acc, nxt = 0.0, 0.0
     for i in range(1, len(pts)):
@@ -424,36 +431,38 @@ def embroidery():
         if acc < nxt:
             continue
         f = t                                   # 0 arriba -> 1 en el puno
-        nxt = acc + 0.75 + 2.0 * f ** 1.4        # separacion en cm
+        nxt = acc + 0.7 + 2.0 * f ** 1.5        # separacion en cm
         if t > 0.98:
             break
         R = (1.3 - 0.85 * f) * S * rnd.uniform(0.6, 1.1) * min(1.0, 0.55 + acc / 6)       # radio: 13 mm -> 4.5 mm
         spread = (2.6 - 1.9 * f) * S * min(1.0, 0.25 + acc / 4)
         dx, dy = rnd.uniform(-spread, spread) * 0.6, rnd.uniform(-spread, spread)
-        if cuerpo:   # por la linea del hombro: solo hacia abajo, sin salirse de la prenda
-            q = (p[0] + dx * 0.5, p[1] + abs(dy) * 0.45 + 0.4 * S)
-        else:
-            q = (p[0] + dx * N[0] + dy * D[0], p[1] + dx * N[1] + dy * D[1])
-        if not vis or abs(th) > 86:
-            continue
+        sc = 0.7 if t < 0.29 else 1.0
+        q = (p[0] + (dx * N[0] + dy * D[0]) * sc, p[1] + (dx * N[1] + dy * D[1]) * sc)
+        vis_here = abs(th) <= 86 if VIEW[0] == 'frente' else abs(th) >= 94
         base = 0.08 - 0.35 * f                  # plata -> acero
         rot = rot0 + rnd.uniform(-14, 14)
-        out.append(sparkle(q[0], q[1], max(R, 2.6), rot, base))
+        items = [sparkle(q[0], q[1], max(R, 2.6), rot, base)]
         # satelites: 1-2 destellos chicos como en el emoji
         for _ in range(rnd.choice((0, 1, 1, 2)) if f < 0.8 else 0):
             a = rnd.uniform(0, 2 * math.pi)
             dd = R * rnd.uniform(1.5, 2.3)
-            out.append(sparkle(q[0] + math.cos(a) * dd, q[1] + math.sin(a) * dd, max(R * 0.42, 2.6),
-                               rot, base - 0.05))
+            items.append(sparkle(q[0] + math.cos(a) * dd, q[1] + math.sin(a) * dd, max(R * 0.42, 2.6),
+                                 rot, base - 0.05))
         # polvo de estrellas: puntos de 2 mm
+        dd_items = []
         for _ in range(int(3 * (1 - f)) + 1):
             a = rnd.uniform(0, 2 * math.pi)
             dd = R * rnd.uniform(1.6, 3.4)
-            dust.append(f'<circle cx="{q[0] + math.cos(a) * dd:.2f}" cy="{q[1] + math.sin(a) * dd:.2f}" '
-                        f'r="{0.1 * S:.2f}" fill="url(#gDot)"/>')
-    p = sleeve_pt(0.905, 0.0)
-    out.append(star(p[0], p[1], 5.0 * S, -40))
-    return (f'<g clip-path="url(#cPrenda)"><g filter="url(#raise)">{"".join(dust)}{"".join(out)}</g></g>')
+            dd_items.append(f'<circle cx="{q[0] + math.cos(a) * dd:.2f}" cy="{q[1] + math.sin(a) * dd:.2f}" '
+                            f'r="{0.1 * S:.2f}" fill="url(#gDot)"/>')
+        if vis_here:
+            out += items
+            dust += dd_items
+    if VIEW[0] == 'frente':
+        p = sleeve_pt(0.905, 0.0)
+        out.append(star(p[0], p[1], 5.0 * S, -40))
+    return (f'<g clip-path="url(#cPrenda{VIEW[0]})"><g filter="url(#raise)">{"".join(dust)}{"".join(out)}</g></g>')
 
 
 # ---------- documento ----------
@@ -497,22 +506,24 @@ def defs():
   <stop offset=".45" stop-color="#FFF" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
 <radialGradient id="gDot" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#B9C0C7"/>
   <stop offset=".6" stop-color="#7E868F"/><stop offset="1" stop-color="#4E555D"/></radialGradient>
-<clipPath id="cPrenda"><path d="{body_path()}"/><path d="{sleeve_path()}"/><path d="{sleeve_path(True)}"/></clipPath>
 <style>.rib{{stroke:#1B1E23;stroke-width:.9;opacity:.85}}
 .costura{{stroke:#1A1D22;stroke-width:1.3}}
 .pespunte{{stroke:#4A525D;stroke-width:.8;stroke-dasharray:2.2 1.6;opacity:.9}}</style>
 </defs>'''
 
 
-def prenda():
-    p = []
+def prenda(view):
+    VIEW[0] = view
+    NECK[0] = 9.5 if view == 'frente' else 3.0
+    p = [f'<clipPath id="cPrenda{view}"><path d="{body_path()}"/><path d="{sleeve_path()}"/>'
+         f'<path d="{sleeve_path(True)}"/></clipPath>']
     # sombra en el piso
     p.append(f'<g filter="url(#shadow)" opacity=".85" transform="translate(10 16)"><path d="{body_path()}" fill="#000"/>'
              f'<path d="{sleeve_path()}" fill="#000"/><path d="{sleeve_path(True)}" fill="#000"/></g>')
     p.append(f'<g><path d="{sleeve_path()}" fill="{TELA}"/><path d="{sleeve_path(True)}" fill="{TELA}"/>'
              f'<path d="{body_path()}" fill="{TELA}"/></g>')
     # texturas y luz, recortadas a la prenda
-    p.append('<g clip-path="url(#cPrenda)">'
+    p.append(f'<g clip-path="url(#cPrenda{view})">'
              '<rect x="0" y="0" width="1300" height="1100" filter="url(#dye)" opacity=".18"/>'
              f'{folds()}'
              '<rect x="0" y="0" width="1300" height="1100" filter="url(#fleece)" opacity=".22"/>'
@@ -533,22 +544,37 @@ def prenda():
 
 
 def main(out):
-    W, H = 1900, 1100
+    W, H = 1900, 1260
+    SC, OY = 0.82, 18
+    OXF, OXB = -56.0, 874.0
+
+    def cf(p):        # coordenadas de la prenda -> lienzo (frente)
+        return (OXF + p[0] * SC, OY + (p[1] + 40) * SC)
+
+    def cb(p):        # espalda (vista en espejo)
+        return (OXB + (2 * CX - p[0]) * SC, OY + (p[1] + 40) * SC)
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {W} {H}" '
          f'width="{W}" height="{H}">', defs(),
          f'<rect width="{W}" height="{H}" fill="#101318"/>',
          f'<rect width="{W}" height="{H}" filter="url(#concrete)" opacity=".16"/>',
          f'<rect width="{W}" height="{H}" fill="url(#gVig)"/>',
-         f'<g id="prenda" transform="translate(0 40)">{prenda()}</g>']
-    t0 = lerp(sleeve_pt(*spiral_state(0.0)[:2]), (CX + 13 * S, 250.0), 0.45)
-    s0 = lerp(sleeve_pt(*spiral_state(0.92)[:2]), sleeve_pt(0.9, 0.0), 0.55)
-    zooms = [((t0[0], t0[1] + 40), 3.4, (1300, 150, 540, 390), "Sale del cuello y sigue la línea del hombro hasta la manga"),
-             ((s0[0], s0[1] + 40), 3.4, (1300, 590, 540, 390), "Puño: se hacen chicos y se apagan a hilo acero; llega la estrella")]
-    for k, ((ZX, ZY), ZS, (bx, by, bw, bh), cap) in enumerate(zooms):
+         f'<g id="frente" transform="translate({OXF} {OY}) scale({SC}) translate(0 40)">{prenda("frente")}</g>',
+         f'<g id="espalda" transform="translate({OXB} {OY}) scale({SC}) translate({2 * CX} 40) scale(-1 1)">'
+         f'{prenda("espalda")}</g>']
+    s.append(f'<text x="{cf((CX, 0))[0]:.0f}" y="690" text-anchor="middle" class="vista">FRENTE</text>')
+    s.append(f'<text x="{cb((CX, 0))[0]:.0f}" y="690" text-anchor="middle" class="vista">ESPALDA</text>')
+    z1 = cf((SH_TOP[0] - 4 * S, SH_TOP[1] + 6 * S))
+    z2 = cb(sleeve_pt(0.5, 0.0))
+    z3 = cf(lerp(sleeve_pt(0.83, 0.0), sleeve_pt(0.905, 0.0), 0.5))
+    zooms = [("frente", z1, (60, 800, 570, 390), "Frente: desde el cuello ya va girando por el hombro"),
+             ("espalda", z2, (665, 800, 570, 390), "Espalda: la estela sigue por atrás del brazo"),
+             ("frente", z3, (1270, 800, 570, 390), "Puño: se apagan a hilo acero y llega la estrella")]
+    ZS = 3.2
+    for k, (ref, (ZX, ZY), (bx, by, bw, bh), cap) in enumerate(zooms):
         s.append(f'<clipPath id="cZoom{k}"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6"/></clipPath>')
         s.append(f'<g clip-path="url(#cZoom{k})"><rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="#101318"/>'
                  f'<g transform="translate({bx + bw / 2} {by + bh / 2}) scale({ZS}) translate({-ZX:.1f} {-ZY:.1f})">'
-                 f'<use href="#prenda"/></g>'
+                 f'<use href="#{ref}"/></g>'
                  f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="url(#gVig)" opacity=".45"/></g>')
         s.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="none" stroke="#3A414B" '
                  f'stroke-width="1.2"/>')
@@ -560,12 +586,13 @@ def main(out):
         s.append(f'<text x="{bx}" y="{by - 14}" class="cap">{k + 1} · {cap}</text>')
     s.append('<style>.h1{font:40px "Pirata One",serif;fill:#D6DBE0}.sub{font:16px Inter,sans-serif;fill:#8A939D}'
              '.cap{font:14px Inter,sans-serif;fill:#8A939D}.tag{font:600 15px Inter,sans-serif;fill:#D6DBE0}'
-             '.tag2{font:600 12px Inter,sans-serif;fill:#8A939D}</style>')
-    s.append('<text x="60" y="78" class="h1">Sudadera sin capucha · Del cuello al puño</text>')
-    s.append('<text x="60" y="108" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · estela de destellos bordados en satinado plata '
-             'que se apagan hacia acero</text>')
-    s.append(f'<text x="60" y="{H - 40}" class="cap">Vista de frente. La estela sale del cuello, sigue la línea del hombro y en la manga da la vuelta al brazo: '
-             f'cruza el frente, sigue por atrás (también lleva destellos) y regresa al frente hasta la estrella del puño.</text>')
+             '.tag2{font:600 12px Inter,sans-serif;fill:#8A939D}'
+             '.vista{font:600 13px Inter,sans-serif;fill:#8A939D;letter-spacing:4px}</style>')
+    s.append('<text x="60" y="70" class="h1">Sudadera sin capucha · Del cuello al puño</text>')
+    s.append('<text x="60" y="100" class="sub">Drop 01 · Línea Silencio · felpa grafito 400 g · una sola espiral de '
+             'destellos bordados en plata que gira desde el cuello y se apaga hacia acero hasta la estrella del puño</text>')
+    s.append(f'<text x="60" y="{H - 28}" class="cap">La espiral da una vuelta y cuarto: lo que no se ve de frente '
+             f'está en la espalda. Manga izquierda de quien la usa.</text>')
     s.append('</svg>')
     with open(out, "w") as f:
         f.write("\n".join(s))
