@@ -1,0 +1,26 @@
+# 90s Luxury Vintage · Sistema de desarrollo creativo (resumen operativo)
+
+Fuente: instrucciones del fundador, diciembre 2026. Sustituye la metodología anterior (fichas genéricas A/B/C).
+
+**Regla central:** la originalidad sale de la construcción (silueta, proporción, corte, paneles, costuras, textura, tratamiento, acabados, detalles funcionales), nunca de letras, parches, nombres o logotipos sobre prendas básicas.
+
+**Identidad:** 60 % Luxury Vintage + 40 % Vintage 90s · silueta relaxed oversized · gráficos discretos.
+**Paleta:** Washed Black, Charcoal, Vintage Grey, Aged White, Stone, Faded Brown.
+
+## Etapas por prenda
+1. **Investigación** con referencias reales (prendas, no outfits). No inventar referencias ni decir que se consultó lo que no se consultó.
+2. **Exploración:** 5 conceptos con ideas distintas (no variaciones de color/logo).
+3. **Crítica** sobre 100: originalidad 25 · diseño 20 · identidad 20 · construcción 15 · calidad visual 10 · fabricabilidad 10. Sin inflar; se descarta lo genérico.
+4. **Perfeccionamiento:** los 2 mejores, versión mejorada y recomendación argumentada.
+5. **Visualización:** frontal, posterior, lateral, acercamientos y textura. Si no hay render técnico fiel, se dice; no se presenta una imagen conceptual como modelo fabricable.
+6. **Fabricación** (tras aprobar): ficha técnica, composición, gramaje, medidas, tallas, tolerancias, confección, acabados, lavado, prototipo. Separar propuesta de valor comprobado físicamente.
+
+## Prohibido
+Estética universitaria genérica · exceso de parches · logotipos gigantes o aleatorios · gráficos de relleno · repetir cambiando colores · deportivo convencional · copiar marcas · sacrificar funcionalidad · aprobar algo mediocre por terminar rápido.
+
+## Control antes de presentar
+¿Es original? ¿Tiene identidad? ¿Se distingue de una genérica? ¿La construcción aporta? ¿Materiales adecuados? ¿Silueta con personalidad? ¿Atractiva sin logotipo? ¿Fabricable?
+
+## Estado
+- Camiseta 01: 5 conceptos presentados (`camiseta-autor/conceptos.png`): TORSIÓN, PUENTE, ARCHIVO, PLIEGUE, HUELLA. Pendiente: evaluación del fundador.
+- Las propuestas A/B/C de `camiseta/` quedan descartadas por genéricas.
