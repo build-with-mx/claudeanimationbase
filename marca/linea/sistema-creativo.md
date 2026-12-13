@@ -24,3 +24,9 @@ Estética universitaria genérica · exceso de parches · logotipos gigantes o a
 ## Estado
 - Camiseta 01: 5 conceptos presentados (`camiseta-autor/conceptos.png`): TORSIÓN, PUENTE, ARCHIVO, PLIEGUE, HUELLA. Pendiente: evaluación del fundador.
 - Las propuestas A/B/C de `camiseta/` quedan descartadas por genéricas.
+
+## Estado · Camiseta 01 (etapa 4)
+
+- Perfeccionadas HUELLA v2 y PUENTE v2: `camiseta-autor/huella-v2.png`, `camiseta-autor/puente-v2.png` (se generan con `herramientas/desarrollo_camiseta.py`).
+- Pendiente: que el usuario apruebe una. Después, etapa 5 (visualización) y etapa 6 (ficha técnica).
+- Todas las medidas y gramajes son propuestas sin validar con muestra física.
