@@ -30,3 +30,4 @@ Estética universitaria genérica · exceso de parches · logotipos gigantes o a
 - Perfeccionadas HUELLA v2 y PUENTE v2: `camiseta-autor/huella-v2.png`, `camiseta-autor/puente-v2.png` (se generan con `herramientas/desarrollo_camiseta.py`).
 - Pendiente: que el usuario apruebe una. Después, etapa 5 (visualización) y etapa 6 (ficha técnica).
 - Todas las medidas y gramajes son propuestas sin validar con muestra física.
+- Etapa 5 (prueba): `camiseta-autor/huella-prueba-realista.png`, ilustración generada con `herramientas/render_huella.py`. No es foto ni 3D fabricable.
