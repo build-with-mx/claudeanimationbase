@@ -1,0 +1,18 @@
+# Reliq · manga larga térmica con estampado completo (prueba)
+
+Dirección pedida por el usuario: prendas con arte tipo aerógrafo en toda la prenda, lavado vintage y bordes desgastados
+(referencia de estilo: fotos de Vale; el arte es propio, no se copia su Estatua de la Libertad ni su taxi).
+Esto cambia la regla anterior de "atractiva sin logos ni estampados" de `../especificaciones.md`: falta que el usuario confirme cuál manda.
+
+- `frente-v1.jpg`, `frente-v2.jpg`, `espalda-v1.jpg`: imágenes generadas con Higgsfield (modelo `z_image`, 0.15 créditos cada una, formato 3:4).
+  Son imágenes de concepto, no fotos de una prenda real ni arte listo para imprimir.
+- Tema: relicario gótico con cadenas, manos de mármol, velas, bóvedas y rosetón en humo; "Reliq" en letra gótica color vino.
+- Defectos conocidos: etiqueta blanca inventada en el cuello (v1 y v2), puños con resorte en vez de canto crudo,
+  "Reliq" mal escrito en la espalda, figuras completas en las mangas de la espalda en vez de manos.
+- El modelo por defecto de Higgsfield (mejor calidad y texto) exige plan de pago; `z_image` sí funciona con el plan gratis.
+
+Texto base usado (inglés): prenda extendida sobre piso de concreto gris, foto con celular y luz natural, sin modelo;
+"thin vintage waffle-knit thermal shirt, relaxed oversized, washed black faded to charcoal, contrast ringer collar in faded lilac-grey,
+raw frayed hem and cuffs; all-over 1990s airbrush-style print, monochrome smoky silver-grey and bone white: ornate gothic reliquary
+wrapped in chains, marble statue hands, melting candles, cathedral vaults and rose window dissolving into smoke; large blackletter
+'Reliq' in faded oxblood across the chest".
