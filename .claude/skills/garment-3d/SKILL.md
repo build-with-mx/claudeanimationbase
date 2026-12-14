@@ -161,6 +161,15 @@ Texture and mesh:
 - Where a photo hides part of a panel (sleeves crossing the body), do not mirror the print into the hole:
   duplicated letters, candles and chains are obvious. Continue only the smoke: mirror a blurred,
   colourless, brightness-limited copy of the ink across the hidden edge and fade it out with noise.
+- A flat-lay photo shows more than one panel at the hem: below the hem of the side you see, a strip of the
+  OTHER side sticks out (the back under the front hem, and the reverse). Map that strip onto the panel "as
+  one piece" and its hem carries foreign lines: the photo's own hem ridge, the edge between the two sides,
+  lint. It stayed hidden on the prototype (it fell right on the edge) and showed 5 cm inside the first
+  longer size; the user caught it. Each photo carries a `bajo` line in `fotos_reliq.py` (the top seam of
+  the hem, side to side): ink is cut just above it and `estampado.py` draws the hem itself. Measure it for
+  new photos, and after any change of length zoom on both hems before rendering a photo set.
+- The body print scales with the garment's width (the photo scale was measured at 60 cm chest), so another
+  size keeps the proportions of the approved prototype.
 - In tight folds (next to a dropped armhole) the wrong side of the cloth really is visible from outside.
   If the inner face is shaded darker "because it is the inside", those folds turn into jagged black
   patches. In the web viewer bake light for the inner face on its own (`ao.png`: red = outer face,

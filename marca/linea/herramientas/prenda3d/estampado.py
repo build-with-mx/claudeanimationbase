@@ -92,6 +92,13 @@ def tinta(photo, F, nombre, margen):
     prenda = polymask(photo.shape, draw, 3)
     rel = (P[..., 0] - P[..., 2]) / np.maximum(lum, 0.04)        # la tela de la foto es azulada; la tinta, neutra o cálida
     fuerte = np.maximum(sstep(0.40, 0.52, lum) * sstep(-0.16, -0.11, rel), sstep(-0.06, 0.02, rel) * sstep(0.10, 0.16, lum)) * (prenda > 0.5)
+    corte = 1.0
+    if 'bajo' in F:
+        # La foto es de la prenda tendida: bajo la línea del dobladillo siguen el dobladillo y, más abajo, la otra cara de
+        # la prenda, que asoma (y el piso). Nada de eso es estampado de esta cara: se corta poco antes de la línea.
+        yb = np.interp(np.arange(photo.shape[1]), [p[0] for p in F['bajo']], [p[1] for p in F['bajo']]).astype(f32)[None, :]
+        corte = 1 - sstep(yb - 30, yb - 10, np.arange(photo.shape[0], dtype=f32)[:, None])
+        fuerte = fuerte * (corte > 0.5)
     zona = sstep(0.015, 0.10, gblur(fuerte, margen))            # zona del dibujo, con margen para el humo
     lisa = ((prenda > 0.5) & (gblur(fuerte, 12) < 0.02) & (lum < 0.42)).astype(f32)   # pixeles que son solo tela
     n1 = gblur(P * lisa[..., None], 45); d1 = gblur(lisa, 45)
@@ -101,7 +108,7 @@ def tinta(photo, F, nombre, margen):
     tono = mix(f2, n1 / np.maximum(d1, 1e-4)[..., None], sstep(0.08, 0.35, d1))    # tono de la tela en cada zona de la foto
     delta = P - tono                                             # se pasa tal cual (también lo más oscuro que la tela)
     delta = delta * sstep(0.02, 0.07, np.abs(delta).max(-1))[..., None]   # lo que casi no se distingue de la tela es tela
-    a = zona
+    a = zona * corte
     print('  tinta %s: tela de la foto %s, estampado en %.0f%% de la prenda' % (nombre, (glob * 255).round(0), 100 * a[prenda > 0.5].mean()))
     return delta, a
 

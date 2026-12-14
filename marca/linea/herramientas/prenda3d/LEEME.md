@@ -60,8 +60,8 @@ Para ver cómo le queda una talla a una persona distinta del maniquí de fábric
   humo que sigue hacia los costados, la espalda y la vuelta de las mangas → confección (canalé del cuello
   y de los puños sobre sus propias piezas, costuras a la vista, dobladillo, etiqueta). También escribe el
   "mapa de material": qué tan alto queda cada punto (canalé, costuras, pespuntes) y dónde hay tejido waffle.
-- `fotos_reliq.py`: los puntos medidos a mano sobre cada foto (centro, escala, contorno visible, mangas).
-  Con fotos nuevas hay que volver a medirlos.
+- `fotos_reliq.py`: los puntos medidos a mano sobre cada foto (centro, escala, contorno visible, mangas y
+  la línea del dobladillo, donde se corta el dibujo). Con fotos nuevas hay que volver a medirlos.
 - `malla.py`: afina la malla, une las costuras (también las fruncidas, como la del puño), le da grosor a la
   tela (más al canalé) y escribe el `.glb`.
 - `normales.py`: el relieve (waffle, canalé, costuras) como mapa de normales para el `.glb`.
@@ -185,6 +185,15 @@ Textura y malla:
   lo pone después el render, igual en toda la prenda. Dos cuadrículas encimadas se ven mal.
 - Donde una foto tapa parte de la prenda (las mangas sobre el cuerpo) el dibujo no se inventa: solo sigue
   el humo, desenfocado y sin color. Copiar el dibujo en espejo se nota (salen velas y cadenas fantasma).
+- **La foto es de la prenda tendida: debajo de la orilla de una cara asoma la otra.** En la foto del frente,
+  bajo el dobladillo del frente se ve una franja de la espalda (y en la de la espalda, una del frente). Si
+  ese pedazo se pasa al panel "como si fuera una sola pieza", en la orilla salen rayas que no son suyas: la
+  línea del dobladillo de la foto, el borde entre las dos caras y hasta pelusas del piso. En el prototipo no
+  se veía porque caía justo en la orilla; al alargar la prenda 2.6 cm quedó 5 cm adentro y lo señaló el
+  usuario. Ahora cada foto lleva en `fotos_reliq.py` su línea `bajo` (la costura de arriba del dobladillo) y
+  la tinta se corta poco antes; el dobladillo lo dibuja `estampado.py`. Con fotos nuevas hay que medirla.
+- El dibujo crece o encoge con el ancho de la prenda (la escala se midió con 60 cm de pecho), para que en
+  otra talla ocupe lo mismo que en el prototipo aprobado. Las mangas ya seguían su largo.
 - El tejido waffle muy marcado parece mosaico. Cuadros de 3.2 mm, poco contraste, y la cuadrícula un poco
   ondulada (un tejido real no es perfecto).
 - En pliegues muy apretados (junto a la sisa) se llega a ver el revés de la tela. Si el revés se pinta
