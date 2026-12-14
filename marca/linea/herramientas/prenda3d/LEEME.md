@@ -1,12 +1,12 @@
 # Prendas en 3D
 
-Con esto una prenda de la marca pasa de **patrón plano** a **modelo 3D que se puede girar**:
+Con esto una prenda de la marca pasa de **patrón plano** a **modelo 3D con fotos de estudio**:
 se dibujan las piezas en milímetros, se cosen, se dejan caer sobre un maniquí con una simulación
-de tela (formfabric) y se les pone el estampado ya aprobado.
+de tela (formfabric), se les pone el estampado ya aprobado y se fotografían en Blender con luz de estudio.
 
-Sale: un visor para girar la prenda (un solo archivo `.html` que abre en computadora y celular),
-fotos, un video giratorio y un modelo `.glb` (el formato 3D que aceptan Blender, visores web y la
-mayoría de las tiendas).
+Sale: fotos de producto (con maniquí y sin él), un video giratorio, una hoja de presentación, un visor
+para girar la prenda (un solo archivo `.html` que abre en computadora y celular) y un modelo `.glb`
+(el formato 3D que aceptan Blender, visores web y la mayoría de las tiendas).
 
 **No es** un archivo para fábrica: las medidas son propuestas hasta tener una muestra física, y un
 estampado sacado de una imagen de concepto queda aproximado.
@@ -17,39 +17,46 @@ Todo se corre desde esta carpeta. `SIM` es la carpeta de trabajo que tú elijas 
 
 | # | Qué hace | Comando | Tarda |
 |---|----------|---------|-------|
-| 1 | Dibuja el patrón, lo cose y simula la caída | `python3 prenda.py 14 150 SIM` | 4 min |
+| 1 | Dibuja el patrón (8 piezas), lo cose, simula la caída y baja los brazos del maniquí | `python3 prenda.py 14 150 SIM` | 5 min |
 | 2 | Vista rápida sin estampado, para revisar la forma | `python3 prev.py SIM/prenda.obj SIM/prev.png` | segundos |
-| 3 | Estampado por capas + malla con grosor + maniquí + sombras + visor + GLB | `./hacer.sh SIM frente.jpg espalda.jpg fuentes/UnifrakturCook-Bold.ttf "Título" "Subtítulo"` | 3 min |
-| 4 | Fotos, video giratorio y hoja de presentación | `./entrega.sh SIM carpeta_de_salida hoja.json` | 3 min |
+| 3 | Estampado por capas + malla con grosor + maniquí + sombras + visor + GLB | `./hacer.sh SIM frente.jpg espalda.jpg fuentes/UnifrakturCook-Bold.ttf "Título" "Subtítulo"` | 4 min |
+| 4 | Fotos de estudio, video giratorio y hoja de presentación | `./entrega.sh SIM carpeta_de_salida hoja.json` | ~1 h 20 con Blender · 3 min sin él |
 
-Para probar rápido una medida: `python3 prenda.py 18 130 prueba L=820` (2 min, malla más gruesa).
+Para probar rápido una medida: `python3 prenda.py 22 80 prueba L=820` (1 a 2 min, malla más gruesa).
+Para probar la luz o el encuadre de una foto: `estudio.py SIM SIM/prueba --prueba --tomas frente --lado 640 --muestras 32` (20 s).
 
 ### Qué es cada archivo
 
-- `prenda.py`: las medidas (tabla `M`, en mm), las piezas, qué borde se cose con cuál, la pose del
-  maniquí y la simulación. Para otra prenda se copia y se cambian piezas y costuras.
+- `prenda.py`: las medidas (tabla `M`, en mm), las 8 piezas (frente, espalda, dos mangas, cuello de canalé
+  en dos mitades y dos puños), qué borde se cose con cuál, y la simulación en dos tiempos: primero la tela
+  cae con los brazos del maniquí abiertos y después los brazos bajan poco a poco con la tela siguiéndolos.
+  Para otra prenda se copia y se cambian piezas y costuras.
 - `estampado.py`: arma la textura **por capas**, como un diseño y no como una foto pegada:
   tela nueva y limpia (negro lavado, con desgaste en costuras) → la tinta separada de cada foto →
-  humo que sigue hacia los costados, la espalda y la vuelta de las mangas → confección (canalé de cuello
-  y puños, costuras a la vista, dobladillo, etiqueta). También escribe el "mapa de material": qué tan
-  alto queda cada punto (canalé, costuras, pespuntes) y dónde hay tejido waffle.
+  humo que sigue hacia los costados, la espalda y la vuelta de las mangas → confección (canalé del cuello
+  y de los puños sobre sus propias piezas, costuras a la vista, dobladillo, etiqueta). También escribe el
+  "mapa de material": qué tan alto queda cada punto (canalé, costuras, pespuntes) y dónde hay tejido waffle.
 - `fotos_reliq.py`: los puntos medidos a mano sobre cada foto (centro, escala, contorno visible, mangas).
   Con fotos nuevas hay que volver a medirlos.
-- `malla.py`: afina la malla, une las costuras, le da grosor a la tela y escribe el `.glb`.
+- `malla.py`: afina la malla, une las costuras (también las fruncidas, como la del puño), le da grosor a la
+  tela (más al canalé) y escribe el `.glb`.
 - `normales.py`: el relieve (waffle, canalé, costuras) como mapa de normales para el `.glb`.
 - `maniqui.py`: saca de formfabric el maniquí con su pose, para mostrar la prenda puesta.
-- `visor.tpl.html` + `visor.py`: el visor 3D (hecho aquí, sin bibliotecas externas). El tejido waffle se
-  calcula al dibujar, así se ve nítido a cualquier distancia. El maniquí se muestra como busto: se desvanece
-  bajo el dobladillo y arriba del cuello. Con `?piso` en la dirección sale entero y con sombra en el suelo.
-- `fotos.js`: abre el visor en un navegador sin pantalla para hornear las sombras suaves y sacar fotos.
-- `hoja.tpl.html`: la hoja de presentación. Los textos (nombre, paleta, detalles, medidas) van en un
-  `hoja.json` junto a la prenda.
+- `estudio.py`: **las fotos de estudio, con Blender.** Arma la escena (fondo sin fin, siete luces de caja
+  suave, cámara de 85 mm), le pone a la tela relieve de waffle y pelusa, corta la cabeza del maniquí como
+  en los de tienda, cose una etiqueta tejida por dentro de la nuca y saca 13 tomas: cinco generales con
+  maniquí, dos "fantasma" (sin maniquí, como las de tienda en línea) y seis detalles. También el giro.
+- `visor.tpl.html` + `visor.py`: el visor 3D para girar la prenda (hecho aquí, sin bibliotecas externas).
+  El maniquí se desvanece bajo el dobladillo y arriba del cuello. Con `?piso` en la dirección sale entero.
+- `fotos.js`: abre el visor en un navegador sin pantalla para hornear sus sombras y capturar la hoja.
+- `hoja.tpl.html`: la hoja de presentación. Los textos (nombre, paleta, detalles, medidas) y qué fotos
+  lleva van en un `hoja.json` junto a la prenda.
 - `hacer.sh`, `entrega.sh`: encadenan lo anterior.
 - `ffenv.py`: conecta con el motor de formfabric.
 - `fuentes/UnifrakturCook-Bold.ttf`: letra gótica libre (licencia SIL Open Font 1.1, de j. 'mach'
-  wust y Peter Wiegel) para re-escribir textos pequeños que la imagen trae mal.
+  wust y Peter Wiegel) para re-escribir textos pequeños que la imagen trae mal y para las etiquetas.
 
-## El motor (una sola vez por máquina)
+## El motor de tela (una sola vez por máquina)
 
 La simulación la hace formfabric (repositorio `build-with-mx/formfabric`). Su motor se compila
 y el resultado se guarda en `.herramientas/formfabric-motor/` (carpeta que git ignora, pesa 12 MB):
@@ -62,30 +69,81 @@ cp target/release/libffb_engine.so <repo>/.herramientas/formfabric-motor/ffb_eng
 ```
 
 Compilar descarga la versión de Rust que pide formfabric. Si formfabric está en otra carpeta:
-`FORMFABRIC_DIR=/ruta python3 prenda.py …`. No hace falta instalar nada con pip.
+`FORMFABRIC_DIR=/ruta python3 prenda.py …`.
 También se usan `numpy`, `Pillow`, `node` con Playwright y `ffmpeg`, que ya vienen en la sesión en la nube.
+
+## Fotos de estudio: Blender (una sola vez por máquina, con permiso)
+
+Blender se instala como módulo de Python (`bpy`), sin ventanas, en `.herramientas/blender/` (git la ignora;
+pesa casi 1 GB). **Es una instalación: se le pregunta al usuario antes.** En la nube se pierde al cerrar
+la sesión y hay que repetirla.
+
+```bash
+python3.11 -m venv <repo>/.herramientas/blender/venv                    # bpy 4.5 pide Python 3.11
+<repo>/.herramientas/blender/venv/bin/pip install bpy==4.5.17 numpy pillow
+```
+
+Se usa siempre con ese Python: `<repo>/.herramientas/blender/venv/bin/python estudio.py SIM salida …`.
+Sin tarjeta gráfica (4 núcleos) cada foto de 1600 px tarda ~3 min y cada detalle ~2 min.
+`entrega.sh` lo usa solo si está instalado; si no, saca las fotos del visor web.
 
 ## Lo que ya aprendimos (para no repetirlo)
 
+Simulación:
+
 - La simulación se corta a los 20 segundos por llamada; `prenda.py` ya la repite hasta completar
   los cuadros. Si la prenda sale arrugada bajo los brazos, faltaron cuadros.
-- Malla de 14 mm y no más fina: con 10 mm la simulación se vuelve cada vez más lenta y no termina.
-- `piel=` es la separación entre tela y maniquí (mm). Con 3 mm la espalda se pellizca entre los glúteos
-  del maniquí; con 12 mm cae limpia. Va en los ajustes de la simulación (`sim_settings`), no en `body_set`.
-- El final de la manga choca con la mano del maniquí y se arruga. `malla.py` rehace los últimos 8 cm de
-  cada manga como tubo limpio, guiándose por el patrón para que el estampado no se mueva.
-- Cuello y puños van **pintados** en el estampado. Cosidos como piezas aparte, la prenda se
-  resbalaba de los hombros.
+- Malla de 14 mm **en todas las piezas**. Con cuello y puños a 10 mm la simulación se fue haciendo más
+  lenta (de 1 a 19 s por cuadro) y al bajar los brazos la prenda terminó anudada.
+- `piel=` es la separación entre tela y maniquí (mm) y va en los ajustes de la simulación (`sim_settings`),
+  no en `body_set`. Con 3 mm la espalda se pellizca entre los glúteos del maniquí; con 12 mm el puño de
+  24 cm queda forzado sobre el antebrazo. Con 8 mm el puño queda bien, pero la espalda todavía hace un
+  pliegue al centro que casi no se ve en la vista rápida y sí con la luz de estudio.
+- `piel0=` deja caer la tela con una separación y la acerca a `piel` mientras bajan los brazos (los ajustes
+  cambiados a media simulación sí se aplican). **En prueba** para quitar ese pliegue: `piel0=12 piel=8`.
+- **Cuello de canalé como pieza cosida:** dos medias lunas con la forma exacta del escote (no una tira
+  recta estirada), cosidas 1 a 1 al cuerpo y entre sí sobre los hombros. Así no se resbala. Lo que sí
+  falló antes: el elástico de formfabric (`finish_add`), que tiraba la prenda de los hombros.
+- **Puños como pieza cosida:** un rectángulo cerrado en tubo y cosido a la boca de la manga con fruncido
+  (`ratio` = contorno de manga / contorno de puño). El puño tiene que colocarse **debajo** de la boca de la
+  manga: si empieza más arriba, la costura lo jala y queda volteado dentro de la manga.
+- En el antebrazo del maniquí la posición `along` no empieza en el codo: medido, el centro de la pieza
+  queda a `260 × along − 61` mm del codo. `prenda.py` ya lo calcula.
+- **Pose natural:** cambiar la pose con `body_pose` entre un cuadro y otro funciona y la tela la sigue.
+  Primero se deja caer con los brazos a 25° del cuerpo y luego bajan en 60 pasos suaves hasta 11°, con los
+  codos apenas doblados; 50 cuadros más de reposo. Bajarlos de golpe enreda las mangas con el cuerpo.
+- `body_joints()` devuelve un diccionario con la lista en `joints`; la posición con pose es `posed_position`.
+
+Textura y malla:
+
 - Pegar la foto tal cual deja "pintados" sus pliegues y su luz. Mejor separar la tinta: se calcula el tono
   de la tela en cada zona de la foto y se pasa solo la diferencia a una tela nueva. El brillo solo no
   alcanza para distinguir humo tenue de un pliegue iluminado: se usa además que la tela de la foto es
   azulada y la tinta no, y solo cuenta lo que queda cerca de tinta clara de verdad.
 - Antes de separar la tinta se quita la cuadrícula del tejido de la foto (un desenfoque leve); el tejido
-  lo pone después el visor, igual en toda la prenda. Dos cuadrículas encimadas se ven mal.
+  lo pone después el render, igual en toda la prenda. Dos cuadrículas encimadas se ven mal.
 - Donde una foto tapa parte de la prenda (las mangas sobre el cuerpo) el dibujo no se inventa: solo sigue
   el humo, desenfocado y sin color. Copiar el dibujo en espejo se nota (salen velas y cadenas fantasma).
-- El tejido waffle muy marcado parece mosaico. Cuadros de 3.2 mm y poco contraste.
+- El tejido waffle muy marcado parece mosaico. Cuadros de 3.2 mm, poco contraste, y la cuadrícula un poco
+  ondulada (un tejido real no es perfecto).
 - En pliegues muy apretados (junto a la sisa) se llega a ver el revés de la tela. Si el revés se pinta
-  más oscuro "porque es el interior", salen manchas negras con picos. El revés recibe su propia luz
-  horneada (canal verde de `ao.png`; el rojo es el derecho) y `malla.py` adelgaza el grosor en esos pliegues.
-- El maniquí entero bajo una prenda sin pantalón distrae; como busto que se desvanece, no.
+  más oscuro "porque es el interior", salen manchas negras con picos. En el visor web el revés recibe su
+  propia luz horneada y `malla.py` adelgaza el grosor en esos pliegues.
+- Una costura fruncida deja rendijas entre las dos piezas (no coinciden punto con punto): `malla.py`
+  pega cada punto suelto al borde de la otra pieza.
+- Si la prenda no trae puños como pieza, `malla.py` rehace los últimos 8 cm de cada manga como tubo limpio
+  (chocan con la mano del maniquí y se arrugan). Con puños cosidos ese paso se salta solo.
+
+Fotos de estudio (Blender):
+
+- Las luces de área en vatios se pasan fácil: la primera prueba salió nueve veces sobreexpuesta. Los
+  valores que quedaron están en `estudio.py`; se revisa siempre con `--prueba` antes del juego completo.
+- El fondo se quema a blanco si es muy claro: con la vista "Standard" un gris de 0.41 da el gris claro de
+  foto de producto. La tela negra necesita poca "pelusa" (sheen 0.3) o se ve gris.
+- Gira la prenda, no la cámara: así la luz queda igual en todas las tomas, como en un estudio.
+- Maniquí sin cabeza, cortado en el cuello con un plano inclinado. El cuerpo de formfabric trae pocas caras:
+  se redondea una vez antes de cortarlo o se le ven los polígonos en el cuello.
+- Las tomas sin maniquí ("fantasma") son las que más parecen foto de tienda, y dejan ver el interior del
+  cuello con su etiqueta. La etiqueta se apoya en la **cara interior** de la tela; apoyada en la exterior
+  menos el grosor quedaba medio enterrada.
+- El interior de la nuca se ve de canto desde arriba: la cámara del detalle de etiqueta va casi horizontal.

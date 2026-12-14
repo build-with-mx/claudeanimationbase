@@ -3,7 +3,8 @@
   1. Tela nueva y limpia: negro lavado con desgaste en costuras y orillas (sin las arrugas de la foto).
   2. Tinta: de cada foto se separa lo estampado (la diferencia con el tono de la tela en esa zona) y se pasa a la tela nueva.
   3. Humo: el humo del frente sigue hacia los costados, da la vuelta a la espalda y rodea las mangas.
-  4. Confección: cuello y puños de canalé, costuras a la vista con hilo lila, dobladillo y etiqueta tejida.
+  4. Confección: costuras a la vista con hilo lila, dobladillo y etiqueta tejida. El cuello y los puños de canalé
+     son piezas aparte (cosidas en la simulación) y aquí reciben su propio tejido.
 Además escribe un "mapa de material" que el visor usa para el relieve (canalé, costuras, pespuntes).
 
 Uso: python3 estampado.py <carpeta_sim> <foto_frente> <foto_espalda> <textura.png> <material.png> [tam=4096] [fuente.ttf]
@@ -17,8 +18,10 @@ N = int(sys.argv[6]) if len(sys.argv) > 6 else 4096
 FONT = sys.argv[7] if len(sys.argv) > 7 else None
 pat = json.load(open(SIM + '/pattern.json')); M = pat['medidas']; uv = json.load(open(SIM + '/uv.json'))
 ISL = {i['name']: i for i in uv['islands']}
-HC, L, NW, FD, BD, SX, SD, AH, SL, CW, RIB, CUFF = [M[k] for k in ('HC', 'L', 'NW', 'FD', 'BD', 'SX', 'SD', 'AH', 'SL', 'CW', 'RIB', 'CUFF')]
+HC, L, NW, FD, BD, SX, SD, AH, SL, SE, CW, RIB, CUFF = [M[k] for k in ('HC', 'L', 'NW', 'FD', 'BD', 'SX', 'SD', 'AH', 'SL', 'SE', 'CW', 'RIB', 'CUFF')]
 TW = 2 * math.hypot(HC - SX, AH)
+LM = SL - CUFF                                   # largo de la manga sin el puño (el puño es otra pieza)
+def medio_ancho(t): return TW / 2 - (TW / 2 - SE / 2) * np.clip(t / LM, 0, 1)     # medio ancho de la manga a t mm de la copa
 FOTOS = fotos(M)
 f32 = np.float32
 front = np.asarray(Image.open(FFRONT).convert('RGB')).astype(f32) / 255
@@ -220,26 +223,19 @@ def cuerpo(name, photo, INK, F, caida, seed, es_frente):
         out = out * (1 - 0.10 * np.exp(-((ly - off) / 2.2) ** 2) * (0.5 + vnoise(lx, ly, 5.0, seed + 41)))[..., None]   # fruncido del pespunte
     out = gastar(out, ly, 4.0, 0.38, lx, ly, seed + 42)
     out = gastar(out, np.abs(ly - HEM), 3.0, 0.30, lx, ly, seed + 43)
-    # --- cuello de canalé lila ---
-    k = 0.5523; tt = np.linspace(0, 1, 60)[:, None]
-    def bez(p0, c1, c2, p1): return ((1 - tt) ** 3 * p0 + 3 * (1 - tt) ** 2 * tt * c1 + 3 * (1 - tt) * tt ** 2 * c2 + tt ** 3 * p1)
-    A = bez(np.array([NW, 0.]), np.array([NW, -caida * k]), np.array([NW * k, -caida]), np.array([0, -caida]))
-    curve = np.vstack([[NW, 12.0], A, A[::-1][1:] * [-1, 1], [-NW, 12.0]]).astype(f32)
+    # --- costura del cuello (el canalé es otra pieza): sombra, pespunte lila y desgaste del lado del cuerpo ---
+    curve = curva_cuello(caida)
     sel = (np.abs(X) < NW + RIB + 26) & (Y > -(caida + RIB + 26))
     ys, xs = np.where(sel); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     Xs, Ys = X[y0:y1, x0:x1], Y[y0:y1, x0:x1]
     d, arc = dist_poly(Xs, Ys, curve)
-    rib, hr = canale(Xs, Ys, arc, LILA, seed + 7)
-    rib = rib * (0.82 + 0.18 * sstep(0, 3.0, d))[..., None] * (1 - 0.22 * sstep(RIB - 7, RIB, d))[..., None]
-    rib = gastar(rib, d, 2.2, 0.55, Xs, Ys, seed + 8)                         # orilla del cuello gastada
-    band = 1 - sstep(RIB - 0.5, RIB + 0.5, d)
     sub = out[y0:y1, x0:x1]; Hs = H[y0:y1, x0:x1]
-    sub = sub * (1 - 0.55 * np.exp(-((d - RIB - 0.7) / 1.0) ** 2))[..., None]     # sombra de la costura del cuello
+    sub = sub * (1 - 0.45 * np.exp(-((d - RIB - 0.7) / 1.0) ** 2))[..., None]     # sombra de la costura del cuello
+    Hs = Hs + 0.30 * (1 - sstep(5.6, 6.6, d - RIB))                               # el margen de costura queda planchado hacia el cuerpo
     sub, Hs = pespunte(sub, Hs, d - RIB - 4.2, arc, HILO, fuerza=0.75)
     sub = gastar(sub, d - RIB, 9, 0.30, Xs, Ys, seed + 9)
-    out[y0:y1, x0:x1] = mix(sub, rib, band)
-    H[y0:y1, x0:x1] = np.where(band > 0.5, hr + 0.45, Hs - 0.35 * np.exp(-((d - RIB) / 0.9) ** 2))
-    Wm[y0:y1, x0:x1] = 1 - band
+    out[y0:y1, x0:x1] = sub
+    H[y0:y1, x0:x1] = Hs - 0.35 * np.exp(-((d - RIB) / 0.9) ** 2)
     # --- etiqueta tejida en el bajo (solo frente) ---
     if es_frente and FONT:
         ex0, ey0, ew, eh = 52.0, 8.5, 36.0, 13.0                               # mm desde el costado izquierdo y desde el bajo
@@ -260,6 +256,29 @@ def cuerpo(name, photo, INK, F, caida, seed, es_frente):
         for xx in (ex0 + 1.4, ex0 + ew - 1.4):                                  # costura en los dos extremos
             out, H = pespunte(out, H, lx - xx, ly, BASE * 0.7, largo=1.6, hueco=0.8, ancho=0.35, fuerza=0.8 * 1.0, alto=0.1)
     put(rect, out, H, Wm)
+
+def curva_cuello(caida):
+    """Borde libre del cuello (el del canalé), de un hombro al otro, en mm del patrón."""
+    k = 0.5523; tt = np.linspace(0, 1, 60)[:, None]
+    def bez(p0, c1, c2, p1): return ((1 - tt) ** 3 * p0 + 3 * (1 - tt) ** 2 * tt * c1 + 3 * (1 - tt) * tt ** 2 * c2 + tt ** 3 * p1)
+    A = bez(np.array([NW, 0.]), np.array([NW, -caida * k]), np.array([NW * k, -caida]), np.array([0, -caida]))
+    return np.vstack([[NW, 12.0], A, A[::-1][1:] * [-1, 1], [-NW, 12.0]]).astype(f32)
+
+# ---------- CUELLO Y PUÑOS DE CANALÉ (piezas aparte) ----------
+def cuello(name, caida, seed):
+    rect, lx, ly = panel_grid(name)
+    X = lx - ISL[name]['size_mm'][0] / 2; Y = ly - (caida + RIB)
+    d, arc = dist_poly(X, Y, curva_cuello(caida))                             # d = mm desde el borde libre
+    rib, hr = canale(X, Y, arc, LILA, seed + 7)
+    rib = rib * (0.82 + 0.18 * sstep(0, 3.0, d))[..., None] * (1 - 0.22 * sstep(RIB - 7, RIB, d))[..., None]
+    rib = gastar(rib, d, 2.2, 0.55, X, Y, seed + 8)                           # orilla del cuello gastada
+    put(rect, rib, hr + 0.45 - 0.30 * sstep(RIB - 2.0, RIB, d) + 0.25 * np.exp(-(d / 1.6) ** 2), np.zeros(lx.shape, f32))
+def puno(name, seed):
+    rect, lx, ly = panel_grid(name)
+    rib, hr = canale(lx, ly, lx, BASE * 1.22, seed + 5)
+    rib = rib * (0.84 + 0.16 * sstep(0, 4, ly))[..., None] * (1 - 0.25 * sstep(CUFF - 6, CUFF, ly))[..., None]
+    rib = gastar(rib, ly, 2.5, 0.6, lx, ly, seed + 33)                        # orilla del puño gastada
+    put(rect, rib, hr + 0.40 - 0.30 * sstep(CUFF - 2.0, CUFF, ly) + 0.25 * np.exp(-(ly / 1.6) ** 2), np.zeros(lx.shape, f32))
 
 def texto_espalda(out, X, Y):
     """'Reliq' pequeño bajo el cuello de la espalda (en la foto venía mal escrito)."""
@@ -283,7 +302,7 @@ def media_manga(photo, INK, G, d, t):
     PY = G['y0'] + t * s
     xo = np.interp(PY, [p[1] for p in G['ext']], [p[0] for p in G['ext']])
     xi = np.interp(PY, [p[1] for p in G['int']], [p[0] for p in G['int']])
-    hw = TW / 2 - (TW / 2 - CW / 2) * np.clip(t / SL, 0, 1)
+    hw = medio_ancho(t)
     dr = np.sign(xi - xo)
     est = np.clip(hw * s / (np.abs(xi - xo) + 1e-6), 1.0, G.get('estira', 1.25))
     PX = (xo + xi) / 2 + dr * (d - hw / 2) * s / est
@@ -295,20 +314,20 @@ def media_manga(photo, INK, G, d, t):
     return sample(INK[0], PX, PY) * a[..., None], a
 def manga(name, frente, espalda, frente_en_x_negativo, seed):
     rect, lx, ly = panel_grid(name)
-    X = lx - TW / 2; t = SL - ly
-    fab = tela(lx, ly, seed, SL)
+    X = lx - TW / 2; t = LM - ly; lyc = ly + CUFF           # lyc = mm desde la orilla del puño
+    fab = tela(lx, lyc, seed, SL)
     d = np.abs(X)
     Fh, Fa = media_manga(*frente, d, t); Bh, Ba = media_manga(*espalda, d, t)
     Fl, _ = media_manga(frente[0], (INKFL, np.ones(INKFL.shape[:2], f32)), frente[2], d, t)
     sgn = -1.0 if frente_en_x_negativo else 1.0
     wf = sstep(-22, 22, X * sgn)
-    hw = TW / 2 - (TW / 2 - CW / 2) * np.clip(t / SL, 0, 1)
+    hw = medio_ancho(t)
     orilla = 1 - sstep(hw - 14, hw - 1, d)
     ink = Bh * (1 - wf)[..., None] + Fh * wf[..., None]; a = Ba * (1 - wf) + Fa * wf
     # el humo del puño (mitad de frente) sigue en la mitad de espalda: en espejo en las dos uniones y se deshace al centro
     lejos = np.minimum(d, hw - d) / (hw / 2)
     tope = 120 + 60 * vnoise(lx, ly, 50, seed + 60)
-    wb = (1 - wf) * (1 - sstep(0.35 + 0.3 * vnoise(lx, ly, 40, seed + 61), 0.95, lejos)) * (1 - sstep(CUFF + tope - 70, CUFF + tope, ly)) * (1 - Ba)
+    wb = (1 - wf) * (1 - sstep(0.35 + 0.3 * vnoise(lx, ly, 40, seed + 61), 0.95, lejos)) * (1 - sstep(CUFF + tope - 70, CUFF + tope, lyc)) * (1 - Ba)
     grano = 0.62 + 0.76 * (0.5 * vnoise(lx, ly, 9, seed + 62) + 0.3 * vnoise(lx, ly, 3.6, seed + 63) + 0.2 * vnoise(lx, ly, 1.5, seed + 64))
     ink = ink + Fl * (wb * grano)[..., None] * 0.9; a = np.clip(a + Fa * wb, 0, 1)
     out = fab + ink * orilla[..., None] * GAN
@@ -319,16 +338,13 @@ def manga(name, frente, espalda, frente_en_x_negativo, seed):
     # costura de abajo del brazo
     ds = hw - d
     out = out * (1 - 0.28 * np.exp(-(ds / 1.4) ** 2))[..., None]; out = gastar(out, ds, 8, 0.25, lx, ly, seed + 32)
-    # puño de canalé
-    rib, hr = canale(lx, ly, lx, BASE * 1.22, seed + 5)
-    rib = rib * (0.84 + 0.16 * sstep(0, 4, ly))[..., None]
-    rib = gastar(rib, ly, 2.5, 0.6, lx, ly, seed + 33)
-    frunce = (0.5 - 0.5 * np.cos(lx / 5.5 * 2 * np.pi)) * np.exp(-np.clip(ly - CUFF, 0, None) / 9.0)
-    out = out * (1 - 0.22 * frunce)[..., None]; H -= 0.25 * frunce * (ly > CUFF)
-    band = 1 - sstep(CUFF - 0.5, CUFF + 0.5, ly)
-    out = out * (1 - 0.5 * np.exp(-((ly - CUFF - 0.7) / 1.1) ** 2))[..., None]
-    out, H = pespunte(out, H, ly - CUFF - 4.0, lx, HILO, fuerza=0.7)
-    out = mix(out, rib, band); H = np.where(band > 0.5, hr + 0.4, H); Wm = 1 - band
+    # costura con el puño (el puño es otra pieza): la manga llega fruncida, con sombra y pespunte lila
+    frunce = (0.5 - 0.5 * np.cos(lx / 5.5 * 2 * np.pi)) * np.exp(-ly / 9.0)
+    out = out * (1 - 0.22 * frunce)[..., None]; H -= 0.25 * frunce
+    out = out * (1 - 0.45 * np.exp(-((ly - 0.7) / 1.1) ** 2))[..., None]
+    H += 0.30 * (1 - sstep(5.6, 6.6, ly)) - 0.35 * np.exp(-(ly / 0.9) ** 2)
+    out, H = pespunte(out, H, ly - 4.0, lx, HILO, fuerza=0.7)
+    out = gastar(out, ly, 8, 0.25, lx, ly, seed + 34)
     put(rect, out, H, Wm)
 
 print('estampado por capas, textura de', N, 'px')
@@ -340,6 +356,8 @@ cuerpo('Frente', front, INKF, Ff, FD, 11, True)
 cuerpo('Espalda', back, INKB, Fb, BD, 12, False)
 manga('Manga L', (front, INKF, Ff['manga_der']), (back, INKB, Fb['manga_izq']), True, 13)
 manga('Manga R', (front, INKF, Ff['manga_izq']), (back, INKB, Fb['manga_izq']), False, 14)
+cuello('Cuello frente', FD, 15); cuello('Cuello espalda', BD, 16)
+puno('Puno L', 17); puno('Puno R', 18)
 Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT)
 mat = np.stack([np.clip(0.5 + hmap / 2.6, 0, 1), wmask, np.zeros_like(wmask)], -1)
 Image.fromarray((mat * 255 + 0.5).astype(np.uint8)).save(OUTM)

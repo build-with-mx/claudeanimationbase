@@ -1,7 +1,8 @@
 #!/bin/bash
 # Uso: hacer.sh <carpeta_sim> <foto_frente> <foto_espalda> <fuente.ttf> <titulo> <subtitulo>
-# De la simulación (prenda.obj, prenda.ffbrc, uv.json, pattern.json) a: textura por capas, mapa de material,
-# malla con grosor, maniquí, sombras, visor HTML y modelo GLB.
+# De la simulación que deja prenda.py (prenda.obj, prenda.ffbrc, uv.json, pattern.json) a: textura por capas,
+# mapa de material, malla con grosor, maniquí, sombras, visor HTML y modelo GLB.
+# Después sigue entrega.sh, que saca las fotos de estudio (Blender), el giro y la hoja.
 set -e
 D=$(cd "$1" && pwd); H=$(cd "$(dirname "$0")" && pwd)
 python3 "$H/estampado.py" "$D" "$2" "$3" "$D/textura.png" "$D/material.png" 4096 "$4"

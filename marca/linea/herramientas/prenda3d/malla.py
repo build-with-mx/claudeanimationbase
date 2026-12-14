@@ -1,8 +1,9 @@
-"""Prepara la malla simulada para verla y exportarla: la afina (cada triángulo en 4), rehace el final de las mangas
-como tubo limpio (en la simulación se arrugan contra la mano del maniquí), la alisa un poco,
+"""Prepara la malla simulada para verla y exportarla: la afina (cada triángulo en 4), la alisa un poco,
+une las costuras (también las fruncidas, donde los puntos de un lado no coinciden con los del otro),
 corrige el pellizco del bajo de la espalda (la tela se mete entre los glúteos del maniquí al simular),
-suaviza normales entre piezas, le da grosor (cara interior + cantos en cuello, bajo y puños)
-y escribe malla.json (para el visor) y, si se pide, un .glb.
+suaviza normales entre piezas, le da grosor (cara interior + cantos en cuello, bajo y puños; el canalé es
+más grueso que el resto) y escribe malla.json (para el visor y para Blender) y, si se pide, un .glb.
+Si la prenda no trae puños como pieza aparte, rehace el final de las mangas como tubo limpio.
 
 Uso: python3 malla.py <prenda.obj> <salida.json> [grosor_mm=1.8] [textura.jpg salida.glb [normales.jpg]]
 """
@@ -35,7 +36,7 @@ for gi,nm in enumerate(names):
     # el eje del tubo es la dirección de mayor extensión de la pieza
     u,s,vt=np.linalg.svd(V[vg==gi]-cen,full_matrices=False); ax=vt[0]
     r=r-np.outer(r@ax,ax)
-    if 'Manga' not in nm:      # cuerpo: frente y espalda son medias cáscaras; se usa el centro de toda la prenda
+    if not ('Manga' in nm or 'Puno' in nm):      # cuerpo y cuello: medias cáscaras; se usa el centro de toda la prenda
         r=tc-V.mean(0); r[:,1]=0
     sgn=np.sum(np.einsum('ij,ij->i',FN[m],r))
     print(' ',nm,'hacia afuera' if sgn>0 else 'INVERTIDA -> se voltea')
@@ -82,8 +83,9 @@ def rehacer_puno(gi,nm):
     V[idx]=q+(nuevo-q)*w[:,None]
     print('  puño de %s rehecho: %d puntos, ajuste de la vuelta %.2f (1 = perfecto), radio de apoyo %.0f a %.0f mm, se movieron hasta %.0f mm'
           %(nm,int((w>0).sum()),max(abs(z[0]),abs(z[1])),rad.min(),rad.max(),np.linalg.norm((nuevo-q)*w[:,None],axis=1).max()))
+CON_PUNOS=any('Puno' in nm for nm in names)
 for gi,nm in enumerate(names):
-    if 'Manga' in nm: rehacer_puno(gi,nm)
+    if 'Manga' in nm and not CON_PUNOS: rehacer_puno(gi,nm)
 
 # bordes de cada pieza y soldadura de costuras (vértices de piezas distintas que coinciden)
 def borde(Fs):
@@ -121,6 +123,18 @@ ymin=P[:,1].min(); zc=np.median(P[:,2])
 wloc=(1-sm(60,130,np.abs(P[:,0]-np.median(P[:,0]))))*(1-sm(ymin+150,ymin+260,P[:,1]))*(P[:,2]<zc-40)
 for _ in range(60): P=paso(P,0.6,wloc)
 V=P[W]            # todas las copias de un vértice soldado quedan en el mismo punto
+# costuras fruncidas (manga con puño): los puntos de un lado no coinciden con los del otro y queda una rendija.
+# Cada punto de borde sin pareja se lleva al punto más cercano del borde de otra pieza, si está a menos de 4 mm.
+def cerrar_rendijas():
+    eb=borde(F); solos=np.array([v for v in np.unique(eb) if W[v]==v and (W==v).sum()==1])
+    if len(solos)==0: return 0
+    a,b=V[eb[:,0]],V[eb[:,1]]; ga=vg[eb[:,0]]; n=0; nuevo=V.copy()
+    for v in solos:
+        m=ga!=vg[v]; ab=b[m]-a[m]; t=np.clip(((V[v]-a[m])*ab).sum(1)/((ab*ab).sum(1)+1e-12),0,1)
+        q=a[m]+ab*t[:,None]; d=np.linalg.norm(q-V[v],axis=1)
+        if len(d) and d.min()<4.0: nuevo[v]=q[d.argmin()]; n+=1
+    V[:]=nuevo; return n
+print('puntos de costura fruncida pegados al otro borde',cerrar_rendijas())
 FN=fnormals(F)
 # normales suaves por grupo soldado
 N=np.zeros((nv,3)); 
@@ -170,6 +184,11 @@ def grosor_adaptable():
     print('grosor adaptable: %d puntos en pliegues apretados, de %d' % (int(np.isfinite(g).sum()),len(own)))
     return t[W]
 TV=grosor_adaptable()
+# el canalé (cuello y puños) va doblado: es más grueso que el resto, con transición suave en la costura
+T_RIB=T*1.55
+es_rib=np.array([('Cuello' in names[g] or 'Puno' in names[g]) for g in vg],float)
+k=np.zeros(nv); cnt=np.zeros(nv); np.add.at(k,W,es_rib); np.add.at(cnt,W,1); k=(k/np.maximum(cnt,1))[W]
+TV=np.minimum(TV,T)*(1+(T_RIB/T-1)*k)
 # cara interior y cantos
 Vi=V-N*TV[:,None]
 pos=np.vstack([V,Vi]); nor=np.vstack([N,-N]); uv=np.vstack([UV,UV]); ins=np.concatenate([np.zeros(nv),np.ones(nv)])

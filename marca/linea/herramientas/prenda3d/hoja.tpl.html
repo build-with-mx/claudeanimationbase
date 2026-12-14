@@ -12,7 +12,7 @@ h1 span{color:#b4526b}
 .sub{margin-top:14px;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#cfc8ba}
 .meta{text-align:right;line-height:1.9}
 .fila{display:grid;gap:16px}
-.dos{grid-template-columns:1fr 1fr}.cuatro{grid-template-columns:repeat(4,1fr)}
+.dos{grid-template-columns:1fr 1fr}
 figure{position:relative}
 figure img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:3px;background:#bdb9b1}
 figcaption{display:flex;justify-content:space-between;margin-top:8px}
@@ -34,16 +34,8 @@ footer{font-size:11px;line-height:1.5;color:#8d877d}
  <div><h1>/*MARCA*/</h1><p class="sub">/*PRENDA*/ · /*NOMBRE*/</p></div>
  <p class="meta et">/*ESTADO*/<br>/*FECHA*/</p>
 </header>
-<div class="fila dos">
- <figure><img src="frente.png" alt="Frente"><figcaption class="et"><b>Frente</b><span>01</span></figcaption></figure>
- <figure><img src="espalda.png" alt="Espalda"><figcaption class="et"><b>Espalda</b><span>02</span></figcaption></figure>
-</div>
-<div class="fila cuatro">
- <figure><img src="tres-cuartos.png" alt="Tres cuartos"><figcaption class="et"><b>Tres cuartos</b><span>03</span></figcaption></figure>
- <figure><img src="detalle-cuello.png" alt="Cuello"><figcaption class="et"><b>Cuello</b><span>04</span></figcaption></figure>
- <figure><img src="detalle-manga.png" alt="Manga"><figcaption class="et"><b>Manga</b><span>05</span></figcaption></figure>
- <figure><img src="detalle-bajo.png" alt="Bajo y etiqueta"><figcaption class="et"><b>Bajo y etiqueta</b><span>06</span></figcaption></figure>
-</div>
+<div class="fila dos">/*GRANDES*/</div>
+<div class="fila" style="grid-template-columns:repeat(/*NCHICAS*/,1fr)">/*CHICAS*/</div>
 <div class="datos">
  <section><h2>Paleta</h2>/*PALETA*/</section>
  <section><h2>Detalles</h2><ul>/*DETALLES*/</ul></section>

@@ -42,7 +42,7 @@ Además de los juegos, el usuario tiene una marca de streetwear (**FXCKING STAR*
 | Contexto, posicionamiento, público, voz, manifiesto, historia, brief visual | `brand-context`, `brand-positioning`, `target-audience`, `brand-voice`, `brand-manifesto`, `brand-story`, `identity-brief` | github.com/arnabbagxd/Brand-building-skills |
 | Logo (proceso completo, SVG, pruebas, kit) | `logo-design` (sin su biblioteca de 1,400 logos: no es MIT) | github.com/kaankiziltug/logo-design-skill |
 | Prendas y estampados listos para imprimir | `garment-design` (propia; referencias de Xelent Product Studio, MIT) | propia + github.com/Xelent143/xelent-product-studio |
-| Prendas en 3D: patrón, simulación de tela, visor, video y `.glb` | `garment-3d` (propia; usa formfabric y `marca/linea/herramientas/prenda3d/`) | propia |
+| Prendas en 3D: patrón, simulación de tela, fotos de estudio, video, visor y `.glb` | `garment-3d` (propia; usa formfabric, Blender y `marca/linea/herramientas/prenda3d/`) | propia |
 | Impresión bajo pedido (Printful, Printify, Gelato, márgenes) | `print-on-demand` | github.com/simedraji/pod-claude-skill |
 | Imágenes para anuncios y publicaciones | `product-shots-ad-creative`, `product-shots-social-post` (se genera con Higgsfield, preguntando) | github.com/motiful/product-shots |
 | Anuncios Meta y TikTok, anuncios de la competencia | `facebook-ads`, `tiktok-ads`, `competitor-ads-analyst` | github.com/thatrebeccarae/claude-marketing |
@@ -55,6 +55,7 @@ Reglas de la marca:
 - Las groserías del nombre suelen hacer que Meta y TikTok rechacen anuncios: para anuncios usa la estrella sola o una versión limpia.
 - Remotion es gratis para personas y empresas de hasta 3 personas; si la marca crece, hay que revisar su licencia.
 - `remotion-motion-graphics` y `logo-design` traen scripts pequeños (revisados: solo trabajan con archivos locales, sin red); el resto es solo markdown.
+- Las fotos de estudio de `garment-3d` usan Blender como módulo de Python (`bpy`, ~1 GB) en `.herramientas/blender/` (git la ignora). Es una instalación: se pregunta antes, y en la nube hay que repetirla en cada sesión nueva. Sin Blender, las fotos salen del visor web.
 
 Descartadas tras revisarlas: `fatihaydost/brand-identity-skill` (instala paquetes de Python solo), `remotion-dev/skills` (sin licencia), `Xelent143/xelent-product-studio` como skill (depende de su API de pago y pide ejecutar comandos sin avisar), `motiful/product-shots-image-gen` (manda fotos a una API de pago externa), `bangtutorial/bang-motion` (buena, pero está en indonesio).
 
