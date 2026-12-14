@@ -5,12 +5,16 @@ Primero se deja caer la prenda con los brazos abiertos y después el maniquí ba
 poco a poco, con la tela siguiéndolo, hasta una pose natural.
 
 Uso:  python3 prenda.py <separacion_malla_mm> <cuadros> <carpeta_salida> [clave=valor ...]
-Ej.:  python3 prenda.py 14 150 salida            (calidad final, ~5 min)
+Ej.:  python3 prenda.py 14 150 salida            (calidad final, ~7 min)
       python3 prenda.py 20 80 prueba             (prueba rápida)
-Claves: brazo (grados que bajan los brazos al final), brazo0 (grados al dejar caer la tela),
+Claves: brazo (grados que bajan los brazos al final; 30), brazo0 (grados al dejar caer la tela; 8),
         codo (0 a 1: 1 = brazo recto), pasos (cuadros para bajar los brazos), reposo (cuadros finales),
-        piel (mm entre tela y maniquí al final; 8 por defecto: con 12 el puño queda forzado sobre el antebrazo),
-        piel0 (mm mientras cae la tela; por defecto igual a piel), am, pdf y cualquier medida de M.
+        piel (mm entre tela y maniquí; 8 por defecto: con 12 el puño queda forzado sobre el antebrazo),
+        descruzar (piezas cuya colocación se corrige: 2 = espalda, por defecto; 0 = ninguna),
+        desenredo (normal por defecto; off), diag=0,5,20 (exporta esos cuadros de la caída para revisar),
+        am, pdf y cualquier medida de M.
+La simulación es sensible: un cambio pequeño puede dejar un puño doblado o la tela enredada en la axila.
+Después de simular, revisa siempre con revisar_sim.py antes de seguir.
 """
 from ffenv import *
 import math, time, sys
@@ -37,7 +41,7 @@ M=dict(
  CUFF=50)  # alto del puño (pieza aparte)
 for k in list(M):
     if k in OPT: M[k]=float(OPT[k])
-BRAZO0=float(OPT.get('brazo0',16)); BRAZO=float(OPT.get('brazo',30))
+BRAZO0=float(OPT.get('brazo0',8)); BRAZO=float(OPT.get('brazo',30))   # con brazo0=16 la tela se enreda en la axila al asentarse
 CODO_L=float(OPT.get('codo',0.74)); CODO_R=float(OPT.get('codo_r',CODO_L+0.06))
 PASOS=int(OPT.get('pasos',60)); REPOSO=int(OPT.get('reposo',50))
 HC,L,NW,FD,BD,SX,SD,AH,SL,SE,CW,RIB,CUFF=[M[k] for k in ('HC','L','NW','FD','BD','SX','SD','AH','SL','SE','CW','RIB','CUFF')]
@@ -118,11 +122,81 @@ lugares=[(F,punto('tee_front','torso',0,AL0)),(B,punto('tee_back','torso',180,AL
          (PR,punto('puno_R','lower_arm_R',pp['cuff_R']['around'],AP,16))]
 for pn,pt in lugares: c.place_panel(panel=pn,point=pt)
 
-# separación entre tela y maniquí: con la de fábrica (3 mm) la espalda se pellizca entre los glúteos
-# (va en sim_settings: el skin_offset de body_set solo cuenta para colocar los paneles, no para simular)
-PIEL=float(OPT.get('piel',8)); PIEL0=float(OPT.get('piel0',PIEL))      # piel0: separación mientras cae la tela
+def descruzar(paneles,radio=80.0,radio_borde=60.0):
+    """Quita los cruces con los que nace la tela al colocarla.
+
+    place_panel separa cada pieza del cuerpo siguiendo su silueta; donde el cuerpo tiene una hendidura
+    (entre los glúteos, en la axila, en la ingle) esa separación deja la tela doblada en Z sobre sí misma
+    desde el cuadro 0, y ese pliegue ya no se quita al simular (ni con untangle ni con más separación).
+    Aquí se buscan los triángulos que quedaron volteados respecto a sus vecinos y esa zona (más `radio`
+    mm alrededor, medidos en el patrón) se vuelve a tender lisa entre sus bordes: cada punto conserva su
+    altura y se mueve solo a lo ancho. La orilla de la pieza solo se mueve a menos de `radio_borde` mm
+    de un cruce. Las posiciones se guardan en el proyecto (place3d.pose) y se vuelve a abrir, porque
+    no hay comando para escribirlas."""
+    import zipfile, numpy as np
+    tmp=OUT+'/_colocado.ffbrc'; c.file_save(path=tmp)
+    with zipfile.ZipFile(tmp) as z: datos={n:z.read(n) for n in z.namelist()}
+    g=json.loads(datos['garment.json']); hechos={}
+    for p in g['panels']:
+        pose=(p.get('place3d') or {}).get('pose')
+        if p['id'] not in paneles or not pose: continue
+        m=c.mesh_get(panel=p['id'],include_3d=False)
+        P2=np.array(m['positions'],float).reshape(-1,2); T=np.array(m['triangles']).reshape(-1,3); P3=np.array(pose,float)
+        if len(P3)!=len(P2): continue
+        x,y,z_,w=p['place3d']['rotation']                 # hacia dónde apunta el "arriba" de la pieza ya colocada
+        arriba=np.array([2*(x*y-w*z_),1-2*(x*x+z_*z_),2*(y*z_+w*x)])
+        orilla=np.zeros(len(P2),bool); orilla[np.array(m['boundary'],int).ravel()]=True
+        c2=P2[T].mean(1)
+        def volteados(P):
+            n=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); ref=np.empty_like(n)
+            for i in range(len(T)): ref[i]=n[((c2-c2[i])**2).sum(1)<120**2].sum(0)   # normal media de la tela a 120 mm
+            return (n*ref).sum(1)<0
+        vec=[set() for _ in P2]
+        for a,b,d in T: vec[a]|={b,d}; vec[b]|={a,d}; vec[d]|={a,b}
+        def en_grupo(mal):
+            """deja solo los volteados que se tocan con otro: uno suelto es una astilla en una esquina del
+            contorno y tender su zona (cae sobre el hombro) crea un doblez que no había"""
+            cuenta=np.zeros(len(P2),int); np.add.at(cuenta,T[mal].ravel(),1)
+            return mal&((cuenta[T]>1).any(1))
+        mal=en_grupo(volteados(P3)); n0=int(mal.sum())
+        for _ in range(3):
+            if not mal.any(): break
+            antes=P3.copy(); d2=np.full(len(P2),1e18)
+            for q in c2[mal]: d2=np.minimum(d2,((P2-q)**2).sum(1))
+            zona=np.where(orilla,d2<radio_borde**2,d2<radio**2)
+            idx=np.where(zona)[0]; pos={v:k for k,v in enumerate(idx)}
+            A=np.zeros((len(idx),len(idx))); R=np.zeros((len(idx),3))
+            for k,v in enumerate(idx):                    # cada punto de la zona = promedio de sus vecinos (membrana lisa)
+                A[k,k]=len(vec[v])
+                for w_ in vec[v]:
+                    if w_ in pos: A[k,pos[w_]]-=1
+                    else: R[k]+=P3[w_]
+            nuevo=np.linalg.solve(A,R)
+            alto=(P3[idx]@arriba)[:,None]*arriba            # la altura no cambia: solo se tiende a lo ancho
+            P3[idx]=nuevo-(nuevo@arriba)[:,None]*arriba+alto
+            m2=en_grupo(volteados(P3))
+            if m2.sum()>=mal.sum(): P3=antes; break         # no mejoró: se deja como estaba
+            mal=m2
+        if n0:
+            hechos[p['name']]=(n0,int(mal.sum())); p['place3d']['pose']=[[round(float(v),3) for v in q] for q in P3]
+    if hechos:
+        datos['garment.json']=json.dumps(g).encode()
+        with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED) as z:
+            for n,b in datos.items(): z.writestr(n,b)
+        c.file_open(path=tmp)
+    os.remove(tmp)
+    print('colocación: triángulos cruzados antes y después de tender',json.dumps(hechos))
+# Solo la espalda: su cruce (centro, de la cadera al bajo) cuelga libre y no se deshace solo. Los del frente y las
+# mangas sí se deshacen al simular (comprobado); tenderlos también no se ha probado con los valores actuales.
+DESC=OPT.get('descruzar',str(B))                      # piezas a tender: 2 = espalda; 0 = ninguna; 1,2,3,4 = frente, espalda y mangas
+if DESC!='0': descruzar([int(x) for x in DESC.split(',')])
+
+# separación entre tela y maniquí (va en sim_settings: el skin_offset de body_set solo cuenta para colocar
+# los paneles, no para simular). La de fábrica es 3 mm; aquí 8, que es con la que se ajustaron los puños.
+PIEL=float(OPT.get('piel',8))
 # simular. OJO: cada llamada a sim_step se corta a los ~20 s, por eso se cuenta con frames_done
-print('ajustes',json.dumps(c.sim_settings(preset='quality',skin_offset=PIEL0))[:300])
+DESENREDO=OPT.get('desenredo','normal')               # el motor corrige cada cuadro los cruces NUEVOS de la tela consigo misma ('off' lo apaga)
+print('ajustes',json.dumps(c.sim_settings(preset='quality',skin_offset=PIEL,untangle=DESENREDO))[:300])
 t=time.time(); c.sim_reset(); done=0
 def exporta(nombre):
     return c.export_run(format='obj',path=OUT+'/'+nombre+'.obj',units='mm',uv='packed')
@@ -133,18 +207,27 @@ def avanza(n,nota=''):
         r=c.sim_step(frames=min(10,n-hechos)); k=r.get('frames_done',0); hechos+=k; done+=k
         if k==0: break
     print(nota,'cuadro',done,'t=%.0fs'%(time.time()-t),'costura abierta',r.get('seam_gap'),'vertices',r.get('vertices'),json.dumps(r.get('last'))[:110]); sys.stdout.flush()
-for _ in range(max(1,FR//10)): avanza(10,'caída')
+    TIEMPOS.append((r.get('last') or {}).get('ms',0))
+TIEMPOS=[]                                            # ms por cuadro en cada aviso: si al final se disparan, la tela se enredó
+DIAG=sorted(int(x) for x in OPT.get('diag','').split(',') if x)      # diag=0,5,20: exporta esos cuadros de la caída (diag_005.obj…)
+if 0 in DIAG: exporta('diag_000')
+while done<FR:
+    sig=min([d for d in DIAG if d>done]+[done+10,FR]); antes=done; avanza(sig-done,'caída')
+    if done in DIAG: exporta('diag_%03d'%done)
+    if done==antes: break
 exporta('prenda_brazos_abiertos')
 # bajar los brazos poco a poco: la tela sigue al maniquí
 suave=lambda x: x*x*(3-2*x)
 for i in range(PASOS):
     s=suave((i+1)/PASOS)
     pose(BRAZO0+(BRAZO-BRAZO0)*s, 1+(CODO_L-1)*s, 1+(CODO_R-1)*s)
-    if PIEL0!=PIEL: c.sim_settings(skin_offset=PIEL0+(PIEL-PIEL0)*s)      # los ajustes cambiados a media simulación sí se aplican
     avanza(1,'pose' if i%10==9 else '') if i%10==9 else c.sim_step(frames=1)
     if i%10!=9: done+=1
 for _ in range(max(1,REPOSO//10)): avanza(10,'reposo')
 print('export',json.dumps(exporta('prenda'))[:160])
 json.dump(c.uv_get(),open(OUT+'/uv.json','w'))
 c.file_save(path=OUT+'/prenda.ffbrc')
+if len(TIEMPOS)>6 and TIEMPOS[-1]>4*sorted(TIEMPOS)[len(TIEMPOS)//2]:
+    print('AVISO: los últimos cuadros tardaron %.0f veces lo normal: casi seguro la tela se enredó (suele ser en la axila). '
+          'Revisa con revisar_sim.py y, si salió mal, prueba otro brazo0 (6 a 10).'%(TIEMPOS[-1]/sorted(TIEMPOS)[len(TIEMPOS)//2]))
 print('listo')

@@ -17,8 +17,9 @@ Todo se corre desde esta carpeta. `SIM` es la carpeta de trabajo que tú elijas 
 
 | # | Qué hace | Comando | Tarda |
 |---|----------|---------|-------|
-| 1 | Dibuja el patrón (8 piezas), lo cose, simula la caída y baja los brazos del maniquí | `python3 prenda.py 14 150 SIM` | 5 min |
-| 2 | Vista rápida sin estampado, para revisar la forma | `python3 prev.py SIM/prenda.obj SIM/prev.png` | segundos |
+| 1 | Dibuja el patrón (8 piezas), lo cose, simula la caída y baja los brazos del maniquí | `python3 prenda.py 14 150 SIM` | 6 a 7 min |
+| 2 | Revisa que la tela no haya quedado cruzada ni un puño doblado (debe terminar en `BIEN`) | `python3 revisar_sim.py SIM SIM/revision.png` | segundos |
+| 2b | Vista rápida sin estampado, para revisar la forma | `python3 prev.py SIM/prenda.obj SIM/prev.png` | segundos |
 | 3 | Estampado por capas + malla con grosor + maniquí + sombras + visor + GLB | `./hacer.sh SIM frente.jpg espalda.jpg fuentes/UnifrakturCook-Bold.ttf "Título" "Subtítulo"` | 4 min |
 | 4 | Fotos de estudio, video giratorio y hoja de presentación | `./entrega.sh SIM carpeta_de_salida hoja.json` | ~1 h 20 con Blender · 3 min sin él |
 
@@ -30,7 +31,10 @@ Para probar la luz o el encuadre de una foto: `estudio.py SIM SIM/prueba --prueb
 - `prenda.py`: las medidas (tabla `M`, en mm), las 8 piezas (frente, espalda, dos mangas, cuello de canalé
   en dos mitades y dos puños), qué borde se cose con cuál, y la simulación en dos tiempos: primero la tela
   cae con los brazos del maniquí abiertos y después los brazos bajan poco a poco con la tela siguiéndolos.
+  Antes de simular corrige la colocación de la espalda (ver "Lo que ya aprendimos").
   Para otra prenda se copia y se cambian piezas y costuras.
+- `revisar_sim.py`: la revisión después de simular. Cuenta en cuántos tramos la tela del frente y de la
+  espalda se regresa sobre sí misma y si los puños miran hacia afuera, y dibuja un mapa de los dobleces.
 - `estampado.py`: arma la textura **por capas**, como un diseño y no como una foto pegada:
   tela nueva y limpia (negro lavado, con desgaste en costuras) → la tinta separada de cada foto →
   humo que sigue hacia los costados, la espalda y la vuelta de las mangas → confección (canalé del cuello
@@ -84,7 +88,7 @@ python3.11 -m venv <repo>/.herramientas/blender/venv                    # bpy 4.
 ```
 
 Se usa siempre con ese Python: `<repo>/.herramientas/blender/venv/bin/python estudio.py SIM salida …`.
-Sin tarjeta gráfica (4 núcleos) cada foto de 1600 px tarda ~3 min y cada detalle ~2 min.
+Sin tarjeta gráfica (4 núcleos) cada foto de 1600 px tarda ~4 min y cada detalle 2 a 3 min.
 `entrega.sh` lo usa solo si está instalado; si no, saca las fotos del visor web.
 
 ## Lo que ya aprendimos (para no repetirlo)
@@ -96,11 +100,23 @@ Simulación:
 - Malla de 14 mm **en todas las piezas**. Con cuello y puños a 10 mm la simulación se fue haciendo más
   lenta (de 1 a 19 s por cuadro) y al bajar los brazos la prenda terminó anudada.
 - `piel=` es la separación entre tela y maniquí (mm) y va en los ajustes de la simulación (`sim_settings`),
-  no en `body_set`. Con 3 mm la espalda se pellizca entre los glúteos del maniquí; con 12 mm el puño de
-  24 cm queda forzado sobre el antebrazo. Con 8 mm el puño queda bien, pero la espalda todavía hace un
-  pliegue al centro que casi no se ve en la vista rápida y sí con la luz de estudio.
-- `piel0=` deja caer la tela con una separación y la acerca a `piel` mientras bajan los brazos (los ajustes
-  cambiados a media simulación sí se aplican). **En prueba** para quitar ese pliegue: `piel0=12 piel=8`.
+  no en `body_set`. Con 12 mm el puño de 24 cm queda forzado sobre el antebrazo; con 8 mm queda bien.
+- **El pliegue al centro de la espalda venía de la colocación, no de la simulación.** Al colocar una pieza,
+  formfabric la separa del cuerpo siguiendo su silueta; donde el cuerpo tiene una hendidura (entre los
+  glúteos) esa separación deja la tela doblada en Z sobre sí misma desde el cuadro 0. En la espalda ese
+  cruce cuelga libre y nunca se deshace: la prenda cae con un rizo de tela escondido al centro, de la
+  cadera al bajo, que casi no se ve en la vista rápida y sí con luz de estudio. Parece un pellizco entre
+  los glúteos y no lo es: no se quita con más `piel`, ni colocando la pieza más lejos (empeora), ni con
+  la corrección de cruces del motor. `prenda.py` ahora corrige la colocación antes de simular (`descruzar`):
+  busca los triángulos volteados respecto a la tela que los rodea y vuelve a tender lisa esa zona.
+  Solo la espalda: los cruces del frente y de las mangas se deshacen solos al simular.
+- Si un pliegue no se quita con nada, exporta el cuadro 0 (`diag=0`) y mira ahí primero.
+- **La simulación es sensible.** Dejando caer la tela con los brazos a 25° del cuerpo (`brazo0=16`), 8 de 10
+  corridas se volvieron inestables (en el registro la velocidad máxima se queda pegada en 1200 y cada cuadro
+  tarda más, de 1 a 19 s); en las dos que se revisaron, la manga y el cuerpo estaban anudados en una axila.
+  Con los brazos a 33° (`brazo0=8`, el valor de fábrica ahora) y `desenredo=normal` cae limpia. Aun así, un
+  cambio pequeño puede dejar un puño doblado: después de simular se corre siempre `revisar_sim.py`, y si
+  sale `REVISAR` se prueba otro `brazo0` (de 6 a 10).
 - **Cuello de canalé como pieza cosida:** dos medias lunas con la forma exacta del escote (no una tira
   recta estirada), cosidas 1 a 1 al cuerpo y entre sí sobre los hombros. Así no se resbala. Lo que sí
   falló antes: el elástico de formfabric (`finish_add`), que tiraba la prenda de los hombros.
@@ -110,7 +126,7 @@ Simulación:
 - En el antebrazo del maniquí la posición `along` no empieza en el codo: medido, el centro de la pieza
   queda a `260 × along − 61` mm del codo. `prenda.py` ya lo calcula.
 - **Pose natural:** cambiar la pose con `body_pose` entre un cuadro y otro funciona y la tela la sigue.
-  Primero se deja caer con los brazos a 25° del cuerpo y luego bajan en 60 pasos suaves hasta 11°, con los
+  Primero se deja caer con los brazos a 33° del cuerpo y luego bajan en 60 pasos suaves hasta 11°, con los
   codos apenas doblados; 50 cuadros más de reposo. Bajarlos de golpe enreda las mangas con el cuerpo.
 - `body_joints()` devuelve un diccionario con la lista en `joints`; la posición con pose es `posed_position`.
 

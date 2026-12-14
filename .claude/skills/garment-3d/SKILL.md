@@ -38,11 +38,14 @@ new one, so the new one is at least that good.
 1. **Pattern, drape and pose** - `prenda.py <mesh_mm> <frames> <folder> [key=value]`. Eight panels as point
    lists (front, back, two sleeves, collar rib front and back, two cuffs); seams listed pair by pair;
    `sew_check` must report no mismatch before simulating. The cloth first settles with the arms away from
-   the body, then the arms come down in small steps with the cloth following. Test at 22 mm mesh, finish at
-   14 mm with 150 frames (5 min).
-2. **Look before texturing** - `prev.py <obj> <png>` draws four flat-shaded views. Check: hem level, sleeves
-   reach the wrist, cuffs right side out, nothing caught between the legs or under the arms, seam gap under
-   1 mm in the log.
+   the body, then the arms come down in small steps with the cloth following. Before simulating it repairs
+   the placement of the back panel (see the traps). Test at 22 mm mesh, finish at 14 mm with 150 frames
+   (6 to 7 min).
+2. **Check before texturing** - `revisar_sim.py <folder> [map.png]` must end in `BIEN`: no row of the front
+   or back where the cloth doubles back on itself, cuffs facing outwards. Then `prev.py <obj> <png>` draws
+   four flat-shaded views: hem level, sleeves reach the wrist, nothing caught between the legs or under the
+   arms, seam gap under 1 mm in the log. A flat preview hides shallow folds: before a full photo set, render
+   the back once with `estudio.py … --prueba --tomas espalda`.
 3. **Texture, in layers** - `estampado.py` builds the texture as a design, not as a pasted photo:
    a new clean fabric (washed black, worn at seams and edges) -> the ink separated from each photo ->
    smoke carried on past what the photos show (body sides, round to the back, round the sleeves) ->
@@ -86,12 +89,27 @@ Simulation:
   slower every frame (1 s to 19 s) and ended knotted once the arms moved. Let `malla.py` subdivide afterwards.
 - The cloth-body distance the simulation uses is `sim_settings(skin_offset=…)` (`piel=` in `prenda.py`,
   engine default 3 mm). `body_set(skin_offset=…)` only affects where panels are placed: it runs without
-  error and changes nothing in the drape. 3 mm pinches the back hem between the buttocks; 12 mm makes a
-  240 mm cuff too tight around the forearm; 8 mm gives good cuffs but still leaves a fold down the centre
-  back that the flat preview barely shows and the studio light does. Settings changed mid-run do apply, so
-  `piel0=12 piel=8` drapes at 12 and closes in to 8 while the arms come down (still being tested).
-- Check the back under raking light before rendering a whole set: a tuck between the mannequin's buttocks
-  shows up there first.
+  error and changes nothing in the drape. 12 mm makes a 240 mm cuff too tight around the forearm; 8 mm
+  gives good cuffs. Settings changed mid-run do apply.
+- **Cloth that starts crossed stays crossed.** `place_panel` offsets each panel from the body's outline,
+  slice by slice. Over a groove in the body (between the buttocks, the armpit, the groin) that offset folds
+  the panel into a Z over itself at frame 0. In the back it never opens: the garment drapes with a loop of
+  cloth hidden down the centre back from hip to hem, barely visible in the flat preview and obvious under
+  studio light. It looks like a tuck between the mannequin's buttocks and is not: more skin offset, a
+  larger placement offset (worse) and `untangle` all leave it there. `prenda.py` repairs the placement
+  before simulating (`descruzar`): it finds the triangles flipped against the cloth around them, lays that
+  zone flat again between its edges (each point keeps its height), and writes the positions into the
+  panel's `place3d.pose` by saving the project, editing `garment.json` and opening it again - no command
+  sets them. Only the back is repaired: the crossings of front and sleeves open by themselves during the
+  drape (checked), and repairing them too has not been tried with the current defaults.
+- When a fold will not go away, export frame 0 (`diag=0`) and look there before touching solver settings.
+- **The drape is chaotic.** With the arms 25 degrees from the body while the cloth settled (`brazo0=16`),
+  eight runs out of ten went unstable: `max_velocity` in the log sticks at 1200 from about frame 100 and
+  each frame gets slower (1 s to 19 s). In the two looked into, sleeve and body cloth were knotted in an
+  armpit. With the arms 33 degrees away (`brazo0=8`, now the default) and `untangle='normal'` it settled
+  cleanly; the same without `untangle`, or from 41 degrees, settled but left the cuffs folded. So a small
+  change can still fold a cuff or knot an armpit: run `revisar_sim.py` after every simulation, and try
+  another `brazo0` (6 to 10) when it fails.
 - Two runs with the same settings give the same result to the last decimal. If a change you made leaves the
   bounding box identical, the change did not reach the solver.
 - A rib collar works as two ring-shaped panels cut to the neckline (not a straight strip), sewn 1:1 to the
@@ -103,7 +121,7 @@ Simulation:
 - On `lower_arm_*` the `along` value does not start at the elbow: the panel centre lands `260*along - 61` mm
   below it. Measure where a panel really lands before trusting a placement.
 - `body_pose` may be called between single `sim_step(frames=1)` calls and the cloth follows. Ease the
-  arms down over about 60 frames and let it rest 50 more. `body_joints()` returns `{'joints': [...]}` and
+  arms down over about 60 frames (to 11 degrees from the body) and let it rest 50 more. `body_joints()` returns `{'joints': [...]}` and
   the posed coordinates are in `posed_position`.
 - OBJ export carries an `o <panel>` and a `g <panel>_0` line for every panel; read panel names from `o`
   only (a reader that counts both sees each panel twice).
@@ -138,8 +156,11 @@ Blender:
 - Anything stitched inside (the neck label) must sit on the **inner** shell face (vertex `i + n/2` of
   `malla.json`), not on the outer face minus the thickness, or it ends up half buried in the cloth.
 - The inside of the back neck is seen edge-on from above; keep that camera nearly level.
-- A 1600 px still at 96 samples takes about 3 minutes on 4 cores, a detail 2 minutes. Start the full set
-  only after a `--prueba` pass looks right, and use `--continuar` to resume instead of starting over.
+- A 1600 px still at 96 samples takes about 4 minutes on 4 cores, a detail 2 to 3 minutes. Start the full
+  set only after a `--prueba` pass of every shot looks right, and use `--continuar` to resume instead of
+  starting over.
+- Never pause a background render with `pkill -STOP`: the session's job runner takes the stopped job for a
+  finished one and removes it. Let it run, or kill it and resume with `--continuar`.
 
 General:
 
