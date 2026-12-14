@@ -2,9 +2,9 @@
 
 Fuente: instrucciones del fundador, diciembre 2026. Sustituye la metodología anterior (fichas genéricas A/B/C).
 
-**Regla central:** la originalidad sale de la construcción (silueta, proporción, corte, paneles, costuras, textura, tratamiento, acabados, detalles funcionales), nunca de letras, parches, nombres o logotipos sobre prendas básicas.
+**Regla central (cambiada por el usuario el 13 dic 2026):** la originalidad sale del arte propio en toda la prenda (estampado completo tipo aerógrafo de los 90, nombre en letra gótica) junto con el lavado, el tejido y los acabados. Se retiró la regla de "atractiva sin logotipos ni estampados".
 
-**Identidad:** 60 % Luxury Vintage + 40 % Vintage 90s · silueta relaxed oversized · gráficos discretos.
+**Identidad:** 60 % Luxury Vintage + 40 % Vintage 90s · silueta relaxed oversized · estampado completo tipo aerógrafo.
 **Paleta:** Washed Black, Charcoal, Vintage Grey, Aged White, Stone, Faded Brown.
 
 ## Etapas por prenda
@@ -19,7 +19,7 @@ Fuente: instrucciones del fundador, diciembre 2026. Sustituye la metodología an
 Estética universitaria genérica · exceso de parches · logotipos gigantes o aleatorios · gráficos de relleno · repetir cambiando colores · deportivo convencional · copiar marcas · sacrificar funcionalidad · aprobar algo mediocre por terminar rápido.
 
 ## Control antes de presentar
-¿Es original? ¿Tiene identidad? ¿Se distingue de una genérica? ¿La construcción aporta? ¿Materiales adecuados? ¿Silueta con personalidad? ¿Atractiva sin logotipo? ¿Fabricable?
+¿Es original? ¿Tiene identidad? ¿Se distingue de una genérica? ¿La construcción aporta? ¿Materiales adecuados? ¿Silueta con personalidad? ¿Fabricable?
 
 ## Estado
 - Camiseta 01: 5 conceptos presentados (`camiseta-autor/conceptos.png`): TORSIÓN, PUENTE, ARCHIVO, PLIEGUE, HUELLA. Pendiente: evaluación del fundador.

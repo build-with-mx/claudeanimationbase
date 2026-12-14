@@ -25,9 +25,9 @@ Los gramajes son **objetivos iniciales**: se validan con muestras físicas.
 - Mezcla: **60 % Luxury Vintage + 40 % Vintage 90s**.
 - Colores: negro lavado, gris carbón, gris vintage, blanco envejecido y tonos apagados.
 
-## Regla fundamental
+## Dirección gráfica (decidida por el usuario el 13 dic 2026)
 
-La prenda debe verse atractiva **sin logotipos ni estampados**. Primero silueta, construcción, textura y materiales.
+Se retiró la regla de "atractiva sin logotipos ni estampados". La dirección aprobada es **estampado completo tipo aerógrafo de los 90**, con el nombre en letra gótica, lavado vintage y bordes desgastados. Primera prueba aprobada: `reliq-termica/`. El arte siempre es propio: no se copian diseños de otras marcas.
 
 ## Cómo se presentan los diseños
 

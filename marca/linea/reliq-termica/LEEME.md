@@ -2,7 +2,7 @@
 
 Dirección pedida por el usuario: prendas con arte tipo aerógrafo en toda la prenda, lavado vintage y bordes desgastados
 (referencia de estilo: fotos de Vale; el arte es propio, no se copia su Estatua de la Libertad ni su taxi).
-Esto cambia la regla anterior de "atractiva sin logos ni estampados" de `../especificaciones.md`: falta que el usuario confirme cuál manda.
+El usuario aprobó estas tres imágenes tal cual ("me gustó todo") y retiró la regla anterior de "atractiva sin logos ni estampados".
 
 - `frente-v1.jpg`, `frente-v2.jpg`, `espalda-v1.jpg`: imágenes generadas con Higgsfield (modelo `z_image`, 0.15 créditos cada una, formato 3:4).
   Son imágenes de concepto, no fotos de una prenda real ni arte listo para imprimir.
