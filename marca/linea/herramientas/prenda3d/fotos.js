@@ -2,7 +2,7 @@
 // node fotos.js ao <visor.html> <ao.png> [lado=1024] [k=160]
 // node fotos.js fotos <visor.html> <carpeta> <ancho> <alto> <dpr> yaw,pitch,zoom,ty[,nombre] ...
 // node fotos.js giro <visor.html> <carpeta> <ancho> <alto> <cuadros>
-// node fotos.js pagina <pagina.html> <salida.png> <ancho> <alto> [dpr=2]     (captura una página cualquiera, p. ej. la hoja de presentación)
+// node fotos.js pagina <pagina.html> <salida.png> <ancho> <alto> [dpr=2]     (captura una página completa, aunque mida más que <alto>; p. ej. la hoja de presentación)
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const [mode,html,out,...r]=process.argv.slice(2);
 const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
@@ -11,7 +11,7 @@ try{
   await p.goto('file://'+html+`?bake=${r[0]||1024}&k=${r[1]||160}`);await p.waitForFunction(()=>document.title=='AO'||document.title.startsWith('ERROR'),null,{timeout:600000});
   const d=await p.evaluate(()=>window.__ao);if(!d)throw new Error(await p.title());fs.writeFileSync(out,Buffer.from(d.split(',')[1],'base64'));console.log('ao',out)}
  else if(mode=='pagina'){const p=await b.newPage({viewport:{width:+r[0],height:+r[1]},deviceScaleFactor:+r[2]||2});p.on('pageerror',e=>console.log('pageerror',e.message));
-  await p.goto('file://'+html);await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(300);await p.screenshot({path:out});console.log('pagina',out)}
+  await p.goto('file://'+html);await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(300);await p.screenshot({path:out,fullPage:true});console.log('pagina',out)}
  else{const W=+r[0],H=+r[1];const dpr=mode=='fotos'?(+r[2]||2):1;
   const p=await b.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});p.on('pageerror',e=>console.log('pageerror',e.message));p.on('console',m=>{if(m.type()=='error')console.log('console',m.text())});
   await p.setViewportSize({width:W*dpr,height:H*dpr});

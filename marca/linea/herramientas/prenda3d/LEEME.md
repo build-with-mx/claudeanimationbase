@@ -54,7 +54,8 @@ Para probar la luz o el encuadre de una foto: `estudio.py SIM SIM/prueba --prueb
   El maniquí se desvanece bajo el dobladillo y arriba del cuello. Con `?piso` en la dirección sale entero.
 - `fotos.js`: abre el visor en un navegador sin pantalla para hornear sus sombras y capturar la hoja.
 - `hoja.tpl.html`: la hoja de presentación. Los textos (nombre, paleta, detalles, medidas) y qué fotos
-  lleva van en un `hoja.json` junto a la prenda.
+  lleva van en un `hoja.json` junto a la prenda. Mide 2400 px de ancho y crece hacia abajo si los textos
+  no caben (antes se cortaba la nota del pie).
 - `hacer.sh`, `entrega.sh`: encadenan lo anterior.
 - `ffenv.py`: conecta con el motor de formfabric.
 - `fuentes/UnifrakturCook-Bold.ttf`: letra gótica libre (licencia SIL Open Font 1.1, de j. 'mach'
