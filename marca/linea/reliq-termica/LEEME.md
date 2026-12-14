@@ -16,3 +16,8 @@ Texto base usado (inglés): prenda extendida sobre piso de concreto gris, foto c
 raw frayed hem and cuffs; all-over 1990s airbrush-style print, monochrome smoky silver-grey and bone white: ornate gothic reliquary
 wrapped in chains, marble statue hands, melting candles, cathedral vaults and rose window dissolving into smoke; large blackletter
 'Reliq' in faded oxblood across the chest".
+
+## Versión 3D
+
+En `3d/`: la prenda simulada sobre un maniquí con este estampado, con visor para girarla, video, fotos y modelo `.glb`.
+Ver `3d/LEEME.md`.
