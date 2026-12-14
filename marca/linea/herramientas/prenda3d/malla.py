@@ -4,7 +4,7 @@ corrige el pellizco del bajo de la espalda (la tela se mete entre los glúteos d
 suaviza normales entre piezas, le da grosor (cara interior + cantos en cuello, bajo y puños)
 y escribe malla.json (para el visor) y, si se pide, un .glb.
 
-Uso: python3 malla.py <prenda.obj> <salida.json> [grosor_mm=1.8] [textura.jpg salida.glb]
+Uso: python3 malla.py <prenda.obj> <salida.json> [grosor_mm=1.8] [textura.jpg salida.glb [normales.jpg]]
 """
 import sys, json, base64, struct, numpy as np
 src,dst=sys.argv[1:3]
@@ -135,8 +135,43 @@ for t in F:
 edges=[own[(a,b)] if (a,b) in own else own[(b,a)] for a,b in open_e]
 print('bordes abiertos',len(edges))
 pos0=V
+# grosor adaptable: en un pliegue apretado dos capas quedan a menos de T una de otra y la cara interior de una
+# asomaría por encima de la otra (manchas negras). Desde cada punto se lanza un rayo hacia adentro; si topa con
+# otra parte de la tela antes de T, ahí el grosor se reduce a poco más de la mitad del hueco.
+def grosor_adaptable():
+    own=np.unique(W); o=V[own]-N[own]*0.05; d=-N[own]; Lr=T*1.7
+    A,B,C=V[F[:,0]],V[F[:,1]],V[F[:,2]]; cen=(A+B+C)/3; cel=9.0
+    key=lambda q: (np.floor(q[:,0]/cel).astype(np.int64)+1000)*4000000+(np.floor(q[:,1]/cel).astype(np.int64)+1000)*2000+(np.floor(q[:,2]/cel).astype(np.int64)+1000)
+    kt=key(cen); order=np.argsort(kt); ks=kt[order]; mid=o+d*(Lr/2); km=key(mid)
+    g=np.full(len(own),np.inf)
+    for dx in (-1,0,1):
+        for dy in (-1,0,1):
+            for dz in (-1,0,1):
+                k=km+dx*4000000+dy*2000+dz
+                lo=np.searchsorted(ks,k,'left'); hi=np.searchsorted(ks,k,'right'); cnt=hi-lo
+                if cnt.sum()==0: continue
+                r=np.repeat(np.arange(len(own)),cnt); t=order[np.repeat(lo,cnt)+np.arange(cnt.sum())-np.repeat(np.cumsum(cnt)-cnt,cnt)]
+                ok=(W[F[t]]!=own[r][:,None]).all(1)                 # no contar los triángulos que tocan al propio punto
+                r,t=r[ok],t[ok]
+                e1=B[t]-A[t]; e2=C[t]-A[t]; pv=np.cross(d[r],e2); det=np.einsum('ij,ij->i',e1,pv)
+                with np.errstate(divide='ignore',invalid='ignore'):
+                    inv=1/det; tv=o[r]-A[t]; u=np.einsum('ij,ij->i',tv,pv)*inv; qv=np.cross(tv,e1)
+                    v=np.einsum('ij,ij->i',d[r],qv)*inv; h=np.einsum('ij,ij->i',e2,qv)*inv
+                hit=(np.abs(det)>1e-9)&(u>=-0.02)&(v>=-0.02)&(u+v<=1.02)&(h>0)&(h<Lr)
+                np.minimum.at(g,r[hit],h[hit])
+    t=np.where(np.isfinite(g),np.clip(0.55*g-0.05,0.05,T),T)
+    full=np.full(nv,T); full[own]=t; t=full
+    def vecinos(f,x):                                               # aplica f sobre los vecinos de cada punto (malla soldada)
+        out=x.copy(); f.at(out,ed[:,0],x[ed[:,1]]); f.at(out,ed[:,1],x[ed[:,0]]); return out
+    t=vecinos(np.minimum,t)                                         # el adelgazamiento alcanza a los puntos de al lado
+    for _ in range(3):                                              # y se desvanece poco a poco, sin escalones
+        S=np.zeros(nv); D=np.zeros(nv); np.add.at(S,ed[:,0],t[ed[:,1]]); np.add.at(S,ed[:,1],t[ed[:,0]]); np.add.at(D,ed[:,0],1); np.add.at(D,ed[:,1],1)
+        t=np.minimum(t,0.5*t+0.5*S/np.maximum(D,1))
+    print('grosor adaptable: %d puntos en pliegues apretados, de %d' % (int(np.isfinite(g).sum()),len(own)))
+    return t[W]
+TV=grosor_adaptable()
 # cara interior y cantos
-Vi=V-N*T
+Vi=V-N*TV[:,None]
 pos=np.vstack([V,Vi]); nor=np.vstack([N,-N]); uv=np.vstack([UV,UV]); ins=np.concatenate([np.zeros(nv),np.ones(nv)])
 tri=[F, F[:,[0,2,1]]+nv]
 strip=[]
@@ -152,7 +187,7 @@ json.dump(dict(meta=meta,pos=b64(pos.astype('<f4')),nor=b64(np.round(nor*127).as
 print('malla',dst,meta)
 
 if len(sys.argv)>5:
-    tex,glb=sys.argv[4],sys.argv[5]
+    tex,glb=sys.argv[4],sys.argv[5]; nrm=sys.argv[6] if len(sys.argv)>6 else None
     # GLB: exterior con la textura; interior y cantos con un color liso oscuro (segundo material)
     scale=0.001
     P=(pos*scale).astype('<f4'); Nn=nor.astype('<f4'); U=np.stack([uv[:,0],1-uv[:,1]],1).astype('<f4')
@@ -165,6 +200,7 @@ if len(sys.argv)>5:
         chunks.append(b+b'\0'*pad); off+=len(b)+pad; return len(views)-1
     vP=add(P.tobytes(),34962); vN=add(Nn.tobytes(),34962); vU=add(U.tobytes(),34962)
     vI1=add(i_ext.tobytes(),34963); vI2=add(i_int.tobytes(),34963); vImg=add(img)
+    vNrm=add(open(nrm,'rb').read()) if nrm else None
     acc=[dict(bufferView=vP,componentType=5126,count=len(P),type='VEC3',min=P.min(0).tolist(),max=P.max(0).tolist()),
          dict(bufferView=vN,componentType=5126,count=len(P),type='VEC3'),
          dict(bufferView=vU,componentType=5126,count=len(P),type='VEC2'),
@@ -173,10 +209,10 @@ if len(sys.argv)>5:
     gltf=dict(asset=dict(version='2.0',generator='prenda3d'),scene=0,scenes=[dict(nodes=[0])],nodes=[dict(mesh=0,name='Reliq termica')],
       meshes=[dict(name='prenda',primitives=[dict(attributes=dict(POSITION=0,NORMAL=1,TEXCOORD_0=2),indices=3,material=0),
                                              dict(attributes=dict(POSITION=0,NORMAL=1,TEXCOORD_0=2),indices=4,material=1)])],
-      materials=[dict(name='estampado',pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0,roughnessFactor=0.95)),
+      materials=[dict(name='estampado',pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0,roughnessFactor=0.95),**({'normalTexture':dict(index=1,scale=1.0)} if nrm else {})),
                  dict(name='interior',pbrMetallicRoughness=dict(baseColorFactor=[0.022,0.026,0.036,1],metallicFactor=0,roughnessFactor=1.0))],
-      textures=[dict(source=0,sampler=0)],samplers=[dict(magFilter=9729,minFilter=9987,wrapS=33071,wrapT=33071)],
-      images=[dict(bufferView=vImg,mimeType='image/jpeg' if tex.lower().endswith(('jpg','jpeg')) else 'image/png')],
+      textures=[dict(source=0,sampler=0)]+([dict(source=1,sampler=0)] if nrm else []),samplers=[dict(magFilter=9729,minFilter=9987,wrapS=33071,wrapT=33071)],
+      images=[dict(bufferView=vImg,mimeType='image/jpeg' if tex.lower().endswith(('jpg','jpeg')) else 'image/png')]+([dict(bufferView=vNrm,mimeType='image/jpeg')] if nrm else []),
       bufferViews=views,accessors=acc,buffers=[dict(byteLength=off)])
     js=json.dumps(gltf,separators=(',',':')).encode(); js+=b' '*((-len(js))%4); bin_=b''.join(chunks)
     with open(glb,'wb') as f:

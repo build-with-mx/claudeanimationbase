@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Hoja de presentación</title>
+<style>
+@font-face{font-family:"Gotica";src:url("/*FUENTE*/")}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1200px;height:1400px;background:#151417;color:#e7e0d1;font-family:Inter,"DejaVu Sans",sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:40px 44px 36px;display:flex;flex-direction:column;gap:18px}
+.et{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#9b958a;font-weight:500}
+header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid rgba(231,224,209,.18);padding-bottom:16px}
+h1{font-family:"Gotica",serif;font-weight:400;font-size:112px;line-height:.86;color:#e7e0d1;letter-spacing:.01em}
+h1 span{color:#b4526b}
+.sub{margin-top:14px;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#cfc8ba}
+.meta{text-align:right;line-height:1.9}
+.fila{display:grid;gap:16px}
+.dos{grid-template-columns:1fr 1fr}.cuatro{grid-template-columns:repeat(4,1fr)}
+figure{position:relative}
+figure img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:3px;background:#bdb9b1}
+figcaption{display:flex;justify-content:space-between;margin-top:8px}
+figcaption b{font-weight:500;color:#cfc8ba}
+.datos{display:grid;grid-template-columns:1.05fr 1.7fr 1.25fr;gap:34px;border-top:1px solid rgba(231,224,209,.18);padding-top:18px;flex:1}
+.datos h2{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#9b958a;font-weight:500;margin-bottom:12px}
+.chip{display:flex;align-items:center;gap:12px;font-size:13px;line-height:1;margin-bottom:9px;color:#d8d1c3}
+.chip i{width:34px;height:20px;border-radius:2px;border:1px solid rgba(231,224,209,.22);flex:none}
+.chip code{margin-left:auto;font:400 11px/1 "DejaVu Sans Mono",monospace;color:#8d877d}
+ul{list-style:none}
+li{font-size:13px;line-height:1.42;color:#d8d1c3;padding-left:16px;position:relative;margin-bottom:6px}
+li:before{content:"";position:absolute;left:0;top:.62em;width:7px;height:1px;background:#b4526b}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td{padding:5px 0;border-bottom:1px solid rgba(231,224,209,.10);color:#d8d1c3}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;color:#e7e0d1}
+footer{font-size:11px;line-height:1.5;color:#8d877d}
+</style></head><body>
+<header>
+ <div><h1>/*MARCA*/</h1><p class="sub">/*PRENDA*/ · /*NOMBRE*/</p></div>
+ <p class="meta et">/*ESTADO*/<br>/*FECHA*/</p>
+</header>
+<div class="fila dos">
+ <figure><img src="frente.png" alt="Frente"><figcaption class="et"><b>Frente</b><span>01</span></figcaption></figure>
+ <figure><img src="espalda.png" alt="Espalda"><figcaption class="et"><b>Espalda</b><span>02</span></figcaption></figure>
+</div>
+<div class="fila cuatro">
+ <figure><img src="tres-cuartos.png" alt="Tres cuartos"><figcaption class="et"><b>Tres cuartos</b><span>03</span></figcaption></figure>
+ <figure><img src="detalle-cuello.png" alt="Cuello"><figcaption class="et"><b>Cuello</b><span>04</span></figcaption></figure>
+ <figure><img src="detalle-manga.png" alt="Manga"><figcaption class="et"><b>Manga</b><span>05</span></figcaption></figure>
+ <figure><img src="detalle-bajo.png" alt="Bajo y etiqueta"><figcaption class="et"><b>Bajo y etiqueta</b><span>06</span></figcaption></figure>
+</div>
+<div class="datos">
+ <section><h2>Paleta</h2>/*PALETA*/</section>
+ <section><h2>Detalles</h2><ul>/*DETALLES*/</ul></section>
+ <section><h2>Medidas en plano</h2><table>/*MEDIDAS*/</table></section>
+</div>
+<footer>/*NOTA*/</footer>
+</body></html>

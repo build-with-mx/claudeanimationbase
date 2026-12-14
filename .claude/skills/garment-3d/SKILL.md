@@ -36,13 +36,32 @@ new one, so the new one is at least that good.
    Test at 18 mm mesh (2 min), finish at 14 mm with 150 frames (4 min).
 2. **Look before texturing** - `prev.py <obj> <png>` draws four flat-shaded views. Check: hem level, sleeves
    reach the wrist, nothing caught between the legs or under the arms, seam gap under 1 mm in the log.
-3. **Texture** - `estampado.py` maps each photo onto its pattern panel (one scale and one anchor point per
-   photo), fills what the photo hides with plain fabric taken from the photo itself, and paints collar and
-   cuffs. The photo coordinates in its `FOTOS` table are measured by hand for each new pair of photos.
+3. **Texture, in layers** - `estampado.py` builds the texture as a design, not as a pasted photo:
+   a new clean fabric (washed black, worn at seams and edges) -> the ink separated from each photo ->
+   smoke carried on past what the photos show (body sides, round to the back, round the sleeves) ->
+   construction (rib collar and cuffs, exposed seams, twin-needle hem, woven label). It also writes a
+   "material map": height of ribs, seams and stitches, and where the waffle knit applies. The photo
+   coordinates in `fotos_reliq.py` are measured by hand for each new pair of photos.
 4. **Mesh and viewer** - `hacer.sh` runs the texture, subdivides and welds the mesh, gives it thickness,
-   bakes soft shadows and writes `visor.html` (one file, works offline and on a phone) and `prenda.glb`.
-5. **Photos and video** - `entrega.sh` takes the stills, the summary sheet and `giro.mp4`. Look at every
-   image before sending anything.
+   exports the posed mannequin, bakes soft shadows with the mannequin inside, and writes `visor.html`
+   (one file, works offline and on a phone) and `prenda.glb` (with a normal map for the relief).
+5. **Photos, video and sheet** - `entrega.sh <sim> <out> <hoja.json>` takes the stills, `giro.mp4` and a
+   designed presentation sheet (`hoja.tpl.html`; its texts, palette and measures come from the garment's
+   `hoja.json`). Look at every image at full size before sending anything, seams and folds included.
+
+## What makes it look designed instead of pasted
+
+- Separate the ink from the photo. Estimate the fabric tone of the photo locally and carry only the
+  difference onto the new fabric; then the photo's own wrinkles and uneven light stay behind.
+  Brightness alone cannot tell faint smoke from a lit fold: also use hue (the photographed fabric is
+  bluish, ink is neutral or warm) and keep only what lies near clearly inked pixels.
+- Blur the photo slightly first so its own knit grid is gone, and let the viewer draw one waffle knit
+  over fabric and print alike (bump plus darker pits, more so where there is ink). Two grids on top of
+  each other look broken. Keep the waffle subtle: 3.2 mm cells, low contrast, or it reads as a mosaic.
+- Show the garment worn: the mannequin comes from formfabric (`fitshell_set(offset=0)` then
+  `fitshell_get(mesh=True)` returns the posed body). Render it as a matte bust that fades out below
+  the hem and above the collar; a full bare-legged body under a top distracts.
+- One sheet with a palette, construction notes and measures says "design" more than ten loose renders.
 
 ## Traps already paid for
 
@@ -67,14 +86,20 @@ new one, so the new one is at least that good.
   the garment slid off the shoulders. Paint them in the texture and let the mesh thickness give them an edge.
 - OBJ export carries both `o` and `g` lines; read panel names from `o` only.
 - Where a photo hides part of a panel (sleeves crossing the body), do not mirror the print into the hole:
-  duplicated letters and figures are obvious. Fill with plain fabric and a soft fade.
-- Synthetic fabric texture reads as graph paper. Sample the real knit from a plain area of the photo.
+  duplicated letters, candles and chains are obvious. Continue only the smoke: mirror a blurred,
+  colourless, brightness-limited copy of the ink across the hidden edge and fade it out with noise.
+- In tight folds (next to a dropped armhole) the wrong side of the cloth really is visible from outside.
+  If the inner face is shaded darker "because it is the inside", those folds turn into jagged black
+  patches. Bake light for the inner face on its own (`ao.png`: red = outer face, green = inner face) and
+  let `malla.py` thin the shell where another layer is closer than the thickness.
+- When a mark on the render has crisp triangular edges it is geometry, not shadow. Paint the inner
+  shell red in a copy of the viewer to see which faces you are looking at before changing anything.
 - Headless Chromium needs `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` for
   WebGL2. Playwright is preinstalled; do not install another.
 - A folder named `out/` is ignored by git here. Deliver into `<garment>/3d/`.
 
 ## Delivering
 
-Send the summary sheet, the video, `visor.html` and `prenda.glb` with the file-sending tool, then say in two
+Send the presentation sheet, the video, `visor.html` and `prenda.glb` with the file-sending tool, then say in two
 or three plain sentences what is simulated, what is painted, and what is still approximate. Commit and push
 the folder. No store page, no artifact page and no pull request unless the user asks.
