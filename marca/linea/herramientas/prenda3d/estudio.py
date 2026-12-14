@@ -4,6 +4,7 @@ tela con relieve y pelusa, maniquí sin cabeza. Se corre con el Python que trae 
   .herramientas/blender/venv/bin/python estudio.py <carpeta_sim> <carpeta_salida> [opciones]
 
   --tomas a,b,c     qué fotos sacar (por defecto todas las de TOMAS, más abajo; "ninguna" = solo el giro)
+                    además, solo si se piden: cuerpo-frente, cuerpo-tres-cuartos, cuerpo-lado, cuerpo-espalda (maniquí entero)
   --lado 1600       pixeles por lado de las fotos generales (los detalles salen al 80 %)
   --muestras 96     calidad de la luz (más = menos grano y más tiempo)
   --giro 0          cuadros del video giratorio (0 = no hacerlo); --lado_giro 800, --muestras_giro 32
@@ -285,8 +286,18 @@ TOMAS = {
     'detalle-manga': (-62, p_puno + np.array([0, 110, 0]), 420, 6, 11),
     'detalle-etiqueta': (0, p_etiqueta, 300, 5, 13, False),      # la etiqueta tejida de la nuca, vista por la abertura del cuello
 }
+# De cuerpo entero (del corte del cuello a los pies): no entran en la entrega normal; se piden por nombre con --tomas
+# para ver hasta dónde llega la prenda en el cuerpo (largo, mangas). La foto sale cuadrada: se recorta a lo alto después.
+EXTRA = {
+    'cuerpo-frente': (0, (0, 880, 0), 1840, 2, None),
+    'cuerpo-tres-cuartos': (-35, (0, 880, 0), 1840, 2, None),
+    'cuerpo-lado': (-90, (0, 880, 0), 1840, 2, None),
+    'cuerpo-espalda': (180, (0, 880, 0), 1840, 2, None),
+}
 def toma(n):
-    t = TOMAS[n]; encuadra(*t[:5])
+    t = TOMAS.get(n) or EXTRA[n]; encuadra(*t[:5])
+    # de cuerpo entero se ve el piso: la luz que baña el fondo desde abajo deja una franja blanca detrás de los pies; ahí se apaga
+    bpy.data.lights['fondo'].energy = 0 if n in EXTRA else 62
     if man: man.hide_render = not (t[5] if len(t) > 5 else True)
 def render(nombre, lado, muestras, carpeta=OUT):
     sc.render.resolution_x = sc.render.resolution_y = lado; sc.render.resolution_percentage = 100; cy.samples = muestras

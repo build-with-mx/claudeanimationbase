@@ -26,6 +26,26 @@ Todo se corre desde esta carpeta. `SIM` es la carpeta de trabajo que tú elijas 
 Para probar rápido una medida: `python3 prenda.py 22 80 prueba L=820` (1 a 2 min, malla más gruesa).
 Para probar la luz o el encuadre de una foto: `estudio.py SIM SIM/prueba --prueba --tomas frente --lado 640 --muestras 32` (20 s).
 
+### Otra talla u otro cuerpo
+
+Para ver cómo le queda una talla a una persona distinta del maniquí de fábrica:
+
+1. **Las medidas de la prenda** salen del `medidas.json` de confección:
+   `python3 ../confeccion/a_3d.py ../../reliq-termica/confeccion/medidas.json` imprime la línea
+   `HC=… L=… NW=… FD=… BD=… SX=… SD=… AH=… SL=…` que pide `prenda.py`.
+2. **El maniquí** se pide en el mismo comando: `cuerpo=alto:1800,pecho:1000,cintura:820,cadera:980,hombros:395,brazo:565`
+   (mm). `hombros` y `brazo` van de articulación a articulación, no con cinta: el de fábrica mide alto 1730,
+   pecho 936, cintura 746, cadera 944, hombros 373 y brazo 520. Las medidas del cuerpo de una persona real
+   **no se escriben en ningún archivo del repositorio** (es público): van solo en el comando.
+3. **Antes de simular, mirar la colocación** (8 segundos): `python3 prenda.py 16 1 SIM <medidas> cuerpo=… solo=colocar`.
+   La línea `triángulos cruzados en cada pasada` debe acabar en 0; si no, se cambia la separación de malla
+   1 mm y se repite. La línea `colocación medida` dice dónde quedaron la boca de la manga y el puño.
+4. **Simular con malla más gruesa en cuello y puños**: `python3 prenda.py 16 150 SIM <medidas> cuerpo=… pdf=22`
+   y revisar con `revisar_sim.py`.
+5. **Foto de cuerpo entero con marcas de largo**, para decidir hasta dónde llega:
+   `estudio.py SIM SIM/estudio --tomas cuerpo-frente` y luego
+   `python3 largos.py SIM SIM/estudio/cuerpo-frente.png largos.jpg 76 84`.
+
 ### Qué es cada archivo
 
 - `prenda.py`: las medidas (tabla `M`, en mm), las 8 piezas (frente, espalda, dos mangas, cuello de canalé
@@ -50,6 +70,8 @@ Para probar la luz o el encuadre de una foto: `estudio.py SIM SIM/prueba --prueb
   suave, cámara de 85 mm), le pone a la tela relieve de waffle y pelusa, corta la cabeza del maniquí como
   en los de tienda, cose una etiqueta tejida por dentro de la nuca y saca 13 tomas: cinco generales con
   maniquí, dos "fantasma" (sin maniquí, como las de tienda en línea) y seis detalles. También el giro.
+- `largos.py`: sobre una foto de cuerpo entero marca hasta dónde llegaría la prenda con otros largos
+  (rayas punteadas), para decidir el largo sin volver a simular. Es una guía, no una simulación.
 - `visor.tpl.html` + `visor.py`: el visor 3D para girar la prenda (hecho aquí, sin bibliotecas externas).
   El maniquí se desvanece bajo el dobladillo y arriba del cuello. Con `?piso` en la dirección sale entero.
 - `fotos.js`: abre el visor en un navegador sin pantalla para hornear sus sombras y capturar la hoja.
@@ -98,8 +120,9 @@ Simulación:
 
 - La simulación se corta a los 20 segundos por llamada; `prenda.py` ya la repite hasta completar
   los cuadros. Si la prenda sale arrugada bajo los brazos, faltaron cuadros.
-- Malla de 14 mm **en todas las piezas**. Con cuello y puños a 10 mm la simulación se fue haciendo más
-  lenta (de 1 a 19 s por cuadro) y al bajar los brazos la prenda terminó anudada.
+- Malla de 14 mm **en todas las piezas** para el prototipo. Con cuello y puños a 10 mm la simulación se fue
+  haciendo más lenta (de 1 a 19 s por cuadro) y al bajar los brazos la prenda terminó anudada. En otro
+  maniquí: 16 mm y `pdf=22` (ver "Otro maniquí u otra manga").
 - `piel=` es la separación entre tela y maniquí (mm) y va en los ajustes de la simulación (`sim_settings`),
   no en `body_set`. Con 12 mm el puño de 24 cm queda forzado sobre el antebrazo; con 8 mm queda bien.
 - **El pliegue al centro de la espalda venía de la colocación, no de la simulación.** Al colocar una pieza,
@@ -130,6 +153,23 @@ Simulación:
   manga: si empieza más arriba, la costura lo jala y queda volteado dentro de la manga.
 - En el antebrazo del maniquí la posición `along` no empieza en el codo: medido, el centro de la pieza
   queda a `260 × along − 61` mm del codo. `prenda.py` ya lo calcula.
+- **Otro maniquí u otra manga** (probado con un maniquí más alto y delgado y una manga 6.5 cm más larga):
+  - Los cruces de la colocación dependen de la separación de malla. Ahí quedaron en 0 con 15, 16, 17 y 18 mm
+    y no con 12, 13, 14 ni 20. `solo=colocar` lo dice en 8 segundos; con cruces sin resolver la simulación
+    se enreda (la velocidad se pega en 1200 y cada cuadro tarda más).
+  - **Puños:** con malla de 15 o 16 mm en los puños salieron doblados las seis veces (una de sus tres filas
+    de triángulos se regresa: el revisor dice "mira hacia afuera el 67 %"). No lo arregló colocar mejor la
+    manga y el puño, ni un canalé 8 veces más rígido. Con `pdf=22` (malla de 22 mm solo en cuello y puños:
+    dos filas) salieron bien las tres veces. La manga es más larga que el brazo y empuja el puño contra la
+    mano; el puño de malla fina se arruga antes que la manga.
+  - La colocación de manga y puño ya no se calcula con fórmula: **se mide y se corrige sola** hasta dejar la
+    boca de la manga 3.5 mm antes de la muñeca y el puño 5 mm después de la boca, que es como quedan en el
+    prototipo (línea `colocación medida`). La fórmula vieja dejaba ahí la manga 2 cm pasando la muñeca.
+- **Para mover una pieza ya colocada hay que EDITAR su punto**: `place_point_set(point=nombre, …)`. Repetir
+  `name=` y `volume=` crea otro punto con el mismo nombre, `place_panel` sigue usando el primero y la pieza
+  no se mueve (sin ningún error).
+- **La manga solo responde a `along` por debajo de ~0.66.** Más allá el motor la deja en el mismo sitio (el
+  1.12 del prototipo ya estaba en ese tope). El puño sí responde parejo: un largo de antebrazo por unidad.
 - **Pose natural:** cambiar la pose con `body_pose` entre un cuadro y otro funciona y la tela la sigue.
   Primero se deja caer con los brazos a 33° del cuerpo y luego bajan en 60 pasos suaves hasta 11°, con los
   codos apenas doblados; 50 cuadros más de reposo. Bajarlos de golpe enreda las mangas con el cuerpo.
@@ -168,3 +208,6 @@ Fotos de estudio (Blender):
   cuello con su etiqueta. La etiqueta se apoya en la **cara interior** de la tela; apoyada en la exterior
   menos el grosor quedaba medio enterrada.
 - El interior de la nuca se ve de canto desde arriba: la cámara del detalle de etiqueta va casi horizontal.
+- Tomas de cuerpo entero (`--tomas cuerpo-frente,cuerpo-tres-cuartos,cuerpo-lado,cuerpo-espalda`): solo salen si
+  se piden. Ahí se ve el piso, y la luz que baña el fondo desde abajo dejaba una franja blanca detrás de los
+  pies: en esas tomas se apaga sola.

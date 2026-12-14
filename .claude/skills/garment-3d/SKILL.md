@@ -41,6 +41,11 @@ new one, so the new one is at least that good.
    the body, then the arms come down in small steps with the cloth following. Before simulating it repairs
    the placement of the back panel (see the traps). Test at 22 mm mesh, finish at 14 mm with 150 frames
    (6 to 7 min).
+   **Another size or another body:** `confeccion/a_3d.py <medidas.json>` prints the pattern keys from the
+   garment's measure sheet; `cuerpo=alto:…,pecho:…,cintura:…,cadera:…,hombros:…,brazo:…` (mm, joint to joint
+   for shoulders and arm) resizes the mannequin. Check the placement first with `solo=colocar` (8 s: the
+   crossed-triangle count must end at 0, otherwise change the mesh spacing by 1 mm), then run at 16 mm with
+   `pdf=22`. A person's body measures go on the command line only, never into a file: the repository is public.
 2. **Check before texturing** - `revisar_sim.py <folder> [map.png]` must end in `BIEN`: no row of the front
    or back where the cloth doubles back on itself, cuffs facing outwards. Then `prev.py <obj> <png>` draws
    four flat-shaded views: hem level, sleeves reach the wrist, nothing caught between the legs or under the
@@ -124,6 +129,21 @@ Simulation:
   and it ends inside out inside the sleeve - and no change of fabric, mesh or seam type fixes that.
 - On `lower_arm_*` the `along` value does not start at the elbow: the panel centre lands `260*along - 61` mm
   below it. Measure where a panel really lands before trusting a placement.
+- **To move a panel that is already placed, edit its point**: `place_point_set(point=name, …)`. Passing
+  `name=` and `volume=` again creates a second point with the same name, `place_panel` keeps using the first,
+  and the panel does not move - with no error.
+- On `upper_arm_*` a sleeve only answers to `along` below about 0.66; above that the engine leaves it where
+  it is (the prototype's 1.12 was already at that stop). `lower_arm_*` is linear, one forearm length per unit.
+  `prenda.py` no longer trusts a formula on another body or sleeve length: it reads the placed positions back
+  from `place3d.pose` and corrects them until the sleeve mouth sits 3.5 mm before the wrist and the cuff
+  starts 5 mm past the mouth, as in the approved prototype (log line `colocación medida`).
+- **Another body, cuffs:** on a taller, slimmer mannequin with a sleeve 65 mm longer, cuffs meshed at 15 or
+  16 mm came out folded six runs out of six (one of their three triangle rows turns back; the checker says
+  67 % facing out) - with the old placement, with the measured one, and with a rib eight times stiffer.
+  Meshed at 22 mm (`pdf=22`, two rows) they came out right three runs out of three. The sleeve is longer than
+  the arm and pushes the cuff against the hand; a finely meshed cuff crumples before the sleeve does.
+- Placement crossings depend on mesh spacing: on that body they cleared at 15 to 18 mm and not at 12, 13, 14
+  or 20. Uncleared crossings end in a knot (`max_velocity` stuck at 1200, frames getting slower).
 - `body_pose` may be called between single `sim_step(frames=1)` calls and the cloth follows. Ease the
   arms down over about 60 frames (to 11 degrees from the body) and let it rest 50 more. `body_joints()` returns `{'joints': [...]}` and
   the posed coordinates are in `posed_position`.
@@ -171,6 +191,19 @@ General:
 - Headless Chromium needs `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` for
   WebGL2. Playwright is preinstalled; do not install another.
 - A folder named `out/` is ignored by git here. Deliver into `<garment>/3d/`.
+
+## Sizing on a person, and the files for a workshop
+
+- To show where a size ends on someone, resize the mannequin (step 1), render
+  `estudio.py … --tomas cuerpo-frente` (neck cut to feet; these full-body takes only render when asked for)
+  and run `largos.py <sim> <photo> <out.jpg> 76 84`: it rules the other lengths over the photo as dashed
+  lines. It is a guide for choosing, not a second simulation - say so.
+- Do not derive a garment size from body numbers the user dictates: they are rarely snug tape measures. Ask
+  for four flat measures of a garment that already fits them the way they want (chest armpit to armpit,
+  length from the neck-shoulder point, shoulder seam to seam, sleeve from the shoulder seam to the cuff end).
+- The real pattern and the tech sheet are not made here: `marca/linea/herramientas/confeccion/` turns a
+  garment `medidas.json` into a full-size pattern (plotter PDF, tiled letter PDF, DXF) and a five-page tech
+  sheet. Its `LEEME.md` has the commands and what each measure means.
 
 ## Delivering
 
