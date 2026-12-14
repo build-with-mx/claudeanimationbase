@@ -197,7 +197,9 @@ General:
 - To show where a size ends on someone, resize the mannequin (step 1), render
   `estudio.py … --tomas cuerpo-frente` (neck cut to feet; these full-body takes only render when asked for)
   and run `largos.py <sim> <photo> <out.jpg> 76 84`: it rules the other lengths over the photo as dashed
-  lines. It is a guide for choosing, not a second simulation - say so.
+  lines. It is a guide for choosing, not a second simulation - say so. Pass the photo exactly as rendered:
+  `estudio.py` saves `<take>.json` beside it with what the frame covers, and `largos.py` places the lines
+  from that.
 - Do not derive a garment size from body numbers the user dictates: they are rarely snug tape measures. Ask
   for four flat measures of a garment that already fits them the way they want (chest armpit to armpit,
   length from the neck-shoulder point, shoulder seam to seam, sleeve from the shoulder seam to the cuff end).

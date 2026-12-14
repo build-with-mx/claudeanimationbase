@@ -288,11 +288,14 @@ TOMAS = {
 }
 # De cuerpo entero (del corte del cuello a los pies): no entran en la entrega normal; se piden por nombre con --tomas
 # para ver hasta dónde llega la prenda en el cuerpo (largo, mangas). La foto sale cuadrada: se recorta a lo alto después.
+# El encuadre deja aire bajo los pies: con el cuerpo girado, el pie más cercano a la cámara se ve más grande y más abajo.
+# Junto a cada una se guarda <toma>.json con lo que abarca la foto; de ahí lo lee largos.py.
+CUERPO, ALTO_CUERPO = (0, 860, 0), 1920
 EXTRA = {
-    'cuerpo-frente': (0, (0, 880, 0), 1840, 2, None),
-    'cuerpo-tres-cuartos': (-35, (0, 880, 0), 1840, 2, None),
-    'cuerpo-lado': (-90, (0, 880, 0), 1840, 2, None),
-    'cuerpo-espalda': (180, (0, 880, 0), 1840, 2, None),
+    'cuerpo-frente': (0, CUERPO, ALTO_CUERPO, 2, None),
+    'cuerpo-tres-cuartos': (-35, CUERPO, ALTO_CUERPO, 2, None),
+    'cuerpo-lado': (-90, CUERPO, ALTO_CUERPO, 2, None),
+    'cuerpo-espalda': (180, CUERPO, ALTO_CUERPO, 2, None),
 }
 def toma(n):
     t = TOMAS.get(n) or EXTRA[n]; encuadra(*t[:5])
@@ -302,18 +305,23 @@ def toma(n):
 def render(nombre, lado, muestras, carpeta=OUT):
     sc.render.resolution_x = sc.render.resolution_y = lado; sc.render.resolution_percentage = 100; cy.samples = muestras
     sc.render.filepath = os.path.join(carpeta, nombre + '.png'); t = time.time()
-    if A.continuar and os.path.exists(sc.render.filepath): print('foto %s: ya estaba' % nombre); return
+    if A.continuar and os.path.exists(sc.render.filepath): print('foto %s: ya estaba' % nombre); return False
     bpy.ops.render.render(write_still=True); print('foto %s: %d px, %d muestras, %.0f s' % (nombre, lado, muestras, time.time() - t)); sys.stdout.flush()
+    return True
+def foto(n, nombre, lado):
+    toma(n)
+    if render(nombre, lado, A.muestras) and n in EXTRA:
+        json.dump({'alto_mm': EXTRA[n][2], 'centro_mm': EXTRA[n][1][1], 'giro': EXTRA[n][0]}, open(os.path.join(OUT, nombre + '.json'), 'w'))
 
 etiqueta_nuca()
 if A.guardar: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(A.guardar))
 if A.prueba:
     for n in (A.tomas.split(',') if A.tomas else ['frente']):
-        toma(n); render('prueba-' + n, A.lado, A.muestras)
+        foto(n, 'prueba-' + n, A.lado)
 else:
     for n in (A.tomas.split(',') if A.tomas else list(TOMAS)):
         if n == 'ninguna': continue
-        toma(n); render(n, A.lado if not n.startswith('detalle') else int(A.lado * 0.8), A.muestras)
+        foto(n, n, A.lado if not n.startswith('detalle') else int(A.lado * 0.8))
     if A.giro:
         g = os.path.join(OUT, 'giro'); os.makedirs(g, exist_ok=True)
         if man: man.hide_render = False

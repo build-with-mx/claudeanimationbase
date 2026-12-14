@@ -56,6 +56,21 @@ python3 ../../herramientas/confeccion/ficha.py  medidas.json .
 
 Qué significa cada medida está en `../../herramientas/confeccion/LEEME.md`.
 
+## Cómo se ve puesta
+
+`prueba-de-talla/` trae esta talla simulada en 3D sobre un maniquí delgado de proporciones estimadas:
+
+| Archivo | Qué muestra |
+|---|---|
+| `largos.jpg` | De cuerpo entero y de frente, con la raya del largo de esta versión (80 cm) y dónde terminaría con 76 y con 84 cm |
+| `cuerpo-tres-cuartos.jpg` | De cuerpo entero, girada |
+| `frente.jpg`, `tres-cuartos.jpg`, `espalda.jpg` | La prenda de cerca |
+
+Sirve para decidir proporciones (largo, ancho, dónde cae la manga) antes de cortar tela; no sustituye
+probarse la muestra. Las rayas de 76 y 84 cm son una guía dibujada, no otra simulación. El estampado que se
+ve es el arte de concepto, por eso sale borroso. Cómo se hacen estas pruebas: apartado «Otra talla u otro
+cuerpo» de `../../herramientas/prenda3d/LEEME.md`.
+
 ## Lo que todavía no está resuelto
 
 - **Estampado.** El arte que existe (las imágenes de la carpeta de arriba) es de concepto: a tamaño real

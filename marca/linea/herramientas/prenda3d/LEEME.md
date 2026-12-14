@@ -210,4 +210,6 @@ Fotos de estudio (Blender):
 - El interior de la nuca se ve de canto desde arriba: la cámara del detalle de etiqueta va casi horizontal.
 - Tomas de cuerpo entero (`--tomas cuerpo-frente,cuerpo-tres-cuartos,cuerpo-lado,cuerpo-espalda`): solo salen si
   se piden. Ahí se ve el piso, y la luz que baña el fondo desde abajo dejaba una franja blanca detrás de los
-  pies: en esas tomas se apaga sola.
+  pies: en esas tomas se apaga sola. El encuadre lleva aire bajo los pies: con el cuerpo girado, el pie más
+  cercano a la cámara se ve más grande y más abajo, y con el encuadre justo salía con los dedos cortados.
+  Junto a cada foto se guarda `<toma>.json` con lo que abarca; `largos.py` lo lee para poner las rayas.
