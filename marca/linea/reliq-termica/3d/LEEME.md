@@ -9,7 +9,7 @@ capas sobre una tela limpia, y fotografiado en Blender con luz de estudio.
 |---------|--------|
 | `hoja-3d.jpg` | Hoja de presentación: frente, espalda, puesta, tres detalles, paleta, detalles de confección y medidas. |
 | `fotos/` | 13 fotos de estudio: 5 con maniquí (`frente`, `espalda`, `tres-cuartos`, `tres-cuartos-espalda`, `lado`), 2 sin maniquí como las de tienda en línea (`fantasma-frente`, `fantasma-espalda`) y 6 detalles (`detalle-cuello`, `-etiqueta`, `-frente`, `-espalda`, `-manga`, `-bajo`). |
-| `giro.mp4` | Video de una vuelta completa con la misma luz de estudio. **Pendiente:** se está renderizando; el de la v2 se quitó porque mostraba la prenda anterior. |
+| `giro.mp4` | Video de una vuelta completa con la misma luz de estudio (5 s; renderizado a 800 px y ampliado a 1080×1080). |
 | `visor.html` | Visor para girar la prenda con el dedo o el ratón. Un solo archivo, abre en computadora y celular, sin internet. Se ve más plano que las fotos: es para explorar, no para publicar. |
 | `prenda.glb` | El modelo 3D con su textura y su relieve (para Blender, visores web, etc.). Solo la prenda, sin maniquí. Medidas en metros. |
 | `textura.jpg` | El estampado ya acomodado sobre las 8 piezas del patrón (2048 px). |
