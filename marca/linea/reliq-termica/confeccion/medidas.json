@@ -1,0 +1,88 @@
+{
+  "marca": "Reliq",
+  "prenda": "Térmica manga larga «Reliquias»",
+  "talla": "A medida 01 · provisional",
+  "version": "1",
+  "fecha": "14 dic 2026",
+  "estado": "Sin muestra física todavía: las medidas se validan cosiendo una muestra",
+  "nota_talla": "Talla a medida, una sola pieza: todavía no hay escalado a otras tallas.",
+  "medidas_mm": {
+    "pecho": 620,
+    "largo": 800,
+    "hombros": 580,
+    "inclinacion_hombro": 14,
+    "sisa": 280,
+    "manga": 575,
+    "alto_puno": 50,
+    "boca_manga": 290,
+    "puno": 210,
+    "cuello_ancho": 205,
+    "cuello_caida_frente": 95,
+    "cuello_caida_espalda": 25,
+    "canale_cuello": 24,
+    "margen": 10,
+    "dobladillo": 25,
+    "cuello_proporcion": 0.82
+  },
+  "tolerancias_mm": {"grandes": 10, "chicas": 5},
+  "ancho_tela_mm": 1500,
+  "colores": {"cuerpo": "#29282c", "cuello": "#7c6f8a", "hilo": "#7c6f8a"},
+  "muestras_de_color": [["cuerpo y puños: negro lavado (carbón)", "#29282c"], ["cuello e hilo a la vista: lila ceniza", "#7c6f8a"]],
+  "materiales": [
+    ["Tela principal", "Tejido de punto térmico tipo waffle (panal), de algodón o algodón con poliéster, de 220 a 260 g/m². Color negro lavado (carbón).", "{tela}"],
+    ["Canalé del cuello", "Canalé 1×1 (rib o cardigán) con elastano, color lila ceniza.", "{canale_cuello}"],
+    ["Canalé de los puños", "Canalé 1×1 con elastano, al tono del cuerpo.", "{canale_punos}"],
+    ["Hilo", "Poliéster. Negro para las costuras de adentro y el dobladillo; lila ceniza para los pespuntes de cuello, hombros, sisas y puños.", "1 cono o carrete de cada color"],
+    ["Cinta de hombro", "Cinta de algodón o bies de 6 a 10 mm, para que el hombro no se estire.", "2 tramos de {hombro} cm"],
+    ["Etiquetas", "Tejidas, de marca: una de 4.6 × 1.7 cm para la nuca y otra de 3.6 × 1.3 cm para el frente. Si todavía no existen, la muestra va sin ellas.", "2 (cuando existan)"]
+  ],
+  "detalles": [
+    ["Cuello", "Tira de canalé lila doblada a la mitad; ya cosida mide 2.4 cm de alto. Su unión queda al centro de la espalda. El margen se carga hacia el cuerpo y se sujeta con un pespunte lila a 4 mm de la costura."],
+    ["Hombros y sisas", "Costura por fuera: el margen queda a la vista por el derecho de la prenda, con la orilla cruda, recortado a 6 mm y sujeto con pespunte lila a 3 mm de la costura. En el hombro el margen va abierto, con un pespunte a cada lado; en la sisa va cargado hacia el cuerpo."],
+    ["Mangas y costados", "Manga de copa plana (su orilla de arriba es recta), cosida en plano. Después el costado y el bajo del brazo se cierran de una sola pasada, con costura normal, por dentro."],
+    ["Puños", "Canalé al tono, doblado a la mitad; ya cosido mide 5 cm de alto. La manga llega más ancha que el puño y se recoge al coser. Pespunte lila sobre la manga, a 4 mm de la costura."],
+    ["Bajo", "Dobladillo de {dobladillo} cm con doble pespunte al tono (negro)."],
+    ["Etiquetas", "Nuca: por dentro de la espalda, centrada, 7 mm abajo de la costura del cuello. Frente: por fuera, sobre el dobladillo, a 5 cm del costado derecho de quien viste la prenda, cosida por sus dos extremos."]
+  ],
+  "pasos": [
+    ["Antes de cortar", "Lavar y secar la tela como se lavará la prenda: el punto de algodón encoge de 3 a 5 %. Planchar con vapor sin estirar. Tender la tela sin tensión, con la flecha de hilo de cada pieza a lo largo de la tela."],
+    ["Hombros", "Unir frente y espalda por los hombros, revés con revés, para que el margen quede por fuera. Coser a {margen} cm con puntada recta, poniendo la cinta de refuerzo por dentro. Recortar el margen a 6 mm, abrirlo y sujetar cada lado con un pespunte lila a 3 mm de la costura."],
+    ["Cuello", "Cerrar la tira de canalé en anillo y doblarla a la mitad a lo largo, con el derecho hacia afuera. Repartirla en el escote casando sus cuatro marcas: la unión con el centro de la espalda, los dos piquetes de hombro con las costuras de hombro y el piquete del centro con el centro del frente. Coser con overlock estirando solo la tira, nunca el escote. Probar que pasa la cabeza. Cargar el margen hacia el cuerpo y pespuntear con hilo lila a 4 mm."],
+    ["Mangas", "Coser cada manga abierta, en plano, a su sisa, también revés con revés: el piquete del centro de la copa va con la costura del hombro, y los otros dos con los piquetes de media sisa. Recortar el margen a 6 mm, cargarlo hacia el cuerpo y sujetarlo con pespunte lila a 3 mm de la costura."],
+    ["Costados", "Cerrar de una sola pasada el costado y el bajo del brazo, derecho con derecho (costura normal, por dentro) y con overlock, casando la cruz de la axila."],
+    ["Puños", "Cerrar cada puño en anillo y doblarlo a la mitad. Coserlo a la boca de la manga estirando el puño hasta que midan lo mismo, con su costura alineada a la del bajo del brazo. Pespunte lila sobre la manga, a 4 mm."],
+    ["Dobladillo", "Doblar {dobladillo} cm hacia adentro y coser con recubridora de dos agujas (o aguja doble), con hilo negro."],
+    ["Etiquetas y revisión", "Coser las etiquetas si ya existen. Planchar con vapor sin estirar el canalé y medir la prenda contra la tabla de la hoja 1."]
+  ],
+  "nota_costura": "Opción más sencilla para la primera muestra: coser hombros y sisas por dentro, como una costura normal, y dar encima el pespunte lila. De lejos se ve parecido y deja probar el corte; la costura por fuera se hace en la muestra definitiva.",
+  "puntadas": [
+    "Uniones por dentro (costados, cuello, puños): overlock (remalladora) de 4 hilos.",
+    "Costuras por fuera (hombros y sisas): puntada recta en el hombro, que lleva cinta y no debe estirar; en la sisa, recta elástica o zigzag angosto.",
+    "Dobladillo y pespuntes a la vista: recubridora (collaretera) de 2 agujas para el dobladillo; los pespuntes lilas, a una aguja con puntada larga (3 mm).",
+    "Aguja punta de bola 75/11 u 80/12.",
+    "En cuello, puños y dobladillo nunca puntada recta sin elasticidad: se revienta al estirar."
+  ],
+  "acabados": [
+    "Color negro lavado (carbón), con aspecto usado. Para una sola pieza lo práctico es comprar la tela ya en ese tono.",
+    "Desgaste suave en costuras y orillas, como en el modelo 3D: en producción lo da un lavado industrial de la prenda ya cosida (con enzimas o piedra), que se hace por lote. En una muestra única puede omitirse.",
+    "Planchado final con vapor, sin estirar el cuello ni los puños."
+  ],
+  "estampado": [
+    "El diseño lleva estampado completo tipo aerógrafo en frente, espalda y mangas. El arte que existe hoy es una imagen de concepto: no tiene la resolución para imprimirse a tamaño real y hay que rehacerlo antes de estampar.",
+    "Primera muestra recomendada: lisa, sin estampado, para validar el corte y las medidas antes de gastar en el arte.",
+    "Caminos para el estampado, a decidir: (1) sublimación total, que pide tela de poliéster blanco y estampar las piezas antes de coser; (2) aerógrafo a mano sobre la prenda negra ya cosida, pieza única; (3) transfer DTF por zonas, que no cubre las costuras; (4) serigrafía a toda la prenda, que solo conviene por volumen."
+  ],
+  "cuidado": [
+    "Lavar a máquina con agua fría, al revés y con colores oscuros.",
+    "No usar cloro.",
+    "Secar colgada o extendida a la sombra; sin secadora.",
+    "Planchar tibio por el revés; nunca sobre el estampado."
+  ],
+  "muestra": [
+    "Coser la muestra 1 lisa (sin estampado), en la tela definitiva o en una del mismo peso y elasticidad.",
+    "Medirla tendida en plano y anotar cada medida en la columna «Muestra» de la hoja 1. Debe quedar dentro de la tolerancia.",
+    "Probarla puesta y revisar: que la cabeza pase sin forzar y el cuello quede plano, sin ondas ni huecos; que los dos hombros caigan a la misma altura; que la manga llegue a la muñeca con el brazo doblado; que el largo quede donde se quiere; que el puño no apriete ni quede flojo.",
+    "Anotar los cambios en centímetros. Con esos números se corrige el archivo de medidas y se vuelven a generar el patrón y esta ficha.",
+    "Con el corte aprobado se decide el estampado y se hace la muestra 2."
+  ]
+}

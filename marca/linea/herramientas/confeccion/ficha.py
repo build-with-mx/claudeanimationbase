@@ -1,0 +1,389 @@
+"""Ficha técnica de la prenda (PDF carta) a partir del mismo archivo de medidas que usa patron.py.
+
+Uso:  python3 ficha.py <medidas.json> <carpeta_salida>
+Sale: ficha-tecnica.pdf, con
+      1. vista de frente a escala 1:10 y tabla de medidas de la prenda terminada
+      2. vista de espalda y detalles de confección
+      3. materiales, piezas a cortar y acomodo sobre la tela
+      4. largo de cada costura y orden de costura
+      5. puntadas, acabados, estampado, cuidado y plan de la muestra
+Los dibujos salen del mismo trazo que el patrón (patron.trazar), así que tienen sus proporciones exactas.
+Los textos (materiales, pasos, estampado…) van en el medidas.json de cada prenda.
+Necesita node con playwright (Chromium) para pasar la página a PDF.
+"""
+import html, json, math, os, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import patron
+from patron import bezier, largo, punto_en, desplazar_abierta
+
+E = html.escape
+TINTA, COTA = '#1d1c1f', '#964256'
+
+
+def cm(v, d=1):
+    """Milímetros a centímetros, como texto con d decimales."""
+    return '%.*f' % (d, v / 10)
+
+
+def v(p, d, k=1.0):
+    return (p[0] + d[0] * k, p[1] + d[1] * k)
+
+
+def esp(pts):
+    return [(-x, y) for x, y in pts]
+
+
+def P(pts, cerrar=False):
+    """Lista de puntos (mm, y hacia arriba) como trazo de SVG (y hacia abajo)."""
+    return 'M' + ' L'.join('%.1f %.1f' % (x, -y) for x, y in pts) + (' Z' if cerrar else '')
+
+
+def paralela(pts, d):
+    """La misma línea corrida d mm hacia la izquierda de su recorrido (negativo: hacia la derecha)."""
+    return desplazar_abierta(pts, -d)
+
+
+def esquina(p0, p1, p2):
+    """Curva suave que sale de p0, se acerca a la esquina p1 y llega a p2."""
+    c1 = (p0[0] + (p1[0] - p0[0]) * 2 / 3, p0[1] + (p1[1] - p0[1]) * 2 / 3)
+    c2 = (p2[0] + (p1[0] - p2[0]) * 2 / 3, p2[1] + (p1[1] - p2[1]) * 2 / 3)
+    return bezier(p0, c1, c2, p2, 14)
+
+
+def aclarar(hexa, f):
+    """Mezcla un color con blanco (f = cuánto blanco, de 0 a 1)."""
+    r, g, b = (int(hexa[i:i + 2], 16) for i in (1, 3, 5))
+    return '#%02x%02x%02x' % tuple(round(c + (255 - c) * f) for c in (r, g, b))
+
+
+class Plano:
+    """La prenda tendida en plano, tal como queda al unir las piezas del patrón: las mangas salen a escuadra de la
+    sisa (así se tiende sin arrugas para medirla). Lleva las cotas con las letras de la tabla de medidas."""
+
+    def __init__(self, m, piezas, datos, col):
+        self.m, self.col = m, col
+        pz = {p.nombre: p for p in piezas['completas']}
+        self.fr, self.es = pz['FRENTE'], pz['ESPALDA']
+        T = self.T = datos['puntos']['punta_hombro']; U = self.U = datos['puntos']['axila']
+        self.HC = m['pecho'] / 2; self.L = m['largo']; self.NX = m['cuello_ancho'] / 2; self.RIB = m['canale_cuello']
+        d = math.dist(T, U)
+        c = self.c = ((U[0] - T[0]) / d, (U[1] - T[1]) / d)       # a lo largo de la sisa, del hombro a la axila
+        a = self.a = (-c[1], c[0])                                # a lo largo de la manga, hacia el puño
+        self.LM = m['manga'] - m['alto_puno']; self.SE2 = m['boca_manga'] / 2; self.TW2 = datos['manga']['ancho_arriba']
+        self.h = m['alto_puno']; w = m['puno'] / 4
+        self.q1 = v(T, a, self.LM); self.q2 = v(self.q1, c, self.SE2)
+        m0 = v(self.q1, c, self.SE2 / 2)
+        self.k = [v(m0, c, -w), v(v(m0, c, -w), a, self.h), v(v(m0, c, w), a, self.h), v(m0, c, w)]     # el puño
+
+    def _manga(self, s, pes):
+        """Piezas del dibujo de una manga. s = 1: la derecha del dibujo; s = -1: su espejo. pes: a cuántos mm va el pespunte."""
+        T, U, a, c, q1, q2, k = self.T, self.U, self.a, self.c, self.q1, self.q2, self.k
+        du = math.dist(U, q2); ub = ((q2[0] - U[0]) / du, (q2[1] - U[1]) / du)
+        R = 36.0                                                  # la manga se recoge en sus últimos centímetros
+        arriba = [T] + esquina(v(q1, a, -R), q1, k[0])
+        abajo = esquina(k[3], q2, v(q2, ub, -R)) + [U]
+        canales = []
+        for i in range(1, 8):
+            p0 = (k[0][0] + (k[3][0] - k[0][0]) * i / 8, k[0][1] + (k[3][1] - k[0][1]) * i / 8)
+            canales.append([p0, v(p0, a, self.h)])
+        frunces = []
+        for i in range(1, 6):
+            p0 = (k[0][0] + (k[3][0] - k[0][0]) * i / 6, k[0][1] + (k[3][1] - k[0][1]) * i / 6)
+            abre = (i - 3) * 0.055                                # se abren en abanico hacia la manga
+            frunces.append([p0, v(v(p0, a, -24), c, abre * 24)])
+        sisa = self.fr.tramo('sisa')['pts']                       # de la axila a la punta del hombro
+        g = dict(contorno=arriba + abajo, relleno=arriba + abajo + sisa[1:-1], puno=list(k), canales=canales, frunces=frunces,
+                 pespunte=[v(k[0], a, -pes), v(k[3], a, -pes)])
+        f = (lambda pts: pts) if s == 1 else esp
+        return {n: ([f(x) for x in q] if n in ('canales', 'frunces') else f(q)) for n, q in g.items()}
+
+    def svg(self, vista, escala=10.0, recorte=None):
+        """vista: 'frente' o 'espalda'. escala: 10 = 1:10. recorte = (x0, y0, x1, y1) en mm de la prenda saca solo
+        esa zona, como detalle: ahí los pespuntes van a su distancia real y se dibuja la orilla del margen a la vista.
+        En la vista general los pespuntes se separan un poco más de la cuenta para que se distingan."""
+        m, HC, L, NX, RIB, T, U, col = self.m, self.HC, self.L, self.NX, self.RIB, self.T, self.U, self.col
+        frente = vista == 'frente'; self.esc = ESC = escala; det = recorte is not None
+        pc, ph = (4.0, 3.0) if det else (7.0, 7.0)                 # pespunte de cuello y puños, y de hombros y sisas
+        pz = self.fr if frente else self.es
+        esc_f = self.fr.tramo('cuello')['pts']; esc_e = self.es.tramo('cuello')['pts']
+        esc = esc_f if frente else esc_e
+        o = []; add = o.append
+        th = math.radians(m['inclinacion_hombro']); Q = (NX - math.cos(th) * RIB, math.sin(th) * RIB)   # donde el canalé dobla sobre el hombro
+        def libre(caida):
+            """Orilla libre del canalé de un hombro al otro. En la espalda la costura gira muy cerrado junto al hombro y
+            una paralela exacta se cruzaría consigo misma; por eso se traza como la costura, pero desde Q."""
+            yc = -caida + RIB; k0 = 0.5523 * (Q[1] - yc); k1 = 0.5523 * Q[0]
+            media = bezier(Q, (Q[0] - math.sin(th) * k0, Q[1] - math.cos(th) * k0), (k1, yc), (0.0, yc))
+            return media + patron.espejo(media)[1:]
+        gr = lambda mm_papel: mm_papel * ESC                       # grosores y tamaños se piden en mm de papel
+        L1 = 'stroke="%s" stroke-width="%.2f" stroke-linejoin="round" stroke-linecap="round"' % (TINTA, gr(0.30))
+        L2 = 'stroke="%s" stroke-width="%.2f" stroke-linecap="round" stroke-linejoin="round"' % (TINTA, gr(0.13))
+        L3 = 'fill="none" stroke="%s" stroke-width="%.2f" stroke-linecap="round"' % (TINTA, gr(0.09))
+        PES = 'fill="none" stroke="%s" stroke-width="%.2f" stroke-dasharray="%.1f %.1f"' % (col['hilo'], gr(0.17), gr(0.75), gr(0.5))
+        DOB = 'fill="none" stroke="%s" stroke-width="%.2f" stroke-dasharray="%.1f %.1f"' % (TINTA, gr(0.12), gr(0.75), gr(0.5))
+        for s in (1, -1):                                          # mangas y puños (van detrás del cuerpo)
+            g = self._manga(s, pc)
+            add('<path d="%s" fill="%s" stroke="none"/>' % (P(g['relleno'], True), col['cuerpo']))
+            add('<path d="%s" fill="none" %s/>' % (P(g['contorno']), L1))
+            add('<path d="%s" fill="%s" %s/>' % (P(g['puno'], True), col['puno'], L1))
+            for q in g['canales']: add('<path d="%s" %s/>' % (P(q), L3))
+            for q in g['frunces']: add('<path d="%s" %s/>' % (P(q), L3))
+            add('<path d="%s" %s/>' % (P(g['pespunte']), PES))
+        add('<path d="%s" fill="%s" %s/>' % (P(pz.costura, True), col['cuerpo'], L1))                 # cuerpo
+        if frente:                                                 # por la abertura se ve la espalda por dentro
+            add('<path d="%s" fill="%s" stroke="none"/>' % (P(esc_f + list(reversed(esc_e)), True), col['interior']))
+            add('<path d="%s" fill="%s" %s/>' % (P(esc_e + list(reversed(libre(m['cuello_caida_espalda']))), True), col['cuello_dentro'], L2))
+            ew, eh, baja = 46.0, 17.0, 7.0                         # etiqueta de la nuca
+            add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#fff" %s/>' % (-ew / 2, m['cuello_caida_espalda'] + baja, ew, eh, L2))
+        ext = paralela(esc, -RIB) if frente else libre(m['cuello_caida_espalda'])
+        add('<path d="%s" fill="%s" %s/>' % (P(esc + list(reversed(ext)), True), col['cuello'], L1))
+        n = max(12, int(largo(esc) / 8.5))
+        for i in range(1, n):                                      # canales del cuello
+            p0, _ = punto_en(esc, largo(esc) * i / n); p1, _ = punto_en(ext, largo(ext) * i / n)
+            add('<path d="%s" %s/>' % (P([p0, p1]), L3))
+        add('<path d="%s" %s/>' % (P(paralela(esc, pc)[2:-2]), PES))                                   # pespunte junto al cuello
+        tn = math.tan(math.radians(m['inclinacion_hombro']))
+        for s in (1, -1):                                          # pespuntes de sisa y hombro
+            sisa = pz.tramo('sisa')['pts']; sisa = sisa if s == 1 else esp(sisa)
+            hom = [(s * (T[0] - 6), T[1] + 6 * tn), (s * (NX + 12), -12 * tn)]
+            if det:                                                # orilla cruda del margen, que queda por fuera
+                add('<path d="%s" %s/>' % (P(paralela(sisa, 6 * s)[:-4]), L3)); add('<path d="%s" %s/>' % (P(paralela(hom, 6 * s)), L3))
+            add('<path d="%s" %s/>' % (P(paralela(sisa, ph * s)[:-3] if det else paralela(sisa, ph * s)), PES))
+            add('<path d="%s" %s/>' % (P(paralela(hom, ph * s)), PES))
+        for dy in (m['dobladillo'], m['dobladillo'] - 5.5):          # dobladillo de doble pespunte
+            add('<path d="%s" %s/>' % (P([(-HC + 4, -L + dy), (HC - 4, -L + dy)]), DOB))
+        if frente:                                                 # etiqueta tejida sobre el dobladillo
+            add('<rect x="%.1f" y="%.1f" width="36" height="13" fill="#fff" %s/>' % (-HC + 52, L - 8.5 - 13, L2))
+        if det:
+            x0, y0, x1, y1 = recorte
+            return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="%.0f %.0f %.0f %.0f" width="%.2fmm" height="%.2fmm">%s</svg>'
+                    % (x0, -y1, x1 - x0, y1 - y0, (x1 - x0) / ESC, (y1 - y0) / ESC, ''.join(o)))
+        cot, caja = self._cotas(vista)
+        o += cot
+        x1, ymax, ymin = caja
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="%.0f %.0f %.0f %.0f" width="%.2fmm" height="%.2fmm" font-family="Inter, sans-serif">%s</svg>'
+                % (-x1, -ymax, 2 * x1, ymax - ymin, 2 * x1 / ESC, (ymax - ymin) / ESC, ''.join(o)))
+
+    def _cotas(self, vista):
+        """Líneas de medida con su letra (las de la tabla). Devuelve los trazos y los límites del dibujo."""
+        m, HC, L, NX, RIB, T, U, a, c = self.m, self.HC, self.L, self.NX, self.RIB, self.T, self.U, self.a, self.c
+        ESC = self.esc
+        o = []; gr = lambda mm_papel: mm_papel * ESC
+        r = gr(2.4); fino = gr(0.15)
+        LC = 'fill="none" stroke="%s" stroke-width="%.2f" stroke-linecap="round" stroke-linejoin="round"' % (COTA, fino)
+
+        def letra(ctr, s):
+            o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#fff" stroke="%s" stroke-width="%.2f"/>' % (ctr[0], -ctr[1], r, COTA, fino))
+            o.append('<text x="%.1f" y="%.1f" font-size="%.1f" font-weight="700" text-anchor="middle" fill="%s">%s</text>' % (ctr[0], -ctr[1] + gr(1.08), gr(3.0), COTA, s))
+
+        def cota(p0, p1, s, pos=0.5, fuera=None):
+            d = math.dist(p0, p1) or 1; ux, uy = (p1[0] - p0[0]) / d, (p1[1] - p0[1]) / d
+            o.append('<path d="%s" %s/>' % (P([p0, p1]), LC))
+            for q, sg in ((p0, 1), (p1, -1)):
+                if d >= 75:                                        # puntas de flecha
+                    f, g = gr(1.2), gr(0.45)
+                    o.append('<path d="%s" %s/>' % (P([(q[0] + sg * ux * f - uy * g, q[1] + sg * uy * f + ux * g), q, (q[0] + sg * ux * f + uy * g, q[1] + sg * uy * f - ux * g)]), LC))
+                else:                                              # medida corta: topes
+                    g = gr(0.8)
+                    o.append('<path d="%s" %s/>' % (P([(q[0] - uy * g, q[1] + ux * g), (q[0] + uy * g, q[1] - ux * g)]), LC))
+            med = (p0[0] + (p1[0] - p0[0]) * pos, p0[1] + (p1[1] - p0[1]) * pos)
+            if fuera:
+                ctr = v(med, fuera); o.append('<path d="%s" %s/>' % (P([med, ctr]), LC)); letra(ctr, s)
+            else:
+                letra(med, s)
+
+        def punta(p, fuera, s):                                    # letra con una línea que señala un punto
+            o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>' % (p[0], -p[1], gr(0.32), COTA))
+            o.append('<path d="%s" %s/>' % (P([p, v(p, fuera)]), LC)); letra(v(p, fuera), s)
+
+        def guia(p0, p1):
+            o.append('<path d="%s" fill="none" stroke="%s" stroke-width="%.2f" stroke-dasharray="%.1f %.1f"/>' % (P([p0, p1]), COTA, gr(0.1), gr(0.4), gr(0.4)))
+
+        k = self.k; h = self.h; e = (-c[0], -c[1])                 # e: hacia afuera de la manga, por arriba
+        x1 = max(p[0] for p in k) + 31 + r + 4
+        if vista == 'frente':
+            ya = U[1] - 25
+            cota((-HC, ya), (HC, ya), 'A', 0.70)
+            cota((-NX, 0), (-NX, -L), 'B', 0.60)
+            for s in (1, -1):
+                guia((s * T[0], T[1]), (s * T[0], 104)); guia((s * NX, 0), (s * NX, 47)); guia((s * HC, -L), (s * HC, -L - 44))
+            cota((-T[0], 96), (T[0], 96), 'C'); cota((-NX, 39), (NX, 39), 'I')
+            fin = v(T, a, self.LM + h)                             # manga derecha del dibujo: su largo, por fuera
+            guia(T, v(T, e, 42)); guia(k[1], v(fin, e, 42)); cota(v(T, e, 34), v(fin, e, 34), 'D')
+            TL, UL = (-T[0], T[1]), (-U[0], U[1]); aL, cL, eL = (-a[0], a[1]), (-c[0], c[1]), (-e[0], e[1])
+            kL = esp(k)
+            cota(v(TL, aL, 30), v(UL, aL, 30), 'E')                # sisa, del lado de la manga izquierda
+            s0 = self.LM - 44; ancho = self.SE2 + (self.TW2 - self.SE2) * 44 / self.LM
+            cota(v(TL, aL, s0), v(v(TL, aL, s0), cL, ancho), 'F')  # boca de la manga
+            guia(kL[1], v(kL[1], aL, 39)); guia(kL[2], v(kL[2], aL, 39)); cota(v(kL[1], aL, 31), v(kL[2], aL, 31), 'G')
+            cota(v(kL[0], eL, 14), v(kL[1], eL, 14), 'H', fuera=(eL[0] * 42, eL[1] * 42))
+            guia((-NX, 0), (NX, 0)); cota((0, 0), (0, -m['cuello_caida_frente']), 'J', 1.0, fuera=(0, -62))
+            esc = self.fr.tramo('cuello')['pts']
+            p, d = punto_en(esc, largo(esc) * 0.27)
+            punta(v(p, (d[1], -d[0]), RIB / 2), (112, -40), 'L')
+            cota((-HC, -L - 36), (HC, -L - 36), 'M')
+            punta((HC * 0.48, -L + m['dobladillo'] / 2), (20, 72), 'N')
+            return o, (x1, 96 + r + 5, -L - 36 - r - 5)
+        guia((-NX, 0), (NX, 0)); cota((0, 0), (0, -m['cuello_caida_espalda']), 'K', fuera=(62, -78))
+        return o, (x1, 34, -L - 14)
+
+
+def acomodo_tela(piezas, ancho_tela, sep=10.0):
+    """Tendido de las piezas grandes sobre la tela. Si caben dos a lo ancho, van centradas en los cuartos de la tela:
+    así sirve igual para cortar con la tela abierta (piezas completas) que con sus dos orillas dobladas hacia el
+    centro (medias piezas al doblez). Devuelve los contornos colocados (a lo ancho, a lo largo), el largo de tela
+    que ocupan y si el tendido de dos dobleces es posible."""
+    pz = {p.nombre: p for p in piezas['completas']}; fr, es, ma = pz['FRENTE'], pz['ESPALDA'], pz['MANGA']
+    dos = max(fr.ancho, es.ancho, ma.ancho) <= ancho_tela / 2
+    centros = (ancho_tela / 4, 3 * ancho_tela / 4) if dos else (ancho_tela / 2, ancho_tela / 2)
+    lug = []; y = 0.0
+    def pon(p, cx, y0):
+        x0, _, x1, y1 = p.caja
+        lug.append((p, [(cx + px - (x0 + x1) / 2, y0 + (y1 - py)) for px, py in p.corte], (cx, y0 + p.alto / 2)))
+    if dos:
+        pon(fr, centros[0], 0); pon(es, centros[1], 0); y = max(fr.alto, es.alto) + sep
+        pon(ma, centros[0], y); pon(ma, centros[1], y); y += ma.alto
+    else:
+        for p in (fr, es, ma, ma):
+            pon(p, centros[0], y); y += p.alto + sep
+        y -= sep
+    return lug, y, dos, centros
+
+
+def svg_tela(lug, ancho_tela, usado, dos, centros, ancho_mm):
+    """La tela dibujada acostada: su largo va de izquierda a derecha."""
+    k = (usado + 150) / ancho_mm                                  # mm de tela por mm de papel
+    g = lambda mm_papel: mm_papel * k
+    o = ['<rect x="0" y="0" width="%.0f" height="%.0f" fill="#f4f2ee" stroke="#8d8a85" stroke-width="%.1f"/>' % (usado, ancho_tela, g(0.2))]
+    nombres = {'FRENTE': 'Frente', 'ESPALDA': 'Espalda', 'MANGA': 'Manga'}
+    for p, pts, ctr in lug:
+        o.append('<path d="M%s Z" fill="#fff" stroke="%s" stroke-width="%.1f" stroke-linejoin="round"/>' % (' L'.join('%.0f %.0f' % (y, x) for x, y in pts), TINTA, g(0.25)))
+        o.append('<text x="%.0f" y="%.0f" font-size="%.0f" font-weight="600" text-anchor="middle" fill="%s">%s</text>' % (ctr[1], ctr[0] - g(4.2), g(3.0), TINTA, nombres[p.nombre]))
+        o.append('<path d="M%.0f %.0f L%.0f %.0f M%.0f %.0f l%.0f %.0f M%.0f %.0f l%.0f %.0f" stroke="%s" stroke-width="%.1f" fill="none" stroke-linecap="round"/>' % (
+            ctr[1] - g(9), ctr[0] + g(5.6), ctr[1] + g(9), ctr[0] + g(5.6), ctr[1] + g(9), ctr[0] + g(5.6), -g(1.6), -g(0.8), ctr[1] + g(9), ctr[0] + g(5.6), -g(1.6), g(0.8), TINTA, g(0.18)))
+    if dos:                                                       # por aquí pasan los dos dobleces, si se corta al doblez
+        for cx in centros:
+            o.append('<path d="M0 %.0f L%.0f %.0f" stroke="#8d8a85" stroke-width="%.1f" stroke-dasharray="%.0f %.0f" fill="none"/>' % (cx, usado, cx, g(0.15), g(1.4), g(0.9)))
+    o.append('<text x="%.0f" y="%.0f" font-size="%.0f" fill="#555" text-anchor="middle">largo de la tela: %.2f m ocupados →</text>' % (usado / 2, -g(2.2), g(2.9), usado / 1000))
+    o.append('<text x="0" y="0" font-size="%.0f" fill="#555" text-anchor="middle" transform="translate(%.0f %.0f) rotate(-90)">ancho de la tela: %.2f m</text>' % (g(2.9), -g(2.4), ancho_tela / 2, ancho_tela / 1000))
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="%.0f %.0f %.0f %.0f" width="%.1fmm" height="%.1fmm" font-family="Inter, sans-serif">%s</svg>' % (
+        -g(7), -g(7), usado + g(9), ancho_tela + g(9), (usado + g(9)) / k, (ancho_tela + g(9)) / k, ''.join(o))
+
+
+def pagina(cab, n, total, cuerpo):
+    return ('<section class="pagina"><header><div><span class="marca">%(marca)s</span><span class="prenda">%(prenda)s</span></div>'
+            '<dl><div><dt>Talla</dt><dd>%(talla)s</dd></div><div><dt>Versión</dt><dd>%(version)s</dd></div><div><dt>Fecha</dt><dd>%(fecha)s</dd></div>'
+            '<div><dt>Hoja</dt><dd>%(n)d de %(total)d</dd></div></dl></header><main>%(cuerpo)s</main>'
+            '<footer><span>Ficha técnica · %(marca)s · %(prenda)s · %(talla)s</span><span>%(estado)s</span></footer></section>'
+            % dict(cab, n=n, total=total, cuerpo=cuerpo))
+
+
+if __name__ == '__main__':
+    cfg, m = patron.cargar(sys.argv[1]); out = sys.argv[2]; os.makedirs(out, exist_ok=True)
+    piezas, datos = patron.trazar(m); c = datos['costuras']; aqui = os.path.dirname(os.path.abspath(__file__))
+    cc = cfg.get('colores', {}); negro, lila = cc.get('cuerpo', '#29282c'), cc.get('cuello', '#7c6f8a')
+    col = dict(cuerpo=aclarar(negro, 0.90), puno=aclarar(negro, 0.80), interior=aclarar(negro, 0.74),
+               cuello=aclarar(lila, 0.50), cuello_dentro=aclarar(lila, 0.30), hilo=cc.get('hilo', lila))
+    pl = Plano(m, piezas, datos, col)
+    tol = cfg.get('tolerancias_mm', {}); tg, tc = tol.get('grandes', 10), tol.get('chicas', 5)
+    filas = [('A', 'Ancho de pecho', 'De costado a costado, 2.5 cm abajo de la axila', m['pecho'], tg),
+             ('B', 'Largo total', 'Del punto alto del hombro (junto al cuello) al bajo', m['largo'], tg),
+             ('C', 'Ancho de hombros', 'De costura a costura, en línea recta', m['hombros'], tg),
+             ('D', 'Largo de manga', 'De la costura del hombro al final del puño', m['manga'], tg),
+             ('E', 'Sisa', 'En línea recta, de la punta del hombro a la axila', c['sisa_recta'], tc),
+             ('F', 'Boca de manga', 'Manga en plano, antes de recogerla en el puño', m['boca_manga'] / 2, tc),
+             ('G', 'Ancho de puño', 'En plano y sin estirar', m['puno'] / 2, tc),
+             ('H', 'Alto de puño', 'Ya doblado y cosido', m['alto_puno'], 3),
+             ('I', 'Ancho de cuello', 'De costura a costura, entre los puntos altos del hombro', m['cuello_ancho'], tc),
+             ('J', 'Caída de cuello, frente', 'Del nivel del punto alto del hombro a la costura, al centro', m['cuello_caida_frente'], tc),
+             ('K', 'Caída de cuello, espalda', 'Igual que J, por la espalda (dibujada en la hoja 2)', m['cuello_caida_espalda'], 3),
+             ('L', 'Alto del canalé de cuello', 'Ya doblado y cosido', m['canale_cuello'], 2),
+             ('M', 'Ancho de bajo', 'De costado a costado, en la orilla', m['pecho'], tg),
+             ('N', 'Dobladillo', 'De la orilla al pespunte de arriba', m['dobladillo'], 2)]
+    tabla = ''.join('<tr><td class="l"><i>%s</i></td><td class="b">%s</td><td class="g">%s</td><td class="n">%s</td><td class="t">± %s</td><td class="v"></td></tr>'
+                    % (a, E(b), E(d), cm(val), cm(t)) for a, b, d, val, t in filas)
+    # --- tela: cuánto comprar
+    ancho_tela = float(cfg.get('ancho_tela_mm', 1500)); lug, usado, dos, centros = acomodo_tela(piezas, ancho_tela)
+    comprar = math.ceil(usado * 1.10 / 100) / 10                  # 10 % más: encogimiento y emparejar las orillas
+    pz = {p.nombre: p for p in piezas['completas']}; ti, pu = pz['TIRA DE CUELLO'], pz['PUÑO']
+    rep = dict(tela='%.1f m de largo, en tela de %.2f m de ancho o más' % (comprar, ancho_tela / 1000),
+               canale_cuello='Un tramo de %d × %d cm' % (math.ceil(ti.alto / 10) + 3, math.ceil(ti.ancho / 50) * 5 + 5),
+               canale_punos='Un tramo de %d × %d cm' % (math.ceil(pu.alto / 10) + 3, math.ceil(2 * pu.ancho / 50) * 5 + 5),
+               hombro='%d' % math.ceil(c['hombro'] / 10 + 2), dobladillo=cm(m['dobladillo']), margen=cm(m['margen'], 0))
+    fmt = lambda s: E(s.format(**rep))
+    lista = lambda clave, et='li': ''.join('<%s>%s</%s>' % (et, fmt(x), et) for x in cfg.get(clave, []))
+    pares = lambda clave: ''.join('<tr><td class="b">%s</td><td>%s</td></tr>' % (E(a), fmt(b)) for a, b in cfg.get(clave, []))
+    materiales = ''.join('<tr><td class="b">%s</td><td>%s</td><td>%s</td></tr>' % (E(a), fmt(b), fmt(q)) for a, b, q in cfg.get('materiales', []))
+    nombres = {'FRENTE': 'Frente', 'ESPALDA': 'Espalda', 'MANGA': 'Manga', 'TIRA DE CUELLO': 'Tira de cuello', 'PUÑO': 'Puño'}
+    hilo = {True: 'Los canales del canalé, a lo corto de la pieza', False: 'La flecha de hilo, a lo largo de la tela'}
+    corte = ''.join('<tr><td class="b">%s</td><td class="n">%d</td><td>%s</td><td class="n">%s × %s</td><td>%s</td></tr>' % (
+        nombres[p.nombre], p.cortar, E(p.tela.capitalize() if p.elastico else 'Tela ' + p.tela), cm(p.ancho), cm(p.alto), hilo[p.elastico]) for p in piezas['completas'])
+    costuras = [('Costado (cada uno)', c['costado'], 'Frente con espalda'), ('Hombro (cada uno)', c['hombro'], 'Frente con espalda'),
+                ('Sisa (cada una, en frente y en espalda)', c['sisa'], 'Las dos juntas reciben la copa de la manga'), ('Copa de la manga', c['copa_manga'], 'Igual a dos sisas'),
+                ('Bajo del brazo', c['bajo_el_brazo'], 'La manga consigo misma'), ('Escote completo', c['escote'], 'Frente %s + espalda %s' % (cm(c['escote_frente']), cm(c['escote_espalda']))),
+                ('Tira de cuello', c['tira_de_cuello'], 'El %d %% del escote: se cose estirándola' % round(datos['cuello']['proporcion_tira'] * 100)),
+                ('Boca de manga', c['boca_manga'], 'Contorno completo'), ('Puño', c['puno'], 'Se estira al coser hasta igualar la boca de la manga')]
+    largos = ''.join('<tr><td class="b">%s</td><td class="n">%s</td><td class="g">%s</td></tr>' % (E(a), cm(val), E(d)) for a, val, d in costuras)
+    pasos = ''.join('<li><b>%s.</b> %s</li>' % (E(a), fmt(b)) for a, b in cfg.get('pasos', []))
+    chips = ''.join('<span class="chip"><i style="background:%s"></i>%s</span>' % (E(h), E(n)) for n, h in cfg.get('muestras_de_color', []))
+    corte_nota = ('Las piezas grandes caben de dos en dos a lo ancho. Con el patrón de plotter se corta con la tela abierta. Con el de hojas carta '
+                  '(medias piezas), se doblan las dos orillas de la tela hacia el centro para tener dos dobleces: sobre uno va el frente y sobre el otro la espalda, '
+                  'y más abajo una manga en cada doblez (las líneas punteadas del dibujo).') if dos else (
+                  'Las piezas no caben de dos en dos a lo ancho de esta tela: van una tras otra, con la tela doblada por la mitad a lo largo.')
+    cab = dict(marca=E(cfg.get('marca', '')), prenda=E(cfg.get('prenda', '')), talla=E(cfg.get('talla', '')), version=E(str(cfg.get('version', '1'))),
+               fecha=E(cfg.get('fecha', '')), estado=E(cfg.get('estado', '')))
+    signo = lambda color, grueso: '<svg width="9mm" height="2mm" viewBox="0 0 90 20"><path d="M2 10H88" stroke="%s" stroke-width="%s" stroke-dasharray="8 5" fill="none"/></svg>' % (color, grueso)
+    T_, k_ = pl.T, pl.k; pc_ = ((k_[0][0] + k_[2][0]) / 2, (k_[0][1] + k_[2][1]) / 2); an, al = 236.0, 148.0     # zona de cada detalle, mm
+    cerca = [('frente', (-an / 2, -m['cuello_caida_frente'] - 36, an / 2, -m['cuello_caida_frente'] - 36 + al), 'Cuello', 'canalé lila, pespunte a 4 mm y etiqueta de la nuca por dentro'),
+             ('frente', (T_[0] - 150, T_[1] - al + 34, T_[0] - 150 + an, T_[1] + 34), 'Hombro y sisa', 'costura por fuera: orilla cruda a 6 mm y pespunte lila a 3 mm'),
+             ('frente', (pc_[0] - an + 62, pc_[1] - al / 2, pc_[0] + 62, pc_[1] + al / 2), 'Puño', 'canalé al tono; la manga llega recogida, con pespunte lila a 4 mm')]
+    h2 = lambda titulo, sub='': '<h2>%s%s</h2>' % (titulo, ' <span>%s</span>' % sub if sub else '')
+    hojas = [
+        # 1 · frente y tabla de medidas
+        '<p class="aviso"><b>Propuesta.</b> %s. Va junto con el patrón a tamaño real.</p>' % E(cfg.get('estado', ''))
+        + h2('Vista de frente', 'prenda tendida en plano · escala 1:10') + '<div class="plano">%s</div>' % pl.svg('frente')
+        + h2('Medidas de la prenda terminada', 'en centímetros')
+        + '<table class="medidas"><thead><tr><th></th><th>Medida</th><th>Cómo se mide</th><th class="n">cm</th><th class="t">Tolerancia</th><th class="v">Muestra</th></tr></thead><tbody>%s</tbody></table>' % tabla
+        + '<p class="nota">Se mide la prenda ya cosida, tendida sobre una mesa y sin estirar. La última columna se llena a mano con lo que mida la muestra. '
+          'El hombro baja %d°: su punta queda %s cm más abajo que el punto alto del hombro. %s</p>'
+          % (m['inclinacion_hombro'], cm(datos['puntos']['caida_hombro']), E(cfg.get('nota_talla', ''))),
+        # 2 · espalda y detalles
+        h2('Vista de espalda', 'escala 1:10') + '<div class="plano">%s</div>' % pl.svg('espalda')
+        + '<p class="signos"><span>%spespunte con hilo lila</span><span>%spespunte al tono</span>' % (signo(col['hilo'], 2.2), signo(TINTA, 1.6))
+        + '<span><svg width="5mm" height="2.6mm" viewBox="0 0 50 26"><rect x="2" y="2" width="46" height="22" fill="#fff" stroke="%s" stroke-width="1.6"/></svg>etiqueta tejida</span>%s</p>' % (TINTA, chips)
+        + h2('De cerca', 'escala 1:4, con los pespuntes a su distancia real') + '<div class="tres">%s</div>' % ''.join(
+            '<figure>%s<figcaption><b>%s.</b> %s</figcaption></figure>' % (pl.svg(vista, 4.0, caja), E(t1), E(t2)) for vista, caja, t1, t2 in cerca)
+        + h2('Detalles de confección') + '<table class="pares">%s</table>' % pares('detalles'),
+        # 3 · materiales y corte
+        h2('Materiales', 'para una pieza') + '<table class="mat"><thead><tr><th>Material</th><th>Cuál</th><th>Cuánto</th></tr></thead><tbody>%s</tbody></table>' % materiales
+        + h2('Piezas a cortar', 'medidas con márgenes incluidos, en centímetros')
+        + '<table class="corte"><thead><tr><th>Pieza</th><th class="n">Cortar</th><th>En</th><th class="n">Ancho × alto</th><th>Se acomoda siguiendo</th></tr></thead><tbody>%s</tbody></table>' % corte
+        + '<p class="nota">El patrón ya trae los márgenes: %s cm en todas las costuras y %s cm de dobladillo. Los piquetes (rayitas en la orilla) marcan dónde casan las piezas: '
+          'se cortan 3 mm hacia adentro, no más.</p>' % (cm(m['margen'], 0), cm(m['dobladillo']))
+        + h2('Acomodo sobre la tela', 'tela principal de %.2f m de ancho' % (ancho_tela / 1000))
+        + '<div class="dos"><div>%s</div><div><p>%s</p><p>Ocupan <b>%.2f m</b> de largo. Conviene comprar <b>%.1f m</b>: el resto cubre lo que encoge la tela al lavarla y el emparejado de las orillas.</p>'
+          '<p>Todas las piezas van en el mismo sentido, con su flecha de hilo a lo largo de la tela.</p><p>El canalé es otra tela: la tira del cuello y los puños se cortan con sus canales a lo corto de la pieza, '
+          'para que estiren a lo largo.</p></div></div>' % (svg_tela(lug, ancho_tela, usado, dos, centros, 86), corte_nota, usado / 1000, comprar),
+        # 4 · costura
+        h2('Largo de cada costura', 'en centímetros, sobre la línea de costura') + '<table class="largos">%s</table>' % largos
+        + '<p class="nota">Sirve para revisar el patrón antes de cortar: dos orillas que se cosen juntas deben medir lo mismo, salvo el canalé, que va más corto a propósito.</p>'
+        + h2('Orden de costura') + '<ol class="pasos">%s</ol>' % pasos
+        + ('<p class="nota">%s</p>' % fmt(cfg['nota_costura']) if cfg.get('nota_costura') else ''),
+        # 5 · acabados, estampado y muestra
+        h2('Puntadas y agujas') + '<ul>%s</ul>' % lista('puntadas')
+        + h2('Acabados') + '<ul>%s</ul>' % lista('acabados')
+        + h2('Estampado') + lista('estampado', 'p')
+        + h2('Cuidado de la prenda', 'propuesta: se confirma con la tela y el estampado definitivos') + '<ul>%s</ul>' % lista('cuidado')
+        + h2('Plan de la muestra') + '<ol class="pasos">%s</ol>' % lista('muestra'),
+    ]
+    t = open(os.path.join(aqui, 'ficha.tpl.html'), encoding='utf-8').read()
+    fuente = os.path.join(aqui, '..', 'prenda3d', 'fuentes', 'UnifrakturCook-Bold.ttf')
+    t = t.replace('/*FUENTE*/', 'file://' + os.path.abspath(fuente)).replace('/*TITULO*/', 'Ficha técnica · %s · %s' % (cab['marca'], cab['prenda']))
+    t = t.replace('/*PAGINAS*/', ''.join(pagina(cab, i + 1, len(hojas), h) for i, h in enumerate(hojas)))
+    ruta = os.path.join(out, '_ficha.html'); open(ruta, 'w', encoding='utf-8').write(t)
+    r = subprocess.run(['node', os.path.join(aqui, 'pdf.js'), ruta, os.path.join(out, 'ficha-tecnica.pdf')], capture_output=True, text=True)
+    print((r.stdout + r.stderr).strip())
+    if r.returncode: sys.exit(1)
+    if '--html' not in sys.argv: os.remove(ruta)
+    print('ficha-tecnica.pdf · %d hojas · tela a comprar %.1f m (las piezas ocupan %.2f m en tela de %.2f m de ancho)' % (len(hojas), comprar, usado / 1000, ancho_tela / 1000))

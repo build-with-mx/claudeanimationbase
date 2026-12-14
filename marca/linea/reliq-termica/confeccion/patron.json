@@ -1,0 +1,114 @@
+{
+ "medidas_mm": {
+  "pecho": 620.0,
+  "largo": 800.0,
+  "hombros": 580.0,
+  "inclinacion_hombro": 14.0,
+  "sisa": 280.0,
+  "manga": 575.0,
+  "alto_puno": 50.0,
+  "boca_manga": 290.0,
+  "puno": 210.0,
+  "cuello_ancho": 205.0,
+  "cuello_caida_frente": 95.0,
+  "cuello_caida_espalda": 25.0,
+  "canale_cuello": 24.0,
+  "margen": 10.0,
+  "dobladillo": 25.0,
+  "cuello_proporcion": 0.82
+ },
+ "costuras_mm": {
+  "costado": 473.3,
+  "hombro": 193.2,
+  "sisa": 281.4,
+  "sisa_recta": 280.7,
+  "copa_manga": 562.7,
+  "bajo_el_brazo": 542.4,
+  "escote_frente": 303.0,
+  "escote_espalda": 217.7,
+  "escote": 520.8,
+  "tira_de_cuello": 427,
+  "boca_manga": 290.0,
+  "puno": 210.0,
+  "bajo": 620.0
+ },
+ "cuello": {
+  "orilla_libre": 407.825,
+  "proporcion_tira": 0.82,
+  "proporcion_geometrica": 0.783
+ },
+ "manga": {
+  "ancho_arriba": 281.36,
+  "largo_sin_puno": 525.0,
+  "fruncido_puno": 1.38
+ },
+ "caida_hombro_mm": 46.7,
+ "piezas": [
+  {
+   "nombre": "FRENTE",
+   "cortar": 1,
+   "tela": "principal",
+   "ancho_mm": 640.0,
+   "alto_mm": 837.1
+  },
+  {
+   "nombre": "ESPALDA",
+   "cortar": 1,
+   "tela": "principal",
+   "ancho_mm": 640.0,
+   "alto_mm": 837.0
+  },
+  {
+   "nombre": "MANGA",
+   "cortar": 2,
+   "tela": "principal",
+   "ancho_mm": 588.6,
+   "alto_mm": 545.0
+  },
+  {
+   "nombre": "TIRA DE CUELLO",
+   "cortar": 1,
+   "tela": "canalé del cuello",
+   "ancho_mm": 447.0,
+   "alto_mm": 68.0
+  },
+  {
+   "nombre": "PUÑO",
+   "cortar": 2,
+   "tela": "canalé de los puños",
+   "ancho_mm": 230.0,
+   "alto_mm": 120.0
+  }
+ ],
+ "ploteo_mm": [
+  900,
+  2363
+ ],
+ "carta": {
+  "columnas": 4,
+  "filas": 6,
+  "hojas": 21,
+  "armado_mm": [
+   760,
+   1500
+  ]
+ },
+ "comprobaciones": [
+  {
+   "bien": true,
+   "texto": "copa de la manga 562.7 mm = dos sisas 562.7 mm"
+  },
+  {
+   "bien": true,
+   "texto": "la tira de cuello mide 82 % del escote (lo usual en canalé: 75 a 90 %)"
+  },
+  {
+   "bien": true,
+   "texto": "la boca de la manga mide 1.38 veces el puño (el canalé se estira al coser; hasta 1.6)"
+  },
+  {
+   "bien": true,
+   "texto": "costado de 473 mm"
+  }
+ ]
+}

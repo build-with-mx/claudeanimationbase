@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>/*TITULO*/</title>
+<style>
+@font-face{font-family:"Gotica";src:url("/*FUENTE*/")}
+@page{size:Letter;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-family:Inter,"DejaVu Sans",sans-serif;font-size:8.9pt;line-height:1.4;color:#1d1c1f;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:#fff}
+.pagina{width:215.9mm;height:279.4mm;padding:10mm 12.5mm 9mm;display:flex;flex-direction:column;page-break-after:always;overflow:hidden}
+.pagina:last-child{page-break-after:auto}
+header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:.45mm solid #1d1c1f;padding-bottom:2.2mm;flex:none}
+.marca{font-family:"Gotica",serif;font-size:27pt;line-height:.82;margin-right:4mm;position:relative;top:.6mm}
+.prenda{font-size:10.5pt;font-weight:600}
+dl{display:flex;gap:6mm}
+dt{font-size:6.3pt;letter-spacing:.09em;text-transform:uppercase;color:#77736d}
+dd{font-size:8.6pt;font-weight:600;white-space:nowrap}
+main{flex:1;min-height:0}
+footer{flex:none;display:flex;justify-content:space-between;gap:8mm;border-top:.2mm solid #b9b5ae;padding-top:1.6mm;font-size:6.6pt;color:#77736d}
+h2{font-size:9.2pt;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin:4.6mm 0 1.9mm;display:flex;align-items:baseline;gap:3mm}
+h2 span{font-size:7.4pt;font-weight:400;letter-spacing:0;text-transform:none;color:#77736d}
+h2:after{content:"";flex:1;border-bottom:.2mm solid #b9b5ae;position:relative;top:-.9mm}
+.aviso{margin-top:3.2mm;padding:1.7mm 2.6mm;background:#f6edef;border-left:.9mm solid #964256;font-size:8.3pt}
+.plano{display:flex;justify-content:center}
+.plano svg{display:block}
+.nota{font-size:7.7pt;color:#55524d;margin-top:1.8mm}
+table{border-collapse:collapse;width:100%}
+th{font-size:6.5pt;letter-spacing:.08em;text-transform:uppercase;color:#77736d;font-weight:500;text-align:left;padding:0 1.6mm 1mm;border-bottom:.3mm solid #1d1c1f}
+td{padding:1.05mm 1.6mm;border-bottom:.15mm solid #d5d1ca;vertical-align:top}
+td.b{font-weight:600}
+td.g,span.g{color:#55524d;font-size:8pt}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.n{font-weight:700}
+.t{text-align:right;white-space:nowrap}
+td.t{color:#55524d;font-variant-numeric:tabular-nums}
+.medidas td{padding-top:.78mm;padding-bottom:.78mm;vertical-align:middle}
+.medidas td.l{width:8mm;padding-left:0;padding-right:0}
+.medidas td.l i{display:block;width:4.9mm;height:4.9mm;border:.2mm solid #964256;border-radius:50%;color:#964256;font-style:normal;font-weight:700;font-size:8.6pt;line-height:4.5mm;text-align:center}
+.medidas td.b{width:41mm}
+.medidas .n{width:15mm}.medidas td.n{font-size:10pt}
+.medidas .t{width:18mm}
+.medidas .v{width:24mm;border-left:.15mm solid #d5d1ca}
+.medidas th.v{text-align:center;border-left:none}
+.pares td.b,.mat td.b{width:34mm}
+.mat td:last-child{width:52mm}
+.corte td.b{width:30mm}
+.largos td.b{width:68mm}.largos td.n{width:16mm}
+.signos{display:flex;flex-wrap:wrap;gap:1.2mm 6mm;font-size:7.7pt;color:#55524d;margin-top:1.5mm;align-items:center}
+.signos span{display:flex;align-items:center;gap:1.6mm}
+.chip i{display:inline-block;width:6mm;height:3mm;border:.15mm solid #8d8a85}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm}
+.tres figure svg{display:block;width:100%;height:auto;border:.2mm solid #b9b5ae;background:#fff}
+.tres figcaption{font-size:7.6pt;color:#55524d;margin-top:1.2mm;line-height:1.3}
+.tres figcaption b{color:#1d1c1f}
+.dos{display:grid;grid-template-columns:auto 1fr;gap:7mm;align-items:start}
+.dos p{margin-bottom:2mm}
+ul,ol{list-style:none}
+li{position:relative;padding-left:5mm;margin-bottom:1.5mm}
+ul li:before{content:"";position:absolute;left:.6mm;top:.62em;width:2.4mm;border-top:.3mm solid #964256}
+ol{counter-reset:paso}
+ol li{counter-increment:paso;padding-left:7mm;margin-bottom:2.1mm}
+ol li:before{content:counter(paso);position:absolute;left:0;top:.02em;width:4.6mm;height:4.6mm;border-radius:50%;background:#1d1c1f;color:#fff;font-size:7.4pt;font-weight:700;line-height:4.6mm;text-align:center}
+main>p{margin-bottom:1.8mm}
+</style></head><body>
+/*PAGINAS*/
+</body></html>

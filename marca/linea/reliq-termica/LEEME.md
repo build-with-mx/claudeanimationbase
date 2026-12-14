@@ -21,3 +21,8 @@ wrapped in chains, marble statue hands, melting candles, cathedral vaults and ro
 
 En `3d/`: la prenda cosida y simulada sobre un maniquí con este estampado, con fotos de estudio (Blender), hoja de
 presentación, video giratorio, visor para girarla y modelo `.glb`. Ver `3d/LEEME.md`.
+
+## Para mandarla a hacer
+
+En `confeccion/`: ficha técnica (5 hojas) y patrón a tamaño real (plotter, hojas carta y DXF) para coser una
+muestra. Talla provisional, sin comprobar en tela. Ver `confeccion/LEEME.md`.
