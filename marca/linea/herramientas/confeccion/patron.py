@@ -1,7 +1,10 @@
 """Del cuadro de medidas de una prenda terminada al patrón de corte a tamaño real.
 
-Prenda: manga larga de hombro caído con cuello y puños de canalé (la térmica Reliq).
-Piezas: frente, espalda, manga, tira de cuello y puño. Todo en milímetros.
+Prenda: manga larga de hombro caído con cuello de canalé (la térmica Reliq), con o sin puños.
+Piezas: frente, espalda, manga, tira de cuello y, si lleva, puño. Todo en milímetros.
+Sin puños (alto_puno 0 o ausente en medidas.json) la manga es una sola pieza que llega hasta su orilla y termina en
+dobladillo; como la manga se va angostando, el margen de ese dobladillo va en espejo (se abre hacia la orilla): así, al
+doblarlo hacia adentro, mide lo mismo que la manga que tiene encima y no jala.
 
 Uso:  python3 patron.py <medidas.json> <carpeta_salida> [contorno_de_cabeza_mm]
       (con el contorno de cabeza revisa además que el cuello pase; ese dato no se guarda en ningún archivo)
@@ -153,22 +156,39 @@ def trazar(m):
         return p
 
     # Manga de copa plana: su borde de arriba mide lo mismo que las dos sisas juntas
+    SIN_PUNO = m['alto_puno'] <= 0                          # sin puños: la manga llega de una pieza hasta su orilla
     TW = 2 * largo(sisa); SE = m['boca_manga']; LM = m['manga'] - m['alto_puno']
+    DOBM = m['dobladillo_manga']
+    SEd = SE + DOBM * (TW - SE) / LM                        # ancho del margen del dobladillo en su orilla (en espejo: se abre)
 
     def manga(mitad):
         bajo_brazo = dict(nombre='bajo el brazo', pts=[(SE / 2, -LM), (TW / 2, 0.0)], margen=MG)
+        yb = -LM - DOBM if SIN_PUNO else -LM                # hasta dónde baja la pieza
+        if SIN_PUNO:                                        # la orilla ya es la línea de corte; la boca es la raya de doblez
+            vuelta = dict(nombre='vuelta del dobladillo', pts=[(SEd / 2, yb), (SE / 2, -LM)], margen=MG, rotulo=False)
+            boca = [dict(nombre='orilla', pts=[((0.0 if mitad else -SEd / 2), yb), (SEd / 2, yb)], margen=0.0, rotulo=False), vuelta]
+        else:
+            vuelta = None
+            boca = [dict(nombre='boca', pts=[((0.0 if mitad else -SE / 2), -LM), (SE / 2, -LM)], margen=MG)]
         if mitad:
-            tr = [dict(nombre='boca', pts=[(0.0, -LM), (SE / 2, -LM)], margen=MG), bajo_brazo,
-                  dict(nombre='copa', pts=[(TW / 2, 0.0), (0.0, 0.0)], margen=MG), dict(nombre='doblez', pts=[(0.0, 0.0), (0.0, -LM)], margen=0.0)]
+            tr = boca + [bajo_brazo, dict(nombre='copa', pts=[(TW / 2, 0.0), (0.0, 0.0)], margen=MG),
+                         dict(nombre='doblez', pts=[(0.0, 0.0), (0.0, yb)], margen=0.0)]
             p = Pieza('MANGA', 2, 'principal', tr, mitad=True)
             p.hilo = ((SE * 0.27, -LM * 0.5), (SE * 0.27, -LM * 0.92)); p.centro_texto = (TW * 0.21, -LM * 0.25)
         else:
-            tr = [dict(nombre='boca', pts=[(-SE / 2, -LM), (SE / 2, -LM)], margen=MG), bajo_brazo,
-                  dict(nombre='copa', pts=[(TW / 2, 0.0), (-TW / 2, 0.0)], margen=MG),
-                  dict(nombre='bajo el brazo izq', pts=espejo(bajo_brazo['pts']), margen=MG)]
+            izq = [dict(nombre='bajo el brazo izq', pts=espejo(bajo_brazo['pts']), margen=MG)]
+            if SIN_PUNO: izq.append(dict(nombre='vuelta del dobladillo izq', pts=espejo(vuelta['pts']), margen=MG, rotulo=False))
+            tr = boca + [bajo_brazo, dict(nombre='copa', pts=[(TW / 2, 0.0), (-TW / 2, 0.0)], margen=MG)] + izq
             p = Pieza('MANGA', 2, 'principal', tr)
-            p.piquete('copa', TW / 2, 'hombro'); p.piquete('boca', SE / 2, 'centro'); p.piquete('copa', 3 * TW / 4)
+            p.piquete('copa', TW / 2, 'hombro')
+            if not SIN_PUNO: p.piquete('boca', SE / 2, 'centro')
+            p.piquete('copa', 3 * TW / 4)
             p.hilo = ((-SE * 0.3, -LM * 0.5), (-SE * 0.3, -LM * 0.92)); p.centro_texto = (0.0, -LM * 0.28)
+        if SIN_PUNO:                                        # raya por donde se dobla el dobladillo: ahí mide la boca ya terminada
+            x0 = 0.0 if mitad else -SE / 2 - MG
+            p.lineas.append(((x0, -LM), (SE / 2 + MG, -LM), 'doblez', 'boca · %.1f cm · doblar aquí: dobladillo de %.1f cm' % (SE / 20 if mitad else SE / 10, DOBM / 10)))
+            for sx in ((1,) if mitad else (1, -1)):         # piquetes en los dos extremos de la raya de doblez
+                p.piquetes.append(((sx * SE / 2, -LM), (sx * 1.0, 0.0), MG, ''))
         p.piquete('copa', TW / 4)
         return p
 
@@ -192,15 +212,18 @@ def trazar(m):
     for s, et in marcas:
         tira.piquete('abajo', s, et); tira.piquete('arriba', tira_l - s, et)
     tira.notas = ['Los dos extremos se unen en el centro de la espalda.']
-    puno = rect('PUÑO', 2, m['puno'], 2 * m['alto_puno'], 'canalé de los puños')
-    puno.piquete('abajo', m['puno'] / 2, 'centro'); puno.piquete('arriba', m['puno'] / 2, 'centro')
-    puno.notas = ['Los extremos se unen y esa costura va con la de abajo del brazo.']
+    punos = []
+    if not SIN_PUNO:
+        puno = rect('PUÑO', 2, m['puno'], 2 * m['alto_puno'], 'canalé de los puños')
+        puno.piquete('abajo', m['puno'] / 2, 'centro'); puno.piquete('arriba', m['puno'] / 2, 'centro')
+        puno.notas = ['Los extremos se unen y esa costura va con la de abajo del brazo.']
+        punos = [puno]
 
     piezas = dict(
         completas=[cuerpo('FRENTE', m['cuello_caida_frente'], False), cuerpo('ESPALDA', m['cuello_caida_espalda'], False),
-                   manga(False), tira, puno],
+                   manga(False), tira] + punos,
         mitades=[cuerpo('FRENTE', m['cuello_caida_frente'], True), cuerpo('ESPALDA', m['cuello_caida_espalda'], True),
-                 manga(True), tira, puno])
+                 manga(True), tira] + punos)
 
     # --- medidas que salen del trazo y comprobaciones
     bajo_brazo = math.hypot((TW - SE) / 2, LM)
@@ -208,10 +231,15 @@ def trazar(m):
     datos = dict(
         costuras=dict(costado=L + U[1], hombro=math.dist(T, N), sisa=largo(sisa), sisa_recta=math.dist(T, U), copa_manga=TW,
                       bajo_el_brazo=bajo_brazo, escote_frente=2 * largo(esc_f), escote_espalda=2 * largo(esc_e), escote=escote,
-                      tira_de_cuello=tira_l, boca_manga=SE, puno=m['puno'], bajo=2 * HC),
+                      tira_de_cuello=tira_l, boca_manga=SE, bajo=2 * HC),
         puntos=dict(punta_hombro=T, axila=U, caida_hombro=-T[1]),
         cuello=dict(orilla_libre=interior, proporcion_tira=tira_l / escote, proporcion_geometrica=interior / escote),
-        manga=dict(ancho_arriba=TW / 2, largo_sin_puno=LM, fruncido_puno=SE / m['puno']))
+        manga=dict(ancho_arriba=TW / 2, largo_sin_puno=LM))
+    if SIN_PUNO:
+        datos['costuras']['orilla_del_dobladillo_de_manga'] = SEd
+        datos['manga']['dobladillo'] = DOBM
+    else:
+        datos['costuras']['puno'] = m['puno']; datos['manga']['fruncido_puno'] = SE / m['puno']
     return piezas, datos
 
 
@@ -241,8 +269,14 @@ def comprobar(m, datos, cabeza=None):
     r.append((abs(c['copa_manga'] - 2 * c['sisa']) < 0.5, 'copa de la manga %.1f mm = dos sisas %.1f mm' % (c['copa_manga'], 2 * c['sisa'])))
     pr = datos['cuello']['proporcion_tira']
     r.append((0.75 <= pr <= 0.90, 'la tira de cuello mide %.0f %% del escote (lo usual en canalé: 75 a 90 %%)' % (pr * 100)))
-    fr = datos['manga']['fruncido_puno']
-    r.append((1.0 <= fr <= 1.6, 'la boca de la manga mide %.2f veces el puño (el canalé se estira al coser; hasta 1.6)' % fr))
+    if 'fruncido_puno' in datos['manga']:
+        fr = datos['manga']['fruncido_puno']
+        r.append((1.0 <= fr <= 1.6, 'la boca de la manga mide %.2f veces el puño (el canalé se estira al coser; hasta 1.6)' % fr))
+    else:                                                       # sin puño: la mano tiene que pasar por la boca de la manga
+        r.append((c['boca_manga'] >= 230, 'la boca de la manga mide %.0f mm de contorno (para que pase la mano sin forzar: 230 o más)' % c['boca_manga']))
+        d = datos['manga']['dobladillo']; arriba = c['boca_manga'] + d * (c['copa_manga'] - c['boca_manga']) / datos['manga']['largo_sin_puno']
+        r.append((abs(c['orilla_del_dobladillo_de_manga'] - arriba) < 0.5, 'el dobladillo de la manga, ya doblado, mide %.1f mm: igual que la manga a esa altura (%.1f mm)'
+                  % (c['orilla_del_dobladillo_de_manga'], arriba)))
     r.append((c['costado'] > 150, 'costado de %.0f mm' % c['costado']))
     if cabeza:                                                  # la tira suelta mide tira_de_cuello: eso es lo que tiene que dar de sí
         est = cabeza / c['tira_de_cuello'] - 1; est2 = cabeza / c['escote'] - 1
@@ -294,13 +328,13 @@ def dibujar(cv, p, ox, oy, rot, m, pie):
         elif t['margen'] > 0:
             _linea(cv, pts, 0.5, [5, 3], 0.35)
         L = largo(pts)
-        if L > 90 and not t['nombre'].startswith('doblez') and not p.elastico:    # nombre y largo de cada costura
+        if L > 90 and not t['nombre'].startswith('doblez') and not p.elastico and t.get('rotulo', True):    # nombre y largo de cada costura
             con_piquete = not p.mitad and t['nombre'] in ('cuello', 'bajo', 'copa', 'boca')   # llevan piquete al centro
             q, d = punto_en(pts, L * (0.3 if con_piquete else 0.5)); ang = math.degrees(math.atan2(d[1], d[0]))
             if ang > 90 or ang < -90: ang += 180
             nx, ny = -d[1], d[0]                                                  # hacia adentro de la pieza
             et = '%s · %.1f cm' % (t['nombre'].replace(' izq', ''), L / 10)
-            if t['nombre'].startswith('bajo') and p.nombre in ('FRENTE', 'ESPALDA'): et += ' · dobladillo de %.1f cm' % (m['dobladillo'] / 10)
+            if t['nombre'] == 'bajo' and p.nombre in ('FRENTE', 'ESPALDA'): et += ' · dobladillo de %.1f cm' % (m['dobladillo'] / 10)
             _texto(cv, q[0] + nx * 7, q[1] + ny * 7 - (2.5 if abs(ang) < 45 else 0), et, 8.5, False, ang, True, 0.25)
     for (q, nn, mg, et) in p.piquetes:                                           # piquetes: del corte a la costura
         f = max(0.0, mg - 10.0)                                                     # del corte hacia adentro, 10 mm como mucho
@@ -309,6 +343,8 @@ def dibujar(cv, p, ox, oy, rot, m, pie):
             _texto(cv, q[0] - nn[0] * 9, q[1] - nn[1] * 9 - 1.5, et, 7.5, False, 0, True, 0.25)
     for (a, b, estilo, et) in p.lineas:
         _linea(cv, [a, b], 0.7, [10, 3, 2, 3], 0.2)
+        if et and not p.elastico:                                                # raya de doblez con su texto (dobladillo de la manga)
+            _texto(cv, (a[0] + b[0]) / 2 if not p.mitad else a[0] + (b[0] - a[0]) * 0.52, a[1] + 3.0, et, 8.5, False, 0, True, 0.25)
     _flecha(cv, p.hilo[0], p.hilo[1])
     hx, hy = (p.hilo[0][0] + p.hilo[1][0]) / 2, (p.hilo[0][1] + p.hilo[1][1]) / 2
     cx, cy = p.centro_texto
@@ -321,7 +357,8 @@ def dibujar(cv, p, ox, oy, rot, m, pie):
         _texto(cv, hx - 4, hy, 'HILO · a lo largo de la tela', 9, False, 90)
         _texto(cv, cx, cy + 16, p.nombre + (' (mitad)' if p.mitad else ''), 30, True)
         lin = ['Cortar %d%s · tela %s' % (p.cortar, ' al doblez' if p.mitad else '', p.tela), pie,
-               'Márgenes incluidos: %.0f mm de costura' % m['margen'] + (' · %.0f mm de dobladillo' % m['dobladillo'] if p.nombre in ('FRENTE', 'ESPALDA') else '')]
+               'Márgenes incluidos: %.0f mm de costura' % m['margen'] + (' · %.0f mm de dobladillo' % m['dobladillo'] if p.nombre in ('FRENTE', 'ESPALDA') else '')
+               + (' · %.0f mm de dobladillo en la boca' % m['dobladillo_manga'] if p.nombre == 'MANGA' and m['alto_puno'] <= 0 else '')]
         for j, s in enumerate(lin): _texto(cv, cx, cy - 2 - j * 7, s, 11.5, False, 0, True, 0.15)
     cv.restoreState()
 
@@ -356,15 +393,16 @@ def _leyenda(cv, x, y, m, piezas, titulo, sub):
 def acomodo_ploteo(piezas, ancho=900.0, sep=14.0, borde=10.0):
     """Acomoda las piezas completas en un rollo de 90 cm: cuerpo y, a su lado, las tiras de canalé giradas."""
     P = {p.nombre: p for p in piezas}
-    fr, es, ma, ti, pu = P['FRENTE'], P['ESPALDA'], P['MANGA'], P['TIRA DE CUELLO'], P['PUÑO']
+    fr, es, ma, ti, pu = P['FRENTE'], P['ESPALDA'], P['MANGA'], P['TIRA DE CUELLO'], P.get('PUÑO')
     cab = 78.0                                                   # alto del título
     alto = cab + fr.alto + es.alto + ma.alto + 4 * sep + borde
     y = alto - borde - cab - sep
     lug = []
     y -= fr.alto; lug.append((fr, borde, y, 0))
     xd = borde + fr.ancho + sep                                  # columna derecha, junto al frente
-    assert xd + max(ti.alto, pu.alto) <= ancho - borde and ti.ancho + sep + pu.ancho <= fr.alto, 'las tiras no caben junto al frente'
-    lug.append((ti, xd, y + fr.alto - ti.ancho, 90)); lug.append((pu, xd, y + fr.alto - ti.ancho - sep - pu.ancho, 90))
+    assert xd + max(ti.alto, pu.alto if pu else 0) <= ancho - borde and ti.ancho + (sep + pu.ancho if pu else 0) <= fr.alto, 'las tiras no caben junto al frente'
+    lug.append((ti, xd, y + fr.alto - ti.ancho, 90))
+    if pu: lug.append((pu, xd, y + fr.alto - ti.ancho - sep - pu.ancho, 90))
     y -= sep + es.alto; lug.append((es, borde, y, 0))
     prueba = (min(xd, ancho - borde - 100), y + es.alto - 100)
     y -= sep + ma.alto; lug.append((ma, borde, y, 0))
@@ -375,9 +413,9 @@ def acomodo_carta(piezas, sep=10.0):
     """Acomoda las medias piezas en una retícula de hojas carta: arriba las dos mitades del cuerpo, abajo la media
     manga y, a su lado, las tiras de canalé, el cuadro de prueba y la lista de piezas."""
     P = {p.nombre: p for p in piezas}
-    fr, es, ma, ti, pu = P['FRENTE'], P['ESPALDA'], P['MANGA'], P['TIRA DE CUELLO'], P['PUÑO']
-    b = 5.0
-    cols = math.ceil(max(fr.ancho + es.ancho + sep, ma.ancho + sep + ti.alto + sep + pu.ancho) / TEJA[0] + 2 * b / TEJA[0] - 1e-9)
+    fr, es, ma, ti, pu = P['FRENTE'], P['ESPALDA'], P['MANGA'], P['TIRA DE CUELLO'], P.get('PUÑO')
+    b = 5.0; pu_ancho, pu_alto = (pu.ancho, pu.alto) if pu else (0.0, 0.0)
+    cols = math.ceil(max(fr.ancho + es.ancho + sep, ma.ancho + sep + ti.alto + sep + pu_ancho) / TEJA[0] + 2 * b / TEJA[0] - 1e-9)
     ancho = cols * TEJA[0]
     alto_piezas = max(fr.alto, es.alto) + sep + max(ma.alto, ti.ancho) + 2 * b
     filas = math.ceil(alto_piezas / TEJA[1]); alto = filas * TEJA[1]
@@ -385,8 +423,9 @@ def acomodo_carta(piezas, sep=10.0):
     lug = [(fr, b, y, 0), (es, b + fr.ancho + sep, y, 0)]
     y2 = y - sep - ma.alto; lug.append((ma, b, y2, 0))
     xd = b + ma.ancho + sep
-    lug.append((ti, xd, y - sep - ti.ancho, 90)); lug.append((pu, xd + ti.alto + sep, y - sep - pu.alto, 0))
-    px, py = xd + ti.alto + sep, y - sep - pu.alto - sep - 100          # cuadro de prueba: entero dentro de una sola hoja
+    lug.append((ti, xd, y - sep - ti.ancho, 90))
+    if pu: lug.append((pu, xd + ti.alto + sep, y - sep - pu.alto, 0))
+    px, py = xd + ti.alto + sep, y - sep - pu_alto - (sep if pu else 0) - 100   # cuadro de prueba: entero dentro de una sola hoja
     c, f = int((px + 50) // TEJA[0]), int((py + 50) // TEJA[1])
     px = min(max(px, c * TEJA[0] + 22), (c + 1) * TEJA[0] - 108); py = min(max(py, f * TEJA[1] + 8), (f + 1) * TEJA[1] - 116)
     return lug, (ancho, alto), (cols, filas), (px, py)
@@ -495,7 +534,8 @@ def pdf_carta(ruta, piezas, m, rot):
 # ---------------------------------------------------------------- DXF (para talleres con computadora)
 def dxf(ruta, piezas):
     """DXF sencillo (R12, solo entidades), en milímetros y sin acentos, con las piezas una junto a otra.
-    Capas: CORTE, COSTURA, PIQUETES, HILO, DOBLEZ (por donde se doblan las tiras de canalé) y TEXTO."""
+    Capas: CORTE, COSTURA, PIQUETES, HILO, DOBLEZ (por donde se doblan las tiras de canalé y el dobladillo de la manga
+    sin puño) y TEXTO."""
     o = []
     def ent(*kv):
         for k, v in zip(kv[::2], kv[1::2]): o.append(str(k)); o.append(('%.3f' % v) if isinstance(v, float) else str(v))
@@ -528,7 +568,7 @@ def dxf(ruta, piezas):
 def cargar(ruta):
     cfg = json.load(open(ruta, encoding='utf-8'))
     m = {k: float(v) for k, v in cfg['medidas_mm'].items()}
-    for k, v in dict(inclinacion_hombro=14, margen=10, dobladillo=25, cuello_proporcion=0.82).items(): m.setdefault(k, v)
+    for k, v in dict(inclinacion_hombro=14, margen=10, dobladillo=25, cuello_proporcion=0.82, alto_puno=0, dobladillo_manga=20).items(): m.setdefault(k, v)
     return cfg, m
 
 

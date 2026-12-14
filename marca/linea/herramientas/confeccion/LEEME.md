@@ -4,8 +4,9 @@ Estas herramientas preparan lo que un taller o una costurera necesitan para **co
 el patrón a tamaño real y la ficha técnica. Todo sale de un solo archivo de medidas, así que cambiar una
 medida y volver a generar todo toma menos de un minuto.
 
-Hoy sirven para un tipo de prenda: **manga larga de hombro caído con cuello y puños de canalé** (la térmica
-Reliq). Para otra prenda (sudadera con gorro, pantalón) hay que escribir su propio trazo.
+Hoy sirven para un tipo de prenda: **manga larga de hombro caído con cuello de canalé** (la térmica Reliq),
+con puños de canalé o **sin puños** (la manga de una sola pieza, terminada en dobladillo). Para otra prenda
+(sudadera con gorro, pantalón) hay que escribir su propio trazo.
 
 ## Uso
 
@@ -25,8 +26,9 @@ python3 ../../herramientas/confeccion/ficha.py  medidas.json .
 | `ficha-tecnica.pdf` | 5 hojas carta: dibujo plano con medidas, detalles, materiales, acomodo en la tela, orden de costura, puntadas, acabados, estampado, cuidado y plan de la muestra. |
 
 `patron.py` termina con `BIEN` o `REVISAR`. Comprueba que la copa de la manga mida lo mismo que las dos
-sisas, que la tira de cuello sea del 75 al 90 % del escote, que la boca de la manga no sea más de 1.6 veces
-el puño y que quede costado.
+sisas, que la tira de cuello sea del 75 al 90 % del escote y que quede costado. Con puños, que la boca de la
+manga no sea más de 1.6 veces el puño; sin puños, que la mano pase por la boca (23 cm de contorno o más) y
+que el dobladillo de la manga, ya doblado, mida lo mismo que la manga a esa altura.
 
 Con un tercer dato revisa además que el cuello pase por la cabeza:
 `python3 patron.py medidas.json . 580` (contorno de cabeza en mm). Ese dato **solo se imprime en pantalla**,
@@ -46,19 +48,23 @@ Todas las medidas son **de la prenda terminada, tendida en plano, en milímetros
 | `hombros` | De costura de hombro a costura de hombro, en línea recta. |
 | `inclinacion_hombro` | Grados que baja el hombro (14 si no se pone). |
 | `sisa` | Altura de la sisa: de la punta del hombro a la axila, medida en vertical. |
-| `manga` | De la costura del hombro al final del puño. |
-| `alto_puno` | Alto del puño ya cosido. |
-| `boca_manga` | **Contorno completo** de la manga donde se une al puño (en plano mide la mitad). |
-| `puno` | **Contorno completo** del puño sin estirar (en plano mide la mitad). |
+| `manga` | De la costura del hombro al final del puño. Sin puños, a la orilla de la manga. |
+| `alto_puno` | Alto del puño ya cosido. **Si no se pone (o vale 0), la prenda va sin puños.** |
+| `boca_manga` | **Contorno completo** de la manga donde se une al puño (en plano mide la mitad). Sin puños, el contorno de su orilla. |
+| `puno` | **Contorno completo** del puño sin estirar (en plano mide la mitad). Solo con puños. |
 | `cuello_ancho` | Ancho del escote de costura a costura. |
 | `cuello_caida_frente`, `cuello_caida_espalda` | Cuánto baja la costura del cuello al centro, desde el nivel del punto alto del hombro. |
 | `canale_cuello` | Alto del canalé del cuello ya cosido. |
-| `margen`, `dobladillo` | Margen de costura (10) y dobladillo (25) que el patrón ya incluye. |
+| `margen`, `dobladillo` | Margen de costura (10) y dobladillo del bajo (25) que el patrón ya incluye. |
+| `dobladillo_manga` | Dobladillo de la boca de la manga (20). Solo sin puños. |
 | `cuello_proporcion` | Largo de la tira de cuello como parte del escote (0.82). |
 
 El resto del archivo son los **textos de la ficha**: materiales, detalles, pasos de costura, puntadas,
 acabados, estampado, cuidado y plan de la muestra. En esos textos se pueden usar `{tela}`, `{canale_cuello}`,
-`{canale_punos}`, `{hombro}`, `{dobladillo}` y `{margen}`: se cambian solos por la cantidad calculada.
+`{canale_punos}` (con puños), `{hombro}`, `{dobladillo}`, `{dobladillo_manga}`, `{boca}` (contorno de la boca
+de la manga) y `{margen}`: se cambian solos por la cantidad calculada. Al quitar o poner puños hay que
+revisar esos textos a mano (materiales, detalles, pasos, puntadas): el dibujo, las tablas de medidas y el
+patrón sí cambian solos.
 
 ## Cómo está trazado
 
@@ -68,6 +74,10 @@ acabados, estampado, cuidado y plan de la muestra. En esos textos se pueden usar
   las prendas de hombro caído: se cose en plano, antes de cerrar el costado.
 - Cuello: una tira recta de canalé doblada a la mitad, más corta que el escote (82 %), que se cose estirada.
 - Puños: rectángulos de canalé doblados a la mitad.
+- Sin puños: la manga llega de una pieza hasta su orilla. Después de la línea de doblez, el margen del
+  dobladillo **se abre en espejo** (la manga se va angostando hacia la boca; si el margen siguiera
+  angostándose, al doblarlo hacia arriba quedaría más corto que la manga y jalaría). La línea de doblez va
+  marcada con raya y punto y con un piquete en cada extremo.
 - Los piquetes (rayitas en la orilla) marcan dónde casan las piezas.
 - El acomodo sobre la tela centra las piezas grandes en los cuartos del ancho, así sirve igual para cortar
   con la tela abierta (patrón de plotter) o con las dos orillas dobladas al centro (patrón de hojas carta).

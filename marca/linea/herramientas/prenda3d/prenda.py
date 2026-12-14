@@ -1,6 +1,7 @@
 """Arma, cose y simula la manga larga térmica oversize en formfabric y exporta la malla.
 
-Son 8 piezas: frente, espalda, dos mangas, cuello de canalé (frente y espalda) y dos puños.
+Son 8 piezas: frente, espalda, dos mangas, cuello de canalé (frente y espalda) y dos puños. Con CUFF=0 son 6: no hay
+puños y cada manga es una sola pieza hasta su orilla, que en la prenda real termina en dobladillo.
 Primero se deja caer la prenda con los brazos abiertos y después el maniquí baja los brazos
 poco a poco, con la tela siguiéndolo, hasta una pose natural.
 
@@ -14,7 +15,8 @@ Claves: brazo (grados que bajan los brazos al final; 30), brazo0 (grados al deja
         desenredo (normal por defecto; off), diag=0,5,20 (exporta esos cuadros de la caída para revisar),
         solo=colocar (arma y coloca sin simular: sirve para ver en segundos si la colocación queda sin cruces),
         am (dónde se coloca la manga sobre el brazo; se calcula solo), calibrar=1 (mide y corrige la colocación de manga
-        y puño; se hace solo con otro maniquí u otra manga), pdf (malla de cuello y puños) y cualquier medida de M,
+        y puño; se hace solo con otro maniquí u otra manga), pdf (malla de cuello y puños) y cualquier medida de M
+        (sin puños: CUFF=0 y SE = contorno de la orilla de la manga, p. ej. CUFF=0 SE=260),
         cuerpo=alto:1800,pecho:1000,cintura:820,cadera:980,hombros:395,brazo:565 (mm) para probar la prenda
         en un maniquí de otra talla (hombros y brazo se miden entre articulaciones, no con cinta: el maniquí
         de fábrica mide alto 1730, pecho 936, cintura 746, cadera 944, hombros 373, brazo 520).
@@ -40,16 +42,17 @@ M=dict(
  SD=50,    # caída del hombro
  AH=270,   # altura de sisa
  SL=510,   # largo de manga (incluye el puño)
- SE=300,   # contorno de la manga donde se une al puño (se frunce un poco)
+ SE=300,   # contorno de la manga donde se une al puño (se frunce un poco); sin puños, el contorno de su orilla
  CW=240,   # contorno del puño de canalé
  RIB=24,   # ancho del canalé del cuello (pieza aparte)
- CUFF=50)  # alto del puño (pieza aparte)
+ CUFF=50)  # alto del puño (pieza aparte). 0 = sin puños: la manga mide SL de una sola pieza
 for k in list(M):
     if k in OPT: M[k]=float(OPT[k])
 BRAZO0=float(OPT.get('brazo0',8)); BRAZO=float(OPT.get('brazo',30))   # con brazo0=16 la tela se enreda en la axila al asentarse
 CODO_L=float(OPT.get('codo',0.74)); CODO_R=float(OPT.get('codo_r',CODO_L+0.06))
 PASOS=int(OPT.get('pasos',60)); REPOSO=int(OPT.get('reposo',50))
 HC,L,NW,FD,BD,SX,SD,AH,SL,SE,CW,RIB,CUFF=[M[k] for k in ('HC','L','NW','FD','BD','SX','SD','AH','SL','SE','CW','RIB','CUFF')]
+SIN_PUNO=CUFF<=0
 TW=2*math.hypot(HC-SX,AH)          # ancho de la copa de la manga = 2 x largo de sisa
 # la costura del cuello va RIB mm hacia afuera del borde, sobre la línea del hombro
 ch=math.hypot(SX-NW,SD); NX=NW+RIB*(SX-NW)/ch*1.03; NY=-RIB*SD/ch*1.03
@@ -101,8 +104,9 @@ c.pattern_draw_panel(points=[[p[0]+1700,p[1]] for p in manga],name='Manga L',par
 c.pattern_draw_panel(points=[[p[0]+2400,p[1]] for p in manga],name='Manga R',particle_distance=PD)  # id 4
 c.pattern_draw_panel(points=cuello(FD,0),name='Cuello frente',particle_distance=PDF)     # id 5
 c.pattern_draw_panel(points=cuello(BD,800),name='Cuello espalda',particle_distance=PDF)  # id 6
-c.pattern_draw_panel(points=[[p[0]+1700,p[1]-LM-40] for p in puno],name='Puno L',particle_distance=PDF)  # id 7
-c.pattern_draw_panel(points=[[p[0]+2400,p[1]-LM-40] for p in puno],name='Puno R',particle_distance=PDF)  # id 8
+if not SIN_PUNO:
+    c.pattern_draw_panel(points=[[p[0]+1700,p[1]-LM-40] for p in puno],name='Puno L',particle_distance=PDF)  # id 7
+    c.pattern_draw_panel(points=[[p[0]+2400,p[1]-LM-40] for p in puno],name='Puno R',particle_distance=PDF)  # id 8
 F,B,ML,MR,CF,CB,PL,PR=1,2,3,4,5,6,7,8
 # Tramos del cuerpo: 0 bajo, 1 costado der, 2 sisa der, 3 hombro der, 4-5 cuello, 6 hombro izq, 7 sisa izq, 8 costado izq
 # Tramos de manga:  0 boca, 1 costado, 2 media copa (x>0), 3 media copa (x<0), 4 costado
@@ -112,15 +116,15 @@ for a in [(F,1,B,8),(F,8,B,1),(F,3,B,6),(F,6,B,3),      # costados y hombros
           (ML,1,ML,4),(MR,1,MR,4),                      # costura bajo el brazo
           (ML,2,B,7),(ML,3,F,2),(MR,2,F,7),(MR,3,B,2),  # mangas a sisas
           (F,4,CF,4),(F,5,CF,3),(B,4,CB,4),(B,5,CB,3),  # cuello al cuerpo
-          (CF,5,CB,2),(CF,2,CB,5),                      # cuello frente con cuello espalda, sobre el hombro
-          (PL,1,PL,3),(PR,1,PR,3)]:                     # puños cerrados en tubo
+          (CF,5,CB,2),(CF,2,CB,5)                       # cuello frente con cuello espalda, sobre el hombro
+          ]+([] if SIN_PUNO else [(PL,1,PL,3),(PR,1,PR,3)]):   # puños cerrados en tubo
     c.sew_segment(panel_a=a[0],segment_a=a[1],panel_b=a[2],segment_b=a[3])
-for p,m in ((PL,ML),(PR,MR)):                           # manga fruncida al puño
+for p,m in (() if SIN_PUNO else ((PL,ML),(PR,MR))):     # manga fruncida al puño
     c.sew_segment(panel_a=p,segment_a=2,panel_b=m,segment_b=0,ratio=SE/CW)
 chk=c.sew_check(); print('costuras',json.dumps(chk)[:600])
 fid=c.fabric_create(preset='cotton_jersey_knit',name='Termica waffle')['fabric']['id']
 rid=c.fabric_create(preset='rib_knit',name='Canale')['fabric']['id']
-c.fabric_assign(panels=[F,B,ML,MR],fabric=fid); c.fabric_assign(panels=[CF,CB,PL,PR],fabric=rid)
+c.fabric_assign(panels=[F,B,ML,MR],fabric=fid); c.fabric_assign(panels=[CF,CB]+([] if SIN_PUNO else [PL,PR]),fabric=rid)
 json.dump({'medidas':M,'paneles':{p['name']:p for p in c.pattern_get()['panels']}},open(OUT+'/pattern.json','w'))
 
 # colocar los paneles alrededor del maniquí
@@ -136,7 +140,14 @@ al=lambda y: AL0+(L/2+y)/ALTO                           # y: altura en el patró
 # Con otro maniquí u otra manga esas fórmulas ya no atinan (en un maniquí más alto y con manga más larga la boca quedaba
 # 2 cm pasando la muñeca y el puño nacía 2 cm encimado sobre ella: salía doblado), así que ahí la colocación se MIDE y
 # se corrige sola. Ojo: la manga solo responde a `along` por debajo de ~0.66; más allá el motor la deja en el mismo sitio.
-AM=float(OPT['am']) if 'am' in OPT else (1.12 if 'cuerpo' not in OPT and SL==510 else (ANTE-3.5-LM/2+BRAZO_MM)/BRAZO_MM)
+# Sin puños no hay nada que sujete la manga en la muñeca: cuelga desde la sisa y llega hasta donde le alcance el largo.
+# Se coloca entonces por arriba: la copa unos 40 mm por dentro de donde cae la costura del hombro (ahí arrancó bien en
+# las dos tallas con puño), y la boca queda donde toque, sin pasar de 45 mm sobre la mano.
+BOCA=ANTE-3.5                                           # a dónde debe llegar la boca de la manga, en mm desde el codo
+if SIN_PUNO:
+    _hombro=abs([j for j in c.body_joints()['joints'] if j['name']=='upperarm01.L'][0]['position'][0])
+    BOCA=min(SX-_hombro-40-BRAZO_MM+LM,ANTE+45)
+AM=float(OPT['am']) if 'am' in OPT else (1.12 if 'cuerpo' not in OPT and SL==510 and not SIN_PUNO else (BOCA-LM/2+BRAZO_MM)/BRAZO_MM)
 fin_manga=AM*BRAZO_MM+LM/2-BRAZO_MM                     # mm desde el codo hasta la boca de la manga (cálculo inicial)
 ESC=ANTE/267.5                                          # el antebrazo de otra talla cambia la escala del volumen del puño
 AP=(fin_manga+CUFF/2+4+61*ESC)/(260.0*ESC)              # centro del puño; medido: queda a 260*along-61 mm del codo
@@ -166,10 +177,10 @@ def mide_brazo():
     J={j['name']:np.array(j.get('posed_position',j.get('position'))) for j in c.body_joints()['joints']}
     codo=J['lowerarm01.L']; eje=J['wrist.L']-codo; eje=eje/np.linalg.norm(eje); r={}
     for p in g['panels']:
-        if p['id'] not in (ML,PL): continue
+        if p['id'] not in ((ML,) if SIN_PUNO else (ML,PL)): continue
         P3=np.array(p['place3d']['pose'],float); y=np.array(c.mesh_get(panel=p['id'],include_3d=False)['positions'],float).reshape(-1,2)[:,1]
         r[p['id']]=float(((P3[(y<y.min()+1.5) if p['id']==ML else (y>y.max()-1.5)]-codo)@eje).mean())
-    return r[ML],r[PL]
+    return r[ML],r.get(PL)
 def busca(f,x0,objetivo,paso=-0.15):
     """x con el que f(x) = objetivo, por secante. Pasado el extremo del volumen del brazo la pieza ya no se mueve
     (f deja de cambiar): desde x0 se retrocede hasta que responda. Si el objetivo queda más allá de ese extremo,
@@ -185,14 +196,20 @@ def busca(f,x0,objetivo,paso=-0.15):
         if abs(fx-objetivo)<0.5 or abs(fx-fb)<1e-6: break
         xa,fa,xb,fb=xb,fb,x,fx
     return x,fx
-coloca_mangas(AM); coloca_punos(AP)
-if 'cuerpo' in OPT or SL!=510 or CUFF!=50 or 'calibrar' in OPT:
-    if 'am' not in OPT: AM,_=busca(lambda a:(coloca_mangas(a),mide_brazo()[0])[1],AM,ANTE-3.5)
+coloca_mangas(AM)
+if SIN_PUNO:
+    if 'am' not in OPT: AM,_=busca(lambda a:(coloca_mangas(a),mide_brazo()[0])[1],AM,BOCA)
+    coloca_mangas(AM); boca=mide_brazo()[0]
+    print('colocación medida: boca de la manga a %.1f mm del codo (muñeca a %.1f; se buscaba %.1f); am=%.4f'%(boca,ANTE,BOCA,AM))
+elif 'cuerpo' in OPT or SL!=510 or CUFF!=50 or 'calibrar' in OPT:
+    coloca_punos(AP)
+    if 'am' not in OPT: AM,_=busca(lambda a:(coloca_mangas(a),mide_brazo()[0])[1],AM,BOCA)
     coloca_mangas(AM); boca=mide_brazo()[0]
     AP,_=busca(lambda a:(coloca_punos(a),mide_brazo()[1])[1],AP,boca+5)
     coloca_punos(AP); boca,puno0=mide_brazo()
     print('colocación medida: boca de la manga a %.1f mm del codo (muñeca a %.1f), el puño empieza en %.1f; am=%.4f ap=%.4f'%(boca,ANTE,puno0,AM,AP))
     if puno0<boca: print('AVISO: el puño nace encimado sobre la manga (%.0f mm): casi seguro saldrá doblado.'%(boca-puno0))
+else: coloca_punos(AP)
 
 def descruzar(paneles,radio=80.0,radio_borde=60.0):
     """Quita los cruces con los que nace la tela al colocarla.

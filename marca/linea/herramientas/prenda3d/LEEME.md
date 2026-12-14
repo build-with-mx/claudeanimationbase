@@ -17,8 +17,8 @@ Todo se corre desde esta carpeta. `SIM` es la carpeta de trabajo que tú elijas 
 
 | # | Qué hace | Comando | Tarda |
 |---|----------|---------|-------|
-| 1 | Dibuja el patrón (8 piezas), lo cose, simula la caída y baja los brazos del maniquí | `python3 prenda.py 14 150 SIM` | 6 a 7 min |
-| 2 | Revisa que la tela no haya quedado cruzada ni un puño doblado (debe terminar en `BIEN`) | `python3 revisar_sim.py SIM SIM/revision.png` | segundos |
+| 1 | Dibuja el patrón (8 piezas; 6 si va sin puños: `CUFF=0 SE=260`), lo cose, simula la caída y baja los brazos del maniquí | `python3 prenda.py 14 150 SIM` | 6 a 7 min |
+| 2 | Revisa que la tela no haya quedado cruzada ni un puño (o la orilla de una manga) doblado (debe terminar en `BIEN`) | `python3 revisar_sim.py SIM SIM/revision.png` | segundos |
 | 2b | Vista rápida sin estampado, para revisar la forma | `python3 prev.py SIM/prenda.obj SIM/prev.png` | segundos |
 | 3 | Estampado por capas + malla con grosor + maniquí + sombras + visor + GLB | `./hacer.sh SIM frente.jpg espalda.jpg fuentes/UnifrakturCook-Bold.ttf "Título" "Subtítulo"` | 4 min |
 | 4 | Fotos de estudio, video giratorio y hoja de presentación | `./entrega.sh SIM carpeta_de_salida hoja.json` | ~1 h 20 con Blender · 3 min sin él |
@@ -32,7 +32,7 @@ Para ver cómo le queda una talla a una persona distinta del maniquí de fábric
 
 1. **Las medidas de la prenda** salen del `medidas.json` de confección:
    `python3 ../confeccion/a_3d.py ../../reliq-termica/confeccion/medidas.json` imprime la línea
-   `HC=… L=… NW=… FD=… BD=… SX=… SD=… AH=… SL=…` que pide `prenda.py`.
+   `HC=… L=… NW=… FD=… BD=… SX=… SD=… AH=… SL=…` que pide `prenda.py` (y `CUFF=0 SE=…` si la prenda va sin puños).
 2. **El maniquí** se pide en el mismo comando: `cuerpo=alto:1800,pecho:1000,cintura:820,cadera:980,hombros:395,brazo:565`
    (mm). `hombros` y `brazo` van de articulación a articulación, no con cinta: el de fábrica mide alto 1730,
    pecho 936, cintura 746, cadera 944, hombros 373 y brazo 520. Las medidas del cuerpo de una persona real
@@ -49,21 +49,24 @@ Para ver cómo le queda una talla a una persona distinta del maniquí de fábric
 ### Qué es cada archivo
 
 - `prenda.py`: las medidas (tabla `M`, en mm), las 8 piezas (frente, espalda, dos mangas, cuello de canalé
-  en dos mitades y dos puños), qué borde se cose con cuál, y la simulación en dos tiempos: primero la tela
+  en dos mitades y dos puños; con `CUFF=0` son 6: sin puños, cada manga es una sola pieza de largo `SL` y
+  `SE` es el contorno de su orilla), qué borde se cose con cuál, y la simulación en dos tiempos: primero la tela
   cae con los brazos del maniquí abiertos y después los brazos bajan poco a poco con la tela siguiéndolos.
   Antes de simular corrige la colocación de la espalda (ver "Lo que ya aprendimos").
   Para otra prenda se copia y se cambian piezas y costuras.
 - `revisar_sim.py`: la revisión después de simular. Cuenta en cuántos tramos la tela del frente y de la
-  espalda se regresa sobre sí misma y si los puños miran hacia afuera, y dibuja un mapa de los dobleces.
+  espalda se regresa sobre sí misma y si los puños (sin puños, los últimos 6 cm de cada manga) miran hacia
+  afuera, dice a cuántos milímetros de la muñeca terminó cada manga y dibuja un mapa de los dobleces.
 - `estampado.py`: arma la textura **por capas**, como un diseño y no como una foto pegada:
   tela nueva y limpia (negro lavado, con desgaste en costuras) → la tinta separada de cada foto →
   humo que sigue hacia los costados, la espalda y la vuelta de las mangas → confección (canalé del cuello
-  y de los puños sobre sus propias piezas, costuras a la vista, dobladillo, etiqueta). También escribe el
+  y de los puños sobre sus propias piezas, costuras a la vista, dobladillo como banda con relieve —también en
+  la boca de cada manga si no hay puños—, etiqueta). También escribe el
   "mapa de material": qué tan alto queda cada punto (canalé, costuras, pespuntes) y dónde hay tejido waffle.
 - `fotos_reliq.py`: los puntos medidos a mano sobre cada foto (centro, escala, contorno visible, mangas y
   la línea del dobladillo, donde se corta el dibujo). Con fotos nuevas hay que volver a medirlos.
 - `malla.py`: afina la malla, une las costuras (también las fruncidas, como la del puño), le da grosor a la
-  tela (más al canalé) y escribe el `.glb`.
+  tela (más al canalé; en los dobladillos, tela doble con la orilla redonda) y escribe el `.glb`.
 - `normales.py`: el relieve (waffle, canalé, costuras) como mapa de normales para el `.glb`.
 - `maniqui.py`: saca de formfabric el maniquí con su pose, para mostrar la prenda puesta.
 - `estudio.py`: **las fotos de estudio, con Blender.** Arma la escena (fondo sin fin, siete luces de caja
@@ -165,6 +168,24 @@ Simulación:
   - La colocación de manga y puño ya no se calcula con fórmula: **se mide y se corrige sola** hasta dejar la
     boca de la manga 3.5 mm antes de la muñeca y el puño 5 mm después de la boca, que es como quedan en el
     prototipo (línea `colocación medida`). La fórmula vieja dejaba ahí la manga 2 cm pasando la muñeca.
+- **Manga sin puño (`CUFF=0`):**
+  - Sin puño nada sujeta la manga en la muñeca: cuelga desde la sisa hasta donde le alcanza el largo. Por eso
+    se coloca por arriba (la copa unos 40 mm por dentro de donde cae la costura del hombro) y la boca queda
+    donde toque. No hay puño que calibrar: la línea `colocación medida` solo dice dónde arrancó la boca.
+  - **Dónde termina la orilla** (medido, mm desde la muñeca; + = sobre la mano): en el maniquí de fábrica,
+    `SL − 494` (manga de 46 cm: −33; de 49.5: −1). En el maniquí delgado de la prueba de talla (hombros de
+    58 cm), `SL − 539` (54 cm: +1).
+  - **La mano del maniquí estorba.** Está abierta, con el pulgar separado: su contorno pasa de 147 mm en la
+    muñeca a 222 mm tres centímetros después, más `2π × piel`. Una boca de 26 cm que caiga sobre la base de
+    la mano se atora y la manga se dobla sobre sí misma. Pasó con 51 cm en el maniquí de fábrica (la manga
+    derecha: el revisor dice "mira hacia afuera el 87 %"; bajar `piel` a 5 no lo arregló) y con 55 cm en el
+    delgado (una orilla 15 mm más abajo que la otra y abierta de un lado). Es un límite del maniquí, no de la
+    prenda: en una persona la mano relajada pasa.
+  - Lo que funciona: **cortar la manga para que su orilla termine en la muñeca del maniquí** (49.5 y 54 cm).
+    `revisar_sim.py` lo comprueba: revisa que los últimos 6 cm de cada manga miren hacia afuera y dice a
+    cuántos milímetros de la muñeca terminó cada orilla (la línea `su orilla termina de … a …`). Una orilla
+    que cuelga libre queda pareja (4 a 6 mm entre su punto más alto y el más bajo); con más de 20 mm está
+    apoyada en la mano y sale `REVISAR`.
 - **Para mover una pieza ya colocada hay que EDITAR su punto**: `place_point_set(point=nombre, …)`. Repetir
   `name=` y `volume=` crea otro punto con el mismo nombre, `place_panel` sigue usando el primero y la pieza
   no se mueve (sin ningún error).
@@ -194,6 +215,16 @@ Textura y malla:
   la tinta se corta poco antes; el dobladillo lo dibuja `estampado.py`. Con fotos nuevas hay que medirla.
 - El dibujo crece o encoge con el ancho de la prenda (la escala se midió con 60 cm de pecho), para que en
   otra talla ocupe lo mismo que en el prototipo aprobado. Las mangas ya seguían su largo.
+- **Un dobladillo solo pintado no se ve.** Era una raya de sombra y dos pespuntes tono sobre tono: en la foto
+  general desaparecía, y el usuario pidió que esa orilla resaltara. Lo que funcionó, todo junto:
+  - *Relieve:* la banda de 28 mm sube 0.85 mm, con un escalón corto (1.4 mm) donde termina el doblez, un labio
+    encima y cada pespunte hundido.
+  - *Desgaste en lo que sobresale:* una raya clara, pareja y tenue sobre el escalón y sobre el doblez de abajo, y
+    encima las manchas de desgaste. Solo manchas se ve sucio; solo la raya pareja se ve pintada.
+  - *Una raya de sombra* justo arriba del escalón, donde la banda se despega del cuerpo.
+  - *Grosor de verdad:* `malla.py` hace la tela doble en esos 28 mm (hacia adentro, para no mover la cara de
+    afuera) y cierra la orilla con un doblez redondo de tres filas de puntos en vez del canto recto.
+  El mapa de material guarda el relieve en 8 bits, de −1.3 a +1.3 mm: la banda más la etiqueta ya llegan a 1.2.
 - El tejido waffle muy marcado parece mosaico. Cuadros de 3.2 mm, poco contraste, y la cuadrícula un poco
   ondulada (un tejido real no es perfecto).
 - En pliegues muy apretados (junto a la sisa) se llega a ver el revés de la tela. Si el revés se pinta
@@ -201,8 +232,10 @@ Textura y malla:
   propia luz horneada y `malla.py` adelgaza el grosor en esos pliegues.
 - Una costura fruncida deja rendijas entre las dos piezas (no coinciden punto con punto): `malla.py`
   pega cada punto suelto al borde de la otra pieza.
-- Si la prenda no trae puños como pieza, `malla.py` rehace los últimos 8 cm de cada manga como tubo limpio
-  (chocan con la mano del maniquí y se arrugan). Con puños cosidos ese paso se salta solo.
+- Si la prenda no trae puños como pieza, la boca de cada manga lleva su propio dobladillo de 22 mm (`HEM_M`
+  en `estampado.py`, `DOBLADILLO_MANGA` en `malla.py`): la misma banda con relieve y la misma tela doble que
+  el bajo, y el dibujo de la manga se desvanece 3 cm antes de la orilla. Ya no se rehace el final de la manga
+  como tubo: si la orilla sale arrugada, el arreglo va en la simulación (ver "Manga sin puño").
 
 Fotos de estudio (Blender):
 

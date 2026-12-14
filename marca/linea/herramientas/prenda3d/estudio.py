@@ -40,7 +40,7 @@ mj = json.load(open(SIM + '/malla.json')); meta = mj['meta']
 dec = lambda k, t: np.frombuffer(base64.b64decode(mj[k]), t)
 POS = dec('pos', '<f4').reshape(-1, 3); NOR = dec('nor', np.int8).reshape(-1, 3).astype(np.float64) / 127
 UV = dec('uv', '<u2').reshape(-1, 2).astype(np.float64) / 65535; IDX = dec('idx', '<u4').reshape(-1, 3).astype(np.int64)
-NEXT = meta['tris_ext']; NV = len(POS) // 2                     # primera mitad de vértices: cara de afuera
+NEXT = meta['tris_ext']; NV = meta.get('nv', len(POS) // 2)     # los primeros NV vértices son la cara de afuera; los NV siguientes, la de adentro
 uvj = json.load(open(SIM + '/uv.json')); ISL = {i['name']: i for i in uvj['islands']}
 MMUV = 1 / ISL['Frente']['scale']
 pat = json.load(open(SIM + '/pattern.json')); MED = pat['medidas']
@@ -283,7 +283,7 @@ TOMAS = {
     'detalle-espalda': (180, p_nuca, 430, 8, 11),
     'detalle-frente': (0, p_pecho, 480, 2, 11),
     'detalle-bajo': (12, p_bajo, 380, 4, 11),
-    'detalle-manga': (-62, p_puno + np.array([0, 110, 0]), 420, 6, 11),
+    'detalle-manga': (-62, p_puno + np.array([0, 110 if 'Puno L' in ISL else 80, 0]), 420, 6, 11),   # sin puño se baja un poco: que se vea la orilla y la mano
     'detalle-etiqueta': (0, p_etiqueta, 300, 5, 13, False),      # la etiqueta tejida de la nuca, vista por la abertura del cuello
 }
 # De cuerpo entero (del corte del cuello a los pies): no entran en la entrega normal; se piden por nombre con --tomas

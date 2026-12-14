@@ -3,8 +3,9 @@
   1. Tela nueva y limpia: negro lavado con desgaste en costuras y orillas (sin las arrugas de la foto).
   2. Tinta: de cada foto se separa lo estampado (la diferencia con el tono de la tela en esa zona) y se pasa a la tela nueva.
   3. Humo: el humo del frente sigue hacia los costados, da la vuelta a la espalda y rodea las mangas.
-  4. Confección: costuras a la vista con hilo lila, dobladillo y etiqueta tejida. El cuello y los puños de canalé
-     son piezas aparte (cosidas en la simulación) y aquí reciben su propio tejido.
+  4. Confección: costuras a la vista con hilo lila, dobladillo (una banda con relieve) y etiqueta tejida. El cuello y los puños de canalé
+     son piezas aparte (cosidas en la simulación) y aquí reciben su propio tejido. Si la prenda no trae puños (CUFF = 0 en
+     pattern.json), cada manga es una sola pieza y termina en su propio dobladillo, igual que el bajo.
 Además escribe un "mapa de material" que el visor usa para el relieve (canalé, costuras, pespuntes).
 
 Uso: python3 estampado.py <carpeta_sim> <foto_frente> <foto_espalda> <textura.png> <material.png> [tam=4096] [fuente.ttf]
@@ -21,6 +22,7 @@ ISL = {i['name']: i for i in uv['islands']}
 HC, L, NW, FD, BD, SX, SD, AH, SL, SE, CW, RIB, CUFF = [M[k] for k in ('HC', 'L', 'NW', 'FD', 'BD', 'SX', 'SD', 'AH', 'SL', 'SE', 'CW', 'RIB', 'CUFF')]
 TW = 2 * math.hypot(HC - SX, AH)
 LM = SL - CUFF                                   # largo de la manga sin el puño (el puño es otra pieza)
+SIN_PUNO = CUFF <= 0                             # sin puños: la manga llega de una pieza hasta su orilla
 def medio_ancho(t): return TW / 2 - (TW / 2 - SE / 2) * np.clip(t / LM, 0, 1)     # medio ancho de la manga a t mm de la copa
 FOTOS = fotos(M)
 f32 = np.float32
@@ -34,6 +36,10 @@ LILA = np.array([124, 111, 138], f32) / 255     # canalé del cuello
 HILO = np.array([150, 138, 162], f32) / 255     # hilo de las costuras a la vista
 VINO = np.array([150, 66, 86], f32) / 255
 HEM = 28.0                                      # alto del dobladillo, mm
+HEM_M = 22.0                                    # alto del dobladillo de la manga cuando no lleva puño, mm
+LT = LM - (HEM_M + 9.0 if SIN_PUNO else 0.0)    # hasta dónde llega el dibujo de la manga, en mm desde la copa: con puño, hasta su
+                                                # costura; sin puño se detiene poco antes del dobladillo, como en el cuerpo
+ALTO_HEM = 0.85                                 # cuánto sobresale el dobladillo (tela doble), mm de relieve
 GAN = 1.12                                      # fuerza de la tinta
 
 # ---------- utilidades ----------
@@ -154,6 +160,26 @@ def canale(X, Y, r, col, seed, paso=2.4):
     v = (0.74 + 0.34 * c) * (0.86 + 0.28 * wash)
     return col[None, None, :] * v[..., None], 0.34 * (c - 0.5)
 
+def dobladillo(out, H, lx, ly, alto, seed):
+    """Dobladillo: la orilla (ly = 0) va doblada hacia adentro `alto` mm y cosida con dos pespuntes; ahí la tela es doble.
+    Por fuera se nota como una banda apenas más alta que el resto: un escalón donde termina el doblez (con su raya de
+    sombra arriba), los dos pespuntes hundidos y la orilla de abajo redonda. Y como en toda prenda lavada, lo que
+    sobresale se gasta más: el escalón y el doblez quedan más claros. (El grosor de la orilla lo pone malla.py.)"""
+    banda = 1 - sstep(alto - 0.7, alto + 0.7, ly)
+    out = out * (1 - 0.46 * np.exp(-((ly - alto - 0.8) / 1.0) ** 2))[..., None]                      # sombra donde la banda se despega del cuerpo
+    H = H + ALTO_HEM * banda + 0.20 * np.exp(-((ly - alto + 1.6) / 1.3) ** 2) - 0.45 * (1 - sstep(0.0, 2.6, ly))
+    n = vnoise(lx, ly, 18.0, seed + 44)
+    out = mix(out, GASTE[None, None, :] * (0.85 + 0.3 * n)[..., None], banda * (0.08 + 0.07 * sstep(0.2, 0.8, n)))    # la banda, un poco más lavada
+    for off in (alto - 3.0, alto - 8.5):
+        H = H - 0.16 * np.exp(-((ly - off) / 0.9) ** 2)                                              # cada pespunte hunde la tela
+        out, H = pespunte(out, H, ly - off, lx, BASE * 2.1, largo=2.8, hueco=1.1, fuerza=0.62, alto=0.14)
+        out = out * (1 - 0.12 * np.exp(-((ly - off) / 2.2) ** 2) * (0.5 + vnoise(lx, ly, 5.0, seed + 41)))[..., None]   # fruncido del pespunte
+    claro = GASTE[None, None, :] * (0.85 + 0.3 * vnoise(lx, ly, 3.0, seed + 46))[..., None]
+    for d, parejo, ancho, fuerza, sd in ((ly, 0.24, 1.6, 0.45, 45), (np.abs(ly - alto + 1.3), 0.28, 1.5, 0.50, 43)):   # doblez de abajo y escalón de arriba
+        out = mix(out, claro, parejo * np.exp(-(d / 1.2) ** 2))                                      # una raya pareja y tenue...
+        out = gastar(out, d, ancho, fuerza, lx, ly, seed + sd)                                       # ...y encima el desgaste, a manchas
+    return gastar(out, ly, 4.0, 0.38, lx, ly, seed + 42), H
+
 # ---------- 3. capa de tinta del cuerpo (dibujo + humo que sigue hacia los costados) ----------
 INKF = INKB = INKFL = None
 MASCARAS = {}
@@ -222,14 +248,7 @@ def cuerpo(name, photo, INK, F, caida, seed, es_frente):
     out = out * (1 - 0.30 * np.exp(-(dl / 1.4) ** 2))[..., None]
     out = gastar(out, dl, 9, 0.30, X, Y, seed + 30)
     H -= 0.3 * np.exp(-(dl / 1.2) ** 2)
-    # --- dobladillo: doblez a HEM mm con doble pespunte tono sobre tono ---
-    out = out * (1 - 0.28 * np.exp(-((ly - HEM - 0.8) / 1.0) ** 2))[..., None]
-    H += 0.30 * (1 - sstep(HEM - 0.8, HEM + 0.8, ly))
-    for off in (HEM - 3.0, HEM - 8.5):
-        out, H = pespunte(out, H, ly - off, lx, BASE * 1.9, largo=2.8, hueco=1.1, fuerza=0.55, alto=0.14)
-        out = out * (1 - 0.10 * np.exp(-((ly - off) / 2.2) ** 2) * (0.5 + vnoise(lx, ly, 5.0, seed + 41)))[..., None]   # fruncido del pespunte
-    out = gastar(out, ly, 4.0, 0.38, lx, ly, seed + 42)
-    out = gastar(out, np.abs(ly - HEM), 3.0, 0.30, lx, ly, seed + 43)
+    out, H = dobladillo(out, H, lx, ly, HEM, seed)                # dobladillo del bajo
     # --- costura del cuello (el canalé es otra pieza): sombra, pespunte lila y desgaste del lado del cuerpo ---
     curve = curva_cuello(caida)
     sel = (np.abs(X) < NW + RIB + 26) & (Y > -(caida + RIB + 26))
@@ -259,7 +278,7 @@ def cuerpo(name, photo, INK, F, caida, seed, es_frente):
         lab = LILA[None, None, :] * 1.25 * tejido[..., None]
         lab = mix(lab, np.broadcast_to(VINO * 0.85, lab.shape), ta)
         out = out * (1 - 0.35 * (1 - box) * sstep(-2.2, -0.2, np.minimum(np.minimum(lx - ex0, ex0 + ew - lx), np.minimum(ly - ey0, ey0 + eh - ly))))[..., None]
-        out = mix(out, lab, box); H = np.where(box > 0.5, 0.45, H); Wm = Wm * (1 - box)
+        out = mix(out, lab, box); H = np.where(box > 0.5, ALTO_HEM + 0.35, H); Wm = Wm * (1 - box)      # la etiqueta va cosida encima del dobladillo
         for xx in (ex0 + 1.4, ex0 + ew - 1.4):                                  # costura en los dos extremos
             out, H = pespunte(out, H, lx - xx, ly, BASE * 0.7, largo=1.6, hueco=0.8, ancho=0.35, fuerza=0.8 * 1.0, alto=0.1)
     put(rect, out, H, Wm)
@@ -305,7 +324,7 @@ def texto_espalda(out, X, Y):
 # ---------- MANGAS ----------
 def media_manga(photo, INK, G, d, t):
     """Mitad de manga: d = mm desde la línea alta, t = mm desde la copa. Devuelve la tinta que le toca."""
-    s = (G['y1'] - G['y0']) / (SL - CUFF)
+    s = (G['y1'] - G['y0']) / LT
     PY = G['y0'] + t * s
     xo = np.interp(PY, [p[1] for p in G['ext']], [p[0] for p in G['ext']])
     xi = np.interp(PY, [p[1] for p in G['int']], [p[0] for p in G['int']])
@@ -316,7 +335,8 @@ def media_manga(photo, INK, G, d, t):
     w = photo.shape[1]
     n = vnoise(d, t, 30, 77)
     m = sstep(6, 40 + 50 * n, (PX - xo) * dr) * sstep(16, 50 + 50 * n, (xi - PX) * dr) * sstep(2, 30, PX) * sstep(2, 30, w - 1 - PX)
-    m = m * sstep(-10, 30, t * s) * (1 - sstep((SL - CUFF) * s - 6, (SL - CUFF) * s + 6, t * s))
+    if SIN_PUNO: m = m * sstep(-10, 30, t * s) * (1 - sstep(LT - 16 + 12 * vnoise(d, t, 14, 78), LT + 1, t))   # se deshace antes del dobladillo
+    else: m = m * sstep(-10, 30, t * s) * (1 - sstep(LT * s - 6, LT * s + 6, t * s))
     a = sample(INK[1][..., None], PX, PY)[..., 0] * m
     return sample(INK[0], PX, PY) * a[..., None], a
 def manga(name, frente, espalda, frente_en_x_negativo, seed):
@@ -335,6 +355,7 @@ def manga(name, frente, espalda, frente_en_x_negativo, seed):
     lejos = np.minimum(d, hw - d) / (hw / 2)
     tope = 120 + 60 * vnoise(lx, ly, 50, seed + 60)
     wb = (1 - wf) * (1 - sstep(0.35 + 0.3 * vnoise(lx, ly, 40, seed + 61), 0.95, lejos)) * (1 - sstep(CUFF + tope - 70, CUFF + tope, lyc)) * (1 - Ba)
+    if SIN_PUNO: wb = wb * sstep(HEM_M + 4, HEM_M + 30, ly)       # el humo tampoco pisa el dobladillo
     grano = 0.62 + 0.76 * (0.5 * vnoise(lx, ly, 9, seed + 62) + 0.3 * vnoise(lx, ly, 3.6, seed + 63) + 0.2 * vnoise(lx, ly, 1.5, seed + 64))
     ink = ink + Fl * (wb * grano)[..., None] * 0.9; a = np.clip(a + Fa * wb, 0, 1)
     out = fab + ink * orilla[..., None] * GAN
@@ -345,13 +366,17 @@ def manga(name, frente, espalda, frente_en_x_negativo, seed):
     # costura de abajo del brazo
     ds = hw - d
     out = out * (1 - 0.28 * np.exp(-(ds / 1.4) ** 2))[..., None]; out = gastar(out, ds, 8, 0.25, lx, ly, seed + 32)
-    # costura con el puño (el puño es otra pieza): la manga llega fruncida, con sombra y pespunte lila
-    frunce = (0.5 - 0.5 * np.cos(lx / 5.5 * 2 * np.pi)) * np.exp(-ly / 9.0)
-    out = out * (1 - 0.22 * frunce)[..., None]; H -= 0.25 * frunce
-    out = out * (1 - 0.45 * np.exp(-((ly - 0.7) / 1.1) ** 2))[..., None]
-    H += 0.30 * (1 - sstep(5.6, 6.6, ly)) - 0.35 * np.exp(-(ly / 0.9) ** 2)
-    out, H = pespunte(out, H, ly - 4.0, lx, HILO, fuerza=0.7)
-    out = gastar(out, ly, 8, 0.25, lx, ly, seed + 34)
+    if SIN_PUNO:
+        # sin puño: la manga termina en su propio dobladillo, como el bajo
+        out, H = dobladillo(out, H, lx, ly, HEM_M, seed)
+    else:
+        # costura con el puño (el puño es otra pieza): la manga llega fruncida, con sombra y pespunte lila
+        frunce = (0.5 - 0.5 * np.cos(lx / 5.5 * 2 * np.pi)) * np.exp(-ly / 9.0)
+        out = out * (1 - 0.22 * frunce)[..., None]; H -= 0.25 * frunce
+        out = out * (1 - 0.45 * np.exp(-((ly - 0.7) / 1.1) ** 2))[..., None]
+        H += 0.30 * (1 - sstep(5.6, 6.6, ly)) - 0.35 * np.exp(-(ly / 0.9) ** 2)
+        out, H = pespunte(out, H, ly - 4.0, lx, HILO, fuerza=0.7)
+        out = gastar(out, ly, 8, 0.25, lx, ly, seed + 34)
     put(rect, out, H, Wm)
 
 print('estampado por capas, textura de', N, 'px')
@@ -364,7 +389,7 @@ cuerpo('Espalda', back, INKB, Fb, BD, 12, False)
 manga('Manga L', (front, INKF, Ff['manga_der']), (back, INKB, Fb['manga_izq']), True, 13)
 manga('Manga R', (front, INKF, Ff['manga_izq']), (back, INKB, Fb['manga_izq']), False, 14)
 cuello('Cuello frente', FD, 15); cuello('Cuello espalda', BD, 16)
-puno('Puno L', 17); puno('Puno R', 18)
+if not SIN_PUNO: puno('Puno L', 17); puno('Puno R', 18)
 Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT)
 mat = np.stack([np.clip(0.5 + hmap / 2.6, 0, 1), wmask, np.zeros_like(wmask)], -1)
 Image.fromarray((mat * 255 + 0.5).astype(np.uint8)).save(OUTM)

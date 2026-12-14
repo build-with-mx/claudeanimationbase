@@ -13,8 +13,8 @@ new one, so the new one is at least that good.
 ## What it is and what it is not
 
 - It is a pattern (flat panels in millimetres) sewn and draped by a physics simulation on a standard body,
-  then textured and rendered. Shape, folds and fall are simulated, not drawn. Collar and cuffs are real
-  sewn panels.
+  then textured and rendered. Shape, folds and fall are simulated, not drawn. The collar (and the cuffs,
+  when the garment has them) are real sewn panels.
 - It is not a factory file. Measures are proposals until a physical sample exists, and a print mapped from a
   concept image is approximate. Say so every time you deliver one.
 - The print comes from artwork the user already approved. Never invent a new graphic here, and ask before
@@ -36,7 +36,8 @@ new one, so the new one is at least that good.
 ## The five steps
 
 1. **Pattern, drape and pose** - `prenda.py <mesh_mm> <frames> <folder> [key=value]`. Eight panels as point
-   lists (front, back, two sleeves, collar rib front and back, two cuffs); seams listed pair by pair;
+   lists (front, back, two sleeves, collar rib front and back, two cuffs); with `CUFF=0 SE=<mouth contour>`
+   there are six: no cuffs, each sleeve one piece of length `SL` down to its own hem; seams listed pair by pair;
    `sew_check` must report no mismatch before simulating. The cloth first settles with the arms away from
    the body, then the arms come down in small steps with the cloth following. Before simulating it repairs
    the placement of the back panel (see the traps). Test at 22 mm mesh, finish at 14 mm with 150 frames
@@ -47,14 +48,17 @@ new one, so the new one is at least that good.
    crossed-triangle count must end at 0, otherwise change the mesh spacing by 1 mm), then run at 16 mm with
    `pdf=22`. A person's body measures go on the command line only, never into a file: the repository is public.
 2. **Check before texturing** - `revisar_sim.py <folder> [map.png]` must end in `BIEN`: no row of the front
-   or back where the cloth doubles back on itself, cuffs facing outwards. Then `prev.py <obj> <png>` draws
+   or back where the cloth doubles back on itself, cuffs facing outwards (without cuffs: the last 60 mm of
+   each sleeve facing outwards and its edge level). It also prints how far from the wrist each sleeve edge
+   ended, in mm along the forearm (+ = on the hand). Then `prev.py <obj> <png>` draws
    four flat-shaded views: hem level, sleeves reach the wrist, nothing caught between the legs or under the
    arms, seam gap under 1 mm in the log. A flat preview hides shallow folds: before a full photo set, render
    the back once with `estudio.py … --prueba --tomas espalda`.
 3. **Texture, in layers** - `estampado.py` builds the texture as a design, not as a pasted photo:
    a new clean fabric (washed black, worn at seams and edges) -> the ink separated from each photo ->
    smoke carried on past what the photos show (body sides, round to the back, round the sleeves) ->
-   construction (rib on the collar and cuff panels, exposed seams, twin-needle hem, woven label). It also
+   construction (rib on the collar and cuff panels, exposed seams, twin-needle hems - the bottom and, without
+   cuffs, each sleeve end - and the woven label). It also
    writes a "material map": height of ribs, seams and stitches, and where the waffle knit applies. The
    photo coordinates in `fotos_reliq.py` are measured by hand for each new pair of photos.
 4. **Mesh, viewer and GLB** - `hacer.sh` runs the texture, subdivides and welds the mesh, gives it
@@ -142,6 +146,17 @@ Simulation:
   67 % facing out) - with the old placement, with the measured one, and with a rib eight times stiffer.
   Meshed at 22 mm (`pdf=22`, two rows) they came out right three runs out of three. The sleeve is longer than
   the arm and pushes the cuff against the hand; a finely meshed cuff crumples before the sleeve does.
+- **Sleeve without a cuff (`CUFF=0`):** nothing holds it at the wrist, so it hangs from the armhole to
+  wherever its length takes it. It is placed from the top (cap about 40 mm inside where the shoulder seam
+  falls) and there is no cuff to calibrate. Measured edge position, mm past the wrist: `SL - 494` on the
+  factory mannequin, `SL - 539` on the slim try-on mannequin with 58 cm shoulders. The mannequin's hand is
+  open with the thumb spread (contour 147 mm at the wrist, 222 mm three centimetres on, plus `2*pi*piel`), so
+  a 260 mm sleeve mouth that lands on the base of the hand jams there and the sleeve end telescopes or sits
+  crooked: 510 mm on the factory mannequin (right sleeve 87 % facing out; `piel=5` did not help), 550 mm on
+  the slim one (one edge 15 mm lower than the other). What works is cutting the sleeve so that its edge ends
+  at the mannequin's wrist (495 and 540 mm). `revisar_sim.py` reports the edge position and flags an edge
+  that is more than 20 mm out of level (a free-hanging one is 4 to 6 mm). This is a limit of the mannequin,
+  not of the garment - a relaxed human hand passes - so say that when a longer sleeve cannot be shown.
 - Placement crossings depend on mesh spacing: on that body they cleared at 15 to 18 mm and not at 12, 13, 14
   or 20. Uncleared crossings end in a knot (`max_velocity` stuck at 1200, frames getting slower).
 - `body_pose` may be called between single `sim_step(frames=1)` calls and the cloth follows. Ease the
@@ -156,8 +171,10 @@ Texture and mesh:
   reading `P` directly mixes in garbage points.
 - A gathered seam leaves slits (its two sides do not match point for point). `malla.py` snaps each loose
   boundary point to the nearest boundary edge of another panel within 4 mm.
-- Without cuff panels, sleeve ends crumple against the mannequin's hands; `malla.py` then rebuilds the last
-  80 mm of each sleeve as a clean tube. With cuff panels it skips that by itself.
+- Without cuff panels each sleeve end gets its own 22 mm hem (`HEM_M` in `estampado.py`,
+  `DOBLADILLO_MANGA` in `malla.py`): the same raised band and double cloth as the bottom hem, and the sleeve
+  artwork fades out 30 mm before the edge. `malla.py` no longer rebuilds the sleeve end as a clean tube: a
+  crumpled sleeve end is fixed in the simulation (see the cuffless sleeve trap above), not painted over.
 - Where a photo hides part of a panel (sleeves crossing the body), do not mirror the print into the hole:
   duplicated letters, candles and chains are obvious. Continue only the smoke: mirror a blurred,
   colourless, brightness-limited copy of the ink across the hidden edge and fade it out with noise.
@@ -170,6 +187,14 @@ Texture and mesh:
   new photos, and after any change of length zoom on both hems before rendering a photo set.
 - The body print scales with the garment's width (the photo scale was measured at 60 cm chest), so another
   size keeps the proportions of the approved prototype.
+- A hem that is only painted (a shadow line and tone-on-tone stitches) vanishes in a general shot; the user
+  asked for that edge to stand out. What reads as a real hem, together: relief in the material map (the
+  28 mm band 0.85 mm proud, a short step where the fold ends, sunk stitch rows); wear on what stands proud
+  (an even, faint light line on the step and on the bottom fold, with patchy wear on top: patches alone
+  look dirty, the even line alone looks painted); a thin shadow line just above the step; and real
+  thickness from `malla.py` (double cloth over the hem depth, towards the inside, and a rounded fold of
+  three vertex rows instead of a flat rim). The material map stores height in 8 bits from -1.3 to +1.3 mm;
+  hem band plus label already reach 1.2.
 - In tight folds (next to a dropped armhole) the wrong side of the cloth really is visible from outside.
   If the inner face is shaded darker "because it is the inside", those folds turn into jagged black
   patches. In the web viewer bake light for the inner face on its own (`ao.png`: red = outer face,
@@ -211,10 +236,15 @@ General:
   from that.
 - Do not derive a garment size from body numbers the user dictates: they are rarely snug tape measures. Ask
   for four flat measures of a garment that already fits them the way they want (chest armpit to armpit,
-  length from the neck-shoulder point, shoulder seam to seam, sleeve from the shoulder seam to the cuff end).
+  length from the neck-shoulder point, shoulder seam to seam, sleeve from the shoulder seam to the sleeve's
+  end, cuff included if it has one).
 - The real pattern and the tech sheet are not made here: `marca/linea/herramientas/confeccion/` turns a
   garment `medidas.json` into a full-size pattern (plotter PDF, tiled letter PDF, DXF) and a five-page tech
-  sheet. Its `LEEME.md` has the commands and what each measure means.
+  sheet. Its `LEEME.md` has the commands and what each measure means. A `medidas.json` without `alto_puno`
+  is a cuffless garment: the sleeve pattern then carries its own hem (with a mirrored hem allowance) and
+  `a_3d.py` prints `CUFF=0 SE=<boca_manga>`. When cuffs are added or removed, the drawings, tables and
+  pattern follow by themselves but the sheet's texts (materials, details, sewing steps, stitches) must be
+  rewritten by hand.
 
 ## Delivering
 

@@ -1,15 +1,18 @@
 """Prepara la malla simulada para verla y exportarla: la afina (cada triángulo en 4), la alisa un poco,
 une las costuras (también las fruncidas, donde los puntos de un lado no coinciden con los del otro),
 corrige el pellizco del bajo de la espalda (la tela se mete entre los glúteos del maniquí al simular),
-suaviza normales entre piezas, le da grosor (cara interior + cantos en cuello, bajo y puños; el canalé es
-más grueso que el resto) y escribe malla.json (para el visor y para Blender) y, si se pide, un .glb.
-Si la prenda no trae puños como pieza aparte, rehace el final de las mangas como tubo limpio.
+suaviza normales entre piezas, le da grosor (cara interior + cantos en cuello y puños; el canalé es más grueso
+que el resto; el dobladillo es tela doble y su orilla un doblez redondo) y escribe malla.json (para el visor y
+para Blender) y, si se pide, un .glb.
+Si la prenda no trae puños como pieza aparte, la boca de cada manga lleva su propio dobladillo, igual que el bajo.
 
 Uso: python3 malla.py <prenda.obj> <salida.json> [grosor_mm=1.8] [textura.jpg salida.glb [normales.jpg]]
 """
-import sys, json, base64, struct, numpy as np
+import sys, os, json, base64, struct, numpy as np
 src,dst=sys.argv[1:3]
 T=float(sys.argv[3]) if len(sys.argv)>3 else 1.8
+DOBLADILLO=28.0      # alto del dobladillo del cuerpo, mm (el mismo valor que HEM en estampado.py)
+DOBLADILLO_MANGA=22.0   # alto del dobladillo de la manga cuando no lleva puño, mm (HEM_M en estampado.py)
 V=[];UV=[];F=[];G=[];names=[]
 for ln in open(src):
     p=ln.split()
@@ -56,36 +59,8 @@ for _ in range(SUB): V,UV,F,G=afinar(V,UV,F,G)
 nv=len(V); vg=np.zeros(nv,int); vg[F.reshape(-1)]=np.repeat(G,3)
 print('afinada: vertices',nv,'triangulos',len(F))
 
-# puños: al simular, el final de la manga choca con la mano del maniquí y se arruga o se dobla hacia adentro.
-# El último tramo de cada manga se rehace como un tubo limpio. Cada punto se coloca según su lugar en el patrón
-# (la textura): a qué altura de la manga está y en qué parte de la vuelta, así el estampado no se mueve.
-PUNO_MM,PUNO_MEZCLA,PUNO_CIERRE=80.0,25.0,0.10    # tramo rehecho, tramo de transición y cuánto se cierra el puño
 sm=lambda a,b,x: np.clip((x-a)/(b-a),0,1)**2*(3-2*np.clip((x-a)/(b-a),0,1))
-def rehacer_puno(gi,nm):
-    idx=np.where(vg==gi)[0]; uv=UV[idx]; q=V[idx]
-    Fs=F[G==gi]; e=np.concatenate([Fs[:,[0,1]],Fs[:,[1,2]]])
-    k=np.median(np.linalg.norm(V[e[:,0]]-V[e[:,1]],axis=1)/(np.linalg.norm(UV[e[:,0]]-UV[e[:,1]],axis=1)+1e-12))  # mm por unidad de textura
-    u0,u1,v0,v1=uv[:,0].min(),uv[:,0].max(),uv[:,1].min(),uv[:,1].max()
-    lo=uv[:,1]<v0+1e-4*(v1-v0); hi=uv[:,1]>v1-1e-4*(v1-v0)     # los puntos que están justo en cada extremo
-    if np.ptp(uv[lo,0])<np.ptp(uv[hi,0]): t=(uv[:,1]-v0)*k; hc=np.ptp(uv[lo,0])/2     # el puño es el extremo angosto
-    else: t=(v1-uv[:,1])*k; hc=np.ptp(uv[hi,0])/2
-    L=(v1-v0)*k; hw=hc+((u1-u0)/2-hc)*t/L                 # medio ancho del patrón a esa altura
-    th=np.pi*(uv[:,0]-(u0+u1)/2)/hw                       # parte de la vuelta, de -pi a pi (la costura queda en +-pi)
-    ban=(t>PUNO_MM)&(t<PUNO_MM+PUNO_MEZCLA); arr=(t>PUNO_MM+70)&(t<PUNO_MM+70+PUNO_MEZCLA)
-    cb,tb=q[ban].mean(0),t[ban].mean(); ax=cb-q[arr].mean(0); ax/=np.linalg.norm(ax)
-    e1=np.cross(ax,[0,0,1.0]); e1/=np.linalg.norm(e1); e2=np.cross(ax,e1)
-    r=(q[ban]-cb)-np.outer((q[ban]-cb)@ax,ax); psi=np.arctan2(r@e2,r@e1)
-    z=[np.exp(1j*(psi-sg*th[ban])).mean() for sg in (1,-1)]; sg=1 if abs(z[0])>=abs(z[1]) else -1
-    fi=np.angle(z[0] if sg==1 else z[1]); rad=np.linalg.norm(r,axis=1)
-    R=hw*k/np.pi*(1-PUNO_CIERRE*(1-sm(40,65,t)))           # radio natural de la tela a esa altura, algo más cerrado en el puño
-    nuevo=cb+np.outer(tb-t,ax)+R[:,None]*(np.outer(np.cos(sg*th+fi),e1)+np.outer(np.sin(sg*th+fi),e2))
-    w=1-sm(PUNO_MM,PUNO_MM+PUNO_MEZCLA,t)
-    V[idx]=q+(nuevo-q)*w[:,None]
-    print('  puño de %s rehecho: %d puntos, ajuste de la vuelta %.2f (1 = perfecto), radio de apoyo %.0f a %.0f mm, se movieron hasta %.0f mm'
-          %(nm,int((w>0).sum()),max(abs(z[0]),abs(z[1])),rad.min(),rad.max(),np.linalg.norm((nuevo-q)*w[:,None],axis=1).max()))
-CON_PUNOS=any('Puno' in nm for nm in names)
-for gi,nm in enumerate(names):
-    if 'Manga' in nm and not CON_PUNOS: rehacer_puno(gi,nm)
+CON_PUNOS=any('Puno' in nm for nm in names)      # sin puños, cada manga termina en su propio dobladillo (más abajo)
 
 # bordes de cada pieza y soldadura de costuras (vértices de piezas distintas que coinciden)
 def borde(Fs):
@@ -152,9 +127,9 @@ pos0=V
 # grosor adaptable: en un pliegue apretado dos capas quedan a menos de T una de otra y la cara interior de una
 # asomaría por encima de la otra (manchas negras). Desde cada punto se lanza un rayo hacia adentro; si topa con
 # otra parte de la tela antes de T, ahí el grosor se reduce a poco más de la mitad del hueco.
-def grosor_adaptable():
+def grosor_adaptable(T=T):
     own=np.unique(W); o=V[own]-N[own]*0.05; d=-N[own]; Lr=T*1.7
-    A,B,C=V[F[:,0]],V[F[:,1]],V[F[:,2]]; cen=(A+B+C)/3; cel=9.0
+    A,B,C=V[F[:,0]],V[F[:,1]],V[F[:,2]]; cen=(A+B+C)/3; cel=max(9.0,Lr*1.5)
     key=lambda q: (np.floor(q[:,0]/cel).astype(np.int64)+1000)*4000000+(np.floor(q[:,1]/cel).astype(np.int64)+1000)*2000+(np.floor(q[:,2]/cel).astype(np.int64)+1000)
     kt=key(cen); order=np.argsort(kt); ks=kt[order]; mid=o+d*(Lr/2); km=key(mid)
     g=np.full(len(own),np.inf)
@@ -189,16 +164,55 @@ T_RIB=T*1.55
 es_rib=np.array([('Cuello' in names[g] or 'Puno' in names[g]) for g in vg],float)
 k=np.zeros(nv); cnt=np.zeros(nv); np.add.at(k,W,es_rib); np.add.at(cnt,W,1); k=(k/np.maximum(cnt,1))[W]
 TV=np.minimum(TV,T)*(1+(T_RIB/T-1)*k)
+# dobladillo: el bajo del cuerpo va doblado hacia adentro y cosido, así que ahí la tela es doble (el doble de gruesa,
+# hacia adentro) y la orilla no es un canto recto sino un doblez redondo. Cada punto sabe a cuántos mm del bajo está por
+# su lugar en el patrón (uv.json, junto al .obj). El escalón que se ve por fuera lo pone el relieve de la textura.
+# Sin puños, la boca de cada manga termina igual: en su propio dobladillo.
+ly=np.full(nv,1e9); alto_d=np.full(nv,DOBLADILLO); uvj=os.path.join(os.path.dirname(os.path.abspath(src)),'uv.json')
+if os.path.exists(uvj):
+    isl={i['name']:i for i in json.load(open(uvj))['islands']}
+    for gi,nm in enumerate(names):
+        isla=isl.get(nm.replace('_',' ')); es_manga='Manga' in nm and not CON_PUNOS
+        if isla and (nm in ('Frente','Espalda') or es_manga):
+            m=vg==gi; ly[m]=(UV[m,1]-isla['offset'][1])/isla['scale']
+            if es_manga: alto_d[m]=DOBLADILLO_MANGA
+kh=1-sm(alto_d-7,alto_d,ly)
+if kh.max()>0:
+    TD=grosor_adaptable(T*1.9); TV=TV+(np.maximum(TD,TV)-TV)*kh
+    print('dobladillo: %d puntos con tela doble, grosor hasta %.1f mm'%(int((kh>0).sum()),TV[kh>0].max()))
 # cara interior y cantos
 Vi=V-N*TV[:,None]
-pos=np.vstack([V,Vi]); nor=np.vstack([N,-N]); uv=np.vstack([UV,UV]); ins=np.concatenate([np.zeros(nv),np.ones(nv)])
+pos=[V,Vi]; nor=[N,-N]; uv=[UV,UV]; ins=[np.zeros(nv),np.ones(nv)]
 tri=[F, F[:,[0,2,1]]+nv]
+en_bajo=lambda a,b: ly[a]<0.5 and ly[b]<0.5
 strip=[]
-for a,b in edges: strip+=[[a,a+nv,b],[b,a+nv,b+nv]]
+for a,b in edges:
+    if not en_bajo(a,b): strip+=[[a,a+nv,b],[b,a+nv,b+nv]]
+# doblez redondo del bajo: entre la orilla de afuera y la de adentro van tres filas de puntos sobre media circunferencia
+eh=[(a,b) for a,b in edges if en_bajo(a,b)]
+if eh:
+    hv=np.unique(np.array(eh)); tan=np.zeros((nv,3)); aden=np.zeros((nv,3)); cara={}
+    for t in F:
+        for i in range(3): cara[(t[i],t[(i+1)%3])]=t[(i+2)%3]
+    for a,b in eh:                                   # por punto soldado: hacia dónde corre la orilla y hacia dónde queda la tela
+        e=V[b]-V[a]; e/=np.linalg.norm(e)+1e-12; c=cara[(a,b)]; d=V[c]-(V[a]+V[b])/2
+        for w in (W[a],W[b]): tan[w]+=e; aden[w]+=d
+    abajo=np.cross(tan[W[hv]],N[hv]); abajo-=N[hv]*np.einsum('ij,ij->i',abajo,N[hv])[:,None]
+    abajo*=np.where(np.einsum('ij,ij->i',abajo,aden[W[hv]])>0,-1.0,1.0)[:,None]; abajo/=np.linalg.norm(abajo,axis=1,keepdims=True)+1e-12
+    r=TV[hv]/2; cen=V[hv]-N[hv]*r[:,None]; fila={}; n0=2*nv
+    for k,ang in enumerate((45,90,135)):
+        c_,s_=np.cos(np.radians(ang)),np.sin(np.radians(ang)); d=c_*N[hv]+s_*abajo
+        pos.append(cen+d*r[:,None]); nor.append(d); uv.append(UV[hv]); ins.append(np.ones(len(hv)))
+        fila[k]=dict(zip(hv.tolist(),range(n0+k*len(hv),n0+(k+1)*len(hv))))
+    for a,b in eh:
+        ra=[a]+[fila[k][a] for k in range(3)]+[a+nv]; rb=[b]+[fila[k][b] for k in range(3)]+[b+nv]
+        for k in range(4): strip+=[[ra[k],ra[k+1],rb[k]],[rb[k],ra[k+1],rb[k+1]]]
+    print('doblez del bajo: %d puntos de orilla, radio %.1f a %.1f mm'%(len(hv),r.min(),r.max()))
+pos=np.vstack(pos); nor=np.vstack(nor); uv=np.vstack(uv); ins=np.concatenate(ins)
 tri.append(np.array(strip,np.int64)); idx=np.vstack(tri)
 n_out=len(F)
 cen=(pos.max(0)+pos.min(0))/2
-meta=dict(n=len(pos),tris=len(idx),tris_ext=n_out,min=pos.min(0).tolist(),max=pos.max(0).tolist(),centro=cen.tolist(),piezas=names,grosor=T)
+meta=dict(n=len(pos),nv=nv,tris=len(idx),tris_ext=n_out,min=pos.min(0).tolist(),max=pos.max(0).tolist(),centro=cen.tolist(),piezas=names,grosor=T)
 b64=lambda a: base64.b64encode(a.tobytes()).decode()
 json.dump(dict(meta=meta,pos=b64(pos.astype('<f4')),nor=b64(np.round(nor*127).astype(np.int8)),
                uv=b64(np.round(np.clip(uv,0,1)*65535).astype('<u2')),ins=b64(ins.astype(np.uint8)),
