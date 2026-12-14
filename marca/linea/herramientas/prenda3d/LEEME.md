@@ -110,6 +110,10 @@ Simulación:
   la corrección de cruces del motor. `prenda.py` ahora corrige la colocación antes de simular (`descruzar`):
   busca los triángulos volteados respecto a la tela que los rodea y vuelve a tender lisa esa zona.
   Solo la espalda: los cruces del frente y de las mangas se deshacen solos al simular.
+  Medido en la térmica: 81 triángulos cruzados en una franja de 2 cm al centro (del bajo a 25 cm de alto) y
+  dos pares junto a las sisas. La corrección vuelve a tender una franja de 17.5 cm de ancho al centro (hasta
+  32 cm del bajo; la tela se mueve 27 mm como mucho) y un parche de unos 15 cm junto a cada sisa (hasta 50 mm).
+  Es el punto de partida lo que se corrige; la caída de esas zonas sigue siendo simulada.
 - Si un pliegue no se quita con nada, exporta el cuadro 0 (`diag=0`) y mira ahí primero.
 - **La simulación es sensible.** Dejando caer la tela con los brazos a 25° del cuerpo (`brazo0=16`), 8 de 10
   corridas se volvieron inestables (en el registro la velocidad máxima se queda pegada en 1200 y cada cuadro

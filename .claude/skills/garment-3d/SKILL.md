@@ -101,7 +101,11 @@ Simulation:
   zone flat again between its edges (each point keeps its height), and writes the positions into the
   panel's `place3d.pose` by saving the project, editing `garment.json` and opening it again - no command
   sets them. Only the back is repaired: the crossings of front and sleeves open by themselves during the
-  drape (checked), and repairing them too has not been tried with the current defaults.
+  drape (checked), and repairing them too has not been tried with the current defaults. Measured on the
+  thermal: 81 flipped triangles in a 20 mm strip up the centre back (hem to 250 mm) plus a pair at each
+  back armhole; the repair re-lays a 175 mm wide strip up to 320 mm above the hem (cloth moves 27 mm at
+  most) and a patch of about 150 mm beside each armhole (up to 50 mm). Say so when describing the result:
+  the starting position of those zones is corrected, their drape is still simulated.
 - When a fold will not go away, export frame 0 (`diag=0`) and look there before touching solver settings.
 - **The drape is chaotic.** With the arms 25 degrees from the body while the cloth settled (`brazo0=16`),
   eight runs out of ten went unstable: `max_velocity` in the log sticks at 1200 from about frame 100 and

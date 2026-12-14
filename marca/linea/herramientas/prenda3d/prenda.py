@@ -186,8 +186,9 @@ def descruzar(paneles,radio=80.0,radio_borde=60.0):
         c.file_open(path=tmp)
     os.remove(tmp)
     print('colocación: triángulos cruzados antes y después de tender',json.dumps(hechos))
-# Solo la espalda: su cruce (centro, de la cadera al bajo) cuelga libre y no se deshace solo. Los del frente y las
-# mangas sí se deshacen al simular (comprobado); tenderlos también no se ha probado con los valores actuales.
+# Solo la espalda: su cruce grande (una franja de 2 cm al centro, del bajo a 25 cm de alto) cuelga libre y no se
+# deshace solo. De paso se tienden sus dos cruces chicos junto a las sisas (2 triángulos cada uno). Los del frente
+# y las mangas sí se deshacen al simular (comprobado); tenderlos también no se ha probado con los valores actuales.
 DESC=OPT.get('descruzar',str(B))                      # piezas a tender: 2 = espalda; 0 = ninguna; 1,2,3,4 = frente, espalda y mangas
 if DESC!='0': descruzar([int(x) for x in DESC.split(',')])
 
