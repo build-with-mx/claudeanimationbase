@@ -7,6 +7,8 @@ Sale: ficha-tecnica.pdf, con
       3. materiales, piezas a cortar y acomodo sobre la tela
       4. largo de cada costura y orden de costura
       5. puntadas, acabados, estampado, cuidado y plan de la muestra
+      6 y 7. (si el medidas.json trae 'bordado') rótulos bordados: dónde van, medida, técnica y fotos del modelo 3D;
+         indicaciones para el taller de bordado y la prueba antes de bordar la prenda
 Los dibujos salen del mismo trazo que el patrón (patron.trazar), así que tienen sus proporciones exactas.
 Los textos (materiales, pasos, estampado…) van en el medidas.json de cada prenda.
 Necesita node con playwright (Chromium) para pasar la página a PDF.
@@ -62,7 +64,7 @@ class Plano:
     sisa (así se tiende sin arrugas para medirla). Lleva las cotas con las letras de la tabla de medidas."""
 
     def __init__(self, m, piezas, datos, col):
-        self.m, self.col = m, col
+        self.m, self.col = m, col; self.rotulos = []
         pz = {p.nombre: p for p in piezas['completas']}
         self.fr, self.es = pz['FRENTE'], pz['ESPALDA']
         T = self.T = datos['puntos']['punta_hombro']; U = self.U = datos['puntos']['axila']
@@ -110,6 +112,10 @@ class Plano:
                  pespunte=[v(k[0], a, -pes), v(k[3], a, -pes)])
         return {n: ([f(x) for x in q] if n in ('canales', 'frunces') else f(q)) for n, q in g.items()}
 
+    @property
+    def rot_frente(self):                                          # ¿lleva rótulo en el frente? (se mueven unas cotas)
+        return any(r['vista'] == 'frente' for r in self.rotulos)
+
     def svg(self, vista, escala=10.0, recorte=None):
         """vista: 'frente' o 'espalda'. escala: 10 = 1:10. recorte = (x0, y0, x1, y1) en mm de la prenda saca solo
         esa zona, como detalle: ahí los pespuntes van a su distancia real y se dibuja la orilla del margen a la vista.
@@ -146,6 +152,8 @@ class Plano:
             for q in g['frunces']: add('<path d="%s" %s/>' % (P(q), L3))
             add('<path d="%s" %s/>' % (P(g['pespunte']), PES))
         add('<path d="%s" fill="%s" %s/>' % (P(pz.costura, True), col['cuerpo'], L1))                 # cuerpo
+        for r in self.rotulos:                                     # rótulos bordados, a su tamaño y en su lugar
+            if r['vista'] == vista: add(rotulo_path(r, m, col['bordado']))
         if frente:                                                 # por la abertura se ve la espalda por dentro
             add('<path d="%s" fill="%s" stroke="none"/>' % (P(esc_f + list(reversed(esc_e)), True), col['interior']))
             add('<path d="%s" fill="%s" %s/>' % (P(esc_e + list(reversed(libre(m['cuello_caida_espalda']))), True), col['cuello_dentro'], L2))
@@ -220,7 +228,7 @@ class Plano:
         x1 = max(p[0] for p in k) + 31 + r + 4
         if vista == 'frente':
             ya = U[1] - 25
-            cota((-HC, ya), (HC, ya), lt['pecho'], 0.70)
+            cota((-HC, ya), (HC, ya), lt['pecho'], 0.88 if self.rot_frente else 0.70)
             cota((-NX, 0), (-NX, -L), lt['largo'], 0.60)
             for s in (1, -1):
                 guia((s * T[0], T[1]), (s * T[0], 104)); guia((s * NX, 0), (s * NX, 47)); guia((s * HC, -L), (s * HC, -L - 44))
@@ -239,15 +247,62 @@ class Plano:
                 cota(v(TL, aL, s0), v(v(TL, aL, s0), cL, ancho), lt['boca'])  # boca de la manga
                 guia(kL[1], v(kL[1], aL, 39)); guia(kL[2], v(kL[2], aL, 39)); cota(v(kL[1], aL, 31), v(kL[2], aL, 31), lt['puno'])
                 cota(v(kL[0], eL, 14), v(kL[1], eL, 14), lt['alto_puno'], fuera=(eL[0] * 42, eL[1] * 42))
-            guia((-NX, 0), (NX, 0)); cota((0, 0), (0, -m['cuello_caida_frente']), lt['caida_frente'], 1.0, fuera=(0, -62))
+            guia((-NX, 0), (NX, 0)); cota((0, 0), (0, -m['cuello_caida_frente']), lt['caida_frente'], 1.0, fuera=(0, -30 if self.rot_frente else -62))
             esc = self.fr.tramo('cuello')['pts']
             p, d = punto_en(esc, largo(esc) * 0.27)
             punta(v(p, (d[1], -d[0]), RIB / 2), (112, -40), lt['canale'])
             cota((-HC, -L - 36), (HC, -L - 36), lt['bajo'])
             punta((HC * 0.48, -L + m['dobladillo'] / 2), (20, 72), lt['dobladillo'])
             return o, (x1, 96 + r + 5, -L - 36 - r - 5)
-        guia((-NX, 0), (NX, 0)); cota((0, 0), (0, -m['cuello_caida_espalda']), lt['caida_espalda'], fuera=(62, -78))
+        guia((-NX, 0), (NX, 0)); cota((0, 0), (0, -m['cuello_caida_espalda']), lt['caida_espalda'],
+             fuera=(75, -30) if any(r['vista'] == 'espalda' for r in self.rotulos) else (62, -78))   # sin cruzar el rótulo
         return o, (x1, 34, -L - 14)
+
+
+def leer_rotulo(r, carpeta):
+    """Lee el arte de un rótulo (SVG en mm que deja rotulo.py, con margen alrededor) y su medida real."""
+    import re
+    t = open(os.path.join(carpeta, r['arte']), encoding='utf-8').read()
+    W, H = (float(x) for x in re.search(r'width="([\d.]+)mm" height="([\d.]+)mm"', t).groups())
+    r = dict(r, d=re.search(r' d="([^"]+)"', t).group(1), margen=r.get('margen_arte_mm', 5.0))
+    r['ancho'], r['alto'] = W - 2 * r['margen'], H - 2 * r['margen']
+    return r
+
+
+def rotulo_path(r, m, color):
+    """El rótulo en el dibujo de la prenda: centrado y con su orilla de arriba a la distancia pedida de la costura del
+    cuello (medida al centro)."""
+    caida = m['cuello_caida_frente'] if r['vista'] == 'frente' else m['cuello_caida_espalda']
+    return '<path d="%s" fill="%s" fill-rule="evenodd" transform="translate(%.2f %.2f)"/>' % (
+        r['d'], color, -r['margen'] - r['ancho'] / 2, caida + r['bajo_cuello_mm'] - r['margen'])
+
+
+def cotas_rotulo(r, m, esc):
+    """Cotas de un rótulo en un dibujo de cerca (unidades: mm de prenda; esc = 5 para 1:5): ancho, alto, distancia a
+    la costura del cuello y la línea de centro. Van con el valor escrito, no con letra."""
+    gr = lambda mm_papel: mm_papel * esc
+    caida = m['cuello_caida_frente'] if r['vista'] == 'frente' else m['cuello_caida_espalda']
+    y0 = caida + r['bajo_cuello_mm']; y1 = y0 + r['alto']; x1 = r['ancho'] / 2        # en el SVG la y crece hacia abajo
+    LC = 'stroke="%s" stroke-width="%.2f" fill="none" stroke-linecap="round"' % (COTA, gr(0.16))
+    o = []
+    def tx(x, y, s, ancla='middle'):
+        o.append('<text x="%.1f" y="%.1f" font-size="%.1f" font-weight="700" text-anchor="%s" fill="%s" font-family="Inter, sans-serif" '
+                 'paint-order="stroke" stroke="#fff" stroke-width="%.1f">%s</text>' % (x, y, gr(2.5), ancla, COTA, gr(0.9), s))
+    def linea(a, b):
+        o.append('<path d="M%.1f %.1f L%.1f %.1f" %s/>' % (a[0], a[1], b[0], b[1], LC))
+        dx, dy = b[0] - a[0], b[1] - a[1]; n = math.hypot(dx, dy) or 1; ux, uy = dx / n, dy / n; g = gr(0.9)
+        for q in (a, b): o.append('<path d="M%.1f %.1f L%.1f %.1f" %s/>' % (q[0] - uy * g, q[1] + ux * g, q[0] + uy * g, q[1] - ux * g, LC))
+    def guia(a, b):
+        o.append('<path d="M%.1f %.1f L%.1f %.1f" stroke="%s" stroke-width="%.2f" stroke-dasharray="%.1f %.1f" fill="none"/>' % (a[0], a[1], b[0], b[1], COTA, gr(0.1), gr(0.6), gr(0.5)))
+    sep = gr(4.5)
+    guia((-x1, y1), (-x1, y1 + sep + gr(1))); guia((x1, y1), (x1, y1 + sep + gr(1)))
+    linea((-x1, y1 + sep), (x1, y1 + sep)); tx(0, y1 + sep + gr(3.4), cm(r['ancho']) + ' cm')
+    guia((x1, y0), (x1 + sep + gr(1), y0)); guia((x1, y1), (x1 + sep + gr(1), y1))
+    linea((x1 + sep, y0), (x1 + sep, y1)); tx(x1 + sep + gr(1.4), (y0 + y1) / 2 + gr(0.9), cm(r['alto']) + ' cm', 'start')
+    guia((-x1 - gr(8), caida), (-gr(1.5), caida))                                       # nivel de la costura, al centro
+    linea((-x1 - gr(6), caida), (-x1 - gr(6), y0)); tx(-x1 - gr(7.4), (caida + y0) / 2 + gr(0.9), cm(r['bajo_cuello_mm']) + ' cm', 'end')
+    guia((0, caida - gr(3)), (0, y1 + sep - gr(1.5)))                                  # línea de centro
+    return ''.join(o)
 
 
 def acomodo_tela(piezas, ancho_tela, sep=10.0):
@@ -305,8 +360,10 @@ if __name__ == '__main__':
     piezas, datos = patron.trazar(m); c = datos['costuras']; aqui = os.path.dirname(os.path.abspath(__file__))
     cc = cfg.get('colores', {}); negro, lila = cc.get('cuerpo', '#29282c'), cc.get('cuello', '#7c6f8a')
     col = dict(cuerpo=aclarar(negro, 0.90), puno=aclarar(negro, 0.80), interior=aclarar(negro, 0.74),
-               cuello=aclarar(lila, 0.50), cuello_dentro=aclarar(lila, 0.30), hilo=cc.get('hilo', lila))
+               cuello=aclarar(lila, 0.50), cuello_dentro=aclarar(lila, 0.30), hilo=cc.get('hilo', lila), bordado=cc.get('bordado', '#822e44'))
     pl = Plano(m, piezas, datos, col)
+    carpeta = os.path.dirname(os.path.abspath(sys.argv[1])); bd = cfg.get('bordado')
+    if bd: pl.rotulos = [leer_rotulo(r, carpeta) for r in bd['rotulos']]
     tol = cfg.get('tolerancias_mm', {}); tg, tc = tol.get('grandes', 10), tol.get('chicas', 5)
     lt = pl.letra; sin_puno = pl.sin_puno
     filas = [('pecho', 'Ancho de pecho', 'De costado a costado, 2.5 cm abajo de la axila', m['pecho'], tg),
@@ -408,6 +465,46 @@ if __name__ == '__main__':
         + h2('Cuidado de la prenda', 'propuesta: se confirma con la tela y el estampado definitivos') + '<ul>%s</ul>' % lista('cuidado')
         + h2('Plan de la muestra') + '<ol class="pasos">%s</ol>' % lista('muestra'),
     ]
+    if bd:                                                         # 6 · el rótulo bordado
+        ESCALAS = (1.0, 2.0, 2.5, 5.0, 10.0, 20.0)
+        orden = sorted(pl.rotulos, key=lambda r: r['vista'] != 'frente')    # primero los del frente
+
+        def papel(r, e):                                           # ancho y alto de la figura en mm de papel
+            caida = m['cuello_caida_frente'] if r['vista'] == 'frente' else m['cuello_caida_espalda']
+            return r['ancho'] / e + 38, (caida + r['bajo_cuello_mm'] + r['alto']) / e + 14
+        esc = [next((e for e in ESCALAS if papel(r, e)[0] <= 100 and papel(r, e)[1] <= 80), ESCALAS[-1]) for r in orden]
+        while sum(papel(r, e)[0] for r, e in zip(orden, esc)) + 6 * (len(orden) - 1) > 175:   # que quepan en un renglón
+            i = min((i for i in range(len(esc)) if esc[i] < ESCALAS[-1]), key=lambda i: esc[i], default=None)
+            if i is None: break
+            esc[i] = ESCALAS[ESCALAS.index(esc[i]) + 1]
+        escala = {id(r): e for r, e in zip(orden, esc)}
+
+        def figura(r):                                             # el rótulo sobre el plano, con aire para sus cotas
+            e = escala[id(r)]; caida = m['cuello_caida_frente'] if r['vista'] == 'frente' else m['cuello_caida_espalda']
+            y_fin = caida + r['bajo_cuello_mm'] + r['alto']; x = r['ancho'] / 2 + 19 * e
+            sv = pl.svg(r['vista'], e, (-x, -(y_fin + 10 * e), x, 4 * e))
+            sv = sv.replace('</svg>', cotas_rotulo(r, m, e) + '</svg>')
+            pie = 'Centrado; la orilla de arriba se mide desde la costura del cuello, al centro %s.' % (
+                'del frente' if r['vista'] == 'frente' else 'de la espalda')
+            return '<figure>%s<figcaption><b>%s.</b> %s</figcaption></figure>' % (sv, E(r['lugar']), E(pie))
+        escalas = list(dict.fromkeys('1:%g' % e for e in esc))
+        fotos = ''.join('<figure><img src="file://%s"><figcaption>%s</figcaption></figure>' % (os.path.abspath(os.path.join(carpeta, f)), E(t))
+                        for f, t in bd.get('fotos', []) if os.path.exists(os.path.join(carpeta, f)))
+        for f, _ in bd.get('fotos', []):
+            if not os.path.exists(os.path.join(carpeta, f)): print('AVISO: no está la foto %s; la hoja 6 sale sin ella' % f)
+        filas_r = ''.join('<tr><td class="b">%s</td><td class="n">%s × %s cm</td><td>%s</td><td>%s</td><td class="g">%s</td></tr>' % (
+            E(r['lugar']), cm(r['ancho']), cm(r['alto']), fmt(r['posicion']), fmt(r['tecnica']), E(r['arte'])) for r in pl.rotulos)
+        hojas.append(
+            '<p class="aviso">%s</p>' % fmt(bd['aspecto'])
+            + h2('Dónde va', 'medidas de la prenda terminada; escala %s' % ' y '.join(escalas))
+            + '<div class="rot">%s</div>' % ''.join('<div>%s</div>' % figura(r) for r in orden)
+            + '<table class="rotulos"><thead><tr><th>Rótulo</th><th class="n">Medida</th><th>Posición</th><th>Técnica</th><th>Arte para ponchar</th></tr></thead><tbody>%s</tbody></table>' % filas_r
+            + (('<div class="fotos">%s</div>' % fotos) if fotos else ''))
+        hojas.append(                                              # 7 · cómo se hace
+            h2('Indicaciones para el taller de bordado') + '<ul>%s</ul>' % ''.join('<li>%s</li>' % fmt(x) for x in bd['taller'])
+            + h2('Antes de pedir la cotización', 'preguntar al taller') + '<ul>%s</ul>' % ''.join('<li>%s</li>' % fmt(x) for x in bd.get('preguntas', []))
+            + h2('Prueba antes de bordar la prenda') + '<p>%s</p><ol class="pasos">%s</ol>' % (fmt(bd['prueba']), ''.join('<li>%s</li>' % fmt(x) for x in bd['variantes']))
+            + '<p class="nota">%s</p>' % fmt(bd['nota']))
     t = open(os.path.join(aqui, 'ficha.tpl.html'), encoding='utf-8').read()
     fuente = os.path.join(aqui, '..', 'prenda3d', 'fuentes', 'UnifrakturCook-Bold.ttf')
     t = t.replace('/*FUENTE*/', 'file://' + os.path.abspath(fuente)).replace('/*TITULO*/', 'Ficha técnica · %s · %s' % (cab['marca'], cab['prenda']))

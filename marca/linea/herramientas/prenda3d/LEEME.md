@@ -72,7 +72,19 @@ Para ver cómo le queda una talla a una persona distinta del maniquí de fábric
 - `estudio.py`: **las fotos de estudio, con Blender.** Arma la escena (fondo sin fin, siete luces de caja
   suave, cámara de 85 mm), le pone a la tela relieve de waffle y pelusa, corta la cabeza del maniquí como
   en los de tienda, cose una etiqueta tejida por dentro de la nuca y saca 13 tomas: cinco generales con
-  maniquí, dos "fantasma" (sin maniquí, como las de tienda en línea) y seis detalles. También el giro.
+  maniquí, dos "fantasma" (sin maniquí, como las de tienda en línea) y seis detalles; con rótulo, dos
+  detalles más (`detalle-rotulo` y, si es bordado, `detalle-bordado`). También el giro. Si el rótulo es
+  bordado, le pone encima su relieve como malla aparte (`relieve_bordado`) con material de hilo (`mat_hilo`).
+- `rotulo.py`: calca un rótulo (texto o logo) de la imagen de concepto y lo deja limpio: silueta a buena
+  resolución y el vector (`.svg`, con 5 mm de margen) a tamaño real para quien lo vaya a estampar o bordar.
+  Quita o cierra sin avisar los trazos y rendijas de menos de 1 mm (`linea_min`), y en tamaño chico engorda
+  el rótulo; solo imprime la medida y la línea mínima. El centrado en el eje del dibujo lo hace `estampado.py`
+  con el centro que da `fotos_reliq.py`.
+- `bordado.py`: convierte la silueta del rótulo en bordado. Dos estilos: `realce` (el de ahora: lomo como
+  cojín de hasta 2.2 mm, hilo a lo largo de cada trazo, orilla dentada; con `cruza` es satén angosto, para
+  letras chicas) y `plano` (relleno tatami y satén, casi sin relieve). Guarda color, fibras, relieve (16 bits)
+  y dirección del hilo como imágenes, y estima el rango de puntadas. Se usa desde `estampado.py`; también
+  solo: `python3 bordado.py <foto> <caja> <ancho_mm> <salida>`.
 - `largos.py`: sobre una foto de cuerpo entero marca hasta dónde llegaría la prenda con otros largos
   (rayas punteadas), para decidir el largo sin volver a simular. Es una guía, no una simulación.
 - `visor.tpl.html` + `visor.py`: el visor 3D para girar la prenda (hecho aquí, sin bibliotecas externas).
@@ -236,6 +248,19 @@ Textura y malla:
   en `estampado.py`, `DOBLADILLO_MANGA` en `malla.py`): la misma banda con relieve y la misma tela doble que
   el bajo, y el dibujo de la manga se desvanece 3 cm antes de la orilla. Ya no se rehace el final de la manga
   como tubo: si la orilla sale arrugada, el arreglo va en la simulación (ver "Manga sin puño").
+
+Rótulos y bordado:
+
+- **Centrar con el eje del dibujo, no con el del cuello.** En la imagen de concepto el cuello puede estar
+  corrido; el rótulo se mide contra el eje del dibujo (en Reliq, el relicario y el vitral).
+- Un rótulo bordado no se ve como bordado si solo se pinta: hace falta volumen y que el hilo siga el trazo.
+  El volumen va como **malla aparte** encima de la tela (no como relieve de la textura, que se aplana de
+  lado), con la zona fuera de las letras hundida bajo la tela.
+- El brillo del hilo: en Blender el brillo anisótropo se estira **a lo largo de la tangente**; para que el
+  hilo brille cruzado, como el de verdad, la tangente va perpendicular al hilo.
+- Letras chicas (nuca, trazos de 1 a 3 mm): satén cruzado y casi plano. La espuma de relieve pide columnas
+  de 3 mm o más.
+- Las cifras de puntadas son estimados por área; las da el taller al ponchar.
 
 Fotos de estudio (Blender):
 

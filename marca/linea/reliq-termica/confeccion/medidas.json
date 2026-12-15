@@ -2,8 +2,8 @@
   "marca": "Reliq",
   "prenda": "Térmica manga larga «Reliquias»",
   "talla": "A medida 01 · provisional",
-  "version": "1",
-  "fecha": "14 dic 2026",
+  "version": "3",
+  "fecha": "15 dic 2026",
   "estado": "Sin muestra física todavía: las medidas se validan cosiendo una muestra",
   "nota_talla": "Talla a medida, una sola pieza: todavía no hay escalado a otras tallas.",
   "medidas_mm": {
@@ -12,77 +12,189 @@
     "hombros": 580,
     "inclinacion_hombro": 14,
     "sisa": 280,
-    "manga": 575,
-    "alto_puno": 50,
-    "boca_manga": 290,
-    "puno": 210,
+    "manga": 540,
+    "boca_manga": 260,
     "cuello_ancho": 205,
     "cuello_caida_frente": 95,
     "cuello_caida_espalda": 25,
     "canale_cuello": 24,
     "margen": 10,
-    "dobladillo": 25,
+    "dobladillo": 28,
+    "dobladillo_manga": 22,
     "cuello_proporcion": 0.82
   },
   "tolerancias_mm": {"grandes": 10, "chicas": 5},
   "ancho_tela_mm": 1500,
-  "colores": {"cuerpo": "#29282c", "cuello": "#7c6f8a", "hilo": "#7c6f8a"},
-  "muestras_de_color": [["cuerpo y puños: negro lavado (carbón)", "#29282c"], ["cuello e hilo a la vista: lila ceniza", "#7c6f8a"]],
+  "colores": {"cuerpo": "#29282c", "cuello": "#7c6f8a", "hilo": "#7c6f8a", "bordado": "#822e44"},
+  "muestras_de_color": [
+    ["cuerpo y mangas: negro lavado (carbón)", "#29282c"],
+    ["cuello e hilo a la vista: lila ceniza", "#7c6f8a"],
+    ["bordado «Reliq»: hilo vino", "#822e44"]
+  ],
   "materiales": [
-    ["Tela principal", "Tejido de punto térmico tipo waffle (panal), de algodón o algodón con poliéster, de 220 a 260 g/m². Color negro lavado (carbón).", "{tela}"],
+    [
+      "Tela principal",
+      "Tejido de punto térmico tipo waffle (panal), de algodón o algodón con poliéster, de 220 a 260 g/m². Color negro lavado (carbón).",
+      "{tela}"
+    ],
     ["Canalé del cuello", "Canalé 1×1 (rib o cardigán) con elastano, color lila ceniza.", "{canale_cuello}"],
-    ["Canalé de los puños", "Canalé 1×1 con elastano, al tono del cuerpo.", "{canale_punos}"],
-    ["Hilo", "Poliéster. Negro para las costuras de adentro y el dobladillo; lila ceniza para los pespuntes de cuello, hombros, sisas y puños.", "1 cono o carrete de cada color"],
-    ["Cinta de hombro", "Cinta de algodón o bies de 6 a 10 mm, para que el hombro no se estire.", "2 tramos de {hombro} cm"],
-    ["Etiquetas", "Tejidas, de marca: una de 4.6 × 1.7 cm para la nuca y otra de 3.6 × 1.3 cm para el frente. Si todavía no existen, la muestra va sin ellas.", "2 (cuando existan)"]
+    [
+      "Hilo",
+      "Poliéster. Negro para las costuras de adentro y los dobladillos; lila ceniza para los pespuntes de cuello, hombros y sisas.",
+      "1 cono o carrete de cada color"
+    ],
+    [
+      "Cinta de hombro",
+      "Cinta de algodón o bies de 6 a 10 mm, para que el hombro no se estire.",
+      "2 tramos de {hombro} cm"
+    ],
+    [
+      "Etiquetas",
+      "Tejidas, de marca: una de 4.6 × 1.7 cm para la nuca y otra de 3.6 × 1.3 cm para el frente. Si todavía no existen, la muestra va sin ellas.",
+      "2 (cuando existan)"
+    ],
+    [
+      "Bordado",
+      "Lo pone el taller de bordado: hilo de poliéster n.º 40 vino (n.º 60 en la nuca), espuma para bordado 3D blanda de 3 mm, entretela recortable, película hidrosoluble y entretela de protección. Ver las hojas 6 y 7.",
+      "Para los 2 rótulos"
+    ]
   ],
   "detalles": [
-    ["Cuello", "Tira de canalé lila doblada a la mitad; ya cosida mide 2.4 cm de alto. Su unión queda al centro de la espalda. El margen se carga hacia el cuerpo y se sujeta con un pespunte lila a 4 mm de la costura."],
-    ["Hombros y sisas", "Costura por fuera: el margen queda a la vista por el derecho de la prenda, con la orilla cruda, recortado a 6 mm y sujeto con pespunte lila a 3 mm de la costura. En el hombro el margen va abierto, con un pespunte a cada lado; en la sisa va cargado hacia el cuerpo."],
-    ["Mangas y costados", "Manga de copa plana (su orilla de arriba es recta), cosida en plano. Después el costado y el bajo del brazo se cierran de una sola pasada, con costura normal, por dentro."],
-    ["Puños", "Canalé al tono, doblado a la mitad; ya cosido mide 5 cm de alto. La manga llega más ancha que el puño y se recoge al coser. Pespunte lila sobre la manga, a 4 mm de la costura."],
-    ["Bajo", "Dobladillo de {dobladillo} cm con doble pespunte al tono (negro)."],
-    ["Etiquetas", "Nuca: por dentro de la espalda, centrada, 7 mm abajo de la costura del cuello. Frente: por fuera, sobre el dobladillo, a 5 cm del costado derecho de quien viste la prenda, cosida por sus dos extremos."]
+    [
+      "Cuello",
+      "Tira de canalé lila doblada a la mitad; ya cosida mide 2.4 cm de alto. Su unión queda al centro de la espalda. El margen se carga hacia el cuerpo y se sujeta con un pespunte lila a 4 mm de la costura."
+    ],
+    [
+      "Hombros y sisas",
+      "Costura por fuera: margen a la vista por el derecho, orilla cruda recortada a 6 mm y pespunte lila a 3 mm. En el hombro va abierto, con un pespunte a cada lado; en la sisa, cargado hacia el cuerpo."
+    ],
+    [
+      "Mangas y costados",
+      "Manga de copa plana (su orilla de arriba es recta), cosida en plano. Después el costado y el bajo del brazo se cierran de una sola pasada, con costura normal, por dentro."
+    ],
+    [
+      "Orilla de la manga",
+      "Sin puño: la manga es de una sola pieza y termina en un dobladillo de {dobladillo_manga} cm con doble pespunte al tono (negro), como el bajo. La boca mide {boca} cm de contorno: la mano pasa sin estirar la tela."
+    ],
+    [
+      "Bajo",
+      "Dobladillo de {dobladillo} cm con doble pespunte al tono (negro). Es ancho a propósito: la orilla debe notarse."
+    ],
+    [
+      "Etiquetas",
+      "Nuca: por dentro de la espalda, centrada, 7 mm abajo de la costura del cuello, cosida solo por su orilla de arriba: por fuera va el bordado chico y ningún pespunte debe cruzarlo. Frente: por fuera, sobre el dobladillo, a 5 cm del costado derecho de quien viste la prenda, cosida por sus dos extremos."
+    ]
   ],
   "pasos": [
-    ["Antes de cortar", "Lavar y secar la tela como se lavará la prenda: el punto de algodón encoge de 3 a 5 %. Planchar con vapor sin estirar. Tender la tela sin tensión, con la flecha de hilo de cada pieza a lo largo de la tela."],
-    ["Hombros", "Unir frente y espalda por los hombros, revés con revés, para que el margen quede por fuera. Coser a {margen} cm con puntada recta, poniendo la cinta de refuerzo por dentro. Recortar el margen a 6 mm, abrirlo y sujetar cada lado con un pespunte lila a 3 mm de la costura."],
-    ["Cuello", "Cerrar la tira de canalé en anillo y doblarla a la mitad a lo largo, con el derecho hacia afuera. Repartirla en el escote casando sus cuatro marcas: la unión con el centro de la espalda, los dos piquetes de hombro con las costuras de hombro y el piquete del centro con el centro del frente. Coser con overlock estirando solo la tira, nunca el escote. Probar que pasa la cabeza. Cargar el margen hacia el cuerpo y pespuntear con hilo lila a 4 mm."],
-    ["Mangas", "Coser cada manga abierta, en plano, a su sisa, también revés con revés: el piquete del centro de la copa va con la costura del hombro, y los otros dos con los piquetes de media sisa. Recortar el margen a 6 mm, cargarlo hacia el cuerpo y sujetarlo con pespunte lila a 3 mm de la costura."],
-    ["Costados", "Cerrar de una sola pasada el costado y el bajo del brazo, derecho con derecho (costura normal, por dentro) y con overlock, casando la cruz de la axila."],
-    ["Puños", "Cerrar cada puño en anillo y doblarlo a la mitad. Coserlo a la boca de la manga estirando el puño hasta que midan lo mismo, con su costura alineada a la del bajo del brazo. Pespunte lila sobre la manga, a 4 mm."],
-    ["Dobladillo", "Doblar {dobladillo} cm hacia adentro y coser con recubridora de dos agujas (o aguja doble), con hilo negro."],
-    ["Etiquetas y revisión", "Coser las etiquetas si ya existen. Planchar con vapor sin estirar el canalé y medir la prenda contra la tabla de la hoja 1."]
+    [
+      "Antes de cortar",
+      "Lavar y secar la tela como se lavará la prenda: el punto de algodón encoge de 3 a 5 %. Planchar con vapor sin estirar. Tender la tela sin tensión, con la flecha de hilo de cada pieza a lo largo de la tela."
+    ],
+    [
+      "Hombros",
+      "Unir frente y espalda por los hombros, revés con revés, para que el margen quede por fuera. Coser a {margen} cm con puntada recta, poniendo la cinta de refuerzo por dentro. Recortar el margen a 6 mm, abrirlo y sujetar cada lado con un pespunte lila a 3 mm de la costura."
+    ],
+    [
+      "Cuello",
+      "Cerrar la tira de canalé en anillo y doblarla a la mitad a lo largo, con el derecho hacia afuera. Repartirla en el escote casando sus cuatro marcas: la unión con el centro de la espalda, los dos piquetes de hombro con las costuras de hombro y el piquete del centro con el centro del frente. Coser con overlock estirando solo la tira, nunca el escote. Probar que pasa la cabeza. Cargar el margen hacia el cuerpo y pespuntear con hilo lila a 4 mm."
+    ],
+    [
+      "Mangas",
+      "Coser cada manga abierta, en plano, a su sisa, también revés con revés: el piquete del centro de la copa va con la costura del hombro, y los otros dos con los piquetes de media sisa. Recortar el margen a 6 mm, cargarlo hacia el cuerpo y sujetarlo con pespunte lila a 3 mm de la costura."
+    ],
+    [
+      "Costados",
+      "Cerrar de una sola pasada el costado y el bajo del brazo, derecho con derecho (costura normal, por dentro) y con overlock, casando la cruz de la axila."
+    ],
+    [
+      "Dobladillos",
+      "Con los costados ya cerrados, doblar hacia adentro {dobladillo_manga} cm en la boca de cada manga y {dobladillo} cm en el bajo, y coser con recubridora de dos agujas (o aguja doble), con hilo negro. En el patrón la orilla de la manga se abre un poco después de la línea de doblez: es para que el dobladillo, ya doblado, asiente sin jalar."
+    ],
+    [
+      "Etiquetas y revisión",
+      "Coser las etiquetas si ya existen; si la prenda va bordada, después de bordarla. Planchar con vapor sin estirar el canalé ni aplastar el bordado, y medir la prenda contra la tabla de la hoja 1."
+    ]
   ],
   "nota_costura": "Opción más sencilla para la primera muestra: coser hombros y sisas por dentro, como una costura normal, y dar encima el pespunte lila. De lejos se ve parecido y deja probar el corte; la costura por fuera se hace en la muestra definitiva.",
   "puntadas": [
-    "Uniones por dentro (costados, cuello, puños): overlock (remalladora) de 4 hilos.",
+    "Uniones por dentro (costados y cuello): overlock (remalladora) de 4 hilos.",
     "Costuras por fuera (hombros y sisas): puntada recta en el hombro, que lleva cinta y no debe estirar; en la sisa, recta elástica o zigzag angosto.",
-    "Dobladillo y pespuntes a la vista: recubridora (collaretera) de 2 agujas para el dobladillo; los pespuntes lilas, a una aguja con puntada larga (3 mm).",
+    "Dobladillos y pespuntes a la vista: recubridora (collaretera) de 2 agujas para los dobladillos del bajo y de las mangas; los pespuntes lilas, a una aguja con puntada larga (3 mm).",
     "Aguja punta de bola 75/11 u 80/12.",
-    "En cuello, puños y dobladillo nunca puntada recta sin elasticidad: se revienta al estirar."
+    "En cuello y dobladillos nunca puntada recta sin elasticidad: se revienta al estirar."
   ],
   "acabados": [
     "Color negro lavado (carbón), con aspecto usado. Para una sola pieza lo práctico es comprar la tela ya en ese tono.",
     "Desgaste suave en costuras y orillas, como en el modelo 3D: en producción lo da un lavado industrial de la prenda ya cosida (con enzimas o piedra), que se hace por lote. En una muestra única puede omitirse.",
-    "Planchado final con vapor, sin estirar el cuello ni los puños."
+    "Planchado final con vapor, sin estirar el cuello."
   ],
   "estampado": [
     "El diseño lleva estampado completo tipo aerógrafo en frente, espalda y mangas. El arte que existe hoy es una imagen de concepto: no tiene la resolución para imprimirse a tamaño real y hay que rehacerlo antes de estampar.",
-    "Primera muestra recomendada: lisa, sin estampado, para validar el corte y las medidas antes de gastar en el arte.",
+    "La palabra «Reliq» no se estampa: va bordada con relieve en el pecho y, chica, en la nuca (hoja 6). Se borda ya estampada y cosida la prenda, antes de poner las etiquetas.",
+    "Primera muestra recomendada: lisa, sin estampado ni bordado, para validar el corte y las medidas antes de gastar en el arte.",
     "Caminos para el estampado, a decidir: (1) sublimación total, que pide tela de poliéster blanco y estampar las piezas antes de coser; (2) aerógrafo a mano sobre la prenda negra ya cosida, pieza única; (3) transfer DTF por zonas, que no cubre las costuras; (4) serigrafía a toda la prenda, que solo conviene por volumen."
   ],
   "cuidado": [
-    "Lavar a máquina con agua fría, al revés y con colores oscuros.",
-    "No usar cloro.",
+    "Lavar a máquina con agua fría, al revés, en ciclo suave y con colores oscuros; mejor dentro de una bolsa de malla, para que no se enganche el bordado.",
+    "No usar cloro. No lavar en tintorería.",
     "Secar colgada o extendida a la sombra; sin secadora.",
-    "Planchar tibio por el revés; nunca sobre el estampado."
+    "Planchar tibio por el revés; nunca sobre el estampado ni sobre el bordado."
   ],
   "muestra": [
     "Coser la muestra 1 lisa (sin estampado), en la tela definitiva o en una del mismo peso y elasticidad.",
     "Medirla tendida en plano y anotar cada medida en la columna «Muestra» de la hoja 1. Debe quedar dentro de la tolerancia.",
-    "Probarla puesta y revisar: que la cabeza pase sin forzar y el cuello quede plano, sin ondas ni huecos; que los dos hombros caigan a la misma altura; que la manga llegue a la muñeca con el brazo doblado; que el largo quede donde se quiere; que el puño no apriete ni quede flojo.",
+    "Probarla puesta y revisar: que la cabeza pase sin forzar y el cuello quede plano, sin ondas ni huecos; que los dos hombros caigan a la misma altura; que la manga, con el brazo colgando, termine en la muñeca o apenas sobre la mano, y que al doblar el brazo no se suba de más; que la mano pase sin esfuerzo por la boca de la manga; que el largo quede donde se quiere.",
     "Anotar los cambios en centímetros. Con esos números se corrige el archivo de medidas y se vuelven a generar el patrón y esta ficha.",
+    "Antes de bordar una prenda, hacer la prueba de bordado de la hoja 7 en un retazo de la misma tela.",
     "Con el corte aprobado se decide el estampado y se hace la muestra 2."
-  ]
+  ],
+  "bordado": {
+    "aspecto": "Bordado con relieve. Cada letra abulta al centro, como un cojín, y el hilo sigue el largo de cada trazo, con brillo satinado y sin dejar ver la tela entre puntadas. Junto con esta ficha se manda una foto de referencia del acabado: solo muestra la técnica; el dibujo es el de esta hoja.",
+    "rotulos": [
+      {
+        "lugar": "Pecho",
+        "vista": "frente",
+        "bajo_cuello_mm": 60.0,
+        "arte": "arte/rotulo-pecho.svg",
+        "posicion": "Por fuera, centrado en el frente. Su orilla de arriba, a 6.0 cm de la costura del cuello, medidos al centro.",
+        "tecnica": "Bordado 3D con relieve: espuma bajo el hilo."
+      },
+      {
+        "lugar": "Nuca",
+        "vista": "espalda",
+        "bajo_cuello_mm": 12.0,
+        "arte": "arte/rotulo-nuca.svg",
+        "posicion": "Por fuera, centrado en la espalda. Su orilla de arriba, a 1.2 cm de la costura del cuello.",
+        "tecnica": "Satén plano o apenas realzado: sus trazos de 1 a 3 mm no admiten espuma."
+      }
+    ],
+    "fotos": [
+      ["../3d/fotos/detalle-rotulo.jpg", "Modelo 3D: el relieve visto de lado."],
+      ["../3d/fotos/detalle-bordado.jpg", "Modelo 3D, muy de cerca: el hilo corre a lo largo del trazo."],
+      ["../3d/fotos/detalle-espalda.jpg", "Modelo 3D: el rótulo chico de la nuca."]
+    ],
+    "taller": [
+      "Ponchado: dos archivos, uno para cada tamaño (el de 30 cm no se reduce a 5.8 cm). Pedir el de la máquina (.DST) y el editable (.EMB u otro). El arte va en vector a tamaño real; es un trazo limpio de la imagen de concepto: quien poncha lo revisa y lo ajusta. En la nuca, los trazos de 1 mm conviene engrosarlos a 1.3 mm.",
+      "Hilo de poliéster n.º 40, color vino: igualarlo con la carta de hilos del taller (referencia #822e44). En la nuca, n.º 60 con aguja 65/9 o 70/10.",
+      "Relieve del pecho: espuma para bordado 3D blanda, de 3 mm y de color parecido al hilo. Lo que va encima lo decide la prueba (abajo). Si va en satén: las columnas que van sobre la espuma, sin puntada de base (quedaría encima de la espuma y la aplastaría); la espuma se sujeta con una pasada ligera encima, antes del satén. Densidad de 0.16 a 0.20 mm entre puntadas (0.18 para empezar), el doble que en plano. Tapas en los extremos y las puntas cerradas a mano.",
+      "Fuera de la espuma (nuca, trazos finos, rellenos), ninguna puntada suelta de más de 7 mm: se engancha. Sobre la espuma, cada columna de satén de 3 a 10 mm de ancho (12 como mucho): la espuma la sostiene, pero se engancha más; se decide con la prueba. Los palos de la letra miden de 10 a 18 mm: se parten en dos columnas a lo largo, o van en relleno con borde de satén. Los trazos de menos de 3 mm van planos.",
+      "Tela de punto con textura: entretela recortable de peso medio (unas 3 a 3.5 oz) por detrás y película hidrosoluble encima, para que el hilo no se hunda en los cuadritos. Aguja de punta de bola 75/11. Tela prelavada, lisa y sin estirar en el bastidor.",
+      "El rótulo del pecho pide un campo de bordado de 36 × 20 cm o más: confirmarlo antes de pagar el ponchado.",
+      "Por dentro, sobre el revés del bordado: entretela suave termoadherible de protección, 1 a 2 cm más grande y con las esquinas redondeadas. Probar antes en un retazo que el calor no aplaste el relieve."
+    ],
+    "preguntas": [
+      "Si hacen bordado 3D con espuma en prenda de punto (no solo en gorra), y de qué grosor y dureza es su espuma.",
+      "El campo de bordado de su bastidor más grande, y la puntada más larga que da su máquina.",
+      "Si cobran un ponchado aparte para el 3D, recargo por la espuma y por ser una sola pieza.",
+      "Si hacen la prueba en un retazo antes de bordar la prenda, y cuánto cuesta.",
+      "Si tienen hilo grueso n.º 12 en color vino (para la tercera versión de la prueba)."
+    ],
+    "prueba": "La letra R a tamaño real, en un retazo de la misma tela, en tres versiones. Se escoge con la prueba en la mano:",
+    "variantes": [
+      "Relleno que sigue el largo del trazo (puntada partida, irregular, efecto a mano) sobre la espuma, con borde de satén. Es lo más parecido a la referencia; da menos relieve y puede dejar hoyuelos.",
+      "Satén sobre la espuma, con cada palo partido en dos columnas a lo largo (queda una raya al centro). Da el relieve más alto, pero el hilo cruza el trazo en vez de seguirlo.",
+      "Sin espuma: relleno a lo largo del trazo con hilo grueso n.º 12 (aguja 100/16) sobre una base acolchada (2 o 3 capas de puntada de base), y los trazos finos con hilo n.º 40. Más ligero y flexible; relieve moderado y mate, sin brillo."
+    ],
+    "nota": "Un rótulo de 30 × 15 cm con relieve deja esa zona de la prenda más rígida y pesada, y puede fruncir la tela elástica alrededor. Si la prueba no convence, lo más sencillo es bajarlo a 17 a 20 cm de ancho: sus palos quedan de 6 a 12 mm, la medida que mejor toma la espuma. Puntadas aproximadas, para cotizar: pecho, de 25,000 a 43,000; nuca, de 1,000 a 2,500. La cuenta buena la da el ponchado."
+  }
 }

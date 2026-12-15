@@ -5,17 +5,17 @@
   "hombros": 580.0,
   "inclinacion_hombro": 14.0,
   "sisa": 280.0,
-  "manga": 575.0,
-  "alto_puno": 50.0,
-  "boca_manga": 290.0,
-  "puno": 210.0,
+  "manga": 540.0,
+  "boca_manga": 260.0,
   "cuello_ancho": 205.0,
   "cuello_caida_frente": 95.0,
   "cuello_caida_espalda": 25.0,
   "canale_cuello": 24.0,
   "margen": 10.0,
-  "dobladillo": 25.0,
-  "cuello_proporcion": 0.82
+  "dobladillo": 28.0,
+  "dobladillo_manga": 22.0,
+  "cuello_proporcion": 0.82,
+  "alto_puno": 0
  },
  "costuras_mm": {
   "costado": 473.3,
@@ -23,14 +23,14 @@
   "sisa": 281.4,
   "sisa_recta": 280.7,
   "copa_manga": 562.7,
-  "bajo_el_brazo": 542.4,
+  "bajo_el_brazo": 560.8,
   "escote_frente": 303.0,
   "escote_espalda": 217.7,
   "escote": 520.8,
   "tira_de_cuello": 427,
-  "boca_manga": 290.0,
-  "puno": 210.0,
-  "bajo": 620.0
+  "boca_manga": 260.0,
+  "bajo": 620.0,
+  "orilla_del_dobladillo_de_manga": 272.3
  },
  "cuello": {
   "orilla_libre": 407.825,
@@ -39,8 +39,8 @@
  },
  "manga": {
   "ancho_arriba": 281.36,
-  "largo_sin_puno": 525.0,
-  "fruncido_puno": 1.38
+  "largo_sin_puno": 540.0,
+  "dobladillo": 22.0
  },
  "caida_hombro_mm": 46.7,
  "piezas": [
@@ -49,21 +49,21 @@
    "cortar": 1,
    "tela": "principal",
    "ancho_mm": 640.0,
-   "alto_mm": 837.1
+   "alto_mm": 840.1
   },
   {
    "nombre": "ESPALDA",
    "cortar": 1,
    "tela": "principal",
    "ancho_mm": 640.0,
-   "alto_mm": 837.0
+   "alto_mm": 840.0
   },
   {
    "nombre": "MANGA",
    "cortar": 2,
    "tela": "principal",
-   "ancho_mm": 588.6,
-   "alto_mm": 545.0
+   "ancho_mm": 589.1,
+   "alto_mm": 572.0
   },
   {
    "nombre": "TIRA DE CUELLO",
@@ -71,18 +71,11 @@
    "tela": "canalé del cuello",
    "ancho_mm": 447.0,
    "alto_mm": 68.0
-  },
-  {
-   "nombre": "PUÑO",
-   "cortar": 2,
-   "tela": "canalé de los puños",
-   "ancho_mm": 230.0,
-   "alto_mm": 120.0
   }
  ],
  "ploteo_mm": [
   900,
-  2363
+  2396
  ],
  "carta": {
   "columnas": 4,
@@ -104,7 +97,11 @@
   },
   {
    "bien": true,
-   "texto": "la boca de la manga mide 1.38 veces el puño (el canalé se estira al coser; hasta 1.6)"
+   "texto": "la boca de la manga mide 260 mm de contorno (para que pase la mano sin forzar: 230 o más)"
+  },
+  {
+   "bien": true,
+   "texto": "el dobladillo de la manga, ya doblado, mide 272.3 mm: igual que la manga a esa altura (272.3 mm)"
   },
   {
    "bien": true,

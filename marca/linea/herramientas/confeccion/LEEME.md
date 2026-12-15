@@ -23,7 +23,7 @@ python3 ../../herramientas/confeccion/ficha.py  medidas.json .
 | `patron-carta.pdf` | El mismo patrón en **hojas carta** para imprimir en casa y pegar. Medias piezas (se cortan con la tela doblada). La primera hoja trae las instrucciones y el mapa de armado. |
 | `patron.dxf` | El patrón para talleres que cortan o escalan con computadora: DXF sencillo (R12), en milímetros, con capas `CORTE`, `COSTURA`, `PIQUETES`, `HILO`, `DOBLEZ` y `TEXTO`. |
 | `patron.json` | Las medidas usadas, el largo de cada costura y las comprobaciones. |
-| `ficha-tecnica.pdf` | 5 hojas carta: dibujo plano con medidas, detalles, materiales, acomodo en la tela, orden de costura, puntadas, acabados, estampado, cuidado y plan de la muestra. |
+| `ficha-tecnica.pdf` | 5 hojas carta: dibujo plano con medidas, detalles, materiales, acomodo en la tela, orden de costura, puntadas, acabados, estampado, cuidado y plan de la muestra. Con la clave `bordado` en `medidas.json`, 2 hojas más: dónde va cada bordado (dibujado sobre el plano con sus cotas), fotos de referencia, indicaciones para el taller, preguntas y prueba. |
 
 `patron.py` termina con `BIEN` o `REVISAR`. Comprueba que la copa de la manga mida lo mismo que las dos
 sisas, que la tira de cuello sea del 75 al 90 % del escote y que quede costado. Con puños, que la boca de la
@@ -58,6 +58,16 @@ Todas las medidas son **de la prenda terminada, tendida en plano, en milímetros
 | `margen`, `dobladillo` | Margen de costura (10) y dobladillo del bajo (25) que el patrón ya incluye. |
 | `dobladillo_manga` | Dobladillo de la boca de la manga (20). Solo sin puños. |
 | `cuello_proporcion` | Largo de la tira de cuello como parte del escote (0.82). |
+
+**Bordado (opcional).** La clave `bordado` agrega las hojas 6 y 7. Lleva `aspecto` (cómo debe verse),
+`rotulos` (cada uno con `lugar`, su nombre, obligatorio; `vista` frente o espalda; `bajo_cuello_mm`, de la
+costura del cuello, al centro de la prenda, a la orilla de arriba del rótulo; `arte`, un SVG a tamaño real junto
+a `medidas.json`; `posicion` y `tecnica`, textos; y `margen_arte_mm`, opcional, el margen que el SVG deja
+alrededor del dibujo: 5 mm, como lo deja `../prenda3d/rotulo.py`), `fotos` (rutas a imágenes de referencia;
+las que no existen se omiten con un aviso), `taller`, `preguntas`, `prueba`, `variantes` y `nota`. El dibujo
+del rótulo sale del SVG (su ancho y alto menos el margen mandan) y se pone centrado en el plano, en el color
+`colores.bordado`; la escala de cada figura se elige sola para que quepan en un renglón. Los textos de
+`posicion` no cambian solos si cambia `bajo_cuello_mm`.
 
 El resto del archivo son los **textos de la ficha**: materiales, detalles, pasos de costura, puntadas,
 acabados, estampado, cuidado y plan de la muestra. En esos textos se pueden usar `{tela}`, `{canale_cuello}`,

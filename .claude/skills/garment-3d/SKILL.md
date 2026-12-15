@@ -86,6 +86,19 @@ new one, so the new one is at least that good.
 - Show it both ways: on a headless mannequin (fit and scale) and "ghost" without it (the online-shop
   look, and the only view where the inside neck label shows).
 - One sheet with a palette, construction notes and measures says "design" more than ten loose renders.
+- Wordmarks and logos: trace them clean with `rotulo.py` (silhouette plus a full-size `.svg` for whoever
+  prints or embroiders) instead of keeping the blurry concept pixels. Centre them on the artwork's own
+  axis, not on the neckline: concept images often have the collar off-centre. State the result in cm from
+  the collar seam.
+- Embroidery has to read as thread, not paint: `bordado.py` style `realce` gives a cushion relief (up to
+  ~2.2 mm) with the thread running along each stroke and a serrated edge; `cruza=True` is a narrow satin
+  for small lettering (strokes of 1-3 mm take no foam). In Blender the relief is a separate displaced mesh
+  over the fabric (`relieve_bordado`), because a bump in the fabric texture flattens when seen from the
+  side; the thread material (`mat_hilo`) needs its anisotropy tangent perpendicular to the thread, since
+  Blender stretches the highlight along the tangent. Check it in a close-up take (`detalle-bordado`).
+- A machine-embroidery claim (foam, density, column widths, stitch counts) goes in the tech sheet as
+  "what the workshop decides with a test", with ranges, never as a promise: the 3D look is the target,
+  not a stitch file.
 
 ## Traps already paid for
 
@@ -240,7 +253,8 @@ General:
   end, cuff included if it has one).
 - The real pattern and the tech sheet are not made here: `marca/linea/herramientas/confeccion/` turns a
   garment `medidas.json` into a full-size pattern (plotter PDF, tiled letter PDF, DXF) and a five-page tech
-  sheet. Its `LEEME.md` has the commands and what each measure means. A `medidas.json` without `alto_puno`
+  sheet (seven with a `bordado` key: where each embroidery goes, drawn on the flat with its measures, the
+  workshop notes, questions and a test before embroidering the garment). Its `LEEME.md` has the commands and what each measure means. A `medidas.json` without `alto_puno`
   is a cuffless garment: the sleeve pattern then carries its own hem (with a mirrored hem allowance) and
   `a_3d.py` prints `CUFF=0 SE=<boca_manga>`. When cuffs are added or removed, the drawings, tables and
   pattern follow by themselves but the sheet's texts (materials, details, sewing steps, stitches) must be

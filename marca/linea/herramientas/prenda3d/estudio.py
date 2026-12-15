@@ -124,7 +124,7 @@ def mat_tela(nombre, textura=None, material=None, color=(0.022, 0.021, 0.025), r
     if material:
         im = bpy.data.images.load(material); im.colorspace_settings.name = 'Non-Color'
         tm = nodo(nt, 'ShaderNodeTexImage', image=im, interpolation='Cubic', extension='EXTEND'); L.new(uv, tm.inputs[0])
-        sp = nodo(nt, 'ShaderNodeSeparateColor'); L.new(tm.outputs[0], sp.inputs[0]); alto, donde = sp.outputs[0], sp.outputs[1]
+        sp = nodo(nt, 'ShaderNodeSeparateColor'); L.new(tm.outputs[0], sp.inputs[0]); alto, donde, puff = sp.outputs[0], sp.outputs[1], sp.outputs[2]
     # relieve en mm: waffle (donde lo hay) + canalé, costuras y pespuntes del mapa de material
     w = nodo(nt, 'ShaderNodeMath', operation='MULTIPLY'); L.new(h0, w.inputs[0]); w.inputs[1].default_value = relieve
     if material:
@@ -136,6 +136,11 @@ def mat_tela(nombre, textura=None, material=None, color=(0.022, 0.021, 0.025), r
     hs = nodo(nt, 'ShaderNodeVectorMath', operation='SCALE'); hs.inputs['Scale'].default_value = MMUV / 0.55; L.new(uv, hs.inputs[0])
     hn = nodo(nt, 'ShaderNodeTexNoise', noise_dimensions='2D'); hn.inputs['Scale'].default_value = 1.0; hn.inputs['Detail'].default_value = 1.0; L.new(hs.outputs[0], hn.inputs['Vector'])
     hm = nodo(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L.new(hn.outputs['Fac'], hm.inputs[0]); hm.inputs[1].default_value = 0.10; L.new(alt, hm.inputs[2])
+    def segun_puff(tela, tinta):
+        """Un valor para la tela y otro para la tinta puff (canal azul del mapa de material)."""
+        mz = nodo(nt, 'ShaderNodeMix', data_type='FLOAT'); mz.inputs['A'].default_value = tela; mz.inputs['B'].default_value = tinta
+        L.new(puff, mz.inputs['Factor']); return mz.outputs['Result']
+    if material: L.new(segun_puff(0.10, 0.03), hm.inputs[1])            # la tinta puff no tiene hilo: su grano va en el mapa
     bp = nodo(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 1.0; bp.inputs['Distance'].default_value = MM; L.new(hm.outputs[0], bp.inputs['Height'])
     L.new(bp.outputs[0], b.inputs['Normal'])
     # color: el fondo de cada cuadro del waffle recibe menos luz
@@ -150,7 +155,101 @@ def mat_tela(nombre, textura=None, material=None, color=(0.022, 0.021, 0.025), r
     L.new(mu.outputs[0], b.inputs['Base Color'])
     b.inputs['Roughness'].default_value = 0.92; b.inputs['Specular IOR Level'].default_value = 0.18
     b.inputs['Sheen Weight'].default_value = 0.30; b.inputs['Sheen Roughness'].default_value = 0.5; b.inputs['Sheen Tint'].default_value = (0.82, 0.82, 0.9, 1)
+    if material:
+        # tinta puff: una espuma de plástico, mate pero sin la pelusa de la tela y con un brillo apenas más vivo
+        L.new(segun_puff(0.92, 0.74), b.inputs['Roughness']); L.new(segun_puff(0.18, 0.34), b.inputs['Specular IOR Level'])
+        L.new(segun_puff(0.30, 0.03), b.inputs['Sheen Weight'])
     return m
+
+def mat_hilo(nombre, r):
+    """Hilo de bordar de un rótulo (mapas finos de bordado.py): color y alto de cada hilo, orilla dentada y un brillo de
+    seda que se alarga atravesado al hilo, de modo que cambia con el sentido de la puntada."""
+    m = bpy.data.materials.new(nombre); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links
+    out = nodo(nt, 'ShaderNodeOutputMaterial'); b = nodo(nt, 'ShaderNodeBsdfPrincipled'); L.new(b.outputs[0], out.inputs[0])
+    def mate(op, a, b_=None, c=None):
+        n = nodo(nt, 'ShaderNodeMath', operation=op)
+        for i, v in enumerate((a, b_, c)):
+            if v is None: continue
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L.new(v, n.inputs[i])
+        return n.outputs[0]
+    def vec(op, a, b_=None, escala=None):
+        n = nodo(nt, 'ShaderNodeVectorMath', operation=op); L.new(a, n.inputs[0])
+        if b_ is not None: L.new(b_, n.inputs[1])
+        if escala is not None: L.new(escala, n.inputs['Scale'])
+        return n.outputs[0]
+    # los mapas ocupan un rectángulo de la textura de la prenda: (u0, v0) a (u1, v1)
+    u0, v0, u1, v1 = r['uv']; uv = nodo(nt, 'ShaderNodeUVMap', uv_map='UVMap').outputs[0]
+    mp = nodo(nt, 'ShaderNodeMapping', vector_type='POINT'); L.new(uv, mp.inputs['Vector'])
+    mp.inputs['Scale'].default_value = (1 / (u1 - u0), 1 / (v1 - v0), 1); mp.inputs['Location'].default_value = (-u0 / (u1 - u0), -v0 / (v1 - v0), 0)
+    def mapa(suf, color=False):
+        im = bpy.data.images.load(os.path.join(SIM, r['mapas'] + suf + '.png'))
+        if not color: im.colorspace_settings.name = 'Non-Color'
+        t = nodo(nt, 'ShaderNodeTexImage', image=im, interpolation='Cubic', extension='EXTEND'); L.new(mp.outputs[0], t.inputs[0]); return t.outputs[0]
+    tono = nodo(nt, 'ShaderNodeVectorMath', operation='SCALE'); tono.inputs['Scale'].default_value = HILO['tono']    # bajo luz fuerte el vino se aclara: se compensa
+    L.new(mapa('', True), tono.inputs[0]); L.new(tono.outputs[0], b.inputs['Base Color'])
+    sm = nodo(nt, 'ShaderNodeSeparateColor'); L.new(mapa('_m'), sm.inputs[0])
+    L.new(mate('GREATER_THAN', sm.outputs[1], 0.5), b.inputs['Alpha'])                               # orilla dentada: donde no llega el hilo, no hay nada
+    bp = nodo(nt, 'ShaderNodeBump'); bp.inputs['Strength'].default_value = 1.0; bp.inputs['Distance'].default_value = MM
+    L.new(mate('MULTIPLY_ADD', sm.outputs[0], 2 * r.get('fibra_mapa', 0.3), -r.get('fibra_mapa', 0.3)), bp.inputs['Height']); L.new(bp.outputs[0], b.inputs['Normal'])
+    # dirección del hilo: el mapa guarda el coseno y el seno del doble del ángulo (medido con la imagen: y hacia abajo)
+    sd = nodo(nt, 'ShaderNodeSeparateColor'); L.new(mapa('_d'), sd.inputs[0])
+    ang = mate('MULTIPLY', mate('ARCTAN2', mate('MULTIPLY_ADD', sd.outputs[1], 2.0, -1.0), mate('MULTIPLY_ADD', sd.outputs[0], 2.0, -1.0)), 0.5)
+    T = nodo(nt, 'ShaderNodeTangent', direction_type='UV_MAP', uv_map='UVMap').outputs[0]
+    B = vec('CROSS_PRODUCT', nodo(nt, 'ShaderNodeNewGeometry').outputs['Normal'], T)
+    # Blender alarga el brillo a lo largo de la tangente, y un hilo brilla atravesado (es un cilindro): la tangente que
+    # se le da es la perpendicular al hilo.
+    L.new(vec('NORMALIZE', vec('ADD', vec('SCALE', T, escala=mate('SINE', ang)), vec('SCALE', B, escala=mate('COSINE', ang)))), b.inputs['Tangent'])
+    b.inputs['Roughness'].default_value = HILO['rugoso']; b.inputs['Specular IOR Level'].default_value = HILO['brillo']
+    b.inputs['Anisotropic'].default_value = HILO['aniso']; b.inputs['Specular Tint'].default_value = HILO['tinte']
+    b.inputs['Sheen Weight'].default_value = HILO['pelusa']; b.inputs['Sheen Roughness'].default_value = 0.45; b.inputs['Sheen Tint'].default_value = HILO['tinte']
+    return m
+
+def relieve_bordado(nombre, r, paso=None):
+    """El bordado como pieza con volumen, montada sobre la tela: una malla fina que sigue la superficie de la prenda y se
+    levanta lo que dice el mapa de relieve del rótulo. Así el lomo del bordado tiene perfil, sombra propia y sombra
+    sobre la tela (un relieve pintado no las tiene). Lo que queda fuera de las letras se hunde bajo la tela."""
+    from PIL import Image, ImageDraw
+    isl = ISL[r['pieza']]; e = isl['scale']; u0, v0, u1, v1 = r['uv']; ancho, alto = (u1 - u0) / e, (v1 - v0) / e
+    paso = paso or float(np.clip(ancho / 1400.0, 0.07, 0.22))                                           # mm entre puntos de la malla
+    nx, ny = int(round(ancho / paso)) + 1, int(round(alto / paso)) + 1
+    base = os.path.join(SIM, r['mapas'])
+    chico = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), 'F').resize((nx, ny), Image.BILINEAR))
+    h = chico(np.asarray(Image.open(base + '_h.png')).astype(np.float32) / 65535.0 * r.get('tope_mapa', 3.0))    # mm; fila 0 = arriba
+    cubre = chico(np.asarray(Image.open(base + '_m.png'))[..., 1].astype(np.float32) / 255.0)
+    # a qué triángulo de la prenda (cara de afuera) corresponde cada punto de la malla
+    T = IDX[:NEXT]; a, b, c = UV[T[:, 0]], UV[T[:, 1]], UV[T[:, 2]]
+    lo = np.minimum(np.minimum(a, b), c); hi = np.maximum(np.maximum(a, b), c)
+    toca = np.flatnonzero((hi[:, 0] >= u0) & (lo[:, 0] <= u1) & (hi[:, 1] >= v0) & (lo[:, 1] <= v1))
+    px = lambda q: ((q[0] - u0) / (u1 - u0) * (nx - 1), (v1 - q[1]) / (v1 - v0) * (ny - 1))
+    im = Image.new('I', (nx, ny), 0); dr = ImageDraw.Draw(im)
+    for k in toca: dr.polygon([px(a[k]), px(b[k]), px(c[k])], fill=int(k) + 1, outline=int(k) + 1)
+    tid = np.asarray(im).astype(np.int64) - 1
+    jj, ii = np.mgrid[0:ny, 0:nx]; U = u0 + ii / (nx - 1) * (u1 - u0); V = v1 - jj / (ny - 1) * (v1 - v0)
+    # se quedan los cuadros que tienen hilo (y un margen), siempre que caigan sobre la prenda
+    hay = cubre > 0.02; hay[1:] |= hay[:-1].copy(); hay[:-1] |= hay[1:].copy(); hay[:, 1:] |= hay[:, :-1].copy(); hay[:, :-1] |= hay[:, 1:].copy()
+    hay &= tid >= 0
+    cuad = hay[:-1, :-1] & hay[1:, :-1] & hay[:-1, 1:] & hay[1:, 1:]
+    usa = np.zeros((ny, nx), bool); usa[:-1, :-1] |= cuad; usa[1:, :-1] |= cuad; usa[:-1, 1:] |= cuad; usa[1:, 1:] |= cuad
+    num = np.full((ny, nx), -1, np.int64); num[usa] = np.arange(int(usa.sum()))
+    t = T[tid[usa]]; A_, B_, C_ = UV[t[:, 0]], UV[t[:, 1]], UV[t[:, 2]]; uu, vv = U[usa], V[usa]
+    den = (B_[:, 1] - C_[:, 1]) * (A_[:, 0] - C_[:, 0]) + (C_[:, 0] - B_[:, 0]) * (A_[:, 1] - C_[:, 1]); den = np.where(np.abs(den) < 1e-14, 1e-14, den)
+    w0 = ((B_[:, 1] - C_[:, 1]) * (uu - C_[:, 0]) + (C_[:, 0] - B_[:, 0]) * (vv - C_[:, 1])) / den
+    w1 = ((C_[:, 1] - A_[:, 1]) * (uu - C_[:, 0]) + (A_[:, 0] - C_[:, 0]) * (vv - C_[:, 1])) / den; w2 = 1 - w0 - w1
+    P = POS[t[:, 0]] * w0[:, None] + POS[t[:, 1]] * w1[:, None] + POS[t[:, 2]] * w2[:, None]
+    N = NOR[t[:, 0]] * w0[:, None] + NOR[t[:, 1]] * w1[:, None] + NOR[t[:, 2]] * w2[:, None]; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    # hacia dónde quedan, en la prenda, la derecha y el arriba del patrón (por mm): con eso el relieve inclina la normal
+    E1, E2 = POS[t[:, 1]] - POS[t[:, 0]], POS[t[:, 2]] - POS[t[:, 0]]; d1, d2 = B_ - A_, C_ - A_
+    k = (d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]); k = e / np.where(np.abs(k) < 1e-14, 1e-14, k)
+    Tx = (E1 * d2[:, 1:2] - E2 * d1[:, 1:2]) * k[:, None]; Ty = (E2 * d1[:, 0:1] - E1 * d2[:, 0:1]) * k[:, None]
+    gy, gx = np.gradient(h, paso); gx, gy = gx[usa], -gy[usa]                                             # mm de alto por mm; la fila crece hacia abajo
+    Nn = N - gx[:, None] * Tx - gy[:, None] * Ty; Nn /= np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-12
+    P = P + N * (h[usa] - 0.22)[:, None]                                                                 # lo que no se levanta queda 0.2 mm bajo la tela
+    q = np.argwhere(cuad); i00 = num[q[:, 0], q[:, 1]]; i10 = num[q[:, 0] + 1, q[:, 1]]; i01 = num[q[:, 0], q[:, 1] + 1]; i11 = num[q[:, 0] + 1, q[:, 1] + 1]
+    tri = np.concatenate([np.stack([i00, i10, i11], 1), np.stack([i00, i11, i01], 1)])
+    o = malla(nombre, a_blender(P), tri, np.stack([uu, vv], 1), a_blender(Nn) / MM, [mat_hilo(nombre, r)]); o.parent = raiz
+    print('bordado %s: relieve hasta %.1f mm, malla de %d puntos cada %.2f mm' % (nombre, float(h.max()), len(P), paso)); sys.stdout.flush()
+    return o
 
 def mat_liso(nombre, color, rugosidad=0.5, brillo=0.5, capa=0.0):
     m = bpy.data.materials.new(nombre); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
@@ -162,11 +261,16 @@ HC, L, FD, BD, RIB = [MED[k] for k in ('HC', 'L', 'FD', 'BD', 'RIB')]
 raiz = bpy.data.objects.new('prenda_y_maniqui', None); sc.collection.objects.link(raiz)
 
 # ---------- prenda ----------
+ROT = json.load(open(SIM + '/rotulos.json')) if os.path.exists(SIM + '/rotulos.json') else {}     # rótulos del pecho y la nuca (estampado.py)
+BORDADO = [k for k in ('pecho', 'nuca') if ROT.get('tecnica') == 'bordado' and 'mapas' in ROT.get(k, {})]
+# hilo de bordar: liso, con brillo de seda alargado y un poco de pelusa en el canto
+HILO = dict(rugoso=0.52, brillo=0.60, aniso=0.65, tinte=(1.0, 0.84, 0.87, 1), pelusa=0.10, tono=0.84)
 M_TELA = mat_tela('tela', TEX, SIM + '/material.png')
 M_INT = mat_tela('interior', None, None, color=(0.020, 0.0195, 0.023))
 mi = np.zeros(len(IDX), np.int32); mi[NEXT:] = 1
 prenda = malla('prenda', a_blender(POS), IDX, UV, a_blender(NOR) / MM, [M_TELA, M_INT], mi); prenda.parent = raiz
 print('prenda: %d vértices, %d triángulos, %.0f mm por unidad de textura' % (len(POS), len(IDX), MMUV))
+for _k in BORDADO: relieve_bordado('bordado_' + _k, ROT[_k])
 
 # ---------- etiqueta tejida por dentro, en la nuca ----------
 def etiqueta_nuca(ancho=46.0, alto=17.0, baja=7.0):
@@ -286,6 +390,12 @@ TOMAS = {
     'detalle-manga': (-62, p_puno + np.array([0, 110 if 'Puno L' in ISL else 80, 0]), 420, 6, 11),   # sin puño se baja un poco: que se vea la orilla y la mano
     'detalle-etiqueta': (0, p_etiqueta, 300, 5, 13, False),      # la etiqueta tejida de la nuca, vista por la abertura del cuello
 }
+if 'pecho' in ROT:
+    # el rótulo del pecho visto de lado, que es como se nota el relieve (y, si va bordado, el brillo del hilo)
+    _r = ROT['pecho']
+    TOMAS['detalle-rotulo'] = (-32, punto3d(_r['pieza'], _r['x'], _r['y'])[0], 1.12 * _r['ancho'], 9, 16)
+    if BORDADO:                                                   # y muy de cerca, donde ya se distingue cada hilo
+        TOMAS['detalle-bordado'] = (-14, punto3d(_r['pieza'], _r['x'] - 0.27 * _r['ancho'], _r['y'] + 0.04 * _r['alto'])[0], 0.36 * _r['ancho'], 12, 32)
 # De cuerpo entero (del corte del cuello a los pies): no entran en la entrega normal; se piden por nombre con --tomas
 # para ver hasta dónde llega la prenda en el cuerpo (largo, mangas). La foto sale cuadrada: se recorta a lo alto después.
 # El encuadre deja aire bajo los pies: con el cuerpo girado, el pie más cercano a la cámara se ve más grande y más abajo.

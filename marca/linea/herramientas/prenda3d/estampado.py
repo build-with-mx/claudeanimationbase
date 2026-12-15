@@ -3,10 +3,15 @@
   1. Tela nueva y limpia: negro lavado con desgaste en costuras y orillas (sin las arrugas de la foto).
   2. Tinta: de cada foto se separa lo estampado (la diferencia con el tono de la tela en esa zona) y se pasa a la tela nueva.
   3. Humo: el humo del frente sigue hacia los costados, da la vuelta a la espalda y rodea las mangas.
-  4. Confección: costuras a la vista con hilo lila, dobladillo (una banda con relieve) y etiqueta tejida. El cuello y los puños de canalé
+  4. Rótulos: el rótulo del pecho y el de la nuca no van con el resto de la tinta. Se borran de la foto y se vuelven a
+     poner como una capa aparte: silueta limpia (rotulo.py), centrada en la prenda y de un solo color. Según la técnica
+     que pida fotos_reliq.py van bordados (bordado.py: hilos, dirección de puntada y relieve; lo normal) o en puff print
+     (tinta que se infla). Deja rotulos.json con su lugar y, si van bordados, los mapas finos bordado_*.png.
+  5. Confección: costuras a la vista con hilo lila, dobladillo (una banda con relieve) y etiqueta tejida. El cuello y los puños de canalé
      son piezas aparte (cosidas en la simulación) y aquí reciben su propio tejido. Si la prenda no trae puños (CUFF = 0 en
      pattern.json), cada manga es una sola pieza y termina en su propio dobladillo, igual que el bajo.
-Además escribe un "mapa de material" que el visor usa para el relieve (canalé, costuras, pespuntes).
+Además escribe un "mapa de material": rojo = relieve (canalé, costuras, pespuntes, rótulos), verde = dónde hay tejido
+waffle, azul = dónde hay tinta puff (el render le da otro acabado: mate y sin pelusa).
 
 Uso: python3 estampado.py <carpeta_sim> <foto_frente> <foto_espalda> <textura.png> <material.png> [tam=4096] [fuente.ttf]
 """
@@ -14,6 +19,7 @@ import sys, json, math, os, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fotos_reliq import fotos
+import rotulo, bordado
 SIM, FFRONT, FBACK, OUT, OUTM = sys.argv[1:6]
 N = int(sys.argv[6]) if len(sys.argv) > 6 else 4096
 FONT = sys.argv[7] if len(sys.argv) > 7 else None
@@ -35,6 +41,9 @@ GASTE = np.array([92, 90, 94], f32) / 255       # a dónde tira la tela cuando s
 LILA = np.array([124, 111, 138], f32) / 255     # canalé del cuello
 HILO = np.array([150, 138, 162], f32) / 255     # hilo de las costuras a la vista
 VINO = np.array([150, 66, 86], f32) / 255
+PUFF = np.array([122, 62, 78], f32) / 255       # tinta puff de los rótulos: el vino del concepto, parejo y opaco
+ALTO_PUFF = 1.25                                # cuánto se levanta la tinta puff en un rótulo grande, mm (en uno chico, menos)
+                                                # (el mapa de relieve guarda de -1.3 a +1.3 mm: no pasar de ahí)
 HEM = 28.0                                      # alto del dobladillo, mm
 HEM_M = 22.0                                    # alto del dobladillo de la manga cuando no lleva puño, mm
 LT = LM - (HEM_M + 9.0 if SIN_PUNO else 0.0)    # hasta dónde llega el dibujo de la manga, en mm desde la copa: con puño, hasta su
@@ -82,6 +91,49 @@ def dist_poly(X, Y, pts):
         m = d < best; best = np.where(m, d, best); barc = np.where(m, arc[k] + t * seg[k], barc)
     return best, barc
 
+def a_foto(F, X, Y):
+    """De milímetros del patrón (X desde el centro de la prenda, Y desde el hombro) a pixeles de la foto.
+    'cx' es por dónde pasa el eje del dibujo. Si el dibujo viene girado en la foto ('giro' = grados en sentido horario y
+    la fila sobre la que gira, donde se midió 'cx'), aquí se endereza: en la prenda queda derecho y sobre el centro."""
+    s = F['s']; u = X * s; v = F['ancla'][0] + (F['ancla'][1] - Y) * s
+    if 'giro' not in F: return F['cx'] + u, v
+    a = math.radians(F['giro'][0]); y0 = F['giro'][1]; v = v - y0
+    return F['cx'] + u * math.cos(a) - v * math.sin(a), y0 + u * math.sin(a) + v * math.cos(a)
+
+def rellenar(img, hueco):
+    """Rellena una zona de la foto con lo que la rodea, de la orilla hacia adentro (lo cercano manda)."""
+    out = img.copy(); ok = (~hueco).astype(f32)
+    for sg in (1.5, 3.0, 6.0, 12.0, 24.0, 48.0):
+        if ok.min() > 0.5: break
+        num = gblur(out * ok[..., None], sg); den = gblur(ok, sg)
+        nuevo = (ok < 0.5) & (den > 0.2)
+        out[nuevo] = num[nuevo] / den[nuevo][..., None]; ok[nuevo] = 1
+    return out
+
+def sin_rotulo(photo, F):
+    """La foto sin su rótulo: lo rojo de la caja se rellena con lo que tiene alrededor (tela, humo o el arco que pasa por
+    detrás). El rótulo se vuelve a poner aparte, limpio, centrado y en relieve.
+    El relleno solo trae el tono (queda liso, como desenfocado). El detalle se toma del otro lado del dibujo: el arco es
+    simétrico respecto a su eje, y donde una letra tapaba un lado casi siempre el lado contrario está a la vista."""
+    x0, y0, x1, y1 = F['rotulo']['caja']; mg = 60
+    hueco = rotulo.mancha(photo, F['rotulo']['caja'])
+    ya, yb, xa, xb = max(0, y0 - mg), min(photo.shape[0], y1 + mg), max(0, x0 - mg), min(photo.shape[1], x1 + mg)
+    hh = hueco[ya:yb, xa:xb]; base = rellenar(photo[ya:yb, xa:xb], hh)
+    # espejo respecto al eje del dibujo (una recta inclinada 'giro' grados que pasa por cx en la fila de giro)
+    a = math.radians(F['giro'][0]) if 'giro' in F else 0.0; c = np.array([F['cx'], F['giro'][1] if 'giro' in F else 0.0], f32)
+    n = np.array([math.cos(a), math.sin(a)], f32)                      # normal al eje
+    px, py = np.meshgrid(np.arange(xa, xb, dtype=f32), np.arange(ya, yb, dtype=f32))
+    k = 2 * ((px - c[0]) * n[0] + (py - c[1]) * n[1]); mx = px - k * n[0]; my = py - k * n[1]
+    dentro = (mx >= 0) & (mx < photo.shape[1] - 1) & (my >= 0) & (my < photo.shape[0] - 1)
+    esp = sample(photo, mx, my); libre = dentro & (sample(hueco.astype(f32)[..., None], mx, my)[..., 0] < 0.02)
+    P = gblur(photo[ya:yb, xa:xb], 1.0)
+    det = esp - gblur(esp, 4.0)                                        # solo el detalle fino del lado contrario
+    hay = gblur((np.abs(P - gblur(P, 4.0)).max(-1) > 0.02).astype(f32), 6.0)    # cuánto dibujo fino hay por ahí en este lado
+    w = gblur((hh & libre).astype(f32), 1.2) * hh * sstep(0.05, 0.25, hay)       # donde es pura tela o humo liso no se inventa nada
+    out = photo.copy(); out[ya:yb, xa:xb] = np.where(hh[..., None], np.clip(base + det * w[..., None], 0, 1), photo[ya:yb, xa:xb])
+    print('  rótulo borrado de la foto: %d pixeles (con detalle del lado contrario en %d)' % (hueco.sum(), (w > 0.5).sum()))
+    return out
+
 # ---------- 2. tinta: separar lo estampado de la tela de la foto ----------
 def tinta(photo, F, nombre, margen):
     """Devuelve (delta, alfa): cuánto más clara que la tela es cada zona, y dónde hay estampado.
@@ -124,6 +176,7 @@ MMUV = 1 / ISL['Frente']['scale']
 atlas = np.zeros((N, N, 3), f32); atlas[:] = BASE
 hmap = np.zeros((N, N), f32)                     # relieve en mm
 wmask = np.ones((N, N), f32)                     # 1 = tejido waffle, 0 = canalé / etiqueta
+pmask = np.zeros((N, N), f32)                    # 1 = tinta puff
 def panel_grid(name):
     i = ISL[name]; s = i['scale']; ox, oy = i['offset']; w, h = i['size_mm']
     x0 = int(math.floor(ox * N)); x1 = int(math.ceil((ox + w * s) * N)); y1 = N - int(math.floor(oy * N)); y0 = N - int(math.ceil((oy + h * s) * N))
@@ -131,8 +184,9 @@ def panel_grid(name):
     px, py = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
     lx = (px / N - ox) / s; ly = ((N - py) / N - oy) / s
     return (x0, y0, x1, y1), lx.astype(f32), ly.astype(f32)
-def put(rect, img, H, Wm):
+def put(rect, img, H, Wm, Pf=None):
     x0, y0, x1, y1 = rect; atlas[y0:y1, x0:x1] = np.clip(img, 0, 1); hmap[y0:y1, x0:x1] = H; wmask[y0:y1, x0:x1] = Wm
+    if Pf is not None: pmask[y0:y1, x0:x1] = Pf
 
 # ---------- 1. tela ----------
 def tela(lx, ly, seed, alto):
@@ -188,7 +242,7 @@ BORDE_DER = [(1248, 222), (1246, 395), (1215, 600), (1195, 800), (1185, 1000), (
 def capa_cuerpo(nombre, photo, INK, F, X, Y, seed, baja=None):
     """Tinta de la foto sobre el cuerpo. Devuelve (tinta ya multiplicada por su cobertura, cobertura).
     'baja' es la tinta desenfocada: con ella el humo sigue más allá de donde la manga tapaba la foto (en espejo y difuminado)."""
-    s = F['s']; PX = F['cx'] + X * s; PY = F['ancla'][0] + (F['ancla'][1] - Y) * s
+    s = F['s']; PX, PY = a_foto(F, X, Y)
     if nombre not in MASCARAS:
         ex, ey, ea, eb = F['cuello']
         def draw(d):
@@ -215,6 +269,76 @@ def capa_cuerpo(nombre, photo, INK, F, X, Y, seed, baja=None):
         ink = ink + ext; a = np.clip(a + (1 - m) * env * sstep(0.03, 0.2, ext.max(-1)), 0, 1)
     return ink, a
 
+# ---------- 4. rótulos en puff print ----------
+_ERF = np.array([math.erf(v / math.sqrt(2)) for v in np.linspace(-4, 4, 801)], f32) * 0.5 + 0.5      # tabla de la curva normal
+def capa_puff(sil, alto):
+    """Silueta → lo que hace falta para pintarla en puff: cobertura, distancia a la orilla en mm (+ adentro) y qué tan
+    arropado por tinta está cada punto (0 en la orilla, 1 en medio de un trazo ancho; de ahí sale el lomo)."""
+    ppm = 2.0 * PPM; mg = 5.0
+    cov = rotulo.raster(sil, ppm, mg)
+    # la tinta se infla hacia todos lados: redondea las puntas y cierra un poco los rincones (menos en un rótulo chico,
+    # que lleva menos tinta). El arte que se manda a imprimir va con las esquinas vivas: esto lo hace la tinta sola.
+    cov = sstep(0.24, 0.66, gblur(cov, float(np.clip(sil['ancho'] / 700, 0.12, 0.30)) * ppm))
+    sg = 0.5                                                           # mm
+    b = np.clip(gblur(cov, sg * ppm), 0.0, 1.0)
+    d = sg * np.interp(b, _ERF, np.linspace(-4, 4, 801)).astype(f32)   # de "cuánta tinta hay alrededor" a distancia a la orilla
+    lomo = sstep(0.5, 0.98, np.clip(gblur(cov, 1.7 * ppm), 0.0, 1.0))
+    return dict(cov=gblur(cov, 0.5 * ppm / PPM), d=d, lomo=lomo, ppm=ppm, mg=mg, ancho=sil['ancho'], alto=sil['alto'], h=alto)
+def puff(out, H, Wm, Pf, X, Y, C, xc, yc, seed):
+    """Pinta un rótulo en puff print con su centro en (xc, yc) mm del patrón.
+    El puff es una tinta que se infla al curarse: queda levantada (algo más de 1 mm en un trazo ancho, menos en uno
+    delgado), con la orilla redonda y un lomo suave al centro; pareja de color, mate y lisa: tapa casi todo el tejido.
+    Lo que la rodea recibe un poco de su sombra."""
+    tx = (X - xc + C['ancho'] / 2 + C['mg']) * C['ppm']; ty = (yc + C['alto'] / 2 + C['mg'] - Y) * C['ppm']
+    hh, ww = C['cov'].shape; ins = (tx >= 0) & (tx < ww - 1) & (ty >= 0) & (ty < hh - 1)
+    if not ins.any(): return out, H, Wm, Pf
+    ys, xs = np.where(ins); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    tx, ty, Xs, Ys = tx[y0:y1, x0:x1], ty[y0:y1, x0:x1], X[y0:y1, x0:x1], Y[y0:y1, x0:x1]; ins = ins[y0:y1, x0:x1]
+    a = np.where(ins, sample(C['cov'][..., None], tx, ty)[..., 0], 0); d = np.where(ins, sample(C['d'][..., None], tx, ty)[..., 0], -9.0)
+    panza = np.where(ins, sample(C['lomo'][..., None], tx, ty)[..., 0], 0)
+    r = 1.1                                                            # mm: lo que tarda la orilla en subir
+    t = np.clip(d / r, 0, 1); hombro = (1 - (1 - t) ** 2.4) ** (1 / 2.4)     # pared casi a plomo y hombro redondo
+    perfil = 0.74 * hombro + 0.26 * panza                              # y de ahí sube despacio hasta el centro del trazo
+    grano = vnoise(Xs, Ys, 0.45, seed) * 0.6 + vnoise(Xs, Ys, 1.4, seed + 1) * 0.4          # poro fino de la espuma
+    lomo = 0.5 * vnoise(Xs, Ys, 7.0, seed + 2) + 0.5 * vnoise(Xs, Ys, 19.0, seed + 3)       # la tinta no sube idéntica en todo el rótulo
+    col = PUFF[None, None, :] * ((0.90 + 0.10 * sstep(0.0, 1.6, d)) * (0.965 + 0.07 * grano) * (0.97 + 0.06 * lomo))[..., None]
+    sub = out[y0:y1, x0:x1]
+    sub = sub * (1 - 0.36 * np.exp(-(np.clip(-d, 0, None) / 1.1) ** 2) * (1 - a))[..., None]        # sombra de contacto alrededor
+    out[y0:y1, x0:x1] = mix(sub, col, a)
+    H[y0:y1, x0:x1] = H[y0:y1, x0:x1] * (1 - a) + a * C['h'] * (perfil * (0.94 + 0.06 * lomo) + 0.03 * (grano - 0.5))
+    Wm[y0:y1, x0:x1] = Wm[y0:y1, x0:x1] * (1 - 0.82 * a); Pf[y0:y1, x0:x1] = np.maximum(Pf[y0:y1, x0:x1], a)
+    return out, H, Wm, Pf
+
+def capa_bordado(sil, nombre, color, estilo, **k):
+    """Silueta → bordado. Los mapas finos (con cada hilo) se guardan aparte para el render; aquí se quedan los que caben
+    en la textura general de la prenda: color medio del hilo, cuánto cubre y el relieve del trazo, sin el de cada hilo."""
+    c = bordado.capa(sil, float(np.clip(4800.0 / (sil['ancho'] + 10.0), 12.0, 32.0)), estilo, color=color, **k)
+    bordado.guardar(c, os.path.join(SIM, 'bordado_' + nombre))
+    H0, W0 = c['alfa'].shape; k = 2.0 * PPM / c['ppm']; W1, H1 = max(8, int(round(W0 * k))), max(8, int(round(H0 * k)))
+    red = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a, f32), 'F').resize((W1, H1), Image.BOX))
+    cov = red(c['alfa']); col = np.stack([red(c['color'][..., i] * c['alfa']) for i in range(3)], -1) / np.maximum(cov, 0.02)[..., None]
+    tono = 1.0 + 0.09 * red(np.cos(2 * c['ang']))                       # el hilo acostado se ve más claro que el parado
+    cabe = min(1.0, 1.25 / max(c['relieve'], 1e-6))                     # el mapa general de relieve llega a 1.3 mm: el bordado alto se guarda a escala
+    r = dict(bordado=True, cov=cov, col=col * tono[..., None], h=red(c['lomo'] * c['alfa']) * cabe, halo=np.clip(gblur(cov, 1.1 * 2.0 * PPM), 0, 1),
+             ppm=W1 * c['ppm'] / W0, mg=c['mg'], ancho=sil['ancho'], alto=sil['alto'], px=(W0, H0), ppm_fino=c['ppm'], estilo=c['estilo'],
+             relieve=c['relieve'], area=c['area_mm2'], puntadas=c['puntadas'], direcciones=c['direcciones'], relleno=c['relleno'])
+    return r
+def bordar(out, H, Wm, Pf, X, Y, C, xc, yc, seed):
+    """Pone un rótulo bordado con su centro en (xc, yc) mm del patrón, a la resolución de la textura general: el color
+    del hilo, su relieve y la sombra y el aplastado del tejido alrededor. El hilo tapa el waffle por completo."""
+    tx = (X - xc + C['ancho'] / 2 + C['mg']) * C['ppm'] - 0.5; ty = (yc + C['alto'] / 2 + C['mg'] - Y) * C['ppm'] - 0.5
+    hh, ww = C['cov'].shape; ins = (tx >= 0) & (tx < ww - 1) & (ty >= 0) & (ty < hh - 1)
+    if not ins.any(): return out, H, Wm, Pf
+    ys, xs = np.where(ins); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    tx, ty = tx[y0:y1, x0:x1], ty[y0:y1, x0:x1]; ins = ins[y0:y1, x0:x1]
+    a = np.where(ins, sample(C['cov'][..., None], tx, ty)[..., 0], 0); halo = np.where(ins, sample(C['halo'][..., None], tx, ty)[..., 0], 0) * (1 - a)
+    col = sample(C['col'], tx, ty); h = np.where(ins, sample(C['h'][..., None], tx, ty)[..., 0], 0)
+    sub = out[y0:y1, x0:x1] * (1 - 0.30 * np.clip(2.2 * halo, 0, 1))[..., None]                 # sombra de contacto alrededor
+    out[y0:y1, x0:x1] = mix(sub, col, a)
+    H[y0:y1, x0:x1] = H[y0:y1, x0:x1] * (1 - a) + h - 0.06 * np.clip(2.2 * halo, 0, 1)          # el bordado jala la tela de su orilla
+    Wm[y0:y1, x0:x1] = Wm[y0:y1, x0:x1] * (1 - a) * (1 - 0.45 * np.clip(2.2 * halo, 0, 1))
+    return out, H, Wm, Pf
+
 # ---------- CUERPO ----------
 def cuerpo(name, photo, INK, F, caida, seed, es_frente):
     rect, lx, ly = panel_grid(name)
@@ -230,8 +354,11 @@ def cuerpo(name, photo, INK, F, caida, seed, es_frente):
         largo = 120 + 80 * n; alto = 440 - 1.7 * e + 60 * n
         env = (1 - sstep(largo - 90, largo, e)) * (1 - sstep(alto - 90, alto, ly))
         out = out + fi * (env * (1 - a))[..., None] * GAN * 0.92
-    H = np.zeros(lx.shape, f32); Wm = np.ones(lx.shape, f32)
-    if not es_frente: out = texto_espalda(out, X, Y)
+    H = np.zeros(lx.shape, f32); Wm = np.ones(lx.shape, f32); Pf = np.zeros(lx.shape, f32)
+    if ROTULOS:                                                  # rótulos en puff: pecho (frente) y nuca (espalda), sobre el centro
+        C, yc = ROTULOS['pecho' if es_frente else 'nuca']
+        out, H, Wm, Pf = (bordar if C.get('bordado') else puff)(out, H, Wm, Pf, X, Y, C, 0.0, yc, seed + 90)
+    elif not es_frente: out = texto_espalda(out, X, Y)
     # --- costuras a la vista (hombro y sisa): orilla cruda de 6 mm hacia el cuerpo, con hilo lila ---
     for pts, sd in (([(NW, 0), (SX, -SD)], 20), ([(-NW, 0), (-SX, -SD)], 21), ([(SX, -SD), (HC, -SD - AH)], 22), ([(-SX, -SD), (-HC, -SD - AH)], 23)):
         d, arc = dist_poly(X, Y, pts)
@@ -279,9 +406,13 @@ def cuerpo(name, photo, INK, F, caida, seed, es_frente):
         lab = mix(lab, np.broadcast_to(VINO * 0.85, lab.shape), ta)
         out = out * (1 - 0.35 * (1 - box) * sstep(-2.2, -0.2, np.minimum(np.minimum(lx - ex0, ex0 + ew - lx), np.minimum(ly - ey0, ey0 + eh - ly))))[..., None]
         out = mix(out, lab, box); H = np.where(box > 0.5, ALTO_HEM + 0.35, H); Wm = Wm * (1 - box)      # la etiqueta va cosida encima del dobladillo
+        en = (ly > ey0 - 2) & (ly < ey0 + eh + 2)                                # solo a lo alto de la etiqueta
+        ys, xs = np.where(en); r0, r1 = ys.min(), ys.max() + 1
         for xx in (ex0 + 1.4, ex0 + ew - 1.4):                                  # costura en los dos extremos
-            out, H = pespunte(out, H, lx - xx, ly, BASE * 0.7, largo=1.6, hueco=0.8, ancho=0.35, fuerza=0.8 * 1.0, alto=0.1)
-    put(rect, out, H, Wm)
+            arc = np.clip(ly[r0:r1] - ey0, 0.4, eh - 0.4) - 0.4                  # las puntadas no se salen de la etiqueta
+            dd = np.hypot(lx[r0:r1] - xx, ly[r0:r1] - np.clip(ly[r0:r1], ey0 + 0.4, ey0 + eh - 0.4))
+            out[r0:r1], H[r0:r1] = pespunte(out[r0:r1], H[r0:r1], dd, arc, BASE * 0.7, largo=1.6, hueco=0.8, ancho=0.35, fuerza=0.8, alto=0.1)
+    put(rect, out, H, Wm, Pf)
 
 def curva_cuello(caida):
     """Borde libre del cuello (el del canalé), de un hombro al otro, en mm del patrón."""
@@ -307,7 +438,8 @@ def puno(name, seed):
     put(rect, rib, hr + 0.40 - 0.30 * sstep(CUFF - 2.0, CUFF, ly) + 0.25 * np.exp(-(ly / 1.6) ** 2), np.zeros(lx.shape, f32))
 
 def texto_espalda(out, X, Y):
-    """'Reliq' pequeño bajo el cuello de la espalda (en la foto venía mal escrito)."""
+    """'Reliq' pequeño bajo el cuello de la espalda, con la fuente y como tinta plana. Solo se usa si las fotos no traen
+    un rótulo que calcar ('rotulo' en fotos_reliq.py); si lo traen, la nuca lleva ese mismo rótulo, en puff."""
     if not FONT: return out
     ppm = 8.0; W_, H_ = int(120 * ppm), int(40 * ppm)
     im = Image.new('L', (W_, H_), 0); f = ImageFont.truetype(FONT, int(21 * ppm))
@@ -381,6 +513,45 @@ def manga(name, frente, espalda, frente_en_x_negativo, seed):
 
 print('estampado por capas, textura de', N, 'px')
 Ff, Fb = FOTOS['frente'], FOTOS['espalda']
+ROTULOS = None
+if 'rotulo' not in Ff and os.path.exists(SIM + '/rotulos.json'):
+    os.remove(SIM + '/rotulos.json')                     # el de una corrida anterior: Blender le pondría un bordado que ya no va
+if 'rotulo' in Ff:
+    # El rótulo del concepto se calca una vez (limpio) y se usa dos veces: grande en el pecho y chico en la nuca.
+    Rt = Ff['rotulo']; lmin = Rt.get('linea_min', 1.0); crece = Ff['s0'] / Ff['s']    # el rótulo crece con la talla, igual que el dibujo
+    sp = rotulo.silueta(front, Rt['caja'], 1 / Ff['s'], lmin)
+    yp = Ff['ancla'][1] - (sp['centro_foto'][1] - Ff['ancla'][0]) / Ff['s']        # a la altura que tiene en la foto
+    sn = rotulo.a_ancho(front, Rt['caja'], Rt['ancho_nuca'] * crece, lmin)
+    yn = -(BD + RIB) - Rt['bajo_cuello_nuca'] * crece - sn['alto'] / 2
+    TEC = Rt.get('tecnica', 'bordado')                                             # 'bordado' o 'puff'
+    if TEC == 'bordado':
+        hilo = tuple(Rt.get('hilo', bordado.COLOR)); EST = Rt.get('estilo', 'realce')  # 'realce' (con relieve) o 'plano'
+        # en la nuca los trazos miden de 1 a 3 mm: no admiten espuma (pide 3 mm o más). Va en satén (el hilo atraviesa
+        # el trazo) apenas realzado con capas de base, menos de 1 mm
+        kn = dict(tope=0.7, cruza=True) if EST == 'realce' else {}
+        ROTULOS = dict(pecho=(capa_bordado(sp, 'pecho', hilo, EST), yp), nuca=(capa_bordado(sn, 'nuca', hilo, EST, **kn), yn))
+    else:
+        ROTULOS = dict(pecho=(capa_puff(sp, ALTO_PUFF), yp), nuca=(capa_puff(sn, 0.6 * ALTO_PUFF), yn))
+    datos = dict(tecnica=TEC, **({'estilo': EST} if TEC == 'bordado' else {}))
+    for n, pz, s_, yc, caida in (('pecho', 'Frente', sp, yp, FD), ('nuca', 'Espalda', sn, yn, BD)):
+        C = ROTULOS[n][0]; bajo = -(caida + RIB) - (yc + s_['alto'] / 2)
+        print('  rótulo %s, %s: %.1f x %.1f cm, centrado; su orilla de arriba queda %.1f cm bajo la costura del cuello'
+              % ('del pecho' if n == 'pecho' else 'de la nuca', ('bordado con relieve' if EST == 'realce' else 'bordado') if TEC == 'bordado' else 'en puff',
+                 s_['ancho'] / 10, s_['alto'] / 10, bajo / 10))
+        # dónde quedó, en mm de su pieza (x desde la orilla izquierda, y desde el bajo): lo usa estudio.py para los acercamientos
+        r = dict(pieza=pz, x=HC, y=L + yc, ancho=round(float(s_['ancho']), 1), alto=round(float(s_['alto']), 1), bajo_cuello=round(float(bajo), 1))
+        if TEC == 'bordado':
+            # el rectángulo de la textura (u0, v0, u1, v1) que ocupan los mapas finos del bordado
+            isl = ISL[pz]; e = isl['scale']; W0, H0 = C['px']; x0 = HC - s_['ancho'] / 2 - C['mg']; y1 = L + yc + s_['alto'] / 2 + C['mg']
+            r.update(mapas='bordado_' + n, uv=[isl['offset'][0] + x0 * e, isl['offset'][1] + (y1 - H0 / C['ppm_fino']) * e,
+                                               isl['offset'][0] + (x0 + W0 / C['ppm_fino']) * e, isl['offset'][1] + y1 * e],
+                     estilo=C['estilo'], relieve=round(C['relieve'], 2), tope_mapa=bordado.TOPE_MAPA, fibra_mapa=bordado.FIBRA_MAPA,
+                     area_cm2=round(C['area'] / 100, 1), puntadas=C['puntadas'], direcciones=[round(x) for x in C['direcciones']], relleno=round(C['relleno'], 2))
+            print('    %.0f cm2 de hilo, relieve hasta %.1f mm, unas %d a %d puntadas (regla gruesa: la cuenta buena la da el ponchado)'
+                  % (C['area'] / 100, C['relieve'], *C['puntadas']))
+        datos[n] = r
+    json.dump(datos, open(SIM + '/rotulos.json', 'w'), indent=1)
+    front = sin_rotulo(front, Ff)
 INKF = tinta(front, Ff, 'frente', 60); INKB = tinta(back, Fb, 'espalda', 40)
 _g = np.clip(gblur((INKF[0] * INKF[1][..., None]).mean(-1), 11.0), 0, None)
 INKFL = (0.36 * (1 - np.exp(-_g / 0.36)))[..., None] * np.array([1.0, 0.98, 0.93], f32)   # solo humo: sin color ni formas reconocibles
@@ -391,6 +562,6 @@ manga('Manga R', (front, INKF, Ff['manga_izq']), (back, INKB, Fb['manga_izq']), 
 cuello('Cuello frente', FD, 15); cuello('Cuello espalda', BD, 16)
 if not SIN_PUNO: puno('Puno L', 17); puno('Puno R', 18)
 Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT)
-mat = np.stack([np.clip(0.5 + hmap / 2.6, 0, 1), wmask, np.zeros_like(wmask)], -1)
+mat = np.stack([np.clip(0.5 + hmap / 2.6, 0, 1), wmask, pmask], -1)
 Image.fromarray((mat * 255 + 0.5).astype(np.uint8)).save(OUTM)
 print('textura', OUT, '| material', OUTM, '| mm por unidad de textura %.1f' % MMUV)
