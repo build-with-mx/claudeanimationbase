@@ -1,7 +1,7 @@
 {
  "medidas_mm": {
   "pecho": 620.0,
-  "largo": 800.0,
+  "largo": 760.0,
   "hombros": 580.0,
   "inclinacion_hombro": 14.0,
   "sisa": 280.0,
@@ -15,10 +15,16 @@
   "dobladillo": 28.0,
   "dobladillo_manga": 22.0,
   "cuello_proporcion": 0.82,
-  "alto_puno": 0
+  "forro_frente": 1.0,
+  "forro_sobre_doblez": 5.0,
+  "vista_cuello": 80.0,
+  "vista_hombro": 50.0,
+  "vista_capas": 2.0,
+  "alto_puno": 0,
+  "margen_forro": 0
  },
  "costuras_mm": {
-  "costado": 473.3,
+  "costado": 433.3,
   "hombro": 193.2,
   "sisa": 281.4,
   "sisa_recta": 280.7,
@@ -49,14 +55,14 @@
    "cortar": 1,
    "tela": "principal",
    "ancho_mm": 640.0,
-   "alto_mm": 840.1
+   "alto_mm": 800.1
   },
   {
    "nombre": "ESPALDA",
    "cortar": 1,
    "tela": "principal",
    "ancho_mm": 640.0,
-   "alto_mm": 840.0
+   "alto_mm": 800.0
   },
   {
    "nombre": "MANGA",
@@ -71,19 +77,33 @@
    "tela": "canalé del cuello",
    "ancho_mm": 447.0,
    "alto_mm": 68.0
+  },
+  {
+   "nombre": "FORRO DEL FRENTE",
+   "cortar": 1,
+   "tela": "de forro",
+   "ancho_mm": 640.0,
+   "alto_mm": 767.1
+  },
+  {
+   "nombre": "VISTA DE CUELLO",
+   "cortar": 2,
+   "tela": "de forro",
+   "ancho_mm": 318.9,
+   "alto_mm": 123.0
   }
  ],
  "ploteo_mm": [
   900,
-  2396
+  3106
  ],
  "carta": {
   "columnas": 4,
-  "filas": 6,
-  "hojas": 21,
+  "filas": 9,
+  "hojas": 30,
   "armado_mm": [
    760,
-   1500
+   2250
   ]
  },
  "comprobaciones": [
@@ -105,7 +125,7 @@
   },
   {
    "bien": true,
-   "texto": "costado de 473 mm"
+   "texto": "costado de 433 mm"
   }
  ]
 }

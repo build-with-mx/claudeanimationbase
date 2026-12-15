@@ -47,6 +47,8 @@ new one, so the new one is at least that good.
    for shoulders and arm) resizes the mannequin. Check the placement first with `solo=colocar` (8 s: the
    crossed-triangle count must end at 0, otherwise change the mesh spacing by 1 mm), then run at 16 mm with
    `pdf=22`. A person's body measures go on the command line only, never into a file: the repository is public.
+   **Heavy fabric and lining:** `gsm=320` simulates a 320 g/m² body fabric and `forro=170` a lined front (one
+   heavier, stiffer layer: an approximation; the back-neck facing is not simulated).
 2. **Check before texturing** - `revisar_sim.py <folder> [map.png]` must end in `BIEN`: no row of the front
    or back where the cloth doubles back on itself, cuffs facing outwards (without cuffs: the last 60 mm of
    each sleeve facing outwards and its edge level). It also prints how far from the wrist each sleeve edge
@@ -252,9 +254,12 @@ General:
   length from the neck-shoulder point, shoulder seam to seam, sleeve from the shoulder seam to the sleeve's
   end, cuff included if it has one).
 - The real pattern and the tech sheet are not made here: `marca/linea/herramientas/confeccion/` turns a
-  garment `medidas.json` into a full-size pattern (plotter PDF, tiled letter PDF, DXF) and a five-page tech
-  sheet (seven with a `bordado` key: where each embroidery goes, drawn on the flat with its measures, the
-  workshop notes, questions and a test before embroidering the garment). Its `LEEME.md` has the commands and what each measure means. A `medidas.json` without `alto_puno`
+  garment `medidas.json` into a full-size pattern (plotter PDF, tiled letter PDF, DXF) and a tech sheet of
+  about seven pages (two more with a `bordado` key: where each embroidery goes, drawn on the flat with its
+  measures, the workshop notes, questions and a test; then real reference photos with numbered callouts from
+  `fotos_referencia`). `--idioma en` writes the English tech pack and pattern, with the garment texts from a
+  `medidas.en.json` next to the Spanish one, and measurements in centimetres and inches. Front lining
+  (`forro_frente`) and a back-neck facing (`vista_cuello`) cover the reverse of the embroidery inside. Its `LEEME.md` has the commands and what each measure means. A `medidas.json` without `alto_puno`
   is a cuffless garment: the sleeve pattern then carries its own hem (with a mirrored hem allowance) and
   `a_3d.py` prints `CUFF=0 SE=<boca_manga>`. When cuffs are added or removed, the drawings, tables and
   pattern follow by themselves but the sheet's texts (materials, details, sewing steps, stitches) must be

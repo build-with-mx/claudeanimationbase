@@ -1,0 +1,339 @@
+{
+  "marca": "Reliq",
+  "prenda": "Long-sleeve waffle thermal “Reliquias”",
+  "talla": "Custom 01 · provisional",
+  "version": "4",
+  "fecha": "15 Dec 2026",
+  "estado": "No physical sample yet: measurements to be confirmed by sewing a sample",
+  "nota_talla": "Custom size, one garment only: not graded to other sizes yet.",
+  "muestras_de_color": [
+    [
+      "body and sleeves: washed black (charcoal)",
+      "#29282c"
+    ],
+    [
+      "neck rib and visible thread: ash lilac",
+      "#7c6f8a"
+    ],
+    [
+      "“Reliq” embroidery: wine thread",
+      "#822e44"
+    ]
+  ],
+  "materiales": [
+    [
+      "Shell fabric",
+      "Heavyweight waffle (thermal) knit, 100 % cotton, 300 to 340 g/m² (order 320 g/m² ± 5 %). Washed black (charcoal). Standard thermals weigh 180 to 250 g/m²: this one must feel thick.",
+      "{tela}"
+    ],
+    [
+      "Lining fabric",
+      "Single jersey, 100 % combed cotton, black, 150 to 180 g/m² (24/1 or 30/1 yarn). Flat-lines the front and makes the back neck facing: it covers the reverse of both embroideries on the inside.",
+      "{forro}"
+    ],
+    [
+      "Neck rib",
+      "1×1 rib with elastane, ash lilac.",
+      "{canale_cuello}"
+    ],
+    [
+      "Thread",
+      "Polyester. Ash lilac in the needle for visible topstitching (neck, shoulders and armholes), with a black bobbin so the lilac does not show on the lining. Black for overlock, hems and basting.",
+      "1 cone or spool of each colour"
+    ],
+    [
+      "Shoulder tape",
+      "Cotton tape or bias tape, 6 to 10 mm, so the shoulder does not stretch under the weight.",
+      "2 pieces of {hombro} cm"
+    ],
+    [
+      "Labels",
+      "Woven brand labels: one 4.6 × 1.7 cm for the back neck (sewn to the facing only, never to the shell) and one 3.6 × 1.3 cm flat hem label on the front. If they do not exist yet, the sample is made without them.",
+      "2 (when available)"
+    ],
+    [
+      "Embroidery",
+      "Supplied by the embroidery workshop: no. 40 polyester thread in wine (no. 60 at the back neck), 3 mm 3D puff foam, 2 to 2.5 oz cutaway backing and water-soluble topping. See pages {hb} and {hb2}.",
+      "For both letterings"
+    ]
+  ],
+  "detalles": [
+    [
+      "Neck",
+      "Lilac rib neckband folded in half; finished height 2.4 cm. The band join sits at centre back. The seam allowance is pressed toward the body and held with a lilac topstitch 4 mm from the seam."
+    ],
+    [
+      "Shoulders and armholes",
+      "Exposed seam: allowance shows on the right side, raw edge trimmed to 6 mm, one row of lilac topstitch at 3 mm. At the shoulder it is pressed toward the back (pressed open, the lining would show); at the armhole, toward the body."
+    ],
+    [
+      "Front lining",
+      "Black jersey cut from the front pattern; it ends {forro_doblez} cm short of the hem fold. Basted to the wrong side of the front 3 mm from the edge; from then on both layers are sewn as one. It covers the reverse of the chest embroidery."
+    ],
+    [
+      "Back neck facing",
+      "Double-layer jersey: {vista} cm deep at centre back and {vista_hombro} cm along each shoulder. Caught in the neck and shoulder seams; free lower edge, no topstitching through the shell. It covers the reverse of the small embroidery."
+    ],
+    [
+      "Sleeves and side seams",
+      "Flat sleeve cap (its top edge is straight), set in flat. Then the side seam and underarm seam are closed in one pass, as a regular seam on the inside."
+    ],
+    [
+      "Sleeve edge",
+      "No cuff: the sleeve is one piece and ends in a {dobladillo_manga} cm hem, two-needle coverstitch in matching (black) thread, like the bottom hem. The opening is {boca} cm around: the hand goes through without stretching the fabric."
+    ],
+    [
+      "Bottom hem",
+      "{dobladillo} cm hem, two-needle coverstitch in matching (black) thread. Wide on purpose: the edge must stand out. The lining does not go into the fold."
+    ],
+    [
+      "Labels",
+      "Back neck: sewn to the facing on all 4 sides, centred, 7 mm below the neck seam; no stitches go through the shell. Front: flat hem label on the outside, over the hem, 5 cm from the wearer's right side seam, sewn at both ends."
+    ]
+  ],
+  "pasos": [
+    [
+      "Pre-wash",
+      "Wash and dry the shell fabric and the lining twice, the way the garment will be washed: cotton shrinks 3 to 5 %, and if the two fabrics shrink differently the seams pucker. Steam press without stretching."
+    ],
+    [
+      "Block cutting",
+      "Cut front and back first as blocks: the piece outline plus 5 cm on every side (see the marker). Mark centre line and neckline on each block with basting or chalk. Sleeves, neckband and lining are cut to the pattern straight away."
+    ],
+    [
+      "Print",
+      "If the garment is printed, print the blocks and the sleeves before embroidering."
+    ],
+    [
+      "Embroider",
+      "First the test on the 30 × 30 cm square, with a piece of lining behind it to feel the result. Then the chest on the front block and the back neck on the back block (pages {hb} and {hb2}). Remove the topping, trim the backing to 6 mm around the embroidery with rounded corners, and do not press on the relief. Let the blocks rest flat for 24 h."
+    ],
+    [
+      "Re-cut",
+      "Lay the pattern on each block, matching centre and neckline to the marks, and cut the final piece."
+    ],
+    [
+      "Lining",
+      "Lay the lining on the wrong side of the front, wrong sides together, and baste 3 mm from the edge with a long straight stitch (4 to 5 mm stitch length). From here on, front and lining are one layer."
+    ],
+    [
+      "Back neck facing",
+      "Sew the two facing layers along the lower curve, right sides together; turn and press. Sew the neck label to the facing only, on all 4 sides. Baste the facing to the wrong side of the back along the neckline and shoulders."
+    ],
+    [
+      "Shoulders",
+      "Join front and back at the shoulders, wrong sides together, so the allowance ends up outside. Sew at {margen} cm with a straight stitch, with the tape on the inside. Grade lining and facing to 3 mm inside the allowance and trim the shell to 6 mm. Press the allowance toward the back and hold it with a lilac topstitch at 3 mm, on the back side."
+    ],
+    [
+      "Neck",
+      "Join the neckband into a ring and fold it in half lengthwise, right side out. Distribute it around the neckline matching its four marks: the join at centre back, the shoulder notches at the shoulder seams and the centre notch at centre front. Overlock it on, catching lining and facing, stretching only the band. Check the head goes through. Press the allowance toward the body and topstitch in lilac at 4 mm."
+    ],
+    [
+      "Sleeves",
+      "Set each sleeve in flat to its armhole, also wrong sides together: the centre notch of the cap goes to the shoulder seam and the other two to the mid-armhole notches. Grade the lining to 3 mm, trim the allowance to 6 mm, press it toward the body and hold it with a lilac topstitch at 3 mm."
+    ],
+    [
+      "Side seams",
+      "Close the side seam and underarm seam in one pass, right sides together, with overlock, matching the armhole seams at the underarm. The lining is caught in the seam."
+    ],
+    [
+      "Hems",
+      "Turn up {dobladillo_manga} cm at each sleeve opening and {dobladillo} cm at the bottom (the lining stays above the fold), and sew with a two-needle coverstitch in black thread. On the pattern the sleeve edge flares slightly beyond the fold line: this lets the hem sit flat without pulling."
+    ],
+    [
+      "Label and final check",
+      "Sew on the flat hem label. Steam press without stretching the rib or flattening the embroidery, and measure the garment against the table on page 1."
+    ]
+  ],
+  "nota_costura": "Simpler option for the first sample: sew shoulders and armholes on the inside, as regular seams, and add the lilac topstitch on top. From a distance it looks similar and it lets you test the fit; the exposed seam is done on the final sample.",
+  "puntadas": [
+    "Inside seams (side seams and neck): 4-thread overlock (ISO 514).",
+    "Exposed seams, basting and labels: lockstitch (ISO 301). At the shoulder, with tape, it must not stretch; at the armhole, if the fabric stretches a lot, narrow zigzag (ISO 304).",
+    "Bottom and sleeve hems: two-needle bottom coverstitch (ISO 406). Lilac topstitching: single needle, 3 mm stitch length; on the neck, which does stretch, single-needle chainstitch (ISO 401) or narrow zigzag (ISO 304).",
+    "Facing edge, only if it is cut as a single layer: 3-thread overlock (ISO 504).",
+    "Ballpoint needle 80/12; 90/14 if it skips stitches where many layers meet.",
+    "Never a rigid lockstitch (ISO 301) on the neck or hems: it breaks when stretched."
+  ],
+  "acabados": [
+    "Washed black (charcoal) with a worn look. For a single garment the practical route is buying the fabric already in that shade.",
+    "Soft wear on seams and edges, as on the 3D model: in production it comes from an industrial garment wash (enzyme or stone), done by batch. It can be skipped on a one-off sample.",
+    "Final steam press, without stretching the neck."
+  ],
+  "estampado": [
+    "The design has an all-over airbrush-style print on front, back and sleeves. The current artwork is a concept image: it does not have the resolution to print at full size and must be redrawn before printing.",
+    "The word “Reliq” is not printed: it is embroidered with relief on the chest and, small, at the back neck (page {hb}). It is embroidered on the blocks, before sewing, so the reverse of the embroidery ends up covered by the lining and the facing.",
+    "Recommended first sample: unprinted, to check fit, weight and lining before spending on the artwork.",
+    "Print options, to be decided: (1) airbrush with textile paint on the blocks, one-off piece; (2) screen print on the blocks, worth it in volume; (3) DTF transfer by zones: on waffle it may not bond in the cells, and never in the embroidery area. Sublimation is not an option: it needs white polyester and this fabric is black cotton."
+  ],
+  "cuidado": [
+    "Machine wash cold, inside out, gentle cycle, with dark colours; preferably in a mesh bag so the embroidery does not snag.",
+    "Do not bleach. Do not dry clean.",
+    "Line dry or dry flat in the shade; do not tumble dry.",
+    "Warm iron on the reverse; never on the print or the embroidery."
+  ],
+  "muestra": [
+    "Sew sample 1 unprinted, in the final fabric: 320 g/m² waffle with its lining.",
+    "Measure it laid flat and write each measurement in the “Sample” column on page 1. It must be within tolerance.",
+    "Try it on and check: the head goes through without forcing and the neck lies flat, without waves or gaps; both shoulders sit at the same height; with the arm hanging, the sleeve ends at the wrist or just over the hand, and does not ride up too much when the arm bends; the hand goes easily through the sleeve opening; the length falls where intended.",
+    "Check the inside: when worn, the embroidery must not be felt or scratch. If the backing edge can be felt through the lining, add the soft fusible cover from page {hb2} on sample 2.",
+    "Weigh it: about 540 g is expected, and the front (with lining and embroidery) weighs about 1.5 times the back. If the front pulls the garment forward, line the back too on sample 2.",
+    "Write down the changes in centimetres. With those numbers the measurement file is corrected and the pattern and this tech pack are generated again.",
+    "Once the fit is approved, the print is decided and sample 2 is made."
+  ],
+  "bordado": {
+    "aspecto": "Raised embroidery. Each letter puffs up in the middle like a cushion, and the thread follows the length of each stroke, with a satin sheen and no fabric showing between stitches. The real photos on the last pages show the technique on other garments: the artwork is the one on this page.",
+    "rotulos": [
+      {
+        "lugar": "Chest",
+        "posicion": "Outside, centred on the front. Top edge 6.0 cm below the neck seam, measured at centre front.",
+        "tecnica": "3D puff embroidery: foam under the thread."
+      },
+      {
+        "lugar": "Back neck",
+        "posicion": "Outside, centred on the back. Top edge 1.2 cm below the neck seam.",
+        "tecnica": "Flat or slightly raised satin: its 1 to 3 mm strokes cannot take foam."
+      }
+    ],
+    "fotos": [
+      [
+        "../3d/fotos/detalle-rotulo.jpg",
+        "3D model: the relief seen from the side."
+      ],
+      [
+        "../3d/fotos/detalle-bordado.jpg",
+        "3D model, very close: the thread runs along the stroke."
+      ],
+      [
+        "../3d/fotos/detalle-espalda.jpg",
+        "3D model: the small back-neck lettering."
+      ]
+    ],
+    "taller": [
+      "Digitizing: two files, one for each size (the 30 cm file is not scaled down to 5.8 cm). Ask for the machine file (.DST) and the editable file (.EMB or similar). The artwork is a full-size vector, a clean trace of the concept image: the digitizer reviews and adjusts it. At the back neck, 1 mm strokes should be thickened to 1.3 mm.",
+      "No. 40 polyester thread, wine: match it on the workshop's thread chart (reference #822e44). At the back neck, no. 60 with a 65/9 or 70/10 needle.",
+      "Chest relief: soft 3D puff foam, 3 mm, in a colour close to the thread. What goes on top is decided by the test (below). If satin: no underlay on the columns over the foam (it would flatten it); tack the foam down with a light pass before the satin. Density 0.16 to 0.20 mm between stitches (start at 0.18). Cap the ends and close the points, digitized manually (not auto).",
+      "Off the foam (back neck, fine strokes, fills), no stitch longer than 7 mm: longer stitches snag. On the foam, each satin column 3 to 10 mm wide (12 at most). The letter stems are about 16 mm wide (up to 23 at the widest): split them into two columns lengthwise, or use a fill with a satin border. Strokes under 3 mm stay flat.",
+      "Embroider on the block (uncut piece), flat and unstretched in the hoop: the block leaves room for the back-neck hoop next to the neckline. 2 to 2.5 oz cutaway backing behind (one layer; two if it puckers) and water-soluble topping on top, so the thread does not sink into the waffle cells. Ballpoint needle 75/11 (80/12 if needed).",
+      "The chest lettering needs an embroidery field of 36 × 20 cm or more: confirm it before paying for digitizing.",
+      "When finished: remove the topping and trim the backing to 6 mm around the embroidery, with rounded corners; do not press on the relief. Inside, it is covered by the lining (chest) and the facing (back neck). Only if the edge can be felt on the sample: soft fusible cover (skin-side protection), 1 to 2 cm larger, at 150–160 °C for about 15 s, embroidery face down on a thick towel, light pressure."
+    ],
+    "preguntas": [
+      "Whether they do 3D puff embroidery on knitwear (not only caps), and the thickness and firmness of their foam.",
+      "The embroidery field of their largest hoop, and the longest stitch their machine makes.",
+      "Whether they embroider on blocks (uncut pieces) and return them with the backing trimmed to 6 mm.",
+      "Whether they charge separately for 3D digitizing, and any surcharge for the foam and for a single piece.",
+      "Whether they stitch a test on a swatch before the garment, and its cost.",
+      "Whether they have heavy no. 12 thread in wine (for the third test version)."
+    ],
+    "prueba": "The letter R at full size, in three versions, on the same fabric with a piece of lining behind it: on the test square from the marker (if all three do not fit, cut another). Choose with the test in hand:",
+    "variantes": [
+      "Fill that follows the length of the stroke (split stitch, irregular, hand-made look) over the foam, with a satin border. Closest to the reference; less relief, and it may dimple.",
+      "Satin over the foam, with each stem split into two columns lengthwise (a line shows in the middle). Highest relief, but the thread crosses the stroke instead of following it.",
+      "No foam: fill along the stroke with heavy no. 12 thread (100/16 needle) over a padded base (2 or 3 layers of underlay), and the fine strokes in no. 40. Lighter and more flexible; moderate, matte relief, no sheen."
+    ],
+    "nota": "A 30 × 15 cm raised lettering makes that area of the garment stiffer and heavier, and it may pucker the stretch fabric around it. If the test is not convincing, the simplest fix is to reduce it to 17 to 20 cm wide: its stems become 6 to 12 mm, the size foam takes best. Approximate stitch counts, for quoting: chest 25,000 to 43,000; back neck 1,000 to 2,500. The real count comes from the digitizing."
+  },
+  "fotos_referencia": {
+    "nota": "Real photos of other garments and of a workshop, under free licences (author and licence under each photo and in referencias/CREDITOS.md). They only show what a technique looks like: the colours, artwork and measurements of this garment are those on the previous pages.",
+    "fotos": [
+      {
+        "titulo": "Waffle knit: two cell sizes",
+        "marcas": [
+          {
+            "texto": "Big waffle: raised squares you can see and feel; they trap air, which is what makes the fabric warm."
+          },
+          {
+            "texto": "Mini waffle: smoother from a distance; the honeycomb barely shows."
+          },
+          {
+            "texto": "Pinked edge: this is how fabric swatches are cut. Ask for a swatch before buying and use it to choose the cell size (this tech pack does not fix it); for this garment, washed black, 320 g/m²."
+          }
+        ]
+      },
+      {
+        "titulo": "3D puff embroidery: what the chest relief looks like",
+        "marcas": [
+          {
+            "texto": "Satin over foam: the thread wraps the foam and the edge stays rounded, no foam showing."
+          },
+          {
+            "texto": "Capped end: the foam is covered at the ends too."
+          },
+          {
+            "texto": "Flat fill, no foam: compare its height with the “3”."
+          },
+          {
+            "texto": "Base fabric (here, a cap; on this garment, the waffle with cutaway backing behind)."
+          }
+        ],
+        "licencia": "Pexels License"
+      },
+      {
+        "titulo": "Small flat satin: how the back-neck “Reliq” is done",
+        "marcas": [
+          {
+            "texto": "Small letters in flat satin, no foam."
+          },
+          {
+            "texto": "Satin column: stitches cross the stroke edge to edge and cover the fabric."
+          },
+          {
+            "texto": "Knit fabric around it: the embroidery does not pucker it."
+          }
+        ],
+        "licencia": "Pexels License"
+      },
+      {
+        "titulo": "Flat embroidery in the hoop",
+        "marcas": [
+          {
+            "texto": "Hoop: the ring holds the fabric flat, without stretching it."
+          },
+          {
+            "texto": "Embroidered flat, inside the hoop: the blocks of this garment are embroidered this way, before sewing."
+          },
+          {
+            "texto": "Backing underneath: its white edge shows."
+          },
+          {
+            "texto": "Multi-needle head: one needle per thread colour."
+          }
+        ],
+        "licencia": "Pexels License"
+      },
+      {
+        "titulo": "4-thread overlock: how the side seams and neck look inside",
+        "licencia": "Public domain",
+        "marcas": [
+          {
+            "texto": "Needle line: this is where the layers are joined."
+          },
+          {
+            "texto": "Loops: the looper threads wrap the cut edge so the knit does not run."
+          },
+          {
+            "texto": "Wrong side of the garment: overlock always sits inside. On this garment it is sewn in black thread and, on the front, the lining is caught in with it."
+          }
+        ]
+      },
+      {
+        "titulo": "Two-needle coverstitch: the body and sleeve hems",
+        "marcas": [
+          {
+            "texto": "Right side: parallel straight lines; this is how the hem looks from outside (on this garment, in black thread)."
+          },
+          {
+            "texto": "Wrong side: the looper thread crosses from one needle to the other and covers the raw edge of the fold, with no separate overlock."
+          }
+        ]
+      }
+    ],
+    "pendientes": [
+      "Front, wrong side, lining lifted: the embroidery backing trimmed to 6 mm, no loose threads.",
+      "Front, wrong side, lining in place: running a hand over it, the chest embroidery should not be felt.",
+      "Back neck, inside: the double facing covers the reverse of the small “Reliq” and its lower edge hangs free.",
+      "Shoulder, outside: seam pressed toward the back, lilac topstitch even.",
+      "Body and sleeve hems, outside and inside."
+    ]
+  }
+}

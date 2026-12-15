@@ -17,6 +17,8 @@ Claves: brazo (grados que bajan los brazos al final; 30), brazo0 (grados al deja
         am (dónde se coloca la manga sobre el brazo; se calcula solo), calibrar=1 (mide y corrige la colocación de manga
         y puño; se hace solo con otro maniquí u otra manga), pdf (malla de cuello y puños) y cualquier medida de M
         (sin puños: CUFF=0 y SE = contorno de la orilla de la manga, p. ej. CUFF=0 SE=260),
+        gsm=320 (gramaje de la tela del cuerpo en g/m²; sin él, el jersey de algodón del simulador, 176 g/m²),
+        forro=170 (gramaje del forro del frente: el frente se simula como tela doble, más pesada y más tiesa),
         cuerpo=alto:1800,pecho:1000,cintura:820,cadera:980,hombros:395,brazo:565 (mm) para probar la prenda
         en un maniquí de otra talla (hombros y brazo se miden entre articulaciones, no con cinta: el maniquí
         de fábrica mide alto 1730, pecho 936, cintura 746, cadera 944, hombros 373, brazo 520).
@@ -124,7 +126,23 @@ for p,m in (() if SIN_PUNO else ((PL,ML),(PR,MR))):     # manga fruncida al puñ
 chk=c.sew_check(); print('costuras',json.dumps(chk)[:600])
 fid=c.fabric_create(preset='cotton_jersey_knit',name='Termica waffle')['fabric']['id']
 rid=c.fabric_create(preset='rib_knit',name='Canale')['fabric']['id']
-c.fabric_assign(panels=[F,B,ML,MR],fabric=fid); c.fabric_assign(panels=[CF,CB]+([] if SIN_PUNO else [PL,PR]),fabric=rid)
+JERSEY=c.fabric_presets(id='cotton_jersey_knit')['presets'][0]['physical']
+def pesada(gsm,extra=0.0):
+    # Tela más pesada: el waffle grueso pesa y dobla más que el jersey (la rigidez a la flexión crece rápido con el
+    # grosor: aquí, con el cuadrado del gramaje). Un forro suma su peso y un poco de rigidez. Es una aproximación.
+    k=gsm/JERSEY['density']; t=dict(density=gsm+extra, thickness=round(JERSEY['thickness']*k**0.5+extra/300,2))
+    kb=k*k*(1+extra/gsm)
+    for b in ('bending_warp','bending_weft','bending_bias'): t[b]=round(min(JERSEY[b]*kb,40.0),2)
+    return t
+if 'gsm' in OPT:
+    c.fabric_update(id=fid,physical=pesada(float(OPT['gsm'])))
+    print('tela del cuerpo',json.dumps(pesada(float(OPT['gsm']))))
+FID_FRENTE=fid
+if 'forro' in OPT:
+    FID_FRENTE=c.fabric_create(preset='cotton_jersey_knit',name='Frente con forro')['fabric']['id']
+    t=pesada(float(OPT.get('gsm',JERSEY['density'])),float(OPT['forro'])); c.fabric_update(id=FID_FRENTE,physical=t)
+    print('frente con forro',json.dumps(t))
+c.fabric_assign(panels=[F,B,ML,MR],fabric=fid); c.fabric_assign(panels=[F],fabric=FID_FRENTE); c.fabric_assign(panels=[CF,CB]+([] if SIN_PUNO else [PL,PR]),fabric=rid)
 json.dump({'medidas':M,'paneles':{p['name']:p for p in c.pattern_get()['panels']}},open(OUT+'/pattern.json','w'))
 
 # colocar los paneles alrededor del maniquí

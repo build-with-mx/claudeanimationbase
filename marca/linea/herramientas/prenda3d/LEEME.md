@@ -26,6 +26,11 @@ Todo se corre desde esta carpeta. `SIM` es la carpeta de trabajo que tú elijas 
 Para probar rápido una medida: `python3 prenda.py 22 80 prueba L=820` (1 a 2 min, malla más gruesa).
 Para probar la luz o el encuadre de una foto: `estudio.py SIM SIM/prueba --prueba --tomas frente --lado 640 --muestras 32` (20 s).
 
+**Tela pesada y forro.** `gsm=320` simula una tela del cuerpo de 320 g/m² (sin él, el jersey del simulador, de
+176 g/m²): más peso, más grosor y más rigidez. `forro=170` simula el frente forrado como una tela doble (suma el
+peso del forro y un poco de rigidez). Ejemplo: `python3 prenda.py 16 150 SIM <medidas> gsm=320 forro=170`. Es una
+aproximación: el motor no tiene dos capas reales, y la vista de la nuca no se simula.
+
 ### Otra talla u otro cuerpo
 
 Para ver cómo le queda una talla a una persona distinta del maniquí de fábrica:

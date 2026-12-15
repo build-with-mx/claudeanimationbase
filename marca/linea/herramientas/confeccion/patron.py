@@ -2,12 +2,21 @@
 
 Prenda: manga larga de hombro caído con cuello de canalé (la térmica Reliq), con o sin puños.
 Piezas: frente, espalda, manga, tira de cuello y, si lleva, puño. Todo en milímetros.
+Con forro_frente 1 lleva además el forro del frente (doble fondo: tapa por dentro el revés del bordado del pecho): el
+mismo trazo y los mismos márgenes que el frente (se hilvana a él y se cose como una sola capa; dentro de las costuras por
+fuera se recorta después a 3 mm), pero termina forro_sobre_doblez mm arriba del doblez del bajo, dentro del dobladillo.
+Con vista_cuello (mm bajo la costura del cuello, al centro de la espalda) lleva una vista de cuello que tapa por dentro el
+bordado de la nuca: llega vista_hombro mm a lo largo de cada hombro y su orilla de abajo queda suelta. Con vista_capas 2
+se corta doble y las dos capas se cosen por esa curva (margen de 6 mm) y se voltean; con 1, la curva va sin margen y se
+remata con overlock.
 Sin puños (alto_puno 0 o ausente en medidas.json) la manga es una sola pieza que llega hasta su orilla y termina en
 dobladillo; como la manga se va angostando, el margen de ese dobladillo va en espejo (se abre hacia la orilla): así, al
 doblarlo hacia adentro, mide lo mismo que la manga que tiene encima y no jala.
 
-Uso:  python3 patron.py <medidas.json> <carpeta_salida> [contorno_de_cabeza_mm]
+Uso:  python3 patron.py <medidas.json> <carpeta_salida> [contorno_de_cabeza_mm] [--idioma en]
       (con el contorno de cabeza revisa además que el cuello pase; ese dato no se guarda en ningún archivo)
+      Con --idioma en los rótulos del patrón van en inglés y los archivos se llaman pattern-plotter.pdf,
+      pattern-letter.pdf y pattern.dxf (patron.json es el mismo).
 Sale: patron-ploteo.pdf   una sola hoja a tamaño real, para plotter de 90 cm de ancho (piezas completas)
       patron-carta.pdf    lo mismo en hojas carta para imprimir en casa y pegar (medias piezas, al doblez)
       patron.dxf          piezas completas para talleres que trabajan con computadora (milímetros)
@@ -15,6 +24,9 @@ Sale: patron-ploteo.pdf   una sola hoja a tamaño real, para plotter de 90 cm de
 El patrón incluye márgenes de costura. Es una propuesta: se valida cosiendo una muestra.
 """
 import json, math, os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from idioma import _
 
 MM = 72 / 25.4                      # puntos de PDF por milímetro
 CARTA = (215.9, 279.4)              # hoja carta en mm
@@ -136,23 +148,49 @@ def trazar(m):
         k0 = 0.5523 * caida; k1 = 0.5523 * NX
         return bezier(N, (N[0] - n[0] * k0, N[1] - n[1] * k0), (k1, -caida), (0.0, -caida))
 
-    def cuerpo(nombre, caida, mitad):
-        costado = [(HC, -L), U]; esc = cuello(caida)
-        lados = [dict(nombre='costado', pts=costado, margen=MG), dict(nombre='sisa', pts=sisa, margen=MG),
-                 dict(nombre='hombro', pts=hombro, margen=MG)]
+    MF = m['margen_forro'] or MG
+
+    def cuerpo(nombre, caida, mitad, forro=False):
+        """Frente o espalda; con forro=True, el forro del frente (mismo trazo, otros márgenes y más corto abajo)."""
+        yb = -L + m['forro_sobre_doblez'] if forro else -L    # orilla de abajo (en la tela principal, la raya del doblez)
+        nb, mb, mf = ('orilla', 0.0, MF) if forro else ('bajo', DOB, MG)
+        costado = [(HC, yb), U]; esc = cuello(caida)
+        lados = [dict(nombre='costado', pts=costado, margen=MG), dict(nombre='sisa', pts=sisa, margen=mf),
+                 dict(nombre='hombro', pts=hombro, margen=mf)]
+        tela = 'de forro' if forro else 'principal'
         if mitad:
-            tr = ([dict(nombre='bajo', pts=[(0.0, -L), (HC, -L)], margen=DOB)] + lados + [dict(nombre='cuello', pts=esc, margen=MG),
-                  dict(nombre='doblez', pts=[(0.0, -caida), (0.0, -L)], margen=0.0)])
-            p = Pieza(nombre, 1, 'principal', tr, mitad=True)
+            tr = ([dict(nombre=nb, pts=[(0.0, yb), (HC, yb)], margen=mb)] + lados + [dict(nombre='cuello', pts=esc, margen=MG),
+                  dict(nombre='doblez', pts=[(0.0, -caida), (0.0, yb)], margen=0.0)])
+            p = Pieza(nombre, 1, tela, tr, mitad=True)
             p.hilo = ((HC * 0.85, -L * 0.25), (HC * 0.85, -L * 0.8)); p.centro_texto = (HC * 0.45, -L * 0.45)
         else:
             izq = [dict(nombre=t['nombre'] + ' izq', pts=espejo(t['pts']), margen=t['margen']) for t in reversed(lados)]
-            tr = ([dict(nombre='bajo', pts=[(-HC, -L), (HC, -L)], margen=DOB)] + lados
+            tr = ([dict(nombre=nb, pts=[(-HC, yb), (HC, yb)], margen=mb)] + lados
                   + [dict(nombre='cuello', pts=esc + espejo(esc)[1:], margen=MG)] + izq)
-            p = Pieza(nombre, 1, 'principal', tr)
-            p.piquete('cuello', largo(esc), 'centro'); p.piquete('bajo', HC, 'centro'); p.piquete('sisa izq', largo(sisa) / 2)
+            p = Pieza(nombre, 1, tela, tr)
+            p.piquete('cuello', largo(esc), 'centro'); p.piquete('sisa izq', largo(sisa) / 2)
+            if not forro: p.piquete('bajo', HC, 'centro')
             p.hilo = ((HC * 0.62, -L * 0.25), (HC * 0.62, -L * 0.8)); p.centro_texto = (0.0, -L * 0.45)
         p.piquete('sisa', largo(sisa) / 2)
+        return p
+
+    def vista():
+        """Vista de cuello de la espalda (media luna), pieza completa: arriba el escote, a los lados un tramo del hombro y
+        abajo una curva que queda suelta: con dos capas, margen de 6 mm para coserlas y voltearlas; con una, sin margen y
+        rematada con overlock."""
+        c = m['cuello_caida_espalda']; B = (0.0, -c - m['vista_cuello']); a = m['vista_hombro']
+        Ph = (N[0] - u[0] * a, N[1] - u[1] * a)              # en la costura del hombro, a de la orilla del cuello
+        kx, ky = 0.55 * Ph[0], 0.55 * (Ph[1] - B[1])
+        orilla = bezier(B, (B[0] + kx, B[1]), (Ph[0] - n[0] * ky, Ph[1] - n[1] * ky), Ph)
+        esc = cuello(c)
+        doble = m['vista_capas'] >= 2; mo = 6.0 if doble else 0.0
+        tr = [dict(nombre='orilla libre', pts=orilla, margen=mo), dict(nombre='hombro', pts=[Ph, N], margen=MF),
+              dict(nombre='cuello', pts=esc + espejo(esc)[1:], margen=MG), dict(nombre='hombro izq', pts=espejo([Ph, N]), margen=MF),
+              dict(nombre='orilla libre izq', pts=espejo(orilla), margen=mo)]
+        p = Pieza('VISTA DE CUELLO', 2 if doble else 1, 'de forro', tr)
+        if doble: p.notas = ['Las dos capas se cosen por la curva de abajo, derecho con derecho, y se voltean.']
+        p.piquete('cuello', largo(esc), 'centro')
+        p.hilo = ((Ph[0] * 0.49, B[1] * 0.78), (Ph[0] * 0.49, B[1] * 0.31)); p.centro_texto = (0.0, B[1] * 0.62); p.tam = 0.42
         return p
 
     # Manga de copa plana: su borde de arriba mide lo mismo que las dos sisas juntas
@@ -186,7 +224,7 @@ def trazar(m):
             p.hilo = ((-SE * 0.3, -LM * 0.5), (-SE * 0.3, -LM * 0.92)); p.centro_texto = (0.0, -LM * 0.28)
         if SIN_PUNO:                                        # raya por donde se dobla el dobladillo: ahí mide la boca ya terminada
             x0 = 0.0 if mitad else -SE / 2 - MG
-            p.lineas.append(((x0, -LM), (SE / 2 + MG, -LM), 'doblez', 'boca · %.1f cm · doblar aquí: dobladillo de %.1f cm' % (SE / 20 if mitad else SE / 10, DOBM / 10)))
+            p.lineas.append(((x0, -LM), (SE / 2 + MG, -LM), 'doblez', ('boca · %.1f cm · doblar aquí: dobladillo de %.1f cm', SE / 20 if mitad else SE / 10, DOBM / 10)))
             for sx in ((1,) if mitad else (1, -1)):         # piquetes en los dos extremos de la raya de doblez
                 p.piquetes.append(((sx * SE / 2, -LM), (sx * 1.0, 0.0), MG, ''))
         p.piquete('copa', TW / 4)
@@ -219,11 +257,15 @@ def trazar(m):
         puno.notas = ['Los extremos se unen y esa costura va con la de abajo del brazo.']
         punos = [puno]
 
+    forros = []
+    if m['forro_frente']: forros.append((cuerpo('FORRO DEL FRENTE', m['cuello_caida_frente'], False, True),
+                                        cuerpo('FORRO DEL FRENTE', m['cuello_caida_frente'], True, True)))
+    if m['vista_cuello'] > 0: vi = vista(); forros.append((vi, vi))
     piezas = dict(
         completas=[cuerpo('FRENTE', m['cuello_caida_frente'], False), cuerpo('ESPALDA', m['cuello_caida_espalda'], False),
-                   manga(False), tira] + punos,
+                   manga(False), tira] + punos + [f for f, _m in forros],
         mitades=[cuerpo('FRENTE', m['cuello_caida_frente'], True), cuerpo('ESPALDA', m['cuello_caida_espalda'], True),
-                 manga(True), tira] + punos)
+                 manga(True), tira] + punos + [h for _f, h in forros])
 
     # --- medidas que salen del trazo y comprobaciones
     bajo_brazo = math.hypot((TW - SE) / 2, LM)
@@ -322,7 +364,7 @@ def dibujar(cv, p, ox, oy, rot, m, pie):
         if t['nombre'].startswith('doblez'):
             _linea(cv, pts, 1.1, [14, 4, 2, 4])
             (a, b) = pts[0], pts[-1]; mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-            _texto(cv, mx + 5, my, 'DOBLEZ DE LA TELA · no cortar por esta línea', 10, True, 90)
+            _texto(cv, mx + 5, my, _('DOBLEZ DE LA TELA · no cortar por esta línea'), 10, True, 90)
             for yy in (a[1] + (b[1] - a[1]) * 0.12, a[1] + (b[1] - a[1]) * 0.88):   # corchete del doblez
                 _linea(cv, [(a[0], yy), (a[0] + 14, yy)], 0.9)
         elif t['margen'] > 0:
@@ -333,33 +375,34 @@ def dibujar(cv, p, ox, oy, rot, m, pie):
             q, d = punto_en(pts, L * (0.3 if con_piquete else 0.5)); ang = math.degrees(math.atan2(d[1], d[0]))
             if ang > 90 or ang < -90: ang += 180
             nx, ny = -d[1], d[0]                                                  # hacia adentro de la pieza
-            et = '%s · %.1f cm' % (t['nombre'].replace(' izq', ''), L / 10)
-            if t['nombre'] == 'bajo' and p.nombre in ('FRENTE', 'ESPALDA'): et += ' · dobladillo de %.1f cm' % (m['dobladillo'] / 10)
+            et = '%s · %.1f cm' % (_(t['nombre'].replace(' izq', '')), L / 10)
+            if t['nombre'] == 'bajo' and p.nombre in ('FRENTE', 'ESPALDA'): et += _(' · dobladillo de %.1f cm') % (m['dobladillo'] / 10)
             _texto(cv, q[0] + nx * 7, q[1] + ny * 7 - (2.5 if abs(ang) < 45 else 0), et, 8.5, False, ang, True, 0.25)
     for (q, nn, mg, et) in p.piquetes:                                           # piquetes: del corte a la costura
         f = max(0.0, mg - 10.0)                                                     # del corte hacia adentro, 10 mm como mucho
         _linea(cv, [(q[0] + nn[0] * mg, q[1] + nn[1] * mg), (q[0] + nn[0] * f, q[1] + nn[1] * f)], 1.3)
         if et and not p.elastico:
-            _texto(cv, q[0] - nn[0] * 9, q[1] - nn[1] * 9 - 1.5, et, 7.5, False, 0, True, 0.25)
+            _texto(cv, q[0] - nn[0] * 9, q[1] - nn[1] * 9 - 1.5, _(et), 7.5, False, 0, True, 0.25)
     for (a, b, estilo, et) in p.lineas:
         _linea(cv, [a, b], 0.7, [10, 3, 2, 3], 0.2)
         if et and not p.elastico:                                                # raya de doblez con su texto (dobladillo de la manga)
-            _texto(cv, (a[0] + b[0]) / 2 if not p.mitad else a[0] + (b[0] - a[0]) * 0.52, a[1] + 3.0, et, 8.5, False, 0, True, 0.25)
+            _texto(cv, (a[0] + b[0]) / 2 if not p.mitad else a[0] + (b[0] - a[0]) * 0.52, a[1] + 3.0, _(et[0]) % et[1:] if isinstance(et, tuple) else _(et), 8.5, False, 0, True, 0.25)
     _flecha(cv, p.hilo[0], p.hilo[1])
     hx, hy = (p.hilo[0][0] + p.hilo[1][0]) / 2, (p.hilo[0][1] + p.hilo[1][1]) / 2
     cx, cy = p.centro_texto
     if p.elastico:                                                              # tira de canalé: todo cabe en su mitad de arriba
-        _texto(cv, hx, hy + 2.5, 'hacia aquí estira el canalé (los canales corren a lo corto)', 7.5, False, 0, True, 0.15)
-        _texto(cv, cx, cy + 1.5, '%s · cortar %d en %s · margen de %.0f mm incluido' % (p.nombre, p.cortar, p.tela, m['margen']), 9, True)
+        _texto(cv, hx, hy + 2.5, _('hacia aquí estira el canalé (los canales corren a lo corto)'), 7.5, False, 0, True, 0.15)
+        _texto(cv, cx, cy + 1.5, _('%s · cortar %d en %s · margen de %.0f mm incluido') % (_(p.nombre), p.cortar, _(p.tela), m['margen']), 9, True)
         for j, s in enumerate(p.notas + ['La línea del centro es el doblez: la tira va doble.']):
-            _texto(cv, cx, cy - 3.2 - j * 3.9, s, 7.5, False, 0, True, 0.15)
+            _texto(cv, cx, cy - 3.2 - j * 3.9, _(s), 7.5, False, 0, True, 0.15)
     else:
-        _texto(cv, hx - 4, hy, 'HILO · a lo largo de la tela', 9, False, 90)
-        _texto(cv, cx, cy + 16, p.nombre + (' (mitad)' if p.mitad else ''), 30, True)
-        lin = ['Cortar %d%s · tela %s' % (p.cortar, ' al doblez' if p.mitad else '', p.tela), pie,
-               'Márgenes incluidos: %.0f mm de costura' % m['margen'] + (' · %.0f mm de dobladillo' % m['dobladillo'] if p.nombre in ('FRENTE', 'ESPALDA') else '')
-               + (' · %.0f mm de dobladillo en la boca' % m['dobladillo_manga'] if p.nombre == 'MANGA' and m['alto_puno'] <= 0 else '')]
-        for j, s in enumerate(lin): _texto(cv, cx, cy - 2 - j * 7, s, 11.5, False, 0, True, 0.15)
+        f = getattr(p, 'tam', 1.0)                                                # piezas chicas: letra más chica
+        _texto(cv, hx - 4, hy, _('HILO · a lo largo de la tela'), 9 * max(f, 0.8), False, 90)
+        _texto(cv, cx, cy + 16 * f, _(p.nombre) + (_(' (mitad)') if p.mitad else ''), 30 * f, True)
+        lin = [_('Cortar %d%s · tela %s') % (p.cortar, _(' al doblez') if p.mitad else '', _(p.tela))] + ([pie] if f >= 1 else []) + [
+               _('Márgenes incluidos: %.0f mm de costura') % m['margen'] + (_(' · %.0f mm de dobladillo') % m['dobladillo'] if p.nombre in ('FRENTE', 'ESPALDA') else '')
+               + (_(' · %.0f mm de dobladillo en la boca') % m['dobladillo_manga'] if p.nombre == 'MANGA' and m['alto_puno'] <= 0 else '')] + [_(x) for x in p.notas]
+        for j, s in enumerate(lin): _texto(cv, cx, cy - 2 * f - j * 7 * max(f, 0.65), s, 11.5 * max(f, 0.65), False, 0, True, 0.15)
     cv.restoreState()
 
 
@@ -368,11 +411,11 @@ def _cuadro_prueba(cv, x, y):
     for i in range(1, 10):
         _linea(cv, [(x + i * 10, y), (x + i * 10, y + (5 if i != 5 else 9))], 0.5)
         _linea(cv, [(x, y + i * 10), (x + (5 if i != 5 else 9), y + i * 10)], 0.5)
-    _texto(cv, x + 50, y + 58, 'CUADRO DE PRUEBA', 10, True)
+    _texto(cv, x + 50, y + 58, _('CUADRO DE PRUEBA'), 10, True)
     _texto(cv, x + 50, y + 49, '10 × 10 cm', 13, True)
-    _texto(cv, x + 50, y + 38, 'Mídelo con regla antes de cortar.', 7.5)
-    _texto(cv, x + 50, y + 33, 'Si no mide 10 cm, la impresión', 7.5)
-    _texto(cv, x + 50, y + 28, 'no está a tamaño real (100 %).', 7.5)
+    _texto(cv, x + 50, y + 38, _('Mídelo con regla antes de cortar.'), 7.5)
+    _texto(cv, x + 50, y + 33, _('Si no mide 10 cm, la impresión'), 7.5)
+    _texto(cv, x + 50, y + 28, _('no está a tamaño real (100 %).'), 7.5)
 
 
 def _leyenda(cv, x, y, m, piezas, titulo, sub):
@@ -381,21 +424,22 @@ def _leyenda(cv, x, y, m, piezas, titulo, sub):
     _texto(cv, x, y - 16, sub, 9.5, centro=False, gris=0.2)
     yy = y - 26
     for p in piezas:
-        _texto(cv, x, yy, '%s%s — cortar %d%s en %s' % (p.nombre, ' (mitad)' if p.mitad else '', p.cortar, ' al doblez' if p.mitad else '',
-                                                        p.tela if p.elastico else 'tela ' + p.tela), 8.5, centro=False); yy -= 4.6
+        _texto(cv, x, yy, _('%s%s — cortar %d%s en %s') % (_(p.nombre), _(' (mitad)') if p.mitad else '', p.cortar, _(' al doblez') if p.mitad else '',
+                                                           _(p.tela) if p.elastico else _('tela ' + p.tela)), 8.5, centro=False); yy -= 4.6
     yy -= 2
-    _linea(cv, [(x, yy), (x + 16, yy)], 1.1); _texto(cv, x + 19, yy - 1, 'línea de corte (ya incluye el margen)', 8, centro=False); yy -= 5
-    _linea(cv, [(x, yy), (x + 16, yy)], 0.5, [5, 3], 0.35); _texto(cv, x + 19, yy - 1, 'línea de costura', 8, centro=False); yy -= 5
-    _linea(cv, [(x + 8, yy + 2), (x + 8, yy - 2.5)], 1.2); _texto(cv, x + 19, yy - 1, 'piquete: marca para casar dos piezas (corte de 3 mm en la orilla)', 8, centro=False); yy -= 5
-    _flecha(cv, (x, yy), (x + 16, yy), punta=3.0); _texto(cv, x + 19, yy - 1, 'hilo: esta flecha va a lo largo de la tela (el tejido estira más a lo ancho)', 8, centro=False)
+    _linea(cv, [(x, yy), (x + 16, yy)], 1.1); _texto(cv, x + 19, yy - 1, _('línea de corte (ya incluye el margen)'), 8, centro=False); yy -= 5
+    _linea(cv, [(x, yy), (x + 16, yy)], 0.5, [5, 3], 0.35); _texto(cv, x + 19, yy - 1, _('línea de costura'), 8, centro=False); yy -= 5
+    _linea(cv, [(x + 8, yy + 2), (x + 8, yy - 2.5)], 1.2); _texto(cv, x + 19, yy - 1, _('piquete: marca para casar dos piezas (corte de 3 mm en la orilla)'), 8, centro=False); yy -= 5
+    _flecha(cv, (x, yy), (x + 16, yy), punta=3.0); _texto(cv, x + 19, yy - 1, _('hilo: esta flecha va a lo largo de la tela (el tejido estira más a lo ancho)'), 8, centro=False)
 
 
 def acomodo_ploteo(piezas, ancho=900.0, sep=14.0, borde=10.0):
     """Acomoda las piezas completas en un rollo de 90 cm: cuerpo y, a su lado, las tiras de canalé giradas."""
     P = {p.nombre: p for p in piezas}
     fr, es, ma, ti, pu = P['FRENTE'], P['ESPALDA'], P['MANGA'], P['TIRA DE CUELLO'], P.get('PUÑO')
-    cab = 78.0                                                   # alto del título
-    alto = cab + fr.alto + es.alto + ma.alto + 4 * sep + borde
+    fo, vi = P.get('FORRO DEL FRENTE'), P.get('VISTA DE CUELLO')
+    cab = 78.0 + 4.6 * (len(piezas) - 4)                         # alto del título (crece con la lista de piezas)
+    alto = cab + fr.alto + es.alto + ma.alto + 4 * sep + borde + (sep + fo.alto if fo else 0)
     y = alto - borde - cab - sep
     lug = []
     y -= fr.alto; lug.append((fr, borde, y, 0))
@@ -405,7 +449,11 @@ def acomodo_ploteo(piezas, ancho=900.0, sep=14.0, borde=10.0):
     if pu: lug.append((pu, xd, y + fr.alto - ti.ancho - sep - pu.ancho, 90))
     y -= sep + es.alto; lug.append((es, borde, y, 0))
     prueba = (min(xd, ancho - borde - 100), y + es.alto - 100)
+    if vi:                                                       # la vista, girada, junto a la espalda y bajo el cuadro de prueba
+        assert xd + vi.alto <= ancho - borde and vi.ancho + 100 + sep <= es.alto, 'la vista de cuello no cabe junto a la espalda'
+        lug.append((vi, xd, y + es.alto - 100 - sep - vi.ancho, 90))
     y -= sep + ma.alto; lug.append((ma, borde, y, 0))
+    if fo: y -= sep + fo.alto; lug.append((fo, borde, y, 0))
     return lug, (ancho, alto), cab, prueba
 
 
@@ -415,9 +463,11 @@ def acomodo_carta(piezas, sep=10.0):
     P = {p.nombre: p for p in piezas}
     fr, es, ma, ti, pu = P['FRENTE'], P['ESPALDA'], P['MANGA'], P['TIRA DE CUELLO'], P.get('PUÑO')
     b = 5.0; pu_ancho, pu_alto = (pu.ancho, pu.alto) if pu else (0.0, 0.0)
-    cols = math.ceil(max(fr.ancho + es.ancho + sep, ma.ancho + sep + ti.alto + sep + pu_ancho) / TEJA[0] + 2 * b / TEJA[0] - 1e-9)
+    extra = [q for q in (P.get('FORRO DEL FRENTE'), P.get('VISTA DE CUELLO')) if q]     # tercera fila: forro y vista
+    cols = math.ceil(max(fr.ancho + es.ancho + sep, ma.ancho + sep + ti.alto + sep + pu_ancho, sum(q.ancho + sep for q in extra))
+                     / TEJA[0] + 2 * b / TEJA[0] - 1e-9)
     ancho = cols * TEJA[0]
-    alto_piezas = max(fr.alto, es.alto) + sep + max(ma.alto, ti.ancho) + 2 * b
+    alto_piezas = max(fr.alto, es.alto) + sep + max(ma.alto, ti.ancho) + 2 * b + (sep + max(q.alto for q in extra) if extra else 0)
     filas = math.ceil(alto_piezas / TEJA[1]); alto = filas * TEJA[1]
     y = alto - b - max(fr.alto, es.alto)
     lug = [(fr, b, y, 0), (es, b + fr.ancho + sep, y, 0)]
@@ -425,6 +475,8 @@ def acomodo_carta(piezas, sep=10.0):
     xd = b + ma.ancho + sep
     lug.append((ti, xd, y - sep - ti.ancho, 90))
     if pu: lug.append((pu, xd + ti.alto + sep, y - sep - pu.alto, 0))
+    y3, x3 = y - sep - max(ma.alto, ti.ancho) - sep, b
+    for q in extra: lug.append((q, x3, y3 - q.alto, 0)); x3 += q.ancho + sep
     px, py = xd + ti.alto + sep, y - sep - pu_alto - (sep if pu else 0) - 100   # cuadro de prueba: entero dentro de una sola hoja
     c, f = int((px + 50) // TEJA[0]), int((py + 50) // TEJA[1])
     px = min(max(px, c * TEJA[0] + 22), (c + 1) * TEJA[0] - 108); py = min(max(py, f * TEJA[1] + 8), (f + 1) * TEJA[1] - 116)
@@ -434,11 +486,11 @@ def acomodo_carta(piezas, sep=10.0):
 def pdf_ploteo(ruta, piezas, m, rot):
     from reportlab.pdfgen import canvas
     lug, (W, H), cab, prueba = acomodo_ploteo(piezas)
-    cv = canvas.Canvas(ruta, pagesize=(W * MM, H * MM)); cv.setTitle(rot['titulo'] + ' · patrón a tamaño real'); cv.setAuthor(rot['marca'])
-    _leyenda(cv, 12, H - 10, m, piezas, rot['titulo'], rot['sub'] + ' · ESCALA 1:1 · imprimir al 100 %, sin "ajustar a la hoja"')
+    cv = canvas.Canvas(ruta, pagesize=(W * MM, H * MM)); cv.setTitle(rot['titulo'] + _(' · patrón a tamaño real')); cv.setAuthor(rot['marca'])
+    _leyenda(cv, 12, H - 10, m, piezas, rot['titulo'], rot['sub'] + _(' · ESCALA 1:1 · imprimir al 100 %, sin "ajustar a la hoja"'))
     _cuadro_prueba(cv, *prueba)
     for p, x, y, r in lug: dibujar(cv, p, x, y, r, m, rot['pie'])
-    _texto(cv, W / 2, 4, '%s · hoja de %.0f × %.0f cm · márgenes de costura incluidos' % (rot['titulo'], W / 10, H / 10), 8, gris=0.3)
+    _texto(cv, W / 2, 4, _('%s · hoja de %.0f × %.0f cm · márgenes de costura incluidos') % (rot['titulo'], W / 10, H / 10), 8, gris=0.3)
     cv.showPage(); cv.save()
     return (W, H)
 
@@ -481,7 +533,7 @@ def pdf_carta(ruta, piezas, m, rot):
     usada = {(f, c): any(_toca(pol, (c * TEJA[0], (filas - 1 - f) * TEJA[1], (c + 1) * TEJA[0], (filas - f) * TEJA[1])) for pol in ocupado)
              for f in range(filas) for c in range(cols)}
     hojas = sum(usada.values())
-    cv = canvas.Canvas(ruta, pagesize=(CARTA[0] * MM, CARTA[1] * MM)); cv.setTitle(rot['titulo'] + ' · patrón en hojas carta'); cv.setAuthor(rot['marca'])
+    cv = canvas.Canvas(ruta, pagesize=(CARTA[0] * MM, CARTA[1] * MM)); cv.setTitle(rot['titulo'] + _(' · patrón en hojas carta')); cv.setAuthor(rot['marca'])
     mx, my = (CARTA[0] - TEJA[0]) / 2, (CARTA[1] - TEJA[1]) / 2
     letra = lambda f: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[f]
     # el dibujo completo, guardado una vez y repetido (recortado) en cada hoja
@@ -492,16 +544,16 @@ def pdf_carta(ruta, piezas, m, rot):
     cv.endForm()
     # portada con las instrucciones y el mapa de armado
     _texto(cv, 18, CARTA[1] - 24, rot['titulo'], 17, True, centro=False)
-    _texto(cv, 18, CARTA[1] - 31, rot['sub'] + ' · patrón en hojas carta', 10, centro=False, gris=0.2)
-    pasos = ['1. Imprime todas las hojas al 100 % (tamaño real). En la ventana de impresión NO elijas "ajustar a la página".',
-             '2. Antes de seguir, mide con regla el cuadro de prueba de la hoja %s: debe medir 10 × 10 cm.' % (letra(filas - 1 - int((ly + 50) // TEJA[1])) + str(int((lx + 50) // TEJA[0]) + 1)),
-             '3. Cada hoja trae un marco. Recorta el margen blanco de la derecha y el de abajo, justo por el marco.',
-             '4. Pega las hojas con cinta siguiendo el mapa: la letra es la fila (A arriba) y el número la columna (1 a la izquierda).',
-             '   Los rombos de los bordes deben coincidir con los de la hoja vecina.',
-             '5. Recorta cada pieza por la línea continua. La línea punteada es la costura: ahí no se corta.',
-             '6. FRENTE, ESPALDA y MANGA vienen a la mitad: su orilla recta marcada "doblez" se pone sobre el doblez de la tela.',
-             '7. Son %d hojas. Las casillas grises del mapa quedan vacías y no se imprimen.' % hojas,
-             '8. Si prefieres una sola hoja grande, lleva patron-ploteo.pdf a un centro de copiado con plotter.']
+    _texto(cv, 18, CARTA[1] - 31, rot['sub'] + _(' · patrón en hojas carta'), 10, centro=False, gris=0.2)
+    pasos = [_('1. Imprime todas las hojas al 100 % (tamaño real). En la ventana de impresión NO elijas "ajustar a la página".'),
+             _('2. Antes de seguir, mide con regla el cuadro de prueba de la hoja %s: debe medir 10 × 10 cm.') % (letra(filas - 1 - int((ly + 50) // TEJA[1])) + str(int((lx + 50) // TEJA[0]) + 1)),
+             _('3. Cada hoja trae un marco. Recorta el margen blanco de la derecha y el de abajo, justo por el marco.'),
+             _('4. Pega las hojas con cinta siguiendo el mapa: la letra es la fila (A arriba) y el número la columna (1 a la izquierda).'),
+             _('   Los rombos de los bordes deben coincidir con los de la hoja vecina.'),
+             _('5. Recorta cada pieza por la línea continua. La línea punteada es la costura: ahí no se corta.'),
+             _('6. FRENTE, ESPALDA y MANGA vienen a la mitad: su orilla recta marcada "doblez" se pone sobre el doblez de la tela.'),
+             _('7. Son %d hojas. Las casillas grises del mapa quedan vacías y no se imprimen.') % hojas,
+             _('8. Si prefieres una sola hoja grande, lleva patron-ploteo.pdf a un centro de copiado con plotter.')]
     for j, s in enumerate(pasos): _texto(cv, 18, CARTA[1] - 44 - j * 6, s, 9, centro=False)
     e = min(150.0 / W, 150.0 / H); ox, oy = (CARTA[0] - W * e) / 2, 22.0
     cv.saveState(); cv.translate(ox * MM, oy * MM); cv.scale(e, e); cv.doForm('patron'); cv.restoreState()
@@ -512,7 +564,7 @@ def pdf_carta(ruta, piezas, m, rot):
                 cv.saveState(); cv.setFillGray(0.86); cv.rect(x * MM, y * MM, TEJA[0] * e * MM, TEJA[1] * e * MM, stroke=0, fill=1); cv.restoreState()
             _linea(cv, [(x, y), (x + TEJA[0] * e, y), (x + TEJA[0] * e, y + TEJA[1] * e), (x, y + TEJA[1] * e)], 0.4, None, 0.45, True)
             _texto(cv, x + 4.5, y + TEJA[1] * e - 5.5, letra(f) + str(c + 1), 9, True, gris=0.35)
-    _texto(cv, CARTA[0] / 2, oy - 6, 'Mapa de armado (%.0f × %.0f cm ya pegado)' % (W / 10, H / 10), 9, gris=0.2)
+    _texto(cv, CARTA[0] / 2, oy - 6, _('Mapa de armado (%.0f × %.0f cm ya pegado)') % (W / 10, H / 10), 9, gris=0.2)
     cv.showPage()
     for f in range(filas):
         for c in range(cols):
@@ -525,7 +577,7 @@ def pdf_carta(ruta, piezas, m, rot):
             for (px, py) in ((mx + TEJA[0] / 2, my), (mx + TEJA[0] / 2, my + TEJA[1]), (mx, my + TEJA[1] / 2), (mx + TEJA[0], my + TEJA[1] / 2)):
                 _linea(cv, [(px - 3, py), (px, py + 3), (px + 3, py), (px, py - 3)], 0.5, None, 0.3, True)     # rombos para casar hojas
             _texto(cv, mx + 9, my + TEJA[1] - 9, letra(f) + str(c + 1), 16, True, gris=0.55)
-            _texto(cv, CARTA[0] / 2, my - 7, '%s · hoja %s%d (fila %s, columna %d) · tamaño real (100 %%)' % (rot['titulo'], letra(f), c + 1, letra(f), c + 1), 7.5, gris=0.3)
+            _texto(cv, CARTA[0] / 2, my - 7, _('%s · hoja %s%d (fila %s, columna %d) · tamaño real (100 %%)') % (rot['titulo'], letra(f), c + 1, letra(f), c + 1), 7.5, gris=0.3)
             cv.showPage()
     cv.save()
     return (cols, filas, hojas), (W, H)
@@ -558,7 +610,7 @@ def dxf(ruta, piezas):
         for (a, b, estilo, et) in p.lineas:
             a, b = mv([a, b]); ent(0, 'LINE', 8, 'DOBLEZ', 10, float(a[0]), 20, float(a[1]), 11, float(b[0]), 21, float(b[1]))
         c = mv([p.centro_texto])[0]
-        ent(0, 'TEXT', 8, 'TEXTO', 10, float(c[0] - 60), 20, float(c[1]), 40, 12.0, 1, sin_acentos('%s  CORTAR %d' % (p.nombre, p.cortar)))
+        ent(0, 'TEXT', 8, 'TEXTO', 10, float(c[0] - 60), 20, float(c[1]), 40, 12.0, 1, sin_acentos((_('%s  CORTAR %d') % (_(p.nombre), p.cortar) + '  ' + (_(p.tela) if p.elastico else _('tela ' + p.tela))).upper()))
         x += p.ancho + 30
     ent(0, 'ENDSEC', 0, 'EOF')
     open(ruta, 'w', encoding='ascii').write('\n'.join(o) + '\n')
@@ -568,23 +620,30 @@ def dxf(ruta, piezas):
 def cargar(ruta):
     cfg = json.load(open(ruta, encoding='utf-8'))
     m = {k: float(v) for k, v in cfg['medidas_mm'].items()}
-    for k, v in dict(inclinacion_hombro=14, margen=10, dobladillo=25, cuello_proporcion=0.82, alto_puno=0, dobladillo_manga=20).items(): m.setdefault(k, v)
+    for k, v in dict(inclinacion_hombro=14, margen=10, dobladillo=25, cuello_proporcion=0.82, alto_puno=0, dobladillo_manga=20,
+                     forro_frente=0, margen_forro=0, forro_sobre_doblez=5, vista_cuello=0, vista_hombro=50, vista_capas=2).items(): m.setdefault(k, v)
     return cfg, m
 
 
 def rotulos(cfg):
     return dict(marca=cfg.get('marca', ''), titulo='%s · %s' % (cfg.get('marca', ''), cfg.get('prenda', '')),
-                sub='%s · versión %s · %s' % (cfg.get('talla', ''), cfg.get('version', '1'), cfg.get('fecha', '')),
+                sub=_('%s · versión %s · %s') % (cfg.get('talla', ''), cfg.get('version', '1'), cfg.get('fecha', '')),
                 pie='%s · %s · %s' % (cfg.get('marca', ''), cfg.get('prenda', ''), cfg.get('talla', '')))
 
 
 if __name__ == '__main__':
-    cfg, m = cargar(sys.argv[1]); out = sys.argv[2]; os.makedirs(out, exist_ok=True)
+    import idioma
+    args = [a for a in sys.argv[1:]]; IDI = 'es'
+    if '--idioma' in args: i = args.index('--idioma'); IDI = args[i + 1]; del args[i:i + 2]
+    idioma.usar(IDI); EN = IDI == 'en'
+    cfg, m = cargar(args[0]); out = args[1]; os.makedirs(out, exist_ok=True)
+    cfg, avisos = idioma.textos(cfg, args[0], IDI)
+    for a in avisos: print('AVISO:', a)
     piezas, datos = trazar(m); rot = rotulos(cfg)
-    hoja = pdf_ploteo(out + '/patron-ploteo.pdf', piezas['completas'], m, rot)
-    (cols, filas, hojas), armado = pdf_carta(out + '/patron-carta.pdf', piezas['mitades'], m, rot)
-    dxf(out + '/patron.dxf', piezas['completas'])
-    rev = comprobar(m, datos); cab = comprobar(m, datos, float(sys.argv[3]))[len(rev):] if len(sys.argv) > 3 else []
+    hoja = pdf_ploteo(out + ('/pattern-plotter.pdf' if EN else '/patron-ploteo.pdf'), piezas['completas'], m, rot)
+    (cols, filas, hojas), armado = pdf_carta(out + ('/pattern-letter.pdf' if EN else '/patron-carta.pdf'), piezas['mitades'], m, rot)
+    dxf(out + ('/pattern.dxf' if EN else '/patron.dxf'), piezas['completas'])
+    rev = comprobar(m, datos); cab = comprobar(m, datos, float(args[2]))[len(rev):] if len(args) > 2 else []
     res = dict(medidas_mm=m, costuras_mm={k: round(v, 1) for k, v in datos['costuras'].items()},
                cuello={k: round(v, 3) for k, v in datos['cuello'].items()}, manga={k: round(v, 2) for k, v in datos['manga'].items()},
                caida_hombro_mm=round(datos['puntos']['caida_hombro'], 1),
@@ -595,4 +654,5 @@ if __name__ == '__main__':
     for b, t in rev + cab: print('BIEN ' if b else 'OJO  ', t)
     print('ploteo %.0f × %.0f mm · carta %d hojas + portada (retícula de %d × %d)' % (hoja[0], hoja[1], hojas, cols, filas))
     for p in piezas['completas']: print('  %-15s %6.1f × %6.1f mm  cortar %d' % (p.nombre, p.ancho, p.alto, p.cortar))
-    print('BIEN' if all(b for b, _ in rev + cab) else 'REVISAR')
+    if idioma.FALTAN: print('AVISO: textos sin traducir en idioma.py:\n  ' + '\n  '.join(idioma.FALTAN))
+    print('BIEN' if all(b for b, _t in rev + cab) else 'REVISAR')
