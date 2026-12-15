@@ -1,4 +1,8 @@
-# Reliq · manga larga térmica con estampado completo (prueba)
+# Reliq · manga larga térmica (prueba)
+
+**Decisión del usuario (versión 5 de la ficha): la prenda va sin estampado.** Tela waffle negra lisa, con el «Reliq»
+bordado con relieve en el pecho y chico en la nuca, cuello de canalé lila y pespuntes lilas. Lo que sigue describe el
+concepto original, con estampado completo, del que salieron el corte, los colores y el rótulo.
 
 Dirección pedida por el usuario: prendas con arte tipo aerógrafo en toda la prenda, lavado vintage y bordes desgastados
 (referencia de estilo: fotos de Vale; el arte es propio, no se copia su Estatua de la Libertad ni su taxi).
@@ -19,10 +23,11 @@ wrapped in chains, marble statue hands, melting candles, cathedral vaults and ro
 
 ## Versión 3D
 
-En `3d/`: la prenda cosida y simulada sobre un maniquí con este estampado, con fotos de estudio (Blender), hoja de
+En `3d/`: la prenda cosida y simulada sobre un maniquí con el estampado del concepto (la presentación no se rehízo sin
+estampado; la prueba de talla lisa está en `confeccion/prueba-de-talla/`), con fotos de estudio (Blender), hoja de
 presentación, video giratorio, visor para girarla y modelo `.glb`. Ver `3d/LEEME.md`.
 
 ## Para mandarla a hacer
 
-En `confeccion/`: ficha técnica (5 hojas) y patrón a tamaño real (plotter, hojas carta y DXF) para coser una
-muestra. Talla provisional, sin comprobar en tela. Ver `confeccion/LEEME.md`.
+En `confeccion/`: ficha técnica (en español y en inglés) y patrón a tamaño real (plotter, hojas carta y DXF) para
+coser una muestra, sin estampado. Talla provisional, sin comprobar en tela. Ver `confeccion/LEEME.md`.

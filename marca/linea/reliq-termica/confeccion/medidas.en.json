@@ -2,7 +2,7 @@
   "marca": "Reliq",
   "prenda": "Long-sleeve waffle thermal “Reliquias”",
   "talla": "Custom 01 · provisional",
-  "version": "4",
+  "version": 5,
   "fecha": "15 Dec 2026",
   "estado": "No physical sample yet: measurements to be confirmed by sewing a sample",
   "nota_talla": "Custom size, one garment only: not graded to other sizes yet.",
@@ -101,10 +101,6 @@
       "Cut front and back first as blocks: the piece outline plus 5 cm on every side (see the marker). Mark centre line and neckline on each block with basting or chalk. Sleeves, neckband and lining are cut to the pattern straight away."
     ],
     [
-      "Print",
-      "If the garment is printed, print the blocks and the sleeves before embroidering."
-    ],
-    [
       "Embroider",
       "First the test on the 30 × 30 cm square, with a piece of lining behind it to feel the result. Then the chest on the front block and the back neck on the back block (pages {hb} and {hb2}). Remove the topping, trim the backing to 6 mm around the embroidery with rounded corners, and do not press on the relief. Let the blocks rest flat for 24 h."
     ],
@@ -156,29 +152,28 @@
   ],
   "acabados": [
     "Washed black (charcoal) with a worn look. For a single garment the practical route is buying the fabric already in that shade.",
-    "Soft wear on seams and edges, as on the 3D model: in production it comes from an industrial garment wash (enzyme or stone), done by batch. It can be skipped on a one-off sample.",
+    "Soft wear on seams and edges: in production it comes from an industrial garment wash (enzyme or stone), done by batch. It can be skipped on a one-off sample.",
     "Final steam press, without stretching the neck."
   ],
   "estampado": [
-    "The design has an all-over airbrush-style print on front, back and sleeves. The current artwork is a concept image: it does not have the resolution to print at full size and must be redrawn before printing.",
-    "The word “Reliq” is not printed: it is embroidered with relief on the chest and, small, at the back neck (page {hb}). It is embroidered on the blocks, before sewing, so the reverse of the embroidery ends up covered by the lining and the facing.",
-    "Recommended first sample: unprinted, to check fit, weight and lining before spending on the artwork.",
-    "Print options, to be decided: (1) airbrush with textile paint on the blocks, one-off piece; (2) screen print on the blocks, worth it in volume; (3) DTF transfer by zones: on waffle it may not bond in the cells, and never in the embroidery area. Sublimation is not an option: it needs white polyester and this fabric is black cotton."
+    "This version is unprinted: the fabric stays plain, washed black. What sets it apart is the raised “Reliq” embroidery on the chest and, small, at the back neck (pages {hb} and {hb2}), the lilac rib neckband and the lilac topstitching on the shoulders and armholes.",
+    "No printing, painting or heat transfers on any piece.",
+    "If a print is wanted later, it will be added in a new version of this tech pack: it would go on the blocks, before embroidery. Sublimation does not work on this fabric: it needs white polyester, and this is black cotton."
   ],
   "cuidado": [
     "Machine wash cold, inside out, gentle cycle, with dark colours; preferably in a mesh bag so the embroidery does not snag.",
     "Do not bleach. Do not dry clean.",
     "Line dry or dry flat in the shade; do not tumble dry.",
-    "Warm iron on the reverse; never on the print or the embroidery."
+    "Warm iron on the reverse; never on the embroidery."
   ],
   "muestra": [
-    "Sew sample 1 unprinted, in the final fabric: 320 g/m² waffle with its lining.",
+    "Sew sample 1 in the final fabric: 320 g/m² waffle with its lining.",
     "Measure it laid flat and write each measurement in the “Sample” column on page 1. It must be within tolerance.",
     "Try it on and check: the head goes through without forcing and the neck lies flat, without waves or gaps; both shoulders sit at the same height; with the arm hanging, the sleeve ends at the wrist or just over the hand, and does not ride up too much when the arm bends; the hand goes easily through the sleeve opening; the length falls where intended.",
     "Check the inside: when worn, the embroidery must not be felt or scratch. If the backing edge can be felt through the lining, add the soft fusible cover from page {hb2} on sample 2.",
     "Weigh it: about 540 g is expected, and the front (with lining and embroidery) weighs about 1.5 times the back. If the front pulls the garment forward, line the back too on sample 2.",
     "Write down the changes in centimetres. With those numbers the measurement file is corrected and the pattern and this tech pack are generated again.",
-    "Once the fit is approved, the print is decided and sample 2 is made."
+    "Once the fit is approved and the changes are noted, sew sample 2 or the final garment."
   ],
   "bordado": {
     "aspecto": "Raised embroidery. Each letter puffs up in the middle like a cushion, and the thread follows the length of each stroke, with a satin sheen and no fabric showing between stitches. The real photos on the last pages show the technique on other garments: the artwork is the one on this page.",
@@ -196,15 +191,15 @@
     ],
     "fotos": [
       [
-        "../3d/fotos/detalle-rotulo.jpg",
-        "3D model: the relief seen from the side."
+        "prueba-de-talla/detalle-rotulo.jpg",
+        "3D model of this version (unprinted): the relief seen from the side."
       ],
       [
-        "../3d/fotos/detalle-bordado.jpg",
+        "prueba-de-talla/detalle-bordado.jpg",
         "3D model, very close: the thread runs along the stroke."
       ],
       [
-        "../3d/fotos/detalle-espalda.jpg",
+        "prueba-de-talla/detalle-espalda.jpg",
         "3D model: the small back-neck lettering."
       ]
     ],

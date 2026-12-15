@@ -31,6 +31,10 @@ Para probar la luz o el encuadre de una foto: `estudio.py SIM SIM/prueba --prueb
 peso del forro y un poco de rigidez). Ejemplo: `python3 prenda.py 16 150 SIM <medidas> gsm=320 forro=170`. Es una
 aproximación: el motor no tiene dos capas reales, y la vista de la nuca no se simula.
 
+**Sin estampado.** `LISO=1 bash hacer.sh …` (o `estampado.py … --liso`) arma la textura sin la tinta del estampado:
+tela lisa con los rótulos bordados, el canalé, las costuras y la etiqueta. Las fotos de concepto se siguen pasando
+porque de ellas se calca el rótulo.
+
 ### Otra talla u otro cuerpo
 
 Para ver cómo le queda una talla a una persona distinta del maniquí de fábrica:

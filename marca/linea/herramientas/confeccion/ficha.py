@@ -406,7 +406,7 @@ def acomodo_tela(piezas, ancho_tela, sep=10.0, bloque=0.0, prueba=0.0):
     """Tendido de las piezas grandes sobre la tela. Si caben dos a lo ancho, van centradas en los cuartos de la tela:
     así sirve igual para cortar con la tela abierta (piezas completas) que con sus dos orillas dobladas hacia el
     centro (medias piezas al doblez). Con bloque (mm por lado), frente y espalda se cortan primero como rectángulos
-    más grandes que la pieza, para bordarlos y estamparlos antes de recortarlos; con prueba (mm), se suma un cuadro
+    más grandes que la pieza, para bordarlos (y estamparlos, si llevan estampado) antes de recortarlos; con prueba (mm), se suma un cuadro
     para la prueba de bordado. Devuelve los contornos colocados (a lo ancho, a lo largo, con su bloque o None), el
     largo de tela que ocupan y si el tendido de dos dobleces es posible."""
     pz = {p.nombre: p for p in piezas['completas']}; fr, es, ma = pz['FRENTE'], pz['ESPALDA'], pz['MANGA']
@@ -602,7 +602,7 @@ if __name__ == '__main__':
         + h2(_('Acomodo sobre la tela'), _('tela principal de %.2f m de ancho') % (ancho_tela / 1000))
         + '<div class="dos"><div>%s</div><div><p>%s</p><p>%s</p><p>%s</p><p>%s</p></div></div>' % (
             svg_tela(lug, ancho_tela, usado, dos, centros, 86), corte_nota + (' ' + _('Frente y espalda se cortan primero como bloques, %s cm más grandes por cada lado (rectángulos punteados), '
-            'para estamparlos y bordarlos en plano; se recortan con el patrón hasta después del bordado y del reposo. El cuadro de %d × %d cm es para la prueba de bordado.')
+            'para bordarlos en plano; se recortan con el patrón hasta después del bordado y del reposo. El cuadro de %d × %d cm es para la prueba de bordado.')
             % (cm(bloque, 0), prueba / 10, prueba / 10) if bloque else ''),
             _('Ocupan <b>%.2f m</b> de largo. Conviene comprar <b>%.1f m</b>: el resto cubre lo que encoge la tela al lavarla y el emparejado de las orillas.') % (usado / 1000, comprar),
             _('Todas las piezas van en el mismo sentido, con su flecha de hilo a lo largo de la tela.'),
@@ -619,7 +619,7 @@ if __name__ == '__main__':
         + h2(_('Acabados')) + '<ul>%s</ul>' % lista('acabados'),
         # 7 · estampado, cuidado y muestra
         h2(_('Estampado')) + lista('estampado', 'p')
-        + h2(_('Cuidado de la prenda'), _('propuesta: se confirma con la tela y el estampado definitivos')) + '<ul>%s</ul>' % lista('cuidado')
+        + h2(_('Cuidado de la prenda'), _('propuesta: se confirma con la tela definitiva y la muestra')) + '<ul>%s</ul>' % lista('cuidado')
         + h2(_('Plan de la muestra')) + '<ol class="pasos">%s</ol>' % lista('muestra'),
     ]
     if bd:                                                         # 8 · el rótulo bordado

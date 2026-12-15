@@ -159,7 +159,7 @@ EN = {
     'Sirve para revisar el patrón antes de cortar: dos orillas que se cosen juntas deben medir lo mismo, salvo el canalé, que va más corto a propósito.':
         'Use it to check the pattern before cutting: two edges sewn together must measure the same, except the rib, which is shorter on purpose.',
     'Orden de costura': 'Order of work', 'Puntadas y agujas': 'Stitches and needles', 'Acabados': 'Finishing', 'Estampado': 'Print',
-    'Cuidado de la prenda': 'Garment care', 'propuesta: se confirma con la tela y el estampado definitivos': 'proposal: confirm with the final fabric and print',
+    'Cuidado de la prenda': 'Garment care', 'propuesta: se confirma con la tela definitiva y la muestra': 'proposal: confirm with the final fabric and the sample',
     'Plan de la muestra': 'Sample plan',
     # --- bordado
     'Dónde va': 'Placement', 'medidas de la prenda terminada; escala %s': 'finished garment measurements; scale %s', ' y ': ' and ',
@@ -228,8 +228,8 @@ EN = {
         'exposed seam, pressed toward the back at the shoulder and toward the body at the armhole: raw edge trimmed to 6 mm, lilac topstitch at 3 mm',
     'prueba': 'test',
     'Frente y espalda se cortan primero como bloques, %s cm más grandes por cada lado (rectángulos punteados), '
-    'para estamparlos y bordarlos en plano; se recortan con el patrón hasta después del bordado y del reposo. El cuadro de %d × %d cm es para la prueba de bordado.':
-        'Front and back are first cut as blocks, %s cm larger on every side (dashed rectangles), so they can be printed and embroidered flat; '
+    'para bordarlos en plano; se recortan con el patrón hasta después del bordado y del reposo. El cuadro de %d × %d cm es para la prueba de bordado.':
+        'Front and back are first cut as blocks, %s cm larger on every side (dashed rectangles), so they can be embroidered flat; '
         'they are re-cut to the pattern only after embroidery and the rest period. The %d × %d cm square is for the embroidery test.',
     # --- cortes «Por dentro»
     'Por dentro': 'Inside the garment', 'cortes sin escala': 'cross-sections, not to scale',

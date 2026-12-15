@@ -13,13 +13,16 @@
 Además escribe un "mapa de material": rojo = relieve (canalé, costuras, pespuntes, rótulos), verde = dónde hay tejido
 waffle, azul = dónde hay tinta puff (el render le da otro acabado: mate y sin pelusa).
 
-Uso: python3 estampado.py <carpeta_sim> <foto_frente> <foto_espalda> <textura.png> <material.png> [tam=4096] [fuente.ttf]
+Uso: python3 estampado.py <carpeta_sim> <foto_frente> <foto_espalda> <textura.png> <material.png> [tam=4096] [fuente.ttf] [--liso]
+Con --liso la prenda va sin estampado: tela lisa, solo con los rótulos (bordados o en puff), el canalé, las costuras y la
+etiqueta. Las fotos se siguen pidiendo porque de ellas se calca el rótulo.
 """
 import sys, json, math, os, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fotos_reliq import fotos
 import rotulo, bordado
+LISO = '--liso' in sys.argv; sys.argv = [a for a in sys.argv if a != '--liso']     # sin estampado: solo tela y rótulos
 SIM, FFRONT, FBACK, OUT, OUTM = sys.argv[1:6]
 N = int(sys.argv[6]) if len(sys.argv) > 6 else 4096
 FONT = sys.argv[7] if len(sys.argv) > 7 else None
@@ -555,6 +558,9 @@ if 'rotulo' in Ff:
 INKF = tinta(front, Ff, 'frente', 60); INKB = tinta(back, Fb, 'espalda', 40)
 _g = np.clip(gblur((INKF[0] * INKF[1][..., None]).mean(-1), 11.0), 0, None)
 INKFL = (0.36 * (1 - np.exp(-_g / 0.36)))[..., None] * np.array([1.0, 0.98, 0.93], f32)   # solo humo: sin color ni formas reconocibles
+if LISO:                                                         # sin estampado: toda la tinta (dibujo y humo) en cero
+    INKF = (INKF[0] * 0, INKF[1] * 0); INKB = (INKB[0] * 0, INKB[1] * 0); INKFL = INKFL * 0
+    print('  sin estampado (--liso): solo tela, rótulos, canalé, costuras y etiqueta')
 cuerpo('Frente', front, INKF, Ff, FD, 11, True)
 cuerpo('Espalda', back, INKB, Fb, BD, 12, False)
 manga('Manga L', (front, INKF, Ff['manga_der']), (back, INKB, Fb['manga_izq']), True, 13)

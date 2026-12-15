@@ -2,7 +2,7 @@
   "marca": "Reliq",
   "prenda": "Térmica manga larga «Reliquias»",
   "talla": "A medida 01 · provisional",
-  "version": "4",
+  "version": 5,
   "fecha": "15 dic 2026",
   "estado": "Sin muestra física todavía: las medidas se validan cosiendo una muestra",
   "nota_talla": "Talla a medida, una sola pieza: todavía no hay escalado a otras tallas.",
@@ -134,10 +134,6 @@
       "Frente y espalda se cortan primero como bloques: el contorno de la pieza más 5 cm por cada lado (ver el acomodo). Marcar en cada bloque el centro y la línea del cuello con hilván o gis. Las mangas, la tira y el forro se cortan ya con el patrón."
     ],
     [
-      "Estampar",
-      "Si la prenda lleva estampado, se hace sobre los bloques y las mangas, antes de bordar."
-    ],
-    [
       "Bordar",
       "Primero la prueba en el cuadro de 30 × 30 cm, con un pedazo de forro detrás para sentir cómo queda. Luego el pecho en el bloque del frente y la nuca en el de la espalda (hojas {hb} y {hb2}). Quitar la película, recortar la entretela a 6 mm del bordado con las esquinas redondeadas y no planchar sobre el relieve. Dejar los bloques extendidos 24 h."
     ],
@@ -189,29 +185,28 @@
   ],
   "acabados": [
     "Color negro lavado (carbón), con aspecto usado. Para una sola pieza lo práctico es comprar la tela ya en ese tono.",
-    "Desgaste suave en costuras y orillas, como en el modelo 3D: en producción lo da un lavado industrial de la prenda ya cosida (con enzimas o piedra), que se hace por lote. En una muestra única puede omitirse.",
+    "Desgaste suave en costuras y orillas: en producción lo da un lavado industrial de la prenda ya cosida (con enzimas o piedra), que se hace por lote. En una muestra única puede omitirse.",
     "Planchado final con vapor, sin estirar el cuello."
   ],
   "estampado": [
-    "El diseño lleva estampado completo tipo aerógrafo en frente, espalda y mangas. El arte que existe hoy es una imagen de concepto: no tiene la resolución para imprimirse a tamaño real y hay que rehacerlo antes de estampar.",
-    "La palabra «Reliq» no se estampa: va bordada con relieve en el pecho y, chica, en la nuca (hoja {hb}). Se borda sobre los bloques, antes de coser: así el revés del bordado queda tapado por el forro y la vista.",
-    "Primera muestra recomendada: sin estampado, para validar el corte, el peso y el forro antes de gastar en el arte.",
-    "Caminos para el estampado, a decidir: (1) aerógrafo con pintura textil sobre los bloques, pieza única; (2) serigrafía sobre los bloques, que conviene por volumen; (3) transfer DTF por zonas: en el waffle puede no pegar en los huecos, y nunca donde va el bordado. La sublimación no sirve: pide poliéster blanco y esta tela es algodón negro."
+    "Esta versión va sin estampado: la tela queda lisa, en negro lavado. Lo que la distingue es el bordado «Reliq» con relieve en el pecho y, chico, en la nuca (hojas {hb} y {hb2}), el canalé lila del cuello y los pespuntes lilas de hombros y sisas.",
+    "No estampar, pintar ni pegar transfers en ninguna pieza.",
+    "Si más adelante se quiere un estampado, se agrega en otra versión de esta ficha: iría sobre los bloques, antes de bordar. La sublimación no sirve en esta tela: pide poliéster blanco y esta es algodón negro."
   ],
   "cuidado": [
     "Lavar a máquina con agua fría, al revés, en ciclo suave y con colores oscuros; mejor dentro de una bolsa de malla, para que no se enganche el bordado.",
     "No usar cloro. No lavar en tintorería.",
     "Secar colgada o extendida a la sombra; sin secadora.",
-    "Planchar tibio por el revés; nunca sobre el estampado ni sobre el bordado."
+    "Planchar tibio por el revés; nunca sobre el bordado."
   ],
   "muestra": [
-    "Coser la muestra 1 sin estampado, en la tela definitiva: waffle de 320 g/m² con el forro.",
+    "Coser la muestra 1 en la tela definitiva: waffle de 320 g/m² con el forro.",
     "Medirla tendida en plano y anotar cada medida en la columna «Muestra» de la hoja 1. Debe quedar dentro de la tolerancia.",
     "Probarla puesta y revisar: que la cabeza pase sin forzar y el cuello quede plano, sin ondas ni huecos; que los dos hombros caigan a la misma altura; que la manga, con el brazo colgando, termine en la muñeca o apenas sobre la mano, y que al doblar el brazo no se suba de más; que la mano pase sin esfuerzo por la boca de la manga; que el largo quede donde se quiere.",
     "Revisar por dentro: con la prenda puesta, el bordado no debe sentirse ni raspar. Si la orilla de la entretela se nota a través del forro, en la muestra 2 se agrega la entretela suave de la hoja {hb2}.",
     "Pesarla: se calculan unos 540 g, y el frente (con forro y bordado) pesa cerca de 1.5 veces la espalda. Si el frente jala la prenda hacia adelante, en la muestra 2 se forra también la espalda.",
     "Anotar los cambios en centímetros. Con esos números se corrige el archivo de medidas y se vuelven a generar el patrón y esta ficha.",
-    "Con el corte aprobado se decide el estampado y se hace la muestra 2."
+    "Con el corte aprobado y los cambios anotados, se cose la muestra 2 o la prenda final."
   ],
   "bordado": {
     "aspecto": "Bordado con relieve. Cada letra abulta al centro, como un cojín, y el hilo sigue el largo de cada trazo, con brillo satinado y sin dejar ver la tela entre puntadas. Las fotos reales de las últimas hojas muestran la técnica en otras prendas: el dibujo es el de esta hoja.",
@@ -235,15 +230,15 @@
     ],
     "fotos": [
       [
-        "../3d/fotos/detalle-rotulo.jpg",
-        "Modelo 3D: el relieve visto de lado."
+        "prueba-de-talla/detalle-rotulo.jpg",
+        "Modelo 3D de esta versión (sin estampado): el relieve visto de lado."
       ],
       [
-        "../3d/fotos/detalle-bordado.jpg",
+        "prueba-de-talla/detalle-bordado.jpg",
         "Modelo 3D, muy de cerca: el hilo corre a lo largo del trazo."
       ],
       [
-        "../3d/fotos/detalle-espalda.jpg",
+        "prueba-de-talla/detalle-espalda.jpg",
         "Modelo 3D: el rótulo chico de la nuca."
       ]
     ],

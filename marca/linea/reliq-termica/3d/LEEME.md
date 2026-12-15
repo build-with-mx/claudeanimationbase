@@ -1,5 +1,8 @@
 # Reliq · térmica en 3D (prototipo v5)
 
+> **Ojo:** esta presentación muestra el concepto con estampado completo. La prenda que se manda a hacer (versión 5
+> de la ficha) va **sin estampado**; cómo se ve lisa está en `../confeccion/prueba-de-talla/`.
+
 La manga larga térmica como prenda 3D de verdad: patrón de 6 piezas (frente, espalda, dos mangas y cuello de
 canalé en dos mitades) cosido y dejado caer sobre un maniquí con la simulación de tela de formfabric, con el
 estampado de las imágenes aprobadas (`../frente-v2.jpg` y `../espalda-v1.jpg`) rehecho por capas sobre una
