@@ -8,3 +8,7 @@ for p in piezas/gorro_cruz.py piezas/espalda_corazon.py piezas/espalda_cruz.py p
   [ -f "$p" ] && python3 "$p"
 done
 python3 maqueta.py
+# Cruces góticas sueltas (PNG transparentes, SVG y hoja de muestra)
+python3 cruces/cruces_a.py
+python3 cruces/cruces_b.py
+python3 cruces/hoja.py
