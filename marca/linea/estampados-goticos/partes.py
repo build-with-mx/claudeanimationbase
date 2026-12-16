@@ -599,3 +599,91 @@ def restar(formas, quita):
         if len(f) >= 3:
             out += de_poly(a_poly(f).difference(q))
     return out
+
+
+# ---------------------------------------------------------------- rosa y hojas
+
+def petalo(c, ang, r0, r1, abre, festón=0.0, n=80):
+    """Pétalo visto desde arriba: nace en el radio r0 (base angosta) y se abre en abanico hasta
+    r1 con la orilla redonda; `abre` = medio ángulo de la orilla (grados). festón: muesca al
+    centro de la orilla (pétalo de rosa)."""
+    a = math.radians(ang)
+    t = np.linspace(-1, 1, n)
+    # orilla: arco con una muesca suave al centro
+    th = a + np.radians(abre) * t
+    rr = r1 * (1 - 0.06 * (1 - t ** 2)) - festón * np.exp(-(t / 0.18) ** 2)
+    rr = r1 - (r1 - rr)
+    orilla = np.stack([c[0] + rr * np.cos(th), c[1] + rr * np.sin(th)], 1)
+    # lados: de la base a los extremos de la orilla, abombados hacia fuera
+    b = np.array([c[0] + r0 * math.cos(a), c[1] + r0 * math.sin(a)])
+    izq = D.bez2(b, (b + orilla[0]) / 2 + (orilla[0] - b) @ np.array([[0, 1], [-1, 0]]) * -0.18, orilla[0], 30)
+    der = D.bez2(orilla[-1], (b + orilla[-1]) / 2 + (orilla[-1] - b) @ np.array([[0, 1], [-1, 0]]) * 0.18, b, 30)
+    return np.vstack([izq, orilla[1:-1], der[:-1]]), orilla
+
+
+def rosa(L, c, R, anillo, hueco=1.3, sombrear=True, paso=1.5, giro=0.0, labio=True):
+    """Rosa vista de frente: tres coronas de pétalos (5, 5 y 4), de fuera hacia dentro, y un
+    botón central con una espiral cortada. Cada pétalo lleva el labio de la orilla vuelto (una
+    línea cortada junto a la orilla) y sombra en anillos junto a la base."""
+    c = np.asarray(c, float)
+    coronas = [(5, 0.30, 1.00, 33, giro), (5, 0.22, 0.74, 32, giro + 36), (4, 0.16, 0.50, 40, giro + 10)]
+    for k, (n, f0, f1, abre, g0) in enumerate(coronas):
+        for i in range(n):
+            ang = g0 - 90 + i * 360.0 / n
+            p, orilla = petalo(c, ang, R * f0, R * f1, abre, festón=R * 0.04)
+            encima(L, p, hueco)
+            if sombrear:
+                r_in = R * (coronas[k + 1][2] if k + 1 < len(coronas) else 0.3)
+                ancho = R * f1 - r_in
+
+                def tono(X, Y, r_in=r_in, ancho=ancho):
+                    r = np.hypot(X - c[0], Y - c[1])
+                    lado = ((X - c[0]) * LUZ[0] + (Y - c[1]) * LUZ[1]) / np.maximum(r, 1e-6)
+                    return np.clip(1.0 - (r - r_in) / (ancho * 0.85) - 0.25 * lado, 0, 1)
+                D.achurado(L, p, ('anillos', c), tono, paso_mm=paso, contorno_mm=anillo, desde=0.3, hasta=0.8,
+                           margen=0.7)
+            if labio:
+                # labio vuelto: línea cortada paralela a la orilla, un poco hacia dentro
+                o = orilla[8:-8]
+                o = c + (o - c) * (1 - 2.6 / (R * f1))
+                L.quitar(banda_curva(o, lambda s: 0.8 * np.sin(np.pi * s) ** 0.5))
+    # botón: disco con espiral
+    rb = R * 0.3
+    boton = D.elipse(c, rb, rb * 0.92, giro=giro)
+    encima(L, boton, hueco)
+    t = np.linspace(0.6, 3.2 * math.pi, 300)
+    rs = rb * 0.12 + (rb * 0.72) * (t - 0.6) / (3.2 * math.pi - 0.6)
+    esp = np.stack([c[0] + rs * np.cos(t + math.radians(giro)), c[1] + rs * np.sin(t + math.radians(giro)) * 0.92], 1)
+    L.quitar(banda_curva(esp, lambda s: 0.7 + 0.25 * s))
+
+
+def hoja_rosal(base, ang, largo, ancho, anillo, L=None, hueco=1.3, sombrear=True, paso=1.5, dientes=7):
+    """Hoja de rosal: almendra con la orilla dentada, nervio central cortado y nervios en V
+    (achurado desde el nervio, en la mitad en sombra). Si L es None solo devuelve el contorno."""
+    a = math.radians(ang)
+    d = np.array([math.cos(a), math.sin(a)])
+    n = np.array([-d[1], d[0]])
+    b = np.asarray(base, float)
+    s = np.linspace(0, 1, 160)
+    w = ancho / 2 * np.sin(np.pi * s ** 0.85) ** 0.9
+    # dientes: sierra hacia la punta
+    q = (s * dientes) % 1.0
+    w = w * (1 + 0.10 * (q - 0.5) * (s > 0.12) * (s < 0.94))
+    cl = b + np.outer(s * largo, d) + np.outer(0.06 * largo * np.sin(np.pi * s), n)
+    izq = cl + n * w[:, None]
+    der = cl - n * w[:, None]
+    cont = np.vstack([izq, der[::-1][1:-1]])
+    if L is None:
+        return cont, cl
+    encima(L, cont, hueco)
+    lado = 1 if np.dot(n, LUZ) < 0 else -1
+    if sombrear:
+        def tono(X, Y):
+            u = ((X - b[0]) * n[0] + (Y - b[1]) * n[1]) * lado
+            v = ((X - b[0]) * d[0] + (Y - b[1]) * d[1]) / largo
+            return np.where(u > 0.5, np.clip(0.95 - 0.08 * u - 0.4 * v, 0, 1), 0.0)
+        # nervios en V: rectas a 40° del nervio central hacia la punta
+        ang_v = ang + lado * 40 * -1
+        D.achurado(L, cont, ang_v, tono, paso_mm=paso * 1.3, contorno_mm=anillo, desde=0.3, hasta=0.7, margen=0.7)
+    L.quitar(banda_curva(cl[8:-14], lambda s: 0.9 * (1 - s) + 0.6))
+    return cont, cl
