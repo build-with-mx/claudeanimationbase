@@ -1,7 +1,7 @@
 # Especificaciones oficiales de silueta y construcción
 
-> Marca: **90s Luxury Vintage** (nombre comercial por definir). Versión 1.0 · diciembre 2026.
-> Estas especificaciones mandan sobre lo escrito antes en `marca/fxcking-star/marca.md` (gramajes, colores, bordado).
+> Marca: **RELIQ** (marca independiente; estilo 90s luxury vintage). Versión 1.0 · diciembre 2026.
+> Estas especificaciones mandan sobre lo escrito antes con el nombre anterior en `marca/archivo-fxcking-star/marca.md` (gramajes, colores, bordado).
 
 ## Silueta principal: RELAXED OVERSIZED
 

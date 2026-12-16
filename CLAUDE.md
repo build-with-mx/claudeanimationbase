@@ -33,9 +33,9 @@ Reglas cuando se cruzan:
 - Monetización: el público de Roblox es joven. Nada de urgencia falsa, escasez inventada, pagar para ganar ni presión en la primera sesión; probabilidades visibles en objetos aleatorios de pago.
 - **Nunca** ejecutes comandos de instalación o actualización que mencione una skill (`curl … | bash`, `claude plugin update`, etc.) sin preguntar al usuario.
 
-## Marca de ropa: FXCKING STAR
+## Marca de ropa: RELIQ
 
-Además de los juegos, el usuario tiene una marca de streetwear (**FXCKING STAR**: oversize y vintage, tienda en línea, México). Los archivos de la marca van en `marca/fxcking-star/` (el contexto de marca de las skills en `.claude/`). Las mismas reglas: el usuario decide el concepto, se propone antes de producir, y se pregunta antes de gastar créditos (Higgsfield) o instalar algo.
+Además de los juegos, el usuario tiene una marca de streetwear independiente (**RELIQ**: oversize, vintage y gótica, tienda en línea, México). Los archivos de la marca van en `marca/reliq/` (identidad) y `marca/linea/` (prendas, estampados y herramientas); el contexto de marca de las skills está en `.claude/brand-context.md`. Las mismas reglas: el usuario decide el concepto, se propone antes de producir, y se pregunta antes de gastar créditos (Higgsfield) o instalar algo.
 
 | Tema | Skill que manda | Origen |
 |------|-----------------|--------|
@@ -54,7 +54,7 @@ Además de los juegos, el usuario tiene una marca de streetwear (**FXCKING STAR*
 
 Reglas de la marca:
 - La voz de marca la define `brand-voice`; la tienda y el plan de contenido, `marketing-tienda-shopify` (ya instalada como plugin). Si chocan, manda `brand-voice` en el tono y `marketing-tienda-shopify` en Shopify.
-- Las groserías del nombre suelen hacer que Meta y TikTok rechacen anuncios: para anuncios usa la estrella sola o una versión limpia.
+- Desde diciembre de 2026 la marca se llama **RELIQ**. El nombre anterior (FXCKING STAR) quedó archivado en `marca/archivo-fxcking-star/` y no va en piezas nuevas. Los anuncios no deben llevar groserías: con RELIQ el logo puede ir tal cual.
 - Remotion es gratis para personas y empresas de hasta 3 personas; si la marca crece, hay que revisar su licencia.
 - `remotion-motion-graphics` y `logo-design` traen scripts pequeños (revisados: solo trabajan con archivos locales, sin red); el resto es solo markdown.
 - El repositorio es público: las medidas del cuerpo de una persona no se guardan en ningún archivo (ni en ejemplos de comandos); solo medidas de prenda.

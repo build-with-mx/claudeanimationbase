@@ -1,4 +1,4 @@
-# Illustrator scripting in this project (FXCKING STAR garment graphics)
+# Illustrator scripting in this project (RELIQ garment graphics)
 
 Written for this project; not part of the awesome-copilot copy (SKILL.md, `object-model-quick-reference.md` and
 `LICENSE.txt` are github/awesome-copilot, MIT, copied unchanged). Read this file before writing or running any

@@ -1,6 +1,6 @@
 # Maquetas técnicas (flats) para Illustrator
 
-Dibujos planos de 4 prendas de FXCKING STAR, cada una con **frente, espalda y lateral**,
+Dibujos planos de 4 prendas de RELIQ, cada una con **frente, espalda y lateral**,
 listos para abrir y editar en Illustrator. Talla L oversize, **escala 1:5**
 (1 cm del dibujo = 5 cm de prenda). Todas las medidas son de la **prenda**, nunca del cuerpo.
 

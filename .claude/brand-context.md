@@ -1,25 +1,23 @@
 # Brand Context
 
-<!-- Contexto que leen todas las skills de marca. Fuente completa: marca/fxcking-star/marca.md -->
+<!-- Contexto que leen todas las skills de marca. Fuente: marca/reliq/marca.md y marca/linea/especificaciones.md.
+     El nombre anterior (FXCKING STAR) está archivado en marca/archivo-fxcking-star/: no se usa en piezas nuevas. -->
 
 ## Brand
-- **Name**: FXCKING STAR (short form for ads: the star mark, or "F✦STAR")
-- **Category**: Streetwear de lujo (oversize, vintage, urbano)
-- **Tagline (official)**: "Stars never fade." (support line: "The fabric fades. The star doesn't."; always in English)
-- **Description**: Streetwear mexicano de lujo para quien se hizo estrella sin que nadie le diera permiso.
+- **Name**: RELIQ (marca independiente; desde diciembre de 2026. Antes se llamó FXCKING STAR: ese nombre, su estrella, su lema y su logo quedaron archivados)
+- **Category**: Streetwear (oversize, vintage, gótico y urbano)
+- **Tagline**: por definir con el usuario (el lema anterior era de la estrella y ya no aplica)
+- **Description**: Streetwear mexicano independiente: prendas pesadas y oversize con estética gótica y vintage.
 - **Stage**: Prototipo de marca (sin tienda, sin producción todavía)
 - **Website**: N/A
-- **Market**: Hecha en Monterrey, Nuevo León; vende en línea a todo México, precios en MXN
+- **Market**: México, venta en línea, precios en MXN
 
 ## Product
-- Todo bordado (nada impreso). Dos líneas: Silencio (bordado pequeño tono sobre tono, estrella plata) y Ruido (bordado grande, chenille, aplique, un color vivo)
-- Colores fríos (negro hielo, grafito, acero, niebla) + plata como firma; color vivo máximo 5 % (azul cobalto; rojo señal muy raro)
-- Logo principal: "La X que brilla" (X gótica abierta con estrella al centro; logotipo con esa X). Gráfico de la línea Ruido: la Estrella de cuchillas (5 cuchillas góticas con piedra pentagonal), bordado grande de espalda. Objeto firma: el Dije (estrella tallada con argolla) en metal: llavero, jalador, etiqueta numerada
-- Letra de marca: gótica callejera (Pirata One, OFL), redibujada a mano para el logo final
-- Estética: lujo silencioso + detalles góticos + vintage
-- Playeras y sudaderas oversize, tela pesada (playera 280–300 gsm, sudadera 400–450 gsm), lavados vintage
-- Precio: playera desde $1,200 MXN; sudadera ~$2,400–$2,900 MXN
-- Drops limitados y numerados; sin rebajas
+- Silueta y construcción oficiales: `marca/linea/especificaciones.md` (relaxed oversized; playera 240–280 g/m², hoodie 400–460 g/m², lavados vintage)
+- Líneas en curso: térmica Reliq con «Reliq» bordado (`marca/linea/reliq-termica`), chamarra Reliq (`marca/linea/reliq-chamarra`), estampados oscuros de una tinta (`marca/linea/estampados-oscuros`: neotribal de espinas, filigrana gótica, letras metal RELIQ)
+- Estética: gótica (cruces, dioses, armas, espinas, filigrana), urbana y vintage; colores: negro, hueso, gris, plata, rojo vino
+- Logo: el «Reliq» bordado de la térmica; logotipo definitivo por decidir con el usuario
+- Precio, drops y lema: por definir con el usuario
 
 ## Audience
 - **Primary Audience**: Hombres y mujeres de 18 a 35 años en ciudades de México, de cultura urbana (música, barrio, redes), que trabajan duro por lo que tienen y pagan más por algo que dure y que pocos tengan.
@@ -33,7 +31,7 @@
 
 ## Brand Personality
 - **Personality Words**: ambiciosa, segura, exclusiva
-- **Tone**: casual pero cuidado; seguro, directo, nunca grosero en el texto (la grosería ya está en el nombre)
+- **Tone**: casual pero cuidado; seguro, directo, nunca grosero en el texto
 - **Voice Admires**: Corteiz (pocas palabras, mucho misterio), Fear of God (calma, seguridad)
 
 ## Values & Mission
