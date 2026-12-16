@@ -38,7 +38,7 @@ ANILLO = {'a': 0.9, 'b': 1.2, 'c': 0.9}
 def salida(L, num, nombre, titulo, anillo, vistas=True, limpio=True):
     base = '%02d-%s' % (num, nombre)
     if limpio:
-        limpiar(L, isla_mm2=0.8, agujero_mm2=0.25)
+        limpiar(L, isla_mm2=2.0, agujero_mm2=0.25)
     if L.tinta_px() <= 0:
         raise SystemExit('lienzo vacío: ' + base)
     for d in (PNG, SVG, VISTAS):

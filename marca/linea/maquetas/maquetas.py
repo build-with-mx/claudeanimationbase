@@ -434,11 +434,11 @@ def manga_plana(S, U, ang, largo, fin_alto, fin_ancho, sisa, puno=True, blusa=0.
 
 def prenda_superior(tipo):
     if tipo == "sudadera-gorro":
-        p = dict(W=32.0, Lg=72.0, rib=7.0, Wb=29.8, nh=12.5, nhy=0.6, nd=12.0, S=(33.5, 5.6),
-                 U=(32.0, 33.0), ang=41.0, manga=57.0, puno=7.0, puno_w=11.0, bd=2.5)
+        p = dict(W=32.0, Lg=72.0, rib=7.0, Wb=29.8, nh=12.5, nhy=0.6, nd=12.0, S=(35.0, 7.4),
+                 U=(32.0, 35.0), ang=31.0, manga=53.0, puno=7.0, puno_w=11.0, bd=2.5)
     elif tipo == "sudadera":
-        p = dict(W=32.0, Lg=71.0, rib=7.0, Wb=29.8, nh=9.8, nhy=0.4, nd=9.5, S=(33.5, 5.6),
-                 U=(32.0, 33.0), ang=41.0, manga=57.0, puno=7.0, puno_w=11.0, bd=2.4, cuello=2.2)
+        p = dict(W=32.0, Lg=71.0, rib=7.0, Wb=29.8, nh=9.8, nhy=0.4, nd=9.5, S=(35.0, 7.4),
+                 U=(32.0, 35.0), ang=31.0, manga=53.0, puno=7.0, puno_w=11.0, bd=2.4, cuello=2.2)
     else:  # playera
         p = dict(W=30.0, Lg=74.0, rib=0.0, Wb=30.0, nh=9.8, nhy=0.4, nd=10.0, S=(31.0, 5.0),
                  U=(30.0, 27.0), ang=57.0, manga=25.0, puno=2.4, puno_w=21.0, bd=2.3, cuello=2.0)
@@ -537,8 +537,16 @@ def _detalles_cuerpo(v, p, mg, sisa, lado, hombro, hb, y_hem, frente=True):
         d, n, m = mg["d"], mg["n"], mg["m"]
         U = p["U"]
         if rib:
-            esp = [ad(U, mu(d, 1.0)), ad(ad(U, mu(d, 9)), mu(n, 2.6)), ad(ad(U, mu(d, 16)), mu(n, 3.4))]
-            v.sombras.append((f(media_luna(esp, 1.6, lado=1)), "manga-" + lado_m))
+            esp = [ad(U, mu(d, 1.0)), ad(ad(U, mu(d, 8)), mu(n, 2.4)), ad(ad(U, mu(d, 15)), mu(n, 3.0))]
+            v.sombras.append((f(media_luna(esp, 1.5, lado=1)), "manga-" + lado_m))
+            # dos pliegues suaves a la altura del codo, saliendo del borde de abajo
+            for frac, largo_p, grosor in ((0.42, 0.5, 0.55), (0.57, 0.33, 0.4)):
+                a0 = punto_en(mg["abajo"], frac)
+                ancho_m = abs((a0[0] - p["S"][0]) * n[0] + (a0[1] - p["S"][1]) * n[1])
+                b0 = ad(ad(a0, mu(n, ancho_m * largo_p)), mu(d, -1.2))
+                medio = ad(lerp(a0, b0, 0.5), mu(d, 0.25))
+                v.sombras.append((f(media_luna([ad(a0, mu(n, 0.2)), medio, b0], grosor, lado=1)),
+                                  "manga-" + lado_m))
         else:
             esp = [ad(U, mu(d, 0.6)), ad(ad(U, mu(d, 5.5)), mu(n, 2.0)), ad(ad(U, mu(d, 10)), mu(n, 2.2))]
             v.sombras.append((f(media_luna(esp, 1.2, lado=1)), "manga-" + lado_m))
@@ -773,7 +781,7 @@ def lateral_superior(tipo, p, color):
     gorro = tipo == "sudadera-gorro"
     # cuello visto de lado: del centro del frente (abajo) al centro de la espalda (arriba)
     cuello_f = (-9.6, 10.6) if gorro else (-8.6, nd - 1.4)
-    cuello_b = (7.0, 3.0) if gorro else (6.4, bd - 0.5)
+    cuello_b = (9.2, 5.0) if gorro else (6.4, bd - 0.5)
     union = sp([cuello_f, lerp(cuello_f, cuello_b, 0.45), cuello_b])
     union = sp([cuello_f, ad(lerp(cuello_f, cuello_b, 0.5), (-0.6, -0.9)), cuello_b])
     cuerpo = cerrar(
@@ -797,23 +805,20 @@ def lateral_superior(tipo, p, color):
 
     if gorro:
         top = 43.0
-        ab = sp([(fx + 0.05, top), (fx + 2.2, top + 7.0), (fx + 4.6, top + 13.5)])
-        bolsa = cerrar(ab, L((fx + 4.6, top + 13.5), (fx + 4.8, y_hem), (fx - 0.9, y_hem)),
-                       sp([(fx - 0.9, y_hem), (fx - 0.9, top + 8.0), (fx, top)]))
+        ab = sp([(fx + 0.05, top), (fx + 1.4, top + 5.0), (fx + 2.6, top + 10.0)])
+        bolsa = cerrar(ab, L((fx + 2.6, top + 10.0), (fx + 2.7, y_hem), (fx, y_hem), (fx, top)))
         v.pieza("bolsa-canguro", bolsa, cubre=True)
-        v.costuras.append((paralela(ab, COST, 0.05, 0.95), "bolsa-canguro"))
-        v.costuras.append((paralela(ab, COST + GEMELA, 0.08, 0.95), "bolsa-canguro"))
-        v.sombras.append((media_luna([(fx + 0.4, top + 1.0), (fx + 2.6, top + 7.3), (fx + 4.4, top + 12.8)],
-                                     1.0, lado=1), "cuerpo"))
+        v.sombras.append((media_luna([(fx + 0.3, top + 0.8), (fx + 1.5, top + 5.4), (fx + 2.5, top + 9.6)],
+                                     0.8, lado=1), "cuerpo"))
 
-    # manga colgando (hombro caido: la union queda abajo del hombro)
+    # manga colgando delante del cuerpo (hombro caido: la union queda abajo del hombro)
     if rib:
-        sx0, sx1, sy = -8.4, 9.0, 15.0
-        cuff_t, cuff_t2 = (-8.4, 53.5), (-0.6, 53.9)
-        cuff_b, cuff_b2 = (-8.0, 60.8), (-1.0, 61.0)
-        frente_m = sp([(sx0, sy), (sx0 - 1.0, 28.0), (-10.0, 41.0), (-9.7, 49.5), cuff_t], t0=(-0.12, 1))
-        atras_m = sp([(sx1, sy), (sx1 - 0.2, 26.0), (6.2, 39.0), (1.6, 49.0), cuff_t2], t0=(0, 1))
-        sisa_m = sp([(sx0, sy), (-5.0, 10.6), (0.4, 9.2), (5.6, 10.4), (sx1, sy)])
+        sx0, sx1, sy = -7.6, 8.6, 15.5
+        cuff_t, cuff_t2 = (-6.9, 57.6), (1.5, 57.8)
+        cuff_b, cuff_b2 = (-6.6, 64.6), (1.2, 64.7)
+        frente_m = sp([(sx0, sy), (-8.6, 27.0), (-8.9, 40.0), (-8.3, 51.0), (-7.4, 55.8), cuff_t], t0=(-0.12, 1))
+        atras_m = sp([(sx1, sy), (8.5, 27.0), (7.0, 40.0), (3.9, 51.0), (2.3, 55.6), cuff_t2], t0=(0, 1))
+        sisa_m = sp([(sx0, sy), (-4.6, 11.0), (0.6, 9.6), (5.4, 10.8), (sx1, sy)])
         v.pieza("manga", cerrar(sisa_m, atras_m, L(cuff_t2, cuff_t), frente_m.rev()), cubre=True)
         v.pieza("puno", cerrar(L(cuff_t, cuff_t2, cuff_b2, cuff_b, cuff_t)), cubre=True)
         for c in costillas(L(cuff_t, cuff_t2), L(cuff_b, cuff_b2), 0.85, 0.3, 0.5):
@@ -822,29 +827,32 @@ def lateral_superior(tipo, p, color):
         v.costuras.append((paralela(uf, -COST, 0.04, 0.96), "manga"))
         v.costuras.append((paralela(uf, -(COST + GEMELA), 0.05, 0.95), "manga"))
         v.costuras.append((paralela(sisa_m, -COST, 0.03, 0.97), "cuerpo"))
-        v.sombras.append((media_luna([(7.6, 19.0), (5.2, 32.0), (1.6, 47.0)], 1.6, lado=1), "manga"))
-        v.sombras.append((media_luna([(-8.6, 52.2), (-4.6, 53.0), (-1.0, 52.6)], 1.1, lado=1), "manga"))
-        v.zonas.append(("zona-manga", caja(-6.4, 18.0, 8, 30), "Manga\n8 x 30 cm", (-6.0, 20.6)))
+        # volumen de la manga y pliegues del codo
+        v.sombras.append((media_luna([(7.8, 18.0), (6.6, 34.0), (3.0, 53.0)], 1.5, lado=1), "manga"))
+        v.sombras.append((media_luna([(-8.4, 36.5), (-5.6, 38.6), (-2.6, 38.4)], 0.7, lado=-1), "manga"))
+        v.sombras.append((media_luna([(-8.5, 41.5), (-6.0, 43.0), (-3.8, 42.6)], 0.5, lado=-1), "manga"))
+        v.sombras.append((media_luna([(-7.0, 56.6), (-2.8, 57.2), (1.2, 56.9)], 0.9, lado=1), "manga"))
+        v.zonas.append(("zona-manga", caja(-5.0, 18.5, 8, 30), "Manga\n8 x 30 cm", (-4.6, 21.1)))
     else:
-        sy = 13.5
-        sisa_m = sp([(-9.8, sy), (-5.0, 9.4), (0.6, 8.4), (6.0, 9.2), (10.2, sy)])
-        fin_f, fin_b = (-12.0, 31.0), (9.4, 28.6)
-        borde = sp([fin_f, (-1.5, 30.5), fin_b])
-        frente_m = sp([(-9.8, sy), (-10.9, 22.0), fin_f], t0=(-0.1, 1))
-        atras_m = sp([(10.2, sy), (10.0, 21.0), fin_b], t0=(0, 1))
+        sy = 14.0
+        sisa_m = sp([(-9.0, sy), (-4.8, 9.6), (0.6, 8.6), (5.8, 9.4), (9.8, sy)])
+        fin_f, fin_b = (-11.0, 31.0), (8.9, 29.0)
+        borde = sp([fin_f, (-1.2, 30.6), fin_b])
+        frente_m = sp([(-9.0, sy), (-10.1, 22.0), fin_f], t0=(-0.1, 1))
+        atras_m = sp([(9.8, sy), (9.6, 21.0), fin_b], t0=(0, 1))
         v.pieza("manga", cerrar(sisa_m, atras_m, borde.rev(), frente_m.rev()), cubre=True)
         for dd in (p["puno"] - 0.3, p["puno"] - 0.3 - GEMELA):
             v.costuras.append((paralela(borde, -dd, 0.03, 0.94), "manga"))
         v.costuras.append((paralela(sisa_m, -COST, 0.03, 0.97), "cuerpo"))
-        v.sombras.append((media_luna([(8.6, 15.0), (6.0, 22.0), (3.0, 29.0)], 1.4, lado=1), "manga"))
-        v.zonas.append(("zona-manga", caja(-5.0, 14.5, 8, 10), "Manga\n8 x 10 cm", (-4.6, 17.0)))
+        v.sombras.append((media_luna([(8.4, 16.0), (6.4, 22.0), (3.6, 29.0)], 1.3, lado=1), "manga"))
+        v.zonas.append(("zona-manga", caja(-5.0, 15.0, 8, 10), "Manga\n8 x 10 cm", (-4.6, 17.5)))
 
     if gorro:
-        g_ext = sp([cuello_f, (-11.6, 2.0), (-12.8, -9.5), (-11.4, -22.0), (-6.8, -31.0),
-                    (1.0, -35.4), (8.6, -33.0), (13.6, -25.0), (15.1, -14.0), (13.8, -4.0), (10.2, 1.8),
-                    cuello_b], t1=(-1, 0.3))
+        perfil = [cuello_f, (-11.3, 3.0), (-12.4, -8.0), (-11.6, -20.0), (-8.2, -29.0), (-1.8, -34.4),
+                  (5.4, -35.0), (11.4, -30.6), (14.5, -21.5), (15.0, -11.0), (13.4, -2.4), (10.0, 3.8)]
+        g_ext = sp(perfil + [cuello_b], t1=(-1, 0.45))
         v.pieza("gorro", cerrar(g_ext, union.rev()), cubre=True)
-        frente_g = sp([cuello_f, (-11.6, 2.0), (-12.8, -9.5), (-11.4, -22.0), (-6.8, -31.0), (1.0, -35.4)])
+        frente_g = sp(perfil[:7], t1=(1, -0.05))
         # orilla (vista) de 2.6 cm que se adelgaza hasta cero en la coronilla
         pts = []
         for i in range(41):
@@ -852,28 +860,25 @@ def lateral_superior(tipo, p, color):
             q = punto_en(frente_g, s_)
             t = tangente_en(frente_g, s_)
             n = (-t[1], t[0])
-            ancho = 2.6 if s_ < 0.72 else 2.6 * (1 - (s_ - 0.72) / 0.28) ** 1.4
-            ancho *= min(1.0, 0.25 + s_ / 0.08 * 0.75)
+            ancho = 2.6 if s_ < 0.7 else 2.6 * max(0.0, 1 - (s_ - 0.7) / 0.3) ** 1.4
+            ancho *= min(1.0, 0.3 + s_ / 0.08 * 0.7)
             pts.append(ad(q, mu(n, ancho)))
         interior = ajustar(pts, 1.4)
         v.pieza("gorro-orilla", cerrar(frente_g, interior.rev()), cubre=True)
-        # el forro del gorro asoma por la abertura, delante de la orilla
-        lente = cerrar(sp([(-11.7, 0.5), (-13.6, -9.5), (-12.3, -21.5), (-8.0, -29.6)]),
-                       sp([(-8.0, -29.6), (-11.4, -22.0), (-12.8, -9.5), (-11.7, 0.5)]))
-        v.forro.append(("forro-gorro", lente.pathops()))
-        panel = sp([(-5.0, -28.2), (1.0, -31.2), (7.6, -28.6), (10.9, -21.0), (11.2, -10.0), (9.0, -1.8),
-                    (5.6, 2.1)])
+        panel = sp([(-4.6, -28.4), (2.6, -31.0), (9.0, -27.6), (11.6, -19.0), (11.8, -9.0), (10.4, -0.6),
+                    (8.2, 4.9)])
         v.lineas.append((panel, "gorro", W_UNION))
         v.costuras.append((paralela(panel, -COST), "gorro"))
         v.costuras.append((paralela(panel, -(COST + GEMELA)), "gorro"))
-        v.costuras.append((tramo(paralela(frente_g, 2.6 + COST, 0.02, 0.7), 0.0, 1.0), "gorro"))
-        v.sombras.append((media_luna([(-9.0, 2.0), (-9.6, -12.0), (-5.0, -25.0)], 2.2, lado=-1), "gorro"))
-        v.sombras.append((media_luna([(-6.0, 4.6), (0.0, 2.6), (6.0, 3.4)], 1.4, lado=1), "cuerpo"))
-        v.det_formas.append(("ojillo", circulo((-10.4, 5.4), 0.55).pathops(), METAL_CLARO, W_DETALLE))
-        c = sp([(-10.6, 5.9), (-11.7, 14.0), (-12.3, 22.0), (-12.0, 29.5)])
-        a = paralela(c, 0.42)
-        b = paralela(c, -0.42)
-        v.pieza("cordon", cerrar(a, L(a.fin, b.fin), b.rev()), cubre=True)
+        v.costuras.append((paralela(frente_g, 2.6 + COST, 0.03, 0.68), "gorro"))
+        v.sombras.append((media_luna([(-9.0, 2.0), (-9.6, -12.0), (-5.6, -24.5)], 2.0, lado=-1), "gorro"))
+        v.sombras.append((media_luna([(13.2, -4.0), (14.0, -14.0), (12.0, -26.0)], 1.6, lado=1), "gorro"))
+        # ojillo en la orilla y cordon que sale hacia el frente
+        v.det_formas.append(("ojillo", circulo((-10.2, 6.4), 0.55).pathops(), METAL_CLARO, W_DETALLE))
+        c = sp([(-10.4, 6.9), (-12.4, 12.0), (-14.0, 19.0), (-14.5, 26.5)])
+        a_ = paralela(c, 0.42)
+        b_ = paralela(c, -0.42)
+        v.pieza("cordon", cerrar(a_, L(a_.fin, b_.fin), b_.rev()), cubre=True)
         fin = punto_en(c, 1.0)
         t = un(rs(fin, punto_en(c, 0.97)))
         nn = (-t[1], t[0])
@@ -883,8 +888,7 @@ def lateral_superior(tipo, p, color):
     else:
         # cuello de resorte: banda que sube desde la union, del frente a la espalda
         cw = p["cuello"]
-        dirc = un(rs(cuello_b, cuello_f))
-        nup = (dirc[1], -dirc[0])
+        nup = un((0.22, -1.0))     # el resorte sube casi vertical
         libre = union.tf(lambda q: ad(q, mu(nup, cw)))
         v.pieza("cuello", cerrar(union, L(cuello_b, libre.fin), libre.rev(), L(libre.a, cuello_f)), cubre=True)
         for c in costillas(union, libre, 0.75, 0.2, 0.6):
@@ -907,12 +911,16 @@ def prenda_jeans():
 
 
 def _pierna_der():
-    """Mitad derecha del jean plano (de la pretina al dobladillo)."""
-    exterior = sp([(21.7, 4.0), (24.6, 11.0), (28.4, 20.0), (32.6, 29.0), (35.4, 38.0), (36.5, 50.0),
-                   (36.4, 72.0), (36.0, 92.0), (35.6, 112.3)], t0=(0.33, 1))
-    dobladillo = sp([(35.6, 112.3), (22.6, 112.9), (9.6, 113.0)])
-    interior = sp([(9.6, 113.0), (8.4, 88.0), (6.6, 64.0), (4.2, 46.0), (1.6, 35.4), (0.0, 32.4)], t1=(-0.55, -1))
-    centro = L((0.0, 32.4), (0.0, 4.0))
+    """Mitad derecha del jean plano (de la pretina al dobladillo).
+
+    Baggy: el costado baja casi recto desde la esquina de la pretina y se abre
+    poco a poco hasta un bajo ancho; la entrepierna es casi recta.
+    """
+    exterior = sp([(21.7, 4.0), (23.9, 12.0), (25.9, 22.0), (27.9, 34.0), (30.3, 52.0), (32.6, 80.0),
+                   (34.4, 112.5)], t0=(0.27, 1))
+    dobladillo = sp([(34.4, 112.5), (21.4, 113.0), (8.4, 113.1)])
+    interior = sp([(8.4, 113.1), (4.4, 72.0), (1.5, 38.6), (0.0, 34.5)], t1=(-0.5, -1))
+    centro = L((0.0, 34.5), (0.0, 4.0))
     pierna = cerrar(L((0.0, 4.0), (21.7, 4.0)), exterior, dobladillo, interior, centro)
     return pierna, exterior, dobladillo, interior
 
@@ -945,12 +953,18 @@ def _comunes_pierna(v):
         v.costuras.append((f(paralela(dobladillo, 1.5, 0.01, 0.99)), "pierna-" + lado_m))
         # entrepierna: pespunte de una aguja
         v.costuras.append((f(paralela(interior, COST, 0.0, 0.93)), "pierna-" + lado_m))
-        # pliegues de rodilla y quiebre en el dobladillo (pierna ancha que se apila)
-        v.sombras.append((f(media_luna([(10.0, 62.0), (18.0, 64.6), (27.0, 63.4)], 1.1, lado=1)), "pierna-" + lado_m))
-        v.sombras.append((f(media_luna([(12.0, 98.5), (21.0, 101.8), (30.0, 99.2)], 1.3, lado=1)), "pierna-" + lado_m))
-        v.sombras.append((f(media_luna([(15.5, 106.0), (24.0, 108.2), (33.0, 106.4)], 1.0, lado=1)), "pierna-" + lado_m))
-        v.sombras.append((f(media_luna([(33.2, 38.0), (35.2, 70.0), (34.6, 104.0)], 1.5, lado=1)), "pierna-" + lado_m))
-        v.sombras.append((f(media_luna([(1.6, 36.0), (6.4, 46.0), (10.2, 50.0)], 1.2, lado=1)), "pierna-" + lado_m))
+    # pliegues: pocos y distintos en cada pierna (rodilla, quiebre en el bajo, costado, entrepierna)
+    pliegues = {
+        "der": [([(6.0, 58.0), (11.0, 61.4), (16.0, 62.4)], 0.8, 1), ([(19.0, 67.0), (23.0, 66.2), (27.0, 64.0)], 0.5, 1),
+                ([(10.0, 101.0), (17.0, 103.6), (24.0, 102.6)], 1.0, 1), ([(22.0, 108.6), (27.0, 107.3), (32.0, 104.8)], 0.7, 1),
+                ([(28.4, 40.0), (31.0, 72.0), (32.8, 104.0)], 1.2, 1), ([(1.6, 38.5), (4.4, 44.5), (8.0, 47.5)], 0.8, 1)],
+        "izq": [([(-5.0, 63.0), (-11.0, 64.8), (-18.0, 63.8)], 0.9, -1), ([(-21.0, 57.0), (-25.0, 58.6), (-28.4, 61.6)], 0.5, -1),
+                ([(-12.0, 104.6), (-19.0, 106.8), (-26.0, 105.4)], 1.1, -1), ([(-24.0, 98.0), (-28.0, 98.8), (-32.0, 100.6)], 0.6, -1),
+                ([(-28.4, 42.0), (-31.2, 76.0), (-32.8, 104.0)], 1.2, -1), ([(-1.6, 38.5), (-4.2, 45.4), (-7.6, 49.0)], 0.8, -1)],
+    }
+    for lado_m, lista in pliegues.items():
+        for esp, g, ld in lista:
+            v.sombras.append((media_luna(esp, g, lado=ld), "pierna-" + lado_m))
     return pierna, exterior, dobladillo, interior
 
 
@@ -963,15 +977,15 @@ def jeans_frente():
     v.pieza("pierna-izq", mx(pierna))
     v.pieza("pierna-der", pierna)
     # bolsas delanteras (vista de la bolsa en mezclilla)
-    curva = sp([(13.2, 4.0), (14.0, 9.0), (17.0, 13.4), (22.2, 15.7), (26.4, 16.6)], t0=(0.08, 1))
-    zona = cerrar(curva, L((26.4, 16.6), (40.0, 16.6), (40.0, 4.0), (13.2, 4.0)))
+    curva = sp([(13.2, 4.0), (14.0, 9.0), (16.8, 13.3), (21.2, 15.8), (25.3, 16.6)], t0=(0.08, 1))
+    zona = cerrar(curva, L((25.3, 16.6), (40.0, 16.6), (40.0, 4.0), (13.2, 4.0)))
     for s in (1, -1):
         f = (lambda c: c) if s == 1 else mx
         lado_m = "der" if s > 0 else "izq"
         v.pieza("bolsa-" + lado_m, inter(f(pierna), f(zona)), cubre=True)
         v.costuras.append((f(paralela(curva, COST, 0.03, 0.97)), "pierna-" + lado_m))
         v.costuras.append((f(paralela(curva, COST + GEMELA, 0.04, 0.96)), "pierna-" + lado_m))
-        v.sombras.append((f(media_luna([(13.5, 4.6), (15.6, 11.0), (21.5, 15.2), (25.8, 16.3)], 1.0, lado=1)),
+        v.sombras.append((f(media_luna([(13.5, 4.6), (15.4, 11.0), (20.5, 15.2), (24.4, 16.2)], 1.0, lado=1)),
                           "bolsa-" + lado_m))
     # bolsa de monedas (en la pierna derecha de quien la usa = izquierda del dibujo)
     moneda = L((-15.8, 4.0), (-22.0, 4.0), (-22.5, 10.4), (-16.1, 10.4), (-15.8, 4.0))
@@ -988,23 +1002,23 @@ def jeans_frente():
     v.costuras.append((paralela(jota, -GEMELA, 0.0, 0.94), "pierna-der"))
     v.det_lineas.append((L((0.3, 23.2), (0.3, 25.0)), None, 0.45))   # presilla de remate
     # pespunte del centro (tiro) hasta la entrepierna
-    v.costuras.append((L((-COST, 24.5), (-COST, 32.0)), "pierna-izq"))
+    v.costuras.append((L((-COST, 24.5), (-COST, 34.0)), "pierna-izq"))
     # presillas del cinturon (piezas de mezclilla) y remaches
     for i, x in enumerate((-20.0, -11.0, 11.0, 20.0)):
         _presilla(v, x, ident="presilla-%d" % (i + 1))
     for s in (1, -1):
         _remache(v, (s * 13.6, 4.9), "remache-bolsa-%s" % ("der" if s > 0 else "izq"))
-        _remache(v, (s * 25.4, 15.9), "remache-costado-%s" % ("der" if s > 0 else "izq"))
+        _remache(v, (s * 24.2, 15.9), "remache-costado-%s" % ("der" if s > 0 else "izq"))
     _remache(v, (-16.4, 4.8), "remache-monedas-1")
     _remache(v, (-21.5, 4.8), "remache-monedas-2")
     _comunes_pierna(v)
     # forro: guia de la zona interior (pretina + bolsas/vistas + bragueta)
     guia = simetrica(cerrar(L((0.0, 0.5), (21.0, 0.5)),
-                            sp([(21.0, 0.5), (23.6, 9.5), (25.6, 15.0)]),
-                            sp([(25.6, 15.0), (20.6, 22.6), (12.0, 26.4), (0.0, 27.2)])))
+                            sp([(21.0, 0.5), (22.6, 9.5), (23.8, 15.0)]),
+                            sp([(23.8, 15.0), (19.6, 22.6), (11.6, 26.4), (0.0, 27.2)])))
     v.guia.append(guia)
-    v.notas.append((-35.0, 34.0, "Forro interior (pretina, bolsas y bragueta)", 2.6))
-    v.zonas.append(("zona-muslo-frontal", caja(-31.0, 38.0, 16, 22), "Muslo frontal\n16 x 22 cm", (-30.5, 40.6)))
+    v.notas.append((-24.5, 31.0, "Forro interior (pretina, bolsas y bragueta)", 2.6))
+    v.zonas.append(("zona-muslo-frontal", caja(-27.5, 40.0, 16, 22), "Muslo frontal\n16 x 22 cm", (-27.0, 42.6)))
     return v
 
 
@@ -1016,8 +1030,8 @@ def jeans_espalda():
     _pretina_y_forro(v)
     v.pieza("pierna-izq", mx(pierna))
     v.pieza("pierna-der", pierna)
-    canesu_seam = sp([(0.0, 13.6), (12.0, 11.6), (24.3, 9.8)])
-    canesu = cerrar(L((0.0, 4.0), (21.7, 4.0)), sp([(21.7, 4.0), (23.2, 8.0), (24.3, 9.8)]), canesu_seam.rev(),
+    canesu_seam = sp([(0.0, 13.6), (12.0, 11.6), (23.3, 9.8)])
+    canesu = cerrar(L((0.0, 4.0), (21.7, 4.0)), sp([(21.7, 4.0), (22.7, 7.6), (23.3, 9.8)]), canesu_seam.rev(),
                     L((0.0, 13.6), (0.0, 4.0)))
     for s in (1, -1):
         f = (lambda c: c) if s == 1 else mx
@@ -1039,8 +1053,8 @@ def jeans_espalda():
         v.sombras.append((f(media_luna([(4.2, 16.4), (11.0, 16.4), (17.6, 15.3)], 0.8, lado=1)),
                           "bolsa-trasera-" + lado_m))
     # costura de centro trasero (doble)
-    v.costuras.append((L((COST, 4.6), (COST, 31.6)), "pierna-der"))
-    v.costuras.append((L((COST + GEMELA, 4.6), (COST + GEMELA, 30.4)), "pierna-der"))
+    v.costuras.append((L((COST, 4.6), (COST, 33.6)), "pierna-der"))
+    v.costuras.append((L((COST + GEMELA, 4.6), (COST + GEMELA, 32.6)), "pierna-der"))
     for i, x in enumerate((-20.0, -11.0, 0.0, 11.0, 20.0)):
         _presilla(v, x, ident="presilla-%d" % (i + 1))
     # parche de marca en la pretina (lado derecho de quien la usa = derecha del dibujo vista de espaldas)
@@ -1057,58 +1071,61 @@ def jeans_espalda():
 
 
 def jeans_lateral():
+    """Perfil izquierdo: frente a la izquierda, trasero a la derecha."""
     v = Vista("lateral", "LATERAL", MEZCLILLA)
     v.color_zona = "#9fd0ff"
     v.color_nota = "#ffb27f"
-    frente = sp([(-11.8, 4.0), (-12.8, 16.0), (-14.4, 28.0), (-14.9, 38.0), (-14.0, 60.0), (-12.4, 90.0),
-                 (-11.2, 112.6)], t0=(-0.1, 1))
-    atras = sp([(14.3, 1.8), (16.9, 12.0), (18.2, 21.5), (17.0, 31.5), (14.6, 42.0), (13.6, 62.0),
-                (12.4, 90.0), (11.2, 113.0)], t0=(0.3, 1))
-    dobladillo = sp([(-11.2, 112.6), (0.0, 113.2), (11.2, 113.0)])
-    v.forro.append(("forro-pretina", cerrar(sp([(-11.5, 0.0), (1.5, -2.1), (14.0, -2.2)]),
-                                            sp([(14.0, -2.2), (1.2, -1.1), (-11.5, 0.0)])).pathops()))
-    pretina_top = sp([(-11.5, 0.0), (1.2, -1.1), (14.0, -2.2)])
-    pretina_bot = sp([(-11.8, 4.0), (1.0, 2.9), (14.3, 1.8)])
+    sx_top, sx_bot = 1.4, 0.4          # costura de costado: recta
+    pretina_top = sp([(-11.6, 0.0), (1.2, -1.1), (13.6, -2.2)])
+    pretina_bot = sp([(-11.8, 4.0), (1.0, 2.9), (13.9, 1.8)])
+    frente = sp([(-11.8, 4.0), (-12.6, 18.0), (-13.2, 34.0), (-13.3, 60.0), (-13.0, 112.6)], t0=(-0.08, 1))
+    atras = sp([(13.9, 1.8), (15.5, 11.0), (16.4, 21.0), (15.8, 30.0), (14.6, 42.0), (13.8, 70.0),
+                (13.4, 113.0)], t0=(0.25, 1))
+    dobladillo = sp([(-13.0, 112.6), (0.0, 113.2), (13.4, 113.0)])
+    # forro: el interior de la pretina asoma arriba (cintura vista casi de canto)
+    v.forro.append(("forro-pretina", cerrar(pretina_top, sp([(13.6, -2.2), (1.4, -2.3), (-11.6, 0.0)])).pathops()))
     cuerpo = cerrar(pretina_bot, atras, dobladillo.rev(), frente.rev())
     v.pieza("pierna", cuerpo)
-    v.pieza("pretina", cerrar(pretina_top, L((14.0, -2.2), (14.3, 1.8)), pretina_bot.rev(), L((-11.8, 4.0), (-11.5, 0.0))))
+    v.pieza("pretina", cerrar(pretina_top, L((13.6, -2.2), (13.9, 1.8)), pretina_bot.rev(),
+                               L((-11.8, 4.0), (-11.6, 0.0))))
     v.costuras.append((paralela(pretina_top, COST, 0.02, 0.98), "pretina"))
     v.costuras.append((paralela(pretina_bot, -COST, 0.02, 0.98), "pretina"))
     v.costuras.append((paralela(pretina_bot, COST, 0.02, 0.98), "pierna"))
-    # costura de costado
-    costado = sp([(0.9, 2.95), (0.9, 30.0), (0.5, 70.0), (0.0, 113.1)])
+    costado = L((sx_top, 2.95), (sx_bot, 113.15))
     v.lineas.append((costado, "pierna", W_UNION))
-    v.costuras.append((paralela(costado, -COST, 0.05, 0.12), "pierna"))
-    # bolsa delantera
-    curva = sp([(-6.6, 3.5), (-6.0, 9.0), (-3.4, 13.8), (0.9, 16.2)], t0=(0.1, 1))
-    zona = cerrar(curva, L((0.9, 16.2), (0.9, 2.9), (-6.6, 3.5)))
+    # bolsa delantera: la abertura curva termina en la costura de costado
+    curva = sp([(-6.4, 3.6), (-5.8, 9.0), (-3.4, 13.6), (1.25, 16.4)], t0=(0.08, 1))
+    zona = cerrar(curva, L((1.25, 16.4), (sx_top - 0.05, 2.9), (-6.4, 3.6)))
     v.pieza("bolsa", inter(zona, cuerpo), cubre=True)
-    v.costuras.append((paralela(curva, -COST, 0.04, 0.96), "pierna"))
-    v.costuras.append((paralela(curva, -(COST + GEMELA), 0.05, 0.95), "pierna"))
-    v.sombras.append((media_luna([(-6.2, 4.2), (-5.2, 10.5), (0.4, 15.8)], 0.9, lado=1), "bolsa"))
-    # canesu trasero
-    can = sp([(0.9, 9.6), (8.6, 11.2), (17.0, 13.0)])
-    zona_c = cerrar(L((0.9, 2.9), (0.9, 9.6)), can, L((17.0, 13.0), (20.0, 13.0), (20.0, 0.0), (0.9, 0.0), (0.9, 2.9)))
+    v.costuras.append((paralela(curva, -COST, 0.04, 0.95), "pierna"))
+    v.costuras.append((paralela(curva, -(COST + GEMELA), 0.05, 0.93), "pierna"))
+    v.sombras.append((media_luna([(-6.0, 4.4), (-5.0, 10.5), (0.6, 15.8)], 0.8, lado=1), "bolsa"))
+    _remache(v, (0.9, 15.7), "remache-costado")
+    # canesu trasero: costura del costado hacia el trasero
+    can = sp([(1.32, 9.6), (8.0, 11.0), (15.4, 12.6)])
+    zona_c = cerrar(L((sx_top - 0.04, 2.9), (1.32, 9.6)), can,
+                    L((15.4, 12.6), (20.0, 12.6), (20.0, 0.0), (sx_top, 0.0), (sx_top - 0.04, 2.9)))
     v.pieza("canesu", inter(zona_c, cuerpo), cubre=True)
     v.costuras.append((paralela(can, COST, 0.03, 0.97), "pierna"))
     v.costuras.append((paralela(can, COST + GEMELA, 0.03, 0.97), "pierna"))
-    # bolsa trasera (se ve su orilla junto al trasero)
-    b = cerrar(sp([(12.6, 15.6), (13.2, 23.0), (14.2, 30.6)]), sp([(14.2, 30.6), (15.9, 28.9), (16.8, 26.4)]),
-               sp([(16.8, 26.4), (17.0, 20.5), (16.5, 14.7)]), L((16.5, 14.7), (12.6, 15.6)))
-    v.pieza("bolsa-trasera", inter(b, cuerpo), cubre=True)
-    v.costuras.append((sp([(13.2, 16.6), (13.8, 23.0), (14.6, 29.6)]), "bolsa-trasera"))
-    v.costuras.append((sp([(13.2 + GEMELA, 16.5), (13.8 + GEMELA, 23.0), (14.6 + GEMELA, 29.2)]), "bolsa-trasera"))
+    # orilla de la bolsa trasera (vista casi de canto, junto al trasero)
+    orilla = sp([(11.4, 15.4), (12.0, 23.0), (13.0, 29.8)])
+    v.lineas.append((orilla, "pierna", W_UNION))
+    v.lineas.append((L((11.4, 15.4), (15.9, 14.6)), "pierna", W_UNION))
+    v.costuras.append((paralela(orilla, -COST, 0.04, 0.96), "pierna"))
+    v.costuras.append((paralela(orilla, -(COST + GEMELA), 0.06, 0.94), "pierna"))
     v.costuras.append((paralela(dobladillo, -1.5, 0.01, 0.99), "pierna"))
-    for i, x in enumerate((-7.4, 0.9, 9.8)):
+    # presilla en el costado y una atras
+    for i, x in enumerate((sx_top, 9.6)):
         y_top = -1.1 + (x - 1.2) * (-0.0425)
         _presilla(v, x, y0=y_top - 0.5, y1=y_top + 5.2, ident="presilla-%d" % (i + 1))
-    _remache(v, (0.4, 15.6), "remache-costado")
-    # pliegues
-    v.sombras.append((media_luna([(-12.6, 44.0), (-10.0, 60.0), (-11.6, 76.0)], 1.3, lado=-1), "pierna"))
-    v.sombras.append((media_luna([(-10.0, 98.0), (0.0, 101.5), (10.0, 99.0)], 1.3, lado=1), "pierna"))
-    v.sombras.append((media_luna([(-9.5, 106.5), (1.0, 109.0), (10.5, 106.5)], 1.0, lado=1), "pierna"))
-    v.sombras.append((media_luna([(14.4, 40.0), (11.5, 60.0), (12.6, 86.0)], 1.4, lado=1), "pierna"))
-    v.zonas.append(("zona-costado", caja(-9.5, 40.0, 7, 30), "Costado\n7 x 30 cm", (-9.1, 42.6)))
+    # pliegues variados
+    v.sombras.append((media_luna([(-12.4, 46.0), (-10.4, 58.0), (-11.8, 70.0)], 1.0, lado=-1), "pierna"))
+    v.sombras.append((media_luna([(-9.0, 100.5), (-3.0, 102.8), (3.0, 101.6)], 0.9, lado=1), "pierna"))
+    v.sombras.append((media_luna([(2.0, 107.8), (7.0, 106.6), (12.0, 104.4)], 0.7, lado=1), "pierna"))
+    v.sombras.append((media_luna([(14.2, 36.0), (12.4, 60.0), (13.2, 92.0)], 1.2, lado=1), "pierna"))
+    v.sombras.append((media_luna([(15.4, 18.0), (14.0, 24.0), (14.8, 30.0)], 0.7, lado=1), "pierna"))
+    v.zonas.append(("zona-costado", caja(-9.0, 40.0, 7, 30), "Costado\n7 x 30 cm", (-8.6, 42.6)))
     return v
 
 

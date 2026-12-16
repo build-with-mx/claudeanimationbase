@@ -175,8 +175,8 @@ def ventana():
     W, H = 260, 370
     L = D.Lienzo(W, H, px_mm=10, sobre=3)
     AN = 200.0                       # ancho exterior del arco
-    Y0 = -8.0                        # arranque del arco (altura de los capiteles)
-    YB = 146.0                       # piso
+    Y0 = 0.0                         # arranque del arco (altura de los capiteles)
+    YB = 154.0                       # piso
     BANDA = 15.0                     # grueso del arco (arquivolta)
     COL = 17.0                       # ancho de cada columna
     # campo interior
@@ -184,13 +184,13 @@ def ventana():
     campo = P.lanceta(ai, ai * 0.8, YB, Y0)
     L.poner(campo)
     # rayos de luz desde el cruce de la cruz (ventanas de tela, en cuña)
-    CC = np.array([0.0, -2.0])       # cruce de la cruz
+    CC = np.array([0.0, 6.0])       # cruce de la cruz
     for i in range(24):
         a = i * 15.0 + 7.5
         d = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
         nr = np.array([-d[1], d[0]])
-        r0, r1 = 26.0, 260.0
-        w0, w1 = (1.2, 11.0) if i % 2 == 0 else (0.9, 7.0)
+        r0, r1 = 6.0, 260.0
+        w0, w1 = (3.6, 13.0) if i % 2 == 0 else (3.4, 8.0)
         cuña = np.array([CC + d * r0 + nr * w0 / 2, CC + d * r1 + nr * w1 / 2, CC + d * r1 - nr * w1 / 2,
                          CC + d * r0 - nr * w0 / 2])
         L.quitar(P.recortar(cuña, P.engrosar(campo, -3.6)[0]))
@@ -202,7 +202,10 @@ def ventana():
     # cruz delante
     cruz = P.cruz_latina(CC, 170, brazo=56, grueso=21, remate=14)[0]
     cruz = D.mover(cruz, 0, 0)
-    P.encima(L, cruz, 3.8)          # hueco ancho: sale como tela con borde oscuro alrededor
+    # hueco ancho alrededor (sale como tela con borde oscuro), con las esquinas de dentro redondeadas
+    cierre = P.a_poly(cruz).buffer(9, join_style=1).buffer(-9, join_style=1)
+    L.quitar(P.de_poly(cierre.buffer(3.8, join_style=1)))
+    L.poner(cruz)
     L.quitar(P.engrosar(cruz, -4.2)[0])
     L.poner(P.engrosar(cruz, -4.9)[0])
     # arquivolta: banda del arco con dos molduras
@@ -230,8 +233,9 @@ def ventana():
     P.encima(L, [P.rect(-AN / 2 - 16, YB + 9, AN / 2 + 16, YB + 19)], HUECO)
     # remate de la clave: flor de tres pétalos sobre el arco
     top = Y0 - P.alto_ojiva(AN, AN * 0.8)
-    fl = P.cruz_latina(np.array([0.0, top - 13]), 34, brazo=12, grueso=6, remate=4.5)
-    P.encima(L, fl, HUECO)
+    fl = P.cruz_latina(np.array([0.0, top - 16]), 42, brazo=16, grueso=5.6, remate=3.3)
+    L.quitar(P.recortar(P.engrosar(fl[0], HUECO)[0], P.rect(-50, -400, 50, top - 4)))
+    L.poner(fl)
     return L
 
 
