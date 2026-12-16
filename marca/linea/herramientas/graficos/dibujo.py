@@ -9,8 +9,9 @@ Coordenadas: milímetros, origen al centro del lienzo, x a la derecha, y hacia a
 Todas las formas son listas de polígonos (arreglos N×2); un trazo se guarda como muchos
 cuadriláteros pequeños, así nunca se cruza consigo mismo aunque la curva sea cerrada.
 
-También: `texto_a_mascara` (letras de una fuente TTF en el lienzo), `pdf_tintas` (PDF con
-tintas directas para serigrafía) y `vectorizar_png` (PNG de colores planos → SVG por capas).
+También: `achurado` (sombreado de grabado: líneas que siguen la forma y engruesan con la sombra),
+`texto_a_mascara` (letras de una fuente TTF en el lienzo), `pdf_tintas` (PDF con tintas directas
+para serigrafía) y `vectorizar_png` (PNG de colores planos → SVG por capas).
 """
 import json
 import math
@@ -401,6 +402,627 @@ def llama(base, altura, ancho_b, inclinacion=0.0, ondas=1.2, rng=None, fase=0.0)
     y = -altura * q
     cl = base + np.stack([x, y], 1)
     return trazo(cl, lambda s: ancho_b * (1 - s) ** 1.15 * (0.75 + 0.25 * np.sin(s * np.pi)))
+
+
+# ---------------------------------------------------------------- achurado (sombreado de grabado)
+
+def _bilineal(a, x, y):
+    """Valor de la rejilla `a` en (x, y) continuos (columna, fila), interpolado."""
+    h, w = a.shape
+    x = np.clip(x, 0, w - 1.0001)
+    y = np.clip(y, 0, h - 1.0001)
+    j, i = x.astype(int), y.astype(int)
+    fx, fy = x - j, y - i
+    return ((a[i, j] * (1 - fx) + a[i, j + 1] * fx) * (1 - fy)
+            + (a[i + 1, j] * (1 - fx) + a[i + 1, j + 1] * fx) * fy)
+
+
+def _encoger(m, n):
+    """Máscara booleana encogida n píxeles (octágono: cruz y cuadrado alternados; nunca menos de n)."""
+    m = m.copy()
+    m[0], m[-1], m[:, 0], m[:, -1] = False, False, False, False
+    for i in range(n):
+        e = m.copy()
+        e[1:] &= m[:-1]; e[:-1] &= m[1:]
+        e[:, 1:] &= m[:, :-1]; e[:, :-1] &= m[:, 1:]
+        if i % 2:
+            e[1:, 1:] &= m[:-1, :-1]; e[:-1, :-1] &= m[1:, 1:]
+            e[1:, :-1] &= m[:-1, 1:]; e[:-1, 1:] &= m[1:, :-1]
+        m = e
+    return m
+
+
+def _crecer(m, n):
+    """Máscara booleana engrosada n píxeles (octágono, como `_encoger`)."""
+    m = m.copy()
+    for i in range(n):
+        e = m.copy()
+        e[1:] |= m[:-1]; e[:-1] |= m[1:]
+        e[:, 1:] |= m[:, :-1]; e[:, :-1] |= m[:, 1:]
+        if i % 2:
+            e[1:, 1:] |= m[:-1, :-1]; e[:-1, :-1] |= m[1:, 1:]
+            e[1:, :-1] |= m[:-1, 1:]; e[:-1, 1:] |= m[1:, :-1]
+        m = e
+    return m
+
+
+def _rampa(a, pendiente, g, mm=1.5):
+    """Rejilla `a` que no sube más de `pendiente` por mm desde un valor bajo vecino (hasta `mm`):
+    un tope que cae de golpe (costura entre dos sistemas de líneas) cae en rampa y la línea se afila."""
+    h, w = a.shape
+    d1, d2 = pendiente / g, pendiente * math.sqrt(2) / g
+    for _ in range(int(math.ceil(mm * g))):
+        p = np.pad(a, 1, mode='edge')
+        b = a.copy()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx or dy:
+                    np.minimum(b, p[1 + dy:1 + dy + h, 1 + dx:1 + dx + w] + (d2 if dx and dy else d1), out=b)
+        a = b
+    return a
+
+
+def _caja(a, n, veces=2):
+    """Promedio de la rejilla `a` en un cuadrado de n celdas de radio, `veces` pasadas (≈ gaussiano)."""
+    a = np.asarray(a, float)
+    for _ in range(veces):
+        for eje in (0, 1):
+            p = np.pad(a, [(n + 1, n) if e == eje else (0, 0) for e in (0, 1)], mode='edge')
+            c = np.cumsum(p, axis=eje)
+            m = a.shape[eje]
+            a = (np.take(c, np.arange(2 * n + 1, 2 * n + 1 + m), axis=eje)
+                 - np.take(c, np.arange(m), axis=eje)) / (2 * n + 1)
+    return a
+
+
+def _minimo(a, n):
+    """Mínimo de la rejilla `a` en un cuadrado de n celdas de radio (por filas y luego columnas)."""
+    for eje in (0, 1):
+        a = np.moveaxis(a, eje, 0)
+        b = a.copy()
+        for d in range(1, min(n, len(a) - 1) + 1):
+            np.minimum(b[d:], a[:-d], out=b[d:])
+            np.minimum(b[:-d], a[d:], out=b[:-d])
+        a = np.moveaxis(b, 0, eje)
+    return a
+
+
+def _semilla_cercana(sx, sy, h, w):
+    """Para cada celda de una rejilla h × w, el índice del punto (sx, sy, en celdas) más cercano.
+    Inundación por saltos (jump flooding), toda en numpy."""
+    idx = np.full((h, w), -1, np.int64)
+    ix, iy = np.rint(sx).astype(int), np.rint(sy).astype(int)
+    ok = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+    idx[iy[ok], ix[ok]] = np.nonzero(ok)[0]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    sx, sy = sx.astype(np.float32), sy.astype(np.float32)
+    mejor = np.full((h, w), np.inf, np.float32)
+    m = idx >= 0
+    mejor[m] = (xx[m] - sx[idx[m]]) ** 2 + (yy[m] - sy[idx[m]]) ** 2
+    s = 1 << int(math.ceil(math.log2(max(h, w, 2))))
+    saltos = []
+    while s > 1:
+        s //= 2
+        saltos.append(s)
+    for s in saltos + [2, 1]:
+        for dy in (-s, 0, s):
+            for dx in (-s, 0, s):
+                if (dx == 0 and dy == 0) or abs(dy) >= h or abs(dx) >= w:
+                    continue
+                c = np.full((h, w), -1, np.int64)
+                c[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)] = \
+                    idx[max(0, dy):h - max(0, -dy), max(0, dx):w - max(0, -dx)]
+                pos = np.flatnonzero(c >= 0)
+                ci = c.ravel()[pos]
+                d = (xx.ravel()[pos] - sx[ci]) ** 2 + (yy.ravel()[pos] - sy[ci]) ** 2
+                mej = d < mejor.ravel()[pos]
+                idx.ravel()[pos[mej]] = ci[mej]
+                mejor.ravel()[pos[mej]] = d[mej]
+    return idx
+
+
+def _guias_campo(guias, X, Y, forma_g, g, extension):
+    """Campos (φ, η) en mm de una guía sobre la rejilla X, Y: las líneas van por las curvas de nivel
+    de φ (φ crece de una línea a la siguiente); η corre a lo largo de ellas (para el juego cruzado)."""
+    if callable(guias):
+        guias = ('campo', guias)
+    if isinstance(guias, (int, float, np.integer, np.floating)):
+        a = math.radians(float(guias))
+        d, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        return X * n[0] + Y * n[1], X * d[0] + Y * d[1]
+    if isinstance(guias, np.ndarray) and guias.ndim == 2:
+        guias = ('curvas', [guias])
+    if isinstance(guias, (list, tuple)) and len(guias) and not isinstance(guias[0], str):
+        guias = ('curvas', list(guias))
+    tipo = guias[0]
+    if tipo == 'anillos':
+        c = np.asarray(guias[1], float)
+        achatado = float(guias[2]) if len(guias) > 2 else 1.0
+        giro = math.radians(float(guias[3])) if len(guias) > 3 else 0.0
+        dx, dy = X - c[0], Y - c[1]
+        u = dx * math.cos(giro) + dy * math.sin(giro)
+        v = (-dx * math.sin(giro) + dy * math.cos(giro)) / achatado
+        r = np.hypot(u, v)
+        return r, r * np.arctan2(v, u)
+    if tipo == 'eje':
+        p0, p1 = np.asarray(guias[1], float), np.asarray(guias[2], float)
+        k = float(guias[3]) if len(guias) > 3 else 0.25
+        e = (p1 - p0) / max(np.linalg.norm(p1 - p0), 1e-9)
+        T = (X - p0[0]) * e[0] + (Y - p0[1]) * e[1]           # a lo largo del eje, del pie a la boca
+        U = (X - p0[0]) * -e[1] + (Y - p0[1]) * e[0]          # a lo ancho
+        # medio ancho de la forma a cada altura del eje, suavizado: la curva de cada anillo
+        tb = np.floor(T * g).astype(int)
+        t0 = int(tb.min())
+        R = np.zeros(int(tb.max()) - t0 + 1)
+        np.maximum.at(R, tb[forma_g] - t0, np.abs(U[forma_g]))
+        n = max(1, int(round(0.8 * g)))
+        R = np.convolve(np.pad(R, n, mode='edge'), np.ones(2 * n + 1) / (2 * n + 1), mode='valid')
+        Rc = np.maximum(R[tb - t0], 1e-6)
+        v = np.clip(np.abs(U) / Rc, 0, 1)
+        return T + k * Rc * np.sqrt(1 - v * v), U
+    if tipo == 'campo':
+        r = guias[1](X, Y)
+        if isinstance(r, tuple):
+            return np.asarray(r[0], float), np.asarray(r[1], float)
+        r = np.asarray(r, float)
+        # sin η: el cruce se inclina respecto de la dirección media de las líneas
+        gy, gx = np.gradient(r)
+        a = math.atan2(float(gy[forma_g].mean()), float(gx[forma_g].mean())) if forma_g.any() else 0.0
+        return r, -X * math.sin(a) + Y * math.cos(a)
+    if tipo == 'curvas':
+        x0, y0 = X[0, 0] - 0.5 / g, Y[0, 0] - 0.5 / g
+        h, w = X.shape
+        sx, sy, ss, sig, ant = [], [], [], [], []
+        n0 = 0
+        for c in guias[1]:
+            c = np.asarray(c, float)
+            cerrada = len(c) > 2 and np.linalg.norm(c[0] - c[-1]) < 1e-6
+            if not cerrada:   # se alarga en recta: las líneas siguen más allá de los extremos
+                t0 = c[0] - c[min(3, len(c) - 1)]
+                t1 = c[-1] - c[max(-4, -len(c))]
+                t0 /= max(np.linalg.norm(t0), 1e-9)
+                t1 /= max(np.linalg.norm(t1), 1e-9)
+                c = np.vstack([c[0] + t0 * extension, c, c[-1] + t1 * extension])
+            dd = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+            q = np.arange(0, dd[-1], 0.5 / g)
+            sx.append((np.interp(q, dd, c[:, 0]) - x0) * g - 0.5)
+            sy.append((np.interp(q, dd, c[:, 1]) - y0) * g - 0.5)
+            ss.append(q - (0 if cerrada else extension))
+            n = len(q)
+            nx, pv = np.arange(n0 + 1, n0 + n + 1), np.arange(n0 - 1, n0 + n - 1)
+            nx[-1], pv[0] = (n0, n0 + n - 1) if cerrada else (n0 + n - 1, n0)   # vecinas en su curva
+            sig.append(nx)
+            ant.append(pv)
+            n0 += n
+        sx, sy, ss = np.concatenate(sx), np.concatenate(sy), np.concatenate(ss)
+        sig, ant = np.concatenate(sig), np.concatenate(ant)
+        idx = _semilla_cercana(sx, sy, h, w)
+        # afinado: punto más cercano en los dos tramos vecinos de esa semilla (φ y η continuos)
+        yy, xx = np.mgrid[0:h, 0:w].astype(float)
+        mejor_d = np.full((h, w), np.inf)
+        mejor_s = np.zeros((h, w))
+        for a_, b_ in ((ant[idx], idx), (idx, sig[idx])):
+            ax, ay, vx, vy = sx[a_], sy[a_], sx[b_] - sx[a_], sy[b_] - sy[a_]
+            l2 = vx * vx + vy * vy
+            t = np.clip(((xx - ax) * vx + (yy - ay) * vy) / np.maximum(l2, 1e-12), 0, 1)
+            d = np.hypot(xx - ax - t * vx, yy - ay - t * vy)
+            m = d < mejor_d
+            mejor_d[m] = d[m]
+            mejor_s[m] = (ss[a_] + t * np.sqrt(l2) / g)[m]
+        return mejor_d / g, mejor_s
+    raise ValueError('achurado: guía no reconocida: %r' % (guias,))
+
+
+def _rellenar_trazo(d, Q, w, k):
+    """Dibuja (255) un trazo de ancho variable: puntos Q (px), anchos w (mm), k px/mm. En trozos
+    cortos (sin cruces consigo mismo); en los quiebres, un disco redondea la unión."""
+    n = len(Q)
+    if n < 2:
+        return
+    t = np.gradient(Q, axis=0)
+    t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
+    nr = np.stack([-t[:, 1], t[:, 0]], 1) * (w[:, None] * k / 2)
+    L, R = (Q + nr).tolist(), (Q - nr).tolist()
+    sg = np.diff(Q, axis=0)
+    ang = np.arctan2(sg[:, 1], sg[:, 0])
+    giro = np.abs((np.diff(ang) + np.pi) % (2 * np.pi) - np.pi)
+    quiebres = set((np.nonzero(giro > 0.45)[0] + 1).tolist())
+    a, acum = 0, 0.0
+    for i in range(1, n):
+        if i < n - 1:
+            acum += giro[i - 1]
+        if not (i == n - 1 or i in quiebres or i - a >= 40 or acum > 1.6):
+            continue
+        d.polygon([tuple(p) for p in L[a:i + 1] + R[a:i + 1][::-1]], fill=255)
+        if i in quiebres and w[i] > 0:
+            r = w[i] * k / 2
+            x, y = Q[i]
+            d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+        a, acum = i, 0.0
+
+
+def _tono_en(tono, x, y):
+    """Tono (0..1) en los puntos x, y (mm): función de arreglos, función de números o constante."""
+    if not callable(tono):
+        return np.full(len(x), float(tono))
+    try:
+        t = np.asarray(tono(x, y), float)
+    except (TypeError, ValueError):
+        t = np.asarray(np.vectorize(lambda a, b: float(tono(a, b)))(x, y), float)
+    return np.broadcast_to(t, x.shape).astype(float)
+
+
+def achurado(lienzo, forma, guias, tono, paso_mm=1.6, ancho_max=None, ancho_min=0.6, cruzado=None,
+             punta=True, desde=0.2, hasta=0.7, punta_mm=3.0, alternas=0.2, margen=0.8, hueco_min=0.8,
+             contorno_mm=0.9, respetar=True, unir=35.0, largo_min=1.2, fase=0.0, res=None):
+    """Sombreado de grabado: líneas que se recortan del vino (como `lienzo.quitar`), siguen la forma
+    y engruesan con la sombra. Al exportar, el contorno oscuro llena cada corte (más angosto que
+    2 × contorno_mm): la línea se imprime oscura.
+
+    Ideas de draw-beautiful (github.com/bumicodes/draw-beautiful, (c) 2026 bumicodes, MIT),
+    pasadas a milímetros de tela: el ancho de la línea es el tono; las líneas siguen la forma
+    (anillos en lo torneado, a lo largo en una hoja); el ancho se limita contra el hueco con la
+    línea vecina, así una sombra nunca se cierra en mancha; la línea se afila en punta donde gana la
+    luz; el segundo juego cruza a otro ángulo y con otro paso (sin rejilla, cuerda ni moaré).
+
+    Una llamada por parte (copa, nudo, pie…), de atrás hacia delante, antes de pintar lo que va
+    delante de ella. El cruce va de preferencia en la misma llamada (`cruzado`); una segunda llamada
+    con respetar=True toma las líneas de la primera como orillas (ver `unir`): las cruza donde las
+    corta a `unir` grados o más y se detiene antes donde corren casi paralelas.
+    forma: polígono(s) en mm que limitan la zona sombreada (se unen). Las líneas quedan a `margen`
+        mm o más de su orilla y, con respetar=True, de toda orilla de la tinta que ya hay en el
+        lienzo (silueta, ventanas, cortes, otro achurado), salvo donde se unen a ella (`unir`).
+    unir: con respetar=True, una línea que llega a una orilla de la tinta cortándola a `unir` grados
+        o más (35) en un tramo recto sigue hasta tocarla y se funde con el contorno: la sombra sale
+        de una línea y no flota (ley 4). En esquinas, donde corre casi paralela a la orilla o donde
+        la orilla de `forma` cae dentro de la tinta, se queda a `margen`. Solo toca con su ancho
+        entero: las puntas afiladas no entran en esa franja, y un extremo libre que quedaría romo se
+        afila hacia dentro. unir=0 o None: nunca toca la orilla.
+    guias: hacia dónde corren las líneas.
+        - un número: rectas paralelas a ese ángulo en grados (0 horizontal, 90 vertical,
+          45 baja a la derecha «\\», -45 sube a la derecha «/»).
+        - una curva (arreglo N×2) o una lista de curvas: líneas paralelas a ellas cada `paso_mm`
+          (en una hoja de daga, sus filos: las líneas se juntan hacia la punta; alrededor de un
+          corazón, su orilla cerrada repitiendo el primer punto al final; una orilla suavizada da
+          líneas más tranquilas). Las curvas abiertas se alargan en recta por sus extremos.
+        - ('anillos', centro[, achatado, giro]): círculos (o elipses: alto/ancho, girada `giro`°).
+        - ('eje', p0, p1[, curva]): anillos de un objeto torneado (cáliz, vela, mango) con eje de
+          p0 (pie) a p1 (boca): cruzan el eje y se curvan como el frente de un aro visto desde
+          arriba; curva = alto/ancho de esa elipse (0.25; negativa: visto desde abajo). La curva de
+          cada anillo sale del medio ancho de la forma a esa altura.
+        - ('campo', f) o f: f(X, Y) → φ (o (φ, η)) en mm; las líneas van por las curvas de nivel de φ.
+          En un volumen redondo (esfera, corazón) da líneas que rodean el bulto: paralelos
+          alrededor de un eje, o φ = x·dx + y·dy - c·z(x, y) sobre un relieve z (contorno cruzado).
+    tono: f(x, y) → 0..1 (arreglos de numpy en mm; 0 = luz plena, 1 = sombra más honda) o un número.
+        Las líneas nacen con `ancho_min` donde el tono pasa `desde` y llegan a su ancho máximo en
+        `hasta`. alternas: una de cada cuatro líneas nace en `desde`, otra en desde + alternas/2 y
+        las demás en desde + alternas: la orilla de la luz se degrada en vez de cortarse en seco.
+    paso_mm: distancia entre líneas (1.4 o más: ancho_min + hueco_min; con menos no hay línea que
+        quepa). Ancho máximo = min(ancho_max, paso - hueco_min, 2 × contorno_mm - 0.2);
+        ancho_max=None = 0.75 × contorno_mm (ley 1: el contorno manda).
+        Queda siempre `hueco_min` de vino entre líneas y el corte nunca se abre en ranura de tela.
+        Donde las líneas se juntan (orilla de un torneado, centro de unos anillos) se afilan y
+        sigue una de cada dos (o de cada cuatro). Donde una línea dobla en seco (vuelta en U en la
+        punta de una cresta, unión en V de dos caras) se corta y cada lado se afila hacia la esquina.
+    ancho_min: línea más delgada (0.6 mm: imprime 0.5). Un tramo que no llega a este ancho no se
+        dibuja, salvo como punta afilada de una línea más gruesa (punta=True: punta_mm de largo como
+        mucho, más corta si el tono cae rápido). largo_min: tramos más cortos se quitan (motas).
+    cruzado: segundo juego, solo en la sombra honda. Un número (el tono donde empieza, p. ej. 0.6)
+        o dict(desde=0.6, hasta=0.95, angulo=45, factor=1.25, guias=None, fase=0): cruza a las
+        primeras con `angulo` grados (30-60) y un paso de `factor` × paso_mm (15-30 % más ancho);
+        con `guias` sigue otras guías en vez de inclinar las primeras. Cumple hueco_min por su
+        lado (los rombos de vino miden hueco_min o más en los dos sentidos), se apaga donde
+        cruzaría a las primeras a menos de 30° (entra suave hasta 40°: si no, cuerda y cuñas de
+        vino) y sus tramos miden tres pasos o más.
+    fase: corre las líneas una fracción del paso. res: celdas por mm de la rejilla de cálculo.
+    Devuelve {'lineas': tramos dibujados, 'largo_mm': largo total}."""
+    from PIL import ImageChops
+    nada = {'lineas': 0, 'largo_mm': 0.0}
+    polys = [np.asarray(p, float) for p in _lista([forma]) if len(p) >= 3]
+    if not polys:
+        return nada
+    k, s, kc = lienzo.k, lienzo.sobre, lienzo.px_mm
+    W2, H2 = lienzo.ancho / 2, lienzo.alto / 2
+    pts = np.vstack(polys)
+    # caja de trabajo en píxeles del lienzo (múltiplos de `sobre`), con 2 mm de holgura
+    X0 = max(0, int(math.floor((pts[:, 0].min() - 2 + W2) * kc)) * s)
+    Y0 = max(0, int(math.floor((pts[:, 1].min() - 2 + H2) * kc)) * s)
+    X1 = min(lienzo.img.width // s * s, int(math.ceil((pts[:, 0].max() + 2 + W2) * kc)) * s)
+    Y1 = min(lienzo.img.height // s * s, int(math.ceil((pts[:, 1].max() + 2 + H2) * kc)) * s)
+    if X1 - X0 < 4 * s or Y1 - Y0 < 4 * s:
+        return nada
+    bx0, by0 = X0 / k - W2, Y0 / k - H2            # mm de la esquina de la caja
+    bw, bh = (X1 - X0) / k, (Y1 - Y0) / k
+    wc, hc = (X1 - X0) // s, (Y1 - Y0) // s
+
+    def mascara_forma(escala, w, h):
+        im = Image.new('L', (w, h), 0)
+        dr = ImageDraw.Draw(im)
+        for p in polys:
+            dr.polygon([tuple(v) for v in ((p - (bx0, by0)) * escala)], fill=255)
+        return np.asarray(im) > 127
+
+    # zona: donde puede haber línea (dentro de la forma y de la tinta, a `margen` o más de toda orilla)
+    forma_c = mascara_forma(kc, wc, hc)
+    tinta_c = np.asarray(lienzo.img.reduce(s, box=(X0, Y0, X1, Y1))) >= 128
+    zona = forma_c & tinta_c if respetar else forma_c
+    mpx = int(math.ceil(margen * kc)) + 1
+    zona = _encoger(zona, mpx)
+    # banda: lo que queda a menos de `margen` de una orilla de la tinta (y los cortes y la tela pegados
+    # a ella). Una línea entra ahí solo si cruza esa orilla a `unir`° o más: llega a la orilla y se une
+    # al contorno o a la línea (así nace del lado de la sombra, como en un grabado)
+    banda = None
+    ext = int(math.ceil((margen + 0.4) * kc))
+    if unir and respetar:
+        # la tinta a menos de `margen` de su orilla, y lo que no es tinta (cortes, tela) junto a ella
+        # hasta `margen` + 0.4 mm fuera de la forma: ahí la línea sigue sin cortar nada y llega
+        # entera a la orilla (sin astilla de vino entre su final y el contorno)
+        banda = ((forma_c & tinta_c & ~zona & _crecer(~tinta_c, mpx + 1))
+                 | (_crecer(forma_c, ext) & ~tinta_c & _crecer(tinta_c, int(math.ceil(contorno_mm * kc)) + 1)))
+        if not banda.any():
+            banda = None
+    if not zona.any() and banda is None:
+        return nada
+
+    # rejilla de cálculo de los campos (g celdas por mm)
+    g = float(res or min(max(4.0, 6.0 / paso_mm), math.sqrt(3.0e6 / (bw * bh))))
+    gw, gh = max(2, int(math.ceil(bw * g))), max(2, int(math.ceil(bh * g)))
+    X, Y = np.meshgrid(bx0 + (np.arange(gw) + 0.5) / g, by0 + (np.arange(gh) + 0.5) / g)
+    forma_g = mascara_forma(g, gw, gh)
+    phi, eta = _guias_campo(guias, X, Y, forma_g, g, extension=bw + bh)
+    # las líneas se buscan en la forma (y, si se unen a la orilla, un poco más allá de ella)
+    forma_l = forma_g if banda is None else _crecer(forma_g, int(math.ceil((margen + 0.4) * g)))
+    if banda is not None:
+        tg = tinta_c[np.clip(((Y - by0) * kc).astype(int), 0, hc - 1),
+                     np.clip(((X - bx0) * kc).astype(int), 0, wc - 1)].astype(float)
+        gyT, gxT = np.gradient(tg)
+        nb = max(1, int(math.ceil((margen + 0.4) * g / 2)))
+        Jxx, Jyy, Jxy = _caja(gxT * gxT, nb), _caja(gyT * gyT, nb), _caja(gxT * gyT, nb)
+        a_n = 0.5 * np.arctan2(2 * Jxy, Jxx - Jyy)
+        nx_o, ny_o = np.cos(a_n), np.sin(a_n)      # normal de la orilla más cercana
+        # en una esquina de la orilla no hay una sola dirección: ahí la línea no se une
+        recta_o = np.hypot(Jxx - Jyy, 2 * Jxy) > 0.5 * (Jxx + Jyy + 1e-12)
+        bi, bj = np.nonzero(banda)
+        bgi = np.clip(((bi + 0.5) / kc * g).astype(int), 0, gh - 1)
+        bgj = np.clip(((bj + 0.5) / kc * g).astype(int), 0, gw - 1)
+        b_tinta = tinta_c[bi, bj]
+
+    if ancho_max is None:
+        ancho_max = 0.75 * contorno_mm
+    # capas: (campo de líneas F, paso, ancho máximo, desde, hasta, largo mínimo, alternas)
+    capas = [(phi / paso_mm + fase, paso_mm, min(ancho_max, paso_mm - hueco_min, 2 * contorno_mm - 0.2),
+              desde, hasta, largo_min, alternas)]
+    if cruzado is not None:
+        cz = dict(cruzado) if isinstance(cruzado, dict) else {'desde': float(cruzado)}
+        ang = math.radians(cz.get('angulo', 45.0))
+        paso2 = paso_mm * cz.get('factor', 1.25)
+        if cz.get('guias') is not None:
+            phi2 = _guias_campo(cz['guias'], X, Y, forma_g, g, extension=bw + bh)[0]
+        else:
+            phi2 = phi * math.cos(ang) + eta * math.sin(ang)
+        capas.append((phi2 / paso2 + cz.get('fase', 0.0), paso2,
+                      min(ancho_max, paso2 - hueco_min, 2 * contorno_mm - 0.2),
+                      cz.get('desde', 0.6), cz.get('hasta', 0.95), max(largo_min, 3 * paso2), 0.0))
+
+    hojas = []                                      # (dibujo de cada capa, dónde puede ir)
+    h_mm = 0.2                                      # paso de muestreo a lo largo de cada línea
+    n_lineas, total = 0, 0.0
+    primero = None
+    for capa, (F, paso, wtope, t_desde, t_hasta, lmin, alt) in enumerate(capas):
+        if wtope < ancho_min - 1e-6:
+            continue
+        gyF, gxF = np.gradient(F, 1.0 / g)
+        gm = np.maximum(np.hypot(gxF, gyF), 1e-9)
+        sep = 1.0 / gm                              # distancia real entre líneas vecinas (mm)
+        if primero is None:
+            primero = (gxF / gm, gyF / gm)
+        else:   # el cruce solo donde corta a las primeras a 30° o más (si no, cuerda y cuñas de vino)
+            seno = np.abs(primero[0] * gyF / gm - primero[1] * gxF / gm)
+            sep = sep * np.clip((seno - 0.5) / (0.64 - 0.5), 0, 1)
+        # dónde puede ir esta capa: la zona, y la banda donde cruza la orilla a `unir`° o más
+        deja = zona.copy()
+        if banda is not None:
+            cos_l = np.abs(gxF / gm * nx_o + gyF / gm * ny_o)   # 0: la línea cruza la orilla de frente
+            ok = ~b_tinta | ((cos_l[bgi, bgj] <= math.cos(math.radians(unir))) & recta_o[bgi, bgj])
+            deja[bi[ok], bj[ok]] = True
+        hoja = Image.new('L', (X1 - X0, Y1 - Y0), 0)
+        dib = ImageDraw.Draw(hoja)
+        hojas.append((hoja, deja))
+        sep = _rampa(sep, 0.5, g)                   # sin finales romos en costuras
+        # lo más junto que quedan a una línea sus vecinas: decide parejo cuál sigue y cuál se va
+        sep = _minimo(sep, int(math.ceil((wtope + hueco_min) * g)))
+        onda = np.abs(np.mod(F, 2.0) - 1.0)         # cruza 0.5 en cada línea (F = n + 0.5)
+        onda[~forma_l] = 0.0
+        # cada línea, como lazo cerrado de la onda, remuestreada cada h_mm
+        lp = []
+        for c in vector.contornos(onda, 0.5, area_min=0.0):
+            c = np.vstack([c, c[:1]])
+            dd = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+            if dd[-1] / g < lmin:
+                continue
+            q = np.linspace(0, dd[-1], max(4, int(dd[-1] / (h_mm * g))), endpoint=False)
+            lp.append(np.stack([np.interp(q, dd, c[:, 0]), np.interp(q, dd, c[:, 1])], 1))
+        if not lp:
+            continue
+        P = np.vstack(lp)
+        cx, cy = P[:, 0], P[:, 1]                   # en celdas de la rejilla
+        mx, my = bx0 + (cx + 0.5) / g, by0 + (cy + 0.5) / g
+        pi_t = np.clip(((my - by0) * kc).astype(int), 0, hc - 1)
+        pj_t = np.clip(((mx - bx0) * kc).astype(int), 0, wc - 1)
+        tinta_t = tinta_c[pi_t, pj_t]
+        # el centro de la línea a medio ancho o más del borde de donde puede ir: si no, el recorte
+        # se comería un lado y quedaría una línea más delgada de lo que se imprime
+        deja_d = _encoger(deja, int(math.ceil(0.5 * wtope * kc)))
+        zona_t = (zona & deja_d)[pi_t, pj_t]
+        # solo lo que de veras es línea (F = n + 0.5): no los tramos del lazo que van por la orilla de
+        # la forma ni por un salto del campo
+        en_linea = np.abs(np.mod(_bilineal(F, cx, cy), 1.0) - 0.5) < 0.15
+        dentro_t = deja_d[pi_t, pj_t] & en_linea
+        # donde las líneas se juntan sigue una de cada dos (o de cada cuatro, ocho)
+        num = np.floor(_bilineal(F, cx, cy)).astype(np.int64)     # número de cada línea
+        sep_t = _bilineal(sep, cx, cy)
+        junta = wtope + hueco_min - 0.02            # más juntas que esto, una de cada dos se va
+        mult = np.ones(len(P))
+        for m in (2, 4, 8):
+            mult = np.where((sep_t * mult < junta) & (num % m == 0), m, mult)
+        se = sep_t * mult                           # distancia a la vecina que sigue
+        # la que se queda (más ancha) y la que se va (solo punta) dejan hueco_min entre las dos
+        apretada = se < junta
+        tope_t = np.where(apretada, 2 * se - 2 * hueco_min - np.minimum(wtope, 2 * se - hueco_min),
+                          np.minimum(wtope, se - hueco_min))
+        umbral_t = t_desde + alt * np.array([0.0, 1.0, 0.5, 1.0])[num % 4]
+        tono_t = np.zeros(len(P))
+        if dentro_t.any():
+            tono_t[dentro_t] = _tono_en(tono, mx[dentro_t], my[dentro_t])
+        permitido = np.ones(len(P), bool)
+        if capa > 0:   # el cruce solo en manchas de sombra de tres pasos de ancho o más (sin rayas sueltas)
+            mc = np.zeros(forma_g.shape, bool)
+            mc[forma_g] = _tono_en(tono, X[forma_g], Y[forma_g]) >= t_desde
+            r = max(1, int(round(1.5 * paso * g)))
+            mc = _crecer(_encoger(mc, r), r)
+            permitido = mc[np.clip(np.rint(cy).astype(int), 0, gh - 1), np.clip(np.rint(cx).astype(int), 0, gw - 1)]
+        bordes = np.concatenate([[0], np.cumsum([len(v) for v in lp])])
+        for a, b in zip(bordes[:-1], bordes[1:]):
+            dentro = dentro_t[a:b]
+            if not dentro.any():
+                continue
+            t, tope, td = tono_t[a:b].copy(), tope_t[a:b], umbral_t[a:b]
+            fuera = dentro & ~tinta_t[a:b]
+            if fuera.any() and tinta_t[a:b].any():
+                # fuera de la tinta (al cruzar una orilla) la línea sigue con el tono de la tinta más
+                # cercana a lo largo de ella (el lazo es cerrado: se busca en las dos vueltas)
+                N = b - a
+                malo = np.concatenate([~tinta_t[a:b]] * 2)
+                pos = np.arange(2 * N)
+                prev = np.maximum.accumulate(np.where(malo, -1, pos))[N:]
+                nxt = np.minimum.accumulate(np.where(malo, 2 * N, pos)[::-1])[::-1][:N]
+                d_p = np.arange(N) + N - prev
+                d_n = nxt - np.arange(N)
+                cerca_v = np.where(d_p <= d_n, prev, nxt) % N
+                t[fuera] = t[cerca_v[fuera]]
+            cuerpo = dentro & (t >= td) & (tope >= ancho_min - 0.02) & permitido[a:b]
+            if not cuerpo.any():
+                continue
+            n = b - a
+            Pm = np.stack([mx[a:b], my[a:b]], 1)
+            if cuerpo.all() and abs(vector.area(Pm)) < (3 * paso) ** 2:
+                continue                            # anillito del centro: fuera
+            # esquinas: donde la línea dobla en seco dentro de la zona (vuelta en la punta de una
+            # cresta, unión en V de dos caras) se corta y cada lado se afila hacia la esquina
+            sg = np.roll(Pm, -1, axis=0) - Pm
+            rumbo = np.arctan2(sg[:, 1], sg[:, 0])
+            giro = (rumbo - np.roll(rumbo, 1) + np.pi) % (2 * np.pi) - np.pi
+            giro = np.convolve(np.concatenate([giro[-3:], giro, giro[:3]]), np.ones(7), 'valid')
+            # (una vuelta que pasa por lo que no es línea es el lazo dando la vuelta por la orilla)
+            linea_v = np.convolve(np.concatenate([dentro[-3:], dentro, dentro[:3]]).astype(float),
+                                  np.ones(7), 'valid') > 6.5
+            esq = np.nonzero((np.abs(giro) > 1.0) & dentro & (linea_v | tinta_t[a:b]))[0]
+            libre = ~cuerpo
+            libre[esq] = True
+            cerrado = not libre.any()               # anillo entero con cuerpo
+            # el lazo empieza en una esquina o a la mitad del hueco sin cuerpo más largo: así las
+            # puntas de los dos lados caben y ningún tramo da la vuelta por el final
+            r0 = 0
+            if len(esq):
+                r0 = int(esq[0])
+            elif not cerrado:
+                b0 = int(np.argmax(cuerpo))
+                e = np.diff(np.concatenate([[0], np.roll(libre, -b0).astype(np.int8), [0]]))
+                ini, fin = np.nonzero(e == 1)[0], np.nonzero(e == -1)[0]
+                j = int(np.argmax(fin - ini))
+                r0 = (b0 + (ini[j] + fin[j]) // 2) % n
+            orden = np.roll(np.arange(n), -r0)
+            Pm, t, tope, td = Pm[orden], t[orden], tope[orden], td[orden]
+            dentro, cuerpo = dentro[orden], cuerpo[orden]
+            en_tinta = tinta_t[a:b][orden]
+            en_zona = zona_t[a:b][orden]
+            sl = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Pm, axis=0), axis=1))])
+            if len(esq):   # distancia (a lo largo del lazo) a la esquina más cercana
+                largo = sl[-1] + float(np.linalg.norm(Pm[0] - Pm[-1]))
+                s_esq = sl[(esq - r0) % n]
+                s_esq = np.sort(np.concatenate([s_esq - largo, s_esq, s_esq + largo]))
+                j = np.clip(np.searchsorted(s_esq, sl), 1, len(s_esq) - 1)
+                d_esq = np.minimum(sl - s_esq[j - 1], s_esq[j] - sl)
+            if not cerrado:
+                # un cuerpo que casi no pisa la tinta (la línea apenas roza la orilla) no cuenta
+                e = np.diff(np.concatenate([[0], cuerpo.astype(np.int8), [0]]))
+                for i0, i1 in zip(np.nonzero(e == 1)[0], np.nonzero(e == -1)[0]):
+                    if (cuerpo[i0:i1] & en_tinta[i0:i1]).sum() * h_mm < lmin:
+                        cuerpo[i0:i1] = False
+            u = np.clip((t - td) / np.maximum(t_hasta - td, 1e-6), 0, 1)
+            w = np.where(cuerpo, np.minimum(tope, ancho_min + (wtope - ancho_min) * u), 0.0)
+            if punta and not cerrado:
+                # puntas: desde el final del cuerpo hacia la luz, sin salir de la zona
+                idx = np.arange(n)
+                hito = cuerpo | ~dentro
+                ant = np.maximum.accumulate(np.where(hito, idx, -1))
+                sig = np.minimum.accumulate(np.where(hito, idx, n)[::-1])[::-1]
+                d_ant = np.where((ant >= 0) & cuerpo[np.maximum(ant, 0)], sl - sl[np.maximum(ant, 0)], np.inf)
+                d_sig = np.where((sig < n) & cuerpo[np.minimum(sig, n - 1)], sl[np.minimum(sig, n - 1)] - sl, np.inf)
+                # la punta se afila sola; si el tope (la vecina) la aprieta antes, ahí termina: sin
+                # pelos de menos de lo que se imprime
+                cola = (td - t) / np.maximum(td, 1e-6)
+                p_ant = ancho_min * np.clip(1 - np.maximum(d_ant / punta_mm, cola), 0, 1) ** 0.8
+                p_sig = ancho_min * np.clip(1 - np.maximum(d_sig / punta_mm, cola), 0, 1) ** 0.8
+                tope0 = np.maximum(tope, 0) + 1e-9
+                corta_a = dentro & ~cuerpo & (p_ant > tope0)
+                corta_s = dentro & ~cuerpo & (p_sig > tope0)
+                d_ant = np.where(np.maximum.accumulate(np.where(corta_a, idx, -1)) > ant, np.inf, d_ant)
+                d_sig = np.where(np.minimum.accumulate(np.where(corta_s, idx, n)[::-1])[::-1] < sig,
+                                 np.inf, d_sig)
+                wp = np.where(d_ant <= d_sig, p_ant, p_sig)
+                dp = np.minimum(d_ant, d_sig)
+                # (las puntas no entran en la banda de la orilla: solo el cuerpo se une a ella)
+                w = np.where(dentro & ~cuerpo & np.isfinite(dp) & en_zona, wp, w)
+                # entre dos cuerpos: si el hueco es corto se llena con el ancho mínimo; si las dos
+                # puntas se juntan en una cintura que no se imprime, se cortan con hueco_min de vino
+                entre = np.isfinite(d_ant) & np.isfinite(d_sig) & dentro & ~cuerpo
+                e = np.diff(np.concatenate([[0], entre.astype(np.int8), [0]]))
+                for i0, i1 in zip(np.nonzero(e == 1)[0], np.nonzero(e == -1)[0]):
+                    gap = float(d_ant[i0] + d_sig[i0])
+                    if gap < 2 * hueco_min:
+                        w[i0:i1] = np.maximum(w[i0:i1], np.minimum(ancho_min, np.maximum(tope[i0:i1], 0)))
+                    elif w[i0:i1].min() < 0.8 * ancho_min:
+                        m = 0.5 * gap
+                        w[i0:i1] *= np.clip((np.abs(d_ant[i0:i1] - m) - 0.5 * hueco_min)
+                                            / max(m - 0.5 * hueco_min, 1e-6), 0, 1) ** 0.8
+            if len(esq):
+                w = w * np.clip(d_esq / (0.5 * punta_mm), 0, 1) ** 0.8
+            if cerrado:
+                tramos = [(0, n)]
+            else:
+                e = np.diff(np.concatenate([[0], (w > 0.02).astype(np.int8), [0]]))
+                tramos = list(zip(np.nonzero(e == 1)[0], np.nonzero(e == -1)[0]))
+                if len(tramos) > 1 and tramos[0][0] == 0 and tramos[-1][1] == n:
+                    tramos[0] = (tramos.pop()[0] - n, tramos[0][1])   # da la vuelta: un solo tramo
+            for i0, i1 in tramos:
+                tr = np.arange(i0, i1 + (2 if cerrado else 0)) % n
+                if punta and not cerrado and len(tr) > 2:
+                    # un final romo dentro de la tinta (la línea se apaga por falta de sitio o llega
+                    # a una orilla de lado) se afila hacia dentro; un final fuera de la tinta es una
+                    # línea que se unió a una orilla: queda así
+                    st = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Pm[tr], axis=0), axis=1))])
+                    lt = min(0.5 * punta_mm, 0.4 * st[-1])
+                    wt = w[tr].copy()
+                    # romo: a 0.6 mm del final todavía tiene casi el ancho mínimo (una punta de luz
+                    # ya va en menos de la mitad)
+                    if en_tinta[tr[0]] and np.interp(0.6, st, wt) > 0.5 * ancho_min:
+                        wt *= np.clip(st / lt, 0, 1) ** 0.8
+                    if en_tinta[tr[-1]] and np.interp(st[-1] - 0.6, st, wt) > 0.5 * ancho_min:
+                        wt *= np.clip((st[-1] - st) / lt, 0, 1) ** 0.8
+                    w[tr] = wt
+                cu = cuerpo[tr] & (w[tr] >= 0.5 * ancho_min)   # cuerpo que se ve
+                if cu.sum() * h_mm < lmin or w[tr].max() < 0.95 * ancho_min:
+                    continue                        # mota, o línea que no llega al ancho mínimo
+                _rellenar_trazo(dib, (Pm[tr] - (bx0, by0)) * k, w[tr], k)
+                n_lineas += 1
+                total += float(np.linalg.norm(np.diff(Pm[tr], axis=0), axis=1).sum())
+    # solo donde la capa puede ir (zona o franja de unión, en píxeles del lienzo); luego se recorta
+    for hoja, deja in hojas:
+        recorte = Image.fromarray(deja.astype(np.uint8) * 255).resize(hoja.size, Image.BILINEAR)
+        hoja = ImageChops.multiply(hoja, recorte.point(lambda v: 255 if v >= 128 else 0))
+        lienzo.img.paste(0, (X0, Y0), hoja)
+    return {'lineas': n_lineas, 'largo_mm': round(total, 1)}
 
 
 # ---------------------------------------------------------------- texto

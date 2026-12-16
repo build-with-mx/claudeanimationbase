@@ -119,6 +119,10 @@ r is the ring width (`contorno_mm`); sizes come from `drawing-rules.md`.
 | Grey mush | spikes or hatching average into mid grey in the value map | fewer and longer spikes, grouped texture, clear garment around the silhouette |
 | Orphan dark | small isolated dark spot | remove it or attach it to a line |
 | Floating or double shadow | hatching that touches no line, or on both sides of one | start it from a line, on the shadow side only |
+| Grey everywhere | hatch lines on the lit side too; the form loses its light | raise the primary layer's tone threshold until lit faces are almost clean (`engraving-and-hatching.md`) |
+| Wallpaper hatching | one straight direction across curved and flat parts; lines fighting the form | one line system per surface, following its form |
+| Closed shadow | hatch lines fuse into a dark patch, wine between them under 0.8 mm, or cuts of 2r or more opening into slits | cap each line at pitch - 0.8 mm and under 2r; widen the pitch |
+| Grid, rope or moiré | crossing at 90°, or at a shallow angle, with the same pitch as the primary | cross at 30-60° with a pitch 15-30 % wider; crossing only on backs |
 | Decorative line | an inner line that describes no form | remove it |
 | Scattered light | highlights on several sides | keep 2-6, top left |
 | Competing mass | two masses fighting, or all weight on one side | move or resize whole objects, not details |

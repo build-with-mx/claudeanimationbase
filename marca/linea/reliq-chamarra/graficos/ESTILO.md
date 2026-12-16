@@ -92,3 +92,21 @@ D.texto_a_mascara(L, 'RELIQ', '<fuente>.ttf', alto_mm=20, centro=(0, -40))   # v
 - **`texto_a_mascara`**: letras de una fuente TTF/OTF en el lienzo (alto de mayúsculas en mm,
   centro en mm, giro), para combinarlas con las formas; al exportar quedan en curvas y con
   contorno. Solo fuentes cuya licencia permita productos.
+
+## Sombreado de grabado: `D.achurado(L, forma, guias, tono, paso_mm=1.6, cruzado=None)`
+
+- Una llamada por parte (copa, nudo, pie; hoja de la daga), de atrás hacia delante, después de
+  `L.poner` la silueta: las líneas se recortan del vino y salen oscuras como el contorno.
+- Donde una línea llega a la silueta (o a una ventana o un corte) cortándola a 35° o más en un
+  tramo recto, sigue hasta tocarla y se une al contorno: la sombra sale de una línea (ley 4).
+  En esquinas o casi paralela a la orilla se queda a 0.8 mm. `unir=0` las deja siempre separadas.
+- `guias`: un ángulo (rectas), una o varias curvas (a lo largo: los filos de una hoja),
+  `('anillos', centro)` o `('eje', pie, boca)` para lo torneado, y `('campo', f)` para lo
+  redondo (esfera: paralelos alrededor de un eje; corazón: contorno cruzado sobre un relieve).
+- `tono(x, y)` va de 0 (luz) a 1 (sombra): la línea nace delgada en 0.2, engruesa hasta 0.7 y
+  se afila hacia la luz. Paso de 1.4 a 1.8 mm (menos de 1.4 no cabe y no dibuja nada).
+- `cruzado=0.6` (segunda capa a 30-60°, solo en la sombra honda; se apaga donde cortaría a las
+  primeras a menos de 30°) únicamente en piezas grandes como la espalda. Una segunda llamada
+  sobre la misma parte también cruza las líneas de la primera donde las corta a 35° o más.
+- Revisa con `zoom.js` que no queden motas, manchas ni puntas romas. Todos los parámetros y
+  ejemplos: docstring de `achurado` y `.claude/skills/garment-design/references/engraving-and-hatching.md`.

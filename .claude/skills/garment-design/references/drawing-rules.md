@@ -41,7 +41,8 @@ comes first; these rules measure it.
    subject is the biggest wine mass; supporting parts (rays, hatching, texture) are thinner.
 4. **Shade with lines, never gradients.** Two spot inks: no gradients, no opacity. Shade like an engraving:
    dark hatch lines cut into the wine that start from an edge or line on the shadow side, densest against it,
-   tapering away. One side of a line only; never a patch that touches no line.
+   tapering away. One side of a line only; never a patch that touches no line. Line direction per form,
+   tone layers, crossing and pitch: `engraving-and-hatching.md`.
    Halftones only if the printer asks (screen 45-65 lpi); the toolkit does not make them.
 5. **Light is negative space.** A highlight is a window cut out of the wine (`L.quitar`) that shows the
    garment, never a lighter ink or lower opacity: 2-6 small commas or slivers that follow the form (blade

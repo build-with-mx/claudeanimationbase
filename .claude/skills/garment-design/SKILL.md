@@ -8,8 +8,9 @@ description: Design streetwear garments and print-ready graphics (oversize and v
 Written for this project. Adapted parts (MIT, each notice next to this file): `references/design-language.md`
 and `references/ip-and-restricted.md` from Xelent Product Studio (`LICENSE`); `references/drawing-rules.md` and
 `references/critique-loop.md` from buk (`LICENSE-buk.txt`) and svg-skills (`LICENSE-svg-skills.txt`);
-`references/vectorizing-sketches.md` from svg-skills; section 7 from rebuildup's design-skills `merch-graphic`
-(github.com/rebuildup/design-skills, `LICENSE-design-skills.txt`). The rest is ours.
+`references/vectorizing-sketches.md` from svg-skills; `references/engraving-and-hatching.md` from bumicodes'
+draw-beautiful (github.com/bumicodes/draw-beautiful, `LICENSE-draw-beautiful.txt`); section 7 from rebuildup's
+design-skills `merch-graphic` (github.com/rebuildup/design-skills, `LICENSE-design-skills.txt`). The rest is ours.
 
 Talk to the user in Spanish. They decide the theme and the look; propose, then wait for a yes before producing
 final files or spending generation credits.
@@ -73,6 +74,9 @@ For graphics drawn with `marca/linea/herramientas/graficos/`, after the line's `
   minimum line and gap sizes, ink balance, highlights as cut-outs, symmetric construction, lettering, references.
 - `references/critique-loop.md`: on every graphic before showing it. Four views, order of checks, named
   defects and fixes, when to stop.
+- `references/engraving-and-hatching.md`: before shading with hatch lines (`D.achurado`). Its arguments, line
+  direction per form, two tone layers, crossing angle and pitch, tapers, joining the outline, aura, in mm with
+  our minimums.
 - `references/vectorizing-sketches.md`: when the user hands over a sketch, photo or PNG to turn into vector
   (a flat-colour PNG in our inks: `D.vectorizar_png`, see `ESTILO.md`).
 
