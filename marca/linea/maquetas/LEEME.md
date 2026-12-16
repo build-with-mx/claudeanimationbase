@@ -96,3 +96,16 @@ python3 marca/linea/maquetas/maquetas.py --solo-svg # solo los SVG, más rápido
 
 Necesita Python con `skia-pathops`, `shapely`, `fonttools` y `Pillow`, y Chromium de Playwright
 para el PDF y los PNG. Ojo: regenerar **reemplaza** los SVG; guarda tus cambios en tu `.ai`.
+
+## Maquetas con estampados
+
+`svg/con-estampados/<prenda>.svg` son las mismas maquetas con piezas de `../estampados-goticos/`
+puestas en su lugar y a escala (capa `estampados`, entre las sombras y las costuras). En estas
+versiones se quitaron las guías del forro y las zonas de estampado para que se vea limpio; las
+maquetas sin estampar las conservan. Vista previa: `vistas/con-estampados/<prenda>.png`.
+
+Para cambiar qué pieza va en cada lugar, edita la lista `COMBOS` de `con_estampados.py` y corre:
+
+    python3 marca/linea/maquetas/con_estampados.py
+
+Una pieza solo se reduce si no cabe en su zona (el corazón del muslo del jean va al 73 %).
