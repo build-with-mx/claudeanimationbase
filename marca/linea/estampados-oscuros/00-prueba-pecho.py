@@ -111,15 +111,19 @@ def construir():
     K = [T.brotar(ab, 0.13, 1, 16, giro=-20, angulo=50, ancho=3.4),
          T.brotar(ab, 0.9, 1, 14, giro=20, angulo=50, ancho=3.0),
          T.pua(ab, 0.3, 1, 5.5, 62, ancho=3.2), T.pua(ab, 0.72, 1, 5.0, 62, ancho=3.0)]
-    cuerpo = T.filete(ab, [a1, d1, a2, d2, m_], r=1.2)
+    # rizo en el hueco entre ala y espina media: rompe la lectura de «antifaz» y da densidad
+    R = T.brotar(ab, 0.36, 1, 29, giro=-58, angulo=64, ancho=3.2, tension=0.8, suelta=0.25,
+                 vientre=0.12, q=1.7)
+    r_ = T.filete(R, [T.pua(R, 0.42, -lado_convexo(R, 0.3, 0.6), 3.0, 55, ancho=1.6)], r=0.35)
+    cuerpo = T.filete(ab, [a1, d1, a2, d2, m_, r_], r=1.2)
     cuerpo = T.filete(cuerpo, K, r=0.6)
     cuerpo = T.filete(cuerpo, [v_, v2], r=0.5)
     der = T.unir(cuerpo, e_a1, e_d1, finos)
     todo = T.simetrico(der)
     # eje: púa de arriba y daga de abajo, con espinitas hacia la punta
-    arriba = T.Trazo(np.array([[0, -40], [0, -102]]), 6.5, P(0.0001, 1.0, 0, 1, 2.0,
+    arriba = T.Trazo(np.array([[0, -40], [0, -97]]), 6.5, P(0.0001, 1.0, 0, 1, 2.0,
                                                                nudos=[(0.42, 0.3, 0.03)]))
-    abajo = T.Trazo(np.array([[0, 40], [0, 114]]), 6.5, P(0.0001, 1.0, 0, 1, 1.7,
+    abajo = T.Trazo(np.array([[0, 40], [0, 103]]), 6.5, P(0.0001, 1.0, 0, 1, 1.7,
                                                             nudos=[(0.36, 0.3, 0.03)]))
     esp = []
     for tr, us in ((arriba, (0.5, 0.68)), (abajo, (0.46, 0.62, 0.76))):
@@ -130,8 +134,10 @@ def construir():
     todo = todo | eje
     # talla de la semilla: vena central y venas en V (como columna), no un «ojo»
     talla = [T.ojal((0, 2), 84, 1.7, 90)]
-    for y, L in ((-36, 7.0), (-24, 8.5), (-12, 9.5), (0, 9.5), (12, 9.0), (24, 8.0), (36, 6.5)):
-        v = T.Trazo(T.clotoide((2.5, y), -42, L, -10, 1.0), 1.5, P(0.35, 0.6, 0, 1, 1.5), minimo=T.HUECO_MIN)
+    # pocas venas con jerarquía: las de arriba siguen a las alas, las de abajo a las garras
+    for y, L, ang, giro, w in ((-30, 8.0, -40, -10, 1.4), (-14, 11.5, -34, -12, 1.8),
+                               (12, 10.5, 34, 12, 1.7), (28, 7.0, 40, 10, 1.3)):
+        v = T.Trazo(T.clotoide((2.5, y), ang, L, giro, 1.0), w, P(0.35, 0.6, 0, 1, 1.5), minimo=T.HUECO_MIN)
         talla += [v.forma(), v.espejo().forma()]
     todo = todo - T.unir(talla)
     return todo

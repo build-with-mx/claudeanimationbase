@@ -17,15 +17,19 @@ Curvas guía:   `bezier`, `catmull_rom`, `clotoide` (curvatura que crece hacia l
                `espina_curvatura` (curvatura a mano, para eses), `remuestrear`.
 Perfiles:      `perfil` (vientre, puntas, exponentes de afilado, nudos), `perfil_constante`.
 Trazos:        `Trazo` (curva + perfil → forma; consulta punto/tangente/ancho en u ∈ [0, 1]).
-Generadores:   `garra` (media luna / cimitarra), `gancho`, `brotar` (espina que nace tangente de
-               otro trazo), `espinas` (varias a lo largo de un trazo), `voluta` (espiral de filigrana),
-               `ojal` (hueco en forma de almendra), `hoja`, `flor_de_lis`, `linea_interior`,
-               `a_lo_largo` (repetir a lo largo de un camino).
+Generadores:   `garra` (media luna / cimitarra), `garra_a` (garra que apunta a un punto),
+               `gancho`, `brotar` (espina que nace tangente de otro trazo), `espinas` (varias a lo
+               largo de un trazo), `pua` (púa corta), `ramificar` (árbol de brotes),
+               `reenraizar` (mueve la raíz de un trazo sin cambiar su punta), `voluta` (espiral de
+               filigrana), `ojal` (hueco en forma de almendra), `hoja`, `flor_de_lis`,
+               `linea_interior` (raja grabada dentro de un trazo), `paralela` (línea eco),
+               `contorno`, `burbuja`, `circulo`, `a_lo_largo` (repetir a lo largo de un camino).
 Formas:        `Forma` (unión |, resta -, intersección &, espejo, rotar, escalar, mover, engrosar,
-               cerrar, limpiar), `unir`, `simetrico`, `filete`, `cruzar` (pasa por encima con hueco).
+               cerrar, abrir, limpiar), `unir`, `simetrico`, `filete` (unión con rincón suave),
+               `cruzar` (pasa por encima con hueco), `recortar_con_hueco`.
 Salida:        `exportar` (SVG de una tinta + PNG por color + vistas sobre tela + revisión),
-               `guardar_svg`, `rasterizar`, `guardar_png`, `vista_tela`, `revisar_impresion`,
-               `dibujar_revision`.
+               `curvas_bezier`, `lienzo_de`, `guardar_svg`, `rasterizar`, `limpiar_mascara`,
+               `guardar_png`, `vista_tela`, `revisar_impresion`, `dibujar_revision`.
 
 Ejemplo mínimo::
 
@@ -550,7 +554,9 @@ class Trazo:
         self.u = self.s / max(self.L, 1e-9)
         self.ancho = float(ancho)
         self.perfil = perfil_ if perfil_ is not None else perfil()
-        self.w = np.maximum(self.ancho * self.perfil(self.u), minimo)
+        w = np.maximum(self.ancho * self.perfil(self.u), 0.0)
+        # máximo suave (norma 4): el mínimo entra sin escalón visible donde el perfil lo cruza
+        self.w = (w ** 4 + minimo ** 4) ** 0.25 if minimo > 0 else w
         self.minimo = minimo
         self.sesgo = sesgo
         self.tapa = tapa
@@ -1362,22 +1368,32 @@ def _etiquetar(m):
 
 
 def _contactos(region, cuerpo):
-    """Para cada componente de `region`: cuántas zonas de contacto separadas tiene con `cuerpo`."""
+    """Para cada componente de `region`: cuántas zonas de contacto separadas tiene con `cuerpo` y
+    qué tan repartidos están esos contactos (diagonal de su caja, en px). Un cuello toca al cuerpo
+    en sus DOS extremos (contactos repartidos a lo largo); una punta, solo en uno."""
     lab, n, cajas, areas = _etiquetar(region)
     if n == 0:
-        return lab, n, cajas, areas, np.zeros(0, int)
+        return lab, n, cajas, areas, np.zeros(0, int), np.zeros(0)
     borde = _dilatacion(region, 3) & cuerpo
-    lb, nb, _, _ = _etiquetar(borde)
-    # etiqueta de región vecina a cada píxel de contacto (máximo en 3×3)
+    # las zonas de contacto a menos de 2 px se juntan (orillas dentadas de los píxeles)
+    lb, nb, _, _ = _etiquetar(_dilatacion(borde, 5) & cuerpo)
     vec = lab.copy()
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
             vec = np.maximum(vec, np.roll(np.roll(lab, dy, 0), dx, 1))
     ys, xs = np.nonzero(borde)
-    pares = np.unique(np.stack([vec[ys, xs], lb[ys, xs]], 1), axis=0)
-    pares = pares[pares[:, 0] > 0]
+    rl = vec[ys, xs]
+    ok = rl > 0
+    ys, xs, rl = ys[ok], xs[ok], rl[ok]
+    pares = np.unique(np.stack([rl, lb[ys, xs]], 1), axis=0)
+    pares = pares[pares[:, 1] > 0]
     cuenta = np.bincount(pares[:, 0] - 1, minlength=n) if len(pares) else np.zeros(n, int)
-    return lab, n, cajas, areas, cuenta
+    y0 = np.full(n, 1 << 30); x0 = np.full(n, 1 << 30)
+    y1 = np.full(n, -1); x1 = np.full(n, -1)
+    np.minimum.at(y0, rl - 1, ys); np.minimum.at(x0, rl - 1, xs)
+    np.maximum.at(y1, rl - 1, ys); np.maximum.at(x1, rl - 1, xs)
+    reparto = np.where(y1 >= 0, np.hypot(y1 - y0, x1 - x0), 0.0)
+    return lab, n, cajas, areas, cuenta, reparto
 
 
 def revisar_impresion(mascara, dpi=DPI, ancho_min=0.5, hueco_min=0.5, mota_min=0.8,
@@ -1405,14 +1421,20 @@ def revisar_impresion(mascara, dpi=DPI, ancho_min=0.5, hueco_min=0.5, mota_min=0
     # ---- tinta delgada
     grueso = _apertura(m, D)
     delgado = m & ~grueso
-    _, n, cajas, areas, cuenta = _contactos(delgado, grueso)
+    # tolerancia de un píxel solo en tramos muy cortos (< 1 mm), donde las orillas dentadas del
+    # arranque de un trazo afilado parecen cuello; los tramos largos se juzgan sin tolerancia
+    muy_delgado = m & ~_apertura(m, D - 1)
+    lab_d, n, cajas, areas, cuenta, reparto = _contactos(delgado, grueso)
+    cuenta_md = np.bincount(lab_d[muy_delgado], minlength=n + 1)[1:] if n else np.zeros(0, int)
     for i in range(n):
         x, y, L = mm(cajas[i])
         if areas[i] < 3:
             continue
+        ext = math.hypot(cajas[i][2] - cajas[i][0], cajas[i][3] - cajas[i][1])
         if cuenta[i] == 0:
-            prob.append(('hilo', x, y, L))
-        elif cuenta[i] >= 2:
+            if L >= mota_min:          # lo más chico ya sale como «mota»
+                prob.append(('hilo', x, y, L))
+        elif cuenta[i] >= 2 and reparto[i] >= 0.5 * ext and (cuenta_md[i] >= 3 or L >= 1.0):
             prob.append(('cuello', x, y, L))
         elif L > punta_max:
             prob.append(('punta_larga', x, y, L))
@@ -1420,14 +1442,17 @@ def revisar_impresion(mascara, dpi=DPI, ancho_min=0.5, hueco_min=0.5, mota_min=0
     cerrado = _cierre(m, Dg)
     angosto = cerrado & ~m
     abierto = ~cerrado
-    _, n, cajas, areas, cuenta = _contactos(angosto, abierto)
+    muy_angosto = _cierre(m, Dg - 1) & ~m
+    lab_g, n, cajas, areas, cuenta, reparto = _contactos(angosto, abierto)
+    cuenta_mg = np.bincount(lab_g[muy_angosto], minlength=n + 1)[1:] if n else np.zeros(0, int)
     for i in range(n):
         x, y, L = mm(cajas[i])
         if areas[i] < 3:
             continue
+        ext = math.hypot(cajas[i][2] - cajas[i][0], cajas[i][3] - cajas[i][1])
         if cuenta[i] == 0:
             prob.append(('hueco_cerrado', x, y, L))
-        elif cuenta[i] >= 2:
+        elif cuenta[i] >= 2 and reparto[i] >= 0.5 * ext and (cuenta_mg[i] >= 3 or L >= 1.0):
             prob.append(('canal', x, y, L))
         elif L > rincon_max:
             prob.append(('rincon_largo', x, y, L))
