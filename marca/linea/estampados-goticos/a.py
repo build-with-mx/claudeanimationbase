@@ -166,6 +166,101 @@ def corazon_espadas():
     return L
 
 
+# ---------------------------------------------------------------- 03 cáliz y dagas
+
+def perfil_a_forma(der):
+    """Contorno cerrado de un objeto torneado a partir de su perfil derecho (x >= 0) de arriba abajo."""
+    der = np.asarray(der, float)
+    return np.vstack([der, D.espejo(der)[::-1][::-1][::-1]])
+
+
+def torneado(der):
+    der = np.asarray(der, float)
+    izq = der.copy()
+    izq[:, 0] *= -1
+    return np.vstack([der, izq[::-1]])
+
+
+def caliz_dagas():
+    """Cáliz gótico (copa en tulipán, nudo con gemas, pie ancho) con la hostia arriba en un
+    resplandor, delante de dos dagas cruzadas en aspa (puntas abajo). Sombreado de torneado:
+    anillos que rodean cada parte, más oscuros a la derecha."""
+    W, H = 260, 380
+    L = D.Lienzo(W, H, px_mm=10, sobre=3)
+    k = 1.32                     # escala del cáliz (medidas de abajo en mm antes de escalar)
+    Y = -6.0                     # altura de la boca de la copa
+    HO = np.array([0.0, Y - 62.0])   # centro de la hostia
+    # resplandor de la hostia
+    for i in range(32):
+        a = -90 + i * 360 / 32
+        if -14 < a < 194:
+            continue
+        d = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+        largo = (70 if i % 2 == 0 else 50) * (1 - 0.25 * max(0, math.sin(math.radians(a))))
+        L.poner(D.espina(HO + d * 34, d, largo, 3.6 if i % 2 == 0 else 2.6))
+    # dagas cruzadas detrás (puntas abajo, puños arriba a los lados de la hostia)
+    for ang in (180 - 32, 180 + 32):
+        eje = np.array([math.sin(math.radians(ang)), -math.cos(math.radians(ang))])
+        guarda = np.array([0.0, Y + 76 * k]) - eje * 124
+        pd = P.transformar_partes(P.daga(largo_hoja=190, ancho_hoja=18, ancho_guarda=58, largo_puno=40,
+                                         r_pomo=8.5, grueso_guarda=7), ang, guarda)
+        P.dibujar_arma(L, pd, R, hueco=HUECO)
+    # hostia: disco con borde tallado y cruz cortada
+    P.encima(L, D.elipse(HO, 26, 26), HUECO)
+    L.quitar(D.elipse(HO, 22.5, 22.5))
+    L.poner(D.elipse(HO, 21.8, 21.8))
+    cr = D.mover(P.union(P.rect(-2.2, -14, 2.2, 14), P.rect(-9.5, -6.7, 9.5, -2.3))[0], HO[0], HO[1])
+    L.quitar(P.engrosar(cr, 1.6)[0])
+    L.poner(cr)
+    # partes del cáliz (perfil derecho, de arriba abajo; y desde la boca)
+    def esc(pts):
+        return [(x * k, Y + y * k) for x, y in pts]
+    copa = D.suave(esc([(34, 0), (33, 14), (28, 30), (19, 44), (11, 52)]), 16)
+    copa = np.vstack([copa, esc([(11, 56)])])
+    collar = D.suave(esc([(10, 53), (15, 54.5), (16.5, 57), (15, 59.5), (10, 61)]), 8)
+    nudo = D.suave(esc([(5, 70), (12, 72), (16, 78), (12, 84), (5, 86)]), 12)
+    pie = D.suave(esc([(5, 96), (8, 104), (16, 114), (30, 122), (40, 126)]), 14)
+    pie = np.vstack([pie, esc([(40, 131)])])
+    fuste = P.rect(-5 * k, Y + 54 * k, 5 * k, Y + 100 * k)
+    # de atrás hacia delante: fuste, pie, nudo, collar, copa
+    eje = lambda y0, y1: (np.array([0.0, Y + y1 * k]), np.array([0.0, Y + y0 * k]))
+    def tono_t(X, Y_, ancho):
+        return np.clip(0.28 + 0.75 * X / ancho, 0, 1)
+    P.encima(L, fuste, HUECO)
+    D.achurado(L, fuste, 90, lambda X, Y_: tono_t(X, Y_, 6 * k), paso_mm=1.6,
+               contorno_mm=R, desde=0.45, hasta=0.9)
+    fpie = torneado(pie)
+    P.encima(L, fpie, HUECO)
+    D.achurado(L, fpie, ('eje',) + eje(96, 131) + (0.22,), lambda X, Y_: tono_t(X, Y_, 40 * k), paso_mm=1.6,
+               contorno_mm=R, desde=0.3, hasta=0.85)
+    L.quitar(P.banda_curva(np.array(esc([(-40, 126.5), (40, 126.5)])), 0.7))
+    fnudo = torneado(nudo)
+    P.encima(L, fnudo, HUECO)
+    D.achurado(L, fnudo, ('eje',) + eje(70, 86) + (0.25,), lambda X, Y_: tono_t(X, Y_, 16 * k), paso_mm=1.5,
+               contorno_mm=R, desde=0.3, hasta=0.85)
+    for gx in (-8.5, 0.0, 8.5):       # gemas del nudo: rombos de tela
+        L.quitar(P.rombo((gx * k, Y + 78 * k), 2.6, 3.4), margen=0)
+    fcopa = torneado(copa)
+    P.encima(L, fcopa, HUECO)
+    D.achurado(L, fcopa, ('eje',) + eje(0, 56)[::-1] + (-0.2,), lambda X, Y_: tono_t(X, Y_, 34 * k),
+               paso_mm=1.6, contorno_mm=R, desde=0.3, hasta=0.85)
+    fcollar = torneado(np.array(collar))
+    P.encima(L, fcollar, HUECO)
+    # boca: elipse con el interior oscuro (líneas apretadas)
+    boca = D.elipse((0, Y), 34 * k, 7.5, n=160)
+    P.encima(L, boca, HUECO)
+    interior = D.elipse((0, Y + 0.8), 34 * k - 3.5, 5.0, n=160)
+    L.quitar(interior)
+    L.poner(D.elipse((0, Y + 1.4), 34 * k - 4.4, 3.9, n=160))
+    D.achurado(L, interior, 0, 0.95, paso_mm=1.5, contorno_mm=R, desde=0.2, hasta=0.5, margen=0.5)
+    # cruz grabada al frente de la copa
+    cc = np.array([0.0, Y + 22 * k])
+    cr = D.mover(P.union(P.rect(-1.8, -13, 1.8, 15), P.rect(-8, -6.7, 8, -3.1))[0], cc[0], cc[1])
+    L.quitar(P.engrosar(cr, 1.6)[0])
+    L.poner(cr)
+    return L
+
+
 # ---------------------------------------------------------------- 04 ventana gótica
 
 def ventana():
@@ -242,6 +337,7 @@ def ventana():
 PIEZAS = {
     1: (ojo_alado, 'ojo-alado', 'Ojo que todo lo ve con alas'),
     4: (ventana, 'ventana-gotica', 'Ventana gótica con cruz'),
+    3: (caliz_dagas, 'caliz-dagas', 'Cáliz con dagas cruzadas'),
     2: (corazon_espadas, 'corazon-espadas', 'Sagrado Corazón con espadas cruzadas'),
 }
 

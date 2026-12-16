@@ -396,16 +396,17 @@ def _tramo(c, th, a, b):
     return cc[m]
 
 
-def capa_corona(L, co, hueco, espina=None, rng=None, cada=1):
+def capa_corona(L, co, hueco, espina=None, rng=None, cada=1, hueco_ext=None):
     """La corona entera en dos lienzos nuevos: (C, Cg) = la corona con sus cruces y espinas, y la
     misma engrosada `hueco` (para recortar lo que tapa). Se pega con `componer`, por mitades:
     la de atrás antes del corazón y la de delante después (zona = medio plano del eje mayor)."""
     C, Cg = lienzo_como(L), lienzo_como(L)
+    he = hueco if hueco_ext is None else hueco_ext
     g, th, k = co['grueso'], co['th'], co['k']
     cerrar = lambda r: np.vstack([r, r[:3]])
     for r in co['ramas']:
         C.poner(banda_curva(cerrar(r), g))
-        Cg.poner(banda_curva(cerrar(r), g + 2 * hueco))
+        Cg.poner(banda_curva(cerrar(r), g + 2 * he))
     dt = math.pi / k
     for t0, cual in co['cruces']:
         seg = _tramo(co['ramas'][cual], th, t0 - 0.55 * dt + 2 * math.pi, t0 + 0.55 * dt + 2 * math.pi) \
@@ -429,7 +430,7 @@ def capa_corona(L, co, hueco, espina=None, rng=None, cada=1):
                 out += D.espina(p, d, espina * j2, g * 0.55, curva=0.12 * lado)
         C.quitar(out, margen=hueco * 0.8)
         C.poner(out)
-        Cg.poner(out, margen=hueco)
+        Cg.poner(out, margen=he)
     return C, Cg
 
 
@@ -621,40 +622,45 @@ def petalo(c, ang, r0, r1, abre, festón=0.0, n=80):
     return np.vstack([izq, orilla[1:-1], der[:-1]]), orilla
 
 
-def rosa(L, c, R, anillo, hueco=1.3, sombrear=True, paso=1.5, giro=0.0, labio=True):
-    """Rosa vista de frente: tres coronas de pétalos (5, 5 y 4), de fuera hacia dentro, y un
-    botón central con una espiral cortada. Cada pétalo lleva el labio de la orilla vuelto (una
-    línea cortada junto a la orilla) y sombra en anillos junto a la base."""
+def rosa(L, c, R, anillo, hueco=1.3, sombrear=True, paso=1.5, giro=0.0, labio=True, semilla=3):
+    """Rosa vista de frente: dos coronas de pétalos anchos que se enciman en espiral (cada uno tapa
+    al anterior), una copa de pétalos cerrados y un botón con un pliegue en S. Cada pétalo lleva
+    el labio de la orilla vuelto (línea cortada junto a parte de la orilla) y sombra en anillos
+    junto a su base."""
+    rng = np.random.default_rng(semilla)
     c = np.asarray(c, float)
-    coronas = [(5, 0.30, 1.00, 33, giro), (5, 0.22, 0.74, 32, giro + 36), (4, 0.16, 0.50, 40, giro + 10)]
+    coronas = [(5, 0.12, 1.00, 44, giro), (5, 0.10, 0.76, 42, giro + 36), (3, 0.08, 0.52, 62, giro + 15)]
     for k, (n, f0, f1, abre, g0) in enumerate(coronas):
         for i in range(n):
-            ang = g0 - 90 + i * 360.0 / n
-            p, orilla = petalo(c, ang, R * f0, R * f1, abre, festón=R * 0.04)
+            ang = g0 - 90 + i * 360.0 / n + rng.uniform(-7, 7)
+            r1 = R * f1 * rng.uniform(0.95, 1.04)
+            p, orilla = petalo(c, ang, R * f0, r1, abre * rng.uniform(0.92, 1.08), festón=R * 0.05)
             encima(L, p, hueco)
             if sombrear:
-                r_in = R * (coronas[k + 1][2] if k + 1 < len(coronas) else 0.3)
-                ancho = R * f1 - r_in
+                r_in = R * (coronas[k + 1][2] if k + 1 < len(coronas) else 0.28)
 
-                def tono(X, Y, r_in=r_in, ancho=ancho):
+                def tono(X, Y, r_in=r_in, r1=r1):
                     r = np.hypot(X - c[0], Y - c[1])
                     lado = ((X - c[0]) * LUZ[0] + (Y - c[1]) * LUZ[1]) / np.maximum(r, 1e-6)
-                    return np.clip(1.0 - (r - r_in) / (ancho * 0.85) - 0.25 * lado, 0, 1)
+                    return np.clip(1.05 - (r - r_in) / ((r1 - r_in) * 0.8) - 0.3 * lado, 0, 1)
                 D.achurado(L, p, ('anillos', c), tono, paso_mm=paso, contorno_mm=anillo, desde=0.3, hasta=0.8,
                            margen=0.7)
             if labio:
-                # labio vuelto: línea cortada paralela a la orilla, un poco hacia dentro
-                o = orilla[8:-8]
-                o = c + (o - c) * (1 - 2.6 / (R * f1))
-                L.quitar(banda_curva(o, lambda s: 0.8 * np.sin(np.pi * s) ** 0.5))
-    # botón: disco con espiral
-    rb = R * 0.3
-    boton = D.elipse(c, rb, rb * 0.92, giro=giro)
+                m = len(orilla)
+                a0 = int(m * rng.uniform(0.05, 0.25))
+                a1 = int(m * rng.uniform(0.6, 0.85))
+                o = orilla[a0:a1]
+                o = c + (o - c) * (1 - 3.0 / r1)
+                L.quitar(banda_curva(o, lambda s: 0.85 * np.sin(np.pi * s) ** 0.5))
+    # botón: disco con un pliegue en S (dos medias lunas que se abrazan)
+    rb = R * 0.28
+    boton = D.elipse(c, rb, rb * 0.95, giro=giro)
     encima(L, boton, hueco)
-    t = np.linspace(0.6, 3.2 * math.pi, 300)
-    rs = rb * 0.12 + (rb * 0.72) * (t - 0.6) / (3.2 * math.pi - 0.6)
-    esp = np.stack([c[0] + rs * np.cos(t + math.radians(giro)), c[1] + rs * np.sin(t + math.radians(giro)) * 0.92], 1)
-    L.quitar(banda_curva(esp, lambda s: 0.7 + 0.25 * s))
+    t = np.linspace(0, 1, 60)
+    s1 = np.stack([c[0] + rb * 0.75 * np.cos(np.pi * (0.9 + 1.0 * t)), c[1] + rb * 0.45 * np.sin(np.pi * (0.9 + t)) - rb * 0.1], 1)
+    s2 = np.stack([c[0] + rb * 0.7 * np.cos(np.pi * (-0.1 + 1.0 * t)), c[1] + rb * 0.5 * np.sin(np.pi * (-0.1 + t)) + rb * 0.12], 1)
+    for q in (s1, s2):
+        L.quitar(banda_curva(q, lambda s: 0.9 * np.sin(np.pi * s) ** 0.4 + 0.05))
 
 
 def hoja_rosal(base, ang, largo, ancho, anillo, L=None, hueco=1.3, sombrear=True, paso=1.5, dientes=7):
@@ -687,3 +693,104 @@ def hoja_rosal(base, ang, largo, ancho, anillo, L=None, hueco=1.3, sombrear=True
         D.achurado(L, cont, ang_v, tono, paso_mm=paso * 1.3, contorno_mm=anillo, desde=0.3, hasta=0.7, margen=0.7)
     L.quitar(banda_curva(cl[8:-14], lambda s: 0.9 * (1 - s) + 0.6))
     return cont, cl
+
+
+# ---------------------------------------------------------------- cadena y alambre de púas
+
+def estadio(c, largo, ancho, ang=0.0, n=60):
+    """Óvalo de lados rectos (eslabón) centrado en c, largo a lo largo de `ang` grados."""
+    r = ancho / 2
+    h = max(0.0, largo / 2 - r)
+    a1 = arco((h, 0), r, -90, 90, n // 2)
+    a2 = arco((-h, 0), r, 90, 270, n // 2)
+    return D.rotar(np.vstack([a1, a2]), ang) + np.asarray(c, float)
+
+
+def cadena_eslabones(camino, largo=14.0, ancho=8.0, grueso=2.2, inicio=0.0):
+    """Eslabones a lo largo de una curva: alternan de frente (anillo con ventana) y de canto
+    (barra). Devuelve [(tipo, formas)] en orden: primero los de frente, luego los de canto."""
+    c = D.remuestrear(np.asarray(camino, float), 0.25)
+    L = D.largo(c)
+    paso = largo - grueso * 1.15
+    frente, canto = [], []
+    s = inicio
+    i = 0
+    while s <= L:
+        p, t, nr = D.en(c, s / L)
+        ang = math.degrees(math.atan2(t[1], t[0]))
+        if i % 2 == 0:
+            ext = estadio(p, largo, ancho, ang)
+            ven = estadio(p, largo - 2 * grueso, ancho - 2 * grueso, ang)
+            frente.append((ext, ven))
+        else:
+            canto.append(estadio(p, largo, grueso * 1.25, ang))
+        s += paso
+        i += 1
+    return frente, canto
+
+
+def dibujar_cadena(L, frente, canto, hueco=1.2, zona=None):
+    for ext, ven in frente:
+        encima(L, ext, hueco)
+        L.quitar(ven)
+    for b in canto:
+        encima(L, b, hueco)
+
+
+def alambre(camino, grueso=1.6, torsion=7.0, cada=22.0, puas=5.5, n=2):
+    """Alambre de púas: dos hilos torcidos a lo largo de la curva y, cada `cada` mm, un nudo con
+    cuatro púas en X. Devuelve (hilos [curvas], nudos [(centro, tangente)])."""
+    c = D.remuestrear(np.asarray(camino, float), 0.25)
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+    nr = D.normales(c)
+    hilos = []
+    for f in range(n):
+        off = grueso * 0.55 * np.sin(2 * np.pi * s / torsion + f * np.pi)
+        hilos.append(c + nr * off[:, None])
+    nudos = []
+    q = cada / 2
+    while q < s[-1] - 4:
+        p, t, _ = D.en(c, q / s[-1])
+        nudos.append((p, t))
+        q += cada
+    return hilos, nudos
+
+
+def pua_x(p, t, largo, ancho):
+    """Cuatro púas en X sobre el punto p (alambre con tangente t) más el nudo enrollado."""
+    t = np.asarray(t, float)
+    F = []
+    for a in (35, 145, 215, 325):
+        d = D.rotar_vec(t, a)
+        F += D.espina(np.asarray(p) + d * 0.8, d, largo, ancho)
+    nudo = estadio(p, ancho * 2.6, ancho * 1.9, math.degrees(math.atan2(t[1], t[0])))
+    return F, nudo
+
+
+def soga(L, c, ancho, paso=3.4, ang=38.0, corte=0.7):
+    """Cortes diagonales a lo largo de un hilo (curva c, ancho mm): se lee torcido como alambre o
+    cuerda. Los cortes se recortan al hilo."""
+    c = D.remuestrear(np.asarray(c, float), 0.25)
+    hilo = banda_curva(c, ancho)
+    Lc = D.largo(c)
+    s = paso / 2
+    cortes = []
+    while s < Lc - paso / 3:
+        p, t, n = D.en(c, s / Lc)
+        d = D.rotar_vec(n, ang)
+        cortes.append(banda_curva(np.array([p - d * ancho, p + d * ancho]), corte))
+        s += paso
+    L.quitar(recortar(cortes, hilo))
+
+
+def alambre_torcido(L, c, grueso=3.0, paso=3.3, hueco=0.9, giro=28.0):
+    """Alambre torcido dibujado como una fila de óvalos inclinados (cada vuelta del par de hilos),
+    cada uno delante del anterior con su línea de separación."""
+    c = D.remuestrear(np.asarray(c, float), 0.2)
+    Lc = D.largo(c)
+    s = 0.0
+    while s <= Lc:
+        p, t, n = D.en(c, min(1.0, s / Lc))
+        ang = math.degrees(math.atan2(t[1], t[0])) + giro
+        encima(L, D.elipse(p, paso * 0.95, grueso / 2, n=40, giro=ang), hueco)
+        s += paso
