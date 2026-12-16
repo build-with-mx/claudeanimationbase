@@ -1,20 +1,37 @@
-"""Familia NEO-TRIBAL / cyber-sigilism (piezas 01-05), una tinta, vector exacto.
+"""Familia NEO-TRIBAL / cyber-sigilism (piezas 01-05), una tinta, vector exacto. Segunda vuelta.
 
-01 espalda     pieza grande simétrica: núcleo denso de hueso sobre una daga (~33 × 37 cm)
-02 pierna      panel largo para el frente de una pierna de jean (~27 × 92 cm) y su espejo:
-               columna de vértebras en ese con tres nudos y dos barridos que cruzan la rodilla
-03 manga       columna de vértebras que baja por el brazo con tres nudos (~10 × 56 cm)
-04 hombro      la espalda partida: alas solo hacia el brazo, cruza la costura (~23 × 30 cm)
-05 sigilo      marca de pecho, la espalda en chico (~11 × 12 cm)
+01 espalda     «alas de espinas»: núcleo-sigilo denso al centro y dos alas de 6 navajas curvas
+               en abanico hacia arriba y afuera, con barbas; garras cortas hacia abajo (~34 × 30 cm)
+02 pierna      panel largo para el frente de una pierna de jean (~28 × 91 cm) y su espejo: masa
+               orgánica densa a lo largo de la costura de afuera (más pesada en muslo y rodilla) y
+               medias lunas grandes que barren el frente hacia la entrepierna y regresan
+03 manga       la misma masa trenzada bajando por el brazo, con navajas chicas (~10 × 55 cm)
+04 hombro      flama de espinas ASIMÉTRICA: nace en el hombro y se derrama manga abajo (~23 × 30 cm)
+05 sigilo      marca de pecho de 10 cm: núcleo y alas en chico, con trazos y huecos más gruesos
 
-Todo se dibuja con el motor `herramientas/graficos/trazos.py` (trazos con perfil de ancho que se
-afilan en las puntas, uniones con filete, cruces por encima con hueco). Aquí solo viven las
-ayudas de composición propias de esta familia (núcleo denso, barbas, rajas, ecos, halo de púas).
+Vocabulario común (el «núcleo trenzado», `Nucleo`): a lo largo de un eje corre una masa de hueso y
+tendón dibujada sobre todo a LÍNEA (hebras que se trenzan con puntales y cuentas adentro), con una
+cascada de garras encimadas que crecen alejándose de cada foco (grandes y encima cerca del foco,
+chicas y debajo lejos; unas a contrapelo), tendones sólidos que se desgarran, vainas de hueso con
+dos surcos desfasados en cada foco y nudillos con rajas de almendra (nunca hoyos redondos en par:
+se leen como ojos). Todo va en capas: cada pieza corta un hueco negro alrededor de sí misma en lo
+que queda detrás, así se leen frente y fondo y aparecen las rajas y huecos chicos. Nada se repite
+como unidad: largos, grosores y posiciones salen al azar con semilla fija (siempre igual).
+
+Jerarquía 4 : 2 : 1 — principal (medias lunas / plumas / lenguas: 18-30 mm en la raíz en la
+pierna y la espalda, 10-13 mm en la manga, 7-9 mm en el sigilo), secundario (espinas y garras
+del núcleo, la mitad) y fino (barbas y púas, 1.1-3.4 mm). Las medias lunas se resuelven con giro
+fijo y punta dada (`navaja`): tensión 0.8, barbas en el lado convexo a distancias desiguales.
+
+Todo se dibuja con el motor `herramientas/graficos/trazos.py` (no se modifica aquí).
 
 Ejecutar:
   python3 neotribal.py              todas las piezas (svg/, png/, vistas/ y revisión de impresión)
   python3 neotribal.py 1 3          solo las piezas 01 y 03
-  python3 neotribal.py 1 --rapido   vista chica para iterar (no escribe archivos finales)
+  python3 neotribal.py 1 --rapido   vista chica para iterar (no escribe archivos finales; va a
+                                    $PREVIA, alto en px con $PREVIA_PX)
+  REVISION=carpeta python3 ...      además dibuja la revisión de impresión de cada pieza ahí
+El sigilo (05) se revisa también con trazo ≥ 0.8 mm y hueco ≥ 0.7 mm (`LIMITES`).
 """
 import math
 import os
@@ -29,37 +46,44 @@ import trazos as T  # noqa: E402
 P = T.perfil
 
 
-# ================================================================ ayudas
+# ================================================================ ayudas generales
+
+def _dif(a, b):
+    return (a - b + 180) % 360 - 180
+
+
+def _dir(a):
+    r = math.radians(a)
+    return np.array([math.cos(r), math.sin(r)])
+
+
+def _pchip(x, y):
+    """Interpolación cúbica monótona (Fritsch-Carlson): sin rebotes entre los puntos dados."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    h = np.diff(x)
+    d = np.diff(y) / h
+    m = np.zeros_like(y)
+    m[0], m[-1] = d[0], d[-1]
+    for i in range(1, len(y) - 1):
+        if d[i - 1] * d[i] > 0:
+            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
+
+    def f(u):
+        u = np.clip(np.asarray(u, float), x[0], x[-1])
+        i = np.clip(np.searchsorted(x, u) - 1, 0, len(x) - 2)
+        t = (u - x[i]) / h[i]
+        h00, h10 = 2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t
+        h01, h11 = -2 * t ** 3 + 3 * t ** 2, t ** 3 - t ** 2
+        return h00 * y[i] + h10 * h[i] * m[i] + h01 * y[i + 1] + h11 * h[i] * m[i + 1]
+    return f
+
 
 def convexo(t, u0=0.4, u1=0.9):
     """+1 si la orilla izquierda del trazo es la de afuera de la curva (convexa) entre u0 y u1."""
     m = (t.u >= u0) & (t.u <= u1)
     th = np.unwrap(np.arctan2(t.t[m, 1], t.t[m, 0]))
     return 1 if th[-1] - th[0] > 0 else -1
-
-
-def barbas(t, us, largo, ancho, lado=None, angulo=26, giro=-7, q=1.8, r=0.45):
-    """Espinas largas del lado convexo (o `lado`): salen tangentes, se abren `angulo` grados
-    (20-28) y luego se doblan como su madre (giro < 0: regresan hacia la dirección del padre)."""
-    if lado is None:
-        lado = convexo(t, max(0.0, us[0] - 0.1), min(1.0, us[-1] + 0.08))
-    bs = T.espinas(t, us, lado=lado, largo=largo, giro=giro, angulo=angulo, ancho=ancho, q=q,
-                   suelta=0.3, raiz_atras=1.6)
-    return [asegurar(b, 6.0) for b in bs]
-
-
-def raja(t, u0, u1, ancho, desplaz=0.2, lado=None):
-    """Raja grabada dentro del trazo (para restar): corre cerca de la orilla convexa."""
-    if lado is None:
-        lado = convexo(t, u0, u1)
-    return T.linea_interior(t, u0, u1, desplaz * lado, ancho).forma()
-
-
-def eco(t, hueco, ancho, u0, u1, lado=None):
-    """Línea eco del lado cóncavo (o `lado`), con hueco que se abre hacia la punta."""
-    if lado is None:
-        lado = -convexo(t, u0, u1)
-    return T.paralela(t, lado, hueco, ancho, u0, u1)
 
 
 def asegurar(t, punta_mm=9.0, minimo=0.55):
@@ -77,6 +101,43 @@ def asegurar(t, punta_mm=9.0, minimo=0.55):
         return (b ** 4 + piso ** 4) ** 0.25
     return T.Trazo(t.c, W, f, t.sesgo, t.tapa, minimo=t.minimo)
 
+
+def barbas(t, us, largo, ancho, lado=None, angulo=26, giro=-7, q=1.8, minimo=0.55):
+    """Espinas largas del lado convexo (o `lado`): salen tangentes, se abren `angulo` grados
+    (20-30) y luego se doblan como su madre (giro < 0: regresan hacia la dirección del padre)."""
+    if lado is None:
+        lado = convexo(t, max(0.0, us[0] - 0.1), min(1.0, us[-1] + 0.08))
+    bs = T.espinas(t, us, lado=lado, largo=largo, giro=giro, angulo=angulo, ancho=ancho, q=q,
+                   suelta=0.3, raiz_atras=1.6)
+    return [asegurar(b, 6.0, minimo) for b in bs]
+
+
+def raja(t, u0, u1, ancho, desplaz=0.2, lado=None):
+    """Raja grabada dentro del trazo (para restar): corre cerca de la orilla convexa."""
+    if lado is None:
+        lado = convexo(t, u0, u1)
+    return T.linea_interior(t, u0, u1, desplaz * lado, ancho).forma()
+
+
+def cabe(t, caja, margen=3.0):
+    """¿La curva del trazo queda dentro de la caja (x0, y0, x1, y1) del diseño?"""
+    if caja is None:
+        return True
+    x0, y0, x1, y1 = caja
+    c = t.c
+    return (c[:, 0].min() >= x0 + margen and c[:, 0].max() <= x1 - margen and
+            c[:, 1].min() >= y0 + margen and c[:, 1].max() <= y1 - margen)
+
+
+def garra_s(raiz, rumbo, punta, ancho, tension=0.8, vientre=0.3, q=1.9, sesgo=0.4, contra=0.0,
+            raiz_w=0.35, minimo=0.55):
+    """Garra / cimitarra sólida que va de `raiz` (escondida en el núcleo) a `punta`: vientre ancho
+    cerca de la raíz, filo de navaja largo y cóncavo."""
+    return asegurar(T.garra_a(raiz, rumbo, punta, ancho, tension=tension, contra=contra,
+                              vientre=vientre, raiz=raiz_w, p=1.0, q=q, sesgo=sesgo), 9.0, minimo)
+
+
+# ================================================================ limpieza para impresión
 
 def sin_islas(forma, min_mm=1.3, area_min=0.6):
     """Quita islas chicas (pedacitos que quedan al cruzar trazos finos)."""
@@ -122,6 +183,19 @@ def reforzar(forma, ancho_min=0.5, extra=0.2):
     return forma | T.Forma.de_shapely(shapely.union_all(parches))
 
 
+def sin_hilos(forma, ancho_min=0.8):
+    """Quita los pedazos de tinta SUELTOS que en ningún punto llegan a `ancho_min` (astillas de
+    una púa que asoma entre dos capas): en una pieza chica se pierden al imprimir. Las puntas
+    finas pegadas a algo grueso no se tocan."""
+    import shapely
+    g = forma.a_shapely()
+    partes = [p for p in getattr(g, 'geoms', [g])
+              if not p.buffer(-ancho_min / 2, quad_segs=8).is_empty]
+    if len(partes) == len(getattr(g, 'geoms', [g])):
+        return forma
+    return T.Forma.de_shapely(shapely.union_all(partes))
+
+
 def tapar_poros(forma, min_mm=1.2, area_min=1.0):
     """Llena los huecos encerrados muy chicos (poros que en la prenda se tapan o se ven como
     polvo)."""
@@ -140,12 +214,12 @@ def tapar_poros(forma, min_mm=1.2, area_min=1.0):
     return T.Forma.de_poligonos(quedan)
 
 
-def acabado(forma, cierre=0.28):
+def acabado(forma, cierre=0.28, ancho_min=0.5, poro=1.2):
     """Red de seguridad de impresión: engruesa cuellos, tapa los huecos más angostos que
     2·cierre mm (rendijas que se cerrarían solas en la tinta), llena poros y quita islas."""
-    f = reforzar(forma)
+    f = reforzar(forma, ancho_min)
     f = f.cerrar(cierre) if cierre else f
-    return tapar_poros(sin_islas(f))
+    return tapar_poros(sin_islas(f), poro, poro * 0.8)
 
 
 def parchar(forma, problemas, caja, intento=0):
@@ -178,32 +252,7 @@ def previa(forma, ruta, dpi=70, alto_px=1100):
     return caja
 
 
-# ================================================================ dibujo de línea (el núcleo)
-#
-# En las referencias el núcleo NO es tinta llena con hoyos: son huesos, tendones y garras dibujados
-# a LÍNEA (contorno fino con el interior oscuro), con cuentas sólidas y una media luna de sombra
-# que engruesa la línea de un lado. Lo sólido queda para las garras grandes y las púas finas.
-# Ese contraste (línea contra sólido) es la jerarquía.
-
-def capas(lista, res=None):
-    """Dibuja de atrás hacia adelante: cada (silueta, tinta) tapa lo que quedó detrás de su
-    silueta y pone su tinta. Las líneas de atrás terminan en la orilla de la pieza de adelante.
-    (Se calcula por pieza: su tinta menos las siluetas de adelante que la tocan, y al final se une
-    todo de una vez; da lo mismo que ir pintando en orden, pero no se vuelve lento con cientos.)"""
-    items = [(None, res)] if res is not None else []
-    items += [(None if s is None else T.como_forma(s), T.como_forma(t)) for s, t in lista]
-    cajas_s = [None if s is None or s.vacia else np.array(s.caja()) for s, _ in items]
-    visibles = []
-    for i, (_, tinta) in enumerate(items):
-        if tinta.vacia:
-            continue
-        ct = np.array(tinta.caja())
-        frente = [items[j][0] for j in range(i + 1, len(items))
-                  if cajas_s[j] is not None and cajas_s[j][0] <= ct[2] and cajas_s[j][2] >= ct[0]
-                  and cajas_s[j][1] <= ct[3] and cajas_s[j][3] >= ct[1]]
-        visibles.append(tinta - unir_rapido(frente) if frente else tinta)
-    return unir_rapido(visibles)
-
+# ================================================================ capas (frente y fondo)
 
 def unir_rapido(formas):
     """Unión de muchas formas encimadas: la unión en cascada de shapely (GEOS) es mucho más
@@ -225,25 +274,54 @@ def unir_rapido(formas):
         return formas[0]
 
 
-def masa(capas_haz, cierre=4.0, hueco=0.6):
-    """Capa que tapa todo lo de atrás dentro del núcleo (la unión de los huesos con los huecos de
-    entre ellos llenos): así detrás del haz solo asoma lo que sale por fuera."""
-    sil = T.unir([s for s, _ in capas_haz]).cerrar(cierre)
-    return (sil.engrosar(hueco) if hueco else sil, T.Forma())
+def capas(lista):
+    """Dibuja de atrás hacia adelante: cada (silueta, tinta) tapa lo que quedó detrás de su
+    silueta y pone su tinta. (Se calcula por pieza: su tinta menos las siluetas de adelante que la
+    tocan, y al final se une todo de una vez: da lo mismo que ir pintando en orden.)"""
+    items = [(None if s is None else T.como_forma(s), T.como_forma(t)) for s, t in lista]
+    cajas_s = [None if s is None or s.vacia else np.array(s.caja()) for s, _ in items]
+    visibles = []
+    for i, (_, tinta) in enumerate(items):
+        if tinta.vacia:
+            continue
+        ct = np.array(tinta.caja())
+        frente = [items[j][0] for j in range(i + 1, len(items))
+                  if cajas_s[j] is not None and cajas_s[j][0] <= ct[2] and cajas_s[j][2] >= ct[0]
+                  and cajas_s[j][1] <= ct[3] and cajas_s[j][3] >= ct[1]]
+        visibles.append(tinta - unir_rapido(frente) if frente else tinta)
+    return unir_rapido(visibles)
 
 
-def solido(t, hueco=0.6):
+def solido(t, hueco=0.7):
     """Capa sólida: tapa lo de atrás dejando un hueco de `hueco` mm alrededor (así lo que pasa
     por detrás se lee como otra capa y no se pega de lado)."""
     f = T.como_forma(t)
     return (f.engrosar(hueco) if hueco else f, f)
 
 
-def talon(raiz, angulo, largo, ancho, giro=30.0, tension=1.2, nudo=0.18):
-    """Garra biomecánica: raíz en bulbo con nudillo, cintura, vientre y punta de navaja larga."""
-    c = T.clotoide(np.asarray(raiz, float), angulo, largo, giro, tension)
-    nud = [(0.08, nudo, 0.06), (0.2, -0.12, 0.05)] if nudo else ()
-    return T.Trazo(c, ancho, P(0.36, 0.55, 0.0, 0.8, 1.8, nudos=nud))
+# ================================================================ núcleo trenzado
+
+def _marco(E, u):
+    """Puntos y normales (izquierda) del eje E (Trazo) en las posiciones u (arreglo 0..1)."""
+    u = np.clip(np.atleast_1d(np.asarray(u, float)), 0, 1)
+    x = np.interp(u, E.u, np.arange(len(E.u)))
+    i = np.clip(np.floor(x).astype(int), 0, len(E.c) - 2)
+    f = (x - i)[:, None]
+    p = E.c[i] * (1 - f) + E.c[i + 1] * f
+    n = E.n[i] * (1 - f) + E.n[i + 1] * f
+    return p, n / np.linalg.norm(n, axis=1, keepdims=True)
+
+
+def _suave(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def _paseo(rng, largo_mm, paso_mm, amp):
+    """Ruido suave (función de s en mm): valores al azar cada `paso_mm` unidos con Catmull-Rom."""
+    n = max(3, int(largo_mm / paso_mm) + 3)
+    v = rng.uniform(-amp, amp, n)
+    return lambda s: T._suave1d(v, np.clip(np.asarray(s, float) / largo_mm, 0, 1))
 
 
 def suave_al_azar(rng, lo, hi, n=4):
@@ -253,594 +331,749 @@ def suave_al_azar(rng, lo, hi, n=4):
     return lambda u: np.clip(T._suave1d(vals, np.asarray(u, float)), lo, hi)
 
 
-def interior(t, gl, gr, minimo=0.75):
+def interior(t, gl, gr, minimo=0.8):
     """Hueco interior de un trazo con orilla de grosor VARIABLE: gl(u) / gr(u) = grosor de la
     línea izquierda / derecha (mm). Donde el hueco quedaría más angosto que `minimo`, la pieza se
-    queda sólida. Devuelve la Forma del hueco (para restar) o una Forma vacía."""
+    queda sólida. Devuelve (Forma del hueco, il, ir, a, b): il/ir = distancia del eje a la orilla
+    interior de cada lado y [a, b) el tramo de muestras donde hay hueco."""
     dl, dr = t.lados()
     il = dl - gl(t.u)
     ir = dr - gr(t.u)
     ok = (il + ir) >= minimo
+    vacio = (T.Forma(), il, ir, 0, 0)
     if ok.sum() < 8:
-        return T.Forma()
-    # tramo continuo más largo
+        return vacio
     d = np.diff(np.concatenate([[0], ok.astype(int), [0]]))
     ini, fin = np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]
-    k = int(np.argmax(fin - ini))
-    a, b = ini[k], fin[k]
+    j = int(np.argmax(fin - ini))
+    a, b = ini[j], fin[j]
     if b - a < 8:
-        return T.Forma()
+        return vacio
     L = t.c[a:b] + t.n[a:b] * il[a:b, None]
     R = t.c[a:b] - t.n[a:b] * ir[a:b, None]
     poly = np.vstack([L, T.Trazo._arco(L[-1], R[-1], t.t[b - 1]), R[::-1],
                       T.Trazo._arco(R[0], L[0], -t.t[a])])
-    return T.Forma.de_poligonos([poly])
+    return T.Forma.de_poligonos([poly]), il, ir, a, b
 
 
-def cuencas(t, rng, n, tam=(1.5, 4.0), borde=0.85, zona=(0.18, 0.78)):
-    """1 a n huecos (cuencas) dentro de un trazo sólido: ranuras curvas que siguen al trazo, con
-    panza y extremos redondos (como el canal de un hueso o la cuenca de un nudillo). Cada hueco
-    mide `tam` mm de ancho y deja al menos `borde` mm de tinta a cada lado."""
-    us = np.sort(rng.uniform(*zona, n))
-    for i in range(1, len(us)):
-        us[i] = max(us[i], us[i - 1] + 0.22)
-    out = []
-    dl, dr = t.lados()
-    for u in us[us < zona[1] + 0.08]:
-        wl, wr = np.interp(u, t.u, dl), np.interp(u, t.u, dr)
-        disp = wl + wr - 2 * borde
-        hw = min(rng.uniform(*tam), disp)
-        if hw < tam[0]:
-            continue
-        hl = hw * rng.uniform(2.0, 3.6)
-        du = hl / max(t.L, 1e-9)
-        u0, u1 = u - du * 0.4, u + du * 0.6
-        if u0 < 0.03 or u1 > 0.95:
-            continue
-        m = (t.u >= u0) & (t.u <= u1)
-        if m.sum() < 6:
-            continue
-        # cabe a lo largo: el hueco se afila donde la pieza adelgaza
-        wloc = dl[m] + dr[m] - 2 * borde
-        off = ((dl[m] - dr[m]) / 2)[:, None]
-        c = t.c[m] + t.n[m] * off
-        v = np.linspace(0, 1, m.sum())
-        perf = np.minimum(P(rng.uniform(0.35, 0.55), 0, 0, 1.0, 1.2)(v) * hw, np.maximum(wloc, 0))
-        if perf.max() < tam[0]:
-            continue
-        pf = (lambda vv, pp=perf, vs=v, h=hw: np.interp(vv, vs, pp) / h)
-        out.append(T.Trazo(c, hw, pf, minimo=0.6).forma())
-    return out
+class Nucleo:
+    """Masa orgánica / biomecánica a lo largo de un eje: el vocabulario de toda la familia.
 
+    Como en las referencias, la masa NO es tinta llena: es dibujo de LÍNEA sobre la tela oscura.
+    Hebras gruesas que se trenzan (pasan por encima y por debajo, con hueco), dibujadas a contorno
+    de grosor variable y con una cadena de cuentas y puntales adentro (celdas = muchos huecos
+    chicos); tendones sólidos delgados entre ellas; huesos con nudillo; costillas curvas que cruzan
+    y se salen como garra; y un fleco de espinas por la orilla. Lo sólido grande queda para las
+    medias lunas: ese contraste (encaje contra sólido) es la jerarquía.
 
-def tinta_pieza(t, rng, solida, g=(0.7, 3.5), huecos=(1, 2), tam=(1.5, 3.2), zona=(0.12, 0.55)):
-    """Tinta de una pieza del núcleo. Sólida: hueso lleno con 1-3 cuencas. A línea: orilla de
-    grosor variable (gruesa de un lado, fina del otro, y cambia a lo largo)."""
-    f = t.forma()
-    if solida:
-        nh = huecos[0] + int(rng.random() < 0.3) * (huecos[1] - huecos[0])
-        hs = cuencas(t, rng, nh, tam, zona=zona)
-        return f - T.unir(hs) if hs else f
-    s = 1 if rng.random() < 0.5 else -1
-    pesada = suave_al_azar(rng, max(g[0], (g[0] + g[1]) / 2 - 0.4), g[1])
-    ligera = suave_al_azar(rng, g[0], (g[0] + g[1]) / 2)
-    gl, gr = (pesada, ligera) if s > 0 else (ligera, pesada)
-    hueco = interior(t, gl, gr)
-    return f - hueco if not hueco.vacia else f
+    eje: polilínea (mm). medio(u): medio ancho de la masa (mm) en u ∈ [0, 1] a lo largo del eje.
+    k: escala de los detalles (1 = pierna; < 1 piezas chicas). hueco: corte negro entre capas (mm).
+    lado: None = la masa ocupa los dos lados del eje; +1 / −1 = solo ese lado (para reflejar con
+    `simetrico` y hacer un núcleo-sigilo).
+    linea: (fina, gruesa) mm del contorno de las hebras.
+    """
 
+    def __init__(self, eje, medio, semilla, k=1.0, hueco=0.85, lado=None, linea=(1.3, 3.6),
+                 minimo=0.55):
+        self.E = T.Trazo(eje, 1.0, T.perfil_constante())
+        self.S = self.E.L
+        self.medio = medio
+        self.rng = np.random.default_rng(semilla)
+        self.k = k
+        self.hueco = hueco
+        self.lado = lado
+        self.linea = linea
+        self.minimo = minimo
+        self.items = []                     # (z, silueta, tinta)
+        self.wmax = float(max(medio(np.linspace(0, 1, 400))))
 
-def tendon(centro, angulo, largo, ancho, rng):
-    """Tendón / hueso largo: tubo con un nudo (cóndilo) en un extremo o en los dos, cintura y una
-    ligera ese. No termina en punta de hoja: los extremos son redondos y con bulto."""
-    k = rng.uniform(-1.6, 1.6)
-    c = T.espina_curvatura(np.zeros(2), angulo, largo, [k, -k * 0.4, k * 0.8])
-    c = c - c[len(c) // 2] + np.asarray(centro, float)
-    dos = rng.random() < 0.2
-    nud = [(0.05, rng.uniform(0.25, 0.45), 0.05), (0.5, -rng.uniform(0.15, 0.3), 0.2)]
-    if dos:
-        nud.append((0.95, rng.uniform(0.2, 0.4), 0.05))
-        pf = P(0.5, 0.7, 0.75, 0.6, 0.6, nudos=nud)
-    else:
-        pf = P(0.3, 0.7, 0.0, 0.6, 1.6, nudos=nud)   # cóndilo en la raíz, punta afilada
-    return T.Trazo(c, ancho, pf, tapa='redonda')
+    # ---- geometría
+    def lugar(self, u, x):
+        """Punto(s) en u a una fracción x del medio ancho (x > 0: a la izquierda del eje)."""
+        u = np.clip(np.atleast_1d(np.asarray(u, float)), 0, 1)
+        p, n = _marco(self.E, u)
+        w = np.asarray(self.medio(u), float)
+        return p + n * (np.atleast_1d(x) * w)[:, None]
 
+    def angulo(self, u):
+        return self.E.angulo(float(np.clip(u, 0, 1)))
 
-def ovalo(centro, rx, ry, angulo, rng):
-    """Óvalo orgánico (cuenca, vértebra vista de frente, huevo)."""
-    return T.burbuja(centro, rx, ry, angulo, irregular=0.08, semilla=int(rng.integers(1 << 30)),
-                     puntos=8)
+    def rel(self, u):
+        """Ancho local relativo al máximo (0..1)."""
+        return float(self.medio(np.clip(u, 0, 1))) / self.wmax
 
+    def poner(self, z, trazo_o_forma, tinta=None, hueco=None, silueta=None):
+        f = T.como_forma(trazo_o_forma)
+        h = self.hueco if hueco is None else hueco
+        sil = silueta if silueta is not None else (f.engrosar(h) if h else f)
+        self.items.append((z, sil, f if tinta is None else tinta))
 
-def tinta_ovalo(f, rx, ry, angulo, centro, rng, solida):
-    """Anillo de grosor variable (más grueso del lado de la sombra) o, si es sólido, óvalo lleno
-    con una cuenca chica corrida a un lado."""
-    r = min(rx, ry)
-    if solida:
-        if r < 2.2:
-            return f
-        hr = rng.uniform(0.7, min(1.6, r - 1.2))
-        a = rng.uniform(0, 2 * math.pi)
-        off = (r - hr - 0.9) * rng.uniform(0.2, 0.8)
-        cen = np.asarray(centro) + off * np.array([math.cos(a), math.sin(a)])
-        return f - T.burbuja(cen, hr * rng.uniform(1.0, 1.5), hr, angulo, irregular=0.06,
-                             semilla=int(rng.integers(1 << 30)), puntos=7)
-    g1, g2 = rng.uniform(0.8, 1.3), rng.uniform(1.8, 3.2)
-    if r - (g1 + g2) / 2 < 0.8:
-        return f
-    a = rng.uniform(0, 2 * math.pi)
-    d = (g2 - g1) / 2
-    cen = np.asarray(centro) + d * np.array([math.cos(a), math.sin(a)])
-    inner = T.burbuja(cen, rx - (g1 + g2) / 2, ry - (g1 + g2) / 2, angulo, irregular=0.1,
-                      semilla=int(rng.integers(1 << 30)), puntos=7)
-    return f - (inner & f.engrosar(-0.75))
+    def _x(self, x):
+        """Núcleo de un solo lado: no deja que nada cruce el eje más de un poco."""
+        if self.lado:
+            return np.maximum(np.asarray(x) * self.lado, -0.12) * self.lado
+        return x
 
+    # ---- hebras trenzadas (lo más grande del núcleo)
+    def hebras(self, n=3, ancho=(0.42, 0.62), amp=(0.3, 0.5), lam=(150, 260), cuentas=True,
+               z=(0.5, 0.7), puntas=(0.0, 1.0), modo='llena', hoyos=(0.32, 0.62),
+               celdas=('cuenta', 'puntal', 'fibra')):
+        """`n` hebras gruesas a lo largo de todo el eje que se cruzan unas con otras (trenza
+        irregular: cada una con su ritmo). En los cruces se alternan: una pasa por encima, en el
+        siguiente por debajo."""
+        rng, k = self.rng, self.k
+        S = self.S
+        ss = np.linspace(0, S, max(200, int(S / 0.6)))
+        uu = ss / S
+        fase0 = rng.uniform(0, 2 * math.pi)
+        hs = []
+        for i in range(n):
+            a = rng.uniform(*amp)
+            ritmo = _paseo(rng, S, 70 * k, 0.35)            # el largo de onda cambia a lo largo
+            l0 = rng.uniform(*lam) * k
+            fase = fase0 + 2 * math.pi * i / n + rng.uniform(-0.5, 0.5)
+            th = np.cumsum(np.full_like(ss, ss[1] - ss[0]) / (l0 * (1 + ritmo(ss)))) * 2 * math.pi
+            c0 = (0.5 if self.lado else 0.0) * (self.lado or 0)
+            ruido = _paseo(rng, S, 40 * k, 0.1)
+            x = c0 + a * np.sin(th + fase) * (0.5 if self.lado else 1.0) + ruido(ss)
+            x = self._x(x)
+            # ancho de la hebra: nudillos y cinturas al azar, se afila en las puntas
+            w = rng.uniform(*ancho) * np.asarray(self.medio(uu))
+            s_ = rng.uniform(10, 40) * k
+            while s_ < S:
+                amp_n = rng.uniform(0.12, 0.3) * (1 if rng.random() < 0.55 else -0.8)
+                w = w * (1 + amp_n * np.exp(-((ss - s_) / (rng.uniform(5, 14) * k)) ** 2))
+                s_ += rng.uniform(22, 60) * k
+            u0, u1 = puntas
+            c = self.lugar(uu, x)
+            m = (uu >= u0) & (uu <= u1)
+            c, w, us = c[m], w[m], uu[m]
+            v = (us - us[0]) / max(us[-1] - us[0], 1e-9)
+            punta = np.clip(v / 0.06, 0, 1) ** 0.8 * np.clip((1 - v) / 0.08, 0, 1) ** 1.2
+            w = np.maximum(w * punta, 0)
+            W = float(w.max())
+            t = T.Trazo(c, W, (lambda vv, vs=v, ws=w / W: np.interp(vv, vs, ws)))
+            hs.append((t, x[m], us))
+        # tinta de cada hebra: contorno de grosor variable + cuentas y puntales adentro
+        items = []
+        for t, x, us in hs:
+            f = t.forma()
+            if modo == 'llena':
+                items.append([t, f, f - self._hoyos(t, hoyos, solo_rajas=bool(self.lado)),
+                              rng.uniform(*z), x, us])
+                continue
+            g1, g2 = self.linea
+            pes = suave_al_azar(rng, (g1 + g2) / 2, g2, 6)
+            lig = suave_al_azar(rng, g1, (g1 + g2) / 2, 6)
+            gl, gr = (pes, lig) if rng.random() < 0.5 else (lig, pes)
+            hueco_f, il, ir, a, b = interior(t, lambda u: gl(u) * k ** 0.3, lambda u: gr(u) * k ** 0.3,
+                                             minimo=2.0 * k)
+            tinta = f - hueco_f if not hueco_f.vacia else f
+            if cuentas and not hueco_f.vacia:
+                tinta = tinta | (self._celdas(t, il, ir, a, b, celdas) & hueco_f.engrosar(0.01))
+            items.append([t, f, tinta, rng.uniform(*z), x, us])
+        for it in items:
+            self.poner(it[3], it[1], it[2])
+        # cruces: en cruces alternos la hebra de atrás pasa por encima (parche local)
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                A, B = items[i], items[j]
+                if A[3] > B[3]:
+                    A, B = B, A                       # A queda atrás
+                xa = np.interp(np.linspace(0, 1, 3000), A[5], A[4])
+                xb = np.interp(np.linspace(0, 1, 3000), B[5], B[4])
+                d = xa - xb
+                cruces = np.nonzero(np.diff(np.sign(d)) != 0)[0]
+                for q, ci in enumerate(cruces):
+                    if q % 2 == 0:
+                        continue
+                    u = ci / 2999
+                    cen = self.lugar(u, xa[ci])[0]
+                    r = 1.3 * float(self.medio(u)) * (A[0].ancho / max(self.wmax, 1e-9) + 0.4)
+                    D = T.circulo(cen, r)
+                    sil = (A[1] & D).engrosar(self.hueco) & B[1].engrosar(self.hueco * 2)
+                    if sil.vacia:
+                        continue
+                    self.items.append((B[3] + 0.002, sil, A[2] & D))
+        self.trazos_hebras = [it[0] for it in items]
+        return self.trazos_hebras
 
-def haz(puntos, flujo, semilla=0, largo=(26, 52), ancho=(4, 10), dev=24, g=(0.7, 3.5),
-        mezcla=(0.5, 0.3, 0.2, 0.0), solidas=0.45, orden=None, escala=None, hueco=0.6,
-        alargar=None, caja=None, rizo=(120, 210), tam=(1.5, 3.2), ovalos=None, r_ovalo=(2.5, 6.0),
-        garra_giro=(30, 75), zona_hueco=(0.12, 0.55), voltear=0.0):
-    """Haz de piezas encimadas (el núcleo denso) con vocabulario de hueso y criatura: garras con
-    nudillo, ganchos con rizo, tendones con cóndilo y óvalos (cuencas, vértebras), en proporción
-    `mezcla`. ~`solidas` de las piezas son hueso lleno con cuencas; las demás van a línea con orilla
-    de grosor variable (`g`, mm). ovalos(p) → probabilidad de óvalo en ese punto (p. ej. más junto
-    al eje). puntos: centros (N×2); flujo(p) → ángulo (grados). Devuelve capas (silueta, tinta) de
-    atrás hacia adelante (por omisión los de afuera detrás). hueco: corte negro alrededor de cada
-    pieza (lo de atrás termina a esa distancia de lo de adelante: se lee frente y fondo)."""
-    rng = np.random.default_rng(semilla)
-    pts = np.asarray(puntos, float)
-    mezcla = np.asarray(mezcla, float) / np.sum(mezcla)
-    items = []
-    for p in pts:
-        a = flujo(p) + rng.uniform(-dev, dev)
-        if rng.random() < voltear(p) if callable(voltear) else rng.random() < voltear:
-            a += 180                          # piezas a contrapelo: el haz se trenza
-        L = rng.uniform(*largo)
-        w = rng.uniform(*ancho)
-        e = escala(p) if escala is not None else 1.0
-        w, L = w * e, L * (0.5 + 0.5 * e)
-        if alargar is not None:
-            L = L * alargar(p)
-        mz = mezcla.copy()
-        if ovalos is not None:
-            po = ovalos(p)
-            mz = np.concatenate([mz[:3] * (1 - po) / max(mz[:3].sum(), 1e-9), [po]])
-        k = rng.choice(4, p=mz / mz.sum())
-        s = 1 if rng.random() < 0.5 else -1
-        g1, g2 = rng.uniform(*garra_giro), rng.uniform(*rizo)
-        t1 = rng.uniform(1.1, 1.9)
-        sol = rng.random() < solidas
-        if k == 3:
-            rx = rng.uniform(*r_ovalo) * (0.6 + 0.4 * e)
-            ry = rx * rng.uniform(0.55, 0.85)
-            f = ovalo(p, rx, ry, a, rng)
-            items.append((f.engrosar(hueco) if hueco else f, tinta_ovalo(f, rx, ry, a, p, rng, sol)))
-            continue
-        while True:
-            if k == 0:            # garra: la raíz (con nudillo) queda un poco detrás del centro
-                t = talon(p - _dir(a) * L * 0.3, a, L, w, s * g1, t1)
-            elif k == 1:          # gancho: sale recto y remata en rizo
-                t = talon(p - _dir(a) * L * 0.25, a, L * 0.7, w * 0.9, s * g2, 2.0, 0.25)
-            else:                 # tendón con cóndilo
-                t = tendon(p, a, L * 0.8, w * 0.85, rng)
-            if cabe(t, caja) or L < 12:
-                break
-            L *= 0.85
+    def _hoyos(self, t, tam=(0.32, 0.62), borde=None, tope=7.0, solo_rajas=False):
+        """Huecos de una hebra sólida (para restar): una cadena de óvalos de tamaños y distancias
+        desiguales cerca del centro (como los agujeros de una columna), rajas largas junto a una
+        orilla que cambian de lado, y de vez en cuando un par de huecos chicos encimados."""
+        rng, k = self.rng, self.k
+        borde = borde or 1.5 * k
+        out = []
+        dl, dr = t.lados()
+        s = rng.uniform(3, 18) * k
+        while s < t.L - 6 * k:
+            u = s / t.L
+            i = min(int(np.searchsorted(t.s, s)), len(t.s) - 1)
+            w = dl[i] + dr[i]
+            r = rng.random()
+            if w < 2 * borde + 1.6 * k:
+                s += 5 * k
+                continue
+            cen = t.c[i] + t.n[i] * (dl[i] - dr[i]) / 2
+            ang = T.angulo_de(t.t[i])
+            if r < 0.62 and not solo_rajas:
+                hw = min(rng.uniform(*tam) * w, w - 2 * borde, tope * k)
+                hl = hw * rng.uniform(1.2, 2.6)
+                off = rng.uniform(-0.18, 0.18) * w
+                c2 = cen + t.n[i] * off
+                if rng.random() < 0.55:
+                    out.append(T.burbuja(c2, hl / 2, hw / 2, ang + rng.uniform(-12, 12),
+                                         irregular=0.14, semilla=int(rng.integers(1 << 30)),
+                                         puntos=8))
+                else:
+                    out.append(T.ojal(c2, hl, hw, ang + rng.uniform(-15, 15),
+                                      curva=rng.uniform(-35, 35)))
+                if rng.random() < 0.25 and hw > 3.5 * k:        # hueco chico pegado al grande
+                    h2 = hw * rng.uniform(0.35, 0.5)
+                    c3 = c2 + _dir(ang) * (hl / 2 + h2 * 0.9 + 1.3 * k) * rng.choice([-1, 1])
+                    out.append(T.ojal(c3, h2 * 2.0, h2, ang + rng.uniform(-30, 30)))
+                s += hl + rng.uniform(1.6, 2.2) * k + rng.uniform(0, 1.6) * hw
+            else:
+                # raja larga junto a una orilla
+                L = rng.uniform(2.0, 4.5) * w
+                u1 = min(0.96, u + L / t.L)
+                if (u1 - u) * t.L > 8 * k:
+                    lado = 1 if rng.random() < 0.5 else -1
+                    out.append(T.linea_interior(t, u, u1, lado * rng.uniform(0.35, 0.55),
+                                                max(0.75, rng.uniform(0.8, 1.3) * k)).forma())
+                s += L * rng.uniform(0.4, 0.8)
+        return unir_rapido(out)
+
+    def _celdas(self, t, il, ir, a, b, tipos=('cuenta', 'puntal', 'fibra')):
+        """Lo que va dentro del hueco de una hebra, a distancias desiguales: cuentas (anillo de
+        grosor desigual o cuenta llena con cuenca), puntales curvos de orilla a orilla y fibras
+        sueltas a lo largo. El hueco queda partido en celdas y rajas de muchos tamaños."""
+        rng, k = self.rng, self.k
+        out = []
+        ds = max(t.s[1] - t.s[0], 1e-6)
+        s = t.s[a] + rng.uniform(2, 14) * k
+        fin = t.s[b - 1]
+        while s < fin - 4 * k:
+            i = min(max(int(np.searchsorted(t.s, s)), a), b - 1)
+            wi = il[i] + ir[i]                      # ancho del hueco ahí
+            if wi < 3.2 * k:
+                s += 4 * k
+                continue
+            cen = t.c[i] + t.n[i] * (il[i] - ir[i]) / 2
+            ang = T.angulo_de(t.t[i])
+            r = rng.random()
+            if 'cuenta' not in tipos:
+                r = 0.42 + r * 0.38 if 'fibra' not in tipos else 0.42 + r * 0.58
+            if r < 0.42 and wi > 5.0 * k:
+                # cuenta: óvalo alargado; anillo de grosor desigual o lleno con cuenca chica
+                ry = wi / 2 - rng.uniform(0.95, 1.6) * k
+                rx = ry * rng.uniform(1.0, 2.4)
+                ov = T.burbuja(cen, rx, ry, ang + rng.uniform(-15, 15), irregular=0.13,
+                               semilla=int(rng.integers(1 << 30)), puntos=8)
+                if rng.random() < 0.55:
+                    g1, g2 = rng.uniform(1.0, 1.4) * k, rng.uniform(1.8, 3.2) * k
+                    if ry - (g1 + g2) / 2 > 0.9 * k:
+                        sg = 1 if rng.random() < 0.5 else -1
+                        c2 = cen + t.n[i] * sg * (g2 - g1) / 2
+                        hu = T.burbuja(c2, rx - (g1 + g2) / 2, ry - (g1 + g2) / 2, ang,
+                                       irregular=0.15, semilla=int(rng.integers(1 << 30)), puntos=7)
+                        ov = ov - (hu & ov.engrosar(-0.95 * k))
+                elif ry > 2.4 * k and ry - 1.4 >= 0.75:       # (en piezas chicas no cabe)
+                    hr = rng.uniform(0.75, min(1.5, ry - 1.4)) * k
+                    c2 = cen + _dir(ang) * rx * rng.uniform(-0.4, 0.4)
+                    ov = ov - T.ojal(c2, hr * rng.uniform(2.2, 4.0), hr, ang + rng.uniform(-20, 20),
+                                     curva=rng.uniform(-30, 30))
+                out.append(ov)
+                s += rx * 2 + rng.uniform(1.0, 9.0) * k
+            elif r < 0.8:
+                # puntal: barra curva de orilla a orilla (costilla interior)
+                lado = 1 if rng.random() < 0.5 else -1
+                p0 = t.c[i] + t.n[i] * lado * (il[i] if lado > 0 else ir[i]) * 1.15
+                j = min(b - 1, i + int(rng.uniform(0.2, 1.1) * wi / ds))
+                p1 = t.c[j] - t.n[j] * lado * (ir[j] if lado > 0 else il[j]) * 1.15
+                d = p1 - p0
+                w = rng.uniform(1.4, 2.6) * k
+                pt = T.garra_a(p0, T.angulo_de(d) + rng.uniform(-35, 35), p1, w, tension=0.6,
+                               vientre=rng.uniform(0.2, 0.55), raiz=0.8, p=1.0, q=1.3)
+                out.append(pt.forma())
+                s += rng.uniform(3, 14) * k
+            else:
+                # fibra suelta a lo largo del hueco (deja dos rajas a los lados)
+                L = rng.uniform(1.5, 4.0) * wi
+                j = min(b - 1, i + int(L / ds))
+                if j - i < 10:
+                    s += 5 * k
+                    continue
+                off = rng.uniform(-0.25, 0.25)
+                cc = t.c[i:j] + t.n[i:j] * ((il[i:j] - ir[i:j]) / 2 + off * (il[i:j] + ir[i:j]) / 2)[:, None]
+                w = min(rng.uniform(1.3, 2.4) * k, wi * 0.35)
+                fb = T.Trazo(cc, w, P(rng.uniform(0.3, 0.6), 0, 0, 1.1, 1.6), minimo=0.0)
+                out.append(asegurar(fb, 4.0 * k, self.minimo).forma())
+                s += L * rng.uniform(0.5, 1.0)
+        return unir_rapido(out)
+
+    # ---- tendones sólidos delgados (entre las hebras)
+    def tendones(self, n=4, largo=(60, 160), ancho=(2.6, 6.0), z=(0.1, 0.45), salen=0.35):
+        rng, k = self.rng, self.k
+        S = self.S
+        for _ in range(int(n * S / (300 * k))):
+            L = rng.uniform(*largo) * k
+            s0 = rng.uniform(-0.2 * L, S - 0.5 * L)
+            s1 = min(S, s0 + L)
+            s0 = max(0.0, s0)
+            if s1 - s0 < 20 * k or self.rel((s0 + s1) / 2 / S) < 0.3:
+                continue
+            ss = np.linspace(s0, s1, max(16, int((s1 - s0) / 0.8)))
+            v = (ss - s0) / (s1 - s0)
+            ruido = _paseo(rng, S, 35 * k, 0.25)
+            x = rng.uniform(-0.75, 0.75) + ruido(ss) if not self.lado else \
+                self.lado * (rng.uniform(0.15, 0.85) + ruido(ss))
+            lado_s = np.sign(x[-1]) or 1
+            if rng.random() < salen:                    # la punta se sale como garra
+                x = x + (lado_s * rng.uniform(1.25, 1.7) - x) * _suave((v - 0.6) / 0.4)
+            x = self._x(x)
+            c = self.lugar(ss / S, x)
+            nud = [(rng.uniform(0.2, 0.4), rng.uniform(0.2, 0.4), 0.05),
+                   (rng.uniform(0.5, 0.65), -rng.uniform(0.15, 0.3), 0.07)]
+            w = rng.uniform(*ancho) * k * (0.6 + 0.4 * self.rel((s0 + s1) / 2 / S))
+            t = asegurar(T.Trazo(c, w, P(rng.uniform(0.3, 0.5), 0, 0, 1.2, 1.8, nudos=nud)),
+                         6.0 * k, self.minimo)
+            f = t.forma()
+            if rng.random() < 0.35 and t.L > 40 * k:          # se desgarra: la punta se abre en dos
+                b = T.brotar(t, rng.uniform(0.5, 0.7), 1 if rng.random() < 0.5 else -1,
+                             t.L * rng.uniform(0.25, 0.4), giro=rng.uniform(-10, 20),
+                             angulo=rng.uniform(16, 26), ancho=max(1.4 * k, t.ancho * 0.5))
+                f = T.filete(f, asegurar(b, 5.0 * k, self.minimo), r=0.4 * k)
+            self.poner(rng.uniform(*z), f)
+
+    # ---- cascada de garras (lo que da la masa)
+    def cascada(self, focos, paso=(5, 12), ancho=(5, 13), largo=(0.9, 2.1), abre=(16, 40),
+                giro=(10, 70), radio=120, hueca=0.25, z=(0.3, 0.8), rajas=0.45, cruza=(0.0, 0.4),
+                corto=None, barba=0.3, contra=0.18, salto=0.12, tension=(0.6, 1.0),
+                vientre=(0.22, 0.38)):
+        """Garras encimadas en cascada a lo largo del eje. Crecen ALEJÁNDOSE del foco más cercano
+        (`focos` = [(u, peso)]): cerca de un foco son grandes y quedan encima; lejos, más chicas y
+        debajo. Entre dos focos las cascadas se encuentran y se trenzan. Cada garra nace del otro
+        lado del eje (cruza el centro), se abre hacia afuera y regresa con el flujo; unas llevan
+        raja, otras van huecas (a línea) y otras con una cadena de huecos en la raíz."""
+        rng, k = self.rng, self.k
+        S = self.S
+        corto = corto or {}
+        s = rng.uniform(0, paso[1]) * k
+        ultimo, racha = 0, 0
+        while s < S - 4 * k:
+            u = s / S
+            fu, peso = min(focos, key=lambda f: abs(f[0] - u) / f[1])
+            d_mm = abs(u - fu) * S
+            cerca = math.exp(-d_mm / (radio * k * peso))
+            hw = float(self.medio(u))
+            if self.rel(u) < 0.12:
+                s += paso[0] * k
+                continue
+            dirc = 1 if u >= fu else -1
+            if rng.random() < contra and d_mm > 25 * k:
+                dirc = -dirc                          # a contrapelo: rompe la espina de pescado
+            if rng.random() < salto:
+                s += rng.uniform(*paso) * k * 1.5      # hueco en la cascada (deja asomar lo de atrás)
+                continue
+            if self.lado:
+                lado = self.lado
+            else:
+                lado = 1 if rng.random() < 0.5 else -1
+                if lado == ultimo:
+                    racha += 1
+                    if racha >= 2:
+                        lado, racha = -lado, 0
+                else:
+                    racha = 0
+                ultimo = lado
+            fl = corto.get(lado, 1.0)
+            x0 = -lado * rng.uniform(*cruza) if not self.lado else lado * rng.uniform(0.0, 0.3)
+            o = self.lugar(u, x0)[0]
+            base = self.angulo(u) + (0 if dirc > 0 else 180)
+            # la punta cae afuera de la orilla, más lejos cerca del foco
+            alcance = rng.uniform(*largo) * (0.7 + 0.45 * cerca)
+            xf = lado * (0.55 + 0.6 * fl * alcance / largo[1])
+            uf = float(np.clip(u + dirc * rng.uniform(0.6, 1.5) * hw * alcance / S, 0, 1))
+            if abs(uf - u) * S < 6 * k:
+                s += paso[0] * k
+                continue
+            pf = self.lugar(uf, xf)[0]
+            directo = T.angulo_de(pf - o)
+            ab = rng.uniform(*abre) * (0.6 + 0.4 * fl)
+            # sale más abierta que la línea directa y regresa con el flujo (media luna)
+            a = directo - lado * dirc * ab
+            w = rng.uniform(*ancho) * k * (0.5 + 0.5 * cerca) * (0.55 + 0.45 * self.rel(u))
+            try:
+                t = T.garra_a(o, a, pf, w, tension=rng.uniform(*tension),
+                              vientre=rng.uniform(*vientre), raiz=rng.uniform(0.3, 0.6), p=1.0,
+                              q=1.85, sesgo=0.35)
+            except Exception:
+                s += paso[0] * k
+                continue
+            L = t.L
+            t = asegurar(t, 7.0 * k, self.minimo)
+            f = t.forma()
+            tinta = f
+            r = rng.random()
+            if r < hueca and w > 7 * k:
+                g1, g2 = self.linea
+                gl = suave_al_azar(rng, g1 * k ** 0.3, g2 * k ** 0.3, 3)
+                gr = suave_al_azar(rng, g1 * k ** 0.3, (g1 + g2) / 2 * k ** 0.3, 3)
+                hu = interior(t, gl, gr, minimo=1.6 * k)[0]
+                if not hu.vacia:
+                    tinta = f - hu
+            elif r < hueca + rajas and w > 4.5 * k:
+                u0 = rng.uniform(0.08, 0.2)
+                tinta = f - raja(t, u0, u0 + rng.uniform(0.25, 0.5), max(0.7, rng.uniform(0.8, 1.2) * k),
+                                 desplaz=rng.uniform(0.15, 0.3))
+            elif w > 7.5 * k:
+                tinta = f - self._hoyos(t, (0.3, 0.5), solo_rajas=bool(self.lado))
+            if rng.random() < barba and w > 4 * k:
+                bb = barbas(t, (rng.uniform(0.5, 0.72),), rng.uniform(0.25, 0.4) * L,
+                            max(1.2 * k, 0.3 * w), minimo=self.minimo)
+                f = T.filete(f, bb, r=0.4 * k)
+                tinta = T.filete(tinta, bb, r=0.4 * k)
+            zz = z[0] + (z[1] - z[0]) * cerca + rng.uniform(-0.04, 0.04)
+            self.poner(zz, f, tinta)
+            s += rng.uniform(*paso) * k * (1.3 - 0.5 * cerca)
+
+    # ---- vaina: el hueso grande de cada foco
+    def vaina(self, u0, tam=1.0, z=1.0, largo=2.8, ancho=0.24, garritas=(4, 6), rajas=True):
+        """Hueso largo en forma de huso sobre el eje en u0 (el centro de un foco): nudillos en la
+        orilla, puntas de navaja arriba y abajo, dos surcos grabados desfasados (uno largo de un
+        lado, otro corto del otro) y garritas que salen de los lados a distancias distintas. Sin
+        hoyos redondos: en una pieza al centro, dos o tres hoyos se leen como cara."""
+        rng, k = self.rng, self.k
+        hw = float(self.medio(u0))
+        L = largo * hw * tam
+        ua = float(np.clip(u0 - L / 2 / self.S * rng.uniform(0.85, 1.15), 0, 1))
+        ub = float(np.clip(u0 + L / 2 / self.S * rng.uniform(0.85, 1.15), 0, 1))
+        us = np.linspace(ua, ub, 200)
+        ruido = _paseo(rng, self.S, 25 * k, 0.06)
+        x = ruido(us * self.S) + (self.lado * 0.2 if self.lado else 0)
+        c = self.lugar(us, x)
+        nud = [(rng.uniform(0.25, 0.35), rng.uniform(0.12, 0.2), 0.05),
+               (rng.uniform(0.62, 0.72), rng.uniform(0.12, 0.22), 0.05)]
+        t = T.Trazo(c, 2 * hw * ancho * tam, P(rng.uniform(0.44, 0.54), 0, 0, 1.2, 1.5, nudos=nud))
+        t = asegurar(t, 8.0 * k, self.minimo)
         f = t.forma()
-        items.append((f.engrosar(hueco) if hueco else f,
-                      tinta_pieza(t, rng, sol, g, tam=tam, zona=zona_hueco)))
-    if orden is None:
-        orden = np.argsort(-np.hypot(*(pts - pts.mean(0)).T) + rng.uniform(-6, 6, len(pts)))
-    return [items[i] for i in orden]
+        gs = []
+        m = int(rng.integers(garritas[0], garritas[1] + 1))
+        us_g = np.sort(rng.uniform(0.12, 0.85, m))
+        for i in range(1, m):
+            us_g[i] = max(us_g[i], us_g[i - 1] + 0.09)
+        for i, uu in enumerate(us_g[us_g < 0.9]):
+            lado = (1 if i % 2 == 0 else -1) * (1 if rng.random() < 0.8 else -1)
+            if self.lado:
+                lado = self.lado
+            gs.append(T.brotar(t, float(uu), lado, rng.uniform(0.3, 0.6) * L * (1.2 - uu),
+                               giro=rng.uniform(-15, 25), angulo=rng.uniform(32, 55),
+                               ancho=max(2.4 * k, t.ancho_en(float(uu)) * rng.uniform(0.35, 0.5)),
+                               tension=1.0, suelta=0.3))
+        gs = [asegurar(g, 6.0 * k, self.minimo) for g in gs]
+        sil = T.filete(f, gs, r=0.8 * k)
+        tinta = sil
+        if rajas:
+            a1 = rng.uniform(0.1, 0.18)
+            tinta = tinta - raja(t, a1, a1 + rng.uniform(0.4, 0.5), max(0.8, 1.15 * k), 0.32, 1)
+            a2 = rng.uniform(0.48, 0.58)
+            tinta = tinta - raja(t, a2, a2 + rng.uniform(0.22, 0.3), max(0.8, 1.0 * k), 0.34, -1)
+        self.poner(z, sil, tinta)
+        return t
+
+    # ---- racimos de nudillos (bultos de hueso con rajas)
+    def nudillos(self, us, tam=(0.55, 0.85), n=(3, 6), z=(0.72, 0.95), r=(0.2, 0.38)):
+        """Racimos de nudillos de hueso encimados en las posiciones `us` (0..1 a lo largo del eje)
+        con tamaño relativo `tam`. Cada nudillo es un bulto irregular LLENO con 1-3 rajas en forma
+        de almendra (nunca un hoyo redondo grande: dos hoyos redondos juntos se leen como ojos) y
+        a veces una garrita; se enciman con hueco (el de adelante corta al de atrás)."""
+        rng, k = self.rng, self.k
+        tams = list(tam) if np.ndim(tam) else [tam] * len(us)
+        for u0, tm in zip(us, tams):
+            hw = float(self.medio(u0))
+            m = int(rng.integers(n[0], n[1] + 1))
+            for q in range(m):
+                du = rng.uniform(-1.0, 1.0) * hw * tm / self.S
+                u = float(np.clip(u0 + du, 0, 1))
+                x = rng.uniform(-0.5, 0.5) if not self.lado else self.lado * rng.uniform(0.15, 0.7)
+                cen = self.lugar(u, x)[0]
+                rx = hw * rng.uniform(*r) * tm * 1.5
+                ry = rx * rng.uniform(0.42, 0.62)
+                ang = self.angulo(u) + rng.uniform(-35, 35)
+                f = T.burbuja(cen, rx, ry, ang, irregular=0.2, semilla=int(rng.integers(1 << 30)),
+                              puntos=int(rng.integers(7, 11)),
+                              pico=(ang + rng.choice([0, 180]), rx * rng.uniform(0.3, 0.6)))
+                tinta = f
+                hs = []
+                for _ in range(int(rng.integers(1, 4))):
+                    hw_ = rng.uniform(1.4, 2.8) * k
+                    if min(rx, ry) < hw_ + 3.0 * k:
+                        break
+                    off = rng.uniform(-0.45, 0.45, 2) * (rx - hw_ * 2, ry - hw_ * 2)
+                    cr, sr = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+                    c2 = cen + np.array([off[0] * cr - off[1] * sr, off[0] * sr + off[1] * cr])
+                    hs.append(T.ojal(c2, hw_ * rng.uniform(2.2, 4.2), hw_, ang + rng.uniform(-50, 50),
+                                     curva=rng.uniform(-50, 50)))
+                if hs:
+                    tinta = tinta - (unir_rapido(hs) & f.engrosar(-1.3 * k))
+                if rng.random() < 0.6:
+                    ga = ang + rng.choice([-1, 1]) * rng.uniform(50, 130)
+                    gt = T.garra(cen + _dir(ga) * min(rx, ry) * 0.6, ga, rx * rng.uniform(1.0, 1.9),
+                                 rng.choice([-1, 1]) * rng.uniform(40, 90), min(rx, ry) * 0.6,
+                                 tension=1.2, vientre=0.2, raiz=0.8, q=1.8)
+                    gt = asegurar(gt, 5.0 * k, self.minimo)
+                    f = T.filete(f, gt, r=0.6 * k)
+                    tinta = T.filete(tinta, gt, r=0.6 * k)
+                self.poner(rng.uniform(*z), f, tinta)
+
+    # ---- huesos con nudillo, dibujados a línea
+    def huesos(self, cada=(45, 95), largo=(22, 48), ancho=(8, 15), z=(0.75, 0.95)):
+        rng, k = self.rng, self.k
+        S = self.S
+        s = rng.uniform(0.2, 1.0) * cada[0] * k
+        while s < S - 12 * k:
+            u = s / S
+            rel = self.rel(u)
+            if rel > 0.3:
+                x = rng.uniform(-0.6, 0.6) if not self.lado else self.lado * rng.uniform(0.2, 0.75)
+                cen = self.lugar(u, x)[0]
+                a = self.angulo(u) + rng.uniform(-40, 40)
+                L = rng.uniform(*largo) * k * (0.7 + 0.3 * rel)
+                w = rng.uniform(*ancho) * k * (0.7 + 0.3 * rel)
+                kk = rng.uniform(-2.0, 2.0) / k
+                c = T.espina_curvatura(np.zeros(2), a, L, [kk, -kk * 0.3, kk * 0.7])
+                c = c - c[len(c) // 2] + cen
+                nud = [(0.06, rng.uniform(0.3, 0.5), 0.06), (0.94, rng.uniform(0.25, 0.45), 0.06),
+                       (rng.uniform(0.4, 0.6), -rng.uniform(0.18, 0.3), 0.16)]
+                t = T.Trazo(c, w, P(0.5, 0.7, 0.65, 0.55, 0.55, nudos=nud), tapa='redonda')
+                f = t.forma()
+                g1, g2 = self.linea
+                pes = suave_al_azar(rng, (g1 + g2) / 2, g2, 3)
+                lig = suave_al_azar(rng, g1, (g1 + g2) / 2, 3)
+                gl, gr = (pes, lig) if rng.random() < 0.5 else (lig, pes)
+                hu = interior(t, lambda uu: gl(uu) * k ** 0.3, lambda uu: gr(uu) * k ** 0.3,
+                              minimo=1.6 * k)[0]
+                tinta = f - hu if not hu.vacia else f
+                # garrita del nudillo
+                if rng.random() < 0.6:
+                    ue = rng.choice([0.08, 0.92])
+                    ga = t.angulo(ue) + (180 if ue < 0.5 else 0) + rng.choice([-1, 1]) * rng.uniform(25, 60)
+                    gt = T.garra(t.punto(ue), ga, w * rng.uniform(1.2, 2.2),
+                                 rng.choice([-1, 1]) * rng.uniform(30, 70), w * 0.45,
+                                 tension=1.2, vientre=0.2, raiz=0.8, q=1.8)
+                    gt = asegurar(gt, 5.0 * k, self.minimo)
+                    f = T.filete(f, gt, r=0.5 * k)
+                    tinta = T.filete(tinta, gt, r=0.5 * k)
+                self.poner(rng.uniform(*z), f, tinta)
+            s += rng.uniform(*cada) * k
+
+    # ---- costillas: garras curvas que nacen adentro y se salen por la orilla
+    def costillas(self, cada=(18, 44), ancho=(3.0, 5.5), largo=(1.4, 2.4), z=(0.3, 0.98),
+                  barre=(25, 60), corto=None):
+        """corto = {lado: factor} acorta las costillas que salen hacia ese lado."""
+        rng, k = self.rng, self.k
+        corto = corto or {}
+        S = self.S
+        s = rng.uniform(*cada) * k
+        while s < S - 10 * k:
+            u = s / S
+            hw = float(self.medio(u))
+            if self.rel(u) > 0.28:
+                lado = (1 if rng.random() < 0.5 else -1) if not self.lado else self.lado
+                sentido = 1 if rng.random() < 0.6 else -1     # hacia abajo o hacia arriba del eje
+                o = self.lugar(u, -lado * rng.uniform(0.0, 0.5) if not self.lado else lado * 0.1)[0]
+                fin_u = np.clip(u + sentido * rng.uniform(0.4, 1.1) * hw / S, 0, 1)
+                fl = corto.get(lado, 1.0)
+                fin = self.lugar(fin_u, lado * (1 + (rng.uniform(*largo) - 1) * fl)
+                                 * (0.55 if self.lado else 1))[0]
+                d = fin - o
+                rumbo = T.angulo_de(d) - lado * sentido * rng.uniform(*barre) * (1 if True else 0)
+                w = rng.uniform(*ancho) * k * (0.6 + 0.4 * self.rel(u))
+                t = T.garra_a(o, rumbo, fin, w, tension=rng.uniform(0.6, 0.9),
+                              vientre=rng.uniform(0.2, 0.4), raiz=0.6, p=1.0, q=1.9, sesgo=0.3)
+                t = asegurar(t, 7.0 * k, self.minimo)
+                f = t.forma()
+                if rng.random() < 0.45 and t.ancho > 3.2 * k:     # barba en el lado convexo
+                    f = T.filete(f, barbas(t, (rng.uniform(0.55, 0.72),), rng.uniform(8, 16) * k,
+                                           max(1.2 * k, t.ancho * 0.36), minimo=self.minimo),
+                                 r=0.4 * k)
+                self.poner(rng.uniform(*z), f)
+            s += rng.uniform(*cada) * k
+
+    # ---- fleco de espinas por la orilla
+    def garras(self, cada=(16, 40), largo=(18, 55), ancho=(2.6, 6.5), z=(0.0, 0.25),
+               lados=(1, -1), corto=None, abre=(30, 65)):
+        """corto = {lado: (factor de largo, apertura máxima)} para el lado que da a una orilla del
+        diseño (p. ej. la costura): ahí las espinas son más cortas y se pegan al flujo."""
+        rng, k = self.rng, self.k
+        S = self.S
+        corto = corto or {}
+        for lado in lados:
+            if self.lado and lado != self.lado:
+                continue
+            fl, amax = corto.get(lado, (1.0, abre[1]))
+            s = rng.uniform(0, cada[1]) * k
+            while s < S - 8 * k:
+                u = s / S
+                rel = self.rel(u)
+                if rel > 0.22:
+                    o = self.lugar(u, lado * rng.uniform(0.55, 0.85))[0]
+                    sentido = 1 if rng.random() < 0.65 else -1
+                    base = self.angulo(u) if sentido > 0 else self.angulo(u) + 180
+                    a = base - lado * sentido * rng.uniform(min(abre[0], amax - 5), amax)
+                    L = rng.uniform(*largo) * k * (0.55 + 0.45 * rel) * fl
+                    g = lado * sentido * rng.uniform(20, 75)
+                    w = rng.uniform(*ancho) * k * (0.6 + 0.4 * rel)
+                    t = T.garra(o, a, L, g, w, tension=rng.uniform(0.8, 1.5), vientre=0.22,
+                                raiz=0.75, p=0.9, q=1.8)
+                    self.poner(rng.uniform(*z), asegurar(t, 6.0 * k, self.minimo))
+                s += rng.uniform(*cada) * k
+
+    def capas(self):
+        """(silueta, tinta) de atrás hacia adelante, por profundidad."""
+        return [(s, t) for z, s, t in sorted(self.items, key=lambda it: it[0])]
 
 
-# ================================================================ piezas sólidas
-
-def garra_s(raiz, rumbo, punta, ancho, tension=0.8, vientre=0.3, q=1.9, sesgo=0.4, contra=0.0,
-            raiz_w=0.35):
-    """Garra / cimitarra sólida que va de `raiz` (escondida en el núcleo) a `punta`: vientre ancho
-    cerca de la raíz, filo de navaja largo y cóncavo."""
-    return asegurar(T.garra_a(raiz, rumbo, punta, ancho, tension=tension, contra=contra,
-                              vientre=vientre, raiz=raiz_w, p=1.0, q=q, sesgo=sesgo))
-
-
-def luna(a, rumbo, b, ancho, tension=0.5, vientre=0.46, p=1.5, q=1.9, sesgo=0.4, contra=0.0):
-    """Media luna de dos puntas: sale de la punta `a` con rumbo `rumbo` y remata en la punta `b`.
-    Las dos puntas quedan aseguradas (lo más fino que 0.55 mm no pasa de 7 mm)."""
-    return asegurar(T.garra_a(a, rumbo, b, ancho, tension=tension, contra=contra, vientre=vientre,
-                              raiz=0.0, p=p, q=q, sesgo=sesgo), 7.0)
+def nucleo_completo(eje, medio, semilla, k=1.0, hueco=0.85, lado=None, linea=(1.3, 3.6),
+                    hebras=None, tendones=None, huesos=False, costillas=None, garras=None,
+                    nudillos=False, cascada=False, vainas=False, minimo=0.55):
+    """Núcleo con todas sus capas (cada grupo con sus parámetros: dict, o False para omitirlo)."""
+    N = Nucleo(eje, medio, semilla, k, hueco, lado, linea, minimo)
+    for nom, kw in (('garras', garras), ('tendones', tendones), ('hebras', hebras),
+                    ('cascada', cascada), ('costillas', costillas), ('huesos', huesos),
+                    ('nudillos', nudillos)):
+        if kw is not False:
+            getattr(N, nom)(**(kw or {}))
+    N.vainas_ = [N.vaina(**v) for v in (vainas or [])]
+    return N
 
 
-def con_barbas(t, us, largo, ancho, lado=None):
-    """Forma del trazo con barbas en el lado convexo, unidas con filete."""
-    return T.filete(t, barbas(t, us, largo, ancho, lado), r=0.5)
+# ================================================================ navajas (nivel principal)
+
+def resolver_rumbo(o, punta, giro, tension=0.8):
+    """(rumbo, largo) de la clotoide de giro FIJO que sale de `o` y cae en `punta` (Newton
+    amortiguado). Así se elige cuánto dobla una media luna y dónde remata."""
+    o, p = np.asarray(o, float), np.asarray(punta, float)
+    d = p - o
+    L = float(np.hypot(*d)) * 1.1
+    a = math.degrees(math.atan2(d[1], d[0])) - giro / 2
+
+    def fin(a, L):
+        return T.clotoide(o, a, L, giro, tension, paso=max(0.5, L / 400))[-1]
+    for _ in range(60):
+        f0 = fin(a, L) - p
+        if np.hypot(*f0) < 0.05:
+            break
+        J = np.stack([(fin(a + 0.3, L) - p - f0) / 0.3, (fin(a, L + 0.5) - p - f0) / 0.5], 1)
+        try:
+            dx = np.linalg.solve(J, -f0)
+        except np.linalg.LinAlgError:
+            break
+        k = min(1.0, 15.0 / max(np.abs(dx).max(), 1e-9))
+        a += dx[0] * k
+        L = max(5.0, L + dx[1] * k)
+    return a, L
 
 
-def cabe(t, caja, margen=3.0):
-    """¿La curva del trazo queda dentro de la caja (x0, y0, x1, y1) del diseño?"""
-    if caja is None:
-        return True
-    x0, y0, x1, y1 = caja
-    c = t.c
-    return (c[:, 0].min() >= x0 + margen and c[:, 0].max() <= x1 - margen and
-            c[:, 1].min() >= y0 + margen and c[:, 1].max() <= y1 - margen)
-
-
-def _dif(a, b):
-    return (a - b + 180) % 360 - 180
-
-
-def _dir(a):
-    r = math.radians(a)
-    return np.array([math.cos(r), math.sin(r)])
-
-
-def poisson(caja, dentro, radio, semilla=0, n=6000):
-    """Puntos repartidos al azar sin amontonarse (distancia mínima `radio`, número o función)."""
-    rng = np.random.default_rng(semilla)
-    x0, y0, x1, y1 = caja
-    c = rng.uniform((x0, y0), (x1, y1), (n, 2))
-    c = c[[dentro(p) for p in c]]
-    acc = []
-    for p in c:
-        r = radio(p) if callable(radio) else radio
-        if all(np.hypot(*(p - q)) >= r for q in acc):
-            acc.append(p)
-    return np.array(acc)
-
-
-# ================================================================ 01 espalda
-
-def _pchip(x, y):
-    """Interpolación cúbica monótona (Fritsch-Carlson): sin rebotes entre los puntos dados."""
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    h = np.diff(x)
-    d = np.diff(y) / h
-    m = np.zeros_like(y)
-    m[0], m[-1] = d[0], d[-1]
-    for i in range(1, len(y) - 1):
-        if d[i - 1] * d[i] > 0:
-            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
-            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
-
-    def f(u):
-        u = np.clip(np.asarray(u, float), x[0], x[-1])
-        i = np.clip(np.searchsorted(x, u) - 1, 0, len(x) - 2)
-        t = (u - x[i]) / h[i]
-        h00, h10 = 2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t
-        h01, h11 = -2 * t ** 3 + 3 * t ** 2, t ** 3 - t ** 2
-        return h00 * y[i] + h10 * h[i] * m[i] + h01 * y[i + 1] + h11 * h[i] * m[i + 1]
-    return f
-
-
-def perfil_puntos(puntos, p=1.5, q=1.8, u_p=0.08, u_q=0.1):
-    """Perfil de ancho dado por puntos (u, fracción), con puntas de navaja cóncavas en los dos
-    extremos (exponentes p en la raíz y q en la punta, en los tramos u_p y u_q)."""
-    us, ws = zip(*puntos)
-    base = _pchip(us, ws)
-
-    def f(u):
-        u = np.asarray(u, float)
-        w = base(u)
-        a = np.clip(u / u_p, 0, 1) ** p
-        b = np.clip((1 - u) / u_q, 0, 1) ** q
-        return np.maximum(w * a * b, 0)
-    return f
-
-
-def daga(y0, y1, puntos, ancho, canal=None, w_canal=1.3, puntas=(1.0, 1.7, 0.02, 0.16)):
-    """Hoja sobre el eje (de y0 a y1) con PANZA (perfil por puntos), punta de navaja y canal
-    (raja) corto con puntas. puntas = (p, q, u_p, u_q) del afilado arriba y abajo.
+def navaja(raiz, punta, giro, ancho, tension=0.8, barbas_=(), largo_b=(22, 16), ancho_b=(2.6, 2.0),
+           raja_=(0.08, 0.36), vientre=0.3, sesgo=0.45, q=1.9, p=0.9, raiz_w=0.3, minimo=0.55,
+           lado_b=None, eco_=None):
+    """Media luna principal de `raiz` (escondida en el núcleo) a `punta`, doblando `giro` grados
+    (la curvatura crece hacia la punta: tensión 0.6-0.9). Lleva 2-3 barbas en el lado convexo a
+    distancias desiguales, una raja grabada junto a la orilla de afuera y, si se pide, una línea
+    eco fina del lado cóncavo (eco_ = (hueco ini, hueco fin, ancho, u0, u1)).
     Devuelve (trazo, forma)."""
-    t = T.Trazo(np.array([[0, y0], [0, y1]]), ancho, perfil_puntos(puntos, *puntas))
-    t = asegurar(t, 7.0)
+    a, L = resolver_rumbo(raiz, punta, giro, tension)
+    t = T.garra(raiz, a, L, giro, ancho, tension=tension, vientre=vientre, raiz=raiz_w, p=p, q=q,
+                sesgo=sesgo)
+    t = asegurar(t, 9.0, minimo)
     f = t.forma()
-    if canal:
-        u0, u1 = canal
-        ca = T.Trazo(t.tramo(u0, u1), w_canal, P(0.45, 0, 0, 1.3, 1.5), minimo=0.6)
-        f = f - ca.forma()
+    if barbas_:
+        f = T.filete(f, barbas(t, barbas_, largo_b, ancho_b, lado=lado_b, minimo=minimo), r=0.5)
+    if raja_:
+        f = f - raja(t, raja_[0], raja_[1], max(0.8, ancho * 0.045), desplaz=0.3)
+    if eco_:
+        h0, h1, w, u0, u1 = eco_
+        e = T.paralela(t, -convexo(t, u0, u1), (h0, h1), w, u0, u1)
+        f = f | asegurar(e, 6.0, minimo).forma()
     return t, f
-
-
-def vertebras(espina, u0, u1, n, ancho=(10, 16, 10), hueco=(2.0, 3.6), corte=0.8, ganchos=True,
-              semilla=0, sin_hueco=(), hacia=1, muesca=0.32, cintura=0.7, p_hueco=0.75, forma='v'):
-    """Columna de VÉRTEBRAS sólidas a lo largo de una curva. Cada vértebra es un cuerpo en
-    chevrón: arriba una muesca en V donde encaja la punta de la anterior, cintura a los lados y
-    abajo una punta (apófisis) que entra en la siguiente, separadas por un corte negro de `corte`
-    mm. Dos ganchos a los lados se doblan hacia la cola (hacia = +1: hacia el final de la curva).
-    Una cuenca de `hueco` mm en ~p_hueco de ellas. El ancho crece y vuelve a bajar (ancho =
-    (inicio, medio, fin), mm, o función de u). `n` vértebras iguales a lo largo, o una lista de
-    cortes en u. forma='caja' da cuerpos rectos (puño de daga). Devuelve (silueta, tinta)."""
-    rng = np.random.default_rng(semilla)
-    t = T.Trazo(espina, 1.0, T.perfil_constante())
-    us = np.linspace(u0, u1, n + 1) if np.isscalar(n) else np.asarray(n, float)
-    n = len(us) - 1
-    if hacia < 0:
-        us = us[::-1]
-
-    def wd(k):
-        um = (us[k] + us[k + 1]) / 2
-        v = k / max(n - 1, 1)
-        return float(ancho(um)) if callable(ancho) else float(_pchip([0, 0.5, 1], ancho)(v))
-
-    def a_global(s, nn):
-        """(s a lo largo en mm, n lateral en mm) → punto."""
-        s = np.asarray(s, float)
-        u = np.clip(s / t.L, 0, 1)
-        pts = np.array([t.punto(x) for x in u])
-        nor = np.array([t.normal(x) for x in u])
-        return pts + nor * np.asarray(nn, float)[:, None]
-
-    sil, tinta = [], []
-    sg = 1 if hacia > 0 else -1
-    for k in range(n):
-        w = wd(k)
-        s0, s1 = us[k] * t.L, us[k + 1] * t.L
-        s0, s1 = s0 + sg * corte / 2, s1 - sg * corte / 2
-        Ls = abs(s1 - s0)
-        wn = wd(k + 1) if k + 1 < n else w * 0.9
-        dN = muesca * w * (0 if forma == 'caja' else 1)          # profundidad de la muesca de arriba
-        dP = muesca * wn * (0 if forma == 'caja' else 1)         # largo de la punta de abajo
-        if k == n - 1 and forma != 'caja':
-            dP = muesca * w * 1.6
-        # contorno del lado derecho (n > 0) de arriba hacia abajo, luego espejo
-        ss = [s0 + sg * dN, s0, s0 + sg * 0.42 * Ls, s0 + sg * 0.78 * Ls, s1, s1 + sg * dP]
-        nn = [0.0, 0.5 * w, 0.5 * w * cintura, 0.5 * w * (cintura + 0.08), 0.5 * w * 0.86, 0.0]
-        if forma == 'caja':
-            nn = [0.0, 0.5 * w, 0.5 * w * cintura, 0.5 * w * cintura, 0.5 * w, 0.0]
-        der = T.catmull_rom(np.stack([ss, nn], 1)[1:-1], paso=0.1)
-        lado_d = np.vstack([[ss[0], nn[0]], der, [ss[-1], nn[-1]]])
-        lado_i = lado_d[::-1].copy()
-        lado_i[:, 1] *= -1
-        loc = np.vstack([lado_d, lado_i[1:-1]])
-        poly = a_global(loc[:, 0], loc[:, 1])
-        cuerpo = T.Forma.de_poligonos([poly])
-        partes = []
-        if ganchos:
-            uc = np.clip((s0 + sg * 0.3 * Ls) / t.L, 0, 1)
-            a = t.angulo(uc) if hacia > 0 else t.angulo(uc) + 180
-            for lado in (1, -1):
-                raiz = t.punto(uc) + t.normal(uc) * lado * w * 0.3
-                ang = a - hacia * lado * rng.uniform(64, 80)
-                g = T.garra(raiz, ang, w * rng.uniform(0.55, 0.7), hacia * lado * rng.uniform(55, 80),
-                            w * 0.28, tension=1.3, vientre=0.25, raiz=0.75, p=0.9, q=1.7)
-                partes.append(asegurar(g, 4.0))
-        f = T.filete(cuerpo, partes, r=0.45) if partes else cuerpo
-        ti = f
-        if k not in sin_hueco and rng.random() < p_hueco:
-            hw = min(rng.uniform(*hueco), w * cintura - 1.8)
-            if hw >= 1.4:
-                uc = np.clip((s0 + sg * (0.38 * Ls + dN * 0.5)) / t.L, 0, 1)
-                a0 = t.angulo(uc) if hacia > 0 else t.angulo(uc) + 180
-                ti = f - T.burbuja(t.punto(uc), min(Ls * 0.24, hw * 0.7), hw / 2, a0, irregular=0.06,
-                                   semilla=int(rng.integers(1 << 30)), puntos=8)
-        sil.append(f)
-        tinta.append(ti)
-    return T.unir(sil), T.unir(tinta)
-
-
-def daga_completa(y_pomo=-160, y_guarda=-64, y_punta=170, ancho_hoja=20, semilla=0):
-    """Daga sobre el eje apuntando abajo: pomo en púa, puño de vértebras, guarda en cruz con las
-    puntas dobladas hacia la hoja, y hoja con panza (ancha bajo la guarda y afilándose en curva).
-    Devuelve (silueta, tinta)."""
-    th, hoja = daga(y_guarda + 3, y_punta,
-                    [(0, 0.78), (0.1, 1.0), (0.24, 0.86), (0.44, 0.45), (0.7, 0.3), (1.0, 0.16)],
-                    ancho_hoja, canal=(0.05, 0.36))
-    # puño de vértebras (sin ganchos: se lee como puño forrado de hueso)
-    y_p = y_pomo + 26
-    s_p, t_p = vertebras(np.array([[0, y_guarda - 3], [0, y_p]]), 0, 1, 4, ancho=(11, 12, 10.5),
-                         hueco=(1.6, 1.9), semilla=semilla, ganchos=False, corte=0.8,
-                         forma='caja', p_hueco=1.0)
-    # pomo: púa que sube, con dos ganchitos que bajan
-    pomo = T.Trazo(np.array([[0, y_p - 1], [0, y_pomo]]), 9, P(0.25, 0.6, 0.0, 0.7, 1.7))
-    pomo_g = [asegurar(T.garra((lado * 2.5, y_p - 4), -90 + lado * 60, 15, -lado * 80, 3.6,
-                               tension=1.2, vientre=0.2, raiz=0.7, q=1.6), 5.0) for lado in (1, -1)]
-    pomo_f = T.filete(pomo, pomo_g, r=0.5)
-    # guarda en cruz: barra que se afila hacia los lados y dobla la punta hacia la hoja
-    gu = [asegurar(T.garra((0, y_guarda), 90 - lado * 90, 34, lado * 46, 7.5, tension=2.2,
-                           vientre=0.18, raiz=0.85, p=0.8, q=1.6), 6.0) for lado in (1, -1)]
-    boss = T.Trazo(np.array([[0, y_guarda - 7], [0, y_guarda + 8]]), 11, P(0.45, 0, 0, 1.0, 1.0))
-    guarda = T.filete(boss, gu, r=0.6)
-    sil = T.unir(th.forma(), s_p, pomo_f, guarda)
-    tinta = T.unir((hoja - guarda.engrosar(0.8)) - s_p.engrosar(0.8),
-                   pomo_f - s_p.engrosar(0.8), t_p - guarda.engrosar(0.8), guarda)
-    return sil, tinta
-
-
-def espalda(hombro=False, escala=1.0):
-    """Pieza de la espalda. Con `hombro`, las medias lunas solo salen hacia un lado (el del brazo),
-    la daga es más corta y se quita la media luna de abajo: así nace la pieza del hombro.
-    `escala` < 1: la pieza se reducirá después; los cortes y líneas finas se engruesan antes para
-    seguir cumpliendo las reglas de impresión al tamaño final."""
-    c = np.array([0.0, -44.0])
-
-    def ancho_mitad(y):
-        v = abs((y - c[1]) / 100)
-        return 50 * max(0.0, 1 - v ** 1.7) ** 0.7
-
-    def flujo(p):
-        v = p - c
-        rad = math.degrees(math.atan2(v[1] * 1.15, v[0] + 10))
-        vert = -90.0 if v[1] < 0 else 90.0
-        w = math.exp(-max(p[0], 0) / 14)
-        return rad * (1 - w) + vert * w
-
-    caja = (-180, -200, 180, 200)
-    pts = poisson((0, c[1] - 100, 56, c[1] + 100), lambda p: p[0] < ancho_mitad(p[1]) - 3, 9.0,
-                  semilla=7)
-
-    def flujo_haz(p):
-        # columna: las piezas corren a lo largo de la daga y se abren poco hacia afuera
-        v = p - c
-        base = -90.0 if v[1] < 0 else 90.0
-        abre = 55 * min(1.0, max(p[0], 0) / 45) * (1 if v[1] < 0 else -1)
-        return base + abre
-    capas_ = []
-    # --- detrás: pocas púas finas (halo), de largos muy distintos y solo en los huecos
-    hal = [(-58, 118), (-24, 46), (8, 96), (30, 34), (50, 70), (70, 24), (94, 58)]
-    rng = np.random.default_rng(3)
-    for a, L in hal:
-        o = c + _dir(a) * 42
-        t = T.garra(o, a, L, (1 if _dif(flujo(o), a) > 0 else -1) * rng.uniform(14, 40),
-                    rng.uniform(1.5, 2.4), tension=0.9, vientre=0.1, raiz=0.7, p=1.0, q=1.6)
-        if cabe(t, caja):
-            capas_.append(solido(asegurar(t), 0))
-    n_halo = len(capas_)
-    # --- nivel medio: garras curvas de 5-9 mm que acompañan a las medias lunas (por dentro)
-    # (más cortas y más curvas que su media luna vecina: no corren paralelas a ella)
-    medias = [garra_s((26, -112), -40, (58, -150), 6.5, tension=0.9),
-              garra_s((34, -86), -50, (96, -108), 8.0, tension=1.0),
-              garra_s((40, -44), -30, (94, -26), 7.0, tension=1.0),
-              garra_s((36, -6), 2, (82, 52), 8.5, tension=0.9),
-              garra_s((26, 22), 28, (58, 98), 6.5, tension=0.9),
-              garra_s((14, 44), 64, (14, 118), 5.0, tension=0.8)]
-    for t in medias:
-        capas_.append(solido(con_barbas(t, (0.6,), 9, 1.6), 0.6))
-    # --- medias lunas sólidas; las raíces salen escalonadas a lo largo de la daga (no de un punto).
-    # Silueta de escudo: ancha en los hombros y cerrándose hacia la punta de la daga.
-    C1 = garra_s((10, -124), -84, (48, -194), 15, tension=0.55, sesgo=0.3, contra=-26)
-    C2 = garra_s((18, -98), -14, (162, -174), 15, tension=0.75)
-    W = garra_s((26, -64), -20, (165, -75), 10.5, tension=0.65)
-    C3 = garra_s((24, -24), 16, (130, 142), 13, tension=0.5)
-    C4 = garra_s((12, 14), 46, (40, 172), 16, tension=0.32, sesgo=0.45)
-    capas_.append(solido(eco(C2, (2.6, 6.0), 2.6, 0.3, 0.8)))
-    capas_.append(solido(eco(C3, (2.4, 5.0), 2.2, 0.34, 0.78)))
-    # barbas: 2 por media luna grande; quedan sueltas 10-16 mm (el resto nace dentro de la madre)
-    capas_lunas = capas_[-2:]
-    capa_c4 = None
-    for t, us, L, w, sl in ((C1, (0.46, 0.64), (24, 20), (2.2, 1.9), (0.14, 0.4, 1.1)),
-                            (C4, (0.46, 0.66), (26, 21), (2.3, 1.9), (0.12, 0.38, 1.1)),
-                            (C2, (0.5, 0.68), (26, 21), (2.4, 2.0), (0.14, 0.42, 1.1)),
-                            (C3, (0.46, 0.64), (25, 20), (2.2, 1.9), (0.14, 0.38, 1.0)),
-                            (W, (0.56,), 20, 1.9, None)):
-        f = con_barbas(t, us, L, w)
-        if sl:
-            f = f - raja(t, *sl, desplaz=0.22)
-        capas_.append(solido(f, 0.8))
-        capas_lunas.append(capas_[-1])
-        if t is C4:
-            capa_c4 = capas_[-1]
-    # --- núcleo: haz denso (piezas de 4-10 mm, la mitad sólidas con cuencas)
-    hz = haz(pts, flujo_haz, semilla=5, largo=(24, 50), ancho=(4, 10), solidas=0.45, caja=caja,
-             voltear=lambda p: 0.4 if p[0] < 24 else 0.0, dev=20, hueco=0.6 / escala,
-             g=(0.7 / escala, 3.5),
-             escala=lambda p: 0.7 + 0.3 * min(1.0, max(p[0] - 4, 0) / 20))
-    nucleo = [masa(hz, cierre=0.9, hueco=0.0)] + hz
-    if not hombro:
-        todo = T.simetrico(capas(capas_ + nucleo))
-        sil, tinta = daga_completa()
-    else:
-        # lado del brazo: todo menos la media luna de abajo; lado del cuello: solo garras medianas
-        # y núcleo (sin púas finas ni medias lunas: orilla limpia junto al cuello)
-        sin_c4 = [l for l in capas_ if l is not capa_c4]
-        fuera = set(id(l) for l in capas_lunas + capas_[:n_halo])
-        der = capas(sin_c4 + nucleo)
-        izq = capas([l for l in sin_c4 if id(l) not in fuera] + nucleo)
-        mitad = lambda lado: T.Forma.de_poligonos([np.array([[0, -300], [lado * 300, -300],
-                                                             [lado * 300, 300], [0, 300]], float)])
-        todo = (T.simetrico(der) & mitad(1)) | (T.simetrico(izq) & mitad(-1))
-        sil, tinta = daga_completa(y_punta=112)
-    # --- daga encima (corte de 0.8 mm)
-    return (todo - sil.engrosar(0.8)) | tinta
-
-
-def p01_espalda():
-    return espalda()
 
 
 # ================================================================ 02 pierna de jean
 
-def halo_nudo(n, k, angs, caja, rng, largo=(26, 58), r0=13.0, ancho=(1.4, 2.0)):
-    """Púas finas que salen de un nudo, en los ángulos dados, acortadas hasta caber."""
-    out = []
-    for a in angs:
-        o = np.asarray(n, float) + _dir(a) * r0 * k
-        L = rng.uniform(*largo) * (0.6 + 0.4 * k)
-        g = (1 if a % 360 < 180 else -1) * rng.uniform(14, 34)
-        w = rng.uniform(*ancho)
-        t = T.garra(o, a, L, g, w, tension=0.9, vientre=0.1, raiz=0.7, p=1.0, q=1.6)
-        while not cabe(t, caja, 1) and L > 14:
-            L *= 0.85
-            t = T.garra(o, a, L, g, w, tension=0.9, vientre=0.1, raiz=0.7, p=1.0, q=1.6)
-        if cabe(t, caja, 1):
-            out.append(solido(asegurar(t, 7.0), 0))
-    return out
+def p02_pierna(semilla=11):
+    """Frente de la pierna derecha (la costura de afuera queda a la IZQUIERDA del dibujo).
 
-
-def p02_pierna():
-    """Frente de la pierna derecha: la columna baja en ESE (pegada a la costura de afuera arriba,
-    cruza hacia la rodilla y regresa), con tres nudos de tamaños y distancias distintas. Dos barridos
-    largos cruzan la rodilla por encima de lo demás."""
-    caja = (-142, -470, 132, 470)
-    espina = T.catmull_rom([(-112, -458), (-110, -330), (-88, -150), (-52, 40), (-76, 200),
-                            (-100, 300), (-104, 452)])
-    tes = T.Trazo(espina, 1.0, T.perfil_constante())
-    NUDOS = [((-110, -330), 1.0), ((-52, 40), 0.7), ((-100, 300), 0.5)]
-
-    def flujo(p):
-        n, k = min(NUDOS, key=lambda nk: np.hypot(*(p - np.asarray(nk[0]))) / nk[1])
-        v = p - np.asarray(n)
-        return T.angulo_de(v) if np.hypot(*v) > 1e-6 else 90.0
-
+    La masa corre pegada a la costura de afuera y tiene tres focos (muslo, rodilla, espinilla):
+    en cada uno, una vaina de hueso y una ráfaga de medias lunas (principal) que barren el frente
+    hacia la entrepierna y regresan, más espinas medianas (secundario) entre ellas y barbas finas.
+    Muslo y rodilla pesan más; la espinilla es la ráfaga chica. Las medias lunas se enciman con
+    hueco (la de la rodilla que sube pasa por encima de la del muslo que baja)."""
+    caja = (-140, -455, 140, 455)
+    eje = T.catmull_rom([(-96, -446), (-94, -380), (-88, -280), (-84, -150), (-80, -20),
+                         (-84, 120), (-94, 260), (-98, 380), (-98, 446)])
+    # medio ancho (mm) a lo largo: muslo 44, entre 30, rodilla 40, espinilla 28, bastilla 18
+    medio = _pchip([0, 0.04, 0.18, 0.34, 0.51, 0.65, 0.8, 0.95, 1.0],
+                   [6, 28, 46, 28, 43, 29, 27, 16, 6])
+    focos = [(0.2, 1.0), (0.52, 0.9), (0.8, 0.55)]
+    N = nucleo_completo(eje, medio, semilla, k=1.0, hueco=1.15, linea=(1.6, 4.2),
+                        hebras=dict(n=2, ancho=(0.85, 1.05), amp=(0.18, 0.3), lam=(240, 380),
+                                    modo='linea', z=(0.05, 0.1)),
+                        tendones=dict(n=4, largo=(90, 200), ancho=(3.0, 6.0), z=(0.0, 0.9)),
+                        cascada=dict(focos=focos, paso=(6, 12), ancho=(8, 18), largo=(0.6, 1.6),
+                                     abre=(8, 34), corto={-1: 0.5}, cruza=(0.0, 0.35),
+                                     tension=(0.4, 0.8), vientre=(0.3, 0.42)),
+                        costillas=False,
+                        garras=False,
+                        nudillos=dict(us=[0.17, 0.25, 0.49, 0.56, 0.78], tam=(1.0, 0.8, 0.9, 0.8, 0.6),
+                                      n=(1, 3), r=(0.14, 0.24), z=(0.45, 0.8)),
+                        vainas=[dict(u0=0.2, tam=1.0), dict(u0=0.52, tam=0.95),
+                                dict(u0=0.8, tam=0.75)])
     capas_ = []
-    rng = np.random.default_rng(20)
-    # --- halo de púas finas en cada nudo
-    for (n, k), angs in zip(NUDOS, ((-160, -118, -76, -40, 6, 40, 128, 168),
-                                    (-150, -100, -20, 14, 76, 120, 160),
-                                    (-130, -60, 10, 70, 150))):
-        capas_ += halo_nudo(n, k, angs, caja, rng, largo=(40, 110), r0=24)
-    # --- garras medianas (6-10 mm) hacia la costura de afuera: la pieza da la vuelta a la pierna
-    for r, rb, pt, w in (((-116, -344), -110, (-134, -424), 10), ((-116, -318), 118, (-134, -258), 8),
-                         ((-60, 34), -150, (-134, -36), 9), ((-60, 50), 150, (-134, 112), 8),
-                         ((-106, 304), 136, (-134, 352), 7)):
-        t = garra_s(r, rb, pt, w, tension=0.7)
-        capas_.append(solido(con_barbas(t, (0.55,), 13, 1.6), 0.8))
-    # --- medias lunas de cada nudo: brazos curvos que se abren como estrella (ninguno termina en
-    # el nudo siguiente ni cierra una panza con otro)
-    G = [  # nudo 1 (muslo, el grande)
-        (garra_s((-102, -342), 4, (48, -452), 26, tension=0.45), (0.46, 0.64), (28, 22), (2.6, 2.1)),
-        (garra_s((-98, -322), 56, (124, -262), 22, tension=0.45), (0.46, 0.64), (28, 22), (2.5, 2.0)),
-        (garra_s((-102, -312), 84, (52, -150), 14, tension=0.5), (0.5, 0.68), (22, 18), (2.0, 1.7)),
-        # nudo 2 (rodilla)
-        (garra_s((-44, 32), -2, (112, -58), 18, tension=0.45), (0.46, 0.64), (26, 20), (2.2, 1.8)),
-        # nudo 3 (espinilla, el chico)
-        (garra_s((-92, 294), -2, (62, 228), 14, tension=0.45), (0.48, 0.66), (24, 19), (2.0, 1.7)),
-        (garra_s((-94, 310), 28, (42, 442), 13, tension=0.45), (0.5,), 20, 1.7),
-    ]
-    for t, us, L, w in G:
+    # --- secundario (5-12 mm): espinas de cada foco que abren el hueco entre sus dos medias lunas
+    # y una que sube pegada a la cadera; fino (1.4-2.4 mm): púas largas sueltas en los huecos
+    for r, pt, g, w, bs, lb, wb in (
+            ((-88, -304), (-58, -452), -28, 10, (0.6,), 16, 1.8),         # sube a la cadera
+            ((-84, -274), (96, -318), -34, 12, (0.55, 0.73), (18, 14), (2.0, 1.7)),
+            ((-78, 18), (104, 22), 26, 11, (0.56, 0.75), (18, 13), (1.9, 1.6)),
+            ((-92, 282), (62, 302), 28, 8, (0.6,), 14, 1.6),
+            ((-94, 318), (-56, 450), 22, 7, (), 0, 0),                    # baja a la bastilla
+    ):
+        t, f = navaja(r, pt, g, w, tension=0.8, barbas_=bs, largo_b=lb, ancho_b=wb, raja_=None,
+                      vientre=0.28, raiz_w=0.4)
         if not cabe(t, caja, 0):
-            print('  fuera de la caja:', np.round(t.c.min(0)), np.round(t.c.max(0)))
-        if t.ancho >= 24:
-            capas_.append(solido(eco(t, (3.0, 8.0), 3.2, 0.3, 0.82)))
-        f = con_barbas(t, us, L, w)
-        if t.ancho >= 16:
-            f = f - raja(t, 0.12, 0.4, 1.2, desplaz=0.24)
-        capas_.append(solido(f, 0.8))
-    # --- núcleos en los nudos (detrás de la columna)
-    for i, (n, k) in enumerate(NUDOS):
-        u_n = np.argmin(np.hypot(*(espina - np.asarray(n)).T)) / (len(espina) - 1)
-        hz = nudo_columna(n, k, tes.angulo(u_n), 11 + 7 * i, caja)
-        capas_ += [masa(hz, cierre=0.9, hueco=0.0)] + hz
-    # --- columna de vértebras: 10 mm entre nudos, hasta 16 en el nudo grande
-    def ancho_v(u):
-        y = tes.punto(u)[1]
-        return 10 + sum(6 * k * math.exp(-((y - n[1]) / (60 * k)) ** 2) for n, k in NUDOS)
-
-    us = cortes_vertebras(tes, 0.03, 0.95, lambda u: 0.95 * ancho_v(u))
-    sv, tv = vertebras(espina, 0, 1, us, ancho=ancho_v, hueco=(2.0, 3.4), semilla=5, hacia=1,
-                       p_hueco=0.6)
-    capas_.append((sv.engrosar(0.8), tv))
-    # --- remate arriba: la columna nace en una púa hacia la cintura
-    capas_.append(solido(garra_s((-110, -436), -92, (-114, -468), 8, tension=0.5, vientre=0.2,
-                                 raiz_w=0.6), 0.8))
-    # --- dos barridos largos que cruzan la rodilla por encima de todo (corte de 0.8 mm)
-    # (van casi paralelos, como un tajo en diagonal: no forman una X)
-    S1 = luna((-130, -96), 30, (116, 176), 15, tension=0.55, sesgo=0.42, contra=-10)
-    S2 = luna((-122, -6), 40, (40, 222), 10, tension=0.6, sesgo=0.4, contra=-8)
-    for S, w in ((S1, 2.1), (S2, 1.7)):
-        if not cabe(S, caja, 0):
-            print('  barrido fuera de la caja:', np.round(S.c.min(0)), np.round(S.c.max(0)))
-        capas_.append(solido(con_barbas(S, (0.5, 0.68), (24, 19), (w, w * 0.82)), 0.8))
-    return capas(capas_)
+            print('  espina fuera de la caja:', np.round(t.c.min(0)), np.round(t.c.max(0)))
+        capas_.append(solido(f, 0.9))
+    for r, pt, g in (((-80, -286), (60, -390), -40), ((-80, -240), (40, -150), 36),
+                     ((-74, 30), (40, -60), -38), ((-74, 52), (40, 150), 34),
+                     ((-88, 290), (20, 220), -30)):
+        t, f = navaja(r, pt, g, 2.2, tension=0.9, raja_=None, vientre=0.15, raiz_w=0.6, q=1.6)
+        capas_.insert(0, solido(f, 0.0))
+    # --- principal: medias lunas (raíz escondida en la masa). Cada foco echa una que sube y otra
+    # que baja; la que sube de un foco cruza por encima a la que baja del foco de arriba.
+    L = [
+        navaja((-84, -296), (100, -446), -95, 26, barbas_=(0.55, 0.68, 0.82), largo_b=(30, 22),
+               ancho_b=(3.2, 2.4)),
+        navaja((-84, -252), (122, 30), 85, 30, barbas_=(0.5, 0.64, 0.8), largo_b=(34, 24),
+               ancho_b=(3.4, 2.6), eco_=(2.4, 6.5, 2.6, 0.3, 0.78)),
+        navaja((-78, -6), (112, -280), -90, 26, barbas_=(0.57, 0.74), largo_b=(30, 22),
+               ancho_b=(3.1, 2.4)),
+        navaja((-78, 40), (118, 330), 95, 29, barbas_=(0.52, 0.66, 0.83), largo_b=(32, 23),
+               ancho_b=(3.3, 2.5), eco_=(2.4, 6.0, 2.4, 0.3, 0.76)),
+        navaja((-92, 262), (100, 120), -85, 20, barbas_=(0.58, 0.77), largo_b=(24, 18),
+               ancho_b=(2.6, 2.0)),
+        navaja((-92, 298), (40, 446), 80, 18, barbas_=(0.62,), largo_b=22, ancho_b=2.3),
+    ]
+    for t, f in L:
+        if not cabe(t, caja, 0):
+            print('  navaja fuera de la caja:', np.round(t.c.min(0)), np.round(t.c.max(0)))
+        capas_.append(solido(f, 1.0))
+    if os.environ.get('NT_SIN_NUCLEO'):
+        sil = T.Trazo(eje, 1, lambda u: 2 * medio(u) / 44).forma()
+        return capas(capas_ + [(sil, sil)])
+    return capas(capas_ + N.capas())
 
 
 def p02_piernas():
@@ -850,222 +1083,314 @@ def p02_piernas():
              ('espejo', '02-pierna-derecha'))]
 
 
+# ================================================================ 01 espalda: alas de espinas
+
+def eje_recto(y0, y1, x=0.0):
+    return np.array([[x, y0], [x, y1]], float)
+
+
+def espina_central(y0, y1, ancho, semilla, nudos=((0.3, 0.22), (0.62, 0.16)), garritas=(), k=1.0,
+                   rajas=((0.12, 0.46), (0.55, 0.8)), w_raja=1.1):
+    """Hueso-daga sobre el eje (simétrico): huso con nudillos, puntas de navaja arriba y abajo,
+    garritas en pares y un surco al centro partido en dos tramos (sin hoyos: no hace cara).
+    garritas = [(u, largo, ancho, angulo, giro)] del lado derecho; se reflejan."""
+    nud = [(u, a, 0.045) for u, a in nudos]
+    t = T.Trazo(eje_recto(y0, y1), ancho, P(0.34, 0, 0, 1.2, 1.6, nudos=nud))
+    t = asegurar(t, 8.0 * k)
+    gs = []
+    for u, L, w, ang, g in garritas:
+        b = T.brotar(t, u, -1, L, giro=g, angulo=ang, ancho=w, tension=1.0, suelta=0.3)
+        gs.append(asegurar(b, 5.0 * k))
+    f = T.filete(t, gs, r=0.6 * k) if gs else t.forma()
+    f = T.simetrico(f)
+    tinta = f
+    for u0, u1 in rajas:
+        ca = T.Trazo(t.tramo(u0, u1), w_raja * k, P(0.45, 0, 0, 1.3, 1.5), minimo=0.6 * k)
+        tinta = tinta - ca.forma()
+    return f, tinta
+
+
+def ala(plumas, garras_, k=1.0, hueco=0.9, minimo=0.55):
+    """Un ala (lado derecho): `plumas` = [(raíz, punta, giro, ancho, barbas, eco)] de arriba hacia
+    abajo; la de arriba queda atrás y cada una tapa con hueco la orilla de la de arriba, como
+    plumas encimadas. Las raíces se esconden en el núcleo. `garras_` = garras cortas de abajo."""
+    capas_ = []
+    for r, pt, g, w, bs, ec in plumas:
+        lb = (0.3 * w + 22 * k, 0.24 * w + 15 * k)
+        t, f = navaja(r, pt, g, w, barbas_=bs, largo_b=lb, ancho_b=(0.13 * w, 0.1 * w),
+                      eco_=ec, raja_=(0.1, 0.36), minimo=minimo)
+        capas_.append(solido(f, hueco))
+    for r, pt, g, w, bs in garras_:
+        t, f = navaja(r, pt, g, w, barbas_=bs, largo_b=0.9 * w + 4, ancho_b=0.17 * w, raja_=None,
+                      vientre=0.28, raiz_w=0.4, minimo=minimo)
+        capas_.append(solido(f, hueco))
+    return capas_
+
+
+def corona(y, alto, ancho, k=1.0):
+    """Remate de arriba del eje: púa central alta y dos cuernos que se abren y regresan (no una
+    cabeza: nada redondo ni hoyos arriba). Mitad derecha + reflejo."""
+    c = T.Trazo(eje_recto(y + alto * 0.35, y - alto), ancho, P(0.3, 0.6, 0, 0.9, 1.8))
+    cu = garra_s((ancho * 0.2, y + alto * 0.2), -70, (ancho * 1.5, y - alto * 0.72), ancho * 0.55,
+                 tension=0.7, contra=-18, raiz_w=0.6)
+    cu2 = garra_s((ancho * 0.3, y + alto * 0.3), -30, (ancho * 1.9, y - alto * 0.22), ancho * 0.32,
+                  tension=0.8, raiz_w=0.6)
+    f = T.filete(c, [cu, cu2], r=0.6 * k)
+    return T.simetrico(f)
+
+
+def p01_espalda():
+    """Alas de espinas (~34 × 30 cm): un núcleo-sigilo denso sobre el eje y dos alas de seis
+    navajas en abanico que suben y se abren, la más larga arriba, encimadas como plumas, con barbas;
+    abajo solo dos garras cortas por lado. Se dibuja la mitad derecha y se refleja."""
+    # --- ala derecha: raíces juntas dentro del núcleo, direcciones en abanico
+    plumas = [
+        ((10, -70), (100, -148), -92, 22, (0.55, 0.69, 0.84), (2.0, 5.0, 2.0, 0.34, 0.8)),
+        ((12, -62), (146, -134), -84, 22, (0.53, 0.68, 0.83), (2.0, 4.6, 1.8, 0.36, 0.78)),
+        ((14, -54), (166, -96), -76, 21, (0.56, 0.72), None),
+        ((15, -46), (166, -50), -68, 19, (0.54, 0.73), None),
+        ((15, -38), (150, -8), -60, 17, (0.58, 0.76), None),
+        ((14, -30), (120, 24), -52, 15, (0.62,), None),
+    ]
+    garras_ = [((14, 48), (54, 116), 48, 11, (0.62,)),
+               ((10, 76), (30, 134), 34, 8, ())]
+    capas_ala = ala(plumas, garras_)
+    # --- núcleo-sigilo (solo la mitad derecha; se refleja)
+    medio = _pchip([0, 0.07, 0.28, 0.46, 0.6, 0.74, 0.9, 1.0], [2, 12, 32, 25, 17, 21, 10, 2])
+    N = nucleo_completo(eje_recto(-150, 142), medio, 13, k=0.8, hueco=0.85, lado=1,
+                        linea=(1.3, 3.4),
+                        hebras=dict(n=1, ancho=(0.9, 1.05), amp=(0.15, 0.25), lam=(110, 170),
+                                    modo='linea', puntas=(0.12, 1.0), celdas=('puntal',)),
+                        tendones=dict(n=4, largo=(50, 110), ancho=(2.6, 5.0)),
+                        cascada=dict(focos=[(0.3, 1.0), (0.74, 0.6)], paso=(5, 10), ancho=(7, 14),
+                                     largo=(0.7, 1.5), abre=(10, 36), radio=70),
+                        costillas=False, garras=False)
+    der = capas(capas_ala + N.capas())
+    todo = T.simetrico(der)
+    # --- espina central y corona encima (corte de 0.9 mm)
+    sil, tinta = espina_central(-128, 146, 15, 5, garritas=[(0.3, 30, 4.0, 40, 30),
+                                                           (0.5, 24, 3.4, 46, 20),
+                                                           (0.74, 20, 3.0, 50, -10)], k=0.9)
+    cor = corona(-120, 42, 9)
+    sil = sil | cor
+    tinta = tinta | cor
+    return (todo - sil.engrosar(0.9)) | tinta
+
+
 # ================================================================ 03 manga
 
-def cortes_vertebras(t, u0, u1, largo):
-    """Posiciones (u) de los cortes entre vértebras: el largo de cada vértebra es largo(u) mm."""
-    us = [u0]
-    while us[-1] < u1:
-        us.append(us[-1] + largo(us[-1]) / t.L)
-    us = np.array(us)
-    return u0 + (us - u0) * (u1 - u0) / (us[-1] - u0)
-
-
-def nudo(centro, tam, flujo, semilla, caja, radio=7.5, R=26.0, largo=(16, 32), ancho=(4, 8.5),
-         solidas=0.45):
-    """Nudo del núcleo: haz denso (piezas de hueso y garra) alrededor de `centro`, de tamaño
-    relativo `tam` (1.0 = el principal)."""
-    if os.environ.get('NT_SIN_NUCLEO'):          # para iterar la composición rápido
-        return [(T.circulo(centro, R * tam * 0.8), T.circulo(centro, R * tam * 0.8))]
-    c = np.asarray(centro, float)
-    Rk = R * tam
-    pts = poisson((c[0] - Rk, c[1] - Rk * 1.25, c[0] + Rk, c[1] + Rk * 1.25),
-                  lambda p: ((p[0] - c[0]) / Rk) ** 2 + ((p[1] - c[1]) / (Rk * 1.25)) ** 2 < 1,
-                  radio * (0.75 + 0.25 * tam), semilla=semilla)
-    e = 0.7 + 0.3 * tam
-    return haz(pts, flujo, semilla=semilla + 1, largo=(largo[0] * e, largo[1] * e),
-               ancho=(ancho[0] * e, ancho[1] * e), solidas=solidas, caja=caja, dev=26,
-               tam=(2.0, 3.0))
-
-
-def nudo_columna(centro, tam, eje, semilla, caja, R=(42.0, 84.0), radio=9.0, largo=(24, 50),
-                 ancho=(4, 10), solidas=0.45, borde=16.0):
-    """Nudo como el núcleo de la espalda: un huso de piezas que corren a lo largo de la columna
-    (`eje`: ángulo de la columna en el nudo, grados) y se abren hacia afuera. R = (medio ancho,
-    medio alto) para tam 1. Los puntos a menos de `borde` mm de la caja se descartan (no se
-    encogen: así no quedan migajas en la orilla)."""
-    if os.environ.get('NT_SIN_NUCLEO'):
-        return [(T.circulo(centro, R[0] * tam * 0.8), T.circulo(centro, R[0] * tam * 0.8))]
-    c = np.asarray(centro, float)
-    rx, ry = R[0] * tam, R[1] * tam
-    r = math.radians(eje - 90)
-    cr, sr = math.cos(r), math.sin(r)
-
-    def local(p):                      # (x a lo ancho, y a lo largo de la columna)
-        d = np.asarray(p, float) - c
-        return np.array([d[0] * cr + d[1] * sr, -d[0] * sr + d[1] * cr])
-
-    def dentro(p):
-        x, y = local(p)
-        v = abs(y) / ry
-        if v >= 1:
-            return False
-        if not (caja[0] + borde < p[0] < caja[2] - borde and caja[1] + borde < p[1] < caja[3] - borde):
-            return False
-        return abs(x) < rx * (1 - v ** 1.7) ** 0.7 - 3
-
-    def flujo(p):
-        x, y = local(p)
-        base = -90.0 if y < 0 else 90.0
-        abre = 55 * min(1.0, abs(x) / (45 * tam)) * (1 if y < 0 else -1)
-        a = base + abre if x >= 0 else 180 - (base + abre)
-        return a + (eje - 90)
-
-    m = max(rx, ry)
-    pts = poisson((c[0] - m, c[1] - m, c[0] + m, c[1] + m), dentro, radio * (0.8 + 0.2 * tam),
-                  semilla=semilla)
-    e = 0.75 + 0.25 * tam
-    return haz(pts, flujo, semilla=semilla + 1, largo=(largo[0] * e, largo[1] * e),
-               ancho=(ancho[0] * e, ancho[1] * e), solidas=solidas, caja=caja, dev=20,
-               voltear=lambda p: 0.4 if abs(local(p)[0]) < 22 * tam else 0.0,
-               escala=lambda p: 0.7 + 0.3 * min(1.0, max(abs(local(p)[0]) - 4, 0) / (20 * tam)))
-
-
 def p03_manga():
+    """Manga (~10 × 55 cm), sin vértebras: el núcleo trenzado de hueso baja por el centro del
+    brazo con tres focos (hombro, codo, antebrazo; el de arriba pesa más). Cada foco echa dos
+    medias lunas: salen hacia una orilla, corren pegadas a ella y regresan con la punta hacia el
+    centro; la que sube de un foco se encima (con hueco) a la que baja del foco de arriba, del
+    mismo lado, y así cada tramo cambia de lado sin repetir. Arriba remata un cuerno hacia la
+    costura del hombro y abajo una hoja hacia el puño."""
     caja = (-50, -276, 50, 276)
-    espina = T.catmull_rom([(2, -262), (-4, -150), (4, -20), (-3, 120), (2, 262)])
-    tes = T.Trazo(espina, 1.0, T.perfil_constante())
-    NUDOS = [((-1.5, -200), 1.0), ((1.5, 10), 0.65), ((-1, 170), 0.45)]
-
-    def flujo(p):
-        n, k = min(NUDOS, key=lambda nk: np.hypot(*(p - np.asarray(nk[0]))))
-        v = p - np.asarray(n)
-        return T.angulo_de(v) if np.hypot(*v) > 1e-6 else 90.0
-
+    eje = T.catmull_rom([(2, -268), (-3, -170), (3, -40), (-3, 100), (1, 200), (0, 266)])
+    medio = _pchip([0, 0.05, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94, 1.0],
+                   [3, 15, 24, 14, 21, 13, 16, 9, 3])
+    focos = [(0.2, 1.0), (0.5, 0.85), (0.8, 0.6)]
+    N = nucleo_completo(eje, medio, 23, k=0.62, hueco=0.85, linea=(1.3, 3.2),
+                        hebras=dict(n=2, ancho=(0.85, 1.05), amp=(0.2, 0.32), lam=(130, 210),
+                                    modo='linea', z=(0.05, 0.1)),
+                        tendones=dict(n=3, largo=(60, 130), ancho=(2.2, 4.2), z=(0.0, 0.9)),
+                        cascada=dict(focos=focos, paso=(5, 10), ancho=(7, 14), largo=(0.7, 1.6),
+                                     abre=(10, 34), cruza=(0.0, 0.35), tension=(0.4, 0.8),
+                                     vientre=(0.3, 0.42), radio=90),
+                        costillas=False, garras=False,
+                        nudillos=dict(us=[0.15, 0.25, 0.5, 0.79], tam=(1.0, 0.8, 0.9, 0.7),
+                                      n=(1, 2), r=(0.16, 0.26), z=(0.45, 0.8)),
+                        vainas=[dict(u0=0.2, tam=1.0), dict(u0=0.5, tam=0.9),
+                                dict(u0=0.8, tam=0.75)])
     capas_ = []
-    rng = np.random.default_rng(50)
-    # --- halo de púas finas en cada nudo (más en el grande)
-    for (n, k), angs in zip(NUDOS, ((-150, -128, -52, -30, 36, 58, 124, 146),
-                                    (-140, -40, 40, 70, 112, 142), (-38, 44, 136, 150))):
-        for a in angs:
-            o = np.asarray(n) + _dir(a) * 13 * k
-            L = rng.uniform(26, 58) * (0.6 + 0.4 * k)
-            t = T.garra(o, a, L, (1 if a % 360 < 180 else -1) * rng.uniform(14, 34),
-                        rng.uniform(1.4, 2.0), tension=0.9, vientre=0.1, raiz=0.7, p=1.0, q=1.6)
-            while not cabe(t, caja, 1) and L > 14:
-                L *= 0.85
-                t = T.garra(o, a, L, (1 if a % 360 < 180 else -1) * 20, 1.6, tension=0.9,
-                            vientre=0.1, raiz=0.7, p=1.0, q=1.6)
-            if cabe(t, caja, 1):
-                capas_.append(solido(asegurar(t), 0))
-    # --- medias lunas que alternan de lado, del tamaño de su nudo
-    G = [(garra_s((-6, -194), 128, (-16, -44), 15, tension=0.4), (0.44, 0.62), (20, 16), (2.2, 1.8)),
-         (garra_s((6, -188), 40, (34, -126), 9, tension=0.6), (0.5,), 15, 1.6),
-         (garra_s((5, 14), 58, (16, 148), 12, tension=0.42), (0.46, 0.64), (18, 14), (2.0, 1.7)),
-         (garra_s((-5, 16), 140, (-32, 68), 7, tension=0.6), (0.5,), 13, 1.4),
-         (garra_s((-5, 173), 122, (-12, 256), 8.5, tension=0.42), (0.5,), 15, 1.5),
-         (garra_s((5, 176), 42, (26, 226), 5.5, tension=0.6), None, None, None)]
-    for t, us, L, w in G:
+    # --- fino: púas largas sueltas detrás, en los huecos entre medias lunas
+    for r, pt, g in (((2, -196), (-30, -250), 40), ((0, -120), (34, -60), -34),
+                     ((0, 40), (-34, 96), 30), ((0, 128), (32, 196), -30)):
+        t, f = navaja(r, pt, g, 1.8, tension=0.9, raja_=None, vientre=0.15, raiz_w=0.6, q=1.6)
+        capas_.append(solido(f, 0.0))
+    # --- secundario (4-7 mm): espinas que abren el hueco entre las dos medias lunas de cada foco
+    for r, pt, g, w, bs in (((0, -168), (-44, -196), -30, 6.5, (0.6,)),
+                            ((2, -150), (46, -138), 28, 6.0, ()),
+                            ((0, 6), (44, -12), -26, 6.0, (0.62,)),
+                            ((-2, 18), (-42, 34), 24, 5.0, ()),
+                            ((0, 168), (-40, 180), 22, 4.6, ())):
+        t, f = navaja(r, pt, g, w, tension=0.8, barbas_=bs, largo_b=11, ancho_b=1.4, raja_=None,
+                      vientre=0.28, raiz_w=0.4)
         if not cabe(t, caja, 0):
-            print('  fuera de la caja:', np.round(t.c.min(0)), np.round(t.c.max(0)))
-        f = con_barbas(t, us, L, w) if us else t.forma()
-        if t.ancho >= 12:
-            f = f - raja(t, 0.12, 0.42, 1.0, desplaz=0.24)
-        capas_.append(solido(f, 0.8))
-    # --- arriba: un solo cuerno dominante en ese, hacia el hombro
-    cu = garra_s((1, -206), -100, (-16, -274), 12, tension=0.5, contra=34, sesgo=0.3)
-    capas_.append(solido(con_barbas(cu, (0.5,), 16, 1.8), 0.8))
-    # --- costillas entre nudos, solo del lado libre (enfrente de cada media luna larga): rompen
-    # la cadena de vértebras iguales
-    for lado, ys, Ls in ((1, (-122, -96, -70), (24, 31, 26)), (-1, (70, 96, 122), (26, 31, 22))):
-        for y, L in zip(ys, Ls):
-            x = np.interp(y, espina[:, 1], espina[:, 0])
-            t = garra_s((x + lado * 3, y), 90 - lado * 70, (x + lado * L, y + 0.75 * L), 5.0,
-                        tension=0.8, vientre=0.3)
-            capas_.append(solido(t, 0.8))
-    # --- núcleos en los nudos (detrás de la columna)
-    for i, (n, k) in enumerate(NUDOS):
-        hz = nudo(n, k, flujo, 31 + 7 * i, caja)
-        capas_ += [masa(hz, cierre=0.9, hueco=0.0)] + hz
-    # --- columna: vértebras sólidas y continuas de 12 a 16 mm, más anchas en los nudos
-    def ancho_v(u):
-        y = tes.punto(u)[1]
-        return 12 + sum(4 * k * math.exp(-((y - n[1]) / (34 * k)) ** 2) for n, k in NUDOS)
-
-    def largo_v(u):
-        return 0.95 * ancho_v(u)
-
-    us = cortes_vertebras(tes, 0.04, 0.93, largo_v)
-    sv, tv = vertebras(espina, 0, 1, us, ancho=ancho_v, hueco=(2.0, 3.0), semilla=3, hacia=1)
-    capas_.append((sv.engrosar(0.8), tv))
-    # --- remate abajo: la columna termina en hoja hacia el puño
-    capas_.append(solido(garra_s((1, 232), 90, (0, 275), 7, tension=0.5, vientre=0.2, raiz_w=0.6), 0.8))
-    return capas(capas_)
+            print('  espina fuera de la caja:', np.round(t.c.min(0)), np.round(t.c.max(0)))
+        capas_.append(solido(f, 0.85))
+    # --- principal (10-13 mm): dos medias lunas por foco; raíz escondida en el núcleo
+    L = [
+        navaja((-2, -178), (22, -270), -64, 11, barbas_=(0.56, 0.74), largo_b=(15, 12),
+               ancho_b=(1.9, 1.5)),                                     # cuerno al hombro
+        navaja((2, -150), (-18, -30), -84, 13, barbas_=(0.52, 0.66, 0.82), largo_b=(17, 13),
+               ancho_b=(2.0, 1.6), eco_=(1.6, 3.6, 1.4, 0.3, 0.74)),
+        navaja((2, -12), (-16, -128), 78, 12, barbas_=(0.55, 0.73), largo_b=(16, 12),
+               ancho_b=(1.9, 1.5)),                                     # cruza la de arriba
+        navaja((-2, 14), (14, 128), 80, 12, barbas_=(0.5, 0.67, 0.8), largo_b=(16, 12),
+               ancho_b=(1.9, 1.5), eco_=(1.6, 3.4, 1.3, 0.3, 0.72)),
+        navaja((-2, 150), (12, 44), -74, 10, barbas_=(0.58, 0.77), largo_b=(14, 11),
+               ancho_b=(1.7, 1.4)),
+        navaja((2, 176), (-8, 270), 60, 9, barbas_=(0.6,), largo_b=13, ancho_b=1.5),  # al puño
+    ]
+    for t, f in L:
+        if not cabe(t, caja, 0):
+            print('  navaja fuera de la caja:', np.round(t.c.min(0)), np.round(t.c.max(0)))
+        capas_.append(solido(f, 0.9))
+    return capas(capas_ + N.capas())
 
 
-# ================================================================ 04 hombro
+# ================================================================ 04 hombro: flama de espinas
 
-def p04_hombro(escala=0.86):
-    """La espalda partida: misma daga y mismo núcleo, pero las medias lunas solo salen hacia el
-    brazo y la daga es más corta. Va sobre el hombro: el pomo cae en la espalda, la punta baja al
-    pecho y la costura del hombro cruza el núcleo."""
-    return espalda(hombro=True, escala=escala).escalar(escala)
+def lengua(o, a, L, g, w, contra=0.0, tension=0.8, barbas_=(), largo_b=(18, 14), ancho_b=(2.2, 1.8),
+           raja_=(0.08, 0.32), minimo=0.55):
+    """Lengua de flama: sale de `o` con rumbo `a`, se hunde (contra, cerca de la raíz) y la punta
+    lame de regreso (giro): una ese tensa. Barbas en el lado convexo, raja junto a la orilla.
+    Devuelve (trazo, forma)."""
+    t = T.garra(o, a, L, g, w, tension=tension, contra=contra, vientre=0.3, raiz=0.3, p=0.9, q=1.9,
+                sesgo=0.4)
+    t = asegurar(t, 9.0, minimo)
+    f = t.forma()
+    if barbas_:
+        f = T.filete(f, barbas(t, barbas_, largo_b, ancho_b, minimo=minimo), r=0.5)
+    if raja_:
+        f = f - raja(t, raja_[0], raja_[1], max(0.8, w * 0.045), desplaz=0.3)
+    return t, f
+
+
+def p04_hombro():
+    """Flama de espinas ASIMÉTRICA (~23 × 30 cm): nace pesada en el hombro (arriba a la izquierda) y
+    se derrama manga abajo hacia la derecha. Las lenguas salen del núcleo hacia abajo y afuera, se
+    hunden y lamen de regreso con la punta (ese), las del medio son las más largas; del otro lado
+    solo espinas cortas. La pieza va con la costura del hombro arriba."""
+    eje = T.catmull_rom([(-66, -140), (-48, -88), (-24, -26), (-2, 38), (12, 96), (18, 138)])
+    medio = _pchip([0, 0.07, 0.28, 0.6, 0.85, 1], [4, 26, 29, 19, 11, 3])
+    N = nucleo_completo(eje, medio, 41, k=0.8, hueco=0.85, linea=(1.3, 3.4),
+                        hebras=dict(n=2, ancho=(0.75, 0.95), amp=(0.2, 0.32), lam=(120, 200),
+                                    modo='linea', celdas=('puntal', 'fibra')),
+                        tendones=dict(n=4, largo=(50, 120), ancho=(2.6, 5.2)),
+                        cascada=dict(focos=[(0.12, 1.0)], paso=(5, 10), ancho=(7, 14),
+                                     largo=(0.7, 1.6), abre=(10, 36), radio=140, corto={1: 0.6}),
+                        nudillos=dict(us=[0.1, 0.22], tam=(1.0, 0.8), n=(1, 2), r=(0.16, 0.26),
+                                      z=(0.5, 0.8)),
+                        costillas=False, garras=False,
+                        vainas=[dict(u0=0.17, tam=0.9)])
+    capas_ = []
+    # --- espinas cortas del lado de adelante (secundario)
+    for o, a, L, g, w in (((-60, -108), 196, 46, -40, 9), ((-40, -46), 184, 40, -34, 8),
+                          ((-16, 30), 172, 32, -28, 7)):
+        t = asegurar(T.garra(o, a, L, g, w, tension=0.8, vientre=0.3, raiz=0.4, p=0.9, q=1.9,
+                             sesgo=0.4))
+        capas_.append(solido(t, 0.85))
+    # --- lenguas (principal): de arriba hacia abajo; la de abajo tapa con hueco a la de arriba
+    lenguas = [
+        ((-50, -110), -6, 132, -60, 19, 34, (0.6, 0.78)),
+        ((-40, -82), 14, 164, -82, 21, 44, (0.56, 0.7, 0.84)),
+        ((-28, -50), 32, 172, -90, 21, 40, (0.55, 0.69, 0.83)),
+        ((-14, -16), 50, 156, -86, 18, 30, (0.58, 0.75)),
+        ((-2, 20), 64, 126, -70, 15, 22, (0.6, 0.78)),
+        ((10, 56), 76, 92, -50, 12, 14, (0.62,)),
+    ]
+    caja = (-112, -150, 118, 150)
+    for o, a, L, g, w, ct, bs in lenguas:
+        t, f = lengua(o, a, L, g, w, contra=ct, barbas_=bs, largo_b=(0.3 * w + 14, 0.24 * w + 10),
+                      ancho_b=(0.13 * w, 0.1 * w))
+        if not cabe(t, caja, 0):
+            print('  lengua fuera de la caja:', np.round(t.c.min(0)), np.round(t.c.max(0)))
+        capas_.append(solido(f, 0.9))
+    # --- púas finas sueltas entre las lenguas
+    for o, a, L, g in (((-36, -96), -18, 104, -40), ((-24, -66), 6, 114, -50),
+                       ((-10, -28), 32, 106, -56)):
+        t = asegurar(T.garra(o, a, L, g, 2.0, tension=0.9, vientre=0.12, raiz=0.6, p=1.0, q=1.6))
+        capas_.insert(0, solido(t, 0.0))
+    return capas(capas_ + N.capas())
 
 
 # ================================================================ 05 sigilo de pecho
 
-def p05_sigilo(escala=1.18):
-    """Marca chica de pecho: el mismo lenguaje que la espalda, pero con menos piezas, más gruesas,
-    para que se lea a 2 m. Se dibuja a ~9 cm y se amplía `escala` veces (queda de ~11 cm): así
-    los cortes del núcleo quedan de ≥ 0.75 mm y las líneas de ≥ 0.7 mm sin perder densidad."""
-    c = np.array([0.0, -4.0])
+SIGILO_MIN = (0.8, 0.7)       # trazo y hueco mínimos (mm) del sigilo: a 10 cm todo va más grueso
 
-    def ancho_mitad(y):
-        v = abs((y - c[1]) / 26)
-        return 15 * max(0.0, 1 - v ** 1.6) ** 0.75
 
-    def flujo(p):
-        v = p - c
-        rad = math.degrees(math.atan2(v[1] * 1.15, v[0] + 3))
-        vert = -90.0 if v[1] < 0 else 90.0
-        w = math.exp(-max(p[0], 0) / 5)
-        return rad * (1 - w) + vert * w
-
-    caja = (-50, -50, 50, 50)
-    pts = poisson((0, c[1] - 26, 16, c[1] + 26), lambda p: p[0] < ancho_mitad(p[1]) - 1, 5.6, semilla=3)
+def p05_sigilo(semilla=3, corte=1.0):
+    """Marca de pecho (~10 cm): las alas de espinas de la espalda en chico, con MENOS piezas y más
+    gruesas para que se lea a 2 m: cuatro navajas por ala (la de arriba la más larga), dos garras
+    abajo, un núcleo de garras encimadas y la espina central con su corona encima. Trazo mínimo
+    ~0.8 mm y hueco mínimo ~0.7 mm (se revisa aparte con esos números al exportar)."""
+    mn, hu = SIGILO_MIN[0] + 0.05, SIGILO_MIN[1] + 0.1
     capas_ = []
-    # halo: ninguna púa junto a la punta de arriba de la daga
-    rng = np.random.default_rng(8)
-    for a, L in ((-66, 24), (-38, 15), (-12, 27), (14, 17), (38, 28), (60, 18), (84, 22), (112, 14)):
-        o = c + _dir(a) * 9
-        if o[0] < 2.5:
-            continue
-        t = T.garra(o, a, L, (1 if _dif(flujo(o), a) > 0 else -1) * rng.uniform(14, 36),
-                    rng.uniform(1.1, 1.4), tension=0.9, vientre=0.1, raiz=0.7, p=1.0, q=1.6)
-        capas_.append(solido(asegurar(t, 5.0, 0.6), 0))
-    C1 = garra_s((4, -24), -56, (13, -45), 5.0, tension=0.45, sesgo=0.4)
-    C2 = garra_s((7, -20), -8, (40, -36), 4.6, tension=0.7)
-    W = garra_s((8, -10), -18, (42, -19), 3.6, tension=0.65)
-    C3 = garra_s((8, 2), 16, (36, 30), 4.2, tension=0.5)
-    C4 = garra_s((4, 6), 50, (11, 45), 5.0, tension=0.35, sesgo=0.45)
-    # una sola barba (6 mm sueltos) en C1 y en C4; C2, C3 y W quedan limpias
-    capas_.append(solido(con_barbas(C1, (0.5,), 10.5, 1.25), 0.75))
-    capas_.append(solido(con_barbas(C4, (0.55,), 10.5, 1.2), 0.75))
-    for t in (C2, C3, W):
-        capas_.append(solido(t, 0.75))
-    hz = haz(pts, flujo, semilla=4, largo=(9, 17), ancho=(3.6, 5.6), g=(0.66, 1.8), hueco=0.66,
-             solidas=0.6, tam=(1.0, 1.4), garra_giro=(20, 55), mezcla=(0.6, 0.2, 0.2, 0), caja=caja,
-                    escala=lambda p: 0.7 + 0.3 * min(1.0, max(p[0] - 1, 0) / 8))
-    capas_ += [masa(hz, cierre=0.8, hueco=0.0)] + hz
-    der = capas(capas_)
+    # --- ala derecha (principal): raíces juntas dentro del núcleo, abanico hacia arriba y afuera
+    plumas = [
+        ((3.0, -21), (28, -46), -90, 9.0, (0.56, 0.74), (1.0, 2.3, 1.4, 0.36, 0.76)),
+        ((3.6, -17), (45, -37), -80, 8.6, (0.54, 0.71), (1.0, 2.1, 1.3, 0.38, 0.74)),
+        ((4.2, -13), (48, -16), -68, 7.6, (0.6,), None),
+        ((4.4, -9), (41, 4), -56, 6.6, (0.64,), None),
+    ]
+    for r, pt, g, w, bs, ec in plumas:
+        t, f = navaja(r, pt, g, w, barbas_=bs, largo_b=(10, 8), ancho_b=(1.7, 1.4),
+                      raja_=(0.1, 0.38), minimo=mn, eco_=ec)
+        capas_.append(solido(f, hu))
+    # --- púas sueltas detrás de las plumas: asoman en los huecos entre puntas (más densidad)
+    for r, pt, g, w in (((4, -18), (36, -47), -40, 3.4), ((4, -14), (48, -29), -36, 3.2),
+                        ((4, -10), (47, -4), -30, 3.0), ((3, 12), (15, 44), 30, 2.8)):
+        t, f = navaja(r, pt, g, w, tension=0.9, raja_=None, vientre=0.15, raiz_w=0.6, q=1.6,
+                      minimo=mn)
+        capas_.insert(0, solido(f, 0.0))
+    # --- garras cortas hacia abajo
+    for r, pt, g, w, bs in (((4, 9), (18, 33), 46, 5.2, (0.6,)), ((3, 17), (9, 40), 32, 3.8, ())):
+        t, f = navaja(r, pt, g, w, barbas_=bs, largo_b=7, ancho_b=1.4, raja_=None, vientre=0.28,
+                      raiz_w=0.4, minimo=mn)
+        capas_.append(solido(f, hu))
+    # --- núcleo (mitad derecha): garras encimadas en cascada y tendones, nada fino
+    medio = _pchip([0, 0.15, 0.45, 0.75, 1.0], [1, 7.5, 11.5, 6.5, 1])
+    N = nucleo_completo(eje_recto(-36, 8), medio, semilla, k=0.42, hueco=hu, lado=1,
+                        linea=(1.0, 1.7), minimo=mn,
+                        hebras=False,
+                        tendones=dict(n=3, largo=(40, 70), ancho=(3.0, 4.4), salen=0.5),
+                        cascada=dict(focos=[(0.42, 1.0)], paso=(4, 7), ancho=(9, 16),
+                                     largo=(0.9, 1.6), abre=(12, 34), radio=80, hueca=0.0,
+                                     rajas=0.5, barba=0.0, salto=0.08, contra=0.0),
+                        costillas=False, garras=False)
+    der = capas(capas_ + N.capas())
     todo = T.simetrico(der)
-    # daga con panza (ancha arriba del centro y afilándose en curva), canal corto y guarda chica
-    th, hoja = daga(-46, 46, [(0, 0.5), (0.22, 0.8), (0.36, 1.0), (0.5, 0.82), (0.66, 0.55),
-                              (0.85, 0.42), (1.0, 0.3)], 7.0, canal=(0.25, 0.55), w_canal=0.95,
-                    puntas=(1.5, 1.7, 0.14, 0.18))
-    gu = [asegurar(T.garra((0, -20), 90 - lado * 90, 9.5, lado * 50, 2.6, tension=2.0, vientre=0.2,
-                           raiz=0.85, p=0.8, q=1.6), 3.0, 0.6) for lado in (1, -1)]
-    guarda = T.unir(gu)
-    sil = th.forma() | guarda
-    hoja = (hoja - guarda.engrosar(0.66)) | guarda
-    return ((todo - sil.engrosar(0.66)) | hoja).escalar(escala)
+    # --- espina central y corona encima
+    sil, tinta = espina_central(-40, 46, 5.4, 5, garritas=[(0.22, 8, 1.6, 40, 30),
+                                                          (0.4, 10, 1.7, 44, 24),
+                                                          (0.57, 8.5, 1.5, 48, 12),
+                                                          (0.76, 7, 1.4, 52, -10)],
+                                k=0.45, nudos=((0.3, 0.24), (0.48, 0.18), (0.66, 0.16)),
+                                rajas=((0.14, 0.44), (0.56, 0.78)), w_raja=1.9)
+    cor = corona(-36, 13, 3.0, k=0.5)
+    sil = sil | cor
+    tinta = tinta | cor
+    return sin_hilos((todo - sil.engrosar(corte)) | tinta, SIGILO_MIN[0])
 
+
+def sin_borde(inf, mascara, dpi=300):
+    """Quita de un informe de revisión los «canal» de un píxel pegados a las esquinas del PNG: con
+    hueco_min ≥ 0.7 mm la revisión los marca en cualquier imagen (también en un rectángulo de
+    prueba), y ahí solo hay margen vacío, no dibujo."""
+    alto, ancho = (np.asarray(mascara.shape, float) - 1) / dpi * 25.4
+    def borde(p):
+        return (p[0] == 'canal' and p[3] < 0.3 and
+                (min(p[1], ancho - p[1]) < 0.3 or min(p[2], alto - p[2]) < 0.3))
+    probs = [p for p in inf['problemas'] if not borde(p)]
+    errores = ('cuello', 'hilo', 'canal', 'hueco_cerrado', 'mota', 'agujero')
+    conteo = {}
+    for p in probs:
+        conteo[p[0]] = conteo.get(p[0], 0) + 1
+    return dict(inf, problemas=probs, conteo=conteo,
+                ok=not any(p[0] in errores for p in probs))
+
+
+# trazo y hueco mínimos propios (mm) de las piezas chicas
+LIMITES = {'05-sigilo': SIGILO_MIN}
 
 PIEZAS = {
-    1: ('01-espalda', 'Espalda neo-tribal', p01_espalda),
+    1: ('01-espalda', 'Espalda neo-tribal: alas de espinas', p01_espalda),
     2: ('02-pierna', 'Pierna de jean neo-tribal', p02_piernas),
     3: ('03-manga', 'Manga neo-tribal', p03_manga),
-    4: ('04-hombro', 'Hombro y pecho neo-tribal', p04_hombro),
+    4: ('04-hombro', 'Hombro neo-tribal: flama de espinas', p04_hombro),
     5: ('05-sigilo', 'Sigilo de pecho neo-tribal', p05_sigilo),
 }
 
@@ -1083,18 +1408,25 @@ def main(args):
             if isinstance(forma, tuple) and forma[0] == 'espejo':
                 forma = terminadas[forma[1]].espejo(0)       # ya viene revisada y corregida
             elif not rapido:
+                # (también en el sigilo: un acabado más fuerte engruesa astillas y cierra las
+                # líneas de corte entre plumas; lo que falte lo arregla el parche local de abajo)
                 forma = acabado(forma)
             if rapido:
                 ruta = os.path.join(os.environ.get('PREVIA', '/tmp'), nom + '-previa.png')
-                caja = previa(forma, ruta)
+                caja = previa(forma, ruta, alto_px=int(os.environ.get('PREVIA_PX', 1100)))
                 terminadas[nom] = forma
                 print(nom, 'caja mm', caja, '->', ruta)
                 continue
             for intento in range(7):
                 r = T.exportar(forma, AQUI, nom, titulo=tit,
                                carpeta_revision=os.environ.get('REVISION'))
-                malos = [p for p in r['revision']['problemas']
-                         if p[0] in ('cuello', 'hilo', 'canal', 'hueco_cerrado')]
+                probs = r['revision']['problemas']
+                lim = LIMITES.get(nom)
+                if lim:      # pieza chica: además se revisa con su trazo y hueco mínimos propios
+                    r['estricta'] = sin_borde(T.revisar_impresion(r['mascara'], ancho_min=lim[0],
+                                                                  hueco_min=lim[1]), r['mascara'])
+                    probs = probs + r['estricta']['problemas']
+                malos = [p for p in probs if p[0] in ('cuello', 'hilo', 'canal', 'hueco_cerrado')]
                 if not malos or intento == 6:      # lo exportado es lo que se revisó
                     break
                 print('  corrigiendo', len(malos), 'detalles de impresión…', flush=True)
@@ -1104,6 +1436,9 @@ def main(args):
             print(nom, '%.1f × %.1f cm' % (r['ancho_cm'], r['alto_cm']), 'nodos', r['nodos'],
                   'revisión', 'OK' if r['revision']['ok'] else 'ERRORES', r['revision']['conteo'],
                   flush=True)
+            if 'estricta' in r:
+                print('   revisión estricta %.1f / %.1f mm:' % LIMITES[nom],
+                      'OK' if r['estricta']['ok'] else 'ERRORES', r['estricta']['conteo'], flush=True)
 
 
 if __name__ == '__main__':

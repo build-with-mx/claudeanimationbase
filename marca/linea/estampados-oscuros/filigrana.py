@@ -237,6 +237,63 @@ def lado_convexo_guia(c):
     return 1 if th[-1] - th[0] > 0 else -1
 
 
+# ================================================================ filigrana LIMPIA (segunda vuelta)
+# La primera versión se veía «peluda» (como oruga): demasiadas púas chicas con gancho, orilla con
+# grumos y rayitas recortadas dentro de las enredaderas. Regla nueva para toda la familia:
+# - enredaderas lisas que se afilan con tensión, SIN venas recortadas;
+# - POCAS espinas GRANDES y filosas: 3-5 por tramo, de 4-12 mm, curvas hacia la punta del tallo,
+#   solo en el lado convexo y a distancias desiguales;
+# - remates en VOLUTA que termina en punta de aguja;
+# - más masa y entrelazado junto al centro de la pieza y menos hacia la orilla.
+
+def espina_limpia(t, u, lado, largo, ancho=None, angulo=46.0, curva=26.0, q=1.85):
+    """Espina de rosal limpia sobre el trazo `t`: nace escondida en el eje del padre, sale por la
+    orilla `lado` a `angulo`° y se curva `curva`° hacia la punta del padre (garra). Base ancha con
+    flancos cóncavos (q) y punta de aguja. `largo` = lo que sobresale de la orilla (mm)."""
+    wp = t.ancho_en(u)
+    if ancho is None:
+        ancho = float(np.clip(0.36 * largo, 1.5, 0.72 * wp))
+    a = math.radians(angulo)
+    hundir = 0.5 * wp / max(math.sin(a), 0.3)
+    c = T.clotoide(t.punto(u), t.angulo(u) - lado * angulo, largo + hundir, lado * curva, 1.4)
+    return T.Trazo(c, ancho, P(hundir / (largo + hundir), 0.95, 0.0, 1.0, q))
+
+
+def posiciones_desiguales(n, u0, u1, rng, irregular=(0.55, 1.65)):
+    """`n` posiciones entre u0 y u1 con separaciones desiguales (nunca un ritmo parejo)."""
+    g = rng.uniform(*irregular, n + 1)
+    g[0] *= 0.5
+    return u0 + (u1 - u0) * np.cumsum(g)[:-1] / g[:-1].sum() * (n / (n + 0.35))
+
+
+def espinas_limpias(t, n=4, u0=0.12, u1=0.72, k=0.62, extra=3.0, tam=(4.0, 12.0), lado=None, semilla=0,
+                    ancho_min=2.6, angulo=(40, 52), curva=(18, 30)):
+    """`n` espinas limpias en el lado convexo de `t` (o en `lado`), a distancias desiguales entre
+    u0 y u1. Largo ≈ k·ancho local + extra, dentro de `tam` (mm): más grandes donde el tallo es
+    grueso, más chicas hacia la punta."""
+    rng = np.random.default_rng(semilla)
+    out = []
+    for u in posiciones_desiguales(n, u0, u1, rng):
+        w = t.ancho_en(u)
+        if w < ancho_min:
+            continue
+        s = lado if lado is not None else lado_convexo(t, max(0, u - 0.08), min(1, u + 0.08))
+        L = float(np.clip((k * w + extra) * rng.uniform(0.85, 1.15), *tam))
+        out.append(espina_limpia(t, u, s, L, angulo=rng.uniform(*angulo), curva=rng.uniform(*curva)))
+    return out
+
+
+def vid(guia, ancho, vientre=0.12, raiz=0.85, medio=0.5, q=1.8, sesgo=0.12, espinas=4, u_esp=(0.14, 0.7),
+        semilla=0, filete=0.8, lado_esp=None, tam=(4.0, 12.0), k_esp=0.62):
+    """Enredadera limpia sobre una guía (`espina_gancho` → (curva, u_voluta)): cuerpo liso que se
+    afina con tensión y remata en voluta con punta de aguja; `espinas` espinas limpias en el lado
+    convexo. Devuelve (forma, trazo)."""
+    c, u_g = guia
+    t = T.Trazo(c, ancho, perfil_tronco(u_g, vientre, raiz, medio, q), sesgo=sesgo * -lado_convexo_guia(c))
+    es = espinas_limpias(t, espinas, *u_esp, semilla=semilla, lado=lado_esp, tam=tam, k=k_esp) if espinas else []
+    return filete_local(t, es, r=filete), t
+
+
 def filete_local(base, ramas, r=0.8, zona=2.5):
     """Como `trazos.filete` pero tolera listas vacías."""
     ramas = [x for x in T._aplanar([ramas])]
@@ -668,7 +725,8 @@ class Crecer:
 
     def ramas(self, raices, ancho_min=1.6, factor=(0.58, 0.5), vueltas=((0.5, 0.66), (0.3, 0.5)), crec=(2.4, 3.4),
               hijos=((0.2, 1, 0.62, 0.6), (0.4, -1, 0.5, 0.56), (0.6, 1, 0.38, 0.52)), max_n=4000, encoger=(1.0, 0.82, 0.66),
-              angulo=(20, 34), jitter=0.05, grabar_desde=5.5, hacia_padre=0.12, esbeltez=4.5, intentos_rama=5):
+              angulo=(20, 34), jitter=0.05, grabar_desde=5.5, hacia_padre=0.12, esbeltez=4.5, intentos_rama=5,
+              filtro=None, caida=0.45):
         """Filigrana ORDENADA: ramas que brotan de ramas con jerarquía de anchos (cada nivel ≈ 0.55 del
         anterior). raices = [(i_elemento, u, lado, largo, ancho), ...] son los primeros brotes. Cada
         rama aceptada agrega sus hijos: (u, lado relativo (+1 convexo, −1 cóncavo: el bolsillo de la
