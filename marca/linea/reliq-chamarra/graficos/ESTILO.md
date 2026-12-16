@@ -67,3 +67,28 @@ bash marca/linea/reliq-chamarra/graficos/hacer.sh                 # todas
 Herramientas en `marca/linea/herramientas/graficos/`: `dibujo.py` (lienzo en mm y trazos),
 `vector.py` (de la máscara a curvas Bézier), `exportar.js` (PDF y vistas con Chromium) y
 `zoom.js` (acercamientos para revisar detalles).
+
+## PDF con tintas directas, PNG del usuario y letras
+
+```
+import dibujo as D
+D.pdf_tintas('archivos/espalda-cruz.svg', 'archivos/espalda-cruz-tintas.pdf')
+D.vectorizar_png('<copia>/diseño.png', '<copia>/diseño.svg')      # luego pdf_tintas si va a serigrafía
+D.texto_a_mascara(L, 'RELIQ', '<fuente>.ttf', alto_mm=20, centro=(0, -40))   # v=0 la recorta
+```
+
+- **`pdf_tintas`**: el PDF para el serigrafista. Cada capa sale como tinta directa con nombre
+  («Vino», «Contorno»), así saca una película por tinta; en Illustrator aparece como color de
+  tinta directa. Mide exacto (el PDF de Chromium sale ~0.1 mm más chico). El CMYK que lleva es
+  aproximado, solo para pantalla: el color real lo pone el impresor (Pantone o muestra física);
+  si él da el Pantone y su CMYK (en %): `tintas={'vino': ('PANTONE …', (c, m, y, k))}`.
+- **`vectorizar_png`**: un PNG de colores planos del usuario (fondo transparente o blanco) a SVG
+  por capas a tamaño real (con los dpi del PNG; 300 si no trae). El antialias no deja halo de
+  vino fuera del contorno, y el contorno se mete 0.15 mm bajo el vino: sin rendijas entre capas
+  (ese traslape solo llega a la tela si el taller saca una película por capa del SVG; en el PDF
+  de `pdf_tintas` el vino calado lo borra). Trabaja sobre una copia; si el diseño usa otros
+  colores, pásalos en `tintas`. No inventa detalle: un PNG de orilla dura se calca a ±1 px
+  (0.08 mm a 300 dpi). Revisa el SVG encima del PNG y en gris y negro antes de entregarlo.
+- **`texto_a_mascara`**: letras de una fuente TTF/OTF en el lienzo (alto de mayúsculas en mm,
+  centro en mm, giro), para combinarlas con las formas; al exportar quedan en curvas y con
+  contorno. Solo fuentes cuya licencia permita productos.

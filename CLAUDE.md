@@ -41,7 +41,8 @@ Además de los juegos, el usuario tiene una marca de streetwear (**FXCKING STAR*
 |------|-----------------|--------|
 | Contexto, posicionamiento, público, voz, manifiesto, historia, brief visual | `brand-context`, `brand-positioning`, `target-audience`, `brand-voice`, `brand-manifesto`, `brand-story`, `identity-brief` | github.com/arnabbagxd/Brand-building-skills |
 | Logo (proceso completo, SVG, pruebas, kit) | `logo-design` (sin su biblioteca de 1,400 logos: no es MIT) | github.com/kaankiziltug/logo-design-skill |
-| Prendas y estampados listos para imprimir | `garment-design` (propia; referencias de Xelent Product Studio, MIT) | propia + github.com/Xelent143/xelent-product-studio |
+| Prendas y estampados listos para imprimir; reglas de dibujo, ciclo de crítica y vectorizar bocetos | `garment-design` (propia; referencias adaptadas de Xelent Product Studio, buk, svg-skills y design-skills, todas MIT) | propia + github.com/Xelent143/xelent-product-studio, github.com/nicolasmondain/buk, github.com/syi0808/svg-skills, github.com/rebuildup/design-skills |
+| Automatizar Illustrator con scripts `.jsx` (tintas planas, recolorear, exportar) | `adobe-illustrator-scripting` (manda su `references/this-project.md`; scripts listos en `marca/linea/herramientas/illustrator/`) | github.com/github/awesome-copilot |
 | Prendas en 3D: patrón, simulación de tela, fotos de estudio, video, visor y `.glb` | `garment-3d` (propia; usa formfabric, Blender y `marca/linea/herramientas/prenda3d/`) | propia |
 | Mandar a coser una muestra: patrón a tamaño real (plotter, hojas carta, DXF) y ficha técnica | sin skill: `marca/linea/herramientas/confeccion/` (su `LEEME.md` trae los comandos) | propia |
 | Impresión bajo pedido (Printful, Printify, Gelato, márgenes) | `print-on-demand` | github.com/simedraji/pod-claude-skill |

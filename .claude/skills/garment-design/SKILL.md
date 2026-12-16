@@ -1,12 +1,15 @@
 ---
 name: garment-design
-description: Design streetwear garments and print-ready graphics (oversize and vintage tees, hoodies, crewnecks) for this project's clothing brand. Covers the garment spec (fit, fabric weight, wash), the graphic (placement, size, colour count, distressing), the print method (screen print, DTG, DTF, embroidery, puff), print-ready file rules, a tech sheet per design, and an IP check. Use when the user asks for a shirt/hoodie design, a drop or collection, a graphic or print, mockup briefs, a tech pack, size chart, "estampado", "diseño de playera", "sudadera", "ficha técnica", or which print method to use.
+description: Design streetwear garments and print-ready graphics (oversize and vintage tees, hoodies, crewnecks) for this project's clothing brand. Covers the garment spec (fit, fabric weight, wash), the graphic (placement, size, colour count, distressing), the print method (screen print, DTG, DTF, embroidery, puff), print-ready file rules, a tech sheet per design, and an IP check. Use when the user asks for a shirt/hoodie design, a drop or collection, a graphic or print, mockup briefs, a tech pack, size chart, "estampado", "diseño de playera", "sudadera", "ficha técnica", or which print method to use. Also the drawing standard and critique loop for the artwork, and turning the user's sketch into print vector ("vectorizar boceto").
 ---
 
 # Garment design (streetwear: oversize + vintage)
 
-Written for this project. `references/design-language.md` and `references/ip-and-restricted.md` are adapted
-from Xelent Product Studio (MIT, see LICENSE); the rest of this file is ours.
+Written for this project. Adapted parts (MIT, each notice next to this file): `references/design-language.md`
+and `references/ip-and-restricted.md` from Xelent Product Studio (`LICENSE`); `references/drawing-rules.md` and
+`references/critique-loop.md` from buk (`LICENSE-buk.txt`) and svg-skills (`LICENSE-svg-skills.txt`);
+`references/vectorizing-sketches.md` from svg-skills; section 7 from rebuildup's design-skills `merch-graphic`
+(github.com/rebuildup/design-skills, `LICENSE-design-skills.txt`). The rest is ours.
 
 Talk to the user in Spanish. They decide the theme and the look; propose, then wait for a yes before producing
 final files or spending generation credits.
@@ -58,9 +61,33 @@ For each design deliver:
 - Colour codes for each ink (hex for screen; Pantone if the printer asks).
 - A mockup on the real garment colour for approval and for the store.
 
-Check the files yourself: open the PNG and look at it; confirm the size in pixels = cm ÷ 2.54 × 300.
+Check the files yourself: open the PNG and look at it; confirm the size in pixels = cm ÷ 2.54 × 300. Then run
+the critique loop (section 6). Steps the user repeats in Illustrator (spot swatches, recolour to wine, 300 ppi
+PNG per artboard): scripts in `marca/linea/herramientas/illustrator/`, rules in the `adobe-illustrator-scripting`
+skill's `references/this-project.md`.
 
-## 6. Tech sheet (one per design)
+## 6. Drawing standard and critique
+
+For graphics drawn with `marca/linea/herramientas/graficos/`, after the line's `ESTILO.md`:
+- `references/drawing-rules.md`: before drawing or changing a graphic. Measurable rules: heaviest outline,
+  minimum line and gap sizes, ink balance, highlights as cut-outs, symmetric construction, lettering, references.
+- `references/critique-loop.md`: on every graphic before showing it. Four views, order of checks, named
+  defects and fixes, when to stop.
+- `references/vectorizing-sketches.md`: when the user hands over a sketch, photo or PNG to turn into vector
+  (a flat-colour PNG in our inks: `D.vectorizar_png`, see `ESTILO.md`).
+
+## 7. Collections, dark garments, proofs
+
+- A collection is a family, not clones: per garment note what stays (brand, drop), what changes (for that
+  product, placement or method) and why. Place on the body (seams, zip, pockets, hood), not on the artboard.
+- A dark garment is not an inverted colourway: on black the near-black ring vanishes and wine without
+  underbase prints dull. Plan the underbase (white screen, or DTF's white layer), heavier strokes, fewer fine
+  details, and ask the user whether the ring changes colour or goes. Check `-fondo2.png` and the black value map.
+- If the print method loses a recognition cue, redesign the detail or change method, and say so.
+- A mockup is not a physical proof: ask for a printed sample on the real garment before production, and say
+  when only a mockup was checked.
+
+## 8. Tech sheet (one per design)
 
 ```
 Design: <name>          Drop: <name>          Garment: <blank + supplier>
@@ -71,7 +98,7 @@ Other: <sleeve mark, neck label, hem tag>
 Files: <file names>     Price: <cost, suggested retail, margin>
 ```
 
-## 7. Ads note
+## 9. Ads note
 
 Meta and TikTok often reject ads with profanity, even partly masked. When a graphic carries the full brand name,
 also design a clean variant (the star mark alone) for ad creatives.
