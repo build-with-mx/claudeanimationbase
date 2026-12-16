@@ -731,7 +731,9 @@ class Crecer:
         anterior). raices = [(i_elemento, u, lado, largo, ancho), ...] son los primeros brotes. Cada
         rama aceptada agrega sus hijos: (u, lado relativo (+1 convexo, −1 cóncavo: el bolsillo de la
         curva), fracción del largo, fracción del ancho). Se procesan de la más grande a la más chica
-        (como empacar círculos). Las ramas grandes rematan en gancho abierto, las chicas en garfio."""
+        (como empacar círculos). Las ramas grandes rematan en gancho abierto, las chicas en garfio.
+        filtro(x, y, ancho) → False descarta la rama que nacería ahí (para que la filigrana sea más
+        densa al centro y más suelta hacia la orilla)."""
         import heapq
         rng = self.rng
         cola = []
@@ -746,6 +748,10 @@ class Crecer:
             nivel = self.el[i]['nivel']
             if w < ancho_min:
                 continue
+            if filtro is not None:
+                p0 = padre.punto(u)
+                if not filtro(p0[0], p0[1], w):
+                    continue
             grande = w >= 4.0
             hecho = None
             for intento in range(intentos_rama):
@@ -762,7 +768,7 @@ class Crecer:
                             break
                     try:
                         t = brotar_gancho(padre, uu, lado, L2, w2, vueltas=vu, crec=cr, angulo=an, sentido=se,
-                                          sesgo=0.15, caida=0.45)
+                                          sesgo=0.15, caida=caida)
                     except Exception:
                         break
                     g, ok, cruz = self._probar(t, i)
@@ -786,7 +792,7 @@ class Crecer:
         return n
 
     def rellenar(self, rondas=6, por_ronda=40, d_min=4.0, ancho=(0.32, 0.5), ancho_min=1.6, ancho_max=7.0,
-                 nivel_max=4, intentos=8, giro=(90, 230), alcance=(1.7, 2.8)):
+                 nivel_max=4, intentos=8, giro=(90, 230), alcance=(1.7, 2.8), filtro=None):
         """Brotes DIRIGIDOS a los huecos: para cada hueco grande busca el trazo más cercano y le
         hace brotar un gancho que entra al hueco y se enrosca ahí. Devuelve cuántos puso."""
         rng = self.rng
@@ -801,6 +807,8 @@ class Crecer:
                 break
             geos = np.array([self.el[i]['g'] for i in con_t], dtype=object)
             for p, d in hs:
+                if filtro is not None and not filtro(p[0], p[1], d):
+                    continue
                 pp = Point(p)
                 dist = shapely.distance(geos, pp)
                 orden = np.argsort(dist)[:3]
@@ -900,6 +908,47 @@ class Crecer:
                 if ok:
                     self.agregar(None, g2, 9, padre=i)
                     n += 1
+        return n
+
+    def espinar_limpio(self, cada=24.0, n_max=5, ancho_trazo=2.8, u=(0.1, 0.72), k=0.62, extra=3.0,
+                       tam=(4.0, 12.0), niveles=None, filtro=None):
+        """Espinas LIMPIAS (ver `espina_limpia`) en el lado convexo de cada trazo de al menos
+        `ancho_trazo` mm: una cada ~`cada` mm de largo, hasta `n_max` (3-5 por tramo), a distancias
+        desiguales y del tamaño del tallo. Solo se aceptan las que no tocan a nada más."""
+        rng = self.rng
+        n = 0
+        for i, e in enumerate(list(self.el)):
+            t, nivel = e['t'], e['nivel']
+            if t is None or nivel in (ESTORBO, 9) or t.ancho < ancho_trazo:
+                continue
+            if niveles is not None and nivel not in niveles:
+                continue
+            m = int(np.clip(round(t.L / cada), 0, n_max))
+            if m == 0:
+                continue
+            for u_ in posiciones_desiguales(m, u[0], u[1], rng):
+                w = t.ancho_en(u_)
+                if w < 2.2:
+                    continue
+                p0 = t.punto(u_)
+                if filtro is not None and not filtro(p0[0], p0[1], w):
+                    continue
+                s = lado_convexo(t, max(0, u_ - 0.08), min(1, u_ + 0.08))
+                L = float(np.clip((k * w + extra) * rng.uniform(0.85, 1.15), *tam))
+                hecho = False
+                for f in (1.0, 0.8, 0.64):
+                    es = espina_limpia(t, u_, s, max(tam[0], L * f), angulo=rng.uniform(40, 52),
+                                       curva=rng.uniform(18, 30))
+                    g2 = es.forma().a_shapely()
+                    if any(i in (c[0], c[1]) and np.hypot(*(c[2] - p0)) < c[3] + 2 for c in self.cruces):
+                        break
+                    ok, _ = self._cabe(g2, i, p0, pua=True)
+                    if ok:
+                        self.agregar(es, g2, 9, padre=i)
+                        n += 1
+                        hecho = True
+                        break
+                del hecho
         return n
 
     def forma(self, filete=(0.4, 1.2), solo=None):
@@ -1650,7 +1699,7 @@ if __name__ == '__main__':
         nombre, titulo, fn = PIEZAS[n]
         forma = limpiar_impresion(fn())
         if '--rapido' in sys.argv:
-            caja = rapido(forma, '/tmp/%s.png' % nombre)
+            caja = rapido(forma, os.path.join(os.environ.get('FILIGRANA_TMP', '/tmp'), nombre + '.png'))
             print(nombre, 'caja mm', caja)
             continue
         r = T.exportar(forma, AQUI, nombre, titulo=titulo,
