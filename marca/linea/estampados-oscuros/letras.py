@@ -1,22 +1,30 @@
-"""Familia LETRAS METAL (piezas 21-23), una tinta, vector exacto.
+"""Familia LETRAS METAL · RELIQ (piezas 21-24), una tinta, vector exacto.
 
-21 fxcking-star-metal   «FXCKING STAR» metal: astas de navaja, púas en abanico radial arriba y abajo
-                        y un ala (abanico de 4 navajas) que nace de la F y de la R (~29 × 8 cm, pecho)
-22 star-metal           «STAR» donde la T ES la estrella de cuatro puntas (~22 × 12.5 cm): la versión
-                        limpia para anuncios y pecho chico
-23 espalda-daga         espalda de sudadera (~29 × 42 cm): la palabra arriba, una daga cuyo mango pasa
-                        entre la N y la G, y un costillar de navajas tejidas que nace detrás de la hoja
-                        (cortes de 1.35 mm o más: la felpa los tapa si son más finos)
+21 reliq-metal      «RELIQ» metal con alas de plumas-navaja (~28 cm de ancho: pecho o espalda de
+                    playera o sudadera)
+22 reliq-daga       «RELIQ» donde la I es una daga: el pomo sale muy arriba de la palabra y la hoja
+                    muy abajo (~22 cm de ancho)
+23 espalda-daga     espalda de sudadera (~29 × 40 cm): «RELIQ» entero sobre la guarda de una daga
+                    grande (la hoja va detrás y debajo, nunca parte una letra) y un núcleo de espinas
+24 monograma-r      sigilo: la R sola con púas, una daga en el asta y una estrella (~10 cm, pecho o
+                    manga)
 
-(La antigua 24 «arco gótico» se descartó en la revisión de dirección de arte.)
-
-Las letras se dibujan a mano con el motor `herramientas/graficos/trazos.py`. Tres pesos con
-contraste fuerte (asta 0.18·H, medio 0.105·H, pelo 0.06·H: 3 a 1); cada asta es una cuchilla con
-cintura que se alarga en púa o remata en rombo; las curvas (C, G, S, R) son trazos de pluma cuyo
-ancho depende de la dirección. Las púas las PIDE cada letra y una `Silueta` las reparte en abanico
-radial (arriba y abajo, de 10° en el centro a 55° en los extremos, largos alternados); si una púa
-tendría que doblarse demasiado para seguir el abanico, la letra remata en púa corta. Ninguna letra
-sale de una fuente.
+Cómo están hechas las letras (segunda vuelta, revisión de dirección de arte):
+- Cada letra es GEOMETRÍA EXACTA: astas y barras son polígonos de orillas rectas (nada de cintura
+  ni de pluma que ondule), las contraformas se sacan corriendo cada orilla hacia adentro su grosor
+  y cruzando las orillas corridas (esquinas en inglete, filosas).
+- Peso parejo: astas H/7, barras 0.12·H (un poco más delgadas: corrección óptica), diagonales
+  0.135·H. Letras condensadas con influencia gótica: cuenco de la R en punta, cortes en diagonal y
+  la Q como una O angulosa con rincones calados.
+- Cada asta vertical se alarga en una púa LARGA y delgada arriba y abajo. El largo NO es a mano:
+  una `Envolvente` simétrica (arco apuntado, más alta al centro) dice hasta dónde llega cada punta
+  y hacia dónde se abre (abanico), y se resuelve el largo exacto para que la punta caiga en ella.
+  Las barras (brazos de la E, pie de la L) terminan en púas laterales que se curvan hacia la
+  envolvente; algunas puntas se bifurcan (horquilla).
+- Las púas son navajas de flancos casi rectos: el tramo más fino que 0.5 mm mide menos de 9 mm.
+- Alas: 5 navajas curvas por lado en abanico de pluma, encimadas (cada una pasa sobre la de abajo
+  con un hueco limpio), con barbas del lado convexo.
+Ninguna letra sale de una fuente ni de otra marca.
 
 Ejecutar:
   python3 letras.py                  todas las piezas (svg/, png/, vistas/, revisión y hoja-letras)
@@ -25,13 +33,13 @@ Ejecutar:
   python3 letras.py --hoja           solo la hoja de contacto (con los PNG ya hechos)
   REVISION=carpeta python3 letras.py 22  además guarda la imagen de la revisión de impresión
 """
-import contextlib
 import math
 import os
 import sys
 
 import numpy as np
 import shapely
+from shapely.geometry import Point, Polygon
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, '..', 'herramientas', 'graficos'))
@@ -40,16 +48,66 @@ import trazos as T  # noqa: E402
 P = T.perfil
 
 # pesos (fracción de H)
-ASTA, MEDIO, PELO = 0.18, 0.105, 0.06
-PLUMA_ANG = -8.0          # pluma casi horizontal: lo vertical sale grueso y lo horizontal fino
-CRUCE = 0.9               # mm: hueco donde un trazo pasa sobre otro (playera)
+ASTA = 1 / 7          # astas verticales
+BARRA = 0.12          # barras horizontales
+DIAG = 0.135          # diagonales
+FINO_MAX = 9.0        # mm: largo máximo del tramo de una púa más fino que 0.5 mm
 
 
 def _norm(a):
     return (a + 180.0) % 360.0 - 180.0
 
 
-# ================================================================ trazos básicos
+# ================================================================ geometría exacta
+
+def poligono(pts):
+    return T.Forma.de_poligonos([np.asarray(pts, float)])
+
+
+def de_shapely(g):
+    return T.Forma.de_shapely(g)
+
+
+def interior(contorno, pesos):
+    """Contraforma de un polígono cuyas orillas tienen grosores distintos: cada orilla se corre
+    hacia adentro su grosor (mm) y los vértices nuevos son los cruces de las orillas corridas
+    (esquinas en inglete: filosas y exactas)."""
+    q = np.asarray(contorno, float)
+    n = len(q)
+    poly = Polygon(q)
+    lineas = []
+    for i in range(n):
+        a, b = q[i], q[(i + 1) % n]
+        d = (b - a) / np.linalg.norm(b - a)
+        nl = np.array([d[1], -d[0]])
+        m = (a + b) / 2
+        if not poly.contains(Point(*(m + nl * 1e-3))):
+            nl = -nl
+        lineas.append((a + nl * pesos[i], d))
+    out = []
+    for i in range(n):
+        (p1, d1), (p2, d2) = lineas[i - 1], lineas[i]
+        t, _ = np.linalg.solve(np.array([d1, -d2]).T, p2 - p1)
+        out.append(p1 + t * d1)
+    return np.array(out)
+
+
+def franja(a, b, w, ext=(0.0, 0.0)):
+    """Banda recta de ancho w de a a b (puntas perpendiculares), alargada ext mm en cada punta."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    d = (b - a) / np.linalg.norm(b - a)
+    n = np.array([-d[1], d[0]])
+    a2, b2 = a - d * ext[0], b + d * ext[1]
+    return np.array([a2 + n * w / 2, b2 + n * w / 2, b2 - n * w / 2, a2 - n * w / 2])
+
+
+def semiplano(p, normal, R=4000.0):
+    """Semiplano {x : (x − p)·normal ≤ 0} como polígono de shapely (para cortar en diagonal)."""
+    p = np.asarray(p, float)
+    n = np.asarray(normal, float) / np.linalg.norm(normal)
+    t = np.array([-n[1], n[0]])
+    return Polygon([p + t * R, p + t * R - n * R, p - t * R - n * R, p - t * R])
+
 
 def _trazo_tabla(c, anchos, tapa='plana', sesgo=0.0):
     """Trazo por la polilínea c con un ancho por muestra (mm)."""
@@ -62,401 +120,32 @@ def _trazo_tabla(c, anchos, tapa='plana', sesgo=0.0):
     return T.Trazo(c, wm, f, sesgo=sesgo, tapa=tapa)
 
 
-def aguja(origen, rumbo, ancho, largo, giro=0.0, tension=0.9, q=1.8, meter=0.5, contra=0.0, recta=False,
-          hombro=None):
-    """Púa que continúa un trazo: arranca `meter` mm adentro con el ancho pleno y se afila como
-    navaja. Con `hombro` (fracción, p. ej. 0.4) el afilado tiene dos tiempos: primero baja rápido
-    hasta hombro·ancho en los primeros mm y luego sigue como aguja larga y delgada (no zanahoria).
-    recta=True: flancos rectos (remate en rombo)."""
-    o = np.asarray(origen, float)
+def espina(base, rumbo, ancho, largo, giro=0.0, tension=1.0, meter=0.8, q=1.3, hombro=0.0, colmillo=0,
+           corte=0.55):
+    """Púa larga que continúa un asta: arranca `meter` mm adentro con el ancho del asta y se afila
+    como navaja de flancos casi rectos (exponente q, que se baja solo si hace falta para que el
+    tramo más fino que 0.5 mm no pase de FINO_MAX).
+
+    colmillo = ±1: la curva guía es la orilla del asta de ese lado (+1 = la orilla que queda a la
+    izquierda de quien va por la púa) y todo el ancho crece hacia el otro lado: la orilla de afuera
+    del asta sigue derecho en la púa y la de adentro se corta en diagonal (hombro de colmillo) hasta
+    `hombro`·ancho en un largo de `corte`·ancho; luego sigue la navaja recta."""
+    o = np.asarray(base, float)
     th = math.radians(rumbo)
     d = np.array([math.cos(th), math.sin(th)])
-    c0 = T.remuestrear(np.array([o - d * meter, o]))
-    c1 = T.clotoide(o, rumbo, largo, giro, tension, contra)
-    c = np.vstack([c0, c1[1:]])
+    c1 = T.clotoide(o, rumbo, largo, giro, tension)
+    c = np.vstack([T.remuestrear(np.array([o - d * meter, o])), c1[1:]])
     s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]) - meter
-    x = np.clip((largo - s) / max(largo, 1e-9), 0, 1)
-    if recta:
-        w = ancho * x
-    elif hombro:
-        a = min(0.32 * largo, 1.6 * ancho)
-        r = np.clip(1 - s / a, 0, 1)
-        rapido_ = T._h(r, 1.6)
-        w = ancho * (hombro * T._h(x, 1.35) + (1 - hombro) * rapido_)
-    else:
-        w = ancho * T._h(x, q)
-    return _trazo_tabla(c, w)
+    x = np.clip(s / largo, 0, 1)
+    w0 = ancho * (hombro if hombro else 1.0)
+    if w0 > 0.5 and largo > FINO_MAX:
+        q = min(q, math.log(0.5 / w0) / math.log(FINO_MAX / largo))
+    w = w0 * (1 - x) ** q
+    if hombro:
+        h = corte * ancho
+        w = np.where(s < h, np.maximum(w, ancho - (ancho - w0 * (1 - h / largo) ** q) * np.clip(s / h, 0, 1)), w)
+    return _trazo_tabla(c, w, sesgo=float(colmillo))
 
-
-def cuerpo_recto(a, b, ancho, cintura=0.08):
-    a, b = np.asarray(a, float), np.asarray(b, float)
-    c = T.remuestrear(np.array([a, b]))
-    u = np.linspace(0, 1, len(c))
-    w = ancho * (1 - cintura * np.sin(np.pi * u) ** 2)
-    return _trazo_tabla(c, w)
-
-
-def ancho_pluma(d, W, g, a=PLUMA_ANG):
-    r = np.radians(np.asarray(d, float) - a)
-    return np.abs(np.sin(r)) * W + np.abs(np.cos(r)) * g
-
-
-def cuerpo_curvo(puntos, W, g, a=PLUMA_ANG, alfa=0.5):
-    """Trazo suave que pasa por `puntos` con el ancho de una pluma ancha (W largo, g grosor)."""
-    c = T.catmull_rom(puntos, alfa=alfa)
-    t = T.tangentes(c)
-    d = np.degrees(np.arctan2(t[:, 1], t[:, 0]))
-    w = ancho_pluma(d, W, g, a)
-    # suaviza el ancho (sin saltos en las esquinas cerradas)
-    k = 9
-    w = np.convolve(np.pad(w, k, mode='edge'), np.ones(2 * k + 1) / (2 * k + 1), mode='same')[k:-k]
-    return _trazo_tabla(c, w), c, w
-
-
-# ================================================================ silueta: púas en abanico radial
-
-class Silueta:
-    """Reparte las púas que piden las letras en un abanico radial simétrico.
-
-    arriba / abajo: (largo en el centro, largo en los extremos) en mm a H = 39 (se escalan).
-    abre: (ángulo con la vertical en el centro, en los extremos). alterna: factor de las púas
-    cortas (largo, corto, largo…). doblez_max: si la púa tendría que doblarse más que esto para
-    seguir el abanico, no se da (la letra remata en púa corta). sep: separación mínima (grados)
-    entre púas vecinas del mismo lado."""
-
-    def __init__(self, H, semiancho, arriba=(17.0, 46.0), abajo=(18.0, 50.0), abre=(8.0, 58.0),
-                 alterna=0.55, doblez_max=60.0, sep=12.0, exp=1.3, eje_libre=0.0, barbas=True):
-        self.H, self.R = H, semiancho
-        self.arr, self.aba, self.abre = arriba, abajo, abre
-        self.alterna, self.doblez_max, self.sep, self.exp = alterna, doblez_max, sep, exp
-        self.eje_libre = eje_libre
-        self.barbas = barbas
-        self.esc = H / 39.0
-
-    def _phi(self, x):
-        t = min(1.0, abs(x) / self.R)
-        return self.abre[0] + (self.abre[1] - self.abre[0]) * t ** self.exp
-
-    def objetivo(self, tipo, x, phi=None):
-        phi = self._phi(x) if phi is None else phi
-        s = 1 if x >= 0 else -1
-        return (-90.0 + s * phi) if tipo == 'arriba' else (90.0 - s * phi)
-
-    def resolver(self, pedidos):
-        """pedidos: lista de dicts (p, rumbo, tipo, peso). Devuelve por pedido None o
-        dict(largo, giro, barba)."""
-        out = [None] * len(pedidos)
-        for tipo in ('arriba', 'abajo'):
-            L0, L1 = self.arr if tipo == 'arriba' else self.aba
-            idx = []
-            for i, pd in enumerate(pedidos):
-                libre = self.eje_libre[tipo == 'abajo'] if isinstance(self.eje_libre, tuple) else self.eje_libre
-                if pd['tipo'] != tipo or pd['peso'] <= 0 or abs(pd['p'][0]) < libre:
-                    continue
-                if abs(_norm(self.objetivo(tipo, pd['p'][0]) - pd['rumbo'])) > self.doblez_max:
-                    continue
-                idx.append(i)
-            for lado in (-1, 1):
-                ids = sorted([i for i in idx if (pedidos[i]['p'][0] >= 0) == (lado > 0)],
-                             key=lambda i: abs(pedidos[i]['p'][0]))
-                phis = []
-                for i in ids:
-                    ph = self._phi(pedidos[i]['p'][0])
-                    if phis:
-                        ph = max(ph, phis[-1] + self.sep)
-                    phis.append(ph)
-                n = len(ids)
-                for k, (i, ph) in enumerate(zip(ids, phis)):
-                    pd = pedidos[i]
-                    x = pd['p'][0]
-                    fin = self.objetivo(tipo, x, ph)
-                    if abs(_norm(fin - pd['rumbo'])) > self.doblez_max + 12:
-                        continue
-                    t = min(1.0, abs(x) / self.R)
-                    largo_ = (L0 + (L1 - L0) * t ** 1.4) * self.esc * pd['peso']
-                    corto = (n - 1 - k) % 2 == 1          # el de afuera es largo
-                    if corto:
-                        largo_ *= self.alterna
-                    out[i] = dict(largo=largo_, giro=_norm(fin - pd['rumbo']),
-                                  barba=self.barbas and (not corto) and largo_ > 17 * self.esc)
-        return out
-
-
-# ================================================================ letras
-
-class Letra:
-    """Una letra en x0 (orilla izquierda). Coordenadas normalizadas: x en H desde x0, y en H desde la
-    línea de mayúsculas (0) a la línea base (1), hacia abajo.
-
-    Cada extremo de un trazo lleva un remate: 'plano' (escondido en otro trazo), 'rombo' (punta
-    corta de flancos rectos), 'pua' (púa corta de navaja) o ('auto', tipo, peso, respaldo): pide
-    una púa larga a la silueta; si no se la da, usa el respaldo ('rombo' o 'pua')."""
-
-    def __init__(self, x0, H, plan):
-        self.x0, self.H, self.plan = x0, H, plan
-        self.formas = []          # tinta
-        self.encima = []          # trazos que pasan por encima de lo anterior con hueco
-        self.rajas = []
-        self.puas = []            # (trazo de la púa, largo, barba)
-
-    def Q(self, x, y):
-        return np.array([self.x0 + x * self.H, y * self.H])
-
-    # ---- remates
-    def _remate(self, punto, rumbo, ancho, spec):
-        if spec is None or spec == 'plano':
-            return None
-        if spec[0] == 'auto' and spec[3] is None:
-            r = self.plan.pedir(punto, rumbo, spec[1], spec[2])
-            if r is None:
-                return None
-            t = aguja(punto, rumbo, ancho, r['largo'], r['giro'], tension=0.85, meter=0.4)
-            self.puas.append((t, r['largo'], r['barba'], ancho))
-            return t
-        if spec == 'rombo':
-            return aguja(punto, rumbo, ancho, max(0.16 * self.H, 1.0 * ancho), q=1.7, meter=0.4)
-        if spec == 'pua':
-            return aguja(punto, rumbo, ancho, max(0.13 * self.H, 1.1 * ancho), q=1.7, meter=0.4)
-        if isinstance(spec, tuple) and spec[0] == 'pua':        # ('pua', largo_H, giro)
-            return aguja(punto, rumbo, ancho, spec[1] * self.H, spec[2] if len(spec) > 2 else 0.0,
-                         q=1.6, meter=0.4)
-        _, tipo, peso, resp = spec
-        r = self.plan.pedir(punto, rumbo, tipo, peso)
-        if r is None:
-            return self._remate(punto, rumbo, ancho, resp)
-        t = aguja(punto, rumbo, ancho, r['largo'], r['giro'], tension=0.85, meter=0.4,
-                  hombro=min(0.6, 3.0 / max(ancho, 1e-6)))
-        self.puas.append((t, r['largo'], r['barba'], ancho))
-        return t
-
-    # ---- trazos
-    def asta(self, a, b, ancho, ra='plano', rb='plano', cintura=0.08, raja=None, capa=None):
-        """Cuchilla recta de a a b (puntos normalizados) con remates en los extremos."""
-        A, B = self.Q(*a), self.Q(*b)
-        w = ancho * self.H
-        t = cuerpo_recto(A, B, w, cintura)
-        rumbo = T.angulo_de(B - A)
-        piezas = [t, self._remate(A, rumbo + 180, w, ra), self._remate(B, rumbo, w, rb)]
-        f = T.unir([p for p in piezas if p is not None])
-        (capa if capa is not None else self.formas).append(f)
-        if raja:
-            u0, u1 = raja
-            c = t.tramo(u0, u1)
-            self.rajas.append(T.Trazo(c, RAJA, P(0.5, 0.0, 0.0, 1.1, 1.1), minimo=RAJA_MIN))
-        return t
-
-    def curva(self, pts, W=ASTA, g=PELO, ra='plano', rb='plano', a=PLUMA_ANG, afila=(0.0, 0.0), capa=None):
-        """Trazo de pluma suave por los puntos. afila = (fracción del largo al principio, al final) en
-        la que el trazo se afila a cero siguiendo su curva (remate en gancho de navaja)."""
-        t, c, w = cuerpo_curvo([self.Q(*p) for p in pts], W * self.H, g * self.H, a)
-        if afila[0] or afila[1]:
-            s = t.s / t.L
-            k = np.ones_like(s)
-            if afila[0]:
-                k = np.minimum(k, T._h(np.clip(s / afila[0], 0, 1), 1.5))
-            if afila[1]:
-                k = np.minimum(k, T._h(np.clip((1 - s) / afila[1], 0, 1), 1.5))
-            wt = np.interp(t.s, np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]), w) * k
-            t = _trazo_tabla(t.c, wt)
-        r0 = T.angulo_de(c[0] - c[min(6, len(c) - 1)])
-        r1 = T.angulo_de(c[-1] - c[max(-7, -len(c))])
-        piezas = [t, self._remate(c[0], r0, w[0], ra), self._remate(c[-1], r1, w[-1], rb)]
-        f = T.unir([p for p in piezas if p is not None])
-        (capa if capa is not None else self.formas).append(f)
-        return t
-
-    def pelo(self, pts, ancho=PELO, ra='plano', rb='plano', curvo=True, capa=None):
-        """Rasgo fino (casi parejo) por los puntos."""
-        Ps = [self.Q(*p) for p in pts]
-        c = T.catmull_rom(Ps) if curvo and len(Ps) > 2 else T.remuestrear(np.array(Ps))
-        w = ancho * self.H
-        u = np.linspace(0, 1, len(c))
-        t = _trazo_tabla(c, w * (1 - 0.12 * np.sin(np.pi * u) ** 2))
-        r0 = T.angulo_de(c[0] - c[min(6, len(c) - 1)])
-        r1 = T.angulo_de(c[-1] - c[max(-7, -len(c))])
-        piezas = [t, self._remate(c[0], r0, w, ra), self._remate(c[-1], r1, w, rb)]
-        f = T.unir([p for p in piezas if p is not None])
-        (capa if capa is not None else self.formas).append(f)
-        return t
-
-    def pico(self, p, rumbo, ancho, spec):
-        """Púa suelta desde un punto de la letra (p. ej. el vértice de la A)."""
-        if spec is None:
-            return
-        r = self._remate(self.Q(*p), rumbo, ancho * self.H, spec)
-        if r is not None:
-            self.formas.append(r)
-
-    def final(self):
-        f = T.unir(self.formas)
-        for e in self.encima:
-            f = T.cruzar(f, e, CRUCE)
-        if self.rajas:
-            f = f - T.unir(self.rajas)
-        return f
-
-
-RAJA = 0.95       # mm: ancho de las rajas en el centro (se afilan a RAJA_MIN en los extremos)
-RAJA_MIN = T.HUECO_MIN
-
-
-@contextlib.contextmanager
-def cortes_de(raja, raja_min, cruce):
-    """Cambia por un rato el ancho de rajas y cruces de las letras (la sudadera pide cortes más anchos)."""
-    global RAJA, RAJA_MIN, CRUCE
-    antes = RAJA, RAJA_MIN, CRUCE
-    RAJA, RAJA_MIN, CRUCE = raja, raja_min, cruce
-    try:
-        yield
-    finally:
-        RAJA, RAJA_MIN, CRUCE = antes
-
-
-def L_F(L):
-    L.asta((0.1, 0.02), (0.1, 1.0), ASTA, ra=('pua', 0.2, -28), rb=('auto', 'abajo', 1.0, 'rombo'))
-    L.pelo([(0.14, 0.06), (0.3, 0.02), (0.48, -0.03)], PELO, rb=('pua', 0.16, 40))
-    L.pelo([(0.12, 0.47), (0.25, 0.46), (0.37, 0.43)], PELO, rb=('pua', 0.12, 40))
-    return 0.47
-
-
-def L_X(L):
-    L.asta((0.55, 0.0), (0.06, 1.0), MEDIO * 0.85, ra=('auto', 'arriba', 0.75, 'pua'),
-           rb=('auto', 'abajo', 0.85, 'pua'), cintura=0.0)
-    L.asta((0.07, 0.0), (0.57, 1.0), ASTA, ra=('auto', 'arriba', 1.0, 'rombo'),
-           rb=('auto', 'abajo', 0.9, 'rombo'), raja=(0.22, 0.78), capa=L.encima)
-    return 0.62
-
-
-def L_C(L):
-    L.curva([(0.47, 0.2), (0.45, 0.06), (0.35, 0.0), (0.19, 0.01), (0.08, 0.16), (0.075, 0.5), (0.085, 0.84),
-             (0.19, 0.995), (0.38, 0.99), (0.46, 0.92), (0.48, 0.8)], afila=(0.09, 0.07))
-    L.pico((0.25, 0.005), -90, 0.075, ('auto', 'arriba', 0.75, None))
-    return 0.5
-
-
-def L_K(L):
-    L.asta((0.1, 0.0), (0.1, 1.0), ASTA, ra=('auto', 'arriba', 1.0, 'rombo'), rb=('auto', 'abajo', 1.0, 'rombo'),
-           raja=(0.16, 0.84))
-    L.asta((0.15, 0.58), (0.49, 0.02), MEDIO, ra='plano', rb=('auto', 'arriba', 0.8, 'pua'), cintura=0.0)
-    L.asta((0.25, 0.42), (0.56, 1.0), ASTA * 0.92, ra='plano', rb=('auto', 'abajo', 0.9, 'pua'))
-    return 0.56
-
-
-def L_I(L):
-    L.asta((0.1, 0.0), (0.1, 1.0), ASTA, ra=('auto', 'arriba', 1.15, 'rombo'), rb=('auto', 'abajo', 1.0, 'rombo'))
-    return 0.2
-
-
-def L_N(L):
-    L.asta((0.08, 0.04), (0.08, 1.0), MEDIO, ra='plano', rb=('auto', 'abajo', 1.0, 'pua'), cintura=0.0)
-    L.asta((0.06, 0.0), (0.55, 1.0), ASTA, ra=('auto', 'arriba', 0.9, 'rombo'), rb='rombo', raja=(0.2, 0.8))
-    L.asta((0.55, 0.0), (0.55, 0.96), MEDIO, ra=('auto', 'arriba', 1.0, 'pua'), rb='plano', cintura=0.0)
-    return 0.63
-
-
-def L_G(L):
-    L.curva([(0.48, 0.2), (0.46, 0.06), (0.36, 0.0), (0.2, 0.01), (0.085, 0.16), (0.08, 0.5), (0.09, 0.84),
-             (0.2, 0.995), (0.5, 0.985)], afila=(0.09, 0.0))
-    L.pico((0.26, 0.008), -90, 0.075, ('auto', 'arriba', 0.75, None))
-    L.pelo([(0.27, 0.53), (0.4, 0.51), (0.53, 0.5)], PELO * 1.1)
-    L.asta((0.51, 0.49), (0.51, 0.99), MEDIO * 1.15, ra='plano', rb=('auto', 'abajo', 0.8, 'pua'), cintura=0.0)
-    return 0.57
-
-
-def L_S(L):
-    L.curva([(0.47, 0.21), (0.45, 0.06), (0.36, 0.0), (0.18, 0.0), (0.065, 0.12), (0.075, 0.31), (0.25, 0.47),
-             (0.42, 0.64), (0.43, 0.87), (0.32, 0.995), (0.12, 0.99), (0.04, 0.93), (0.02, 0.8)],
-            afila=(0.07, 0.07))
-    # púas fuera del eje vertical (arriba a la derecha, abajo a la izquierda) para que no lea "$"
-    L.pico((0.39, 0.012), -74, 0.07, ('auto', 'arriba', 0.7, None))
-    L.pico((0.1, 0.975), 108, 0.07, ('auto', 'abajo', 0.7, None))
-    return 0.5
-
-
-def L_T(L):
-    L.pelo([(0.0, 0.06), (0.3, 0.02), (0.6, 0.06)], PELO * 1.1, ra=('pua', 0.12, -40), rb=('pua', 0.12, 40))
-    L.asta((0.3, 0.03), (0.3, 1.0), ASTA, ra=('auto', 'arriba', 0.8, 'rombo'), rb=('auto', 'abajo', 1.0, 'rombo'))
-    return 0.6
-
-
-def L_A(L):
-    L.asta((0.33, 0.02), (0.59, 1.0), ASTA, ra='plano', rb=('auto', 'abajo', 1.0, 'pua'), raja=(0.2, 0.8))
-    L.asta((0.31, 0.05), (0.04, 1.0), MEDIO, ra='plano', rb=('auto', 'abajo', 0.85, 'pua'), cintura=0.0)
-    L.pelo([(0.15, 0.63), (0.31, 0.62), (0.48, 0.6)], PELO)
-    L.pico((0.32, 0.03), -90, ASTA * 0.7, ('auto', 'arriba', 1.0, 'rombo'))
-    return 0.6
-
-
-def L_R(L):
-    L.asta((0.1, 0.0), (0.1, 1.0), ASTA, ra=('auto', 'arriba', 0.8, 'rombo'), rb=('auto', 'abajo', 0.9, 'rombo'),
-           raja=(0.16, 0.84))
-    L.curva([(0.1, 0.035), (0.33, 0.0), (0.47, 0.11), (0.475, 0.31), (0.37, 0.46), (0.2, 0.485), (0.08, 0.48)],
-            W=ASTA * 0.9)
-    L.asta((0.26, 0.46), (0.57, 1.0), ASTA * 0.92, ra='plano', rb=('auto', 'abajo', 1.0, 'pua'))
-    return 0.57
-
-
-ALFABETO = {'F': L_F, 'X': L_X, 'C': L_C, 'K': L_K, 'I': L_I, 'N': L_N, 'G': L_G, 'S': L_S,
-            'T': L_T, 'A': L_A, 'R': L_R}
-
-
-class _Plan:
-    """Primera pasada: anota lo que piden las letras. Segunda: entrega lo que resolvió la silueta."""
-
-    def __init__(self, respuestas=None):
-        self.pedidos = []
-        self.resp = respuestas
-        self.i = 0
-
-    def pedir(self, p, rumbo, tipo, peso):
-        self.pedidos.append(dict(p=np.asarray(p, float), rumbo=_norm(rumbo), tipo=tipo, peso=peso))
-        if self.resp is None:
-            return None
-        r = self.resp[self.i]
-        self.i += 1
-        return r
-
-
-def avances(texto, H, hueco=0.09, espacio=0.32, kern=None):
-    kern = kern or {}
-    xs, x, prev = [], 0.0, None
-    for ch in texto:
-        if ch == ' ':
-            x += espacio * H
-            prev = None
-            xs.append(None)
-            continue
-        if prev:
-            x += kern.get(prev + ch, 0.0) * H
-        xs.append(x)
-        x += ALFABETO[ch](Letra(0, 10, _Plan())) * H + hueco * H
-        prev = ch
-    return xs, x - hueco * H
-
-
-def palabra(texto, H, sil, hueco=0.09, espacio=0.32, kern=None, centro=0.0, especiales=None):
-    """Letras de `texto` centradas en x = centro. Devuelve (lista de Letra, x de cada letra)."""
-    xs, ancho = avances(texto, H, hueco, espacio, kern)
-    x0 = centro - ancho / 2
-    especiales = especiales or {}
-
-    def dibujar(plan):
-        letras = []
-        for i, (ch, x) in enumerate(zip(texto, xs)):
-            if x is None:
-                continue
-            L = Letra(x0 + x, H, plan)
-            (especiales.get(i) or ALFABETO[ch])(L)
-            letras.append(L)
-        return letras
-    p1 = _Plan()
-    dibujar(p1)
-    resp = sil.resolver(p1.pedidos)
-    letras = dibujar(_Plan(resp))
-    return letras, [x0 + x for x in xs if x is not None]
-
-
-# ================================================================ remates finos
 
 def lado_convexo(t, u0=0.4, u1=0.9):
     """+1 si la orilla izquierda del trazo es la de afuera de la curva entre u0 y u1."""
@@ -465,184 +154,454 @@ def lado_convexo(t, u0=0.4, u1=0.9):
     return 1 if th[-1] - th[0] > 0 else -1
 
 
-def barba(t, u, largo, lado=None, angulo=30.0, ancho=None, giro=None):
-    """Una barba (espina larga que sigue la curva) en la orilla convexa de `t`, fundida con filete."""
+def barba(t, u, largo, lado=None, angulo=26.0, ancho=None, giro=-6.0, q=1.6, r=0.4):
+    """Barba (espina larga que sigue la curva) en la orilla convexa de `t`, fundida con filete."""
     lado = lado or lado_convexo(t, max(0.0, u - 0.15), min(1.0, u + 0.3))
-    if giro is None:
-        # que doble como su padre (el padre dobla hacia el lado cóncavo = -lado)
-        giro = -8.0
     w = ancho or max(0.42 * t.ancho_en(u), 1.1)
-    b = T.brotar(t, u, lado, largo, giro=giro, angulo=angulo, ancho=w, tension=0.9, suelta=0.28, q=1.8)
-    return T.filete(t.forma(), [b], r=0.35)
+    b = T.brotar(t, u, lado, largo, giro=giro, angulo=angulo, ancho=w, tension=0.9, suelta=0.28, q=q)
+    return T.filete(t.forma(), [b], r=r)
 
 
-def barbas_de(letras, H, minimo=24.0):
-    """Una barba en las púas largas que la silueta marcó (alternas): a 40 % de la púa, del lado de
-    afuera de la curva, de 0.3 del largo, a ~28° y doblando con ella."""
-    out = []
-    for L in letras:
-        for t, largo_, con, w in L.puas:
-            if not con or largo_ < minimo:
-                continue
-            u = 0.4
-            lado = lado_convexo(t, 0.2, 0.95)
-            b = T.brotar(t, u, lado, 0.3 * largo_, giro=-8.0, angulo=28.0, ancho=max(0.55 * t.ancho_en(u), 1.1),
-                         tension=0.9, suelta=0.3, q=1.6)
-            out.append(T.filete(t.forma(), [b], r=0.4))
-    return out
+# ================================================================ envolvente simétrica
+
+class Envolvente:
+    """Silueta de las puntas: arco apuntado simétrico respecto a x = xc.
+
+    arriba / abajo: (alto en el centro, alto en los extremos) en mm, medidos desde la línea de
+    mayúsculas hacia arriba y desde la línea base hacia abajo. R: semiancho (mm) donde se alcanza el
+    alto de los extremos. p: forma del arco (1 = rombo, 1.5-2 = arco gótico). abre: ángulo con la
+    vertical del rumbo final de las púas (en el centro, en los extremos)."""
+
+    def __init__(self, H, xc, R, arriba, abajo, abre=(3.0, 38.0), p=1.6):
+        self.H, self.xc, self.R = H, xc, R
+        self.arr, self.aba, self.abre, self.p = arriba, abajo, abre, p
+
+    def _t(self, x):
+        return min(1.0, abs(x - self.xc) / self.R)
+
+    def alto(self, tipo, x):
+        A0, A1 = self.arr if tipo == 'arriba' else self.aba
+        return A1 + (A0 - A1) * (1 - self._t(x) ** self.p)
+
+    def y_punta(self, tipo, x, peso=1.0):
+        return -peso * self.alto('arriba', x) if tipo == 'arriba' else self.H + peso * self.alto('abajo', x)
+
+    def rumbo_final(self, tipo, x):
+        t = self._t(x)
+        phi = self.abre[0] + (self.abre[1] - self.abre[0]) * t ** 1.2
+        s = 1.0 if x >= self.xc else -1.0
+        return (-90.0 + s * phi) if tipo == 'arriba' else (90.0 - s * phi)
+
+    def resolver(self, base, rumbo, tipo, peso=1.0, tension=1.0, fin=None):
+        """(largo, giro) de la púa que sale de `base` con `rumbo` y cuya punta cae en la envolvente
+        (a `peso` de su alto). `fin`: rumbo final a mano (si no, el del abanico)."""
+        base = np.asarray(base, float)
+        auto = fin is None
+        if auto:
+            # el rumbo final depende de dónde cae la punta: unas pasadas bastan
+            fin = self.rumbo_final(tipo, base[0])
+        for _ in range(4):
+            giro = _norm(fin - rumbo)
+            v = T.clotoide((0.0, 0.0), rumbo, 100.0, giro, tension, paso=0.5)[-1] / 100.0
+            lo, hi = 0.5, 600.0
+            for _ in range(60):
+                L = (lo + hi) / 2
+                tip = base + v * L
+                yt = self.y_punta(tipo, tip[0], peso)
+                pasa = tip[1] < yt if tipo == 'arriba' else tip[1] > yt
+                if pasa:
+                    hi = L
+                else:
+                    lo = L
+            if not auto:
+                break
+            nuevo = self.rumbo_final(tipo, (base + v * L)[0])
+            if abs(_norm(nuevo - fin)) < 0.5:
+                break
+            fin = nuevo
+        return L, giro
 
 
-# ================================================================ alas de murciélago
+# ================================================================ letras
 
-def ala(raiz, H, lado=-1, escala=1.0, largos=(1.65, 1.16, 0.75, 0.5), anchos=(0.27, 0.17, 0.125, 0.095),
-        salidas=(190.0, 168.0, 147.0, 128.0), giros=(26.0, 24.0, 21.0, 18.0), alturas=(0.0, 0.1, 0.2, 0.3),
-        tension=(1.6, 1.5, 1.4, 1.3), sesgo=-0.3, vientre=0.24, barba_u=0.52):
-    """Ala del lado izquierdo (la derecha es su espejo): abanico de 4 cuchillas que nacen juntas en la
-    orilla de la letra (raíz en mm, escondida en el asta) y se abren de arriba hacia abajo (de 10° sobre
-    la horizontal a 52° bajo ella). Largos 100/70/45/30 %; cada una se levanta en la punta (curvatura que
-    se cierra hacia la punta) y la principal termina a ~35° de la horizontal. Una barba en la principal."""
+class Glifo:
+    """Una letra con orilla izquierda en x0. Coordenadas normalizadas: x en H desde x0, y en H desde
+    la línea de mayúsculas (0) hasta la línea base (1), hacia abajo."""
+
+    def __init__(self, x0, H, env, ancho):
+        self.x0, self.H, self.env, self.ancho = x0, H, env, ancho
+        self.tinta = []         # cuerpo de la letra
+        self.contras = []       # contraformas (se restan del cuerpo)
+        self.puas = []          # púas (Trazo) que se suman después de calar
+        self.extra = []         # formas que se suman tal cual (horquillas, barbas)
+        self.encima = []        # formas que pasan por encima del resto con hueco
+
+    def Q(self, x, y):
+        return np.array([self.x0 + x * self.H, y * self.H])
+
+    def pol(self, pts):
+        f = poligono([self.Q(*p) for p in pts])
+        self.tinta.append(f)
+        return f
+
+    def rect(self, x0, y0, x1, y1):
+        return self.pol([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+    def cuenco(self, pts, pesos):
+        """Cuenco de orillas rectas: contorno exterior `pts` y grosor (fracción de H) por orilla."""
+        q = np.array([self.Q(*p) for p in pts])
+        self.tinta.append(poligono(q))
+        self.contras.append(poligono(interior(q, [w * self.H for w in pesos])))
+
+    def barra(self, a, b, w, corte_a=None, corte_b=None):
+        """Barra recta de a a b (normalizados) de ancho w·H. corte_*: (punto, normal) normalizados
+        de un corte recto en ese extremo (la barra se alarga y se corta ahí)."""
+        A, B = self.Q(*a), self.Q(*b)
+        g = Polygon(franja(A, B, w * self.H, (0.6 * self.H if corte_a else 0, 0.6 * self.H if corte_b else 0)))
+        for c in (corte_a, corte_b):
+            if c:
+                g = g.intersection(semiplano(self.Q(*c[0]), c[1]))
+        f = de_shapely(g)
+        self.tinta.append(f)
+        return f
+
+    def pua(self, p, rumbo, ancho, tipo, peso=1.0, tension=1.0, fin=None, q=1.3, hombro=None,
+            horquilla=None, largo=None, meter=0.8, lado=None, corte=0.55):
+        """Púa que sale del centro p (normalizado) del extremo de un trazo, con `rumbo` y ancho·H en
+        la base. Con `largo` (fracción de H) el largo es fijo; si no, la envolvente lo resuelve.
+        lado: orilla que sigue derecho en la púa (−1 izquierda, +1 derecha en pantalla, 0 = púa
+        centrada; None = la de afuera según el abanico). hombro: ancho tras el corte diagonal
+        (fracción; por omisión 0.55 en púas de colmillo). horquilla = (u, lado, fracción del largo,
+        ángulo): una rama que se abre de la púa (punta bifurcada)."""
+        H = self.H
+        w = ancho * H
+        th = math.radians(rumbo)
+        d = np.array([math.cos(th), math.sin(th)])
+        perp = np.array([-d[1], d[0]])
+        centro = self.Q(*p)
+        if lado is None:
+            lado = 1 if (self.env is None or centro[0] >= self.env.xc) else -1
+        if lado:
+            fuera = perp if perp[0] * lado > 0 else -perp
+            base = centro + fuera * w / 2
+            n_izq = np.array([d[1], -d[0]])
+            colmillo = 1 if np.dot(-fuera, n_izq) > 0 else -1
+            hombro = 0.55 if hombro is None else hombro
+        else:
+            base, colmillo = centro, 0
+            hombro = 0.0 if hombro is None else hombro
+        if largo is not None:
+            L, giro = largo * H, (_norm(fin - rumbo) if fin is not None else 0.0)
+        else:
+            L, giro = self.env.resolver(base, rumbo, tipo, peso, tension, fin)
+        t = espina(base, rumbo, w, L, giro, tension, q=q, hombro=hombro, meter=meter, colmillo=colmillo,
+                   corte=corte)
+        self.puas.append(t)
+        if horquilla:
+            u, lh, f, ang = horquilla
+            b = T.brotar(t, u, lh, f * L, giro=-ang * 0.35, angulo=ang, ancho=max(0.62 * t.ancho_en(u), 1.0),
+                         tension=0.9, suelta=0.3, q=1.25)
+            self.extra.append(T.filete(t.forma(), [b], r=0.35))
+        return t
+
+    def final(self):
+        f = T.unir(self.tinta)
+        if self.contras:
+            f = f - T.unir(self.contras)
+        f = T.unir(f, self.puas, self.extra)
+        for e in self.encima:
+            f = T.cruzar(f, e, self.hueco_cruce)
+        return f
+
+    hueco_cruce = 0.9
+
+
+A, B, D = ASTA, BARRA, DIAG
+
+
+def letra_R(g, pierna_fin=None, pierna_peso=0.5, horquilla=True, cuerno=True, gavilan=0.0):
+    g.rect(0, 0, A, 1)
+    if gavilan:
+        # la barra de arriba sale a la izquierda del asta y sube en púa (gavilán, como de guarda)
+        g.rect(-0.02, 0, A / 2, B)
+        g.pua((-0.02, B / 2), 180, B, None, largo=gavilan, fin=-118, tension=1.3, lado=0, q=1.2)
+    # cuenco en punta: barra arriba, diagonal, lado derecho, diagonal de regreso y cierre al asta
+    g.cuenco([(A / 2, 0), (0.39, 0), (0.575, 0.15), (0.575, 0.305), (0.345, 0.525), (A / 2, 0.525)],
+             [B, D, A, D, B, A / 2])
+    # pierna: diagonal del cuenco a la línea base; arriba se esconde en la barra del cuenco
+    pie = (0.55, 1.0)
+    g.barra((0.29, 0.40), pie, A, corte_a=((0, 0.44), (0, -1)))
+    ang = math.degrees(math.atan2(pie[1] - 0.40, pie[0] - 0.29))
+    g.pua((A / 2, 0), -90, A, 'arriba', 1.0, lado=-1)
+    g.pua((A / 2, 1), 90, A, 'abajo', 1.0, lado=-1,
+          horquilla=(0.42, -1, 0.26, 22) if horquilla else None)
+    if cuerno:
+        # cuerno del hombro del cuenco (equilibra la púa izquierda de la Q)
+        g.pua((0.43, 0.035), -90, 0.085, 'arriba', 0.62, lado=0, hombro=0.0, meter=1.2, tension=1.3)
+    # la pierna sigue en púa que se dobla hacia afuera como las demás (garra bajo la R)
+    g.pua(pie, ang, A, 'abajo', pierna_peso, fin=pierna_fin, tension=0.9, lado=0)
+    return 0.6
+
+
+def brazo(g, y0, x1, grueso, largo, giro, tipo=None):
+    """Brazo horizontal de la E o pie de la L: barra recta del asta a x1 y una púa lateral que la
+    continúa `largo` (fracción de H) y se dobla `giro` grados (− hacia arriba, + hacia abajo)."""
+    g.rect(A - 0.01, y0, x1 + 0.005, y0 + grueso)
+    g.pua((x1, y0 + grueso / 2), 0, grueso, tipo, largo=largo, fin=giro, tension=1.4, lado=0, q=1.15)
+
+
+def letra_E(g):
+    g.rect(0, 0, A, 1)
+    # brazos rectos del peso de barra que se alargan en púas laterales (arriba sube, abajo baja)
+    brazo(g, 0, 0.25, B, 0.24, -30)
+    brazo(g, 0.44, 0.19, B * 0.95, 0.17, 0)
+    brazo(g, 1 - B, 0.25, B, 0.24, 30)
+    g.pua((A / 2, 0), -90, A, 'arriba', 1.0)
+    g.pua((A / 2, 1), 90, A, 'abajo', 1.0)
+    return 0.44
+
+
+def letra_L(g, cruz=True, arriba=1.0, abajo=1.0):
+    g.rect(0, 0, A, 1)
+    brazo(g, 1 - B, 0.27, B, 0.24, 30)
+    if arriba:
+        t = g.pua((A / 2, 0), -90, A * (1.06 if cruz else 1.0), 'arriba', arriba, lado=0 if cruz else None)
+        if cruz:
+            # cruz en la púa del centro: dos barbas iguales que se abren hacia arriba
+            for lh in (-1, 1):
+                b = T.brotar(t, 0.2, lh, 0.26 * t.L, giro=-6, angulo=38, ancho=0.5 * t.ancho_en(0.2),
+                             tension=0.9, suelta=0.25, q=1.25)
+                g.extra.append(T.filete(t.forma(), [b], r=0.35))
+    if abajo:
+        g.pua((A / 2, 1), 90, A * (1.06 if cruz else 1.0), 'abajo', abajo, lado=0 if cruz else None)
+    return 0.44
+
+
+def letra_I(g):
+    g.rect(0, 0, A, 1)
+    g.pua((A / 2, 0), -90, A, 'arriba', 1.0)
+    g.pua((A / 2, 1), 90, A, 'abajo', 1.0)
+    return A
+
+
+def letra_Q(g, w=0.6, cola='cae', izq_arriba=0.62, izq_abajo=0.55, gavilan=0.0):
+    g.rect(0, 0, A, 1)
+    if gavilan:
+        g.rect(w - A / 2, 0, w + 0.02, B)
+        g.pua((w + 0.02, B / 2), 0, B, None, largo=gavilan, fin=-62, tension=1.3, lado=0, q=1.2)
+    g.rect(w - A, 0, w, 1)
+    g.rect(A - 0.01, 0, w - A + 0.01, B)
+    g.rect(A - 0.01, 1 - B, w - A + 0.01, 1)
+    # rincones calados en diagonal (arriba a la izquierda y abajo a la derecha: O gótica)
+    c = 0.11
+    g.pol([(A - 0.01, B - 0.01), (A + c, B - 0.01), (A - 0.01, B + c)])
+    g.pol([(w - A + 0.01, 1 - B + 0.01), (w - A - c, 1 - B + 0.01), (w - A + 0.01, 1 - B - c)])
+    if izq_arriba:
+        g.pua((A / 2, 0), -90, A, 'arriba', izq_arriba, lado=-1)
+    if izq_abajo:
+        g.pua((A / 2, 1), 90, A, 'abajo', izq_abajo, lado=-1)
+    g.pua((w - A / 2, 0), -90, A, 'arriba', 1.0, lado=1)
+    H = g.H
+    if cola == 'cae':
+        # la cola: navaja que nace dentro de la O, cruza la esquina de abajo por encima y baja en curva
+        t = T.garra(g.Q(0.22, 0.52), 38, 1.45 * H, 44, A * H * 1.1, tension=1.0, vientre=0.3,
+                    raiz=0.0, p=1.3, q=1.5, sesgo=0.35)
+        g.encima.append(t.forma())
+    elif cola == 'barre':
+        # cola larga que barre hacia la derecha bajo la línea base y remata subiendo (contrapesa la
+        # palabra cuando la composición se centra en la I)
+        t = T.garra(g.Q(0.2, 0.5), 50, 2.3 * H, -62, A * H * 1.15, tension=0.7, contra=8, vientre=0.26,
+                    raiz=0.0, p=1.3, q=1.6, sesgo=0.4)
+        lc = lado_convexo(t, 0.4, 0.95)
+        b1 = T.brotar(t, 0.62, lc, 0.2 * t.L, giro=-6, angulo=24, ancho=0.4 * t.ancho_en(0.62), tension=0.9,
+                      suelta=0.3, q=1.3)
+        g.encima.append(T.filete(t.forma(), [b1], r=0.35))
+    return w
+
+
+def hueco_I(g):
+    """Lugar de la I cuando la dibuja otra cosa (la daga)."""
+    return A
+
+
+ALFABETO = {'R': letra_R, 'E': letra_E, 'L': letra_L, 'I': letra_I, 'Q': letra_Q}
+
+
+def palabra(texto, H, env_kw, hueco=0.1, especiales=None, kern=None, centro_en=None):
+    """Letras de `texto` con el centro de la caja de avance en x = 0 (o, con `centro_en`, el centro
+    de esa letra). env_kw: argumentos de la Envolvente. Devuelve (lista de Glifo, x0 de cada letra,
+    ancho total)."""
+    especiales = especiales or {}
+    kern = kern or {}
+    anchos = []
+    for i, ch in enumerate(texto):
+        # primera pasada a escala chica solo para medir el avance de cada letra
+        g = Glifo(0, 10, Envolvente(10, 0, 10, (5, 5), (5, 5)), 0)
+        anchos.append((especiales.get(i) or ALFABETO[ch])(g))
+    xs, x = [], 0.0
+    for i, ch in enumerate(texto):
+        if i:
+            x += kern.get(texto[i - 1] + ch, 0.0) * H
+        xs.append(x)
+        x += anchos[i] * H + hueco * H
+    total = x - hueco * H
+    c = total / 2 if centro_en is None else xs[centro_en] + anchos[centro_en] * H / 2
+    xs = [v - c for v in xs]
+    env = Envolvente(H, **env_kw)
+    letras = []
+    for i, ch in enumerate(texto):
+        g = Glifo(xs[i], H, env, anchos[i])
+        (especiales.get(i) or ALFABETO[ch])(g)
+        letras.append(g)
+    return letras, xs, total
+
+
+# ================================================================ alas de plumas-navaja
+
+def ala(raiz, H, largos=(2.05, 1.78, 1.52, 1.27, 1.03), anchos=(0.19, 0.18, 0.17, 0.16, 0.15),
+        rumbos=(208.0, 194.0, 180.0, 166.0, 152.0), giros=(34.0, 32.0, 30.0, 28.0, 26.0),
+        alturas=(0.1, 0.21, 0.32, 0.43, 0.54), tension=1.3, hueco=1.0,
+        barbas=((0.46, 0.27), (0.68, 0.17)), raiz_limpia=0.35):
+    """Ala IZQUIERDA (la derecha es su espejo): navajas curvas que nacen escalonadas en la orilla de
+    afuera del asta (raíz = (x de esa orilla, y de la línea de mayúsculas)) y se abren en abanico de
+    pluma, de la de arriba (la más larga) a la de abajo. Cada navaja se levanta hacia la punta, pasa
+    por ENCIMA de la de abajo con un hueco limpio (capas de pluma) y lleva barbas del lado convexo
+    (abajo) que apuntan hacia la punta."""
     rx, ry = raiz
-    piezas = []
-    ts = []
-    for Lh, w, sal, gi, dy, te in zip(largos, anchos, salidas, giros, alturas, tension):
-        c = T.clotoide((rx, ry + dy * H), sal, Lh * H * escala, gi, te)
-        t = T.Trazo(c, w * H * escala, P(vientre, 0.7, 0.0, 1.0, 1.8), sesgo=sesgo, tapa='plana')
-        ts.append(t)
-        piezas.append(t)
-    t = ts[0]
-    if barba_u:
-        lc = lado_convexo(t, 0.3, 0.9)
-        piezas.append(T.brotar(t, barba_u, -lc, 0.3 * t.L, giro=-6, angulo=26, ancho=0.4 * t.ancho_en(barba_u),
-                               tension=0.9, suelta=0.3, q=1.7))
-    f = T.unir(piezas)
-    f = T.Forma.de_shapely(f.a_shapely().buffer(0.8, quad_segs=12).buffer(-0.8, quad_segs=12))
-    if lado > 0:
-        f = f.espejo(rx)
-    return f
+    plumas = []
+    for i in range(len(largos)):
+        t = T.garra((rx + 0.06 * H, ry + alturas[i] * H), rumbos[i], largos[i] * H, giros[i], anchos[i] * H,
+                    tension=tension, vientre=0.24, raiz=0.9, p=1.0, q=1.4, sesgo=-0.3)
+        lc = lado_convexo(t, 0.3, 0.95)
+        hijos = [T.brotar(t, u, lc, fr * t.L, giro=-4, angulo=17, ancho=0.34 * t.ancho_en(u), tension=0.9,
+                          suelta=0.35, q=1.2) for u, fr in barbas]
+        plumas.append(T.filete(t.forma(), hijos, r=0.35))
+    out = plumas[-1]
+    for f in reversed(plumas[:-1]):
+        out = T.unir(T.recortar_con_hueco(out, f, hueco), f)
+    # junto a la raíz, las astillas que dejan los huecos al juntarse se quitan (apertura local)
+    zona = T.Forma.de_poligonos([np.array([[rx - raiz_limpia * H, ry - H], [rx + H, ry - H],
+                                           [rx + H, ry + 2 * H], [rx - raiz_limpia * H, ry + 2 * H]], float)])
+    return T.unir((out & zona).abrir(0.32), out - zona)
 
 
-# ================================================================ el logo
+# ================================================================ previas
 
-def separar(formas, holgura=0.8, roce=0.6):
-    """Dos letras que se rozan sin querer (más cerca que `holgura` y encimadas menos de `roce` mm²)
-    dejan un canal que se tapa al imprimir: a la de la derecha se le corta lo que entra en la holgura,
-    y la punta queda limpia. Las uniones a propósito (encimadas de verdad) no se tocan."""
-    g = [f.a_shapely() for f in formas]
-    out = list(formas)
-    for j in range(1, len(g)):
-        for i in range(j):
-            if g[i].distance(g[j]) < holgura and g[i].intersection(g[j]).area < roce:
-                out[j] = sin_islas(T.recortar_con_hueco(out[j], formas[i], holgura), 1.0)
-    return out
+def recorte(forma, ruta, caja_mm, dpi=150):
+    """Vista de un pedazo (x0, y0, x1, y1 en mm) a `dpi`, para mirar de cerca."""
+    x0, y0, x1, y1 = caja_mm
+    ventana = T.Forma.de_poligonos([np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], float)])
+    f = forma & ventana
+    cv = T.curvas_bezier(f, tol=0.03)
+    m = T.rasterizar(cv, (x0, y0, x1 - x0, y1 - y0), dpi=dpi, sobre=3, migaja_px=0)
+    T.vista_tela(m, ruta, dpi=dpi, alto_px=10000, margen_mm=0)
 
 
-def logo_metal(H=34.0, texto='FXCKING STAR', sil_kw=None, alas=True, ala_kw=None, kern=None,
-               especiales=None, espacio=0.32, raiz_ala=(0.36, 0.3), encima=None, barba_min=24.0,
-               eje_entre=None, holgura=0.8):
-    """Letras + púas en abanico + alas. Devuelve (forma, datos). `holgura`: hueco mínimo (mm) entre
-    dos letras que casi se tocan sin querer."""
-    xs, ancho = avances(texto, H, espacio=espacio, kern=kern)
-    R = ancho / 2
-    kw = dict()
-    kw.update(sil_kw or {})
-    sil = Silueta(H, R, **kw)
-    letras, xs = palabra(texto, H, sil, espacio=espacio, kern=kern, especiales=especiales)
-    finales = [L.final() for L in letras]
-    if encima is not None:
-        # la letra `encima` pasa sobre las demás con un hueco limpio
-        top = finales[encima]
-        finales = [f if i == encima else T.recortar_con_hueco(f, top, 1.6) for i, f in enumerate(finales)]
-    finales = separar(finales, holgura)
-    letras_finales = finales
-    cuerpo = T.unir(finales)
-    finos = barbas_de(letras, H, barba_min)
-    forma = T.unir(cuerpo, finos)
-    datos = dict(H=H, R=R, xs=xs, letras=letras, cuerpo=cuerpo)
+def rapido(forma, ruta, alto=900):
+    cv = T.curvas_bezier(forma, tol=0.05)
+    caja = T.lienzo_de(forma, 4)
+    dpi = min(150, alto / (caja[3] / 25.4))
+    m = T.rasterizar(cv, caja, dpi=dpi, sobre=3, migaja_px=0)
+    T.vista_tela(m, ruta, dpi=dpi, alto_px=alto, margen_mm=4)
+    return caja
+
+
+# ================================================================ 21 · RELIQ metal con alas
+
+def logo(H=46.0, alas=True, env_kw=None, ala_kw=None, kern=None, especiales=None):
+    kw = dict(xc=0.0, R=1.45 * H, arriba=(1.08 * H, 0.42 * H), abajo=(1.0 * H, 0.42 * H), abre=(3.0, 52.0))
+    kw.update(env_kw or {})
+    kern = {'RE': 0.05, 'LI': 0.06} if kern is None else kern
+    letras, xs, total = palabra('RELIQ', H, kw, kern=kern, especiales=especiales)
+    forma = T.unir([g.final() for g in letras])
+    datos = dict(letras=letras, xs=xs, total=total)
     if alas:
         akw = dict(ala_kw or {})
-        # raíz: dentro del asta de la primera letra, a media altura; la derecha, igual en la última
-        x_izq = xs[0] + 0.1 * H
-        izq = ala((x_izq, raiz_ala[0] * H), H, -1, **akw)
-        x_der = xs[-1] + ALFABETO[texto[-1]](Letra(0, 10, _Plan())) * H - 0.12 * H
-        der = ala((-x_der, raiz_ala[1] * H), H, -1, **akw).espejo(0.0)
-        datos['alas'] = (izq, der)
+        izq = ala((xs[0], 0.0), H, **akw)
+        # la derecha nace de la orilla de afuera del asta derecha de la Q
+        der = ala((-(xs[-1] + letras[-1].ancho * H), 0.0), H, **akw).espejo(0.0)
         forma = T.unir(forma, izq, der)
-        # raíz limpia: donde el ala entra a la letra no deben quedar muescas ni astillas de fondo
-        for L, a_, (rx, ry) in ((letras[0], izq, (x_izq, raiz_ala[0] * H)),
-                                (letras[-1], der, (x_der, raiz_ala[1] * H))):
-            v = 0.32 * H
-            ventana = T.Forma.de_poligonos([np.array([[rx - v, ry - v], [rx + v, ry - v], [rx + v, ry + v],
-                                                      [rx - v, ry + v]], float)])
-            parche = (T.unir(T.unir(L.formas), a_).cerrar(0.9) & ventana)
-            if L.rajas:
-                parche = parche - T.unir(L.rajas)
-            forma = T.unir(forma, parche)
-    x0, _, x1, _ = forma.caja()
-    dx = -(x0 + x1) / 2
-    if eje_entre is not None:
-        # el eje (x = 0) cae a la mitad del hueco entre la letra i y la i+1 (cajas de avance)
-        chs = [c for c in texto if c != ' ']
-        fin_i = xs[eje_entre] + ALFABETO[chs[eje_entre]](Letra(0, 10, _Plan())) * H
-        dx = -(fin_i + xs[eje_entre + 1]) / 2
-    forma = forma.mover(dx, 0)
-    datos['dx'] = dx
+        datos['alas'] = (izq, der)
     return forma, datos
 
 
 def pieza_21():
-    f, _ = logo_metal(28.5)
+    f, _ = logo()
     return f
 
 
-# ================================================================ 22 · STAR: la T es la estrella
+# ================================================================ 22 · la I es una daga
 
-def T_estrella(L, yc=-0.15, arriba=30.0, abajo=45.0, rayo=0.9, diagonal=0.42):
-    """La T de STAR hecha estrella de cuatro puntas: el asta sigue gruesa hasta la línea base y se
-    alarga en el rayo de abajo (`abajo` mm); arriba del cruce sale el rayo corto (`arriba` mm); la barra
-    son los rayos horizontales (`rayo`·H cada uno, flancos cóncavos) que pasan por ENCIMA de la S y la
-    A; en el cruce, cuatro diagonales cortas. El cruce queda en yc (un poco sobre la línea de mayúsculas)."""
-    H = L.H
-    c = L.Q(0.3, yc)
-    w = ASTA * 1.05 * H
-    base = L.Q(0.3, 1.0)
-    tallo = cuerpo_recto(c, base, w, cintura=0.1)
-    piezas = [tallo,
-              aguja(base, 90, w, abajo, 0, meter=0.4, hombro=0.42),
-              aguja(c, -90, 0.8 * w, arriba, 0, meter=0.6, hombro=0.45)]
+def estrella(c, r_arriba, r_abajo, r_lado, ancho, diag=0.0):
+    """Estrella de cuatro puntas de flancos cóncavos (pomo) con centro c (mm)."""
+    piezas = [espina(c, -90, ancho, r_arriba, meter=0.6 * ancho, q=1.6),
+              espina(c, 90, ancho, r_abajo, meter=0.6 * ancho, q=1.6)]
     for r in (0, 180):
-        piezas.append(aguja(c, r, 0.13 * H, rayo * H, 0, meter=0.3 * w, q=2.3))
-    for r in (45, 135, -45, -135):
-        piezas.append(aguja(c, r, 0.075 * H, diagonal * H, 0, meter=0.15 * w, q=1.9))
-    f = T.unir(piezas)
-    L.formas.append(f)
-    L.rajas.append(T.Trazo(T.remuestrear(np.array([L.Q(0.3, 0.16), L.Q(0.3, 0.86)])), RAJA,
-                           P(0.5, 0.0, 0.0, 1.1, 1.1), minimo=RAJA_MIN))
-    return 0.6
+        piezas.append(espina(c, r, ancho * 0.85, r_lado, meter=0.6 * ancho, q=1.6))
+    if diag:
+        for r in (45, 135, -45, -135):
+            piezas.append(espina(c, r, ancho * 0.55, diag, meter=0.4 * ancho, q=1.5))
+    return T.unir(piezas)
 
 
-def pieza_22(H=40.0, alas=True):
-    """STAR compacto (anuncios, pecho chico): la T es la estrella; alas que nacen de la S y la R."""
-    def S_sin_tope(L):
-        L.curva([(0.47, 0.21), (0.45, 0.06), (0.36, 0.0), (0.18, 0.0), (0.065, 0.12), (0.075, 0.31),
-                 (0.25, 0.47), (0.42, 0.64), (0.43, 0.87), (0.32, 0.995), (0.12, 0.99), (0.04, 0.93), (0.02, 0.8)],
-                afila=(0.07, 0.07))
-        L.pico((0.1, 0.975), 108, 0.075, ('auto', 'abajo', 1.25, None))
-        return 0.5
+def daga_I(H, y_pomo=-1.3, y_guarda=-0.42, y_punta=2.5, guarda=0.3, ancho_hoja=A, raja=True):
+    """Daga vertical en x = 0 cuya parte entre la línea de mayúsculas y la base ES la I (asta recta
+    del ancho de las astas, que sigue derecha arriba y abajo como las demás astas). Arriba: guarda
+    alta con gavilanes que suben en púa, puño con anillos calados y pomo de estrella; abajo de la
+    base: la hoja sigue derecha, se cierra en ojiva y lleva un canal calado."""
+    w = ancho_hoja * H
+    y1 = H                                  # línea base
+    yt = y_punta * H
+    yg = y_guarda * H
+    gb = 0.1 * H                            # grueso de la guarda
+    # hoja: derecha desde la guarda hasta 1.3 H y luego ojiva hasta la punta
+    ys = np.linspace(yg - gb / 2, yt, 700)
+    k0 = 1.3 * H
+    u = np.clip((ys - k0) / (yt - k0), 0, 1)
+    mw = w / 2 * (1 - u ** 1.9)
+    hoja = poligono(np.vstack([np.stack([mw, ys], 1), np.stack([-mw[::-1], ys[::-1]], 1)]))
+    if raja:
+        canal = T.Trazo(T.remuestrear(np.array([[0, y1 + 0.2 * H], [0, y1 + 0.95 * H]])), 0.3 * w,
+                        P(0.25, 0.0, 0.0, 1.0, 1.4), minimo=T.HUECO_MIN + 0.15, tapa='redonda')
+        hoja = hoja - canal.forma()
+    # guarda: barra delgada con gavilanes que suben en púa y un rombo macizo al centro
+    barra = poligono([(-guarda * H, yg - gb), (guarda * H, yg - gb), (guarda * H, yg), (-guarda * H, yg)])
+    gav = [espina((sgn * guarda * H, yg - gb / 2), 90 - sgn * 90, gb, 0.4 * H, giro=-sgn * 62, tension=1.2,
+                  meter=0.5, q=1.25) for sgn in (-1, 1)]
+    rombo = poligono([(0, yg - gb - 0.17 * H), (0.12 * H, yg - gb / 2), (0, yg + 0.15 * H), (-0.12 * H, yg - gb / 2)])
+    # puño: un poco más ancho arriba, con dos anillos calados
+    yp = y_pomo * H
+    pu = poligono([(-0.048 * H, yg - gb), (0.048 * H, yg - gb), (0.06 * H, yp + 0.08 * H), (-0.06 * H, yp + 0.08 * H)])
+    anillos = T.unir([poligono([(-H, y - 0.011 * H), (H, y - 0.011 * H - 0.025 * H), (H, y + 0.011 * H - 0.025 * H),
+                                (-H, y + 0.011 * H)]) for y in np.linspace(yg - gb - 0.24 * H, yp + 0.2 * H, 2)])
+    pu = pu - anillos
+    pomo = estrella((0, yp), 0.5 * H, 0.14 * H, 0.25 * H, 0.12 * H, diag=0.11 * H)
+    # remates de la I en la línea de mayúsculas y en la base: cuñas en punta a cada lado, para que el
+    # asta se lea como letra (I) y no como el palo de una cruz
+    remates = []
+    for y in (0.0, y1):
+        for sgn in (-1, 1):
+            x0 = sgn * w / 2
+            dy = 0.075 * H if y == 0 else -0.075 * H
+            remates.append(poligono([(x0 - sgn * 0.5, y), (x0 + sgn * 0.13 * H, y), (x0 - sgn * 0.5, y + dy)]))
+    return T.unir(hoja, barra, gav, rombo, pomo, pu, remates)
 
-    def A_sin_tope(L):
-        L.asta((0.33, 0.05), (0.59, 1.0), ASTA, ra=('pua', 0.09, 0), rb=('auto', 'abajo', 1.0, 'pua'), raja=(0.2, 0.8))
-        L.asta((0.31, 0.05), (0.04, 1.0), MEDIO, ra='plano', rb=('auto', 'abajo', 0.85, 'pua'), cintura=0.0)
-        L.pelo([(0.15, 0.63), (0.31, 0.62), (0.48, 0.6)], PELO)
-        return 0.6
 
-    f, d = logo_metal(H, 'STAR', especiales={0: S_sin_tope, 1: T_estrella, 2: A_sin_tope},
-                      sil_kw=dict(arriba=(14.0, 30.0), abajo=(16.0, 36.0), eje_libre=(1.2 * H, 0.45 * H)),
-                      kern={'ST': 0.06, 'TA': 0.06}, raiz_ala=(0.24, 0.3), encima=1, barba_min=99,
-                      alas=alas, ala_kw=dict(largos=(1.5, 1.05, 0.68, 0.45)))
-    return f
+def pieza_22(H=58.0):
+    """«RELIQ» donde la I es una daga: el pomo sale muy arriba de la palabra y la hoja muy abajo. Sin
+    alas (la versión limpia para anuncios y pecho chico); las púas forman el mismo arco simétrico."""
+    from functools import partial
+    kw = dict(xc=0.0, R=1.5 * H, arriba=(0.95 * H, 0.42 * H), abajo=(0.9 * H, 0.42 * H), abre=(4.0, 50.0))
+    esp = {0: partial(letra_R, gavilan=0.42), 2: partial(letra_L, cruz=False, arriba=0.55, abajo=1.0),
+           3: hueco_I, 4: partial(letra_Q, izq_arriba=0.55, izq_abajo=0.55, gavilan=0.42)}
+    letras, xs, total = palabra('RELIQ', H, kw, kern={'RE': 0.05, 'LI': 0.1, 'IQ': 0.1}, especiales=esp)
+    cuerpo = T.unir([g.final() for g in letras])
+    daga = daga_I(H, y_pomo=-1.42, y_guarda=-0.7, y_punta=2.15).mover(xs[3] + A * H / 2, 0)
+    # la daga pasa por encima de lo que la toque con un hueco limpio
+    return T.unir(T.recortar_con_hueco(cuerpo, daga, 1.0), daga)
 
 
-# ================================================================ 23 · espalda: logo + daga + núcleo
+# ================================================================ 23 · espalda: la palabra es la guarda
 
 CORTE = 1.35     # mm: cortes y huecos internos en la espalda de sudadera (felpa pide >= 1.2; margen)
 
@@ -684,16 +643,6 @@ def hoja_daga(y0, y1, ancho, recazo=24.0, punta=0.3):
     cortes.append(T.Trazo(T.remuestrear(np.stack([np.zeros(m2.sum()), ys[m2]], 1)), 3.0,
                           P(0.2, 0.6, 0.0, 1.0, 1.3), minimo=CORTE))
     return forma - T.unir(cortes), (ys, w)
-
-
-def estrella_pomo(c, H):
-    """Pomo: estrella de cuatro puntas (la firma de la marca) como la T de la 22."""
-    piezas = [aguja(c, -90, 0.2 * H, 1.15 * H, 0, meter=0.5, hombro=0.45)]
-    for r in (0, 180):
-        piezas.append(aguja(c, r, 0.13 * H, 0.95 * H, 0, meter=2.0, q=2.3))
-    for r in (45, 135, -45, -135):
-        piezas.append(aguja(c, r, 0.075 * H, 0.36 * H, 0, meter=1.0, q=1.9))
-    return T.unir(piezas)
 
 
 class Jardin:
@@ -769,7 +718,7 @@ def tejer(formas, hueco=1.2, radio=9.0, paridad=0):
     return T.Forma.de_shapely(shapely.union_all(out))
 
 
-def costillas(yg, e=1.0, hueco_hoja=17.0):
+def costillas(yg, e=1.0, hueco_hoja=17.0, grandes=None):
     """Mitad derecha del núcleo, que nace DETRÁS de la hoja (x = 0): un enrejado de navajas.
     Costillas (suben en curva hacia afuera): tres barridos enormes (14, 13, 11 mm) a alturas
     disparejas y tres medias entre ellos; cada barrido echa plumas (espinas medias) y cada pluma una
@@ -778,9 +727,9 @@ def costillas(yg, e=1.0, hueco_hoja=17.0):
     Devuelve la forma de la mitad derecha."""
     J = Jardin(CORTE + 0.2)
     #        y,   rumbo, largo, giro, ancho, tension
-    grandes = [(-30, -36, 152, -60, 14.0, 0.85),
-               (12, 2, 150, -82, 13.0, 0.9),
-               (66, 40, 122, -96, 11.0, 0.9)]
+    grandes = grandes or [(-30, -36, 152, -60, 14.0, 0.85),
+                          (12, 2, 150, -82, 13.0, 0.9),
+                          (66, 40, 122, -96, 11.0, 0.9)]
     medias_c = [(-8, -14, 92, -54, 6.0, 0.9),
                 (38, 22, 86, -70, 6.5, 0.9),
                 (92, 62, 64, -70, 5.5, 0.9)]
@@ -846,36 +795,6 @@ def costillas(yg, e=1.0, hueco_hoja=17.0):
     return tejer(costilla + contra_, hueco=CORTE)
 
 
-def pieza_23(H=34.0):
-    """Espalda de sudadera (~29 × 42 cm): estrella-pomo arriba; la palabra (sin alas) con la daga
-    pasando POR DETRÁS (asoma entre las letras y en sus huecos); bajo la palabra, la guarda y un costillar
-    de navajas que nace detrás de la hoja, denso junto a ella y abierto hacia afuera; la hoja baja hasta
-    la punta con canal y biseles grabados."""
-    y_cap = 70.0
-    with cortes_de(1.6, CORTE, CORTE + 0.1):
-        palabra_, d = logo_metal(H, alas=False, sil_kw=dict(arriba=(14.0, 40.0), abajo=(12.0, 30.0),
-                                                            eje_libre=(0.3 * H, 0.3 * H)),
-                                 kern={'NG': 0.44}, eje_entre=5, espacio=0.62,
-                                 holgura=CORTE + 0.1)
-    palabra_ = palabra_.mover(0, y_cap)
-    yg = 228.0
-    y_pomo = 26.0
-    yy = np.linspace(y_pomo, yg, 400)
-    mango = _trazo_tabla(np.stack([np.zeros_like(yy), yy], 1),
-                         np.interp(yy, [y_pomo, y_pomo + 18, yg], [8.0, 9.5, 11.5]))
-    pomo = estrella_pomo((0.0, y_pomo), 37.0)
-    hoja, _ = hoja_daga(yg - 2, 400.0, 30.0)
-    nuc = costillas(yg).simetrico(0.0)
-    placa = T.Forma.de_poligonos([np.array([[0, yg - 16], [17, yg], [0, yg + 22], [-17, yg]], float)])
-    calado = T.unir([aguja((0, yg + 1), r, w, L, 0, meter=0.0, q=1.6) for r, w, L in
-                     ((-90, 3.4, 8.5), (90, 3.4, 11.5), (0, 3.0, 7.0), (180, 3.0, 7.0))])
-    daga = T.unir(T.recortar_con_hueco(T.unir(mango.forma(), hoja), placa, CORTE), placa - calado)
-    todo = T.unir(T.recortar_con_hueco(nuc, daga, CORTE + 0.3), daga)
-    todo = T.unir(todo, pomo)
-    todo = T.recortar_con_hueco(todo, palabra_, 1.6)
-    return T.unir(sin_islas(todo), palabra_)
-
-
 def sin_islas(forma, area_min=3.0):
     """Quita los pedacitos sueltos (área < area_min mm²) que deja un recorte."""
     g = forma.a_shapely()
@@ -883,82 +802,146 @@ def sin_islas(forma, area_min=3.0):
     return T.Forma.de_shapely(shapely.union_all(partes)) if partes else T.Forma()
 
 
-# ================================================================ previas
 
-def recorte(forma, ruta, caja_mm, dpi=150):
-    """Vista de un pedazo (x0, y0, x1, y1 en mm) a `dpi`, para mirar de cerca."""
-    x0, y0, x1, y1 = caja_mm
-    ventana = T.Forma.de_poligonos([np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], float)])
-    f = forma & ventana
-    cv = T.curvas_bezier(f, tol=0.03)
-    m = T.rasterizar(cv, (x0, y0, x1 - x0, y1 - y0), dpi=dpi, sobre=3, migaja_px=0)
-    T.vista_tela(m, ruta, dpi=dpi, alto_px=10000, margen_mm=0)
+def macizo(forma):
+    """La forma con sus contraformas rellenas (para que lo que va detrás no asome por ellas)."""
+    g = forma.a_shapely()
+    return T.Forma.de_shapely(shapely.union_all([Polygon(p.exterior) for p in getattr(g, 'geoms', [g])]))
 
 
-def rapido(forma, ruta, alto=900):
-    cv = T.curvas_bezier(forma, tol=0.05)
-    caja = T.lienzo_de(forma, 4)
-    dpi = min(150, alto / (caja[3] / 25.4))
-    m = T.rasterizar(cv, caja, dpi=dpi, sobre=3, migaja_px=0)
-    T.vista_tela(m, ruta, dpi=dpi, alto_px=alto, margen_mm=4)
-    return caja
+def gavilan(x0, y, H, lado, largo, grueso, giro=26.0):
+    """Gavilán de la guarda que sale de la orilla de afuera de la R o de la Q (x0) hacia `lado`: barra
+    que se afila y se dobla hacia abajo, con una barba que sube del lado convexo y otra corta abajo."""
+    rumbo = 0.0 if lado > 0 else 180.0
+    t = T.garra((x0 - lado * 2.0, y), rumbo, largo, lado * giro, grueso, tension=1.5, vientre=0.04, raiz=1.0,
+                p=1.0, q=1.25)
+    lc = lado_convexo(t, 0.3, 0.95)
+    hijos = [T.brotar(t, 0.42, lc, 0.34 * largo, giro=-10, angulo=30, ancho=0.42 * t.ancho_en(0.42), tension=0.9,
+                      suelta=0.3, q=1.3),
+             T.brotar(t, 0.6, -lc, 0.18 * largo, giro=-6, angulo=26, ancho=0.34 * t.ancho_en(0.6), tension=0.9,
+                      suelta=0.3, q=1.3)]
+    return T.filete(t.forma(), hijos, r=0.5)
 
 
-def hoja():
-    """Hoja de contacto: las piezas a la MISMA escala (tamaño real relativo), tinta hueso sobre tela
-    casi negra, regla de 10 cm y el nombre de cada pieza. Lee los PNG ya exportados."""
-    from PIL import Image, ImageDraw, ImageFont
-    px_cm = 13.0
-    tela, hueso, gris = (0x15, 0x15, 0x15), (0xe8, 0xdf, 0xcc), (0x8a, 0x84, 0x78)
-    fuente = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-    f_nom, f_med, f_tit = (ImageFont.truetype(fuente, n) for n in (17, 13, 22))
-    piezas = []
-    for n in sorted(PIEZAS):
-        nombre, titulo, _ = PIEZAS[n]
-        im = Image.open(os.path.join(AQUI, 'png', nombre + '-hueso.png'))
-        dpi = im.info.get('dpi', (300, 300))[0]
-        a = im.getchannel('A')
-        w_cm, h_cm = a.size[0] / dpi * 2.54, a.size[1] / dpi * 2.54
-        a = a.resize((max(1, round(w_cm * px_cm)), max(1, round(h_cm * px_cm))), Image.LANCZOS)
-        piezas.append((nombre, titulo.split(':')[0].split(' (')[0], a, w_cm, h_cm))
-    sep, margen, pie = 60, 60, 70
+def pieza_23(H=56.0):
+    """Espalda de sudadera (~29 × 40 cm). La palabra entera es la guarda de una daga grande: los
+    gavilanes salen de la R y de la Q; el puño y el pomo de estrella quedan arriba de la palabra y la
+    hoja empieza abajo de ella (ninguna letra se parte). Detrás de la hoja nace un costillar de navajas
+    tejidas (núcleo de espinas), denso junto a la hoja y abierto hacia afuera. Cortes de 1.35 mm o más
+    (la felpa tapa los más finos)."""
+    from functools import partial
+    y_cap = 112.0
+    y_base = y_cap + H
+    kw = dict(xc=0.0, R=1.45 * H, arriba=(1.0 * H, 0.45 * H), abajo=(0.5 * H, 0.42 * H), abre=(8.0, 52.0))
+    esp = {2: partial(letra_L, cruz=False, arriba=0, abajo=0)}
+    Glifo.hueco_cruce = CORTE + 0.1
+    try:
+        letras, xs, total = palabra('RELIQ', H, kw, kern={'RE': 0.05, 'LI': 0.06}, especiales=esp)
+        palabra_ = T.unir([g.final() for g in letras])
+    finally:
+        Glifo.hueco_cruce = 0.9
+    # gavilanes: a media altura de las letras, de la orilla de afuera de la R y de la Q
+    x_izq = xs[0]
+    x_der = xs[-1] + letras[-1].ancho * H
+    gav = T.unir(gavilan(x_izq, 0.5 * H, H, -1, 66.0, 0.25 * H), gavilan(x_der, 0.5 * H, H, 1, 66.0, 0.25 * H))
+    palabra_ = T.unir(palabra_, gav).mover(0, y_cap)
+    # puño y pomo arriba de la palabra
+    y_pomo = 36.0
+    y_fin_puno = y_cap - 13.0
+    yy = np.linspace(y_pomo, y_fin_puno, 300)
+    puno = _trazo_tabla(np.stack([np.zeros_like(yy), yy], 1), np.interp(yy, [y_pomo, y_pomo + 14, y_fin_puno],
+                                                                     [8.5, 9.5, 11.0]))
+    anillos = T.unir([raja(np.array([[-8, y - 1.2], [8, y + 1.2]]), CORTE + 0.1, CORTE + 0.1)
+                      for y in np.linspace(y_pomo + 18, y_fin_puno - 10, 3)])
+    virola = poligono([(-10.5, y_fin_puno - 6.0), (10.5, y_fin_puno - 6.0), (7.5, y_fin_puno), (-7.5, y_fin_puno)])
+    pomo = estrella((0.0, y_pomo), 34.0, 7.0, 22.0, 8.5, diag=7.5)
+    arriba_ = T.unir(puno.forma() - anillos, virola, pomo)
+    # hoja: empieza bajo la línea base con recazo y hombros, canal y biseles calados
+    y_hoja = y_base + 4.0
+    hoja, _ = hoja_daga(y_hoja, 398.0, 30.0, recazo=20.0)
+    daga = T.unir(arriba_, hoja)
+    # núcleo de espinas detrás de la hoja (simétrico), recortado alrededor de la daga y de la palabra
+    # el barrido de arriba sale casi horizontal y pasa bajo el gavilán (no sube a las letras)
+    nuc = costillas(y_base + 84.0, e=0.9, grandes=[(-30, -6, 128, -44, 14.0, 0.85), (12, 2, 150, -82, 13.0, 0.9),
+                                                   (66, 40, 122, -96, 11.0, 0.9)]).simetrico(0.0)
+    nuc = T.recortar_con_hueco(nuc, daga, CORTE + 0.3)
+    # alrededor de la palabra el núcleo deja aire (4 mm): las letras se leen limpias
+    lleno = macizo(palabra_)
+    nuc = T.recortar_con_hueco(nuc, lleno, 4.0)
+    todo = T.unir(sin_islas(nuc), daga)
+    todo = T.recortar_con_hueco(todo, lleno, 1.6)
+    return T.unir(sin_islas(todo), palabra_)
 
-    def rotulo(titulo, w_cm, h_cm):
-        return '%s · %.1f × %.1f cm' % (titulo, w_cm, h_cm)
-    lugar = [max(a.size[0], f_nom.getlength(n), f_med.getlength(rotulo(t, w, h))) for n, t, a, w, h in piezas]
-    ancho = round(margen * 2 + sum(lugar) + sep * (len(piezas) - 1))
-    alto_max = max(p[2].size[1] for p in piezas)
-    alto = margen + 50 + alto_max + pie + 60
-    rng = np.random.default_rng(1)
-    base = np.full((alto, ancho, 3), tela, np.float32) + rng.normal(0, 2.2, (alto, ancho, 1)).clip(-6, 6)
-    lienzo = Image.fromarray(base.clip(0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(lienzo)
-    d.text((margen, margen - 20), 'LETRAS METAL  ·  todas las piezas a la misma escala (tamaño real relativo)',
-           font=f_tit, fill=hueso)
-    x, y_base = margen, margen + 50 + alto_max
-    color = Image.new('RGB', (1, 1), hueso)
-    for (nombre, titulo, a, w_cm, h_cm), w_lugar in zip(piezas, lugar):
-        lienzo.paste(color.resize(a.size), (round(x + (w_lugar - a.size[0]) / 2), y_base - a.size[1]), a)
-        d.text((x, y_base + 14), nombre, font=f_nom, fill=hueso)
-        d.text((x, y_base + 38), rotulo(titulo, w_cm, h_cm), font=f_med, fill=gris)
-        x += w_lugar + sep
-    rx, ry, L = margen, alto - 40, round(10 * px_cm)
-    d.line([(rx, ry), (rx + L, ry)], fill=hueso, width=2)
-    for k in range(11):
-        h = 10 if k in (0, 5, 10) else 5
-        xx = rx + round(k * px_cm)
-        d.line([(xx, ry - h), (xx, ry)], fill=hueso, width=2 if h == 10 else 1)
-    d.text((rx + L + 12, ry - 14), '10 cm', font=f_med, fill=hueso)
-    ruta = os.path.join(AQUI, 'vistas', 'hoja-letras.png')
-    lienzo.save(ruta, optimize=True)
-    print(ruta, lienzo.size)
-    return ruta
+
+# ================================================================ 24 · monograma R
+
+def corona(c, r, n=8, span=66.0, ancho=2.8, desfase=-90.0, hueco=0.9, espinas_=((0.38, 0.3), (0.7, 0.22))):
+    """Corona de espinas: `n` navajas en media luna que siguen el círculo (centro c, radio r mm), cada
+    una pasa por ENCIMA de la siguiente con un hueco limpio (como las plumas del ala). Cada navaja
+    echa espinas hacia AFUERA (u, largo como fracción de la navaja) que apuntan hacia su punta, y
+    las navajas alternan un poco el radio para que la corona se vea tejida."""
+    c = np.asarray(c, float)
+    hojas = []
+    for i in range(n):
+        th = desfase + i * 360.0 / n
+        ri = r + (0.9 if i % 2 else -0.9)
+        p0 = c + ri * np.array([math.cos(math.radians(th)), math.sin(math.radians(th))])
+        L = ri * math.radians(span)
+        t = T.garra(p0, th + 90.0, L, span, ancho, tension=0.0, vientre=0.4, raiz=0.0, p=1.2, q=1.45)
+        # recorriendo en el sentido del reloj, afuera del círculo queda a la izquierda (lado +1)
+        hijos = [T.brotar(t, u, 1, f * L, giro=-6, angulo=34, ancho=0.62 * t.ancho_en(u), tension=0.9,
+                          suelta=0.25, q=1.25) for u, f in espinas_]
+        hojas.append(T.filete(t.forma(), hijos, r=0.3))
+    out = hojas[-1]
+    for f in reversed(hojas[:-1]):
+        out = T.unir(T.recortar_con_hueco(out, f, hueco), f)
+    # la primera tapa a la última (cierra el círculo)
+    return T.unir(T.recortar_con_hueco(out - hojas[0], hojas[0], hueco), hojas[0])
+
+
+def pieza_24(H=40.0):
+    """Sigilo de la R (~10 cm, pecho o manga). La R ES una daga: el asta es el puño y sigue abajo en
+    hoja hasta la punta; la barra de arriba sale a la izquierda como gavilán (la guarda, con el cuenco
+    del otro lado); sobre el asta, el pomo es una estrella de cuatro puntas. Detrás, una corona de
+    espinas que la daga, la estrella y las púas atraviesan (pasan por encima con un hueco limpio)."""
+    env = Envolvente(H, xc=0.25 * H, R=0.8 * H, arriba=(0.7 * H, 0.45 * H), abajo=(0.75 * H, 0.55 * H),
+                     abre=(10.0, 40.0))
+    g = Glifo(0.0, H, env, 0.6)
+    yc = -0.62                                    # centro de la estrella (fracción de H)
+    # asta = puño: del pomo a la línea base; abajo sigue la hoja
+    g.pol([(A * 0.2, yc), (A * 0.8, yc), (A, 0.0), (A, 1), (0, 1), (0, 0.0)])
+    g.cuenco([(A / 2, 0), (0.39, 0), (0.575, 0.15), (0.575, 0.305), (0.345, 0.525), (A / 2, 0.525)],
+             [B, D, A, D, B, A / 2])
+    pie = (0.55, 1.0)
+    g.barra((0.29, 0.40), pie, A, corte_a=((0, 0.44), (0, -1)))
+    ang = math.degrees(math.atan2(pie[1] - 0.40, pie[0] - 0.29))
+    g.pua(pie, ang, A, None, largo=0.95, fin=74, tension=1.0, lado=0)
+    g.pua((0.43, 0.035), -90, 0.085, None, largo=0.62, fin=-58, lado=0, hombro=0.0, meter=1.2, tension=1.3)
+    # gavilán: la barra de arriba cruza el asta y sale a la izquierda; remata en garra que baja
+    g.rect(-0.24, 0, A / 2, B)
+    g.pua((-0.24, B / 2), 180, B, None, largo=0.5, fin=132, tension=1.2, lado=0, q=1.2)
+    # hoja: el asta sigue bajo la base, derecha y luego en ojiva hasta la punta
+    w = A * H
+    y0, yt = H - 0.5, 2.05 * H
+    ys = np.linspace(y0, yt, 500)
+    k0 = 1.25 * H
+    u = np.clip((ys - k0) / (yt - k0), 0, 1)
+    mw = w / 2 * (1 - u ** 1.9)
+    cx = A / 2 * H
+    hoja = poligono(np.vstack([np.stack([cx + mw, ys], 1), np.stack([cx - mw[::-1], ys[::-1]], 1)]))
+    canal = T.Trazo(T.remuestrear(np.array([[cx, H + 0.16 * H], [cx, H + 0.72 * H]])), 0.3 * w,
+                    P(0.25, 0.0, 0.0, 1.0, 1.4), minimo=T.HUECO_MIN + 0.15, tapa='redonda')
+    estrella_ = estrella((cx, yc * H), 0.55 * H, 0.1 * H, 0.27 * H, 0.12 * H, diag=0.12 * H)
+    frente = T.unir(g.final(), hoja - canal.forma(), estrella_)
+    anillo = corona((0.25 * H, 0.5 * H), 0.9 * H, ancho=0.085 * H)
+    return T.unir(T.recortar_con_hueco(anillo, macizo(frente), 1.1), frente)
 
 
 PIEZAS = {
-    21: ('21-fxcking-star-metal', 'FXCKING STAR metal', pieza_21),
-    22: ('22-star-metal', 'STAR metal: la T es la estrella (versión limpia para anuncios)', pieza_22),
-    23: ('23-espalda-daga', 'FXCKING STAR con daga y núcleo de espinas (espalda)', pieza_23),
+    21: ('21-reliq-metal', 'RELIQ metal con alas', pieza_21),
+    22: ('22-reliq-daga', 'RELIQ: la I es una daga', pieza_22),
+    23: ('23-espalda-daga', 'RELIQ sobre la guarda de una daga con núcleo de espinas (espalda)', pieza_23),
+    24: ('24-monograma-r', 'Monograma R: la R con púas, el asta es una daga', pieza_24),
 }
 
 
@@ -971,18 +954,3 @@ if __name__ == '__main__':
             nombre, titulo, fn = PIEZAS[n]
             ruta = sys.argv[-1] if sys.argv[-1].endswith('.png') else '/tmp/%s.png' % nombre
             print(nombre, rapido(fn(), ruta, alto=900))
-    if '--hoja' in sys.argv and not nums:
-        hoja()
-    if nums and '--rapido' not in sys.argv:
-        for n in nums:
-            nombre, titulo, fn = PIEZAS[n]
-            r = T.exportar(fn(), AQUI, nombre, titulo=titulo,
-                           nota='FXCKING STAR · letras metal · una tinta · tamaño real',
-                           carpeta_revision=os.environ.get('REVISION'))
-            print(nombre, '%.1f × %.1f cm' % (r['ancho_cm'], r['alto_cm']), r['px'], 'nodos', r['nodos'],
-                  'revisión', r['revision']['conteo'])
-            for p in r['revision']['problemas']:
-                if p[0] not in ('punta_larga', 'rincon_largo'):
-                    print('   ', p)
-        if len(sys.argv) == 1:
-            hoja()
