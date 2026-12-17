@@ -1,24 +1,28 @@
-"""11-14 · Familia FILIGRANA GÓTICA (una tinta): espada de espalda, collar, cruz de pecho y tira de manga.
+"""11-15 · Familia FILIGRANA GÓTICA (una tinta): espada de espalda, collar, cruz de pecho, tira de
+manga y panel de flor de lis.
 
 Ornamento gótico dibujado como vector exacto con el motor `herramientas/graficos/trazos.py`.
-Segunda versión, rehecha tras la revisión de dirección de arte:
-- Nada de líneas grabadas que sigan la orilla (daban contorno de catálogo): el volumen sale de
-  ACHURADO (líneas de tinta de 0.85 mm con huecos de 0.9 mm a 60-70°, que se afilan hacia la luz)
-  en un bisel, con el otro bisel sólido; y de 2-3 VENAS cortas (6-15 mm, ≥ 0.9 mm) en el lado
-  convexo de los troncos grandes.
-- Puntas de navaja: la mayoría de los remates son GANCHOS afilados (q 1.9), no ojos de caracol;
-  los troncos grandes llevan 2-3 BARBAS largas a ~30° en el lado convexo; espinas en 3 tamaños.
-- Densidad y ENTRELAZADO: la filigrana crece brotando de los troncos sin chocar y, donde un brote
-  cruza limpio a otro trazo, pasa por encima o por debajo con un hueco de 0.9 mm.
-- Uniones con filete local (radio 0.4-1.2 mm): sin muescas donde un brote sale de su padre.
-- Cada pieza con su propio remate (sin flores de lis, rombos ni rosetones repetidos).
-Mínimos de impresión (serigrafía plastisol): líneas y huecos internos ≥ 0.9 mm salvo puntas
-afiladas a propósito; huecos entre piezas ≥ 0.9 mm. Antes de exportar, `limpiar_impresion`
-cierra toda rendija de menos de 0.8 mm, quita hilos sueltos y engruesa cuellos.
 
-Ejecutar:  python3 filigrana.py              (todas: 11 12 13 14 y la hoja de contacto)
-           python3 filigrana.py 11 13        (solo esas)
-           python3 filigrana.py 11 --rapido  (vista chica en /tmp para iterar, sin archivos finales)
+Segunda vuelta (revisión de dirección de arte): la filigrana de la primera versión se veía
+«peluda» (muchas púas chicas con gancho, orillas con grumos y rayitas recortadas). Regla nueva
+para toda la familia (ver «filigrana LIMPIA» más abajo):
+- enredaderas LISAS que se afilan con tensión, sin venas recortadas ni rayitas;
+- POCAS espinas GRANDES y filosas (`espina_limpia`): 3-5 por tramo, de 4-12 mm, curvas hacia la
+  punta del tallo, solo en el lado convexo y a distancias desiguales;
+- remates en VOLUTA que termina en punta de aguja (`vid`, `secundaria`), puestos a mano donde
+  importa la composición, y pocos rellenos automáticos (solo huecos grandes, anchos ≥ 2.3 mm);
+- más masa y entrelazado junto al centro de cada pieza, menos hacia la orilla.
+Piezas: 11 espada con gloria y escudo de filigrana; 12 collar (cadena de espinas con colgantes y
+dije); 13 cruz de navajas con corona trenzada y anillo de espinas; 14 tira de manga; 15 (nueva)
+panel de manga/costado con flor de lis gótica propia en un marco de mandorla de espinas.
+El volumen de metal sale de ACHURADO en un bisel (líneas de 0.85 mm con huecos de 0.9 mm).
+Mínimos de impresión (serigrafía plastisol): líneas y huecos ≥ 0.9 mm salvo puntas afiladas a
+propósito; antes de exportar, `limpiar_impresion` cierra rendijas de menos de 0.8 mm, quita
+hilos sueltos y engruesa cuellos; `exportar` revisa 0.5 mm de línea, 0.5 mm de hueco y motas.
+
+Ejecutar:  python3 filigrana.py              (todas: 11 12 13 14 15 y la hoja de contacto)
+           python3 filigrana.py 11 15        (solo esas)
+           python3 filigrana.py 11 --rapido  (vista chica en $FILIGRANA_TMP o /tmp, sin archivos finales)
            python3 filigrana.py --hoja       (solo la hoja de contacto, con los PNG ya hechos)
 """
 import math
@@ -292,6 +296,29 @@ def vid(guia, ancho, vientre=0.12, raiz=0.85, medio=0.5, q=1.8, sesgo=0.12, espi
     t = T.Trazo(c, ancho, perfil_tronco(u_g, vientre, raiz, medio, q), sesgo=sesgo * -lado_convexo_guia(c))
     es = espinas_limpias(t, espinas, *u_esp, semilla=semilla, lado=lado_esp, tam=tam, k=k_esp) if espinas else []
     return filete_local(t, es, r=filete), t
+
+
+def pincho(pts, ancho, vientre=0.1, raiz=0.9, q=1.85):
+    """Pincho: espina recta o apenas curva por `pts` que termina en punta de aguja."""
+    return T.Trazo(T.catmull_rom(pts), ancho, P(vientre, raiz, 0.0, 1.0, q))
+
+
+def secundaria(G, padre, pts, giro, lg, ancho, crec=1.6, raiz=0.9, medio=0.5, vientre=0.15, nivel=None):
+    """Rama PUESTA A MANO en el crecimiento `G`: guía por `pts` (el primer punto escondido dentro
+    del padre) que remata en voluta de `giro`° (largo `lg` mm) o, con giro = 0, en pincho recto.
+    Se teje (cruza por encima/debajo de lo que corte limpio) y se une al padre con filete.
+    Devuelve el índice del elemento."""
+    if giro:
+        f, t = vid(espina_gancho(pts, giro, lg, crec=crec), ancho, vientre=vientre, raiz=raiz, medio=medio,
+                   q=1.8, sesgo=0.15, espinas=0)
+    else:
+        t = pincho(pts, ancho, vientre, raiz)
+        f = t.forma()
+    if nivel is None:
+        nivel = G.el[padre]['nivel'] + 1 if padre is not None else 1
+    i, _ = G.tejer(t, f.a_shapely(), nivel)
+    G.el[i]['padre'] = padre
+    return i
 
 
 def filete_local(base, ramas, r=0.8, zona=2.5):
@@ -629,6 +656,24 @@ class Crecer:
                 return self._no('cruce_roza')
         return True, cruces
 
+    def brote(self, i, u, lado, largo, ancho, vueltas=0.8, crec=3.4, angulo=30.0, sentido=None, caida=0.4,
+              q=1.9, encoger=(1.0, 0.88, 0.76, 0.64), nombre=''):
+        """Brote PUESTO A MANO (voluta o gancho) que nace tangente del elemento `i` en u. lado:
+        'conv' / 'conc' (lado convexo o cóncavo del padre ahí) o ±1. Si choca, prueba más corto
+        (`encoger`). Devuelve el índice nuevo o None (y lo avisa)."""
+        padre = self.el[i]['t']
+        if isinstance(lado, str):
+            cv = lado_convexo(padre, max(0, u - 0.1), min(1, u + 0.1))
+            lado = cv if lado == 'conv' else -cv
+        for f in encoger:
+            t = brotar_gancho(padre, u, lado, largo * f, max(1.6, ancho * (0.85 + 0.15 * f)), vueltas=vueltas,
+                              crec=crec, angulo=angulo, sentido=sentido, sesgo=0.15, caida=caida, q=q)
+            g, ok, cr = self._probar(t, i)
+            if ok:
+                return self.agregar(t, g, self.el[i]['nivel'] + 1, None, padre=i, cruces=cr)
+        print('    no cupo el brote %s (padre %d, u %.2f): %s' % (nombre, i, u, self.stats))
+        return None
+
     def _probar(self, t, i_padre):
         g = t.forma().a_shapely()
         ok, cr = self._cabe(g, i_padre, t.punto(0.0) if i_padre is not None else None, trazo=t)
@@ -911,7 +956,7 @@ class Crecer:
         return n
 
     def espinar_limpio(self, cada=24.0, n_max=5, ancho_trazo=2.8, u=(0.1, 0.72), k=0.62, extra=3.0,
-                       tam=(4.0, 12.0), niveles=None, filtro=None):
+                       tam=(4.0, 12.0), niveles=None, filtro=None, angulo=(46, 58), curva=(24, 36)):
         """Espinas LIMPIAS (ver `espina_limpia`) en el lado convexo de cada trazo de al menos
         `ancho_trazo` mm: una cada ~`cada` mm de largo, hasta `n_max` (3-5 por tramo), a distancias
         desiguales y del tamaño del tallo. Solo se aceptan las que no tocan a nada más."""
@@ -937,8 +982,8 @@ class Crecer:
                 L = float(np.clip((k * w + extra) * rng.uniform(0.85, 1.15), *tam))
                 hecho = False
                 for f in (1.0, 0.8, 0.64):
-                    es = espina_limpia(t, u_, s, max(tam[0], L * f), angulo=rng.uniform(40, 52),
-                                       curva=rng.uniform(18, 30))
+                    es = espina_limpia(t, u_, s, max(tam[0], L * f), angulo=rng.uniform(*angulo),
+                                       curva=rng.uniform(*curva))
                     g2 = es.forma().a_shapely()
                     if any(i in (c[0], c[1]) and np.hypot(*(c[2] - p0)) < c[3] + 2 for c in self.cruces):
                         break
@@ -1045,7 +1090,7 @@ def limpiar_impresion(forma, hueco=0.4, hilo=0.27, mota=0.8):
     rendijas que la malla taparía; los huecos de diseño son de 0.9 mm y no se tocan); (2) quita
     las piezas sueltas de tinta más delgadas que 2·`hilo` mm o más chicas que `mota` mm; (3)
     engruesa los cuellos delgados."""
-    g = T.como_forma(forma).a_shapely()
+    g = shapely.make_valid(T.como_forma(forma).a_shapely()).buffer(0)
     g = g.buffer(hueco, quad_segs=16).buffer(-hueco, quad_segs=16).union(g)
     partes = []
     for p_ in getattr(g, 'geoms', [g]):
@@ -1055,9 +1100,9 @@ def limpiar_impresion(forma, hueco=0.4, hilo=0.27, mota=0.8):
         if max(x1 - x0, y1 - y0) < mota:
             continue
         partes.append(p_)
-    g = reforzar_cuellos(T.Forma.de_shapely(shapely.union_all(partes))).a_shapely()
+    g = shapely.make_valid(reforzar_cuellos(T.Forma.de_shapely(shapely.union_all(partes))).a_shapely()).buffer(0)
     g = g.buffer(hueco, quad_segs=16).buffer(-hueco, quad_segs=16).union(g)   # el refuerzo pudo angostar huecos
-    g = reforzar_cuellos(T.Forma.de_shapely(g)).a_shapely()                  # y el cierre, dejar cuellos
+    g = shapely.make_valid(reforzar_cuellos(T.Forma.de_shapely(g)).a_shapely()).buffer(0)  # y el cierre, cuellos
     g = g.buffer(hueco, quad_segs=16).buffer(-hueco, quad_segs=16).union(g)
     return T.Forma.de_shapely(g)
 
@@ -1208,8 +1253,11 @@ def espada(cx=0.0, yg=-92.0, y_punta=205.0, hoja=23.0):
 
 
 def pieza_11(semilla=1):
-    """Espalda (~30 × 41 cm): espada vertical con gloria de rayos, rosetón de tracería y una masa
-    de filigrana de ganchos y espinas en forma de escudo."""
+    """Espalda (~32 × 42 cm): espada vertical con gloria de rayos, rosetón de tracería y filigrana
+    LIMPIA en forma de escudo, puesta a mano (mitad derecha, reflejada): 4 troncos en C y 2
+    enredaderas que se cruzan; volutas que cuelgan de los troncos y rematan en aguja; una rama que
+    cruza el tronco de arriba junto a la guarda; pinchos rectos; y 3-5 espinas grandes por tramo
+    en el lado convexo. Sin venas recortadas ni púas chicas."""
     C = (0.0, -92.0)
     esp, th = espada(0, C[1], 205)
     # rayos de gloria: 3 largos (100/70/45 %) y 3 anchos, con ese leve y separación irregular
@@ -1223,41 +1271,59 @@ def pieza_11(semilla=1):
         rayos.append(rayo_s(C, -90 + phi, 59, r1, w, s=6 + (i % 3)))
     ray = T.simetrico(T.unir(rayos))
     rosa = rosa_traceria(C, 62)
-    # filigrana (mitad derecha): 4 troncos en C que rematan en gancho, con barbas, y ramas que
-    # brotan de ellos en orden (de la más grande a la más chica) hasta llenar el escudo
-    REG = [(4, -74), (70, -80), (130, -80), (156, -66), (160, -30), (148, 8), (124, 44), (94, 78), (62, 108),
-           (36, 134), (18, 152), (4, 154)]
-    G = Crecer(Polygon(REG), esp.a_shapely(), hueco=HUECO, semilla=semilla, cruces=0.8)
-    TR = [([(2, -50), (44, -58), (96, -56), (130, -40), (142, -18)], 225, 50, 16),
-          ([(2, 8), (30, 22), (62, 42), (92, 46), (112, 34)], -215, 40, 12),
-          ([(2, 58), (24, 67), (46, 82), (60, 98)], 205, 32, 9.5),
-          ([(2, 102), (14, 112), (22, 124)], -195, 22, 6.5)]
-    raices = []
-    for k, (pts, gi, lg, w) in enumerate(TR):
-        f, c, t = tronco_guia(espina_gancho(pts, gi, lg, crec=0.9), w, semilla=k,
-                              barb=((0.5, 1.2 * w + 2), (0.62, 0.95 * w + 2), (0.72, 0.75 * w + 2)))
-        i = G.agregar(t, f.a_shapely(), 0, c)
-        conv = lado_convexo(t, 0.1, 0.6)
-        for u in (0.16, 0.3, 0.42, 0.56):
-            raices.append((i, u, -conv, 0.5 * t.L * (1 - u) + 10, 0.55 * t.ancho_en(u)))
-        for u in (0.22, 0.38):
-            raices.append((i, u, conv, 0.35 * t.L * (1 - u) + 10, 0.45 * t.ancho_en(u)))
-    # dos enredaderas que suben desde la hoja y CRUZAN por encima/debajo de los troncos B y C
-    for pts, gi, lg, w, sem in [([(2, 40), (24, 26), (46, 10), (66, -6)], 200, 30, 5.5, 7),
-                                ([(2, 92), (20, 78), (38, 62), (52, 52)], 190, 22, 4.2, 8)]:
-        f, c, t = tronco_guia(espina_gancho(pts, gi, lg, crec=0.9), w, semilla=sem, vena=False, raiz=0.9,
-                              barb=((0.55, 2.2 * w), (0.7, 1.7 * w)), n_puas=3)
-        i, nc = G.tejer(t, f.a_shapely(), 0, c)
-        raices.append((i, 0.45, -lado_convexo(t, 0.2, 0.7), 0.4 * t.L, 0.55 * t.ancho_en(0.45)))
-    G.ramas(raices, angulo=(28, 46), vueltas=((0.32, 0.5), (0.25, 0.42)), encoger=(1.0, 0.8, 0.64, 0.5),
-            hijos=((0.18, 1, 0.6, 0.6), (0.34, -1, 0.5, 0.56), (0.5, 1, 0.4, 0.52), (0.62, -1, 0.3, 0.5)))
-    for dm in (6, 4.5, 3.2, 2.6):
-        G.rellenar(rondas=2, por_ronda=50, d_min=dm, ancho_max=4.5)
-    G.espinar(cada=6.0)
-    print('  densidad filigrana 11: %.0f %%  cruces %d' % (100 * G.densidad(), len(G.cruces)))
-    fo, co = G.forma()
-    fil = T.simetrico(fo - co)
+    G = filigrana_11(esp)
+    fo, _ = G.forma()
+    fil = T.simetrico(fo)
     return capas(ray, rosa, fil, esp)
+
+
+def filigrana_11(esp, semilla=1, rellenar=True, espinar=True):
+    """Crecimiento de la filigrana de la pieza 11 (mitad derecha) según `P11`."""
+    G = Crecer(Polygon(P11['region']), esp.a_shapely(), hueco=HUECO, semilla=semilla, cruces=0.8)
+    for pts, gi, lg, w, rz in P11['troncos']:
+        f, t = vid(espina_gancho(pts, gi, lg, crec=0.9), w, vientre=0.2, raiz=rz, medio=0.55, q=1.7, sesgo=0.18,
+                   espinas=0)
+        G.tejer(t, f.a_shapely(), 0)
+    nombres = {}
+    for k, (padre, pts, gi, lg, w) in enumerate(P11['ramas']):
+        nombres['r%d' % k] = secundaria(G, nombres[padre] if isinstance(padre, str) else padre, pts, gi, lg, w)
+    # los huecos que quedan se llenan con volutas que brotan del trazo más cercano (de las grandes
+    # a las chicas; las chicas solo cerca del centro)
+    if rellenar:
+        for dm in P11['huecos']:
+            G.rellenar(rondas=2, por_ronda=30, d_min=dm, ancho=P11['ancho_rell'], ancho_min=3.0, ancho_max=7.0,
+                       giro=(240, 330), alcance=(1.3, 2.0), filtro=P11['filtro'])
+    G.region = G.region.buffer(14)              # las espinas de la orilla pueden salir del escudo
+    if espinar:
+        n = G.espinar_limpio(cada=P11['cada'], ancho_trazo=2.8, u=(0.1, 0.78))
+        print('  filigrana 11: %d elementos, %d espinas, %d cruces' % (len(G.el) - n, n, len(G.cruces)))
+    G.nombres = nombres
+    return G
+
+
+# troncos de la pieza 11: (guía, giro de la voluta, largo de la voluta, ancho, ancho en la raíz)
+# ramas puestas a mano de la pieza 11: (padre, guía, giro de la voluta, largo de la voluta, ancho);
+# padre = índice del tronco (0 arriba … 3 abajo) o None (nace de la espada); giro 0 = pincho recto
+P11 = dict(region=[(4, -74), (70, -80), (130, -80), (156, -66), (160, -30), (148, 8), (124, 44), (94, 78), (62, 108),
+                   (36, 134), (18, 152), (4, 154)],
+           troncos=[([(2, -50), (44, -58), (96, -56), (130, -40), (142, -18)], 225, 50, 18, 0.75),
+                    ([(2, 8), (30, 22), (62, 42), (92, 46), (112, 34)], -215, 40, 13.5, 0.75),
+                    ([(2, 58), (24, 67), (46, 82), (60, 98)], 205, 32, 10.5, 0.75),
+                    ([(2, 102), (14, 112), (22, 124)], -195, 22, 7.0, 0.75),
+                    ([(2, 40), (24, 26), (46, 10), (66, -6)], 200, 30, 6.0, 0.9),       # cruza B
+                    ([(2, 92), (20, 78), (38, 62), (52, 52)], 190, 22, 4.8, 0.9)],      # cruza C
+           cada=40.0, huecos=(15, 12, 10, 8.5, 7.5), ancho_rell=(0.42, 0.56),
+           filtro=lambda x, y, d: (y > -46 or x < 60) and d >= 7.5 + 0.05 * max(0.0, math.hypot(x, y + 80) - 50),
+           ramas=[
+    (None, [(2, -4), (14, -16), (24, -30), (32, -46), (40, -62), (52, -74), (66, -79)], 165, 16, 6.0),  # r0 cruza A
+    (0, [(46, -56), (51, -44), (54, -32), (52, -20)], -230, 30, 8.0),                 # r1 voluta junto a la guarda
+    (0, [(80, -56), (90, -46), (98, -34), (100, -22)], 220, 28, 8.0),                 # r2 voluta de en medio
+    (0, [(72, -56), (74, -46), (75, -36), (76, -26)], 0, 0, 5.5),                      # r3 pincho colgante
+    (1, [(80, 46), (88, 54), (90, 64), (86, 72)], 210, 22, 5.5),                      # r4
+    (2, [(40, 76), (45, 86), (47, 96), (45, 104)], -200, 18, 5.0),                    # r5
+    (None, [(2, 126), (10, 134), (18, 146), (25, 160)], 0, 0, 5.0),                   # r6 pincho de la punta
+    (0, [(122, -42), (117, -32), (112, -22), (111, -12)], -200, 16, 5.0),             # r7 voluta junto a la curva de A
+])
 
 
 # ================================================================ 12 · collar de espinas
@@ -1303,74 +1369,61 @@ def cadena_espinas(A=124.0, B=43.0, c0=4.0, ancho=(3.5, 5.5), fin=30.0):
     return t, (lambda x: float(np.interp(x, xs, ys)))
 
 
+def _local(cad, u, pts):
+    """Puntos (a lo largo, hacia abajo) en el marco local de la cadena en u → coordenadas reales.
+    'hacia abajo' es la normal derecha de la cadena (que va de izquierda a derecha)."""
+    p0 = cad.punto(u)
+    t = cad.tangente(u)
+    n = -cad.normal(u)                      # normal derecha = hacia abajo
+    return [tuple(p0 + a * t + b * n) for a, b in pts]
+
+
+def colgante(cad, u, tipo, h, w):
+    """Colgante que nace de la cadena en u: 'pincho' (gota de navaja de largo h: cuello delgado,
+    vientre arriba y punta de aguja) o 'tridente' (pincho central más corto y dos volutas que se
+    abren hacia afuera y suben, como una flor de lis invertida). Devuelve la forma."""
+    if tipo == 'pincho':
+        t = T.Trazo(T.catmull_rom(_local(cad, u, [(0, -1.0), (0.04 * h, 0.5 * h), (0.1 * h, h)])), w,
+                    P(0.26, 0.45, 0.0, 1.0, 1.7))
+        return t.forma()
+    partes = [T.Trazo(T.catmull_rom(_local(cad, u, [(0, -1.0), (0.02 * h, 0.35 * h), (0.05 * h, 0.66 * h)])),
+                      0.85 * w, P(0.3, 0.45, 0.0, 1.0, 1.7)).forma()]
+    for s in (1, -1):
+        pts = _local(cad, u, [(s * 0.2 * w, -0.8), (s * 1.0 * w, 0.32 * h), (s * 1.9 * w, 0.68 * h)])
+        f, _ = vid(espina_gancho(pts, -s * 200, 0.32 * h, crec=1.6), 0.7 * w, vientre=0.2, raiz=0.6, medio=0.45,
+                   q=1.8, sesgo=0.1, espinas=0)
+        partes.append(f)
+    return T.unir(partes)
+
+
 def pieza_12(semilla=3):
     """Cuello (~25 × 10 cm): collar de joyería bajo el cuello. Una rama de espinas sigue un arco
-    continuo y se afina a cero en las puntas; debajo, una banda densa de filigrana con pares de
-    eses que se cruzan (una por encima de la otra) y rematan en garfio; al centro, un dije propio."""
+    continuo y se afina a cero en las puntas, con POCAS espinas grandes arriba (5 por lado, 5-8.5
+    mm, curvas hacia la punta, a distancias desiguales). De ella cuelgan, alternados y cada vez
+    más chicos hacia las puntas, gotas de navaja y tridentes (pincho central y dos volutas que se
+    abren y rematan en aguja, como flor de lis invertida); al centro cuelga un dije propio."""
     cad, yc = cadena_espinas()
-    # espinas de rosal limpias en la orilla de arriba, alternando 3.8 y 2.2 mm, más chicas al final
     esp = []
-    for i, u in enumerate(np.linspace(0.03, 0.97, 41)):
-        x = cad.punto(u)[0]
-        if abs(x) < 9:
-            continue
-        borde = min(u, 1 - u)
-        k = float(np.clip(borde / 0.12, 0.35, 1.0))
-        L = (3.8 if i % 2 == 0 else 2.2) * k
-        w = max(1.1, (2.2 if i % 2 == 0 else 1.5) * k)
-        if cad.ancho_en(u) < 1.6:
-            continue
-        lado = 1 if x > 0 else -1          # que apunten hacia la punta de cada mitad
-        esp.append(T.pua(cad, u, 1 if True else lado, L, 55, ancho=w, curva=-14 * (1 if x > 0 else -1), q=1.9))
-    cadena = filete_local(cad, esp, r=0.5)
-    # banda de filigrana bajo la cadena (mitad derecha), más honda al centro
-    xs = np.linspace(1.4, 122, 200)
-    hondo = np.interp(xs, [0, 20, 50, 82, 108, 122], [33, 31, 28, 22, 13, 4])
-    sup = np.array([(x, yc(x) + 2.6) for x in xs])
-    inf = np.array([(x, yc(x) + h) for x, h in zip(xs, hondo)])
-    reg = Polygon(np.vstack([sup, inf[::-1]])).buffer(0)
+    for u, L in P12['espinas_cadena']:
+        esp.append(espina_limpia(cad, u, 1, L, ancho=min(0.3 * L, 0.7 * cad.ancho_en(u) + 0.5), angulo=44,
+                                 curva=24))
+    col = []
+    for u, tipo, h, w in P12['colgantes']:
+        col.append(colgante(cad, u, tipo, h, w))
+    esp = T.unir(esp)
+    col = T.unir(col)
+    cadena = filete_local(cad, [col, col.espejo(0)], r=1.6)        # rincón suave donde cuelgan
+    cadena = filete_local(cadena, [esp, esp.espejo(0)], r=0.6)
+    todo = T.Forma.de_shapely(shapely.make_valid(cadena.a_shapely()).buffer(0))
     dj = dije((0, 40.0))
-    G = Crecer(reg, dj.engrosar(0.4).a_shapely(), hueco=HUECO, semilla=semilla, cruces=0.7)
-    ic = G.agregar(cad, cadena.a_shapely(), 0)
-    G.cruza_nivel0 = False
-    raices, zonas_raiz = [], []
-    # pares de eses que nacen de la cadena (raíz escondida en ella, con filete) y se cruzan en X
-    # (una pasa por encima de la otra con hueco); cada una remata en garfio que sube
-    for x0, k in ((30, 1.0), (61, 0.84), (89, 0.7)):
-        w = 30 * k
-        y0 = yc(x0)
-        for s in (1, -1):
-            xa = x0 - s * 0.55 * w
-            pts = [(xa, yc(xa)), (x0 - s * 0.36 * w, yc(x0 - s * 0.36 * w) + 3.0 * k),
-                   (x0 - s * 0.12 * w, y0 + 8 * k), (x0 + s * 0.08 * w, y0 + 15 * k), (x0 + s * 0.3 * w, y0 + 19 * k)]
-            f, c, t = tronco_guia(espina_gancho(pts, -s * 200, 15 * k, crec=1.3), 5.0 * k, raiz=1.0, vientre=0.15,
-                                  medio=0.58, vena=False, n_puas=2, semilla=int(x0) + s, barb=((0.6, 6.0 * k),),
-                                  filete=0.5)
-            i, nc = G.tejer(t, f.a_shapely(), 1)
-            G.el[i]['padre'] = ic
-            zonas_raiz.append(LineString(t.tramo(0.0, 0.3)).buffer(4.0))
-            conv = lado_convexo(t, 0.3, 0.7)
-            for u, l in ((0.3, -conv), (0.52, conv), (0.7, -conv)):
-                raices.append((i, u, l, 12 * k, 0.6 * t.ancho_en(u)))
-    # brotes directos de la cadena hacia abajo
-    for u in np.linspace(0.53, 0.93, 9):
-        raices.append((ic, float(u), -1, 13 * (1.1 - u), 2.8))
-    G.ramas(raices, angulo=(32, 48), vueltas=((0.42, 0.6), (0.34, 0.5)), crec=(2.6, 3.6), encoger=(1.0, 0.8, 0.64, 0.5),
-            hijos=((0.18, 1, 0.55, 0.7), (0.34, -1, 0.46, 0.66), (0.5, 1, 0.38, 0.62)), ancho_min=1.5, esbeltez=3.8)
-    for dm in (3.6, 2.8, 2.2, 1.8, 1.6):
-        G.rellenar(rondas=3, por_ronda=70, d_min=dm, ancho_max=3.0, ancho_min=1.5, alcance=(1.2, 2.0))
-    G.espinar(cada=5.0, ancho_trazo=1.8)
-    print('  densidad banda 12: %.0f %%  cruces %d' % (100 * G.densidad(), len(G.cruces)))
-    fo, co = G.forma(solo=lambda e: e['nivel'] > 0)
-    fil = fo - co
-    fil = fil | fil.espejo(0)
-    todo = tapar_huecos(T.unir(cadena, fil), 30.0).a_shapely()
-    # cierra los canalitos (ojos de cerradura) que quedan entre la raíz de cada ese y la cadena
-    z = shapely.union_all(zonas_raiz)
-    z = z.union(shapely.affinity.scale(z, -1, 1, origin=(0, 0)))
-    cerr = todo.buffer(1.4, quad_segs=12).buffer(-1.4, quad_segs=12)
-    todo = todo.union(cerr.difference(todo).intersection(z))
-    return capas(tapar_huecos(T.Forma.de_shapely(todo), 30.0), dj)
+    return capas(todo, dj)
+
+
+# espinas de la cadena (u a lo largo del arco, largo en mm); colgantes (u, tipo, largo, ancho)
+# de la mitad derecha, cada vez más chicos hacia la punta
+P12 = dict(espinas_cadena=[(0.56, 7.5), (0.625, 5.5), (0.705, 8.5), (0.77, 6.0), (0.86, 5.0)],
+           colgantes=[(0.59, 'pincho', 25, 4.4), (0.665, 'tridente', 19, 4.4), (0.745, 'pincho', 15, 3.4),
+                      (0.825, 'tridente', 12, 3.4), (0.895, 'pincho', 7, 2.6)])
 
 
 # ================================================================ 13 · cruz de navajas
@@ -1401,7 +1454,7 @@ def brazo_navajas(c, ang, largo, ancho, flancos=(0.75, 0.55), abre=12.0, solido=
     return capas(T.unir(flanco), (centro, 'opaca')), th
 
 
-def corona_trenzada(r=23.0, amp=2.6, n=3, ancho=2.7):
+def corona_trenzada(r=23.0, amp=2.6, n=3, ancho=2.7, libre=11.0):
     """Corona de espinas: dos hebras que ondulan alrededor del centro y se cruzan 2·n veces (una
     por encima y otra por debajo, alternando); espinas hacia afuera en las crestas."""
     th = np.linspace(0, 2 * math.pi, 721)
@@ -1424,25 +1477,28 @@ def corona_trenzada(r=23.0, amp=2.6, n=3, ancho=2.7):
     for i in range(2):
         g = hebras[i].difference(shapely.union_all(cortes[i]))
         tinta.append(T.Forma.de_shapely(g))
-    # espinas: en cada cresta exterior de cada hebra, 3 tamaños
+    # espinas LIMPIAS: en cada cresta exterior de cada hebra, una grande y una chica a distancia
+    # desigual (antes eran tres púas chicas por cresta y se veía peludo)
     esp = []
     for i, t in enumerate(trazos):
         for k in range(n):
             # crestas de la hebra i: n·th + iπ = π/2 + 2πk
             th0 = (math.pi / 2 + 2 * math.pi * k - i * math.pi) / n
-            for dth, (L, w) in ((-0.2, (3.0, 1.6)), (0.0, (6.2, 2.6)), (0.2, (4.2, 2.0))):
+            for dth, L, w in ((0.03, 7.0, 2.4), (-0.23, 4.2, 1.8)):
                 u = ((th0 + dth) % (2 * math.pi)) / (2 * math.pi)
                 p_ = t.punto(u)
                 nn = t.normal(u)
                 lado = 1 if nn @ p_ > 0 else -1
-                esp.append(T.pua(t, u, lado, L, 58, ancho=w, curva=-16, q=1.9))
+                es = espina_limpia(t, u, lado, L, ancho=w, angulo=50, curva=26)
+                # sin espinas encima de los brazos de la cruz (dejaban rayitas al cortar las capas)
+                if any(abs(q[1]) < libre or abs(q[0]) < libre for q in (es.punto(0.55), es.punto(1.0))):
+                    continue
+                esp.append(es)
     return T.unir(tinta, esp)
 
 
-def pieza_13(semilla=5):
-    """Pecho (~18 × 28 cm): cruz de fuste largo con brazos de navajas en manojo (3 por brazo,
-    escalonadas 100/75/55 %) con remate trilobulado; detrás, una red de espinas entrelazadas que
-    llena el círculo de 120 mm; al cruce, una corona de espinas trenzada como único foco."""
+def foco_13():
+    """La cruz de navajas y la corona trenzada del centro, ya entrelazadas (una sola forma)."""
     C = (0.0, 0.0)
     arr, _ = brazo_navajas(C, -90, 92, 13, (0.75, 0.55), abre=5, solido=1)
     der, _ = brazo_navajas(C, 0, 80, 12, (0.55, 0.75), abre=5, solido=1)
@@ -1458,37 +1514,59 @@ def pieza_13(semilla=5):
     zona_v = Polygon([(-9, -60), (9, -60), (9, 60), (-9, 60)])
     cg, crz = corona.a_shapely(), cruz.a_shapely()
     crz = crz.difference(cg.intersection(zona_h).buffer(HUECO))
-    cg = cg.difference(crz.intersection(zona_v).buffer(HUECO))
+    cg = cg.difference(silueta(T.Forma.de_shapely(crz)).a_shapely().intersection(zona_v).buffer(HUECO))
     cruz, corona = T.Forma.de_shapely(crz), T.Forma.de_shapely(cg)
-    foco = T.unir(cruz, corona)
-    # red de espinas (mitad derecha) en el anillo de 120 mm
-    R = 60.0
-    reg = Point(0, 0).buffer(R).intersection(_semiplano((1.4, 0), (1, 0), 1)).difference(Point(0, 0).buffer(30))
-    G = Crecer(reg, foco.engrosar(0.2).a_shapely(), hueco=HUECO, semilla=semilla, cruces=0.9)
-    G.ang_cruce = 35
-    raices = []
-    arcos = [([(4, -57), (30, -50), (50, -30), (57, -4)], 160, 18, 6.0),
-             ([(56, 12), (48, 34), (30, 50), (8, 56)], 150, 14, 5.0),
-             ([(30, -32), (42, -40), (50, -46)], -120, 9, 4.0),
-             ([(34, 26), (44, 18), (54, 22)], 140, 10, 4.0),
-             ([(50, -12), (38, 4), (36, 28), (44, 42)], -150, 11, 4.2)]
-    for k, (pts, gi, lg, w) in enumerate(arcos):
-        f, c, t = tronco_guia(espina_gancho(pts, gi, lg, crec=1.0), w, raiz=0.2, vientre=0.3, medio=0.6, vena=False,
-                              n_puas=3, semilla=k, barb=((0.5, 2.2 * w), (0.66, 1.6 * w)), filete=0.6)
-        i, nc = G.tejer(t, f.a_shapely(), 0)
-        conv = lado_convexo(t, 0.2, 0.7)
-        for u, l in ((0.22, -conv), (0.38, conv), (0.52, -conv), (0.66, conv)):
-            raices.append((i, u, l, 16, 0.65 * t.ancho_en(u)))
-    G.ramas(raices, angulo=(30, 46), vueltas=((0.4, 0.55), (0.32, 0.48)), crec=(2.6, 3.6),
-            encoger=(1.0, 0.8, 0.64, 0.5),
-            hijos=((0.18, 1, 0.55, 0.7), (0.34, -1, 0.46, 0.66), (0.5, 1, 0.38, 0.62)), ancho_min=1.5, esbeltez=3.8)
-    for dm in (3.6, 2.8, 2.2, 1.8, 1.6):
-        G.rellenar(rondas=3, por_ronda=70, d_min=dm, ancho_max=3.2, ancho_min=1.5, alcance=(1.2, 2.0))
-    G.espinar(cada=5.0, ancho_trazo=1.8)
-    print('  densidad red 13: %.0f %%  cruces %d' % (100 * G.densidad(), len(G.cruces)))
-    fo, co = G.forma()
-    red = T.simetrico(fo - co)
-    return capas(red, foco)
+    return T.unir(cruz, corona)
+
+
+def pieza_13(semilla=5):
+    """Pecho (~18 × 28 cm): cruz de fuste largo con brazos de navajas en manojo (3 por brazo,
+    escalonadas 100/75/55 %) con remate trilobulado; al cruce, una corona de espinas trenzada como
+    único foco. Detrás, un ANILLO de filigrana LIMPIA (segunda vuelta): dos enredaderas en C por
+    lado que pasan por detrás de la cruz y rematan en voluta con aguja junto al brazo, volutas
+    que entran al anillo, dos enredaderas que cruzan el anillo junto al fuste (entrelazado) y
+    pinchos que salen hacia afuera; 3-5 espinas grandes por tramo en el lado convexo."""
+    foco = foco_13()
+    G = filigrana_13(foco, semilla)
+    fo, _ = G.forma()
+    return capas(T.simetrico(fo), foco)
+
+
+def filigrana_13(foco, semilla=5, rellenar=True, espinar=True):
+    """Crecimiento del anillo de la pieza 13 (mitad derecha) según `P13`."""
+    reg = (Point(0, 0).buffer(P13['r_ext']).intersection(_semiplano((1.4, 0), (1, 0), 1))
+           .difference(Point(0, 0).buffer(P13['r_int'])))
+    G = Crecer(reg, foco.engrosar(0.2).a_shapely(), hueco=HUECO, semilla=semilla, cruces=0.8)
+    for pts, gi, lg, w, rz in P13['troncos']:
+        f, t = vid(espina_gancho(pts, gi, lg, crec=1.0), w, vientre=0.2, raiz=rz, medio=0.55, q=1.7, sesgo=0.18,
+                   espinas=0)
+        G.tejer(t, f.a_shapely(), 0)
+    nombres = {}
+    for k, (padre, pts, gi, lg, w) in enumerate(P13['ramas']):
+        nombres['r%d' % k] = secundaria(G, nombres[padre] if isinstance(padre, str) else padre, pts, gi, lg, w)
+    if rellenar:
+        for dm in P13['huecos']:
+            G.rellenar(rondas=2, por_ronda=30, d_min=dm, ancho=(0.4, 0.55), ancho_min=2.6, ancho_max=5.0,
+                       giro=(240, 320), alcance=(1.3, 1.9))
+    G.region = G.region.buffer(10)
+    if espinar:
+        n = G.espinar_limpio(cada=P13['cada'], ancho_trazo=2.6, u=(0.1, 0.78), tam=(4.0, 8.5), extra=2.6)
+        print('  anillo 13: %d elementos, %d espinas, %d cruces' % (len(G.el) - n, n, len(G.cruces)))
+    G.nombres = nombres
+    return G
+
+
+# anillo de la pieza 13 (mitad derecha). troncos: (guía, giro de la voluta, largo de la voluta,
+# ancho, ancho en la raíz); ramas: (padre, guía, giro, largo de la voluta, ancho), giro 0 = pincho
+P13 = dict(r_int=29.0, r_ext=66.0, cada=24.0, huecos=(10, 8.5),
+           troncos=[([(2, -57), (22, -55), (40, -45), (52, -30), (56, -14)], 210, 24, 7.5, 0.8),
+                    ([(2, 57), (22, 55), (40, 45), (52, 30), (56, 14)], -210, 24, 7.5, 0.8)],
+           ramas=[
+    (None, [(2, -33), (14, -42), (26, -55), (38, -66), (52, -73)], 0, 0, 5.2),        # r0 cruza A y sale
+    (None, [(2, 35), (14, 44), (26, 56), (37, 65), (48, 70)], 0, 0, 4.8),            # r1 cruza B y sale
+    (0, [(46, -39), (42, -34), (40, -28), (41, -22)], 195, 17, 4.4),                 # r2 voluta que cuelga
+    (1, [(46, 39), (42, 34), (40, 28), (41, 22)], -195, 17, 4.4),                     # r3
+])
 
 
 # ================================================================ 14 · tira de manga
@@ -1563,36 +1641,36 @@ def pieza_14(semilla=11):
         y += H * k
     nudos = [nudo_espinas((0, m[0] + m[3] + 3.5 * m[1]), m[1]) for m in mods[:-1]]
     eses_d, eses_i, otros = [], [], []
-    raices_t = []
+    # segunda vuelta: las eses, rizos y garras son enredaderas LIMPIAS (`vid`): cuerpo liso que se
+    # afila, remate en voluta con aguja y 2-3 espinas grandes en el lado convexo (sin barbas ni
+    # púas chicas)
     for y0, k, tipo, h in mods:
         if tipo == 'x':
             pts = [(-15 * k, y0 + 6 * k), (-6 * k, y0 + 20 * k), (6 * k, y0 + 38 * k), (17 * k, y0 + 56 * k),
                    (22 * k, y0 + 70 * k)]
-            guia = espina_gancho(pts, -215, 34 * k, crec=0.9)
-            f, c, t = tronco_guia(guia, 6.5 * k, raiz=0.0, vientre=0.28, medio=0.6, semilla=int(y0), vena=False,
-                                  barb=((0.42, 11 * k), (0.56, 8 * k)), n_puas=2, filete=0.6)
+            f, t = vid(espina_gancho(pts, -215, 34 * k, crec=0.9), 6.5 * k, raiz=0.0, vientre=0.28, medio=0.6,
+                       q=1.7, sesgo=0.18, espinas=3, u_esp=(0.42, 0.72), semilla=int(y0), tam=(3.5, 7.5))
             eses_d.append((f, t))
             eses_i.append((f.espejo(0), t.espejo(0)))
         elif tipo == 'cuelga':
             pts = [(1.5, y0 + 4 * k), (12 * k, y0 + 0 * k), (26 * k, y0 + 8 * k), (31 * k, y0 + 30 * k)]
-            guia = espina_gancho(pts, 215, 40 * k, crec=0.9)
-            f, c, t = tronco_guia(guia, 6.5 * k, raiz=0.8, vientre=0.2, medio=0.6, semilla=int(y0), vena=False,
-                                  barb=((0.5, 10 * k), (0.66, 7 * k)), n_puas=2, filete=0.6)
+            f, t = vid(espina_gancho(pts, 215, 40 * k, crec=0.9), 6.5 * k, raiz=0.8, vientre=0.2, medio=0.6,
+                       q=1.7, sesgo=0.18, espinas=3, u_esp=(0.2, 0.62), semilla=int(y0), tam=(3.5, 7.5))
             otros.append((f, t))
         else:
             pts = [(1.5, y0 + h * 0.95), (8 * k, y0 + h * 0.66), (17 * k, y0 + h * 0.4), (26 * k, y0 + h * 0.2)]
-            guia = espina_gancho(pts, 60, 20 * k, crec=1.4)
-            f, c, t = tronco_guia(guia, 6.0 * k, raiz=0.8, vientre=0.2, medio=0.55, semilla=int(y0), vena=False,
-                                  barb=((0.4, 12 * k), (0.62, 8 * k)), n_puas=2, filete=0.6)
+            f, t = vid(espina_gancho(pts, 60, 20 * k, crec=1.4), 6.0 * k, raiz=0.8, vientre=0.2, medio=0.55,
+                       q=1.7, sesgo=0.18, espinas=2, u_esp=(0.3, 0.66), semilla=int(y0), tam=(3.5, 7.0))
             otros.append((f, t))
     # tejido: el tallo queda abajo, la ese izquierda en medio y la derecha encima
     base = capas(tallo.forma(), T.unir([f for f, _ in eses_i]), T.unir([f for f, _ in eses_d]))
     base = T.unir(base, [f for f, _ in otros], [f.espejo(0) for f, _ in otros])
-    # filigrana (mitad derecha), crece de las eses, rizos y garras
+    # filigrana (mitad derecha): POCAS volutas que brotan de las eses, rizos y garras, de una sola
+    # generación, con remate en aguja; los huecos grandes se llenan con volutas medianas
     reg = Polygon([(1.6, y_top + 2), (43.5, y_top + 2), (43.5, y_guarda - 8), (1.6, y_guarda - 8)])
     daga = daga_barbada(0, y_guarda, y_punta)
     obst = T.unir(corona, nudos, daga).engrosar(0.3).a_shapely()
-    G = Crecer(reg, obst, hueco=HUECO, semilla=semilla, cruces=0.7)
+    G = Crecer(reg, obst, hueco=HUECO, semilla=semilla, cruces=0.6)
     G.cruza_nivel0 = False
     G.agregar(tallo, tallo.forma().a_shapely(), 0)
     raices = []
@@ -1600,21 +1678,132 @@ def pieza_14(semilla=11):
         i = G.agregar(t, f.a_shapely(), 0)
         conv = lado_convexo(t, 0.2, 0.7)
         sc = t.ancho / 6.5
-        for u, l in ((0.2, conv), (0.3, -conv), (0.4, conv), (0.5, -conv), (0.6, conv), (0.7, -conv)):
+        for u, l in ((0.24, -conv), (0.46, -conv), (0.62, conv)):
             if t.punto(u)[0] > 3:
-                raices.append((i, u, l, 26 * sc, 0.75 * t.ancho_en(u)))
-    G.ramas(raices, angulo=(34, 50), vueltas=((0.3, 0.42), (0.24, 0.38)), crec=(3.2, 4.2), encoger=(1.0, 0.82, 0.66, 0.52),
-            hijos=((0.16, 1, 0.52, 0.72), (0.3, -1, 0.46, 0.7), (0.44, 1, 0.4, 0.66), (0.58, -1, 0.32, 0.62)),
-            ancho_min=1.5, esbeltez=3.6)
-    for dm in (5, 4, 3.2, 2.6, 2.2, 1.9, 1.7):
-        G.rellenar(rondas=4, por_ronda=60, d_min=dm, ancho_max=3.6, ancho_min=1.5, alcance=(1.2, 2.2))
-    G.espinar(cada=5.5)
-    print('  densidad filigrana 14: %.0f %%' % (100 * G.densidad()))
-    fo, co = G.forma(solo=lambda e: e['nivel'] > 0)
-    fil = fo - co
-    fil = fil | fil.espejo(0)
+                raices.append((i, u, l, 30 * sc, 0.62 * t.ancho_en(u)))
+    G.ramas(raices, angulo=(30, 44), vueltas=((0.55, 0.7), (0.5, 0.66)), crec=(2.0, 2.8),
+            encoger=(1.0, 0.82, 0.66), hijos=((0.3, -1, 0.5, 0.66),), ancho_min=2.3, esbeltez=4.5, caida=0.5)
+    for dm in (7, 6, 5.2):
+        G.rellenar(rondas=2, por_ronda=40, d_min=dm, ancho=(0.4, 0.55), ancho_min=2.3, ancho_max=3.8,
+                   giro=(230, 310), alcance=(1.3, 1.9))
+    n = G.espinar_limpio(cada=16.0, n_max=3, ancho_trazo=2.4, u=(0.12, 0.7), k=0.6, extra=2.4, tam=(3.5, 6.5))
+    print('  filigrana 14: densidad %.0f %%, %d elementos, %d espinas' % (100 * G.densidad(), len(G.el) - n, n))
+    fo, _ = G.forma(solo=lambda e: e['nivel'] > 0)
+    fil = fo | fo.espejo(0)
     cuerpo = T.unir(base, fil)
     return capas(T.unir(cuerpo, nudos), corona, daga)
+
+
+# ================================================================ 15 · panel flor de lis
+
+def perfil_petalo(raiz=0.42, vientre=0.32, q=1.7, cuello=0.0):
+    """Pétalo central de flor de lis: nace angosto (`raiz`), se abomba hasta el ancho completo en
+    `vientre` y se afila en punta de navaja con flancos cóncavos (q)."""
+    def f(u):
+        u = np.asarray(u, float)
+        sube = raiz + (1 - raiz) * T._h(np.clip(u / vientre, 0, 1), 1.0)
+        y = np.clip((1 - u) / (1 - vientre), 0, 1)
+        return np.where(u < vientre, sube, T._h(y, q))
+    return f
+
+
+def barra_facetada(y, medio, alto, punta=7.0, rombo=(4.2, 5.6)):
+    """Banda de la flor de lis: barra horizontal de `alto` mm con las puntas en punta de diamante
+    (`punta` mm) y un rombo calado al centro. Devuelve la forma."""
+    x1 = medio
+    pts = [(-x1, y), (-x1 + punta, y - alto / 2), (x1 - punta, y - alto / 2), (x1, y),
+           (x1 - punta, y + alto / 2), (-x1 + punta, y + alto / 2)]
+    barra = Polygon(pts)
+    rw, rh = rombo
+    hueco_ = Polygon([(-rw, y), (0, y - rh / 2), (rw, y), (0, y + rh / 2)])
+    return T.Forma.de_shapely(barra.difference(hueco_))
+
+
+def flor_lis_gotica(y_b=18.0, alto=118.0):
+    """Flor de lis gótica PROPIA (no la del motor): pétalo central de navaja con bisel (un lado
+    sólido, el otro achurado, arista al centro); pétalos laterales que suben, se abren y caen en
+    garra con aguja, con 2 espinas limpias en el lomo; banda facetada con rombo calado; tres pies:
+    pincho central y dos volutas que se abren hacia abajo y rematan en aguja.
+    Devuelve (atras, adelante): lo que va detrás de la banda y la banda con el pétalo central."""
+    p15 = P15
+    # pétalo central (bisel como la espada de la 11 y la cruz de la 13: misma familia)
+    tc = T.Trazo(np.array([[0.0, y_b + 3.0], [0.0, y_b - alto]]), p15['ancho_central'], perfil_petalo())
+    central = biselar(tc, solido=1, canal=(0.08, 0.55, 2.0), arista=34.0, achurado=(0.1, 0.62), angulo_ach=62,
+                      banda=1.1, w_arista=0.95)
+    # pétalos laterales (mitad derecha) con espinas limpias en el lomo
+    f_lat, t_lat = vid(espina_gancho(p15['lateral'], p15['giro_lat'], p15['lg_lat'], crec=1.5), p15['ancho_lat'],
+                       vientre=0.34, raiz=0.5, medio=0.5, q=1.8, sesgo=0.2, espinas=0)
+    es = [espina_limpia(t_lat, u, lado_convexo(t_lat, u - 0.06, u + 0.06), L, angulo=48, curva=26)
+          for u, L in p15['espinas_lat']]
+    lateral = filete_local(f_lat, es, r=0.7)
+    # pies: voluta que se abre hacia abajo y sube en aguja
+    f_pie, _ = vid(espina_gancho(p15['pie'], p15['giro_pie'], p15['lg_pie'], crec=1.6), p15['ancho_pie'],
+                   vientre=0.25, raiz=0.7, medio=0.5, q=1.8, sesgo=0.15, espinas=0)
+    pincho_c = T.Trazo(np.array([[0.0, y_b + 2.0], [0.0, y_b + p15['largo_pie_c']]]), p15['ancho_pie_c'],
+                       P(0.22, 0.55, 0.0, 1.0, 1.75)).forma()
+    atras = T.unir(T.simetrico(T.unir(lateral, f_pie)), pincho_c)
+    banda = barra_facetada(y_b, p15['banda'][0], p15['banda'][1])
+    return atras, central, banda
+
+
+def pieza_15(semilla=7):
+    """Panel de manga / costado (~12 × 30 cm, vertical, simétrico): flor de lis gótica propia
+    dentro de un marco en mandorla hecho de enredaderas LIMPIAS con espinas grandes hacia afuera.
+    El marco son dos enredaderas por lado: la de arriba nace en punta, CRUZA a su gemela bajo el
+    pináculo, baja por el costado y remata hacia adentro en voluta con aguja junto a la banda; la
+    de abajo nace en punta, cruza a su gemela sobre el pincho de abajo, sube y remata en voluta
+    junto a los pies. Los pétalos laterales pasan POR ENCIMA del marco y cuelgan afuera en garra.
+    Pináculo con crochets arriba y pincho largo abajo."""
+    p15 = P15
+    atras_flor, central, banda = flor_lis_gotica(p15['y_banda'])
+    flor = capas(atras_flor, central, banda)
+    # marco: mitad derecha (con las colas que cruzan al otro lado), entrelazado con su reflejo
+    reg = Polygon([(-24.0, -150), (60, -150), (60, 150), (-24.0, 150)])
+    G = Crecer(reg, None, hueco=HUECO, semilla=semilla, cruces=0.8)
+    for pts, gi, lg, w in p15['marco']:
+        f, t = vid(espina_gancho(pts, gi, lg, crec=1.2), w, vientre=0.3, raiz=0.0, medio=0.5, q=1.8, sesgo=0.15,
+                   espinas=0)
+        G.tejer(t, f.a_shapely(), 0)
+    nombres = {}
+    for k, (padre, pts, gi, lg, w) in enumerate(p15['ramas']):
+        nombres['r%d' % k] = secundaria(G, nombres[padre] if isinstance(padre, str) else padre, pts, gi, lg, w)
+    n = G.espinar_limpio(cada=p15['cada'], n_max=4, ancho_trazo=2.6, u=(0.2, 0.8), tam=(4.5, 9.5), extra=3.5,
+                         filtro=p15['filtro_espinas'])
+    print('  marco 15: %d elementos, %d espinas, %d cruces' % (len(G.el) - n, n, len(G.cruces)))
+    fo, _ = G.forma()
+    izq = fo.espejo(0)
+    # arriba pasa encima la de la derecha; abajo, la de la izquierda (el cruce alterna)
+    arriba = T.Forma.de_shapely(capas(izq, fo).a_shapely().intersection(_semiplano((0, 0), (0, -1), 1)))
+    abajo = T.Forma.de_shapely(capas(fo, izq).a_shapely().intersection(_semiplano((0, 0), (0, 1), 1)))
+    marco = arriba | abajo
+    # pináculo con crochets y pincho de abajo (en el eje, delante del marco)
+    pin = T.Trazo(np.array([[0.0, p15['pinaculo'][0]], [0.0, p15['pinaculo'][1]]]), p15['pinaculo'][2],
+                  P(0.12, 0.9, 0.0, 1.0, 1.8))
+    cro = [espina_limpia(pin, u, s, L, angulo=52, curva=-30) for u, L in p15['crochets'] for s in (1, -1)]
+    pinaculo = filete_local(pin, cro, r=0.6)
+    pie = T.Trazo(np.array([[0.0, p15['pincho_abajo'][0]], [0.0, p15['pincho_abajo'][1]]]), p15['pincho_abajo'][2],
+                  P(0.1, 0.9, 0.0, 1.0, 1.8)).forma()
+    # el pináculo y el pincho nacen DETRÁS del cruce del marco
+    return capas(T.unir(pinaculo, pie), marco, flor)
+
+
+# flor de lis y marco del panel 15 (mm, mitad derecha; y crece hacia abajo, centro en 0).
+# marco: (guía, giro de la voluta, largo de la voluta, ancho); ramas: (padre, guía, giro, largo, ancho)
+P15 = dict(y_banda=18.0, ancho_central=26.0, banda=(22.0, 8.5),
+           lateral=[(3, 15), (9, 2), (18, -18), (25, -38), (30, -54), (36, -64)], giro_lat=200, lg_lat=34,
+           ancho_lat=14.0, espinas_lat=[(0.27, 7.5), (0.42, 5.0), (0.55, 6.5)],
+           pie=[(3, 21), (11, 26), (18, 33)], giro_pie=-215, lg_pie=20, ancho_pie=8.5,
+           largo_pie_c=62.0, ancho_pie_c=9.0,
+           marco=[([(-16, -132), (-6, -122), (6, -112), (20, -100), (33, -82), (42, -58), (47, -30), (48, -4),
+                    (46, 12)], 200, 22, 6.5),
+                  ([(-16, 132), (-6, 122), (6, 112), (20, 100), (32, 84), (41, 64), (46, 44)], -200, 20, 6.5)],
+           cada=24.0, filtro_espinas=lambda x, y, w: x > 12,
+           pinaculo=(-117.0, -152.0, 7.0), crochets=[(0.4, 5.0), (0.63, 4.0)],
+           pincho_abajo=(117.0, 152.0, 6.5),
+           ramas=[
+    (0, [(29, -90), (37, -98), (45, -101), (51, -98)], 210, 12, 4.4),                # r0 voluta afuera, hombro
+    (1, [(30, 87), (23, 84), (18, 76), (17, 66)], -200, 15, 5.0),                    # r1 voluta adentro, abajo
+])
 
 
 # ================================================================ salida
@@ -1624,6 +1813,7 @@ PIEZAS = {
     12: ('12-collar-espinas', 'Collar de espinas (bajo el cuello)', lambda: pieza_12()),
     13: ('13-cruz-navajas', 'Cruz de navajas (pecho)', lambda: pieza_13()),
     14: ('14-tira-manga', 'Tira de manga', lambda: pieza_14()),
+    15: ('15-panel-flor-de-lis', 'Panel flor de lis (manga / costado)', lambda: pieza_15()),
 }
 
 
@@ -1665,7 +1855,8 @@ def hoja_contacto(ruta=None, px_mm=3.2, nums=None):
     f_nom = ImageFont.truetype(fuentes + 'DejaVuSans.ttf', round(4.6 * px_mm))
     f_med = ImageFont.truetype(fuentes + 'DejaVuSans.ttf', round(3.8 * px_mm))
     hueso, gris = (232, 223, 204, 255), (150, 144, 132, 255)
-    dib.text((mx, round(9 * px_mm)), 'FILIGRANA GÓTICA · 11-14 · misma escala (tamaño real relativo)',
+    dib.text((mx, round(9 * px_mm)), 'FILIGRANA GÓTICA · %d-%d · misma escala (tamaño real relativo)'
+             % (min(nums), max(nums)),
              font=f_tit, fill=hueso)
     x = mx
     y_base = arriba + max(i[2].height for i in ims)
@@ -1703,7 +1894,7 @@ if __name__ == '__main__':
             print(nombre, 'caja mm', caja)
             continue
         r = T.exportar(forma, AQUI, nombre, titulo=titulo,
-                       nota='FXCKING STAR · filigrana gótica · una tinta · tamaño real')
+                       nota='RELIQ · filigrana gótica · una tinta · tamaño real')
         print(nombre, '%.1f × %.1f cm' % (r['ancho_cm'], r['alto_cm']), r['px'], 'nodos', r['nodos'],
               'revisión', r['revision']['conteo'])
     if '--rapido' not in sys.argv and not [a for a in sys.argv[1:] if a.isdigit()]:

@@ -9,19 +9,27 @@ Reglas que sigue (las de impresión de `trazos.revisar_impresion`):
 - Solo se agrieta el INTERIOR de la tinta ancha: la forma encogida `margen` mm (1.2) y además
   abierta para que solo quede tinta de al menos `ancho_min` mm. Contornos, puntas de espinas y
   trazos finos quedan intactos (en una prenda real las grietas solo salen en las áreas anchas).
+  Solo las puntas afiladas de las grietas transversales (0.6 mm) se acercan a ~0.9 mm de la
+  orilla, para que crucen la franja y no parezcan rayitas sueltas a media tinta.
+- Donde la tinta es ancha (zona de grietas de 8 mm o más) se cuartea en RED de celdas tipo
+  Voronoi; en las franjas angostas (hoja de espada, aros, colas de ramas) en ESCALERA: grietas
+  que cruzan la franja de orilla a orilla con separación irregular, como el plastisol estirado.
 - Grietas de 0.6 a 0.9 mm (el mínimo de hueco imprimible es 0.5) que se afinan en sus extremos
   libres y terminan redondas (como pide ESTILO.md para rajas); donde una grieta llega a otra, se
   unen sin afinarse (unión en T). Nunca se cruzan cuatro brazos en un punto (se leería «X»).
-- Al final se limpia: sin islas de tinta de menos de 1.3 mm, sin tinta de menos de 0.6 mm entre
+- Sin «letras»: se quitan los grupos chicos de grietas que se leerían como Y, T, H o aros
+  sueltos, y los racimos de desconchados van solo en la tinta ancha.
+- Al final se limpia: sin islas de tinta de menos de 2.6 mm, sin tinta de menos de 0.6 mm entre
   dos huecos y sin cinturas de hueco de menos de 0.5 mm.
 - Todo depende de la `semilla`: misma semilla, mismo resultado.
 
 Piezas
 ------
 `campo_desgaste`  ruido suave que dice dónde está gastado (0 = nuevo, 1 = muy gastado).
-`grietas`         red de cuarteaduras tipo Voronoi (celdas de 4 a 12 mm, orillas quebradas,
-                  uniones en T, esquinas desportilladas), como Forma de HUECOS (lo que se le
-                  quita a la tinta).
+`grietas`         red de cuarteaduras tipo Voronoi en lo ancho (celdas de 4 a 12 mm, orillas
+                  quebradas, uniones en T, esquinas desportilladas) y escalera de grietas
+                  transversales en las franjas, como Forma de HUECOS (lo que se le quita a la
+                  tinta).
 `desconchados`    racimos de escamas angulosas (1-5 mm) y celdas chicas caídas donde se cayó
                   la tinta.
 `desgastar`       todo junto sobre una Forma: `desgastar(forma, semilla=0, intensidad=0.5)`.
@@ -34,15 +42,17 @@ Ejemplo::
     T.exportar(D.desgastar(f, semilla=3, intensidad=0.55), 'salida', '11-espada-gloria-vintage')
 
 Recomendado: intensidad 0.55 para la línea (se ve vieja sin perder el dibujo), 0.8 para una
-pieza «archivo» muy gastada, 0.35 para un toque apenas visible.
+pieza «archivo» muy gastada, 0.35 para un toque apenas visible. Si no gusta dónde cayó el
+desgaste, cambia la `semilla` (no la intensidad).
 
 Demo (escribe FUERA del repositorio)::
 
-    python3 desgaste.py [carpeta_salida] [intensidad ...] [--semilla N] [--pieza nombre]
+    python3 desgaste.py [carpeta_salida] [intensidad ...] [--semilla N] [--pieza nombre] [--svg ruta]
 
-Desgasta `estampados-oscuros/svg/11-espada-gloria.svg` a 0.35, 0.55 y 0.8 y escribe en la carpeta
-el SVG, los PNG, las vistas sobre tela, la revisión, un recorte 1:1 de la zona más agrietada y la
-miniatura de 200 px.
+Desgasta `estampados-oscuros/svg/11-espada-gloria.svg` (u otra pieza, o el SVG que se le dé) a
+0.35, 0.55 y 0.8 y escribe en la carpeta el SVG, los PNG, las vistas sobre tela, la revisión, un
+recorte 1:1 de la zona más agrietada y la miniatura de 200 px. Tarda ~1 min por intensidad (casi
+todo es la revisión de impresión a 300 dpi).
 """
 import math
 import os
@@ -64,7 +74,11 @@ GRIETA_MIN = 0.6     # mm: ancho de la grieta en sus puntas (hueco mínimo 0.5 +
 GRIETA_MAX = 0.9     # mm: ancho de las grietas más abiertas
 MARGEN = 1.2         # mm de tinta intacta junto a cualquier orilla
 ANCHO_MIN = 5.0      # mm: solo se agrieta la tinta al menos así de ancha
-ISLA_MIN = 1.3       # mm: islas de tinta más chicas que esto se quitan (se verían como polvo)
+ISLA_MIN = 2.6       # mm: islas de tinta (entre grietas) más chicas que esto se caen también:
+                     # una celda de plastisol de menos de ~2.5 mm ya no se sostiene
+ANCHO_RED = 8.0      # mm: zona de grietas al menos así de ancha se cuartea en red de celdas;
+                     # más angosta (franjas), en escalera de grietas transversales
+AREA_RED_MIN = 120.0 # mm²: una parte ancha más chica que esto se trata como franja
 
 
 # ================================================================ ruido suave
@@ -408,6 +422,213 @@ def _red_de_grietas(caja, semilla, densidad, zona, campo):
     return out, uniones
 
 
+def _partir_zona(zona, ancho_red=None):
+    """Parte ancha de la zona (shapely): donde mide al menos `ancho_red` mm de ancho y forma
+    manchas de al menos AREA_RED_MIN mm². Ahí cabe una red de celdas; lo demás son franjas (hoja
+    de la espada, aros, colas de las ramas), que se agrietan de lado a lado como escalera."""
+    r = (ancho_red or ANCHO_RED) / 2
+    ancha = zona.buffer(-r, quad_segs=8).buffer(r, quad_segs=8)
+    partes = [p for p in getattr(ancha, 'geoms', [ancha])
+              if p.geom_type == 'Polygon' and p.area >= AREA_RED_MIN]
+    return shapely.union_all(partes) if partes else Polygon()
+
+
+class _Rejilla:
+    """Puntos de las grietas ya hechas (cada 0.3 mm) en una rejilla, para preguntar rápido
+    «¿hay una grieta a menos de r mm?» mientras crece una nueva."""
+
+    def __init__(self, celda=1.0):
+        self.c = celda
+        self.d = {}
+
+    def agregar(self, pts, ident, paso=0.3):
+        pts = np.asarray(pts, float)
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+        ss = np.linspace(0, s[-1], max(2, int(s[-1] / paso) + 2))
+        xs, ys = np.interp(ss, s, pts[:, 0]), np.interp(ss, s, pts[:, 1])
+        for x, y in zip(xs, ys):
+            self.d.setdefault((int(x // self.c), int(y // self.c)), []).append((x, y, ident))
+
+    def cerca(self, p, r, excluir=()):
+        """(distancia, punto) de la grieta más cercana a menos de r mm (o None), sin contar las
+        grietas cuyo identificador está en `excluir`."""
+        x, y = p
+        k = int(math.ceil(r / self.c))
+        ci, cj = int(x // self.c), int(y // self.c)
+        mejor = None
+        for di in range(-k, k + 1):
+            for dj in range(-k, k + 1):
+                for (qx, qy, ident) in self.d.get((ci + di, cj + dj), ()):
+                    if ident in excluir:
+                        continue
+                    dd = math.hypot(qx - x, qy - y)
+                    if dd < r and (mejor is None or dd < mejor[0]):
+                        mejor = (dd, np.array([qx, qy]))
+        return mejor
+
+
+def _ancho_en(zona, q, n, tope):
+    """Ancho de la zona desde el punto q de su orilla, medido hacia adentro en dirección n."""
+    rayo = LineString([q - 0.05 * n, q + tope * n]).intersection(zona)
+    mejor = 0.0
+    for parte in getattr(rayo, 'geoms', [rayo]):
+        if parte.geom_type == 'LineString' and not parte.is_empty:
+            c = np.asarray(parte.coords)
+            if np.hypot(*(c[0] - q)) < 0.3:
+                mejor = max(mejor, parte.length)
+    return mejor
+
+
+def _propagar(p0, rumbo, tope, zona, rej, rng, ident, quiebre=9.0, paso=(0.9, 1.8), padre=None):
+    """Hace crecer una grieta desde p0 con rumbo (radianes): tramos de `paso` mm, cada uno
+    desviado al azar (`quiebre` grados, sin acumularse: zigzag alrededor de una línea casi
+    derecha) más una deriva lenta. Se detiene al salir de la zona (el último tramo se corta en la
+    orilla), al llegar a menos de 0.9 mm de otra grieta (se pega a ella: unión en T) o al pasar
+    de `tope` mm. Una rama que nace de la grieta `padre` no se vuelve a pegar a ella en sus
+    primeros 2.5 mm. Devuelve (puntos N×2, terminó_en_unión)."""
+    pts, largo = [np.asarray(p0, float)], 0.0
+    while largo < tope:
+        d = rng.uniform(*paso)
+        rumbo += math.radians(rng.normal(0, 4))
+        a = rumbo + math.radians(rng.normal(0, quiebre))
+        if rng.random() < 0.3:             # quiebre marcado: la grieta es angulosa, no ondulada
+            a += math.radians(rng.choice([-1, 1]) * rng.uniform(18, 32))
+        nuevo = pts[-1] + d * np.array([math.cos(a), math.sin(a)])
+        if not shapely.contains_xy(zona, *nuevo):
+            c = LineString([pts[-1], nuevo]).intersection(zona)
+            c = [g for g in getattr(c, 'geoms', [c]) if g.geom_type == 'LineString' and not g.is_empty]
+            if c:
+                fin = np.asarray(c[0].coords)[-1]
+                if np.hypot(*(fin - pts[-1])) > 0.05:
+                    pts.append(fin)
+            return np.array(pts), False
+        hit = rej.cerca(nuevo, 0.9, excluir=(ident, padre) if largo < 2.5 else (ident,))
+        if hit is not None and largo > 0.5:
+            pts.append(hit[1])
+            return np.array(pts), True
+        pts.append(nuevo)
+        largo += d
+    return np.array(pts), False
+
+
+def _largo(pts):
+    return float(np.hypot(*np.diff(pts, axis=0).T).sum()) if len(pts) > 1 else 0.0
+
+
+def _escalera(semilla, densidad, zona, campo, existentes, ancho_red=None):
+    """Grietas transversales en las franjas angostas de la zona: nacen en la orilla, cruzan la
+    franja en zigzag casi derecho y terminan en la otra orilla, en otra grieta (unión en T) o a
+    medio camino (grieta parcial, más común donde hay poco desgaste). En franjas de 5 mm o más,
+    algunas se bifurcan cerca de una orilla (solo si la rama llega a la orilla). Nada corre a lo
+    largo de la franja: en una tira angosta, dos transversales unidas por una tercera se leen
+    como «H» o «I». Separación irregular (log-normal, mínimo 2.6 mm). Devuelve piezas como
+    `_red_de_grietas`."""
+    ancho_red = ancho_red or ANCHO_RED
+    rng = np.random.default_rng([semilla, 37])
+    shapely.prepare(zona)
+    rej = _Rejilla()
+    for i, (p, *_) in enumerate(existentes):
+        rej.agregar(p, -1 - i)
+    # siembra a lo largo de las orillas, más junta donde hay más desgaste
+    sem = []
+    for poli in getattr(zona, 'geoms', [zona]):
+        if poli.geom_type != 'Polygon':
+            continue
+        for an in [poli.exterior] + list(poli.interiors):
+            L = an.length
+            s = rng.uniform(0, 4)
+            while s < L:
+                q = np.array(an.interpolate(s).coords[0])
+                w = float(campo(q[0], q[1]))
+                # separación irregular (log-normal): a veces dos grietas juntas, a veces un tramo
+                # largo sin ninguna; así no se lee como regla o escalera de mano
+                paso = (11.5 - 7.0 * w * (0.55 + 0.6 * densidad)) * float(np.clip(
+                    math.exp(rng.normal(0, 0.45)), 0.45, 2.2))
+                a = np.array(an.interpolate(max(0.0, s - 0.5)).coords[0])
+                b = np.array(an.interpolate(min(L, s + 0.5)).coords[0])
+                t = (b - a) / max(np.hypot(*(b - a)), 1e-9)
+                n = np.array([-t[1], t[0]])
+                if not shapely.contains_xy(zona, *(q + 0.2 * n)):
+                    n = -n
+                sem.append((q, n, w, paso))
+                s += paso
+    piezas, trans = [], []
+    ident = 0
+    for j in rng.permutation(len(sem)):
+        q, n, w, paso = sem[j]
+        if w <= 0.02 or rng.random() > np.clip((0.3 + 0.9 * densidad) * w ** 0.6, 0, 1):
+            continue
+        if rej.cerca(q, max(2.6, 0.6 * paso)) is not None:
+            continue
+        ancho = _ancho_en(zona, q, n, ancho_red * 1.6)
+        if ancho < 1.4 or ancho > ancho_red * 1.2:
+            continue                       # muy angosta, o ya es parte ancha (ahí va la red)
+        parcial = rng.random() < 0.2 + 0.3 * (1 - w)
+        tope = ancho * (rng.uniform(0.4, 0.75) if parcial else 1.7)
+        rumbo = math.atan2(n[1], n[0]) + math.radians(rng.normal(0, 13))
+        ident += 1
+        pts, union = _propagar(q, rumbo, tope, zona, rej, rng, ident)
+        if _largo(pts) < 2.2:
+            continue
+        rej.agregar(pts, ident)
+        piezas.append((pts, False, union, 0.35))
+        trans.append((pts, w, paso, ident))
+        # bifurcación: una rama sale cerca de un extremo, abierta 25-45°, hasta la orilla
+        if not parcial and ancho >= 5.0 and rng.random() < 0.15 * w * densidad:
+            s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+            u = rng.choice([rng.uniform(0.15, 0.35), rng.uniform(0.65, 0.85)])
+            k = int(np.searchsorted(s, u * s[-1]))
+            k = min(max(k, 1), len(pts) - 2)
+            d = pts[k + 1] - pts[k - 1]
+            base = math.atan2(d[1], d[0])
+            if u < 0.5:
+                base += math.pi            # la rama va hacia la orilla más cercana
+            rumbo_r = base + rng.choice([-1, 1]) * math.radians(rng.uniform(25, 45))
+            ident += 1
+            r_pts, r_union = _propagar(pts[k], rumbo_r, ancho, zona, rej, rng, ident, padre=trans[-1][3])
+            # solo si llega a la orilla: pegada a la grieta vecina haría una celdita (una «A»)
+            if not r_union and 1.5 < _largo(r_pts):
+                rej.agregar(r_pts, ident)
+                piezas.append((r_pts, True, r_union, 0.2))
+    return piezas
+
+
+def _sin_garabatos(piezas):
+    """Quita los grupos de grietas que se leerían como letras o signos sueltos: una «Y», «T»,
+    «H» o aro chico flotando a media tinta. Se queda con los grupos de al menos 12 mm, con los de
+    7.5 a 12 mm que tienen pocas puntas sueltas (3 o menos) y con las grietas sueltas casi rectas
+    de al menos 3 mm."""
+    if not piezas:
+        return piezas
+    lineas = [LineString(p[0]) for p in piezas]
+    arbol = shapely.STRtree(lineas)
+    a, b = arbol.query(lineas, predicate='dwithin', distance=0.05)
+    padre = list(range(len(lineas)))
+
+    def raiz(i):
+        while padre[i] != i:
+            padre[i] = padre[padre[i]]
+            i = padre[i]
+        return i
+    for i, j in zip(a, b):
+        ri, rj = raiz(int(i)), raiz(int(j))
+        if ri != rj:
+            padre[rj] = ri
+    grupos = {}
+    for i in range(len(lineas)):
+        grupos.setdefault(raiz(i), []).append(i)
+    quedan = []
+    for idx in grupos.values():
+        cajas = np.array([lineas[i].bounds for i in idx])
+        lado = max(cajas[:, 2].max() - cajas[:, 0].min(), cajas[:, 3].max() - cajas[:, 1].min())
+        diag = math.hypot(cajas[:, 2].max() - cajas[:, 0].min(), cajas[:, 3].max() - cajas[:, 1].min())
+        total = sum(lineas[i].length for i in idx)
+        libres = sum((not piezas[i][1]) + (not piezas[i][2]) for i in idx)
+        if lado >= 12.0 or (lado >= 7.5 and libres <= 3) or (diag >= 3.0 and total <= 1.3 * diag):
+            quedan += idx
+    return [piezas[i] for i in sorted(quedan)]
+
+
 def _cuerpo_grieta(pts, anchos, tramo=0.5):
     """Polígono (shapely) de una grieta de ancho variable: la línea se parte en tramos de ~0.5 mm
     y cada uno se engrosa con su ancho y uniones redondas. A diferencia de un Trazo, en los
@@ -452,14 +673,28 @@ def _astilla(pts, s, an, rng):
     return g if g.is_valid else g.buffer(0)
 
 
-def _grietas(caja, semilla, densidad, zona, campo):
-    """Grietas como (geometría shapely de huecos, lista de líneas centrales).
+def _grietas(caja, semilla, densidad, zona, campo, zona_escalera=None):
+    """Grietas como (geometría shapely de huecos, lista de líneas centrales). `zona`: donde van
+    las líneas centrales de la red; `zona_escalera`: donde van las de las grietas transversales
+    (puede ser un poco más grande: sus puntas son angostas). Sin ella, la misma `zona`.
 
     Además de las líneas, lo gastado se «desmorona» un poco: esquinas de celda desportilladas en
     las uniones y mellas chicas (1-1.5 mm) en las orillas de las grietas, así el ancho de la
     grieta no queda parejo como línea dibujada."""
     rng = np.random.default_rng([semilla, 31])
-    piezas, uniones = _red_de_grietas(caja, semilla, densidad, zona, campo)
+    # red de celdas en lo ancho (un poco metida en las franjas para que no corte en seco) y
+    # escalera de grietas transversales en las franjas
+    ancha = _partir_zona(zona)
+    zesc = zona if zona_escalera is None else zona_escalera
+    piezas, uniones = [], np.zeros((0, 2))
+    if not ancha.is_empty:
+        # la red llega hasta donde llegan las puntas de la escalera: las grietas que salen hacia
+        # la orilla la cruzan casi toda (se afinan al final) y no quedan celdas «flotando» en
+        # una banda al centro de la tinta
+        zona_red = ancha.buffer(2.0, quad_segs=8).intersection(zesc)
+        piezas, uniones = _red_de_grietas(caja, semilla, densidad, zona_red, campo)
+    piezas = piezas + _escalera(semilla, densidad, zesc, campo, piezas)
+    piezas = _sin_garabatos(piezas)
     cuerpos, lineas, mellas = [], [], []
     for pts, ini, fin, rango in piezas:
         u, w = _perfil_grieta(pts, campo, rng, ini, fin, densidad, rango)
@@ -495,8 +730,9 @@ def _grietas(caja, semilla, densidad, zona, campo):
 
 def grietas(caja, semilla=0, densidad=0.5, zona=None, campo=None):
     """Red de cuarteaduras de plastisol viejo dentro de `caja` (x0, y0, x1, y1 mm), como Forma de
-    HUECOS (réstala a la tinta). Celdas tipo Voronoi de 4 a 12 mm, orillas quebradas; cada grieta
-    nace en una arista y crece hacia los dos lados hasta chocar con otra (unión en T) o apagarse.
+    HUECOS (réstala a la tinta). Donde la zona es ancha: celdas tipo Voronoi de 4 a 12 mm, orillas
+    quebradas; cada grieta nace en una arista y crece hacia los dos lados hasta chocar con otra
+    (unión en T) o apagarse. Donde es una franja angosta: grietas que la cruzan de lado a lado.
     Ancho de GRIETA_MIN a GRIETA_MAX: más abiertas las principales y las de lo más gastado.
 
     densidad: 0..1, cuántas grietas y qué tan cerradas son las celdas.
@@ -578,6 +814,13 @@ def desconchados(caja, semilla=0, intensidad=0.5, zona=None, campo=None, grietas
     if zona.is_empty:
         return T.Forma()
     m = _muestras(zona, 1.5)
+    # los racimos van en la tinta ancha (entre celdas de grietas); en una franja angosta un hoyo
+    # suelto se leería como un punto dibujado
+    ancha = _partir_zona(zona.buffer(-(GRIETA_MAX / 2 + 0.02), quad_segs=8))
+    if not ancha.is_empty and len(m):
+        z_c = ancha.buffer(1.0, quad_segs=8)
+        shapely.prepare(z_c)
+        m = m[shapely.contains_xy(z_c, m[:, 0], m[:, 1])]
     if len(m) == 0:
         return T.Forma()
     w = campo(m[:, 0], m[:, 1])
@@ -613,19 +856,19 @@ def desconchados(caja, semilla=0, intensidad=0.5, zona=None, campo=None, grietas
         #    (una quiebra casi recta la parte); así el hoyo es anguloso y sigue la red
         if celdas:
             dist = np.array([p.distance(Point(c)) for p in celdas])
-            n_c = 1 + int(rng.random() < 0.3 + 0.5 * intensidad * wc) + int(rng.random() < 0.35 * intensidad * wc)
+            n_c = int(rng.random() < 0.55 + 0.4 * intensidad * wc) + int(rng.random() < 0.25 * intensidad * wc)
             for j in np.argsort(dist)[:n_c]:
                 if dist[j] > R:
                     break
                 cel = celdas[j]
-                if cel.area <= 22.0 and rng.random() < 0.5:
+                if cel.area <= 12.0 and rng.random() < 0.35:
                     pz = cel
                 else:
                     pz = _partir(cel, c, rng, area=(2.5, 16.0))
                 if pz is not None and not pz.is_empty:
                     propias.append(pz.buffer(0.05, quad_segs=4))
         # 2) escamas chicas en la orilla de las grietas, separadas (sin juntarse en mancha)
-        k = (0 if propias else 1) + int(rng.integers(0, 2) + 3 * wc * intensidad)
+        k = (0 if propias else 1) + int(rng.integers(0, 2) + 1.5 * wc * intensidad)
         for j in range(k):
             grande = j == 0 and not propias
             d = 0.0 if grande else rng.uniform(1.5, R)
@@ -641,7 +884,7 @@ def desconchados(caja, semilla=0, intensidad=0.5, zona=None, campo=None, grietas
             if not zona.contains(h):
                 # recortada a la zona (la orilla de la tinta queda entera); sin astillas
                 h = h.intersection(zona).buffer(-0.3, quad_segs=4).buffer(0.3, quad_segs=4)
-            if h.area < 0.8 or any(h.distance(o) < 0.8 for o in propias):
+            if h.area < 0.8 or any(h.distance(o) < 1.6 for o in propias):
                 continue
             propias.append(h)
         hoyos += propias
@@ -681,15 +924,16 @@ def _quitar_migajas(forma, zona, isla=ISLA_MIN, hoyo=0.9):
 def _asentar_huecos(hg, r=0.3):
     """Arregla lo que no imprime entre huecos vecinos: la tinta de menos de 2r mm que quedó entre
     dos huecos se cae también (cierre de los huecos) y las «cinturas» de hueco más angostas que
-    0.5 mm (dos puntas de grieta casi tocándose) se abren a ~0.7 mm."""
+    0.5 mm (dos puntas de grieta casi tocándose, aunque sea en un solo punto) se abren a
+    ~0.7 mm."""
     hg = hg.buffer(r, quad_segs=8).buffer(-r, quad_segs=8)
-    for _ in range(2):
+    for _ in range(3):
         abierto = hg.buffer(-0.27, quad_segs=8).buffer(0.27, quad_segs=8)
         cintura = hg.difference(abierto.buffer(0.01, quad_segs=4))
-        cintura = [p for p in getattr(cintura, 'geoms', [cintura]) if p.area > 1e-4]
+        cintura = [p for p in getattr(cintura, 'geoms', [cintura]) if p.area > 1e-6]
         if not cintura:
             break
-        hg = hg.union(shapely.union_all(cintura).buffer(0.22, quad_segs=8))
+        hg = hg.union(shapely.union_all(cintura).buffer(0.3, quad_segs=8))
         hg = hg.buffer(r, quad_segs=8).buffer(-r, quad_segs=8)
     return hg
 
@@ -723,10 +967,17 @@ def desgastar(forma, semilla=0, intensidad=0.5, margen=MARGEN, ancho_min=ANCHO_M
     caja = zona.bounds
     campo = campo_desgaste(caja, semilla, intensidad, zona)
     zona_espina = zona.buffer(-GRIETA_MAX / 2 - 0.02, quad_segs=12)
-    hg, _ = _grietas(caja, semilla, intensidad, zona_espina, campo)
+    hg, _ = _grietas(caja, semilla, intensidad, zona_espina, campo, zona_escalera=zona)
     if desconchar and not hg.is_empty:
         hg = hg.union(desconchados(caja, semilla, intensidad, zona, campo, hg).a_shapely())
-    hg = _asentar_huecos(hg).intersection(zona.buffer(0.05))
+    # las puntas de las grietas transversales (0.6 mm) llegan a ~0.9 mm de la orilla; nada pasa
+    # de ahí: el contorno queda entero
+    tope = forma.a_shapely().buffer(-(margen - GRIETA_MIN / 2 - 0.05), quad_segs=12)
+    # el recorte puede dejar astillas de hueco más angostas que 0.5 mm: fuera. Después se
+    # asientan los huecos (solo crecen: cierran tinta de menos de 0.6 mm entre dos huecos y
+    # ensanchan cinturas); en ese orden nada vuelve a abrir un cuello de tinta
+    hg = hg.intersection(tope).buffer(-0.27, quad_segs=8).buffer(0.27, quad_segs=8)
+    hg = _asentar_huecos(hg)
     res = _quitar_migajas(forma - T.Forma.de_shapely(hg), zona)
     return res.limpiar()
 
@@ -839,14 +1090,18 @@ if __name__ == '__main__':
             del args[i:i + 2]
             return v
         return defecto
+    import tempfile
     semilla = int(_opcion('--semilla', 3))
     nombre_pieza = _opcion('--pieza', '11-espada-gloria')
-    salida = args[0] if args else '/tmp/claude-0/s/060529322937/scratchpad/segunda-vuelta/desgaste-demo'
+    ruta_svg = _opcion('--svg', None)
+    if ruta_svg:
+        nombre_pieza = os.path.splitext(os.path.basename(ruta_svg))[0]
+    salida = args[0] if args else os.path.join(tempfile.gettempdir(), 'desgaste-demo')
     intensidades = [float(a) for a in args[1:]] or [0.35, 0.55, 0.8]
     repo = os.path.abspath(os.path.join(AQUI, '..', '..', '..', '..'))
     if os.path.abspath(salida).startswith(repo + os.sep):
         sys.exit('la demo no escribe dentro del repositorio: usa una carpeta temporal')
-    pieza = os.path.join(AQUI, '..', '..', 'estampados-oscuros', 'svg', nombre_pieza + '.svg')
+    pieza = ruta_svg or os.path.join(AQUI, '..', '..', 'estampados-oscuros', 'svg', nombre_pieza + '.svg')
     t0 = time.time()
     base = leer_svg(pieza)
     print('pieza %s leída: %.1f s, área de tinta %.0f mm²' % (nombre_pieza, time.time() - t0, base.area()))
@@ -858,7 +1113,7 @@ if __name__ == '__main__':
         nombre = '%s-desgaste-%02d' % (nombre_pieza, round(it * 100))
         r = T.exportar(f, salida, nombre, titulo='%s · vintage %.2f' % (nombre_pieza, it),
                        carpeta_revision=os.path.join(salida, 'revision'),
-                       nota='FXCKING STAR · desgaste vintage (grietas) · una tinta · tamaño real')
+                       nota='RELIQ · desgaste vintage (grietas) · una tinta · tamaño real')
         m = r['mascara']
         mismo = ref.shape == m.shape
         quitado = 1 - m.sum() / max(1, ref.sum()) if mismo else float('nan')
