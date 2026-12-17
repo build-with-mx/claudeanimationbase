@@ -10,7 +10,10 @@ and `references/ip-and-restricted.md` from Xelent Product Studio (`LICENSE`); `r
 `references/critique-loop.md` from buk (`LICENSE-buk.txt`) and svg-skills (`LICENSE-svg-skills.txt`);
 `references/vectorizing-sketches.md` from svg-skills; `references/engraving-and-hatching.md` from bumicodes'
 draw-beautiful (github.com/bumicodes/draw-beautiful, `LICENSE-draw-beautiful.txt`); section 7 from rebuildup's
-design-skills `merch-graphic` (github.com/rebuildup/design-skills, `LICENSE-design-skills.txt`). The rest is ours.
+design-skills `merch-graphic` (github.com/rebuildup/design-skills, `LICENSE-design-skills.txt`);
+`references/generated-imagery.md` from zstvns' design-skills `art-direction`
+(github.com/zstvns/design-skills, `LICENSE-zstvns-design-skills.txt`) and Win-Hao's vintage-plate
+(github.com/Win-Hao/vintage-plate, `LICENSE-vintage-plate.txt`). The rest is ours.
 
 Talk to the user in Spanish. They decide the theme and the look; propose, then wait for a yes before producing
 final files or spending generation credits.
@@ -79,6 +82,10 @@ For graphics drawn with `marca/linea/herramientas/graficos/`, after the line's `
   our minimums.
 - `references/vectorizing-sketches.md`: when the user hands over a sketch, photo or PNG to turn into vector
   (a flat-colour PNG in our inks: `D.vectorizar_png`, see `ESTILO.md`).
+- `references/generated-imagery.md`: when a subject is beyond code-drawn art (skull, statue, hands, face,
+  dragon) and the user chooses an image model, or brings a generated image. Rules (ask before each run, no
+  lettering or logo in the image, original references only), the style spec, the prompt, the test sheet with
+  hands and faces, one verdict per image, and the path to print vector (shading rebuilt with `D.achurado`).
 
 ## 7. Collections, dark garments, proofs
 
@@ -104,5 +111,5 @@ Files: <file names>     Price: <cost, suggested retail, margin>
 
 ## 9. Ads note
 
-Meta and TikTok often reject ads with profanity, even partly masked. When a graphic carries the full brand name,
-also design a clean variant (the star mark alone) for ad creatives.
+Meta and TikTok often reject ads with profanity, even partly masked. The brand is now RELIQ, which is clean, so
+its name and mark can go in ads; keep profanity out of any graphic meant for ad creatives.
