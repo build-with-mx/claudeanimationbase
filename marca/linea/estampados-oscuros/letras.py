@@ -384,7 +384,7 @@ def letra_I(g):
     return A
 
 
-def letra_Q(g, w=0.6, cola='cae', izq_arriba=0.62, izq_abajo=0.55, gavilan=0.0):
+def letra_Q(g, w=0.6, cola=1.45, izq_arriba=0.62, izq_abajo=0.55, gavilan=0.0):
     g.rect(0, 0, A, 1)
     if gavilan:
         g.rect(w - A / 2, 0, w + 0.02, B)
@@ -402,20 +402,12 @@ def letra_Q(g, w=0.6, cola='cae', izq_arriba=0.62, izq_abajo=0.55, gavilan=0.0):
         g.pua((A / 2, 1), 90, A, 'abajo', izq_abajo, lado=-1)
     g.pua((w - A / 2, 0), -90, A, 'arriba', 1.0, lado=1)
     H = g.H
-    if cola == 'cae':
-        # la cola: navaja que nace dentro de la O, cruza la esquina de abajo por encima y baja en curva
-        t = T.garra(g.Q(0.22, 0.52), 38, 1.45 * H, 44, A * H * 1.1, tension=1.0, vientre=0.3,
-                    raiz=0.0, p=1.3, q=1.5, sesgo=0.35)
+    if cola:
+        # la cola: navaja que nace dentro de la O, cruza la esquina de abajo por ENCIMA (con hueco) y
+        # baja en curva; `cola` = largo en H
+        t = T.garra(g.Q(0.22, 0.52), 38, cola * H, 44 * min(1.0, cola / 1.45) ** 0.5, A * H * 1.1, tension=1.0,
+                    vientre=0.3, raiz=0.0, p=1.3, q=1.5, sesgo=0.35)
         g.encima.append(t.forma())
-    elif cola == 'barre':
-        # cola larga que barre hacia la derecha bajo la línea base y remata subiendo (contrapesa la
-        # palabra cuando la composición se centra en la I)
-        t = T.garra(g.Q(0.2, 0.5), 50, 2.3 * H, -62, A * H * 1.15, tension=0.7, contra=8, vientre=0.26,
-                    raiz=0.0, p=1.3, q=1.6, sesgo=0.4)
-        lc = lado_convexo(t, 0.4, 0.95)
-        b1 = T.brotar(t, 0.62, lc, 0.2 * t.L, giro=-6, angulo=24, ancho=0.4 * t.ancho_en(0.62), tension=0.9,
-                      suelta=0.3, q=1.3)
-        g.encima.append(T.filete(t.forma(), [b1], r=0.35))
     return w
 
 
@@ -458,10 +450,10 @@ def palabra(texto, H, env_kw, hueco=0.1, especiales=None, kern=None, centro_en=N
 
 # ================================================================ alas de plumas-navaja
 
-def ala(raiz, H, largos=(2.05, 1.78, 1.52, 1.27, 1.03), anchos=(0.19, 0.18, 0.17, 0.16, 0.15),
+def ala(raiz, H, largos=(1.85, 1.6, 1.37, 1.14, 0.93), anchos=(0.19, 0.18, 0.17, 0.16, 0.15),
         rumbos=(208.0, 194.0, 180.0, 166.0, 152.0), giros=(34.0, 32.0, 30.0, 28.0, 26.0),
         alturas=(0.1, 0.21, 0.32, 0.43, 0.54), tension=1.3, hueco=1.0,
-        barbas=((0.46, 0.27), (0.68, 0.17)), raiz_limpia=0.35):
+        barbas=((0.46, 0.27), (0.68, 0.17)), raiz_limpia=0.35, vena=1.0):
     """Ala IZQUIERDA (la derecha es su espejo): navajas curvas que nacen escalonadas en la orilla de
     afuera del asta (raíz = (x de esa orilla, y de la línea de mayúsculas)) y se abren en abanico de
     pluma, de la de arriba (la más larga) a la de abajo. Cada navaja se levanta hacia la punta, pasa
@@ -475,7 +467,11 @@ def ala(raiz, H, largos=(2.05, 1.78, 1.52, 1.27, 1.03), anchos=(0.19, 0.18, 0.17
         lc = lado_convexo(t, 0.3, 0.95)
         hijos = [T.brotar(t, u, lc, fr * t.L, giro=-4, angulo=17, ancho=0.34 * t.ancho_en(u), tension=0.9,
                           suelta=0.35, q=1.2) for u, fr in barbas]
-        plumas.append(T.filete(t.forma(), hijos, r=0.35))
+        f = T.filete(t.forma(), hijos, r=0.35)
+        if vena:
+            # vena calada a lo largo de la pluma, corrida hacia el lado que queda a la vista (abajo)
+            f = f - T.linea_interior(t, 0.16, 0.7, desplaz=0.28 * lc, ancho=vena, minimo=0.62).forma()
+        plumas.append(f)
     out = plumas[-1]
     for f in reversed(plumas[:-1]):
         out = T.unir(T.recortar_con_hueco(out, f, hueco), f)
@@ -508,7 +504,7 @@ def rapido(forma, ruta, alto=900):
 
 # ================================================================ 21 · RELIQ metal con alas
 
-def logo(H=46.0, alas=True, env_kw=None, ala_kw=None, kern=None, especiales=None):
+def logo(H=50.0, alas=True, env_kw=None, ala_kw=None, kern=None, especiales=None):
     kw = dict(xc=0.0, R=1.45 * H, arriba=(1.08 * H, 0.42 * H), abajo=(1.0 * H, 0.42 * H), abre=(3.0, 52.0))
     kw.update(env_kw or {})
     kern = {'RE': 0.05, 'LI': 0.06} if kern is None else kern
@@ -582,8 +578,8 @@ def daga_I(H, y_pomo=-1.3, y_guarda=-0.42, y_punta=2.5, guarda=0.3, ancho_hoja=A
     for y in (0.0, y1):
         for sgn in (-1, 1):
             x0 = sgn * w / 2
-            dy = 0.075 * H if y == 0 else -0.075 * H
-            remates.append(poligono([(x0 - sgn * 0.5, y), (x0 + sgn * 0.13 * H, y), (x0 - sgn * 0.5, y + dy)]))
+            dy = 0.09 * H if y == 0 else -0.09 * H
+            remates.append(poligono([(x0 - sgn * 0.5, y), (x0 + sgn * 0.16 * H, y), (x0 - sgn * 0.5, y + dy)]))
     return T.unir(hoja, barra, gav, rombo, pomo, pu, remates)
 
 
@@ -596,7 +592,7 @@ def pieza_22(H=58.0):
            3: hueco_I, 4: partial(letra_Q, izq_arriba=0.55, izq_abajo=0.55, gavilan=0.42)}
     letras, xs, total = palabra('RELIQ', H, kw, kern={'RE': 0.05, 'LI': 0.1, 'IQ': 0.1}, especiales=esp)
     cuerpo = T.unir([g.final() for g in letras])
-    daga = daga_I(H, y_pomo=-1.42, y_guarda=-0.7, y_punta=2.15).mover(xs[3] + A * H / 2, 0)
+    daga = daga_I(H, y_pomo=-1.42, y_guarda=-0.7, y_punta=2.15, guarda=0.26).mover(xs[3] + A * H / 2, 0)
     # la daga pasa por encima de lo que la toque con un hueco limpio
     return T.unir(T.recortar_con_hueco(cuerpo, daga, 1.0), daga)
 
@@ -833,7 +829,7 @@ def pieza_23(H=56.0):
     y_cap = 112.0
     y_base = y_cap + H
     kw = dict(xc=0.0, R=1.45 * H, arriba=(1.0 * H, 0.45 * H), abajo=(0.5 * H, 0.42 * H), abre=(8.0, 52.0))
-    esp = {2: partial(letra_L, cruz=False, arriba=0, abajo=0)}
+    esp = {2: partial(letra_L, cruz=False, arriba=0, abajo=0), 4: partial(letra_Q, cola=1.1)}
     Glifo.hueco_cruce = CORTE + 0.1
     try:
         letras, xs, total = palabra('RELIQ', H, kw, kern={'RE': 0.05, 'LI': 0.06}, especiales=esp)
@@ -862,7 +858,7 @@ def pieza_23(H=56.0):
     daga = T.unir(arriba_, hoja)
     # núcleo de espinas detrás de la hoja (simétrico), recortado alrededor de la daga y de la palabra
     # el barrido de arriba sale casi horizontal y pasa bajo el gavilán (no sube a las letras)
-    nuc = costillas(y_base + 84.0, e=0.9, grandes=[(-30, -6, 128, -44, 14.0, 0.85), (12, 2, 150, -82, 13.0, 0.9),
+    nuc = costillas(y_base + 84.0, e=0.9, grandes=[(-30, -4, 112, -40, 14.0, 0.85), (12, 2, 150, -82, 13.0, 0.9),
                                                    (66, 40, 122, -96, 11.0, 0.9)]).simetrico(0.0)
     nuc = T.recortar_con_hueco(nuc, daga, CORTE + 0.3)
     # alrededor de la palabra el núcleo deja aire (4 mm): las letras se leen limpias
@@ -937,6 +933,57 @@ def pieza_24(H=40.0):
     return T.unir(T.recortar_con_hueco(anillo, macizo(frente), 1.1), frente)
 
 
+def hoja():
+    """Hoja de contacto: las piezas a la MISMA escala (tamaño real relativo), tinta hueso sobre tela
+    casi negra, regla de 10 cm y el nombre de cada pieza. Lee los PNG ya exportados."""
+    from PIL import Image, ImageDraw, ImageFont
+    px_cm = 13.0
+    tela, hueso, gris = (0x15, 0x15, 0x15), (0xe8, 0xdf, 0xcc), (0x8a, 0x84, 0x78)
+    fuente = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+    f_nom, f_med, f_tit = (ImageFont.truetype(fuente, n) for n in (17, 13, 22))
+    piezas = []
+    for n in sorted(PIEZAS):
+        nombre, titulo, _ = PIEZAS[n]
+        im = Image.open(os.path.join(AQUI, 'png', nombre + '-hueso.png'))
+        dpi = im.info.get('dpi', (300, 300))[0]
+        a = im.getchannel('A')
+        w_cm, h_cm = a.size[0] / dpi * 2.54, a.size[1] / dpi * 2.54
+        a = a.resize((max(1, round(w_cm * px_cm)), max(1, round(h_cm * px_cm))), Image.LANCZOS)
+        piezas.append((nombre, titulo.split(':')[0].split(' (')[0], a, w_cm, h_cm))
+    sep, margen, pie = 60, 60, 70
+
+    def rotulo(titulo, w_cm, h_cm):
+        return '%s · %.1f × %.1f cm' % (titulo, w_cm, h_cm)
+    lugar = [max(a.size[0], f_nom.getlength(n), f_med.getlength(rotulo(t, w, h))) for n, t, a, w, h in piezas]
+    ancho = round(margen * 2 + sum(lugar) + sep * (len(piezas) - 1))
+    alto_max = max(p[2].size[1] for p in piezas)
+    alto = margen + 50 + alto_max + pie + 60
+    rng = np.random.default_rng(1)
+    base = np.full((alto, ancho, 3), tela, np.float32) + rng.normal(0, 2.2, (alto, ancho, 1)).clip(-6, 6)
+    lienzo = Image.fromarray(base.clip(0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(lienzo)
+    d.text((margen, margen - 20), 'RELIQ · LETRAS METAL  ·  todas las piezas a la misma escala (tamaño real relativo)',
+           font=f_tit, fill=hueso)
+    x, y_base = margen, margen + 50 + alto_max
+    color = Image.new('RGB', (1, 1), hueso)
+    for (nombre, titulo, a, w_cm, h_cm), w_lugar in zip(piezas, lugar):
+        lienzo.paste(color.resize(a.size), (round(x + (w_lugar - a.size[0]) / 2), y_base - a.size[1]), a)
+        d.text((x, y_base + 14), nombre, font=f_nom, fill=hueso)
+        d.text((x, y_base + 38), rotulo(titulo, w_cm, h_cm), font=f_med, fill=gris)
+        x += w_lugar + sep
+    rx, ry, L = margen, alto - 40, round(10 * px_cm)
+    d.line([(rx, ry), (rx + L, ry)], fill=hueso, width=2)
+    for k in range(11):
+        h = 10 if k in (0, 5, 10) else 5
+        xx = rx + round(k * px_cm)
+        d.line([(xx, ry - h), (xx, ry)], fill=hueso, width=2 if h == 10 else 1)
+    d.text((rx + L + 12, ry - 14), '10 cm', font=f_med, fill=hueso)
+    ruta = os.path.join(AQUI, 'vistas', 'hoja-letras.png')
+    lienzo.save(ruta, optimize=True)
+    print(ruta, lienzo.size)
+    return ruta
+
+
 PIEZAS = {
     21: ('21-reliq-metal', 'RELIQ metal con alas', pieza_21),
     22: ('22-reliq-daga', 'RELIQ: la I es una daga', pieza_22),
@@ -954,3 +1001,18 @@ if __name__ == '__main__':
             nombre, titulo, fn = PIEZAS[n]
             ruta = sys.argv[-1] if sys.argv[-1].endswith('.png') else '/tmp/%s.png' % nombre
             print(nombre, rapido(fn(), ruta, alto=900))
+    if '--hoja' in sys.argv and not nums:
+        hoja()
+    if nums and '--rapido' not in sys.argv:
+        for n in nums:
+            nombre, titulo, fn = PIEZAS[n]
+            r = T.exportar(fn(), AQUI, nombre, titulo=titulo,
+                           nota='RELIQ · letras metal · una tinta · tamaño real',
+                           carpeta_revision=os.environ.get('REVISION'))
+            print(nombre, '%.1f × %.1f cm' % (r['ancho_cm'], r['alto_cm']), r['px'], 'nodos', r['nodos'],
+                  'revisión', r['revision']['conteo'])
+            for p in r['revision']['problemas']:
+                if p[0] not in ('punta_larga', 'rincon_largo'):
+                    print('   ', p)
+        if len(sys.argv) == 1:
+            hoja()
