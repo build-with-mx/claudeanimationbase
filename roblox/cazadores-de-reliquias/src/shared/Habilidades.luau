@@ -88,7 +88,7 @@ Habilidades.Familias = {
 			{ nombre = "Siega", icono = "🌘", forma = "cono", dano = 13, energia = 0, espera = 0.55, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.12, texto = "Cortes muy anchos" },
 			{ nombre = "Cosecha", icono = "🌀", forma = "circulo", dano = 22, energia = 22, espera = 8, alcance = 0, radio = 16, pose = "Giro", retraso = 0.18, roba = 0.25, texto = "Giras y te curas parte del daño" },
 			{ nombre = "Media luna errante", icono = "🌙", forma = "proyectil", dano = 23, energia = 22, espera = 8, alcance = 65, radio = 8, pose = "TajoFuerte", retraso = 0.28, velocidad = 75, efecto = "atraer", texto = "La hoja sale volando y arrastra a los rivales" },
-			{ nombre = "Luna negra", icono = "🌑", forma = "area", dano = 44, energia = 40, espera = 15, alcance = 50, radio = 15, pose = "Alzar", retraso = 0.95, efecto = "lento", duracion = 2, texto = "Una guadaña gigante baja de la luna" },
+			{ nombre = "Luna negra", icono = "🌒", forma = "area", dano = 44, energia = 40, espera = 15, alcance = 50, radio = 15, pose = "Alzar", retraso = 0.95, efecto = "lento", duracion = 2, texto = "Una guadaña gigante baja de la luna" },
 		},
 	},
 	-- ===== EXCLUSIVA CON PASE (equilibrada: sin ventajas ni debilidades) =====
@@ -159,14 +159,14 @@ Habilidades.Familias = {
 		},
 	},
 	Sombra = {
-		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌑", tipo = "poder", origen = "jefe",
+		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌘", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
-			{ nombre = "Garra umbría", icono = "🌑", forma = "cono", dano = 12, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
+			{ nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 12, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
 			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 24, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
 			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 20, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
-			{ nombre = "Eclipse", icono = "🌘", forma = "circulo", dano = 42, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
+			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 42, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
 		},
 	},
 	-- ===== EXCLUSIVO CON PASE (equilibrado) =====

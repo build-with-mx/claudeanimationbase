@@ -35,19 +35,18 @@ menu.ZIndex = 5
 -- En pantallas chicas el menú crece hasta casi llenarlas: así los botones se pueden tocar.
 local propia = Instance.new("UIScale")
 propia.Parent = menu
+local general = Interfaz.gui:FindFirstChildOfClass("UIScale") :: UIScale
 local function ajustar()
-	local cam = workspace.CurrentCamera
-	if cam then
-		local v, base = cam.ViewportSize, (Interfaz.gui:FindFirstChildOfClass("UIScale") :: UIScale).Scale
-		propia.Scale = math.min(v.X * 0.9 / ANCHO, v.Y * 0.88 / ALTO, 1.35) / base
+	local v = Interfaz.gui.AbsoluteSize -- lo que queda libre: sin la barra de Roblox ni la muesca del celular
+	if v.Y > 0 then
+		propia.Scale = math.min((v.X - 70) / ANCHO, (v.Y - 26) / ALTO, 1.35) / general.Scale
 	end
 end
 ajustar()
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustar)
-end
+Interfaz.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajustar)
+general:GetPropertyChangedSignal("Scale"):Connect(ajustar)
 
-local cerrar = boton(menu, "✖", UDim2.fromOffset(40, 40), UDim2.new(1, -30, 0, -10), Piezas.ROJO)
+local cerrar = boton(menu, "X", UDim2.fromOffset(40, 40), UDim2.new(1, -30, 0, -10), Piezas.ROJO)
 relleno(cerrar, 0.18)
 local contenido = Instance.new("ScrollingFrame")
 contenido.Size = UDim2.new(0, W + 14, 1, -28)
@@ -114,7 +113,7 @@ function PINTORES.Reliquias(): number
 		local pide = num("RelPide" .. familia)
 		texto(b, `Nivel {num("Rel" .. familia)}`, UDim2.fromOffset(62, 15), UDim2.fromOffset(10, 92), true)
 		Piezas.barra(b, UDim2.fromOffset(74, 8), UDim2.fromOffset(76, 96), f.color, if pide > 0 then num("RelExp" .. familia) / pide else 1)
-		texto(b, if puesta then "✔ La llevas" elseif f.tipo == "arma" then "Tocar para equipar" else "🔮 Se cambia en el altar", UDim2.new(1, -12, 0, 14), UDim2.fromOffset(6, 113)).TextColor3 = CLARO
+		texto(b, if puesta then "✅ La llevas" elseif f.tipo == "arma" then "Tocar para equipar" else "🔮 Se cambia en el altar", UDim2.new(1, -12, 0, 14), UDim2.fromOffset(6, 113)).TextColor3 = CLARO
 		alPulsar(b, function()
 			if f.tipo == "arma" then
 				Remotos.Equipar:FireServer(familia)
@@ -237,7 +236,7 @@ function PINTORES.Poderes(): number
 			borde(c, f.color, if familia == actual then 3 else 1)
 			local t, color, sirve = "🔮 Unir", Color3.fromRGB(110, 80, 190), true
 			if familia == actual then
-				t, color, sirve = "✔ Unido a ti", VERDE, false
+				t, color, sirve = "✅ Unido a ti", VERDE, false
 			elseif not cerca then
 				t, color = "Ve al altar", GRIS
 			elseif actual and falta > 0 then
@@ -259,8 +258,8 @@ function PINTORES.Poderes(): number
 end
 
 function PINTORES.Equipo(): number
-	linea(`Cada jefe suelta una pieza suya que te falte ({Config.ProbabilidadEquipo}% por victoria). Todas las del mismo lugar dan lo mismo: elige la que más te guste.`, 0, 18)
-	local y = 30
+	linea(`Cada jefe suelta una pieza suya que te falte ({Config.ProbabilidadEquipo}% por victoria). Todas las del mismo lugar dan lo mismo: elige la que más te guste.`, 0, 36)
+	local y = 42
 	for _, tipo in Config.OrdenJefes do
 		local info = Config.Enemigos[tipo]
 		local color = if info.elemento then Habilidades.Familias[info.elemento].color else ORO
@@ -274,7 +273,7 @@ function PINTORES.Equipo(): number
 			texto(b, if tengo then ip.icono else "🔒", UDim2.fromOffset(44, 44), UDim2.fromOffset(8, 10))
 			texto(b, Config.Equipo[tipo][puesto], UDim2.fromOffset(150, 24), UDim2.fromOffset(58, 10), true)
 			texto(b, ip.texto, UDim2.fromOffset(150, 18), UDim2.fromOffset(58, 38), true).TextColor3 = CLARO
-			texto(b, if puesta then "✔ Puesto (tocar para quitar)" elseif tengo then "Tocar para ponértelo" else "Aún no la tienes", UDim2.fromOffset(196, 17), UDim2.fromOffset(9, 66), true).TextColor3 = if puesta then ORO else CLARO
+			texto(b, if puesta then "✅ Puesto (tocar para quitar)" elseif tengo then "Tocar para ponértelo" else "Aún no la tienes", UDim2.fromOffset(196, 17), UDim2.fromOffset(9, 66), true).TextColor3 = if puesta then ORO else CLARO
 			alPulsar(b, function()
 				if tengo then
 					Remotos.Ponerse:FireServer(puesto, if puesta then "" else tipo)
@@ -315,20 +314,19 @@ end
 
 local precios: { [string]: string } = {}
 function PINTORES.Exclusivos(): number
-	linea("Se compran una sola vez con Robux y son para siempre. No son más fuertes: tienen la misma rareza que tu mejor", 0, 18)
-	linea("arma (o poder) ganada jugando, empiezan en nivel 1 y todos sus ataques se desbloquean peleando, como los demás.", 20, 18)
+	linea("Se compran una sola vez con Robux y son para siempre. No son más fuertes: tienen la misma rareza que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sus ataques se desbloquean peleando, como los demás.", 0, 38)
 	local y = 48
 	for _, familia in Config.OrdenPases do
 		local f, id = Habilidades.Familias[familia], Config.Pases[familia].id
 		local suyo = yo:GetAttribute("Pase" .. familia) == true
-		local c = caja(170, y)
+		local c = caja(202, y)
 		borde(c, f.color, 2)
 		texto(c, f.icono, UDim2.fromOffset(74, 74), UDim2.fromOffset(14, 14))
 		texto(c, `{f.nombre} · {if f.tipo == "arma" then "arma" else "poder"} exclusiv{if f.tipo == "arma" then "a" else "o"}`, UDim2.fromOffset(390, 28), UDim2.fromOffset(102, 8), true).TextColor3 = f.color
 		for i, h in f.habilidades do
-			texto(c, `{h.icono} {h.nombre}: {h.texto}`, UDim2.fromOffset(540, 20), UDim2.fromOffset(104, 14 + i * 26), true).TextColor3 = CLARO
+			texto(c, `{h.icono} {h.nombre}: {h.texto}`, UDim2.fromOffset(550, 21), UDim2.fromOffset(104, 40 + i * 26), true).TextColor3 = CLARO
 		end
-		texto(c, "⚖️ Equilibrad" .. (if f.tipo == "arma" then "a" else "o") .. ": sin ventajas ni debilidades", UDim2.fromOffset(390, 17), UDim2.fromOffset(104, 146), true)
+		texto(c, "⚖️ Equilibrad" .. (if f.tipo == "arma" then "a" else "o") .. ": sin ventajas ni debilidades", UDim2.fromOffset(580, 19), UDim2.fromOffset(104, 173), true)
 		if id ~= 0 and not precios[familia] then
 			precios[familia] = "…"
 			task.spawn(function()
@@ -341,14 +339,14 @@ function PINTORES.Exclusivos(): number
 				end
 			end)
 		end
-		local b = boton(c, if suyo then "✔ Ya es tuyo" elseif id ~= 0 then precios[familia] or "…" elseif RunService:IsStudio() then "Probar (Studio)" else "Próximamente", UDim2.fromOffset(150, 48), UDim2.new(1, -160, 0, 10), if suyo then VERDE elseif id == 0 and not RunService:IsStudio() then GRIS else Color3.fromRGB(60, 130, 200))
+		local b = boton(c, if suyo then "✅ Ya es tuyo" elseif id ~= 0 then precios[familia] or "…" elseif RunService:IsStudio() then "Probar (Studio)" else "Próximamente", UDim2.fromOffset(150, 48), UDim2.new(1, -160, 0, 10), if suyo then VERDE elseif id == 0 and not RunService:IsStudio() then GRIS else Color3.fromRGB(60, 130, 200))
 		relleno(b, 0.2)
 		if not suyo then
 			alPulsar(b, function()
 				Remotos.ComprarPase:FireServer(familia)
 			end)
 		end
-		y += 180
+		y += 210
 	end
 	return y
 end
@@ -378,7 +376,7 @@ end
 function PINTORES.Probabilidades(): number
 	local columnas = {
 		{ "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" },
-		{ "JefePiedra", "🗿 Guardián" }, { "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "🌑 Guerra" },
+		{ "JefePiedra", "🗿 Guardián" }, { "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" },
 	}
 	for c, col in columnas do
 		local t = texto(contenido, col[2], UDim2.fromOffset(84, 24), UDim2.fromOffset(142 + (c - 1) * 87, 0))
@@ -404,14 +402,14 @@ function PINTORES.Probabilidades(): number
 		end
 	end
 	for _, t in {
-		`Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`,
-		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel. Si es igual o peor, se vende sola.",
-		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Todos dan un objeto.`,
-		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
-		"Los cofres se ganan jugando: nunca se venden por Robux.",
-	} do
-		linea(t, y, 18)
-		y += 21
+		{ `Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`, 18 },
+		{ "Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel. Si es igual o peor, se vende sola.", 36 },
+		{ `Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Todos dan un objeto.`, 18 },
+		{ `Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`, 18 },
+		{ "Los cofres se ganan jugando: nunca se venden por Robux.", 18 },
+	} :: { { any } } do
+		linea(t[1], y, t[2])
+		y += t[2] + 3
 	end
 	return y + 4
 end

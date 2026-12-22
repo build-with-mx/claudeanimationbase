@@ -243,20 +243,20 @@ function Cine.sacar(piedra: BasePart, alTerminar: () -> ())
 	local cara = pie + ARRIBA * 4.7
 	formato(true)
 	dirigir(function(t)
-		if t < T.Espalda then -- de frente y desde abajo: la espada en alto
+		if t < T.Espalda then -- de frente: la cámara sube desde el suelo siguiendo la hoja hasta la punta
 			local k = suave(t / T.Espalda)
-			return toma(pie + frente * (8.6 - k * 1.4) + lado * (1.8 - k * 2.4) - ARRIBA * (1.6 - k * 0.6), pie + ARRIBA * (5.4 + k)), 68
+			return toma(pie + frente * (8.6 - k * 0.8) + lado * (1.8 - k * 2.6) + ARRIBA * (k * 7.2 - 1.2), pie + ARRIBA * (5 + k * 3.6)), 68 - k * 6
 		elseif t < T.Rayo then -- por detrás de la cabeza, alejándose
 			local k = suave((t - T.Espalda) / (T.Rayo - T.Espalda))
-			return toma(cara - frente * (2.4 + k * 5) + lado * 0.9 + ARRIBA * (0.8 + k * 5), cara + frente * 5 + ARRIBA * (2.4 - k * 2)), 58 + k * 16
+			return toma(cara - frente * (3.8 + k * 3) - lado * (1.2 - k * 0.5) + ARRIBA * (0.5 + k * 4.5), cara + frente * 3 + ARRIBA * (1.9 - k)), 64 + k * 16
 		elseif t < T.Cerca then -- el rayo cae sobre la hoja
 			local k = suave((t - T.Rayo) / (T.Cerca - T.Rayo))
 			return toma(pie + frente * (12.5 - k * 2) + lado * (5 - k * 2) + ARRIBA * 0.4, pie + ARRIBA * (7.4 - k)), 82 - k * 12
 		end
-		local k = (t - T.Cerca) / (T.Fin - T.Cerca) -- de cerca, girando despacio; a la izquierda queda el nombre
-		local a = math.rad(30 - 42 * math.min(k, 1))
-		local dir = frente * math.cos(a) + lado * math.sin(a)
-		return toma(pie + dir * 7 + ARRIBA * 3.6, cara + ARRIBA * 0.2 + dir:Cross(ARRIBA) * 1.7), 52
+		local k = suave((t - T.Cerca) / (T.Fin - T.Cerca)) -- con el arma entera y acercándose a la cara; a la izquierda queda el nombre
+		local a = math.rad(30 - 42 * k)
+		local dir, lejos = frente * math.cos(a) + lado * math.sin(a), 11.5 - 4 * k
+		return toma(pie + dir * lejos + ARRIBA * (3.2 + k * 0.4), cara + ARRIBA * (2.1 - 1.8 * k) + dir:Cross(ARRIBA) * lejos * 0.25), 54 - k * 2
 	end)
 	task.delay(T.Fin, function()
 		Cine.soltar()
@@ -323,13 +323,13 @@ end
 function Cine.victoria(nombre: string, meme: string, color: Color3)
 	zoom = 9
 	Cine.lineas(color, 0.6)
-	Cine.grito("¡VENCISTE A " .. string.upper(nombre) .. "!", meme, color, 2.2)
+	Cine.grito("¡VENCISTE A " .. Piezas.mayusculas(nombre) .. "!", meme, color, 2.2)
 end
 -- Al morir, el mundo se queda sin color hasta que vuelves a aparecer.
 function Cine.derrota(quien: string?)
 	poner(luto, -0.05, 0.15, -0.85, Color3.fromRGB(225, 225, 240), 0.8)
 	zoomMeta = -10
-	Cine.grito(if quien then "TE VENCIÓ " .. string.upper(quien) else "CAÍSTE", "Vuelves al refugio en un momento…", Color3.fromRGB(255, 90, 80), 3)
+	Cine.grito(if quien then "TE VENCIÓ " .. Piezas.mayusculas(quien) else "CAÍSTE", "Vuelves al refugio en un momento…", Color3.fromRGB(255, 90, 80), 3)
 end
 function Cine.revivir()
 	TweenService:Create(luto, TweenInfo.new(0.5), { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = BLANCO }):Play()

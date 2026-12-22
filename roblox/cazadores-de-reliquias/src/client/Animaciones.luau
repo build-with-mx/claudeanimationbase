@@ -556,9 +556,9 @@ function Animaciones.repetir(personaje: Model, pose: string)
 		empezar(c, POSES[pose], 0, 0, false, true)
 	end
 end
-function Animaciones.soltar(personaje: Model)
+function Animaciones.soltar(personaje: Model) -- termina una animación que se repite; las demás acaban solas
 	local c = cuerpos[personaje]
-	if c and not c.muerto and c.activa then
+	if c and not c.muerto and c.activa and c.activa.bucle then
 		empezar(c, { { t = 0.25, a = {}, e = "s" } }, 0, 0, false, false)
 	end
 end

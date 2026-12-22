@@ -192,6 +192,7 @@ local Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255,
 	end
 	return c3(canal(5), canal(3), canal(1))
 end }
+local servicios -- se llena más abajo
 local v2
 v2 = simple(V2, "Vector2", { "X", "Y" }, { Lerp = function(a, b, t) return v2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t) end })
 V2.__sub = function(a, b) return v2(a.X - b.X, a.Y - b.Y) end
@@ -408,7 +409,10 @@ local POR_CLASE = {
 		p.Rotation, p.ZIndex, p.AnchorPoint, p.BackgroundColor3, p.TextColor3, p.CanvasPosition, p.AutoLocalize = 0, 1, v2(0, 0), c3(0.64, 0.64, 0.64), c3(0, 0, 0), v2(0, 0), true
 	end,
 	LayerCollector = function(p) p.Enabled = true end,
-	ScreenGui = function(p) p.DisplayOrder, p.ScreenInsets = 0, Enum.ScreenInsets.CoreUISafeInsets end,
+	ScreenGui = function(p)
+		local v = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
+		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X, v.Y - 58)
+	end,
 	UIScale = function(p) p.Scale = 1 end,
 	UIStroke = function(p) p.Color, p.Thickness, p.Transparency, p.Enabled = c3(), 1, 0, true end,
 	UIGradient = function(p) p.Color, p.Transparency, p.Rotation, p.Enabled = sec(BLANCO), sec(0), 0, true end,
@@ -564,6 +568,12 @@ Inst.__newindex = function(self, k, v)
 			for _, j in M.jugadores() do
 				local cam = j.d.camara
 				if cam and cam ~= self and cam.d.propSen[k] then cam.d.propSen[k]:Fire() end
+				for _, g in j.PlayerGui:GetChildren() do
+					if g.d.clase == "ScreenGui" then
+						g.d.p.AbsoluteSize = v2(v.X, v.Y - (if g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58))
+						if g.d.propSen.AbsoluteSize then g.d.propSen.AbsoluteSize:Fire() end
+					end
+				end
 			end
 		end
 		if d.propSen[k] then
@@ -573,7 +583,7 @@ Inst.__newindex = function(self, k, v)
 end
 Inst.__tostring = function(self) return self.d.p.Name end
 
-local servicios = {}
+servicios = {}
 local I = {}
 met.Instance = I
 function I:IsA(c) return esA(self.d.clase, c) end
@@ -708,7 +718,10 @@ met.RemoteEvent = {
 	FireClient = function(self, j, ...)
 		assert(not deCliente(), "FireClient desde un cliente")
 		if not M.clientes[j] then return end
-		if self.d.p.Name == "Efecto" then table.insert(M.mandados, (...)) end
+		if self.d.p.Name == "Efecto" then
+			table.insert(M.mandados, (...))
+			table.insert(M.efectos, (...))
+		end
 		local s, hubo = senalDe(self.d, "OnClientEvent"), false
 		for _, con in table.clone(s.c) do
 			if con.lado == j then hubo = true avisar(con, ...) end
@@ -722,6 +735,12 @@ met.RemoteEvent = {
 M.guardados = {}
 M.clientes = {}
 M.mandados = {} -- efectos mandados en el cuadro actual
+M.efectos = {}
+function M.mandadosHasta() -- los que se mandaron desde la última vez que se preguntó
+	local r = M.efectos
+	M.efectos = {}
+	return r
+end
 
 -- ===== Servicios =====
 local game = crear("DataModel", "game")
@@ -1368,8 +1387,8 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 			table.insert(lista, { max = if tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
 				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
 				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
-				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left,
-				p = if pad then pad.PaddingTop.Scale else 0, nombre = g.Name, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
+				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
+				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
 				grad = if gr then { 1 - enSecuencia(gr.Transparency, 0), 1 - enSecuencia(gr.Transparency, 1) } else false, clip = clip or false })
 		end
 		if g.d.clase == "ScrollingFrame" or g.d.p.ClipsDescendants then

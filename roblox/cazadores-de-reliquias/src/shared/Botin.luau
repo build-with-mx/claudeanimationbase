@@ -18,7 +18,7 @@ Botin.Rarezas = {
 	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.12, espera = 1, robaVida = 0, quema = 0, venta = 70, extra = "+12% de daño" },
 	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.18, espera = 0.95, robaVida = 0, quema = 0, venta = 200, extra = "+18% de daño, recarga 5% más rápida" },
 	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.24, espera = 0.9, robaVida = 0, quema = 0, venta = 600, extra = "+24% de daño, recarga 10% más rápida" },
-	{ nombre = "Secreto", icono = "⚫", color = Color3.fromRGB(60, 255, 200), dano = 1.28, espera = 0.9, robaVida = 0.05, quema = 0, venta = 1500, extra = "+28% de daño, roba 5% de vida" },
+	{ nombre = "Secreto", icono = "🟢", color = Color3.fromRGB(60, 255, 200), dano = 1.28, espera = 0.9, robaVida = 0.05, quema = 0, venta = 1500, extra = "+28% de daño, roba 5% de vida" },
 	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.32, espera = 0.88, robaVida = 0.09, quema = 0, venta = 3000, extra = "+32% de daño, roba 9% de vida" },
 	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.36, espera = 0.85, robaVida = 0, quema = 3, venta = 6000, extra = "+36% de daño, todo lo que golpeas arde" },
 } :: { Rareza }

@@ -24,6 +24,12 @@ function Piezas.txt(nombre: string): string
 	return if type(v) == "string" then v else ""
 end
 
+-- string.upper no conoce la ñ ni los acentos.
+local ALTAS = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ü"] = "Ü", ["ñ"] = "Ñ" }
+function Piezas.mayusculas(t: string): string
+	return (string.gsub(string.upper(t), "[\xC2-\xF4][\x80-\xBF]*", ALTAS))
+end
+
 function Piezas.redondo(g: GuiObject, r: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, r)
@@ -82,7 +88,7 @@ end
 function Piezas.relleno(g: GuiObject, f: number)
 	local p = Instance.new("UIPadding")
 	p.PaddingTop, p.PaddingBottom = UDim.new(f, 0), UDim.new(f, 0)
-	p.PaddingLeft, p.PaddingRight = UDim.new(f, 0), UDim.new(f, 0)
+	p.PaddingLeft, p.PaddingRight = UDim.new(f * 0.35, 0), UDim.new(f * 0.35, 0) -- a los lados menos: así cabe letra más grande
 	p.Parent = g
 end
 -- Barra de progreso: devuelve lo que se llena.

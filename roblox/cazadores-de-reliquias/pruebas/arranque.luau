@@ -43,6 +43,22 @@ revisar("Los reworks guardados sólo valen con el nivel que piden", rf == "2111"
 revisar("Equipo y ajustes dañados se reparan", basura.equipo["cabeza|JefePiedra"] and not basura.equipo["cabeza|Hack"] and basura.puesto.cabeza == "JefePiedra" and basura.puesto.espalda == "" and basura.ajustes.meme == "sorpresa" and basura.ajustes.musica == false)
 revisar("La espera del altar no puede quedar eterna", basura.proximoCambio <= M.HORA0 + M.tiempo() + Config.Altar.Espera + 1)
 
+-- los avisos rojos de los jefes se dibujan a 0.42: ningún piso de sus arenas puede taparlos
+local tapan = {}
+for _, tipo in Config.OrdenJefes do
+	local z = Config.Enemigos[tipo].jefe.zona
+	local medio = v3((z.x0 + z.x1) / 2, 0, (z.z0 + z.z1) / 2)
+	for _, c in M.workspace.Mapa:GetDescendants() do
+		if c:IsA("BasePart") and c.Transparency < 1 and (v3(c.Position.X, 0, c.Position.Z) - medio).Magnitude < 62 then
+			local s = c.CFrame:VectorToObjectSpace(v3(0, 1, 0))
+			local alto = math.abs(s.X) * c.Size.X + math.abs(s.Y) * c.Size.Y + math.abs(s.Z) * c.Size.Z
+			local arriba = c.Position.Y + alto / 2
+			if alto < 1 and arriba > 0.345 and arriba < 1 and c.Size.X * c.Size.Y * c.Size.Z / alto > 20 then table.insert(tapan, `{c.Name} {arriba}`) end
+		end
+	end
+end
+revisar("El piso de las arenas no tapa los avisos de los jefes", #tapan == 0, table.concat(tapan, ", "))
+
 -- mapa: nada tapa la aparición, los cofres ni los enemigos
 local partes, mal = 0, {}
 local puntos = { { "aparición", v3(0, 3, 40) } }

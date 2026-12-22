@@ -108,10 +108,11 @@ local function brasero(cf: CFrame, color: Color3)
 	fuego.Parent = llama
 end
 
--- Aro de luz en el suelo: un disco dorado con otro de piedra encima.
+-- Aro de luz en el suelo: un disco dorado con otro de piedra encima. En las arenas todo queda por debajo de 0.35:
+-- los avisos de los ataques se dibujan a 0.42 y el piso no los puede tapar.
 local function aroSuelo(centro: Vector3, diametro: number, grosor: number, alto: number, brillo: Color3, piedra: Color3, material: Enum.Material)
 	adorno(cilindro("Aro", diametro, 0.4, CFrame.new(centro + Vector3.new(0, alto - 0.2, 0)), brillo, Enum.Material.Neon))
-	cilindro("Plataforma", diametro - grosor * 2, 0.4, CFrame.new(centro + Vector3.new(0, alto - 0.12, 0)), piedra, material)
+	cilindro("Plataforma", diametro - grosor * 2, 0.4, CFrame.new(centro + Vector3.new(0, alto - 0.16, 0)), piedra, material)
 end
 
 local function estandarte(cf: CFrame, tela: Color3, dibujo: Color3)
@@ -191,14 +192,14 @@ type Estilo = { suelo: Color3, material: Enum.Material, piedra: Color3, brillo: 
 local function arena(zona: Config.Zona, base: CFrame, e: Estilo)
 	local centro = base.Position
 	suelo(zona, Color3.fromRGB(24, 30, 52), Enum.Material.Glass, 0) -- agua oscura
-	adorno(cilindro("Orilla", 146, 0.4, CFrame.new(centro + Vector3.new(0, -0.05, 0)), e.piedra:Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Cobblestone))
-	aroSuelo(centro, 136, 0.9, 0.3, e.brillo, e.suelo, e.material)
-	aroSuelo(centro, 106, 0.6, 0.4, e.brillo, e.suelo, e.material)
-	aroSuelo(centro, 58, 0.8, 0.5, e.brillo, e.suelo:Lerp(e.piedra, 0.5), e.material)
-	aroSuelo(centro, 22, 0.6, 0.6, e.brillo, e.suelo, e.material)
+	adorno(cilindro("Orilla", 146, 0.4, CFrame.new(centro + Vector3.new(0, -0.18, 0)), e.piedra:Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Cobblestone))
+	aroSuelo(centro, 136, 0.9, 0.05, e.brillo, e.suelo, e.material)
+	aroSuelo(centro, 106, 0.6, 0.13, e.brillo, e.suelo, e.material)
+	aroSuelo(centro, 58, 0.8, 0.21, e.brillo, e.suelo:Lerp(e.piedra, 0.5), e.material)
+	aroSuelo(centro, 22, 0.6, 0.29, e.brillo, e.suelo, e.material)
 	for i = 0, 7 do -- rayos dibujados entre los aros
 		local giro = base * CFrame.Angles(0, i / 8 * math.pi * 2 + math.pi / 8, 0)
-		adorno(pieza("Raya", Vector3.new(0.5, 0.2, 23), giro * CFrame.new(0, 0.4, -41), e.brillo, Enum.Material.Neon))
+		adorno(pieza("Raya", Vector3.new(0.5, 0.2, 23), giro * CFrame.new(0, 0.12, -41), e.brillo, Enum.Material.Neon))
 	end
 	-- pilares rotos y fuego alrededor, dejando libre la entrada y el altar
 	local tapas: { Vector3 } = {}
@@ -361,6 +362,9 @@ local function secretos()
 	adorno(cilindro("LunaNegra", 8, 0.4, base * disco, luna, Enum.Material.Neon))
 	adorno(cilindro("LunaNegra", 7, 0.6, base * disco * CFrame.new(0.5, 0.1, 0), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic))
 	piedraSecreta("Guadana", base * CFrame.new(0, 0, -3), negra, luna)
+	local foco = adorno(pieza("Foco", Vector3.one, base * CFrame.new(1, 9, 4), luna, Enum.Material.SmoothPlastic))
+	foco.Transparency = 1
+	luz(foco, Color3.fromRGB(225, 185, 255), 24, 2.4) -- sin esto la hoja negra no se distingue
 	for _, k in { -1, 1 } do
 		pieza("Lapida", Vector3.new(3, 4.6, 1), base * CFrame.new(k * 8.6, 2.3, 17) * CFrame.Angles(math.rad(k * 6), 0, math.rad(k * 5)), PIEDRA_OSCURA, Enum.Material.Slate)
 		local vela = adorno(cilindro("Vela", 0.7, 2, base * CFrame.new(k * 6.4, 1, 5), Color3.fromRGB(220, 210, 235), Enum.Material.SmoothPlastic))

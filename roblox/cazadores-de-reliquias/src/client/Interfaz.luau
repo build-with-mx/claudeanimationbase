@@ -51,7 +51,7 @@ if workspace.CurrentCamera then
 end
 
 -- ===== Panel de estado =====
-local estado = marco(gui, UDim2.fromOffset(270, 96), UDim2.fromOffset(12, 10))
+local estado = marco(gui, UDim2.fromOffset(270, 102), UDim2.fromOffset(12, 10))
 local tituloNivel = texto(estado, "Nivel 1", UDim2.fromOffset(150, 24), UDim2.new(), true)
 local monedas = texto(estado, "🪙 0", UDim2.fromOffset(115, 24), UDim2.fromOffset(155, 0), true)
 monedas.TextColor3 = ORO
@@ -64,7 +64,7 @@ local function barra(y: number, alto: number, color: Color3): (Frame, TextLabel)
 end
 local vida, vidaTxt = barra(28, 26, Color3.fromRGB(215, 60, 60))
 local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235))
-local exp, expTxt = barra(82, 13, Color3.fromRGB(235, 180, 60))
+local exp, expTxt = barra(82, 19, Color3.fromRGB(235, 180, 60))
 
 -- ===== Misión, zona y avisos =====
 local mision = marco(gui, UDim2.fromOffset(430, 38), UDim2.new(0.5, -215, 0, 10), FONDO, 0.25)

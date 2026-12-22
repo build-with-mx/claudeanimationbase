@@ -10,6 +10,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 
 local azar, parte, animar, desvanecer, sonido = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer, Dibujo.sonido
@@ -377,7 +378,7 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 	sonido("golpazo", p, 1.2)
 	Dibujo.sacudir(0.8, p)
 	if propio then
-		Cine.tarjeta("🔮 PODER UNIDO", string.upper(f.corto), r.icono .. " " .. r.nombre, c1, 2.2)
+		Cine.tarjeta("🔮 PODER UNIDO", Piezas.mayusculas(f.corto), r.icono .. " " .. r.nombre, c1, 2.2)
 	end
 end
 
@@ -431,6 +432,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	Cine.oscurecer(cima, c1:Lerp(Color3.fromRGB(110, 110, 160), 0.7), T.Cerca - T.Espalda)
 	sonido("viento", cima, 0.8, 1.4)
 	sonido("retumbo", cima, 0.7)
+	Dibujo.destello(cima + ARRIBA * 9, c1, 34, T.Rayo - T.Espalda + 0.3) -- la hoja alumbra a quien la sostiene
 	for _ = 1, 6 do -- relámpagos que se van juntando arriba
 		local a = azar:NextNumber(0, 6.28)
 		Dibujo.rayo(punta + Vector3.new(math.cos(a) * 26, 42, math.sin(a) * 26), punta + Vector3.new(math.cos(a) * 6, 26, math.sin(a) * 6), c1, 0.35, 0.2, 5)
@@ -468,7 +470,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	hasta(T.Cerca)
 	if propio then
 		Cine.fogonazo(c1, 0.35)
-		Cine.tarjeta("🗝️ ARMA ESCONDIDA", string.upper(f.nombre), `{r.icono} {r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6)
+		Cine.tarjeta("🗝️ ARMA ESCONDIDA", Piezas.mayusculas(f.nombre), `{r.icono} {r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6)
 		sonido("victoria", nil, 0.85)
 	end
 	while os.clock() - inicio < T.Fin - 0.6 do -- chispas y plumas de luz cayendo

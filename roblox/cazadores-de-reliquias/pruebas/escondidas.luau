@@ -23,8 +23,9 @@ local function cumplir(e, id)
 end
 local function panel(j) for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, "El arma no se mueve") then return x.Parent.Visible end end return false end
 local function camara(j) return j.d.camara.CameraType.Name end
-local function jalando(j) return j.PlayerGui.Jalon.Enabled and not j.PlayerGui.Reliquias.Enabled and M.coreGui[j].Backpack == false end
-local function limpia(j) return j.PlayerGui.Reliquias.Enabled and not j.PlayerGui.Jalon.Enabled and (M.coreGui[j] == nil or M.coreGui[j].Backpack ~= false) and M.servicios.GuiService.TouchControlsEnabled and camara(j) == "Custom" end
+local function botonesDeMover(j) local si M.lanzarEn(j, function() si = M.servicios.GuiService.TouchControlsEnabled end) return si end
+local function jalando(j) return j.PlayerGui.Jalon.Enabled and not j.PlayerGui.Reliquias.Enabled and M.coreGui[j].Backpack == false and not botonesDeMover(j) end
+local function limpia(j) return j.PlayerGui.Reliquias.Enabled and not j.PlayerGui.Jalon.Enabled and (M.coreGui[j] == nil or M.coreGui[j].Backpack ~= false) and botonesDeMover(j) and camara(j) == "Custom" end
 local function jalones(j, cuantos, porSegundo)
 	for _ = 1, cuantos do
 		if atr(j, "Jalando") == nil then break end
@@ -44,7 +45,7 @@ cumplir(ea, "Alba")
 M.letrero(a, piedras.Alba) M.avanzar(0.5)
 revisar("Con los requisitos empieza a jalar", atr(a, "Jalando") == "Alba" and camara(a) == "Scriptable" and a.Character:FindFirstChildOfClass("Tool") == nil)
 local pies = raiz(a).Position
-revisar("Mientras jalas solo se ve el ¡JALA!", jalando(a) and not M.servicios.GuiService.TouchControlsEnabled)
+revisar("Mientras jalas solo se ve el ¡JALA!", jalando(a))
 revisar("Se para sobre la piedra", math.abs(pies.X - piedras.Alba.Position.X) < 3 and math.abs(pies.Z - piedras.Alba.Position.Z) < 3 and hum(a).WalkSpeed == 0)
 local van = usos(a)
 local hechos = M.tecla(a, "MouseLeftButton")

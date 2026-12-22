@@ -55,7 +55,7 @@ Config.Pueblo = { nombre = "🏛️ Refugio (zona segura)", x0 = -90, x1 = 90, z
 Config.ZonaRoja = { nombre = "☠️ ZONA ROJA: otros jugadores pueden atacarte", x0 = -200, x1 = 200, z0 = 140, z1 = 460 } :: Zona
 Config.Templo = { nombre = "🗿 Templo del Guardián de Piedra", x0 = -80, x1 = 80, z0 = -640, z1 = -480 } :: Zona
 Config.Tumba = { nombre = "💀 Tumba del Faraón Maldito", x0 = -386, x1 = -226, z0 = -340, z1 = -180 } :: Zona
-Config.Campo = { nombre = "🌑 Campo del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180 } :: Zona
+Config.Campo = { nombre = "👹 Campo del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180 } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80 } :: Zona
 
 function Config.dentro(z: Zona, p: Vector3): boolean
@@ -90,7 +90,7 @@ Config.Enemigos = {
 	JefeGuerra = {
 		nombre = "Señor de la Guerra", vida = 6000, dano = 40, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
-		jefe = { zona = Config.Campo, tabla = "JefeGuerra", poder = "Sombra", icono = "🌑", nivel = 20, mision = "guerra", esencias = 5 },
+		jefe = { zona = Config.Campo, tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
 	},
 } :: { [string]: InfoEnemigo }
 Config.OrdenJefes = { "JefePiedra", "JefeFaraon", "JefeGuerra" }

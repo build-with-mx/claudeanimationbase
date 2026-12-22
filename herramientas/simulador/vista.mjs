@@ -9,8 +9,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const [dir, ...escenas] = process.argv.slice(2);
 
-const pagina = `<!doctype html><meta charset=utf8><style>body{margin:0;overflow:hidden;background:#000}#g{position:absolute;inset:0;font-family:"DejaVu Sans","Liberation Sans",sans-serif,"Noto Color Emoji";font-weight:700}
-#g div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-shadow:0 0 2px #000}canvas{display:block}</style>
+const pagina = `<!doctype html><meta charset=utf8><style>@font-face{font-family:Fredoka;src:url(/fuente.woff2)}body{margin:0;overflow:hidden;background:#000}#g{position:absolute;inset:0;font-family:Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif}
+#g div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:pre;overflow:hidden;text-shadow:0 0 2px #000}canvas{display:block}</style>
 <div id=c></div><div id=g></div>
 <script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js","x/":"/node_modules/three/examples/jsm/"}}</script>
 <script type=module>
@@ -25,6 +25,12 @@ function cuna(){const a=[-.5,-.5,-.5],b=[-.5,-.5,.5],c=[-.5,.5,.5],d=[.5,-.5,-.5
 const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.getElementById('c').append(r.domElement);
 r.shadowMap.enabled=true;r.toneMapping=T.ACESFilmicToneMapping;
 let sem=1;const az=()=>(sem=sem*48271%2147483647)/2147483647;
+// Texto como TextScaled de Roblox: la letra más grande que quepa, partiendo en renglones (TextSize = alto del renglón).
+const EM=.826,regla=document.createElement('canvas').getContext('2d'),anchos=new Map();
+const ancho=p=>{if(!anchos.has(p)){regla.font='100px Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif';anchos.set(p,regla.measureText(p).width/100*EM)}return anchos.get(p)};
+function renglones(t,w,z){const r=[];let l='';for(const p of t.split(' ')){if(ancho(p)*z>w)return null;const con=l?l+' '+p:p;if(l&&ancho(con)*z>w){r.push(l);l=p}else l=con}r.push(l);return r}
+function escalar(t,w,h,max){let a=1,b=Math.min(h,max),mejor=[1,[t]];for(let i=0;i<12;i++){const z=(a+b)/2,r=renglones(t,w,z);if(r&&r.length*z<=h+.01){mejor=[z,r];a=z}else b=z}const r=renglones(t,w,Math.min(h,max));return r&&r.length===1?[Math.min(h,max),r]:mejor}
+await document.fonts.load('20px Fredoka').catch(()=>0);
 const punto=document.createElement('canvas');punto.width=punto.height=64;{const k=punto.getContext('2d');const g=k.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');k.fillStyle=g;k.fillRect(0,0,64,64)}
 const tex=new T.CanvasTexture(punto);
 // Corrección de color como la de Roblox: tinte, saturación, contraste y brillo.
@@ -84,15 +90,22 @@ window.dibujar=f=>{
  const comp=new EffectComposer(r);comp.addPass(new RenderPass(s,cam));comp.addPass(new UnrealBloomPass(new T.Vector2(W,H),.45,.5,.85));comp.addPass(new OutputPass());for(const q of f.filtros)if(Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004)comp.addPass(filtro(q));comp.setSize(W,H);comp.render();comp.dispose();
  s.traverse(o=>{o.material&&o.material.dispose();if(o.propia)o.geometry.dispose()});
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
- const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);if(t){const sp=document.createElement('span');sp.textContent=t;e.append(sp);g.append(e);let z=Math.min(h*(1-2*(st.pad||0))*.82,90,st.max||999);sp.style.fontSize=z+'px';const an=sp.getBoundingClientRect().width,li=w*(1-2*(st.pad||0));if(an>li)sp.style.fontSize=z*li/an+'px'}else g.append(e)};
- for(const q of f.gui){const est={background:q.bg?(q.grad?'linear-gradient(to right,'+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[0]])+','+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[1]])+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':'center',pad:q.p,max:q.max};
+ const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);
+  if(t){const [z,lineas]=escalar(t,w*(1-2*(st.lados??st.pad??0)),h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':'left';e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t)}g.append(e)};const chicas=[];
+ for(const q of f.gui){const est={background:q.bg?(q.grad?'linear-gradient(to right,'+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[0]])+','+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[1]])+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':'center',alignItems:q.arriba?'flex-start':'center',pad:q.p,lados:q.pl,max:q.max};
   if(q.giro)est.transform='rotate('+q.giro+'deg)';if(q.clip){const[x,y,w,h]=q.clip;est.clipPath='inset('+[Math.max(0,y-q.y),Math.max(0,q.x+q.w-x-w),Math.max(0,q.y+q.h-y-h),Math.max(0,x-q.x)].map(v=>v+'px').join(' ')+')'}
   poner(q.tc?q.t:'',q.x,q.y,q.w,q.h,est)}
+ return chicas;
 };window.listo=1;
 </script>`;
 const tipos = { '.js': 'text/javascript', '.html': 'text/html' };
 const srv = createServer((q, a) => {
   if (q.url === '/') { a.setHeader('content-type', 'text/html'); return a.end(pagina); }
+  if (q.url === '/fuente.woff2') { // la letra del juego (Fredoka One, licencia OFL): npm pack @fontsource/fredoka-one en .herramientas/fuente
+    const f = join(dir, '../fuente/paquete/package/files/fredoka-one-latin-400-normal.woff2');
+    if (!existsSync(f)) { a.statusCode = 404; return a.end(); }
+    a.setHeader('content-type', 'font/woff2'); return a.end(readFileSync(f));
+  }
   const f = join(dir, decodeURIComponent(q.url.split('?')[0]));
   if (f.includes('..') || !existsSync(f)) { a.statusCode = 404; return a.end(); }
   a.setHeader('content-type', tipos[extname(f)] || 'application/octet-stream'); a.end(readFileSync(f));
@@ -109,7 +122,8 @@ await Promise.all(trabajos.map(async ([n, k]) => {
   for (const [i, f] of fotos.entries()) {
     if (i % 3 !== k) continue;
     await p.setViewportSize({ width: f.ancho, height: f.alto });
-    await p.evaluate((x) => window.dibujar(x), f);
+    const chicas = await p.evaluate((x) => window.dibujar(x), f); // letra que en la pantalla de verdad no se lee
+    if (chicas.length && f.nombre !== 'peleando') console.log(`letra chica en ${n} ${f.nombre}:\n   ${chicas.join('\n   ')}`);
     writeFileSync(join(dir, `${n}-${String(i).padStart(3, '0')}-${f.nombre}.png`), await p.screenshot());
   }
 }));

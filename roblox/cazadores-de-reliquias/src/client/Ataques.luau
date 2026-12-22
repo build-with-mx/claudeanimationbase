@@ -29,7 +29,7 @@ local Ataques = {}
 -- Aviso en el suelo de dónde va a caer algo.
 function Ataques.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
 	local c = color or Color3.fromRGB(255, 50, 40)
-	local cf = CFrame.new(pos.X, 0.3, pos.Z) * DE_PIE
+	local cf = CFrame.new(pos.X, 0.42, pos.Z) * DE_PIE
 	local fondo = parte(CILINDRO, Vector3.new(0.15, radio * 2, radio * 2), cf, c, NEON, 0.75)
 	local crece = parte(CILINDRO, Vector3.new(0.2, 1, 1), cf, c, NEON, 0.5)
 	animar(crece, t, { Size = Vector3.new(0.2, radio * 2, radio * 2) }, Enum.EasingStyle.Linear)
@@ -37,7 +37,7 @@ function Ataques.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
 	Debris:AddItem(crece, t)
 end
 function Ataques.avisoLinea(pos: Vector3, dir: Vector3, largo: number, ancho: number, t: number)
-	local suelo = Vector3.new(pos.X, 0.3, pos.Z)
+	local suelo = Vector3.new(pos.X, 0.42, pos.Z)
 	local cf = CFrame.lookAt(suelo + dir * largo / 2, suelo + dir * largo)
 	local p = parte(BLOQUE, Vector3.new(ancho, 0.15, largo), cf, Color3.fromRGB(255, 50, 40), NEON, 0.8)
 	animar(p, t, { Transparency = 0.45 })
