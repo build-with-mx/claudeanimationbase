@@ -20,7 +20,7 @@ export type Entidad = {
 	posicion: () -> Vector3?, -- nil = no está o está muerta
 	elemento: () -> string?, -- poder equipado
 	arma: () -> string?,
-	quitarVida: (cantidad: number, atacante: Entidad?) -> (),
+	quitarVida: (cantidad: number, atacante: Entidad?, familia: string?) -> number, -- devuelve la vida que quitó de verdad
 	curar: (cantidad: number) -> (),
 	mover: ((velocidad: Vector3, duracion: number) -> ())?,
 	-- estados: os.clock() en que terminan
@@ -50,6 +50,8 @@ export type Golpe = {
 
 local Combate = {}
 Combate.entidades = {} :: { [Entidad]: boolean }
+-- La reliquia gana experiencia con el daño que hace (lo conecta Jugadores).
+Combate.alDanar = nil :: ((j: Player, familia: string, vida: number) -> ())?
 
 local rayos = RaycastParams.new()
 rayos.FilterType = Enum.RaycastFilterType.Include
@@ -57,7 +59,7 @@ Combate.rayos = rayos
 
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
-	quitarVida: (number, Entidad?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
+	quitarVida: (number, Entidad?, string?) -> number, curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
 }): Entidad
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
@@ -191,7 +193,10 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
 		familia = familia, quien = b.jugador and b.jugador.UserId,
 	})
-	b.quitarVida(dano, a) -- al final: puede morir y desaparecer
+	local quitada = b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
+	if a and a.jugador and familia and Combate.alDanar then
+		Combate.alDanar(a.jugador, familia, quitada)
+	end
 	return dano
 end
 
@@ -270,7 +275,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		return
 	end
 	local retraso = h.retraso or 0
-	local area = Config.areaMejora(rework)
+	local area = Config.areaRework(rework)
 	local radio = h.radio * area
 	local golpe: Golpe = {
 		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
@@ -291,7 +296,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		end
 	end
 
-	-- Rework II: las habilidades especiales terminan con un remate propio de la reliquia.
+	-- Rework II: el ataque termina con un remate propio de la reliquia (el básico no: sería demasiado seguido).
 	local function remate(centro: Vector3)
 		if rework < 2 or indice == 1 then
 			return
@@ -300,8 +305,8 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion })
 		task.wait(0.15)
 		golpe.efecto, golpe.centro = nil, centro
-		for _, b in enCirculo(a, centro, Config.Mejora.RadioRemate) do
-			Combate.golpear(a, b, h.dano * (h.golpes or 1) * Config.Mejora.Remate, golpe)
+		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
+			Combate.golpear(a, b, h.dano * (h.golpes or 1) * Config.Reliquia.Remate, golpe)
 		end
 	end
 
@@ -408,7 +413,7 @@ function Combate.iniciar(mapa: Folder)
 					local dano = math.max(1, math.floor(b.ardeDano + 0.5))
 					b.golpeado = ahora
 					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
-					b.quitarVida(dano, b.ardeDe)
+					b.quitarVida(dano, b.ardeDe, "Fuego")
 				end
 			end
 		end

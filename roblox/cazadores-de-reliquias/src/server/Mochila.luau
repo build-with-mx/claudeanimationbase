@@ -1,6 +1,7 @@
 --!strict
--- La barra normal de Roblox: cada reliquia u objeto que consigues es una herramienta (Tool) que se puede equipar.
+-- La barra normal de Roblox: tus armas, el poder unido a ti y tus objetos son herramientas (Tool) que se equipan.
 -- Aquí sólo se crean y se vigilan; qué hace cada una lo decide Jugadores.
+-- Cada herramienta se reconoce por su id: la familia ("Espada", "Fuego") o el objeto ("PocionVida").
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -26,6 +27,7 @@ local function buscar(j: Player, id: string): Tool?
 	return nil
 end
 
+-- `cantidad`: cuántos objetos quedan, o la rareza si es una reliquia.
 local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 	local objeto = Config.Objetos[id]
 	if objeto then
@@ -33,15 +35,14 @@ local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 		t.ToolTip = objeto.texto
 		return
 	end
-	local familia, rareza = Botin.leer(id)
-	if familia then
-		local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
+	local f, r = Habilidades.Familias[id], Botin.Rarezas[cantidad]
+	if f and r then
 		t.Name = `{f.icono} {f.corto} {r.icono}{string.rep("★", estrellas)}`
 		t.ToolTip = `{f.nombre} · {r.nombre}`
 	end
 end
 
--- Agrega la herramienta, cambia su cantidad o la quita si ya no quedan.
+-- Agrega la herramienta, cambia su letrero o la quita (cantidad 0).
 function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: number?)
 	local t = buscar(j, id)
 	if cantidad < 1 then
@@ -74,11 +75,11 @@ function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: numbe
 	nueva.Parent = bolsa
 end
 
--- Al aparecer: arma y poder activos en las casillas 1 y 2, luego objetos y luego el resto (lo más raro primero).
-function Mochila.llenar(j: Player, arma: string, poder: string, objetos: { [string]: boolean }, consumibles: { [string]: number }, reworks: { [string]: number })
-	local function reliquia(clave: string)
-		local familia = Botin.leer(clave)
-		Mochila.poner(j, clave, 1, if familia then reworks[familia] else 0)
+-- Al aparecer: arma y poder activos en las casillas 1 y 2, luego objetos y luego las demás armas (lo más raro primero).
+-- Los poderes que no están unidos a ti no salen: se cambian en el altar.
+function Mochila.llenar(j: Player, arma: string, poder: string, reliquias: { [string]: number }, consumibles: { [string]: number }, estrellas: (string) -> number)
+	local function reliquia(familia: string)
+		Mochila.poner(j, familia, reliquias[familia] or 0, estrellas(familia))
 	end
 	reliquia(arma)
 	if poder ~= "" then
@@ -88,18 +89,16 @@ function Mochila.llenar(j: Player, arma: string, poder: string, objetos: { [stri
 		Mochila.poner(j, id, consumibles[id] or 0)
 	end
 	local resto = {}
-	for clave in objetos do
-		if clave ~= arma and clave ~= poder then
-			table.insert(resto, clave)
+	for familia in reliquias do
+		if familia ~= arma and Habilidades.Familias[familia].tipo == "arma" then
+			table.insert(resto, familia)
 		end
 	end
 	table.sort(resto, function(a, b)
-		local _, ra = Botin.leer(a)
-		local _, rb = Botin.leer(b)
-		return if ra == rb then a < b else ra > rb
+		return if reliquias[a] == reliquias[b] then a < b else reliquias[a] > reliquias[b]
 	end)
-	for _, clave in resto do
-		reliquia(clave)
+	for _, familia in resto do
+		reliquia(familia)
 	end
 end
 
@@ -109,6 +108,15 @@ function Mochila.empunar(j: Player, id: string)
 	local h = c and c:FindFirstChildOfClass("Humanoid")
 	if t and h and t.Parent ~= c then
 		h:EquipTool(t)
+	end
+end
+
+-- Guarda lo que lleve en la mano.
+function Mochila.guardar(j: Player)
+	local c = j.Character
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	if h then
+		h:UnequipTools()
 	end
 end
 

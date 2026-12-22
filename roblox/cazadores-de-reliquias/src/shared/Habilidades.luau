@@ -15,7 +15,9 @@ export type Habilidad = {
 }
 export type Familia = {
 	nombre: string, corto: string, icono: string, tipo: "arma" | "poder", color: Color3, color2: Color3,
-	fuerteContra: string, debilContra: string, soloJefe: boolean?, habilidades: { Habilidad },
+	fuerteContra: string?, debilContra: string?, -- sin ninguno = equilibrada
+	origen: ("jefe" | "escondida" | "pase")?, -- nil = sale en cofres y jefes
+	habilidades: { Habilidad },
 }
 
 local Habilidades = {}
@@ -49,10 +51,55 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(255, 180, 80), color2 = Color3.fromRGB(235, 90, 20),
 		fuerteContra = "Espada", debilContra = "Lanza",
 		habilidades = {
-			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 19, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "GolpeSuelo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
+			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 19, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
 			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 24, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
 			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 28, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
 			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 48, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
+		},
+	},
+	-- ===== ARMAS ESCONDIDAS: Alba > Guadaña > Arco > Alba =====
+	Alba = {
+		nombre = "Hoja del Alba", corto = "Alba", icono = "🌅", tipo = "arma", origen = "escondida",
+		color = Color3.fromRGB(255, 244, 200), color2 = Color3.fromRGB(255, 190, 60),
+		fuerteContra = "Guadana", debilContra = "Arco",
+		habilidades = {
+			{ nombre = "Filo del alba", icono = "🌅", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de luz" },
+			{ nombre = "Paso de luz", icono = "🕊️", forma = "embestida", dano = 23, energia = 20, espera = 7, alcance = 38, radio = 6, pose = "Estocada", texto = "Cruzas el campo dejando plumas de luz" },
+			{ nombre = "Corona solar", icono = "☀️", forma = "circulo", dano = 24, energia = 22, espera = 8, alcance = 0, radio = 15, pose = "Ascendente", retraso = 0.3, efecto = "elevar", duracion = 0.7, texto = "El sol sale bajo tus pies y levanta a todos" },
+			{ nombre = "Juicio del amanecer", icono = "🌄", forma = "linea", dano = 42, energia = 38, espera = 14, alcance = 75, radio = 8, pose = "Cargar", retraso = 0.95, efecto = "aturdir", duracion = 0.7, texto = "Un rayo de sol que llega al horizonte" },
+		},
+	},
+	Arco = {
+		nombre = "Arco de Ra", corto = "Arco", icono = "🏹", tipo = "arma", origen = "escondida",
+		color = Color3.fromRGB(255, 205, 80), color2 = Color3.fromRGB(60, 200, 215),
+		fuerteContra = "Alba", debilContra = "Guadana",
+		habilidades = {
+			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 10, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 145, texto = "La única arma que pega de lejos" },
+			{ nombre = "Flecha perforante", icono = "🎯", forma = "linea", dano = 25, energia = 22, espera = 8, alcance = 80, radio = 3.5, pose = "Disparar", retraso = 0.32, efecto = "lento", duracion = 1.2, texto = "Atraviesa a todos los que estén en fila" },
+			{ nombre = "Vuelo del halcón", icono = "🦅", forma = "embestida", dano = 20, energia = 18, espera = 7, alcance = 34, radio = 7, pose = "Salto", efecto = "empujar", texto = "Saltas con alas de oro y apartas a los rivales" },
+			{ nombre = "Lluvia de Ra", icono = "☀️", forma = "area", dano = 8, energia = 38, espera = 14, alcance = 75, radio = 15, pose = "Alzar", retraso = 0.6, golpes = 6, intervalo = 0.22, efecto = "quemar", duracion = 2, texto = "El sol dispara sus flechas donde apuntas" },
+		},
+	},
+	Guadana = {
+		nombre = "Guadaña del Olvido", corto = "Guadaña", icono = "🌘", tipo = "arma", origen = "escondida",
+		color = Color3.fromRGB(190, 90, 255), color2 = Color3.fromRGB(255, 70, 150),
+		fuerteContra = "Arco", debilContra = "Alba",
+		habilidades = {
+			{ nombre = "Siega", icono = "🌘", forma = "cono", dano = 13, energia = 0, espera = 0.55, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.12, texto = "Cortes muy anchos" },
+			{ nombre = "Cosecha", icono = "🌀", forma = "circulo", dano = 22, energia = 22, espera = 8, alcance = 0, radio = 16, pose = "Giro", retraso = 0.18, roba = 0.25, texto = "Giras y te curas parte del daño" },
+			{ nombre = "Media luna errante", icono = "🌙", forma = "proyectil", dano = 23, energia = 22, espera = 8, alcance = 65, radio = 8, pose = "TajoFuerte", retraso = 0.28, velocidad = 75, efecto = "atraer", texto = "La hoja sale volando y arrastra a los rivales" },
+			{ nombre = "Luna negra", icono = "🌑", forma = "area", dano = 44, energia = 40, espera = 15, alcance = 50, radio = 15, pose = "Alzar", retraso = 0.95, efecto = "lento", duracion = 2, texto = "Una guadaña gigante baja de la luna" },
+		},
+	},
+	-- ===== EXCLUSIVA CON PASE (equilibrada: sin ventajas ni debilidades) =====
+	Dragon = {
+		nombre = "Katana del Dragón", corto = "Dragón", icono = "🐉", tipo = "arma", origen = "pase",
+		color = Color3.fromRGB(80, 255, 215), color2 = Color3.fromRGB(40, 130, 255),
+		habilidades = {
+			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
+			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 23, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
+			{ nombre = "Espiral ascendente", icono = "🌪️", forma = "circulo", dano = 12, energia = 22, espera = 8, alcance = 0, radio = 14, pose = "Giro", retraso = 0.15, golpes = 2, intervalo = 0.25, efecto = "elevar", duracion = 0.5, texto = "El dragón sube enroscado a tu alrededor" },
+			{ nombre = "Dragón celeste", icono = "🐲", forma = "proyectil", dano = 38, energia = 36, espera = 13, alcance = 90, radio = 9, pose = "TajoFuerte", retraso = 0.3, velocidad = 65, texto = "Un dragón entero sale de tu espada" },
 		},
 	},
 	-- ===== PODERES: Fuego > Hielo > Runas > Rayo > Maldicion > Sombra (Eclipse) > Fuego =====
@@ -90,7 +137,7 @@ Habilidades.Familias = {
 		},
 	},
 	Runas = {
-		nombre = "Reliquia del Guardián", corto = "Runas", icono = "🔶", tipo = "poder", soloJefe = true,
+		nombre = "Reliquia del Guardián", corto = "Runas", icono = "🔶", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(255, 190, 70), color2 = Color3.fromRGB(255, 120, 30),
 		fuerteContra = "Rayo", debilContra = "Hielo",
 		habilidades = {
@@ -101,7 +148,7 @@ Habilidades.Familias = {
 		},
 	},
 	Maldicion = {
-		nombre = "Reliquia del Faraón", corto = "Maldición", icono = "💀", tipo = "poder", soloJefe = true,
+		nombre = "Reliquia del Faraón", corto = "Maldición", icono = "💀", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 235, 90), color2 = Color3.fromRGB(255, 210, 90),
 		fuerteContra = "Sombra", debilContra = "Rayo",
 		habilidades = {
@@ -112,7 +159,7 @@ Habilidades.Familias = {
 		},
 	},
 	Sombra = {
-		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌑", tipo = "poder", soloJefe = true,
+		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌑", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
@@ -122,9 +169,33 @@ Habilidades.Familias = {
 			{ nombre = "Eclipse", icono = "🌘", forma = "circulo", dano = 42, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
 		},
 	},
+	-- ===== EXCLUSIVO CON PASE (equilibrado) =====
+	Cosmos = {
+		nombre = "Reliquia del Cosmos", corto = "Cosmos", icono = "🌌", tipo = "poder", origen = "pase",
+		color = Color3.fromRGB(90, 220, 255), color2 = Color3.fromRGB(255, 90, 220),
+		habilidades = {
+			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 9, energia = 3, espera = 0.5, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
+			{ nombre = "Anillos de Saturno", icono = "🪐", forma = "circulo", dano = 23, energia = 24, espera = 8, alcance = 0, radio = 16, pose = "Explosion", retraso = 0.25, efecto = "empujar", texto = "Anillos de colores que se abren de golpe" },
+			{ nombre = "Salto estelar", icono = "🌠", forma = "embestida", dano = 18, energia = 20, espera = 6.5, alcance = 44, radio = 6, pose = "Deslizar", texto = "Viajas como una estrella fugaz" },
+			{ nombre = "Agujero negro", icono = "🕳️", forma = "area", dano = 9, energia = 42, espera = 16, alcance = 60, radio = 17, pose = "Cargar", retraso = 0.75, golpes = 5, intervalo = 0.32, efecto = "atraer", texto = "Todo cae dentro… y luego explota en una estrella" },
+		},
+	},
 } :: { [string]: Familia }
 
-Habilidades.Orden = { "Espada", "Lanza", "Martillo", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra" }
+Habilidades.Orden = {
+	"Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon",
+	"Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos",
+}
+
+-- Texto corto de ventajas para los menús.
+function Habilidades.relacion(familia: string): string
+	local f = Habilidades.Familias[familia]
+	local a, b = f.fuerteContra, f.debilContra
+	if not a or not b then
+		return "⚖️ equilibrada"
+	end
+	return `▲ {Habilidades.Familias[a].corto}   ▼ {Habilidades.Familias[b].corto}`
+end
 
 -- 1 = normal, >1 = ventaja, <1 = desventaja
 function Habilidades.ventaja(atacante: string, defensor: string?): number

@@ -37,7 +37,8 @@ local function plano(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
-local function morir(m: Enemigo)
+-- `familia`: lo que dio el último golpe; cada cliente dibuja una muerte distinta según eso.
+local function morir(m: Enemigo, familia: string?)
 	if not m.vivo then
 		return
 	end
@@ -47,13 +48,14 @@ local function morir(m: Enemigo)
 	if i then
 		table.remove(lista, i)
 	end
-	Combate.efecto("muerte", m.pos, { pos = m.pos, tipo = m.tipo })
-	m.raiz:Destroy()
+	m.raiz:SetAttribute("Caida", familia or "Espada")
+	task.delay(0.5, m.raiz.Destroy, m.raiz) -- da tiempo a que todos vean cómo cayó
 	local jefe = m.info.jefe ~= nil
 	for j, dano in m.danos do
 		if j.Parent and (not jefe or dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio) then
 			Jugadores.darMonedas(j, m.info.monedas)
 			Jugadores.darExp(j, m.info.exp)
+			Jugadores.expVictoria(j, m.info.exp * Config.Reliquia.ExpPorVictoria)
 			if jefe then
 				Jugadores.premioJefe(j, m.tipo)
 			else
@@ -92,22 +94,24 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		arma = function()
 			return nil
 		end,
-		quitarVida = function(cantidad, atacante)
+		quitarVida = function(cantidad, atacante, familia)
 			if not m.vivo then
-				return
+				return 0
 			end
+			local quitada = math.min(cantidad, m.vida)
 			local j = if atacante then atacante.jugador else nil
 			if j then
-				m.danos[j] = (m.danos[j] or 0) + math.min(cantidad, m.vida)
+				m.danos[j] = (m.danos[j] or 0) + quitada
 				if not m.objetivo then
 					m.objetivo = j
 				end
 			end
-			m.vida -= cantidad
-			m.raiz:SetAttribute("Vida", math.max(0, math.ceil(m.vida)))
+			m.vida -= quitada
+			m.raiz:SetAttribute("Vida", math.ceil(m.vida))
 			if m.vida <= 0 then
-				morir(m)
+				morir(m, familia)
 			end
+			return quitada
 		end,
 		curar = function() end,
 		mover = function(velocidad, duracion)

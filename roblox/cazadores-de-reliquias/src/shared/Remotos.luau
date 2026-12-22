@@ -28,14 +28,20 @@ return {
 	Usar = evento("Usar"), -- "arma" | "poder", número de ataque (1-4), punto al que apunta (Vector3)
 	Esquivar = evento("Esquivar"),
 	Cambiar = evento("Cambiar"), -- arma <-> poder
-	Equipar = evento("Equipar"), -- clave de objeto
-	Mejorar = evento("Mejorar"), -- familia, "nivel" | "rework"
+	Equipar = evento("Equipar"), -- familia de un arma
+	Vincular = evento("Vincular"), -- familia de un poder (sólo en el altar)
+	Mejorar = evento("Mejorar"), -- familia, 0 = subir con monedas | 1-4 = rework de ese ataque
 	SubirAtributo = evento("SubirAtributo"), -- nombre
 	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos" | nombre de un objeto
+	ComprarPase = evento("ComprarPase"), -- familia exclusiva
+	Ponerse = evento("Ponerse"), -- puesto, jefe ("" = quitárselo)
+	Ajustar = evento("Ajustar"), -- ajuste, valor
+	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
 	-- servidor -> cliente
 	Aviso = evento("Aviso"), -- texto, tipo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
-	Inventario = evento("Inventario"), -- lista de claves
+	Inventario = evento("Inventario"), -- reliquias (familia -> rareza) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
+	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "avance" | "soltar" | "lista", datos
 }

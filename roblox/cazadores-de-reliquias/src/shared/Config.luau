@@ -110,29 +110,162 @@ Config.Cofres = {
 	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0 },
 } :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number } }
 
--- Zona de mejoras: cada arma y cada poder sube hasta nivel 10 y se puede despertar dos veces (rework).
-Config.Mejora = {
-	Tope = 10,
-	DanoPorNivel = 0.03,
+-- Zona de mejoras: con monedas, cada arma y cada poder pega más fuerte (hasta nivel 10).
+Config.Mejora = { Tope = 10, DanoPorNivel = 0.03 }
+function Config.precioMejora(nivel: number): number
+	return math.floor((60 * (nivel + 1) ^ 1.3) / 10 + 0.5) * 10
+end
+
+-- Nivel de cada reliquia: sube al pelear con ella. Desbloquea sus ataques y, después, el rework de cada uno.
+Config.Reliquia = {
+	NivelMaximo = 30,
+	ExpPorDano = 0.1,
+	ExpPorVictoria = 0.35, -- parte de la experiencia del enemigo que reciben tu arma y tu poder
+	ExpPorJugador = 40,
+	Desbloqueo = { 1, 2, 5, 9 }, -- nivel que pide cada ataque
 	Rework = {
-		{ nombre = "Rework I", nivel = 5, esencias = 4, monedas = 500, dano = 0.08, area = 0.1, texto = "+8% daño, +10% área, animaciones y efectos nuevos" },
-		{ nombre = "Rework II", nivel = 10, esencias = 10, monedas = 2000, dano = 0.18, area = 0.2, texto = "+18% daño, +20% área y cada habilidad termina con un remate" },
+		{ nombre = "Rework I", niveles = { 7, 11, 14, 17 }, esencias = 1, monedas = 250, dano = 0.1, area = 0.1, texto = "+10% daño, +10% área, animación y efectos nuevos" },
+		{ nombre = "Rework II", niveles = { 20, 22, 25, 28 }, esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final" },
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
 	RadioRemate = 11,
 }
-function Config.precioMejora(nivel: number): number
-	return math.floor((60 * (nivel + 1) ^ 1.3) / 10 + 0.5) * 10
+function Config.expReliquia(nivel: number): number
+	return math.floor(20 * nivel ^ 1.35 + 0.5)
 end
--- Cuánto suman la mejora y el rework al daño.
-function Config.danoMejora(nivel: number, rework: number): number
-	local r = Config.Mejora.Rework[rework]
-	return nivel * Config.Mejora.DanoPorNivel + (if r then r.dano else 0)
+-- De la experiencia total guardada saca: nivel, lo que llevas de ese nivel y lo que pide el siguiente (0 = al máximo).
+function Config.nivelReliquia(total: number): (number, number, number)
+	local nivel, resto = 1, total
+	while nivel < Config.Reliquia.NivelMaximo do
+		local pide = Config.expReliquia(nivel)
+		if resto < pide then
+			return nivel, resto, pide
+		end
+		resto -= pide
+		nivel += 1
+	end
+	return nivel, 0, 0
 end
-function Config.areaMejora(rework: number): number
-	local r = Config.Mejora.Rework[rework]
+-- Experiencia total que hace falta para llegar a un nivel.
+function Config.expHasta(nivel: number): number
+	local total = 0
+	for n = 1, math.min(nivel, Config.Reliquia.NivelMaximo) - 1 do
+		total += Config.expReliquia(n)
+	end
+	return total
+end
+-- Los reworks de una reliquia viajan como 4 cifras, una por ataque: "0120".
+function Config.reworkDe(cifras: unknown, indice: number): number
+	return if type(cifras) == "string" then tonumber(string.sub(cifras, indice, indice)) or 0 else 0
+end
+-- Qué tan despierta se ve la reliquia en la mano: 0 normal, 1 algún rework, 2 casi todos al máximo.
+function Config.despertar(cifras: unknown): number
+	local suma = 0
+	for i = 1, 4 do
+		suma += Config.reworkDe(cifras, i)
+	end
+	return if suma >= 6 then 2 elseif suma >= 1 then 1 else 0
+end
+function Config.danoRework(rework: number): number
+	local r = Config.Reliquia.Rework[rework]
+	return if r then r.dano else 0
+end
+function Config.areaRework(rework: number): number
+	local r = Config.Reliquia.Rework[rework]
 	return 1 + (if r then r.area else 0)
 end
+
+-- Altar del refugio: el poder queda unido a ti; para cambiarlo hay que venir, pagar y esperar.
+Config.Altar = { Monedas = 150, Espera = 600, Radio = 18 }
+
+-- Armas escondidas: una sola de cada una por jugador, sin azar. Se sacan cumpliendo los requisitos.
+export type Requisito = { atributo: string, valor: number, texto: string }
+Config.OrdenEscondidas = { "Alba", "Arco", "Guadana" }
+Config.Escondidas = {
+	Alba = {
+		rareza = 4, pista = "Donde terminan las ruinas del noroeste, la hiedra guarda una puerta que no lo parece.",
+		requisitos = {
+			{ atributo = "Nivel", valor = 8, texto = "Ser nivel 8" },
+			{ atributo = "VencidoJefePiedra", valor = 1, texto = "Vencer al Guardián de Piedra" },
+			{ atributo = "RelEspada", valor = 5, texto = "Espada del Guardián en nivel 5" },
+		},
+	},
+	Arco = {
+		rareza = 5, pista = "En la tumba, detrás del obelisco que nadie mira, el sol dejó su arco clavado.",
+		requisitos = {
+			{ atributo = "Nivel", valor = 14, texto = "Ser nivel 14" },
+			{ atributo = "VencidoJefeFaraon", valor = 1, texto = "Vencer al Faraón Maldito" },
+			{ atributo = "RelLanza", valor = 7, texto = "Lanza del Cazador en nivel 7" },
+		},
+	},
+	Guadana = {
+		rareza = 6, pista = "Al oeste de la zona roja hay una cripta sin nombre. La luna negra duerme dentro.",
+		requisitos = {
+			{ atributo = "Nivel", valor = 22, texto = "Ser nivel 22" },
+			{ atributo = "VencidoJefeGuerra", valor = 1, texto = "Vencer al Señor de la Guerra" },
+			{ atributo = "Infernales", valor = 2, texto = "Abrir 2 cofres infernales" },
+		},
+	},
+} :: { [string]: { rareza: number, pista: string, requisitos: { Requisito } } }
+-- «¡JALA!»: hay que tocar rápido; la barra baja sola. Escena = segundos que dura la animación al sacarla.
+Config.Jalar = { Toques = 24, Baja = 0.08, MaxPorSegundo = 11, Limite = 25, Radio = 14, Escena = 9 }
+function Config.cumple(j: Player, r: Requisito): (boolean, number)
+	local v = j:GetAttribute(r.atributo)
+	local n = if type(v) == "number" then v else 0
+	return n >= r.valor, n
+end
+
+-- Equipo que sueltan los jefes. Todos los de un mismo lugar dan lo mismo: elige el que más te guste.
+Config.Puestos = { "cabeza", "hombros", "espalda" }
+Config.InfoPuestos = {
+	cabeza = { icono = "👑", nombre = "Cabeza", texto = "+15 de vida", vida = 15, energia = 0, velocidad = 0 },
+	hombros = { icono = "🛡️", nombre = "Hombros", texto = "+10 de energía", vida = 0, energia = 10, velocidad = 0 },
+	espalda = { icono = "🧥", nombre = "Espalda", texto = "+0.8 de velocidad", vida = 0, energia = 0, velocidad = 0.8 },
+} :: { [string]: { icono: string, nombre: string, texto: string, vida: number, energia: number, velocidad: number } }
+Config.Equipo = {
+	JefePiedra = { cabeza = "Casco del Guardián", hombros = "Hombreras de Roca", espalda = "Manto del Guardián" },
+	JefeFaraon = { cabeza = "Corona Maldita", hombros = "Collar del Faraón", espalda = "Capa de las Arenas" },
+	JefeGuerra = { cabeza = "Yelmo del Eclipse", hombros = "Hombreras de Guerra", espalda = "Capa del Eclipse" },
+} :: { [string]: { [string]: string } }
+Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
+
+-- Exclusivos con Robux (pases de juego). No son más fuertes: su rareza iguala a tu mejor arma (o tu mejor poder)
+-- ganada jugando y empiezan en nivel 1. El id se copia del Creator Dashboard; con 0 sale «Próximamente».
+Config.OrdenPases = { "Dragon", "Cosmos" }
+Config.Pases = {
+	Dragon = { id = 0 },
+	Cosmos = { id = 0 },
+} :: { [string]: { id: number } }
+
+-- Sonido que se oye cuando vences a otro jugador (lo elige cada quien). Todos son de Pro Sound Effects,
+-- con licencia para cualquier juego de Roblox. Para agregar uno tuyo basta otra línea con su id.
+Config.Memes = {
+	{ id = "bocina", nombre = "📢 Bocina", sonido = 9114402205, tono = 1 },
+	{ id = "kazoo", nombre = "🎺 Fanfarria de kazoo", sonido = 9114898840, tono = 1 },
+	{ id = "risas", nombre = "😂 Risas del público", sonido = 9114011832, tono = 1 },
+	{ id = "abucheo", nombre = "👎 Público decepcionado", sonido = 9114010280, tono = 1.25 },
+	{ id = "resbalon", nombre = "🍌 Resbalón", sonido = 9119198473, tono = 1 },
+	{ id = "boing", nombre = "🌀 Boing", sonido = 9113854528, tono = 1 },
+	{ id = "cabra", nombre = "🐐 Cabra", sonido = 9113443288, tono = 1 },
+	{ id = "patito", nombre = "🦆 Patito de hule", sonido = 9118742154, tono = 1 },
+	{ id = "villano", nombre = "😈 Risa de villano", sonido = 9116239130, tono = 1 },
+	{ id = "caja", nombre = "💰 Caja registradora", sonido = 9113728049, tono = 1 },
+	{ id = "gong", nombre = "🛎️ Gong", sonido = 9125585526, tono = 1 },
+	{ id = "disco", nombre = "💿 Disco rayado", sonido = 9118086936, tono = 1 },
+	{ id = "pastelazo", nombre = "🎂 Pastelazo", sonido = 9113663566, tono = 1 },
+	{ id = "tren", nombre = "🚂 Tren", sonido = 9120249534, tono = 1.1 },
+	{ id = "cerdito", nombre = "🐷 Cerdito", sonido = 9117369876, tono = 1.1 },
+	{ id = "corneta", nombre = "🥳 Corneta de fiesta", sonido = 9117240781, tono = 1 },
+} :: { { id: string, nombre: string, sonido: number, tono: number } }
+function Config.meme(id: unknown): { id: string, nombre: string, sonido: number, tono: number }?
+	for _, m in Config.Memes do
+		if m.id == id then
+			return m
+		end
+	end
+	return nil
+end
+
 Config.EsenciaCofre = { Raro = 0.35, Infernal = 1 } :: { [string]: number } -- probabilidad de una esencia antigua
 
 -- Objetos que se usan desde la barra de Roblox
@@ -156,10 +289,12 @@ Config.Misiones = {
 	{ id = "punto", texto = "Abre el menú (M o 🎒) y reparte un punto de atributo" },
 	{ id = "mejora", texto = "Mejora tu arma o tu poder en la forja del refugio", objetivo = "Forja" },
 	{ id = "cofres", texto = "Abre 2 cofres escondidos en las ruinas", meta = 2 },
+	{ id = "ataque", texto = "Pelea con tu arma o tu poder: al subir de nivel desbloquea ataques" },
 	{ id = "jefe", texto = "Nivel 5: derrota al Guardián de Piedra en su templo", objetivo = "EntradaTemplo" },
+	{ id = "rework", texto = "Reliquia en nivel 7: despierta un ataque (Rework) en la forja", objetivo = "Forja" },
 	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
-	{ id = "rework", texto = "Despierta una reliquia: Rework I en la forja (nivel 5 de mejora)", objetivo = "Forja" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
+	{ id = "secreta", texto = "Encuentra un arma escondida (menú → 🗝️ Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja ☠️" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 

@@ -18,14 +18,21 @@ export type Partida = {
 	puntos: number,
 	atributos: { [string]: number },
 	monedas: number,
-	objetos: { [string]: boolean }, -- "Espada|3" = true
-	arma: string,
-	poder: string,
+	reliquias: { [string]: number }, -- familia -> mejor rareza conseguida
+	arma: string, -- familia que usas
+	poder: string, -- familia unida en el altar ("" = ninguna)
+	proximoCambio: number, -- os.time() en que el altar deja cambiar de poder
 	intentos: { [string]: number }, -- victorias seguidas sobre cada jefe sin sacar su poder
+	vencidos: { [string]: number }, -- victorias totales sobre cada jefe
+	infernales: number, -- cofres infernales abiertos
 	consumibles: { [string]: number },
+	experiencia: { [string]: number }, -- familia -> experiencia total de la reliquia
 	mejoras: { [string]: number }, -- familia -> nivel de mejora (0 a 10)
-	reworks: { [string]: number }, -- familia -> 0, 1 o 2
+	reworks: { [string]: { number } }, -- familia -> rework de cada uno de sus 4 ataques (0, 1 o 2)
 	esencias: number,
+	equipo: { [string]: boolean }, -- "cabeza|JefePiedra" = true
+	puesto: { [string]: string }, -- cabeza, hombros y espalda -> jefe ("" = nada)
+	ajustes: { meme: string, musica: boolean, destellos: boolean, oirMemes: boolean },
 	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
 	mision: number,
 	avance: number,
@@ -56,11 +63,18 @@ function Datos.sinPuntos(): { [string]: number }
 end
 
 function Datos.nueva(): Partida
+	local reworks: { [string]: { number } } = {}
+	for _, familia in Habilidades.Orden do
+		reworks[familia] = { 0, 0, 0, 0 }
+	end
 	return {
-		version = 1, nivel = 1, exp = 0, puntos = 0,
+		version = 2, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
-		monedas = 0, objetos = { ["Espada|1"] = true }, arma = "Espada|1", poder = "",
-		intentos = {}, consumibles = {}, mejoras = {}, reworks = {}, esencias = 0, cofres = {}, mision = 1, avance = 0, victorias = 0,
+		monedas = 0, reliquias = { Espada = 1 }, arma = "Espada", poder = "", proximoCambio = 0,
+		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, mejoras = {}, reworks = reworks, esencias = 0,
+		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
+		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true },
+		cofres = {}, mision = 1, avance = 0, victorias = 0,
 	}
 end
 
@@ -91,14 +105,51 @@ function Datos.normalizar(crudo: any): Partida
 		end
 	end
 	p.esencias = entero(crudo.esencias, 0, 0, 1e6)
-	for _, familia in Habilidades.Orden do
-		local nivel = if type(crudo.mejoras) == "table" then entero(crudo.mejoras[familia], 0, 0, Config.Mejora.Tope) else 0
-		local rework = if type(crudo.reworks) == "table" then entero(crudo.reworks[familia], 0, 0, #Config.Mejora.Rework) else 0
-		while rework > 0 and nivel < Config.Mejora.Rework[rework].nivel do
-			rework -= 1
-		end
-		p.mejoras[familia], p.reworks[familia] = nivel, rework
+	p.infernales = entero(crudo.infernales, 0, 0, 1e6)
+	p.proximoCambio = entero(crudo.proximoCambio, 0, 0, os.time() + Config.Altar.Espera)
+	local function tabla(nombre: string): any
+		local t = crudo[nombre]
+		return if type(t) == "table" then t else {}
 	end
+	for _, jefe in Config.OrdenJefes do
+		p.vencidos[jefe] = entero(tabla("vencidos")[jefe], 0, 0, 1e6)
+	end
+	for _, familia in Habilidades.Orden do
+		local rareza = entero(tabla("reliquias")[familia], 0, 0, #Botin.Rarezas)
+		if rareza > 0 then
+			p.reliquias[familia] = rareza
+		end
+		p.mejoras[familia] = entero(tabla("mejoras")[familia], 0, 0, Config.Mejora.Tope)
+		p.experiencia[familia] = entero(tabla("experiencia")[familia], 0, 0, Config.expHasta(Config.Reliquia.NivelMaximo))
+		-- un rework guardado sólo vale si la reliquia tiene el nivel que pide
+		local nivel = Config.nivelReliquia(p.experiencia[familia])
+		local lista = tabla("reworks")[familia]
+		for i = 1, 4 do
+			local r = if type(lista) == "table" then entero(lista[i], 0, 0, #Config.Reliquia.Rework) else 0
+			while r > 0 and nivel < Config.Reliquia.Rework[r].niveles[i] do
+				r -= 1
+			end
+			p.reworks[familia][i] = r
+		end
+	end
+	for jefe, piezas in Config.Equipo do
+		for puesto in piezas do
+			local id = puesto .. "|" .. jefe
+			if tabla("equipo")[id] == true then
+				p.equipo[id] = true
+				if tabla("puesto")[puesto] == jefe then
+					p.puesto[puesto] = jefe
+				end
+			end
+		end
+	end
+	local ajustes = tabla("ajustes")
+	if Config.meme(ajustes.meme) then
+		p.ajustes.meme = ajustes.meme
+	end
+	p.ajustes.musica = ajustes.musica ~= false
+	p.ajustes.destellos = ajustes.destellos ~= false
+	p.ajustes.oirMemes = ajustes.oirMemes ~= false
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
 	p.avance = entero(crudo.avance, 0, 0, 1000)
 	p.victorias = entero(crudo.victorias, 0, 0, 1e9)
@@ -116,16 +167,6 @@ function Datos.normalizar(crudo: any): Partida
 		gastados = 0
 	end
 	p.puntos = total - gastados
-	if type(crudo.objetos) == "table" then
-		for clave, valor in crudo.objetos do
-			if type(clave) == "string" and valor == true then
-				local familia = Botin.leer(clave)
-				if familia and Habilidades.Familias[familia] then
-					p.objetos[clave] = true
-				end
-			end
-		end
-	end
 	if type(crudo.cofres) == "table" then
 		for id, hora in crudo.cofres do
 			if type(id) == "string" then
@@ -133,17 +174,11 @@ function Datos.normalizar(crudo: any): Partida
 			end
 		end
 	end
-	local function equipado(clave: any, tipo: string): string?
-		if type(clave) == "string" and p.objetos[clave] then
-			local familia = Botin.leer(clave)
-			if familia and Habilidades.Familias[familia].tipo == tipo then
-				return clave
-			end
-		end
-		return nil
+	local function equipada(familia: any, tipo: string): string?
+		return if type(familia) == "string" and p.reliquias[familia] and Habilidades.Familias[familia].tipo == tipo then familia else nil
 	end
-	p.arma = equipado(crudo.arma, "arma") or "Espada|1"
-	p.poder = equipado(crudo.poder, "poder") or ""
+	p.arma = equipada(crudo.arma, "arma") or "Espada"
+	p.poder = equipada(crudo.poder, "poder") or ""
 	return p
 end
 
