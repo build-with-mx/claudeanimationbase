@@ -240,7 +240,7 @@ end
 local function trazo(puntos: { Vector3 }, ancho: number, c0: Color3, c1: Color3, entra: number, t: number, luz: number?, perfil: ((number) -> number)?, padre: Instance?)
 	local n = #puntos
 	local ancho01 = perfil or punta
-	local anclas, mangos: { Attachment }, { number } = {}, {}
+	local anclas: { Attachment }, mangos: { number } = {}, {}
 	for i, p in puntos do
 		local m = (puntos[math.min(n, i + 1)] - puntos[math.max(1, i - 1)]) / (if i == 1 or i == n then 1 else 2)
 		if m.Magnitude < 0.01 then
@@ -467,7 +467,9 @@ function Dibujo.grietas(pos: Vector3, radio: number, color: Color3, cuantas: num
 		for k = 1, 3 do -- quebradas: tramos rectos
 			local a, b = ancla(CFrame.new(puntos[k])), ancla(CFrame.new(puntos[k + 1]))
 			local v = viga(a, b, 0, 0, 1.1 * (1.15 - k * 0.3), 1.1 * (0.85 - k * 0.28), color, color)
-			task.delay(0.4, animar, v, 0.6, { Width0 = 0, Width1 = 0 })
+			task.delay(0.4, function()
+				animar(v, 0.6, { Width0 = 0, Width1 = 0 })
+			end)
 			Debris:AddItem(a, 1.05)
 			Debris:AddItem(b, 1.05)
 		end
@@ -503,7 +505,9 @@ function Dibujo.sello(pos: Vector3, radio: number, color: Color3, color2: Color3
 	end
 	for i = 1, n do
 		local v = viga(puntas[i], puntas[(i + 1) % n + 1], 0, 0, 0, 0, color, color)
-		task.delay(i * 0.018, animar, v, 0.12, { Width0 = 0.4, Width1 = 0.4 })
+		task.delay(i * 0.018, function()
+			animar(v, 0.12, { Width0 = 0.4, Width1 = 0.4 })
+		end)
 		table.insert(vigas, v)
 	end
 	desvanecer(parte(CILINDRO, Vector3.new(0.1, 1, 1), CFrame.new(suelo - ARRIBA * 0.1) * CFrame.Angles(0, 0, math.rad(90)), color, NEON, 0.8), t + 0.25, { Size = Vector3.new(0.1, radio * 2, radio * 2) })
@@ -546,7 +550,9 @@ function Dibujo.columna(pos: Vector3, radio: number, alto: number, color: Color3
 	desvanecer(parte(CILINDRO, Vector3.new(alto, radio * 2, radio * 2), cf, color, NEON, 0.55), t, { Size = Vector3.new(alto, 0.4, 0.4) })
 	desvanecer(parte(CILINDRO, Vector3.new(alto, radio, radio), cf, BLANCO, NEON, 0.15), t * 0.8, { Size = Vector3.new(alto, 0.2, 0.2) })
 	for i = 1, 3 do
-		task.delay(i * 0.07, anillo, CFrame.new(pie + ARRIBA * (i * alto * 0.13)), radio, radio * (2.6 + i * 0.6), 1.2, if i % 2 == 0 then color2 else color, t * 0.8)
+		task.delay(i * 0.07, function()
+			anillo(CFrame.new(pie + ARRIBA * (i * alto * 0.13)), radio, radio * (2.6 + i * 0.6), 1.2, if i % 2 == 0 then color2 else color, t * 0.8)
+		end)
 	end
 end
 

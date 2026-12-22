@@ -177,7 +177,7 @@ Habilidades.Familias = {
 			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 9, energia = 3, espera = 0.5, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
 			{ nombre = "Anillos de Saturno", icono = "🪐", forma = "circulo", dano = 23, energia = 24, espera = 8, alcance = 0, radio = 16, pose = "Explosion", retraso = 0.25, efecto = "empujar", texto = "Anillos de colores que se abren de golpe" },
 			{ nombre = "Salto estelar", icono = "🌠", forma = "embestida", dano = 18, energia = 20, espera = 6.5, alcance = 44, radio = 6, pose = "Deslizar", texto = "Viajas como una estrella fugaz" },
-			{ nombre = "Agujero negro", icono = "🕳️", forma = "area", dano = 9, energia = 42, espera = 16, alcance = 60, radio = 17, pose = "Cargar", retraso = 0.75, golpes = 5, intervalo = 0.32, efecto = "atraer", texto = "Todo cae dentro… y luego explota en una estrella" },
+			{ nombre = "Agujero negro", icono = "🕳️", forma = "area", dano = 9, energia = 42, espera = 16, alcance = 60, radio = 17, pose = "Invocar", retraso = 0.75, golpes = 5, intervalo = 0.32, efecto = "atraer", texto = "Todo cae dentro… y luego explota en una estrella" },
 		},
 	},
 } :: { [string]: Familia }

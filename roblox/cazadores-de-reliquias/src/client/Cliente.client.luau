@@ -1,9 +1,10 @@
 --!strict
--- Arranque del cliente: controles (PC, celular y mando), apuntado y conexión con efectos y pantalla.
+-- Arranque del cliente: controles (PC, celular y mando), apuntado y conexión con efectos, escenas y pantalla.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -15,6 +16,9 @@ local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Visuales = require(script.Parent:WaitForChild("Visuales"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
+local Menu = require(script.Parent:WaitForChild("Menu"))
+local Cine = require(script.Parent:WaitForChild("Cine"))
+local Escenas = require(script.Parent:WaitForChild("Escenas"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -87,7 +91,7 @@ local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vec
 	local enemigos = workspace:FindFirstChild("Enemigos")
 	if enemigos then
 		for _, e in enemigos:GetChildren() do
-			if e:IsA("BasePart") then
+			if e:IsA("BasePart") and e:GetAttribute("Caida") == nil then
 				probar(e.Position)
 			end
 		end
@@ -132,13 +136,18 @@ local function usar(tipo: string, i: number)
 	if not familia and tipo == "poder" then
 		Interfaz.avisar("Aún no tienes poderes: abre cofres o vence jefes", "mal")
 	end
-	if not c or not r or not familia then
+	if not c or not r or not familia or yo:GetAttribute("Jalando") ~= nil or Cine.dirigiendo() then
 		return
 	end
 	local h = Habilidades.Familias[familia].habilidades[i]
 	local ahora = os.clock()
 	local rec = recargas[familia .. i]
 	if ahora < ritmo or (rec and ahora < rec.fin) then
+		return
+	end
+	local pide = Config.Reliquia.Desbloqueo[i]
+	if Interfaz.num("Rel" .. familia) < pide then
+		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {Habilidades.Familias[familia].corto} en nivel {pide}`, "mal")
 		return
 	end
 	if Interfaz.num("Energia") < h.energia then
@@ -155,14 +164,14 @@ local function usar(tipo: string, i: number)
 		mirar = hacia.Unit
 		girarHasta = ahora + 0.3
 	end
-	Animaciones.tocar(c, h.pose, i > 1 and Interfaz.rework(familia) > 0) -- la animación propia empieza ya, sin esperar al servidor
+	Animaciones.tocar(c, h.pose, Interfaz.rework(familia, i) > 0, h.retraso) -- la animación propia empieza ya, sin esperar al servidor
 	Remotos.Usar:FireServer(tipo, i, punto)
 end
 
 local function esquivar()
 	local c, r, h = miCuerpo()
 	local rec = recargas.Esquivar
-	if not c or not r or not h or h.WalkSpeed < 1 or (rec and os.clock() < rec.fin) then
+	if not c or not r or not h or h.WalkSpeed < 1 or Cine.dirigiendo() or (rec and os.clock() < rec.fin) then
 		return
 	end
 	if Interfaz.num("Energia") < Config.Esquivar.Costo then
@@ -245,7 +254,7 @@ basico.Pressed:Connect(function()
 	if mano == "objeto" then
 		return -- con un objeto en la mano, el clic lo usa (lo hace la barra de Roblox)
 	end
-	if escribiendo() or Interfaz.abierto() or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
+	if escribiendo() or Menu.abierto() or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
 		return
 	end
 	atacando = mano
@@ -256,7 +265,7 @@ basico.Released:Connect(function()
 end)
 for _, q in ataques do
 	q.a.Pressed:Connect(function()
-		if not escribiendo() and not Interfaz.abierto() then
+		if not escribiendo() and not Menu.abierto() then
 			if q.i == 1 then
 				atacando = q.tipo
 			end
@@ -271,7 +280,7 @@ for _, q in ataques do
 end
 for i, a in mando do
 	a.Pressed:Connect(function()
-		if not Interfaz.abierto() then
+		if not Menu.abierto() then
 			usar(if Interfaz.enMano() == "poder" then "poder" else "arma", i + 1)
 		end
 	end)
@@ -288,9 +297,103 @@ esquiva.Pressed:Connect(function()
 	end
 end)
 menu.Pressed:Connect(function()
-	if not escribiendo() then
+	if not escribiendo() and not Cine.dirigiendo() then
 		Efectos.sonido("boton")
-		Interfaz.alternarMenu()
+		Menu.alternar()
+	end
+end)
+
+-- ===== Sacar un arma escondida =====
+-- Mientras jalas, el clic, la barra espaciadora, el gatillo o el botón grande cuentan como jalón.
+local jalar = Instance.new("InputContext")
+jalar.Name = "Jalar"
+jalar.Priority = 2000
+jalar.Sink = true -- que esas teclas no salten ni ataquen
+jalar.Enabled = false
+local function teclaDeJalon(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton): InputAction
+	local a = accion(nombre, teclas, ui)
+	a.Parent = jalar
+	return a
+end
+local jalon = teclaDeJalon("Jalon", { K.MouseLeftButton, K.Space, K.ButtonR2, K.ButtonX }, Interfaz.jalonBoton)
+local rendirse = teclaDeJalon("Soltar", { K.Q, K.ButtonB }, Interfaz.soltarBoton)
+jalar.Parent = yo:WaitForChild("PlayerScripts")
+
+local tirando: { id: string, piedra: BasePart, agarre: Vector3, color: Color3 }? = nil
+local function terminarJalon()
+	tirando = nil
+	jalar.Enabled = false
+	Interfaz.jalando(false)
+end
+-- La barra de objetos, los botones de moverse y el resto de la pantalla estorban en las escenas.
+local function pantallaLimpia(si: boolean)
+	Interfaz.gui.Enabled = not si
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not si)
+	end)
+end
+local function empezarJalon(id: string)
+	local mapa = workspace:FindFirstChild("Mapa")
+	local c, r, h = miCuerpo()
+	local piedra: BasePart? = nil
+	for _, p in (if mapa then mapa:GetChildren() else {}) :: { Instance } do
+		if p:GetAttribute("Escondida") == id and p:IsA("BasePart") then
+			piedra = p
+		end
+	end
+	if not piedra or not c or not r or not h then
+		Remotos.Jalar:FireServer(false)
+		return
+	end
+	Menu.cerrar()
+	local agarre = Visuales.agarre(piedra)
+	-- de pie sobre la piedra, detrás del arma y mirando hacia la entrada
+	local alto = if h.RigType == Enum.HumanoidRigType.R6 then 3 else h.HipHeight + r.Size.Y / 2
+	local pies = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2, -1.65)
+	c:PivotTo(CFrame.lookAt(pies.Position + Vector3.new(0, alto + 0.1, 0), pies.Position + Vector3.new(0, alto + 0.1, 0) - piedra.CFrame.LookVector))
+	r.AssemblyLinearVelocity = Vector3.zero
+	tirando = { id = id, piedra = piedra, agarre = agarre, color = Habilidades.Familias[id].color }
+	atacando = nil
+	jalar.Enabled = true
+	Interfaz.acciones.Visible = false
+	Interfaz.jalando(true)
+	Animaciones.repetir(c, "Jalar")
+	Cine.jalar(piedra, agarre)
+	Efectos.sonido("retumbo", agarre, 1.2, 0.7)
+end
+jalon.Pressed:Connect(function()
+	local t = tirando
+	if t then
+		Remotos.Jalar:FireServer(true)
+		Interfaz.golpeJalon()
+		Escenas.toque(t.agarre, t.color, Interfaz.num("Jalon"))
+	end
+end)
+rendirse.Pressed:Connect(function()
+	if tirando then
+		Remotos.Jalar:FireServer(false)
+	end
+end)
+yo:GetAttributeChangedSignal("Jalon"):Connect(function()
+	local t = tirando
+	if t then
+		Visuales.jalarPiedra(t.id, Interfaz.num("Jalon"))
+	end
+end)
+Remotos.Escondida.OnClientEvent:Connect(function(que: string, id: any)
+	if que == "faltan" then
+		Interfaz.requisitos(id)
+	elseif que == "inicio" then
+		empezarJalon(id)
+	elseif que == "soltar" then
+		local t = tirando
+		terminarJalon()
+		Cine.soltar()
+		Interfaz.acciones.Visible = true
+		if t then
+			Visuales.quitarPiedra(t.id) -- vuelve a su lugar en la siguiente revisión
+			Efectos.sonido("choque", t.agarre, 0.6)
+		end
 	end
 end)
 
@@ -299,14 +402,16 @@ local function personajeDe(id: unknown): Model?
 	local j = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
 	return if j then j.Character else nil
 end
+local vencidoPor: string? = nil -- quién me venció (llega justo después de caer)
 
 local RECIBIR: { [string]: (any) -> () } = {
 	habilidad = function(d)
 		local quien = personajeDe(d.quien)
+		local h = Habilidades.Familias[d.familia].habilidades[d.indice]
 		if quien and quien ~= yo.Character then
-			Animaciones.tocar(quien, Habilidades.Familias[d.familia].habilidades[d.indice].pose, d.indice > 1 and d.rework > 0)
+			Animaciones.tocar(quien, h.pose, d.rework > 0, h.retraso)
 		end
-		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework)
+		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId)
 	end,
 	proyectil = function(d)
 		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0)
@@ -371,8 +476,58 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Efectos.sonido("rugido", (d.raiz and d.raiz.Position) or nil, 0.9)
 		end
 	end,
-	muerte = function(d)
-		Efectos.muerte(d.pos, d.tipo)
+	reliquia = function(d)
+		Efectos.reliquia(d.familia, d.pos, d.nuevo)
+	end,
+	vincular = function(d)
+		Escenas.vincular(personajeDe(d.quien), d.familia, d.rareza, d.pos, d.quien == yo.UserId)
+	end,
+	sacar = function(d)
+		local propio = d.quien == yo.UserId
+		if propio then
+			terminarJalon()
+			Visuales.quitarPiedra(d.familia)
+			pantallaLimpia(true)
+			Cine.fogonazo(Color3.new(1, 1, 1), 0.55)
+			if d.piedra then
+				Cine.sacar(d.piedra, function()
+					pantallaLimpia(false)
+					Interfaz.acciones.Visible = true
+				end)
+			else
+				Cine.soltar()
+				pantallaLimpia(false)
+				Interfaz.acciones.Visible = true
+			end
+		end
+		if d.piedra then
+			Escenas.sacar(personajeDe(d.quien), d.familia, d.rareza, d.piedra, propio)
+		end
+	end,
+	caida = function(d)
+		local quien = personajeDe(d.quien)
+		if d.quien == yo.UserId then
+			vencidoPor = nil
+			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
+				Cine.derrota(vencidoPor)
+			end)
+		end
+		if quien then
+			Escenas.caida(quien, d.familia, d.pos)
+		end
+	end,
+	victoria = function(d)
+		local icono, meme = Escenas.meme(d.meme)
+		if d.victima == yo.UserId then
+			local j = Players:GetPlayerByUserId(d.quien)
+			vencidoPor = if j then j.DisplayName else nil
+		end
+		Efectos.meme(d.meme, d.pos)
+		Escenas.victoria(d.pos, icono)
+		if d.quien == yo.UserId then
+			local familia = Interfaz.equipada(if Interfaz.enMano() == "poder" then "poder" else "arma")
+			Cine.victoria(d.nombre, meme, if familia then Habilidades.Familias[familia].color else Color3.fromRGB(255, 205, 80))
+		end
 	end,
 	nivel = function(d)
 		Efectos.nivel(d.pos)
@@ -388,7 +543,10 @@ Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
 	end
 end)
 Remotos.Aviso.OnClientEvent:Connect(Interfaz.avisar)
-Remotos.Inventario.OnClientEvent:Connect(Interfaz.inventario)
+Remotos.Inventario.OnClientEvent:Connect(function(reliquias: { [string]: number }, piezas: { string })
+	Menu.inventario(reliquias, piezas)
+	Visuales.inventario(reliquias)
+end)
 Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
 Remotos.Impulso.OnClientEvent:Connect(impulso)
 
@@ -401,6 +559,10 @@ local function alAparecer(c: Model)
 	h.HealthChanged:Connect(vida)
 	h:GetPropertyChangedSignal("MaxHealth"):Connect(vida)
 	vida()
+	terminarJalon()
+	Cine.revivir()
+	pantallaLimpia(false)
+	Interfaz.acciones.Visible = not Menu.abierto()
 end
 yo.CharacterAdded:Connect(alAparecer)
 if yo.Character then
@@ -412,7 +574,7 @@ Animaciones.iniciar()
 Visuales.iniciar()
 
 RunService.PreRender:Connect(function()
-	if atacando and not Interfaz.abierto() then
+	if atacando and not Menu.abierto() then
 		usar(atacando, 1)
 	end
 	Interfaz.refrescarRanuras(recargas)
@@ -456,14 +618,29 @@ local function cofres()
 	end
 end
 
--- La forja del refugio abre el menú de mejoras.
-task.spawn(function()
-	local forja = workspace:WaitForChild("Mapa"):WaitForChild("Forja")
-	local p = forja:WaitForChild("Forjar")
-	if p:IsA("ProximityPrompt") then
-		p.Triggered:Connect(Interfaz.abrirMejoras)
-	end
-end)
+-- La forja y el altar del refugio abren su parte del menú.
+for lugar, q in { Forja = { "Forjar", "Mejoras" }, AltarPoderes = { "Vincular", "Poderes" } } :: { [string]: { string } } do
+	task.spawn(function()
+		local mapa = workspace:WaitForChild("Mapa")
+		local p: Instance? = nil
+		while not p do -- hay varias piezas con el mismo nombre: sólo una tiene el letrero
+			for _, x in mapa:GetChildren() do
+				if x.Name == lugar then
+					p = p or x:FindFirstChild(q[1])
+				end
+			end
+			if not p then
+				task.wait(0.5)
+			end
+		end
+		if p and p:IsA("ProximityPrompt") then
+			p.Triggered:Connect(function()
+				Efectos.sonido("boton")
+				Menu.abrir(q[2])
+			end)
+		end
+	end)
+end
 
 local zonaActual = ""
 while true do

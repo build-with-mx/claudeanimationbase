@@ -1,0 +1,637 @@
+--!strict
+-- Modelos hechos con piezas: armas y reliquias en la mano, objetos de la barra y el equipo que sueltan los jefes.
+-- Todo va pegado (Weld) a una parte del cuerpo. Las armas se arman con la hoja hacia -Z.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+
+local Modelos = {}
+local NEON, PIEDRA, METAL, OXIDO = Enum.Material.Neon, Enum.Material.Slate, Enum.Material.Metal, Enum.Material.CorrodedMetal
+local TELA, PASTO, CUERO, LISO = Enum.Material.Fabric, Enum.Material.Grass, Enum.Material.Leather, Enum.Material.SmoothPlastic
+local MADERA, VIDRIO, CAMPO = Enum.Material.Wood, Enum.Material.Glass, Enum.Material.ForceField
+local BLOQUE, BOLA, CIL, CUNA = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
+local NEGRO, BLANCO = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+local LLAMA = Dibujo.LLAMA
+
+local function V(x: number, y: number, z: number): Vector3
+	return Vector3.new(x, y, z)
+end
+local function P(x: number, y: number, z: number): CFrame
+	return CFrame.new(x, y, z)
+end
+local function gira(x: number, y: number?, z: number?): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
+end
+local rgb = Color3.fromRGB
+local ROMBO, FILO = gira(0, 0, 45), gira(45) -- cuadrado de punta visto de frente / de lado
+local DE_PIE = gira(0, 0, 90) -- cilindro vertical
+local AL_FRENTE = gira(0, 90) -- cilindro que mira a -Z
+
+type Pon = (tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, forma: Enum.PartType?) -> (Part, Weld)
+export type Satelite = { w: Weld, radio: number, fase: number, centro: CFrame }
+
+-- Mesa de trabajo: devuelve el modelo y la función que le pega piezas. `k` agranda todo.
+local function taller(base: BasePart, nombre: string, origen: CFrame, k: number): (Model, Pon)
+	local m = Instance.new("Model")
+	m.Name = nombre
+	return m, function(tam, cf, color, material, forma)
+		local p = Instance.new("Part")
+		p.Shape = forma or BLOQUE
+		p.Size = tam * k
+		p.Color = color
+		p.Material = material or NEON
+		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		p.CastShadow = false
+		p.Massless = true
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1 = base, p
+		w.C0 = origen * CFrame.new(cf.Position * k) * cf.Rotation
+		p.CFrame = base.CFrame * w.C0
+		w.Parent = p
+		p.Parent = m
+		return p, w
+	end
+end
+
+local function chispas(p: Instance, color: Color3, color2: Color3, tam: number, cuanto: number, textura: string?)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = textura or Dibujo.CHISPA
+	e.Color = ColorSequence.new(color2, color)
+	e.LightEmission = 0.9
+	e.Size = NumberSequence.new(tam, 0)
+	e.Lifetime = NumberRange.new(0.4, 0.9)
+	e.Speed = NumberRange.new(0.5, 3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Rate = cuanto
+	e.Parent = p
+end
+local function luz(p: Instance, color: Color3, rango: number, brillo: number)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = rango
+	l.Brightness = brillo
+	l.Parent = p
+end
+-- Aro de luz que se queda pegado a una pieza (los anillos del Cosmos, la corona del Eclipse).
+local function aroFijo(p: BasePart, giro: CFrame, radio: number, ancho: number, color: Color3)
+	local anclas = {}
+	for i = 0, 3 do
+		anclas[i + 1] = Dibujo.ancla(giro * CFrame.Angles(0, i * math.pi / 2, 0) * P(0, 0, -radio) * CFrame.Angles(0, math.pi, 0), p)
+	end
+	for i = 1, 4 do
+		Dibujo.viga(anclas[i], anclas[i % 4 + 1], radio * 0.5523, radio * 0.5523, ancho, ancho, color, color)
+	end
+end
+
+-- ===== Armas ===== (color, color2, brillo de la rareza, qué tan despierta está). Devuelven la pieza que suelta chispas.
+local acero, oro, cuero = rgb(74, 70, 78), rgb(206, 156, 70), rgb(70, 46, 34)
+local ARMAS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
+	Espada = function(pon, c1, _, brillo, despierta)
+		pon(V(0.3, 0.3, 1.3), P(0, 0, 0), cuero, CUERO)
+		pon(V(0.34, 0.42, 0.42), P(0, 0, 0.75) * FILO, oro, METAL)
+		for _, x in { -45, 45, 0 } do -- guarda en forma de sol
+			pon(V(0.24, if x == 0 then 1.9 else 1.15, 0.24), P(0, 0, -0.8) * gira(x), oro, METAL)
+		end
+		pon(V(0.42, 0.5, 0.5), P(0, 0, -0.8) * FILO, brillo)
+		pon(V(0.16, 0.78, 4.2), P(0, 0, -3.1), acero, METAL)
+		pon(V(0.2, 0.18, 4), P(0, 0, -3.1), brillo)
+		pon(V(0.1, 0.94, 3.6), P(0, 0, -3.2), c1)
+		if despierta >= 1 then -- púas y filo más largo
+			for _, y in { -0.5, 0.5 } do
+				pon(V(0.18, 0.5, 0.5), P(0, y, -1.7) * FILO, oro, METAL)
+			end
+			pon(V(0.12, 0.5, 1.2), P(0, 0, -5.7), brillo)
+		end
+		return (pon(V(0.14, 0.55, 0.55), P(0, 0, -5.25) * FILO, c1))
+	end,
+	Lanza = function(pon, c1, _, brillo, despierta)
+		pon(V(0.28, 0.28, 8), P(0, 0, -0.8), cuero, MADERA)
+		for _, z in { 2.4, -1.4, -4.2 } do
+			pon(V(0.4, 0.4, 0.3), P(0, 0, z), oro, METAL)
+		end
+		pon(V(0.34, 0.6, 0.6), P(0, 0, -4.8) * FILO, brillo)
+		for _, y in { -1, 1 } do -- alas de la punta
+			pon(V(0.18, 0.3, 1.5), P(0, y * 0.5, -5) * gira(y * 32), oro, METAL)
+			if despierta >= 1 then
+				pon(V(0.18, 0.26, 1.3), P(0, y * 0.62, -4.3) * gira(y * 42), brillo)
+			end
+		end
+		pon(V(0.2, 0.7, 1.9), P(0, 0, -5.9), oro, METAL)
+		pon(V(0.24, 0.2, 2), P(0, 0, -5.9), c1)
+		return (pon(V(0.18, 0.5, 0.5), P(0, 0, -6.9) * FILO, c1))
+	end,
+	Martillo = function(pon, c1, c2, brillo, despierta)
+		pon(V(0.4, 0.4, 5), P(0, 0, -1.6), cuero, MADERA)
+		pon(V(0.5, 0.5, 0.4), P(0, 0, 0.9), oro, METAL)
+		for _, y in { -1, 1 } do
+			pon(V(2.1, 0.34, 2.2), P(0, y * 1.55, -4.4), oro, METAL)
+			pon(V(2.02, 0.16, 2.12), P(0, y * 1.1, -4.4), brillo)
+			if despierta >= 1 then
+				pon(V(0.7, 0.9, 0.7), P(0, y * 2.1, -4.4) * gira(0, 45), brillo)
+			end
+		end
+		for _, x in { -1, 1 } do -- sol grabado a cada lado
+			pon(V(0.16, 1, 1), P(x * 0.98, 0, -4.4), c1)
+			pon(V(0.18, 1, 1), P(x * 0.98, 0, -4.4) * FILO, c2)
+		end
+		return (pon(V(1.9, 3.4, 2), P(0, 0, -4.4), rgb(72, 70, 76), PIEDRA))
+	end,
+	-- Espada larga blanca: la guarda es un sol que amanece.
+	Alba = function(pon, c1, c2, brillo, despierta)
+		local dorado = rgb(236, 184, 82)
+		pon(V(0.3, 0.34, 1.5), P(0, 0, 0.05), rgb(238, 230, 214), CUERO)
+		for i = 0, 2 do
+			pon(V(0.34, 0.38, 0.1), P(0, 0, -0.42 + i * 0.45), dorado, METAL)
+		end
+		pon(V(0.24, 0.66, 0.66), P(0, 0, 1), dorado, METAL, CIL)
+		pon(V(0.28, 0.34, 0.34), P(0, 0, 1), brillo, NEON, CIL)
+		pon(V(0.3, 1.2, 1.2), P(0, 0, -0.95), dorado, METAL, CIL)
+		pon(V(0.34, 0.8, 0.8), P(0, 0, -0.95), c2, NEON, CIL)
+		for i = -3, 3 do -- rayos
+			if i ~= 0 then
+				local largo = if i % 2 == 0 then 1.3 else 0.9
+				pon(V(0.18, 0.2, largo), P(0, 0, -0.95) * gira(i * 28) * P(0, 0, -0.5 - largo / 2), dorado, METAL)
+			end
+		end
+		if despierta >= 1 then -- alas de luz
+			for _, y in { -1, 1 } do
+				for k = 0, 2 do
+					pon(V(0.12, 0.26, 1.7 - k * 0.35), P(0, y * (1.5 + k * 0.12), -0.9 + k * 0.42) * gira(y * (62 + k * 16)), if k == 0 then brillo else c1)
+				end
+			end
+		end
+		pon(V(0.16, 0.74, 5), P(0, 0, -3.95), rgb(248, 244, 234), METAL)
+		pon(V(0.2, 0.17, 4.9), P(0, 0, -3.9), c2)
+		pon(V(0.1, 0.9, 4.5), P(0, 0, -3.95), c1)
+		return (pon(V(0.14, 0.54, 0.54), P(0, 0, -6.45) * FILO, c1))
+	end,
+	-- Arco: los brazos van hacia ±Z y la cuerda queda hacia +Y (hacia quien dispara).
+	Arco = function(pon, c1, c2, brillo, despierta)
+		local azul, dorado = rgb(30, 58, 104), rgb(232, 176, 62)
+		pon(V(0.34, 0.42, 1.2), P(0, 0, 0), azul, CUERO)
+		for _, lado in { -1, 1 } do
+			local y, z = 0, 0.55
+			for k, ang in { 10, 22, 36, 50, 30, -24 } do
+				local a = math.rad(ang)
+				local cf = P(0, y + math.sin(a) * 0.26, lado * (z + math.cos(a) * 0.26)) * gira(-lado * ang)
+				pon(V(0.32 - k * 0.025, 0.5 - k * 0.05, 0.6), cf, if k % 2 == 0 then azul else dorado, METAL)
+				if k == 2 or k == 4 then
+					pon(V(0.34 - k * 0.025, 0.14, 0.4), cf, c2)
+				end
+				y += math.sin(a) * 0.52
+				z += math.cos(a) * 0.52
+			end
+			pon(V(0.2, 0.3, 0.3), P(0, y, lado * z) * FILO, brillo)
+			for k = 0, if despierta >= 1 then 2 else 1 do -- plumas de halcón
+				pon(V(0.12, 0.26, 1.15 - k * 0.2), P(0, -0.38 - k * 0.1, lado * (0.95 + k * 0.34)) * gira(lado * (16 + k * 15)), if k == 2 then c1 else dorado, if k == 2 then NEON else METAL)
+			end
+			pon(V(0.05, 0.05, z + 0.05), P(0, 1.03, lado * z / 2), c2)
+		end
+		pon(V(0.24, 0.95, 0.95), P(0, -0.3, 0), dorado, METAL, CIL)
+		return (pon(V(0.3, 0.44, 0.44), P(0, -0.32, 0) * FILO, c1))
+	end,
+	-- Guadaña: la hoja sale hacia -Y al final del asta y su punta regresa hacia la mano.
+	Guadana = function(pon, c1, c2, brillo, despierta)
+		local negro, hierro, hueso = rgb(30, 25, 38), rgb(52, 46, 62), rgb(208, 198, 182)
+		pon(V(0.28, 0.28, 4.3), P(0, 0, 1.2), negro, MADERA)
+		pon(V(0.26, 0.26, 3.7), P(0, 0.03, -2.6), negro, MADERA)
+		for i, z in { 3.35, 0.95, -0.95, -3.3 } do
+			pon(V(0.4, 0.4, 0.22), P(0, 0, z), if i % 2 == 0 then brillo else hueso, if i % 2 == 0 then NEON else METAL)
+		end
+		pon(V(0.24, 0.36, 0.36), P(0, 0, 3.55) * FILO, hueso, METAL)
+		-- calavera donde nace la hoja
+		local craneo = pon(V(0.86, 0.86, 0.86), P(0, 0.08, -4.35), hueso, LISO, BOLA)
+		pon(V(0.46, 0.34, 0.5), P(0, -0.1, -4.75), hueso, LISO)
+		for _, x in { -1, 1 } do
+			pon(V(0.2, 0.2, 0.2), P(x * 0.32, 0.12, -4.62), c2, NEON, BOLA)
+			pon(V(0.12, 0.12, 0.8), P(x * 0.34, 0.5, -4.2) * gira(40, x * 20), hierro, METAL)
+		end
+		local y, z, ang = -0.2, -4.35, -6
+		for k = 0, 7 do
+			local a = math.rad(ang)
+			local ancho = 1 - k * 0.11
+			local cf = P(0, y - math.cos(a) * 0.31, z + math.sin(a) * 0.31) * gira(-ang)
+			pon(V(0.14, 0.74, ancho), cf, hierro, METAL)
+			pon(V(0.08, 0.74, 0.16), cf * P(0, 0, ancho / 2), c1)
+			if despierta >= 1 and k % 2 == 1 and k < 7 then -- dientes en el lomo
+				pon(V(0.12, 0.34, 0.34), cf * P(0, 0, -ancho / 2) * FILO, brillo)
+			end
+			y -= math.cos(a) * 0.62
+			z += math.sin(a) * 0.62
+			ang += 11
+		end
+		pon(V(0.1, 0.3, 0.3), P(0, y, z) * FILO, c1)
+		return craneo
+	end,
+	-- Katana con una cabeza de dragón que escupe la hoja.
+	Dragon = function(pon, c1, c2, brillo, despierta)
+		local noche, dorado, jade = rgb(18, 42, 52), rgb(224, 180, 86), rgb(30, 118, 112)
+		pon(V(0.28, 0.36, 1.7), P(0, 0, 0.1), noche, CUERO)
+		for i = 0, 3 do
+			pon(V(0.31, 0.2, 0.2), P(0, 0, -0.5 + i * 0.4) * FILO, dorado, METAL)
+		end
+		pon(V(0.34, 0.42, 0.24), P(0, 0, 1.02), dorado, METAL)
+		pon(V(0.07, 0.9, 0.07), P(0, -0.45, 1.2) * gira(-20), c1) -- borla
+		pon(V(0.2, 0.3, 0.2), P(0, -0.95, 1.36) * gira(-20), brillo)
+		pon(V(0.16, 1.05, 1.05), P(0, 0, -0.8) * AL_FRENTE, dorado, METAL, CIL)
+		pon(V(0.18, 0.7, 0.7), P(0, 0, -0.82) * AL_FRENTE, jade, METAL, CIL)
+		-- cabeza: mandíbulas abiertas, ojos, cuernos y bigotes
+		pon(V(0.46, 0.34, 0.8), P(0, 0.32, -1.25) * gira(8), jade, METAL)
+		pon(V(0.4, 0.2, 0.66), P(0, -0.34, -1.2) * gira(-10), jade, METAL)
+		for _, x in { -1, 1 } do
+			pon(V(0.12, 0.14, 0.18), P(x * 0.22, 0.42, -1.36), brillo)
+			pon(V(0.1, 0.1, 0.75), P(x * 0.2, 0.62, -0.75) * gira(24, x * 12), dorado, METAL)
+			pon(V(0.05, 0.05, 0.8), P(x * 0.34, 0.1, -1.4) * gira(-14, x * -34), c1)
+		end
+		local y, z, ang = 0, -1.35, 0
+		local punta: Part? = nil
+		for k = 0, 6 do
+			local a = math.rad(ang)
+			local cf = P(0, y + math.sin(a) * 0.42, z - math.cos(a) * 0.42) * gira(ang)
+			pon(V(0.13, 0.46 - k * 0.022, 0.92), cf, rgb(208, 230, 232), METAL)
+			punta = pon(V(0.09, 0.15, 0.94), cf * P(0, -0.27, 0), c1)
+			if despierta >= 1 and k > 0 and k < 6 then -- escamas en el lomo
+				pon(V(0.1, 0.26, 0.26), cf * P(0, 0.27, 0) * FILO, if k % 2 == 0 then brillo else c2)
+			end
+			y += math.sin(a) * 0.84
+			z -= math.cos(a) * 0.84
+			ang += 3.4
+		end
+		pon(V(0.11, 0.3, 0.3), P(0, y, z) * gira(ang + 45), c1)
+		return punta :: Part
+	end,
+}
+
+-- ===== Poderes ===== : su reliquia flota sobre la mano. `t` = tamaño.
+local PODERES: { [string]: (Pon, Color3, Color3, number) -> Part } = {
+	Hielo = function(pon, c1, c2, t)
+		for i = 0, 5 do -- racimo de cristales
+			local cf = gira(i * 57, i * 83, i * 31)
+			pon(V(0.34, 1.5 - (i % 3) * 0.3, 0.34) * t, cf, if i % 2 == 0 then c1 else c2, if i % 2 == 0 then NEON else VIDRIO)
+		end
+		return (pon(V(0.7, 0.7, 0.7) * t, gira(45, 0, 35), c2, VIDRIO))
+	end,
+	Rayo = function(pon, c1, c2, t)
+		local p = pon(V(0.8, 0.8, 0.8) * t, P(0, 0, 0), BLANCO, NEON, BOLA)
+		pon(V(1.2, 1.2, 1.2) * t, P(0, 0, 0), c1, CAMPO, BOLA)
+		aroFijo(p, gira(18, 0, 24), 0.95 * t, 0.16, c1)
+		aroFijo(p, gira(-60, 0, 40), 1.1 * t, 0.12, c2)
+		return p
+	end,
+	Runas = function(pon, c1, _, t)
+		local cf = gira(35, 45)
+		pon(V(1.08, 0.3, 1.08) * t, cf, c1)
+		pon(V(0.3, 1.08, 1.08) * t, cf, c1)
+		return (pon(V(1, 1, 1) * t, cf, rgb(70, 72, 84), PIEDRA))
+	end,
+	Maldicion = function(pon, c1, _, t)
+		pon(V(0.62, 0.34, 0.5) * t, P(0, 0.52 * t, -0.2), rgb(200, 190, 150), LISO)
+		for _, x in { -0.24, 0.24 } do
+			pon(V(0.36, 0.36, 0.36) * t, P(x * t, -0.02, -0.4 * t), rgb(20, 30, 16), LISO, BOLA)
+			pon(V(0.18, 0.18, 0.18) * t, P(x * t, -0.02, -0.52 * t), c1, NEON, BOLA)
+		end
+		return (pon(V(1.1, 1.1, 1.1) * t, P(0, 0, 0), rgb(214, 206, 170), LISO, BOLA))
+	end,
+	Sombra = function(pon, c1, _, t) -- un eclipse: disco negro con corona
+		local p = pon(V(1, 1, 1) * t, P(0, 0, 0), rgb(10, 6, 16), LISO, BOLA)
+		pon(V(1.3, 1.3, 1.3) * t, P(0, 0, 0), c1, CAMPO, BOLA)
+		aroFijo(p, gira(80, 0, 10), 0.72 * t, 0.26, c1)
+		aroFijo(p, gira(80, 0, 10), 0.62 * t, 0.1, BLANCO)
+		return p
+	end,
+	Cosmos = function(pon, c1, c2, t) -- agujero negro con anillos de colores
+		local p = pon(V(0.95, 0.95, 0.95) * t, P(0, 0, 0), NEGRO, LISO, BOLA)
+		for i, color in { c1, c2, rgb(255, 230, 90) } do
+			aroFijo(p, gira(20 + i * 6, 0, 18 - i * 5), (0.72 + i * 0.2) * t, 0.2, color)
+		end
+		return p
+	end,
+}
+local function poderNormal(pon: Pon, c1: Color3, c2: Color3, t: number): Part
+	pon(Vector3.one * 1.6 * t, P(0, 0, 0), c2, CAMPO, BOLA)
+	return (pon(Vector3.one * 1.1 * t, P(0, 0, 0), c1, NEON, BOLA))
+end
+
+-- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada).
+function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number): (Model, { Satelite })
+	local f = Habilidades.Familias[familia]
+	local r = Botin.Rarezas[rareza]
+	local brillo = if rareza >= 2 then r.color else f.color2
+	local satelites: { Satelite } = {}
+	local punta: Part
+	local m: Model, pon: Pon
+	if f.tipo == "arma" then
+		m, pon = taller(base, "EnMano", origen, 1)
+		punta = ARMAS[familia](pon, f.color, f.color2, brillo, despierta)
+	else
+		local centro = origen * P(0, -1.25, 0)
+		m, pon = taller(base, "EnMano", centro, 1)
+		punta = (PODERES[familia] or poderNormal)(pon, f.color, f.color2, 1 + despierta * 0.22)
+		local llama = familia == "Fuego" or familia == "Maldicion"
+		chispas(punta, f.color, f.color2, if llama then 1.1 else 0.7, 16 + despierta * 8, if llama then LLAMA else nil)
+		for i = 1, despierta * 3 do -- cristales que giran alrededor
+			local _, w = pon(V(0.24, 0.24, 0.24) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then f.color else brillo)
+			table.insert(satelites, { w = w, radio = 1.25 + despierta * 0.25, fase = i / (despierta * 3) * math.pi * 2, centro = centro })
+		end
+	end
+	if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
+		chispas(punta, f.color, brillo, 1.5, 26, LLAMA)
+	end
+	if rareza >= 4 then -- de legendario para arriba, aura del color de la rareza
+		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if rareza == 8 then LLAMA else nil)
+	end
+	if rareza >= 4 or despierta >= 1 then
+		luz(punta, if despierta >= 1 then f.color else r.color, 7 + rareza + despierta * 4, 1.5 + despierta * 0.5)
+	end
+	return m, satelites
+end
+
+local AGARRE = P(0, -0.15, 0)
+-- Lo que se lleva en la mano: "Espada|3" (reliquia) o "PocionVida" (objeto).
+function Modelos.enMano(mano: BasePart, clave: string, despierta: number): (Model?, { Satelite })
+	local objeto = Config.Objetos[clave]
+	if objeto then
+		local m, pon = taller(mano, "EnMano", AGARRE, 1)
+		if string.sub(clave, 1, 6) == "Pocion" then
+			pon(V(1.1, 1.1, 1.1), P(0, 0, -0.7), objeto.color, VIDRIO, BOLA)
+			pon(V(0.42, 0.42, 0.6), P(0, 0, -1.4), rgb(210, 230, 235), VIDRIO)
+			pon(V(0.34, 0.34, 0.3), P(0, 0, -1.8), rgb(120, 82, 50), MADERA)
+		else
+			pon(V(1.1, 1.1, 0.3), P(0, 0, -0.8) * ROMBO, rgb(90, 86, 84), PIEDRA)
+			pon(V(0.6, 0.6, 0.42), P(0, 0, -0.8) * ROMBO, objeto.color)
+		end
+		return m, {}
+	end
+	local familia, rareza = Botin.leer(clave)
+	if familia and Habilidades.Familias[familia] then
+		return Modelos.reliquia(mano, AGARRE, familia, rareza, despierta)
+	end
+	return nil, {}
+end
+
+-- ===== Equipo de jefes =====
+-- Las capas son tiras de tela en cadena: cada fila gira un poco respecto a la de arriba.
+export type Capa = { base: CFrame, alto: number, filas: { { { w: Weld, cf: CFrame } } } }
+export type Puesto = { modelos: { Model }, capa: Capa? }
+
+local roca, clara, negra, brasaOro, musgo = rgb(66, 70, 82), rgb(92, 96, 108), rgb(38, 40, 50), rgb(255, 180, 64), rgb(78, 106, 46)
+local azul, dorado, verde, venda = rgb(36, 46, 104), rgb(228, 176, 66), rgb(150, 255, 100), rgb(200, 182, 146)
+local bronce, filo, brasa, morado = rgb(104, 80, 54), rgb(166, 124, 68), rgb(255, 118, 36), rgb(48, 30, 92)
+
+-- Frente = -Z. Medidas para una cabeza de 1.2 de alto.
+local CASCOS: { [string]: (Pon) -> () } = {
+	JefePiedra = function(pon)
+		pon(V(1.5, 0.5, 1.5), P(0, 0.48, 0), roca, PIEDRA)
+		pon(V(1.28, 0.36, 1.28), P(0, 0.86, 0.02), clara, PIEDRA)
+		pon(V(1.58, 0.2, 1.58), P(0, 0.28, 0), negra, PIEDRA)
+		pon(V(0.34, 1.15, 0.3), P(0, 0.92, -0.68) * gira(-6), clara, PIEDRA)
+		pon(V(0.1, 0.9, 0.08), P(0, 0.92, -0.86) * gira(-6), brasaOro)
+		pon(V(0.24, 0.24, 0.1), P(0, 1.2, -0.9) * ROMBO, brasaOro)
+		pon(V(1.3, 0.95, 0.28), P(0, -0.08, 0.68), roca, PIEDRA)
+		for _, x in { -1, 1 } do
+			pon(V(0.26, 0.95, 0.85), P(x * 0.72, -0.08, 0.14), roca, PIEDRA)
+			pon(V(0.07, 0.5, 0.08), P(x * 0.87, -0.02, 0.05), brasaOro)
+			pon(V(0.22, 0.22, 0.08), P(x * 0.87, 0.3, 0.05) * gira(0, 90) * ROMBO, brasaOro)
+			pon(V(0.3, 0.75, 0.42), P(x * 0.54, 1, -0.2) * gira(0, 0, -x * 14), roca, PIEDRA)
+			pon(V(0.3, 0.55, 0.4), P(x * 0.56, 0.95, 0.4) * gira(0, 0, -x * 14), clara, PIEDRA)
+			pon(V(0.5, 0.14, 0.8), P(x * 0.36, 1.08, 0.24) * gira(0, x * 12, x * 5), musgo, PASTO)
+		end
+	end,
+	JefeFaraon = function(pon)
+		pon(V(0.3, 1.46, 1.46), P(0, 0.42, 0) * DE_PIE, dorado, METAL, CIL)
+		pon(V(0.34, 1.3, 1.3), P(0, 0.46, 0) * DE_PIE, azul, TELA, CIL)
+		for i = -2, 2 do
+			local alto = 1.2 - math.abs(i) * 0.22
+			pon(V(0.2, alto, 0.12), P(i * 0.28, 0.5 + alto / 2, -0.62 + math.abs(i) * 0.1) * gira(0, 0, -i * 9), dorado, METAL)
+			if i ~= 0 then
+				pon(V(0.18, 0.55, 0.12), P(i * 0.28, 0.76, 0.62 - math.abs(i) * 0.1) * gira(0, 0, -i * 9), dorado, METAL)
+			end
+		end
+		pon(V(0.34, 0.34, 0.14), P(0, 0.46, -0.76) * ROMBO, dorado, METAL)
+		local gema = pon(V(0.22, 0.22, 0.16), P(0, 0.46, -0.8) * ROMBO, verde)
+		chispas(gema, verde, dorado, 0.4, 5, LLAMA)
+		pon(V(1.24, 1.1, 0.18), P(0, -0.2, 0.7), azul, TELA)
+		for _, x in { -1, 1 } do -- nemes: tela azul con franjas doradas
+			pon(V(0.24, 1.25, 0.66), P(x * 0.76, -0.36, 0.14) * gira(0, 0, x * 9), azul, TELA)
+			for k = 0, 3 do
+				pon(V(0.27, 0.09, 0.69), P(x * (0.71 + k * 0.05), 0.05 - k * 0.3, 0.14) * gira(0, 0, x * 9), dorado, METAL)
+			end
+		end
+	end,
+	JefeGuerra = function(pon)
+		pon(V(1.44, 0.66, 1.48), P(0, 0.42, 0), bronce, OXIDO)
+		pon(V(1.2, 0.34, 1.26), P(0, 0.84, 0), bronce, OXIDO)
+		pon(V(1.52, 0.14, 1.56), P(0, 0.14, 0), filo, METAL)
+		pon(V(0.16, 0.7, 0.12), P(0, -0.1, -0.76), filo, METAL)
+		pon(V(0.2, 0.95, 0.3), P(0, 0.95, -0.6) * gira(-10), filo, METAL)
+		pon(V(0.16, 0.5, 1.2), P(0, 1.12, 0.1), filo, METAL)
+		pon(V(1.3, 0.85, 0.24), P(0, -0.12, 0.68), bronce, OXIDO)
+		local gema = pon(V(0.3, 0.3, 0.12), P(0, 0.52, -0.8) * ROMBO, brasa)
+		chispas(gema, brasa, dorado, 0.35, 5, LLAMA)
+		for _, x in { -1, 1 } do
+			pon(V(0.2, 0.95, 0.8), P(x * 0.7, -0.22, -0.26), bronce, OXIDO)
+			pon(V(0.24, 0.12, 0.84), P(x * 0.7, -0.66, -0.26), filo, METAL)
+			local px, py, ang = 0.68, 0.5, 80 -- cuerno: sale hacia afuera y se curva hacia arriba
+			for k = 0, 6 do
+				local dx, dy = math.sin(math.rad(ang)), math.cos(math.rad(ang))
+				local grosor = 0.44 - k * 0.052
+				pon(V(grosor, 0.5, grosor), P(x * (px + dx * 0.2), py + dy * 0.2, 0) * gira(0, 0, -x * ang), rgb(86 - k * 5, 70 - k * 4, 56 - k * 3), PIEDRA)
+				px += dx * 0.4
+				py += dy * 0.4
+				ang -= 17
+			end
+			pon(V(0.14, 0.3, 0.14), P(x * px, py, 0) * gira(0, 0, -x * ang), brasa)
+		end
+	end,
+}
+-- Hombreras: una por brazo (x = lado). El origen es el centro del brazo, que mide 1.17 de alto.
+local HOMBRERAS: { [string]: (Pon, number) -> () } = {
+	JefePiedra = function(pon, x)
+		pon(V(1.5, 0.9, 1.5), P(x * 0.2, 0.45, 0) * gira(0, 0, -x * 10), roca, PIEDRA)
+		pon(V(1.2, 0.7, 1.32), P(x * 0.46, 0.05, 0) * gira(0, 0, -x * 22), clara, PIEDRA)
+		pon(V(1.5, 0.18, 1.5), P(x * 0.12, 0.94, 0) * gira(0, 0, -x * 10), musgo, PASTO)
+		pon(V(0.2, 0.55, 1.1), P(x * 0.98, 0.36, 0.1) * gira(0, 0, -x * 16), musgo, PASTO)
+		for _, z in { -1, 1 } do
+			pon(V(0.6, 0.6, 0.1), P(x * 0.26, 0.42, z * 0.76) * ROMBO, brasaOro)
+			pon(V(0.44, 0.44, 0.1), P(x * 0.26, 0.42, z * 0.79) * ROMBO, negra, PIEDRA)
+			pon(V(0.2, 0.2, 0.1), P(x * 0.26, 0.42, z * 0.82) * ROMBO, brasaOro)
+		end
+	end,
+	JefeGuerra = function(pon, x)
+		for k = 0, 2 do
+			local cf = P(x * (0.1 + k * 0.2), 0.62 - k * 0.32, 0) * gira(0, 0, -x * (12 + k * 11))
+			pon(V(1.25, 0.28, 1.5 - k * 0.1), cf, bronce, OXIDO)
+			pon(V(0.12, 0.36, 1.54 - k * 0.1), cf * P(x * 0.6, -0.06, 0), filo, METAL)
+			pon(V(0.2, 0.62 - k * 0.08, 0.2), cf * P(x * 0.24, 0.36, 0) * gira(0, 0, -x * 14), filo, METAL)
+		end
+		pon(V(0.14, 0.62, 0.62), P(x * 0.1, 0.5, -0.78) * AL_FRENTE, filo, METAL, CIL)
+		pon(V(0.18, 0.28, 0.28), P(x * 0.1, 0.5, -0.8) * AL_FRENTE, brasa, NEON, CIL)
+	end,
+}
+-- El del faraón no son hombreras sino un collar ancho sobre el pecho (origen: torso de 2 x 1.6).
+local function collar(pon: Pon)
+	for i, q in { { 2.16, 0.76, dorado }, { 1.96, 0.56, azul }, { 1.66, 0.37, dorado }, { 1.26, 0.19, azul } } :: { { any } } do
+		pon(V(q[1], 0.21, 1.3 - i * 0.03), P(0, q[2], 0), q[3], METAL)
+	end
+	pon(V(0.46, 0.46, 0.16), P(0, 0.12, -0.62) * ROMBO, dorado, METAL)
+	pon(V(0.28, 0.28, 0.16), P(0, 0.12, -0.67) * ROMBO, verde)
+	for _, x in { -1, 1 } do
+		pon(V(0.95, 0.18, 1.24), P(x * 1.28, 0.84, 0) * gira(0, 0, -x * 14), dorado, METAL)
+		pon(V(0.85, 0.16, 1.14), P(x * 1.4, 0.7, 0) * gira(0, 0, -x * 20), azul, METAL)
+		pon(V(0.42, 0.13, 0.3), P(x * 1.86, 0.84, 0) * gira(0, 0, x * 30), dorado, METAL)
+	end
+end
+
+-- Capa: `fila(pon, i, ancho, alto)` agrega los adornos de cada fila; el origen es el centro de esa fila.
+local FILAS = 6
+local CAPAS: { [string]: { tela: Color3, orilla: Color3, material: Enum.Material, fila: (Pon, number, number, number) -> () } } = {
+	JefePiedra = {
+		tela = rgb(58, 74, 48), orilla = rgb(44, 50, 40), material = TELA,
+		fila = function(pon, i, ancho, alto)
+			if i == 1 then
+				pon(V(ancho + 0.5, 0.5, 0.42), P(0, alto * 0.36, 0), musgo, PASTO)
+				pon(V(ancho, 0.3, 0.5), P(0, alto * 0.1, 0.02), rgb(96, 124, 58), PASTO)
+			elseif i == 3 then -- la runa del guardián en la espalda
+				pon(V(1.05, 1.05, 0.06), P(0, 0.1, 0.09) * ROMBO, brasaOro)
+				pon(V(0.82, 0.82, 0.06), P(0, 0.1, 0.11) * ROMBO, rgb(48, 60, 40), TELA)
+				pon(V(0.1, 0.8, 0.06), P(0, 0.1, 0.13), brasaOro)
+				pon(V(0.32, 0.32, 0.06), P(0, 0.1, 0.14) * ROMBO, brasaOro)
+			elseif i == FILAS then
+				for k = -2, 2 do -- orilla deshilachada
+					pon(V(0.42, 0.5 + (k % 2) * 0.3, 0.09), P(k * 0.5, -alto * 0.6, 0) * gira(0, 0, k * 5), if k % 2 == 0 then rgb(50, 64, 42) else musgo, TELA)
+				end
+			end
+		end,
+	},
+	JefeFaraon = {
+		tela = azul, orilla = dorado, material = TELA,
+		fila = function(pon, i, ancho, alto)
+			for _, x in { -1, 1 } do -- franjas doradas
+				pon(V(0.12, alto * 1.12, 0.12), P(x * ancho * 0.22, 0, 0), dorado, METAL)
+				if i > 2 then -- vendas que cuelgan a los lados
+					pon(V(0.26, alto * 1.05, 0.07), P(x * (ancho * 0.5 + 0.02), 0, -0.05) * gira(0, 0, x * 7), venda, TELA)
+				end
+			end
+			if i == 2 then
+				pon(V(0.8, 0.8, 0.1), P(0, 0, 0.1) * ROMBO, dorado, METAL)
+				pon(V(0.44, 0.44, 0.1), P(0, 0, 0.14) * ROMBO, verde)
+				for _, x in { -1, 1 } do -- alas del escarabajo
+					pon(V(0.75, 0.16, 0.08), P(x * 0.72, 0.14, 0.12) * gira(0, 0, x * 18), dorado, METAL)
+					pon(V(0.6, 0.14, 0.08), P(x * 0.66, -0.1, 0.12) * gira(0, 0, x * 6), dorado, METAL)
+				end
+			elseif i == FILAS then
+				pon(V(ancho * 1.02, 0.2, 0.12), P(0, -alto * 0.45, 0), dorado, METAL)
+			end
+		end,
+	},
+	JefeGuerra = {
+		tela = rgb(34, 22, 60), orilla = filo, material = TELA,
+		fila = function(pon, i, ancho, alto)
+			if i == 1 then
+				pon(V(ancho + 0.45, 0.45, 0.4), P(0, alto * 0.36, 0), rgb(44, 34, 54), TELA)
+				for _, x in { -1, 1 } do
+					pon(V(0.14, 0.36, 0.36), P(x * 0.8, alto * 0.36, 0.2) * AL_FRENTE, brasa, NEON, CIL)
+				end
+			elseif i == 3 then -- eclipse en la espalda
+				pon(V(0.06, 1.35, 1.35), P(0, 0.2, 0.08) * AL_FRENTE, brasa, NEON, CIL)
+				pon(V(0.08, 1.12, 1.12), P(0, 0.2, 0.1) * AL_FRENTE, rgb(12, 8, 18), LISO, CIL)
+				for k = 0, 7 do
+					local a = math.rad(k * 45)
+					pon(V(0.1, 0.36, 0.05), P(math.sin(a) * 0.86, 0.2 + math.cos(a) * 0.86, 0.08) * CFrame.Angles(0, 0, -a), filo, METAL)
+				end
+			elseif i == FILAS then
+				for k = -2, 2 do -- picos de fuego en la orilla
+					local p = pon(V(0.09, 0.62, 0.5), P(k * 0.52, -alto * 0.72, 0) * gira(180, 90), if k % 2 == 0 then morado else rgb(34, 22, 60), TELA, CUNA)
+					if k % 2 == 0 then
+						chispas(p, brasa, dorado, 0.5, 3, LLAMA)
+					end
+				end
+			end
+		end,
+	},
+}
+
+local function miembro(personaje: Model, r15: string, r6: string): BasePart?
+	local p = personaje:FindFirstChild(r15) or personaje:FindFirstChild(r6)
+	return if p and p:IsA("BasePart") then p else nil
+end
+
+-- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
+function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
+	local torso = miembro(personaje, "UpperTorso", "Torso")
+	local cabeza = miembro(personaje, "Head", "Head")
+	if not torso or not cabeza or not CASCOS[jefe] then
+		return nil
+	end
+	local listo: Puesto = { modelos = {}, capa = nil }
+	local k = math.clamp(torso.Size.X / 2, 0.6, 1.8)
+	if puesto == "cabeza" then
+		local m, pon = taller(cabeza, "Equipo", CFrame.new(), math.clamp(cabeza.Size.Y / 1.2, 0.6, 1.8))
+		CASCOS[jefe](pon)
+		table.insert(listo.modelos, m)
+	elseif puesto == "hombros" then
+		local fn = HOMBRERAS[jefe]
+		if fn then
+			for _, lado in { -1, 1 } do
+				local brazo = miembro(personaje, if lado == 1 then "RightUpperArm" else "LeftUpperArm", if lado == 1 then "Right Arm" else "Left Arm")
+				if brazo then
+					local m, pon = taller(brazo, "Equipo", P(0, math.max(0, brazo.Size.Y / 2 - 0.58 * k), 0), k)
+					fn(pon, lado)
+					table.insert(listo.modelos, m)
+				end
+			end
+		else
+			local m, pon = taller(torso, "Equipo", CFrame.new(), k)
+			collar(pon)
+			table.insert(listo.modelos, m)
+		end
+	else
+		local info = CAPAS[jefe]
+		local alto = 0.72
+		local capa: Capa = { base = P(0, torso.Size.Y / 2 - 0.08, torso.Size.Z / 2 + 0.1 * k), alto = alto * k, filas = {} }
+		local m, pegar = taller(torso, "Equipo", CFrame.new(), k)
+		for i = 1, FILAS do
+			local fila = {}
+			local function pon(tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, forma: Enum.PartType?): (Part, Weld)
+				local dentro = P(0, -alto / 2, 0) * cf
+				local p, w = pegar(tam, dentro, color, material, forma)
+				table.insert(fila, { w = w, cf = CFrame.new(dentro.Position * k) * dentro.Rotation })
+				return p, w
+			end
+			local ancho = 1.7 + i * 0.17
+			pon(V(ancho, alto * 1.16, 0.1), P(0, 0, 0), info.tela:Lerp(NEGRO, (i - 1) * 0.045), info.material)
+			for _, x in { -1, 1 } do
+				pon(V(0.12, alto * 1.16, 0.14), P(x * ancho / 2, 0, 0), info.orilla, METAL)
+			end
+			info.fila(pon, i, ancho, alto)
+			capa.filas[i] = fila
+		end
+		listo.capa = capa
+		table.insert(listo.modelos, m)
+		Modelos.mecer(capa, 0, 0)
+	end
+	for _, m in listo.modelos do
+		m.Parent = personaje
+	end
+	return listo
+end
+
+-- Mueve la tela: `prisa` = qué tan rápido va el personaje (0 a 1).
+function Modelos.mecer(capa: Capa, ahora: number, prisa: number)
+	local cf = capa.base
+	for i, fila in capa.filas do
+		local onda = math.sin(ahora * (2.2 + prisa * 5) - i * 0.9)
+		local atras = if i == 1 then 0.1 + prisa * 0.62 else -0.012 + prisa * 0.05 + onda * (0.025 + prisa * 0.07)
+		cf *= CFrame.Angles(-atras, 0, math.sin(ahora * 1.3 - i * 0.5) * 0.012)
+		for _, q in fila do
+			q.w.C0 = cf * q.cf
+		end
+		cf *= CFrame.new(0, -capa.alto, 0)
+	end
+end
+
+return Modelos

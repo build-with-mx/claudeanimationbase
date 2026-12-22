@@ -43,5 +43,5 @@ return {
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
 	Inventario = evento("Inventario"), -- reliquias (familia -> rareza) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
-	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "avance" | "soltar" | "lista", datos
+	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma
 }

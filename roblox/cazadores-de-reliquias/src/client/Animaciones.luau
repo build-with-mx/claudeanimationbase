@@ -5,9 +5,18 @@ local RunService = game:GetService("RunService")
 
 local Animaciones = {}
 
-type Cuadro = { t: number, a: { [string]: CFrame } }
-type Activa = { cuadros: { Cuadro }, inicio: number, total: number }
-type Cuerpo = { juntas: { [string]: any }, animator: Animator?, activa: Activa? }
+-- e: cómo llega a este cuadro. nil = golpe (rápido y frena), "l" = parejo, "s" = suave, "a" = acelera.
+type Cuadro = { t: number, a: { [string]: CFrame }, e: string? }
+type Activa = {
+	cuadros: { Cuadro }, inicio: number, total: number, fija: boolean, bucle: boolean,
+	golpe: number, real: number, -- momento del impacto en la pose y cuándo ocurre de verdad el daño: se estira la preparación
+}
+type Cuerpo = {
+	juntas: { [string]: any }, activa: Activa?, muerto: boolean,
+	desde: { [string]: CFrame }, -- postura en la que estaba al empezar la animación actual (para mezclar)
+	extra: { [string]: CFrame }, base: { [string]: CFrame }, puesto: { [string]: CFrame },
+	guardia: { [string]: CFrame }, combo: number, comboHora: number,
+}
 
 local function g(x: number, y: number?, z: number?): CFrame
 	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
@@ -17,91 +26,208 @@ local NADA = CFrame.new()
 local function flota(alto: number, x: number?, y: number?, z: number?): CFrame
 	return CFrame.new(0, alto, 0) * g(x or 0, y, z)
 end
+-- Igual, pero además sale despedido hacia atrás.
+local function vuela(alto: number, atras: number, x: number): CFrame
+	return CFrame.new(0, alto, atras) * g(x)
+end
 
 -- Muñeca: con -85 el arma queda recta con el brazo; con 0 queda perpendicular a él.
--- Hombro: +X levanta el brazo al frente. Cintura: Y gira, -X inclina adelante. Rodilla: -X dobla.
+-- Hombro: +X levanta el brazo al frente; el derecho se abre con +Z y el izquierdo con -Z.
+-- Cintura: Y gira (+ = izquierda), -X inclina adelante. Rodilla: -X dobla. Entre dos cuadros nunca más de 180°.
 local POSES: { [string]: { Cuadro } } = {
+	-- ===== Combo de espada: cuatro golpes distintos =====
 	Tajo = {
-		{ t = 0.08, a = { RightShoulder = g(150, 0, 35), Waist = g(5, -35), LeftShoulder = g(-20, 0, -25) } },
-		{ t = 0.18, a = { RightWrist = g(-45), RightShoulder = g(35, 0, -35), Waist = g(-15, 45), LeftShoulder = g(-40, 0, -30), RightHip = g(25), LeftHip = g(-20) } },
-		{ t = 0.4, a = {} },
+		{ t = 0.07, a = { RightShoulder = g(155, 0, 42), Waist = g(8, -40), LeftShoulder = g(30, 0, -35), Root = flota(0.1, 0, -12), LeftHip = g(25), LeftKnee = g(-30), RightHip = g(-10) } },
+		{ t = 0.16, a = { RightWrist = g(-55), RightShoulder = g(35, 0, -40), Waist = g(-20, 48), LeftShoulder = g(-45, 0, -40), Root = flota(-0.25, -6, 14), RightHip = g(35), RightKnee = g(-35), LeftHip = g(-32) } },
+		{ t = 0.26, a = { RightWrist = g(-60), RightShoulder = g(22, 0, -50), Waist = g(-18, 55), LeftShoulder = g(-45, 0, -40), Root = flota(-0.2, -4, 16), RightHip = g(32), RightKnee = g(-32), LeftHip = g(-30) } },
+		{ t = 0.5, a = {}, e = "s" },
 	},
 	TajoInverso = {
-		{ t = 0.08, a = { RightWrist = g(-60), RightShoulder = g(70, 0, -60), Waist = g(-5, 50) } },
-		{ t = 0.18, a = { RightWrist = g(-75), RightShoulder = g(85, 0, 75), Waist = g(-8, -45), LeftShoulder = g(-30, 0, -40), LeftHip = g(22), RightHip = g(-18) } },
-		{ t = 0.4, a = {} },
+		{ t = 0.07, a = { RightWrist = g(-65), RightShoulder = g(62, 0, -65), Waist = g(-10, 55), LeftShoulder = g(20, 0, 10), Root = flota(-0.1, 0, 14) } },
+		{ t = 0.16, a = { RightWrist = g(-80), RightShoulder = g(92, 0, 78), Waist = g(-6, -48), LeftShoulder = g(-35, 0, -55), Root = flota(-0.2, 0, -16), LeftHip = g(34), LeftKnee = g(-36), RightHip = g(-28) } },
+		{ t = 0.26, a = { RightWrist = g(-70), RightShoulder = g(105, 0, 88), Waist = g(0, -55), LeftShoulder = g(-35, 0, -55), Root = flota(-0.1, 0, -18), LeftHip = g(30), LeftKnee = g(-30), RightHip = g(-24) } },
+		{ t = 0.5, a = {}, e = "s" },
+	},
+	TajoBajo = { -- barrida casi a ras del suelo, girando
+		{ t = 0.06, a = { Root = flota(-0.9, 0, -75), Waist = g(-22, -35), RightShoulder = g(62, 0, 55), RightWrist = g(-78), LeftShoulder = g(45, 0, -55), RightHip = g(70), RightKnee = g(-110), LeftHip = g(-5, 0, -30), LeftKnee = g(-30) } },
+		{ t = 0.15, a = { Root = flota(-1.15, -5, 60), Waist = g(-26, 38), RightShoulder = g(58, 0, -25), RightWrist = g(-82), LeftShoulder = g(-15, 0, -80), RightHip = g(80), RightKnee = g(-120), LeftHip = g(12, 0, -48), LeftKnee = g(-10) } },
+		{ t = 0.25, e = "l", a = { Root = flota(-0.9, 0, 215), Waist = g(-18, 30), RightShoulder = g(65, 0, 20), RightWrist = g(-80), LeftShoulder = g(20, 0, -85), RightHip = g(70), RightKnee = g(-105), LeftHip = g(10, 0, -40), LeftKnee = g(-15) } },
+		{ t = 0.34, e = "l", a = { Root = flota(-0.3, 0, 359.9), Waist = g(-10), RightShoulder = g(60, 0, 40), RightWrist = g(-60), RightHip = g(35), RightKnee = g(-50), LeftHip = g(-10) } },
+		{ t = 0.341, a = { Root = flota(-0.3), Waist = g(-10), RightShoulder = g(60, 0, 40), RightWrist = g(-60), RightHip = g(35), RightKnee = g(-50), LeftHip = g(-10) } },
+		{ t = 0.55, a = {}, e = "s" },
+	},
+	TajoAlto = { -- salto y corte de arriba abajo
+		{ t = 0.07, a = { Root = flota(1.1, 18), RightShoulder = g(198, 0, 16), LeftShoulder = g(188, 0, -12), Waist = g(24, -14), RightHip = g(20), RightKnee = g(-95), LeftHip = g(-20), LeftKnee = g(-75), Neck = g(12) } },
+		{ t = 0.15, e = "a", a = { Root = flota(1, -24), RightWrist = g(-60), RightShoulder = g(62, 0, -8), LeftShoulder = g(62, 0, 10), Waist = g(-34), RightHip = g(60), RightKnee = g(-70), LeftHip = g(15), LeftKnee = g(-70) } },
+		{ t = 0.23, a = { Root = flota(-0.65), RightWrist = g(-40), RightShoulder = g(12, 0, -16), LeftShoulder = g(16, 0, 14), Waist = g(-50, 10), RightHip = g(82), RightKnee = g(-98), LeftHip = g(-28), LeftKnee = g(-40) } },
+		{ t = 0.4, a = { Root = flota(-0.6), RightWrist = g(-40), RightShoulder = g(12, 0, -16), LeftShoulder = g(16, 0, 14), Waist = g(-44, 10), RightHip = g(76), RightKnee = g(-92), LeftHip = g(-26), LeftKnee = g(-38) } },
+		{ t = 0.68, a = {}, e = "s" },
 	},
 	TajoFuerte = {
-		{ t = 0.22, a = { RightShoulder = g(190, 0, 25), LeftShoulder = g(150, 0, 15), Waist = g(18, -25), RightKnee = g(-25), LeftKnee = g(-25) } },
-		{ t = 0.32, a = { RightWrist = g(-25), RightShoulder = g(20, 0, -20), LeftShoulder = g(20, 0, 20), Waist = g(-38, 20), RightHip = g(45), RightKnee = g(-50), LeftHip = g(-30) } },
-		{ t = 0.65, a = {} },
+		{ t = 0.14, a = { RightShoulder = g(120, 0, 70), LeftShoulder = g(60, 0, 25), Waist = g(5, -60), Root = flota(-0.5, 0, -25), RightKnee = g(-55), RightHip = g(20), LeftHip = g(40), LeftKnee = g(-45) } },
+		{ t = 0.25, e = "s", a = { RightShoulder = g(195, 0, 25), LeftShoulder = g(160, 0, 5), Waist = g(22, -30), Root = flota(1.2, 10, -10), RightKnee = g(-75), RightHip = g(-15), LeftHip = g(45), LeftKnee = g(-80) } },
+		{ t = 0.32, e = "a", a = { RightWrist = g(-35), RightShoulder = g(18, 0, -28), LeftShoulder = g(18, 0, 22), Waist = g(-48, 28), Root = flota(-0.5, -8, 10), RightHip = g(65), RightKnee = g(-75), LeftHip = g(-42), LeftKnee = g(-20) } },
+		{ t = 0.5, a = { RightWrist = g(-35), RightShoulder = g(12, 0, -34), LeftShoulder = g(14, 0, 24), Waist = g(-44, 32), Root = flota(-0.5, -6, 12), RightHip = g(62), RightKnee = g(-72), LeftHip = g(-40), LeftKnee = g(-20) } },
+		{ t = 0.8, a = {}, e = "s" },
 	},
 	Giro = {
-		{ t = 0.08, a = { RightWrist = g(-80), RightShoulder = g(85, 0, 60), LeftShoulder = g(80, 0, -60), Root = g(0, 60) } },
-		{ t = 0.2, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 85), LeftShoulder = g(60, 0, -85), Root = g(0, 180), RightKnee = g(-20) } },
-		{ t = 0.32, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 85), LeftShoulder = g(60, 0, -85), Root = g(0, 300), LeftKnee = g(-20) } },
-		{ t = 0.42, a = { RightWrist = g(-60), RightShoulder = g(60, 0, 50), LeftShoulder = g(30, 0, -50), Root = g(0, 359.9) } },
-		{ t = 0.421, a = { RightWrist = g(-60), RightShoulder = g(60, 0, 50), LeftShoulder = g(30, 0, -50) } },
-		{ t = 0.6, a = {} },
+		{ t = 0.07, a = { RightWrist = g(-85), RightShoulder = g(80, 0, 20), LeftShoulder = g(70, 0, 20), Waist = g(-15, 40), Root = flota(-0.7, 0, 40), RightKnee = g(-60), LeftKnee = g(-60), RightHip = g(40), LeftHip = g(40) } },
+		{ t = 0.15, e = "a", a = { RightWrist = g(-85), RightShoulder = g(88, 0, 85), LeftShoulder = g(75, 0, -85), Waist = g(-5, -15), Root = flota(0.2, 0, -90), RightKnee = g(-20) } },
+		{ t = 0.25, e = "l", a = { RightWrist = g(-85), RightShoulder = g(88, 0, 88), LeftShoulder = g(80, 0, -88), Root = flota(0.9, -8, -260), RightKnee = g(-60), LeftKnee = g(-20) } },
+		{ t = 0.35, e = "l", a = { RightWrist = g(-85), RightShoulder = g(88, 0, 88), LeftShoulder = g(80, 0, -88), Root = flota(0.9, 8, -430), LeftKnee = g(-60), RightKnee = g(-20) } },
+		{ t = 0.45, e = "l", a = { RightWrist = g(-75), RightShoulder = g(70, 0, 70), LeftShoulder = g(40, 0, -70), Root = flota(-0.4, 0, -600), RightHip = g(40), RightKnee = g(-65), LeftHip = g(-10) } },
+		{ t = 0.53, a = { RightWrist = g(-65), RightShoulder = g(50, 0, 60), LeftShoulder = g(20, 0, -55), Root = flota(-0.4, 0, -719.9), RightHip = g(45), RightKnee = g(-65), LeftHip = g(-15) } },
+		{ t = 0.531, a = { RightWrist = g(-65), RightShoulder = g(50, 0, 60), LeftShoulder = g(20, 0, -55), Root = flota(-0.4), RightHip = g(45), RightKnee = g(-65), LeftHip = g(-15) } },
+		{ t = 0.8, a = {}, e = "s" },
 	},
 	Estocada = {
-		{ t = 0.05, a = { RightWrist = g(-90), RightShoulder = g(40, 0, 20), RightElbow = g(80), Waist = g(-10, -40) } },
-		{ t = 0.12, a = { RightWrist = g(-60), RightShoulder = g(95, 0, -10), Waist = g(-35, 35), LeftShoulder = g(-60, 0, -30), RightHip = g(65), RightKnee = g(-55), LeftHip = g(-50) } },
-		{ t = 0.32, a = { RightWrist = g(-60), RightShoulder = g(95, 0, -10), Waist = g(-35, 35), LeftShoulder = g(-60, 0, -30), RightHip = g(65), RightKnee = g(-55), LeftHip = g(-50) } },
-		{ t = 0.55, a = {} },
+		{ t = 0.05, a = { RightWrist = g(-95), RightShoulder = g(35, 0, 30), RightElbow = g(85), LeftShoulder = g(85, 0, 25), Waist = g(-15, -55), Root = flota(-0.7), RightHip = g(30), RightKnee = g(-60), LeftHip = g(50), LeftKnee = g(-70) } },
+		{ t = 0.11, a = { RightWrist = g(-75), RightShoulder = g(98, 0, -6), Waist = g(-38, 42), LeftShoulder = g(-75, 0, -35), Root = flota(-0.6, -18), RightHip = g(80), RightKnee = g(-60), LeftHip = g(-55), LeftKnee = g(-10) } },
+		{ t = 0.28, a = { RightWrist = g(-75), RightShoulder = g(98, 0, -6), Waist = g(-38, 42), LeftShoulder = g(-75, 0, -35), Root = flota(-0.6, -18), RightHip = g(80), RightKnee = g(-60), LeftHip = g(-55), LeftKnee = g(-10) } },
+		{ t = 0.4, a = { RightWrist = g(-85), RightShoulder = g(70, 0, 85), Waist = g(-10, -35), LeftShoulder = g(-20, 0, -45), Root = flota(-0.9, 0, -20), RightHip = g(50), RightKnee = g(-90), LeftHip = g(-20), LeftKnee = g(-50) } },
+		{ t = 0.56, a = { RightWrist = g(-85), RightShoulder = g(66, 0, 88), Waist = g(-10, -38), LeftShoulder = g(-20, 0, -45), Root = flota(-0.9, 0, -20), RightHip = g(50), RightKnee = g(-90), LeftHip = g(-20), LeftKnee = g(-50) } },
+		{ t = 0.85, a = {}, e = "s" },
 	},
+	-- ===== Combo de lanza =====
 	Punzada = {
-		{ t = 0.1, a = { RightWrist = g(-95), RightShoulder = g(35, 0, 15), RightElbow = g(75), LeftShoulder = g(70, 0, 30), Waist = g(0, -40) } },
-		{ t = 0.18, a = { RightWrist = g(-75), RightShoulder = g(92), LeftShoulder = g(75, 0, 40), Waist = g(-15, 30), RightHip = g(35), RightKnee = g(-25), LeftHip = g(-25) } },
-		{ t = 0.45, a = {} },
+		{ t = 0.08, a = { RightWrist = g(-95), RightShoulder = g(30, 0, 22), RightElbow = g(80), LeftShoulder = g(75, 0, 35), Waist = g(0, -50), Root = flota(-0.2, 0, -12) } },
+		{ t = 0.15, a = { RightWrist = g(-80), RightShoulder = g(95), LeftShoulder = g(70, 0, 45), Waist = g(-20, 38), Root = flota(-0.4, -6, 8), RightHip = g(52), RightKnee = g(-48), LeftHip = g(-38) } },
+		{ t = 0.27, a = { RightWrist = g(-80), RightShoulder = g(95), LeftShoulder = g(70, 0, 45), Waist = g(-20, 38), Root = flota(-0.4, -6, 8), RightHip = g(50), RightKnee = g(-46), LeftHip = g(-36) } },
+		{ t = 0.52, a = {}, e = "s" },
 	},
-	Salto = {
-		{ t = 0.08, a = { RightHip = g(60), RightKnee = g(-90), LeftHip = g(40), LeftKnee = g(-80), RightShoulder = g(170, 0, 15), LeftShoulder = g(160, 0, -10), Waist = g(15) } },
-		{ t = 0.26, a = { RightHip = g(30), RightKnee = g(-60), LeftHip = g(-20), LeftKnee = g(-40), RightShoulder = g(180), LeftShoulder = g(170), Waist = g(20) } },
-		{ t = 0.36, a = { RightShoulder = g(25), LeftShoulder = g(25), Waist = g(-45), RightHip = g(70), RightKnee = g(-80), LeftHip = g(-10), LeftKnee = g(-40) } },
-		{ t = 0.65, a = {} },
+	PunzadaAlta = {
+		{ t = 0.08, a = { RightWrist = g(-125), RightShoulder = g(165, 0, 28), RightElbow = g(62), LeftShoulder = g(95, 0, 20), Waist = g(16, -42), Root = flota(0.5, 6), RightKnee = g(-70), LeftKnee = g(-30) } },
+		{ t = 0.15, e = "a", a = { RightWrist = g(-85), RightShoulder = g(112, 0, -4), LeftShoulder = g(-45, 0, -45), Waist = g(-32, 36), Root = flota(-0.3, -8), RightHip = g(58), RightKnee = g(-52), LeftHip = g(-44) } },
+		{ t = 0.27, a = { RightWrist = g(-85), RightShoulder = g(108, 0, -4), LeftShoulder = g(-45, 0, -45), Waist = g(-30, 36), Root = flota(-0.3, -8), RightHip = g(56), RightKnee = g(-50), LeftHip = g(-42) } },
+		{ t = 0.52, a = {}, e = "s" },
+	},
+	PunzadaGiro = {
+		{ t = 0.05, a = { RightWrist = g(-88), RightShoulder = g(85, 0, 80), LeftShoulder = g(80, 0, -60), Root = flota(-0.3, 0, -120), RightKnee = g(-40) } },
+		{ t = 0.1, e = "l", a = { RightWrist = g(-88), RightShoulder = g(88, 0, 80), LeftShoulder = g(80, 0, -60), Root = flota(-0.2, 0, -255), LeftKnee = g(-40) } },
+		{ t = 0.16, a = { RightWrist = g(-80), RightShoulder = g(96, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-28, 36), Root = flota(-0.7, -6, -359.9), RightHip = g(78), RightKnee = g(-72), LeftHip = g(-52) } },
+		{ t = 0.161, a = { RightWrist = g(-80), RightShoulder = g(96, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-28, 36), Root = flota(-0.7, -6), RightHip = g(78), RightKnee = g(-72), LeftHip = g(-52) } },
+		{ t = 0.32, a = { RightWrist = g(-80), RightShoulder = g(94, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-26, 36), Root = flota(-0.7, -6), RightHip = g(76), RightKnee = g(-70), LeftHip = g(-50) } },
+		{ t = 0.6, a = {}, e = "s" },
+	},
+	-- ===== Martillo =====
+	Mazazo = {
+		{ t = 0.1, a = { RightShoulder = g(165, 0, 52), LeftShoulder = g(140, 0, 0), Waist = g(10, -52), Root = flota(-0.2, 0, -22), RightKnee = g(-40), LeftHip = g(20), LeftKnee = g(-20) } },
+		{ t = 0.18, e = "s", a = { RightShoulder = g(202, 0, 20), LeftShoulder = g(188, 0, 8), Waist = g(28, -24), Root = flota(0.9, 14, -8), RightHip = g(-18), RightKnee = g(-50), LeftHip = g(42), LeftKnee = g(-85) } },
+		{ t = 0.24, e = "a", a = { RightWrist = g(-28), RightShoulder = g(26, 0, -14), LeftShoulder = g(30, 0, 12), Waist = g(-56, 14), Root = flota(-0.7, -8), LeftHip = g(80), LeftKnee = g(-92), RightHip = g(-34), RightKnee = g(-32) } },
+		{ t = 0.46, a = { RightWrist = g(-28), RightShoulder = g(26, 0, -14), LeftShoulder = g(30, 0, 12), Waist = g(-50, 14), Root = flota(-0.65, -7), LeftHip = g(76), LeftKnee = g(-88), RightHip = g(-32), RightKnee = g(-32) } },
+		{ t = 0.85, a = {}, e = "s" },
+	},
+	MazazoInverso = { -- de abajo hacia arriba, girando la cadera
+		{ t = 0.11, a = { RightWrist = g(-40), RightShoulder = g(15, 0, -58), LeftShoulder = g(35, 0, -15), Waist = g(-38, 62), Root = flota(-0.7, 0, 32), RightHip = g(45), RightKnee = g(-70), LeftHip = g(20), LeftKnee = g(-55) } },
+		{ t = 0.2, e = "a", a = { RightWrist = g(-82), RightShoulder = g(92, 0, 34), LeftShoulder = g(88, 0, -20), Waist = g(-8, -18), Root = flota(-0.1, 0, -20), RightHip = g(20), LeftHip = g(-10) } },
+		{ t = 0.28, a = { RightWrist = g(-70), RightShoulder = g(165, 0, 72), LeftShoulder = g(118, 0, -36), Waist = g(18, -62), Root = flota(0.5, 6, -48), LeftHip = g(34), LeftKnee = g(-62), RightHip = g(-14) } },
+		{ t = 0.46, a = { RightWrist = g(-70), RightShoulder = g(168, 0, 76), LeftShoulder = g(112, 0, -36), Waist = g(16, -60), Root = flota(0.1, 4, -46), LeftHip = g(26), LeftKnee = g(-36), RightHip = g(-14) } },
+		{ t = 0.85, a = {}, e = "s" },
+	},
+	Salto = { -- mortal hacia adelante
+		{ t = 0.06, a = { Root = flota(0.6, -40), RightHip = g(70), RightKnee = g(-110), LeftHip = g(60), LeftKnee = g(-100), RightShoulder = g(150, 0, 15), LeftShoulder = g(150, 0, -10), Waist = g(-15) } },
+		{ t = 0.14, e = "l", a = { Root = flota(1.8, -190), RightHip = g(95), RightKnee = g(-125), LeftHip = g(95), LeftKnee = g(-125), RightShoulder = g(165), LeftShoulder = g(165), Waist = g(-35), Neck = g(-25) } },
+		{ t = 0.23, e = "l", a = { Root = flota(1.6, -335), RightHip = g(60), RightKnee = g(-80), LeftHip = g(10), LeftKnee = g(-50), RightShoulder = g(195), LeftShoulder = g(185), Waist = g(20) } },
+		{ t = 0.27, a = { Root = flota(0.2, -359.9), RightShoulder = g(90), LeftShoulder = g(90), Waist = g(-20), RightHip = g(65), RightKnee = g(-80), LeftHip = g(-10), LeftKnee = g(-40) } },
+		{ t = 0.271, a = { Root = flota(0.2), RightShoulder = g(90), LeftShoulder = g(90), Waist = g(-20), RightHip = g(65), RightKnee = g(-80), LeftHip = g(-10), LeftKnee = g(-40) } },
+		{ t = 0.34, a = { Root = flota(-0.8), RightWrist = g(-20), RightShoulder = g(22), LeftShoulder = g(24), Waist = g(-52), RightHip = g(82), RightKnee = g(-105), LeftHip = g(-10), LeftKnee = g(-60) } },
+		{ t = 0.52, a = { Root = flota(-0.75), RightWrist = g(-20), RightShoulder = g(22), LeftShoulder = g(24), Waist = g(-46), RightHip = g(78), RightKnee = g(-100), LeftHip = g(-10), LeftKnee = g(-58) } },
+		{ t = 0.85, a = {}, e = "s" },
 	},
 	GolpeSuelo = {
-		{ t = 0.2, a = { RightShoulder = g(195, 0, 10), LeftShoulder = g(185, 0, -10), Waist = g(25), RightKnee = g(-15), LeftKnee = g(-15) } },
-		{ t = 0.29, a = { RightShoulder = g(30, 0, -10), LeftShoulder = g(35, 0, 10), Waist = g(-50), RightHip = g(60), RightKnee = g(-85), LeftHip = g(-5), LeftKnee = g(-50) } },
-		{ t = 0.5, a = { RightShoulder = g(30, 0, -10), LeftShoulder = g(35, 0, 10), Waist = g(-45), RightHip = g(55), RightKnee = g(-80), LeftKnee = g(-45) } },
-		{ t = 0.75, a = {} },
+		{ t = 0.12, a = { RightShoulder = g(60, 0, 40), LeftShoulder = g(60, 0, -40), Waist = g(-25), Root = flota(-0.9), RightHip = g(55), LeftHip = g(55), RightKnee = g(-95), LeftKnee = g(-95) } },
+		{ t = 0.24, e = "s", a = { RightShoulder = g(200, 0, 12), LeftShoulder = g(192, 0, -12), Waist = g(30), Neck = g(14), Root = flota(1.8, 10), RightHip = g(-15), RightKnee = g(-70), LeftHip = g(20), LeftKnee = g(-85) } },
+		{ t = 0.31, e = "a", a = { RightWrist = g(-25), RightShoulder = g(28, 0, -10), LeftShoulder = g(32, 0, 10), Waist = g(-58), Root = flota(-0.8), RightHip = g(78), RightKnee = g(-105), LeftHip = g(-8), LeftKnee = g(-70) } },
+		{ t = 0.56, a = { RightWrist = g(-25), RightShoulder = g(28, 0, -10), LeftShoulder = g(32, 0, 10), Waist = g(-50), Root = flota(-0.8), RightHip = g(74), RightKnee = g(-100), LeftHip = g(-6), LeftKnee = g(-66) } },
+		{ t = 0.9, a = {}, e = "s" },
 	},
 	Ascendente = {
-		{ t = 0.1, a = { RightShoulder = g(-40, 0, 20), Waist = g(-35, -35), RightKnee = g(-50), LeftKnee = g(-50), RightHip = g(40), LeftHip = g(40) } },
-		{ t = 0.22, a = { RightWrist = g(-50), RightShoulder = g(185, 0, -10), Waist = g(25, 30), LeftShoulder = g(-30, 0, -40) } },
-		{ t = 0.55, a = {} },
+		{ t = 0.1, a = { RightWrist = g(-60), RightShoulder = g(-45, 0, 28), LeftShoulder = g(50, 0, -10), Waist = g(-42, -48), RightKnee = g(-80), LeftKnee = g(-80), RightHip = g(55), LeftHip = g(55), Root = flota(-1) } },
+		{ t = 0.19, e = "a", a = { RightWrist = g(-75), RightShoulder = g(120, 0, -8), LeftShoulder = g(-40, 0, -45), Waist = g(5, 20), Root = flota(0.8, 6, 60), RightHip = g(-10), LeftHip = g(45), LeftKnee = g(-80) } },
+		{ t = 0.28, a = { RightWrist = g(-80), RightShoulder = g(192, 0, -6), LeftShoulder = g(-35, 0, -55), Waist = g(28, 24), Neck = g(18), Root = flota(1.9, 8, 200), LeftHip = g(38), LeftKnee = g(-95), RightHip = g(-12), RightKnee = g(-25) } },
+		{ t = 0.44, e = "l", a = { RightWrist = g(-80), RightShoulder = g(190, 0, 0), LeftShoulder = g(-30, 0, -50), Waist = g(20, 10), Root = flota(1.2, 4, 330), LeftHip = g(30), LeftKnee = g(-70) } },
+		{ t = 0.54, a = { RightShoulder = g(80, 0, 30), LeftShoulder = g(20, 0, -30), Waist = g(-20), Root = flota(-0.5, 0, 359.9), RightHip = g(45), RightKnee = g(-70), LeftHip = g(20), LeftKnee = g(-50) } },
+		{ t = 0.541, a = { RightShoulder = g(80, 0, 30), LeftShoulder = g(20, 0, -30), Waist = g(-20), Root = flota(-0.5), RightHip = g(45), RightKnee = g(-70), LeftHip = g(20), LeftKnee = g(-50) } },
+		{ t = 0.85, a = {}, e = "s" },
 	},
+	-- ===== Combo de poderes a distancia =====
 	Lanzar = {
-		{ t = 0.07, a = { RightShoulder = g(60, 0, 40), RightElbow = g(90), Waist = g(5, -35), LeftShoulder = g(80, 0, 10) } },
-		{ t = 0.15, a = { RightShoulder = g(95, 0, -5), Waist = g(-12, 30), LeftShoulder = g(-30, 0, -20), RightHip = g(20), LeftHip = g(-20) } },
-		{ t = 0.4, a = {} },
+		{ t = 0.06, a = { RightShoulder = g(55, 0, 50), RightElbow = g(95), Waist = g(6, -45), LeftShoulder = g(88, 0, 12), Root = flota(0, 0, -10) } },
+		{ t = 0.13, a = { RightShoulder = g(98, 0, -8), Waist = g(-15, 38), LeftShoulder = g(-45, 0, -30), Root = flota(-0.2, -4, 10), RightHip = g(32), RightKnee = g(-28), LeftHip = g(-28) } },
+		{ t = 0.24, a = { RightShoulder = g(92, 0, -14), Waist = g(-12, 42), LeftShoulder = g(-45, 0, -30), Root = flota(-0.15, -3, 10), RightHip = g(28), RightKnee = g(-24), LeftHip = g(-24) } },
+		{ t = 0.48, a = {}, e = "s" },
 	},
 	LanzarInverso = {
-		{ t = 0.07, a = { LeftShoulder = g(60, 0, -40), LeftElbow = g(90), Waist = g(5, 35), RightShoulder = g(70, 0, 10) } },
-		{ t = 0.15, a = { LeftShoulder = g(95, 0, 5), Waist = g(-12, -30), RightShoulder = g(-30, 0, 20), LeftHip = g(20), RightHip = g(-20) } },
-		{ t = 0.4, a = {} },
+		{ t = 0.06, a = { LeftShoulder = g(55, 0, -50), LeftElbow = g(95), Waist = g(6, 45), RightShoulder = g(85, 0, 8), Root = flota(0, 0, 10) } },
+		{ t = 0.13, a = { LeftShoulder = g(98, 0, 8), Waist = g(-15, -38), RightShoulder = g(-40, 0, 30), Root = flota(-0.2, -4, -10), LeftHip = g(32), LeftKnee = g(-28), RightHip = g(-28) } },
+		{ t = 0.24, a = { LeftShoulder = g(92, 0, 14), Waist = g(-12, -42), RightShoulder = g(-40, 0, 30), Root = flota(-0.15, -3, -10), LeftHip = g(28), LeftKnee = g(-24), RightHip = g(-24) } },
+		{ t = 0.48, a = {}, e = "s" },
+	},
+	LanzarGiro = {
+		{ t = 0.045, a = { Root = flota(0.5, 0, -125), RightShoulder = g(80, 0, 75), LeftShoulder = g(80, 0, -75), RightKnee = g(-50) } },
+		{ t = 0.09, e = "l", a = { Root = flota(0.9, 0, -260), RightShoulder = g(85, 0, 60), LeftShoulder = g(85, 0, -60), RightKnee = g(-70), LeftKnee = g(-20) } },
+		{ t = 0.14, a = { Root = flota(0.8, -6, -359.9), RightShoulder = g(100, 0, -8), LeftShoulder = g(100, 0, 8), Waist = g(-18), RightHip = g(38), RightKnee = g(-72), LeftHip = g(-20) } },
+		{ t = 0.141, a = { Root = flota(0.8, -6), RightShoulder = g(100, 0, -8), LeftShoulder = g(100, 0, 8), Waist = g(-18), RightHip = g(38), RightKnee = g(-72), LeftHip = g(-20) } },
+		{ t = 0.28, a = { Root = flota(0.4, -3), RightShoulder = g(94, 0, -4), LeftShoulder = g(94, 0, 4), Waist = g(-14), RightHip = g(30), RightKnee = g(-55), LeftHip = g(-15) } },
+		{ t = 0.55, a = {}, e = "s" },
+	},
+	-- ===== Arco: el derecho sostiene, el izquierdo tensa =====
+	Disparar = {
+		{ t = 0.05, a = { Root = flota(-0.1, 0, 58), RightShoulder = g(90, 0, 56), LeftShoulder = g(88, 0, 58), LeftElbow = g(15), Neck = g(0, -54), LeftHip = g(-14), RightHip = g(16) } },
+		{ t = 0.14, e = "s", a = { Root = flota(-0.35, 0, 62), RightShoulder = g(92, 0, 60), LeftShoulder = g(90, 0, -18), LeftElbow = g(128), Waist = g(2, 8), Neck = g(0, -58), LeftHip = g(-22), LeftKnee = g(-20), RightHip = g(24), RightKnee = g(-18) } },
+		{ t = 0.18, a = { Root = flota(-0.2, 3, 56), RightShoulder = g(96, 0, 58), LeftShoulder = g(84, 0, -84), LeftElbow = g(52), Waist = g(8, 12), Neck = g(0, -54), LeftHip = g(-18), RightHip = g(20) } },
+		{ t = 0.32, a = { Root = flota(-0.2, 1, 56), RightShoulder = g(91, 0, 58), LeftShoulder = g(76, 0, -86), LeftElbow = g(45), Waist = g(4, 12), Neck = g(0, -54), LeftHip = g(-18), RightHip = g(20) } },
+		{ t = 0.58, a = {}, e = "s" },
+	},
+	DispararAlto = { -- segundo tiro del combo: salta hacia atrás mientras suelta
+		{ t = 0.05, a = { Root = flota(0.9, 8, 50), RightShoulder = g(96, 0, 50), LeftShoulder = g(92, 0, 50), LeftElbow = g(20), Neck = g(0, -46), RightKnee = g(-80), LeftKnee = g(-50), LeftHip = g(30) } },
+		{ t = 0.14, e = "s", a = { Root = flota(1.6, 14, 60), RightShoulder = g(84, 0, 58), LeftShoulder = g(92, 0, -20), LeftElbow = g(130), Waist = g(-6, 8), Neck = g(-8, -56), RightHip = g(48), RightKnee = g(-96), LeftHip = g(6), LeftKnee = g(-66) } },
+		{ t = 0.18, a = { Root = flota(1.5, 20, 54), RightShoulder = g(86, 0, 56), LeftShoulder = g(84, 0, -86), LeftElbow = g(50), Waist = g(2, 12), Neck = g(-8, -52), RightHip = g(40), RightKnee = g(-80), LeftHip = g(0), LeftKnee = g(-50) } },
+		{ t = 0.34, e = "a", a = { Root = flota(-0.5, 0, 40), RightShoulder = g(70, 0, 40), LeftShoulder = g(40, 0, -50), Waist = g(-16), Neck = g(0, -30), RightHip = g(45), RightKnee = g(-75), LeftHip = g(20), LeftKnee = g(-60) } },
+		{ t = 0.6, a = {}, e = "s" },
 	},
 	Alzar = {
-		{ t = 0.18, a = { RightShoulder = g(175, 0, 20), LeftShoulder = g(175, 0, -20), Waist = g(18), Neck = g(25), RightKnee = g(-15), LeftKnee = g(-15) } },
-		{ t = 0.5, a = { RightShoulder = g(185, 0, 25), LeftShoulder = g(185, 0, -25), Waist = g(22), Neck = g(28) } },
-		{ t = 0.62, a = { RightShoulder = g(60, 0, 10), LeftShoulder = g(60, 0, -10), Waist = g(-28), Neck = g(-10) } },
-		{ t = 0.95, a = {} },
+		{ t = 0.16, a = { RightShoulder = g(40, 0, -30), LeftShoulder = g(40, 0, 30), RightElbow = g(80), LeftElbow = g(80), Waist = g(-30), Neck = g(-18), Root = flota(-0.6), RightKnee = g(-60), LeftKnee = g(-60), RightHip = g(38), LeftHip = g(38) } },
+		{ t = 0.34, a = { RightShoulder = g(178, 0, 26), LeftShoulder = g(178, 0, -26), Waist = g(22), Neck = g(28), Root = flota(0.9), RightKnee = g(-40), LeftKnee = g(-15), RightHip = g(12) } },
+		{ t = 0.52, e = "s", a = { RightShoulder = g(186, 0, 32), LeftShoulder = g(186, 0, -32), Waist = g(26), Neck = g(32), Root = flota(1.2), RightKnee = g(-48), LeftKnee = g(-18), RightHip = g(14) } },
+		{ t = 0.62, e = "a", a = { RightWrist = g(-30), RightShoulder = g(52, 0, 8), LeftShoulder = g(52, 0, -8), Waist = g(-40), Neck = g(-12), Root = flota(-0.6), RightHip = g(50), RightKnee = g(-75), LeftHip = g(-5), LeftKnee = g(-35) } },
+		{ t = 0.86, a = { RightWrist = g(-30), RightShoulder = g(48, 0, 10), LeftShoulder = g(48, 0, -10), Waist = g(-34), Neck = g(-10), Root = flota(-0.55), RightHip = g(46), RightKnee = g(-70), LeftHip = g(-5), LeftKnee = g(-32) } },
+		{ t = 1.2, a = {}, e = "s" },
 	},
 	Explosion = {
-		{ t = 0.18, a = { RightShoulder = g(70, 0, -45), LeftShoulder = g(70, 0, 45), RightElbow = g(70), LeftElbow = g(70), Waist = g(-35), Neck = g(-25), RightKnee = g(-60), LeftKnee = g(-60), RightHip = g(50), LeftHip = g(50) } },
-		{ t = 0.32, a = { RightShoulder = g(30, 0, 105), LeftShoulder = g(30, 0, -105), Waist = g(25), Neck = g(25) } },
-		{ t = 0.6, a = { RightShoulder = g(20, 0, 95), LeftShoulder = g(20, 0, -95), Waist = g(18) } },
-		{ t = 0.85, a = {} },
+		{ t = 0.2, a = { RightShoulder = g(72, 0, -48), LeftShoulder = g(72, 0, 48), RightElbow = g(85), LeftElbow = g(85), Waist = g(-42), Neck = g(-30), Root = flota(-1), RightKnee = g(-90), LeftKnee = g(-90), RightHip = g(65), LeftHip = g(65) } },
+		{ t = 0.32, e = "a", a = { RightShoulder = g(30, 0, 112), LeftShoulder = g(30, 0, -112), Waist = g(30), Neck = g(32), Root = flota(1.3), RightHip = g(-16), LeftHip = g(-16), RightKnee = g(-20), LeftKnee = g(-20) } },
+		{ t = 0.68, e = "s", a = { RightShoulder = g(22, 0, 100), LeftShoulder = g(22, 0, -100), Waist = g(22), Neck = g(24), Root = flota(1), RightKnee = g(-35), LeftKnee = g(-12) } },
+		{ t = 1, a = {}, e = "s" },
+	},
+	-- Junta energía junto a la cadera y la suelta hacia adelante con las dos manos.
+	Cargar = {
+		{ t = 0.16, a = { RightWrist = g(-70), RightShoulder = g(5, 0, 30), RightElbow = g(80), LeftShoulder = g(62, 0, 52), LeftElbow = g(70), Waist = g(-16, -52), Neck = g(6, 46), Root = flota(-0.8, 0, -18), RightHip = g(15), RightKnee = g(-65), LeftHip = g(58), LeftKnee = g(-68) } },
+		{ t = 0.5, e = "s", a = { RightWrist = g(-74), RightShoulder = g(-8, 0, 34), RightElbow = g(88), LeftShoulder = g(56, 0, 56), LeftElbow = g(78), Waist = g(-20, -58), Neck = g(6, 50), Root = flota(-1, 0, -22), RightHip = g(12), RightKnee = g(-72), LeftHip = g(64), LeftKnee = g(-76) } },
+		{ t = 0.82, e = "s", a = { RightWrist = g(-74), RightShoulder = g(-14, 0, 36), RightElbow = g(92), LeftShoulder = g(54, 0, 58), LeftElbow = g(82), Waist = g(-24, -62), Neck = g(6, 52), Root = flota(-1.15, 2, -24), RightHip = g(10), RightKnee = g(-76), LeftHip = g(68), LeftKnee = g(-80) } },
+		{ t = 0.9, a = { RightWrist = g(-82), RightShoulder = g(98, 0, -8), LeftShoulder = g(98, 0, 10), Waist = g(-24, 14), Neck = g(4, -8), Root = flota(-0.6, -8), LeftHip = g(70), LeftKnee = g(-58), RightHip = g(-46), RightKnee = g(-8) } },
+		{ t = 1.5, e = "s", a = { RightWrist = g(-82), RightShoulder = g(94, 0, -8), LeftShoulder = g(94, 0, 10), Waist = g(-10, 10), Neck = g(4, -6), Root = flota(-0.5, 4), LeftHip = g(56), LeftKnee = g(-46), RightHip = g(-38), RightKnee = g(-10) } },
+		{ t = 1.95, a = {}, e = "s" },
+	},
+	-- Flota, dibuja un círculo con las manos y aprieta el puño.
+	Invocar = {
+		{ t = 0.18, a = { RightShoulder = g(35, 0, 55), LeftShoulder = g(35, 0, -55), Waist = g(12), Neck = g(18), Root = flota(1, -4), RightKnee = g(-40), LeftKnee = g(-20) } },
+		{ t = 0.45, e = "s", a = { RightShoulder = g(168, 0, 48), LeftShoulder = g(168, 0, -48), Waist = g(22), Neck = g(32), Root = flota(2.2, 0), RightKnee = g(-62), LeftKnee = g(-28), RightHip = g(14) } },
+		{ t = 0.7, e = "s", a = { RightShoulder = g(182, 0, 14), LeftShoulder = g(182, 0, -14), Waist = g(26), Neck = g(34), Root = flota(2.6, 0), RightKnee = g(-68), LeftKnee = g(-30), RightHip = g(16) } },
+		{ t = 0.8, a = { RightShoulder = g(96, 0, -14), RightElbow = g(30), LeftShoulder = g(96, 0, 14), LeftElbow = g(30), Waist = g(-26), Neck = g(-4), Root = flota(2.2, -8), RightHip = g(48), RightKnee = g(-90), LeftHip = g(-14), LeftKnee = g(-42) } },
+		{ t = 1.9, e = "s", a = { RightShoulder = g(92, 0, 14), RightElbow = g(22), LeftShoulder = g(92, 0, -14), LeftElbow = g(22), Waist = g(-14), Neck = g(2), Root = flota(1.9, -3), RightHip = g(38), RightKnee = g(-74), LeftHip = g(-10), LeftKnee = g(-34) } },
+		{ t = 2.05, a = { RightShoulder = g(70, 0, -30), RightElbow = g(95), LeftShoulder = g(-20, 0, -40), Waist = g(-18, 24), Neck = g(-8), Root = flota(0.6), RightKnee = g(-50), LeftKnee = g(-30), RightHip = g(30) } },
+		{ t = 2.45, a = {}, e = "s" },
 	},
 	Deslizar = {
-		{ t = 0.06, a = { Waist = g(-45, 20), RightShoulder = g(-60, 0, 25), LeftShoulder = g(-60, 0, -25), RightHip = g(70), RightKnee = g(-70), LeftHip = g(-35), LeftKnee = g(-20) } },
-		{ t = 0.3, a = { Waist = g(-45, 20), RightShoulder = g(-60, 0, 25), LeftShoulder = g(-60, 0, -25), RightHip = g(70), RightKnee = g(-70), LeftHip = g(-35), LeftKnee = g(-20) } },
-		{ t = 0.5, a = {} },
+		{ t = 0.06, a = { Waist = g(-50, 22), Root = flota(-0.8, -14), RightShoulder = g(-70, 0, 30), LeftShoulder = g(-70, 0, -30), RightHip = g(84), RightKnee = g(-84), LeftHip = g(-44), LeftKnee = g(-10), Neck = g(30) } },
+		{ t = 0.28, a = { Waist = g(-50, 22), Root = flota(-0.8, -14), RightShoulder = g(-70, 0, 30), LeftShoulder = g(-70, 0, -30), RightHip = g(84), RightKnee = g(-84), LeftHip = g(-44), LeftKnee = g(-10), Neck = g(30) } },
+		{ t = 0.38, a = { Waist = g(-22, -38), Root = flota(-0.7, 0, -30), RightShoulder = g(60, 0, 66), LeftShoulder = g(20, 0, -50), RightHip = g(30), RightKnee = g(-70), LeftHip = g(46), LeftKnee = g(-46) } },
+		{ t = 0.65, a = {}, e = "s" },
 	},
 	Esquivar = {
 		{ t = 0.08, a = { Root = g(-95), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
-		{ t = 0.2, a = { Root = g(-220), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
+		{ t = 0.2, e = "l", a = { Root = g(-220), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
 		{ t = 0.32, a = { Root = g(-359.9), Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
 		{ t = 0.321, a = { Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
 		{ t = 0.45, a = {} },
@@ -109,91 +235,236 @@ local POSES: { [string]: { Cuadro } } = {
 	Beber = {
 		{ t = 0.18, a = { RightShoulder = g(105, 0, -18), RightElbow = g(95), RightWrist = g(-30), Neck = g(5) } },
 		{ t = 0.6, a = { RightShoulder = g(120, 0, -22), RightElbow = g(110), RightWrist = g(-50), Neck = g(28), Waist = g(12), LeftShoulder = g(-15, 0, -15) } },
-		{ t = 0.85, a = {} },
+		{ t = 0.85, a = {}, e = "s" },
 	},
+	Herido = {
+		{ t = 0.05, a = { Waist = g(20, 16), Neck = g(16), RightShoulder = g(22, 0, 28), LeftShoulder = g(22, 0, -28), Root = flota(-0.1, 6) } },
+		{ t = 0.28, a = {}, e = "s" },
+	},
+
+	-- ===== Sacar lo que llevas en la mano =====
+	Desenvainar = {
+		{ t = 0.1, a = { RightShoulder = g(205, 0, -6), RightElbow = g(118), RightWrist = g(-30), Waist = g(4, 26), LeftShoulder = g(10, 0, -20) } },
+		{ t = 0.2, e = "a", a = { RightShoulder = g(172, 0, 48), RightElbow = g(20), RightWrist = g(-80), Waist = g(8, -22), LeftShoulder = g(20, 0, -40) } },
+		{ t = 0.31, a = { RightShoulder = g(70, 0, 64), RightWrist = g(-84), Waist = g(-10, -34), LeftShoulder = g(-20, 0, -40), Root = flota(-0.3), RightKnee = g(-28), LeftKnee = g(-20), RightHip = g(14), LeftHip = g(14) } },
+		{ t = 0.6, a = {}, e = "s" },
+	},
+	Convocar = {
+		{ t = 0.12, a = { RightShoulder = g(20, 0, 34), RightElbow = g(70), Waist = g(-8, -22), Neck = g(-14) } },
+		{ t = 0.26, a = { RightShoulder = g(88, 0, 22), RightElbow = g(38), Waist = g(8, 12), Neck = g(8), LeftShoulder = g(-20, 0, -26) } },
+		{ t = 0.55, a = {}, e = "s" },
+	},
+
+	-- ===== Escena del arma escondida =====
+	Jalar = {
+		{ t = 0.18, a = { RightShoulder = g(58, 0, -20), LeftShoulder = g(58, 0, 20), RightElbow = g(14), LeftElbow = g(14), Waist = g(-26), Neck = g(-14), Root = flota(-0.5), RightHip = g(40), RightKnee = g(-52), LeftHip = g(22), LeftKnee = g(-46) } },
+		{ t = 0.4, e = "s", a = { RightShoulder = g(74, 0, -18), LeftShoulder = g(74, 0, 18), RightElbow = g(8), LeftElbow = g(8), Waist = g(-2), Neck = g(10), Root = flota(-0.75, 10), RightHip = g(52), RightKnee = g(-58), LeftHip = g(30), LeftKnee = g(-52) } },
+		{ t = 0.62, e = "s", a = { RightShoulder = g(58, 0, -20), LeftShoulder = g(58, 0, 20), RightElbow = g(14), LeftElbow = g(14), Waist = g(-26), Neck = g(-14), Root = flota(-0.5), RightHip = g(40), RightKnee = g(-52), LeftHip = g(22), LeftKnee = g(-46) } },
+	},
+	Sacar = {
+		{ t = 0.12, a = { RightShoulder = g(50, 0, -18), LeftShoulder = g(50, 0, 18), Waist = g(-34), Root = flota(-1), RightHip = g(60), RightKnee = g(-90), LeftHip = g(50), LeftKnee = g(-84) } },
+		{ t = 0.42, a = { RightWrist = g(-84), RightShoulder = g(180, 0, 6), LeftShoulder = g(-24, 0, -34), Waist = g(16), Neck = g(24), Root = flota(0.4), RightHip = g(-6), LeftHip = g(12), LeftKnee = g(-18) } },
+		{ t = 1.6, e = "s", a = { RightWrist = g(-84), RightShoulder = g(182, 0, 4), LeftShoulder = g(-16, 0, -30), Waist = g(12), Neck = g(20), RightHip = g(-4), LeftHip = g(10), LeftKnee = g(-14) } },
+		{ t = 3.15, e = "s", a = { RightWrist = g(-84), RightShoulder = g(184, 0, 4), LeftShoulder = g(-10, 0, -26), Waist = g(16), Neck = g(26), RightHip = g(-4), LeftHip = g(10), LeftKnee = g(-14) } },
+		{ t = 3.24, a = { RightWrist = g(-84), RightShoulder = g(178, 0, 2), LeftShoulder = g(42, 0, -80), Waist = g(-10), Neck = g(-10), Root = flota(-0.9), RightHip = g(46), RightKnee = g(-76), LeftHip = g(30), LeftKnee = g(-66) } },
+		{ t = 4.3, e = "s", a = { RightWrist = g(-84), RightShoulder = g(182, 0, 4), LeftShoulder = g(36, 0, -86), Waist = g(18), Neck = g(28), Root = flota(0.9), RightKnee = g(-34), LeftKnee = g(-12) } },
+		{ t = 4.9, e = "s", a = { RightWrist = g(-84), RightShoulder = g(120, 0, 40), LeftShoulder = g(10, 0, -30), Waist = g(0, -20), Root = flota(0.1) } },
+		{ t = 5.4, a = { RightWrist = g(-48), RightShoulder = g(66, 0, -16), RightElbow = g(70), LeftShoulder = g(-8, 0, -14), Waist = g(2, 12), Neck = g(-4, -8) } },
+		{ t = 8.3, e = "s", a = { RightWrist = g(-46), RightShoulder = g(68, 0, -14), RightElbow = g(68), LeftShoulder = g(-10, 0, -16), Waist = g(4, 8), Neck = g(-2, -6) } },
+		{ t = 8.8, a = {}, e = "s" },
+	},
+	Ritual = {
+		{ t = 0.3, a = { Root = flota(1.4, -5), RightShoulder = g(55, 0, 72), LeftShoulder = g(55, 0, -72), Neck = g(26), Waist = g(16), RightKnee = g(-34), LeftKnee = g(-16) } },
+		{ t = 0.95, e = "s", a = { Root = flota(2.6), RightShoulder = g(130, 0, 66), LeftShoulder = g(130, 0, -66), Neck = g(32), Waist = g(22), RightKnee = g(-52), LeftKnee = g(-24), RightHip = g(10) } },
+		{ t = 1.12, a = { Root = flota(2.2), RightShoulder = g(72, 0, -42), RightElbow = g(98), LeftShoulder = g(72, 0, 42), LeftElbow = g(98), Waist = g(-26), Neck = g(-26), RightHip = g(70), LeftHip = g(70), RightKnee = g(-100), LeftKnee = g(-100) } },
+		{ t = 1.28, a = { Root = flota(2.4), RightShoulder = g(28, 0, 108), LeftShoulder = g(28, 0, -108), Waist = g(28), Neck = g(30), RightHip = g(-14), LeftHip = g(-14) } },
+		{ t = 1.9, a = {}, e = "s" },
+	},
+
 	-- ===== Versiones despertadas (reworks): más grandes, con el cuerpo en el aire =====
+	["TajoAlto+"] = {
+		{ t = 0.05, a = { Root = flota(1.2, 40), RightShoulder = g(190, 0, 20), LeftShoulder = g(180, 0, -10), Waist = g(20, -20), RightHip = g(80), RightKnee = g(-110), LeftHip = g(80), LeftKnee = g(-110) } },
+		{ t = 0.1, e = "l", a = { Root = flota(2, 170), RightShoulder = g(195, 0, 15), LeftShoulder = g(185, 0, -10), Waist = g(15), RightHip = g(90), RightKnee = g(-120), LeftHip = g(90), LeftKnee = g(-120) } },
+		{ t = 0.16, e = "l", a = { Root = flota(1.6, 320), RightWrist = g(-60), RightShoulder = g(90, 0, -6), LeftShoulder = g(90, 0, 8), Waist = g(-20), RightHip = g(50), RightKnee = g(-70), LeftKnee = g(-60) } },
+		{ t = 0.21, a = { Root = flota(-0.7, 359.9), RightWrist = g(-40), RightShoulder = g(10, 0, -18), LeftShoulder = g(14, 0, 16), Waist = g(-54, 12), RightHip = g(86), RightKnee = g(-102), LeftHip = g(-30), LeftKnee = g(-42) } },
+		{ t = 0.211, a = { Root = flota(-0.7), RightWrist = g(-40), RightShoulder = g(10, 0, -18), LeftShoulder = g(14, 0, 16), Waist = g(-54, 12), RightHip = g(86), RightKnee = g(-102), LeftHip = g(-30), LeftKnee = g(-42) } },
+		{ t = 0.4, a = { Root = flota(-0.65), RightWrist = g(-40), RightShoulder = g(10, 0, -18), LeftShoulder = g(14, 0, 16), Waist = g(-46, 12), RightHip = g(80), RightKnee = g(-96), LeftHip = g(-28), LeftKnee = g(-40) } },
+		{ t = 0.7, a = {}, e = "s" },
+	},
 	["TajoFuerte+"] = {
-		{ t = 0.12, a = { Root = flota(2, 0, -130), RightShoulder = g(190, 0, 30), LeftShoulder = g(160, 0, 10), Waist = g(20, -30), RightKnee = g(-70), LeftKnee = g(-40) } },
-		{ t = 0.24, a = { Root = flota(3.4, 0, -290), RightShoulder = g(195, 0, 20), LeftShoulder = g(180, 0, 0), Waist = g(25, -20), RightKnee = g(-80), LeftKnee = g(-60) } },
-		{ t = 0.33, a = { Root = flota(0.6, 0, -359.9), RightWrist = g(-25), RightShoulder = g(15, 0, -25), LeftShoulder = g(15, 0, 25), Waist = g(-45, 25), RightHip = g(60), RightKnee = g(-70), LeftHip = g(-35) } },
-		{ t = 0.331, a = { Root = flota(0.6), RightWrist = g(-25), RightShoulder = g(15, 0, -25), LeftShoulder = g(15, 0, 25), Waist = g(-45, 25), RightHip = g(60), RightKnee = g(-70), LeftHip = g(-35) } },
-		{ t = 0.8, a = {} },
+		{ t = 0.1, a = { Root = flota(1.6, 0, -120), RightShoulder = g(190, 0, 30), LeftShoulder = g(160, 0, 10), Waist = g(20, -30), RightKnee = g(-70), LeftKnee = g(-40) } },
+		{ t = 0.2, e = "l", a = { Root = flota(3.2, -10, -280), RightShoulder = g(195, 0, 20), LeftShoulder = g(180, 0, 0), Waist = g(25, -20), RightKnee = g(-80), LeftKnee = g(-60) } },
+		{ t = 0.27, e = "l", a = { Root = flota(3.4, 10, -400), RightShoulder = g(200, 0, 18), LeftShoulder = g(190, 0, 0), Waist = g(28, -14), RightKnee = g(-90), LeftKnee = g(-70) } },
+		{ t = 0.33, a = { Root = flota(-0.6, 0, -359.9), RightWrist = g(-35), RightShoulder = g(12, 0, -28), LeftShoulder = g(14, 0, 25), Waist = g(-52, 28), RightHip = g(78), RightKnee = g(-90), LeftHip = g(-42) } },
+		{ t = 0.331, a = { Root = flota(-0.6), RightWrist = g(-35), RightShoulder = g(12, 0, -28), LeftShoulder = g(14, 0, 25), Waist = g(-52, 28), RightHip = g(78), RightKnee = g(-90), LeftHip = g(-42) } },
+		{ t = 0.6, a = { Root = flota(-0.6), RightWrist = g(-35), RightShoulder = g(10, 0, -34), LeftShoulder = g(12, 0, 26), Waist = g(-46, 32), RightHip = g(74), RightKnee = g(-86), LeftHip = g(-40) } },
+		{ t = 0.95, a = {}, e = "s" },
 	},
 	["Giro+"] = {
 		{ t = 0.1, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 85), LeftShoulder = g(88, 0, -85), Root = flota(1, 0, 170), RightKnee = g(-60) } },
-		{ t = 0.2, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 88), LeftShoulder = g(88, 0, -88), Root = flota(1.8, -12, 340), RightKnee = g(-70), LeftKnee = g(-30) } },
-		{ t = 0.32, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 88), LeftShoulder = g(88, 0, -88), Root = flota(1.8, 12, 505), LeftKnee = g(-70), RightKnee = g(-30) } },
-		{ t = 0.42, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 80), LeftShoulder = g(70, 0, -80), Root = flota(0.8, 0, 660), RightKnee = g(-50) } },
-		{ t = 0.5, a = { RightWrist = g(-60), RightShoulder = g(60, 0, 50), LeftShoulder = g(30, 0, -50), Root = flota(0.1, 0, 719.9), RightHip = g(40), RightKnee = g(-60) } },
-		{ t = 0.75, a = {} },
+		{ t = 0.18, e = "l", a = { RightWrist = g(-85), RightShoulder = g(88, 0, 88), LeftShoulder = g(88, 0, -88), Root = flota(2, -14, 340), RightKnee = g(-70), LeftKnee = g(-30) } },
+		{ t = 0.27, e = "l", a = { RightWrist = g(-85), RightShoulder = g(88, 0, 88), LeftShoulder = g(88, 0, -88), Root = flota(2.4, 14, 510), LeftKnee = g(-70), RightKnee = g(-30) } },
+		{ t = 0.36, e = "l", a = { RightWrist = g(-85), RightShoulder = g(100, 0, 88), LeftShoulder = g(100, 0, -88), Root = flota(2.2, -14, 680), LeftKnee = g(-30), RightKnee = g(-70) } },
+		{ t = 0.45, e = "l", a = { RightWrist = g(-85), RightShoulder = g(88, 0, 80), LeftShoulder = g(70, 0, -80), Root = flota(1, 0, 850), RightKnee = g(-50) } },
+		{ t = 0.55, a = { RightWrist = g(-70), RightShoulder = g(52, 0, 66), LeftShoulder = g(20, 0, -60), Root = flota(-0.7, 0, 1010), RightHip = g(60), RightKnee = g(-95), LeftHip = g(-12), LeftKnee = g(-40) } },
+		{ t = 0.64, a = { RightWrist = g(-70), RightShoulder = g(48, 0, 70), LeftShoulder = g(20, 0, -60), Root = flota(-0.7, 0, 1079.9), RightHip = g(60), RightKnee = g(-95), LeftHip = g(-12), LeftKnee = g(-40) } },
+		{ t = 0.641, a = { RightWrist = g(-70), RightShoulder = g(48, 0, 70), LeftShoulder = g(20, 0, -60), Root = flota(-0.7), RightHip = g(60), RightKnee = g(-95), LeftHip = g(-12), LeftKnee = g(-40) } },
+		{ t = 0.95, a = {}, e = "s" },
 	},
 	["Estocada+"] = {
-		{ t = 0.05, a = { RightWrist = g(-90), RightShoulder = g(40, 0, 20), RightElbow = g(80), Waist = g(-15, -55) } },
-		{ t = 0.12, a = { Root = flota(0.6, -55, 60), RightWrist = g(-80), RightShoulder = g(170, 0, -5), LeftShoulder = g(-30, 0, -12), Waist = g(-5, 25), RightHip = g(-10), LeftHip = g(-25) } },
-		{ t = 0.3, a = { Root = flota(0.8, -60, 225), RightWrist = g(-80), RightShoulder = g(175, 0, -5), LeftShoulder = g(-30, 0, -12), LeftHip = g(-20) } },
-		{ t = 0.42, a = { RightWrist = g(-60), RightShoulder = g(95, 0, 40), Waist = g(-30, 40), RightHip = g(70), RightKnee = g(-75), LeftHip = g(-40) } },
-		{ t = 0.75, a = {} },
+		{ t = 0.05, a = { RightWrist = g(-90), RightShoulder = g(40, 0, 20), RightElbow = g(80), Waist = g(-15, -55), Root = flota(-0.6) } },
+		{ t = 0.11, a = { Root = flota(0.6, -60, 60), RightWrist = g(-82), RightShoulder = g(172, 0, -5), LeftShoulder = g(-30, 0, -12), Waist = g(-5, 25), RightHip = g(-10), LeftHip = g(-25) } },
+		{ t = 0.19, e = "l", a = { Root = flota(0.8, -66, 215), RightWrist = g(-82), RightShoulder = g(175, 0, -5), LeftShoulder = g(-30, 0, -12), LeftHip = g(-20) } },
+		{ t = 0.27, e = "l", a = { Root = flota(0.8, -66, 370), RightWrist = g(-82), RightShoulder = g(175, 0, -5), LeftShoulder = g(-30, 0, -12), LeftHip = g(-20) } },
+		{ t = 0.38, a = { RightWrist = g(-85), RightShoulder = g(72, 0, 88), Waist = g(-14, -40), LeftShoulder = g(-20, 0, -50), Root = flota(-1, 0, -24), RightHip = g(56), RightKnee = g(-98), LeftHip = g(-22), LeftKnee = g(-52) } },
+		{ t = 0.6, a = { RightWrist = g(-85), RightShoulder = g(66, 0, 90), Waist = g(-12, -44), LeftShoulder = g(-20, 0, -50), Root = flota(-1, 0, -24), RightHip = g(56), RightKnee = g(-98), LeftHip = g(-22), LeftKnee = g(-52) } },
+		{ t = 0.95, a = {}, e = "s" },
 	},
 	["Salto+"] = {
-		{ t = 0.1, a = { Root = flota(2, 120), RightHip = g(80), RightKnee = g(-110), LeftHip = g(80), LeftKnee = g(-110), RightShoulder = g(150), LeftShoulder = g(150) } },
-		{ t = 0.22, a = { Root = flota(3.4, 280), RightHip = g(80), RightKnee = g(-110), LeftHip = g(80), LeftKnee = g(-110), RightShoulder = g(180), LeftShoulder = g(180) } },
-		{ t = 0.33, a = { Root = flota(-0.6, 359.9), RightShoulder = g(20), LeftShoulder = g(20), Waist = g(-50), RightHip = g(80), RightKnee = g(-95), LeftHip = g(-10), LeftKnee = g(-50) } },
-		{ t = 0.331, a = { Root = flota(-0.6), RightShoulder = g(20), LeftShoulder = g(20), Waist = g(-50), RightHip = g(80), RightKnee = g(-95), LeftHip = g(-10), LeftKnee = g(-50) } },
-		{ t = 0.55, a = { Root = flota(-0.5), RightShoulder = g(20), LeftShoulder = g(20), Waist = g(-42), RightHip = g(75), RightKnee = g(-90), LeftKnee = g(-45) } },
-		{ t = 0.85, a = {} },
+		{ t = 0.07, a = { Root = flota(1.6, -120), RightHip = g(80), RightKnee = g(-110), LeftHip = g(80), LeftKnee = g(-110), RightShoulder = g(150), LeftShoulder = g(150) } },
+		{ t = 0.14, e = "l", a = { Root = flota(3.2, -280), RightHip = g(90), RightKnee = g(-120), LeftHip = g(90), LeftKnee = g(-120), RightShoulder = g(170), LeftShoulder = g(170), Waist = g(-30) } },
+		{ t = 0.21, e = "l", a = { Root = flota(3.4, -440), RightHip = g(90), RightKnee = g(-120), LeftHip = g(90), LeftKnee = g(-120), RightShoulder = g(180), LeftShoulder = g(180), Waist = g(-30) } },
+		{ t = 0.28, e = "l", a = { Root = flota(1.8, -600), RightHip = g(60), RightKnee = g(-80), LeftKnee = g(-60), RightShoulder = g(200), LeftShoulder = g(195), Waist = g(15) } },
+		{ t = 0.34, a = { Root = flota(-0.9, -719.9), RightWrist = g(-20), RightShoulder = g(18), LeftShoulder = g(20), Waist = g(-56), RightHip = g(86), RightKnee = g(-112), LeftHip = g(-12), LeftKnee = g(-66) } },
+		{ t = 0.341, a = { Root = flota(-0.9), RightWrist = g(-20), RightShoulder = g(18), LeftShoulder = g(20), Waist = g(-56), RightHip = g(86), RightKnee = g(-112), LeftHip = g(-12), LeftKnee = g(-66) } },
+		{ t = 0.58, a = { Root = flota(-0.85), RightWrist = g(-20), RightShoulder = g(18), LeftShoulder = g(20), Waist = g(-48), RightHip = g(82), RightKnee = g(-106), LeftHip = g(-10), LeftKnee = g(-62) } },
+		{ t = 0.95, a = {}, e = "s" },
 	},
 	["GolpeSuelo+"] = {
-		{ t = 0.2, a = { Root = flota(3.2, 14), RightShoulder = g(200, 0, 12), LeftShoulder = g(200, 0, -12), Waist = g(32), RightHip = g(-20), LeftHip = g(30), RightKnee = g(-80), LeftKnee = g(-90) } },
-		{ t = 0.29, a = { Root = flota(-0.7), RightShoulder = g(28, 0, -10), LeftShoulder = g(32, 0, 10), Waist = g(-60), RightHip = g(75), RightKnee = g(-105), LeftHip = g(-15), LeftKnee = g(-75) } },
-		{ t = 0.6, a = { Root = flota(-0.7), RightShoulder = g(28, 0, -10), LeftShoulder = g(32, 0, 10), Waist = g(-50), RightHip = g(70), RightKnee = g(-100), LeftHip = g(-10), LeftKnee = g(-70) } },
-		{ t = 0.9, a = {} },
+		{ t = 0.1, a = { RightShoulder = g(60, 0, 40), LeftShoulder = g(60, 0, -40), Waist = g(-30), Root = flota(-1), RightHip = g(60), LeftHip = g(60), RightKnee = g(-100), LeftKnee = g(-100) } },
+		{ t = 0.24, e = "s", a = { Root = flota(3.6, 16), RightShoulder = g(204, 0, 14), LeftShoulder = g(204, 0, -14), Waist = g(34), Neck = g(16), RightHip = g(-24), LeftHip = g(28), RightKnee = g(-85), LeftKnee = g(-95) } },
+		{ t = 0.31, e = "a", a = { Root = flota(-0.9), RightWrist = g(-25), RightShoulder = g(26, 0, -10), LeftShoulder = g(30, 0, 10), Waist = g(-62), RightHip = g(82), RightKnee = g(-112), LeftHip = g(-15), LeftKnee = g(-80) } },
+		{ t = 0.65, a = { Root = flota(-0.9), RightWrist = g(-25), RightShoulder = g(26, 0, -10), LeftShoulder = g(30, 0, 10), Waist = g(-52), RightHip = g(78), RightKnee = g(-106), LeftHip = g(-10), LeftKnee = g(-74) } },
+		{ t = 1, a = {}, e = "s" },
 	},
 	["Ascendente+"] = {
-		{ t = 0.1, a = { RightShoulder = g(-50, 0, 20), Waist = g(-45, -45), RightKnee = g(-80), LeftKnee = g(-80), RightHip = g(60), LeftHip = g(60), Root = flota(-0.8) } },
-		{ t = 0.24, a = { Root = flota(3.2, 0, 175), RightWrist = g(-50), RightShoulder = g(190, 0, -10), Waist = g(28, 30), LeftShoulder = g(-40, 0, -50), RightKnee = g(-70) } },
-		{ t = 0.4, a = { Root = flota(2.4, 0, 345), RightWrist = g(-50), RightShoulder = g(185, 0, 0), Waist = g(18), LeftShoulder = g(-30, 0, -50), RightKnee = g(-50) } },
-		{ t = 0.75, a = {} },
+		{ t = 0.1, a = { RightWrist = g(-60), RightShoulder = g(-52, 0, 28), LeftShoulder = g(50, 0, -10), Waist = g(-46, -50), RightKnee = g(-90), LeftKnee = g(-90), RightHip = g(62), LeftHip = g(62), Root = flota(-1.1) } },
+		{ t = 0.19, e = "a", a = { Root = flota(2.2, 8, 130), RightWrist = g(-78), RightShoulder = g(150, 0, -8), Waist = g(20, 26), LeftShoulder = g(-40, 0, -50), RightKnee = g(-70), LeftHip = g(40), LeftKnee = g(-90) } },
+		{ t = 0.29, e = "l", a = { Root = flota(4, 8, 300), RightWrist = g(-80), RightShoulder = g(192, 0, -4), Waist = g(26, 14), Neck = g(18), LeftShoulder = g(-34, 0, -56), RightKnee = g(-60), LeftHip = g(34), LeftKnee = g(-90) } },
+		{ t = 0.4, e = "l", a = { Root = flota(4.2, 4, 460), RightWrist = g(-80), RightShoulder = g(194, 0, 0), Waist = g(24), Neck = g(20), LeftShoulder = g(-30, 0, -60), RightKnee = g(-50), LeftKnee = g(-80) } },
+		{ t = 0.54, e = "a", a = { Root = flota(1, 0, 620), RightShoulder = g(120, 0, 30), Waist = g(0), LeftShoulder = g(10, 0, -60), RightKnee = g(-60), LeftKnee = g(-60), RightHip = g(30), LeftHip = g(30) } },
+		{ t = 0.62, a = { Root = flota(-0.9, 0, 719.9), RightWrist = g(-60), RightShoulder = g(60, 0, 50), Waist = g(-26, -14), LeftShoulder = g(30, 0, -50), RightKnee = g(-90), LeftKnee = g(-70), RightHip = g(60), LeftHip = g(20) } },
+		{ t = 0.621, a = { Root = flota(-0.9), RightWrist = g(-60), RightShoulder = g(60, 0, 50), Waist = g(-26, -14), LeftShoulder = g(30, 0, -50), RightKnee = g(-90), LeftKnee = g(-70), RightHip = g(60), LeftHip = g(20) } },
+		{ t = 0.95, a = {}, e = "s" },
 	},
-	["Lanzar+"] = {
-		{ t = 0.1, a = { Root = flota(1.2, 0, -40), RightShoulder = g(70, 0, 60), LeftShoulder = g(70, 0, 10), RightElbow = g(100), LeftElbow = g(80), Waist = g(12, -30), RightKnee = g(-70), LeftKnee = g(-30) } },
-		{ t = 0.2, a = { Root = flota(1.6, -12), RightShoulder = g(98, 0, -8), LeftShoulder = g(98, 0, 8), Waist = g(-18), Neck = g(10), RightHip = g(35), RightKnee = g(-75), LeftHip = g(-25) } },
-		{ t = 0.4, a = { Root = flota(1.2, -6), RightShoulder = g(95, 0, -4), LeftShoulder = g(95, 0, 4), Waist = g(-10), RightHip = g(25), RightKnee = g(-60) } },
-		{ t = 0.7, a = {} },
+	["LanzarGiro+"] = {
+		{ t = 0.05, a = { Root = flota(1.2, 0, -130), RightShoulder = g(85, 0, 80), LeftShoulder = g(85, 0, -80), RightKnee = g(-80), LeftKnee = g(-30) } },
+		{ t = 0.1, e = "l", a = { Root = flota(1.9, 0, -270), RightShoulder = g(95, 0, 60), LeftShoulder = g(95, 0, -60), RightKnee = g(-90), LeftKnee = g(-40) } },
+		{ t = 0.15, a = { Root = flota(1.9, -12, -359.9), RightShoulder = g(102, 0, -10), LeftShoulder = g(102, 0, 10), Waist = g(-22), Neck = g(10), RightHip = g(42), RightKnee = g(-88), LeftHip = g(-26) } },
+		{ t = 0.151, a = { Root = flota(1.9, -12), RightShoulder = g(102, 0, -10), LeftShoulder = g(102, 0, 10), Waist = g(-22), Neck = g(10), RightHip = g(42), RightKnee = g(-88), LeftHip = g(-26) } },
+		{ t = 0.34, a = { Root = flota(1.5, -6), RightShoulder = g(96, 0, -4), LeftShoulder = g(96, 0, 4), Waist = g(-14), RightHip = g(34), RightKnee = g(-72), LeftHip = g(-18) } },
+		{ t = 0.65, a = {}, e = "s" },
 	},
 	["Alzar+"] = {
-		{ t = 0.18, a = { Root = flota(2.2, 0, 130), RightShoulder = g(140, 0, 50), LeftShoulder = g(140, 0, -50), Waist = g(20), Neck = g(25), RightKnee = g(-60), LeftKnee = g(-35) } },
-		{ t = 0.34, a = { Root = flota(3.4, 0, 285), RightShoulder = g(165, 0, 45), LeftShoulder = g(165, 0, -45), Waist = g(24), Neck = g(30), RightKnee = g(-65), LeftKnee = g(-40) } },
-		{ t = 0.5, a = { Root = flota(4, 0, 359.9), RightShoulder = g(180, 0, 35), LeftShoulder = g(180, 0, -35), Waist = g(28), Neck = g(32), RightKnee = g(-70), LeftKnee = g(-40) } },
-		{ t = 0.501, a = { Root = flota(4), RightShoulder = g(180, 0, 35), LeftShoulder = g(180, 0, -35), Waist = g(28), Neck = g(32), RightKnee = g(-70), LeftKnee = g(-40) } },
-		{ t = 0.62, a = { Root = flota(3), RightShoulder = g(50, 0, 10), LeftShoulder = g(50, 0, -10), Waist = g(-38), Neck = g(-10), RightKnee = g(-60), LeftKnee = g(-60) } },
-		{ t = 1.1, a = {} },
+		{ t = 0.14, a = { RightShoulder = g(40, 0, -34), LeftShoulder = g(40, 0, 34), RightElbow = g(90), LeftElbow = g(90), Waist = g(-36), Neck = g(-20), Root = flota(-0.9), RightKnee = g(-80), LeftKnee = g(-80), RightHip = g(52), LeftHip = g(52) } },
+		{ t = 0.26, a = { Root = flota(2.2, 0, 150), RightShoulder = g(140, 0, 54), LeftShoulder = g(140, 0, -54), Waist = g(20), Neck = g(25), RightKnee = g(-60), LeftKnee = g(-35) } },
+		{ t = 0.4, e = "l", a = { Root = flota(3.8, 0, 300), RightShoulder = g(168, 0, 46), LeftShoulder = g(168, 0, -46), Waist = g(24), Neck = g(30), RightKnee = g(-68), LeftKnee = g(-40) } },
+		{ t = 0.52, a = { Root = flota(4.2, 0, 359.9), RightShoulder = g(186, 0, 34), LeftShoulder = g(186, 0, -34), Waist = g(30), Neck = g(34), RightKnee = g(-74), LeftKnee = g(-42), RightHip = g(14) } },
+		{ t = 0.521, a = { Root = flota(4.2), RightShoulder = g(186, 0, 34), LeftShoulder = g(186, 0, -34), Waist = g(30), Neck = g(34), RightKnee = g(-74), LeftKnee = g(-42), RightHip = g(14) } },
+		{ t = 0.62, e = "a", a = { Root = flota(3.4, -10), RightWrist = g(-30), RightShoulder = g(50, 0, 8), LeftShoulder = g(50, 0, -8), Waist = g(-42), Neck = g(-10), RightKnee = g(-90), LeftKnee = g(-60), RightHip = g(60) } },
+		{ t = 0.95, e = "s", a = { Root = flota(3, -5), RightWrist = g(-30), RightShoulder = g(56, 0, 16), LeftShoulder = g(56, 0, -16), Waist = g(-28), Neck = g(-6), RightKnee = g(-80), LeftKnee = g(-50), RightHip = g(46) } },
+		{ t = 1.4, a = {}, e = "s" },
 	},
 	["Explosion+"] = {
-		{ t = 0.18, a = { Root = flota(1.6, 0, 170), RightShoulder = g(70, 0, -50), LeftShoulder = g(70, 0, 50), RightElbow = g(90), LeftElbow = g(90), Waist = g(-40), Neck = g(-30), RightHip = g(90), LeftHip = g(90), RightKnee = g(-120), LeftKnee = g(-120) } },
-		{ t = 0.25, a = { Root = flota(2.8, 0, 300), RightShoulder = g(50, 0, 30), LeftShoulder = g(50, 0, -30), Waist = g(0) } },
-		{ t = 0.32, a = { Root = flota(3.6, 0, 359.9), RightShoulder = g(30, 0, 115), LeftShoulder = g(30, 0, -115), Waist = g(32), Neck = g(32), RightHip = g(-15), LeftHip = g(-15) } },
-		{ t = 0.321, a = { Root = flota(3.6), RightShoulder = g(30, 0, 115), LeftShoulder = g(30, 0, -115), Waist = g(32), Neck = g(32), RightHip = g(-15), LeftHip = g(-15) } },
-		{ t = 0.75, a = { Root = flota(3), RightShoulder = g(20, 0, 100), LeftShoulder = g(20, 0, -100), Waist = g(22), RightKnee = g(-40) } },
-		{ t = 1.1, a = {} },
+		{ t = 0.14, a = { Root = flota(1.6, 0, 170), RightShoulder = g(70, 0, -50), LeftShoulder = g(70, 0, 50), RightElbow = g(90), LeftElbow = g(90), Waist = g(-40), Neck = g(-30), RightHip = g(90), LeftHip = g(90), RightKnee = g(-120), LeftKnee = g(-120) } },
+		{ t = 0.24, e = "l", a = { Root = flota(3, 0, 340), RightShoulder = g(70, 0, -50), LeftShoulder = g(70, 0, 50), RightElbow = g(90), LeftElbow = g(90), Waist = g(-44), Neck = g(-30), RightHip = g(95), LeftHip = g(95), RightKnee = g(-125), LeftKnee = g(-125) } },
+		{ t = 0.32, a = { Root = flota(4, 0, 359.9), RightShoulder = g(30, 0, 118), LeftShoulder = g(30, 0, -118), Waist = g(36), Neck = g(34), RightHip = g(-18), LeftHip = g(-18), RightKnee = g(-20), LeftKnee = g(-20) } },
+		{ t = 0.321, a = { Root = flota(4), RightShoulder = g(30, 0, 118), LeftShoulder = g(30, 0, -118), Waist = g(36), Neck = g(34), RightHip = g(-18), LeftHip = g(-18), RightKnee = g(-20), LeftKnee = g(-20) } },
+		{ t = 0.9, e = "s", a = { Root = flota(3.4), RightShoulder = g(22, 0, 104), LeftShoulder = g(22, 0, -104), Waist = g(26), Neck = g(26), RightKnee = g(-46), LeftKnee = g(-16) } },
+		{ t = 1.3, a = {}, e = "s" },
 	},
 	["Deslizar+"] = { -- vuela girando como un taladro
 		{ t = 0.07, a = { Root = flota(0.6, -60, 60), RightShoulder = g(-20, 0, 18), LeftShoulder = g(-20, 0, -18), Neck = g(45), RightHip = g(-12), LeftHip = g(-12) } },
-		{ t = 0.17, a = { Root = flota(0.8, -72, 220), RightShoulder = g(-20, 0, 18), LeftShoulder = g(-20, 0, -18), Neck = g(45), RightHip = g(-12), LeftHip = g(-12) } },
-		{ t = 0.28, a = { Root = flota(0.6, -60, 360), RightShoulder = g(-20, 0, 18), LeftShoulder = g(-20, 0, -18), Neck = g(45), RightHip = g(-12), LeftHip = g(-12) } },
-		{ t = 0.4, a = { Waist = g(-25, 20), RightShoulder = g(60, 0, 60), LeftShoulder = g(-40, 0, -40), RightHip = g(60), RightKnee = g(-80), LeftHip = g(-35) } },
-		{ t = 0.7, a = {} },
+		{ t = 0.15, e = "l", a = { Root = flota(0.8, -72, 220), RightShoulder = g(-20, 0, 18), LeftShoulder = g(-20, 0, -18), Neck = g(45), RightHip = g(-12), LeftHip = g(-12) } },
+		{ t = 0.23, e = "l", a = { Root = flota(0.8, -72, 380), RightShoulder = g(-20, 0, 18), LeftShoulder = g(-20, 0, -18), Neck = g(45), RightHip = g(-12), LeftHip = g(-12) } },
+		{ t = 0.36, a = { Root = flota(-0.9, 0, 340), Waist = g(-26, -30), RightShoulder = g(70, 0, 72), LeftShoulder = g(-20, 0, -60), RightHip = g(66), RightKnee = g(-98), LeftHip = g(-24), LeftKnee = g(-46) } },
+		{ t = 0.52, a = { Root = flota(-0.9, 0, 336), Waist = g(-24, -32), RightShoulder = g(66, 0, 76), LeftShoulder = g(-20, 0, -60), RightHip = g(64), RightKnee = g(-96), LeftHip = g(-22), LeftKnee = g(-44) } },
+		{ t = 0.85, a = {}, e = "s" },
 	},
-	Herido = {
-		{ t = 0.05, a = { Waist = g(18, 15), Neck = g(15), RightShoulder = g(20, 0, 25), LeftShoulder = g(20, 0, -25) } },
-		{ t = 0.25, a = {} },
+
+	-- ===== Muertes (se quedan en el último cuadro) =====
+	MuerteCorte = { -- se queda inmóvil un instante, cae de rodillas y luego de frente
+		{ t = 0.1, a = { Waist = g(14, 24), Neck = g(18), RightShoulder = g(30, 0, 50), LeftShoulder = g(60, 0, 30), LeftElbow = g(60) } },
+		{ t = 0.5, e = "s", a = { Waist = g(10, 20), Neck = g(10), RightShoulder = g(20, 0, 30), LeftShoulder = g(64, 0, 34), LeftElbow = g(80) } },
+		{ t = 0.75, e = "a", a = { Root = flota(-1.1, -4), Waist = g(-14), Neck = g(-20), RightShoulder = g(5, 0, 16), LeftShoulder = g(5, 0, -16), RightHip = g(6), LeftHip = g(6), RightKnee = g(-96), LeftKnee = g(-96) } },
+		{ t = 1.05, e = "s", a = { Root = flota(-1.1, -6), Waist = g(-18), Neck = g(-26), RightShoulder = g(5, 0, 14), LeftShoulder = g(5, 0, -14), RightHip = g(8), LeftHip = g(8), RightKnee = g(-96), LeftKnee = g(-96) } },
+		{ t = 1.4, e = "a", a = { Root = flota(-1.55, -88), Waist = g(-4), Neck = g(10, 40), RightShoulder = g(150, 0, 30), LeftShoulder = g(30, 0, -30), RightHip = g(0), LeftHip = g(-6), RightKnee = g(-14), LeftKnee = g(-6) } },
+	},
+	MuerteAtras = { -- sale volando de espaldas
+		{ t = 0.1, a = { Root = vuela(0.9, 1.5, 26), Waist = g(-30), Neck = g(-20), RightShoulder = g(95, 0, 20), LeftShoulder = g(95, 0, -20), RightHip = g(60), LeftHip = g(50) } },
+		{ t = 0.34, e = "l", a = { Root = vuela(1.6, 5.2, 66), Waist = g(-20), Neck = g(10), RightShoulder = g(120, 0, 40), LeftShoulder = g(120, 0, -40), RightHip = g(45), LeftHip = g(20), RightKnee = g(-30) } },
+		{ t = 0.52, e = "a", a = { Root = vuela(-1.55, 8, 90), Waist = g(4), Neck = g(10), RightShoulder = g(40, 0, 78), LeftShoulder = g(60, 0, -84), RightHip = g(30), RightKnee = g(-50), LeftHip = g(4) } },
+		{ t = 0.64, a = { Root = vuela(-1.1, 8.9, 84), Waist = g(-8), Neck = g(-8), RightShoulder = g(50, 0, 70), LeftShoulder = g(66, 0, -76), RightHip = g(40), RightKnee = g(-60), LeftHip = g(10) } },
+		{ t = 0.78, e = "a", a = { Root = vuela(-1.55, 9.4, 90), Neck = g(6, 24), RightShoulder = g(30, 0, 84), LeftShoulder = g(50, 0, -90), RightHip = g(14), RightKnee = g(-26), LeftHip = g(2) } },
+	},
+	MuertePiedra = { -- se cubre mientras se vuelve piedra
+		{ t = 0.35, e = "s", a = { Waist = g(-12, 24), Neck = g(-10, -14), RightShoulder = g(112, 0, -22), RightElbow = g(82), LeftShoulder = g(126, 0, 18), LeftElbow = g(70), Root = flota(-0.4), RightHip = g(30), RightKnee = g(-52), LeftHip = g(6), LeftKnee = g(-36) } },
+	},
+	MuerteFuego = { -- de rodillas, mirando al cielo mientras se vuelve ceniza
+		{ t = 0.2, a = { Waist = g(-20, 14), Neck = g(-18), RightShoulder = g(60, 0, -20), LeftShoulder = g(60, 0, 20), RightElbow = g(70), LeftElbow = g(70) } },
+		{ t = 0.7, e = "a", a = { Root = flota(-1.1, 4), Waist = g(-8), Neck = g(0), RightShoulder = g(12, 0, 30), LeftShoulder = g(12, 0, -30), RightHip = g(6), LeftHip = g(6), RightKnee = g(-96), LeftKnee = g(-96) } },
+		{ t = 1.3, e = "s", a = { Root = flota(-1.1, 10), Waist = g(20), Neck = g(32), RightShoulder = g(4, 0, 46), LeftShoulder = g(4, 0, -46), RightHip = g(14), LeftHip = g(14), RightKnee = g(-100), LeftKnee = g(-100) } },
+	},
+	MuerteHielo = {
+		{ t = 0.14, a = { Waist = g(12, -18), Neck = g(14), RightShoulder = g(82, 0, 40), RightElbow = g(60), LeftShoulder = g(130, 0, -16), LeftElbow = g(44), RightHip = g(24), RightKnee = g(-30), LeftHip = g(-18) } },
+	},
+	MuerteRayo = { -- se sacude y cae de espaldas
+		{ t = 0.07, a = { Waist = g(26), Neck = g(30), RightShoulder = g(20, 0, 70), LeftShoulder = g(20, 0, -70), Root = flota(0.6) } },
+		{ t = 0.17, a = { Waist = g(10, 16), Neck = g(6, -20), RightShoulder = g(40, 0, 50), LeftShoulder = g(10, 0, -84), Root = flota(0.9), RightKnee = g(-40) } },
+		{ t = 0.27, a = { Waist = g(28, -14), Neck = g(34, 16), RightShoulder = g(10, 0, 86), LeftShoulder = g(44, 0, -54), Root = flota(0.7), LeftKnee = g(-40) } },
+		{ t = 0.37, a = { Waist = g(12, 12), Neck = g(8, -16), RightShoulder = g(44, 0, 56), LeftShoulder = g(16, 0, -80), Root = flota(1), RightKnee = g(-30) } },
+		{ t = 0.48, a = { Waist = g(28), Neck = g(34), RightShoulder = g(16, 0, 80), LeftShoulder = g(16, 0, -80), Root = flota(0.8) } },
+		{ t = 0.85, e = "a", a = { Root = flota(-1.55, 90), Neck = g(6, -24), RightShoulder = g(30, 0, 84), LeftShoulder = g(20, 0, -70), RightHip = g(10), RightKnee = g(-20) } },
+	},
+	MuerteSombra = { -- la oscuridad lo jala hacia abajo; estira la mano
+		{ t = 0.3, a = { Root = flota(-0.3), Waist = g(8, 14), Neck = g(26), RightShoulder = g(172, 0, 12), LeftShoulder = g(70, 0, -46), RightKnee = g(-16), LeftKnee = g(-30), LeftHip = g(20) } },
+		{ t = 1, e = "s", a = { Root = flota(-2.6, 0, 12), Waist = g(12, 6), Neck = g(32), RightShoulder = g(182, 0, 6), LeftShoulder = g(90, 0, -56), RightKnee = g(-20), LeftKnee = g(-36), LeftHip = g(24) } },
+		{ t = 1.6, e = "a", a = { Root = flota(-7.4, 0, 20), Waist = g(14), Neck = g(34), RightShoulder = g(186, 0, 2), LeftShoulder = g(96, 0, -60), RightKnee = g(-20), LeftKnee = g(-36), LeftHip = g(24) } },
+	},
+	MuerteLuz = { -- se eleva en paz
+		{ t = 0.5, e = "s", a = { Root = flota(0.8), Waist = g(14), Neck = g(24), RightShoulder = g(24, 0, 58), LeftShoulder = g(24, 0, -58), RightHip = g(-6), LeftHip = g(4), LeftKnee = g(-14) } },
+		{ t = 1.4, e = "s", a = { Root = flota(4), Waist = g(20), Neck = g(34), RightShoulder = g(36, 0, 80), LeftShoulder = g(36, 0, -80), RightHip = g(-10), LeftHip = g(2), LeftKnee = g(-22) } },
+		{ t = 2.5, e = "l", a = { Root = flota(9), Waist = g(22), Neck = g(36), RightShoulder = g(40, 0, 86), LeftShoulder = g(40, 0, -86), RightHip = g(-12), LeftHip = g(0), LeftKnee = g(-24) } },
+	},
+	MuerteCosmos = { -- hecho bolita, girando hacia el agujero
+		{ t = 0.25, a = { Root = flota(1.4, 0, 90), Waist = g(-36), Neck = g(-30), RightShoulder = g(76, 0, -14), LeftShoulder = g(76, 0, 14), RightElbow = g(80), LeftElbow = g(80), RightHip = g(96), LeftHip = g(96), RightKnee = g(-112), LeftKnee = g(-112) } },
+		{ t = 0.6, e = "l", a = { Root = flota(3, 20, 250), Waist = g(-38), Neck = g(-30), RightShoulder = g(76, 0, -14), LeftShoulder = g(76, 0, 14), RightElbow = g(84), LeftElbow = g(84), RightHip = g(98), LeftHip = g(98), RightKnee = g(-114), LeftKnee = g(-114) } },
+		{ t = 0.85, e = "l", a = { Root = flota(4.1, 40, 415), Waist = g(-38), Neck = g(-30), RightShoulder = g(76, 0, -14), LeftShoulder = g(76, 0, 14), RightElbow = g(84), LeftElbow = g(84), RightHip = g(98), LeftHip = g(98), RightKnee = g(-114), LeftKnee = g(-114) } },
+		{ t = 1.05, e = "l", a = { Root = flota(4.8, 60, 580), Waist = g(-38), Neck = g(-30), RightShoulder = g(76, 0, -14), LeftShoulder = g(76, 0, 14), RightElbow = g(84), LeftElbow = g(84), RightHip = g(98), LeftHip = g(98), RightKnee = g(-114), LeftKnee = g(-114) } },
+		{ t = 1.3, e = "l", a = { Root = flota(5, 80, 750), Waist = g(-38), Neck = g(-30), RightShoulder = g(76, 0, -14), LeftShoulder = g(76, 0, 14), RightElbow = g(84), LeftElbow = g(84), RightHip = g(98), LeftHip = g(98), RightKnee = g(-114), LeftKnee = g(-114) } },
 	},
 }
 
--- Los golpes básicos alternan de lado para que parezcan un combo.
-local COMBO: { [string]: string } = { Tajo = "TajoInverso", Lanzar = "LanzarInverso" }
+-- Momento (en la pose) en que pega: se ajusta para que coincida con el daño de cada ataque.
+local GOLPE: { [string]: number } = {
+	Tajo = 0.11, TajoInverso = 0.11, TajoBajo = 0.11, TajoAlto = 0.13, ["TajoAlto+"] = 0.18, TajoFuerte = 0.29, ["TajoFuerte+"] = 0.3,
+	Giro = 0.14, ["Giro+"] = 0.12, Punzada = 0.13, PunzadaAlta = 0.13, PunzadaGiro = 0.14, Mazazo = 0.225, MazazoInverso = 0.2,
+	GolpeSuelo = 0.3, ["GolpeSuelo+"] = 0.3, Ascendente = 0.2, ["Ascendente+"] = 0.2,
+	Lanzar = 0.1, LanzarInverso = 0.1, LanzarGiro = 0.11, ["LanzarGiro+"] = 0.12, Disparar = 0.16, DispararAlto = 0.16,
+	Alzar = 0.6, ["Alzar+"] = 0.6, Explosion = 0.3, ["Explosion+"] = 0.3, Cargar = 0.88, Invocar = 0.78,
+}
+-- Los golpes básicos encadenan movimientos distintos: así se siente un combo.
+local COMBO: { [string]: { string } } = {
+	Tajo = { "Tajo", "TajoInverso", "TajoBajo", "TajoAlto" },
+	Punzada = { "Punzada", "PunzadaAlta", "PunzadaGiro" },
+	Mazazo = { "Mazazo", "MazazoInverso" },
+	Lanzar = { "Lanzar", "LanzarInverso", "LanzarGiro" },
+	Disparar = { "Disparar", "DispararAlto" },
+}
+
+-- Postura mientras llevas cada cosa en la mano (se suma a caminar, saltar y estar quieto).
+local GUARDIAS: { [string]: { [string]: CFrame } } = {
+	Espada = { RightShoulder = g(14, 0, 12), RightElbow = g(40), RightWrist = g(-26), LeftShoulder = g(-6, 0, -8), LeftElbow = g(22), Waist = g(0, -8) },
+	Alba = { RightShoulder = g(-14, 0, 16), RightElbow = g(18), RightWrist = g(-52), LeftElbow = g(14), Waist = g(2, -6) },
+	Lanza = { RightShoulder = g(20, 0, 14), RightElbow = g(66), LeftElbow = g(14), Waist = g(0, -6) },
+	Martillo = { RightShoulder = g(34, 0, 6), RightElbow = g(112), LeftShoulder = g(4, 0, -8), LeftElbow = g(20), Waist = g(0, 8) },
+	Guadana = { RightShoulder = g(8, 0, 14), RightElbow = g(80), LeftElbow = g(12), Waist = g(0, -6), Neck = g(-4, 4) },
+	Arco = { RightShoulder = g(16, 0, 14), RightElbow = g(32), RightWrist = g(36), LeftElbow = g(20) },
+	Dragon = { RightShoulder = g(-26, 0, 20), RightElbow = g(8), RightWrist = g(-60), LeftShoulder = g(16, 0, 6), LeftElbow = g(46), Waist = g(-6, -14), Neck = g(2, 10) },
+	poder = { RightShoulder = g(18, 0, 10), RightElbow = g(58), LeftElbow = g(18) },
+}
 
 local cuerpos: { [Model]: Cuerpo } = {}
-local ladoPorPersonaje: { [Model]: boolean } = {}
 
 local function preparar(personaje: Model): Cuerpo
 	local viejo = cuerpos[personaje]
@@ -206,69 +477,191 @@ local function preparar(personaje: Model): Cuerpo
 			juntas[d.Name] = d
 		end
 	end
-	local h = personaje:FindFirstChildOfClass("Humanoid")
-	local c: Cuerpo = { juntas = juntas, animator = if h then h:FindFirstChildOfClass("Animator") else nil, activa = nil }
+	local c: Cuerpo = {
+		juntas = juntas, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
+		guardia = if viejo then viejo.guardia else {}, combo = 0, comboHora = 0,
+	}
 	cuerpos[personaje] = c
 	return c
 end
 
--- Con `despierta` usa la versión del rework, si esa pose la tiene.
-function Animaciones.tocar(personaje: Model, pose: string, despierta: boolean?)
-	local cuadros = (if despierta then POSES[pose .. "+"] else nil) or POSES[pose]
-	if not cuadros then
-		return
-	end
-	if COMBO[pose] and not (despierta and POSES[pose .. "+"]) then
-		ladoPorPersonaje[personaje] = not ladoPorPersonaje[personaje]
-		if not ladoPorPersonaje[personaje] then
-			cuadros = POSES[COMBO[pose]]
-		end
-	end
-	preparar(personaje).activa = { cuadros = cuadros, inicio = os.clock(), total = cuadros[#cuadros].t }
+local function empezar(c: Cuerpo, cuadros: { Cuadro }, golpe: number, real: number, fija: boolean, bucle: boolean)
+	c.desde = table.clone(c.extra)
+	c.activa = {
+		cuadros = cuadros, inicio = os.clock(), fija = fija, bucle = bucle, golpe = golpe, real = real,
+		total = cuadros[#cuadros].t - golpe + real,
+	}
 end
 
--- Ángulo de una articulación en el instante t (mezcla suave entre cuadros).
-local function muestra(a: Activa, junta: string, t: number): CFrame
-	local antes, tAntes = NADA, 0
+-- Un golpe básico despierto se ve más amplio: salta un poco y abre más los brazos.
+local exageradas: { [string]: { Cuadro } } = {}
+local function exagerar(pose: string): { Cuadro }
+	local lista = exageradas[pose]
+	if not lista then
+		lista = {}
+		local n = #POSES[pose]
+		for i, c in POSES[pose] do
+			local a = table.clone(c.a)
+			if i < n then
+				a.Root = CFrame.new(0, 0.55 * math.sin(i / n * math.pi), 0) * (a.Root or NADA)
+				a.Waist = (a.Waist or NADA) * (a.Waist and NADA:Lerp(a.Waist, 0.25) or NADA)
+			end
+			lista[i] = { t = c.t, a = a, e = c.e }
+		end
+		exageradas[pose] = lista
+	end
+	return lista
+end
+
+-- Con `despierta` usa la versión del rework. `retraso` = segundos hasta el daño: la preparación se ajusta a ese tiempo.
+function Animaciones.tocar(personaje: Model, pose: string, despierta: boolean?, retraso: number?)
+	local c = preparar(personaje)
+	if c.muerto or not POSES[pose] then
+		return
+	end
+	local pasos = COMBO[pose]
+	if pasos then
+		local ahora = os.clock()
+		c.combo = if ahora - c.comboHora < 1.2 then c.combo % #pasos + 1 else 1
+		c.comboHora = ahora
+		pose = pasos[c.combo]
+	end
+	local cuadros = POSES[pose]
+	if despierta then
+		if POSES[pose .. "+"] then
+			pose ..= "+"
+			cuadros = POSES[pose]
+		else
+			cuadros = exagerar(pose)
+		end
+	end
+	local golpe = GOLPE[pose]
+	if golpe and retraso and retraso > 0 then
+		empezar(c, cuadros, golpe, retraso, false, false)
+	else
+		empezar(c, cuadros, 0, 0, false, false)
+	end
+end
+
+-- Número de golpe dentro del combo (los efectos lo usan para inclinar cada corte igual que el cuerpo).
+function Animaciones.paso(personaje: Model?): number
+	local c = if personaje then cuerpos[personaje] else nil
+	return if c then math.max(1, c.combo) else 1
+end
+
+-- Se queda repitiendo una pose hasta `soltar`.
+function Animaciones.repetir(personaje: Model, pose: string)
+	local c = preparar(personaje)
+	if not c.muerto then
+		empezar(c, POSES[pose], 0, 0, false, true)
+	end
+end
+function Animaciones.soltar(personaje: Model)
+	local c = cuerpos[personaje]
+	if c and not c.muerto and c.activa then
+		empezar(c, { { t = 0.25, a = {}, e = "s" } }, 0, 0, false, false)
+	end
+end
+
+-- La muerte manda sobre todo lo demás y no se quita: el siguiente personaje es otro.
+function Animaciones.morir(personaje: Model, pose: string)
+	local c = preparar(personaje)
+	if c.muerto then
+		return
+	end
+	c.muerto = true
+	c.guardia = {}
+	for nombre, junta in c.juntas do -- desde la postura en que estaba
+		c.extra[nombre] = junta.Transform
+	end
+	empezar(c, POSES[pose], 0, 0, true, false)
+end
+
+-- Qué lleva en la mano (familia, o nil si nada). La animación de sacarla sólo sale si no está haciendo otra cosa.
+function Animaciones.guardia(personaje: Model, familia: string?, esPoder: boolean)
+	local c = preparar(personaje)
+	if c.muerto then
+		return
+	end
+	c.guardia = (if familia then GUARDIAS[familia] or (if esPoder then GUARDIAS.poder else nil) else nil) or {}
+	if not c.activa then
+		if familia then
+			empezar(c, POSES[if esPoder then "Convocar" else "Desenvainar"], 0, 0, false, false)
+		else
+			empezar(c, { { t = 0.25, a = {}, e = "s" } }, 0, 0, false, false)
+		end
+	end
+end
+
+-- Giro de una articulación en el instante t (mezcla entre cuadros). `reposo`: a dónde vuelve cuando la pose no la menciona.
+local function muestra(a: Activa, junta: string, t: number, desde: CFrame, reposo: CFrame): CFrame
+	local antes, tAntes = desde, 0
 	for _, c in a.cuadros do
-		local este = c.a[junta] or NADA
+		local este = c.a[junta] or reposo
 		if t <= c.t then
 			local f = (t - tAntes) / math.max(c.t - tAntes, 0.001)
-			f = 1 - (1 - f) * (1 - f) -- arranca rápido y frena: se siente el golpe
+			local e = c.e
+			if e == nil then
+				f = 1 - (1 - f) * (1 - f) -- arranca rápido y frena: se siente el golpe
+			elseif e == "s" then
+				f = f * f * (3 - 2 * f)
+			elseif e == "a" then
+				f = f * f
+			end
 			return antes:Lerp(este, f)
 		end
 		antes, tAntes = este, c.t
 	end
-	return NADA
+	return antes
+end
+
+local function mover(c: Cuerpo, ahora: number)
+	local a = c.activa
+	local t = 0
+	if a then
+		t = ahora - a.inicio
+		if a.bucle then
+			if t >= a.total then
+				a.inicio = ahora
+				c.desde = a.cuadros[#a.cuadros].a
+				t = 0
+			end
+		elseif t >= a.total and not a.fija then
+			c.activa = nil
+			a = nil
+		elseif a.real > 0 then -- la preparación se estira o se encoge; después del golpe sigue normal
+			t = if t < a.real then t * a.golpe / a.real else a.golpe + (t - a.real)
+		end
+	end
+	for nombre, junta in c.juntas do
+		local reposo = c.guardia[nombre] or NADA
+		local extra = if a then muestra(a, nombre, t, c.desde[nombre] or NADA, reposo) else reposo
+		c.extra[nombre] = extra
+		if c.muerto then
+			junta.Transform = extra
+		elseif extra ~= NADA then
+			-- Si el motor no refrescó la pose en este cuadro, sigue ahí lo que pusimos: sumar otra vez la deformaría.
+			local actual = junta.Transform
+			local puesto = c.puesto[nombre]
+			local base = if puesto and actual:FuzzyEq(puesto, 1e-4) then c.base[nombre] else actual
+			c.base[nombre] = base
+			local nuevo = extra * base
+			c.puesto[nombre] = nuevo
+			junta.Transform = nuevo
+		else
+			c.puesto[nombre] = nil :: any
+		end
+	end
 end
 
 function Animaciones.iniciar()
 	RunService.PreSimulation:Connect(function()
 		local ahora = os.clock()
 		for personaje, c in cuerpos do
-			if not personaje.Parent then
+			if personaje.Parent then
+				mover(c, ahora)
+			else
 				cuerpos[personaje] = nil
-				ladoPorPersonaje[personaje] = nil
-				continue
-			end
-			local a = c.activa
-			if not a then
-				continue
-			end
-			local t = ahora - a.inicio
-			if t >= a.total then
-				c.activa = nil
-				continue
-			end
-			local animator = c.animator
-			if animator and animator.EvaluationThrottled then
-				continue -- en este cuadro el motor no refrescó la pose: sumar otra vez la deformaría
-			end
-			for nombre, junta in c.juntas do
-				local extra = muestra(a, nombre, t)
-				if extra ~= NADA then
-					junta.Transform = extra * junta.Transform
-				end
 			end
 		end
 	end)

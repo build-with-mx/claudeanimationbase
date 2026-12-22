@@ -348,7 +348,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				table.insert(puno, p)
 			end
 			for i = 0, 2 do -- aire que se parte al caer
-				task.delay(0.15 + i * 0.1, anillo, CFrame.new(d.punto + ARRIBA * (46 - i * 14)), 6, 15, 1.4, BLANCO, 0.35)
+				task.delay(0.15 + i * 0.1, function()
+					anillo(CFrame.new(d.punto + ARRIBA * (46 - i * 14)), 6, 15, 1.4, BLANCO, 0.35)
+				end)
 			end
 			task.wait(0.5)
 			explosion("Martillo", d.punto + ARRIBA, d.radio, true)
@@ -440,7 +442,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				trazo(puntos, 1.4, d.color2, BLANCO, 0.12, 0.55)
 			end
 			for i = 0, 3 do
-				task.delay(i * 0.04, anillo, atravesado(p0 + d.dir * (3 + i * d.alcance * 0.24), d.dir), 2, d.radio * (1.6 - i * 0.15), 1.3, if i % 2 == 0 then BLANCO else d.color2, 0.45)
+				task.delay(i * 0.04, function()
+					anillo(atravesado(p0 + d.dir * (3 + i * d.alcance * 0.24), d.dir), 2, d.radio * (1.6 - i * 0.15), 1.3, if i % 2 == 0 then BLANCO else d.color2, 0.45)
+				end)
 			end
 			Dibujo.cupula(p0, 5, d.color2, d.color, 0.5)
 			grietas(p0, 12, d.color2, 6)
@@ -469,7 +473,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			trazo({ p0, p0 + d.dir * d.alcance * 0.35, p0 + d.dir * d.alcance * 0.7, fin }, 3, d.color2, d.color, 0.07, 0.45, nil, flecha)
 			trazo({ p0, p0 + d.dir * d.alcance * 0.5, fin }, 1.2, BLANCO, BLANCO, 0.07, 0.34, nil, flecha)
 			for i = 1, 4 do -- el aire se abre a su paso
-				task.delay(i * 0.018, anillo, atravesado(p0 + d.dir * d.alcance * i * 0.22, d.dir), 0.6, 6.4 - i * 0.8, 0.8, if i % 2 == 0 then d.color else d.color2, 0.42)
+				task.delay(i * 0.018, function()
+					anillo(atravesado(p0 + d.dir * d.alcance * i * 0.22, d.dir), 0.6, 6.4 - i * 0.8, 0.8, if i % 2 == 0 then d.color else d.color2, 0.42)
+				end)
 			end
 			estrella(p0, 5, d.color, 0.25, 8)
 			estrella(fin, 8, d.color, 0.35, 8)
@@ -629,7 +635,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 					animar(a, 0.12, { Position = base + ARRIBA * k * largo }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 					animar(b, 0.12, { Position = base }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 					local v = viga(a, b, 0, 0, 1.5, 0, d.color, BLANCO)
-					task.delay(0.24, animar, v, 0.2, { Width0 = 0 })
+					task.delay(0.24, function()
+						animar(v, 0.2, { Width0 = 0 })
+					end)
 					Debris:AddItem(a, 0.5)
 					Debris:AddItem(b, 0.5)
 				end
@@ -777,7 +785,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				local lado = Vector3.new(-d.dir.Z, 0, d.dir.X) * (if i % 2 == 0 then 3.8 else -3.8)
 				local p = suelo + d.dir * (d.largo * i / 6.5) + lado
 				local x = parte(BLOQUE, Vector3.new(1, 3.6, 1), CFrame.new(p - ARRIBA * 3) * CFrame.Angles(0.3, i, 0.25), d.color2, Enum.Material.Glass, 0.15)
-				task.delay(i * 0.03, animar, x, 0.12, { CFrame = CFrame.new(p + ARRIBA) * CFrame.Angles(0.3, i, 0.25) }, Enum.EasingStyle.Back)
+				task.delay(i * 0.03, function()
+					animar(x, 0.12, { CFrame = CFrame.new(p + ARRIBA) * CFrame.Angles(0.3, i, 0.25) }, Enum.EasingStyle.Back)
+				end)
 				luego(1.1, x, 0.4)
 			end
 			sonido("soplo", d.pos, 1.1)
@@ -1094,7 +1104,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			task.wait(0.2)
 			for i, color in { d.color, d.color2, Color3.fromRGB(255, 230, 90), BLANCO } do
 				local base = CFrame.new(c) * CFrame.Angles(math.rad(i * 9 - 22), i * 0.8, math.rad(14 - i * 7))
-				task.delay(i * 0.04, anillo, base, 3, d.radio * (1.12 - i * 0.07), 2.2 - i * 0.35, color, 0.55)
+				task.delay(i * 0.04, function()
+					anillo(base, 3, d.radio * (1.12 - i * 0.07), 2.2 - i * 0.35, color, 0.55)
+				end)
 			end
 			estrella(c, 10, d.color2, 0.3, 8)
 			particulas(c, d.color, d.color2, 26, 46, 1, 0.6)
@@ -1451,7 +1463,7 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 		end
 	elseif dragon then
 		extras = Dibujo.piezasDragon(d * 1.05, f.color, f.color2)
-		local lista = {}
+		local lista: { BasePart } = {}
 		for i = 1, 13 do
 			local t = d * (0.86 - i * 0.05)
 			lista[i] = parte(BOLA, Vector3.one * t, p.CFrame, if i % 3 == 0 then f.color2 else f.color, NEON, 0.15)

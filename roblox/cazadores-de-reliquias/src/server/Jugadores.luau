@@ -283,7 +283,7 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 	end
 	local pos = Jugadores.posicion(j)
 	if pos then
-		Combate.efecto("reliquia", pos, { quien = j.UserId, familia = familia, nuevo = nuevo })
+		Combate.efecto("reliquia", pos, { quien = j.UserId, pos = pos, familia = familia, nuevo = nuevo })
 	end
 	revisarSecretos(e)
 	if nivel >= Config.Reliquia.Desbloqueo[2] then
@@ -555,6 +555,17 @@ local function derrotaPvP(e: Estado)
 	Jugadores.expVictoria(agresor, Config.Reliquia.ExpPorJugador)
 end
 
+-- El cuerpo vencido se queda de pie en el suelo y quieto: cada cliente dibuja ahí su animación de muerte.
+local function detener(h: Humanoid, r: BasePart)
+	local alto = if h.RigType == Enum.HumanoidRigType.R6 then 3 else h.HipHeight + r.Size.Y / 2
+	local choque = workspace:Raycast(r.Position, Vector3.new(0, -80, 0), Combate.rayos)
+	local frente = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+	frente = if frente.Magnitude > 0.05 then frente.Unit else Vector3.new(0, 0, -1)
+	local pos = if choque then choque.Position + Vector3.new(0, alto, 0) else r.Position
+	r.Anchored = true
+	r.CFrame = CFrame.lookAt(pos, pos + frente)
+end
+
 -- ===== Aparecer =====
 local function alAparecer(e: Estado, personaje: Model)
 	local h = personaje:WaitForChild("Humanoid", 10)
@@ -597,6 +608,7 @@ local function alAparecer(e: Estado, personaje: Model)
 		e.muerto = true
 		local r = personaje:FindFirstChild("HumanoidRootPart")
 		if r and r:IsA("BasePart") then
+			detener(h, r)
 			Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position })
 		end
 		derrotaPvP(e)

@@ -1,13 +1,19 @@
 --!strict
--- Cuerpos de los enemigos (animados en cada cliente) y armas/poderes en la mano de los jugadores.
+-- Cuerpos de los enemigos (se animan y se rompen en cada cliente), lo que cada jugador lleva en la mano
+-- o puesto, y las armas escondidas clavadas en su piedra.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Cine = require(script.Parent:WaitForChild("Cine"))
+local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
+local Modelos = require(script.Parent:WaitForChild("Modelos"))
 
 local Visuales = {}
 local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
@@ -491,6 +497,7 @@ local function barraVida(raiz: BasePart, nombre: string, alto: number): Frame
 	return barra
 end
 
+local derrumbar: (Cuerpo, unknown) -> ()
 local function agregarEnemigo(raiz: Instance)
 	if not raiz:IsA("BasePart") or cuerpos[raiz] then
 		return
@@ -538,6 +545,245 @@ local function agregarEnemigo(raiz: Instance)
 			end
 		end
 	end)
+	raiz:GetAttributeChangedSignal("Caida"):Connect(function()
+		derrumbar(c, raiz:GetAttribute("Caida"))
+	end)
+end
+
+-- ===== Cómo se rompe un enemigo según lo que lo venció =====
+-- Todos son de piedra, hueso o metal encantado: se desarman, no sangran.
+type Trozo = { p: BasePart, cf: CFrame, v: Vector3, giro: Vector3, espera: number }
+local azar = Dibujo.azar
+local function mover(trozos: { Trozo }, f: (Trozo, number) -> CFrame, avance: number)
+	local partes: { BasePart }, cfs: { CFrame } = {}, {}
+	for i, t in trozos do
+		partes[i], cfs[i] = t.p, f(t, math.max(0, avance - t.espera))
+	end
+	workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+local function pintar(trozos: { Trozo }, color: Color3, cuanto: number, material: Enum.Material?)
+	for _, t in trozos do
+		t.p.Color = t.p.Color:Lerp(color, cuanto)
+		if material then
+			t.p.Material = material
+		end
+	end
+end
+-- Vuelan y caen al suelo.
+local function balistica(gravedad: number): (Trozo, number) -> CFrame
+	return function(t: Trozo, s: number): CFrame
+		local pos = t.cf.Position + t.v * s - Vector3.new(0, gravedad * s * s / 2, 0)
+		local suelo = math.min(t.p.Size.X, t.p.Size.Y, t.p.Size.Z) / 2
+		local quieto = pos.Y < suelo
+		if quieto then
+			pos = Vector3.new(pos.X, suelo, pos.Z)
+		end
+		local g = t.giro * math.min(s, if quieto then math.sqrt(math.max(0, 2 * t.cf.Y / gravedad)) + 0.1 else s)
+		return CFrame.new(pos) * CFrame.Angles(g.X, g.Y, g.Z) * t.cf.Rotation
+	end
+end
+
+local ESTILO: { [string]: string } = {
+	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "golpe", Fuego = "ceniza", Hielo = "hielo", Rayo = "rayo",
+	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos",
+}
+local function romper(c: Cuerpo, familia: string)
+	local f = Habilidades.Familias[familia]
+	local estilo = ESTILO[familia] or "golpe"
+	local raiz, k = c.cf.Position, c.escala
+	local centro = raiz
+	local pie = Vector3.new(raiz.X, 0.3, raiz.Z)
+	local jefe = c.barra == nil
+	local trozos: { Trozo } = {}
+	for i, h in c.huesos do
+		local fuera = h.p.Position - centro
+		local dir = if fuera.Magnitude > 0.1 then fuera.Unit else Vector3.new(0, 1, 0)
+		trozos[i] = {
+			p = h.p, cf = h.p.CFrame, espera = 0,
+			v = (dir + azar:NextUnitVector() * 0.6) * azar:NextNumber(7, 15) * math.sqrt(k) + Vector3.new(0, azar:NextNumber(6, 14) * math.sqrt(k), 0),
+			giro = azar:NextUnitVector() * azar:NextNumber(3, 9),
+		}
+		h.p.CastShadow = false
+		for _, e in h.p:GetChildren() do -- que las llamas no se queden encendidas
+			if e:IsA("ParticleEmitter") or e:IsA("Light") then
+				e.Enabled = false
+			end
+		end
+	end
+	local dura = if jefe then 2.4 else 1.3
+	local mueve = balistica(60)
+	if estilo == "corte" then -- la mitad de arriba resbala por el corte
+		local normal = Vector3.new(azar:NextNumber(-0.6, 0.6), 1, azar:NextNumber(-0.3, 0.3)).Unit
+		local baja = Vector3.new(normal.X, 0, normal.Z)
+		baja = if baja.Magnitude > 0.05 then (baja.Unit - normal * baja.Unit:Dot(normal)).Unit else Vector3.new(1, 0, 0)
+		local lado = CFrame.lookAt(centro, centro + baja, normal)
+		Dibujo.mediaLuna(lado, 5.5 * k, -100, 100, f.color, f.color2, 1.4 * k, 0.4)
+		Dibujo.arco(lado, 5.5 * k, 80, 280, 0.8 * k, Color3.new(1, 1, 1), f.color, 0.45)
+		Dibujo.sonido("filo", centro, 0.9, 1.2)
+		mueve = function(t: Trozo, s: number): CFrame
+			local arriba = (t.cf.Position - centro):Dot(normal) > 0
+			if arriba then
+				local d = 26 * k * s * s / (1 + s)
+				return CFrame.new(baja * d + Vector3.new(0, -4 * k * s * s, 0)) * CFrame.new(centro) * CFrame.fromAxisAngle(baja:Cross(normal), -s * 0.7) * CFrame.new(-centro) * t.cf
+			end
+			return t.cf - Vector3.new(0, s * s * 0.8 * k, 0)
+		end
+	elseif estilo == "ceniza" then -- se quema de abajo hacia arriba y el viento se lo lleva
+		pintar(trozos, Color3.fromRGB(34, 28, 28), 0.85, Enum.Material.Slate)
+		Dibujo.particulas(centro, f.color, f.color2, 26, 12 * k, 2 * k, 0.9, Dibujo.LLAMA, -14)
+		Dibujo.humareda(centro, Color3.fromRGB(48, 42, 42), 10, 9 * k, 2.4 * k, 1.3, 9)
+		Dibujo.sonido("explosion", centro, 1.3, 0.7)
+		for _, t in trozos do
+			t.espera = math.clamp((t.cf.Y - pie.Y) / (7 * k), 0, 1) * dura * 0.4
+		end
+		mueve = function(t: Trozo, s: number): CFrame
+			return CFrame.new(t.cf.Position + Vector3.new(s * 7 * k, s * 9 * k, math.sin(s * 5 + t.v.X) * k)) * CFrame.Angles(t.giro.X * s, t.giro.Y * s, 0) * t.cf.Rotation
+		end
+	elseif estilo == "hielo" then -- queda congelado un instante y se hace añicos
+		pintar(trozos, Color3.fromRGB(170, 232, 255), 0.8, Enum.Material.Ice)
+		Dibujo.sonido("hielo", centro, 1.1)
+		Dibujo.picos(pie - Vector3.new(3 * k, 0, 0), Vector3.new(1, 0, 0), 6 * k, f.color, f.color2)
+		for _, t in trozos do
+			t.espera = 0.35
+		end
+		task.delay(0.35, function()
+			Dibujo.astillas(centro, f.color, f.color2, 14, 9 * k, 0.4)
+			Dibujo.particulas(centro, f.color2, f.color, 20, 16 * k, 1.2 * k, 0.6)
+			Dibujo.sonido("chasquido", centro, 0.8, 1.6)
+		end)
+	elseif estilo == "rayo" then -- se sacude lleno de chispas y se desploma
+		for i = 0, 4 do
+			task.delay(i * 0.07, function()
+				local a = azar:NextNumber(0, 6.28)
+				local lejos = Vector3.new(math.cos(a), azar:NextNumber(-0.4, 0.8), math.sin(a)) * 5 * k
+				Dibujo.rayo(centro + lejos, centro - lejos, f.color, 0.3 * k, 0.16, 1.2 * k)
+			end)
+		end
+		Dibujo.sonido("zumbido", centro, 1, 1.4)
+		for _, t in trozos do
+			t.espera = 0.35 + azar:NextNumber(0, 0.12)
+			t.v *= 0.35
+		end
+	elseif estilo == "arena" then -- se vuelve arena y se escurre
+		pintar(trozos, Color3.fromRGB(214, 184, 118), 0.9, Enum.Material.Sand)
+		Dibujo.particulas(centro, Color3.fromRGB(220, 196, 130), Color3.fromRGB(180, 150, 90), 34, 9 * k, 1.6 * k, 1.1, Dibujo.HUMO, 16)
+		Dibujo.sonido("raspar", centro, 1.2, 1.6)
+		for _, t in trozos do
+			t.v *= 0.18
+			t.espera = math.clamp(1 - (t.cf.Y - pie.Y) / (7 * k), 0, 1) * 0.35
+		end
+	elseif estilo == "luz" then -- se vuelve luz y asciende
+		pintar(trozos, f.color, 0.85, NEON)
+		Dibujo.columna(pie, 2.4 * k, 40, f.color, f.color2, 0.8)
+		Dibujo.sonido("angel", centro, 1.3, 0.6)
+		mueve = function(t: Trozo, s: number): CFrame
+			return CFrame.new(t.cf.Position + Vector3.new(t.v.X * 0.12 * s, s * s * 13 * k + t.v.Y * 0.1 * s, t.v.Z * 0.12 * s)) * CFrame.Angles(0, t.giro.Y * s * 0.4, 0) * t.cf.Rotation
+		end
+	elseif estilo == "vacio" or estilo == "cosmos" then -- un hoyo se lo traga girando
+		local hoyo = if estilo == "vacio" then pie else centro + Vector3.new(0, 1.5 * k, 0)
+		local negro = Dibujo.parte(if estilo == "vacio" then CIL else BOLA, if estilo == "vacio" then Vector3.new(0.2, 1, 1) else Vector3.one, CFrame.new(hoyo) * gira(0, 0, 90), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+		Dibujo.animar(negro, 0.25, { Size = if estilo == "vacio" then Vector3.new(0.2, 9 * k, 9 * k) else Vector3.one * 3.4 * k }, Enum.EasingStyle.Back)
+		Dibujo.luego(dura * 0.7, negro, 0.2, { Size = Vector3.one * 0.1 })
+		for i = 0, 2 do
+			Dibujo.anillo(CFrame.new(hoyo) * (if estilo == "vacio" then CFrame.new(0, 0.3 + i * 0.2, 0) else gira(20 * i - 20, 0, 24)), 6.5 * k, (1.5 + i) * k, 0.9 * k, if i == 1 then f.color2:Lerp(f.color, 0.5) else f.color, dura * 0.8)
+		end
+		Dibujo.sonido("succion", centro, 0.8, 1.3)
+		for _, t in trozos do
+			t.espera = azar:NextNumber(0, dura * 0.3)
+		end
+		mueve = function(t: Trozo, s: number): CFrame
+			local g = math.clamp(s / (dura * 0.55), 0, 1)
+			local d = (t.cf.Position - hoyo) * (1 - g * g)
+			return CFrame.new(hoyo) * CFrame.Angles(0, g * g * 7, 0) * CFrame.new(d) * t.cf.Rotation
+		end
+		if estilo == "cosmos" then
+			task.delay(dura * 0.8, Dibujo.estrella, hoyo, 9 * k, f.color, 0.35, 8, 20)
+		end
+	else
+		Dibujo.sonido("rocas", centro, 1, 1.4)
+		Dibujo.polvo(pie + Vector3.new(0, 2.6, 0), 14)
+	end
+	Dibujo.particulas(centro, f.color, f.color2, 14, 14 * k, 1.1 * k, 0.6)
+	Dibujo.durante(dura, function(avance)
+		mover(trozos, mueve, avance * dura)
+	end)
+	task.delay(dura * 0.55, function()
+		for _, t in trozos do
+			if t.p.Transparency < 1 then
+				Dibujo.animar(t.p, dura * 0.43, { Transparency = 1, Size = if estilo == "corte" then t.p.Size else t.p.Size * 0.4 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end
+		end
+	end)
+	Debris:AddItem(c.modelo, dura + 0.1)
+end
+
+-- Final de un jefe: la luz se le escapa por las grietas, tiembla y revienta.
+local function finalDeJefe(c: Cuerpo, familia: string)
+	local suyo = Habilidades.Familias[Config.Enemigos[c.tipo].elemento or "Runas"]
+	local k, inicio = c.escala, c.cf
+	local centro = inicio.Position
+	local pie = Vector3.new(centro.X, 0.4, centro.Z)
+	local bases = {}
+	for i, h in c.huesos do
+		bases[i] = inicio:ToObjectSpace(h.p.CFrame)
+	end
+	Dibujo.sonido("rugido", centro, 0.6, 1.4)
+	Dibujo.sonido("retumbo", centro, 1)
+	Cine.oscurecer(centro, suyo.color:Lerp(Color3.new(1, 1, 1), 0.45), 2.2)
+	for i = 1, 9 do -- rayos de luz que salen del pecho
+		task.delay(i * 0.12, function()
+			local dir = azar:NextUnitVector()
+			dir = Vector3.new(dir.X, math.abs(dir.Y) * 0.8 + 0.1, dir.Z).Unit
+			local a, b = Dibujo.ancla(CFrame.new(centro)), Dibujo.ancla(CFrame.new(centro + dir * 4 * k))
+			Dibujo.animar(b, 0.25, { Position = centro + dir * 13 * k })
+			Dibujo.animar(Dibujo.viga(a, b, 0, 0, 0.6 * k, 2.6 * k, suyo.color, suyo.color2), 1.4 - i * 0.05, { Width0 = 0, Width1 = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			Debris:AddItem(a, 1.5)
+			Debris:AddItem(b, 1.5)
+			Dibujo.chispaX(centro + azar:NextUnitVector() * 3 * k, suyo.color, 2 * k)
+			Dibujo.sonido("chasquido", centro, 0.6 + i * 0.05, 1.2)
+			Dibujo.sacudir(0.25 + i * 0.05, centro)
+		end)
+	end
+	Dibujo.durante(1.25, function(f)
+		local tiembla = f * 0.35 * k
+		local base = inicio * CFrame.new(azar:NextNumber(-tiembla, tiembla), -f * f * 1.2 * k, azar:NextNumber(-tiembla, tiembla)) * CFrame.Angles(math.rad(-10 * f), 0, math.rad(azar:NextNumber(-1, 1)))
+		local partes, cfs = {}, {}
+		for i, h in c.huesos do
+			partes[i], cfs[i] = h.p, base * bases[i]
+		end
+		workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end)
+	task.wait(1.3)
+	Cine.impacto(centro, suyo.color)
+	romper(c, familia)
+	Dibujo.sello(pie, 9 * k, suyo.color, suyo.color2, 1.6, true)
+	Dibujo.cupula(centro, 5 * k, suyo.color, suyo.color2, 0.8)
+	Dibujo.columna(pie, 3 * k, 90, suyo.color, suyo.color2, 1.3)
+	Dibujo.estallido(centro, 6 * k, suyo.color, suyo.color2)
+	Dibujo.estrella(centro, 13 * k, suyo.color, 0.6, 8, 12)
+	Dibujo.sonido("derrumbe", centro, 0.7, 1.6)
+	Dibujo.sonido("explosion", centro, 0.6, 1.4)
+	Dibujo.sacudir(1.5, centro)
+	for i = 1, 4 do
+		Dibujo.aro(pie + Vector3.new(0, 1, 0), if i % 2 == 0 then suyo.color2 else suyo.color, 7 * i * k, 0.8, 1.6)
+		task.wait(0.14)
+	end
+	Dibujo.sonido("victoria", nil, 0.9)
+end
+
+function derrumbar(c: Cuerpo, familia: unknown)
+	if cuerpos[c.raiz] ~= c then
+		return
+	end
+	cuerpos[c.raiz] = nil
+	local con = if type(familia) == "string" and Habilidades.Familias[familia] then familia else "Espada"
+	if (c.raiz.Position - (workspace.CurrentCamera :: Camera).CFrame.Position).Magnitude > 260 then
+		c.modelo:Destroy() -- nadie lo ve
+	elseif Config.Enemigos[c.tipo].jefe then
+		task.spawn(finalDeJefe, c, con)
+	else
+		romper(c, con)
+	end
 end
 
 function Visuales.gesto(raiz: unknown, gesto: string, dur: number)
@@ -658,153 +904,14 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 	end
 end
 
--- ===== Armas y poderes en la mano =====
-type EnMano = { modelo: Model, firma: string, satelites: { { w: Weld, radio: number, fase: number, centro: CFrame } } }
+-- ===== Lo que lleva cada jugador: en la mano y puesto =====
+type EnMano = { modelo: Model?, firma: string, satelites: { Modelos.Satelite } }
+type Vestido = { firma: string, puesto: Modelos.Puesto }
 local enMano: { [Model]: EnMano } = {}
+local vestidos: { [Model]: { [string]: Vestido } } = {}
+local yo = Players.LocalPlayer
 
-local function chispasEn(p: BasePart, color: Color3, color2: Color3, tam: number, cuanto: number, textura: string?)
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = textura or "rbxasset://textures/particles/sparkles_main.dds"
-	e.Color = ColorSequence.new(color2, color)
-	e.LightEmission = 0.9
-	e.Size = NumberSequence.new(tam, 0)
-	e.Lifetime = NumberRange.new(0.4, 0.9)
-	e.Speed = NumberRange.new(0.5, 3)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.Rate = cuanto
-	e.Parent = p
-end
-
-local function armar(personaje: Model, mano: BasePart, clave: string, rework: number): EnMano
-	local m = Instance.new("Model")
-	m.Name = "EnMano"
-	local satelites = {}
-	local function pon(tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material, forma: Enum.PartType?): (Part, Weld)
-		local p = parte(m, forma or Enum.PartType.Block, tam, color, material)
-		p.Anchored = false
-		p.Massless = true
-		p.CFrame = mano.CFrame * cf
-		local w = Instance.new("Weld")
-		w.Part0, w.Part1, w.C0 = mano, p, cf
-		w.Parent = p
-		return p, w
-	end
-	local listo: EnMano = { modelo = m, firma = "", satelites = satelites }
-	local agarre = CFrame.new(0, -0.15, 0)
-
-	local objeto = Config.Objetos[clave]
-	if objeto then
-		if string.sub(clave, 1, 6) == "Pocion" then
-			pon(V(1.1, 1.1, 1.1), agarre * CFrame.new(0, 0, -0.7), objeto.color, Enum.Material.Glass, BOLA)
-			pon(V(0.42, 0.42, 0.6), agarre * CFrame.new(0, 0, -1.4), rgb(210, 230, 235), Enum.Material.Glass)
-			pon(V(0.34, 0.34, 0.3), agarre * CFrame.new(0, 0, -1.8), rgb(120, 82, 50), Enum.Material.Wood)
-		else
-			pon(V(1.1, 1.1, 0.3), agarre * CFrame.new(0, 0, -0.8) * DIAMANTE, rgb(90, 86, 84), PIEDRA)
-			pon(V(0.6, 0.6, 0.42), agarre * CFrame.new(0, 0, -0.8) * DIAMANTE, objeto.color, NEON)
-		end
-		m.Parent = personaje
-		return listo
-	end
-
-	local familia, rareza = Botin.leer(clave)
-	local f = if familia then Habilidades.Familias[familia] else nil
-	if not familia or not f then
-		m.Parent = personaje
-		return listo
-	end
-	local r = Botin.Rarezas[rareza]
-	local acero, oro, cuero = rgb(74, 70, 78), rgb(206, 156, 70), rgb(70, 46, 34)
-	local brillo = if rareza >= 2 then r.color else f.color2
-	-- la hoja sale hacia -Z: al levantar el brazo al frente apunta al cielo
-	local punta: Part
-	if familia == "Espada" then
-		pon(V(0.3, 0.3, 1.3), agarre, cuero, Enum.Material.Leather)
-		pon(V(0.34, 0.42, 0.42), agarre * CFrame.new(0, 0, 0.75) * gira(45, 0, 0), oro, METAL)
-		for _, x in { -45, 45, 90 } do -- guarda en forma de sol
-			pon(V(0.24, if x == 90 then 1.9 else 1.15, 0.24), agarre * CFrame.new(0, 0, -0.8) * gira(if x == 90 then 0 else x, 0, 0), oro, METAL)
-		end
-		pon(V(0.42, 0.5, 0.5), agarre * CFrame.new(0, 0, -0.8) * gira(45, 0, 0), brillo, NEON)
-		pon(V(0.16, 0.78, 4.2), agarre * CFrame.new(0, 0, -3.1), acero, METAL)
-		pon(V(0.2, 0.18, 4), agarre * CFrame.new(0, 0, -3.1), brillo, NEON)
-		pon(V(0.1, 0.94, 3.6), agarre * CFrame.new(0, 0, -3.2), f.color, NEON)
-		punta = pon(V(0.14, 0.55, 0.55), agarre * CFrame.new(0, 0, -5.25) * gira(45, 0, 0), f.color, NEON)
-		if rework >= 1 then -- púas y filo más largo
-			for _, y in { -0.5, 0.5 } do
-				pon(V(0.18, 0.5, 0.5), agarre * CFrame.new(0, y, -1.7) * gira(45, 0, 0), oro, METAL)
-			end
-			pon(V(0.12, 0.5, 1.2), agarre * CFrame.new(0, 0, -5.7), brillo, NEON)
-		end
-	elseif familia == "Lanza" then
-		pon(V(0.28, 0.28, 8), agarre * CFrame.new(0, 0, -0.8), cuero, Enum.Material.Wood)
-		for _, z in { 2.4, -1.4, -4.2 } do
-			pon(V(0.4, 0.4, 0.3), agarre * CFrame.new(0, 0, z), oro, METAL)
-		end
-		pon(V(0.34, 0.6, 0.6), agarre * CFrame.new(0, 0, -4.8) * gira(45, 0, 0), brillo, NEON)
-		for _, y in { -1, 1 } do -- alas de la punta
-			pon(V(0.18, 0.3, 1.5), agarre * CFrame.new(0, y * 0.5, -5) * gira(y * 32, 0, 0), oro, METAL)
-			if rework >= 1 then
-				pon(V(0.18, 0.26, 1.3), agarre * CFrame.new(0, y * 0.62, -4.3) * gira(y * 42, 0, 0), brillo, NEON)
-			end
-		end
-		pon(V(0.2, 0.7, 1.9), agarre * CFrame.new(0, 0, -5.9), oro, METAL)
-		pon(V(0.24, 0.2, 2), agarre * CFrame.new(0, 0, -5.9), f.color, NEON)
-		punta = pon(V(0.18, 0.5, 0.5), agarre * CFrame.new(0, 0, -6.9) * gira(45, 0, 0), f.color, NEON)
-	elseif familia == "Martillo" then
-		pon(V(0.4, 0.4, 5), agarre * CFrame.new(0, 0, -1.6), cuero, Enum.Material.Wood)
-		pon(V(0.5, 0.5, 0.4), agarre * CFrame.new(0, 0, 0.9), oro, METAL)
-		punta = pon(V(1.9, 3.4, 2), agarre * CFrame.new(0, 0, -4.4), rgb(72, 70, 76), PIEDRA)
-		for _, y in { -1, 1 } do
-			pon(V(2.1, 0.34, 2.2), agarre * CFrame.new(0, y * 1.55, -4.4), oro, METAL)
-			pon(V(2.02, 0.16, 2.12), agarre * CFrame.new(0, y * 1.1, -4.4), brillo, NEON)
-		end
-		for _, x in { -1, 1 } do -- sol grabado a cada lado
-			pon(V(0.16, 1, 1), agarre * CFrame.new(x * 0.98, 0, -4.4), f.color, NEON)
-			pon(V(0.18, 1, 1), agarre * CFrame.new(x * 0.98, 0, -4.4) * gira(45, 0, 0), f.color2, NEON)
-		end
-		if rework >= 1 then
-			for _, y in { -1, 1 } do
-				pon(V(0.7, 0.9, 0.7), agarre * CFrame.new(0, y * 2.1, -4.4) * gira(0, 45, 0), brillo, NEON)
-			end
-		end
-	else -- poder: su reliquia flota sobre la mano
-		local orbe = CFrame.new(0, -1.4, 0)
-		local tam = 1 + rework * 0.22
-		if familia == "Runas" then
-			punta = pon(V(1, 1, 1) * tam, orbe * gira(35, 45, 0), rgb(70, 72, 84), PIEDRA)
-			pon(V(1.08, 0.3, 1.08) * tam, orbe * gira(35, 45, 0), f.color, NEON)
-			pon(V(0.3, 1.08, 1.08) * tam, orbe * gira(35, 45, 0), f.color, NEON)
-		elseif familia == "Maldicion" then
-			punta = pon(V(1.1, 1.1, 1.1) * tam, orbe, rgb(214, 206, 170), Enum.Material.SmoothPlastic, BOLA)
-			pon(V(0.62, 0.34, 0.5) * tam, orbe * CFrame.new(0, 0.52 * tam, -0.2), rgb(200, 190, 150), Enum.Material.SmoothPlastic)
-			for _, x in { -0.24, 0.24 } do
-				pon(V(0.36, 0.36, 0.36) * tam, orbe * CFrame.new(x * tam, -0.02, -0.4 * tam), rgb(20, 30, 16), Enum.Material.SmoothPlastic, BOLA)
-				pon(V(0.18, 0.18, 0.18) * tam, orbe * CFrame.new(x * tam, -0.02, -0.52 * tam), f.color, NEON, BOLA)
-			end
-		else
-			punta = pon(Vector3.one * 1.1 * tam, orbe, f.color, NEON, BOLA)
-			pon(Vector3.one * 1.6 * tam, orbe, f.color2, Enum.Material.ForceField, BOLA)
-		end
-		local llama = familia == "Fuego" or familia == "Maldicion"
-		chispasEn(punta, f.color, f.color2, if llama then 1.1 else 0.7, 16 + rework * 8, if llama then "rbxasset://textures/particles/fire_main.dds" else nil)
-		for i = 1, rework * 3 do -- cada rework agrega cristales que giran alrededor
-			local _, w = pon(V(0.24, 0.24, 0.24) * (1 + rework * 0.2), orbe, if i % 2 == 0 then f.color else brillo, NEON)
-			table.insert(satelites, { w = w, radio = 1.25 + rework * 0.25, fase = i / (rework * 3) * math.pi * 2, centro = orbe })
-		end
-	end
-	if rework >= 2 then -- despierta del todo: llamas del color de la reliquia
-		chispasEn(punta, f.color, brillo, 1.5, 26, "rbxasset://textures/particles/fire_main.dds")
-	end
-	if rareza >= 4 then -- de legendario para arriba, aura del color de la rareza
-		chispasEn(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if rareza == 8 then "rbxasset://textures/particles/fire_main.dds" else nil)
-	end
-	if rareza >= 4 or rework >= 1 then
-		luzEn(punta, if rework >= 1 then f.color else r.color, 7 + rareza + rework * 4, 1.5 + rework * 0.5)
-	end
-	m.Parent = personaje
-	return listo
-end
-
--- Aura en los pies cuando la reliquia que llevas está en Rework II.
+-- Aura en los pies cuando la reliquia que llevas está despierta del todo.
 local function aura(personaje: Model, color: Color3?)
 	local raiz = personaje:FindFirstChild("HumanoidRootPart")
 	if not raiz then
@@ -819,7 +926,7 @@ local function aura(personaje: Model, color: Color3?)
 		a.Name = "AuraReliquia"
 		a.Position = Vector3.new(0, -2.6, 0)
 		local e = Instance.new("ParticleEmitter")
-		e.Texture = "rbxasset://textures/particles/fire_main.dds"
+		e.Texture = Dibujo.LLAMA
 		e.Color = ColorSequence.new(color)
 		e.LightEmission = 1
 		e.Size = NumberSequence.new(1.6, 0)
@@ -833,15 +940,16 @@ local function aura(personaje: Model, color: Color3?)
 	end
 end
 
-local function revisarMano(j: Player)
-	local personaje = j.Character
-	local mano = personaje and (personaje:FindFirstChild("RightHand") or personaje:FindFirstChild("Right Arm"))
-	if not personaje or not mano or not mano:IsA("BasePart") then
+local function revisarMano(j: Player, personaje: Model)
+	local mano = personaje:FindFirstChild("RightHand") or personaje:FindFirstChild("Right Arm")
+	if not mano or not mano:IsA("BasePart") then
 		return
 	end
 	local modo = j:GetAttribute("Modo")
 	local clave: any = nil
-	if modo == "arma" then
+	if j:GetAttribute("Jalando") ~= nil then
+		clave = nil -- las dos manos en el arma escondida
+	elseif modo == "arma" then
 		clave = j:GetAttribute("Arma")
 	elseif modo == "poder" then
 		clave = j:GetAttribute("Poder")
@@ -850,23 +958,170 @@ local function revisarMano(j: Player)
 	end
 	local texto = if type(clave) == "string" then clave else ""
 	local familia = Botin.leer(texto)
-	local rw = if familia then j:GetAttribute("Rework" .. familia) else 0
-	local rework = if type(rw) == "number" then rw else 0
-	local firma = texto .. "/" .. rework
+	local despierta = if familia then Config.despertar(j:GetAttribute("Rework" .. familia)) else 0
+	local firma = texto .. "/" .. despierta
 	local viejo = enMano[personaje]
-	if viejo and viejo.firma == firma and viejo.modelo.Parent == personaje then
+	if viejo and viejo.firma == firma and (viejo.modelo == nil or viejo.modelo.Parent == personaje) then
 		return
 	end
-	if viejo then
+	if viejo and viejo.modelo then
 		viejo.modelo:Destroy()
-		enMano[personaje] = nil
 	end
-	if texto ~= "" then
-		local nuevo = armar(personaje, mano, texto, rework)
-		nuevo.firma = firma
-		enMano[personaje] = nuevo
+	local modelo, satelites = Modelos.enMano(mano, texto, despierta)
+	if modelo then
+		modelo.Parent = personaje
 	end
-	aura(personaje, if familia and rework >= 2 then Habilidades.Familias[familia].color else nil)
+	enMano[personaje] = { modelo = modelo, firma = firma, satelites = satelites }
+	local f = if familia then Habilidades.Familias[familia] else nil
+	aura(personaje, if f and despierta >= 2 then f.color else nil)
+	Animaciones.guardia(personaje, familia, f ~= nil and f.tipo == "poder")
+	if f and viejo then -- sacarla: destello y sonido
+		Dibujo.estrella(mano.Position, 2.6, f.color, 0.22, 4, 45)
+		if f.tipo == "arma" then
+			Dibujo.sonido("acero", mano.Position, 1.15, 0.7)
+		else
+			Dibujo.particulas(mano.Position, f.color, f.color2, 10, 7, 0.7, 0.4)
+			Dibujo.sonido("magia", mano.Position, 1.6, 0.45)
+		end
+	end
+end
+
+-- El equipo tapa los accesorios del mismo lugar para que no se encimen; al quitarlo vuelven.
+local TAPA: { [string]: { Enum.AccessoryType } } = {
+	cabeza = { Enum.AccessoryType.Hat, Enum.AccessoryType.Hair },
+	hombros = { Enum.AccessoryType.Shoulder, Enum.AccessoryType.Neck },
+	espalda = { Enum.AccessoryType.Back },
+}
+local function tapar(personaje: Model, puesto: string, si: boolean)
+	for _, a in personaje:GetChildren() do
+		if a:IsA("Accessory") and table.find(TAPA[puesto], a.AccessoryType) then
+			local p = a:FindFirstChild("Handle")
+			if p and p:IsA("BasePart") then
+				local antes = p:GetAttribute("AntesDelEquipo")
+				if si and antes == nil then
+					p:SetAttribute("AntesDelEquipo", p.Transparency)
+					p.Transparency = 1
+				elseif not si and type(antes) == "number" then
+					p.Transparency = antes
+					p:SetAttribute("AntesDelEquipo", nil)
+				end
+			end
+		end
+	end
+end
+local function revisarEquipo(j: Player, personaje: Model)
+	local suyo = vestidos[personaje]
+	if not suyo then
+		suyo = {}
+		vestidos[personaje] = suyo
+	end
+	for _, puesto in Config.Puestos do
+		local jefe = j:GetAttribute("Puesto_" .. puesto)
+		local firma = if type(jefe) == "string" then jefe else ""
+		local viejo = suyo[puesto]
+		if viejo and viejo.firma ~= firma then
+			for _, m in viejo.puesto.modelos do
+				m:Destroy()
+			end
+			suyo[puesto] = nil :: any
+			viejo = nil :: any
+			tapar(personaje, puesto, false)
+		end
+		if firma ~= "" then
+			if not viejo then
+				local nuevo = Modelos.equipo(personaje, puesto, firma)
+				if nuevo then
+					suyo[puesto] = { firma = firma, puesto = nuevo }
+				end
+			end
+			tapar(personaje, puesto, true) -- los accesorios pueden cargar después
+		end
+	end
+end
+
+-- Mientras alguien jala un arma escondida, todos ven su esfuerzo.
+local jalando: { [Model]: boolean } = {}
+local function revisarJalon(j: Player, personaje: Model)
+	local si = j:GetAttribute("Jalando") ~= nil
+	if si and not jalando[personaje] then
+		jalando[personaje] = true
+		Animaciones.repetir(personaje, "Jalar")
+	elseif not si and jalando[personaje] then
+		jalando[personaje] = nil
+		Animaciones.soltar(personaje)
+	end
+end
+
+-- ===== Armas clavadas en su piedra ===== : cada quien ve sólo las que aún no saca.
+type Clavada = { base: BasePart, modelo: Model, lugar: CFrame, colores: { [BasePart]: Color3 } }
+local clavadas: { [string]: Clavada } = {}
+local AGARRE = 3.15 -- altura de la empuñadura sobre la piedra
+local mias: { [string]: number }? = nil -- reliquias que ya tengo (llega del servidor)
+function Visuales.inventario(reliquias: { [string]: number })
+	mias = reliquias
+end
+local function revisarPiedras()
+	local mapa = workspace:FindFirstChild("Mapa")
+	local tengo = mias
+	if not mapa or not tengo then
+		return
+	end
+	for _, piedra in mapa:GetChildren() do
+		local id = piedra:GetAttribute("Escondida")
+		local info = if type(id) == "string" then Config.Escondidas[id] else nil
+		if info and type(id) == "string" and piedra:IsA("BasePart") then
+			local mia = tengo[id] ~= nil
+			local c = clavadas[id]
+			if mia and c then
+				c.base:Destroy()
+				c.modelo:Destroy()
+				clavadas[id] = nil :: any
+			elseif not mia and not c then
+				local lugar = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2 + AGARRE, 0) * gira(0, 90, 0) * gira(-90, 0, 0)
+				local base = Dibujo.parte(Enum.PartType.Block, Vector3.one * 0.2, lugar, Color3.new(1, 1, 1), NEON, 1)
+				local m = Modelos.reliquia(base, CFrame.new(), id, info.rareza, 0)
+				m.Parent = base
+				local colores = {}
+				for _, p in m:GetChildren() do
+					if p:IsA("BasePart") then
+						colores[p] = p.Color
+					end
+				end
+				clavadas[id] = { base = base, modelo = m, lugar = lugar, colores = colores }
+			end
+			local prompt = piedra:FindFirstChildOfClass("ProximityPrompt")
+			if prompt then
+				prompt.Enabled = not mia and yo:GetAttribute("Jalando") == nil
+			end
+		end
+	end
+end
+-- `f` de 0 a 1: el arma tiembla, sube un poco y se va poniendo blanca.
+function Visuales.jalarPiedra(id: string, f: number)
+	local c = clavadas[id]
+	if c then
+		local t = f * 0.09
+		c.base.CFrame = CFrame.new(0, f * 0.7, 0) * c.lugar * CFrame.Angles(azar:NextNumber(-t, t), azar:NextNumber(-t, t), 0)
+		for p, color in c.colores do
+			p.Color = color:Lerp(Color3.new(1, 1, 1), f)
+			if f > 0.55 then
+				p.Material = NEON
+			end
+		end
+	end
+end
+-- Dónde está la empuñadura (para la cámara y las chispas).
+function Visuales.agarre(piedra: BasePart): Vector3
+	return piedra.Position + Vector3.new(0, piedra.Size.Y / 2 + AGARRE, 0)
+end
+-- Se vuelve a armar en la siguiente revisión si todavía no es tuya.
+function Visuales.quitarPiedra(id: string)
+	local c = clavadas[id]
+	if c then
+		c.base:Destroy()
+		c.modelo:Destroy()
+		clavadas[id] = nil :: any
+	end
 end
 
 function Visuales.iniciar()
@@ -875,7 +1130,7 @@ function Visuales.iniciar()
 	for _, r in carpeta:GetChildren() do
 		agregarEnemigo(r)
 	end
-	carpeta.ChildRemoved:Connect(function(r)
+	carpeta.ChildRemoved:Connect(function(r) -- se fue sin caer (el jefe se retira)
 		local c = cuerpos[r]
 		if c then
 			cuerpos[r] = nil
@@ -922,18 +1177,35 @@ function Visuales.iniciar()
 				q.w.C0 = q.centro * CFrame.Angles(0.4, ang, 0) * CFrame.new(0, math.sin(ang * 1.7) * 0.25, -q.radio) * CFrame.Angles(ang, ang, 0)
 			end
 		end
+		for personaje, suyo in vestidos do -- la tela de las capas
+			local v = suyo.espalda
+			local capa = v and v.puesto.capa
+			local raiz = personaje:FindFirstChild("HumanoidRootPart")
+			if capa and raiz and raiz:IsA("BasePart") and (raiz.Position - ojo).Magnitude < 120 then
+				local vel = raiz.AssemblyLinearVelocity
+				Modelos.mecer(capa, ahora, math.clamp(Vector3.new(vel.X, vel.Y * 0.4, vel.Z).Magnitude / 45, 0, 1))
+			end
+		end
 	end)
 
 	task.spawn(function()
 		while true do
 			for _, j in Players:GetPlayers() do
-				revisarMano(j)
-			end
-			for personaje in enMano do
-				if not personaje.Parent then
-					enMano[personaje] = nil
+				local personaje = j.Character
+				if personaje and personaje.Parent then
+					revisarMano(j, personaje)
+					revisarEquipo(j, personaje)
+					revisarJalon(j, personaje)
 				end
 			end
+			for _, tabla in { enMano, vestidos, jalando } :: { { [Model]: any } } do
+				for personaje in tabla do
+					if not personaje.Parent then
+						tabla[personaje] = nil
+					end
+				end
+			end
+			revisarPiedras()
 			task.wait(0.2)
 		end
 	end)
