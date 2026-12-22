@@ -1,4 +1,4 @@
--- Un robot juega desde cero: primer cofre, misiones, enemigos, cofres y mejoras. Sólo usa los botones.
+-- Un robot juega desde cero: primer cofre, misiones, enemigos y cofres. Sólo usa los botones.
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -68,21 +68,19 @@ local function repartir()
 	end
 end
 repartir()
-revisar("Misión de atributos", mision() == "mejora", mision())
-revisar("Ya puede pagar su primera mejora", e.partida.monedas >= Config.precioMejora(0), `{e.partida.monedas} monedas`)
-teletransportar(j, 40, 0) M.avanzar(1)
-M.remoto(j, "Mejorar", "Espada", 0) M.avanzar(0.3)
-revisar("Mejora la espada en la forja", atr(j, "MejoraEspada") == 1 and mision() == "cofres", mision())
-teletransportar(j, 0, -95) M.avanzar(0.5)
+revisar("Misión de atributos", mision() == "usar" or mision() == "cofres", mision())
+local function niveles() return `espada nivel {nivelDe("Espada")}, poder nivel {nivelDe(e.partida.poder)}` end
+revisar("Sube su poder a nivel 2 usándolo", pelear(normal, 240, function() return mision() ~= "usar" end) and nivelDe(e.partida.poder) >= 2, `{math.floor(M.tiempo())} s, {niveles()}`)
 for _, c in { { "comun1", -60, -122 }, { "comun2", 85, -157 } } do
 	local llego = ir(c[2], c[3], 5, 90)
 	if not llego then teletransportar(j, c[2], c[3]) M.avanzar(2.5) end
 	abrirCofre(j, c[1]) M.avanzar(0.5)
 end
-revisar("Abre 2 cofres; ya desbloqueó un ataque peleando", mision() == "jefe", `{mision()}, espada nivel {nivelDe("Espada")}`)
+revisar("Abre 2 cofres", mision() == "ambos" or mision() == "jefe", mision())
 local antes = e.partida.monedas
 abrirCofre(j, "comun2") M.avanzar(0.3)
 revisar("El cofre no se abre dos veces seguidas", e.partida.monedas == antes)
+revisar("Usando los dos llegan a nivel 4", pelear(normal, 600, function() return mision() == "jefe" end), `{math.floor(M.tiempo() / 60)} min, {niveles()}`)
 pelear(normal, 1500, function() if e.partida.puntos > 0 then repartir() end return e.partida.nivel >= 7 end)
-revisar("Llega a nivel 7", e.partida.nivel >= 7, `{math.floor(M.tiempo() / 60)} min, {muertes} muertes, {e.partida.monedas} monedas, espada nivel {nivelDe("Espada")}, poder nivel {nivelDe(e.partida.poder)}`)
+revisar("Llega a nivel 7", e.partida.nivel >= 7, `{math.floor(M.tiempo() / 60)} min, {muertes} muertes, {e.partida.monedas} monedas, {niveles()}`)
 fin()

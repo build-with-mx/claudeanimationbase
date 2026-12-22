@@ -20,7 +20,7 @@ local maximo, sinDibujo, malEquipado = 0, {}, {}
 for paso, rareza in { 1, 5, 8 } do -- por rareza y rework (0, I y II), para que las recargas largas ya hayan terminado
 	for _, f in Hab.Orden do
 		local tipo = Hab.Familias[f].tipo
-		darReliquia(j, f, rareza, 30, (paso - 1) * 5, paso - 1)
+		darReliquia(j, f, rareza, 30, paso - 1)
 		local clave = f .. "|" .. rareza
 		if atr(j, if tipo == "arma" then "Arma" else "Poder") ~= clave or atr(j, "Modo") ~= tipo then table.insert(malEquipado, clave) end
 		for i = 1, 4 do

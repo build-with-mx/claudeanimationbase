@@ -34,7 +34,7 @@ local function subirAtributo(j: Player, nombre: unknown)
 	Jugadores.mision(j, "punto")
 end
 
--- Zona de mejoras. `que` = 0: más daño con monedas. 1 a 4: despierta (rework) ese ataque.
+-- Zona de mejoras: despierta (rework) el ataque `que`, de 1 a 4. El nivel que pide sólo se gana usando la reliquia.
 local function mejorar(j: Player, familia: unknown, que: unknown)
 	local e = Jugadores.activo(j)
 	local pos = Jugadores.posicion(j)
@@ -42,28 +42,11 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 		return
 	end
 	local f, p = Habilidades.Familias[familia], e.partida
-	if not f or not p.reliquias[familia] or (que ~= 0 and not f.habilidades[que]) then
+	if not f or not p.reliquias[familia] or not f.habilidades[que] then
 		return
 	end
 	if not Config.dentro(Config.Pueblo, pos) then
 		Jugadores.aviso(j, "Las mejoras se hacen en la forja del refugio", "mal")
-		return
-	end
-	if que == 0 then
-		local nivel = p.mejoras[familia] or 0
-		if nivel >= Config.Mejora.Tope then
-			return
-		end
-		local precio = Config.precioMejora(nivel)
-		if p.monedas < precio then
-			Jugadores.aviso(j, "Te faltan monedas", "mal")
-			return
-		end
-		p.monedas -= precio
-		p.mejoras[familia] = nivel + 1
-		Jugadores.aviso(j, `⚒️ {f.nombre} forjada a +{nivel + 1}`, "bien")
-		Jugadores.publicar(e)
-		Jugadores.mision(j, "mejora")
 		return
 	end
 	local h = f.habilidades[que]
@@ -74,7 +57,7 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 	end
 	local pide = Config.nivelQuePide(p.reliquias[familia], que, rework + 1)
 	if Config.nivelReliquia(p.experiencia[familia] or 0) < pide then
-		Jugadores.aviso(j, `Pelea más con {f.corto}: hace falta nivel {pide}`, "mal")
+		Jugadores.aviso(j, `Usa más {f.corto}: hace falta nivel {pide}`, "mal")
 		return
 	elseif p.monedas < r.monedas or p.esencias < r.esencias then
 		Jugadores.aviso(j, `Necesitas 🪙 {r.monedas} y 💠 {r.esencias} (las esencias las sueltan los jefes)`, "mal")

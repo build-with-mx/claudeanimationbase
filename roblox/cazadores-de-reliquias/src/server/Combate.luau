@@ -20,7 +20,8 @@ export type Entidad = {
 	posicion: () -> Vector3?, -- nil = no está o está muerta
 	elemento: () -> string?, -- poder equipado
 	arma: () -> string?,
-	quitarVida: (cantidad: number, atacante: Entidad?, familia: string?) -> number, -- devuelve la vida que quitó de verdad
+	-- Resta vida y avisa a Combate.anotar. `familia`: cómo se ve el golpe (decide la muerte); `con`: la reliquia que lo dio, si es otra.
+	quitarVida: (cantidad: number, atacante: Entidad?, familia: string?, con: string?) -> (),
 	curar: (cantidad: number) -> (),
 	mover: ((velocidad: Vector3, duracion: number) -> ())?,
 	-- estados: os.clock() en que terminan
@@ -32,6 +33,8 @@ export type Entidad = {
 	arde: number,
 	ardeDano: number,
 	ardeDe: Entidad?,
+	ardeCon: string?, -- reliquia que encendió el fuego
+	usos: { [Player]: { [string]: number } }, -- vida que le ha quitado cada jugador con cada reliquia
 	golpeado: number, -- último golpe recibido
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
@@ -53,20 +56,34 @@ Combate.entidades = {} :: { [Entidad]: boolean }
 -- La reliquia gana experiencia con el daño que hace (lo conecta Jugadores).
 Combate.alDanar = nil :: ((j: Player, familia: string, vida: number) -> ())?
 
+-- `a` le quita esa vida a `b` con una reliquia. Se llama justo antes de restarla: puede ser el golpe que lo vence.
+function Combate.anotar(b: Entidad, a: Entidad?, con: string?, vida: number)
+	local j = if a then a.jugador else nil
+	if not j or not con then
+		return
+	end
+	local suyos = b.usos[j] or {}
+	suyos[con] = (suyos[con] or 0) + vida
+	b.usos[j] = suyos
+	if Combate.alDanar then
+		Combate.alDanar(j, con, vida)
+	end
+end
+
 local rayos = RaycastParams.new()
 rayos.FilterType = Enum.RaycastFilterType.Include
 Combate.rayos = rayos
 
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
-	quitarVida: (number, Entidad?, string?) -> number, curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
+	quitarVida: (number, Entidad?, string?, string?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
 }): Entidad
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
 		mover = datos.mover, pesado = datos.pesado,
-		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil,
-		golpeado = -100, peleando = -100,
+		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
+		usos = {}, golpeado = -100, peleando = -100,
 	}
 	Combate.entidades[e] = true
 	return e
@@ -177,13 +194,16 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 
 	b.golpeado = ahora
 	if entreJugadores and a then
+		if ahora - b.peleando > Config.PvP.EnCombate then
+			b.usos = {} -- es otra pelea: lo de antes ya no cuenta
+		end
 		a.peleando, b.peleando = ahora, ahora
 	end
 	if rareza.quema > 0 or golpe.efecto == "quemar" then
 		local porSegundo = if golpe.efecto == "quemar" then 4 + rareza.quema else rareza.quema
 		b.arde = ahora + 3
 		b.ardeDano = porSegundo * (if entreJugadores then Config.PvP.Dano else 1)
-		b.ardeDe = a
+		b.ardeDe, b.ardeCon = a, familia
 	end
 	aplicarEfecto(b, pos, golpe, entreJugadores)
 	local roba = rareza.robaVida + (golpe.roba or 0)
@@ -194,10 +214,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
 		familia = familia, quien = b.jugador and b.jugador.UserId,
 	})
-	local quitada = b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
-	if a and a.jugador and familia and Combate.alDanar then
-		Combate.alDanar(a.jugador, familia, quitada)
-	end
+	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
 end
 
@@ -419,7 +436,7 @@ function Combate.iniciar(mapa: Folder)
 					local dano = math.max(1, math.floor(b.ardeDano + 0.5))
 					b.golpeado = ahora
 					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
-					b.quitarVida(dano, b.ardeDe, "Fuego")
+					b.quitarVida(dano, b.ardeDe, "Fuego", b.ardeCon)
 				end
 			end
 		end

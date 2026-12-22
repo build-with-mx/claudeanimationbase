@@ -30,7 +30,7 @@ return {
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- familia de un arma
 	Vincular = evento("Vincular"), -- familia de un poder (sólo en el altar)
-	Mejorar = evento("Mejorar"), -- familia, 0 = subir con monedas | 1-4 = rework de ese ataque
+	Mejorar = evento("Mejorar"), -- familia, 1-4: despierta (rework) ese ataque
 	SubirAtributo = evento("SubirAtributo"), -- nombre
 	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos" | nombre de un objeto
 	ComprarPase = evento("ComprarPase"), -- familia exclusiva

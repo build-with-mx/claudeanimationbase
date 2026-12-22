@@ -53,7 +53,9 @@ Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%): espada > la
 
 ### Entre más rara, más fuerte y más difícil de abrir
 
-Cada arma y cada poder tiene su propio nivel, que sube peleando con ella. El primer ataque siempre está abierto; los demás piden nivel según la rareza:
+Cada arma y cada poder tiene su propio nivel (1 a 50) y **sólo sube si lo usas**: por la vida que quitas con él y por los enemigos o jugadores que vences usándolo. Si peleas con los dos, cada uno aprende según el daño que hizo. No se suben con monedas, ni por llevarlos puestos, ni con cofres, ni con tu nivel de jugador.
+
+Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás piden nivel según la rareza:
 
 | Rareza | Daño | Ataque 2 | Ataque 3 | Ataque 4 | Rework I | Rework II | Además |
 |---|---|---|---|---|---|---|---|
@@ -67,13 +69,13 @@ Cada arma y cada poder tiene su propio nivel, que sube peleando con ella. El pri
 | 🔥 Infernal | +90% | 9 | 18 | 27 | 14 a 30 | 35 a 48 | recarga 15% antes y quema |
 
 - Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube y conserva su nivel. **Los ataques que ya abriste no se cierran**; los que faltan piden lo de la rareza nueva.
-- En la zona roja, lo que agregan la rareza y los atributos cuenta la mitad: manda la habilidad.
+- En la zona roja, lo que agregan la rareza, el nivel y los atributos cuenta la mitad: manda la habilidad.
 - La tabla está en `Config.Reliquia.Niveles`; el daño, en `Botin.Rarezas`.
 
 ### Zona de mejoras (menú → 🔨 Mejoras)
 
 - **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
-- **Forja**: con monedas, +3% de daño por mejora, hasta +10.
+- **Nivel de cada arma y poder**: ahí se ve cuánto llevas, cuánto falta y el daño que da. Sólo sube usándolos.
 - **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas. Rework I: +10% daño y área, animación y efectos nuevos. Rework II: +20% y un remate propio de cada reliquia.
 
 ### Los poderes no se cambian como si nada

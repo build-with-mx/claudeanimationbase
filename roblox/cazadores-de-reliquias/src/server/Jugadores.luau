@@ -134,7 +134,6 @@ local function publicarReliquia(e: Estado, familia: string)
 	j:SetAttribute("RelExp" .. familia, lleva)
 	j:SetAttribute("RelPide" .. familia, pide)
 	j:SetAttribute("Abre" .. familia, p.abiertos[familia] or 1)
-	j:SetAttribute("Mejora" .. familia, p.mejoras[familia] or 0)
 	j:SetAttribute("Rework" .. familia, cifras(p, familia))
 end
 
@@ -247,8 +246,54 @@ function Jugadores.darMonedas(j: Player, cantidad: number)
 	end
 end
 
--- La reliquia con la que peleas gana experiencia: abre ataques y permite despertarlos. Los niveles que pide
--- dependen de su rareza. Lo que ya se abrió no se cierra aunque después suba de rareza.
+-- El nivel más alto entre tus armas (o entre tus poderes).
+local function mejorNivel(p: Datos.Partida, tipo: string): number
+	local mejor = 1
+	for familia in p.reliquias do
+		if Habilidades.Familias[familia].tipo == tipo then
+			mejor = math.max(mejor, (Config.nivelReliquia(p.experiencia[familia] or 0)))
+		end
+	end
+	return mejor
+end
+
+-- Misiones que quizá ya cumpliste antes de que te tocaran.
+local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
+	usar = function(p)
+		return mejorNivel(p, "poder") >= 2
+	end,
+	ambos = function(p)
+		return mejorNivel(p, "arma") >= 4 and mejorNivel(p, "poder") >= 4
+	end,
+	rework = function(p)
+		for familia in p.reworks do
+			if cifras(p, familia) ~= "0000" then
+				return true
+			end
+		end
+		return false
+	end,
+	secreta = function(p)
+		for _, id in Config.OrdenEscondidas do
+			if p.reliquias[id] then
+				return true
+			end
+		end
+		return false
+	end,
+	jefe = function(p)
+		return (p.vencidos.JefePiedra or 0) > 0
+	end,
+	faraon = function(p)
+		return (p.vencidos.JefeFaraon or 0) > 0
+	end,
+	guerra = function(p)
+		return (p.vencidos.JefeGuerra or 0) > 0
+	end,
+}
+
+-- Un arma o un poder sólo sube así: quitando vida con él. Subir da daño, abre ataques y permite despertarlos.
+-- Los niveles que pide dependen de su rareza. Lo que ya se abrió no se cierra aunque después suba de rareza.
 function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 	local e = estados[j]
 	if not e or not e.partida.reliquias[familia] then
@@ -296,67 +341,23 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 		Combate.efecto("reliquia", pos, { quien = j.UserId, pos = pos, familia = familia, nuevo = nuevo })
 	end
 	revisarSecretos(e)
-	if p.abiertos[familia] > 1 then
-		Jugadores.mision(j, "ataque")
-	end
-end
-
--- Al vencer a alguien aprenden las dos: el arma que llevas y tu poder.
-function Jugadores.expVictoria(j: Player, cantidad: number)
-	local e = estados[j]
-	if e then
-		local arma, poder = e.partida.arma, e.partida.poder
-		Jugadores.darExpReliquia(j, arma, cantidad)
-		if poder ~= "" then
-			Jugadores.darExpReliquia(j, poder, cantidad)
+	for _, id in { "usar", "ambos" } do
+		if CUMPLIDA[id](p) then
+			Jugadores.mision(j, id)
 		end
 	end
 end
 
--- Misiones que quizá ya cumpliste antes de que te tocaran.
-local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
-	ataque = function(p)
-		for _, abiertos in p.abiertos do
-			if abiertos > 1 then
-				return true
-			end
-		end
-		return false
-	end,
-	mejora = function(p)
-		for _, nivel in p.mejoras do
-			if nivel > 0 then
-				return true
-			end
-		end
-		return false
-	end,
-	rework = function(p)
-		for familia in p.reworks do
-			if cifras(p, familia) ~= "0000" then
-				return true
-			end
-		end
-		return false
-	end,
-	secreta = function(p)
-		for _, id in Config.OrdenEscondidas do
-			if p.reliquias[id] then
-				return true
-			end
-		end
-		return false
-	end,
-	jefe = function(p)
-		return (p.vencidos.JefePiedra or 0) > 0
-	end,
-	faraon = function(p)
-		return (p.vencidos.JefeFaraon or 0) > 0
-	end,
-	guerra = function(p)
-		return (p.vencidos.JefeGuerra or 0) > 0
-	end,
-}
+-- Vencer a alguien también enseña, pero sólo a lo que usaste contra él: cada reliquia recibe según la vida que quitó.
+function Jugadores.expVictoria(j: Player, cantidad: number, usos: { [string]: number }?)
+	local total = 0
+	for _, vida in usos or {} do
+		total += vida
+	end
+	for familia, vida in usos or {} do
+		Jugadores.darExpReliquia(j, familia, cantidad * vida / total)
+	end
+end
 
 function Jugadores.mision(j: Player, id: string)
 	local e = estados[j]
@@ -558,7 +559,7 @@ local function derrotaPvP(e: Estado)
 	Jugadores.aviso(agresor, `⚔️ ¡Venciste a {e.jugador.DisplayName}! +{botin} monedas`, "nivel")
 	Jugadores.aviso(e.jugador, `💀 {agresor.DisplayName} te venció. Perdiste {botin} monedas`, "mal")
 	Jugadores.darExp(agresor, Config.PvP.Exp)
-	Jugadores.expVictoria(agresor, Config.Reliquia.ExpPorJugador)
+	Jugadores.expVictoria(agresor, Config.Reliquia.ExpPorJugador, e.entidad.usos[agresor])
 end
 
 -- El cuerpo vencido se queda de pie en el suelo y quieto: cada cliente dibuja ahí su animación de muerte.
@@ -585,6 +586,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	e.quieto = 0
 	local ent = e.entidad
 	ent.arde, ent.lento, ent.aturdido, ent.golpeado = 0, 0, 0, -100
+	ent.usos = {}
 	ent.invulnerable = os.clock() + 2
 	h.MaxHealth = vidaMaxima(e.partida)
 	h.Health = h.MaxHealth
@@ -654,18 +656,18 @@ local function alEntrar(j: Player)
 		arma = function()
 			return e.partida.arma
 		end,
-		quitarVida = function(cantidad, atacante, familia)
+		quitarVida = function(cantidad, atacante, familia, con)
 			local h = humanoide(j)
 			if not h or h.Health <= 0 then
-				return 0
+				return
 			end
 			if atacante and atacante.jugador then
 				e.agresor = atacante.jugador
 			end
 			e.ultimoGolpe = familia
 			local quitada = math.min(cantidad, h.Health)
+			Combate.anotar(e.entidad, atacante, con or familia, quitada)
 			h.Health -= quitada
-			return quitada
 		end,
 		curar = function(cantidad)
 			local h = humanoide(j)
@@ -876,7 +878,8 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 	end
 	local atributo = if tipo == "arma" then p.atributos.Arma else p.atributos.Poder
 	local rework = p.reworks[familia][indice]
-	local fuerza = 1 + atributo * Config.Jugador.DanoPorPunto + (p.mejoras[familia] or 0) * Config.Mejora.DanoPorNivel + Config.danoRework(rework)
+	local nivel = Config.nivelReliquia(p.experiencia[familia] or 0)
+	local fuerza = 1 + atributo * Config.Jugador.DanoPorPunto + Config.danoNivel(nivel) + Config.danoRework(rework)
 	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework)
 end
 

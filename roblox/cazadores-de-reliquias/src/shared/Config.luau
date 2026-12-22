@@ -111,17 +111,14 @@ Config.Cofres = {
 	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0 },
 } :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number } }
 
--- Zona de mejoras: con monedas, cada arma y cada poder pega más fuerte (hasta nivel 10).
-Config.Mejora = { Tope = 10, DanoPorNivel = 0.03 }
-function Config.precioMejora(nivel: number): number
-	return math.floor((60 * (nivel + 1) ^ 1.3) / 10 + 0.5) * 10
-end
-
--- Nivel de cada reliquia: sube al pelear con ella. Desbloquea sus ataques y, después, el rework de cada uno.
+-- Nivel de cada arma y cada poder: sube SÓLO al usarlo (nada de monedas ni por llevarlo puesto).
+-- Cada nivel pega un poco más, desbloquea sus ataques y, después, el rework de cada uno.
 Config.Reliquia = {
 	NivelMaximo = 50,
+	DanoPorNivel = 0.01,
 	ExpPorDano = 0.1,
-	ExpPorVictoria = 0.35, -- parte de la experiencia del enemigo que reciben tu arma y tu poder
+	-- Al vencer: parte de la experiencia del enemigo (o 40 si era otro jugador). Se reparte entre lo que usaste contra él.
+	ExpPorVictoria = 0.5,
 	ExpPorJugador = 40,
 	-- Nivel que pide cada uno de los 4 ataques. Entre más rara es la reliquia, más fuerte pega y más cuesta abrirla.
 	Niveles = {
@@ -189,6 +186,10 @@ function Config.despertar(cifras: unknown): number
 		suma += Config.reworkDe(cifras, i)
 	end
 	return if suma >= 6 then 2 elseif suma >= 1 then 1 else 0
+end
+-- Daño extra que da el nivel de la reliquia (0.17 = +17%).
+function Config.danoNivel(nivel: number): number
+	return (nivel - 1) * Config.Reliquia.DanoPorNivel
 end
 function Config.danoRework(rework: number): number
 	local r = Config.Reliquia.Rework[rework]
@@ -311,11 +312,11 @@ Config.Misiones = {
 	{ id = "cambiar", texto = "Usa un ataque de tu PODER (Z, X, C o sus botones)" },
 	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
 	{ id = "punto", texto = "Abre el menú (M o 🎒) y reparte un punto de atributo" },
-	{ id = "mejora", texto = "Mejora tu arma o tu poder en la forja del refugio", objetivo = "Forja" },
+	{ id = "usar", texto = "Sube tu PODER a nivel 2: armas y poderes sólo suben si los usas" },
 	{ id = "cofres", texto = "Abre 2 cofres escondidos en las ruinas", meta = 2 },
-	{ id = "ataque", texto = "Pelea con tu arma o tu poder: al subir de nivel desbloquea ataques" },
+	{ id = "ambos", texto = "Usa tu arma y tu poder hasta que los dos sean nivel 4: así abren ataques" },
 	{ id = "jefe", texto = "Nivel 5: derrota al Guardián de Piedra en su templo", objetivo = "EntradaTemplo" },
-	{ id = "rework", texto = "Sube tu arma o tu poder y despierta un ataque (Rework) en la forja", objetivo = "Forja" },
+	{ id = "rework", texto = "Usa mucho tu arma o tu poder y despierta un ataque (Rework) en la forja", objetivo = "Forja" },
 	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → 🗝️ Secretos)" },

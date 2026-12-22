@@ -376,10 +376,11 @@ local function escombros(pos: Vector3, color: Color3, cuantos: number, radio: nu
 end
 Dibujo.escombros = escombros
 
--- Piedras que se despegan del suelo, flotan un rato y caen.
-function Dibujo.rocasFlotan(pos: Vector3, color: Color3, cuantas: number, radio: number, alto: number, t: number)
+-- Piedras que se despegan del suelo, flotan un rato y caen. Con `lado` sólo salen hacia allá (para no tapar una cámara).
+function Dibujo.rocasFlotan(pos: Vector3, color: Color3, cuantas: number, radio: number, alto: number, t: number, lado: Vector3?)
 	for _ = 1, cupo(cuantas) do
-		local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(radio * 0.35, radio)
+		local a = if lado then math.atan2(lado.Z, lado.X) + azar:NextNumber(-1.8, 1.8) else azar:NextNumber() * math.pi * 2
+		local d = azar:NextNumber(radio * 0.35, radio)
 		local s = azar:NextNumber(0.6, 2)
 		local suelo = Vector3.new(pos.X + math.cos(a) * d, 0, pos.Z + math.sin(a) * d)
 		local p = parte(BLOQUE, Vector3.new(s, s * 1.3, s), CFrame.new(suelo), color, Enum.Material.Slate)

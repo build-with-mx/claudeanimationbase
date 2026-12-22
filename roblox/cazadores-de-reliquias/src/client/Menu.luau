@@ -97,7 +97,7 @@ end
 local PINTORES: { [string]: () -> number } = {}
 
 function PINTORES.Reliquias(): number
-	linea("Llevas un arma y un poder a la vez. Suben de nivel cuando peleas con ellas y así desbloquean sus ataques.", 0, 18)
+	linea("Llevas un arma y un poder a la vez. Cada uno sube de nivel SÓLO si lo usas: así pega más y abre sus ataques.", 0, 18)
 	linea("Entre más rara es una reliquia, más fuerte pega y más niveles pide cada ataque (la tabla está en la Guía).", 20, 18, ORO)
 	local lista = mias("arma")
 	for _, familia in mias("poder") do
@@ -126,7 +126,7 @@ function PINTORES.Reliquias(): number
 	return 54 + math.ceil(#lista / 4) * 144
 end
 
--- Zona de mejoras: atributos con puntos de nivel, forja con monedas y rework de cada ataque.
+-- Zona de mejoras: atributos con puntos de nivel, el nivel de cada arma y poder, y el rework de cada ataque.
 function PINTORES.Mejoras(): number
 	texto(contenido, `⭐ Puntos: {num("Puntos")}`, UDim2.fromOffset(200, 26), UDim2.fromOffset(4, 0), true).TextColor3 = ORO
 	texto(contenido, `🪙 {num("Monedas")}    💠 {num("Esencias")} esencias`, UDim2.fromOffset(300, 26), UDim2.fromOffset(W - 300, 0), true).TextColor3 = ORO
@@ -145,8 +145,9 @@ function PINTORES.Mejoras(): number
 		end)
 	end
 	y += math.ceil(#Config.Atributos / 2) * 62 + 6
-	linea("🔨 Forja del refugio: ⬆️ da más daño. 🌟 Rework despierta UN ataque: animación nueva, más daño y más área.", y, 18)
-	y += 26
+	linea(`⬆️ Armas y poderes sólo suben de nivel si los usas. Cada nivel da +{Config.Reliquia.DanoPorNivel * 100}% de daño y va abriendo sus ataques.`, y, 18, ORO)
+	linea("🌟 Rework: en la forja del refugio despiertas UN ataque: animación nueva, más daño y más área.", y + 20, 18)
+	y += 46
 	local lista = mias()
 	table.sort(lista, function(a, b) -- primero las que llevas puestas
 		local pa, pb = esActual(a), esActual(b)
@@ -157,18 +158,14 @@ function PINTORES.Mejoras(): number
 	end)
 	for _, familia in lista do
 		local f = Habilidades.Familias[familia]
-		local nivel, mejora, rareza = num("Rel" .. familia), num("Mejora" .. familia), reliquias[familia]
+		local nivel, rareza = num("Rel" .. familia), reliquias[familia]
+		local lleva, pide = num("RelExp" .. familia), num("RelPide" .. familia)
 		local c = caja(146, y)
 		borde(c, f.color, if esActual(familia) then 3 else 1)
 		texto(c, `{f.icono} {f.nombre} {Botin.Rarezas[rareza].icono} · Nivel {nivel}`, UDim2.fromOffset(330, 26), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
-		texto(c, `Forja +{mejora} (+{math.floor(mejora * Config.Mejora.DanoPorNivel * 100 + 0.5)}% daño)`, UDim2.fromOffset(170, 20), UDim2.fromOffset(348, 10), true)
-		local tope, precio = mejora >= Config.Mejora.Tope, Config.precioMejora(mejora)
-		local b = boton(c, if tope then "Máximo" else `⬆️ 🪙 {precio}`, UDim2.fromOffset(124, 38), UDim2.new(1, -132, 0, 4), if not tope and num("Monedas") >= precio then VERDE else GRIS)
-		relleno(b, 0.16)
-		b.Activated:Connect(function()
-			Efectos.sonido("choque", nil, 1.4)
-			Remotos.Mejorar:FireServer(familia, 0)
-		end)
+		texto(c, `+{math.floor(Config.danoNivel(nivel) * 100 + 0.5)}% de daño`, UDim2.fromOffset(110, 20), UDim2.fromOffset(352, 10), true)
+		Piezas.barra(c, UDim2.fromOffset(180, 12), UDim2.fromOffset(W - 192, 9), f.color, if pide > 0 then lleva / pide else 1)
+		texto(c, if pide > 0 then `{lleva} / {pide} para el nivel {nivel + 1}` else "Nivel máximo", UDim2.fromOffset(180, 16), UDim2.fromOffset(W - 192, 25), true).TextColor3 = CLARO
 		for i, h in f.habilidades do
 			local x = 8 + (i - 1) * 164
 			local abierto = i <= num("Abre" .. familia)
@@ -315,7 +312,7 @@ end
 
 local precios: { [string]: string } = {}
 function PINTORES.Exclusivos(): number
-	linea("Se compran una sola vez con Robux y son para siempre. No son más fuertes: tienen la misma rareza que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sus ataques se desbloquean peleando, como los demás.", 0, 38)
+	linea("Se compran una sola vez con Robux y son para siempre. No son más fuertes: tienen la misma rareza que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.", 0, 38)
 	local y = 48
 	for _, familia in Config.OrdenPases do
 		local f, id = Habilidades.Familias[familia], Config.Pases[familia].id
@@ -435,7 +432,7 @@ function PINTORES.Guia(): number
 		}, info.color)
 	end
 	local y = 52 + #Botin.Rarezas * 29
-	linea("Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema lo que golpea. El primer ataque siempre está abierto y lo que ya abriste no se cierra. En la zona roja, rareza y atributos cuentan la mitad: manda la habilidad.", y, 54)
+	linea("Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra. Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema. En la zona roja, rareza, nivel y atributos suman la mitad: manda la habilidad.", y, 54)
 	linea("Todo lo que existe:", y + 62, 20, ORO)
 	y += 88
 	for _, familia in Habilidades.Orden do
@@ -644,7 +641,7 @@ yo.AttributeChanged:Connect(function(nombre)
 		return
 	end
 	local si = MIRA[nombre] or false
-	for _, inicio in { "Atr", "Mejora", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal" } do
+	for _, inicio in { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal" } do
 		si = si or string.sub(nombre, 1, #inicio) == inicio
 	end
 	if si then

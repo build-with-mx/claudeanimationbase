@@ -9,7 +9,7 @@ local J, Hab = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("Replic
 local e = J.estado(j)
 e.entidad.invulnerable = 1e9
 for _, f in { "Espada", "Lanza", "Martillo", "Guadana", "Arco", "Fuego" } do
-	darReliquia(j, f, 3, 30, 0, 0)
+	darReliquia(j, f, 3, 30, 0)
 	teletransportar(j, 118, 70)
 	mirar(j, v3(180, 3, 70))
 	M.avanzar(2)

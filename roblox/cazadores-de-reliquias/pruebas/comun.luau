@@ -157,14 +157,14 @@ local function ponerPoder(j, familia)
 		J.publicar(e)
 	end)
 end
--- Da una reliquia con su nivel, sus 4 ataques abiertos, mejora de forja y rework (el mismo en los 4) y la pone en uso.
-local function darReliquia(j, familia, rareza, nivel, mejora, rework)
+-- Da una reliquia con su nivel, sus 4 ataques abiertos y rework (el mismo en los 4) y la pone en uso.
+local function darReliquia(j, familia, rareza, nivel, rework)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
 	local Config, Hab = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Habilidades")
 	local e = J.estado(j)
 	local p, w = e.partida, rework or 0
 	p.experiencia[familia], p.abiertos[familia] = Config.expHasta(nivel or 30), 4
-	p.mejoras[familia], p.reworks[familia] = mejora or 0, { w, w, w, w }
+	p.reworks[familia] = { w, w, w, w }
 	if Config.Pases[familia] then e.pases[familia] = true end
 	M.lanzarEn("servidor", function()
 		J.darObjeto(j, familia, rareza, "prueba")
@@ -177,9 +177,9 @@ local function darReliquia(j, familia, rareza, nivel, mejora, rework)
 	M.remoto(j, "Equipar", familia)
 	M.avanzar(0.4)
 end
--- Prepara un robot: nivel (con sus puntos repartidos) y reliquias "Familia|rareza" en cierto nivel, mejora de forja y rework.
+-- Prepara un robot: nivel (con sus puntos repartidos) y reliquias "Familia|rareza" en cierto nivel y rework.
 -- Sólo tiene abiertos y despiertos los ataques que ese nivel permite a esa rareza, como una persona.
-local function preparar(j, nivel, reliquias, nivelRel, mejora, rework)
+local function preparar(j, nivel, reliquias, nivelRel, rework)
 	local J, Config = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ReplicatedStorage/Compartido/Config")
 	local e = J.estado(j)
 	e.partida.nivel, e.partida.puntos = nivel, (nivel - 1) * 3
@@ -192,7 +192,7 @@ local function preparar(j, nivel, reliquias, nivelRel, mejora, rework)
 	for _, x in reliquias do
 		local f, r = string.match(x, "(%a+)|(%d)")
 		r = tonumber(r)
-		darReliquia(j, f, r, nivelRel, mejora, 0)
+		darReliquia(j, f, r, nivelRel, 0)
 		e.partida.abiertos[f] = Config.ataquesAbiertos(r, nivelRel)
 		for a = 1, 4 do
 			local w = rework
@@ -232,7 +232,7 @@ local function fotosDeAtaques(j, pedidos, x, z, momentos)
 	for _, q in pedidos do
 		local f, i, rework = q[1], q[2], q[3] or 0
 		local h = Hab.Familias[f].habilidades[i]
-		if ultima ~= f .. rework then darReliquia(j, f, if rework > 0 then 5 else 1, 30, 0, rework) end
+		if ultima ~= f .. rework then darReliquia(j, f, if rework > 0 then 5 else 1, 30, rework) end
 		ultima = f .. rework
 		M.grabando = false
 		M.avanzar(math.max(0, (usado[f .. i] or 0) - M.tiempo())) -- que termine su recarga
@@ -330,7 +330,7 @@ local function pantallas(ancho, alto, entrada)
 	for f, r in e.partida.reliquias do e.partida.abiertos[f] = Config.ataquesAbiertos(r, (Config.nivelReliquia(e.partida.experiencia[f] or 0))) end
 	e.partida.arma, e.partida.poder = "Espada", "Rayo"
 	e.partida.equipo = { ["cabeza|JefePiedra"] = true, ["espalda|JefePiedra"] = true, ["espalda|JefeFaraon"] = true }
-	M.lanzarEn("servidor", function() J.publicar(e) J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "PiedraRegreso", 1) end)
+	M.lanzarEn("servidor", function() J.publicar(e) J.mandarInventario(e) J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "PiedraRegreso", 1) end)
 	M.avanzar(6)
 	teletransportar(j, 0, -100) M.avanzar(2)
 	local g = enemigoCerca(raiz(j).Position)

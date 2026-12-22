@@ -73,19 +73,16 @@ local orden = {}
 for _, t in j:FindFirstChildOfClass("Backpack"):GetChildren() do table.insert(orden, t.Name) end
 revisar("El poder activo queda en la casilla 2", string.find(orden[1], "Fuego") ~= nil, table.concat(orden, " | "))
 
--- zona de mejoras: la forja sube el daño y despierta cada ataque por separado
-e.partida.monedas, e.partida.esencias = 1e5, 0
+-- zona de mejoras: la forja despierta cada ataque por separado
+e.partida.monedas, e.partida.esencias = 1e5, 20
+e.partida.experiencia.Fuego = Config.expHasta(8)
 teletransportar(j, 0, -100) M.avanzar(0.5)
-M.remoto(j, "Mejorar", "Fuego", 0) M.avanzar(0.3)
-revisar("Las mejoras sólo funcionan en el refugio", atr(j, "MejoraFuego") == 0)
+M.remoto(j, "Mejorar", "Fuego", 1) M.avanzar(0.3)
+revisar("Las mejoras sólo funcionan en el refugio", atr(j, "ReworkFuego") == "0000")
 teletransportar(j, 40, 0) M.avanzar(0.5)
-for _, x in { { "Sombra", 0 }, { "Hack", 0 }, { "Fuego", "todo" }, { 5, 0 }, { "Fuego", nil }, { nil, nil }, { {}, 1 }, { "Fuego", 0 / 0 }, { "Fuego", 5 }, { "Fuego", 1.5 }, { "Fuego", -1 }, { "Fuego", math.huge } } do M.remoto(j, "Mejorar", x[1], x[2]) M.avanzar(0.3) end
-revisar("No mejora lo que no tiene ni datos falsos", e.partida.monedas == 1e5 and (e.partida.mejoras.Fuego or 0) == 0 and atr(j, "ReworkFuego") == "0000", e.partida.monedas)
-local gasto = 0
-for i = 0, 4 do gasto += Config.precioMejora(i) M.remoto(j, "Mejorar", "Fuego", 0) M.avanzar(0.3) end
-revisar("Cinco mejoras cuestan lo que dicen", atr(j, "MejoraFuego") == 5 and e.partida.monedas == 1e5 - gasto, `{gasto} monedas`)
-for _ = 1, 8 do M.remoto(j, "Mejorar", "Fuego", 0) M.avanzar(0.3) end
-revisar("La mejora se detiene en el tope", atr(j, "MejoraFuego") == 10)
+for _, x in { { "Sombra", 1 }, { "Hack", 1 }, { "Fuego", 0 }, { "Fuego", "todo" }, { 5, 0 }, { "Fuego", nil }, { nil, nil }, { {}, 1 }, { "Fuego", 0 / 0 }, { "Fuego", 5 }, { "Fuego", 1.5 }, { "Fuego", -1 }, { "Fuego", math.huge } } do M.remoto(j, "Mejorar", x[1], x[2]) M.avanzar(0.3) end
+revisar("No mejora lo que no tiene ni datos falsos", e.partida.monedas == 1e5 and e.partida.esencias == 20 and atr(j, "ReworkFuego") == "0000", e.partida.monedas)
+e.partida.experiencia.Fuego, e.partida.esencias = 0, 0
 
 -- un rework por ataque: pide nivel de la reliquia, monedas y esencias
 local function rework(i) M.remoto(j, "Mejorar", "Fuego", i) M.avanzar(0.4) return atr(j, "ReworkFuego") end

@@ -28,7 +28,6 @@ export type Partida = {
 	consumibles: { [string]: number },
 	experiencia: { [string]: number }, -- familia -> experiencia total de la reliquia
 	abiertos: { [string]: number }, -- familia -> cuántos de sus 4 ataques ya se abrieron (nunca se vuelven a cerrar)
-	mejoras: { [string]: number }, -- familia -> nivel de mejora (0 a 10)
 	reworks: { [string]: { number } }, -- familia -> rework de cada uno de sus 4 ataques (0, 1 o 2)
 	esencias: number,
 	equipo: { [string]: boolean }, -- "cabeza|JefePiedra" = true
@@ -72,7 +71,7 @@ function Datos.nueva(): Partida
 		version = 2, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, reliquias = { Espada = 1 }, arma = "Espada", poder = "", proximoCambio = 0,
-		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, mejoras = {}, reworks = reworks, esencias = 0,
+		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true },
 		cofres = {}, mision = 1, avance = 0, victorias = 0,
@@ -120,7 +119,6 @@ function Datos.normalizar(crudo: any): Partida
 		if rareza > 0 then
 			p.reliquias[familia] = rareza
 		end
-		p.mejoras[familia] = entero(tabla("mejoras")[familia], 0, 0, Config.Mejora.Tope)
 		p.experiencia[familia] = entero(tabla("experiencia")[familia], 0, 0, Config.expHasta(Config.Reliquia.NivelMaximo))
 		-- Lo abierto o despertado sólo vale con el nivel que pide una común: pudo lograrse antes de subir de rareza.
 		local nivel = Config.nivelReliquia(p.experiencia[familia])

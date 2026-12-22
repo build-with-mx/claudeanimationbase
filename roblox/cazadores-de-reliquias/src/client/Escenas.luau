@@ -412,7 +412,8 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	-- sale: pantallazo, piedras y una ola de luz
 	Dibujo.columna(cima, 2.4, 60, BLANCO, c1, 0.9)
 	Dibujo.escombros(suelo, piedra.Color, 14, 8)
-	Dibujo.rocasFlotan(suelo, piedra.Color, 14, 12, 12, T.Espalda - 0.35) -- caen antes de la toma por la espalda: si no, tapan la cámara
+	-- detrás de quien la saca (la primera toma es de frente) y caen antes de la toma por la espalda: así no tapan la cámara
+	Dibujo.rocasFlotan(suelo, piedra.Color, 14, 12, 12, T.Espalda - 0.35, piedra.CFrame.LookVector)
 	Dibujo.cupula(cima, 4, c1, c2, 0.6)
 	for i = 0, 2 do
 		task.delay(i * 0.12, function()

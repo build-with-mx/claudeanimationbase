@@ -15,7 +15,7 @@ type Enemigo = {
 	tipo: string, info: Config.InfoEnemigo, raiz: BasePart, entidad: Combate.Entidad,
 	casa: Vector3, pos: Vector3, mira: Vector3, vida: number, vidaMax: number, vivo: boolean,
 	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
-	listo: number, empuje: Vector3, empujeHasta: number, danos: { [Player]: number },
+	listo: number, empuje: Vector3, empujeHasta: number,
 	-- jefe
 	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number,
 }
@@ -52,11 +52,15 @@ local function morir(m: Enemigo, familia: string?)
 	m.raiz:SetAttribute("Caida", familia or "Espada")
 	task.delay(0.5, m.raiz.Destroy, m.raiz) -- da tiempo a que todos vean cómo cayó
 	local jefe = m.info.jefe ~= nil
-	for j, dano in m.danos do
-		if j.Parent and (not jefe or dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio) then
+	for j, usos in m.entidad.usos do
+		local quitada = 0
+		for _, vida in usos do
+			quitada += vida
+		end
+		if j.Parent and (not jefe or quitada >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio) then
 			Jugadores.darMonedas(j, m.info.monedas)
 			Jugadores.darExp(j, m.info.exp)
-			Jugadores.expVictoria(j, m.info.exp * Config.Reliquia.ExpPorVictoria)
+			Jugadores.expVictoria(j, m.info.exp * Config.Reliquia.ExpPorVictoria, usos)
 			if jefe then
 				Jugadores.premioJefe(j, m.tipo)
 			else
@@ -113,24 +117,20 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		arma = function()
 			return nil
 		end,
-		quitarVida = function(cantidad, atacante, familia)
+		quitarVida = function(cantidad, atacante, familia, con)
 			if not m.vivo then
-				return 0
+				return
 			end
 			local quitada = math.min(cantidad, m.vida)
-			local j = if atacante then atacante.jugador else nil
-			if j then
-				m.danos[j] = (m.danos[j] or 0) + quitada
-				if not m.objetivo then
-					m.objetivo = j
-				end
+			if atacante and atacante.jugador and not m.objetivo then
+				m.objetivo = atacante.jugador
 			end
+			Combate.anotar(m.entidad, atacante, con or familia, quitada)
 			m.vida -= quitada
 			m.raiz:SetAttribute("Vida", math.ceil(m.vida))
 			if m.vida <= 0 then
 				morir(m, familia)
 			end
-			return quitada
 		end,
 		curar = function() end,
 		mover = function(velocidad, duracion)
@@ -141,7 +141,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	m = {
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0,
-		empuje = Vector3.zero, empujeHasta = 0, danos = {}, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0,
+		empuje = Vector3.zero, empujeHasta = 0, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0,
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
 	raiz.Parent = carpeta
@@ -443,7 +443,7 @@ local function vigilarArena(m: Enemigo, dt: number)
 	end
 	m.vacio = if hay then 0 else m.vacio + dt
 	if m.vacio > Config.Jefe.ReinicioSinJugadores and (m.vida < m.vidaMax or next(m.vistos)) then
-		m.vistos, m.danos, m.turno = {}, {}, 0
+		m.vistos, m.entidad.usos, m.turno = {}, {}, 0
 		m.vidaMax = m.info.vida
 		m.vida = m.vidaMax
 		m.pos = m.casa
@@ -537,7 +537,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		m.vida = math.min(m.vidaMax, m.vida + m.vidaMax * 0.1 * dt)
 		m.raiz:SetAttribute("Vida", math.ceil(m.vida))
 		if m.vida >= m.vidaMax then
-			m.danos = {}
+			m.entidad.usos = {}
 		end
 	end
 	local hacia = plano(m.paseo - m.pos)

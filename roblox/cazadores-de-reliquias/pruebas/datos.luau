@@ -7,7 +7,7 @@ M.avanzar(3)
 local e = J.estado(a)
 M.lanzarEn("servidor", function() J.darExp(a, 500) J.darMonedas(a, 321) J.darObjeto(a, "Rayo", 5, "prueba") J.darConsumible(a, "Amuleto", 2) J.darEsencias(a, 3) end)
 local Config = M.modulo("ReplicatedStorage/Compartido/Config")
-e.partida.mejoras.Rayo, e.partida.reworks.Rayo, e.partida.experiencia.Rayo = 7, { 1, 1, 0, 0 }, Config.expHasta(12) + 3
+e.partida.reworks.Rayo, e.partida.experiencia.Rayo = { 1, 1, 0, 0 }, Config.expHasta(12) + 3
 e.partida.abiertos.Rayo = 4 -- los abrió cuando era común; ahora es mítico y a nivel 12 sólo le tocarían 3
 e.partida.equipo["espalda|JefeGuerra"], e.partida.puesto.espalda = true, "JefeGuerra"
 e.partida.ajustes.meme, e.partida.ajustes.musica, e.partida.proximoCambio = "cabra", false, M.HORA0 + math.floor(M.tiempo()) + 400
@@ -22,7 +22,7 @@ revisar("El guardado lleva el ID del jugador (borrado de datos)", M.userIds.User
 a = M.entrar("Ana", 7) M.avanzar(3)
 e = J.estado(a)
 revisar("Al volver está todo", e.partida.monedas == 321 and e.partida.nivel == nivel and e.partida.puntos == puntos and e.partida.reliquias.Rayo == 5 and e.partida.poder == "Rayo")
-revisar("Se guardan objetos, esencias, mejoras y reworks", e.partida.consumibles.Amuleto == 2 and e.partida.esencias == 3 and e.partida.mejoras.Rayo == 7 and table.concat(e.partida.reworks.Rayo) == "1100" and atr(a, "ReworkRayo") == "1100")
+revisar("Se guardan objetos, esencias y reworks", e.partida.consumibles.Amuleto == 2 and e.partida.esencias == 3 and table.concat(e.partida.reworks.Rayo) == "1100" and atr(a, "ReworkRayo") == "1100")
 revisar("Lo que abriste antes de subir de rareza sigue abierto al volver", atr(a, "AbreRayo") == 4 and e.partida.abiertos.Rayo == 4)
 revisar("Se guardan nivel de reliquia, equipo de jefe, ajustes y espera del altar", atr(a, "RelRayo") == 12 and atr(a, "Puesto_espalda") == "JefeGuerra" and atr(a, "AjusteMeme") == "cabra" and atr(a, "AjusteMusica") == false and e.partida.proximoCambio > M.HORA0 + 300)
 local estrella = false
