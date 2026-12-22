@@ -412,7 +412,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	-- sale: pantallazo, piedras y una ola de luz
 	Dibujo.columna(cima, 2.4, 60, BLANCO, c1, 0.9)
 	Dibujo.escombros(suelo, piedra.Color, 14, 8)
-	Dibujo.rocasFlotan(suelo, piedra.Color, 14, 12, 12, 2.4)
+	Dibujo.rocasFlotan(suelo, piedra.Color, 14, 12, 12, T.Espalda - 0.35) -- caen antes de la toma por la espalda: si no, tapan la cámara
 	Dibujo.cupula(cima, 4, c1, c2, 0.6)
 	for i = 0, 2 do
 		task.delay(i * 0.12, function()
@@ -424,7 +424,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	sonido("angel", cima, 0.9, 1.1)
 	Dibujo.sacudir(1.1, cima)
 	for i = 1, 4 do
-		Dibujo.espiral(cima, 4.4, 13, 1.5, 0.9, c1, BLANCO, 0.5, 0.5, i * math.pi / 2)
+		Dibujo.espiral(cima, 4.4, 13, 1.5, 0.9, if i % 2 == 0 then c1 else c2, if i % 2 == 0 then c2 else c1, 0.5, 0.5, i * math.pi / 2)
 		task.wait(0.3)
 	end
 	-- el cielo se oscurece
@@ -433,6 +433,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	sonido("viento", cima, 0.8, 1.4)
 	sonido("retumbo", cima, 0.7)
 	Dibujo.destello(cima + ARRIBA * 9, c1, 34, T.Rayo - T.Espalda + 0.3) -- la hoja alumbra a quien la sostiene
+	Dibujo.destello(cima + piedra.CFrame.LookVector * 7 + ARRIBA * 4, c1:Lerp(BLANCO, 0.5), 22, T.Rayo - T.Espalda + 0.3) -- y otra luz para su espalda, que es lo que se ve
 	for _ = 1, 6 do -- relámpagos que se van juntando arriba
 		local a = azar:NextNumber(0, 6.28)
 		Dibujo.rayo(punta + Vector3.new(math.cos(a) * 26, 42, math.sin(a) * 26), punta + Vector3.new(math.cos(a) * 6, 26, math.sin(a) * 6), c1, 0.35, 0.2, 5)

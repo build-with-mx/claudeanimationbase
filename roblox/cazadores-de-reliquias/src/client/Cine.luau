@@ -246,9 +246,9 @@ function Cine.sacar(piedra: BasePart, alTerminar: () -> ())
 		if t < T.Espalda then -- de frente: la cámara sube desde el suelo siguiendo la hoja hasta la punta
 			local k = suave(t / T.Espalda)
 			return toma(pie + frente * (8.6 - k * 0.8) + lado * (1.8 - k * 2.6) + ARRIBA * (k * 7.2 - 1.2), pie + ARRIBA * (5 + k * 3.6)), 68 - k * 6
-		elseif t < T.Rayo then -- por detrás de la cabeza, alejándose
+		elseif t < T.Rayo then -- por la espalda y desde abajo: la silueta con el arma en alto, mientras se junta la tormenta
 			local k = suave((t - T.Espalda) / (T.Rayo - T.Espalda))
-			return toma(cara - frente * (3.8 + k * 3) - lado * (1.2 - k * 0.5) + ARRIBA * (0.5 + k * 4.5), cara + frente * 3 + ARRIBA * (1.9 - k)), 64 + k * 16
+			return toma(pie - frente * (5.4 + k * 0.7) - lado * (3.4 - k * 2.4) + ARRIBA * (1.6 + k * 1.2), pie + ARRIBA * (6 + k * 0.6)), 90
 		elseif t < T.Cerca then -- el rayo cae sobre la hoja
 			local k = suave((t - T.Rayo) / (T.Cerca - T.Rayo))
 			return toma(pie + frente * (12.5 - k * 2) + lado * (5 - k * 2) + ARRIBA * 0.4, pie + ARRIBA * (7.4 - k)), 82 - k * 12
