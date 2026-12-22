@@ -24,7 +24,26 @@ teletransportar(a, 0, -100) M.avanzar(1.5)
 local x = enemigoCerca(raiz(a).Position)
 teletransportar(a, x.Position.X, x.Position.Z + 12) mirar(a, x.Position) M.avanzar(0.2)
 local vida = x:GetAttribute("Vida")
-mirar(a, x.Position) M.pulsar(a, "Poder1") M.avanzar(0.8)
+local function barrita(tipo) -- color de la experiencia de esa sección
+	for _, t in a.PlayerGui.Reliquias:GetDescendants() do
+		if t.ClassName == "TextLabel" and string.find(t.Text, tipo .. " · ", 1, true) then
+			for _, m in t.Parent:GetChildren() do
+				local r = m:IsA("Frame") and m.Size.Y.Offset == 4 and m:FindFirstChildOfClass("Frame")
+				local c = r and r.BackgroundColor3
+				if c then return string.format("%.2f %.2f %.2f", c.R, c.G, c.B) end
+			end
+		end
+	end
+end
+local colorPoder, colorArma = barrita("PODER"), barrita("ARMA")
+for _ = 1, 4 do
+	if atr(a, "RelExpFuego") > 0 then break end
+	mirar(a, x.Position) M.pulsar(a, "Poder1") M.avanzar(0.6, function() return atr(a, "RelExpFuego") > 0 end)
+end
+M.avanzar(0.06)
+revisar("La barrita del que aprende brilla, la otra no", barrita("PODER") ~= colorPoder and barrita("ARMA") == colorArma, `{colorPoder} → {barrita("PODER")}`)
+M.avanzar(1)
+revisar("…y vuelve a su color", barrita("PODER") == colorPoder)
 local hecho = vida - x:GetAttribute("Vida")
 revisar("Pegar con el poder sube al poder y no a la espada", hecho > 0 and casi(exp(ea, "Fuego"), hecho * Config.Reliquia.ExpPorDano) and exp(ea, "Espada") == 0, `{hecho} de daño: fuego {exp(ea, "Fuego")}, espada {exp(ea, "Espada")}`)
 

@@ -330,7 +330,13 @@ local function pantallas(ancho, alto, entrada)
 	for f, r in e.partida.reliquias do e.partida.abiertos[f] = Config.ataquesAbiertos(r, (Config.nivelReliquia(e.partida.experiencia[f] or 0))) end
 	e.partida.arma, e.partida.poder = "Espada", "Rayo"
 	e.partida.equipo = { ["cabeza|JefePiedra"] = true, ["espalda|JefePiedra"] = true, ["espalda|JefeFaraon"] = true }
-	M.lanzarEn("servidor", function() J.publicar(e) J.mandarInventario(e) J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "PiedraRegreso", 1) end)
+	M.lanzarEn("servidor", function()
+		J.publicar(e)
+		J.mandarInventario(e)
+		for _, f in { "Espada", "Rayo", "Lanza" } do J.rotular(e, f) end
+		J.darConsumible(j, "PocionVida", 3)
+		J.darConsumible(j, "PiedraRegreso", 1)
+	end)
 	M.avanzar(6)
 	teletransportar(j, 0, -100) M.avanzar(2)
 	local g = enemigoCerca(raiz(j).Position)

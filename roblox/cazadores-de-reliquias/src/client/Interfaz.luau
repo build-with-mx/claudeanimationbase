@@ -136,7 +136,7 @@ end
 
 -- ===== Ataques: una sección para el arma y otra para el poder (también son los botones táctiles) =====
 type Ranura = { boton: TextButton, sombra: Frame, icono: TextLabel, tecla: TextLabel, tiempo: TextLabel, borde: UIStroke }
-type Seccion = { marco: Frame, borde: UIStroke, titulo: TextLabel, nivel: Frame, ranuras: { Ranura } }
+type Seccion = { marco: Frame, borde: UIStroke, titulo: TextLabel, nivel: Frame, ranuras: { Ranura }, familia: string?, exp: number, gano: number }
 local acciones = marco(gui, UDim2.fromScale(1, 1), UDim2.new())
 Interfaz.acciones = acciones
 local function ranura(padre: Instance): Ranura
@@ -162,7 +162,7 @@ local function seccion(): Seccion
 		r.boton.Position = UDim2.fromOffset(8 + (i - 1) * 68, 28)
 		lista[i] = r
 	end
-	return { marco = m, borde = filo, titulo = titulo, nivel = nivel, ranuras = lista }
+	return { marco = m, borde = filo, titulo = titulo, nivel = nivel, ranuras = lista, familia = nil, exp = 0, gano = 0 }
 end
 local secciones: { [string]: Seccion } = { arma = seccion(), poder = seccion() }
 local esquiva = ranura(acciones)
@@ -246,10 +246,14 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		local activa = mano == tipo
 		local nombre = if tipo == "arma" then "🗡️ ARMA" else "✨ PODER"
 		if f and familia then
-			local nivel, pide = num("Rel" .. familia), num("RelPide" .. familia)
+			local nivel, lleva, pide = num("Rel" .. familia), num("RelExp" .. familia), num("RelPide" .. familia)
 			s.titulo.Text = `{nombre} · {f.corto} {Botin.Rarezas[rareza].icono} · Nv {nivel}`
-			s.nivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(num("RelExp" .. familia) / pide, 0, 1) else 1, 1)
-			s.nivel.BackgroundColor3 = f.color
+			s.nivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(lleva / pide, 0, 1) else 1, 1)
+			if s.familia == familia and s.exp ~= lleva then
+				s.gano = ahora -- acaba de aprender algo: la barrita brilla
+			end
+			s.familia, s.exp = familia, lleva
+			s.nivel.BackgroundColor3 = BLANCO:Lerp(f.color, math.clamp((ahora - s.gano) / 0.8, 0, 1))
 		else
 			s.nivel.Size = UDim2.fromScale(0, 1)
 			s.titulo.Text = nombre .. " · aún no tienes"
