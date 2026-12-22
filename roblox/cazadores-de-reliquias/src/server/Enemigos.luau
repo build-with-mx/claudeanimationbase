@@ -28,6 +28,7 @@ carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
 
 local crear: (string, Vector3) -> Enemigo
+local jefesPorVolver: { [string]: Vector3 } = {} -- jefe vencido -> dónde vuelve a aparecer
 
 function Enemigos.lista(): { Enemigo }
 	return lista
@@ -66,7 +67,25 @@ local function morir(m: Enemigo, familia: string?)
 			end
 		end
 	end
-	task.delay(m.info.reaparece, crear, m.tipo, m.casa)
+	if not jefe then
+		task.delay(m.info.reaparece, crear, m.tipo, m.casa)
+		return
+	end
+	jefesPorVolver[m.tipo] = m.casa
+	task.delay(m.info.reaparece, function()
+		if jefesPorVolver[m.tipo] then
+			jefesPorVolver[m.tipo] = nil
+			crear(m.tipo, m.casa)
+		end
+	end)
+end
+
+-- Los jefes vencidos vuelven ya (lo usa la pestaña de pruebas).
+function Enemigos.revivir()
+	for tipo, casa in table.clone(jefesPorVolver) do
+		jefesPorVolver[tipo] = nil
+		crear(tipo, casa)
+	end
 end
 
 function crear(tipo: string, casa: Vector3): Enemigo

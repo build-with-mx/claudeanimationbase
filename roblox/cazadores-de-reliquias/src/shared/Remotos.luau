@@ -37,6 +37,7 @@ return {
 	Ponerse = evento("Ponerse"), -- puesto, jefe ("" = quitárselo)
 	Ajustar = evento("Ajustar"), -- ajuste, valor
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
+	Probar = if RunService:IsStudio() then evento("Probar") else nil, -- menú → Pruebas; en el juego publicado no existe
 	-- servidor -> cliente
 	Aviso = evento("Aviso"), -- texto, tipo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)

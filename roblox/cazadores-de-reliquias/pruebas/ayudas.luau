@@ -1,0 +1,132 @@
+-- La pestaña de pruebas: todo a la mano dentro de Studio y nada en el juego publicado.
+M.studio = true
+M.iniciar(FUENTES)
+M.avanzar(1)
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+local Habilidades = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local a = M.entrar("Ana") robot(a) M.avanzar(3)
+local e = J.estado(a)
+local function p() return e.partida end
+local function enMano() local t = a.Character and a.Character:FindFirstChildOfClass("Tool") return t and t.Name or "" end
+local function abrir() M.pulsar(a, "Menu") M.avanzar(0.4) return M.tocar(a, "🧪 Pruebas") end
+
+revisar("En Studio el menú trae la pestaña Pruebas", abrir())
+M.avanzar(0.4)
+-- cada reliquia, tocando los botones como lo haría una persona
+local bien, malas = 0, {}
+for _, f in Habilidades.Orden do
+	local x = Habilidades.Familias[f]
+	if not a.PlayerGui.Reliquias.Enabled then M.avanzar(1) end
+	M.tocar(a, `{x.icono} {x.corto}`) M.avanzar(0.15)
+	M.tocar(a, `🎁 Dame {x.icono} {x.corto} así`) M.avanzar(0.5)
+	local lleva = if x.tipo == "arma" then p().arma else p().poder
+	if lleva == f and p().reliquias[f] == 8 and p().abiertos[f] == 4 and table.concat(p().reworks[f]) == "2222" and string.find(enMano(), x.corto, 1, true) then bien += 1 else table.insert(malas, f) end
+	abrir() M.avanzar(0.3)
+end
+revisar("Los 14 botones entregan la reliquia infernal, con todo abierto y en la mano", bien == 14, table.concat(malas, ","))
+local usos = 0
+for _, f in Habilidades.Orden do
+	M.remoto(a, "Probar", "reliquia", f, 8, 50, 2) M.avanzar(0.4)
+	for i = 1, 4 do
+		e.energia = 1000
+		M.remoto(a, "Usar", Habilidades.Familias[f].tipo, i, a.Character.HumanoidRootPart.Position + v3(0, 0, -12)) M.avanzar(1.2)
+		if (e.recargas[f .. i] or 0) > 0 then usos += 1 end
+	end
+end
+revisar("Los 56 ataques se pueden lanzar", usos == 56, usos)
+
+M.remoto(a, "Probar", "reliquia", "Hielo", 8, 10, 2) M.avanzar(0.3)
+revisar("Respeta los niveles de su rareza: infernal nivel 10 abre 2 y no despierta nada", p().abiertos.Hielo == 2 and table.concat(p().reworks.Hielo) == "0000" and atr(a, "RelHielo") == 10)
+M.remoto(a, "Probar", "reliquia", "Hielo", 1, 20, 2) M.avanzar(0.3)
+revisar("Común nivel 20: 4 ataques, Rework I en todos y II en el primero", p().abiertos.Hielo == 4 and table.concat(p().reworks.Hielo) == "2111")
+
+-- viajes
+local lejos = {}
+for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeFaraon", "JefeGuerra", "Alba", "Arco", "Guadana" } do
+	e.entidad.invulnerable = 1e9
+	M.remoto(a, "Probar", "ir", l) M.avanzar(0.2)
+	local pos = a.Character.HumanoidRootPart.Position
+	local z = Config.Enemigos[l] and Config.Enemigos[l].jefe.zona
+	local bueno = if z then Config.dentro(z, pos) elseif l == "Refugio" or l == "Altar" then Config.dentro(Config.Pueblo, pos) elseif l == "Ruinas" then Config.dentro(Config.Ruinas, pos) elseif l == "Roja" then Config.dentro(Config.ZonaRoja, pos) else false
+	for _, x in M.workspace.Mapa:GetChildren() do
+		if x:GetAttribute("Escondida") == l then bueno = (x.Position - pos).Magnitude < Config.Jalar.Radio - 3 end
+	end
+	for _, x in M.workspace.Mapa:GetDescendants() do -- que no aparezca dentro de una pared
+		if x:IsA("BasePart") and x.CanCollide then
+			local q, s = x.CFrame:PointToObjectSpace(v3(pos.X, 3, pos.Z)), x.Size
+			if math.abs(q.X) < s.X / 2 + 1 and math.abs(q.Y) < s.Y / 2 + 1 and math.abs(q.Z) < s.Z / 2 + 1 then bueno = false print("   choca con", x.Name, l) end
+		end
+	end
+	if not bueno then table.insert(lejos, l) end
+	M.avanzar(2.4)
+	if (a.Character.HumanoidRootPart.Position - pos).Magnitude > 60 then table.insert(lejos, l .. " (lo regresó)") end
+end
+revisar("Los 10 viajes llegan y el vigilante de trampas no lo regresa", #lejos == 0, table.concat(lejos, ","))
+
+-- ayudas
+M.remoto(a, "Probar", "nivel") M.avanzar(0.2)
+revisar("Nivel 50 con todos sus puntos", p().nivel == 50 and p().puntos == 49 * Config.PuntosPorNivel)
+local antes = p().monedas
+M.remoto(a, "Probar", "monedas") M.avanzar(0.2)
+revisar("Monedas y esencias", p().monedas == antes + 5000 and p().esencias >= 20)
+M.remoto(a, "Probar", "objetos") M.avanzar(0.2)
+revisar("Cinco objetos de cada uno", p().consumibles.PocionVida == 5 and p().consumibles.PiedraRegreso == 5)
+M.remoto(a, "Probar", "equipo") M.avanzar(0.2)
+local piezas = 0 for _ in p().equipo do piezas += 1 end
+revisar("Las 9 piezas de equipo, ya puesto", piezas == 9 and p().puesto.espalda ~= "")
+M.remoto(a, "Probar", "reliquia", "Guadana", 6, 50, 0) M.avanzar(0.3)
+M.remoto(a, "Probar", "escondidas") M.avanzar(0.3)
+local listas = true
+for _, id in Config.OrdenEscondidas do
+	listas = listas and p().reliquias[id] == nil
+	for _, r in Config.Escondidas[id].requisitos do listas = listas and (Config.cumple(a, r)) end
+end
+revisar("Armas escondidas: cumple todo y vuelven a su piedra", listas and p().arma == "Espada" and string.find(enMano(), "Espada") ~= nil)
+M.remoto(a, "Probar", "ir", "Alba") M.avanzar(0.4)
+for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") == "Alba" then M.letrero(a, x) end end
+M.avanzar(0.6)
+revisar("Y se puede empezar a jalar enseguida", atr(a, "Jalando") == "Alba")
+M.remoto(a, "Jalar", false) M.avanzar(0.3)
+
+-- no morir
+M.remoto(a, "Probar", "inmortal") M.avanzar(0.8)
+local vida = a.Character.Humanoid.Health
+M.remoto(a, "Probar", "ir", "JefeGuerra") e.entidad.invulnerable = 0 M.avanzar(14)
+revisar("Con «No puedo morir» el jefe no te quita vida", a.Character.Humanoid.Health >= vida and atr(a, "Inmortal") == true, a.Character.Humanoid.Health)
+-- jefes de vuelta
+local Enemigos = M.modulo("ServerScriptService/Juego/Enemigos")
+local function vivos(tipo) local n = 0 for _, m in Enemigos.lista() do if m.tipo == tipo then n += 1 end end return n end
+for _, m in table.clone(Enemigos.lista()) do if m.tipo == "JefeGuerra" then M.lanzarEn("servidor", function() m.entidad.quitarVida(1e9, e.entidad, "Fuego") end) end end
+M.avanzar(1)
+revisar("El jefe cae", vivos("JefeGuerra") == 0)
+M.remoto(a, "Probar", "jefes") M.avanzar(0.3)
+revisar("Los jefes vuelven al pedirlo", vivos("JefeGuerra") == 1)
+M.avanzar(Config.Enemigos.JefeGuerra.reaparece + 5)
+revisar("Y no se duplican cuando tocaba su regreso", vivos("JefeGuerra") == 1, vivos("JefeGuerra"))
+M.remoto(a, "Probar", "inmortal") M.avanzar(0.3)
+revisar("Se puede apagar", atr(a, "Inmortal") == false)
+-- victoria y muerte
+M.remoto(a, "Probar", "ir", "Refugio") M.avanzar(0.3)
+M.remoto(a, "Probar", "victoria") M.avanzar(0.5)
+local muertes, caidas = 0, {}
+for _, f in { "Hielo", "Espada", "Cosmos" } do
+	M.remoto(a, "Probar", "muerte", f) M.avanzar(0.3)
+	if a.Character.Humanoid.Health == 0 then muertes += 1 end
+	M.avanzar(Config.Jugador.Reaparece + 1.5)
+	if a.Character.Humanoid.Health > 0 then table.insert(caidas, f) end
+end
+revisar("Muere con la animación elegida y vuelve a aparecer", muertes == 3 and #caidas == 3, muertes .. "/" .. #caidas)
+-- cofres y de cero
+p().cofres.elegido = 1 a:SetAttribute("Cofre_elegido", 1)
+M.remoto(a, "Probar", "cofres") M.avanzar(0.2)
+revisar("Cofres llenos otra vez", next(p().cofres) == nil and atr(a, "Cofre_elegido") == nil)
+M.remoto(a, "Probar", "cero") M.avanzar(3)
+revisar("Empezar de cero", p().nivel == 1 and p().monedas == 0 and p().poder == "" and p().reliquias.Espada == 1 and p().reliquias.Fuego == nil and a.Character.Humanoid.Health == 100 and string.find(enMano(), "Espada") ~= nil and a.leaderstats.Nivel.Value == 1)
+-- basura
+for _, x in { "nada", "", 5, {}, 0 / 0 } do M.remoto(a, "Probar", x) M.avanzar(0.12) end
+for _, x in { { "reliquia", "Nada", 1, 1, 1 }, { "reliquia", 5 }, { "reliquia", "Fuego", 0 / 0, math.huge, -5 }, { "reliquia", "Fuego", "a", {}, "x" }, { "ir", "Luna" }, { "ir", {} }, { "muerte", "Nada" }, { "muerte" } } do
+	M.remoto(a, "Probar", table.unpack(x)) M.avanzar(0.12)
+end
+revisar("Datos raros no rompen nada", p().reliquias.Fuego == 1 and atr(a, "RelFuego") == 1 and a.Character.Humanoid.Health > 0)
+fin()

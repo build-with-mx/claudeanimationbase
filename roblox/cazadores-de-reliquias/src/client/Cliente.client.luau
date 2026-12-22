@@ -574,6 +574,9 @@ end
 Efectos.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
+if RunService:IsStudio() then
+	task.delay(5, Interfaz.avisar, "🧪 Estás en Studio: abre el menú → Pruebas para verlo todo rápido", "nivel")
+end
 
 RunService.PreRender:Connect(function()
 	if atacando and not Menu.abierto() then

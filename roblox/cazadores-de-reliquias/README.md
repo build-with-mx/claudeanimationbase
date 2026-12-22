@@ -9,7 +9,13 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 3. Para probar el PvP: pestaña *Prueba* → *Clientes y servidores* → 2 jugadores → *Iniciar*.
 4. Para que guarde en Studio: publica el juego y activa *Configuración del juego → Seguridad → Permitir que Studio acceda a los servicios de API*. Studio usa una partida aparte de la del juego publicado.
 
-Para ver algo sin jugar horas: en `src/server/Datos.luau`, `Datos.nueva()` es la partida con la que se empieza (nivel, monedas, reliquias). Hay que dejarla como estaba antes de publicar.
+### Ver todo sin jugar horas: menú → 🧪 Pruebas
+
+Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni siquiera se crea el canal que la atiende.
+
+1. **Reliquia a la carta**: eliges cualquiera de las 14, su rareza, su nivel y su rework, y te la da en la mano (los poderes, sin pasar por el altar). También enseña cómo mueres con ella.
+2. **Viajes**: refugio, altar, ruinas, zona roja, los tres jefes y las tres armas escondidas.
+3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
 
 ## Controles
 
@@ -121,6 +127,7 @@ Los cofres y las esencias nunca se venden por Robux.
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas y exclusivos |
+| `src/server/Pruebas.luau` | Lo que hace la pestaña 🧪 Pruebas (sólo en Studio) |
 | `src/client/Animaciones.luau`, `Modelos.luau`, `Visuales.luau` | Movimientos, armas y cuerpos |
 | `src/client/Ataques.luau`, `Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Efectos de los ataques, cámara, escenas, muertes y sonido |
 | `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |

@@ -646,7 +646,15 @@ function I:GetAttribute(k)
 	if suyo and suyo[k] ~= nil then return if suyo[k] == NADA then nil else suyo[k] end
 	return self.d.atr[k]
 end
+function I:GetAttributes()
+	local todos = table.clone(self.d.atr)
+	for k, v in self.d.atrLoc and self.d.atrLoc[lado] or {} do todos[k] = if v == NADA then nil else v end
+	return todos
+end
 function I:SetAttribute(k, v)
+	-- como en Roblox: nombres sin espacios ni símbolos, y nada de tablas ni instancias
+	if type(k) ~= "string" or not string.match(k, "^[%w_]+$") or #k > 100 or string.sub(k, 1, 3) == "RBX" then error("Nombre de atributo no válido: " .. tostring(k), 2) end
+	if type(v) == "function" or type(v) == "thread" or (type(v) == "table" and (getmetatable(v) == nil or v.d ~= nil)) then error("Un atributo no puede guardar eso: " .. k, 2) end
 	if type(v) == "number" and v ~= v then error("NaN en el atributo " .. k, 2) end
 	local d = self.d
 	if d.lado == nil and deCliente() then

@@ -193,6 +193,13 @@ local function mandarInventario(e: Estado)
 	end
 	Remotos.Inventario:FireClient(e.jugador, e.partida.reliquias, equipo)
 end
+Jugadores.mandarInventario = mandarInventario
+
+-- El sonido de victoria que eligió, o uno al azar si dejó «sorpresa».
+function Jugadores.memeDe(e: Estado): string
+	local meme = e.partida.ajustes.meme
+	return if Config.meme(meme) then meme else Config.Memes[azar:NextInteger(1, #Config.Memes)].id
+end
 
 -- Vuelve a poner el letrero (rareza y estrellas) de una reliquia en la barra, o la saca si ya no va ahí.
 function Jugadores.rotular(e: Estado, familia: string)
@@ -536,11 +543,7 @@ local function derrotaPvP(e: Estado)
 	local c = e.jugador.Character
 	local r = if c then c:FindFirstChild("HumanoidRootPart") else nil
 	if r and r:IsA("BasePart") then -- el sonido de victoria lo elige quien vence
-		local meme = g.partida.ajustes.meme
-		if not Config.meme(meme) then
-			meme = Config.Memes[azar:NextInteger(1, #Config.Memes)].id
-		end
-		Combate.efecto("victoria", r.Position, { quien = agresor.UserId, victima = id, nombre = e.jugador.DisplayName, pos = r.Position, meme = meme })
+		Combate.efecto("victoria", r.Position, { quien = agresor.UserId, victima = id, nombre = e.jugador.DisplayName, pos = r.Position, meme = Jugadores.memeDe(g) })
 	end
 	if os.clock() - (g.victimas[id] or -1e9) < Config.PvP.RepetirVictima then
 		Jugadores.aviso(agresor, "Ya venciste a este jugador hace poco: sin premio", "mal")

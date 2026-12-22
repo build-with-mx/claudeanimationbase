@@ -485,12 +485,98 @@ function PINTORES.Ajustes(): number
 	return y + math.ceil(#lista / 3) * 50
 end
 
-local pestanas: { [string]: TextButton } = {}
-for i, p in {
+-- Sólo dentro de Roblox Studio: ver cualquier cosa sin jugar horas. El servidor ignora todo esto en el juego publicado.
+local prueba = { familia = "Fuego", rareza = 8, nivel = 50, rework = 2 }
+function PINTORES.Pruebas(): number
+	local function pedir(accion: string, ...: any)
+		if Remotos.Probar then
+			Remotos.Probar:FireServer(accion, ...)
+		end
+	end
+	-- Un botón en una cuadrícula de `columnas`; devuelve el botón ya con su margen.
+	local function celda(t: string, i: number, columnas: number, y: number, alto: number, color: Color3, f: () -> ()): TextButton
+		local paso = (W + 6) / columnas
+		local b = boton(contenido, t, UDim2.fromOffset(paso - 6, alto), UDim2.fromOffset(((i - 1) % columnas) * paso, y + math.floor((i - 1) / columnas) * (alto + 5)), color)
+		relleno(b, 0.2)
+		alPulsar(b, f)
+		return b
+	end
+	local function elegir(campo: string, valor: any): () -> ()
+		return function()
+			(prueba :: any)[campo] = valor
+			pintar()
+		end
+	end
+	local f = Habilidades.Familias[prueba.familia]
+	linea("Sólo existe dentro de Roblox Studio, para que tú pruebes. Tus jugadores nunca verán esta pestaña.", 0, 18)
+	linea("1. Elige una reliquia, su rareza, su nivel y su rework:", 24, 20, ORO)
+	for i, familia in Habilidades.Orden do
+		local x = Habilidades.Familias[familia]
+		celda(`{x.icono} {x.corto}`, i, 7, 48, 34, if familia == prueba.familia then VERDE else PANEL, elegir("familia", familia))
+	end
+	for i, r in Botin.Rarezas do
+		celda(`{r.icono} {r.nombre}`, i, 8, 130, 32, if i == prueba.rareza then VERDE else PANEL, elegir("rareza", i)).TextColor3 = if i == prueba.rareza then BLANCO else r.color
+	end
+	for i, nivel in { 1, 10, 20, 30, 50 } do
+		celda(`Nivel {nivel}`, i, 8, 168, 32, if nivel == prueba.nivel then VERDE else PANEL, elegir("nivel", nivel))
+	end
+	for i, t in { "Sin rework", "Rework I", "Rework II" } do
+		celda(t, i + 5, 8, 168, 32, if i - 1 == prueba.rework then VERDE else PANEL, elegir("rework", i - 1))
+	end
+	local despiertos = { 0, 0 }
+	for i = 1, 4 do
+		for r = 1, prueba.rework do
+			despiertos[r] += if prueba.nivel >= Config.nivelQuePide(prueba.rareza, i, r) then 1 else 0
+		end
+	end
+	linea(`Con ese nivel abre {Config.ataquesAbiertos(prueba.rareza, prueba.nivel)} de 4 ataques; Rework I en {despiertos[1]} y Rework II en {despiertos[2]}.`, 206, 17)
+	celda(`🎁 Dame {f.icono} {f.corto} así`, 1, 2, 228, 42, Color3.fromRGB(180, 95, 35), function()
+		pedir("reliquia", prueba.familia, prueba.rareza, prueba.nivel, prueba.rework)
+		Menu.cerrar()
+	end)
+	celda(`💀 Ver cómo mueres con {f.corto}`, 2, 2, 228, 42, Color3.fromRGB(120, 45, 60), function()
+		pedir("muerte", prueba.familia)
+		Menu.cerrar()
+	end)
+	linea("2. Viaja al instante:", 282, 20, ORO)
+	for i, l in {
+		{ "Refugio", "🏛️ Refugio" }, { "Altar", "🔮 Altar" }, { "Ruinas", "🌿 Ruinas" }, { "Roja", "☠️ Zona roja" }, { "JefePiedra", "🗿 Guardián" },
+		{ "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" }, { "Guadana", "🌘 Guadaña" },
+	} do
+		celda(l[2], i, 5, 306, 36, PANEL, function()
+			pedir("ir", l[1])
+			Menu.cerrar()
+		end)
+	end
+	linea("3. Más ayudas:", 396, 20, ORO)
+	local inmortal = yo:GetAttribute("Inmortal") == true
+	for i, a in {
+		{ "nivel", "⭐ Nivel 50 y todos los puntos" }, { "monedas", "🪙 +5000 y 💠 +20 esencias" }, { "objetos", "🧪 5 objetos de cada uno" },
+		{ "equipo", "🧥 Todo el equipo de jefes" }, { "escondidas", "🗝️ Preparar armas escondidas" }, { "altar", "🔮 Altar sin espera" },
+		{ "cofres", "📦 Rellenar los cofres" }, { "jefes", "👹 Que vuelvan los jefes" }, { "victoria", "🏆 Ver una victoria PvP" },
+		{ "inmortal", if inmortal then "❤️ No puedo morir: sí" else "❤️ No puedo morir: no" }, { "cero", "🔄 Empezar de cero" },
+	} do
+		celda(a[2], i, 3, 420, 38, if a[1] == "inmortal" and inmortal then VERDE elseif a[1] == "cero" then Piezas.ROJO else PANEL, function()
+			pedir(a[1])
+			if a[1] == "victoria" or a[1] == "cero" then
+				Menu.cerrar()
+			end
+		end)
+	end
+	return 420 + 4 * 43
+end
+
+local PESTANAS = {
 	{ "Reliquias", "🗡️ Reliquias" }, { "Mejoras", "🔨 Mejoras" }, { "Poderes", "🔮 Poderes" }, { "Equipo", "🧥 Equipo" }, { "Secretos", "🗝️ Secretos" },
 	{ "Exclusivos", "💎 Exclusivos" }, { "Tienda", "🛒 Tienda" }, { "Probabilidades", "🎲 Botín" }, { "Guia", "📖 Guía" }, { "Ajustes", "⚙️ Ajustes" },
-} do
-	local b = boton(menu, p[2], UDim2.fromOffset(148, 39), UDim2.fromOffset(12, 14 + (i - 1) * 44.5), PANEL)
+}
+if RunService:IsStudio() then
+	table.insert(PESTANAS, { "Pruebas", "🧪 Pruebas" })
+end
+local pestanas: { [string]: TextButton } = {}
+for i, p in PESTANAS do
+	local paso = (ALTO - 25) / #PESTANAS
+	local b = boton(menu, p[2], UDim2.fromOffset(148, paso - 5.5), UDim2.fromOffset(12, 14 + (i - 1) * paso), PANEL)
 	relleno(b, 0.16)
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	pestanas[p[1]] = b
@@ -558,7 +644,7 @@ yo.AttributeChanged:Connect(function(nombre)
 		return
 	end
 	local si = MIRA[nombre] or false
-	for _, inicio in { "Atr", "Mejora", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido" } do
+	for _, inicio in { "Atr", "Mejora", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal" } do
 		si = si or string.sub(nombre, 1, #inicio) == inicio
 	end
 	if si then
