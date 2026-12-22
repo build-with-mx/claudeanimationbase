@@ -6,7 +6,10 @@ local a = M.entrar("Ana", 7)
 M.avanzar(3)
 local e = J.estado(a)
 M.lanzarEn("servidor", function() J.darExp(a, 500) J.darMonedas(a, 321) J.darObjeto(a, "Rayo", 5, "prueba") J.darConsumible(a, "Amuleto", 2) J.darEsencias(a, 3) end)
-e.partida.mejoras.Rayo, e.partida.reworks.Rayo = 7, 1
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+e.partida.mejoras.Rayo, e.partida.reworks.Rayo, e.partida.experiencia.Rayo = 7, { 1, 1, 0, 0 }, Config.expHasta(12) + 3
+e.partida.equipo["espalda|JefeGuerra"], e.partida.puesto.espalda = true, "JefeGuerra"
+e.partida.ajustes.meme, e.partida.ajustes.musica, e.partida.proximoCambio = "cabra", false, M.HORA0 + math.floor(M.tiempo()) + 400
 M.remoto(a, "SubirAtributo", "Vida") M.avanzar(0.2)
 local nivel, puntos = e.partida.nivel, e.partida.puntos
 revisar("Sube de nivel y da 3 puntos por nivel", nivel > 1 and puntos == (nivel - 1) * 3 - 1, `nivel {nivel}, {puntos} puntos`)
@@ -17,8 +20,9 @@ revisar("Se guardó y soltó el candado", reg and reg.datos.monedas == 321 and r
 revisar("El guardado lleva el ID del jugador (borrado de datos)", M.userIds.User_7 and M.userIds.User_7[1] == 7)
 a = M.entrar("Ana", 7) M.avanzar(3)
 e = J.estado(a)
-revisar("Al volver está todo", e.partida.monedas == 321 and e.partida.nivel == nivel and e.partida.puntos == puntos and e.partida.objetos["Rayo|5"] and e.partida.poder == "Rayo|5")
-revisar("Se guardan objetos, esencias, mejoras y reworks", e.partida.consumibles.Amuleto == 2 and e.partida.esencias == 3 and e.partida.mejoras.Rayo == 7 and e.partida.reworks.Rayo == 1 and atr(a, "ReworkRayo") == 1)
+revisar("Al volver está todo", e.partida.monedas == 321 and e.partida.nivel == nivel and e.partida.puntos == puntos and e.partida.reliquias.Rayo == 5 and e.partida.poder == "Rayo")
+revisar("Se guardan objetos, esencias, mejoras y reworks", e.partida.consumibles.Amuleto == 2 and e.partida.esencias == 3 and e.partida.mejoras.Rayo == 7 and table.concat(e.partida.reworks.Rayo) == "1100" and atr(a, "ReworkRayo") == "1100")
+revisar("Se guardan nivel de reliquia, equipo de jefe, ajustes y espera del altar", atr(a, "RelRayo") == 12 and atr(a, "Puesto_espalda") == "JefeGuerra" and atr(a, "AjusteMeme") == "cabra" and atr(a, "AjusteMusica") == false and e.partida.proximoCambio > M.HORA0 + 300)
 local estrella = false
 for _, t in M.barra(a) do estrella = estrella or string.find(t.Name, "Rayo.*★") ~= nil end
 revisar("La barra vuelve con todo (y la estrella del rework)", #M.barra(a) == 3 and estrella, #M.barra(a))

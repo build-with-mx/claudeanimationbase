@@ -9,6 +9,7 @@ M.avanzar(3)
 local e = J.estado(j)
 local muertes, antesVivo = 0, true
 local function mision() return Config.Misiones[e.partida.mision].id end
+local function nivelDe(f) return atr(j, "Rel" .. f) end
 local function ir(x, z, cerca, limite)
 	r.destino, r.cerca = v3(x, 3, z), cerca or 4
 	return M.avanzar(limite or 60, function() return vivo(j) and plano(raiz(j).Position - r.destino).Magnitude <= r.cerca + 1 end)
@@ -70,7 +71,7 @@ repartir()
 revisar("Misión de atributos", mision() == "mejora", mision())
 revisar("Ya puede pagar su primera mejora", e.partida.monedas >= Config.precioMejora(0), `{e.partida.monedas} monedas`)
 teletransportar(j, 40, 0) M.avanzar(1)
-M.remoto(j, "Mejorar", "Espada", "nivel") M.avanzar(0.3)
+M.remoto(j, "Mejorar", "Espada", 0) M.avanzar(0.3)
 revisar("Mejora la espada en la forja", atr(j, "MejoraEspada") == 1 and mision() == "cofres", mision())
 teletransportar(j, 0, -95) M.avanzar(0.5)
 for _, c in { { "comun1", -60, -122 }, { "comun2", 85, -157 } } do
@@ -78,10 +79,10 @@ for _, c in { { "comun1", -60, -122 }, { "comun2", 85, -157 } } do
 	if not llego then teletransportar(j, c[2], c[3]) M.avanzar(2.5) end
 	abrirCofre(j, c[1]) M.avanzar(0.5)
 end
-revisar("Abre 2 cofres", mision() == "jefe", mision())
+revisar("Abre 2 cofres; ya desbloqueó un ataque peleando", mision() == "jefe", `{mision()}, espada nivel {nivelDe("Espada")}`)
 local antes = e.partida.monedas
 abrirCofre(j, "comun2") M.avanzar(0.3)
 revisar("El cofre no se abre dos veces seguidas", e.partida.monedas == antes)
 pelear(normal, 1500, function() if e.partida.puntos > 0 then repartir() end return e.partida.nivel >= 7 end)
-revisar("Llega a nivel 7", e.partida.nivel >= 7, `{math.floor(M.tiempo() / 60)} min, {muertes} muertes, {e.partida.monedas} monedas`)
+revisar("Llega a nivel 7", e.partida.nivel >= 7, `{math.floor(M.tiempo() / 60)} min, {muertes} muertes, {e.partida.monedas} monedas, espada nivel {nivelDe("Espada")}, poder nivel {nivelDe(e.partida.poder)}`)
 fin()

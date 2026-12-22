@@ -31,7 +31,7 @@ juntar(-40, 165)
 
 -- ventaja y desventaja de elementos
 local function dano(arma, elemento)
-	eb.partida.objetos[elemento] = true eb.partida.poder = elemento
+	eb.partida.reliquias[elemento] = 1 eb.partida.poder = elemento
 	eb.entidad.golpeado = M.tiempo()
 	hum(b).Health = 100
 	return M.lanzarEn("servidor", function() end) and (function()
@@ -40,7 +40,7 @@ local function dano(arma, elemento)
 		return r
 	end)()
 end
-local n, v, d = dano("Fuego", "Fuego|1"), dano("Fuego", "Hielo|1"), dano("Fuego", "Sombra|1")
+local n, v, d = dano("Fuego", "Fuego"), dano("Fuego", "Hielo"), dano("Fuego", "Sombra")
 revisar("Fuego: contra fuego / hielo / sombra", n == 20 and v == 26 and d == 15, `{n} / {v} / {d}`)
 
 -- aturdir en cadena no se puede
@@ -67,7 +67,7 @@ eb.partida.monedas, ea.partida.monedas = 1000, 0
 local function rematar() M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 5000, { familia = "Espada", rareza = 1, fuerza = 1 }) end) end
 rematar() M.avanzar(0.5)
 revisar("Quien gana se lleva 15% de las monedas", ea.partida.monedas == 150 and eb.partida.monedas == 850 and ea.partida.victorias == 1, ea.partida.monedas)
-revisar("No se pierden armas ni poderes", eb.partida.objetos["Espada|1"] and eb.partida.objetos["Hielo|1"])
+revisar("No se pierden armas ni poderes", eb.partida.reliquias.Espada == 1 and eb.partida.reliquias.Hielo == 1)
 M.avanzar(6)
 revisar("Reaparece", vivo(b) and hum(b).Health == hum(b).MaxHealth)
 juntar(-40, 165) rematar() M.avanzar(0.5)
@@ -88,8 +88,9 @@ M.remoto(a, "Usar") M.remoto(a, "Usar", nil, 1, v3())
 revisar("Datos falsos: ninguna habilidad se dispara", usos(a) == u, usos(a) - u)
 for _ = 1, 200 do M.remoto(a, "Usar", "arma", 1, v3(0, 0, -200)) M.remoto(a, "Usar", "poder", 1, v3(0, 0, -200)) end
 revisar("400 ataques en un instante cuentan como 1", usos(a) == u + 1, usos(a) - u)
-M.remoto(a, "Equipar", "Sombra|8") M.remoto(a, "Equipar", nil) M.remoto(a, "Equipar", string.rep("x", 9999))
-revisar("No equipa lo que no tiene", atr(a, "Poder") ~= "Sombra|8")
+for _, x in { "Sombra", "Dragon", "Alba", string.rep("x", 9999), 5, {} } do M.remoto(a, "Equipar", x) M.remoto(a, "Vincular", x) end M.remoto(a, "Equipar", nil)
+M.avanzar(0.3)
+revisar("No equipa lo que no tiene", atr(a, "Poder") == "" and atr(a, "Arma") == "Espada|1", `{atr(a, "Arma")} / {atr(a, "Poder")}`)
 ea.partida.puntos = 0 -- la victoria pudo subirlo de nivel
 M.remoto(a, "SubirAtributo", "Vida") M.remoto(a, "SubirAtributo", "Hack") M.remoto(a, "SubirAtributo", nan)
 revisar("Sin puntos no sube atributos", ea.partida.atributos.Vida == 0 and ea.partida.atributos.Hack == nil)

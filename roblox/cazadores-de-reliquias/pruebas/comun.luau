@@ -146,7 +146,38 @@ local function peleaDeJefe(tipo, equipo, limite)
 	end
 	return jefe() == nil, math.floor(M.tiempo() - inicio), muertes
 end
--- Prepara un robot: nivel (con sus puntos repartidos), reliquias y mejoras.
+-- Une un poder sin pasar por el altar (para preparar pruebas).
+local function ponerPoder(j, familia)
+	local J, Mo = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ServerScriptService/Juego/Mochila")
+	local e = J.estado(j)
+	M.lanzarEn("servidor", function()
+		if e.partida.poder ~= "" and e.partida.poder ~= familia then Mo.poner(j, e.partida.poder, 0) end
+		e.partida.poder = familia
+		J.rotular(e, familia)
+		J.publicar(e)
+	end)
+end
+-- Da una reliquia con su nivel, mejora de forja y rework (el mismo en sus 4 ataques) y la pone en uso.
+local function darReliquia(j, familia, rareza, nivel, mejora, rework)
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local Config, Hab = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Habilidades")
+	local e = J.estado(j)
+	local p, w = e.partida, rework or 0
+	p.experiencia[familia] = Config.expHasta(nivel or 9)
+	p.mejoras[familia], p.reworks[familia] = mejora or 0, { w, w, w, w }
+	if Config.Pases[familia] then e.pases[familia] = true end
+	M.lanzarEn("servidor", function()
+		J.darObjeto(j, familia, rareza, "prueba")
+		p.reliquias[familia] = rareza -- los exclusivos copian la rareza de los demás: aquí se fuerza
+		J.rotular(e, familia)
+		J.publicar(e)
+	end)
+	M.avanzar(0.4)
+	if Hab.Familias[familia].tipo == "poder" then ponerPoder(j, familia) end
+	M.remoto(j, "Equipar", familia)
+	M.avanzar(0.4)
+end
+-- Prepara un robot: nivel (con sus puntos repartidos), reliquias "Familia|rareza" en nivel 9 (sus 4 ataques abiertos) y mejoras.
 local function preparar(j, nivel, reliquias, mejora, rework)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
 	local e = J.estado(j)
@@ -159,12 +190,13 @@ local function preparar(j, nivel, reliquias, mejora, rework)
 	end
 	for _, x in reliquias do
 		local f, r = string.match(x, "(%a+)|(%d)")
-		e.partida.mejoras[f], e.partida.reworks[f] = mejora or 0, rework or 0
-		M.lanzarEn("servidor", function() J.darObjeto(j, f, tonumber(r), "prueba") end)
-		M.avanzar(0.5)
-		M.remoto(j, "Equipar", x)
-		M.avanzar(0.4)
+		darReliquia(j, f, tonumber(r), if (rework or 0) > 1 then 30 elseif (rework or 0) > 0 then 17 else 9, mejora, rework)
 	end
 	M.lanzarEn("servidor", function() J.darConsumible(j, "PocionVida", 5) end)
 	return e
+end
+-- Número de una misión por su nombre.
+local function mision(id)
+	for i, m in M.modulo("ReplicatedStorage/Compartido/Config").Misiones do if m.id == id then return i end end
+	error("No existe la misión " .. id)
 end

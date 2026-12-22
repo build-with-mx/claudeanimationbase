@@ -7,6 +7,9 @@ local j = M.entrar("Ana")
 robot(j)
 M.avanzar(3)
 local e = J.estado(j)
+local Combate = M.modulo("ServerScriptService/Juego/Combate")
+e.partida.experiencia.Espada, e.partida.experiencia.Lanza = Config.expHasta(9), Config.expHasta(9)
+M.lanzarEn("servidor", function() J.publicar(e) end)
 local usos = contarUsos()
 local function nombres() local l = {} for _, t in M.barra(j) do table.insert(l, t.Name) end return table.concat(l, " | ") end
 local function enMano() local t = j.Character:FindFirstChildOfClass("Tool") return t and t.Name or "nada" end
@@ -19,7 +22,7 @@ M.lanzarEn("servidor", function()
 	J.darConsumible(j, "PocionVida", 2) J.darConsumible(j, "Amuleto", 1) J.darConsumible(j, "PiedraRegreso", 2) J.darConsumible(j, "PocionEnergia", 1)
 end)
 M.avanzar(0.3)
-revisar("Todo lo que consigues entra a la barra", #M.barra(j) == 8, nombres())
+revisar("Armas, objetos y el poder unido a ti entran a la barra", #M.barra(j) == 7 and not string.find(nombres(), "Maldición"), nombres())
 M.tocarBarra(j, "Fuego") M.avanzar(0.3)
 revisar("Equipar un poder desde la barra", atr(j, "Modo") == "poder" and atr(j, "Poder") == "Fuego|2" and string.find(enMano(), "Fuego") ~= nil)
 revisar("Se ve en la mano", j.Character:FindFirstChild("EnMano") ~= nil)
@@ -62,39 +65,44 @@ M.avanzar(6.5) M.usarHerramienta(j) M.avanzar(3.5)
 revisar("La piedra te lleva al refugio", raiz(j).Position.Z > 0 and e.partida.consumibles.PiedraRegreso == 1)
 
 -- morir y reaparecer: Roblox borra la barra, el juego la vuelve a llenar
-M.remoto(j, "Equipar", "Fuego|2") M.avanzar(0.5)
+M.remoto(j, "Equipar", "Fuego") M.avanzar(0.5)
 hum(j).Health = 0 M.avanzar(7)
-revisar("Al reaparecer la barra está completa y con el arma en la mano", vivo(j) and #M.barra(j) == 6 and atr(j, "Modo") == "arma" and string.find(enMano(), "Lanza") ~= nil, nombres())
+revisar("Al reaparecer la barra está completa y con el arma en la mano", vivo(j) and #M.barra(j) == 5 and atr(j, "Modo") == "arma" and string.find(enMano(), "Lanza") ~= nil, nombres())
 local orden = {}
 for _, t in j:FindFirstChildOfClass("Backpack"):GetChildren() do table.insert(orden, t.Name) end
 revisar("El poder activo queda en la casilla 2", string.find(orden[1], "Fuego") ~= nil, table.concat(orden, " | "))
 
--- mejoras
+-- zona de mejoras: la forja sube el daño y despierta cada ataque por separado
 e.partida.monedas, e.partida.esencias = 1e5, 0
 teletransportar(j, 0, -100) M.avanzar(0.5)
-M.remoto(j, "Mejorar", "Fuego", "nivel") M.avanzar(0.3)
+M.remoto(j, "Mejorar", "Fuego", 0) M.avanzar(0.3)
 revisar("Las mejoras sólo funcionan en el refugio", atr(j, "MejoraFuego") == 0)
 teletransportar(j, 40, 0) M.avanzar(0.5)
-for _, x in { { "Sombra", "nivel" }, { "Hack", "nivel" }, { "Fuego", "todo" }, { 5, "nivel" }, { "Fuego", nil }, { nil, nil }, { {}, "rework" } } do M.remoto(j, "Mejorar", x[1], x[2]) M.avanzar(0.3) end
-revisar("No mejora lo que no tiene ni datos falsos", e.partida.monedas == 1e5 and next(e.partida.mejoras) == nil)
-M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(0.3)
-revisar("El rework pide nivel", atr(j, "ReworkFuego") == 0)
+for _, x in { { "Sombra", 0 }, { "Hack", 0 }, { "Fuego", "todo" }, { 5, 0 }, { "Fuego", nil }, { nil, nil }, { {}, 1 }, { "Fuego", 0 / 0 }, { "Fuego", 5 }, { "Fuego", 1.5 }, { "Fuego", -1 }, { "Fuego", math.huge } } do M.remoto(j, "Mejorar", x[1], x[2]) M.avanzar(0.3) end
+revisar("No mejora lo que no tiene ni datos falsos", e.partida.monedas == 1e5 and (e.partida.mejoras.Fuego or 0) == 0 and atr(j, "ReworkFuego") == "0000", e.partida.monedas)
 local gasto = 0
-for i = 0, 4 do gasto += Config.precioMejora(i) M.remoto(j, "Mejorar", "Fuego", "nivel") M.avanzar(0.3) end
+for i = 0, 4 do gasto += Config.precioMejora(i) M.remoto(j, "Mejorar", "Fuego", 0) M.avanzar(0.3) end
 revisar("Cinco mejoras cuestan lo que dicen", atr(j, "MejoraFuego") == 5 and e.partida.monedas == 1e5 - gasto, `{gasto} monedas`)
-M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(0.3)
-revisar("El rework pide esencias", atr(j, "ReworkFuego") == 0)
-e.partida.esencias = 14
-M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(1)
-revisar("Rework I", atr(j, "ReworkFuego") == 1 and atr(j, "Esencias") == 10 and string.find(nombres(), "Fuego[^|]*★") ~= nil, nombres())
-for _ = 1, 8 do M.remoto(j, "Mejorar", "Fuego", "nivel") M.avanzar(0.3) end
+for _ = 1, 8 do M.remoto(j, "Mejorar", "Fuego", 0) M.avanzar(0.3) end
 revisar("La mejora se detiene en el tope", atr(j, "MejoraFuego") == 10)
-M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(1) M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(0.5)
-revisar("Rework II y no hay más", atr(j, "ReworkFuego") == 2 and atr(j, "Esencias") == 0)
-local total, todo = 0, 0
-for i = 0, 9 do total += Config.precioMejora(i) end
-todo = total + Config.Mejora.Rework[1].monedas + Config.Mejora.Rework[2].monedas
-print(`       (una reliquia al máximo cuesta {todo} monedas y 14 esencias)`)
+
+-- un rework por ataque: pide nivel de la reliquia, monedas y esencias
+local function rework(i) M.remoto(j, "Mejorar", "Fuego", i) M.avanzar(0.4) return atr(j, "ReworkFuego") end
+revisar("Un rework pide que la reliquia tenga nivel", rework(1) == "0000")
+e.partida.experiencia.Fuego = Config.expHasta(7)
+revisar("…y esencias de jefe", rework(1) == "0000")
+e.partida.esencias = 20
+local antes = e.partida.monedas
+revisar("Rework I sólo del ataque que toca", rework(1) == "1000" and rework(2) == "1000" and e.partida.esencias == 19 and e.partida.monedas == antes - 250, atr(j, "ReworkFuego"))
+revisar("La barra muestra la estrella", string.find(nombres(), "Fuego[^|]*★") ~= nil, nombres())
+e.partida.experiencia.Fuego = Config.expHasta(17)
+rework(2) rework(3)
+revisar("Los 4 ataques con Rework I", rework(4) == "1111" and rework(1) == "1111")
+e.partida.experiencia.Fuego = Config.expHasta(30)
+rework(1) rework(2) rework(3)
+revisar("Rework II en los 4 y no hay más", rework(4) == "2222" and rework(4) == "2222" and e.partida.esencias == 20 - 16, `quedan {e.partida.esencias} esencias`)
+revisar("Dos estrellas", string.find(nombres(), "Fuego[^|]*★★") ~= nil)
+M.lanzarEn("servidor", function() Combate.ejecutar(e.entidad, "Fuego", 4, 1, 1, v3(0, 0, -1), raiz(j).Position + v3(0, 0, -20), 2) end) M.avanzar(2)
 
 -- velocidad
 e.partida.puntos = 50
@@ -111,10 +119,10 @@ M.remoto(j, "Comprar", "PocionVida") M.avanzar(0.6) M.remoto(j, "Comprar", "Poci
 revisar("Compra pociones hasta el tope de 20", e.partida.consumibles.PocionVida == 20 and e.partida.monedas == 960, e.partida.monedas)
 
 -- cambiar de reliquia en plena pelea con otro jugador
-M.remoto(j, "Equipar", "Lanza|4") M.avanzar(0.5)
+M.remoto(j, "Equipar", "Lanza") M.avanzar(0.5)
 e.entidad.peleando = M.tiempo()
-M.tocarBarra(j, "Maldición") M.avanzar(0.5)
-revisar("Peleando con otro jugador no se cambia de reliquia…", atr(j, "Poder") == "Fuego|2" and string.find(enMano(), "Lanza") ~= nil, enMano())
+M.tocarBarra(j, "Espada") M.avanzar(0.5)
+revisar("Peleando con otro jugador no se cambia de arma…", atr(j, "Arma") == "Lanza|4" and string.find(enMano(), "Lanza") ~= nil, enMano())
 M.tocarBarra(j, "Fuego") M.avanzar(0.3)
 revisar("…pero sí se alterna entre el arma y el poder equipados", atr(j, "Modo") == "poder")
 

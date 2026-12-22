@@ -51,6 +51,7 @@ end
 CF.__type = "CFrame"
 CF.__index = function(s, k)
 	if k == "Position" then return v3(s.x, s.y, s.z)
+	elseif k == "XVector" then return v3(s.a, s.d, s.g) elseif k == "YVector" then return v3(s.b, s.e, s.h) elseif k == "ZVector" then return v3(s.c, s.f, s.i)
 	elseif k == "X" then return s.x elseif k == "Y" then return s.y elseif k == "Z" then return s.z
 	elseif k == "LookVector" then return v3(-s.c, -s.f, -s.i)
 	elseif k == "RightVector" then return v3(s.a, s.d, s.g)
@@ -82,22 +83,60 @@ CF.__eq = function(p, q)
 	end
 	return true
 end
-local function normal(p) -- vuelve a dejar los ejes perpendiculares tras mezclar
-	local r = v3(p.a, p.d, p.g).Unit
-	local u = v3(p.b, p.e, p.h)
-	u = (u - r * r:Dot(u)).Unit
-	local b = r:Cross(u)
-	return cf(p.x, p.y, p.z, r.X, u.X, b.X, r.Y, u.Y, b.Y, r.Z, u.Z, b.Z)
+-- Mezcla de giros por el camino corto (cuaterniones), como Roblox.
+local function cuat(p)
+	local t = p.a + p.e + p.i
+	if t > 0 then
+		local r = math.sqrt(t + 1) * 2
+		return (p.h - p.f) / r, (p.c - p.g) / r, (p.d - p.b) / r, r / 4
+	elseif p.a > p.e and p.a > p.i then
+		local r = math.sqrt(math.max(1e-12, 1 + p.a - p.e - p.i)) * 2
+		return r / 4, (p.b + p.d) / r, (p.c + p.g) / r, (p.h - p.f) / r
+	elseif p.e > p.i then
+		local r = math.sqrt(math.max(1e-12, 1 + p.e - p.a - p.i)) * 2
+		return (p.b + p.d) / r, r / 4, (p.f + p.h) / r, (p.c - p.g) / r
+	end
+	local r = math.sqrt(math.max(1e-12, 1 + p.i - p.a - p.e)) * 2
+	return (p.c + p.g) / r, (p.f + p.h) / r, r / 4, (p.d - p.b) / r
+end
+local function deCuat(x, y, z, p, q, r, w)
+	return cf(x, y, z,
+		1 - 2 * (q * q + r * r), 2 * (p * q - r * w), 2 * (p * r + q * w),
+		2 * (p * q + r * w), 1 - 2 * (p * p + r * r), 2 * (q * r - p * w),
+		2 * (p * r - q * w), 2 * (q * r + p * w), 1 - 2 * (p * p + q * q))
 end
 CF.m = {
 	Lerp = function(p, q, t)
-		local r = {}
-		for _, k in { "x", "y", "z", "a", "b", "c", "d", "e", "f", "g", "h", "i" } do
-			r[k] = rawget(p, k) + (rawget(q, k) - rawget(p, k)) * t
+		if t == 0 then return p elseif t == 1 then return q end
+		local x, y, z = p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t
+		if p.a == q.a and p.b == q.b and p.c == q.c and p.d == q.d and p.e == q.e and p.f == q.f then
+			return cf(x, y, z, p.a, p.b, p.c, p.d, p.e, p.f, p.g, p.h, p.i)
 		end
-		if math.abs(r.a) + math.abs(r.d) + math.abs(r.g) < 1e-6 or math.abs(r.b) + math.abs(r.e) + math.abs(r.h) < 1e-6 then return q end
-		return normal(r)
+		local ax, ay, az, aw = cuat(p)
+		local bx, by, bz, bw = cuat(q)
+		local d = ax * bx + ay * by + az * bz + aw * bw
+		if d < 0 then bx, by, bz, bw, d = -bx, -by, -bz, -bw, -d end
+		local u, v = 1 - t, t
+		if d < 0.9995 then
+			local o = math.acos(d)
+			local so = math.sin(o)
+			u, v = math.sin((1 - t) * o) / so, math.sin(t * o) / so
+		end
+		local cx, cy, cz, cw = ax * u + bx * v, ay * u + by * v, az * u + bz * v, aw * u + bw * v
+		local n = math.sqrt(cx * cx + cy * cy + cz * cz + cw * cw)
+		return deCuat(x, y, z, cx / n, cy / n, cz / n, cw / n)
 	end,
+	FuzzyEq = function(p, q, e)
+		e = e or 1e-5
+		for _, k in { "x", "y", "z", "a", "b", "c", "d", "e", "f", "g", "h", "i" } do
+			if math.abs(rawget(p, k) - rawget(q, k)) > e then return false end
+		end
+		return true
+	end,
+	ToObjectSpace = function(p, q) return p:Inverse() * q end,
+	ToWorldSpace = function(p, q) return p * q end,
+	PointToWorldSpace = function(p, v) return p * v end,
+	VectorToObjectSpace = function(p, v) return rotar(p:Inverse(), v) end,
 	VectorToWorldSpace = function(p, v) return rotar(p, v) end,
 	Inverse = function(p)
 		local r = cf(0, 0, 0, p.a, p.d, p.g, p.b, p.e, p.h, p.c, p.f, p.i)
@@ -116,11 +155,15 @@ function CFrame.Angles(x, y, z)
 	local cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
 	return cf(0, 0, 0, 1, 0, 0, 0, cx, -sx, 0, sx, cx) * cf(0, 0, 0, cy, 0, sy, 0, 1, 0, -sy, 0, cy) * cf(0, 0, 0, cz, -sz, 0, sz, cz, 0, 0, 0, 1)
 end
-function CFrame.lookAt(p, q)
+function CFrame.fromAxisAngle(eje, ang)
+	local u, m = eje.Unit, math.sin(ang / 2)
+	return deCuat(0, 0, 0, u.X * m, u.Y * m, u.Z * m, math.cos(ang / 2))
+end
+function CFrame.lookAt(p, q, arriba)
 	local d = q - p
 	if d.Magnitude < 1e-9 then return CFrame.new(p) end
 	local b = -d.Unit
-	local r = v3(0, 1, 0):Cross(b)
+	local r = (arriba or v3(0, 1, 0)):Cross(b)
 	r = if r.Magnitude < 1e-6 then v3(1, 0, 0) else r.Unit
 	local u = b:Cross(r)
 	return cf(p.X, p.Y, p.Z, r.X, u.X, b.X, r.Y, u.Y, b.Y, r.Z, u.Z, b.Z)
@@ -142,8 +185,15 @@ local function simple(mt, nombre, campos, metodos)
 end
 local c3
 c3 = simple(C3, "Color3", { "R", "G", "B" }, { Lerp = function(a, b, t) return c3(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end })
-local Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255) end }
-local v2 = simple(V2, "Vector2", { "X", "Y" })
+local Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255) end, fromHSV = function(h, s, v)
+	local function canal(n)
+		local k = (n + h * 6) % 6
+		return v - v * s * math.max(0, math.min(k, 4 - k, 1))
+	end
+	return c3(canal(5), canal(3), canal(1))
+end }
+local v2
+v2 = simple(V2, "Vector2", { "X", "Y" }, { Lerp = function(a, b, t) return v2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t) end })
 V2.__sub = function(a, b) return v2(a.X - b.X, a.Y - b.Y) end
 V2.__add = function(a, b) return v2(a.X + b.X, a.Y + b.Y) end
 local ud = simple(UD, "UDim", { "Scale", "Offset" })
@@ -156,6 +206,22 @@ local UDim2 = {
 local function datos(nombre)
 	local mt = { __type = nombre }
 	return { new = function(...) return setmetatable({ ... }, mt) end }
+end
+-- Valor de una secuencia (número o color) en f, de 0 a 1. Acepta (a), (a, b) y ({ puntos }).
+local function enSecuencia(q, f)
+	local a, b = q[1], q[2]
+	if type(a) == "table" and getmetatable(a) == nil then
+		for i = 2, #a do
+			if f <= a[i][1] then
+				local k = (f - a[i - 1][1]) / math.max(1e-6, a[i][1] - a[i - 1][1])
+				local x, y = a[i - 1][2], a[i][2]
+				return if type(x) == "number" then x + (y - x) * k else x:Lerp(y, k)
+			end
+		end
+		return a[#a][2]
+	end
+	if b == nil then return a end
+	return if type(a) == "number" then a + (b - a) * f else a:Lerp(b, f)
 end
 local RandomMT = { __type = "Random" }
 RandomMT.__index = RandomMT
@@ -190,7 +256,9 @@ local function tipoDe(x)
 end
 
 -- ===== Hilos: cada uno pertenece al servidor o a un cliente =====
-local lado: any = "servidor"
+-- Las pruebas corren como "prueba": actúan como el servidor, pero ven también lo que crea cada cliente.
+local lado: any = "prueba"
+local function deCliente() return type(lado) == "table" end
 local ladoDe = setmetatable({}, { __mode = "k" })
 local cola = {}
 M.lado = function() return lado end
@@ -213,13 +281,37 @@ local function lanzarEn(l, f, ...)
 end
 M.lanzarEn = lanzarEn
 local orden = 0
+local PASO = 1 / 30
+local pasoN = 0
+-- La cola está repartida por cuadros: cola[n] = lo que despierta en el cuadro n.
 local function programar(cuando, co, ...)
 	orden += 1
-	table.insert(cola, { cuando = cuando, orden = orden, co = co, args = table.pack(...), desde = T })
+	local n = math.max(pasoN + 1, math.ceil(cuando / PASO - 1e-6))
+	local q = cola[n]
+	if not q then
+		q = {}
+		cola[n] = q
+	end
+	table.insert(q, { cuando = cuando, orden = orden, co = co, args = table.pack(...) })
+end
+-- Lo que Roblox deja para el final del momento actual: task.defer y, con `M.diferido`, también las señales.
+M.diferido = false
+local diferidos = {}
+local function vaciarDiferidos()
+	local vueltas = 0
+	while #diferidos > 0 do
+		vueltas += 1
+		if vueltas > 80 then error("Las señales diferidas se llaman sin parar") end
+		local ahora = diferidos
+		diferidos = {}
+		for _, x in ahora do
+			if x.con == nil or x.con.Connected then lanzarEn(x.lado, x.f, table.unpack(x.args, 1, x.args.n)) end
+		end
+	end
 end
 local task = {}
 function task.spawn(f, ...) return lanzarEn(lado, f, ...) end
-function task.defer(f, ...) return task.delay(0, f, ...) end
+function task.defer(f, ...) table.insert(diferidos, { lado = lado, f = f, args = table.pack(...) }) return nil end
 function task.delay(s, f, ...)
 	if type(f) ~= "function" then error("task.delay necesita una función") end
 	local co = coroutine.create(f)
@@ -235,7 +327,11 @@ function task.wait(s)
 	coroutine.yield()
 	return T - desde
 end
-function task.cancel(co) for i, c in cola do if c.co == co then table.remove(cola, i) return end end end
+function task.cancel(co)
+	for _, q in cola do
+		for i, c in q do if c.co == co then table.remove(q, i) return end end
+	end
+end
 M.task = task
 
 -- ===== Señales =====
@@ -262,46 +358,89 @@ function Senal:Wait()
 	self:Once(function(...) correr(co, ...) end)
 	return coroutine.yield()
 end
+local function avisar(con, ...)
+	if M.diferido then
+		table.insert(diferidos, { lado = con.lado, f = con.f, con = con, args = table.pack(...) })
+	else
+		lanzarEn(con.lado, con.f, ...)
+	end
+end
 function Senal:Fire(...)
 	if #self.c == 0 then return end
 	for _, con in table.clone(self.c) do
-		if con.Connected then lanzarEn(con.lado, con.f, ...) end
+		if con.Connected then avisar(con, ...) end
+	end
+end
+-- Sólo para quien hizo el cambio (lo que un cliente cambia por su cuenta no lo ven los demás).
+function Senal:FireAqui(...)
+	if #self.c == 0 then return end
+	for _, con in table.clone(self.c) do
+		if con.Connected and (con.lado == lado or con.lado == "prueba") then avisar(con, ...) end
 	end
 end
 
 -- ===== Instancias =====
 local Inst = { __type = "Instance" }
 local PADRES = {
-	Part = "BasePart", SpawnLocation = "BasePart", TextLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject",
+	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject",
 	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector",
 }
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
-	"OnServerEvent", "OnClientEvent", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched" } do
+	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched" } do
 	SENALES[s] = true
 end
 local NIL = {} -- propiedades que pueden valer nil sin que sea un error
-for _, k in { "Parent", "Character", "PrimaryPart", "Adornee", "CurrentCamera", "SelectedObject", "LocalPlayer" } do NIL[k] = true end
+for _, k in { "Parent", "Character", "PrimaryPart", "Adornee", "CurrentCamera", "SelectedObject", "LocalPlayer", "CameraSubject" } do NIL[k] = true end
+local BLANCO = c3(1, 1, 1)
+local function sec(...) return setmetatable({ ... }, { __type = "Secuencia" }) end
 local POR_CLASE = {
 	BasePart = function(p)
 		p.CFrame, p.Size, p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyLinearVelocity = CFrame.new(), v3(4, 1, 2), 0, false, true, true, v3()
 		p.Shape, p.Color, p.Material = Enum.PartType.Block, c3(0.6, 0.6, 0.6), Enum.Material.Plastic
 	end,
-	Humanoid = function(p) p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3() end,
-	GuiObject = function(p) p.Visible, p.Size, p.Position, p.Text, p.BackgroundTransparency, p.TextTransparency, p.TextStrokeTransparency = true, UDim2.new(), UDim2.new(), "", 0, 0, 1 end,
+	Humanoid = function(p)
+		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
+		p.UseJumpPower, p.BreakJointsOnDeath, p.HipHeight, p.RigType = true, true, 2, Enum.HumanoidRigType.R15
+	end,
+	GuiObject = function(p)
+		p.Visible, p.Size, p.Position, p.Text, p.BackgroundTransparency, p.TextTransparency, p.TextStrokeTransparency = true, UDim2.new(), UDim2.new(), "", 0, 0, 1
+		p.Rotation, p.ZIndex, p.AnchorPoint, p.BackgroundColor3, p.TextColor3, p.CanvasPosition, p.AutoLocalize = 0, 1, v2(0, 0), c3(0.64, 0.64, 0.64), c3(0, 0, 0), v2(0, 0), true
+	end,
+	LayerCollector = function(p) p.Enabled = true end,
+	ScreenGui = function(p) p.DisplayOrder, p.ScreenInsets = 0, Enum.ScreenInsets.CoreUISafeInsets end,
+	UIScale = function(p) p.Scale = 1 end,
+	UIStroke = function(p) p.Color, p.Thickness, p.Transparency, p.Enabled = c3(), 1, 0, true end,
+	UIGradient = function(p) p.Color, p.Transparency, p.Rotation, p.Enabled = sec(BLANCO), sec(0), 0, true end,
+	Beam = function(p)
+		p.CurveSize0, p.CurveSize1, p.Width0, p.Width1, p.Segments, p.LightEmission, p.LightInfluence, p.Brightness, p.ZOffset = 0, 0, 1, 1, 10, 0, 1, 1, 0
+		p.Color, p.Transparency, p.FaceCamera, p.Enabled = sec(BLANCO), sec(0.5), false, true
+	end,
+	Trail = function(p) p.Lifetime, p.Enabled, p.Color, p.Transparency, p.WidthScale, p.LightEmission, p.FaceCamera = 2, true, sec(BLANCO), sec(0.5), sec(1), 0, false end,
+	Highlight = function(p) p.Enabled, p.FillColor, p.FillTransparency, p.OutlineColor, p.OutlineTransparency, p.DepthMode = true, c3(1, 0, 0), 0.5, BLANCO, 0, Enum.HighlightDepthMode.AlwaysOnTop end,
+	ColorCorrectionEffect = function(p) p.Enabled, p.Brightness, p.Contrast, p.Saturation, p.TintColor = true, 0, 0, 0, BLANCO end,
+	Weld = function(p) p.Enabled, p.C0, p.C1 = true, CFrame.new(), CFrame.new() end,
+	Accessory = function(p) p.AccessoryType = Enum.AccessoryType.Hat end,
+	Decal = function(p) p.Transparency, p.Color3 = 0, BLANCO end,
+	Camera = function(p) p.CFrame, p.Focus, p.FieldOfView, p.CameraType = CFrame.new(0, 20, 60), CFrame.new(), 70, Enum.CameraType.Custom end,
+	InputContext = function(p) p.Enabled, p.Priority, p.Sink = true, 1000, false end,
 	AnimationConstraint = function(p) p.Transform = CFrame.new() end,
 	Animator = function(p) p.EvaluationThrottled = false end,
-	Attachment = function(p) p.Position = v3() end,
+	Attachment = function(p) p.CFrame = CFrame.new() end,
 	IntValue = function(p) p.Value = 0 end,
-	PointLight = function(p) p.Enabled, p.Brightness = true, 1 end,
-	ProximityPrompt = function(p) p.Enabled = true end,
+	Light = function(p) p.Enabled, p.Brightness, p.Range, p.Color = true, 1, 8, BLANCO end,
+	ProximityPrompt = function(p) p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", "" end,
 	BillboardGui = function(p) p.Enabled, p.StudsOffset = true, v3() end,
-	Sound = function(p) p.Volume = 0.5 end,
-	ParticleEmitter = function(p) p.Enabled = true end,
+	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed = 0.5, "", 1 end,
+	ParticleEmitter = function(p)
+		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
+		p.Lifetime, p.Speed, p.LightEmission, p.Drag = sec(5, 10), sec(5), 0, 0
+	end,
 	Player = function(p) p.DisplayName = "" end,
 	Tool = function(p) p.RequiresHandle, p.CanBeDropped, p.ManualActivationOnly, p.Enabled, p.ToolTip = true, true, false, true, "" end,
 }
 M.instancias = 0
+M.trails = {}
 local crear
 local function esA(clase, buscada)
 	if buscada == "Instance" then return true end
@@ -321,13 +460,22 @@ function crear(clase, nombre)
 	end
 	M.instancias += 1
 	d.casilla = M.instancias
-	return setmetatable({ d = d }, Inst)
+	if deCliente() then d.lado = lado end -- lo que crea un cliente no lo ven los demás
+	local x = setmetatable({ d = d }, Inst)
+	if clase == "Trail" then table.insert(M.trails, x) end
+	return x
+end
+local function visible(h)
+	local d = h.d
+	if lado == "prueba" then return true end
+	return (d.lado == nil or d.lado == lado) and not (d.oculto and d.oculto[lado])
 end
 local function hijoLlamado(d, nombre)
-	for _, h in d.hijos do if h.d.p.Name == nombre then return h end end
+	for _, h in d.hijos do if h.d.p.Name == nombre and visible(h) then return h end end
 	return nil
 end
 local met = {}
+local NADA = {} -- "atributo borrado" en lo que cambió un cliente
 local function senalDe(d, k)
 	d.sen[k] = d.sen[k] or senal()
 	return d.sen[k]
@@ -338,8 +486,14 @@ Inst.__index = function(self, k)
 	if k == "ClassName" then return d.clase end
 	local f = met[d.clase] and met[d.clase][k]
 	if f then return f end
+	local suyo = d.loc and d.loc[lado]
+	if suyo and suyo[k] ~= nil then return suyo[k] end
 	if d.p[k] ~= nil then return d.p[k] end
-	if k == "Position" and d.p.CFrame then return d.p.CFrame.Position end
+	if k == "Position" and d.p.CFrame then return self.CFrame.Position end
+	if d.clase == "Attachment" and (k == "WorldPosition" or k == "WorldCFrame") then
+		local w = if d.padre and d.padre.d.clase ~= "Terrain" then d.padre.CFrame * d.p.CFrame else d.p.CFrame
+		return if k == "WorldCFrame" then w else w.Position
+	end
 	if SENALES[k] then return senalDe(d, k) end
 	f = met.Instance[k]
 	if f then return f end
@@ -353,25 +507,46 @@ local function ponerPadre(self, nuevo)
 	if d.muerto and nuevo then error("La propiedad Parent está bloqueada: " .. d.p.Name) end
 	local viejo = d.padre
 	if viejo == nuevo then return end
+	if deCliente() and d.lado == nil then error("Un cliente quiso mover algo del servidor: " .. d.p.Name, 3) end
 	if viejo then
 		local i = table.find(viejo.d.hijos, self)
 		if i then table.remove(viejo.d.hijos, i) end
 		d.padre = nil
-		if viejo.d.sen.ChildRemoved then viejo.d.sen.ChildRemoved:Fire(self) end
+		local x = viejo.d.sen.ChildRemoved
+		if x then if d.lado then x:FireAqui(self) else x:Fire(self) end end
 	end
 	d.padre = nuevo
 	if nuevo then
 		table.insert(nuevo.d.hijos, self)
-		if nuevo.d.sen.ChildAdded then nuevo.d.sen.ChildAdded:Fire(self) end
+		local x = nuevo.d.sen.ChildAdded
+		if x then if d.lado then x:FireAqui(self) else x:Fire(self) end end
 	end
 end
+-- El cuerpo propio lo mueve su dueño y eso sí le llega a los demás.
+local FISICA = { CFrame = true, Position = true, AssemblyLinearVelocity = true }
 Inst.__newindex = function(self, k, v)
 	local d = rawget(self, "d")
 	if k == "Parent" then return ponerPadre(self, v) end
 	if type(v) == "number" and v ~= v then error("NaN en " .. d.p.Name .. "." .. k, 2) end
-	if (k == "Position" or k == "WorldPosition") and d.p.CFrame then
-		d.p.CFrame = d.p.CFrame.Rotation + v
+	if k == "Position" and d.p.CFrame then
+		k, v = "CFrame", self.CFrame.Rotation + v
+	elseif k == "WorldCFrame" or k == "WorldPosition" then
+		error("El simulador no cambia " .. k .. " de un ancla", 2)
+	end
+	if k == "CFrame" and v.x ~= v.x then error("NaN en la posición de " .. d.p.Name, 2) end
+	if d.lado == nil and deCliente() and not (FISICA[k] and d.padre == lado.d.p.Character) then
+		-- cambio que sólo ve este cliente
+		d.loc = d.loc or {}
+		local mio = d.loc[lado] or {}
+		d.loc[lado] = mio
+		if self[k] ~= v then
+			mio[k] = v
+			if d.propSen[k] then d.propSen[k]:FireAqui() end
+		end
 		return
+	end
+	if d.loc then -- lo que manda el servidor pisa lo que cada cliente hubiera cambiado
+		for _, mio in d.loc do mio[k] = nil end
 	end
 	if d.clase == "Humanoid" and k == "Health" then
 		if d.p.Health <= 0 then return end
@@ -384,7 +559,15 @@ Inst.__newindex = function(self, k, v)
 	end
 	if d.clase == "UserInputService" or d.p[k] ~= v then
 		d.p[k] = v
-		if d.propSen[k] then d.propSen[k]:Fire() end
+		if k == "ViewportSize" then -- el tamaño de la ventana es de todas las cámaras
+			for _, j in M.jugadores() do
+				local cam = j.d.camara
+				if cam and cam ~= self and cam.d.propSen[k] then cam.d.propSen[k]:Fire() end
+			end
+		end
+		if d.propSen[k] then
+			if d.lado then d.propSen[k]:FireAqui() else d.propSen[k]:Fire() end
+		end
 	end
 end
 Inst.__tostring = function(self) return self.d.p.Name end
@@ -393,10 +576,15 @@ local servicios = {}
 local I = {}
 met.Instance = I
 function I:IsA(c) return esA(self.d.clase, c) end
-function I:GetChildren() return table.clone(self.d.hijos) end
+function I:GetChildren()
+	if lado == "prueba" then return table.clone(self.d.hijos) end
+	local r = {}
+	for _, h in self.d.hijos do if visible(h) then table.insert(r, h) end end
+	return r
+end
 function I:GetDescendants()
 	local r = {}
-	local function baja(x) for _, h in x.d.hijos do table.insert(r, h) baja(h) end end
+	local function baja(x) for _, h in x.d.hijos do if visible(h) then table.insert(r, h) baja(h) end end end
 	baja(self)
 	return r
 end
@@ -406,7 +594,15 @@ function I:FindFirstChild(n, rec)
 	for _, x in self:GetDescendants() do if x.d.p.Name == n then return x end end
 	return nil
 end
-function I:FindFirstChildOfClass(c) for _, h in self.d.hijos do if h.d.clase == c then return h end end return nil end
+function I:FindFirstChildOfClass(c) for _, h in self.d.hijos do if h.d.clase == c and visible(h) then return h end end return nil end
+function I:FindFirstChildWhichIsA(c) for _, h in self.d.hijos do if esA(h.d.clase, c) and visible(h) then return h end end return nil end
+function I:Clone()
+	local x = crear(self.d.clase)
+	for k, v in self.d.p do x.d.p[k] = v end
+	for k, v in self.d.atr do x.d.atr[k] = v end
+	for _, h in self:GetChildren() do h:Clone().Parent = x end
+	return x
+end
 function I:WaitForChild(n, limite)
 	local desde = T
 	while true do
@@ -424,14 +620,34 @@ function I:IsDescendantOf(o)
 end
 function I:Destroy()
 	if self.d.muerto then return end
+	if self.d.lado == nil and deCliente() then -- sólo desaparece para ese cliente
+		self.d.oculto = self.d.oculto or {}
+		self.d.oculto[lado] = true
+		return
+	end
 	self:ClearAllChildren()
 	ponerPadre(self, nil)
 	self.d.muerto = true
 end
 function I:ClearAllChildren() for _, h in table.clone(self.d.hijos) do h:Destroy() end end
-function I:GetAttribute(k) return self.d.atr[k] end
+function I:GetAttribute(k)
+	local suyo = self.d.atrLoc and self.d.atrLoc[lado]
+	if suyo and suyo[k] ~= nil then return if suyo[k] == NADA then nil else suyo[k] end
+	return self.d.atr[k]
+end
 function I:SetAttribute(k, v)
-	if self.d.atr[k] == v then return end
+	if type(v) == "number" and v ~= v then error("NaN en el atributo " .. k, 2) end
+	local d = self.d
+	if d.lado == nil and deCliente() then
+		if self:GetAttribute(k) == v then return end
+		d.atrLoc = d.atrLoc or {}
+		d.atrLoc[lado] = d.atrLoc[lado] or {}
+		d.atrLoc[lado][k] = if v == nil then NADA else v
+		if d.atrSen[k] then d.atrSen[k]:FireAqui() end
+		if d.sen.AttributeChanged then d.sen.AttributeChanged:FireAqui(k) end
+		return
+	end
+	if d.atr[k] == v then return end
 	self.d.atr[k] = v
 	if self.d.atrSen[k] then self.d.atrSen[k]:Fire() end
 	if self.d.sen.AttributeChanged then self.d.sen.AttributeChanged:Fire(k) end
@@ -455,34 +671,45 @@ met.Humanoid = {
 		t.Parent = h.Parent
 	end,
 }
-met.Model = { PivotTo = function(self, c)
-	local r = self:FindFirstChild("HumanoidRootPart")
-	if r then r.CFrame = c end
-end }
+met.Model = {
+	PivotTo = function(self, c)
+		local r = self:FindFirstChild("HumanoidRootPart")
+		if r then r.CFrame = c end
+	end,
+	GetPivot = function(self)
+		local r = self:FindFirstChild("HumanoidRootPart")
+		return if r then r.CFrame else CFrame.new()
+	end,
+}
 M.emisiones = {}
 met.ParticleEmitter = { Emit = function(e, n)
 	if M.grabando then
 		local q, c = e.d.p, e.d.p.Color
-		local p = e.Parent.Position
+		local p = if e.Parent.d.clase == "Attachment" then e.Parent.WorldPosition else e.Parent.Position
 		local tam, col = q.Size[1], c[1]
-		table.insert(M.emisiones, { t = T, p = { p.X, p.Y, p.Z }, n = n, v = q.Speed[2] or q.Speed[1], s = tam[1].fake or tam[1][2], c = { col.R, col.G, col.B }, c2 = if c[2] then { c[2].R, c[2].G, c[2].B } else nil,
+		table.insert(M.emisiones, { lado = e.d.lado, t = T, p = { p.X, p.Y, p.Z }, n = n, v = q.Speed[2] or q.Speed[1], s = tam[1].fake or tam[1][2], c = { col.R, col.G, col.B }, c2 = if c[2] then { c[2].R, c[2].G, c[2].B } else nil,
 			vida = q.Lifetime[2] or q.Lifetime[1], humo = string.find(q.Texture, "smoke") ~= nil, g = q.Acceleration.Y })
 	end
 end }
-met.Sound = { Play = function() M.sonidos = (M.sonidos or 0) + 1 end, Stop = function() end }
+M.sonidos, M.ultimosSonidos = 0, {}
+met.Sound = { Play = function(s)
+	M.sonidos += 1
+	table.insert(M.ultimosSonidos, { id = tonumber(string.match(s.SoundId, "%d+")), lado = lado, t = T, vol = s.Volume })
+	if #M.ultimosSonidos > 400 then table.remove(M.ultimosSonidos, 1) end
+end, Stop = function() end }
 
 -- ===== Remotos =====
 met.RemoteEvent = {
 	FireServer = function(self, ...)
-		assert(lado ~= "servidor", "FireServer desde el servidor")
+		assert(deCliente(), "FireServer desde el servidor")
 		senalDe(self.d, "OnServerEvent"):Fire(lado, ...)
 	end,
 	FireClient = function(self, j, ...)
-		assert(lado == "servidor", "FireClient desde un cliente")
+		assert(not deCliente(), "FireClient desde un cliente")
 		if not M.clientes[j] then return end
 		local s, hubo = senalDe(self.d, "OnClientEvent"), false
 		for _, con in table.clone(s.c) do
-			if con.lado == j then hubo = true lanzarEn(j, con.f, ...) end
+			if con.lado == j then hubo = true avisar(con, ...) end
 		end
 		if not hubo then -- Roblox guarda los mensajes hasta que alguien los escucha
 			local args = table.pack(...)
@@ -506,7 +733,7 @@ local Players = servicio("Players")
 local terreno = crear("Terrain")
 terreno.Parent = workspace
 local camara = crear("Camera")
-camara.d.p.CFrame, camara.d.p.ViewportSize = CFrame.new(0, 20, 60), v2(1280, 720)
+camara.d.p.ViewportSize = v2(1280, 720)
 workspace.d.p.CurrentCamera = camara
 for _, s in { "ReplicatedStorage", "ServerScriptService", "StarterPlayer", "Lighting", "SoundService", "GuiService" } do servicio(s) end
 met.DataModel = {
@@ -520,10 +747,13 @@ servicio("RunService")
 local pasosRender = {}
 local porLado = {}
 met.RunService = setmetatable({
-	IsServer = function() return lado == "servidor" end,
-	IsClient = function() return lado ~= "servidor" end,
+	IsServer = function() return not deCliente() end,
+	IsClient = deCliente,
 	IsStudio = function() return M.studio == true end,
-	BindToRenderStep = function(_, _, _, f) table.insert(pasosRender, { f = f, lado = lado }) end,
+	BindToRenderStep = function(_, nombre, prioridad, f)
+		table.insert(pasosRender, { nombre = nombre, prioridad = prioridad, f = f, lado = lado })
+		table.sort(pasosRender, function(a, b) return a.prioridad < b.prioridad end)
+	end,
 }, nil)
 servicio("Debris")
 met.Debris = { AddItem = function(_, x, t) task.delay(t or 10, function() x:Destroy() end) end }
@@ -541,19 +771,43 @@ met.TweenService = { Create = function(_, o, info, meta)
 	function tw.Play()
 		local desde = {}
 		for k in meta do desde[k] = o[k] end
-		table.insert(animando, { o = o, meta = meta, desde = desde, t0 = T, dur = info.t, dir = info.dir, estilo = info.estilo, tw = tw })
+		for i = #animando, 1, -1 do -- dos animaciones de la misma propiedad: la primera se cancela entera, como en Roblox
+			local x = animando[i]
+			if x.o == o and x.lado == lado then
+				for k in x.meta do
+					if meta[k] ~= nil then table.remove(animando, i) break end
+				end
+			end
+		end
+		table.insert(animando, { o = o, meta = meta, desde = desde, t0 = T, dur = math.max(info.t, 1e-6), dir = info.dir, estilo = info.estilo, tw = tw, lado = lado })
 	end
 	function tw.Cancel() tw.vivo = false end
 	return tw
 end }
+local function curva(estilo, f) -- la forma "Out" de cada estilo
+	local n = if estilo then estilo.Name else "Quad"
+	if n == "Linear" then return f
+	elseif n == "Sine" then return math.sin(f * math.pi / 2)
+	elseif n == "Cubic" then return 1 - (1 - f) ^ 3
+	elseif n == "Quart" then return 1 - (1 - f) ^ 4
+	elseif n == "Quint" then return 1 - (1 - f) ^ 5
+	elseif n == "Exponential" then return if f >= 1 then 1 else 1 - 2 ^ (-10 * f)
+	elseif n == "Circular" then return math.sqrt(1 - (f - 1) ^ 2)
+	elseif n == "Back" then return 1 + 2.70158 * (f - 1) ^ 3 + 1.70158 * (f - 1) ^ 2
+	elseif n == "Elastic" then return if f <= 0 then 0 elseif f >= 1 then 1 else 2 ^ (-10 * f) * math.sin((f * 10 - 0.75) * 2.0944) + 1
+	elseif n == "Bounce" then return 1 - math.abs(math.cos(f * f * 7.85)) * (1 - f)
+	end
+	return 1 - (1 - f) * (1 - f)
+end
 local function pasoAnimaciones()
 	for i = #animando, 1, -1 do
 		local a = animando[i]
 		local f = math.clamp((T - a.t0) / a.dur, 0, 1)
 		if a.tw.vivo and not a.o.d.muerto then
-			local e = a.estilo
-			local g = if e == Enum.EasingStyle.Linear then f elseif a.dir == Enum.EasingDirection.In then f * f else 1 - (1 - f) * (1 - f)
+			local g = if a.dir == Enum.EasingDirection.In then 1 - curva(a.estilo, 1 - f) elseif a.dir == Enum.EasingDirection.InOut then (if f < 0.5 then (1 - curva(a.estilo, 1 - f * 2)) / 2 else 0.5 + curva(a.estilo, f * 2 - 1) / 2) else curva(a.estilo, f)
+			lado = a.lado
 			for k, v in a.meta do a.o[k] = if f >= 1 then v else mezcla(a.desde[k], v, g) end
+			lado = "prueba"
 		else
 			f = 1
 		end
@@ -563,7 +817,33 @@ end
 servicio("HttpService")
 met.HttpService = { GenerateGUID = function() return "guid" .. math.random(1e9) end }
 servicio("StarterGui")
-met.StarterGui = { SetCoreGuiEnabled = function() end }
+M.coreGui = {} -- qué partes de la pantalla de Roblox tiene prendidas cada quien
+met.StarterGui = { SetCoreGuiEnabled = function(_, que, si)
+	M.coreGui[lado] = M.coreGui[lado] or {}
+	M.coreGui[lado][que.Name] = si
+end }
+-- Pases de juego de mentira: M.pases[userId][idDelPase] = true. M.pasesCaidos = cuántas consultas fallan.
+M.pases, M.pasesCaidos, M.compras = {}, 0, {}
+servicio("MarketplaceService")
+met.MarketplaceService = {
+	UserOwnsGamePassAsync = function(_, quien, pase)
+		task.wait(0.1)
+		if M.pasesCaidos > 0 then M.pasesCaidos -= 1 error("Roblox no contestó (a propósito)") end
+		return M.pases[quien] ~= nil and M.pases[quien][pase] == true
+	end,
+	PromptGamePassPurchase = function(_, j, pase) table.insert(M.compras, { j = j, pase = pase }) end,
+	GetProductInfoAsync = function(_, pase)
+		task.wait(0.1)
+		return { Name = "Pase " .. pase, PriceInRobux = 199, IsForSale = true }
+	end,
+}
+function M.terminarCompra(j, pase, comprado) -- lo que pasa cuando el jugador acepta o cierra la ventana de Roblox
+	if comprado then
+		M.pases[j.UserId] = M.pases[j.UserId] or {}
+		M.pases[j.UserId][pase] = true
+	end
+	senalDe(servicios.MarketplaceService.d, "PromptGamePassPurchaseFinished"):Fire(j, pase, comprado)
+end
 met.GuiService = { GetGuiInset = function() return v2(0, 58) end }
 servicio("UserInputService")
 servicios.UserInputService.d.p.PreferredInput = Enum.PreferredInput.Touch
@@ -640,7 +920,7 @@ end
 M.rayosLanzados = 0
 met.Workspace = {
 	GetServerTimeNow = function() return M.HORA0 + T end,
-	BulkMoveTo = function(_, ps, cs) for i, p in ps do p.d.p.CFrame = cs[i] end end,
+	BulkMoveTo = function(_, ps, cs) for i, p in ps do if p.d.lado == nil and deCliente() then p.CFrame = cs[i] else p.d.p.CFrame = cs[i] end end end,
 	Raycast = function(_, o, d, params)
 		M.rayosLanzados += 1
 		if not rejilla then armarRejilla(params.FilterDescendantsInstances) end
@@ -673,18 +953,84 @@ met.Workspace = {
 }
 
 -- ===== Jugadores =====
-local JUNTAS = { "Root", "Waist", "Neck", "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "LeftWrist", "RightHip", "RightKnee", "LeftHip", "LeftKnee" }
+-- Cuerpo R15 de bloques: articulación, pieza, de cuál cuelga, dónde se une en cada una y su tamaño.
+local HUESOS = {
+	{ "Root", "LowerTorso", "HumanoidRootPart", v3(0, -1, 0), v3(0, -0.2, 0), v3(2, 0.4, 1) },
+	{ "Waist", "UpperTorso", "LowerTorso", v3(0, 0.2, 0), v3(0, -0.8, 0), v3(2, 1.6, 1) },
+	{ "Neck", "Head", "UpperTorso", v3(0, 0.8, 0), v3(0, -0.6, 0), v3(1.2, 1.2, 1.2) },
+}
+for _, l in { { "Right", 1 }, { "Left", -1 } } do
+	local n, x = l[1], l[2]
+	for _, h in {
+		{ n .. "Shoulder", n .. "UpperArm", "UpperTorso", v3(x, 0.563, 0), v3(-x * 0.5, 0.394, 0), v3(1, 1.169, 1) },
+		{ n .. "Elbow", n .. "LowerArm", n .. "UpperArm", v3(0, -0.334, 0), v3(0, 0.259, 0), v3(1, 1.052, 1) },
+		{ n .. "Wrist", n .. "Hand", n .. "LowerArm", v3(0, -0.501, 0), v3(0, 0.125, 0), v3(1, 0.3, 1) },
+		{ n .. "Hip", n .. "UpperLeg", "LowerTorso", v3(x * 0.5, -0.2, 0), v3(0, 0.421, 0), v3(1, 1.217, 1) },
+		{ n .. "Knee", n .. "LowerLeg", n .. "UpperLeg", v3(0, -0.401, 0), v3(0, 0.379, 0), v3(1, 1.193, 1) },
+		{ n .. "Ankle", n .. "Foot", n .. "LowerLeg", v3(0, -0.547, 0), v3(0, 0.102, 0), v3(1, 0.3, 1) },
+	} do table.insert(HUESOS, h) end
+end
+local PIEL, PANTALON, ZAPATO = c3(0.93, 0.76, 0.6), c3(0.2, 0.22, 0.35), c3(0.14, 0.14, 0.18)
+M.colorDe = {} -- color de camisa por nombre
+local function vestir(c, nombre)
+	local camisa = M.colorDe[nombre] or c3(0.25, 0.45, 0.75)
+	local partes = { HumanoidRootPart = c:FindFirstChild("HumanoidRootPart") }
+	local rig = {}
+	for _, h in HUESOS do
+		local p = crear("MeshPart", h[2])
+		p.Size = h[6]
+		local n = h[2]
+		p.Color = if n == "Head" or string.find(n, "Hand") or string.find(n, "LowerArm") then PIEL elseif string.find(n, "Foot") then ZAPATO elseif string.find(n, "Leg") or n == "LowerTorso" then PANTALON else camisa
+		local a = crear("AnimationConstraint", h[1])
+		a.Parent = p
+		p.Parent = c
+		partes[n] = p
+		table.insert(rig, { junta = a, pieza = p, de = partes[h[3]], c0 = CFrame.new(h[4]), c1 = CFrame.new(-h[5]) })
+	end
+	crear("Decal", "face").Parent = partes.Head
+	local gorra = crear("Accessory", "Gorra") -- para comprobar que el casco la tapa
+	local mango = crear("MeshPart", "Handle")
+	mango.Size, mango.Color, mango.Parent = v3(1.3, 0.5, 1.3), c3(0.75, 0.2, 0.2), gorra
+	local w = crear("Weld", "AccessoryWeld")
+	w.Part0, w.Part1, w.C0 = partes.Head, mango, CFrame.new(0, 0.6, 0)
+	w.Parent = mango
+	gorra.Parent = c
+	c.d.rig = rig
+end
+-- Coloca cada pieza del cuerpo según sus articulaciones, como las ve `quien`.
+local function posar(c, quien)
+	for _, h in c.d.rig or {} do
+		local loc = h.junta.d.loc
+		local t = loc and loc[quien] and loc[quien].Transform or h.junta.d.p.Transform
+		h.pieza.d.p.CFrame = h.de.d.p.CFrame * h.c0 * t * h.c1
+	end
+end
+-- El Animator de Roblox vuelve a poner la pose base en cada cuadro (caminar o quieto); si el personaje murió ya no lo hace.
+local function poseBase(c)
+	local h = c:FindFirstChildOfClass("Humanoid")
+	if not h or h.d.p.Health <= 0 then return end
+	local anda = h.d.p.MoveDirection.Magnitude > 0.1 and h.d.p.WalkSpeed > 0
+	local f = math.sin(T * 11) * 0.75
+	for _, x in c.d.rig do
+		local n, d = x.junta.d.p.Name, x.junta.d
+		d.p.Transform = if not anda then CFrame.identity
+			elseif n == "RightHip" or n == "LeftShoulder" then CFrame.Angles(f, 0, 0)
+			elseif n == "LeftHip" or n == "RightShoulder" then CFrame.Angles(-f, 0, 0)
+			elseif n == "RightKnee" then CFrame.Angles(math.min(0, f) * 1.1 - 0.2, 0, 0)
+			elseif n == "LeftKnee" then CFrame.Angles(math.min(0, -f) * 1.1 - 0.2, 0, 0)
+			else CFrame.identity
+		d.loc = nil
+	end
+end
 met.Player = { LoadCharacterAsync = function(j)
 	local viejo = j.d.p.Character
 	if viejo then viejo:Destroy() end
 	task.wait(0.05)
 	local c = crear("Model", j.d.p.Name)
 	local raiz = crear("Part", "HumanoidRootPart")
-	raiz.CFrame = CFrame.new(0, 3.5, 40)
+	raiz.Size, raiz.Transparency, raiz.CFrame = v3(2, 2, 1), 1, CFrame.new(0, 3.5, 40)
 	raiz.Parent = c
-	local mano = crear("Part", "RightHand")
-	mano.Parent = c
-	for _, n in JUNTAS do local a = crear("AnimationConstraint", n) a.Parent = mano end
+	vestir(c, j.d.p.Name)
 	local h = crear("Humanoid")
 	h.Parent = c
 	crear("Animator").Parent = h
@@ -692,6 +1038,7 @@ met.Player = { LoadCharacterAsync = function(j)
 	if bolsa then bolsa:Destroy() end
 	crear("Backpack").Parent = j
 	j.d.p.Character = c
+	posar(c, j)
 	senalDe(j.d, "CharacterAdded"):Fire(c) -- se avisa antes de meter el personaje al mundo
 	c.Parent = workspace
 end }
@@ -703,7 +1050,7 @@ local function entorno(script)
 		game = game, workspace = workspace, script = script, task = task, Enum = Enum, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3,
 		Vector2 = { new = v2, zero = v2(0, 0) }, UDim = { new = ud }, UDim2 = UDim2, Random = { new = azarNuevo },
 		Instance = { new = function(c) return crear(c) end },
-		RaycastParams = { new = function() return {} end },
+		RaycastParams = { new = function() return {} end }, ColorSequenceKeypoint = datos("ColorSequenceKeypoint"),
 		TweenInfo = { new = function(t, estilo, dir) return { t = t or 1, estilo = estilo, dir = dir } end },
 		ColorSequence = datos("ColorSequence"), NumberSequence = datos("NumberSequence"), NumberSequenceKeypoint = datos("NumberSequenceKeypoint"), NumberRange = datos("NumberRange"),
 		typeof = tipoDe, warn = function(...)
@@ -715,7 +1062,7 @@ local function entorno(script)
 		tostring = tostring, require = nil,
 	}
 	env.require = function(m)
-		local l = if lado == "servidor" then "servidor" else lado
+		local l = if deCliente() then lado else "servidor"
 		cargados[l] = cargados[l] or {}
 		if cargados[l][m] == nil then
 			local f, err = loadstring(moduloDe[m], "=" .. m.Name)
@@ -730,7 +1077,9 @@ end
 -- Players.LocalPlayer y las señales de RunService dependen de quién pregunta
 local indice = Inst.__index
 Inst.__index = function(self, k)
-	if self == Players and k == "LocalPlayer" then return if lado == "servidor" then nil else lado end
+	if k == "LocalPlayer" and self == Players then return if deCliente() then lado else nil end
+	if k == "CurrentCamera" and self == workspace and deCliente() then return lado.d.camara end
+	if k == "ViewportSize" then return camara.d.p.ViewportSize end
 	return indice(self, k)
 end
 
@@ -778,6 +1127,8 @@ function M.entrar(nombre, userId)
 		moduloDe[x] = moduloDe[h]
 		x.Parent = ps
 	end
+	j.d.camara = crear("Camera")
+	j.d.camara.d.p.CameraType = Enum.CameraType.Custom
 	lanzarEn("servidor", function() senalDe(Players.d, "PlayerAdded"):Fire(j) end)
 	for _, x in ps:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
 	return j
@@ -788,7 +1139,9 @@ function M.salir(j)
 	if j.d.p.Character then j.d.p.Character:Destroy() end
 	j.Parent = nil
 	-- sus hilos y conexiones dejan de existir
-	for i = #cola, 1, -1 do if ladoDe[cola[i].co] == j then table.remove(cola, i) end end
+	for _, q in cola do
+		for i = #q, 1, -1 do if ladoDe[q[i].co] == j then table.remove(q, i) end end
+	end
 	for _, s in { "PreRender", "PreSimulation", "Heartbeat" } do
 		local x = senalDe(servicios.RunService.d, s)
 		for i = #x.c, 1, -1 do if x.c[i].lado == j then table.remove(x.c, i) end end
@@ -799,10 +1152,71 @@ function M.salir(j)
 		for i = #x.c, 1, -1 do if x.c[i].lado == j then table.remove(x.c, i) end end
 	end
 end
+-- Oprime un control por su nombre (el botón de la pantalla o la tecla que tenga). false = estaba apagado.
 function M.pulsar(j, nombre)
-	local a = j.PlayerScripts:FindFirstChild("Combate"):FindFirstChild(nombre)
-	senalDe(a.d, "Pressed"):Fire()
-	senalDe(a.d, "Released"):Fire()
+	for _, ctx in j.PlayerScripts:GetChildren() do
+		if ctx.d.clase == "InputContext" then
+			local a = ctx:FindFirstChild(nombre)
+			if a then
+				if not ctx.Enabled then return false end
+				senalDe(a.d, "Pressed"):Fire()
+				senalDe(a.d, "Released"):Fire()
+				return true
+			end
+		end
+	end
+	error("No hay un control llamado " .. nombre)
+end
+-- Oprime una tecla de verdad: la reciben los controles por prioridad y uno con Sink se la queda.
+function M.tecla(j, tecla)
+	local grupos, hechos = {}, {}
+	for _, ctx in j.PlayerScripts:GetChildren() do if ctx.d.clase == "InputContext" and ctx.Enabled then table.insert(grupos, ctx) end end
+	table.sort(grupos, function(a, b) return a.Priority > b.Priority end)
+	local tope = -math.huge
+	for _, ctx in grupos do
+		if ctx.Priority < tope then break end
+		for _, a in ctx:GetChildren() do
+			for _, b in a:GetChildren() do
+				if b.d.clase == "InputBinding" and b.d.p.KeyCode and b.d.p.KeyCode.Name == tecla then
+					table.insert(hechos, a.Name)
+					if ctx.Sink then tope = ctx.Priority end
+				end
+			end
+		end
+	end
+	for _, nombre in hechos do M.pulsar(j, nombre) end
+	return hechos
+end
+-- Usa el letrero de tecla de una pieza. Devuelve false si está apagado o lejos.
+function M.letrero(j, pieza)
+	local c = j.d.p.Character
+	local antes = lado
+	lado = j
+	local x = pieza:FindFirstChildOfClass("ProximityPrompt")
+	local si = x ~= nil and x.Enabled and c ~= nil and (c:GetPivot().Position - pieza.Position).Magnitude <= x.MaxActivationDistance + pieza.Size.Magnitude / 2
+	lado = antes
+	if not si then return false end
+	for _, con in table.clone(senalDe(x.d, "Triggered").c) do
+		if con.lado == j or con.lado == "servidor" then avisar(con, j) end
+	end
+	return true
+end
+-- Toca un botón de la pantalla por su texto (sólo si se ve).
+function M.tocar(j, texto)
+	for _, x in j.PlayerGui:GetDescendants() do
+		if x.d.clase == "TextButton" and string.find(x.Text, texto, 1, true) then
+			local ve, y = true, x
+			while y and y ~= j do
+				if y.d.p.Visible == false or (y.d.clase == "ScreenGui" and not y.Enabled) then ve = false end
+				y = y.d.padre
+			end
+			if ve then
+				for _, con in table.clone(senalDe(x.d, "Activated").c) do avisar(con) end
+				return x
+			end
+		end
+	end
+	return nil
 end
 -- La barra de objetos de Roblox: tocar una casilla saca o guarda esa herramienta.
 function M.barra(j)
@@ -832,23 +1246,33 @@ function M.remoto(j, nombre, ...) -- como un tramposo: manda lo que quiera
 	lanzarEn(j, function() servicios.ReplicatedStorage.Remotos:FindFirstChild(nombre):FireServer(table.unpack(args, 1, args.n)) end)
 end
 function M.tiempo() return T end
-local PASO = 1 / 30
+function M.jugadores() return servicios.Players.d.hijos end
+M.camaraDe = {} -- [jugador] = función(raíz) → CFrame, para poner su cámara donde haga falta
+local function camaras()
+	for _, j in Players.d.hijos do
+		local cam = j.d.camara
+		local c = j.d.p.Character
+		local raiz = c and hijoLlamado(c.d, "HumanoidRootPart")
+		if cam and raiz and cam.d.p.CameraType ~= Enum.CameraType.Scriptable then -- la cámara normal sigue al personaje
+			local f = M.camaraDe[j]
+			local r = raiz.d.p.CFrame
+			cam.d.p.CFrame = if f then f(r) else CFrame.lookAt(r.Position - r.LookVector * 13 + v3(0, 6, 0), r.Position + v3(0, 2, 0))
+		end
+	end
+end
+M.rastros = {} -- por dónde pasó cada estela (Trail), sólo al grabar
 M.peorPaso = 0
 function M.avanzar(segundos, hasta)
 	local fin = T + segundos
 	while T < fin do
 		local real = relojReal()
-		T += PASO
-		local listos = {}
-		for i = #cola, 1, -1 do
-			if cola[i].cuando <= T then
-				table.insert(listos, cola[i])
-				cola[i] = cola[#cola]
-				cola[#cola] = nil
-			end
-		end
+		pasoN += 1
+		T = pasoN * PASO
+		local listos = cola[pasoN] or {}
+		cola[pasoN] = nil
 		table.sort(listos, function(a, b) return if a.cuando == b.cuando then a.orden < b.orden else a.cuando < b.cuando end)
 		for _, x in listos do if coroutine.status(x.co) == "suspended" then correr(x.co, table.unpack(x.args, 1, x.args.n)) end end
+		vaciarDiferidos()
 		for i = #M.guardados, 1, -1 do
 			local g = M.guardados[i]
 			for _, con in senalDe(g.evento.d, "OnClientEvent").c do
@@ -860,20 +1284,19 @@ function M.avanzar(segundos, hasta)
 			end
 		end
 		pasoAnimaciones()
-		-- el Animator de Roblox vuelve a poner la pose base en cada cuadro
-		for _, j in Players.d.hijos do
-			local c = j.d.p.Character
-			local mano = c and hijoLlamado(c.d, "RightHand")
-			for _, a in if mano then mano.d.hijos else {} do
-				if a.d.clase == "AnimationConstraint" then a.d.p.Transform = CFrame.identity end
-			end
-		end
+		for _, j in Players.d.hijos do if j.d.p.Character then poseBase(j.d.p.Character) end end
 		local rs = servicios.RunService.d
 		senalDe(rs, "PreSimulation"):Fire(PASO)
+		vaciarDiferidos()
 		for _, f in table.clone(M.fisica) do f(PASO) end
+		for _, j in Players.d.hijos do if j.d.p.Character then posar(j.d.p.Character, M.vista or j) end end
 		senalDe(rs, "Heartbeat"):Fire(PASO)
+		vaciarDiferidos()
+		camaras()
+		for _, x in table.clone(pasosRender) do lanzarEn(x.lado, x.f, PASO) end
 		senalDe(rs, "PreRender"):Fire(PASO)
-		for _, x in pasosRender do lanzarEn(x.lado, x.f, PASO) end
+		vaciarDiferidos()
+		if M.grabando then M.seguirEstelas() end
 		M.peorPaso = math.max(M.peorPaso, relojReal() - real)
 		if #M.errores > 0 then return false end
 		if hasta and hasta() then return true end
@@ -886,25 +1309,9 @@ function M.cerrar()
 	M.avanzar(30, function() return listo end)
 	return listo
 end
-M.v3, M.CFrame, M.Enum, M.servicios, M.crear = v3, CFrame, Enum, servicios, crear
+M.v3, M.v2, M.CFrame, M.Enum, M.servicios, M.crear, M.pantallaDe = v3, v2, CFrame, Enum, servicios, crear, nil
 
 -- ===== Exportar lo que se vería (para vista.mjs) =====
--- Esqueleto R15 en bloques: articulación, pieza, padre, pivote, centro y tamaño (en reposo, respecto a la raíz).
-local R15 = {
-	{ "Root", "LowerTorso", nil, v3(0, -1, 0), v3(0, -0.8, 0), v3(2, 0.4, 1) },
-	{ "Waist", "UpperTorso", "LowerTorso", v3(0, -0.6, 0), v3(0, 0.2, 0), v3(2, 1.6, 1) },
-	{ "Neck", "Head", "UpperTorso", v3(0, 1, 0), v3(0, 1.6, 0), v3(1.2, 1.2, 1.2) },
-}
-for _, l in { { "Right", 1 }, { "Left", -1 } } do
-	local n, x = l[1], l[2]
-	for _, r in {
-		{ n .. "Shoulder", n .. "UpperArm", "UpperTorso", v3(x, 0.8, 0), v3(x * 1.5, 0.4, 0), v3(1, 1.2, 1) },
-		{ n .. "Elbow", n .. "LowerArm", n .. "UpperArm", v3(x * 1.5, -0.1, 0), v3(x * 1.5, -0.45, 0), v3(0.98, 1.05, 0.98) },
-		{ n .. "Wrist", n .. "Hand", n .. "LowerArm", v3(x * 1.5, -0.95, 0), v3(x * 1.5, -1.05, 0), v3(1, 0.3, 1) },
-		{ n .. "Hip", n .. "UpperLeg", "LowerTorso", v3(x * 0.5, -1, 0), v3(x * 0.5, -1.45, 0), v3(0.98, 1.2, 0.98) },
-		{ n .. "Knee", n .. "LowerLeg", n .. "UpperLeg", v3(x * 0.5, -1.9, 0), v3(x * 0.5, -2.35, 0), v3(0.96, 1.1, 0.96) },
-	} do table.insert(R15, r) end
-end
 local function redondea(x) return math.floor(x * 1000 + 0.5) / 1000 end
 local function json(x)
 	local t = type(x)
@@ -928,110 +1335,221 @@ local function pieza(cf0, tam, color, material, transp, forma, extra)
 	local c = cf0
 	return { c.x, c.y, c.z, c.a, c.b, c.c, c.d, c.e, c.f, c.g, c.h, c.i, tam.X, tam.Y, tam.Z, color.R, color.G, color.B, transp, forma, material, extra or "" }
 end
-local function medir(g, px, py, pw, ph, esc, lista, z)
-	local q = g.d.p
+local function rgba(c, a) return { math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255), a } end
+-- Convierte un objeto de pantalla (y lo que tiene dentro) en rectángulos con texto.
+local function medir(g, px, py, pw, ph, esc, lista, clip)
 	if g:IsA("GuiObject") then
-		if q.Visible == false then return end
+		if g.Visible == false then return end
 		local propia = g:FindFirstChildOfClass("UIScale")
 		local k = if propia then propia.Scale else 1
-		local w, h = (q.Size.X.Scale * pw + q.Size.X.Offset * esc) * k, (q.Size.Y.Scale * ph + q.Size.Y.Offset * esc) * k
-		local x, y = px + q.Position.X.Scale * pw + q.Position.X.Offset * esc, py + q.Position.Y.Scale * ph + q.Position.Y.Offset * esc
-		if q.AnchorPoint then x, y = x - q.AnchorPoint.X * w, y - q.AnchorPoint.Y * h end
+		local tam, pos, ap = g.Size, g.Position, g.AnchorPoint
+		local w, h = (tam.X.Scale * pw + tam.X.Offset * esc) * k, (tam.Y.Scale * ph + tam.Y.Offset * esc) * k
+		local x, y = px + pos.X.Scale * pw + pos.X.Offset * esc - ap.X * w, py + pos.Y.Scale * ph + pos.Y.Offset * esc - ap.Y * h
 		esc *= k
 		local d = g.d.padre
 		local lay = d and d:FindFirstChildOfClass("UIListLayout")
 		if lay then
 			local n = 0
-			for _, h2 in d.d.hijos do if h2 == g then break end if h2:IsA("GuiObject") then n += 1 end end
+			for _, h2 in d:GetChildren() do if h2 == g then break end if h2:IsA("GuiObject") and h2.Visible then n += 1 end end
 			x, y = px + (pw - w) / 2, py + n * (h + 4 * esc)
 		end
-		local e, col, borde = nil, q.BackgroundColor3, nil
+		local borde = nil
 		local cr, st = g:FindFirstChildOfClass("UICorner"), g:FindFirstChildOfClass("UIStroke")
-		if st then borde = { math.floor(st.Color.R * 255), math.floor(st.Color.G * 255), math.floor(st.Color.B * 255), st.Thickness * esc } end
-		local pad, tz = g:FindFirstChildOfClass("UIPadding"), g:FindFirstChildOfClass("UITextSizeConstraint")
-		table.insert(lista, { max = if tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = q.Text, bg = if col and q.BackgroundTransparency < 1 then { math.floor(col.R * 255), math.floor(col.G * 255), math.floor(col.B * 255), 1 - q.BackgroundTransparency } else false,
-			tc = if q.TextColor3 then { math.floor(q.TextColor3.R * 255), math.floor(q.TextColor3.G * 255), math.floor(q.TextColor3.B * 255), 1 - (q.TextTransparency or 0) } else false,
-			r = if cr then cr.CornerRadius.Offset * esc else 0, b = borde or false, izq = q.TextXAlignment == Enum.TextXAlignment.Left, p = if pad then pad.PaddingTop.Scale else 0, nombre = q.Name })
+		if st and st.Transparency < 1 then borde = rgba(st.Color, st.Thickness * esc) end
+		local pad, tz, gr = g:FindFirstChildOfClass("UIPadding"), g:FindFirstChildOfClass("UITextSizeConstraint"), g:FindFirstChildOfClass("UIGradient")
+		local fuera = clip and (x > clip[1] + clip[3] or x + w < clip[1] or y > clip[2] + clip[4] or y + h < clip[2])
+		if not fuera and w > 0.4 and h > 0.4 then
+			table.insert(lista, { max = if tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
+				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
+				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
+				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left,
+				p = if pad then pad.PaddingTop.Scale else 0, nombre = g.Name, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
+				grad = if gr then { 1 - enSecuencia(gr.Transparency, 0), 1 - enSecuencia(gr.Transparency, 1) } else false, clip = clip or false })
+		end
+		if g.d.clase == "ScrollingFrame" or g.d.p.ClipsDescendants then
+			clip = { x, y, w, h }
+			if g.d.clase == "ScrollingFrame" then x, y = x - g.CanvasPosition.X, y - g.CanvasPosition.Y end
+		end
 		px, py, pw, ph = x, y, w, h
 	end
-	for _, h in g.d.hijos do
-		if h:IsA("GuiObject") then medir(h, px, py, pw, ph, esc, lista) end
+	local hijos = {}
+	for i, h in g:GetChildren() do
+		if h:IsA("GuiObject") then table.insert(hijos, { h = h, z = h.ZIndex, i = i }) end
+	end
+	table.sort(hijos, function(a, b) return if a.z == b.z then a.i < b.i else a.z < b.z end)
+	for _, h in hijos do medir(h.h, px, py, pw, ph, esc, lista, clip) end
+end
+-- Todo lo que hay en la pantalla de un jugador, de atrás hacia adelante, con la barra de objetos y el botón de saltar de Roblox.
+local function pantallaDe(j)
+	local lista, vp = {}, camara.d.p.ViewportSize
+	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch then
+		local s = math.min(vp.X, vp.Y) <= 500
+		local m = if s then 70 else 120
+		table.insert(lista, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 140), w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
+	end
+	local todas = {}
+	if not (M.coreGui[j] and M.coreGui[j].Backpack == false) then
+		for _, t in M.barra(j) do table.insert(todas, t) end
+	end
+	table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
+	local n = math.min(#todas, if vp.X >= 1024 then 10 else 6)
+	for i = 1, n do
+		local t = todas[i]
+		local mano = t.Parent == j.Character
+		table.insert(lista, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65, y = vp.Y - 65, w = 60, h = 60, t = t.Name, max = 14, bg = { 31, 31, 31, 0.75 }, tc = { 255, 255, 255, 1 }, r = 6, b = if mano then { 255, 255, 255, 2 } else false, izq = false, p = 0.08, barra = true })
+	end
+	local guis = {}
+	for i, g in j.PlayerGui:GetChildren() do
+		if g.d.clase == "ScreenGui" and g.Enabled then table.insert(guis, { g = g, o = g.DisplayOrder, i = i }) end
+	end
+	table.sort(guis, function(a, b) return if a.o == b.o then a.i < b.i else a.o < b.o end)
+	for _, x in guis do
+		local esc = x.g:FindFirstChildOfClass("UIScale")
+		local arriba = if x.g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58 -- la barra de Roblox
+		medir(x.g, 0, arriba, vp.X, vp.Y - arriba, if esc then esc.Scale else 1, lista)
+	end
+	return lista
+end
+local function mundoDe(a) -- dónde está un ancla en el mundo
+	local de = a.d.padre
+	return if de and de.d.clase ~= "Terrain" and de:IsA("BasePart") then de.CFrame * a.d.p.CFrame else a.d.p.CFrame
+end
+function M.seguirEstelas()
+	for i = #M.trails, 1, -1 do
+		local x = M.trails[i]
+		local q = x.d.p
+		if x.d.muerto or not q.Attachment0 or q.Attachment0.d.muerto then
+			table.remove(M.trails, i)
+			M.rastros[x] = nil
+		else
+			local antes = lado
+			lado = x.d.lado or "prueba"
+			local r = M.rastros[x] or {}
+			M.rastros[x] = r
+			table.insert(r, { t = T, a = mundoDe(q.Attachment0).Position, b = mundoDe(q.Attachment1).Position })
+			while #r > 0 and T - r[1].t > q.Lifetime do table.remove(r, 1) end
+			lado = antes
+		end
 	end
 end
-function M.foto(opciones) -- un cuadro: piezas, partículas recientes y pantalla
+-- Un cuadro tal como lo ve un jugador. Opciones: nombre, gui = jugador (con su pantalla) o de = jugador (sin pantalla),
+-- cam = { x, y, z, miraX, miraY, miraZ } (si falta, la cámara del jugador), campo = ángulo de la cámara.
+function M.foto(opciones)
 	opciones = opciones or {}
-	local piezas, luces, textos, tapados = {}, {}, {}, {}
-	for _, j in Players.d.hijos do
-		local c = j.d.p.Character
-		local raiz, mano = c and hijoLlamado(c.d, "HumanoidRootPart"), c and hijoLlamado(c.d, "RightHand")
-		if raiz and mano then
-			local g = {}
-			for _, r in R15 do
-				local junta = hijoLlamado(mano.d, r[1])
-				local t = junta.d.p.Transform
-				g[r[2]] = (if r[3] then g[r[3]] else CFrame.identity) * CFrame.new(r[4]) * t * CFrame.new(-r[4])
-				local mundo = raiz.CFrame * g[r[2]] * CFrame.new(r[5])
-				local color = if r[2] == "Head" or string.find(r[2], "Hand") or string.find(r[2], "LowerArm") then c3(0.93, 0.76, 0.6) elseif string.find(r[2], "Leg") then c3(0.2, 0.22, 0.35) else M.colorDe and M.colorDe[j.d.p.Name] or c3(0.25, 0.45, 0.75)
-				table.insert(piezas, pieza(mundo, r[6], color, "Plastic", 0, "Block", if r[2] == "Head" then "cara" else ""))
-				if r[2] == "RightHand" then mano.d.p.CFrame = mundo end
+	local quien = opciones.gui or opciones.de or M.vista or met.Players.GetPlayers(Players)[1]
+	local antes = lado
+	lado = quien or "prueba"
+	if opciones.soloPantalla then
+		local lista = pantallaDe(quien)
+		lado = antes
+		return lista
+	end
+	local suya = if quien then quien.d.camara else camara
+	local vp = camara.d.p.ViewportSize
+	local vista = if opciones.cam then CFrame.lookAt(v3(opciones.cam[1], opciones.cam[2], opciones.cam[3]), v3(opciones.cam[4], opciones.cam[5], opciones.cam[6])) else suya.d.p.CFrame
+	local campo = opciones.campo or (if opciones.cam then 70 else suya.d.p.FieldOfView)
+	local ojo, frente = vista.Position, vista.LookVector
+	local alcance = opciones.lejos or 260
+	local todo = workspace:GetDescendants()
+	for _, x in todo do
+		if x.d.clase == "Weld" and x.d.p.Part0 and x.d.p.Part1 then x.d.p.Part1.d.p.CFrame = x.Part0.CFrame * x.C0 * x.C1:Inverse() end
+	end
+	local tinte = {}
+	for _, x in todo do
+		if x.d.clase == "Highlight" and x.Enabled then
+			local de = x.Adornee or x.Parent
+			for _, p in if de then de:GetDescendants() else {} do
+				if p:IsA("BasePart") then tinte[p] = { x.FillColor, 1 - x.FillTransparency } end
 			end
 		end
-		if c then for _, x in c.d.hijos do tapados[x] = true end end
 	end
-	for _, x in workspace:GetDescendants() do
-		if x.d.clase == "Weld" and x.d.p.Part0 then x.d.p.Part1.d.p.CFrame = x.d.p.Part0.d.p.CFrame * x.d.p.C0 end
-	end
-	for _, x in workspace:GetDescendants() do
-		local q = x.d.p
-		if x:IsA("BasePart") and not tapados[x] then
-			local extra = if x:FindFirstChildOfClass("Fire") then "fuego" else ""
-			if q.Transparency < 0.99 or extra ~= "" then
-				table.insert(piezas, pieza(q.CFrame, q.Size, q.Color, q.Material.Name, q.Transparency, q.Shape.Name, extra))
+	local piezas, luces, vigas, cintas, nubes, carteles = {}, {}, {}, {}, {}, {}
+	local porPixel = vp.Y / 2 / math.tan(math.rad(campo) / 2)
+	for _, x in todo do
+		local clase = x.d.clase
+		if x:IsA("BasePart") and clase ~= "Terrain" then
+			local c, tam = x.CFrame, x.Size
+			local hacia = c.Position - ojo
+			local radio = tam.Magnitude / 2
+			local fuego = x:FindFirstChildOfClass("Fire") ~= nil
+			if hacia.Magnitude - radio < alcance and hacia:Dot(frente) > -radio and (x.Transparency < 0.99 or fuego) then
+				local extra = if fuego then "fuego" else ""
+				local cara = x:FindFirstChildOfClass("Decal")
+				if cara and cara.Transparency < 0.5 then extra = "cara" end
+				local color, material, t = x.Color, x.Material.Name, tinte[x]
+				if t then
+					color = color:Lerp(t[1], t[2])
+					if t[2] > 0.7 then material = "Neon" end
+				end
+				table.insert(piezas, pieza(c, tam, color, material, x.Transparency, if clase == "MeshPart" then "Block" else x.Shape.Name, extra))
 			end
-			local l = x:FindFirstChildOfClass("PointLight")
-			if l and l.Enabled ~= false then table.insert(luces, { q.CFrame.x, q.CFrame.y, q.CFrame.z, l.Color.R, l.Color.G, l.Color.B, l.Range, l.Brightness or 1 }) end
-			local b = x:FindFirstChildOfClass("BillboardGui")
-			local et = b and b:FindFirstChildOfClass("TextLabel")
-			if et and (x.Position - camara.CFrame.Position).Magnitude < (b.d.p.MaxDistance or 1e9) then
-				local s = b.d.p.StudsOffset or v3()
-				table.insert(textos, { q.CFrame.x + s.X, q.CFrame.y + s.Y, q.CFrame.z + s.Z, et.Text, et.TextColor3.R, et.TextColor3.G, et.TextColor3.B, 1 - et.TextTransparency, b.Size.Y.Offset })
+		elseif x:IsA("Light") and x.Enabled then
+			local de = x.Parent
+			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
+			local col = x.Color
+			table.insert(luces, { p.X, p.Y, p.Z, col.R, col.G, col.B, x.Range, x.Brightness })
+		elseif clase == "Beam" and x.Enabled and x.d.p.Attachment0 and x.d.p.Attachment1 and math.max(x.Width0, x.Width1) > 0.02 then
+			local a, b = mundoDe(x.Attachment0), mundoDe(x.Attachment1)
+			local p0, p3 = a.Position, b.Position
+			if (p0 - ojo).Magnitude < alcance then
+				local p1, p2 = p0 + a.RightVector * x.CurveSize0, p3 - b.RightVector * x.CurveSize1
+				local c0, c1 = enSecuencia(x.Color, 0), enSecuencia(x.Color, 1)
+				table.insert(vigas, { p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, p2.X, p2.Y, p2.Z, p3.X, p3.Y, p3.Z, x.Width0, x.Width1, c0.R, c0.G, c0.B, c1.R, c1.G, c1.B,
+					1 - enSecuencia(x.Transparency, 0), 1 - enSecuencia(x.Transparency, 1), x.LightEmission, x.Segments, x.Brightness })
+			end
+		elseif clase == "Trail" and M.rastros[x] and #M.rastros[x] > 1 then
+			local puntos = {}
+			for _, r in M.rastros[x] do
+				local f = math.clamp((T - r.t) / x.Lifetime, 0, 1)
+				local c, k = enSecuencia(x.Color, f), enSecuencia(x.WidthScale, f)
+				local medio = (r.a + r.b) / 2
+				local a, b = medio + (r.a - medio) * k, medio + (r.b - medio) * k
+				table.insert(puntos, { a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.R, c.G, c.B, 1 - enSecuencia(x.Transparency, f) })
+			end
+			table.insert(cintas, puntos)
+		elseif clase == "ParticleEmitter" and x.Enabled and x.Rate > 0 and x.Parent then
+			local de = x.Parent
+			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
+			local c, c2, vida = enSecuencia(x.Color, 0.15), enSecuencia(x.Color, 0.9), x.Lifetime[2] or x.Lifetime[1]
+			table.insert(nubes, { p = { p.X, p.Y, p.Z }, n = math.min(40, math.ceil(x.Rate * vida * 0.75)), v = x.Speed[2] or x.Speed[1], s = enSecuencia(x.Size, 0.2), vida = vida, g = x.Acceleration.Y,
+				c = { c.R, c.G, c.B }, c2 = { c2.R, c2.G, c2.B }, a = 1 - enSecuencia(x.Transparency, 0.3), suma = x.LightEmission > 0.4 })
+		elseif clase == "BillboardGui" and x.Enabled and x.Parent then
+			local de = x.d.p.Adornee or x.Parent
+			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
+			local l = vista:PointToObjectSpace(p + (x.d.p.StudsOffsetWorldSpace or v3())) + (x.d.p.StudsOffset or v3())
+			if l.Z < -0.5 and -l.Z < (x.d.p.MaxDistance or 1e9) then
+				local k = porPixel / -l.Z
+				local tam = x.Size
+				local w, h = tam.X.Offset + tam.X.Scale * k, tam.Y.Offset + tam.Y.Scale * k
+				local lista = {}
+				medir(x, vp.X / 2 + l.X * k - w / 2, vp.Y / 2 - l.Y * k - h / 2, w, h, 1, lista)
+				table.insert(carteles, { z = l.Z, lista = lista })
 			end
 		end
 	end
 	local em = {}
 	for _, e in M.emisiones do
-		if T - e.t < e.vida then
+		if T - e.t < e.vida and (e.lado == nil or e.lado == quien) then
 			local x = table.clone(e)
-			x.edad = T - e.t
-			x.t = nil
+			x.edad, x.t, x.lado = T - e.t, nil, nil
 			table.insert(em, x)
 		end
 	end
 	local pantalla = {}
-	if opciones.gui then
-		local vp = camara.d.p.ViewportSize
-		local sg = opciones.gui.PlayerGui:FindFirstChildOfClass("ScreenGui")
-		local arriba = 58 -- barra de Roblox
-		if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch then -- botón de saltar de Roblox
-			local s = math.min(vp.X, vp.Y) <= 500
-			local m = if s then 70 else 120
-			table.insert(pantalla, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 140), w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
-		end
-		medir(sg, 0, arriba, vp.X, vp.Y - arriba, sg:FindFirstChildOfClass("UIScale").Scale, pantalla)
-		-- barra de objetos de Roblox (casillas de 60 px)
-		local todas = {}
-		for _, t in M.barra(opciones.gui) do table.insert(todas, t) end
-		table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
-		local n = math.min(#todas, if vp.X >= 1024 then 10 else 6)
-		for i = 1, n do
-			local t = todas[i]
-			local mano = t.Parent == opciones.gui.Character
-			table.insert(pantalla, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65, y = vp.Y - 65, w = 60, h = 60, t = t.Name, max = 14, bg = { 31, 31, 31, 0.75 }, tc = { 255, 255, 255, 1 }, r = 6, b = if mano then { 255, 255, 255, 2 } else false, izq = false, p = 0.08, barra = true })
+	table.sort(carteles, function(a, b) return a.z < b.z end)
+	for _, c in carteles do for _, q in c.lista do table.insert(pantalla, q) end end
+	if opciones.gui then for _, q in pantallaDe(quien) do table.insert(pantalla, q) end end
+	local filtros = {}
+	for _, x in servicios.Lighting:GetDescendants() do
+		if x.d.clase == "ColorCorrectionEffect" and x.Enabled then
+			local c = x.TintColor
+			table.insert(filtros, { x.Brightness, x.Contrast, x.Saturation, c.R, c.G, c.B })
 		end
 	end
-	if opciones.soloPantalla then return pantalla end
-	local cam = opciones.cam or { 0, 20, 60, 0, 3, 0 }
-	print("FOTO" .. json({ nombre = opciones.nombre or "x", cam = cam, piezas = piezas, luces = luces, textos = textos, emisiones = em, gui = pantalla, ancho = camara.d.p.ViewportSize.X, alto = camara.d.p.ViewportSize.Y }))
+	lado = antes
+	local mira, up = ojo + frente * 14, vista.UpVector
+	print("FOTO" .. json({ nombre = opciones.nombre or "x", cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas, cintas = cintas,
+		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, ancho = vp.X, alto = vp.Y }))
 end
 -- Botones que se tapan entre sí, con la barra de objetos, con el botón de saltar o que se salen. Devuelve la lista y el botón de ataque más chico.
 function M.medirPantalla(j)
@@ -1050,7 +1568,7 @@ function M.medirPantalla(j)
 		for k = i + 1, #cosas do
 			local b = cosas[k]
 			if a.x < b.x + b.w - 1 and b.x < a.x + a.w - 1 and a.y < b.y + b.h - 1 and b.y < a.y + a.h - 1 then
-				table.insert(choca, `{if a.t == "" then "botón" else a.t} con {if b.t == "" then "botón" else b.t}`)
+				table.insert(choca, `{if a.t == "" then "botón " .. tostring(a.nombre) else a.t} ({math.floor(a.x)},{math.floor(a.y)} {math.floor(a.w)}×{math.floor(a.h)}) con {if b.t == "" then "botón " .. tostring(b.nombre) else b.t} ({math.floor(b.x)},{math.floor(b.y)} {math.floor(b.w)}×{math.floor(b.h)})`)
 			end
 		end
 	end

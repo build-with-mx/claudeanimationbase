@@ -9,14 +9,11 @@ M.avanzar(4)
 local ea, eb = J.estado(a), J.estado(b)
 local filas, suma = {}, { arma = 0, poder = 0 }
 for _, f in Hab.Orden do
-	local clave = f .. "|1"
 	local tipo = Hab.Familias[f].tipo
-	ea.partida.objetos[clave] = true
-	if tipo == "arma" then ea.partida.arma = clave else ea.partida.poder = clave end
-	ea.modo = tipo
+	darReliquia(a, f, 1, 9)
 	-- rival sin ventaja ni desventaja: el mismo tipo de arma o poder
-	eb.partida.arma, eb.partida.poder = if tipo == "arma" then clave else "Espada|1", if tipo == "poder" then clave else ""
-	M.lanzarEn("servidor", function() J.darMonedas(a, 0) end)
+	eb.partida.reliquias[f] = 1
+	eb.partida.arma, eb.partida.poder = if tipo == "arma" then f else "Espada", if tipo == "poder" then f else ""
 	teletransportar(a, -40, 165) teletransportar(b, -40, 158)
 	M.avanzar(26)
 	ea.energia, ea.entidad.invulnerable, eb.entidad.invulnerable = 100, 1e9, 0
@@ -40,10 +37,10 @@ for _, f in Hab.Orden do
 	hum(b).Health = 100
 end
 for _, x in filas do
-	local media = suma[x[2]] / (if x[2] == "arma" then 3 else 6)
+	local media = suma[x[2]] / 7
 	local r = x[4] / media
 	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.75 and r < 1.3, string.format("%.0f%% de la media de su tipo", r * 100))
 end
-local ra = (suma.arma / 3) / (suma.poder / 6)
+local ra = suma.arma / suma.poder
 revisar("Armas y poderes valen parecido", ra > 0.75 and ra < 1.35, string.format("%.2f", ra))
 fin()

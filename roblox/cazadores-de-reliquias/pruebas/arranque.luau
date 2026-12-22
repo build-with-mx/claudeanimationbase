@@ -19,13 +19,29 @@ revisar("Sorteo en los extremos", Botin.sortear("Infernal", 0) == 2 and Botin.so
 local total = 0
 for f, x in Hab.Familias do
 	total += #x.habilidades
-	local a, b = Hab.Familias[x.fuerteContra], Hab.Familias[x.debilContra]
-	revisar(f .. ": 4 habilidades y ventajas que cuadran", #x.habilidades == 4 and a.debilContra == f and b.fuerteContra == f and a.tipo == x.tipo)
+	local a, b = Hab.Familias[x.fuerteContra or ""], Hab.Familias[x.debilContra or ""]
+	revisar(f .. ": 4 habilidades y ventajas que cuadran", #x.habilidades == 4 and (if x.origen == "pase" then a == nil and b == nil else a and b and a.debilContra == f and b.fuerteContra == f and a.tipo == x.tipo))
 end
-revisar("Habilidades en total", total == 36, total)
+revisar("Ataques en total (14 reliquias × 4)", total == 56 and #Hab.Orden == 14, total)
+local poses = {}
+for f, x in Hab.Familias do for i, h in x.habilidades do if not h.pose then table.insert(poses, f .. i) end end end
+revisar("Cada ataque tiene su animación", #poses == 0, table.concat(poses, " "))
 
-local basura = Datos.normalizar({ nivel = 0 / 0, exp = -5, monedas = "hola", atributos = { Vida = 9999 }, objetos = { ["Espada|9"] = true, ["Hack|1"] = true, ["Fuego|3"] = true }, arma = "Fuego|3", poder = "Sombra|8", mision = 99 })
-revisar("Una partida dañada se repara", basura.nivel == 1 and basura.monedas == 0 and basura.atributos.Vida == 0 and basura.objetos["Fuego|3"] and not basura.objetos["Espada|9"] and not basura.objetos["Hack|1"] and basura.arma == "Espada|1" and basura.poder == "" and basura.mision == #Config.Misiones)
+-- niveles de reliquia: desbloqueos, reworks y su aspecto
+revisar("Nivel de reliquia: 1 al empezar y 30 al tope", Config.nivelReliquia(0) == 1 and Config.nivelReliquia(1e9) == 30 and Config.nivelReliquia(Config.expHasta(9)) == 9 and Config.nivelReliquia(Config.expHasta(9) - 1) == 8)
+revisar("Reworks en cifras", Config.reworkDe("0120", 3) == 2 and Config.reworkDe(nil, 1) == 0 and Config.despertar("0000") == 0 and Config.despertar("0100") == 1 and Config.despertar("2220") == 2)
+
+local nivel20 = Config.expHasta(20)
+local basura = Datos.normalizar({
+	nivel = 0 / 0, exp = -5, monedas = "hola", atributos = { Vida = 9999 }, reliquias = { Espada = 9, Hack = 1, Fuego = 3, Dragon = 2 }, arma = "Fuego", poder = "Sombra", mision = 99,
+	experiencia = { Fuego = nivel20, Espada = 1 / 0 }, reworks = { Fuego = { 2, 2, 2, 2 }, Espada = { 1, 1, 1, 1 }, Hielo = "x" }, equipo = { ["cabeza|JefePiedra"] = true, ["cabeza|Hack"] = true },
+	puesto = { cabeza = "JefePiedra", espalda = "JefeGuerra" }, ajustes = { meme = "hackeado", musica = false }, proximoCambio = 9e18,
+})
+local rf = table.concat(basura.reworks.Fuego)
+revisar("Una partida dañada se repara", basura.nivel == 1 and basura.monedas == 0 and basura.atributos.Vida == 0 and basura.reliquias.Fuego == 3 and basura.reliquias.Hack == nil and basura.arma == "Espada" and basura.poder == "" and basura.mision == #Config.Misiones, `espada {basura.reliquias.Espada}`)
+revisar("Los reworks guardados sólo valen con el nivel que piden", rf == "2111" and table.concat(basura.reworks.Espada) == "0000", rf)
+revisar("Equipo y ajustes dañados se reparan", basura.equipo["cabeza|JefePiedra"] and not basura.equipo["cabeza|Hack"] and basura.puesto.cabeza == "JefePiedra" and basura.puesto.espalda == "" and basura.ajustes.meme == "sorpresa" and basura.ajustes.musica == false)
+revisar("La espera del altar no puede quedar eterna", basura.proximoCambio <= M.HORA0 + M.tiempo() + Config.Altar.Espera + 1)
 
 -- mapa: nada tapa la aparición, los cofres ni los enemigos
 local partes, mal = 0, {}
@@ -55,20 +71,13 @@ revisar("Aparece con vida y espada", vivo(j) and atr(j, "Arma") == "Espada|1" an
 revisar("Lleva el arma en la mano", j.Character:FindFirstChild("EnMano") ~= nil)
 M.pulsar(j, "Menu")
 M.avanzar(0.2)
-local gui = j.PlayerGui:FindFirstChild("Reliquias")
-local abiertas = 0
-for _, b in gui:GetDescendants() do
-	if b.ClassName == "TextButton" then
-		for _, t in { "Reliquias", "Habilidades", "Mejoras", "Botín", "Tienda" } do
-			if string.find(b.Text, t, 1, true) then
-				M.lanzarEn(j, function() b.Activated:Fire() end)
-				M.avanzar(0.1)
-				abiertas += 1
-			end
-		end
-	end
+local abiertas = {}
+for _, t in { "Reliquias", "Mejoras", "Poderes", "Equipo", "Secretos", "Exclusivos", "Tienda", "Botín", "Guía", "Ajustes" } do
+	if M.tocar(j, t) then table.insert(abiertas, t) end
+	M.avanzar(0.1)
 end
-revisar("Se abren las 5 pestañas del menú", abiertas == 5, abiertas)
+revisar("Se abren todas las pestañas del menú", #abiertas == 10, table.concat(abiertas, ", "))
+M.pulsar(j, "Menu")
 for _, modo in { "Gamepad", "KeyboardAndMouse", "Touch" } do
 	M.servicios.UserInputService.PreferredInput = M.Enum.PreferredInput[modo]
 	M.avanzar(0.2)

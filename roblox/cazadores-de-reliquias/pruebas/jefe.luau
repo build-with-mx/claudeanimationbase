@@ -10,7 +10,7 @@ for i = 1, 2 do
 end
 M.avanzar(3)
 for i, j in equipo do
-	preparar(j, 8, if i == 1 then { "Martillo|2", "Rayo|2" } else { "Lanza|2", "Hielo|2" }, 2, 0).partida.mision = 7
+	preparar(j, 8, if i == 1 then { "Martillo|2", "Rayo|2" } else { "Lanza|2", "Hielo|2" }, 2, 0).partida.mision = mision("jefe")
 end
 local function jefe() return M.workspace.Enemigos:FindFirstChild("JefePiedra") end
 local uno = equipo[1]
@@ -24,9 +24,8 @@ revisar("El Guardián cae ante 2 jugadores", cayo and #M.errores == 0, `{segundo
 M.avanzar(0.5)
 for _, j in equipo do
 	local e = J.estado(j)
-	local propio = false
-	for k in e.partida.objetos do propio = propio or string.sub(k, 1, 5) == "Runas" end
-	revisar("Premio para " .. j.Name, e.partida.mision == 8 and e.partida.monedas >= 200 and e.partida.esencias == 2 and (propio or e.partida.intentos.JefePiedra == 1), `poder del jefe: {propio}, {e.partida.esencias} esencias`)
+	local propio = e.partida.reliquias.Runas ~= nil
+	revisar("Premio para " .. j.Name, e.partida.mision > mision("jefe") and e.partida.monedas >= 200 and e.partida.esencias == 2 and e.partida.vencidos.JefePiedra == 1 and (propio or e.partida.intentos.JefePiedra == 1), `poder del jefe: {propio}, {e.partida.esencias} esencias`)
 end
 -- suerte acumulada
 local e = J.estado(uno)
@@ -46,7 +45,7 @@ M.avanzar(125)
 revisar("Reaparece", jefe() ~= nil)
 teletransportar(uno, 0, -500) M.avanzar(3)
 M.lanzarEn("servidor", function()
-	for x in Combate.entidades do if x.nombre == "Guardián de Piedra" then Combate.golpear(J.estado(uno).entidad, x, 300, { rareza = 1, fuerza = 1 }) end end
+	for x in Combate.entidades do if x.nombre == "JefePiedra" then Combate.golpear(J.estado(uno).entidad, x, 300, { rareza = 1, fuerza = 1 }) end end
 end)
 local herido = jefe():GetAttribute("Vida")
 for _, j in equipo do
