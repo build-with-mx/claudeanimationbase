@@ -1,6 +1,6 @@
 # Cazadores de Reliquias
 
-Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes, un jefe y peleas entre jugadores (PvP) con armas y poderes.
+Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y tres jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
 
 ## Cómo probarlo
 
@@ -9,41 +9,121 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes, u
 3. Para probar el PvP: pestaña *Prueba* → *Clientes y servidores* → 2 jugadores → *Iniciar*.
 4. Para que guarde en Studio: publica el juego y activa *Configuración del juego → Seguridad → Permitir que Studio acceda a los servicios de API*. Studio usa una partida aparte de la del juego publicado.
 
+Para ver algo sin jugar horas: en `src/server/Datos.luau`, `Datos.nueva()` es la partida con la que se empieza (nivel, monedas, reliquias). Hay que dejarla como estaba antes de publicar.
+
 ## Controles
 
 | Acción | PC | Celular | Mando |
 |---|---|---|---|
-| Golpe básico | Clic izquierdo | Botón grande | R2 |
-| Habilidades 2, 3 y 4 | Q, E, R | Botones de alrededor | L1, R1, L2 |
-| Cambiar arma ↔ poder | F | Botón de la reliquia | Y |
+| Golpe básico de lo que llevas | Clic | Botón del ataque | R2 |
+| Ataques del **arma** | Q, E, R | Fila «Arma» | X, Y, L2 (con el arma en la mano) |
+| Ataques del **poder** | Z, X, C, V | Fila «Poder» | X, Y, L2 (con el poder en la mano) |
+| Cambiar arma ↔ poder | F o la barra | La barra | L1 / R1 |
 | Esquivar | Shift izquierdo | 👟 | B |
-| Abrir cofre | T | Tocar el aviso | Cruceta arriba |
+| Abrir cofre, jalar arma, altar | T | Tocar el letrero | El botón del letrero |
 | Menú | M | 🎒 | Cruceta abajo |
 
-En PC se apunta con el ratón; en celular y mando apunta solo al rival más cercano de enfrente.
+La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón; en celular y mando apunta solo al rival más cercano de enfrente.
 
-## Qué tiene
+## El mundo
 
-- **Zonas**: refugio (seguro), ruinas (enemigos), templo (jefe) y zona roja (PvP).
-- **3 armas y 4 poderes**, cada uno con 4 habilidades. Armas: espada > lanza > martillo > espada. Poderes: fuego > hielo > rayo > eclipse > fuego.
-- **8 rarezas**: común, raro, épico, legendario, mítico, secreto, divino e infernal. Los porcentajes están en el menú, pestaña *Botín*, y son los mismos que usa el servidor.
-- **Coloso del Eclipse**: suelta su propio poder; cada victoria sin él sube la probabilidad.
-- **Niveles y atributos**: vida, arma, poder y energía.
-- **PvP**: sólo en la zona roja. Quien pierde deja 15% de sus monedas, nunca reliquias. Desconectarse en plena pelea cuenta como perder.
-- Nada se vende por Robux.
+| Zona | Dónde | Qué hay |
+|---|---|---|
+| 🏛️ Refugio | Centro | Zona segura: Cofre del Elegido, forja y altar de los poderes |
+| 🌿 Ruinas olvidadas | Norte | Centinelas, espíritus, cofres comunes y raros |
+| 🗿 Templo | Final de las ruinas | Guardián de Piedra (nivel 5) |
+| 💀 Tumba | Oeste de las ruinas | Faraón Maldito (nivel 12) |
+| 👹 Campo de batalla | Este de las ruinas | Señor de la Guerra (nivel 20) |
+| ☠️ Zona roja | Sur | PvP y cofres infernales |
+
+## Reliquias: 7 armas y 7 poderes, 56 ataques
+
+| | De cofres y jefes | De un jefe | Escondidas | Con pase |
+|---|---|---|---|---|
+| **Armas** | Espada, Lanza, Martillo | | Hoja del Alba, Arco de Ra, Guadaña del Olvido | Katana del Dragón |
+| **Poderes** | Fuego, Hielo, Rayo | Guardián, Faraón, Eclipse | | Cosmos |
+
+Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%): espada > lanza > martillo > espada; alba > guadaña > arco > alba; fuego > hielo > guardián > rayo > faraón > eclipse > fuego. Los de pase no tienen ventajas ni debilidades.
+
+### Entre más rara, más fuerte y más difícil de abrir
+
+Cada arma y cada poder tiene su propio nivel, que sube peleando con ella. El primer ataque siempre está abierto; los demás piden nivel según la rareza:
+
+| Rareza | Daño | Ataque 2 | Ataque 3 | Ataque 4 | Rework I | Rework II | Además |
+|---|---|---|---|---|---|---|---|
+| ⚪ Común | — | 2 | 5 | 9 | 7 a 17 | 20 a 28 | |
+| 🔵 Raro | +10% | 3 | 6 | 11 | 8 a 19 | 22 a 31 | |
+| 🟣 Épico | +20% | 4 | 8 | 13 | 9 a 21 | 24 a 33 | |
+| 🟡 Legendario | +32% | 5 | 10 | 15 | 10 a 22 | 26 a 36 | recarga 5% antes |
+| 🔴 Mítico | +45% | 6 | 12 | 18 | 11 a 24 | 28 a 39 | recarga 10% antes |
+| 🟢 Secreto | +60% | 7 | 14 | 21 | 12 a 26 | 30 a 42 | y te cura al golpear |
+| 🌟 Divino | +75% | 8 | 16 | 24 | 13 a 28 | 32 a 45 | y te cura más |
+| 🔥 Infernal | +90% | 9 | 18 | 27 | 14 a 30 | 35 a 48 | recarga 15% antes y quema |
+
+- Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube y conserva su nivel. **Los ataques que ya abriste no se cierran**; los que faltan piden lo de la rareza nueva.
+- En la zona roja, lo que agregan la rareza y los atributos cuenta la mitad: manda la habilidad.
+- La tabla está en `Config.Reliquia.Niveles`; el daño, en `Botin.Rarezas`.
+
+### Zona de mejoras (menú → 🔨 Mejoras)
+
+- **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
+- **Forja**: con monedas, +3% de daño por mejora, hasta +10.
+- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas. Rework I: +10% daño y área, animación y efectos nuevos. Rework II: +20% y un remate propio de cada reliquia.
+
+### Los poderes no se cambian como si nada
+
+El poder queda unido a ti. Para cambiarlo hay que ir al **altar del refugio**, pagar 150 monedas y después esperar 10 minutos. Cada poder conserva su nivel.
+
+## Armas escondidas
+
+No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar rápido) y tienen su escena. El menú → 🗝️ Secretos sólo da pistas. Ubicación (secreto del creador):
+
+| Arma | Dónde está | Pide |
+|---|---|---|
+| 🌅 Hoja del Alba (legendaria) | Rincón noroeste de las ruinas, puerta tapada con hiedra (X −186, Z −505) | Nivel 8, vencer al Guardián, Espada en nivel 5 |
+| 🏹 Arco de Ra (mítico) | Tumba del Faraón, detrás del obelisco del fondo (X −374, Z −190) | Nivel 14, vencer al Faraón, Lanza en nivel 7 |
+| 🌘 Guadaña del Olvido (secreta) | Cripta al oeste de la zona roja (X −187, Z 300) | Nivel 22, vencer al Señor de la Guerra, abrir 2 cofres infernales |
+
+## Jefes
+
+Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Con más jugadores tienen más vida.
+
+El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 9 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
+
+## PvP
+
+- Sólo en la zona roja y con el daño a la mitad para que las peleas duren.
+- Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
+- **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
+- **Sonido de victoria**: 16 a elegir en el menú → ⚙️ Ajustes. Para agregar otro basta una línea en `Config.Memes` con el número del sonido. Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
+
+## Exclusivos con Robux
+
+La Katana del Dragón y el poder del Cosmos se venden como **pases**: se pagan una vez y son para siempre. No dan ventaja: tienen la rareza de tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y piden los mismos niveles que las demás. En Studio se pueden probar gratis. Mientras no tengan número, en el juego publicado dicen «Próximamente».
+
+Para venderlos:
+
+1. Publica el juego en Roblox.
+2. Entra a [create.roblox.com](https://create.roblox.com/dashboard/creations), elige el juego → **Monetización** → **Pases** → **Crear pase**. Ponle imagen, nombre, descripción y precio. Haz uno para la Katana y otro para el Cosmos.
+3. En la lista de pases, toca **⋯** sobre cada uno → **Copiar ID**.
+4. Escribe los dos números en `Config.Pases` (`src/shared/Config.luau`) y vuelve a generar el `.rbxlx`.
+
+Los cofres y las esencias nunca se venden por Robux.
 
 ## Archivos
 
 | Archivo | Qué hace |
 |---|---|
-| `src/shared/Config.luau` | Números del juego: vida, enemigos, cofres, zonas, misiones |
-| `src/shared/Botin.luau` | Rarezas y porcentajes |
-| `src/shared/Habilidades.luau` | Las 28 habilidades y las debilidades |
-| `src/server/` | Combate, jugadores, enemigos, cofres, mapa y guardado |
-| `src/client/Animaciones.luau` | Poses de combate |
-| `src/client/Efectos.luau` | Efectos visuales, sonidos y música |
-| `src/client/Visuales.luau` | Cuerpos de enemigos y armas en la mano |
-| `src/client/Interfaz.luau` | Pantalla y menú |
+| `src/shared/Config.luau` | Todos los números: vida, enemigos, niveles, zonas, misiones, precios |
+| `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
+| `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
+| `src/server/Mapa.luau` | Construye el mundo |
+| `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
+| `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
+| `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas y exclusivos |
+| `src/client/Animaciones.luau`, `Modelos.luau`, `Visuales.luau` | Movimientos, armas y cuerpos |
+| `src/client/Ataques.luau`, `Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Efectos de los ataques, cámara, escenas, muertes y sonido |
+| `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
 
 ## Pruebas sin Studio
@@ -51,10 +131,11 @@ En PC se apunta con el ratón; en celular y mando apunta solo al rival más cerc
 ```
 herramientas/revisar.sh roblox/cazadores-de-reliquias                                  # sintaxis y tipos
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias                # lógica con robots
+python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferido     # igual, con las señales diferidas
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista        # imágenes aproximadas
 python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias                  # genera el .rbxlx
 ```
 
-El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red y rendimiento).
+El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 
-Sonidos y música: subidos por las cuentas oficiales de Roblox y APM Music, gratuitos dentro de Roblox.
+Sonidos y música: subidos por las cuentas oficiales de Roblox, APM Music y Pro Sound Effects, gratuitos dentro de Roblox.

@@ -41,6 +41,7 @@ Config.Esquivar = { Costo = 15, Espera = 0.9, Invulnerable = 0.4, Velocidad = 65
 Config.PvP = {
 	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
 	PesoAtributos = 0.5, -- los atributos cuentan la mitad: manda la habilidad
+	PesoRareza = 0.5, -- y lo que agrega la rareza, también
 	InmunidadControl = 3, -- tras un aturdimiento no te pueden aturdir otra vez durante este tiempo
 	PierdeMonedas = 0.15,
 	TopeMonedas = 500,
@@ -118,18 +119,41 @@ end
 
 -- Nivel de cada reliquia: sube al pelear con ella. Desbloquea sus ataques y, después, el rework de cada uno.
 Config.Reliquia = {
-	NivelMaximo = 30,
+	NivelMaximo = 50,
 	ExpPorDano = 0.1,
 	ExpPorVictoria = 0.35, -- parte de la experiencia del enemigo que reciben tu arma y tu poder
 	ExpPorJugador = 40,
-	Desbloqueo = { 1, 2, 5, 9 }, -- nivel que pide cada ataque
+	-- Nivel que pide cada uno de los 4 ataques. Entre más rara es la reliquia, más fuerte pega y más cuesta abrirla.
+	Niveles = {
+		-- abrir el ataque   Rework I             Rework II
+		{ { 1, 2, 5, 9 }, { 7, 11, 14, 17 }, { 20, 22, 25, 28 } }, -- común
+		{ { 1, 3, 6, 11 }, { 8, 12, 16, 19 }, { 22, 24, 28, 31 } }, -- raro
+		{ { 1, 4, 8, 13 }, { 9, 13, 17, 21 }, { 24, 26, 30, 33 } }, -- épico
+		{ { 1, 5, 10, 15 }, { 10, 14, 18, 22 }, { 26, 28, 32, 36 } }, -- legendario
+		{ { 1, 6, 12, 18 }, { 11, 15, 20, 24 }, { 28, 31, 35, 39 } }, -- mítico
+		{ { 1, 7, 14, 21 }, { 12, 16, 21, 26 }, { 30, 33, 38, 42 } }, -- secreto
+		{ { 1, 8, 16, 24 }, { 13, 17, 23, 28 }, { 32, 36, 40, 45 } }, -- divino
+		{ { 1, 9, 18, 27 }, { 14, 19, 25, 30 }, { 35, 39, 43, 48 } }, -- infernal
+	} :: { { { number } } },
 	Rework = {
-		{ nombre = "Rework I", niveles = { 7, 11, 14, 17 }, esencias = 1, monedas = 250, dano = 0.1, area = 0.1, texto = "+10% daño, +10% área, animación y efectos nuevos" },
-		{ nombre = "Rework II", niveles = { 20, 22, 25, 28 }, esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final" },
+		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.1, area = 0.1, texto = "+10% daño, +10% área, animación y efectos nuevos" },
+		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final" },
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
 	RadioRemate = 11,
 }
+-- Nivel que pide el ataque `i`: rework 0 = abrirlo, 1 y 2 = despertarlo.
+function Config.nivelQuePide(rareza: number, i: number, rework: number): number
+	return Config.Reliquia.Niveles[rareza][rework + 1][i]
+end
+-- Cuántos ataques abre ese nivel.
+function Config.ataquesAbiertos(rareza: number, nivel: number): number
+	local n = 1
+	while n < 4 and nivel >= Config.nivelQuePide(rareza, n + 1, 0) do
+		n += 1
+	end
+	return n
+end
 function Config.expReliquia(nivel: number): number
 	return math.floor(20 * nivel ^ 1.35 + 0.5)
 end
@@ -291,7 +315,7 @@ Config.Misiones = {
 	{ id = "cofres", texto = "Abre 2 cofres escondidos en las ruinas", meta = 2 },
 	{ id = "ataque", texto = "Pelea con tu arma o tu poder: al subir de nivel desbloquea ataques" },
 	{ id = "jefe", texto = "Nivel 5: derrota al Guardián de Piedra en su templo", objetivo = "EntradaTemplo" },
-	{ id = "rework", texto = "Reliquia en nivel 7: despierta un ataque (Rework) en la forja", objetivo = "Forja" },
+	{ id = "rework", texto = "Sube tu arma o tu poder y despierta un ataque (Rework) en la forja", objetivo = "Forja" },
 	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → 🗝️ Secretos)" },

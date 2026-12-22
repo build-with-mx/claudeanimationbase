@@ -28,18 +28,19 @@ for f, x in Hab.Familias do for i, h in x.habilidades do if not h.pose then tabl
 revisar("Cada ataque tiene su animación", #poses == 0, table.concat(poses, " "))
 
 -- niveles de reliquia: desbloqueos, reworks y su aspecto
-revisar("Nivel de reliquia: 1 al empezar y 30 al tope", Config.nivelReliquia(0) == 1 and Config.nivelReliquia(1e9) == 30 and Config.nivelReliquia(Config.expHasta(9)) == 9 and Config.nivelReliquia(Config.expHasta(9) - 1) == 8)
+revisar("Nivel de reliquia: 1 al empezar y 50 al tope", Config.nivelReliquia(0) == 1 and Config.nivelReliquia(1e9) == 50 and Config.nivelReliquia(Config.expHasta(9)) == 9 and Config.nivelReliquia(Config.expHasta(9) - 1) == 8)
 revisar("Reworks en cifras", Config.reworkDe("0120", 3) == 2 and Config.reworkDe(nil, 1) == 0 and Config.despertar("0000") == 0 and Config.despertar("0100") == 1 and Config.despertar("2220") == 2)
 
 local nivel20 = Config.expHasta(20)
 local basura = Datos.normalizar({
 	nivel = 0 / 0, exp = -5, monedas = "hola", atributos = { Vida = 9999 }, reliquias = { Espada = 9, Hack = 1, Fuego = 3, Dragon = 2 }, arma = "Fuego", poder = "Sombra", mision = 99,
-	experiencia = { Fuego = nivel20, Espada = 1 / 0 }, reworks = { Fuego = { 2, 2, 2, 2 }, Espada = { 1, 1, 1, 1 }, Hielo = "x" }, equipo = { ["cabeza|JefePiedra"] = true, ["cabeza|Hack"] = true },
+	experiencia = { Fuego = nivel20, Espada = 1 / 0 }, reworks = { Fuego = { 2, 2, 2, 2 }, Espada = { 1, 1, 1, 1 }, Hielo = "x" }, abiertos = { Espada = 99, Fuego = 0 / 0, Lanza = "4" }, equipo = { ["cabeza|JefePiedra"] = true, ["cabeza|Hack"] = true },
 	puesto = { cabeza = "JefePiedra", espalda = "JefeGuerra" }, ajustes = { meme = "hackeado", musica = false }, proximoCambio = 9e18,
 })
 local rf = table.concat(basura.reworks.Fuego)
 revisar("Una partida dañada se repara", basura.nivel == 1 and basura.monedas == 0 and basura.atributos.Vida == 0 and basura.reliquias.Fuego == 3 and basura.reliquias.Hack == nil and basura.arma == "Espada" and basura.poder == "" and basura.mision == #Config.Misiones, `espada {basura.reliquias.Espada}`)
 revisar("Los reworks guardados sólo valen con el nivel que piden", rf == "2111" and table.concat(basura.reworks.Espada) == "0000", rf)
+revisar("Los ataques abiertos también", basura.abiertos.Espada == 1 and basura.abiertos.Fuego == 4 and basura.abiertos.Lanza == 1, `{basura.abiertos.Espada} {basura.abiertos.Fuego} {basura.abiertos.Lanza}`)
 revisar("Equipo y ajustes dañados se reparan", basura.equipo["cabeza|JefePiedra"] and not basura.equipo["cabeza|Hack"] and basura.puesto.cabeza == "JefePiedra" and basura.puesto.espalda == "" and basura.ajustes.meme == "sorpresa" and basura.ajustes.musica == false)
 revisar("La espera del altar no puede quedar eterna", basura.proximoCambio <= M.HORA0 + M.tiempo() + Config.Altar.Espera + 1)
 

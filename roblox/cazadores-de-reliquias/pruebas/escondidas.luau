@@ -91,10 +91,10 @@ revisar("A Beto no le mueve la cámara de Ana: sigue en su jalón", atr(b, "Jala
 M.tecla(b, "ButtonB") M.avanzar(0.3)
 revisar("Beto conserva la suya clavada", limpia(b) and eb.partida.reliquias.Alba == nil)
 local tomas, antes = 0, nil
-for _ = 1, 80 do
-	M.avanzar(0.1)
+for _ = 1, 160 do -- un corte es un salto de la cámara; moviéndose suave no pasa de medio paso en este tiempo
+	M.avanzar(0.05)
 	local c = a.d.camara.CFrame.Position
-	if camara(a) == "Scriptable" and antes and (c - antes).Magnitude > 4 then tomas += 1 end
+	if camara(a) == "Scriptable" and antes and (c - antes).Magnitude > 2 then tomas += 1 end
 	antes = c
 end
 revisar("La escena sigue cambiando de toma (rayo y acercamiento)", tomas >= 2, tomas)

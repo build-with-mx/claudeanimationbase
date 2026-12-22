@@ -6,7 +6,7 @@ local equipo = { M.entrar("Robo1"), M.entrar("Robo2") }
 for _, j in equipo do robot(j) end
 M.avanzar(3)
 for i, j in equipo do
-	preparar(j, 21, if i == 1 then { "Martillo|4", "Maldicion|4" } else { "Espada|4", "Rayo|4" }, 8, 1).partida.mision = mision("guerra")
+	preparar(j, 21, if i == 1 then { "Martillo|4", "Maldicion|4" } else { "Espada|4", "Rayo|4" }, 24, 8, 1).partida.mision = mision("guerra")
 end
 local cayo, segundos, muertes = peleaDeJefe("JefeGuerra", equipo, 420)
 revisar("Cae ante 2 jugadores", cayo and #M.errores == 0, `{segundos} s de pelea, {muertes} muertes`)

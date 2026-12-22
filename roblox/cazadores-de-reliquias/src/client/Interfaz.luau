@@ -259,12 +259,12 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		s.borde.Thickness = if activa then 3 else 1
 		for i, r in s.ranuras do
 			local h = if f then f.habilidades[i] else nil
-			local cerrada = familia ~= nil and num("Rel" .. familia) < Config.Reliquia.Desbloqueo[i]
+			local cerrada = familia ~= nil and i > num("Abre" .. familia)
 			r.icono.Text = if h and not cerrada then h.icono else "🔒"
 			local rec = if familia then recargas[familia .. i] else nil
 			local falta = if rec then rec.fin - ahora else 0
 			r.sombra.Size = UDim2.fromScale(1, if rec and falta > 0 then math.clamp(falta / rec.total, 0, 1) else 0)
-			r.tiempo.Text = if cerrada then `Nv {Config.Reliquia.Desbloqueo[i]}` elseif falta > 0.6 then tostring(math.ceil(falta)) else ""
+			r.tiempo.Text = if cerrada then `Nv {Config.nivelQuePide(rareza, i, 0)}` elseif falta > 0.6 then tostring(math.ceil(falta)) else ""
 			r.icono.TextTransparency = if h == nil or cerrada or e < h.energia then 0.6 else 0
 			r.boton.BackgroundColor3 = if f and not cerrada then f.color2:Lerp(FONDO, 0.66) else PANEL
 			local rework = if familia then Interfaz.rework(familia, i) else 0
@@ -278,13 +278,14 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 end
 
 -- ===== Botín conseguido =====
-local tarjeta = marco(gui, UDim2.fromOffset(360, 132), UDim2.fromOffset(12, 120), FONDO, 0.05)
+local tarjeta = marco(gui, UDim2.fromOffset(360, 140), UDim2.fromOffset(12, 120), FONDO, 0.05)
 redondo(tarjeta, 16)
 local tarjetaBorde = borde(tarjeta, BLANCO, 4)
-local tIcono = texto(tarjeta, "", UDim2.fromOffset(90, 90), UDim2.fromOffset(14, 21))
-local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 16), true)
-local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 34), UDim2.fromOffset(112, 48), true)
-local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 34), UDim2.fromOffset(112, 86), true)
+local tIcono = texto(tarjeta, "", UDim2.fromOffset(90, 90), UDim2.fromOffset(14, 25))
+local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 12), true)
+local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 32), UDim2.fromOffset(112, 43), true)
+local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 50), UDim2.fromOffset(112, 80), true)
+Piezas.tope(tExtra, 22)
 tExtra.TextWrapped = true
 tarjeta.Visible = false
 type Premio = { icono: string, nombre: string, rareza: string, extra: string, color: Color3, grande: boolean }
@@ -301,7 +302,7 @@ local function mostrarPremios()
 		tRareza.TextColor3, tarjetaBorde.Color = p.color, p.color
 		tarjeta.Visible = true
 		tarjeta.Size = UDim2.fromOffset(300, 100)
-		TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 132) }):Play()
+		TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 140) }):Play()
 		Efectos.sonido(if p.grande then "victoria" else "recoger", nil, if p.grande then 0.8 else 1)
 		if p.grande then
 			Efectos.sacudir(0.4)
@@ -384,7 +385,7 @@ function Interfaz.requisitos(id: string)
 		local ya, tiene = Config.cumple(yo, r)
 		texto(faltan, `{if ya then "✅" else "❌"} {r.texto}{if ya or r.valor == 1 then "" else ` ({tiene}/{r.valor})`}`, UDim2.new(1, -40, 0, 28), UDim2.fromOffset(20, 50 + i * 38), true)
 	end
-	faltan.Position = UDim2.new(0.5, if aparato() == "tactil" then -300 else -220, 0.5, -130) -- en el celular, sin tapar los botones
+	faltan.Position = UDim2.new(0.5, if aparato() == "tactil" then -314 else -220, 0.5, -130) -- en el celular, sin tapar los botones
 	faltan.Visible = true
 	Efectos.sonido("choque", nil, 0.6)
 	task.delay(5, function()

@@ -10,7 +10,7 @@ local ea, eb = J.estado(a), J.estado(b)
 local filas, suma = {}, { arma = 0, poder = 0 }
 for _, f in Hab.Orden do
 	local tipo = Hab.Familias[f].tipo
-	darReliquia(a, f, 1, 9)
+	darReliquia(a, f, 1)
 	-- rival sin ventaja ni desventaja: el mismo tipo de arma o poder
 	eb.partida.reliquias[f] = 1
 	eb.partida.arma, eb.partida.poder = if tipo == "arma" then f else "Espada", if tipo == "poder" then f else ""

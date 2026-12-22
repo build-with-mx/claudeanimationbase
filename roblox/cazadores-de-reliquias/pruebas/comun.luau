@@ -157,13 +157,13 @@ local function ponerPoder(j, familia)
 		J.publicar(e)
 	end)
 end
--- Da una reliquia con su nivel, mejora de forja y rework (el mismo en sus 4 ataques) y la pone en uso.
+-- Da una reliquia con su nivel, sus 4 ataques abiertos, mejora de forja y rework (el mismo en los 4) y la pone en uso.
 local function darReliquia(j, familia, rareza, nivel, mejora, rework)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
 	local Config, Hab = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Habilidades")
 	local e = J.estado(j)
 	local p, w = e.partida, rework or 0
-	p.experiencia[familia] = Config.expHasta(nivel or 9)
+	p.experiencia[familia], p.abiertos[familia] = Config.expHasta(nivel or 30), 4
 	p.mejoras[familia], p.reworks[familia] = mejora or 0, { w, w, w, w }
 	if Config.Pases[familia] then e.pases[familia] = true end
 	M.lanzarEn("servidor", function()
@@ -177,9 +177,10 @@ local function darReliquia(j, familia, rareza, nivel, mejora, rework)
 	M.remoto(j, "Equipar", familia)
 	M.avanzar(0.4)
 end
--- Prepara un robot: nivel (con sus puntos repartidos), reliquias "Familia|rareza" en nivel 9 (sus 4 ataques abiertos) y mejoras.
-local function preparar(j, nivel, reliquias, mejora, rework)
-	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+-- Prepara un robot: nivel (con sus puntos repartidos) y reliquias "Familia|rareza" en cierto nivel, mejora de forja y rework.
+-- Sólo tiene abiertos y despiertos los ataques que ese nivel permite a esa rareza, como una persona.
+local function preparar(j, nivel, reliquias, nivelRel, mejora, rework)
+	local J, Config = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ReplicatedStorage/Compartido/Config")
 	local e = J.estado(j)
 	e.partida.nivel, e.partida.puntos = nivel, (nivel - 1) * 3
 	local i = 0
@@ -190,8 +191,16 @@ local function preparar(j, nivel, reliquias, mejora, rework)
 	end
 	for _, x in reliquias do
 		local f, r = string.match(x, "(%a+)|(%d)")
-		darReliquia(j, f, tonumber(r), if (rework or 0) > 1 then 30 elseif (rework or 0) > 0 then 17 else 9, mejora, rework)
+		r = tonumber(r)
+		darReliquia(j, f, r, nivelRel, mejora, 0)
+		e.partida.abiertos[f] = Config.ataquesAbiertos(r, nivelRel)
+		for a = 1, 4 do
+			local w = rework
+			while w > 0 and nivelRel < Config.nivelQuePide(r, a, w) do w -= 1 end
+			e.partida.reworks[f][a] = w
+		end
 	end
+	M.lanzarEn("servidor", function() J.publicar(e) end)
 	M.lanzarEn("servidor", function() J.darConsumible(j, "PocionVida", 5) end)
 	return e
 end
@@ -318,6 +327,7 @@ local function pantallas(ancho, alto, entrada)
 	for f, r in { Lanza = 4, Espada = 5, Fuego = 3, Rayo = 6, Runas = 5 } do e.partida.reliquias[f] = r end
 	e.partida.experiencia.Espada, e.partida.experiencia.Rayo, e.partida.experiencia.Fuego = Config.expHasta(18) + 60, Config.expHasta(8) + 90, Config.expHasta(4)
 	e.partida.reworks.Espada = { 1, 1, 0, 0 }
+	for f, r in e.partida.reliquias do e.partida.abiertos[f] = Config.ataquesAbiertos(r, (Config.nivelReliquia(e.partida.experiencia[f] or 0))) end
 	e.partida.arma, e.partida.poder = "Espada", "Rayo"
 	e.partida.equipo = { ["cabeza|JefePiedra"] = true, ["espalda|JefePiedra"] = true, ["espalda|JefeFaraon"] = true }
 	M.lanzarEn("servidor", function() J.publicar(e) J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "PiedraRegreso", 1) end)

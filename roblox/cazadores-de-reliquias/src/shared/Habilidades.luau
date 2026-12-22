@@ -60,7 +60,7 @@ Habilidades.Familias = {
 	-- ===== ARMAS ESCONDIDAS: Alba > Guadaña > Arco > Alba =====
 	Alba = {
 		nombre = "Hoja del Alba", corto = "Alba", icono = "🌅", tipo = "arma", origen = "escondida",
-		color = Color3.fromRGB(255, 244, 200), color2 = Color3.fromRGB(255, 190, 60),
+		color = Color3.fromRGB(255, 234, 165), color2 = Color3.fromRGB(255, 180, 50),
 		fuerteContra = "Guadana", debilContra = "Arco",
 		habilidades = {
 			{ nombre = "Filo del alba", icono = "🌅", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de luz" },
@@ -94,7 +94,7 @@ Habilidades.Familias = {
 	-- ===== EXCLUSIVA CON PASE (equilibrada: sin ventajas ni debilidades) =====
 	Dragon = {
 		nombre = "Katana del Dragón", corto = "Dragón", icono = "🐉", tipo = "arma", origen = "pase",
-		color = Color3.fromRGB(80, 255, 215), color2 = Color3.fromRGB(40, 130, 255),
+		color = Color3.fromRGB(35, 225, 170), color2 = Color3.fromRGB(40, 130, 255),
 		habilidades = {
 			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
 			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 23, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },

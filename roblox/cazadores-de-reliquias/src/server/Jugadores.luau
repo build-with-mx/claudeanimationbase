@@ -133,6 +133,7 @@ local function publicarReliquia(e: Estado, familia: string)
 	j:SetAttribute("Rel" .. familia, nivel)
 	j:SetAttribute("RelExp" .. familia, lleva)
 	j:SetAttribute("RelPide" .. familia, pide)
+	j:SetAttribute("Abre" .. familia, p.abiertos[familia] or 1)
 	j:SetAttribute("Mejora" .. familia, p.mejoras[familia] or 0)
 	j:SetAttribute("Rework" .. familia, cifras(p, familia))
 end
@@ -239,7 +240,8 @@ function Jugadores.darMonedas(j: Player, cantidad: number)
 	end
 end
 
--- La reliquia con la que peleas gana experiencia: desbloquea ataques y permite despertarlos.
+-- La reliquia con la que peleas gana experiencia: abre ataques y permite despertarlos. Los niveles que pide
+-- dependen de su rareza. Lo que ya se abrió no se cierra aunque después suba de rareza.
 function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 	local e = estados[j]
 	if not e or not e.partida.reliquias[familia] then
@@ -256,22 +258,23 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 	local antes = Config.nivelReliquia(total)
 	total = math.min(total + entera, Config.expHasta(Config.Reliquia.NivelMaximo))
 	p.experiencia[familia] = total
-	local nivel = Config.nivelReliquia(total)
+	local nivel, rareza = Config.nivelReliquia(total), p.reliquias[familia]
+	local abiertos = p.abiertos[familia] or 1
+	p.abiertos[familia] = math.max(abiertos, Config.ataquesAbiertos(rareza, nivel))
 	publicarReliquia(e, familia)
 	if nivel == antes then
 		return
 	end
 	local f = Habilidades.Familias[familia]
 	local nuevo = false
-	for i = 2, 4 do
-		local pide = Config.Reliquia.Desbloqueo[i]
-		if pide > antes and pide <= nivel then
-			nuevo = true
-			Jugadores.aviso(j, `🔓 {f.corto} nivel {nivel}: ¡nuevo ataque! {f.habilidades[i].icono} {f.habilidades[i].nombre}`, "nivel")
-		end
+	for i = abiertos + 1, p.abiertos[familia] do
+		nuevo = true
+		Jugadores.aviso(j, `🔓 {f.corto} nivel {nivel}: ¡nuevo ataque! {f.habilidades[i].icono} {f.habilidades[i].nombre}`, "nivel")
 	end
-	for _, r in Config.Reliquia.Rework do
-		for i, pide in r.niveles do
+	for i, hecho in p.reworks[familia] do
+		local r = Config.Reliquia.Rework[hecho + 1]
+		if r then
+			local pide = Config.nivelQuePide(rareza, i, hecho + 1)
 			if pide > antes and pide <= nivel then
 				nuevo = true
 				Jugadores.aviso(j, `🌟 {f.corto} nivel {nivel}: {f.habilidades[i].nombre} ya puede despertar ({r.nombre}) en la forja`, "nivel")
@@ -286,7 +289,7 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 		Combate.efecto("reliquia", pos, { quien = j.UserId, pos = pos, familia = familia, nuevo = nuevo })
 	end
 	revisarSecretos(e)
-	if nivel >= Config.Reliquia.Desbloqueo[2] then
+	if p.abiertos[familia] > 1 then
 		Jugadores.mision(j, "ataque")
 	end
 end
@@ -306,8 +309,8 @@ end
 -- Misiones que quizá ya cumpliste antes de que te tocaran.
 local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
 	ataque = function(p)
-		for _, total in p.experiencia do
-			if Config.nivelReliquia(total) >= Config.Reliquia.Desbloqueo[2] then
+		for _, abiertos in p.abiertos do
+			if abiertos > 1 then
 				return true
 			end
 		end
@@ -404,7 +407,7 @@ function Jugadores.ajustarPases(e: Estado)
 	end
 end
 
--- Una reliquia nueva (o la misma en mejor rareza: la tuya sube y conserva su nivel). Si ya la tenías igual o mejor, se vende.
+-- Una reliquia nueva (o la misma en mejor rareza: la tuya sube y conserva nivel y ataques). Si ya la tenías igual o mejor, se vende.
 function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string)
 	local e = estados[j]
 	if not e then
@@ -833,10 +836,9 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 	end
 	local h = Habilidades.Familias[familia].habilidades[indice]
 	local ahora = os.clock()
-	local pide = Config.Reliquia.Desbloqueo[indice]
-	if Config.nivelReliquia(p.experiencia[familia] or 0) < pide then
+	if indice > (p.abiertos[familia] or 1) then
 		if Jugadores.permitir(e, "Cerrado", 1) then
-			Jugadores.aviso(j, `🔒 {h.nombre} se desbloquea con {Habilidades.Familias[familia].corto} en nivel {pide}`, "mal")
+			Jugadores.aviso(j, `🔒 {h.nombre} se desbloquea con {Habilidades.Familias[familia].corto} en nivel {Config.nivelQuePide(rareza, indice, 0)}`, "mal")
 		end
 		return
 	end

@@ -55,4 +55,5 @@ M.salir(a) M.avanzar(2)
 M.pases[7] = { [111] = true }
 a = M.entrar("Ana", 7) robot(a) M.avanzar(3)
 revisar("Si vuelve, conserva su nivel", atr(a, "RelDragon") == 6 and J.estado(a).partida.reliquias.Dragon == 5)
+revisar("Un exclusivo pide los mismos niveles que su rareza (mítico: 6, 12 y 18)", atr(a, "AbreDragon") == 2, atr(a, "AbreDragon"))
 fin()

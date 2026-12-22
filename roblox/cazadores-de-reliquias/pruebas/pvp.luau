@@ -42,6 +42,10 @@ local function dano(arma, elemento)
 end
 local n, v, d = dano("Fuego", "Fuego"), dano("Fuego", "Hielo"), dano("Fuego", "Sombra")
 revisar("Fuego: contra fuego / hielo / sombra", n == 20 and v == 26 and d == 15, `{n} / {v} / {d}`)
+hum(b).Health = 100
+local rara
+M.lanzarEn("servidor", function() rara = Combate.golpear(ea.entidad, eb.entidad, 40, { familia = "Fuego", rareza = 8, fuerza = 1 }) end)
+revisar("Entre jugadores lo que agrega la rareza cuenta la mitad", rara == math.floor(d * 1.45 + 0.5), `infernal {rara}, común {d}`)
 
 -- aturdir en cadena no se puede
 M.avanzar(4)

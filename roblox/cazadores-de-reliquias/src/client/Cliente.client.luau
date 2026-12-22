@@ -145,9 +145,8 @@ local function usar(tipo: string, i: number)
 	if ahora < ritmo or (rec and ahora < rec.fin) then
 		return
 	end
-	local pide = Config.Reliquia.Desbloqueo[i]
-	if Interfaz.num("Rel" .. familia) < pide then
-		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {Habilidades.Familias[familia].corto} en nivel {pide}`, "mal")
+	if i > Interfaz.num("Abre" .. familia) then
+		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {Habilidades.Familias[familia].corto} en nivel {Config.nivelQuePide(rareza, i, 0)}`, "mal")
 		return
 	end
 	if Interfaz.num("Energia") < h.energia then

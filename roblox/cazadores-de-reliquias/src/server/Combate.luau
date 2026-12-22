@@ -164,11 +164,12 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		local info = Habilidades.Familias[familia]
 		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
 	end
-	local fuerza = golpe.fuerza
+	local fuerza, multiplica = golpe.fuerza, rareza.dano
 	if entreJugadores then
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
+		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
 	end
-	local dano = base * rareza.dano * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
+	local dano = base * multiplica * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
 	if ahora < b.escudo then
 		dano *= 0.7
 	end

@@ -705,7 +705,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			sello(d.pos, d.radio * 0.7, d.color, d.color2, 0.6, false)
 			for i = 0, 1 do
 				local c = centroDe(d)
-				Dibujo.espiral(Vector3.new(c.X, 0.6, c.Z), d.radio * 0.6, 17, 1.7, 2.3 - i * 1.4, if i == 0 then d.color else BLANCO, d.color2, 0.55, 0.4)
+				Dibujo.espiral(Vector3.new(c.X, 0.6, c.Z), d.radio * 0.6, 17, 1.7, 2.3 - i * 1.7, if i == 0 then d.color else BLANCO, d.color2, 0.55, 0.4)
 			end
 			Dibujo.durante(0.6, function(f)
 				local c = centroDe(d)
@@ -717,8 +717,8 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			end)
 			for _ = 1, 2 do
 				task.wait(0.15)
-				aro(centroDe(d), d.color, d.radio * 1.05, 0.4, 1)
-				particulas(centroDe(d), d.color, d.color2, 14, 30, 1.6, 0.5, LLAMA)
+				aro(centroDe(d), d.color, d.radio * 1.05, 0.4, 0.2)
+				particulas(centroDe(d), d.color, d.color2, 10, 30, 1.3, 0.5, LLAMA)
 				task.wait(0.1)
 			end
 			task.wait(0.12)

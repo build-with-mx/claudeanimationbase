@@ -72,8 +72,9 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 	if not r then
 		return
 	end
-	if Config.nivelReliquia(p.experiencia[familia] or 0) < r.niveles[que] then
-		Jugadores.aviso(j, `Pelea más con {f.corto}: hace falta nivel {r.niveles[que]}`, "mal")
+	local pide = Config.nivelQuePide(p.reliquias[familia], que, rework + 1)
+	if Config.nivelReliquia(p.experiencia[familia] or 0) < pide then
+		Jugadores.aviso(j, `Pelea más con {f.corto}: hace falta nivel {pide}`, "mal")
 		return
 	elseif p.monedas < r.monedas or p.esencias < r.esencias then
 		Jugadores.aviso(j, `Necesitas 🪙 {r.monedas} y 💠 {r.esencias} (las esencias las sueltan los jefes)`, "mal")

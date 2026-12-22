@@ -98,6 +98,7 @@ local PINTORES: { [string]: () -> number } = {}
 
 function PINTORES.Reliquias(): number
 	linea("Llevas un arma y un poder a la vez. Suben de nivel cuando peleas con ellas y así desbloquean sus ataques.", 0, 18)
+	linea("Entre más rara es una reliquia, más fuerte pega y más niveles pide cada ataque (la tabla está en la Guía).", 20, 18, ORO)
 	local lista = mias("arma")
 	for _, familia in mias("poder") do
 		table.insert(lista, familia)
@@ -105,7 +106,7 @@ function PINTORES.Reliquias(): number
 	for i, familia in lista do
 		local f, r = Habilidades.Familias[familia], Botin.Rarezas[reliquias[familia]]
 		local puesta = esActual(familia)
-		local b = boton(contenido, "", UDim2.fromOffset(160, 134), UDim2.fromOffset(((i - 1) % 4) * 168, 28 + math.floor((i - 1) / 4) * 144), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
+		local b = boton(contenido, "", UDim2.fromOffset(160, 134), UDim2.fromOffset(((i - 1) % 4) * 168, 48 + math.floor((i - 1) / 4) * 144), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
 		borde(b, r.color, if puesta then 4 else 2)
 		texto(b, f.icono, UDim2.fromOffset(46, 44), UDim2.fromOffset(57, 5))
 		texto(b, f.nombre, UDim2.new(1, -12, 0, 19), UDim2.fromOffset(6, 50))
@@ -122,7 +123,7 @@ function PINTORES.Reliquias(): number
 			end
 		end)
 	end
-	return 34 + math.ceil(#lista / 4) * 144
+	return 54 + math.ceil(#lista / 4) * 144
 end
 
 -- Zona de mejoras: atributos con puntos de nivel, forja con monedas y rework de cada ataque.
@@ -156,10 +157,10 @@ function PINTORES.Mejoras(): number
 	end)
 	for _, familia in lista do
 		local f = Habilidades.Familias[familia]
-		local nivel, mejora = num("Rel" .. familia), num("Mejora" .. familia)
+		local nivel, mejora, rareza = num("Rel" .. familia), num("Mejora" .. familia), reliquias[familia]
 		local c = caja(146, y)
 		borde(c, f.color, if esActual(familia) then 3 else 1)
-		texto(c, `{f.icono} {f.nombre} · Nivel {nivel}`, UDim2.fromOffset(330, 26), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
+		texto(c, `{f.icono} {f.nombre} {Botin.Rarezas[rareza].icono} · Nivel {nivel}`, UDim2.fromOffset(330, 26), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
 		texto(c, `Forja +{mejora} (+{math.floor(mejora * Config.Mejora.DanoPorNivel * 100 + 0.5)}% daño)`, UDim2.fromOffset(170, 20), UDim2.fromOffset(348, 10), true)
 		local tope, precio = mejora >= Config.Mejora.Tope, Config.precioMejora(mejora)
 		local b = boton(c, if tope then "Máximo" else `⬆️ 🪙 {precio}`, UDim2.fromOffset(124, 38), UDim2.new(1, -132, 0, 4), if not tope and num("Monedas") >= precio then VERDE else GRIS)
@@ -170,16 +171,16 @@ function PINTORES.Mejoras(): number
 		end)
 		for i, h in f.habilidades do
 			local x = 8 + (i - 1) * 164
-			local pide = Config.Reliquia.Desbloqueo[i]
+			local abierto = i <= num("Abre" .. familia)
 			local rework = Config.reworkDe(yo:GetAttribute("Rework" .. familia), i)
 			local sig = Config.Reliquia.Rework[rework + 1]
-			texto(c, `{if nivel >= pide then h.icono else "🔒"} {h.nombre} {string.rep("★", rework)}`, UDim2.fromOffset(156, 19), UDim2.fromOffset(x, 50), true)
-			if nivel < pide then
-				texto(c, `Se abre en nivel {pide}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
+			texto(c, `{if abierto then h.icono else "🔒"} {h.nombre} {string.rep("★", rework)}`, UDim2.fromOffset(156, 19), UDim2.fromOffset(x, 50), true)
+			if not abierto then
+				texto(c, `Se abre en nivel {Config.nivelQuePide(rareza, i, 0)}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
 			elseif not sig then
 				texto(c, "🌟 Despierto al máximo", UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = ORO
-			elseif nivel < sig.niveles[i] then
-				texto(c, `{sig.nombre} en nivel {sig.niveles[i]}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
+			elseif nivel < Config.nivelQuePide(rareza, i, rework + 1) then
+				texto(c, `{sig.nombre} en nivel {Config.nivelQuePide(rareza, i, rework + 1)}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
 			else
 				local puede = num("Monedas") >= sig.monedas and num("Esencias") >= sig.esencias
 				local w = boton(c, `🌟 {sig.nombre}  🪙{sig.monedas} 💠{sig.esencias}`, UDim2.fromOffset(152, 42), UDim2.fromOffset(x, 74), if puede then Color3.fromRGB(190, 130, 40) else GRIS)
@@ -403,7 +404,7 @@ function PINTORES.Probabilidades(): number
 	end
 	for _, t in {
 		{ `Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`, 18 },
-		{ "Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel. Si es igual o peor, se vende sola.", 36 },
+		{ "Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y los ataques que ya abrió. Si es igual o peor, se vende sola.", 36 },
 		{ `Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Todos dan un objeto.`, 18 },
 		{ `Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`, 18 },
 		{ "Los cofres se ganan jugando: nunca se venden por Robux.", 18 },
@@ -415,8 +416,28 @@ function PINTORES.Probabilidades(): number
 end
 
 function PINTORES.Guia(): number
-	linea("Todo lo que existe. El número es el nivel de la reliquia que pide cada ataque.", 0, 18)
-	local y = 26
+	linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", 0, 20, ORO)
+	local anchos = { 126, 74, 84, 84, 84, 100, 100 }
+	local function fila(f: GuiObject, dy: number, celdas: { string }, color: Color3?)
+		local x = 8
+		for i, celda in celdas do
+			local t = texto(f, celda, UDim2.fromOffset(anchos[i] - 4, 20), UDim2.fromOffset(x, dy), i == 1)
+			t.TextColor3 = if color and i == 1 then color elseif color then BLANCO else ORO
+			Piezas.tope(t, 16)
+			x += anchos[i]
+		end
+	end
+	fila(contenido, 26, { "Rareza", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
+	for r, info in Botin.Rarezas do
+		local n = Config.Reliquia.Niveles[r]
+		fila(caja(26, 48 + (r - 1) * 29), 3, {
+			`{info.icono} {info.nombre}`, `+{math.floor((info.dano - 1) * 100 + 0.5)}%`, `Nv {n[1][2]}`, `Nv {n[1][3]}`, `Nv {n[1][4]}`, `Nv {n[2][1]} a {n[2][4]}`, `Nv {n[3][1]} a {n[3][4]}`,
+		}, info.color)
+	end
+	local y = 52 + #Botin.Rarezas * 29
+	linea("Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema lo que golpea. El primer ataque siempre está abierto y lo que ya abriste no se cierra. En la zona roja, rareza y atributos cuentan la mitad: manda la habilidad.", y, 54)
+	linea("Todo lo que existe:", y + 62, 20, ORO)
+	y += 88
 	for _, familia in Habilidades.Orden do
 		local f = Habilidades.Familias[familia]
 		local c = caja(136, y)
@@ -424,7 +445,9 @@ function PINTORES.Guia(): number
 		texto(c, `{f.icono} {f.nombre}   {Habilidades.relacion(familia)}   · {donde}`, UDim2.fromOffset(W - 24, 24), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
 		for i, h in f.habilidades do
 			local recarga = if i == 1 then "básico" else `{h.espera} s`
-			texto(c, `Nv {Config.Reliquia.Desbloqueo[i]}  {h.icono} {h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 10 + i * 24), true)
+			local r = reliquias[familia]
+			local marca = if not r then `{i}.` elseif i <= num("Abre" .. familia) then "✅" else `🔒 Nv {Config.nivelQuePide(r, i, 0)}`
+			texto(c, `{marca}  {h.icono} {h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 10 + i * 24), true)
 		end
 		y += 146
 	end

@@ -14,13 +14,13 @@ export type Rareza = {
 
 Botin.Rarezas = {
 	{ nombre = "Común", icono = "⚪", color = Color3.fromRGB(200, 200, 200), dano = 1, espera = 1, robaVida = 0, quema = 0, venta = 10, extra = "" },
-	{ nombre = "Raro", icono = "🔵", color = Color3.fromRGB(70, 140, 255), dano = 1.06, espera = 1, robaVida = 0, quema = 0, venta = 25, extra = "+6% de daño" },
-	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.12, espera = 1, robaVida = 0, quema = 0, venta = 70, extra = "+12% de daño" },
-	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.18, espera = 0.95, robaVida = 0, quema = 0, venta = 200, extra = "+18% de daño, recarga 5% más rápida" },
-	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.24, espera = 0.9, robaVida = 0, quema = 0, venta = 600, extra = "+24% de daño, recarga 10% más rápida" },
-	{ nombre = "Secreto", icono = "🟢", color = Color3.fromRGB(60, 255, 200), dano = 1.28, espera = 0.9, robaVida = 0.05, quema = 0, venta = 1500, extra = "+28% de daño, roba 5% de vida" },
-	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.32, espera = 0.88, robaVida = 0.09, quema = 0, venta = 3000, extra = "+32% de daño, roba 9% de vida" },
-	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.36, espera = 0.85, robaVida = 0, quema = 3, venta = 6000, extra = "+36% de daño, todo lo que golpeas arde" },
+	{ nombre = "Raro", icono = "🔵", color = Color3.fromRGB(70, 140, 255), dano = 1.1, espera = 1, robaVida = 0, quema = 0, venta = 25, extra = "+10% de daño" },
+	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.2, espera = 1, robaVida = 0, quema = 0, venta = 70, extra = "+20% de daño" },
+	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.32, espera = 0.95, robaVida = 0, quema = 0, venta = 200, extra = "+32% de daño · recarga 5% antes" },
+	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.45, espera = 0.9, robaVida = 0, quema = 0, venta = 600, extra = "+45% de daño · recarga 10% antes" },
+	{ nombre = "Secreto", icono = "🟢", color = Color3.fromRGB(60, 255, 200), dano = 1.6, espera = 0.9, robaVida = 0.05, quema = 0, venta = 1500, extra = "+60% de daño · recarga 10% antes · te cura al golpear" },
+	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.75, espera = 0.88, robaVida = 0.09, quema = 0, venta = 3000, extra = "+75% de daño · recarga 12% antes · te cura más al golpear" },
+	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.9, espera = 0.85, robaVida = 0, quema = 3, venta = 6000, extra = "+90% de daño · recarga 15% antes · quema lo que golpea" },
 } :: { Rareza }
 
 -- Porcentajes en el orden de Rarezas. Cada fila suma 100.

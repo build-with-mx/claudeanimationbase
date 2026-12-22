@@ -8,7 +8,8 @@ robot(j)
 M.avanzar(3)
 local e = J.estado(j)
 local Combate = M.modulo("ServerScriptService/Juego/Combate")
-e.partida.experiencia.Espada, e.partida.experiencia.Lanza = Config.expHasta(9), Config.expHasta(9)
+e.partida.experiencia.Espada, e.partida.experiencia.Lanza = Config.expHasta(15), Config.expHasta(15)
+e.partida.abiertos.Espada, e.partida.abiertos.Lanza = 4, 4
 M.lanzarEn("servidor", function() J.publicar(e) end)
 local usos = contarUsos()
 local function nombres() local l = {} for _, t in M.barra(j) do table.insert(l, t.Name) end return table.concat(l, " | ") end
@@ -89,16 +90,16 @@ revisar("La mejora se detiene en el tope", atr(j, "MejoraFuego") == 10)
 -- un rework por ataque: pide nivel de la reliquia, monedas y esencias
 local function rework(i) M.remoto(j, "Mejorar", "Fuego", i) M.avanzar(0.4) return atr(j, "ReworkFuego") end
 revisar("Un rework pide que la reliquia tenga nivel", rework(1) == "0000")
-e.partida.experiencia.Fuego = Config.expHasta(7)
+e.partida.experiencia.Fuego = Config.expHasta(8)
 revisar("…y esencias de jefe", rework(1) == "0000")
 e.partida.esencias = 20
 local antes = e.partida.monedas
 revisar("Rework I sólo del ataque que toca", rework(1) == "1000" and rework(2) == "1000" and e.partida.esencias == 19 and e.partida.monedas == antes - 250, atr(j, "ReworkFuego"))
 revisar("La barra muestra la estrella", string.find(nombres(), "Fuego[^|]*★") ~= nil, nombres())
-e.partida.experiencia.Fuego = Config.expHasta(17)
+e.partida.experiencia.Fuego = Config.expHasta(19)
 rework(2) rework(3)
 revisar("Los 4 ataques con Rework I", rework(4) == "1111" and rework(1) == "1111")
-e.partida.experiencia.Fuego = Config.expHasta(30)
+e.partida.experiencia.Fuego = Config.expHasta(31)
 rework(1) rework(2) rework(3)
 revisar("Rework II en los 4 y no hay más", rework(4) == "2222" and rework(4) == "2222" and e.partida.esencias == 20 - 16, `quedan {e.partida.esencias} esencias`)
 revisar("Dos estrellas", string.find(nombres(), "Fuego[^|]*★★") ~= nil)

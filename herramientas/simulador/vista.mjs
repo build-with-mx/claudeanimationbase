@@ -41,11 +41,11 @@ const montajes=new Map();
 function componer(W,H,s,cam,filtros){const n=filtros.length,k=W+'x'+H+'/'+n;
  if(!montajes.has(k)){const c=new EffectComposer(r),toma=new RenderPass(s,cam),fs=filtros.map(filtro);c.addPass(toma);c.addPass(new UnrealBloomPass(new T.Vector2(W,H),.45,.5,.85));c.addPass(new OutputPass());fs.forEach(x=>c.addPass(x));c.setSize(W,H);montajes.set(k,{c,toma,fs})}
  const m=montajes.get(k);m.toma.scene=s;m.toma.camera=cam;filtros.forEach((q,i)=>{m.fs[i].uniforms.q.value.set(q[0],q[1],q[2]);m.fs[i].uniforms.tinte.value.set(q[3],q[4],q[5])});m.c.render()}
-// Tira de luz: lista de {a,b} (los dos bordes) con color y opacidad por punto.
-const tira=(s,filas,suma)=>{const pos=[],col=[];const pone=f=>{for(const v of [f.a,f.b]){pos.push(v.x,v.y,v.z);col.push(f.c[0],f.c[1],f.c[2],f.o)}};
+// Tira de luz: lista de {a,b} (los dos bordes) con color y opacidad por punto. luz (LightEmission): 0 tapa lo de atrás, 1 se suma.
+const tira=(s,filas,luz)=>{const pos=[],col=[];const pone=f=>{for(const v of [f.a,f.b]){pos.push(v.x,v.y,v.z);col.push(f.c[0]*f.o,f.c[1]*f.o,f.c[2]*f.o,f.o*(1-luz))}};
  filas.forEach(pone);const idx=[];for(let i=0;i<filas.length-1;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,4));g.setIndex(idx);
- const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,blending:suma?T.AdditiveBlending:T.NormalBlending}));m.frustumCulled=false;m.propia=1;s.add(m)};
+ const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}));m.frustumCulled=false;m.propia=1;s.add(m)};
 window.dibujar=f=>{
  const W=f.ancho,H=f.alto;r.setSize(W,H);
  const s=new T.Scene();
@@ -81,8 +81,8 @@ window.dibujar=f=>{
   const c0=lin(v.slice(14,17)),c1=lin(v.slice(17,20)),k=Math.min(2.2,.75+v[24]*.4)*(v[22]>.5?1:.6);const filas=[];
   for(let i=0;i<=n;i++){const t=i/n,p=b.getPoint(t);let d=n===1?P(9).sub(P(0)):b.getTangent(t);const lado=d.clone().cross(ojo.clone().sub(p));if(lado.lengthSq()<1e-9)lado.set(1,0,0);lado.normalize().multiplyScalar((v[12]+(v[13]-v[12])*t)/2);
    filas.push({a:p.clone().add(lado),b:p.clone().sub(lado),c:[0,1,2].map(j=>(c0[j]+(c1[j]-c0[j])*t)*k),o:v[20]+(v[21]-v[20])*t})}
-  tira(s,filas,v[22]>.5)}
- for(const c of f.cintas)tira(s,c.map(q=>({a:new T.Vector3(q[0],q[1],q[2]),b:new T.Vector3(q[3],q[4],q[5]),c:lin(q.slice(6,9)),o:q[9]})),true);
+  tira(s,filas,v[22])}
+ for(const c of f.cintas)tira(s,c.map(q=>({a:new T.Vector3(q[0],q[1],q[2]),b:new T.Vector3(q[3],q[4],q[5]),c:lin(q.slice(6,9)),o:q[9]})),1);
  for(const e of f.nubes){sem=Math.floor(Math.abs(e.p[0]*77+e.p[2]*31+e.n*13))+9;for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),k=az(),ed=k*e.vida,v=e.v*(.3+.7*az())*ed;const c=lin(k>.5?e.c2:e.c);
    const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:new T.Color(...c),transparent:true,opacity:Math.max(.05,e.a)*(1-k*.7),depthWrite:false,blending:e.suma?T.AdditiveBlending:T.NormalBlending}));
    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*ed*ed/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(Math.max(.05,e.s*(1-k*.6)*1.2));s.add(m)}}

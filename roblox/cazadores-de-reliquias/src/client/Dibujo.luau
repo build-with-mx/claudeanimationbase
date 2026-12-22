@@ -185,7 +185,7 @@ local function ancla(cf: CFrame, padre: Instance?): Attachment
 	return a
 end
 Dibujo.ancla = ancla
--- luz: 1 = brilla (se suma a lo de atrás), 0 = color sólido (para cintas negras).
+-- luz: 1 = se suma a lo de atrás (sobre la arena clara termina en blanco), 0 = color sólido (para cintas negras).
 local function viga(a: Attachment, b: Attachment, curva0: number, curva1: number, ancho0: number, ancho1: number, c0: Color3, c1: Color3, luz: number?): Beam
 	gastar(1)
 	local v = Instance.new("Beam")
@@ -195,9 +195,9 @@ local function viga(a: Attachment, b: Attachment, curva0: number, curva1: number
 	v.Color = ColorSequence.new(c0, c1)
 	v.Transparency = NumberSequence.new(0)
 	v.FaceCamera = true
-	v.LightEmission = luz or 1
+	v.LightEmission = luz or 0.55
 	v.LightInfluence = 0
-	v.Brightness = 1.5 -- más que esto y los colores se vuelven blanco
+	v.Brightness = 1.6 - 0.6 * math.min(c0.R, c0.G, c0.B) -- los colores claros brillan menos: si no, terminan en blanco
 	v.Segments = if curva0 == 0 and curva1 == 0 then 1 else 10
 	v.Parent = a
 	return v

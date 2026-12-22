@@ -1,4 +1,4 @@
--- El Guardián de Piedra contra robots de nivel 8: premio, suerte acumulada y reinicio.
+-- El Guardián de Piedra contra robots de nivel 8 (con 3 ataques abiertos): premio, suerte acumulada y reinicio.
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -10,7 +10,7 @@ for i = 1, 2 do
 end
 M.avanzar(3)
 for i, j in equipo do
-	preparar(j, 8, if i == 1 then { "Martillo|2", "Rayo|2" } else { "Lanza|2", "Hielo|2" }, 2, 0).partida.mision = mision("jefe")
+	preparar(j, 8, if i == 1 then { "Martillo|2", "Rayo|2" } else { "Lanza|2", "Hielo|2" }, 9, 2, 0).partida.mision = mision("jefe")
 end
 local function jefe() return M.workspace.Enemigos:FindFirstChild("JefePiedra") end
 local uno = equipo[1]
