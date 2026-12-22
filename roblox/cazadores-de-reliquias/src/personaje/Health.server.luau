@@ -1,0 +1,2 @@
+-- Reemplaza al script "Health" de Roblox, que cura solo.
+-- Aquí la vida la recupera el servidor cuando llevas un rato sin pelear (server/Jugadores.luau).

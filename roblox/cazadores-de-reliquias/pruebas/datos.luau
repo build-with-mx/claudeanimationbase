@@ -1,0 +1,53 @@
+-- Guardado: salir y volver, fallos, candado entre servidores y apagado.
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local a = M.entrar("Ana", 7)
+M.avanzar(3)
+local e = J.estado(a)
+M.lanzarEn("servidor", function() J.darExp(a, 500) J.darMonedas(a, 321) J.darObjeto(a, "Rayo", 5, "prueba") end)
+M.remoto(a, "SubirAtributo", "Vida") M.avanzar(0.2)
+local nivel, puntos = e.partida.nivel, e.partida.puntos
+revisar("Sube de nivel y da 3 puntos por nivel", nivel > 1 and puntos == (nivel - 1) * 3 - 1, `nivel {nivel}, {puntos} puntos`)
+revisar("Vida máxima sube con el atributo", hum(a).MaxHealth == 108)
+M.salir(a) M.avanzar(2)
+local reg = M.almacen.Reliquias_v1.User_7
+revisar("Se guardó y soltó el candado", reg and reg.datos.monedas == 321 and reg.candado == nil)
+revisar("El guardado lleva el ID del jugador (borrado de datos)", M.userIds.User_7 and M.userIds.User_7[1] == 7)
+a = M.entrar("Ana", 7) M.avanzar(3)
+e = J.estado(a)
+revisar("Al volver está todo", e.partida.monedas == 321 and e.partida.nivel == nivel and e.partida.puntos == puntos and e.partida.objetos["Rayo|5"] and e.partida.poder == "Rayo|5")
+e.partida.monedas = 777
+M.fallosDatos = 2
+M.salir(a) M.avanzar(8)
+revisar("Reintenta si el guardado falla 2 veces", M.almacen.Reliquias_v1.User_7.datos.monedas == 777)
+-- salir justo mientras hay un guardado automático en marcha
+a = M.entrar("Ana", 7) M.avanzar(3)
+J.estado(a).partida.monedas = 888
+M.avanzar(120, function() return M.almacen.Reliquias_v1.User_7.datos.monedas == 888 end)
+revisar("Guardado automático", M.almacen.Reliquias_v1.User_7.datos.monedas == 888)
+local Datos = M.modulo("ServerScriptService/Juego/Datos")
+M.lanzarEn("servidor", function() Datos.guardar(7, J.estado(a).partida, false) end)
+J.estado(a).partida.monedas = 999
+M.salir(a) M.avanzar(3)
+revisar("Salir durante un autoguardado no pierde nada ni deja candado", M.almacen.Reliquias_v1.User_7.datos.monedas == 999 and M.almacen.Reliquias_v1.User_7.candado == nil)
+-- salir y volver al instante, con el guardado todavía en la fila y fallando
+a = M.entrar("Ana", 7) M.avanzar(3)
+J.estado(a).partida.monedas = 1234
+M.fallosDatos = 1
+M.salir(a) M.avanzar(0.05)
+a = M.entrar("Ana", 7) M.avanzar(6)
+revisar("Salir y volver enseguida no recupera una partida vieja", J.estado(a) and J.estado(a).partida.monedas == 1234, J.estado(a) and J.estado(a).partida.monedas)
+M.salir(a) M.avanzar(3)
+-- otro servidor tiene la partida
+M.almacen.Reliquias_v1.User_8 = { datos = { monedas = 50, nivel = 4 }, candado = { servidor = "otro", hora = M.HORA0 + M.tiempo() } }
+local b = M.entrar("Beto", 8) M.avanzar(40)
+revisar("Partida abierta en otro servidor: juega sin pisarla", vivo(b) and atr(b, "Guardado") == false)
+M.salir(b) M.avanzar(3)
+revisar("…y queda intacta", M.almacen.Reliquias_v1.User_8.datos.monedas == 50 and M.almacen.Reliquias_v1.User_8.candado.servidor == "otro")
+-- apagado con varios jugadores
+local c, d = M.entrar("Caro", 9), M.entrar("Dani", 10) M.avanzar(3)
+J.estado(c).partida.monedas, J.estado(d).partida.monedas = 11, 22
+revisar("El servidor cierra bien", M.cerrar())
+revisar("Al apagarse guarda a todos", M.almacen.Reliquias_v1.User_9.datos.monedas == 11 and M.almacen.Reliquias_v1.User_10.datos.monedas == 22 and M.almacen.Reliquias_v1.User_9.candado == nil)
+fin()

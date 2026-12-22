@@ -28,16 +28,21 @@ def ref() -> str:
     return f"RBX{_contador:08X}"
 
 
-def item(raiz: Path, nodo: dict) -> str:
+def item(raiz: Path, nodo: dict, arbol: dict) -> str:
+    """`arbol` es la parte del default.project.json que describe este nodo (o {})."""
     clase = nodo["className"]
     props = f'<string name="Name">{escape(nodo["name"])}</string>'
+    for nombre, valor in arbol.get("$properties", {}).items():
+        if not isinstance(valor, bool):
+            raise ValueError(f"{nodo['name']}.{nombre}: sólo se admiten propiedades true/false")
+        props += f'<bool name="{nombre}">{str(valor).lower()}</bool>'
     if clase in SCRIPTS:
         rutas = [p for p in nodo.get("filePaths", []) if p.endswith((".luau", ".lua"))]
         fuente = (raiz / rutas[0]).read_text(encoding="utf-8") if rutas else ""
         if "]]>" in fuente:
             raise ValueError(f"{rutas[0]}: el código no puede contener ']]>'")
         props += f'<ProtectedString name="Source"><![CDATA[{fuente}]]></ProtectedString>'
-    hijos = "".join(item(raiz, h) for h in nodo.get("children", []))
+    hijos = "".join(item(raiz, h, arbol.get(h["name"], {})) for h in nodo.get("children", []))
     return f'<Item class="{clase}" referent="{ref()}"><Properties>{props}</Properties>{hijos}</Item>'
 
 
@@ -47,7 +52,7 @@ def main() -> None:
     raiz = Path(sys.argv[1]).resolve()
     proyecto = json.loads((raiz / "default.project.json").read_text(encoding="utf-8"))
     arbol = desde_arbol(raiz, proyecto["name"], proyecto["tree"], False)
-    servicios = "".join(item(raiz, h) for h in arbol.get("children", []))
+    servicios = "".join(item(raiz, h, proyecto["tree"].get(h["name"], {})) for h in arbol.get("children", []))
     salida = raiz / f'{proyecto["name"]}.rbxlx'
     salida.write_text(
         '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">' + servicios + "</roblox>\n",

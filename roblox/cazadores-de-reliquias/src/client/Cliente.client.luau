@@ -1,0 +1,436 @@
+--!strict
+-- Arranque del cliente: controles (PC, celular y mando), apuntado y conexión con efectos y pantalla.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Efectos = require(script.Parent:WaitForChild("Efectos"))
+local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
+local Visuales = require(script.Parent:WaitForChild("Visuales"))
+local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
+
+local yo = Players.LocalPlayer
+local recargas: { [string]: { fin: number, total: number } } = {}
+local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
+local girarHasta = 0
+local mirar = Vector3.new(0, 0, -1)
+
+local function miCuerpo(): (Model?, BasePart?, Humanoid?)
+	local c = yo.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	if c and r and r:IsA("BasePart") and h and h.Health > 0 then
+		return c, r, h
+	end
+	return nil, nil, nil
+end
+
+-- ===== Mover el propio personaje (esquivas, embestidas y empujones) =====
+local function impulso(velocidad: Vector3, duracion: number)
+	local _, r = miCuerpo()
+	if not r then
+		return
+	end
+	local a = r:FindFirstChild("ImpulsoAnclaje")
+	if not (a and a:IsA("Attachment")) then
+		local nuevo = Instance.new("Attachment")
+		nuevo.Name = "ImpulsoAnclaje"
+		nuevo.Parent = r
+		a = nuevo
+	end
+	local viejo = r:FindFirstChild("Impulso")
+	if viejo then
+		viejo:Destroy()
+	end
+	local v = Instance.new("LinearVelocity")
+	v.Name = "Impulso"
+	v.Attachment0 = a :: Attachment
+	v.RelativeTo = Enum.ActuatorRelativeTo.World
+	v.MaxForce = 1e6
+	v.VectorVelocity = velocidad
+	v.Parent = r
+	task.delay(duracion, function()
+		if v.Parent then
+			v:Destroy()
+			r.AssemblyLinearVelocity = Vector3.new(velocidad.X * 0.12, math.min(r.AssemblyLinearVelocity.Y, 20), velocidad.Z * 0.12)
+		end
+	end)
+end
+
+-- ===== Apuntar =====
+local rayos = RaycastParams.new()
+rayos.FilterType = Enum.RaycastFilterType.Include
+
+-- El rival más conveniente enfrente: cerca y hacia donde miro.
+local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vector3?
+	local mejor, puntos = nil :: Vector3?, math.huge
+	local function probar(p: Vector3)
+		local hacia = Vector3.new(p.X - pos.X, 0, p.Z - pos.Z)
+		local d = hacia.Magnitude
+		if d > 0.1 and d < alcance then
+			local alineado = hacia.Unit:Dot(frente)
+			if alineado > 0.2 or d < 10 then
+				local nota = d * (1.6 - alineado)
+				if nota < puntos then
+					mejor, puntos = p, nota
+				end
+			end
+		end
+	end
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	if enemigos then
+		for _, e in enemigos:GetChildren() do
+			if e:IsA("BasePart") then
+				probar(e.Position)
+			end
+		end
+	end
+	if Config.dentro(Config.ZonaRoja, pos) then
+		for _, j in Players:GetPlayers() do
+			local c = j.Character
+			local r = c and c:FindFirstChild("HumanoidRootPart")
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and Config.dentro(Config.ZonaRoja, r.Position) then
+				probar(r.Position)
+			end
+		end
+	end
+	return mejor
+end
+
+local function apuntar(r: BasePart, alcance: number): Vector3
+	local cam = workspace.CurrentCamera
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
+		local m = UserInputService:GetMouseLocation()
+		local rayo = cam:ViewportPointToRay(m.X, m.Y)
+		local mapa = workspace:FindFirstChild("Mapa")
+		if mapa then
+			rayos.FilterDescendantsInstances = { mapa }
+			local choque = workspace:Raycast(rayo.Origin, rayo.Direction * 500, rayos)
+			if choque then
+				return choque.Position
+			end
+		end
+		return r.Position + rayo.Direction * 60
+	end
+	-- celular y mando: mira automática suave
+	local frente = r.CFrame.LookVector
+	return rivalCercano(r.Position, frente, math.max(alcance, 16) + 6) or r.Position + frente * math.max(alcance * 0.7, 10)
+end
+
+-- ===== Usar habilidades =====
+local function usar(i: number)
+	local c, r = miCuerpo()
+	local familia, rareza = Interfaz.equipada()
+	if not c or not r or not familia then
+		return
+	end
+	local h = Habilidades.Familias[familia].habilidades[i]
+	local ahora = os.clock()
+	local rec = recargas[familia .. i]
+	if ahora < ritmo or (rec and ahora < rec.fin) then
+		return
+	end
+	if Interfaz.num("Energia") < h.energia then
+		Interfaz.avisar("⚡ Sin energía", "mal")
+		recargas[familia .. i] = { fin = ahora + 0.4, total = 0.4 }
+		return
+	end
+	local punto = apuntar(r, h.alcance)
+	local espera = h.espera * Botin.Rarezas[rareza].espera
+	recargas[familia .. i] = { fin = ahora + espera, total = espera }
+	ritmo = ahora + 0.28
+	local hacia = Vector3.new(punto.X - r.Position.X, 0, punto.Z - r.Position.Z)
+	if hacia.Magnitude > 0.1 then
+		mirar = hacia.Unit
+		girarHasta = ahora + 0.3
+	end
+	Animaciones.tocar(c, h.pose) -- la animación propia empieza ya, sin esperar al servidor
+	Remotos.Usar:FireServer(i, punto)
+end
+
+local function esquivar()
+	local c, r, h = miCuerpo()
+	local rec = recargas.Esquivar
+	if not c or not r or not h or h.WalkSpeed < 1 or (rec and os.clock() < rec.fin) then
+		return
+	end
+	if Interfaz.num("Energia") < Config.Esquivar.Costo then
+		Interfaz.avisar("⚡ Sin energía", "mal")
+		return
+	end
+	recargas.Esquivar = { fin = os.clock() + Config.Esquivar.Espera, total = Config.Esquivar.Espera }
+	local dir = if h.MoveDirection.Magnitude > 0.1 then h.MoveDirection.Unit else r.CFrame.LookVector
+	mirar, girarHasta = Vector3.new(dir.X, 0, dir.Z).Unit, os.clock() + 0.25
+	impulso(mirar * Config.Esquivar.Velocidad, Config.Esquivar.Duracion)
+	Animaciones.tocar(c, "Esquivar")
+	Remotos.Esquivar:FireServer()
+end
+
+-- ===== Controles =====
+local contexto = Instance.new("InputContext")
+contexto.Name = "Combate"
+contexto.Priority = 1000
+local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton): InputAction
+	local a = Instance.new("InputAction")
+	a.Name = nombre
+	a.Type = Enum.InputActionType.Bool
+	for _, t in teclas do
+		local b = Instance.new("InputBinding")
+		b.KeyCode = t
+		b.Parent = a
+	end
+	local b = Instance.new("InputBinding")
+	b.UIButton = ui
+	b.Parent = a
+	a.Parent = contexto
+	return a
+end
+
+local function escribiendo(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil
+end
+-- Un clic sobre un botón de la pantalla no debe contar como espadazo.
+local function sobreBoton(): boolean
+	if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
+		return false
+	end
+	local m = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	for _, g in (yo:WaitForChild("PlayerGui") :: PlayerGui):GetGuiObjectsAtPosition(m.X, m.Y) do
+		if g:IsA("GuiButton") and g.Visible then
+			return true
+		end
+	end
+	return false
+end
+
+local B = Interfaz.botones
+local K = Enum.KeyCode
+local basico = accion("Basico", { K.MouseLeftButton, K.ButtonR2 }, B.habilidades[1])
+local especiales = {
+	accion("Habilidad2", { K.Q, K.ButtonL1 }, B.habilidades[2]),
+	accion("Habilidad3", { K.E, K.ButtonR1 }, B.habilidades[3]),
+	accion("Habilidad4", { K.R, K.ButtonL2 }, B.habilidades[4]),
+}
+local cambio = accion("Cambiar", { K.F, K.ButtonY }, B.cambiar)
+local esquiva = accion("Esquivar", { K.LeftShift, K.ButtonB }, B.esquivar)
+local menu = accion("Menu", { K.M, K.DPadDown }, B.menu)
+contexto.Parent = yo:WaitForChild("PlayerScripts")
+
+local atacando = false
+basico.Pressed:Connect(function()
+	if escribiendo() or Interfaz.abierto() or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
+		return
+	end
+	atacando = true
+	usar(1)
+end)
+basico.Released:Connect(function()
+	atacando = false
+end)
+for i, a in especiales do
+	a.Pressed:Connect(function()
+		if not escribiendo() and not Interfaz.abierto() then
+			usar(i + 1)
+		end
+	end)
+end
+cambio.Pressed:Connect(function()
+	if not escribiendo() then
+		Efectos.sonido("chasquido", nil, 1.3)
+		Remotos.Cambiar:FireServer()
+	end
+end)
+esquiva.Pressed:Connect(function()
+	if not escribiendo() then
+		esquivar()
+	end
+end)
+menu.Pressed:Connect(function()
+	if not escribiendo() then
+		Efectos.sonido("boton")
+		Interfaz.alternarMenu()
+	end
+end)
+
+-- ===== Lo que manda el servidor =====
+local function personajeDe(id: unknown): Model?
+	local j = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
+	return if j then j.Character else nil
+end
+
+local RECIBIR: { [string]: (any) -> () } = {
+	habilidad = function(d)
+		local quien = personajeDe(d.quien)
+		if quien and quien ~= yo.Character then
+			Animaciones.tocar(quien, Habilidades.Familias[d.familia].habilidades[d.indice].pose)
+		end
+		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien)
+	end,
+	proyectil = function(d)
+		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano)
+	end,
+	fin = function(d)
+		Efectos.terminar(d.id)
+	end,
+	explosion = function(d)
+		Efectos.explosion(d.familia, d.pos, d.radio, d.grande)
+	end,
+	dano = function(d)
+		local aMi = d.quien == yo.UserId
+		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi)
+		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
+		local herido = personajeDe(d.quien)
+		if herido then
+			Animaciones.tocar(herido, "Herido")
+		end
+		if aMi then
+			Efectos.sacudir(0.35)
+		end
+	end,
+	estado = function(d)
+		Efectos.estado(d.pos, d.efecto, d.dur)
+	end,
+	esquivar = function(d)
+		local quien = personajeDe(d.quien)
+		if quien and quien ~= yo.Character then
+			Animaciones.tocar(quien, "Esquivar")
+		end
+		Efectos.esquivar(d.pos)
+	end,
+	aviso = function(d)
+		Efectos.aviso(d.pos, d.radio, d.dur)
+	end,
+	avisoLinea = function(d)
+		Efectos.avisoLinea(d.pos, d.dir, d.largo, d.ancho, d.dur)
+	end,
+	gesto = function(d)
+		Visuales.gesto(d.raiz, d.gesto, d.dur)
+		if d.gesto == "carga" or d.gesto == "eclipse" then
+			Efectos.sonido("rugido", (d.raiz and d.raiz.Position) or nil, 0.9)
+		end
+	end,
+	muerte = function(d)
+		Efectos.muerte(d.pos, d.tipo)
+	end,
+	nivel = function(d)
+		Efectos.nivel(d.pos)
+	end,
+	cofre = function(d)
+		Efectos.cofre(d.pos, Config.Cofres[d.tipo].color)
+	end,
+}
+Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
+	local fn = RECIBIR[tipo]
+	if fn then
+		fn(d)
+	end
+end)
+Remotos.Aviso.OnClientEvent:Connect(Interfaz.avisar)
+Remotos.Inventario.OnClientEvent:Connect(Interfaz.inventario)
+Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
+Remotos.Impulso.OnClientEvent:Connect(impulso)
+
+-- ===== Personaje =====
+local function alAparecer(c: Model)
+	local h = c:WaitForChild("Humanoid") :: Humanoid
+	local function vida()
+		Interfaz.vida(h.Health, h.MaxHealth)
+	end
+	h.HealthChanged:Connect(vida)
+	h:GetPropertyChangedSignal("MaxHealth"):Connect(vida)
+	vida()
+end
+yo.CharacterAdded:Connect(alAparecer)
+if yo.Character then
+	task.spawn(alAparecer, yo.Character)
+end
+
+Efectos.iniciar()
+Animaciones.iniciar()
+Visuales.iniciar()
+
+RunService.PreRender:Connect(function()
+	if atacando and not Interfaz.abierto() then
+		usar(1)
+	end
+	Interfaz.refrescarRanuras(recargas)
+	-- mirar hacia donde se ataca
+	local _, r, h = miCuerpo()
+	if r and h then
+		local girando = os.clock() < girarHasta
+		if h.AutoRotate == girando then
+			h.AutoRotate = not girando
+		end
+		if girando then
+			r.CFrame = CFrame.lookAt(r.Position, r.Position + mirar)
+		end
+	end
+end)
+
+-- Cofres: apaga el brillo mientras no se pueden abrir.
+local function cofres()
+	local mapa = workspace:FindFirstChild("Mapa")
+	if not mapa then
+		return
+	end
+	local ahora = workspace:GetServerTimeNow()
+	for _, c in mapa:GetChildren() do
+		local id = c:GetAttribute("CofreId")
+		if type(id) == "string" then
+			local hora = yo:GetAttribute("Cofre_" .. id)
+			local vacio = type(hora) == "number" and (id == "elegido" or hora > ahora)
+			local cierre, prompt = c:FindFirstChild("Cierre"), c:FindFirstChildOfClass("ProximityPrompt")
+			if cierre and cierre:IsA("BasePart") then
+				cierre.Transparency = if vacio then 1 else 0
+				local l = cierre:FindFirstChildOfClass("PointLight")
+				if l then
+					l.Enabled = not vacio
+				end
+			end
+			if prompt then
+				prompt.Enabled = not vacio
+			end
+		end
+	end
+end
+
+local zonaActual = ""
+while true do
+	local _, r = miCuerpo()
+	local pos = if r then r.Position else nil
+	Interfaz.flecha(pos)
+	cofres()
+	if pos then
+		local nombre, batalla = "", false
+		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Ruinas } do
+			if Config.dentro(z, pos) then
+				nombre, batalla = z.nombre, z == Config.ZonaRoja or z == Config.Templo
+				break
+			end
+		end
+		if nombre ~= "" and nombre ~= zonaActual then
+			zonaActual = nombre
+			Interfaz.zona(nombre, batalla)
+			Efectos.musica(if batalla then "batalla" else "exploracion")
+		end
+		local jefe: Instance? = nil
+		local enemigos = workspace:FindFirstChild("Enemigos")
+		if enemigos and Config.dentro(Config.Templo, pos) then
+			jefe = enemigos:FindFirstChild("Coloso")
+		end
+		if jefe then
+			Interfaz.jefe(jefe:GetAttribute("Vida") :: number?, jefe:GetAttribute("VidaMax") :: number?)
+		else
+			Interfaz.jefe(nil, nil)
+		end
+	end
+	task.wait(0.25)
+end

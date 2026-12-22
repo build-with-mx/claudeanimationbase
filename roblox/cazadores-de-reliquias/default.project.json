@@ -1,0 +1,13 @@
+{
+  "name": "CazadoresDeReliquias",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": { "$properties": { "StreamingEnabled": false } },
+    "ReplicatedStorage": { "Compartido": { "$path": "src/shared" } },
+    "ServerScriptService": { "Juego": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "$path": "src/client" },
+      "StarterCharacterScripts": { "$path": "src/personaje" }
+    }
+  }
+}

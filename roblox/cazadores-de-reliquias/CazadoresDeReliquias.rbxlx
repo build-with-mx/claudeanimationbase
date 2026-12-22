@@ -1,0 +1,4857 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4"><Item class="Workspace" referent="RBX00000001"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000007"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000006"><Properties><string name="Name">Compartido</string></Properties><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">Botin</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Rarezas y probabilidades. Los mismos números que se usan para sortear se muestran al jugador.
+local Botin = {}
+
+export type Rareza = {
+	nombre: string, icono: string, color: Color3,
+	dano: number, -- multiplicador de daño
+	espera: number, -- multiplicador del tiempo de recarga
+	robaVida: number, -- fracción del daño que te cura
+	quema: number, -- daño extra por segundo durante 3 s
+	venta: number, -- monedas si te sale repetida
+	extra: string,
+}
+
+Botin.Rarezas = {
+	{ nombre = "Común", icono = "⚪", color = Color3.fromRGB(200, 200, 200), dano = 1, espera = 1, robaVida = 0, quema = 0, venta = 10, extra = "" },
+	{ nombre = "Raro", icono = "🔵", color = Color3.fromRGB(70, 140, 255), dano = 1.06, espera = 1, robaVida = 0, quema = 0, venta = 25, extra = "+6% de daño" },
+	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.12, espera = 1, robaVida = 0, quema = 0, venta = 70, extra = "+12% de daño" },
+	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.18, espera = 0.95, robaVida = 0, quema = 0, venta = 200, extra = "+18% de daño, recarga 5% más rápida" },
+	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.24, espera = 0.9, robaVida = 0, quema = 0, venta = 600, extra = "+24% de daño, recarga 10% más rápida" },
+	{ nombre = "Secreto", icono = "⚫", color = Color3.fromRGB(60, 255, 200), dano = 1.28, espera = 0.9, robaVida = 0.05, quema = 0, venta = 1500, extra = "+28% de daño, roba 5% de vida" },
+	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.32, espera = 0.88, robaVida = 0.09, quema = 0, venta = 3000, extra = "+32% de daño, roba 9% de vida" },
+	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.36, espera = 0.85, robaVida = 0, quema = 3, venta = 6000, extra = "+36% de daño, todo lo que golpeas arde" },
+} :: { Rareza }
+
+-- Porcentajes en el orden de Rarezas. Cada fila suma 100.
+Botin.Tablas = {
+	Comun = { 70, 24, 5, 0.85, 0.1, 0.03, 0.015, 0.005 },
+	Raro = { 35, 43, 17, 3.9, 0.8, 0.2, 0.07, 0.03 },
+	Infernal = { 0, 45, 35, 15, 3.5, 1, 0.3, 0.2 },
+	Jefe = { 0, 50, 32, 13, 3.5, 1, 0.3, 0.2 },
+} :: { [string]: { number } }
+
+-- `azar` es un número en [0, 1).
+function Botin.sortear(tabla: string, azar: number): number
+	local filas = Botin.Tablas[tabla]
+	local resto = azar * 100
+	local ultima = 1
+	for i, p in filas do
+		if p > 0 then
+			ultima = i
+			if resto < p then
+				return i
+			end
+			resto -= p
+		end
+	end
+	return ultima
+end
+
+-- Un objeto se guarda como "Espada|3" (familia y número de rareza): así no se puede duplicar.
+function Botin.clave(familia: string, rareza: number): string
+	return familia .. "|" .. rareza
+end
+
+function Botin.leer(clave: string): (string?, number)
+	local familia, r = string.match(clave, "^(%a+)|(%d)$")
+	local n = tonumber(r)
+	if familia and n and Botin.Rarezas[n] then
+		return familia, n
+	end
+	return nil, 0
+end
+
+return Botin
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Números generales del juego: aquí se ajusta la dificultad sin tocar la lógica.
+local Config = {}
+
+Config.Atributos = { "Vida", "Arma", "Poder", "Energia" }
+Config.InfoAtributos = {
+	Vida = { icono = "❤️", nombre = "Vida", texto = "+8 de vida máxima" },
+	Arma = { icono = "⚔️", nombre = "Arma", texto = "+1.5% de daño con armas" },
+	Poder = { icono = "✨", nombre = "Poder", texto = "+1.5% de daño con poderes" },
+	Energia = { icono = "⚡", nombre = "Energía", texto = "+2 de energía y se recupera más rápido" },
+} :: { [string]: { icono: string, nombre: string, texto: string } }
+Config.PuntosPorNivel = 3
+Config.TopeAtributo = 50
+Config.NivelMaximo = 50
+
+-- Experiencia para pasar del nivel n al n+1.
+function Config.expParaSubir(nivel: number): number
+	return math.floor(50 * nivel ^ 1.5 + 0.5)
+end
+
+Config.Jugador = {
+	VidaBase = 100,
+	VidaPorPunto = 8,
+	DanoPorPunto = 0.015,
+	EnergiaBase = 100,
+	EnergiaPorPunto = 2,
+	EnergiaPorSegundo = 13,
+	EnergiaRecuperaPorPunto = 0.15,
+	CuraPorSegundo = 0.05, -- fracción de la vida máxima
+	EsperaCura = 6, -- segundos sin recibir daño
+	CuraPueblo = 0.2,
+	Velocidad = 20,
+	Salto = 9,
+	Reaparece = 4,
+}
+
+Config.Esquivar = { Costo = 15, Espera = 0.9, Invulnerable = 0.4, Velocidad = 65, Duracion = 0.22 }
+
+Config.PvP = {
+	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
+	PesoAtributos = 0.5, -- los atributos cuentan la mitad: manda la habilidad
+	InmunidadControl = 3, -- tras un aturdimiento no te pueden aturdir otra vez durante este tiempo
+	PierdeMonedas = 0.15,
+	TopeMonedas = 500,
+	RepetirVictima = 180, -- vencer otra vez al mismo jugador antes de esto no da premio
+	EnCombate = 10, -- si sales del juego peleando, cuenta como derrota
+	Exp = 60,
+}
+
+export type InfoEnemigo = {
+	nombre: string, vida: number, dano: number, velocidad: number, alerta: number, correa: number,
+	alcance: number, espera: number, radio: number, altura: number, exp: number, monedas: number,
+	reaparece: number, elemento: string?,
+}
+Config.Enemigos = {
+	Guardian = {
+		nombre = "Guardián de piedra", vida = 90, dano = 12, velocidad = 12, alerta = 45, correa = 90,
+		alcance = 8, espera = 1.8, radio = 3, altura = 7, exp = 18, monedas = 8, reaparece = 20, elemento = "Rayo",
+	},
+	Espiritu = {
+		nombre = "Espíritu errante", vida = 60, dano = 9, velocidad = 14, alerta = 60, correa = 100,
+		alcance = 38, espera = 2.4, radio = 2.5, altura = 6, exp = 22, monedas = 10, reaparece = 25, elemento = "Hielo",
+	},
+	Coloso = {
+		nombre = "Coloso del Eclipse", vida = 2200, dano = 26, velocidad = 11, alerta = 85, correa = 100,
+		alcance = 16, espera = 2.2, radio = 8, altura = 22, exp = 350, monedas = 200, reaparece = 120, elemento = "Sombra",
+	},
+} :: { [string]: InfoEnemigo }
+
+Config.Jefe = {
+	VidaPorJugadorExtra = 0.6,
+	DanoMinimoParaPremio = 0.03, -- hay que quitarle al menos 3% de su vida
+	PoderPropio = "Sombra",
+	ProbabilidadPropia = 10, -- %
+	SuertePorIntento = 5, -- % que sube cada vez que no sale
+	ReinicioSinJugadores = 20,
+}
+
+Config.Cofres = {
+	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10 },
+	Raro = { nombre = "Cofre raro", espera = 480, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30 },
+	Infernal = { nombre = "Cofre infernal", espera = 900, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70 },
+	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0 },
+} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number } }
+
+Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
+
+-- Zonas (rectángulos vistos desde arriba)
+export type Zona = { nombre: string, x0: number, x1: number, z0: number, z1: number }
+Config.Pueblo = { nombre = "🏛️ Refugio (zona segura)", x0 = -90, x1 = 90, z0 = -80, z1 = 80 } :: Zona
+Config.ZonaRoja = { nombre = "☠️ ZONA ROJA: otros jugadores pueden atacarte", x0 = -200, x1 = 200, z0 = 140, z1 = 460 } :: Zona
+Config.Templo = { nombre = "🌑 Templo del Eclipse", x0 = -80, x1 = 80, z0 = -640, z1 = -480 } :: Zona
+Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80 } :: Zona
+
+function Config.dentro(z: Zona, p: Vector3): boolean
+	return p.X > z.x0 and p.X < z.x1 and p.Z > z.z0 and p.Z < z.z1
+end
+
+Config.Misiones = {
+	{ id = "cofre", texto = "Abre el Cofre del Elegido y recibe tu primer poder", objetivo = "CofreElegido" },
+	{ id = "cambiar", texto = "Cambia de arma a poder (F o 🔄)" },
+	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
+	{ id = "punto", texto = "Abre el menú (M o 🎒) y reparte un punto de atributo" },
+	{ id = "cofres", texto = "Abre 2 cofres escondidos en las ruinas", meta = 2 },
+	{ id = "jefe", texto = "Derrota al Coloso en el Templo del Eclipse", objetivo = "EntradaTemplo" },
+	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja ☠️" },
+} :: { { id: string, texto: string, objetivo: string?, meta: number? } }
+
+return Config
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000004"><Properties><string name="Name">Habilidades</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Todas las armas y poderes. La habilidad 1 es el golpe básico; 2, 3 y 4 son especiales.
+-- forma:
+--   cono       golpe enfrente           circulo    alrededor de ti
+--   embestida  avanzas y golpeas        linea      todo lo que esté en una línea
+--   proyectil  sale volando             area       en el punto al que apuntas
+export type Forma = "cono" | "circulo" | "embestida" | "linea" | "proyectil" | "area"
+export type Efecto = "quemar" | "lento" | "congelar" | "aturdir" | "elevar" | "empujar" | "atraer"
+
+export type Habilidad = {
+	nombre: string, icono: string, forma: Forma, dano: number, energia: number, espera: number,
+	alcance: number, radio: number, pose: string, texto: string,
+	retraso: number?, golpes: number?, intervalo: number?, velocidad: number?,
+	efecto: Efecto?, duracion: number?, roba: number?,
+}
+export type Familia = {
+	nombre: string, icono: string, tipo: "arma" | "poder", color: Color3, color2: Color3,
+	fuerteContra: string, debilContra: string, soloJefe: boolean?, habilidades: { Habilidad },
+}
+
+local Habilidades = {}
+
+Habilidades.Familias = {
+	-- ===== ARMAS: Espada > Lanza > Martillo > Espada =====
+	Espada = {
+		nombre = "Espada del Guardián", icono = "🗡️", tipo = "arma",
+		color = Color3.fromRGB(190, 225, 255), color2 = Color3.fromRGB(90, 160, 255),
+		fuerteContra = "Lanza", debilContra = "Martillo",
+		habilidades = {
+			{ nombre = "Tajo", icono = "🗡️", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo rápido" },
+			{ nombre = "Corte giratorio", icono = "🌀", forma = "circulo", dano = 13, energia = 20, espera = 6, alcance = 0, radio = 13, pose = "Giro", retraso = 0.12, golpes = 2, intervalo = 0.22, efecto = "empujar", texto = "Giras golpeando dos veces a tu alrededor" },
+			{ nombre = "Estocada veloz", icono = "💨", forma = "embestida", dano = 24, energia = 20, espera = 7, alcance = 34, radio = 6, pose = "Estocada", texto = "Atraviesas a tus rivales" },
+			{ nombre = "Luna cortante", icono = "🌙", forma = "proyectil", dano = 34, energia = 32, espera = 11, alcance = 90, radio = 6, pose = "TajoFuerte", retraso = 0.25, velocidad = 85, efecto = "lento", duracion = 1.5, texto = "Un corte enorme que vuela y frena" },
+		},
+	},
+	Lanza = {
+		nombre = "Lanza del Cazador", icono = "🔱", tipo = "arma",
+		color = Color3.fromRGB(190, 255, 190), color2 = Color3.fromRGB(70, 200, 120),
+		fuerteContra = "Martillo", debilContra = "Espada",
+		habilidades = {
+			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 11, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
+			{ nombre = "Barrido", icono = "🌪️", forma = "circulo", dano = 22, energia = 20, espera = 7, alcance = 0, radio = 17, pose = "Giro", retraso = 0.18, efecto = "empujar", texto = "Aleja a todos los que te rodean" },
+			{ nombre = "Salto del cazador", icono = "🦅", forma = "embestida", dano = 26, energia = 24, espera = 9, alcance = 42, radio = 7, pose = "Salto", efecto = "elevar", duracion = 0.6, texto = "Saltas y levantas a los enemigos" },
+			{ nombre = "Lluvia de lanzas", icono = "☄️", forma = "area", dano = 9, energia = 35, espera = 13, alcance = 55, radio = 14, pose = "Alzar", retraso = 0.5, golpes = 5, intervalo = 0.25, efecto = "lento", duracion = 0.8, texto = "Caen lanzas donde apuntas" },
+		},
+	},
+	Martillo = {
+		nombre = "Martillo del Titán", icono = "🔨", tipo = "arma",
+		color = Color3.fromRGB(255, 210, 150), color2 = Color3.fromRGB(230, 130, 50),
+		fuerteContra = "Espada", debilContra = "Lanza",
+		habilidades = {
+			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 19, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "GolpeSuelo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
+			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 24, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
+			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 28, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
+			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 48, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
+		},
+	},
+	-- ===== PODERES: Fuego > Hielo > Rayo > Sombra > Fuego =====
+	Fuego = {
+		nombre = "Reliquia de Fuego", icono = "🔥", tipo = "poder",
+		color = Color3.fromRGB(255, 130, 30), color2 = Color3.fromRGB(255, 220, 80),
+		fuerteContra = "Hielo", debilContra = "Sombra",
+		habilidades = {
+			{ nombre = "Brasa", icono = "🔥", forma = "proyectil", dano = 9, energia = 3, espera = 0.5, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 95, texto = "Bola de fuego pequeña" },
+			{ nombre = "Bola ígnea", icono = "☄️", forma = "proyectil", dano = 28, energia = 24, espera = 6, alcance = 90, radio = 7, pose = "Lanzar", retraso = 0.2, velocidad = 75, efecto = "quemar", duracion = 3, texto = "Explota y deja ardiendo" },
+			{ nombre = "Anillo de llamas", icono = "⭕", forma = "circulo", dano = 20, energia = 26, espera = 9, alcance = 0, radio = 17, pose = "Explosion", retraso = 0.2, efecto = "quemar", duracion = 3, texto = "Una ola de fuego te rodea" },
+			{ nombre = "Meteoro", icono = "🌋", forma = "area", dano = 46, energia = 42, espera = 15, alcance = 65, radio = 16, pose = "Alzar", retraso = 0.95, efecto = "quemar", duracion = 3, texto = "Cae un meteoro donde apuntas" },
+		},
+	},
+	Hielo = {
+		nombre = "Reliquia de Hielo", icono = "❄️", tipo = "poder",
+		color = Color3.fromRGB(140, 225, 255), color2 = Color3.fromRGB(240, 252, 255),
+		fuerteContra = "Rayo", debilContra = "Fuego",
+		habilidades = {
+			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 8, energia = 3, espera = 0.45, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
+			{ nombre = "Picos de hielo", icono = "🧊", forma = "linea", dano = 24, energia = 24, espera = 8, alcance = 42, radio = 5, pose = "GolpeSuelo", retraso = 0.25, efecto = "congelar", duracion = 1.2, texto = "Congela a los que toca" },
+			{ nombre = "Paso helado", icono = "⛸️", forma = "embestida", dano = 16, energia = 18, espera = 7, alcance = 38, radio = 7, pose = "Deslizar", efecto = "lento", duracion = 2, texto = "Te deslizas y frenas a los rivales" },
+			{ nombre = "Ventisca", icono = "🌨️", forma = "area", dano = 8, energia = 40, espera = 15, alcance = 55, radio = 18, pose = "Alzar", retraso = 0.4, golpes = 6, intervalo = 0.4, efecto = "lento", duracion = 1, texto = "Tormenta de hielo que frena" },
+		},
+	},
+	Rayo = {
+		nombre = "Reliquia de Rayo", icono = "⚡", tipo = "poder",
+		color = Color3.fromRGB(255, 240, 90), color2 = Color3.fromRGB(150, 130, 255),
+		fuerteContra = "Sombra", debilContra = "Hielo",
+		habilidades = {
+			{ nombre = "Chispa", icono = "⚡", forma = "proyectil", dano = 7, energia = 3, espera = 0.36, alcance = 60, radio = 2.5, pose = "Lanzar", retraso = 0.05, velocidad = 150, texto = "Muy rápida" },
+			{ nombre = "Relámpago", icono = "🌩️", forma = "area", dano = 27, energia = 24, espera = 7, alcance = 60, radio = 8, pose = "Alzar", retraso = 0.35, efecto = "aturdir", duracion = 0.6, texto = "Un rayo cae del cielo" },
+			{ nombre = "Parpadeo", icono = "✨", forma = "embestida", dano = 18, energia = 20, espera = 6, alcance = 45, radio = 5, pose = "Estocada", texto = "Cruzas el campo hecho un rayo" },
+			{ nombre = "Tormenta", icono = "⛈️", forma = "circulo", dano = 10, energia = 42, espera = 16, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.4, golpes = 5, intervalo = 0.35, efecto = "lento", duracion = 0.5, texto = "Caen rayos a tu alrededor" },
+		},
+	},
+	Sombra = {
+		nombre = "Reliquia del Eclipse", icono = "🌑", tipo = "poder", soloJefe = true,
+		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
+		fuerteContra = "Fuego", debilContra = "Rayo",
+		habilidades = {
+			{ nombre = "Garra umbría", icono = "🌑", forma = "cono", dano = 12, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
+			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 24, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
+			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 20, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
+			{ nombre = "Eclipse", icono = "🌘", forma = "circulo", dano = 42, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
+		},
+	},
+} :: { [string]: Familia }
+
+Habilidades.Orden = { "Espada", "Lanza", "Martillo", "Fuego", "Hielo", "Rayo", "Sombra" }
+
+-- 1 = normal, >1 = ventaja, <1 = desventaja
+function Habilidades.ventaja(atacante: string, defensor: string?): number
+	local f = Habilidades.Familias[atacante]
+	if f and defensor then
+		if f.fuerteContra == defensor then
+			return if f.tipo == "arma" then 1.15 else 1.3
+		elseif f.debilContra == defensor then
+			return if f.tipo == "arma" then 0.87 else 0.77
+		end
+	end
+	return 1
+end
+
+return Habilidades
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">Remotos</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Canales entre cliente y servidor. El cliente sólo manda intenciones; el servidor decide.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local servidor = RunService:IsServer()
+
+local carpeta: Instance
+if servidor then
+	carpeta = Instance.new("Folder")
+	carpeta.Name = "Remotos"
+	carpeta.Parent = ReplicatedStorage
+else
+	carpeta = ReplicatedStorage:WaitForChild("Remotos")
+end
+
+local function evento(nombre: string): RemoteEvent
+	if servidor then
+		local e = Instance.new("RemoteEvent")
+		e.Name = nombre
+		e.Parent = carpeta
+		return e
+	end
+	return carpeta:WaitForChild(nombre) :: RemoteEvent
+end
+
+return {
+	-- cliente -> servidor
+	Usar = evento("Usar"), -- número de habilidad (1-4), punto al que apunta (Vector3)
+	Esquivar = evento("Esquivar"),
+	Cambiar = evento("Cambiar"), -- arma <-> poder
+	Equipar = evento("Equipar"), -- clave de objeto
+	SubirAtributo = evento("SubirAtributo"), -- nombre
+	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos"
+	-- servidor -> cliente
+	Aviso = evento("Aviso"), -- texto, tipo
+	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
+	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
+	Inventario = evento("Inventario"), -- lista de claves
+	Botin = evento("Botin"), -- clave, repetida, origen
+}
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000F"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX0000000E"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Cazadores de Reliquias: arranque del servidor.
+local Mapa = require(script.Mapa)
+local Combate = require(script.Combate)
+local Jugadores = require(script.Jugadores)
+local Enemigos = require(script.Enemigos)
+local Cofres = require(script.Cofres)
+
+local mapa = Mapa.construir()
+Combate.iniciar(mapa.carpeta)
+Cofres.iniciar(mapa)
+Enemigos.iniciar(mapa)
+Jugadores.iniciar()
+print("[Reliquias] Mundo listo")
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Cofres</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Cofres personales: cada jugador tiene su propio tiempo de espera, nadie te roba el botín.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Combate = require(script.Parent.Combate)
+local Jugadores = require(script.Parent.Jugadores)
+local Mapa = require(script.Parent.Mapa)
+
+local Cofres = {}
+local azar = Random.new()
+
+local function abrir(j: Player, cofre: Mapa.Cofre)
+	local e = Jugadores.estado(j)
+	local pos = Jugadores.posicion(j)
+	if not e or not pos or (pos - cofre.parte.Position).Magnitude > 16 then
+		return
+	end
+	local info = Config.Cofres[cofre.tipo]
+	local p = e.partida
+	local ahora = os.time()
+	local listo = p.cofres[cofre.id] or 0
+	if cofre.tipo == "Elegido" then
+		if listo > 0 then
+			Jugadores.aviso(j, "Ya recibiste tu primer poder", "mal")
+			return
+		end
+		p.cofres[cofre.id] = 1
+		j:SetAttribute("Cofre_" .. cofre.id, 1)
+		local poderes = {}
+		for _, f in Habilidades.Orden do
+			if Habilidades.Familias[f].tipo == "poder" and not Habilidades.Familias[f].soloJefe then
+				table.insert(poderes, f)
+			end
+		end
+		Jugadores.darObjeto(j, poderes[azar:NextInteger(1, #poderes)], 1, info.nombre)
+		Jugadores.mision(j, "cofre")
+	else
+		if ahora < listo then
+			Jugadores.aviso(j, `Este cofre se vuelve a llenar en {math.ceil((listo - ahora) / 60)} min`, "mal")
+			return
+		end
+		p.cofres[cofre.id] = ahora + info.espera
+		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
+		Jugadores.darMonedas(j, info.monedas)
+		Jugadores.sortear(j, cofre.tipo, info.nombre)
+		Jugadores.darExp(j, info.exp)
+		Jugadores.mision(j, "cofres")
+	end
+	Combate.efecto("cofre", cofre.parte.Position, { pos = cofre.parte.Position, tipo = cofre.tipo })
+end
+
+function Cofres.iniciar(mapa: Mapa.Datos)
+	for _, cofre in mapa.cofres do
+		local info = Config.Cofres[cofre.tipo]
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Abrir"
+		prompt.ObjectText = info.nombre
+		prompt.HoldDuration = 0.5
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.KeyboardKeyCode = Enum.KeyCode.T -- E ya es una habilidad
+		prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
+		prompt.Parent = cofre.parte
+		prompt.Triggered:Connect(function(j)
+			abrir(j, cofre)
+		end)
+	end
+end
+
+return Cofres
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">Combate</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Motor de combate. Jugadores, enemigos y jefes son "entidades" con las mismas reglas.
+-- Todo el daño, los estados y los proyectiles se deciden aquí, en el servidor.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+
+type Habilidad = Habilidades.Habilidad
+
+export type Entidad = {
+	nombre: string,
+	jugador: Player?,
+	radio: number,
+	posicion: () -> Vector3?, -- nil = no está o está muerta
+	elemento: () -> string?, -- poder equipado
+	arma: () -> string?,
+	quitarVida: (cantidad: number, atacante: Entidad?) -> (),
+	curar: (cantidad: number) -> (),
+	mover: ((velocidad: Vector3, duracion: number) -> ())?,
+	-- estados: os.clock() en que terminan
+	lento: number,
+	aturdido: number,
+	sinControl: number, -- hasta cuándo es inmune a aturdimientos
+	invulnerable: number,
+	arde: number,
+	ardeDano: number,
+	ardeDe: Entidad?,
+	golpeado: number, -- último golpe recibido
+	peleando: number, -- último golpe dado o recibido contra otro jugador
+	pesado: boolean, -- los jefes no se aturden ni se empujan
+}
+
+export type Golpe = {
+	familia: string?,
+	rareza: number,
+	fuerza: number, -- multiplicador por atributos
+	efecto: Habilidades.Efecto?,
+	duracion: number?,
+	roba: number?,
+	direccion: Vector3?,
+	centro: Vector3?,
+}
+
+local Combate = {}
+Combate.entidades = {} :: { [Entidad]: boolean }
+
+local rayos = RaycastParams.new()
+rayos.FilterType = Enum.RaycastFilterType.Include
+Combate.rayos = rayos
+
+function Combate.nueva(datos: {
+	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
+	quitarVida: (number, Entidad?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
+}): Entidad
+	local e: Entidad = {
+		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
+		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
+		mover = datos.mover, pesado = datos.pesado,
+		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, arde = 0, ardeDano = 0, ardeDe = nil,
+		golpeado = -100, peleando = -100,
+	}
+	Combate.entidades[e] = true
+	return e
+end
+
+function Combate.quitar(e: Entidad)
+	Combate.entidades[e] = nil
+end
+
+-- Manda un efecto visual sólo a los jugadores que están cerca.
+function Combate.efecto(tipo: string, cerca: Vector3, datos: any)
+	for _, j in Players:GetPlayers() do
+		local c = j.Character
+		local r = c and c:FindFirstChild("HumanoidRootPart")
+		if r and r:IsA("BasePart") and (r.Position - cerca).Magnitude < 260 then
+			Remotos.Efecto:FireClient(j, tipo, datos)
+		end
+	end
+end
+
+function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
+	if a == b then
+		return false
+	end
+	local pb = b.posicion()
+	if not pb or os.clock() < b.invulnerable then
+		return false
+	end
+	if b.jugador and Config.dentro(Config.Pueblo, pb) then
+		return false
+	end
+	if a and not a.jugador and not b.jugador then
+		return false -- los enemigos no se pegan entre ellos
+	end
+	if a and a.jugador and b.jugador then
+		local pa = a.posicion()
+		return pa ~= nil and Config.dentro(Config.ZonaRoja, pa) and Config.dentro(Config.ZonaRoja, pb)
+	end
+	return true
+end
+
+local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugadores: boolean)
+	local ahora = os.clock()
+	local efecto = golpe.efecto
+	local mover = b.mover
+	local dur = golpe.duracion or 0
+	if not efecto then
+		return
+	end
+	if efecto == "lento" then
+		b.lento = math.max(b.lento, ahora + dur * (if b.pesado then 0.4 else 1))
+		return
+	elseif b.pesado then
+		return
+	end
+	if efecto == "congelar" or efecto == "aturdir" or efecto == "elevar" then
+		if ahora < b.sinControl then
+			return -- nadie puede dejarte aturdido sin parar
+		end
+		b.aturdido = math.max(b.aturdido, ahora + dur)
+		b.sinControl = ahora + dur + (if entreJugadores then Config.PvP.InmunidadControl else 1)
+		if efecto == "elevar" and mover then
+			mover(Vector3.new(0, 45, 0), 0.25)
+		end
+		Combate.efecto("estado", pos, { pos = pos, efecto = efecto, dur = dur, quien = b.jugador and b.jugador.UserId, nombre = b.nombre })
+	elseif (efecto == "empujar" or efecto == "atraer") and mover then
+		local centro = golpe.centro
+		local hacia = golpe.direccion or Vector3.zero
+		if centro then
+			local plano = Vector3.new(pos.X - centro.X, 0, pos.Z - centro.Z)
+			if plano.Magnitude > 0.5 then
+				hacia = plano.Unit
+			end
+		end
+		local v = if efecto == "empujar" then hacia * 55 + Vector3.new(0, 18, 0) else hacia * -50
+		mover(v, 0.2)
+	end
+end
+
+-- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
+function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
+	if not Combate.puedeDanar(a, b) then
+		return 0
+	end
+	local pos = b.posicion()
+	if not pos then
+		return 0
+	end
+	local ahora = os.clock()
+	local rareza = Botin.Rarezas[golpe.rareza] or Botin.Rarezas[1]
+	local entreJugadores = a ~= nil and a.jugador ~= nil and b.jugador ~= nil
+	local ventaja = 1
+	local familia = golpe.familia
+	if familia then
+		local info = Habilidades.Familias[familia]
+		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
+	end
+	local fuerza = golpe.fuerza
+	if entreJugadores then
+		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
+	end
+	local dano = base * rareza.dano * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
+	dano = math.max(1, math.floor(dano + 0.5))
+
+	b.golpeado = ahora
+	if entreJugadores and a then
+		a.peleando, b.peleando = ahora, ahora
+	end
+	if rareza.quema > 0 or golpe.efecto == "quemar" then
+		local porSegundo = if golpe.efecto == "quemar" then 4 + rareza.quema else rareza.quema
+		b.arde = ahora + 3
+		b.ardeDano = porSegundo * (if entreJugadores then Config.PvP.Dano else 1)
+		b.ardeDe = a
+	end
+	aplicarEfecto(b, pos, golpe, entreJugadores)
+	local roba = rareza.robaVida + (golpe.roba or 0)
+	if a and roba > 0 then
+		a.curar(dano * roba)
+	end
+	Combate.efecto("dano", pos, {
+		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
+		familia = familia, quien = b.jugador and b.jugador.UserId,
+	})
+	b.quitarVida(dano, a) -- al final: puede morir y desaparecer
+	return dano
+end
+
+-- Todas las entidades a las que `a` alcanza dentro de una forma.
+local function enCirculo(a: Entidad?, centro: Vector3, radio: number): { Entidad }
+	local lista = {}
+	for b in Combate.entidades do
+		local p = b.posicion()
+		if p and b ~= a then
+			local plano = Vector3.new(p.X - centro.X, 0, p.Z - centro.Z).Magnitude
+			if plano <= radio + b.radio and math.abs(p.Y - centro.Y) < 14 + b.radio then
+				table.insert(lista, b)
+			end
+		end
+	end
+	return lista
+end
+Combate.enCirculo = enCirculo
+
+local function enLinea(a: Entidad?, desde: Vector3, dir: Vector3, largo: number, ancho: number): { Entidad }
+	local lista = {}
+	for b in Combate.entidades do
+		local p = b.posicion()
+		if p and b ~= a then
+			local rel = p - desde
+			local t = math.clamp(rel:Dot(dir), 0, largo)
+			if (rel - dir * t).Magnitude <= ancho + b.radio then
+				table.insert(lista, b)
+			end
+		end
+	end
+	return lista
+end
+
+local function enCono(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): { Entidad }
+	local lista = {}
+	for _, b in enCirculo(a, desde, alcance) do
+		local p = b.posicion()
+		if p then
+			local plano = Vector3.new(p.X - desde.X, 0, p.Z - desde.Z)
+			if plano.Magnitude < 4 + b.radio or plano.Unit:Dot(dir) > 0.25 then
+				table.insert(lista, b)
+			end
+		end
+	end
+	return lista
+end
+
+-- Hasta dónde se puede avanzar sin atravesar una pared.
+function Combate.despejado(desde: Vector3, dir: Vector3, largo: number): number
+	local choque = workspace:Raycast(desde, dir * largo, rayos)
+	return if choque then math.max(0, (choque.Position - desde).Magnitude - 2) else largo
+end
+
+type Proyectil = {
+	id: number, a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, queda: number, radio: number,
+	alChocar: (centro: Vector3) -> (),
+}
+local proyectiles: { Proyectil } = {}
+local siguienteId = 0
+
+function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> ())
+	siguienteId += 1
+	table.insert(proyectiles, { id = siguienteId, a = a, pos = pos, dir = dir, velocidad = velocidad, queda = alcance, radio = radio, alChocar = alChocar })
+	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano })
+end
+
+-- Ejecuta una habilidad ya validada (energía, recarga y arma las revisa Jugadores).
+function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3)
+	local f = Habilidades.Familias[familia]
+	local h: Habilidad = f.habilidades[indice]
+	local origen = a.posicion()
+	if not origen then
+		return
+	end
+	local retraso = h.retraso or 0
+	local golpe: Golpe = {
+		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
+	}
+	local largo = h.alcance
+	if h.forma == "embestida" then
+		largo = Combate.despejado(origen, direccion, h.alcance)
+	end
+	Combate.efecto("habilidad", origen, {
+		quien = a.jugador and a.jugador.UserId, familia = familia, indice = indice, rareza = rareza,
+		pos = origen, dir = direccion, punto = punto, largo = largo,
+	})
+
+	local function repartir(objetivos: { Entidad }, centro: Vector3?)
+		golpe.centro = centro
+		for _, b in objetivos do
+			Combate.golpear(a, b, h.dano, golpe)
+		end
+	end
+
+	task.spawn(function()
+		if retraso > 0 then
+			task.wait(retraso)
+		end
+		for i = 1, h.golpes or 1 do
+			local aqui = a.posicion()
+			if not aqui then
+				return -- murió antes de terminar
+			end
+			if h.forma == "cono" then
+				repartir(enCono(a, aqui, direccion, h.alcance), aqui)
+			elseif h.forma == "circulo" then
+				repartir(enCirculo(a, aqui, h.radio), aqui)
+			elseif h.forma == "linea" then
+				repartir(enLinea(a, aqui, direccion, h.alcance, h.radio), nil)
+			elseif h.forma == "embestida" then
+				local mover = a.mover
+				if mover then
+					mover(direccion * (largo / 0.25) + Vector3.new(0, if h.pose == "Salto" then 25 else 0, 0), 0.25)
+				end
+				a.invulnerable = math.max(a.invulnerable, os.clock() + 0.2)
+				repartir(enLinea(a, origen, direccion, largo, h.radio), nil)
+			elseif h.forma == "area" then
+				repartir(enCirculo(a, punto, h.radio), punto)
+			elseif h.forma == "proyectil" then
+				local grande = h.radio > 4
+				Combate.proyectil(a, aqui + direccion * 3, direccion, h.velocidad or 80, h.alcance, 2, familia, h.radio, function(centro)
+					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = h.radio, grande = grande })
+					repartir(enCirculo(a, centro, h.radio), centro)
+				end)
+			end
+			if h.golpes and i < h.golpes then
+				task.wait(h.intervalo or 0.3)
+			end
+		end
+	end)
+end
+
+local function pasoProyectiles(dt: number)
+	for i = #proyectiles, 1, -1 do
+		local p = proyectiles[i]
+		local avance = math.min(p.velocidad * dt, p.queda)
+		local fin: Vector3? = nil
+		local pared = workspace:Raycast(p.pos, p.dir * avance, rayos)
+		if pared then
+			avance = (pared.Position - p.pos).Magnitude
+			fin = pared.Position
+		end
+		-- el primero que toque
+		local mejor = math.huge
+		for _, b in enLinea(p.a, p.pos, p.dir, avance, p.radio) do
+			if Combate.puedeDanar(p.a, b) then
+				local pb = b.posicion() :: Vector3
+				local d = (pb - p.pos).Magnitude
+				if d < mejor then
+					mejor = d
+					fin = p.pos + p.dir * math.clamp((pb - p.pos):Dot(p.dir), 0, avance)
+				end
+			end
+		end
+		p.pos += p.dir * avance
+		p.queda -= avance
+		if not fin and p.queda <= 0.01 then
+			fin = p.pos
+		end
+		if fin then
+			table.remove(proyectiles, i)
+			Combate.efecto("fin", fin, { id = p.id })
+			p.alChocar(fin)
+		end
+	end
+end
+
+function Combate.iniciar(mapa: Folder)
+	rayos.FilterDescendantsInstances = { mapa }
+	RunService.Heartbeat:Connect(pasoProyectiles)
+	-- quemaduras: una vez por segundo
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local ahora = os.clock()
+			for _, b in (function()
+				local lista: { Entidad } = {}
+				for e in Combate.entidades do
+					table.insert(lista, e)
+				end
+				return lista
+			end)() do
+				local pos = b.posicion()
+				if pos and ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
+					local dano = math.max(1, math.floor(b.ardeDano + 0.5))
+					b.golpeado = ahora
+					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
+					b.quitarVida(dano, b.ardeDe)
+				end
+			end
+		end
+	end)
+end
+
+return Combate
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">Datos</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Guardado con candado de sesión: sólo un servidor a la vez puede escribir tu partida.
+-- Las escrituras de cada jugador van en fila, así una vieja nunca pisa a una nueva.
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+
+local Botin = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Botin"))
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
+local Habilidades = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Habilidades"))
+
+local Datos = {}
+
+export type Partida = {
+	version: number,
+	nivel: number,
+	exp: number,
+	puntos: number,
+	atributos: { [string]: number },
+	monedas: number,
+	objetos: { [string]: boolean }, -- "Espada|3" = true
+	arma: string,
+	poder: string,
+	intentosJefe: number,
+	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
+	mision: number,
+	avance: number,
+	victorias: number,
+}
+
+local CANDADO_VENCE = 10 * 60
+local SERVIDOR = if RunService:IsStudio() then "studio-" .. HttpService:GenerateGUID(false) else game.JobId
+
+local almacen: DataStore? = nil
+do
+	local ok, r = pcall(function()
+		return DataStoreService:GetDataStore(if RunService:IsStudio() then "Reliquias_Studio" else "Reliquias_v1")
+	end)
+	if ok then
+		almacen = r
+	else
+		warn("[Datos] Sin guardado:", r)
+	end
+end
+
+function Datos.nueva(): Partida
+	return {
+		version = 1, nivel = 1, exp = 0, puntos = 0,
+		atributos = { Vida = 0, Arma = 0, Poder = 0, Energia = 0 },
+		monedas = 0, objetos = { ["Espada|1"] = true }, arma = "Espada|1", poder = "",
+		intentosJefe = 0, cofres = {}, mision = 1, avance = 0, victorias = 0,
+	}
+end
+
+local function entero(v: any, defecto: number, minimo: number, maximo: number): number
+	if type(v) ~= "number" or not math.isfinite(v) then
+		return defecto
+	end
+	return math.clamp(math.floor(v), minimo, maximo)
+end
+
+-- Convierte lo guardado en una partida válida, aunque le falten campos o tenga basura.
+function Datos.normalizar(crudo: any): Partida
+	local p = Datos.nueva()
+	if type(crudo) ~= "table" then
+		return p
+	end
+	p.nivel = entero(crudo.nivel, 1, 1, Config.NivelMaximo)
+	p.exp = entero(crudo.exp, 0, 0, 1e9)
+	p.monedas = entero(crudo.monedas, 0, 0, 1e9)
+	p.intentosJefe = entero(crudo.intentosJefe, 0, 0, 1000)
+	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
+	p.avance = entero(crudo.avance, 0, 0, 1000)
+	p.victorias = entero(crudo.victorias, 0, 0, 1e9)
+	local gastados = 0
+	if type(crudo.atributos) == "table" then
+		for _, nombre in Config.Atributos do
+			p.atributos[nombre] = entero(crudo.atributos[nombre], 0, 0, Config.TopeAtributo)
+			gastados += p.atributos[nombre]
+		end
+	end
+	-- los puntos libres se calculan: nunca hay más de los que da tu nivel
+	local total = (p.nivel - 1) * Config.PuntosPorNivel
+	if gastados > total then
+		p.atributos = { Vida = 0, Arma = 0, Poder = 0, Energia = 0 }
+		gastados = 0
+	end
+	p.puntos = total - gastados
+	if type(crudo.objetos) == "table" then
+		for clave, valor in crudo.objetos do
+			if type(clave) == "string" and valor == true then
+				local familia = Botin.leer(clave)
+				if familia and Habilidades.Familias[familia] then
+					p.objetos[clave] = true
+				end
+			end
+		end
+	end
+	if type(crudo.cofres) == "table" then
+		for id, hora in crudo.cofres do
+			if type(id) == "string" then
+				p.cofres[id] = entero(hora, 0, 0, os.time() + 3600)
+			end
+		end
+	end
+	local function equipado(clave: any, tipo: string): string?
+		if type(clave) == "string" and p.objetos[clave] then
+			local familia = Botin.leer(clave)
+			if familia and Habilidades.Familias[familia].tipo == tipo then
+				return clave
+			end
+		end
+		return nil
+	end
+	p.arma = equipado(crudo.arma, "arma") or "Espada|1"
+	p.poder = equipado(crudo.poder, "poder") or ""
+	return p
+end
+
+local function clave(userId: number): string
+	return "User_" .. userId
+end
+
+local enFila: { [number]: number } = {} -- escrituras sin terminar de cada jugador
+
+-- Devuelve la partida y si se podrá guardar (false = se juega, pero esta vez no se guarda).
+function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boolean)
+	local store = almacen
+	if not store then
+		return Datos.nueva(), false
+	end
+	-- Si salió y volvió enseguida a este mismo servidor, su último guardado puede seguir en la fila.
+	while (enFila[userId] or 0) > 0 do
+		task.wait(0.1)
+	end
+	local intentos = if RunService:IsStudio() then 1 else 5
+	for intento = 1, intentos do
+		local ocupada = false
+		local ok, resultado = pcall(function()
+			return (store :: any):UpdateAsync(clave(userId), function(viejo: any)
+				local registro = if type(viejo) == "table" then viejo else {}
+				local c = registro.candado
+				ocupada = type(c) == "table" and c.servidor ~= SERVIDOR and type(c.hora) == "number" and os.time() - c.hora < CANDADO_VENCE
+				if ocupada then
+					return nil
+				end
+				registro.candado = { servidor = SERVIDOR, hora = os.time() }
+				return registro, { userId }
+			end)
+		end)
+		if ok and not ocupada then
+			return Datos.normalizar(if type(resultado) == "table" then (resultado :: any).datos else nil), true
+		end
+		if not ok then
+			warn("[Datos] No se pudo cargar:", resultado)
+		end
+		if not sigueAqui() then
+			break
+		end
+		if intento < intentos then
+			task.wait(intento * 2)
+		end
+	end
+	return Datos.nueva(), false
+end
+
+local turno: { [number]: thread | boolean } = {}
+local cerrados: { [number]: boolean } = {}
+local pendientes = 0
+
+function Datos.abrir(userId: number)
+	cerrados[userId] = nil
+end
+
+-- soltar = true al salir: guarda y libera el candado para el siguiente servidor.
+function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boolean
+	local store = almacen
+	if not store or cerrados[userId] then
+		return false
+	end
+	if soltar then
+		cerrados[userId] = true -- nada más se guarda después de esta
+	end
+	pendientes += 1
+	enFila[userId] = (enFila[userId] or 0) + 1
+	while turno[userId] do
+		task.wait(0.1)
+	end
+	turno[userId] = true
+	local exito = false
+	for intento = 1, if soltar then 4 else 2 do
+		local ok, err = pcall(function()
+			(store :: any):UpdateAsync(clave(userId), function(viejo: any)
+				local registro = if type(viejo) == "table" then viejo else {}
+				local c = registro.candado
+				if type(c) == "table" and c.servidor ~= SERVIDOR then
+					return nil -- otro servidor tiene la partida: no la pisamos
+				end
+				registro.datos = partida
+				registro.candado = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
+				return registro, { userId }
+			end)
+		end)
+		if ok then
+			exito = true
+			break
+		end
+		warn("[Datos] No se pudo guardar:", err)
+		task.wait(intento)
+	end
+	turno[userId] = nil
+	pendientes -= 1
+	enFila[userId] = if enFila[userId] > 1 then enFila[userId] - 1 else nil
+	return exito
+end
+
+-- Al apagarse el servidor: espera a que terminen todas las escrituras.
+function Datos.esperarPendientes(segundos: number)
+	local limite = os.clock() + segundos
+	while pendientes > 0 and os.clock() < limite do
+		task.wait(0.1)
+	end
+end
+
+return Datos
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">Enemigos</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Guardianes, espíritus y el jefe. El servidor sólo mueve una pieza invisible por enemigo;
+-- cada cliente dibuja y anima el cuerpo (menos red y movimiento más suave).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Combate = require(script.Parent.Combate)
+local Jugadores = require(script.Parent.Jugadores)
+local Mapa = require(script.Parent.Mapa)
+
+type Enemigo = {
+	tipo: string, info: Config.InfoEnemigo, raiz: BasePart, entidad: Combate.Entidad,
+	casa: Vector3, pos: Vector3, mira: Vector3, vida: number, vidaMax: number, vivo: boolean,
+	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
+	listo: number, empuje: Vector3, empujeHasta: number, danos: { [Player]: number },
+	-- jefe
+	turno: number, carga: Vector3?, cargaHasta: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number,
+}
+
+local Enemigos = {}
+local lista: { Enemigo } = {}
+local azar = Random.new()
+local carpeta = Instance.new("Folder")
+carpeta.Name = "Enemigos"
+carpeta.Parent = workspace
+
+local crear: (string, Vector3) -> Enemigo
+
+function Enemigos.lista(): { Enemigo }
+	return lista
+end
+
+local function plano(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function morir(m: Enemigo)
+	if not m.vivo then
+		return
+	end
+	m.vivo = false
+	Combate.quitar(m.entidad)
+	local i = table.find(lista, m)
+	if i then
+		table.remove(lista, i)
+	end
+	Combate.efecto("muerte", m.pos, { pos = m.pos, tipo = m.tipo })
+	m.raiz:Destroy()
+	local jefe = m.tipo == "Coloso"
+	for j, dano in m.danos do
+		if j.Parent and (not jefe or dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio) then
+			Jugadores.darMonedas(j, m.info.monedas)
+			Jugadores.darExp(j, m.info.exp)
+			if jefe then
+				Jugadores.premioJefe(j)
+			else
+				Jugadores.mision(j, "cazar")
+			end
+		end
+	end
+	task.delay(m.info.reaparece, crear, m.tipo, m.casa)
+end
+
+function crear(tipo: string, casa: Vector3): Enemigo
+	local info = Config.Enemigos[tipo]
+	local raiz = Instance.new("Part")
+	raiz.Name = tipo
+	raiz.Size = Vector3.new(info.radio * 2, info.altura, info.radio * 2)
+	raiz.Transparency = 1
+	raiz.Anchored = true
+	raiz.CanCollide = false
+	raiz.CanTouch = false
+	raiz.CanQuery = false
+	raiz:SetAttribute("Tipo", tipo)
+	raiz:SetAttribute("Vida", info.vida)
+	raiz:SetAttribute("VidaMax", info.vida)
+	local m: Enemigo = nil :: any -- se llena abajo
+	local entidad = Combate.nueva({
+		nombre = tipo, jugador = nil, radio = info.radio, pesado = tipo == "Coloso",
+		posicion = function()
+			return if m.vivo then m.pos + Vector3.new(0, 3, 0) else nil
+		end,
+		elemento = function()
+			return info.elemento
+		end,
+		arma = function()
+			return nil
+		end,
+		quitarVida = function(cantidad, atacante)
+			if not m.vivo then
+				return
+			end
+			local j = if atacante then atacante.jugador else nil
+			if j then
+				m.danos[j] = (m.danos[j] or 0) + math.min(cantidad, m.vida)
+				if not m.objetivo then
+					m.objetivo = j
+				end
+			end
+			m.vida -= cantidad
+			m.raiz:SetAttribute("Vida", math.max(0, math.ceil(m.vida)))
+			if m.vida <= 0 then
+				morir(m)
+			end
+		end,
+		curar = function() end,
+		mover = function(velocidad, duracion)
+			m.empuje = plano(velocidad)
+			m.empujeHasta = os.clock() + duracion
+		end,
+	})
+	m = {
+		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
+		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0,
+		empuje = Vector3.zero, empujeHasta = 0, danos = {}, turno = 0, carga = nil, cargaHasta = 0, cargados = {}, vistos = {}, vacio = 0,
+	} :: Enemigo
+	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
+	raiz.Parent = carpeta
+	table.insert(lista, m)
+	return m
+end
+
+-- ¿Este jugador puede ser perseguido? (no dentro del refugio; el jefe no sale del templo)
+local function valido(m: Enemigo, j: Player): Vector3?
+	local p = Jugadores.posicion(j)
+	if not p or Config.dentro(Config.Pueblo, p) then
+		return nil
+	end
+	if m.tipo == "Coloso" and not Config.dentro(Config.Templo, p) then
+		return nil
+	end
+	return if plano(p - m.casa).Magnitude < m.info.correa then p else nil
+end
+
+local function buscar(m: Enemigo): (Player?, Vector3?)
+	local actual = m.objetivo
+	if actual then
+		local p = valido(m, actual)
+		if p then
+			return actual, p
+		end
+		m.objetivo = nil
+	end
+	local mejor, mejorPos, mejorDist = nil :: Player?, nil :: Vector3?, m.info.alerta
+	for _, j in Players:GetPlayers() do
+		local p = valido(m, j)
+		if p and (p - m.pos).Magnitude < mejorDist then
+			mejor, mejorPos, mejorDist = j, p, (p - m.pos).Magnitude
+		end
+	end
+	m.objetivo = mejor
+	return mejor, mejorPos
+end
+
+-- Avanza sin atravesar paredes: si choca, resbala a un lado.
+local function andar(m: Enemigo, dir: Vector3, distancia: number): boolean
+	local altura = Vector3.new(0, 2.5, 0)
+	for _, giro in { 0, 45, -45, 90, -90 } do
+		local d = CFrame.Angles(0, math.rad(giro), 0):VectorToWorldSpace(dir)
+		local choque = workspace:Raycast(m.pos + altura, d * (distancia + m.info.radio), Combate.rayos)
+		if not choque then
+			local nueva = m.pos + d * distancia
+			if not Config.dentro(Config.Pueblo, nueva) and (m.tipo ~= "Coloso" or Config.dentro(Config.Templo, nueva)) then
+				m.pos = nueva
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function anunciar(m: Enemigo, gesto: string, segundos: number)
+	Combate.efecto("gesto", m.pos, { raiz = m.raiz, gesto = gesto, dur = segundos })
+end
+
+-- Marca un círculo en el suelo y golpea ahí después de `aviso` segundos.
+local function golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any)
+	Combate.efecto("aviso", centro, { pos = centro, radio = radio, dur = aviso })
+	task.delay(aviso, function()
+		if not m.vivo or os.clock() < m.entidad.aturdido then
+			return
+		end
+		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10 })
+		for _, b in Combate.enCirculo(m.entidad, centro + Vector3.new(0, 3, 0), radio - 1) do
+			Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = centro })
+		end
+	end)
+end
+
+local function orbe(m: Enemigo, dir: Vector3, velocidad: number, dano: number, alcance: number)
+	Combate.proyectil(m.entidad, m.pos + Vector3.new(0, 3, 0) + dir * m.info.radio, dir, velocidad, alcance, 1.5, m.info.elemento or "Hielo", 3, function(centro)
+		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento, radio = 4, grande = false })
+		for _, b in Combate.enCirculo(m.entidad, centro, 3) do
+			Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, centro = centro })
+		end
+	end)
+end
+
+-- ===== Ataques del Coloso =====
+local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
+	m.turno += 1
+	local furia = m.vida < m.vidaMax * 0.5
+	local lejos = plano(pos - m.pos).Magnitude
+	local cual = m.turno % (if furia then 4 else 3)
+	if cual == 1 and lejos > 30 then
+		cual = 2
+	end
+	if cual == 1 then -- puñetazo al suelo
+		anunciar(m, "golpe", 1)
+		golpeAvisado(m, m.pos, 24, 1, m.info.dano, "empujar")
+		m.ocupado = ahora + 1.4
+	elseif cual == 2 then -- embestida: esquívala hacia un lado
+		anunciar(m, "carga", 0.9)
+		local dir = plano(pos - m.pos)
+		m.carga = if dir.Magnitude > 0.1 then dir.Unit else m.mira
+		m.mira = m.carga :: Vector3
+		m.cargados = {}
+		m.cargaHasta = ahora + 0.9 + 1.1
+		m.ocupado = m.cargaHasta + (if furia then 0.8 else 1.6) -- queda cansado: momento de atacar
+		Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = m.carga, largo = 65, ancho = 16, dur = 0.9 })
+	elseif cual == 0 then -- anillo de orbes: pasa por los huecos
+		anunciar(m, "orbes", 0.8)
+		m.ocupado = ahora + 1.4
+		task.delay(0.8, function()
+			local n = if furia then 14 else 10
+			local giro = azar:NextNumber() * math.pi
+			for i = 1, n do
+				if not m.vivo then
+					return
+				end
+				local a = giro + i / n * math.pi * 2
+				orbe(m, Vector3.new(math.cos(a), 0, math.sin(a)), 32, m.info.dano * 0.6, 75)
+			end
+		end)
+	else -- eclipse (sólo con menos de media vida): zonas oscuras bajo cada jugador
+		anunciar(m, "eclipse", 1.2)
+		m.ocupado = ahora + 2
+		for _, j in Players:GetPlayers() do
+			local p = valido(m, j)
+			if p then
+				golpeAvisado(m, Vector3.new(p.X, 0, p.Z), 13, 1.2, m.info.dano * 1.2, "aturdir")
+			end
+		end
+		for _ = 1, 4 do
+			local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(10, 60)
+			golpeAvisado(m, m.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), 13, 1.2, m.info.dano * 1.2, "aturdir")
+		end
+	end
+	m.listo = m.ocupado + (if furia then 0.5 else 1.1)
+end
+
+local function vigilarTemplo(m: Enemigo, dt: number)
+	local hay = false
+	for _, j in Players:GetPlayers() do
+		if valido(m, j) then
+			hay = true
+			if not m.vistos[j] then -- cada jugador extra le da más vida
+				m.vistos[j] = true
+				local cuantos = 0
+				for _ in m.vistos do
+					cuantos += 1
+				end
+				if cuantos > 1 then
+					local extra = m.info.vida * Config.Jefe.VidaPorJugadorExtra
+					local fraccion = m.vida / m.vidaMax
+					m.vidaMax += extra
+					m.vida = m.vidaMax * fraccion
+					m.raiz:SetAttribute("VidaMax", m.vidaMax)
+					m.raiz:SetAttribute("Vida", math.ceil(m.vida))
+				end
+				Jugadores.aviso(j, "🌑 El Coloso del Eclipse despierta…", "mal")
+			end
+		end
+	end
+	m.vacio = if hay then 0 else m.vacio + dt
+	if m.vacio > Config.Jefe.ReinicioSinJugadores and (m.vida < m.vidaMax or next(m.vistos)) then
+		m.vistos, m.danos, m.turno = {}, {}, 0
+		m.vidaMax = m.info.vida
+		m.vida = m.vidaMax
+		m.pos = m.casa
+		m.raiz:SetAttribute("VidaMax", m.vidaMax)
+		m.raiz:SetAttribute("Vida", m.vida)
+	end
+end
+
+local function pensar(m: Enemigo, dt: number, ahora: number)
+	if m.tipo == "Coloso" then
+		vigilarTemplo(m, dt)
+	end
+	if ahora < m.empujeHasta then
+		andar(m, if m.empuje.Magnitude > 0.1 then m.empuje.Unit else m.mira, m.empuje.Magnitude * dt)
+	end
+	if ahora < m.entidad.aturdido then
+		return
+	end
+	local rapidez = m.info.velocidad * (if ahora < m.entidad.lento then 0.5 else 1)
+
+	-- embestida del jefe en curso
+	local carga = m.carga
+	if carga then
+		if ahora > m.cargaHasta then
+			m.carga = nil
+		elseif ahora > m.cargaHasta - 1.1 then
+			local antes = m.pos
+			local nueva = m.pos + carga * 58 * dt
+			if Config.dentro(Config.Templo, nueva + carga * 8) then
+				m.pos = nueva
+			end
+			for _, b in Combate.enCirculo(m.entidad, antes + Vector3.new(0, 3, 0), 9) do
+				if b.jugador and not m.cargados[b] then
+					if Combate.golpear(m.entidad, b, m.info.dano * 1.3, { familia = "Sombra", rareza = 1, fuerza = 1, efecto = "empujar", centro = m.pos }) > 0 then
+						m.cargados[b] = true
+					end
+				end
+			end
+		end
+		return
+	end
+	if ahora < m.ocupado then
+		return
+	end
+
+	local _, pos = buscar(m)
+	if pos then
+		local hacia = plano(pos - m.pos)
+		local d = hacia.Magnitude
+		if d > 0.1 then
+			m.mira = hacia.Unit
+		end
+		if m.tipo == "Coloso" then
+			if ahora > m.listo then
+				ataqueJefe(m, pos, ahora)
+			elseif d > 12 then
+				andar(m, m.mira, rapidez * dt)
+			end
+		elseif m.tipo == "Guardian" then
+			if d < m.info.alcance and ahora > m.listo then
+				anunciar(m, "golpe", 0.55)
+				golpeAvisado(m, m.pos + m.mira * 5, 6.5, 0.55, m.info.dano, nil)
+				m.ocupado = ahora + 0.9
+				m.listo = ahora + m.info.espera
+			elseif d > m.info.alcance * 0.7 then
+				andar(m, m.mira, math.min(rapidez * dt, d))
+			end
+		else -- espíritu: guarda distancia y dispara
+			if d < m.info.alcance and ahora > m.listo then
+				anunciar(m, "orbes", 0.5)
+				m.ocupado = ahora + 0.6
+				m.listo = ahora + m.info.espera
+				local dir = m.mira
+				task.delay(0.5, function()
+					if m.vivo and os.clock() > m.entidad.aturdido then
+						orbe(m, dir, 45, m.info.dano, 60)
+					end
+				end)
+			elseif d > m.info.alcance * 0.8 then
+				andar(m, m.mira, rapidez * dt)
+			elseif d < 16 then
+				andar(m, -m.mira, rapidez * dt)
+			end
+		end
+		return
+	end
+
+	-- sin objetivo: vuelve a casa curándose y pasea
+	if m.vida < m.vidaMax and m.tipo ~= "Coloso" then
+		m.vida = math.min(m.vidaMax, m.vida + m.vidaMax * 0.1 * dt)
+		m.raiz:SetAttribute("Vida", math.ceil(m.vida))
+		if m.vida >= m.vidaMax then
+			m.danos = {}
+		end
+	end
+	local hacia = plano(m.paseo - m.pos)
+	if hacia.Magnitude < 2 or not andar(m, hacia.Unit, rapidez * 0.5 * dt) then
+		if m.tipo == "Coloso" then
+			m.paseo = m.casa
+		else
+			local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(0, 18)
+			m.paseo = m.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		end
+		m.ocupado = ahora + azar:NextNumber(0.5, 2.5)
+	else
+		m.mira = hacia.Unit
+	end
+end
+
+function Enemigos.iniciar(mapa: Mapa.Datos)
+	for _, punto in mapa.enemigos do
+		crear(punto.tipo, punto.pos)
+	end
+	local acumulado = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acumulado += dt
+		if acumulado < 0.05 then
+			return -- 20 veces por segundo bastan; el cliente suaviza
+		end
+		local paso = math.min(acumulado, 0.2)
+		acumulado = 0
+		local ahora = os.clock()
+		-- los enemigos sin nadie cerca no gastan nada
+		local cerca = {}
+		for _, j in Players:GetPlayers() do
+			local p = Jugadores.posicion(j)
+			if p then
+				table.insert(cerca, p)
+			end
+		end
+		for i = #lista, 1, -1 do
+			local m = lista[i]
+			local activo = m.tipo == "Coloso"
+			for _, p in cerca do
+				activo = activo or (p - m.pos).Magnitude < 170
+			end
+			if activo and m.vivo then
+				pensar(m, paso, ahora)
+				local centro = m.pos + Vector3.new(0, m.info.altura / 2, 0)
+				local cf = CFrame.lookAt(centro, centro + m.mira)
+				if m.raiz.CFrame ~= cf then
+					m.raiz.CFrame = cf
+				end
+			end
+		end
+	end)
+end
+
+return Enemigos
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Estado de cada jugador: nivel, atributos, inventario, energía, misiones y PvP.
+-- El cliente ve su información por atributos del Player; aquí se decide todo.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Datos = require(script.Parent.Datos)
+local Combate = require(script.Parent.Combate)
+
+export type Estado = {
+	jugador: Player,
+	partida: Datos.Partida,
+	puedeGuardar: boolean,
+	entidad: Combate.Entidad,
+	energia: number,
+	modo: "arma" | "poder",
+	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
+	ultima: { [string]: number }, -- límite de frecuencia por acción
+	agresor: Player?,
+	ultimaPos: Vector3?,
+	sospechas: number,
+	victimas: { [number]: number },
+	muerto: boolean,
+}
+
+local Jugadores = {}
+local estados: { [Player]: Estado } = {}
+local azar = Random.new()
+
+function Jugadores.estado(j: Player): Estado?
+	return estados[j]
+end
+function Jugadores.todos(): { [Player]: Estado }
+	return estados
+end
+function Jugadores.aviso(j: Player, texto: string, tipo: string?)
+	Remotos.Aviso:FireClient(j, texto, tipo or "bien")
+end
+
+local function permitir(e: Estado, accion: string, espera: number): boolean
+	local ahora = os.clock()
+	if ahora < (e.ultima[accion] or 0) then
+		return false
+	end
+	e.ultima[accion] = ahora + espera
+	return true
+end
+
+local function humanoide(j: Player): Humanoid?
+	local c = j.Character
+	return if c then c:FindFirstChildOfClass("Humanoid") else nil
+end
+
+function Jugadores.posicion(j: Player): Vector3?
+	local e, c, h = estados[j], j.Character, humanoide(j)
+	local r = if c then c:FindFirstChild("HumanoidRootPart") else nil
+	if e and not e.muerto and h and h.Health > 0 and r and r:IsA("BasePart") then
+		return r.Position
+	end
+	return nil
+end
+
+local function vidaMaxima(p: Datos.Partida): number
+	return Config.Jugador.VidaBase + p.atributos.Vida * Config.Jugador.VidaPorPunto
+end
+local function energiaMaxima(p: Datos.Partida): number
+	return Config.Jugador.EnergiaBase + p.atributos.Energia * Config.Jugador.EnergiaPorPunto
+end
+
+local function publicar(e: Estado)
+	local p, j = e.partida, e.jugador
+	j:SetAttribute("Nivel", p.nivel)
+	j:SetAttribute("Exp", p.exp)
+	j:SetAttribute("ExpSubir", if p.nivel < Config.NivelMaximo then Config.expParaSubir(p.nivel) else 0)
+	j:SetAttribute("Puntos", p.puntos)
+	j:SetAttribute("Monedas", p.monedas)
+	j:SetAttribute("Arma", p.arma)
+	j:SetAttribute("Poder", p.poder)
+	j:SetAttribute("Modo", e.modo)
+	j:SetAttribute("EnergiaMax", energiaMaxima(p))
+	j:SetAttribute("IntentosJefe", p.intentosJefe)
+	for _, a in Config.Atributos do
+		j:SetAttribute("Atr" .. a, p.atributos[a])
+	end
+	local m = Config.Misiones[p.mision]
+	local avance = if m.meta then " (" .. p.avance .. "/" .. m.meta .. ")" else ""
+	j:SetAttribute("Mision", m.texto .. avance)
+	j:SetAttribute("Objetivo", m.objetivo or "")
+	local marcador = j:FindFirstChild("leaderstats")
+	if marcador then
+		(marcador:FindFirstChild("Nivel") :: IntValue).Value = p.nivel;
+		(marcador:FindFirstChild("Victorias") :: IntValue).Value = p.victorias
+	end
+end
+
+local function mandarInventario(e: Estado)
+	local lista = {}
+	for clave in e.partida.objetos do
+		table.insert(lista, clave)
+	end
+	Remotos.Inventario:FireClient(e.jugador, lista)
+end
+
+function Jugadores.darExp(j: Player, cantidad: number)
+	local e = estados[j]
+	if not e then
+		return
+	end
+	local p = e.partida
+	p.exp += cantidad
+	local subio = false
+	while p.nivel < Config.NivelMaximo and p.exp >= Config.expParaSubir(p.nivel) do
+		p.exp -= Config.expParaSubir(p.nivel)
+		p.nivel += 1
+		p.puntos += Config.PuntosPorNivel
+		subio = true
+	end
+	if p.nivel >= Config.NivelMaximo then
+		p.exp = 0
+	end
+	if subio then
+		local h = humanoide(j)
+		if h and h.Health > 0 then
+			h.Health = h.MaxHealth
+		end
+		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! Tienes {p.puntos} puntos para repartir (M)`, "nivel")
+		local pos = Jugadores.posicion(j)
+		if pos then
+			Combate.efecto("nivel", pos, { pos = pos })
+		end
+	end
+	publicar(e)
+end
+
+function Jugadores.darMonedas(j: Player, cantidad: number)
+	local e = estados[j]
+	if e then
+		e.partida.monedas = math.max(0, e.partida.monedas + cantidad)
+		publicar(e)
+	end
+end
+
+function Jugadores.mision(j: Player, id: string)
+	local e = estados[j]
+	local m = e and Config.Misiones[e.partida.mision]
+	if not e or not m or m.id ~= id or id == "fin" then
+		return
+	end
+	local p = e.partida
+	p.avance += 1
+	if p.avance >= (m.meta or 1) then
+		p.mision += 1
+		p.avance = 0
+		Jugadores.aviso(j, "✅ ¡Misión cumplida! +40 exp, +25 monedas", "bien")
+		p.monedas += 25
+		Jugadores.darExp(j, 40)
+	else
+		publicar(e)
+	end
+end
+
+function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string)
+	local e = estados[j]
+	if not e then
+		return
+	end
+	local p = e.partida
+	local clave = Botin.clave(familia, rareza)
+	local repetida = p.objetos[clave] == true
+	if repetida then
+		p.monedas += Botin.Rarezas[rareza].venta
+	else
+		p.objetos[clave] = true
+		if p.poder == "" and Habilidades.Familias[familia].tipo == "poder" then
+			p.poder = clave
+		end
+	end
+	publicar(e)
+	mandarInventario(e)
+	Remotos.Botin:FireClient(j, clave, repetida, origen)
+	if rareza >= 5 and not repetida then
+		for _, otro in Players:GetPlayers() do
+			Jugadores.aviso(otro, `{Botin.Rarezas[rareza].icono} {j.DisplayName} consiguió {Habilidades.Familias[familia].nombre} ({Botin.Rarezas[rareza].nombre})`, "nivel")
+		end
+	end
+end
+
+-- Objeto al azar de una tabla de probabilidades (cofres y jefes).
+function Jugadores.sortear(j: Player, tabla: string, origen: string)
+	local opciones = {}
+	for _, familia in Habilidades.Orden do
+		if not Habilidades.Familias[familia].soloJefe then
+			table.insert(opciones, familia)
+		end
+	end
+	Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], Botin.sortear(tabla, azar:NextNumber()), origen)
+end
+
+-- Premio del jefe: su poder propio (con suerte acumulada) o un objeto normal.
+function Jugadores.premioJefe(j: Player)
+	local e = estados[j]
+	if not e then
+		return
+	end
+	local p = e.partida
+	local prob = Config.Jefe.ProbabilidadPropia + p.intentosJefe * Config.Jefe.SuertePorIntento
+	if azar:NextNumber() * 100 < prob then
+		p.intentosJefe = 0
+		Jugadores.darObjeto(j, Config.Jefe.PoderPropio, Botin.sortear("Jefe", azar:NextNumber()), "Coloso del Eclipse")
+	else
+		p.intentosJefe += 1
+		Jugadores.sortear(j, "Jefe", "Coloso del Eclipse")
+	end
+	Jugadores.mision(j, "jefe")
+end
+
+-- ===== PvP =====
+local function derrotaPvP(e: Estado)
+	local agresor = e.agresor
+	e.agresor = nil
+	if not agresor or agresor == e.jugador or os.clock() - e.entidad.peleando > Config.PvP.EnCombate then
+		return
+	end
+	local g = estados[agresor]
+	if not g then
+		return
+	end
+	local id = e.jugador.UserId
+	if os.clock() - (g.victimas[id] or -1e9) < Config.PvP.RepetirVictima then
+		Jugadores.aviso(agresor, "Ya venciste a este jugador hace poco: sin premio", "mal")
+		return
+	end
+	g.victimas[id] = os.clock()
+	local botin = math.min(Config.PvP.TopeMonedas, math.floor(e.partida.monedas * Config.PvP.PierdeMonedas))
+	e.partida.monedas -= botin
+	publicar(e)
+	g.partida.victorias += 1
+	g.partida.monedas += botin
+	Jugadores.aviso(agresor, `⚔️ ¡Venciste a {e.jugador.DisplayName}! +{botin} monedas`, "nivel")
+	Jugadores.aviso(e.jugador, `💀 {agresor.DisplayName} te venció. Perdiste {botin} monedas`, "mal")
+	Jugadores.darExp(agresor, Config.PvP.Exp)
+end
+
+-- ===== Aparecer =====
+local function alAparecer(e: Estado, personaje: Model)
+	local h = personaje:WaitForChild("Humanoid", 10)
+	if not (h and h:IsA("Humanoid")) then
+		return
+	end
+	e.muerto = false
+	e.ultimaPos = nil
+	e.agresor = nil
+	local ent = e.entidad
+	ent.arde, ent.lento, ent.aturdido, ent.golpeado = 0, 0, 0, -100
+	ent.invulnerable = os.clock() + 2
+	h.MaxHealth = vidaMaxima(e.partida)
+	h.Health = h.MaxHealth
+	h.UseJumpPower = false
+	h.WalkSpeed = Config.Jugador.Velocidad
+	h.JumpHeight = Config.Jugador.Salto
+	e.energia = energiaMaxima(e.partida)
+	h.Died:Once(function()
+		e.muerto = true
+		derrotaPvP(e)
+		task.wait(Config.Jugador.Reaparece)
+		local j = e.jugador
+		if j.Parent and estados[j] == e and j.Character == personaje then
+			pcall(function()
+				j:LoadCharacterAsync()
+			end)
+		end
+	end)
+end
+
+local function alEntrar(j: Player)
+	if estados[j] then
+		return
+	end
+	local partida, puedeGuardar = Datos.cargar(j.UserId, function()
+		return j.Parent ~= nil
+	end)
+	Datos.abrir(j.UserId)
+	if not j.Parent then
+		if puedeGuardar then
+			Datos.guardar(j.UserId, partida, true)
+		end
+		return
+	end
+	local e: Estado = nil :: any -- se llena abajo; las funciones de la entidad lo usan después
+	local entidad = Combate.nueva({
+		nombre = j.Name, jugador = j, radio = 2, pesado = false,
+		posicion = function()
+			return Jugadores.posicion(j)
+		end,
+		elemento = function()
+			local f = Botin.leer(e.partida.poder)
+			return f
+		end,
+		arma = function()
+			local f = Botin.leer(e.partida.arma)
+			return f
+		end,
+		quitarVida = function(cantidad, atacante)
+			local h = humanoide(j)
+			if h and h.Health > 0 then
+				if atacante and atacante.jugador then
+					e.agresor = atacante.jugador
+				end
+				h.Health = math.max(0, h.Health - cantidad)
+			end
+		end,
+		curar = function(cantidad)
+			local h = humanoide(j)
+			if h and h.Health > 0 then
+				h.Health = math.min(h.MaxHealth, h.Health + cantidad)
+			end
+		end,
+		mover = function(velocidad, duracion)
+			Remotos.Impulso:FireClient(j, velocidad, duracion)
+		end,
+	})
+	e = {
+		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "arma",
+		recargas = {}, ultima = {}, agresor = nil, ultimaPos = nil, sospechas = 0, victimas = {}, muerto = true,
+	} :: Estado
+	estados[j] = e
+	j.DevEnableMouseLock = false -- Shift se usa para esquivar
+
+	local marcador = Instance.new("Folder")
+	marcador.Name = "leaderstats"
+	for _, nombre in { "Nivel", "Victorias" } do
+		local v = Instance.new("IntValue")
+		v.Name = nombre
+		v.Parent = marcador
+	end
+	marcador.Parent = j
+
+	publicar(e)
+	for id, hora in partida.cofres do
+		j:SetAttribute("Cofre_" .. id, hora)
+	end
+	j:SetAttribute("Guardado", puedeGuardar)
+	mandarInventario(e)
+	j.CharacterAdded:Connect(function(personaje)
+		alAparecer(e, personaje)
+	end)
+	j:LoadCharacterAsync()
+	if not puedeGuardar then
+		Jugadores.aviso(j, "⚠️ No se pudo abrir tu partida guardada: esta vez no se guardará", "mal")
+	end
+end
+
+local function alSalir(j: Player)
+	local e = estados[j]
+	if not e then
+		return
+	end
+	if not e.muerto then
+		derrotaPvP(e) -- salirse en plena pelea cuenta como perder
+	end
+	estados[j] = nil
+	Combate.quitar(e.entidad)
+	if e.puedeGuardar then
+		Datos.guardar(j.UserId, e.partida, true)
+	end
+end
+
+-- ===== Acciones que pide el cliente =====
+local function activo(e: Estado?): Estado?
+	if e and Jugadores.posicion(e.jugador) and os.clock() >= e.entidad.aturdido then
+		return e
+	end
+	return nil
+end
+
+local function usar(j: Player, indice: unknown, apunta: unknown)
+	local e = activo(estados[j])
+	if not e or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
+		return
+	end
+	if not (math.isfinite(apunta.X) and math.isfinite(apunta.Y) and math.isfinite(apunta.Z)) then
+		return
+	end
+	local p = e.partida
+	local familia, rareza = Botin.leer(if e.modo == "arma" then p.arma else p.poder)
+	local pos = Jugadores.posicion(j)
+	if not familia or not pos then
+		return
+	end
+	local h = Habilidades.Familias[familia].habilidades[indice]
+	local ahora = os.clock()
+	local id = familia .. indice
+	if ahora < (e.recargas[id] or 0) or ahora < (e.ultima.Ritmo or 0) then
+		return
+	end
+	if e.energia < h.energia then
+		Jugadores.aviso(j, "⚡ Sin energía", "mal")
+		return
+	end
+	e.energia -= h.energia
+	local espera = h.espera * Botin.Rarezas[rareza].espera
+	e.recargas[id] = ahora + espera - 0.05 -- pequeño margen por la conexión
+	e.ultima.Ritmo = ahora + 0.25 -- no se pueden soltar todas las habilidades a la vez
+	j:SetAttribute("Energia", math.floor(e.energia))
+	j:SetAttribute("Rec" .. indice, espera)
+	j:SetAttribute("Uso" .. indice, ((j:GetAttribute("Uso" .. indice) :: number?) or 0) + 1)
+
+	local hacia = Vector3.new(apunta.X - pos.X, 0, apunta.Z - pos.Z)
+	local dir = if hacia.Magnitude > 0.1 then hacia.Unit else Vector3.new(0, 0, -1)
+	local punto = pos
+	if h.forma == "area" then
+		local lejos = Combate.despejado(pos, dir, math.min(hacia.Magnitude, h.alcance))
+		punto = pos + dir * lejos
+	end
+	local atributo = if e.modo == "arma" then p.atributos.Arma else p.atributos.Poder
+	Combate.ejecutar(e.entidad, familia, indice, rareza, 1 + atributo * Config.Jugador.DanoPorPunto, dir, punto)
+end
+
+local function esquivar(j: Player)
+	local e = activo(estados[j])
+	if not e or e.energia < Config.Esquivar.Costo or not permitir(e, "Esquivar", Config.Esquivar.Espera - 0.05) then
+		return
+	end
+	e.energia -= Config.Esquivar.Costo
+	j:SetAttribute("Energia", math.floor(e.energia))
+	e.entidad.invulnerable = math.max(e.entidad.invulnerable, os.clock() + Config.Esquivar.Invulnerable)
+	local pos = Jugadores.posicion(j)
+	if pos then
+		Combate.efecto("esquivar", pos, { quien = j.UserId, pos = pos })
+	end
+end
+
+local function cambiar(j: Player)
+	local e = estados[j]
+	if not e or not permitir(e, "Cambiar", 0.3) then
+		return
+	end
+	if e.modo == "arma" and e.partida.poder == "" then
+		Jugadores.aviso(j, "Aún no tienes poderes: abre cofres o vence jefes", "mal")
+		return
+	end
+	e.modo = if e.modo == "arma" then "poder" else "arma"
+	publicar(e)
+	Jugadores.mision(j, "cambiar")
+end
+
+local function equipar(j: Player, clave: unknown)
+	local e = estados[j]
+	if not e or type(clave) ~= "string" or #clave > 30 or not e.partida.objetos[clave] or not permitir(e, "Equipar", 0.3) then
+		return
+	end
+	if os.clock() - e.entidad.peleando < Config.PvP.EnCombate then
+		Jugadores.aviso(j, "No puedes cambiar de equipo peleando con otro jugador", "mal")
+		return
+	end
+	local familia = Botin.leer(clave)
+	if not familia then
+		return
+	end
+	if Habilidades.Familias[familia].tipo == "arma" then
+		e.partida.arma = clave
+	else
+		e.partida.poder = clave
+	end
+	publicar(e)
+end
+
+local function subirAtributo(j: Player, nombre: unknown)
+	local e = estados[j]
+	if not e or type(nombre) ~= "string" or not permitir(e, "Atributo", 0.05) then
+		return
+	end
+	local p = e.partida
+	local actual = p.atributos[nombre]
+	if not actual or p.puntos < 1 or actual >= Config.TopeAtributo then
+		return
+	end
+	p.atributos[nombre] = actual + 1
+	p.puntos -= 1
+	local h = humanoide(j)
+	if h and nombre == "Vida" and h.Health > 0 then
+		h.MaxHealth = vidaMaxima(p)
+		h.Health += Config.Jugador.VidaPorPunto
+	end
+	publicar(e)
+	Jugadores.mision(j, "punto")
+end
+
+local function comprar(j: Player, que: unknown)
+	local e = activo(estados[j])
+	local pos = Jugadores.posicion(j)
+	if not e or not pos or not permitir(e, "Comprar", 0.5) then
+		return
+	end
+	if que ~= "CofreComun" and que ~= "ReiniciarPuntos" then
+		return
+	end
+	if not Config.dentro(Config.Pueblo, pos) then
+		Jugadores.aviso(j, "La tienda sólo funciona dentro del refugio", "mal")
+		return
+	end
+	local p = e.partida
+	local precio = if que == "CofreComun" then Config.Tienda.CofreComun else Config.Tienda.ReiniciarPuntos
+	if p.monedas < precio then
+		Jugadores.aviso(j, "Te faltan monedas", "mal")
+		return
+	end
+	p.monedas -= precio
+	if que == "CofreComun" then
+		Jugadores.sortear(j, "Comun", "Cofre comprado")
+	else
+		p.atributos = { Vida = 0, Arma = 0, Poder = 0, Energia = 0 }
+		p.puntos = (p.nivel - 1) * Config.PuntosPorNivel
+		local h = humanoide(j)
+		if h then
+			h.MaxHealth = vidaMaxima(p)
+			h.Health = math.min(h.Health, h.MaxHealth)
+		end
+		publicar(e)
+		Jugadores.aviso(j, "Puntos devueltos: repártelos de nuevo", "bien")
+	end
+end
+
+-- ===== Bucles =====
+local function ticRapido(e: Estado, dt: number)
+	local h, pos = humanoide(e.jugador), Jugadores.posicion(e.jugador)
+	if not h or not pos then
+		return
+	end
+	local ahora, ent, p = os.clock(), e.entidad, e.partida
+	local quieto = ahora < ent.aturdido
+	local velocidad = if quieto then 0 elseif ahora < ent.lento then Config.Jugador.Velocidad * 0.55 else Config.Jugador.Velocidad
+	if h.WalkSpeed ~= velocidad then
+		h.WalkSpeed = velocidad
+	end
+	local salto = if quieto then 0 else Config.Jugador.Salto
+	if h.JumpHeight ~= salto then
+		h.JumpHeight = salto
+	end
+	local porSegundo = Config.Jugador.EnergiaPorSegundo + p.atributos.Energia * Config.Jugador.EnergiaRecuperaPorPunto
+	e.energia = math.min(energiaMaxima(p), e.energia + porSegundo * dt)
+	local mostrada = math.floor(e.energia)
+	if e.jugador:GetAttribute("Energia") ~= mostrada then
+		e.jugador:SetAttribute("Energia", mostrada)
+	end
+	if h.Health < h.MaxHealth then
+		if Config.dentro(Config.Pueblo, pos) then
+			h.Health = math.min(h.MaxHealth, h.Health + h.MaxHealth * Config.Jugador.CuraPueblo * dt)
+		elseif ahora - ent.golpeado > Config.Jugador.EsperaCura then
+			h.Health = math.min(h.MaxHealth, h.Health + h.MaxHealth * Config.Jugador.CuraPorSegundo * dt)
+		end
+	end
+end
+
+-- Si alguien se teletransporta con trampas, vuelve a donde estaba (dos avisos seguidos para no castigar un tirón de red).
+local function vigilar(e: Estado)
+	local pos = Jugadores.posicion(e.jugador)
+	local antes = e.ultimaPos
+	if not pos then
+		return
+	end
+	if antes and Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude > 160 then
+		e.sospechas += 1
+		local c = e.jugador.Character
+		if e.sospechas >= 2 and c then
+			c:PivotTo(CFrame.new(antes))
+			e.sospechas = 0
+		end
+		return
+	end
+	e.sospechas = 0
+	e.ultimaPos = pos
+	if pos.Y < -40 then -- cayó fuera del mapa
+		local h = humanoide(e.jugador)
+		if h then
+			h.Health = 0
+		end
+	end
+end
+
+function Jugadores.iniciar()
+	Players.CharacterAutoLoads = false
+	Players.PlayerAdded:Connect(alEntrar)
+	Players.PlayerRemoving:Connect(alSalir)
+	for _, j in Players:GetPlayers() do
+		task.spawn(alEntrar, j)
+	end
+	Remotos.Usar.OnServerEvent:Connect(usar)
+	Remotos.Esquivar.OnServerEvent:Connect(esquivar)
+	Remotos.Cambiar.OnServerEvent:Connect(cambiar)
+	Remotos.Equipar.OnServerEvent:Connect(equipar)
+	Remotos.SubirAtributo.OnServerEvent:Connect(subirAtributo)
+	Remotos.Comprar.OnServerEvent:Connect(comprar)
+
+	task.spawn(function()
+		while true do
+			local dt = task.wait(0.1)
+			for _, e in estados do
+				ticRapido(e, dt)
+			end
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, e in estados do
+				vigilar(e)
+			end
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(90)
+			for j, e in estados do
+				if e.puedeGuardar then
+					task.spawn(Datos.guardar, j.UserId, e.partida, false)
+				end
+			end
+		end
+	end)
+	game:BindToClose(function()
+		for j, e in table.clone(estados) do
+			if e.puedeGuardar then
+				task.spawn(Datos.guardar, j.UserId, e.partida, true)
+			end
+		end
+		Datos.esperarPendientes(25)
+	end)
+end
+
+return Jugadores
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Construye las ruinas con código: refugio, ruinas, templo del jefe y zona roja.
+-- Norte (-Z): ruinas y templo. Sur (+Z): zona roja.
+local Lighting = game:GetService("Lighting")
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
+
+export type Cofre = { id: string, tipo: string, parte: BasePart }
+export type Datos = { carpeta: Folder, cofres: { Cofre }, enemigos: { { tipo: string, pos: Vector3 } } }
+
+local Mapa = {}
+local carpeta: Folder
+local azar = Random.new(4207)
+
+local PIEDRA = Color3.fromRGB(168, 158, 136)
+local PIEDRA_OSCURA = Color3.fromRGB(120, 112, 98)
+local ARENISCA = Color3.fromRGB(205, 182, 135)
+local MUSGO = Color3.fromRGB(96, 128, 72)
+local QUEMADA = Color3.fromRGB(82, 62, 60)
+
+local function pieza(nombre: string, tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Name = nombre
+	p.Anchored = true
+	p.Size = tam
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = carpeta
+	return p
+end
+
+local function adorno(p: Part): Part
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	return p
+end
+
+local function cilindro(nombre: string, diametro: number, alto: number, cf: CFrame, color: Color3, material: Enum.Material): Part
+	local p = pieza(nombre, Vector3.new(alto, diametro, diametro), cf * CFrame.Angles(0, 0, math.rad(90)), color, material)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+local function luz(p: BasePart, color: Color3, rango: number, brillo: number)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = rango
+	l.Brightness = brillo
+	l.Parent = p
+end
+
+local function columna(x: number, z: number, alto: number, color: Color3, entera: boolean)
+	pieza("Base", Vector3.new(8, 2, 8), CFrame.new(x, 1, z), color, Enum.Material.Slate)
+	cilindro("Columna", 5, alto, CFrame.new(x, 2 + alto / 2, z), color, Enum.Material.Limestone)
+	if entera then
+		pieza("Capitel", Vector3.new(8, 2, 8), CFrame.new(x, 3 + alto, z), color, Enum.Material.Slate)
+	else
+		-- trozo caído al lado
+		local a = azar:NextNumber() * math.pi
+		cilindro("Trozo", 5, 7, CFrame.new(x + 7, 2.4, z + 3) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(90), 0, 0), color, Enum.Material.Limestone)
+	end
+end
+
+local function antorcha(x: number, z: number, color: Color3)
+	cilindro("Antorcha", 1.6, 8, CFrame.new(x, 4, z), PIEDRA_OSCURA, Enum.Material.Slate)
+	local llama = adorno(pieza("Llama", Vector3.new(2, 2, 2), CFrame.new(x, 9, z), color, Enum.Material.Neon))
+	llama.Shape = Enum.PartType.Ball
+	luz(llama, color, 28, 1.6)
+	local fuego = Instance.new("Fire")
+	fuego.Color = color
+	fuego.SecondaryColor = color:Lerp(Color3.new(1, 1, 1), 0.4)
+	fuego.Size = 5
+	fuego.Heat = 8
+	fuego.Parent = llama
+end
+
+local function arco(nombre: string, z: number, ancho: number, color: Color3)
+	for _, lado in { -1, 1 } do
+		pieza("Pilar", Vector3.new(9, 30, 9), CFrame.new(lado * (ancho / 2 + 4.5), 15, z), color, Enum.Material.Limestone)
+	end
+	pieza("Dintel", Vector3.new(ancho + 24, 6, 11), CFrame.new(0, 33, z), color, Enum.Material.Slate)
+	local marca = adorno(pieza(nombre, Vector3.new(ancho, 1, 4), CFrame.new(0, 1, z), color, Enum.Material.Slate))
+	marca.Transparency = 1
+end
+
+local function muro(x: number, z: number, largo: number, giro: number, color: Color3)
+	-- muro roto: bloques de distinta altura
+	local base = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(giro), 0)
+	local n = math.floor(largo / 6)
+	for i = 1, n do
+		local alto = azar:NextNumber(5, 16)
+		pieza("Muro", Vector3.new(6, alto, 4), base * CFrame.new((i - n / 2) * 6 - 3, alto / 2, 0), color, Enum.Material.Cobblestone)
+	end
+end
+
+local function arbol(x: number, z: number, vivo: boolean)
+	local alto = azar:NextNumber(14, 22)
+	cilindro("Tronco", 3, alto, CFrame.new(x, alto / 2, z), Color3.fromRGB(92, 70, 50), Enum.Material.Wood)
+	if vivo then
+		for _ = 1, 3 do
+			local d = azar:NextNumber(10, 15)
+			local copa = adorno(pieza("Copa", Vector3.new(d, d, d), CFrame.new(x + azar:NextNumber(-4, 4), alto + azar:NextNumber(-1, 5), z + azar:NextNumber(-4, 4)), MUSGO, Enum.Material.Grass))
+			copa.Shape = Enum.PartType.Ball
+		end
+	end
+end
+
+local cofres: { Cofre } = {}
+local function cofre(id: string, tipo: string, x: number, z: number)
+	local info = Config.Cofres[tipo]
+	local parte = pieza(if tipo == "Elegido" then "CofreElegido" else "Cofre", Vector3.new(6, 3, 4), CFrame.new(x, 1.5, z), info.color, Enum.Material.Wood)
+	parte:SetAttribute("CofreId", id)
+	local tapa = adorno(pieza("Tapa", Vector3.new(6.2, 1.4, 4.2), CFrame.new(x, 3.7, z), info.color:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Wood))
+	tapa.Parent = parte
+	local cierre = adorno(pieza("Cierre", Vector3.new(1.2, 1.4, 0.4), CFrame.new(x, 2.8, z + 2.1), Color3.fromRGB(255, 215, 90), Enum.Material.Neon))
+	cierre.Parent = parte
+	luz(cierre, info.color, 14, 2)
+	table.insert(cofres, { id = id, tipo = tipo, parte = parte } :: Cofre)
+end
+
+local function suelo(z: Config.Zona, color: Color3, material: Enum.Material, y: number)
+	pieza("Suelo", Vector3.new(z.x1 - z.x0, 4, z.z1 - z.z0), CFrame.new((z.x0 + z.x1) / 2, y - 2, (z.z0 + z.z1) / 2), color, material)
+end
+
+local function luces()
+	Lighting.ClockTime = 17.3
+	Lighting.Brightness = 2.4
+	Lighting.Ambient = Color3.fromRGB(110, 95, 100)
+	Lighting.OutdoorAmbient = Color3.fromRGB(140, 120, 115)
+	local aire = Instance.new("Atmosphere")
+	aire.Density = 0.32
+	aire.Color = Color3.fromRGB(235, 200, 160)
+	aire.Decay = Color3.fromRGB(120, 80, 90)
+	aire.Haze = 1.6
+	aire.Parent = Lighting
+	local brillo = Instance.new("BloomEffect")
+	brillo.Intensity = 0.7
+	brillo.Size = 20
+	brillo.Threshold = 1.2
+	brillo.Parent = Lighting
+end
+
+function Mapa.construir(): Datos
+	local f = Instance.new("Folder")
+	f.Name = "Mapa"
+	f.Parent = workspace
+	carpeta = f
+	luces()
+
+	-- Suelos. Todo está a la misma altura para que pelear sea limpio.
+	pieza("Suelo", Vector3.new(440, 4, 1160), CFrame.new(0, -2.05, -90), Color3.fromRGB(142, 138, 88), Enum.Material.Grass)
+	suelo(Config.Pueblo, ARENISCA, Enum.Material.Sandstone, 0)
+	suelo(Config.Templo, Color3.fromRGB(74, 66, 88), Enum.Material.Slate, 0)
+	suelo(Config.ZonaRoja, QUEMADA, Enum.Material.CrackedLava, 0)
+	pieza("Camino", Vector3.new(18, 4, 400), CFrame.new(0, -1.95, -280), ARENISCA, Enum.Material.Cobblestone)
+	pieza("Camino", Vector3.new(18, 4, 62), CFrame.new(0, -1.95, 110), ARENISCA, Enum.Material.Cobblestone)
+
+	-- Acantilados que cierran el mundo
+	for z = -660, 460, 40 do
+		for _, lado in { -1, 1 } do
+			local alto = azar:NextNumber(40, 75)
+			pieza("Acantilado", Vector3.new(24, alto, 44), CFrame.new(lado * 214, alto / 2 - 2, z), PIEDRA_OSCURA, Enum.Material.Rock)
+		end
+	end
+	for x = -200, 200, 40 do
+		for _, z in { -676, 474 } do
+			local alto = azar:NextNumber(45, 80)
+			pieza("Acantilado", Vector3.new(44, alto, 24), CFrame.new(x, alto / 2 - 2, z), PIEDRA_OSCURA, Enum.Material.Rock)
+		end
+	end
+	for _, m in {
+		{ Vector3.new(4, 160, 1200), Vector3.new(203, 80, -90) }, { Vector3.new(4, 160, 1200), Vector3.new(-203, 80, -90) },
+		{ Vector3.new(420, 160, 4), Vector3.new(0, 80, -663) }, { Vector3.new(420, 160, 4), Vector3.new(0, 80, 462) },
+	} do
+		local limite = pieza("Limite", m[1], CFrame.new(m[2]), PIEDRA, Enum.Material.SmoothPlastic)
+		limite.Transparency = 1
+	end
+
+	-- ===== Refugio =====
+	local aparicion = Instance.new("SpawnLocation")
+	aparicion.Name = "Aparicion"
+	aparicion.Anchored = true
+	aparicion.Neutral = true
+	aparicion.Duration = 0
+	aparicion.Size = Vector3.new(14, 1, 14)
+	aparicion.CFrame = CFrame.new(0, 0.2, 40) -- mira hacia -Z, donde está el primer cofre
+	aparicion.Color = Color3.fromRGB(240, 210, 130)
+	aparicion.Material = Enum.Material.Sandstone
+	aparicion.Parent = carpeta
+	cofre("elegido", "Elegido", 0, 5)
+	for i = 0, 9 do
+		local a = i / 10 * math.pi * 2 + 0.31
+		columna(math.cos(a) * 70, math.sin(a) * 62, if i % 3 == 0 then 12 else 22, ARENISCA, i % 3 ~= 0)
+	end
+	for _, x in { -30, 30 } do
+		for _, z in { -40, 40 } do
+			antorcha(x, z, Color3.fromRGB(255, 170, 70))
+		end
+	end
+	arco("EntradaRuinas", -82, 30, ARENISCA)
+	arco("EntradaRoja", 82, 30, QUEMADA)
+	-- estatua del primer cazador
+	pieza("Pedestal", Vector3.new(12, 6, 12), CFrame.new(-45, 3, 0), PIEDRA, Enum.Material.Marble)
+	pieza("Estatua", Vector3.new(5, 12, 4), CFrame.new(-45, 12, 0), PIEDRA, Enum.Material.Marble)
+	pieza("Estatua", Vector3.new(3.4, 3.4, 3.4), CFrame.new(-45, 19.7, 0), PIEDRA, Enum.Material.Marble)
+	pieza("Estatua", Vector3.new(1, 18, 2), CFrame.new(-40, 13, 0), Color3.fromRGB(255, 215, 90), Enum.Material.Neon)
+
+	-- ===== Lo que no se debe tapar =====
+	local comunes = { { -60, -130 }, { 85, -165 }, { -140, -205 }, { 130, -250 }, { -45, -275 }, { 60, -345 }, { -150, -360 }, { 150, -420 } }
+	local raros = { { -170, -130 }, { 175, -330 }, { -100, -450 } }
+	local enemigos: { { tipo: string, pos: Vector3 } } = {}
+	for _, e in {
+		{ "Guardian", -45, -155 }, { "Guardian", 50, -150 }, { "Guardian", 95, -200 }, { "Guardian", -110, -180 },
+		{ "Espiritu", -30, -230 }, { "Espiritu", 120, -290 }, { "Guardian", 40, -270 }, { "Guardian", -90, -300 },
+		{ "Espiritu", -140, -330 }, { "Guardian", 70, -380 }, { "Espiritu", 30, -420 }, { "Guardian", -60, -400 }, { "Espiritu", 165, -390 },
+		{ "Espiritu", -80, 220 }, { "Guardian", 90, 240 }, { "Guardian", -110, 340 }, { "Espiritu", 110, 370 }, { "Espiritu", 0, 420 },
+		{ "Coloso", 0, -570 },
+	} :: { { any } } do
+		table.insert(enemigos, { tipo = e[1], pos = Vector3.new(e[2], 0, e[3]) })
+	end
+	local libres: { Vector3 } = {}
+	for _, grupo in { comunes, raros } do
+		for _, c in grupo do
+			table.insert(libres, Vector3.new(c[1], 0, c[2]))
+		end
+	end
+	for _, e in enemigos do
+		table.insert(libres, e.pos)
+	end
+	for i, c in comunes do
+		cofre("comun" .. i, "Comun", c[1], c[2])
+	end
+	for i, c in raros do
+		cofre("raro" .. i, "Raro", c[1], c[2])
+	end
+
+	-- ===== Ruinas y zona roja: piezas al azar (siempre iguales, semilla fija) =====
+	local function sembrar(cuantos: number, z0: number, z1: number, color: Color3, vivo: boolean)
+		local puestos, intentos = 0, 0
+		while puestos < cuantos and intentos < 600 do
+			intentos += 1
+			local p = Vector3.new(azar:NextNumber(-185, 185), 0, azar:NextNumber(z0, z1))
+			local libre = math.abs(p.X) > 22
+			for _, q in libres do
+				libre = libre and (q - p).Magnitude > 22
+			end
+			if libre then
+				puestos += 1
+				table.insert(libres, p)
+				local tipo = azar:NextInteger(1, 5)
+				if tipo <= 2 then
+					columna(p.X, p.Z, azar:NextNumber(8, 24), color, azar:NextNumber() < 0.4)
+				elseif tipo == 3 then
+					muro(p.X, p.Z, azar:NextNumber(18, 32), azar:NextInteger(0, 3) * 45, color)
+				elseif tipo == 4 then
+					arbol(p.X, p.Z, vivo)
+				else
+					local d = azar:NextNumber(6, 11)
+					pieza("Roca", Vector3.new(d, d * 0.8, d * 1.2), CFrame.new(p.X, d * 0.3, p.Z) * CFrame.Angles(azar:NextNumber(-0.3, 0.3), azar:NextNumber(0, 3), 0), PIEDRA_OSCURA, Enum.Material.Rock)
+				end
+			end
+		end
+	end
+	sembrar(46, -470, -105, PIEDRA, true)
+	for z = -120, -460, -68 do
+		antorcha(-13, z, Color3.fromRGB(255, 170, 70))
+		antorcha(13, z, Color3.fromRGB(255, 170, 70))
+	end
+
+	-- ===== Templo del Eclipse =====
+	local morado = Color3.fromRGB(150, 70, 255)
+	local oscuro = Color3.fromRGB(88, 78, 104)
+	for _, lado in { -1, 1 } do
+		pieza("MuroTemplo", Vector3.new(6, 26, 166), CFrame.new(lado * 83, 13, -560), oscuro, Enum.Material.Slate)
+		pieza("MuroTemplo", Vector3.new(60, 26, 6), CFrame.new(lado * 50, 13, -477), oscuro, Enum.Material.Slate)
+		for z = -500, -620, -40 do
+			columna(lado * 73, z, 30, oscuro, true)
+		end
+		antorcha(lado * 24, -470, morado)
+		antorcha(lado * 40, -632, morado)
+	end
+	pieza("MuroTemplo", Vector3.new(172, 26, 6), CFrame.new(0, 13, -643), oscuro, Enum.Material.Slate)
+	for i = 0, 5 do -- pirámide al fondo, como telón
+		pieza("Piramide", Vector3.new(120 - i * 18, 11, 14), CFrame.new(0, 26 + i * 11, -652), oscuro, Enum.Material.Slate)
+	end
+	local sol = adorno(cilindro("SolNegro", 34, 1.5, CFrame.new(0, 108, -648) * CFrame.Angles(math.rad(90), 0, 0), morado, Enum.Material.Neon))
+	luz(sol, morado, 60, 3)
+	local nucleo = adorno(cilindro("SolNegro", 29, 2, CFrame.new(0, 108, -647.5) * CFrame.Angles(math.rad(90), 0, 0), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic))
+	nucleo.CastShadow = false
+	local marca = adorno(pieza("EntradaTemplo", Vector3.new(36, 1, 4), CFrame.new(0, 1, -470), oscuro, Enum.Material.Slate))
+	marca.Transparency = 1
+	local circulo = adorno(cilindro("Sello", 60, 0.2, CFrame.new(0, 0.1, -560), morado, Enum.Material.Neon))
+	circulo.Transparency = 0.75
+
+	-- ===== Zona roja =====
+	local rojo = Color3.fromRGB(255, 50, 30)
+	for _, c in { { "infernal1", "Infernal", 0, 300 }, { "infernal2", "Infernal", -165, 430 }, { "infernal3", "Infernal", 165, 430 }, { "raro4", "Raro", -160, 200 }, { "raro5", "Raro", 160, 200 } } :: { { any } } do
+		cofre(c[1], c[2], c[3], c[4])
+		table.insert(libres, Vector3.new(c[3], 0, c[4]))
+	end
+	local altar = adorno(cilindro("AltarInfernal", 50, 0.3, CFrame.new(0, 0.15, 300), rojo, Enum.Material.Neon))
+	altar.Transparency = 0.6
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2 + 0.39
+		columna(math.cos(a) * 34, 300 + math.sin(a) * 34, if i % 2 == 0 then 20 else 9, QUEMADA, i % 2 == 0)
+	end
+	table.insert(libres, Vector3.new(0, 0, 300))
+	sembrar(28, 175, 445, QUEMADA, false)
+	for x = -190, 190, 20 do -- borde bien visible
+		if math.abs(x) > 12 then
+			local poste = pieza("BordeRojo", Vector3.new(2, 9, 2), CFrame.new(x, 4.5, 140), rojo, Enum.Material.Neon)
+			poste.CanQuery = false
+		end
+	end
+	local raya = adorno(pieza("BordeRojo", Vector3.new(400, 0.2, 2), CFrame.new(0, 0.1, 140), rojo, Enum.Material.Neon))
+	raya.Transparency = 0.2
+	antorcha(-20, 135, rojo)
+	antorcha(20, 135, rojo)
+
+	return { carpeta = f, cofres = cofres, enemigos = enemigos }
+end
+
+return Mapa
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000018"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000015"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Animaciones</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Animaciones de combate hechas con código: giran las articulaciones encima de la animación normal.
+-- Funcionan con los avatares R15 nuevos (AnimationConstraint) y con los viejos (Motor6D).
+local RunService = game:GetService("RunService")
+
+local Animaciones = {}
+
+type Cuadro = { t: number, a: { [string]: CFrame } }
+type Activa = { cuadros: { Cuadro }, inicio: number, total: number }
+type Cuerpo = { juntas: { [string]: any }, animator: Animator?, activa: Activa? }
+
+local function g(x: number, y: number?, z: number?): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
+end
+local NADA = CFrame.new()
+
+-- Muñeca: con -85 el arma queda recta con el brazo; con 0 queda perpendicular a él.
+-- Hombro: +X levanta el brazo al frente. Cintura: Y gira, -X inclina adelante. Rodilla: -X dobla.
+local POSES: { [string]: { Cuadro } } = {
+	Tajo = {
+		{ t = 0.08, a = { RightShoulder = g(150, 0, 35), Waist = g(5, -35), LeftShoulder = g(-20, 0, -25) } },
+		{ t = 0.18, a = { RightWrist = g(-45), RightShoulder = g(35, 0, -35), Waist = g(-15, 45), LeftShoulder = g(-40, 0, -30), RightHip = g(25), LeftHip = g(-20) } },
+		{ t = 0.4, a = {} },
+	},
+	TajoInverso = {
+		{ t = 0.08, a = { RightWrist = g(-60), RightShoulder = g(70, 0, -60), Waist = g(-5, 50) } },
+		{ t = 0.18, a = { RightWrist = g(-75), RightShoulder = g(85, 0, 75), Waist = g(-8, -45), LeftShoulder = g(-30, 0, -40), LeftHip = g(22), RightHip = g(-18) } },
+		{ t = 0.4, a = {} },
+	},
+	TajoFuerte = {
+		{ t = 0.22, a = { RightShoulder = g(190, 0, 25), LeftShoulder = g(150, 0, 15), Waist = g(18, -25), RightKnee = g(-25), LeftKnee = g(-25) } },
+		{ t = 0.32, a = { RightWrist = g(-25), RightShoulder = g(20, 0, -20), LeftShoulder = g(20, 0, 20), Waist = g(-38, 20), RightHip = g(45), RightKnee = g(-50), LeftHip = g(-30) } },
+		{ t = 0.65, a = {} },
+	},
+	Giro = {
+		{ t = 0.08, a = { RightWrist = g(-80), RightShoulder = g(85, 0, 60), LeftShoulder = g(80, 0, -60), Root = g(0, 60) } },
+		{ t = 0.2, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 85), LeftShoulder = g(60, 0, -85), Root = g(0, 180), RightKnee = g(-20) } },
+		{ t = 0.32, a = { RightWrist = g(-85), RightShoulder = g(88, 0, 85), LeftShoulder = g(60, 0, -85), Root = g(0, 300), LeftKnee = g(-20) } },
+		{ t = 0.42, a = { RightWrist = g(-60), RightShoulder = g(60, 0, 50), LeftShoulder = g(30, 0, -50), Root = g(0, 359.9) } },
+		{ t = 0.421, a = { RightWrist = g(-60), RightShoulder = g(60, 0, 50), LeftShoulder = g(30, 0, -50) } },
+		{ t = 0.6, a = {} },
+	},
+	Estocada = {
+		{ t = 0.05, a = { RightWrist = g(-90), RightShoulder = g(40, 0, 20), RightElbow = g(80), Waist = g(-10, -40) } },
+		{ t = 0.12, a = { RightWrist = g(-60), RightShoulder = g(95, 0, -10), Waist = g(-35, 35), LeftShoulder = g(-60, 0, -30), RightHip = g(65), RightKnee = g(-55), LeftHip = g(-50) } },
+		{ t = 0.32, a = { RightWrist = g(-60), RightShoulder = g(95, 0, -10), Waist = g(-35, 35), LeftShoulder = g(-60, 0, -30), RightHip = g(65), RightKnee = g(-55), LeftHip = g(-50) } },
+		{ t = 0.55, a = {} },
+	},
+	Punzada = {
+		{ t = 0.1, a = { RightWrist = g(-95), RightShoulder = g(35, 0, 15), RightElbow = g(75), LeftShoulder = g(70, 0, 30), Waist = g(0, -40) } },
+		{ t = 0.18, a = { RightWrist = g(-75), RightShoulder = g(92), LeftShoulder = g(75, 0, 40), Waist = g(-15, 30), RightHip = g(35), RightKnee = g(-25), LeftHip = g(-25) } },
+		{ t = 0.45, a = {} },
+	},
+	Salto = {
+		{ t = 0.08, a = { RightHip = g(60), RightKnee = g(-90), LeftHip = g(40), LeftKnee = g(-80), RightShoulder = g(170, 0, 15), LeftShoulder = g(160, 0, -10), Waist = g(15) } },
+		{ t = 0.26, a = { RightHip = g(30), RightKnee = g(-60), LeftHip = g(-20), LeftKnee = g(-40), RightShoulder = g(180), LeftShoulder = g(170), Waist = g(20) } },
+		{ t = 0.36, a = { RightShoulder = g(25), LeftShoulder = g(25), Waist = g(-45), RightHip = g(70), RightKnee = g(-80), LeftHip = g(-10), LeftKnee = g(-40) } },
+		{ t = 0.65, a = {} },
+	},
+	GolpeSuelo = {
+		{ t = 0.2, a = { RightShoulder = g(195, 0, 10), LeftShoulder = g(185, 0, -10), Waist = g(25), RightKnee = g(-15), LeftKnee = g(-15) } },
+		{ t = 0.29, a = { RightShoulder = g(30, 0, -10), LeftShoulder = g(35, 0, 10), Waist = g(-50), RightHip = g(60), RightKnee = g(-85), LeftHip = g(-5), LeftKnee = g(-50) } },
+		{ t = 0.5, a = { RightShoulder = g(30, 0, -10), LeftShoulder = g(35, 0, 10), Waist = g(-45), RightHip = g(55), RightKnee = g(-80), LeftKnee = g(-45) } },
+		{ t = 0.75, a = {} },
+	},
+	Ascendente = {
+		{ t = 0.1, a = { RightShoulder = g(-40, 0, 20), Waist = g(-35, -35), RightKnee = g(-50), LeftKnee = g(-50), RightHip = g(40), LeftHip = g(40) } },
+		{ t = 0.22, a = { RightWrist = g(-50), RightShoulder = g(185, 0, -10), Waist = g(25, 30), LeftShoulder = g(-30, 0, -40) } },
+		{ t = 0.55, a = {} },
+	},
+	Lanzar = {
+		{ t = 0.07, a = { RightShoulder = g(60, 0, 40), RightElbow = g(90), Waist = g(5, -35), LeftShoulder = g(80, 0, 10) } },
+		{ t = 0.15, a = { RightShoulder = g(95, 0, -5), Waist = g(-12, 30), LeftShoulder = g(-30, 0, -20), RightHip = g(20), LeftHip = g(-20) } },
+		{ t = 0.4, a = {} },
+	},
+	LanzarInverso = {
+		{ t = 0.07, a = { LeftShoulder = g(60, 0, -40), LeftElbow = g(90), Waist = g(5, 35), RightShoulder = g(70, 0, 10) } },
+		{ t = 0.15, a = { LeftShoulder = g(95, 0, 5), Waist = g(-12, -30), RightShoulder = g(-30, 0, 20), LeftHip = g(20), RightHip = g(-20) } },
+		{ t = 0.4, a = {} },
+	},
+	Alzar = {
+		{ t = 0.18, a = { RightShoulder = g(175, 0, 20), LeftShoulder = g(175, 0, -20), Waist = g(18), Neck = g(25), RightKnee = g(-15), LeftKnee = g(-15) } },
+		{ t = 0.5, a = { RightShoulder = g(185, 0, 25), LeftShoulder = g(185, 0, -25), Waist = g(22), Neck = g(28) } },
+		{ t = 0.62, a = { RightShoulder = g(60, 0, 10), LeftShoulder = g(60, 0, -10), Waist = g(-28), Neck = g(-10) } },
+		{ t = 0.95, a = {} },
+	},
+	Explosion = {
+		{ t = 0.18, a = { RightShoulder = g(70, 0, -45), LeftShoulder = g(70, 0, 45), RightElbow = g(70), LeftElbow = g(70), Waist = g(-35), Neck = g(-25), RightKnee = g(-60), LeftKnee = g(-60), RightHip = g(50), LeftHip = g(50) } },
+		{ t = 0.32, a = { RightShoulder = g(30, 0, 105), LeftShoulder = g(30, 0, -105), Waist = g(25), Neck = g(25) } },
+		{ t = 0.6, a = { RightShoulder = g(20, 0, 95), LeftShoulder = g(20, 0, -95), Waist = g(18) } },
+		{ t = 0.85, a = {} },
+	},
+	Deslizar = {
+		{ t = 0.06, a = { Waist = g(-45, 20), RightShoulder = g(-60, 0, 25), LeftShoulder = g(-60, 0, -25), RightHip = g(70), RightKnee = g(-70), LeftHip = g(-35), LeftKnee = g(-20) } },
+		{ t = 0.3, a = { Waist = g(-45, 20), RightShoulder = g(-60, 0, 25), LeftShoulder = g(-60, 0, -25), RightHip = g(70), RightKnee = g(-70), LeftHip = g(-35), LeftKnee = g(-20) } },
+		{ t = 0.5, a = {} },
+	},
+	Esquivar = {
+		{ t = 0.08, a = { Root = g(-95), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
+		{ t = 0.2, a = { Root = g(-220), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
+		{ t = 0.32, a = { Root = g(-359.9), Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
+		{ t = 0.321, a = { Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
+		{ t = 0.45, a = {} },
+	},
+	Herido = {
+		{ t = 0.05, a = { Waist = g(18, 15), Neck = g(15), RightShoulder = g(20, 0, 25), LeftShoulder = g(20, 0, -25) } },
+		{ t = 0.25, a = {} },
+	},
+}
+
+-- Los golpes básicos alternan de lado para que parezcan un combo.
+local COMBO: { [string]: string } = { Tajo = "TajoInverso", Lanzar = "LanzarInverso" }
+
+local cuerpos: { [Model]: Cuerpo } = {}
+local ladoPorPersonaje: { [Model]: boolean } = {}
+
+local function preparar(personaje: Model): Cuerpo
+	local viejo = cuerpos[personaje]
+	if viejo and next(viejo.juntas) then
+		return viejo
+	end
+	local juntas = {}
+	for _, d in personaje:GetDescendants() do
+		if d:IsA("AnimationConstraint") or d:IsA("Motor6D") then
+			juntas[d.Name] = d
+		end
+	end
+	local h = personaje:FindFirstChildOfClass("Humanoid")
+	local c: Cuerpo = { juntas = juntas, animator = if h then h:FindFirstChildOfClass("Animator") else nil, activa = nil }
+	cuerpos[personaje] = c
+	return c
+end
+
+function Animaciones.tocar(personaje: Model, pose: string)
+	local cuadros = POSES[pose]
+	if not cuadros then
+		return
+	end
+	if COMBO[pose] then
+		ladoPorPersonaje[personaje] = not ladoPorPersonaje[personaje]
+		if not ladoPorPersonaje[personaje] then
+			cuadros = POSES[COMBO[pose]]
+		end
+	end
+	preparar(personaje).activa = { cuadros = cuadros, inicio = os.clock(), total = cuadros[#cuadros].t }
+end
+
+-- Ángulo de una articulación en el instante t (mezcla suave entre cuadros).
+local function muestra(a: Activa, junta: string, t: number): CFrame
+	local antes, tAntes = NADA, 0
+	for _, c in a.cuadros do
+		local este = c.a[junta] or NADA
+		if t <= c.t then
+			local f = (t - tAntes) / math.max(c.t - tAntes, 0.001)
+			f = 1 - (1 - f) * (1 - f) -- arranca rápido y frena: se siente el golpe
+			return antes:Lerp(este, f)
+		end
+		antes, tAntes = este, c.t
+	end
+	return NADA
+end
+
+function Animaciones.iniciar()
+	RunService.PreSimulation:Connect(function()
+		local ahora = os.clock()
+		for personaje, c in cuerpos do
+			if not personaje.Parent then
+				cuerpos[personaje] = nil
+				ladoPorPersonaje[personaje] = nil
+				continue
+			end
+			local a = c.activa
+			if not a then
+				continue
+			end
+			local t = ahora - a.inicio
+			if t >= a.total then
+				c.activa = nil
+				continue
+			end
+			local animator = c.animator
+			if animator and animator.EvaluationThrottled then
+				continue -- en este cuadro el motor no refrescó la pose: sumar otra vez la deformaría
+			end
+			for nombre, junta in c.juntas do
+				local extra = muestra(a, nombre, t)
+				if extra ~= NADA then
+					junta.Transform = extra * junta.Transform
+				end
+			end
+		end
+	end)
+end
+
+return Animaciones
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000011"><Properties><string name="Name">Cliente</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Arranque del cliente: controles (PC, celular y mando), apuntado y conexión con efectos y pantalla.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Efectos = require(script.Parent:WaitForChild("Efectos"))
+local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
+local Visuales = require(script.Parent:WaitForChild("Visuales"))
+local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
+
+local yo = Players.LocalPlayer
+local recargas: { [string]: { fin: number, total: number } } = {}
+local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
+local girarHasta = 0
+local mirar = Vector3.new(0, 0, -1)
+
+local function miCuerpo(): (Model?, BasePart?, Humanoid?)
+	local c = yo.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	if c and r and r:IsA("BasePart") and h and h.Health > 0 then
+		return c, r, h
+	end
+	return nil, nil, nil
+end
+
+-- ===== Mover el propio personaje (esquivas, embestidas y empujones) =====
+local function impulso(velocidad: Vector3, duracion: number)
+	local _, r = miCuerpo()
+	if not r then
+		return
+	end
+	local a = r:FindFirstChild("ImpulsoAnclaje")
+	if not (a and a:IsA("Attachment")) then
+		local nuevo = Instance.new("Attachment")
+		nuevo.Name = "ImpulsoAnclaje"
+		nuevo.Parent = r
+		a = nuevo
+	end
+	local viejo = r:FindFirstChild("Impulso")
+	if viejo then
+		viejo:Destroy()
+	end
+	local v = Instance.new("LinearVelocity")
+	v.Name = "Impulso"
+	v.Attachment0 = a :: Attachment
+	v.RelativeTo = Enum.ActuatorRelativeTo.World
+	v.MaxForce = 1e6
+	v.VectorVelocity = velocidad
+	v.Parent = r
+	task.delay(duracion, function()
+		if v.Parent then
+			v:Destroy()
+			r.AssemblyLinearVelocity = Vector3.new(velocidad.X * 0.12, math.min(r.AssemblyLinearVelocity.Y, 20), velocidad.Z * 0.12)
+		end
+	end)
+end
+
+-- ===== Apuntar =====
+local rayos = RaycastParams.new()
+rayos.FilterType = Enum.RaycastFilterType.Include
+
+-- El rival más conveniente enfrente: cerca y hacia donde miro.
+local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vector3?
+	local mejor, puntos = nil :: Vector3?, math.huge
+	local function probar(p: Vector3)
+		local hacia = Vector3.new(p.X - pos.X, 0, p.Z - pos.Z)
+		local d = hacia.Magnitude
+		if d > 0.1 and d < alcance then
+			local alineado = hacia.Unit:Dot(frente)
+			if alineado > 0.2 or d < 10 then
+				local nota = d * (1.6 - alineado)
+				if nota < puntos then
+					mejor, puntos = p, nota
+				end
+			end
+		end
+	end
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	if enemigos then
+		for _, e in enemigos:GetChildren() do
+			if e:IsA("BasePart") then
+				probar(e.Position)
+			end
+		end
+	end
+	if Config.dentro(Config.ZonaRoja, pos) then
+		for _, j in Players:GetPlayers() do
+			local c = j.Character
+			local r = c and c:FindFirstChild("HumanoidRootPart")
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and Config.dentro(Config.ZonaRoja, r.Position) then
+				probar(r.Position)
+			end
+		end
+	end
+	return mejor
+end
+
+local function apuntar(r: BasePart, alcance: number): Vector3
+	local cam = workspace.CurrentCamera
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
+		local m = UserInputService:GetMouseLocation()
+		local rayo = cam:ViewportPointToRay(m.X, m.Y)
+		local mapa = workspace:FindFirstChild("Mapa")
+		if mapa then
+			rayos.FilterDescendantsInstances = { mapa }
+			local choque = workspace:Raycast(rayo.Origin, rayo.Direction * 500, rayos)
+			if choque then
+				return choque.Position
+			end
+		end
+		return r.Position + rayo.Direction * 60
+	end
+	-- celular y mando: mira automática suave
+	local frente = r.CFrame.LookVector
+	return rivalCercano(r.Position, frente, math.max(alcance, 16) + 6) or r.Position + frente * math.max(alcance * 0.7, 10)
+end
+
+-- ===== Usar habilidades =====
+local function usar(i: number)
+	local c, r = miCuerpo()
+	local familia, rareza = Interfaz.equipada()
+	if not c or not r or not familia then
+		return
+	end
+	local h = Habilidades.Familias[familia].habilidades[i]
+	local ahora = os.clock()
+	local rec = recargas[familia .. i]
+	if ahora < ritmo or (rec and ahora < rec.fin) then
+		return
+	end
+	if Interfaz.num("Energia") < h.energia then
+		Interfaz.avisar("⚡ Sin energía", "mal")
+		recargas[familia .. i] = { fin = ahora + 0.4, total = 0.4 }
+		return
+	end
+	local punto = apuntar(r, h.alcance)
+	local espera = h.espera * Botin.Rarezas[rareza].espera
+	recargas[familia .. i] = { fin = ahora + espera, total = espera }
+	ritmo = ahora + 0.28
+	local hacia = Vector3.new(punto.X - r.Position.X, 0, punto.Z - r.Position.Z)
+	if hacia.Magnitude > 0.1 then
+		mirar = hacia.Unit
+		girarHasta = ahora + 0.3
+	end
+	Animaciones.tocar(c, h.pose) -- la animación propia empieza ya, sin esperar al servidor
+	Remotos.Usar:FireServer(i, punto)
+end
+
+local function esquivar()
+	local c, r, h = miCuerpo()
+	local rec = recargas.Esquivar
+	if not c or not r or not h or h.WalkSpeed < 1 or (rec and os.clock() < rec.fin) then
+		return
+	end
+	if Interfaz.num("Energia") < Config.Esquivar.Costo then
+		Interfaz.avisar("⚡ Sin energía", "mal")
+		return
+	end
+	recargas.Esquivar = { fin = os.clock() + Config.Esquivar.Espera, total = Config.Esquivar.Espera }
+	local dir = if h.MoveDirection.Magnitude > 0.1 then h.MoveDirection.Unit else r.CFrame.LookVector
+	mirar, girarHasta = Vector3.new(dir.X, 0, dir.Z).Unit, os.clock() + 0.25
+	impulso(mirar * Config.Esquivar.Velocidad, Config.Esquivar.Duracion)
+	Animaciones.tocar(c, "Esquivar")
+	Remotos.Esquivar:FireServer()
+end
+
+-- ===== Controles =====
+local contexto = Instance.new("InputContext")
+contexto.Name = "Combate"
+contexto.Priority = 1000
+local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton): InputAction
+	local a = Instance.new("InputAction")
+	a.Name = nombre
+	a.Type = Enum.InputActionType.Bool
+	for _, t in teclas do
+		local b = Instance.new("InputBinding")
+		b.KeyCode = t
+		b.Parent = a
+	end
+	local b = Instance.new("InputBinding")
+	b.UIButton = ui
+	b.Parent = a
+	a.Parent = contexto
+	return a
+end
+
+local function escribiendo(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil
+end
+-- Un clic sobre un botón de la pantalla no debe contar como espadazo.
+local function sobreBoton(): boolean
+	if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
+		return false
+	end
+	local m = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	for _, g in (yo:WaitForChild("PlayerGui") :: PlayerGui):GetGuiObjectsAtPosition(m.X, m.Y) do
+		if g:IsA("GuiButton") and g.Visible then
+			return true
+		end
+	end
+	return false
+end
+
+local B = Interfaz.botones
+local K = Enum.KeyCode
+local basico = accion("Basico", { K.MouseLeftButton, K.ButtonR2 }, B.habilidades[1])
+local especiales = {
+	accion("Habilidad2", { K.Q, K.ButtonL1 }, B.habilidades[2]),
+	accion("Habilidad3", { K.E, K.ButtonR1 }, B.habilidades[3]),
+	accion("Habilidad4", { K.R, K.ButtonL2 }, B.habilidades[4]),
+}
+local cambio = accion("Cambiar", { K.F, K.ButtonY }, B.cambiar)
+local esquiva = accion("Esquivar", { K.LeftShift, K.ButtonB }, B.esquivar)
+local menu = accion("Menu", { K.M, K.DPadDown }, B.menu)
+contexto.Parent = yo:WaitForChild("PlayerScripts")
+
+local atacando = false
+basico.Pressed:Connect(function()
+	if escribiendo() or Interfaz.abierto() or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
+		return
+	end
+	atacando = true
+	usar(1)
+end)
+basico.Released:Connect(function()
+	atacando = false
+end)
+for i, a in especiales do
+	a.Pressed:Connect(function()
+		if not escribiendo() and not Interfaz.abierto() then
+			usar(i + 1)
+		end
+	end)
+end
+cambio.Pressed:Connect(function()
+	if not escribiendo() then
+		Efectos.sonido("chasquido", nil, 1.3)
+		Remotos.Cambiar:FireServer()
+	end
+end)
+esquiva.Pressed:Connect(function()
+	if not escribiendo() then
+		esquivar()
+	end
+end)
+menu.Pressed:Connect(function()
+	if not escribiendo() then
+		Efectos.sonido("boton")
+		Interfaz.alternarMenu()
+	end
+end)
+
+-- ===== Lo que manda el servidor =====
+local function personajeDe(id: unknown): Model?
+	local j = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
+	return if j then j.Character else nil
+end
+
+local RECIBIR: { [string]: (any) -> () } = {
+	habilidad = function(d)
+		local quien = personajeDe(d.quien)
+		if quien and quien ~= yo.Character then
+			Animaciones.tocar(quien, Habilidades.Familias[d.familia].habilidades[d.indice].pose)
+		end
+		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien)
+	end,
+	proyectil = function(d)
+		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano)
+	end,
+	fin = function(d)
+		Efectos.terminar(d.id)
+	end,
+	explosion = function(d)
+		Efectos.explosion(d.familia, d.pos, d.radio, d.grande)
+	end,
+	dano = function(d)
+		local aMi = d.quien == yo.UserId
+		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi)
+		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
+		local herido = personajeDe(d.quien)
+		if herido then
+			Animaciones.tocar(herido, "Herido")
+		end
+		if aMi then
+			Efectos.sacudir(0.35)
+		end
+	end,
+	estado = function(d)
+		Efectos.estado(d.pos, d.efecto, d.dur)
+	end,
+	esquivar = function(d)
+		local quien = personajeDe(d.quien)
+		if quien and quien ~= yo.Character then
+			Animaciones.tocar(quien, "Esquivar")
+		end
+		Efectos.esquivar(d.pos)
+	end,
+	aviso = function(d)
+		Efectos.aviso(d.pos, d.radio, d.dur)
+	end,
+	avisoLinea = function(d)
+		Efectos.avisoLinea(d.pos, d.dir, d.largo, d.ancho, d.dur)
+	end,
+	gesto = function(d)
+		Visuales.gesto(d.raiz, d.gesto, d.dur)
+		if d.gesto == "carga" or d.gesto == "eclipse" then
+			Efectos.sonido("rugido", (d.raiz and d.raiz.Position) or nil, 0.9)
+		end
+	end,
+	muerte = function(d)
+		Efectos.muerte(d.pos, d.tipo)
+	end,
+	nivel = function(d)
+		Efectos.nivel(d.pos)
+	end,
+	cofre = function(d)
+		Efectos.cofre(d.pos, Config.Cofres[d.tipo].color)
+	end,
+}
+Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
+	local fn = RECIBIR[tipo]
+	if fn then
+		fn(d)
+	end
+end)
+Remotos.Aviso.OnClientEvent:Connect(Interfaz.avisar)
+Remotos.Inventario.OnClientEvent:Connect(Interfaz.inventario)
+Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
+Remotos.Impulso.OnClientEvent:Connect(impulso)
+
+-- ===== Personaje =====
+local function alAparecer(c: Model)
+	local h = c:WaitForChild("Humanoid") :: Humanoid
+	local function vida()
+		Interfaz.vida(h.Health, h.MaxHealth)
+	end
+	h.HealthChanged:Connect(vida)
+	h:GetPropertyChangedSignal("MaxHealth"):Connect(vida)
+	vida()
+end
+yo.CharacterAdded:Connect(alAparecer)
+if yo.Character then
+	task.spawn(alAparecer, yo.Character)
+end
+
+Efectos.iniciar()
+Animaciones.iniciar()
+Visuales.iniciar()
+
+RunService.PreRender:Connect(function()
+	if atacando and not Interfaz.abierto() then
+		usar(1)
+	end
+	Interfaz.refrescarRanuras(recargas)
+	-- mirar hacia donde se ataca
+	local _, r, h = miCuerpo()
+	if r and h then
+		local girando = os.clock() < girarHasta
+		if h.AutoRotate == girando then
+			h.AutoRotate = not girando
+		end
+		if girando then
+			r.CFrame = CFrame.lookAt(r.Position, r.Position + mirar)
+		end
+	end
+end)
+
+-- Cofres: apaga el brillo mientras no se pueden abrir.
+local function cofres()
+	local mapa = workspace:FindFirstChild("Mapa")
+	if not mapa then
+		return
+	end
+	local ahora = workspace:GetServerTimeNow()
+	for _, c in mapa:GetChildren() do
+		local id = c:GetAttribute("CofreId")
+		if type(id) == "string" then
+			local hora = yo:GetAttribute("Cofre_" .. id)
+			local vacio = type(hora) == "number" and (id == "elegido" or hora > ahora)
+			local cierre, prompt = c:FindFirstChild("Cierre"), c:FindFirstChildOfClass("ProximityPrompt")
+			if cierre and cierre:IsA("BasePart") then
+				cierre.Transparency = if vacio then 1 else 0
+				local l = cierre:FindFirstChildOfClass("PointLight")
+				if l then
+					l.Enabled = not vacio
+				end
+			end
+			if prompt then
+				prompt.Enabled = not vacio
+			end
+		end
+	end
+end
+
+local zonaActual = ""
+while true do
+	local _, r = miCuerpo()
+	local pos = if r then r.Position else nil
+	Interfaz.flecha(pos)
+	cofres()
+	if pos then
+		local nombre, batalla = "", false
+		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Ruinas } do
+			if Config.dentro(z, pos) then
+				nombre, batalla = z.nombre, z == Config.ZonaRoja or z == Config.Templo
+				break
+			end
+		end
+		if nombre ~= "" and nombre ~= zonaActual then
+			zonaActual = nombre
+			Interfaz.zona(nombre, batalla)
+			Efectos.musica(if batalla then "batalla" else "exploracion")
+		end
+		local jefe: Instance? = nil
+		local enemigos = workspace:FindFirstChild("Enemigos")
+		if enemigos and Config.dentro(Config.Templo, pos) then
+			jefe = enemigos:FindFirstChild("Coloso")
+		end
+		if jefe then
+			Interfaz.jefe(jefe:GetAttribute("Vida") :: number?, jefe:GetAttribute("VidaMax") :: number?)
+		else
+			Interfaz.jefe(nil, nil)
+		end
+	end
+	task.wait(0.25)
+end
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Efectos</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Efectos visuales (VFX) y sonidos (SFX). Todo se dibuja en cada cliente; nada de esto decide daño.
+-- Sonidos: subidos por las cuentas oficiales de Roblox y APM, públicos para cualquier juego.
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local Habilidades = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Habilidades"))
+local Botin = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Botin"))
+
+local Efectos = {}
+local azar = Random.new()
+local carpeta = Instance.new("Folder")
+carpeta.Name = "Efectos"
+carpeta.Parent = workspace
+
+local BLANCO = Color3.new(1, 1, 1)
+local NEON = Enum.Material.Neon
+local ARRIBA = Vector3.new(0, 1, 0)
+
+-- ===== Sonido =====
+local SONIDOS: { [string]: { id: number, vol: number } } = {
+	tajo = { id = 12222216, vol = 0.5 }, golpe = { id = 12222046, vol = 0.5 }, muerte = { id = 12222152, vol = 0.6 },
+	boton = { id = 12221967, vol = 0.5 }, victoria = { id = 12222253, vol = 0.7 }, chasquido = { id = 12222140, vol = 0.5 },
+	choque = { id = 12221984, vol = 0.6 }, resorte = { id = 12222124, vol = 0.4 }, recoger = { id = 17208319162, vol = 0.6 },
+	soplo = { id = 12222200, vol = 0.5 }, rugido = { id = 9120031442, vol = 0.8 }, explosion = { id = 3149249837, vol = 0.6 },
+}
+function Efectos.sonido(nombre: string, donde: Vector3?, tono: number?, volumen: number?)
+	local info = SONIDOS[nombre]
+	if not info then
+		return
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. info.id
+	s.Volume = info.vol * (volumen or 1)
+	s.PlaybackSpeed = (tono or 1) * azar:NextNumber(0.94, 1.06)
+	if donde then
+		local a = Instance.new("Attachment")
+		a.WorldPosition = donde
+		a.Parent = workspace.Terrain
+		s.RollOffMaxDistance = 170
+		s.RollOffMinDistance = 14
+		s.Parent = a
+		Debris:AddItem(a, 5)
+	else
+		s.Parent = SoundService
+		Debris:AddItem(s, 5)
+	end
+	s:Play()
+end
+
+-- ===== Piezas básicas =====
+local function parte(forma: Enum.PartType, tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, transp: number?): Part
+	local p = Instance.new("Part")
+	p.Shape = forma
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = tam
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or NEON
+	p.Transparency = transp or 0
+	p.Parent = carpeta
+	return p
+end
+local BLOQUE, BOLA, CILINDRO = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
+
+local function animar(p: Instance, t: number, meta: { [string]: any }, estilo: Enum.EasingStyle?, dir: Enum.EasingDirection?)
+	TweenService:Create(p, TweenInfo.new(t, estilo or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), meta):Play()
+end
+local function desvanecer(p: BasePart, t: number, meta: { [string]: any }?)
+	local m = meta or {}
+	m.Transparency = 1
+	animar(p, t, m)
+	Debris:AddItem(p, t + 0.05)
+end
+
+local function particulas(pos: Vector3, color: Color3, color2: Color3, cuantas: number, rapidez: number, tam: number, vida: number, textura: string?, gravedad: number?)
+	local p = parte(BOLA, Vector3.one, CFrame.new(pos), color, NEON, 1)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = textura or "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(color2, color)
+	e.LightEmission = if textura then 0.35 else 0.9
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, tam), NumberSequenceKeypoint.new(1, if textura then tam * 2 else 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(vida * 0.6, vida)
+	e.Speed = NumberRange.new(rapidez * 0.4, rapidez)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Rotation = NumberRange.new(0, 360)
+	e.Drag = 3
+	e.Acceleration = Vector3.new(0, -(gravedad or 0), 0)
+	e.Enabled = false
+	e.Parent = p
+	e:Emit(cuantas)
+	Debris:AddItem(p, vida + 0.2)
+end
+Efectos.particulas = particulas
+local HUMO = "rbxasset://textures/particles/smoke_main.dds"
+
+local function destello(pos: Vector3, color: Color3, rango: number, t: number)
+	local p = parte(BOLA, Vector3.one, CFrame.new(pos), color, NEON, 1)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = rango
+	l.Brightness = 6
+	l.Parent = p
+	animar(l, t, { Brightness = 0 })
+	Debris:AddItem(p, t + 0.1)
+end
+
+local function onda(pos: Vector3, color: Color3, radio: number, t: number, transp: number?)
+	local cf = CFrame.new(pos.X, math.max(pos.Y - 2.6, 0.25), pos.Z) * CFrame.Angles(0, 0, math.rad(90))
+	local p = parte(CILINDRO, Vector3.new(0.3, 2, 2), cf, color, NEON, transp or 0.35)
+	desvanecer(p, t, { Size = Vector3.new(0.1, radio * 2, radio * 2) })
+end
+
+-- Aro de verdad (hueco): segmentos que se alejan del centro.
+local function aro(pos: Vector3, color: Color3, radio: number, t: number, alto: number)
+	local n = 16
+	for i = 1, n do
+		local a = i / n * math.pi * 2
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local p = parte(BLOQUE, Vector3.new(1.2, alto, 0.6), CFrame.lookAt(pos + dir * 2, pos + dir * 3), color, NEON, 0.1)
+		local fin = pos + dir * radio
+		desvanecer(p, t, { CFrame = CFrame.lookAt(fin, fin + dir), Size = Vector3.new(radio * 0.42, alto * 0.3, 0.3) })
+	end
+end
+
+-- Media luna de un tajo.
+local function mediaLuna(base: CFrame, radio: number, desde: number, hasta: number, color: Color3, color2: Color3, grosor: number, t: number)
+	local n = math.clamp(math.ceil(math.abs(hasta - desde) / 11), 11, 30) -- más tramos en los giros completos
+	for i = 0, n - 1 do
+		local f = i / (n - 1)
+		local a = math.rad(desde + (hasta - desde) * f)
+		local cf = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -radio)
+		local ancho = math.sin(f * math.pi) * grosor + 0.15
+		local p = parte(BLOQUE, Vector3.new(radio * math.rad(math.abs(hasta - desde)) / n * 1.25, 0.14, ancho), cf, color:Lerp(color2, f), NEON, 0.05)
+		task.delay(f * 0.06, function()
+			desvanecer(p, t, { Size = Vector3.new(p.Size.X, 0.02, ancho * 0.2), CFrame = cf * CFrame.new(0, 0, -1.6) })
+		end)
+	end
+end
+
+local function rayo(desde: Vector3, hasta: Vector3, color: Color3, grosor: number, t: number)
+	local tramos = math.clamp(math.floor((hasta - desde).Magnitude / 5), 3, 12)
+	local antes = desde
+	for i = 1, tramos do
+		local sig = desde:Lerp(hasta, i / tramos)
+		if i < tramos then
+			sig += Vector3.new(azar:NextNumber(-2.4, 2.4), azar:NextNumber(-1, 1), azar:NextNumber(-2.4, 2.4))
+		end
+		local largo = (sig - antes).Magnitude
+		if largo > 0.05 then
+			local cf = CFrame.lookAt(antes:Lerp(sig, 0.5), sig)
+			desvanecer(parte(BLOQUE, Vector3.new(grosor, grosor, largo), cf, BLANCO), t * 0.7)
+			desvanecer(parte(BLOQUE, Vector3.new(grosor * 2.4, grosor * 2.4, largo), cf, color, NEON, 0.55), t)
+		end
+		antes = sig
+	end
+end
+
+local function escombros(pos: Vector3, color: Color3, cuantos: number, radio: number)
+	for _ = 1, cuantos do
+		local a = azar:NextNumber() * math.pi * 2
+		local d = azar:NextNumber(radio * 0.4, radio)
+		local s = azar:NextNumber(0.8, 2.4)
+		local suelo = Vector3.new(pos.X, 0, pos.Z) + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		local giro = CFrame.Angles(azar:NextNumber(0, 3), azar:NextNumber(0, 3), azar:NextNumber(0, 3))
+		local p = parte(BLOQUE, Vector3.new(s, s, s), CFrame.new(suelo - ARRIBA * s) * giro, color, Enum.Material.Slate)
+		animar(p, 0.16, { CFrame = CFrame.new(suelo + ARRIBA * azar:NextNumber(0.4, 3)) * giro }, Enum.EasingStyle.Back)
+		task.delay(0.75, function()
+			animar(p, 0.4, { CFrame = CFrame.new(suelo - ARRIBA * 3) * giro })
+			Debris:AddItem(p, 0.45)
+		end)
+	end
+end
+
+local function picos(desde: Vector3, dir: Vector3, largo: number, color: Color3, color2: Color3)
+	local lado = Vector3.new(-dir.Z, 0, dir.X)
+	for i = 1, 11 do
+		task.delay(i * 0.022, function()
+			local s = azar:NextNumber(5, 10)
+			local base = Vector3.new(desde.X, 0, desde.Z) + dir * (largo * i / 11) + lado * azar:NextNumber(-3, 3)
+			local giro = CFrame.Angles(azar:NextNumber(-0.35, 0.35), azar:NextNumber(0, 3), azar:NextNumber(-0.35, 0.35))
+			local p = parte(BLOQUE, Vector3.new(1.8, s, 1.8), CFrame.new(base - ARRIBA * s) * giro, color:Lerp(color2, azar:NextNumber()), Enum.Material.Glass, 0.15)
+			animar(p, 0.1, { CFrame = CFrame.new(base + ARRIBA * s * 0.35) * giro }, Enum.EasingStyle.Back)
+			task.delay(0.9, function()
+				desvanecer(p, 0.35)
+			end)
+		end)
+	end
+end
+
+-- Algo que cae del cielo y revienta.
+local function caida(punto: Vector3, color: Color3, tam: number, t: number, forma: Enum.PartType, material: Enum.Material, conFuego: boolean)
+	local p = parte(forma, Vector3.new(tam, tam, tam), CFrame.new(punto + Vector3.new(14, 70, 10)), color, material)
+	if conFuego then
+		local f = Instance.new("Fire")
+		f.Size = tam * 1.6
+		f.Heat = 20
+		f.Parent = p
+	end
+	animar(p, t, { CFrame = CFrame.new(punto + ARRIBA * tam * 0.2) * CFrame.Angles(3, 2, 1) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	Debris:AddItem(p, t + 0.02)
+end
+
+local function estela(desde: Vector3, dir: Vector3, largo: number, color: Color3, color2: Color3, ancho: number)
+	local cf = CFrame.lookAt(desde + dir * largo / 2, desde + dir * largo)
+	desvanecer(parte(BLOQUE, Vector3.new(ancho, 0.3, largo), cf, color, NEON, 0.25), 0.35, { Size = Vector3.new(0.1, 0.1, largo) })
+	desvanecer(parte(BLOQUE, Vector3.new(ancho * 0.3, ancho * 0.8, largo), cf, color2, NEON, 0.1), 0.25, { Size = Vector3.new(0.1, 0.1, largo) })
+	for i = 1, 4 do
+		particulas(desde + dir * (largo * i / 4), color, color2, 8, 10, 0.8, 0.5)
+	end
+end
+
+function Efectos.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
+	local c = color or Color3.fromRGB(255, 50, 40)
+	local cf = CFrame.new(pos.X, 0.3, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
+	local fondo = parte(CILINDRO, Vector3.new(0.15, radio * 2, radio * 2), cf, c, NEON, 0.75)
+	local crece = parte(CILINDRO, Vector3.new(0.2, 1, 1), cf, c, NEON, 0.5)
+	animar(crece, t, { Size = Vector3.new(0.2, radio * 2, radio * 2) }, Enum.EasingStyle.Linear)
+	Debris:AddItem(fondo, t)
+	Debris:AddItem(crece, t)
+end
+
+function Efectos.avisoLinea(pos: Vector3, dir: Vector3, largo: number, ancho: number, t: number)
+	local suelo = Vector3.new(pos.X, 0.3, pos.Z)
+	local cf = CFrame.lookAt(suelo + dir * largo / 2, suelo + dir * largo)
+	local p = parte(BLOQUE, Vector3.new(ancho, 0.15, largo), cf, Color3.fromRGB(255, 50, 40), NEON, 0.8)
+	animar(p, t, { Transparency = 0.45 })
+	Debris:AddItem(p, t)
+end
+
+-- ===== Temblor de cámara =====
+local temblor = 0
+function Efectos.sacudir(fuerza: number, donde: Vector3?)
+	local cam = workspace.CurrentCamera
+	if donde and cam then
+		fuerza *= math.clamp(1 - (cam.CFrame.Position - donde).Magnitude / 130, 0, 1)
+	end
+	temblor = math.min(1.6, math.max(temblor, fuerza))
+end
+
+-- ===== Explosión según el elemento =====
+function Efectos.explosion(familia: string?, pos: Vector3, radio: number, grande: boolean)
+	local f = if familia then Habilidades.Familias[familia] else nil
+	local c1 = if f then f.color else BLANCO
+	local c2 = if f then f.color2 else BLANCO
+	destello(pos, c1, radio * 3 + 8, 0.35)
+	particulas(pos, c1, c2, if grande then 45 else 14, radio * 4, if grande then 1.6 else 0.8, 0.7)
+	if not grande then
+		desvanecer(parte(BOLA, Vector3.one, CFrame.new(pos), c1, NEON, 0.2), 0.2, { Size = Vector3.one * radio * 1.2 })
+		return
+	end
+	onda(pos, c1, radio * 1.15, 0.45)
+	desvanecer(parte(BOLA, Vector3.one * 2, CFrame.new(pos), c2, NEON, 0.1), 0.3, { Size = Vector3.one * radio * 1.7 })
+	desvanecer(parte(BOLA, Vector3.one * 2, CFrame.new(pos), c1, NEON, 0.5), 0.45, { Size = Vector3.one * radio * 2.1 })
+	if familia == "Fuego" then
+		particulas(pos, Color3.fromRGB(60, 50, 50), c1, 14, radio * 2, radio * 0.45, 1.1, HUMO, -8)
+		Efectos.sonido("explosion", pos, 1.3)
+	elseif familia == "Hielo" then
+		picos(pos, Vector3.new(1, 0, 0), radio * 0.6, c1, c2)
+		Efectos.sonido("chasquido", pos, 0.7)
+	elseif familia == "Rayo" then
+		for _ = 1, 4 do
+			local a = azar:NextNumber() * math.pi * 2
+			rayo(pos, pos + Vector3.new(math.cos(a) * radio, 1, math.sin(a) * radio), c2, 0.3, 0.3)
+		end
+		Efectos.sonido("choque", pos, 1.7)
+	elseif familia == "Martillo" then
+		escombros(pos, Color3.fromRGB(130, 115, 95), 12, radio)
+		Efectos.sonido("explosion", pos, 0.8)
+	else
+		Efectos.sonido("choque", pos, 0.6)
+	end
+	Efectos.sacudir(0.5, pos)
+end
+
+-- ===== Un efecto propio para cada habilidad =====
+type Datos = { pos: Vector3, dir: Vector3, punto: Vector3, largo: number, color: Color3, color2: Color3, radio: number, alcance: number, quien: Model? }
+
+-- Repite mientras duran los golpes de la habilidad, siguiendo al personaje si hace falta.
+local function centroDe(d: Datos): Vector3
+	local q = d.quien
+	local r = q and q:FindFirstChild("HumanoidRootPart")
+	return if r and r:IsA("BasePart") then r.Position else d.pos
+end
+local function mirando(d: Datos, inclinado: number): CFrame
+	local c = centroDe(d)
+	return CFrame.lookAt(c, c + d.dir) * CFrame.Angles(0, 0, math.rad(inclinado))
+end
+
+local lados: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local VFX: { [string]: { (Datos) -> () } } = {
+	Espada = {
+		function(d)
+			local q = d.quien
+			local lado = if q and lados[q] == 1 then -1 else 1
+			if q then
+				lados[q] = lado
+			end
+			task.wait(0.07)
+			mediaLuna(mirando(d, 25 * lado), 7, -75 * lado, 75 * lado, d.color, d.color2, 2.4, 0.2)
+			Efectos.sonido("tajo", d.pos, 1.15)
+		end,
+		function(d)
+			for i = 0, 1 do
+				mediaLuna(mirando(d, if i == 0 then 8 else -10), 11, 0, 340, d.color, d.color2, 3.4, 0.35)
+				aro(centroDe(d), d.color2, 13, 0.35, 1)
+				Efectos.sonido("tajo", d.pos, 0.85 + i * 0.2)
+				task.wait(0.22)
+			end
+		end,
+		function(d)
+			estela(d.pos, d.dir, d.largo, d.color2, BLANCO, 3)
+			Efectos.sonido("soplo", d.pos, 1.3)
+			task.wait(0.14)
+			for i = 1, 5 do -- cortes que aparecen por el camino
+				local p = d.pos + d.dir * (d.largo * i / 6)
+				mediaLuna(CFrame.lookAt(p, p + d.dir) * CFrame.Angles(0, 0, azar:NextNumber(-1.4, 1.4)), 5, -60, 60, BLANCO, d.color2, 1.2, 0.2)
+			end
+			Efectos.sonido("tajo", d.pos + d.dir * d.largo, 1.4)
+		end,
+		function(d)
+			particulas(d.pos, d.color2, BLANCO, 25, 12, 1, 0.5)
+			task.wait(0.22)
+			mediaLuna(mirando(d, 70), 9, -90, 90, BLANCO, d.color2, 3, 0.3)
+			Efectos.sonido("tajo", d.pos, 0.7, 1.4)
+			Efectos.sacudir(0.3, d.pos)
+		end,
+	},
+	Lanza = {
+		function(d)
+			task.wait(0.1)
+			estela(centroDe(d), d.dir, d.alcance, d.color, BLANCO, 1.1)
+			Efectos.sonido("soplo", d.pos, 1.5)
+		end,
+		function(d)
+			task.wait(0.1)
+			mediaLuna(mirando(d, 0), 15, 0, 350, d.color, d.color2, 4, 0.4)
+			onda(d.pos, d.color2, 18, 0.5, 0.5)
+			particulas(d.pos, Color3.fromRGB(190, 175, 140), BLANCO, 16, 40, 3, 0.8, HUMO)
+			Efectos.sonido("soplo", d.pos, 0.8, 1.4)
+		end,
+		function(d)
+			Efectos.sonido("resorte", d.pos, 1.2)
+			particulas(d.pos, d.color2, d.color, 20, 14, 1, 0.5)
+			task.wait(0.27)
+			local fin = d.pos + d.dir * d.largo
+			for i = -1, 1 do
+				desvanecer(parte(BLOQUE, Vector3.new(0.5, 26, 0.5), CFrame.new(fin + d.dir * i * 3 + ARRIBA * 11) * CFrame.Angles(0, 0, i * 0.2), d.color), 0.4)
+			end
+			onda(fin, d.color, 11, 0.4)
+			escombros(fin, Color3.fromRGB(130, 115, 95), 8, 7)
+			Efectos.sonido("choque", fin, 1)
+			Efectos.sacudir(0.4, fin)
+		end,
+		function(d)
+			Efectos.aviso(d.punto, d.radio, 0.5, d.color2)
+			task.wait(0.3)
+			for _ = 1, 26 do
+				local a, r = azar:NextNumber() * math.pi * 2, math.sqrt(azar:NextNumber()) * d.radio
+				local fin = Vector3.new(d.punto.X + math.cos(a) * r, 3, d.punto.Z + math.sin(a) * r)
+				local cf = CFrame.lookAt(fin + Vector3.new(4, 46, 2), fin)
+				local p = parte(BLOQUE, Vector3.new(0.5, 0.5, 9), cf, d.color)
+				animar(p, 0.2, { CFrame = cf.Rotation + fin }, Enum.EasingStyle.Linear)
+				task.delay(0.2, function()
+					particulas(fin - ARRIBA * 2, d.color2, d.color, 4, 9, 0.7, 0.35)
+					task.wait(0.25)
+					desvanecer(p, 0.3)
+				end)
+				task.wait(0.05)
+				if azar:NextNumber() < 0.3 then
+					Efectos.sonido("chasquido", fin, 1.5, 0.6)
+				end
+			end
+		end,
+	},
+	Martillo = {
+		function(d)
+			task.wait(0.22)
+			local p = centroDe(d) + d.dir * 6
+			onda(p, d.color, 8, 0.3)
+			escombros(p, Color3.fromRGB(140, 122, 96), 5, 5)
+			Efectos.sonido("choque", p, 0.9)
+			Efectos.sacudir(0.25, p)
+		end,
+		function(d)
+			task.wait(0.33)
+			local c = centroDe(d)
+			for i = 1, 3 do -- la tierra se levanta en anillos
+				onda(c, d.color2, 16 * i / 3, 0.35, 0.3)
+				escombros(c, Color3.fromRGB(120, 104, 84), 9, 16 * i / 3)
+				Efectos.sacudir(0.8, c)
+				task.wait(0.07)
+			end
+			particulas(c, Color3.fromRGB(150, 130, 105), d.color, 24, 45, 4, 1, HUMO)
+			Efectos.sonido("explosion", c, 0.7)
+		end,
+		function(d)
+			task.wait(0.13)
+			local c = centroDe(d) + d.dir * 6
+			mediaLuna(mirando(d, 90), 9, -70, 100, d.color, d.color2, 3.5, 0.3)
+			desvanecer(parte(CILINDRO, Vector3.new(4, 5, 5), CFrame.new(c) * CFrame.Angles(0, 0, math.rad(90)), d.color, NEON, 0.3), 0.4, { Size = Vector3.new(34, 1, 1), CFrame = CFrame.new(c + ARRIBA * 15) * CFrame.Angles(0, 0, math.rad(90)) })
+			escombros(c, Color3.fromRGB(140, 122, 96), 6, 4)
+			Efectos.sonido("choque", c, 1.2)
+			Efectos.sacudir(0.35, c)
+		end,
+		function(d)
+			Efectos.aviso(d.punto, d.radio, 0.9, d.color2)
+			task.wait(0.4)
+			-- puño de piedra: bloque grande con dedos
+			local cf = CFrame.new(d.punto + ARRIBA * 75)
+			local piezas = { { Vector3.new(13, 14, 13), Vector3.zero }, { Vector3.new(3, 7, 5), Vector3.new(-5, -7, 5) }, { Vector3.new(3, 7, 5), Vector3.new(-1.7, -7, 5) }, { Vector3.new(3, 7, 5), Vector3.new(1.7, -7, 5) }, { Vector3.new(3, 7, 5), Vector3.new(5, -7, 5) }, { Vector3.new(9, 40, 9), Vector3.new(0, 26, 0) } }
+			local puno = {}
+			for _, x in piezas do
+				local p = parte(BLOQUE, x[1], cf * CFrame.new(x[2]), Color3.fromRGB(150, 130, 100), Enum.Material.Slate)
+				animar(p, 0.5, { CFrame = CFrame.new(d.punto + ARRIBA * 9) * CFrame.new(x[2]) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				table.insert(puno, p)
+			end
+			task.wait(0.5)
+			Efectos.explosion("Martillo", d.punto + ARRIBA, d.radio, true)
+			Efectos.sacudir(1.3, d.punto)
+			task.wait(0.4)
+			for _, p in puno do
+				desvanecer(p, 0.5)
+			end
+		end,
+	},
+	Fuego = {
+		function(d)
+			particulas(d.pos + d.dir * 2, d.color, d.color2, 8, 8, 0.8, 0.3)
+			Efectos.sonido("soplo", d.pos, 1.4, 0.7)
+		end,
+		function(d)
+			for i = 1, 3 do
+				particulas(centroDe(d) + d.dir * 2 + ARRIBA, d.color, d.color2, 9, 7, 1.3, 0.3)
+				task.wait(0.06)
+			end
+			destello(d.pos, d.color, 24, 0.4)
+			Efectos.sonido("explosion", d.pos, 1.8, 0.5)
+		end,
+		function(d)
+			task.wait(0.2)
+			local c = centroDe(d)
+			for i = 1, 18 do
+				local a = i / 18 * math.pi * 2
+				local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+				local p = parte(BLOQUE, Vector3.new(3.4, 6, 1.4), CFrame.lookAt(c + dir * 3, c + dir * 4), d.color, NEON, 0.2)
+				local f = Instance.new("Fire")
+				f.Size = 7
+				f.Heat = 12
+				f.Parent = p
+				local fin = c + dir * 17
+				desvanecer(p, 0.6, { CFrame = CFrame.lookAt(fin, fin + dir), Size = Vector3.new(6, 9, 1) })
+			end
+			onda(c, d.color, 18, 0.6)
+			destello(c, d.color, 50, 0.5)
+			Efectos.sonido("explosion", c, 1.1)
+			Efectos.sacudir(0.5, c)
+		end,
+		function(d)
+			Efectos.aviso(d.punto, d.radio, 0.95, d.color)
+			task.wait(0.3)
+			caida(d.punto, Color3.fromRGB(90, 45, 30), 13, 0.64, BOLA, Enum.Material.CrackedLava, true)
+			Efectos.sonido("soplo", d.punto, 0.4, 1.6)
+			task.wait(0.64)
+			Efectos.explosion("Fuego", d.punto + ARRIBA, d.radio, true)
+			escombros(d.punto, Color3.fromRGB(70, 45, 40), 14, d.radio * 0.7)
+			Efectos.sacudir(1.5, d.punto)
+			for _ = 1, 6 do -- brasas en el suelo
+				local a, r = azar:NextNumber() * math.pi * 2, azar:NextNumber(2, d.radio)
+				local p = parte(BOLA, Vector3.one, CFrame.new(d.punto.X + math.cos(a) * r, 0.4, d.punto.Z + math.sin(a) * r), d.color, NEON, 1)
+				local f = Instance.new("Fire")
+				f.Size = 5
+				f.Parent = p
+				Debris:AddItem(p, 2)
+			end
+		end,
+	},
+	Hielo = {
+		function(d)
+			particulas(d.pos + d.dir * 2, d.color, d.color2, 6, 6, 0.7, 0.35)
+			Efectos.sonido("chasquido", d.pos, 1.8, 0.6)
+		end,
+		function(d)
+			task.wait(0.22)
+			local c = centroDe(d)
+			picos(c, d.dir, d.alcance, d.color, d.color2)
+			Efectos.sonido("chasquido", c, 0.6, 1.5)
+			for i = 1, 4 do
+				particulas(c + d.dir * (d.alcance * i / 4) - ARRIBA * 2, d.color2, BLANCO, 10, 12, 2.4, 0.9, HUMO)
+			end
+			Efectos.sacudir(0.35, c)
+		end,
+		function(d)
+			local suelo = Vector3.new(d.pos.X, 0.2, d.pos.Z)
+			local pista = parte(BLOQUE, Vector3.new(7, 0.3, d.largo), CFrame.lookAt(suelo + d.dir * d.largo / 2, suelo + d.dir * d.largo), d.color, Enum.Material.Ice, 0.2)
+			task.delay(1.2, function()
+				desvanecer(pista, 0.6)
+			end)
+			estela(d.pos, d.dir, d.largo, d.color, BLANCO, 2)
+			Efectos.sonido("soplo", d.pos, 1.1)
+		end,
+		function(d)
+			Efectos.aviso(d.punto, d.radio, 0.4, d.color)
+			task.wait(0.35)
+			local giro = 0
+			for paso = 1, 24 do
+				giro += 0.5
+				for k = 0, 2 do -- tres brazos de viento helado que giran y suben
+					local a = giro + k * 2.1
+					local r = d.radio * (0.35 + 0.65 * (paso % 8) / 8)
+					local p = d.punto + Vector3.new(math.cos(a) * r, 1 + (paso % 8) * 1.8, math.sin(a) * r)
+					desvanecer(parte(BLOQUE, Vector3.new(1, 1, 5), CFrame.lookAt(p, d.punto + ARRIBA * p.Y) * CFrame.Angles(0, math.rad(90), 0), d.color:Lerp(BLANCO, azar:NextNumber()), Enum.Material.Ice, 0.15), 0.55)
+				end
+				if paso % 4 == 1 then
+					particulas(d.punto + ARRIBA * 5, BLANCO, d.color, 14, d.radio * 2.2, 2.2, 0.8, HUMO)
+					Efectos.sonido("soplo", d.punto, 0.7)
+				end
+				task.wait(0.095)
+			end
+		end,
+	},
+	Rayo = {
+		function(d)
+			particulas(d.pos + d.dir * 2, d.color, d.color2, 5, 14, 0.6, 0.2)
+			Efectos.sonido("chasquido", d.pos, 2.2, 0.5)
+		end,
+		function(d)
+			Efectos.aviso(d.punto, d.radio, 0.35, d.color)
+			task.wait(0.35)
+			for _ = 1, 2 do
+				rayo(d.punto + Vector3.new(azar:NextNumber(-8, 8), 85, azar:NextNumber(-8, 8)), d.punto, d.color2, 0.9, 0.4)
+			end
+			Efectos.explosion("Rayo", d.punto + ARRIBA, d.radio, true)
+		end,
+		function(d)
+			local fin = d.pos + d.dir * d.largo
+			rayo(d.pos, fin, d.color2, 0.7, 0.4)
+			rayo(d.pos + ARRIBA * 2, fin + ARRIBA * 2, d.color, 0.4, 0.3)
+			destello(d.pos, d.color, 26, 0.3)
+			destello(fin, d.color, 26, 0.4)
+			particulas(fin, d.color, d.color2, 24, 22, 0.8, 0.4)
+			Efectos.sonido("choque", d.pos, 2)
+		end,
+		function(d)
+			onda(d.pos, d.color2, d.radio, 0.4, 0.6)
+			task.wait(0.35)
+			for _ = 1, 15 do
+				local c = centroDe(d)
+				local a, r = azar:NextNumber() * math.pi * 2, azar:NextNumber(4, d.radio)
+				local p = Vector3.new(c.X + math.cos(a) * r, 0.5, c.Z + math.sin(a) * r)
+				rayo(p + ARRIBA * 70, p, d.color2, 0.6, 0.35)
+				onda(p + ARRIBA * 2.6, d.color, 5, 0.3)
+				destello(p + ARRIBA * 3, d.color, 25, 0.25)
+				if azar:NextNumber() < 0.5 then
+					Efectos.sonido("choque", p, azar:NextNumber(1.4, 1.9), 0.7)
+				end
+				Efectos.sacudir(0.3, p)
+				task.wait(0.11)
+			end
+		end,
+	},
+	Sombra = {
+		function(d)
+			task.wait(0.08)
+			for i = -1, 1 do -- tres garras
+				mediaLuna(mirando(d, 35) * CFrame.new(0, i * 1.7, 0), 9, 60, -60, d.color, d.color2, 1.1, 0.25)
+			end
+			Efectos.sonido("tajo", d.pos, 0.65)
+		end,
+		function(d)
+			for _ = 1, 12 do
+				local dir = azar:NextUnitVector()
+				local c = centroDe(d) + d.dir * 3 + ARRIBA
+				local p = parte(BOLA, Vector3.one * 0.8, CFrame.new(c + dir * 7), d.color, NEON, 0.1)
+				animar(p, 0.18, { CFrame = CFrame.new(c), Size = Vector3.one * 0.1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				Debris:AddItem(p, 0.2)
+			end
+			Efectos.sonido("soplo", d.pos, 0.5)
+		end,
+		function(d)
+			for i = 0, 5 do -- copias oscuras que quedan atrás
+				local p = d.pos + d.dir * (d.largo * i / 5)
+				desvanecer(parte(BLOQUE, Vector3.new(2, 5, 1.2), CFrame.lookAt(p, p + d.dir), d.color2, Enum.Material.ForceField, 0.1), 0.35 + i * 0.09)
+				particulas(p, d.color2, d.color, 6, 6, 1.8, 0.7, HUMO)
+			end
+			Efectos.sonido("soplo", d.pos, 0.7)
+		end,
+		function(d)
+			-- la luz se apaga en una esfera negra que luego revienta
+			local c = centroDe(d) + ARRIBA * 9
+			local negra = parte(BOLA, Vector3.one, CFrame.new(c), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+			local halo = parte(BOLA, Vector3.one, CFrame.new(c), d.color, NEON, 0.55)
+			animar(negra, 0.75, { Size = Vector3.one * 11 }, Enum.EasingStyle.Back)
+			animar(halo, 0.75, { Size = Vector3.one * 13 }, Enum.EasingStyle.Back)
+			Efectos.aviso(d.pos, d.radio, 0.8, d.color)
+			Efectos.sonido("rugido", d.pos, 1.5, 0.7)
+			for _ = 1, 14 do
+				local p = c + azar:NextUnitVector() * 22
+				desvanecer(parte(BLOQUE, Vector3.new(0.35, 0.35, 6), CFrame.lookAt(p, c), d.color, NEON, 0.1), 0.3, { CFrame = CFrame.lookAt(c:Lerp(p, 0.2), c) })
+				task.wait(0.05)
+			end
+			negra:Destroy()
+			halo:Destroy()
+			aro(c - ARRIBA * 8, d.color, d.radio * 1.1, 0.5, 5)
+			Efectos.explosion("Sombra", c - ARRIBA * 6, d.radio, true)
+			Efectos.sacudir(1.4, d.pos)
+		end,
+	},
+}
+
+function Efectos.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?)
+	local f = Habilidades.Familias[familia]
+	local fn = VFX[familia] and VFX[familia][indice]
+	if not f or not fn then
+		return
+	end
+	local h = f.habilidades[indice]
+	local color2 = f.color2
+	if rareza >= 5 then
+		color2 = Botin.Rarezas[rareza].color -- las reliquias muy raras cambian el color del efecto
+		if indice > 1 then
+			aro(pos - ARRIBA * 2, color2, 9, 0.45, 0.8)
+		end
+	end
+	task.spawn(fn, { pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = f.color, color2 = color2, radio = h.radio, alcance = h.alcance, quien = quien })
+end
+Efectos.VFX = VFX
+
+-- ===== Proyectiles =====
+type Vuelo = { cuerpo: BasePart, dir: Vector3, velocidad: number, queda: number, giro: number, ancho: boolean }
+local vuelos: { [number]: Vuelo } = {}
+
+function Efectos.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number)
+	local f = Habilidades.Familias[familia]
+	local d = math.clamp(tam * 0.75, 1.6, 6)
+	local espada = familia == "Espada"
+	local p = parte(if espada then BLOQUE else BOLA, if espada then Vector3.new(13, 0.5, 2.4) else Vector3.one * d, CFrame.lookAt(pos, pos + dir), if familia == "Sombra" then f.color2 else f.color)
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	local medio = if espada then Vector3.new(6, 0, 0) else Vector3.new(0, d / 2, 0)
+	a0.Position, a1.Position = medio, -medio
+	a0.Parent, a1.Parent = p, p
+	local cola = Instance.new("Trail")
+	cola.Attachment0, cola.Attachment1 = a0, a1
+	cola.Color = ColorSequence.new(f.color, f.color2)
+	cola.Transparency = NumberSequence.new(0.2, 1)
+	cola.Lifetime = 0.25
+	cola.LightEmission = 0.8
+	cola.FaceCamera = not espada
+	cola.Parent = p
+	local l = Instance.new("PointLight")
+	l.Color = f.color
+	l.Range = 14 + tam
+	l.Brightness = 3
+	l.Parent = p
+	if familia == "Fuego" then
+		local fuego = Instance.new("Fire")
+		fuego.Size = d * 1.6
+		fuego.Parent = p
+	end
+	vuelos[id] = { cuerpo = p, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, ancho = espada }
+end
+
+function Efectos.terminar(id: number)
+	local v = vuelos[id]
+	if v then
+		vuelos[id] = nil
+		v.cuerpo:Destroy()
+	end
+end
+
+-- ===== Números de daño =====
+function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean)
+	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
+	local b = Instance.new("BillboardGui")
+	b.Size = UDim2.fromOffset(if ventaja > 1 then 110 else 80, if ventaja > 1 then 44 else 34)
+	b.AlwaysOnTop = true
+	b.Parent = ancla
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.Text = tostring(math.floor(cantidad)) .. (if ventaja > 1 then " ▲" elseif ventaja < 1 then " ▼" else "")
+	local f = if familia then Habilidades.Familias[familia] else nil
+	t.TextColor3 = if aMi then Color3.fromRGB(255, 80, 70) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
+	t.TextStrokeTransparency = 0.2
+	t.Parent = b
+	animar(b, 0.7, { StudsOffset = Vector3.new(0, 4, 0) })
+	animar(t, 0.7, { TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+	Debris:AddItem(ancla, 0.75)
+end
+
+function Efectos.estado(pos: Vector3, efecto: string, dur: number)
+	if efecto == "congelar" then
+		local p = parte(BLOQUE, Vector3.new(5, 7, 5), CFrame.new(pos), Color3.fromRGB(160, 230, 255), Enum.Material.Ice, 0.35)
+		task.delay(dur, function()
+			particulas(pos, Color3.fromRGB(200, 240, 255), BLANCO, 20, 18, 1, 0.5)
+			Efectos.sonido("chasquido", pos, 1.1)
+			p:Destroy()
+		end)
+	elseif efecto == "aturdir" then
+		for i = 0, 2 do
+			local a = i / 3 * math.pi * 2
+			local p = parte(BOLA, Vector3.one * 0.9, CFrame.new(pos + Vector3.new(math.cos(a) * 2.2, 4, math.sin(a) * 2.2)), Color3.fromRGB(255, 230, 90))
+			Debris:AddItem(p, dur)
+		end
+	end
+end
+
+function Efectos.muerte(pos: Vector3, tipo: string)
+	local jefe = tipo == "Coloso"
+	particulas(pos + ARRIBA * 4, Color3.fromRGB(150, 60, 255), BLANCO, if jefe then 120 else 25, if jefe then 60 else 20, if jefe then 3 else 1.2, 1)
+	escombros(pos, Color3.fromRGB(130, 120, 110), if jefe then 26 else 8, if jefe then 18 else 5)
+	Efectos.sonido(if jefe then "explosion" else "muerte", pos, if jefe then 0.5 else 0.9)
+	if jefe then
+		for i = 1, 4 do
+			aro(pos + ARRIBA * 2, Color3.fromRGB(150, 60, 255), 14 * i, 0.8, 4)
+			task.wait(0.15)
+		end
+		Efectos.sonido("victoria")
+		Efectos.sacudir(1.6, pos)
+	end
+end
+
+function Efectos.nivel(pos: Vector3)
+	local oro = Color3.fromRGB(255, 215, 90)
+	for i = 0, 2 do
+		aro(pos + ARRIBA * (i * 2 - 2), oro, 8, 0.6, 0.6)
+	end
+	desvanecer(parte(CILINDRO, Vector3.new(50, 7, 7), CFrame.new(pos + ARRIBA * 22) * CFrame.Angles(0, 0, math.rad(90)), oro, NEON, 0.4), 0.9, { Size = Vector3.new(50, 0.5, 0.5) })
+	particulas(pos, oro, BLANCO, 40, 20, 1.2, 1)
+	Efectos.sonido("victoria", pos, 1.3, 0.7)
+end
+
+function Efectos.cofre(pos: Vector3, color: Color3)
+	desvanecer(parte(CILINDRO, Vector3.new(30, 4, 4), CFrame.new(pos + ARRIBA * 14) * CFrame.Angles(0, 0, math.rad(90)), color, NEON, 0.3), 1.2)
+	particulas(pos + ARRIBA * 2, color, BLANCO, 45, 22, 1.2, 1.1, nil, 12)
+	Efectos.sonido("recoger", pos, 0.8)
+end
+
+function Efectos.esquivar(pos: Vector3)
+	particulas(pos - ARRIBA * 2, Color3.fromRGB(210, 200, 180), BLANCO, 8, 12, 1.6, 0.5, HUMO)
+	Efectos.sonido("soplo", pos, 1.2, 0.6)
+end
+
+-- ===== Música =====
+local musica = Instance.new("Sound")
+musica.Name = "Musica"
+musica.Looped = true
+musica.Volume = 0
+musica.Parent = SoundService
+local PISTAS: { [string]: number } = { exploracion = 1844106749, batalla = 1837301451 }
+local actual = ""
+Efectos.musicaActiva = true
+function Efectos.musica(nombre: string)
+	if nombre == actual then
+		return
+	end
+	actual = nombre
+	animar(musica, 0.8, { Volume = 0 })
+	task.delay(0.85, function()
+		if actual == nombre then
+			musica.SoundId = "rbxassetid://" .. PISTAS[nombre]
+			musica:Play()
+			animar(musica, 1.2, { Volume = if Efectos.musicaActiva then 0.22 else 0 })
+		end
+	end)
+end
+function Efectos.alternarMusica(): boolean
+	Efectos.musicaActiva = not Efectos.musicaActiva
+	animar(musica, 0.3, { Volume = if Efectos.musicaActiva then 0.22 else 0 })
+	return Efectos.musicaActiva
+end
+
+function Efectos.iniciar()
+	RunService.PreRender:Connect(function(dt)
+		for id, v in vuelos do
+			local avance = v.velocidad * dt
+			v.queda -= avance
+			v.giro += dt * 14
+			local pos = v.cuerpo.Position + v.dir * avance
+			v.cuerpo.CFrame = CFrame.lookAt(pos, pos + v.dir) * CFrame.Angles(0, 0, if v.ancho then 0 else v.giro)
+			if v.queda <= 0 then
+				Efectos.terminar(id)
+			end
+		end
+	end)
+	-- después de la cámara de Roblox, para que el temblor no se pierda
+	RunService:BindToRenderStep("Temblor", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		local cam = workspace.CurrentCamera
+		if temblor > 0.01 and cam then
+			local x, y = azar:NextNumber(-1, 1) * temblor * 0.6, azar:NextNumber(-1, 1) * temblor * 0.6
+			cam.CFrame *= CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.rad(x * 1.2))
+			temblor *= math.max(0, 1 - 7 * dt)
+		end
+	end)
+end
+
+return Efectos
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Pantalla: vida, energía, habilidades, misión, jefe, inventario, atributos, probabilidades y tienda.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Efectos = require(script.Parent:WaitForChild("Efectos"))
+
+local yo = Players.LocalPlayer
+local Interfaz = {}
+
+local FUENTE = Enum.Font.FredokaOne
+local BLANCO = Color3.new(1, 1, 1)
+local FONDO = Color3.fromRGB(38, 31, 28)
+local PANEL = Color3.fromRGB(58, 47, 40)
+local ORO = Color3.fromRGB(240, 200, 100)
+local GRIS = Color3.fromRGB(95, 88, 82)
+
+local function num(nombre: string): number
+	local v = yo:GetAttribute(nombre)
+	return if type(v) == "number" then v else 0
+end
+local function txt(nombre: string): string
+	local v = yo:GetAttribute(nombre)
+	return if type(v) == "string" then v else ""
+end
+Interfaz.num, Interfaz.txt = num, txt
+
+local function redondo(g: GuiObject, r: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = g
+end
+local function borde(g: GuiObject, color: Color3, grosor: number): UIStroke
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = grosor
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = g
+	return s
+end
+local function marco(padre: Instance, tam: UDim2, pos: UDim2, color: Color3?, transp: number?): Frame
+	local f = Instance.new("Frame")
+	f.Size, f.Position = tam, pos
+	f.BackgroundColor3 = color or FONDO
+	f.BackgroundTransparency = if color then transp or 0 else 1
+	f.BorderSizePixel = 0
+	f.Parent = padre
+	return f
+end
+local function texto(padre: Instance, t: string, tam: UDim2, pos: UDim2, izquierda: boolean?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size, l.Position = tam, pos
+	l.Text = t
+	l.Font = FUENTE
+	l.TextScaled = true
+	l.TextColor3 = BLANCO
+	l.TextStrokeTransparency = 0.6
+	if izquierda then
+		l.TextXAlignment = Enum.TextXAlignment.Left
+	end
+	l.Parent = padre
+	return l
+end
+local function boton(padre: Instance, t: string, tam: UDim2, pos: UDim2, color: Color3): TextButton
+	local b = Instance.new("TextButton")
+	b.Size, b.Position = tam, pos
+	b.BackgroundColor3 = color
+	b.Text = t
+	b.Font = FUENTE
+	b.TextScaled = true
+	b.TextColor3 = BLANCO
+	b.TextStrokeTransparency = 0.5
+	b.Parent = padre
+	redondo(b, 12)
+	return b
+end
+local function tope(g: GuiObject, tam: number)
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = tam
+	c.Parent = g
+end
+local function relleno(g: GuiObject, f: number)
+	local p = Instance.new("UIPadding")
+	p.PaddingTop, p.PaddingBottom = UDim.new(f, 0), UDim.new(f, 0)
+	p.PaddingLeft, p.PaddingRight = UDim.new(f, 0), UDim.new(f, 0)
+	p.Parent = g
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Reliquias"
+gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+gui.Parent = yo:WaitForChild("PlayerGui")
+local escala = Instance.new("UIScale")
+escala.Parent = gui
+local function ajustar()
+	local cam = workspace.CurrentCamera
+	if cam then
+		escala.Scale = math.clamp(math.min(cam.ViewportSize.X / 1100, cam.ViewportSize.Y / 640), 0.55, 1.3)
+	end
+end
+ajustar()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustar)
+end
+
+-- ===== Panel de estado =====
+local estado = marco(gui, UDim2.fromOffset(270, 96), UDim2.fromOffset(12, 10))
+local tituloNivel = texto(estado, "Nivel 1", UDim2.fromOffset(150, 24), UDim2.new(), true)
+local monedas = texto(estado, "🪙 0", UDim2.fromOffset(115, 24), UDim2.fromOffset(155, 0), true)
+monedas.TextColor3 = ORO
+local function barra(y: number, alto: number, color: Color3): (Frame, TextLabel)
+	local f = marco(estado, UDim2.new(1, 0, 0, alto), UDim2.fromOffset(0, y), FONDO, 0.15)
+	redondo(f, 7)
+	local r = marco(f, UDim2.fromScale(1, 1), UDim2.new(), color)
+	redondo(r, 7)
+	return r, texto(f, "", UDim2.new(1, -12, 1, -4), UDim2.fromOffset(6, 2), true)
+end
+local vida, vidaTxt = barra(28, 26, Color3.fromRGB(215, 60, 60))
+local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235))
+local exp, expTxt = barra(82, 13, Color3.fromRGB(235, 180, 60))
+
+-- ===== Misión, zona y avisos =====
+local mision = marco(gui, UDim2.fromOffset(430, 38), UDim2.new(0.5, -215, 0, 10), FONDO, 0.25)
+redondo(mision, 10)
+local misionTxt = texto(mision, "", UDim2.new(1, -20, 1, -12), UDim2.fromOffset(10, 6))
+local zona = texto(gui, "", UDim2.fromOffset(620, 44), UDim2.new(0.5, -310, 0, 92))
+zona.TextTransparency = 1
+zona.TextStrokeTransparency = 1
+local avisos = marco(gui, UDim2.fromOffset(480, 160), UDim2.new(0.5, -240, 0, 142))
+local lista = Instance.new("UIListLayout")
+lista.HorizontalAlignment = Enum.HorizontalAlignment.Center
+lista.Padding = UDim.new(0, 4)
+lista.Parent = avisos
+
+local COLORES: { [string]: Color3 } = { bien = Color3.fromRGB(65, 140, 80), mal = Color3.fromRGB(165, 55, 50), nivel = Color3.fromRGB(200, 145, 35) }
+function Interfaz.avisar(t: string, tipo: string)
+	local hijos = 0
+	for _, h in avisos:GetChildren() do
+		hijos += if h:IsA("TextLabel") then 1 else 0
+		if h:IsA("TextLabel") and h.Text == t then
+			return -- no repetir el mismo aviso
+		end
+	end
+	if hijos >= 4 then
+		return
+	end
+	local a = texto(avisos, t, UDim2.fromOffset(470, 32), UDim2.new())
+	a.BackgroundColor3 = COLORES[tipo] or COLORES.bien
+	a.BackgroundTransparency = 0.1
+	redondo(a, 9)
+	relleno(a, 0.12)
+	task.delay(2.8, function()
+		TweenService:Create(a, TweenInfo.new(0.4), { BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.wait(0.45)
+		a:Destroy()
+	end)
+end
+
+function Interfaz.zona(nombre: string, peligro: boolean)
+	zona.Text = nombre
+	zona.TextColor3 = if peligro then Color3.fromRGB(255, 80, 60) else ORO
+	TweenService:Create(zona, TweenInfo.new(0.4), { TextTransparency = 0, TextStrokeTransparency = 0.3 }):Play()
+	task.delay(2.6, function()
+		if zona.Text == nombre then
+			TweenService:Create(zona, TweenInfo.new(0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+end
+
+-- ===== Jefe =====
+local jefe = marco(gui, UDim2.fromOffset(480, 34), UDim2.new(0.5, -240, 0, 54), FONDO, 0.1)
+redondo(jefe, 9)
+borde(jefe, Color3.fromRGB(150, 70, 255), 2)
+local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), Color3.fromRGB(130, 50, 215))
+redondo(jefeVida, 9)
+local jefeTxt = texto(jefe, "", UDim2.new(1, -20, 1, -10), UDim2.fromOffset(10, 5))
+jefe.Visible = false
+function Interfaz.jefe(v: number?, max: number?)
+	jefe.Visible = v ~= nil
+	if v and max then
+		jefeVida.Size = UDim2.fromScale(math.clamp(v / max, 0, 1), 1)
+		jefeTxt.Text = `🌑 Coloso del Eclipse   {math.ceil(v)} / {math.ceil(max)}`
+	end
+end
+
+-- ===== Habilidades (también son los botones táctiles) =====
+type Ranura = { boton: TextButton, sombra: Frame, icono: TextLabel, tecla: TextLabel, tiempo: TextLabel }
+local ranuras: { Ranura } = {}
+local acciones = marco(gui, UDim2.fromScale(1, 1), UDim2.new())
+local function ranura(tecla: string): Ranura
+	local b = boton(acciones, "", UDim2.fromOffset(70, 70), UDim2.new(), PANEL)
+	b.ClipsDescendants = true
+	borde(b, ORO, 2)
+	local icono = texto(b, "", UDim2.fromScale(0.7, 0.7), UDim2.fromScale(0.15, 0.12))
+	local sombra = marco(b, UDim2.fromScale(1, 0), UDim2.new(), Color3.new(0, 0, 0), 0.4)
+	local tiempo = texto(b, "", UDim2.fromScale(0.8, 0.5), UDim2.fromScale(0.1, 0.25))
+	local t = texto(b, tecla, UDim2.fromScale(0.46, 0.28), UDim2.fromScale(0.04, 0.7), true)
+	return { boton = b, sombra = sombra, icono = icono, tecla = t, tiempo = tiempo }
+end
+for i, tecla in { "Clic", "Q", "E", "R" } do
+	ranuras[i] = ranura(tecla)
+end
+local cambio = ranura("F")
+local esquiva = ranura("Shift")
+esquiva.icono.Text = "👟"
+local botonMenu = boton(gui, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.new(1, -132, 0, 10), Color3.fromRGB(150, 100, 50))
+relleno(botonMenu, 0.14)
+local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14, 0, -14))
+Interfaz.botones = { habilidades = { ranuras[1].boton, ranuras[2].boton, ranuras[3].boton, ranuras[4].boton }, cambiar = cambio.boton, esquivar = esquiva.boton, menu = botonMenu }
+
+local function acomodar()
+	local tactil = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local mando = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	local function poner(r: Ranura, x: number, y: number, tam: number, tecla: string)
+		r.boton.Size = UDim2.fromOffset(tam, tam)
+		r.boton.Position = if tactil then UDim2.new(1, x, 1, y) else UDim2.new(0.5, x, 1, y)
+		r.tecla.Text = if tactil then "" else tecla
+		r.tecla.Visible = not tactil
+	end
+	if tactil then
+		-- Rodea el botón de saltar de Roblox, que mide 70 px en celular y 120 px en tablet.
+		local cam = workspace.CurrentCamera
+		local vp = if cam then cam.ViewportSize else Vector2.new(800, 400)
+		local chico = math.min(vp.X, vp.Y) <= 500
+		local saltoX, saltoY = (if chico then 95 else 170) / escala.Scale, (if chico then 90 else 140) / escala.Scale
+		local x = -saltoX - 106
+		poner(ranuras[1], x, -110, 96, "")
+		poner(ranuras[2], x - 80, -80, 70, "")
+		poner(ranuras[3], x - 62, -164, 70, "")
+		poner(ranuras[4], x + 18, -194, 74, "")
+		poner(esquiva, -saltoX / 2 - 40, -saltoY - 76, 66, "")
+		poner(cambio, -saltoX / 2 - 40, -saltoY - 152, 66, "")
+	else
+		local t = if mando then { "R2", "L1", "R1", "L2", "Y", "B" } else { "Clic", "Q", "E", "R", "F", "Shift" }
+		poner(ranuras[1], -243, -86, 74, t[1])
+		poner(ranuras[2], -161, -86, 74, t[2])
+		poner(ranuras[3], -79, -86, 74, t[3])
+		poner(ranuras[4], 3, -86, 74, t[4])
+		poner(cambio, 97, -80, 66, t[5])
+		poner(esquiva, 171, -80, 66, t[6])
+	end
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
+escala:GetPropertyChangedSignal("Scale"):Connect(acomodar)
+acomodar()
+
+local function equipada(): (string?, number)
+	return Botin.leer(txt(if txt("Modo") == "poder" then "Poder" else "Arma"))
+end
+Interfaz.equipada = equipada
+
+function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: number } })
+	local familia = equipada()
+	local f = if familia then Habilidades.Familias[familia] else nil
+	local ahora, e = os.clock(), num("Energia")
+	for i, r in ranuras do
+		local h = if f then f.habilidades[i] else nil
+		r.icono.Text = if h then h.icono else ""
+		local rec = if familia then recargas[familia .. i] else nil
+		local falta = if rec then rec.fin - ahora else 0
+		r.sombra.Size = UDim2.fromScale(1, if rec and falta > 0 then math.clamp(falta / rec.total, 0, 1) else 0)
+		r.tiempo.Text = if falta > 0.6 then tostring(math.ceil(falta)) else ""
+		r.icono.TextTransparency = if h and e < h.energia then 0.6 else 0
+		r.boton.BackgroundColor3 = if f then f.color2:Lerp(FONDO, 0.72) else PANEL
+	end
+	local otra = Botin.leer(txt(if txt("Modo") == "poder" then "Arma" else "Poder"))
+	cambio.icono.Text = if otra then Habilidades.Familias[otra].icono else "🔒"
+	local re = recargas.Esquivar
+	local falta = if re then re.fin - ahora else 0
+	esquiva.sombra.Size = UDim2.fromScale(1, if re and falta > 0 then math.clamp(falta / re.total, 0, 1) else 0)
+end
+
+-- ===== Botín conseguido =====
+local tarjeta = marco(gui, UDim2.fromOffset(360, 132), UDim2.new(1, -372, 0, 66), FONDO, 0.05)
+redondo(tarjeta, 16)
+local tarjetaBorde = borde(tarjeta, BLANCO, 4)
+local tIcono = texto(tarjeta, "", UDim2.fromOffset(90, 90), UDim2.fromOffset(14, 21))
+local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 16), true)
+local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 34), UDim2.fromOffset(112, 48), true)
+local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 34), UDim2.fromOffset(112, 86), true)
+tExtra.TextWrapped = true
+tarjeta.Visible = false
+local turnoBotin = 0
+function Interfaz.botin(clave: string, repetida: boolean, origen: string)
+	local familia, rareza = Botin.leer(clave)
+	if not familia then
+		return
+	end
+	local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
+	turnoBotin += 1
+	local turno = turnoBotin
+	tIcono.Text = f.icono
+	tNombre.Text = f.nombre
+	tRareza.Text = r.icono .. " " .. r.nombre
+	tRareza.TextColor3 = r.color
+	tarjetaBorde.Color = r.color
+	tExtra.Text = if repetida then `Repetida: +{r.venta} 🪙` elseif r.extra ~= "" then r.extra else `De: {origen}`
+	tarjeta.Visible = true
+	tarjeta.Size = UDim2.fromOffset(300, 100)
+	TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 132) }):Play()
+	Efectos.sonido(if rareza >= 4 then "victoria" else "recoger", nil, if rareza >= 4 then 0.8 else 1)
+	if rareza >= 4 then
+		Efectos.sacudir(0.4)
+	end
+	task.delay(3.5, function()
+		if turno == turnoBotin then
+			tarjeta.Visible = false
+		end
+	end)
+end
+
+-- ===== Menú =====
+local menu = marco(gui, UDim2.fromOffset(720, 440), UDim2.new(0.5, -360, 0.5, -205), FONDO, 0.03)
+redondo(menu, 18)
+borde(menu, ORO, 3)
+menu.Active = true
+menu.Visible = false
+local cerrar = boton(menu, "✖", UDim2.fromOffset(42, 42), UDim2.new(1, -52, 0, 10), Color3.fromRGB(165, 55, 50))
+relleno(cerrar, 0.18)
+local contenido = Instance.new("ScrollingFrame")
+contenido.Size = UDim2.new(1, -28, 1, -76)
+contenido.Position = UDim2.fromOffset(14, 64)
+contenido.BackgroundTransparency = 1
+contenido.BorderSizePixel = 0
+contenido.ScrollBarThickness = 8
+contenido.CanvasSize = UDim2.new()
+contenido.Parent = menu
+local inventario: { string } = {}
+local pestana = "Reliquias"
+local pintar: () -> ()
+
+local function tarjetaObjeto(clave: string, i: number)
+	local familia, rareza = Botin.leer(clave)
+	if not familia then
+		return
+	end
+	local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
+	local puesta = txt("Arma") == clave or txt("Poder") == clave
+	local b = boton(contenido, "", UDim2.fromOffset(158, 112), UDim2.fromOffset(((i - 1) % 4) * 168, 58 + math.floor((i - 1) / 4) * 122), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
+	borde(b, r.color, if puesta then 4 else 2)
+	texto(b, f.icono, UDim2.fromOffset(46, 46), UDim2.fromOffset(56, 6))
+	texto(b, f.nombre, UDim2.new(1, -12, 0, 20), UDim2.fromOffset(6, 54))
+	local n = texto(b, r.icono .. " " .. r.nombre, UDim2.new(1, -12, 0, 20), UDim2.fromOffset(6, 76))
+	n.TextColor3 = r.color
+	texto(b, if puesta then "✔ Equipada" else "", UDim2.new(1, -12, 0, 13), UDim2.fromOffset(6, 96))
+	b.Activated:Connect(function()
+		Efectos.sonido("boton")
+		Remotos.Equipar:FireServer(clave)
+	end)
+end
+
+local PINTORES: { [string]: () -> number } = {}
+function PINTORES.Reliquias(): number
+	local familia = equipada()
+	local f = if familia then Habilidades.Familias[familia] else nil
+	local detalle = ""
+	if f then
+		detalle = `{f.icono} {f.nombre}:  ▲ fuerte contra {f.fuerteContra}   ▼ débil contra {f.debilContra}`
+	end
+	texto(contenido, detalle, UDim2.fromOffset(660, 24), UDim2.fromOffset(4, 4), true)
+	texto(contenido, "Toca una reliquia para equiparla. Llevas un arma y un poder a la vez.", UDim2.fromOffset(660, 18), UDim2.fromOffset(4, 32), true).TextColor3 = Color3.fromRGB(200, 190, 175)
+	local orden = table.clone(inventario)
+	table.sort(orden, function(a, b)
+		local fa, ra = Botin.leer(a)
+		local fb, rb = Botin.leer(b)
+		if ra ~= rb then
+			return ra > rb
+		end
+		return (fa or "") < (fb or "")
+	end)
+	for i, clave in orden do
+		tarjetaObjeto(clave, i)
+	end
+	return 70 + math.ceil(#orden / 4) * 122
+end
+function PINTORES.Habilidades(): number
+	local y = 0
+	for _, familia in Habilidades.Orden do
+		local f = Habilidades.Familias[familia]
+		local caja = marco(contenido, UDim2.fromOffset(672, 136), UDim2.fromOffset(0, y), PANEL)
+		redondo(caja, 12)
+		texto(caja, `{f.icono} {f.nombre}   ▲ {f.fuerteContra}   ▼ {f.debilContra}{if f.soloJefe then "   (sólo del Coloso)" else ""}`, UDim2.fromOffset(640, 24), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
+		for i, h in f.habilidades do
+			local recarga = if i == 1 then "básico" else `{h.espera} s`
+			texto(caja, `{h.icono} {h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(640, 21), UDim2.fromOffset(16, 10 + i * 24), true)
+		end
+		y += 146
+	end
+	return y
+end
+function PINTORES.Atributos(): number
+	texto(contenido, `Puntos para repartir: {num("Puntos")}`, UDim2.fromOffset(400, 32), UDim2.fromOffset(4, 2), true).TextColor3 = ORO
+	for i, nombre in Config.Atributos do
+		local info = Config.InfoAtributos[nombre]
+		local f = marco(contenido, UDim2.fromOffset(672, 66), UDim2.fromOffset(0, 42 + (i - 1) * 74), PANEL)
+		redondo(f, 12)
+		texto(f, `{info.icono} {info.nombre}  {num("Atr" .. nombre)}/{Config.TopeAtributo}`, UDim2.fromOffset(400, 30), UDim2.fromOffset(14, 5), true)
+		texto(f, info.texto, UDim2.fromOffset(440, 20), UDim2.fromOffset(16, 38), true).TextColor3 = Color3.fromRGB(205, 195, 180)
+		local puede = num("Puntos") > 0 and num("Atr" .. nombre) < Config.TopeAtributo
+		local b = boton(f, "+", UDim2.fromOffset(70, 50), UDim2.new(1, -82, 0, 8), if puede then Color3.fromRGB(65, 140, 80) else GRIS)
+		b.Activated:Connect(function()
+			Efectos.sonido("boton", nil, 1.2)
+			Remotos.SubirAtributo:FireServer(nombre)
+		end)
+	end
+	return 345
+end
+function PINTORES.Probabilidades(): number
+	local columnas = { { "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" }, { "Jefe", "Jefe" } }
+	for c, col in columnas do
+		local t = texto(contenido, col[2], UDim2.fromOffset(120, 24), UDim2.fromOffset(160 + (c - 1) * 128, 0))
+		t.TextColor3 = ORO
+		tope(t, 18)
+	end
+	for i, r in Botin.Rarezas do
+		local f = marco(contenido, UDim2.fromOffset(672, 28), UDim2.fromOffset(0, 28 + (i - 1) * 32), PANEL)
+		redondo(f, 7)
+		texto(f, r.icono .. " " .. r.nombre, UDim2.fromOffset(145, 22), UDim2.fromOffset(8, 3), true).TextColor3 = r.color
+		for c, col in columnas do
+			local p = Botin.Tablas[col[1]][i]
+			texto(f, if p > 0 then p .. "%" else "–", UDim2.fromOffset(120, 22), UDim2.fromOffset(160 + (c - 1) * 128, 3))
+		end
+	end
+	local propia = math.min(100, Config.Jefe.ProbabilidadPropia + num("IntentosJefe") * Config.Jefe.SuertePorIntento)
+	local t = texto(contenido, `🌑 Tu probabilidad de sacar el poder Eclipse del Coloso: {propia}%  (sube {Config.Jefe.SuertePorIntento}% cada vez que no sale)`, UDim2.fromOffset(664, 24), UDim2.fromOffset(4, 292), true)
+	t.TextColor3 = Color3.fromRGB(190, 130, 255)
+	texto(contenido, "Los cofres se ganan jugando. Ninguna reliquia se vende por Robux.", UDim2.fromOffset(664, 20), UDim2.fromOffset(4, 322), true)
+	return 346
+end
+function PINTORES.Tienda(): number
+	texto(contenido, `🪙 {num("Monedas")} monedas · sólo funciona dentro del refugio`, UDim2.fromOffset(600, 28), UDim2.fromOffset(4, 2), true).TextColor3 = ORO
+	local cosas = {
+		{ "CofreComun", "📦 Cofre común", "Una reliquia al azar (mira la pestaña Probabilidades)", Config.Tienda.CofreComun },
+		{ "ReiniciarPuntos", "🔄 Reiniciar atributos", "Te devuelve todos los puntos para repartirlos otra vez", Config.Tienda.ReiniciarPuntos },
+	} :: { { any } }
+	for i, x in cosas do
+		local f = marco(contenido, UDim2.fromOffset(672, 74), UDim2.fromOffset(0, 40 + (i - 1) * 84), PANEL)
+		redondo(f, 12)
+		texto(f, x[2], UDim2.fromOffset(440, 32), UDim2.fromOffset(14, 6), true)
+		texto(f, x[3], UDim2.fromOffset(460, 20), UDim2.fromOffset(16, 44), true).TextColor3 = Color3.fromRGB(205, 195, 180)
+		local b = boton(f, "🪙 " .. x[4], UDim2.fromOffset(130, 50), UDim2.new(1, -144, 0, 12), if num("Monedas") >= x[4] then Color3.fromRGB(65, 140, 80) else GRIS)
+		relleno(b, 0.15)
+		b.Activated:Connect(function()
+			Efectos.sonido("boton")
+			Remotos.Comprar:FireServer(x[1])
+		end)
+	end
+	local m = boton(contenido, if Efectos.musicaActiva then "🎵 Música: sí" else "🔇 Música: no", UDim2.fromOffset(200, 46), UDim2.fromOffset(0, 216), Color3.fromRGB(90, 90, 140))
+	relleno(m, 0.14)
+	m.Activated:Connect(function()
+		Efectos.alternarMusica()
+		pintar()
+	end)
+	return 270
+end
+
+local pestanas: { [string]: TextButton } = {}
+for i, p in { { "Reliquias", "🗡️ Reliquias" }, { "Habilidades", "📖 Habilidades" }, { "Atributos", "📈 Atributos" }, { "Probabilidades", "🎲 Botín" }, { "Tienda", "🛒 Tienda" } } do
+	local b = boton(menu, p[2], UDim2.fromOffset(124, 40), UDim2.fromOffset(12 + (i - 1) * 130, 12), PANEL)
+	relleno(b, 0.14)
+	tope(b, 16)
+	pestanas[p[1]] = b
+	b.Activated:Connect(function()
+		pestana = p[1]
+		contenido.CanvasPosition = Vector2.zero
+		Efectos.sonido("boton")
+		pintar()
+	end)
+end
+
+function pintar()
+	if not menu.Visible then
+		return
+	end
+	contenido:ClearAllChildren()
+	for nombre, b in pestanas do
+		b.BackgroundColor3 = if nombre == pestana then Color3.fromRGB(150, 100, 50) else PANEL
+	end
+	contenido.CanvasSize = UDim2.fromOffset(0, PINTORES[pestana]())
+end
+
+function Interfaz.abierto(): boolean
+	return menu.Visible
+end
+function Interfaz.alternarMenu()
+	menu.Visible = not menu.Visible
+	if menu.Visible and num("Puntos") > 0 then
+		pestana = "Atributos"
+	end
+	pintar()
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = if menu.Visible then cerrar else nil
+	end
+end
+cerrar.Activated:Connect(function()
+	menu.Visible = false
+	GuiService.SelectedObject = nil
+end)
+
+function Interfaz.inventario(claves: { string })
+	inventario = claves
+	pintar()
+end
+
+-- ===== Flecha de misión =====
+local flecha = Instance.new("BillboardGui")
+flecha.Size = UDim2.fromOffset(70, 80)
+flecha.StudsOffset = Vector3.new(0, 7, 0)
+flecha.AlwaysOnTop = true
+flecha.Enabled = false
+flecha.Parent = gui
+texto(flecha, "⬇️", UDim2.fromScale(1, 0.62), UDim2.new())
+local flechaTxt = texto(flecha, "", UDim2.fromScale(1, 0.34), UDim2.fromScale(0, 0.64))
+function Interfaz.flecha(miPos: Vector3?)
+	local nombre = txt("Objetivo")
+	local mapa = workspace:FindFirstChild("Mapa")
+	local o = if nombre ~= "" and mapa then mapa:FindFirstChild(nombre) else nil
+	if o and o:IsA("BasePart") and miPos and (o.Position - miPos).Magnitude > 14 then
+		flecha.Adornee = o
+		flecha.Enabled = true
+		flechaTxt.Text = math.floor((o.Position - miPos).Magnitude) .. " m"
+	else
+		flecha.Enabled = false
+	end
+end
+
+-- ===== Refrescar =====
+local function refrescar()
+	tituloNivel.Text = "⭐ Nivel " .. num("Nivel")
+	monedas.Text = "🪙 " .. num("Monedas")
+	misionTxt.Text = "🎯 " .. txt("Mision")
+	local sube = num("ExpSubir")
+	exp.Size = UDim2.fromScale(if sube > 0 then math.clamp(num("Exp") / sube, 0, 1) else 1, 1)
+	expTxt.Text = if sube > 0 then `{num("Exp")} / {sube}` else "Nivel máximo"
+	puntito.Text = if num("Puntos") > 0 then "🔴" else ""
+end
+function Interfaz.vida(v: number, max: number)
+	vida.Size = UDim2.fromScale(if max > 0 then math.clamp(v / max, 0, 1) else 0, 1)
+	vidaTxt.Text = `❤️ {math.ceil(v)} / {math.ceil(max)}`
+end
+local pendiente = false
+local MENU: { [string]: boolean } = { Arma = true, Poder = true, Modo = true, Puntos = true, Monedas = true }
+yo.AttributeChanged:Connect(function(nombre)
+	if nombre == "Energia" or nombre == "EnergiaMax" then
+		local max = math.max(1, num("EnergiaMax"))
+		energia.Size = UDim2.fromScale(math.clamp(num("Energia") / max, 0, 1), 1)
+		energiaTxt.Text = `⚡ {num("Energia")} / {max}`
+		return
+	end
+	refrescar()
+	if MENU[nombre] and not pendiente then -- junta varios cambios en un solo repintado
+		pendiente = true
+		task.defer(function()
+			pendiente = false
+			pintar()
+		end)
+	end
+end)
+refrescar()
+
+task.spawn(function() -- la barra de objetos de Roblox no se usa
+	for _ = 1, 10 do
+		if pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+		end) then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
+
+return Interfaz
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Cuerpos de los enemigos (animados en cada cliente) y armas/poderes en la mano de los jugadores.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+
+local Visuales = {}
+local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
+
+type Hueso = { p: BasePart, base: CFrame, grupo: string }
+type Cuerpo = {
+	raiz: BasePart, tipo: string, modelo: Model, huesos: { Hueso }, cf: CFrame, paso: number,
+	barra: Frame?, gesto: string, gestoInicio: number, gestoDur: number, escala: number, destello: number,
+}
+local cuerpos: { [Instance]: Cuerpo } = {}
+
+local function parte(m: Instance, forma: Enum.PartType, tam: Vector3, color: Color3, material: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Shape = forma
+	p.Size = tam
+	p.Color = color
+	p.Material = material
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = m
+	return p
+end
+
+-- Golem de piedra. Medidas para uno de 7 studs; `s` lo agranda. El frente es -Z.
+local function golem(m: Model, s: number, piedra: Color3, brillo: Color3, corona: boolean): { Hueso }
+	local h: { Hueso } = {}
+	local function pon(grupo: string, forma: Enum.PartType, x: number, y: number, z: number, ax: number, ay: number, az: number, neon: boolean?, giro: CFrame?)
+		local p = parte(m, forma, Vector3.new(ax, ay, az) * s, if neon then brillo else piedra, if neon then NEON else PIEDRA)
+		table.insert(h, { p = p, base = CFrame.new(Vector3.new(x, y, z) * s) * (giro or CFrame.new()), grupo = grupo })
+	end
+	local B, O = Enum.PartType.Block, Enum.PartType.Ball
+	pon("torso", B, 0, 1.1, 0, 3.6, 2.6, 2.1)
+	pon("torso", B, 0, -0.5, 0, 2.4, 1.1, 1.6)
+	pon("torso", O, 0, 1.2, -0.75, 1.3, 1.3, 1.3, true) -- núcleo
+	pon("torso", B, 0.9, 1.7, -1.08, 0.16, 1.1, 0.1, true, CFrame.Angles(0, 0, 0.6))
+	pon("torso", B, -0.9, 0.7, -1.08, 0.16, 1.1, 0.1, true, CFrame.Angles(0, 0, 0.5))
+	pon("torso", B, 1.9, 2.4, 0, 1.6, 1.1, 1.8, false, CFrame.Angles(0, 0, -0.25))
+	pon("torso", B, -1.9, 2.4, 0, 1.6, 1.1, 1.8, false, CFrame.Angles(0, 0, 0.25))
+	pon("cabeza", B, 0, 3.1, -0.2, 1.5, 1.3, 1.4)
+	pon("cabeza", B, 0, 3.55, -0.5, 1.7, 0.4, 1)
+	pon("cabeza", B, 0.35, 3.15, -0.92, 0.35, 0.22, 0.1, true)
+	pon("cabeza", B, -0.35, 3.15, -0.92, 0.35, 0.22, 0.1, true)
+	for _, lado in { -1, 1 } do
+		local brazo = if lado == 1 then "brazoD" else "brazoI"
+		local pierna = if lado == 1 then "piernaD" else "piernaI"
+		pon(brazo, B, lado * 2.4, 1.2, 0, 0.9, 1.7, 0.95)
+		pon(brazo, B, lado * 2.5, -0.6, -0.1, 1.25, 1.9, 1.3)
+		pon(brazo, B, lado * 2.5, -0.55, -0.78, 0.9, 0.2, 0.1, true)
+		pon(pierna, B, lado * 0.85, -1.9, 0, 1.15, 1.8, 1.2)
+		pon(pierna, B, lado * 0.85, -3, -0.2, 1.4, 0.9, 1.8)
+	end
+	if corona then
+		for i = -2, 2 do -- corona de picos y sol negro a la espalda
+			pon("cabeza", B, i * 0.36, 4.1 - math.abs(i) * 0.12, -0.2, 0.2, 0.9, 0.2, true, CFrame.Angles(0, 0, -i * 0.18))
+		end
+		for i = 0, 11 do
+			local a = i / 12 * math.pi * 2
+			pon("sol", B, math.cos(a) * 2.6, 2.2 + math.sin(a) * 2.6, 1.6, 1.25, 0.2, 0.2, true, CFrame.Angles(0, 0, a + math.pi / 2))
+			pon("sol", B, math.cos(a) * 3.2, 2.2 + math.sin(a) * 3.2, 1.6, 0.8, 0.16, 0.16, true, CFrame.Angles(0, 0, a))
+		end
+	end
+	return h
+end
+
+local function espiritu(m: Model): { Hueso }
+	local h: { Hueso } = {}
+	local claro, brillo = Color3.fromRGB(190, 225, 240), Color3.fromRGB(120, 220, 255)
+	local function pon(grupo: string, forma: Enum.PartType, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material, transp: number)
+		local p = parte(m, forma, tam, color, material)
+		p.Transparency = transp
+		table.insert(h, { p = p, base = CFrame.new(pos), grupo = grupo })
+	end
+	pon("cabeza", Enum.PartType.Ball, Vector3.new(0, 1.7, 0), Vector3.one * 2.3, claro, Enum.Material.SmoothPlastic, 0.1)
+	pon("cabeza", Enum.PartType.Ball, Vector3.new(0.5, 1.8, -0.95), Vector3.one * 0.5, brillo, NEON, 0)
+	pon("cabeza", Enum.PartType.Ball, Vector3.new(-0.5, 1.8, -0.95), Vector3.one * 0.5, brillo, NEON, 0)
+	for i = 0, 4 do -- manto que se afina hacia abajo
+		pon("manto" .. i, Enum.PartType.Ball, Vector3.new(0, 0.3 - i * 0.75, i * 0.18), Vector3.one * (2.7 - i * 0.42), claro, Enum.Material.SmoothPlastic, 0.25 + i * 0.13)
+	end
+	pon("brazoD", Enum.PartType.Ball, Vector3.new(1.9, 0.3, -0.6), Vector3.one * 0.9, brillo, NEON, 0.2)
+	pon("brazoI", Enum.PartType.Ball, Vector3.new(-1.9, 0.3, -0.6), Vector3.one * 0.9, brillo, NEON, 0.2)
+	return h
+end
+
+local function barraVida(raiz: BasePart, nombre: string, alto: number): Frame
+	local b = Instance.new("BillboardGui")
+	b.Size = UDim2.fromOffset(110, 30)
+	b.StudsOffset = Vector3.new(0, alto, 0)
+	b.MaxDistance = 75
+	b.Adornee = raiz
+	b.Parent = raiz
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 0.55)
+	t.BackgroundTransparency = 1
+	t.Text = nombre
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.TextStrokeTransparency = 0.3
+	t.Parent = b
+	local fondo = Instance.new("Frame")
+	fondo.Position = UDim2.fromScale(0, 0.65)
+	fondo.Size = UDim2.fromScale(1, 0.3)
+	fondo.BackgroundColor3 = Color3.fromRGB(35, 20, 20)
+	fondo.BorderSizePixel = 0
+	fondo.Parent = b
+	local barra = Instance.new("Frame")
+	barra.Size = UDim2.fromScale(1, 1)
+	barra.BackgroundColor3 = Color3.fromRGB(230, 70, 60)
+	barra.BorderSizePixel = 0
+	barra.Parent = fondo
+	return barra
+end
+
+local function agregarEnemigo(raiz: Instance)
+	if not raiz:IsA("BasePart") or cuerpos[raiz] then
+		return
+	end
+	local tipo = raiz:GetAttribute("Tipo")
+	if type(tipo) ~= "string" then
+		return
+	end
+	local info = Config.Enemigos[tipo]
+	local m = Instance.new("Model")
+	m.Name = "Cuerpo" .. tipo
+	local huesos: { Hueso }
+	local escala = 1
+	if tipo == "Coloso" then
+		escala = 3
+		huesos = golem(m, escala, Color3.fromRGB(78, 68, 96), Color3.fromRGB(170, 80, 255), true)
+	elseif tipo == "Guardian" then
+		huesos = golem(m, escala, Color3.fromRGB(150, 140, 118), Color3.fromRGB(255, 225, 90), false)
+	else
+		huesos = espiritu(m)
+	end
+	m.Parent = workspace:FindFirstChild("Efectos") or workspace
+	local c: Cuerpo = {
+		raiz = raiz, tipo = tipo, modelo = m, huesos = huesos, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
+		gestoDur = 1, escala = escala, destello = 0,
+		barra = if tipo == "Coloso" then nil else barraVida(raiz, info.nombre, info.altura / 2 + 1.5),
+	}
+	cuerpos[raiz] = c
+	local vida = info.vida
+	raiz:GetAttributeChangedSignal("Vida"):Connect(function()
+		local v, max = raiz:GetAttribute("Vida"), raiz:GetAttribute("VidaMax")
+		if type(v) == "number" and type(max) == "number" then
+			if v < vida then
+				c.destello = os.clock() + 0.1
+			end
+			vida = v
+			if c.barra then
+				c.barra.Size = UDim2.fromScale(math.clamp(v / max, 0, 1), 1)
+			end
+		end
+	end)
+end
+
+function Visuales.gesto(raiz: unknown, gesto: string, dur: number)
+	local c = cuerpos[raiz :: any]
+	if c then
+		c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur
+	end
+end
+
+-- Giro de un miembro alrededor de su articulación.
+local function girar(pivote: Vector3, giro: CFrame): CFrame
+	return CFrame.new(pivote) * giro * CFrame.new(-pivote)
+end
+
+function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { BasePart }, cfs: { CFrame })
+	local meta = c.raiz.CFrame
+	local antes = c.cf.Position
+	c.cf = c.cf:Lerp(meta, 1 - math.exp(-12 * dt))
+	local velocidad = Vector3.new(c.cf.Position.X - antes.X, 0, c.cf.Position.Z - antes.Z).Magnitude / math.max(dt, 0.001)
+	local s = c.escala
+	c.paso += velocidad * dt * (0.55 / s)
+	local balanceo = math.sin(c.paso) * math.clamp(velocidad / 8, 0, 1)
+	local g = (ahora - c.gestoInicio) / c.gestoDur -- 0..1 mientras prepara; después, el golpe
+	local activo = g >= 0 and g < 1.6
+	local carga = if activo then math.clamp(g, 0, 1) else 0
+	local suelta = if activo and g > 1 then 1 - (g - 1) / 0.6 else 0
+	local respira = math.sin(ahora * 1.8) * 0.04
+
+	local brazos, torsoX, alza = 0, 0, 0
+	local abre = 0
+	if c.gesto == "golpe" and activo then
+		brazos = if g < 1 then 170 * carga else 40 * suelta
+		torsoX = if g < 1 then 14 * carga else -32 * suelta
+	elseif c.gesto == "carga" and activo then
+		torsoX, brazos = -28 * math.max(carga, suelta), -50 * carga
+	elseif c.gesto == "orbes" and activo then
+		abre = if g < 1 then 80 * carga else 80 * suelta
+		brazos = 25 * carga
+	elseif c.gesto == "eclipse" and activo then
+		brazos, abre = 165 * carga, 30 * carga
+		alza = carga * 1.2 * s
+	end
+
+	local base = c.cf * CFrame.new(0, alza, 0)
+	local flota = c.tipo == "Espiritu"
+	if flota then
+		base *= CFrame.new(0, math.sin(ahora * 2.3) * 0.5 + 0.4, 0)
+	else
+		base *= CFrame.new(0, math.abs(balanceo) * 0.18 * s, 0) * CFrame.Angles(0, 0, balanceo * 0.05)
+	end
+	local tronco = base * CFrame.Angles(math.rad(torsoX), 0, 0)
+	for _, h in c.huesos do
+		local cf: CFrame
+		if flota then
+			local onda = string.match(h.grupo, "^manto(%d)")
+			if onda then
+				local n = tonumber(onda) or 0
+				cf = base * CFrame.new(math.sin(ahora * 3 - n * 0.8) * 0.12 * n, 0, math.clamp(velocidad / 14, 0, 1) * n * 0.35) * h.base
+			elseif h.grupo ~= "cabeza" then
+				local lado = if h.grupo == "brazoD" then 1 else -1
+				cf = base * CFrame.new(lado * -0.9 * carga, 1.2 * carga + math.sin(ahora * 3 + lado) * 0.2, -1.1 * carga) * h.base
+			else
+				cf = base * h.base
+			end
+		elseif h.grupo == "piernaD" or h.grupo == "piernaI" then
+			local lado = if h.grupo == "piernaD" then 1 else -1
+			cf = base * girar(Vector3.new(lado * 0.85, -1, 0) * s, CFrame.Angles(balanceo * lado * 0.6, 0, 0)) * h.base
+		elseif h.grupo == "brazoD" or h.grupo == "brazoI" then
+			local lado = if h.grupo == "brazoD" then 1 else -1
+			local x = math.rad(brazos) - balanceo * lado * 0.5 * (1 - carga)
+			cf = tronco * girar(Vector3.new(lado * 2.3, 2, 0) * s, CFrame.Angles(x, 0, lado * math.rad(6 + abre))) * h.base
+		elseif h.grupo == "sol" then
+			cf = tronco * girar(Vector3.new(0, 2.2, 1.6) * s, CFrame.Angles(0, 0, ahora * (0.4 + carga * 3))) * h.base
+		else
+			cf = tronco * CFrame.new(0, respira * s, 0) * h.base
+		end
+		table.insert(partes, h.p)
+		table.insert(cfs, cf)
+	end
+end
+
+-- ===== Armas y poderes en la mano =====
+local enMano: { [Model]: { modelo: Model, firma: string } } = {}
+
+local function armar(personaje: Model, mano: BasePart, familia: string, rareza: number): Model
+	local f = Habilidades.Familias[familia]
+	local r = Botin.Rarezas[rareza]
+	local m = Instance.new("Model")
+	m.Name = "EnMano"
+	local metal, brillo = Color3.fromRGB(205, 212, 225), if rareza >= 2 then r.color else f.color2
+	local function pon(tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material, forma: Enum.PartType?): Part
+		local p = parte(m, forma or Enum.PartType.Block, tam, color, material)
+		p.Anchored = false
+		p.Massless = true
+		p.CFrame = mano.CFrame * cf
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1, w.C0 = mano, p, cf
+		w.Parent = p
+		return p
+	end
+	-- la hoja sale hacia -Z: al levantar el brazo al frente apunta al cielo
+	local agarre = CFrame.new(0, -0.15, 0)
+	local punta: Part
+	if familia == "Espada" then
+		pon(Vector3.new(0.3, 0.3, 1.3), agarre, Color3.fromRGB(70, 48, 38), Enum.Material.Leather)
+		pon(Vector3.new(0.4, 1.7, 0.35), agarre * CFrame.new(0, 0, -0.8), Color3.fromRGB(215, 175, 80), Enum.Material.Metal)
+		pon(Vector3.new(0.16, 0.75, 4.2), agarre * CFrame.new(0, 0, -3), metal, Enum.Material.Metal)
+		pon(Vector3.new(0.2, 0.2, 3.9), agarre * CFrame.new(0, 0, -3), brillo, NEON)
+		punta = pon(Vector3.new(0.14, 0.52, 0.52), agarre * CFrame.new(0, 0, -5.1) * CFrame.Angles(math.rad(45), 0, 0), metal, Enum.Material.Metal)
+	elseif familia == "Lanza" then
+		pon(Vector3.new(0.3, 0.3, 8), agarre * CFrame.new(0, 0, -0.8), Color3.fromRGB(95, 66, 44), Enum.Material.Wood)
+		pon(Vector3.new(0.5, 0.9, 0.5), agarre * CFrame.new(0, 0, -4.7), Color3.fromRGB(215, 175, 80), Enum.Material.Metal)
+		pon(Vector3.new(0.18, 0.95, 1.8), agarre * CFrame.new(0, 0, -5.7), metal, Enum.Material.Metal)
+		pon(Vector3.new(0.22, 0.25, 1.9), agarre * CFrame.new(0, 0, -5.7), brillo, NEON)
+		punta = pon(Vector3.new(0.16, 0.67, 0.67), agarre * CFrame.new(0, 0, -6.6) * CFrame.Angles(math.rad(45), 0, 0), metal, Enum.Material.Metal)
+	elseif familia == "Martillo" then
+		pon(Vector3.new(0.4, 0.4, 5), agarre * CFrame.new(0, 0, -1.6), Color3.fromRGB(80, 58, 44), Enum.Material.Wood)
+		punta = pon(Vector3.new(1.7, 3.4, 1.9), agarre * CFrame.new(0, 0, -4.4), Color3.fromRGB(135, 125, 110), PIEDRA)
+		pon(Vector3.new(1.9, 0.3, 2.05), agarre * CFrame.new(0, 1, -4.4), brillo, NEON)
+		pon(Vector3.new(1.9, 0.3, 2.05), agarre * CFrame.new(0, -1, -4.4), brillo, NEON)
+	else -- poder: orbe que flota sobre la mano
+		local orbe = CFrame.new(0, -1.3, 0)
+		punta = pon(Vector3.one * 1.1, orbe, f.color, NEON, Enum.PartType.Ball)
+		pon(Vector3.one * 1.6, orbe, f.color2, Enum.Material.ForceField, Enum.PartType.Ball)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(f.color2, f.color)
+		e.LightEmission = 0.8
+		e.Size = NumberSequence.new(0.7, 0)
+		e.Lifetime = NumberRange.new(0.4, 0.8)
+		e.Speed = NumberRange.new(1, 3)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Rate = 18
+		e.Parent = punta
+	end
+	if rareza >= 4 then -- de legendario para arriba, aura del color de la rareza
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = if rareza == 8 then "rbxasset://textures/particles/fire_main.dds" else "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(r.color)
+		e.LightEmission = 1
+		e.Size = NumberSequence.new(0.5 + rareza * 0.09, 0)
+		e.Lifetime = NumberRange.new(0.4, 0.9)
+		e.Speed = NumberRange.new(0.5, 2)
+		e.Rate = 4 + rareza * 3
+		e.Parent = punta
+		local l = Instance.new("PointLight")
+		l.Color = r.color
+		l.Range = 6 + rareza
+		l.Brightness = 1.5
+		l.Parent = punta
+	end
+	m.Parent = personaje
+	return m
+end
+
+local function revisarMano(j: Player)
+	local personaje = j.Character
+	local mano = personaje and (personaje:FindFirstChild("RightHand") or personaje:FindFirstChild("Right Arm"))
+	if not personaje or not mano or not mano:IsA("BasePart") then
+		return
+	end
+	local clave = j:GetAttribute(if j:GetAttribute("Modo") == "poder" then "Poder" else "Arma")
+	local firma = if type(clave) == "string" then clave else ""
+	local viejo = enMano[personaje]
+	if viejo and viejo.firma == firma and viejo.modelo.Parent == personaje then
+		return
+	end
+	if viejo then
+		viejo.modelo:Destroy()
+		enMano[personaje] = nil
+	end
+	local familia, rareza = Botin.leer(firma)
+	if familia and Habilidades.Familias[familia] then
+		enMano[personaje] = { modelo = armar(personaje, mano, familia, rareza), firma = firma }
+	end
+end
+
+function Visuales.iniciar()
+	local carpeta = workspace:WaitForChild("Enemigos")
+	carpeta.ChildAdded:Connect(agregarEnemigo)
+	for _, r in carpeta:GetChildren() do
+		agregarEnemigo(r)
+	end
+	carpeta.ChildRemoved:Connect(function(r)
+		local c = cuerpos[r]
+		if c then
+			cuerpos[r] = nil
+			c.modelo:Destroy()
+		end
+	end)
+
+	local blanco = Color3.new(1, 1, 1)
+	local colores: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
+	RunService.PreRender:Connect(function(dt)
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local ojo, ahora = cam.CFrame.Position, os.clock()
+		local partes: { BasePart }, cfs: { CFrame } = {}, {}
+		for _, c in cuerpos do
+			local lejos = (c.raiz.Position - ojo).Magnitude
+			if lejos < 320 then -- lo que casi no se ve no se anima
+				Visuales.poseEnemigo(c, ahora, dt, partes, cfs)
+			end
+			if c.destello > 0 then
+				local encendido = ahora < c.destello
+				for _, h in c.huesos do
+					if encendido and not colores[h.p] then
+						colores[h.p] = h.p.Color
+						h.p.Color = blanco
+					elseif not encendido and colores[h.p] then
+						h.p.Color = colores[h.p]
+						colores[h.p] = nil
+					end
+				end
+				if not encendido then
+					c.destello = 0
+				end
+			end
+		end
+		if #partes > 0 then
+			workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			for _, j in Players:GetPlayers() do
+				revisarMano(j)
+			end
+			for personaje in enMano do
+				if not personaje.Parent then
+					enMano[personaje] = nil
+				end
+			end
+			task.wait(0.2)
+		end
+	end)
+end
+
+return Visuales
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000017"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000016"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
+-- Aquí la vida la recupera el servidor cuando llevas un rato sin pelear (server/Jugadores.luau).
+]]></ProtectedString></Properties></Item></Item></Item></roblox>

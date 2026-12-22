@@ -1,0 +1,110 @@
+-- Pelea entre jugadores, reglas de zona, trampas.
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local Combate = M.modulo("ServerScriptService/Juego/Combate")
+local a, b = M.entrar("Ana"), M.entrar("Beto")
+robot(a) robot(b)
+M.avanzar(4)
+local ea, eb = J.estado(a), J.estado(b)
+local function juntar(x, z)
+	teletransportar(a, x, z) teletransportar(b, x, z - 6)
+	M.avanzar(2.2)
+	mirar(a, raiz(b).Position)
+end
+juntar(20, -8)
+M.remoto(a, "Usar", 1, raiz(b).Position) M.avanzar(0.6)
+revisar("En el refugio no hay daño", hum(b).Health == 100)
+juntar(0, -120)
+M.remoto(a, "Usar", 1, raiz(b).Position) M.avanzar(0.6)
+revisar("En las ruinas no hay daño entre jugadores", eb.entidad.peleando < 0)
+juntar(-40, 165)
+local antes = hum(b).Health
+M.remoto(a, "Usar", 1, raiz(b).Position) M.avanzar(0.3)
+revisar("En la zona roja sí", hum(b).Health == antes - 5, antes - hum(b).Health)
+
+-- un teletransporte con trampas se deshace
+local aqui = raiz(a).Position
+raiz(a).CFrame = M.CFrame.new(0, 3, -500) M.avanzar(3)
+revisar("Teletransportarse con trampas te regresa", plano(raiz(a).Position - aqui).Magnitude < 5)
+juntar(-40, 165)
+
+-- ventaja y desventaja de elementos
+local function dano(arma, elemento)
+	eb.partida.objetos[elemento] = true eb.partida.poder = elemento
+	eb.entidad.golpeado = M.tiempo()
+	hum(b).Health = 100
+	return M.lanzarEn("servidor", function() end) and (function()
+		local r
+		M.lanzarEn("servidor", function() r = Combate.golpear(ea.entidad, eb.entidad, 40, { familia = arma, rareza = 1, fuerza = 1 }) end)
+		return r
+	end)()
+end
+local n, v, d = dano("Fuego", "Fuego|1"), dano("Fuego", "Hielo|1"), dano("Fuego", "Sombra|1")
+revisar("Fuego: contra fuego / hielo / sombra", n == 20 and v == 26 and d == 15, `{n} / {v} / {d}`)
+
+-- aturdir en cadena no se puede
+M.avanzar(4)
+hum(b).Health = 100
+local golpe = { familia = "Martillo", rareza = 1, fuerza = 1, efecto = "aturdir", duracion = 1 }
+local function aturde() M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 1, golpe) end) end
+aturde() M.avanzar(0.3)
+local quieto = hum(b).WalkSpeed == 0
+M.avanzar(1) aturde() M.avanzar(0.3)
+revisar("Aturde una vez, luego hay inmunidad", quieto and hum(b).WalkSpeed > 0)
+
+-- esquivar evita el golpe
+M.avanzar(1) eb.energia = 100
+mirar(b, raiz(a).Position)
+M.remoto(b, "Esquivar") aturde()
+local vidaAntes = hum(b).Health
+M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 30, golpe) end)
+revisar("Esquivar te hace invulnerable un instante", hum(b).Health == vidaAntes)
+M.avanzar(1)
+
+-- derrota: monedas, victoria, sin abusar de la misma víctima
+eb.partida.monedas, ea.partida.monedas = 1000, 0
+local function rematar() M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 5000, { familia = "Espada", rareza = 1, fuerza = 1 }) end) end
+rematar() M.avanzar(0.5)
+revisar("Quien gana se lleva 15% de las monedas", ea.partida.monedas == 150 and eb.partida.monedas == 850 and ea.partida.victorias == 1, ea.partida.monedas)
+revisar("No se pierden armas ni poderes", eb.partida.objetos["Espada|1"] and eb.partida.objetos["Hielo|1"])
+M.avanzar(6)
+revisar("Reaparece", vivo(b) and hum(b).Health == hum(b).MaxHealth)
+juntar(-40, 165) rematar() M.avanzar(0.5)
+revisar("Vencer otra vez al mismo no da premio", ea.partida.monedas == 150 and ea.partida.victorias == 1)
+
+-- trampas
+M.avanzar(6)
+teletransportar(a, 0, -120) M.avanzar(3)
+local nan = 0 / 0
+local usos = function() return (atr(a, "Uso1") or 0) + (atr(a, "Uso2") or 0) + (atr(a, "Uso3") or 0) + (atr(a, "Uso4") or 0) end
+local u = usos()
+M.remoto(a, "Usar", nan, v3()) M.remoto(a, "Usar", 1, v3(nan, 0, 0)) M.remoto(a, "Usar", 1, v3(math.huge, 0, 0)) M.remoto(a, "Usar", 9, v3())
+M.remoto(a, "Usar", "1", v3()) M.remoto(a, "Usar", 1.5, v3()) M.remoto(a, "Usar") M.remoto(a, "Usar", 1, {}) M.remoto(a, "Usar", 1, { X = 1, Y = 1, Z = 1 })
+revisar("Datos falsos: ninguna habilidad se dispara", usos() == u, usos() - u)
+for _ = 1, 200 do M.remoto(a, "Usar", 1, v3(0, 0, -200)) end
+revisar("200 ataques en un instante cuentan como 1", usos() == u + 1, usos() - u)
+M.remoto(a, "Equipar", "Sombra|8") M.remoto(a, "Equipar", nil) M.remoto(a, "Equipar", string.rep("x", 9999))
+revisar("No equipa lo que no tiene", atr(a, "Poder") ~= "Sombra|8")
+ea.partida.puntos = 0 -- la victoria pudo subirlo de nivel
+M.remoto(a, "SubirAtributo", "Vida") M.remoto(a, "SubirAtributo", "Hack") M.remoto(a, "SubirAtributo", nan)
+revisar("Sin puntos no sube atributos", ea.partida.atributos.Vida == 0 and ea.partida.atributos.Hack == nil)
+ea.partida.monedas = 9999
+M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)
+revisar("No compra fuera del refugio", ea.partida.monedas == 9999)
+abrirCofre(a, "infernal1") M.avanzar(0.1)
+revisar("No abre cofres a distancia", ea.partida.cofres.infernal1 == nil)
+teletransportar(a, 0, 20) M.avanzar(1.2) teletransportar(a, 0, 20) M.avanzar(1.2)
+M.avanzar(3)
+M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)
+revisar("En el refugio sí compra", ea.partida.monedas == 9749 or ea.partida.monedas == 9759, ea.partida.monedas)
+
+-- salirse peleando cuenta como perder
+M.avanzar(1)
+eb.partida.monedas, ea.partida.monedas = 1000, 1000
+juntar(-40, 165) M.avanzar(3) juntar(-40, 165)
+M.lanzarEn("servidor", function() Combate.golpear(eb.entidad, ea.entidad, 4, { familia = "Espada", rareza = 1, fuerza = 1 }) end)
+revisar("(la pelea empezó)", ea.agresor == b)
+M.salir(a) M.avanzar(1)
+revisar("Desconectarse en plena pelea cuenta como derrota", eb.partida.monedas == 1150, eb.partida.monedas)
+fin()

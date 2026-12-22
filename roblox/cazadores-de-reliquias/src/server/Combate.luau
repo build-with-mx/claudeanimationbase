@@ -1,0 +1,386 @@
+--!strict
+-- Motor de combate. Jugadores, enemigos y jefes son "entidades" con las mismas reglas.
+-- Todo el daño, los estados y los proyectiles se deciden aquí, en el servidor.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
+
+type Habilidad = Habilidades.Habilidad
+
+export type Entidad = {
+	nombre: string,
+	jugador: Player?,
+	radio: number,
+	posicion: () -> Vector3?, -- nil = no está o está muerta
+	elemento: () -> string?, -- poder equipado
+	arma: () -> string?,
+	quitarVida: (cantidad: number, atacante: Entidad?) -> (),
+	curar: (cantidad: number) -> (),
+	mover: ((velocidad: Vector3, duracion: number) -> ())?,
+	-- estados: os.clock() en que terminan
+	lento: number,
+	aturdido: number,
+	sinControl: number, -- hasta cuándo es inmune a aturdimientos
+	invulnerable: number,
+	arde: number,
+	ardeDano: number,
+	ardeDe: Entidad?,
+	golpeado: number, -- último golpe recibido
+	peleando: number, -- último golpe dado o recibido contra otro jugador
+	pesado: boolean, -- los jefes no se aturden ni se empujan
+}
+
+export type Golpe = {
+	familia: string?,
+	rareza: number,
+	fuerza: number, -- multiplicador por atributos
+	efecto: Habilidades.Efecto?,
+	duracion: number?,
+	roba: number?,
+	direccion: Vector3?,
+	centro: Vector3?,
+}
+
+local Combate = {}
+Combate.entidades = {} :: { [Entidad]: boolean }
+
+local rayos = RaycastParams.new()
+rayos.FilterType = Enum.RaycastFilterType.Include
+Combate.rayos = rayos
+
+function Combate.nueva(datos: {
+	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
+	quitarVida: (number, Entidad?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
+}): Entidad
+	local e: Entidad = {
+		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
+		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
+		mover = datos.mover, pesado = datos.pesado,
+		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, arde = 0, ardeDano = 0, ardeDe = nil,
+		golpeado = -100, peleando = -100,
+	}
+	Combate.entidades[e] = true
+	return e
+end
+
+function Combate.quitar(e: Entidad)
+	Combate.entidades[e] = nil
+end
+
+-- Manda un efecto visual sólo a los jugadores que están cerca.
+function Combate.efecto(tipo: string, cerca: Vector3, datos: any)
+	for _, j in Players:GetPlayers() do
+		local c = j.Character
+		local r = c and c:FindFirstChild("HumanoidRootPart")
+		if r and r:IsA("BasePart") and (r.Position - cerca).Magnitude < 260 then
+			Remotos.Efecto:FireClient(j, tipo, datos)
+		end
+	end
+end
+
+function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
+	if a == b then
+		return false
+	end
+	local pb = b.posicion()
+	if not pb or os.clock() < b.invulnerable then
+		return false
+	end
+	if b.jugador and Config.dentro(Config.Pueblo, pb) then
+		return false
+	end
+	if a and not a.jugador and not b.jugador then
+		return false -- los enemigos no se pegan entre ellos
+	end
+	if a and a.jugador and b.jugador then
+		local pa = a.posicion()
+		return pa ~= nil and Config.dentro(Config.ZonaRoja, pa) and Config.dentro(Config.ZonaRoja, pb)
+	end
+	return true
+end
+
+local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugadores: boolean)
+	local ahora = os.clock()
+	local efecto = golpe.efecto
+	local mover = b.mover
+	local dur = golpe.duracion or 0
+	if not efecto then
+		return
+	end
+	if efecto == "lento" then
+		b.lento = math.max(b.lento, ahora + dur * (if b.pesado then 0.4 else 1))
+		return
+	elseif b.pesado then
+		return
+	end
+	if efecto == "congelar" or efecto == "aturdir" or efecto == "elevar" then
+		if ahora < b.sinControl then
+			return -- nadie puede dejarte aturdido sin parar
+		end
+		b.aturdido = math.max(b.aturdido, ahora + dur)
+		b.sinControl = ahora + dur + (if entreJugadores then Config.PvP.InmunidadControl else 1)
+		if efecto == "elevar" and mover then
+			mover(Vector3.new(0, 45, 0), 0.25)
+		end
+		Combate.efecto("estado", pos, { pos = pos, efecto = efecto, dur = dur, quien = b.jugador and b.jugador.UserId, nombre = b.nombre })
+	elseif (efecto == "empujar" or efecto == "atraer") and mover then
+		local centro = golpe.centro
+		local hacia = golpe.direccion or Vector3.zero
+		if centro then
+			local plano = Vector3.new(pos.X - centro.X, 0, pos.Z - centro.Z)
+			if plano.Magnitude > 0.5 then
+				hacia = plano.Unit
+			end
+		end
+		local v = if efecto == "empujar" then hacia * 55 + Vector3.new(0, 18, 0) else hacia * -50
+		mover(v, 0.2)
+	end
+end
+
+-- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
+function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
+	if not Combate.puedeDanar(a, b) then
+		return 0
+	end
+	local pos = b.posicion()
+	if not pos then
+		return 0
+	end
+	local ahora = os.clock()
+	local rareza = Botin.Rarezas[golpe.rareza] or Botin.Rarezas[1]
+	local entreJugadores = a ~= nil and a.jugador ~= nil and b.jugador ~= nil
+	local ventaja = 1
+	local familia = golpe.familia
+	if familia then
+		local info = Habilidades.Familias[familia]
+		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
+	end
+	local fuerza = golpe.fuerza
+	if entreJugadores then
+		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
+	end
+	local dano = base * rareza.dano * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
+	dano = math.max(1, math.floor(dano + 0.5))
+
+	b.golpeado = ahora
+	if entreJugadores and a then
+		a.peleando, b.peleando = ahora, ahora
+	end
+	if rareza.quema > 0 or golpe.efecto == "quemar" then
+		local porSegundo = if golpe.efecto == "quemar" then 4 + rareza.quema else rareza.quema
+		b.arde = ahora + 3
+		b.ardeDano = porSegundo * (if entreJugadores then Config.PvP.Dano else 1)
+		b.ardeDe = a
+	end
+	aplicarEfecto(b, pos, golpe, entreJugadores)
+	local roba = rareza.robaVida + (golpe.roba or 0)
+	if a and roba > 0 then
+		a.curar(dano * roba)
+	end
+	Combate.efecto("dano", pos, {
+		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
+		familia = familia, quien = b.jugador and b.jugador.UserId,
+	})
+	b.quitarVida(dano, a) -- al final: puede morir y desaparecer
+	return dano
+end
+
+-- Todas las entidades a las que `a` alcanza dentro de una forma.
+local function enCirculo(a: Entidad?, centro: Vector3, radio: number): { Entidad }
+	local lista = {}
+	for b in Combate.entidades do
+		local p = b.posicion()
+		if p and b ~= a then
+			local plano = Vector3.new(p.X - centro.X, 0, p.Z - centro.Z).Magnitude
+			if plano <= radio + b.radio and math.abs(p.Y - centro.Y) < 14 + b.radio then
+				table.insert(lista, b)
+			end
+		end
+	end
+	return lista
+end
+Combate.enCirculo = enCirculo
+
+local function enLinea(a: Entidad?, desde: Vector3, dir: Vector3, largo: number, ancho: number): { Entidad }
+	local lista = {}
+	for b in Combate.entidades do
+		local p = b.posicion()
+		if p and b ~= a then
+			local rel = p - desde
+			local t = math.clamp(rel:Dot(dir), 0, largo)
+			if (rel - dir * t).Magnitude <= ancho + b.radio then
+				table.insert(lista, b)
+			end
+		end
+	end
+	return lista
+end
+
+local function enCono(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): { Entidad }
+	local lista = {}
+	for _, b in enCirculo(a, desde, alcance) do
+		local p = b.posicion()
+		if p then
+			local plano = Vector3.new(p.X - desde.X, 0, p.Z - desde.Z)
+			if plano.Magnitude < 4 + b.radio or plano.Unit:Dot(dir) > 0.25 then
+				table.insert(lista, b)
+			end
+		end
+	end
+	return lista
+end
+
+-- Hasta dónde se puede avanzar sin atravesar una pared.
+function Combate.despejado(desde: Vector3, dir: Vector3, largo: number): number
+	local choque = workspace:Raycast(desde, dir * largo, rayos)
+	return if choque then math.max(0, (choque.Position - desde).Magnitude - 2) else largo
+end
+
+type Proyectil = {
+	id: number, a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, queda: number, radio: number,
+	alChocar: (centro: Vector3) -> (),
+}
+local proyectiles: { Proyectil } = {}
+local siguienteId = 0
+
+function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> ())
+	siguienteId += 1
+	table.insert(proyectiles, { id = siguienteId, a = a, pos = pos, dir = dir, velocidad = velocidad, queda = alcance, radio = radio, alChocar = alChocar })
+	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano })
+end
+
+-- Ejecuta una habilidad ya validada (energía, recarga y arma las revisa Jugadores).
+function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3)
+	local f = Habilidades.Familias[familia]
+	local h: Habilidad = f.habilidades[indice]
+	local origen = a.posicion()
+	if not origen then
+		return
+	end
+	local retraso = h.retraso or 0
+	local golpe: Golpe = {
+		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
+	}
+	local largo = h.alcance
+	if h.forma == "embestida" then
+		largo = Combate.despejado(origen, direccion, h.alcance)
+	end
+	Combate.efecto("habilidad", origen, {
+		quien = a.jugador and a.jugador.UserId, familia = familia, indice = indice, rareza = rareza,
+		pos = origen, dir = direccion, punto = punto, largo = largo,
+	})
+
+	local function repartir(objetivos: { Entidad }, centro: Vector3?)
+		golpe.centro = centro
+		for _, b in objetivos do
+			Combate.golpear(a, b, h.dano, golpe)
+		end
+	end
+
+	task.spawn(function()
+		if retraso > 0 then
+			task.wait(retraso)
+		end
+		for i = 1, h.golpes or 1 do
+			local aqui = a.posicion()
+			if not aqui then
+				return -- murió antes de terminar
+			end
+			if h.forma == "cono" then
+				repartir(enCono(a, aqui, direccion, h.alcance), aqui)
+			elseif h.forma == "circulo" then
+				repartir(enCirculo(a, aqui, h.radio), aqui)
+			elseif h.forma == "linea" then
+				repartir(enLinea(a, aqui, direccion, h.alcance, h.radio), nil)
+			elseif h.forma == "embestida" then
+				local mover = a.mover
+				if mover then
+					mover(direccion * (largo / 0.25) + Vector3.new(0, if h.pose == "Salto" then 25 else 0, 0), 0.25)
+				end
+				a.invulnerable = math.max(a.invulnerable, os.clock() + 0.2)
+				repartir(enLinea(a, origen, direccion, largo, h.radio), nil)
+			elseif h.forma == "area" then
+				repartir(enCirculo(a, punto, h.radio), punto)
+			elseif h.forma == "proyectil" then
+				local grande = h.radio > 4
+				Combate.proyectil(a, aqui + direccion * 3, direccion, h.velocidad or 80, h.alcance, 2, familia, h.radio, function(centro)
+					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = h.radio, grande = grande })
+					repartir(enCirculo(a, centro, h.radio), centro)
+				end)
+			end
+			if h.golpes and i < h.golpes then
+				task.wait(h.intervalo or 0.3)
+			end
+		end
+	end)
+end
+
+local function pasoProyectiles(dt: number)
+	for i = #proyectiles, 1, -1 do
+		local p = proyectiles[i]
+		local avance = math.min(p.velocidad * dt, p.queda)
+		local fin: Vector3? = nil
+		local pared = workspace:Raycast(p.pos, p.dir * avance, rayos)
+		if pared then
+			avance = (pared.Position - p.pos).Magnitude
+			fin = pared.Position
+		end
+		-- el primero que toque
+		local mejor = math.huge
+		for _, b in enLinea(p.a, p.pos, p.dir, avance, p.radio) do
+			if Combate.puedeDanar(p.a, b) then
+				local pb = b.posicion() :: Vector3
+				local d = (pb - p.pos).Magnitude
+				if d < mejor then
+					mejor = d
+					fin = p.pos + p.dir * math.clamp((pb - p.pos):Dot(p.dir), 0, avance)
+				end
+			end
+		end
+		p.pos += p.dir * avance
+		p.queda -= avance
+		if not fin and p.queda <= 0.01 then
+			fin = p.pos
+		end
+		if fin then
+			table.remove(proyectiles, i)
+			Combate.efecto("fin", fin, { id = p.id })
+			p.alChocar(fin)
+		end
+	end
+end
+
+function Combate.iniciar(mapa: Folder)
+	rayos.FilterDescendantsInstances = { mapa }
+	RunService.Heartbeat:Connect(pasoProyectiles)
+	-- quemaduras: una vez por segundo
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local ahora = os.clock()
+			for _, b in (function()
+				local lista: { Entidad } = {}
+				for e in Combate.entidades do
+					table.insert(lista, e)
+				end
+				return lista
+			end)() do
+				local pos = b.posicion()
+				if pos and ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
+					local dano = math.max(1, math.floor(b.ardeDano + 0.5))
+					b.golpeado = ahora
+					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
+					b.quitarVida(dano, b.ardeDe)
+				end
+			end
+		end
+	end)
+end
+
+return Combate
