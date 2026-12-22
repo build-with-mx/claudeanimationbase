@@ -328,6 +328,7 @@ end
 -- La barra de objetos, los botones de moverse y el resto de la pantalla estorban en las escenas.
 local function pantallaLimpia(si: boolean)
 	Interfaz.gui.Enabled = not si
+	GuiService.TouchControlsEnabled = not si
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not si)
 	end)
@@ -355,6 +356,7 @@ local function empezarJalon(id: string)
 	tirando = { id = id, piedra = piedra, agarre = agarre, color = Habilidades.Familias[id].color }
 	atacando = nil
 	jalar.Enabled = true
+	pantallaLimpia(true)
 	Interfaz.acciones.Visible = false
 	Interfaz.jalando(true)
 	Animaciones.repetir(c, "Jalar")
@@ -389,6 +391,7 @@ Remotos.Escondida.OnClientEvent:Connect(function(que: string, id: any)
 		local t = tirando
 		terminarJalon()
 		Cine.soltar()
+		pantallaLimpia(false)
 		Interfaz.acciones.Visible = true
 		if t then
 			Visuales.quitarPiedra(t.id) -- vuelve a su lugar en la siguiente revisión

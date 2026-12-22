@@ -417,6 +417,7 @@ local POR_CLASE = {
 		p.Color, p.Transparency, p.FaceCamera, p.Enabled = sec(BLANCO), sec(0.5), false, true
 	end,
 	Trail = function(p) p.Lifetime, p.Enabled, p.Color, p.Transparency, p.WidthScale, p.LightEmission, p.FaceCamera = 2, true, sec(BLANCO), sec(0.5), sec(1), 0, false end,
+	GuiService = function(p) p.TouchControlsEnabled = true end,
 	Highlight = function(p) p.Enabled, p.FillColor, p.FillTransparency, p.OutlineColor, p.OutlineTransparency, p.DepthMode = true, c3(1, 0, 0), 0.5, BLANCO, 0, Enum.HighlightDepthMode.AlwaysOnTop end,
 	ColorCorrectionEffect = function(p) p.Enabled, p.Brightness, p.Contrast, p.Saturation, p.TintColor = true, 0, 0, 0, BLANCO end,
 	Weld = function(p) p.Enabled, p.C0, p.C1 = true, CFrame.new(), CFrame.new() end,
@@ -707,6 +708,7 @@ met.RemoteEvent = {
 	FireClient = function(self, j, ...)
 		assert(not deCliente(), "FireClient desde un cliente")
 		if not M.clientes[j] then return end
+		if self.d.p.Name == "Efecto" then table.insert(M.mandados, (...)) end
 		local s, hubo = senalDe(self.d, "OnClientEvent"), false
 		for _, con in table.clone(s.c) do
 			if con.lado == j then hubo = true avisar(con, ...) end
@@ -719,6 +721,7 @@ met.RemoteEvent = {
 }
 M.guardados = {}
 M.clientes = {}
+M.mandados = {} -- efectos mandados en el cuadro actual
 
 -- ===== Servicios =====
 local game = crear("DataModel", "game")
@@ -1266,7 +1269,7 @@ M.peorPaso = 0
 function M.avanzar(segundos, hasta)
 	local fin = T + segundos
 	while T < fin do
-		local real = relojReal()
+		local real, habia = relojReal(), M.instancias
 		pasoN += 1
 		T = pasoN * PASO
 		local listos = cola[pasoN] or {}
@@ -1298,7 +1301,9 @@ function M.avanzar(segundos, hasta)
 		senalDe(rs, "PreRender"):Fire(PASO)
 		vaciarDiferidos()
 		if M.grabando then M.seguirEstelas() end
-		M.peorPaso = math.max(M.peorPaso, relojReal() - real)
+		local tardo = relojReal() - real
+		if tardo > M.peorPaso then M.peorPaso, M.peorDonde = tardo, `a los {math.floor(T)} s, {M.instancias - habia} piezas nuevas, efectos: {table.concat(M.mandados, " ")}` end
+		table.clear(M.mandados)
 		if #M.errores > 0 then return false end
 		if hasta and hasta() then return true end
 	end
@@ -1383,7 +1388,7 @@ end
 -- Todo lo que hay en la pantalla de un jugador, de atrás hacia adelante, con la barra de objetos y el botón de saltar de Roblox.
 local function pantallaDe(j)
 	local lista, vp = {}, camara.d.p.ViewportSize
-	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch then
+	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch and servicios.GuiService.TouchControlsEnabled then
 		local s = math.min(vp.X, vp.Y) <= 500
 		local m = if s then 70 else 120
 		table.insert(lista, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 140), w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
@@ -1459,8 +1464,11 @@ function M.foto(opciones)
 	for _, x in todo do
 		if x.d.clase == "Highlight" and x.Enabled then
 			local de = x.Adornee or x.Parent
-			for _, p in if de then de:GetDescendants() else {} do
-				if p:IsA("BasePart") then tinte[p] = { x.FillColor, 1 - x.FillTransparency } end
+			local lista = if de then de:GetDescendants() else {}
+			table.insert(lista, de)
+			local o = x.OutlineColor
+			for _, p in lista do
+				if p:IsA("BasePart") then tinte[p] = { x.FillColor, 1 - x.FillTransparency, if x.OutlineTransparency < 0.9 then { o.R, o.G, o.B } else nil } end
 			end
 		end
 	end
@@ -1481,6 +1489,7 @@ function M.foto(opciones)
 				if t then
 					color = color:Lerp(t[1], t[2])
 					if t[2] > 0.7 then material = "Neon" end
+					if t[3] then extra = t[3] end
 				end
 				table.insert(piezas, pieza(c, tam, color, material, x.Transparency, if clase == "MeshPart" then "Block" else x.Shape.Name, extra))
 			end
@@ -1547,10 +1556,13 @@ function M.foto(opciones)
 			table.insert(filtros, { x.Brightness, x.Contrast, x.Saturation, c.R, c.G, c.B })
 		end
 	end
+	local L = servicios.Lighting
+	local luzMapa = { h = L.ClockTime, b = L.Brightness, a = { L.Ambient.R, L.Ambient.G, L.Ambient.B }, o = { L.OutdoorAmbient.R, L.OutdoorAmbient.G, L.OutdoorAmbient.B } }
+	if opciones.cuerpo then vigas, cintas, nubes, em = {}, {}, {}, {} end -- sin efectos, para ver la postura
 	lado = antes
 	local mira, up = ojo + frente * 14, vista.UpVector
 	print("FOTO" .. json({ nombre = opciones.nombre or "x", cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas, cintas = cintas,
-		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, ancho = vp.X, alto = vp.Y }))
+		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y }))
 end
 -- Botones que se tapan entre sí, con la barra de objetos, con el botón de saltar o que se salen. Devuelve la lista y el botón de ataque más chico.
 function M.medirPantalla(j)

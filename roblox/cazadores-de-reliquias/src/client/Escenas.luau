@@ -59,6 +59,15 @@ local function silueta(personaje: Model, color: Color3, t: number, transp: numbe
 	animar(h, t, { FillTransparency = transp })
 	return h
 end
+-- El cuerpo cambia de material: así la luz le da como a una estatua. La silueta encima iguala la ropa y la piel.
+local function estatua(personaje: Model, color: Color3, material: Enum.Material, t: number)
+	for _, p in visibles(personaje) do
+		if p:IsA("BasePart") then
+			p.Material = material
+			animar(p, t, { Color = color })
+		end
+	end
+end
 -- Pedazos que saltan de donde estaba el cuerpo y caen al suelo.
 local function pedazos(centro: Vector3, cuantos: number, fuerza: number, color: Color3, color2: Color3, material: Enum.Material, t: number)
 	local lista = {}
@@ -120,7 +129,8 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 	piedra = { pose = "MuertePiedra", f = function(d)
 		local arena = d.familia == "Maldicion"
 		local color = if arena then Color3.fromRGB(216, 184, 112) else Color3.fromRGB(118, 116, 122)
-		silueta(d.personaje, color, 0.45, 0.04)
+		silueta(d.personaje, color, 0.45, 0.42)
+		estatua(d.personaje, color, if arena then Enum.Material.Sand else PIEDRA, 0.45)
 		Dibujo.sello(d.pie, 5, d.c1, d.c2, 1, false)
 		sonido(if arena then "raspar" else "rocas", d.centro, 0.9, 1.3)
 		task.wait(0.95)
@@ -140,7 +150,8 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		Dibujo.destello(d.centro, d.c1, 30, 0.8)
 		sonido("explosion", d.centro, 1.4, 0.8)
 		task.wait(0.35)
-		animar(h, 0.6, { FillColor = Color3.fromRGB(44, 38, 40), FillTransparency = 0.03 })
+		animar(h, 0.6, { FillColor = Color3.fromRGB(44, 38, 40), FillTransparency = 0.35 })
+		estatua(d.personaje, Color3.fromRGB(52, 46, 48), PIEDRA, 0.6)
 		task.wait(0.95)
 		sonido("soplo", d.centro, 0.7, 1.2)
 		for i = 1, 14 do -- el viento se lleva la ceniza
@@ -153,7 +164,8 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		deshacer(d.personaje, 0.8)
 	end },
 	hielo = { pose = "MuerteHielo", f = function(d)
-		silueta(d.personaje, Color3.fromRGB(150, 222, 255), 0.18, 0.25)
+		silueta(d.personaje, Color3.fromRGB(150, 222, 255), 0.18, 0.45)
+		estatua(d.personaje, Color3.fromRGB(170, 228, 255), HIELO, 0.18)
 		local bloque = parte(BLOQUE, Vector3.new(3, 1, 2.4), d.base * CFrame.new(0, -2.4, 0), Color3.fromRGB(170, 232, 255), HIELO, 0.45)
 		animar(bloque, 0.22, { Size = Vector3.new(5, 6.6, 3.8), CFrame = d.base * CFrame.new(0, 0.2, 0) }, Enum.EasingStyle.Back)
 		Dibujo.particulas(d.pie, Color3.fromRGB(220, 242, 255), BLANCO, 16, 8, 2.4, 1.2, Dibujo.HUMO)
@@ -292,7 +304,7 @@ function Escenas.victoria(pos: Vector3, icono: string)
 		animar(p, 0.45, { CFrame = CFrame.new(fin) * CFrame.Angles(azar:NextNumber(0, 9), azar:NextNumber(0, 9), 0) })
 		task.delay(0.45, desvanecer, p, 1.3, { CFrame = CFrame.new(fin - ARRIBA * 9) * CFrame.Angles(azar:NextNumber(0, 9), 8, 7) })
 	end
-	local eje = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos + ARRIBA * 3), BLANCO, NEON, 1)
+	local eje = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos + ARRIBA * 5.5), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.fromScale(0.5, 0.5)
 	b.AlwaysOnTop = true

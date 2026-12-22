@@ -56,7 +56,7 @@ revisar("Aturde una vez, luego hay inmunidad", quieto and hum(b).WalkSpeed > 0)
 -- esquivar evita el golpe
 M.avanzar(1) eb.energia = 100
 mirar(b, raiz(a).Position)
-M.remoto(b, "Esquivar") aturde()
+M.remoto(b, "Esquivar") M.avanzar(0.05) aturde()
 local vidaAntes = hum(b).Health
 M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 30, golpe) end)
 revisar("Esquivar te hace invulnerable un instante", hum(b).Health == vidaAntes)
@@ -84,15 +84,15 @@ for _, x in { { nan, v3() }, { 1, v3(nan, 0, 0) }, { 1, v3(math.huge, 0, 0) }, {
 	M.remoto(a, "Usar", "poder", x[1], x[2])
 end
 for _, t in { "objeto", "", "Espada", 1, nan, {}, true } do M.remoto(a, "Usar", t, 1, v3(0, 0, -200)) end
-M.remoto(a, "Usar") M.remoto(a, "Usar", nil, 1, v3())
+M.remoto(a, "Usar") M.remoto(a, "Usar", nil, 1, v3()) M.avanzar(0.05)
 revisar("Datos falsos: ninguna habilidad se dispara", usos(a) == u, usos(a) - u)
-for _ = 1, 200 do M.remoto(a, "Usar", "arma", 1, v3(0, 0, -200)) M.remoto(a, "Usar", "poder", 1, v3(0, 0, -200)) end
+for _ = 1, 200 do M.remoto(a, "Usar", "arma", 1, v3(0, 0, -200)) M.remoto(a, "Usar", "poder", 1, v3(0, 0, -200)) end M.avanzar(0.05)
 revisar("400 ataques en un instante cuentan como 1", usos(a) == u + 1, usos(a) - u)
 for _, x in { "Sombra", "Dragon", "Alba", string.rep("x", 9999), 5, {} } do M.remoto(a, "Equipar", x) M.remoto(a, "Vincular", x) end M.remoto(a, "Equipar", nil)
 M.avanzar(0.3)
 revisar("No equipa lo que no tiene", atr(a, "Poder") == "" and atr(a, "Arma") == "Espada|1", `{atr(a, "Arma")} / {atr(a, "Poder")}`)
 ea.partida.puntos = 0 -- la victoria pudo subirlo de nivel
-M.remoto(a, "SubirAtributo", "Vida") M.remoto(a, "SubirAtributo", "Hack") M.remoto(a, "SubirAtributo", nan)
+M.remoto(a, "SubirAtributo", "Vida") M.remoto(a, "SubirAtributo", "Hack") M.remoto(a, "SubirAtributo", nan) M.avanzar(0.05)
 revisar("Sin puntos no sube atributos", ea.partida.atributos.Vida == 0 and ea.partida.atributos.Hack == nil)
 ea.partida.monedas = 9999
 M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)

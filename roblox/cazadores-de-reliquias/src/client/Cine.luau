@@ -62,17 +62,25 @@ function Cine.impacto(pos: Vector3, color: Color3)
 	task.delay(0.1, poner, golpe, 0, 0, 0, BLANCO, 0.16)
 end
 
--- El aire se tiñe mientras dura un ataque grande.
+-- Se hace de noche mientras dura un ataque grande: se apaga el sol, no las luces, así los rayos y el fuego resaltan.
 local turnoAmbiente = 0
+local tarde: { [string]: any }? = nil -- la luz normal del mapa
 function Cine.oscurecer(pos: Vector3, color: Color3, dura: number)
 	if lejos(pos) > 130 then
 		return
 	end
+	local normal = tarde or {
+		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness, Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
+	}
+	tarde = normal
 	turnoAmbiente += 1
 	local turno = turnoAmbiente
-	poner(ambiente, -0.06, 0.14, 0.05, color, 0.25)
+	local sombra = color:Lerp(NEGRO, 0.5) -- oscuro, pero se sigue viendo a los rivales
+	animar(Lighting, 0.25, { ClockTime = 23.9, Brightness = 0.8, Ambient = sombra, OutdoorAmbient = sombra })
+	poner(ambiente, 0, 0.1, 0.12, color:Lerp(BLANCO, 0.6), 0.25)
 	task.delay(dura, function()
 		if turno == turnoAmbiente then
+			animar(Lighting, 0.6, normal)
 			poner(ambiente, 0, 0, 0, BLANCO, 0.5)
 		end
 	end)

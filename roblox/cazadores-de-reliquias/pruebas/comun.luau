@@ -10,7 +10,7 @@ local function fin()
 	for i, a in M.avisos do
 		if i <= 5 then print("aviso  " .. a) end
 	end
-	print(string.format("LISTO  %.0f s simulados, peor cuadro %.1f ms", M.tiempo(), M.peorPaso * 1000))
+	print(string.format("LISTO  %.0f s simulados, peor cuadro %.1f ms (%s)", M.tiempo(), M.peorPaso * 1000, M.peorDonde or ""))
 end
 local robots = {}
 local rayos = {}
@@ -211,4 +211,130 @@ local function dibujado(j)
 		end
 	end
 	return lista
+end
+-- Para las vistas: `j` usa cada ataque de esas familias y se toman fotos en momentos clave.
+-- `pedidos`: { { familia, ataque, rework } }. La cámara se pone de lado y un poco atrás.
+local function fotosDeAtaques(j, pedidos, x, z, momentos)
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+	local e = J.estado(j)
+	e.entidad.invulnerable = 1e9
+	local ultima, usado = nil, {}
+	for _, q in pedidos do
+		local f, i, rework = q[1], q[2], q[3] or 0
+		local h = Hab.Familias[f].habilidades[i]
+		if ultima ~= f .. rework then darReliquia(j, f, if rework > 0 then 5 else 1, 30, 0, rework) end
+		ultima = f .. rework
+		M.grabando = false
+		M.avanzar(math.max(0, (usado[f .. i] or 0) - M.tiempo())) -- que termine su recarga
+		teletransportar(j, x, z)
+		mirar(j, v3(x + 60, 3, z))
+		M.avanzar(1.5)
+		M.grabando = true
+		M.avanzar(0.6)
+		e.energia, e.recargas = 200, {}
+		mirar(j, v3(x + 60, 3, z))
+		M.pulsar(j, (if Hab.Familias[f].tipo == "arma" then "Arma" else "Poder") .. i)
+		local r, dura = h.retraso or 0, (h.golpes or 1) * (h.intervalo or 0)
+		local lejos = if h.forma == "area" or h.radio > 13 or h.alcance > 50 then 1.5 else 0.85
+		local hecho = 0
+		for k, t in momentos or { r * 0.6 + 0.05, r + 0.07, r + 0.22, r + 0.5 + dura * 0.6 } do
+			M.avanzar(t - hecho)
+			hecho = t
+			-- los reworks se ven con la cámara de quien ataca
+			M.foto({ nombre = `{f}{i}r{rework}-{k}`, de = j, cam = if rework > 0 then nil else { x - 9 * lejos, 3 + 6 * lejos, z + 13 * lejos, x + 9 * lejos, 3 + 1.5 * lejos, z - 1 } })
+		end
+		usado[f .. i] = M.tiempo() + h.espera + 1
+	end
+end
+-- Los 4 ataques de cada familia con ese rework (0, 1 o 2). Van en varias escenas para que corran a la vez.
+local function escenaDeAtaques(familias, clase)
+	M.iniciar(FUENTES)
+	M.avanzar(1)
+	local j = M.entrar("Ana")
+	robot(j)
+	M.avanzar(3)
+	M.workspace.CurrentCamera.ViewportSize = { X = 400, Y = 250 }
+	local pedidos = {}
+	for _, f in familias do
+		for i = 1, 4 do table.insert(pedidos, { f, i, clase }) end
+	end
+	fotosDeAtaques(j, pedidos, 118, 70)
+	fin()
+end
+-- Una persona cumple los requisitos, encuentra el arma y la saca. Fotos con su propia cámara y su pantalla.
+local function sacarEscondida(id)
+	M.iniciar(FUENTES)
+	M.avanzar(1)
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+	local j = M.entrar("Ana")
+	robot(j)
+	M.avanzar(3)
+	M.workspace.CurrentCamera.ViewportSize = { X = 640, Y = 360 }
+	local piedra
+	for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") == id then piedra = x end end
+	local e = J.estado(j)
+	local p = piedra.Position
+	teletransportar(j, p.X, p.Z + 9) mirar(j, p) M.avanzar(1)
+	M.letrero(j, piedra) M.avanzar(0.5)
+	M.foto({ nombre = "falta", gui = j })
+	e.partida.nivel, e.partida.infernales = 25, 2
+	e.partida.vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1 }
+	e.partida.reliquias.Espada, e.partida.reliquias.Lanza = 3, 3
+	e.partida.experiencia.Espada, e.partida.experiencia.Lanza = Config.expHasta(9), Config.expHasta(9)
+	M.lanzarEn("servidor", function() J.publicar(e) end)
+	M.avanzar(8)
+	M.grabando = true
+	M.letrero(j, piedra) M.avanzar(0.9)
+	M.foto({ nombre = "agarra", gui = j })
+	for k = 1, 60 do
+		if atr(j, "Jalando") == nil then break end
+		M.tecla(j, "Space") M.avanzar(0.12)
+		if k == 9 or k == 20 then M.foto({ nombre = "jala" .. k, gui = j }) end
+	end
+	local hecho = 0
+	for _, t in { 0.12, 0.6, 1.2, 1.7, 2.4, 3.05, 3.25, 3.5, 4.2, 5.05, 5.6, 7, 8.2, 9.3 } do
+		M.avanzar(t - hecho)
+		hecho = t
+		M.foto({ nombre = "t" .. t, gui = j })
+	end
+	fin()
+end
+local function pantallas(ancho, alto, entrada)
+	M.iniciar(FUENTES)
+	M.avanzar(1)
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+	M.workspace.CurrentCamera.ViewportSize = { X = ancho, Y = alto }
+	M.servicios.UserInputService.PreferredInput = M.Enum.PreferredInput[entrada]
+	local j = M.entrar("Ana")
+	robot(j)
+	M.avanzar(3)
+	local e = J.estado(j)
+	e.entidad.invulnerable = 1e9
+	e.partida.nivel, e.partida.monedas, e.partida.esencias, e.partida.puntos = 16, 2640, 5, 4
+	e.partida.vencidos = { JefePiedra = 4, JefeFaraon = 1 }
+	for f, r in { Lanza = 4, Espada = 5, Fuego = 3, Rayo = 6, Runas = 5 } do e.partida.reliquias[f] = r end
+	e.partida.experiencia.Espada, e.partida.experiencia.Rayo, e.partida.experiencia.Fuego = Config.expHasta(18) + 60, Config.expHasta(8) + 90, Config.expHasta(4)
+	e.partida.reworks.Espada = { 1, 1, 0, 0 }
+	e.partida.arma, e.partida.poder = "Espada", "Rayo"
+	e.partida.equipo = { ["cabeza|JefePiedra"] = true, ["espalda|JefePiedra"] = true, ["espalda|JefeFaraon"] = true }
+	M.lanzarEn("servidor", function() J.publicar(e) J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "PiedraRegreso", 1) end)
+	M.avanzar(6)
+	teletransportar(j, 0, -100) M.avanzar(2)
+	local g = enemigoCerca(raiz(j).Position)
+	teletransportar(j, g.Position.X, g.Position.Z + 14) mirar(j, g.Position) M.avanzar(0.6)
+	M.foto({ nombre = "guardado", gui = j })
+	M.grabando = true
+	M.pulsar(j, "Arma2") M.avanzar(0.3)
+	M.foto({ nombre = "peleando", gui = j })
+	teletransportar(j, 0, 30) M.avanzar(5)
+	M.pulsar(j, "Menu") M.avanzar(0.4)
+	for _, t in { "Reliquias", "Mejoras", "Poderes", "Equipo", "Secretos", "Exclusivos", "Tienda", "Botín", "Guía", "Ajustes" } do
+		if not M.tocar(j, t) then print("FALLA  no hay pestaña " .. t) end
+		M.avanzar(0.4)
+		M.foto({ nombre = "menu-" .. t, gui = j })
+	end
+	fin()
 end

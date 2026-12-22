@@ -593,11 +593,12 @@ function Animaciones.guardia(personaje: Model, familia: string?, esPoder: boolea
 	end
 end
 
--- Giro de una articulación en el instante t (mezcla entre cuadros). `reposo`: a dónde vuelve cuando la pose no la menciona.
+-- Giro de una articulación en el instante t (mezcla entre cuadros). Lo que un cuadro no menciona queda recto;
+-- un cuadro vacío es volver a la guardia (`reposo`).
 local function muestra(a: Activa, junta: string, t: number, desde: CFrame, reposo: CFrame): CFrame
 	local antes, tAntes = desde, 0
 	for _, c in a.cuadros do
-		local este = c.a[junta] or reposo
+		local este = c.a[junta] or (if next(c.a) then NADA else reposo)
 		if t <= c.t then
 			local f = (t - tAntes) / math.max(c.t - tAntes, 0.001)
 			local e = c.e

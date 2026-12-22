@@ -38,9 +38,16 @@ const tira=(s,filas,suma)=>{const pos=[],col=[];const pone=f=>{for(const v of [f
  const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,blending:suma?T.AdditiveBlending:T.NormalBlending}));m.frustumCulled=false;m.propia=1;s.add(m)};
 window.dibujar=f=>{
  const W=f.ancho,H=f.alto;r.setSize(W,H);
- const s=new T.Scene();s.background=new T.Color(0x9fb4c8);s.fog=new T.Fog(0xb8b49c,120,700);
- s.add(new T.HemisphereLight(0xcfe0ff,0x6b5a40,1.5));
- const sol=new T.DirectionalLight(0xffe2b0,2.6);sol.position.set(f.cam[3]+70,120,f.cam[5]+50);sol.target.position.set(f.cam[3],0,f.cam[5]);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=true;
+ const s=new T.Scene();
+ // Cielo y luz según la hora del mapa: día, atardecer o noche.
+ const L=f.luz,alt=Math.sin((L.h-6)/12*Math.PI),dia=Math.max(0,Math.min(1,(alt+.05)/.5)),tarde=Math.max(0,Math.min(1,(alt+.6)/.5));
+ const mez=(n,t,d)=>new T.Color(n).lerp(new T.Color(t),tarde).lerp(new T.Color(d),dia);
+ const alto=mez(0x05060f,0x24315e,0x4f8fd0),bajo=mez(0x10142a,0x9a7480,0xc2d6e8);
+ {const k=document.createElement('canvas');k.width=2;k.height=256;const q=k.getContext('2d'),g=q.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+alto.getHexString());g.addColorStop(.62,'#'+bajo.getHexString());q.fillStyle=g;q.fillRect(0,0,2,256);const x=new T.CanvasTexture(k);x.colorSpace=T.SRGBColorSpace;s.background=x}
+ s.fog=new T.Fog(bajo.clone().multiplyScalar(.7),120,800);
+ const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);const amb=L.o.map((v,i)=>Math.max(v,L.a[i]));
+ s.add(new T.HemisphereLight(col3(amb),col3(amb).multiplyScalar(.45),4.2));
+ const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.position.set(f.cam[3]+70,120,f.cam[5]+50);sol.target.position.set(f.cam[3],0,f.cam[5]);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=true;
  sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-90,right:90,top:90,bottom:-90,far:400});sol.shadow.bias=-.0006;s.add(sol,sol.target);
  for(const p of f.piezas){
   const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra]=p;
@@ -56,6 +63,7 @@ window.dibujar=f=>{
    s.add(o);
    if(extra==='cara')for(const k of[-.22,.22]){const ojo=new T.Mesh(geo.Block,new T.MeshBasicMaterial({color:0x111111}));ojo.matrixAutoUpdate=false;ojo.matrix.multiplyMatrices(new T.Matrix4().set(a,b,c,x,d,e,g,y,h,i,j,z,0,0,0,1),new T.Matrix4().compose(new T.Vector3(k,.1,-.61),new T.Quaternion(),new T.Vector3(.16,.26,.04)));s.add(ojo)}
   }
+  if(Array.isArray(extra)&&forma==='Ball'){const v=Math.min(sx,sy,sz)+.7,m=new T.Mesh(geo.Ball,new T.MeshBasicMaterial({color:col3(extra).multiplyScalar(1.5),side:T.BackSide}));m.position.set(x,y,z);m.scale.setScalar(v);s.add(m)} // borde del Highlight
   if(extra==='fuego')for(let k=0;k<14;k++){const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:k%3?0xff6a10:0xffd040,blending:T.AdditiveBlending,depthWrite:false,opacity:.75}));const v=Math.max(sx,2);m.position.set(x+(az()-.5)*v,y+az()*v*1.3,z+(az()-.5)*v);m.scale.setScalar(v*(.35+az()*.6));s.add(m)}
  }
  for(const l of f.luces.sort((a,b)=>Math.hypot(a[0]-f.cam[3],a[1]-f.cam[4],a[2]-f.cam[5])-Math.hypot(b[0]-f.cam[3],b[1]-f.cam[4],b[2]-f.cam[5])).slice(0,14)){const o=new T.PointLight(new T.Color(l[3],l[4],l[5]),l[7]*l[6]*.9,l[6]*1.3,1.7);o.position.set(l[0],l[1],l[2]);s.add(o)}

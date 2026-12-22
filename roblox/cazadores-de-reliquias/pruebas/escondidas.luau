@@ -23,7 +23,8 @@ local function cumplir(e, id)
 end
 local function panel(j) for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, "El arma no se mueve") then return x.Parent.Visible end end return false end
 local function camara(j) return j.d.camara.CameraType.Name end
-local function limpia(j) return j.PlayerGui.Reliquias.Enabled and (M.coreGui[j] == nil or M.coreGui[j].Backpack ~= false) and camara(j) == "Custom" end
+local function jalando(j) return j.PlayerGui.Jalon.Enabled and not j.PlayerGui.Reliquias.Enabled and M.coreGui[j].Backpack == false end
+local function limpia(j) return j.PlayerGui.Reliquias.Enabled and not j.PlayerGui.Jalon.Enabled and (M.coreGui[j] == nil or M.coreGui[j].Backpack ~= false) and M.servicios.GuiService.TouchControlsEnabled and camara(j) == "Custom" end
 local function jalones(j, cuantos, porSegundo)
 	for _ = 1, cuantos do
 		if atr(j, "Jalando") == nil then break end
@@ -43,6 +44,7 @@ cumplir(ea, "Alba")
 M.letrero(a, piedras.Alba) M.avanzar(0.5)
 revisar("Con los requisitos empieza a jalar", atr(a, "Jalando") == "Alba" and camara(a) == "Scriptable" and a.Character:FindFirstChildOfClass("Tool") == nil)
 local pies = raiz(a).Position
+revisar("Mientras jalas solo se ve el ¡JALA!", jalando(a) and not M.servicios.GuiService.TouchControlsEnabled)
 revisar("Se para sobre la piedra", math.abs(pies.X - piedras.Alba.Position.X) < 3 and math.abs(pies.Z - piedras.Alba.Position.Z) < 3 and hum(a).WalkSpeed == 0)
 local van = usos(a)
 local hechos = M.tecla(a, "MouseLeftButton")
@@ -84,7 +86,7 @@ revisar("Nadie te puede atacar durante la escena", ea.entidad.invulnerable > M.t
 van = usos(a)
 for _, t in { "Q", "E", "MouseLeftButton", "Z", "LeftShift", "M", "F" } do M.tecla(a, t) M.avanzar(0.1) end
 revisar("Los controles no estorban la escena", usos(a) == van and camara(a) == "Scriptable")
-revisar("A Beto no le mueve la cámara de Ana: sigue en su jalón", atr(b, "Jalando") == "Alba" and b.PlayerGui.Reliquias.Enabled)
+revisar("A Beto no le mueve la cámara de Ana: sigue en su jalón", atr(b, "Jalando") == "Alba" and jalando(b))
 M.tecla(b, "ButtonB") M.avanzar(0.3)
 revisar("Beto conserva la suya clavada", limpia(b) and eb.partida.reliquias.Alba == nil)
 local tomas, antes = 0, nil

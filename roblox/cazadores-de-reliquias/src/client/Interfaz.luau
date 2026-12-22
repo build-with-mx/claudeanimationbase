@@ -28,12 +28,21 @@ gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.Parent = yo:WaitForChild("PlayerGui")
 Interfaz.gui = gui
-local escala = Instance.new("UIScale")
-escala.Parent = gui
+-- El «¡JALA!» va en su propia pantalla: mientras jalas, todo lo demás se esconde.
+local guiJalon = Instance.new("ScreenGui")
+guiJalon.Name = "Jalon"
+guiJalon.ResetOnSpawn = false
+guiJalon.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+guiJalon.DisplayOrder = 6
+guiJalon.Enabled = false
+guiJalon.Parent = gui.Parent
+local escala, escalaJalon = Instance.new("UIScale"), Instance.new("UIScale")
+escala.Parent, escalaJalon.Parent = gui, guiJalon
 local function ajustar()
 	local cam = workspace.CurrentCamera
 	if cam then
 		escala.Scale = math.clamp(math.min(cam.ViewportSize.X / 1100, cam.ViewportSize.Y / 640), 0.55, 1.3)
+		escalaJalon.Scale = escala.Scale
 	end
 end
 ajustar()
@@ -329,7 +338,7 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 end
 
 -- ===== «¡JALA!»: sacar un arma escondida a toques =====
-local jalon = marco(gui, UDim2.fromOffset(420, 210), UDim2.new(0.5, -210, 1, -330))
+local jalon = marco(guiJalon, UDim2.fromOffset(420, 210), UDim2.new(0.5, -210, 1, -290))
 local jalonTxt = texto(jalon, "¡JALA!", UDim2.fromOffset(420, 62), UDim2.new())
 jalonTxt.TextColor3 = ORO
 jalonTxt.TextStrokeTransparency = 0
@@ -342,10 +351,9 @@ local jalonBoton = boton(jalon, "✊ TOCA RÁPIDO", UDim2.fromOffset(280, 84), U
 relleno(jalonBoton, 0.2)
 local soltarBoton = boton(jalon, "Soltar", UDim2.fromOffset(94, 60), UDim2.fromOffset(314, 118), GRIS)
 relleno(soltarBoton, 0.22)
-jalon.Visible = false
 Interfaz.jalonBoton, Interfaz.soltarBoton = jalonBoton, soltarBoton
 function Interfaz.jalando(si: boolean)
-	jalon.Visible = si
+	guiJalon.Enabled = si
 	jalonLleno.Size = UDim2.fromScale(0, 1)
 end
 function Interfaz.avanceJalon(f: number)

@@ -76,8 +76,26 @@ function Dibujo.sonido(nombre: string, donde: Vector3?, tono: number?, volumen: 
 	end
 end
 
+-- ===== Cuánto detalle cabe =====
+-- Cada pieza nueva cuesta. Si se piden demasiadas a la vez (un jefe que abre diez grietas), lo que sobra se dibuja
+-- con menos adornos en vez de trabar el juego, sobre todo en un celular.
+local DESCANSO = 1400 -- piezas por segundo que se perdonan
+local gasto, gastoEn = 0, 0
+local function gastar(n: number)
+	local ahora = os.clock()
+	gasto = math.max(0, gasto - (ahora - gastoEn) * DESCANSO) + n
+	gastoEn = ahora
+end
+-- De `n` adornos, cuántos caben ahora mismo (al menos 1).
+local function cupo(n: number): number
+	gastar(0)
+	return math.max(1, math.floor(n * math.clamp(1.3 - gasto / 420, 0.12, 1) + 0.5))
+end
+Dibujo.cupo = cupo
+
 -- ===== Piezas básicas =====
 local function parte(forma: Enum.PartType, tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, transp: number?): Part
+	gastar(1)
 	local p = Instance.new("Part")
 	p.Shape = forma
 	p.Anchored = true
@@ -160,6 +178,7 @@ Dibujo.destello = destello
 -- ===== Cintas: líneas curvas de luz (Beam) =====
 -- El eje X de cada ancla mira hacia donde avanza la cinta: así las curvas salen lisas con muy pocas piezas.
 local function ancla(cf: CFrame, padre: Instance?): Attachment
+	gastar(1)
 	local a = Instance.new("Attachment")
 	a.CFrame = cf
 	a.Parent = padre or workspace.Terrain
@@ -168,6 +187,7 @@ end
 Dibujo.ancla = ancla
 -- luz: 1 = brilla (se suma a lo de atrás), 0 = color sólido (para cintas negras).
 local function viga(a: Attachment, b: Attachment, curva0: number, curva1: number, ancho0: number, ancho1: number, c0: Color3, c1: Color3, luz: number?): Beam
+	gastar(1)
 	local v = Instance.new("Beam")
 	v.Attachment0, v.Attachment1 = a, b
 	v.CurveSize0, v.CurveSize1 = curva0, curva1
@@ -340,7 +360,7 @@ end
 Dibujo.rayo = rayo
 
 local function escombros(pos: Vector3, color: Color3, cuantos: number, radio: number)
-	for _ = 1, cuantos do
+	for _ = 1, cupo(cuantos) do
 		local a = azar:NextNumber() * math.pi * 2
 		local d = azar:NextNumber(radio * 0.4, radio)
 		local s = azar:NextNumber(0.8, 2.4)
@@ -358,7 +378,7 @@ Dibujo.escombros = escombros
 
 -- Piedras que se despegan del suelo, flotan un rato y caen.
 function Dibujo.rocasFlotan(pos: Vector3, color: Color3, cuantas: number, radio: number, alto: number, t: number)
-	for _ = 1, cuantas do
+	for _ = 1, cupo(cuantas) do
 		local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(radio * 0.35, radio)
 		local s = azar:NextNumber(0.6, 2)
 		local suelo = Vector3.new(pos.X + math.cos(a) * d, 0, pos.Z + math.sin(a) * d)
@@ -417,7 +437,7 @@ Dibujo.estela = estela
 
 -- Astillas de luz que salen disparadas desde un punto.
 local function astillas(pos: Vector3, color: Color3, color2: Color3, cuantas: number, radio: number, t: number, haciaArriba: boolean?)
-	for i = 1, cuantas do
+	for i = 1, cupo(cuantas) do
 		local dir = azar:NextUnitVector()
 		if haciaArriba then
 			dir = Vector3.new(dir.X, math.abs(dir.Y) + 0.25, dir.Z).Unit
@@ -456,6 +476,7 @@ end
 
 -- Grietas de luz en el suelo.
 function Dibujo.grietas(pos: Vector3, radio: number, color: Color3, cuantas: number)
+	cuantas = cupo(cuantas)
 	for i = 1, cuantas do
 		local ang = (i + azar:NextNumber(-0.3, 0.3)) / cuantas * math.pi * 2
 		local puntos = { Vector3.new(pos.X, 0.7, pos.Z) }
@@ -534,7 +555,7 @@ function Dibujo.estallido(pos: Vector3, radio: number, color: Color3, color2: Co
 	astillas(pos, color, color2, 10, radio * 1.3, 0.4, true)
 	particulas(pos, OSCURO, OSCURO, 12, radio * 2, radio * 0.35, 1, HUMO, -6)
 	particulas(pos, color, color2, 16, radio * 2.4, radio * 0.22, 0.6, LLAMA)
-	for _ = 1, 6 do
+	for _ = 1, cupo(6) do
 		local dir = azar:NextUnitVector()
 		dir = Vector3.new(dir.X, math.abs(dir.Y) + 0.4, dir.Z).Unit
 		local tam = azar:NextNumber(0.8, 1.9)

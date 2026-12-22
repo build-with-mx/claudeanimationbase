@@ -58,6 +58,18 @@ end
 local function atravesado(p: Vector3, dir: Vector3): CFrame
 	return CFrame.lookAt(p, p + dir) * CFrame.Angles(math.rad(90), 0, 0)
 end
+-- Esfera negra de borde brillante: se recorta contra cualquier fondo.
+local function esferaNegra(cf: CFrame, tam: number, borde: Color3): Part
+	local p = parte(BOLA, Vector3.one * tam, cf, NEGRO, LISO)
+	local h = Instance.new("Highlight")
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.FillColor = NEGRO
+	h.FillTransparency = 0
+	h.OutlineColor = borde
+	h.OutlineTransparency = 0
+	h.Parent = p
+	return p
+end
 -- Sol con rayos (Alba y Arco). `base` = plano del disco.
 local function sol(base: CFrame, radio: number, color: Color3, color2: Color3, t: number, rayos: number)
 	anillo(base, radio * 0.35, radio * 0.62, 1.4, color, t)
@@ -75,6 +87,30 @@ local function sol(base: CFrame, radio: number, color: Color3, color2: Color3, t
 	end
 end
 
+-- Lanza de luz que cae del cielo y se queda clavada un momento: asta, punta brillante y la raya que deja al bajar.
+local function lanzaCae(fin: Vector3, alto: number, ladeo: Vector3, largo: number, c1: Color3, c2: Color3, t: number, leve: boolean)
+	local desde = fin + Vector3.new(ladeo.X, alto, ladeo.Z)
+	local giro = CFrame.lookAt(desde, fin).Rotation
+	local clavada = fin - giro.LookVector * largo * 0.36
+	local g = largo / 13
+	local asta = parte(BLOQUE, Vector3.new(0.5 * g, 0.5 * g, largo), giro + desde, c2)
+	local punta = parte(BLOQUE, Vector3.new(1.3 * g, 0.4 * g, largo * 0.3), giro + desde + giro.LookVector * largo * 0.36, BLANCO)
+	animar(asta, t, { CFrame = giro + clavada }, Enum.EasingStyle.Linear)
+	animar(punta, t, { CFrame = giro + clavada + giro.LookVector * largo * 0.36 }, Enum.EasingStyle.Linear)
+	task.delay(t, function()
+		trazo({ desde, desde:Lerp(fin, 0.5), fin }, 1.3 * g, c2, c1, 0, 0.3, nil, function(f)
+			return f
+		end)
+		anillo(CFrame.new(fin + ARRIBA * 0.5), 0.4, 4.4 * g, 0.7 * g, c1, 0.35)
+		if not leve then
+			astillas(fin + ARRIBA, c1, c2, 4, 5 * g, 0.28, true)
+			sonido("chasquido", fin, 1.4, 0.6)
+		end
+		luego(0.3, asta, 0.3)
+		luego(0.3, punta, 0.3)
+	end)
+end
+
 -- ===== Explosión según el elemento =====
 function Ataques.explosion(familia: string?, pos: Vector3, radio: number, grande: boolean)
 	local f = if familia then Habilidades.Familias[familia] else nil
@@ -82,6 +118,11 @@ function Ataques.explosion(familia: string?, pos: Vector3, radio: number, grande
 	local c2 = if f then f.color2 else BLANCO
 	destello(pos, c1, radio * 3 + 8, 0.35)
 	particulas(pos, c1, c2, if grande then 34 else 12, radio * 4, if grande then 1.6 else 0.8, 0.7)
+	if grande and Dibujo.cupo(10) < 4 then -- ya hay demasiado en pantalla: sólo la bola y el aro
+		desvanecer(parte(BOLA, Vector3.one * 2, CFrame.new(pos), c1, NEON, 0.3), 0.35, { Size = Vector3.one * radio * 2 })
+		anillo(CFrame.new(pos.X, 0.6, pos.Z), 1.5, radio * 1.1, 1.4, c2, 0.4)
+		return
+	end
 	if not grande then
 		desvanecer(parte(BOLA, Vector3.one, CFrame.new(pos), c1, NEON, 0.2), 0.2, { Size = Vector3.one * radio * 1.2 })
 		estrella(pos, radio * 1.7, c1, 0.22, 4, azar:NextNumber(0, 90))
@@ -146,15 +187,17 @@ function Ataques.grieta(familia: string?, pos: Vector3, dir: Vector3, largo: num
 	local c2 = if f then f.color2 else BLANCO
 	local suelo = Vector3.new(pos.X, 0.7, pos.Z)
 	trazo({ suelo, suelo + dir * largo / 2, suelo + dir * largo }, ancho * 0.8, c1, c2, 0.05, 0.6)
-	for i = 1, 5 do
-		local p = suelo + dir * (largo * i / 5.5)
-		if familia == "Maldicion" then -- vendas que salen del suelo
-			local cf = CFrame.lookAt(p + ARRIBA * 4, p + ARRIBA * 4 + dir) * CFrame.Angles(0, 0, azar:NextNumber(-0.7, 0.7))
-			desvanecer(parte(BLOQUE, Vector3.new(0.9, 9, 0.2), cf, VENDA, TELA), 0.7, { Size = Vector3.new(0.5, 3, 0.2) })
-		else
-			estallido(p, ancho * 0.55, c1, c2)
-		end
-		particulas(p + ARRIBA, c1, c2, 7, 14, 2.2, 0.6, LLAMA)
+	for i = 1, 5 do -- revienta corriendo hacia afuera
+		task.delay((i - 1) * 0.04, function()
+			local p = suelo + dir * (largo * i / 5.5)
+			if familia == "Maldicion" then -- vendas que salen del suelo
+				local cf = CFrame.lookAt(p + ARRIBA * 4, p + ARRIBA * 4 + dir) * CFrame.Angles(0, 0, azar:NextNumber(-0.7, 0.7))
+				desvanecer(parte(BLOQUE, Vector3.new(0.9, 9, 0.2), cf, VENDA, TELA), 0.7, { Size = Vector3.new(0.5, 3, 0.2) })
+			else
+				estallido(p, ancho * 0.55, c1, c2)
+			end
+			particulas(p + ARRIBA, c1, c2, 7, 14, 2.2, 0.6, LLAMA)
+		end)
 	end
 	sonido("explosion", pos + dir * largo / 2, 1.2, 0.7)
 	sacudir(0.5, pos + dir * largo / 2)
@@ -272,25 +315,25 @@ local VFX: { [string]: { (Datos) -> () } } = {
 		end,
 		function(d)
 			aviso(d.punto, d.radio, 0.5, d.color2)
-			local cielo = d.punto + ARRIBA * 44
+			sello(d.punto, d.radio, d.color2, d.color, 1.9, false)
+			local cielo = d.punto + ARRIBA * 27
 			for i = 0, 2 do -- la puerta del cielo de donde salen
-				anillo(CFrame.new(cielo - ARRIBA * i * 3), 1, d.radio * (1 - i * 0.22), 1.6, if i == 1 then d.color2 else d.color, 1.7)
+				anillo(CFrame.new(cielo - ARRIBA * i * 2), 1, d.radio * (1.1 - i * 0.28), 2.2, if i == 1 then d.color2 else d.color, 2)
 			end
+			sonido("angel", cielo, 1.2, 0.7)
 			task.wait(0.3)
-			for _ = 1, 24 do
+			local ladeo = Vector3.new(7, 0, 3)
+			for i = 1, 24 do
 				local a, r = azar:NextNumber() * math.pi * 2, math.sqrt(azar:NextNumber()) * d.radio
-				local fin = Vector3.new(d.punto.X + math.cos(a) * r, 3, d.punto.Z + math.sin(a) * r)
-				local cf = CFrame.lookAt(fin + Vector3.new(4, 46, 2), fin)
-				local p = parte(BLOQUE, Vector3.new(0.5, 0.5, 9), cf, d.color)
-				animar(p, 0.2, { CFrame = cf.Rotation + fin }, Enum.EasingStyle.Linear)
-				task.delay(0.2, function()
-					particulas(fin - ARRIBA * 2, d.color2, d.color, 4, 9, 0.7, 0.35)
-					luego(0.25, p, 0.3)
-				end)
+				local fin = Vector3.new(d.punto.X + math.cos(a) * r, 0, d.punto.Z + math.sin(a) * r)
+				lanzaCae(fin, cielo.Y, ladeo, 13 + d.rework * 2, d.color, d.color2, 0.18, i % 2 == 0)
 				task.wait(0.054)
-				if azar:NextNumber() < 0.3 then
-					sonido("chasquido", fin, 1.5, 0.6)
-				end
+			end
+			if d.rework > 0 then -- la última es gigante
+				lanzaCae(d.punto, cielo.Y + 14, ladeo, 34, d.color, d.color2, 0.16, false)
+				task.wait(0.16)
+				explosion("Lanza", d.punto + ARRIBA * 2, d.radio * 0.8, true)
+				grietas(d.punto, d.radio * 1.2, d.color, 8)
 			end
 		end,
 	},
@@ -1060,10 +1103,10 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				end
 			end
 			local c = c0 + ARRIBA * 9
-			local negra = parte(BOLA, Vector3.one, CFrame.new(c), NEGRO, LISO)
-			local halo = parte(BOLA, Vector3.one, CFrame.new(c), d.color, NEON, 0.6)
+			local negra = esferaNegra(CFrame.new(c), 1, d.color)
+			local halo = parte(BOLA, Vector3.one, CFrame.new(c), d.color, NEON, 0.85)
 			animar(negra, 0.75, { Size = Vector3.one * 9 }, Enum.EasingStyle.Back)
-			animar(halo, 0.75, { Size = Vector3.one * 11 }, Enum.EasingStyle.Back)
+			animar(halo, 0.75, { Size = Vector3.one * 12 }, Enum.EasingStyle.Back)
 			Dibujo.succion(c, 22, d.color, Color3.fromRGB(255, 60, 90), 22, 0.78)
 			aviso(d.pos, d.radio, 0.8, d.color)
 			task.wait(0.78)
@@ -1144,14 +1187,8 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			anillo(CFrame.new(cielo) * CFrame.Angles(0.4, 0, 0.2), 1, 20, 1.6, BLANCO, 0.4)
 			task.wait(0.2)
 			-- 2) nace el agujero negro: esfera negra con borde blanco y un disco inclinado de luz que gira
-			local negra = parte(BOLA, Vector3.one, CFrame.new(cielo), NEGRO, LISO)
+			local negra = esferaNegra(CFrame.new(cielo), 1, BLANCO)
 			animar(negra, 0.25, { Size = Vector3.one * 9 }, Enum.EasingStyle.Back)
-			local borde = Instance.new("Highlight")
-			borde.FillColor = NEGRO
-			borde.FillTransparency = 0
-			borde.OutlineColor = BLANCO
-			borde.OutlineTransparency = 0
-			borde.Parent = negra
 			local eje = parte(BLOQUE, Vector3.one, CFrame.new(cielo), NEGRO, LISO, 1)
 			local colores = { d.color, d.color2, Color3.fromRGB(255, 230, 90), BLANCO }
 			for i = 1, 11 do
@@ -1214,11 +1251,8 @@ local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
 	Lanza = function(p, c1, c2)
 		for i = 0, 7 do -- corona de lanzas que caen a la vez
 			local a = i / 8 * math.pi * 2
-			local fin = Vector3.new(p.X + math.cos(a) * 7, 3, p.Z + math.sin(a) * 7)
-			local cf = CFrame.lookAt(fin + ARRIBA * 34, fin) + Vector3.new(0.01, 0, 0)
-			local x = parte(BLOQUE, Vector3.new(0.6, 0.6, 11), cf, c1)
-			animar(x, 0.14, { CFrame = cf.Rotation + fin }, Enum.EasingStyle.Linear)
-			luego(0.35, x, 0.35)
+			local fuera = Vector3.new(math.cos(a), 0, math.sin(a))
+			lanzaCae(Vector3.new(p.X, 0, p.Z) + fuera * 6, 30, fuera * 9, 14, c1, c2, 0.14, i % 2 == 1)
 		end
 		sello(p, 9, c1, c2, 0.4, false)
 		sonido("choque", p, 1.3)
@@ -1407,6 +1441,13 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 			particulas(pos + dir * 3, color, color2, 5 + rework * 4, 16, 1.2, 0.35)
 		end
 	end
+	if h.forma == "proyectil" and Habilidades.Familias[familia].tipo == "poder" and familia ~= "Runas" then -- fogonazo en la mano
+		task.delay(h.retraso or 0, function()
+			local boca = pos + dir * 3
+			anillo(atravesado(boca, dir), 0.5, 2.6 + indice + rework, 0.6, color, 0.24)
+			estrella(boca, 3 + indice, color2, 0.16, 4, azar:NextNumber(0, 90))
+		end)
+	end
 	task.spawn(fn, {
 		pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = color, color2 = color2,
 		radio = h.radio * area, alcance = if h.forma == "cono" then h.alcance * area else h.alcance, quien = quien, rework = rework,
@@ -1417,6 +1458,7 @@ end
 type Vuelo = {
 	cuerpo: BasePart, dir: Vector3, velocidad: number, queda: number, giro: number, gira: boolean, extras: { Dibujo.Pieza },
 	cadena: { BasePart }?, -- cuerpo del dragón: bolas que siguen a la cabeza ondulando
+	chispea: Color3?, -- suelta rayitos mientras vuela
 }
 local vuelos: { [number]: Vuelo } = {}
 
@@ -1434,15 +1476,27 @@ local function lunaEn(p: BasePart, radio: number, grados: number, grosor: number
 	end
 end
 
+-- Aro que acompaña a una pieza (plano XZ de `base`).
+local function aroEn(p: BasePart, base: CFrame, radio: number, ancho: number, color: Color3)
+	local anclas = {}
+	for i = 0, 3 do
+		anclas[i + 1] = ancla(base * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 0, -radio) * CFrame.Angles(0, math.pi, 0), p)
+	end
+	for i = 1, 4 do
+		viga(anclas[i], anclas[i % 4 + 1], 0.5523 * radio, 0.5523 * radio, ancho, ancho, color, color)
+	end
+end
+
 function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number, rework: number)
 	local f = Habilidades.Familias[familia]
 	local d = math.clamp(tam * 0.75, 1.6, 6) * (1 + rework * 0.15)
 	local luna = familia == "Espada" or familia == "Guadana"
 	local dragon, flecha = familia == "Dragon", familia == "Arco"
-	local color = if familia == "Sombra" or familia == "Guadana" then f.color2 elseif familia == "Maldicion" then Color3.fromRGB(226, 226, 205) elseif familia == "Runas" then Color3.fromRGB(70, 72, 86) else f.color
+	local color = if familia == "Guadana" then f.color2 elseif familia == "Maldicion" then Color3.fromRGB(226, 226, 205) elseif familia == "Runas" then Color3.fromRGB(70, 72, 86) else f.color
 	local material = if familia == "Maldicion" then LISO elseif familia == "Runas" then PIEDRA else NEON
-	local tamano = if luna then Vector3.new(3, 0.3, 0.6) elseif flecha then Vector3.new(0.35, 0.35, 5) else Vector3.one * d
-	local p = parte(if luna or flecha or familia == "Runas" then BLOQUE else BOLA, tamano, CFrame.lookAt(pos, pos + dir), color, material, if dragon then 0.4 else 0)
+	local tamano = if luna then Vector3.new(3, 0.3, 0.6) elseif flecha then Vector3.new(0.35, 0.35, 5) elseif familia == "Hielo" then Vector3.new(d * 0.5, d * 0.5, d * 2.3) else Vector3.one * d
+	local p = if familia == "Sombra" then esferaNegra(CFrame.lookAt(pos, pos + dir), d, f.color2)
+		else parte(if luna or flecha or familia == "Runas" or familia == "Hielo" then BLOQUE else BOLA, tamano, CFrame.lookAt(pos, pos + dir), color, material, if dragon then 0.4 else 0)
 	local extras: { Dibujo.Pieza } = {}
 	local cadena: { BasePart }? = nil
 	if familia == "Maldicion" then
@@ -1473,8 +1527,16 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 		for i = 0, 1 do -- estrella fugaz: dos rombos cruzados
 			table.insert(extras, { p = parte(BLOQUE, Vector3.new(d * 0.35, d * 0.35, d * 2.4), p.CFrame, if i == 0 then f.color2 else BLANCO), cf = CFrame.Angles(0, i * math.pi / 2, 0) })
 		end
-	elseif familia == "Sombra" then
-		table.insert(extras, { p = parte(BOLA, Vector3.one * d * 1.5, p.CFrame, f.color, NEON, 0.6), cf = CFrame.new() })
+	elseif familia == "Sombra" then -- esfera negra con borde de luz y dos aros cruzados
+		table.insert(extras, { p = parte(BOLA, Vector3.one * d * 1.3, p.CFrame, f.color, NEON, 0.85), cf = CFrame.new() })
+		aroEn(p, CFrame.Angles(math.rad(62), 0, 0), d * 0.82, d * 0.12, f.color2)
+		aroEn(p, CFrame.Angles(math.rad(62), math.rad(80), 0), d * 0.68, d * 0.07, BLANCO)
+	elseif familia == "Hielo" then -- estaca con dos astillas al lado
+		for _, k in { -1, 1 } do
+			table.insert(extras, { p = parte(BLOQUE, Vector3.new(d * 0.28, d * 0.28, d * 1.3), p.CFrame, f.color2, Enum.Material.Glass, 0.15), cf = CFrame.new(k * d * 0.5, 0, d * 0.5) * CFrame.Angles(0, k * 0.25, 0.8) })
+		end
+	elseif familia == "Rayo" then
+		aroEn(p, CFrame.Angles(math.rad(90), 0, 0), d * 0.95, d * 0.14, f.color2)
 	end
 	if rework >= 1 then -- cristales que giran con el proyectil
 		for i = 1, rework * 2 do
@@ -1508,6 +1570,7 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 	vuelos[id] = {
 		cuerpo = p, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, extras = extras, cadena = cadena,
 		gira = not luna and not dragon and not flecha and familia ~= "Maldicion",
+		chispea = if familia == "Rayo" then f.color else nil,
 	}
 end
 
@@ -1546,6 +1609,9 @@ function Ataques.iniciar()
 				end
 			else
 				Dibujo.colocar(v.extras, cf)
+			end
+			if v.chispea and azar:NextNumber() < dt * 16 then
+				rayo(pos, pos - v.dir * 3 + azar:NextUnitVector() * 3.4, v.chispea, 0.1, 0.12, 0.8)
 			end
 			if v.queda <= 0 then
 				Ataques.terminar(id)
