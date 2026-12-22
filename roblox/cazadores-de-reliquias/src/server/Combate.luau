@@ -289,10 +289,14 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework,
 	})
 
+	local tocado: Entidad?, tocadoEn: Vector3? = nil, nil -- el primero que recibió el ataque: ahí cae el remate
 	local function repartir(objetivos: { Entidad }, centro: Vector3?)
 		golpe.centro = centro
 		for _, b in objetivos do
-			Combate.golpear(a, b, h.dano, golpe)
+			local donde = b.posicion()
+			if Combate.golpear(a, b, h.dano, golpe) > 0 and not tocado then
+				tocado, tocadoEn = b, donde
+			end
 		end
 	end
 
@@ -349,10 +353,11 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		local aqui = a.posicion()
 		if aqui and h.forma ~= "proyectil" then
 			local fin = if h.forma == "area" then punto
+				elseif h.forma == "circulo" then aqui
+				elseif tocado and tocadoEn then tocado.posicion() or tocadoEn
 				elseif h.forma == "embestida" then origen + direccion * largo
 				elseif h.forma == "linea" then aqui + direccion * h.alcance * 0.7
-				elseif h.forma == "cono" then aqui + direccion * 7
-				else aqui
+				else aqui + direccion * 7
 			remate(fin)
 		end
 	end)

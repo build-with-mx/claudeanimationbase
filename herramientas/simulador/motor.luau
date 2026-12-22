@@ -1129,6 +1129,7 @@ function M.entrar(nombre, userId)
 	end
 	j.d.camara = crear("Camera")
 	j.d.camara.d.p.CameraType = Enum.CameraType.Custom
+	j.d.camara.d.lado = j
 	lanzarEn("servidor", function() senalDe(Players.d, "PlayerAdded"):Fire(j) end)
 	for _, x in ps:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
 	return j

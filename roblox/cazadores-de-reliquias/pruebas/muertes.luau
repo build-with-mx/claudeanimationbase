@@ -1,0 +1,84 @@
+-- Cómo cae un jugador según lo que lo venció, y el sonido de victoria de cada quien.
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local Combate = M.modulo("ServerScriptService/Juego/Combate")
+local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+local a, b, c = M.entrar("Ana"), M.entrar("Beto"), M.entrar("Caro")
+robot(a) robot(b) robot(c)
+M.avanzar(4)
+local ea, eb = J.estado(a), J.estado(b)
+local function letrero(j, t) for _, x in j.PlayerGui.Cine:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, t, 1, true) then return true end end return false end
+local function memes(lado, desde) -- qué memes oyó cada quien
+	local r = {}
+	for _, s in M.ultimosSonidos do
+		if s.lado == lado and s.t >= desde then for _, m in Config.Memes do if m.sonido == s.id then table.insert(r, m.id) end end end
+	end
+	return r
+end
+local function caer(familia)
+	teletransportar(a, -40, 165) teletransportar(b, -40, 158) teletransportar(c, -52, 160)
+	M.avanzar(2.3)
+	eb.entidad.invulnerable, ea.entidad.invulnerable = 0, 1e9
+	local t = M.tiempo()
+	M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 9000, { familia = familia, rareza = 1, fuerza = 1 }) end)
+	return t
+end
+local mal, invisibles, detalles = {}, {}, {}
+for n, f in Hab.Orden do
+	M.lanzarEn(a, function() end)
+	M.remoto(a, "Ajustar", "meme", Config.Memes[n].id) M.avanzar(0.15)
+	local t = caer(f)
+	local cuerpo = b.Character
+	M.avanzar(0.6)
+	if hum(b).Health > 0 or not raiz(b).Anchored or raiz(b).Position.Y > 4 then table.insert(mal, f) end
+	if not letrero(b, "TE VENCIÓ ANA") or not letrero(a, "VENCISTE A BETO") then table.insert(detalles, f .. " sin letrero") end
+	local de = memes(a, t)
+	local suyos = memes(b, t)
+	if #de ~= 1 or de[1] ~= Config.Memes[n].id or #suyos ~= 1 or #memes(c, t) ~= 1 then table.insert(detalles, `{f}: memes {table.concat(de, ",")}`) end
+	M.avanzar(3.1)
+	-- al final el cuerpo ya no se ve (en la pantalla de Caro, que sólo mira)
+	local ve = 0
+	for _, p in cuerpo:GetDescendants() do
+		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+			local tr = p.d.loc and p.d.loc[c] and p.d.loc[c].Transparency or p.d.p.Transparency
+			if tr < 0.95 then ve += 1 end
+		end
+	end
+	if ve > 0 then table.insert(invisibles, `{f}:{ve}`) end
+	M.avanzar(3)
+	if not vivo(b) then table.insert(mal, f .. " no reapareció") end
+end
+revisar("Las 14 muertes: el cuerpo se queda en el suelo y reaparece", #mal == 0, table.concat(mal, " "))
+revisar("El cuerpo desaparece al final de cada una", #invisibles == 0, table.concat(invisibles, " "))
+revisar("Letreros y el sonido que eligió quien venció, para todos", #detalles == 0, table.concat(detalles, "; "))
+
+-- ajustes
+M.remoto(c, "Ajustar", "oirMemes", false) M.avanzar(0.3)
+M.remoto(a, "Ajustar", "meme", "cabra") M.avanzar(0.3)
+local t = caer("Espada") M.avanzar(1)
+revisar("Quien los apaga no los oye", #memes(c, t) == 0 and memes(b, t)[1] == "cabra")
+M.avanzar(6)
+for _, x in { "hack", 5, {}, 0 / 0, true } do M.remoto(a, "Ajustar", "meme", x) M.avanzar(0.12) end
+M.remoto(a, "Ajustar", "oirMemes", "no") M.remoto(a, "Ajustar", {}, {}) M.remoto(a, "Ajustar", nil, nil) M.avanzar(0.2)
+revisar("Ajustes falsos no cambian nada", atr(a, "AjusteMeme") == "cabra" and atr(a, "AjusteOirMemes") == true)
+M.remoto(a, "Ajustar", "meme", "sorpresa") M.avanzar(0.3)
+local vistos = {}
+for _ = 1, 6 do t = caer("Espada") M.avanzar(1) vistos[memes(b, t)[1] or "nada"] = true M.avanzar(6) end
+local n = 0 for k in vistos do n += 1 end
+revisar("Sorpresa: sale uno distinto cada vez", n >= 3 and not vistos.nada, n)
+-- probar un sonido desde el menú
+M.pulsar(a, "Menu") M.avanzar(0.2) M.tocar(a, "Ajustes") M.avanzar(0.2)
+t = M.tiempo() M.tocar(a, "Patito") M.avanzar(0.4)
+revisar("En Ajustes se escuchan y se eligen", memes(a, t)[1] == "patito" and #memes(b, t) == 0 and atr(a, "AjusteMeme") == "patito")
+M.pulsar(a, "Menu")
+-- caer sin que te venza nadie
+teletransportar(b, 0, -100) M.avanzar(1.5)
+t = M.tiempo() hum(b).Health = 0 M.avanzar(0.5)
+revisar("Caer solo: sin meme ni culpable", letrero(b, "CAÍSTE") and #memes(b, t) == 0)
+M.avanzar(6)
+revisar("Los colores vuelven al reaparecer", vivo(b) and (function() for _, x in M.servicios.Lighting:GetChildren() do if x.d.lado == b and x.Name == "Luto" and math.abs(x.d.p.Saturation) > 0.01 then return false end end return true end)())
+teletransportar(b, 0, 30) teletransportar(c, 0, 30) teletransportar(a, 0, 30) M.avanzar(4)
+revisar("No quedan restos", #dibujado(a) + #dibujado(b) + #dibujado(c) == 0, `{#dibujado(a)}, {#dibujado(b)} y {#dibujado(c)}`)
+fin()

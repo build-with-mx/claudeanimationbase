@@ -200,3 +200,15 @@ local function mision(id)
 	for i, m in M.modulo("ReplicatedStorage/Compartido/Config").Misiones do if m.id == id then return i end end
 	error("No existe la misión " .. id)
 end
+-- Lo que cada cliente tiene dibujado ahora mismo (sin cuerpos de enemigos ni las armas clavadas en su piedra).
+local function dibujado(j)
+	local lista = {}
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Efectos" and f.d.lado == j then
+			for _, x in f:GetChildren() do
+				if x.ClassName ~= "Model" and not x:FindFirstChildOfClass("Model") then table.insert(lista, x) end
+			end
+		end
+	end
+	return lista
+end

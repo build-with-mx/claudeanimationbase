@@ -6,6 +6,8 @@
 
 Cada prueba es un archivo `pruebas/<nombre>.luau` del juego y corre en su propio proceso, en paralelo.
 Con `--vista` ejecuta las escenas de `pruebas/vistas/` y las dibuja en 3D (ver vista.mjs).
+Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehavior = Deferred): Roblox avisa que
+algún día será lo normal, así que las pruebas deben pasar de las dos formas.
 
 Necesita el `luau` que descarga herramientas/revisar.sh. No sustituye probar en Studio.
 """
@@ -13,6 +15,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -39,14 +42,15 @@ def nodo(juego: Path, n: dict) -> str:
 
 
 def main() -> None:
-    vista = "--vista" in sys.argv
-    args = [a for a in sys.argv[1:] if a != "--vista"]
+    vista, diferido = "--vista" in sys.argv, "--diferido" in sys.argv
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     juego = Path(args[0]).resolve()
     proyecto = json.loads((juego / "default.project.json").read_text("utf-8"))
     arbol = desde_arbol(juego, proyecto["name"], proyecto["tree"], False)
     comun = juego / "pruebas/comun.luau"
     base = (
         "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
+        + ("M.diferido = true\n" if diferido else "") +
         "local FUENTES = " + nodo(juego, arbol) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)
@@ -54,15 +58,21 @@ def main() -> None:
         pruebas = [p for p in pruebas if p.stem in args[1:]]
     destino = RAIZ / ".herramientas/vista"
     destino.mkdir(parents=True, exist_ok=True)
+    # las más largas primero, para que las 4 en paralelo terminen casi a la vez
+    reloj = destino / f"duracion-{juego.name}.json"
+    dura = json.loads(reloj.read_text()) if reloj.exists() else {}
+    pruebas.sort(key=lambda p: -dura.get(p.stem, 1e9))
 
     with tempfile.TemporaryDirectory() as tmp:
         def correr(p: Path):
             archivo = Path(tmp) / f"{p.stem}.luau"
             archivo.write_text(base + "\n" + p.read_text("utf-8"), "utf-8")
+            inicio = time.time()
             try:
                 r = subprocess.run([LUAU, "-O2", str(archivo)], capture_output=True, text=True, timeout=300)
             except subprocess.TimeoutExpired:
                 return p.stem, False, "tardó más de 5 minutos"
+            dura[p.stem] = round(time.time() - inicio, 1)
             if vista:
                 fotos = [x[4:] for x in r.stdout.splitlines() if x.startswith("FOTO")]
                 (destino / f"{p.stem}.json").write_text("[" + ",\n".join(fotos) + "]", "utf-8")
@@ -74,6 +84,7 @@ def main() -> None:
             for nombre, ok, salida in grupo.map(correr, pruebas):
                 print(f"{'✅' if ok else '❌'} {nombre}\n" + "\n".join("   " + x[:600] for x in salida.strip().splitlines()[:45]))
                 mal += not ok
+    reloj.write_text(json.dumps(dura))
     if vista and not mal:
         subprocess.run(["node", str(AQUI / "vista.mjs"), str(destino), *[p.stem for p in pruebas]], check=True)
     sys.exit(1 if mal else 0)
