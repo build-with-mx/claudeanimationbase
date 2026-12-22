@@ -5,7 +5,8 @@ local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local a = M.entrar("Ana", 7)
 M.avanzar(3)
 local e = J.estado(a)
-M.lanzarEn("servidor", function() J.darExp(a, 500) J.darMonedas(a, 321) J.darObjeto(a, "Rayo", 5, "prueba") end)
+M.lanzarEn("servidor", function() J.darExp(a, 500) J.darMonedas(a, 321) J.darObjeto(a, "Rayo", 5, "prueba") J.darConsumible(a, "Amuleto", 2) J.darEsencias(a, 3) end)
+e.partida.mejoras.Rayo, e.partida.reworks.Rayo = 7, 1
 M.remoto(a, "SubirAtributo", "Vida") M.avanzar(0.2)
 local nivel, puntos = e.partida.nivel, e.partida.puntos
 revisar("Sube de nivel y da 3 puntos por nivel", nivel > 1 and puntos == (nivel - 1) * 3 - 1, `nivel {nivel}, {puntos} puntos`)
@@ -17,6 +18,10 @@ revisar("El guardado lleva el ID del jugador (borrado de datos)", M.userIds.User
 a = M.entrar("Ana", 7) M.avanzar(3)
 e = J.estado(a)
 revisar("Al volver está todo", e.partida.monedas == 321 and e.partida.nivel == nivel and e.partida.puntos == puntos and e.partida.objetos["Rayo|5"] and e.partida.poder == "Rayo|5")
+revisar("Se guardan objetos, esencias, mejoras y reworks", e.partida.consumibles.Amuleto == 2 and e.partida.esencias == 3 and e.partida.mejoras.Rayo == 7 and e.partida.reworks.Rayo == 1 and atr(a, "ReworkRayo") == 1)
+local estrella = false
+for _, t in M.barra(a) do estrella = estrella or string.find(t.Name, "Rayo.*★") ~= nil end
+revisar("La barra vuelve con todo (y la estrella del rework)", #M.barra(a) == 3 and estrella, #M.barra(a))
 e.partida.monedas = 777
 M.fallosDatos = 2
 M.salir(a) M.avanzar(8)

@@ -11,6 +11,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Datos = require(script.Parent.Datos)
 local Combate = require(script.Parent.Combate)
+local Mochila = require(script.Parent.Mochila)
 
 export type Estado = {
 	jugador: Player,
@@ -18,7 +19,8 @@ export type Estado = {
 	puedeGuardar: boolean,
 	entidad: Combate.Entidad,
 	energia: number,
-	modo: "arma" | "poder",
+	modo: string, -- lo que lleva en la mano: "arma", "poder", "objeto" o "" (nada)
+	enMano: string, -- objeto en la mano
 	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
 	ultima: { [string]: number }, -- límite de frecuencia por acción
 	agresor: Player?,
@@ -82,8 +84,16 @@ local function publicar(e: Estado)
 	j:SetAttribute("Arma", p.arma)
 	j:SetAttribute("Poder", p.poder)
 	j:SetAttribute("Modo", e.modo)
+	j:SetAttribute("EnMano", e.enMano)
 	j:SetAttribute("EnergiaMax", energiaMaxima(p))
-	j:SetAttribute("IntentosJefe", p.intentosJefe)
+	j:SetAttribute("Esencias", p.esencias)
+	for _, familia in Habilidades.Orden do
+		j:SetAttribute("Mejora" .. familia, p.mejoras[familia] or 0)
+		j:SetAttribute("Rework" .. familia, p.reworks[familia] or 0)
+	end
+	for _, jefe in Config.OrdenJefes do
+		j:SetAttribute("Intentos" .. jefe, p.intentos[jefe] or 0)
+	end
 	for _, a in Config.Atributos do
 		j:SetAttribute("Atr" .. a, p.atributos[a])
 	end
@@ -179,6 +189,7 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 		if p.poder == "" and Habilidades.Familias[familia].tipo == "poder" then
 			p.poder = clave
 		end
+		Mochila.poner(j, clave, 1, p.reworks[familia])
 	end
 	publicar(e)
 	mandarInventario(e)
@@ -187,6 +198,28 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 		for _, otro in Players:GetPlayers() do
 			Jugadores.aviso(otro, `{Botin.Rarezas[rareza].icono} {j.DisplayName} consiguió {Habilidades.Familias[familia].nombre} ({Botin.Rarezas[rareza].nombre})`, "nivel")
 		end
+	end
+end
+
+function Jugadores.darConsumible(j: Player, id: string, cantidad: number)
+	local e = estados[j]
+	local info = Config.Objetos[id]
+	if not e or not info then
+		return
+	end
+	local tiene = e.partida.consumibles[id] or 0
+	local nuevos = math.min(Config.TopeObjetos, tiene + cantidad)
+	e.partida.consumibles[id] = nuevos
+	Mochila.poner(j, id, nuevos)
+	Jugadores.aviso(j, if nuevos > tiene then `{info.icono} +{nuevos - tiene} {info.nombre}` else `{info.icono} Ya no caben más ({info.nombre})`, if nuevos > tiene then "bien" else "mal")
+end
+
+function Jugadores.darEsencias(j: Player, cantidad: number)
+	local e = estados[j]
+	if e then
+		e.partida.esencias += cantidad
+		publicar(e)
+		Jugadores.aviso(j, `💠 +{cantidad} esencia{if cantidad > 1 then "s" else ""} antigua{if cantidad > 1 then "s" else ""} (sirven para los reworks)`, "nivel")
 	end
 end
 
@@ -202,21 +235,24 @@ function Jugadores.sortear(j: Player, tabla: string, origen: string)
 end
 
 -- Premio del jefe: su poder propio (con suerte acumulada) o un objeto normal.
-function Jugadores.premioJefe(j: Player)
+function Jugadores.premioJefe(j: Player, tipo: string)
 	local e = estados[j]
-	if not e then
+	local info = Config.Enemigos[tipo]
+	local jefe = info.jefe
+	if not e or not jefe then
 		return
 	end
 	local p = e.partida
-	local prob = Config.Jefe.ProbabilidadPropia + p.intentosJefe * Config.Jefe.SuertePorIntento
-	if azar:NextNumber() * 100 < prob then
-		p.intentosJefe = 0
-		Jugadores.darObjeto(j, Config.Jefe.PoderPropio, Botin.sortear("Jefe", azar:NextNumber()), "Coloso del Eclipse")
+	local intentos = p.intentos[tipo] or 0
+	if azar:NextNumber() * 100 < Config.Jefe.ProbabilidadPropia + intentos * Config.Jefe.SuertePorIntento then
+		p.intentos[tipo] = 0
+		Jugadores.darObjeto(j, jefe.poder, Botin.sortear(jefe.tabla, azar:NextNumber()), info.nombre)
 	else
-		p.intentosJefe += 1
-		Jugadores.sortear(j, "Jefe", "Coloso del Eclipse")
+		p.intentos[tipo] = intentos + 1
+		Jugadores.sortear(j, jefe.tabla, info.nombre)
 	end
-	Jugadores.mision(j, "jefe")
+	Jugadores.darEsencias(j, jefe.esencias)
+	Jugadores.mision(j, jefe.mision)
 end
 
 -- ===== PvP =====
@@ -264,6 +300,21 @@ local function alAparecer(e: Estado, personaje: Model)
 	h.WalkSpeed = Config.Jugador.Velocidad
 	h.JumpHeight = Config.Jugador.Salto
 	e.energia = energiaMaxima(e.partida)
+	ent.escudo = 0
+	e.modo, e.enMano = "", ""
+	task.spawn(function() -- la barra se llena cuando el personaje ya está en el mundo
+		while not personaje:IsDescendantOf(workspace) do
+			if e.jugador.Character ~= personaje then
+				return
+			end
+			task.wait()
+		end
+		if e.jugador:WaitForChild("Backpack", 10) and e.jugador.Character == personaje then
+			Mochila.vigilar(e.jugador, personaje)
+			Mochila.llenar(e.jugador, e.partida.arma, e.partida.poder, e.partida.objetos, e.partida.consumibles, e.partida.reworks)
+			Mochila.empunar(e.jugador, e.partida.arma)
+		end
+	end)
 	h.Died:Once(function()
 		e.muerto = true
 		derrotaPvP(e)
@@ -325,7 +376,7 @@ local function alEntrar(j: Player)
 		end,
 	})
 	e = {
-		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "arma",
+		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
 		recargas = {}, ultima = {}, agresor = nil, ultimaPos = nil, sospechas = 0, victimas = {}, muerto = true,
 	} :: Estado
 	estados[j] = e
@@ -378,16 +429,102 @@ local function activo(e: Estado?): Estado?
 	return nil
 end
 
-local function usar(j: Player, indice: unknown, apunta: unknown)
+-- Lo que lleva en la mano cambió (desde la barra de Roblox, un botón de ataque o el menú).
+local function alEmpunar(j: Player, id: string?)
+	local e = estados[j]
+	if not e or e.muerto then
+		return
+	end
+	local p = e.partida
+	e.enMano = ""
+	if not id then
+		e.modo = ""
+	elseif Config.Objetos[id] then
+		e.modo, e.enMano = "objeto", id
+	else
+		local familia = Botin.leer(id)
+		if not familia or not p.objetos[id] then
+			return
+		end
+		local tipo = Habilidades.Familias[familia].tipo
+		if id ~= p.arma and id ~= p.poder and os.clock() - e.entidad.peleando < Config.PvP.EnCombate then
+			Jugadores.aviso(j, "No puedes cambiar de reliquia peleando con otro jugador", "mal")
+			Mochila.empunar(j, p.arma)
+			return
+		end
+		if tipo == "arma" then
+			p.arma = id
+		else
+			p.poder = id
+		end
+		e.modo = tipo
+	end
+	publicar(e)
+end
+
+-- Un objeto de la barra (se equipa y se hace clic o se toca la pantalla).
+local function usarObjeto(j: Player, id: string)
 	local e = activo(estados[j])
-	if not e or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
+	local h = humanoide(j)
+	local pos = Jugadores.posicion(j)
+	local info = Config.Objetos[id]
+	if not e or not h or not pos or not info or (e.partida.consumibles[id] or 0) < 1 then
+		return
+	end
+	local ahora, ent = os.clock(), e.entidad
+	if ahora < (e.ultima.Objeto or 0) then
+		Jugadores.aviso(j, `Espera {math.ceil(e.ultima.Objeto - ahora)} s para usar otro objeto`, "mal")
+		return
+	end
+	local peleando = ahora - ent.peleando < Config.PvP.EnCombate
+	if id == "PocionVida" then
+		if h.Health >= h.MaxHealth then
+			Jugadores.aviso(j, "Ya tienes toda la vida", "mal")
+			return
+		end
+		ent.curar(h.MaxHealth * (if peleando then 0.2 else 0.4))
+	elseif id == "PocionEnergia" then
+		if e.energia >= energiaMaxima(e.partida) - 1 then
+			Jugadores.aviso(j, "Ya tienes toda la energía", "mal")
+			return
+		end
+		e.energia = math.min(energiaMaxima(e.partida), e.energia + 60)
+	elseif id == "Amuleto" then
+		ent.escudo = ahora + 10
+	elseif id == "PiedraRegreso" then
+		if peleando then
+			Jugadores.aviso(j, "No puedes huir peleando con otro jugador", "mal")
+			return
+		end
+		e.ultima.Objeto = ahora + Config.EsperaObjeto
+		Combate.efecto("objeto", pos, { quien = j.UserId, pos = pos, objeto = id })
+		task.wait(3)
+		local c = j.Character
+		if estados[j] ~= e or e.muerto or not c or ent.golpeado > ahora or (e.partida.consumibles[id] or 0) < 1 then
+			Jugadores.aviso(j, "Te golpearon: la piedra no funcionó", "mal")
+			return
+		end
+		e.ultimaPos = nil -- este viaje sí está permitido
+		c:PivotTo(CFrame.new(0, 4, 30))
+	end
+	e.ultima.Objeto = os.clock() + Config.EsperaObjeto
+	e.partida.consumibles[id] -= 1
+	Mochila.poner(j, id, e.partida.consumibles[id])
+	if id ~= "PiedraRegreso" then
+		Combate.efecto("objeto", pos, { quien = j.UserId, pos = pos, objeto = id })
+	end
+end
+
+local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
+	local e = activo(estados[j])
+	if not e or (tipo ~= "arma" and tipo ~= "poder") or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
 		return
 	end
 	if not (math.isfinite(apunta.X) and math.isfinite(apunta.Y) and math.isfinite(apunta.Z)) then
 		return
 	end
 	local p = e.partida
-	local familia, rareza = Botin.leer(if e.modo == "arma" then p.arma else p.poder)
+	local familia, rareza = Botin.leer(if tipo == "arma" then p.arma else p.poder)
 	local pos = Jugadores.posicion(j)
 	if not familia or not pos then
 		return
@@ -403,12 +540,18 @@ local function usar(j: Player, indice: unknown, apunta: unknown)
 		return
 	end
 	e.energia -= h.energia
+	if e.modo ~= tipo then -- el botón saca solo la reliquia que toca
+		e.modo, e.enMano = tipo :: string, ""
+		publicar(e)
+		Mochila.empunar(j, if tipo == "arma" then p.arma else p.poder)
+	end
+	if tipo == "poder" then
+		Jugadores.mision(j, "cambiar")
+	end
 	local espera = h.espera * Botin.Rarezas[rareza].espera
 	e.recargas[id] = ahora + espera - 0.05 -- pequeño margen por la conexión
 	e.ultima.Ritmo = ahora + 0.25 -- no se pueden soltar todas las habilidades a la vez
 	j:SetAttribute("Energia", math.floor(e.energia))
-	j:SetAttribute("Rec" .. indice, espera)
-	j:SetAttribute("Uso" .. indice, ((j:GetAttribute("Uso" .. indice) :: number?) or 0) + 1)
 
 	local hacia = Vector3.new(apunta.X - pos.X, 0, apunta.Z - pos.Z)
 	local dir = if hacia.Magnitude > 0.1 then hacia.Unit else Vector3.new(0, 0, -1)
@@ -417,8 +560,10 @@ local function usar(j: Player, indice: unknown, apunta: unknown)
 		local lejos = Combate.despejado(pos, dir, math.min(hacia.Magnitude, h.alcance))
 		punto = pos + dir * lejos
 	end
-	local atributo = if e.modo == "arma" then p.atributos.Arma else p.atributos.Poder
-	Combate.ejecutar(e.entidad, familia, indice, rareza, 1 + atributo * Config.Jugador.DanoPorPunto, dir, punto)
+	local atributo = if tipo == "arma" then p.atributos.Arma else p.atributos.Poder
+	local rework = p.reworks[familia] or 0
+	local fuerza = 1 + atributo * Config.Jugador.DanoPorPunto + Config.danoMejora(p.mejoras[familia] or 0, rework)
+	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework)
 end
 
 local function esquivar(j: Player)
@@ -440,13 +585,11 @@ local function cambiar(j: Player)
 	if not e or not permitir(e, "Cambiar", 0.3) then
 		return
 	end
-	if e.modo == "arma" and e.partida.poder == "" then
+	if e.modo ~= "poder" and e.partida.poder == "" then
 		Jugadores.aviso(j, "Aún no tienes poderes: abre cofres o vence jefes", "mal")
 		return
 	end
-	e.modo = if e.modo == "arma" then "poder" else "arma"
-	publicar(e)
-	Jugadores.mision(j, "cambiar")
+	Mochila.empunar(j, if e.modo == "poder" then e.partida.arma else e.partida.poder)
 end
 
 local function equipar(j: Player, clave: unknown)
@@ -468,6 +611,7 @@ local function equipar(j: Player, clave: unknown)
 		e.partida.poder = clave
 	end
 	publicar(e)
+	Mochila.empunar(j, clave)
 end
 
 local function subirAtributo(j: Player, nombre: unknown)
@@ -491,13 +635,79 @@ local function subirAtributo(j: Player, nombre: unknown)
 	Jugadores.mision(j, "punto")
 end
 
+-- Zona de mejoras: sube el nivel de una reliquia o la despierta (rework).
+local function mejorar(j: Player, familia: unknown, que: unknown)
+	local e = activo(estados[j])
+	local pos = Jugadores.posicion(j)
+	if not e or not pos or type(familia) ~= "string" or (que ~= "nivel" and que ~= "rework") or not permitir(e, "Mejorar", 0.25) then
+		return
+	end
+	local f = Habilidades.Familias[familia]
+	if not f then
+		return
+	end
+	local p = e.partida
+	local tiene = false
+	for clave in p.objetos do
+		tiene = tiene or Botin.leer(clave) == familia
+	end
+	if not tiene then
+		return
+	end
+	if not Config.dentro(Config.Pueblo, pos) then
+		Jugadores.aviso(j, "Las mejoras se hacen en la forja del refugio", "mal")
+		return
+	end
+	local nivel, rework = p.mejoras[familia] or 0, p.reworks[familia] or 0
+	if que == "nivel" then
+		if nivel >= Config.Mejora.Tope then
+			return
+		end
+		local precio = Config.precioMejora(nivel)
+		if p.monedas < precio then
+			Jugadores.aviso(j, "Te faltan monedas", "mal")
+			return
+		end
+		p.monedas -= precio
+		p.mejoras[familia] = nivel + 1
+		Jugadores.aviso(j, `⬆️ {f.nombre} sube a nivel {nivel + 1}`, "bien")
+		publicar(e)
+		Jugadores.mision(j, "mejora")
+	else
+		local r = Config.Mejora.Rework[rework + 1]
+		if not r then
+			return
+		end
+		if nivel < r.nivel then
+			Jugadores.aviso(j, `Primero sube la reliquia a nivel {r.nivel}`, "mal")
+			return
+		elseif p.monedas < r.monedas or p.esencias < r.esencias then
+			Jugadores.aviso(j, `Necesitas 🪙 {r.monedas} y 💠 {r.esencias} esencias (las sueltan los jefes)`, "mal")
+			return
+		end
+		p.monedas -= r.monedas
+		p.esencias -= r.esencias
+		p.reworks[familia] = rework + 1
+		publicar(e)
+		for clave in p.objetos do
+			if Botin.leer(clave) == familia then
+				Mochila.poner(j, clave, 1, rework + 1)
+			end
+		end
+		Jugadores.aviso(j, `🌟 ¡{f.nombre} despertó! {r.nombre}`, "nivel")
+		Combate.efecto("despertar", pos, { quien = j.UserId, pos = pos, familia = familia })
+		Jugadores.mision(j, "rework")
+	end
+end
+
 local function comprar(j: Player, que: unknown)
 	local e = activo(estados[j])
 	local pos = Jugadores.posicion(j)
 	if not e or not pos or not permitir(e, "Comprar", 0.5) then
 		return
 	end
-	if que ~= "CofreComun" and que ~= "ReiniciarPuntos" then
+	local objeto = if type(que) == "string" then Config.Objetos[que] else nil
+	if que ~= "CofreComun" and que ~= "ReiniciarPuntos" and not objeto then
 		return
 	end
 	if not Config.dentro(Config.Pueblo, pos) then
@@ -505,16 +715,23 @@ local function comprar(j: Player, que: unknown)
 		return
 	end
 	local p = e.partida
-	local precio = if que == "CofreComun" then Config.Tienda.CofreComun else Config.Tienda.ReiniciarPuntos
+	if objeto and (p.consumibles[que :: string] or 0) >= Config.TopeObjetos then
+		Jugadores.aviso(j, "Ya no te caben más", "mal")
+		return
+	end
+	local precio = if objeto then objeto.precio elseif que == "CofreComun" then Config.Tienda.CofreComun else Config.Tienda.ReiniciarPuntos
 	if p.monedas < precio then
 		Jugadores.aviso(j, "Te faltan monedas", "mal")
 		return
 	end
 	p.monedas -= precio
-	if que == "CofreComun" then
+	if objeto then
+		publicar(e)
+		Jugadores.darConsumible(j, que :: string, 1)
+	elseif que == "CofreComun" then
 		Jugadores.sortear(j, "Comun", "Cofre comprado")
 	else
-		p.atributos = { Vida = 0, Arma = 0, Poder = 0, Energia = 0 }
+		p.atributos = Datos.sinPuntos()
 		p.puntos = (p.nivel - 1) * Config.PuntosPorNivel
 		local h = humanoide(j)
 		if h then
@@ -534,7 +751,8 @@ local function ticRapido(e: Estado, dt: number)
 	end
 	local ahora, ent, p = os.clock(), e.entidad, e.partida
 	local quieto = ahora < ent.aturdido
-	local velocidad = if quieto then 0 elseif ahora < ent.lento then Config.Jugador.Velocidad * 0.55 else Config.Jugador.Velocidad
+	local extra = p.atributos.Velocidad * Config.Jugador.VelocidadPorPunto * (if Config.dentro(Config.ZonaRoja, pos) then Config.PvP.PesoAtributos else 1)
+	local velocidad = if quieto then 0 else (Config.Jugador.Velocidad + extra) * (if ahora < ent.lento then 0.55 else 1)
 	if h.WalkSpeed ~= velocidad then
 		h.WalkSpeed = velocidad
 	end
@@ -585,6 +803,8 @@ end
 
 function Jugadores.iniciar()
 	Players.CharacterAutoLoads = false
+	Mochila.alEmpunar = alEmpunar
+	Mochila.alActivar = usarObjeto
 	Players.PlayerAdded:Connect(alEntrar)
 	Players.PlayerRemoving:Connect(alSalir)
 	for _, j in Players:GetPlayers() do
@@ -596,6 +816,7 @@ function Jugadores.iniciar()
 	Remotos.Equipar.OnServerEvent:Connect(equipar)
 	Remotos.SubirAtributo.OnServerEvent:Connect(subirAtributo)
 	Remotos.Comprar.OnServerEvent:Connect(comprar)
+	Remotos.Mejorar.OnServerEvent:Connect(mejorar)
 
 	task.spawn(function()
 		while true do

@@ -35,6 +35,7 @@ local function abrir(j: Player, cofre: Mapa.Cofre)
 			end
 		end
 		Jugadores.darObjeto(j, poderes[azar:NextInteger(1, #poderes)], 1, info.nombre)
+		Jugadores.darConsumible(j, "PocionVida", 3)
 		Jugadores.mision(j, "cofre")
 	else
 		if ahora < listo then
@@ -46,6 +47,10 @@ local function abrir(j: Player, cofre: Mapa.Cofre)
 		Jugadores.darMonedas(j, info.monedas)
 		Jugadores.sortear(j, cofre.tipo, info.nombre)
 		Jugadores.darExp(j, info.exp)
+		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
+		if azar:NextNumber() < (Config.EsenciaCofre[cofre.tipo] or 0) then
+			Jugadores.darEsencias(j, 1)
+		end
 		Jugadores.mision(j, "cofres")
 	end
 	Combate.efecto("cofre", cofre.parte.Position, { pos = cofre.parte.Position, tipo = cofre.tipo })

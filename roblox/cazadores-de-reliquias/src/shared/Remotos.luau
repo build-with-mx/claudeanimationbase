@@ -25,12 +25,13 @@ end
 
 return {
 	-- cliente -> servidor
-	Usar = evento("Usar"), -- número de habilidad (1-4), punto al que apunta (Vector3)
+	Usar = evento("Usar"), -- "arma" | "poder", número de ataque (1-4), punto al que apunta (Vector3)
 	Esquivar = evento("Esquivar"),
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- clave de objeto
+	Mejorar = evento("Mejorar"), -- familia, "nivel" | "rework"
 	SubirAtributo = evento("SubirAtributo"), -- nombre
-	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos"
+	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos" | nombre de un objeto
 	-- servidor -> cliente
 	Aviso = evento("Aviso"), -- texto, tipo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)

@@ -1,4 +1,4 @@
--- Un robot juega desde cero: primer cofre, misiones, enemigos, cofres y el Coloso. Sólo usa los botones.
+-- Un robot juega desde cero: primer cofre, misiones, enemigos, cofres y mejoras. Sólo usa los botones.
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -22,21 +22,15 @@ local function pelear(filtro, segundos, hasta)
 			local pos = raiz(j).Position
 			local x, d = enemigoCerca(pos, filtro)
 			local bajo = hum(j).Health < hum(j).MaxHealth * 0.35
-			if x and not (bajo and x.Name ~= "Coloso") then
+			if x and not bajo then
 				local ancho = Config.Enemigos[x.Name].radio
 				local lejos = if atr(j, "Modo") == "poder" then 26 else 6 + ancho
 				r.destino, r.cerca = x.Position, lejos
 				if d < lejos + 4 then
 					mirar(j, x.Position)
 					turno += 1
-					M.pulsar(j, if turno % 7 == 0 then "Habilidad2" elseif turno % 11 == 0 then "Habilidad4" elseif turno % 5 == 0 then "Habilidad3" else "Basico")
+					M.pulsar(j, if turno % 7 == 0 then "Arma2" elseif turno % 11 == 0 then "Arma4" elseif turno % 5 == 0 then "Arma3" elseif turno % 6 == 0 then "Poder2" elseif turno % 13 == 0 then "Poder3" else "Basico")
 					if turno % 40 == 0 then M.pulsar(j, "Cambiar") end
-				end
-				-- esquiva de lado cuando el jefe carga o marca el suelo
-				if x.Name == "Coloso" and turno % 9 == 0 then
-					local lado = (x.Position - pos):Cross(v3(0, 1, 0)).Unit
-					hum(j).MoveDirection = lado
-					M.pulsar(j, "Esquivar")
 				end
 			else
 				r.destino, r.cerca = v3(0, 3, -20), 3 -- a curarse
@@ -55,23 +49,30 @@ ir(0, 12, 3)
 abrirCofre(j, "elegido") M.avanzar(0.5)
 revisar("El primer cofre da un poder y avanza la misión", atr(j, "Poder") ~= "" and mision() == "cambiar", `{atr(j, "Poder")} a los {math.floor(M.tiempo())} s`)
 abrirCofre(j, "elegido") M.avanzar(0.5)
-M.pulsar(j, "Cambiar") M.avanzar(0.5)
-revisar("Cambia a poder", atr(j, "Modo") == "poder" and mision() == "cazar")
-M.pulsar(j, "Cambiar")
+revisar("El Cofre del Elegido regala 3 pociones", e.partida.consumibles.PocionVida == 3)
+M.pulsar(j, "Poder1") M.avanzar(0.5)
+revisar("Usa el poder con su propio botón", atr(j, "Modo") == "poder" and mision() == "cazar", `{atr(j, "Modo")} {mision()}`)
+M.pulsar(j, "Cambiar") M.avanzar(0.4)
+revisar("F vuelve al arma", atr(j, "Modo") == "arma")
 ir(0, -95, 5)
-local normal = function(x) return x.Name ~= "Coloso" and x.Position.Z < 0 end
+local normal = function(x) return string.sub(x.Name, 1, 4) ~= "Jefe" and x.Position.Z < 0 end
 revisar("Vence a 3 enemigos", pelear(normal, 240, function() return mision() ~= "cazar" end), `{math.floor(M.tiempo())} s, {muertes} muertes, nivel {e.partida.nivel}`)
 revisar("Sube de nivel y puede repartir puntos", e.partida.puntos > 0, e.partida.puntos)
 local function repartir()
 	local i = 0
 	while e.partida.puntos > 0 and i < 200 do
 		i += 1
-		M.remoto(j, "SubirAtributo", ({ "Vida", "Arma", "Poder", "Energia" })[i % 4 + 1])
+		M.remoto(j, "SubirAtributo", ({ "Vida", "Arma", "Poder", "Velocidad", "Energia" })[i % 5 + 1])
 		M.avanzar(0.1)
 	end
 end
 repartir()
-revisar("Misión de atributos", mision() == "cofres", mision())
+revisar("Misión de atributos", mision() == "mejora", mision())
+revisar("Ya puede pagar su primera mejora", e.partida.monedas >= Config.precioMejora(0), `{e.partida.monedas} monedas`)
+teletransportar(j, 40, 0) M.avanzar(1)
+M.remoto(j, "Mejorar", "Espada", "nivel") M.avanzar(0.3)
+revisar("Mejora la espada en la forja", atr(j, "MejoraEspada") == 1 and mision() == "cofres", mision())
+teletransportar(j, 0, -95) M.avanzar(0.5)
 for _, c in { { "comun1", -60, -122 }, { "comun2", 85, -157 } } do
 	local llego = ir(c[2], c[3], 5, 90)
 	if not llego then teletransportar(j, c[2], c[3]) M.avanzar(2.5) end

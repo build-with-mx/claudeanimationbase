@@ -181,108 +181,160 @@ end
 -- ===== Jefe =====
 local jefe = marco(gui, UDim2.fromOffset(480, 34), UDim2.new(0.5, -240, 0, 54), FONDO, 0.1)
 redondo(jefe, 9)
-borde(jefe, Color3.fromRGB(150, 70, 255), 2)
-local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), Color3.fromRGB(130, 50, 215))
+local jefeBorde = borde(jefe, ORO, 2)
+local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), ORO)
 redondo(jefeVida, 9)
 local jefeTxt = texto(jefe, "", UDim2.new(1, -20, 1, -10), UDim2.fromOffset(10, 5))
 jefe.Visible = false
-function Interfaz.jefe(v: number?, max: number?)
-	jefe.Visible = v ~= nil
-	if v and max then
-		jefeVida.Size = UDim2.fromScale(math.clamp(v / max, 0, 1), 1)
-		jefeTxt.Text = `🌑 Coloso del Eclipse   {math.ceil(v)} / {math.ceil(max)}`
+function Interfaz.jefe(tipo: string?, v: number, max: number)
+	local info = if tipo then Config.Enemigos[tipo] else nil
+	jefe.Visible = info ~= nil
+	if info and info.jefe and info.elemento then
+		local color = Habilidades.Familias[info.elemento].color
+		jefeBorde.Color = color
+		jefeVida.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.35)
+		jefeVida.Size = UDim2.fromScale(math.clamp(v / math.max(max, 1), 0, 1), 1)
+		jefeTxt.Text = `{info.jefe.icono} {info.nombre}   {math.ceil(v)} / {math.ceil(max)}`
 	end
 end
 
--- ===== Habilidades (también son los botones táctiles) =====
-type Ranura = { boton: TextButton, sombra: Frame, icono: TextLabel, tecla: TextLabel, tiempo: TextLabel }
-local ranuras: { Ranura } = {}
+-- ===== Ataques: una sección para el arma y otra para el poder (también son los botones táctiles) =====
+type Ranura = { boton: TextButton, sombra: Frame, icono: TextLabel, tecla: TextLabel, tiempo: TextLabel, borde: UIStroke }
+type Seccion = { marco: Frame, borde: UIStroke, titulo: TextLabel, ranuras: { Ranura } }
 local acciones = marco(gui, UDim2.fromScale(1, 1), UDim2.new())
-local function ranura(tecla: string): Ranura
-	local b = boton(acciones, "", UDim2.fromOffset(70, 70), UDim2.new(), PANEL)
+local function ranura(padre: Instance): Ranura
+	local b = boton(padre, "", UDim2.fromOffset(64, 64), UDim2.new(), PANEL)
 	b.ClipsDescendants = true
-	borde(b, ORO, 2)
-	local icono = texto(b, "", UDim2.fromScale(0.7, 0.7), UDim2.fromScale(0.15, 0.12))
+	local filo = borde(b, ORO, 2)
+	local icono = texto(b, "", UDim2.fromScale(0.7, 0.7), UDim2.fromScale(0.15, 0.1))
 	local sombra = marco(b, UDim2.fromScale(1, 0), UDim2.new(), Color3.new(0, 0, 0), 0.4)
 	local tiempo = texto(b, "", UDim2.fromScale(0.8, 0.5), UDim2.fromScale(0.1, 0.25))
-	local t = texto(b, tecla, UDim2.fromScale(0.46, 0.28), UDim2.fromScale(0.04, 0.7), true)
-	return { boton = b, sombra = sombra, icono = icono, tecla = t, tiempo = tiempo }
+	local t = texto(b, "", UDim2.fromScale(0.6, 0.3), UDim2.fromScale(0.05, 0.68), true)
+	return { boton = b, sombra = sombra, icono = icono, tecla = t, tiempo = tiempo, borde = filo }
 end
-for i, tecla in { "Clic", "Q", "E", "R" } do
-	ranuras[i] = ranura(tecla)
+local ANCHO, ALTO = 4 * 68 + 12, 96
+local function seccion(): Seccion
+	local m = marco(acciones, UDim2.fromOffset(ANCHO, ALTO), UDim2.new(), FONDO, 0.35)
+	redondo(m, 14)
+	local filo = borde(m, GRIS, 2)
+	local titulo = texto(m, "", UDim2.new(1, -20, 0, 19), UDim2.fromOffset(10, 4), true)
+	local lista = {}
+	for i = 1, 4 do
+		local r = ranura(m)
+		r.boton.Position = UDim2.fromOffset(8 + (i - 1) * 68, 26)
+		lista[i] = r
+	end
+	return { marco = m, borde = filo, titulo = titulo, ranuras = lista }
 end
-local cambio = ranura("F")
-local esquiva = ranura("Shift")
+local secciones: { [string]: Seccion } = { arma = seccion(), poder = seccion() }
+local esquiva = ranura(acciones)
 esquiva.icono.Text = "👟"
 local botonMenu = boton(gui, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.new(1, -132, 0, 10), Color3.fromRGB(150, 100, 50))
 relleno(botonMenu, 0.14)
 local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14, 0, -14))
-Interfaz.botones = { habilidades = { ranuras[1].boton, ranuras[2].boton, ranuras[3].boton, ranuras[4].boton }, cambiar = cambio.boton, esquivar = esquiva.boton, menu = botonMenu }
+local function botonesDe(tipo: string): { GuiButton }
+	local lista: { GuiButton } = {}
+	for _, r in secciones[tipo].ranuras do
+		table.insert(lista, r.boton)
+	end
+	return lista
+end
+Interfaz.botones = { arma = botonesDe("arma"), poder = botonesDe("poder"), esquivar = esquiva.boton :: GuiButton, menu = botonMenu :: GuiButton }
 
+local TECLAS: { [string]: { [string]: { string } } } = {
+	pc = { arma = { "Clic", "Q", "E", "R" }, poder = { "Z", "X", "C", "V" } },
+	mando = { arma = { "R2", "X", "Y", "L2" }, poder = { "R2", "X", "Y", "L2" } },
+}
+local function aparato(): string
+	local p = UserInputService.PreferredInput
+	return if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"
+end
+
+-- Abajo al centro va la barra normal de Roblox: todo esto queda por encima y a la derecha.
+local tamanos: { UIScale } = {}
+for _, g in { secciones.arma.marco, secciones.poder.marco, esquiva.boton } :: { GuiObject } do
+	g.AnchorPoint = Vector2.new(1, 1)
+	local e = Instance.new("UIScale")
+	e.Parent = g
+	table.insert(tamanos, e)
+end
 local function acomodar()
-	local tactil = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local mando = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-	local function poner(r: Ranura, x: number, y: number, tam: number, tecla: string)
-		r.boton.Size = UDim2.fromOffset(tam, tam)
-		r.boton.Position = if tactil then UDim2.new(1, x, 1, y) else UDim2.new(0.5, x, 1, y)
-		r.tecla.Text = if tactil then "" else tecla
-		r.tecla.Visible = not tactil
+	local modo = aparato()
+	local cam = workspace.CurrentCamera
+	local vp = if cam then cam.ViewportSize else Vector2.new(1100, 640)
+	local libre = 78 -- alto de la barra de Roblox
+	if modo == "tactil" then -- y del botón de saltar, que termina a 90 px en celular y a 140 px en tablet
+		libre = if math.min(vp.X, vp.Y) <= 500 then 98 else 148
 	end
-	if tactil then
-		-- Rodea el botón de saltar de Roblox, que mide 70 px en celular y 120 px en tablet.
-		local cam = workspace.CurrentCamera
-		local vp = if cam then cam.ViewportSize else Vector2.new(800, 400)
-		local chico = math.min(vp.X, vp.Y) <= 500
-		local saltoX, saltoY = (if chico then 95 else 170) / escala.Scale, (if chico then 90 else 140) / escala.Scale
-		local x = -saltoX - 106
-		poner(ranuras[1], x, -110, 96, "")
-		poner(ranuras[2], x - 80, -80, 70, "")
-		poner(ranuras[3], x - 62, -164, 70, "")
-		poner(ranuras[4], x + 18, -194, 74, "")
-		poner(esquiva, -saltoX / 2 - 40, -saltoY - 76, 66, "")
-		poner(cambio, -saltoX / 2 - 40, -saltoY - 152, 66, "")
-	else
-		local t = if mando then { "R2", "L1", "R1", "L2", "Y", "B" } else { "Clic", "Q", "E", "R", "F", "Shift" }
-		poner(ranuras[1], -243, -86, 74, t[1])
-		poner(ranuras[2], -161, -86, 74, t[2])
-		poner(ranuras[3], -79, -86, 74, t[3])
-		poner(ranuras[4], 3, -86, 74, t[4])
-		poner(cambio, 97, -80, 66, t[5])
-		poner(esquiva, 171, -80, 66, t[6])
+	local f = if modo == "tactil" then 1.2 else 1
+	for _, e in tamanos do
+		e.Scale = f
 	end
+	local y = -libre / escala.Scale
+	secciones.poder.marco.Position = UDim2.new(1, -12, 1, y)
+	secciones.arma.marco.Position = UDim2.new(1, -12, 1, y - (ALTO + 8) * f)
+	esquiva.boton.Position = UDim2.new(1, -22 - ANCHO * f, 1, y - 6)
+	for tipo, s in secciones do
+		for i, r in s.ranuras do
+			local t = TECLAS[modo]
+			r.tecla.Text = if t then t[tipo][i] else ""
+		end
+	end
+	esquiva.tecla.Text = if modo == "pc" then "Shift" elseif modo == "mando" then "B" else ""
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
 escala:GetPropertyChangedSignal("Scale"):Connect(acomodar)
 acomodar()
 
-local function equipada(): (string?, number)
-	return Botin.leer(txt(if txt("Modo") == "poder" then "Poder" else "Arma"))
+local function equipada(tipo: string): (string?, number)
+	return Botin.leer(txt(if tipo == "poder" then "Poder" else "Arma"))
 end
 Interfaz.equipada = equipada
+-- Lo que se usa con el clic o el gatillo: lo que llevas en la mano.
+function Interfaz.enMano(): string
+	local modo = txt("Modo")
+	return if modo == "poder" or modo == "objeto" then modo else "arma"
+end
+function Interfaz.rework(familia: string): number
+	return num("Rework" .. familia)
+end
+local ESTRELLAS = { "★", "★★" }
 
 function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: number } })
-	local familia = equipada()
-	local f = if familia then Habilidades.Familias[familia] else nil
 	local ahora, e = os.clock(), num("Energia")
-	for i, r in ranuras do
-		local h = if f then f.habilidades[i] else nil
-		r.icono.Text = if h then h.icono else ""
-		local rec = if familia then recargas[familia .. i] else nil
-		local falta = if rec then rec.fin - ahora else 0
-		r.sombra.Size = UDim2.fromScale(1, if rec and falta > 0 then math.clamp(falta / rec.total, 0, 1) else 0)
-		r.tiempo.Text = if falta > 0.6 then tostring(math.ceil(falta)) else ""
-		r.icono.TextTransparency = if h and e < h.energia then 0.6 else 0
-		r.boton.BackgroundColor3 = if f then f.color2:Lerp(FONDO, 0.72) else PANEL
+	local mano = Interfaz.enMano()
+	for tipo, s in secciones do
+		local familia, rareza = equipada(tipo)
+		local f = if familia then Habilidades.Familias[familia] else nil
+		local activa = mano == tipo
+		local nombre = if tipo == "arma" then "🗡️ ARMA" else "✨ PODER"
+		if f and familia then
+			s.titulo.Text = `{nombre} · {f.corto} {Botin.Rarezas[rareza].icono} {ESTRELLAS[Interfaz.rework(familia)] or ""}`
+		else
+			s.titulo.Text = nombre .. " · aún no tienes"
+		end
+		s.titulo.TextColor3 = if activa then ORO else Color3.fromRGB(200, 190, 175)
+		s.borde.Color = if activa and f then f.color else GRIS
+		s.borde.Thickness = if activa then 3 else 1
+		for i, r in s.ranuras do
+			local h = if f then f.habilidades[i] else nil
+			r.icono.Text = if h then h.icono else "🔒"
+			local rec = if familia then recargas[familia .. i] else nil
+			local falta = if rec then rec.fin - ahora else 0
+			r.sombra.Size = UDim2.fromScale(1, if rec and falta > 0 then math.clamp(falta / rec.total, 0, 1) else 0)
+			r.tiempo.Text = if falta > 0.6 then tostring(math.ceil(falta)) else ""
+			r.icono.TextTransparency = if h == nil or e < h.energia then 0.6 else 0
+			r.boton.BackgroundColor3 = if f then f.color2:Lerp(FONDO, 0.66) else PANEL
+			r.borde.Color = if f then f.color else GRIS
+		end
 	end
-	local otra = Botin.leer(txt(if txt("Modo") == "poder" then "Arma" else "Poder"))
-	cambio.icono.Text = if otra then Habilidades.Familias[otra].icono else "🔒"
 	local re = recargas.Esquivar
 	local falta = if re then re.fin - ahora else 0
 	esquiva.sombra.Size = UDim2.fromScale(1, if re and falta > 0 then math.clamp(falta / re.total, 0, 1) else 0)
 end
 
 -- ===== Botín conseguido =====
-local tarjeta = marco(gui, UDim2.fromOffset(360, 132), UDim2.new(1, -372, 0, 66), FONDO, 0.05)
+local tarjeta = marco(gui, UDim2.fromOffset(360, 132), UDim2.fromOffset(12, 120), FONDO, 0.05)
 redondo(tarjeta, 16)
 local tarjetaBorde = borde(tarjeta, BLANCO, 4)
 local tIcono = texto(tarjeta, "", UDim2.fromOffset(90, 90), UDim2.fromOffset(14, 21))
@@ -347,7 +399,7 @@ local function tarjetaObjeto(clave: string, i: number)
 	end
 	local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
 	local puesta = txt("Arma") == clave or txt("Poder") == clave
-	local b = boton(contenido, "", UDim2.fromOffset(158, 112), UDim2.fromOffset(((i - 1) % 4) * 168, 58 + math.floor((i - 1) / 4) * 122), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
+	local b = boton(contenido, "", UDim2.fromOffset(158, 112), UDim2.fromOffset(((i - 1) % 4) * 168, 68 + math.floor((i - 1) / 4) * 122), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
 	borde(b, r.color, if puesta then 4 else 2)
 	texto(b, f.icono, UDim2.fromOffset(46, 46), UDim2.fromOffset(56, 6))
 	texto(b, f.nombre, UDim2.new(1, -12, 0, 20), UDim2.fromOffset(6, 54))
@@ -360,16 +412,20 @@ local function tarjetaObjeto(clave: string, i: number)
 	end)
 end
 
+local CLARO = Color3.fromRGB(205, 195, 180)
+local VERDE = Color3.fromRGB(65, 140, 80)
 local PINTORES: { [string]: () -> number } = {}
 function PINTORES.Reliquias(): number
-	local familia = equipada()
-	local f = if familia then Habilidades.Familias[familia] else nil
-	local detalle = ""
-	if f then
-		detalle = `{f.icono} {f.nombre}:  ▲ fuerte contra {f.fuerteContra}   ▼ débil contra {f.debilContra}`
+	local function resumen(tipo: string, y: number)
+		local familia = equipada(tipo)
+		local f = if familia then Habilidades.Familias[familia] else nil
+		if f then
+			texto(contenido, `{f.icono} {f.nombre}:  ▲ fuerte contra {Habilidades.Familias[f.fuerteContra].corto}   ▼ débil contra {Habilidades.Familias[f.debilContra].corto}`, UDim2.fromOffset(660, 21), UDim2.fromOffset(4, y), true)
+		end
 	end
-	texto(contenido, detalle, UDim2.fromOffset(660, 24), UDim2.fromOffset(4, 4), true)
-	texto(contenido, "Toca una reliquia para equiparla. Llevas un arma y un poder a la vez.", UDim2.fromOffset(660, 18), UDim2.fromOffset(4, 32), true).TextColor3 = Color3.fromRGB(200, 190, 175)
+	resumen("arma", 0)
+	resumen("poder", 22)
+	texto(contenido, "Equípalas aquí o en la barra de abajo. Llevas un arma y un poder a la vez.", UDim2.fromOffset(660, 16), UDim2.fromOffset(4, 45), true).TextColor3 = CLARO
 	local orden = table.clone(inventario)
 	table.sort(orden, function(a, b)
 		local fa, ra = Botin.leer(a)
@@ -382,7 +438,7 @@ function PINTORES.Reliquias(): number
 	for i, clave in orden do
 		tarjetaObjeto(clave, i)
 	end
-	return 70 + math.ceil(#orden / 4) * 122
+	return 80 + math.ceil(#orden / 4) * 122
 end
 function PINTORES.Habilidades(): number
 	local y = 0
@@ -390,7 +446,14 @@ function PINTORES.Habilidades(): number
 		local f = Habilidades.Familias[familia]
 		local caja = marco(contenido, UDim2.fromOffset(672, 136), UDim2.fromOffset(0, y), PANEL)
 		redondo(caja, 12)
-		texto(caja, `{f.icono} {f.nombre}   ▲ {f.fuerteContra}   ▼ {f.debilContra}{if f.soloJefe then "   (sólo del Coloso)" else ""}`, UDim2.fromOffset(640, 24), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
+		local dueno = ""
+		for _, tipo in Config.OrdenJefes do
+			local info = Config.Enemigos[tipo]
+			if info.jefe and info.jefe.poder == familia then
+				dueno = `   (sólo de: {info.nombre})`
+			end
+		end
+		texto(caja, `{f.icono} {f.nombre}   ▲ {Habilidades.Familias[f.fuerteContra].corto}   ▼ {Habilidades.Familias[f.debilContra].corto}{dueno}`, UDim2.fromOffset(640, 24), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
 		for i, h in f.habilidades do
 			local recarga = if i == 1 then "básico" else `{h.espera} s`
 			texto(caja, `{h.icono} {h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(640, 21), UDim2.fromOffset(16, 10 + i * 24), true)
@@ -399,74 +462,144 @@ function PINTORES.Habilidades(): number
 	end
 	return y
 end
-function PINTORES.Atributos(): number
-	texto(contenido, `Puntos para repartir: {num("Puntos")}`, UDim2.fromOffset(400, 32), UDim2.fromOffset(4, 2), true).TextColor3 = ORO
+
+-- Zona de mejoras: atributos con puntos de nivel; armas y poderes con monedas y esencias.
+function PINTORES.Mejoras(): number
+	texto(contenido, `⭐ Puntos: {num("Puntos")}`, UDim2.fromOffset(200, 26), UDim2.fromOffset(4, 0), true).TextColor3 = ORO
+	texto(contenido, `🪙 {num("Monedas")}    💠 {num("Esencias")} esencias`, UDim2.fromOffset(300, 26), UDim2.fromOffset(370, 0), true).TextColor3 = ORO
+	local y = 32
 	for i, nombre in Config.Atributos do
 		local info = Config.InfoAtributos[nombre]
-		local f = marco(contenido, UDim2.fromOffset(672, 66), UDim2.fromOffset(0, 42 + (i - 1) * 74), PANEL)
+		local x = ((i - 1) % 2) * 340
+		local f = marco(contenido, UDim2.fromOffset(332, 56), UDim2.fromOffset(x, y + math.floor((i - 1) / 2) * 62), PANEL)
 		redondo(f, 12)
-		texto(f, `{info.icono} {info.nombre}  {num("Atr" .. nombre)}/{Config.TopeAtributo}`, UDim2.fromOffset(400, 30), UDim2.fromOffset(14, 5), true)
-		texto(f, info.texto, UDim2.fromOffset(440, 20), UDim2.fromOffset(16, 38), true).TextColor3 = Color3.fromRGB(205, 195, 180)
-		local puede = num("Puntos") > 0 and num("Atr" .. nombre) < Config.TopeAtributo
-		local b = boton(f, "+", UDim2.fromOffset(70, 50), UDim2.new(1, -82, 0, 8), if puede then Color3.fromRGB(65, 140, 80) else GRIS)
+		local valor = num("Atr" .. nombre)
+		texto(f, `{info.icono} {info.nombre}  {valor}/{Config.TopeAtributo}`, UDim2.fromOffset(236, 26), UDim2.fromOffset(10, 4), true)
+		texto(f, info.texto, UDim2.fromOffset(244, 17), UDim2.fromOffset(12, 33), true).TextColor3 = CLARO
+		local puede = num("Puntos") > 0 and valor < Config.TopeAtributo
+		local b = boton(f, "+", UDim2.fromOffset(56, 44), UDim2.new(1, -62, 0, 6), if puede then VERDE else GRIS)
 		b.Activated:Connect(function()
 			Efectos.sonido("boton", nil, 1.2)
 			Remotos.SubirAtributo:FireServer(nombre)
 		end)
 	end
-	return 345
-end
-function PINTORES.Probabilidades(): number
-	local columnas = { { "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" }, { "Jefe", "Jefe" } }
-	for c, col in columnas do
-		local t = texto(contenido, col[2], UDim2.fromOffset(120, 24), UDim2.fromOffset(160 + (c - 1) * 128, 0))
-		t.TextColor3 = ORO
-		tope(t, 18)
-	end
-	for i, r in Botin.Rarezas do
-		local f = marco(contenido, UDim2.fromOffset(672, 28), UDim2.fromOffset(0, 28 + (i - 1) * 32), PANEL)
-		redondo(f, 7)
-		texto(f, r.icono .. " " .. r.nombre, UDim2.fromOffset(145, 22), UDim2.fromOffset(8, 3), true).TextColor3 = r.color
-		for c, col in columnas do
-			local p = Botin.Tablas[col[1]][i]
-			texto(f, if p > 0 then p .. "%" else "–", UDim2.fromOffset(120, 22), UDim2.fromOffset(160 + (c - 1) * 128, 3))
+	y += math.ceil(#Config.Atributos / 2) * 62 + 6
+	texto(contenido, "🔨 Mejora tus armas y poderes dentro del refugio. El Rework cambia sus animaciones y efectos.", UDim2.fromOffset(664, 19), UDim2.fromOffset(4, y), true).TextColor3 = CLARO
+	y += 26
+	local tengo: { [string]: boolean } = {}
+	for _, clave in inventario do
+		local familia = Botin.leer(clave)
+		if familia then
+			tengo[familia] = true
 		end
 	end
-	local propia = math.min(100, Config.Jefe.ProbabilidadPropia + num("IntentosJefe") * Config.Jefe.SuertePorIntento)
-	local t = texto(contenido, `🌑 Tu probabilidad de sacar el poder Eclipse del Coloso: {propia}%  (sube {Config.Jefe.SuertePorIntento}% cada vez que no sale)`, UDim2.fromOffset(664, 24), UDim2.fromOffset(4, 292), true)
-	t.TextColor3 = Color3.fromRGB(190, 130, 255)
-	texto(contenido, "Los cofres se ganan jugando. Ninguna reliquia se vende por Robux.", UDim2.fromOffset(664, 20), UDim2.fromOffset(4, 322), true)
-	return 346
+	for _, familia in Habilidades.Orden do
+		if tengo[familia] then
+			local f = Habilidades.Familias[familia]
+			local nivel, rework = num("Mejora" .. familia), Interfaz.rework(familia)
+			local caja = marco(contenido, UDim2.fromOffset(672, 74), UDim2.fromOffset(0, y), PANEL)
+			redondo(caja, 12)
+			borde(caja, f.color, 1 + rework)
+			local dano = math.floor(Config.danoMejora(nivel, rework) * 100 + 0.5)
+			texto(caja, `{f.icono} {f.nombre} {ESTRELLAS[rework] or ""}`, UDim2.fromOffset(330, 26), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
+			texto(caja, `Nivel {nivel}/{Config.Mejora.Tope}   +{dano}% de daño`, UDim2.fromOffset(300, 20), UDim2.fromOffset(14, 33), true)
+			local sig = Config.Mejora.Rework[rework + 1]
+			texto(caja, if sig then `{sig.nombre} (nivel {sig.nivel}): {sig.texto}` else "🌟 Reliquia despierta al máximo", UDim2.fromOffset(350, 15), UDim2.fromOffset(14, 55), true).TextColor3 = CLARO
+			local tope = nivel >= Config.Mejora.Tope
+			local precio = Config.precioMejora(nivel)
+			local b = boton(caja, if tope then "Máximo" else `⬆️ 🪙 {precio}`, UDim2.fromOffset(122, 50), UDim2.new(1, -290, 0, 12), if not tope and num("Monedas") >= precio then VERDE else GRIS)
+			relleno(b, 0.16)
+			b.Activated:Connect(function()
+				Efectos.sonido("choque", nil, 1.4)
+				Remotos.Mejorar:FireServer(familia, "nivel")
+			end)
+			if sig then
+				local puede = nivel >= sig.nivel and num("Monedas") >= sig.monedas and num("Esencias") >= sig.esencias
+				local w = boton(caja, `🌟 {sig.nombre}  🪙 {sig.monedas}  💠 {sig.esencias}`, UDim2.fromOffset(150, 50), UDim2.new(1, -160, 0, 12), if puede then Color3.fromRGB(190, 130, 40) else GRIS)
+				w.TextWrapped = true
+				relleno(w, 0.08)
+				w.Activated:Connect(function()
+					Efectos.sonido("boton")
+					Remotos.Mejorar:FireServer(familia, "rework")
+				end)
+			end
+			y += 82
+		end
+	end
+	return y
+end
+function PINTORES.Probabilidades(): number
+	local columnas = {
+		{ "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" },
+		{ "JefePiedra", "🗿 Guardián" }, { "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "🌑 Guerra" },
+	}
+	for c, col in columnas do
+		local t = texto(contenido, col[2], UDim2.fromOffset(84, 24), UDim2.fromOffset(148 + (c - 1) * 87, 0))
+		t.TextColor3 = ORO
+		tope(t, 15)
+	end
+	for i, r in Botin.Rarezas do
+		local f = marco(contenido, UDim2.fromOffset(672, 26), UDim2.fromOffset(0, 26 + (i - 1) * 29), PANEL)
+		redondo(f, 7)
+		texto(f, r.icono .. " " .. r.nombre, UDim2.fromOffset(135, 20), UDim2.fromOffset(8, 3), true).TextColor3 = r.color
+		for c, col in columnas do
+			local p = Botin.Tablas[col[1]][i]
+			texto(f, if p > 0 then p .. "%" else "–", UDim2.fromOffset(84, 20), UDim2.fromOffset(148 + (c - 1) * 87, 3))
+		end
+	end
+	local y = 264
+	for _, tipo in Config.OrdenJefes do
+		local info = Config.Enemigos[tipo]
+		if info.jefe then
+			local f = Habilidades.Familias[info.jefe.poder]
+			local propia = math.min(100, Config.Jefe.ProbabilidadPropia + num("Intentos" .. tipo) * Config.Jefe.SuertePorIntento)
+			texto(contenido, `{info.jefe.icono} {info.nombre}: {propia}% de soltar {f.nombre} · 💠 {info.jefe.esencias} esencias seguras`, UDim2.fromOffset(664, 21), UDim2.fromOffset(4, y), true).TextColor3 = f.color
+			y += 24
+		end
+	end
+	for _, t in {
+		`Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`,
+		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Todos dan un objeto.`,
+		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
+		"Los cofres se ganan jugando. Ninguna reliquia se vende por Robux.",
+	} do
+		texto(contenido, t, UDim2.fromOffset(664, 18), UDim2.fromOffset(4, y), true).TextColor3 = CLARO
+		y += 21
+	end
+	return y + 4
 end
 function PINTORES.Tienda(): number
-	texto(contenido, `🪙 {num("Monedas")} monedas · sólo funciona dentro del refugio`, UDim2.fromOffset(600, 28), UDim2.fromOffset(4, 2), true).TextColor3 = ORO
-	local cosas = {
-		{ "CofreComun", "📦 Cofre común", "Una reliquia al azar (mira la pestaña Probabilidades)", Config.Tienda.CofreComun },
-		{ "ReiniciarPuntos", "🔄 Reiniciar atributos", "Te devuelve todos los puntos para repartirlos otra vez", Config.Tienda.ReiniciarPuntos },
-	} :: { { any } }
-	for i, x in cosas do
-		local f = marco(contenido, UDim2.fromOffset(672, 74), UDim2.fromOffset(0, 40 + (i - 1) * 84), PANEL)
-		redondo(f, 12)
-		texto(f, x[2], UDim2.fromOffset(440, 32), UDim2.fromOffset(14, 6), true)
-		texto(f, x[3], UDim2.fromOffset(460, 20), UDim2.fromOffset(16, 44), true).TextColor3 = Color3.fromRGB(205, 195, 180)
-		local b = boton(f, "🪙 " .. x[4], UDim2.fromOffset(130, 50), UDim2.new(1, -144, 0, 12), if num("Monedas") >= x[4] then Color3.fromRGB(65, 140, 80) else GRIS)
-		relleno(b, 0.15)
-		b.Activated:Connect(function()
-			Efectos.sonido("boton")
-			Remotos.Comprar:FireServer(x[1])
-		end)
-	end
-	local m = boton(contenido, if Efectos.musicaActiva then "🎵 Música: sí" else "🔇 Música: no", UDim2.fromOffset(200, 46), UDim2.fromOffset(0, 216), Color3.fromRGB(90, 90, 140))
+	texto(contenido, `🪙 {num("Monedas")} monedas · sólo funciona dentro del refugio`, UDim2.fromOffset(450, 26), UDim2.fromOffset(4, 2), true).TextColor3 = ORO
+	local m = boton(contenido, if Efectos.musicaActiva then "🎵 Música: sí" else "🔇 Música: no", UDim2.fromOffset(170, 32), UDim2.fromOffset(500, 0), Color3.fromRGB(90, 90, 140))
 	relleno(m, 0.14)
 	m.Activated:Connect(function()
 		Efectos.alternarMusica()
 		pintar()
 	end)
-	return 270
+	local cosas: { { id: string, nombre: string, texto: string, precio: number } } = {}
+	for _, id in Config.OrdenObjetos do
+		local o = Config.Objetos[id]
+		table.insert(cosas, { id = id, nombre = o.icono .. " " .. o.nombre, texto = o.texto, precio = o.precio })
+	end
+	table.insert(cosas, { id = "CofreComun", nombre = "📦 Cofre común", texto = "Una reliquia al azar (mira la pestaña Botín)", precio = Config.Tienda.CofreComun })
+	table.insert(cosas, { id = "ReiniciarPuntos", nombre = "🔄 Reiniciar atributos", texto = "Te devuelve todos los puntos para repartirlos otra vez", precio = Config.Tienda.ReiniciarPuntos })
+	for i, x in cosas do
+		local f = marco(contenido, UDim2.fromOffset(672, 58), UDim2.fromOffset(0, 38 + (i - 1) * 65), PANEL)
+		redondo(f, 12)
+		texto(f, x.nombre, UDim2.fromOffset(440, 28), UDim2.fromOffset(14, 4), true)
+		texto(f, x.texto, UDim2.fromOffset(480, 18), UDim2.fromOffset(16, 35), true).TextColor3 = CLARO
+		local b = boton(f, "🪙 " .. x.precio, UDim2.fromOffset(120, 42), UDim2.new(1, -132, 0, 8), if num("Monedas") >= x.precio then VERDE else GRIS)
+		relleno(b, 0.15)
+		b.Activated:Connect(function()
+			Efectos.sonido("boton")
+			Remotos.Comprar:FireServer(x.id)
+		end)
+	end
+	return 44 + #cosas * 65
 end
 
 local pestanas: { [string]: TextButton } = {}
-for i, p in { { "Reliquias", "🗡️ Reliquias" }, { "Habilidades", "📖 Habilidades" }, { "Atributos", "📈 Atributos" }, { "Probabilidades", "🎲 Botín" }, { "Tienda", "🛒 Tienda" } } do
+for i, p in { { "Reliquias", "🗡️ Reliquias" }, { "Habilidades", "📖 Habilidades" }, { "Mejoras", "🔨 Mejoras" }, { "Probabilidades", "🎲 Botín" }, { "Tienda", "🛒 Tienda" } } do
 	local b = boton(menu, p[2], UDim2.fromOffset(124, 40), UDim2.fromOffset(12 + (i - 1) * 130, 12), PANEL)
 	relleno(b, 0.14)
 	tope(b, 16)
@@ -496,11 +629,20 @@ end
 function Interfaz.alternarMenu()
 	menu.Visible = not menu.Visible
 	if menu.Visible and num("Puntos") > 0 then
-		pestana = "Atributos"
+		pestana = "Mejoras"
 	end
 	pintar()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = if menu.Visible then cerrar else nil
+	end
+end
+function Interfaz.abrirMejoras()
+	pestana = "Mejoras"
+	contenido.CanvasPosition = Vector2.zero
+	if menu.Visible then
+		pintar()
+	else
+		Interfaz.alternarMenu()
 	end
 end
 cerrar.Activated:Connect(function()
@@ -550,7 +692,7 @@ function Interfaz.vida(v: number, max: number)
 	vidaTxt.Text = `❤️ {math.ceil(v)} / {math.ceil(max)}`
 end
 local pendiente = false
-local MENU: { [string]: boolean } = { Arma = true, Poder = true, Modo = true, Puntos = true, Monedas = true }
+local MENU: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true }
 yo.AttributeChanged:Connect(function(nombre)
 	if nombre == "Energia" or nombre == "EnergiaMax" then
 		local max = math.max(1, num("EnergiaMax"))
@@ -559,7 +701,7 @@ yo.AttributeChanged:Connect(function(nombre)
 		return
 	end
 	refrescar()
-	if MENU[nombre] and not pendiente then -- junta varios cambios en un solo repintado
+	if (MENU[nombre] or string.match(nombre, "^Atr") or string.match(nombre, "^Mejora") or string.match(nombre, "^Rework")) and not pendiente then -- junta varios cambios en un solo repintado
 		pendiente = true
 		task.defer(function()
 			pendiente = false
@@ -569,10 +711,10 @@ yo.AttributeChanged:Connect(function(nombre)
 end)
 refrescar()
 
-task.spawn(function() -- la barra de objetos de Roblox no se usa
+task.spawn(function() -- la vida tiene su propia barra; la barra de objetos es la normal de Roblox
 	for _ = 1, 10 do
 		if pcall(function()
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 		end) then
 			break

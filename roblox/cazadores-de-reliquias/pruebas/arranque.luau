@@ -11,9 +11,9 @@ for nombre, t in Botin.Tablas do
 	revisar("La tabla " .. nombre .. " suma 100 y tiene 8 rarezas", math.abs(s - 100) < 1e-9 and #t == 8, s)
 end
 local n, cuenta = 400000, {}
-for _ = 1, n do local r = Botin.sortear("Jefe", math.random()) cuenta[r] = (cuenta[r] or 0) + 1 end
+for _ = 1, n do local r = Botin.sortear("JefePiedra", math.random()) cuenta[r] = (cuenta[r] or 0) + 1 end
 local bien = cuenta[1] == nil
-for i = 2, 8 do bien = bien and math.abs((cuenta[i] or 0) / n * 100 - Botin.Tablas.Jefe[i]) < 0.25 end
+for i = 2, 8 do bien = bien and math.abs((cuenta[i] or 0) / n * 100 - Botin.Tablas.JefePiedra[i]) < 0.25 end
 revisar("Lo que sale coincide con los porcentajes mostrados (400 mil sorteos)", bien)
 revisar("Sorteo en los extremos", Botin.sortear("Infernal", 0) == 2 and Botin.sortear("Comun", 0.99999999) == 8)
 local total = 0
@@ -22,7 +22,7 @@ for f, x in Hab.Familias do
 	local a, b = Hab.Familias[x.fuerteContra], Hab.Familias[x.debilContra]
 	revisar(f .. ": 4 habilidades y ventajas que cuadran", #x.habilidades == 4 and a.debilContra == f and b.fuerteContra == f and a.tipo == x.tipo)
 end
-revisar("Habilidades en total", total == 28, total)
+revisar("Habilidades en total", total == 36, total)
 
 local basura = Datos.normalizar({ nivel = 0 / 0, exp = -5, monedas = "hola", atributos = { Vida = 9999 }, objetos = { ["Espada|9"] = true, ["Hack|1"] = true, ["Fuego|3"] = true }, arma = "Fuego|3", poder = "Sombra|8", mision = 99 })
 revisar("Una partida dañada se repara", basura.nivel == 1 and basura.monedas == 0 and basura.atributos.Vida == 0 and basura.objetos["Fuego|3"] and not basura.objetos["Espada|9"] and not basura.objetos["Hack|1"] and basura.arma == "Espada|1" and basura.poder == "" and basura.mision == #Config.Misiones)
@@ -59,7 +59,7 @@ local gui = j.PlayerGui:FindFirstChild("Reliquias")
 local abiertas = 0
 for _, b in gui:GetDescendants() do
 	if b.ClassName == "TextButton" then
-		for _, t in { "Reliquias", "Habilidades", "Atributos", "Botín", "Tienda" } do
+		for _, t in { "Reliquias", "Habilidades", "Mejoras", "Botín", "Tienda" } do
 			if string.find(b.Text, t, 1, true) then
 				M.lanzarEn(j, function() b.Activated:Fire() end)
 				M.avanzar(0.1)

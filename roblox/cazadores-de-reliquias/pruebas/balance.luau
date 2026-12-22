@@ -27,7 +27,7 @@ for _, f in Hab.Orden do
 	for paso = 1, 200 do
 		if plano(raiz(a).Position - raiz(b).Position).Magnitude > 9 then teletransportar(a, -40, 165) teletransportar(b, -40, 158) end
 		mirar(a, raiz(b).Position)
-		for i = 4, 1, -1 do M.pulsar(a, if i == 1 then "Basico" else "Habilidad" .. i) end
+		for i = 4, 1, -1 do M.pulsar(a, (if tipo == "arma" then "Arma" else "Poder") .. i) end
 		M.avanzar(0.1)
 		hum(b).Health = math.min(hum(b).Health, base)
 		if paso == 50 then combo = base - hum(b).Health end
@@ -40,10 +40,10 @@ for _, f in Hab.Orden do
 	hum(b).Health = 100
 end
 for _, x in filas do
-	local media = suma[x[2]] / (if x[2] == "arma" then 3 else 4)
+	local media = suma[x[2]] / (if x[2] == "arma" then 3 else 6)
 	local r = x[4] / media
 	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.75 and r < 1.3, string.format("%.0f%% de la media de su tipo", r * 100))
 end
-local ra = (suma.arma / 3) / (suma.poder / 4)
+local ra = (suma.arma / 3) / (suma.poder / 6)
 revisar("Armas y poderes valen parecido", ra > 0.75 and ra < 1.35, string.format("%.2f", ra))
 fin()

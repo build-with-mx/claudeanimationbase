@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
 local Habilidades = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Habilidades"))
+local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
 local Botin = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Botin"))
 
 local Efectos = {}
@@ -78,6 +79,10 @@ local function desvanecer(p: BasePart, t: number, meta: { [string]: any }?)
 	m.Transparency = 1
 	animar(p, t, m)
 	Debris:AddItem(p, t + 0.05)
+end
+
+local function desvanecerLuego(p: BasePart, t: number)
+	desvanecer(p, t)
 end
 
 local function particulas(pos: Vector3, color: Color3, color2: Color3, cuantas: number, rapidez: number, tam: number, vida: number, textura: string?, gravedad: number?)
@@ -159,6 +164,9 @@ local function rayo(desde: Vector3, hasta: Vector3, color: Color3, grosor: numbe
 			local cf = CFrame.lookAt(antes:Lerp(sig, 0.5), sig)
 			desvanecer(parte(BLOQUE, Vector3.new(grosor, grosor, largo), cf, BLANCO), t * 0.7)
 			desvanecer(parte(BLOQUE, Vector3.new(grosor * 2.4, grosor * 2.4, largo), cf, color, NEON, 0.55), t)
+			if i % 3 == 1 then -- sellos dorados en los nudos de la cadena
+				desvanecer(parte(BLOQUE, Vector3.one * grosor * 2.6, CFrame.new(antes) * CFrame.Angles(0.7, 0.6, 0.7), Color3.fromRGB(255, 214, 120), NEON, 0.05), t)
+			end
 		end
 		antes = sig
 	end
@@ -218,6 +226,124 @@ local function estela(desde: Vector3, dir: Vector3, largo: number, color: Color3
 	end
 end
 
+local LLAMA = "rbxasset://textures/particles/fire_main.dds"
+local OSCURO = Color3.fromRGB(38, 30, 46)
+
+-- Astillas de luz que salen disparadas desde un punto.
+local function astillas(pos: Vector3, color: Color3, color2: Color3, cuantas: number, radio: number, t: number, haciaArriba: boolean?)
+	for i = 1, cuantas do
+		local dir = azar:NextUnitVector()
+		if haciaArriba then
+			dir = Vector3.new(dir.X, math.abs(dir.Y) + 0.25, dir.Z).Unit
+		end
+		local largo = radio * azar:NextNumber(0.35, 0.8)
+		local inicio, fin = pos + dir * largo * 0.4, pos + dir * radio * azar:NextNumber(0.8, 1.2)
+		desvanecer(parte(BLOQUE, Vector3.new(0.4, 0.4, largo), CFrame.lookAt(inicio, inicio + dir), if i % 3 == 0 then color2 else color), t, { CFrame = CFrame.lookAt(fin, fin + dir), Size = Vector3.new(0.05, 0.05, largo * 0.6) })
+	end
+end
+
+-- Chispa en X, como el choque de dos espadas.
+local function chispaX(pos: Vector3, color: Color3, tam: number)
+	local cam = workspace.CurrentCamera
+	local base = if cam then CFrame.lookAt(pos, cam.CFrame.Position) else CFrame.new(pos)
+	for _, giro in { 45, -45 } do
+		local cf = base * CFrame.Angles(0, 0, math.rad(giro + azar:NextNumber(-12, 12)))
+		desvanecer(parte(BLOQUE, Vector3.new(tam, 0.35, 0.2), cf, color), 0.2, { Size = Vector3.new(tam * 2.2, 0.04, 0.05) })
+		desvanecer(parte(BLOQUE, Vector3.new(tam * 0.6, 0.22, 0.25), cf, BLANCO), 0.14, { Size = Vector3.new(tam * 1.3, 0.03, 0.05) })
+	end
+	astillas(pos, color, BLANCO, 7, tam * 0.9, 0.25)
+end
+
+-- Grietas de luz en el suelo.
+local function grietas(pos: Vector3, radio: number, color: Color3, cuantas: number)
+	for i = 1, cuantas do
+		local ang = (i + azar:NextNumber(-0.3, 0.3)) / cuantas * math.pi * 2
+		local desde = Vector3.new(pos.X, 0.7, pos.Z)
+		for _ = 1, 3 do
+			local largo = radio / 3 * azar:NextNumber(0.8, 1.15)
+			local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+			local p = parte(BLOQUE, Vector3.new(0.7, 0.15, largo), CFrame.lookAt(desde + dir * largo / 2, desde + dir * largo), color, NEON, 0)
+			task.delay(0.35, desvanecerLuego, p, 0.7)
+			desde += dir * largo
+			ang += azar:NextNumber(-0.6, 0.6)
+		end
+	end
+end
+
+-- Sello rúnico en el suelo: aros, rayos y un diamante que se eleva con haces de luz.
+local function sello(pos: Vector3, radio: number, color: Color3, color2: Color3, t: number, haces: boolean)
+	local suelo = Vector3.new(pos.X, 0.75, pos.Z)
+	local plano = CFrame.new(suelo) * CFrame.Angles(0, 0, math.rad(90))
+	local piezas: { BasePart } = {}
+	for i, q in { 1, 0.66, 0.3 } do -- aros hechos de tramos
+		local n = if i == 1 then 20 else 12
+		for k = 1, n do
+			local a = k / n * math.pi * 2
+			local cf = CFrame.new(suelo) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -radio * q)
+			local p = parte(BLOQUE, Vector3.new(radio * q * 6.4 / n, 0.15, 0.45), cf, if i == 2 then color2 else color, NEON, 0.05)
+			animar(p, t, { CFrame = CFrame.new(suelo) * CFrame.Angles(0, a + (if i == 2 then -1.6 else 1.2), 0) * CFrame.new(0, 0, -radio * q) }, Enum.EasingStyle.Linear)
+			table.insert(piezas, p)
+		end
+	end
+	for k = 0, 3 do
+		local p = parte(BLOQUE, Vector3.new(0.35, 0.12, radio * 1.9), CFrame.new(suelo) * CFrame.Angles(0, k * math.pi / 4, 0), color, NEON, 0.35)
+		table.insert(piezas, p)
+	end
+	local fondo = parte(CILINDRO, Vector3.new(0.1, radio * 2, radio * 2), plano - ARRIBA * 0.1, color, NEON, 0.85)
+	table.insert(piezas, fondo)
+	if haces then
+		for k = 1, 10 do
+			local a, d = k / 10 * math.pi * 2, radio * azar:NextNumber(0.4, 0.95)
+			local base = suelo + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+			local alto = azar:NextNumber(8, 18)
+			local p = parte(BLOQUE, Vector3.new(0.3, 0.5, 0.3), CFrame.new(base), color2, NEON, 0.1)
+			animar(p, t * 0.6, { Size = Vector3.new(0.3, alto, 0.3), CFrame = CFrame.new(base + ARRIBA * alto / 2) })
+			table.insert(piezas, p)
+		end
+		for _, k in { 1, 0.6 } do
+			local p = parte(BLOQUE, Vector3.one * 2.4 * k, CFrame.new(suelo + ARRIBA * 2) * CFrame.Angles(math.rad(45), 0, math.rad(45)), if k == 1 then color else BLANCO)
+			animar(p, t, { CFrame = CFrame.new(suelo + ARRIBA * 9) * CFrame.Angles(math.rad(45), 3, math.rad(45)) })
+			table.insert(piezas, p)
+		end
+	end
+	task.delay(t, function()
+		for _, p in piezas do
+			desvanecer(p, 0.3)
+		end
+	end)
+end
+
+-- Humo oscuro y piedras volando con luz por debajo.
+local function estallido(pos: Vector3, radio: number, color: Color3, color2: Color3)
+	astillas(pos, color, color2, 14, radio * 1.3, 0.4, true)
+	particulas(pos, OSCURO, OSCURO, 12, radio * 2, radio * 0.35, 1, HUMO, -6)
+	particulas(pos, color, color2, 16, radio * 2.4, radio * 0.22, 0.6, LLAMA)
+	for _ = 1, 8 do
+		local dir = azar:NextUnitVector()
+		dir = Vector3.new(dir.X, math.abs(dir.Y) + 0.4, dir.Z).Unit
+		local tam = azar:NextNumber(0.8, 1.9)
+		local p = parte(BLOQUE, Vector3.new(tam, tam * 1.5, tam), CFrame.new(pos) * CFrame.Angles(azar:NextNumber(0, 6), azar:NextNumber(0, 6), 0), OSCURO, Enum.Material.Slate)
+		desvanecer(p, 0.7, { CFrame = CFrame.new(pos + dir * radio * azar:NextNumber(0.9, 1.4)) * CFrame.Angles(azar:NextNumber(0, 6), azar:NextNumber(0, 6), 2) })
+	end
+end
+
+-- Calavera hecha de piezas (para la Maldición). El frente es -Z.
+local function piezasCalavera(tam: number, color: Color3): { { p: BasePart, cf: CFrame } }
+	local claro = Color3.fromRGB(226, 226, 205)
+	local lista = {}
+	local function agrega(forma: Enum.PartType, t: Vector3, cf: CFrame, c: Color3, material: Enum.Material)
+		table.insert(lista, { p = parte(forma, t * tam, CFrame.new(), c, material), cf = CFrame.new(cf.Position * tam) * cf.Rotation })
+	end
+	local LISO = Enum.Material.SmoothPlastic
+	agrega(BLOQUE, Vector3.new(0.6, 0.36, 0.6), CFrame.new(0, -0.5, -0.12), claro, LISO)
+	for _, x in { -0.22, 0.22 } do
+		agrega(BOLA, Vector3.one * 0.34, CFrame.new(x, 0.02, -0.38), Color3.fromRGB(18, 22, 14), LISO)
+		agrega(BOLA, Vector3.one * 0.17, CFrame.new(x, 0.02, -0.52), color, NEON)
+	end
+	agrega(BLOQUE, Vector3.new(0.12, 0.16, 0.08), CFrame.new(0, -0.2, -0.48), Color3.fromRGB(18, 22, 14), LISO)
+	return lista
+end
+
 function Efectos.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
 	local c = color or Color3.fromRGB(255, 50, 40)
 	local cf = CFrame.new(pos.X, 0.3, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
@@ -258,6 +384,7 @@ function Efectos.explosion(familia: string?, pos: Vector3, radio: number, grande
 		return
 	end
 	onda(pos, c1, radio * 1.15, 0.45)
+	estallido(pos, radio, c1, c2)
 	desvanecer(parte(BOLA, Vector3.one * 2, CFrame.new(pos), c2, NEON, 0.1), 0.3, { Size = Vector3.one * radio * 1.7 })
 	desvanecer(parte(BOLA, Vector3.one * 2, CFrame.new(pos), c1, NEON, 0.5), 0.45, { Size = Vector3.one * radio * 2.1 })
 	if familia == "Fuego" then
@@ -269,16 +396,44 @@ function Efectos.explosion(familia: string?, pos: Vector3, radio: number, grande
 	elseif familia == "Rayo" then
 		for _ = 1, 4 do
 			local a = azar:NextNumber() * math.pi * 2
-			rayo(pos, pos + Vector3.new(math.cos(a) * radio, 1, math.sin(a) * radio), c2, 0.3, 0.3)
+			rayo(pos, pos + Vector3.new(math.cos(a) * radio, 1, math.sin(a) * radio), c1, 0.3, 0.3)
 		end
 		Efectos.sonido("choque", pos, 1.7)
+	elseif familia == "Runas" then
+		grietas(pos, radio, c1, 7)
+		escombros(pos, Color3.fromRGB(70, 72, 84), 10, radio)
+		Efectos.sonido("explosion", pos, 0.9)
+	elseif familia == "Maldicion" then
+		particulas(pos, c1, c2, 20, radio * 2, radio * 0.35, 0.9, LLAMA, -10)
+		Efectos.sonido("rugido", pos, 1.8, 0.4)
 	elseif familia == "Martillo" then
-		escombros(pos, Color3.fromRGB(130, 115, 95), 12, radio)
+		grietas(pos, radio * 1.1, c1, 7)
+		escombros(pos, Color3.fromRGB(80, 72, 70), 12, radio)
 		Efectos.sonido("explosion", pos, 0.8)
 	else
 		Efectos.sonido("choque", pos, 0.6)
 	end
 	Efectos.sacudir(0.5, pos)
+end
+
+function Efectos.grieta(familia: string?, pos: Vector3, dir: Vector3, largo: number, ancho: number)
+	local f = if familia then Habilidades.Familias[familia] else nil
+	local c1 = if f then f.color else BLANCO
+	local c2 = if f then f.color2 else BLANCO
+	local suelo = Vector3.new(pos.X, 0.7, pos.Z)
+	desvanecer(parte(BLOQUE, Vector3.new(ancho * 0.7, 0.3, largo), CFrame.lookAt(suelo + dir * largo / 2, suelo + dir * largo), c1, NEON, 0.1), 0.6, { Size = Vector3.new(0.3, 0.1, largo) })
+	for i = 1, 5 do
+		local p = suelo + dir * (largo * i / 5.5)
+		if familia == "Maldicion" then -- vendas que salen del suelo
+			local cf = CFrame.lookAt(p + ARRIBA * 4, p + ARRIBA * 4 + dir) * CFrame.Angles(0, 0, azar:NextNumber(-0.7, 0.7))
+			desvanecer(parte(BLOQUE, Vector3.new(0.9, 9, 0.2), cf, Color3.fromRGB(206, 190, 150), Enum.Material.Fabric), 0.7, { Size = Vector3.new(0.5, 3, 0.2) })
+		else
+			estallido(p, ancho * 0.55, c1, c2)
+		end
+		particulas(p + ARRIBA, c1, c2, 7, 14, 2.2, 0.6, LLAMA)
+	end
+	Efectos.sonido("explosion", pos + dir * largo / 2, 1.2, 0.7)
+	Efectos.sacudir(0.5, pos + dir * largo / 2)
 end
 
 -- ===== Un efecto propio para cada habilidad =====
@@ -305,7 +460,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				lados[q] = lado
 			end
 			task.wait(0.07)
-			mediaLuna(mirando(d, 25 * lado), 7, -75 * lado, 75 * lado, d.color, d.color2, 2.4, 0.2)
+			mediaLuna(mirando(d, 25 * lado), 7, -80 * lado, 80 * lado, d.color, d.color2, 2.8, 0.22)
+			mediaLuna(mirando(d, 25 * lado), 8.6, -60 * lado, 70 * lado, d.color2, d.color2, 1, 0.3)
+			particulas(centroDe(d) + d.dir * 6, d.color2, d.color, 7, 14, 0.9, 0.4, LLAMA)
 			Efectos.sonido("tajo", d.pos, 1.15)
 		end,
 		function(d)
@@ -337,7 +494,13 @@ local VFX: { [string]: { (Datos) -> () } } = {
 	Lanza = {
 		function(d)
 			task.wait(0.1)
-			estela(centroDe(d), d.dir, d.alcance, d.color, BLANCO, 1.1)
+			local c = centroDe(d)
+			estela(c, d.dir, d.alcance, d.color, BLANCO, 1.1)
+			for i = -1, 1, 2 do -- punta de flecha dorada y humo violeta, como en la referencia
+				local fin = c + d.dir * d.alcance
+				desvanecer(parte(BLOQUE, Vector3.new(0.4, 0.5, 4), CFrame.lookAt(fin, fin + d.dir) * CFrame.Angles(0, math.rad(i * 32), 0) * CFrame.new(0, 0, 2), d.color), 0.28)
+			end
+			particulas(c + d.dir * d.alcance * 0.4, d.color2, OSCURO, 6, 7, 2, 0.6, HUMO)
 			Efectos.sonido("soplo", d.pos, 1.5)
 		end,
 		function(d)
@@ -386,7 +549,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			task.wait(0.22)
 			local p = centroDe(d) + d.dir * 6
 			onda(p, d.color, 8, 0.3)
-			escombros(p, Color3.fromRGB(140, 122, 96), 5, 5)
+			grietas(p, 8, d.color2, 5)
+			astillas(p, d.color, d.color2, 8, 8, 0.35, true)
+			escombros(p, Color3.fromRGB(84, 76, 72), 5, 5)
 			Efectos.sonido("choque", p, 0.9)
 			Efectos.sacudir(0.25, p)
 		end,
@@ -468,6 +633,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			Efectos.aviso(d.punto, d.radio, 0.95, d.color)
 			task.wait(0.3)
 			caida(d.punto, Color3.fromRGB(90, 45, 30), 13, 0.64, BOLA, Enum.Material.CrackedLava, true)
+			for i = 1, 5 do -- humo negro que deja al caer
+				task.delay(i * 0.1, particulas, (d.punto + Vector3.new(14, 70, 10)):Lerp(d.punto, (i * 0.16) ^ 2), OSCURO, d.color, 6, 6, 5, 0.9, HUMO, 0)
+			end
 			Efectos.sonido("soplo", d.punto, 0.4, 1.6)
 			task.wait(0.64)
 			Efectos.explosion("Fuego", d.punto + ARRIBA, d.radio, true)
@@ -536,13 +704,13 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			Efectos.aviso(d.punto, d.radio, 0.35, d.color)
 			task.wait(0.35)
 			for _ = 1, 2 do
-				rayo(d.punto + Vector3.new(azar:NextNumber(-8, 8), 85, azar:NextNumber(-8, 8)), d.punto, d.color2, 0.9, 0.4)
+				rayo(d.punto + Vector3.new(azar:NextNumber(-8, 8), 85, azar:NextNumber(-8, 8)), d.punto, d.color, 0.9, 0.4)
 			end
 			Efectos.explosion("Rayo", d.punto + ARRIBA, d.radio, true)
 		end,
 		function(d)
 			local fin = d.pos + d.dir * d.largo
-			rayo(d.pos, fin, d.color2, 0.7, 0.4)
+			rayo(d.pos, fin, d.color, 0.7, 0.4)
 			rayo(d.pos + ARRIBA * 2, fin + ARRIBA * 2, d.color, 0.4, 0.3)
 			destello(d.pos, d.color, 26, 0.3)
 			destello(fin, d.color, 26, 0.4)
@@ -556,7 +724,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				local c = centroDe(d)
 				local a, r = azar:NextNumber() * math.pi * 2, azar:NextNumber(4, d.radio)
 				local p = Vector3.new(c.X + math.cos(a) * r, 0.5, c.Z + math.sin(a) * r)
-				rayo(p + ARRIBA * 70, p, d.color2, 0.6, 0.35)
+				rayo(p + ARRIBA * 70, p, d.color, 0.6, 0.35)
 				onda(p + ARRIBA * 2.6, d.color, 5, 0.3)
 				destello(p + ARRIBA * 3, d.color, 25, 0.25)
 				if azar:NextNumber() < 0.5 then
@@ -565,6 +733,119 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				Efectos.sacudir(0.3, p)
 				task.wait(0.11)
 			end
+		end,
+	},
+	Runas = {
+		function(d)
+			particulas(d.pos + d.dir * 2, d.color, d.color2, 7, 9, 0.8, 0.3)
+			Efectos.sonido("chasquido", d.pos, 0.8, 0.7)
+		end,
+		function(d)
+			sello(d.punto, d.radio, d.color, d.color2, 0.6, true)
+			Efectos.sonido("resorte", d.punto, 0.7)
+			task.wait(0.5)
+			destello(d.punto + ARRIBA * 4, d.color, 45, 0.4)
+			desvanecer(parte(CILINDRO, Vector3.new(4, d.radio * 1.4, d.radio * 1.4), CFrame.new(d.punto + ARRIBA * 2) * CFrame.Angles(0, 0, math.rad(90)), d.color, NEON, 0.35), 0.5, { Size = Vector3.new(38, 1.5, 1.5), CFrame = CFrame.new(d.punto + ARRIBA * 19) * CFrame.Angles(0, 0, math.rad(90)) })
+			astillas(d.punto, d.color, BLANCO, 14, d.radio * 1.3, 0.45, true)
+			Efectos.sonido("explosion", d.punto, 1.5, 0.7)
+			Efectos.sacudir(0.5, d.punto)
+		end,
+		function(d)
+			particulas(d.pos, Color3.fromRGB(90, 92, 110), d.color, 12, 20, 2.4, 0.6, HUMO)
+			Efectos.sonido("resorte", d.pos, 0.7)
+			task.wait(0.27)
+			local fin = d.pos + d.dir * d.largo
+			onda(fin, d.color, d.radio * 1.5, 0.4)
+			grietas(fin, d.radio * 1.5, d.color, 8)
+			escombros(fin, Color3.fromRGB(66, 68, 80), 12, d.radio)
+			astillas(fin, d.color, BLANCO, 10, d.radio * 1.4, 0.4, true)
+			Efectos.sonido("explosion", fin, 0.8)
+			Efectos.sacudir(0.9, fin)
+		end,
+		function(d)
+			sello(d.pos, d.radio * 0.55, d.color, d.color2, 1.2, false)
+			task.wait(0.38)
+			for i = 1, 3 do -- tres oleadas de pilares de roca
+				local c = centroDe(d)
+				local radio = d.radio * i / 3
+				local n = 5 + i * 3
+				for k = 1, n do
+					local a = k / n * math.pi * 2 + i
+					local base = Vector3.new(c.X + math.cos(a) * radio * 0.9, 0, c.Z + math.sin(a) * radio * 0.9)
+					local alto = azar:NextNumber(5, 9)
+					local giro = CFrame.Angles(math.sin(a) * 0.25, a, -math.cos(a) * 0.25)
+					local p = parte(BLOQUE, Vector3.new(2.6, alto, 2.2), CFrame.new(base - ARRIBA * alto) * giro, Color3.fromRGB(66, 68, 82), Enum.Material.Slate)
+					local v = parte(BLOQUE, Vector3.new(2.7, alto * 0.7, 0.3), CFrame.new(base - ARRIBA * alto) * giro, d.color)
+					for _, x in { p, v } do
+						animar(x, 0.12, { CFrame = CFrame.new(base + ARRIBA * alto * 0.3) * giro }, Enum.EasingStyle.Back)
+						task.delay(0.6, desvanecerLuego, x, 0.35)
+					end
+				end
+				onda(c, d.color2, radio, 0.35, 0.3)
+				grietas(c, radio, d.color, 6)
+				Efectos.sonido("explosion", c, 0.7 + i * 0.12, 0.8)
+				Efectos.sacudir(0.8, c)
+				task.wait(0.4)
+			end
+		end,
+	},
+	Maldicion = {
+		function(d)
+			particulas(d.pos + d.dir * 2, d.color, d.color2, 8, 8, 1.1, 0.4, LLAMA)
+			Efectos.sonido("soplo", d.pos, 0.8, 0.7)
+		end,
+		function(d)
+			Efectos.aviso(d.punto, d.radio, 0.3, d.color2)
+			task.wait(0.28)
+			for paso = 1, 16 do -- remolino de arena con destellos verdes
+				for k = 0, 3 do
+					local a = paso * 0.6 + k * math.pi / 2
+					local alto = (paso * 0.9 + k * 2) % 12
+					local radio = d.radio * (0.3 + alto / 12 * 0.6)
+					local p = d.punto + Vector3.new(math.cos(a) * radio, alto + 0.5, math.sin(a) * radio)
+					desvanecer(parte(BLOQUE, Vector3.new(0.7, 0.8, 5), CFrame.lookAt(p, Vector3.new(d.punto.X, p.Y, d.punto.Z)) * CFrame.Angles(0, math.rad(90), 0.2), if k == 0 then d.color else Color3.fromRGB(214, 178, 110), if k == 0 then NEON else Enum.Material.Sand, 0.2), 0.45)
+				end
+				if paso % 4 == 1 then
+					particulas(d.punto + ARRIBA * 4, Color3.fromRGB(206, 172, 108), d.color2, 14, d.radio * 2, 3.4, 0.8, HUMO)
+					Efectos.sonido("soplo", d.punto, 0.6)
+				end
+				task.wait(0.095)
+			end
+		end,
+		function(d)
+			for i = 0, 5 do -- vendas y llamas verdes en el camino
+				local p = d.pos + d.dir * (d.largo * i / 5)
+				desvanecer(parte(BLOQUE, Vector3.new(0.7, 6, 0.2), CFrame.lookAt(p, p + d.dir) * CFrame.Angles(0, 0, azar:NextNumber(-1, 1)), Color3.fromRGB(206, 190, 150), Enum.Material.Fabric), 0.4 + i * 0.08)
+				particulas(p, d.color, d.color2, 7, 7, 1.8, 0.6, LLAMA)
+			end
+			estela(d.pos, d.dir, d.largo, d.color, d.color2, 1.4)
+			Efectos.sonido("soplo", d.pos, 0.6)
+		end,
+		function(d)
+			sello(d.punto, d.radio, d.color2, d.color, 0.9, false)
+			Efectos.sonido("rugido", d.punto, 1.3, 0.7)
+			for i = 1, 14 do -- vendas que salen del suelo y se cierran sobre el centro
+				local a = i / 14 * math.pi * 2
+				local base = d.punto + Vector3.new(math.cos(a) * d.radio, 0, math.sin(a) * d.radio)
+				local alto = d.punto + ARRIBA * 11
+				local p = parte(BLOQUE, Vector3.new(1.1, 0.2, 1), CFrame.lookAt(base, alto), Color3.fromRGB(206, 190, 150), Enum.Material.Fabric)
+				animar(p, 0.75, { Size = Vector3.new(1.1, 0.2, (alto - base).Magnitude), CFrame = CFrame.lookAt(base:Lerp(alto, 0.5), alto) })
+				task.delay(0.95, desvanecerLuego, p, 0.35)
+				task.wait(0.03)
+			end
+			task.wait(0.42)
+			-- la calavera gigante
+			local centro = d.punto + ARRIBA * 12
+			local craneo = parte(BOLA, Vector3.one * 2, CFrame.new(centro), Color3.fromRGB(226, 226, 205), Enum.Material.SmoothPlastic, 0.1)
+			desvanecer(craneo, 0.8, { Size = Vector3.one * 11 })
+			local cam = workspace.CurrentCamera
+			local mira = if cam then CFrame.lookAt(centro, Vector3.new(cam.CFrame.Position.X, centro.Y, cam.CFrame.Position.Z)) else CFrame.new(centro)
+			for _, q in piezasCalavera(10, d.color) do
+				q.p.CFrame = mira * q.cf
+				desvanecer(q.p, 0.8)
+			end
+			Efectos.explosion("Maldicion", d.punto + ARRIBA, d.radio, true)
+			Efectos.sacudir(1.2, d.punto)
 		end,
 	},
 	Sombra = {
@@ -616,33 +897,198 @@ local VFX: { [string]: { (Datos) -> () } } = {
 	},
 }
 
-function Efectos.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?)
+-- ===== Reworks =====
+-- Remate del Rework II: cada reliquia termina a su manera.
+local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
+	Espada = function(p, c1, c2, dir)
+		for i, giro in { 50, -50 } do
+			mediaLuna(CFrame.lookAt(p + ARRIBA * 2, p + ARRIBA * 2 + dir) * CFrame.Angles(0, 0, math.rad(giro)), 9, -85, 85, if i == 1 then c1 else BLANCO, c2, 3.4, 0.35)
+		end
+		chispaX(p + ARRIBA * 2, c2, 12)
+		Efectos.sonido("tajo", p, 0.6, 1.5)
+	end,
+	Lanza = function(p, c1, c2)
+		for i = 0, 7 do -- corona de lanzas que caen a la vez
+			local a = i / 8 * math.pi * 2
+			local fin = Vector3.new(p.X + math.cos(a) * 7, 3, p.Z + math.sin(a) * 7)
+			local cf = CFrame.lookAt(fin + ARRIBA * 34, fin) + Vector3.new(0.01, 0, 0)
+			local x = parte(BLOQUE, Vector3.new(0.6, 0.6, 11), cf, c1)
+			animar(x, 0.14, { CFrame = cf.Rotation + fin }, Enum.EasingStyle.Linear)
+			task.delay(0.35, desvanecerLuego, x, 0.35)
+		end
+		sello(p, 9, c1, c2, 0.4, false)
+		Efectos.sonido("choque", p, 1.3)
+	end,
+	Martillo = function(p, c1, c2)
+		grietas(p, 14, c2, 10)
+		for i = 0, 6 do -- géiseres de lava
+			local a = i / 7 * math.pi * 2
+			local base = Vector3.new(p.X + math.cos(a) * 7, 0, p.Z + math.sin(a) * 7)
+			desvanecer(parte(CILINDRO, Vector3.new(2, 3, 3), CFrame.new(base) * CFrame.Angles(0, 0, math.rad(90)), if i % 2 == 0 then c1 else c2, NEON, 0.1), 0.55, { Size = Vector3.new(22, 0.6, 0.6), CFrame = CFrame.new(base + ARRIBA * 11) * CFrame.Angles(0, 0, math.rad(90)) })
+		end
+		Efectos.sonido("explosion", p, 0.6)
+	end,
+	Fuego = function(p, c1, c2)
+		-- fénix: cuerpo y alas que suben
+		local base = CFrame.new(p + ARRIBA * 3)
+		for _, lado in { -1, 1 } do
+			for k = 0, 5 do
+				local cf = base * CFrame.new(lado * (1.5 + k * 1.5), math.sin(k * 0.6) * 3, 0) * CFrame.Angles(0, 0, lado * math.rad(28 - k * 6))
+				desvanecer(parte(BLOQUE, Vector3.new(2, 4.6 - k * 0.5, 0.5), cf, if k % 2 == 0 then c1 else c2, NEON, 0.1), 0.75, { CFrame = cf + ARRIBA * 15, Size = Vector3.new(1, 1, 0.2) })
+			end
+		end
+		desvanecer(parte(BLOQUE, Vector3.new(1.8, 7, 1.8), base, c2), 0.75, { CFrame = base + ARRIBA * 17 })
+		particulas(p + ARRIBA * 2, c1, c2, 40, 30, 3, 0.9, LLAMA, -20)
+		Efectos.sonido("explosion", p, 1.4)
+	end,
+	Hielo = function(p, c1, c2)
+		for i = 0, 11 do -- flor de cristal
+			local a = i / 12 * math.pi * 2
+			local capa = i % 2
+			local base = CFrame.new(p.X, 0, p.Z) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(-28 - capa * 24), 0, 0)
+			local x = parte(BLOQUE, Vector3.new(2.2, 0.5, 0.9), base, c1:Lerp(c2, capa), Enum.Material.Glass, 0.1)
+			animar(x, 0.14, { Size = Vector3.new(2.2, 12 - capa * 3, 0.9), CFrame = base * CFrame.new(0, 6 - capa * 1.5, 0) }, Enum.EasingStyle.Back)
+			task.delay(0.75, desvanecerLuego, x, 0.4)
+		end
+		particulas(p + ARRIBA * 2, c2, c1, 24, 26, 2.4, 0.9, HUMO)
+		Efectos.sonido("chasquido", p, 0.5, 1.6)
+	end,
+	Rayo = function(p, c1, c2)
+		for i = 0, 5 do
+			local a = i / 6 * math.pi * 2
+			local q = p + Vector3.new(math.cos(a) * 8, 0, math.sin(a) * 8)
+			rayo(q + ARRIBA * 60, q, c1, 0.7, 0.4)
+			rayo(q, p, c2, 0.4, 0.4)
+		end
+		destello(p + ARRIBA * 3, c1, 55, 0.35)
+		Efectos.sonido("choque", p, 1.4, 1.4)
+	end,
+	Runas = function(p, c1, c2)
+		sello(p, 11, c1, c2, 0.45, true)
+		escombros(p, Color3.fromRGB(66, 68, 82), 10, 9)
+		Efectos.sonido("explosion", p, 1)
+	end,
+	Maldicion = function(p, c1, c2)
+		for i = 0, 5 do -- almas que salen en espiral
+			local a = i / 6 * math.pi * 2
+			local desde = CFrame.new(p + ARRIBA * 2) * CFrame.Angles(0, a, 0)
+			for _, q in piezasCalavera(2.6, c1) do
+				q.p.CFrame = desde * q.cf
+				desvanecer(q.p, 0.8, { CFrame = desde * CFrame.new(0, 7, -10) * q.cf })
+			end
+			desvanecer(parte(BOLA, Vector3.one * 2.5, desde, Color3.fromRGB(226, 226, 205), Enum.Material.SmoothPlastic), 0.8, { CFrame = desde * CFrame.new(0, 7, -10) })
+		end
+		particulas(p + ARRIBA * 2, c1, c2, 30, 26, 2.6, 0.9, LLAMA)
+		Efectos.sonido("rugido", p, 1.9, 0.5)
+	end,
+	Sombra = function(p, c1, c2)
+		local centro = p + ARRIBA * 5
+		desvanecer(parte(BOLA, Vector3.one * 13, CFrame.new(centro), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic, 0.05), 0.5, { Size = Vector3.one })
+		for i = 1, 16 do -- todo se curva hacia el agujero
+			local dir = azar:NextUnitVector()
+			local x = centro + dir * 14
+			desvanecer(parte(BLOQUE, Vector3.new(0.4, 0.4, 6), CFrame.lookAt(x, centro), if i % 2 == 0 then c1 else c2), 0.4, { CFrame = CFrame.lookAt(centro + dir, centro) })
+		end
+		aro(p + ARRIBA, c1, 14, 0.5, 3)
+		Efectos.sonido("soplo", p, 0.4, 1.6)
+	end,
+}
+
+local function colores(familia: string, rareza: number): (Color3, Color3)
+	local f = Habilidades.Familias[familia]
+	-- las reliquias muy raras cambian el color del efecto
+	return f.color, if rareza >= 5 then Botin.Rarezas[rareza].color else f.color2
+end
+
+function Efectos.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3)
+	local fn = REMATES[familia]
+	if fn then
+		local c1, c2 = colores(familia, rareza)
+		local suelo = Vector3.new(pos.X, 0.6, pos.Z)
+		destello(suelo + ARRIBA * 4, c1, 50, 0.4)
+		astillas(suelo + ARRIBA * 2, c1, c2, 12, 13, 0.4, true)
+		onda(suelo + ARRIBA * 2.6, c1, 12, 0.4, 0.3)
+		fn(suelo, c1, c2, dir)
+		Efectos.sacudir(0.8, pos)
+	end
+end
+
+function Efectos.despertar(familia: string, pos: Vector3)
+	local c1, c2 = colores(familia, 1)
+	sello(pos, 12, c1, c2, 1.4, true)
+	Efectos.sonido("victoria", pos, 0.8)
+	task.wait(0.7)
+	Efectos.remate(familia, 1, pos, Vector3.new(0, 0, -1))
+	desvanecer(parte(CILINDRO, Vector3.new(90, 10, 10), CFrame.new(pos + ARRIBA * 42) * CFrame.Angles(0, 0, math.rad(90)), c1, NEON, 0.35), 1.1, { Size = Vector3.new(90, 0.5, 0.5) })
+end
+
+function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)
+	task.wait(0.3)
+	particulas(pos, color, BLANCO, 24, 9, 1.1, 0.9, nil, -10)
+	aro(pos - ARRIBA * 2, color, 6, 0.5, 0.5)
+	if objeto == "Amuleto" then
+		desvanecer(parte(BOLA, Vector3.one * 5, CFrame.new(pos), color, Enum.Material.ForceField, 0.1), 0.9, { Size = Vector3.one * 9 })
+	elseif objeto == "PiedraRegreso" then
+		sello(pos, 6, color, BLANCO, 2.5, true)
+	end
+	Efectos.sonido(if objeto == "Amuleto" then "resorte" else "recoger", pos, 0.9)
+end
+
+function Efectos.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number)
 	local f = Habilidades.Familias[familia]
 	local fn = VFX[familia] and VFX[familia][indice]
 	if not f or not fn then
 		return
 	end
 	local h = f.habilidades[indice]
-	local color2 = f.color2
-	if rareza >= 5 then
-		color2 = Botin.Rarezas[rareza].color -- las reliquias muy raras cambian el color del efecto
+	local area = Config.areaMejora(rework)
+	local color, color2 = colores(familia, rareza)
+	if rareza >= 5 and indice > 1 then
+		aro(pos - ARRIBA * 2, color2, 9, 0.45, 0.8)
+	end
+	if rework >= 1 then -- despierta: sello bajo los pies, brillo y más chispas
 		if indice > 1 then
-			aro(pos - ARRIBA * 2, color2, 9, 0.45, 0.8)
+			sello(pos, 6 + rework * 2, color, color2, 0.45, rework >= 2)
+			destello(pos, color, 34, 0.4)
+			astillas(pos, color, color2, 6 + rework * 5, 9 + rework * 3, 0.4, true)
+		else
+			particulas(pos + dir * 3, color, color2, 5 + rework * 4, 16, 1.2, 0.35)
 		end
 	end
-	task.spawn(fn, { pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = f.color, color2 = color2, radio = h.radio, alcance = h.alcance, quien = quien })
+	task.spawn(fn, { pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = color, color2 = color2, radio = h.radio * area, alcance = if h.forma == "cono" then h.alcance * area else h.alcance, quien = quien })
 end
 Efectos.VFX = VFX
 
 -- ===== Proyectiles =====
-type Vuelo = { cuerpo: BasePart, dir: Vector3, velocidad: number, queda: number, giro: number, ancho: boolean }
+type Vuelo = { cuerpo: BasePart, dir: Vector3, velocidad: number, queda: number, giro: number, gira: boolean, extras: { { p: BasePart, cf: CFrame } } }
 local vuelos: { [number]: Vuelo } = {}
 
-function Efectos.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number)
+function Efectos.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number, rework: number)
 	local f = Habilidades.Familias[familia]
 	local d = math.clamp(tam * 0.75, 1.6, 6)
 	local espada = familia == "Espada"
-	local p = parte(if espada then BLOQUE else BOLA, if espada then Vector3.new(13, 0.5, 2.4) else Vector3.one * d, CFrame.lookAt(pos, pos + dir), if familia == "Sombra" then f.color2 else f.color)
+	d *= 1 + rework * 0.15
+	local color = if familia == "Sombra" then f.color2 elseif familia == "Maldicion" then Color3.fromRGB(226, 226, 205) elseif familia == "Runas" then Color3.fromRGB(70, 72, 86) else f.color
+	local material = if familia == "Maldicion" then Enum.Material.SmoothPlastic elseif familia == "Runas" then Enum.Material.Slate else NEON
+	local p = parte(if espada or familia == "Runas" then BLOQUE else BOLA, if espada then Vector3.new(13, 0.5, 2.4) else Vector3.one * d, CFrame.lookAt(pos, pos + dir), color, material)
+	local extras: { { p: BasePart, cf: CFrame } } = {}
+	if familia == "Maldicion" then
+		extras = piezasCalavera(d, f.color)
+	elseif familia == "Runas" then
+		for _, t in { Vector3.new(1.06, 0.26, 1.06), Vector3.new(0.26, 1.06, 1.06), Vector3.new(1.06, 1.06, 0.26) } do
+			table.insert(extras, { p = parte(BLOQUE, t * d, p.CFrame, f.color), cf = CFrame.new() })
+		end
+	elseif espada then -- luna: puntas curvadas hacia atrás
+		for _, lado in { -1, 1 } do
+			table.insert(extras, { p = parte(BLOQUE, Vector3.new(5, 0.4, 1.7), p.CFrame, f.color2), cf = CFrame.new(lado * 8, 0, 1.8) * CFrame.Angles(0, -lado * 0.75, 0) })
+		end
+	end
+	if rework >= 1 then -- cristales que giran con el proyectil
+		for i = 1, rework * 2 do
+			local a = i / (rework * 2) * math.pi * 2
+			table.insert(extras, { p = parte(BLOQUE, Vector3.one * 0.7, p.CFrame, f.color2), cf = CFrame.new(math.cos(a) * (d * 0.8 + 0.6), math.sin(a) * (d * 0.8 + 0.6), 0) })
+		end
+	end
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	local medio = if espada then Vector3.new(6, 0, 0) else Vector3.new(0, d / 2, 0)
 	a0.Position, a1.Position = medio, -medio
@@ -660,12 +1106,14 @@ function Efectos.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 	l.Range = 14 + tam
 	l.Brightness = 3
 	l.Parent = p
-	if familia == "Fuego" then
+	if familia == "Fuego" or familia == "Maldicion" then
 		local fuego = Instance.new("Fire")
 		fuego.Size = d * 1.6
+		fuego.Color = f.color
+		fuego.SecondaryColor = f.color2
 		fuego.Parent = p
 	end
-	vuelos[id] = { cuerpo = p, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, ancho = espada }
+	vuelos[id] = { cuerpo = p, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, gira = not espada and familia ~= "Maldicion", extras = extras }
 end
 
 function Efectos.terminar(id: number)
@@ -673,6 +1121,9 @@ function Efectos.terminar(id: number)
 	if v then
 		vuelos[id] = nil
 		v.cuerpo:Destroy()
+		for _, q in v.extras do
+			q.p:Destroy()
+		end
 	end
 end
 
@@ -696,6 +1147,9 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 	animar(b, 0.7, { StudsOffset = Vector3.new(0, 4, 0) })
 	animar(t, 0.7, { TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 	Debris:AddItem(ancla, 0.75)
+	if f and cantidad >= 5 then
+		chispaX(pos - ARRIBA * 2, f.color, if ventaja > 1 then 5 else 3.4)
+	end
 end
 
 function Efectos.estado(pos: Vector3, efecto: string, dur: number)
@@ -716,13 +1170,18 @@ function Efectos.estado(pos: Vector3, efecto: string, dur: number)
 end
 
 function Efectos.muerte(pos: Vector3, tipo: string)
-	local jefe = tipo == "Coloso"
-	particulas(pos + ARRIBA * 4, Color3.fromRGB(150, 60, 255), BLANCO, if jefe then 120 else 25, if jefe then 60 else 20, if jefe then 3 else 1.2, 1)
-	escombros(pos, Color3.fromRGB(130, 120, 110), if jefe then 26 else 8, if jefe then 18 else 5)
+	local info = Config.Enemigos[tipo]
+	local jefe = info ~= nil and info.jefe ~= nil
+	local f = Habilidades.Familias[if info and info.elemento then info.elemento else "Runas"]
+	local color = f.color
+	particulas(pos + ARRIBA * 4, color, BLANCO, if jefe then 120 else 25, if jefe then 60 else 20, if jefe then 3 else 1.2, 1)
+	escombros(pos, Color3.fromRGB(74, 74, 84), if jefe then 26 else 8, if jefe then 18 else 5)
 	Efectos.sonido(if jefe then "explosion" else "muerte", pos, if jefe then 0.5 else 0.9)
 	if jefe then
+		sello(pos, 24, color, f.color2, 1.2, true)
 		for i = 1, 4 do
-			aro(pos + ARRIBA * 2, Color3.fromRGB(150, 60, 255), 14 * i, 0.8, 4)
+			aro(pos + ARRIBA * 2, color, 14 * i, 0.8, 4)
+			astillas(pos + ARRIBA * 8, color, f.color2, 12, 26, 0.6)
 			task.wait(0.15)
 		end
 		Efectos.sonido("victoria")
@@ -787,7 +1246,10 @@ function Efectos.iniciar()
 			v.queda -= avance
 			v.giro += dt * 14
 			local pos = v.cuerpo.Position + v.dir * avance
-			v.cuerpo.CFrame = CFrame.lookAt(pos, pos + v.dir) * CFrame.Angles(0, 0, if v.ancho then 0 else v.giro)
+			v.cuerpo.CFrame = CFrame.lookAt(pos, pos + v.dir) * CFrame.Angles(0, 0, if v.gira then v.giro else 0)
+			for _, q in v.extras do
+				q.p.CFrame = v.cuerpo.CFrame * q.cf
+			end
 			if v.queda <= 0 then
 				Efectos.terminar(id)
 			end

@@ -13,14 +13,14 @@ local function juntar(x, z)
 	mirar(a, raiz(b).Position)
 end
 juntar(20, -8)
-M.remoto(a, "Usar", 1, raiz(b).Position) M.avanzar(0.6)
+M.remoto(a, "Usar", "arma", 1, raiz(b).Position) M.avanzar(0.6)
 revisar("En el refugio no hay daño", hum(b).Health == 100)
 juntar(0, -120)
-M.remoto(a, "Usar", 1, raiz(b).Position) M.avanzar(0.6)
+M.remoto(a, "Usar", "arma", 1, raiz(b).Position) M.avanzar(0.6)
 revisar("En las ruinas no hay daño entre jugadores", eb.entidad.peleando < 0)
 juntar(-40, 165)
 local antes = hum(b).Health
-M.remoto(a, "Usar", 1, raiz(b).Position) M.avanzar(0.3)
+M.remoto(a, "Usar", "arma", 1, raiz(b).Position) M.avanzar(0.3)
 revisar("En la zona roja sí", hum(b).Health == antes - 5, antes - hum(b).Health)
 
 -- un teletransporte con trampas se deshace
@@ -77,13 +77,17 @@ revisar("Vencer otra vez al mismo no da premio", ea.partida.monedas == 150 and e
 M.avanzar(6)
 teletransportar(a, 0, -120) M.avanzar(3)
 local nan = 0 / 0
-local usos = function() return (atr(a, "Uso1") or 0) + (atr(a, "Uso2") or 0) + (atr(a, "Uso3") or 0) + (atr(a, "Uso4") or 0) end
-local u = usos()
-M.remoto(a, "Usar", nan, v3()) M.remoto(a, "Usar", 1, v3(nan, 0, 0)) M.remoto(a, "Usar", 1, v3(math.huge, 0, 0)) M.remoto(a, "Usar", 9, v3())
-M.remoto(a, "Usar", "1", v3()) M.remoto(a, "Usar", 1.5, v3()) M.remoto(a, "Usar") M.remoto(a, "Usar", 1, {}) M.remoto(a, "Usar", 1, { X = 1, Y = 1, Z = 1 })
-revisar("Datos falsos: ninguna habilidad se dispara", usos() == u, usos() - u)
-for _ = 1, 200 do M.remoto(a, "Usar", 1, v3(0, 0, -200)) end
-revisar("200 ataques en un instante cuentan como 1", usos() == u + 1, usos() - u)
+local usos = contarUsos()
+local u = usos(a)
+for _, x in { { nan, v3() }, { 1, v3(nan, 0, 0) }, { 1, v3(math.huge, 0, 0) }, { 9, v3() }, { 0, v3() }, { "1", v3() }, { 1.5, v3() }, {}, { 1, {} }, { 1, { X = 1, Y = 1, Z = 1 } } } do
+	M.remoto(a, "Usar", "arma", x[1], x[2])
+	M.remoto(a, "Usar", "poder", x[1], x[2])
+end
+for _, t in { "objeto", "", "Espada", 1, nan, {}, true } do M.remoto(a, "Usar", t, 1, v3(0, 0, -200)) end
+M.remoto(a, "Usar") M.remoto(a, "Usar", nil, 1, v3())
+revisar("Datos falsos: ninguna habilidad se dispara", usos(a) == u, usos(a) - u)
+for _ = 1, 200 do M.remoto(a, "Usar", "arma", 1, v3(0, 0, -200)) M.remoto(a, "Usar", "poder", 1, v3(0, 0, -200)) end
+revisar("400 ataques en un instante cuentan como 1", usos(a) == u + 1, usos(a) - u)
 M.remoto(a, "Equipar", "Sombra|8") M.remoto(a, "Equipar", nil) M.remoto(a, "Equipar", string.rep("x", 9999))
 revisar("No equipa lo que no tiene", atr(a, "Poder") ~= "Sombra|8")
 ea.partida.puntos = 0 -- la victoria pudo subirlo de nivel

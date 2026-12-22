@@ -21,7 +21,11 @@ export type Partida = {
 	objetos: { [string]: boolean }, -- "Espada|3" = true
 	arma: string,
 	poder: string,
-	intentosJefe: number,
+	intentos: { [string]: number }, -- victorias seguidas sobre cada jefe sin sacar su poder
+	consumibles: { [string]: number },
+	mejoras: { [string]: number }, -- familia -> nivel de mejora (0 a 10)
+	reworks: { [string]: number }, -- familia -> 0, 1 o 2
+	esencias: number,
 	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
 	mision: number,
 	avance: number,
@@ -43,12 +47,20 @@ do
 	end
 end
 
+function Datos.sinPuntos(): { [string]: number }
+	local a = {}
+	for _, nombre in Config.Atributos do
+		a[nombre] = 0
+	end
+	return a
+end
+
 function Datos.nueva(): Partida
 	return {
 		version = 1, nivel = 1, exp = 0, puntos = 0,
-		atributos = { Vida = 0, Arma = 0, Poder = 0, Energia = 0 },
+		atributos = Datos.sinPuntos(),
 		monedas = 0, objetos = { ["Espada|1"] = true }, arma = "Espada|1", poder = "",
-		intentosJefe = 0, cofres = {}, mision = 1, avance = 0, victorias = 0,
+		intentos = {}, consumibles = {}, mejoras = {}, reworks = {}, esencias = 0, cofres = {}, mision = 1, avance = 0, victorias = 0,
 	}
 end
 
@@ -68,7 +80,25 @@ function Datos.normalizar(crudo: any): Partida
 	p.nivel = entero(crudo.nivel, 1, 1, Config.NivelMaximo)
 	p.exp = entero(crudo.exp, 0, 0, 1e9)
 	p.monedas = entero(crudo.monedas, 0, 0, 1e9)
-	p.intentosJefe = entero(crudo.intentosJefe, 0, 0, 1000)
+	if type(crudo.intentos) == "table" then
+		for _, jefe in Config.OrdenJefes do
+			p.intentos[jefe] = entero(crudo.intentos[jefe], 0, 0, 1000)
+		end
+	end
+	if type(crudo.consumibles) == "table" then
+		for _, id in Config.OrdenObjetos do
+			p.consumibles[id] = entero(crudo.consumibles[id], 0, 0, Config.TopeObjetos)
+		end
+	end
+	p.esencias = entero(crudo.esencias, 0, 0, 1e6)
+	for _, familia in Habilidades.Orden do
+		local nivel = if type(crudo.mejoras) == "table" then entero(crudo.mejoras[familia], 0, 0, Config.Mejora.Tope) else 0
+		local rework = if type(crudo.reworks) == "table" then entero(crudo.reworks[familia], 0, 0, #Config.Mejora.Rework) else 0
+		while rework > 0 and nivel < Config.Mejora.Rework[rework].nivel do
+			rework -= 1
+		end
+		p.mejoras[familia], p.reworks[familia] = nivel, rework
+	end
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
 	p.avance = entero(crudo.avance, 0, 0, 1000)
 	p.victorias = entero(crudo.victorias, 0, 0, 1e9)
@@ -82,7 +112,7 @@ function Datos.normalizar(crudo: any): Partida
 	-- los puntos libres se calculan: nunca hay más de los que da tu nivel
 	local total = (p.nivel - 1) * Config.PuntosPorNivel
 	if gastados > total then
-		p.atributos = { Vida = 0, Arma = 0, Poder = 0, Energia = 0 }
+		p.atributos = Datos.sinPuntos()
 		gastados = 0
 	end
 	p.puntos = total - gastados

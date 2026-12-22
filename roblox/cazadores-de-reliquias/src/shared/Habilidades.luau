@@ -14,7 +14,7 @@ export type Habilidad = {
 	efecto: Efecto?, duracion: number?, roba: number?,
 }
 export type Familia = {
-	nombre: string, icono: string, tipo: "arma" | "poder", color: Color3, color2: Color3,
+	nombre: string, corto: string, icono: string, tipo: "arma" | "poder", color: Color3, color2: Color3,
 	fuerteContra: string, debilContra: string, soloJefe: boolean?, habilidades: { Habilidad },
 }
 
@@ -23,8 +23,8 @@ local Habilidades = {}
 Habilidades.Familias = {
 	-- ===== ARMAS: Espada > Lanza > Martillo > Espada =====
 	Espada = {
-		nombre = "Espada del Guardián", icono = "🗡️", tipo = "arma",
-		color = Color3.fromRGB(190, 225, 255), color2 = Color3.fromRGB(90, 160, 255),
+		nombre = "Espada del Guardián", corto = "Espada", icono = "🗡️", tipo = "arma",
+		color = Color3.fromRGB(255, 214, 130), color2 = Color3.fromRGB(255, 110, 30),
 		fuerteContra = "Lanza", debilContra = "Martillo",
 		habilidades = {
 			{ nombre = "Tajo", icono = "🗡️", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo rápido" },
@@ -34,8 +34,8 @@ Habilidades.Familias = {
 		},
 	},
 	Lanza = {
-		nombre = "Lanza del Cazador", icono = "🔱", tipo = "arma",
-		color = Color3.fromRGB(190, 255, 190), color2 = Color3.fromRGB(70, 200, 120),
+		nombre = "Lanza del Cazador", corto = "Lanza", icono = "🔱", tipo = "arma",
+		color = Color3.fromRGB(255, 226, 160), color2 = Color3.fromRGB(125, 90, 235),
 		fuerteContra = "Martillo", debilContra = "Espada",
 		habilidades = {
 			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 11, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
@@ -45,8 +45,8 @@ Habilidades.Familias = {
 		},
 	},
 	Martillo = {
-		nombre = "Martillo del Titán", icono = "🔨", tipo = "arma",
-		color = Color3.fromRGB(255, 210, 150), color2 = Color3.fromRGB(230, 130, 50),
+		nombre = "Martillo del Titán", corto = "Martillo", icono = "🔨", tipo = "arma",
+		color = Color3.fromRGB(255, 180, 80), color2 = Color3.fromRGB(235, 90, 20),
 		fuerteContra = "Espada", debilContra = "Lanza",
 		habilidades = {
 			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 19, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "GolpeSuelo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
@@ -55,9 +55,9 @@ Habilidades.Familias = {
 			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 48, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
 		},
 	},
-	-- ===== PODERES: Fuego > Hielo > Rayo > Sombra > Fuego =====
+	-- ===== PODERES: Fuego > Hielo > Runas > Rayo > Maldicion > Sombra (Eclipse) > Fuego =====
 	Fuego = {
-		nombre = "Reliquia de Fuego", icono = "🔥", tipo = "poder",
+		nombre = "Reliquia de Fuego", corto = "Fuego", icono = "🔥", tipo = "poder",
 		color = Color3.fromRGB(255, 130, 30), color2 = Color3.fromRGB(255, 220, 80),
 		fuerteContra = "Hielo", debilContra = "Sombra",
 		habilidades = {
@@ -68,9 +68,9 @@ Habilidades.Familias = {
 		},
 	},
 	Hielo = {
-		nombre = "Reliquia de Hielo", icono = "❄️", tipo = "poder",
+		nombre = "Reliquia de Hielo", corto = "Hielo", icono = "❄️", tipo = "poder",
 		color = Color3.fromRGB(140, 225, 255), color2 = Color3.fromRGB(240, 252, 255),
-		fuerteContra = "Rayo", debilContra = "Fuego",
+		fuerteContra = "Runas", debilContra = "Fuego",
 		habilidades = {
 			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 8, energia = 3, espera = 0.45, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
 			{ nombre = "Picos de hielo", icono = "🧊", forma = "linea", dano = 24, energia = 24, espera = 8, alcance = 42, radio = 5, pose = "GolpeSuelo", retraso = 0.25, efecto = "congelar", duracion = 1.2, texto = "Congela a los que toca" },
@@ -79,9 +79,9 @@ Habilidades.Familias = {
 		},
 	},
 	Rayo = {
-		nombre = "Reliquia de Rayo", icono = "⚡", tipo = "poder",
-		color = Color3.fromRGB(255, 240, 90), color2 = Color3.fromRGB(150, 130, 255),
-		fuerteContra = "Sombra", debilContra = "Hielo",
+		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder",
+		color = Color3.fromRGB(125, 125, 255), color2 = Color3.fromRGB(255, 215, 120),
+		fuerteContra = "Maldicion", debilContra = "Runas",
 		habilidades = {
 			{ nombre = "Chispa", icono = "⚡", forma = "proyectil", dano = 7, energia = 3, espera = 0.36, alcance = 60, radio = 2.5, pose = "Lanzar", retraso = 0.05, velocidad = 150, texto = "Muy rápida" },
 			{ nombre = "Relámpago", icono = "🌩️", forma = "area", dano = 27, energia = 24, espera = 7, alcance = 60, radio = 8, pose = "Alzar", retraso = 0.35, efecto = "aturdir", duracion = 0.6, texto = "Un rayo cae del cielo" },
@@ -89,10 +89,32 @@ Habilidades.Familias = {
 			{ nombre = "Tormenta", icono = "⛈️", forma = "circulo", dano = 10, energia = 42, espera = 16, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.4, golpes = 5, intervalo = 0.35, efecto = "lento", duracion = 0.5, texto = "Caen rayos a tu alrededor" },
 		},
 	},
+	Runas = {
+		nombre = "Reliquia del Guardián", corto = "Runas", icono = "🔶", tipo = "poder", soloJefe = true,
+		color = Color3.fromRGB(255, 190, 70), color2 = Color3.fromRGB(255, 120, 30),
+		fuerteContra = "Rayo", debilContra = "Hielo",
+		habilidades = {
+			{ nombre = "Fragmento rúnico", icono = "🔶", forma = "proyectil", dano = 10, energia = 3, espera = 0.55, alcance = 65, radio = 3, pose = "Lanzar", retraso = 0.08, velocidad = 85, texto = "Lanza una piedra con runas" },
+			{ nombre = "Círculo rúnico", icono = "🔆", forma = "area", dano = 26, energia = 24, espera = 8, alcance = 55, radio = 10, pose = "Alzar", retraso = 0.5, efecto = "elevar", duracion = 0.7, texto = "Un sello de luz levanta a los rivales" },
+			{ nombre = "Salto del coloso", icono = "🪨", forma = "embestida", dano = 24, energia = 22, espera = 9, alcance = 36, radio = 8, pose = "Salto", efecto = "aturdir", duracion = 0.6, texto = "Caes como una roca y aturdes" },
+			{ nombre = "Despertar del coloso", icono = "🗿", forma = "circulo", dano = 15, energia = 42, espera = 16, alcance = 0, radio = 21, pose = "GolpeSuelo", retraso = 0.4, golpes = 3, intervalo = 0.4, efecto = "empujar", texto = "El suelo se parte en tres oleadas" },
+		},
+	},
+	Maldicion = {
+		nombre = "Reliquia del Faraón", corto = "Maldición", icono = "💀", tipo = "poder", soloJefe = true,
+		color = Color3.fromRGB(150, 235, 90), color2 = Color3.fromRGB(255, 210, 90),
+		fuerteContra = "Sombra", debilContra = "Rayo",
+		habilidades = {
+			{ nombre = "Calavera espectral", icono = "💀", forma = "proyectil", dano = 10, energia = 3, espera = 0.55, alcance = 75, radio = 3, pose = "Lanzar", retraso = 0.08, velocidad = 80, texto = "Un cráneo en llamas verdes" },
+			{ nombre = "Plaga de arena", icono = "🏜️", forma = "area", dano = 7, energia = 25, espera = 9, alcance = 55, radio = 13, pose = "Alzar", retraso = 0.3, golpes = 5, intervalo = 0.3, efecto = "lento", duracion = 0.8, texto = "Tormenta de arena que frena" },
+			{ nombre = "Paso de la momia", icono = "🧟", forma = "embestida", dano = 20, energia = 20, espera = 8, alcance = 38, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
+			{ nombre = "Juicio del faraón", icono = "⚱️", forma = "area", dano = 42, energia = 42, espera = 16, alcance = 55, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "congelar", duracion = 1.1, texto = "Vendas malditas atrapan a todos" },
+		},
+	},
 	Sombra = {
-		nombre = "Reliquia del Eclipse", icono = "🌑", tipo = "poder", soloJefe = true,
+		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌑", tipo = "poder", soloJefe = true,
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
-		fuerteContra = "Fuego", debilContra = "Rayo",
+		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
 			{ nombre = "Garra umbría", icono = "🌑", forma = "cono", dano = 12, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
 			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 24, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
@@ -102,7 +124,7 @@ Habilidades.Familias = {
 	},
 } :: { [string]: Familia }
 
-Habilidades.Orden = { "Espada", "Lanza", "Martillo", "Fuego", "Hielo", "Rayo", "Sombra" }
+Habilidades.Orden = { "Espada", "Lanza", "Martillo", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra" }
 
 -- 1 = normal, >1 = ventaja, <1 = desventaja
 function Habilidades.ventaja(atacante: string, defensor: string?): number

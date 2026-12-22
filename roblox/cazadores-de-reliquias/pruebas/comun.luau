@@ -87,3 +87,84 @@ local function abrirCofre(j, id)
 		end
 	end
 end
+-- Cuenta las habilidades que el servidor de verdad ejecuta, por persona.
+local function contarUsos()
+	local C = M.modulo("ServerScriptService/Juego/Combate")
+	local original, usos = C.ejecutar, {}
+	C.ejecutar = function(ent, familia, indice, ...)
+		if ent.jugador then
+			usos[ent.jugador] = (usos[ent.jugador] or 0) + 1
+			usos.ultima = familia .. indice
+		end
+		return original(ent, familia, indice, ...)
+	end
+	return function(j) return usos[j] or 0, usos.ultima end
+end
+-- Robots con nivel y reliquias dados pelean contra un jefe hasta vencerlo. Devuelve segundos y muertes.
+local function peleaDeJefe(tipo, equipo, limite)
+	local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local zona = Config.Enemigos[tipo].jefe.zona
+	local cx, cz = (zona.x0 + zona.x1) / 2, (zona.z0 + zona.z1) / 2
+	local function jefe() return M.workspace.Enemigos:FindFirstChild(tipo) end
+	for i, j in equipo do teletransportar(j, cx + i * 8 - 8, cz + 25) end
+	M.avanzar(1.5)
+	local inicio, muertes, turno, antes = M.tiempo(), 0, 0, {}
+	while jefe() and M.tiempo() - inicio < limite and #M.errores == 0 do
+		for i, j in equipo do
+			local b = jefe()
+			if b and vivo(j) then
+				antes[j] = true
+				if not Config.dentro(zona, raiz(j).Position) then teletransportar(j, cx + i * 8 - 8, cz + 25) end
+				local pos = raiz(j).Position
+				local d = plano(b.Position - pos).Magnitude
+				local lejos = if turno % 60 < 30 then 26 else 12
+				robots[j].destino, robots[j].cerca = b.Position, lejos
+				turno += 1
+				if d < 34 then
+					mirar(j, b.Position)
+					local cerca = d < 18
+					local k = turno % 6
+					M.pulsar(j, if k == 1 then "Poder2" elseif k == 3 then "Poder3" elseif k == 5 then "Poder4" elseif cerca then ({ [0] = "Arma2", [2] = "Arma3", [4] = "Arma4" })[k] else "Poder1")
+					M.pulsar(j, if cerca then "Arma1" else "Poder1")
+				end
+				if hum(j).Health < hum(j).MaxHealth * 0.4 and (J.estado(j).partida.consumibles.PocionVida or 0) > 0 and turno % 5 == 0 then
+					M.tocarBarra(j, "Poción de vida")
+					M.avanzar(0.07)
+					M.usarHerramienta(j)
+				end
+				if turno % 13 == 0 then
+					hum(j).MoveDirection = (b.Position - pos):Cross(v3(0, 1, 0)).Unit
+					M.pulsar(j, "Esquivar")
+				end
+			elseif antes[j] then
+				antes[j] = false
+				muertes += 1
+			end
+		end
+		M.avanzar(0.12)
+	end
+	return jefe() == nil, math.floor(M.tiempo() - inicio), muertes
+end
+-- Prepara un robot: nivel (con sus puntos repartidos), reliquias y mejoras.
+local function preparar(j, nivel, reliquias, mejora, rework)
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local e = J.estado(j)
+	e.partida.nivel, e.partida.puntos = nivel, (nivel - 1) * 3
+	local i = 0
+	while e.partida.puntos > 0 and i < 400 do
+		i += 1
+		M.remoto(j, "SubirAtributo", ({ "Vida", "Arma", "Poder", "Velocidad", "Energia", "Vida", "Poder" })[i % 7 + 1])
+		M.avanzar(0.07)
+	end
+	for _, x in reliquias do
+		local f, r = string.match(x, "(%a+)|(%d)")
+		e.partida.mejoras[f], e.partida.reworks[f] = mejora or 0, rework or 0
+		M.lanzarEn("servidor", function() J.darObjeto(j, f, tonumber(r), "prueba") end)
+		M.avanzar(0.5)
+		M.remoto(j, "Equipar", x)
+		M.avanzar(0.4)
+	end
+	M.lanzarEn("servidor", function() J.darConsumible(j, "PocionVida", 5) end)
+	return e
+end

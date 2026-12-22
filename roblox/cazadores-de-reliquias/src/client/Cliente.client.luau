@@ -126,9 +126,12 @@ local function apuntar(r: BasePart, alcance: number): Vector3
 end
 
 -- ===== Usar habilidades =====
-local function usar(i: number)
+local function usar(tipo: string, i: number)
 	local c, r = miCuerpo()
-	local familia, rareza = Interfaz.equipada()
+	local familia, rareza = Interfaz.equipada(tipo)
+	if not familia and tipo == "poder" then
+		Interfaz.avisar("Aún no tienes poderes: abre cofres o vence jefes", "mal")
+	end
 	if not c or not r or not familia then
 		return
 	end
@@ -152,8 +155,8 @@ local function usar(i: number)
 		mirar = hacia.Unit
 		girarHasta = ahora + 0.3
 	end
-	Animaciones.tocar(c, h.pose) -- la animación propia empieza ya, sin esperar al servidor
-	Remotos.Usar:FireServer(i, punto)
+	Animaciones.tocar(c, h.pose, i > 1 and Interfaz.rework(familia) > 0) -- la animación propia empieza ya, sin esperar al servidor
+	Remotos.Usar:FireServer(tipo, i, punto)
 end
 
 local function esquivar()
@@ -178,7 +181,7 @@ end
 local contexto = Instance.new("InputContext")
 contexto.Name = "Combate"
 contexto.Priority = 1000
-local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton): InputAction
+local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton?): InputAction
 	local a = Instance.new("InputAction")
 	a.Name = nombre
 	a.Type = Enum.InputActionType.Bool
@@ -187,9 +190,11 @@ local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton): 
 		b.KeyCode = t
 		b.Parent = a
 	end
-	local b = Instance.new("InputBinding")
-	b.UIButton = ui
-	b.Parent = a
+	if ui then
+		local b = Instance.new("InputBinding")
+		b.UIButton = ui
+		b.Parent = a
+	end
 	a.Parent = contexto
 	return a
 end
@@ -202,7 +207,12 @@ local function sobreBoton(): boolean
 	if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
 		return false
 	end
-	local m = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	local raton = UserInputService:GetMouseLocation()
+	local cam = workspace.CurrentCamera
+	if cam and raton.Y > cam.ViewportSize.Y - 72 and math.abs(raton.X - cam.ViewportSize.X / 2) < 330 then
+		return true -- está sobre la barra de objetos de Roblox
+	end
+	local m = raton - GuiService:GetGuiInset()
 	for _, g in (yo:WaitForChild("PlayerGui") :: PlayerGui):GetGuiObjectsAtPosition(m.X, m.Y) do
 		if g:IsA("GuiButton") and g.Visible then
 			return true
@@ -212,33 +222,57 @@ local function sobreBoton(): boolean
 end
 
 local B = Interfaz.botones
+local BOTONES: { [string]: { GuiButton } } = { arma = B.arma, poder = B.poder }
 local K = Enum.KeyCode
-local basico = accion("Basico", { K.MouseLeftButton, K.ButtonR2 }, B.habilidades[1])
-local especiales = {
-	accion("Habilidad2", { K.Q, K.ButtonL1 }, B.habilidades[2]),
-	accion("Habilidad3", { K.E, K.ButtonR1 }, B.habilidades[3]),
-	accion("Habilidad4", { K.R, K.ButtonL2 }, B.habilidades[4]),
-}
-local cambio = accion("Cambiar", { K.F, K.ButtonY }, B.cambiar)
+-- El clic (o R2) usa el golpe básico de lo que llevas en la mano; cada ataque tiene además su propia tecla y botón.
+local basico = accion("Basico", { K.MouseLeftButton, K.ButtonR2 })
+local ataques: { { tipo: string, i: number, a: InputAction } } = {}
+for tipo, teclas in { arma = { false, K.Q, K.E, K.R }, poder = { K.Z, K.X, K.C, K.V } } :: { [string]: { any } } do
+	for i = 1, 4 do
+		local nombre = (if tipo == "arma" then "Arma" else "Poder") .. i
+		table.insert(ataques, { tipo = tipo, i = i, a = accion(nombre, if teclas[i] then { teclas[i] } else {}, BOTONES[tipo][i]) })
+	end
+end
+local mando = { accion("Mando2", { K.ButtonX }), accion("Mando3", { K.ButtonY }), accion("Mando4", { K.ButtonL2 }) }
+local cambio = accion("Cambiar", { K.F })
 local esquiva = accion("Esquivar", { K.LeftShift, K.ButtonB }, B.esquivar)
 local menu = accion("Menu", { K.M, K.DPadDown }, B.menu)
 contexto.Parent = yo:WaitForChild("PlayerScripts")
 
-local atacando = false
+local atacando: string? = nil -- "arma" o "poder" mientras se mantiene el golpe básico
 basico.Pressed:Connect(function()
+	local mano = Interfaz.enMano()
+	if mano == "objeto" then
+		return -- con un objeto en la mano, el clic lo usa (lo hace la barra de Roblox)
+	end
 	if escribiendo() or Interfaz.abierto() or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
 		return
 	end
-	atacando = true
-	usar(1)
+	atacando = mano
+	usar(mano, 1)
 end)
 basico.Released:Connect(function()
-	atacando = false
+	atacando = nil
 end)
-for i, a in especiales do
-	a.Pressed:Connect(function()
+for _, q in ataques do
+	q.a.Pressed:Connect(function()
 		if not escribiendo() and not Interfaz.abierto() then
-			usar(i + 1)
+			if q.i == 1 then
+				atacando = q.tipo
+			end
+			usar(q.tipo, q.i)
+		end
+	end)
+	if q.i == 1 then
+		q.a.Released:Connect(function()
+			atacando = nil
+		end)
+	end
+end
+for i, a in mando do
+	a.Pressed:Connect(function()
+		if not Interfaz.abierto() then
+			usar(if Interfaz.enMano() == "poder" then "poder" else "arma", i + 1)
 		end
 	end)
 end
@@ -270,12 +304,12 @@ local RECIBIR: { [string]: (any) -> () } = {
 	habilidad = function(d)
 		local quien = personajeDe(d.quien)
 		if quien and quien ~= yo.Character then
-			Animaciones.tocar(quien, Habilidades.Familias[d.familia].habilidades[d.indice].pose)
+			Animaciones.tocar(quien, Habilidades.Familias[d.familia].habilidades[d.indice].pose, d.indice > 1 and d.rework > 0)
 		end
-		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien)
+		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework)
 	end,
 	proyectil = function(d)
-		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano)
+		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0)
 	end,
 	fin = function(d)
 		Efectos.terminar(d.id)
@@ -295,6 +329,26 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Efectos.sacudir(0.35)
 		end
 	end,
+	grieta = function(d)
+		Efectos.grieta(d.familia, d.pos, d.dir, d.largo, d.ancho)
+	end,
+	remate = function(d)
+		Efectos.remate(d.familia, d.rareza, d.pos, d.dir)
+	end,
+	despertar = function(d)
+		local quien = personajeDe(d.quien)
+		if quien then
+			Animaciones.tocar(quien, "Alzar", true)
+		end
+		Efectos.despertar(d.familia, d.pos)
+	end,
+	objeto = function(d)
+		local quien = personajeDe(d.quien)
+		if quien then
+			Animaciones.tocar(quien, "Beber")
+		end
+		Efectos.objeto(d.pos, d.objeto, Config.Objetos[d.objeto].color)
+	end,
 	estado = function(d)
 		Efectos.estado(d.pos, d.efecto, d.dur)
 	end,
@@ -313,7 +367,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	gesto = function(d)
 		Visuales.gesto(d.raiz, d.gesto, d.dur)
-		if d.gesto == "carga" or d.gesto == "eclipse" then
+		if d.gesto == "carga" or d.gesto == "alzar" then
 			Efectos.sonido("rugido", (d.raiz and d.raiz.Position) or nil, 0.9)
 		end
 	end,
@@ -359,7 +413,7 @@ Visuales.iniciar()
 
 RunService.PreRender:Connect(function()
 	if atacando and not Interfaz.abierto() then
-		usar(1)
+		usar(atacando, 1)
 	end
 	Interfaz.refrescarRanuras(recargas)
 	-- mirar hacia donde se ataca
@@ -402,6 +456,15 @@ local function cofres()
 	end
 end
 
+-- La forja del refugio abre el menú de mejoras.
+task.spawn(function()
+	local forja = workspace:WaitForChild("Mapa"):WaitForChild("Forja")
+	local p = forja:WaitForChild("Forjar")
+	if p:IsA("ProximityPrompt") then
+		p.Triggered:Connect(Interfaz.abrirMejoras)
+	end
+end)
+
 local zonaActual = ""
 while true do
 	local _, r = miCuerpo()
@@ -410,9 +473,9 @@ while true do
 	cofres()
 	if pos then
 		local nombre, batalla = "", false
-		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Ruinas } do
+		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Tumba, Config.Campo, Config.Ruinas } do
 			if Config.dentro(z, pos) then
-				nombre, batalla = z.nombre, z == Config.ZonaRoja or z == Config.Templo
+				nombre, batalla = z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas
 				break
 			end
 		end
@@ -423,13 +486,16 @@ while true do
 		end
 		local jefe: Instance? = nil
 		local enemigos = workspace:FindFirstChild("Enemigos")
-		if enemigos and Config.dentro(Config.Templo, pos) then
-			jefe = enemigos:FindFirstChild("Coloso")
+		for _, tipo in Config.OrdenJefes do
+			local info = Config.Enemigos[tipo].jefe
+			if enemigos and info and Config.dentro(info.zona, pos) then
+				jefe = enemigos:FindFirstChild(tipo)
+			end
 		end
 		if jefe then
-			Interfaz.jefe(jefe:GetAttribute("Vida") :: number?, jefe:GetAttribute("VidaMax") :: number?)
+			Interfaz.jefe(jefe.Name, (jefe:GetAttribute("Vida") :: number?) or 0, (jefe:GetAttribute("VidaMax") :: number?) or 1)
 		else
-			Interfaz.jefe(nil, nil)
+			Interfaz.jefe(nil, 0, 1)
 		end
 	end
 	task.wait(0.25)

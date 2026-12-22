@@ -1,0 +1,131 @@
+-- La barra normal de Roblox, las dos secciones de ataques, los objetos y la zona de mejoras.
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+local j = M.entrar("Ana")
+robot(j)
+M.avanzar(3)
+local e = J.estado(j)
+local usos = contarUsos()
+local function nombres() local l = {} for _, t in M.barra(j) do table.insert(l, t.Name) end return table.concat(l, " | ") end
+local function enMano() local t = j.Character:FindFirstChildOfClass("Tool") return t and t.Name or "nada" end
+revisar("Empieza con la espada en la mano y en la barra", string.find(enMano(), "Espada") ~= nil and #M.barra(j) == 1 and atr(j, "Modo") == "arma", nombres())
+M.pulsar(j, "Poder1") M.avanzar(0.3)
+revisar("Sin poder, el botón de poder no hace nada", usos(j) == 0 and atr(j, "Modo") == "arma")
+
+M.lanzarEn("servidor", function()
+	J.darObjeto(j, "Fuego", 2, "p") J.darObjeto(j, "Lanza", 4, "p") J.darObjeto(j, "Maldicion", 6, "p")
+	J.darConsumible(j, "PocionVida", 2) J.darConsumible(j, "Amuleto", 1) J.darConsumible(j, "PiedraRegreso", 2) J.darConsumible(j, "PocionEnergia", 1)
+end)
+M.avanzar(0.3)
+revisar("Todo lo que consigues entra a la barra", #M.barra(j) == 8, nombres())
+M.tocarBarra(j, "Fuego") M.avanzar(0.3)
+revisar("Equipar un poder desde la barra", atr(j, "Modo") == "poder" and atr(j, "Poder") == "Fuego|2" and string.find(enMano(), "Fuego") ~= nil)
+revisar("Se ve en la mano", j.Character:FindFirstChild("EnMano") ~= nil)
+M.pulsar(j, "Basico") M.avanzar(0.6)
+local n, ultima = usos(j)
+revisar("El clic usa el golpe básico de lo que llevas", n == 1 and ultima == "Fuego1", ultima)
+M.pulsar(j, "Arma2") M.avanzar(0.3)
+n, ultima = usos(j)
+revisar("Un botón del arma saca el arma solo", ultima == "Espada2" and atr(j, "Modo") == "arma" and string.find(enMano(), "Espada") ~= nil, `{ultima}, en la mano: {enMano()}`)
+M.tocarBarra(j, "Lanza") M.avanzar(0.3)
+revisar("Cambiar de arma desde la barra", atr(j, "Arma") == "Lanza|4" and atr(j, "Modo") == "arma")
+M.tocarBarra(j, "Lanza") M.avanzar(0.3)
+revisar("Guardar lo que llevas deja las manos vacías", enMano() == "nada" and atr(j, "Modo") == "")
+M.avanzar(0.5) M.pulsar(j, "Basico") M.avanzar(0.3)
+n, ultima = usos(j)
+revisar("Con las manos vacías el clic saca el arma", ultima == "Lanza1" and atr(j, "Modo") == "arma", ultima)
+
+-- objetos
+M.tocarBarra(j, "Poción de vida") M.avanzar(0.3)
+revisar("Un objeto en la mano", atr(j, "Modo") == "objeto" and atr(j, "EnMano") == "PocionVida")
+n = usos(j)
+M.pulsar(j, "Basico") M.avanzar(0.3)
+revisar("Con un objeto en la mano el clic no ataca", usos(j) == n)
+M.usarHerramienta(j) M.avanzar(0.3)
+revisar("Con la vida llena no se gasta la poción", e.partida.consumibles.PocionVida == 2)
+teletransportar(j, 0, -100) M.avanzar(0.5)
+hum(j).Health = 30 e.entidad.golpeado = M.tiempo() e.entidad.invulnerable = 1e9
+M.usarHerramienta(j) M.avanzar(0.2)
+revisar("La poción cura 40% y queda una", math.abs(hum(j).Health - 70) < 2 and e.partida.consumibles.PocionVida == 1 and string.find(enMano(), "x1") ~= nil, `{math.floor(hum(j).Health)} de vida, {enMano()}`)
+hum(j).Health = 30
+for _ = 1, 50 do M.usarHerramienta(j) end M.avanzar(0.2)
+revisar("No se pueden beber dos seguidas", e.partida.consumibles.PocionVida == 1)
+M.avanzar(6.5) hum(j).Health = 30 M.usarHerramienta(j) M.avanzar(0.3)
+revisar("Al acabarse sale de la barra", e.partida.consumibles.PocionVida == 0 and not string.find(nombres(), "Poción de vida"), nombres())
+M.avanzar(6.5) M.tocarBarra(j, "Amuleto") M.avanzar(0.2) M.usarHerramienta(j) M.avanzar(0.2)
+revisar("El amuleto protege 10 segundos", e.entidad.escudo > M.tiempo() + 9 and e.partida.consumibles.Amuleto == 0)
+M.avanzar(6.5) M.tocarBarra(j, "Piedra") M.avanzar(0.2) M.usarHerramienta(j) M.avanzar(1) e.entidad.golpeado = M.tiempo() M.avanzar(3)
+revisar("La piedra falla si te golpean", raiz(j).Position.Z < -80 and e.partida.consumibles.PiedraRegreso == 2)
+M.avanzar(6.5) M.usarHerramienta(j) M.avanzar(3.5)
+revisar("La piedra te lleva al refugio", raiz(j).Position.Z > 0 and e.partida.consumibles.PiedraRegreso == 1)
+
+-- morir y reaparecer: Roblox borra la barra, el juego la vuelve a llenar
+M.remoto(j, "Equipar", "Fuego|2") M.avanzar(0.5)
+hum(j).Health = 0 M.avanzar(7)
+revisar("Al reaparecer la barra está completa y con el arma en la mano", vivo(j) and #M.barra(j) == 6 and atr(j, "Modo") == "arma" and string.find(enMano(), "Lanza") ~= nil, nombres())
+local orden = {}
+for _, t in j:FindFirstChildOfClass("Backpack"):GetChildren() do table.insert(orden, t.Name) end
+revisar("El poder activo queda en la casilla 2", string.find(orden[1], "Fuego") ~= nil, table.concat(orden, " | "))
+
+-- mejoras
+e.partida.monedas, e.partida.esencias = 1e5, 0
+teletransportar(j, 0, -100) M.avanzar(0.5)
+M.remoto(j, "Mejorar", "Fuego", "nivel") M.avanzar(0.3)
+revisar("Las mejoras sólo funcionan en el refugio", atr(j, "MejoraFuego") == 0)
+teletransportar(j, 40, 0) M.avanzar(0.5)
+for _, x in { { "Sombra", "nivel" }, { "Hack", "nivel" }, { "Fuego", "todo" }, { 5, "nivel" }, { "Fuego", nil }, { nil, nil }, { {}, "rework" } } do M.remoto(j, "Mejorar", x[1], x[2]) M.avanzar(0.3) end
+revisar("No mejora lo que no tiene ni datos falsos", e.partida.monedas == 1e5 and next(e.partida.mejoras) == nil)
+M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(0.3)
+revisar("El rework pide nivel", atr(j, "ReworkFuego") == 0)
+local gasto = 0
+for i = 0, 4 do gasto += Config.precioMejora(i) M.remoto(j, "Mejorar", "Fuego", "nivel") M.avanzar(0.3) end
+revisar("Cinco mejoras cuestan lo que dicen", atr(j, "MejoraFuego") == 5 and e.partida.monedas == 1e5 - gasto, `{gasto} monedas`)
+M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(0.3)
+revisar("El rework pide esencias", atr(j, "ReworkFuego") == 0)
+e.partida.esencias = 14
+M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(1)
+revisar("Rework I", atr(j, "ReworkFuego") == 1 and atr(j, "Esencias") == 10 and string.find(nombres(), "Fuego[^|]*★") ~= nil, nombres())
+for _ = 1, 8 do M.remoto(j, "Mejorar", "Fuego", "nivel") M.avanzar(0.3) end
+revisar("La mejora se detiene en el tope", atr(j, "MejoraFuego") == 10)
+M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(1) M.remoto(j, "Mejorar", "Fuego", "rework") M.avanzar(0.5)
+revisar("Rework II y no hay más", atr(j, "ReworkFuego") == 2 and atr(j, "Esencias") == 0)
+local total, todo = 0, 0
+for i = 0, 9 do total += Config.precioMejora(i) end
+todo = total + Config.Mejora.Rework[1].monedas + Config.Mejora.Rework[2].monedas
+print(`       (una reliquia al máximo cuesta {todo} monedas y 14 esencias)`)
+
+-- velocidad
+e.partida.puntos = 50
+for _ = 1, 50 do M.remoto(j, "SubirAtributo", "Velocidad") M.avanzar(0.07) end
+M.avanzar(0.3)
+revisar("Velocidad al máximo: +30%", math.abs(hum(j).WalkSpeed - 26) < 0.01, hum(j).WalkSpeed)
+teletransportar(j, -40, 165) M.avanzar(0.3)
+revisar("En la zona roja cuenta la mitad", math.abs(hum(j).WalkSpeed - 23) < 0.01, hum(j).WalkSpeed)
+
+-- tienda
+teletransportar(j, 40, 0) M.avanzar(0.5)
+e.partida.monedas, e.partida.consumibles.PocionVida = 1000, 19
+M.remoto(j, "Comprar", "PocionVida") M.avanzar(0.6) M.remoto(j, "Comprar", "PocionVida") M.avanzar(0.6)
+revisar("Compra pociones hasta el tope de 20", e.partida.consumibles.PocionVida == 20 and e.partida.monedas == 960, e.partida.monedas)
+
+-- cambiar de reliquia en plena pelea con otro jugador
+M.remoto(j, "Equipar", "Lanza|4") M.avanzar(0.5)
+e.entidad.peleando = M.tiempo()
+M.tocarBarra(j, "Maldición") M.avanzar(0.5)
+revisar("Peleando con otro jugador no se cambia de reliquia…", atr(j, "Poder") == "Fuego|2" and string.find(enMano(), "Lanza") ~= nil, enMano())
+M.tocarBarra(j, "Fuego") M.avanzar(0.3)
+revisar("…pero sí se alterna entre el arma y el poder equipados", atr(j, "Modo") == "poder")
+
+-- la pantalla no tapa la barra de Roblox ni el botón de saltar
+local UIS = M.servicios.UserInputService
+local cam = M.workspace.CurrentCamera
+for _, x in { { "PC", 1280, 720, "KeyboardAndMouse" }, { "PC chico", 1024, 600, "KeyboardAndMouse" }, { "celular", 812, 375, "Touch" }, { "celular chico", 667, 375, "Touch" }, { "tablet", 1180, 820, "Touch" }, { "consola", 1920, 1080, "Gamepad" } } do
+	cam.ViewportSize = { X = x[2], Y = x[3] }
+	UIS.PreferredInput = M.Enum.PreferredInput[x[4]]
+	M.avanzar(0.4)
+	local choca, boton = M.medirPantalla(j)
+	revisar("Pantalla en " .. x[1], #choca == 0, if #choca == 0 then `botones de {math.floor(boton)} px` else table.concat(choca, "; "))
+end
+fin()

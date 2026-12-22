@@ -299,6 +299,7 @@ local POR_CLASE = {
 	Sound = function(p) p.Volume = 0.5 end,
 	ParticleEmitter = function(p) p.Enabled = true end,
 	Player = function(p) p.DisplayName = "" end,
+	Tool = function(p) p.RequiresHandle, p.CanBeDropped, p.ManualActivationOnly, p.Enabled, p.ToolTip = true, true, false, true, "" end,
 }
 M.instancias = 0
 local crear
@@ -319,6 +320,7 @@ function crear(clase, nombre)
 		c = PADRES[c]
 	end
 	M.instancias += 1
+	d.casilla = M.instancias
 	return setmetatable({ d = d }, Inst)
 end
 local function hijoLlamado(d, nombre)
@@ -387,6 +389,7 @@ Inst.__newindex = function(self, k, v)
 end
 Inst.__tostring = function(self) return self.d.p.Name end
 
+local servicios = {}
 local I = {}
 met.Instance = I
 function I:IsA(c) return esA(self.d.clase, c) end
@@ -435,6 +438,23 @@ function I:SetAttribute(k, v)
 end
 function I:GetAttributeChangedSignal(k) self.d.atrSen[k] = self.d.atrSen[k] or senal() return self.d.atrSen[k] end
 function I:GetPropertyChangedSignal(k) self.d.propSen[k] = self.d.propSen[k] or senal() return self.d.propSen[k] end
+-- Herramientas (Tool): equipar una guarda las demás en la mochila, como en Roblox.
+met.Humanoid = {
+	UnequipTools = function(h)
+		local c = h.Parent
+		local j = c and servicios.Players:FindFirstChild(c.Name)
+		local bolsa = j and j:FindFirstChildOfClass("Backpack")
+		for _, t in c and c:GetChildren() or {} do
+			if t.d.clase == "Tool" and bolsa then t.Parent = bolsa end
+		end
+	end,
+	EquipTool = function(h, t)
+		if not h.Parent or not h.Parent:IsDescendantOf(servicios.Workspace) or h.Health <= 0 then return end
+		if t.Parent == h.Parent then return end
+		h:UnequipTools()
+		t.Parent = h.Parent
+	end,
+}
 met.Model = { PivotTo = function(self, c)
 	local r = self:FindFirstChild("HumanoidRootPart")
 	if r then r.CFrame = c end
@@ -475,7 +495,6 @@ M.clientes = {}
 
 -- ===== Servicios =====
 local game = crear("DataModel", "game")
-local servicios = {}
 local function servicio(nombre, clase)
 	local s = crear(clase or nombre, nombre)
 	s.Parent = game
@@ -669,9 +688,12 @@ met.Player = { LoadCharacterAsync = function(j)
 	local h = crear("Humanoid")
 	h.Parent = c
 	crear("Animator").Parent = h
-	c.Parent = workspace
+	local bolsa = j:FindFirstChildOfClass("Backpack") -- Roblox entrega una mochila nueva en cada aparición
+	if bolsa then bolsa:Destroy() end
+	crear("Backpack").Parent = j
 	j.d.p.Character = c
-	senalDe(j.d, "CharacterAdded"):Fire(c)
+	senalDe(j.d, "CharacterAdded"):Fire(c) -- se avisa antes de meter el personaje al mundo
+	c.Parent = workspace
 end }
 
 local moduloDe = setmetatable({}, { __mode = "k" })
@@ -782,6 +804,29 @@ function M.pulsar(j, nombre)
 	senalDe(a.d, "Pressed"):Fire()
 	senalDe(a.d, "Released"):Fire()
 end
+-- La barra de objetos de Roblox: tocar una casilla saca o guarda esa herramienta.
+function M.barra(j)
+	local lista = {}
+	for _, x in { j.Character, j:FindFirstChildOfClass("Backpack") } do
+		for _, t in x and x:GetChildren() or {} do if t.d.clase == "Tool" then table.insert(lista, t) end end
+	end
+	return lista
+end
+function M.tocarBarra(j, texto)
+	for _, t in M.barra(j) do
+		if string.find(t.Name, texto, 1, true) then
+			local h = j.Character:FindFirstChildOfClass("Humanoid")
+			lanzarEn("servidor", function() if t.Parent == j.Character then h:UnequipTools() else h:EquipTool(t) end end)
+			return t
+		end
+	end
+	return nil
+end
+function M.usarHerramienta(j) -- clic o toque con una herramienta en la mano
+	local t = j.Character:FindFirstChildOfClass("Tool")
+	if t and not t.ManualActivationOnly then senalDe(t.d, "Activated"):Fire() end
+	return t
+end
 function M.remoto(j, nombre, ...) -- como un tramposo: manda lo que quiera
 	local args = table.pack(...)
 	lanzarEn(j, function() servicios.ReplicatedStorage.Remotos:FindFirstChild(nombre):FireServer(table.unpack(args, 1, args.n)) end)
@@ -887,8 +932,12 @@ local function medir(g, px, py, pw, ph, esc, lista, z)
 	local q = g.d.p
 	if g:IsA("GuiObject") then
 		if q.Visible == false then return end
-		local w, h = q.Size.X.Scale * pw + q.Size.X.Offset * esc, q.Size.Y.Scale * ph + q.Size.Y.Offset * esc
+		local propia = g:FindFirstChildOfClass("UIScale")
+		local k = if propia then propia.Scale else 1
+		local w, h = (q.Size.X.Scale * pw + q.Size.X.Offset * esc) * k, (q.Size.Y.Scale * ph + q.Size.Y.Offset * esc) * k
 		local x, y = px + q.Position.X.Scale * pw + q.Position.X.Offset * esc, py + q.Position.Y.Scale * ph + q.Position.Y.Offset * esc
+		if q.AnchorPoint then x, y = x - q.AnchorPoint.X * w, y - q.AnchorPoint.Y * h end
+		esc *= k
 		local d = g.d.padre
 		local lay = d and d:FindFirstChildOfClass("UIListLayout")
 		if lay then
@@ -966,11 +1015,45 @@ function M.foto(opciones) -- un cuadro: piezas, partículas recientes y pantalla
 		if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch then -- botón de saltar de Roblox
 			local s = math.min(vp.X, vp.Y) <= 500
 			local m = if s then 70 else 120
-			table.insert(pantalla, { x = vp.X - (m * 1.5 - 10), y = vp.Y - m - 20, w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
+			table.insert(pantalla, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 140), w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
 		end
 		medir(sg, 0, arriba, vp.X, vp.Y - arriba, sg:FindFirstChildOfClass("UIScale").Scale, pantalla)
+		-- barra de objetos de Roblox (casillas de 60 px)
+		local todas = {}
+		for _, t in M.barra(opciones.gui) do table.insert(todas, t) end
+		table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
+		local n = math.min(#todas, if vp.X >= 1024 then 10 else 6)
+		for i = 1, n do
+			local t = todas[i]
+			local mano = t.Parent == opciones.gui.Character
+			table.insert(pantalla, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65, y = vp.Y - 65, w = 60, h = 60, t = t.Name, max = 14, bg = { 31, 31, 31, 0.75 }, tc = { 255, 255, 255, 1 }, r = 6, b = if mano then { 255, 255, 255, 2 } else false, izq = false, p = 0.08, barra = true })
+		end
 	end
+	if opciones.soloPantalla then return pantalla end
 	local cam = opciones.cam or { 0, 20, 60, 0, 3, 0 }
 	print("FOTO" .. json({ nombre = opciones.nombre or "x", cam = cam, piezas = piezas, luces = luces, textos = textos, emisiones = em, gui = pantalla, ancho = camara.d.p.ViewportSize.X, alto = camara.d.p.ViewportSize.Y }))
+end
+-- Botones que se tapan entre sí, con la barra de objetos, con el botón de saltar o que se salen. Devuelve la lista y el botón de ataque más chico.
+function M.medirPantalla(j)
+	local vp = camara.d.p.ViewportSize
+	local cosas, choca, chico = {}, {}, 1e9
+	for _, q in M.foto({ gui = j, soloPantalla = true }) do
+		if q.barra or q.t == "SALTAR" or q.clase == "TextButton" then
+			table.insert(cosas, q)
+			if q.clase == "TextButton" then
+				if q.x < 0 or q.y < 0 or q.x + q.w > vp.X or q.y + q.h > vp.Y then table.insert(choca, `se sale: {q.t} {math.floor(q.x)},{math.floor(q.y)}`) end
+				if q.w == q.h then chico = math.min(chico, q.w) end
+			end
+		end
+	end
+	for i, a in cosas do
+		for k = i + 1, #cosas do
+			local b = cosas[k]
+			if a.x < b.x + b.w - 1 and b.x < a.x + a.w - 1 and a.y < b.y + b.h - 1 and b.y < a.y + a.h - 1 then
+				table.insert(choca, `{if a.t == "" then "botón" else a.t} con {if b.t == "" then "botón" else b.t}`)
+			end
+		end
+	end
+	return choca, chico
 end
 return M

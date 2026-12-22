@@ -28,6 +28,7 @@ export type Entidad = {
 	aturdido: number,
 	sinControl: number, -- hasta cuándo es inmune a aturdimientos
 	invulnerable: number,
+	escudo: number, -- amuleto: menos daño
 	arde: number,
 	ardeDano: number,
 	ardeDe: Entidad?,
@@ -62,7 +63,7 @@ function Combate.nueva(datos: {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
 		mover = datos.mover, pesado = datos.pesado,
-		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, arde = 0, ardeDano = 0, ardeDe = nil,
+		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil,
 		golpeado = -100, peleando = -100,
 	}
 	Combate.entidades[e] = true
@@ -166,6 +167,9 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 	end
 	local dano = base * rareza.dano * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
+	if ahora < b.escudo then
+		dano *= 0.7
+	end
 	dano = math.max(1, math.floor(dano + 0.5))
 
 	b.golpeado = ahora
@@ -222,6 +226,8 @@ local function enLinea(a: Entidad?, desde: Vector3, dir: Vector3, largo: number,
 	return lista
 end
 
+Combate.enLinea = enLinea
+
 local function enCono(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): { Entidad }
 	local lista = {}
 	for _, b in enCirculo(a, desde, alcance) do
@@ -249,14 +255,14 @@ type Proyectil = {
 local proyectiles: { Proyectil } = {}
 local siguienteId = 0
 
-function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> ())
+function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> (), rework: number?)
 	siguienteId += 1
 	table.insert(proyectiles, { id = siguienteId, a = a, pos = pos, dir = dir, velocidad = velocidad, queda = alcance, radio = radio, alChocar = alChocar })
-	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano })
+	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework })
 end
 
 -- Ejecuta una habilidad ya validada (energía, recarga y arma las revisa Jugadores).
-function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3)
+function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number)
 	local f = Habilidades.Familias[familia]
 	local h: Habilidad = f.habilidades[indice]
 	local origen = a.posicion()
@@ -264,6 +270,8 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		return
 	end
 	local retraso = h.retraso or 0
+	local area = Config.areaMejora(rework)
+	local radio = h.radio * area
 	local golpe: Golpe = {
 		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
 	}
@@ -273,13 +281,27 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	end
 	Combate.efecto("habilidad", origen, {
 		quien = a.jugador and a.jugador.UserId, familia = familia, indice = indice, rareza = rareza,
-		pos = origen, dir = direccion, punto = punto, largo = largo,
+		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework,
 	})
 
 	local function repartir(objetivos: { Entidad }, centro: Vector3?)
 		golpe.centro = centro
 		for _, b in objetivos do
 			Combate.golpear(a, b, h.dano, golpe)
+		end
+	end
+
+	-- Rework II: las habilidades especiales terminan con un remate propio de la reliquia.
+	local function remate(centro: Vector3)
+		if rework < 2 or indice == 1 then
+			return
+		end
+		task.wait(0.35)
+		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion })
+		task.wait(0.15)
+		golpe.efecto, golpe.centro = nil, centro
+		for _, b in enCirculo(a, centro, Config.Mejora.RadioRemate) do
+			Combate.golpear(a, b, h.dano * (h.golpes or 1) * Config.Mejora.Remate, golpe)
 		end
 	end
 
@@ -293,30 +315,40 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 				return -- murió antes de terminar
 			end
 			if h.forma == "cono" then
-				repartir(enCono(a, aqui, direccion, h.alcance), aqui)
+				repartir(enCono(a, aqui, direccion, h.alcance * area), aqui)
 			elseif h.forma == "circulo" then
-				repartir(enCirculo(a, aqui, h.radio), aqui)
+				repartir(enCirculo(a, aqui, radio), aqui)
 			elseif h.forma == "linea" then
-				repartir(enLinea(a, aqui, direccion, h.alcance, h.radio), nil)
+				repartir(enLinea(a, aqui, direccion, h.alcance, radio), nil)
 			elseif h.forma == "embestida" then
 				local mover = a.mover
 				if mover then
 					mover(direccion * (largo / 0.25) + Vector3.new(0, if h.pose == "Salto" then 25 else 0, 0), 0.25)
 				end
 				a.invulnerable = math.max(a.invulnerable, os.clock() + 0.2)
-				repartir(enLinea(a, origen, direccion, largo, h.radio), nil)
+				repartir(enLinea(a, origen, direccion, largo, radio), nil)
 			elseif h.forma == "area" then
-				repartir(enCirculo(a, punto, h.radio), punto)
+				repartir(enCirculo(a, punto, radio), punto)
 			elseif h.forma == "proyectil" then
 				local grande = h.radio > 4
-				Combate.proyectil(a, aqui + direccion * 3, direccion, h.velocidad or 80, h.alcance, 2, familia, h.radio, function(centro)
-					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = h.radio, grande = grande })
-					repartir(enCirculo(a, centro, h.radio), centro)
-				end)
+				Combate.proyectil(a, aqui + direccion * 3, direccion, h.velocidad or 80, h.alcance, 2, familia, radio, function(centro)
+					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = radio, grande = grande, rework = rework })
+					repartir(enCirculo(a, centro, radio), centro)
+					remate(centro)
+				end, rework)
 			end
 			if h.golpes and i < h.golpes then
 				task.wait(h.intervalo or 0.3)
 			end
+		end
+		local aqui = a.posicion()
+		if aqui and h.forma ~= "proyectil" then
+			local fin = if h.forma == "area" then punto
+				elseif h.forma == "embestida" then origen + direccion * largo
+				elseif h.forma == "linea" then aqui + direccion * h.alcance * 0.7
+				elseif h.forma == "cono" then aqui + direccion * 7
+				else aqui
+			remate(fin)
 		end
 	end)
 end
@@ -351,7 +383,7 @@ local function pasoProyectiles(dt: number)
 		if fin then
 			table.remove(proyectiles, i)
 			Combate.efecto("fin", fin, { id = p.id })
-			p.alChocar(fin)
+			task.spawn(p.alChocar, fin)
 		end
 	end
 end

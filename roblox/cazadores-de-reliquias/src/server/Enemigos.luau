@@ -1,5 +1,5 @@
 --!strict
--- Guardianes, espíritus y el jefe. El servidor sólo mueve una pieza invisible por enemigo;
+-- Centinelas, espíritus y los tres jefes. El servidor sólo mueve una pieza invisible por enemigo;
 -- cada cliente dibuja y anima el cuerpo (menos red y movimiento más suave).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,7 +17,7 @@ type Enemigo = {
 	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
 	listo: number, empuje: Vector3, empujeHasta: number, danos: { [Player]: number },
 	-- jefe
-	turno: number, carga: Vector3?, cargaHasta: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number,
+	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number,
 }
 
 local Enemigos = {}
@@ -49,15 +49,18 @@ local function morir(m: Enemigo)
 	end
 	Combate.efecto("muerte", m.pos, { pos = m.pos, tipo = m.tipo })
 	m.raiz:Destroy()
-	local jefe = m.tipo == "Coloso"
+	local jefe = m.info.jefe ~= nil
 	for j, dano in m.danos do
 		if j.Parent and (not jefe or dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio) then
 			Jugadores.darMonedas(j, m.info.monedas)
 			Jugadores.darExp(j, m.info.exp)
 			if jefe then
-				Jugadores.premioJefe(j)
+				Jugadores.premioJefe(j, m.tipo)
 			else
 				Jugadores.mision(j, "cazar")
+				if azar:NextNumber() < Config.CaeObjeto then
+					Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], 1)
+				end
 			end
 		end
 	end
@@ -79,7 +82,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	raiz:SetAttribute("VidaMax", info.vida)
 	local m: Enemigo = nil :: any -- se llena abajo
 	local entidad = Combate.nueva({
-		nombre = tipo, jugador = nil, radio = info.radio, pesado = tipo == "Coloso",
+		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil,
 		posicion = function()
 			return if m.vivo then m.pos + Vector3.new(0, 3, 0) else nil
 		end,
@@ -115,7 +118,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	m = {
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0,
-		empuje = Vector3.zero, empujeHasta = 0, danos = {}, turno = 0, carga = nil, cargaHasta = 0, cargados = {}, vistos = {}, vacio = 0,
+		empuje = Vector3.zero, empujeHasta = 0, danos = {}, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0,
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
 	raiz.Parent = carpeta
@@ -123,13 +126,14 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	return m
 end
 
--- ¿Este jugador puede ser perseguido? (no dentro del refugio; el jefe no sale del templo)
+-- ¿Este jugador puede ser perseguido? (no dentro del refugio; los jefes no salen de su arena)
 local function valido(m: Enemigo, j: Player): Vector3?
 	local p = Jugadores.posicion(j)
 	if not p or Config.dentro(Config.Pueblo, p) then
 		return nil
 	end
-	if m.tipo == "Coloso" and not Config.dentro(Config.Templo, p) then
+	local jefe = m.info.jefe
+	if jefe and not Config.dentro(jefe.zona, p) then
 		return nil
 	end
 	return if plano(p - m.casa).Magnitude < m.info.correa then p else nil
@@ -158,12 +162,13 @@ end
 -- Avanza sin atravesar paredes: si choca, resbala a un lado.
 local function andar(m: Enemigo, dir: Vector3, distancia: number): boolean
 	local altura = Vector3.new(0, 2.5, 0)
+	local jefe = m.info.jefe
 	for _, giro in { 0, 45, -45, 90, -90 } do
 		local d = CFrame.Angles(0, math.rad(giro), 0):VectorToWorldSpace(dir)
 		local choque = workspace:Raycast(m.pos + altura, d * (distancia + m.info.radio), Combate.rayos)
 		if not choque then
 			local nueva = m.pos + d * distancia
-			if not Config.dentro(Config.Pueblo, nueva) and (m.tipo ~= "Coloso" or Config.dentro(Config.Templo, nueva)) then
+			if not Config.dentro(Config.Pueblo, nueva) and (not jefe or Config.dentro(jefe.zona, nueva)) then
 				m.pos = nueva
 				return true
 			end
@@ -199,60 +204,191 @@ local function orbe(m: Enemigo, dir: Vector3, velocidad: number, dano: number, a
 	end)
 end
 
--- ===== Ataques del Coloso =====
-local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
-	m.turno += 1
-	local furia = m.vida < m.vidaMax * 0.5
-	local lejos = plano(pos - m.pos).Magnitude
-	local cual = m.turno % (if furia then 4 else 3)
-	if cual == 1 and lejos > 30 then
-		cual = 2
+-- Marca una franja en el suelo y golpea a todo lo que siga dentro.
+local function lineaAvisada(m: Enemigo, dir: Vector3, largo: number, ancho: number, aviso: number, dano: number, efecto: any, duracion: number?)
+	local desde = m.pos
+	Combate.efecto("avisoLinea", desde, { pos = desde, dir = dir, largo = largo, ancho = ancho, dur = aviso })
+	task.delay(aviso, function()
+		if not m.vivo then
+			return
+		end
+		Combate.efecto("grieta", desde, { pos = desde, dir = dir, largo = largo, ancho = ancho, familia = m.info.elemento })
+		for _, b in Combate.enLinea(m.entidad, desde + Vector3.new(0, 3, 0), dir, largo, ancho / 2 - 1) do
+			Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = duracion or 0.8, direccion = dir })
+		end
+	end)
+end
+
+local function anilloOrbes(m: Enemigo, cuantos: number, velocidad: number)
+	local giro = azar:NextNumber() * math.pi
+	for i = 1, cuantos do
+		if not m.vivo then
+			return
+		end
+		local a = giro + i / cuantos * math.pi * 2
+		orbe(m, Vector3.new(math.cos(a), 0, math.sin(a)), velocidad, m.info.dano * 0.6, 75)
 	end
-	if cual == 1 then -- puñetazo al suelo
-		anunciar(m, "golpe", 1)
-		golpeAvisado(m, m.pos, 24, 1, m.info.dano, "empujar")
-		m.ocupado = ahora + 1.4
-	elseif cual == 2 then -- embestida: esquívala hacia un lado
-		anunciar(m, "carga", 0.9)
-		local dir = plano(pos - m.pos)
-		m.carga = if dir.Magnitude > 0.1 then dir.Unit else m.mira
-		m.mira = m.carga :: Vector3
-		m.cargados = {}
-		m.cargaHasta = ahora + 0.9 + 1.1
-		m.ocupado = m.cargaHasta + (if furia then 0.8 else 1.6) -- queda cansado: momento de atacar
-		Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = m.carga, largo = 65, ancho = 16, dur = 0.9 })
-	elseif cual == 0 then -- anillo de orbes: pasa por los huecos
-		anunciar(m, "orbes", 0.8)
-		m.ocupado = ahora + 1.4
-		task.delay(0.8, function()
-			local n = if furia then 14 else 10
+end
+
+local function haciaJugador(m: Enemigo, pos: Vector3): Vector3
+	local d = plano(pos - m.pos)
+	return if d.Magnitude > 0.1 then d.Unit else m.mira
+end
+
+local function embestir(m: Enemigo, pos: Vector3, ahora: number, descanso: number)
+	anunciar(m, "carga", 0.9)
+	local dir = haciaJugador(m, pos)
+	m.carga, m.mira = dir, dir
+	m.cargados = {}
+	m.cargaHasta = ahora + 0.9 + m.cargaTiempo
+	m.ocupado = m.cargaHasta + descanso -- queda cansado: momento de atacar
+	Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = 65, ancho = 16, dur = 0.9 })
+end
+
+-- Un círculo bajo cada jugador y otros al azar por la arena.
+local function circulosBajoTodos(m: Enemigo, radio: number, aviso: number, efecto: any, extras: number)
+	for _, j in Players:GetPlayers() do
+		local p = valido(m, j)
+		if p then
+			golpeAvisado(m, Vector3.new(p.X, 0, p.Z), radio, aviso, m.info.dano * 1.2, efecto)
+		end
+	end
+	for _ = 1, extras do
+		local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(10, 60)
+		golpeAvisado(m, m.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), radio, aviso, m.info.dano * 1.2, efecto)
+	end
+end
+
+type Ataque = (m: Enemigo, pos: Vector3, ahora: number, furia: boolean) -> ()
+-- Se usan en orden; el último de cada jefe sólo aparece con menos de media vida.
+local ATAQUES: { [string]: { Ataque } } = {
+	JefePiedra = {
+		function(m, _, ahora) -- puñetazo al suelo
+			anunciar(m, "golpe", 1)
+			golpeAvisado(m, m.pos, 24, 1, m.info.dano, "empujar")
+			m.ocupado = ahora + 1.4
+		end,
+		function(m, pos, ahora, furia) -- embestida: esquívala hacia un lado
+			embestir(m, pos, ahora, if furia then 0.8 else 1.6)
+		end,
+		function(m, _, ahora, furia) -- anillo de runas: pasa por los huecos
+			anunciar(m, "orbes", 0.8)
+			m.ocupado = ahora + 1.4
+			task.delay(0.8, anilloOrbes, m, if furia then 14 else 10, 32)
+		end,
+		function(m, _, ahora) -- los sellos del suelo despiertan
+			anunciar(m, "alzar", 1.2)
+			m.ocupado = ahora + 2
+			circulosBajoTodos(m, 13, 1.2, "elevar", 4)
+		end,
+	},
+	JefeFaraon = {
+		function(m, pos, ahora, furia) -- abanico de calaveras
+			anunciar(m, "orbes", 0.7)
+			local rafagas = if furia then 3 else 2
+			m.ocupado = ahora + 0.8 + rafagas * 0.5
+			for r = 1, rafagas do
+				task.delay(0.2 + r * 0.5, function()
+					if not m.vivo then
+						return
+					end
+					local _, p = buscar(m)
+					local dir = haciaJugador(m, p or pos)
+					for k = -2, 2 do
+						orbe(m, CFrame.Angles(0, math.rad(k * 16 + (r % 2) * 8), 0):VectorToWorldSpace(dir), 40, m.info.dano * 0.6, 80)
+					end
+				end)
+			end
+		end,
+		function(m, pos, ahora) -- vendas que atrapan en línea recta
+			anunciar(m, "senalar", 0.8)
+			m.ocupado = ahora + 1.3
+			local dir = haciaJugador(m, pos)
+			m.mira = dir
+			for k = -1, 1 do
+				lineaAvisada(m, CFrame.Angles(0, math.rad(k * 32), 0):VectorToWorldSpace(dir), 75, 9, 0.8, m.info.dano, "congelar", 1)
+			end
+		end,
+		function(m, _, ahora, furia) -- la plaga te persigue: no dejes de moverte
+			anunciar(m, "alzar", 0.8)
+			local veces = if furia then 5 else 4
+			m.ocupado = ahora + 1 + veces * 0.45
+			for v = 1, veces do
+				task.delay(v * 0.45, function()
+					if m.vivo then
+						circulosBajoTodos(m, 9, 0.75, "lento", 0)
+					end
+				end)
+			end
+		end,
+		function(m, _, ahora) -- juicio: aparece en el centro y libera todas las almas
+			anunciar(m, "alzar", 1.4)
+			Combate.efecto("explosion", m.pos, { pos = m.pos + Vector3.new(0, 3, 0), familia = "Maldicion", radio = 12, grande = true })
+			m.pos = m.casa
+			m.ocupado = ahora + 3
+			golpeAvisado(m, m.casa, 20, 1.4, m.info.dano * 1.3, "empujar")
+			for v = 0, 2 do
+				task.delay(1.5 + v * 0.5, anilloOrbes, m, 12, 30)
+			end
+		end,
+	},
+	JefeGuerra = {
+		function(m, pos, ahora, furia) -- combo de espadazos avanzando
+			local golpes = if furia then 4 else 3
+			m.ocupado = ahora + golpes * 0.75 + 0.5
+			for g = 1, golpes do
+				task.delay((g - 1) * 0.75, function()
+					if not m.vivo then
+						return
+					end
+					local _, p = buscar(m)
+					local dir = haciaJugador(m, p or pos)
+					m.mira = dir
+					andar(m, dir, 6)
+					anunciar(m, if g % 2 == 1 then "tajo" else "tajoInverso", 0.6)
+					golpeAvisado(m, m.pos + dir * 11, 14, 0.6, m.info.dano * 0.8, nil)
+				end)
+			end
+		end,
+		function(m, pos, ahora, furia) -- carga con la espada
+			embestir(m, pos, ahora, if furia then 0.3 else 1.2)
+		end,
+		function(m, _, ahora, furia) -- clava la espada: grietas de fuego en todas direcciones
+			anunciar(m, "clavar", 1.1)
+			m.ocupado = ahora + 1.8
+			local n = if furia then 8 else 6
 			local giro = azar:NextNumber() * math.pi
 			for i = 1, n do
-				if not m.vivo then
-					return
-				end
 				local a = giro + i / n * math.pi * 2
-				orbe(m, Vector3.new(math.cos(a), 0, math.sin(a)), 32, m.info.dano * 0.6, 75)
+				lineaAvisada(m, Vector3.new(math.cos(a), 0, math.sin(a)), 72, 10, 1.1, m.info.dano, "empujar")
 			end
-		end)
-	else -- eclipse (sólo con menos de media vida): zonas oscuras bajo cada jugador
-		anunciar(m, "eclipse", 1.2)
-		m.ocupado = ahora + 2
-		for _, j in Players:GetPlayers() do
-			local p = valido(m, j)
-			if p then
-				golpeAvisado(m, Vector3.new(p.X, 0, p.Z), 13, 1.2, m.info.dano * 1.2, "aturdir")
-			end
-		end
-		for _ = 1, 4 do
-			local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(10, 60)
-			golpeAvisado(m, m.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), 13, 1.2, m.info.dano * 1.2, "aturdir")
-		end
+		end,
+		function(m, _, ahora) -- eclipse
+			anunciar(m, "alzar", 1.3)
+			m.ocupado = ahora + 2.8
+			circulosBajoTodos(m, 13, 1.3, "aturdir", 6)
+			task.delay(1.4, function()
+				if m.vivo then
+					circulosBajoTodos(m, 11, 0.9, nil, 5)
+				end
+			end)
+		end,
+	},
+}
+
+local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
+	local ataques = ATAQUES[m.tipo]
+	local furia = m.vida < m.vidaMax * 0.5
+	local cuantos = if furia then #ataques else #ataques - 1
+	m.turno = m.turno % cuantos + 1
+	if m.turno == 1 and m.info.alcance < 30 and plano(pos - m.pos).Magnitude > 30 then
+		m.turno = 2 -- está lejos: mejor embestir
 	end
+	ataques[m.turno](m, pos, ahora, furia)
 	m.listo = m.ocupado + (if furia then 0.5 else 1.1)
 end
 
-local function vigilarTemplo(m: Enemigo, dt: number)
+local function vigilarArena(m: Enemigo, dt: number)
 	local hay = false
 	for _, j in Players:GetPlayers() do
 		if valido(m, j) then
@@ -271,7 +407,14 @@ local function vigilarTemplo(m: Enemigo, dt: number)
 					m.raiz:SetAttribute("VidaMax", m.vidaMax)
 					m.raiz:SetAttribute("Vida", math.ceil(m.vida))
 				end
-				Jugadores.aviso(j, "🌑 El Coloso del Eclipse despierta…", "mal")
+				local jefe = m.info.jefe
+				local e = Jugadores.estado(j)
+				if jefe and e then
+					Jugadores.aviso(j, `{jefe.icono} {m.info.nombre} despierta…`, "mal")
+					if e.partida.nivel < jefe.nivel then
+						Jugadores.aviso(j, `Es muy fuerte: se recomienda nivel {jefe.nivel}`, "mal")
+					end
+				end
 			end
 		end
 	end
@@ -287,8 +430,9 @@ local function vigilarTemplo(m: Enemigo, dt: number)
 end
 
 local function pensar(m: Enemigo, dt: number, ahora: number)
-	if m.tipo == "Coloso" then
-		vigilarTemplo(m, dt)
+	local jefe = m.info.jefe
+	if jefe then
+		vigilarArena(m, dt)
 	end
 	if ahora < m.empujeHasta then
 		andar(m, if m.empuje.Magnitude > 0.1 then m.empuje.Unit else m.mira, m.empuje.Magnitude * dt)
@@ -300,18 +444,18 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 
 	-- embestida del jefe en curso
 	local carga = m.carga
-	if carga then
+	if carga and jefe then
 		if ahora > m.cargaHasta then
 			m.carga = nil
-		elseif ahora > m.cargaHasta - 1.1 then
+		elseif ahora > m.cargaHasta - m.cargaTiempo then
 			local antes = m.pos
 			local nueva = m.pos + carga * 58 * dt
-			if Config.dentro(Config.Templo, nueva + carga * 8) then
+			if Config.dentro(jefe.zona, nueva + carga * 8) then
 				m.pos = nueva
 			end
 			for _, b in Combate.enCirculo(m.entidad, antes + Vector3.new(0, 3, 0), 9) do
 				if b.jugador and not m.cargados[b] then
-					if Combate.golpear(m.entidad, b, m.info.dano * 1.3, { familia = "Sombra", rareza = 1, fuerza = 1, efecto = "empujar", centro = m.pos }) > 0 then
+					if Combate.golpear(m.entidad, b, m.info.dano * 1.3, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = "empujar", centro = m.pos }) > 0 then
 						m.cargados[b] = true
 					end
 				end
@@ -330,13 +474,13 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		if d > 0.1 then
 			m.mira = hacia.Unit
 		end
-		if m.tipo == "Coloso" then
+		if jefe then
 			if ahora > m.listo then
 				ataqueJefe(m, pos, ahora)
 			elseif d > 12 then
 				andar(m, m.mira, rapidez * dt)
 			end
-		elseif m.tipo == "Guardian" then
+		elseif m.tipo == "Centinela" then
 			if d < m.info.alcance and ahora > m.listo then
 				anunciar(m, "golpe", 0.55)
 				golpeAvisado(m, m.pos + m.mira * 5, 6.5, 0.55, m.info.dano, nil)
@@ -366,7 +510,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 	end
 
 	-- sin objetivo: vuelve a casa curándose y pasea
-	if m.vida < m.vidaMax and m.tipo ~= "Coloso" then
+	if m.vida < m.vidaMax and not jefe then
 		m.vida = math.min(m.vidaMax, m.vida + m.vidaMax * 0.1 * dt)
 		m.raiz:SetAttribute("Vida", math.ceil(m.vida))
 		if m.vida >= m.vidaMax then
@@ -375,7 +519,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 	end
 	local hacia = plano(m.paseo - m.pos)
 	if hacia.Magnitude < 2 or not andar(m, hacia.Unit, rapidez * 0.5 * dt) then
-		if m.tipo == "Coloso" then
+		if jefe then
 			m.paseo = m.casa
 		else
 			local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(0, 18)
@@ -410,7 +554,7 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 		end
 		for i = #lista, 1, -1 do
 			local m = lista[i]
-			local activo = m.tipo == "Coloso"
+			local activo = m.info.jefe ~= nil
 			for _, p in cerca do
 				activo = activo or (p - m.pos).Magnitude < 170
 			end
