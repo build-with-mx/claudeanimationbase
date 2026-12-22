@@ -384,6 +384,7 @@ function Interfaz.requisitos(id: string)
 		local ya, tiene = Config.cumple(yo, r)
 		texto(faltan, `{if ya then "✅" else "❌"} {r.texto}{if ya or r.valor == 1 then "" else ` ({tiene}/{r.valor})`}`, UDim2.new(1, -40, 0, 28), UDim2.fromOffset(20, 50 + i * 38), true)
 	end
+	faltan.Position = UDim2.new(0.5, if aparato() == "tactil" then -300 else -220, 0.5, -130) -- en el celular, sin tapar los botones
 	faltan.Visible = true
 	Efectos.sonido("choque", nil, 0.6)
 	task.delay(5, function()

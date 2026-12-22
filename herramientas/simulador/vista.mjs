@@ -37,6 +37,10 @@ const tex=new T.CanvasTexture(punto);
 const filtro=q=>new ShaderPass({uniforms:{tDiffuse:{value:null},q:{value:new T.Vector3(q[0],q[1],q[2])},tinte:{value:new T.Vector3(q[3],q[4],q[5])}},
  vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'varying vec2 u;uniform sampler2D tDiffuse;uniform vec3 q,tinte;void main(){vec3 c=texture2D(tDiffuse,u).rgb*tinte;float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.+q.y*0.+q.z);c=(c-.5)*(1.+q.y)+.5+q.x;gl_FragColor=vec4(clamp(c,0.,1.),1.);}'});
+const montajes=new Map();
+function componer(W,H,s,cam,filtros){const n=filtros.length,k=W+'x'+H+'/'+n;
+ if(!montajes.has(k)){const c=new EffectComposer(r),toma=new RenderPass(s,cam),fs=filtros.map(filtro);c.addPass(toma);c.addPass(new UnrealBloomPass(new T.Vector2(W,H),.45,.5,.85));c.addPass(new OutputPass());fs.forEach(x=>c.addPass(x));c.setSize(W,H);montajes.set(k,{c,toma,fs})}
+ const m=montajes.get(k);m.toma.scene=s;m.toma.camera=cam;filtros.forEach((q,i)=>{m.fs[i].uniforms.q.value.set(q[0],q[1],q[2]);m.fs[i].uniforms.tinte.value.set(q[3],q[4],q[5])});m.c.render()}
 // Tira de luz: lista de {a,b} (los dos bordes) con color y opacidad por punto.
 const tira=(s,filas,suma)=>{const pos=[],col=[];const pone=f=>{for(const v of [f.a,f.b]){pos.push(v.x,v.y,v.z);col.push(f.c[0],f.c[1],f.c[2],f.o)}};
  filas.forEach(pone);const idx=[];for(let i=0;i<filas.length-1;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
@@ -87,8 +91,8 @@ window.dibujar=f=>{
    const c=e.c2&&k>.3?e.c2:e.c;const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:new T.Color(c[0],c[1],c[2]),transparent:true,opacity:(1-k)*(e.humo?.35:.9),depthWrite:false,blending:e.humo?T.NormalBlending:T.AdditiveBlending}));
    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*e.edad*e.edad/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(e.humo?e.s*(1+k)*1.6:e.s*(1-k)*1.3+.05);s.add(m)}}
  const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
- const comp=new EffectComposer(r);comp.addPass(new RenderPass(s,cam));comp.addPass(new UnrealBloomPass(new T.Vector2(W,H),.45,.5,.85));comp.addPass(new OutputPass());for(const q of f.filtros)if(Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004)comp.addPass(filtro(q));comp.setSize(W,H);comp.render();comp.dispose();
- s.traverse(o=>{o.material&&o.material.dispose();if(o.propia)o.geometry.dispose()});
+ componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
+ sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
  const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);
   if(t){const [z,lineas]=escalar(t,w*(1-2*(st.lados??st.pad??0)),h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':'left';e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t)}g.append(e)};const chicas=[];
@@ -112,18 +116,20 @@ const srv = createServer((q, a) => {
 }).listen(0);
 const url = `http://127.0.0.1:${srv.address().port}/`;
 const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-// Tres páginas a la vez, cada una con un tercio de los cuadros.
-const trabajos = escenas.flatMap((n) => [0, 1, 2].map((k) => [n, k]));
-await Promise.all(trabajos.map(async ([n, k]) => {
+// Cuatro páginas a la vez (una por núcleo) que van tomando el siguiente cuadro. Las escenas se turnan: así de todas hay algo pronto.
+const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 'utf8')).map((f, i) => [n, i, f]))
+  .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage();
-  p.on('pageerror', (e) => console.log('error', n, e.message));
+  let actual = '';
+  p.on('pageerror', (e) => console.log('error', actual, e.message));
   await p.goto(url); await p.waitForFunction('window.listo');
-  const fotos = JSON.parse(readFileSync(join(dir, `${n}.json`), 'utf8'));
-  for (const [i, f] of fotos.entries()) {
-    if (i % 3 !== k) continue;
+  for (let x = cola.shift(); x; x = cola.shift()) {
+    const [n, i, f] = x;
+    actual = `${n} ${f.nombre}`;
     await p.setViewportSize({ width: f.ancho, height: f.alto });
-    const chicas = await p.evaluate((x) => window.dibujar(x), f); // letra que en la pantalla de verdad no se lee
-    if (chicas.length && f.nombre !== 'peleando') console.log(`letra chica en ${n} ${f.nombre}:\n   ${chicas.join('\n   ')}`);
+    const chicas = await p.evaluate((q) => window.dibujar(q), f); // letra que en la pantalla de verdad no se lee
+    if (chicas.length && f.nombre !== 'peleando') console.log(`letra chica en ${actual}:\n   ${chicas.join('\n   ')}`);
     writeFileSync(join(dir, `${n}-${String(i).padStart(3, '0')}-${f.nombre}.png`), await p.screenshot());
   }
 }));

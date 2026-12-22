@@ -163,12 +163,12 @@ function Dibujo.polvo(pos: Vector3, cuantas: number?)
 	particulas(Vector3.new(pos.X, math.max(0.6, pos.Y - 2.6), pos.Z), Color3.fromRGB(150, 142, 132), Color3.fromRGB(196, 188, 176), cuantas or 6, 13, 1.7, 0.55, HUMO, -2)
 end
 
-local function destello(pos: Vector3, color: Color3, rango: number, t: number)
+local function destello(pos: Vector3, color: Color3, rango: number, t: number, fuerza: number?)
 	local p = parte(BOLA, Vector3.one, CFrame.new(pos), color, NEON, 1)
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Range = rango
-	l.Brightness = if Dibujo.destellos() then 6 else 2
+	l.Brightness = (if Dibujo.destellos() then 5 else 1.7) * (fuerza or 1)
 	l.Parent = p
 	animar(l, t, { Brightness = 0 })
 	Debris:AddItem(p, t + 0.1)
@@ -197,7 +197,7 @@ local function viga(a: Attachment, b: Attachment, curva0: number, curva1: number
 	v.FaceCamera = true
 	v.LightEmission = luz or 1
 	v.LightInfluence = 0
-	v.Brightness = 2
+	v.Brightness = 1.5 -- más que esto y los colores se vuelven blanco
 	v.Segments = if curva0 == 0 and curva1 == 0 then 1 else 10
 	v.Parent = a
 	return v
@@ -304,7 +304,7 @@ local function estrella(pos: Vector3, tam: number, color: Color3, t: number, pun
 		local largo = tam * (if n > 4 and i % 2 == 0 then 0.55 else 1)
 		local fin = ancla(CFrame.new(pos + dir * largo * 0.3))
 		animar(fin, t, { Position = pos + dir * largo })
-		local v = viga(centro, fin, 0, 0, tam * 0.17, 0, BLANCO, color)
+		local v = viga(centro, fin, 0, 0, math.min(tam * 0.17, 2.4), 0, BLANCO, color)
 		animar(v, t, { Width0 = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		Debris:AddItem(fin, t + 0.05)
 	end
@@ -436,9 +436,16 @@ end
 Dibujo.estela = estela
 
 -- Astillas de luz que salen disparadas desde un punto.
+-- Las que vendrían contra la cámara salen al otro lado: de cerca taparían la pantalla entera.
 local function astillas(pos: Vector3, color: Color3, color2: Color3, cuantas: number, radio: number, t: number, haciaArriba: boolean?)
+	local cam = workspace.CurrentCamera
+	local hacia = if cam then cam.CFrame.Position - pos else Vector3.zero
+	local cerca = hacia.Magnitude > 0.1 and hacia.Magnitude < radio * 1.35 + 6
 	for i = 1, cupo(cuantas) do
 		local dir = azar:NextUnitVector()
+		if cerca and dir:Dot(hacia.Unit) > 0.25 then
+			dir -= hacia.Unit * (2 * dir:Dot(hacia.Unit))
+		end
 		if haciaArriba then
 			dir = Vector3.new(dir.X, math.abs(dir.Y) + 0.25, dir.Z).Unit
 		end
@@ -533,8 +540,12 @@ function Dibujo.sello(pos: Vector3, radio: number, color: Color3, color2: Color3
 	end
 	desvanecer(parte(CILINDRO, Vector3.new(0.1, 1, 1), CFrame.new(suelo - ARRIBA * 0.1) * CFrame.Angles(0, 0, math.rad(90)), color, NEON, 0.8), t + 0.25, { Size = Vector3.new(0.1, radio * 2, radio * 2) })
 	if haces then
-		for k = 1, 8 do
-			local a, d = k / 8 * math.pi * 2, radio * azar:NextNumber(0.4, 0.95)
+		-- ninguno queda en la línea entre la cámara y el jugador: lo taparía
+		local cam = workspace.CurrentCamera
+		local mira = if cam then cam.CFrame.Position - suelo else ARRIBA
+		local frente = math.atan2(mira.Z, mira.X)
+		for _, grados in { 40, 75, 110, 145, -40, -75, -110, -145 } do
+			local a, d = frente + math.rad(grados + azar:NextNumber(-6, 6)), radio * azar:NextNumber(0.6, 0.95)
 			local base = suelo + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
 			local abajo, arriba = ancla(CFrame.new(base)), ancla(CFrame.new(base))
 			animar(arriba, t * 0.6, { Position = base + ARRIBA * azar:NextNumber(8, 18) })

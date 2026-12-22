@@ -72,8 +72,8 @@ local function esferaNegra(cf: CFrame, tam: number, borde: Color3): Part
 end
 -- Sol con rayos (Alba y Arco). `base` = plano del disco.
 local function sol(base: CFrame, radio: number, color: Color3, color2: Color3, t: number, rayos: number)
-	anillo(base, radio * 0.35, radio * 0.62, 1.4, color, t)
-	anillo(base, radio * 0.2, radio * 0.5, 0.6, BLANCO, t)
+	anillo(base, radio * 0.35, radio * 0.62, 1, color, t)
+	anillo(base, radio * 0.2, radio * 0.5, 0.45, BLANCO, t)
 	local centro = ancla(base)
 	Debris:AddItem(centro, t + 0.1)
 	for i = 1, rayos do
@@ -81,7 +81,7 @@ local function sol(base: CFrame, radio: number, color: Color3, color2: Color3, t
 		local largo = radio * (if i % 2 == 0 then 0.8 else 1.15)
 		local a, b = ancla(CFrame.new(base.Position + dir * radio * 0.45)), ancla(CFrame.new(base.Position + dir * radio * 0.6))
 		animar(b, t * 0.5, { Position = base.Position + dir * largo })
-		animar(viga(a, b, 0, 0, radio * 0.16, 0, color2, color), t, { Width0 = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		animar(viga(a, b, 0, 0, radio * 0.11, 0, color2, color), t, { Width0 = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		Debris:AddItem(a, t + 0.05)
 		Debris:AddItem(b, t + 0.05)
 	end
@@ -228,6 +228,23 @@ local function otroLado(d: Datos): number
 	end
 	return lado
 end
+-- Alas de luz pegadas a la espalda: vuelan con quien embiste. `alto` = altura de la pluma de arriba.
+local function alas(d: Datos, tam: number, alto: number, color: Color3, color2: Color3, t: number)
+	local raiz = if d.quien then d.quien:FindFirstChild("HumanoidRootPart") else nil
+	if not raiz then
+		return
+	end
+	for _, k in { -1, 1 } do
+		for i = 0, 4 do
+			local y = alto - i * 1.6
+			trazo({
+				Vector3.new(k * 0.4, 1, 0.8),
+				Vector3.new(k * (2.4 + i * 0.4) * tam, 1 + y * 0.8 * tam, 1.4),
+				Vector3.new(k * (6.6 - i * 0.7) * tam, y * tam, 2.4 + i * 0.4),
+			}, (1.3 - i * 0.14) * tam, color, color2, 0.05, t, nil, nil, raiz)
+		end
+	end
+end
 -- Tajo básico: con rework se cruza con un segundo corte.
 local function tajo(d: Datos, radio: number, grosor: number): number
 	local lado = otroLado(d)
@@ -316,7 +333,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 		function(d)
 			aviso(d.punto, d.radio, 0.5, d.color2)
 			sello(d.punto, d.radio, d.color2, d.color, 1.9, false)
-			local cielo = d.punto + ARRIBA * 27
+			local cielo = d.punto + ARRIBA * 23
 			for i = 0, 2 do -- la puerta del cielo de donde salen
 				anillo(CFrame.new(cielo - ARRIBA * i * 2), 1, d.radio * (1.1 - i * 0.28), 2.2, if i == 1 then d.color2 else d.color, 2)
 			end
@@ -420,13 +437,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			for i = 1, 4 do
 				plumas(d.pos + d.dir * (d.largo * i / 4), 3, 2, BLANCO)
 			end
-			for _, k in { -1, 1 } do -- alas que se abren al salir
-				for i = 0, 3 do
-					local lado = Vector3.new(-d.dir.Z, 0, d.dir.X) * k
-					local p = d.pos + ARRIBA * 1.5
-					trazo({ p, p + lado * (4 + i) + ARRIBA * (5 - i * 1.6), p + lado * (8 - i * 1.2) + ARRIBA * (3.4 - i * 2) - d.dir * 2 }, 1.5 - i * 0.2, BLANCO, d.color2, 0.07, 0.4)
-				end
-			end
+			alas(d, 1.1, 4.8, BLANCO, d.color2, 0.5)
 			task.wait(0.22)
 			estrella(fin, 9, d.color2, 0.35, 8)
 			sonido("angel", fin, 1.6, 0.6)
@@ -440,7 +451,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			Dibujo.columna(c, 3.2, 40, d.color, d.color2, 0.55)
 			aro(c, d.color2, d.radio * 1.05, 0.45, 1.4)
 			plumas(c + ARRIBA * 5, 9, 7, BLANCO)
-			destello(c, d.color, 46, 0.45)
+			destello(c, d.color, 46, 0.45, 0.45)
 			sonido("golpazo", c, 1.3)
 			sacudir(0.45, c)
 		end,
@@ -528,16 +539,9 @@ local VFX: { [string]: { (Datos) -> () } } = {
 		end,
 		function(d)
 			estela(d.pos, d.dir, d.largo, d.color, d.color2, 2)
-			local lado = Vector3.new(-d.dir.Z, 0, d.dir.X)
 			sonido("viento", d.pos, 1.6)
 			for paso = 0, 1 do -- alas de oro que aletean dos veces
-				local p = centroDe(d) + ARRIBA * 1.4 - d.dir
-				for _, k in { -1, 1 } do
-					for i = 0, 4 do
-						local alto = if paso == 0 then 6 - i * 1.9 else 2 - i * 1.5
-						trazo({ p, p + lado * k * (3 + i * 0.6) + ARRIBA * alto * 0.8, p + lado * k * (8.5 - i) + ARRIBA * (alto - 1) - d.dir * (1 + i * 0.6) }, 1.5 - i * 0.14, d.color, d.color2, 0.05, 0.26)
-					end
-				end
+				alas(d, 1.2, if paso == 0 then 5.4 else 1.4, d.color, d.color2, 0.26)
 				task.wait(0.14)
 			end
 			local fin = d.pos + d.dir * d.largo
@@ -547,11 +551,12 @@ local VFX: { [string]: { (Datos) -> () } } = {
 		end,
 		function(d)
 			aviso(d.punto, d.radio, 0.6, d.color)
-			local cielo = d.punto + ARRIBA * 36
+			local cielo = d.punto + ARRIBA * 27 -- inclinado hacia quien ataca, para que lo vea entero
+			local disco = CFrame.lookAt(cielo, cielo + d.dir) * CFrame.Angles(math.rad(52), 0, 0)
 			local bola = parte(BOLA, Vector3.one, CFrame.new(cielo), d.color)
-			animar(bola, 0.5, { Size = Vector3.one * 8 }, Enum.EasingStyle.Back)
-			sol(CFrame.new(cielo), 17, d.color, d.color2, 2.1, 16)
-			sol(CFrame.new(cielo - ARRIBA), 11, d.color2, d.color, 1.8, 8)
+			animar(bola, 0.5, { Size = Vector3.one * 7 }, Enum.EasingStyle.Back)
+			sol(disco, 16, d.color, d.color2, 2.1, 16)
+			sol(disco * CFrame.new(0, -1, 0), 10, d.color2, d.color, 1.8, 8)
 			destello(cielo, d.color, 60, 1.8)
 			sonido("angel", d.punto, 1.3)
 			task.wait(0.5)
@@ -616,36 +621,37 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			-- sale la luna negra y de ella baja la guadaña
 			aviso(d.punto, d.radio, 0.95, d.color)
 			Cine.oscurecer(d.punto, Color3.fromRGB(190, 150, 235), 1.5)
-			local cielo = d.punto + ARRIBA * 42
+			local cielo = d.punto + ARRIBA * 25 + d.dir * 6
 			local luna = parte(BOLA, Vector3.one, CFrame.new(cielo), NEGRO, LISO)
-			animar(luna, 0.4, { Size = Vector3.one * 19 }, Enum.EasingStyle.Back)
-			anillo(CFrame.new(cielo) * CFrame.Angles(math.rad(70), 0, 0), 2, 11, 1.6, d.color, 1.5)
-			anillo(CFrame.new(cielo) * CFrame.Angles(math.rad(70), 0, 0.4), 2, 14, 0.7, d.color2, 1.6)
+			animar(luna, 0.4, { Size = Vector3.one * 17 }, Enum.EasingStyle.Back)
+			anillo(atravesado(cielo, d.dir), 2, 9.6, 1.5, d.color, 1.5)
+			anillo(atravesado(cielo, d.dir) * CFrame.Angles(0.3, 0, 0.3), 2, 12.5, 0.6, d.color2, 1.6)
 			destello(cielo, d.color, 60, 1.4)
 			sonido("latido", d.punto, 0.7, 1.4)
 			task.wait(0.52)
-			local plano = CFrame.lookAt(d.punto, d.punto + d.dir) + ARRIBA * 4
-			local mango = parte(BLOQUE, Vector3.new(1.3, 46, 1.3), CFrame.new(cielo), Color3.fromRGB(52, 40, 60), Enum.Material.Metal)
-			local hoja = parte(BLOQUE, Vector3.new(1, 5, 17), CFrame.new(cielo), Color3.fromRGB(30, 18, 40), Enum.Material.Metal)
-			local filo = parte(BLOQUE, Vector3.new(1.2, 1.3, 19), CFrame.new(cielo), d.color)
+			local lado = Vector3.new(-d.dir.Z, 0, d.dir.X)
+			local plano = CFrame.lookAt(d.punto, d.punto + lado) + ARRIBA * 4 -- barre de un lado al otro, sin pasar por la cámara
+			local mango = parte(BLOQUE, Vector3.new(1.2, 31, 1.2), CFrame.new(cielo), Color3.fromRGB(70, 52, 84), Enum.Material.Metal)
+			local hoja = parte(BLOQUE, Vector3.new(1, 4.4, 15), CFrame.new(cielo), Color3.fromRGB(40, 24, 54), Enum.Material.Metal)
+			local filo = parte(BLOQUE, Vector3.new(1.2, 1.2, 17), CFrame.new(cielo), d.color)
 			Dibujo.durante(0.4, function(f)
-				local g = plano * CFrame.Angles(math.rad(110 - 150 * f * f), 0, 0) -- cae girando desde atrás
-				mango.CFrame = g * CFrame.new(0, 20, 0)
-				hoja.CFrame = g * CFrame.new(0, 41, -8) * CFrame.Angles(math.rad(-16), 0, 0)
-				filo.CFrame = g * CFrame.new(0, 38.4, -8.6) * CFrame.Angles(math.rad(-22), 0, 0)
+				local g = plano * CFrame.Angles(math.rad(70 - 168 * f * f), 0, 0) -- pasa por delante de la luna y se clava en el suelo
+				mango.CFrame = g * CFrame.new(0, 12.5, 0)
+				hoja.CFrame = g * CFrame.new(0, 26.5, -7) * CFrame.Angles(math.rad(-16), 0, 0)
+				filo.CFrame = g * CFrame.new(0, 24.2, -7.6) * CFrame.Angles(math.rad(-22), 0, 0)
 			end)
 			sonido("filo", d.punto, 0.45, 1.6)
 			task.wait(0.24)
 			local corte = plano * CFrame.Angles(0, 0, math.rad(90))
-			arco(corte, 36, 105, -30, 9, NEGRO, d.color, 0.5, 0)
-			arco(corte, 40, 105, -30, 2.6, d.color, d.color2, 0.55)
+			arco(corte, 23, -160, 8, 7, NEGRO, d.color, 0.5, 0)
+			arco(corte, 26.5, -160, 8, 2, d.color, d.color2, 0.55)
 			task.wait(0.17)
 			for _, p in { mango, hoja, filo } do
 				desvanecer(p, 0.45)
 			end
 			desvanecer(luna, 0.5, { Size = Vector3.one })
 			explosion("Guadana", d.punto + ARRIBA, d.radio, true)
-			trazo({ d.punto - d.dir * d.radio * 1.3 + ARRIBA * 0.8, d.punto + ARRIBA * 0.8, d.punto + d.dir * d.radio * 1.6 + ARRIBA * 0.8 }, 3, d.color2, BLANCO, 0.05, 0.7)
+			trazo({ d.punto - lado * d.radio * 1.3 + ARRIBA * 0.8, d.punto + ARRIBA * 0.8, d.punto + lado * d.radio * 1.6 + ARRIBA * 0.8 }, 3, d.color2, BLANCO, 0.05, 0.7)
 			grietas(d.punto, d.radio * 1.1, d.color, 8)
 			sacudir(1.5, d.punto)
 		end,
@@ -699,12 +705,12 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			sello(d.pos, d.radio * 0.7, d.color, d.color2, 0.6, false)
 			for i = 0, 1 do
 				local c = centroDe(d)
-				Dibujo.espiral(Vector3.new(c.X, 0.6, c.Z), d.radio * 0.8, 17, 1.7, 3 - i * 1.4, if i == 0 then d.color else BLANCO, d.color2, 0.55, 0.4)
+				Dibujo.espiral(Vector3.new(c.X, 0.6, c.Z), d.radio * 0.6, 17, 1.7, 2.3 - i * 1.4, if i == 0 then d.color else BLANCO, d.color2, 0.55, 0.4)
 			end
 			Dibujo.durante(0.6, function(f)
 				local c = centroDe(d)
 				local function en(q: number): Vector3
-					local a, r = q * 1.7 * math.pi * 2, d.radio * 0.8 * (1 - q * 0.35)
+					local a, r = q * 1.7 * math.pi * 2, d.radio * 0.6 * (1 - q * 0.35)
 					return Vector3.new(c.X + math.cos(a) * r, 0.6 + 17 * q, c.Z + math.sin(a) * r)
 				end
 				Dibujo.colocar(cabeza, CFrame.lookAt(en(f), en(f + 0.03)))
@@ -757,7 +763,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 				local p = parte(BLOQUE, Vector3.new(3.4, 6, 1.4), CFrame.lookAt(c + dir * 3, c + dir * 4), d.color, NEON, 0.35)
 				local f = Instance.new("Fire")
-				f.Size = 8
+				f.Size = 6
 				f.Heat = 12
 				f.Parent = p
 				local fin = c + dir * d.radio
@@ -765,7 +771,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			end
 			onda(c, d.color, d.radio * 1.05, 0.6)
 			aro(c + ARRIBA * 1.5, d.color2, d.radio * 0.9, 0.5, 2.4)
-			destello(c, d.color, 50, 0.5)
+			destello(c, d.color, 50, 0.5, 0.5)
 			sonido("explosion", c, 1.1)
 			sonido("propulsor", c, 1)
 			sacudir(0.5, c)
@@ -1248,9 +1254,9 @@ local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
 		Dibujo.chispaX(p + ARRIBA * 2, c2, 12)
 		sonido("filo", p, 0.6, 1.5)
 	end,
-	Lanza = function(p, c1, c2)
-		for i = 0, 7 do -- corona de lanzas que caen a la vez
-			local a = i / 8 * math.pi * 2
+	Lanza = function(p, c1, c2, dir)
+		for i = 0, 7 do -- corona de lanzas que caen a la vez (ninguna justo delante de quien ataca)
+			local a = math.atan2(dir.Z, dir.X) + (i + 0.5) / 8 * math.pi * 2
 			local fuera = Vector3.new(math.cos(a), 0, math.sin(a))
 			lanzaCae(Vector3.new(p.X, 0, p.Z) + fuera * 6, 30, fuera * 9, 14, c1, c2, 0.14, i % 2 == 1)
 		end
@@ -1267,9 +1273,9 @@ local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
 		sonido("explosion", p, 0.6)
 	end,
 	Alba = function(p, c1, c2)
-		Dibujo.columna(p, 3.4, 60, c1, c2, 0.7)
-		estrella(p + ARRIBA * 5, 20, c2, 0.5, 4)
-		sol(CFrame.new(p + ARRIBA * 0.4), 13, c1, c2, 0.6, 12)
+		Dibujo.columna(p, 2, 60, c1, c2, 0.6)
+		estrella(p + ARRIBA * 5, 18, c2, 0.4, 4)
+		sol(CFrame.new(p + ARRIBA * 0.4), 12, c1, c2, 0.6, 12)
 		plumas(p + ARRIBA * 6, 14, 8, BLANCO)
 		sonido("angel", p, 1.3)
 		sonido("golpazo", p, 1.1)
@@ -1301,9 +1307,9 @@ local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
 	Dragon = function(p, c1, c2)
 		local cabeza = Dibujo.piezasDragon(5, c1, c2)
 		local pie = Vector3.new(p.X, 0.5, p.Z)
-		Dibujo.espiral(pie, 8, 30, 1.5, 4, c1, c2, 0.3, 0.45)
+		Dibujo.espiral(pie, 6, 30, 1.5, 2.6, c1, c2, 0.3, 0.45)
 		Dibujo.durante(0.4, function(f)
-			local a, r = f * 1.5 * math.pi * 2, 8 * (1 - f * 0.35)
+			local a, r = f * 1.5 * math.pi * 2, 6 * (1 - f * 0.35)
 			local q = pie + Vector3.new(math.cos(a) * r, 30 * f, math.sin(a) * r)
 			Dibujo.colocar(cabeza, CFrame.lookAt(q, q + Vector3.new(-math.sin(a), 0.9, math.cos(a))))
 		end)
@@ -1381,12 +1387,17 @@ local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
 		sonido("succion", p, 0.7, 1.6)
 	end,
 	Cosmos = function(p, c1, c2)
-		local centro = p + ARRIBA * 5
-		desvanecer(parte(BOLA, Vector3.one, CFrame.new(centro), BLANCO), 0.45, { Size = Vector3.one * 14 })
+		local centro = p + ARRIBA * 9
+		local negra = esferaNegra(CFrame.new(centro), 1, BLANCO) -- un agujero negro que se abre y se cierra en una estrella
+		animar(negra, 0.16, { Size = Vector3.one * 6 }, Enum.EasingStyle.Back)
+		task.delay(0.24, function()
+			animar(negra, 0.12, { Size = Vector3.one * 0.3 })
+		end)
+		Debris:AddItem(negra, 0.38)
 		for i, color in { c1, c2, Color3.fromRGB(255, 230, 90) } do
-			anillo(CFrame.new(centro) * CFrame.Angles(i * 0.55 - 1.1, 0, 0.3 * i), 2, 16, 2, color, 0.6)
+			anillo(CFrame.new(centro) * CFrame.Angles(i * 0.55 - 1.1, 0, 0.3 * i), 2, 15, 1.1, color, 0.6)
 		end
-		estrella(centro, 24, c1, 0.55, 8, 22)
+		task.delay(0.3, estrella, centro, 20, c1, 0.4, 8, 22)
 		sonido("golpazo", p, 0.8)
 		sonido("magia", p, 1.1)
 	end,
@@ -1404,7 +1415,7 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		local c1, c2 = colores(familia, rareza)
 		local suelo = Vector3.new(pos.X, 0.6, pos.Z)
 		Cine.impacto(suelo, c1)
-		destello(suelo + ARRIBA * 3, c1, 45, 0.45)
+		destello(suelo + ARRIBA * 3, c1, 45, 0.45, 0.35)
 		onda(suelo + ARRIBA * 2.6, c1, Config.Reliquia.RadioRemate, 0.45)
 		fn(suelo, c1, c2, dir)
 		sacudir(0.9, suelo)
@@ -1431,12 +1442,15 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	end
 	if rework >= 1 then -- despierta: sello bajo los pies, cintas alrededor del cuerpo y más chispas
 		if indice > 1 then
-			sello(pos, 6 + rework * 2, color, color2, 0.45, rework >= 2)
-			destello(pos, color, 34, 0.4)
+			local quieto = h.forma ~= "embestida" -- al embestir la cámara atraviesa lo que quede atrás
+			sello(pos, 5 + rework * 1.5, color, color2, 0.45, quieto and rework >= 2)
+			destello(pos, color, 30, 0.4, 0.35) -- suave: el protagonista es el ataque
 			for i = 1, rework do
 				Dibujo.espiral(Vector3.new(pos.X, pos.Y - 2.6, pos.Z), 3.4 + i, 8 + i * 2, 1.2, 0.9, color, color2, 0.18, 0.28, i * math.pi)
 			end
-			astillas(pos, color, color2, 4 + rework * 4, 9 + rework * 3, 0.4, true)
+			if quieto then
+				astillas(pos, color, color2, 4 + rework * 3, 7 + rework * 2, 0.35, true)
+			end
 		else
 			particulas(pos + dir * 3, color, color2, 5 + rework * 4, 16, 1.2, 0.35)
 		end
