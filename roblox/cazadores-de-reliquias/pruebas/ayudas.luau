@@ -83,6 +83,11 @@ for _, id in Config.OrdenEscondidas do
 	for _, r in Config.Escondidas[id].requisitos do listas = listas and (Config.cumple(a, r)) end
 end
 revisar("Armas escondidas: cumple todo y vuelven a su piedra", listas and p().arma == "Espada" and string.find(enMano(), "Espada") ~= nil)
+-- la misión no se queda pidiendo algo que ya está hecho
+p().mision, p().avance = mision("ambos"), 0
+M.remoto(a, "Probar", "reliquia", "Lanza", 1, 9, 0) M.avanzar(0.3)
+M.remoto(a, "Probar", "reliquia", "Fuego", 1, 9, 0) M.avanzar(0.3)
+revisar("Las ayudas también cumplen la misión que toca", p().mision > mision("ambos"), Config.Misiones[p().mision].id)
 M.remoto(a, "Probar", "ir", "Alba") M.avanzar(0.4)
 for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") == "Alba" then M.letrero(a, x) end end
 M.avanzar(0.6)
@@ -121,6 +126,10 @@ revisar("Muere con la animación elegida y vuelve a aparecer", muertes == 3 and 
 p().cofres.elegido = 1 a:SetAttribute("Cofre_elegido", 1)
 M.remoto(a, "Probar", "cofres") M.avanzar(0.2)
 revisar("Cofres llenos otra vez", next(p().cofres) == nil and atr(a, "Cofre_elegido") == nil)
+M.remoto(a, "Probar", "cero") M.avanzar(3)
+local cero = p().nivel
+M.remoto(a, "Probar", "escondidas") M.avanzar(0.3)
+revisar("«Cumplir requisitos» también da los puntos de esos niveles", cero == 1 and p().nivel == 22 and p().puntos == 21 * Config.PuntosPorNivel, `nivel {p().nivel}, {p().puntos} puntos`)
 M.remoto(a, "Probar", "cero") M.avanzar(3)
 revisar("Empezar de cero", p().nivel == 1 and p().monedas == 0 and p().poder == "" and p().reliquias.Espada == 1 and p().reliquias.Fuego == nil and a.Character.Humanoid.Health == 100 and string.find(enMano(), "Espada") ~= nil and a.leaderstats.Nivel.Value == 1)
 -- basura

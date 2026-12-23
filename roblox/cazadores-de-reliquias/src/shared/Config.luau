@@ -339,7 +339,7 @@ Config.Objetos = {
 	PocionVida = { icono = "🧪", nombre = "Poción de vida", texto = "Cura 40% de tu vida (20% peleando con otro jugador)", precio = 40, color = Color3.fromRGB(230, 50, 60) },
 	PocionEnergia = { icono = "🔋", nombre = "Poción de energía", texto = "Recupera 60 de energía", precio = 40, color = Color3.fromRGB(70, 150, 255) },
 	Amuleto = { icono = "🛡️", nombre = "Amuleto de piedra", texto = "Recibes 30% menos daño durante 10 segundos", precio = 70, color = Color3.fromRGB(255, 190, 80) },
-	PiedraRegreso = { icono = "🌀", nombre = "Piedra de regreso", texto = "Vuelves al refugio en 3 segundos si nadie te golpea", precio = 60, color = Color3.fromRGB(120, 255, 200) },
+	PiedraRegreso = { icono = "🌀", nombre = "Piedra de regreso", texto = "Vuelves al refugio en 3 segundos si nadie te golpea ni atacas a otro jugador", precio = 60, color = Color3.fromRGB(120, 255, 200) },
 } :: { [string]: { icono: string, nombre: string, texto: string, precio: number, color: Color3 } }
 Config.TopeObjetos = 20 -- de cada uno
 Config.EsperaObjeto = 6 -- segundos entre un objeto y otro

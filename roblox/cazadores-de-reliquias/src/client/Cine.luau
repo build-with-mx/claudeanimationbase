@@ -197,6 +197,13 @@ local function formato(si: boolean)
 	for _, b in barras do
 		animar(b, 0.4, { Size = UDim2.fromScale(1, if si then 0.1 else 0) })
 	end
+	-- el nombre y la vida de los enemigos no salen en la escena
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	for _, x in (if enemigos then enemigos:GetDescendants() else {}) :: { Instance } do
+		if x:IsA("BillboardGui") then
+			x.Enabled = not si
+		end
+	end
 end
 
 function Cine.soltar()

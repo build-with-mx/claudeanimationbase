@@ -630,6 +630,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 				end
 			end
 			vencidoPor = nil
+			Interfaz.bajarAvisos(3.6)
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
 				Cine.derrota(vencidoPor)
 			end)
@@ -648,6 +649,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Escenas.victoria(d.pos, icono)
 		if d.quien == yo.UserId then
 			local familia = Interfaz.equipada(if Interfaz.enMano() == "poder" then "poder" else "arma")
+			Interfaz.bajarAvisos(2.8)
 			Cine.victoria(d.nombre, meme, if familia then Habilidades.Familias[familia].color else Color3.fromRGB(255, 205, 80))
 		end
 	end,
@@ -736,14 +738,56 @@ RunService.PreRender:Connect(function()
 	end
 end)
 
+-- Un jefe mide como cuatro personas: al entrar a su lugar la cámara se aleja sola y al salir vuelve a como estaba.
+-- Cada quien la puede acercar o alejar cuando quiera.
+local PARA_JEFE = 22
+local antesDelJefe: number? = nil
+local encuadres = 0
+local function encuadrar(conJefe: boolean)
+	encuadres += 1
+	local este = encuadres
+	local cam = workspace.CurrentCamera
+	local d = if cam then (cam.CFrame.Position - cam.Focus.Position).Magnitude else 0
+	local antes = antesDelJefe
+	if conJefe and d > 2 and d < PARA_JEFE - 1 then -- en primera persona no se toca
+		antesDelJefe = math.clamp(antes or d, 10, PARA_JEFE)
+		yo.CameraMaxZoomDistance = LEJOS.Max
+		yo.CameraMinZoomDistance = PARA_JEFE
+		task.wait(0.2)
+		yo.CameraMinZoomDistance = LEJOS.Min
+	elseif not conJefe and antes then
+		antesDelJefe = nil
+		if d > antes and d < PARA_JEFE + 3 then -- si la movió a mano, así se queda
+			for k = 1, 10 do -- poco a poco: de golpe marea
+				if este ~= encuadres then
+					return -- volvió a entrar
+				end
+				yo.CameraMaxZoomDistance = d + (antes - d) * k / 10
+				task.wait(0.04)
+			end
+			yo.CameraMaxZoomDistance = LEJOS.Max
+		end
+	end
+end
+
 -- Cofres: apaga el brillo mientras no se pueden abrir.
+local todos: { Instance } = {} -- se buscan una vez: el mapa no cambia
 local function cofres()
 	local mapa = workspace:FindFirstChild("Mapa")
 	if not mapa then
 		return
 	end
+	local cuantos = mapa:GetAttribute("Cofres")
+	if type(cuantos) ~= "number" or #todos < cuantos then
+		table.clear(todos)
+		for _, x in mapa:GetChildren() do
+			if x:GetAttribute("CofreId") then
+				table.insert(todos, x)
+			end
+		end
+	end
 	local ahora = workspace:GetServerTimeNow()
-	for _, c in mapa:GetChildren() do
+	for _, c in todos do
 		local id = c:GetAttribute("CofreId")
 		if type(id) == "string" then
 			local hora = yo:GetAttribute("Cofre_" .. id)
@@ -800,6 +844,7 @@ while true do
 					local clima = Config.Climas[z.clima]
 					Cine.clima(clima, if zonaActual == "" then 0 else 1.6)
 					zonaActual = z.nombre
+					task.spawn(encuadrar, z == Config.Templo or z == Config.Tumba or z == Config.Campo)
 					Interfaz.zona(z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas)
 					Efectos.musica(clima.musica)
 				end

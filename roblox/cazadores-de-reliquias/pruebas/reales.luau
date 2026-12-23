@@ -238,6 +238,10 @@ revisar("Un golpe que llega una décima antes no se pierde", usos(j) == van + 2,
 -- objetos en pantallas angostas: la barra de Roblox sólo enseña 3 casillas
 teletransportar(j, 0, 60) M.avanzar(0.5)
 e.partida.consumibles = {}
+M.lanzarEn("servidor", function()
+	for _, id in Config.OrdenObjetos do M.modulo("ServerScriptService/Juego/Mochila").poner(j, id, 0) end -- también lo que haya soltado un enemigo
+	J.publicar(e)
+end)
 M.lanzarEn("servidor", function() J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "Amuleto", 1) end)
 local function ficha(id)
 	for _, x in j.PlayerGui.Reliquias:GetDescendants() do
@@ -392,6 +396,24 @@ revisar("En primera persona, al morir la cámara se aleja y ves tu derrota", ant
 M.avanzar(7)
 revisar("…y al volver sigues en primera persona, sin quedarte fijo ahí", vivo(j) and j.d.zoom < 1 and escondidas() > 10 and limites() == "0.5 a 70", `a {j.d.zoom}, límites {limites()}`)
 j.d.zoom = 13 M.avanzar(0.2)
+
+-- con un jefe la cámara se aleja sola para que quepa, y no se queda fija ahí
+e.entidad.invulnerable = 1e9
+teletransportar(j, 0, -500) M.avanzar(1.4)
+local conJefe, sueltas = j.d.zoom, limites()
+teletransportar(j, 0, -300) M.avanzar(1.6)
+revisar("Al entrar con un jefe la cámara se aleja y al salir vuelve", conJefe == 22 and sueltas == "0.5 a 70" and math.abs(j.d.zoom - 13) < 1 and limites() == "0.5 a 70", `{conJefe} → {j.d.zoom}, límites {limites()}`)
+teletransportar(j, 0, -500) M.avanzar(1.4)
+j.d.zoom = 40 M.avanzar(0.2)
+teletransportar(j, 0, -300) M.avanzar(1.6)
+local suya2 = j.d.zoom
+j.d.zoom = 0.5 M.avanzar(0.2)
+teletransportar(j, 0, -500) M.avanzar(1.4)
+local primera = j.d.zoom
+teletransportar(j, 0, -300) M.avanzar(1.6)
+revisar("…pero si la moviste tú, o juegas en primera persona, se respeta", suya2 == 40 and primera == 0.5 and j.d.zoom == 0.5, `{suya2}, {primera}, {j.d.zoom}`)
+j.d.zoom = 13 e.entidad.invulnerable = 0
+teletransportar(j, 0, 40) M.avanzar(1)
 
 -- el Cofre del Elegido nunca da un poder débil contra el primer jefe
 local dio, darObjeto = {}, J.darObjeto

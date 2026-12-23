@@ -59,6 +59,7 @@ function ACCIONES.reliquia(e, familia, rareza, nivel, rework)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
 	Mochila.empunar(j, id)
+	Jugadores.revisarMision(j)
 	Remotos.Botin:FireClient(j, Botin.clave(id, r), false, `Prueba · nivel {n}`)
 end
 
@@ -142,7 +143,9 @@ function ACCIONES.escondidas(e)
 				subirReliquia(e, familia, r.valor)
 				Jugadores.rotular(e, familia)
 			elseif r.atributo == "Nivel" then
-				p.nivel = math.max(p.nivel, r.valor)
+				local sube = math.max(0, r.valor - p.nivel)
+				p.nivel += sube
+				p.puntos += sube * Config.PuntosPorNivel
 			elseif r.atributo == "Infernales" then
 				p.infernales = math.max(p.infernales, r.valor)
 			end
@@ -156,6 +159,7 @@ function ACCIONES.escondidas(e)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
 	Mochila.empunar(e.jugador, p.arma)
+	Jugadores.revisarMision(e.jugador)
 	Jugadores.aviso(e.jugador, "🗝️ Las 3 armas escondidas te esperan: viaja a cada una", "nivel")
 end
 

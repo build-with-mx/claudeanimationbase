@@ -406,7 +406,7 @@ Config.Objetos = {
 	PocionVida = { icono = "🧪", nombre = "Poción de vida", texto = "Cura 40% de tu vida (20% peleando con otro jugador)", precio = 40, color = Color3.fromRGB(230, 50, 60) },
 	PocionEnergia = { icono = "🔋", nombre = "Poción de energía", texto = "Recupera 60 de energía", precio = 40, color = Color3.fromRGB(70, 150, 255) },
 	Amuleto = { icono = "🛡️", nombre = "Amuleto de piedra", texto = "Recibes 30% menos daño durante 10 segundos", precio = 70, color = Color3.fromRGB(255, 190, 80) },
-	PiedraRegreso = { icono = "🌀", nombre = "Piedra de regreso", texto = "Vuelves al refugio en 3 segundos si nadie te golpea", precio = 60, color = Color3.fromRGB(120, 255, 200) },
+	PiedraRegreso = { icono = "🌀", nombre = "Piedra de regreso", texto = "Vuelves al refugio en 3 segundos si nadie te golpea ni atacas a otro jugador", precio = 60, color = Color3.fromRGB(120, 255, 200) },
 } :: { [string]: { icono: string, nombre: string, texto: string, precio: number, color: Color3 } }
 Config.TopeObjetos = 20 -- de cada uno
 Config.EsperaObjeto = 6 -- segundos entre un objeto y otro
@@ -2875,6 +2875,10 @@ local function caido(cf: CFrame)
 	musgo(cf, 1, { { 28, 1.1, 14.6, 42, 9.2, -7.6, 0, 1, 0 } })
 	idolo(base * CFrame.new(84, 3, 66) * CFrame.Angles(0, math.rad(-128), 0) * CFrame.Angles(math.rad(-24), 0, math.rad(52)), 1.5)
 	raiz(5, 2, { { 96, 14, 40 }, { 86, 10, 46 }, { 82, 4, 50 }, { 79, -1, 46 } })
+	-- Un bloque caído entre la torre y las gradas: por ese hueco se llegaba al estanque desde las ruinas.
+	-- Los escombros de enfrente son bajos a propósito: más altos servirían de escalón.
+	bloques("Pilon", base, 1, { { 11, 18, 8, 91, 8, 83.4, 0, 9, -3 }, { 6, 3, 5, 95, 1, 89.6, 5, -14, 0 }, { 4, 2.6, 4, 87.6, 0.9, 91.4, 0, 28, 8 } }, MURO, ADOQUIN)
+	limite(86, 80, 97, 80)
 end
 
 -- Izquierda, al fondo: un árbol enorme mete sus raíces entre los bloques hasta la poza.
@@ -3456,7 +3460,8 @@ export type Estado = {
 	enMano: string, -- objeto en la mano
 	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
 	ultima: { [string]: number }, -- límite de frecuencia por acción
-	agresor: Player?,
+	agresor: Player?, -- quién fue el último que le pegó, y a qué hora
+	agresorHora: number,
 	ultimoGolpe: string?, -- familia del último daño recibido: decide la animación de muerte
 	quieto: number, -- hasta cuándo no puede moverse ni atacar (ritual del altar, arma escondida)
 	sueltos: { [string]: number }, -- experiencia de reliquia que aún no llega a un punto entero
@@ -3804,11 +3809,7 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 		Combate.efecto("reliquia", pos, { quien = j.UserId, pos = pos, familia = familia, nuevo = nuevo })
 	end
 	revisarSecretos(e)
-	for _, id in { "usar", "ambos" } do
-		if CUMPLIDA[id](p) then
-			Jugadores.mision(j, id)
-		end
-	end
+	Jugadores.revisarMision(j)
 end
 
 -- Vencer a alguien también enseña, pero sólo a lo que usaste contra él: cada reliquia recibe según la vida que quitó.
@@ -3836,13 +3837,18 @@ function Jugadores.mision(j: Player, id: string)
 		Jugadores.aviso(j, "✅ ¡Misión cumplida! +40 exp, +25 monedas", "bien")
 		p.monedas += 25
 		Jugadores.darExp(j, 40)
-		local sigue = Config.Misiones[p.mision].id
-		local ya = CUMPLIDA[sigue]
-		if ya and ya(p) then
-			Jugadores.mision(j, sigue)
-		end
+		Jugadores.revisarMision(j)
 	else
 		publicar(e)
+	end
+end
+-- ¿Lo que pide la misión de ahora ya está hecho?
+function Jugadores.revisarMision(j: Player)
+	local e = estados[j]
+	local m = e and Config.Misiones[e.partida.mision]
+	local ya = m and CUMPLIDA[m.id]
+	if e and m and ya and ya(e.partida) then
+		Jugadores.mision(j, m.id)
 	end
 end
 
@@ -4001,12 +4007,15 @@ end
 local function derrotaPvP(e: Estado)
 	local agresor = e.agresor
 	e.agresor = nil
-	if not agresor or agresor == e.jugador or os.clock() - e.entidad.peleando > Config.PvP.EnCombate then
+	if not agresor or agresor == e.jugador or os.clock() - e.agresorHora > Config.PvP.EnCombate then
 		return
 	end
 	local g = estados[agresor]
 	if not g then
 		return
+	end
+	if g.agresor == e.jugador then -- esta pelea ya terminó: si después cae o se va quien ganó, no le paga a quien venció
+		g.agresor = nil
 	end
 	local id = e.jugador.UserId
 	local c = e.jugador.Character
@@ -4079,7 +4088,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	e.ultimoGolpe = nil
 	e.quieto = 0
 	local ent = e.entidad
-	ent.arde, ent.lento, ent.aturdido, ent.golpeado = 0, 0, 0, -100
+	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando = 0, 0, 0, -100, -100
 	ent.usos = {}
 	ent.invulnerable = os.clock() + 2
 	e.enRoja = false
@@ -4165,7 +4174,7 @@ local function alEntrar(j: Player)
 				return
 			end
 			if atacante and atacante.jugador then
-				e.agresor = atacante.jugador
+				e.agresor, e.agresorHora = atacante.jugador, os.clock()
 			end
 			e.ultimoGolpe = familia
 			local quitada = math.min(cantidad, h.Health)
@@ -4184,7 +4193,7 @@ local function alEntrar(j: Player)
 	})
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
-		recargas = {}, ultima = {}, agresor = nil, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
+		recargas = {}, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
@@ -4311,8 +4320,8 @@ local function usarObjeto(j: Player, id: string)
 		e.ultima.Objeto = ahora + Config.EsperaObjeto
 		Combate.efecto("objeto", pos, { quien = j.UserId, pos = pos, objeto = id })
 		task.wait(3)
-		if estados[j] ~= e or e.muerto or not j.Character or ent.golpeado > ahora or (e.partida.consumibles[id] or 0) < 1 then
-			Jugadores.aviso(j, "Te golpearon: la piedra no funcionó", "mal")
+		if estados[j] ~= e or e.muerto or not j.Character or ent.golpeado > ahora or ent.peleando > ahora or (e.partida.consumibles[id] or 0) < 1 then
+			Jugadores.aviso(j, "Hubo golpes: la piedra no funcionó", "mal")
 			return
 		end
 		Jugadores.llevar(e, CFrame.new(0, 4, 30))
@@ -5161,6 +5170,7 @@ function Mapa.construir(): Datos
 	antorcha(-20, 135, rojo)
 	antorcha(20, 135, rojo)
 
+	f:SetAttribute("Cofres", #cofres) -- para que cada cliente sepa cuándo ya le llegaron todos
 	return { carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas }
 end
 
@@ -5732,6 +5742,7 @@ function ACCIONES.reliquia(e, familia, rareza, nivel, rework)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
 	Mochila.empunar(j, id)
+	Jugadores.revisarMision(j)
 	Remotos.Botin:FireClient(j, Botin.clave(id, r), false, `Prueba · nivel {n}`)
 end
 
@@ -5815,7 +5826,9 @@ function ACCIONES.escondidas(e)
 				subirReliquia(e, familia, r.valor)
 				Jugadores.rotular(e, familia)
 			elseif r.atributo == "Nivel" then
-				p.nivel = math.max(p.nivel, r.valor)
+				local sube = math.max(0, r.valor - p.nivel)
+				p.nivel += sube
+				p.puntos += sube * Config.PuntosPorNivel
 			elseif r.atributo == "Infernales" then
 				p.infernales = math.max(p.infernales, r.valor)
 			end
@@ -5829,6 +5842,7 @@ function ACCIONES.escondidas(e)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
 	Mochila.empunar(e.jugador, p.arma)
+	Jugadores.revisarMision(e.jugador)
 	Jugadores.aviso(e.jugador, "🗝️ Las 3 armas escondidas te esperan: viaja a cada una", "nivel")
 end
 
@@ -8651,6 +8665,13 @@ local function formato(si: boolean)
 	for _, b in barras do
 		animar(b, 0.4, { Size = UDim2.fromScale(1, if si then 0.1 else 0) })
 	end
+	-- el nombre y la vida de los enemigos no salen en la escena
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	for _, x in (if enemigos then enemigos:GetDescendants() else {}) :: { Instance } do
+		if x:IsA("BillboardGui") then
+			x.Enabled = not si
+		end
+	end
 end
 
 function Cine.soltar()
@@ -9473,6 +9494,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 				end
 			end
 			vencidoPor = nil
+			Interfaz.bajarAvisos(3.6)
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
 				Cine.derrota(vencidoPor)
 			end)
@@ -9491,6 +9513,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Escenas.victoria(d.pos, icono)
 		if d.quien == yo.UserId then
 			local familia = Interfaz.equipada(if Interfaz.enMano() == "poder" then "poder" else "arma")
+			Interfaz.bajarAvisos(2.8)
 			Cine.victoria(d.nombre, meme, if familia then Habilidades.Familias[familia].color else Color3.fromRGB(255, 205, 80))
 		end
 	end,
@@ -9579,14 +9602,56 @@ RunService.PreRender:Connect(function()
 	end
 end)
 
+-- Un jefe mide como cuatro personas: al entrar a su lugar la cámara se aleja sola y al salir vuelve a como estaba.
+-- Cada quien la puede acercar o alejar cuando quiera.
+local PARA_JEFE = 22
+local antesDelJefe: number? = nil
+local encuadres = 0
+local function encuadrar(conJefe: boolean)
+	encuadres += 1
+	local este = encuadres
+	local cam = workspace.CurrentCamera
+	local d = if cam then (cam.CFrame.Position - cam.Focus.Position).Magnitude else 0
+	local antes = antesDelJefe
+	if conJefe and d > 2 and d < PARA_JEFE - 1 then -- en primera persona no se toca
+		antesDelJefe = math.clamp(antes or d, 10, PARA_JEFE)
+		yo.CameraMaxZoomDistance = LEJOS.Max
+		yo.CameraMinZoomDistance = PARA_JEFE
+		task.wait(0.2)
+		yo.CameraMinZoomDistance = LEJOS.Min
+	elseif not conJefe and antes then
+		antesDelJefe = nil
+		if d > antes and d < PARA_JEFE + 3 then -- si la movió a mano, así se queda
+			for k = 1, 10 do -- poco a poco: de golpe marea
+				if este ~= encuadres then
+					return -- volvió a entrar
+				end
+				yo.CameraMaxZoomDistance = d + (antes - d) * k / 10
+				task.wait(0.04)
+			end
+			yo.CameraMaxZoomDistance = LEJOS.Max
+		end
+	end
+end
+
 -- Cofres: apaga el brillo mientras no se pueden abrir.
+local todos: { Instance } = {} -- se buscan una vez: el mapa no cambia
 local function cofres()
 	local mapa = workspace:FindFirstChild("Mapa")
 	if not mapa then
 		return
 	end
+	local cuantos = mapa:GetAttribute("Cofres")
+	if type(cuantos) ~= "number" or #todos < cuantos then
+		table.clear(todos)
+		for _, x in mapa:GetChildren() do
+			if x:GetAttribute("CofreId") then
+				table.insert(todos, x)
+			end
+		end
+	end
 	local ahora = workspace:GetServerTimeNow()
-	for _, c in mapa:GetChildren() do
+	for _, c in todos do
 		local id = c:GetAttribute("CofreId")
 		if type(id) == "string" then
 			local hora = yo:GetAttribute("Cofre_" .. id)
@@ -9643,6 +9708,7 @@ while true do
 					local clima = Config.Climas[z.clima]
 					Cine.clima(clima, if zonaActual == "" then 0 else 1.6)
 					zonaActual = z.nombre
+					task.spawn(encuadrar, z == Config.Templo or z == Config.Tumba or z == Config.Campo)
 					Interfaz.zona(z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas)
 					Efectos.musica(clima.musica)
 				end
@@ -11251,6 +11317,19 @@ function Interfaz.avisar(t: string, tipo: string)
 	end
 	table.insert(enEspera, { texto = t, tipo = tipo, caduca = if tipo == "mal" then os.clock() + 2 else math.huge })
 	sacarAvisos()
+end
+
+-- Mientras hay un letrero grande en la pantalla (venciste, te vencieron) los avisos salen debajo, para que no se encimen.
+local bajadas = 0
+function Interfaz.bajarAvisos(dura: number)
+	bajadas += 1
+	local esta = bajadas
+	avisos.Position = UDim2.fromScale(0.5, 0.43)
+	task.delay(dura, function()
+		if bajadas == esta then
+			avisos.Position = UDim2.new(0.5, 0, 0, 156)
+		end
+	end)
 end
 
 function Interfaz.zona(nombre: string, peligro: boolean)
@@ -13292,9 +13371,12 @@ type Cuerpo = {
 	raiz: BasePart, tipo: string, modelo: Model, huesos: { Hueso }, esqueleto: Esqueleto, quieto: Pose, cf: CFrame, paso: number,
 	barra: Frame?, gesto: string, gestoInicio: number, gestoDur: number, escala: number, destello: number,
 	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
+	pausa: number, -- hasta cuándo no vuelve a ponerse blanco por un golpe
+	turno: number, atrasado: number, -- los que están lejos se mueven uno de cada 4 cuadros
 }
 type Pon = (grupo: string, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
 local cuerpos: { [Instance]: Cuerpo } = {}
+local armados = 0
 
 local function V(x: number, y: number, z: number): Vector3
 	return Vector3.new(x, y, z)
@@ -13794,19 +13876,27 @@ local function agregarEnemigo(raiz: Instance)
 		escala = 1
 		huesos = espiritu(m)
 	end
-	m.Parent = workspace:FindFirstChild("Efectos") or workspace
+	armados += 1
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = m, huesos = huesos, esqueleto = esqueleto, quieto = quieto, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = escala, destello = 0, claro = 0,
+		gestoDur = 1, escala = escala, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0,
 		barra = if info.jefe then nil else barraVida(raiz, info.nombre, info.altura / 2 + 1.5),
 	}
+	-- Las piezas nacen en el centro del mundo (el refugio) y a lo que está lejos no se le mueve: se arma ya en su lugar.
+	local partes: { BasePart }, cfs: { CFrame } = {}, {}
+	Visuales.poseEnemigo(c, os.clock(), 0, partes, cfs)
+	for i, p in partes do
+		p.CFrame = cfs[i]
+	end
+	m.Parent = workspace:FindFirstChild("Efectos") or workspace
 	cuerpos[raiz] = c
 	local vida = info.vida
 	raiz:GetAttributeChangedSignal("Vida"):Connect(function()
 		local v, max = raiz:GetAttribute("Vida"), raiz:GetAttribute("VidaMax")
 		if type(v) == "number" and type(max) == "number" then
-			if v < vida then
-				c.destello = os.clock() + 0.1
+			local ahora = os.clock()
+			if v < vida and ahora > c.pausa and Dibujo.destellos() then -- entre varios, el jefe no se queda pintado de blanco
+				c.destello, c.pausa = ahora + 0.1, ahora + 0.4
 			end
 			vida = v
 			if c.barra then
@@ -14329,6 +14419,7 @@ type Clavada = { base: BasePart, modelo: Model, lugar: CFrame, colores: { [BaseP
 local clavadas: { [string]: Clavada } = {}
 local AGARRE = 3.15 -- altura de la empuñadura sobre la piedra
 local mias: { [string]: number }? = nil -- reliquias que ya tengo (llega del servidor)
+local piedras: { BasePart } = {} -- se buscan una vez: el mapa no cambia
 function Visuales.inventario(reliquias: { [string]: number })
 	mias = reliquias
 end
@@ -14338,10 +14429,18 @@ local function revisarPiedras()
 	if not mapa or not tengo then
 		return
 	end
-	for _, piedra in mapa:GetChildren() do
+	if #piedras < #Config.OrdenEscondidas then
+		table.clear(piedras)
+		for _, x in mapa:GetChildren() do
+			if x:IsA("BasePart") and x:GetAttribute("Escondida") then
+				table.insert(piedras, x)
+			end
+		end
+	end
+	for _, piedra in piedras do
 		local id = piedra:GetAttribute("Escondida")
 		local info = if type(id) == "string" then Config.Escondidas[id] else nil
-		if info and type(id) == "string" and piedra:IsA("BasePart") then
+		if info and type(id) == "string" then
 			local mia = tengo[id] ~= nil
 			local c = clavadas[id]
 			if mia and c then
@@ -14441,7 +14540,9 @@ function Visuales.iniciar()
 	end)
 
 	local blanco = Color3.new(1, 1, 1)
+	local cuadro = 0
 	RunService.PreRender:Connect(function(dt)
+		cuadro += 1
 		local cam = workspace.CurrentCamera
 		if not cam then
 			return
@@ -14452,8 +14553,10 @@ function Visuales.iniciar()
 		local partes: { BasePart }, cfs: { CFrame } = {}, {}
 		for _, c in cuerpos do
 			local lejos = (c.raiz.Position - ojo).Magnitude
-			if lejos < 320 then -- lo que casi no se ve no se anima
-				Visuales.poseEnemigo(c, ahora, dt, partes, cfs)
+			c.atrasado += dt
+			if lejos < 320 and (lejos < 150 or (cuadro + c.turno) % 4 == 0) then -- lo que casi no se ve no se anima
+				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
+				c.atrasado = 0
 				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt)
 			end
 			if c.destello > 0 then

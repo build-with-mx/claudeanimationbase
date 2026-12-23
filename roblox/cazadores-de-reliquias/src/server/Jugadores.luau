@@ -24,7 +24,8 @@ export type Estado = {
 	enMano: string, -- objeto en la mano
 	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
 	ultima: { [string]: number }, -- límite de frecuencia por acción
-	agresor: Player?,
+	agresor: Player?, -- quién fue el último que le pegó, y a qué hora
+	agresorHora: number,
 	ultimoGolpe: string?, -- familia del último daño recibido: decide la animación de muerte
 	quieto: number, -- hasta cuándo no puede moverse ni atacar (ritual del altar, arma escondida)
 	sueltos: { [string]: number }, -- experiencia de reliquia que aún no llega a un punto entero
@@ -372,11 +373,7 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 		Combate.efecto("reliquia", pos, { quien = j.UserId, pos = pos, familia = familia, nuevo = nuevo })
 	end
 	revisarSecretos(e)
-	for _, id in { "usar", "ambos" } do
-		if CUMPLIDA[id](p) then
-			Jugadores.mision(j, id)
-		end
-	end
+	Jugadores.revisarMision(j)
 end
 
 -- Vencer a alguien también enseña, pero sólo a lo que usaste contra él: cada reliquia recibe según la vida que quitó.
@@ -404,13 +401,18 @@ function Jugadores.mision(j: Player, id: string)
 		Jugadores.aviso(j, "✅ ¡Misión cumplida! +40 exp, +25 monedas", "bien")
 		p.monedas += 25
 		Jugadores.darExp(j, 40)
-		local sigue = Config.Misiones[p.mision].id
-		local ya = CUMPLIDA[sigue]
-		if ya and ya(p) then
-			Jugadores.mision(j, sigue)
-		end
+		Jugadores.revisarMision(j)
 	else
 		publicar(e)
+	end
+end
+-- ¿Lo que pide la misión de ahora ya está hecho?
+function Jugadores.revisarMision(j: Player)
+	local e = estados[j]
+	local m = e and Config.Misiones[e.partida.mision]
+	local ya = m and CUMPLIDA[m.id]
+	if e and m and ya and ya(e.partida) then
+		Jugadores.mision(j, m.id)
 	end
 end
 
@@ -569,12 +571,15 @@ end
 local function derrotaPvP(e: Estado)
 	local agresor = e.agresor
 	e.agresor = nil
-	if not agresor or agresor == e.jugador or os.clock() - e.entidad.peleando > Config.PvP.EnCombate then
+	if not agresor or agresor == e.jugador or os.clock() - e.agresorHora > Config.PvP.EnCombate then
 		return
 	end
 	local g = estados[agresor]
 	if not g then
 		return
+	end
+	if g.agresor == e.jugador then -- esta pelea ya terminó: si después cae o se va quien ganó, no le paga a quien venció
+		g.agresor = nil
 	end
 	local id = e.jugador.UserId
 	local c = e.jugador.Character
@@ -647,7 +652,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	e.ultimoGolpe = nil
 	e.quieto = 0
 	local ent = e.entidad
-	ent.arde, ent.lento, ent.aturdido, ent.golpeado = 0, 0, 0, -100
+	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando = 0, 0, 0, -100, -100
 	ent.usos = {}
 	ent.invulnerable = os.clock() + 2
 	e.enRoja = false
@@ -733,7 +738,7 @@ local function alEntrar(j: Player)
 				return
 			end
 			if atacante and atacante.jugador then
-				e.agresor = atacante.jugador
+				e.agresor, e.agresorHora = atacante.jugador, os.clock()
 			end
 			e.ultimoGolpe = familia
 			local quitada = math.min(cantidad, h.Health)
@@ -752,7 +757,7 @@ local function alEntrar(j: Player)
 	})
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
-		recargas = {}, ultima = {}, agresor = nil, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
+		recargas = {}, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
@@ -879,8 +884,8 @@ local function usarObjeto(j: Player, id: string)
 		e.ultima.Objeto = ahora + Config.EsperaObjeto
 		Combate.efecto("objeto", pos, { quien = j.UserId, pos = pos, objeto = id })
 		task.wait(3)
-		if estados[j] ~= e or e.muerto or not j.Character or ent.golpeado > ahora or (e.partida.consumibles[id] or 0) < 1 then
-			Jugadores.aviso(j, "Te golpearon: la piedra no funcionó", "mal")
+		if estados[j] ~= e or e.muerto or not j.Character or ent.golpeado > ahora or ent.peleando > ahora or (e.partida.consumibles[id] or 0) < 1 then
+			Jugadores.aviso(j, "Hubo golpes: la piedra no funcionó", "mal")
 			return
 		end
 		Jugadores.llevar(e, CFrame.new(0, 4, 30))

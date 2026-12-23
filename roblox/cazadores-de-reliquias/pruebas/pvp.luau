@@ -128,6 +128,33 @@ M.avanzar(3)
 M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)
 revisar("En el refugio sí compra", ea.partida.monedas == 9749 or ea.partida.monedas == 9759, ea.partida.monedas)
 
+-- después de una derrota empiezas limpio, y lo que ya terminó no se cobra
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+local function golpe(de, para, dano) M.lanzarEn("servidor", function() Combate.golpear(de.entidad, para.entidad, dano, { familia = "Espada", rareza = 1, fuerza = 1 }) end) end
+local function solos() eb.victimas, ea.victimas = {}, {} eb.partida.monedas, ea.partida.monedas = 1000, 1000 eb.partida.victorias, ea.partida.victorias = 0, 0 end
+M.avanzar(11) juntar(-40, 165) solos()
+golpe(eb, ea, 10) golpe(ea, eb, 5000) M.avanzar(1) -- se pegan los dos; gana Ana
+local cobro = ea.partida.monedas
+golpe({ entidad = nil }, ea, 5000) -- y enseguida a Ana la vence un enemigo
+M.avanzar(1)
+revisar("Quien ganó y cae poco después no le paga a quien venció", cobro == 1150 and ea.partida.monedas == 1150 and eb.partida.victorias == 0 and ea.partida.victorias == 1, `Ana {cobro} → {ea.partida.monedas}, Beto {eb.partida.monedas}`)
+M.avanzar(Config.Jugador.Reaparece + 0.6)
+revisar("Al reaparecer ya no cuentas como «peleando»", vivo(a) and vivo(b) and M.tiempo() - eb.entidad.peleando > Config.PvP.EnCombate and M.tiempo() - ea.entidad.peleando > Config.PvP.EnCombate)
+-- un golpe de hace rato no cobra: Beto le pega a Ana, pasan 12 s, Ana le pega a un tercero y la vence un enemigo
+juntar(-40, 165) solos()
+golpe(eb, ea, 10) M.avanzar(12)
+ea.entidad.peleando = M.tiempo() -- acaba de pegarle a otra persona
+golpe({ entidad = nil }, ea, 5000) M.avanzar(1)
+revisar("Quien te pegó hace rato no se queda con tus monedas", ea.partida.monedas == 1000 and eb.partida.victorias == 0, ea.partida.monedas)
+M.avanzar(Config.Jugador.Reaparece + 0.6)
+-- la piedra de regreso no sirve para pegar y desaparecer
+M.lanzarEn("servidor", function() J.darConsumible(a, "PiedraRegreso", 1) end)
+M.avanzar(11) juntar(-40, 165)
+M.tocarBarra(a, "Piedra de regreso") M.avanzar(0.2) M.usarHerramienta(a) M.avanzar(1)
+golpe(ea, eb, 5) M.avanzar(3)
+revisar("Atacar mientras usas la piedra de regreso la cancela", raiz(a).Position.Z > 150 and ea.partida.consumibles.PiedraRegreso == 1, raiz(a).Position.Z)
+M.avanzar(11)
+
 -- salirse peleando cuenta como perder
 M.avanzar(1)
 eb.partida.monedas, ea.partida.monedas = 1000, 1000

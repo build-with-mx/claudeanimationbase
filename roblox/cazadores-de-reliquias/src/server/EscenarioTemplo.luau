@@ -329,6 +329,10 @@ local function caido(cf: CFrame)
 	musgo(cf, 1, { { 28, 1.1, 14.6, 42, 9.2, -7.6, 0, 1, 0 } })
 	idolo(base * CFrame.new(84, 3, 66) * CFrame.Angles(0, math.rad(-128), 0) * CFrame.Angles(math.rad(-24), 0, math.rad(52)), 1.5)
 	raiz(5, 2, { { 96, 14, 40 }, { 86, 10, 46 }, { 82, 4, 50 }, { 79, -1, 46 } })
+	-- Un bloque caído entre la torre y las gradas: por ese hueco se llegaba al estanque desde las ruinas.
+	-- Los escombros de enfrente son bajos a propósito: más altos servirían de escalón.
+	bloques("Pilon", base, 1, { { 11, 18, 8, 91, 8, 83.4, 0, 9, -3 }, { 6, 3, 5, 95, 1, 89.6, 5, -14, 0 }, { 4, 2.6, 4, 87.6, 0.9, 91.4, 0, 28, 8 } }, MURO, ADOQUIN)
+	limite(86, 80, 97, 80)
 end
 
 -- Izquierda, al fondo: un árbol enorme mete sus raíces entre los bloques hasta la poza.

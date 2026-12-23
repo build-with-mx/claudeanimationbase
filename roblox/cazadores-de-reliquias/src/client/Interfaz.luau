@@ -140,6 +140,19 @@ function Interfaz.avisar(t: string, tipo: string)
 	sacarAvisos()
 end
 
+-- Mientras hay un letrero grande en la pantalla (venciste, te vencieron) los avisos salen debajo, para que no se encimen.
+local bajadas = 0
+function Interfaz.bajarAvisos(dura: number)
+	bajadas += 1
+	local esta = bajadas
+	avisos.Position = UDim2.fromScale(0.5, 0.43)
+	task.delay(dura, function()
+		if bajadas == esta then
+			avisos.Position = UDim2.new(0.5, 0, 0, 156)
+		end
+	end)
+end
+
 function Interfaz.zona(nombre: string, peligro: boolean)
 	zona.Text = nombre
 	zona.TextColor3 = if peligro then Color3.fromRGB(255, 80, 60) else ORO

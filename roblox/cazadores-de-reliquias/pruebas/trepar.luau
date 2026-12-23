@@ -129,6 +129,13 @@ for _, tipo in Config.OrdenJefes do
 	revisar(`{tipo}: se puede recorrer su arena`, #lista > 1500, `{#lista} casillas, lo más alto a {math.floor(masAlto * 10) / 10}`)
 	revisar("…ningún lugar queda más alto que sus ataques", #arriba == 0, resumen(arriba))
 	revisar("…y no se sale trepando los muros", #fuera == 0, resumen(fuera))
+	local metidos = {}
+	for _, lado in { -60, 60 } do -- desde las ruinas, a cada lado de la entrada
+		for _, x in alcanza(BASES[tipo], 100, lado, 95, true) do
+			if math.abs(x.i * CELDA) < 76 and x.k * CELDA < 70 then table.insert(metidos, x) end
+		end
+	end
+	revisar("…ni se entra por otro lado que la puerta", #metidos == 0, resumen(metidos))
 end
 local lista = alcanza(M.CFrame.new(0, 0, 300), 100, 0, 44)
 local arriba, masAlto = {}, 0

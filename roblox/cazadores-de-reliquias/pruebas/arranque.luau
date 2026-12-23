@@ -104,6 +104,43 @@ robot(j)
 M.avanzar(3)
 revisar("Aparece con vida y espada", vivo(j) and atr(j, "Arma") == "Espada|1" and hum(j).Health == 100)
 revisar("Lleva el arma en la mano", j.Character:FindFirstChild("EnMano") ~= nil)
+-- cada quien dibuja a los enemigos: su cuerpo tiene que estar donde está el enemigo, aunque quede lejísimos
+local function sueltos()
+	local mal, cuantos = {}, 0
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Efectos" and f.d.lado == j then
+			for _, m in f:GetChildren() do
+				local tipo = m.ClassName == "Model" and string.match(m.Name, "^Cuerpo(.+)")
+				if tipo then
+					cuantos += 1
+					for _, x in m:GetDescendants() do
+						local cerca = 1e9
+						if x:IsA("BasePart") then
+							for _, e in M.workspace.Enemigos:GetChildren() do
+								if e.Name == tipo then cerca = math.min(cerca, (e.Position - x.Position).Magnitude) end
+							end
+							if cerca > Config.Enemigos[tipo].altura * 2 + 6 then table.insert(mal, `{tipo} a {math.floor(cerca)}`) break end
+						end
+					end
+				end
+			end
+		end
+	end
+	return mal, cuantos
+end
+local mal2, cuantos = sueltos()
+revisar("Ningún enemigo queda amontonado en el refugio: cada cuerpo está en su lugar", #mal2 == 0 and cuantos == #M.workspace.Enemigos:GetChildren() and cuantos > 15, `{cuantos} cuerpos; {table.concat(mal2, ", ")}`)
+do -- y cuando un jefe vuelve a aparecer lejos de ti
+	local Enemigos, J = M.modulo("ServerScriptService/Juego/Enemigos"), M.modulo("ServerScriptService/Juego/Jugadores")
+	for _, m in table.clone(Enemigos.lista()) do
+		if m.tipo == "JefeGuerra" then M.lanzarEn("servidor", function() m.entidad.quitarVida(1e9, J.estado(j).entidad, "Espada") end) end
+	end
+	M.avanzar(2)
+	local sin = M.workspace.Enemigos:FindFirstChild("JefeGuerra") == nil
+	M.avanzar(Config.Enemigos.JefeGuerra.reaparece + 2)
+	local m3 = sueltos()
+	revisar("…tampoco al reaparecer un jefe", sin and M.workspace.Enemigos:FindFirstChild("JefeGuerra") ~= nil and #m3 == 0, table.concat(m3, ", "))
+end
 M.pulsar(j, "Menu")
 M.avanzar(0.2)
 local abiertas = {}

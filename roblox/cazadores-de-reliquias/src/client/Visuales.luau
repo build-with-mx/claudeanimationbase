@@ -26,9 +26,12 @@ type Cuerpo = {
 	raiz: BasePart, tipo: string, modelo: Model, huesos: { Hueso }, esqueleto: Esqueleto, quieto: Pose, cf: CFrame, paso: number,
 	barra: Frame?, gesto: string, gestoInicio: number, gestoDur: number, escala: number, destello: number,
 	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
+	pausa: number, -- hasta cuándo no vuelve a ponerse blanco por un golpe
+	turno: number, atrasado: number, -- los que están lejos se mueven uno de cada 4 cuadros
 }
 type Pon = (grupo: string, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
 local cuerpos: { [Instance]: Cuerpo } = {}
+local armados = 0
 
 local function V(x: number, y: number, z: number): Vector3
 	return Vector3.new(x, y, z)
@@ -528,19 +531,27 @@ local function agregarEnemigo(raiz: Instance)
 		escala = 1
 		huesos = espiritu(m)
 	end
-	m.Parent = workspace:FindFirstChild("Efectos") or workspace
+	armados += 1
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = m, huesos = huesos, esqueleto = esqueleto, quieto = quieto, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = escala, destello = 0, claro = 0,
+		gestoDur = 1, escala = escala, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0,
 		barra = if info.jefe then nil else barraVida(raiz, info.nombre, info.altura / 2 + 1.5),
 	}
+	-- Las piezas nacen en el centro del mundo (el refugio) y a lo que está lejos no se le mueve: se arma ya en su lugar.
+	local partes: { BasePart }, cfs: { CFrame } = {}, {}
+	Visuales.poseEnemigo(c, os.clock(), 0, partes, cfs)
+	for i, p in partes do
+		p.CFrame = cfs[i]
+	end
+	m.Parent = workspace:FindFirstChild("Efectos") or workspace
 	cuerpos[raiz] = c
 	local vida = info.vida
 	raiz:GetAttributeChangedSignal("Vida"):Connect(function()
 		local v, max = raiz:GetAttribute("Vida"), raiz:GetAttribute("VidaMax")
 		if type(v) == "number" and type(max) == "number" then
-			if v < vida then
-				c.destello = os.clock() + 0.1
+			local ahora = os.clock()
+			if v < vida and ahora > c.pausa and Dibujo.destellos() then -- entre varios, el jefe no se queda pintado de blanco
+				c.destello, c.pausa = ahora + 0.1, ahora + 0.4
 			end
 			vida = v
 			if c.barra then
@@ -1063,6 +1074,7 @@ type Clavada = { base: BasePart, modelo: Model, lugar: CFrame, colores: { [BaseP
 local clavadas: { [string]: Clavada } = {}
 local AGARRE = 3.15 -- altura de la empuñadura sobre la piedra
 local mias: { [string]: number }? = nil -- reliquias que ya tengo (llega del servidor)
+local piedras: { BasePart } = {} -- se buscan una vez: el mapa no cambia
 function Visuales.inventario(reliquias: { [string]: number })
 	mias = reliquias
 end
@@ -1072,10 +1084,18 @@ local function revisarPiedras()
 	if not mapa or not tengo then
 		return
 	end
-	for _, piedra in mapa:GetChildren() do
+	if #piedras < #Config.OrdenEscondidas then
+		table.clear(piedras)
+		for _, x in mapa:GetChildren() do
+			if x:IsA("BasePart") and x:GetAttribute("Escondida") then
+				table.insert(piedras, x)
+			end
+		end
+	end
+	for _, piedra in piedras do
 		local id = piedra:GetAttribute("Escondida")
 		local info = if type(id) == "string" then Config.Escondidas[id] else nil
-		if info and type(id) == "string" and piedra:IsA("BasePart") then
+		if info and type(id) == "string" then
 			local mia = tengo[id] ~= nil
 			local c = clavadas[id]
 			if mia and c then
@@ -1175,7 +1195,9 @@ function Visuales.iniciar()
 	end)
 
 	local blanco = Color3.new(1, 1, 1)
+	local cuadro = 0
 	RunService.PreRender:Connect(function(dt)
+		cuadro += 1
 		local cam = workspace.CurrentCamera
 		if not cam then
 			return
@@ -1186,8 +1208,10 @@ function Visuales.iniciar()
 		local partes: { BasePart }, cfs: { CFrame } = {}, {}
 		for _, c in cuerpos do
 			local lejos = (c.raiz.Position - ojo).Magnitude
-			if lejos < 320 then -- lo que casi no se ve no se anima
-				Visuales.poseEnemigo(c, ahora, dt, partes, cfs)
+			c.atrasado += dt
+			if lejos < 320 and (lejos < 150 or (cuadro + c.turno) % 4 == 0) then -- lo que casi no se ve no se anima
+				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
+				c.atrasado = 0
 				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt)
 			end
 			if c.destello > 0 then

@@ -550,6 +550,7 @@ function Mapa.construir(): Datos
 	antorcha(-20, 135, rojo)
 	antorcha(20, 135, rojo)
 
+	f:SetAttribute("Cofres", #cofres) -- para que cada cliente sepa cuándo ya le llegaron todos
 	return { carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas }
 end
 
