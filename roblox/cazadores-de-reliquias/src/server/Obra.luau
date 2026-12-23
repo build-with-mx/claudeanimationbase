@@ -107,13 +107,18 @@ function Obra.luz(p: Instance, color: Color3, rango: number, brillo: number): Po
 	return l
 end
 
+-- Siempre arde hacia el cielo, aunque la pieza esté girada (un cilindro de pie lo está: su +Y queda acostado).
 function Obra.fuego(p: BasePart, color: Color3, tamano: number): Fire
+	local base = Instance.new("Attachment")
+	base.Name = "Fuego"
+	base.CFrame = p.CFrame.Rotation:Inverse()
+	base.Parent = p
 	local f = Instance.new("Fire")
 	f.Color = color
 	f.SecondaryColor = color:Lerp(BLANCO, 0.35)
 	f.Size = tamano
 	f.Heat = tamano + 2
-	f.Parent = p
+	f.Parent = base
 	return f
 end
 
@@ -151,6 +156,15 @@ function Obra.nube(p: BasePart, d: Nube): ParticleEmitter
 	e.Acceleration = Vector3.new(0, d.cae or 0, 0)
 	e.SpreadAngle = Vector2.new(d.abre or 20, d.abre or 20)
 	e.Rotation = NumberRange.new(0, 360)
+	if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then -- los cilindros van girados por dentro: su cara de arriba es otra
+		local arriba = -math.huge
+		for _, cara in { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Right, Enum.NormalId.Left, Enum.NormalId.Front, Enum.NormalId.Back } do
+			local y = p.CFrame:VectorToWorldSpace(Vector3.FromNormalId(cara)).Y
+			if y > arriba + 0.01 then
+				arriba, e.EmissionDirection = y, cara
+			end
+		end
+	end
 	e.Parent = p
 	return e
 end

@@ -44,6 +44,9 @@ V3.m = {
 	Lerp = function(a, b, t) return a + (b - a) * t end,
 }
 local Vector3 = { new = v3, zero = v3(), one = v3(1, 1, 1), xAxis = v3(1, 0, 0), yAxis = v3(0, 1, 0), zAxis = v3(0, 0, 1) }
+function Vector3.FromNormalId(cara)
+	return ({ Right = v3(1, 0, 0), Left = v3(-1, 0, 0), Top = v3(0, 1, 0), Bottom = v3(0, -1, 0), Back = v3(0, 0, 1), Front = v3(0, 0, -1) })[cara.Name]
+end
 
 local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
 	return setmetatable({ x = x, y = y, z = z, a = a, b = b, c = c, d = d, e = e, f = f, g = g, h = h, i = i }, CF)
@@ -1677,6 +1680,7 @@ function M.foto(opciones)
 			local hacia = c.Position - ojo
 			local radio = tam.Magnitude / 2
 			local fuego = x:FindFirstChildOfClass("Fire") ~= nil
+			for _, h in x:GetChildren() do fuego = fuego or (h.d.clase == "Attachment" and h:FindFirstChildOfClass("Fire") ~= nil) end
 			local transparente = 1 - (1 - x.Transparency) * (1 - (x.LocalTransparencyModifier or 0))
 			if hacia.Magnitude - radio < alcance and hacia:Dot(frente) > -radio and (transparente < 0.99 or fuego) then
 				local extra = if fuego then "fuego" else ""
@@ -1764,7 +1768,7 @@ function M.foto(opciones)
 	lado = antes
 	local mira, up = ojo + frente * 14, vista.UpVector
 	print("FOTO" .. json({ nombre = opciones.nombre or "x", cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas, cintas = cintas,
-		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y }))
+		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
 end
 -- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.
 function M.clic(j, x, y)

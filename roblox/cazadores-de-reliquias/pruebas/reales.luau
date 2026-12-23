@@ -78,6 +78,19 @@ local alFrente = v3(5, 0.3, -520)
 local huida = apuntarA(alFrente)
 revisar("Con un jefe pegado a la espalda apuntas a donde señala el ratón", huida ~= nil and plano(huida - alFrente).Magnitude < 4, huida and `a {math.floor(plano(huida - alFrente).Magnitude * 10) / 10}`)
 
+-- en primera persona la cámara también queda dentro de su cuerpo, pero lo tienes enfrente: cuenta él
+M.avanzar(Hab.Familias.Fuego.habilidades[area].espera + 0.5)
+M.lanzarEn("servidor", function() grande.entidad.aturdido = 1e9 end) -- que no embista a media medición
+M.avanzar(2)
+teletransportar(j, 0, -540) mirar(j, v3(0, 3, -548))
+grande.pos = v3(0, grande.pos.Y, -547)
+j.d.zoom = 0.5
+M.avanzar(0.2)
+local pegado = apuntarA(v3(0, 5, -547))
+j.d.zoom = 13
+M.lanzarEn("servidor", function() grande.entidad.aturdido = 0 end)
+revisar("En primera persona y pegado a un jefe, le apuntas a él", pegado ~= nil and plano(pegado - v3(0, 0, -547)).Magnitude < 5, pegado and `a {math.floor(plano(pegado - v3(0, 0, -547)).Magnitude * 10) / 10}`)
+
 -- desde el refugio no se pega
 teletransportar(j, 0, -78.5) M.avanzar(0.5)
 m = centinela()

@@ -119,7 +119,8 @@ local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vec
 end
 
 -- El rival que señala el ratón (con 1 de margen), si está más cerca de la cámara que `tope`.
--- Un jefe tan pegado que la cámara quedó dentro de su cuerpo no cuenta: taparía todo lo que señalas.
+-- Si la cámara quedó dentro de su cuerpo, sólo cuenta cuando lo tienes enfrente (primera persona): a tu espalda taparía todo lo
+-- que señalas.
 local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: number): Vector3?
 	local mejor = nil :: Vector3?
 	for _, x in rivales(pos) do
@@ -127,7 +128,8 @@ local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: 
 		local a, b = (-medio - o) / d, (medio - o) / d
 		local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
 		local sale = math.min(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
-		if entra > 0 and entra <= sale and entra < tope then
+		local enfrente = entra > 0 or (sale > 0 and (x.pieza.Position - pos):Dot(dir) > 0)
+		if enfrente and entra <= sale and entra < tope then
 			mejor, tope = x.pieza.Position, entra
 		end
 	end
@@ -808,10 +810,12 @@ while true do
 		local enemigos = workspace:FindFirstChild("Enemigos")
 		for _, tipo in Config.OrdenJefes do
 			local info = Config.Enemigos[tipo].jefe
-			if enemigos and info and Config.dentro(info.zona, pos) then
-				local suyo = enemigos:FindFirstChild(tipo)
+			local suyo = enemigos and enemigos:FindFirstChild(tipo)
+			local vida, entera = suyo and suyo:GetAttribute("Vida"), suyo and suyo:GetAttribute("VidaMax")
+			-- estés donde estés, para que nadie vuelva a un lugar que se quedó furioso
+			Lugares.furia(tipo, type(vida) == "number" and type(entera) == "number" and vida < entera * 0.5)
+			if info and suyo and Config.dentro(info.zona, pos) then
 				jefe = suyo
-				Lugares.furia(tipo, suyo ~= nil and (suyo:GetAttribute("Vida") :: number) < (suyo:GetAttribute("VidaMax") :: number) * 0.5)
 			end
 		end
 		if jefe then

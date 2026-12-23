@@ -201,12 +201,29 @@ local function coliseo()
 		end
 	end
 
-	-- altar de tres escalones con el cofre arriba
-	for i, d in { 26, 21, 16 } do
-		cilindro("Escalon", d, 0.8 * i, CFrame.new(COLISEO + Vector3.new(0, 0.4 * i, 0)), if i == 2 then losa else negra, Enum.Material.Slate)
+	-- altar casi plano (los avisos de los ataques se dibujan a 0.42 y nada los puede tapar): sólo el cofre va en alto
+	local alma = Color3.fromRGB(255, 50, 30)
+	for i, d in { 26, 20 } do
+		cilindro("Escalon", d, 0.5, CFrame.new(COLISEO + Vector3.new(0, 0.02 + i * 0.04, 0)), if i == 2 then losa else negra, Enum.Material.Slate)
 	end
-	adorno(cilindro("AltarInfernal", 12, 0.1, CFrame.new(COLISEO + Vector3.new(0, 2.44, 0)), Color3.fromRGB(255, 50, 30), Enum.Material.Neon)).Transparency = 0.35
-	cofre("infernal1", "Infernal", COLISEO.X, COLISEO.Z, 2.4)
+	adorno(cilindro("AltarInfernal", 13, 0.1, CFrame.new(COLISEO + Vector3.new(0, 0.34, 0)), alma, Enum.Material.Neon)).Transparency = 0.35
+	pieza("Peana", Vector3.new(8, 1.6, 6), CFrame.new(COLISEO + Vector3.new(0, 0.8, 0)), negra, Enum.Material.Slate)
+	adorno(pieza("Peana", Vector3.new(8.3, 0.3, 6.3), CFrame.new(COLISEO + Vector3.new(0, 1.2, 0)), alma, Enum.Material.Neon))
+	cofre("infernal1", "Infernal", COLISEO.X, COLISEO.Z, 1.6)
+	for i = 0, 3 do -- cuatro garras de piedra se cierran sobre el cofre; las entradas quedan libres
+		local cf = centro * CFrame.Angles(0, math.rad(45 + i * 90), 0)
+		pieza("Garra", Vector3.new(4.4, 2.2, 4.4), cf * CFrame.new(0, 1.1, -15) * CFrame.Angles(0, math.rad(45), 0), losa, Enum.Material.Slate)
+		local arco = {}
+		for _, q in { { -15, 1 }, { -17.6, 5.5 }, { -17, 10.5 }, { -13.6, 14.4 }, { -9, 16 }, { -5, 14.6 } } do
+			table.insert(arco, (cf * CFrame.new(0, q[2], q[1])).Position)
+		end
+		for _, p in Obra.tubo("Garra", arco, 3.4, 0.5, negra, Enum.Material.Slate) do
+			adorno(p)
+			if p.Position.Y > 14 then
+				p.Color, p.Material = alma, Enum.Material.Neon
+			end
+		end
+	end
 	luz(Obra.vacio("Resplandor", Vector3.one, CFrame.new(COLISEO + Vector3.new(0, 13, 0))), Color3.fromRGB(255, 110, 70), 60, 2)
 	local chispas = Obra.vacio("Chispas", Vector3.new(110, 1, 110), CFrame.new(COLISEO + Vector3.new(0, 0.6, 0)))
 	Obra.nube(chispas, { color = Color3.fromRGB(255, 170, 80), color2 = Color3.fromRGB(255, 60, 30), tamano = 0.5, tamano2 = 0.15, vida = 5, rapidez = 5, porSegundo = 14, brilla = 1, cae = 0.6, abre = 35 })

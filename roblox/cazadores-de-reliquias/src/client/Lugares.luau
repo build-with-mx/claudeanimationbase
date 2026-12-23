@@ -14,7 +14,7 @@ local function apuntar(jefe: string, mapa: Instance): { Cambio }
 		local color = p:GetAttribute("Furia_" .. jefe)
 		if p:IsA("BasePart") and typeof(color) == "Color3" then
 			table.insert(lista, { de = p, antes = { Color = p.Color }, furia = { Color = color } })
-			for _, x in p:GetChildren() do
+			for _, x in p:GetDescendants() do -- el fuego cuelga de un Attachment
 				if x:IsA("Light") then
 					table.insert(lista, { de = x, antes = { Color = x.Color, Brightness = x.Brightness }, furia = { Color = color, Brightness = x.Brightness * 1.6 } })
 				elseif x:IsA("Fire") then

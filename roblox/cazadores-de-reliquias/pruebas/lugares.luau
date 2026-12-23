@@ -105,6 +105,16 @@ for tipo, entrada in { JefePiedra = "EntradaTemplo", JefeFaraon = "EntradaTumba"
 		revisar("…con más de media vida sigue en calma", como(normal))
 		quitar(Config.Enemigos[tipo].vida * 0.3) M.avanzar(2)
 		revisar("…a menos de media vida cambia el escenario", como(furioso), `{#marcadas} piezas`)
+		-- quien se va de la arena la encuentra en calma al volver, aunque el jefe se haya curado sin él
+		teletransportar(j, 0, 30) M.avanzar(1)
+		revisar("…desde lejos sigue furioso mientras el jefe siga malherido", como(furioso))
+		M.lanzarEn("servidor", function()
+			local d = M.workspace.Enemigos:FindFirstChild(tipo)
+			d:SetAttribute("Vida", d:GetAttribute("VidaMax"))
+		end)
+		M.avanzar(2)
+		revisar("…y si se cura mientras no estás, no se queda furioso", como(normal))
+		teletransportar(j, centro.X, centro.Z)
 		quitar(1e6) M.avanzar(2.5)
 		revisar("…y al caer el jefe se calma", como(normal))
 	else
@@ -207,8 +217,37 @@ teletransportar(j, g.X, g.Z + 7) mirar(j, v3(g.X, 3, g.Z + 60)) M.avanzar(0.8)
 revisar("…y se aclara cuando queda entre la cámara y tú", (solidez() or 0) > 0.7, solidez())
 teletransportar(j, g.X, g.Z + 40) M.avanzar(0.8)
 revisar("…y vuelve a verse completo", solidez() == 0, solidez())
+teletransportar(j, g.X, g.Z + 6) mirar(j, v3(g.X, 3, g.Z)) M.avanzar(0.8)
+revisar("Pegado a él y viéndolo de frente también se ve completo", solidez() == 0, solidez())
+
+-- ===== El fuego siempre sube =====
+local acostados = 0
+for _, x in mapa:GetDescendants() do
+	if x:IsA("Fire") then
+		local de = x.Parent
+		local arriba = if de:IsA("Attachment") then (de.Parent.CFrame * de.CFrame).UpVector else de.CFrame.UpVector
+		if arriba.Y < 0.99 then acostados += 1 end
+	elseif x:IsA("ParticleEmitter") and x.Parent:IsA("Part") and x.Parent.Shape.Name == "Cylinder" then
+		if x.Parent.CFrame:VectorToWorldSpace(M.Vector3.FromNormalId(x.EmissionDirection)).Y < 0.7 then acostados += 1 end
+	end
+end
+revisar("Ningún fuego ni humo sale acostado", acostados == 0, acostados)
 
 -- ===== El coliseo =====
+do
+	local malos, alto = 0, 0
+	for x = -58, 58, 2 do
+		for z = -58, 58, 2 do
+			if x * x + z * z < 58 * 58 then
+				local t = M.workspace:Raycast(v3(x, 30, 300 + z), v3(0, -40, 0), filtro)
+				if not t or t.Position.Y > 0.42 then malos += 1 end
+				if t and t.Position.Y <= 0.42 then alto = math.max(alto, t.Position.Y) end
+			end
+		end
+	end
+	-- sólo sobresalen el cofre, los colmillos del altar y las cuatro columnas: el resto deja ver los avisos de los ataques
+	revisar("En el coliseo el piso no tapa los avisos de los ataques", malos < 130, `{malos} de {math.floor(math.pi * 29 * 29)} puntos tapados, lo más alto {math.floor(alto * 100) / 100}`)
+end
 local cofreRojo
 for _, c in mapa:GetChildren() do if c:GetAttribute("CofreId") == "infernal1" then cofreRojo = c end end
 for _, d in { { "norte", 0, 205 }, { "sur", 0, 392 }, { "este", 92, 300 }, { "oeste", -92, 300 } } do

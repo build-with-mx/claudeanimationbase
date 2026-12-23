@@ -1136,7 +1136,11 @@ local function teTapa(c: Cuerpo, ojo: Vector3, tu: Vector3): boolean
 	if largo < 2 then
 		return false -- primera persona
 	end
-	local t = math.clamp(rel:Dot(hacia / largo), 0, largo)
+	local avance = rel:Dot(hacia / largo)
+	if avance > largo + info.radio * 0.4 then
+		return false -- lo tienes enfrente, más allá de ti
+	end
+	local t = math.clamp(avance, 0, largo)
 	local alto = ojo.Y + (tu.Y - ojo.Y) * t / largo
 	return (rel - hacia / largo * t).Magnitude < info.radio and alto < centro.Y + info.altura / 2 + 1
 end

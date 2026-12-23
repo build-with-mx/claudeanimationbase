@@ -61,10 +61,11 @@ window.dibujar=f=>{
  if(L.aire){const c=new T.Color().setRGB(...L.aire.c,T.SRGBColorSpace),l=new T.Color().setRGB(...L.aire.l,T.SRGBColorSpace),k=Math.min(.85,L.aire.z*.3),brilla=.35+.65*Math.max(dia,tarde*.7);
   bajo.lerp(c.clone().multiplyScalar(brilla),k);alto.lerp(l.clone().multiplyScalar(brilla),k*.7);niebla.copy(bajo).multiplyScalar(.85);cerca=60;lejosN=Math.max(320,1500*(1-L.aire.d*1.9))}
  {const k=document.createElement('canvas');k.width=2;k.height=256;const q=k.getContext('2d'),g=q.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+alto.getHexString());g.addColorStop(.62,'#'+bajo.getHexString());q.fillStyle=g;q.fillRect(0,0,2,256);const x=new T.CanvasTexture(k);x.colorSpace=T.SRGBColorSpace;s.background=x}
+ if(f.plano){cerca=1e6;lejosN=2e6;s.background=new T.Color(0x10141f)} // el mapa entero desde arriba: sin niebla ni cielo
  s.fog=new T.Fog(niebla,cerca,lejosN);
  const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);const amb=L.o.map((v,i)=>Math.max(v,L.a[i]));
  s.add(new T.HemisphereLight(col3(amb),col3(amb).multiplyScalar(.45),4.2));
- const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.position.set(f.cam[3]+70,120,f.cam[5]+50);sol.target.position.set(f.cam[3],0,f.cam[5]);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false;
+ const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.position.set(f.cam[3]+70,120,f.cam[5]+50);sol.target.position.set(f.cam[3],0,f.cam[5]);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false&&!f.plano;
  sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-90,right:90,top:90,bottom:-90,far:400});sol.shadow.bias=-.0006;s.add(sol,sol.target);
  for(const p of f.piezas){
   const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra]=p;
@@ -97,7 +98,7 @@ window.dibujar=f=>{
   for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),v=e.v*(.4+.6*az())*(1-Math.exp(-3*e.edad))/3;
    const c=e.c2&&k>.3?e.c2:e.c;const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:new T.Color(c[0],c[1],c[2]),transparent:true,opacity:(1-k)*(e.humo?.35:.9),depthWrite:false,blending:e.humo?T.NormalBlending:T.AdditiveBlending}));
    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*e.edad*e.edad/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(e.humo?e.s*(1+k)*1.6:e.s*(1-k)*1.3+.05);s.add(m)}}
- const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
+ const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,f.plano?500:.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
  componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
  sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
