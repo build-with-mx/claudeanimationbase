@@ -441,16 +441,22 @@ end
 
 -- ---------- de poses a clips
 local HZ = 30
--- Calcular los cuadros cuesta un poco: cada movimiento se calcula la primera vez que se usa, o antes, de a uno
--- mientras se juega, para no dar tirones.
+-- Calcular los cuadros cuesta un poco: los va haciendo un ayudante (abajo), unos milisegundos por cuadro de pantalla,
+-- para no dar tirones. Si un movimiento hace falta antes de que le toque, se calcula de una vez.
 local porHacer: { [Clip]: () -> () } = {}
 local cola: { Clip } = {}
-local ultima = 0
+local respira: (() -> ())? = nil -- sólo mientras trabaja el ayudante: lo deja descansar a la mitad de un cálculo
+local function descanso()
+	local r = respira
+	if r then
+		r()
+	end
+end
 local function listo(clip: Clip): Clip
 	local hacer = porHacer[clip]
 	if hacer then
-		porHacer[clip] = nil
 		hacer()
+		porHacer[clip] = nil
 	end
 	return clip
 end
@@ -469,6 +475,7 @@ local function compilar(c: Cuerpo, largo: number, bucle: boolean, muestra: (numb
 			table.insert(tiempos, largo * k / n)
 		end
 		table.sort(tiempos)
+		local cuadros: { any } = {} -- se entregan completos, al final: mientras tanto alguien más puede pedir este movimiento
 		local memoria: Memoria = { codo = {}, torsion = {}, mango = nil, dt = nil, meta = nil, tira = 0, neutro = nil, desvio = {}, margen = 0 }
 		local inicio = muestra(0)
 		local guardia: Intento = c.guardia or inicio
@@ -492,11 +499,13 @@ local function compilar(c: Cuerpo, largo: number, bucle: boolean, muestra: (numb
 		for k = 1, if viene and viene.libre then 2 else 8 do
 			resolver(c, if k <= 2 then guardia else primero, memoria)
 			memoria.dt = 2 / HZ
+			descanso()
 		end
 		if viene then
 			memoria.dt = 1 / HZ
 			for k = 0, math.ceil(viene.largo * HZ) do
 				resolver(c, viene.muestra(math.min(viene.largo, k / HZ)), memoria)
+				descanso()
 			end
 		end
 		-- los que terminan en la guardia tienen que acabar con los brazos doblados igual que en ella: si no, al
@@ -519,12 +528,14 @@ local function compilar(c: Cuerpo, largo: number, bucle: boolean, muestra: (numb
 					memoria.margen = if viene and viene.libre then math.huge elseif bucle then math.rad(100) else math.rad(95 + 550 * math.max(0, t - 0.16))
 					local a = resolver(c, muestra(t), memoria)
 					if vuelta == 2 then
-						table.insert(clip.cuadros, { t = t, a = a })
+						table.insert(cuadros, { t = t, a = a })
 					end
 					antes = t
+					descanso()
 				end
 			end
 		end
+		clip.cuadros = cuadros
 	end
 	table.insert(cola, clip)
 	return clip
@@ -1390,27 +1401,90 @@ PAPELES.Brujo = function(c: Cuerpo): Papel
 end
 
 local hechos: { [string]: Papel } = {}
-
-function Actores.nuevo(tipo: string, juntas: { Titere.Junta }, piezas: { Titere.Pieza }, alto: number, turno: number): Actor?
-	local hacer = PAPELES[tipo]
-	if not hacer then
+local function preparar(tipo: string, juntas: { Titere.Junta }, piezas: { Titere.Pieza }): Papel?
+	local hacer, cuerpo = PAPELES[tipo], medir(juntas, piezas)
+	if not hacer or not cuerpo then
 		return nil
 	end
-	local papel = hechos[tipo]
+	local nuevo = hacer(cuerpo)
+	listo(nuevo.andar.quieto)
+	listo(nuevo.andar.camina)
+	local corre = nuevo.andar.corre
+	if corre then
+		listo(corre)
+	end
+	hechos[tipo] = nuevo
+	return nuevo
+end
+
+-- ---------- el ayudante: hace los cálculos sin trabar la pantalla
+local RATO = 0.004 -- segundos por cuadro
+local encargos: { { turno: number, hacer: () -> () } } = {} -- los tipos que alguien está esperando van antes que los movimientos sueltos
+local desde = 0
+local function rato()
+	if os.clock() - desde > RATO then
+		respira = nil -- lo que corra mientras tanto no debe esperar a nadie
+		task.wait()
+		desde = os.clock()
+		respira = rato
+	end
+end
+task.spawn(function()
+	while true do
+		local cual = 1
+		for i, x in encargos do
+			if x.turno < encargos[cual].turno then
+				cual = i
+			end
+		end
+		local encargo = table.remove(encargos, cual)
+		local clip = if encargo then nil else table.remove(cola)
+		if encargo or clip then
+			respira = rato
+			local bien, por = pcall(function()
+				rato()
+				if encargo then
+					encargo.hacer()
+				elseif clip then
+					listo(clip)
+				end
+			end)
+			respira = nil
+			if not bien then
+				warn(`[reparto] {por}`)
+			end
+		else
+			task.wait(0.1)
+			desde = os.clock()
+		end
+	end
+end)
+
+-- Deja listo un tipo de enemigo antes de mostrarlo. Espera a que quede, sin trabar la pantalla. Primero los de menor `turno`.
+function Actores.calentar(tipo: string, juntas: { Titere.Junta }, piezas: { Titere.Pieza }, turno: number)
+	if hechos[tipo] or not PAPELES[tipo] then
+		return
+	end
+	local acabo = false
+	table.insert(encargos, { turno = turno, hacer = function()
+		local bien, por = pcall(preparar, tipo, juntas, piezas)
+		acabo = true
+		if not bien then
+			error(por, 0)
+		end
+	end })
+	repeat
+		task.wait()
+	until acabo
+end
+function Actores.preparado(tipo: string): boolean
+	return hechos[tipo] ~= nil
+end
+
+function Actores.nuevo(tipo: string, juntas: { Titere.Junta }, piezas: { Titere.Pieza }, alto: number, turno: number): Actor?
+	local papel = hechos[tipo] or preparar(tipo, juntas, piezas)
 	if not papel then
-		local cuerpo = medir(juntas, piezas)
-		if not cuerpo then
-			return nil
-		end
-		local nuevo = hacer(cuerpo)
-		listo(nuevo.andar.quieto)
-		listo(nuevo.andar.camina)
-		local corre = nuevo.andar.corre
-		if corre then
-			listo(corre)
-		end
-		hechos[tipo] = nuevo
-		papel = nuevo
+		return nil
 	end
 	local t = Titere.nuevo(juntas, piezas, alto, papel.andar)
 	t.reloj = turno * 0.73 -- que no respiren todos a la vez
@@ -1512,10 +1586,6 @@ function Actores.paso(a: Actor, centro: CFrame, arriba: number, velocidad: numbe
 	local t, papel = a.t, a.papel
 	a.reloj += dt
 	a.velocidad = velocidad
-	if #cola > 0 and os.clock() - ultima > 0.05 then
-		ultima = os.clock()
-		listo(table.remove(cola) :: Clip)
-	end
 	local suelo = centro * CFrame.new(0, -t.alto / 2, 0)
 	if papel.flota then
 		suelo *= CFrame.new(0, papel.flota + math.sin(a.reloj * 2 + a.fase) * 0.22, 0)

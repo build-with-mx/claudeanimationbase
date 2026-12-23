@@ -201,7 +201,7 @@ local function armar(c: Cuerpo)
 				fallo(c, j)
 			end
 		end
-	elseif plantilla then
+	elseif plantilla and Actores.preparado(c.tipo) then
 		local m = plantilla:Clone()
 		local juntas, piezas = Titere.leer(m)
 		local actor = Actores.nuevo(c.tipo, juntas, piezas, info.altura, c.turno)
@@ -256,8 +256,27 @@ local function estrenar(m: Instance)
 		end
 		task.wait(0.25) -- sus piezas pueden llegar después que él
 	end
+	local info, plantilla = Config.Enemigos[m.Name], plantillaDe(m.Name)
+	if not info or not plantilla then
+		return -- un cofre, o no llegó completo
+	end
+	if not info.jefe then
+		local juntas, piezas = Titere.leer(plantilla)
+		Actores.calentar(m.Name, juntas, piezas, info.nivel) -- primero los de los campamentos más cercanos
+	end
+	local esperan: { Cuerpo } = {}
 	for _, c in cuerpos do
-		if c.tipo == m.Name and not c.actor and not c.jefe and plantillaDe(c.tipo) then
+		if c.tipo == m.Name and not c.actor and not c.jefe then
+			table.insert(esperan, c)
+		end
+	end
+	local desde = os.clock()
+	for _, c in esperan do
+		if os.clock() - desde > 0.004 then -- son muchas piezas: unos cuantos por cuadro
+			task.wait()
+			desde = os.clock()
+		end
+		if cuerpos[c.raiz] == c and not c.actor and not c.jefe then
 			local viejo = c.modelo
 			armar(c)
 			viejo:Destroy()
