@@ -477,7 +477,10 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		elseif ahora > m.cargaHasta - m.cargaTiempo then
 			local antes = m.pos
 			local nueva = m.pos + carga * 58 * dt
-			if Config.dentro(jefe.zona, nueva + carga * 8) then
+			if workspace:Raycast(m.pos + Vector3.new(0, 2.5, 0), carga * (58 * dt + m.info.radio), Combate.rayos) then
+				m.carga = nil -- se estrelló contra algo: queda atontado y es el momento de pegarle
+				Combate.efecto("explosion", m.pos, { pos = m.pos + carga * m.info.radio + Vector3.new(0, 3, 0), familia = m.info.elemento, radio = 8, grande = false })
+			elseif Config.dentro(jefe.zona, nueva + carga * 8) then
 				m.pos = nueva
 			end
 			for _, b in Combate.enCirculo(m.entidad, antes + Vector3.new(0, 3, 0), 9) do

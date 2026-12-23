@@ -3,9 +3,11 @@
 -- y las tomas de la escena de sacar un arma escondida. Con «Destellos fuertes» apagado casi todo se suaviza.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local animar, azar, destellos = Dibujo.animar, Dibujo.azar, Dibujo.destellos
@@ -34,7 +36,7 @@ local function filtro(nombre: string): ColorCorrectionEffect
 	c.Parent = Lighting
 	return c
 end
-local golpe, ambiente, luto = filtro("Golpe"), filtro("Ambiente"), filtro("Luto")
+local golpe, ambiente, luto, tono = filtro("Golpe"), filtro("Ambiente"), filtro("Luto"), filtro("Clima")
 local function poner(c: ColorCorrectionEffect, brillo: number, contraste: number, saturacion: number, tinte: Color3, t: number?)
 	if t then
 		animar(c, t, { Brightness = brillo, Contrast = contraste, Saturation = saturacion, TintColor = tinte })
@@ -57,17 +59,31 @@ function Cine.impacto(pos: Vector3, color: Color3)
 	task.delay(0.1, poner, golpe, 0, 0, 0, BLANCO, 0.16)
 end
 
+-- Luz, cielo y niebla del lugar donde estás. Los ataques grandes la oscurecen un momento y luego vuelve a ésta.
+local function luzDe(c: Config.Clima): { [string]: any }
+	return { ClockTime = c.hora, Brightness = c.brillo, Ambient = c.techado, OutdoorAmbient = c.afuera }
+end
+local normal = luzDe(Config.Climas.Ruinas)
+local oscuro = false
+function Cine.clima(c: Config.Clima, t: number)
+	normal = luzDe(c)
+	if not oscuro then
+		animar(Lighting, t, normal)
+	end
+	local aire = Lighting:FindFirstChildOfClass("Atmosphere")
+	if aire then
+		animar(aire, t, { Color = c.aire, Decay = c.lejania, Density = c.densidad, Haze = c.bruma })
+	end
+	animar(tono, t, { TintColor = c.tinte })
+end
+
 -- Se hace de noche mientras dura un ataque grande: se apaga el sol, no las luces, así los rayos y el fuego resaltan.
 local turnoAmbiente = 0
-local tarde: { [string]: any }? = nil -- la luz normal del mapa
 function Cine.oscurecer(pos: Vector3, color: Color3, dura: number)
 	if lejos(pos) > 130 then
 		return
 	end
-	local normal = tarde or {
-		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness, Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
-	}
-	tarde = normal
+	oscuro = true
 	turnoAmbiente += 1
 	local turno = turnoAmbiente
 	local sombra = color:Lerp(NEGRO, 0.5) -- oscuro, pero se sigue viendo a los rivales
@@ -75,6 +91,7 @@ function Cine.oscurecer(pos: Vector3, color: Color3, dura: number)
 	poner(ambiente, 0, 0.1, 0.12, color:Lerp(BLANCO, 0.6), 0.25)
 	task.delay(dura, function()
 		if turno == turnoAmbiente then
+			oscuro = false
 			animar(Lighting, 0.6, normal)
 			poner(ambiente, 0, 0, 0, BLANCO, 0.5)
 		end
@@ -194,7 +211,7 @@ function Cine.soltar()
 	if cam then
 		cam.CameraType = Enum.CameraType.Custom
 		cam.FieldOfView = 70
-		if h then
+		if h and h.Health > 0 then -- de un cuerpo caído la cámara seguiría la cabeza
 			cam.CameraSubject = h
 		end
 	end

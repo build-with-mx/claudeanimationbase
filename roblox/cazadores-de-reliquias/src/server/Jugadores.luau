@@ -883,9 +883,9 @@ local function usarObjeto(j: Player, id: string)
 		end
 		Jugadores.llevar(e, CFrame.new(0, 4, 30))
 	end
-	e.ultima.Objeto = os.clock() + Config.EsperaObjeto
 	ponerObjetos(e, id, e.partida.consumibles[id] - 1)
-	if id ~= "PiedraRegreso" then
+	if id ~= "PiedraRegreso" then -- la espera y el efecto (que arranca la sombra del botón) van siempre juntos
+		e.ultima.Objeto = ahora + Config.EsperaObjeto
 		Combate.efecto("objeto", pos, { quien = j.UserId, pos = pos, objeto = id })
 	end
 end
@@ -909,7 +909,7 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 	end
 	local id = familia .. indice
 	local function noSalio()
-		if Jugadores.permitir(e, "NoSalio", 0.1) then
+		if Jugadores.permitir(e, "NoSalio" .. id, 0.05) then -- un freno por ataque: tras un atorón llegan varios juntos
 			Remotos.NoSalio:FireClient(j, id)
 		end
 	end

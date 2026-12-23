@@ -9,8 +9,8 @@ local Config = M.modulo("ReplicatedStorage/Compartido/Config")
 local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
 local UIS, cam = M.servicios.UserInputService, M.workspace.CurrentCamera
 local function aparato(x, y, cual)
+	UIS.PreferredInput = M.Enum.PreferredInput[cual] -- primero: que un aparato tenga pantalla táctil no cambia a media partida
 	cam.ViewportSize = { X = x, Y = y }
-	UIS.PreferredInput = M.Enum.PreferredInput[cual]
 	M.avanzar(0.3)
 end
 aparato(1280, 720, "KeyboardAndMouse")
@@ -66,6 +66,17 @@ teletransportar(j, sitio.X, sitio.Z + 20) mirar(j, sitio) M.avanzar(0.3)
 local suelo = raiz(j).Position + v3(7, -3, -9)
 local libre = apuntarA(suelo)
 revisar("…y apuntar al suelo cae en el suelo", libre ~= nil and plano(libre - suelo).Magnitude < 3, libre and `a {math.floor(plano(libre - suelo).Magnitude * 10) / 10}`)
+
+-- huyendo de un jefe pegado a la espalda: la cámara queda dentro de su cuerpo y aun así se apunta a donde señala el ratón
+local grande
+for _, x in Enemigos.lista() do if x.tipo == "JefePiedra" then grande = x end end
+M.avanzar(Hab.Familias.Fuego.habilidades[area].espera + 0.5)
+teletransportar(j, 0, -540) mirar(j, v3(0, 3, -500))
+grande.pos, grande.ocupado = v3(0, grande.pos.Y, -550), M.tiempo() + 2
+M.avanzar(0.1)
+local alFrente = v3(5, 0.3, -520)
+local huida = apuntarA(alFrente)
+revisar("Con un jefe pegado a la espalda apuntas a donde señala el ratón", huida ~= nil and plano(huida - alFrente).Magnitude < 4, huida and `a {math.floor(plano(huida - alFrente).Magnitude * 10) / 10}`)
 
 -- desde el refugio no se pega
 teletransportar(j, 0, -78.5) M.avanzar(0.5)
@@ -142,8 +153,11 @@ teletransportar(j, -40, 165) M.avanzar(0.4)
 local AVISO = "☠️ Aquí tus atributos, nivel y rareza cuentan la mitad: manda la habilidad"
 if textos()[AVISO] then vistos += 1 end
 revisar("En la zona roja la vida de los atributos cuenta la mitad y conservas la misma parte", lleno == 180 and h.MaxHealth == 140 and math.abs(h.Health - 70) < 1, `{lleno} → {h.MaxHealth}, vida {h.Health}`)
+e.partida.puntos = 5
+for _ = 1, 5 do M.remoto(j, "SubirAtributo", "Vida") M.avanzar(0.07) end
+revisar("Ahí, subir Vida no cura de regalo", h.MaxHealth == 160 and math.abs(h.Health - 90) < 1, `{h.Health} de {h.MaxHealth}`)
 teletransportar(j, 0, 100) M.avanzar(5)
-revisar("Al salir la recuperas", h.MaxHealth == 180 and math.abs(h.Health - 90) < 1, `{h.Health} de {h.MaxHealth}`)
+revisar("Al salir la recuperas", h.MaxHealth == 220 and math.abs(h.Health - 123.75) < 1, `{h.Health} de {h.MaxHealth}`)
 teletransportar(j, -40, 165) M.avanzar(0.4)
 if textos()[AVISO] then vistos += 1 end
 revisar("Se explica una sola vez", vistos == 1, vistos)
@@ -182,6 +196,14 @@ M.pulsar(j, "Arma" .. largo) M.avanzar(1)
 local fallo = usos(j) == van
 M.pulsar(j, "Arma" .. largo) M.avanzar(0.3)
 revisar("Si te aturden justo al atacar, no pierdes la recarga", fallo and usos(j) == van + 1 and espera > 3, `{espera} s de recarga`)
+-- tras un atorón llegan varios juntos: cada uno rechazado avisa por su cuenta
+M.avanzar(1)
+e.recargas, e.energia = {}, 200
+local rebotados = {}
+M.lanzarEn(j, function() M.servicios.ReplicatedStorage.Remotos.NoSalio.OnClientEvent:Connect(function(id) rebotados[id] = true end) end)
+for _, i in { 1, 1, largo } do M.remoto(j, "Usar", "arma", i, raiz(j).Position + v3(0, 0, -5)) end
+M.avanzar(0.3)
+revisar("Si varios ataques llegan juntos, cada uno que no salió avisa", rebotados.Espada1 and rebotados["Espada" .. largo] == true)
 -- y si tiembla, llega un poco antes y se acepta… pero sin atacar más rápido
 local cada = Hab.Familias.Espada.habilidades[1].espera
 M.avanzar(2)
@@ -233,6 +255,9 @@ local choca, chico = M.medirPantalla(j)
 revisar("Los botones de objetos no tapan nada", #choca == 0 and chico >= 40, if #choca == 0 then `{math.floor(chico)} px` else table.concat(choca, "; "))
 aparato(1280, 720, "KeyboardAndMouse")
 revisar("En pantallas anchas está la barra completa: esos botones se esconden", not sale("PocionVida"))
+aparato(900, 600, "KeyboardAndMouse")
+revisar("…y en una ventana chica de PC también: sin pantalla táctil Roblox enseña las 10 casillas", not sale("PocionVida"))
+aparato(1280, 720, "KeyboardAndMouse")
 e.entidad.golpeado = 0
 
 -- la misión dice el botón de cada aparato
@@ -244,6 +269,16 @@ aparato(812, 375, "Touch")
 local cel = dice("(toca su primer botón)") and not dice("(tecla Z)")
 aparato(1920, 1080, "Gamepad")
 revisar("La misión nombra el botón de tu aparato", pc and cel and dice("R2") and not dice("[poder]"))
+local function dibujosDeMando()
+	local n = 0
+	for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "ImageLabel" and x.Image ~= "" then n += 1 end end
+	return n
+end
+local conMando = dibujosDeMando()
+aparato(1920, 1080, "KeyboardAndMouse")
+local enPC = dibujosDeMando()
+aparato(1920, 1080, "Gamepad") aparato(812, 375, "Touch")
+revisar("Al dejar el mando se borran los dibujos de sus botones", conMando >= 10 and enPC == 0 and dibujosDeMando() == 0, `{conMando} → {enPC} y {dibujosDeMando()}`)
 
 -- menú en celular
 aparato(812, 375, "Touch")
@@ -267,7 +302,7 @@ local function mas() for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.
 local b = mas()
 local dedo = { UserInputType = M.Enum.UserInputType.Touch, KeyCode = M.Enum.KeyCode.Unknown }
 M.lanzarEn(j, function() UIS.InputBegan:FireAqui(dedo, true) end)
-M.lanzarEn("servidor", function() J.darMonedas(j, 10) end) M.avanzar(0.3)
+M.lanzarEn("servidor", function() J.darMonedas(j, 10) J.mandarInventario(e) end) M.avanzar(0.3)
 local sigue = b ~= nil and b.Parent ~= nil
 M.lanzarEn(j, function() UIS.InputEnded:FireAqui(dedo, true) end) M.avanzar(0.3)
 revisar("Mientras aprietas un botón del menú no se redibuja; al soltar sí", sigue and b.Parent == nil and mas() ~= nil)
@@ -291,6 +326,28 @@ for k = 1, 10 do
 	M.avanzar(Hab.Familias.Espada.habilidades[2].espera + 0.3)
 end
 revisar("Un ataque apretado en medio del golpe básico siempre sale", salieron == 10, `{salieron} de 10`)
+
+-- y con clics rápidos tampoco: el siguiente golpe básico no le quita su lugar
+darReliquia(j, "Fuego", 1)
+M.remoto(j, "Equipar", "Espada") M.avanzar(0.4)
+salieron = 0
+for k = 1, 20 do
+	e.recargas, e.energia = {}, 200
+	local quiero = if k % 2 == 0 then "Espada2" else "Fuego1" -- también el primer botón del poder, con el arma en la mano
+	local basico, especial = j.PlayerScripts.Combate.Basico, j.PlayerScripts.Combate[if k % 2 == 0 then "Arma2" else "Poder1"]
+	local function clic()
+		M.lanzarEn(j, function() basico.Pressed:Fire() end) M.avanzar(0.05)
+		M.lanzarEn(j, function() basico.Released:Fire() end) M.avanzar(0.05)
+	end
+	clic() M.avanzar(k * 0.012)
+	M.lanzarEn(j, function() especial.Pressed:Fire() especial.Released:Fire() end) M.avanzar(0.02)
+	local salio = false
+	for _ = 1, 6 do clic() local _, ult = usos(j) salio = salio or ult == quiero end
+	salieron += if salio then 1 else 0
+	M.remoto(j, "Equipar", "Espada")
+	M.avanzar(Hab.Familias.Espada.habilidades[2].espera + 0.3)
+end
+revisar("…y dando clics rápidos también sale siempre", salieron == 20, `{salieron} de 20`)
 
 -- a saltos cortos tampoco se viaja con trampas
 teletransportar(j, 0, -90) M.avanzar(1.5)
@@ -343,4 +400,9 @@ M.letrero(j, piedra) M.avanzar(0.6)
 revisar("En una escena tu cuerpo se ve aunque juegues en primera persona", atr(j, "Jalando") ~= nil and antes2a > 10 and escondidas() == 0, `{antes2a} → {escondidas()} partes invisibles`)
 M.remoto(j, "Jalar", false) M.avanzar(0.6)
 revisar("…y si la dejas, tu vista vuelve a ser la de antes", atr(j, "Jalando") == nil and escondidas() > 10, `{escondidas()} partes invisibles`)
+j.d.zoom = 13
+M.avanzar(1) M.letrero(j, piedra) M.avanzar(1)
+local jalaba, r1 = atr(j, "Jalando") ~= nil, raiz(j)
+hum(j).Health = 0 M.avanzar(1)
+revisar("Si caes mientras jalas un arma, la cámara tampoco sigue a tu cabeza", jalaba and j.d.camara.CameraSubject == r1)
 fin()

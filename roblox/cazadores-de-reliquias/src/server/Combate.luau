@@ -239,6 +239,12 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	return dano
 end
 
+-- Le prende fuego a alguien sin que nadie lo ataque (la lava).
+function Combate.prender(b: Entidad, porSegundo: number, dura: number)
+	b.arde = math.max(b.arde, os.clock() + dura)
+	b.ardeDano, b.ardeDe, b.ardeCon = porSegundo, nil, nil
+end
+
 -- Todas las entidades a las que `a` alcanza dentro de una forma.
 local function enCirculo(a: Entidad?, centro: Vector3, radio: number): { Entidad }
 	local lista = {}

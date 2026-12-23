@@ -19,6 +19,7 @@ local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
+local Lugares = require(script.Parent:WaitForChild("Lugares"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -118,14 +119,15 @@ local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vec
 end
 
 -- El rival que señala el ratón (con 1 de margen), si está más cerca de la cámara que `tope`.
+-- Un jefe tan pegado que la cámara quedó dentro de su cuerpo no cuenta: taparía todo lo que señalas.
 local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: number): Vector3?
 	local mejor = nil :: Vector3?
 	for _, x in rivales(pos) do
 		local o, d, medio = x.pieza.CFrame:PointToObjectSpace(origen), x.pieza.CFrame:VectorToObjectSpace(dir), x.medio + Vector3.one
 		local a, b = (-medio - o) / d, (medio - o) / d
-		local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z), 0)
+		local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
 		local sale = math.min(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
-		if entra <= sale and entra < tope then
+		if entra > 0 and entra <= sale and entra < tope then
 			mejor, tope = x.pieza.Position, entra
 		end
 	end
@@ -298,6 +300,10 @@ local atacando: string? = nil -- "arma" o "poder" mientras se mantiene el golpe 
 -- Si aprietas un ataque un instante antes de que se pueda, sale en cuanto se puede: ese toque no se pierde.
 local enFila: { tipo: string, i: number, cuando: number }? = nil
 local function pulsar(tipo: string, i: number)
+	local q = enFila
+	if i == 1 and q and (q.i ~= 1 or (q.tipo ~= tipo and tipo == Interfaz.enMano())) then
+		return -- otro clic del golpe básico no le quita el lugar a un ataque que está por salir
+	end
 	local familia = Interfaz.equipada(tipo)
 	local rec = if familia then recargas[familia .. i] else nil
 	local ahora = os.clock()
@@ -786,24 +792,26 @@ while true do
 	Interfaz.flecha(pos)
 	cofres()
 	if pos then
-		local nombre, batalla = "", false
 		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Tumba, Config.Campo, Config.Ruinas } do
 			if Config.dentro(z, pos) then
-				nombre, batalla = z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas
+				if z.nombre ~= zonaActual then
+					local clima = Config.Climas[z.clima]
+					Cine.clima(clima, if zonaActual == "" then 0 else 1.6)
+					zonaActual = z.nombre
+					Interfaz.zona(z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas)
+					Efectos.musica(clima.musica)
+				end
 				break
 			end
-		end
-		if nombre ~= "" and nombre ~= zonaActual then
-			zonaActual = nombre
-			Interfaz.zona(nombre, batalla)
-			Efectos.musica(if batalla then "batalla" else "exploracion")
 		end
 		local jefe: Instance? = nil
 		local enemigos = workspace:FindFirstChild("Enemigos")
 		for _, tipo in Config.OrdenJefes do
 			local info = Config.Enemigos[tipo].jefe
 			if enemigos and info and Config.dentro(info.zona, pos) then
-				jefe = enemigos:FindFirstChild(tipo)
+				local suyo = enemigos:FindFirstChild(tipo)
+				jefe = suyo
+				Lugares.furia(tipo, suyo ~= nil and (suyo:GetAttribute("Vida") :: number) < (suyo:GetAttribute("VidaMax") :: number) * 0.5)
 			end
 		end
 		if jefe then

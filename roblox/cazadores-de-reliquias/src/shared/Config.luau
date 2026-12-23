@@ -51,13 +51,45 @@ Config.PvP = {
 }
 
 -- Zonas (rectángulos vistos desde arriba)
-export type Zona = { nombre: string, x0: number, x1: number, z0: number, z1: number }
-Config.Pueblo = { nombre = "🏛️ Refugio (zona segura)", x0 = -90, x1 = 90, z0 = -80, z1 = 80 } :: Zona
-Config.ZonaRoja = { nombre = "☠️ ZONA ROJA: otros jugadores pueden atacarte", x0 = -200, x1 = 200, z0 = 140, z1 = 460 } :: Zona
-Config.Templo = { nombre = "🗿 Templo del Guardián de Piedra", x0 = -80, x1 = 80, z0 = -640, z1 = -480 } :: Zona
-Config.Tumba = { nombre = "💀 Tumba del Faraón Maldito", x0 = -386, x1 = -226, z0 = -340, z1 = -180 } :: Zona
-Config.Campo = { nombre = "👹 Campo del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180 } :: Zona
-Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80 } :: Zona
+export type Zona = { nombre: string, x0: number, x1: number, z0: number, z1: number, clima: string }
+Config.Pueblo = { nombre = "🏛️ Refugio (zona segura)", x0 = -90, x1 = 90, z0 = -80, z1 = 80, clima = "Ruinas" } :: Zona
+Config.ZonaRoja = { nombre = "☠️ ZONA ROJA: otros jugadores pueden atacarte", x0 = -200, x1 = 200, z0 = 140, z1 = 460, clima = "Sangre" } :: Zona
+Config.Templo = { nombre = "🗿 Templo hundido del Guardián", x0 = -80, x1 = 80, z0 = -640, z1 = -480, clima = "Selva" } :: Zona
+Config.Tumba = { nombre = "💀 Tumba del Faraón Maldito", x0 = -386, x1 = -226, z0 = -340, z1 = -180, clima = "Tumba" } :: Zona
+Config.Campo = { nombre = "👹 Fortaleza del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180, clima = "Guerra" } :: Zona
+Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
+
+-- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
+-- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
+export type Clima = {
+	musica: string,
+	hora: number, brillo: number, -- sol o luna
+	techado: Color3, afuera: Color3, -- luz base bajo techo y a cielo abierto (`techado` nunca más claro que `afuera`)
+	aire: Color3, lejania: Color3, densidad: number, bruma: number, -- niebla y tono del cielo
+	tinte: Color3,
+}
+Config.Climas = {
+	Ruinas = {
+		musica = "exploracion", hora = 18.4, brillo = 2, techado = Color3.fromRGB(92, 94, 128), afuera = Color3.fromRGB(112, 118, 158),
+		aire = Color3.fromRGB(110, 120, 175), lejania = Color3.fromRGB(60, 45, 90), densidad = 0.3, bruma = 1.4, tinte = Color3.fromRGB(255, 255, 255),
+	},
+	Sangre = { -- zona roja: atardecer rojizo
+		musica = "batalla", hora = 18.2, brillo = 1.8, techado = Color3.fromRGB(106, 80, 96), afuera = Color3.fromRGB(142, 104, 124),
+		aire = Color3.fromRGB(170, 92, 98), lejania = Color3.fromRGB(80, 30, 50), densidad = 0.32, bruma = 1.8, tinte = Color3.fromRGB(255, 240, 238),
+	},
+	Selva = { -- Guardián: noche azul verdosa con luna
+		musica = "selva", hora = 19, brillo = 2.6, techado = Color3.fromRGB(108, 142, 152), afuera = Color3.fromRGB(132, 176, 188),
+		aire = Color3.fromRGB(84, 140, 158), lejania = Color3.fromRGB(24, 62, 70), densidad = 0.34, bruma = 1.8, tinte = Color3.fromRGB(232, 255, 246),
+	},
+	Tumba = { -- Faraón: encierro oscuro con luz de oro
+		musica = "tumba", hora = 18.6, brillo = 1.2, techado = Color3.fromRGB(148, 114, 84), afuera = Color3.fromRGB(166, 130, 96),
+		aire = Color3.fromRGB(156, 114, 64), lejania = Color3.fromRGB(62, 42, 24), densidad = 0.3, bruma = 1.3, tinte = Color3.fromRGB(255, 242, 218),
+	},
+	Guerra = { -- Señor de la Guerra: cielo de eclipse, humo y brasas
+		musica = "guerra", hora = 18.3, brillo = 1.8, techado = Color3.fromRGB(150, 102, 114), afuera = Color3.fromRGB(182, 124, 136),
+		aire = Color3.fromRGB(196, 96, 74), lejania = Color3.fromRGB(74, 24, 60), densidad = 0.36, bruma = 2.4, tinte = Color3.fromRGB(255, 234, 224),
+	},
+} :: { [string]: Clima }
 
 function Config.dentro(z: Zona, p: Vector3): boolean
 	return p.X > z.x0 and p.X < z.x1 and p.Z > z.z0 and p.Z < z.z1
@@ -103,6 +135,9 @@ Config.Jefe = {
 	SuertePorIntento = 5, -- % que sube cada vez que no sale
 	ReinicioSinJugadores = 20,
 }
+
+-- La lava de la fortaleza: cuánto quita por segundo y desde qué altura ya no alcanza (para poder saltarla).
+Config.Lava = { Dano = 12, Altura = 4.6 }
 
 Config.Cofres = {
 	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10 },
@@ -217,7 +252,7 @@ Config.Escondidas = {
 		},
 	},
 	Arco = {
-		rareza = 5, pista = "En la tumba, detrás del obelisco que nadie mira, el sol dejó su arco clavado.",
+		rareza = 5, pista = "En la tumba del Faraón hay muchas puertas pintadas. Una no es de piedra: detrás, el sol dejó su arco.",
 		requisitos = {
 			{ atributo = "Nivel", valor = 14, texto = "Ser nivel 14" },
 			{ atributo = "VencidoJefeFaraon", valor = 1, texto = "Vencer al Faraón Maldito" },

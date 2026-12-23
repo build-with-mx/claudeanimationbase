@@ -510,6 +510,7 @@ Inst.__index = function(self, k)
 	if suyo and suyo[k] ~= nil then return suyo[k] end
 	if d.p[k] ~= nil then return d.p[k] end
 	if k == "Position" and d.p.CFrame then return self.CFrame.Position end
+	if k == "TouchEnabled" then return d.p.PreferredInput == Enum.PreferredInput.Touch end -- una prueba puede fijarlo aparte (celular con mando)
 	if d.clase == "Attachment" and (k == "WorldPosition" or k == "WorldCFrame") then
 		local w = if d.padre and d.padre.d.clase ~= "Terrain" then d.padre.CFrame * d.p.CFrame else d.p.CFrame
 		return if k == "WorldCFrame" then w else w.Position
@@ -1071,20 +1072,23 @@ for _, l in { { "Right", 1 }, { "Left", -1 } } do
 end
 local PIEL, PANTALON, ZAPATO = c3(0.93, 0.76, 0.6), c3(0.2, 0.22, 0.35), c3(0.14, 0.14, 0.18)
 M.colorDe = {} -- color de camisa por nombre
+M.piernas = {} -- largo de sus piernas por nombre (1 = normal)
 local function vestir(c, nombre)
 	local camisa = M.colorDe[nombre] or c3(0.25, 0.45, 0.75)
 	local partes = { HumanoidRootPart = c:FindFirstChild("HumanoidRootPart") }
 	local rig = {}
+	local f = M.piernas[nombre] or 1
 	for _, h in HUESOS do
 		local p = crear("MeshPart", h[2])
-		p.Size = h[6]
 		local n = h[2]
+		local suya, cuelga = string.find(n, "Leg") or string.find(n, "Foot"), string.find(h[3], "Leg")
+		p.Size = if suya then h[6] * v3(1, f, 1) else h[6]
 		p.Color = if n == "Head" or string.find(n, "Hand") or string.find(n, "LowerArm") then PIEL elseif string.find(n, "Foot") then ZAPATO elseif string.find(n, "Leg") or n == "LowerTorso" then PANTALON else camisa
 		local a = crear("AnimationConstraint", h[1])
 		a.Parent = p
 		p.Parent = c
 		partes[n] = p
-		table.insert(rig, { junta = a, pieza = p, de = partes[h[3]], c0 = CFrame.new(h[4]), c1 = CFrame.new(-h[5]) })
+		table.insert(rig, { junta = a, pieza = p, de = partes[h[3]], c0 = CFrame.new(if cuelga then h[4] * v3(1, f, 1) else h[4]), c1 = CFrame.new(if suya then h[5] * v3(1, -f, 1) else -h[5]) })
 	end
 	crear("Decal", "face").Parent = partes.Head
 	local gorra = crear("Accessory", "Gorra") -- para comprobar que el casco la tapa
@@ -1139,6 +1143,7 @@ end, LoadCharacterAsync = function(j)
 	raiz.Parent = c
 	vestir(c, j.d.p.Name)
 	local h = crear("Humanoid")
+	h.HipHeight = 2 * (M.piernas[j.d.p.Name] or 1)
 	h.Parent = c
 	crear("Animator").Parent = h
 	local bolsa = j:FindFirstChildOfClass("Backpack") -- Roblox entrega una mochila nueva en cada aparición
@@ -1533,7 +1538,8 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 		local pad, tz, gr = g:FindFirstChildOfClass("UIPadding"), g:FindFirstChildOfClass("UITextSizeConstraint"), g:FindFirstChildOfClass("UIGradient")
 		local fuera = clip and (x > clip[1] + clip[3] or x + w < clip[1] or y > clip[2] + clip[4] or y + h < clip[2])
 		if not fuera and w > 0.4 and h > 0.4 then
-			table.insert(lista, { max = if tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
+			local fija = (g.d.clase == "TextLabel" or g.d.clase == "TextButton") and g.TextScaled == false
+			table.insert(lista, { fija = fija, max = if fija then g.TextSize * esc elseif tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
 				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
 				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
@@ -1597,7 +1603,7 @@ local function pantallaDe(j)
 	if ve.PlayerList ~= false and not celular and j:FindFirstChild("leaderstats") then deRoblox("Lista de jugadores", vp.X - 324, 62, 320, 32 * 7) end
 	local todas = if ve.Backpack == false then {} else M.barra(j)
 	table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
-	local n = math.min(#todas, if vp.X >= 1024 then 10 else 3) -- así de pocas enseña Roblox en una pantalla angosta
+	local n = math.min(#todas, if vp.X >= 1024 or not servicios.UserInputService.TouchEnabled then 10 else 3) -- así de pocas enseña Roblox en una pantalla táctil angosta
 	for i = 1, n do
 		local t = todas[i]
 		local mano = t.Parent == j.Character
@@ -1747,6 +1753,11 @@ function M.foto(opciones)
 	end
 	local L = servicios.Lighting
 	local luzMapa = { h = L.ClockTime, b = L.Brightness, s = L.GlobalShadows, a = { L.Ambient.R, L.Ambient.G, L.Ambient.B }, o = { L.OutdoorAmbient.R, L.OutdoorAmbient.G, L.OutdoorAmbient.B } }
+	local aire = L:FindFirstChildOfClass("Atmosphere")
+	if aire then
+		local c, d = aire.Color, aire.Decay
+		luzMapa.aire = { c = { c.R, c.G, c.B }, l = { d.R, d.G, d.B }, d = aire.Density, z = aire.Haze }
+	end
 	if opciones.cuerpo then vigas, cintas, nubes, em = {}, {}, {}, {} end -- sin efectos, para ver la postura
 	lado = antes
 	local mira, up = ojo + frente * 14, vista.UpVector

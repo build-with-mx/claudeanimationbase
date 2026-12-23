@@ -26,10 +26,13 @@ const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});documen
 r.shadowMap.enabled=true;r.toneMapping=T.ACESFilmicToneMapping;
 let sem=1;const az=()=>(sem=sem*48271%2147483647)/2147483647;
 // Texto como TextScaled de Roblox: la letra más grande que quepa, partiendo en renglones (TextSize = alto del renglón).
+// Igual que él, si una palabra no cabe a lo ancho la parte (y se avisa).
 const EM=.826,regla=document.createElement('canvas').getContext('2d'),anchos=new Map();
 const ancho=p=>{if(!anchos.has(p)){regla.font='100px Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif';anchos.set(p,regla.measureText(p).width/100*EM)}return anchos.get(p)};
-function renglones(t,w,z){const r=[];let l='';for(const p of t.split(' ')){if(ancho(p)*z>w)return null;const con=l?l+' '+p:p;if(l&&ancho(con)*z>w){r.push(l);l=p}else l=con}r.push(l);return r}
-function escalar(t,w,h,max){let a=1,b=Math.min(h,max),mejor=[1,[t]];for(let i=0;i<12;i++){const z=(a+b)/2,r=renglones(t,w,z);if(r&&r.length*z<=h+.01){mejor=[z,r];a=z}else b=z}const r=renglones(t,w,Math.min(h,max));return r&&r.length===1?[Math.min(h,max),r]:mejor}
+let partio=''; // la última palabra que hubo que partir
+function renglones(t,w,z){const r=[];let l='';partio='';for(let p of t.split(' ')){const con=l?l+' '+p:p;if(ancho(con)*z<=w){l=con;continue}if(l)r.push(l);
+ while(ancho(p)*z>w){const c=Array.from(p);if(c.length<2)break;partio=p;let n=c.length-1;while(n>1&&ancho(c.slice(0,n).join(''))*z>w)n--;r.push(c.slice(0,n).join(''));p=c.slice(n).join('')}l=p}r.push(l);return r}
+function escalar(t,w,h,max){let a=1,b=Math.min(h,max),mejor=[1,[t]];for(let i=0;i<12;i++){const z=(a+b)/2,r=renglones(t,w,z);if(r.length*z<=h+.01){mejor=[z,r];a=z}else b=z}const r=renglones(t,w,Math.min(h,max));if(r.length===1)return[Math.min(h,max),r];renglones(t,w,mejor[0]);return mejor}
 await document.fonts.load('20px Fredoka').catch(()=>0);
 const punto=document.createElement('canvas');punto.width=punto.height=64;{const k=punto.getContext('2d');const g=k.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');k.fillStyle=g;k.fillRect(0,0,64,64)}
 const tex=new T.CanvasTexture(punto);
@@ -53,8 +56,12 @@ window.dibujar=f=>{
  const L=f.luz,alt=Math.sin((L.h-6)/12*Math.PI),dia=Math.max(0,Math.min(1,(alt+.05)/.5)),tarde=Math.max(0,Math.min(1,(alt+.6)/.5));
  const mez=(n,t,d)=>new T.Color(n).lerp(new T.Color(t),tarde).lerp(new T.Color(d),dia);
  const alto=mez(0x05060f,0x24315e,0x4f8fd0),bajo=mez(0x10142a,0x9a7480,0xc2d6e8);
+ // La atmósfera tiñe el horizonte con su color y lo alto con su lejanía; entre más bruma, más se nota.
+ const niebla=bajo.clone().multiplyScalar(.7);let cerca=120,lejosN=800;
+ if(L.aire){const c=new T.Color().setRGB(...L.aire.c,T.SRGBColorSpace),l=new T.Color().setRGB(...L.aire.l,T.SRGBColorSpace),k=Math.min(.85,L.aire.z*.3),brilla=.35+.65*Math.max(dia,tarde*.7);
+  bajo.lerp(c.clone().multiplyScalar(brilla),k);alto.lerp(l.clone().multiplyScalar(brilla),k*.7);niebla.copy(bajo).multiplyScalar(.85);cerca=60;lejosN=Math.max(320,1500*(1-L.aire.d*1.9))}
  {const k=document.createElement('canvas');k.width=2;k.height=256;const q=k.getContext('2d'),g=q.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+alto.getHexString());g.addColorStop(.62,'#'+bajo.getHexString());q.fillStyle=g;q.fillRect(0,0,2,256);const x=new T.CanvasTexture(k);x.colorSpace=T.SRGBColorSpace;s.background=x}
- s.fog=new T.Fog(bajo.clone().multiplyScalar(.7),120,800);
+ s.fog=new T.Fog(niebla,cerca,lejosN);
  const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);const amb=L.o.map((v,i)=>Math.max(v,L.a[i]));
  s.add(new T.HemisphereLight(col3(amb),col3(amb).multiplyScalar(.45),4.2));
  const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.position.set(f.cam[3]+70,120,f.cam[5]+50);sol.target.position.set(f.cam[3],0,f.cam[5]);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false;
@@ -95,8 +102,8 @@ window.dibujar=f=>{
  sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
  const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);
-  if(t){const [z,lineas]=escalar(t,w*(1-2*(st.lados??st.pad??0)),h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':'left';e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t)}g.append(e)};const chicas=[];
- for(const q of f.gui){const est={background:q.bg?(q.grad?'linear-gradient(to right,'+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[0]])+','+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[1]])+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':'center',alignItems:q.arriba?'flex-start':'center',pad:q.p,lados:q.pl,max:q.max};
+  if(t){const util=w*(1-2*(st.lados??st.pad??0)),[z,lineas]=st.fija?[st.max,renglones(t,util,st.max)]:escalar(t,util,h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':'left';e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t);if(partio)chicas.push('se parte «'+partio+'» en: '+t)}g.append(e)};const chicas=[];
+ for(const q of f.gui){const est={background:q.bg?(q.grad?'linear-gradient(to right,'+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[0]])+','+rgba([...q.bg.slice(0,3),q.bg[3]*q.grad[1]])+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':'center',alignItems:q.arriba?'flex-start':'center',pad:q.p,lados:q.pl,max:q.max,fija:q.fija};
   if(q.giro)est.transform='rotate('+q.giro+'deg)';if(q.clip){const[x,y,w,h]=q.clip;est.clipPath='inset('+[Math.max(0,y-q.y),Math.max(0,q.x+q.w-x-w),Math.max(0,q.y+q.h-y-h),Math.max(0,x-q.x)].map(v=>v+'px').join(' ')+')'}
   poner(q.tc?q.t:'',q.x,q.y,q.w,q.h,est)}
  return chicas;
@@ -128,8 +135,8 @@ await Promise.all([0, 1, 2, 3].map(async () => {
     const [n, i, f] = x;
     actual = `${n} ${f.nombre}`;
     await p.setViewportSize({ width: f.ancho, height: f.alto });
-    const chicas = await p.evaluate((q) => window.dibujar(q), f); // letra que en la pantalla de verdad no se lee
-    if (chicas.length && f.nombre !== 'peleando') console.log(`letra chica en ${actual}:\n   ${chicas.join('\n   ')}`);
+    const chicas = await p.evaluate((q) => window.dibujar(q), f); // letra que en la pantalla de verdad no se lee, o palabras partidas
+    if (chicas.length && f.nombre !== 'peleando') console.log(`letra mal en ${actual}:\n   ${chicas.join('\n   ')}`);
     writeFileSync(join(dir, `${n}-${String(i).padStart(3, '0')}-${f.nombre}.png`), await p.screenshot());
   }
 }));

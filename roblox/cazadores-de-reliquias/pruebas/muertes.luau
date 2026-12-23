@@ -89,6 +89,38 @@ t = M.tiempo() hum(b).Health = 0 M.avanzar(0.5)
 revisar("Caer solo: sin meme ni culpable", letrero(b, "CAÍSTE") and #memes(b, t) == 0)
 M.avanzar(6)
 revisar("Los colores vuelven al reaparecer", vivo(b) and (function() for _, x in M.servicios.Lighting:GetChildren() do if x.d.lado == b and x.Name == "Luto" and math.abs(x.d.p.Saturation) > 0.01 then return false end end return true end)())
+-- cuerpos de otra estatura: piernas cortas y largas (Roblox deja que cada quien elija la suya)
+M.piernas = { Dina = 0.6, Elsa = 1.45 }
+for _, nombre in { "Dina", "Elsa" } do
+	local d = M.entrar(nombre)
+	robot(d)
+	M.avanzar(4)
+	local ed, suelo = J.estado(d), hum(d).HipHeight + 1
+	local function aqui(x, z) teletransportar(d, x, z) raiz(d).CFrame = M.CFrame.new(x, suelo, z) end
+	aqui(-100, 60) M.avanzar(1)
+	M.pulsar(d, "Esquivar")
+	local bajo = 1e9
+	for _ = 1, 25 do M.avanzar(0.02) bajo = math.min(bajo, d.Character.Head.Position.Y - 0.6) end
+	revisar(`{nombre}: al rodar, su cabeza no toca el piso`, bajo > 0.1, math.floor(bajo * 100) / 100)
+	local function cae(familia, espera)
+		aqui(-40, 165) teletransportar(a, -40, 172) M.avanzar(2.3)
+		ed.entidad.invulnerable = 0
+		local pie = raiz(d).Position
+		M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, ed.entidad, 9000, { familia = familia, rareza = 1, fuerza = 1 }) end)
+		M.avanzar(espera)
+		return d.Character, pie
+	end
+	local cuerpo, pie = cae("Lanza", 2)
+	local lejos = plano(cuerpo.LowerTorso.Position - pie).Magnitude
+	revisar(`{nombre}: vuela hasta donde se dibuja el golpe`, math.abs(lejos - 9.4) < 1, math.floor(lejos * 10) / 10)
+	M.avanzar(6)
+	cuerpo = cae("Sombra", 2.6)
+	local arriba = -1e9
+	for _, x in cuerpo:GetDescendants() do if x.ClassName == "MeshPart" and x.Name ~= "Handle" then arriba = math.max(arriba, x.Position.Y) end end
+	revisar(`{nombre}: la oscuridad se lo traga entero`, arriba < 0, math.floor(arriba * 10) / 10)
+	M.avanzar(6)
+	M.salir(d)
+end
 teletransportar(b, 0, 30) teletransportar(c, 0, 30) teletransportar(a, 0, 30) M.avanzar(4)
 revisar("No quedan restos", #dibujado(a) + #dibujado(b) + #dibujado(c) == 0, `{#dibujado(a)}, {#dibujado(b)} y {#dibujado(c)}`)
 fin()

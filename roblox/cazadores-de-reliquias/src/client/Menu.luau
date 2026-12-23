@@ -48,6 +48,7 @@ contenido.CanvasSize = UDim2.new()
 contenido.Parent = menu
 local pestana = "Reliquias"
 local pintar: () -> ()
+local repintar: () -> ()
 
 -- Un párrafo: ocupa los renglones que haga falta para que la letra no se achique. Devuelve dónde sigue lo demás.
 local RENGLON, POR_RENGLON = 20, 70
@@ -327,7 +328,7 @@ function PINTORES.Exclusivos(): number
 				end)
 				precios[familia] = if ok and type(info) == "table" and info.PriceInRobux then `R$ {info.PriceInRobux}` else "Ver precio"
 				if pestana == "Exclusivos" then
-					pintar()
+					repintar()
 				end
 			end)
 		end
@@ -572,32 +573,45 @@ local columna = marco(menu, UDim2.new(), UDim2.fromOffset(12, 14))
 for _, p in PESTANAS do
 	local b = boton(columna, p[2], UDim2.new(), UDim2.new(), PANEL)
 	relleno(b, 0.16)
+	b.TextScaled, b.TextWrapped = false, true
 	pestanas[p[1]] = b
 	alPulsar(b, function()
 		ir(p[1])
 	end)
 end
 -- En pantallas chicas el menú crece hasta casi llenarlas y se hace más bajito (lo demás se desliza): así la letra queda más grande.
--- Las pestañas van en una columna; si quedarían demasiado bajitas para el dedo, en dos.
+-- Las pestañas van en una columna; si quedarían demasiado bajitas para el dedo, en dos (y el menú, un poco más ancho).
 local general = Interfaz.escala
 local function ajustar()
 	local v = Interfaz.gui.AbsoluteSize -- lo que queda libre: sin la barra de Roblox ni la muesca del celular
 	if v.Y <= 0 then
 		return
 	end
-	local s = math.min((v.X - 70) / ANCHO, (v.Y - 26) / ALTO_MINIMO, 1.35)
-	local alto = math.min(ALTO, (v.Y - 26) / s)
-	local n = if (alto - 25) / #PESTANAS * s < 38 then 2 else 1
-	local extra = if n == 2 then math.clamp((v.X - 70) / s - ANCHO, 0, 110) else 0
+	local function medir(ancho: number): (number, number) -- escala y alto del menú si mide eso de ancho
+		local s = math.min((v.X - 70) / ancho, (v.Y - 26) / ALTO_MINIMO, 1.35)
+		return s, math.min(ALTO, (v.Y - 26) / s)
+	end
+	local n, extra = 1, 0 :: number
+	local s, alto = medir(ANCHO)
+	if UserInputService.TouchEnabled and (alto - 25) / #PESTANAS * s < 38 then
+		s, alto = medir(ANCHO + 60)
+		n = 2
+		extra = math.clamp((v.X - 70) / s - ANCHO, 60, 110)
+	end
 	menu.Size = UDim2.fromOffset(ANCHO + extra, alto)
 	propia.Scale = s / general.Scale
 	columna.Size = UDim2.new(0, 148 + extra, 1, -25)
 	contenido.Position = UDim2.fromOffset(172 + extra, 14)
 	local filas = math.ceil(#PESTANAS / n)
+	-- La letra va a la medida: con TextScaled, Roblox parte las palabras largas («Exclusivo-s») para usar una más grande.
+	-- «💎 Exclusivos» mide 5.5 veces el tamaño de la letra; en dos columnas el dibujo va arriba y la palabra sola mide 4.3.
+	local util, renglon = ((148 + extra) / n - 3) * 0.88, ((alto - 25) / filas - 6) * 0.68
+	local letra = if n == 2 then math.min(util / 4.3, renglon / 2) else math.min(util / 5.5, renglon)
 	for i, p in PESTANAS do
 		local b = pestanas[p[1]]
 		b.Size = UDim2.new(1 / n, if n == 2 then -3 else 0, 1 / filas, -5.5)
 		b.Position = UDim2.new((i - 1) % n / n, (i - 1) % n * 3, math.floor((i - 1) / n) / filas, 0)
+		b.TextSize = letra
 		b.TextXAlignment = if n == 2 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 	end
 end
@@ -674,7 +688,7 @@ function Menu.inventario(nuevas: { [string]: number }, piezas: { string })
 	for _, id in piezas do
 		equipo[id] = true
 	end
-	pintar()
+	repintar()
 end
 
 -- Vuelve a pintar cuando cambia algo que se ve en el menú (varios cambios juntos = un solo repintado).
@@ -690,24 +704,27 @@ UserInputService.InputEnded:Connect(function(x)
 	apretado = if esToque(x) then 0 else apretado
 end)
 local pendiente = false
-local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true }
-yo.AttributeChanged:Connect(function(nombre)
+function repintar()
 	if not menu.Visible or pendiente then
 		return
 	end
+	pendiente = true
+	task.spawn(function()
+		repeat
+			task.wait()
+		until apretado == 0 or os.clock() - apretado > 0.6
+		pendiente = false
+		pintar()
+	end)
+end
+local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true }
+yo.AttributeChanged:Connect(function(nombre)
 	local si = MIRA[nombre] or false
 	for _, inicio in { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal" } do
 		si = si or string.sub(nombre, 1, #inicio) == inicio
 	end
 	if si then
-		pendiente = true
-		task.spawn(function()
-			repeat
-				task.wait()
-			until apretado == 0 or os.clock() - apretado > 0.6
-			pendiente = false
-			pintar()
-		end)
+		repintar()
 	end
 end)
 

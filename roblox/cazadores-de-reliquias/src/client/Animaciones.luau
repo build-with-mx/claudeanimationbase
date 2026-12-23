@@ -657,8 +657,11 @@ local function mover(c: Cuerpo, ahora: number)
 		local reposo = c.guardia[nombre] or NADA
 		local extra = if a then muestra(a, nombre, t, c.desde[nombre] or NADA, reposo) else reposo
 		c.extra[nombre] = extra
-		if nombre == "Root" and extra.Y < 0 then -- sólo lo que baja al piso: lo que vuela va a donde se dibujan los efectos
-			extra += Vector3.new(0, extra.Y * (c.alto - 1), 0)
+		if nombre == "Root" then
+			-- Al caer, los altos bajan más. Al rodar en el aire, a quien tiene piernas cortas se le suma la que le falta: si no, su
+			-- cabeza tocaría el piso. Lo que vuela o se hunde no cambia: va a donde se dibujan los efectos.
+			local y = extra.Y
+			extra += Vector3.new(0, math.clamp(y, -2, 0) * (c.alto - 1) + math.clamp(y, 0, 1) * math.max(0, 2 - 2 * c.alto), 0)
 		end
 		if c.muerto then
 			if junta:IsA("AnimationConstraint") and not (junta.Enabled and junta.IsKinematic) then

@@ -317,8 +317,8 @@ local function pantallas(ancho, alto, entrada)
 	M.avanzar(1)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
 	local Config = M.modulo("ReplicatedStorage/Compartido/Config")
-	M.workspace.CurrentCamera.ViewportSize = { X = ancho, Y = alto }
 	M.servicios.UserInputService.PreferredInput = M.Enum.PreferredInput[entrada]
+	M.workspace.CurrentCamera.ViewportSize = { X = ancho, Y = alto }
 	local j = M.entrar("Ana")
 	robot(j)
 	M.avanzar(3)
@@ -354,5 +354,82 @@ local function pantallas(ancho, alto, entrada)
 		M.avanzar(0.4)
 		M.foto({ nombre = "menu-" .. t, gui = j })
 	end
+	fin()
+end
+-- Un escenario de jefe visto de todas las formas que importan. Medidas del propio escenario: +Z es la entrada, -Z el fondo.
+local BASES = {
+	JefePiedra = M.CFrame.new(0, 0, -560),
+	JefeFaraon = M.CFrame.new(-306, 0, -260) * M.CFrame.Angles(0, math.rad(90), 0),
+	JefeGuerra = M.CFrame.new(306, 0, -260) * M.CFrame.Angles(0, math.rad(-90), 0),
+}
+local function escenario(tipo, extras)
+	M.iniciar(FUENTES)
+	M.avanzar(1)
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local base = BASES[tipo]
+	local j = M.entrar("Ana")
+	robot(j)
+	M.avanzar(3)
+	M.workspace.CurrentCamera.ViewportSize = { X = 960, Y = 540 }
+	J.estado(j).entidad.invulnerable = 1e9
+	local function ir(x, z, haciaX, haciaZ)
+		local p, q = base * v3(x, 0, z), base * v3(haciaX, 0, haciaZ)
+		teletransportar(j, p.X, p.Z)
+		mirar(j, q)
+	end
+	local function toma(nombre, desde, hacia, campo)
+		local a, b = base * desde, base * hacia
+		M.foto({ nombre = nombre, de = j, cam = { a.X, a.Y, a.Z, b.X, b.Y, b.Z }, lejos = 420, campo = campo })
+	end
+	ir(0, 40, 0, 0)
+	M.avanzar(2.5) -- el cielo cambia al de este lugar
+	-- el jefe estorba en las fotos del lugar: se le aparta un momento
+	local function sinJefe(f)
+		local g = M.workspace.Enemigos:FindFirstChild(tipo)
+		local vis = {}
+		for _, x in M.workspace:GetDescendants() do
+			if x:IsA("BasePart") and g and (x.Position - g.Position).Magnitude < 26 and not x:IsDescendantOf(M.workspace.Mapa) and not x:IsDescendantOf(j.Character) then vis[x] = x.Transparency x.Transparency = 1 end
+		end
+		f()
+		for x, t in vis do x.Transparency = t end
+	end
+	sinJefe(function()
+		toma("puerta", v3(0, 9, 146), v3(0, 12, 90))
+		toma("entrada", v3(0, 9, 78), v3(0, 16, -80))
+		toma("fondo", v3(0, 10, 10), v3(0, 22, -90))
+		toma("izquierda", v3(14, 9, 6), v3(-80, 12, -14))
+		toma("derecha", v3(-14, 9, 6), v3(80, 12, -14))
+		toma("salida", v3(0, 9, -56), v3(0, 14, 80))
+		toma("rincon", v3(-22, 9, -22), v3(-72, 10, -72))
+		toma("piso", v3(0, 46, 34), v3(0, 0, -4))
+		toma("aereo", v3(0, 128, 112), v3(0, 0, -8))
+		if extras then extras(toma, base, j, ir) end
+	end)
+	-- con el jefe, desde la cámara del jugador
+	ir(6, 52, 0, 0)
+	M.avanzar(1)
+	M.foto({ nombre = "jugador", gui = j })
+	local hechas = 0
+	for _ = 1, 200 do
+		if hechas >= 3 then break end
+		M.avanzar(0.1)
+		local aviso = false
+		for _, t in M.mandadosHasta() do aviso = aviso or t == "aviso" or t == "avisoLinea" end
+		if aviso then
+			hechas += 1
+			M.avanzar(0.4)
+			M.foto({ nombre = "ataque" .. hechas, gui = j })
+			M.avanzar(1.6)
+			M.mandadosHasta()
+		end
+	end
+	-- a menos de media vida el lugar reacciona
+	local C = M.modulo("ServerScriptService/Juego/Combate")
+	M.lanzarEn("servidor", function()
+		for x in C.entidades do if x.nombre == tipo then x.quitarVida(M.modulo("ReplicatedStorage/Compartido/Config").Enemigos[tipo].vida * 0.6) end end
+	end)
+	ir(0, 40, 0, 0)
+	M.avanzar(2)
+	sinJefe(function() toma("furia", v3(0, 9, 70), v3(0, 16, -80)) end)
 	fin()
 end

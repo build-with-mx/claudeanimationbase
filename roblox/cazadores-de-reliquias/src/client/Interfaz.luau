@@ -358,14 +358,15 @@ local function acomodar()
 	esquiva.boton.Position = UDim2.new(1, -22 - ANCHO * f, 1, y - 6)
 	objetos.Position = UDim2.new(1, -12, 1, y - 2 * (ALTO + 8) * f)
 	local cam = workspace.CurrentCamera
-	objetos.Visible = cam ~= nil and cam.ViewportSize.X < 1024
+	objetos.Visible = UserInputService.TouchEnabled and cam ~= nil and cam.ViewportSize.X < 1024 -- la misma regla con la que Roblox deja su barra en 3 casillas
 	for tipo, s in secciones do
 		for i, r in s.ranuras do
-			local t = TECLAS[modo]
-			r.tecla.Text = if t and not pintarMando(r.mando, MANDO[i]) then t[tipo][i] else ""
+			local t, dibujo = TECLAS[modo], pintarMando(r.mando, MANDO[i])
+			r.tecla.Text = if t and not dibujo then t[tipo][i] else ""
 		end
 	end
-	esquiva.tecla.Text = if modo == "pc" then "Shift/G" elseif modo == "mando" and not pintarMando(esquiva.mando, Enum.KeyCode.ButtonB) then "B" else ""
+	local dibujo = pintarMando(esquiva.mando, Enum.KeyCode.ButtonB)
+	esquiva.tecla.Text = if modo == "pc" then "Shift/G" elseif modo == "mando" and not dibujo then "B" else ""
 	pintarMando(menuMando, Enum.KeyCode.DPadDown)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)

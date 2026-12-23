@@ -64,6 +64,10 @@ M.avanzar(6.5) M.tocarBarra(j, "Piedra") M.avanzar(0.2) M.usarHerramienta(j) M.a
 revisar("La piedra falla si te golpean", raiz(j).Position.Z < -80 and e.partida.consumibles.PiedraRegreso == 2)
 M.avanzar(6.5) M.usarHerramienta(j) M.avanzar(3.5)
 revisar("La piedra te lleva al refugio", raiz(j).Position.Z > 0 and e.partida.consumibles.PiedraRegreso == 1)
+M.avanzar(2.7) -- la espera cuenta desde que tocaste la piedra: es lo que dura la sombra de los botones
+M.lanzarEn("servidor", function() J.darConsumible(j, "Amuleto", 1) end)
+M.remoto(j, "UsarObjeto", "Amuleto") M.avanzar(0.2)
+revisar("…y a los 6 segundos ya puedes usar otro objeto", e.partida.consumibles.Amuleto == 0)
 
 -- morir y reaparecer: Roblox borra la barra, el juego la vuelve a llenar
 M.remoto(j, "Equipar", "Fuego") M.avanzar(0.5)
@@ -128,8 +132,8 @@ revisar("…pero sí se alterna entre el arma y el poder equipados", atr(j, "Mod
 local UIS = M.servicios.UserInputService
 local cam = M.workspace.CurrentCamera
 for _, x in { { "PC", 1280, 720, "KeyboardAndMouse" }, { "PC chico", 1024, 600, "KeyboardAndMouse" }, { "celular", 812, 375, "Touch" }, { "celular chico", 667, 375, "Touch" }, { "tablet", 1180, 820, "Touch" }, { "consola", 1920, 1080, "Gamepad" } } do
-	cam.ViewportSize = { X = x[2], Y = x[3] }
 	UIS.PreferredInput = M.Enum.PreferredInput[x[4]]
+	cam.ViewportSize = { X = x[2], Y = x[3] }
 	M.avanzar(0.4)
 	local choca, boton = M.medirPantalla(j)
 	revisar("Pantalla en " .. x[1], #choca == 0, if #choca == 0 then `botones de {math.floor(boton)} px` else table.concat(choca, "; "))

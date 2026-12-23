@@ -28,7 +28,7 @@ local function subirAtributo(j: Player, nombre: unknown)
 	p.atributos[nombre] = actual + 1
 	p.puntos -= 1
 	if nombre == "Vida" then
-		Jugadores.ajustarVida(e, Config.Jugador.VidaPorPunto)
+		Jugadores.ajustarVida(e, Config.Jugador.VidaPorPunto * (if e.enRoja then Config.PvP.PesoAtributos else 1)) -- cura lo mismo que sube
 	end
 	Jugadores.publicar(e)
 	Jugadores.mision(j, "punto")
@@ -76,7 +76,7 @@ end
 local function comprar(j: Player, que: unknown)
 	local e = Jugadores.activo(j)
 	local pos = Jugadores.posicion(j)
-	if not e or not pos or not Jugadores.permitir(e, "Comprar", 0.5) then
+	if not e or not pos or not Jugadores.permitir(e, "Comprar", 0.2) then
 		return
 	end
 	local objeto = if type(que) == "string" then Config.Objetos[que] else nil

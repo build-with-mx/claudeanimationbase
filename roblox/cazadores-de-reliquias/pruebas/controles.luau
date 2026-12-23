@@ -39,8 +39,8 @@ local function chatDe() local v, a M.lanzarEn(j, function() v, a = chat.Vertical
 revisar("En computadora el chat va abajo, lejos de la vida", chatDe() == "Bottom")
 for _, x in { { "PC", 1280, 720, "KeyboardAndMouse" }, { "laptop", 1366, 768, "KeyboardAndMouse" }, { "PC chico", 1024, 600, "KeyboardAndMouse" }, { "monitor grande", 2560, 1440, "KeyboardAndMouse" },
 	{ "celular", 812, 375, "Touch" }, { "celular chico", 667, 375, "Touch" }, { "celular grande", 932, 430, "Touch" }, { "tablet", 1180, 820, "Touch" }, { "tablet cuadrada", 1024, 768, "Touch" }, { "consola", 1920, 1080, "Gamepad" } } do
-	cam.ViewportSize = { X = x[2], Y = x[3] }
 	UIS.PreferredInput = M.Enum.PreferredInput[x[4]]
+	cam.ViewportSize = { X = x[2], Y = x[3] }
 	local k = M.entrar(x[1]) -- entra ya con ese aparato
 	robot(k)
 	M.avanzar(3)
@@ -69,7 +69,7 @@ local function chatPrendido() local a, b M.lanzarEn(j, function() a, b = chat.En
 revisar("Con el menú abierto se esconden la barra, la lista y el chat", M.coreGui[j].Backpack == false and M.coreGui[j].PlayerList == false and not chatPrendido())
 M.pulsar(j, "Menu") M.avanzar(0.2)
 revisar("Al cerrar el menú vuelven la barra, la lista y los controles", M.coreGui[j].Backpack and M.coreGui[j].PlayerList and chatPrendido() and M.coreGui[j].Health == false)
-cam.ViewportSize = { X = 1180, Y = 820 } UIS.PreferredInput = M.Enum.PreferredInput.Touch M.avanzar(0.3)
+UIS.PreferredInput = M.Enum.PreferredInput.Touch cam.ViewportSize = { X = 1180, Y = 820 } M.avanzar(0.3)
 revisar("En tablet el chat no queda abajo: ahí está el control de caminar", chatDe() == "Center")
 local mal = {}
 for _, g in j.PlayerGui:GetChildren() do

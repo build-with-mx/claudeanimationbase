@@ -171,7 +171,14 @@ musica.Name = "Musica"
 musica.Looped = true
 musica.Volume = 0
 musica.Parent = SoundService
-local PISTAS: { [string]: number } = { exploracion = 1844106749, batalla = 1837301451 }
+-- Todas son de APM Music, la biblioteca que Roblox deja usar gratis en cualquier juego.
+local PISTAS: { [string]: number } = {
+	exploracion = 1844106749, -- A Curious Adventure
+	batalla = 1837301451, -- Epic Battle Simulator (zona roja)
+	selva = 1846862498, -- Jungle Fight (Guardián)
+	tumba = 1836703883, -- Pharaohs Curse (Faraón)
+	guerra = 1848089099, -- Siege And Conquest (Señor de la Guerra)
+}
 local actual = ""
 local function volumen(): number
 	return if yo:GetAttribute("AjusteMusica") == false then 0 else 0.22
@@ -198,7 +205,7 @@ function Efectos.iniciar()
 	Dibujo.iniciar()
 	Ataques.iniciar()
 	Cine.iniciar()
-	local otros = { PISTAS.exploracion, PISTAS.batalla }
+	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.guerra }
 	for _, m in Config.Memes do
 		table.insert(otros, m.sonido)
 	end
