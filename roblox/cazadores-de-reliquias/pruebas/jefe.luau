@@ -63,13 +63,18 @@ M.avanzar(125)
 revisar("Reaparece", jefe() ~= nil)
 teletransportar(uno, 0, -500) M.avanzar(3)
 M.lanzarEn("servidor", function()
-	for x in Combate.entidades do if x.nombre == "JefePiedra" then Combate.golpear(J.estado(uno).entidad, x, 300, { rareza = 1, fuerza = 1 }) end end
+	for x in Combate.entidades do if x.nombre == "JefePiedra" then Combate.golpear(J.estado(uno).entidad, x, 1500, { rareza = 1, fuerza = 1 }) end end
 end)
 local herido = jefe():GetAttribute("Vida")
 for _, j in equipo do
 	robots[j].destino = nil -- que no regresen caminando
 	teletransportar(j, 0, 20)
 end
-M.avanzar(30)
+M.avanzar(3)
+revisar("Salir un momento no lo cura", jefe():GetAttribute("Vida") == herido, `{herido} → {jefe():GetAttribute("Vida")}`)
+M.avanzar(4)
+local vuelto = jefe():GetAttribute("Vida")
+revisar("Si nadie vuelve a su arena, se va recuperando", vuelto > herido + 200 and vuelto < 2200, `{herido} → {vuelto}`)
+M.avanzar(23)
 revisar("Si todos se van, vuelve a empezar con su vida normal", herido < 3520 and jefe():GetAttribute("Vida") == 2200 and jefe():GetAttribute("VidaMax") == 2200, `{herido} → {jefe():GetAttribute("Vida")}`)
 fin()

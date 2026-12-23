@@ -46,7 +46,7 @@ Config.PvP = {
 	PierdeMonedas = 0.15,
 	TopeMonedas = 500,
 	RepetirVictima = 180, -- vencer otra vez al mismo jugador antes de esto no da premio
-	EnCombate = 10, -- si sales del juego peleando, cuenta como derrota
+	EnCombate = 10, -- sin golpes este tiempo, la pelea terminó. Si antes sales del juego, cuenta como derrota
 	Exp = 60,
 }
 
@@ -54,6 +54,8 @@ Config.PvP = {
 export type Zona = { nombre: string, x0: number, x1: number, z0: number, z1: number, clima: string }
 Config.Pueblo = { nombre = "🏛️ Refugio (zona segura)", x0 = -90, x1 = 90, z0 = -80, z1 = 80, clima = "Ruinas" } :: Zona
 Config.ZonaRoja = { nombre = "☠️ ZONA ROJA: otros jugadores pueden atacarte", x0 = -200, x1 = 200, z0 = 140, z1 = 460, clima = "Sangre" } :: Zona
+-- Franja entre la zona roja y el refugio: quien cruza la línea en plena pelea sigue expuesto aquí.
+Config.Orilla = { nombre = "☠️ Orilla de la zona roja", x0 = -200, x1 = 200, z0 = 80, z1 = 150, clima = "Sangre" } :: Zona
 Config.Templo = { nombre = "🗿 Templo hundido del Guardián", x0 = -80, x1 = 80, z0 = -640, z1 = -480, clima = "Selva" } :: Zona
 Config.Tumba = { nombre = "💀 Tumba del Faraón Maldito", x0 = -386, x1 = -226, z0 = -340, z1 = -180, clima = "Tumba" } :: Zona
 Config.Campo = { nombre = "👹 Fortaleza del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180, clima = "Guerra" } :: Zona
@@ -134,6 +136,8 @@ Config.Jefe = {
 	ProbabilidadPropia = 10, -- % de que suelte su propio poder
 	SuertePorIntento = 5, -- % que sube cada vez que no sale
 	ReinicioSinJugadores = 20,
+	EsperaCura = 4, -- sin nadie en su arena durante este tiempo empieza a recuperarse: salir a curarse no da ventaja
+	CuraPorSegundo = 0.05, -- fracción de su vida máxima
 }
 
 -- La lava de la fortaleza: cuánto quita por segundo y desde qué altura ya no alcanza (para poder saltarla).

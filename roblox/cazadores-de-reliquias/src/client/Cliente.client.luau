@@ -85,12 +85,12 @@ local function rivales(pos: Vector3): { Rival }
 			end
 		end
 	end
-	if Config.dentro(Config.ZonaRoja, pos) then
+	if yo:GetAttribute("Expuesto") then -- lo dice el servidor: en la zona roja, o huyendo de ella en plena pelea
 		for _, j in Players:GetPlayers() do
 			local c = j.Character
 			local r = c and c:FindFirstChild("HumanoidRootPart")
 			local h = c and c:FindFirstChildOfClass("Humanoid")
-			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and Config.dentro(Config.ZonaRoja, r.Position) then
+			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and j:GetAttribute("Expuesto") then
 				table.insert(lista, { pieza = r, medio = Vector3.new(2, 3, 2) })
 			end
 		end

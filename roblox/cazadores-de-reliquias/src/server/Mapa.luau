@@ -242,9 +242,9 @@ local function coliseo()
 			Obra.estandarte(cf * CFrame.new(0, alto - 11, -3.9), tela, brillo)
 			table.insert(tapas, (cf * CFrame.new(0, alto - 1, 0)).Position)
 		else -- entre entrada y entrada: gradas rotas y fuego
-			for k = 0, 2 do
-				local ancho = 23 + k * 2 - azar:NextNumber(0, 4)
-				pieza("Grada", Vector3.new(ancho, 5 + k * 5, 6), cf * CFrame.new(azar:NextNumber(-1, 1), 2.5 + k * 2.5, 3 + k * 6), if k == 1 then losa else negra, Enum.Material.Cobblestone)
+			for k = 0, 2 do -- bajas: desde la última todavía te alcanza quien pelea abajo
+				local ancho, alto = 23 + k * 2 - azar:NextNumber(0, 4), 2.5 + k * 2.5
+				pieza("Grada", Vector3.new(ancho, alto, 6), cf * CFrame.new(azar:NextNumber(-1, 1), alto / 2, 3 + k * 6), if k == 1 then losa else negra, Enum.Material.Cobblestone)
 			end
 			if orden == 1 then
 				Obra.brasero(cf * CFrame.new(-11.5, 0, -6), brasa)
@@ -253,14 +253,15 @@ local function coliseo()
 	end
 	for _, k in { -1, 1 } do -- dos gigantes encapuchados vigilan desde el fondo
 		local cf = CFrame.lookAt(COLISEO + Vector3.new(k * 34, 0, 86), COLISEO + Vector3.new(0, 0, 10))
+		pieza("Limite", Vector3.new(15.4, 48, 11), cf * CFrame.new(0, 24, 0), negra, Enum.Material.SmoothPlastic).Transparency = 1 -- por sus pliegues no se trepa
 		for i = 0, 4 do
-			pieza("Estatua", Vector3.new(15 - i * 1.7, 8, 10 - i), cf * CFrame.new(0, 4 + i * 7.6, 0), negra, Enum.Material.Slate)
+			adorno(pieza("Estatua", Vector3.new(15 - i * 1.7, 8, 10 - i), cf * CFrame.new(0, 4 + i * 7.6, 0), negra, Enum.Material.Slate))
 		end
 		for _, lado in { -1, 1 } do
-			pieza("Estatua", Vector3.new(4, 16, 5), cf * CFrame.new(lado * 5.6, 27, -2.5) * CFrame.Angles(math.rad(35), 0, math.rad(-lado * 14)), negra, Enum.Material.Slate)
+			adorno(pieza("Estatua", Vector3.new(4, 16, 5), cf * CFrame.new(lado * 5.6, 27, -2.5) * CFrame.Angles(math.rad(35), 0, math.rad(-lado * 14)), negra, Enum.Material.Slate))
 			adorno(pieza("Ojo", Vector3.new(1, 0.45, 0.4), cf * CFrame.new(lado * 1.1, 42, -3.9), brillo, Enum.Material.Neon))
 		end
-		pieza("Estatua", Vector3.new(8.4, 9, 8), cf * CFrame.new(0, 42, 0), negra, Enum.Material.Slate).Shape = Enum.PartType.Ball
+		adorno(pieza("Estatua", Vector3.new(8.4, 9, 8), cf * CFrame.new(0, 42, 0), negra, Enum.Material.Slate)).Shape = Enum.PartType.Ball
 		adorno(pieza("Sombra", Vector3.new(4.4, 5, 1), cf * CFrame.new(0, 41.6, -3.4), Color3.fromRGB(12, 12, 18), Enum.Material.SmoothPlastic))
 		emblema(cf * CFrame.new(0, 29, -6), 2.2, brillo)
 	end

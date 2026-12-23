@@ -35,7 +35,8 @@ export type Estado = {
 	margen: number, -- cuánto se puede mover de golpe sin que sea trampa: se rellena con el tiempo
 	victimas: { [number]: number },
 	muerto: boolean,
-	enRoja: boolean, -- está en la zona roja
+	enRoja: boolean, -- otros jugadores pueden pegarle: está en la zona roja, o en su orilla sin haber terminado de pelear
+	avisoOrilla: number,
 	sabeRoja: boolean, -- ya se le explicó cómo se pelea ahí
 }
 
@@ -650,6 +651,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	ent.usos = {}
 	ent.invulnerable = os.clock() + 2
 	e.enRoja = false
+	e.jugador:SetAttribute("Expuesto", false)
 	h.MaxHealth = vidaMaxima(e)
 	h.Health = h.MaxHealth
 	h.UseJumpPower = false
@@ -751,7 +753,7 @@ local function alEntrar(j: Player)
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
 		recargas = {}, ultima = {}, agresor = nil, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
-		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, sabeRoja = false,
+		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
 		e.pases[familia] = partida.reliquias[familia] ~= nil
@@ -1008,9 +1010,14 @@ local function ticRapido(e: Estado, dt: number)
 		return
 	end
 	local ahora, ent, p = os.clock(), e.entidad, e.partida
-	local roja = Config.dentro(Config.ZonaRoja, pos)
+	local roja = Combate.expuesto(ent, pos)
+	if roja and ahora > e.avisoOrilla and not Config.dentro(Config.ZonaRoja, pos) then
+		e.avisoOrilla = ahora + 20
+		Jugadores.aviso(e.jugador, "☠️ Cruzar la línea no te salva en plena pelea: ¡llega al refugio!", "mal")
+	end
 	if roja ~= e.enRoja then -- al entrar o salir, conservas la misma parte de tu vida
 		e.enRoja = roja
+		e.jugador:SetAttribute("Expuesto", roja)
 		local parte = h.Health / h.MaxHealth
 		h.MaxHealth = vidaMaxima(e)
 		h.Health = parte * h.MaxHealth

@@ -17,7 +17,7 @@ type Enemigo = {
 	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
 	listo: number, empuje: Vector3, empujeHasta: number, vuelo: number, -- vuelo: cuándo lo levantaron por los aires
 	-- jefe
-	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number,
+	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number, recupera: boolean,
 }
 
 local Enemigos = {}
@@ -145,7 +145,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	m = {
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0,
-		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0,
+		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0, recupera = false,
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
 	raiz.Parent = carpeta
@@ -446,6 +446,19 @@ local function vigilarArena(m: Enemigo, dt: number)
 		end
 	end
 	m.vacio = if hay then 0 else m.vacio + dt
+	local recupera = m.vacio > Config.Jefe.EsperaCura and m.vida < m.vidaMax
+	if recupera then
+		m.vida = math.min(m.vidaMax, m.vida + m.vidaMax * Config.Jefe.CuraPorSegundo * dt)
+		m.raiz:SetAttribute("Vida", math.ceil(m.vida))
+		if not m.recupera then
+			for j in m.entidad.usos do
+				if j.Parent then
+					Jugadores.aviso(j, `{m.info.nombre} recupera fuerzas: ¡vuelve a su arena!`, "mal")
+				end
+			end
+		end
+	end
+	m.recupera = recupera
 	if m.vacio > Config.Jefe.ReinicioSinJugadores and (m.vida < m.vidaMax or next(m.vistos)) then
 		m.vistos, m.entidad.usos, m.turno = {}, {}, 0
 		m.vidaMax = m.info.vida

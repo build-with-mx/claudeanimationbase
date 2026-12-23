@@ -121,6 +121,12 @@ local function explicar(a: Entidad?, b: Entidad)
 	end
 end
 
+-- ¿Otros jugadores pueden pegarle ahí? En la zona roja, siempre. Cruzar la línea en plena pelea no salva: en la orilla sigue
+-- expuesto hasta que llega al refugio o pasa un rato sin golpes.
+function Combate.expuesto(e: Entidad, pos: Vector3): boolean
+	return Config.dentro(Config.ZonaRoja, pos) or (os.clock() - e.peleando < Config.PvP.EnCombate and Config.dentro(Config.Orilla, pos))
+end
+
 function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
 	if a == b then
 		return false
@@ -140,7 +146,7 @@ function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
 	end
 	if a and a.jugador and b.jugador then
 		local pa = a.posicion()
-		return pa ~= nil and Config.dentro(Config.ZonaRoja, pa) and Config.dentro(Config.ZonaRoja, pb)
+		return pa ~= nil and Combate.expuesto(a, pa) and Combate.expuesto(b, pb)
 	end
 	return true
 end

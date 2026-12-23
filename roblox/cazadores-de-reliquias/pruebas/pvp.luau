@@ -3,6 +3,7 @@ M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Combate = M.modulo("ServerScriptService/Juego/Combate")
+for _, x in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do x.alerta = 0 end -- aquí sólo pelean Ana y Beto
 local a, b = M.entrar("Ana"), M.entrar("Beto")
 robot(a) robot(b)
 M.avanzar(4)
@@ -27,6 +28,25 @@ revisar("En la zona roja sí", hum(b).Health == antes - 5, antes - hum(b).Health
 local aqui = raiz(a).Position
 raiz(a).CFrame = M.CFrame.new(0, 3, -500) M.avanzar(3)
 revisar("Teletransportarse con trampas te regresa", plano(raiz(a).Position - aqui).Magnitude < 5)
+-- cruzar la línea en plena pelea no salva
+M.avanzar(11)
+teletransportar(a, -40, 145) teletransportar(b, -40, 134) M.avanzar(2.2)
+local function pega(dano) M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, dano, { familia = "Espada", rareza = 1, fuerza = 1 }) end) end
+hum(b).Health = 100 pega(10)
+revisar("En la orilla, sin haber peleado, nadie te pega", hum(b).Health == 100 and b:GetAttribute("Expuesto") == false and a:GetAttribute("Expuesto") == true, hum(b).Health)
+teletransportar(b, -40, 150) M.avanzar(1.2) pega(10)
+teletransportar(b, -40, 120) M.avanzar(0.3)
+local huye = hum(b).Health
+pega(10)
+revisar("Quien huye a media pelea sigue expuesto en la orilla", hum(b).Health == huye - 5 and b:GetAttribute("Expuesto") == true, `{huye} → {hum(b).Health}`)
+teletransportar(b, -40, 70) M.avanzar(0.3)
+huye = hum(b).Health
+pega(10)
+revisar("Al llegar al refugio ya está a salvo", hum(b).Health >= huye and b:GetAttribute("Expuesto") == false, `{huye} → {hum(b).Health}`)
+teletransportar(b, -40, 120) M.avanzar(11)
+huye = hum(b).Health
+pega(10)
+revisar("Y en la orilla, tras 10 s sin golpes, también", hum(b).Health >= huye and b:GetAttribute("Expuesto") == false, `{huye} → {hum(b).Health}`)
 juntar(-40, 165)
 
 -- ventaja y desventaja de elementos

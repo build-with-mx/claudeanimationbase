@@ -49,6 +49,8 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
 
+![Mapa visto desde arriba](imagenes/mapa.png)
+
 ## Reliquias: 7 armas y 7 poderes, 56 ataques
 
 | | De cofres y jefes | De un jefe | Escondidas | Con pase |
@@ -96,7 +98,7 @@ No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar r
 | Arma | Dónde está | Pide |
 |---|---|---|
 | 🌅 Hoja del Alba (legendaria) | Rincón noroeste de las ruinas, puerta tapada con hiedra (X −186, Z −505) | Nivel 8, vencer al Guardián, Espada en nivel 5 |
-| 🏹 Arco de Ra (mítico) | Tumba del Faraón, detrás del obelisco del fondo (X −374, Z −190) | Nivel 14, vencer al Faraón, Lanza en nivel 7 |
+| 🏹 Arco de Ra (mítico) | Tumba del Faraón, detrás de la puerta pintada del fondo a la izquierda; por debajo sale un hilo de sol (X −376, Z −188) | Nivel 14, vencer al Faraón, Lanza en nivel 7 |
 | 🌘 Guadaña del Olvido (secreta) | Cripta al oeste de la zona roja (X −187, Z 300) | Nivel 22, vencer al Señor de la Guerra, abrir 2 cofres infernales |
 
 ## Jefes
@@ -105,19 +107,19 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 
 | Jefe | Escenario | Cómo es |
 |---|---|---|
-| 🗿 Guardián de Piedra | Templo hundido en la selva | Plataforma cuadrada sobre el agua, un rostro de piedra gigante al fondo, cascadas y raíces |
-| 💀 Faraón Maldito | Cámara funeraria | Nave larga con columnas pintadas, sarcófagos, montañas de oro y arena que cae |
-| 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma rota sobre lava, murallas, estandartes, catapultas destrozadas y un eclipse |
+| 🗿 Guardián de Piedra | Templo hundido en la selva | De noche, con luna azul: patio de losas sobre agua turquesa, un rostro de piedra gigante con dos cascadas, ídolos, árboles y raíces enormes |
+| 💀 Faraón Maldito | Cámara funeraria | El único con techo: sala larga con pilares tallados, el Ojo de Horus en el piso, chacales, montañas de oro, arena que cae y un sarcófago colosal que se está abriendo |
+| 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres, una puerta con calavera y cuernos, una torre de asedio quemada y un eclipse |
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
-Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena.
+Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo), así que salirse a curar no sirve de truco.
 
 El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 9 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
 
 ## PvP
 
-- Sólo en la zona roja y con el daño a la mitad para que las peleas duren.
+- Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
 - **Sonido de victoria**: 16 a elegir en el menú → ⚙️ Ajustes. Para agregar otro basta una línea en `Config.Memes` con el número del sonido. Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
@@ -146,7 +148,9 @@ Los cofres y las esencias nunca se venden por Robux.
 
 1. En Studio: **Archivo → Publicar / File → Publish**. Ponle nombre, descripción, género, el icono y las portadas de la carpeta `imagenes/`:
    - `icono-del-juego.png` (512 × 512)
-   - `portada-guardian.png`, `portada-faraon.png` y `portada-guerra.png` (1920 × 1080)
+   - `portada-guardian.png`, `portada-faraon.png`, `portada-guerra.png` y `portada-duelo.png` (1920 × 1080)
+
+   Están dibujadas con el simulador, que imita la luz de Roblox: cuando juegues en Studio puedes cambiarlas por capturas de verdad.
 
    También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
 2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
