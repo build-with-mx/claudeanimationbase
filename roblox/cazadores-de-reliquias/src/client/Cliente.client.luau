@@ -24,6 +24,8 @@ local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
+-- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
+local testigo = { toques = 0, botones = 0, ataques = 0, conecto = 0, cerca = 999 }
 local girarHasta = 0
 local mirar = Vector3.new(0, 0, -1)
 
@@ -196,6 +198,7 @@ local function usar(tipo: string, i: number)
 	end
 	Animaciones.tocar(c, h.pose, Interfaz.rework(familia, i) > 0, h.retraso) -- la animación propia empieza ya, sin esperar al servidor
 	Remotos.Usar:FireServer(tipo, i, punto)
+	testigo.ataques += 1
 end
 
 Remotos.NoSalio.OnClientEvent:Connect(function(id: string)
@@ -287,7 +290,7 @@ local ataques: { { tipo: string, i: number, a: InputAction } } = {}
 for tipo, teclas in { arma = { false, K.Q, K.E, K.R }, poder = { K.Z, K.X, K.C, K.V } } :: { [string]: { any } } do
 	for i = 1, 4 do
 		local nombre = (if tipo == "arma" then "Arma" else "Poder") .. i
-		table.insert(ataques, { tipo = tipo, i = i, a = accion(nombre, if teclas[i] then { teclas[i] } else {}, BOTONES[tipo][i]) })
+		table.insert(ataques, { tipo = tipo, i = i, a = accion(nombre, if teclas[i] then { teclas[i] } else {}) })
 	end
 end
 local mando = { accion("Mando2", { K.ButtonX }), accion("Mando3", { K.ButtonY }), accion("Mando4", { K.ButtonL2 }) }
@@ -334,29 +337,79 @@ end
 basico.Pressed:Connect(golpear)
 basico.Released:Connect(dejarDeGolpear)
 UserInputService.WindowFocusReleased:Connect(dejarDeGolpear) -- si cambias de ventana sin soltar el botón
+-- En celular, si el dedo se resbala fuera del botón antes de levantarse, el botón podría no enterarse de que lo soltaste
+-- y seguirías golpeando solo: se vigila al dedo que lo tocó.
+local dedo: InputObject? = nil
 for _, q in ataques do
-	q.a.Pressed:Connect(function()
+	local function atacar()
 		if not escribiendo() and not Menu.abierto() then
 			if q.i == 1 then
 				atacando = q.tipo
 			end
 			pulsar(q.tipo, q.i)
 		end
-	end)
+	end
+	q.a.Pressed:Connect(atacar)
 	if q.i == 1 then
 		q.a.Released:Connect(dejarDeGolpear)
 	end
-end
--- En celular, si el dedo se resbala fuera del botón antes de levantarse, el botón podría no enterarse de que lo soltaste
--- y seguirías golpeando solo: se vigila también al dedo que lo tocó.
-local dedo: InputObject? = nil
-for _, lista in BOTONES do
-	lista[1].InputBegan:Connect(function(x)
-		if x.UserInputType == Enum.UserInputType.Touch then
-			dedo = x
+	-- Los botones responden al bajar el dedo, igual que el de saltar de Roblox. Un dedo que llega arrastrándose no cuenta.
+	BOTONES[q.tipo][q.i].InputBegan:Connect(function(x)
+		local t = x.UserInputType
+		if (t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1) and x.UserInputState == Enum.UserInputState.Begin then
+			testigo.botones += 1
+			if q.i == 1 then
+				dedo = x
+			end
+			atacar()
 		end
 	end)
 end
+
+-- ===== Tocar la pantalla =====
+-- Un toque corto en cualquier parte del mundo es un golpe, y dejar el dedo quieto golpea sin parar. Arrastrar gira la cámara.
+-- La esquina de abajo a la izquierda es la palanca para caminar: ahí sólo cuentan los toques cortos.
+local TOQUE_LARGO, TOQUE_MUEVE = 0.2, 14 -- segundos para que empiece a repetir, y píxeles con los que ya es arrastrar
+type Toque = { desde: Vector3, hora: number, palanca: boolean, movio: boolean, repite: boolean }
+local toques: { [InputObject]: Toque } = {}
+local function enPalanca(p: Vector3): boolean
+	local g = (yo:WaitForChild("PlayerGui") :: Instance):FindFirstChild("TouchGui")
+	local m = if g then g:FindFirstChild("DynamicThumbstickFrame", true) else nil
+	if not m or not m:IsA("GuiObject") then
+		return false
+	end
+	local a, b = m.AbsolutePosition, m.AbsolutePosition + m.AbsoluteSize
+	return p.X >= a.X and p.X <= b.X and p.Y >= a.Y and p.Y <= b.Y
+end
+local function seguirToques()
+	for x, t in toques do
+		t.movio = t.movio or (x.Position - t.desde).Magnitude > TOQUE_MUEVE
+		if not t.movio and not t.palanca and not t.repite and os.clock() - t.hora >= TOQUE_LARGO then
+			t.repite = true
+			golpear()
+		end
+	end
+end
+UserInputService.InputBegan:Connect(function(x, procesado)
+	if x.UserInputType == Enum.UserInputType.Touch and not procesado then -- procesado: cayó en un botón, nuestro o de Roblox
+		toques[x] = { desde = x.Position, hora = os.clock(), palanca = enPalanca(x.Position), movio = false, repite = false }
+	end
+end)
+UserInputService.InputEnded:Connect(function(x, procesado)
+	local t = toques[x]
+	if not t then
+		return
+	end
+	seguirToques()
+	toques[x] = nil
+	if t.repite then
+		dejarDeGolpear()
+	elseif not t.movio and not procesado and os.clock() - t.hora < 0.45 then
+		testigo.toques += 1
+		golpear()
+		dejarDeGolpear()
+	end
+end)
 for i, a in mando do
 	a.Pressed:Connect(function()
 		if not Menu.abierto() then
@@ -539,6 +592,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	dano = function(d)
 		local aMi = d.quien == yo.UserId
+		testigo.conecto += if aMi then 0 else 1
 		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi)
 		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
 		local herido = personajeDe(d.quien)
@@ -726,6 +780,7 @@ if Remotos.Probar then
 end
 
 RunService.PreRender:Connect(function()
+	seguirToques()
 	if (atacando or enFila) and (Menu.abierto() or escribiendo()) then
 		atacando, enFila = nil, nil -- el chat se traga el aviso de que soltaste la tecla
 	end
@@ -844,6 +899,34 @@ for lugar, q in { Forja = { "Forjar", "Mejoras" }, AltarPoderes = { "Vincular", 
 		end
 	end)
 end
+
+-- El testigo habla dos veces: al rato de encontrarse con un enemigo y más tarde.
+task.spawn(function()
+	local cuando = { 8, 60, 240 }
+	local desde: number? = nil
+	while #cuando > 0 do
+		task.wait(0.5)
+		local _, r, h = miCuerpo()
+		local enemigos = workspace:FindFirstChild("Enemigos")
+		if r and h and enemigos then
+			for _, e in enemigos:GetChildren() do
+				if e:IsA("BasePart") then
+					testigo.cerca = math.min(testigo.cerca, (e.Position - r.Position).Magnitude)
+				end
+			end
+			if testigo.cerca < 25 and not desde then
+				desde = os.clock()
+			end
+			if desde and os.clock() - desde > cuando[1] then
+				table.remove(cuando, 1)
+				warn(
+					`[Testigo] {UserInputService.PreferredInput.Name} toques={testigo.toques} botones={testigo.botones} ataques={testigo.ataques} conecto={testigo.conecto} `
+						.. `cerca={math.floor(testigo.cerca)} modo={Interfaz.enMano()} camina={h.WalkSpeed} escena={Cine.dirigiendo()} menu={Menu.abierto()}`
+				)
+			end
+		end
+	end
+end)
 
 local zonaActual = ""
 while true do

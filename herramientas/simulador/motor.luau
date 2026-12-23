@@ -1315,6 +1315,53 @@ function M.tecla(j, tecla)
 	for _, nombre in hechos do M.pulsar(j, nombre) end
 	return hechos
 end
+-- Pone un dedo en la pantalla (píxeles de la ventana). Si cae sobre un botón que se ve o la barra de objetos, lo recibe ese botón y para el
+-- juego cuenta como «procesado»; si no, es un toque al mundo. `mover` y `soltar` siguen al mismo dedo.
+function M.dedo(j, x, y)
+	local uis, boton, procesado = servicios.UserInputService, nil, false
+	local d = { UserInputType = Enum.UserInputType.Touch, UserInputState = Enum.UserInputState.Begin, KeyCode = Enum.KeyCode.Unknown, Position = v3(x, y - 58, 0) }
+	M.lanzarEn(j, function()
+		for _, g in j.PlayerGui:GetGuiObjectsAtPosition(x, y - 58) do
+			local ve, q = g:IsA("GuiButton"), g
+			while ve and q and q ~= j.PlayerGui do
+				ve = not (q.d.p.Visible == false or (q.d.clase == "ScreenGui" and not q.Enabled))
+				q = q.d.padre
+			end
+			if ve then boton = g break end
+		end
+	end)
+	for _, q in M.foto({ gui = j, soloPantalla = true }) do
+		if (q.barra or q.t == "SALTAR") and x >= q.x and x <= q.x + q.w and y >= q.y and y <= q.y + q.h then procesado = true end
+	end
+	procesado = procesado or boton ~= nil
+	M.lanzarEn(j, function()
+		if boton then senalDe(boton.d, "InputBegan"):Fire(d) end
+		uis.InputBegan:FireAqui(d, procesado)
+	end)
+	return {
+		boton = boton,
+		mover = function(px, py) d.Position, d.UserInputState = v3(px, py - 58, 0), Enum.UserInputState.Change end,
+		soltar = function(sorbido) -- sorbido: la palanca de caminar se queda con el aviso si el dedo se movió
+			d.UserInputState = Enum.UserInputState.End
+			M.lanzarEn(j, function()
+				if boton then senalDe(boton.d, "InputEnded"):Fire(d) senalDe(boton.d, "Activated"):Fire() end
+				uis.InputEnded:FireAqui(d, procesado or sorbido == true)
+			end)
+		end,
+	}
+end
+-- La palanca de caminar que pone Roblox en celular y tablet: el 40 % de la izquierda, en los dos tercios de abajo.
+function M.palanca(j)
+	M.lanzarEn(j, function()
+		local vp = camara.d.p.ViewportSize
+		local g, m = crear("ScreenGui"), crear("Frame")
+		g.Name, m.Name = "TouchGui", "DynamicThumbstickFrame"
+		m.d.p.AbsolutePosition, m.d.p.AbsoluteSize = v2(0, (vp.Y - 58) / 3), v2(vp.X * 0.4, (vp.Y - 58) * 2 / 3)
+		m.Visible = false -- es invisible
+		m.Parent = g
+		g.Parent = j.PlayerGui
+	end)
+end
 -- Usa el letrero de tecla de una pieza. Devuelve false si está apagado o lejos.
 function M.letrero(j, pieza)
 	local c = j.d.p.Character
