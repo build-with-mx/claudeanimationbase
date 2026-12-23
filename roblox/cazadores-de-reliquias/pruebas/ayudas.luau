@@ -70,8 +70,9 @@ revisar("Nivel 50 con todos sus puntos", p().nivel == 50 and p().puntos == 49 * 
 local antes = p().monedas
 M.remoto(a, "Probar", "monedas") M.avanzar(0.2)
 revisar("Monedas y esencias", p().monedas == antes + 5000 and p().esencias >= 20)
+local tenia = p().consumibles.PocionVida -- en los viajes pudo tocar el cofre del refugio
 M.remoto(a, "Probar", "objetos") M.avanzar(0.2)
-revisar("Cinco objetos de cada uno", p().consumibles.PocionVida == 5 and p().consumibles.PiedraRegreso == 5)
+revisar("Cinco objetos más de cada uno", p().consumibles.PocionVida == tenia + 5 and p().consumibles.PiedraRegreso >= 5, `{p().consumibles.PocionVida} pociones, tenía {tenia}`)
 M.remoto(a, "Probar", "equipo") M.avanzar(0.2)
 local piezas = 0 for _ in p().equipo do piezas += 1 end
 revisar("Las 9 piezas de equipo, ya puesto", piezas == 9 and p().puesto.espalda ~= "")

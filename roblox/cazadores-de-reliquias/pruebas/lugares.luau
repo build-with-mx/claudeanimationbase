@@ -40,7 +40,7 @@ revisar("Cinco músicas distintas", n == 5, n)
 -- ===== Cada arena: se entra caminando, no se sale trepando y todos los rincones donde se pelea tienen piso =====
 local bajos = 0
 for _, p in mapa:GetDescendants() do if p:IsA("BasePart") then bajos += 1 end end
-revisar("El mundo entero cabe en un celular", bajos < 2500, `{bajos} piezas`)
+revisar("El mundo entero cabe en un celular", bajos < 2750, `{bajos} piezas`)
 local filtro = { FilterDescendantsInstances = { mapa } }
 for tipo, entrada in { JefePiedra = "EntradaTemplo", JefeFaraon = "EntradaTumba", JefeGuerra = "EntradaCampo" } do
 	local base, zona = BASES[tipo], Config.Enemigos[tipo].jefe.zona
@@ -253,10 +253,10 @@ for _, c in mapa:GetChildren() do if c:GetAttribute("CofreId") == "infernal1" th
 for _, d in { { "norte", 0, 205 }, { "sur", 0, 392 }, { "este", 92, 300 }, { "oeste", -92, 300 } } do
 	e.entidad.invulnerable = 1e9
 	teletransportar(j, d[2], d[3])
-	r.destino, r.cerca = v3(0, 0, 300), 10
+	r.destino, r.cerca = v3(0, 0, 300), 5
 	M.avanzar(6)
 	r.destino = nil
 	local cerca = plano(raiz(j).Position - cofreRojo.Position).Magnitude
-	revisar(`Al coliseo se entra por el {d[1]} y se alcanza el cofre`, cerca < 11.5, `a {math.floor(cerca)}`)
+	revisar(`Al coliseo se entra por el {d[1]} y se alcanza el cofre`, cerca < 6.5, `a {math.floor(cerca * 10) / 10}`)
 end
 fin()

@@ -6,6 +6,7 @@ local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Obra = require(script.Parent.Obra)
+local Campamentos = require(script.Parent.Campamentos)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
@@ -68,7 +69,7 @@ local function muro(x: number, z: number, largo: number, giro: number, color: Co
 	local base = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(giro), 0)
 	local n = math.floor(largo / 6)
 	for i = 1, n do
-		local alto = azar:NextNumber(5, 16)
+		local alto = azar:NextNumber(5, 13) -- que ninguno sirva para pegarle a todos desde arriba
 		pieza("Muro", Vector3.new(6, alto, 4), base * CFrame.new((i - n / 2) * 6 - 3, alto / 2, 0), color, Enum.Material.Cobblestone)
 	end
 end
@@ -85,17 +86,16 @@ local function arbol(x: number, z: number, vivo: boolean)
 	end
 end
 
+-- El cofre que se ve lo arma cada aparato (`client/Cofres`): aquí sólo hay una pieza invisible, sólida, con el frente hacia el camino.
 local cofres: { Cofre } = {}
-local function cofre(id: string, tipo: string, x: number, z: number, piso: number?)
-	local info = Config.Cofres[tipo]
-	local y = piso or 0
-	local parte = pieza(if tipo == "Elegido" then "CofreElegido" else "Cofre", Vector3.new(6, 3, 4), CFrame.new(x, y + 1.5, z), info.color, Enum.Material.Wood)
+local function cofre(id: string, tipo: string, x: number, z: number, piso: number?, mira: Vector3?)
+	local alto = 3.6
+	local pos = Vector3.new(x, (piso or 0) + alto / 2, z)
+	local meta = mira or Vector3.new(0, 0, if z < 0 then z + 40 else z - 40)
+	local parte = pieza(if tipo == "Elegido" then "CofreElegido" else "Cofre", Vector3.new(6, alto, 4), CFrame.lookAt(pos, Vector3.new(meta.X, pos.Y, meta.Z)), Config.Cofres[tipo].color, Enum.Material.Wood)
+	parte.Transparency = 1
 	parte:SetAttribute("CofreId", id)
-	local tapa = adorno(pieza("Tapa", Vector3.new(6.2, 1.4, 4.2), CFrame.new(x, y + 3.7, z), info.color:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Wood))
-	tapa.Parent = parte
-	local cierre = adorno(pieza("Cierre", Vector3.new(1.2, 1.4, 0.4), CFrame.new(x, y + 2.8, z + 2.1), Color3.fromRGB(255, 215, 90), Enum.Material.Neon))
-	cierre.Parent = parte
-	luz(cierre, info.color, 14, 2)
+	parte:SetAttribute("CofreTipo", tipo)
 	table.insert(cofres, { id = id, tipo = tipo, parte = parte } :: Cofre)
 end
 
@@ -209,7 +209,7 @@ local function coliseo()
 	adorno(cilindro("AltarInfernal", 13, 0.1, CFrame.new(COLISEO + Vector3.new(0, 0.34, 0)), alma, Enum.Material.Neon)).Transparency = 0.35
 	pieza("Peana", Vector3.new(8, 1.6, 6), CFrame.new(COLISEO + Vector3.new(0, 0.8, 0)), negra, Enum.Material.Slate)
 	adorno(pieza("Peana", Vector3.new(8.3, 0.3, 6.3), CFrame.new(COLISEO + Vector3.new(0, 1.2, 0)), alma, Enum.Material.Neon))
-	cofre("infernal1", "Infernal", COLISEO.X, COLISEO.Z, 1.6)
+	cofre("infernal1", "Infernal", COLISEO.X, COLISEO.Z, 1.6, COLISEO - Vector3.zAxis * 40)
 	for i = 0, 3 do -- cuatro garras de piedra se cierran sobre el cofre; las entradas quedan libres
 		local cf = centro * CFrame.Angles(0, math.rad(45 + i * 90), 0)
 		pieza("Garra", Vector3.new(4.4, 2.2, 4.4), cf * CFrame.new(0, 1.1, -15) * CFrame.Angles(0, math.rad(45), 0), losa, Enum.Material.Slate)
@@ -434,7 +434,7 @@ function Mapa.construir(): Datos
 	aparicion.TopSurface = Enum.SurfaceType.Smooth
 	aparicion.BottomSurface = Enum.SurfaceType.Smooth
 	aparicion.Parent = carpeta
-	cofre("elegido", "Elegido", 0, 5)
+	cofre("elegido", "Elegido", 0, 5, 0, Vector3.new(0, 0, 40)) -- de cara a donde apareces
 	for i = 0, 9 do
 		local a = i / 10 * math.pi * 2 + 0.31
 		columna(math.cos(a) * 70, math.sin(a) * 62, if i % 3 == 0 then 12 else 22, ARENISCA, i % 3 ~= 0)
@@ -463,24 +463,18 @@ function Mapa.construir(): Datos
 	-- ===== Lo que no se debe tapar =====
 	local comunes = { { -60, -130 }, { 85, -165 }, { -140, -205 }, { 130, -250 }, { -45, -275 }, { 60, -345 }, { -150, -360 }, { 150, -420 } }
 	local raros = { { -170, -130 }, { 175, -330 }, { -100, -450 } }
-	local enemigos: { { tipo: string, pos: Vector3 } } = {}
-	for _, e in {
-		{ "Centinela", -45, -155 }, { "Centinela", 50, -150 }, { "Centinela", 95, -200 }, { "Centinela", -110, -180 },
-		{ "Espiritu", -30, -230 }, { "Espiritu", 120, -290 }, { "Centinela", 40, -270 }, { "Centinela", -90, -300 },
-		{ "Espiritu", -140, -330 }, { "Centinela", 70, -380 }, { "Espiritu", 30, -420 }, { "Centinela", -60, -400 }, { "Espiritu", 165, -390 },
-		{ "Espiritu", -80, 220 }, { "Centinela", 90, 240 }, { "Centinela", -110, 340 }, { "Espiritu", 110, 370 }, { "Espiritu", 0, 420 },
-		{ "JefePiedra", 0, -560 }, { "JefeFaraon", -306, -260 }, { "JefeGuerra", 306, -260 },
-	} :: { { any } } do
-		table.insert(enemigos, { tipo = e[1], pos = Vector3.new(e[2], 0, e[3]) })
+	local enemigos = Campamentos.construir()
+	for _, tipo in Config.OrdenJefes do
+		local jefe = Config.Enemigos[tipo].jefe
+		if jefe then
+			table.insert(enemigos, { tipo = tipo, pos = Vector3.new((jefe.zona.x0 + jefe.zona.x1) / 2, 0, (jefe.zona.z0 + jefe.zona.z1) / 2) })
+		end
 	end
 	local libres: { Vector3 } = {}
 	for _, grupo in { comunes, raros } do
 		for _, c in grupo do
 			table.insert(libres, Vector3.new(c[1], 0, c[2]))
 		end
-	end
-	for _, e in enemigos do
-		table.insert(libres, e.pos)
 	end
 	for i, c in comunes do
 		cofre("comun" .. i, "Comun", c[1], c[2])
@@ -498,6 +492,9 @@ function Mapa.construir(): Datos
 			local libre = math.abs(p.X) > 22 and math.abs(p.Z + 260) > 24 and (p - COLISEO).Magnitude > RADIO_COLISEO + 34
 			for _, q in libres do
 				libre = libre and (q - p).Magnitude > 22
+			end
+			for _, c in Campamentos.Lista do
+				libre = libre and (Vector3.new(c.x, 0, c.z) - p).Magnitude > Campamentos.RADIO
 			end
 			if libre then
 				puestos += 1

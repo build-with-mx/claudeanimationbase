@@ -1,5 +1,5 @@
 --!strict
--- Centinelas, espíritus y los tres jefes. El servidor sólo mueve una pieza invisible por enemigo;
+-- Los enemigos chicos (en campamentos) y los tres jefes. El servidor sólo mueve una pieza invisible por enemigo;
 -- cada cliente dibuja y anima el cuerpo (menos red y movimiento más suave).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,7 @@ type Enemigo = {
 	tipo: string, info: Config.InfoEnemigo, raiz: BasePart, entidad: Combate.Entidad,
 	casa: Vector3, pos: Vector3, mira: Vector3, vida: number, vidaMax: number, vivo: boolean,
 	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
+	ataca: number, golpes: number, -- hasta cuándo le toca su turno de pegar, y cuántos lleva
 	listo: number, empuje: Vector3, empujeHasta: number, vuelo: number, -- vuelo: cuándo lo levantaron por los aires
 	-- jefe
 	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number, recupera: boolean,
@@ -24,6 +25,7 @@ local Enemigos = {}
 local lista: { Enemigo } = {}
 local azar = Random.new()
 local VUELO, ALTURA_VUELO = 0.7, 9 -- lo que tarda en caer y hasta dónde sube un enemigo que levantan
+local A_LA_VEZ = 2 -- de un campamento entero, cuántos te pueden atacar en el mismo instante: los demás te rodean y esperan
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
@@ -144,7 +146,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	})
 	m = {
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
-		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0,
+		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0,
 		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0, recupera = false,
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
@@ -469,6 +471,58 @@ local function vigilarArena(m: Enemigo, dt: number)
 	end
 end
 
+-- ¿Le toca pegar? Nunca se te echa encima el campamento completo.
+local function leToca(m: Enemigo, ahora: number): boolean
+	local otros = 0
+	for _, o in lista do
+		if o ~= m and o.objetivo == m.objetivo and ahora < o.ataca and not o.info.jefe then
+			otros += 1
+		end
+	end
+	return otros < A_LA_VEZ
+end
+
+local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
+	local info = m.info
+	m.golpes += 1
+	m.listo = ahora + info.espera * azar:NextNumber(0.9, 1.25)
+	local orbes = info.orbes
+	if not orbes then -- de cerca
+		local tarda, ancho = info.tarda or 0.6, info.barrido or 6
+		anunciar(m, "golpe", tarda)
+		golpeAvisado(m, m.pos + m.mira * (ancho - 1), ancho, tarda, info.dano, info.efecto)
+		m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + tarda + 0.5
+		return
+	end
+	anunciar(m, "orbes", 0.6)
+	m.ocupado, m.ataca = ahora + 0.7, ahora + 1
+	if info.suelo and m.golpes % 2 == 0 then
+		golpeAvisado(m, Vector3.new(pos.X, 0, pos.Z), 7, 1, info.dano, "quemar")
+		return
+	end
+	local dir = m.mira
+	task.delay(0.6, function()
+		if m.vivo and os.clock() > m.entidad.aturdido then
+			for k = 1, orbes do
+				orbe(m, CFrame.Angles(0, math.rad((k - (orbes + 1) / 2) * 15), 0):VectorToWorldSpace(dir), 45, info.dano, 60)
+			end
+		end
+	end)
+end
+
+-- Que no se encimen unos con otros.
+local function separar(m: Enemigo)
+	for i, o in lista do
+		if o ~= m and not o.info.jefe then
+			local fuera, junto = plano(m.pos - o.pos), (m.info.radio + o.info.radio) * 0.85
+			local d = fuera.Magnitude
+			if d < junto then
+				andar(m, if d > 0.05 then fuera.Unit else Vector3.new(math.cos(i), 0, math.sin(i)), (junto - d) * 0.3)
+			end
+		end
+	end
+end
+
 local function pensar(m: Enemigo, dt: number, ahora: number)
 	local jefe = m.info.jefe
 	if jefe then
@@ -523,31 +577,16 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 			elseif d > 12 then
 				andar(m, m.mira, rapidez * dt)
 			end
-		elseif m.tipo == "Centinela" then
-			if d < m.info.alcance and ahora > m.listo then
-				anunciar(m, "golpe", 0.55)
-				golpeAvisado(m, m.pos + m.mira * 5, 6.5, 0.55, m.info.dano, nil)
-				m.ocupado = ahora + 0.9
-				m.listo = ahora + m.info.espera
-			elseif d > m.info.alcance * 0.7 then
-				andar(m, m.mira, math.min(rapidez * dt, d))
-			end
-		else -- espíritu: guarda distancia y dispara
-			if d < m.info.alcance and ahora > m.listo then
-				anunciar(m, "orbes", 0.5)
-				m.ocupado = ahora + 0.6
-				m.listo = ahora + m.info.espera
-				local dir = m.mira
-				task.delay(0.5, function()
-					if m.vivo and os.clock() > m.entidad.aturdido then
-						orbe(m, dir, 45, m.info.dano, 60)
-					end
-				end)
-			elseif d > m.info.alcance * 0.8 then
+		elseif d < m.info.alcance and ahora > m.listo and leToca(m, ahora) then
+			atacarChico(m, pos, ahora)
+		elseif m.info.orbes then -- guarda su distancia
+			if d > m.info.alcance * 0.8 then
 				andar(m, m.mira, rapidez * dt)
 			elseif d < 16 then
 				andar(m, -m.mira, rapidez * dt)
 			end
+		elseif d > m.info.alcance * 0.7 then
+			andar(m, m.mira, math.min(rapidez * dt, d))
 		end
 		return
 	end
@@ -565,7 +604,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		if jefe then
 			m.paseo = m.casa
 		else
-			local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(0, 18)
+			local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(0, 6) -- no se aleja de su campamento
 			m.paseo = m.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
 		end
 		m.ocupado = ahora + azar:NextNumber(0.5, 2.5)
@@ -603,6 +642,9 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 			end
 			if activo and m.vivo then
 				pensar(m, paso, ahora)
+				if not m.info.jefe then
+					separar(m)
+				end
 				local t = (ahora - m.vuelo) / VUELO
 				local alto = if t < 1 then 4 * ALTURA_VUELO * t * (1 - t) else 0
 				local centro = m.pos + Vector3.new(0, m.info.altura / 2 + alto, 0)

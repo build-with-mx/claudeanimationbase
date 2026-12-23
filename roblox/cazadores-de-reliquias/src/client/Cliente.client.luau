@@ -23,6 +23,7 @@ local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
+local Cofres = require(script.Parent:WaitForChild("Cofres"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -278,7 +279,7 @@ local function usar(i: number)
 		return
 	end
 	if Interfaz.num("Energia") < h.energia then
-		Interfaz.avisar("⚡ Sin energía", "mal")
+		Interfaz.sinEnergia()
 		recargas[familia .. i] = { fin = ahora + 0.4, total = 0.4 }
 		return
 	end
@@ -316,7 +317,7 @@ local function esquivar()
 		return
 	end
 	if Interfaz.num("Energia") < Config.Esquivar.Costo then
-		Interfaz.avisar("⚡ Sin energía", "mal")
+		Interfaz.sinEnergia()
 		return
 	end
 	recargas.Esquivar = { fin = os.clock() + Config.Esquivar.Espera, total = Config.Esquivar.Espera }
@@ -801,9 +802,12 @@ local RECIBIR: { [string]: (any) -> () } = {
 				end
 			end
 			vencidoPor = nil
-			Interfaz.bajarAvisos(3.6)
+			Cine.derrota()
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
-				Cine.derrota(vencidoPor)
+				Interfaz.anunciar({
+					titulo = if vencidoPor then `💀 Te venció {vencidoPor}` else "💀 Caíste", sub = "Vuelves al refugio en un momento…",
+					color = Color3.fromRGB(255, 95, 85), dura = 3, grupo = "derrota", urge = true,
+				})
 			end)
 		end
 		if quien then
@@ -819,16 +823,16 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Efectos.meme(d.meme, d.pos)
 		Escenas.victoria(d.pos, icono)
 		if d.quien == yo.UserId then
-			local _, familia = Mano.enUso(yo)
-			Interfaz.bajarAvisos(2.8)
-			Cine.victoria(d.nombre, meme, if familia then Habilidades.Familias[familia].color else Color3.fromRGB(255, 205, 80))
+			-- chiquito y arriba: nada detiene ni tapa la siguiente pelea
+			Interfaz.anunciar({ titulo = `⚔️ Venciste a {d.nombre}`, sub = meme, color = Color3.fromRGB(255, 205, 80), dura = 2.6, grupo = "victoria", urge = true })
 		end
 	end,
 	nivel = function(d)
 		Efectos.nivel(d.pos)
 	end,
 	cofre = function(d)
-		Efectos.cofre(d.pos, Config.Cofres[d.tipo].color)
+		Cofres.revisar() -- si lo abriste tú, la tapa salta al mismo tiempo que el brillo
+		Efectos.cofre(d.pos, d.tipo)
 	end,
 }
 Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
@@ -979,43 +983,6 @@ local function encuadrar(conJefe: boolean)
 	end
 end
 
--- Cofres: apaga el brillo mientras no se pueden abrir.
-local todos: { Instance } = {} -- se buscan una vez: el mapa no cambia
-local function cofres()
-	local mapa = workspace:FindFirstChild("Mapa")
-	if not mapa then
-		return
-	end
-	local cuantos = mapa:GetAttribute("Cofres")
-	if type(cuantos) ~= "number" or #todos < cuantos then
-		table.clear(todos)
-		for _, x in mapa:GetChildren() do
-			if x:GetAttribute("CofreId") then
-				table.insert(todos, x)
-			end
-		end
-	end
-	local ahora = workspace:GetServerTimeNow()
-	for _, c in todos do
-		local id = c:GetAttribute("CofreId")
-		if type(id) == "string" then
-			local hora = yo:GetAttribute("Cofre_" .. id)
-			local vacio = type(hora) == "number" and (id == "elegido" or hora > ahora)
-			local cierre, prompt = c:FindFirstChild("Cierre"), c:FindFirstChildOfClass("ProximityPrompt")
-			if cierre and cierre:IsA("BasePart") then
-				cierre.Transparency = if vacio then 1 else 0
-				local l = cierre:FindFirstChildOfClass("PointLight")
-				if l then
-					l.Enabled = not vacio
-				end
-			end
-			if prompt then
-				prompt.Enabled = not vacio
-			end
-		end
-	end
-end
-
 -- La forja y el altar del refugio abren su parte del menú.
 for lugar, q in { Forja = { "Forjar", "Mejoras" }, AltarPoderes = { "Vincular", "Poderes" } } :: { [string]: { string } } do
 	task.spawn(function()
@@ -1073,7 +1040,7 @@ while true do
 	local _, r = miCuerpo()
 	local pos = if r then r.Position else nil
 	Interfaz.flecha(pos)
-	cofres()
+	Cofres.revisar()
 	if pos then
 		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Tumba, Config.Campo, Config.Ruinas } do
 			if Config.dentro(z, pos) then

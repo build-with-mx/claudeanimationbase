@@ -600,13 +600,21 @@ Inst.__newindex = function(self, k, v)
 	end
 	if d.clase == "UserInputService" or d.p[k] ~= v then
 		d.p[k] = v
+		if k == "ScreenInsets" and v == Enum.ScreenInsets.TopbarSafeInsets then
+			local cam = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
+			d.p.AbsoluteSize, d.p.AbsolutePosition = v2(cam.X - 164, 58), v2(164, -58)
+		end
 		if k == "ViewportSize" then -- el tamaño de la ventana es de todas las cámaras
 			for _, j in M.jugadores() do
 				local cam = j.d.camara
 				if cam and cam ~= self and cam.d.propSen[k] then cam.d.propSen[k]:Fire() end
 				for _, g in j.PlayerGui:GetChildren() do
 					if g.d.clase == "ScreenGui" then
-						g.d.p.AbsoluteSize = v2(v.X, v.Y - (if g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58))
+						if g.ScreenInsets == Enum.ScreenInsets.TopbarSafeInsets then
+							g.d.p.AbsoluteSize = v2(v.X - 164, 58) -- a la derecha de los botones de Roblox
+						else
+							g.d.p.AbsoluteSize = v2(v.X, v.Y - (if g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58))
+						end
 						if g.d.propSen.AbsoluteSize then g.d.propSen.AbsoluteSize:Fire() end
 					end
 				end

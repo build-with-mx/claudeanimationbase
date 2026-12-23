@@ -96,7 +96,7 @@ teletransportar(j, 0, -78.5) M.avanzar(0.5)
 m = centinela()
 m.pos, m.casa = v3(0, m.pos.Y, -100), v3(0, m.pos.Y, -100) M.avanzar(0.1)
 local antes = m.vida
-golpe(m, 50) M.avanzar(0.2)
+golpe(m, 50) M.avanzar(1.1)
 revisar("Desde el refugio no se hace daño, y se explica por qué", m.vida == antes and textos()["Desde el refugio no puedes atacar: sal a pelear"] ~= nil)
 teletransportar(j, 0, -90) M.avanzar(0.3)
 golpe(m, 5) M.avanzar(0.1)
@@ -176,24 +176,41 @@ if textos()[AVISO] then vistos += 1 end
 revisar("Se explica una sola vez", vistos == 1, vistos)
 e.entidad.golpeado = 0
 
--- avisos: ninguno se pierde
+-- anuncios: de uno en uno, hasta arriba, y ninguno se pierde
 teletransportar(j, 0, 20) M.avanzar(6)
-local yaVi, mas4 = {}, false
+local yaVi, juntos, orden = {}, false, {}
 M.lanzarEn("servidor", function() for i = 1, 7 do J.aviso(j, `Aviso de prueba {i}`, "bien") end end)
-for _ = 1, 50 do
+for _ = 1, 65 do
 	M.avanzar(0.2)
 	local n = 0
-	for t in textos() do if string.find(t, "Aviso de prueba", 1, true) then yaVi[t] = true n += 1 end end
-	mas4 = mas4 or n > 4
+	for t in textos() do if string.find(t, "Aviso de prueba", 1, true) then if not yaVi[t] then table.insert(orden, string.sub(t, -1)) end yaVi[t] = true n += 1 end end
+	juntos = juntos or n > 1
 end
-local van = 0 for _ in yaVi do van += 1 end
-revisar("Siete avisos juntos: se ven todos, de 4 en 4", van == 7 and not mas4, van)
+revisar("Siete anuncios juntos: se ven todos, de uno en uno y en orden", table.concat(orden) == "1234567" and not juntos, table.concat(orden))
+do
+	-- subir varios niveles seguidos no hace fila: el nuevo cambia al anterior
+	M.lanzarEn("servidor", function() J.aviso(j, "Otra cosa", "bien") for i = 2, 9 do J.aviso(j, `⭐ ¡Nivel {i}!`, "nivel", "nivel") end end)
+	local niveles = {}
+	for _ = 1, 30 do M.avanzar(0.2) for t in textos() do if string.find(t, "¡Nivel", 1, true) then niveles[t] = true end end end
+	local n, cual = 0, "" for t in niveles do n += 1 cual = t end
+	revisar("Subir ocho niveles de golpe es un solo anuncio", n == 1 and cual == "⭐ ¡Nivel 9!", `{n}: {cual}`)
+	-- un «no se puede» pasa al frente de la fila; la misión vuelve cuando no hay nada que anunciar
+	M.lanzarEn("servidor", function() for i = 1, 4 do J.aviso(j, `En fila {i}`, "bien") end end) M.avanzar(0.4)
+	M.lanzarEn("servidor", function() J.aviso(j, "No se puede", "mal") end)
+	local cuando
+	for i = 1, 20 do M.avanzar(0.1) if textos()["No se puede"] then cuando = cuando or i / 10 end end
+	revisar("Un «no se puede» pasa primero", cuando ~= nil and cuando < 1.6, cuando)
+	M.avanzar(9)
+	local hay = false for t in textos() do hay = hay or string.find(t, "🎯", 1, true) ~= nil end
+	revisar("Al terminar los anuncios vuelve la misión", hay)
+end
 local pantalla = j.PlayerGui.Reliquias
 M.lanzarEn(j, function() pantalla.Enabled = false end)
 M.lanzarEn("servidor", function() J.aviso(j, "Premio en plena escena", "bien") J.aviso(j, "Te faltan monedas", "mal") end)
 M.avanzar(6)
 local durante = textos()["Premio en plena escena"]
 M.lanzarEn(j, function() pantalla.Enabled = true end) M.avanzar(0.2)
+M.avanzar(0.2)
 revisar("En una escena esperan a que termine; los «no se puede» viejos ya no salen", durante == nil and textos()["Premio en plena escena"] ~= nil and textos()["Te faltan monedas"] == nil)
 
 -- conexión lenta: el botón de un ataque rechazado vuelve enseguida
@@ -419,7 +436,7 @@ teletransportar(j, 0, 40) M.avanzar(1)
 local dio, darObjeto = {}, J.darObjeto
 J.darObjeto = function(quien, familia, ...) dio[familia] = (dio[familia] or 0) + 1 return darObjeto(quien, familia, ...) end
 teletransportar(j, 0, 12) M.avanzar(1)
-for _ = 1, 40 do e.partida.cofres.elegido = 0 abrirCofre(j, "elegido") M.avanzar(0.05) end
+for _ = 1, 40 do e.partida.cofres.elegido = 0 abrirCofre(j, "elegido") end
 J.darObjeto = darObjeto
 revisar("El Cofre del Elegido da Fuego o Hielo", (dio.Fuego or 0) > 5 and (dio.Hielo or 0) > 5 and dio.Rayo == nil, `Fuego {dio.Fuego}, Hielo {dio.Hielo}, Rayo {dio.Rayo}`)
 

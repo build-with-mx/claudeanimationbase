@@ -46,7 +46,7 @@ return {
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
 	Probar = probar,
 	-- servidor -> cliente
-	Aviso = evento("Aviso"), -- texto, tipo
+	Aviso = evento("Aviso"), -- texto, tipo, grupo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
 	NoSalio = evento("NoSalio"), -- ataque que el servidor no aceptó ("Fuego2"): su botón no debe quedarse en recarga

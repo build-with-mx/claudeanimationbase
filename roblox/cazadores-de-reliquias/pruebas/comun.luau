@@ -97,10 +97,14 @@ local function enemigoCerca(pos, filtro)
 	end
 	return mejor, d
 end
+-- Los cofres se abren con llegar: pone a la persona pegada al frente, y ella espera ahí un momento.
 local function abrirCofre(j, id)
 	for _, c in M.workspace.Mapa:GetChildren() do
 		if c:GetAttribute("CofreId") == id then
-			M.lanzarEn("servidor", function() c:FindFirstChildOfClass("ProximityPrompt").Triggered:Fire(j) end)
+			local p = (c.CFrame * M.CFrame.new(0, 0, -4.6)).Position
+			raiz(j).CFrame = M.CFrame.lookAt(v3(p.X, c.Position.Y + 1.2, p.Z), v3(c.Position.X, c.Position.Y + 1.2, c.Position.Z))
+			M.modulo("ServerScriptService/Juego/Jugadores").estado(j).ultimaPos = raiz(j).Position
+			M.avanzar(0.3)
 			return c
 		end
 	end

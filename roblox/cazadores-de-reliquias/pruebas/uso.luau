@@ -23,7 +23,7 @@ local premio = info.exp * Config.Reliquia.ExpPorVictoria
 teletransportar(a, 0, -100) M.avanzar(1.5)
 local x = enemigoCerca(raiz(a).Position)
 teletransportar(a, x.Position.X, x.Position.Z + 12) mirar(a, x.Position) M.avanzar(0.2)
-local vida = x:GetAttribute("Vida")
+local function quitada() local t = 0 for _, m in M.workspace.Enemigos:GetChildren() do t += m:GetAttribute("VidaMax") - m:GetAttribute("Vida") end return t end -- van en grupo: un tajo alcanza a varios
 local function barrita() -- color de la experiencia de lo que lleva en la mano
 	for _, t in a.PlayerGui.Reliquias:GetDescendants() do
 		if t.ClassName == "TextLabel" and string.find(t.Text, "Fuego", 1, true) and string.find(t.Text, " Nv ", 1, true) then
@@ -45,7 +45,7 @@ M.avanzar(0.06)
 revisar("Al aprender, la barrita de tu reliquia brilla", color ~= nil and barrita() ~= color, `{color} → {barrita()}`)
 M.avanzar(1)
 revisar("…y vuelve a su color", barrita() == color)
-local hecho = vida - x:GetAttribute("Vida")
+local hecho = quitada()
 revisar("Pegar con el poder sube al poder y no a la espada", hecho > 0 and casi(exp(ea, "Fuego"), hecho * Config.Reliquia.ExpPorDano) and exp(ea, "Espada") == 0, `{hecho} de daño: fuego {exp(ea, "Fuego")}, espada {exp(ea, "Espada")}`)
 
 -- vencer sólo con una cosa: la otra no aprende aunque la lleves

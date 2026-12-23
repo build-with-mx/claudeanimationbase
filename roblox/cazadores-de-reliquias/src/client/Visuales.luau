@@ -1,5 +1,5 @@
 --!strict
--- Cuerpos de los enemigos (se animan y se rompen en cada cliente), lo que cada jugador lleva en la mano
+-- Enemigos (se animan y se rompen en cada cliente; su cuerpo lo arma Cuerpos), lo que cada jugador lleva en la mano
 -- o puesto, y las armas escondidas clavadas en su piedra.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,493 +15,114 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
+local Cuerpos = require(script.Parent:WaitForChild("Cuerpos"))
 
 local Visuales = {}
-local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
+local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartType.Ball
+-- Enemigos chicos, en studs desde la cámara: más allá de LEJOS no se dibujan, y más allá de MEDIO pierden los detalles finos y se
+-- mueven uno de cada 3 cuadros. Son decenas: así el celular sólo carga con los que tienes enfrente.
+local LEJOS, MEDIO, JEFE_LEJOS = 150, 65, 260
 
-type Hueso = { p: BasePart, base: CFrame, grupo: string, pivote: Vector3?, fase: number, color: Color3? } -- color: el suyo, mientras parpadea en blanco
--- Articulaciones del lado derecho (el izquierdo es el espejo).
-type Esqueleto = { hombro: Vector3, codo: Vector3, cadera: Vector3, rodilla: Vector3, mano: Vector3 }
-type Pose = { [string]: number } -- grados: hD/hI hombros, cD/cI codos, zD/zI abrir brazos, tX/tY torso, m muñeca; alza en studs
+type Hueso = Cuerpos.Hueso
+type Esqueleto = Cuerpos.Esqueleto
+type Pose = Cuerpos.Pose
 type Cuerpo = {
 	raiz: BasePart, tipo: string, modelo: Model, huesos: { Hueso }, esqueleto: Esqueleto, quieto: Pose, cf: CFrame, paso: number,
 	barra: Frame?, gesto: string, gestoInicio: number, gestoDur: number, escala: number, destello: number,
 	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
 	pausa: number, -- hasta cuándo no vuelve a ponerse blanco por un golpe
 	turno: number, atrasado: number, -- los que están lejos se mueven uno de cada 4 cuadros
+	oculto: boolean, -- tan lejos que ni se dibuja
+	detalles: Model?, simple: boolean, -- las piezas finas, y si ahora están guardadas
+	letra: TextLabel?, nombrado: boolean, -- su letrero, y si ahora dice el nombre completo
 }
-type Pon = (grupo: string, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
+local yo = Players.LocalPlayer
 local cuerpos: { [Instance]: Cuerpo } = {}
 local armados = 0
 
 local function V(x: number, y: number, z: number): Vector3
 	return Vector3.new(x, y, z)
 end
-local function rgb(r: number, g: number, b: number): Color3
-	return Color3.fromRGB(r, g, b)
-end
 local function gira(x: number, y: number, z: number): CFrame
 	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
 end
-
-local function parte(m: Instance, forma: Enum.PartType, tam: Vector3, color: Color3, material: Enum.Material): Part
-	local p = Instance.new("Part")
-	p.Shape = forma
-	p.Size = tam
-	p.Color = color
-	p.Material = material
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = m
-	return p
+local function efectos(): Instance
+	return workspace:FindFirstChild("Efectos") or workspace
 end
 
--- Los cuerpos se diseñan con 7 de alto y se agrandan con `s`. El frente es -Z y el centro está a media altura.
-local function taller(m: Model, s: number): ({ Hueso }, Pon, (Vector3, number, Pon) -> ())
-	local h: { Hueso } = {}
-	local function pon(grupo: string, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?): Part
-		local p = parte(m, forma or Enum.PartType.Block, tam * s, color, material or PIEDRA)
-		table.insert(h, { p = p, base = CFrame.new(pos * s) * (giro or CFrame.new()), grupo = grupo, fase = 0 })
-		return p
-	end
-	-- lo que se cuelga después de `desde` se mece como tela alrededor de ese punto
-	local function colgar(pivote: Vector3, fase: number, _: Pon)
-		local ultimo = h[#h]
-		ultimo.pivote, ultimo.fase = pivote * s, fase
-	end
-	return h, pon, colgar
+local function redonda(p: Frame)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = p
 end
-
-local CIL, BOLA = Enum.PartType.Cylinder, Enum.PartType.Ball
-local FRENTE = gira(0, 90, 0) -- un cilindro mirando al frente
-local DIAMANTE = gira(0, 0, 45)
-local METAL, OXIDO, TELA, PASTO = Enum.Material.Metal, Enum.Material.CorrodedMetal, Enum.Material.Fabric, Enum.Material.Grass
-
-local function runa(pon: Pon, grupo: string, pos: Vector3, alto: number, color: Color3)
-	pon(grupo, pos, V(0.08, alto, 0.08), color, NEON)
-	pon(grupo, pos + V(0, alto * 0.22, 0), V(0.38, 0.08, 0.08), color, NEON, gira(0, 0, 40))
-	pon(grupo, pos + V(0, alto * 0.02, 0), V(0.38, 0.08, 0.08), color, NEON, gira(0, 0, -40))
-	pon(grupo, pos - V(0, alto * 0.25, 0), V(0.26, 0.26, 0.07), color, NEON, DIAMANTE)
+-- El nombre sale en rojo si todavía es mucho para ti.
+local function tonoDeNivel(t: TextLabel, info: Config.InfoEnemigo)
+	local mio = yo:GetAttribute("Nivel")
+	local mas = (info.nivel or 1) - (if type(mio) == "number" then mio else 1)
+	t.TextColor3 = if mas >= 5 then Color3.fromRGB(255, 96, 80) elseif mas >= 3 then Color3.fromRGB(255, 190, 90) else Color3.new(1, 1, 1)
 end
-
--- ===== Centinela: golem pequeño de las ruinas =====
-local function centinela(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
-	local h, pon = taller(m, s)
-	local piedra, clara, brillo, musgo = rgb(112, 108, 104), rgb(136, 130, 122), rgb(255, 196, 80), rgb(80, 108, 52)
-	pon("torso", V(0, 1.2, 0), V(3.4, 2.3, 2), piedra)
-	pon("torso", V(0, -0.4, 0), V(2.2, 1.2, 1.5), piedra)
-	pon("torso", V(0, 1.25, -1), V(0.3, 1.5, 1.5), clara, PIEDRA, FRENTE, CIL)
-	pon("torso", V(0, 1.25, -1.18), V(0.66, 0.66, 0.2), brillo, NEON, DIAMANTE)
-	pon("torso", V(0, 0.1, -0.8), V(0.1, 1.2, 0.1), brillo, NEON)
-	pon("torso", V(0.6, 2.4, 0.1), V(1.8, 0.3, 1.9), musgo, PASTO, gira(0, 10, 4))
-	pon("cabeza", V(0, 3, -0.2), V(1.4, 1.2, 1.3), piedra)
-	pon("cabeza", V(0, 3.55, -0.3), V(1.6, 0.35, 1.2), clara)
-	for _, lado in { -1, 1 } do
-		local L = if lado == 1 then "D" else "I"
-		pon("cabeza", V(lado * 0.33, 3.05, -0.88), V(0.34, 0.16, 0.1), brillo, NEON, gira(0, 0, lado * 14))
-		pon("brazo" .. L, V(lado * 2.1, 2.3, 0), V(1.6, 1.1, 1.8), clara, PIEDRA, gira(0, 0, -lado * 14))
-		pon("brazo" .. L, V(lado * 2.3, 1.3, 0), V(0.9, 1.4, 0.95), piedra)
-		pon("antebrazo" .. L, V(lado * 2.4, -0.2, 0), V(1.25, 1.6, 1.3), piedra)
-		pon("antebrazo" .. L, V(lado * 2.4, -0.1, -0.68), V(0.12, 1.1, 0.08), brillo, NEON)
-		pon("antebrazo" .. L, V(lado * 2.4, -1.3, -0.14), V(1.1, 0.8, 1.1), clara)
-		pon("pierna" .. L, V(lado * 0.85, -1.5, 0), V(1.1, 1.3, 1.2), piedra)
-		pon("espinilla" .. L, V(lado * 0.85, -2.6, 0), V(1.25, 1.2, 1.3), clara)
-		pon("espinilla" .. L, V(lado * 0.85, -3.2, -0.3), V(1.4, 0.5, 1.8), piedra)
-	end
-	return h, { hombro = V(2.1, 2.1, 0), codo = V(2.35, 0.6, 0), cadera = V(0.85, -0.9, 0), rodilla = V(0.85, -2, 0), mano = V(2.4, -1.4, 0) }, {}
-end
-
--- ===== Jefe 1: Guardián de Piedra (coloso con runas doradas y musgo) =====
-local function guardianPiedra(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
-	local h, pon = taller(m, s)
-	local roca, clara, negra, oro, musgo = rgb(60, 64, 76), rgb(82, 86, 98), rgb(36, 38, 48), rgb(255, 176, 60), rgb(74, 100, 44)
-	-- torso ancho y cintura estrecha
-	pon("torso", V(0, 1.5, 0), V(3.5, 1.9, 2), roca)
-	pon("torso", V(0, 2.45, 0.07), V(2.9, 0.7, 1.9), clara)
-	pon("torso", V(0, 0.2, 0), V(2.1, 1.1, 1.5), negra)
-	pon("torso", V(0, -0.55, 0), V(2.5, 0.7, 1.7), roca)
-	-- medallón del pecho con el cristal
-	pon("torso", V(0, 1.5, -1), V(0.3, 2.3, 2.3), clara, PIEDRA, FRENTE, CIL)
-	for i = 0, 11 do
-		local a = i / 12 * math.pi * 2
-		pon("torso", V(math.sin(a) * 1.08, 1.5 + math.cos(a) * 1.08, -1.12), V(0.46, 0.34, 0.3), if i % 2 == 0 then roca else clara, PIEDRA, CFrame.Angles(0, 0, -a))
-	end
-	pon("torso", V(0, 1.5, -1.12), V(0.24, 1.66, 1.66), oro, NEON, FRENTE, CIL)
-	pon("torso", V(0, 1.5, -1.16), V(0.24, 1.5, 1.5), negra, PIEDRA, FRENTE, CIL)
-	pon("torso", V(0, 1.66, -1.3), V(0.5, 0.5, 0.26), oro, NEON, DIAMANTE)
-	pon("torso", V(0, 1.36, -1.32), V(0.5, 0.5, 0.26), rgb(255, 224, 150), NEON, DIAMANTE)
-	pon("torso", V(0, 2.55, -1), V(0.12, 0.8, 0.12), oro, NEON)
-	pon("torso", V(0, 0.15, -0.82), V(0.12, 1.2, 0.12), oro, NEON)
-	for _, x in { { 1.35, 2.1, 35 }, { -1.35, 2.1, -35 }, { 1.4, 0.95, -40 }, { -1.4, 0.95, 40 } } do
-		pon("torso", V(x[1], x[2], -1.02), V(0.07, 0.7, 0.07), oro, NEON, gira(0, 0, x[3]))
-	end
-	pon("torso", V(0, -0.6, -0.9), V(0.62, 0.62, 0.3), clara, PIEDRA, DIAMANTE)
-	pon("torso", V(0, -0.6, -1.04), V(0.24, 0.24, 0.12), oro, NEON, DIAMANTE)
-	pon("torso", V(0, -1.4, -0.75), V(0.75, 1.3, 0.35), negra)
-	pon("torso", V(0, -2.05, -0.75), V(0.52, 0.52, 0.33), negra, PIEDRA, DIAMANTE)
-	pon("torso", V(0, -1.5, -0.95), V(0.08, 1.2, 0.08), oro, NEON)
-	-- cuello, cabeza y corona
-	for _, lado in { -1, 1 } do
-		pon("torso", V(lado * 0.85, 2.85, -0.45), V(0.4, 0.42, 1.5), clara, PIEDRA, gira(-12, lado * 28, 0))
-		pon("torso", V(lado * 1.05, 2.85, 0.5), V(1, 0.3, 1), musgo, PASTO)
-	end
-	pon("cabeza", V(0, 3.2, -0.1), V(1.15, 1.2, 1.15), roca)
-	pon("cabeza", V(0, 2.75, -0.62), V(0.7, 0.5, 0.35), negra)
-	pon("cabeza", V(0, 3.95, -0.62), V(0.34, 1.6, 0.26), clara)
-	pon("cabeza", V(0, 3.75, -0.78), V(0.1, 1.2, 0.08), oro, NEON)
-	pon("cabeza", V(0, 4.05, -0.8), V(0.22, 0.22, 0.08), oro, NEON, DIAMANTE)
-	for _, lado in { -1, 1 } do
-		pon("cabeza", V(lado * 0.32, 3.2, -0.7), V(0.34, 0.15, 0.1), rgb(255, 210, 110), NEON, gira(0, 0, lado * 18))
-		pon("cabeza", V(lado * 0.32, 3.42, -0.68), V(0.46, 0.2, 0.2), clara, PIEDRA, gira(0, 0, lado * 18))
-		pon("cabeza", V(lado * 0.42, 3.95, -0.4), V(0.3, 0.95, 0.4), roca, PIEDRA, gira(0, 0, -lado * 5))
-		pon("cabeza", V(lado * 0.6, 3.8, 0.15), V(0.3, 0.8, 0.45), clara, PIEDRA, gira(0, 0, -lado * 8))
-		pon("cabeza", V(lado * 0.66, 3, -0.2), V(0.2, 1, 0.8), clara)
-	end
-	for _, lado in { -1, 1 } do
-		local L = if lado == 1 then "D" else "I"
-		-- hombreras con runa cuadrada y musgo
-		pon("brazo" .. L, V(lado * 2.3, 2.25, 0), V(1.9, 1.5, 2.1), roca, PIEDRA, gira(0, 0, -lado * 12))
-		pon("brazo" .. L, V(lado * 2.75, 1.7, 0), V(1.3, 1.1, 1.9), clara, PIEDRA, gira(0, 0, -lado * 24))
-		pon("brazo" .. L, V(lado * 2.3, 3.03, 0), V(1.94, 0.3, 2.16), musgo, PASTO, gira(0, 0, -lado * 12))
-		pon("brazo" .. L, V(lado * 3.02, 2.3, 0.2), V(0.3, 1.1, 1.5), musgo, PASTO, gira(0, 0, -lado * 20))
-		pon("brazo" .. L, V(lado * 1.75, 2.35, -1.05), V(0.3, 0.7, 0.12), musgo, PASTO)
-		pon("brazo" .. L, V(lado * 2.4, 2.2, -1.08), V(0.72, 0.72, 0.1), oro, NEON, DIAMANTE)
-		pon("brazo" .. L, V(lado * 2.4, 2.2, -1.12), V(0.54, 0.54, 0.1), negra, PIEDRA, DIAMANTE)
-		pon("brazo" .. L, V(lado * 2.4, 2.2, -1.16), V(0.26, 0.26, 0.1), oro, NEON, DIAMANTE)
-		pon("brazo" .. L, V(lado * 2.45, 1, 0), V(1, 1.1, 1.05), negra)
-		-- antebrazo enorme con runas y puño
-		pon("antebrazo" .. L, V(lado * 2.6, -0.45, 0), V(1.65, 1.9, 1.65), roca)
-		pon("antebrazo" .. L, V(lado * 2.6, 0.5, 0), V(1.75, 0.35, 1.75), musgo, PASTO)
-		pon("antebrazo" .. L, V(lado * 2.6, -0.45, -0.82), V(0.75, 1.6, 0.16), clara)
-		runa(pon, "antebrazo" .. L, V(lado * 2.6, -0.45, -0.92), 1.3, oro)
-		pon("antebrazo" .. L, V(lado * 2.6, -1.35, 0), V(1.5, 0.3, 1.5), musgo, PASTO)
-		pon("antebrazo" .. L, V(lado * 2.6, -1.8, -0.05), V(1.3, 0.8, 1.2), clara)
-		for k = -1, 1 do
-			pon("antebrazo" .. L, V(lado * 2.6 + k * 0.42, -2.1, -0.55), V(0.36, 0.62, 0.45), roca)
-		end
-		-- piernas de columna
-		pon("pierna" .. L, V(lado * 1.05, -1.4, 0), V(1.35, 1.5, 1.4), roca)
-		pon("pierna" .. L, V(lado * 1.05, -0.85, 0), V(1.45, 0.3, 1.5), musgo, PASTO)
-		pon("pierna" .. L, V(lado * 1.05, -1.45, -0.7), V(0.62, 1.1, 0.14), clara)
-		runa(pon, "pierna" .. L, V(lado * 1.05, -1.45, -0.79), 0.9, oro)
-		pon("espinilla" .. L, V(lado * 1.15, -2.55, 0), V(1.55, 1.3, 1.55), roca)
-		pon("espinilla" .. L, V(lado * 1.15, -2.02, -0.72), V(0.3, 0.8, 0.8), clara, PIEDRA, FRENTE, CIL)
-		pon("espinilla" .. L, V(lado * 1.15, -2.02, -0.8), V(0.24, 0.34, 0.34), oro, NEON, FRENTE, CIL)
-		runa(pon, "espinilla" .. L, V(lado * 1.15, -2.75, -0.82), 0.7, oro)
-		pon("espinilla" .. L, V(lado * 1.15, -2.05, 0.1), V(1.6, 0.25, 1.4), musgo, PASTO)
-		pon("espinilla" .. L, V(lado * 1.15, -3.2, -0.2), V(1.75, 0.5, 2), clara)
-		for k = -1, 1 do
-			pon("espinilla" .. L, V(lado * 1.15 + k * 0.55, -3.28, -1.2), V(0.46, 0.36, 0.5), roca)
-		end
-	end
-	return h, { hombro = V(2.2, 2.2, 0), codo = V(2.5, 0.45, 0), cadera = V(1.05, -0.75, 0), rodilla = V(1.1, -2.05, 0), mano = V(2.6, -1.8, 0) }, { zD = 5, zI = 5, cD = 8, cI = 8 }
-end
-
-local function fuegoEn(p: BasePart, color: Color3, color2: Color3, tam: number, cuanto: number, textura: string?)
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = textura or "rbxasset://textures/particles/fire_main.dds"
-	e.Color = ColorSequence.new(color2, color)
-	e.LightEmission = 0.9
-	e.Size = NumberSequence.new(tam, 0)
-	e.Transparency = NumberSequence.new(0.25, 1)
-	e.Lifetime = NumberRange.new(0.5, 1)
-	e.Speed = NumberRange.new(1, 4)
-	e.Acceleration = Vector3.new(0, 8, 0)
-	e.Rotation = NumberRange.new(0, 360)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.Rate = cuanto
-	e.Parent = p
-end
-local function luzEn(p: BasePart, color: Color3, rango: number, brillo: number)
-	local l = Instance.new("PointLight")
-	l.Color = color
-	l.Range = rango
-	l.Brightness = brillo
-	l.Parent = p
-end
-
--- ===== Jefe 2: Faraón Maldito (momia con corona, vendas y báculo de fuego verde) =====
-local function faraon(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
-	local h, pon, colgar = taller(m, s)
-	local hueso, venda, azul, oro, verde, negro = rgb(140, 122, 96), rgb(196, 178, 142), rgb(34, 42, 92), rgb(226, 172, 62), rgb(150, 255, 100), rgb(26, 22, 28)
-	local LISO = Enum.Material.SmoothPlastic
-	pon("torso", V(0, 1.65, 0), V(1.75, 1.3, 0.9), azul, TELA)
-	pon("torso", V(0, 0.55, 0), V(1.15, 1.2, 0.72), hueso, TELA)
-	for i = 0, 3 do
-		pon("torso", V(0, 0.15 + i * 0.3, 0), V(1.26, 0.17, 0.82), venda, TELA, gira(0, 0, if i % 2 == 0 then 13 else -11))
-	end
-	pon("torso", V(0, 1.35, -0.03), V(1.8, 0.14, 0.95), venda, TELA, gira(0, 0, 24))
-	-- collar ancho
-	pon("torso", V(0, 2.24, 0), V(2.3, 0.22, 1.25), oro, METAL)
-	pon("torso", V(0, 2.04, 0), V(2.1, 0.2, 1.2), azul, METAL)
-	pon("torso", V(0, 1.86, 0), V(1.8, 0.18, 1.15), oro, METAL)
-	pon("torso", V(0, 1.66, -0.02), V(1.3, 0.2, 1.05), azul, METAL)
-	pon("torso", V(0, 1.6, -0.52), V(0.36, 0.36, 0.14), oro, METAL, DIAMANTE)
-	pon("torso", V(0, 1.6, -0.58), V(0.22, 0.22, 0.14), verde, NEON, DIAMANTE)
-	-- cinturón y falda de tiras
-	pon("torso", V(0, -0.14, 0), V(1.4, 0.34, 0.95), oro, METAL)
-	pon("torso", V(0, -0.14, -0.5), V(0.42, 0.42, 0.16), oro, METAL, DIAMANTE)
-	pon("torso", V(0, -0.14, -0.57), V(0.25, 0.25, 0.14), verde, NEON, DIAMANTE)
-	local cintura = V(0, -0.3, -0.45)
-	for _, q in { { 0, 0.56, azul }, { -0.31, 0.07, oro }, { 0.31, 0.07, oro } } :: { { any } } do
-		pon("tela", V(q[1], -1.45, -0.56), V(q[2], 2.3, if q[1] == 0 then 0.1 else 0.13), q[3], TELA)
-		colgar(cintura, 0, pon)
-	end
-	pon("tela", V(0, -2.6, -0.56), V(0.45, 0.45, 0.11), oro, METAL, DIAMANTE)
-	colgar(cintura, 0, pon)
-	for i, x in { -0.75, -0.5, 0.5, 0.75 } do
-		local largo = 1.5 + (i % 2) * 0.7
-		pon("tela", V(x, -0.35 - largo / 2, -0.42), V(0.34, largo, 0.08), venda, TELA, gira(0, 0, x * 12))
-		colgar(V(x, -0.3, -0.42), i, pon)
-	end
-	for i = -2, 2 do -- capa rota
-		local largo = 4 - math.abs(i) * 0.45
-		local z = 0.71 + (i % 2) * 0.06 -- por fuera del collar y una tira detrás de otra: así no parpadean al ondear
-		pon("tela", V(i * 0.5, 2.1 - largo / 2, z), V(0.56, largo, 0.1), azul:Lerp(negro, math.abs(i) * 0.18), TELA, gira(0, 0, i * 4))
-		colgar(V(i * 0.4, 2.1, z - 0.07), i * 0.8 + 2, pon)
-	end
-	-- calavera con nemes y corona
-	pon("cabeza", V(0, 2.5, 0), V(0.42, 0.5, 0.42), hueso, TELA)
-	pon("cabeza", V(0, 3, -0.05), V(0.82, 0.8, 0.85), hueso, LISO)
-	pon("cabeza", V(0, 2.58, -0.18), V(0.54, 0.28, 0.6), hueso:Lerp(negro, 0.2), LISO)
-	pon("cabeza", V(0, 2.72, -0.49), V(0.44, 0.09, 0.06), rgb(232, 220, 190), LISO)
-	pon("cabeza", V(0, 2.92, -0.49), V(0.12, 0.17, 0.05), negro, LISO, DIAMANTE)
-	pon("cabeza", V(0, 2.2, -0.42), V(0.16, 0.6, 0.16), oro, METAL)
-	pon("cabeza", V(0, 3.38, 0.02), V(1, 0.3, 1.02), azul, TELA)
-	pon("cabeza", V(0, 2.75, 0.55), V(0.95, 1.4, 0.2), azul, TELA)
-	pon("cabeza", V(0, 3.55, 0), V(1.06, 0.2, 1.08), oro, METAL)
-	pon("cabeza", V(0, 3.58, -0.56), V(0.2, 0.2, 0.1), verde, NEON, DIAMANTE)
-	for i = -2, 2 do
-		local alto = 1.25 - math.abs(i) * 0.24
-		pon("cabeza", V(i * 0.23, 3.6 + alto / 2, -0.42 + math.abs(i) * 0.12), V(0.16, alto, 0.12), oro, METAL, gira(0, 0, -i * 9))
-	end
-	for _, lado in { -1, 1 } do
-		local L = if lado == 1 then "D" else "I"
-		pon("cabeza", V(lado * 0.2, 3.05, -0.47), V(0.24, 0.22, 0.05), negro, LISO)
-		pon("cabeza", V(lado * 0.2, 3.05, -0.5), V(0.14, 0.14, 0.08), verde, NEON)
-		pon("cabeza", V(lado * 0.62, 2.7, -0.12), V(0.3, 1.35, 0.6), azul, TELA, gira(0, 0, lado * 10))
-		for k = 0, 4 do
-			pon("cabeza", V(lado * (0.53 + k * 0.045), 3.2 - k * 0.27, -0.12), V(0.33, 0.08, 0.63), oro, METAL, gira(0, 0, lado * 10))
-		end
-		-- hombros, brazos delgados y brazaletes
-		pon("brazo" .. L, V(lado * 1.2, 2.18, 0), V(0.85, 0.24, 1.05), oro, METAL, gira(0, 0, -lado * 20))
-		pon("brazo" .. L, V(lado * 1.3, 2, 0), V(0.7, 0.22, 0.95), azul, METAL, gira(0, 0, -lado * 26))
-		pon("brazo" .. L, V(lado * 1.68, 2.2, 0), V(0.42, 0.16, 0.3), oro, METAL, gira(0, 0, lado * 28))
-		pon("brazo" .. L, V(lado * 1.2, 1.4, 0), V(0.38, 1.2, 0.4), hueso, TELA)
-		pon("brazo" .. L, V(lado * 1.2, 1.55, 0), V(0.44, 0.16, 0.46), venda, TELA, gira(0, 0, 16))
-		pon("brazo" .. L, V(lado * 1.2, 1.2, 0), V(0.44, 0.16, 0.46), venda, TELA, gira(0, 0, -16))
-		pon("antebrazo" .. L, V(lado * 1.2, 0.3, 0), V(0.34, 1.1, 0.36), hueso, TELA)
-		pon("antebrazo" .. L, V(lado * 1.2, 0.25, 0), V(0.48, 0.7, 0.5), oro, METAL)
-		pon("antebrazo" .. L, V(lado * 1.2, 0.25, 0), V(0.5, 0.16, 0.52), azul, METAL)
-		pon("antebrazo" .. L, V(lado * 1.2, -0.38, 0), V(0.36, 0.36, 0.22), hueso, LISO)
-		for k = -1, 1 do
-			pon("antebrazo" .. L, V(lado * 1.2 + k * 0.13, -0.72, -0.04), V(0.08, 0.42, 0.09), hueso, LISO, gira(10, 0, k * 8))
-		end
-		pon("tela", V(lado * 1.42, 1.1, 0.2), V(0.22, 1.7, 0.07), venda, TELA, gira(0, 0, lado * 14))
-		colgar(V(lado * 1.3, 1.9, 0.2), lado + 4, pon)
-		-- piernas vendadas
-		pon("pierna" .. L, V(lado * 0.4, -1, 0), V(0.54, 1.35, 0.56), hueso, TELA)
-		pon("pierna" .. L, V(lado * 0.4, -1.2, 0), V(0.6, 0.18, 0.62), venda, TELA, gira(0, 0, 14))
-		pon("espinilla" .. L, V(lado * 0.4, -2.4, 0), V(0.44, 1.5, 0.46), venda, TELA)
-		pon("espinilla" .. L, V(lado * 0.4, -1.75, -0.12), V(0.46, 0.46, 0.4), oro, METAL, DIAMANTE)
-		pon("espinilla" .. L, V(lado * 0.4, -2.25, -0.16), V(0.5, 0.75, 0.28), oro, METAL)
-		pon("espinilla" .. L, V(lado * 0.4, -3.3, -0.18), V(0.48, 0.3, 1), hueso, TELA)
-	end
-	-- báculo que flota a su izquierda
-	local bx = -2.1
-	pon("baston", V(bx, 0.2, 0), V(0.14, 5.4, 0.14), oro, METAL)
-	for k = 0, 3 do
-		pon("baston", V(bx, 2.1 - k * 1.2, 0), V(0.22, 0.26, 0.22), if k % 2 == 0 then azul else oro, METAL)
-	end
-	for i = 0, 9 do
-		local a = math.rad(150 + i * 240 / 9)
-		pon("baston", V(bx + math.sin(a) * 0.72, 3.55 + math.cos(a) * 0.72, 0), V(0.38, 0.17, 0.2), oro, METAL, CFrame.Angles(0, 0, -a))
-	end
-	for _, lado in { -1, 1 } do
-		pon("baston", V(bx + lado * 0.8, 3.95, 0), V(0.14, 0.7, 0.12), oro, METAL, gira(0, 0, lado * 25))
-		pon("baston", V(bx + lado * 0.45, 2.5, 0), V(0.12, 0.6, 0.12), oro, METAL, gira(0, 0, lado * 50))
-	end
-	pon("baston", V(bx, 4.7, 0), V(0.18, 1.1, 0.14), oro, METAL)
-	pon("baston", V(bx, 4.45, 0), V(0.34, 0.34, 0.13), oro, METAL, DIAMANTE)
-	pon("baston", V(bx, -2.7, 0), V(0.22, 0.22, 0.14), oro, METAL, DIAMANTE)
-	local orbe = pon("baston", V(bx, 3.55, 0), V(0.72, 0.72, 0.72), verde, NEON, nil, BOLA)
-	fuegoEn(orbe, verde, rgb(255, 230, 120), 1.1 * s, 22)
-	luzEn(orbe, verde, 38, 3)
-	return h, { hombro = V(1.1, 2, 0), codo = V(1.2, 0.85, 0), cadera = V(0.4, -0.35, 0), rodilla = V(0.4, -1.7, 0), mano = V(1.2, -0.4, 0) }, { hD = 28, cD = 62, zD = 14, hI = -4, cI = 14, zI = 16 }
-end
-
--- ===== Jefe 3: Señor de la Guerra (armadura oxidada, cuernos y espada ardiente) =====
-local function senorGuerra(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
-	local h, pon, colgar = taller(m, s)
-	local bronce, borde, oscuro, morado, brasa, piel = rgb(98, 76, 50), rgb(150, 112, 62), rgb(32, 28, 34), rgb(52, 34, 100), rgb(255, 118, 36), rgb(44, 34, 54)
-	pon("torso", V(0, 1.45, 0), V(2.3, 1.6, 1.4), bronce, OXIDO)
-	pon("torso", V(0, 0.4, 0), V(1.75, 0.9, 1.15), oscuro, METAL)
-	pon("torso", V(0, 1.6, -0.76), V(0.14, 1.3, 0.16), borde, METAL)
-	for k = 0, 2 do
-		pon("torso", V(0, 0.65 - k * 0.28, -0.04), V(1.8 - k * 0.08, 0.18, 1.24), bronce, OXIDO, gira(0, 0, 0))
-	end
-	-- cuello de piel
-	pon("torso", V(0, 2.32, 0.05), V(2.2, 0.5, 1.55), piel, TELA)
-	for i = -3, 3 do
-		pon("torso", V(i * 0.33, 2.3, -0.72), V(0.3, 0.5, 0.2), piel, TELA, gira(14, 0, i * 9))
-	end
-	-- cinturón con emblema solar
-	pon("torso", V(0, -0.15, 0), V(2, 0.36, 1.35), borde, METAL)
-	pon("torso", V(0, -0.15, -0.72), V(0.16, 0.72, 0.72), borde, METAL, FRENTE, CIL)
-	for k = 0, 3 do
-		pon("torso", V(0, -0.15, -0.74), V(1.05, 0.12, 0.1), borde, METAL, gira(0, 0, k * 45))
-	end
-	pon("torso", V(0, -0.15, -0.82), V(0.12, 0.34, 0.34), brasa, NEON, FRENTE, CIL)
-	-- tela del frente y capa
-	local cintura = V(0, -0.3, -0.7)
-	pon("tela", V(0, -1.6, -0.76), V(0.95, 2.5, 0.1), morado, TELA)
-	colgar(cintura, 0, pon)
-	pon("tela", V(0, -2.85, -0.76), V(0.66, 0.66, 0.1), morado, TELA, DIAMANTE)
-	colgar(cintura, 0, pon)
-	for _, q in { { 0, -1.6, 0.08, 2.1, 0 }, { 0, -1.3, 0.52, 0.52, 45 }, { 0, -1.3, 0.7, 0.07, 0 } } do
-		pon("tela", V(q[1], q[2], -0.82), V(q[3], q[4], 0.08), borde, METAL, gira(0, 0, q[5]))
-		colgar(cintura, 0, pon)
-	end
-	pon("tela", V(0, -1.3, -0.84), V(0.38, 0.38, 0.08), morado, TELA, DIAMANTE)
-	colgar(cintura, 0, pon)
-	for i = -3, 3 do
-		local largo = 4.9 - math.abs(i) * 0.35 - (i % 2) * 0.4
-		local z = 0.88 + (i % 2) * 0.06 -- por fuera del cuello de piel y una tira detrás de otra: así no parpadean al ondear
-		pon("tela", V(i * 0.48, 2.3 - largo / 2, z), V(0.54, largo, 0.1), morado:Lerp(oscuro, 0.25 + (i % 2) * 0.25), TELA, gira(0, 0, i * 4))
-		colgar(V(i * 0.36, 2.3, z - 0.07), i * 0.7 + 1, pon)
-	end
-	-- yelmo con visor, corona y cuernos
-	pon("cabeza", V(0, 3.02, 0), V(1.02, 1.1, 1.08), bronce, OXIDO)
-	pon("cabeza", V(0, 3.12, -0.55), V(0.86, 0.24, 0.08), oscuro, METAL)
-	pon("cabeza", V(0, 2.75, -0.57), V(0.13, 0.65, 0.08), oscuro, METAL)
-	pon("cabeza", V(0, 3.5, -0.52), V(0.16, 0.7, 0.18), borde, METAL)
-	pon("cabeza", V(0, 3.32, 0), V(1.1, 0.13, 1.14), borde, METAL)
-	for i = -2, 2 do
-		pon("cabeza", V(i * 0.22, 3.75 - math.abs(i) * 0.07, -0.34), V(0.13, 0.62 - math.abs(i) * 0.1, 0.14), borde, METAL, gira(0, 0, -i * 10))
-	end
-	for _, lado in { -1, 1 } do
-		local L = if lado == 1 then "D" else "I"
-		pon("cabeza", V(lado * 0.24, 3.13, -0.6), V(0.24, 0.09, 0.07), brasa, NEON, gira(0, 0, lado * 16))
-		pon("cabeza", V(lado * 0.36, 2.72, -0.54), V(0.3, 0.6, 0.1), borde, METAL, gira(0, 0, -lado * 8))
-		local px, py, ang = 0.5, 3.4, 78 -- cuerno: sale hacia afuera y se curva hacia arriba
-		for k = 0, 6 do
-			local largo, grosor = 0.42, 0.42 - k * 0.05
-			local dx, dy = math.sin(math.rad(ang)), math.cos(math.rad(ang))
-			px += dx * largo / 2
-			py += dy * largo / 2
-			pon("cabeza", V(lado * px, py, 0.02), V(grosor, largo * 1.25, grosor), rgb(74 - k * 4, 60 - k * 3, 48 - k * 2), PIEDRA, gira(0, 0, -lado * ang))
-			px += dx * largo / 2
-			py += dy * largo / 2
-			ang -= 19
-		end
-		-- hombreras en capas con púas
-		for k = 0, 2 do
-			pon("brazo" .. L, V(lado * (1.6 + k * 0.28), 2.36 - k * 0.36, 0), V(1.35, 0.32, 1.6 - k * 0.1), bronce, OXIDO, gira(0, 0, -lado * (14 + k * 10)))
-			pon("brazo" .. L, V(lado * (2.24 + k * 0.24), 2.18 - k * 0.42, 0), V(0.12, 0.4, 1.66 - k * 0.1), borde, METAL, gira(0, 0, -lado * (14 + k * 10)))
-			pon("brazo" .. L, V(lado * (2.1 + k * 0.22), 2.72 - k * 0.3, 0.1), V(0.2, 0.75, 0.2), borde, METAL, gira(0, 0, -lado * (28 + k * 16)))
-		end
-		pon("brazo" .. L, V(lado * 1.45, 2.05, -0.86), V(0.2, 0.8, 0.8), borde, METAL, FRENTE, CIL)
-		pon("brazo" .. L, V(lado * 1.45, 2.05, -0.94), V(0.16, 0.28, 0.28), brasa, NEON, FRENTE, CIL)
-		pon("brazo" .. L, V(lado * 1.85, 1.2, 0), V(0.72, 1.1, 0.75), oscuro, METAL)
-		pon("antebrazo" .. L, V(lado * 1.85, -0.05, 0), V(0.86, 1.15, 0.9), bronce, OXIDO)
-		pon("antebrazo" .. L, V(lado * 1.85, 0.45, 0), V(0.98, 0.2, 1.02), borde, METAL)
-		pon("antebrazo" .. L, V(lado * 1.85, -0.5, 0), V(0.96, 0.16, 1), borde, METAL)
-		pon("antebrazo" .. L, V(lado * 2.3, 0.35, 0), V(0.18, 0.7, 0.2), borde, METAL, gira(0, 0, -lado * 26))
-		pon("antebrazo" .. L, V(lado * 1.85, -0.9, 0), V(0.66, 0.56, 0.72), oscuro, METAL)
-		-- faldones de placas, rodillas con púa y botas
-		for k = 0, 3 do
-			pon("pierna" .. L, V(lado * (0.92 + k * 0.05), -0.5 - k * 0.36, -0.05), V(0.95 - k * 0.04, 0.32, 1.3 - k * 0.04), if k % 2 == 0 then bronce else rgb(84, 64, 44), OXIDO, gira(0, 0, lado * 7))
-			pon("pierna" .. L, V(lado * (0.92 + k * 0.05), -0.66 - k * 0.36, -0.07), V(0.98 - k * 0.04, 0.07, 1.33 - k * 0.04), borde, METAL, gira(0, 0, lado * 7))
-		end
-		pon("pierna" .. L, V(lado * 0.72, -1.5, 0), V(0.75, 1.2, 0.8), oscuro, METAL)
-		pon("espinilla" .. L, V(lado * 0.75, -2.65, 0), V(0.86, 1.25, 0.9), bronce, OXIDO)
-		pon("espinilla" .. L, V(lado * 0.75, -2.05, -0.36), V(0.62, 0.62, 0.42), borde, METAL, DIAMANTE)
-		pon("espinilla" .. L, V(lado * 0.75, -1.65, -0.42), V(0.16, 0.65, 0.18), borde, METAL, gira(12, 0, 0))
-		pon("espinilla" .. L, V(lado * 0.75, -2.7, -0.46), V(0.13, 1, 0.12), borde, METAL)
-		pon("espinilla" .. L, V(lado * 0.75, -3.26, -0.22), V(0.92, 0.42, 1.5), bronce, OXIDO)
-		pon("espinilla" .. L, V(lado * 0.75, -3.2, -0.95), V(0.5, 0.36, 0.3), borde, METAL)
-	end
-	-- espadón: la hoja sale hacia -Y desde la mano (origen del grupo)
-	pon("arma", V(0, 0.15, 0), V(0.2, 1.6, 0.2), rgb(70, 48, 34), Enum.Material.Leather)
-	pon("arma", V(0, 1.05, 0), V(0.4, 0.4, 0.3), borde, METAL, DIAMANTE)
-	pon("arma", V(0, 1.4, 0), V(0.12, 0.5, 0.12), borde, METAL)
-	pon("arma", V(0, -0.8, 0), V(2.3, 0.26, 0.34), borde, METAL)
-	for k = 0, 3 do
-		pon("arma", V(0, -0.8, 0), V(1.35, 0.13, 0.26), borde, METAL, gira(0, 0, 22 + k * 45))
-	end
-	pon("arma", V(0, -0.8, 0), V(0.4, 0.95, 0.95), bronce, METAL, FRENTE, CIL)
-	local corazon = pon("arma", V(0, -0.8, 0), V(0.5, 0.42, 0.42), brasa, NEON, FRENTE, CIL)
-	pon("arma", V(0, -2.9, 0), V(0.62, 3.6, 0.2), rgb(58, 46, 44), METAL)
-	pon("arma", V(0, -2.7, 0), V(0.1, 3.4, 0.24), brasa, NEON)
-	for _, lado in { -1, 1 } do
-		pon("arma", V(lado * 0.38, -2.95, 0), V(0.17, 3.6, 0.17), brasa, NEON)
-		pon("arma", V(lado * 0.52, -1.75, 0), V(0.42, 0.42, 0.16), borde, METAL, DIAMANTE)
-	end
-	pon("arma", V(0, -4.75, 0), V(0.62, 0.62, 0.18), brasa, NEON, DIAMANTE)
-	local filo = pon("arma", V(0, -3.6, 0), V(0.9, 2.6, 0.3), brasa, NEON)
-	filo.Transparency = 1
-	fuegoEn(filo, brasa, rgb(255, 210, 110), 0.75 * s, 26)
-	luzEn(corazon, brasa, 40, 3)
-	return h, { hombro = V(1.6, 2, 0), codo = V(1.85, 0.6, 0), cadera = V(0.72, -0.6, 0), rodilla = V(0.75, -2, 0), mano = V(1.85, -0.9, 0) }, { hD = 38, cD = 88, m = -126, zD = 6, zI = 12, cI = 14 }
-end
-
-local function espiritu(m: Model): { Hueso }
-	local h: { Hueso } = {}
-	local claro, brillo = rgb(150, 150, 235), rgb(170, 190, 255)
-	local function pon(grupo: string, forma: Enum.PartType, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material, transp: number): Part
-		local p = parte(m, forma, tam, color, material)
-		p.Transparency = transp
-		table.insert(h, { p = p, base = CFrame.new(pos), grupo = grupo, fase = 0 })
-		return p
-	end
-	-- calavera envuelta en llamas azules
-	local craneo = pon("cabeza", BOLA, V(0, 1.7, 0), Vector3.one * 2.2, rgb(214, 216, 250), Enum.Material.SmoothPlastic, 0.05)
-	pon("cabeza", Enum.PartType.Block, V(0, 0.75, -0.35), V(1.2, 0.7, 1.1), rgb(196, 198, 240), Enum.Material.SmoothPlastic, 0.05)
-	for _, lado in { -1, 1 } do
-		pon("cabeza", BOLA, V(lado * 0.48, 1.75, -0.78), Vector3.one * 0.72, rgb(22, 20, 50), Enum.Material.SmoothPlastic, 0)
-		pon("cabeza", BOLA, V(lado * 0.48, 1.75, -1.06), Vector3.one * 0.3, brillo, NEON, 0)
-		pon(if lado == 1 then "brazoD" else "brazoI", BOLA, V(lado * 1.9, 0.3, -0.6), Vector3.one * 0.9, brillo, NEON, 0.2)
-	end
-	pon("cabeza", Enum.PartType.Block, V(0, 1.25, -1), V(0.2, 0.3, 0.1), rgb(22, 20, 50), Enum.Material.SmoothPlastic, 0)
-	for i = 0, 4 do -- manto que se afina hacia abajo
-		pon("manto" .. i, BOLA, V(0, 0.3 - i * 0.75, 0.3 + i * 0.18), Vector3.one * (2.6 - i * 0.42), claro, Enum.Material.SmoothPlastic, 0.3 + i * 0.12)
-	end
-	fuegoEn(craneo, rgb(100, 100, 255), rgb(200, 205, 255), 2, 12)
-	return h
-end
-
-local function barraVida(raiz: BasePart, nombre: string, alto: number): Frame
+-- Letrero de un enemigo chico: nivel y nombre. La barra de vida sólo sale cuando ya está herido.
+local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLabel)
 	local b = Instance.new("BillboardGui")
-	b.Size = UDim2.fromOffset(110, 30)
-	b.StudsOffset = Vector3.new(0, alto, 0)
+	b.Size = UDim2.fromOffset(190, 34)
+	b.StudsOffset = Vector3.new(0, info.altura / 2 + 1.4, 0)
 	b.MaxDistance = 75
 	b.Adornee = raiz
 	b.Parent = raiz
 	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 0.55)
+	t.Size = UDim2.new(1, 0, 0, 20)
 	t.BackgroundTransparency = 1
-	t.Text = nombre
+	t.Text = `Nv {info.nivel}`
 	t.Font = Enum.Font.FredokaOne
-	t.TextScaled = true
-	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0.3
+	t.TextScaled = false
+	t.TextSize = 16
+	t.TextStrokeTransparency = 0.25
 	t.Parent = b
+	tonoDeNivel(t, info)
 	local fondo = Instance.new("Frame")
-	fondo.Position = UDim2.fromScale(0, 0.65)
-	fondo.Size = UDim2.fromScale(1, 0.3)
-	fondo.BackgroundColor3 = Color3.fromRGB(35, 20, 20)
+	fondo.AnchorPoint = Vector2.new(0.5, 0)
+	fondo.Position = UDim2.new(0.5, 0, 0, 22)
+	fondo.Size = UDim2.fromOffset(92, 9)
+	fondo.BackgroundColor3 = Color3.fromRGB(24, 18, 24)
 	fondo.BorderSizePixel = 0
+	fondo.Visible = false
 	fondo.Parent = b
+	redonda(fondo)
+	local borde = Instance.new("UIStroke")
+	borde.Color = Color3.fromRGB(12, 8, 14)
+	borde.Thickness = 2
+	borde.Parent = fondo
 	local barra = Instance.new("Frame")
 	barra.Size = UDim2.fromScale(1, 1)
-	barra.BackgroundColor3 = Color3.fromRGB(230, 70, 60)
+	barra.BackgroundColor3 = Color3.new(1, 1, 1)
 	barra.BorderSizePixel = 0
 	barra.Parent = fondo
-	return barra
+	redonda(barra)
+	local brillo = Instance.new("UIGradient")
+	brillo.Color = ColorSequence.new(Color3.fromRGB(255, 116, 88), Color3.fromRGB(206, 36, 50))
+	brillo.Rotation = 90
+	brillo.Parent = barra
+	return barra, t
+end
+-- Van en grupo: sólo el más cercano de cada tipo enseña su nombre completo, y los demás su nivel. Así no se enciman.
+local function unNombre(desde: Vector3)
+	local mejor: { [string]: Cuerpo }, cuanto: { [string]: number } = {}, {}
+	for _, c in cuerpos do
+		if c.letra and not c.oculto then
+			local d = (c.raiz.Position - desde).Magnitude - (if c.nombrado then 4 else 0) -- para que no brinque de uno a otro
+			if d < (cuanto[c.tipo] or 1e9) then
+				mejor[c.tipo], cuanto[c.tipo] = c, d
+			end
+		end
+	end
+	for _, c in cuerpos do
+		local letra, si = c.letra, mejor[c.tipo] == c
+		if letra and si ~= c.nombrado then
+			c.nombrado = si
+			local info = Config.Enemigos[c.tipo]
+			letra.Text = if si then `Nv {info.nivel} · {info.nombre}` else `Nv {info.nivel}`
+		end
+	end
 end
 
 local derrumbar: (Cuerpo, unknown) -> ()
@@ -516,27 +137,17 @@ local function agregarEnemigo(raiz: Instance)
 	local info = Config.Enemigos[tipo]
 	local m = Instance.new("Model")
 	m.Name = "Cuerpo" .. tipo
-	local huesos: { Hueso }
 	local escala = info.altura / 7
-	local esqueleto: Esqueleto = { hombro = Vector3.zero, codo = Vector3.zero, cadera = Vector3.zero, rodilla = Vector3.zero, mano = Vector3.zero }
-	local quieto: Pose = {}
-	if tipo == "JefePiedra" then
-		huesos, esqueleto, quieto = guardianPiedra(m, escala)
-	elseif tipo == "JefeFaraon" then
-		huesos, esqueleto, quieto = faraon(m, escala)
-	elseif tipo == "JefeGuerra" then
-		huesos, esqueleto, quieto = senorGuerra(m, escala)
-	elseif tipo == "Centinela" then
-		huesos, esqueleto, quieto = centinela(m, escala)
-	else
-		escala = 1
-		huesos = espiritu(m)
-	end
+	local huesos, esqueleto, quieto = Cuerpos.crear(tipo, m, escala)
 	armados += 1
+	local barra: Frame?, letra: TextLabel? = nil, nil
+	if not info.jefe then
+		barra, letra = letrero(raiz, info)
+	end
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = m, huesos = huesos, esqueleto = esqueleto, quieto = quieto, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = escala, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0,
-		barra = if info.jefe then nil else barraVida(raiz, info.nombre, info.altura / 2 + 1.5),
+		gestoDur = 1, escala = escala, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
+		barra = barra, letra = letra, nombrado = false,
 	}
 	-- Las piezas nacen en el centro del mundo (el refugio) y a lo que está lejos no se le mueve: se arma ya en su lugar.
 	local partes: { BasePart }, cfs: { CFrame } = {}, {}
@@ -544,7 +155,20 @@ local function agregarEnemigo(raiz: Instance)
 	for i, p in partes do
 		p.CFrame = cfs[i]
 	end
-	m.Parent = workspace:FindFirstChild("Efectos") or workspace
+	if not info.jefe then
+		local detalles = Instance.new("Model")
+		detalles.Name = "Detalles"
+		for _, h in huesos do
+			local t = h.p.Size / escala
+			if h.grupo ~= "arma" and t.X + t.Y + t.Z - math.max(t.X, t.Y, t.Z) < 0.72 then -- delgada por sus otros dos lados
+				h.fino = true
+				h.p.Parent = detalles
+			end
+		end
+		detalles.Parent = m
+		c.detalles = detalles
+	end
+	m.Parent = efectos()
 	cuerpos[raiz] = c
 	local vida = info.vida
 	raiz:GetAttributeChangedSignal("Vida"):Connect(function()
@@ -557,6 +181,10 @@ local function agregarEnemigo(raiz: Instance)
 			vida = v
 			if c.barra then
 				c.barra.Size = UDim2.fromScale(math.clamp(v / max, 0, 1), 1)
+				local fondo = c.barra.Parent
+				if fondo and fondo:IsA("Frame") then
+					fondo.Visible = v < max
+				end
 			end
 		end
 	end)
@@ -791,11 +419,18 @@ function derrumbar(c: Cuerpo, familia: unknown)
 		return
 	end
 	cuerpos[c.raiz] = nil
+	if c.simple and c.detalles then
+		c.simple = false
+		c.detalles.Parent = c.modelo
+		local partes: { BasePart }, cfs: { CFrame } = {}, {}
+		Visuales.poseEnemigo(c, os.clock(), 0, partes, cfs)
+		workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 	for _, h in c.huesos do
 		h.p.LocalTransparencyModifier = 0 -- su final se ve completo
 	end
 	local con = if type(familia) == "string" and Habilidades.Familias[familia] then familia else "Espada"
-	if (c.raiz.Position - (workspace.CurrentCamera :: Camera).CFrame.Position).Magnitude > 260 then
+	if c.oculto or (c.raiz.Position - (workspace.CurrentCamera :: Camera).CFrame.Position).Magnitude > 260 then
 		c.modelo:Destroy() -- nadie lo ve
 	elseif Config.Enemigos[c.tipo].jefe then
 		task.spawn(finalDeJefe, c, con)
@@ -827,9 +462,22 @@ local GESTOS: { [string]: { Pose } } = {
 	tajoInverso = { { hD = 85, cD = 55, zD = -55, tY = 48, m = -40 }, { hD = 80, cD = 0, zD = 62, tY = -44, tX = -10, m = -10, hI = 40 } },
 	clavar = { { hD = 172, hI = 168, cD = 25, cI = 25, zD = -8, zI = -8, tX = 18, m = -150, alza = 0.9 }, { hD = 62, hI = 62, cD = 18, cI = 18, zD = -12, zI = -12, tX = -30, m = -50 } },
 }
-local GUERRA: { [string]: { Pose } } = { -- con la espada en alto se ve mejor así
-	alzar = { { hD = 176, cD = 4, m = 0, hI = 40, zI = 40, tX = 10, alza = 1 }, { hD = 60, cD = 10, m = -20, tX = -24 } },
-	carga = { { hD = -40, cD = 20, m = 10, hI = 60, cI = 80, tX = -26 }, { hD = 100, cD = 4, m = -10, tX = -30, hI = -30 } },
+-- Los que pelean a su manera. El filo apunta hacia abajo con hD + cD + m = 0, al frente con 90 y hacia arriba con 180;
+-- un báculo, al revés: derecho con 0 y con la punta hacia el frente en -50.
+local BACULO: { [string]: { Pose } } = {
+	orbes = { { hD = 128, cD = 26, m = -124, zD = 14, tX = 10, tY = -16, hI = 30, cI = 60 }, { hD = 84, cD = 4, m = -142, tX = -16, tY = 20, hI = 78, cI = 8, zI = 24 } },
+}
+local PROPIOS: { [string]: { [string]: { Pose } } } = {
+	JefeGuerra = { -- con la espada en alto se ve mejor así
+		alzar = { { hD = 176, cD = 4, m = 0, hI = 40, zI = 40, tX = 10, alza = 1 }, { hD = 60, cD = 10, m = -20, tX = -24 } },
+		carga = { { hD = -40, cD = 20, m = 10, hI = 60, cI = 80, tX = -26 }, { hD = 100, cD = 4, m = -10, tX = -30, hI = -30 } },
+	},
+	Saqueador = { golpe = { { hD = 146, cD = 50, m = 18, zD = 34, tY = -42, tX = 6, hI = 42, cI = 40 }, { hD = 66, cD = 6, m = 6, zD = -30, tY = 46, tX = -20, hI = -34, cI = 30 } } },
+	Centinela = { golpe = { { hD = -34, cD = 104, m = 20, zD = 12, tY = -40, hI = 62, cI = 34 }, { hD = 90, cD = 2, m = -2, tY = 36, tX = -18, hI = 6, cI = 50 } } },
+	Momia = { golpe = { { hD = 164, cD = 42, m = 12, zD = 10, tX = 14, hI = 84, cI = 8 }, { hD = 58, cD = 8, m = 8, tX = -32, tY = 18, hI = 30, cI = 20 } } },
+	Esqueleto = { golpe = { { hD = 168, cD = 54, m = 10, zD = -8, hI = 150, cI = 62, zI = -24, tX = 20 }, { hD = 64, cD = 6, m = 4, zD = -14, hI = 58, cI = 12, zI = -28, tX = -38 } } },
+	Espiritu = { orbes = { { hD = 124, cD = 18, m = -142, zD = 12, tX = 10, hI = 34, cI = 74 }, { hD = 80, cD = 4, m = -84, tX = -14, hI = 88, cI = 2, zI = 10 } } },
+	Chacal = BACULO, Brujo = BACULO,
 }
 
 function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { BasePart }, cfs: { CFrame })
@@ -845,7 +493,8 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 	local respira = math.sin(ahora * 1.8) * 0.04
 
 	-- mezcla: quieto -> prepara -> suelta -> quieto
-	local gesto = (if c.tipo == "JefeGuerra" then GUERRA[c.gesto] else nil) or GESTOS[c.gesto]
+	local propios = PROPIOS[c.tipo]
+	local gesto = (if propios then propios[c.gesto] else nil) or GESTOS[c.gesto]
 	local a: Pose, b: Pose = c.quieto, c.quieto
 	local mezcla = 0
 	if activo and gesto then
@@ -868,27 +517,12 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 	local carga = if activo then math.clamp(g, 0, 1) else 0
 
 	local base = c.cf * CFrame.new(0, v("alza") * s, 0)
-	if c.tipo == "Espiritu" then
-		base *= CFrame.new(0, math.sin(ahora * 2.3) * 0.5 + 0.4, 0)
-		for _, h in c.huesos do
-			local cf: CFrame
-			local onda = string.match(h.grupo, "^manto(%d)")
-			if onda then
-				local n = tonumber(onda) or 0
-				cf = base * CFrame.new(math.sin(ahora * 3 - n * 0.8) * 0.12 * n, 0, math.clamp(velocidad / 14, 0, 1) * n * 0.35) * h.base
-			elseif h.grupo ~= "cabeza" then
-				local lado = if h.grupo == "brazoD" then 1 else -1
-				cf = base * CFrame.new(lado * -0.9 * carga, 1.2 * carga + math.sin(ahora * 3 + lado) * 0.2, -1.1 * carga) * h.base
-			else
-				cf = base * h.base
-			end
-			table.insert(partes, h.p)
-			table.insert(cfs, cf)
-		end
-		return
+	if e.flota then -- sin piernas: sube y baja, y se inclina al avanzar
+		balanceo = 0
+		base *= CFrame.new(0, (math.sin(ahora * 2.1 + c.turno) * 0.26 + 0.34) * s, 0) * CFrame.Angles(-math.clamp(velocidad / 14, 0, 1) * 0.22, 0, 0)
+	else
+		base *= CFrame.new(0, math.abs(balanceo) * 0.18 * s, 0) * CFrame.Angles(0, 0, balanceo * 0.05)
 	end
-
-	base *= CFrame.new(0, math.abs(balanceo) * 0.18 * s, 0) * CFrame.Angles(0, 0, balanceo * 0.05)
 	local tronco = base * girar(V(0, e.cadera.Y, 0) * s, gira(v("tX"), v("tY"), 0)) * CFrame.new(0, respira * s, 0)
 	local juntas: { [string]: CFrame } = { torso = tronco, cabeza = tronco * gira(-v("tX") * 0.4, -v("tY") * 0.5, 0) }
 	for _, lado in { -1, 1 } do
@@ -907,6 +541,9 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 	juntas.baston = c.cf * CFrame.new(0, (math.sin(ahora * 1.5) * 0.15 + carga * 0.8 + 0.1) * s, -carga * 0.9 * s) * gira(carga * -14, 0, 8 - carga * 10)
 	local viento = math.clamp(velocidad / 20, 0, 1)
 	for _, h in c.huesos do
+		if c.simple and h.fino then
+			continue
+		end
 		local cf: CFrame
 		local pivote = h.pivote
 		if pivote then
@@ -927,7 +564,6 @@ type EnMano = { modelo: Model?, firma: string, satelites: { Modelos.Satelite }, 
 type Vestido = { firma: string, puesto: Modelos.Puesto }
 local enMano: { [Model]: EnMano } = {}
 local vestidos: { [Model]: { [string]: Vestido } } = {}
-local yo = Players.LocalPlayer
 
 -- Aura en los pies cuando la reliquia que llevas está despierta del todo.
 local function aura(personaje: Model, color: Color3?)
@@ -1217,6 +853,13 @@ function Visuales.iniciar()
 	for _, r in carpeta:GetChildren() do
 		agregarEnemigo(r)
 	end
+	yo:GetAttributeChangedSignal("Nivel"):Connect(function()
+		for _, c in cuerpos do
+			if c.letra then
+				tonoDeNivel(c.letra, Config.Enemigos[c.tipo])
+			end
+		end
+	end)
 	carpeta.ChildRemoved:Connect(function(r) -- se fue sin caer (el jefe se retira)
 		local c = cuerpos[r]
 		if c then
@@ -1237,10 +880,28 @@ function Visuales.iniciar()
 		local miRaiz = yo.Character and yo.Character:FindFirstChild("HumanoidRootPart")
 		local tu = if miRaiz and miRaiz:IsA("BasePart") then miRaiz.Position else nil
 		local partes: { BasePart }, cfs: { CFrame } = {}, {}
+		if cuadro % 15 == 0 then
+			unNombre(tu or ojo)
+		end
 		for _, c in cuerpos do
 			local lejos = (c.raiz.Position - ojo).Magnitude
+			if lejos ~= lejos then
+				continue -- cámara en una posición imposible
+			end
 			c.atrasado += dt
-			if lejos < 320 and (lejos < 150 or (cuadro + c.turno) % 4 == 0) then -- lo que casi no se ve no se anima
+			if (lejos > (if c.barra then LEJOS else JEFE_LEJOS) + (if c.oculto then 0 else 15)) ~= c.oculto then
+				c.oculto = not c.oculto
+				c.modelo.Parent = if c.oculto then nil else efectos()
+			end
+			if c.oculto then
+				continue
+			end
+			local detalles = c.detalles
+			if detalles and (lejos > MEDIO + (if c.simple then 0 else 8)) ~= c.simple then
+				c.simple = not c.simple
+				detalles.Parent = if c.simple then nil else c.modelo
+			end
+			if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
 				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
 				c.atrasado = 0
 				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt)

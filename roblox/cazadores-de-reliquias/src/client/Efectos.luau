@@ -98,15 +98,9 @@ end
 -- Subiste de nivel.
 function Efectos.nivel(pos: Vector3)
 	local oro = Color3.fromRGB(255, 215, 90)
-	for i = 0, 2 do
-		task.delay(i * 0.1, function()
-			Dibujo.anillo(CFrame.new(pos + ARRIBA * (i * 2.2 - 2.4)), 2, 9 - i, 1.4, oro, 0.6)
-		end)
-	end
-	Dibujo.columna(pos, 3, 44, oro, BLANCO, 0.9)
-	Dibujo.estrella(pos + ARRIBA * 2, 13, oro, 0.5, 8)
-	Dibujo.espiral(pos - ARRIBA * 2.6, 3.6, 9, 1.6, 1, oro, BLANCO, 0.4, 0.5)
-	particulas(pos, oro, BLANCO, 40, 20, 1.2, 1)
+	Dibujo.anillo(CFrame.new(pos - ARRIBA * 2.5), 1, 4.4, 0.5, oro, 0.5)
+	Dibujo.espiral(pos - ARRIBA * 2.6, 2.1, 6, 1.6, 0.35, oro, BLANCO, 0.4, 0.4)
+	particulas(pos, oro, BLANCO, 14, 9, 0.6, 0.8)
 	sonido("victoria", pos, 1.3, 0.7)
 end
 -- Subió de nivel una reliquia; `nuevo` = desbloqueó un ataque o un rework.
@@ -118,8 +112,7 @@ function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean)
 	sonido("recoger", pos, 1.3, 0.8)
 	if nuevo then
 		Dibujo.sello(pos, 7, f.color, f.color2, 0.8, true)
-		Dibujo.estrella(pos + ARRIBA * 1.5, 14, f.color, 0.45, 8, 22)
-		Dibujo.astillas(pos, f.color, f.color2, 12, 10, 0.45, true)
+		Dibujo.astillas(pos, f.color, f.color2, 8, 6, 0.45, true)
 		sonido("victoria", pos, 1.1, 0.8)
 	end
 end
@@ -152,12 +145,20 @@ function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)
 	sonido(if objeto == "Amuleto" then "resorte" else "recoger", pos, 0.9)
 end
 
-function Efectos.cofre(pos: Vector3, color: Color3)
+local LUZ_COFRE = { Comun = Color3.fromRGB(255, 206, 110), Raro = Color3.fromRGB(96, 196, 255), Infernal = Color3.fromRGB(255, 88, 30), Elegido = Color3.fromRGB(255, 226, 130) }
+function Efectos.cofre(pos: Vector3, tipo: string)
+	local color = LUZ_COFRE[tipo]
 	desvanecer(parte(CILINDRO, Vector3.new(30, 4, 4), CFrame.new(pos + ARRIBA * 14) * CFrame.Angles(0, 0, math.rad(90)), color, NEON, 0.3), 1.2, { Size = Vector3.new(30, 0.4, 0.4) })
-	Dibujo.estrella(pos + ARRIBA * 2, 11, color, 0.45, 8)
-	Dibujo.astillas(pos + ARRIBA * 2, color, BLANCO, 12, 9, 0.5, true)
-	particulas(pos + ARRIBA * 2, color, BLANCO, 45, 22, 1.2, 1.1, nil, 12)
+	Dibujo.estrella(pos + ARRIBA * 2, 5.5, color, 0.35, 8)
+	Dibujo.astillas(pos + ARRIBA * 2, color, BLANCO, 8, 5, 0.45, true)
+	particulas(pos + ARRIBA * 2, color, BLANCO, 30, 16, 0.9, 1, nil, 12)
+	sonido("chasquido", pos, 0.7)
 	sonido("recoger", pos, 0.8)
+	if tipo == "Infernal" then
+		sonido("cadenas", pos, 0.8, 0.8)
+	elseif tipo == "Elegido" then
+		sonido("angel", pos, 1.1, 0.7)
+	end
 end
 
 function Efectos.esquivar(pos: Vector3)

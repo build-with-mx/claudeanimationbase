@@ -105,16 +105,43 @@ export type InfoEnemigo = {
 	nombre: string, vida: number, dano: number, velocidad: number, alerta: number, correa: number,
 	alcance: number, espera: number, radio: number, altura: number, exp: number, monedas: number,
 	reaparece: number, elemento: string?,
+	nivel: number?, -- los chicos: para qué nivel de jugador están hechos (sale en su letrero)
+	-- Cómo pelea un enemigo chico. De cerca: qué tan ancho pega, cuánto avisa antes y qué te deja. De lejos: cuántos orbes suelta
+	-- a la vez, y si además enciende el suelo bajo tus pies.
+	barrido: number?, tarda: number?, efecto: string?, orbes: number?, suelo: boolean?,
 	jefe: { zona: Zona, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number }?,
 }
 Config.Enemigos = {
+	-- Ruinas: para empezar
+	Saqueador = {
+		nombre = "Saqueador", nivel = 1, vida = 48, dano = 6, velocidad = 15, alerta = 34, correa = 70,
+		alcance = 7.5, espera = 1.9, radio = 2.5, altura = 6, exp = 12, monedas = 5, reaparece = 12, barrido = 5, tarda = 0.6,
+	},
 	Centinela = {
-		nombre = "Centinela de piedra", vida = 90, dano = 12, velocidad = 12, alerta = 45, correa = 90,
-		alcance = 8, espera = 1.8, radio = 3, altura = 7, exp = 18, monedas = 8, reaparece = 20, elemento = "Runas",
+		nombre = "Centinela de piedra", nivel = 3, vida = 90, dano = 11, velocidad = 12, alerta = 40, correa = 80,
+		alcance = 8, espera = 1.9, radio = 2.8, altura = 6.8, exp = 24, monedas = 8, reaparece = 15, elemento = "Runas", barrido = 6, tarda = 0.6,
 	},
 	Espiritu = {
-		nombre = "Espíritu errante", vida = 60, dano = 9, velocidad = 14, alerta = 60, correa = 100,
-		alcance = 38, espera = 2.4, radio = 2.5, altura = 6, exp = 22, monedas = 10, reaparece = 25, elemento = "Hielo",
+		nombre = "Espíritu errante", nivel = 5, vida = 66, dano = 9, velocidad = 14, alerta = 50, correa = 90,
+		alcance = 38, espera = 2.6, radio = 2.5, altura = 6.4, exp = 28, monedas = 9, reaparece = 15, elemento = "Hielo", orbes = 1,
+	},
+	-- Camino a la tumba del Faraón
+	Momia = {
+		nombre = "Momia guardiana", nivel = 8, vida = 165, dano = 15, velocidad = 13, alerta = 42, correa = 80,
+		alcance = 8, espera = 1.9, radio = 2.6, altura = 6.6, exp = 58, monedas = 14, reaparece = 18, elemento = "Maldicion", barrido = 6, tarda = 0.6, efecto = "lento",
+	},
+	Chacal = {
+		nombre = "Sacerdote chacal", nivel = 10, vida = 125, dano = 11, velocidad = 14, alerta = 50, correa = 90,
+		alcance = 38, espera = 2.8, radio = 2.6, altura = 7, exp = 72, monedas = 16, reaparece = 20, elemento = "Maldicion", orbes = 3,
+	},
+	-- Camino a la fortaleza del Señor de la Guerra, y en la zona roja
+	Esqueleto = {
+		nombre = "Esqueleto de guerra", nivel = 15, vida = 290, dano = 21, velocidad = 14, alerta = 44, correa = 85,
+		alcance = 9, espera = 2.1, radio = 2.8, altura = 7, exp = 125, monedas = 24, reaparece = 20, elemento = "Fuego", barrido = 7, tarda = 0.7, efecto = "empujar",
+	},
+	Brujo = {
+		nombre = "Brujo de brasas", nivel = 17, vida = 210, dano = 17, velocidad = 14, alerta = 52, correa = 90,
+		alcance = 38, espera = 2.8, radio = 2.6, altura = 7, exp = 145, monedas = 27, reaparece = 22, elemento = "Fuego", orbes = 1, suelo = true,
 	},
 	JefePiedra = {
 		nombre = "Guardián de Piedra", vida = 2200, dano = 26, velocidad = 11, alerta = 85, correa = 110,
@@ -353,7 +380,7 @@ Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
 
 -- [poder], [golpe] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
 Config.Misiones = {
-	{ id = "cofre", texto = "Abre el Cofre del Elegido y recibe tu primer poder", objetivo = "CofreElegido" },
+	{ id = "cofre", texto = "Toca el cofre dorado del Elegido: guarda tu primer poder", objetivo = "CofreElegido" },
 	{ id = "cambiar", texto = "Saca tu PODER [poder] y [golpe]" },
 	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
 	{ id = "punto", texto = "Abre el menú [menu] y reparte un punto de atributo" },

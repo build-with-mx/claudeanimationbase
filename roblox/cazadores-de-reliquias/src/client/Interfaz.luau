@@ -69,99 +69,131 @@ local vida, vidaTxt = barra(28, 26, Color3.fromRGB(215, 60, 60))
 local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235))
 local exp, expTxt = barra(82, 19, Color3.fromRGB(235, 180, 60))
 
--- ===== Misión, zona y avisos =====
+-- ===== Misión y anuncios =====
+-- Comparten UN solo lugar, hasta arriba de la pantalla, y los anuncios pasan de uno en uno: nada se atraviesa mientras peleas.
 local mision = marco(lienzo, UDim2.fromOffset(430, 52), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
 redondo(mision, 10)
 local misionTxt = texto(mision, "", UDim2.new(1, -20, 1, -8), UDim2.fromOffset(10, 4)) -- caben dos renglones: en celular se tiene que leer
-Piezas.tope(misionTxt, 26)
-local zona = texto(lienzo, "", UDim2.fromOffset(480, 44), UDim2.new(0.5, 0, 0, 106))
-zona.TextTransparency = 1
-zona.TextStrokeTransparency = 1
-local avisos = marco(lienzo, UDim2.fromOffset(480, 160), UDim2.new(0.5, 0, 0, 156))
-avisos.ZIndex = 10 -- encima del menú, que va en 5
-local lista = Instance.new("UIListLayout")
-lista.HorizontalAlignment = Enum.HorizontalAlignment.Center
-lista.Padding = UDim.new(0, 4)
-lista.SortOrder = Enum.SortOrder.LayoutOrder
-lista.Parent = avisos
-local turno = 0
+local misionTope = Piezas.tope(misionTxt, 26)
+local cartel = marco(lienzo, UDim2.fromOffset(430, 52), UDim2.new(0.5, 0, 0, 10), FONDO, 0.08)
+cartel.ZIndex = 10 -- encima del menú, que va en 5
+cartel.Visible = false
+redondo(cartel, 10)
+local cartelBorde = borde(cartel, ORO, 2.5)
+local cartelTxt = texto(cartel, "", UDim2.new(1, -20, 1, -8), UDim2.fromOffset(10, 4))
+local cartelTope = Piezas.tope(cartelTxt, 26)
+local cartelSub = texto(cartel, "", UDim2.new(1, -20, 0.38, -2), UDim2.new(0, 10, 0.6, -2))
+local tiraY = 10 -- dónde quedan (ver `acomodar`)
 
-local COLORES: { [string]: Color3 } = { bien = Color3.fromRGB(65, 140, 80), mal = Color3.fromRGB(165, 55, 50), nivel = Color3.fromRGB(200, 145, 35) }
--- Se ven 4 a la vez. Los demás esperan su turno, y durante una escena esperan todos: ninguno se pierde.
--- Sólo los «no se puede» caducan: tarde ya no se entienden.
-type Aviso = { texto: string, tipo: string, caduca: number }
-local enEspera: { Aviso } = {}
-local aLaVista: { [TextLabel]: string } = {}
-local function sacarAvisos()
-	while gui.Enabled and #enEspera > 0 do
-		local cuantos = 0
-		for _ in aLaVista do
-			cuantos += 1
-		end
-		if cuantos >= 4 then
-			return
-		end
-		local x = table.remove(enEspera, 1) :: Aviso
-		if os.clock() > x.caduca then
-			continue
-		end
-		local largo = (utf8.len(x.texto) or 0) > 46 -- en dos renglones, para no achicar la letra
-		local a = texto(avisos, x.texto, UDim2.new(1, -10, 0, if largo then 50 else 32), UDim2.new())
-		aLaVista[a] = x.texto
-		turno += 1
-		a.LayoutOrder = turno
-		a.BackgroundColor3 = COLORES[x.tipo] or COLORES.bien
-		a.BackgroundTransparency = 0.1
-		redondo(a, 9)
-		relleno(a, if largo then 0.07 else 0.12)
-		task.delay(if largo then 3.6 else 2.8, function()
-			TweenService:Create(a, TweenInfo.new(0.4), { BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-			task.wait(0.45)
-			aLaVista[a] = nil
-			a:Destroy()
-			sacarAvisos()
-		end)
+export type Anuncio = {
+	titulo: string, sub: string?, color: Color3, dura: number,
+	grupo: string?, -- uno nuevo del mismo grupo cambia al anterior en vez de formarse detrás
+	urge: boolean?, -- pasa al frente de la fila
+	fugaz: boolean?, -- un «no se puede»: el siguiente le quita el lugar
+	caduca: number?, alSalir: (() -> ())?,
+}
+local COLORES: { [string]: Color3 } = { bien = Color3.fromRGB(110, 215, 130), mal = Color3.fromRGB(255, 95, 85), nivel = Color3.fromRGB(255, 205, 80) }
+local fila: { Anuncio } = {}
+local visto: Anuncio? = nil
+local desde, dura, pasando = 0, 0, false
+local function pintarAnuncio(a: Anuncio)
+	local sub = a.sub or ""
+	visto, desde, dura = a, os.clock(), a.dura
+	cartelTxt.Text, cartelSub.Text = a.titulo, sub
+	cartelTxt.Size = if sub == "" then UDim2.new(1, -20, 1, -8) else UDim2.new(1, -20, 0.6, -5)
+	cartelBorde.Color, cartelSub.TextColor3 = a.color, a.color:Lerp(BLANCO, 0.25)
+	if a.alSalir then
+		a.alSalir()
 	end
 end
-gui:GetPropertyChangedSignal("Enabled"):Connect(sacarAvisos)
-function Interfaz.avisar(t: string, tipo: string)
-	for _, x in enEspera do
-		if x.texto == t then
-			return -- ya está en la fila
+-- Si hay más formados, cada uno se queda menos. Durante una escena esperan todos.
+local function pasar()
+	if pasando then
+		return
+	end
+	pasando = true
+	while #fila > 0 and gui.Enabled do
+		local a = table.remove(fila, 1) :: Anuncio
+		if os.clock() > (a.caduca or math.huge) then
+			continue
+		end
+		pintarAnuncio(a)
+		mision.Visible, cartel.Visible = false, true
+		cartel.Position = UDim2.new(0.5, 0, 0, tiraY - 16)
+		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, tiraY) }):Play()
+		while gui.Enabled do
+			local sigue = fila[1]
+			if os.clock() - desde >= (if not sigue then dura elseif sigue.urge then math.min(dura, 0.9) else dura * 0.6) then
+				break
+			end
+			task.wait(0.05)
+		end
+		local este = visto
+		if not gui.Enabled and este and os.clock() - desde < 0.7 then
+			table.insert(fila, 1, este) -- empezó una escena y no se alcanzó a leer
+		end
+		visto = nil
+	end
+	mision.Visible, cartel.Visible = true, false
+	pasando = false
+end
+gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+	task.spawn(pasar)
+end)
+function Interfaz.anunciar(a: Anuncio)
+	local ahora = visto
+	if ahora and ((a.grupo and ahora.grupo == a.grupo) or (a.fugaz and ahora.fugaz)) then
+		a.sub = a.sub or (if ahora.grupo == a.grupo then ahora.sub else nil)
+		pintarAnuncio(a)
+		return
+	end
+	for i, x in fila do
+		if x.titulo == a.titulo or (a.grupo and x.grupo == a.grupo) then
+			a.sub = a.sub or x.sub
+			fila[i] = a
+			return
 		end
 	end
-	if tipo == "mal" then -- un «no se puede» repetido no se amontona
-		for _, visto in aLaVista do
-			if visto == t then
-				return
+	if #fila >= 8 then -- demasiadas cosas juntas: se va primero lo que menos importa
+		for i, x in fila do
+			if x.color == COLORES.bien then
+				table.remove(fila, i)
+				break
 			end
 		end
 	end
-	table.insert(enEspera, { texto = t, tipo = tipo, caduca = if tipo == "mal" then os.clock() + 2 else math.huge })
-	sacarAvisos()
+	table.insert(fila, if a.urge then 1 else #fila + 1, a)
+	task.spawn(pasar)
 end
-
--- Mientras hay un letrero grande en la pantalla (venciste, te vencieron) los avisos salen debajo, para que no se encimen.
-local bajadas = 0
-function Interfaz.bajarAvisos(dura: number)
-	bajadas += 1
-	local esta = bajadas
-	avisos.Position = UDim2.fromScale(0.5, 0.43)
-	task.delay(dura, function()
-		if bajadas == esta then
-			avisos.Position = UDim2.new(0.5, 0, 0, 156)
-		end
-	end)
+-- Un texto del servidor. Los «no se puede» pasan primero, duran poco y tarde ya no se entienden.
+function Interfaz.avisar(t: string, tipo: string, grupo: string?)
+	local mal = tipo == "mal"
+	local largo = (utf8.len(t) or 0) > 46
+	Interfaz.anunciar({
+		titulo = t, color = COLORES[tipo] or COLORES.bien, dura = if mal then 1.6 elseif largo then 3 else 2.1,
+		grupo = grupo, urge = mal, fugaz = mal, caduca = if mal then os.clock() + 2 else nil,
+	})
 end
-
 function Interfaz.zona(nombre: string, peligro: boolean)
-	zona.Text = nombre
-	zona.TextColor3 = if peligro then Color3.fromRGB(255, 80, 60) else ORO
-	TweenService:Create(zona, TweenInfo.new(0.4), { TextTransparency = 0, TextStrokeTransparency = 0.3 }):Play()
-	task.delay(2.6, function()
-		if zona.Text == nombre then
-			TweenService:Create(zona, TweenInfo.new(0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Interfaz.anunciar({
+		titulo = (if peligro then "☠️ " else "📍 ") .. nombre, color = if peligro then COLORES.mal else ORO, dura = 1.7,
+		grupo = "zona", caduca = os.clock() + 5,
+	})
+end
+
+-- Sin energía no hay letrero: parpadea su barra.
+local energiaFondo = energia.Parent :: Frame
+local energiaBorde = borde(energiaFondo, COLORES.mal, 4)
+energiaBorde.Enabled = false
+local apagado = 0
+function Interfaz.sinEnergia()
+	apagado = os.clock() + 0.6
+	task.spawn(function()
+		while os.clock() < apagado do
+			energiaBorde.Enabled = not energiaBorde.Enabled
+			task.wait(0.1)
 		end
+		energiaBorde.Enabled = false
 	end)
 end
 
@@ -306,9 +338,6 @@ local function aparato(): string
 	return if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"
 end
 
-local tarjeta = marco(lienzo, UDim2.fromOffset(360, 122), UDim2.fromOffset(12, 174), FONDO, 0.05) -- premio conseguido (más abajo se llena)
-tarjeta.ZIndex = 10 -- encima del menú: ahí sale lo que da un cofre comprado
-
 -- Botones propios de los objetos. Con menos de 1024 px de ancho la barra de Roblox sólo enseña 3 casillas:
 -- en el celular, las pociones quedarían guardadas en plena pelea.
 local objetos = marco(acciones, UDim2.fromOffset(#Config.OrdenObjetos * 68, 64), UDim2.new())
@@ -334,12 +363,12 @@ end
 
 -- ===== Lo que ya trae Roblox =====
 -- La barra de objetos (abajo al centro), la lista de jugadores (arriba a la derecha) y el chat se dibujan SIEMPRE encima de lo nuestro.
--- Por eso todo lo nuestro va en los huecos: ataques abajo a la derecha; vida, menú y premios arriba a la izquierda.
+-- Por eso todo lo nuestro va en los huecos: ataques abajo a la derecha; vida y menú arriba a la izquierda; misión y anuncios arriba en medio.
 local function esCelular(): boolean
 	local cam = workspace.CurrentCamera
 	return aparato() == "tactil" and cam ~= nil and math.min(cam.ViewportSize.X, cam.ViewportSize.Y) <= 500
 end
-local function acomodarChat(alto: number) -- alto: lo que queda libre abajo de la tarjeta de premio
+local function acomodarChat(alto: number) -- alto: lo que queda libre abajo del menú
 	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
 	if chat and not esCelular() then -- en celular el chat está cerrado hasta que lo tocan: se queda como viene
 		local tablet = aparato() == "tactil" -- abajo taparía el control de caminar
@@ -377,7 +406,9 @@ task.spawn(function() -- al entrar, Roblox puede tardar un momento en tenerlos l
 	end
 end)
 local centro = 480 -- ancho que queda libre en medio, arriba
-for _, g in { mision, jefe, zona, avisos } :: { GuiObject } do
+-- La barra de arriba de Roblox está vacía en medio: esta pantalla (sin nada adentro) sólo sirve para medir ese hueco.
+local hueco = Piezas.pantalla("HuecoDeArriba", 0, Enum.ScreenInsets.TopbarSafeInsets)
+for _, g in { mision, jefe, cartel } :: { GuiObject } do
 	g.AnchorPoint = Vector2.new(0.5, 0)
 end
 objetos.AnchorPoint = Vector2.new(1, 1)
@@ -409,10 +440,17 @@ local function acomodar()
 	local tactil, celular, s = modo == "tactil", esCelular(), escala.Scale
 	-- La lista de jugadores ocupa unos 324 px (en celular no sale): lo de en medio se angosta para no quedar debajo.
 	centro = if esCelular() then 480 else math.clamp((gui.AbsoluteSize.X - 668) / escala.Scale, 300, 480)
-	mision.Size = UDim2.fromOffset(math.min(centro, 420), 52)
-	jefe.Size = UDim2.fromOffset(centro, 34)
-	zona.Size = UDim2.fromOffset(centro, 44)
-	avisos.Size = UDim2.fromOffset(centro, 160)
+	-- La tira de misión y anuncios va dentro de la barra de Roblox si cabe entre sus botones; así no le quita nada a la vista.
+	local ancho, grueso = if celular then 500 else math.min(centro, 440), if celular then 78 else 52
+	local p, t = hueco.AbsolutePosition - gui.AbsolutePosition, hueco.AbsoluteSize
+	local medio, mitad = gui.AbsoluteSize.X / 2, ancho * s / 2
+	local cabeArriba = t.Y >= 36 and p.Y < -20 and medio - mitad > p.X + 6 and medio + mitad < p.X + t.X - 6
+	tiraY = if cabeArriba then (p.Y + 4) / s else 10
+	misionTope.MaxTextSize, cartelTope.MaxTextSize = if celular then 32 else 26, if celular then 34 else 28
+	for _, g in { mision, cartel } do
+		g.Size, g.Position = UDim2.fromOffset(ancho, grueso), UDim2.new(0.5, 0, 0, tiraY)
+	end
+	jefe.Size, jefe.Position = UDim2.fromOffset(centro, 34), UDim2.new(0.5, 0, 0, tiraY + grueso + 8)
 	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo. En tablet, abajo está el chat: va junto, pero sin letras.
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
 	local corto = not cabe and modo == "tactil" and not esCelular()
@@ -420,8 +458,7 @@ local function acomodar()
 	botonMenu.Text = if corto then "🎒" else "🎒 Menú"
 	botonMenu.Size = UDim2.fromOffset(if corto then 48 elseif esCelular() then 150 else 120, alto)
 	botonMenu.Position = if cabe or corto then UDim2.fromOffset(286, 9) else UDim2.fromOffset(12, 120)
-	tarjeta.Position = UDim2.fromOffset(12, if cabe or corto then 120 else 130 + alto)
-	acomodarChat(gui.AbsoluteSize.Y - 314 * escala.Scale)
+	acomodarChat(gui.AbsoluteSize.Y - 190 * escala.Scale)
 
 	-- Los botones se miden en píxeles de verdad: el dedo mide lo mismo en cualquier pantalla.
 	local lado = if celular then 60 elseif tactil then 78 else 64 * s
@@ -490,6 +527,8 @@ end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
 escala:GetPropertyChangedSignal("Scale"):Connect(acomodar)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(acomodar)
+hueco:GetPropertyChangedSignal("AbsoluteSize"):Connect(acomodar)
+hueco:GetPropertyChangedSignal("AbsolutePosition"):Connect(acomodar)
 acomodar()
 
 local function equipada(tipo: string): (string?, number)
@@ -619,38 +658,13 @@ function Interfaz.pistaDeGolpe(si: boolean)
 end
 
 -- ===== Botín conseguido =====
-redondo(tarjeta, 16)
-local tarjetaBorde = borde(tarjeta, BLANCO, 4)
-local tIcono = texto(tarjeta, "", UDim2.fromOffset(84, 84), UDim2.fromOffset(16, 19))
-local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 29), UDim2.fromOffset(112, 9), true)
-local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 38), true)
-local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 42), UDim2.fromOffset(112, 71), true)
-Piezas.tope(tExtra, 22)
-tExtra.TextWrapped = true
-tarjeta.Visible = false
-type Premio = { icono: string, nombre: string, rareza: string, extra: string, color: Color3, grande: boolean }
-local cola: { Premio } = {}
-local mostrando = false
-local function mostrarPremios()
-	if mostrando then
-		return
-	end
-	mostrando = true
-	while #cola > 0 do
-		local p = table.remove(cola, 1) :: Premio
-		tIcono.Text, tNombre.Text, tRareza.Text, tExtra.Text = p.icono, p.nombre, p.rareza, p.extra
-		tRareza.TextColor3, tarjetaBorde.Color = p.color, p.color
-		tarjeta.Visible = true
-		tarjeta.Size = UDim2.fromOffset(300, 88)
-		TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 122) }):Play()
-		Efectos.sonido(if p.grande then "victoria" else "recoger", nil, if p.grande then 0.8 else 1)
-		if p.grande then
-			Efectos.sacudir(0.4)
-		end
-		task.wait(if #cola > 0 then 2 else 3.5)
-	end
-	tarjeta.Visible = false
-	mostrando = false
+local function premio(icono: string, nombre: string, sub: string, color: Color3, grande: boolean)
+	Interfaz.anunciar({
+		titulo = icono .. " " .. nombre, sub = sub, color = color, dura = if grande then 3.2 else 2.4,
+		alSalir = function()
+			Efectos.sonido(if grande then "victoria" else "recoger", nil, if grande then 0.8 else 1)
+		end,
+	})
 end
 -- `clave`: una reliquia ("Fuego|3") o una pieza de equipo ("espalda|JefeGuerra").
 function Interfaz.botin(clave: string, repetida: boolean, origen: string)
@@ -660,22 +674,16 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 			return -- la escena de sacarla ya la presenta
 		end
 		local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
-		table.insert(cola, {
-			icono = f.icono, nombre = f.nombre, rareza = r.icono .. " " .. r.nombre, color = r.color, grande = rareza >= 4,
-			extra = if repetida then `Ya tenías una igual o mejor: +{r.venta} 🪙` elseif r.extra ~= "" then r.extra else `De: {origen}`,
-		})
+		local extra = if repetida then `repetida: +{r.venta} 🪙` elseif r.extra ~= "" then r.extra else origen
+		premio(f.icono, f.nombre, `{r.icono} {r.nombre} · {extra}`, r.color, rareza >= 4 and not repetida)
 	else
 		local puesto, jefe = string.match(clave, "^(%a+)|(%a+)$")
 		local info = if puesto then Config.InfoPuestos[puesto] else nil
 		if not info or not puesto or not jefe then
 			return
 		end
-		table.insert(cola, {
-			icono = info.icono, nombre = Config.Equipo[jefe][puesto], rareza = "Equipo de jefe", color = Color3.fromRGB(255, 170, 60), grande = true,
-			extra = `De: {origen} · {info.texto}`,
-		})
+		premio(info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
 	end
-	task.spawn(mostrarPremios)
 end
 
 -- ===== «¡JALA!»: sacar un arma escondida a toques =====

@@ -172,7 +172,7 @@ end
 
 -- cuerpos de los enemigos
 M.modulo("ServerScriptService/Juego/Jugadores").estado(j).entidad.invulnerable = 1e9
-for _, tipo in { "JefePiedra", "JefeFaraon", "JefeGuerra", "Centinela", "Espiritu" } do
+for _, tipo in { "JefePiedra", "JefeFaraon", "JefeGuerra", "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" } do
 	local r
 	for _, x in M.workspace.Enemigos:GetChildren() do if x:GetAttribute("Tipo") == tipo then r = x end end
 	teletransportar(j, r.Position.X, r.Position.Z + 14) M.avanzar(0.6)
@@ -191,5 +191,21 @@ for _, tipo in { "JefePiedra", "JefeFaraon", "JefeGuerra", "Centinela", "Espirit
 		end
 		revisar(`{tipo}: su cuerpo no parpadea`, #siguen == 0, table.concat(siguen, ", "))
 	end
+end
+
+-- cofres: cerrados, y abiertos con el tesoro adentro
+for _, q in { { "elegido", "Elegido" }, { "comun1", "Común" }, { "raro1", "Raro" }, { "infernal2", "Infernal" } } do
+	local c
+	for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("CofreId") == q[1] then c = x end end
+	local lejos = (c.CFrame * M.CFrame.new(0, 0, -18)).Position
+	teletransportar(j, lejos.X, lejos.Z) M.avanzar(1)
+	local function modelo()
+		for _, x in M.workspace:GetDescendants() do
+			if x.Name == "CofreDibujado" and (x:FindFirstChildWhichIsA("BasePart").Position - c.Position).Magnitude < 9 then return x end
+		end
+	end
+	informe(`{q[2]}: cerrado no parpadea`, partesDe(modelo()), 0.01, 0.06)
+	abrirCofre(j, q[1]) M.avanzar(0.45)
+	informe(`{q[2]}: abierto no parpadea`, partesDe(modelo()), 0.01, 0.06)
 end
 fin()

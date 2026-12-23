@@ -3,6 +3,7 @@ M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+for _, x in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do x.alerta = 0 end -- que nadie se meta en el duelo
 local a, b = M.entrar("Ana"), M.entrar("Beto")
 robot(a) robot(b)
 M.avanzar(4)

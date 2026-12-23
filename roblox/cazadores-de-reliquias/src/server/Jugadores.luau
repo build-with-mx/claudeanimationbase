@@ -52,8 +52,9 @@ end
 function Jugadores.todos(): { [Player]: Estado }
 	return estados
 end
-function Jugadores.aviso(j: Player, texto: string, tipo: string?)
-	Remotos.Aviso:FireClient(j, texto, tipo or "bien")
+-- Salen de uno en uno. Uno nuevo del mismo `grupo` cambia al que estaba formado (subiste a 4 y luego a 5: basta con el 5).
+function Jugadores.aviso(j: Player, texto: string, tipo: string?, grupo: string?)
+	Remotos.Aviso:FireClient(j, texto, tipo or "bien", grupo)
 end
 
 -- Freno: una misma acción no se acepta más seguido que `espera` segundos.
@@ -258,7 +259,7 @@ function Jugadores.darExp(j: Player, cantidad: number)
 		if h and h.Health > 0 then
 			h.Health = h.MaxHealth
 		end
-		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! Tienes {p.puntos} puntos para repartir en el menú 🎒`, "nivel")
+		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! {p.puntos} puntos por repartir en el menú 🎒`, "nivel", "nivel")
 		local pos = Jugadores.posicion(j)
 		if pos then
 			Combate.efecto("nivel", pos, { pos = pos })
@@ -366,7 +367,7 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 		end
 	end
 	if not nuevo then
-		Jugadores.aviso(j, `{f.icono} {f.corto} sube a nivel {nivel}`, "bien")
+		Jugadores.aviso(j, `{f.icono} {f.corto} sube a nivel {nivel}`, "bien", "sube" .. familia)
 	end
 	local pos = Jugadores.posicion(j)
 	if pos then
@@ -588,7 +589,7 @@ local function derrotaPvP(e: Estado)
 		Combate.efecto("victoria", r.Position, { quien = agresor.UserId, victima = id, nombre = e.jugador.DisplayName, pos = r.Position, meme = Jugadores.memeDe(g) })
 	end
 	if os.clock() - (g.victimas[id] or -1e9) < Config.PvP.RepetirVictima then
-		Jugadores.aviso(agresor, "Ya venciste a este jugador hace poco: sin premio", "mal")
+		Jugadores.aviso(agresor, `⚔️ Venciste a {e.jugador.DisplayName} · fue hace poco: sin premio`, "nivel", "victoria")
 		return
 	end
 	g.victimas[id] = os.clock()
@@ -597,8 +598,8 @@ local function derrotaPvP(e: Estado)
 	publicar(e)
 	g.partida.victorias += 1
 	g.partida.monedas += botin
-	Jugadores.aviso(agresor, `⚔️ ¡Venciste a {e.jugador.DisplayName}! +{botin} monedas`, "nivel")
-	Jugadores.aviso(e.jugador, `💀 {agresor.DisplayName} te venció. Perdiste {botin} monedas`, "mal")
+	Jugadores.aviso(agresor, `⚔️ Venciste a {e.jugador.DisplayName} · +{botin} 🪙`, "nivel", "victoria")
+	Jugadores.aviso(e.jugador, `💀 Te venció {agresor.DisplayName} · −{botin} 🪙`, "mal", "derrota")
 	Jugadores.darExp(agresor, Config.PvP.Exp)
 	Jugadores.expVictoria(agresor, Config.Reliquia.ExpPorJugador, e.entidad.usos[agresor])
 end

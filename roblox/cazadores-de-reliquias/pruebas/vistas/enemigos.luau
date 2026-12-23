@@ -9,9 +9,26 @@ M.avanzar(3)
 M.workspace.CurrentCamera.ViewportSize = { X = 640, Y = 400 }
 J.estado(j).entidad.invulnerable = 1e9
 teletransportar(j, 0, -100) M.avanzar(2.5)
-for _, tipo in { "Centinela", "Espiritu" } do
-	local g = enemigoCerca(raiz(j).Position, function(x) return x.Name == tipo end)
-	M.foto({ nombre = tipo, de = j, cam = { g.Position.X + 6, 6, g.Position.Z + 12, g.Position.X, 3.5, g.Position.Z } })
+-- los chicos: de frente, en guardia, preparando el golpe y soltándolo
+local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
+for _, tipo in CHICOS do Config.Enemigos[tipo].alerta, Config.Enemigos[tipo].velocidad = 0, 0 end
+for _, tipo in CHICOS do
+	local g
+	for _, x in M.workspace.Enemigos:GetChildren() do if x.Name == tipo then g = g or x end end
+	teletransportar(j, g.Position.X, g.Position.Z + 24) M.avanzar(1)
+	local frente, lado = g.CFrame.LookVector, g.CFrame.RightVector
+	local alto = Config.Enemigos[tipo].altura
+	local function foto(nombre, adelante, aUnLado, sube)
+		local c = g.Position + frente * adelante + lado * aUnLado
+		M.foto({ nombre = tipo .. nombre, de = j, campo = 42, cam = { c.X, alto / 2 + sube, c.Z, g.Position.X, alto / 2 + 0.2, g.Position.Z } })
+	end
+	foto("-1", 10, 3.4, 1.2)
+	foto("-2", -8, -7, 2)
+	local gesto = if Config.Enemigos[tipo].orbes then "orbes" else "golpe"
+	M.modulo("ServerScriptService/Juego/Combate").efecto("gesto", g.Position, { raiz = g, gesto = gesto, dur = 0.6 })
+	M.avanzar(0.46) foto("-3", 9, 5, 1.4)
+	M.avanzar(0.16) foto("-4", 9, 5, 1.4)
+	M.avanzar(1)
 end
 for _, tipo in Config.OrdenJefes do
 	local z = Config.Enemigos[tipo].jefe.zona

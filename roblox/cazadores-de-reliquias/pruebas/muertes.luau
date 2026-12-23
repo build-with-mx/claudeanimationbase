@@ -9,7 +9,7 @@ local a, b, c = M.entrar("Ana"), M.entrar("Beto"), M.entrar("Caro")
 robot(a) robot(b) robot(c)
 M.avanzar(4)
 local ea, eb = J.estado(a), J.estado(b)
-local function letrero(j, t) for _, x in j.PlayerGui.Cine:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, t, 1, true) then return true end end return false end
+local function letrero(j, t) for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, t, 1, true) then return true end end return false end
 local function memes(lado, desde) -- qué memes oyó cada quien
 	local r = {}
 	for _, s in M.ultimosSonidos do
@@ -43,7 +43,7 @@ for n, f in Hab.Orden do
 	M.avanzar(0.6)
 	if hum(b).Health > 0 or not raiz(b).Anchored or raiz(b).Position.Y > 4 then table.insert(mal, f) end
 	if not (firme(cuerpo, a) and firme(cuerpo, b) and firme(cuerpo, c)) then table.insert(mal, f .. " cae como trapo") end
-	if not letrero(b, "TE VENCIÓ ANA") or not letrero(a, "VENCISTE A BETO") then table.insert(detalles, f .. " sin letrero") end
+	if not letrero(b, "Te venció Ana") or not letrero(a, "Venciste a Beto") then table.insert(detalles, f .. " sin letrero") end
 	local de = memes(a, t)
 	local suyos = memes(b, t)
 	if #de ~= 1 or de[1] ~= Config.Memes[n].id or #suyos ~= 1 or #memes(c, t) ~= 1 then table.insert(detalles, `{f}: memes {table.concat(de, ",")}`) end
@@ -86,7 +86,7 @@ M.pulsar(a, "Menu")
 -- caer sin que te venza nadie
 teletransportar(b, 0, -100) M.avanzar(1.5)
 t = M.tiempo() hum(b).Health = 0 M.avanzar(0.5)
-revisar("Caer solo: sin meme ni culpable", letrero(b, "CAÍSTE") and #memes(b, t) == 0)
+revisar("Caer solo: sin meme ni culpable", letrero(b, "Caíste") and #memes(b, t) == 0)
 M.avanzar(6)
 revisar("Los colores vuelven al reaparecer", vivo(b) and (function() for _, x in M.servicios.Lighting:GetChildren() do if x.d.lado == b and x.Name == "Luto" and math.abs(x.d.p.Saturation) > 0.01 then return false end end return true end)())
 -- cuerpos de otra estatura: piernas cortas y largas (Roblox deja que cada quien elija la suya)

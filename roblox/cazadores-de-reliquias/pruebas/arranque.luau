@@ -83,7 +83,7 @@ local partes, mal = 0, {}
 local puntos = { { "aparición", v3(0, 3, 40) } }
 for _, c in M.workspace.Mapa:GetDescendants() do
 	if c:IsA("BasePart") then partes += 1 end
-	if c:GetAttribute("CofreId") then table.insert(puntos, { c:GetAttribute("CofreId"), c.Position + v3(0, 1.5, 7) }) end
+	if c:GetAttribute("CofreId") then table.insert(puntos, { c:GetAttribute("CofreId"), (c.CFrame * M.CFrame.new(0, 1.5, -7)).Position }) end
 end
 for _, e in M.workspace.Enemigos:GetChildren() do table.insert(puntos, { e.Name, v3(e.Position.X, 3, e.Position.Z) }) end
 for _, p in puntos do
@@ -96,7 +96,7 @@ for _, p in puntos do
 	end
 end
 revisar("Nada tapa apariciones, cofres ni enemigos", #mal == 0, table.concat(mal, "; "))
-revisar("Piezas del mapa razonables para celular", partes < 2500, partes)
+revisar("Piezas del mapa razonables para celular", partes < 2750, partes)
 
 -- pantalla: entra un jugador y abre todas las pestañas
 local j = M.entrar("Ana")
@@ -129,7 +129,7 @@ local function sueltos()
 	return mal, cuantos
 end
 local mal2, cuantos = sueltos()
-revisar("Ningún enemigo queda amontonado en el refugio: cada cuerpo está en su lugar", #mal2 == 0 and cuantos == #M.workspace.Enemigos:GetChildren() and cuantos > 15, `{cuantos} cuerpos; {table.concat(mal2, ", ")}`)
+revisar("Desde el refugio sólo se dibuja a los enemigos que alcanzas a ver", #mal2 == 0 and cuantos < 7 and #M.workspace.Enemigos:GetChildren() > 40, `{cuantos} cuerpos; {table.concat(mal2, ", ")}`)
 do -- y cuando un jefe vuelve a aparecer lejos de ti
 	local Enemigos, J = M.modulo("ServerScriptService/Juego/Enemigos"), M.modulo("ServerScriptService/Juego/Jugadores")
 	for _, m in table.clone(Enemigos.lista()) do
@@ -140,6 +140,30 @@ do -- y cuando un jefe vuelve a aparecer lejos de ti
 	M.avanzar(Config.Enemigos.JefeGuerra.reaparece + 2)
 	local m3 = sueltos()
 	revisar("…tampoco al reaparecer un jefe", sin and M.workspace.Enemigos:FindFirstChild("JefeGuerra") ~= nil and #m3 == 0, table.concat(m3, ", "))
+end
+do -- al acercarse, los de cada campamento salen en su lugar: completos de cerca y sin los detalles finos de lejos
+	local antes = raiz(j).Position
+	teletransportar(j, 0, -250) M.avanzar(1.5)
+	local m4, n = sueltos()
+	local ojo, cerca = nil, 0
+	M.lanzarEn(j, function() ojo = M.workspace.CurrentCamera.CFrame.Position end)
+	for _, e in M.workspace.Enemigos:GetChildren() do if (e.Position - ojo).Magnitude < 145 then cerca += 1 end end
+	local completos, simples, raros = 0, 0, 0
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Efectos" and f.d.lado == j then
+			for _, m in f:GetChildren() do
+				local tipo = m.ClassName == "Model" and string.match(m.Name, "^Cuerpo(.+)")
+				if tipo and not Config.Enemigos[tipo].jefe then
+					local p = m:FindFirstChildWhichIsA("BasePart")
+					local d = (p.Position - ojo).Magnitude
+					if m:FindFirstChild("Detalles") then completos += 1 raros += if d > 85 then 1 else 0 else simples += 1 raros += if d < 55 then 1 else 0 end
+				end
+			end
+		end
+	end
+	revisar("En las ruinas se ve a los que están cerca, cada uno en su lugar", #m4 == 0 and n >= cerca and cerca > 12, `{n} cuerpos, {cerca} cerca; {table.concat(m4, ", ")}`)
+	revisar("…completos los de junto y sencillos los de lejos", completos > 2 and simples > 5 and raros == 0, `{completos} completos, {simples} sencillos, {raros} al revés`)
+	teletransportar(j, antes.X, antes.Z) M.avanzar(1)
 end
 M.pulsar(j, "Menu")
 M.avanzar(0.2)

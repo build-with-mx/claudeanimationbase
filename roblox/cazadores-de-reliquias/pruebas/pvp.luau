@@ -121,8 +121,11 @@ revisar("Sin puntos no sube atributos", ea.partida.atributos.Vida == 0 and ea.pa
 ea.partida.monedas = 9999
 M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)
 revisar("No compra fuera del refugio", ea.partida.monedas == 9999)
-abrirCofre(a, "infernal1") M.avanzar(0.1)
-revisar("No abre cofres a distancia", ea.partida.cofres.infernal1 == nil)
+local bien, cofre = raiz(a).CFrame, nil
+for _, c in M.workspace.Mapa:GetChildren() do if c:GetAttribute("CofreId") == "raro3" then cofre = c end end
+raiz(a).CFrame = cofre.CFrame * M.CFrame.new(0, 0, -4.6) M.avanzar(0.4) -- con trampas: de golpe, sin que el servidor lo haya movido
+revisar("Quien se teletransporta con trampas no alcanza a llevarse el cofre", ea.partida.cofres.raro3 == nil)
+raiz(a).CFrame = bien M.avanzar(0.1)
 teletransportar(a, 0, 20) M.avanzar(1.2) teletransportar(a, 0, 20) M.avanzar(1.2)
 M.avanzar(3)
 M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)

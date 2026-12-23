@@ -328,33 +328,10 @@ function Cine.tarjeta(arriba: string, nombre: string, abajo: string, color: Colo
 	end)
 end
 
--- Letrero que cae de golpe en el centro (venciste, te vencieron).
-function Cine.grito(t: string, debajo: string, color: Color3, dura: number)
-	local l = letrero(t, 0.2, 0.05, 0.2, 0.9)
-	l.TextColor3 = color
-	l.TextTransparency = 0
-	l.Rotation = -4
-	animar(l, 0.22, { Size = UDim2.fromScale(0.7, 0.115), Position = UDim2.fromScale(0.15, 0.24) }, Enum.EasingStyle.Back)
-	local s = letrero(debajo, 0.045, 0.2, 0.365, 0.6)
-	task.delay(0.2, function()
-		animar(s, 0.25, { TextTransparency = 0 })
-	end)
-	task.delay(dura, function()
-		quitar(l, 0.35)
-		quitar(s, 0.35)
-	end)
-end
-
-function Cine.victoria(nombre: string, meme: string, color: Color3)
-	zoom = 9
-	Cine.lineas(color, 0.6)
-	Cine.grito("¡VENCISTE A " .. Piezas.mayusculas(nombre) .. "!", meme, color, 2.2)
-end
 -- Al morir, el mundo se queda sin color hasta que vuelves a aparecer.
-function Cine.derrota(quien: string?)
+function Cine.derrota()
 	poner(luto, -0.05, 0.15, -0.85, Color3.fromRGB(225, 225, 240), 0.8)
 	zoomMeta = -10
-	Cine.grito(if quien then "TE VENCIÓ " .. Piezas.mayusculas(quien) else "CAÍSTE", "Vuelves al refugio en un momento…", Color3.fromRGB(255, 90, 80), 3)
 end
 function Cine.revivir()
 	TweenService:Create(luto, TweenInfo.new(0.5), { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = BLANCO }):Play()

@@ -92,10 +92,11 @@ function Piezas.boton(padre: Instance, t: string, tam: UDim2, pos: UDim2, color:
 	Piezas.redondo(b, 12)
 	return b
 end
-function Piezas.tope(g: GuiObject, tam: number)
+function Piezas.tope(g: GuiObject, tam: number): UITextSizeConstraint
 	local c = Instance.new("UITextSizeConstraint")
 	c.MaxTextSize = tam
 	c.Parent = g
+	return c
 end
 function Piezas.relleno(g: GuiObject, f: number)
 	local p = Instance.new("UIPadding")

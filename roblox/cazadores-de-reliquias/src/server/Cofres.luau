@@ -1,5 +1,6 @@
 --!strict
 -- Cofres personales: cada jugador tiene su propio tiempo de espera, nadie te roba el botín.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -11,21 +12,17 @@ local Mapa = require(script.Parent.Mapa)
 local Cofres = {}
 local azar = Random.new()
 
-local function abrir(j: Player, cofre: Mapa.Cofre)
-	local e = Jugadores.estado(j)
-	local pos = Jugadores.posicion(j)
-	if not e or not pos or (pos - cofre.parte.Position).Magnitude > 16 then
-		return
-	end
+local ALCANCE = 6.5 -- studs desde el centro: basta con arrimarse
+
+local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 	local info = Config.Cofres[cofre.tipo]
 	local p = e.partida
 	local ahora = os.time()
 	local listo = p.cofres[cofre.id] or 0
+	if ahora < listo or (cofre.tipo == "Elegido" and listo > 0) then
+		return -- vacío: se ve abierto y con lo que le falta
+	end
 	if cofre.tipo == "Elegido" then
-		if listo > 0 then
-			Jugadores.aviso(j, "Ya recibiste tu primer poder", "mal")
-			return
-		end
 		p.cofres[cofre.id] = 1
 		j:SetAttribute("Cofre_" .. cofre.id, 1)
 		local poderes = {} -- ninguno débil contra el primer jefe: sería empezar con desventaja
@@ -39,10 +36,6 @@ local function abrir(j: Player, cofre: Mapa.Cofre)
 		Jugadores.darConsumible(j, "PocionVida", 3)
 		Jugadores.mision(j, "cofre")
 	else
-		if ahora < listo then
-			Jugadores.aviso(j, `Este cofre se vuelve a llenar en {math.ceil((listo - ahora) / 60)} min`, "mal")
-			return
-		end
 		p.cofres[cofre.id] = ahora + info.espera
 		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
 		Jugadores.darMonedas(j, info.monedas)
@@ -61,22 +54,26 @@ local function abrir(j: Player, cofre: Mapa.Cofre)
 	Combate.efecto("cofre", cofre.parte.Position, { pos = cofre.parte.Position, tipo = cofre.tipo })
 end
 
+-- Se abren con sólo llegar: ni letrero ni botón que estorbe en el celular.
 function Cofres.iniciar(mapa: Mapa.Datos)
-	for _, cofre in mapa.cofres do
-		local info = Config.Cofres[cofre.tipo]
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Abrir"
-		prompt.ObjectText = info.nombre
-		prompt.HoldDuration = 0.5
-		prompt.MaxActivationDistance = 12
-		prompt.RequiresLineOfSight = false
-		prompt.KeyboardKeyCode = Enum.KeyCode.T -- E ya es una habilidad
-		prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
-		prompt.Parent = cofre.parte
-		prompt.Triggered:Connect(function(j)
-			abrir(j, cofre)
-		end)
-	end
+	task.spawn(function()
+		while true do
+			task.wait(0.15)
+			for _, j in Players:GetPlayers() do
+				local e, pos = Jugadores.estado(j), Jugadores.posicion(j)
+				local antes = if e then e.ultimaPos else nil
+				-- quien se teletransporta con trampas no alcanza a llevarse nada: todavía no pasa la revisión de `vigilar`
+				if e and pos and antes and Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude < 90 then
+					for _, cofre in mapa.cofres do
+						local d = cofre.parte.Position - pos
+						if d.X * d.X + d.Z * d.Z < ALCANCE * ALCANCE and math.abs(d.Y) < 7 then
+							abrir(j, e, cofre)
+						end
+					end
+				end
+			end
+		end
+	end)
 end
 
 return Cofres
