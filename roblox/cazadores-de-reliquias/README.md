@@ -142,6 +142,26 @@ Para venderlos:
 
 Los cofres y las esencias nunca se venden por Robux.
 
+## Publicarlo
+
+1. En Studio: **Archivo → Publicar / File → Publish**. Ponle nombre, descripción, género, el icono y las portadas de la carpeta `imagenes/`:
+   - `icono-del-juego.png` (512 × 512)
+   - `portada-guardian.png`, `portada-faraon.png` y `portada-guerra.png` (1920 × 1080)
+
+   También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
+2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
+3. Para abrirlo a todos: otra vez **Archivo → Publicar**, **Continuar** y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance).
+4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay tres jefes y una zona roja para todos).
+
+Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
+
+| Quién puede jugar | Qué pide Roblox |
+|---|---|
+| Personas de 16 años o más, y tus «trusted friends» | **Gratis.** Cuenta con al menos 2 días y comprobar tu edad |
+| Todas las edades | Además: verificar la cuenta, verificación en dos pasos, pasar una evaluación (100 partidas de jugadores frecuentes de 16 o más en 60 días), el cuestionario completo de contenido **y** una cuota de 1,000 Robux por juego —la devuelven si mantiene 25 jugadores frecuentes por 60 días— o 2 meses de Roblox Plus/Premium |
+
+Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es para llegar a menores de 16.
+
 ## Archivos
 
 | Archivo | Qué hace |
