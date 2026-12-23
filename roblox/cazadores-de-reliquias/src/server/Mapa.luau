@@ -86,13 +86,14 @@ local function arbol(x: number, z: number, vivo: boolean)
 end
 
 local cofres: { Cofre } = {}
-local function cofre(id: string, tipo: string, x: number, z: number)
+local function cofre(id: string, tipo: string, x: number, z: number, piso: number?)
 	local info = Config.Cofres[tipo]
-	local parte = pieza(if tipo == "Elegido" then "CofreElegido" else "Cofre", Vector3.new(6, 3, 4), CFrame.new(x, 1.5, z), info.color, Enum.Material.Wood)
+	local y = piso or 0
+	local parte = pieza(if tipo == "Elegido" then "CofreElegido" else "Cofre", Vector3.new(6, 3, 4), CFrame.new(x, y + 1.5, z), info.color, Enum.Material.Wood)
 	parte:SetAttribute("CofreId", id)
-	local tapa = adorno(pieza("Tapa", Vector3.new(6.2, 1.4, 4.2), CFrame.new(x, 3.7, z), info.color:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Wood))
+	local tapa = adorno(pieza("Tapa", Vector3.new(6.2, 1.4, 4.2), CFrame.new(x, y + 3.7, z), info.color:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Wood))
 	tapa.Parent = parte
-	local cierre = adorno(pieza("Cierre", Vector3.new(1.2, 1.4, 0.4), CFrame.new(x, 2.8, z + 2.1), Color3.fromRGB(255, 215, 90), Enum.Material.Neon))
+	local cierre = adorno(pieza("Cierre", Vector3.new(1.2, 1.4, 0.4), CFrame.new(x, y + 2.8, z + 2.1), Color3.fromRGB(255, 215, 90), Enum.Material.Neon))
 	cierre.Parent = parte
 	luz(cierre, info.color, 14, 2)
 	table.insert(cofres, { id = id, tipo = tipo, parte = parte } :: Cofre)
@@ -178,6 +179,84 @@ local function secretos(camara: CFrame)
 		local vela = adorno(cilindro("Vela", 0.7, 2, base * CFrame.new(k * 6.4, 1, 5), Color3.fromRGB(220, 210, 235), Enum.Material.SmoothPlastic))
 		local llama = adorno(pieza("Llama", Vector3.new(0.5, 0.9, 0.5), vela.CFrame + Vector3.new(0, 1.4, 0), luna, Enum.Material.Neon))
 		luz(llama, luna, 12, 1.4)
+	end
+end
+
+-- Coliseo de la zona roja: la arena redonda donde se enfrentan los cazadores. Cuatro entradas para que nadie quede
+-- acorralado, columnas rotas para cubrirse y el cofre infernal sobre el altar del centro.
+local COLISEO = Vector3.new(0, 0, 300)
+local RADIO_COLISEO = 62
+local function coliseo()
+	local brasa, brillo = Color3.fromRGB(255, 96, 40), Color3.fromRGB(255, 128, 48)
+	local losa, negra, tela = Color3.fromRGB(138, 112, 102), Color3.fromRGB(94, 76, 76), Color3.fromRGB(122, 16, 22)
+	local centro = CFrame.new(COLISEO)
+	for i, d in { 124, 96, 56 } do -- círculos dibujados en el suelo, como un reloj de sol
+		aroSuelo(COLISEO, d, 0.8, 0.05 + (i - 1) * 0.09, brillo, if i == 2 then negra else losa, Enum.Material.Cobblestone)
+	end
+	for i = 0, 11 do
+		local giro = centro * CFrame.Angles(0, i / 12 * math.pi * 2 + math.pi / 12, 0)
+		adorno(pieza("Raya", Vector3.new(0.5, 0.2, 18.6), giro * CFrame.new(0, 0.1, -38), brillo, Enum.Material.Neon))
+		if i % 3 == 1 then -- las flechas largas señalan las cuatro entradas
+			adorno(pieza("Raya", Vector3.new(0.7, 0.2, 40), giro * CFrame.Angles(0, math.rad(-45), 0) * CFrame.new(0, 0.2, -38), brillo, Enum.Material.Neon))
+		end
+	end
+
+	-- altar de tres escalones con el cofre arriba
+	for i, d in { 26, 21, 16 } do
+		cilindro("Escalon", d, 0.8 * i, CFrame.new(COLISEO + Vector3.new(0, 0.4 * i, 0)), if i == 2 then losa else negra, Enum.Material.Slate)
+	end
+	adorno(cilindro("AltarInfernal", 12, 0.1, CFrame.new(COLISEO + Vector3.new(0, 2.44, 0)), Color3.fromRGB(255, 50, 30), Enum.Material.Neon)).Transparency = 0.35
+	cofre("infernal1", "Infernal", COLISEO.X, COLISEO.Z, 2.4)
+	luz(Obra.vacio("Resplandor", Vector3.one, CFrame.new(COLISEO + Vector3.new(0, 13, 0))), Color3.fromRGB(255, 110, 70), 60, 2)
+	local chispas = Obra.vacio("Chispas", Vector3.new(110, 1, 110), CFrame.new(COLISEO + Vector3.new(0, 0.6, 0)))
+	Obra.nube(chispas, { color = Color3.fromRGB(255, 170, 80), color2 = Color3.fromRGB(255, 60, 30), tamano = 0.5, tamano2 = 0.15, vida = 5, rapidez = 5, porSegundo = 14, brilla = 1, cae = 0.6, abre = 35 })
+
+	local tapas: { Vector3 } = {}
+	for i = 0, 15 do
+		local cuarto, orden = i // 4, i % 4 -- en cada cuarto: pilar, grada, grada, pilar
+		local a = math.rad(cuarto * 90 + 17 + ({ 0, 18.5, 37.5, 56 })[orden + 1])
+		local dir = Vector3.new(math.sin(a), 0, -math.cos(a))
+		local cf = CFrame.lookAt(COLISEO + dir * (RADIO_COLISEO + 5), COLISEO)
+		if orden % 3 == 0 then -- a los lados de cada entrada: pilar alto con su estandarte
+			local alto = 30 + i % 3 * 3
+			pieza("Pilar", Vector3.new(10, 3, 10), cf * CFrame.new(0, 1.5, 0), negra, Enum.Material.Slate)
+			pieza("Pilar", Vector3.new(7, alto, 7), cf * CFrame.new(0, alto / 2, 0), losa, Enum.Material.Cobblestone)
+			pieza("Pilar", Vector3.new(9.4, 2.8, 9.4), cf * CFrame.new(0, alto, 0) * CFrame.Angles(0, 0.2, math.rad(i % 3 * 3 - 3)), negra, Enum.Material.Slate)
+			Obra.estandarte(cf * CFrame.new(0, alto - 11, -3.9), tela, brillo)
+			table.insert(tapas, (cf * CFrame.new(0, alto - 1, 0)).Position)
+		else -- entre entrada y entrada: gradas rotas y fuego
+			for k = 0, 2 do
+				local ancho = 23 + k * 2 - azar:NextNumber(0, 4)
+				pieza("Grada", Vector3.new(ancho, 5 + k * 5, 6), cf * CFrame.new(azar:NextNumber(-1, 1), 2.5 + k * 2.5, 3 + k * 6), if k == 1 then losa else negra, Enum.Material.Cobblestone)
+			end
+			if orden == 1 then
+				Obra.brasero(cf * CFrame.new(-11.5, 0, -6), brasa)
+			end
+		end
+	end
+	for _, k in { -1, 1 } do -- dos gigantes encapuchados vigilan desde el fondo
+		local cf = CFrame.lookAt(COLISEO + Vector3.new(k * 34, 0, 86), COLISEO + Vector3.new(0, 0, 10))
+		for i = 0, 4 do
+			pieza("Estatua", Vector3.new(15 - i * 1.7, 8, 10 - i), cf * CFrame.new(0, 4 + i * 7.6, 0), negra, Enum.Material.Slate)
+		end
+		for _, lado in { -1, 1 } do
+			pieza("Estatua", Vector3.new(4, 16, 5), cf * CFrame.new(lado * 5.6, 27, -2.5) * CFrame.Angles(math.rad(35), 0, math.rad(-lado * 14)), negra, Enum.Material.Slate)
+			adorno(pieza("Ojo", Vector3.new(1, 0.45, 0.4), cf * CFrame.new(lado * 1.1, 42, -3.9), brillo, Enum.Material.Neon))
+		end
+		pieza("Estatua", Vector3.new(8.4, 9, 8), cf * CFrame.new(0, 42, 0), negra, Enum.Material.Slate).Shape = Enum.PartType.Ball
+		adorno(pieza("Sombra", Vector3.new(4.4, 5, 1), cf * CFrame.new(0, 41.6, -3.4), Color3.fromRGB(12, 12, 18), Enum.Material.SmoothPlastic))
+		emblema(cf * CFrame.new(0, 29, -6), 2.2, brillo)
+	end
+	for i = 1, #tapas do -- las cadenas cuelgan sobre las gradas, no sobre las entradas
+		local a, b = tapas[i], tapas[i % #tapas + 1]
+		if (a - b).Magnitude > 40 then
+			Obra.cadena(a, b, 9)
+		end
+	end
+	for i = 0, 3 do -- cobertura adentro, siempre bajita para no perder de vista al rival
+		local p = COLISEO + CFrame.Angles(0, math.pi / 4 + i * math.pi / 2, 0) * Vector3.new(0, 0, -33)
+		pieza("Base", Vector3.new(7, 1.6, 7), CFrame.new(p + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, i, 0), negra, Enum.Material.Slate)
+		cilindro("Columna", 4.6, 7 + i % 2 * 3, CFrame.new(p + Vector3.new(0, 5 + i % 2 * 1.5, 0)), losa, Enum.Material.Limestone)
 	end
 end
 
@@ -366,7 +445,7 @@ function Mapa.construir(): Datos
 		while puestos < cuantos and intentos < 600 do
 			intentos += 1
 			local p = Vector3.new(azar:NextNumber(-185, 185), 0, azar:NextNumber(z0, z1))
-			local libre = math.abs(p.X) > 22 and math.abs(p.Z + 260) > 24
+			local libre = math.abs(p.X) > 22 and math.abs(p.Z + 260) > 24 and (p - COLISEO).Magnitude > RADIO_COLISEO + 34
 			for _, q in libres do
 				libre = libre and (q - p).Magnitude > 22
 			end
@@ -400,17 +479,12 @@ function Mapa.construir(): Datos
 
 	-- ===== Zona roja =====
 	local rojo = Color3.fromRGB(255, 50, 30)
-	for _, c in { { "infernal1", "Infernal", 0, 300 }, { "infernal2", "Infernal", -165, 430 }, { "infernal3", "Infernal", 165, 430 }, { "raro4", "Raro", -160, 200 }, { "raro5", "Raro", 160, 200 } } :: { { any } } do
+	coliseo()
+	for _, c in { { "infernal2", "Infernal", -165, 430 }, { "infernal3", "Infernal", 165, 430 }, { "raro4", "Raro", -160, 200 }, { "raro5", "Raro", 160, 200 } } :: { { any } } do
 		cofre(c[1], c[2], c[3], c[4])
 		table.insert(libres, Vector3.new(c[3], 0, c[4]))
 	end
-	local altar = adorno(cilindro("AltarInfernal", 50, 0.3, CFrame.new(0, 0.15, 300), rojo, Enum.Material.Neon))
-	altar.Transparency = 0.6
-	for i = 0, 7 do
-		local a = i / 8 * math.pi * 2 + 0.39
-		columna(math.cos(a) * 34, 300 + math.sin(a) * 34, if i % 2 == 0 then 20 else 9, QUEMADA, i % 2 == 0)
-	end
-	for _, p in { Vector3.new(0, 0, 300), Vector3.new(-187, 0, 300), Vector3.new(-168, 0, 300) } do
+	for _, p in { Vector3.new(-187, 0, 300), Vector3.new(-168, 0, 300) } do
 		table.insert(libres, p)
 	end
 	secretos(camara)
