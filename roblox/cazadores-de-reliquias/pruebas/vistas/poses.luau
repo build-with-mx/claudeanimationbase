@@ -18,7 +18,7 @@ for _, f in { "Espada", "Lanza", "Martillo", "Guadana", "Arco", "Fuego" } do
 		e.energia, e.recargas = 200, {}
 		if i > 1 then teletransportar(j, 118, 70) mirar(j, v3(180, 3, 70)) M.avanzar(1.6) end
 		local h = fam.habilidades[i]
-		M.pulsar(j, (if fam.tipo == "arma" then "Arma" else "Poder") .. i)
+		atacar(j, i)
 		M.avanzar(math.max(0.04, (h.retraso or 0.1) + 0.02))
 		local p = raiz(j).Position
 		M.foto({ nombre = f .. i, de = j, cuerpo = true, cam = { p.X + 3, p.Y + 2.5, p.Z + 10, p.X + 1, p.Y + 0.4, p.Z } })

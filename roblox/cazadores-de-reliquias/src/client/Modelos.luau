@@ -307,7 +307,7 @@ local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 			end
 		end
 		pon(V(0.36, 0.92, 2.2), P(0, 0, -5.3), c1, VIDRIO)
-		pon(V(0.4, 0.32, 2.4), P(0, 0, -5.4), c2)
+		pon(V(0.4, 0.32, 2.4), P(0, 0, -5.46), c2)
 		return (pon(V(0.24, 0.66, 0.66), P(0, 0, -6.6) * FILO, c1))
 	end,
 	-- Un relámpago tieso: zigzag hacia adelante y hacia atrás de la empuñadura.
@@ -400,7 +400,7 @@ local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 			local y, z, ang = 0.05, -0.5, 16
 			for k = 0, 3 do
 				local a = math.rad(ang)
-				local cf = P(i * (0.42 + k * 0.05), y + math.sin(a) * largo / 2, z - math.cos(a) * largo / 2) * gira(ang)
+				local cf = P(i * (0.42 + k * 0.058), y + math.sin(a) * largo / 2, z - math.cos(a) * largo / 2) * gira(ang)
 				pon(V(0.2 - k * 0.03, 0.42 - k * 0.09, largo + 0.1), cf, noche, LISO)
 				punta = pon(V(0.12 - k * 0.015, 0.15 - k * 0.015, largo + 0.12), cf * P(0, -0.24 + k * 0.045, 0), c1)
 				y += math.sin(a) * largo
@@ -423,7 +423,7 @@ local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 		aroFijo(planeta, DE_PIE, 2.06, 0.5, c1)
 		for i = 0, 7 do
 			local cf = centro * gira(i * 45)
-			pon(V(0.24, 1.32, 0.42), cf * P(0, 0, -1.6), if i % 2 == 0 then noche else plata, METAL)
+			pon(V(if i % 2 == 0 then 0.28 else 0.24, 1.32, 0.42), cf * P(0, 0, -1.6), if i % 2 == 0 then noche else plata, METAL)
 			if i ~= 4 then -- la cuchilla que quedaría en la mano
 				pon(V(0.12, 0.62, 0.62), cf * P(0, 0, -1.95) * FILO, if i % 2 == 0 then c1 elseif despierta >= 1 then brillo else c2)
 			end

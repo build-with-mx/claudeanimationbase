@@ -21,16 +21,18 @@ Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni
 
 | Acción | PC | Celular | Mando |
 |---|---|---|---|
-| Golpe básico de lo que llevas | Clic | Botón del ataque | R2 |
-| Ataques del **arma** | Q, E, R | Fila «Arma» | X, Y, L2 (con el arma en la mano) |
-| Ataques del **poder** | Z, X, C, V | Fila «Poder» | X, Y, L2 (con el poder en la mano) |
-| Cambiar arma ↔ poder | F o la barra | La barra | L1 / R1 |
+| Golpe básico de lo que llevas | Clic | Tocar la pantalla (dejar el dedo quieto golpea sin parar) | R2 |
+| Las 3 habilidades de lo que llevas | Q, E, R | Los botones alrededor del de saltar | X, Y, L2 |
+| Cambiar arma ↔ poder | F, 1 y 2, o la barra | Tocarlo en la barra | L1 / R1 |
 | Esquivar | Shift izquierdo o G | 👟 | B |
+| 🎯 Fijar la mirada | Ctrl izquierdo | El botón chico de la mira | Cruceta derecha |
 | Usar un objeto | Sacarlo de la barra y clic | Su botón (abajo a la derecha, arriba de los ataques) | Sacarlo de la barra y R2 |
 | Abrir cofre, jalar arma, altar | T | Tocar el letrero | El botón del letrero |
 | Menú | M | 🎒 | Cruceta abajo (la cruceta lo recorre, B lo cierra) |
 
-La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo); en celular y mando apunta solo al rival más cercano de enfrente. En celular se juega con la pantalla acostada.
+Hay **un solo grupo de botones**: el de lo que llevas en la mano, sea arma o poder. Con el poder en la mano, el golpe básico lanza tu poder si el rival está lejos y pega con su arma conjurada si está cerca (la Espada de brasas del fuego, el Khopesh maldito del Faraón…).
+
+La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo). En celular y con mando se apunta solo al rival más conveniente (el que esté cerca y hacia donde miras tú o la cámara; una flecha lo señala); si tocas a uno, el golpe va para él. Con la **mirada fija** tu personaje ve siempre hacia donde apunta la cámara, camines hacia donde camines, y los ataques salen hacia el centro de la pantalla. En celular se juega con la pantalla acostada.
 
 En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox sólo enseña 3 casillas; las demás cosas siguen en su inventario. Por eso ahí los objetos tienen además su propio botón, y las armas se equipan también desde el menú. Si aprietas Shift 5 veces seguidas, Windows abre una ventana suya: para eso está la G.
 
@@ -51,7 +53,7 @@ Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efec
 
 ![Mapa visto desde arriba](imagenes/mapa.png)
 
-## Reliquias: 7 armas y 7 poderes, 56 ataques
+## Reliquias: 7 armas y 7 poderes, 56 ataques (y 7 armas conjuradas)
 
 | | De cofres y jefes | De un jefe | Escondidas | Con pase |
 |---|---|---|---|---|

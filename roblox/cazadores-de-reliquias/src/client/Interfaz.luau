@@ -475,7 +475,8 @@ local function acomodar()
 	end
 	local dibujo = pintarMando(esquiva.mando, Enum.KeyCode.ButtonB)
 	esquiva.tecla.Text = if modo == "pc" then "Shift/G" elseif modo == "mando" and not dibujo then "B" else ""
-	fija.tecla.Text = if modo == "pc" then "Ctrl" elseif pintarMando(fija.mando, Enum.KeyCode.DPadRight) or modo ~= "mando" then "" else "▶"
+	dibujo = pintarMando(fija.mando, Enum.KeyCode.DPadRight)
+	fija.tecla.Text = if modo == "pc" then "Ctrl" elseif modo == "mando" and not dibujo then "▶" else ""
 	pintarMando(menuMando, Enum.KeyCode.DPadDown)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
@@ -735,6 +736,7 @@ end
 
 -- ===== Flecha de misión =====
 local flecha = Instance.new("BillboardGui")
+flecha.Name = "Flecha"
 flecha.Size = UDim2.fromOffset(70, 80)
 flecha.StudsOffset = Vector3.new(0, 7, 0)
 flecha.AlwaysOnTop = true

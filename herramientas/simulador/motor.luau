@@ -200,6 +200,8 @@ local v2
 v2 = simple(V2, "Vector2", { "X", "Y" }, { Lerp = function(a, b, t) return v2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t) end })
 V2.__sub = function(a, b) return v2(a.X - b.X, a.Y - b.Y) end
 V2.__add = function(a, b) return v2(a.X + b.X, a.Y + b.Y) end
+V2.__mul = function(a, b) return if type(b) == "number" then v2(a.X * b, a.Y * b) elseif type(a) == "number" then v2(a * b.X, a * b.Y) else v2(a.X * b.X, a.Y * b.Y) end
+V2.__div = function(a, b) return if type(b) == "number" then v2(a.X / b, a.Y / b) else v2(a.X / b.X, a.Y / b.Y) end
 local ud = simple(UD, "UDim", { "Scale", "Offset" })
 local ud2 = simple(UD2, "UDim2", { "X", "Y" })
 local UDim2 = {
@@ -410,7 +412,7 @@ local POR_CLASE = {
 	end,
 	Humanoid = function(p)
 		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
-		p.UseJumpPower, p.BreakJointsOnDeath, p.HipHeight, p.RigType = true, true, 2, Enum.HumanoidRigType.R15
+		p.UseJumpPower, p.BreakJointsOnDeath, p.HipHeight, p.RigType, p.CameraOffset = true, true, 2, Enum.HumanoidRigType.R15, v3()
 	end,
 	GuiObject = function(p)
 		p.Visible, p.Size, p.Position, p.Text, p.BackgroundTransparency, p.TextTransparency, p.TextStrokeTransparency = true, UDim2.new(), UDim2.new(), "", 0, 0, 1
@@ -424,7 +426,7 @@ local POR_CLASE = {
 	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn = true, Enum.ZIndexBehavior.Global, true end,
 	ScreenGui = function(p)
 		local v = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
-		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X, v.Y - 58)
+		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize, p.AbsolutePosition = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X, v.Y - 58), v2(0, 0)
 	end,
 	UIScale = function(p) p.Scale = 1 end,
 	UIStroke = function(p) p.Color, p.Thickness, p.Transparency, p.Enabled = c3(), 1, 0, true end,

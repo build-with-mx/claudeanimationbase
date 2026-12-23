@@ -50,7 +50,7 @@ local function apuntarA(p)
 	local x, y = enPantalla(p)
 	M.raton = M.v2(x, y)
 	e.recargas, e.energia, punto = {}, 200, nil
-	M.pulsar(j, "Poder" .. area) M.avanzar(0.25)
+	atacar(j, area) M.avanzar(0.25)
 	return punto
 end
 teletransportar(j, 0, -100) M.avanzar(1.2)
@@ -122,7 +122,7 @@ for i = 1, 10 do
 	e.recargas, e.energia = {}, 200
 	local v = m.vida
 	M.raton = M.v2(enPantalla(m.raiz.Position))
-	M.pulsar(j, "Arma1") M.avanzar(1)
+	atacar(j, 1) M.avanzar(1)
 	quitado[i] = v - m.vida
 end
 revisar("El básico con Rework II remata cada 5 golpes", quitado[1] > 0 and quitado[5] > quitado[1] * 1.3 and quitado[10] > quitado[6] * 1.3 and math.abs(quitado[6] - quitado[1]) < 1, table.concat(quitado, " "))
@@ -145,7 +145,7 @@ if muro then
 	M.avanzar(0.2)
 	antes = m.vida
 	e.recargas, e.energia = {}, 200
-	M.remoto(j, "Usar", "poder", 1, m.pos) M.avanzar(1.2)
+	M.remoto(j, "Usar", "Fuego", 1, m.pos) M.avanzar(1.2)
 	revisar("Un disparo pegado a la pared no la atraviesa", m.vida == antes, `{antes} → {m.vida}`)
 else
 	revisar("Hay un muro donde probar el disparo", false)
@@ -205,16 +205,16 @@ e.recargas, e.energia = {}, 200
 M.avanzar(espera + 1)
 van = usos(j)
 e.entidad.aturdido = M.tiempo() + 0.5 -- el golpe que lo aturde y su botón se cruzan en el camino
-M.pulsar(j, "Arma" .. largo) M.avanzar(1)
+atacar(j, largo) M.avanzar(1)
 local fallo = usos(j) == van
-M.pulsar(j, "Arma" .. largo) M.avanzar(0.3)
+atacar(j, largo) M.avanzar(0.3)
 revisar("Si te aturden justo al atacar, no pierdes la recarga", fallo and usos(j) == van + 1 and espera > 3, `{espera} s de recarga`)
 -- tras un atorón llegan varios juntos: cada uno rechazado avisa por su cuenta
 M.avanzar(1)
 e.recargas, e.energia = {}, 200
 local rebotados = {}
 M.lanzarEn(j, function() M.servicios.ReplicatedStorage.Remotos.NoSalio.OnClientEvent:Connect(function(id) rebotados[id] = true end) end)
-for _, i in { 1, 1, largo } do M.remoto(j, "Usar", "arma", i, raiz(j).Position + v3(0, 0, -5)) end
+for _, i in { 1, 1, largo } do M.remoto(j, "Usar", "Espada", i, raiz(j).Position + v3(0, 0, -5)) end
 M.avanzar(0.3)
 revisar("Si varios ataques llegan juntos, cada uno que no salió avisa", rebotados.Espada1 and rebotados["Espada" .. largo] == true)
 -- y si tiembla, llega un poco antes y se acepta… pero sin atacar más rápido
@@ -224,15 +224,15 @@ van = usos(j)
 local inicio = M.tiempo()
 while M.tiempo() - inicio < 20 do
 	e.energia = 200
-	M.remoto(j, "Usar", "arma", 1, raiz(j).Position + v3(0, 0, -5))
+	M.remoto(j, "Usar", "Espada", 1, raiz(j).Position + v3(0, 0, -5))
 	M.avanzar(0.05)
 end
 local hechos = usos(j) - van
 revisar("Machacar el botón no ataca más rápido que la recarga", hechos <= 20 / cada + 2 and hechos >= 20 / cada - 3, `{hechos} golpes en 20 s, lo justo son {math.floor(20 / cada)}`)
 van = usos(j)
 M.avanzar(1.5)
-M.remoto(j, "Usar", "arma", 1, raiz(j).Position + v3(0, 0, -5)) M.avanzar(cada - 0.1)
-M.remoto(j, "Usar", "arma", 1, raiz(j).Position + v3(0, 0, -5)) M.avanzar(0.3)
+M.remoto(j, "Usar", "Espada", 1, raiz(j).Position + v3(0, 0, -5)) M.avanzar(cada - 0.1)
+M.remoto(j, "Usar", "Espada", 1, raiz(j).Position + v3(0, 0, -5)) M.avanzar(0.3)
 revisar("Un golpe que llega una décima antes no se pierde", usos(j) == van + 2, usos(j) - van)
 
 -- objetos en pantallas angostas: la barra de Roblox sólo enseña 3 casillas
@@ -281,11 +281,11 @@ e.entidad.golpeado = 0
 e.partida.mision = mision("cambiar")
 M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.2)
 local function dice(t) for x in textos() do if string.find(x, t, 1, true) then return true end end return false end
-local pc = dice("(tecla Z)")
+local pc = dice("(tecla 2 o F)") and dice("haz clic")
 aparato(812, 375, "Touch")
-local cel = dice("(toca su primer botón)") and not dice("(tecla Z)")
+local cel = dice("(tócalo en la barra de abajo)") and dice("toca la pantalla") and not dice("tecla")
 aparato(1920, 1080, "Gamepad")
-revisar("La misión nombra el botón de tu aparato", pc and cel and dice("R2") and not dice("[poder]"))
+revisar("La misión nombra el botón de tu aparato", pc and cel and dice("L1/R1") and dice("R2") and not dice("[poder]") and not dice("[golpe]"))
 local function dibujosDeMando()
 	local n = 0
 	for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "ImageLabel" and x.Image ~= "" then n += 1 end end
@@ -295,7 +295,7 @@ local conMando = dibujosDeMando()
 aparato(1920, 1080, "KeyboardAndMouse")
 local enPC = dibujosDeMando()
 aparato(1920, 1080, "Gamepad") aparato(812, 375, "Touch")
-revisar("Al dejar el mando se borran los dibujos de sus botones", conMando >= 10 and enPC == 0 and dibujosDeMando() == 0, `{conMando} → {enPC} y {dibujosDeMando()}`)
+revisar("Al dejar el mando se borran los dibujos de sus botones", conMando == 6 and enPC == 0 and dibujosDeMando() == 0, `{conMando} → {enPC} y {dibujosDeMando()}`)
 
 -- menú en celular
 aparato(812, 375, "Touch")
@@ -333,10 +333,10 @@ darReliquia(j, "Espada", 1)
 local salieron = 0
 for k = 1, 10 do
 	e.recargas, e.energia = {}, 200
-	local z = j.PlayerScripts.Combate.Arma1
+	local z = j.PlayerScripts.Combate.Basico
 	M.lanzarEn(j, function() z.Pressed:Fire() end)
 	M.avanzar(0.45 + k * 0.04)
-	M.lanzarEn(j, function() j.PlayerScripts.Combate.Arma2.Pressed:Fire() end)
+	M.lanzarEn(j, function() j.PlayerScripts.Combate.Ataque2.Pressed:Fire() end)
 	local _, ult
 	for _ = 1, 10 do M.avanzar(0.05) _, ult = usos(j) if ult == "Espada2" then salieron += 1 break end end
 	M.lanzarEn(j, function() z.Released:Fire() end)
@@ -350,8 +350,9 @@ M.remoto(j, "Equipar", "Espada") M.avanzar(0.4)
 salieron = 0
 for k = 1, 20 do
 	e.recargas, e.energia = {}, 200
-	local quiero = if k % 2 == 0 then "Espada2" else "Fuego1" -- también el primer botón del poder, con el arma en la mano
-	local basico, especial = j.PlayerScripts.Combate.Basico, j.PlayerScripts.Combate[if k % 2 == 0 then "Arma2" else "Poder1"]
+	local quiero = if k % 2 == 0 then "Espada2" else "Fuego2" -- con el arma y con el poder
+	local basico, especial = j.PlayerScripts.Combate.Basico, j.PlayerScripts.Combate.Ataque2
+	M.remoto(j, "Equipar", string.sub(quiero, 1, -2)) M.avanzar(0.4)
 	local function clic()
 		M.lanzarEn(j, function() basico.Pressed:Fire() end) M.avanzar(0.05)
 		M.lanzarEn(j, function() basico.Released:Fire() end) M.avanzar(0.05)
@@ -361,8 +362,7 @@ for k = 1, 20 do
 	local salio = false
 	for _ = 1, 6 do clic() local _, ult = usos(j) salio = salio or ult == quiero end
 	salieron += if salio then 1 else 0
-	M.remoto(j, "Equipar", "Espada")
-	M.avanzar(Hab.Familias.Espada.habilidades[2].espera + 0.3)
+	M.avanzar(5)
 end
 revisar("…y dando clics rápidos también sale siempre", salieron == 20, `{salieron} de 20`)
 

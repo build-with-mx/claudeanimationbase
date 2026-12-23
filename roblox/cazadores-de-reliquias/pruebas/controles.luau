@@ -127,7 +127,7 @@ revisar("El gatillo derecho da el golpe básico", usos(j) == van + 1, usos(j) - 
 -- mantener el golpe y abrir el chat: el chat se traga el aviso de soltar la tecla
 UIS.PreferredInput = M.Enum.PreferredInput.KeyboardAndMouse
 darReliquia(j, "Fuego", 1)
-local z = j.PlayerScripts.Combate.Poder1
+local z = j.PlayerScripts.Combate.Basico
 M.lanzarEn(j, function() z.Pressed:Fire() end)
 van = usos(j)
 M.avanzar(2)
@@ -136,19 +136,19 @@ M.lanzarEn(j, function() caja.IsFocused = true end)
 M.avanzar(0.3)
 van = usos(j)
 M.avanzar(3)
-revisar("Mantener Z repite el ataque, y al escribir en el chat se detiene", seguidos >= 2 and usos(j) == van, `{seguidos} seguidos, {usos(j) - van} escribiendo`)
+revisar("Mantener el clic repite el ataque, y al escribir en el chat se detiene", seguidos >= 2 and usos(j) == van, `{seguidos} seguidos, {usos(j) - van} escribiendo`)
 M.lanzarEn(j, function() caja.IsFocused = false end)
 M.avanzar(1)
 revisar("…y no vuelve solo al cerrar el chat", usos(j) == van)
--- el dedo se resbala fuera del botón y se levanta: aunque el botón no se entere, deja de golpear
+-- caminar con un pulgar y golpear con el otro
 UIS.PreferredInput = M.Enum.PreferredInput.Touch
 M.avanzar(0.3)
 cam.ViewportSize = { X = 844, Y = 390 }
-M.avanzar(0.3)
-local boton = seVe("🔥")
+M.palanca(j)
+M.avanzar(0.6)
 local otro = M.dedo(j, 100, 330)
 otro.mover(140, 300)
-local dedo = M.dedo(j, boton.x + boton.w / 2, boton.y + boton.h / 2)
+local dedo = M.dedo(j, 560, 150)
 van = usos(j)
 M.avanzar(2)
 seguidos = usos(j) - van
@@ -156,15 +156,24 @@ otro.soltar(true) -- el otro pulgar suelta la palanca: sigue golpeando
 van = usos(j)
 M.avanzar(1.5)
 local sigue = usos(j) - van
-dedo.boton = nil
-dedo.mover(400, 100)
-dedo.soltar()
+dedo.mover(400, 100) -- el dedo se resbala antes de levantarse
+dedo.soltar(true)
 M.avanzar(0.4)
 van = usos(j)
 M.avanzar(3)
-revisar("En celular, si el dedo se sale del botón antes de levantarse, no te quedas golpeando solo", seguidos >= 2 and sigue >= 1 and usos(j) == van, `{seguidos} con el dedo puesto, {sigue} al soltar la palanca, {usos(j) - van} después`)
+revisar("En celular se camina con un dedo y se golpea con otro, y al levantarlo se detiene", seguidos >= 2 and sigue >= 1 and usos(j) == van, `{seguidos} caminando, {sigue} al soltar la palanca, {usos(j) - van} después`)
+-- los botones de habilidad responden al bajar el dedo, una sola vez
+e.energia, e.recargas = 200, {}
+van = usos(j)
+local bh = seVe(M.modulo("ReplicatedStorage/Compartido/Habilidades").Familias.Fuego.habilidades[2].icono)
+local hd = M.dedo(j, bh.x + bh.w / 2, bh.y + bh.h / 2)
+M.avanzar(0.3)
+local _, cual = usos(j)
+hd.mover(bh.x - 200, bh.y)
+hd.soltar()
+M.avanzar(1)
+revisar("El botón de una habilidad la lanza al tocarlo, sin golpe básico de más", cual == "Fuego2" and usos(j) == van + 1, `{cual}, {usos(j) - van} ataques`)
 -- tocar la pantalla
-M.palanca(j)
 local function toque(x, y, dura, mueve)
 	M.avanzar(1)
 	local antes = usos(j)
@@ -186,7 +195,7 @@ revisar("Tocar un botón o la barra de objetos no golpea", toque(bm.x + 10, bm.y
 UIS.PreferredInput = M.Enum.PreferredInput.KeyboardAndMouse
 
 -- flecha de la misión
-local function flecha() for _, x in j.PlayerGui:GetChildren() do if x.ClassName == "BillboardGui" then return x.Enabled end end return nil end
+local function flecha() return j.PlayerGui.Flecha.Enabled end
 for i, m in Config.Misiones do if m.id == "cazar" then e.partida.mision = i end end
 M.lanzarEn("servidor", function() J.publicar(e) end)
 teletransportar(j, 0, 0) M.avanzar(0.6)

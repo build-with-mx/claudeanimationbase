@@ -30,7 +30,7 @@ local function pelear(filtro, segundos, hasta)
 				if d < lejos + 4 then
 					mirar(j, x.Position)
 					turno += 1
-					M.pulsar(j, if turno % 7 == 0 then "Arma2" elseif turno % 11 == 0 then "Arma4" elseif turno % 5 == 0 then "Arma3" elseif turno % 6 == 0 then "Poder2" elseif turno % 13 == 0 then "Poder3" else "Basico")
+					atacar(j, if turno % 7 == 0 then 2 elseif turno % 11 == 0 then 4 elseif turno % 5 == 0 then 3 else 1)
 					if turno % 40 == 0 then M.pulsar(j, "Cambiar") end
 				end
 			else
@@ -51,8 +51,8 @@ abrirCofre(j, "elegido") M.avanzar(0.5)
 revisar("El primer cofre da un poder y avanza la misión", atr(j, "Poder") ~= "" and mision() == "cambiar", `{atr(j, "Poder")} a los {math.floor(M.tiempo())} s`)
 abrirCofre(j, "elegido") M.avanzar(0.5)
 revisar("El Cofre del Elegido regala 3 pociones", e.partida.consumibles.PocionVida == 3)
-M.pulsar(j, "Poder1") M.avanzar(0.5)
-revisar("Usa el poder con su propio botón", atr(j, "Modo") == "poder" and mision() == "cazar", `{atr(j, "Modo")} {mision()}`)
+M.pulsar(j, "Cambiar") M.avanzar(0.4) atacar(j, 1) M.avanzar(0.5)
+revisar("Saca el poder y lo usa con el mismo golpe", atr(j, "Modo") == "poder" and mision() == "cazar", `{atr(j, "Modo")} {mision()}`)
 M.pulsar(j, "Cambiar") M.avanzar(0.4)
 revisar("F vuelve al arma", atr(j, "Modo") == "arma")
 ir(0, -95, 5)

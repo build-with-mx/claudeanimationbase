@@ -413,7 +413,11 @@ function PINTORES.Probabilidades(): number
 end
 
 function PINTORES.Guia(): number
-	local y = linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", 0, ORO)
+	local y = linea("Cómo se pelea:", 0, ORO)
+	y = linea("👊 Toca la pantalla (clic en PC, R2 con mando) para dar tu golpe básico; déjala presionada para seguir golpeando. Los 3 botones son las habilidades de lo que llevas en la mano, arma o poder: tócalo en la barra de abajo para sacarlo (F en PC, L1/R1 con mando).", y)
+	y = linea("✨ Con el poder en la mano, de lejos lanzas tu poder y de cerca pegas con su propia arma.", y)
+	y = linea("🎯 Fija la mirada (Ctrl en PC, cruceta derecha con mando): tu personaje ve siempre hacia donde apunta la cámara, aunque camines de lado, y ahí salen tus ataques.", y) + 4
+	y = linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", y, ORO)
 	local anchos = { 126, 74, 84, 84, 84, 100, 100 }
 	local function fila(f: GuiObject, dy: number, celdas: { string }, color: Color3?)
 		local x = 8
@@ -436,7 +440,9 @@ function PINTORES.Guia(): number
 	y = linea("Todo lo que existe:", y, ORO)
 	for _, familia in Habilidades.Orden do
 		local f = Habilidades.Familias[familia]
-		local c = caja(136, y)
+		local cerca = f.cerca
+		local alto = if cerca then 160 else 136
+		local c = caja(alto, y)
 		local donde = if f.origen == "escondida" then "🗝️ Arma escondida" else deDonde(familia)
 		texto(c, `{f.icono} {f.nombre}   {Habilidades.relacion(familia)}   · {donde}`, UDim2.fromOffset(W - 24, 24), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
 		for i, h in f.habilidades do
@@ -445,7 +451,10 @@ function PINTORES.Guia(): number
 			local marca = if not r then `{i}.` elseif i <= num("Abre" .. familia) then "✅" else `🔒 Nv {Config.nivelQuePide(r, i, 0)}`
 			texto(c, `{marca}  {h.icono} {h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 10 + i * 24), true)
 		end
-		y += 146
+		if cerca and f.conjuro then
+			texto(c, `De cerca  {cerca.icono} {f.conjuro}: {string.lower(cerca.texto)}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 130), true).TextColor3 = CLARO
+		end
+		y += alto + 10
 	end
 	return y
 end

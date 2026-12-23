@@ -37,16 +37,16 @@ e.entidad.invulnerable = 1e9
 local function avisoCon(t) for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, t, 1, true) and x.Visible then return true end end return false end
 
 revisar("Una espada nueva sólo tiene su primer ataque", atr(j, "RelEspada") == 1)
-for i = 2, 4 do M.pulsar(j, "Arma" .. i) M.avanzar(0.35) end
+for i = 2, 4 do atacar(j, i) M.avanzar(0.35) end
 revisar("Los demás están cerrados y lo dice", usos(j) == 0 and avisoCon("se desbloquea con Espada en nivel"))
-for i = 2, 4 do M.remoto(j, "Usar", "arma", i, v3(0, 0, -200)) M.avanzar(0.35) end
+for i = 2, 4 do M.remoto(j, "Usar", "Espada", i, v3(0, 0, -200)) M.avanzar(0.35) end
 revisar("El servidor tampoco los deja (trampas)", usos(j) == 0)
 
 -- se sube peleando: la experiencia sale del daño hecho de verdad
 local x = enemigoCerca(raiz(j).Position)
 teletransportar(j, x.Position.X, x.Position.Z + 7) mirar(j, x.Position) M.avanzar(0.2)
 local vida = x:GetAttribute("Vida")
-mirar(j, x.Position) M.pulsar(j, "Arma1") M.avanzar(0.5)
+mirar(j, x.Position) atacar(j, 1) M.avanzar(0.5)
 local hecho = vida - x:GetAttribute("Vida")
 revisar("Pegar da experiencia a la reliquia", hecho > 0 and atr(j, "RelExpEspada") == math.floor(hecho * Config.Reliquia.ExpPorDano + 1e-6), `{hecho} de daño, {atr(j, "RelExpEspada")} exp`)
 local niveles = {}
@@ -59,7 +59,7 @@ for _, meta in { 2, 5, 9 } do
 	revisar(`Nivel {meta}: se abre el ataque {cual} y avisa`, atr(j, "RelEspada") == meta and avisoCon(Hab.Familias.Espada.habilidades[cual].nombre))
 	e.energia = 100
 	local antes = usos(j)
-	M.pulsar(j, "Arma" .. cual) M.avanzar(1.2)
+	atacar(j, cual) M.avanzar(1.2)
 	revisar(`…y se puede usar`, usos(j) == antes + 1)
 	M.avanzar(3)
 end
@@ -88,15 +88,15 @@ for _, x in { { 8, 1 }, { 9, 2 }, { 17, 2 }, { 18, 3 }, { 26, 3 }, { 27, 4 } } d
 	if cerrado <= 4 then
 		local antes = usos(j)
 		e.energia, e.recargas = 200, {}
-		M.pulsar(j, "Arma" .. cerrado) M.avanzar(0.4)
-		M.remoto(j, "Usar", "arma", cerrado, v3(0, 0, -200)) M.avanzar(0.4)
+		atacar(j, cerrado) M.avanzar(0.4)
+		M.remoto(j, "Usar", "Lanza", cerrado, v3(0, 0, -200)) M.avanzar(0.4)
 		if usos(j) ~= antes then table.insert(pasos, `MAL usó {cerrado}`) end
 	end
 end
 revisar("Una infernal abre en 9, 18 y 27, ni antes ni con trampas", not string.find(table.concat(pasos, " "), "MAL"), table.concat(pasos, " "))
 e.energia, e.recargas = 200, {}
 local van = usos(j)
-M.pulsar(j, "Arma4") M.avanzar(0.6)
+atacar(j, 4) M.avanzar(0.6)
 revisar("…y en 27 ya sirve", usos(j) == van + 1)
 
 -- subir de rareza no quita lo que ya abriste, sólo encarece lo que falta
@@ -107,7 +107,7 @@ M.lanzarEn("servidor", function() J.darObjeto(j, "Martillo", 8, "p") end) M.avan
 M.remoto(j, "Equipar", "Martillo") M.avanzar(4)
 e.energia, e.recargas = 200, {}
 van = usos(j)
-M.pulsar(j, "Arma3") M.avanzar(1)
+atacar(j, 3) M.avanzar(1)
 revisar("Al subir de rareza conserva nivel y ataques", comun == 3 and atr(j, "AbreMartillo") == 3 and atr(j, "RelMartillo") == 5 and usos(j) == van + 1)
 hasta("Martillo", 10)
 revisar("…y el que faltaba ahora pide lo de su rareza", atr(j, "AbreMartillo") == 3 and ranura(27) and not ranura(9))

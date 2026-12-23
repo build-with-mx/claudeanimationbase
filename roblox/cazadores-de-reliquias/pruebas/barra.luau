@@ -1,4 +1,4 @@
--- La barra normal de Roblox, las dos secciones de ataques, los objetos y la zona de mejoras.
+-- La barra normal de Roblox, los ataques de lo que llevas en la mano, los objetos y la zona de mejoras.
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -15,8 +15,8 @@ local usos = contarUsos()
 local function nombres() local l = {} for _, t in M.barra(j) do table.insert(l, t.Name) end return table.concat(l, " | ") end
 local function enMano() local t = j.Character:FindFirstChildOfClass("Tool") return t and t.Name or "nada" end
 revisar("Empieza con la espada en la mano y en la barra", string.find(enMano(), "Espada") ~= nil and #M.barra(j) == 1 and atr(j, "Modo") == "arma", nombres())
-M.pulsar(j, "Poder1") M.avanzar(0.3)
-revisar("Sin poder, el botón de poder no hace nada", usos(j) == 0 and atr(j, "Modo") == "arma")
+M.pulsar(j, "Cambiar") M.avanzar(0.3)
+revisar("Sin poder, cambiar no hace nada", string.find(enMano(), "Espada") ~= nil and atr(j, "Modo") == "arma")
 
 M.lanzarEn("servidor", function()
 	J.darObjeto(j, "Fuego", 2, "p") J.darObjeto(j, "Lanza", 4, "p") J.darObjeto(j, "Maldicion", 6, "p")
@@ -30,9 +30,36 @@ revisar("Se ve en la mano", j.Character:FindFirstChild("EnMano") ~= nil)
 M.pulsar(j, "Basico") M.avanzar(0.6)
 local n, ultima = usos(j)
 revisar("El clic usa el golpe básico de lo que llevas", n == 1 and ultima == "Fuego1", ultima)
-M.pulsar(j, "Arma2") M.avanzar(0.3)
+-- un solo grupo de botones: el de lo que llevas en la mano
+local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local function botones() -- los tres dibujos que se ven
+	local r = {}
+	for _, b in j.PlayerGui.Reliquias:GetDescendants() do
+		if b.ClassName == "TextLabel" and b.Parent.ClassName == "TextButton" and b.Text ~= "" then r[b.Text] = true end
+	end
+	return r
+end
+local function ensena(f)
+	local b, si = botones(), true
+	for i = 2, 4 do si = si and b[Hab.Familias[f].habilidades[i].icono] == true end
+	return si
+end
+e.partida.experiencia.Fuego, e.partida.abiertos.Fuego = Config.expHasta(30), 4
+M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.2)
+revisar("Con el poder en la mano, los tres botones son del poder", ensena("Fuego") and not ensena("Espada"))
+atacar(j, 2) M.avanzar(0.5)
 n, ultima = usos(j)
-revisar("Un botón del arma saca el arma solo", ultima == "Espada2" and atr(j, "Modo") == "arma" and string.find(enMano(), "Espada") ~= nil, `{ultima}, en la mano: {enMano()}`)
+revisar("…y lanzan sus habilidades", ultima == "Fuego2" and atr(j, "Modo") == "poder", ultima)
+M.pulsar(j, "Cambiar") M.avanzar(0.5)
+revisar("F saca el arma y los mismos botones pasan a ser del arma", string.find(enMano(), "Espada") ~= nil and ensena("Espada") and not ensena("Fuego"), enMano())
+atacar(j, 2) M.avanzar(0.5)
+n, ultima = usos(j)
+revisar("…y ahora lanzan las del arma", ultima == "Espada2" and atr(j, "Modo") == "arma", ultima)
+-- tocas la barra y golpeas en el mismo instante, antes de que el servidor sepa que cambiaste
+M.tocarBarra(j, "Fuego") atacar(j, 1) M.avanzar(0.4)
+n, ultima = usos(j)
+revisar("Cambiar y golpear al instante usa lo que acabas de sacar", ultima == "Fuego1", ultima)
+e.partida.experiencia.Fuego, e.partida.abiertos.Fuego = 0, 1
 M.tocarBarra(j, "Lanza") M.avanzar(0.3)
 revisar("Cambiar de arma desde la barra", atr(j, "Arma") == "Lanza|4" and atr(j, "Modo") == "arma")
 M.tocarBarra(j, "Lanza") M.avanzar(0.3)

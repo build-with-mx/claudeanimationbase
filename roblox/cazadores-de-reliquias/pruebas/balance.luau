@@ -24,7 +24,7 @@ for _, f in Hab.Orden do
 	for paso = 1, 200 do
 		if plano(raiz(a).Position - raiz(b).Position).Magnitude > 9 then teletransportar(a, -40, 165) teletransportar(b, -40, 158) end
 		mirar(a, raiz(b).Position)
-		for i = 4, 1, -1 do M.pulsar(a, (if tipo == "arma" then "Arma" else "Poder") .. i) end
+		for i = 4, 1, -1 do atacar(a, i) end
 		M.avanzar(0.1)
 		local v = hum(b).Health
 		total += math.max(0, antes - v) -- golpe por golpe: con tanta vida, la que se cura sola taparía los golpes

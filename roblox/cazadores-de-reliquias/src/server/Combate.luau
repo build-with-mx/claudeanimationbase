@@ -317,10 +317,11 @@ function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: nu
 	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework })
 end
 
--- ¿Hay a quien pegarle de cerca? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
+-- ¿Hay a quien pegarle de cerca, sin una pared en medio? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
 local function alAlcance(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): boolean
 	for _, b in enCono(a, desde, dir, alcance) do
-		if Combate.puedeDanar(a, b) then
+		local p = b.posicion()
+		if p and Combate.puedeDanar(a, b) and not workspace:Raycast(desde, Vector3.new(p.X - desde.X, 0, p.Z - desde.Z), rayos) then
 			return true
 		end
 	end

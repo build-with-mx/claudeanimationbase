@@ -28,13 +28,13 @@ teletransportar(a, 0, -100) M.avanzar(2.5)
 local buena, energia = raiz(a).CFrame, e.energia
 raiz(a).d.p.CFrame = M.CFrame.new(0 / 0, 0 / 0, 0 / 0)
 for _ = 1, 4 do
-	M.remoto(a, "Usar", "arma", 1, v3(0, 3, -110)) M.remoto(a, "Esquivar") M.remoto(a, "Usar", "arma", 2, v3(0 / 0, 0, 0))
+	M.remoto(a, "Usar", "Espada", 1, v3(0, 3, -110)) M.remoto(a, "Esquivar") M.remoto(a, "Usar", "Espada", 2, v3(0 / 0, 0, 0))
 	M.avanzar(0.6)
 end
 revisar("Con una posición imposible (NaN) no ataca ni rompe nada", usos(a) == 0 and #M.errores == 0 and J.posicion(a) == nil, `{usos(a)} ataques`)
 raiz(a).d.p.CFrame = buena
 M.avanzar(1)
-M.pulsar(a, "Arma1") M.avanzar(0.6)
+atacar(a, 1) M.avanzar(0.6)
 revisar("Al volver a una normal sigue jugando", usos(a) > 0 and vivo(a))
 
 -- la piedra de regreso y el aviso contra teletransportes no se pelean aunque la conexión vaya lenta

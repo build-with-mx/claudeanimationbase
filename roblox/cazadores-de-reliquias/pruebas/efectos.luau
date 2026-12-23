@@ -29,7 +29,7 @@ for paso, rareza in { 1, 5, 8 } do -- por rareza y rework (0, I y II), para que 
 			e.entidad.invulnerable = 1e9
 			M.avanzar(0.3)
 			local antes, van = M.instancias, usos(j)
-			M.pulsar(j, (if tipo == "arma" then "Arma" else "Poder") .. i)
+			atacar(j, i)
 			for _ = 1, 10 do
 				M.avanzar(0.25)
 				maximo = math.max(maximo, cuantos())

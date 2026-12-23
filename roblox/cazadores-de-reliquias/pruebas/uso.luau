@@ -24,26 +24,27 @@ teletransportar(a, 0, -100) M.avanzar(1.5)
 local x = enemigoCerca(raiz(a).Position)
 teletransportar(a, x.Position.X, x.Position.Z + 12) mirar(a, x.Position) M.avanzar(0.2)
 local vida = x:GetAttribute("Vida")
-local function barrita(tipo) -- color de la experiencia de esa sección
+local function barrita() -- color de la experiencia de lo que lleva en la mano
 	for _, t in a.PlayerGui.Reliquias:GetDescendants() do
-		if t.ClassName == "TextLabel" and string.find(t.Text, tipo .. " · ", 1, true) then
+		if t.ClassName == "TextLabel" and string.find(t.Text, "Fuego", 1, true) and string.find(t.Text, " Nv ", 1, true) then
 			for _, m in t.Parent:GetChildren() do
-				local r = m:IsA("Frame") and m.Size.Y.Offset == 4 and m:FindFirstChildOfClass("Frame")
+				local r = m:IsA("Frame") and m.Size.Y.Offset == 5 and m:FindFirstChildOfClass("Frame")
 				local c = r and r.BackgroundColor3
 				if c then return string.format("%.2f %.2f %.2f", c.R, c.G, c.B) end
 			end
 		end
 	end
 end
-local colorPoder, colorArma = barrita("PODER"), barrita("ARMA")
+M.remoto(a, "Equipar", "Fuego") M.avanzar(1)
+local color = barrita()
 for _ = 1, 4 do
 	if atr(a, "RelExpFuego") > 0 then break end
-	mirar(a, x.Position) M.pulsar(a, "Poder1") M.avanzar(0.6, function() return atr(a, "RelExpFuego") > 0 end)
+	mirar(a, x.Position) atacar(a, 1, "poder") M.avanzar(0.6, function() return atr(a, "RelExpFuego") > 0 end)
 end
 M.avanzar(0.06)
-revisar("La barrita del que aprende brilla, la otra no", barrita("PODER") ~= colorPoder and barrita("ARMA") == colorArma, `{colorPoder} → {barrita("PODER")}`)
+revisar("Al aprender, la barrita de tu reliquia brilla", color ~= nil and barrita() ~= color, `{color} → {barrita()}`)
 M.avanzar(1)
-revisar("…y vuelve a su color", barrita("PODER") == colorPoder)
+revisar("…y vuelve a su color", barrita() == color)
 local hecho = vida - x:GetAttribute("Vida")
 revisar("Pegar con el poder sube al poder y no a la espada", hecho > 0 and casi(exp(ea, "Fuego"), hecho * Config.Reliquia.ExpPorDano) and exp(ea, "Espada") == 0, `{hecho} de daño: fuego {exp(ea, "Fuego")}, espada {exp(ea, "Espada")}`)
 
@@ -90,7 +91,7 @@ Combate.ejecutar = function(ent, familia, i, rareza, fuerza, ...) table.insert(f
 teletransportar(a, 0, -100) M.avanzar(1)
 for _, nivel in { 1, 11, 50 } do
 	ea.partida.experiencia.Espada = Config.expHasta(nivel)
-	M.remoto(a, "Usar", "arma", 1, v3(0, 0, -200)) M.avanzar(1)
+	M.remoto(a, "Usar", "Espada", 1, v3(0, 0, -200)) M.avanzar(1)
 end
 revisar("Cada nivel de la reliquia da +1% de daño", #fuerzas == 3 and casi(fuerzas[1], 1) and casi(fuerzas[2], 1.1) and casi(fuerzas[3], 1.49), table.concat(fuerzas, " / "))
 

@@ -98,7 +98,7 @@ for _, x in { j, b } do
 	s.energia, s.recargas = 200, {}
 end
 mirar(j, v3(10, 0, 320)) mirar(b, v3(-10, 0, 320))
-M.pulsar(j, "Poder1") M.pulsar(b, "Poder1")
+atacar(j, 1, "poder") atacar(b, 1, "poder")
 M.avanzar(0.12) -- cuando el fuego y el hielo chocan en medio
 M.foto({ nombre = "duelo", de = j, campo = 56, lejos = 420, cam = { 0, 4.2, 337, 0, 8, 300 } })
 fin()

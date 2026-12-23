@@ -351,10 +351,10 @@ Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
 Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
 
--- [poder] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
+-- [poder], [golpe] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
 Config.Misiones = {
 	{ id = "cofre", texto = "Abre el Cofre del Elegido y recibe tu primer poder", objetivo = "CofreElegido" },
-	{ id = "cambiar", texto = "Usa un ataque de tu PODER [poder]" },
+	{ id = "cambiar", texto = "Saca tu PODER [poder] y [golpe]" },
 	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
 	{ id = "punto", texto = "Abre el menú [menu] y reparte un punto de atributo" },
 	{ id = "usar", texto = "Sube tu PODER a nivel 2: armas y poderes sólo suben si los usas" },

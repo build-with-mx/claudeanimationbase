@@ -43,6 +43,11 @@ table.insert(M.fisica, function(dt)
 				end
 			end
 			h.MoveDirection = v3()
+			local fija = M.ajustesDe(j).RotationType == M.Enum.RotationType.CameraRelative -- mirada fija: el cuerpo ve hacia donde ve la cámara
+			if fija then
+				local vista = plano(j.d.camara.CFrame.LookVector)
+				rz.CFrame = M.CFrame.lookAt(rz.Position, rz.Position + vista)
+			end
 			if r.destino then
 				local hacia = plano(r.destino - rz.Position)
 				if hacia.Magnitude > (r.cerca or 3) and h.WalkSpeed > 0 then
@@ -51,7 +56,8 @@ table.insert(M.fisica, function(dt)
 						local d = M.CFrame.Angles(0, math.rad(g * r.lado), 0):VectorToWorldSpace(hacia.Unit)
 						if not pared(rz.Position, d, 3.5) then
 							h.MoveDirection = d
-							rz.CFrame = M.CFrame.lookAt(rz.Position + d * h.WalkSpeed * dt, rz.Position + d * h.WalkSpeed * dt + d)
+							local sigue = rz.Position + d * h.WalkSpeed * dt
+							rz.CFrame = M.CFrame.lookAt(sigue, sigue + (if fija then rz.CFrame.LookVector else d))
 							break
 						end
 					end
@@ -71,6 +77,18 @@ local function mirar(j, p)
 	r.CFrame = M.CFrame.lookAt(r.Position, v3(p.X, r.Position.Y, p.Z))
 end
 local function atr(j, n) return j:GetAttribute(n) end
+-- Aprieta el golpe básico (1) o una de las habilidades (2 a 4) de lo que lleve en la mano. Con `tipo` ("arma" o "poder") lo saca antes.
+local function atacar(j, i, tipo)
+	if tipo then
+		local familia = string.match(atr(j, if tipo == "arma" then "Arma" else "Poder"), "^%a+")
+		for _, t in M.barra(j) do
+			if t:GetAttribute("Id") == familia and t.Parent ~= j.Character then
+				M.lanzarEn("servidor", function() hum(j):EquipTool(t) end)
+			end
+		end
+	end
+	return M.pulsar(j, if i == 1 then "Basico" else "Ataque" .. i)
+end
 local function enemigoCerca(pos, filtro)
 	local mejor, d = nil, 1e9
 	for _, e in M.workspace.Enemigos:GetChildren() do
@@ -123,10 +141,10 @@ local function peleaDeJefe(tipo, equipo, limite)
 				turno += 1
 				if d < 34 then
 					mirar(j, b.Position)
-					local cerca = d < 18
+					local tipo = if d < 18 and atr(j, "Arma") ~= "" then "arma" else "poder" -- de cerca con el arma, de lejos con el poder
 					local k = turno % 6
-					M.pulsar(j, if k == 1 then "Poder2" elseif k == 3 then "Poder3" elseif k == 5 then "Poder4" elseif cerca then ({ [0] = "Arma2", [2] = "Arma3", [4] = "Arma4" })[k] else "Poder1")
-					M.pulsar(j, if cerca then "Arma1" else "Poder1")
+					if k % 2 == 1 then atacar(j, (k + 3) / 2, tipo) end
+					atacar(j, 1, tipo)
 				end
 				if hum(j).Health < hum(j).MaxHealth * 0.4 and (J.estado(j).partida.consumibles.PocionVida or 0) > 0 and turno % 5 == 0 then
 					M.tocarBarra(j, "Poción de vida")
@@ -245,7 +263,7 @@ local function fotosDeAtaques(j, pedidos, x, z, momentos)
 		M.avanzar(0.6)
 		e.energia, e.recargas = 200, {}
 		mirar(j, v3(x + 60, 3, z))
-		M.pulsar(j, (if Hab.Familias[f].tipo == "arma" then "Arma" else "Poder") .. i)
+		atacar(j, i, Hab.Familias[f].tipo)
 		local r, dura = h.retraso or 0, (h.golpes or 1) * (h.intervalo or 0)
 		local lejos = if h.forma == "area" or h.radio > 13 or h.alcance > 50 then 1.5 else 0.85
 		local hecho = 0
@@ -345,7 +363,7 @@ local function pantallas(ancho, alto, entrada)
 	teletransportar(j, g.Position.X, g.Position.Z + 14) mirar(j, g.Position) M.avanzar(0.6)
 	M.foto({ nombre = "guardado", gui = j })
 	M.grabando = true
-	M.pulsar(j, "Arma2") M.avanzar(0.3)
+	atacar(j, 2) M.avanzar(0.3)
 	M.foto({ nombre = "peleando", gui = j })
 	teletransportar(j, 0, 30) M.avanzar(5)
 	M.pulsar(j, "Menu") M.avanzar(0.4)

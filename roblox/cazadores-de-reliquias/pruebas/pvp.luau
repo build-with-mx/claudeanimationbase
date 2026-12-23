@@ -14,14 +14,14 @@ local function juntar(x, z)
 	mirar(a, raiz(b).Position)
 end
 juntar(20, -8)
-M.remoto(a, "Usar", "arma", 1, raiz(b).Position) M.avanzar(0.6)
+M.remoto(a, "Usar", "Espada", 1, raiz(b).Position) M.avanzar(0.6)
 revisar("En el refugio no hay daño", hum(b).Health == 100)
 juntar(0, -120)
-M.remoto(a, "Usar", "arma", 1, raiz(b).Position) M.avanzar(0.6)
+M.remoto(a, "Usar", "Espada", 1, raiz(b).Position) M.avanzar(0.6)
 revisar("En las ruinas no hay daño entre jugadores", eb.entidad.peleando < 0)
 juntar(-40, 165)
 local antes = hum(b).Health
-M.remoto(a, "Usar", "arma", 1, raiz(b).Position) M.avanzar(0.3)
+M.remoto(a, "Usar", "Espada", 1, raiz(b).Position) M.avanzar(0.3)
 revisar("En la zona roja sí", hum(b).Health == antes - 5, antes - hum(b).Health)
 
 -- un teletransporte con trampas se deshace
@@ -104,13 +104,13 @@ local nan = 0 / 0
 local usos = contarUsos()
 local u = usos(a)
 for _, x in { { nan, v3() }, { 1, v3(nan, 0, 0) }, { 1, v3(math.huge, 0, 0) }, { 9, v3() }, { 0, v3() }, { "1", v3() }, { 1.5, v3() }, {}, { 1, {} }, { 1, { X = 1, Y = 1, Z = 1 } } } do
-	M.remoto(a, "Usar", "arma", x[1], x[2])
-	M.remoto(a, "Usar", "poder", x[1], x[2])
+	M.remoto(a, "Usar", "Espada", x[1], x[2])
+	M.remoto(a, "Usar", "Fuego", x[1], x[2])
 end
-for _, t in { "objeto", "", "Espada", 1, nan, {}, true } do M.remoto(a, "Usar", t, 1, v3(0, 0, -200)) end
+for _, t in { "objeto", "", "arma", "poder", "Lanza", "Fuego", 1, nan, {}, true } do M.remoto(a, "Usar", t, 1, v3(0, 0, -200)) end
 M.remoto(a, "Usar") M.remoto(a, "Usar", nil, 1, v3()) M.avanzar(0.05)
 revisar("Datos falsos: ninguna habilidad se dispara", usos(a) == u, usos(a) - u)
-for _ = 1, 200 do M.remoto(a, "Usar", "arma", 1, v3(0, 0, -200)) M.remoto(a, "Usar", "poder", 1, v3(0, 0, -200)) end M.avanzar(0.05)
+for _ = 1, 200 do M.remoto(a, "Usar", "Espada", 1, v3(0, 0, -200)) M.remoto(a, "Usar", "Fuego", 1, v3(0, 0, -200)) end M.avanzar(0.05)
 revisar("400 ataques en un instante cuentan como 1", usos(a) == u + 1, usos(a) - u)
 for _, x in { "Sombra", "Dragon", "Alba", string.rep("x", 9999), 5, {} } do M.remoto(a, "Equipar", x) M.remoto(a, "Vincular", x) end M.remoto(a, "Equipar", nil)
 M.avanzar(0.3)

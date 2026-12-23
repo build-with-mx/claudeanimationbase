@@ -30,7 +30,7 @@ for _, f in Habilidades.Orden do
 	M.remoto(a, "Probar", "reliquia", f, 8, 50, 2) M.avanzar(0.4)
 	for i = 1, 4 do
 		e.energia = 1000
-		M.remoto(a, "Usar", Habilidades.Familias[f].tipo, i, a.Character.HumanoidRootPart.Position + v3(0, 0, -12)) M.avanzar(1.2)
+		M.remoto(a, "Usar", f, i, a.Character.HumanoidRootPart.Position + v3(0, 0, -12)) M.avanzar(1.2)
 		if (e.recargas[f .. i] or 0) > 0 then usos += 1 end
 	end
 end

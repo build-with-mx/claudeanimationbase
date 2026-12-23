@@ -214,7 +214,8 @@ local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): 
 	local rival = rivalCercano(r, busca(h))
 	if rival then
 		local antes = blanco
-		blanco = { pieza = rival.pieza, hasta = os.clock() + 1.5, tocado = antes ~= nil and antes.pieza == rival.pieza and antes.tocado }
+		local tocado = antes ~= nil and antes.pieza == rival.pieza and antes.tocado
+		blanco = { pieza = rival.pieza, hasta = os.clock() + (if tocado then 2.5 else 1.5), tocado = tocado }
 		return rival.pieza.Position
 	end
 	-- Sin nadie a quien darle: los golpes, hacia donde ve tu personaje; las embestidas, hacia donde caminas; lo que se lanza, hacia
@@ -231,7 +232,7 @@ end
 local function alLado(pos: Vector3, dir: Vector3, alcance: number): boolean
 	for _, x in rivales() do
 		local hacia, d = rumbo(pos, x)
-		if d <= alcance and math.abs(x.pieza.Position.Y - pos.Y) < 14 + x.medio.X and (hacia.Magnitude < 4 + x.medio.X or hacia.Unit:Dot(dir) > 0.25) then
+		if d <= alcance and math.abs(x.pieza.Position.Y - pos.Y) < 14 + x.medio.X and (hacia.Magnitude < 4 + x.medio.X or hacia.Unit:Dot(dir) > 0.25) and not pared(pos, hacia) then
 			return true
 		end
 	end
@@ -469,7 +470,7 @@ local function tocarRival(p: Vector3)
 		local rayo = cam:ScreenPointToRay(p.X, p.Y)
 		local x = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, 500, 2.5) -- un dedo es ancho
 		if x and select(2, rumbo(r.Position, x)) < busca(Habilidades.Familias[familia].habilidades[1]) then
-			blanco = { pieza = x.pieza, hasta = os.clock() + 1.5, tocado = true }
+			blanco = { pieza = x.pieza, hasta = os.clock() + 2.5, tocado = true }
 		end
 	end
 end

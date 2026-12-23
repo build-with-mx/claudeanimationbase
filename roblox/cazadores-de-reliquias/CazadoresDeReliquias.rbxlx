@@ -105,6 +105,10 @@ Config.Jugador = {
 
 Config.Esquivar = { Costo = 15, Espera = 0.9, Invulnerable = 0.4, Velocidad = 65, Duracion = 0.22 }
 
+-- Golpe básico con un arma: si el rival queda un poco fuera de alcance, das un paso hacia él (hasta `Paso` studs, en `Tiempo`
+-- segundos). Un poder no: ese, de lejos, se lanza. `Gracia`: lo que el servidor perdona de más, porque te ve un instante atrás.
+Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2 }
+
 Config.PvP = {
 	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
 	PesoAtributos = 0.5, -- los atributos cuentan la mitad: manda la habilidad
@@ -414,10 +418,10 @@ Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
 Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
 
--- [poder] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
+-- [poder], [golpe] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
 Config.Misiones = {
 	{ id = "cofre", texto = "Abre el Cofre del Elegido y recibe tu primer poder", objetivo = "CofreElegido" },
-	{ id = "cambiar", texto = "Usa un ataque de tu PODER [poder]" },
+	{ id = "cambiar", texto = "Saca tu PODER [poder] y [golpe]" },
 	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
 	{ id = "punto", texto = "Abre el menú [menu] y reparte un punto de atributo" },
 	{ id = "usar", texto = "Sube tu PODER a nivel 2: armas y poderes sólo suben si los usas" },
@@ -435,7 +439,9 @@ Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.T
 
 return Config
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Habilidades</string><ProtectedString name="Source"><![CDATA[--!strict
--- Todas las armas y poderes. La habilidad 1 es el golpe básico; 2, 3 y 4 son especiales.
+-- Todas las armas y poderes. La habilidad 1 es el golpe básico (tocar la pantalla, clic o R2); 2, 3 y 4 son especiales.
+-- Un poder forma su propia arma en la mano (`conjuro`). Su golpe básico pega con ella si hay un rival al alcance (`cerca`);
+-- si no, lanza el poder (la habilidad 1). Los golpes básicos no gastan energía.
 -- forma:
 --   cono       golpe enfrente           circulo    alrededor de ti
 --   embestida  avanzas y golpeas        linea      todo lo que esté en una línea
@@ -454,6 +460,7 @@ export type Familia = {
 	fuerteContra: string?, debilContra: string?, -- sin ninguno = equilibrada
 	origen: ("jefe" | "escondida" | "pase")?, -- nil = sale en cofres y jefes
 	habilidades: { Habilidad },
+	conjuro: string?, cerca: Habilidad?, -- sólo los poderes: su arma y el golpe que da con ella
 }
 
 local Habilidades = {}
@@ -544,77 +551,91 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(255, 130, 30), color2 = Color3.fromRGB(255, 220, 80),
 		fuerteContra = "Hielo", debilContra = "Sombra",
 		habilidades = {
-			{ nombre = "Brasa", icono = "🔥", forma = "proyectil", dano = 9, energia = 3, espera = 0.5, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 95, texto = "Bola de fuego pequeña" },
-			{ nombre = "Bola ígnea", icono = "☄️", forma = "proyectil", dano = 28, energia = 24, espera = 6, alcance = 90, radio = 7, pose = "Lanzar", retraso = 0.2, velocidad = 75, efecto = "quemar", duracion = 3, texto = "Explota y deja ardiendo" },
+			{ nombre = "Brasa", icono = "🔥", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 95, texto = "Bola de fuego pequeña" },
+			{ nombre = "Bola ígnea", icono = "☄️", forma = "proyectil", dano = 28, energia = 24, espera = 6, alcance = 90, radio = 7, pose = "Soltar", retraso = 0.2, velocidad = 75, efecto = "quemar", duracion = 3, texto = "Explota y deja ardiendo" },
 			{ nombre = "Anillo de llamas", icono = "⭕", forma = "circulo", dano = 20, energia = 26, espera = 9, alcance = 0, radio = 17, pose = "Explosion", retraso = 0.2, efecto = "quemar", duracion = 3, texto = "Una ola de fuego te rodea" },
 			{ nombre = "Meteoro", icono = "🌋", forma = "area", dano = 46, energia = 42, espera = 15, alcance = 65, radio = 16, pose = "Alzar", retraso = 0.95, efecto = "quemar", duracion = 3, texto = "Cae un meteoro donde apuntas" },
 		},
+		conjuro = "Espada de brasas",
+		cerca = { nombre = "Corte de brasas", icono = "🔥", forma = "cono", dano = 11, energia = 0, espera = 0.5, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Tajos de fuego" },
 	},
 	Hielo = {
 		nombre = "Reliquia de Hielo", corto = "Hielo", icono = "❄️", tipo = "poder",
 		color = Color3.fromRGB(140, 225, 255), color2 = Color3.fromRGB(240, 252, 255),
 		fuerteContra = "Runas", debilContra = "Fuego",
 		habilidades = {
-			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 8, energia = 3, espera = 0.45, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
+			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
 			{ nombre = "Picos de hielo", icono = "🧊", forma = "linea", dano = 24, energia = 24, espera = 8, alcance = 42, radio = 5, pose = "GolpeSuelo", retraso = 0.25, efecto = "congelar", duracion = 1.2, texto = "Congela a los que toca" },
 			{ nombre = "Paso helado", icono = "⛸️", forma = "embestida", dano = 16, energia = 18, espera = 7, alcance = 38, radio = 7, pose = "Deslizar", efecto = "lento", duracion = 2, texto = "Te deslizas y frenas a los rivales" },
 			{ nombre = "Ventisca", icono = "🌨️", forma = "area", dano = 8, energia = 40, espera = 15, alcance = 55, radio = 18, pose = "Alzar", retraso = 0.4, golpes = 6, intervalo = 0.4, efecto = "lento", duracion = 1, texto = "Tormenta de hielo que frena" },
 		},
+		conjuro = "Lanza de escarcha",
+		cerca = { nombre = "Punzada helada", icono = "❄️", forma = "linea", dano = 10, energia = 0, espera = 0.45, alcance = 14, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Punzadas de cristal" },
 	},
 	Rayo = {
 		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder",
 		color = Color3.fromRGB(125, 125, 255), color2 = Color3.fromRGB(255, 215, 120),
 		fuerteContra = "Maldicion", debilContra = "Runas",
 		habilidades = {
-			{ nombre = "Chispa", icono = "⚡", forma = "proyectil", dano = 7, energia = 3, espera = 0.36, alcance = 60, radio = 2.5, pose = "Lanzar", retraso = 0.05, velocidad = 150, texto = "Muy rápida" },
+			{ nombre = "Chispa", icono = "⚡", forma = "proyectil", dano = 6, energia = 0, espera = 0.36, alcance = 60, radio = 2.5, pose = "Soltar", retraso = 0.05, velocidad = 150, texto = "Muy rápida" },
 			{ nombre = "Relámpago", icono = "🌩️", forma = "area", dano = 27, energia = 24, espera = 7, alcance = 60, radio = 8, pose = "Alzar", retraso = 0.35, efecto = "aturdir", duracion = 0.6, texto = "Un rayo cae del cielo" },
 			{ nombre = "Parpadeo", icono = "✨", forma = "embestida", dano = 18, energia = 20, espera = 6, alcance = 45, radio = 5, pose = "Estocada", texto = "Cruzas el campo hecho un rayo" },
 			{ nombre = "Tormenta", icono = "⛈️", forma = "circulo", dano = 10, energia = 42, espera = 16, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.4, golpes = 5, intervalo = 0.35, efecto = "lento", duracion = 0.5, texto = "Caen rayos a tu alrededor" },
 		},
+		conjuro = "Jabalina del trueno",
+		cerca = { nombre = "Descarga", icono = "⚡", forma = "linea", dano = 8, energia = 0, espera = 0.36, alcance = 13, radio = 3, pose = "Punzada", retraso = 0.08, texto = "Golpes rapidísimos" },
 	},
 	Runas = {
 		nombre = "Reliquia del Guardián", corto = "Runas", icono = "🔶", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(255, 190, 70), color2 = Color3.fromRGB(255, 120, 30),
 		fuerteContra = "Rayo", debilContra = "Hielo",
 		habilidades = {
-			{ nombre = "Fragmento rúnico", icono = "🔶", forma = "proyectil", dano = 10, energia = 3, espera = 0.55, alcance = 65, radio = 3, pose = "Lanzar", retraso = 0.08, velocidad = 85, texto = "Lanza una piedra con runas" },
+			{ nombre = "Fragmento rúnico", icono = "🔶", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 65, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 85, texto = "Lanza una piedra con runas" },
 			{ nombre = "Círculo rúnico", icono = "🔆", forma = "area", dano = 26, energia = 24, espera = 8, alcance = 55, radio = 10, pose = "Alzar", retraso = 0.5, efecto = "elevar", duracion = 0.7, texto = "Un sello de luz levanta a los rivales" },
 			{ nombre = "Salto del coloso", icono = "🪨", forma = "embestida", dano = 24, energia = 22, espera = 9, alcance = 36, radio = 8, pose = "Salto", efecto = "aturdir", duracion = 0.6, texto = "Caes como una roca y aturdes" },
 			{ nombre = "Despertar del coloso", icono = "🗿", forma = "circulo", dano = 15, energia = 42, espera = 16, alcance = 0, radio = 21, pose = "GolpeSuelo", retraso = 0.4, golpes = 3, intervalo = 0.4, efecto = "empujar", texto = "El suelo se parte en tres oleadas" },
 		},
+		conjuro = "Puño del coloso",
+		cerca = { nombre = "Puñetazo de roca", icono = "👊", forma = "cono", dano = 13, energia = 0, espera = 0.55, alcance = 10, radio = 0, pose = "Puno", retraso = 0.14, texto = "Puñetazos que parten piedra" },
 	},
 	Maldicion = {
 		nombre = "Reliquia del Faraón", corto = "Maldición", icono = "💀", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 235, 90), color2 = Color3.fromRGB(255, 210, 90),
 		fuerteContra = "Sombra", debilContra = "Rayo",
 		habilidades = {
-			{ nombre = "Calavera espectral", icono = "💀", forma = "proyectil", dano = 10, energia = 3, espera = 0.55, alcance = 75, radio = 3, pose = "Lanzar", retraso = 0.08, velocidad = 80, texto = "Un cráneo en llamas verdes" },
+			{ nombre = "Calavera espectral", icono = "💀", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 75, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 80, texto = "Un cráneo en llamas verdes" },
 			{ nombre = "Plaga de arena", icono = "🏜️", forma = "area", dano = 7, energia = 25, espera = 9, alcance = 55, radio = 13, pose = "Alzar", retraso = 0.3, golpes = 5, intervalo = 0.3, efecto = "lento", duracion = 0.8, texto = "Tormenta de arena que frena" },
 			{ nombre = "Paso de la momia", icono = "🧟", forma = "embestida", dano = 20, energia = 20, espera = 8, alcance = 38, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
 			{ nombre = "Juicio del faraón", icono = "⚱️", forma = "area", dano = 42, energia = 42, espera = 16, alcance = 55, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "congelar", duracion = 1.1, texto = "Vendas malditas atrapan a todos" },
 		},
+		conjuro = "Khopesh maldito",
+		cerca = { nombre = "Tajo maldito", icono = "💀", forma = "cono", dano = 12, energia = 0, espera = 0.55, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.11, texto = "Cortes con fuego verde" },
 	},
 	Sombra = {
 		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌘", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
-			{ nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 11, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
-			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
+			{ nombre = "Esfera umbría", icono = "🌑", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 65, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 90, texto = "Una esfera de sombra" },
+			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Soltar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
 			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 18, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
 			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 38, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
 		},
+		conjuro = "Garras del vacío",
+		cerca = { nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 10, energia = 0, espera = 0.45, alcance = 12, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Zarpazos de sombra" },
 	},
 	-- ===== EXCLUSIVO CON PASE (equilibrado) =====
 	Cosmos = {
 		nombre = "Reliquia del Cosmos", corto = "Cosmos", icono = "🌌", tipo = "poder", origen = "pase",
 		color = Color3.fromRGB(90, 220, 255), color2 = Color3.fromRGB(255, 90, 220),
 		habilidades = {
-			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 9, energia = 3, espera = 0.5, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
+			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
 			{ nombre = "Anillos de Saturno", icono = "🪐", forma = "circulo", dano = 23, energia = 24, espera = 8, alcance = 0, radio = 16, pose = "Explosion", retraso = 0.25, efecto = "empujar", texto = "Anillos de colores que se abren de golpe" },
 			{ nombre = "Salto estelar", icono = "🌠", forma = "embestida", dano = 18, energia = 20, espera = 6.5, alcance = 44, radio = 6, pose = "Deslizar", texto = "Viajas como una estrella fugaz" },
 			{ nombre = "Agujero negro", icono = "🕳️", forma = "area", dano = 9, energia = 42, espera = 16, alcance = 60, radio = 17, pose = "Invocar", retraso = 0.75, golpes = 5, intervalo = 0.32, efecto = "atraer", texto = "Todo cae dentro… y luego explota en una estrella" },
 		},
+		conjuro = "Disco de Saturno",
+		cerca = { nombre = "Corte orbital", icono = "🪐", forma = "cono", dano = 10, energia = 0, espera = 0.5, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "El disco gira y corta" },
 	},
 } :: { [string]: Familia }
 
@@ -680,7 +701,7 @@ end
 
 return {
 	-- cliente -> servidor
-	Usar = evento("Usar"), -- "arma" | "poder", número de ataque (1-4), punto al que apunta (Vector3)
+	Usar = evento("Usar"), -- familia de lo que lleva en la mano, número de ataque (1 = golpe básico), punto al que apunta (Vector3)
 	Esquivar = evento("Esquivar"),
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- familia de un arma
@@ -1128,6 +1149,17 @@ function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: nu
 	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework })
 end
 
+-- ¿Hay a quien pegarle de cerca, sin una pared en medio? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
+local function alAlcance(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): boolean
+	for _, b in enCono(a, desde, dir, alcance) do
+		local p = b.posicion()
+		if p and Combate.puedeDanar(a, b) and not workspace:Raycast(desde, Vector3.new(p.X - desde.X, 0, p.Z - desde.Z), rayos) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Ejecuta una habilidad ya validada (energía, recarga y arma las revisa Jugadores).
 function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number)
 	local f = Habilidades.Familias[familia]
@@ -1136,8 +1168,14 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	if not origen then
 		return
 	end
-	local retraso = h.retraso or 0
 	local area = Config.areaRework(rework)
+	-- Con prisa y con el retraso de la conexión, el servidor te ve un poco atrás: a los golpes de cerca se les perdona ese paso.
+	local gracia = if indice == 1 and a.jugador then Config.Golpe.Gracia else 0
+	local cerca = false
+	if indice == 1 and f.cerca and alAlcance(a, origen, direccion, f.cerca.alcance * area + 1) then
+		h, cerca = f.cerca, true
+	end
+	local retraso = h.retraso or 0
 	local radio = h.radio * area
 	local golpe: Golpe = {
 		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
@@ -1148,7 +1186,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	end
 	Combate.efecto("habilidad", origen, {
 		quien = a.jugador and a.jugador.UserId, familia = familia, indice = indice, rareza = rareza,
-		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework,
+		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework, cerca = cerca,
 	})
 
 	local tocado: Entidad?, tocadoEn: Vector3? = nil, nil -- el primero que recibió el ataque: ahí cae el remate
@@ -1192,11 +1230,11 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 				return -- murió antes de terminar
 			end
 			if h.forma == "cono" then
-				repartir(enCono(a, aqui, direccion, h.alcance * area), aqui)
+				repartir(enCono(a, aqui, direccion, h.alcance * area + gracia), aqui)
 			elseif h.forma == "circulo" then
 				repartir(enCirculo(a, aqui, radio), aqui)
 			elseif h.forma == "linea" then
-				repartir(enLinea(a, aqui, direccion, h.alcance, radio), nil)
+				repartir(enLinea(a, aqui, direccion, h.alcance + gracia, radio), nil)
 			elseif h.forma == "embestida" then
 				local mover = a.mover
 				if mover then
@@ -4336,16 +4374,15 @@ end
 -- Un ataque puede llegar un poquito antes de tiempo si la conexión tiembla. Se acepta, pero lo adelantado se descuenta
 -- del siguiente: nadie ataca más rápido por eso.
 local TEMBLOR = 0.15
-local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
+local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknown)
 	local e = estados[j]
-	if not e or (tipo ~= "arma" and tipo ~= "poder") or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
+	if not e or type(familia) ~= "string" or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
 		return
 	end
 	if not (math.isfinite(apunta.X) and math.isfinite(apunta.Y) and math.isfinite(apunta.Z)) then
 		return
 	end
 	local p = e.partida
-	local familia = if tipo == "arma" then p.arma else p.poder
 	local rareza = p.reliquias[familia]
 	if not rareza then
 		return
@@ -4355,6 +4392,16 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 		if Jugadores.permitir(e, "NoSalio" .. id, 0.05) then -- un freno por ataque: tras un atorón llegan varios juntos
 			Remotos.NoSalio:FireClient(j, id)
 		end
+	end
+	-- Se ataca con tu arma en uso o con el poder unido a ti. Si acabas de sacar otra arma de la barra, el golpe puede llegar antes
+	-- que el aviso de que cambiaste: se cambia aquí mismo.
+	local tipo = Habilidades.Familias[familia].tipo
+	if tipo == "arma" and familia ~= p.arma and Mochila.enMano(j) == familia then
+		alEmpunar(j, familia)
+	end
+	if familia ~= (if tipo == "arma" then p.arma else p.poder) then
+		noSalio()
+		return
 	end
 	local pos = Jugadores.posicion(j)
 	if not pos or not Jugadores.activo(j) then
@@ -4380,8 +4427,8 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 		return
 	end
 	e.energia -= h.energia
-	if e.modo ~= tipo then -- el botón saca solo la reliquia que toca
-		e.modo, e.enMano = tipo :: string, ""
+	if e.modo ~= tipo then -- con las manos vacías, atacar saca el arma sola
+		e.modo, e.enMano = tipo, ""
 		publicar(e)
 		Mochila.empunar(j, if tipo == "arma" then p.arma else p.poder)
 	end
@@ -5244,7 +5291,7 @@ function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: numbe
 	local nueva = Instance.new("Tool")
 	nueva.RequiresHandle = false
 	nueva.CanBeDropped = false
-	nueva.ManualActivationOnly = Config.Objetos[id] == nil -- los ataques tienen sus propios botones
+	nueva.ManualActivationOnly = Config.Objetos[id] == nil -- los golpes los manda el cliente (Remotos.Usar), no la herramienta
 	rotular(nueva, id, cantidad, estrellas or 0)
 	nueva:SetAttribute("Id", id)
 	if Config.Objetos[id] then
@@ -5282,6 +5329,12 @@ function Mochila.llenar(j: Player, arma: string, poder: string, reliquias: { [st
 	for _, familia in resto do
 		reliquia(familia)
 	end
+end
+
+-- Lo que lleva en la mano en este instante.
+function Mochila.enMano(j: Player): string?
+	local t = if j.Character then j.Character:FindFirstChildOfClass("Tool") else nil
+	return if t then idDe(t) else nil
 end
 
 function Mochila.empunar(j: Player, id: string)
@@ -6130,7 +6183,7 @@ function Refugio.iniciar(mapa: Mapa.Datos)
 end
 
 return Refugio
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX0000002E"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool><float name="CameraMaxZoomDistance">70</float></Properties><Item class="StarterPlayerScripts" referent="RBX0000002B"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Animaciones</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX0000002F"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool><float name="CameraMaxZoomDistance">70</float></Properties><Item class="StarterPlayerScripts" referent="RBX0000002C"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Animaciones</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Animaciones de combate hechas con código: giran las articulaciones encima de la animación normal.
 -- Funcionan con los avatares R15 nuevos (AnimationConstraint) y con los viejos (Motor6D).
 local RunService = game:GetService("RunService")
@@ -6283,20 +6336,39 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.541, a = { RightShoulder = g(80, 0, 30), LeftShoulder = g(20, 0, -30), Waist = g(-20), Root = flota(-0.5), RightHip = g(45), RightKnee = g(-70), LeftHip = g(20), LeftKnee = g(-50) } },
 		{ t = 0.85, a = {}, e = "s" },
 	},
-	-- ===== Combo de poderes a distancia =====
-	Lanzar = {
-		{ t = 0.06, a = { RightShoulder = g(55, 0, 50), RightElbow = g(95), Waist = g(6, -45), LeftShoulder = g(88, 0, 12), Root = flota(0, 0, -10) } },
-		{ t = 0.13, a = { RightShoulder = g(98, 0, -8), Waist = g(-15, 38), LeftShoulder = g(-45, 0, -30), Root = flota(-0.2, -4, 10), RightHip = g(32), RightKnee = g(-28), LeftHip = g(-28) } },
-		{ t = 0.24, a = { RightShoulder = g(92, 0, -14), Waist = g(-12, 42), LeftShoulder = g(-45, 0, -30), Root = flota(-0.15, -3, 10), RightHip = g(28), RightKnee = g(-24), LeftHip = g(-24) } },
-		{ t = 0.48, a = {}, e = "s" },
+	-- ===== Puño del coloso =====
+	Puno = { -- directo con todo el hombro
+		{ t = 0.07, a = { RightShoulder = g(22, 0, 28), RightElbow = g(112), LeftShoulder = g(74, 0, 22), LeftElbow = g(66), Waist = g(-4, -52), Neck = g(0, 40), Root = flota(-0.35, 0, -14), RightHip = g(8), RightKnee = g(-40), LeftHip = g(34), LeftKnee = g(-44) } },
+		{ t = 0.15, a = { RightShoulder = g(94, 0, -8), LeftShoulder = g(24, 0, -22), LeftElbow = g(100), Waist = g(-18, 46), Neck = g(4, -34), Root = flota(-0.4, -7, 14), LeftHip = g(58), LeftKnee = g(-54), RightHip = g(-40), RightKnee = g(-10) } },
+		{ t = 0.27, a = { RightShoulder = g(92, 0, -10), LeftShoulder = g(24, 0, -22), LeftElbow = g(98), Waist = g(-16, 48), Neck = g(4, -36), Root = flota(-0.4, -6, 14), LeftHip = g(55), LeftKnee = g(-52), RightHip = g(-38), RightKnee = g(-10) } },
+		{ t = 0.54, a = {}, e = "s" },
 	},
-	LanzarInverso = {
-		{ t = 0.06, a = { LeftShoulder = g(55, 0, -50), LeftElbow = g(95), Waist = g(6, 45), RightShoulder = g(85, 0, 8), Root = flota(0, 0, 10) } },
+	PunoGancho = { -- desde abajo, saliendo del piso
+		{ t = 0.08, a = { RightShoulder = g(-28, 0, 30), RightElbow = g(84), LeftShoulder = g(66, 0, 18), LeftElbow = g(84), Waist = g(-36, -46), Neck = g(16, 32), Root = flota(-1, 0, -10), RightHip = g(54), RightKnee = g(-88), LeftHip = g(48), LeftKnee = g(-84) } },
+		{ t = 0.16, e = "a", a = { RightShoulder = g(116, 0, -12), RightElbow = g(72), LeftShoulder = g(-30, 0, -32), Waist = g(10, 38), Neck = g(10, -20), Root = flota(0.7, 8, 16), RightHip = g(40), RightKnee = g(-80), LeftHip = g(-14), LeftKnee = g(-12) } },
+		{ t = 0.27, a = { RightShoulder = g(158, 0, -6), RightElbow = g(46), LeftShoulder = g(-36, 0, -36), Waist = g(20, 46), Neck = g(16, -26), Root = flota(1.2, 12, 22), RightHip = g(32), RightKnee = g(-68), LeftHip = g(-12), LeftKnee = g(-18) } },
+		{ t = 0.58, a = {}, e = "s" },
+	},
+	PunoMazo = { -- las dos manos juntas, de arriba abajo
+		{ t = 0.08, a = { RightShoulder = g(196, 0, -12), RightElbow = g(36), LeftShoulder = g(192, 0, 14), LeftElbow = g(36), Waist = g(26), Neck = g(14), Root = flota(1, 12), RightHip = g(-14), RightKnee = g(-74), LeftHip = g(28), LeftKnee = g(-84) } },
+		{ t = 0.16, e = "a", a = { RightShoulder = g(44, 0, -16), LeftShoulder = g(44, 0, 18), Waist = g(-52), Neck = g(18), Root = flota(-0.7, -8), LeftHip = g(80), LeftKnee = g(-96), RightHip = g(-26), RightKnee = g(-34) } },
+		{ t = 0.34, a = { RightShoulder = g(42, 0, -16), LeftShoulder = g(42, 0, 18), Waist = g(-46), Neck = g(16), Root = flota(-0.65, -7), LeftHip = g(76), LeftKnee = g(-92), RightHip = g(-24), RightKnee = g(-34) } },
+		{ t = 0.68, a = {}, e = "s" },
+	},
+	-- ===== Soltar el poder con la mano izquierda (la derecha lleva su arma) =====
+	Soltar = {
+		{ t = 0.06, a = { LeftShoulder = g(55, 0, -50), LeftElbow = g(95), Waist = g(6, 45), RightShoulder = g(40, 0, 18), RightElbow = g(40), Root = flota(0, 0, 10) } },
 		{ t = 0.13, a = { LeftShoulder = g(98, 0, 8), Waist = g(-15, -38), RightShoulder = g(-40, 0, 30), Root = flota(-0.2, -4, -10), LeftHip = g(32), LeftKnee = g(-28), RightHip = g(-28) } },
 		{ t = 0.24, a = { LeftShoulder = g(92, 0, 14), Waist = g(-12, -42), RightShoulder = g(-40, 0, 30), Root = flota(-0.15, -3, -10), LeftHip = g(28), LeftKnee = g(-24), RightHip = g(-24) } },
 		{ t = 0.48, a = {}, e = "s" },
 	},
-	LanzarGiro = {
+	SoltarReves = { -- de revés: la mano sale cruzada del otro lado
+		{ t = 0.06, a = { LeftShoulder = g(78, 0, 58), LeftElbow = g(84), Waist = g(-6, -44), RightShoulder = g(-20, 0, 34), RightElbow = g(30), Root = flota(-0.2, 0, -12), RightHip = g(16), RightKnee = g(-26) } },
+		{ t = 0.13, a = { LeftShoulder = g(96, 0, -20), Waist = g(-10, 24), RightShoulder = g(-46, 0, 40), Root = flota(-0.25, -3, 12), RightHip = g(34), RightKnee = g(-32), LeftHip = g(-28) } },
+		{ t = 0.24, a = { LeftShoulder = g(92, 0, -44), Waist = g(-8, 34), RightShoulder = g(-46, 0, 42), Root = flota(-0.2, -2, 14), RightHip = g(30), RightKnee = g(-28), LeftHip = g(-24) } },
+		{ t = 0.48, a = {}, e = "s" },
+	},
+	SoltarGiro = {
 		{ t = 0.045, a = { Root = flota(0.5, 0, -125), RightShoulder = g(80, 0, 75), LeftShoulder = g(80, 0, -75), RightKnee = g(-50) } },
 		{ t = 0.09, e = "l", a = { Root = flota(0.9, 0, -260), RightShoulder = g(85, 0, 60), LeftShoulder = g(85, 0, -60), RightKnee = g(-70), LeftKnee = g(-20) } },
 		{ t = 0.14, a = { Root = flota(0.8, -6, -359.9), RightShoulder = g(100, 0, -8), LeftShoulder = g(100, 0, 8), Waist = g(-18), RightHip = g(38), RightKnee = g(-72), LeftHip = g(-20) } },
@@ -6382,10 +6454,10 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.31, a = { RightShoulder = g(70, 0, 64), RightWrist = g(-84), Waist = g(-10, -34), LeftShoulder = g(-20, 0, -40), Root = flota(-0.3), RightKnee = g(-28), LeftKnee = g(-20), RightHip = g(14), LeftHip = g(14) } },
 		{ t = 0.6, a = {}, e = "s" },
 	},
-	Convocar = {
-		{ t = 0.12, a = { RightShoulder = g(20, 0, 34), RightElbow = g(70), Waist = g(-8, -22), Neck = g(-14) } },
-		{ t = 0.26, a = { RightShoulder = g(88, 0, 22), RightElbow = g(38), Waist = g(8, 12), Neck = g(8), LeftShoulder = g(-20, 0, -26) } },
-		{ t = 0.55, a = {}, e = "s" },
+	Convocar = { -- junta las manos y las abre: la reliquia queda en la izquierda y su arma se forma en la derecha
+		{ t = 0.1, a = { RightShoulder = g(52, 0, -26), RightElbow = g(70), LeftShoulder = g(52, 0, 26), LeftElbow = g(70), Waist = g(-14), Neck = g(-14), Root = flota(-0.2) } },
+		{ t = 0.26, a = { RightWrist = g(-70), RightShoulder = g(96, 0, 62), LeftShoulder = g(70, 0, -48), LeftElbow = g(34), Waist = g(8, -14), Neck = g(8, 12), Root = flota(0.15) } },
+		{ t = 0.6, a = {}, e = "s" },
 	},
 
 	-- ===== Escena del arma escondida =====
@@ -6480,7 +6552,7 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.621, a = { Root = flota(-0.9), RightWrist = g(-60), RightShoulder = g(60, 0, 50), Waist = g(-26, -14), LeftShoulder = g(30, 0, -50), RightKnee = g(-90), LeftKnee = g(-70), RightHip = g(60), LeftHip = g(20) } },
 		{ t = 0.95, a = {}, e = "s" },
 	},
-	["LanzarGiro+"] = {
+	["SoltarGiro+"] = {
 		{ t = 0.05, a = { Root = flota(1.2, 0, -130), RightShoulder = g(85, 0, 80), LeftShoulder = g(85, 0, -80), RightKnee = g(-80), LeftKnee = g(-30) } },
 		{ t = 0.1, e = "l", a = { Root = flota(1.9, 0, -270), RightShoulder = g(95, 0, 60), LeftShoulder = g(95, 0, -60), RightKnee = g(-90), LeftKnee = g(-40) } },
 		{ t = 0.15, a = { Root = flota(1.9, -12, -359.9), RightShoulder = g(102, 0, -10), LeftShoulder = g(102, 0, 10), Waist = g(-22), Neck = g(10), RightHip = g(42), RightKnee = g(-88), LeftHip = g(-26) } },
@@ -6573,7 +6645,8 @@ local GOLPE: { [string]: number } = {
 	Tajo = 0.11, TajoInverso = 0.11, TajoBajo = 0.11, TajoAlto = 0.13, ["TajoAlto+"] = 0.18, TajoFuerte = 0.29, ["TajoFuerte+"] = 0.3,
 	Giro = 0.14, ["Giro+"] = 0.12, Punzada = 0.13, PunzadaAlta = 0.13, PunzadaGiro = 0.14, Mazazo = 0.225, MazazoInverso = 0.2,
 	GolpeSuelo = 0.3, ["GolpeSuelo+"] = 0.3, Ascendente = 0.2, ["Ascendente+"] = 0.2,
-	Lanzar = 0.1, LanzarInverso = 0.1, LanzarGiro = 0.11, ["LanzarGiro+"] = 0.12, Disparar = 0.16, DispararAlto = 0.16,
+	Puno = 0.13, PunoGancho = 0.15, PunoMazo = 0.15,
+	Soltar = 0.1, SoltarReves = 0.1, SoltarGiro = 0.11, ["SoltarGiro+"] = 0.12, Disparar = 0.16, DispararAlto = 0.16,
 	Alzar = 0.6, ["Alzar+"] = 0.6, Explosion = 0.3, ["Explosion+"] = 0.3, Cargar = 0.88, Invocar = 0.78,
 }
 -- Los golpes básicos encadenan movimientos distintos: así se siente un combo.
@@ -6581,7 +6654,8 @@ local COMBO: { [string]: { string } } = {
 	Tajo = { "Tajo", "TajoInverso", "TajoBajo", "TajoAlto" },
 	Punzada = { "Punzada", "PunzadaAlta", "PunzadaGiro" },
 	Mazazo = { "Mazazo", "MazazoInverso" },
-	Lanzar = { "Lanzar", "LanzarInverso", "LanzarGiro" },
+	Puno = { "Puno", "PunoGancho", "PunoMazo" },
+	Soltar = { "Soltar", "SoltarReves", "SoltarGiro" },
 	Disparar = { "Disparar", "DispararAlto" },
 }
 
@@ -6594,7 +6668,14 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 	Guadana = { RightShoulder = g(8, 0, 14), RightElbow = g(80), LeftElbow = g(12), Waist = g(0, -6), Neck = g(-4, 4) },
 	Arco = { RightShoulder = g(16, 0, 14), RightElbow = g(32), RightWrist = g(36), LeftElbow = g(20) },
 	Dragon = { RightShoulder = g(-26, 0, 20), RightElbow = g(8), RightWrist = g(-60), LeftShoulder = g(16, 0, 6), LeftElbow = g(46), Waist = g(-6, -14), Neck = g(2, 10) },
-	poder = { RightShoulder = g(18, 0, 10), RightElbow = g(58), LeftElbow = g(18) },
+	-- Poderes: el arma conjurada en la derecha y la reliquia flotando sobre la palma izquierda.
+	Fuego = { RightShoulder = g(-10, 0, 20), RightElbow = g(24), RightWrist = g(-46), LeftShoulder = g(20, 0, -6), LeftElbow = g(72), Waist = g(0, -10), Neck = g(0, 8) },
+	Hielo = { RightShoulder = g(18, 0, 16), RightElbow = g(68), LeftShoulder = g(16, 0, -6), LeftElbow = g(74), Waist = g(0, -6) },
+	Rayo = { RightShoulder = g(30, 0, 26), RightElbow = g(96), RightWrist = g(-28), LeftShoulder = g(24, 0, -4), LeftElbow = g(68), Waist = g(-4, -16), Neck = g(0, 14) },
+	Runas = { RightShoulder = g(26, 0, 14), RightElbow = g(82), LeftShoulder = g(20, 0, -8), LeftElbow = g(70), Waist = g(-6, -12), Neck = g(4, 10) },
+	Maldicion = { RightShoulder = g(-16, 0, 18), RightElbow = g(16), RightWrist = g(-54), LeftShoulder = g(22, 0, -4), LeftElbow = g(80), Waist = g(2, -8) },
+	Sombra = { RightShoulder = g(12, 0, 30), RightElbow = g(46), RightWrist = g(-70), LeftShoulder = g(12, 0, -20), LeftElbow = g(78), Waist = g(-14, -12), Neck = g(12, 10) },
+	Cosmos = { RightShoulder = g(8, 0, 20), RightElbow = g(36), RightWrist = g(-40), LeftShoulder = g(28, 0, -8), LeftElbow = g(66), Waist = g(0, -10), Neck = g(2, 8) },
 }
 
 local cuerpos: { [Model]: Cuerpo } = {}
@@ -6734,7 +6815,7 @@ function Animaciones.guardia(personaje: Model, familia: string?, esPoder: boolea
 	if c.muerto then
 		return
 	end
-	c.guardia = (if familia then GUARDIAS[familia] or (if esPoder then GUARDIAS.poder else nil) else nil) or {}
+	c.guardia = (if familia then GUARDIAS[familia] else nil) or {}
 	if not c.activa then
 		if familia then
 			empezar(c, POSES[if esPoder then "Convocar" else "Desenvainar"], 0, 0, false, false)
@@ -6835,7 +6916,7 @@ end
 
 return Animaciones
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Ataques</string><ProtectedString name="Source"><![CDATA[--!strict
--- Cómo se ve cada uno de los 56 ataques, sus explosiones, sus proyectiles y los remates del Rework II.
+-- Cómo se ve cada uno de los 56 ataques, los golpes con las armas de los poderes, las explosiones, los proyectiles y los remates del Rework II.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
@@ -7884,14 +7965,10 @@ local VFX: { [string]: { (Datos) -> () } } = {
 	},
 	Sombra = {
 		function(d)
-			local lado = otroLado(d)
-			task.wait(0.08)
-			for i = -1, 1 do -- tres garras negras con filo violeta
-				local base = mirando(d, 35 * lado) * CFrame.new(0, i * 1.7, 0)
-				arco(base, 9, 62 * lado, -62 * lado, 1.7, NEGRO, d.color2, 0.28, 0)
-				arco(base, 9.5, 62 * lado, -62 * lado, 0.55 + d.rework * 0.2, d.color, BLANCO, 0.26)
-			end
-			sonido("tajo", d.pos, 0.65)
+			local p = d.pos + d.dir * 2
+			Dibujo.humareda(p, Color3.fromRGB(28, 14, 40), 4 + d.rework * 2, 9, 1.3, 0.45)
+			anillo(atravesado(p, d.dir), 2.4, 0.5, 0.5, d.color, 0.18)
+			sonido("soplo", d.pos, 0.9, 0.7)
 		end,
 		function(d)
 			local p = centroDe(d) + d.dir * 3 + ARRIBA
@@ -8075,6 +8152,90 @@ local VFX: { [string]: { (Datos) -> () } } = {
 }
 Ataques.VFX = VFX
 
+-- ===== Golpe básico de cerca de cada poder, con el arma que forma en la mano =====
+local CERCA: { [string]: (Datos) -> () } = {
+	Fuego = function(d) -- tajo que deja una lengua de fuego
+		local lado = tajo(d, 8, 3)
+		arco(mirando(d, 25 * lado), 9.4, -64 * lado, 92 * lado, 1, d.color2, BLANCO, 0.28)
+		for i = -1, 1 do
+			local p = centroDe(d) + (CFrame.Angles(0, i * 0.6, 0) * d.dir) * 7
+			particulas(p, d.color, d.color2, 4 + d.rework * 2, 11, 1.4, 0.45, LLAMA, -10)
+		end
+		sonido("tajo", d.pos, 0.95)
+		sonido("soplo", d.pos, 1.5, 0.5)
+	end,
+	Hielo = function(d) -- punzada que se quiebra en esquirlas
+		task.wait(0.1)
+		local c = centroDe(d)
+		local fin = c + d.dir * d.alcance
+		trazo({ c + d.dir * 2, c + d.dir * d.alcance * 0.6, fin }, 1.7, d.color, BLANCO, 0.03, 0.22, nil, function(f)
+			return if f < 0.99 then 0.4 + f * 0.6 else 0
+		end)
+		astillas(fin - d.dir, d.color, d.color2, 4 + d.rework * 2, 4.5, 0.28, true)
+		estrella(fin, 2.6 + d.rework, d.color2, 0.18, 8)
+		particulas(fin, d.color2, BLANCO, 6, 8, 1.7, 0.6, HUMO)
+		sonido("filo", d.pos, 1.7, 0.7)
+		sonido("chasquido", d.pos, 1.5, 0.7)
+	end,
+	Rayo = function(d) -- la jabalina descarga en la punta
+		task.wait(0.07)
+		local c = centroDe(d)
+		local fin = c + d.dir * d.alcance
+		trazo({ c + d.dir * 2, c:Lerp(fin, 0.5), fin }, 1.1, BLANCO, d.color, 0.02, 0.16)
+		rayo(c + d.dir * 2, fin, d.color, 0.5, 0.18)
+		for _ = 0, d.rework + 1 do
+			rayo(fin - d.dir * 2, fin + azar:NextUnitVector() * 4, d.color2, 0.18, 0.18, 0.6)
+		end
+		estrella(fin, 3 + d.rework, d.color2, 0.16, 4, azar:NextNumber(0, 90))
+		sonido("chasquido", d.pos, 2, 0.7)
+		sonido("filo", d.pos, 1.9, 0.5)
+	end,
+	Runas = function(d) -- puñetazo: onda de choque y piedras
+		task.wait(0.12)
+		local p = centroDe(d) + d.dir * 5.5
+		anillo(atravesado(p, d.dir), 0.8, 5 + d.rework, 1.2, d.color, 0.28)
+		anillo(atravesado(p + d.dir * 2, d.dir), 0.5, 3.4 + d.rework, 0.6, d.color2, 0.22)
+		estrella(p, 4.6 + d.rework, d.color, 0.2, 8, azar:NextNumber(0, 45))
+		escombros(p + d.dir * 2, Color3.fromRGB(72, 74, 86), 4 + d.rework * 2, 4)
+		if Animaciones.paso(d.quien) == 3 then -- el mazazo parte el piso
+			grietas(p, 6, d.color, 5)
+			sacudir(0.2, p)
+		end
+		sonido("golpazo", d.pos, 1.5, 0.8)
+		sonido("rocas", d.pos, 1.7, 0.4)
+	end,
+	Maldicion = function(d) -- corte con llamas verdes
+		local lado = tajo(d, 8.2, 2.8)
+		arco(mirando(d, 25 * lado), 9.6, -56 * lado, 94 * lado, 0.9, d.color2, d.color, 0.3)
+		particulas(centroDe(d) + d.dir * 6.5, d.color, Color3.fromRGB(30, 70, 40), 10 + d.rework * 4, 9, 1.7, 0.6, LLAMA, -8)
+		sonido("tajo", d.pos, 0.82)
+		sonido("soplo", d.pos, 0.8, 0.5)
+	end,
+	Sombra = function(d)
+		local lado = otroLado(d)
+		task.wait(0.08)
+		for i = -1, 1 do -- tres garras negras con filo violeta
+			local base = mirando(d, 35 * lado) * CFrame.new(0, i * 1.7, 0)
+			arco(base, 9, 62 * lado, -62 * lado, 1.7, NEGRO, d.color2, 0.28, 0)
+			arco(base, 9.5, 62 * lado, -62 * lado, 0.55 + d.rework * 0.2, d.color, BLANCO, 0.26)
+		end
+		sonido("tajo", d.pos, 0.65)
+	end,
+	Cosmos = function(d) -- el disco deja tres órbitas de colores
+		local lado = otroLado(d)
+		task.wait(0.07)
+		local base = mirando(d, 20 * lado)
+		for i, color in { d.color, Color3.fromRGB(255, 230, 90), d.color2 } do
+			arco(base * CFrame.new(0, (i - 2) * 0.75, 0), 9.4 - math.abs(i - 2) * 0.6, -86 * lado, 86 * lado, 1.2, color, BLANCO, 0.22 + i * 0.03)
+		end
+		estrella(centroDe(d) + d.dir * 8, 3.4 + d.rework, d.color2, 0.2, 4, 45)
+		particulas(centroDe(d) + d.dir * 6, d.color2, d.color, 8 + d.rework * 3, 11, 0.8, 0.45)
+		Dibujo.polvo(centroDe(d), 3)
+		sonido("filo", d.pos, 1.5)
+		sonido("magia", d.pos, 2.2, 0.3)
+	end,
+}
+
 -- ===== Reworks =====
 -- Remate del Rework II: cada reliquia termina a su manera.
 local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
@@ -8253,13 +8414,14 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 	end
 end
 
-function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean)
+-- `cerca`: es el golpe básico de un poder con su arma.
+function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean, cerca: boolean?)
 	local f = Habilidades.Familias[familia]
-	local fn = VFX[familia] and VFX[familia][indice]
+	local fn = if cerca then CERCA[familia] else VFX[familia] and VFX[familia][indice]
 	if not f or not fn then
 		return
 	end
-	local h = f.habilidades[indice]
+	local h = if cerca and f.cerca then f.cerca else f.habilidades[indice]
 	local area = Config.areaRework(rework)
 	local color, color2 = colores(familia, rareza)
 	if rareza >= 5 and indice > 1 then
@@ -8869,6 +9031,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
+local TweenService = game:GetService("TweenService")
+local UserGameSettings = UserSettings():GetService("UserGameSettings")
 local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -8879,6 +9043,7 @@ local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Visuales = require(script.Parent:WaitForChild("Visuales"))
+local Mano = require(script.Parent:WaitForChild("Mano"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
@@ -8890,6 +9055,7 @@ local recargas: { [string]: { fin: number, total: number } } = {}
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
 local testigo = { toques = 0, botones = 0, ataques = 0, conecto = 0, cerca = 999 }
+local conecto = 0 -- golpes que ya le diste a alguien: con 3 deja de salir el letrero que enseña a golpear
 local girarHasta = 0
 local mirar = Vector3.new(0, 0, -1)
 
@@ -8935,13 +9101,46 @@ local function impulso(velocidad: Vector3, duracion: number)
 	end)
 end
 
+-- ===== Fijar la mirada =====
+-- Con la mirada fija tu personaje ve siempre hacia donde ve la cámara, camines hacia donde camines, y los ataques salen hacia ahí.
+-- Lo hace Roblox: es el mismo giro que usa en primera persona.
+local fijo = false
+local function hombro()
+	local _, _, h = miCuerpo()
+	if h then -- la cámara se corre a un lado: así tu personaje no tapa la mira
+		TweenService:Create(h, TweenInfo.new(0.2), { CameraOffset = if fijo then Vector3.new(1.7, 0.4, 0) else Vector3.zero }):Play()
+	end
+end
+local function fijar(si: boolean)
+	fijo = si
+	UserGameSettings.RotationType = if si then Enum.RotationType.CameraRelative else Enum.RotationType.MovementRelative
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse or not si then
+		UserInputService.MouseBehavior = if si then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
+	end
+	hombro()
+	Interfaz.fijado(si)
+end
+
 -- ===== Apuntar =====
 local rayos = RaycastParams.new()
 rayos.FilterType = Enum.RaycastFilterType.Include
+local function pared(desde: Vector3, trazo: Vector3): Vector3?
+	local mapa = workspace:FindFirstChild("Mapa")
+	if not mapa then
+		return nil
+	end
+	rayos.FilterDescendantsInstances = { mapa }
+	local choque = workspace:Raycast(desde, trazo, rayos)
+	return if choque then choque.Position else nil
+end
+local function aplanar(v: Vector3, siNo: Vector3): Vector3
+	local p = Vector3.new(v.X, 0, v.Z)
+	return if p.Magnitude > 0.05 then p.Unit else siNo
+end
 
 -- A quién se le puede pegar desde aquí: su pieza y la mitad de su tamaño.
 type Rival = { pieza: BasePart, medio: Vector3 }
-local function rivales(pos: Vector3): { Rival }
+local function rivales(): { Rival }
 	local lista: { Rival } = {}
 	local enemigos = workspace:FindFirstChild("Enemigos")
 	if enemigos then
@@ -8963,20 +9162,41 @@ local function rivales(pos: Vector3): { Rival }
 	end
 	return lista
 end
+-- Hacia dónde queda y cuánto falta para llegar a su orilla (un jefe es muy ancho: su centro engaña).
+local function rumbo(pos: Vector3, x: Rival): (Vector3, number)
+	local hacia = Vector3.new(x.pieza.Position.X - pos.X, 0, x.pieza.Position.Z - pos.Z)
+	return hacia, math.max(0, hacia.Magnitude - x.medio.X)
+end
 
--- El rival más conveniente enfrente: cerca y hacia donde miro.
-local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vector3?
-	local mejor, puntos = nil :: Vector3?, math.huge
-	for _, x in rivales(pos) do
-		local p = x.pieza.Position
-		local hacia = Vector3.new(p.X - pos.X, 0, p.Z - pos.Z)
-		local d = hacia.Magnitude
-		if d > 0.1 and d < alcance then
-			local alineado = hacia.Unit:Dot(frente)
-			if alineado > 0.2 or d < 10 then
-				local nota = d * (1.6 - alineado)
+local function haciaDondeVeo(r: BasePart): (Vector3, Vector3) -- el frente del cuerpo y el de la cámara
+	local frente, cam = aplanar(r.CFrame.LookVector, Vector3.new(0, 0, -1)), workspace.CurrentCamera
+	return frente, if cam then aplanar(cam.CFrame.LookVector, frente) else frente
+end
+-- Sin ratón se apunta solo, al rival más conveniente: cerca y hacia donde miras tú o la cámara. El que ya venías golpeando tiene
+-- ventaja (los golpes no brincan de uno a otro) y el que está detrás de una pared, desventaja. Con la mirada fija mandas tú:
+-- sólo cuenta quien esté en la mira o casi.
+local blanco: { pieza: BasePart, hasta: number, tocado: boolean }? = nil
+local function rivalCercano(r: BasePart, alcance: number): Rival?
+	local pos = r.Position
+	local frente, vista = haciaDondeVeo(r)
+	local f = if blanco and os.clock() < blanco.hasta then blanco else nil
+	local mejor, puntos = nil :: Rival?, math.huge
+	for _, x in rivales() do
+		local hacia, d = rumbo(pos, x)
+		if d < alcance then
+			local u = aplanar(hacia, frente)
+			local alineado = if fijo then u:Dot(vista) else math.max(u:Dot(frente), u:Dot(vista))
+			local suyo = not fijo and f ~= nil and f.pieza == x.pieza
+			local cuenta = if fijo
+				then alineado > 0 and hacia:Cross(vista).Magnitude < x.medio.X + 2.5 + d * 0.12
+				else alineado > 0.2 or d < 8 or suyo
+			if cuenta then
+				local nota = (d + 4) * (1.6 - alineado) * (if suyo and f and f.tocado then 0.05 elseif suyo then 0.6 else 1)
+				if nota < puntos and pared(pos, x.pieza.Position - pos) then
+					nota *= 3
+				end
 				if nota < puntos then
-					mejor, puntos = p, nota
+					mejor, puntos = x, nota
 				end
 			end
 		end
@@ -8984,66 +9204,103 @@ local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vec
 	return mejor
 end
 
--- El rival que señala el ratón (con 1 de margen), si está más cerca de la cámara que `tope`.
+-- El rival que señala un rayo de la cámara (el ratón o el dedo) con `margen` alrededor, si está más cerca que `tope`.
 -- Si la cámara quedó dentro de su cuerpo, sólo cuenta cuando lo tienes enfrente (primera persona): a tu espalda taparía todo lo
 -- que señalas.
-local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: number): Vector3?
-	local mejor = nil :: Vector3?
-	for _, x in rivales(pos) do
-		local o, d, medio = x.pieza.CFrame:PointToObjectSpace(origen), x.pieza.CFrame:VectorToObjectSpace(dir), x.medio + Vector3.one
+local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: number, margen: number): Rival?
+	local mejor = nil :: Rival?
+	for _, x in rivales() do
+		local o, d, medio = x.pieza.CFrame:PointToObjectSpace(origen), x.pieza.CFrame:VectorToObjectSpace(dir), x.medio + Vector3.one * margen
 		local a, b = (-medio - o) / d, (medio - o) / d
 		local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
 		local sale = math.min(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
 		local enfrente = entra > 0 or (sale > 0 and (x.pieza.Position - pos):Dot(dir) > 0)
 		if enfrente and entra <= sale and entra < tope then
-			mejor, tope = x.pieza.Position, entra
+			mejor, tope = x, entra
 		end
 	end
 	return mejor
 end
 
-local function apuntar(r: BasePart, alcance: number): Vector3
+-- Hasta dónde busca rival cada ataque (los de alcance 0 salen alrededor de ti: se voltea hacia el que esté cerca).
+local function busca(h: Habilidades.Habilidad): number
+	return math.max(h.alcance, 16) + Config.Golpe.Paso
+end
+local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): Vector3
 	local cam = workspace.CurrentCamera
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
 		local m = UserInputService:GetMouseLocation()
 		local rayo = cam:ViewportPointToRay(m.X, m.Y)
-		local mapa = workspace:FindFirstChild("Mapa")
-		local suelo: Vector3? = nil
-		if mapa then
-			rayos.FilterDescendantsInstances = { mapa }
-			local choque = workspace:Raycast(rayo.Origin, rayo.Direction * 500, rayos)
-			suelo = if choque then choque.Position else nil
-		end
+		local suelo = pared(rayo.Origin, rayo.Direction * 500)
 		-- sobre el cuerpo de un rival cuenta él, no el suelo que hay detrás
-		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500)
-		return rival or suelo or r.Position + rayo.Direction * 60
+		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500, 1)
+		return if rival then rival.pieza.Position else suelo or r.Position + rayo.Direction * 60
 	end
-	-- celular y mando: mira automática suave
-	local frente = r.CFrame.LookVector
-	return rivalCercano(r.Position, frente, math.max(alcance, 16) + 6) or r.Position + frente * math.max(alcance * 0.7, 10)
+	-- celular y mando
+	local rival = rivalCercano(r, busca(h))
+	if rival then
+		local antes = blanco
+		local tocado = antes ~= nil and antes.pieza == rival.pieza and antes.tocado
+		blanco = { pieza = rival.pieza, hasta = os.clock() + (if tocado then 2.5 else 1.5), tocado = tocado }
+		return rival.pieza.Position
+	end
+	-- Sin nadie a quien darle: los golpes, hacia donde ve tu personaje; las embestidas, hacia donde caminas; lo que se lanza, hacia
+	-- donde ve la cámara (caminando de lado, tu personaje mira a otra parte).
+	local frente, vista = haciaDondeVeo(r)
+	local dir = if fijo then vista
+		elseif h.forma == "cono" or h.forma == "circulo" then frente
+		elseif h.forma == "embestida" and camina.Magnitude > 0.1 then aplanar(camina, frente)
+		else vista
+	return r.Position + dir * math.max(h.alcance * 0.7, 10)
+end
+
+-- ¿Hay alguien a quien pegarle de cerca en esa dirección? La misma regla que usa el servidor (Combate).
+local function alLado(pos: Vector3, dir: Vector3, alcance: number): boolean
+	for _, x in rivales() do
+		local hacia, d = rumbo(pos, x)
+		if d <= alcance and math.abs(x.pieza.Position.Y - pos.Y) < 14 + x.medio.X and (hacia.Magnitude < 4 + x.medio.X or hacia.Unit:Dot(dir) > 0.25) and not pared(pos, hacia) then
+			return true
+		end
+	end
+	return false
+end
+-- Un arma que se queda corta por poco da un paso hacia el rival.
+local function acercarse(pos: Vector3, dir: Vector3, alcance: number)
+	local falta = math.huge
+	for _, x in rivales() do
+		local hacia, d = rumbo(pos, x)
+		if d < falta and hacia.Magnitude > 0.1 and hacia.Unit:Dot(dir) > 0.7 then
+			falta = d
+		end
+	end
+	if falta > alcance * 0.85 and falta < alcance + Config.Golpe.Paso then
+		impulso(dir * math.min(Config.Golpe.Paso, falta - alcance * 0.6) / Config.Golpe.Tiempo, Config.Golpe.Tiempo)
+	end
 end
 
 -- ===== Usar habilidades =====
-local function usar(tipo: string, i: number)
-	local c, r, cuerpo = miCuerpo()
-	local familia, rareza = Interfaz.equipada(tipo)
-	if not familia and tipo == "poder" then
-		Interfaz.avisar("Aún no tienes poderes: abre cofres o vence jefes", "mal")
+-- 1 es el golpe básico; 2, 3 y 4 son las habilidades de lo que llevas en la mano, sea arma o poder.
+local function usar(i: number)
+	local ahora = os.clock()
+	if ahora < ritmo or (i == 1 and Interfaz.enMano() == "objeto") then
+		return -- con un objeto en la mano, el toque lo usa (lo hace la barra de Roblox)
 	end
-	if not c or not r or not cuerpo or not familia or yo:GetAttribute("Jalando") ~= nil or Cine.dirigiendo() then
+	local c, r, cuerpo = miCuerpo()
+	local tipo, familia, rareza = Mano.enUso(yo)
+	if not c or not r or not cuerpo or not familia or rareza < 1 or yo:GetAttribute("Jalando") ~= nil or Cine.dirigiendo() then
 		return
 	end
 	if cuerpo.WalkSpeed < 1 then
 		return -- congelado o aturdido: el servidor no lo aceptaría y se gastaría la recarga
 	end
-	local h = Habilidades.Familias[familia].habilidades[i]
-	local ahora = os.clock()
 	local rec = recargas[familia .. i]
-	if ahora < ritmo or (rec and ahora < rec.fin) then
+	if rec and ahora < rec.fin then
 		return
 	end
+	local f = Habilidades.Familias[familia]
+	local h = f.habilidades[i]
 	if i > Interfaz.num("Abre" .. familia) then
-		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {Habilidades.Familias[familia].corto} en nivel {Config.nivelQuePide(rareza, i, 0)}`, "mal")
+		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {f.corto} en nivel {Config.nivelQuePide(rareza, i, 0)}`, "mal")
 		return
 	end
 	if Interfaz.num("Energia") < h.energia then
@@ -9051,7 +9308,7 @@ local function usar(tipo: string, i: number)
 		recargas[familia .. i] = { fin = ahora + 0.4, total = 0.4 }
 		return
 	end
-	local punto = apuntar(r, h.alcance)
+	local punto = apuntar(r, h, cuerpo.MoveDirection)
 	local espera = h.espera * Botin.Rarezas[rareza].espera
 	recargas[familia .. i] = { fin = ahora + espera, total = espera }
 	ritmo = ahora + 0.28
@@ -9060,8 +9317,17 @@ local function usar(tipo: string, i: number)
 		mirar = hacia.Unit
 		girarHasta = ahora + 0.3
 	end
-	Animaciones.tocar(c, h.pose, Interfaz.rework(familia, i) > 0, h.retraso) -- la animación propia empieza ya, sin esperar al servidor
-	Remotos.Usar:FireServer(tipo, i, punto)
+	local rework = Interfaz.rework(familia, i)
+	if i == 1 then
+		local cerca = f.cerca
+		if cerca and alLado(r.Position, mirar, cerca.alcance * Config.areaRework(rework) + 1) then
+			h = cerca -- con alguien al lado, el poder pega con su arma
+		elseif tipo == "arma" and h.forma ~= "proyectil" then
+			acercarse(r.Position, mirar, h.alcance)
+		end
+	end
+	Animaciones.tocar(c, h.pose, rework > 0, h.retraso) -- la animación propia empieza ya, sin esperar al servidor
+	Remotos.Usar:FireServer(familia, i, punto)
 	testigo.ataques += 1
 end
 
@@ -9091,18 +9357,13 @@ end
 local contexto = Instance.new("InputContext")
 contexto.Name = "Combate"
 contexto.Priority = 1000
-local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton?): InputAction
+local function accion(nombre: string, teclas: { Enum.KeyCode }): InputAction
 	local a = Instance.new("InputAction")
 	a.Name = nombre
 	a.Type = Enum.InputActionType.Bool
 	for _, t in teclas do
 		local b = Instance.new("InputBinding")
 		b.KeyCode = t
-		b.Parent = a
-	end
-	if ui then
-		local b = Instance.new("InputBinding")
-		b.UIButton = ui
 		b.Parent = a
 	end
 	a.Parent = contexto
@@ -9146,92 +9407,74 @@ local function sobreBoton(): boolean
 end
 
 local B = Interfaz.botones
-local BOTONES: { [string]: { GuiButton } } = { arma = B.arma, poder = B.poder }
 local K = Enum.KeyCode
--- El clic (o R2, más abajo) usa el golpe básico de lo que llevas en la mano; cada ataque tiene además su propia tecla y botón.
+-- Tocar la pantalla, el clic o R2 (más abajo) dan el golpe básico; las otras tres son las habilidades de lo que llevas en la mano.
 local basico = accion("Basico", { K.MouseLeftButton })
-local ataques: { { tipo: string, i: number, a: InputAction } } = {}
-for tipo, teclas in { arma = { false, K.Q, K.E, K.R }, poder = { K.Z, K.X, K.C, K.V } } :: { [string]: { any } } do
-	for i = 1, 4 do
-		local nombre = (if tipo == "arma" then "Arma" else "Poder") .. i
-		table.insert(ataques, { tipo = tipo, i = i, a = accion(nombre, if teclas[i] then { teclas[i] } else {}) })
-	end
-end
-local mando = { accion("Mando2", { K.ButtonX }), accion("Mando3", { K.ButtonY }), accion("Mando4", { K.ButtonL2 }) }
+local ataques = { accion("Ataque2", { K.Q, K.ButtonX }), accion("Ataque3", { K.E, K.ButtonY }), accion("Ataque4", { K.R, K.ButtonL2 }) }
 local cambio = accion("Cambiar", { K.F })
-local esquiva = accion("Esquivar", { K.LeftShift, K.G }, B.esquivar) -- G: tocar Shift 5 veces seguidas abre una ventana de Windows
-local menu = accion("Menu", { K.M }, B.menu)
+local esquiva = accion("Esquivar", { K.LeftShift, K.G }) -- G: tocar Shift 5 veces seguidas abre una ventana de Windows
+local fija = accion("Fijar", { K.LeftControl, K.DPadRight })
+local menu = accion("Menu", { K.M })
 -- Con mando y el menú abierto, la cruceta lo recorre y B lo cierra.
 local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", { K.DPadDown })
 contexto.Parent = yo:WaitForChild("PlayerScripts")
-
-local atacando: string? = nil -- "arma" o "poder" mientras se mantiene el golpe básico
--- Si aprietas un ataque un instante antes de que se pueda, sale en cuanto se puede: ese toque no se pierde.
-local enFila: { tipo: string, i: number, cuando: number }? = nil
-local function pulsar(tipo: string, i: number)
-	local q = enFila
-	if i == 1 and q and (q.i ~= 1 or (q.tipo ~= tipo and tipo == Interfaz.enMano())) then
-		return -- otro clic del golpe básico no le quita el lugar a un ataque que está por salir
-	end
-	local familia = Interfaz.equipada(tipo)
-	local rec = if familia then recargas[familia .. i] else nil
-	local ahora = os.clock()
-	local falta = math.max(ritmo, if rec then rec.fin else 0) - ahora
-	if falta > 0 and falta < 0.35 then
-		enFila = { tipo = tipo, i = i, cuando = ahora + falta }
-	else
-		enFila = nil
-		usar(tipo, i)
-	end
-end
-local function golpear()
-	local mano = Interfaz.enMano()
-	if mano == "objeto" then
-		return -- con un objeto en la mano, el clic lo usa (lo hace la barra de Roblox)
-	end
-	if escribiendo() or Menu.abierto() or GuiService.MenuIsOpen or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
-		return
-	end
-	atacando = mano
-	pulsar(mano, 1)
-end
-local function dejarDeGolpear()
-	atacando = nil
-end
-basico.Pressed:Connect(golpear)
-basico.Released:Connect(dejarDeGolpear)
-UserInputService.WindowFocusReleased:Connect(dejarDeGolpear) -- si cambias de ventana sin soltar el botón
--- En celular, si el dedo se resbala fuera del botón antes de levantarse, el botón podría no enterarse de que lo soltaste
--- y seguirías golpeando solo: se vigila al dedo que lo tocó.
-local dedo: InputObject? = nil
-for _, q in ataques do
-	local function atacar()
-		if not escribiendo() and not Menu.abierto() then
-			if q.i == 1 then
-				atacando = q.tipo
-			end
-			pulsar(q.tipo, q.i)
-		end
-	end
-	q.a.Pressed:Connect(atacar)
-	if q.i == 1 then
-		q.a.Released:Connect(dejarDeGolpear)
-	end
-	-- Los botones responden al bajar el dedo, igual que el de saltar de Roblox. Un dedo que llega arrastrándose no cuenta.
-	BOTONES[q.tipo][q.i].InputBegan:Connect(function(x)
+-- Los botones de la pantalla responden al bajar el dedo, igual que el de saltar de Roblox. Un dedo que llega arrastrándose no cuenta.
+local function alTocar(b: GuiButton, fn: () -> ())
+	b.InputBegan:Connect(function(x)
 		local t = x.UserInputType
 		if (t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1) and x.UserInputState == Enum.UserInputState.Begin then
 			testigo.botones += 1
-			if q.i == 1 then
-				dedo = x
-			end
-			atacar()
+			fn()
 		end
 	end)
 end
 
+local atacando = false -- mientras se mantiene el golpe básico
+-- Si aprietas un ataque un instante antes de que se pueda, sale en cuanto se puede: ese toque no se pierde.
+local enFila: { i: number, cuando: number }? = nil
+local function pulsar(i: number)
+	local q = enFila
+	if i == 1 and q and q.i ~= 1 then
+		return -- otro golpe básico no le quita el lugar a una habilidad que está por salir
+	end
+	local _, familia = Mano.enUso(yo)
+	local rec = if familia then recargas[familia .. i] else nil
+	local ahora = os.clock()
+	local falta = math.max(ritmo, if rec then rec.fin else 0) - ahora
+	if falta > 0 and falta < 0.35 then
+		enFila = { i = i, cuando = ahora + falta }
+	else
+		enFila = nil
+		usar(i)
+	end
+end
+local function golpear()
+	if escribiendo() or Menu.abierto() or GuiService.MenuIsOpen or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
+		return
+	end
+	atacando = true
+	pulsar(1)
+end
+local function dejarDeGolpear()
+	atacando = false
+end
+basico.Pressed:Connect(golpear)
+basico.Released:Connect(dejarDeGolpear)
+UserInputService.WindowFocusReleased:Connect(dejarDeGolpear) -- si cambias de ventana sin soltar el botón
+for k, a in ataques do
+	local function atacar()
+		if not escribiendo() and not Menu.abierto() then
+			Interfaz.apretar(k + 1)
+			pulsar(k + 1)
+		end
+	end
+	a.Pressed:Connect(atacar)
+	alTocar(B.habilidades[k], atacar)
+end
+
 -- ===== Tocar la pantalla =====
 -- Un toque corto en cualquier parte del mundo es un golpe, y dejar el dedo quieto golpea sin parar. Arrastrar gira la cámara.
+-- Si tocas a un rival, el golpe va para él; si no, para el más conveniente.
 -- La esquina de abajo a la izquierda es la palanca para caminar: ahí sólo cuentan los toques cortos.
 local TOQUE_LARGO, TOQUE_MUEVE = 0.2, 14 -- segundos para que empiece a repetir, y píxeles con los que ya es arrastrar
 type Toque = { desde: Vector3, hora: number, palanca: boolean, movio: boolean, repite: boolean }
@@ -9245,11 +9488,24 @@ local function enPalanca(p: Vector3): boolean
 	local a, b = m.AbsolutePosition, m.AbsolutePosition + m.AbsoluteSize
 	return p.X >= a.X and p.X <= b.X and p.Y >= a.Y and p.Y <= b.Y
 end
+local function tocarRival(p: Vector3)
+	local cam = workspace.CurrentCamera
+	local _, r = miCuerpo()
+	local _, familia = Mano.enUso(yo)
+	if cam and r and familia then
+		local rayo = cam:ScreenPointToRay(p.X, p.Y)
+		local x = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, 500, 2.5) -- un dedo es ancho
+		if x and select(2, rumbo(r.Position, x)) < busca(Habilidades.Familias[familia].habilidades[1]) then
+			blanco = { pieza = x.pieza, hasta = os.clock() + 2.5, tocado = true }
+		end
+	end
+end
 local function seguirToques()
 	for x, t in toques do
 		t.movio = t.movio or (x.Position - t.desde).Magnitude > TOQUE_MUEVE
 		if not t.movio and not t.palanca and not t.repite and os.clock() - t.hora >= TOQUE_LARGO then
 			t.repite = true
+			tocarRival(t.desde)
 			golpear()
 		end
 	end
@@ -9270,28 +9526,38 @@ UserInputService.InputEnded:Connect(function(x, procesado)
 		dejarDeGolpear()
 	elseif not t.movio and not procesado and os.clock() - t.hora < 0.45 then
 		testigo.toques += 1
+		tocarRival(t.desde)
 		golpear()
 		dejarDeGolpear()
 	end
 end)
-for i, a in mando do
-	a.Pressed:Connect(function()
-		if not Menu.abierto() then
-			pulsar(if Interfaz.enMano() == "poder" then "poder" else "arma", i + 1)
-		end
-	end)
-end
 cambio.Pressed:Connect(function()
 	if not escribiendo() and yo:GetAttribute("Jalando") == nil and not Cine.dirigiendo() then
 		Efectos.sonido("chasquido", nil, 1.3)
 		Remotos.Cambiar:FireServer()
 	end
 end)
-esquiva.Pressed:Connect(function()
+local function rodar()
 	if not escribiendo() then
+		Interfaz.apretar(0)
 		esquivar()
 	end
+end
+esquiva.Pressed:Connect(rodar)
+alTocar(B.esquivar, rodar)
+local function alternarMirada()
+	if not escribiendo() and not Menu.abierto() and not Cine.dirigiendo() then
+		Efectos.sonido("chasquido", nil, if fijo then 1.1 else 1.5)
+		fijar(not fijo)
+	end
+end
+fija.Pressed:Connect(alternarMirada)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	if fijo then
+		fijar(true) -- con ratón además hay que centrarlo
+	end
 end)
+alTocar(B.fijar, alternarMirada)
 local function alternarMenu()
 	if not escribiendo() and not Cine.dirigiendo() then
 		Efectos.sonido("boton")
@@ -9299,6 +9565,7 @@ local function alternarMenu()
 	end
 end
 menu.Pressed:Connect(alternarMenu)
+B.menu.Activated:Connect(alternarMenu)
 mandoMenu.Pressed:Connect(function()
 	if not Menu.abierto() then
 		alternarMenu()
@@ -9308,7 +9575,7 @@ mandoB.Pressed:Connect(function()
 	if Menu.abierto() then
 		alternarMenu()
 	else
-		esquivar()
+		rodar()
 	end
 end)
 
@@ -9320,19 +9587,14 @@ for id, b in Interfaz.objetos do
 end
 
 -- ===== Sacar un arma escondida =====
--- Mientras jalas, el clic, la barra espaciadora, el gatillo o el botón grande cuentan como jalón.
+-- Mientras jalas, tocar la pantalla, el clic, la barra espaciadora, el gatillo o el botón grande cuentan como jalón.
 local jalar = Instance.new("InputContext")
 jalar.Name = "Jalar"
 jalar.Priority = 2000
 jalar.Sink = true -- que esas teclas no salten ni ataquen
 jalar.Enabled = false
-local function teclaDeJalon(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton): InputAction
-	local a = accion(nombre, teclas, ui)
-	a.Parent = jalar
-	return a
-end
-local jalon = teclaDeJalon("Jalon", { K.MouseLeftButton, K.Space, K.ButtonX }, Interfaz.jalonBoton)
-local rendirse = teclaDeJalon("Soltar", { K.Q, K.ButtonB }, Interfaz.soltarBoton)
+local jalon, rendirse = accion("Jalon", { K.MouseLeftButton, K.Space, K.ButtonX }), accion("Soltar", { K.Q, K.ButtonB })
+jalon.Parent, rendirse.Parent = jalar, jalar
 jalar.Parent = yo:WaitForChild("PlayerScripts")
 
 local tirando: { id: string, piedra: BasePart, agarre: Vector3, color: Color3 }? = nil
@@ -9367,7 +9629,7 @@ local function empezarJalon(id: string)
 	c:PivotTo(CFrame.lookAt(pies.Position + Vector3.new(0, alto + 0.1, 0), pies.Position + Vector3.new(0, alto + 0.1, 0) - piedra.CFrame.LookVector))
 	r.AssemblyLinearVelocity = Vector3.zero
 	tirando = { id = id, piedra = piedra, agarre = agarre, color = Habilidades.Familias[id].color }
-	atacando = nil
+	atacando = false
 	jalar.Enabled = true
 	pantallaLimpia(true)
 	Interfaz.acciones.Visible = false
@@ -9385,26 +9647,31 @@ local function darJalon()
 	end
 end
 jalon.Pressed:Connect(darJalon)
+alTocar(Interfaz.jalonBoton, function()
+	if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then -- el clic ya cuenta por su cuenta
+		darJalon()
+	end
+end)
 -- El gatillo derecho no llega a las acciones: los controles de Roblox se lo quedan para activar herramientas. Se escucha directo.
-UserInputService.InputBegan:Connect(function(x)
-	if x.KeyCode == K.ButtonR2 then
-		if tirando then
-			darJalon()
-		else
-			golpear()
-		end
+UserInputService.InputBegan:Connect(function(x, procesado)
+	if tirando and (x.KeyCode == K.ButtonR2 or (x.UserInputType == Enum.UserInputType.Touch and not procesado)) then
+		darJalon()
+	elseif x.KeyCode == K.ButtonR2 then
+		golpear()
 	end
 end)
 UserInputService.InputEnded:Connect(function(x)
-	if x.KeyCode == K.ButtonR2 or x == dedo then
+	if x.KeyCode == K.ButtonR2 then
 		dejarDeGolpear()
 	end
 end)
-rendirse.Pressed:Connect(function()
+local function rendir()
 	if tirando then
 		Remotos.Jalar:FireServer(false)
 	end
-end)
+end
+rendirse.Pressed:Connect(rendir)
+Interfaz.soltarBoton.Activated:Connect(rendir)
 yo:GetAttributeChangedSignal("Jalon"):Connect(function()
 	local t = tirando
 	if t then
@@ -9439,11 +9706,12 @@ local vencidoPor: string? = nil -- quién me venció (llega justo después de ca
 local RECIBIR: { [string]: (any) -> () } = {
 	habilidad = function(d)
 		local quien = personajeDe(d.quien)
-		local h = Habilidades.Familias[d.familia].habilidades[d.indice]
+		local f = Habilidades.Familias[d.familia]
+		local h = if d.cerca and f.cerca then f.cerca else f.habilidades[d.indice]
 		if quien and quien ~= yo.Character then
 			Animaciones.tocar(quien, h.pose, d.rework > 0, h.retraso)
 		end
-		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId)
+		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId, d.cerca)
 	end,
 	proyectil = function(d)
 		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0)
@@ -9457,6 +9725,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	dano = function(d)
 		local aMi = d.quien == yo.UserId
 		testigo.conecto += if aMi then 0 else 1
+		conecto += if aMi then 0 else 1
 		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi)
 		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
 		local herido = personajeDe(d.quien)
@@ -9576,7 +9845,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Efectos.meme(d.meme, d.pos)
 		Escenas.victoria(d.pos, icono)
 		if d.quien == yo.UserId then
-			local familia = Interfaz.equipada(if Interfaz.enMano() == "poder" then "poder" else "arma")
+			local _, familia = Mano.enUso(yo)
 			Interfaz.bajarAvisos(2.8)
 			Cine.victoria(d.nombre, meme, if familia then Habilidades.Familias[familia].color else Color3.fromRGB(255, 205, 80))
 		end
@@ -9596,6 +9865,7 @@ Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
 end)
 Remotos.Aviso.OnClientEvent:Connect(Interfaz.avisar)
 Remotos.Inventario.OnClientEvent:Connect(function(reliquias: { [string]: number }, piezas: { string })
+	Mano.inventario(reliquias)
 	Menu.inventario(reliquias, piezas)
 	Visuales.inventario(reliquias)
 end)
@@ -9617,6 +9887,7 @@ local function alAparecer(c: Model)
 		cam.CameraSubject = h
 	end
 	terminarJalon()
+	hombro()
 	Cine.revivir()
 	pantallaLimpia(false)
 	Interfaz.acciones.Visible = not Menu.abierto()
@@ -9643,25 +9914,56 @@ if Remotos.Probar then
 	end)
 end
 
+-- Sin ratón no se ve a quién apuntas: una flecha señala al rival que recibiría tu golpe. Y al primer enemigo que tengas cerca,
+-- un letrero te dice cómo se golpea.
+local revisarMarca, ensena = 0, false
+local function marcar()
+	local ahora = os.clock()
+	if ahora < revisarMarca then
+		return
+	end
+	revisarMarca = ahora + 0.1
+	local _, r = miCuerpo()
+	local _, familia = Mano.enUso(yo)
+	local libre = r ~= nil and familia ~= nil and not Menu.abierto() and not Cine.dirigiendo() and tirando == nil and Interfaz.enMano() ~= "objeto"
+	local rival: Rival? = nil
+	if r and familia and libre and UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
+		rival = rivalCercano(r, Habilidades.Familias[familia].habilidades[1].alcance + Config.Golpe.Paso)
+	end
+	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
+	ensena = false
+	if r and libre and conecto < 3 then
+		for _, x in rivales() do
+			ensena = ensena or select(2, rumbo(r.Position, x)) < 28
+		end
+	end
+end
+
 RunService.PreRender:Connect(function()
 	seguirToques()
+	marcar()
+	local flecha = not fijo or Menu.abierto() -- con la mirada fija el ratón está en el centro: estorba a la mira
+	if UserInputService.MouseIconEnabled ~= flecha then
+		UserInputService.MouseIconEnabled = flecha
+	end
+	Interfaz.pistaDeGolpe(ensena)
 	if (atacando or enFila) and (Menu.abierto() or escribiendo()) then
-		atacando, enFila = nil, nil -- el chat se traga el aviso de que soltaste la tecla
+		atacando, enFila = false, nil -- el chat se traga el aviso de que soltaste la tecla
 	end
 	local q = enFila
 	if q then
 		if os.clock() >= q.cuando then
 			enFila = nil
-			usar(q.tipo, q.i)
+			usar(q.i)
 		end
 	elseif atacando then
-		usar(atacando, 1)
+		usar(1)
 	end
 	Interfaz.refrescarRanuras(recargas)
 	-- mirar hacia donde se ataca
 	local _, r, h = miCuerpo()
 	if r and h then
-		local girando = os.clock() < girarHasta
+		local girando = os.clock() < girarHasta and not fijo -- con la mirada fija, el cuerpo ya ve al frente
 		if h.AutoRotate == girando then
 			h.AutoRotate = not girando
 		end
@@ -11290,6 +11592,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
+local Mano = require(script.Parent:WaitForChild("Mano"))
 
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local num, txt = Piezas.num, Piezas.txt
@@ -11460,9 +11763,13 @@ function Interfaz.jefe(tipo: string?, v: number, max: number)
 	end
 end
 
--- ===== Ataques: una sección para el arma y otra para el poder (también son los botones táctiles) =====
-type Ranura = { boton: TextButton, sombra: Frame, icono: TextLabel, tecla: TextLabel, mando: ImageLabel, tiempo: TextLabel, borde: UIStroke }
-type Seccion = { marco: Frame, borde: UIStroke, titulo: TextLabel, nivel: Frame, ranuras: { Ranura }, familia: string?, exp: number, gano: number }
+-- ===== Habilidades =====
+-- Un solo grupo de botones: el de lo que llevas en la mano, arma o poder. El golpe básico no tiene botón (tocar la pantalla, clic o R2).
+-- En celular y tablet rodean el botón de saltar de Roblox; en PC y con mando van en fila, abajo a la derecha.
+type Ranura = {
+	boton: TextButton, sombra: Frame, telon: UIGradient, icono: TextLabel, tecla: TextLabel, mando: ImageLabel, tiempo: TextLabel,
+	borde: UIStroke, esquinas: { UICorner }, pulso: UIScale, falta: number,
+}
 local acciones = marco(lienzo, UDim2.fromScale(1, 1), UDim2.new())
 Interfaz.acciones = acciones
 -- El mando de PlayStation y el de Xbox no llaman igual a sus botones: Roblox da el dibujo del que esté conectado.
@@ -11476,55 +11783,101 @@ local function dibujoMando(padre: Instance, tam: number, pos: UDim2): ImageLabel
 end
 local function ranura(padre: Instance): Ranura
 	local b = boton(padre, "", UDim2.fromOffset(64, 64), UDim2.new(), PANEL)
-	b.ClipsDescendants = true
+	b.AnchorPoint = Vector2.new(0.5, 0.5)
+	b.AutoButtonColor = false -- al apretarlo late
 	local filo = borde(b, ORO, 2)
-	local icono = texto(b, "", UDim2.fromScale(0.7, 0.7), UDim2.fromScale(0.15, 0.1))
-	local sombra = marco(b, UDim2.fromScale(1, 0), UDim2.new(), Color3.new(0, 0, 0), 0.4)
+	local icono = texto(b, "", UDim2.fromScale(0.62, 0.62), UDim2.fromScale(0.19, 0.12))
+	local sombra = marco(b, UDim2.fromScale(1, 1), UDim2.new(), Color3.new(0, 0, 0), 0.35)
+	redondo(sombra, 12)
+	sombra.Visible = false
+	local telon = Instance.new("UIGradient") -- deja ver sólo la parte de arriba de la sombra, según lo que falte
+	telon.Rotation = 90
+	telon.Parent = sombra
 	local tiempo = texto(b, "", UDim2.fromScale(0.8, 0.5), UDim2.fromScale(0.1, 0.25))
-	local t = texto(b, "", UDim2.fromScale(0.6, 0.3), UDim2.fromScale(0.05, 0.68), true)
-	return { boton = b, sombra = sombra, icono = icono, tecla = t, mando = dibujoMando(b, 25, UDim2.new(0, 2, 1, -27)), tiempo = tiempo, borde = filo }
-end
-local ANCHO, ALTO = 4 * 68 + 12, 98
-local function seccion(): Seccion
-	local m = marco(acciones, UDim2.fromOffset(ANCHO, ALTO), UDim2.new(), FONDO, 0.35)
-	redondo(m, 14)
-	local filo = borde(m, GRIS, 2)
-	local titulo = texto(m, "", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 3), true)
-	local nivel = Piezas.barra(m, UDim2.new(1, -20, 0, 4), UDim2.fromOffset(10, 22), ORO, 0) -- experiencia de la reliquia
-	local lista = {}
-	for i = 1, 4 do
-		local r = ranura(m)
-		r.boton.Position = UDim2.fromOffset(8 + (i - 1) * 68, 28)
-		lista[i] = r
+	local t = texto(b, "", UDim2.fromScale(0.72, 0.27), UDim2.fromScale(0.14, 0.7))
+	local pulso = Instance.new("UIScale")
+	pulso.Parent = b
+	local esquinas: { UICorner } = {}
+	for _, g in { b, sombra } :: { GuiObject } do
+		local c = g:FindFirstChildOfClass("UICorner")
+		if c then
+			table.insert(esquinas, c)
+		end
 	end
-	return { marco = m, borde = filo, titulo = titulo, nivel = nivel, ranuras = lista, familia = nil, exp = 0, gano = 0 }
+	return {
+		boton = b, sombra = sombra, telon = telon, icono = icono, tecla = t, mando = dibujoMando(b, 25, UDim2.new(0.5, -12, 1, -26)),
+		tiempo = tiempo, borde = filo, esquinas = esquinas, pulso = pulso, falta = 0,
+	}
 end
-local secciones: { [string]: Seccion } = { arma = seccion(), poder = seccion() }
+-- Lo que falta para volver a usarlo, de 1 a 0: la sombra sube como un telón.
+local function enfriar(r: Ranura, falta: number)
+	local f = math.ceil(math.clamp(falta, 0, 1) * 60) / 60
+	if f == r.falta then
+		return
+	end
+	r.falta = f
+	r.sombra.Visible = f > 0
+	if f > 0 and f < 1 then
+		r.telon.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(f, 0), NumberSequenceKeypoint.new(f + 0.005, 1), NumberSequenceKeypoint.new(1, 1),
+		})
+	else
+		r.telon.Transparency = NumberSequence.new(0)
+	end
+end
+local function latir(r: Ranura, desde: number, t: number, espera: number)
+	r.pulso.Scale = desde
+	TweenService:Create(r.pulso, TweenInfo.new(t, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, espera), { Scale = 1 }):Play()
+end
+local habilidades: { Ranura } = { ranura(acciones), ranura(acciones), ranura(acciones) } -- los ataques 2, 3 y 4
 local esquiva = ranura(acciones)
 esquiva.icono.Text = "👟"
+-- Fijar la mirada: tu personaje ve siempre hacia donde ve la cámara, aunque camines de lado.
+local fija = ranura(acciones)
+fija.icono.Text = "🎯"
+-- La mira va en su propia pantalla, sin márgenes: el centro de lo que ve la cámara no es el centro de lo que deja libre Roblox.
+local mira = marco(Piezas.pantalla("Mira", 1, Enum.ScreenInsets.None), UDim2.fromOffset(9, 9), UDim2.fromScale(0.5, 0.5), BLANCO, 0.15)
+mira.AnchorPoint = Vector2.new(0.5, 0.5)
+redondo(mira, 5)
+borde(mira, FONDO, 1.5)
+mira.Visible = false
+local fijada = false
+function Interfaz.fijado(si: boolean)
+	fijada = si
+	fija.boton.BackgroundColor3 = if si then ORO else PANEL
+	fija.borde.Color = if si then BLANCO else GRIS
+	fija.borde.Thickness = if si then 3.5 else 2
+end
+Interfaz.fijado(false)
+-- Qué llevas y cuánto ha aprendido.
+local placa = marco(acciones, UDim2.fromOffset(284, 36), UDim2.new(), FONDO, 0.2)
+redondo(placa, 16)
+local placaBorde = borde(placa, GRIS, 2)
+local placaTxt = texto(placa, "", UDim2.new(1, -28, 0, 22), UDim2.fromOffset(14, 3))
+local placaNivel = Piezas.barra(placa, UDim2.new(1, -36, 0, 5), UDim2.fromOffset(18, 27), ORO, 0)
+local placaEscala = Instance.new("UIScale")
+placaEscala.Parent = placa
+
 local botonMenu = boton(lienzo, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
 relleno(botonMenu, 0.14)
 local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14, 0, -14))
 local menuMando = dibujoMando(botonMenu, 34, UDim2.new(1, 6, 0.5, -17))
-local function botonesDe(tipo: string): { GuiButton }
-	local lista: { GuiButton } = {}
-	for _, r in secciones[tipo].ranuras do
-		table.insert(lista, r.boton)
-	end
-	return lista
-end
-Interfaz.botones = { arma = botonesDe("arma"), poder = botonesDe("poder"), esquivar = esquiva.boton :: GuiButton, menu = botonMenu :: GuiButton }
-
-local TECLAS: { [string]: { [string]: { string } } } = {
-	pc = { arma = { "Clic", "Q", "E", "R" }, poder = { "Z", "X", "C", "V" } },
-	mando = { arma = { "R2", "X", "Y", "L2" }, poder = { "R2", "X", "Y", "L2" } },
+Interfaz.botones = {
+	habilidades = { habilidades[1].boton, habilidades[2].boton, habilidades[3].boton } :: { GuiButton },
+	esquivar = esquiva.boton :: GuiButton, fijar = fija.boton :: GuiButton, menu = botonMenu :: GuiButton,
 }
-local MANDO = { Enum.KeyCode.ButtonR2, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonL2 }
--- Las misiones dicen [poder] o [menu]: aquí se cambia por lo que toca en cada aparato.
+-- Late el botón que se usó: 2, 3 o 4 son los ataques; 0 es esquivar.
+function Interfaz.apretar(i: number)
+	latir(if i == 0 then esquiva else habilidades[i - 1], 0.8, 0.18, 0)
+end
+
+local TECLAS: { [string]: { string } } = { pc = { "Q", "E", "R" }, mando = { "X", "Y", "L2" }, tactil = { "", "", "" } }
+local MANDO = { Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonL2 }
+-- Las misiones dicen [poder], [golpe] o [menu]: aquí se cambia por lo que toca en cada aparato.
 local PISTAS: { [string]: { [string]: string } } = {
-	pc = { poder = "(tecla Z)", menu = "(tecla M)" },
-	tactil = { poder = "(toca su primer botón)", menu = "(botón 🎒)" },
-	mando = { poder = "(sácalo con L1/R1 y aprieta R2)", menu = "(cruceta abajo)" },
+	pc = { poder = "(tecla 2 o F)", golpe = "haz clic para golpear", menu = "(tecla M)" },
+	tactil = { poder = "(tócalo en la barra de abajo)", golpe = "toca la pantalla para golpear", menu = "(botón 🎒)" },
+	mando = { poder = "(L1/R1)", golpe = "aprieta R2 para golpear", menu = "(cruceta abajo)" },
 }
 local function aparato(): string
 	local p = UserInputService.PreferredInput
@@ -11601,27 +11954,37 @@ task.spawn(function() -- al entrar, Roblox puede tardar un momento en tenerlos l
 		task.wait(0.5)
 	end
 end)
-local tamanos: { UIScale } = {}
 local centro = 480 -- ancho que queda libre en medio, arriba
 for _, g in { mision, jefe, zona, avisos } :: { GuiObject } do
 	g.AnchorPoint = Vector2.new(0.5, 0)
 end
-for _, g in { secciones.arma.marco, secciones.poder.marco, esquiva.boton, objetos } :: { GuiObject } do
-	g.AnchorPoint = Vector2.new(1, 1)
-	local e = Instance.new("UIScale")
-	e.Parent = g
-	table.insert(tamanos, e)
-end
+objetos.AnchorPoint = Vector2.new(1, 1)
+local objetosEscala = Instance.new("UIScale")
+objetosEscala.Parent = objetos
 local function pintarMando(i: ImageLabel, tecla: Enum.KeyCode): boolean -- ¿hay dibujo que enseñar?
 	i.Image = if aparato() == "mando" then UserInputService:GetImageForKeyCode(tecla) else ""
 	return i.Image ~= ""
 end
+-- El botón de saltar de Roblox: su centro (desde la esquina de abajo a la derecha de nuestra pantalla) y su tamaño, en píxeles.
+local function saltar(): (number, number, number)
+	local suyos = (yo:WaitForChild("PlayerGui") :: Instance):FindFirstChild("TouchGui")
+	local b = if suyos then suyos:FindFirstChild("JumpButton", true) else nil
+	if b and b:IsA("GuiObject") and b.AbsoluteSize.X >= 40 then
+		local d = gui.AbsolutePosition + gui.AbsoluteSize - b.AbsolutePosition - b.AbsoluteSize / 2
+		if d.X > 20 and d.Y > 20 and d.X < 320 and d.Y < 320 then
+			return d.X, d.Y, b.AbsoluteSize.X
+		end
+	end
+	if esCelular() then -- todavía no aparece: donde siempre lo pone
+		return 60, 55, 70
+	end
+	return 110, 150, 120
+end
+local letras = { "", "", "" } -- la tecla de cada habilidad (vacío si hay dibujo del mando o es táctil)
+local saltoX, saltoY, revisarSalto = 0, 0, 0
 local function acomodar()
 	local modo = aparato()
-	local libre = 78 -- alto de la barra de Roblox
-	if modo == "tactil" then -- y del botón de saltar, que empieza a 90 px del borde en celular y a 210 px en tablet
-		libre = if esCelular() then 98 else 218
-	end
+	local tactil, celular, s = modo == "tactil", esCelular(), escala.Scale
 	-- La lista de jugadores ocupa unos 324 px (en celular no sale): lo de en medio se angosta para no quedar debajo.
 	centro = if esCelular() then 480 else math.clamp((gui.AbsoluteSize.X - 668) / escala.Scale, 300, 480)
 	mision.Size = UDim2.fromOffset(math.min(centro, 420), 52)
@@ -11637,25 +12000,61 @@ local function acomodar()
 	botonMenu.Position = if cabe or corto then UDim2.fromOffset(286, 9) else UDim2.fromOffset(12, 120)
 	tarjeta.Position = UDim2.fromOffset(12, if cabe or corto then 120 else 130 + alto)
 	acomodarChat(gui.AbsoluteSize.Y - 314 * escala.Scale)
-	local f = if modo == "tactil" then 1.2 else 1
-	for _, e in tamanos do
-		e.Scale = f
+
+	-- Los botones se miden en píxeles de verdad: el dedo mide lo mismo en cualquier pantalla.
+	local lado = if celular then 60 elseif tactil then 78 else 64 * s
+	local todas = { esquiva, habilidades[1], habilidades[2], habilidades[3] }
+	local arriba = 0 -- hasta dónde llegan
+	local function poner(g: GuiObject, x: number, y: number) -- desde la esquina de abajo a la derecha
+		g.Position = UDim2.new(1, -x / s, 1, -y / s)
 	end
-	local y = -libre / escala.Scale
-	secciones.poder.marco.Position = UDim2.new(1, -12, 1, y)
-	secciones.arma.marco.Position = UDim2.new(1, -12, 1, y - (ALTO + 8) * f)
-	esquiva.boton.Position = UDim2.new(1, -22 - ANCHO * f, 1, y - 6)
-	objetos.Position = UDim2.new(1, -12, 1, y - 2 * (ALTO + 8) * f)
+	for _, r in { esquiva, fija, habilidades[1], habilidades[2], habilidades[3] } do
+		r.boton.Size = UDim2.fromOffset(lado / s, lado / s)
+		for _, c in r.esquinas do
+			c.CornerRadius = if tactil then UDim.new(0.5, 0) else UDim.new(0, 14)
+		end
+	end
+	if tactil then -- en arco: el pulgar llega a todos sin mover la mano
+		local x, y, salto = saltar()
+		saltoX, saltoY = x, y
+		local paso = math.rad(35.4)
+		local radio = math.max(salto / 2 + 8 + lado / 2, (lado + 6) / (2 * math.sin(paso / 2)))
+		for i, r in todas do
+			local a = math.rad(172) + (i - 1) * paso
+			poner(r.boton, x - math.cos(a) * radio, y - math.sin(a) * radio)
+		end
+		arriba = y + radio + lado / 2
+		-- fijar la mirada: más chico y por fuera del arco, para no tocarlo sin querer
+		local chico = if celular then 46 else 58
+		local fuera = radio + (lado + chico) / 2 + 6
+		fija.boton.Size = UDim2.fromOffset(chico / s, chico / s)
+		poner(fija.boton, x + math.cos(math.rad(45)) * fuera, y + math.sin(math.rad(45)) * fuera)
+	else
+		for i, r in todas do
+			poner(r.boton, 16 * s + lado / 2 + (4 - i) * (lado + 9 * s), 78 + lado / 2) -- 78: lo que mide la barra de Roblox
+		end
+		fija.boton.Size = UDim2.fromOffset(lado * 0.8 / s, lado * 0.8 / s)
+		poner(fija.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s), 78 + lado * 0.4)
+		arriba = 78 + lado
+	end
+	placaEscala.Scale = if celular then 1.4 else 1
+	if tactil then -- pegada a la barra de Roblox, que es donde se escoge
+		placa.AnchorPoint, placa.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -72 / s)
+	else
+		placa.AnchorPoint = Vector2.new(1, 1)
+		poner(placa, 16 * s, arriba + 11 * s)
+	end
+	objetosEscala.Scale = if celular then 1.35 elseif tactil then 1.15 else 1
+	poner(objetos, 12, arriba + 10)
 	local cam = workspace.CurrentCamera
 	objetos.Visible = UserInputService.TouchEnabled and cam ~= nil and cam.ViewportSize.X < 1024 -- la misma regla con la que Roblox deja su barra en 3 casillas
-	for tipo, s in secciones do
-		for i, r in s.ranuras do
-			local t, dibujo = TECLAS[modo], pintarMando(r.mando, MANDO[i])
-			r.tecla.Text = if t and not dibujo then t[tipo][i] else ""
-		end
+	for i, r in habilidades do
+		letras[i] = if pintarMando(r.mando, MANDO[i]) then "" else TECLAS[modo][i]
 	end
 	local dibujo = pintarMando(esquiva.mando, Enum.KeyCode.ButtonB)
 	esquiva.tecla.Text = if modo == "pc" then "Shift/G" elseif modo == "mando" and not dibujo then "B" else ""
+	dibujo = pintarMando(fija.mando, Enum.KeyCode.DPadRight)
+	fija.tecla.Text = if modo == "pc" then "Ctrl" elseif modo == "mando" and not dibujo then "▶" else ""
 	pintarMando(menuMando, Enum.KeyCode.DPadDown)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
@@ -11667,66 +12066,126 @@ local function equipada(tipo: string): (string?, number)
 	return Botin.leer(txt(if tipo == "poder" then "Poder" else "Arma"))
 end
 Interfaz.equipada = equipada
--- Lo que se usa con el clic o el gatillo: lo que llevas en la mano.
+-- "arma", "poder" u "objeto": lo que se usa al tocar la pantalla. Con las manos vacías, el arma: sale sola.
 function Interfaz.enMano(): string
-	local modo = txt("Modo")
-	return if modo == "poder" or modo == "objeto" then modo else "arma"
+	local tipo = Mano.de(yo.Character)
+	return if tipo == "" then "arma" else tipo
 end
 function Interfaz.rework(familia: string, i: number): number
 	return Config.reworkDe(yo:GetAttribute("Rework" .. familia), i)
 end
 
+local cargada: string? = nil -- la reliquia que enseñan los botones
+local aprendio, llevaba = 0, 0 -- cuándo ganó experiencia por última vez y cuánta tenía
 function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: number } })
 	local ahora, e = os.clock(), num("Energia")
-	local mano = Interfaz.enMano()
-	local conMando = aparato() == "mando"
+	mira.Visible = fijada and acciones.Visible and gui.Enabled
+	if ahora > revisarSalto and aparato() == "tactil" then -- el botón de saltar aparece después que lo nuestro, y se mueve al girar el aparato
+		revisarSalto = ahora + 0.5
+		local x, y = saltar()
+		if x ~= saltoX or y ~= saltoY then
+			acomodar()
+		end
+	end
 	for id, r in fichas do
-		local n, falta = num("Obj_" .. id), objetoListo - ahora
+		local n = num("Obj_" .. id)
 		r.boton.Visible = n > 0
 		r.tecla.Text = "x" .. n
-		r.sombra.Size = UDim2.fromScale(1, math.clamp(falta / Config.EsperaObjeto, 0, 1))
+		enfriar(r, (objetoListo - ahora) / Config.EsperaObjeto)
 	end
-	for tipo, s in secciones do
-		local familia, rareza = equipada(tipo)
-		local f = if familia then Habilidades.Familias[familia] else nil
-		local activa = mano == tipo
-		local nombre = if tipo == "arma" then "🗡️ ARMA" else "✨ PODER"
-		if f and familia then
-			local nivel, lleva, pide = num("Rel" .. familia), num("RelExp" .. familia), num("RelPide" .. familia)
-			s.titulo.Text = `{nombre} · {f.corto} {Botin.Rarezas[rareza].icono} · Nv {nivel}{if conMando and not activa then " · L1/R1" else ""}`
-			s.nivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(lleva / pide, 0, 1) else 1, 1)
-			if s.familia == familia and s.exp ~= lleva then
-				s.gano = ahora -- acaba de aprender algo: la barrita brilla
-			end
-			s.familia, s.exp = familia, lleva
-			s.nivel.BackgroundColor3 = BLANCO:Lerp(f.color, math.clamp((ahora - s.gano) / 0.8, 0, 1))
-		else
-			s.nivel.Size = UDim2.fromScale(0, 1)
-			s.titulo.Text = nombre .. " · aún no tienes"
-		end
-		s.titulo.TextColor3 = if activa then ORO else Color3.fromRGB(200, 190, 175)
-		s.borde.Color = if activa and f then f.color else GRIS
-		s.borde.Thickness = if activa then 3 else 1
-		for i, r in s.ranuras do
-			r.tecla.Visible = activa or not conMando -- con mando, los mismos botones sirven para lo que lleves en la mano
-			r.mando.Visible = r.tecla.Visible
-			local h = if f then f.habilidades[i] else nil
-			local cerrada = familia ~= nil and i > num("Abre" .. familia)
-			r.icono.Text = if h and not cerrada then h.icono else "🔒"
-			local rec = if familia then recargas[familia .. i] else nil
-			local falta = if rec then rec.fin - ahora else 0
-			r.sombra.Size = UDim2.fromScale(1, if rec and falta > 0 then math.clamp(falta / rec.total, 0, 1) else 0)
-			r.tiempo.Text = if cerrada then `Nv {Config.nivelQuePide(rareza, i, 0)}` elseif falta > 0.6 then tostring(math.ceil(falta)) else ""
-			r.icono.TextTransparency = if h == nil or cerrada or e < h.energia then 0.6 else 0
-			r.boton.BackgroundColor3 = if f and not cerrada then f.color2:Lerp(FONDO, 0.66) else PANEL
-			local rework = if familia then Interfaz.rework(familia, i) else 0
-			r.borde.Color = if cerrada or not f then GRIS elseif rework > 0 then BLANCO:Lerp(f.color, 0.35) else f.color
-			r.borde.Thickness = 2 + rework * 1.5
-		end
+	local function falta(clave: string): (number, number) -- segundos, y qué parte de la espera
+		local rec = recargas[clave]
+		local s = if rec then math.max(0, rec.fin - ahora) else 0
+		return s, if rec and s > 0 then s / rec.total else 0
 	end
-	local re = recargas.Esquivar
-	local falta = if re then re.fin - ahora else 0
-	esquiva.sombra.Size = UDim2.fromScale(1, if re and falta > 0 then math.clamp(falta / re.total, 0, 1) else 0)
+
+	local tipo, familia, rareza = Mano.enUso(yo)
+	local f = if familia then Habilidades.Familias[familia] else nil
+	placa.Visible = f ~= nil and rareza > 0
+	if familia ~= cargada then -- sacó otra cosa: se carga su juego de habilidades
+		cargada = familia
+		for i, r in habilidades do
+			latir(r, 0.35, 0.24, (i - 1) * 0.045)
+		end
+		llevaba = if familia then num("RelExp" .. familia) else 0
+	end
+	if f and familia and rareza > 0 then
+		local nivel, lleva, pide = num("Rel" .. familia), num("RelExp" .. familia), num("RelPide" .. familia)
+		local cambio = "" -- con qué se saca lo otro (en celular y tablet, tocando la barra)
+		if aparato() ~= "tactil" and txt("Poder") ~= "" then
+			cambio = `   {if aparato() == "mando" then "L1/R1" else "F"} ⇄ {if tipo == "poder" then "🗡️" else "✨"}`
+		end
+		placaTxt.Text = `{f.icono} {f.corto} {Botin.Rarezas[rareza].icono} Nv {nivel}{cambio}`
+		placaNivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(lleva / pide, 0, 1) else 1, 1)
+		if llevaba ~= lleva then
+			llevaba, aprendio = lleva, ahora -- acaba de aprender algo: la barrita brilla
+		end
+		placaNivel.BackgroundColor3 = BLANCO:Lerp(f.color, math.clamp((ahora - aprendio) / 0.8, 0, 1))
+		placaBorde.Color = f.color
+	end
+	for i, r in habilidades do
+		local k = i + 1
+		local h = if f then f.habilidades[k] else nil
+		local cerrada = familia == nil or k > num("Abre" .. familia)
+		local s, parte = 0, 0
+		if familia and not cerrada then
+			s, parte = falta(familia .. k)
+		end
+		enfriar(r, parte)
+		r.tiempo.Text = if s > 0.6 then tostring(math.ceil(s)) else ""
+		r.icono.Text = if h and not cerrada then h.icono else "🔒"
+		r.icono.TextTransparency = if h == nil or cerrada or e < h.energia then 0.55 else 0
+		r.tecla.Text = if cerrada and f and rareza > 0 then `Nv {Config.nivelQuePide(rareza, k, 0)}` else letras[i]
+		r.mando.Visible = not cerrada
+		r.boton.BackgroundColor3 = if f and not cerrada then f.color2:Lerp(FONDO, 0.62) else PANEL
+		r.boton.BackgroundTransparency = if cerrada then 0.35 else 0.1
+		local rework = if familia then Interfaz.rework(familia, k) else 0
+		r.borde.Color = if cerrada or not f then GRIS elseif rework > 0 then BLANCO:Lerp(f.color, 0.35) else f.color
+		r.borde.Thickness = 2 + rework * 1.5
+	end
+	local _, parte = falta("Esquivar")
+	enfriar(esquiva, parte)
+	esquiva.icono.TextTransparency = if e < Config.Esquivar.Costo then 0.55 else 0
+end
+
+-- ===== A quién y cómo se golpea =====
+local marca = Instance.new("BillboardGui")
+marca.Name = "Marca"
+marca.Size = UDim2.fromOffset(34, 26)
+marca.AlwaysOnTop = true
+marca.ResetOnSpawn = false
+marca.Enabled = false
+marca.Parent = gui.Parent
+local marcaTxt = texto(marca, "▼", UDim2.fromScale(1, 1), UDim2.new())
+marcaTxt.TextStrokeTransparency = 0
+function Interfaz.marcar(rival: BasePart?, color: Color3?)
+	marca.Enabled = gui.Enabled and rival ~= nil
+	if rival then
+		marca.Adornee = rival
+		marca.StudsOffsetWorldSpace = Vector3.new(0, rival.Size.Y / 2 + 3.4, 0) -- encima de su nombre y su vida
+		marcaTxt.TextColor3 = color or BLANCO
+	end
+end
+
+-- El letrero sale con el primer enemigo cerca y se va cuando ya lo entendiste.
+local pista = texto(lienzo, "", UDim2.fromOffset(440, 42), UDim2.fromScale(0.5, 0.62))
+pista.AnchorPoint = Vector2.new(0.5, 0.5)
+pista.BackgroundColor3, pista.BackgroundTransparency = FONDO, 0.15
+pista.Visible = false
+redondo(pista, 14)
+relleno(pista, 0.14)
+borde(pista, ORO, 2)
+local pistaEscala = Instance.new("UIScale")
+pistaEscala.Parent = pista
+function Interfaz.pistaDeGolpe(si: boolean)
+	pista.Visible = si
+	if si then
+		local modo = aparato()
+		pistaEscala.Scale = (if esCelular() then 1.3 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
+		pista.Text = if modo == "tactil" then "👆 Toca la pantalla para golpear · deja el dedo para seguir"
+			elseif modo == "mando" then "Aprieta R2 para golpear"
+			else "🖱️ Haz clic para golpear · déjalo apretado para seguir"
+	end
 end
 
 -- ===== Botín conseguido =====
@@ -11855,6 +12314,7 @@ end
 
 -- ===== Flecha de misión =====
 local flecha = Instance.new("BillboardGui")
+flecha.Name = "Flecha"
 flecha.Size = UDim2.fromOffset(70, 80)
 flecha.StudsOffset = Vector3.new(0, 7, 0)
 flecha.AlwaysOnTop = true
@@ -11955,7 +12415,62 @@ function Lugares.furia(jefe: string, enojado: boolean)
 end
 
 return Lugares
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Menu</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Mano</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Qué lleva cada quien en la mano. Se lee de la herramienta misma: cambia en el instante en que tocas la barra, sin esperar al servidor.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Config = require(Compartido:WaitForChild("Config"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+
+local yo = Players.LocalPlayer
+local rarezas: { [string]: number } = {} -- las mías
+
+local Mano = {}
+
+function Mano.inventario(reliquias: { [string]: number })
+	rarezas = reliquias
+end
+
+-- "arma" o "poder" y su familia, "objeto" y cuál, o "" si no lleva nada.
+function Mano.de(personaje: Model?): (string, string)
+	local t = if personaje then personaje:FindFirstChildOfClass("Tool") else nil
+	local id = if t then t:GetAttribute("Id") else nil
+	if type(id) == "string" then
+		local f = Habilidades.Familias[id]
+		if f then
+			return f.tipo, id
+		elseif Config.Objetos[id] then
+			return "objeto", id
+		end
+	end
+	return "", ""
+end
+
+-- La reliquia activa de un jugador, según el servidor: familia y rareza.
+function Mano.activa(j: Player, tipo: string): (string?, number)
+	local clave = j:GetAttribute(if tipo == "poder" then "Poder" else "Arma")
+	return Botin.leer(if type(clave) == "string" then clave else "")
+end
+
+-- Con qué pelearía este jugador ahora mismo: tipo, familia y rareza (0 = aún no se sabe). Con las manos vacías (o un objeto) cuenta su
+-- arma: al atacar sale sola.
+function Mano.enUso(j: Player): (string, string?, number)
+	local tipo, id = Mano.de(j.Character)
+	if tipo ~= "arma" and tipo ~= "poder" then
+		return "arma", Mano.activa(j, "arma")
+	end
+	local familia, rareza = Mano.activa(j, tipo)
+	if familia ~= id then -- la acaba de sacar: el servidor todavía no lo anuncia
+		rareza = if j == yo then rarezas[id] or 0 else 0
+	end
+	return tipo, id, rareza
+end
+
+return Mano
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">Menu</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Menú: reliquias, mejoras, poderes (altar), equipo de jefes, secretos, exclusivos, tienda, botín, guía y ajustes.
 local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -12370,7 +12885,11 @@ function PINTORES.Probabilidades(): number
 end
 
 function PINTORES.Guia(): number
-	local y = linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", 0, ORO)
+	local y = linea("Cómo se pelea:", 0, ORO)
+	y = linea("👊 Toca la pantalla (clic en PC, R2 con mando) para dar tu golpe básico; déjala presionada para seguir golpeando. Los 3 botones son las habilidades de lo que llevas en la mano, arma o poder: tócalo en la barra de abajo para sacarlo (F en PC, L1/R1 con mando).", y)
+	y = linea("✨ Con el poder en la mano, de lejos lanzas tu poder y de cerca pegas con su propia arma.", y)
+	y = linea("🎯 Fija la mirada (Ctrl en PC, cruceta derecha con mando): tu personaje ve siempre hacia donde apunta la cámara, aunque camines de lado, y ahí salen tus ataques.", y) + 4
+	y = linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", y, ORO)
 	local anchos = { 126, 74, 84, 84, 84, 100, 100 }
 	local function fila(f: GuiObject, dy: number, celdas: { string }, color: Color3?)
 		local x = 8
@@ -12393,7 +12912,9 @@ function PINTORES.Guia(): number
 	y = linea("Todo lo que existe:", y, ORO)
 	for _, familia in Habilidades.Orden do
 		local f = Habilidades.Familias[familia]
-		local c = caja(136, y)
+		local cerca = f.cerca
+		local alto = if cerca then 160 else 136
+		local c = caja(alto, y)
 		local donde = if f.origen == "escondida" then "🗝️ Arma escondida" else deDonde(familia)
 		texto(c, `{f.icono} {f.nombre}   {Habilidades.relacion(familia)}   · {donde}`, UDim2.fromOffset(W - 24, 24), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
 		for i, h in f.habilidades do
@@ -12402,7 +12923,10 @@ function PINTORES.Guia(): number
 			local marca = if not r then `{i}.` elseif i <= num("Abre" .. familia) then "✅" else `🔒 Nv {Config.nivelQuePide(r, i, 0)}`
 			texto(c, `{marca}  {h.icono} {h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 10 + i * 24), true)
 		end
-		y += 146
+		if cerca and f.conjuro then
+			texto(c, `De cerca  {cerca.icono} {f.conjuro}: {string.lower(cerca.texto)}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 130), true).TextColor3 = CLARO
+		end
+		y += alto + 10
 	end
 	return y
 end
@@ -12686,7 +13210,7 @@ yo.AttributeChanged:Connect(function(nombre)
 end)
 
 return Menu
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">Modelos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">Modelos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Modelos hechos con piezas: armas y reliquias en la mano, objetos de la barra y el equipo que sueltan los jefes.
 -- Todo va pegado (Weld) a una parte del cuerpo. Las armas se arman con la hoja hacia -Z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12723,9 +13247,9 @@ local AL_FRENTE = gira(0, 90) -- cilindro que mira a -Z
 type Pon = (tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, forma: Enum.PartType?) -> (Part, Weld)
 export type Satelite = { w: Weld, radio: number, fase: number, centro: CFrame }
 
--- Mesa de trabajo: devuelve el modelo y la función que le pega piezas. `k` agranda todo.
-local function taller(base: BasePart, nombre: string, origen: CFrame, k: number): (Model, Pon)
-	local m = Instance.new("Model")
+-- Mesa de trabajo: devuelve el modelo y la función que le pega piezas. `k` agranda todo. `en` = agregar a un modelo que ya existe.
+local function taller(base: BasePart, nombre: string, origen: CFrame, k: number, en: Model?): (Model, Pon)
+	local m = en or Instance.new("Model")
 	m.Name = nombre
 	return m, function(tam, cf, color, material, forma)
 		local p = Instance.new("Part")
@@ -12956,6 +13480,171 @@ local ARMAS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 	end,
 }
 
+-- ===== Armas conjuradas ===== : la que cada poder forma en la mano derecha. Mismas reglas que las armas.
+local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
+	-- Hoja que ondula como una llama, con guarda de cuernos de carbón.
+	Fuego = function(pon, c1, c2, brillo, despierta)
+		local carbon = rgb(40, 27, 27)
+		pon(V(0.32, 0.34, 1.3), P(0, 0, 0), carbon, PIEDRA)
+		pon(V(0.36, 0.44, 0.44), P(0, 0, 0.78) * FILO, c1)
+		for _, y in { -1, 1 } do
+			pon(V(0.3, 1.05, 0.34), P(0, y * 0.52, -0.82) * gira(y * 26), carbon, PIEDRA)
+			pon(V(0.2, 0.62, 0.22), P(0, y * 1.08, -1.24) * gira(y * 58), c1)
+			if despierta >= 1 then -- lenguas de fuego a los lados
+				pon(V(0.12, 0.3, 1.5), P(0, y * 0.74, -2.5) * gira(y * 24), brillo)
+			end
+		end
+		pon(V(0.42, 0.52, 0.52), P(0, 0, -0.82) * FILO, brillo)
+		for k = 0, 5 do
+			local lado = if k % 2 == 0 then 1 else -1
+			local ancho = 1.02 - k * 0.11
+			local cf = P(0, lado * 0.12, -1.55 - k * 0.74) * gira(lado * 13)
+			pon(V(0.1, ancho, 0.9), cf, c1)
+			pon(V(0.17, ancho * 0.44, 0.94), cf, c2)
+		end
+		return (pon(V(0.13, 0.42, 1.05), P(0, 0.08, -6.1) * gira(-8), c2))
+	end,
+	-- Lanza de cristal con la punta de un solo carámbano.
+	Hielo = function(pon, c1, c2, brillo, despierta)
+		pon(V(0.26, 0.26, 7), P(0, 0, -0.5), c1, VIDRIO)
+		pon(V(0.12, 0.12, 6.9), P(0, 0, -0.5), c2)
+		for i, z in { 2.9, 1.1, -1.2, -3.1 } do
+			pon(V(0.44, 0.44, 0.44), P(0, 0, z) * gira(45, 0, 45), if i % 2 == 0 then brillo else c2, if i % 2 == 0 then NEON else VIDRIO)
+		end
+		for _, y in { -1, 1 } do -- esquirlas que abrazan la punta
+			pon(V(0.2, 0.36, 1.9), P(0, y * 0.62, -4.5) * gira(y * 24), c2, VIDRIO)
+			pon(V(0.14, 0.2, 1.3), P(0, y * 0.42, -3.7) * gira(y * 40), c1)
+			if despierta >= 1 then
+				pon(V(0.2, 0.3, 1.5), P(y * 0.5, 0, -4.2) * gira(0, -y * 34), brillo)
+			end
+		end
+		pon(V(0.36, 0.92, 2.2), P(0, 0, -5.3), c1, VIDRIO)
+		pon(V(0.4, 0.32, 2.4), P(0, 0, -5.46), c2)
+		return (pon(V(0.24, 0.66, 0.66), P(0, 0, -6.6) * FILO, c1))
+	end,
+	-- Un relámpago tieso: zigzag hacia adelante y hacia atrás de la empuñadura.
+	Rayo = function(pon, c1, c2, brillo, despierta)
+		pon(V(0.32, 0.36, 1.2), P(0, 0, 0), rgb(48, 44, 82), METAL)
+		for _, z in { -0.66, 0.66 } do
+			pon(V(0.44, 0.52, 0.18), P(0, 0, z), c2, METAL)
+		end
+		for _, lado in { -1, 1 } do
+			local y, z = 0, lado * 0.72
+			for k = 1, if lado < 0 then 5 else 3 do
+				local largo = if lado < 0 then 1.3 - k * 0.08 else 0.85
+				local ang = if k == 1 then 14 elseif k % 2 == 0 then -30 else 30
+				local a = math.rad(ang)
+				local dy, dz = math.sin(a) * largo, lado * math.cos(a) * largo
+				local cf = P(0, y + dy / 2, z + dz / 2) * gira(-lado * ang)
+				local ancho = 0.52 - k * 0.06
+				pon(V(0.18, ancho, largo + 0.16), cf, c1)
+				pon(V(0.24, ancho * 0.42, largo + 0.14), cf, BLANCO)
+				if k == 2 or (k == 4 and despierta >= 1) then -- ramita que se escapa
+					pon(V(0.12, 0.16, 0.9), P(0, y + 0.4, z + lado * 0.3) * gira(-lado * 48), if despierta >= 1 then brillo else c2)
+				end
+				y += dy
+				z += dz
+			end
+		end
+		return (pon(V(0.16, 0.34, 1.3), P(0, 0.42, -6.5) * gira(-12), c2))
+	end,
+	-- Guantelete de roca: nudillos, vetas encendidas y una runa en el dorso.
+	Runas = function(pon, c1, c2, brillo, despierta)
+		local roca, clara = rgb(66, 68, 80), rgb(108, 110, 124)
+		pon(V(1.75, 1.35, 1.9), P(0, -0.35, 0), roca, PIEDRA)
+		pon(V(1.82, 0.16, 1.97), P(0, -0.55, 0), c1)
+		for i = 0, 3 do
+			pon(V(1.3, 0.55, 0.42), P(0.12, -1.15, -0.72 + i * 0.48), clara, PIEDRA)
+		end
+		pon(V(0.55, 1, 0.6), P(-0.72, -0.6, -0.78) * gira(0, 0, 14), clara, PIEDRA)
+		pon(V(0.14, 0.86, 0.86), P(0.9, -0.2, 0) * FILO, c1)
+		pon(V(0.2, 0.42, 0.42), P(0.9, -0.2, 0) * FILO, c2)
+		pon(V(1.5, 1.35, 1.5), P(0, 1.05, 0), roca, PIEDRA) -- el antebrazo
+		pon(V(1.6, 0.16, 1.6), P(0, 1.05, 0), c1)
+		pon(V(1.8, 0.34, 1.8), P(0, 1.72, 0), clara, PIEDRA)
+		if despierta >= 1 then -- picos de cristal en el codo y los nudillos
+			for _, z in { -0.5, 0.5 } do
+				pon(V(0.4, 1.3, 0.4), P(0.85, 1.7, z) * gira(-z * 30, 0, -34), brillo)
+				pon(V(0.3, 0.6, 0.3), P(0.2, -1.55, z), brillo)
+			end
+		end
+		return (pon(V(1.2, 0.2, 1.75), P(0.12, -0.92, 0), c2))
+	end,
+	-- Khopesh: la espada curva de los faraones, con el filo encendido.
+	Maldicion = function(pon, c1, c2, brillo, despierta)
+		local bronce, oscuro = rgb(186, 138, 62), rgb(36, 46, 34)
+		pon(V(0.3, 0.36, 1.3), P(0, 0, 0.05), oscuro, CUERO)
+		for i = 0, 2 do
+			pon(V(0.35, 0.42, 0.12), P(0, 0, -0.42 + i * 0.44), bronce, METAL)
+		end
+		pon(V(0.4, 0.5, 0.36), P(0, 0, 0.86), bronce, METAL)
+		pon(V(0.3, 0.3, 0.3), P(0, 0, 1.08), c1, NEON, BOLA)
+		pon(V(0.34, 1.05, 0.26), P(0, 0, -0.74), bronce, METAL)
+		pon(V(0.2, 0.36, 1.2), P(0, 0, -1.4), bronce, METAL)
+		local y, z, ang = 0, -1.9, -46
+		local punta: Part? = nil
+		for k = 0, 6 do
+			local a = math.rad(ang)
+			local cf = P(0, y + math.sin(a) * 0.36, z - math.cos(a) * 0.36) * gira(ang)
+			pon(V(0.17, 0.62 - math.abs(k - 3) * 0.05, 0.84), cf, bronce, METAL)
+			punta = pon(V(0.1, 0.2, 0.86), cf * P(0, -0.34, 0), c1)
+			if k == 3 then -- ojo del faraón
+				pon(V(0.24, 0.26, 0.26), cf * FILO, brillo)
+			elseif despierta >= 1 and k % 2 == 0 then
+				pon(V(0.12, 0.3, 0.3), cf * P(0, 0.32, 0) * FILO, c2)
+			end
+			y += math.sin(a) * 0.72
+			z -= math.cos(a) * 0.72
+			ang += 17
+		end
+		pon(V(0.12, 0.42, 0.42), P(0, y, z) * gira(ang) * FILO, c1)
+		return punta :: Part
+	end,
+	-- Tres garras negras con filo violeta que salen de un puño de sombra.
+	Sombra = function(pon, c1, c2, brillo, despierta)
+		local noche = rgb(13, 8, 20)
+		pon(V(1.35, 1.2, 1.35), P(0, 0.05, 0), noche, LISO)
+		pon(V(1.42, 0.16, 1.42), P(0, 0.42, 0), c1)
+		pon(V(0.14, 0.62, 0.62), P(0.7, -0.05, 0) * FILO, if despierta >= 1 then brillo else c1)
+		local punta: Part? = nil
+		for i = -1, 1 do
+			local largo = if i == 0 then 1.3 else 1.1
+			local y, z, ang = 0.05, -0.5, 16
+			for k = 0, 3 do
+				local a = math.rad(ang)
+				local cf = P(i * (0.42 + k * 0.058), y + math.sin(a) * largo / 2, z - math.cos(a) * largo / 2) * gira(ang)
+				pon(V(0.2 - k * 0.03, 0.42 - k * 0.09, largo + 0.1), cf, noche, LISO)
+				punta = pon(V(0.12 - k * 0.015, 0.15 - k * 0.015, largo + 0.12), cf * P(0, -0.24 + k * 0.045, 0), c1)
+				y += math.sin(a) * largo
+				z -= math.cos(a) * largo
+				ang -= 17
+			end
+			if despierta >= 1 then -- espinas sobre los nudillos
+				pon(V(0.16, 0.7, 0.24), P(i * 0.42, 0.85, -0.45) * gira(-24), c2)
+			end
+		end
+		return punta :: Part
+	end,
+	-- Un aro de cuchillas con un planeta flotando en medio.
+	Cosmos = function(pon, c1, c2, brillo, despierta)
+		local noche, plata = rgb(24, 18, 52), rgb(186, 196, 230)
+		local centro = P(0, 0, -1.95)
+		local planeta = pon(V(1, 1, 1), centro, rgb(255, 214, 150), LISO, BOLA)
+		pon(V(1.12, 1.12, 1.12), centro, c2, CAMPO, BOLA)
+		aroFijo(planeta, gira(24, 0, 34), 0.86, 0.22, rgb(255, 230, 120))
+		aroFijo(planeta, DE_PIE, 2.06, 0.5, c1)
+		for i = 0, 7 do
+			local cf = centro * gira(i * 45)
+			pon(V(if i % 2 == 0 then 0.28 else 0.24, 1.32, 0.42), cf * P(0, 0, -1.6), if i % 2 == 0 then noche else plata, METAL)
+			if i ~= 4 then -- la cuchilla que quedaría en la mano
+				pon(V(0.12, 0.62, 0.62), cf * P(0, 0, -1.95) * FILO, if i % 2 == 0 then c1 elseif despierta >= 1 then brillo else c2)
+			end
+		end
+		pon(V(0.36, 0.44, 1), P(0, 0, -0.15), noche, CUERO)
+		return planeta
+	end,
+}
+
 -- ===== Poderes ===== : su reliquia flota sobre la mano. `t` = tamaño.
 local PODERES: { [string]: (Pon, Color3, Color3, number) -> Part } = {
 	Hielo = function(pon, c1, c2, t)
@@ -13006,27 +13695,34 @@ local function poderNormal(pon: Pon, c1: Color3, c2: Color3, t: number): Part
 	return (pon(Vector3.one * 1.1 * t, P(0, 0, 0), c1, NEON, BOLA))
 end
 
--- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada).
-function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number): (Model, { Satelite })
+-- Lo que flota sobre la palma izquierda: la reliquia del poder. Devuelve los cristales que giran a su alrededor (con rework).
+local PALMA = P(0, -0.55, -1.05)
+local function orbe(m: Model, palma: BasePart, familia: string, brillo: Color3, despierta: number): { Satelite }
+	local f = Habilidades.Familias[familia]
+	local t = 0.68 + despierta * 0.14
+	local _, pon = taller(palma, "EnMano", PALMA, 1, m)
+	local bola = (PODERES[familia] or poderNormal)(pon, f.color, f.color2, t)
+	local llama = familia == "Fuego" or familia == "Maldicion"
+	chispas(bola, f.color, f.color2, if llama then 0.8 else 0.5, 10 + despierta * 5, if llama then LLAMA else nil)
+	local satelites: { Satelite } = {}
+	for i = 1, despierta * 3 do
+		local _, w = pon(V(0.2, 0.2, 0.2) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then f.color else brillo)
+		table.insert(satelites, { w = w, radio = 0.95 + despierta * 0.2, fase = i / (despierta * 3) * math.pi * 2, centro = PALMA })
+	end
+	return satelites
+end
+
+-- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada). Un poder forma su arma ahí y flota sobre `palma`.
+function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite })
 	local f = Habilidades.Familias[familia]
 	local r = Botin.Rarezas[rareza]
 	local brillo = if rareza >= 2 then r.color else f.color2
-	local satelites: { Satelite } = {}
-	local punta: Part
-	local m: Model, pon: Pon
-	if f.tipo == "arma" then
-		m, pon = taller(base, "EnMano", origen, 1)
-		punta = ARMAS[familia](pon, f.color, f.color2, brillo, despierta)
-	else
-		local centro = origen * P(0, -1.25, 0)
-		m, pon = taller(base, "EnMano", centro, 1)
-		punta = (PODERES[familia] or poderNormal)(pon, f.color, f.color2, 1 + despierta * 0.22)
+	local m, pon = taller(base, "EnMano", origen, 1)
+	local punta = (ARMAS[familia] or CONJUROS[familia])(pon, f.color, f.color2, brillo, despierta)
+	local satelites = if f.tipo == "poder" and palma then orbe(m, palma, familia, brillo, despierta) else {}
+	if f.tipo == "poder" then -- es energía: siempre suelta algo
 		local llama = familia == "Fuego" or familia == "Maldicion"
-		chispas(punta, f.color, f.color2, if llama then 1.1 else 0.7, 16 + despierta * 8, if llama then LLAMA else nil)
-		for i = 1, despierta * 3 do -- cristales que giran alrededor
-			local _, w = pon(V(0.24, 0.24, 0.24) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then f.color else brillo)
-			table.insert(satelites, { w = w, radio = 1.25 + despierta * 0.25, fase = i / (despierta * 3) * math.pi * 2, centro = centro })
-		end
+		chispas(punta, f.color, f.color2, if llama then 0.9 else 0.45, if llama then 14 else 9, if llama then LLAMA else nil)
 	end
 	if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
 		chispas(punta, f.color, brillo, 1.5, 26, LLAMA)
@@ -13041,8 +13737,8 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 end
 
 local AGARRE = P(0, -0.15, 0)
--- Lo que se lleva en la mano: "Espada|3" (reliquia) o "PocionVida" (objeto).
-function Modelos.enMano(mano: BasePart, clave: string, despierta: number): (Model?, { Satelite })
+-- Lo que se lleva en la mano derecha: "Espada|3" (reliquia) o "PocionVida" (objeto). `palma` = la izquierda, donde flota un poder.
+function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma: BasePart?): (Model?, { Satelite })
 	local objeto = Config.Objetos[clave]
 	if objeto then
 		local m, pon = taller(mano, "EnMano", AGARRE, 1)
@@ -13058,7 +13754,7 @@ function Modelos.enMano(mano: BasePart, clave: string, despierta: number): (Mode
 	end
 	local familia, rareza = Botin.leer(clave)
 	if familia and Habilidades.Familias[familia] then
-		return Modelos.reliquia(mano, AGARRE, familia, rareza, despierta)
+		return Modelos.reliquia(mano, AGARRE, familia, rareza, despierta, palma)
 	end
 	return nil, {}
 end
@@ -13325,7 +14021,7 @@ function Modelos.mecer(capa: Capa, ahora: number, prisa: number)
 end
 
 return Modelos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002A"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Piezas de la pantalla (marcos, textos y botones) que comparten la interfaz, el menú y las escenas.
 local Players = game:GetService("Players")
 local yo = Players.LocalPlayer
@@ -13440,7 +14136,7 @@ function Piezas.barra(padre: Instance, tam: UDim2, pos: UDim2, color: Color3, f:
 end
 
 return Piezas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002A"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002B"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cuerpos de los enemigos (se animan y se rompen en cada cliente), lo que cada jugador lleva en la mano
 -- o puesto, y las armas escondidas clavadas en su piedra.
 local Players = game:GetService("Players")
@@ -13456,6 +14152,7 @@ local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
+local Mano = require(script.Parent:WaitForChild("Mano"))
 
 local Visuales = {}
 local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
@@ -14364,7 +15061,7 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 end
 
 -- ===== Lo que lleva cada jugador: en la mano y puesto =====
-type EnMano = { modelo: Model?, firma: string, satelites: { Modelos.Satelite } }
+type EnMano = { modelo: Model?, firma: string, satelites: { Modelos.Satelite }, tool: Instance? }
 type Vestido = { firma: string, puesto: Modelos.Puesto }
 local enMano: { [Model]: EnMano } = {}
 local vestidos: { [Model]: { [string]: Vestido } } = {}
@@ -14399,38 +15096,64 @@ local function aura(personaje: Model, color: Color3?)
 	end
 end
 
+-- El arma de un poder se forma en la mano: crece desde la empuñadura.
+local function formar(modelo: Model, mano: BasePart, t: number)
+	local piezas: { { p: BasePart, w: Weld, tam: Vector3, c0: CFrame } } = {}
+	for _, p in modelo:GetChildren() do
+		local w = p:FindFirstChildOfClass("Weld")
+		if p:IsA("BasePart") and w and w.Part0 == mano then
+			table.insert(piezas, { p = p, w = w, tam = p.Size, c0 = w.C0 })
+		end
+	end
+	Dibujo.durante(t, function(f)
+		local k = 0.04 + 0.96 * (1 - (1 - f) ^ 3)
+		for _, x in piezas do
+			x.p.Size = x.tam * k
+			x.w.C0 = x.c0.Rotation + x.c0.Position * k
+		end
+	end)
+end
+
+local function parteDe(personaje: Model, nombre: string, viejo: string): BasePart?
+	local p = personaje:FindFirstChild(nombre) or personaje:FindFirstChild(viejo)
+	return if p and p:IsA("BasePart") then p else nil
+end
+
 local function revisarMano(j: Player, personaje: Model)
-	local mano = personaje:FindFirstChild("RightHand") or personaje:FindFirstChild("Right Arm")
-	if not mano or not mano:IsA("BasePart") then
+	local mano = parteDe(personaje, "RightHand", "Right Arm")
+	if not mano then
 		return
 	end
-	local modo = j:GetAttribute("Modo")
-	local clave: any = nil
+	local tool = personaje:FindFirstChildOfClass("Tool")
+	local tipo, id = Mano.de(personaje)
+	local texto = ""
 	if j:GetAttribute("Jalando") ~= nil then
-		clave = nil -- las dos manos en el arma escondida
-	elseif modo == "arma" then
-		clave = j:GetAttribute("Arma")
-	elseif modo == "poder" then
-		clave = j:GetAttribute("Poder")
-	elseif modo == "objeto" then
-		clave = j:GetAttribute("EnMano")
+		texto = "" -- las dos manos en el arma escondida
+	elseif tipo == "objeto" then
+		texto = id
+	elseif tipo ~= "" then
+		local _, familia, rareza = Mano.enUso(j)
+		if not familia or rareza == 0 then
+			return -- la acaba de sacar otro jugador: su rareza llega enseguida
+		end
+		texto = Botin.clave(familia, rareza)
 	end
-	local texto = if type(clave) == "string" then clave else ""
 	local familia = Botin.leer(texto)
 	local despierta = if familia then Config.despertar(j:GetAttribute("Rework" .. familia)) else 0
 	local firma = texto .. "/" .. despierta
 	local viejo = enMano[personaje]
 	if viejo and viejo.firma == firma and (viejo.modelo == nil or viejo.modelo.Parent == personaje) then
+		viejo.tool = tool
 		return
 	end
 	if viejo and viejo.modelo then
 		viejo.modelo:Destroy()
 	end
-	local modelo, satelites = Modelos.enMano(mano, texto, despierta)
+	local modelo, satelites = Modelos.enMano(mano, texto, despierta, parteDe(personaje, "LeftHand", "Left Arm"))
 	if modelo then
 		modelo.Parent = personaje
 	end
-	enMano[personaje] = { modelo = modelo, firma = firma, satelites = satelites }
+	enMano[personaje] = { modelo = modelo, firma = firma, satelites = satelites, tool = tool }
 	local f = if familia then Habilidades.Familias[familia] else nil
 	aura(personaje, if f and despierta >= 2 then f.color else nil)
 	Animaciones.guardia(personaje, familia, f ~= nil and f.tipo == "poder")
@@ -14439,7 +15162,11 @@ local function revisarMano(j: Player, personaje: Model)
 		if f.tipo == "arma" then
 			Dibujo.sonido("acero", mano.Position, 1.15, 0.7)
 		else
-			Dibujo.particulas(mano.Position, f.color, f.color2, 10, 7, 0.7, 0.4)
+			if modelo then
+				formar(modelo, mano, 0.35)
+			end
+			Dibujo.particulas(mano.Position, f.color, f.color2, 16, 9, 0.8, 0.45)
+			Dibujo.succion(mano.Position, 5, f.color, f.color2, 8, 0.25)
 			Dibujo.sonido("magia", mano.Position, 1.6, 0.45)
 		end
 	end
@@ -14676,6 +15403,13 @@ function Visuales.iniciar()
 		if #partes > 0 then
 			workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
+		for _, j in Players:GetPlayers() do -- en cuanto alguien saca otra cosa de la barra, se ve
+			local personaje = j.Character
+			local x = if personaje then enMano[personaje] else nil
+			if personaje and x and x.tool ~= personaje:FindFirstChildOfClass("Tool") then
+				revisarMano(j, personaje)
+			end
+		end
 		for _, x in enMano do -- cristales de los reworks girando
 			for _, q in x.satelites do
 				local ang = ahora * 2.4 + q.fase
@@ -14717,6 +15451,6 @@ function Visuales.iniciar()
 end
 
 return Visuales
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX0000002D"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX0000002C"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX0000002E"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX0000002D"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
 -- Aquí la vida la recupera el servidor cuando llevas un rato sin pelear (server/Jugadores.luau).
 ]]></ProtectedString></Properties></Item></Item></Item></roblox>
