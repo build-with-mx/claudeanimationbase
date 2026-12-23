@@ -1453,7 +1453,7 @@ function M.cerrar()
 	M.avanzar(30, function() return listo end)
 	return listo
 end
-M.v3, M.v2, M.CFrame, M.Enum, M.servicios, M.crear, M.pantallaDe = v3, v2, CFrame, Enum, servicios, crear, nil
+M.v3, M.v2, M.CFrame, M.Color3, M.Enum, M.servicios, M.crear, M.pantallaDe = v3, v2, CFrame, Color3, Enum, servicios, crear, nil
 
 -- ===== Exportar lo que se vería (para vista.mjs) =====
 local function redondea(x) return math.floor(x * 1000 + 0.5) / 1000 end

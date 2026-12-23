@@ -134,7 +134,9 @@ La Katana del Dragón y el poder del Cosmos se venden como **pases**: se pagan u
 Para venderlos:
 
 1. Publica el juego en Roblox.
-2. Entra a [create.roblox.com](https://create.roblox.com/dashboard/creations), elige el juego → **Monetización** → **Pases** → **Crear pase**. Ponle imagen, nombre, descripción y precio. Haz uno para la Katana y otro para el Cosmos.
+2. Entra a [create.roblox.com](https://create.roblox.com/dashboard/creations), elige el juego → **Monetización** → **Pases** → **Crear pase**. Haz dos, con las imágenes de la carpeta `imagenes/`; el precio lo eliges tú:
+   - `pase-katana-del-dragon.png` — **Katana del Dragón**: «Arma exclusiva con 4 ataques propios. No da ventaja: empieza en nivel 1 y tiene la rareza de tu mejor arma ganada jugando.»
+   - `pase-poder-del-cosmos.png` — **Poder del Cosmos**: «Poder exclusivo con 4 ataques propios. No da ventaja: empieza en nivel 1 y tiene la rareza de tu mejor poder ganado jugando.»
 3. En la lista de pases, toca **⋯** sobre cada uno → **Copy Asset ID / Copiar ID del recurso**.
 4. Escribe los dos números en `Config.Pases` (`src/shared/Config.luau`) y vuelve a generar el `.rbxlx`.
 
