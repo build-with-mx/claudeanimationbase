@@ -17,8 +17,26 @@ local uno = equipo[1]
 teletransportar(uno, 0, -500) M.avanzar(1.5)
 teletransportar(uno, 0, -500) M.avanzar(1)
 revisar("Con un jugador tiene su vida normal", jefe():GetAttribute("VidaMax") == 2200)
+local function golpear(j, dano)
+	local de = J.estado(j).entidad
+	de.invulnerable = 0
+	M.lanzarEn("servidor", function()
+		for x in Combate.entidades do if x.nombre == "JefePiedra" then Combate.golpear(de, x, dano, { familia = "Lanza", rareza = 1, fuerza = 1 }) end end
+	end)
+end
 teletransportar(equipo[2], 10, -500) M.avanzar(1.5) teletransportar(equipo[2], 10, -500) M.avanzar(1)
-revisar("Con dos jugadores tiene 60% más", jefe():GetAttribute("VidaMax") == 3520, jefe():GetAttribute("VidaMax"))
+revisar("Quien sólo entra a mirar no lo hace más fuerte", jefe():GetAttribute("VidaMax") == 2200, jefe():GetAttribute("VidaMax"))
+golpear(uno, 5) golpear(equipo[2], 1100) M.avanzar(0.3)
+local parte = jefe():GetAttribute("Vida") / jefe():GetAttribute("VidaMax")
+revisar("Con dos peleando tiene 60% más, y le queda la misma parte de vida", jefe():GetAttribute("VidaMax") == 3520 and parte < 0.6 and parte > 0.4, `{jefe():GetAttribute("Vida")} de {jefe():GetAttribute("VidaMax")}`)
+teletransportar(equipo[2], 0, 20) M.avanzar(0.6)
+local quedo = jefe():GetAttribute("Vida") / jefe():GetAttribute("VidaMax")
+revisar("Si uno se va, pierde esa vida extra", jefe():GetAttribute("VidaMax") == 2200 and math.abs(quedo - parte) < 0.05, `{jefe():GetAttribute("Vida")} de {jefe():GetAttribute("VidaMax")}`)
+teletransportar(equipo[2], 0, -470) M.avanzar(0.6)
+local antes = jefe():GetAttribute("Vida")
+golpear(equipo[2], 300) M.avanzar(0.3)
+revisar("Desde la puerta no se le hace daño", jefe():GetAttribute("Vida") == antes, `{antes} → {jefe():GetAttribute("Vida")}`)
+teletransportar(equipo[2], 10, -500) M.avanzar(0.5)
 local cayo, segundos, muertes = peleaDeJefe("JefePiedra", equipo, 420)
 revisar("El Guardián cae ante 2 jugadores", cayo and #M.errores == 0, `{segundos} s de pelea, {muertes} muertes`)
 M.avanzar(0.5)

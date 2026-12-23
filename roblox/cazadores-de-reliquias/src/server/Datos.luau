@@ -187,6 +187,11 @@ local function clave(userId: number): string
 	return "User_" .. userId
 end
 
+-- A quién pertenece el dato. En la prueba de Studio con varios jugadores los números son negativos: de ésos no se dice nada.
+local function duenos(userId: number): { number }?
+	return if userId > 0 then { userId } else nil
+end
+
 local enFila: { [number]: number } = {} -- escrituras sin terminar de cada jugador
 
 -- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco).
@@ -211,7 +216,7 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 					return nil
 				end
 				registro.candado = { servidor = SERVIDOR, hora = os.time() }
-				return registro, { userId }
+				return registro, duenos(userId)
 			end)
 		end)
 		if ok and not ocupada then
@@ -220,11 +225,11 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 		if not ok then
 			warn("[Datos] No se pudo cargar:", resultado)
 		end
-		if not sigueAqui() then
-			break
-		end
 		if intento < intentos then
 			task.wait(intento * 2)
+		end
+		if not sigueAqui() then
+			break -- se fue mientras esperaba: si ya volvió, su nueva entrada carga por su cuenta
 		end
 	end
 	return Datos.nueva(), false
@@ -264,7 +269,7 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 				end
 				registro.datos = partida
 				registro.candado = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
-				return registro, { userId }
+				return registro, duenos(userId)
 			end)
 		end)
 		if ok then

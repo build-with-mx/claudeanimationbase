@@ -347,6 +347,12 @@ function Cine.iniciar()
 			cam.CFrame = cf
 			cam.Focus = cf * CFrame.new(0, 0, -10)
 			cam.FieldOfView = campo
+			local c = yo.Character -- quien juega en primera persona no se dibuja a sí mismo: en la escena sí debe verse
+			for _, p in (if c then c:GetDescendants() else {}) :: { Instance } do
+				if p:IsA("BasePart") or p:IsA("Decal") then
+					p.LocalTransparencyModifier = 0
+				end
+			end
 		elseif zoom ~= 0 or zoomMeta ~= 0 then
 			zoom += (zoomMeta - zoom) * (1 - math.exp(-9 * dt))
 			if zoomMeta == 0 and math.abs(zoom) < 0.05 then

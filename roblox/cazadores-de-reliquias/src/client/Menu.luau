@@ -24,6 +24,7 @@ local Menu = {}
 local reliquias: { [string]: number } = {} -- familia -> rareza
 local equipo: { [string]: boolean } = {} -- "cabeza|JefePiedra"
 local ANCHO, ALTO, W = 860, 470, 664
+local ALTO_MINIMO = 380 -- lo que necesitan las pestañas para poder tocarse
 
 local menu = marco(Interfaz.lienzo, UDim2.fromOffset(ANCHO, ALTO), UDim2.fromScale(0.5, 0.5), FONDO, 0.03)
 menu.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -32,14 +33,16 @@ borde(menu, ORO, 3)
 menu.Active = true
 menu.Visible = false
 menu.ZIndex = 5
--- En pantallas chicas el menú crece hasta casi llenarlas: así los botones se pueden tocar.
+-- En pantallas chicas el menú crece hasta casi llenarlas y se hace más bajito (lo demás se desliza): así la letra queda más grande.
 local propia = Instance.new("UIScale")
 propia.Parent = menu
 local general = Interfaz.escala
 local function ajustar()
 	local v = Interfaz.gui.AbsoluteSize -- lo que queda libre: sin la barra de Roblox ni la muesca del celular
 	if v.Y > 0 then
-		propia.Scale = math.min((v.X - 70) / ANCHO, (v.Y - 26) / ALTO, 1.35) / general.Scale
+		local s = math.min((v.X - 70) / ANCHO, (v.Y - 26) / ALTO_MINIMO, 1.35)
+		menu.Size = UDim2.fromOffset(ANCHO, math.min(ALTO, (v.Y - 26) / s))
+		propia.Scale = s / general.Scale
 	end
 end
 ajustar()
@@ -48,6 +51,7 @@ general:GetPropertyChangedSignal("Scale"):Connect(ajustar)
 
 local cerrar = boton(menu, "X", UDim2.fromOffset(40, 40), UDim2.new(1, -30, 0, -10), Piezas.ROJO)
 relleno(cerrar, 0.18)
+cerrar.Modal = true -- en primera persona suelta el ratón mientras el menú está abierto
 local contenido = Instance.new("ScrollingFrame")
 contenido.Size = UDim2.new(0, W + 14, 1, -28)
 contenido.Position = UDim2.fromOffset(172, 14)
@@ -59,10 +63,13 @@ contenido.Parent = menu
 local pestana = "Reliquias"
 local pintar: () -> ()
 
-local function linea(t: string, y: number, alto: number, color: Color3?): TextLabel
+-- Un párrafo: ocupa los renglones que haga falta para que la letra no se achique. Devuelve dónde sigue lo demás.
+local RENGLON, POR_RENGLON = 20, 70
+local function linea(t: string, y: number, color: Color3?): number
+	local alto = math.ceil((utf8.len(t) or #t) / POR_RENGLON) * RENGLON
 	local l = texto(contenido, t, UDim2.fromOffset(W - 8, alto), UDim2.fromOffset(4, y), true)
 	l.TextColor3 = color or CLARO
-	return l
+	return y + alto + 5
 end
 local function caja(alto: number, y: number, x: number?, ancho: number?): Frame
 	local f = marco(contenido, UDim2.fromOffset(ancho or W, alto), UDim2.fromOffset(x or 0, y), PANEL)
@@ -97,8 +104,8 @@ end
 local PINTORES: { [string]: () -> number } = {}
 
 function PINTORES.Reliquias(): number
-	linea("Llevas un arma y un poder a la vez. Cada uno sube de nivel SÓLO si lo usas: así pega más y abre sus ataques.", 0, 18)
-	linea("Entre más rara es una reliquia, más fuerte pega y más niveles pide cada ataque (la tabla está en la Guía).", 20, 18, ORO)
+	local y = linea("Llevas un arma y un poder a la vez. Cada uno sube de nivel SÓLO si lo usas: así pega más y abre sus ataques.", 0)
+	y = linea("Entre más rara es una reliquia, más fuerte pega y más niveles pide cada ataque (la tabla está en la Guía).", y, ORO) + 3
 	local lista = mias("arma")
 	for _, familia in mias("poder") do
 		table.insert(lista, familia)
@@ -106,7 +113,7 @@ function PINTORES.Reliquias(): number
 	for i, familia in lista do
 		local f, r = Habilidades.Familias[familia], Botin.Rarezas[reliquias[familia]]
 		local puesta = esActual(familia)
-		local b = boton(contenido, "", UDim2.fromOffset(160, 134), UDim2.fromOffset(((i - 1) % 4) * 168, 48 + math.floor((i - 1) / 4) * 144), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
+		local b = boton(contenido, "", UDim2.fromOffset(160, 134), UDim2.fromOffset(((i - 1) % 4) * 168, y + math.floor((i - 1) / 4) * 144), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
 		borde(b, r.color, if puesta then 4 else 2)
 		texto(b, f.icono, UDim2.fromOffset(46, 44), UDim2.fromOffset(57, 5))
 		texto(b, f.nombre, UDim2.new(1, -12, 0, 19), UDim2.fromOffset(6, 50))
@@ -123,7 +130,7 @@ function PINTORES.Reliquias(): number
 			end
 		end)
 	end
-	return 54 + math.ceil(#lista / 4) * 144
+	return y + 6 + math.ceil(#lista / 4) * 144
 end
 
 -- Zona de mejoras: atributos con puntos de nivel, el nivel de cada arma y poder, y el rework de cada ataque.
@@ -145,9 +152,12 @@ function PINTORES.Mejoras(): number
 		end)
 	end
 	y += math.ceil(#Config.Atributos / 2) * 62 + 6
-	linea(`⬆️ Armas y poderes sólo suben de nivel si los usas. Cada nivel da +{Config.Reliquia.DanoPorNivel * 100}% de daño y va abriendo sus ataques.`, y, 18, ORO)
-	linea("🌟 Rework: en la forja del refugio despiertas UN ataque: animación nueva, más daño y más área.", y + 20, 18)
-	y += 46
+	y = linea(`⬆️ Armas y poderes sólo suben de nivel si los usas. Cada nivel da +{Config.Reliquia.DanoPorNivel * 100}% de daño y va abriendo sus ataques.`, y, ORO)
+	y = linea("🌟 Rework: en la forja del refugio despiertas UN ataque a la vez.", y)
+	for _, r in Config.Reliquia.Rework do
+		y = linea(`{r.nombre}: {r.texto}.`, y)
+	end
+	y += 4
 	local lista = mias()
 	table.sort(lista, function(a, b) -- primero las que llevas puestas
 		local pa, pb = esActual(a), esActual(b)
@@ -160,7 +170,7 @@ function PINTORES.Mejoras(): number
 		local f = Habilidades.Familias[familia]
 		local nivel, rareza = num("Rel" .. familia), reliquias[familia]
 		local lleva, pide = num("RelExp" .. familia), num("RelPide" .. familia)
-		local c = caja(146, y)
+		local c = caja(124, y)
 		borde(c, f.color, if esActual(familia) then 3 else 1)
 		texto(c, `{f.icono} {f.nombre} {Botin.Rarezas[rareza].icono} · Nivel {nivel}`, UDim2.fromOffset(330, 26), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
 		texto(c, `+{math.floor(Config.danoNivel(nivel) * 100 + 0.5)}% de daño`, UDim2.fromOffset(110, 20), UDim2.fromOffset(352, 10), true)
@@ -187,9 +197,7 @@ function PINTORES.Mejoras(): number
 				end)
 			end
 		end
-		local info = Config.Reliquia.Rework
-		texto(c, `Rework I: {info[1].texto}.  Rework II: {info[2].texto}.`, UDim2.fromOffset(W - 24, 14), UDim2.fromOffset(12, 124), true).TextColor3 = CLARO
-		y += 154
+		y += 132
 	end
 	return y
 end
@@ -213,8 +221,7 @@ end
 function PINTORES.Poderes(): number
 	local falta = num("CambioPoder") - workspace:GetServerTimeNow()
 	local actual, cerca = Interfaz.equipada("poder"), junto()
-	linea(`El poder se une a ti: sólo se cambia en el Altar del refugio. Cuesta 🪙 {Config.Altar.Monedas} y después el altar descansa {Config.Altar.Espera / 60} min.`, 0, 18)
-	local y = 28
+	local y = linea(`El poder se une a ti: sólo se cambia en el Altar del refugio. Cuesta 🪙 {Config.Altar.Monedas} y después el altar descansa {Config.Altar.Espera / 60} min.`, 0) + 3
 	local lista = {}
 	for _, con in { true, false } do
 		for _, familia in Habilidades.Orden do
@@ -233,10 +240,13 @@ function PINTORES.Poderes(): number
 		if rareza then
 			borde(c, f.color, if familia == actual then 3 else 1)
 			local t, color, sirve = "🔮 Unir", Color3.fromRGB(110, 80, 190), true
+			local estrena = Config.Pases[familia] ~= nil and num("Rel" .. familia) <= 1 and num("RelExp" .. familia) == 0
 			if familia == actual then
 				t, color, sirve = "✅ Unido a ti", VERDE, false
 			elseif not cerca then
 				t, color = "Ve al altar", GRIS
+			elseif actual and estrena then
+				t = "🔮 Unir gratis"
 			elseif actual and falta > 0 then
 				t, color = `⏳ {math.ceil(falta / 60)} min`, GRIS
 			elseif actual then
@@ -256,12 +266,11 @@ function PINTORES.Poderes(): number
 end
 
 function PINTORES.Equipo(): number
-	linea(`Cada jefe suelta una pieza suya que te falte ({Config.ProbabilidadEquipo}% por victoria). Todas las del mismo lugar dan lo mismo: elige la que más te guste.`, 0, 36)
-	local y = 42
+	local y = linea(`Cada jefe suelta una pieza suya que te falte ({Config.ProbabilidadEquipo}% por victoria). Todas las del mismo lugar dan lo mismo: elige la que más te guste.`, 0) + 2
 	for _, tipo in Config.OrdenJefes do
 		local info = Config.Enemigos[tipo]
 		local color = if info.elemento then Habilidades.Familias[info.elemento].color else ORO
-		linea(`{if info.jefe then info.jefe.icono else ""} {info.nombre}`, y, 22, color)
+		linea(`{if info.jefe then info.jefe.icono else ""} {info.nombre}`, y, color)
 		for i, puesto in Config.Puestos do
 			local ip = Config.InfoPuestos[puesto]
 			local tengo = equipo[puesto .. "|" .. tipo]
@@ -284,8 +293,7 @@ function PINTORES.Equipo(): number
 end
 
 function PINTORES.Secretos(): number
-	linea("Hay armas clavadas en lugares secretos. No salen en cofres: hay que encontrarlas, ser digno y sacarlas a jalones.", 0, 18)
-	local y = 28
+	local y = linea("Hay armas clavadas en lugares secretos. No salen en cofres: hay que encontrarlas, ser digno y sacarlas a jalones.", 0) + 3
 	for _, id in Config.OrdenEscondidas do
 		local info, f = Config.Escondidas[id], Habilidades.Familias[id]
 		local tengo = reliquias[id] ~= nil
@@ -312,8 +320,7 @@ end
 
 local precios: { [string]: string } = {}
 function PINTORES.Exclusivos(): number
-	linea("Se compran una sola vez con Robux y son para siempre. No son más fuertes: tienen la misma rareza que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.", 0, 38)
-	local y = 48
+	local y = linea("Se compran una sola vez con Robux y son para siempre. No son más fuertes: tienen la misma rareza que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.", 0) + 5
 	for _, familia in Config.OrdenPases do
 		local f, id = Habilidades.Familias[familia], Config.Pases[familia].id
 		local suyo = yo:GetAttribute("Pase" .. familia) == true
@@ -324,7 +331,7 @@ function PINTORES.Exclusivos(): number
 		for i, h in f.habilidades do
 			texto(c, `{h.icono} {h.nombre}: {h.texto}`, UDim2.fromOffset(550, 21), UDim2.fromOffset(104, 40 + i * 26), true).TextColor3 = CLARO
 		end
-		texto(c, "⚖️ Equilibrad" .. (if f.tipo == "arma" then "a" else "o") .. ": sin ventajas ni debilidades", UDim2.fromOffset(580, 19), UDim2.fromOffset(104, 173), true)
+		texto(c, if f.tipo == "arma" then "⚖️ Equilibrada: sin ventajas ni debilidades" else "⚖️ Equilibrado: sin ventajas ni debilidades. Se une a ti en el Altar 🔮: la primera vez es gratis", UDim2.fromOffset(580, 19), UDim2.fromOffset(104, 173), true)
 		if id ~= 0 and not precios[familia] then
 			precios[familia] = "…"
 			task.spawn(function()
@@ -350,7 +357,7 @@ function PINTORES.Exclusivos(): number
 end
 
 function PINTORES.Tienda(): number
-	linea(`🪙 {num("Monedas")} monedas · sólo funciona dentro del refugio`, 2, 24, ORO)
+	linea(`🪙 {num("Monedas")} monedas · sólo funciona dentro del refugio`, 4, ORO)
 	local cosas: { { id: string, nombre: string, texto: string, precio: number } } = {}
 	for _, id in Config.OrdenObjetos do
 		local o = Config.Objetos[id]
@@ -395,25 +402,30 @@ function PINTORES.Probabilidades(): number
 		if info.jefe then
 			local f = Habilidades.Familias[info.jefe.poder]
 			local propia = math.min(100, Config.Jefe.ProbabilidadPropia + num("Intentos" .. tipo) * Config.Jefe.SuertePorIntento)
-			linea(`{info.jefe.icono} {info.nombre}: {propia}% de soltar {f.nombre} · 💠 {info.jefe.esencias} esencias seguras · 🧥 {Config.ProbabilidadEquipo}% de una pieza de equipo`, y, 20, f.color)
-			y += 24
+			y = linea(`{info.jefe.icono} {info.nombre}: {propia}% de soltar {f.nombre} · 💠 {info.jefe.esencias} esencias seguras · 🧥 {Config.ProbabilidadEquipo}% de una pieza de equipo`, y, f.color)
 		end
 	end
+	local salen: { string } = {}
+	for _, familia in Habilidades.Orden do
+		if not Habilidades.Familias[familia].origen then
+			table.insert(salen, Habilidades.Familias[familia].icono .. " " .. Habilidades.Familias[familia].corto)
+		end
+	end
+	y = linea(`Primero sale la rareza (tabla de arriba) y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una.`, y, ORO)
 	for _, t in {
-		{ `Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`, 18 },
-		{ "Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y los ataques que ya abrió. Si es igual o peor, se vende sola.", 36 },
-		{ `Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Todos dan un objeto.`, 18 },
-		{ `Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`, 18 },
-		{ "Los cofres se ganan jugando: nunca se venden por Robux.", 18 },
-	} :: { { any } } do
-		linea(t[1], y, t[2])
-		y += t[2] + 3
+		`Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`,
+		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y los ataques que ya abrió. Si es igual o peor, se vende sola.",
+		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
+		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
+		"Los cofres se ganan jugando: nunca se venden por Robux.",
+	} do
+		y = linea(t, y)
 	end
 	return y + 4
 end
 
 function PINTORES.Guia(): number
-	linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", 0, 20, ORO)
+	local y = linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", 0, ORO)
 	local anchos = { 126, 74, 84, 84, 84, 100, 100 }
 	local function fila(f: GuiObject, dy: number, celdas: { string }, color: Color3?)
 		local x = 8
@@ -424,17 +436,16 @@ function PINTORES.Guia(): number
 			x += anchos[i]
 		end
 	end
-	fila(contenido, 26, { "Rareza", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
+	fila(contenido, y, { "Rareza", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
 	for r, info in Botin.Rarezas do
 		local n = Config.Reliquia.Niveles[r]
-		fila(caja(26, 48 + (r - 1) * 29), 3, {
+		fila(caja(26, y + 22 + (r - 1) * 29), 3, {
 			`{info.icono} {info.nombre}`, `+{math.floor((info.dano - 1) * 100 + 0.5)}%`, `Nv {n[1][2]}`, `Nv {n[1][3]}`, `Nv {n[1][4]}`, `Nv {n[2][1]} a {n[2][4]}`, `Nv {n[3][1]} a {n[3][4]}`,
 		}, info.color)
 	end
-	local y = 52 + #Botin.Rarezas * 29
-	linea("Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra. Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema. En la zona roja, rareza, nivel y atributos suman la mitad: manda la habilidad.", y, 54)
-	linea("Todo lo que existe:", y + 62, 20, ORO)
-	y += 88
+	y += 28 + #Botin.Rarezas * 29
+	y = linea("Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra. Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema. En la zona roja, rareza, nivel y atributos suman la mitad: manda la habilidad.", y) + 4
+	y = linea("Todo lo que existe:", y, ORO)
 	for _, familia in Habilidades.Orden do
 		local f = Habilidades.Familias[familia]
 		local c = caja(136, y)
@@ -463,9 +474,8 @@ function PINTORES.Ajustes(): number
 			Remotos.Ajustar:FireServer(a[1], not si)
 		end)
 	end
-	linea("Si te molestan las luces rápidas, apaga los destellos fuertes.", 54, 16)
-	linea("🏆 Sonido que se oye cuando vences a otro jugador (toca uno para escucharlo y elegirlo):", 82, 20, ORO)
-	y = 110
+	y = linea("Si te molestan las luces rápidas, apaga los destellos fuertes.", 54) + 4
+	y = linea("🏆 Sonido que se oye cuando vences a otro jugador (toca uno para escucharlo y elegirlo):", y, ORO) + 2
 	local elegido = txt("AjusteMeme")
 	local lista = { { id = "sorpresa", nombre = "🎲 Sorpresa" } }
 	for _, m in Config.Memes do
@@ -505,20 +515,20 @@ function PINTORES.Pruebas(): number
 		end
 	end
 	local f = Habilidades.Familias[prueba.familia]
-	linea("Sólo existe dentro de Roblox Studio, para que tú pruebes. Tus jugadores nunca verán esta pestaña.", 0, 18)
-	linea("1. Elige una reliquia, su rareza, su nivel y su rework:", 24, 20, ORO)
+	local y = linea("Sólo existe dentro de Roblox Studio, para que tú pruebes. Tus jugadores nunca verán esta pestaña.", 0)
+	y = linea("1. Elige una reliquia, su rareza, su nivel y su rework:", y, ORO)
 	for i, familia in Habilidades.Orden do
 		local x = Habilidades.Familias[familia]
-		celda(`{x.icono} {x.corto}`, i, 7, 48, 34, if familia == prueba.familia then VERDE else PANEL, elegir("familia", familia))
+		celda(`{x.icono} {x.corto}`, i, 7, y, 34, if familia == prueba.familia then VERDE else PANEL, elegir("familia", familia))
 	end
 	for i, r in Botin.Rarezas do
-		celda(`{r.icono} {r.nombre}`, i, 8, 130, 32, if i == prueba.rareza then VERDE else PANEL, elegir("rareza", i)).TextColor3 = if i == prueba.rareza then BLANCO else r.color
+		celda(`{r.icono} {r.nombre}`, i, 8, y + 82, 32, if i == prueba.rareza then VERDE else PANEL, elegir("rareza", i)).TextColor3 = if i == prueba.rareza then BLANCO else r.color
 	end
 	for i, nivel in { 1, 10, 20, 30, 50 } do
-		celda(`Nivel {nivel}`, i, 8, 168, 32, if nivel == prueba.nivel then VERDE else PANEL, elegir("nivel", nivel))
+		celda(`Nivel {nivel}`, i, 8, y + 120, 32, if nivel == prueba.nivel then VERDE else PANEL, elegir("nivel", nivel))
 	end
 	for i, t in { "Sin rework", "Rework I", "Rework II" } do
-		celda(t, i + 5, 8, 168, 32, if i - 1 == prueba.rework then VERDE else PANEL, elegir("rework", i - 1))
+		celda(t, i + 5, 8, y + 120, 32, if i - 1 == prueba.rework then VERDE else PANEL, elegir("rework", i - 1))
 	end
 	local despiertos = { 0, 0 }
 	for i = 1, 4 do
@@ -526,26 +536,26 @@ function PINTORES.Pruebas(): number
 			despiertos[r] += if prueba.nivel >= Config.nivelQuePide(prueba.rareza, i, r) then 1 else 0
 		end
 	end
-	linea(`Con ese nivel abre {Config.ataquesAbiertos(prueba.rareza, prueba.nivel)} de 4 ataques; Rework I en {despiertos[1]} y Rework II en {despiertos[2]}.`, 206, 17)
-	celda(`🎁 Dame {f.icono} {f.corto} así`, 1, 2, 228, 42, Color3.fromRGB(180, 95, 35), function()
+	y = linea(`Con ese nivel abre {Config.ataquesAbiertos(prueba.rareza, prueba.nivel)} de 4 ataques; Rework I en {despiertos[1]} y Rework II en {despiertos[2]}.`, y + 158)
+	celda(`🎁 Dame {f.icono} {f.corto} así`, 1, 2, y, 42, Color3.fromRGB(180, 95, 35), function()
 		pedir("reliquia", prueba.familia, prueba.rareza, prueba.nivel, prueba.rework)
 		Menu.cerrar()
 	end)
-	celda(`💀 Ver cómo mueres con {f.corto}`, 2, 2, 228, 42, Color3.fromRGB(120, 45, 60), function()
+	celda(`💀 Ver cómo mueres con {f.corto}`, 2, 2, y, 42, Color3.fromRGB(120, 45, 60), function()
 		pedir("muerte", prueba.familia)
 		Menu.cerrar()
 	end)
-	linea("2. Viaja al instante:", 282, 20, ORO)
+	y = linea("2. Viaja al instante:", y + 52, ORO)
 	for i, l in {
 		{ "Refugio", "🏛️ Refugio" }, { "Altar", "🔮 Altar" }, { "Ruinas", "🌿 Ruinas" }, { "Roja", "☠️ Zona roja" }, { "JefePiedra", "🗿 Guardián" },
 		{ "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" }, { "Guadana", "🌘 Guadaña" },
 	} do
-		celda(l[2], i, 5, 306, 36, PANEL, function()
+		celda(l[2], i, 5, y, 36, PANEL, function()
 			pedir("ir", l[1])
 			Menu.cerrar()
 		end)
 	end
-	linea("3. Más ayudas:", 396, 20, ORO)
+	y = linea("3. Más ayudas:", y + 90, ORO)
 	local inmortal = yo:GetAttribute("Inmortal") == true
 	for i, a in {
 		{ "nivel", "⭐ Nivel 50 y todos los puntos" }, { "monedas", "🪙 +5000 y 💠 +20 esencias" }, { "objetos", "🧪 5 objetos de cada uno" },
@@ -553,14 +563,14 @@ function PINTORES.Pruebas(): number
 		{ "cofres", "📦 Rellenar los cofres" }, { "jefes", "👹 Que vuelvan los jefes" }, { "victoria", "🏆 Ver una victoria PvP" },
 		{ "inmortal", if inmortal then "❤️ No puedo morir: sí" else "❤️ No puedo morir: no" }, { "cero", "🔄 Empezar de cero" },
 	} do
-		celda(a[2], i, 3, 420, 38, if a[1] == "inmortal" and inmortal then VERDE elseif a[1] == "cero" then Piezas.ROJO else PANEL, function()
+		celda(a[2], i, 3, y, 38, if a[1] == "inmortal" and inmortal then VERDE elseif a[1] == "cero" then Piezas.ROJO else PANEL, function()
 			pedir(a[1])
 			if a[1] == "victoria" or a[1] == "cero" then
 				Menu.cerrar()
 			end
 		end)
 	end
-	return 420 + 4 * 43
+	return y + 4 * 43
 end
 
 local PESTANAS = {
@@ -571,9 +581,9 @@ if Remotos.Probar then
 	table.insert(PESTANAS, { "Pruebas", "🧪 Pruebas" })
 end
 local pestanas: { [string]: TextButton } = {}
+local columna = marco(menu, UDim2.new(0, 148, 1, -25), UDim2.fromOffset(12, 14)) -- se reparten el alto que haya
 for i, p in PESTANAS do
-	local paso = (ALTO - 25) / #PESTANAS
-	local b = boton(menu, p[2], UDim2.fromOffset(148, paso - 5.5), UDim2.fromOffset(12, 14 + (i - 1) * paso), PANEL)
+	local b = boton(columna, p[2], UDim2.new(1, 0, 1 / #PESTANAS, -5.5), UDim2.fromScale(0, (i - 1) / #PESTANAS), PANEL)
 	relleno(b, 0.16)
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	pestanas[p[1]] = b
@@ -653,6 +663,17 @@ function Menu.inventario(nuevas: { [string]: number }, piezas: { string })
 end
 
 -- Vuelve a pintar cuando cambia algo que se ve en el menú (varios cambios juntos = un solo repintado).
+-- Mientras hay un dedo o el ratón apretando se espera: repintar borra el botón y ese toque se perdería.
+local apretado = 0 -- desde cuándo (0 = nada)
+local function esToque(x: InputObject): boolean
+	return x.UserInputType == Enum.UserInputType.MouseButton1 or x.UserInputType == Enum.UserInputType.Touch
+end
+UserInputService.InputBegan:Connect(function(x)
+	apretado = if esToque(x) then os.clock() else apretado
+end)
+UserInputService.InputEnded:Connect(function(x)
+	apretado = if esToque(x) then 0 else apretado
+end)
 local pendiente = false
 local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true }
 yo.AttributeChanged:Connect(function(nombre)
@@ -665,7 +686,10 @@ yo.AttributeChanged:Connect(function(nombre)
 	end
 	if si then
 		pendiente = true
-		task.defer(function()
+		task.spawn(function()
+			repeat
+				task.wait()
+			until apretado == 0 or os.clock() - apretado > 0.6
 			pendiente = false
 			pintar()
 		end)

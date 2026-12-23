@@ -16,6 +16,7 @@ type Cuerpo = {
 	desde: { [string]: CFrame }, -- postura en la que estaba al empezar la animación actual (para mezclar)
 	extra: { [string]: CFrame }, base: { [string]: CFrame }, puesto: { [string]: CFrame },
 	guardia: { [string]: CFrame }, combo: number, comboHora: number,
+	alto: number, -- estatura del avatar (1 = normal)
 }
 
 local function g(x: number, y: number?, z: number?): CFrame
@@ -225,9 +226,9 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.38, a = { Waist = g(-22, -38), Root = flota(-0.7, 0, -30), RightShoulder = g(60, 0, 66), LeftShoulder = g(20, 0, -50), RightHip = g(30), RightKnee = g(-70), LeftHip = g(46), LeftKnee = g(-46) } },
 		{ t = 0.65, a = {}, e = "s" },
 	},
-	Esquivar = {
-		{ t = 0.08, a = { Root = g(-95), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
-		{ t = 0.2, e = "l", a = { Root = g(-220), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
+	Esquivar = { -- rueda en el aire: si la cabeza tocara el piso, la física lo empujaría
+		{ t = 0.08, a = { Root = flota(1.3, -95), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
+		{ t = 0.2, e = "l", a = { Root = flota(1.8, -220), Waist = g(-45), Neck = g(-35), RightHip = g(100), LeftHip = g(100), RightKnee = g(-110), LeftKnee = g(-110), RightShoulder = g(80), LeftShoulder = g(80) } },
 		{ t = 0.32, a = { Root = g(-359.9), Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
 		{ t = 0.321, a = { Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
 		{ t = 0.45, a = {} },
@@ -466,6 +467,12 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 
 local cuerpos: { [Model]: Cuerpo } = {}
 
+-- Las poses están medidas para un avatar normal, con la cadera a 2 del piso: uno alto cae más y uno bajito, menos.
+function Animaciones.estatura(personaje: Model): number
+	local h = personaje:FindFirstChildOfClass("Humanoid")
+	return if h and h.RigType == Enum.HumanoidRigType.R15 and h.HipHeight > 0.2 then h.HipHeight / 2 else 1
+end
+
 -- Busca las 15 articulaciones de un R15. Las piezas pueden llegar tarde (o cambiarse al cargar la ropa): se vuelve a buscar cada medio segundo si falta alguna.
 local function buscarJuntas(personaje: Model, c: Cuerpo)
 	local sanas = 0
@@ -490,7 +497,7 @@ local function preparar(personaje: Model): Cuerpo
 	end
 	local c: Cuerpo = {
 		juntas = {}, revisar = 0, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
-		guardia = {}, combo = 0, comboHora = 0,
+		guardia = {}, combo = 0, comboHora = 0, alto = Animaciones.estatura(personaje),
 	}
 	buscarJuntas(personaje, c)
 	cuerpos[personaje] = c
@@ -650,6 +657,9 @@ local function mover(c: Cuerpo, ahora: number)
 		local reposo = c.guardia[nombre] or NADA
 		local extra = if a then muestra(a, nombre, t, c.desde[nombre] or NADA, reposo) else reposo
 		c.extra[nombre] = extra
+		if nombre == "Root" and c.alto ~= 1 then
+			extra = extra.Rotation + extra.Position * c.alto
+		end
 		if c.muerto then
 			if junta:IsA("AnimationConstraint") and not (junta.Enabled and junta.IsKinematic) then
 				junta.IsKinematic, junta.Enabled = true, true -- al morir, Roblox suelta el cuerpo como un trapo
@@ -677,6 +687,7 @@ function Animaciones.iniciar()
 			if personaje.Parent then
 				if ahora >= c.revisar then
 					c.revisar = ahora + 0.5
+					c.alto = Animaciones.estatura(personaje) -- la ropa y las medidas llegan un momento después
 					buscarJuntas(personaje, c)
 				end
 				mover(c, ahora)

@@ -34,6 +34,8 @@ export type Estado = {
 	sospechas: number,
 	victimas: { [number]: number },
 	muerto: boolean,
+	enRoja: boolean, -- está en la zona roja
+	sabeRoja: boolean, -- ya se le explicó cómo se pelea ahí
 }
 
 local Jugadores = {}
@@ -100,17 +102,21 @@ local function bono(p: Datos.Partida, campo: "vida" | "energia" | "velocidad"): 
 	end
 	return suma
 end
-local function vidaMaxima(p: Datos.Partida): number
-	return Config.Jugador.VidaBase + p.atributos.Vida * Config.Jugador.VidaPorPunto + bono(p, "vida")
+-- En la zona roja los atributos cuentan la mitad: manda la habilidad.
+local function puntosEn(e: Estado, atributo: string): number
+	return e.partida.atributos[atributo] * (if e.enRoja then Config.PvP.PesoAtributos else 1)
 end
-local function energiaMaxima(p: Datos.Partida): number
-	return Config.Jugador.EnergiaBase + p.atributos.Energia * Config.Jugador.EnergiaPorPunto + bono(p, "energia")
+local function vidaMaxima(e: Estado): number
+	return Config.Jugador.VidaBase + puntosEn(e, "Vida") * Config.Jugador.VidaPorPunto + bono(e.partida, "vida")
+end
+local function energiaMaxima(e: Estado): number
+	return Config.Jugador.EnergiaBase + puntosEn(e, "Energia") * Config.Jugador.EnergiaPorPunto + bono(e.partida, "energia")
 end
 -- Tras cambiar atributos o equipo: nueva vida máxima, sin curar de regalo.
 function Jugadores.ajustarVida(e: Estado, cura: number?)
 	local h = humanoide(e.jugador)
 	if h and h.Health > 0 then
-		h.MaxHealth = vidaMaxima(e.partida)
+		h.MaxHealth = vidaMaxima(e)
 		h.Health = math.min(h.MaxHealth, h.Health + (cura or 0))
 	end
 end
@@ -164,8 +170,11 @@ local function publicar(e: Estado)
 	j:SetAttribute("CambioPoder", p.proximoCambio)
 	j:SetAttribute("Modo", e.modo)
 	j:SetAttribute("EnMano", e.enMano)
-	j:SetAttribute("EnergiaMax", energiaMaxima(p))
+	j:SetAttribute("EnergiaMax", energiaMaxima(e))
 	j:SetAttribute("Esencias", p.esencias)
+	for _, id in Config.OrdenObjetos do
+		j:SetAttribute("Obj_" .. id, p.consumibles[id] or 0)
+	end
 	for _, familia in Habilidades.Orden do
 		publicarReliquia(e, familia)
 	end
@@ -453,7 +462,8 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	end
 	publicar(e)
 	mandarInventario(e)
-	Remotos.Botin:FireClient(j, Botin.clave(familia, rareza), repetida, origen)
+	-- Un exclusivo llega ya con la rareza de lo mejor que tienes: que la tarjeta diga esa.
+	Remotos.Botin:FireClient(j, Botin.clave(familia, if repetida then rareza else p.reliquias[familia] or rareza), repetida, origen)
 	if (rareza >= 5 or f.origen == "escondida") and not repetida then
 		for _, otro in Players:GetPlayers() do
 			Jugadores.aviso(otro, `{Botin.Rarezas[rareza].icono} {j.DisplayName} consiguió {f.nombre} ({Botin.Rarezas[rareza].nombre})`, "nivel")
@@ -489,6 +499,11 @@ function Jugadores.darEquipo(j: Player, jefe: string)
 	Remotos.Botin:FireClient(j, id, false, Config.Enemigos[jefe].nombre)
 end
 
+local function ponerObjetos(e: Estado, id: string, cuantos: number)
+	e.partida.consumibles[id] = cuantos
+	e.jugador:SetAttribute("Obj_" .. id, cuantos)
+	Mochila.poner(e.jugador, id, cuantos)
+end
 function Jugadores.darConsumible(j: Player, id: string, cantidad: number)
 	local e = estados[j]
 	local info = Config.Objetos[id]
@@ -497,8 +512,7 @@ function Jugadores.darConsumible(j: Player, id: string, cantidad: number)
 	end
 	local tiene = e.partida.consumibles[id] or 0
 	local nuevos = math.min(Config.TopeObjetos, tiene + cantidad)
-	e.partida.consumibles[id] = nuevos
-	Mochila.poner(j, id, nuevos)
+	ponerObjetos(e, id, nuevos)
 	Jugadores.aviso(j, if nuevos > tiene then `{info.icono} +{nuevos - tiene} {info.nombre}` else `{info.icono} Ya no caben más ({info.nombre})`, if nuevos > tiene then "bien" else "mal")
 end
 
@@ -632,13 +646,14 @@ local function alAparecer(e: Estado, personaje: Model)
 	ent.arde, ent.lento, ent.aturdido, ent.golpeado = 0, 0, 0, -100
 	ent.usos = {}
 	ent.invulnerable = os.clock() + 2
-	h.MaxHealth = vidaMaxima(e.partida)
+	e.enRoja = false
+	h.MaxHealth = vidaMaxima(e)
 	h.Health = h.MaxHealth
 	h.UseJumpPower = false
 	h.BreakJointsOnDeath = false -- el cuerpo se queda entero para su animación de muerte
 	h.WalkSpeed = Config.Jugador.Velocidad
 	h.JumpHeight = Config.Jugador.Salto
-	e.energia = energiaMaxima(e.partida)
+	e.energia = energiaMaxima(e)
 	ent.escudo = 0
 	e.modo, e.enMano = "", ""
 	task.spawn(function() -- la barra se llena cuando el personaje ya está en el mundo
@@ -681,13 +696,15 @@ local function alEntrar(j: Player)
 	local partida, puedeGuardar = Datos.cargar(j.UserId, function()
 		return j.Parent ~= nil
 	end)
-	Datos.abrir(j.UserId)
 	if not j.Parent then
-		if puedeGuardar then
+		-- Se fue mientras cargaba: se suelta su partida, salvo que ya haya vuelto a entrar aquí mismo (la está usando).
+		if puedeGuardar and not Players:GetPlayerByUserId(j.UserId) then
+			Datos.abrir(j.UserId)
 			Datos.guardar(j.UserId, partida, true)
 		end
 		return
 	end
+	Datos.abrir(j.UserId)
 	if not puedeGuardar and not RunService:IsStudio() then
 		-- Dejarlo jugar en blanco sería peor: perdería todo lo que haga. En Studio sí se puede, para probar sin publicar.
 		j:Kick("No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.")
@@ -731,7 +748,7 @@ local function alEntrar(j: Player)
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
 		recargas = {}, ultima = {}, agresor = nil, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
-		ultimaPos = nil, sospechas = 0, victimas = {}, muerto = true,
+		ultimaPos = nil, sospechas = 0, victimas = {}, muerto = true, enRoja = false, sabeRoja = false,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
 		e.pases[familia] = partida.reliquias[familia] ~= nil
@@ -842,11 +859,11 @@ local function usarObjeto(j: Player, id: string)
 		end
 		ent.curar(h.MaxHealth * (if peleando then 0.2 else 0.4))
 	elseif id == "PocionEnergia" then
-		if e.energia >= energiaMaxima(e.partida) - 1 then
+		if e.energia >= energiaMaxima(e) - 1 then
 			Jugadores.aviso(j, "Ya tienes toda la energía", "mal")
 			return
 		end
-		e.energia = math.min(energiaMaxima(e.partida), e.energia + 60)
+		e.energia = math.min(energiaMaxima(e), e.energia + 60)
 	elseif id == "Amuleto" then
 		ent.escudo = ahora + 10
 	elseif id == "PiedraRegreso" then
@@ -864,15 +881,17 @@ local function usarObjeto(j: Player, id: string)
 		Jugadores.llevar(e, CFrame.new(0, 4, 30))
 	end
 	e.ultima.Objeto = os.clock() + Config.EsperaObjeto
-	e.partida.consumibles[id] -= 1
-	Mochila.poner(j, id, e.partida.consumibles[id])
+	ponerObjetos(e, id, e.partida.consumibles[id] - 1)
 	if id ~= "PiedraRegreso" then
 		Combate.efecto("objeto", pos, { quien = j.UserId, pos = pos, objeto = id })
 	end
 end
 
+-- Un ataque puede llegar un poquito antes de tiempo si la conexión tiembla. Se acepta, pero lo adelantado se descuenta
+-- del siguiente: nadie ataca más rápido por eso.
+local TEMBLOR = 0.15
 local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
-	local e = Jugadores.activo(j)
+	local e = estados[j]
 	if not e or (tipo ~= "arma" and tipo ~= "poder") or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
 		return
 	end
@@ -882,8 +901,18 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 	local p = e.partida
 	local familia = if tipo == "arma" then p.arma else p.poder
 	local rareza = p.reliquias[familia]
+	if not rareza then
+		return
+	end
+	local id = familia .. indice
+	local function noSalio()
+		if Jugadores.permitir(e, "NoSalio", 0.1) then
+			Remotos.NoSalio:FireClient(j, id)
+		end
+	end
 	local pos = Jugadores.posicion(j)
-	if not rareza or not pos then
+	if not pos or not Jugadores.activo(j) then
+		noSalio()
 		return
 	end
 	local h = Habilidades.Familias[familia].habilidades[indice]
@@ -894,11 +923,13 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 		end
 		return
 	end
-	local id = familia .. indice
-	if ahora < (e.recargas[id] or 0) or ahora < (e.ultima.Ritmo or 0) then
+	local lista, ritmo = e.recargas[id] or 0, e.ultima.Ritmo or 0
+	if ahora < lista - TEMBLOR or ahora < ritmo - TEMBLOR then
+		noSalio()
 		return
 	end
 	if e.energia < h.energia then
+		noSalio()
 		Jugadores.aviso(j, "⚡ Sin energía", "mal")
 		return
 	end
@@ -911,9 +942,8 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 	if tipo == "poder" then
 		Jugadores.mision(j, "cambiar")
 	end
-	local espera = h.espera * Botin.Rarezas[rareza].espera
-	e.recargas[id] = ahora + espera - 0.05 -- pequeño margen por la conexión
-	e.ultima.Ritmo = ahora + 0.25 -- no se pueden soltar todas las habilidades a la vez
+	e.recargas[id] = math.max(ahora, lista) + h.espera * Botin.Rarezas[rareza].espera
+	e.ultima.Ritmo = math.max(ahora, ritmo) + 0.25 -- no se pueden soltar todas las habilidades a la vez
 	j:SetAttribute("Energia", math.floor(e.energia))
 
 	local hacia = Vector3.new(apunta.X - pos.X, 0, apunta.Z - pos.Z)
@@ -946,7 +976,7 @@ end
 
 local function cambiar(j: Player)
 	local e = estados[j]
-	if not e or not Jugadores.permitir(e, "Cambiar", 0.3) then
+	if not e or os.clock() < e.quieto or not Jugadores.permitir(e, "Cambiar", 0.3) then
 		return
 	end
 	if e.modo ~= "poder" and e.partida.poder == "" then
@@ -958,7 +988,7 @@ end
 
 local function equipar(j: Player, familia: unknown)
 	local e = estados[j]
-	if not e or type(familia) ~= "string" or not e.partida.reliquias[familia] or not Jugadores.permitir(e, "Equipar", 0.3) then
+	if not e or os.clock() < e.quieto or type(familia) ~= "string" or not e.partida.reliquias[familia] or not Jugadores.permitir(e, "Equipar", 0.3) then
 		return
 	end
 	if Habilidades.Familias[familia].tipo == "arma" or familia == e.partida.poder then
@@ -975,8 +1005,21 @@ local function ticRapido(e: Estado, dt: number)
 		return
 	end
 	local ahora, ent, p = os.clock(), e.entidad, e.partida
+	local roja = Config.dentro(Config.ZonaRoja, pos)
+	if roja ~= e.enRoja then -- al entrar o salir, conservas la misma parte de tu vida
+		e.enRoja = roja
+		local parte = h.Health / h.MaxHealth
+		h.MaxHealth = vidaMaxima(e)
+		h.Health = parte * h.MaxHealth
+		e.energia = math.min(e.energia, energiaMaxima(e))
+		publicar(e)
+		if roja and not e.sabeRoja then
+			e.sabeRoja = true
+			Jugadores.aviso(e.jugador, "☠️ Aquí tus atributos, nivel y rareza cuentan la mitad: manda la habilidad", "nivel")
+		end
+	end
 	local quieto = ahora < ent.aturdido or ahora < e.quieto
-	local extra = bono(p, "velocidad") + p.atributos.Velocidad * Config.Jugador.VelocidadPorPunto * (if Config.dentro(Config.ZonaRoja, pos) then Config.PvP.PesoAtributos else 1)
+	local extra = bono(p, "velocidad") + puntosEn(e, "Velocidad") * Config.Jugador.VelocidadPorPunto
 	local velocidad = if quieto then 0 else (Config.Jugador.Velocidad + extra) * (if ahora < ent.lento then 0.55 else 1)
 	if h.WalkSpeed ~= velocidad then
 		h.WalkSpeed = velocidad
@@ -985,8 +1028,8 @@ local function ticRapido(e: Estado, dt: number)
 	if h.JumpHeight ~= salto then
 		h.JumpHeight = salto
 	end
-	local porSegundo = Config.Jugador.EnergiaPorSegundo + p.atributos.Energia * Config.Jugador.EnergiaRecuperaPorPunto
-	e.energia = math.min(energiaMaxima(p), e.energia + porSegundo * dt)
+	local porSegundo = Config.Jugador.EnergiaPorSegundo + puntosEn(e, "Energia") * Config.Jugador.EnergiaRecuperaPorPunto
+	e.energia = math.min(energiaMaxima(e), e.energia + porSegundo * dt)
 	local mostrada = math.floor(e.energia)
 	if e.jugador:GetAttribute("Energia") ~= mostrada then
 		e.jugador:SetAttribute("Energia", mostrada)
@@ -1000,7 +1043,8 @@ local function ticRapido(e: Estado, dt: number)
 	end
 end
 
--- Si alguien se teletransporta con trampas, vuelve a donde estaba (dos avisos seguidos para no castigar un tirón de red).
+-- Si alguien se teletransporta con trampas y se queda allá más de un segundo, vuelve a donde estaba. También le pasa a quien
+-- se le congela la conexión 6 segundos o más mientras corre: retrocede unos pasos, pero no pierde nada.
 local function vigilar(e: Estado)
 	local pos = Jugadores.posicion(e.jugador)
 	local antes = e.ultimaPos
@@ -1040,6 +1084,12 @@ function Jugadores.iniciar()
 	Remotos.Esquivar.OnServerEvent:Connect(esquivar)
 	Remotos.Cambiar.OnServerEvent:Connect(cambiar)
 	Remotos.Equipar.OnServerEvent:Connect(equipar)
+	Remotos.UsarObjeto.OnServerEvent:Connect(function(j: Player, id: unknown)
+		local e = estados[j]
+		if e and type(id) == "string" and Config.Objetos[id] and Jugadores.permitir(e, "UsarObjeto", 0.2) then
+			usarObjeto(j, id)
+		end
+	end)
 
 	task.spawn(function()
 		while true do

@@ -714,7 +714,7 @@ local function romper(c: Cuerpo, familia: string)
 			end
 		end
 	end)
-	Debris:AddItem(c.modelo, dura + 0.1)
+	task.delay(dura + 0.1, c.modelo.Destroy, c.modelo)
 end
 
 -- Final de un jefe: la luz se le escapa por las grietas, tiembla y revienta.

@@ -38,6 +38,8 @@ export type Entidad = {
 	golpeado: number, -- último golpe recibido
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
+	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
+	basicos: number, -- golpes básicos dados: con Rework II, cada cierto número sale un remate
 }
 
 export type Golpe = {
@@ -77,11 +79,12 @@ Combate.rayos = rayos
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
 	quitarVida: (number, Entidad?, string?, string?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
+	arena: Config.Zona?,
 }): Entidad
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
-		mover = datos.mover, pesado = datos.pesado,
+		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, basicos = 0,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		usos = {}, golpeado = -100, peleando = -100,
 	}
@@ -104,6 +107,20 @@ function Combate.efecto(tipo: string, cerca: Vector3, datos: any)
 	end
 end
 
+-- Nadie pega a los enemigos desde donde ellos no pueden responder: el refugio, o la puerta de la arena de un jefe.
+local function desdeFuera(a: Entidad?, b: Entidad): boolean
+	local pa = if a and a.jugador and not b.jugador then a.posicion() else nil
+	return pa ~= nil and (Config.dentro(Config.Pueblo, pa) or (b.arena ~= nil and not Config.dentro(b.arena, pa)))
+end
+local avisados: { [Player]: number } = {}
+local function explicar(a: Entidad?, b: Entidad)
+	local j = if a then a.jugador else nil
+	if j and b.posicion() and desdeFuera(a, b) and os.clock() > (avisados[j] or 0) then
+		avisados[j] = os.clock() + 4
+		Remotos.Aviso:FireClient(j, if b.arena then "Desde la puerta no le haces daño: entra a la arena" else "Desde el refugio no puedes atacar: sal a pelear", "mal")
+	end
+end
+
 function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
 	if a == b then
 		return false
@@ -117,6 +134,9 @@ function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
 	end
 	if a and not a.jugador and not b.jugador then
 		return false -- los enemigos no se pegan entre ellos
+	end
+	if desdeFuera(a, b) then
+		return false
 	end
 	if a and a.jugador and b.jugador then
 		local pa = a.posicion()
@@ -166,6 +186,7 @@ end
 -- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
 function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
 	if not Combate.puedeDanar(a, b) then
+		explicar(a, b)
 		return 0
 	end
 	local pos = b.posicion()
@@ -318,9 +339,15 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		end
 	end
 
-	-- Rework II: el ataque termina con un remate propio de la reliquia (el básico no: sería demasiado seguido).
+	-- Rework II: el ataque termina con un remate propio de la reliquia. El básico lo suelta uno de cada tantos golpes.
+	local conRemate, golpes = rework >= 2, h.golpes or 1
+	if conRemate and indice == 1 then
+		a.basicos += 1
+		golpes = Config.Reliquia.BasicosPorRemate
+		conRemate = a.basicos % golpes == 0
+	end
 	local function remate(centro: Vector3)
-		if rework < 2 or indice == 1 then
+		if not conRemate then
 			return
 		end
 		task.wait(0.35)
@@ -328,7 +355,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		task.wait(0.15)
 		golpe.efecto, golpe.centro = nil, centro
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
-			Combate.golpear(a, b, h.dano * (h.golpes or 1) * Config.Reliquia.Remate, golpe)
+			Combate.golpear(a, b, h.dano * golpes * Config.Reliquia.Remate, golpe)
 		end
 	end
 
@@ -358,7 +385,8 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 				repartir(enCirculo(a, punto, radio), punto)
 			elseif h.forma == "proyectil" then
 				local grande = h.radio > 4
-				Combate.proyectil(a, aqui + direccion * 3, direccion, h.velocidad or 80, h.alcance, 2, familia, radio, function(centro)
+				-- nace un poco adelante, pero nunca del otro lado de una pared
+				Combate.proyectil(a, aqui + direccion * math.min(3, Combate.despejado(aqui, direccion, 5)), direccion, h.velocidad or 80, h.alcance, 2, familia, radio, function(centro)
 					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = radio, grande = grande, rework = rework })
 					repartir(enCirculo(a, centro, radio), centro)
 					remate(centro)
@@ -401,6 +429,8 @@ local function pasoProyectiles(dt: number)
 					mejor = d
 					fin = p.pos + p.dir * math.clamp((pb - p.pos):Dot(p.dir), 0, avance)
 				end
+			else
+				explicar(p.a, b)
 			end
 		end
 		p.pos += p.dir * avance
@@ -418,6 +448,9 @@ end
 
 function Combate.iniciar(mapa: Folder)
 	rayos.FilterDescendantsInstances = { mapa }
+	Players.PlayerRemoving:Connect(function(j)
+		avisados[j] = nil
+	end)
 	RunService.Heartbeat:Connect(pasoProyectiles)
 	-- quemaduras: una vez por segundo
 	task.spawn(function()

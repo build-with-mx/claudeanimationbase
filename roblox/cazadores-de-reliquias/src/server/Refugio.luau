@@ -127,7 +127,9 @@ local function vincular(j: Player, familia: unknown)
 		Jugadores.aviso(j, "Los poderes sólo se cambian en el Altar del refugio 🔮", "mal")
 		return
 	end
-	if p.poder ~= "" then
+	-- Un exclusivo recién comprado se une la primera vez sin pagar monedas ni esperar.
+	local estrena = Config.Pases[familia] ~= nil and (p.experiencia[familia] or 0) == 0
+	if p.poder ~= "" and not estrena then
 		local falta = p.proximoCambio - os.time()
 		if falta > 0 then
 			Jugadores.aviso(j, `El altar descansa: podrás cambiar de poder en {math.ceil(falta / 60)} min`, "mal")
@@ -137,6 +139,8 @@ local function vincular(j: Player, familia: unknown)
 			return
 		end
 		p.monedas -= Config.Altar.Monedas
+	end
+	if p.poder ~= "" then
 		p.proximoCambio = os.time() + Config.Altar.Espera
 		Mochila.poner(j, p.poder, 0)
 	end

@@ -25,6 +25,7 @@ local function entregar(j: Player, familia: string, suyo: boolean)
 	end
 	Jugadores.ajustarPases(e)
 	Jugadores.publicar(e)
+	Jugadores.mandarInventario(e) -- si el pase ya no es suyo, que el menú tampoco lo enseñe
 end
 
 -- Pregunta a Roblox. Si no contesta se respeta lo que ya había en la partida guardada.

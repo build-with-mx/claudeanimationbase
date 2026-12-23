@@ -44,6 +44,8 @@ local function deshacer(personaje: Model, t: number)
 	for _, d in personaje:GetDescendants() do
 		if d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Beam") then
 			d.Enabled = false
+		elseif d:IsA("Highlight") then -- el color que cubre el cuerpo no se borra solo
+			animar(d, math.max(t, 0.05), { FillTransparency = 1 })
 		end
 	end
 end
@@ -290,7 +292,7 @@ function Escenas.caida(personaje: Model, familia: string?, pos: Vector3)
 	local base = if r and r:IsA("BasePart") then r.CFrame else CFrame.new(pos)
 	Animaciones.morir(personaje, m.pose)
 	m.f({
-		personaje = personaje, centro = base.Position, pie = base.Position - ARRIBA * 2.8, base = base, familia = con,
+		personaje = personaje, centro = base.Position, pie = base.Position - ARRIBA * (2.8 * Animaciones.estatura(personaje)), base = base, familia = con,
 		c1 = f.color, c2 = f.color2,
 	})
 end

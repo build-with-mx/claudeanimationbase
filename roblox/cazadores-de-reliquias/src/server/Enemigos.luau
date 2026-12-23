@@ -15,7 +15,7 @@ type Enemigo = {
 	tipo: string, info: Config.InfoEnemigo, raiz: BasePart, entidad: Combate.Entidad,
 	casa: Vector3, pos: Vector3, mira: Vector3, vida: number, vidaMax: number, vivo: boolean,
 	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
-	listo: number, empuje: Vector3, empujeHasta: number,
+	listo: number, empuje: Vector3, empujeHasta: number, vuelo: number, -- vuelo: cuándo lo levantaron por los aires
 	-- jefe
 	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number,
 }
@@ -23,6 +23,7 @@ type Enemigo = {
 local Enemigos = {}
 local lista: { Enemigo } = {}
 local azar = Random.new()
+local VUELO, ALTURA_VUELO = 0.7, 9 -- lo que tarda en caer y hasta dónde sube un enemigo que levantan
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
@@ -107,7 +108,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	raiz:SetAttribute("VidaMax", info.vida)
 	local m: Enemigo = nil :: any -- se llena abajo
 	local entidad = Combate.nueva({
-		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil,
+		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil, arena = if info.jefe then info.jefe.zona else nil,
 		posicion = function()
 			return if m.vivo then m.pos + Vector3.new(0, 3, 0) else nil
 		end,
@@ -136,12 +137,15 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		mover = function(velocidad, duracion)
 			m.empuje = plano(velocidad)
 			m.empujeHasta = os.clock() + duracion
+			if velocidad.Y > 30 then
+				m.vuelo = os.clock() -- el cuerpo sube y cae; abajo se le puede seguir pegando
+			end
 		end,
 	})
 	m = {
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0,
-		empuje = Vector3.zero, empujeHasta = 0, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0,
+		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0,
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
 	raiz.Parent = carpeta
@@ -149,17 +153,18 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	return m
 end
 
--- ¿Este jugador puede ser perseguido? (no dentro del refugio; los jefes no salen de su arena)
+-- ¿Este jugador puede ser perseguido? No dentro del refugio; los jefes, en toda su arena y nada más;
+-- los demás hasta cierta distancia de su casa, y más lejos si ya les pegó (nadie los vence de lejos sin que respondan).
 local function valido(m: Enemigo, j: Player): Vector3?
 	local p = Jugadores.posicion(j)
 	if not p or Config.dentro(Config.Pueblo, p) then
 		return nil
 	end
 	local jefe = m.info.jefe
-	if jefe and not Config.dentro(jefe.zona, p) then
-		return nil
+	if jefe then
+		return if Config.dentro(jefe.zona, p) then p else nil
 	end
-	return if plano(p - m.casa).Magnitude < m.info.correa then p else nil
+	return if plano(p - m.casa).Magnitude < m.info.correa + (if m.entidad.usos[j] then 60 else 0) then p else nil
 end
 
 local function buscar(m: Enemigo): (Player?, Vector3?)
@@ -412,24 +417,13 @@ local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
 end
 
 local function vigilarArena(m: Enemigo, dt: number)
-	local hay = false
+	local hay, peleadores = false, 0
 	for _, j in Players:GetPlayers() do
 		if valido(m, j) then
 			hay = true
-			if not m.vistos[j] then -- cada jugador extra le da más vida
+			peleadores += if m.entidad.usos[j] then 1 else 0
+			if not m.vistos[j] then
 				m.vistos[j] = true
-				local cuantos = 0
-				for _ in m.vistos do
-					cuantos += 1
-				end
-				if cuantos > 1 then
-					local extra = m.info.vida * Config.Jefe.VidaPorJugadorExtra
-					local fraccion = m.vida / m.vidaMax
-					m.vidaMax += extra
-					m.vida = m.vidaMax * fraccion
-					m.raiz:SetAttribute("VidaMax", m.vidaMax)
-					m.raiz:SetAttribute("Vida", math.ceil(m.vida))
-				end
 				local jefe = m.info.jefe
 				local e = Jugadores.estado(j)
 				if jefe and e then
@@ -439,6 +433,16 @@ local function vigilarArena(m: Enemigo, dt: number)
 					end
 				end
 			end
+		end
+	end
+	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida; si se va, la pierde. La fracción que le queda no cambia.
+	if hay then
+		local vidaMax = math.floor(m.info.vida * (1 + math.max(0, peleadores - 1) * Config.Jefe.VidaPorJugadorExtra) + 0.5)
+		if vidaMax ~= m.vidaMax then
+			m.vida *= vidaMax / m.vidaMax
+			m.vidaMax = vidaMax
+			m.raiz:SetAttribute("VidaMax", m.vidaMax)
+			m.raiz:SetAttribute("Vida", math.ceil(m.vida))
 		end
 	end
 	m.vacio = if hay then 0 else m.vacio + dt
@@ -583,7 +587,9 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 			end
 			if activo and m.vivo then
 				pensar(m, paso, ahora)
-				local centro = m.pos + Vector3.new(0, m.info.altura / 2, 0)
+				local t = (ahora - m.vuelo) / VUELO
+				local alto = if t < 1 then 4 * ALTURA_VUELO * t * (1 - t) else 0
+				local centro = m.pos + Vector3.new(0, m.info.altura / 2 + alto, 0)
 				local cf = CFrame.lookAt(centro, centro + m.mira)
 				if m.raiz.CFrame ~= cf then
 					m.raiz.CFrame = cf

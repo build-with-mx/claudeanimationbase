@@ -134,9 +134,10 @@ Config.Reliquia = {
 	} :: { { { number } } },
 	Rework = {
 		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.1, area = 0.1, texto = "+10% daño, +10% área, animación y efectos nuevos" },
-		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final" },
+		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final (el básico, cada 5 golpes)" },
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
+	BasicosPorRemate = 5,
 	RadioRemate = 11,
 }
 -- Nivel que pide el ataque `i`: rework 0 = abrirlo, 1 y 2 = despertarlo.
@@ -307,11 +308,12 @@ Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
 Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
 
+-- [poder] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
 Config.Misiones = {
 	{ id = "cofre", texto = "Abre el Cofre del Elegido y recibe tu primer poder", objetivo = "CofreElegido" },
-	{ id = "cambiar", texto = "Usa un ataque de tu PODER (tecla Z o su botón)" },
+	{ id = "cambiar", texto = "Usa un ataque de tu PODER [poder]" },
 	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
-	{ id = "punto", texto = "Abre el menú (M o 🎒) y reparte un punto de atributo" },
+	{ id = "punto", texto = "Abre el menú [menu] y reparte un punto de atributo" },
 	{ id = "usar", texto = "Sube tu PODER a nivel 2: armas y poderes sólo suben si los usas" },
 	{ id = "cofres", texto = "Abre 2 cofres escondidos en las ruinas", meta = 2 },
 	{ id = "ambos", texto = "Usa tu arma y tu poder hasta que los dos sean nivel 4: así abren ataques" },

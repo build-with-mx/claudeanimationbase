@@ -76,6 +76,9 @@ function Efectos.estado(pos: Vector3, efecto: string, dur: number)
 			sonido("chasquido", pos, 1.1)
 			p:Destroy()
 		end)
+	elseif efecto == "elevar" then -- un remolino que lo sube
+		Dibujo.espiral(pos - ARRIBA * 2.6, 2.8, 9, 1.6, 0.5, BLANCO, Color3.fromRGB(190, 215, 235), 0.35, 0.4)
+		Dibujo.polvo(pos, 9)
 	elseif efecto == "aturdir" then -- estrellitas dando vueltas
 		local lista = {}
 		for i = 1, 4 do
@@ -195,6 +198,11 @@ function Efectos.iniciar()
 	Dibujo.iniciar()
 	Ataques.iniciar()
 	Cine.iniciar()
+	local otros = { PISTAS.exploracion, PISTAS.batalla }
+	for _, m in Config.Memes do
+		table.insert(otros, m.sonido)
+	end
+	Dibujo.precargar(otros)
 end
 
 return Efectos

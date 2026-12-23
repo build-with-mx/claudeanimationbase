@@ -72,10 +72,36 @@ end
 local rayos = RaycastParams.new()
 rayos.FilterType = Enum.RaycastFilterType.Include
 
+-- A quién se le puede pegar desde aquí: su pieza y la mitad de su tamaño.
+type Rival = { pieza: BasePart, medio: Vector3 }
+local function rivales(pos: Vector3): { Rival }
+	local lista: { Rival } = {}
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	if enemigos then
+		for _, e in enemigos:GetChildren() do
+			if e:IsA("BasePart") and e:GetAttribute("Caida") == nil then
+				table.insert(lista, { pieza = e, medio = e.Size / 2 })
+			end
+		end
+	end
+	if Config.dentro(Config.ZonaRoja, pos) then
+		for _, j in Players:GetPlayers() do
+			local c = j.Character
+			local r = c and c:FindFirstChild("HumanoidRootPart")
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and Config.dentro(Config.ZonaRoja, r.Position) then
+				table.insert(lista, { pieza = r, medio = Vector3.new(2, 3, 2) })
+			end
+		end
+	end
+	return lista
+end
+
 -- El rival más conveniente enfrente: cerca y hacia donde miro.
 local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vector3?
 	local mejor, puntos = nil :: Vector3?, math.huge
-	local function probar(p: Vector3)
+	for _, x in rivales(pos) do
+		local p = x.pieza.Position
 		local hacia = Vector3.new(p.X - pos.X, 0, p.Z - pos.Z)
 		local d = hacia.Magnitude
 		if d > 0.1 and d < alcance then
@@ -88,22 +114,19 @@ local function rivalCercano(pos: Vector3, frente: Vector3, alcance: number): Vec
 			end
 		end
 	end
-	local enemigos = workspace:FindFirstChild("Enemigos")
-	if enemigos then
-		for _, e in enemigos:GetChildren() do
-			if e:IsA("BasePart") and e:GetAttribute("Caida") == nil then
-				probar(e.Position)
-			end
-		end
-	end
-	if Config.dentro(Config.ZonaRoja, pos) then
-		for _, j in Players:GetPlayers() do
-			local c = j.Character
-			local r = c and c:FindFirstChild("HumanoidRootPart")
-			local h = c and c:FindFirstChildOfClass("Humanoid")
-			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and Config.dentro(Config.ZonaRoja, r.Position) then
-				probar(r.Position)
-			end
+	return mejor
+end
+
+-- El rival que señala el ratón (con 1 de margen), si está más cerca de la cámara que `tope`.
+local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: number): Vector3?
+	local mejor = nil :: Vector3?
+	for _, x in rivales(pos) do
+		local o, d, medio = x.pieza.CFrame:PointToObjectSpace(origen), x.pieza.CFrame:VectorToObjectSpace(dir), x.medio + Vector3.one
+		local a, b = (-medio - o) / d, (medio - o) / d
+		local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z), 0)
+		local sale = math.min(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
+		if entra <= sale and entra < tope then
+			mejor, tope = x.pieza.Position, entra
 		end
 	end
 	return mejor
@@ -115,14 +138,15 @@ local function apuntar(r: BasePart, alcance: number): Vector3
 		local m = UserInputService:GetMouseLocation()
 		local rayo = cam:ViewportPointToRay(m.X, m.Y)
 		local mapa = workspace:FindFirstChild("Mapa")
+		local suelo: Vector3? = nil
 		if mapa then
 			rayos.FilterDescendantsInstances = { mapa }
 			local choque = workspace:Raycast(rayo.Origin, rayo.Direction * 500, rayos)
-			if choque then
-				return choque.Position
-			end
+			suelo = if choque then choque.Position else nil
 		end
-		return r.Position + rayo.Direction * 60
+		-- sobre el cuerpo de un rival cuenta él, no el suelo que hay detrás
+		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500)
+		return rival or suelo or r.Position + rayo.Direction * 60
 	end
 	-- celular y mando: mira automática suave
 	local frente = r.CFrame.LookVector
@@ -131,13 +155,16 @@ end
 
 -- ===== Usar habilidades =====
 local function usar(tipo: string, i: number)
-	local c, r = miCuerpo()
+	local c, r, cuerpo = miCuerpo()
 	local familia, rareza = Interfaz.equipada(tipo)
 	if not familia and tipo == "poder" then
 		Interfaz.avisar("Aún no tienes poderes: abre cofres o vence jefes", "mal")
 	end
-	if not c or not r or not familia or yo:GetAttribute("Jalando") ~= nil or Cine.dirigiendo() then
+	if not c or not r or not cuerpo or not familia or yo:GetAttribute("Jalando") ~= nil or Cine.dirigiendo() then
 		return
+	end
+	if cuerpo.WalkSpeed < 1 then
+		return -- congelado o aturdido: el servidor no lo aceptaría y se gastaría la recarga
 	end
 	local h = Habilidades.Familias[familia].habilidades[i]
 	local ahora = os.clock()
@@ -166,6 +193,10 @@ local function usar(tipo: string, i: number)
 	Animaciones.tocar(c, h.pose, Interfaz.rework(familia, i) > 0, h.retraso) -- la animación propia empieza ya, sin esperar al servidor
 	Remotos.Usar:FireServer(tipo, i, punto)
 end
+
+Remotos.NoSalio.OnClientEvent:Connect(function(id: string)
+	recargas[id] = nil
+end)
 
 local function esquivar()
 	local c, r, h = miCuerpo()
@@ -257,7 +288,7 @@ for tipo, teclas in { arma = { false, K.Q, K.E, K.R }, poder = { K.Z, K.X, K.C, 
 end
 local mando = { accion("Mando2", { K.ButtonX }), accion("Mando3", { K.ButtonY }), accion("Mando4", { K.ButtonL2 }) }
 local cambio = accion("Cambiar", { K.F })
-local esquiva = accion("Esquivar", { K.LeftShift }, B.esquivar)
+local esquiva = accion("Esquivar", { K.LeftShift, K.G }, B.esquivar) -- G: tocar Shift 5 veces seguidas abre una ventana de Windows
 local menu = accion("Menu", { K.M }, B.menu)
 -- Con mando y el menú abierto, la cruceta lo recorre y B lo cierra.
 local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", { K.DPadDown })
@@ -302,7 +333,7 @@ for i, a in mando do
 	end)
 end
 cambio.Pressed:Connect(function()
-	if not escribiendo() then
+	if not escribiendo() and yo:GetAttribute("Jalando") == nil and not Cine.dirigiendo() then
 		Efectos.sonido("chasquido", nil, 1.3)
 		Remotos.Cambiar:FireServer()
 	end
@@ -331,6 +362,13 @@ mandoB.Pressed:Connect(function()
 		esquivar()
 	end
 end)
+
+-- Botones propios de los objetos (cuando la barra de Roblox sólo enseña 3 casillas).
+for id, b in Interfaz.objetos do
+	b.Activated:Connect(function()
+		Remotos.UsarObjeto:FireServer(id)
+	end)
+end
 
 -- ===== Sacar un arma escondida =====
 -- Mientras jalas, el clic, la barra espaciadora, el gatillo o el botón grande cuentan como jalón.
@@ -490,12 +528,18 @@ local RECIBIR: { [string]: (any) -> () } = {
 		if quien then
 			Animaciones.tocar(quien, "Alzar", true)
 		end
+		if d.quien == yo.UserId then
+			Menu.cerrar() -- que se vea cómo despierta
+		end
 		Efectos.despertar(d.familia, d.pos)
 	end,
 	objeto = function(d)
 		local quien = personajeDe(d.quien)
 		if quien then
 			Animaciones.tocar(quien, "Beber")
+		end
+		if d.quien == yo.UserId then
+			Interfaz.gastoObjeto()
 		end
 		Efectos.objeto(d.pos, d.objeto, Config.Objetos[d.objeto].color)
 	end,
@@ -525,6 +569,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Efectos.reliquia(d.familia, d.pos, d.nuevo)
 	end,
 	vincular = function(d)
+		if d.quien == yo.UserId then
+			Menu.cerrar()
+		end
 		Escenas.vincular(personajeDe(d.quien), d.familia, d.rareza, d.pos, d.quien == yo.UserId)
 	end,
 	sacar = function(d)
@@ -552,6 +599,11 @@ local RECIBIR: { [string]: (any) -> () } = {
 	caida = function(d)
 		local quien = personajeDe(d.quien)
 		if d.quien == yo.UserId then
+			-- Al morir, la cámara de Roblox sigue a la cabeza y se hundiría en el piso con ella: mejor el centro, que se queda quieto.
+			local centro, cam = if quien then quien:FindFirstChild("HumanoidRootPart") else nil, workspace.CurrentCamera
+			if cam and centro and centro:IsA("BasePart") then
+				cam.CameraSubject = centro
+			end
 			vencidoPor = nil
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
 				Cine.derrota(vencidoPor)
@@ -604,6 +656,10 @@ local function alAparecer(c: Model)
 	h.HealthChanged:Connect(vida)
 	h:GetPropertyChangedSignal("MaxHealth"):Connect(vida)
 	vida()
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.CameraSubject = h
+	end
 	terminarJalon()
 	Cine.revivir()
 	pantallaLimpia(false)

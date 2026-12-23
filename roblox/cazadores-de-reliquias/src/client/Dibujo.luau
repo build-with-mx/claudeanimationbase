@@ -2,6 +2,7 @@
 -- Caja de herramientas para dibujar: sonidos, piezas de luz, cintas curvas, estrellas, humo y temblor de cámara.
 -- Aquí no hay reglas del juego: sólo formas que usan los demás módulos de efectos.
 -- Sonidos: subidos por las cuentas oficiales de Roblox, APM y Pro Sound Effects, públicos para cualquier juego.
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -60,15 +61,38 @@ local function sonar(id: number, volumen: number, tono: number, dura: number, do
 		s.RollOffMaxDistance = 170
 		s.RollOffMinDistance = 14
 		s.Parent = a
-		Debris:AddItem(a, dura)
+		task.delay(dura, a.Destroy, a)
 	else
 		s.Parent = SoundService
-		Debris:AddItem(s, dura)
+		task.delay(dura, s.Destroy, s) -- no con Debris: ése sólo cuida 1000 cosas y en un pleito grande borraría primero los sonidos
 	end
 	s:Play()
 	return s
 end
 Dibujo.sonar = sonar
+-- Roblox baja cada sonido la primera vez que se usa, y entonces llega tarde. Se piden todos al entrar, sin detener nada.
+function Dibujo.precargar(otros: { number })
+	local lista: { Instance } = {}
+	local function pedir(id: number)
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. id
+		table.insert(lista, s)
+	end
+	for _, info in SONIDOS do
+		pedir(info.id)
+	end
+	for _, id in otros do
+		pedir(id)
+	end
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(lista)
+		end)
+		for _, s in lista do
+			s:Destroy()
+		end
+	end)
+end
 function Dibujo.sonido(nombre: string, donde: Vector3?, tono: number?, volumen: number?)
 	local info = SONIDOS[nombre]
 	if info then
@@ -151,8 +175,9 @@ local function particulas(pos: Vector3, color: Color3, color2: Color3, cuantas: 
 	e.Acceleration = Vector3.new(0, -(gravedad or 0), 0)
 	e.Enabled = false
 	e.Parent = p
-	e:Emit(cuantas)
-	Debris:AddItem(p, vida + 0.2)
+	-- Un emisor recién puesto en el mundo necesita un par de cuadros: si se le pide la ráfaga antes, a veces no sale nada.
+	task.delay(0.05, e.Emit, e, cuantas)
+	Debris:AddItem(p, vida + 0.3)
 end
 Dibujo.particulas = particulas
 

@@ -383,7 +383,7 @@ end
 -- ===== Instancias =====
 local Inst = { __type = "Instance" }
 local PADRES = {
-	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject",
+	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject",
 	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector",
 }
 -- Los valores de abajo son los que trae cada objeto recién creado con Instance.new, no los que pone Studio al insertarlo.
@@ -403,6 +403,7 @@ local POR_CLASE = {
 		p.CFrame, p.Size, p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyLinearVelocity = CFrame.new(), v3(4, 1.2, 2), 0, false, true, true, v3()
 		p.Shape, p.Color, p.Material = Enum.PartType.Block, c3(0.64, 0.64, 0.65), Enum.Material.Plastic
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Studs, Enum.SurfaceType.Inlet
+		p.LocalTransparencyModifier = 0
 	end,
 	Humanoid = function(p)
 		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
@@ -410,11 +411,13 @@ local POR_CLASE = {
 	end,
 	GuiObject = function(p)
 		p.Visible, p.Size, p.Position, p.Text, p.BackgroundTransparency, p.TextTransparency, p.TextStrokeTransparency = true, UDim2.new(), UDim2.new(), "", 0, 0, 1
+		p.LayoutOrder = 0
 		p.Rotation, p.ZIndex, p.AnchorPoint, p.BackgroundColor3, p.TextColor3, p.CanvasPosition, p.AutoLocalize = 0, 1, v2(0, 0), c3(0.64, 0.64, 0.64), c3(0, 0, 0), v2(0, 0), true
 	end,
 	TextLabel = function(p) p.Text = "Label" end,
-	TextButton = function(p) p.Text = "Button" end,
-	UIListLayout = function(p) p.SortOrder = Enum.SortOrder.Name end,
+	ImageLabel = function(p) p.Image = "" end,
+	TextButton = function(p) p.Text, p.Modal = "Button", false end,
+	UIListLayout = function(p) p.SortOrder, p.FillDirection, p.HorizontalAlignment, p.Padding = Enum.SortOrder.Name, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, ud(0, 0) end,
 	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn = true, Enum.ZIndexBehavior.Global, true end,
 	ScreenGui = function(p)
 		local v = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
@@ -433,7 +436,7 @@ local POR_CLASE = {
 	ColorCorrectionEffect = function(p) p.Enabled, p.Brightness, p.Contrast, p.Saturation, p.TintColor = true, 0, 0, 0, BLANCO end,
 	Weld = function(p) p.Enabled, p.C0, p.C1 = true, CFrame.new(), CFrame.new() end,
 	Accessory = function(p) p.AccessoryType = Enum.AccessoryType.Hat end,
-	Decal = function(p) p.Transparency, p.Color3 = 0, BLANCO end,
+	Decal = function(p) p.Transparency, p.Color3, p.LocalTransparencyModifier = 0, BLANCO, 0 end,
 	Camera = function(p) p.CFrame, p.Focus, p.FieldOfView, p.CameraType = CFrame.new(0, 20, 60), CFrame.new(), 70, Enum.CameraType.Custom end,
 	InputContext = function(p) p.Enabled, p.Priority, p.Sink = true, 1000, false end,
 	AnimationConstraint = function(p) p.Transform, p.IsKinematic, p.Enabled = CFrame.new(), true, true end,
@@ -904,10 +907,18 @@ met.UserInputService = {
 	GetFocusedTextBox = function() return nil end,
 	GetMouseLocation = function() return M.raton or v2(640, 360) end,
 	IsMouseButtonPressed = function() return M.apretado == true end,
+	GetImageForKeyCode = function(_, tecla) return "rbxasset://textures/ui/Controls/xbox" .. string.gsub(tecla.Name, "Button", "") .. ".png" end,
 }
+M.precargados = 0
+servicio("ContentProvider")
+met.ContentProvider = { PreloadAsync = function(_, lista) M.precargados += #lista task.wait(0.5) end }
 crear("ChatWindowConfiguration").Parent = servicio("TextChatService")
 crear("ChatInputBarConfiguration").Parent = servicios.TextChatService
-met.Camera = { ViewportPointToRay = function(s) return { Origin = s.CFrame.Position, Direction = s.CFrame.LookVector } end }
+met.Camera = { ViewportPointToRay = function(s, x, y)
+	local vp, t = s.ViewportSize, math.tan(math.rad(s.FieldOfView) / 2)
+	local d = rotar(s.CFrame, v3((x / vp.X * 2 - 1) * t * vp.X / vp.Y, (1 - y / vp.Y * 2) * t, -1))
+	return { Origin = s.CFrame.Position, Direction = d.Unit }
+end }
 -- Así vienen de fábrica en un lugar que no lo escribe (valores medidos, Roblox 0.751).
 Players.d.p.CharacterAutoLoads = true
 servicios.TextChatService.d.p.ChatVersion = Enum.ChatVersion.LegacyChatService
@@ -1420,10 +1431,22 @@ local function caja(g, px, py, pw, ph, esc)
 	local w, h = (tam.X.Scale * pw + tam.X.Offset * esc) * k, (tam.Y.Scale * ph + tam.Y.Offset * esc) * k
 	local x, y = px + pos.X.Scale * pw + pos.X.Offset * esc - ap.X * w, py + pos.Y.Scale * ph + pos.Y.Offset * esc - ap.Y * h
 	local d = g.d.padre
-	if d and d:FindFirstChildOfClass("UIListLayout") then
-		local n = 0
-		for _, h2 in d:GetChildren() do if h2 == g then break end if h2:IsA("GuiObject") and h2.Visible then n += 1 end end
-		x, y = px + (pw - w) / 2, py + n * (h + 4 * esc * k)
+	local fila = d and d:FindFirstChildOfClass("UIListLayout")
+	if fila then -- uno tras otro por LayoutOrder; los escondidos no ocupan lugar
+		local acostada, todos, total, antes, n = fila.FillDirection == Enum.FillDirection.Horizontal, 0, 0, 0, 0
+		for i, h2 in d:GetChildren() do
+			if h2:IsA("GuiObject") and h2.Visible then
+				local s = h2.Size
+				local mide = if acostada then s.X.Scale * pw + s.X.Offset * esc else s.Y.Scale * ph + s.Y.Offset * esc
+				total, todos = total + mide, todos + 1
+				if h2 ~= g and (h2.LayoutOrder < g.LayoutOrder or (h2.LayoutOrder == g.LayoutOrder and i < table.find(d:GetChildren(), g))) then antes, n = antes + mide, n + 1 end
+			end
+		end
+		local hueco = fila.Padding.Offset * esc
+		local lado = fila.HorizontalAlignment.Name
+		local ocupa = if acostada then total + (todos - 1) * hueco else w
+		local x0 = if lado == "Right" then px + pw - ocupa elseif lado == "Center" then px + (pw - ocupa) / 2 else px
+		x, y = x0 + (if acostada then antes + n * hueco else 0), py + (if acostada then 0 else antes + n * hueco)
 	end
 	return x, y, w, h, esc * k
 end
@@ -1465,6 +1488,9 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
 				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
 				grad = if gr then { 1 - enSecuencia(gr.Transparency, 0), 1 - enSecuencia(gr.Transparency, 1) } else false, clip = clip or false })
+		end
+		if not fuera and g.d.clase == "ImageLabel" and g.Image ~= "" then -- el dibujo de un botón del mando
+			table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", t = string.match(g.Image, "xbox(%w+)") or "?", max = h * 0.5, bg = { 245, 245, 245, 1 }, tc = { 20, 20, 20, 1 }, r = w / 2, b = false, izq = false, p = 0.1, nombre = g.Name, z = g.ZIndex })
 		end
 		if g.d.clase == "ScrollingFrame" or g.d.p.ClipsDescendants then
 			clip = { x, y, w, h }
@@ -1520,7 +1546,7 @@ local function pantallaDe(j)
 	if ve.PlayerList ~= false and not celular and j:FindFirstChild("leaderstats") then deRoblox("Lista de jugadores", vp.X - 324, 62, 320, 32 * 7) end
 	local todas = if ve.Backpack == false then {} else M.barra(j)
 	table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
-	local n = math.min(#todas, if vp.X >= 1024 then 10 else 6)
+	local n = math.min(#todas, if vp.X >= 1024 then 10 else 3) -- así de pocas enseña Roblox en una pantalla angosta
 	for i = 1, n do
 		local t = todas[i]
 		local mano = t.Parent == j.Character
