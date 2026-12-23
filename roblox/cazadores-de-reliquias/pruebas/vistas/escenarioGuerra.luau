@@ -1,1 +1,11 @@
-escenario("JefeGuerra")
+-- Además de las tomas de siempre: la puerta desde el camino, el umbral, la planta y cada resto de la batalla de cerca.
+escenario("JefeGuerra", function(toma)
+	toma("lejos", v3(4, 11, 190), v3(0, 22, 100))
+	toma("umbral", v3(0, 8, 104), v3(0, 22, -40))
+	toma("casco", v3(4, 14, -34), v3(0, 38, -78))
+	toma("acueducto", v3(-40, 9, 12), v3(-82, 18, -10))
+	toma("asedio", v3(40, 9, 6), v3(80, 22, -16))
+	toma("catapulta", v3(38, 9, 42), v3(66, 6, 64))
+	toma("espada", v3(36, 10, -34), v3(70, 18, -70))
+	toma("planta", v3(0, 190, 12), v3(0, 0, 0))
+end)

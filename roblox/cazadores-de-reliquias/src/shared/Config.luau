@@ -77,17 +77,17 @@ Config.Climas = {
 		musica = "batalla", hora = 18.2, brillo = 1.8, techado = Color3.fromRGB(106, 80, 96), afuera = Color3.fromRGB(142, 104, 124),
 		aire = Color3.fromRGB(170, 92, 98), lejania = Color3.fromRGB(80, 30, 50), densidad = 0.32, bruma = 1.8, tinte = Color3.fromRGB(255, 240, 238),
 	},
-	Selva = { -- Guardián: noche azul verdosa con luna
-		musica = "selva", hora = 19, brillo = 2.6, techado = Color3.fromRGB(108, 142, 152), afuera = Color3.fromRGB(132, 176, 188),
-		aire = Color3.fromRGB(84, 140, 158), lejania = Color3.fromRGB(24, 62, 70), densidad = 0.34, bruma = 1.8, tinte = Color3.fromRGB(232, 255, 246),
+	Selva = { -- Guardián: noche azul con la luna alta (así alumbra el patio y no sólo los muros) y cielo claro para que se recorten los árboles
+		musica = "selva", hora = 21.5, brillo = 4, techado = Color3.fromRGB(98, 116, 132), afuera = Color3.fromRGB(126, 148, 164),
+		aire = Color3.fromRGB(104, 158, 192), lejania = Color3.fromRGB(46, 96, 136), densidad = 0.33, bruma = 2.4, tinte = Color3.fromRGB(250, 250, 244),
 	},
 	Tumba = { -- Faraón: encierro oscuro con luz de oro
-		musica = "tumba", hora = 18.6, brillo = 1.2, techado = Color3.fromRGB(148, 114, 84), afuera = Color3.fromRGB(166, 130, 96),
-		aire = Color3.fromRGB(156, 114, 64), lejania = Color3.fromRGB(62, 42, 24), densidad = 0.3, bruma = 1.3, tinte = Color3.fromRGB(255, 242, 218),
+		musica = "tumba", hora = 12.6, brillo = 2.4, techado = Color3.fromRGB(126, 116, 122), afuera = Color3.fromRGB(136, 126, 128),
+		aire = Color3.fromRGB(214, 180, 130), lejania = Color3.fromRGB(120, 84, 60), densidad = 0.28, bruma = 1.4, tinte = Color3.fromRGB(255, 246, 228),
 	},
-	Guerra = { -- Señor de la Guerra: cielo de eclipse, humo y brasas
-		musica = "guerra", hora = 18.3, brillo = 1.8, techado = Color3.fromRGB(150, 102, 114), afuera = Color3.fromRGB(182, 124, 136),
-		aire = Color3.fromRGB(196, 96, 74), lejania = Color3.fromRGB(74, 24, 60), densidad = 0.36, bruma = 2.4, tinte = Color3.fromRGB(255, 234, 224),
+	Guerra = { -- Señor de la Guerra: noche morada de eclipse, con humo y brasas
+		musica = "guerra", hora = 18.3, brillo = 2.2, techado = Color3.fromRGB(146, 124, 152), afuera = Color3.fromRGB(180, 156, 192),
+		aire = Color3.fromRGB(164, 92, 108), lejania = Color3.fromRGB(56, 32, 92), densidad = 0.3, bruma = 2.2, tinte = Color3.fromRGB(255, 240, 234),
 	},
 } :: { [string]: Clima }
 
