@@ -56,8 +56,9 @@ local m = centinela()
 local sitio = m.pos
 teletransportar(j, sitio.X, sitio.Z + 20) mirar(j, sitio) M.avanzar(0.3)
 m.pos, m.objetivo = sitio, nil
-local cabeza = apuntarA(m.raiz.Position + v3(0, 2, 0))
-revisar("Apuntar con el ratón al cuerpo de un enemigo cae sobre él", cabeza ~= nil and plano(cabeza - m.raiz.Position).Magnitude < 3, cabeza and `a {math.floor(plano(cabeza - m.raiz.Position).Magnitude * 10) / 10}`)
+local estaba = m.raiz.Position
+local cabeza = apuntarA(estaba + v3(0, 2, 0))
+revisar("Apuntar con el ratón al cuerpo de un enemigo cae sobre él", cabeza ~= nil and plano(cabeza - estaba).Magnitude < 3, cabeza and `a {math.floor(plano(cabeza - estaba).Magnitude * 10) / 10}`)
 M.avanzar(Hab.Familias.Fuego.habilidades[area].espera + 0.5)
 teletransportar(j, sitio.X, sitio.Z + 20) mirar(j, sitio) M.avanzar(0.3)
 local suelo = raiz(j).Position + v3(7, -3, -9)
@@ -321,7 +322,11 @@ e.partida.nivel, e.partida.vencidos, e.partida.experiencia.Espada = 25, { JefePi
 M.lanzarEn("servidor", function() J.publicar(e) end)
 teletransportar(j, piedra.Position.X, piedra.Position.Z + 9) mirar(j, piedra.Position) M.avanzar(1)
 local function ocultar() for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") then x.LocalTransparencyModifier = 1 end end end
-local function escondidas() local n = 0 for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") and x.LocalTransparencyModifier > 0 then n += 1 end end return n end
+local function escondidas() -- como lo ve su propio aparato
+	local n = 0
+	M.lanzarEn(j, function() for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") and x.LocalTransparencyModifier > 0 then n += 1 end end end)
+	return n
+end
 M.letrero(j, piedra) M.avanzar(0.6)
 M.lanzarEn(j, ocultar) M.avanzar(0.1)
 revisar("En una escena tu cuerpo se ve aunque juegues en primera persona", atr(j, "Jalando") ~= nil and escondidas() == 0, `{escondidas()} partes invisibles`)

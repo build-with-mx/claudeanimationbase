@@ -744,28 +744,53 @@ met.Sound = { Play = function(s)
 end, Stop = function() end }
 
 -- ===== Remotos =====
+-- Lo que viaja llega copiado: las tablas no se comparten, las funciones se pierden y un objeto que ya no está en el juego llega vacío.
+local function viaja(x, camino)
+	if type(x) == "function" then return nil end
+	if type(x) ~= "table" then return x end
+	if getmetatable(x) ~= nil then
+		local d = rawget(x, "d") -- sólo los objetos del juego lo tienen
+		return if d and d.clase and not x:IsDescendantOf(M.juego) then nil else x
+	end
+	local r, n = {}, #x
+	for i = 1, n do r[i] = viaja(x[i], camino) end
+	for k, v in x do
+		if type(k) == "number" and k >= 1 and k <= n then continue end
+		assert(type(k) == "string" and n == 0, `Tabla que Roblox no manda completa en {camino}: índice {tostring(k)}`)
+		r[k] = viaja(v, camino .. "." .. k)
+	end
+	return r
+end
+local function viajan(nombre, ...)
+	local a = table.pack(...)
+	for i = 1, a.n do a[i] = viaja(a[i], nombre) end
+	return table.unpack(a, 1, a.n)
+end
 met.RemoteEvent = {
 	FireServer = function(self, ...)
 		assert(deCliente(), "FireServer desde el servidor")
-		senalDe(self.d, "OnServerEvent"):Fire(lado, ...)
+		senalDe(self.d, "OnServerEvent"):Fire(lado, viajan(self.d.p.Name, ...))
 	end,
 	FireClient = function(self, j, ...)
 		assert(not deCliente(), "FireClient desde un cliente")
 		if not M.clientes[j] then return end
-		if self.d.p.Name == "Efecto" then
-			table.insert(M.mandados, (...))
-			table.insert(M.efectos, (...))
-		end
-		local s, hubo = senalDe(self.d, "OnClientEvent"), false
-		for _, con in table.clone(s.c) do
-			if con.lado == j then hubo = true avisar(con, ...) end
-		end
-		if not hubo then -- Roblox guarda los mensajes hasta que alguien los escucha
-			local args = table.pack(...)
-			table.insert(M.guardados, { evento = self, j = j, args = args, desde = T })
-		end
+		M.mandar(self, j, viajan(self.d.p.Name, ...))
 	end,
 }
+function M.mandar(self, j, ...)
+	if self.d.p.Name == "Efecto" then
+		table.insert(M.mandados, (...))
+		table.insert(M.efectos, (...))
+	end
+	local s, hubo = senalDe(self.d, "OnClientEvent"), false
+	for _, con in table.clone(s.c) do
+		if con.lado == j then hubo = true avisar(con, ...) end
+	end
+	if not hubo then -- Roblox guarda los mensajes hasta que alguien los escucha
+		local args = table.pack(...)
+		table.insert(M.guardados, { evento = self, j = j, args = args, desde = T })
+	end
+end
 M.guardados = {}
 M.clientes = {}
 M.mandados = {} -- efectos mandados en el cuadro actual
@@ -778,6 +803,7 @@ end
 
 -- ===== Servicios =====
 local game = crear("DataModel", "game")
+M.juego = game
 local function servicio(nombre, clase)
 	local s = crear(clase or nombre, nombre)
 	s.Parent = game

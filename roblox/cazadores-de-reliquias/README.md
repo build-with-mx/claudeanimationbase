@@ -5,9 +5,9 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 ## Cómo probarlo
 
 1. Descarga `CazadoresDeReliquias.rbxlx` y ábrelo con Roblox Studio (doble clic).
-2. Pulsa **Probar** (F5). El mapa, los enemigos y los menús se crean solos al empezar.
-3. Para probar el PvP: pestaña *Prueba* → *Clientes y servidores* → 2 jugadores → *Iniciar*.
-4. Para que guarde en Studio: publica el juego y activa *Configuración del juego → Seguridad → Permitir que Studio acceda a los servicios de API*. Studio usa una partida aparte de la del juego publicado.
+2. Pulsa **Reproducir / Play** (F5). El mapa, los enemigos y los menús se crean solos al empezar.
+3. Para probar el PvP tú solo: arriba, junto al botón de reproducir, abre la lista de modos → **Servidor y clientes / Server & Clients** → 2 jugadores → Reproducir (F7). Se abren dos ventanas de juego.
+4. Para que guarde en Studio: primero publica el juego, luego **Archivo → Configuración de la experiencia / Experience Settings → Seguridad → Habilitar acceso de Studio a los servicios de API** → Guardar. Sin eso, Studio empieza de cero cada vez. Studio usa una partida aparte de la del juego publicado.
 
 ### Ver todo sin jugar horas: menú → 🧪 Pruebas
 
@@ -25,11 +25,14 @@ Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni
 | Ataques del **arma** | Q, E, R | Fila «Arma» | X, Y, L2 (con el arma en la mano) |
 | Ataques del **poder** | Z, X, C, V | Fila «Poder» | X, Y, L2 (con el poder en la mano) |
 | Cambiar arma ↔ poder | F o la barra | La barra | L1 / R1 |
-| Esquivar | Shift izquierdo | 👟 | B |
+| Esquivar | Shift izquierdo o G | 👟 | B |
+| Usar un objeto | Sacarlo de la barra y clic | Su botón (abajo a la derecha, arriba de los ataques) | Sacarlo de la barra y R2 |
 | Abrir cofre, jalar arma, altar | T | Tocar el letrero | El botón del letrero |
 | Menú | M | 🎒 | Cruceta abajo (la cruceta lo recorre, B lo cierra) |
 
-La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón; en celular y mando apunta solo al rival más cercano de enfrente. En celular se juega con la pantalla acostada.
+La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo); en celular y mando apunta solo al rival más cercano de enfrente. En celular se juega con la pantalla acostada.
+
+En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox sólo enseña 3 casillas; las demás cosas siguen en su inventario. Por eso ahí los objetos tienen además su propio botón, y las armas se equipan también desde el menú. Si aprietas Shift 5 veces seguidas, Windows abre una ventana suya: para eso está la G.
 
 El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre quedan encima: por eso el juego deja libres esos lugares y los esconde mientras el menú está abierto.
 
@@ -71,18 +74,18 @@ Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás p
 | 🔥 Infernal | +90% | 9 | 18 | 27 | 14 a 30 | 35 a 48 | recarga 15% antes y quema |
 
 - Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube y conserva su nivel. **Los ataques que ya abriste no se cierran**; los que faltan piden lo de la rareza nueva.
-- En la zona roja, lo que agregan la rareza, el nivel y los atributos cuenta la mitad: manda la habilidad.
+- En la zona roja, lo que agregan la rareza, el nivel y los atributos (también la vida y la energía) cuenta la mitad: manda la habilidad.
 - La tabla está en `Config.Reliquia.Niveles`; el daño, en `Botin.Rarezas`.
 
 ### Zona de mejoras (menú → 🔨 Mejoras)
 
 - **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
 - **Nivel de cada arma y poder**: ahí se ve cuánto llevas, cuánto falta y el daño que da. Sólo sube usándolos.
-- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas. Rework I: +10% daño y área, animación y efectos nuevos. Rework II: +20% y un remate propio de cada reliquia.
+- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas. Rework I: +10% daño y área, animación y efectos nuevos. Rework II: +20% y un remate propio de cada reliquia (en el golpe básico, uno cada 5 golpes).
 
 ### Los poderes no se cambian como si nada
 
-El poder queda unido a ti. Para cambiarlo hay que ir al **altar del refugio**, pagar 150 monedas y después esperar 10 minutos. Cada poder conserva su nivel.
+El poder queda unido a ti. Para cambiarlo hay que ir al **altar del refugio**, pagar 150 monedas y después esperar 10 minutos. Cada poder conserva su nivel. El poder exclusivo (Cosmos) se une gratis la primera vez.
 
 ## Armas escondidas
 
@@ -96,7 +99,7 @@ No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar r
 
 ## Jefes
 
-Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Con más jugadores tienen más vida.
+Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena.
 
 El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 9 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
 
