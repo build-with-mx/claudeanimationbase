@@ -9211,6 +9211,16 @@ for _, q in ataques do
 		q.a.Released:Connect(dejarDeGolpear)
 	end
 end
+-- En celular, si el dedo se resbala fuera del botón antes de levantarse, el botón podría no enterarse de que lo soltaste
+-- y seguirías golpeando solo: se vigila también al dedo que lo tocó.
+local dedo: InputObject? = nil
+for _, lista in BOTONES do
+	lista[1].InputBegan:Connect(function(x)
+		if x.UserInputType == Enum.UserInputType.Touch then
+			dedo = x
+		end
+	end)
+end
 for i, a in mando do
 	a.Pressed:Connect(function()
 		if not Menu.abierto() then
@@ -9333,7 +9343,7 @@ UserInputService.InputBegan:Connect(function(x)
 	end
 end)
 UserInputService.InputEnded:Connect(function(x)
-	if x.KeyCode == K.ButtonR2 then
+	if x.KeyCode == K.ButtonR2 or x == dedo then
 		dejarDeGolpear()
 	end
 end)
@@ -9572,7 +9582,11 @@ Efectos.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 if Remotos.Probar then
-	task.delay(5, Interfaz.avisar, "🧪 Estás en Studio: abre el menú → Pruebas para verlo todo rápido", "nivel")
+	task.delay(5, function()
+		if not Menu.abierto() then
+			Interfaz.avisar("🧪 Estás en Studio: abre el menú → Pruebas para verlo todo rápido", "nivel")
+		end
+	end)
 end
 
 RunService.PreRender:Connect(function()

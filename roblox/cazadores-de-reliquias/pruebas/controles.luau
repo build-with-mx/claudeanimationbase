@@ -140,6 +140,26 @@ revisar("Mantener Z repite el ataque, y al escribir en el chat se detiene", segu
 M.lanzarEn(j, function() caja.IsFocused = false end)
 M.avanzar(1)
 revisar("…y no vuelve solo al cerrar el chat", usos(j) == van)
+-- el dedo se resbala fuera del botón y se levanta: aunque el botón no se entere, deja de golpear
+UIS.PreferredInput = M.Enum.PreferredInput.Touch
+M.avanzar(0.3)
+local boton
+for _, b in z:GetChildren() do if b.d.p.UIButton then boton = b.UIButton end end
+local dedo, otro = { UserInputType = M.Enum.UserInputType.Touch }, { UserInputType = M.Enum.UserInputType.Touch }
+M.lanzarEn(j, function() boton.InputBegan:Fire(dedo) z.Pressed:Fire() end)
+van = usos(j)
+M.avanzar(2)
+seguidos = usos(j) - van
+M.lanzarEn(j, function() UIS.InputEnded:FireAqui(otro, true) end) -- el otro pulgar suelta la palanca: sigue golpeando
+van = usos(j)
+M.avanzar(1.5)
+local sigue = usos(j) - van
+M.lanzarEn(j, function() UIS.InputEnded:FireAqui(dedo, true) end)
+M.avanzar(0.4)
+van = usos(j)
+M.avanzar(3)
+revisar("En celular, si el dedo se sale del botón antes de levantarse, no te quedas golpeando solo", seguidos >= 2 and sigue >= 1 and usos(j) == van, `{seguidos} con el dedo puesto, {sigue} al soltar la palanca, {usos(j) - van} después`)
+UIS.PreferredInput = M.Enum.PreferredInput.KeyboardAndMouse
 
 -- flecha de la misión
 local function flecha() for _, x in j.PlayerGui:GetChildren() do if x.ClassName == "BillboardGui" then return x.Enabled end end return nil end
