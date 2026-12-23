@@ -38,6 +38,15 @@ end
 return r
 """
 
+# Número de cada Enum.Material que se puede cambiar por uno propio (en el archivo van como número).
+MATERIALES = {
+    "Wood": 512, "WoodPlanks": 528, "Marble": 784, "Basalt": 788, "Slate": 800, "CrackedLava": 804, "Concrete": 816, "Limestone": 820,
+    "Granite": 832, "Pavement": 836, "Brick": 848, "Pebble": 864, "Cobblestone": 880, "Rock": 896, "Sandstone": 912, "CorrodedMetal": 1040,
+    "DiamondPlate": 1056, "Metal": 1088, "Grass": 1280, "LeafyGrass": 1284, "Sand": 1296, "Fabric": 1312, "Snow": 1328, "Mud": 1344,
+    "Ground": 1360, "Asphalt": 1376, "Salt": 1392, "Ice": 1536, "Glacier": 1552,
+}
+PROPIO = "Pixel"  # así se llaman todos los materiales propios; el juego los reconoce por ese nombre
+
 
 class Falla(Exception):
     pass
@@ -84,8 +93,30 @@ class Juego:
     def guardar(self) -> None:
         self.ficha.write_text(json.dumps(self.d))
 
+    def materiales(self) -> str:
+        """Los materiales hechos con las texturas subidas (herramientas/texturas.py) y la orden de usarlos en lugar de los de fábrica."""
+        texturas = self.d.get("texturas") or {}
+        ordenes, variantes = "", ""
+        for i, (material, t) in enumerate(sorted(texturas.items())):
+            ordenes += f'<string name="{material}Name">{PROPIO}</string>'
+            props = (
+                f'<string name="Name">{PROPIO}</string><token name="BaseMaterial">{MATERIALES[material]}</token>'
+                f'<ContentId name="ColorMap"><url>rbxassetid://{t["color"]["id"]}</url></ContentId>'
+                f'<token name="MaterialPattern">0</token><float name="StudsPerTile">{t["studs"]}</float>'
+            )
+            if t.get("brilla"):
+                props += f'<Content name="EmissiveMaskContent"><uri>rbxassetid://{t["brilla"]["id"]}</uri></Content><float name="EmissiveStrength">2.2</float>'
+            variantes += f'<Item class="MaterialVariant" referent="RBXTEXTURA{i}"><Properties>{props}</Properties></Item>'
+        if not variantes:
+            return ""
+        print(f"Texturas propias: {', '.join(sorted(texturas))}")
+        return (
+            '<Item class="MaterialService" referent="RBXTEXTURAS"><Properties><string name="Name">MaterialService</string>'
+            f"{ordenes}</Properties>{variantes}</Item>"
+        )
+
     def con_modelos(self, archivo: Path) -> Path:
-        """Una copia del juego que sabe qué número tiene cada modelo propio. Esos números dicen de quién es la cuenta: no van a git."""
+        """Una copia del juego con sus modelos y texturas propios. Esos números dicen de quién es la cuenta: no van a git."""
         ids = {}
         for tipo, m in sorted((self.d.get("modelos") or {}).items()):
             armado = self.carpeta / f"src/server/Fichas/{tipo}.luau"
@@ -94,19 +125,20 @@ class Juego:
             if m["huella"] not in armado.read_text("utf-8")[:300]:
                 raise Falla(f"el armado de {tipo} no es el del modelo que está subido: corre herramientas/modelos.py")
             ids[tipo] = m["id"]
-        if not ids:
+        nota = self.materiales()
+        if not ids and not nota:
             return archivo
-        nota = (
+        nota += (
             '<Item class="ServerStorage" referent="RBXMODELOS1"><Properties><string name="Name">ServerStorage</string></Properties>'
             '<Item class="StringValue" referent="RBXMODELOS2"><Properties><string name="Name">Modelos</string>'
             f'<string name="Value">{escape(json.dumps(ids))}</string></Properties></Item></Item>'
         )
         texto = archivo.read_text("utf-8")
-        if 'class="ServerStorage"' in texto or not texto.endswith("</roblox>"):
-            raise Falla("el archivo del juego ya trae ServerStorage o no termina como se espera: no sé dónde poner los modelos")
+        if 'class="ServerStorage"' in texto or 'class="MaterialService"' in texto or not texto.endswith("</roblox>"):
+            raise Falla("el archivo del juego ya trae ServerStorage o MaterialService, o no termina como se espera: no sé dónde poner lo propio")
         copia = self.buena.with_name(f"{self.carpeta.name}-con-modelos.rbxlx")
         copia.write_text(texto[: -len("</roblox>")] + nota + "</roblox>", "utf-8")
-        print(f"Modelos propios: {', '.join(ids)}")
+        print(f"Modelos propios: {', '.join(ids) or 'ninguno'}")
         return copia
 
     def subir(self, archivo: Path) -> int:

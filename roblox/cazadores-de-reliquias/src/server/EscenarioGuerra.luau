@@ -1,6 +1,7 @@
 --!strict
 -- Escenario del Señor de la Guerra: el patio de su fortaleza, inundado de lava, bajo un eclipse.
 -- Se pelea sobre una costra de basalto partida; al fondo arde la ciudadela con el casco gigante del jefe.
+local Materiales = require(game:GetService("ReplicatedStorage").Compartido.Materiales)
 local Obra = require(script.Parent.Obra)
 local pieza, adorno, cilindro, bola, barra, cuna = Obra.pieza, Obra.adorno, Obra.cilindro, Obra.bola, Obra.barra, Obra.cuna
 local rgb, M, rad, V = Color3.fromRGB, Enum.Material, math.rad, Vector3.new
@@ -87,7 +88,7 @@ local function plataforma() -- cada mitad de placa queda 1.5 % más chica: entre
 	tiras("Grieta", BRASA, M.Neon, { { -27.6, 13.4, -12.2, 2.1, 1.5, 0.3 }, { -11.8, 2, -3.4, 1, 2.2, 0.3 }, { -2.7, 0.6, 5.9, -11.9, 1.9, 0.3 }, { 6.1, -12.1, 20.5, -22.9, 1.4, 0.3 } })
 end
 local function lago()
-	pieza("Lava", V(168, 4, 164), C(0, -2.14, -2), COSTRA, M.CrackedLava)
+	pieza("Lava", V(168, 4, 164), C(0, -2.14, -2), Materiales.lava(COSTRA), M.CrackedLava)
 	for i, c in { { 22, 44, 58 }, { 56, 4, 46 }, { 38, -44, 42 }, { -20, -50, 52 }, { -52, -14, 46 }, { -36, 36, 56 } } do -- charcos vivos que se juntan
 		furia(adorno(cilindro("LavaViva", c[3], 0.4, C(c[1], i % 2 * 0.04 - 0.3, c[2]), LAVA, M.Neon)))
 	end

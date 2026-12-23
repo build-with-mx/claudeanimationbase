@@ -46,10 +46,19 @@ window.cargarMallas=async tipos=>{for(const n of tipos){const ficha=await (await
   const G=o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(vuelta);G.translate(-z.centro[0],-z.centro[1],-z.centro[2]);
   let m=pieles.get(o.material.name+o.material.uuid);if(!m){m=o.material.clone();for(const k of['map','roughnessMap','metalnessMap'])if(m[k]){m[k].magFilter=T.NearestFilter;m[k].minFilter=T.LinearMipmapLinearFilter;m[k].generateMipmaps=true;m[k].anisotropy=8;m[k].needsUpdate=true}m.metalness*=.5;pieles.set(o.material.name+o.material.uuid,m)}
   mallas['malla:'+n+'/'+z.nombre]={G,m,tam:z.tam}}}};
+// Texturas propias del mapa (una por material, .herramientas/baldosas): se pegan a cada cara a su tamaño en studs, multiplicadas por el color de la pieza.
+const baldosas={};
+window.cargarBaldosas=async datos=>{const L=new T.TextureLoader(),abre=async(u,color)=>{const t=await L.loadAsync('/baldosas/'+u+'.png');t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;if(color)t.colorSpace=T.SRGBColorSpace;return t};
+ for(const [n,d] of Object.entries(datos))baldosas[n]={t:await abre(n,1),b:d.brilla?await abre(n+'_brilla'):null,studs:d.studs}};
+const forrar=(m,mat)=>{const b=baldosas[mat];if(!b)return m;
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,{bald:{value:b.t},brl:{value:b.b},studs:{value:b.studs}});
+  s.vertexShader='varying vec3 vBp,vBn;\\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\n mat4 q_=modelMatrix;\\n#ifdef USE_INSTANCING\\n q_=modelMatrix*instanceMatrix;\\n#endif\\n vBp=position*vec3(length(q_[0].xyz),length(q_[1].xyz),length(q_[2].xyz));vBn=normal;');
+  s.fragmentShader='varying vec3 vBp,vBn;uniform sampler2D bald,brl;uniform float studs;\\n'+s.fragmentShader.replace('#include <map_fragment>',' vec3 an_=abs(vBn);vec2 ub_=(an_.x>an_.y&&an_.x>an_.z?vBp.zy:an_.y>an_.z?vBp.xz:vBp.xy)/studs;diffuseColor.rgb*=texture2D(bald,ub_).rgb;').replace('#include <emissivemap_fragment>',b.b?'totalEmissiveRadiance+=texture2D(brl,ub_).r*diffuseColor.rgb*2.2;':'')};
+ m.customProgramCacheKey=()=>'bald'+(b.b?1:0);return m};
 // El mapa que comparten muchas fotos: se arma una vez, agrupando las piezas iguales.
 const fijos={};
 const pielDe=(mat,col,tr,forma,extra)=>{const neon=mat==='Neon',vidrio=mat==='Glass'||mat==='Ice'||mat==='ForceField';
- const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'});
+ const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):forrar(new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'}),mat);
  const t=mat==='ForceField'?Math.max(tr,.6):tr;if(t>0){m.transparent=true;m.opacity=1-t;m.depthWrite=false}return[m,neon,vidrio]};
 const lugar=(M4,p,forma)=>{const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz]=p,q=forma==='Cylinder'?Math.min(sy,sz):0,by=q||sy,bz=q||sz;
  if(forma==='Ball'){const v=Math.min(sx,sy,sz);return M4.set(a*v,b*v,c*v,x,d*v,e*v,g*v,y,h*v,i*v,j*v,z,0,0,0,1)}
@@ -98,7 +107,7 @@ window.dibujar=f=>{
    o.matrix.set(a*k[0],b*k[1],c*k[2],x,d*k[0],e*k[1],g*k[2],y,h*k[0],i*k[1],j*k[2],z,0,0,0,1);s.add(o)}
   else if(tr<.99){
    const vidrio=mat==='Glass'||mat==='Ice'||mat==='ForceField';
-   const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'});
+   const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):forrar(new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'}),mat);
    const t=mat==='ForceField'?Math.max(tr,.6):tr;if(t>0){m.transparent=true;m.opacity=1-t;m.depthWrite=false}
    const o=new T.Mesh(geo[forma]||geo.Block,m);o.matrixAutoUpdate=false;o.castShadow=!neon&&!vidrio;o.receiveShadow=!neon;
    const q=forma==='Cylinder'?Math.min(sy,sz):0,by=q||sy,bz=q||sz;
@@ -145,7 +154,7 @@ const srv = createServer((q, a) => {
     a.setHeader('content-type', 'font/woff2'); return a.end(readFileSync(f));
   }
   const u = decodeURIComponent(q.url.split('?')[0]);
-  const f = u.startsWith('/mallas/') ? join(dir, '..', u) : join(dir, u);
+  const f = /^\/(mallas|baldosas)\//.test(u) ? join(dir, '..', u) : join(dir, u);
   if (u.includes('..') || !existsSync(f)) { a.statusCode = 404; return a.end(); }
   a.setHeader('content-type', tipos[extname(f)] || 'application/octet-stream'); a.end(readFileSync(f));
 }).listen(0);
@@ -158,12 +167,14 @@ const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
 const conMalla = [...new Set(cola.flatMap(([, , f]) => tiposDe(f.piezas)))];
+const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage();
   let actual = '';
   p.on('pageerror', (e) => console.log('error', actual, e.message));
   await p.goto(url); await p.waitForFunction('window.listo');
   if (conMalla.length) await p.evaluate((t) => window.cargarMallas(t), conMalla);
+  if (existsSync(baldosas) && !process.env.SIN_BALDOSAS) await p.evaluate((d) => window.cargarBaldosas(d), JSON.parse(readFileSync(baldosas, 'utf8')));
   for (const [n, piezas] of fijos) await p.evaluate(([a, b]) => window.fijar(a, b), [n, piezas]);
   for (let x = cola.shift(); x; x = cola.shift()) {
     const [n, i, f] = x;

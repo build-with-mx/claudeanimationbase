@@ -262,7 +262,7 @@ local function estrenar(m: Instance)
 	end
 	if not info.jefe then
 		local juntas, piezas = Titere.leer(plantilla)
-		Actores.calentar(m.Name, juntas, piezas, info.nivel) -- primero los de los campamentos más cercanos
+		Actores.calentar(m.Name, juntas, piezas, info.nivel or 1) -- primero los de los campamentos más cercanos
 	end
 	local esperan: { Cuerpo } = {}
 	for _, c in cuerpos do

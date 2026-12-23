@@ -51,6 +51,12 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
 
+### Todo en pixel art
+
+- **Enemigos chicos (7), cofres (4) y el Guardián** tienen su propio cuerpo de cubitos, con piezas sueltas que se mueven, flotan y brillan. El servidor los pide a Roblox al encender; si alguno no llega, aparece un cuerpo de repuesto.
+- **El mapa** usa 15 texturas propias (piedra, pasto, madera, metal, lava…) en lugar de las de fábrica: cambia todo el mundo sin sumar una sola pieza. Se tiñen con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; al abrir el archivo en Studio sin publicar se ven los materiales de Roblox.
+- Para volver a los materiales de fábrica: `python3 herramientas/texturas.py roblox/cazadores-de-reliquias --quitar Slate Grass …` y publicar.
+
 ![Mapa visto desde arriba](imagenes/mapa.png)
 
 ## Reliquias: 7 armas y 7 poderes, 56 ataques (y 7 armas conjuradas)
@@ -214,6 +220,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
+| `src/shared/Materiales.luau` | Sabe si están puestas las texturas de pixel art del mapa |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
@@ -246,9 +253,11 @@ Y en Roblox de verdad, con la llave guardada en el entorno de Claude (la primera
 ```bash
 python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y prueba en un servidor real; si falla, regresa la última buena
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
+python3 herramientas/modelos.py roblox/cazadores-de-reliquias <carpeta> [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
+python3 herramientas/texturas.py roblox/cazadores-de-reliquias <carpeta> [Slate …]  # sube las texturas del mapa
 ```
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada y que desde el refugio se llega caminando a los 43 lugares del mapa.
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, y que desde el refugio se llega caminando a los 43 lugares del mapa.
 
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 

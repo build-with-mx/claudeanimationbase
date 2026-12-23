@@ -1,0 +1,31 @@
+-- Armado de Chacal (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 671e6145eb59ab20.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 7,
+	piezas = {
+		{ n = "Head", de = "Head", centro = V(0.0625, 6.75, -0.4375), junta = "Head", padre = "UpperTorso", pivote = V(0, 5, 0) },
+		{ n = "Head_luz", de = "Head", centro = V(0, 6.5, -0.6875), luz = C("#4DFF5A") },
+		{ n = "UpperTorso", de = "UpperTorso", centro = V(0, 4.0625, 0), junta = "UpperTorso", padre = "LowerTorso", pivote = V(0, 3.125, 0) },
+		{ n = "UpperTorso_luz", de = "UpperTorso", centro = V(-0.4375, 3.6875, -0.5), luz = C("#4DFF5A") },
+		{ n = "LowerTorso", de = "LowerTorso", centro = V(0, 2.75, -0.0625), junta = "LowerTorso", padre = "", pivote = V(0, 2.75, 0) },
+		{ n = "RightUpperArm", de = "RightUpperArm", centro = V(1.6875, 4.3125, 0), junta = "RightUpperArm", padre = "UpperTorso", pivote = V(1.25, 4.625, 0) },
+		{ n = "LeftUpperArm", de = "LeftUpperArm", centro = V(-1.5625, 4.125, 0), junta = "LeftUpperArm", padre = "UpperTorso", pivote = V(-1.25, 4.625, 0) },
+		{ n = "RightLowerArm", de = "RightLowerArm", centro = V(1.75, 3.375, 0), junta = "RightLowerArm", padre = "RightUpperArm", pivote = V(1.6875, 3.6875, 0) },
+		{ n = "LeftLowerArm", de = "LeftLowerArm", centro = V(-1.75, 3.375, 0), junta = "LeftLowerArm", padre = "LeftUpperArm", pivote = V(-1.6875, 3.6875, 0) },
+		{ n = "RightHand", de = "RightHand", centro = V(1.625, 2.1875, -0.0625), junta = "RightHand", padre = "RightLowerArm", pivote = V(1.6875, 2.75, 0) },
+		{ n = "LeftHand", de = "LeftHand", centro = V(-1.625, 2.1875, -0.0625), junta = "LeftHand", padre = "LeftLowerArm", pivote = V(-1.6875, 2.75, 0) },
+		{ n = "RightUpperLeg", de = "RightUpperLeg", centro = V(0.5, 2.1875, 0), junta = "RightUpperLeg", padre = "LowerTorso", pivote = V(0.5625, 2.75, 0) },
+		{ n = "LeftUpperLeg", de = "LeftUpperLeg", centro = V(-0.5, 2.1875, 0), junta = "LeftUpperLeg", padre = "LowerTorso", pivote = V(-0.5625, 2.75, 0) },
+		{ n = "RightLowerLeg", de = "RightLowerLeg", centro = V(0.5625, 1.3125, 0.1875), junta = "RightLowerLeg", padre = "RightUpperLeg", pivote = V(0.5625, 1.625, 0) },
+		{ n = "LeftLowerLeg", de = "LeftLowerLeg", centro = V(-0.5625, 1.3125, 0.1875), junta = "LeftLowerLeg", padre = "LeftUpperLeg", pivote = V(-0.5625, 1.625, 0) },
+		{ n = "RightFoot", de = "RightFoot", centro = V(0.5625, 0.4375, -0.5), junta = "RightFoot", padre = "RightLowerLeg", pivote = V(0.5625, 0.625, 0) },
+		{ n = "LeftFoot", de = "LeftFoot", centro = V(-0.5625, 0.4375, -0.5), junta = "LeftFoot", padre = "LeftLowerLeg", pivote = V(-0.5625, 0.625, 0) },
+		{ n = "Arma_luz", de = "Arma", centro = V(1.6875, 2.4, -4.0625), luz = C("#4DFF5A") },
+		{ n = "Arma", de = "Arma", centro = V(1.6875, 2.3375, -1.0625), junta = "Arma", padre = "RightHand", pivote = V(1.6875, 2.3375, 0) },
+		{ n = "Esquirla_luz", de = "Esquirla", centro = V(1.6875, 2.275, -4.25), luz = C("#4DFF5A") },
+		{ n = "Esquirla", de = "Esquirla", centro = V(1.6875, 2.4, -3.6875), junta = "Esquirla", padre = "Arma", pivote = V(1.6875, 2.3375, -4), flota = { eje = V(1, 0, 0), gira = 1.6, sube = 0.075, fase = 0 } },
+		{ n = "Cola", de = "Cola", centro = V(-0, 2.3125, 1.1875), junta = "Cola", padre = "LowerTorso", pivote = V(0, 2.625, 0.75), cuelga = { punta = V(0, -0.625, 1), tope = 45, dura = 75, atras = true } },
+		{ n = "ColaPunta", de = "ColaPunta", centro = V(-0, 1.125, 1.8125), junta = "ColaPunta", padre = "Cola", pivote = V(0, 2, 1.625), cuelga = { punta = V(0, -1.625, 0.25), tope = 55, dura = 45, atras = true } },
+		{ n = "Panel", de = "Panel", centro = V(0, 1.8125, -0.875), junta = "Panel", padre = "LowerTorso", pivote = V(0, 2.75, -0.875), cuelga = { punta = V(0, -1.875, 0), tope = 40, dura = 70, atras = false } },
+	},
+}

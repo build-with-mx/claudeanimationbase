@@ -1,4 +1,4 @@
--- Los cuerpos que el servidor le pide a Roblox llegaron completos y, los de pixel art, con sus cuadritos nítidos
+-- Los cuerpos y cofres que el servidor le pide a Roblox llegaron completos y, los de pixel art, con sus cuadritos nítidos
 local HttpService = game:GetService("HttpService")
 local carpeta = game:GetService("ReplicatedStorage"):WaitForChild("Cuerpos", 10)
 assert(carpeta, "no está la carpeta Cuerpos")
@@ -29,7 +29,8 @@ for _, tipo in esperados do
 			nitidas += if p.ResampleMode == Enum.ResamplerMode.Pixelated then 1 else 0
 		end
 	end
-	assert(piezas == m:GetAttribute("Piezas") and piezas >= 16, `{tipo}: {piezas} piezas de {m:GetAttribute("Piezas")}`)
+	local pocas = if string.find(tipo, "^Cofre") then 4 else 16
+	assert(piezas == m:GetAttribute("Piezas") and piezas >= pocas, `{tipo}: {piezas} piezas de {m:GetAttribute("Piezas")}`)
 	if propios[tipo] then
 		assert(pieles > 0 and nitidas == pieles, `{tipo}: {nitidas} de {pieles} pieles nítidas`)
 	end

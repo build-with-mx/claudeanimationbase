@@ -1,4 +1,9 @@
 -- Los cuatro cofres: cerrado de frente y de lado, abriéndose y vacío. Al final, los anuncios en celular y en computadora.
+do
+	local modelos = {}
+	for _, t in { "CofreComun", "CofreRaro", "CofreInfernal", "CofreElegido" } do modelos[t] = piezasDe(t) end
+	M.ponerModelos(modelos)
+end
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")

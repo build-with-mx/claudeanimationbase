@@ -36,10 +36,11 @@ local ANCHO, FONDO, PISO, BORDE = 6, 4, 0.45, 2.95
 local BISAGRA = V(0, BORDE, FONDO / 2)
 
 type Pieza = { p: BasePart, base: CFrame }
+type Flotante = { p: BasePart, base: CFrame, pivote: Vector3, eje: Vector3, gira: number, sube: number, fase: number }
 type Cofre = {
 	id: string, tipo: string, base: CFrame, modelo: Model, tapa: { Pieza }, bisagra: Vector3, -- lo que gira al abrirse
 	tesoro: { BasePart }, luces: { BasePart }, finas: { BasePart }, -- se quitan cuando no hacen falta
-	brillos: { { p: BasePart, color: Color3 } }, flotan: { { p: BasePart, base: CFrame, eje: Vector3, fase: number } }, -- sólo en los propios
+	brillos: { { p: BasePart, color: Color3 } }, flotan: { Flotante }, -- sólo en los propios
 	letra: TextLabel, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
 }
 type Donde = "caja" | "fina" | "tapa" | "tesoro" | "luz"
@@ -231,8 +232,14 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 			table.insert(c.tesoro, p)
 		elseif de == "Caja" then
 			peana = if p.Name == "Caja" then p else peana
-		else -- adornos sueltos: flotan
-			table.insert(c.flotan, { p = p, base = cf, eje = Vector3.yAxis, fase = #c.flotan * 2.1 })
+		else -- adornos sueltos: giran alrededor de su articulación, cada uno junto con su luz
+			local dueno = plantilla:FindFirstChild(tostring(de)) or original
+			local pivote, eje, vaiven = dueno:GetAttribute("Pivote"), dueno:GetAttribute("Flota"), dueno:GetAttribute("Vaiven")
+			local v = if typeof(vaiven) == "Vector3" then vaiven else V(0.9, 0.16, 0)
+			table.insert(c.flotan, {
+				p = p, base = cf, pivote = if typeof(pivote) == "Vector3" then pivote else cf.Position,
+				eje = if typeof(eje) == "Vector3" then eje.Unit else Vector3.yAxis, gira = v.X, sube = v.Y, fase = v.Z,
+			})
 		end
 		if p.Material == NEON and de ~= "Tesoro" then
 			table.insert(c.brillos, { p = p, color = p.Color })
@@ -507,8 +514,8 @@ RunService.Heartbeat:Connect(function(dt)
 	for _, c in todos do
 		if c.modelo.Parent and not c.simple then
 			for _, x in c.flotan do
-				local t = reloj + x.fase
-				x.p.CFrame = c.base * CFrame.new(0, math.sin(t * 1.7) * 0.16, 0) * x.base * CFrame.fromAxisAngle(x.eje, t * 0.9)
+				local centro = CFrame.new(x.pivote + V(0, math.sin(reloj * 1.7 + x.fase) * x.sube, 0))
+				x.p.CFrame = c.base * centro * CFrame.fromAxisAngle(x.eje, reloj * x.gira) * CFrame.new(-x.pivote) * x.base
 			end
 		end
 	end

@@ -879,7 +879,10 @@ terreno.Parent = workspace
 local camara = crear("Camera")
 camara.d.p.ViewportSize = v2(1280, 720)
 workspace.d.p.CurrentCamera = camara
-for _, s in { "ReplicatedStorage", "ServerScriptService", "ServerStorage", "InsertService", "StarterPlayer", "Lighting", "SoundService", "GuiService" } do servicio(s) end
+for _, s in { "ReplicatedStorage", "ServerScriptService", "ServerStorage", "InsertService", "StarterPlayer", "Lighting", "SoundService", "GuiService", "MaterialService" } do servicio(s) end
+-- Los materiales propios que pone nube.py al publicar: M.texturas = { Slate = true, … }
+M.texturas = {}
+met.MaterialService = { GetMaterialVariant = function(_, material, nombre) return if nombre == "Pixel" and M.texturas[material.Name] then {} else nil end }
 met.DataModel = {
 	GetService = function(_, n) return servicios[n] or error("Servicio sin imitar: " .. n) end,
 	BindToClose = function(_, f) M.alCerrar = f end,

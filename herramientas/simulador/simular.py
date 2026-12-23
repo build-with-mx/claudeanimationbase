@@ -53,6 +53,12 @@ def mallas() -> str:
     return "".join(filas)
 
 
+def texturas() -> str:
+    """Los materiales de pixel art que haya en .herramientas/baldosas: vista.mjs los dibuja y el juego cree que están puestos."""
+    f = RAIZ / ".herramientas/baldosas/baldosas.json"
+    return "".join(f"M.texturas.{m} = true\n" for m in json.loads(f.read_text("utf-8"))) if f.exists() else ""
+
+
 def main() -> None:
     vista, diferido = "--vista" in sys.argv, "--diferido" in sys.argv
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -62,7 +68,7 @@ def main() -> None:
     comun = juego / "pruebas/comun.luau"
     base = (
         "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
-        + ("M.diferido = true\n" if diferido else "") + (mallas() if vista else "") +
+        + ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() if vista else "") +
         "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)

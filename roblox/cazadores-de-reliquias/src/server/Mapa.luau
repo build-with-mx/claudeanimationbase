@@ -5,6 +5,7 @@ local Lighting = game:GetService("Lighting")
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Materiales = require(Compartido:WaitForChild("Materiales"))
 local Obra = require(script.Parent.Obra)
 local Campamentos = require(script.Parent.Campamentos)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
@@ -375,7 +376,7 @@ function Mapa.construir(): Datos
 	-- Suelos. Casi a la misma altura para que pelear sea limpio, pero con 0.05 entre uno y otro: si no, parpadean.
 	pieza("Suelo", Vector3.new(440, 4, 1160), CFrame.new(0, -2.05, -90), Color3.fromRGB(142, 138, 88), Enum.Material.Grass)
 	suelo(Config.Pueblo, ARENISCA, Enum.Material.Sandstone, 0)
-	suelo(Config.ZonaRoja, QUEMADA, Enum.Material.CrackedLava, 0)
+	suelo(Config.ZonaRoja, Materiales.lava(QUEMADA), Enum.Material.CrackedLava, 0)
 	pieza("Camino", Vector3.new(18, 4, 400), CFrame.new(0, -1.95, -280), ARENISCA, Enum.Material.Cobblestone)
 	pieza("Camino", Vector3.new(18, 4, 61.6), CFrame.new(0, -1.95, 110), ARENISCA, Enum.Material.Cobblestone)
 	for _, lado in { -1, 1 } do -- caminos a la tumba y al campo de batalla

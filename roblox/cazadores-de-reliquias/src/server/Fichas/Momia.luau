@@ -1,0 +1,31 @@
+-- Armado de Momia (lo escribe herramientas/modelos.py: no se edita a mano). Modelo eab8ee2a78f5b297.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 6.6,
+	piezas = {
+		{ n = "Head", de = "Head", centro = V(0.125, 5.6875, -0.375), junta = "Head", padre = "UpperTorso", pivote = V(0, 4.625, -0.25) },
+		{ n = "Head_luz", de = "Head", centro = V(-0.125, 5.75, -1.0625), luz = C("#4DFF5A") },
+		{ n = "Head_luz2", de = "Head", centro = V(-0.8125, 5.8125, -1), luz = C("#B6FF3C") },
+		{ n = "UpperTorso", de = "UpperTorso", centro = V(0, 3.75, 0.1875), junta = "UpperTorso", padre = "LowerTorso", pivote = V(0, 2.625, 0) },
+		{ n = "UpperTorso_luz", de = "UpperTorso", centro = V(-0.25, 4, 0.0625), luz = C("#4DFF5A") },
+		{ n = "LowerTorso", de = "LowerTorso", centro = V(0, 2.375, -0.25), junta = "LowerTorso", padre = "", pivote = V(0, 2.25, 0) },
+		{ n = "RightUpperArm", de = "RightUpperArm", centro = V(2.0625, 3.75, 0.0625), junta = "RightUpperArm", padre = "UpperTorso", pivote = V(1.5, 4.125, 0) },
+		{ n = "LeftUpperArm", de = "LeftUpperArm", centro = V(-2, 3.6875, 0.0625), junta = "LeftUpperArm", padre = "UpperTorso", pivote = V(-1.5, 4.125, 0) },
+		{ n = "LeftUpperArm_luz", de = "LeftUpperArm", centro = V(-2.375, 4.25, 0.125), luz = C("#4DFF5A") },
+		{ n = "RightLowerArm", de = "RightLowerArm", centro = V(1.9375, 2.6875, 0), junta = "RightLowerArm", padre = "RightUpperArm", pivote = V(1.9375, 3.125, 0) },
+		{ n = "LeftLowerArm", de = "LeftLowerArm", centro = V(-1.9375, 2.6875, 0), junta = "LeftLowerArm", padre = "LeftUpperArm", pivote = V(-1.9375, 3.125, 0) },
+		{ n = "RightHand", de = "RightHand", centro = V(1.9375, 1.1875, -0.5625), junta = "RightHand", padre = "RightLowerArm", pivote = V(1.9375, 2.1875, 0) },
+		{ n = "LeftHand", de = "LeftHand", centro = V(-1.9375, 1.1875, -0.5625), junta = "LeftHand", padre = "LeftLowerArm", pivote = V(-1.9375, 2.1875, 0) },
+		{ n = "RightUpperLeg", de = "RightUpperLeg", centro = V(0.6875, 1.75, 0), junta = "RightUpperLeg", padre = "LowerTorso", pivote = V(0.6875, 2.25, 0) },
+		{ n = "LeftUpperLeg", de = "LeftUpperLeg", centro = V(-0.6875, 1.75, 0), junta = "LeftUpperLeg", padre = "LowerTorso", pivote = V(-0.6875, 2.25, 0) },
+		{ n = "RightLowerLeg", de = "RightLowerLeg", centro = V(0.6875, 0.875, 0.0625), junta = "RightLowerLeg", padre = "RightUpperLeg", pivote = V(0.6875, 1.25, 0) },
+		{ n = "LeftLowerLeg", de = "LeftLowerLeg", centro = V(-0.6875, 0.875, 0.0625), junta = "LeftLowerLeg", padre = "LeftUpperLeg", pivote = V(-0.6875, 1.25, 0) },
+		{ n = "LeftLowerLeg_luz", de = "LeftLowerLeg", centro = V(-0.75, 1, -0.25), luz = C("#4DFF5A") },
+		{ n = "RightFoot", de = "RightFoot", centro = V(0.6875, 0.25, -0.5), junta = "RightFoot", padre = "RightLowerLeg", pivote = V(0.6875, 0.4375, 0) },
+		{ n = "LeftFoot", de = "LeftFoot", centro = V(-0.6875, 0.25, -0.5), junta = "LeftFoot", padre = "LeftLowerLeg", pivote = V(-0.6875, 0.4375, 0) },
+		{ n = "VendaNuca", de = "VendaNuca", centro = V(-0.5625, 3.625, 1.625), junta = "VendaNuca", padre = "UpperTorso", pivote = V(-0.5625, 5.125, 1.5), cuelga = { punta = V(0, -3, 0.125), tope = 70, dura = 45, atras = true } },
+		{ n = "VendaBrazoD", de = "VendaBrazoD", centro = V(1.9375, 2.125, 0.75), junta = "VendaBrazoD", padre = "RightLowerArm", pivote = V(1.9375, 3, 0.625), cuelga = { punta = V(0, -1.75, 0.125), tope = 75, dura = 40, atras = false } },
+		{ n = "VendaBrazoI", de = "VendaBrazoI", centro = V(-2, 1.75, 0.75), junta = "VendaBrazoI", padre = "LeftLowerArm", pivote = V(-1.9375, 2.875, 0.625), cuelga = { punta = V(0, -2.25, 0.125), tope = 75, dura = 35, atras = false } },
+		{ n = "VendaCadera", de = "VendaCadera", centro = V(-1.375, 1.9375, -0.0625), junta = "VendaCadera", padre = "LowerTorso", pivote = V(-1.25, 2.75, 0), cuelga = { punta = V(-0.125, -1.875, 0), tope = 65, dura = 45, atras = false } },
+	},
+}

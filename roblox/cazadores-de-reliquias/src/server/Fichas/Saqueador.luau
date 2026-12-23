@@ -1,0 +1,28 @@
+-- Armado de Saqueador (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 6d3d592d5ce8f006.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 6,
+	piezas = {
+		{ n = "Head", de = "Head", centro = V(-0.1875, 5.3125, 0.25), junta = "Head", padre = "UpperTorso", pivote = V(0, 4.125, 0) },
+		{ n = "Head_luz", de = "Head", centro = V(0, 5.25, -0.4375), luz = C("#FFD23A") },
+		{ n = "UpperTorso", de = "UpperTorso", centro = V(-0.25, 3.9375, 0.5625), junta = "UpperTorso", padre = "LowerTorso", pivote = V(0, 2.5, 0) },
+		{ n = "UpperTorso_luz", de = "UpperTorso", centro = V(-0.3117, 4.875, 0.3133), luz = C("#17F2D4") },
+		{ n = "LowerTorso", de = "LowerTorso", centro = V(-0.125, 2.0625, -0.0625), junta = "LowerTorso", padre = "", pivote = V(0, 2.125, 0) },
+		{ n = "RightUpperArm", de = "RightUpperArm", centro = V(1.625, 3.375, 0), junta = "RightUpperArm", padre = "UpperTorso", pivote = V(1.125, 3.75, 0) },
+		{ n = "LeftUpperArm", de = "LeftUpperArm", centro = V(-1.625, 3.375, 0), junta = "LeftUpperArm", padre = "UpperTorso", pivote = V(-1.125, 3.75, 0) },
+		{ n = "RightLowerArm", de = "RightLowerArm", centro = V(1.625, 2.625, 0), junta = "RightLowerArm", padre = "RightUpperArm", pivote = V(1.625, 2.9375, 0) },
+		{ n = "LeftLowerArm", de = "LeftLowerArm", centro = V(-1.625, 2.625, 0), junta = "LeftLowerArm", padre = "LeftUpperArm", pivote = V(-1.625, 2.9375, 0) },
+		{ n = "RightHand", de = "RightHand", centro = V(1.75, 1.75, -0.1875), junta = "RightHand", padre = "RightLowerArm", pivote = V(1.625, 2.125, 0) },
+		{ n = "LeftHand", de = "LeftHand", centro = V(-1.75, 1.75, -0.1875), junta = "LeftHand", padre = "LeftLowerArm", pivote = V(-1.625, 2.125, 0) },
+		{ n = "RightUpperLeg", de = "RightUpperLeg", centro = V(0.6875, 1.625, 0), junta = "RightUpperLeg", padre = "LowerTorso", pivote = V(0.5625, 2.125, 0) },
+		{ n = "LeftUpperLeg", de = "LeftUpperLeg", centro = V(-0.6875, 1.625, 0), junta = "LeftUpperLeg", padre = "LowerTorso", pivote = V(-0.5625, 2.125, 0) },
+		{ n = "RightLowerLeg", de = "RightLowerLeg", centro = V(0.625, 0.875, 0), junta = "RightLowerLeg", padre = "RightUpperLeg", pivote = V(0.5625, 1.1875, 0) },
+		{ n = "LeftLowerLeg", de = "LeftLowerLeg", centro = V(-0.625, 0.875, 0), junta = "LeftLowerLeg", padre = "LeftUpperLeg", pivote = V(-0.5625, 1.1875, 0) },
+		{ n = "RightFoot", de = "RightFoot", centro = V(0.5625, 0.5625, -0.5625), junta = "RightFoot", padre = "RightLowerLeg", pivote = V(0.5625, 0.375, 0) },
+		{ n = "LeftFoot", de = "LeftFoot", centro = V(-0.5625, 0.5625, -0.5625), junta = "LeftFoot", padre = "LeftLowerLeg", pivote = V(-0.5625, 0.375, 0) },
+		{ n = "Arma", de = "Arma", centro = V(1.625, 2.0625, -1.75), junta = "Arma", padre = "RightHand", pivote = V(1.625, 1.8062, 0) },
+		{ n = "BufandaA", de = "BufandaA", centro = V(-1.4375, 3.5625, 1), junta = "BufandaA", padre = "Head", pivote = V(-1.375, 4.375, 1), cuelga = { punta = V(0, -1.625, 0.0625), tope = 60, dura = 45, atras = true } },
+		{ n = "BufandaA2", de = "BufandaA2", centro = V(-1.4375, 2, 1), junta = "BufandaA2", padre = "BufandaA", pivote = V(-1.4375, 2.875, 1), cuelga = { punta = V(0, -1.625, 0.0625), tope = 55, dura = 35, atras = false } },
+		{ n = "BufandaB", de = "BufandaB", centro = V(-0.6875, 3.3125, 1.25), junta = "BufandaB", padre = "Head", pivote = V(-0.75, 4.375, 1.25), cuelga = { punta = V(0, -2.125, 0.125), tope = 65, dura = 38, atras = true } },
+	},
+}

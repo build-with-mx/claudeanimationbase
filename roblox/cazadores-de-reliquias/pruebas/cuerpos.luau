@@ -1,5 +1,10 @@
--- Los cuerpos que trae el servidor: llegan completos, se mueven, reciben golpes, caen y sustituyen a los de bloques aunque lleguen tarde.
+-- Los cuerpos de pixel art de los enemigos chicos: llegan completos, se mueven, reciben golpes, caen y sustituyen a los de bloques aunque lleguen tarde.
 M.tardaCuerpos = 6 -- Roblox contesta tarde: primero salen los de bloques
+do
+	local modelos = {}
+	for _, tipo in { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" } do modelos[tipo] = piezasDe(tipo) end
+	M.ponerModelos(modelos)
+end
 M.iniciar(FUENTES)
 local Config = M.modulo("ReplicatedStorage/Compartido/Config")
 local j = M.entrar("Ana")
