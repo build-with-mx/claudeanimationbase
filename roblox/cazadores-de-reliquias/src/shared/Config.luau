@@ -38,6 +38,10 @@ Config.Jugador = {
 
 Config.Esquivar = { Costo = 15, Espera = 0.9, Invulnerable = 0.4, Velocidad = 65, Duracion = 0.22 }
 
+-- Golpe básico con un arma: si el rival queda un poco fuera de alcance, das un paso hacia él (hasta `Paso` studs, en `Tiempo`
+-- segundos). Un poder no: ese, de lejos, se lanza. `Gracia`: lo que el servidor perdona de más, porque te ve un instante atrás.
+Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2 }
+
 Config.PvP = {
 	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
 	PesoAtributos = 0.5, -- los atributos cuentan la mitad: manda la habilidad

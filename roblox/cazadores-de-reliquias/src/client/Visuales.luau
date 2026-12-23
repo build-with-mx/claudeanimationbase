@@ -14,6 +14,7 @@ local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
+local Mano = require(script.Parent:WaitForChild("Mano"))
 
 local Visuales = {}
 local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
@@ -922,7 +923,7 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 end
 
 -- ===== Lo que lleva cada jugador: en la mano y puesto =====
-type EnMano = { modelo: Model?, firma: string, satelites: { Modelos.Satelite } }
+type EnMano = { modelo: Model?, firma: string, satelites: { Modelos.Satelite }, tool: Instance? }
 type Vestido = { firma: string, puesto: Modelos.Puesto }
 local enMano: { [Model]: EnMano } = {}
 local vestidos: { [Model]: { [string]: Vestido } } = {}
@@ -957,38 +958,64 @@ local function aura(personaje: Model, color: Color3?)
 	end
 end
 
+-- El arma de un poder se forma en la mano: crece desde la empuñadura.
+local function formar(modelo: Model, mano: BasePart, t: number)
+	local piezas: { { p: BasePart, w: Weld, tam: Vector3, c0: CFrame } } = {}
+	for _, p in modelo:GetChildren() do
+		local w = p:FindFirstChildOfClass("Weld")
+		if p:IsA("BasePart") and w and w.Part0 == mano then
+			table.insert(piezas, { p = p, w = w, tam = p.Size, c0 = w.C0 })
+		end
+	end
+	Dibujo.durante(t, function(f)
+		local k = 0.04 + 0.96 * (1 - (1 - f) ^ 3)
+		for _, x in piezas do
+			x.p.Size = x.tam * k
+			x.w.C0 = x.c0.Rotation + x.c0.Position * k
+		end
+	end)
+end
+
+local function parteDe(personaje: Model, nombre: string, viejo: string): BasePart?
+	local p = personaje:FindFirstChild(nombre) or personaje:FindFirstChild(viejo)
+	return if p and p:IsA("BasePart") then p else nil
+end
+
 local function revisarMano(j: Player, personaje: Model)
-	local mano = personaje:FindFirstChild("RightHand") or personaje:FindFirstChild("Right Arm")
-	if not mano or not mano:IsA("BasePart") then
+	local mano = parteDe(personaje, "RightHand", "Right Arm")
+	if not mano then
 		return
 	end
-	local modo = j:GetAttribute("Modo")
-	local clave: any = nil
+	local tool = personaje:FindFirstChildOfClass("Tool")
+	local tipo, id = Mano.de(personaje)
+	local texto = ""
 	if j:GetAttribute("Jalando") ~= nil then
-		clave = nil -- las dos manos en el arma escondida
-	elseif modo == "arma" then
-		clave = j:GetAttribute("Arma")
-	elseif modo == "poder" then
-		clave = j:GetAttribute("Poder")
-	elseif modo == "objeto" then
-		clave = j:GetAttribute("EnMano")
+		texto = "" -- las dos manos en el arma escondida
+	elseif tipo == "objeto" then
+		texto = id
+	elseif tipo ~= "" then
+		local _, familia, rareza = Mano.enUso(j)
+		if not familia or rareza == 0 then
+			return -- la acaba de sacar otro jugador: su rareza llega enseguida
+		end
+		texto = Botin.clave(familia, rareza)
 	end
-	local texto = if type(clave) == "string" then clave else ""
 	local familia = Botin.leer(texto)
 	local despierta = if familia then Config.despertar(j:GetAttribute("Rework" .. familia)) else 0
 	local firma = texto .. "/" .. despierta
 	local viejo = enMano[personaje]
 	if viejo and viejo.firma == firma and (viejo.modelo == nil or viejo.modelo.Parent == personaje) then
+		viejo.tool = tool
 		return
 	end
 	if viejo and viejo.modelo then
 		viejo.modelo:Destroy()
 	end
-	local modelo, satelites = Modelos.enMano(mano, texto, despierta)
+	local modelo, satelites = Modelos.enMano(mano, texto, despierta, parteDe(personaje, "LeftHand", "Left Arm"))
 	if modelo then
 		modelo.Parent = personaje
 	end
-	enMano[personaje] = { modelo = modelo, firma = firma, satelites = satelites }
+	enMano[personaje] = { modelo = modelo, firma = firma, satelites = satelites, tool = tool }
 	local f = if familia then Habilidades.Familias[familia] else nil
 	aura(personaje, if f and despierta >= 2 then f.color else nil)
 	Animaciones.guardia(personaje, familia, f ~= nil and f.tipo == "poder")
@@ -997,7 +1024,11 @@ local function revisarMano(j: Player, personaje: Model)
 		if f.tipo == "arma" then
 			Dibujo.sonido("acero", mano.Position, 1.15, 0.7)
 		else
-			Dibujo.particulas(mano.Position, f.color, f.color2, 10, 7, 0.7, 0.4)
+			if modelo then
+				formar(modelo, mano, 0.35)
+			end
+			Dibujo.particulas(mano.Position, f.color, f.color2, 16, 9, 0.8, 0.45)
+			Dibujo.succion(mano.Position, 5, f.color, f.color2, 8, 0.25)
 			Dibujo.sonido("magia", mano.Position, 1.6, 0.45)
 		end
 	end
@@ -1233,6 +1264,13 @@ function Visuales.iniciar()
 		end
 		if #partes > 0 then
 			workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		for _, j in Players:GetPlayers() do -- en cuanto alguien saca otra cosa de la barra, se ve
+			local personaje = j.Character
+			local x = if personaje then enMano[personaje] else nil
+			if personaje and x and x.tool ~= personaje:FindFirstChildOfClass("Tool") then
+				revisarMano(j, personaje)
+			end
 		end
 		for _, x in enMano do -- cristales de los reworks girando
 			for _, q in x.satelites do

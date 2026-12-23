@@ -1,5 +1,7 @@
 --!strict
--- Todas las armas y poderes. La habilidad 1 es el golpe básico; 2, 3 y 4 son especiales.
+-- Todas las armas y poderes. La habilidad 1 es el golpe básico (tocar la pantalla, clic o R2); 2, 3 y 4 son especiales.
+-- Un poder forma su propia arma en la mano (`conjuro`). Su golpe básico pega con ella si hay un rival al alcance (`cerca`);
+-- si no, lanza el poder (la habilidad 1). Los golpes básicos no gastan energía.
 -- forma:
 --   cono       golpe enfrente           circulo    alrededor de ti
 --   embestida  avanzas y golpeas        linea      todo lo que esté en una línea
@@ -18,6 +20,7 @@ export type Familia = {
 	fuerteContra: string?, debilContra: string?, -- sin ninguno = equilibrada
 	origen: ("jefe" | "escondida" | "pase")?, -- nil = sale en cofres y jefes
 	habilidades: { Habilidad },
+	conjuro: string?, cerca: Habilidad?, -- sólo los poderes: su arma y el golpe que da con ella
 }
 
 local Habilidades = {}
@@ -108,77 +111,91 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(255, 130, 30), color2 = Color3.fromRGB(255, 220, 80),
 		fuerteContra = "Hielo", debilContra = "Sombra",
 		habilidades = {
-			{ nombre = "Brasa", icono = "🔥", forma = "proyectil", dano = 9, energia = 3, espera = 0.5, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 95, texto = "Bola de fuego pequeña" },
-			{ nombre = "Bola ígnea", icono = "☄️", forma = "proyectil", dano = 28, energia = 24, espera = 6, alcance = 90, radio = 7, pose = "Lanzar", retraso = 0.2, velocidad = 75, efecto = "quemar", duracion = 3, texto = "Explota y deja ardiendo" },
+			{ nombre = "Brasa", icono = "🔥", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 95, texto = "Bola de fuego pequeña" },
+			{ nombre = "Bola ígnea", icono = "☄️", forma = "proyectil", dano = 28, energia = 24, espera = 6, alcance = 90, radio = 7, pose = "Soltar", retraso = 0.2, velocidad = 75, efecto = "quemar", duracion = 3, texto = "Explota y deja ardiendo" },
 			{ nombre = "Anillo de llamas", icono = "⭕", forma = "circulo", dano = 20, energia = 26, espera = 9, alcance = 0, radio = 17, pose = "Explosion", retraso = 0.2, efecto = "quemar", duracion = 3, texto = "Una ola de fuego te rodea" },
 			{ nombre = "Meteoro", icono = "🌋", forma = "area", dano = 46, energia = 42, espera = 15, alcance = 65, radio = 16, pose = "Alzar", retraso = 0.95, efecto = "quemar", duracion = 3, texto = "Cae un meteoro donde apuntas" },
 		},
+		conjuro = "Espada de brasas",
+		cerca = { nombre = "Corte de brasas", icono = "🔥", forma = "cono", dano = 11, energia = 0, espera = 0.5, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Tajos de fuego" },
 	},
 	Hielo = {
 		nombre = "Reliquia de Hielo", corto = "Hielo", icono = "❄️", tipo = "poder",
 		color = Color3.fromRGB(140, 225, 255), color2 = Color3.fromRGB(240, 252, 255),
 		fuerteContra = "Runas", debilContra = "Fuego",
 		habilidades = {
-			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 8, energia = 3, espera = 0.45, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
+			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
 			{ nombre = "Picos de hielo", icono = "🧊", forma = "linea", dano = 24, energia = 24, espera = 8, alcance = 42, radio = 5, pose = "GolpeSuelo", retraso = 0.25, efecto = "congelar", duracion = 1.2, texto = "Congela a los que toca" },
 			{ nombre = "Paso helado", icono = "⛸️", forma = "embestida", dano = 16, energia = 18, espera = 7, alcance = 38, radio = 7, pose = "Deslizar", efecto = "lento", duracion = 2, texto = "Te deslizas y frenas a los rivales" },
 			{ nombre = "Ventisca", icono = "🌨️", forma = "area", dano = 8, energia = 40, espera = 15, alcance = 55, radio = 18, pose = "Alzar", retraso = 0.4, golpes = 6, intervalo = 0.4, efecto = "lento", duracion = 1, texto = "Tormenta de hielo que frena" },
 		},
+		conjuro = "Lanza de escarcha",
+		cerca = { nombre = "Punzada helada", icono = "❄️", forma = "linea", dano = 10, energia = 0, espera = 0.45, alcance = 14, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Punzadas de cristal" },
 	},
 	Rayo = {
 		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder",
 		color = Color3.fromRGB(125, 125, 255), color2 = Color3.fromRGB(255, 215, 120),
 		fuerteContra = "Maldicion", debilContra = "Runas",
 		habilidades = {
-			{ nombre = "Chispa", icono = "⚡", forma = "proyectil", dano = 7, energia = 3, espera = 0.36, alcance = 60, radio = 2.5, pose = "Lanzar", retraso = 0.05, velocidad = 150, texto = "Muy rápida" },
+			{ nombre = "Chispa", icono = "⚡", forma = "proyectil", dano = 6, energia = 0, espera = 0.36, alcance = 60, radio = 2.5, pose = "Soltar", retraso = 0.05, velocidad = 150, texto = "Muy rápida" },
 			{ nombre = "Relámpago", icono = "🌩️", forma = "area", dano = 27, energia = 24, espera = 7, alcance = 60, radio = 8, pose = "Alzar", retraso = 0.35, efecto = "aturdir", duracion = 0.6, texto = "Un rayo cae del cielo" },
 			{ nombre = "Parpadeo", icono = "✨", forma = "embestida", dano = 18, energia = 20, espera = 6, alcance = 45, radio = 5, pose = "Estocada", texto = "Cruzas el campo hecho un rayo" },
 			{ nombre = "Tormenta", icono = "⛈️", forma = "circulo", dano = 10, energia = 42, espera = 16, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.4, golpes = 5, intervalo = 0.35, efecto = "lento", duracion = 0.5, texto = "Caen rayos a tu alrededor" },
 		},
+		conjuro = "Jabalina del trueno",
+		cerca = { nombre = "Descarga", icono = "⚡", forma = "linea", dano = 8, energia = 0, espera = 0.36, alcance = 13, radio = 3, pose = "Punzada", retraso = 0.08, texto = "Golpes rapidísimos" },
 	},
 	Runas = {
 		nombre = "Reliquia del Guardián", corto = "Runas", icono = "🔶", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(255, 190, 70), color2 = Color3.fromRGB(255, 120, 30),
 		fuerteContra = "Rayo", debilContra = "Hielo",
 		habilidades = {
-			{ nombre = "Fragmento rúnico", icono = "🔶", forma = "proyectil", dano = 10, energia = 3, espera = 0.55, alcance = 65, radio = 3, pose = "Lanzar", retraso = 0.08, velocidad = 85, texto = "Lanza una piedra con runas" },
+			{ nombre = "Fragmento rúnico", icono = "🔶", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 65, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 85, texto = "Lanza una piedra con runas" },
 			{ nombre = "Círculo rúnico", icono = "🔆", forma = "area", dano = 26, energia = 24, espera = 8, alcance = 55, radio = 10, pose = "Alzar", retraso = 0.5, efecto = "elevar", duracion = 0.7, texto = "Un sello de luz levanta a los rivales" },
 			{ nombre = "Salto del coloso", icono = "🪨", forma = "embestida", dano = 24, energia = 22, espera = 9, alcance = 36, radio = 8, pose = "Salto", efecto = "aturdir", duracion = 0.6, texto = "Caes como una roca y aturdes" },
 			{ nombre = "Despertar del coloso", icono = "🗿", forma = "circulo", dano = 15, energia = 42, espera = 16, alcance = 0, radio = 21, pose = "GolpeSuelo", retraso = 0.4, golpes = 3, intervalo = 0.4, efecto = "empujar", texto = "El suelo se parte en tres oleadas" },
 		},
+		conjuro = "Puño del coloso",
+		cerca = { nombre = "Puñetazo de roca", icono = "👊", forma = "cono", dano = 13, energia = 0, espera = 0.55, alcance = 10, radio = 0, pose = "Puno", retraso = 0.14, texto = "Puñetazos que parten piedra" },
 	},
 	Maldicion = {
 		nombre = "Reliquia del Faraón", corto = "Maldición", icono = "💀", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 235, 90), color2 = Color3.fromRGB(255, 210, 90),
 		fuerteContra = "Sombra", debilContra = "Rayo",
 		habilidades = {
-			{ nombre = "Calavera espectral", icono = "💀", forma = "proyectil", dano = 10, energia = 3, espera = 0.55, alcance = 75, radio = 3, pose = "Lanzar", retraso = 0.08, velocidad = 80, texto = "Un cráneo en llamas verdes" },
+			{ nombre = "Calavera espectral", icono = "💀", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 75, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 80, texto = "Un cráneo en llamas verdes" },
 			{ nombre = "Plaga de arena", icono = "🏜️", forma = "area", dano = 7, energia = 25, espera = 9, alcance = 55, radio = 13, pose = "Alzar", retraso = 0.3, golpes = 5, intervalo = 0.3, efecto = "lento", duracion = 0.8, texto = "Tormenta de arena que frena" },
 			{ nombre = "Paso de la momia", icono = "🧟", forma = "embestida", dano = 20, energia = 20, espera = 8, alcance = 38, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
 			{ nombre = "Juicio del faraón", icono = "⚱️", forma = "area", dano = 42, energia = 42, espera = 16, alcance = 55, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "congelar", duracion = 1.1, texto = "Vendas malditas atrapan a todos" },
 		},
+		conjuro = "Khopesh maldito",
+		cerca = { nombre = "Tajo maldito", icono = "💀", forma = "cono", dano = 12, energia = 0, espera = 0.55, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.11, texto = "Cortes con fuego verde" },
 	},
 	Sombra = {
 		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌘", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
-			{ nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 11, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
-			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
+			{ nombre = "Esfera umbría", icono = "🌑", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 65, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 90, texto = "Una esfera de sombra" },
+			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Soltar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
 			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 18, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
 			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 38, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
 		},
+		conjuro = "Garras del vacío",
+		cerca = { nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 10, energia = 0, espera = 0.45, alcance = 12, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Zarpazos de sombra" },
 	},
 	-- ===== EXCLUSIVO CON PASE (equilibrado) =====
 	Cosmos = {
 		nombre = "Reliquia del Cosmos", corto = "Cosmos", icono = "🌌", tipo = "poder", origen = "pase",
 		color = Color3.fromRGB(90, 220, 255), color2 = Color3.fromRGB(255, 90, 220),
 		habilidades = {
-			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 9, energia = 3, espera = 0.5, alcance = 70, radio = 2.5, pose = "Lanzar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
+			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
 			{ nombre = "Anillos de Saturno", icono = "🪐", forma = "circulo", dano = 23, energia = 24, espera = 8, alcance = 0, radio = 16, pose = "Explosion", retraso = 0.25, efecto = "empujar", texto = "Anillos de colores que se abren de golpe" },
 			{ nombre = "Salto estelar", icono = "🌠", forma = "embestida", dano = 18, energia = 20, espera = 6.5, alcance = 44, radio = 6, pose = "Deslizar", texto = "Viajas como una estrella fugaz" },
 			{ nombre = "Agujero negro", icono = "🕳️", forma = "area", dano = 9, energia = 42, espera = 16, alcance = 60, radio = 17, pose = "Invocar", retraso = 0.75, golpes = 5, intervalo = 0.32, efecto = "atraer", texto = "Todo cae dentro… y luego explota en una estrella" },
 		},
+		conjuro = "Disco de Saturno",
+		cerca = { nombre = "Corte orbital", icono = "🪐", forma = "cono", dano = 10, energia = 0, espera = 0.5, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "El disco gira y corta" },
 	},
 } :: { [string]: Familia }
 

@@ -31,7 +31,7 @@ end
 
 return {
 	-- cliente -> servidor
-	Usar = evento("Usar"), -- "arma" | "poder", número de ataque (1-4), punto al que apunta (Vector3)
+	Usar = evento("Usar"), -- familia de lo que lleva en la mano, número de ataque (1 = golpe básico), punto al que apunta (Vector3)
 	Esquivar = evento("Esquivar"),
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- familia de un arma

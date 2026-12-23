@@ -935,6 +935,7 @@ end
 met.GuiService = { GetGuiInset = function() return v2(0, 58) end }
 servicio("UserInputService")
 servicios.UserInputService.d.p.PreferredInput = Enum.PreferredInput.Touch
+servicios.UserInputService.d.p.MouseBehavior, servicios.UserInputService.d.p.MouseIconEnabled = Enum.MouseBehavior.Default, true
 met.UserInputService = {
 	GetFocusedTextBox = function() return nil end,
 	GetMouseLocation = function() return M.raton or v2(640, 360) end,
@@ -950,7 +951,7 @@ met.Camera = { ViewportPointToRay = function(s, x, y)
 	local vp, t = s.ViewportSize, math.tan(math.rad(s.FieldOfView) / 2)
 	local d = rotar(s.CFrame, v3((x / vp.X * 2 - 1) * t * vp.X / vp.Y, (1 - y / vp.Y * 2) * t, -1))
 	return { Origin = s.CFrame.Position, Direction = d.Unit }
-end }
+end, ScreenPointToRay = function(s, x, y) return s:ViewportPointToRay(x, y + 58) end } -- cuenta desde abajo de la barra de Roblox
 -- Así vienen de fábrica en un lugar que no lo escribe (valores medidos, Roblox 0.751).
 Players.d.p.CharacterAutoLoads = true
 servicios.TextChatService.d.p.ChatVersion = Enum.ChatVersion.LegacyChatService
@@ -1161,6 +1162,12 @@ end, LoadCharacterAsync = function(j)
 	c.Parent = workspace
 end }
 
+-- Los ajustes de Roblox de cada quien (UserGameSettings).
+local ajustes = {}
+function M.ajustesDe(j)
+	ajustes[j] = ajustes[j] or { RotationType = Enum.RotationType.MovementRelative }
+	return ajustes[j]
+end
 local moduloDe = setmetatable({}, { __mode = "k" })
 local cargados = {}
 local function entorno(script)
@@ -1178,6 +1185,7 @@ local function entorno(script)
 		end, print = function() end,
 		os = { clock = function() return T end, time = function() return math.floor(M.HORA0 + T) end, date = os.date },
 		tostring = tostring, require = nil,
+		UserSettings = function() return { GetService = function() return M.ajustesDe(lado) end } end,
 	}
 	env.require = function(m)
 		local l = if deCliente() then lado else "servidor"
@@ -1350,15 +1358,18 @@ function M.dedo(j, x, y)
 		end,
 	}
 end
--- La palanca de caminar que pone Roblox en celular y tablet: el 40 % de la izquierda, en los dos tercios de abajo.
+-- Lo que pone Roblox en celular y tablet: la palanca de caminar (el 40 % de la izquierda, en los dos tercios de abajo) y el botón de saltar.
 function M.palanca(j)
 	M.lanzarEn(j, function()
 		local vp = camara.d.p.ViewportSize
-		local g, m = crear("ScreenGui"), crear("Frame")
-		g.Name, m.Name = "TouchGui", "DynamicThumbstickFrame"
+		local g, m, b = crear("ScreenGui"), crear("Frame"), crear("Frame")
+		g.Name, m.Name, b.Name = "TouchGui", "DynamicThumbstickFrame", "JumpButton"
 		m.d.p.AbsolutePosition, m.d.p.AbsoluteSize = v2(0, (vp.Y - 58) / 3), v2(vp.X * 0.4, (vp.Y - 58) * 2 / 3)
-		m.Visible = false -- es invisible
-		m.Parent = g
+		local chica = math.min(vp.X, vp.Y) <= 500
+		local lado = if chica then 70 else 120
+		b.d.p.AbsolutePosition, b.d.p.AbsoluteSize = v2(vp.X - (if chica then 95 else 170), vp.Y - 58 - (if chica then 90 else 210)), v2(lado, lado)
+		m.Visible, b.Visible = false, false -- aquí no se dibujan
+		m.Parent, b.Parent = g, g
 		g.Parent = j.PlayerGui
 	end)
 end
@@ -1580,6 +1591,16 @@ met.PlayerGui = { GetGuiObjectsAtPosition = function(pg, mx, my)
 	return r
 end }
 -- Convierte un objeto de pantalla (y lo que tiene dentro) en rectángulos con texto.
+local function degradado(gr) -- { giro, { lugar, opacidad }, … }
+	local q, r = gr.Transparency, { gr.Rotation }
+	if type(q[1]) == "table" and getmetatable(q[1]) == nil then
+		for _, k in q[1] do table.insert(r, { k[1], 1 - k[2] }) end
+	else
+		table.insert(r, { 0, 1 - enSecuencia(q, 0) })
+		table.insert(r, { 1, 1 - enSecuencia(q, 1) })
+	end
+	return r
+end
 local function medir(g, px, py, pw, ph, esc, lista, clip)
 	if g:IsA("GuiObject") then
 		if g.Visible == false then return end
@@ -1597,7 +1618,7 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
 				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
-				grad = if gr then { 1 - enSecuencia(gr.Transparency, 0), 1 - enSecuencia(gr.Transparency, 1) } else false, clip = clip or false })
+				grad = if gr then degradado(gr) else false, clip = clip or false })
 		end
 		if not fuera and g.d.clase == "ImageLabel" and g.Image ~= "" then -- el dibujo de un botón del mando
 			table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", t = string.match(g.Image, "xbox(%w+)") or "?", max = h * 0.5, bg = { 245, 245, 245, 1 }, tc = { 20, 20, 20, 1 }, r = w / 2, b = false, izq = false, p = 0.1, nombre = g.Name, z = g.ZIndex })
@@ -1827,6 +1848,15 @@ function M.clic(j, x, y)
 end
 -- Botones que se tapan entre sí, con la barra de objetos, con el botón de saltar o que se salen, y cualquier cosa nuestra debajo
 -- del chat o la lista de jugadores. Devuelve la lista y el botón de ataque más chico.
+local function seTocan(a, b)
+	if not (a.x < b.x + b.w - 1 and b.x < a.x + a.w - 1 and a.y < b.y + b.h - 1 and b.y < a.y + a.h - 1) then return false end
+	local function redondo(q) return q.w == q.h and (q.r or 0) >= q.w / 2 - 1 end
+	if redondo(b) and not redondo(a) then a, b = b, a end
+	if not redondo(a) then return true end
+	local cx, cy, ra = a.x + a.w / 2, a.y + a.h / 2, a.w / 2
+	if redondo(b) then return math.sqrt((cx - b.x - b.w / 2) ^ 2 + (cy - b.y - b.h / 2) ^ 2) < ra + b.w / 2 - 1 end
+	return math.sqrt((cx - math.clamp(cx, b.x, b.x + b.w)) ^ 2 + (cy - math.clamp(cy, b.y, b.y + b.h)) ^ 2) < ra - 1
+end
 function M.medirPantalla(j)
 	local vp = camara.d.p.ViewportSize
 	local cosas, choca, chico = {}, {}, 1e9
@@ -1847,7 +1877,7 @@ function M.medirPantalla(j)
 		for k = i + 1, #cosas do
 			local b = cosas[k]
 			if (a.suelto and not b.roblox) or (b.suelto and not a.roblox) then continue end -- un texto sobre su propio botón
-			if a.x < b.x + b.w - 1 and b.x < a.x + a.w - 1 and a.y < b.y + b.h - 1 and b.y < a.y + a.h - 1 then
+			if seTocan(a, b) then
 				table.insert(choca, `{if a.t == "" then "botón " .. tostring(a.nombre) else a.t} ({math.floor(a.x)},{math.floor(a.y)} {math.floor(a.w)}×{math.floor(a.h)}) con {if b.t == "" then "botón " .. tostring(b.nombre) else b.t} ({math.floor(b.x)},{math.floor(b.y)} {math.floor(b.w)}×{math.floor(b.h)})`)
 			end
 		end

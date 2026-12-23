@@ -900,16 +900,15 @@ end
 -- Un ataque puede llegar un poquito antes de tiempo si la conexión tiembla. Se acepta, pero lo adelantado se descuenta
 -- del siguiente: nadie ataca más rápido por eso.
 local TEMBLOR = 0.15
-local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
+local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknown)
 	local e = estados[j]
-	if not e or (tipo ~= "arma" and tipo ~= "poder") or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
+	if not e or type(familia) ~= "string" or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
 		return
 	end
 	if not (math.isfinite(apunta.X) and math.isfinite(apunta.Y) and math.isfinite(apunta.Z)) then
 		return
 	end
 	local p = e.partida
-	local familia = if tipo == "arma" then p.arma else p.poder
 	local rareza = p.reliquias[familia]
 	if not rareza then
 		return
@@ -919,6 +918,16 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 		if Jugadores.permitir(e, "NoSalio" .. id, 0.05) then -- un freno por ataque: tras un atorón llegan varios juntos
 			Remotos.NoSalio:FireClient(j, id)
 		end
+	end
+	-- Se ataca con tu arma en uso o con el poder unido a ti. Si acabas de sacar otra arma de la barra, el golpe puede llegar antes
+	-- que el aviso de que cambiaste: se cambia aquí mismo.
+	local tipo = Habilidades.Familias[familia].tipo
+	if tipo == "arma" and familia ~= p.arma and Mochila.enMano(j) == familia then
+		alEmpunar(j, familia)
+	end
+	if familia ~= (if tipo == "arma" then p.arma else p.poder) then
+		noSalio()
+		return
 	end
 	local pos = Jugadores.posicion(j)
 	if not pos or not Jugadores.activo(j) then
@@ -944,8 +953,8 @@ local function usar(j: Player, tipo: unknown, indice: unknown, apunta: unknown)
 		return
 	end
 	e.energia -= h.energia
-	if e.modo ~= tipo then -- el botón saca solo la reliquia que toca
-		e.modo, e.enMano = tipo :: string, ""
+	if e.modo ~= tipo then -- con las manos vacías, atacar saca el arma sola
+		e.modo, e.enMano = tipo, ""
 		publicar(e)
 		Mochila.empunar(j, if tipo == "arma" then p.arma else p.poder)
 	end

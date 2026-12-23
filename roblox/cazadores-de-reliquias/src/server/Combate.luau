@@ -317,6 +317,16 @@ function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: nu
 	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework })
 end
 
+-- ¿Hay a quien pegarle de cerca? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
+local function alAlcance(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): boolean
+	for _, b in enCono(a, desde, dir, alcance) do
+		if Combate.puedeDanar(a, b) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Ejecuta una habilidad ya validada (energía, recarga y arma las revisa Jugadores).
 function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number)
 	local f = Habilidades.Familias[familia]
@@ -325,8 +335,14 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	if not origen then
 		return
 	end
-	local retraso = h.retraso or 0
 	local area = Config.areaRework(rework)
+	-- Con prisa y con el retraso de la conexión, el servidor te ve un poco atrás: a los golpes de cerca se les perdona ese paso.
+	local gracia = if indice == 1 and a.jugador then Config.Golpe.Gracia else 0
+	local cerca = false
+	if indice == 1 and f.cerca and alAlcance(a, origen, direccion, f.cerca.alcance * area + 1) then
+		h, cerca = f.cerca, true
+	end
+	local retraso = h.retraso or 0
 	local radio = h.radio * area
 	local golpe: Golpe = {
 		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
@@ -337,7 +353,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	end
 	Combate.efecto("habilidad", origen, {
 		quien = a.jugador and a.jugador.UserId, familia = familia, indice = indice, rareza = rareza,
-		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework,
+		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework, cerca = cerca,
 	})
 
 	local tocado: Entidad?, tocadoEn: Vector3? = nil, nil -- el primero que recibió el ataque: ahí cae el remate
@@ -381,11 +397,11 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 				return -- murió antes de terminar
 			end
 			if h.forma == "cono" then
-				repartir(enCono(a, aqui, direccion, h.alcance * area), aqui)
+				repartir(enCono(a, aqui, direccion, h.alcance * area + gracia), aqui)
 			elseif h.forma == "circulo" then
 				repartir(enCirculo(a, aqui, radio), aqui)
 			elseif h.forma == "linea" then
-				repartir(enLinea(a, aqui, direccion, h.alcance, radio), nil)
+				repartir(enLinea(a, aqui, direccion, h.alcance + gracia, radio), nil)
 			elseif h.forma == "embestida" then
 				local mover = a.mover
 				if mover then

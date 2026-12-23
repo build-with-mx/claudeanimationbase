@@ -1,5 +1,5 @@
 --!strict
--- Cómo se ve cada uno de los 56 ataques, sus explosiones, sus proyectiles y los remates del Rework II.
+-- Cómo se ve cada uno de los 56 ataques, los golpes con las armas de los poderes, las explosiones, los proyectiles y los remates del Rework II.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
@@ -1048,14 +1048,10 @@ local VFX: { [string]: { (Datos) -> () } } = {
 	},
 	Sombra = {
 		function(d)
-			local lado = otroLado(d)
-			task.wait(0.08)
-			for i = -1, 1 do -- tres garras negras con filo violeta
-				local base = mirando(d, 35 * lado) * CFrame.new(0, i * 1.7, 0)
-				arco(base, 9, 62 * lado, -62 * lado, 1.7, NEGRO, d.color2, 0.28, 0)
-				arco(base, 9.5, 62 * lado, -62 * lado, 0.55 + d.rework * 0.2, d.color, BLANCO, 0.26)
-			end
-			sonido("tajo", d.pos, 0.65)
+			local p = d.pos + d.dir * 2
+			Dibujo.humareda(p, Color3.fromRGB(28, 14, 40), 4 + d.rework * 2, 9, 1.3, 0.45)
+			anillo(atravesado(p, d.dir), 2.4, 0.5, 0.5, d.color, 0.18)
+			sonido("soplo", d.pos, 0.9, 0.7)
 		end,
 		function(d)
 			local p = centroDe(d) + d.dir * 3 + ARRIBA
@@ -1239,6 +1235,90 @@ local VFX: { [string]: { (Datos) -> () } } = {
 }
 Ataques.VFX = VFX
 
+-- ===== Golpe básico de cerca de cada poder, con el arma que forma en la mano =====
+local CERCA: { [string]: (Datos) -> () } = {
+	Fuego = function(d) -- tajo que deja una lengua de fuego
+		local lado = tajo(d, 8, 3)
+		arco(mirando(d, 25 * lado), 9.4, -64 * lado, 92 * lado, 1, d.color2, BLANCO, 0.28)
+		for i = -1, 1 do
+			local p = centroDe(d) + (CFrame.Angles(0, i * 0.6, 0) * d.dir) * 7
+			particulas(p, d.color, d.color2, 4 + d.rework * 2, 11, 1.4, 0.45, LLAMA, -10)
+		end
+		sonido("tajo", d.pos, 0.95)
+		sonido("soplo", d.pos, 1.5, 0.5)
+	end,
+	Hielo = function(d) -- punzada que se quiebra en esquirlas
+		task.wait(0.1)
+		local c = centroDe(d)
+		local fin = c + d.dir * d.alcance
+		trazo({ c + d.dir * 2, c + d.dir * d.alcance * 0.6, fin }, 1.7, d.color, BLANCO, 0.03, 0.22, nil, function(f)
+			return if f < 0.99 then 0.4 + f * 0.6 else 0
+		end)
+		astillas(fin - d.dir, d.color, d.color2, 4 + d.rework * 2, 4.5, 0.28, true)
+		estrella(fin, 2.6 + d.rework, d.color2, 0.18, 8)
+		particulas(fin, d.color2, BLANCO, 6, 8, 1.7, 0.6, HUMO)
+		sonido("filo", d.pos, 1.7, 0.7)
+		sonido("chasquido", d.pos, 1.5, 0.7)
+	end,
+	Rayo = function(d) -- la jabalina descarga en la punta
+		task.wait(0.07)
+		local c = centroDe(d)
+		local fin = c + d.dir * d.alcance
+		trazo({ c + d.dir * 2, c:Lerp(fin, 0.5), fin }, 1.1, BLANCO, d.color, 0.02, 0.16)
+		rayo(c + d.dir * 2, fin, d.color, 0.5, 0.18)
+		for _ = 0, d.rework + 1 do
+			rayo(fin - d.dir * 2, fin + azar:NextUnitVector() * 4, d.color2, 0.18, 0.18, 0.6)
+		end
+		estrella(fin, 3 + d.rework, d.color2, 0.16, 4, azar:NextNumber(0, 90))
+		sonido("chasquido", d.pos, 2, 0.7)
+		sonido("filo", d.pos, 1.9, 0.5)
+	end,
+	Runas = function(d) -- puñetazo: onda de choque y piedras
+		task.wait(0.12)
+		local p = centroDe(d) + d.dir * 5.5
+		anillo(atravesado(p, d.dir), 0.8, 5 + d.rework, 1.2, d.color, 0.28)
+		anillo(atravesado(p + d.dir * 2, d.dir), 0.5, 3.4 + d.rework, 0.6, d.color2, 0.22)
+		estrella(p, 4.6 + d.rework, d.color, 0.2, 8, azar:NextNumber(0, 45))
+		escombros(p + d.dir * 2, Color3.fromRGB(72, 74, 86), 4 + d.rework * 2, 4)
+		if Animaciones.paso(d.quien) == 3 then -- el mazazo parte el piso
+			grietas(p, 6, d.color, 5)
+			sacudir(0.2, p)
+		end
+		sonido("golpazo", d.pos, 1.5, 0.8)
+		sonido("rocas", d.pos, 1.7, 0.4)
+	end,
+	Maldicion = function(d) -- corte con llamas verdes
+		local lado = tajo(d, 8.2, 2.8)
+		arco(mirando(d, 25 * lado), 9.6, -56 * lado, 94 * lado, 0.9, d.color2, d.color, 0.3)
+		particulas(centroDe(d) + d.dir * 6.5, d.color, Color3.fromRGB(30, 70, 40), 10 + d.rework * 4, 9, 1.7, 0.6, LLAMA, -8)
+		sonido("tajo", d.pos, 0.82)
+		sonido("soplo", d.pos, 0.8, 0.5)
+	end,
+	Sombra = function(d)
+		local lado = otroLado(d)
+		task.wait(0.08)
+		for i = -1, 1 do -- tres garras negras con filo violeta
+			local base = mirando(d, 35 * lado) * CFrame.new(0, i * 1.7, 0)
+			arco(base, 9, 62 * lado, -62 * lado, 1.7, NEGRO, d.color2, 0.28, 0)
+			arco(base, 9.5, 62 * lado, -62 * lado, 0.55 + d.rework * 0.2, d.color, BLANCO, 0.26)
+		end
+		sonido("tajo", d.pos, 0.65)
+	end,
+	Cosmos = function(d) -- el disco deja tres órbitas de colores
+		local lado = otroLado(d)
+		task.wait(0.07)
+		local base = mirando(d, 20 * lado)
+		for i, color in { d.color, Color3.fromRGB(255, 230, 90), d.color2 } do
+			arco(base * CFrame.new(0, (i - 2) * 0.75, 0), 9.4 - math.abs(i - 2) * 0.6, -86 * lado, 86 * lado, 1.2, color, BLANCO, 0.22 + i * 0.03)
+		end
+		estrella(centroDe(d) + d.dir * 8, 3.4 + d.rework, d.color2, 0.2, 4, 45)
+		particulas(centroDe(d) + d.dir * 6, d.color2, d.color, 8 + d.rework * 3, 11, 0.8, 0.45)
+		Dibujo.polvo(centroDe(d), 3)
+		sonido("filo", d.pos, 1.5)
+		sonido("magia", d.pos, 2.2, 0.3)
+	end,
+}
+
 -- ===== Reworks =====
 -- Remate del Rework II: cada reliquia termina a su manera.
 local REMATES: { [string]: (Vector3, Color3, Color3, Vector3) -> () } = {
@@ -1417,13 +1497,14 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 	end
 end
 
-function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean)
+-- `cerca`: es el golpe básico de un poder con su arma.
+function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean, cerca: boolean?)
 	local f = Habilidades.Familias[familia]
-	local fn = VFX[familia] and VFX[familia][indice]
+	local fn = if cerca then CERCA[familia] else VFX[familia] and VFX[familia][indice]
 	if not f or not fn then
 		return
 	end
-	local h = f.habilidades[indice]
+	local h = if cerca and f.cerca then f.cerca else f.habilidades[indice]
 	local area = Config.areaRework(rework)
 	local color, color2 = colores(familia, rareza)
 	if rareza >= 5 and indice > 1 then

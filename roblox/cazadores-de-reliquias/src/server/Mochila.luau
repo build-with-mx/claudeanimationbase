@@ -67,7 +67,7 @@ function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: numbe
 	local nueva = Instance.new("Tool")
 	nueva.RequiresHandle = false
 	nueva.CanBeDropped = false
-	nueva.ManualActivationOnly = Config.Objetos[id] == nil -- los ataques tienen sus propios botones
+	nueva.ManualActivationOnly = Config.Objetos[id] == nil -- los golpes los manda el cliente (Remotos.Usar), no la herramienta
 	rotular(nueva, id, cantidad, estrellas or 0)
 	nueva:SetAttribute("Id", id)
 	if Config.Objetos[id] then
@@ -105,6 +105,12 @@ function Mochila.llenar(j: Player, arma: string, poder: string, reliquias: { [st
 	for _, familia in resto do
 		reliquia(familia)
 	end
+end
+
+-- Lo que lleva en la mano en este instante.
+function Mochila.enMano(j: Player): string?
+	local t = if j.Character then j.Character:FindFirstChildOfClass("Tool") else nil
+	return if t then idDe(t) else nil
 end
 
 function Mochila.empunar(j: Player, id: string)

@@ -35,9 +35,9 @@ local AL_FRENTE = gira(0, 90) -- cilindro que mira a -Z
 type Pon = (tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, forma: Enum.PartType?) -> (Part, Weld)
 export type Satelite = { w: Weld, radio: number, fase: number, centro: CFrame }
 
--- Mesa de trabajo: devuelve el modelo y la función que le pega piezas. `k` agranda todo.
-local function taller(base: BasePart, nombre: string, origen: CFrame, k: number): (Model, Pon)
-	local m = Instance.new("Model")
+-- Mesa de trabajo: devuelve el modelo y la función que le pega piezas. `k` agranda todo. `en` = agregar a un modelo que ya existe.
+local function taller(base: BasePart, nombre: string, origen: CFrame, k: number, en: Model?): (Model, Pon)
+	local m = en or Instance.new("Model")
 	m.Name = nombre
 	return m, function(tam, cf, color, material, forma)
 		local p = Instance.new("Part")
@@ -268,6 +268,171 @@ local ARMAS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 	end,
 }
 
+-- ===== Armas conjuradas ===== : la que cada poder forma en la mano derecha. Mismas reglas que las armas.
+local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
+	-- Hoja que ondula como una llama, con guarda de cuernos de carbón.
+	Fuego = function(pon, c1, c2, brillo, despierta)
+		local carbon = rgb(40, 27, 27)
+		pon(V(0.32, 0.34, 1.3), P(0, 0, 0), carbon, PIEDRA)
+		pon(V(0.36, 0.44, 0.44), P(0, 0, 0.78) * FILO, c1)
+		for _, y in { -1, 1 } do
+			pon(V(0.3, 1.05, 0.34), P(0, y * 0.52, -0.82) * gira(y * 26), carbon, PIEDRA)
+			pon(V(0.2, 0.62, 0.22), P(0, y * 1.08, -1.24) * gira(y * 58), c1)
+			if despierta >= 1 then -- lenguas de fuego a los lados
+				pon(V(0.12, 0.3, 1.5), P(0, y * 0.74, -2.5) * gira(y * 24), brillo)
+			end
+		end
+		pon(V(0.42, 0.52, 0.52), P(0, 0, -0.82) * FILO, brillo)
+		for k = 0, 5 do
+			local lado = if k % 2 == 0 then 1 else -1
+			local ancho = 1.02 - k * 0.11
+			local cf = P(0, lado * 0.12, -1.55 - k * 0.74) * gira(lado * 13)
+			pon(V(0.1, ancho, 0.9), cf, c1)
+			pon(V(0.17, ancho * 0.44, 0.94), cf, c2)
+		end
+		return (pon(V(0.13, 0.42, 1.05), P(0, 0.08, -6.1) * gira(-8), c2))
+	end,
+	-- Lanza de cristal con la punta de un solo carámbano.
+	Hielo = function(pon, c1, c2, brillo, despierta)
+		pon(V(0.26, 0.26, 7), P(0, 0, -0.5), c1, VIDRIO)
+		pon(V(0.12, 0.12, 6.9), P(0, 0, -0.5), c2)
+		for i, z in { 2.9, 1.1, -1.2, -3.1 } do
+			pon(V(0.44, 0.44, 0.44), P(0, 0, z) * gira(45, 0, 45), if i % 2 == 0 then brillo else c2, if i % 2 == 0 then NEON else VIDRIO)
+		end
+		for _, y in { -1, 1 } do -- esquirlas que abrazan la punta
+			pon(V(0.2, 0.36, 1.9), P(0, y * 0.62, -4.5) * gira(y * 24), c2, VIDRIO)
+			pon(V(0.14, 0.2, 1.3), P(0, y * 0.42, -3.7) * gira(y * 40), c1)
+			if despierta >= 1 then
+				pon(V(0.2, 0.3, 1.5), P(y * 0.5, 0, -4.2) * gira(0, -y * 34), brillo)
+			end
+		end
+		pon(V(0.36, 0.92, 2.2), P(0, 0, -5.3), c1, VIDRIO)
+		pon(V(0.4, 0.32, 2.4), P(0, 0, -5.4), c2)
+		return (pon(V(0.24, 0.66, 0.66), P(0, 0, -6.6) * FILO, c1))
+	end,
+	-- Un relámpago tieso: zigzag hacia adelante y hacia atrás de la empuñadura.
+	Rayo = function(pon, c1, c2, brillo, despierta)
+		pon(V(0.32, 0.36, 1.2), P(0, 0, 0), rgb(48, 44, 82), METAL)
+		for _, z in { -0.66, 0.66 } do
+			pon(V(0.44, 0.52, 0.18), P(0, 0, z), c2, METAL)
+		end
+		for _, lado in { -1, 1 } do
+			local y, z = 0, lado * 0.72
+			for k = 1, if lado < 0 then 5 else 3 do
+				local largo = if lado < 0 then 1.3 - k * 0.08 else 0.85
+				local ang = if k == 1 then 14 elseif k % 2 == 0 then -30 else 30
+				local a = math.rad(ang)
+				local dy, dz = math.sin(a) * largo, lado * math.cos(a) * largo
+				local cf = P(0, y + dy / 2, z + dz / 2) * gira(-lado * ang)
+				local ancho = 0.52 - k * 0.06
+				pon(V(0.18, ancho, largo + 0.16), cf, c1)
+				pon(V(0.24, ancho * 0.42, largo + 0.14), cf, BLANCO)
+				if k == 2 or (k == 4 and despierta >= 1) then -- ramita que se escapa
+					pon(V(0.12, 0.16, 0.9), P(0, y + 0.4, z + lado * 0.3) * gira(-lado * 48), if despierta >= 1 then brillo else c2)
+				end
+				y += dy
+				z += dz
+			end
+		end
+		return (pon(V(0.16, 0.34, 1.3), P(0, 0.42, -6.5) * gira(-12), c2))
+	end,
+	-- Guantelete de roca: nudillos, vetas encendidas y una runa en el dorso.
+	Runas = function(pon, c1, c2, brillo, despierta)
+		local roca, clara = rgb(66, 68, 80), rgb(108, 110, 124)
+		pon(V(1.75, 1.35, 1.9), P(0, -0.35, 0), roca, PIEDRA)
+		pon(V(1.82, 0.16, 1.97), P(0, -0.55, 0), c1)
+		for i = 0, 3 do
+			pon(V(1.3, 0.55, 0.42), P(0.12, -1.15, -0.72 + i * 0.48), clara, PIEDRA)
+		end
+		pon(V(0.55, 1, 0.6), P(-0.72, -0.6, -0.78) * gira(0, 0, 14), clara, PIEDRA)
+		pon(V(0.14, 0.86, 0.86), P(0.9, -0.2, 0) * FILO, c1)
+		pon(V(0.2, 0.42, 0.42), P(0.9, -0.2, 0) * FILO, c2)
+		pon(V(1.5, 1.35, 1.5), P(0, 1.05, 0), roca, PIEDRA) -- el antebrazo
+		pon(V(1.6, 0.16, 1.6), P(0, 1.05, 0), c1)
+		pon(V(1.8, 0.34, 1.8), P(0, 1.72, 0), clara, PIEDRA)
+		if despierta >= 1 then -- picos de cristal en el codo y los nudillos
+			for _, z in { -0.5, 0.5 } do
+				pon(V(0.4, 1.3, 0.4), P(0.85, 1.7, z) * gira(-z * 30, 0, -34), brillo)
+				pon(V(0.3, 0.6, 0.3), P(0.2, -1.55, z), brillo)
+			end
+		end
+		return (pon(V(1.2, 0.2, 1.75), P(0.12, -0.92, 0), c2))
+	end,
+	-- Khopesh: la espada curva de los faraones, con el filo encendido.
+	Maldicion = function(pon, c1, c2, brillo, despierta)
+		local bronce, oscuro = rgb(186, 138, 62), rgb(36, 46, 34)
+		pon(V(0.3, 0.36, 1.3), P(0, 0, 0.05), oscuro, CUERO)
+		for i = 0, 2 do
+			pon(V(0.35, 0.42, 0.12), P(0, 0, -0.42 + i * 0.44), bronce, METAL)
+		end
+		pon(V(0.4, 0.5, 0.36), P(0, 0, 0.86), bronce, METAL)
+		pon(V(0.3, 0.3, 0.3), P(0, 0, 1.08), c1, NEON, BOLA)
+		pon(V(0.34, 1.05, 0.26), P(0, 0, -0.74), bronce, METAL)
+		pon(V(0.2, 0.36, 1.2), P(0, 0, -1.4), bronce, METAL)
+		local y, z, ang = 0, -1.9, -46
+		local punta: Part? = nil
+		for k = 0, 6 do
+			local a = math.rad(ang)
+			local cf = P(0, y + math.sin(a) * 0.36, z - math.cos(a) * 0.36) * gira(ang)
+			pon(V(0.17, 0.62 - math.abs(k - 3) * 0.05, 0.84), cf, bronce, METAL)
+			punta = pon(V(0.1, 0.2, 0.86), cf * P(0, -0.34, 0), c1)
+			if k == 3 then -- ojo del faraón
+				pon(V(0.24, 0.26, 0.26), cf * FILO, brillo)
+			elseif despierta >= 1 and k % 2 == 0 then
+				pon(V(0.12, 0.3, 0.3), cf * P(0, 0.32, 0) * FILO, c2)
+			end
+			y += math.sin(a) * 0.72
+			z -= math.cos(a) * 0.72
+			ang += 17
+		end
+		pon(V(0.12, 0.42, 0.42), P(0, y, z) * gira(ang) * FILO, c1)
+		return punta :: Part
+	end,
+	-- Tres garras negras con filo violeta que salen de un puño de sombra.
+	Sombra = function(pon, c1, c2, brillo, despierta)
+		local noche = rgb(13, 8, 20)
+		pon(V(1.35, 1.2, 1.35), P(0, 0.05, 0), noche, LISO)
+		pon(V(1.42, 0.16, 1.42), P(0, 0.42, 0), c1)
+		pon(V(0.14, 0.62, 0.62), P(0.7, -0.05, 0) * FILO, if despierta >= 1 then brillo else c1)
+		local punta: Part? = nil
+		for i = -1, 1 do
+			local largo = if i == 0 then 1.3 else 1.1
+			local y, z, ang = 0.05, -0.5, 16
+			for k = 0, 3 do
+				local a = math.rad(ang)
+				local cf = P(i * (0.42 + k * 0.05), y + math.sin(a) * largo / 2, z - math.cos(a) * largo / 2) * gira(ang)
+				pon(V(0.2 - k * 0.03, 0.42 - k * 0.09, largo + 0.1), cf, noche, LISO)
+				punta = pon(V(0.12 - k * 0.015, 0.15 - k * 0.015, largo + 0.12), cf * P(0, -0.24 + k * 0.045, 0), c1)
+				y += math.sin(a) * largo
+				z -= math.cos(a) * largo
+				ang -= 17
+			end
+			if despierta >= 1 then -- espinas sobre los nudillos
+				pon(V(0.16, 0.7, 0.24), P(i * 0.42, 0.85, -0.45) * gira(-24), c2)
+			end
+		end
+		return punta :: Part
+	end,
+	-- Un aro de cuchillas con un planeta flotando en medio.
+	Cosmos = function(pon, c1, c2, brillo, despierta)
+		local noche, plata = rgb(24, 18, 52), rgb(186, 196, 230)
+		local centro = P(0, 0, -1.95)
+		local planeta = pon(V(1, 1, 1), centro, rgb(255, 214, 150), LISO, BOLA)
+		pon(V(1.12, 1.12, 1.12), centro, c2, CAMPO, BOLA)
+		aroFijo(planeta, gira(24, 0, 34), 0.86, 0.22, rgb(255, 230, 120))
+		aroFijo(planeta, DE_PIE, 2.06, 0.5, c1)
+		for i = 0, 7 do
+			local cf = centro * gira(i * 45)
+			pon(V(0.24, 1.32, 0.42), cf * P(0, 0, -1.6), if i % 2 == 0 then noche else plata, METAL)
+			if i ~= 4 then -- la cuchilla que quedaría en la mano
+				pon(V(0.12, 0.62, 0.62), cf * P(0, 0, -1.95) * FILO, if i % 2 == 0 then c1 elseif despierta >= 1 then brillo else c2)
+			end
+		end
+		pon(V(0.36, 0.44, 1), P(0, 0, -0.15), noche, CUERO)
+		return planeta
+	end,
+}
+
 -- ===== Poderes ===== : su reliquia flota sobre la mano. `t` = tamaño.
 local PODERES: { [string]: (Pon, Color3, Color3, number) -> Part } = {
 	Hielo = function(pon, c1, c2, t)
@@ -318,27 +483,34 @@ local function poderNormal(pon: Pon, c1: Color3, c2: Color3, t: number): Part
 	return (pon(Vector3.one * 1.1 * t, P(0, 0, 0), c1, NEON, BOLA))
 end
 
--- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada).
-function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number): (Model, { Satelite })
+-- Lo que flota sobre la palma izquierda: la reliquia del poder. Devuelve los cristales que giran a su alrededor (con rework).
+local PALMA = P(0, -0.55, -1.05)
+local function orbe(m: Model, palma: BasePart, familia: string, brillo: Color3, despierta: number): { Satelite }
+	local f = Habilidades.Familias[familia]
+	local t = 0.68 + despierta * 0.14
+	local _, pon = taller(palma, "EnMano", PALMA, 1, m)
+	local bola = (PODERES[familia] or poderNormal)(pon, f.color, f.color2, t)
+	local llama = familia == "Fuego" or familia == "Maldicion"
+	chispas(bola, f.color, f.color2, if llama then 0.8 else 0.5, 10 + despierta * 5, if llama then LLAMA else nil)
+	local satelites: { Satelite } = {}
+	for i = 1, despierta * 3 do
+		local _, w = pon(V(0.2, 0.2, 0.2) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then f.color else brillo)
+		table.insert(satelites, { w = w, radio = 0.95 + despierta * 0.2, fase = i / (despierta * 3) * math.pi * 2, centro = PALMA })
+	end
+	return satelites
+end
+
+-- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada). Un poder forma su arma ahí y flota sobre `palma`.
+function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite })
 	local f = Habilidades.Familias[familia]
 	local r = Botin.Rarezas[rareza]
 	local brillo = if rareza >= 2 then r.color else f.color2
-	local satelites: { Satelite } = {}
-	local punta: Part
-	local m: Model, pon: Pon
-	if f.tipo == "arma" then
-		m, pon = taller(base, "EnMano", origen, 1)
-		punta = ARMAS[familia](pon, f.color, f.color2, brillo, despierta)
-	else
-		local centro = origen * P(0, -1.25, 0)
-		m, pon = taller(base, "EnMano", centro, 1)
-		punta = (PODERES[familia] or poderNormal)(pon, f.color, f.color2, 1 + despierta * 0.22)
+	local m, pon = taller(base, "EnMano", origen, 1)
+	local punta = (ARMAS[familia] or CONJUROS[familia])(pon, f.color, f.color2, brillo, despierta)
+	local satelites = if f.tipo == "poder" and palma then orbe(m, palma, familia, brillo, despierta) else {}
+	if f.tipo == "poder" then -- es energía: siempre suelta algo
 		local llama = familia == "Fuego" or familia == "Maldicion"
-		chispas(punta, f.color, f.color2, if llama then 1.1 else 0.7, 16 + despierta * 8, if llama then LLAMA else nil)
-		for i = 1, despierta * 3 do -- cristales que giran alrededor
-			local _, w = pon(V(0.24, 0.24, 0.24) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then f.color else brillo)
-			table.insert(satelites, { w = w, radio = 1.25 + despierta * 0.25, fase = i / (despierta * 3) * math.pi * 2, centro = centro })
-		end
+		chispas(punta, f.color, f.color2, if llama then 0.9 else 0.45, if llama then 14 else 9, if llama then LLAMA else nil)
 	end
 	if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
 		chispas(punta, f.color, brillo, 1.5, 26, LLAMA)
@@ -353,8 +525,8 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 end
 
 local AGARRE = P(0, -0.15, 0)
--- Lo que se lleva en la mano: "Espada|3" (reliquia) o "PocionVida" (objeto).
-function Modelos.enMano(mano: BasePart, clave: string, despierta: number): (Model?, { Satelite })
+-- Lo que se lleva en la mano derecha: "Espada|3" (reliquia) o "PocionVida" (objeto). `palma` = la izquierda, donde flota un poder.
+function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma: BasePart?): (Model?, { Satelite })
 	local objeto = Config.Objetos[clave]
 	if objeto then
 		local m, pon = taller(mano, "EnMano", AGARRE, 1)
@@ -370,7 +542,7 @@ function Modelos.enMano(mano: BasePart, clave: string, despierta: number): (Mode
 	end
 	local familia, rareza = Botin.leer(clave)
 	if familia and Habilidades.Familias[familia] then
-		return Modelos.reliquia(mano, AGARRE, familia, rareza, despierta)
+		return Modelos.reliquia(mano, AGARRE, familia, rareza, despierta, palma)
 	end
 	return nil, {}
 end
