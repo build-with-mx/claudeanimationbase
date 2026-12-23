@@ -18,6 +18,7 @@ Dibujo.carpeta = carpeta
 
 local BLANCO = Color3.new(1, 1, 1)
 local NEON = Enum.Material.Neon
+local LISA = Enum.SurfaceType.Smooth -- las piezas creadas desde código traen bolitas de bloque de juguete arriba
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLOQUE, BOLA, CILINDRO = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
 local HUMO = "rbxasset://textures/particles/smoke_main.dds"
@@ -108,6 +109,7 @@ local function parte(forma: Enum.PartType, tam: Vector3, cf: CFrame, color: Colo
 	p.Color = color
 	p.Material = material or NEON
 	p.Transparency = transp or 0
+	p.TopSurface, p.BottomSurface = LISA, LISA
 	p.Parent = carpeta
 	return p
 end

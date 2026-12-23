@@ -15,12 +15,7 @@ local ARRIBA = Vector3.new(0, 1, 0)
 local yo = Players.LocalPlayer
 local Cine = {}
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "Cine"
-gui.ResetOnSpawn = false
-gui.ScreenInsets = Enum.ScreenInsets.None
-gui.DisplayOrder = 5
-gui.Parent = yo:WaitForChild("PlayerGui")
+local gui = Piezas.pantalla("Cine", 5, Enum.ScreenInsets.None)
 
 local function pantalla(): Vector2
 	local cam = workspace.CurrentCamera

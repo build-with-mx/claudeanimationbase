@@ -244,7 +244,7 @@ function Jugadores.darExp(j: Player, cantidad: number)
 		if h and h.Health > 0 then
 			h.Health = h.MaxHealth
 		end
-		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! Tienes {p.puntos} puntos para repartir (M)`, "nivel")
+		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! Tienes {p.puntos} puntos para repartir en el menú 🎒`, "nivel")
 		local pos = Jugadores.posicion(j)
 		if pos then
 			Combate.efecto("nivel", pos, { pos = pos })
@@ -274,6 +274,9 @@ end
 
 -- Misiones que quizá ya cumpliste antes de que te tocaran.
 local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
+	punto = function(p) -- ya repartió alguno
+		return p.puntos < (p.nivel - 1) * Config.PuntosPorNivel
+	end,
 	usar = function(p)
 		return mejorNivel(p, "poder") >= 2
 	end,

@@ -25,7 +25,7 @@ local reliquias: { [string]: number } = {} -- familia -> rareza
 local equipo: { [string]: boolean } = {} -- "cabeza|JefePiedra"
 local ANCHO, ALTO, W = 860, 470, 664
 
-local menu = marco(Interfaz.gui, UDim2.fromOffset(ANCHO, ALTO), UDim2.fromScale(0.5, 0.5), FONDO, 0.03)
+local menu = marco(Interfaz.lienzo, UDim2.fromOffset(ANCHO, ALTO), UDim2.fromScale(0.5, 0.5), FONDO, 0.03)
 menu.AnchorPoint = Vector2.new(0.5, 0.5)
 redondo(menu, 18)
 borde(menu, ORO, 3)
@@ -35,7 +35,7 @@ menu.ZIndex = 5
 -- En pantallas chicas el menú crece hasta casi llenarlas: así los botones se pueden tocar.
 local propia = Instance.new("UIScale")
 propia.Parent = menu
-local general = Interfaz.gui:FindFirstChildOfClass("UIScale") :: UIScale
+local general = Interfaz.escala
 local function ajustar()
 	local v = Interfaz.gui.AbsoluteSize -- lo que queda libre: sin la barra de Roblox ni la muesca del celular
 	if v.Y > 0 then
@@ -567,7 +567,7 @@ local PESTANAS = {
 	{ "Reliquias", "🗡️ Reliquias" }, { "Mejoras", "🔨 Mejoras" }, { "Poderes", "🔮 Poderes" }, { "Equipo", "🧥 Equipo" }, { "Secretos", "🗝️ Secretos" },
 	{ "Exclusivos", "💎 Exclusivos" }, { "Tienda", "🛒 Tienda" }, { "Probabilidades", "🎲 Botín" }, { "Guia", "📖 Guía" }, { "Ajustes", "⚙️ Ajustes" },
 }
-if RunService:IsStudio() then
+if Remotos.Probar then
 	table.insert(PESTANAS, { "Pruebas", "🧪 Pruebas" })
 end
 local pestanas: { [string]: TextButton } = {}

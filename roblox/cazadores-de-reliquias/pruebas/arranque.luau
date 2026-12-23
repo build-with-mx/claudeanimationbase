@@ -22,10 +22,28 @@ for f, x in Hab.Familias do
 	local a, b = Hab.Familias[x.fuerteContra or ""], Hab.Familias[x.debilContra or ""]
 	revisar(f .. ": 4 habilidades y ventajas que cuadran", #x.habilidades == 4 and (if x.origen == "pase" then a == nil and b == nil else a and b and a.debilContra == f and b.fuerteContra == f and a.tipo == x.tipo))
 end
+-- daño por segundo en papel (sin suerte de por medio): lo que se compra no puede pegar más que lo que se gana
+local porSegundo, sumas = {}, { arma = 0, poder = 0 }
+for f, x in Hab.Familias do
+	porSegundo[f] = 0
+	for _, h in x.habilidades do porSegundo[f] += h.dano * (h.golpes or 1) / h.espera end
+	sumas[x.tipo] += porSegundo[f]
+end
+for f, x in Hab.Familias do
+	if x.origen == "pase" then
+		local r = porSegundo[f] / (sumas[x.tipo] / 7)
+		revisar(f .. " (de pago) no pega más que el promedio", r <= 1, string.format("%.0f%%", r * 100))
+	end
+end
 revisar("Ataques en total (14 reliquias × 4)", total == 56 and #Hab.Orden == 14, total)
 local poses = {}
 for f, x in Hab.Familias do for i, h in x.habilidades do if not h.pose then table.insert(poses, f .. i) end end end
 revisar("Cada ataque tiene su animación", #poses == 0, table.concat(poses, " "))
+
+-- lo que Roblox pone mal de fábrica si el archivo del lugar no lo dice
+local sv = M.servicios
+revisar("El lugar tiene sombras, chat nuevo y cámara con tope", sv.Lighting.GlobalShadows and sv.Lighting.LightingStyle == M.Enum.LightingStyle.Realistic and sv.TextChatService.ChatVersion == M.Enum.ChatVersion.TextChatService and sv.StarterPlayer.CameraMaxZoomDistance <= 100)
+revisar("El lugar no activa el bloqueo de cámara con Shift (esa tecla esquiva) ni aparece a nadie antes de tiempo", sv.StarterPlayer.EnableMouseLockOption == false and sv.Players.CharacterAutoLoads == false)
 
 -- niveles de reliquia: desbloqueos, reworks y su aspecto
 revisar("Nivel de reliquia: 1 al empezar y 50 al tope", Config.nivelReliquia(0) == 1 and Config.nivelReliquia(1e9) == 50 and Config.nivelReliquia(Config.expHasta(9)) == 9 and Config.nivelReliquia(Config.expHasta(9) - 1) == 8)

@@ -314,6 +314,7 @@ function Escenas.victoria(pos: Vector3, icono: string)
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
 	t.Text = icono
+	t.TextColor3 = BLANCO
 	t.TextScaled = true
 	t.Parent = b
 	animar(b, 0.5, { Size = UDim2.fromScale(6, 6), StudsOffset = Vector3.new(0, 4, 0) }, Enum.EasingStyle.Elastic)

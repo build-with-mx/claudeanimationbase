@@ -15,6 +15,7 @@ local TELA, PASTO, CUERO, LISO = Enum.Material.Fabric, Enum.Material.Grass, Enum
 local MADERA, VIDRIO, CAMPO = Enum.Material.Wood, Enum.Material.Glass, Enum.Material.ForceField
 local BLOQUE, BOLA, CIL, CUNA = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
 local NEGRO, BLANCO = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+local LISA = Enum.SurfaceType.Smooth
 local LLAMA = Dibujo.LLAMA
 
 local function V(x: number, y: number, z: number): Vector3
@@ -47,6 +48,7 @@ local function taller(base: BasePart, nombre: string, origen: CFrame, k: number)
 		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 		p.CastShadow = false
 		p.Massless = true
+		p.TopSurface, p.BottomSurface = LISA, LISA
 		local w = Instance.new("Weld")
 		w.Part0, w.Part1 = base, p
 		w.C0 = origen * CFrame.new(cf.Position * k) * cf.Rotation

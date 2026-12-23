@@ -19,7 +19,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sourcemap import desde_arbol  # noqa: E402
 
 SCRIPTS = {"Script", "LocalScript", "ModuleScript"}
-ENUMS = {"ScreenOrientation": {"LandscapeSensor": 2}}  # en el archivo van como número
+ENUMS = {  # en el archivo van como número
+    "ScreenOrientation": {"LandscapeSensor": 2},
+    "LightingStyle": {"Realistic": 0, "Soft": 1},
+    "ChatVersion": {"TextChatService": 1},
+}
+# Lo que un lugar hecho por código trae mal de fábrica si no se escribe (valores medidos en Roblox 0.751):
+# sin sombras, chat viejo y cámara que se aleja 400 studs. Studio lo pone bien sólo en los lugares que crea él.
+DE_FABRICA = {
+    "Lighting": ("GlobalShadows", "LightingStyle"),
+    "TextChatService": ("ChatVersion",),
+    "StarterPlayer": ("CameraMaxZoomDistance",),
+    "StarterGui": ("ScreenOrientation",),
+}
 _contador = 0
 
 
@@ -36,10 +48,12 @@ def item(raiz: Path, nodo: dict, arbol: dict) -> str:
     for nombre, valor in arbol.get("$properties", {}).items():
         if isinstance(valor, bool):
             props += f'<bool name="{nombre}">{str(valor).lower()}</bool>'
+        elif isinstance(valor, (int, float)):
+            props += f'<float name="{nombre}">{valor}</float>'
         elif valor in ENUMS.get(nombre, {}):
             props += f'<token name="{nombre}">{ENUMS[nombre][valor]}</token>'
         else:
-            raise ValueError(f"{nodo['name']}.{nombre}: sólo se admiten propiedades true/false y las de ENUMS")
+            raise ValueError(f"{nodo['name']}.{nombre}: sólo se admiten true/false, números con decimales y las de ENUMS")
     if clase in SCRIPTS:
         rutas = [p for p in nodo.get("filePaths", []) if p.endswith((".luau", ".lua"))]
         fuente = (raiz / rutas[0]).read_text(encoding="utf-8") if rutas else ""
@@ -55,6 +69,11 @@ def main() -> None:
         sys.exit("uso: construir_lugar.py <carpeta del juego con default.project.json>")
     raiz = Path(sys.argv[1]).resolve()
     proyecto = json.loads((raiz / "default.project.json").read_text(encoding="utf-8"))
+    for servicio, nombres in DE_FABRICA.items():
+        puestas = proyecto["tree"].get(servicio, {}).get("$properties", {})
+        for nombre in nombres:
+            if nombre not in puestas:
+                print(f"Aviso: falta {servicio}.{nombre} en default.project.json; Roblox usará su valor de fábrica")
     arbol = desde_arbol(raiz, proyecto["name"], proyecto["tree"], False)
     servicios = "".join(item(raiz, h, proyecto["tree"].get(h["name"], {})) for h in arbol.get("children", []))
     salida = raiz / f'{proyecto["name"]}.rbxlx'

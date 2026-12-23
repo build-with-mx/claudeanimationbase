@@ -30,6 +30,17 @@ function Piezas.mayusculas(t: string): string
 	return (string.gsub(string.upper(t), "[\xC2-\xF4][\x80-\xBF]*", ALTAS))
 end
 
+-- Una pantalla completa. El orden va escrito a propósito: las que se crean desde código no traen «Sibling», y sin él un panel tapa a sus propios botones.
+function Piezas.pantalla(nombre: string, orden: number, bordes: Enum.ScreenInsets): ScreenGui
+	local g = Instance.new("ScreenGui")
+	g.Name = nombre
+	g.ResetOnSpawn = false
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	g.ScreenInsets = bordes
+	g.DisplayOrder = orden -- los botones táctiles de Roblox van en 0
+	g.Parent = yo:WaitForChild("PlayerGui")
+	return g
+end
 function Piezas.redondo(g: GuiObject, r: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, r)
@@ -71,6 +82,7 @@ function Piezas.boton(padre: Instance, t: string, tam: UDim2, pos: UDim2, color:
 	local b = Instance.new("TextButton")
 	b.Size, b.Position = tam, pos
 	b.BackgroundColor3 = color
+	b.BorderSizePixel = 0
 	b.Text = t
 	b.Font = FUENTE
 	b.TextScaled = true

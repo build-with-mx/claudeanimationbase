@@ -24,27 +24,27 @@ local yo = Players.LocalPlayer
 local Interfaz = {}
 Interfaz.num, Interfaz.txt = num, txt
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "Reliquias"
-gui.ResetOnSpawn = false
-gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-gui.Parent = yo:WaitForChild("PlayerGui")
+local gui = Piezas.pantalla("Reliquias", 1, Enum.ScreenInsets.CoreUISafeInsets)
 Interfaz.gui = gui
 -- El «¡JALA!» va en su propia pantalla: mientras jalas, todo lo demás se esconde.
-local guiJalon = Instance.new("ScreenGui")
-guiJalon.Name = "Jalon"
-guiJalon.ResetOnSpawn = false
-guiJalon.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-guiJalon.DisplayOrder = 6
+local guiJalon = Piezas.pantalla("Jalon", 6, Enum.ScreenInsets.CoreUISafeInsets)
 guiJalon.Enabled = false
-guiJalon.Parent = gui.Parent
-local escala, escalaJalon = Instance.new("UIScale"), Instance.new("UIScale")
-escala.Parent, escalaJalon.Parent = gui, guiJalon
+-- Todo se mide como si la pantalla fuera de 1100 × 640 y se agranda o achica junto: un lienzo que siempre la cubre entera.
+local function crearLienzo(padre: ScreenGui): (Frame, UIScale)
+	local e = Instance.new("UIScale")
+	local l = marco(padre, UDim2.fromScale(1, 1), UDim2.new())
+	e.Parent = l
+	return l, e
+end
+local lienzo, escala = crearLienzo(gui)
+local lienzoJalon, escalaJalon = crearLienzo(guiJalon)
+Interfaz.lienzo, Interfaz.escala = lienzo, escala
 local function ajustar()
 	local cam = workspace.CurrentCamera
 	if cam then
-		escala.Scale = math.clamp(math.min(cam.ViewportSize.X / 1100, cam.ViewportSize.Y / 640), 0.55, 1.3)
-		escalaJalon.Scale = escala.Scale
+		local s = math.clamp(math.min(cam.ViewportSize.X / 1100, cam.ViewportSize.Y / 640), 0.55, 1.3)
+		lienzo.Size, lienzoJalon.Size = UDim2.fromScale(1 / s, 1 / s), UDim2.fromScale(1 / s, 1 / s)
+		escala.Scale, escalaJalon.Scale = s, s
 	end
 end
 ajustar()
@@ -53,7 +53,7 @@ if workspace.CurrentCamera then
 end
 
 -- ===== Panel de estado =====
-local estado = marco(gui, UDim2.fromOffset(270, 102), UDim2.fromOffset(12, 10))
+local estado = marco(lienzo, UDim2.fromOffset(270, 102), UDim2.fromOffset(12, 10))
 local tituloNivel = texto(estado, "Nivel 1", UDim2.fromOffset(150, 24), UDim2.new(), true)
 local monedas = texto(estado, "🪙 0", UDim2.fromOffset(115, 24), UDim2.fromOffset(155, 0), true)
 monedas.TextColor3 = ORO
@@ -69,17 +69,19 @@ local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235))
 local exp, expTxt = barra(82, 19, Color3.fromRGB(235, 180, 60))
 
 -- ===== Misión, zona y avisos =====
-local mision = marco(gui, UDim2.fromOffset(430, 38), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
+local mision = marco(lienzo, UDim2.fromOffset(430, 38), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
 redondo(mision, 10)
 local misionTxt = texto(mision, "", UDim2.new(1, -20, 1, -12), UDim2.fromOffset(10, 6))
-local zona = texto(gui, "", UDim2.fromOffset(480, 44), UDim2.new(0.5, 0, 0, 92))
+local zona = texto(lienzo, "", UDim2.fromOffset(480, 44), UDim2.new(0.5, 0, 0, 92))
 zona.TextTransparency = 1
 zona.TextStrokeTransparency = 1
-local avisos = marco(gui, UDim2.fromOffset(480, 160), UDim2.new(0.5, 0, 0, 142))
+local avisos = marco(lienzo, UDim2.fromOffset(480, 160), UDim2.new(0.5, 0, 0, 142))
 local lista = Instance.new("UIListLayout")
 lista.HorizontalAlignment = Enum.HorizontalAlignment.Center
 lista.Padding = UDim.new(0, 4)
+lista.SortOrder = Enum.SortOrder.LayoutOrder
 lista.Parent = avisos
+local turno = 0
 
 local COLORES: { [string]: Color3 } = { bien = Color3.fromRGB(65, 140, 80), mal = Color3.fromRGB(165, 55, 50), nivel = Color3.fromRGB(200, 145, 35) }
 function Interfaz.avisar(t: string, tipo: string)
@@ -94,6 +96,8 @@ function Interfaz.avisar(t: string, tipo: string)
 		return
 	end
 	local a = texto(avisos, t, UDim2.new(1, -10, 0, 32), UDim2.new())
+	turno += 1
+	a.LayoutOrder = turno
 	a.BackgroundColor3 = COLORES[tipo] or COLORES.bien
 	a.BackgroundTransparency = 0.1
 	redondo(a, 9)
@@ -117,7 +121,7 @@ function Interfaz.zona(nombre: string, peligro: boolean)
 end
 
 -- ===== Jefe =====
-local jefe = marco(gui, UDim2.fromOffset(480, 34), UDim2.new(0.5, 0, 0, 54), FONDO, 0.1)
+local jefe = marco(lienzo, UDim2.fromOffset(480, 34), UDim2.new(0.5, 0, 0, 54), FONDO, 0.1)
 redondo(jefe, 9)
 local jefeBorde = borde(jefe, ORO, 2)
 local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), ORO)
@@ -139,7 +143,7 @@ end
 -- ===== Ataques: una sección para el arma y otra para el poder (también son los botones táctiles) =====
 type Ranura = { boton: TextButton, sombra: Frame, icono: TextLabel, tecla: TextLabel, tiempo: TextLabel, borde: UIStroke }
 type Seccion = { marco: Frame, borde: UIStroke, titulo: TextLabel, nivel: Frame, ranuras: { Ranura }, familia: string?, exp: number, gano: number }
-local acciones = marco(gui, UDim2.fromScale(1, 1), UDim2.new())
+local acciones = marco(lienzo, UDim2.fromScale(1, 1), UDim2.new())
 Interfaz.acciones = acciones
 local function ranura(padre: Instance): Ranura
 	local b = boton(padre, "", UDim2.fromOffset(64, 64), UDim2.new(), PANEL)
@@ -169,7 +173,7 @@ end
 local secciones: { [string]: Seccion } = { arma = seccion(), poder = seccion() }
 local esquiva = ranura(acciones)
 esquiva.icono.Text = "👟"
-local botonMenu = boton(gui, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
+local botonMenu = boton(lienzo, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
 relleno(botonMenu, 0.14)
 local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14, 0, -14))
 local function botonesDe(tipo: string): { GuiButton }
@@ -190,17 +194,22 @@ local function aparato(): string
 	return if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"
 end
 
-local tarjeta = marco(gui, UDim2.fromOffset(360, 140), UDim2.fromOffset(12, 174), FONDO, 0.05) -- premio conseguido (más abajo se llena)
+local tarjeta = marco(lienzo, UDim2.fromOffset(360, 122), UDim2.fromOffset(12, 174), FONDO, 0.05) -- premio conseguido (más abajo se llena)
 
 -- ===== Lo que ya trae Roblox =====
 -- La barra de objetos (abajo al centro), la lista de jugadores (arriba a la derecha) y el chat se dibujan SIEMPRE encima de lo nuestro.
 -- Por eso todo lo nuestro va en los huecos: ataques abajo a la derecha; vida, menú y premios arriba a la izquierda.
-local function acomodarChat(tactil: boolean, alto: number) -- alto: lo que queda libre abajo de la tarjeta de premio
+local function esCelular(): boolean
+	local cam = workspace.CurrentCamera
+	return aparato() == "tactil" and cam ~= nil and math.min(cam.ViewportSize.X, cam.ViewportSize.Y) <= 500
+end
+local function acomodarChat(alto: number) -- alto: lo que queda libre abajo de la tarjeta de premio
 	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
-	if chat then -- en pantallas táctiles, abajo taparía el control de caminar
-		chat.VerticalAlignment = if tactil then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
-		chat.WidthScale = if tactil then 1 else 0.62
-		chat.HeightScale = if tactil then 1 else math.clamp((alto - 60) / 275, 0.5, 0.8) -- mide 275 px, más la caja donde se escribe
+	if chat and not esCelular() then -- en celular el chat está cerrado hasta que lo tocan: se queda como viene
+		local tablet = aparato() == "tactil" -- abajo taparía el control de caminar
+		chat.VerticalAlignment = if tablet then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Bottom
+		chat.WidthScale = 0.62
+		chat.HeightScale = if tablet then 0.5 else math.clamp((alto - 60) / 275, 0.5, 0.8) -- mide 275 px, más la caja donde se escribe
 	end
 end
 -- Con el menú abierto y en las escenas se esconden, para que no tapen botones.
@@ -208,13 +217,15 @@ local estorban: { [string]: boolean } = {}
 local function prenderRoblox(): boolean
 	local si = next(estorban) == nil
 	GuiService.TouchControlsEnabled = si
+	-- El chat se apaga con sus propios ajustes: apagarlo con SetCoreGuiEnabled a veces lo descompone al volver.
+	local ventana, caja = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration"), TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	if ventana and caja and (si or not esCelular()) then
+		ventana.Enabled, caja.Enabled = si, si
+	end
 	return (pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) -- la vida tiene su propia barra
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, si)
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, si)
-		if si or aparato() ~= "tactil" then -- en pantallas táctiles el chat ya está cerrado
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, si)
-		end
 	end))
 end
 function Interfaz.despejar(motivo: string, si: boolean)
@@ -222,13 +233,8 @@ function Interfaz.despejar(motivo: string, si: boolean)
 	prenderRoblox()
 end
 task.spawn(function() -- al entrar, Roblox puede tardar un momento en tenerlos listos
-	local chatListo = aparato() ~= "tactil"
 	for _ = 1, 20 do
-		local listo = prenderRoblox()
-		chatListo = chatListo or (pcall(function()
-			StarterGui:SetCore("ChatActive", false) -- en celular y tablet el chat empieza cerrado: se abre con su botón de arriba
-		end))
-		if listo and chatListo then
+		if prenderRoblox() then
 			break
 		end
 		task.wait(0.5)
@@ -247,23 +253,24 @@ for _, g in { secciones.arma.marco, secciones.poder.marco, esquiva.boton } :: { 
 end
 local function acomodar()
 	local modo = aparato()
-	local cam = workspace.CurrentCamera
-	local vp = if cam then cam.ViewportSize else Vector2.new(1100, 640)
 	local libre = 78 -- alto de la barra de Roblox
 	if modo == "tactil" then -- y del botón de saltar, que empieza a 90 px del borde en celular y a 210 px en tablet
-		libre = if math.min(vp.X, vp.Y) <= 500 then 98 else 218
+		libre = if esCelular() then 98 else 218
 	end
 	-- La lista de jugadores ocupa unos 324 px (en celular no sale): lo de en medio se angosta para no quedar debajo.
-	centro = if math.min(vp.X, vp.Y) <= 500 then 480 else math.clamp(gui.AbsoluteSize.X / escala.Scale - 668 / escala.Scale, 300, 480)
-	mision.Size = UDim2.fromOffset(math.min(centro, 430), 38)
+	centro = if esCelular() then 480 else math.clamp((gui.AbsoluteSize.X - 668) / escala.Scale, 300, 480)
+	mision.Size = UDim2.fromOffset(math.min(centro, 420), 38)
 	jefe.Size = UDim2.fromOffset(centro, 34)
 	zona.Size = UDim2.fromOffset(centro, 44)
 	avisos.Size = UDim2.fromOffset(centro, 160)
-	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo.
+	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo. En tablet, abajo está el chat: va junto, pero sin letras.
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
-	botonMenu.Position = if cabe then UDim2.fromOffset(292, 10) else UDim2.fromOffset(12, 120)
-	tarjeta.Position = UDim2.fromOffset(12, if cabe then 120 else 174)
-	acomodarChat(modo == "tactil", gui.AbsoluteSize.Y - 314 * escala.Scale)
+	local corto = not cabe and modo == "tactil" and not esCelular()
+	botonMenu.Text = if corto then "🎒" else "🎒 Menú"
+	botonMenu.Size = UDim2.fromOffset(if corto then 48 else 120, if corto then 48 else 44)
+	botonMenu.Position = if cabe or corto then UDim2.fromOffset(286, 9) else UDim2.fromOffset(12, 120)
+	tarjeta.Position = UDim2.fromOffset(12, if cabe or corto then 120 else 174)
+	acomodarChat(gui.AbsoluteSize.Y - 314 * escala.Scale)
 	local f = if modo == "tactil" then 1.2 else 1
 	for _, e in tamanos do
 		e.Scale = f
@@ -345,10 +352,10 @@ end
 -- ===== Botín conseguido =====
 redondo(tarjeta, 16)
 local tarjetaBorde = borde(tarjeta, BLANCO, 4)
-local tIcono = texto(tarjeta, "", UDim2.fromOffset(90, 90), UDim2.fromOffset(14, 25))
-local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 12), true)
-local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 32), UDim2.fromOffset(112, 43), true)
-local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 50), UDim2.fromOffset(112, 80), true)
+local tIcono = texto(tarjeta, "", UDim2.fromOffset(84, 84), UDim2.fromOffset(16, 19))
+local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 29), UDim2.fromOffset(112, 9), true)
+local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 38), true)
+local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 42), UDim2.fromOffset(112, 71), true)
 Piezas.tope(tExtra, 22)
 tExtra.TextWrapped = true
 tarjeta.Visible = false
@@ -365,8 +372,8 @@ local function mostrarPremios()
 		tIcono.Text, tNombre.Text, tRareza.Text, tExtra.Text = p.icono, p.nombre, p.rareza, p.extra
 		tRareza.TextColor3, tarjetaBorde.Color = p.color, p.color
 		tarjeta.Visible = true
-		tarjeta.Size = UDim2.fromOffset(300, 100)
-		TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 140) }):Play()
+		tarjeta.Size = UDim2.fromOffset(300, 88)
+		TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 122) }):Play()
 		Efectos.sonido(if p.grande then "victoria" else "recoger", nil, if p.grande then 0.8 else 1)
 		if p.grande then
 			Efectos.sacudir(0.4)
@@ -403,7 +410,7 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 end
 
 -- ===== «¡JALA!»: sacar un arma escondida a toques =====
-local jalon = marco(guiJalon, UDim2.fromOffset(420, 210), UDim2.new(0.5, -210, 1, -290))
+local jalon = marco(lienzoJalon, UDim2.fromOffset(420, 210), UDim2.new(0.5, -210, 1, -290))
 local jalonTxt = texto(jalon, "¡JALA!", UDim2.fromOffset(420, 62), UDim2.new())
 jalonTxt.TextColor3 = ORO
 jalonTxt.TextStrokeTransparency = 0
@@ -430,7 +437,7 @@ function Interfaz.golpeJalon()
 end
 
 -- Lista de lo que pide un arma escondida, con lo que ya cumples.
-local faltan = marco(gui, UDim2.fromOffset(440, 214), UDim2.new(0.5, 0, 0.5, -130), FONDO, 0.06)
+local faltan = marco(lienzo, UDim2.fromOffset(440, 214), UDim2.new(0.5, 0, 0.5, -130), FONDO, 0.06)
 faltan.AnchorPoint = Vector2.new(0.5, 0)
 redondo(faltan, 16)
 borde(faltan, Color3.fromRGB(170, 120, 255), 3)
@@ -466,15 +473,18 @@ local flecha = Instance.new("BillboardGui")
 flecha.Size = UDim2.fromOffset(70, 80)
 flecha.StudsOffset = Vector3.new(0, 7, 0)
 flecha.AlwaysOnTop = true
+flecha.ResetOnSpawn = false
 flecha.Enabled = false
-flecha.Parent = gui
+flecha.Parent = gui.Parent
 texto(flecha, "⬇️", UDim2.fromScale(1, 0.62), UDim2.new())
 local flechaTxt = texto(flecha, "", UDim2.fromScale(1, 0.34), UDim2.fromScale(0, 0.64))
 function Interfaz.flecha(miPos: Vector3?)
 	local nombre = txt("Objetivo")
 	local mapa = workspace:FindFirstChild("Mapa")
 	local o = if nombre ~= "" and mapa then mapa:FindFirstChild(nombre) else nil
-	if o and o:IsA("BasePart") and miPos and (o.Position - miPos).Magnitude > 14 then
+	local zonaMeta = (Config.ZonaDeEntrada :: { [string]: Config.Zona? })[nombre]
+	local llego = zonaMeta ~= nil and miPos ~= nil and Config.dentro(zonaMeta, miPos)
+	if gui.Enabled and o and o:IsA("BasePart") and miPos and not llego and (o.Position - miPos).Magnitude > 14 then
 		flecha.Adornee = o
 		flecha.Enabled = true
 		flechaTxt.Text = math.floor((o.Position - miPos).Magnitude) .. " m"
@@ -497,11 +507,16 @@ function Interfaz.vida(v: number, max: number)
 	vida.Size = UDim2.fromScale(if max > 0 then math.clamp(v / max, 0, 1) else 0, 1)
 	vidaTxt.Text = `❤️ {math.ceil(v)} / {math.ceil(max)}`
 end
-yo.AttributeChanged:Connect(function(nombre)
-	if nombre == "Energia" or nombre == "EnergiaMax" then
-		local max = math.max(1, num("EnergiaMax"))
+local function pintarEnergia()
+	local max = num("EnergiaMax")
+	if max > 0 then
 		energia.Size = UDim2.fromScale(math.clamp(num("Energia") / max, 0, 1), 1)
 		energiaTxt.Text = `⚡ {num("Energia")} / {max}`
+	end
+end
+yo.AttributeChanged:Connect(function(nombre)
+	if nombre == "Energia" or nombre == "EnergiaMax" then
+		pintarEnergia()
 	elseif nombre == "Jalon" then
 		Interfaz.avanceJalon(num("Jalon"))
 	else
@@ -509,5 +524,6 @@ yo.AttributeChanged:Connect(function(nombre)
 	end
 end)
 refrescar()
+pintarEnergia()
 
 return Interfaz

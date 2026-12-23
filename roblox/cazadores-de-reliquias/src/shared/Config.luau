@@ -309,7 +309,7 @@ Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
 
 Config.Misiones = {
 	{ id = "cofre", texto = "Abre el Cofre del Elegido y recibe tu primer poder", objetivo = "CofreElegido" },
-	{ id = "cambiar", texto = "Usa un ataque de tu PODER (Z, X, C o sus botones)" },
+	{ id = "cambiar", texto = "Usa un ataque de tu PODER (tecla Z o su botón)" },
 	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
 	{ id = "punto", texto = "Abre el menú (M o 🎒) y reparte un punto de atributo" },
 	{ id = "usar", texto = "Sube tu PODER a nivel 2: armas y poderes sólo suben si los usas" },
@@ -322,5 +322,7 @@ Config.Misiones = {
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → 🗝️ Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja ☠️" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
+-- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaCampo = Config.Campo }
 
 return Config

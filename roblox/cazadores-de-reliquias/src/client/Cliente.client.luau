@@ -4,6 +4,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -207,7 +208,8 @@ local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton?):
 end
 
 local function escribiendo(): boolean
-	return UserInputService:GetFocusedTextBox() ~= nil
+	local chat = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration") -- la caja del chat no sale en GetFocusedTextBox
+	return UserInputService:GetFocusedTextBox() ~= nil or (chat ~= nil and chat.IsFocused)
 end
 -- GetGuiObjectsAtPosition devuelve también lo que está dentro de algo escondido o apagado.
 local function seVe(g: GuiObject): boolean
@@ -244,8 +246,8 @@ end
 local B = Interfaz.botones
 local BOTONES: { [string]: { GuiButton } } = { arma = B.arma, poder = B.poder }
 local K = Enum.KeyCode
--- El clic (o R2) usa el golpe básico de lo que llevas en la mano; cada ataque tiene además su propia tecla y botón.
-local basico = accion("Basico", { K.MouseLeftButton, K.ButtonR2 })
+-- El clic (o R2, más abajo) usa el golpe básico de lo que llevas en la mano; cada ataque tiene además su propia tecla y botón.
+local basico = accion("Basico", { K.MouseLeftButton })
 local ataques: { { tipo: string, i: number, a: InputAction } } = {}
 for tipo, teclas in { arma = { false, K.Q, K.E, K.R }, poder = { K.Z, K.X, K.C, K.V } } :: { [string]: { any } } do
 	for i = 1, 4 do
@@ -262,7 +264,7 @@ local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", {
 contexto.Parent = yo:WaitForChild("PlayerScripts")
 
 local atacando: string? = nil -- "arma" o "poder" mientras se mantiene el golpe básico
-basico.Pressed:Connect(function()
+local function golpear()
 	local mano = Interfaz.enMano()
 	if mano == "objeto" then
 		return -- con un objeto en la mano, el clic lo usa (lo hace la barra de Roblox)
@@ -272,10 +274,13 @@ basico.Pressed:Connect(function()
 	end
 	atacando = mano
 	usar(mano, 1)
-end)
-basico.Released:Connect(function()
+end
+local function dejarDeGolpear()
 	atacando = nil
-end)
+end
+basico.Pressed:Connect(golpear)
+basico.Released:Connect(dejarDeGolpear)
+UserInputService.WindowFocusReleased:Connect(dejarDeGolpear) -- si cambias de ventana sin soltar el botón
 for _, q in ataques do
 	q.a.Pressed:Connect(function()
 		if not escribiendo() and not Menu.abierto() then
@@ -286,9 +291,7 @@ for _, q in ataques do
 		end
 	end)
 	if q.i == 1 then
-		q.a.Released:Connect(function()
-			atacando = nil
-		end)
+		q.a.Released:Connect(dejarDeGolpear)
 	end
 end
 for i, a in mando do
@@ -341,7 +344,7 @@ local function teclaDeJalon(nombre: string, teclas: { Enum.KeyCode }, ui: GuiBut
 	a.Parent = jalar
 	return a
 end
-local jalon = teclaDeJalon("Jalon", { K.MouseLeftButton, K.Space, K.ButtonR2, K.ButtonX }, Interfaz.jalonBoton)
+local jalon = teclaDeJalon("Jalon", { K.MouseLeftButton, K.Space, K.ButtonX }, Interfaz.jalonBoton)
 local rendirse = teclaDeJalon("Soltar", { K.Q, K.ButtonB }, Interfaz.soltarBoton)
 jalar.Parent = yo:WaitForChild("PlayerScripts")
 
@@ -386,12 +389,28 @@ local function empezarJalon(id: string)
 	Cine.jalar(piedra, agarre)
 	Efectos.sonido("retumbo", agarre, 1.2, 0.7)
 end
-jalon.Pressed:Connect(function()
+local function darJalon()
 	local t = tirando
 	if t then
 		Remotos.Jalar:FireServer(true)
 		Interfaz.golpeJalon()
 		Escenas.toque(t.agarre, t.color, Interfaz.num("Jalon"))
+	end
+end
+jalon.Pressed:Connect(darJalon)
+-- El gatillo derecho no llega a las acciones: los controles de Roblox se lo quedan para activar herramientas. Se escucha directo.
+UserInputService.InputBegan:Connect(function(x)
+	if x.KeyCode == K.ButtonR2 then
+		if tirando then
+			darJalon()
+		else
+			golpear()
+		end
+	end
+end)
+UserInputService.InputEnded:Connect(function(x)
+	if x.KeyCode == K.ButtonR2 then
+		dejarDeGolpear()
 	end
 end)
 rendirse.Pressed:Connect(function()
@@ -598,13 +617,17 @@ end
 Efectos.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
-if RunService:IsStudio() then
+if Remotos.Probar then
 	task.delay(5, Interfaz.avisar, "🧪 Estás en Studio: abre el menú → Pruebas para verlo todo rápido", "nivel")
 end
 
 RunService.PreRender:Connect(function()
-	if atacando and not Menu.abierto() then
-		usar(atacando, 1)
+	if atacando then
+		if Menu.abierto() or escribiendo() then
+			atacando = nil -- el chat se traga el aviso de que soltaste la tecla
+		else
+			usar(atacando, 1)
+		end
 	end
 	Interfaz.refrescarRanuras(recargas)
 	-- mirar hacia donde se ataca

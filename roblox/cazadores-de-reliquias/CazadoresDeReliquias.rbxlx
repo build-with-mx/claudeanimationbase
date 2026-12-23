@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4"><Item class="Workspace" referent="RBX00000001"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="StarterGui" referent="RBX00000002"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000008"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000007"><Properties><string name="Name">Compartido</string></Properties><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Botin</string><ProtectedString name="Source"><![CDATA[--!strict
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4"><Item class="Workspace" referent="RBX00000001"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="Lighting" referent="RBX00000002"><Properties><string name="Name">Lighting</string><bool name="GlobalShadows">true</bool><token name="LightingStyle">0</token><bool name="PrioritizeLightingQuality">false</bool></Properties></Item><Item class="Players" referent="RBX00000003"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item><Item class="TextChatService" referent="RBX00000004"><Properties><string name="Name">TextChatService</string><token name="ChatVersion">1</token></Properties></Item><Item class="StarterGui" referent="RBX00000005"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="ReplicatedStorage" referent="RBX0000000B"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX0000000A"><Properties><string name="Name">Compartido</string></Properties><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">Botin</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Rarezas y probabilidades. Los mismos números que se usan para sortear se muestran al jugador.
 local Botin = {}
 
@@ -65,7 +65,7 @@ function Botin.leer(clave: string): (string?, number)
 end
 
 return Botin
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000004"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Números generales del juego: aquí se ajusta la dificultad sin tocar la lógica.
 local Config = {}
 
@@ -376,7 +376,7 @@ Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
 
 Config.Misiones = {
 	{ id = "cofre", texto = "Abre el Cofre del Elegido y recibe tu primer poder", objetivo = "CofreElegido" },
-	{ id = "cambiar", texto = "Usa un ataque de tu PODER (Z, X, C o sus botones)" },
+	{ id = "cambiar", texto = "Usa un ataque de tu PODER (tecla Z o su botón)" },
 	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
 	{ id = "punto", texto = "Abre el menú (M o 🎒) y reparte un punto de atributo" },
 	{ id = "usar", texto = "Sube tu PODER a nivel 2: armas y poderes sólo suben si los usas" },
@@ -389,9 +389,11 @@ Config.Misiones = {
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → 🗝️ Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja ☠️" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
+-- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaCampo = Config.Campo }
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">Habilidades</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Habilidades</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Todas las armas y poderes. La habilidad 1 es el golpe básico; 2, 3 y 4 son especiales.
 -- forma:
 --   cono       golpe enfrente           circulo    alrededor de ti
@@ -433,10 +435,10 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(255, 226, 160), color2 = Color3.fromRGB(125, 90, 235),
 		fuerteContra = "Martillo", debilContra = "Espada",
 		habilidades = {
-			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 11, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
-			{ nombre = "Barrido", icono = "🌪️", forma = "circulo", dano = 22, energia = 20, espera = 7, alcance = 0, radio = 17, pose = "Giro", retraso = 0.18, efecto = "empujar", texto = "Aleja a todos los que te rodean" },
-			{ nombre = "Salto del cazador", icono = "🦅", forma = "embestida", dano = 26, energia = 24, espera = 9, alcance = 42, radio = 7, pose = "Salto", efecto = "elevar", duracion = 0.6, texto = "Saltas y levantas a los enemigos" },
-			{ nombre = "Lluvia de lanzas", icono = "☄️", forma = "area", dano = 9, energia = 35, espera = 13, alcance = 55, radio = 14, pose = "Alzar", retraso = 0.5, golpes = 5, intervalo = 0.25, efecto = "lento", duracion = 0.8, texto = "Caen lanzas donde apuntas" },
+			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 12, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
+			{ nombre = "Barrido", icono = "🌪️", forma = "circulo", dano = 24, energia = 20, espera = 7, alcance = 0, radio = 17, pose = "Giro", retraso = 0.18, efecto = "empujar", texto = "Aleja a todos los que te rodean" },
+			{ nombre = "Salto del cazador", icono = "🦅", forma = "embestida", dano = 28, energia = 24, espera = 9, alcance = 42, radio = 7, pose = "Salto", efecto = "elevar", duracion = 0.6, texto = "Saltas y levantas a los enemigos" },
+			{ nombre = "Lluvia de lanzas", icono = "☄️", forma = "area", dano = 10, energia = 35, espera = 13, alcance = 55, radio = 14, pose = "Alzar", retraso = 0.5, golpes = 5, intervalo = 0.25, efecto = "lento", duracion = 0.8, texto = "Caen lanzas donde apuntas" },
 		},
 	},
 	Martillo = {
@@ -444,10 +446,10 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(255, 180, 80), color2 = Color3.fromRGB(235, 90, 20),
 		fuerteContra = "Espada", debilContra = "Lanza",
 		habilidades = {
-			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 19, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
-			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 24, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
-			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 28, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
-			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 48, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
+			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 21, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
+			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 26, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
+			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 30, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
+			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 50, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
 		},
 	},
 	-- ===== ARMAS ESCONDIDAS: Alba > Guadaña > Arco > Alba =====
@@ -489,10 +491,10 @@ Habilidades.Familias = {
 		nombre = "Katana del Dragón", corto = "Dragón", icono = "🐉", tipo = "arma", origen = "pase",
 		color = Color3.fromRGB(35, 225, 170), color2 = Color3.fromRGB(40, 130, 255),
 		habilidades = {
-			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
-			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 23, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
-			{ nombre = "Espiral ascendente", icono = "🌪️", forma = "circulo", dano = 12, energia = 22, espera = 8, alcance = 0, radio = 14, pose = "Giro", retraso = 0.15, golpes = 2, intervalo = 0.25, efecto = "elevar", duracion = 0.5, texto = "El dragón sube enroscado a tu alrededor" },
-			{ nombre = "Dragón celeste", icono = "🐲", forma = "proyectil", dano = 38, energia = 36, espera = 13, alcance = 90, radio = 9, pose = "TajoFuerte", retraso = 0.3, velocidad = 65, texto = "Un dragón entero sale de tu espada" },
+			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 9, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
+			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 21, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
+			{ nombre = "Espiral ascendente", icono = "🌪️", forma = "circulo", dano = 10, energia = 22, espera = 8, alcance = 0, radio = 14, pose = "Giro", retraso = 0.15, golpes = 2, intervalo = 0.25, efecto = "elevar", duracion = 0.5, texto = "El dragón sube enroscado a tu alrededor" },
+			{ nombre = "Dragón celeste", icono = "🐲", forma = "proyectil", dano = 34, energia = 36, espera = 13, alcance = 90, radio = 9, pose = "TajoFuerte", retraso = 0.3, velocidad = 65, texto = "Un dragón entero sale de tu espada" },
 		},
 	},
 	-- ===== PODERES: Fuego > Hielo > Runas > Rayo > Maldicion > Sombra (Eclipse) > Fuego =====
@@ -556,10 +558,10 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
-			{ nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 12, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
-			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 24, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
-			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 20, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
-			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 42, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
+			{ nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 11, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
+			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
+			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 18, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
+			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 38, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
 		},
 	},
 	-- ===== EXCLUSIVO CON PASE (equilibrado) =====
@@ -604,7 +606,7 @@ function Habilidades.ventaja(atacante: string, defensor: string?): number
 end
 
 return Habilidades
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">Remotos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">Remotos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Canales entre cliente y servidor. El cliente sólo manda intenciones; el servidor decide.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -629,6 +631,12 @@ local function evento(nombre: string): RemoteEvent
 	return carpeta:WaitForChild(nombre) :: RemoteEvent
 end
 
+-- Menú → Pruebas: sólo en Studio. En «Team Test» el servidor es uno normal y no lo crea: el cliente no se queda esperándolo.
+local probar: RemoteEvent? = nil
+if RunService:IsStudio() then
+	probar = if servidor then evento("Probar") else carpeta:WaitForChild("Probar", 5) :: RemoteEvent?
+end
+
 return {
 	-- cliente -> servidor
 	Usar = evento("Usar"), -- "arma" | "poder", número de ataque (1-4), punto al que apunta (Vector3)
@@ -643,7 +651,7 @@ return {
 	Ponerse = evento("Ponerse"), -- puesto, jefe ("" = quitárselo)
 	Ajustar = evento("Ajustar"), -- ajuste, valor
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
-	Probar = if RunService:IsStudio() then evento("Probar") else nil, -- menú → Pruebas; en el juego publicado no existe
+	Probar = probar,
 	-- servidor -> cliente
 	Aviso = evento("Aviso"), -- texto, tipo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
@@ -652,7 +660,7 @@ return {
 	Botin = evento("Botin"), -- clave, repetida, origen
 	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma
 }
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000015"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000014"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000018"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000017"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cazadores de Reliquias: arranque del servidor.
 local Mapa = require(script.Mapa)
 local Combate = require(script.Combate)
@@ -674,7 +682,7 @@ Pases.iniciar()
 Pruebas.iniciar(mapa) -- sólo hace algo dentro de Studio
 Jugadores.iniciar()
 print("[Reliquias] Mundo listo")
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">Cofres</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Cofres</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cofres personales: cada jugador tiene su propio tiempo de espera, nadie te roba el botín.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -755,7 +763,7 @@ function Cofres.iniciar(mapa: Mapa.Datos)
 end
 
 return Cofres
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">Combate</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Combate</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Motor de combate. Jugadores, enemigos y jefes son "entidades" con las mismas reglas.
 -- Todo el daño, los estados y los proyectiles se deciden aquí, en el servidor.
 local Players = game:GetService("Players")
@@ -1201,7 +1209,7 @@ function Combate.iniciar(mapa: Folder)
 end
 
 return Combate
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">Datos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">Datos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Guardado con candado de sesión: sólo un servidor a la vez puede escribir tu partida.
 -- Las escrituras de cada jugador van en fila, así una vieja nunca pisa a una nueva.
 local DataStoreService = game:GetService("DataStoreService")
@@ -1492,7 +1500,7 @@ function Datos.esperarPendientes(segundos: number)
 end
 
 return Datos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">Enemigos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">Enemigos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Centinelas, espíritus y los tres jefes. El servidor sólo mueve una pieza invisible por enemigo;
 -- cada cliente dibuja y anima el cuerpo (menos red y movimiento más suave).
 local Players = game:GetService("Players")
@@ -2088,7 +2096,7 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 end
 
 return Enemigos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">Escondidas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Escondidas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Armas escondidas: cada una está clavada en una piedra en un lugar secreto. Si cumples lo que pide,
 -- la sacas a jalones (tocar rápido). Cada jugador saca la suya: nadie te la puede quitar.
 -- El servidor cuenta los jalones; la cámara y los efectos los hace cada cliente.
@@ -2234,7 +2242,7 @@ function Escondidas.iniciar(mapa: Mapa.Datos)
 end
 
 return Escondidas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Estado de cada jugador: nivel, atributos, inventario, energía, misiones y PvP.
 -- El cliente ve su información por atributos del Player; aquí se decide todo.
 local Players = game:GetService("Players")
@@ -2480,7 +2488,7 @@ function Jugadores.darExp(j: Player, cantidad: number)
 		if h and h.Health > 0 then
 			h.Health = h.MaxHealth
 		end
-		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! Tienes {p.puntos} puntos para repartir (M)`, "nivel")
+		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! Tienes {p.puntos} puntos para repartir en el menú 🎒`, "nivel")
 		local pos = Jugadores.posicion(j)
 		if pos then
 			Combate.efecto("nivel", pos, { pos = pos })
@@ -2510,6 +2518,9 @@ end
 
 -- Misiones que quizá ya cumpliste antes de que te tocaran.
 local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
+	punto = function(p) -- ya repartió alguno
+		return p.puntos < (p.nivel - 1) * Config.PuntosPorNivel
+	end,
 	usar = function(p)
 		return mejorNivel(p, "poder") >= 2
 	end,
@@ -3311,7 +3322,7 @@ function Jugadores.iniciar()
 end
 
 return Jugadores
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Construye el mundo con código. Norte (-Z): ruinas y templo del Guardián. Oeste (-X): tumba del Faraón.
 -- Este (+X): campo del Señor de la Guerra. Sur (+Z): zona roja.
 local Lighting = game:GetService("Lighting")
@@ -3799,6 +3810,8 @@ function Mapa.construir(): Datos
 	aparicion.CFrame = CFrame.new(0, 0.2, 40) -- mira hacia -Z, donde está el primer cofre
 	aparicion.Color = Color3.fromRGB(240, 210, 130)
 	aparicion.Material = Enum.Material.Sandstone
+	aparicion.TopSurface = Enum.SurfaceType.Smooth
+	aparicion.BottomSurface = Enum.SurfaceType.Smooth
 	aparicion.Parent = carpeta
 	cofre("elegido", "Elegido", 0, 5)
 	for i = 0, 9 do
@@ -4016,7 +4029,7 @@ function Mapa.construir(): Datos
 end
 
 return Mapa
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Mochila</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Mochila</string><ProtectedString name="Source"><![CDATA[--!strict
 -- La barra normal de Roblox: tus armas, el poder unido a ti y tus objetos son herramientas (Tool) que se equipan.
 -- Aquí sólo se crean y se vigilan; qué hace cada una lo decide Jugadores.
 -- Cada herramienta se reconoce por su atributo Id: la familia ("Espada", "Fuego") o el objeto ("PocionVida").
@@ -4163,7 +4176,7 @@ function Mochila.vigilar(j: Player, personaje: Model)
 end
 
 return Mochila
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Pases</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">Pases</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Exclusivos con Robux: pases de juego (se compran una vez y son para siempre).
 -- La compra la cobra Roblox; aquí sólo se pregunta si el pase es del jugador antes de darle la reliquia.
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -4251,7 +4264,7 @@ function Pases.iniciar()
 end
 
 return Pases
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Pruebas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">Pruebas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Ayudas para probar el juego sin jugar horas: darte cualquier reliquia, viajar, llenar la bolsa, ver cada muerte…
 -- Sólo existen dentro de Roblox Studio: en el juego publicado su canal ni siquiera se crea (ver Remotos.Probar).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -4495,7 +4508,7 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 end
 
 return Pruebas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Refugio</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">Refugio</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Lo que se hace desde el menú y en el refugio: atributos, forja (mejoras y reworks), tienda, altar de poderes,
 -- equipo de jefes y ajustes. El cliente sólo pide; aquí se revisa y se cobra.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -4692,7 +4705,7 @@ function Refugio.iniciar(mapa: Mapa.Datos)
 end
 
 return Refugio
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000025"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000022"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">Animaciones</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000028"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool><float name="CameraMaxZoomDistance">70</float></Properties><Item class="StarterPlayerScripts" referent="RBX00000025"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Animaciones</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Animaciones de combate hechas con código: giran las articulaciones encima de la animación normal.
 -- Funcionan con los avatares R15 nuevos (AnimationConstraint) y con los viejos (Motor6D).
 local RunService = game:GetService("RunService")
@@ -5382,7 +5395,7 @@ function Animaciones.iniciar()
 end
 
 return Animaciones
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">Ataques</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">Ataques</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cómo se ve cada uno de los 56 ataques, sus explosiones, sus proyectiles y los remates del Rework II.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -7014,7 +7027,7 @@ function Ataques.iniciar()
 end
 
 return Ataques
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">Cine</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">Cine</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cámara y pantalla de cine: golpes en blanco y negro, líneas de velocidad, zoom, tarjetas con nombre
 -- y las tomas de la escena de sacar un arma escondida. Con «Destellos fuertes» apagado casi todo se suaviza.
 local Lighting = game:GetService("Lighting")
@@ -7031,12 +7044,7 @@ local ARRIBA = Vector3.new(0, 1, 0)
 local yo = Players.LocalPlayer
 local Cine = {}
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "Cine"
-gui.ResetOnSpawn = false
-gui.ScreenInsets = Enum.ScreenInsets.None
-gui.DisplayOrder = 5
-gui.Parent = yo:WaitForChild("PlayerGui")
+local gui = Piezas.pantalla("Cine", 5, Enum.ScreenInsets.None)
 
 local function pantalla(): Vector2
 	local cam = workspace.CurrentCamera
@@ -7379,12 +7387,13 @@ function Cine.iniciar()
 end
 
 return Cine
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000019"><Properties><string name="Name">Cliente</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX0000001C"><Properties><string name="Name">Cliente</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Arranque del cliente: controles (PC, celular y mando), apuntado y conexión con efectos, escenas y pantalla.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -7588,7 +7597,8 @@ local function accion(nombre: string, teclas: { Enum.KeyCode }, ui: GuiButton?):
 end
 
 local function escribiendo(): boolean
-	return UserInputService:GetFocusedTextBox() ~= nil
+	local chat = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration") -- la caja del chat no sale en GetFocusedTextBox
+	return UserInputService:GetFocusedTextBox() ~= nil or (chat ~= nil and chat.IsFocused)
 end
 -- GetGuiObjectsAtPosition devuelve también lo que está dentro de algo escondido o apagado.
 local function seVe(g: GuiObject): boolean
@@ -7625,8 +7635,8 @@ end
 local B = Interfaz.botones
 local BOTONES: { [string]: { GuiButton } } = { arma = B.arma, poder = B.poder }
 local K = Enum.KeyCode
--- El clic (o R2) usa el golpe básico de lo que llevas en la mano; cada ataque tiene además su propia tecla y botón.
-local basico = accion("Basico", { K.MouseLeftButton, K.ButtonR2 })
+-- El clic (o R2, más abajo) usa el golpe básico de lo que llevas en la mano; cada ataque tiene además su propia tecla y botón.
+local basico = accion("Basico", { K.MouseLeftButton })
 local ataques: { { tipo: string, i: number, a: InputAction } } = {}
 for tipo, teclas in { arma = { false, K.Q, K.E, K.R }, poder = { K.Z, K.X, K.C, K.V } } :: { [string]: { any } } do
 	for i = 1, 4 do
@@ -7643,7 +7653,7 @@ local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", {
 contexto.Parent = yo:WaitForChild("PlayerScripts")
 
 local atacando: string? = nil -- "arma" o "poder" mientras se mantiene el golpe básico
-basico.Pressed:Connect(function()
+local function golpear()
 	local mano = Interfaz.enMano()
 	if mano == "objeto" then
 		return -- con un objeto en la mano, el clic lo usa (lo hace la barra de Roblox)
@@ -7653,10 +7663,13 @@ basico.Pressed:Connect(function()
 	end
 	atacando = mano
 	usar(mano, 1)
-end)
-basico.Released:Connect(function()
+end
+local function dejarDeGolpear()
 	atacando = nil
-end)
+end
+basico.Pressed:Connect(golpear)
+basico.Released:Connect(dejarDeGolpear)
+UserInputService.WindowFocusReleased:Connect(dejarDeGolpear) -- si cambias de ventana sin soltar el botón
 for _, q in ataques do
 	q.a.Pressed:Connect(function()
 		if not escribiendo() and not Menu.abierto() then
@@ -7667,9 +7680,7 @@ for _, q in ataques do
 		end
 	end)
 	if q.i == 1 then
-		q.a.Released:Connect(function()
-			atacando = nil
-		end)
+		q.a.Released:Connect(dejarDeGolpear)
 	end
 end
 for i, a in mando do
@@ -7722,7 +7733,7 @@ local function teclaDeJalon(nombre: string, teclas: { Enum.KeyCode }, ui: GuiBut
 	a.Parent = jalar
 	return a
 end
-local jalon = teclaDeJalon("Jalon", { K.MouseLeftButton, K.Space, K.ButtonR2, K.ButtonX }, Interfaz.jalonBoton)
+local jalon = teclaDeJalon("Jalon", { K.MouseLeftButton, K.Space, K.ButtonX }, Interfaz.jalonBoton)
 local rendirse = teclaDeJalon("Soltar", { K.Q, K.ButtonB }, Interfaz.soltarBoton)
 jalar.Parent = yo:WaitForChild("PlayerScripts")
 
@@ -7767,12 +7778,28 @@ local function empezarJalon(id: string)
 	Cine.jalar(piedra, agarre)
 	Efectos.sonido("retumbo", agarre, 1.2, 0.7)
 end
-jalon.Pressed:Connect(function()
+local function darJalon()
 	local t = tirando
 	if t then
 		Remotos.Jalar:FireServer(true)
 		Interfaz.golpeJalon()
 		Escenas.toque(t.agarre, t.color, Interfaz.num("Jalon"))
+	end
+end
+jalon.Pressed:Connect(darJalon)
+-- El gatillo derecho no llega a las acciones: los controles de Roblox se lo quedan para activar herramientas. Se escucha directo.
+UserInputService.InputBegan:Connect(function(x)
+	if x.KeyCode == K.ButtonR2 then
+		if tirando then
+			darJalon()
+		else
+			golpear()
+		end
+	end
+end)
+UserInputService.InputEnded:Connect(function(x)
+	if x.KeyCode == K.ButtonR2 then
+		dejarDeGolpear()
 	end
 end)
 rendirse.Pressed:Connect(function()
@@ -7979,13 +8006,17 @@ end
 Efectos.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
-if RunService:IsStudio() then
+if Remotos.Probar then
 	task.delay(5, Interfaz.avisar, "🧪 Estás en Studio: abre el menú → Pruebas para verlo todo rápido", "nivel")
 end
 
 RunService.PreRender:Connect(function()
-	if atacando and not Menu.abierto() then
-		usar(atacando, 1)
+	if atacando then
+		if Menu.abierto() or escribiendo() then
+			atacando = nil -- el chat se traga el aviso de que soltaste la tecla
+		else
+			usar(atacando, 1)
+		end
 	end
 	Interfaz.refrescarRanuras(recargas)
 	-- mirar hacia donde se ataca
@@ -8087,7 +8118,7 @@ while true do
 	end
 	task.wait(0.25)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">Dibujo</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Dibujo</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Caja de herramientas para dibujar: sonidos, piezas de luz, cintas curvas, estrellas, humo y temblor de cámara.
 -- Aquí no hay reglas del juego: sólo formas que usan los demás módulos de efectos.
 -- Sonidos: subidos por las cuentas oficiales de Roblox, APM y Pro Sound Effects, públicos para cualquier juego.
@@ -8107,6 +8138,7 @@ Dibujo.carpeta = carpeta
 
 local BLANCO = Color3.new(1, 1, 1)
 local NEON = Enum.Material.Neon
+local LISA = Enum.SurfaceType.Smooth -- las piezas creadas desde código traen bolitas de bloque de juguete arriba
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLOQUE, BOLA, CILINDRO = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
 local HUMO = "rbxasset://textures/particles/smoke_main.dds"
@@ -8197,6 +8229,7 @@ local function parte(forma: Enum.PartType, tam: Vector3, cf: CFrame, color: Colo
 	p.Color = color
 	p.Material = material or NEON
 	p.Transparency = transp or 0
+	p.TopSurface, p.BottomSurface = LISA, LISA
 	p.Parent = carpeta
 	return p
 end
@@ -8783,7 +8816,7 @@ function Dibujo.iniciar()
 end
 
 return Dibujo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">Efectos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Efectos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Puerta de entrada a los efectos: junta los ataques, los números de daño, los avisos de estado,
 -- las subidas de nivel, los sonidos de meme y la música.
 local Debris = game:GetService("Debris")
@@ -8983,7 +9016,7 @@ function Efectos.iniciar()
 end
 
 return Efectos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001C"><Properties><string name="Name">Escenas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Escenas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Escenas completas: cómo cae un jugador según lo que lo venció, la victoria con su meme,
 -- unir un poder en el altar y sacar un arma escondida de la piedra.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9299,6 +9332,7 @@ function Escenas.victoria(pos: Vector3, icono: string)
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
 	t.Text = icono
+	t.TextColor3 = BLANCO
 	t.TextScaled = true
 	t.Parent = b
 	animar(b, 0.5, { Size = UDim2.fromScale(6, 6), StudsOffset = Vector3.new(0, 4, 0) }, Enum.EasingStyle.Elastic)
@@ -9478,7 +9512,7 @@ function Escenas.meme(id: unknown): (string, string)
 end
 
 return Escenas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Pantalla de juego: vida, energía, ataques, misión, avisos, jefe, premios y el «¡JALA!» de las armas escondidas.
 -- El menú (reliquias, mejoras, altar, equipo…) está en Menu.luau.
 local GuiService = game:GetService("GuiService")
@@ -9504,27 +9538,27 @@ local yo = Players.LocalPlayer
 local Interfaz = {}
 Interfaz.num, Interfaz.txt = num, txt
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "Reliquias"
-gui.ResetOnSpawn = false
-gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-gui.Parent = yo:WaitForChild("PlayerGui")
+local gui = Piezas.pantalla("Reliquias", 1, Enum.ScreenInsets.CoreUISafeInsets)
 Interfaz.gui = gui
 -- El «¡JALA!» va en su propia pantalla: mientras jalas, todo lo demás se esconde.
-local guiJalon = Instance.new("ScreenGui")
-guiJalon.Name = "Jalon"
-guiJalon.ResetOnSpawn = false
-guiJalon.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-guiJalon.DisplayOrder = 6
+local guiJalon = Piezas.pantalla("Jalon", 6, Enum.ScreenInsets.CoreUISafeInsets)
 guiJalon.Enabled = false
-guiJalon.Parent = gui.Parent
-local escala, escalaJalon = Instance.new("UIScale"), Instance.new("UIScale")
-escala.Parent, escalaJalon.Parent = gui, guiJalon
+-- Todo se mide como si la pantalla fuera de 1100 × 640 y se agranda o achica junto: un lienzo que siempre la cubre entera.
+local function crearLienzo(padre: ScreenGui): (Frame, UIScale)
+	local e = Instance.new("UIScale")
+	local l = marco(padre, UDim2.fromScale(1, 1), UDim2.new())
+	e.Parent = l
+	return l, e
+end
+local lienzo, escala = crearLienzo(gui)
+local lienzoJalon, escalaJalon = crearLienzo(guiJalon)
+Interfaz.lienzo, Interfaz.escala = lienzo, escala
 local function ajustar()
 	local cam = workspace.CurrentCamera
 	if cam then
-		escala.Scale = math.clamp(math.min(cam.ViewportSize.X / 1100, cam.ViewportSize.Y / 640), 0.55, 1.3)
-		escalaJalon.Scale = escala.Scale
+		local s = math.clamp(math.min(cam.ViewportSize.X / 1100, cam.ViewportSize.Y / 640), 0.55, 1.3)
+		lienzo.Size, lienzoJalon.Size = UDim2.fromScale(1 / s, 1 / s), UDim2.fromScale(1 / s, 1 / s)
+		escala.Scale, escalaJalon.Scale = s, s
 	end
 end
 ajustar()
@@ -9533,7 +9567,7 @@ if workspace.CurrentCamera then
 end
 
 -- ===== Panel de estado =====
-local estado = marco(gui, UDim2.fromOffset(270, 102), UDim2.fromOffset(12, 10))
+local estado = marco(lienzo, UDim2.fromOffset(270, 102), UDim2.fromOffset(12, 10))
 local tituloNivel = texto(estado, "Nivel 1", UDim2.fromOffset(150, 24), UDim2.new(), true)
 local monedas = texto(estado, "🪙 0", UDim2.fromOffset(115, 24), UDim2.fromOffset(155, 0), true)
 monedas.TextColor3 = ORO
@@ -9549,17 +9583,19 @@ local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235))
 local exp, expTxt = barra(82, 19, Color3.fromRGB(235, 180, 60))
 
 -- ===== Misión, zona y avisos =====
-local mision = marco(gui, UDim2.fromOffset(430, 38), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
+local mision = marco(lienzo, UDim2.fromOffset(430, 38), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
 redondo(mision, 10)
 local misionTxt = texto(mision, "", UDim2.new(1, -20, 1, -12), UDim2.fromOffset(10, 6))
-local zona = texto(gui, "", UDim2.fromOffset(480, 44), UDim2.new(0.5, 0, 0, 92))
+local zona = texto(lienzo, "", UDim2.fromOffset(480, 44), UDim2.new(0.5, 0, 0, 92))
 zona.TextTransparency = 1
 zona.TextStrokeTransparency = 1
-local avisos = marco(gui, UDim2.fromOffset(480, 160), UDim2.new(0.5, 0, 0, 142))
+local avisos = marco(lienzo, UDim2.fromOffset(480, 160), UDim2.new(0.5, 0, 0, 142))
 local lista = Instance.new("UIListLayout")
 lista.HorizontalAlignment = Enum.HorizontalAlignment.Center
 lista.Padding = UDim.new(0, 4)
+lista.SortOrder = Enum.SortOrder.LayoutOrder
 lista.Parent = avisos
+local turno = 0
 
 local COLORES: { [string]: Color3 } = { bien = Color3.fromRGB(65, 140, 80), mal = Color3.fromRGB(165, 55, 50), nivel = Color3.fromRGB(200, 145, 35) }
 function Interfaz.avisar(t: string, tipo: string)
@@ -9574,6 +9610,8 @@ function Interfaz.avisar(t: string, tipo: string)
 		return
 	end
 	local a = texto(avisos, t, UDim2.new(1, -10, 0, 32), UDim2.new())
+	turno += 1
+	a.LayoutOrder = turno
 	a.BackgroundColor3 = COLORES[tipo] or COLORES.bien
 	a.BackgroundTransparency = 0.1
 	redondo(a, 9)
@@ -9597,7 +9635,7 @@ function Interfaz.zona(nombre: string, peligro: boolean)
 end
 
 -- ===== Jefe =====
-local jefe = marco(gui, UDim2.fromOffset(480, 34), UDim2.new(0.5, 0, 0, 54), FONDO, 0.1)
+local jefe = marco(lienzo, UDim2.fromOffset(480, 34), UDim2.new(0.5, 0, 0, 54), FONDO, 0.1)
 redondo(jefe, 9)
 local jefeBorde = borde(jefe, ORO, 2)
 local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), ORO)
@@ -9619,7 +9657,7 @@ end
 -- ===== Ataques: una sección para el arma y otra para el poder (también son los botones táctiles) =====
 type Ranura = { boton: TextButton, sombra: Frame, icono: TextLabel, tecla: TextLabel, tiempo: TextLabel, borde: UIStroke }
 type Seccion = { marco: Frame, borde: UIStroke, titulo: TextLabel, nivel: Frame, ranuras: { Ranura }, familia: string?, exp: number, gano: number }
-local acciones = marco(gui, UDim2.fromScale(1, 1), UDim2.new())
+local acciones = marco(lienzo, UDim2.fromScale(1, 1), UDim2.new())
 Interfaz.acciones = acciones
 local function ranura(padre: Instance): Ranura
 	local b = boton(padre, "", UDim2.fromOffset(64, 64), UDim2.new(), PANEL)
@@ -9649,7 +9687,7 @@ end
 local secciones: { [string]: Seccion } = { arma = seccion(), poder = seccion() }
 local esquiva = ranura(acciones)
 esquiva.icono.Text = "👟"
-local botonMenu = boton(gui, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
+local botonMenu = boton(lienzo, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
 relleno(botonMenu, 0.14)
 local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14, 0, -14))
 local function botonesDe(tipo: string): { GuiButton }
@@ -9670,17 +9708,22 @@ local function aparato(): string
 	return if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"
 end
 
-local tarjeta = marco(gui, UDim2.fromOffset(360, 140), UDim2.fromOffset(12, 174), FONDO, 0.05) -- premio conseguido (más abajo se llena)
+local tarjeta = marco(lienzo, UDim2.fromOffset(360, 122), UDim2.fromOffset(12, 174), FONDO, 0.05) -- premio conseguido (más abajo se llena)
 
 -- ===== Lo que ya trae Roblox =====
 -- La barra de objetos (abajo al centro), la lista de jugadores (arriba a la derecha) y el chat se dibujan SIEMPRE encima de lo nuestro.
 -- Por eso todo lo nuestro va en los huecos: ataques abajo a la derecha; vida, menú y premios arriba a la izquierda.
-local function acomodarChat(tactil: boolean, alto: number) -- alto: lo que queda libre abajo de la tarjeta de premio
+local function esCelular(): boolean
+	local cam = workspace.CurrentCamera
+	return aparato() == "tactil" and cam ~= nil and math.min(cam.ViewportSize.X, cam.ViewportSize.Y) <= 500
+end
+local function acomodarChat(alto: number) -- alto: lo que queda libre abajo de la tarjeta de premio
 	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
-	if chat then -- en pantallas táctiles, abajo taparía el control de caminar
-		chat.VerticalAlignment = if tactil then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
-		chat.WidthScale = if tactil then 1 else 0.62
-		chat.HeightScale = if tactil then 1 else math.clamp((alto - 60) / 275, 0.5, 0.8) -- mide 275 px, más la caja donde se escribe
+	if chat and not esCelular() then -- en celular el chat está cerrado hasta que lo tocan: se queda como viene
+		local tablet = aparato() == "tactil" -- abajo taparía el control de caminar
+		chat.VerticalAlignment = if tablet then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Bottom
+		chat.WidthScale = 0.62
+		chat.HeightScale = if tablet then 0.5 else math.clamp((alto - 60) / 275, 0.5, 0.8) -- mide 275 px, más la caja donde se escribe
 	end
 end
 -- Con el menú abierto y en las escenas se esconden, para que no tapen botones.
@@ -9688,13 +9731,15 @@ local estorban: { [string]: boolean } = {}
 local function prenderRoblox(): boolean
 	local si = next(estorban) == nil
 	GuiService.TouchControlsEnabled = si
+	-- El chat se apaga con sus propios ajustes: apagarlo con SetCoreGuiEnabled a veces lo descompone al volver.
+	local ventana, caja = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration"), TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	if ventana and caja and (si or not esCelular()) then
+		ventana.Enabled, caja.Enabled = si, si
+	end
 	return (pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) -- la vida tiene su propia barra
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, si)
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, si)
-		if si or aparato() ~= "tactil" then -- en pantallas táctiles el chat ya está cerrado
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, si)
-		end
 	end))
 end
 function Interfaz.despejar(motivo: string, si: boolean)
@@ -9702,13 +9747,8 @@ function Interfaz.despejar(motivo: string, si: boolean)
 	prenderRoblox()
 end
 task.spawn(function() -- al entrar, Roblox puede tardar un momento en tenerlos listos
-	local chatListo = aparato() ~= "tactil"
 	for _ = 1, 20 do
-		local listo = prenderRoblox()
-		chatListo = chatListo or (pcall(function()
-			StarterGui:SetCore("ChatActive", false) -- en celular y tablet el chat empieza cerrado: se abre con su botón de arriba
-		end))
-		if listo and chatListo then
+		if prenderRoblox() then
 			break
 		end
 		task.wait(0.5)
@@ -9727,23 +9767,24 @@ for _, g in { secciones.arma.marco, secciones.poder.marco, esquiva.boton } :: { 
 end
 local function acomodar()
 	local modo = aparato()
-	local cam = workspace.CurrentCamera
-	local vp = if cam then cam.ViewportSize else Vector2.new(1100, 640)
 	local libre = 78 -- alto de la barra de Roblox
 	if modo == "tactil" then -- y del botón de saltar, que empieza a 90 px del borde en celular y a 210 px en tablet
-		libre = if math.min(vp.X, vp.Y) <= 500 then 98 else 218
+		libre = if esCelular() then 98 else 218
 	end
 	-- La lista de jugadores ocupa unos 324 px (en celular no sale): lo de en medio se angosta para no quedar debajo.
-	centro = if math.min(vp.X, vp.Y) <= 500 then 480 else math.clamp(gui.AbsoluteSize.X / escala.Scale - 668 / escala.Scale, 300, 480)
-	mision.Size = UDim2.fromOffset(math.min(centro, 430), 38)
+	centro = if esCelular() then 480 else math.clamp((gui.AbsoluteSize.X - 668) / escala.Scale, 300, 480)
+	mision.Size = UDim2.fromOffset(math.min(centro, 420), 38)
 	jefe.Size = UDim2.fromOffset(centro, 34)
 	zona.Size = UDim2.fromOffset(centro, 44)
 	avisos.Size = UDim2.fromOffset(centro, 160)
-	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo.
+	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo. En tablet, abajo está el chat: va junto, pero sin letras.
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
-	botonMenu.Position = if cabe then UDim2.fromOffset(292, 10) else UDim2.fromOffset(12, 120)
-	tarjeta.Position = UDim2.fromOffset(12, if cabe then 120 else 174)
-	acomodarChat(modo == "tactil", gui.AbsoluteSize.Y - 314 * escala.Scale)
+	local corto = not cabe and modo == "tactil" and not esCelular()
+	botonMenu.Text = if corto then "🎒" else "🎒 Menú"
+	botonMenu.Size = UDim2.fromOffset(if corto then 48 else 120, if corto then 48 else 44)
+	botonMenu.Position = if cabe or corto then UDim2.fromOffset(286, 9) else UDim2.fromOffset(12, 120)
+	tarjeta.Position = UDim2.fromOffset(12, if cabe or corto then 120 else 174)
+	acomodarChat(gui.AbsoluteSize.Y - 314 * escala.Scale)
 	local f = if modo == "tactil" then 1.2 else 1
 	for _, e in tamanos do
 		e.Scale = f
@@ -9825,10 +9866,10 @@ end
 -- ===== Botín conseguido =====
 redondo(tarjeta, 16)
 local tarjetaBorde = borde(tarjeta, BLANCO, 4)
-local tIcono = texto(tarjeta, "", UDim2.fromOffset(90, 90), UDim2.fromOffset(14, 25))
-local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 12), true)
-local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 32), UDim2.fromOffset(112, 43), true)
-local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 50), UDim2.fromOffset(112, 80), true)
+local tIcono = texto(tarjeta, "", UDim2.fromOffset(84, 84), UDim2.fromOffset(16, 19))
+local tNombre = texto(tarjeta, "", UDim2.fromOffset(236, 29), UDim2.fromOffset(112, 9), true)
+local tRareza = texto(tarjeta, "", UDim2.fromOffset(236, 30), UDim2.fromOffset(112, 38), true)
+local tExtra = texto(tarjeta, "", UDim2.fromOffset(236, 42), UDim2.fromOffset(112, 71), true)
 Piezas.tope(tExtra, 22)
 tExtra.TextWrapped = true
 tarjeta.Visible = false
@@ -9845,8 +9886,8 @@ local function mostrarPremios()
 		tIcono.Text, tNombre.Text, tRareza.Text, tExtra.Text = p.icono, p.nombre, p.rareza, p.extra
 		tRareza.TextColor3, tarjetaBorde.Color = p.color, p.color
 		tarjeta.Visible = true
-		tarjeta.Size = UDim2.fromOffset(300, 100)
-		TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 140) }):Play()
+		tarjeta.Size = UDim2.fromOffset(300, 88)
+		TweenService:Create(tarjeta, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(360, 122) }):Play()
 		Efectos.sonido(if p.grande then "victoria" else "recoger", nil, if p.grande then 0.8 else 1)
 		if p.grande then
 			Efectos.sacudir(0.4)
@@ -9883,7 +9924,7 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 end
 
 -- ===== «¡JALA!»: sacar un arma escondida a toques =====
-local jalon = marco(guiJalon, UDim2.fromOffset(420, 210), UDim2.new(0.5, -210, 1, -290))
+local jalon = marco(lienzoJalon, UDim2.fromOffset(420, 210), UDim2.new(0.5, -210, 1, -290))
 local jalonTxt = texto(jalon, "¡JALA!", UDim2.fromOffset(420, 62), UDim2.new())
 jalonTxt.TextColor3 = ORO
 jalonTxt.TextStrokeTransparency = 0
@@ -9910,7 +9951,7 @@ function Interfaz.golpeJalon()
 end
 
 -- Lista de lo que pide un arma escondida, con lo que ya cumples.
-local faltan = marco(gui, UDim2.fromOffset(440, 214), UDim2.new(0.5, 0, 0.5, -130), FONDO, 0.06)
+local faltan = marco(lienzo, UDim2.fromOffset(440, 214), UDim2.new(0.5, 0, 0.5, -130), FONDO, 0.06)
 faltan.AnchorPoint = Vector2.new(0.5, 0)
 redondo(faltan, 16)
 borde(faltan, Color3.fromRGB(170, 120, 255), 3)
@@ -9946,15 +9987,18 @@ local flecha = Instance.new("BillboardGui")
 flecha.Size = UDim2.fromOffset(70, 80)
 flecha.StudsOffset = Vector3.new(0, 7, 0)
 flecha.AlwaysOnTop = true
+flecha.ResetOnSpawn = false
 flecha.Enabled = false
-flecha.Parent = gui
+flecha.Parent = gui.Parent
 texto(flecha, "⬇️", UDim2.fromScale(1, 0.62), UDim2.new())
 local flechaTxt = texto(flecha, "", UDim2.fromScale(1, 0.34), UDim2.fromScale(0, 0.64))
 function Interfaz.flecha(miPos: Vector3?)
 	local nombre = txt("Objetivo")
 	local mapa = workspace:FindFirstChild("Mapa")
 	local o = if nombre ~= "" and mapa then mapa:FindFirstChild(nombre) else nil
-	if o and o:IsA("BasePart") and miPos and (o.Position - miPos).Magnitude > 14 then
+	local zonaMeta = (Config.ZonaDeEntrada :: { [string]: Config.Zona? })[nombre]
+	local llego = zonaMeta ~= nil and miPos ~= nil and Config.dentro(zonaMeta, miPos)
+	if gui.Enabled and o and o:IsA("BasePart") and miPos and not llego and (o.Position - miPos).Magnitude > 14 then
 		flecha.Adornee = o
 		flecha.Enabled = true
 		flechaTxt.Text = math.floor((o.Position - miPos).Magnitude) .. " m"
@@ -9977,11 +10021,16 @@ function Interfaz.vida(v: number, max: number)
 	vida.Size = UDim2.fromScale(if max > 0 then math.clamp(v / max, 0, 1) else 0, 1)
 	vidaTxt.Text = `❤️ {math.ceil(v)} / {math.ceil(max)}`
 end
-yo.AttributeChanged:Connect(function(nombre)
-	if nombre == "Energia" or nombre == "EnergiaMax" then
-		local max = math.max(1, num("EnergiaMax"))
+local function pintarEnergia()
+	local max = num("EnergiaMax")
+	if max > 0 then
 		energia.Size = UDim2.fromScale(math.clamp(num("Energia") / max, 0, 1), 1)
 		energiaTxt.Text = `⚡ {num("Energia")} / {max}`
+	end
+end
+yo.AttributeChanged:Connect(function(nombre)
+	if nombre == "Energia" or nombre == "EnergiaMax" then
+		pintarEnergia()
 	elseif nombre == "Jalon" then
 		Interfaz.avanceJalon(num("Jalon"))
 	else
@@ -9989,9 +10038,10 @@ yo.AttributeChanged:Connect(function(nombre)
 	end
 end)
 refrescar()
+pintarEnergia()
 
 return Interfaz
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Menu</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">Menu</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Menú: reliquias, mejoras, poderes (altar), equipo de jefes, secretos, exclusivos, tienda, botín, guía y ajustes.
 local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -10018,7 +10068,7 @@ local reliquias: { [string]: number } = {} -- familia -> rareza
 local equipo: { [string]: boolean } = {} -- "cabeza|JefePiedra"
 local ANCHO, ALTO, W = 860, 470, 664
 
-local menu = marco(Interfaz.gui, UDim2.fromOffset(ANCHO, ALTO), UDim2.fromScale(0.5, 0.5), FONDO, 0.03)
+local menu = marco(Interfaz.lienzo, UDim2.fromOffset(ANCHO, ALTO), UDim2.fromScale(0.5, 0.5), FONDO, 0.03)
 menu.AnchorPoint = Vector2.new(0.5, 0.5)
 redondo(menu, 18)
 borde(menu, ORO, 3)
@@ -10028,7 +10078,7 @@ menu.ZIndex = 5
 -- En pantallas chicas el menú crece hasta casi llenarlas: así los botones se pueden tocar.
 local propia = Instance.new("UIScale")
 propia.Parent = menu
-local general = Interfaz.gui:FindFirstChildOfClass("UIScale") :: UIScale
+local general = Interfaz.escala
 local function ajustar()
 	local v = Interfaz.gui.AbsoluteSize -- lo que queda libre: sin la barra de Roblox ni la muesca del celular
 	if v.Y > 0 then
@@ -10560,7 +10610,7 @@ local PESTANAS = {
 	{ "Reliquias", "🗡️ Reliquias" }, { "Mejoras", "🔨 Mejoras" }, { "Poderes", "🔮 Poderes" }, { "Equipo", "🧥 Equipo" }, { "Secretos", "🗝️ Secretos" },
 	{ "Exclusivos", "💎 Exclusivos" }, { "Tienda", "🛒 Tienda" }, { "Probabilidades", "🎲 Botín" }, { "Guia", "📖 Guía" }, { "Ajustes", "⚙️ Ajustes" },
 }
-if RunService:IsStudio() then
+if Remotos.Probar then
 	table.insert(PESTANAS, { "Pruebas", "🧪 Pruebas" })
 end
 local pestanas: { [string]: TextButton } = {}
@@ -10666,7 +10716,7 @@ yo.AttributeChanged:Connect(function(nombre)
 end)
 
 return Menu
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Modelos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">Modelos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Modelos hechos con piezas: armas y reliquias en la mano, objetos de la barra y el equipo que sueltan los jefes.
 -- Todo va pegado (Weld) a una parte del cuerpo. Las armas se arman con la hoja hacia -Z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10683,6 +10733,7 @@ local TELA, PASTO, CUERO, LISO = Enum.Material.Fabric, Enum.Material.Grass, Enum
 local MADERA, VIDRIO, CAMPO = Enum.Material.Wood, Enum.Material.Glass, Enum.Material.ForceField
 local BLOQUE, BOLA, CIL, CUNA = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
 local NEGRO, BLANCO = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+local LISA = Enum.SurfaceType.Smooth
 local LLAMA = Dibujo.LLAMA
 
 local function V(x: number, y: number, z: number): Vector3
@@ -10715,6 +10766,7 @@ local function taller(base: BasePart, nombre: string, origen: CFrame, k: number)
 		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 		p.CastShadow = false
 		p.Massless = true
+		p.TopSurface, p.BottomSurface = LISA, LISA
 		local w = Instance.new("Weld")
 		w.Part0, w.Part1 = base, p
 		w.C0 = origen * CFrame.new(cf.Position * k) * cf.Rotation
@@ -11303,7 +11355,7 @@ function Modelos.mecer(capa: Capa, ahora: number, prisa: number)
 end
 
 return Modelos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Piezas de la pantalla (marcos, textos y botones) que comparten la interfaz, el menú y las escenas.
 local Players = game:GetService("Players")
 local yo = Players.LocalPlayer
@@ -11335,6 +11387,17 @@ function Piezas.mayusculas(t: string): string
 	return (string.gsub(string.upper(t), "[\xC2-\xF4][\x80-\xBF]*", ALTAS))
 end
 
+-- Una pantalla completa. El orden va escrito a propósito: las que se crean desde código no traen «Sibling», y sin él un panel tapa a sus propios botones.
+function Piezas.pantalla(nombre: string, orden: number, bordes: Enum.ScreenInsets): ScreenGui
+	local g = Instance.new("ScreenGui")
+	g.Name = nombre
+	g.ResetOnSpawn = false
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	g.ScreenInsets = bordes
+	g.DisplayOrder = orden -- los botones táctiles de Roblox van en 0
+	g.Parent = yo:WaitForChild("PlayerGui")
+	return g
+end
 function Piezas.redondo(g: GuiObject, r: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, r)
@@ -11376,6 +11439,7 @@ function Piezas.boton(padre: Instance, t: string, tam: UDim2, pos: UDim2, color:
 	local b = Instance.new("TextButton")
 	b.Size, b.Position = tam, pos
 	b.BackgroundColor3 = color
+	b.BorderSizePixel = 0
 	b.Text = t
 	b.Font = FUENTE
 	b.TextScaled = true
@@ -11406,7 +11470,7 @@ function Piezas.barra(padre: Instance, tam: UDim2, pos: UDim2, color: Color3, f:
 end
 
 return Piezas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cuerpos de los enemigos (se animan y se rompen en cada cliente), lo que cada jugador lleva en la mano
 -- o puesto, y las armas escondidas clavadas en su piedra.
 local Players = game:GetService("Players")
@@ -12620,6 +12684,6 @@ function Visuales.iniciar()
 end
 
 return Visuales
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000024"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000023"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000027"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000026"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
 -- Aquí la vida la recupera el servidor cuando llevas un rato sin pelear (server/Jugadores.luau).
 ]]></ProtectedString></Properties></Item></Item></Item></roblox>

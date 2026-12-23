@@ -3,10 +3,14 @@
   "tree": {
     "$className": "DataModel",
     "Workspace": { "$properties": { "StreamingEnabled": false } },
+    "Lighting": { "$properties": { "GlobalShadows": true, "LightingStyle": "Realistic", "PrioritizeLightingQuality": false } },
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "TextChatService": { "$properties": { "ChatVersion": "TextChatService" } },
     "StarterGui": { "$properties": { "ScreenOrientation": "LandscapeSensor" } },
     "ReplicatedStorage": { "Compartido": { "$path": "src/shared" } },
     "ServerScriptService": { "Juego": { "$path": "src/server" } },
     "StarterPlayer": {
+      "$properties": { "EnableMouseLockOption": false, "CameraMaxZoomDistance": 70 },
       "StarterPlayerScripts": { "$path": "src/client" },
       "StarterCharacterScripts": { "$path": "src/personaje" }
     }

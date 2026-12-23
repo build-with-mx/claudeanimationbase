@@ -486,6 +486,8 @@ function Mapa.construir(): Datos
 	aparicion.CFrame = CFrame.new(0, 0.2, 40) -- mira hacia -Z, donde está el primer cofre
 	aparicion.Color = Color3.fromRGB(240, 210, 130)
 	aparicion.Material = Enum.Material.Sandstone
+	aparicion.TopSurface = Enum.SurfaceType.Smooth
+	aparicion.BottomSurface = Enum.SurfaceType.Smooth
 	aparicion.Parent = carpeta
 	cofre("elegido", "Elegido", 0, 5)
 	for i = 0, 9 do

@@ -386,9 +386,12 @@ local PADRES = {
 	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject",
 	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector",
 }
+-- Los valores de abajo son los que trae cada objeto recién creado con Instance.new, no los que pone Studio al insertarlo.
+-- Comparados con la lista medida de rbx-dom (rbx_dom_lua/src/database.json) y el «Full-API-Dump» oficial, versión 0.751.
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
-	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched" } do
+	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
+	"InputBegan", "InputEnded", "WindowFocusReleased" } do
 	SENALES[s] = true
 end
 local NIL = {} -- propiedades que pueden valer nil sin que sea un error
@@ -397,8 +400,9 @@ local BLANCO = c3(1, 1, 1)
 local function sec(...) return setmetatable({ ... }, { __type = "Secuencia" }) end
 local POR_CLASE = {
 	BasePart = function(p)
-		p.CFrame, p.Size, p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyLinearVelocity = CFrame.new(), v3(4, 1, 2), 0, false, true, true, v3()
-		p.Shape, p.Color, p.Material = Enum.PartType.Block, c3(0.6, 0.6, 0.6), Enum.Material.Plastic
+		p.CFrame, p.Size, p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyLinearVelocity = CFrame.new(), v3(4, 1.2, 2), 0, false, true, true, v3()
+		p.Shape, p.Color, p.Material = Enum.PartType.Block, c3(0.64, 0.64, 0.65), Enum.Material.Plastic
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Studs, Enum.SurfaceType.Inlet
 	end,
 	Humanoid = function(p)
 		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
@@ -408,7 +412,10 @@ local POR_CLASE = {
 		p.Visible, p.Size, p.Position, p.Text, p.BackgroundTransparency, p.TextTransparency, p.TextStrokeTransparency = true, UDim2.new(), UDim2.new(), "", 0, 0, 1
 		p.Rotation, p.ZIndex, p.AnchorPoint, p.BackgroundColor3, p.TextColor3, p.CanvasPosition, p.AutoLocalize = 0, 1, v2(0, 0), c3(0.64, 0.64, 0.64), c3(0, 0, 0), v2(0, 0), true
 	end,
-	LayerCollector = function(p) p.Enabled = true end,
+	TextLabel = function(p) p.Text = "Label" end,
+	TextButton = function(p) p.Text = "Button" end,
+	UIListLayout = function(p) p.SortOrder = Enum.SortOrder.Name end,
+	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn = true, Enum.ZIndexBehavior.Global, true end,
 	ScreenGui = function(p)
 		local v = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
 		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X, v.Y - 58)
@@ -417,7 +424,7 @@ local POR_CLASE = {
 	UIStroke = function(p) p.Color, p.Thickness, p.Transparency, p.Enabled = c3(), 1, 0, true end,
 	UIGradient = function(p) p.Color, p.Transparency, p.Rotation, p.Enabled = sec(BLANCO), sec(0), 0, true end,
 	Beam = function(p)
-		p.CurveSize0, p.CurveSize1, p.Width0, p.Width1, p.Segments, p.LightEmission, p.LightInfluence, p.Brightness, p.ZOffset = 0, 0, 1, 1, 10, 0, 1, 1, 0
+		p.CurveSize0, p.CurveSize1, p.Width0, p.Width1, p.Segments, p.LightEmission, p.LightInfluence, p.Brightness, p.ZOffset = 0, 0, 1, 1, 10, 0, 0, 1, 0
 		p.Color, p.Transparency, p.FaceCamera, p.Enabled = sec(BLANCO), sec(0.5), false, true
 	end,
 	Trail = function(p) p.Lifetime, p.Enabled, p.Color, p.Transparency, p.WidthScale, p.LightEmission, p.FaceCamera = 2, true, sec(BLANCO), sec(0.5), sec(1), 0, false end,
@@ -430,6 +437,7 @@ local POR_CLASE = {
 	Camera = function(p) p.CFrame, p.Focus, p.FieldOfView, p.CameraType = CFrame.new(0, 20, 60), CFrame.new(), 70, Enum.CameraType.Custom end,
 	InputContext = function(p) p.Enabled, p.Priority, p.Sink = true, 1000, false end,
 	AnimationConstraint = function(p) p.Transform, p.IsKinematic, p.Enabled = CFrame.new(), true, true end,
+	ChatInputBarConfiguration = function(p) p.Enabled, p.IsFocused = true, false end,
 	ChatWindowConfiguration = function(p) p.Enabled, p.VerticalAlignment, p.WidthScale, p.HeightScale = true, Enum.VerticalAlignment.Top, 1, 1 end,
 	Animator = function(p) p.EvaluationThrottled = false end,
 	Attachment = function(p) p.CFrame = CFrame.new() end,
@@ -459,10 +467,13 @@ local function esA(clase, buscada)
 end
 function crear(clase, nombre)
 	local d = { clase = clase, p = { Name = nombre or clase }, hijos = {}, sen = {}, atr = {}, atrSen = {}, propSen = {}, padre = nil }
-	local c = clase
+	local cadena, c = {}, clase
 	while c do
-		if POR_CLASE[c] then POR_CLASE[c](d.p) end
+		table.insert(cadena, 1, c)
 		c = PADRES[c]
+	end
+	for _, x in cadena do -- primero lo general y luego lo propio de cada clase
+		if POR_CLASE[x] then POR_CLASE[x](d.p) end
 	end
 	M.instancias += 1
 	d.casilla = M.instancias
@@ -863,10 +874,6 @@ M.coreGui = {} -- qué partes de la pantalla de Roblox tiene prendidas cada quie
 met.StarterGui = { SetCoreGuiEnabled = function(_, que, si)
 	M.coreGui[lado] = M.coreGui[lado] or {}
 	M.coreGui[lado][que.Name] = si
-end, SetCore = function(_, que, valor)
-	if T < 1.5 then error(`SetCore: {que} todavía no está listo`) end -- como en Roblox: hay que insistir
-	M.coreGui[lado] = M.coreGui[lado] or {}
-	M.coreGui[lado][que] = valor
 end }
 -- Pases de juego de mentira: M.pases[userId][idDelPase] = true. M.pasesCaidos = cuántas consultas fallan.
 M.pases, M.pasesCaidos, M.compras = {}, 0, {}
@@ -899,8 +906,13 @@ met.UserInputService = {
 	IsMouseButtonPressed = function() return M.apretado == true end,
 }
 crear("ChatWindowConfiguration").Parent = servicio("TextChatService")
+crear("ChatInputBarConfiguration").Parent = servicios.TextChatService
 met.Camera = { ViewportPointToRay = function(s) return { Origin = s.CFrame.Position, Direction = s.CFrame.LookVector } end }
+-- Así vienen de fábrica en un lugar que no lo escribe (valores medidos, Roblox 0.751).
 Players.d.p.CharacterAutoLoads = true
+servicios.TextChatService.d.p.ChatVersion = Enum.ChatVersion.LegacyChatService
+servicios.Lighting.d.p.GlobalShadows, servicios.Lighting.d.p.LightingStyle, servicios.Lighting.d.p.PrioritizeLightingQuality = false, Enum.LightingStyle.Soft, false
+servicios.StarterPlayer.d.p.CameraMaxZoomDistance, servicios.StarterPlayer.d.p.EnableMouseLockOption = 400, true
 met.Players = {
 	GetPlayers = function(s) local r = {} for _, h in s.d.hijos do if h.d.clase == "Player" then table.insert(r, h) end end return r end,
 	GetPlayerByUserId = function(s, id) for _, h in s.d.hijos do if h.d.p.UserId == id then return h end end return nil end,
@@ -1142,6 +1154,7 @@ local function poner(nodo, padre)
 	local x = yaEsta or crear(nodo.className, nodo.name)
 	if not yaEsta then x.Parent = padre end
 	if nodo.fuente then moduloDe[x] = nodo.fuente end
+	for k, v in nodo.props or {} do x.d.p[k] = if type(v) == "string" then Enum[k][v] else v end -- lo escrito en default.project.json
 	for _, h in nodo.children or {} do poner(h, x) end
 	return x
 end
@@ -1223,8 +1236,14 @@ function M.pulsar(j, nombre)
 	error("No hay un control llamado " .. nombre)
 end
 -- Oprime una tecla de verdad: la reciben los controles por prioridad y uno con Sink se la queda.
+-- UserInputService siempre se entera. El gatillo derecho no llega a las acciones: los controles de Roblox lo atan
+-- (ContextActionService:BindActivate, para usar herramientas) y se lo tragan.
 function M.tecla(j, tecla)
 	local grupos, hechos = {}, {}
+	local avisoDirecto = { KeyCode = Enum.KeyCode[tecla] }
+	M.lanzarEn(j, function() servicios.UserInputService.InputBegan:FireAqui(avisoDirecto, false) end)
+	task.delay(0.03, function() M.lanzarEn(j, function() servicios.UserInputService.InputEnded:FireAqui(avisoDirecto, false) end) end)
+	if tecla == "ButtonR2" then return hechos end
 	for _, ctx in j.PlayerScripts:GetChildren() do if ctx.d.clase == "InputContext" and ctx.Enabled then table.insert(grupos, ctx) end end
 	table.sort(grupos, function(a, b) return a.Priority > b.Priority end)
 	local tope = -math.huge
@@ -1444,7 +1463,7 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
 				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
-				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
+				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
 				grad = if gr then { 1 - enSecuencia(gr.Transparency, 0), 1 - enSecuencia(gr.Transparency, 1) } else false, clip = clip or false })
 		end
 		if g.d.clase == "ScrollingFrame" or g.d.p.ClipsDescendants then
@@ -1463,6 +1482,7 @@ end
 -- Todo lo que hay en la pantalla de un jugador, de atrás hacia adelante, con la barra de objetos y el botón de saltar de Roblox.
 local function pantallaDe(j)
 	local lista, vp = {}, camara.d.p.ViewportSize
+	local vez = 0
 	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch and servicios.GuiService.TouchControlsEnabled then
 		local s = math.min(vp.X, vp.Y) <= 500
 		local m = if s then 70 else 120
@@ -1476,18 +1496,26 @@ local function pantallaDe(j)
 	for _, x in guis do
 		local esc = x.g:FindFirstChildOfClass("UIScale")
 		local arriba = if x.g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58 -- la barra de Roblox
-		medir(x.g, 0, arriba, vp.X, vp.Y - arriba, if esc then esc.Scale else 1, lista)
+		local suyos = {}
+		medir(x.g, 0, arriba, vp.X, vp.Y - arriba, if esc then esc.Scale else 1, suyos)
+		if x.g.ZIndexBehavior == Enum.ZIndexBehavior.Global then -- aquí un panel con ZIndex alto tapa a sus propios hijos
+			for _, q in suyos do vez += 1 q.vez = vez end
+			table.sort(suyos, function(a, b) return if a.z == b.z then a.vez < b.vez else a.z < b.z end)
+		end
+		table.move(suyos, 1, #suyos, #lista + 1, lista)
 	end
 	-- Lo de Roblox va siempre encima de lo nuestro. El chat y la lista miden más o menos esto (en celular empiezan cerrados).
 	local ve = M.coreGui[j] or {}
 	local function deRoblox(t, x, y, w, h)
 		table.insert(lista, { x = x, y = y, w = w, h = h, t = t, max = 14, bg = { 25, 27, 29, 0.45 }, tc = { 255, 255, 255, 0.7 }, r = 8, b = false, izq = false, p = 0.4, roblox = true })
 	end
-	local tactil, celular = servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch, math.min(vp.X, vp.Y) <= 500
-	if ve.Chat ~= false and not celular and not (tactil and ve.ChatActive == false) then
-		local chat = servicios.TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
-		local w, h = 475 * chat.WidthScale, 275 * chat.HeightScale + 44
-		deRoblox("Chat de Roblox", 8, if chat.VerticalAlignment == Enum.VerticalAlignment.Bottom then vp.Y - h - 8 else 66, w, h)
+	local celular = servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch and math.min(vp.X, vp.Y) <= 500
+	local chat, caja = servicios.TextChatService:FindFirstChildOfClass("ChatWindowConfiguration"), servicios.TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	local viejo = servicios.TextChatService.ChatVersion ~= Enum.ChatVersion.TextChatService -- el chat viejo no hace caso de los ajustes
+	if ve.Chat ~= false and not celular and (viejo or chat.Enabled or caja.Enabled) then
+		local w, h = 475 * (if viejo then 1 else chat.WidthScale), 275 * (if viejo then 1 else chat.HeightScale) + 44
+		local lugar = if viejo then "Top" else chat.VerticalAlignment.Name
+		deRoblox("Chat de Roblox", 8, if lugar == "Bottom" then vp.Y - h - 8 elseif lugar == "Center" then vp.Y / 2 - h / 2 else 66, w, h)
 	end
 	if ve.PlayerList ~= false and not celular and j:FindFirstChild("leaderstats") then deRoblox("Lista de jugadores", vp.X - 324, 62, 320, 32 * 7) end
 	local todas = if ve.Backpack == false then {} else M.barra(j)
@@ -1641,7 +1669,7 @@ function M.foto(opciones)
 		end
 	end
 	local L = servicios.Lighting
-	local luzMapa = { h = L.ClockTime, b = L.Brightness, a = { L.Ambient.R, L.Ambient.G, L.Ambient.B }, o = { L.OutdoorAmbient.R, L.OutdoorAmbient.G, L.OutdoorAmbient.B } }
+	local luzMapa = { h = L.ClockTime, b = L.Brightness, s = L.GlobalShadows, a = { L.Ambient.R, L.Ambient.G, L.Ambient.B }, o = { L.OutdoorAmbient.R, L.OutdoorAmbient.G, L.OutdoorAmbient.B } }
 	if opciones.cuerpo then vigas, cintas, nubes, em = {}, {}, {}, {} end -- sin efectos, para ver la postura
 	lado = antes
 	local mira, up = ojo + frente * 14, vista.UpVector

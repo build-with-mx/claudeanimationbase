@@ -34,11 +34,13 @@ def cadena(t: str) -> str:
     return "[" + "=" * n + "[\n" + t + "]" + "=" * n + "]"
 
 
-def nodo(juego: Path, n: dict) -> str:
+def nodo(juego: Path, n: dict, arbol: dict) -> str:
+    """`arbol` es la parte del default.project.json que describe este nodo: de ahí salen sus propiedades."""
     rutas = [p for p in n.get("filePaths", []) if p.endswith(".luau")]
     fuente = f", fuente = {cadena((juego / rutas[0]).read_text('utf-8'))}" if rutas else ""
-    hijos = ",\n".join(nodo(juego, h) for h in n.get("children", []))
-    return f'{{ name = {json.dumps(n["name"])}, className = "{n["className"]}"{fuente}, children = {{ {hijos} }} }}'
+    hijos = ",\n".join(nodo(juego, h, arbol.get(h["name"], {})) for h in n.get("children", []))
+    props = ", ".join(f"{k} = {json.dumps(v)}" for k, v in arbol.get("$properties", {}).items())
+    return f'{{ name = {json.dumps(n["name"])}, className = "{n["className"]}"{fuente}, props = {{ {props} }}, children = {{ {hijos} }} }}'
 
 
 def main() -> None:
@@ -51,7 +53,7 @@ def main() -> None:
     base = (
         "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
         + ("M.diferido = true\n" if diferido else "") +
-        "local FUENTES = " + nodo(juego, arbol) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
+        "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)
     if len(args) > 1:

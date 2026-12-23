@@ -23,6 +23,12 @@ local function evento(nombre: string): RemoteEvent
 	return carpeta:WaitForChild(nombre) :: RemoteEvent
 end
 
+-- Menú → Pruebas: sólo en Studio. En «Team Test» el servidor es uno normal y no lo crea: el cliente no se queda esperándolo.
+local probar: RemoteEvent? = nil
+if RunService:IsStudio() then
+	probar = if servidor then evento("Probar") else carpeta:WaitForChild("Probar", 5) :: RemoteEvent?
+end
+
 return {
 	-- cliente -> servidor
 	Usar = evento("Usar"), -- "arma" | "poder", número de ataque (1-4), punto al que apunta (Vector3)
@@ -37,7 +43,7 @@ return {
 	Ponerse = evento("Ponerse"), -- puesto, jefe ("" = quitárselo)
 	Ajustar = evento("Ajustar"), -- ajuste, valor
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
-	Probar = if RunService:IsStudio() then evento("Probar") else nil, -- menú → Pruebas; en el juego publicado no existe
+	Probar = probar,
 	-- servidor -> cliente
 	Aviso = evento("Aviso"), -- texto, tipo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)

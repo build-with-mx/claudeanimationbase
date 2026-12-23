@@ -40,10 +40,10 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(255, 226, 160), color2 = Color3.fromRGB(125, 90, 235),
 		fuerteContra = "Martillo", debilContra = "Espada",
 		habilidades = {
-			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 11, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
-			{ nombre = "Barrido", icono = "🌪️", forma = "circulo", dano = 22, energia = 20, espera = 7, alcance = 0, radio = 17, pose = "Giro", retraso = 0.18, efecto = "empujar", texto = "Aleja a todos los que te rodean" },
-			{ nombre = "Salto del cazador", icono = "🦅", forma = "embestida", dano = 26, energia = 24, espera = 9, alcance = 42, radio = 7, pose = "Salto", efecto = "elevar", duracion = 0.6, texto = "Saltas y levantas a los enemigos" },
-			{ nombre = "Lluvia de lanzas", icono = "☄️", forma = "area", dano = 9, energia = 35, espera = 13, alcance = 55, radio = 14, pose = "Alzar", retraso = 0.5, golpes = 5, intervalo = 0.25, efecto = "lento", duracion = 0.8, texto = "Caen lanzas donde apuntas" },
+			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 12, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
+			{ nombre = "Barrido", icono = "🌪️", forma = "circulo", dano = 24, energia = 20, espera = 7, alcance = 0, radio = 17, pose = "Giro", retraso = 0.18, efecto = "empujar", texto = "Aleja a todos los que te rodean" },
+			{ nombre = "Salto del cazador", icono = "🦅", forma = "embestida", dano = 28, energia = 24, espera = 9, alcance = 42, radio = 7, pose = "Salto", efecto = "elevar", duracion = 0.6, texto = "Saltas y levantas a los enemigos" },
+			{ nombre = "Lluvia de lanzas", icono = "☄️", forma = "area", dano = 10, energia = 35, espera = 13, alcance = 55, radio = 14, pose = "Alzar", retraso = 0.5, golpes = 5, intervalo = 0.25, efecto = "lento", duracion = 0.8, texto = "Caen lanzas donde apuntas" },
 		},
 	},
 	Martillo = {
@@ -51,10 +51,10 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(255, 180, 80), color2 = Color3.fromRGB(235, 90, 20),
 		fuerteContra = "Espada", debilContra = "Lanza",
 		habilidades = {
-			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 19, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
-			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 24, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
-			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 28, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
-			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 48, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
+			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 21, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
+			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 26, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
+			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 30, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
+			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 50, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
 		},
 	},
 	-- ===== ARMAS ESCONDIDAS: Alba > Guadaña > Arco > Alba =====
@@ -96,10 +96,10 @@ Habilidades.Familias = {
 		nombre = "Katana del Dragón", corto = "Dragón", icono = "🐉", tipo = "arma", origen = "pase",
 		color = Color3.fromRGB(35, 225, 170), color2 = Color3.fromRGB(40, 130, 255),
 		habilidades = {
-			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
-			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 23, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
-			{ nombre = "Espiral ascendente", icono = "🌪️", forma = "circulo", dano = 12, energia = 22, espera = 8, alcance = 0, radio = 14, pose = "Giro", retraso = 0.15, golpes = 2, intervalo = 0.25, efecto = "elevar", duracion = 0.5, texto = "El dragón sube enroscado a tu alrededor" },
-			{ nombre = "Dragón celeste", icono = "🐲", forma = "proyectil", dano = 38, energia = 36, espera = 13, alcance = 90, radio = 9, pose = "TajoFuerte", retraso = 0.3, velocidad = 65, texto = "Un dragón entero sale de tu espada" },
+			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 9, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
+			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 21, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
+			{ nombre = "Espiral ascendente", icono = "🌪️", forma = "circulo", dano = 10, energia = 22, espera = 8, alcance = 0, radio = 14, pose = "Giro", retraso = 0.15, golpes = 2, intervalo = 0.25, efecto = "elevar", duracion = 0.5, texto = "El dragón sube enroscado a tu alrededor" },
+			{ nombre = "Dragón celeste", icono = "🐲", forma = "proyectil", dano = 34, energia = 36, espera = 13, alcance = 90, radio = 9, pose = "TajoFuerte", retraso = 0.3, velocidad = 65, texto = "Un dragón entero sale de tu espada" },
 		},
 	},
 	-- ===== PODERES: Fuego > Hielo > Runas > Rayo > Maldicion > Sombra (Eclipse) > Fuego =====
@@ -163,10 +163,10 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
-			{ nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 12, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
-			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 24, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
-			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 20, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
-			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 42, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
+			{ nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 11, energia = 3, espera = 0.45, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Garras de sombra" },
+			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Lanzar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
+			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 18, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
+			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 38, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
 		},
 	},
 	-- ===== EXCLUSIVO CON PASE (equilibrado) =====

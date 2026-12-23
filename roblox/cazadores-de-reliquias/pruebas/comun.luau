@@ -174,8 +174,10 @@ local function darReliquia(j, familia, rareza, nivel, rework)
 	end)
 	M.avanzar(0.4)
 	if Hab.Familias[familia].tipo == "poder" then ponerPoder(j, familia) end
+	e.entidad.peleando = -1e9 -- preparar la prueba no es pelear: si no, el juego no deja cambiar de arma
 	M.remoto(j, "Equipar", familia)
 	M.avanzar(0.4)
+	if e.partida[Hab.Familias[familia].tipo] ~= familia then error("El robot no pudo equipar " .. familia) end
 end
 -- Prepara un robot: nivel (con sus puntos repartidos) y reliquias "Familia|rareza" en cierto nivel y rework.
 -- Sólo tiene abiertos y despiertos los ataques que ese nivel permite a esa rareza, como una persona.

@@ -27,9 +27,11 @@ Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni
 | Cambiar arma ↔ poder | F o la barra | La barra | L1 / R1 |
 | Esquivar | Shift izquierdo | 👟 | B |
 | Abrir cofre, jalar arma, altar | T | Tocar el letrero | El botón del letrero |
-| Menú | M | 🎒 | Cruceta abajo |
+| Menú | M | 🎒 | Cruceta abajo (la cruceta lo recorre, B lo cierra) |
 
-La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón; en celular y mando apunta solo al rival más cercano de enfrente.
+La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón; en celular y mando apunta solo al rival más cercano de enfrente. En celular se juega con la pantalla acostada.
+
+El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre quedan encima: por eso el juego deja libres esos lugares y los esconde mientras el menú está abierto.
 
 ## El mundo
 
@@ -104,6 +106,11 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
 - **Sonido de victoria**: 16 a elegir en el menú → ⚙️ Ajustes. Para agregar otro basta una línea en `Config.Memes` con el número del sonido. Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
+
+## Guardado
+
+- Se guarda solo cada minuto y medio, al salir y cuando el servidor se apaga.
+- La partida de cada persona la abre un servidor a la vez. Si no se puede abrir (está en otro servidor o los datos de Roblox fallan), el juego le pide volver en unos minutos en vez de dejarla jugar en blanco y perder lo que haga.
 
 ## Exclusivos con Robux
 

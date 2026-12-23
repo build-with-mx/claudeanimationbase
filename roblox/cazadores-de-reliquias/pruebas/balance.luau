@@ -20,16 +20,17 @@ for _, f in Hab.Orden do
 	local total, combo = 0, 0
 	hum(b).MaxHealth = 1e6
 	hum(b).Health = 5e5
-	local base = hum(b).Health
+	local antes = hum(b).Health
 	for paso = 1, 200 do
 		if plano(raiz(a).Position - raiz(b).Position).Magnitude > 9 then teletransportar(a, -40, 165) teletransportar(b, -40, 158) end
 		mirar(a, raiz(b).Position)
 		for i = 4, 1, -1 do M.pulsar(a, (if tipo == "arma" then "Arma" else "Poder") .. i) end
 		M.avanzar(0.1)
-		hum(b).Health = math.min(hum(b).Health, base)
-		if paso == 50 then combo = base - hum(b).Health end
+		local v = hum(b).Health
+		total += math.max(0, antes - v) -- golpe por golpe: con tanta vida, la que se cura sola taparía los golpes
+		antes = v
+		if paso == 50 then combo = total end
 	end
-	total = base - hum(b).Health
 	suma[tipo] += total
 	table.insert(filas, { f, tipo, combo, total })
 	eb.entidad.invulnerable = 1e9 -- los golpes que queden en el aire ya no cuentan
@@ -39,7 +40,8 @@ end
 for _, x in filas do
 	local media = suma[x[2]] / 7
 	local r = x[4] / media
-	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.75 and r < 1.3, string.format("%.0f%% de la media de su tipo", r * 100))
+	local tope = if Hab.Familias[x[1]].origen == "pase" then 1.08 else 1.25 -- lo de pago no puede ser lo mejor (hay ±6% de suerte)
+	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.8 and r < tope, string.format("%.0f%% de la media de su tipo", r * 100))
 end
 local ra = suma.arma / suma.poder
 revisar("Armas y poderes valen parecido", ra > 0.75 and ra < 1.35, string.format("%.2f", ra))

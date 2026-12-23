@@ -12,6 +12,7 @@ robot(j)
 M.avanzar(3)
 local e = J.estado(j)
 local usos = contarUsos()
+revisar("La barra de energía trae sus números desde el principio", (function() for _, q in M.foto({ gui = j, soloPantalla = true }) do if string.find(q.t, "⚡ %d+ / %d+") then return true end end return false end)())
 local function pantalla() return M.foto({ gui = j, soloPantalla = true }) end
 local function seVe(t) for _, q in pantalla() do if string.find(q.t, t, 1, true) then return q end end return nil end
 local function menuAbierto() return seVe("📖 Guía") ~= nil end
@@ -63,11 +64,30 @@ cam.ViewportSize = { X = 1280, Y = 720 }
 UIS.PreferredInput = M.Enum.PreferredInput.KeyboardAndMouse
 M.avanzar(0.3)
 M.pulsar(j, "Menu") M.avanzar(0.2)
-revisar("Con el menú abierto se esconden la barra, la lista y el chat", M.coreGui[j].Backpack == false and M.coreGui[j].PlayerList == false and M.coreGui[j].Chat == false)
+local caja = M.servicios.TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+local function chatPrendido() local a, b M.lanzarEn(j, function() a, b = chat.Enabled, caja.Enabled end) return a and b end
+revisar("Con el menú abierto se esconden la barra, la lista y el chat", M.coreGui[j].Backpack == false and M.coreGui[j].PlayerList == false and not chatPrendido())
 M.pulsar(j, "Menu") M.avanzar(0.2)
-revisar("Al cerrar el menú vuelven la barra, la lista y los controles", M.coreGui[j].Backpack and M.coreGui[j].PlayerList and M.coreGui[j].Chat ~= false and M.coreGui[j].Health == false)
-UIS.PreferredInput = M.Enum.PreferredInput.Touch M.avanzar(0.3)
-revisar("En pantalla táctil el chat vuelve arriba (abajo está el control de caminar)", chatDe() == "Top")
+revisar("Al cerrar el menú vuelven la barra, la lista y los controles", M.coreGui[j].Backpack and M.coreGui[j].PlayerList and chatPrendido() and M.coreGui[j].Health == false)
+cam.ViewportSize = { X = 1180, Y = 820 } UIS.PreferredInput = M.Enum.PreferredInput.Touch M.avanzar(0.3)
+revisar("En tablet el chat no queda abajo: ahí está el control de caminar", chatDe() == "Center")
+local mal = {}
+for _, g in j.PlayerGui:GetChildren() do
+	if g.ClassName == "ScreenGui" and g.ZIndexBehavior ~= M.Enum.ZIndexBehavior.Sibling then table.insert(mal, g.Name) end
+end
+revisar("Ningún panel tapa a sus propios botones (orden de dibujo)", #mal == 0, table.concat(mal, ", "))
+local bolitas, sinTexto = {}, {}
+for _, p in M.servicios.Workspace:GetDescendants() do
+	if (p.ClassName == "Part" or p.ClassName == "SpawnLocation") and p.Transparency < 1 and p.TopSurface ~= M.Enum.SurfaceType.Smooth then
+		bolitas[p.Name] = true
+	end
+end
+for _, g in j.PlayerGui:GetDescendants() do
+	if (g.ClassName == "TextLabel" and g.Text == "Label") or (g.ClassName == "TextButton" and g.Text == "Button") then sinTexto[g.Parent.Name .. "." .. g.Name] = true end
+end
+local function nombres(t) local r = {} for n in t do table.insert(r, n) end return table.concat(r, ", ") end
+revisar("Ninguna pieza trae bolitas de bloque de juguete", next(bolitas) == nil, nombres(bolitas))
+revisar("Ningún letrero se queda diciendo «Label» o «Button»", next(sinTexto) == nil, nombres(sinTexto))
 
 -- mando
 cam.ViewportSize = { X = 1920, Y = 1080 }
@@ -99,4 +119,42 @@ M.avanzar(0.5)
 energia = e.energia
 M.tecla(j, "ButtonB") M.avanzar(0.05)
 revisar("Con el menú cerrado, B esquiva", e.energia < energia, `{energia} → {e.energia}`)
+M.avanzar(1)
+van = usos(j)
+M.tecla(j, "ButtonR2") M.avanzar(0.3)
+revisar("El gatillo derecho da el golpe básico", usos(j) == van + 1, usos(j) - van)
+
+-- mantener el golpe y abrir el chat: el chat se traga el aviso de soltar la tecla
+UIS.PreferredInput = M.Enum.PreferredInput.KeyboardAndMouse
+darReliquia(j, "Fuego", 1)
+local z = j.PlayerScripts.Combate.Poder1
+M.lanzarEn(j, function() z.Pressed:Fire() end)
+van = usos(j)
+M.avanzar(2)
+local seguidos = usos(j) - van
+M.lanzarEn(j, function() caja.IsFocused = true end)
+M.avanzar(0.3)
+van = usos(j)
+M.avanzar(3)
+revisar("Mantener Z repite el ataque, y al escribir en el chat se detiene", seguidos >= 2 and usos(j) == van, `{seguidos} seguidos, {usos(j) - van} escribiendo`)
+M.lanzarEn(j, function() caja.IsFocused = false end)
+M.avanzar(1)
+revisar("…y no vuelve solo al cerrar el chat", usos(j) == van)
+
+-- flecha de la misión
+local function flecha() for _, x in j.PlayerGui:GetChildren() do if x.ClassName == "BillboardGui" then return x.Enabled end end return nil end
+for i, m in Config.Misiones do if m.id == "cazar" then e.partida.mision = i end end
+M.lanzarEn("servidor", function() J.publicar(e) end)
+teletransportar(j, 0, 0) M.avanzar(0.6)
+local fuera = flecha()
+teletransportar(j, 0, -150) M.avanzar(0.6)
+revisar("La flecha señala la entrada y se apaga al llegar a la zona", fuera == true and flecha() == false, `{fuera} {flecha()}`)
+
+-- misión de repartir un punto cuando ya no quedan
+for i, m in Config.Misiones do if m.id == "punto" then e.partida.mision = i - 1 e.partida.avance = 0 end end
+e.partida.nivel, e.partida.puntos = 2, 0
+M.lanzarEn("servidor", function() for _ = 1, 3 do J.mision(j, "cazar") end end)
+M.avanzar(0.3)
+local va = Config.Misiones[e.partida.mision].id
+revisar("Si ya repartiste tus puntos, esa misión se da por cumplida", va ~= "punto" and va ~= "cazar", va)
 fin()
