@@ -6,6 +6,8 @@ local relojReal = os.clock
 local T = 0 -- tiempo simulado
 M.errores = {}
 M.avisos = {}
+local SALTO = "↑" -- cómo se dibuja aquí el botón de saltar, que es de Roblox y no del juego
+M.SALTO = SALTO
 
 -- ===== Tipos =====
 local V3, CF, C3, V2, UD, UD2 = {}, {}, {}, {}, {}, {}
@@ -1341,7 +1343,7 @@ function M.dedo(j, x, y)
 		end
 	end)
 	for _, q in M.foto({ gui = j, soloPantalla = true }) do
-		if (q.barra or q.t == "SALTAR") and x >= q.x and x <= q.x + q.w and y >= q.y and y <= q.y + q.h then procesado = true end
+		if (q.barra or q.t == SALTO) and x >= q.x and x <= q.x + q.w and y >= q.y and y <= q.y + q.h then procesado = true end
 	end
 	procesado = procesado or boton ~= nil
 	M.lanzarEn(j, function()
@@ -1645,7 +1647,7 @@ local function pantallaDe(j)
 	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch and servicios.GuiService.TouchControlsEnabled then
 		local s = math.min(vp.X, vp.Y) <= 500
 		local m = if s then 70 else 120
-		table.insert(lista, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 210), w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
+		table.insert(lista, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 210), w = m, h = m, t = SALTO, bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
 	end
 	local guis = {}
 	for i, g in j.PlayerGui:GetChildren() do
@@ -1865,9 +1867,9 @@ function M.medirPantalla(j)
 	for _, q in M.foto({ gui = j, soloPantalla = true }) do
 		if q.roblox then
 			table.insert(cosas, q)
-		elseif q.clase ~= "TextButton" and (q.bg or q.tc) and not q.barra and q.t ~= "SALTAR" and q.w * q.h < vp.X * vp.Y / 3 then
+		elseif q.clase ~= "TextButton" and (q.bg or q.tc) and not q.barra and q.t ~= SALTO and q.w * q.h < vp.X * vp.Y / 3 then
 			table.insert(cosas, { x = q.x, y = q.y, w = q.w, h = q.h, t = q.t, nombre = q.nombre, suelto = true })
-		elseif q.barra or q.t == "SALTAR" or q.clase == "TextButton" then
+		elseif q.barra or q.t == SALTO or q.clase == "TextButton" then
 			table.insert(cosas, q)
 			if q.clase == "TextButton" then
 				if q.x < 0 or q.y < 0 or q.x + q.w > vp.X or q.y + q.h > vp.Y then table.insert(choca, `se sale: {q.t} {math.floor(q.x)},{math.floor(q.y)}`) end

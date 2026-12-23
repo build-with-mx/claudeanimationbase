@@ -54,7 +54,7 @@ for _, x in { { "PC", 1280, 720, "KeyboardAndMouse" }, { "laptop", 1366, 768, "K
 	M.pulsar(k, "Menu") M.avanzar(0.4)
 	local encima, abierto = {}, false
 	for _, q in M.foto({ gui = k, soloPantalla = true }) do
-		if q.roblox or q.barra or q.t == "SALTAR" then table.insert(encima, q.t) end
+		if q.roblox or q.barra or q.t == M.SALTO then table.insert(encima, q.t) end
 		abierto = abierto or q.t == "📖 Guía"
 	end
 	if #encima > 0 or not abierto then revisar(`…nada de Roblox encima del menú en {x[1]}`, false, table.concat(encima, ", ")) end

@@ -446,17 +446,10 @@ local function acomodar()
 			poner(r.boton, x - math.cos(a) * radio, y - math.sin(a) * radio)
 		end
 		arriba = y + radio + lado / 2
-		-- fijar la mirada: más chico y por fuera del arco, para no tocarlo sin querer
-		local chico = if celular then 46 else 58
-		local fuera = radio + (lado + chico) / 2 + 6
-		fija.boton.Size = UDim2.fromOffset(chico / s, chico / s)
-		poner(fija.boton, x + math.cos(math.rad(45)) * fuera, y + math.sin(math.rad(45)) * fuera)
 	else
 		for i, r in todas do
 			poner(r.boton, 16 * s + lado / 2 + (4 - i) * (lado + 9 * s), 78 + lado / 2) -- 78: lo que mide la barra de Roblox
 		end
-		fija.boton.Size = UDim2.fromOffset(lado * 0.8 / s, lado * 0.8 / s)
-		poner(fija.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s), 78 + lado * 0.4)
 		arriba = 78 + lado
 	end
 	placaEscala.Scale = if celular then 1.4 else 1
@@ -470,6 +463,21 @@ local function acomodar()
 	poner(objetos, 12, arriba + 10)
 	local cam = workspace.CurrentCamera
 	objetos.Visible = UserInputService.TouchEnabled and cam ~= nil and cam.ViewportSize.X < 1024 -- la misma regla con la que Roblox deja su barra en 3 casillas
+
+	-- Fijar la mirada se toca una vez y ya: va en la orilla, lejos del pulgar y de en medio de la pantalla.
+	local chico = if celular then 44 elseif tactil then 54 else lado * 0.8
+	fija.boton.Size = UDim2.fromOffset(chico / s, chico / s)
+	if tactil then
+		local fila = objetosEscala.Scale * s
+		local libre = arriba + 10 + (if objetos.Visible then 64 * fila + 8 else 0) -- encima de las pociones
+		local x, y = 12 + chico / 2, if celular then gui.AbsoluteSize.Y - 8 - chico / 2 else libre + chico / 2
+		if y - chico / 2 < libre - 4 then -- en una pantalla muy bajita no cabe encima: junto a ellas
+			x += #Config.OrdenObjetos * 68 * fila + 8
+		end
+		poner(fija.boton, x, y)
+	else
+		poner(fija.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s), 78 + lado * 0.4)
+	end
 	for i, r in habilidades do
 		letras[i] = if pintarMando(r.mando, MANDO[i]) then "" else TECLAS[modo][i]
 	end
