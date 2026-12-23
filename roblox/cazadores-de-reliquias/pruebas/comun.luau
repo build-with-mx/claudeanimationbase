@@ -381,6 +381,9 @@ local function escenario(tipo, extras)
 		local a, b = base * desde, base * hacia
 		M.foto({ nombre = nombre, de = j, cam = { a.X, a.Y, a.Z, b.X, b.Y, b.Z }, lejos = 420, campo = campo })
 	end
+	local C = M.modulo("ServerScriptService/Juego/Combate")
+	local function quieto(hasta) for x in C.entidades do if x.nombre == tipo then x.aturdido = hasta end end end
+	quieto(1e9) -- que no ataque mientras se toman las fotos del lugar
 	ir(0, 40, 0, 0)
 	M.avanzar(2.5) -- el cielo cambia al de este lugar
 	-- el jefe estorba en las fotos del lugar: se le aparta un momento
@@ -406,6 +409,7 @@ local function escenario(tipo, extras)
 		if extras then extras(toma, base, j, ir) end
 	end)
 	-- con el jefe, desde la cámara del jugador
+	quieto(0)
 	ir(6, 52, 0, 0)
 	M.avanzar(1)
 	M.foto({ nombre = "jugador", gui = j })
@@ -424,7 +428,8 @@ local function escenario(tipo, extras)
 		end
 	end
 	-- a menos de media vida el lugar reacciona
-	local C = M.modulo("ServerScriptService/Juego/Combate")
+	quieto(1e9)
+	M.avanzar(1.5)
 	M.lanzarEn("servidor", function()
 		for x in C.entidades do if x.nombre == tipo then x.quitarVida(M.modulo("ReplicatedStorage/Compartido/Config").Enemigos[tipo].vida * 0.6) end end
 	end)

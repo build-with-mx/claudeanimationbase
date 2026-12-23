@@ -42,10 +42,12 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 |---|---|---|
 | 🏛️ Refugio | Centro | Zona segura: Cofre del Elegido, forja y altar de los poderes |
 | 🌿 Ruinas olvidadas | Norte | Centinelas, espíritus, cofres comunes y raros |
-| 🗿 Templo | Final de las ruinas | Guardián de Piedra (nivel 5) |
-| 💀 Tumba | Oeste de las ruinas | Faraón Maldito (nivel 12) |
-| 👹 Campo de batalla | Este de las ruinas | Señor de la Guerra (nivel 20) |
-| ☠️ Zona roja | Sur | PvP y cofres infernales |
+| 🗿 Templo hundido | Final de las ruinas | Guardián de Piedra (nivel 5) |
+| 💀 Tumba del Faraón | Oeste de las ruinas | Faraón Maldito (nivel 12) |
+| 👹 Fortaleza en llamas | Este de las ruinas | Señor de la Guerra (nivel 20) |
+| ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
+
+Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
 
 ## Reliquias: 7 armas y 7 poderes, 56 ataques
 
@@ -99,6 +101,16 @@ No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar r
 
 ## Jefes
 
+Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra música:
+
+| Jefe | Escenario | Cómo es |
+|---|---|---|
+| 🗿 Guardián de Piedra | Templo hundido en la selva | Plataforma cuadrada sobre el agua, un rostro de piedra gigante al fondo, cascadas y raíces |
+| 💀 Faraón Maldito | Cámara funeraria | Nave larga con columnas pintadas, sarcófagos, montañas de oro y arena que cae |
+| 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma rota sobre lava, murallas, estandartes, catapultas destrozadas y un eclipse |
+
+El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento.
+
 Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena.
 
 El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 9 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
@@ -135,13 +147,15 @@ Los cofres y las esencias nunca se venden por Robux.
 | `src/shared/Config.luau` | Todos los números: vida, enemigos, niveles, zonas, misiones, precios |
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
-| `src/server/Mapa.luau` | Construye el mundo |
+| `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
+| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas y exclusivos |
 | `src/server/Pruebas.luau` | Lo que hace la pestaña 🧪 Pruebas (sólo en Studio) |
 | `src/client/Animaciones.luau`, `Modelos.luau`, `Visuales.luau` | Movimientos, armas y cuerpos |
-| `src/client/Ataques.luau`, `Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Efectos de los ataques, cámara, escenas, muertes y sonido |
+| `src/client/Ataques.luau`, `Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Efectos de los ataques, cámara, luz de cada lugar, escenas, muertes, sonido y música |
+| `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
 

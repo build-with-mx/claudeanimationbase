@@ -84,7 +84,9 @@ def main() -> None:
         mal = 0
         with ThreadPoolExecutor(4) as grupo:
             for nombre, ok, salida in grupo.map(correr, pruebas):
-                print(f"{'✅' if ok else '❌'} {nombre}\n" + "\n".join("   " + x[:600] for x in salida.strip().splitlines()[:45]))
+                # de las primeras 45 líneas se enseña todo; de ahí en adelante, sólo lo que no salió bien y el resumen
+                lineas = [x for i, x in enumerate(salida.strip().splitlines()) if i < 45 or not x.startswith("ok ")]
+                print(f"{'✅' if ok else '❌'} {nombre}\n" + "\n".join("   " + x[:600] for x in lineas[:90]))
                 mal += not ok
     reloj.write_text(json.dumps(dura))
     if vista and not mal:

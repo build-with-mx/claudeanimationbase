@@ -25,6 +25,7 @@ type Pose = { [string]: number } -- grados: hD/hI hombros, cD/cI codos, zD/zI ab
 type Cuerpo = {
 	raiz: BasePart, tipo: string, modelo: Model, huesos: { Hueso }, esqueleto: Esqueleto, quieto: Pose, cf: CFrame, paso: number,
 	barra: Frame?, gesto: string, gestoInicio: number, gestoDur: number, escala: number, destello: number,
+	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
 }
 type Pon = (grupo: string, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
 local cuerpos: { [Instance]: Cuerpo } = {}
@@ -528,7 +529,7 @@ local function agregarEnemigo(raiz: Instance)
 	m.Parent = workspace:FindFirstChild("Efectos") or workspace
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = m, huesos = huesos, esqueleto = esqueleto, quieto = quieto, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = escala, destello = 0,
+		gestoDur = 1, escala = escala, destello = 0, claro = 0,
 		barra = if info.jefe then nil else barraVida(raiz, info.nombre, info.altura / 2 + 1.5),
 	}
 	cuerpos[raiz] = c
@@ -776,6 +777,9 @@ function derrumbar(c: Cuerpo, familia: unknown)
 		return
 	end
 	cuerpos[c.raiz] = nil
+	for _, h in c.huesos do
+		h.p.LocalTransparencyModifier = 0 -- su final se ve completo
+	end
 	local con = if type(familia) == "string" and Habilidades.Familias[familia] then familia else "Espada"
 	if (c.raiz.Position - (workspace.CurrentCamera :: Camera).CFrame.Position).Magnitude > 260 then
 		c.modelo:Destroy() -- nadie lo ve
@@ -1124,6 +1128,32 @@ function Visuales.quitarPiedra(id: string)
 	end
 end
 
+-- Un jefe mide como cuatro personas y la cámara lo atraviesa. ¿Está entre tu cámara y tu personaje?
+local function teTapa(c: Cuerpo, ojo: Vector3, tu: Vector3): boolean
+	local info, centro = Config.Enemigos[c.tipo], c.cf.Position
+	local hacia, rel = Vector3.new(tu.X - ojo.X, 0, tu.Z - ojo.Z), Vector3.new(centro.X - ojo.X, 0, centro.Z - ojo.Z)
+	local largo = hacia.Magnitude
+	if largo < 2 then
+		return false -- primera persona
+	end
+	local t = math.clamp(rel:Dot(hacia / largo), 0, largo)
+	local alto = ojo.Y + (tu.Y - ojo.Y) * t / largo
+	return (rel - hacia / largo * t).Magnitude < info.radio and alto < centro.Y + info.altura / 2 + 1
+end
+local function aclarar(c: Cuerpo, si: boolean, dt: number)
+	local meta = if si then 0.8 else 0
+	if c.claro == meta then
+		return
+	end
+	c.claro += (meta - c.claro) * (1 - math.exp(-14 * dt))
+	if math.abs(meta - c.claro) < 0.02 then
+		c.claro = meta
+	end
+	for _, h in c.huesos do
+		h.p.LocalTransparencyModifier = c.claro
+	end
+end
+
 function Visuales.iniciar()
 	local carpeta = workspace:WaitForChild("Enemigos")
 	carpeta.ChildAdded:Connect(agregarEnemigo)
@@ -1145,11 +1175,14 @@ function Visuales.iniciar()
 			return
 		end
 		local ojo, ahora = cam.CFrame.Position, os.clock()
+		local miRaiz = yo.Character and yo.Character:FindFirstChild("HumanoidRootPart")
+		local tu = if miRaiz and miRaiz:IsA("BasePart") then miRaiz.Position else nil
 		local partes: { BasePart }, cfs: { CFrame } = {}, {}
 		for _, c in cuerpos do
 			local lejos = (c.raiz.Position - ojo).Magnitude
 			if lejos < 320 then -- lo que casi no se ve no se anima
 				Visuales.poseEnemigo(c, ahora, dt, partes, cfs)
+				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt)
 			end
 			if c.destello > 0 then
 				local encendido = ahora < c.destello

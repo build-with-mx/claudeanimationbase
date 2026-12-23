@@ -681,7 +681,7 @@ end
 function I:SetAttribute(k, v)
 	-- como en Roblox: nombres sin espacios ni símbolos, y nada de tablas ni instancias
 	if type(k) ~= "string" or not string.match(k, "^[%w_]+$") or #k > 100 or string.sub(k, 1, 3) == "RBX" then error("Nombre de atributo no válido: " .. tostring(k), 2) end
-	if type(v) == "function" or type(v) == "thread" or (type(v) == "table" and (getmetatable(v) == nil or v.d ~= nil)) then error("Un atributo no puede guardar eso: " .. k, 2) end
+	if type(v) == "function" or type(v) == "thread" or (type(v) == "table" and (getmetatable(v) == nil or rawget(v, "d") ~= nil)) then error("Un atributo no puede guardar eso: " .. k, 2) end
 	if type(v) == "number" and v ~= v then error("NaN en el atributo " .. k, 2) end
 	local d = self.d
 	if d.lado == nil and deCliente() then
@@ -1017,6 +1017,7 @@ local function armarRejilla(raices)
 		end
 	end
 end
+function M.mapaCambio() rejilla = nil end -- llamar si una prueba pone o quita paredes a media partida
 M.rayosLanzados = 0
 met.Workspace = {
 	GetServerTimeNow = function() return M.HORA0 + T end,
@@ -1676,7 +1677,8 @@ function M.foto(opciones)
 			local hacia = c.Position - ojo
 			local radio = tam.Magnitude / 2
 			local fuego = x:FindFirstChildOfClass("Fire") ~= nil
-			if hacia.Magnitude - radio < alcance and hacia:Dot(frente) > -radio and (x.Transparency < 0.99 or fuego) then
+			local transparente = 1 - (1 - x.Transparency) * (1 - (x.LocalTransparencyModifier or 0))
+			if hacia.Magnitude - radio < alcance and hacia:Dot(frente) > -radio and (transparente < 0.99 or fuego) then
 				local extra = if fuego then "fuego" else ""
 				local cara = x:FindFirstChildOfClass("Decal")
 				if cara and cara.Transparency < 0.5 then extra = "cara" end
@@ -1686,7 +1688,7 @@ function M.foto(opciones)
 					if t[2] > 0.7 then material = "Neon" end
 					if t[3] then extra = t[3] end
 				end
-				table.insert(piezas, pieza(c, tam, color, material, x.Transparency, if clase == "MeshPart" then "Block" else x.Shape.Name, extra))
+				table.insert(piezas, pieza(c, tam, color, material, transparente, if clase == "MeshPart" then "Block" else x.Shape.Name, extra))
 			end
 		elseif x:IsA("Light") and x.Enabled then
 			local de = x.Parent
