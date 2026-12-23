@@ -62,7 +62,15 @@ for juego in "${JUEGOS[@]}"; do
 		fallos=$((fallos + 1))
 	fi
 
-	# 3. Tipos contra la API real de Roblox.
+	# 3. Con un salto de línea al final, Roblox rechaza el archivo al subirlo («Place Content Corrupted»).
+	for lugar in "$juego"/*.rbxlx; do
+		if [ -s "$lugar" ] && [ "$(tail -c 9 "$lugar" | tr '\n' '#')" != "</roblox>" ]; then
+			echo "   $(basename "$lugar") no termina en </roblox>: vuelve a construirlo"
+			fallos=$((fallos + 1))
+		fi
+	done
+
+	# 4. Tipos contra la API real de Roblox.
 	python3 "$RAIZ/herramientas/sourcemap.py" "$juego" >/dev/null
 	salida="$(cd "$juego" && "$BIN/luau-lsp" analyze \
 		--definitions=@roblox="$BIN/globalTypes.d.luau" \

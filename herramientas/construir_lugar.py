@@ -10,7 +10,9 @@ Lee el árbol con las mismas reglas que sourcemap.py (servicios, `$path`,
 `init(.server|.client).luau`, sufijos `.server.luau` / `.client.luau`).
 """
 
+import base64
 import json
+import struct
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -24,6 +26,9 @@ ENUMS = {  # en el archivo van como número
     "LightingStyle": {"Realistic": 0, "Soft": 1},
     "ChatVersion": {"TextChatService": 1},
 }
+# La marca que Studio pone en Lighting. Sin ella, Roblox cree que el archivo es viejo y al abrirlo cambia LightingStyle a
+# «Soft»; y desde un script no se puede volver a poner (medido en un servidor real, 0.751).
+LUZ_AL_DIA = b"RBX_LightingTechnologyUnifiedMigration"
 # Lo que un lugar hecho por código trae mal de fábrica si no se escribe (valores medidos en Roblox 0.751):
 # sin sombras, chat viejo y cámara que se aleja 400 studs. Studio lo pone bien sólo en los lugares que crea él.
 DE_FABRICA = {
@@ -54,6 +59,10 @@ def item(raiz: Path, nodo: dict, arbol: dict) -> str:
             props += f'<token name="{nombre}">{ENUMS[nombre][valor]}</token>'
         else:
             raise ValueError(f"{nodo['name']}.{nombre}: sólo se admiten true/false, números con decimales y las de ENUMS")
+    if "LightingStyle" in arbol.get("$properties", {}):
+        # un atributo: cuántos hay, largo del nombre, nombre, tipo 3 (sí/no) y su valor
+        datos = struct.pack("<II", 1, len(LUZ_AL_DIA)) + LUZ_AL_DIA + b"\x03\x01"
+        props += f'<BinaryString name="AttributesSerialize"><![CDATA[{base64.b64encode(datos).decode()}]]></BinaryString>'
     if clase in SCRIPTS:
         rutas = [p for p in nodo.get("filePaths", []) if p.endswith((".luau", ".lua"))]
         fuente = (raiz / rutas[0]).read_text(encoding="utf-8") if rutas else ""
@@ -77,8 +86,9 @@ def main() -> None:
     arbol = desde_arbol(raiz, proyecto["name"], proyecto["tree"], False)
     servicios = "".join(item(raiz, h, proyecto["tree"].get(h["name"], {})) for h in arbol.get("children", []))
     salida = raiz / f'{proyecto["name"]}.rbxlx'
+    # Sin salto de línea al final: con uno, Roblox rechaza la subida («Place Content Corrupted», medido el 23-dic-2026).
     salida.write_text(
-        '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">' + servicios + "</roblox>\n",
+        '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">' + servicios + "</roblox>",
         encoding="utf-8",
     )
     print(f"Listo: {salida}")

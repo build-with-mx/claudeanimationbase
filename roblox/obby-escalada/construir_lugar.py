@@ -81,7 +81,7 @@ def main() -> None:
         + item("ReplicatedStorage", "ReplicatedStorage", [compartido])
         + item("ServerScriptService", "ServerScriptService", [servidor])
         + item("StarterPlayer", "StarterPlayer", [cliente])
-        + "</roblox>\n"
+        + "</roblox>"  # sin salto de línea al final: con uno, Roblox rechaza la subida
     )
     SALIDA.write_text(lugar, encoding="utf-8")
     print(f"Listo: {SALIDA.relative_to(RAIZ)}")

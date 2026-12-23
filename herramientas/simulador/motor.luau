@@ -560,6 +560,8 @@ Inst.__newindex = function(self, k, v)
 	local d = rawget(self, "d")
 	if k == "Parent" then return ponerPadre(self, v) end
 	if type(v) == "number" and v ~= v then error("NaN en " .. d.p.Name .. "." .. k, 2) end
+	-- medido en un servidor real (0.751): esto sólo se puede escribir en el archivo del lugar, no desde el juego
+	if d.clase == "Lighting" and (k == "LightingStyle" or k == "PrioritizeLightingQuality") then error(`The current thread cannot write '{k}' (lacking capability PluginOrOpenCloud)`, 2) end
 	if k == "Position" and d.p.CFrame then
 		k, v = "CFrame", self.CFrame.Rotation + v
 	elseif k == "WorldCFrame" or k == "WorldPosition" then

@@ -195,6 +195,15 @@ python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista 
 python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias                  # genera el .rbxlx
 ```
 
+Y en Roblox de verdad, con la llave guardada en el entorno de Claude (la primera vez añade `--lugar <número del enlace>`):
+
+```bash
+python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y prueba en un servidor real; si falla, regresa la última buena
+python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
+```
+
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada y que desde el refugio se llega caminando a los 43 lugares del mapa.
+
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 
 Sonidos y música: subidos por las cuentas oficiales de Roblox, APM Music y Pro Sound Effects, gratuitos dentro de Roblox.

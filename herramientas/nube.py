@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Sube un juego a Roblox, lo prueba en un servidor de verdad y lee qué pasó cuando alguien jugó.
+
+    python3 herramientas/nube.py publicar roblox/<juego>            # construye, sube y prueba; si falla, regresa la última buena
+    python3 herramientas/nube.py probar   roblox/<juego> [a.luau]   # corre las pruebas de nube (o un script tuyo) en lo publicado
+    python3 herramientas/nube.py partidas roblox/<juego>            # cada partida: aparato, cuadros por segundo, memoria y errores
+
+La primera vez añade `--lugar <número>` (el del enlace del juego); se recuerda en .herramientas/nube/, que no va a git.
+La llave de Roblox no pasa por aquí: el entorno de Claude la añade a lo que se pide a apis.roblox.com. Necesita `universe`
+(read, write, publish) y `luau-execution-session` (read, write). Sólo se toca el juego de ese número.
+
+Las pruebas de nube son `<juego>/pruebas/nube/*.luau`: corren dentro del servidor, sin jugadores, y fallan con `error(...)`.
+Ojo: ahí un script puede más que los del juego (p. ej. escribir Lighting.LightingStyle), así que lo que el juego hace por sí
+mismo se comprueba mirando su registro de errores, no repitiéndolo en la prueba.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+BASE = os.environ.get("NUBE_BASE", "https://apis.roblox.com")  # sólo se cambia para probar esta herramienta
+PAUSA = float(os.environ.get("NUBE_PAUSA", "1.5"))
+REGISTRO = """
+task.wait(4)
+local r = {}
+for _, m in game:GetService("LogService"):GetLogHistory() do
+	if m.messageType == Enum.MessageType.MessageError or m.messageType == Enum.MessageType.MessageWarning then
+		table.insert(r, `{m.messageType.Name}: {string.sub(m.message, 1, 600)}`)
+	end
+end
+return r
+"""
+
+
+class Falla(Exception):
+    pass
+
+
+def pedir(metodo: str, ruta: str, *extra: str, cuerpo: dict | None = None) -> tuple[int, dict]:
+    datos = ["-H", "Content-Type: application/json", "--data-binary", json.dumps(cuerpo)] if cuerpo is not None else []
+    r = subprocess.run(
+        ["curl", "-sS", "-m", "90", "-w", "\n%{http_code}", "-X", metodo, *datos, *extra, BASE + ruta], capture_output=True, text=True
+    )
+    texto, _, codigo = r.stdout.rpartition("\n")
+    try:
+        d = json.loads(texto) if texto.strip() else {}
+    except ValueError:
+        d = {"message": texto[:300]}
+    return int(codigo or 0), d if codigo != "000" else {"message": r.stderr.strip()}
+
+
+def exigir(que: str, respuesta: tuple[int, dict]) -> dict:
+    codigo, d = respuesta
+    if codigo not in (200, 201):
+        raise Falla(f"{que}: Roblox contestó {codigo} {json.dumps(d, ensure_ascii=False)[:400]}")
+    return d
+
+
+class Juego:
+    def __init__(self, carpeta: str, lugar: str | None):
+        self.carpeta = Path(carpeta).resolve()
+        cajon = RAIZ / ".herramientas/nube"
+        cajon.mkdir(parents=True, exist_ok=True)
+        self.ficha, self.buena = cajon / f"{self.carpeta.name}.json", cajon / f"{self.carpeta.name}-buena.rbxlx"
+        d = json.loads(self.ficha.read_text()) if self.ficha.exists() else {}
+        if lugar:
+            if d and d["lugar"] != int(lugar):
+                raise Falla(f"este juego ya está ligado al lugar {d['lugar']}; borra {self.ficha} si de verdad cambió")
+            u = exigir("buscar el juego", pedir("GET", f"/universes/v1/places/{int(lugar)}/universe"))["universeId"]
+            d = {**d, "lugar": int(lugar), "universo": int(u)}
+        if not d:
+            raise Falla("falta --lugar <número>: es el que sale en el enlace del juego, roblox.com/games/<número>")
+        self.d = d
+        self.guardar()
+        self.sitio = f"/game-runtime/v1/universes/{d['universo']}/places/{d['lugar']}"
+
+    def guardar(self) -> None:
+        self.ficha.write_text(json.dumps(self.d))
+
+    def subir(self, archivo: Path) -> int:
+        lugar = self.d["lugar"]
+        pet = json.dumps({"assetId": lugar, "assetType": "Place", "published": True})
+        partes = ("--form-string", "request=" + pet, "--form", f"fileContent=@{archivo};type=application/xml")
+        op = exigir("subir", pedir("PATCH", f"/assets/v1/assets/{lugar}", *partes))["operationId"]
+        for _ in range(50):
+            time.sleep(PAUSA)
+            codigo, d = pedir("GET", f"/assets/v1/operations/{op}")
+            if codigo == 200 and d.get("done"):
+                if "error" in d:
+                    raise Falla(f"Roblox rechazó el archivo: {d['error'].get('message')} ({d['error'].get('code')})")
+                self.d["version"] = int(d["response"]["revisionId"])
+                self.guardar()
+                return self.d["version"]
+        raise Falla("Roblox no terminó de procesar la subida; mira la versión publicada antes de reintentar")
+
+    def probar(self, scripts: list[Path], segundos: int = 90) -> list[str]:
+        """Enciende un servidor con la versión publicada, corre los scripts y lo apaga. Devuelve lo que salió mal."""
+        if "version" not in self.d:
+            raise Falla("todavía no se ha publicado nada con esta herramienta")
+        ruta = exigir("encender un servidor", pedir("POST", f"{self.sitio}/versions/{self.d['version']}/game-servers", cuerpo={"serverType": "TEAM_TEST"}))["path"]
+        servidor = f"{self.sitio}/game-servers/{ruta.split('/')[-1]}"
+        try:
+            for _ in range(40):
+                codigo, d = pedir("GET", servidor)
+                if codigo == 200 and d.get("status") == "READY":
+                    break
+                time.sleep(PAUSA * 2)
+            else:
+                raise Falla(f"el servidor no terminó de encender: {codigo} {d}")
+            mal = []
+            for nombre, texto in [("registro", REGISTRO)] + [(s.stem, s.read_text("utf-8")) for s in scripts]:
+                tarea = exigir(nombre, pedir("POST", servidor + "/tasks", cuerpo={"script": texto, "timeoutSeconds": segundos}))["path"].split("/")[-1]
+                fin = time.time() + segundos + 30
+                while time.time() < fin:
+                    time.sleep(PAUSA)
+                    codigo, d = pedir("GET", f"{servidor}/tasks/{tarea}")
+                    if codigo == 200 and d.get("state") not in ("QUEUED", "PROCESSING"):
+                        break
+                sale = [json.loads(x) if isinstance(x, str) and x[:1] in "[{" else x for x in (d.get("output") or {}).get("results") or []]
+                if d.get("state") != "COMPLETE":
+                    mal.append(f"{nombre}: {(d.get('error') or {}).get('message') or d}")
+                elif nombre == "registro":
+                    mal += [f"en el servidor · {x}" for x in (sale[0] if sale else [])]
+                else:
+                    print(f"  {nombre}: {json.dumps(sale[0], ensure_ascii=False) if sale and not isinstance(sale[0], str) else (sale or ['bien'])[0]}")
+            return mal
+        finally:
+            pedir("DELETE", servidor)
+
+    def partidas(self) -> None:
+        u, lugar = self.d["universo"], self.d["lugar"]
+        lista = exigir("leer las partidas", pedir("POST", f"/universe-session-metadata-service/v1/universes/{u}/play-sessions/query", cuerpo={})).get("playSessions") or []
+        if not lista:
+            print("Todavía nadie ha jugado (Roblox tarda unos minutos en anotar cada partida).")
+        servidores = {}
+        for s in sorted(lista, key=lambda s: s.get("startedTime") or "")[-10:]:
+            print(
+                f"\n{(s.get('startedTime') or '')[:19]} · {s.get('platform')} {s.get('os')} · versión {s.get('placeVersion')} · "
+                f"{(s.get('durationMilliseconds') or 0) / 60000:.1f} min · mínimo {s.get('minFps')} cuadros/s · "
+                f"{s.get('clientUsedMemoryMegabytes')} MB de {s.get('clientDeviceRamMegabytes')} · {s.get('exitReason')}"
+            )
+            job = s.get("jobId")
+            servidores[job] = s.get("placeVersion")
+            self.registro("su aparato", f"/server-management/v1/universes/{u}/places/{lugar}/game-servers/{job}/client-sessions/{s.get('playSessionId')}/logs", "clientLogs")
+        for job, v in servidores.items():
+            print(f"\nServidor {str(job)[:8]} (versión {v})")
+            self.registro("el servidor", f"/server-management/v1/universes/{u}/places/{lugar}/versions/{v}/game-servers/{job}/logs", "gameServerLogs")
+
+    def registro(self, quien: str, ruta: str, clave: str) -> None:
+        cuenta, pagina = Counter(), ""
+        for _ in range(5):
+            codigo, d = pedir("GET", f"{ruta}?MaxPageSize=100" + (f"&PageToken={pagina}" if pagina else ""))
+            if codigo != 200:
+                print(f"  {quien}: no se pudo leer el registro ({codigo} {json.dumps(d)[:200]})")
+                return
+            for x in d.get(clave) or []:
+                if (x.get("severity") or 0) >= 2:  # 2 aviso, 3 error
+                    cuenta[("ERROR" if x["severity"] >= 3 else "aviso", (x.get("message") or "")[:400], (x.get("stackTrace") or "")[:300])] += 1
+            pagina = d.get("nextPageToken")
+            if not pagina:
+                break
+        if not cuenta:
+            print(f"  {quien}: sin errores ni avisos")
+        for (tipo, mensaje, pila), n in cuenta.most_common(25):
+            print(f"  {quien}: {tipo} ×{n}: {mensaje}" + (f"\n      {pila}" if pila else ""))
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    lugar = None
+    if "--lugar" in args:
+        i = args.index("--lugar")
+        lugar = args[i + 1]
+        del args[i : i + 2]
+    if len(args) < 2 or args[0] not in ("publicar", "probar", "partidas"):
+        sys.exit(__doc__)
+    juego = Juego(args[1], lugar)
+    suyas = [Path(a) for a in args[2:]] or sorted(juego.carpeta.glob("pruebas/nube/*.luau"))
+    if args[0] == "partidas":
+        return juego.partidas()
+    if args[0] == "publicar":
+        subprocess.run([sys.executable, str(RAIZ / "herramientas/construir_lugar.py"), str(juego.carpeta)], check=True)
+        nombre = json.loads((juego.carpeta / "default.project.json").read_text("utf-8"))["name"]
+        archivo = juego.carpeta / f"{nombre}.rbxlx"
+        print(f"Publicada la versión {juego.subir(archivo)}; la pruebo en un servidor de Roblox…")
+    try:
+        mal = juego.probar(suyas)
+    except Falla as e:
+        mal = [str(e)]
+    if not mal:
+        if args[0] == "publicar":
+            shutil.copy(archivo, juego.buena)
+        print(f"Todo bien en la versión {juego.d['version']}: https://www.roblox.com/games/{juego.d['lugar']}")
+        return
+    print("\n".join("MAL  " + m for m in mal))
+    if args[0] == "publicar" and juego.buena.exists():
+        print(f"Regresé la última versión buena (ahora es la {juego.subir(juego.buena)}).")
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Falla as e:
+        sys.exit(f"MAL  {e}")
