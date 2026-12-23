@@ -431,7 +431,7 @@ local POR_CLASE = {
 		p.Color, p.Transparency, p.FaceCamera, p.Enabled = sec(BLANCO), sec(0.5), false, true
 	end,
 	Trail = function(p) p.Lifetime, p.Enabled, p.Color, p.Transparency, p.WidthScale, p.LightEmission, p.FaceCamera = 2, true, sec(BLANCO), sec(0.5), sec(1), 0, false end,
-	GuiService = function(p) p.TouchControlsEnabled = true end,
+	GuiService = function(p) p.TouchControlsEnabled, p.MenuIsOpen = true, false end,
 	Highlight = function(p) p.Enabled, p.FillColor, p.FillTransparency, p.OutlineColor, p.OutlineTransparency, p.DepthMode = true, c3(1, 0, 0), 0.5, BLANCO, 0, Enum.HighlightDepthMode.AlwaysOnTop end,
 	ColorCorrectionEffect = function(p) p.Enabled, p.Brightness, p.Contrast, p.Saturation, p.TintColor = true, 0, 0, 0, BLANCO end,
 	Weld = function(p) p.Enabled, p.C0, p.C1 = true, CFrame.new(), CFrame.new() end,

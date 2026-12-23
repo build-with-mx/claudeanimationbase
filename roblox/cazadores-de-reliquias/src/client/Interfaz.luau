@@ -87,7 +87,9 @@ local turno = 0
 
 local COLORES: { [string]: Color3 } = { bien = Color3.fromRGB(65, 140, 80), mal = Color3.fromRGB(165, 55, 50), nivel = Color3.fromRGB(200, 145, 35) }
 -- Se ven 4 a la vez. Los demás esperan su turno, y durante una escena esperan todos: ninguno se pierde.
-local enEspera: { { texto: string, tipo: string } } = {}
+-- Sólo los «no se puede» caducan: tarde ya no se entienden.
+type Aviso = { texto: string, tipo: string, caduca: number }
+local enEspera: { Aviso } = {}
 local aLaVista: { [TextLabel]: string } = {}
 local function sacarAvisos()
 	while gui.Enabled and #enEspera > 0 do
@@ -98,7 +100,10 @@ local function sacarAvisos()
 		if cuantos >= 4 then
 			return
 		end
-		local x = table.remove(enEspera, 1) :: { texto: string, tipo: string }
+		local x = table.remove(enEspera, 1) :: Aviso
+		if os.clock() > x.caduca then
+			continue
+		end
 		local largo = (utf8.len(x.texto) or 0) > 46 -- en dos renglones, para no achicar la letra
 		local a = texto(avisos, x.texto, UDim2.new(1, -10, 0, if largo then 50 else 32), UDim2.new())
 		aLaVista[a] = x.texto
@@ -131,7 +136,7 @@ function Interfaz.avisar(t: string, tipo: string)
 			end
 		end
 	end
-	table.insert(enEspera, { texto = t, tipo = tipo })
+	table.insert(enEspera, { texto = t, tipo = tipo, caduca = if tipo == "mal" then os.clock() + 2 else math.huge })
 	sacarAvisos()
 end
 
@@ -337,10 +342,11 @@ local function acomodar()
 	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo. En tablet, abajo está el chat: va junto, pero sin letras.
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
 	local corto = not cabe and modo == "tactil" and not esCelular()
+	local alto = if corto then 48 elseif esCelular() then 66 else 44 -- en celular todo se achica: más grande, para el dedo
 	botonMenu.Text = if corto then "🎒" else "🎒 Menú"
-	botonMenu.Size = UDim2.fromOffset(if corto then 48 else 120, if corto then 48 else 44)
+	botonMenu.Size = UDim2.fromOffset(if corto then 48 elseif esCelular() then 150 else 120, alto)
 	botonMenu.Position = if cabe or corto then UDim2.fromOffset(286, 9) else UDim2.fromOffset(12, 120)
-	tarjeta.Position = UDim2.fromOffset(12, if cabe or corto then 120 else 174)
+	tarjeta.Position = UDim2.fromOffset(12, if cabe or corto then 120 else 130 + alto)
 	acomodarChat(gui.AbsoluteSize.Y - 314 * escala.Scale)
 	local f = if modo == "tactil" then 1.2 else 1
 	for _, e in tamanos do

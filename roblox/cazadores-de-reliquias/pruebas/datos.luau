@@ -60,6 +60,18 @@ M.expulsados[8] = nil
 b = M.entrar("Beto", 8) M.avanzar(5)
 revisar("Si aquel servidor se cayó, a los 4 minutos ya se puede abrir", vivo(b) and M.expulsados[8] == nil and J.estado(b).partida.monedas == 50 and atr(b, "Guardado") == true)
 M.salir(b) M.avanzar(3)
+-- irse mientras la partida todavía se abre
+M.almacen.Reliquias_v1.User_20 = { datos = { monedas = 70 } }
+local g = M.entrar("Gil", 20) M.avanzar(0.05) M.salir(g) M.avanzar(4)
+local suya = M.almacen.Reliquias_v1.User_20
+revisar("Irse mientras carga no deja candado ni borra nada", suya.datos.monedas == 70 and suya.candado == nil)
+g = M.entrar("Gil", 20) M.avanzar(0.05) M.salir(g) M.avanzar(0.05) g = M.entrar("Gil", 20) M.avanzar(8)
+revisar("…y si vuelve enseguida, juega con su partida", vivo(g) and J.estado(g).partida.monedas == 70)
+J.estado(g).partida.monedas = 71
+M.salir(g) M.avanzar(3)
+suya = M.almacen.Reliquias_v1.User_20
+revisar("…que se sigue guardando", suya.datos.monedas == 71 and suya.candado == nil, suya.datos.monedas)
+
 -- los datos de Roblox están caídos
 M.fallosDatos = 1000
 local f = M.entrar("Fede", 12) M.avanzar(60)

@@ -295,16 +295,30 @@ local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", {
 contexto.Parent = yo:WaitForChild("PlayerScripts")
 
 local atacando: string? = nil -- "arma" o "poder" mientras se mantiene el golpe básico
+-- Si aprietas un ataque un instante antes de que se pueda, sale en cuanto se puede: ese toque no se pierde.
+local enFila: { tipo: string, i: number, cuando: number }? = nil
+local function pulsar(tipo: string, i: number)
+	local familia = Interfaz.equipada(tipo)
+	local rec = if familia then recargas[familia .. i] else nil
+	local ahora = os.clock()
+	local falta = math.max(ritmo, if rec then rec.fin else 0) - ahora
+	if falta > 0 and falta < 0.35 then
+		enFila = { tipo = tipo, i = i, cuando = ahora + falta }
+	else
+		enFila = nil
+		usar(tipo, i)
+	end
+end
 local function golpear()
 	local mano = Interfaz.enMano()
 	if mano == "objeto" then
 		return -- con un objeto en la mano, el clic lo usa (lo hace la barra de Roblox)
 	end
-	if escribiendo() or Menu.abierto() or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
+	if escribiendo() or Menu.abierto() or GuiService.MenuIsOpen or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
 		return
 	end
 	atacando = mano
-	usar(mano, 1)
+	pulsar(mano, 1)
 end
 local function dejarDeGolpear()
 	atacando = nil
@@ -318,7 +332,7 @@ for _, q in ataques do
 			if q.i == 1 then
 				atacando = q.tipo
 			end
-			usar(q.tipo, q.i)
+			pulsar(q.tipo, q.i)
 		end
 	end)
 	if q.i == 1 then
@@ -328,7 +342,7 @@ end
 for i, a in mando do
 	a.Pressed:Connect(function()
 		if not Menu.abierto() then
-			usar(if Interfaz.enMano() == "poder" then "poder" else "arma", i + 1)
+			pulsar(if Interfaz.enMano() == "poder" then "poder" else "arma", i + 1)
 		end
 	end)
 end
@@ -678,12 +692,17 @@ if Remotos.Probar then
 end
 
 RunService.PreRender:Connect(function()
-	if atacando then
-		if Menu.abierto() or escribiendo() then
-			atacando = nil -- el chat se traga el aviso de que soltaste la tecla
-		else
-			usar(atacando, 1)
+	if (atacando or enFila) and (Menu.abierto() or escribiendo()) then
+		atacando, enFila = nil, nil -- el chat se traga el aviso de que soltaste la tecla
+	end
+	local q = enFila
+	if q then
+		if os.clock() >= q.cuando then
+			enFila = nil
+			usar(q.tipo, q.i)
 		end
+	elseif atacando then
+		usar(atacando, 1)
 	end
 	Interfaz.refrescarRanuras(recargas)
 	-- mirar hacia donde se ataca

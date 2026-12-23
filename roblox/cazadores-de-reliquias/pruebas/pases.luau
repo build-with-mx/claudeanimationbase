@@ -51,6 +51,10 @@ M.pases[7] = {}
 a = M.entrar("Ana", 7) robot(a) M.avanzar(3)
 e = J.estado(a)
 revisar("Si el pase se devuelve, el arma se va y vuelves a la espada", e.partida.reliquias.Dragon == nil and atr(a, "Arma") == "Espada|1" and atr(a, "Poder") == "" and vivo(a))
+M.pulsar(a, "Menu") M.avanzar(0.3) M.tocar(a, "Reliquias") M.avanzar(0.3)
+local sale = {}
+for _, x in a.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "TextLabel" then sale[x.Text] = true end end
+revisar("…y también se va de tu colección en el menú", sale["Martillo del Titán"] ~= nil and sale["Katana del Dragón"] == nil)
 M.salir(a) M.avanzar(2)
 M.pases[7] = { [111] = true }
 a = M.entrar("Ana", 7) robot(a) M.avanzar(3)

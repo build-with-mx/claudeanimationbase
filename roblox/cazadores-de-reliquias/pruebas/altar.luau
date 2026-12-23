@@ -47,4 +47,16 @@ e.partida.proximoCambio = M.HORA0 + math.floor(M.tiempo()) -- como si ya hubiera
 revisar("Pasado ese tiempo se puede otra vez", pedir("Fuego") == "Fuego|2" and e.partida.monedas == 700)
 M.avanzar(2)
 revisar("El poder que dejas conserva su nivel", atr(j, "RelHielo") == 8)
+
+-- el poder exclusivo se estrena gratis y sin esperar, una sola vez
+e.partida.reliquias.Cosmos, e.pases.Cosmos, e.partida.monedas = 1, true, 0
+M.lanzarEn("servidor", function() J.publicar(e) J.mandarInventario(e) end) M.avanzar(0.3)
+M.pulsar(j, "Menu") M.avanzar(0.3) M.tocar(j, "Poderes") M.avanzar(0.3)
+local gratis = M.tocar(j, "Unir gratis") M.avanzar(2.5)
+revisar("El poder exclusivo se estrena gratis y sin esperar", gratis ~= nil and atr(j, "Poder") == "Cosmos|1" and e.partida.monedas == 0, atr(j, "Poder"))
+e.partida.proximoCambio, e.partida.monedas = 0, 1000
+pedir("Fuego") M.avanzar(2)
+e.partida.experiencia.Cosmos = 5 -- ya lo usó
+e.partida.proximoCambio, e.partida.monedas = 0, 100
+revisar("…después cuesta como los demás", pedir("Cosmos") == "Fuego|2" and e.partida.monedas == 100)
 fin()

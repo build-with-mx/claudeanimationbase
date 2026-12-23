@@ -1,0 +1,328 @@
+-- Lo que sólo se nota en el Roblox de verdad: puntería con ratón, conexión lenta, avisos en fila, menú en celular,
+-- botones de objetos cuando la barra de Roblox se queda chica, cámara al morir…
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local Combate = M.modulo("ServerScriptService/Juego/Combate")
+local Enemigos = M.modulo("ServerScriptService/Juego/Enemigos")
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local UIS, cam = M.servicios.UserInputService, M.workspace.CurrentCamera
+local function aparato(x, y, cual)
+	cam.ViewportSize = { X = x, Y = y }
+	UIS.PreferredInput = M.Enum.PreferredInput[cual]
+	M.avanzar(0.3)
+end
+aparato(1280, 720, "KeyboardAndMouse")
+local j = M.entrar("Ana")
+robot(j)
+M.avanzar(4)
+local e = J.estado(j)
+e.entidad.invulnerable = 1e9
+local usos = contarUsos()
+local punto -- a dónde mandó el servidor el último ataque
+local ejecutar = Combate.ejecutar
+Combate.ejecutar = function(ent, f, i, r, fuerza, dir, p, ...) punto = p return ejecutar(ent, f, i, r, fuerza, dir, p, ...) end
+local function textos() -- todo lo que está escrito en la pantalla de juego
+	local r = {}
+	for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "TextLabel" then r[x.Text] = x end end
+	return r
+end
+local function centinela() for _, m in Enemigos.lista() do if m.tipo == "Centinela" and m.vivo and m.vida == m.vidaMax then return m end end end
+local function golpe(m, dano, efecto, dur)
+	M.lanzarEn("servidor", function() Combate.golpear(e.entidad, m.entidad, dano, { familia = "Lanza", rareza = 1, fuerza = 1, efecto = efecto, duracion = dur }) end)
+end
+revisar("Los sonidos se bajan al entrar, no en el primer golpe", M.precargados > 30, M.precargados)
+
+-- puntería con ratón: el clic sobre el cuerpo cuenta como ese enemigo, no como el suelo de atrás
+darReliquia(j, "Fuego", 1)
+local area
+for i, h in Hab.Familias.Fuego.habilidades do if h.forma == "area" then area = i end end
+local function enPantalla(p)
+	local c = j.d.camara
+	local l, vp = c.CFrame:PointToObjectSpace(p), c.ViewportSize
+	local t = math.tan(math.rad(c.FieldOfView) / 2)
+	return (l.X / -l.Z / t / (vp.X / vp.Y) + 1) / 2 * vp.X, (1 - l.Y / -l.Z / t) / 2 * vp.Y
+end
+local function apuntarA(p)
+	local x, y = enPantalla(p)
+	M.raton = M.v2(x, y)
+	e.recargas, e.energia, punto = {}, 200, nil
+	M.pulsar(j, "Poder" .. area) M.avanzar(0.25)
+	return punto
+end
+teletransportar(j, 0, -100) M.avanzar(1.2)
+local m = centinela()
+local sitio = m.pos
+teletransportar(j, sitio.X, sitio.Z + 20) mirar(j, sitio) M.avanzar(0.3)
+m.pos, m.objetivo = sitio, nil
+local cabeza = apuntarA(m.raiz.Position + v3(0, 2, 0))
+revisar("Apuntar con el ratón al cuerpo de un enemigo cae sobre él", cabeza ~= nil and plano(cabeza - m.raiz.Position).Magnitude < 3, cabeza and `a {math.floor(plano(cabeza - m.raiz.Position).Magnitude * 10) / 10}`)
+M.avanzar(Hab.Familias.Fuego.habilidades[area].espera + 0.5)
+teletransportar(j, sitio.X, sitio.Z + 20) mirar(j, sitio) M.avanzar(0.3)
+local suelo = raiz(j).Position + v3(7, -3, -9)
+local libre = apuntarA(suelo)
+revisar("…y apuntar al suelo cae en el suelo", libre ~= nil and plano(libre - suelo).Magnitude < 3, libre and `a {math.floor(plano(libre - suelo).Magnitude * 10) / 10}`)
+
+-- desde el refugio no se pega
+teletransportar(j, 0, -78.5) M.avanzar(0.5)
+m = centinela()
+m.pos, m.casa = v3(0, m.pos.Y, -100), v3(0, m.pos.Y, -100) M.avanzar(0.1)
+local antes = m.vida
+golpe(m, 50) M.avanzar(0.2)
+revisar("Desde el refugio no se hace daño, y se explica por qué", m.vida == antes and textos()["Desde el refugio no puedes atacar: sal a pelear"] ~= nil)
+teletransportar(j, 0, -90) M.avanzar(0.3)
+golpe(m, 5) M.avanzar(0.1)
+revisar("…afuera sí", m.vida < antes)
+
+-- levantar a un enemigo
+m = centinela()
+teletransportar(j, m.pos.X, m.pos.Z + 12) M.avanzar(0.5)
+local base, alto = m.raiz.Position.Y, 0
+golpe(m, 1, "elevar", 0.6)
+for _ = 1, 12 do M.avanzar(0.05) alto = math.max(alto, m.raiz.Position.Y - base) end
+M.avanzar(0.6)
+revisar("Los ataques que levantan de verdad levantan al enemigo, y vuelve a caer", alto > 6 and math.abs(m.raiz.Position.Y - base) < 0.5, `sube {math.floor(alto * 10) / 10}`)
+
+-- Rework II del golpe básico: cada 5 golpes hay un remate
+darReliquia(j, "Lanza", 1, 30, 2)
+m = centinela()
+m.vida, m.vidaMax = 1e6, 1e6
+local quitado = {}
+e.entidad.basicos = 0
+for i = 1, 10 do
+	teletransportar(j, m.pos.X, m.pos.Z + 5) mirar(j, m.pos)
+	e.recargas, e.energia = {}, 200
+	local v = m.vida
+	M.raton = M.v2(enPantalla(m.raiz.Position))
+	M.pulsar(j, "Arma1") M.avanzar(1)
+	quitado[i] = v - m.vida
+end
+revisar("El básico con Rework II remata cada 5 golpes", quitado[1] > 0 and quitado[5] > quitado[1] * 1.3 and quitado[10] > quitado[6] * 1.3 and math.abs(quitado[6] - quitado[1]) < 1, table.concat(quitado, " "))
+m.vida, m.vidaMax = m.info.vida, m.info.vida
+
+-- pegado a una pared, el disparo no la atraviesa
+darReliquia(j, "Fuego", 1)
+local muro
+for _, x in M.workspace.Mapa:GetChildren() do
+	if x.Name == "Muro" and x.Size.Y > 8 and Config.dentro(Config.Ruinas, x.Position) then
+		local a, b = x.CFrame * M.CFrame.new(0, 0, 4), x.CFrame * M.CFrame.new(0, 0, -5)
+		if not pared(v3(a.X, 3.5, a.Z), (x.CFrame.LookVector * -1), 6) and not pared(v3(b.X, 3.5, b.Z), x.CFrame.LookVector, 4) then muro = x break end
+	end
+end
+if muro then
+	local aqui, alla = muro.CFrame * M.CFrame.new(0, 0, 3.4), muro.CFrame * M.CFrame.new(0, 0, -5)
+	m = centinela()
+	teletransportar(j, aqui.X, aqui.Z)
+	m.pos, m.casa = v3(alla.X, m.pos.Y, alla.Z), v3(alla.X, m.pos.Y, alla.Z)
+	M.avanzar(0.2)
+	antes = m.vida
+	e.recargas, e.energia = {}, 200
+	M.remoto(j, "Usar", "poder", 1, m.pos) M.avanzar(1.2)
+	revisar("Un disparo pegado a la pared no la atraviesa", m.vida == antes, `{antes} → {m.vida}`)
+else
+	revisar("Hay un muro donde probar el disparo", false)
+end
+
+-- zona roja: la vida extra de los atributos también cuenta la mitad
+teletransportar(j, 0, 20) M.avanzar(0.5)
+e.partida.puntos, e.partida.atributos.Vida = 10, 0
+for _ = 1, 10 do M.remoto(j, "SubirAtributo", "Vida") M.avanzar(0.07) end
+M.avanzar(0.3)
+local h = hum(j)
+teletransportar(j, 0, 100) M.avanzar(0.3)
+e.entidad.golpeado = M.tiempo() + 30 -- que no se cure mientras se mide
+h.Health = h.MaxHealth / 2
+local lleno = h.MaxHealth
+local vistos = 0
+teletransportar(j, -40, 165) M.avanzar(0.4)
+local AVISO = "☠️ Aquí tus atributos, nivel y rareza cuentan la mitad: manda la habilidad"
+if textos()[AVISO] then vistos += 1 end
+revisar("En la zona roja la vida de los atributos cuenta la mitad y conservas la misma parte", lleno == 180 and h.MaxHealth == 140 and math.abs(h.Health - 70) < 1, `{lleno} → {h.MaxHealth}, vida {h.Health}`)
+teletransportar(j, 0, 100) M.avanzar(5)
+revisar("Al salir la recuperas", h.MaxHealth == 180 and math.abs(h.Health - 90) < 1, `{h.Health} de {h.MaxHealth}`)
+teletransportar(j, -40, 165) M.avanzar(0.4)
+if textos()[AVISO] then vistos += 1 end
+revisar("Se explica una sola vez", vistos == 1, vistos)
+e.entidad.golpeado = 0
+
+-- avisos: ninguno se pierde
+teletransportar(j, 0, 20) M.avanzar(6)
+local yaVi, mas4 = {}, false
+M.lanzarEn("servidor", function() for i = 1, 7 do J.aviso(j, `Aviso de prueba {i}`, "bien") end end)
+for _ = 1, 50 do
+	M.avanzar(0.2)
+	local n = 0
+	for t in textos() do if string.find(t, "Aviso de prueba", 1, true) then yaVi[t] = true n += 1 end end
+	mas4 = mas4 or n > 4
+end
+local van = 0 for _ in yaVi do van += 1 end
+revisar("Siete avisos juntos: se ven todos, de 4 en 4", van == 7 and not mas4, van)
+local pantalla = j.PlayerGui.Reliquias
+M.lanzarEn(j, function() pantalla.Enabled = false end)
+M.lanzarEn("servidor", function() J.aviso(j, "Premio en plena escena", "bien") J.aviso(j, "Te faltan monedas", "mal") end)
+M.avanzar(6)
+local durante = textos()["Premio en plena escena"]
+M.lanzarEn(j, function() pantalla.Enabled = true end) M.avanzar(0.2)
+revisar("En una escena esperan a que termine; los «no se puede» viejos ya no salen", durante == nil and textos()["Premio en plena escena"] ~= nil and textos()["Te faltan monedas"] == nil)
+
+-- conexión lenta: el botón de un ataque rechazado vuelve enseguida
+teletransportar(j, 118, 70) M.avanzar(1)
+darReliquia(j, "Espada", 1)
+local largo, espera = 1, 0
+for i, x in Hab.Familias.Espada.habilidades do if x.espera > espera then largo, espera = i, x.espera end end
+e.recargas, e.energia = {}, 200
+M.avanzar(espera + 1)
+van = usos(j)
+e.entidad.aturdido = M.tiempo() + 0.5 -- el golpe que lo aturde y su botón se cruzan en el camino
+M.pulsar(j, "Arma" .. largo) M.avanzar(1)
+local fallo = usos(j) == van
+M.pulsar(j, "Arma" .. largo) M.avanzar(0.3)
+revisar("Si te aturden justo al atacar, no pierdes la recarga", fallo and usos(j) == van + 1 and espera > 3, `{espera} s de recarga`)
+-- y si tiembla, llega un poco antes y se acepta… pero sin atacar más rápido
+local cada = Hab.Familias.Espada.habilidades[1].espera
+M.avanzar(2)
+van = usos(j)
+local inicio = M.tiempo()
+while M.tiempo() - inicio < 20 do
+	e.energia = 200
+	M.remoto(j, "Usar", "arma", 1, raiz(j).Position + v3(0, 0, -5))
+	M.avanzar(0.05)
+end
+local hechos = usos(j) - van
+revisar("Machacar el botón no ataca más rápido que la recarga", hechos <= 20 / cada + 2 and hechos >= 20 / cada - 3, `{hechos} golpes en 20 s, lo justo son {math.floor(20 / cada)}`)
+van = usos(j)
+M.avanzar(1.5)
+M.remoto(j, "Usar", "arma", 1, raiz(j).Position + v3(0, 0, -5)) M.avanzar(cada - 0.1)
+M.remoto(j, "Usar", "arma", 1, raiz(j).Position + v3(0, 0, -5)) M.avanzar(0.3)
+revisar("Un golpe que llega una décima antes no se pierde", usos(j) == van + 2, usos(j) - van)
+
+-- objetos en pantallas angostas: la barra de Roblox sólo enseña 3 casillas
+teletransportar(j, 0, 60) M.avanzar(0.5)
+e.partida.consumibles = {}
+M.lanzarEn("servidor", function() J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "Amuleto", 1) end)
+local function ficha(id)
+	for _, x in j.PlayerGui.Reliquias:GetDescendants() do
+		if x.d.clase == "TextLabel" and x.Text == Config.Objetos[id].icono and x.Parent.d.clase == "TextButton" then return x.Parent end
+	end
+end
+local function sale(id) -- se ve de verdad, con su cuenta
+	local x = ficha(id)
+	while x and x.d.clase ~= "ScreenGui" do
+		if not x.Visible then return false end
+		x = x.Parent
+	end
+	return x ~= nil
+end
+aparato(812, 375, "Touch")
+revisar("En celular cada objeto que tienes sale con su botón", sale("PocionVida") and sale("Amuleto") and not sale("PocionEnergia"))
+e.entidad.golpeado = M.tiempo() + 60
+hum(j).Health = 40
+local function tocarFicha(id) M.lanzarEn(j, function() ficha(id).Activated:Fire() end) M.avanzar(0.3) end
+tocarFicha("PocionVida")
+revisar("…y con un toque se usa, sin sacarlo de la barra", hum(j).Health > 100 and e.partida.consumibles.PocionVida == 2 and atr(j, "Modo") ~= "objeto", `{hum(j).Health} de vida`)
+hum(j).Health = 40
+tocarFicha("PocionVida")
+revisar("…pero no dos veces seguidas", hum(j).Health < 60 and e.partida.consumibles.PocionVida == 2)
+for _, x in { "", "Hack", 5, {}, 0 / 0 } do M.remoto(j, "UsarObjeto", x) M.avanzar(0.25) end M.remoto(j, "UsarObjeto", nil)
+revisar("Objetos inventados no hacen nada", e.partida.consumibles.PocionVida == 2)
+local choca, chico = M.medirPantalla(j)
+revisar("Los botones de objetos no tapan nada", #choca == 0 and chico >= 40, if #choca == 0 then `{math.floor(chico)} px` else table.concat(choca, "; "))
+aparato(1280, 720, "KeyboardAndMouse")
+revisar("En pantallas anchas está la barra completa: esos botones se esconden", not sale("PocionVida"))
+e.entidad.golpeado = 0
+
+-- la misión dice el botón de cada aparato
+e.partida.mision = mision("cambiar")
+M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.2)
+local function dice(t) for x in textos() do if string.find(x, t, 1, true) then return true end end return false end
+local pc = dice("(tecla Z)")
+aparato(812, 375, "Touch")
+local cel = dice("(toca su primer botón)") and not dice("(tecla Z)")
+aparato(1920, 1080, "Gamepad")
+revisar("La misión nombra el botón de tu aparato", pc and cel and dice("R2") and not dice("[poder]"))
+
+-- menú en celular
+aparato(812, 375, "Touch")
+M.pulsar(j, "Menu") M.avanzar(0.4)
+local afuera, letra = {}, 1e9
+for _, t in { "Reliquias", "Mejoras", "Poderes", "Equipo", "Secretos", "Exclusivos", "Tienda", "Botín", "Guía", "Ajustes" } do
+	M.tocar(j, t) M.avanzar(0.4)
+	for _, q in M.foto({ gui = j, soloPantalla = true }) do
+		if q.clase == "TextButton" and not q.clip and (q.y < 0 or q.y + q.h > 375 or q.x < 0 or q.x + q.w > 812) then table.insert(afuera, `{t}: {q.t}`) end
+		if q.clase == "TextButton" and not q.clip then letra = math.min(letra, q.h) end
+	end
+end
+revisar("El menú cabe entero en un celular y sus pestañas se pueden tocar", #afuera == 0 and letra >= 32, if #afuera == 0 then `pestañas de {math.floor(letra)} px` else table.concat(afuera, "; "))
+local function modal() for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "TextButton" and x.Modal then return true end end return false end
+revisar("El menú suelta el ratón en primera persona", modal())
+-- apretar «+» justo cuando algo cambia: el botón no desaparece debajo del dedo
+M.tocar(j, "Mejoras") M.avanzar(0.3)
+e.partida.puntos = 5
+M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.4)
+local function mas() for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "TextButton" and x.Text == "+" then return x end end end
+local b = mas()
+local dedo = { UserInputType = M.Enum.UserInputType.Touch, KeyCode = M.Enum.KeyCode.Unknown }
+M.lanzarEn(j, function() UIS.InputBegan:FireAqui(dedo, true) end)
+M.lanzarEn("servidor", function() J.darMonedas(j, 10) end) M.avanzar(0.3)
+local sigue = b ~= nil and b.Parent ~= nil
+M.lanzarEn(j, function() UIS.InputEnded:FireAqui(dedo, true) end) M.avanzar(0.3)
+revisar("Mientras aprietas un botón del menú no se redibuja; al soltar sí", sigue and b.Parent == nil and mas() ~= nil)
+M.pulsar(j, "Menu") M.avanzar(0.3)
+revisar("…y al cerrarlo lo devuelve", not modal())
+aparato(1280, 720, "KeyboardAndMouse")
+
+-- apretar un ataque mientras mantienes el golpe básico: no se pierde
+teletransportar(j, 118, 70) M.avanzar(1)
+darReliquia(j, "Espada", 1)
+local salieron = 0
+for k = 1, 10 do
+	e.recargas, e.energia = {}, 200
+	local z = j.PlayerScripts.Combate.Arma1
+	M.lanzarEn(j, function() z.Pressed:Fire() end)
+	M.avanzar(0.45 + k * 0.04)
+	M.lanzarEn(j, function() j.PlayerScripts.Combate.Arma2.Pressed:Fire() end)
+	local _, ult
+	for _ = 1, 10 do M.avanzar(0.05) _, ult = usos(j) if ult == "Espada2" then salieron += 1 break end end
+	M.lanzarEn(j, function() z.Released:Fire() end)
+	M.avanzar(Hab.Familias.Espada.habilidades[2].espera + 0.3)
+end
+revisar("Un ataque apretado en medio del golpe básico siempre sale", salieron == 10, `{salieron} de 10`)
+
+-- a saltos cortos tampoco se viaja con trampas
+teletransportar(j, 0, -90) M.avanzar(1.5)
+for k = 1, 8 do raiz(j).CFrame = M.CFrame.new(0, 3, raiz(j).Position.Z - 150) M.avanzar(1) if raiz(j).Position.Z > -200 then break end end
+revisar("Viajar a saltos de 150 no sirve", raiz(j).Position.Z > -420, raiz(j).Position.Z)
+-- y a quien se le congela la conexión 7 s corriendo no se le regresa
+teletransportar(j, -100, -90) M.avanzar(5)
+raiz(j).CFrame = M.CFrame.new(85, 3, -90) M.avanzar(3)
+revisar("Una conexión congelada 7 s se perdona", math.abs(raiz(j).Position.X - 85) < 1, raiz(j).Position.X)
+
+-- cámara al morir y al volver
+local suya = j.d.camara
+local r0, h0 = raiz(j), hum(j)
+h0.Health = 0 M.avanzar(1)
+revisar("Al morir la cámara se queda contigo, no con la cabeza que rueda", suya.CameraSubject == r0)
+M.avanzar(7)
+revisar("Al volver sigue al cuerpo nuevo", vivo(j) and hum(j) ~= h0 and suya.CameraSubject == hum(j))
+
+-- el Cofre del Elegido nunca da un poder débil contra el primer jefe
+local dio, darObjeto = {}, J.darObjeto
+J.darObjeto = function(quien, familia, ...) dio[familia] = (dio[familia] or 0) + 1 return darObjeto(quien, familia, ...) end
+teletransportar(j, 0, 12) M.avanzar(1)
+for _ = 1, 40 do e.partida.cofres.elegido = 0 abrirCofre(j, "elegido") M.avanzar(0.05) end
+J.darObjeto = darObjeto
+revisar("El Cofre del Elegido da Fuego o Hielo", (dio.Fuego or 0) > 5 and (dio.Hielo or 0) > 5 and dio.Rayo == nil, `Fuego {dio.Fuego}, Hielo {dio.Hielo}, Rayo {dio.Rayo}`)
+
+-- en una escena tu cuerpo se ve aunque juegues en primera persona
+local piedra
+for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") == "Alba" then piedra = x end end
+e.partida.nivel, e.partida.vencidos, e.partida.experiencia.Espada = 25, { JefePiedra = 1 }, Config.expHasta(9)
+M.lanzarEn("servidor", function() J.publicar(e) end)
+teletransportar(j, piedra.Position.X, piedra.Position.Z + 9) mirar(j, piedra.Position) M.avanzar(1)
+local function ocultar() for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") then x.LocalTransparencyModifier = 1 end end end
+local function escondidas() local n = 0 for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") and x.LocalTransparencyModifier > 0 then n += 1 end end return n end
+M.letrero(j, piedra) M.avanzar(0.6)
+M.lanzarEn(j, ocultar) M.avanzar(0.1)
+revisar("En una escena tu cuerpo se ve aunque juegues en primera persona", atr(j, "Jalando") ~= nil and escondidas() == 0, `{escondidas()} partes invisibles`)
+fin()

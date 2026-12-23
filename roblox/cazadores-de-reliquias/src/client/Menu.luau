@@ -24,7 +24,7 @@ local Menu = {}
 local reliquias: { [string]: number } = {} -- familia -> rareza
 local equipo: { [string]: boolean } = {} -- "cabeza|JefePiedra"
 local ANCHO, ALTO, W = 860, 470, 664
-local ALTO_MINIMO = 380 -- lo que necesitan las pestañas para poder tocarse
+local ALTO_MINIMO = 340 -- lo que se necesita para que la pestaña abierta enseñe algo
 
 local menu = marco(Interfaz.lienzo, UDim2.fromOffset(ANCHO, ALTO), UDim2.fromScale(0.5, 0.5), FONDO, 0.03)
 menu.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -33,25 +33,11 @@ borde(menu, ORO, 3)
 menu.Active = true
 menu.Visible = false
 menu.ZIndex = 5
--- En pantallas chicas el menú crece hasta casi llenarlas y se hace más bajito (lo demás se desliza): así la letra queda más grande.
 local propia = Instance.new("UIScale")
 propia.Parent = menu
-local general = Interfaz.escala
-local function ajustar()
-	local v = Interfaz.gui.AbsoluteSize -- lo que queda libre: sin la barra de Roblox ni la muesca del celular
-	if v.Y > 0 then
-		local s = math.min((v.X - 70) / ANCHO, (v.Y - 26) / ALTO_MINIMO, 1.35)
-		menu.Size = UDim2.fromOffset(ANCHO, math.min(ALTO, (v.Y - 26) / s))
-		propia.Scale = s / general.Scale
-	end
-end
-ajustar()
-Interfaz.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajustar)
-general:GetPropertyChangedSignal("Scale"):Connect(ajustar)
 
 local cerrar = boton(menu, "X", UDim2.fromOffset(40, 40), UDim2.new(1, -30, 0, -10), Piezas.ROJO)
 relleno(cerrar, 0.18)
-cerrar.Modal = true -- en primera persona suelta el ratón mientras el menú está abierto
 local contenido = Instance.new("ScrollingFrame")
 contenido.Size = UDim2.new(0, W + 14, 1, -28)
 contenido.Position = UDim2.fromOffset(172, 14)
@@ -411,7 +397,7 @@ function PINTORES.Probabilidades(): number
 			table.insert(salen, Habilidades.Familias[familia].icono .. " " .. Habilidades.Familias[familia].corto)
 		end
 	end
-	y = linea(`Primero sale la rareza (tabla de arriba) y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una.`, y, ORO)
+	y = linea(`Primero sale la rareza (tabla de arriba) y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una (con los jefes, cuando no sueltan su propio poder).`, y, ORO)
 	for _, t in {
 		`Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`,
 		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y los ataques que ya abrió. Si es igual o peor, se vende sola.",
@@ -581,16 +567,42 @@ if Remotos.Probar then
 	table.insert(PESTANAS, { "Pruebas", "🧪 Pruebas" })
 end
 local pestanas: { [string]: TextButton } = {}
-local columna = marco(menu, UDim2.new(0, 148, 1, -25), UDim2.fromOffset(12, 14)) -- se reparten el alto que haya
-for i, p in PESTANAS do
-	local b = boton(columna, p[2], UDim2.new(1, 0, 1 / #PESTANAS, -5.5), UDim2.fromScale(0, (i - 1) / #PESTANAS), PANEL)
+local columna = marco(menu, UDim2.new(), UDim2.fromOffset(12, 14))
+for _, p in PESTANAS do
+	local b = boton(columna, p[2], UDim2.new(), UDim2.new(), PANEL)
 	relleno(b, 0.16)
-	b.TextXAlignment = Enum.TextXAlignment.Left
 	pestanas[p[1]] = b
 	alPulsar(b, function()
 		ir(p[1])
 	end)
 end
+-- En pantallas chicas el menú crece hasta casi llenarlas y se hace más bajito (lo demás se desliza): así la letra queda más grande.
+-- Las pestañas van en una columna; si quedarían demasiado bajitas para el dedo, en dos.
+local general = Interfaz.escala
+local function ajustar()
+	local v = Interfaz.gui.AbsoluteSize -- lo que queda libre: sin la barra de Roblox ni la muesca del celular
+	if v.Y <= 0 then
+		return
+	end
+	local s = math.min((v.X - 70) / ANCHO, (v.Y - 26) / ALTO_MINIMO, 1.35)
+	local alto = math.min(ALTO, (v.Y - 26) / s)
+	local n = if (alto - 25) / #PESTANAS * s < 38 then 2 else 1
+	local extra = if n == 2 then math.clamp((v.X - 70) / s - ANCHO, 0, 110) else 0
+	menu.Size = UDim2.fromOffset(ANCHO + extra, alto)
+	propia.Scale = s / general.Scale
+	columna.Size = UDim2.new(0, 148 + extra, 1, -25)
+	contenido.Position = UDim2.fromOffset(172 + extra, 14)
+	local filas = math.ceil(#PESTANAS / n)
+	for i, p in PESTANAS do
+		local b = pestanas[p[1]]
+		b.Size = UDim2.new(1 / n, if n == 2 then -3 else 0, 1 / filas, -5.5)
+		b.Position = UDim2.new((i - 1) % n / n, (i - 1) % n * 3, math.floor((i - 1) / n) / filas, 0)
+		b.TextXAlignment = if n == 2 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+	end
+end
+ajustar()
+Interfaz.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajustar)
+general:GetPropertyChangedSignal("Scale"):Connect(ajustar)
 
 -- Botones de la pestaña abierta, en el orden en que se pintan.
 local function botones(): { Instance }
@@ -625,6 +637,7 @@ function Menu.abierto(): boolean
 end
 function Menu.cerrar()
 	menu.Visible = false
+	cerrar.Modal = false -- apagado a mano: escondido, Roblox a veces lo sigue contando y la cámara deja de girar
 	Interfaz.despejar("menu", false)
 	Interfaz.acciones.Visible = true
 	GuiService.SelectedObject = nil
@@ -637,6 +650,7 @@ function Menu.abrir(a: string?)
 		pestana = "Mejoras"
 	end
 	menu.Visible = true
+	cerrar.Modal = true -- en primera persona suelta el ratón
 	Interfaz.despejar("menu", true)
 	Interfaz.acciones.Visible = false -- en celular el menú tapa los ataques
 	pintar()

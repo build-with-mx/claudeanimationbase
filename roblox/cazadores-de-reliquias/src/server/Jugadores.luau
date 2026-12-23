@@ -32,6 +32,7 @@ export type Estado = {
 	avisadas: { [string]: boolean }, -- armas escondidas que ya sabe que puede sacar
 	ultimaPos: Vector3?,
 	sospechas: number,
+	margen: number, -- cuánto se puede mover de golpe sin que sea trampa: se rellena con el tiempo
 	victimas: { [number]: number },
 	muerto: boolean,
 	enRoja: boolean, -- está en la zona roja
@@ -80,6 +81,7 @@ function Jugadores.posicion(j: Player): Vector3?
 	return nil
 end
 
+local MARGEN = 200 -- lo más que alguien se puede mover de golpe (ver `vigilar`)
 -- Único modo permitido de mover a alguien lejos de golpe. Por la conexión, su aparato puede seguir mandando un momento la
 -- posición de antes: como la buena ya quedó anotada, `vigilar` no lo regresa.
 function Jugadores.llevar(e: Estado, cf: CFrame)
@@ -87,6 +89,7 @@ function Jugadores.llevar(e: Estado, cf: CFrame)
 	if c then
 		e.ultimaPos = cf.Position
 		e.sospechas = 0
+		e.margen = 0 -- si no, la posición atrasada se daría por buena y la de verdad parecería trampa
 		c:PivotTo(cf)
 	end
 end
@@ -748,7 +751,7 @@ local function alEntrar(j: Player)
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
 		recargas = {}, ultima = {}, agresor = nil, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
-		ultimaPos = nil, sospechas = 0, victimas = {}, muerto = true, enRoja = false, sabeRoja = false,
+		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, sabeRoja = false,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
 		e.pases[familia] = partida.reliquias[familia] ~= nil
@@ -1043,21 +1046,25 @@ local function ticRapido(e: Estado, dt: number)
 	end
 end
 
--- Si alguien se teletransporta con trampas y se queda allá más de un segundo, vuelve a donde estaba. También le pasa a quien
--- se le congela la conexión 6 segundos o más mientras corre: retrocede unos pasos, pero no pierde nada.
+-- Si alguien se teletransporta con trampas, vuelve a donde estaba. Corriendo, esquivando y embistiendo no se pasa de 50 por
+-- segundo: cada segundo se ganan 60 de margen y se juntan hasta 200. Así se perdona una conexión que se congela 7 segundos,
+-- pero nadie viaja a saltos.
 local function vigilar(e: Estado)
 	local pos = Jugadores.posicion(e.jugador)
 	local antes = e.ultimaPos
 	if not pos then
 		return
 	end
-	if antes and Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude > 160 then
+	e.margen = math.min(MARGEN, e.margen + 60)
+	local salto = if antes then Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude else 0
+	if antes and salto > e.margen then
 		e.sospechas += 1
 		if e.sospechas >= 2 then
 			Jugadores.llevar(e, CFrame.new(antes))
 		end
 		return
 	end
+	e.margen -= salto
 	e.sospechas = 0
 	e.ultimaPos = pos
 	if pos.Y < -40 then -- cayó fuera del mapa
