@@ -106,6 +106,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	raiz.CanTouch = false
 	raiz.CanQuery = false
 	raiz:SetAttribute("Tipo", tipo)
+	raiz:SetAttribute("Piso", casa.Y)
 	raiz:SetAttribute("Vida", info.vida)
 	raiz:SetAttribute("VidaMax", info.vida)
 	local m: Enemigo = nil :: any -- se llena abajo
@@ -494,12 +495,14 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
 		m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + tarda + 0.5
 		return
 	end
-	anunciar(m, "orbes", 0.6)
-	m.ocupado, m.ataca = ahora + 0.7, ahora + 1
 	if info.suelo and m.golpes % 2 == 0 then
+		anunciar(m, "suelo", 1)
+		m.ocupado, m.ataca = ahora + 1.1, ahora + 1.1
 		golpeAvisado(m, Vector3.new(pos.X, 0, pos.Z), 7, 1, info.dano, "quemar")
 		return
 	end
+	anunciar(m, "orbes", 0.6)
+	m.ocupado, m.ataca = ahora + 0.7, ahora + 1
 	local dir = m.mira
 	task.delay(0.6, function()
 		if m.vivo and os.clock() > m.entidad.aturdido then

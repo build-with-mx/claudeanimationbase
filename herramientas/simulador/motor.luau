@@ -151,9 +151,14 @@ CF.m = {
 	PointToObjectSpace = function(p, v) return p:Inverse() * v end,
 }
 local CFrame = {}
-function CFrame.new(x, y, z)
+function CFrame.new(x, y, z, a, b, c, d, e, f, g, h, i)
 	if x == nil then return cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
 	if type(x) == "table" then x, y, z = x.X, x.Y, x.Z end
+	if e then return cf(x, y, z, a, b, c, d, e, f, g, h, i) end
+	if d then -- giro como cuaternión
+		local n = math.sqrt(a * a + b * b + c * c + d * d)
+		return deCuat(x, y, z, a / n, b / n, c / n, d / n)
+	end
 	return cf(x, y, z, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 end
 function CFrame.Angles(x, y, z)
@@ -200,6 +205,10 @@ end }
 local servicios -- se llena más abajo
 local v2
 v2 = simple(V2, "Vector2", { "X", "Y" }, { Lerp = function(a, b, t) return v2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t) end })
+do
+	local de = V2.__index
+	V2.__index = function(s, k) return if k == "Magnitude" then math.sqrt(s.X * s.X + s.Y * s.Y) else de(s, k) end
+end
 V2.__sub = function(a, b) return v2(a.X - b.X, a.Y - b.Y) end
 V2.__add = function(a, b) return v2(a.X + b.X, a.Y + b.Y) end
 V2.__mul = function(a, b) return if type(b) == "number" then v2(a.X * b, a.Y * b) elseif type(a) == "number" then v2(a * b.X, a * b.Y) else v2(a.X * b.X, a.Y * b.Y) end
@@ -451,6 +460,9 @@ local POR_CLASE = {
 	ChatWindowConfiguration = function(p) p.Enabled, p.VerticalAlignment, p.WidthScale, p.HeightScale = true, Enum.VerticalAlignment.Top, 1, 1 end,
 	Animator = function(p) p.EvaluationThrottled = false end,
 	Attachment = function(p) p.CFrame = CFrame.new() end,
+	MeshPart = function(p) p.TextureID, p.MeshId, p.Massless, p.CanTouch, p.CastShadow = "", "", false, true, true end,
+	SpecialMesh = function(p) p.Scale, p.Offset, p.TextureId, p.MeshId = v3(1, 1, 1), v3(), "", "" end,
+	SurfaceAppearance = function(p) p.ResampleMode, p.Color = Enum.ResamplerMode.Default, BLANCO end,
 	IntValue = function(p) p.Value = 0 end,
 	Light = function(p) p.Enabled, p.Brightness, p.Range, p.Color = true, 1, 8, BLANCO end,
 	ProximityPrompt = function(p) p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", "" end,
@@ -650,7 +662,7 @@ function I:FindFirstChild(n, rec)
 	return nil
 end
 function I:FindFirstChildOfClass(c) for _, h in self.d.hijos do if h.d.clase == c and visible(h) then return h end end return nil end
-function I:FindFirstChildWhichIsA(c) for _, h in self.d.hijos do if esA(h.d.clase, c) and visible(h) then return h end end return nil end
+function I:FindFirstChildWhichIsA(c, rec) for _, h in if rec then self:GetDescendants() else self.d.hijos do if esA(h.d.clase, c) and visible(h) then return h end end return nil end
 function I:Clone()
 	local x = crear(self.d.clase)
 	for k, v in self.d.p do x.d.p[k] = v end
@@ -698,7 +710,7 @@ end
 function I:SetAttribute(k, v)
 	-- como en Roblox: nombres sin espacios ni símbolos, y nada de tablas ni instancias
 	if type(k) ~= "string" or not string.match(k, "^[%w_]+$") or #k > 100 or string.sub(k, 1, 3) == "RBX" then error("Nombre de atributo no válido: " .. tostring(k), 2) end
-	if type(v) == "function" or type(v) == "thread" or (type(v) == "table" and (getmetatable(v) == nil or rawget(v, "d") ~= nil)) then error("Un atributo no puede guardar eso: " .. k, 2) end
+	if type(v) == "function" or type(v) == "thread" or (type(v) == "table" and (getmetatable(v) == nil or getmetatable(v) == Inst)) then error("Un atributo no puede guardar eso: " .. k, 2) end
 	if type(v) == "number" and v ~= v then error("NaN en el atributo " .. k, 2) end
 	local d = self.d
 	if d.lado == nil and deCliente() then
@@ -742,6 +754,22 @@ met.Model = {
 	GetPivot = function(self)
 		local r = self:FindFirstChild("HumanoidRootPart")
 		return if r then r.CFrame else CFrame.new()
+	end,
+	ScaleTo = function(self, f)
+		local antes = self.d.escala or 1
+		local k, centro = f / antes, self.d.p.WorldPivot or CFrame.new()
+		self.d.escala = f
+		for _, x in self:GetDescendants() do
+			if x:IsA("BasePart") then
+				local r = centro:ToObjectSpace(x.CFrame)
+				x.Size, x.CFrame = x.Size * k, centro * (CFrame.new(r.Position * k) * r.Rotation)
+			elseif x.d.clase == "SpecialMesh" then
+				x.Scale *= k
+				x.Offset *= k
+			elseif x.d.clase == "Attachment" then
+				x.CFrame = CFrame.new(x.CFrame.Position * k) * x.CFrame.Rotation
+			end
+		end
 	end,
 }
 M.emisiones = {}
@@ -835,7 +863,7 @@ terreno.Parent = workspace
 local camara = crear("Camera")
 camara.d.p.ViewportSize = v2(1280, 720)
 workspace.d.p.CurrentCamera = camara
-for _, s in { "ReplicatedStorage", "ServerScriptService", "StarterPlayer", "Lighting", "SoundService", "GuiService" } do servicio(s) end
+for _, s in { "ReplicatedStorage", "ServerScriptService", "ServerStorage", "InsertService", "StarterPlayer", "Lighting", "SoundService", "GuiService" } do servicio(s) end
 met.DataModel = {
 	GetService = function(_, n) return servicios[n] or error("Servicio sin imitar: " .. n) end,
 	BindToClose = function(_, f) M.alCerrar = f end,
@@ -915,7 +943,11 @@ local function pasoAnimaciones()
 	end
 end
 servicio("HttpService")
-met.HttpService = { GenerateGUID = function() return "guid" .. math.random(1e9) end }
+met.HttpService = { GenerateGUID = function() return "guid" .. math.random(1e9) end, JSONDecode = function(_, s) -- sólo listas de nombre y número
+	local r = {}
+	for k, v in string.gmatch(s, '"([^"]+)"%s*:%s*([%d%.]+)') do r[k] = tonumber(v) end
+	return r
+end }
 servicio("StarterGui")
 M.coreGui = {} -- qué partes de la pantalla de Roblox tiene prendidas cada quien
 met.StarterGui = { SetCoreGuiEnabled = function(_, que, si)
@@ -1119,6 +1151,50 @@ local function vestir(c, nombre)
 	gorra.Parent = c
 	c.d.rig = rig
 end
+-- Cuerpos y modelos que el servidor le pide a Roblox. M.sinCuerpos = true: Roblox no contesta. M.modelos[id] = función que fabrica
+-- lo que trae ese número (si no, un arma con su mango).
+M.sinCuerpos, M.tardaCuerpos, M.modelos, M.cuerposPedidos = false, 0.1, {}, 0
+met.Players.GetHumanoidDescriptionFromOutfitIdAsync = function(_, id)
+	task.wait(M.tardaCuerpos)
+	if M.sinCuerpos then error("Roblox no contestó (a propósito)") end
+	local d = crear("HumanoidDescription")
+	d.d.p.Name = "Traje" .. id
+	return d
+end
+met.Players.CreateHumanoidModelFromDescriptionAsync = function(_, d)
+	task.wait(M.tardaCuerpos)
+	M.cuerposPedidos += 1
+	local m = crear("Model", d.Name)
+	local raiz = crear("Part", "HumanoidRootPart")
+	raiz.Size, raiz.CFrame, raiz.Parent = v3(2, 2, 1), CFrame.new(0, 3, 0), m
+	crear("Humanoid").Parent = m
+	vestir(m, d.Name)
+	for i, h in m.d.rig do
+		h.pieza.CFrame = h.de.CFrame * h.c0 * h.c1
+		h.pieza.TextureID = "rbxassetid://1"
+		local punto = crear("Attachment", HUESOS[i][1] .. "RigAttachment")
+		punto.CFrame = h.c1:Inverse()
+		punto.Parent = h.pieza
+	end
+	m.d.rig = nil
+	return m
+end
+met.InsertService = { LoadAsset = function(_, id)
+	task.wait(M.tardaCuerpos)
+	if M.sinCuerpos then error("Roblox no contestó (a propósito)") end
+	local m = crear("Model")
+	if M.modelos[id] then
+		M.modelos[id](m)
+		return m
+	end
+	local t = crear("Tool", "Arma")
+	t.Grip = CFrame.new(0, 0, -1.5)
+	local h = crear("Part", "Handle")
+	h.Size, h.Parent = v3(0.4, 1, 5), t
+	crear("SpecialMesh").Parent = h
+	t.Parent = m
+	return m
+end }
 -- Coloca cada pieza del cuerpo según sus articulaciones, como las ve `quien`.
 local function posar(c, quien)
 	for _, h in c.d.rig or {} do

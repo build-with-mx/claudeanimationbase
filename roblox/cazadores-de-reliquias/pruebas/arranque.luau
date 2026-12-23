@@ -1,4 +1,5 @@
--- Reglas puras, mapa y pantalla.
+-- Reglas puras, mapa y pantalla. Aquí Roblox no contesta cuando se le piden los cuerpos: los enemigos salen con el de bloques.
+M.sinCuerpos = true
 M.iniciar(FUENTES)
 M.avanzar(1)
 local Botin = M.modulo("ReplicatedStorage/Compartido/Botin")
