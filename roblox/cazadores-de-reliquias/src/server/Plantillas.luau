@@ -189,7 +189,8 @@ local function personaje(tipo: string, cuerpo: number, arma: Arma?, alto: number
 	return listo
 end
 
-local function propio(tipo: string, id: number, alto: number): Model?
+-- `alto`: cuánto debe medir en el juego (sin él, se queda como se esculpió).
+local function propio(tipo: string, id: number, alto: number?): Model?
 	local ficha = Fichas[tipo]
 	if not ficha then
 		return nil
@@ -229,7 +230,7 @@ local function propio(tipo: string, id: number, alto: number): Model?
 			padre = z.padre, pivote = z.pivote, fase = z.fase, cuelga = z.cuelga, flota = z.flota,
 		})
 	end
-	return armar(tipo, piezas, ficha.alto, alto)
+	return armar(tipo, piezas, ficha.alto, alto or ficha.alto)
 end
 
 function Plantillas.iniciar()
@@ -256,6 +257,17 @@ function Plantillas.iniciar()
 				m.Parent = carpeta
 			end
 		end)
+	end
+	for tipo in Config.Cofres do
+		local id = ids["Cofre" .. tipo]
+		if type(id) == "number" then
+			task.spawn(function()
+				local m = propio("Cofre" .. tipo, id)
+				if m then
+					m.Parent = carpeta
+				end
+			end)
+		end
 	end
 end
 

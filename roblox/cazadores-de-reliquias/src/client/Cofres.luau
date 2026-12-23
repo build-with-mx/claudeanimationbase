@@ -1,8 +1,10 @@
 --!strict
 -- Los cofres como los ve cada jugador. El servidor sólo pone una pieza invisible; aquí se arma el modelo, se abre su tapa, y se
--- queda abierto y vacío hasta que a ese jugador le toque otra vez. Todos tienen la misma silueta: la rareza cambia metal y adornos.
+-- queda abierto y vacío hasta que a ese jugador le toque otra vez. Si llegó el modelo de pixel art de ese cofre
+-- (ReplicatedStorage.Cuerpos, lo trae Plantillas) se usa ése; si no, el de bloques que se arma aquí.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -35,9 +37,10 @@ local BISAGRA = V(0, BORDE, FONDO / 2)
 
 type Pieza = { p: BasePart, base: CFrame }
 type Cofre = {
-	id: string, tipo: string, base: CFrame, modelo: Model, tapa: { Pieza }, -- lo que gira al abrirse
+	id: string, tipo: string, base: CFrame, modelo: Model, tapa: { Pieza }, bisagra: Vector3, -- lo que gira al abrirse
 	tesoro: { BasePart }, luces: { BasePart }, finas: { BasePart }, -- se quitan cuando no hacen falta
-	letra: TextLabel, lleno: boolean, listo: boolean, simple: boolean,
+	brillos: { { p: BasePart, color: Color3 } }, flotan: { { p: BasePart, base: CFrame, eje: Vector3, fase: number } }, -- sólo en los propios
+	letra: TextLabel, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
 }
 type Donde = "caja" | "fina" | "tapa" | "tesoro" | "luz"
 type Pon = (donde: Donde, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
@@ -138,7 +141,7 @@ local function parte(m: Instance, forma: Enum.PartType, tam: Vector3, color: Col
 end
 
 local function colocarTapa(c: Cofre, grados: number)
-	local bisagra = c.base * CFrame.new(BISAGRA) * gira(grados, 0, 0) * CFrame.new(-BISAGRA)
+	local bisagra = c.base * CFrame.new(c.bisagra) * gira(grados, 0, 0) * CFrame.new(-c.bisagra)
 	for _, x in c.tapa do
 		x.p.CFrame = bisagra * x.base
 	end
@@ -149,8 +152,112 @@ local function mostrar(c: Cofre, piezas: { BasePart }, si: boolean)
 	end
 end
 
+-- Lo que tienen todos: la luz que dice «está lleno» y su letrero. `alto`: hasta dónde llega el cofre.
+local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart, alto: number, pon: Pon): TextLabel
+	local e = ESTILOS[tipo]
+	local l = Instance.new("PointLight")
+	l.Color = e.brillo
+	l.Range, l.Brightness = 16, 1.5
+	l.Parent = rendija
+	local chispas = Instance.new("ParticleEmitter")
+	chispas.Texture = Dibujo.CHISPA
+	chispas.Color = ColorSequence.new(e.brillo, Color3.new(1, 1, 1))
+	chispas.LightEmission = 1
+	chispas.LightInfluence = 0
+	chispas.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.7), NumberSequenceKeypoint.new(1, 0) })
+	chispas.Lifetime = NumberRange.new(0.9, 1.7)
+	chispas.Speed = NumberRange.new(0.6, 1.8)
+	chispas.SpreadAngle = Vector2.new(60, 60)
+	chispas.Rate = if tipo == "Comun" then 4 else 9
+	chispas.Parent = rendija
+	if tipo ~= "Comun" then -- columna de luz: los buenos se ven de lejos
+		for i = 1, 2 do
+			local rayo = pon("luz", V(0, 9 + i, 0), V(18 + i * 2, 4.2 - i * 1.4, 4.2 - i * 1.4), e.brillo, NEON, gira(0, 0, 90), CIL)
+			rayo.Transparency = 0.9
+			rayo.CastShadow = false
+		end
+	end
+	local letrero = Instance.new("BillboardGui")
+	letrero.Size = UDim2.fromOffset(190, 24)
+	letrero.StudsOffset = V(0, alto + 1.6, 0)
+	letrero.MaxDistance = 46
+	letrero.Adornee = peana
+	letrero.Parent = m
+	local letra = Instance.new("TextLabel")
+	letra.Size = UDim2.fromScale(1, 1)
+	letra.BackgroundTransparency = 1
+	letra.Font = Enum.Font.FredokaOne
+	letra.TextScaled = false
+	letra.TextSize = 17
+	letra.TextStrokeTransparency = 0.25
+	letra.Text = Config.Cofres[tipo].nombre
+	letra.TextColor3 = e.brillo
+	letra.Parent = letrero
+	return letra
+end
+
+-- El modelo de pixel art de ese cofre, si ya llegó completo a esta pantalla.
+local function modeloPropio(tipo: string): Model?
+	local carpeta = ReplicatedStorage:FindFirstChild("Cuerpos")
+	local m = if carpeta then carpeta:FindFirstChild("Cofre" .. tipo) else nil
+	return if m and m:IsA("Model") and m:GetAttribute("Piezas") == #m:GetChildren() then m else nil
+end
+
+local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Model): Cofre
+	local e = ESTILOS[tipo]
+	local m = Instance.new("Model")
+	m.Name = "CofreDibujado"
+	local c: Cofre = {
+		id = id, tipo = tipo, base = base, modelo = m, tapa = {}, bisagra = BISAGRA, tesoro = {}, luces = {}, finas = {}, brillos = {}, flotan = {},
+		letra = nil :: any, lleno = true, listo = false, simple = false, propio = true,
+	}
+	local alto, peana = 0, nil :: BasePart?
+	for _, original in plantilla:GetChildren() do
+		local p = original:Clone()
+		local cf = p:GetAttribute("Base")
+		if not p:IsA("BasePart") or typeof(cf) ~= "CFrame" then
+			continue
+		end
+		p.CFrame = base * cf
+		p.Parent = m
+		local de = p:GetAttribute("De")
+		if de == "Tapa" then
+			table.insert(c.tapa, { p = p, base = cf })
+			local pivote = p:GetAttribute("Pivote")
+			if typeof(pivote) == "Vector3" then
+				c.bisagra = pivote
+			end
+		elseif de == "Tesoro" then
+			table.insert(c.tesoro, p)
+		elseif de == "Caja" then
+			peana = if p.Name == "Caja" then p else peana
+		else -- adornos sueltos: flotan
+			table.insert(c.flotan, { p = p, base = cf, eje = Vector3.yAxis, fase = #c.flotan * 2.1 })
+		end
+		if p.Material == NEON and de ~= "Tesoro" then
+			table.insert(c.brillos, { p = p, color = p.Color })
+		end
+		alto = math.max(alto, cf.Y + p.Size.Y / 2)
+	end
+	local function pon(_: Donde, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?): Part
+		local p = parte(m, forma or BLOQUE, tam, color, material or NEON)
+		p.CFrame = base * CFrame.new(pos) * (giro or CFrame.identity)
+		p.CastShadow = false
+		table.insert(c.luces, p)
+		return p
+	end
+	-- la luz del tesoro se escapa por la rendija de la tapa
+	local rendija = pon("luz", V(0, c.bisagra.Y, 0), V(ANCHO - 0.7, 0.08, FONDO - 0.5), e.brillo)
+	c.letra = vestir(m, tipo, rendija, peana or rendija, alto, pon)
+	return c
+end
+
 -- Arma el modelo en `base` (el piso, mirando a -Z).
 local function armar(id: string, tipo: string, base: CFrame): Cofre
+	local plantilla = modeloPropio(tipo)
+	if plantilla then
+		return armarPropio(id, tipo, base, plantilla)
+	end
 	local e = ESTILOS[tipo]
 	local m = Instance.new("Model")
 	m.Name = "CofreDibujado"
@@ -263,57 +370,28 @@ local function armar(id: string, tipo: string, base: CFrame): Cofre
 
 	-- está lleno: rendija encendida, luz y chispitas
 	local rendija = pon("luz", V(0, BORDE - 0.01, -0.02), V(W - 0.62, 0.09, D - 0.3), e.brillo, NEON)
-	local l = Instance.new("PointLight")
-	l.Color = e.brillo
-	l.Range, l.Brightness = 16, 1.5
-	l.Parent = rendija
-	local chispas = Instance.new("ParticleEmitter")
-	chispas.Texture = Dibujo.CHISPA
-	chispas.Color = ColorSequence.new(e.brillo, Color3.new(1, 1, 1))
-	chispas.LightEmission = 1
-	chispas.LightInfluence = 0
-	chispas.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.7), NumberSequenceKeypoint.new(1, 0) })
-	chispas.Lifetime = NumberRange.new(0.9, 1.7)
-	chispas.Speed = NumberRange.new(0.6, 1.8)
-	chispas.SpreadAngle = Vector2.new(60, 60)
-	chispas.Rate = if tipo == "Comun" then 4 else 9
-	chispas.Parent = rendija
-	if tipo ~= "Comun" then -- columna de luz: los buenos se ven de lejos
-		for i = 1, 2 do
-			local rayo = pon("luz", V(0, 9 + i, 0), V(18 + i * 2, 4.2 - i * 1.4, 4.2 - i * 1.4), e.brillo, NEON, gira(0, 0, 90), CIL)
-			rayo.Transparency = 0.9
-			rayo.CastShadow = false
-		end
-	end
-
-	local letrero = Instance.new("BillboardGui")
-	letrero.Size = UDim2.fromOffset(190, 24)
-	letrero.StudsOffset = V(0, if tipo == "Elegido" then 8 else 6.4, 0)
-	letrero.MaxDistance = 46
-	letrero.Adornee = peana
-	letrero.Parent = m
-	local letra = Instance.new("TextLabel")
-	letra.Size = UDim2.fromScale(1, 1)
-	letra.BackgroundTransparency = 1
-	letra.Font = Enum.Font.FredokaOne
-	letra.TextScaled = false
-	letra.TextSize = 17
-	letra.TextStrokeTransparency = 0.25
-	letra.Text = Config.Cofres[tipo].nombre
-	letra.TextColor3 = e.brillo
-	letra.Parent = letrero
+	local letra = vestir(m, tipo, rendija, peana, if tipo == "Elegido" then 6.4 else 4.8, pon)
 	return {
-		id = id, tipo = tipo, base = base, modelo = m, tapa = tapa, tesoro = tesoro, luces = luces, finas = finas, letra = letra,
-		lleno = true, listo = false, simple = false,
+		id = id, tipo = tipo, base = base, modelo = m, tapa = tapa, bisagra = BISAGRA, tesoro = tesoro, luces = luces, finas = finas,
+		brillos = {}, flotan = {}, letra = letra, lleno = true, listo = false, simple = false, propio = false,
 	}
 end
 
 local todos: { [string]: Cofre } = {}
 local ABIERTO = 106
 
+-- Vacío, sus símbolos se apagan.
+local function encender(c: Cofre, si: boolean)
+	for _, x in c.brillos do
+		x.p.Material = if si then NEON else LISO
+		x.p.Color = if si then x.color else x.color:Lerp(NEGRO, 0.6)
+	end
+end
+
 -- Se abre de golpe, rebota un poco, y las monedas vuelan hacia ti.
 local function abrir(c: Cofre)
 	c.lleno = false
+	encender(c, false)
 	mostrar(c, c.luces, false)
 	mostrar(c, c.tesoro, true)
 	Dibujo.durante(0.55, function(f)
@@ -344,6 +422,7 @@ end
 
 local function cerrar(c: Cofre)
 	c.lleno = true
+	encender(c, true)
 	mostrar(c, c.luces, true)
 	Dibujo.durante(0.35, function(f)
 		colocarTapa(c, ABIERTO * (1 - f * f))
@@ -381,6 +460,12 @@ function Cofres.revisar()
 		end
 	end
 	local ojo = cam.CFrame.Position
+	for id, viejo in todos do -- el modelo de pixel art puede llegar después: se cambia por el de bloques
+		if not viejo.propio and modeloPropio(viejo.tipo) then
+			viejo.modelo:Destroy()
+			todos[id] = armar(id, viejo.tipo, viejo.base)
+		end
+	end
 	for _, c in todos do
 		local resta = falta(c)
 		local lleno = resta <= 0
@@ -389,6 +474,7 @@ function Cofres.revisar()
 			c.lleno = lleno
 			mostrar(c, c.luces, lleno)
 			mostrar(c, c.tesoro, false)
+			encender(c, lleno)
 			colocarTapa(c, if lleno then 0 else ABIERTO)
 		elseif lleno ~= c.lleno then
 			if lleno then
@@ -413,5 +499,19 @@ function Cofres.revisar()
 		end
 	end
 end
+
+-- Los adornos sueltos giran despacio y suben y bajan, sólo cerca de ti.
+local reloj = 0
+RunService.Heartbeat:Connect(function(dt)
+	reloj += dt
+	for _, c in todos do
+		if c.modelo.Parent and not c.simple then
+			for _, x in c.flotan do
+				local t = reloj + x.fase
+				x.p.CFrame = c.base * CFrame.new(0, math.sin(t * 1.7) * 0.16, 0) * x.base * CFrame.fromAxisAngle(x.eje, t * 0.9)
+			end
+		end
+	end
+end)
 
 return Cofres
