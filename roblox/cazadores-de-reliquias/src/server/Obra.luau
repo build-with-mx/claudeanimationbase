@@ -189,15 +189,15 @@ function Obra.caida(nombre: string, arriba: Vector3, abajo: Vector3, ancho: numb
 	return p
 end
 
--- Bandera colgada con el símbolo del sol.
+-- Bandera colgada con el símbolo del sol. Cada capa sobresale un poco más que la anterior para que no parpadeen.
 function Obra.estandarte(cf: CFrame, tela: Color3, dibujo: Color3)
 	local adorno, pieza = Obra.adorno, Obra.pieza
 	adorno(pieza("Tela", Vector3.new(6, 15, 0.4), cf, tela, Enum.Material.Fabric))
 	adorno(pieza("Tela", Vector3.new(3, 3, 0.4), cf * CFrame.new(0, -7.6, 0) * CFrame.Angles(0, 0, math.rad(45)), tela, Enum.Material.Fabric))
-	adorno(pieza("Emblema", Vector3.new(0.5, 11, 0.6), cf, dibujo, Enum.Material.Neon))
+	adorno(pieza("Emblema", Vector3.new(0.5, 11, 0.55), cf, dibujo, Enum.Material.Neon))
 	for _, giro in { 0, 45 } do
-		adorno(pieza("Emblema", Vector3.new(3, 3, 0.55), cf * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(giro)), dibujo, Enum.Material.Neon))
-		adorno(pieza("Tela", Vector3.new(2.4, 2.4, 0.65), cf * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(giro)), tela, Enum.Material.Fabric))
+		adorno(pieza("Emblema", Vector3.new(3, 3, 0.68), cf * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(giro)), dibujo, Enum.Material.Neon))
+		adorno(pieza("Tela", Vector3.new(2.4, 2.4, 0.82), cf * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(giro)), tela, Enum.Material.Fabric))
 	end
 end
 

@@ -145,7 +145,7 @@ local ARMAS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 	-- Espada larga blanca: la guarda es un sol que amanece.
 	Alba = function(pon, c1, c2, brillo, despierta)
 		local dorado = rgb(236, 184, 82)
-		pon(V(0.3, 0.34, 1.5), P(0, 0, 0.05), rgb(238, 230, 214), CUERO)
+		pon(V(0.27, 0.34, 1.5), P(0, 0, 0.05), rgb(238, 230, 214), CUERO)
 		for i = 0, 2 do
 			pon(V(0.34, 0.38, 0.1), P(0, 0, -0.42 + i * 0.45), dorado, METAL)
 		end
@@ -189,7 +189,7 @@ local ARMAS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 			end
 			pon(V(0.2, 0.3, 0.3), P(0, y, lado * z) * FILO, brillo)
 			for k = 0, if despierta >= 1 then 2 else 1 do -- plumas de halcón
-				pon(V(0.12, 0.26, 1.15 - k * 0.2), P(0, -0.38 - k * 0.1, lado * (0.95 + k * 0.34)) * gira(lado * (16 + k * 15)), if k == 2 then c1 else dorado, if k == 2 then NEON else METAL)
+				pon(V(0.12 + k * 0.02, 0.26, 1.15 - k * 0.2), P(0, -0.38 - k * 0.1, lado * (0.95 + k * 0.34)) * gira(lado * (16 + k * 15)), if k == 2 then c1 else dorado, if k == 2 then NEON else METAL)
 			end
 			pon(V(0.05, 0.05, z + 0.05), P(0, 1.03, lado * z / 2), c2)
 		end
@@ -420,7 +420,7 @@ local CASCOS: { [string]: (Pon) -> () } = {
 		for _, x in { -1, 1 } do -- nemes: tela azul con franjas doradas
 			pon(V(0.24, 1.25, 0.66), P(x * 0.76, -0.36, 0.14) * gira(0, 0, x * 9), azul, TELA)
 			for k = 0, 3 do
-				pon(V(0.27, 0.09, 0.69), P(x * (0.71 + k * 0.05), 0.05 - k * 0.3, 0.14) * gira(0, 0, x * 9), dorado, METAL)
+				pon(V(0.31, 0.09, 0.7), P(x * (0.71 + k * 0.05), 0.05 - k * 0.3, 0.14) * gira(0, 0, x * 9), dorado, METAL)
 			end
 		end
 	end,
@@ -455,7 +455,7 @@ local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 	JefePiedra = function(pon, x)
 		pon(V(1.5, 0.9, 1.5), P(x * 0.2, 0.45, 0) * gira(0, 0, -x * 10), roca, PIEDRA)
 		pon(V(1.2, 0.7, 1.32), P(x * 0.46, 0.05, 0) * gira(0, 0, -x * 22), clara, PIEDRA)
-		pon(V(1.5, 0.18, 1.5), P(x * 0.12, 0.94, 0) * gira(0, 0, -x * 10), musgo, PASTO)
+		pon(V(1.55, 0.18, 1.55), P(x * 0.12, 0.94, 0) * gira(0, 0, -x * 10), musgo, PASTO)
 		pon(V(0.2, 0.55, 1.1), P(x * 0.98, 0.36, 0.1) * gira(0, 0, -x * 16), musgo, PASTO)
 		for _, z in { -1, 1 } do
 			pon(V(0.6, 0.6, 0.1), P(x * 0.26, 0.42, z * 0.76) * ROMBO, brasaOro)
@@ -471,7 +471,7 @@ local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 			pon(V(0.2, 0.62 - k * 0.08, 0.2), cf * P(x * 0.24, 0.36, 0) * gira(0, 0, -x * 14), filo, METAL)
 		end
 		pon(V(0.14, 0.62, 0.62), P(x * 0.1, 0.5, -0.78) * AL_FRENTE, filo, METAL, CIL)
-		pon(V(0.18, 0.28, 0.28), P(x * 0.1, 0.5, -0.8) * AL_FRENTE, brasa, NEON, CIL)
+		pon(V(0.18, 0.28, 0.28), P(x * 0.1, 0.5, -0.82) * AL_FRENTE, brasa, NEON, CIL)
 	end,
 }
 -- El del faraón no son hombreras sino un collar ancho sobre el pecho (origen: torso de 2 x 1.6).
@@ -513,7 +513,7 @@ local CAPAS: { [string]: { tela: Color3, orilla: Color3, material: Enum.Material
 		tela = azul, orilla = dorado, material = TELA,
 		fila = function(pon, i, ancho, alto)
 			for _, x in { -1, 1 } do -- franjas doradas
-				pon(V(0.12, alto * 1.12, 0.12), P(x * ancho * 0.22, 0, 0), dorado, METAL)
+				pon(V(0.12, alto * 1.12, 0.15), P(x * ancho * 0.22, 0, 0), dorado, METAL)
 				if i > 2 then -- vendas que cuelgan a los lados
 					pon(V(0.26, alto * 1.05, 0.07), P(x * (ancho * 0.5 + 0.02), 0, -0.05) * gira(0, 0, x * 7), venda, TELA)
 				end
