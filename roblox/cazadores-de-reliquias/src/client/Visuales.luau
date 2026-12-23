@@ -256,8 +256,9 @@ local function faraon(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	end
 	for i = -2, 2 do -- capa rota
 		local largo = 4 - math.abs(i) * 0.45
-		pon("tela", V(i * 0.5, 2.1 - largo / 2, 0.62), V(0.56, largo, 0.1), azul:Lerp(negro, math.abs(i) * 0.18), TELA, gira(0, 0, i * 4))
-		colgar(V(i * 0.4, 2.1, 0.55), i * 0.8 + 2, pon)
+		local z = 0.71 + (i % 2) * 0.06 -- por fuera del collar y una tira detrás de otra: así no parpadean al ondear
+		pon("tela", V(i * 0.5, 2.1 - largo / 2, z), V(0.56, largo, 0.1), azul:Lerp(negro, math.abs(i) * 0.18), TELA, gira(0, 0, i * 4))
+		colgar(V(i * 0.4, 2.1, z - 0.07), i * 0.8 + 2, pon)
 	end
 	-- calavera con nemes y corona
 	pon("cabeza", V(0, 2.5, 0), V(0.42, 0.5, 0.42), hueso, TELA)
@@ -267,7 +268,7 @@ local function faraon(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	pon("cabeza", V(0, 2.92, -0.49), V(0.12, 0.17, 0.05), negro, LISO, DIAMANTE)
 	pon("cabeza", V(0, 2.2, -0.42), V(0.16, 0.6, 0.16), oro, METAL)
 	pon("cabeza", V(0, 3.38, 0.02), V(1, 0.3, 1.02), azul, TELA)
-	pon("cabeza", V(0, 2.75, 0.5), V(0.95, 1.4, 0.2), azul, TELA)
+	pon("cabeza", V(0, 2.75, 0.55), V(0.95, 1.4, 0.2), azul, TELA)
 	pon("cabeza", V(0, 3.55, 0), V(1.06, 0.2, 1.08), oro, METAL)
 	pon("cabeza", V(0, 3.58, -0.56), V(0.2, 0.2, 0.1), verde, NEON, DIAMANTE)
 	for i = -2, 2 do
@@ -365,8 +366,9 @@ local function senorGuerra(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	colgar(cintura, 0, pon)
 	for i = -3, 3 do
 		local largo = 4.9 - math.abs(i) * 0.35 - (i % 2) * 0.4
-		pon("tela", V(i * 0.48, 2.3 - largo / 2, 0.82), V(0.54, largo, 0.1), morado:Lerp(oscuro, 0.25 + (i % 2) * 0.25), TELA, gira(0, 0, i * 4))
-		colgar(V(i * 0.36, 2.3, 0.75), i * 0.7 + 1, pon)
+		local z = 0.88 + (i % 2) * 0.06 -- por fuera del cuello de piel y una tira detrás de otra: así no parpadean al ondear
+		pon("tela", V(i * 0.48, 2.3 - largo / 2, z), V(0.54, largo, 0.1), morado:Lerp(oscuro, 0.25 + (i % 2) * 0.25), TELA, gira(0, 0, i * 4))
+		colgar(V(i * 0.36, 2.3, z - 0.07), i * 0.7 + 1, pon)
 	end
 	-- yelmo con visor, corona y cuernos
 	pon("cabeza", V(0, 3.02, 0), V(1.02, 1.1, 1.08), bronce, OXIDO)

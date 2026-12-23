@@ -179,6 +179,17 @@ for _, tipo in { "JefePiedra", "JefeFaraon", "JefeGuerra", "Centinela", "Espirit
 	local m
 	for _, x in M.workspace:GetDescendants() do if x.Name == "Cuerpo" .. tipo then m = x end end
 	revisar(`{tipo} tiene cuerpo`, m ~= nil)
-	if m then informe(`{tipo}: su cuerpo no parpadea`, partesDe(m), 0.012, 0.05) end
+	if m then -- respira y su tela ondea: que dos piezas se crucen un instante es normal; que sigan juntas, no
+		local veces, siguen = {}, {}
+		for _ = 1, 8 do
+			for _, x in encimadas(partesDe(m), 0.012, 0.05) do
+				local k = string.format("%.2f×%.2f×%.2f / %.2f×%.2f×%.2f", x.a.Size.X, x.a.Size.Y, x.a.Size.Z, x.b.Size.X, x.b.Size.Y, x.b.Size.Z)
+				veces[k] = (veces[k] or 0) + 1
+				if veces[k] == 3 then table.insert(siguen, k) end
+			end
+			M.avanzar(0.37)
+		end
+		revisar(`{tipo}: su cuerpo no parpadea`, #siguen == 0, table.concat(siguen, ", "))
+	end
 end
 fin()
