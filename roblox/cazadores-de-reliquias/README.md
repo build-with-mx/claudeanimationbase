@@ -109,7 +109,7 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | 💀 Faraón Maldito | Cámara funeraria | Nave larga con columnas pintadas, sarcófagos, montañas de oro y arena que cae |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma rota sobre lava, murallas, estandartes, catapultas destrozadas y un eclipse |
 
-El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento.
+El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
 Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena.
 
@@ -135,7 +135,7 @@ Para venderlos:
 
 1. Publica el juego en Roblox.
 2. Entra a [create.roblox.com](https://create.roblox.com/dashboard/creations), elige el juego → **Monetización** → **Pases** → **Crear pase**. Ponle imagen, nombre, descripción y precio. Haz uno para la Katana y otro para el Cosmos.
-3. En la lista de pases, toca **⋯** sobre cada uno → **Copiar ID**.
+3. En la lista de pases, toca **⋯** sobre cada uno → **Copy Asset ID / Copiar ID del recurso**.
 4. Escribe los dos números en `Config.Pases` (`src/shared/Config.luau`) y vuelve a generar el `.rbxlx`.
 
 Los cofres y las esencias nunca se venden por Robux.

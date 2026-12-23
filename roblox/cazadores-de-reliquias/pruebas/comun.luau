@@ -389,12 +389,18 @@ local function escenario(tipo, extras)
 	-- el jefe estorba en las fotos del lugar: se le aparta un momento
 	local function sinJefe(f)
 		local g = M.workspace.Enemigos:FindFirstChild(tipo)
-		local vis = {}
+		local vis, luces = {}, {}
 		for _, x in M.workspace:GetDescendants() do
-			if x:IsA("BasePart") and g and (x.Position - g.Position).Magnitude < 26 and not x:IsDescendantOf(M.workspace.Mapa) and not x:IsDescendantOf(j.Character) then vis[x] = x.Transparency x.Transparency = 1 end
+			if x:IsA("BasePart") and g and (x.Position - g.Position).Magnitude < 26 and not x:IsDescendantOf(M.workspace.Mapa) and not x:IsDescendantOf(j.Character) then
+				vis[x] = x.Transparency x.Transparency = 1
+				for _, y in x:GetChildren() do -- su fuego y su luz tampoco
+					if (y:IsA("Light") or y:IsA("ParticleEmitter") or y:IsA("Fire")) and y.Enabled then luces[y] = true y.Enabled = false end
+				end
+			end
 		end
 		f()
 		for x, t in vis do x.Transparency = t end
+		for x in luces do x.Enabled = true end
 	end
 	sinJefe(function()
 		toma("puerta", v3(0, 9, 146), v3(0, 12, 90))
