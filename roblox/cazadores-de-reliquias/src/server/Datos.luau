@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Botin = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Botin"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
 local Habilidades = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Habilidades"))
+local Runas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Runas"))
 
 local Datos = {}
 
@@ -32,6 +33,9 @@ export type Partida = {
 	esencias: number,
 	equipo: { [string]: boolean }, -- "cabeza|JefePiedra" = true
 	puesto: { [string]: string }, -- cabeza, hombros y espalda -> jefe ("" = nada)
+	runas: { [string]: number }, -- jefe -> nivel de su runa (1 a 5)
+	ranuras: { string }, -- runa puesta en cada lugar ("" = vacío)
+	faltas: { [string]: number }, -- victorias seguidas sobre cada jefe sin sacar su runa
 	ajustes: { meme: string, musica: boolean, destellos: boolean, oirMemes: boolean },
 	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
 	mision: number,
@@ -73,6 +77,7 @@ function Datos.nueva(): Partida
 		monedas = 0, reliquias = { Espada = 1 }, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
+		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true },
 		cofres = {}, mision = 1, avance = 0, victorias = 0,
 	}
@@ -142,6 +147,19 @@ function Datos.normalizar(crudo: any): Partida
 					p.puesto[puesto] = jefe
 				end
 			end
+		end
+	end
+	for _, jefe in Runas.Orden do
+		local nivel = entero(tabla("runas")[jefe], 0, 0, Runas.Maximo)
+		if nivel > 0 then
+			p.runas[jefe] = nivel
+		end
+		p.faltas[jefe] = entero(tabla("faltas")[jefe], 0, 0, 1000)
+	end
+	for i = 1, Runas.lugares(p.nivel) do -- sólo en lugares abiertos, con runas que tengas y sin repetir
+		local jefe = tabla("ranuras")[i]
+		if type(jefe) == "string" and p.runas[jefe] and not table.find(p.ranuras, jefe) then
+			p.ranuras[i] = jefe
 		end
 	end
 	local ajustes = tabla("ajustes")

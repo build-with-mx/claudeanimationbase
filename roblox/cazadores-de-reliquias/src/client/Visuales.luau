@@ -1,6 +1,7 @@
 --!strict
 -- Enemigos (se animan y se rompen en cada cliente), lo que cada jugador lleva en la mano o puesto, y las armas escondidas
--- clavadas en su piedra. El cuerpo de un enemigo es el modelo que trajo el servidor (Plantillas) movido por Actores;
+-- clavadas en su piedra. El cuerpo de un enemigo es el modelo que trajo el servidor (Plantillas) movido por Actores
+-- (o por Marioneta, los jefes que ya tienen su guion);
 -- si no llegó, el de bloques que arma Cuerpos.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,8 @@ local Mano = require(script.Parent:WaitForChild("Mano"))
 local Cuerpos = require(script.Parent:WaitForChild("Cuerpos"))
 local Titere = require(script.Parent:WaitForChild("Titere"))
 local Actores = require(script.Parent:WaitForChild("Actores"))
+local Marioneta = require(script.Parent:WaitForChild("Marioneta"))
+local Jefes = require(script.Parent:WaitForChild("Jefes"))
 
 local Visuales = {}
 local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartType.Ball
@@ -39,6 +42,8 @@ type Cuerpo = {
 	detalles: Model?, simple: boolean, -- las piezas finas, y si ahora están guardadas
 	letra: TextLabel?, nombrado: boolean, -- su letrero, y si ahora dice el nombre completo
 	actor: Actores.Actor?, estela: Trail?, brillo: Highlight?, -- sólo si tiene cuerpo nuevo: quien lo mueve, el rastro de su arma y el destello
+	jefe: Marioneta.Jefe?, -- sólo los jefes con guion: se mueven y caen a su manera
+	roto: boolean?, -- su guion falló: se queda con el cuerpo de bloques
 	piso: number, -- a qué altura va su centro cuando está parado
 }
 local yo = Players.LocalPlayer
@@ -168,11 +173,35 @@ local function rastro(arma: BasePart, mano: Vector3, color: Color3): Trail
 	t.Parent = arma
 	return t
 end
+-- Si el guion de un jefe tropieza, ese jefe sigue con su cuerpo de bloques: por uno no se cae toda la pantalla.
+local function fallo(c: Cuerpo, por: unknown)
+	c.roto = true
+	warn(`[jefe] {c.tipo}: {por}`)
+end
 -- Le pone cuerpo a un enemigo: el modelo que trajo el servidor o, mientras no llegue, el de bloques.
 local function armar(c: Cuerpo)
 	local info = Config.Enemigos[c.tipo]
 	local plantilla = plantillaDe(c.tipo)
-	if plantilla then
+	local guion = if plantilla then Jefes.de(c.tipo) else nil
+	local mide = if plantilla then plantilla:GetAttribute("Mide") else nil
+	if plantilla and info.jefe then
+		if guion and type(mide) == "number" and not c.roto then
+			local m = plantilla:Clone()
+			local bien, j = pcall(Marioneta.nuevo, c.tipo, guion, m, info.altura, mide)
+			if bien then
+				c.modelo, c.jefe, c.huesos, c.detalles = m, j, {}, nil
+				for i, z in j.piezas do
+					c.huesos[i] = { p = z.p, base = z.base, grupo = z.de, fase = 0 }
+				end
+				if c.raiz:GetAttribute("Fase") == 2 then -- llegó con la pelea empezada
+					Marioneta.fase(j, 2)
+				end
+			else
+				m:Destroy()
+				fallo(c, j)
+			end
+		end
+	elseif plantilla then
 		local m = plantilla:Clone()
 		local juntas, piezas = Titere.leer(m)
 		local actor = Actores.nuevo(c.tipo, juntas, piezas, info.altura, c.turno)
@@ -191,7 +220,7 @@ local function armar(c: Cuerpo)
 			m:Destroy()
 		end
 	end
-	if not c.actor then
+	if not c.actor and not c.jefe then
 		local m = Instance.new("Model")
 		c.modelo = m
 		c.huesos, c.esqueleto, c.quieto = Cuerpos.crear(c.tipo, m, c.escala)
@@ -228,7 +257,7 @@ local function estrenar(m: Instance)
 		task.wait(0.25) -- sus piezas pueden llegar después que él
 	end
 	for _, c in cuerpos do
-		if c.tipo == m.Name and not c.actor and plantillaDe(c.tipo) then
+		if c.tipo == m.Name and not c.actor and not c.jefe and plantillaDe(c.tipo) then
 			local viejo = c.modelo
 			armar(c)
 			viejo:Destroy()
@@ -255,7 +284,7 @@ local function agregarEnemigo(raiz: Instance)
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = Instance.new("Model"), huesos = {}, esqueleto = {} :: any, quieto = {}, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
 		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
-		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil,
+		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil, jefe = nil,
 		piso = (if type(suelo) == "number" then suelo else 0) + info.altura / 2,
 	}
 	armar(c)
@@ -266,16 +295,19 @@ local function agregarEnemigo(raiz: Instance)
 		if type(v) == "number" and type(max) == "number" then
 			local ahora = os.clock()
 			if v < vida and ahora > c.pausa then -- entre varios, el jefe no se queda pintado de blanco
-				c.pausa = ahora + (if c.actor then 0.2 else 0.4)
+				c.pausa = ahora + (if c.actor or c.jefe then 0.2 else 0.4)
 				if Dibujo.destellos() then
 					c.destello = ahora + 0.1
 				end
-				local actor = c.actor
+				local actor, jefe = c.actor, c.jefe
 				local mio = yo.Character and yo.Character:FindFirstChild("HumanoidRootPart")
-				if actor and mio and mio:IsA("BasePart") then -- se dobla con el golpe
+				if (actor or jefe) and mio and mio:IsA("BasePart") then -- se dobla con el golpe
 					local fuera = Vector3.new(c.cf.X - mio.Position.X, 0, c.cf.Z - mio.Position.Z)
-					if fuera.Magnitude > 0.1 then
+					if fuera.Magnitude > 0.1 and actor then
 						Titere.sacudir(actor.t, fuera.Unit, if info.jefe then 1.5 else 5)
+					elseif fuera.Magnitude > 0.1 and jefe then
+						local d = jefe.suelo:VectorToObjectSpace(fuera.Unit)
+						Marioneta.empujar(jefe, "golpeado", Vector3.new(d.Z, 0, -d.X) * 0.9)
 					end
 				end
 			end
@@ -291,6 +323,14 @@ local function agregarEnemigo(raiz: Instance)
 	end)
 	raiz:GetAttributeChangedSignal("Caida"):Connect(function()
 		derrumbar(c, raiz:GetAttribute("Caida"))
+	end)
+	raiz:GetAttributeChangedSignal("Fase"):Connect(function()
+		local j, fase = c.jefe, raiz:GetAttribute("Fase")
+		-- quien vio la transformación ya la tiene: aquí sólo se pone al día el que estaba lejos, o cuando el jefe vuelve a empezar
+		if j and type(fase) == "number" and fase ~= j.fase and not (fase > j.fase and j.gesto and j.gesto.nombre == "fase") then
+			Marioneta.soltar(j, 0.4)
+			Marioneta.fase(j, fase)
+		end
 	end)
 end
 
@@ -547,8 +587,11 @@ function derrumbar(c: Cuerpo, familia: unknown)
 		h.p.LocalTransparencyModifier = 0 -- su final se ve completo
 	end
 	local con = if type(familia) == "string" and Habilidades.Familias[familia] then familia else "Espada"
+	local jefe = c.jefe
 	if c.oculto or (c.raiz.Position - (workspace.CurrentCamera :: Camera).CFrame.Position).Magnitude > 260 then
 		c.modelo:Destroy() -- nadie lo ve
+	elseif jefe then
+		Marioneta.morir(jefe, con, 2.7)
 	elseif Config.Enemigos[c.tipo].jefe then
 		task.spawn(finalDeJefe, c, con)
 	else
@@ -556,14 +599,19 @@ function derrumbar(c: Cuerpo, familia: unknown)
 	end
 end
 
-function Visuales.gesto(raiz: unknown, gesto: string, dur: number)
+-- `d`: lo demás que mandó el servidor sobre ese movimiento. Devuelve si el cuerpo pone sus propios sonidos y efectos.
+function Visuales.gesto(raiz: unknown, gesto: string, dur: number, d: { [string]: any }): boolean
 	local c = cuerpos[raiz :: any]
-	if c then
-		c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur
-		if c.actor then
-			Actores.gesto(c.actor, gesto, dur)
-		end
+	if not c then
+		return false
 	end
+	c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur
+	if c.actor then
+		Actores.gesto(c.actor, gesto, dur)
+	elseif c.jefe then
+		Marioneta.gesto(c.jefe, gesto, dur, d)
+	end
+	return c.jefe ~= nil
 end
 
 -- Giro de un miembro alrededor de su articulación.
@@ -604,7 +652,26 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 	local antes = c.cf.Position
 	c.cf = c.cf:Lerp(meta, 1 - math.exp(-12 * dt))
 	local velocidad = Vector3.new(c.cf.Position.X - antes.X, 0, c.cf.Position.Z - antes.Z).Magnitude / math.max(dt, 0.001)
-	local actor = c.actor
+	local actor, jefe = c.actor, c.jefe
+	if jefe then
+		Marioneta.apuntar(jefe, function(clave) -- el servidor lo manda a saltos y ahí se suaviza
+			local p = c.raiz:GetAttribute("Punto" .. clave)
+			return if typeof(p) == "Vector3" then p else nil
+		end, dt)
+		local van = #partes
+		local bien, por = pcall(Marioneta.paso, jefe, c.cf, velocidad, dt, partes, cfs)
+		if not bien then
+			for i = #partes, van + 1, -1 do
+				partes[i], cfs[i] = nil, nil
+			end
+			fallo(c, por)
+			local viejo = c.modelo
+			c.jefe = nil
+			armar(c)
+			viejo:Destroy()
+		end
+		return
+	end
 	if actor then
 		Actores.paso(actor, c.cf, math.max(0, c.cf.Y - c.piso), velocidad, dt, partes, cfs)
 		local estela = c.estela
@@ -1043,6 +1110,8 @@ function Visuales.iniciar()
 			end
 			if c.actor then
 				c.actor.t.mira = if tu and lejos < 60 then tu else nil -- voltea a verte
+			elseif c.jefe then
+				c.jefe.vista = if tu and lejos < 130 then tu else nil
 			end
 			if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
 				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
@@ -1051,7 +1120,7 @@ function Visuales.iniciar()
 			end
 			if c.destello > 0 then
 				local encendido = ahora < c.destello
-				if c.actor then -- lleva dibujo encima: el blanco va por fuera, con borde negro
+				if c.actor or c.jefe then -- lleva dibujo encima: el blanco va por fuera, con borde negro
 					if encendido and not c.brillo then
 						local b = Instance.new("Highlight")
 						b.FillColor, b.OutlineColor = blanco, Color3.new(0, 0, 0)
@@ -1064,7 +1133,7 @@ function Visuales.iniciar()
 						c.brillo = nil
 					end
 				end
-				for _, h in if c.actor then {} else c.huesos do
+				for _, h in if c.actor or c.jefe then {} else c.huesos do
 					local suyo = h.color
 					if encendido and not suyo then
 						h.color = h.p.Color

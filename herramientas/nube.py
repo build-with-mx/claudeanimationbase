@@ -22,6 +22,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 RAIZ = Path(__file__).resolve().parent.parent
 BASE = os.environ.get("NUBE_BASE", "https://apis.roblox.com")  # sólo se cambia para probar esta herramienta
@@ -82,6 +83,31 @@ class Juego:
 
     def guardar(self) -> None:
         self.ficha.write_text(json.dumps(self.d))
+
+    def con_modelos(self, archivo: Path) -> Path:
+        """Una copia del juego que sabe qué número tiene cada modelo propio. Esos números dicen de quién es la cuenta: no van a git."""
+        ids = {}
+        for tipo, m in sorted((self.d.get("modelos") or {}).items()):
+            armado = self.carpeta / f"src/server/Fichas/{tipo}.luau"
+            if not armado.exists():
+                continue  # ya no se usa
+            if m["huella"] not in armado.read_text("utf-8")[:300]:
+                raise Falla(f"el armado de {tipo} no es el del modelo que está subido: corre herramientas/modelos.py")
+            ids[tipo] = m["id"]
+        if not ids:
+            return archivo
+        nota = (
+            '<Item class="ServerStorage" referent="RBXMODELOS1"><Properties><string name="Name">ServerStorage</string></Properties>'
+            '<Item class="StringValue" referent="RBXMODELOS2"><Properties><string name="Name">Modelos</string>'
+            f'<string name="Value">{escape(json.dumps(ids))}</string></Properties></Item></Item>'
+        )
+        texto = archivo.read_text("utf-8")
+        if 'class="ServerStorage"' in texto or not texto.endswith("</roblox>"):
+            raise Falla("el archivo del juego ya trae ServerStorage o no termina como se espera: no sé dónde poner los modelos")
+        copia = self.buena.with_name(f"{self.carpeta.name}-con-modelos.rbxlx")
+        copia.write_text(texto[: -len("</roblox>")] + nota + "</roblox>", "utf-8")
+        print(f"Modelos propios: {', '.join(ids)}")
+        return copia
 
     def subir(self, archivo: Path) -> int:
         lugar = self.d["lugar"]
@@ -187,7 +213,7 @@ def main() -> None:
     if args[0] == "publicar":
         subprocess.run([sys.executable, str(RAIZ / "herramientas/construir_lugar.py"), str(juego.carpeta)], check=True)
         nombre = json.loads((juego.carpeta / "default.project.json").read_text("utf-8"))["name"]
-        archivo = juego.carpeta / f"{nombre}.rbxlx"
+        archivo = juego.con_modelos(juego.carpeta / f"{nombre}.rbxlx")
         print(f"Publicada la versión {juego.subir(archivo)}; la pruebo en un servidor de Roblox…")
     try:
         mal = juego.probar(suyas)

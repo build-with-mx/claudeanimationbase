@@ -6,6 +6,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
 local Datos = require(script.Parent.Datos)
 local Jugadores = require(script.Parent.Jugadores)
@@ -168,6 +169,28 @@ local function ponerse(j: Player, puesto: unknown, jefe: unknown)
 	Jugadores.publicar(e)
 end
 
+-- Runas de jefe: pone la de `jefe` en ese lugar ("" lo deja vacío). No puede quedar la misma en dos.
+local function ponerRuna(j: Player, ranura: unknown, jefe: unknown)
+	local e = Jugadores.estado(j)
+	if not e or type(ranura) ~= "number" or type(jefe) ~= "string" or not Jugadores.permitir(e, "Runa", 0.15) then
+		return
+	end
+	local p = e.partida
+	if not math.isfinite(ranura) or ranura % 1 ~= 0 or ranura < 1 or ranura > Runas.lugares(p.nivel) then
+		return
+	end
+	local ya = table.find(p.ranuras, jefe)
+	if p.ranuras[ranura] == jefe or (jefe ~= "" and (not p.runas[jefe] or ya)) then
+		return
+	end
+	if os.clock() - e.entidad.peleando < Config.PvP.EnCombate then -- como las armas
+		Jugadores.aviso(j, "No puedes cambiar de runa peleando con otro jugador", "mal")
+		return
+	end
+	p.ranuras[ranura] = jefe
+	Jugadores.cambiaronRunas(e)
+end
+
 local function ajustar(j: Player, ajuste: unknown, valor: unknown)
 	local e = Jugadores.estado(j)
 	if not e or not Jugadores.permitir(e, "Ajustar", 0.1) then
@@ -195,6 +218,7 @@ function Refugio.iniciar(mapa: Mapa.Datos)
 	Remotos.Comprar.OnServerEvent:Connect(comprar)
 	Remotos.Vincular.OnServerEvent:Connect(vincular)
 	Remotos.Ponerse.OnServerEvent:Connect(ponerse)
+	Remotos.Runa.OnServerEvent:Connect(ponerRuna)
 	Remotos.Ajustar.OnServerEvent:Connect(ajustar)
 end
 

@@ -1,5 +1,5 @@
 --!strict
--- Los enemigos chicos (en campamentos) y los tres jefes. El servidor sólo mueve una pieza invisible por enemigo;
+-- Los enemigos chicos (en campamentos) y los jefes: aquí piensan; cómo ataca cada jefe está en Jefes. El servidor sólo mueve una pieza invisible por enemigo;
 -- cada cliente dibuja y anima el cuerpo (menos red y movimiento más suave).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,19 +7,17 @@ local RunService = game:GetService("RunService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Combate = require(script.Parent.Combate)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
+local Tacticas = require(script.Parent.Tacticas)
+local Jefes = require(script.Parent.Jefes)
 
-type Enemigo = {
-	tipo: string, info: Config.InfoEnemigo, raiz: BasePart, entidad: Combate.Entidad,
-	casa: Vector3, pos: Vector3, mira: Vector3, vida: number, vidaMax: number, vivo: boolean,
-	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
-	ataca: number, golpes: number, -- hasta cuándo le toca su turno de pegar, y cuántos lleva
-	listo: number, empuje: Vector3, empujeHasta: number, vuelo: number, -- vuelo: cuándo lo levantaron por los aires
-	-- jefe
-	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number, recupera: boolean,
-}
+type Enemigo = Tacticas.Enemigo
+local plano, valido, buscar, andar = Tacticas.plano, Tacticas.valido, Tacticas.buscar, Tacticas.andar
+local anunciar, golpeAvisado, orbe = Tacticas.anunciar, Tacticas.golpeAvisado, Tacticas.orbe
 
 local Enemigos = {}
 local lista: { Enemigo } = {}
@@ -37,8 +35,58 @@ function Enemigos.lista(): { Enemigo }
 	return lista
 end
 
-local function plano(v: Vector3): Vector3
-	return Vector3.new(v.X, 0, v.Z)
+-- Lo que se lleva cada quien que peleó: monedas y experiencia (para él y para las reliquias que usó).
+local function pagar(m: Enemigo, j: Player, usos: { [string]: number })
+	Jugadores.ganarMonedas(j, m.info.monedas)
+	Jugadores.darExp(j, m.info.exp)
+	Jugadores.expVictoria(j, m.info.exp * Config.Reliquia.ExpPorVictoria, usos)
+end
+
+type Peleador = { jugador: Player, usos: { [string]: number }, dano: number, sobrado: boolean }
+
+-- Un jefe reparte entre quienes le quitaron lo mínimo. Cada quien sortea lo suyo, y entre varios pesa el daño que hizo:
+-- el que más (sin ir sobrado de nivel) es el mejor de la ronda.
+local function repartir(m: Enemigo, nivelJefe: number)
+	local peleadores: { Peleador } = {}
+	local total = 0
+	for j, usos in m.entidad.usos do
+		local dano = 0
+		for _, vida in usos do
+			dano += vida
+		end
+		local e = Jugadores.estado(j)
+		if j.Parent and e and dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio then
+			local sobrado = e.partida.nivel > nivelJefe + Config.Jefe.NivelDeMas
+			table.insert(peleadores, { jugador = j, usos = usos, dano = dano, sobrado = sobrado })
+			total += dano
+		end
+	end
+	table.sort(peleadores, function(a: Peleador, b: Peleador)
+		return a.dano > b.dano
+	end)
+	local mejor: Peleador? = nil
+	if #peleadores > 1 then
+		for i, x in peleadores do
+			if not x.sobrado then
+				mejor = x
+				table.remove(peleadores, i)
+				table.insert(peleadores, 1, x) -- en la lista de la ronda va primero
+				break
+			end
+		end
+	end
+	for lugar, x in peleadores do
+		local j = x.jugador
+		local merito = Botin.merito(x.dano / total, #peleadores, x == mejor, x.sobrado)
+		if #peleadores > 1 then -- antes de los premios: que salga primero
+			Remotos.Ronda:FireClient(j, {
+				lugar = lugar, de = #peleadores, parte = x.dano / total, suerte = Jugadores.suerte(j, merito),
+				mejor = if mejor then mejor.jugador.DisplayName else "", sobrado = x.sobrado,
+			})
+		end
+		pagar(m, j, x.usos)
+		Jugadores.premioJefe(j, m.tipo, merito, x == mejor)
+	end
 end
 
 -- `familia`: lo que dio el último golpe; cada cliente dibuja una muerte distinta según eso.
@@ -54,19 +102,13 @@ local function morir(m: Enemigo, familia: string?)
 	end
 	m.raiz:SetAttribute("Caida", familia or "Espada")
 	task.delay(0.5, m.raiz.Destroy, m.raiz) -- da tiempo a que todos vean cómo cayó
-	local jefe = m.info.jefe ~= nil
-	for j, usos in m.entidad.usos do
-		local quitada = 0
-		for _, vida in usos do
-			quitada += vida
-		end
-		if j.Parent and (not jefe or quitada >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio) then
-			Jugadores.darMonedas(j, m.info.monedas)
-			Jugadores.darExp(j, m.info.exp)
-			Jugadores.expVictoria(j, m.info.exp * Config.Reliquia.ExpPorVictoria, usos)
-			if jefe then
-				Jugadores.premioJefe(j, m.tipo)
-			else
+	local jefe = m.info.jefe
+	if jefe then
+		repartir(m, jefe.nivel)
+	else
+		for j, usos in m.entidad.usos do
+			if j.Parent then
+				pagar(m, j, usos)
 				Jugadores.mision(j, "cazar")
 				if azar:NextNumber() < Config.CaeObjeto then
 					Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], 1)
@@ -149,6 +191,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0,
 		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0, recupera = false,
+		fase = 1, pelea = 0,
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
 	raiz.Parent = carpeta
@@ -156,271 +199,26 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	return m
 end
 
--- ¿Este jugador puede ser perseguido? No dentro del refugio; los jefes, en toda su arena y nada más;
--- los demás hasta cierta distancia de su casa, y más lejos si ya les pegó (nadie los vence de lejos sin que respondan).
-local function valido(m: Enemigo, j: Player): Vector3?
-	local p = Jugadores.posicion(j)
-	if not p or Config.dentro(Config.Pueblo, p) then
-		return nil
-	end
-	local jefe = m.info.jefe
-	if jefe then
-		return if Config.dentro(jefe.zona, p) then p else nil
-	end
-	return if plano(p - m.casa).Magnitude < m.info.correa + (if m.entidad.usos[j] then 60 else 0) then p else nil
-end
-
-local function buscar(m: Enemigo): (Player?, Vector3?)
-	local actual = m.objetivo
-	if actual then
-		local p = valido(m, actual)
-		if p then
-			return actual, p
-		end
-		m.objetivo = nil
-	end
-	local mejor, mejorPos, mejorDist = nil :: Player?, nil :: Vector3?, m.info.alerta
-	for _, j in Players:GetPlayers() do
-		local p = valido(m, j)
-		if p and (p - m.pos).Magnitude < mejorDist then
-			mejor, mejorPos, mejorDist = j, p, (p - m.pos).Magnitude
-		end
-	end
-	m.objetivo = mejor
-	return mejor, mejorPos
-end
-
--- Avanza sin atravesar paredes: si choca, resbala a un lado.
-local function andar(m: Enemigo, dir: Vector3, distancia: number): boolean
-	local altura = Vector3.new(0, 2.5, 0)
-	local jefe = m.info.jefe
-	for _, giro in { 0, 45, -45, 90, -90 } do
-		local d = CFrame.Angles(0, math.rad(giro), 0):VectorToWorldSpace(dir)
-		local choque = workspace:Raycast(m.pos + altura, d * (distancia + m.info.radio), Combate.rayos)
-		if not choque then
-			local nueva = m.pos + d * distancia
-			if not Config.dentro(Config.Pueblo, nueva) and (not jefe or Config.dentro(jefe.zona, nueva)) then
-				m.pos = nueva
-				return true
-			end
-		end
-	end
-	return false
-end
-
-local function anunciar(m: Enemigo, gesto: string, segundos: number)
-	Combate.efecto("gesto", m.pos, { raiz = m.raiz, gesto = gesto, dur = segundos })
-end
-
--- Marca un círculo en el suelo y golpea ahí después de `aviso` segundos.
-local function golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any)
-	Combate.efecto("aviso", centro, { pos = centro, radio = radio, dur = aviso })
-	task.delay(aviso, function()
-		if not m.vivo or os.clock() < m.entidad.aturdido then
-			return
-		end
-		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10 })
-		for _, b in Combate.enCirculo(m.entidad, centro + Vector3.new(0, 3, 0), radio - 1) do
-			Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = centro })
-		end
-	end)
-end
-
-local function orbe(m: Enemigo, dir: Vector3, velocidad: number, dano: number, alcance: number)
-	Combate.proyectil(m.entidad, m.pos + Vector3.new(0, 3, 0) + dir * m.info.radio, dir, velocidad, alcance, 1.5, m.info.elemento or "Hielo", 3, function(centro)
-		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento, radio = 4, grande = false })
-		for _, b in Combate.enCirculo(m.entidad, centro, 3) do
-			Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, centro = centro })
-		end
-	end)
-end
-
--- Marca una franja en el suelo y golpea a todo lo que siga dentro.
-local function lineaAvisada(m: Enemigo, dir: Vector3, largo: number, ancho: number, aviso: number, dano: number, efecto: any, duracion: number?)
-	local desde = m.pos
-	Combate.efecto("avisoLinea", desde, { pos = desde, dir = dir, largo = largo, ancho = ancho, dur = aviso })
-	task.delay(aviso, function()
-		if not m.vivo then
-			return
-		end
-		Combate.efecto("grieta", desde, { pos = desde, dir = dir, largo = largo, ancho = ancho, familia = m.info.elemento })
-		for _, b in Combate.enLinea(m.entidad, desde + Vector3.new(0, 3, 0), dir, largo, ancho / 2 - 1) do
-			Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = duracion or 0.8, direccion = dir })
-		end
-	end)
-end
-
-local function anilloOrbes(m: Enemigo, cuantos: number, velocidad: number)
-	local giro = azar:NextNumber() * math.pi
-	for i = 1, cuantos do
-		if not m.vivo then
-			return
-		end
-		local a = giro + i / cuantos * math.pi * 2
-		orbe(m, Vector3.new(math.cos(a), 0, math.sin(a)), velocidad, m.info.dano * 0.6, 75)
-	end
-end
-
-local function haciaJugador(m: Enemigo, pos: Vector3): Vector3
-	local d = plano(pos - m.pos)
-	return if d.Magnitude > 0.1 then d.Unit else m.mira
-end
-
-local function embestir(m: Enemigo, pos: Vector3, ahora: number, descanso: number)
-	anunciar(m, "carga", 0.9)
-	local dir = haciaJugador(m, pos)
-	m.carga, m.mira = dir, dir
-	m.cargados = {}
-	m.cargaHasta = ahora + 0.9 + m.cargaTiempo
-	m.ocupado = m.cargaHasta + descanso -- queda cansado: momento de atacar
-	Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = 65, ancho = 16, dur = 0.9 })
-end
-
--- Un círculo bajo cada jugador y otros al azar por la arena.
-local function circulosBajoTodos(m: Enemigo, radio: number, aviso: number, efecto: any, extras: number)
-	for _, j in Players:GetPlayers() do
-		local p = valido(m, j)
-		if p then
-			golpeAvisado(m, Vector3.new(p.X, 0, p.Z), radio, aviso, m.info.dano * 1.2, efecto)
-		end
-	end
-	for _ = 1, extras do
-		local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(10, 60)
-		golpeAvisado(m, m.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), radio, aviso, m.info.dano * 1.2, efecto)
-	end
-end
-
-type Ataque = (m: Enemigo, pos: Vector3, ahora: number, furia: boolean) -> ()
--- Se usan en orden; el último de cada jefe sólo aparece con menos de media vida.
-local ATAQUES: { [string]: { Ataque } } = {
-	JefePiedra = {
-		function(m, _, ahora) -- puñetazo al suelo
-			anunciar(m, "golpe", 1)
-			golpeAvisado(m, m.pos, 24, 1, m.info.dano, "empujar")
-			m.ocupado = ahora + 1.4
-		end,
-		function(m, pos, ahora, furia) -- embestida: esquívala hacia un lado
-			embestir(m, pos, ahora, if furia then 0.8 else 1.6)
-		end,
-		function(m, _, ahora, furia) -- anillo de runas: pasa por los huecos
-			anunciar(m, "orbes", 0.8)
-			m.ocupado = ahora + 1.4
-			task.delay(0.8, anilloOrbes, m, if furia then 14 else 10, 32)
-		end,
-		function(m, _, ahora) -- los sellos del suelo despiertan
-			anunciar(m, "alzar", 1.2)
-			m.ocupado = ahora + 2
-			circulosBajoTodos(m, 13, 1.2, "elevar", 4)
-		end,
-	},
-	JefeFaraon = {
-		function(m, pos, ahora, furia) -- abanico de calaveras
-			anunciar(m, "orbes", 0.7)
-			local rafagas = if furia then 3 else 2
-			m.ocupado = ahora + 0.8 + rafagas * 0.5
-			for r = 1, rafagas do
-				task.delay(0.2 + r * 0.5, function()
-					if not m.vivo then
-						return
-					end
-					local _, p = buscar(m)
-					local dir = haciaJugador(m, p or pos)
-					for k = -2, 2 do
-						orbe(m, CFrame.Angles(0, math.rad(k * 16 + (r % 2) * 8), 0):VectorToWorldSpace(dir), 40, m.info.dano * 0.6, 80)
-					end
-				end)
-			end
-		end,
-		function(m, pos, ahora) -- vendas que atrapan en línea recta
-			anunciar(m, "senalar", 0.8)
-			m.ocupado = ahora + 1.3
-			local dir = haciaJugador(m, pos)
-			m.mira = dir
-			for k = -1, 1 do
-				lineaAvisada(m, CFrame.Angles(0, math.rad(k * 32), 0):VectorToWorldSpace(dir), 75, 9, 0.8, m.info.dano, "congelar", 1)
-			end
-		end,
-		function(m, _, ahora, furia) -- la plaga te persigue: no dejes de moverte
-			anunciar(m, "alzar", 0.8)
-			local veces = if furia then 5 else 4
-			m.ocupado = ahora + 1 + veces * 0.45
-			for v = 1, veces do
-				task.delay(v * 0.45, function()
-					if m.vivo then
-						circulosBajoTodos(m, 9, 0.75, "lento", 0)
-					end
-				end)
-			end
-		end,
-		function(m, _, ahora) -- juicio: aparece en el centro y libera todas las almas
-			anunciar(m, "alzar", 1.4)
-			Combate.efecto("explosion", m.pos, { pos = m.pos + Vector3.new(0, 3, 0), familia = "Maldicion", radio = 12, grande = true })
-			m.pos = m.casa
-			m.ocupado = ahora + 3
-			golpeAvisado(m, m.casa, 20, 1.4, m.info.dano * 1.3, "empujar")
-			for v = 0, 2 do
-				task.delay(1.5 + v * 0.5, anilloOrbes, m, 12, 30)
-			end
-		end,
-	},
-	JefeGuerra = {
-		function(m, pos, ahora, furia) -- combo de espadazos avanzando
-			local golpes = if furia then 4 else 3
-			m.ocupado = ahora + golpes * 0.75 + 0.5
-			for g = 1, golpes do
-				task.delay((g - 1) * 0.75, function()
-					if not m.vivo then
-						return
-					end
-					local _, p = buscar(m)
-					local dir = haciaJugador(m, p or pos)
-					m.mira = dir
-					andar(m, dir, 6)
-					anunciar(m, if g % 2 == 1 then "tajo" else "tajoInverso", 0.6)
-					golpeAvisado(m, m.pos + dir * 11, 14, 0.6, m.info.dano * 0.8, nil)
-				end)
-			end
-		end,
-		function(m, pos, ahora, furia) -- carga con la espada
-			embestir(m, pos, ahora, if furia then 0.3 else 1.2)
-		end,
-		function(m, _, ahora, furia) -- clava la espada: grietas de fuego en todas direcciones
-			anunciar(m, "clavar", 1.1)
-			m.ocupado = ahora + 1.8
-			local n = if furia then 8 else 6
-			local giro = azar:NextNumber() * math.pi
-			for i = 1, n do
-				local a = giro + i / n * math.pi * 2
-				lineaAvisada(m, Vector3.new(math.cos(a), 0, math.sin(a)), 72, 10, 1.1, m.info.dano, "empujar")
-			end
-		end,
-		function(m, _, ahora) -- eclipse
-			anunciar(m, "alzar", 1.3)
-			m.ocupado = ahora + 2.8
-			circulosBajoTodos(m, 13, 1.3, "aturdir", 6)
-			task.delay(1.4, function()
-				if m.vivo then
-					circulosBajoTodos(m, 11, 0.9, nil, 5)
-				end
-			end)
-		end,
-	},
-}
-
 local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
-	local ataques = ATAQUES[m.tipo]
-	local furia = m.vida < m.vidaMax * 0.5
-	local cuantos = if furia then #ataques else #ataques - 1
-	m.turno = m.turno % cuantos + 1
-	if m.turno == 1 and m.info.alcance < 30 and plano(pos - m.pos).Magnitude > 30 then
-		m.turno = 2 -- está lejos: mejor embestir
+	local plan = Jefes[m.tipo]
+	local furia = m.fase == 2 or m.vida < m.vidaMax * 0.5
+	if furia and m.fase == 1 and plan.cambio then
+		m.fase, m.turno = 2, 0
+		plan.cambio(m, ahora)
+	else
+		local ataques = if furia then plan.furia else plan.calma
+		m.turno = m.turno % #ataques + 1
+		if m.turno == 1 and plan.acercarse and plano(pos - m.pos).Magnitude > 30 then
+			m.turno = plan.acercarse
+		end
+		ataques[m.turno](m, pos, ahora, furia)
 	end
-	ataques[m.turno](m, pos, ahora, furia)
 	m.listo = m.ocupado + (if furia then 0.5 else 1.1)
 end
 
-local function vigilarArena(m: Enemigo, dt: number)
+local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	local hay, peleadores = false, 0
+	local dormia = next(m.vistos) == nil
 	for _, j in Players:GetPlayers() do
 		if valido(m, j) then
 			hay = true
@@ -437,6 +235,10 @@ local function vigilarArena(m: Enemigo, dt: number)
 				end
 			end
 		end
+	end
+	local despierta = Jefes[m.tipo].alerta
+	if dormia and hay and despierta then
+		despierta(m, ahora)
 	end
 	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida; si se va, la pierde. La fracción que le queda no cambia.
 	if hay then
@@ -463,7 +265,10 @@ local function vigilarArena(m: Enemigo, dt: number)
 	end
 	m.recupera = recupera
 	if m.vacio > Config.Jefe.ReinicioSinJugadores and (m.vida < m.vidaMax or next(m.vistos)) then
-		m.vistos, m.entidad.usos, m.turno = {}, {}, 0
+		m.vistos, m.entidad.usos, m.turno, m.carga, m.ocupado = {}, {}, 0, nil, 0
+		m.fase = 1
+		m.pelea += 1 -- lo que dejó a medias ya no pega
+		m.raiz:SetAttribute("Fase", 1)
 		m.vidaMax = m.info.vida
 		m.vida = m.vidaMax
 		m.pos = m.casa
@@ -529,7 +334,7 @@ end
 local function pensar(m: Enemigo, dt: number, ahora: number)
 	local jefe = m.info.jefe
 	if jefe then
-		vigilarArena(m, dt)
+		vigilarArena(m, dt, ahora)
 	end
 	if ahora < m.empujeHasta then
 		andar(m, if m.empuje.Magnitude > 0.1 then m.empuje.Unit else m.mira, m.empuje.Magnitude * dt)

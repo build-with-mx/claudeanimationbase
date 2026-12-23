@@ -40,6 +40,7 @@ export type Entidad = {
 	pesado: boolean, -- los jefes no se aturden ni se empujan
 	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
 	basicos: number, -- golpes básicos dados: con Rework II, cada cierto número sale un remate
+	defensa: (() -> number)?, -- runas: parte del daño que no le llega
 }
 
 export type Golpe = {
@@ -79,12 +80,12 @@ Combate.rayos = rayos
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
 	quitarVida: (number, Entidad?, string?, string?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
-	arena: Config.Zona?,
+	arena: Config.Zona?, defensa: (() -> number)?,
 }): Entidad
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
-		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, basicos = 0,
+		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, defensa = datos.defensa, basicos = 0,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		usos = {}, golpeado = -100, peleando = -100,
 	}
@@ -189,6 +190,13 @@ local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugado
 	end
 end
 
+local AMULETO = 0.3 -- lo que quita el amuleto (ver Config.Objetos.Amuleto)
+
+-- Qué parte del daño le llega: sus runas (más el amuleto, si lo tiene puesto) quitan otra, con tope.
+local function leLlega(b: Entidad, amuleto: number): number
+	return 1 - math.min(amuleto + (if b.defensa then b.defensa() else 0), Config.TopeDefensa)
+end
+
 -- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
 function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
 	if not Combate.puedeDanar(a, b) then
@@ -214,9 +222,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
 	end
 	local dano = base * multiplica * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
-	if ahora < b.escudo then
-		dano *= 0.7
-	end
+	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
 	dano = math.max(1, math.floor(dano + 0.5))
 
 	b.golpeado = ahora
@@ -311,10 +317,11 @@ type Proyectil = {
 local proyectiles: { Proyectil } = {}
 local siguienteId = 0
 
-function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> (), rework: number?)
+-- `cubo`: si se ve como un cubo de piedra con luz (jefes de cuadritos), de qué color.
+function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> (), rework: number?, cubo: string?)
 	siguienteId += 1
 	table.insert(proyectiles, { id = siguienteId, a = a, pos = pos, dir = dir, velocidad = velocidad, queda = alcance, radio = radio, alChocar = alChocar })
-	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework })
+	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework, cubo = cubo })
 end
 
 -- ¿Hay a quien pegarle de cerca, sin una pared en medio? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
@@ -495,7 +502,7 @@ function Combate.iniciar(mapa: Folder)
 			end)() do
 				local pos = b.posicion()
 				if pos and ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
-					local dano = math.max(1, math.floor(b.ardeDano + 0.5))
+					local dano = math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5))
 					b.golpeado = ahora
 					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
 					b.quitarVida(dano, b.ardeDe, "Fuego", b.ardeCon)

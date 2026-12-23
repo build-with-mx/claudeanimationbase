@@ -1,5 +1,8 @@
 --!strict
 -- Rarezas y probabilidades. Los mismos números que se usan para sortear se muestran al jugador.
+local Config = require(script.Parent:WaitForChild("Config"))
+local Runas = require(script.Parent:WaitForChild("Runas"))
+
 local Botin = {}
 
 export type Rareza = {
@@ -33,9 +36,34 @@ Botin.Tablas = {
 	JefeGuerra = { 0, 12, 40, 32, 11, 3.6, 0.9, 0.5 },
 } :: { [string]: { number } }
 
+local PRIMERA_ALTA = 4 -- Legendario: de aquí para arriba ayuda la suerte
+
+-- Los porcentajes de una tabla con tu suerte: las altas se multiplican y lo que ganan (o pierden) sale de las de abajo,
+-- en proporción a lo que tiene cada una. Con suerte 1 es la tabla tal cual.
+function Botin.conSuerte(tabla: string, suerte: number): { number }
+	local filas = table.clone(Botin.Tablas[tabla])
+	local altas, bajas = 0, 0
+	for i, p in filas do
+		if i >= PRIMERA_ALTA then
+			altas += p
+		else
+			bajas += p
+		end
+	end
+	if suerte == 1 or altas <= 0 or bajas <= 0 then
+		return filas
+	end
+	local sube = math.clamp(suerte, 0, 100 / altas)
+	local queda = math.max(0, 100 - altas * sube) / bajas
+	for i, p in filas do
+		filas[i] = p * (if i >= PRIMERA_ALTA then sube else queda)
+	end
+	return filas
+end
+
 -- `azar` es un número en [0, 1).
-function Botin.sortear(tabla: string, azar: number): number
-	local filas = Botin.Tablas[tabla]
+function Botin.sortear(tabla: string, azar: number, suerte: number?): number
+	local filas = Botin.conSuerte(tabla, suerte or 1)
 	local resto = azar * 100
 	local ultima = 1
 	for i, p in filas do
@@ -62,6 +90,88 @@ function Botin.leer(clave: string): (string?, number)
 		return familia, n
 	end
 	return nil, 0
+end
+
+-- ===== Lo que deja un jefe =====
+-- Del más valioso al menos: si salen más de Config.Jefe.TopePremios, se quedan los primeros. Aparte puede caer un "objeto".
+Botin.Premios = { "runa", "poder", "equipo", "reliquia" }
+
+-- Lo que multiplica tu suerte por cómo peleaste: `parte` es tu daño entre el de todos los participantes.
+function Botin.merito(parte: number, participantes: number, mejor: boolean, sobrado: boolean): number
+	local merito = 1
+	if participantes > 1 then
+		local g = Config.Jefe.Grupo -- quien hace su parte justa queda en ×1
+		merito = if mejor then g.Mejor else math.clamp(g.Piso + (1 - g.Piso) * parte * participantes, g.Piso, g.Techo)
+	end
+	return if sobrado then math.min(merito, 1) else merito
+end
+
+export type Tiradas = { runa: number, poder: number, equipo: number, reliquia: number } -- en %
+
+-- Tus probabilidades contra `jefe`, ya con tu suerte (0 = no entra al sorteo). La de la reliquia normal sólo cuenta
+-- cuando no sale su poder.
+function Botin.tiradas(jefe: string, suerte: number, intentos: number, faltas: number, nivelRuna: number, faltaEquipo: boolean): Tiradas
+	local function con(p: number): number
+		return math.min(Config.Jefe.TopeProbabilidad, p * suerte)
+	end
+	return {
+		runa = if Runas.Todas[jefe] and nivelRuna < Runas.Maximo then con(Runas.cae(jefe, faltas)) else 0,
+		poder = con(Config.Jefe.ProbabilidadPropia + intentos * Config.Jefe.SuertePorIntento),
+		equipo = if faltaEquipo then con(Config.ProbabilidadEquipo) else 0,
+		reliquia = con(Config.Jefe.ProbabilidadReliquia),
+	}
+end
+
+-- Nunca suelta todo: de lo que salió se quedan los más valiosos.
+local function recortar(salio: { [string]: boolean }): { [string]: boolean }
+	local toca, n = {}, 0
+	for _, premio in Botin.Premios do
+		if salio[premio] and n < Config.Jefe.TopePremios then
+			toca[premio] = true
+			n += 1
+		end
+	end
+	return toca
+end
+
+-- El sorteo de una persona: lo que le toca de Botin.Premios y si además cae un "objeto". Nunca queda vacío.
+function Botin.repartir(t: Tiradas, azar: () -> number): { [string]: boolean }
+	local salio: { [string]: boolean } = {}
+	for _, premio in Botin.Premios do
+		if not (premio == "reliquia" and salio.poder) then
+			salio[premio] = azar() * 100 < (t :: any)[premio]
+		end
+	end
+	local toca = recortar(salio)
+	toca.objeto = next(toca) == nil or azar() * 100 < Config.Jefe.ProbabilidadObjeto
+	return toca
+end
+
+-- El % con que de verdad te llega cada cosa, contando el tope (todos los casos, cada uno con su peso). Es lo que se enseña.
+function Botin.reales(t: Tiradas): { [string]: number }
+	local reales = { runa = 0, poder = 0, equipo = 0, reliquia = 0, objeto = 0 }
+	local salio: { [string]: boolean } = {}
+	local function caso(i: number, peso: number)
+		if peso <= 0 then
+			return
+		end
+		local premio = Botin.Premios[i]
+		if not premio then
+			local toca = recortar(salio)
+			for que in toca do
+				(reales :: any)[que] += peso * 100
+			end
+			reales.objeto += peso * (if next(toca) == nil then 100 else Config.Jefe.ProbabilidadObjeto)
+			return
+		end
+		local p = if premio == "reliquia" and salio.poder then 0 else (t :: any)[premio] / 100
+		salio[premio] = true
+		caso(i + 1, peso * p)
+		salio[premio] = false
+		caso(i + 1, peso * (1 - p))
+	end
+	caso(1, 1)
+	return reales
 end
 
 return Botin

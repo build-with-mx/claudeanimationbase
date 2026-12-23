@@ -105,6 +105,7 @@ local function encimadas(lista, separacion, minima)
 	return malas
 end
 
+M.sinCuerpos = true -- aquí se miran los cuerpos de bloques: los de malla no se pueden juzgar por su caja
 M.iniciar(FUENTES)
 M.avanzar(1)
 local function zona(p)

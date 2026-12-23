@@ -12,6 +12,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Runas = require(Compartido:WaitForChild("Runas"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
@@ -253,12 +254,111 @@ function PINTORES.Poderes(): number
 	return y
 end
 
+-- Un % con las cifras justas: 70, 3.5, 0.005.
+local function pct(p: number): string
+	return string.format("%.3g%%", p)
+end
+local function puestaEn(jefe: string): number -- en qué lugar la llevas (0 = en ninguno)
+	for i = 1, #Config.RanurasRuna do
+		if txt("Ranura" .. i) == jefe then
+			return i
+		end
+	end
+	return 0
+end
+-- Tocar una runa: si la llevas, te la quitas; si no, va al primer lugar libre y, sin ninguno, sustituye al último.
+local function tocarRuna(jefe: string)
+	local donde = puestaEn(jefe)
+	if donde > 0 then
+		Remotos.Runa:FireServer(donde, "")
+		return
+	end
+	local abiertos = Runas.lugares(num("Nivel"))
+	local va = abiertos
+	for i = abiertos, 1, -1 do
+		if txt("Ranura" .. i) == "" then
+			va = i
+		end
+	end
+	Remotos.Runa:FireServer(va, jefe)
+end
+
+-- Tus lugares para runas: los cerrados dicen a qué nivel se abren; tocar uno lleno lo vacía.
+local function pintarLugares(y: number): number
+	local abiertos = Runas.lugares(num("Nivel"))
+	for i, pide in Config.RanurasRuna do
+		local jefe = txt("Ranura" .. i)
+		local runa = if i <= abiertos then Runas.Todas[jefe] else nil
+		local b = boton(contenido, "", UDim2.fromOffset(214, 60), UDim2.fromOffset((i - 1) * 224, y), if runa then Color3.fromRGB(70, 95, 60) else PANEL)
+		borde(b, if runa then runa.color else GRIS, if runa then 3 else 1)
+		texto(b, if runa then runa.icono elseif i > abiertos then "🔒" else "➕", UDim2.fromOffset(40, 40), UDim2.fromOffset(8, 10))
+		texto(b, if runa then Runas.titulo(jefe, num("Runa_" .. jefe)) elseif i > abiertos then `Lugar {i}` else "Lugar libre", UDim2.fromOffset(154, 24), UDim2.fromOffset(54, 8), true)
+		texto(b, if runa then "Tocar para quitarla" elseif i > abiertos then `Se abre en nivel {pide}` else "Toca una de abajo", UDim2.fromOffset(154, 18), UDim2.fromOffset(54, 34), true).TextColor3 = CLARO
+		alPulsar(b, function()
+			if runa then
+				Remotos.Runa:FireServer(i, "")
+			end
+		end)
+	end
+	return y + 68
+end
+
+-- Una tarjeta por cada runa que se puede ganar: qué hace, qué hará al subir y con qué % te puede caer.
+local function pintarRuna(jefe: string, y: number): number
+	local runa, nivel = Runas.Todas[jefe], num("Runa_" .. jefe)
+	local puesta = puestaEn(jefe) > 0
+	local renglones = {}
+	if nivel == 0 then
+		table.insert(renglones, `Con ella: {Runas.texto(jefe, 1)}`)
+	else
+		table.insert(renglones, `Ahora: {Runas.texto(jefe, nivel)}`)
+		table.insert(renglones, if nivel < Runas.Maximo then `Al subir a {Runas.romano(nivel + 1)}: {Runas.texto(jefe, nivel + 1)}` else "Está al máximo: ya no vuelve a salir")
+	end
+	if nivel < Runas.Maximo then
+		local ahora = Botin.tiradas(jefe, 1 + num("SuerteRunas"), 0, num("Faltas" .. jefe), nivel, false).runa
+		table.insert(renglones, `Cae {pct(runa.caeBase)} por victoria · si no sale, sube {pct(runa.sube)} · ahora {pct(ahora)}`)
+	end
+	local alto = 36 + #renglones * 23
+	local b = boton(contenido, "", UDim2.fromOffset(W, alto), UDim2.fromOffset(0, y), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
+	borde(b, if nivel > 0 then runa.color else GRIS, if puesta then 4 else 2)
+	texto(b, if nivel > 0 then runa.icono else "🔒", UDim2.fromOffset(44, 44), UDim2.fromOffset(10, 8))
+	texto(b, if nivel > 0 then Runas.titulo(jefe, nivel) else runa.nombre, UDim2.fromOffset(330, 24), UDim2.fromOffset(64, 6), true).TextColor3 = if nivel > 0 then runa.color else BLANCO
+	local quien = Config.Enemigos[jefe].nombre
+	texto(b, if puesta then "✅ Puesta (tocar para quitar)" elseif nivel > 0 then "Tocar para ponértela" else `La suelta: {quien}`, UDim2.fromOffset(250, 20), UDim2.fromOffset(W - 258, 8)).TextColor3 = if puesta then ORO else CLARO
+	for i, t in renglones do
+		texto(b, t, UDim2.fromOffset(W - 72, 20), UDim2.fromOffset(64, 10 + i * 23), true).TextColor3 = if i == 1 then BLANCO else CLARO
+	end
+	alPulsar(b, function()
+		if nivel > 0 then
+			tocarRuna(jefe)
+		end
+	end)
+	return y + alto + 8
+end
+
+-- Tus % de hoy contra ese jefe peleando solo, y si te falta alguna pieza suya. Los enseñan Equipo y Botín.
+local function realesDe(tipo: string, suerte: number): ({ [string]: number }, boolean)
+	local falta = false
+	for _, puesto in Config.Puestos do
+		falta = falta or (Config.Equipo[tipo] ~= nil and not equipo[puesto .. "|" .. tipo])
+	end
+	return Botin.reales(Botin.tiradas(tipo, suerte, num("Intentos" .. tipo), num("Faltas" .. tipo), num("Runa_" .. tipo), falta)), falta
+end
+
 function PINTORES.Equipo(): number
-	local y = linea(`Cada jefe suelta una pieza suya que te falte ({Config.ProbabilidadEquipo}% por victoria). Todas las del mismo lugar dan lo mismo: elige la que más te guste.`, 0) + 2
+	local y = linea("🔷 Runas de jefe: cada jefe suelta la suya, y sólo él. Sólo cuentan las que llevas puestas; repetida, la tuya sube de nivel (hasta V).", 0, ORO) + 2
+	y = pintarLugares(y)
+	for _, jefe in Config.OrdenJefes do
+		if Runas.Todas[jefe] then
+			y = pintarRuna(jefe, y)
+		end
+	end
+	y = linea("Cada jefe suelta una pieza suya que te falte (junto a su nombre, tu % de hoy peleando solo). Todas las del mismo lugar dan lo mismo: elige la que más te guste.", y + 6) + 2
 	for _, tipo in Config.OrdenJefes do
 		local info = Config.Enemigos[tipo]
 		local color = if info.elemento then Habilidades.Familias[info.elemento].color else ORO
-		linea(`{if info.jefe then info.jefe.icono else ""} {info.nombre}`, y, color)
+		local reales, falta = realesDe(tipo, 1 + num("SuerteRunas"))
+		linea(`{if info.jefe then info.jefe.icono else ""} {info.nombre} · {if falta then "pieza: " .. pct(reales.equipo) .. " por victoria" else "ya tienes sus piezas"}`, y, color)
 		for i, puesto in Config.Puestos do
 			local ip = Config.InfoPuestos[puesto]
 			local tengo = equipo[puesto .. "|" .. tipo]
@@ -366,32 +466,55 @@ function PINTORES.Tienda(): number
 	return 40 + #cosas * 65
 end
 
+-- Todo lo que puede soltar un jefe, con los % que te tocan peleando solo (entre varios, la suerte cambia con tu daño).
+local function cajaJefe(tipo: string, y: number, suerte: number): number
+	local info = Config.Enemigos[tipo]
+	local jefe = info.jefe
+	if not jefe then
+		return y
+	end
+	local f, runa = Habilidades.Familias[jefe.poder], Runas.Todas[tipo]
+	local reales, falta = realesDe(tipo, suerte)
+	local nivel = num("Runa_" .. tipo)
+	local c = caja(150, y)
+	borde(c, f.color, 2)
+	local function renglon(t: string, dy: number, color: Color3?)
+		texto(c, t, UDim2.fromOffset(W - 20, 19), UDim2.fromOffset(10, dy), true).TextColor3 = color or BLANCO
+	end
+	texto(c, `{jefe.icono} {info.nombre} · nivel {jefe.nivel}`, UDim2.fromOffset(W - 20, 24), UDim2.fromOffset(10, 6), true).TextColor3 = f.color
+	local deRuna = if not runa then "" else `{runa.icono} {runa.nombre}: {if nivel < Runas.Maximo then pct(reales.runa) else "ya está en V"}   ·   `
+	renglon(`{deRuna}{f.icono} Su poder, {f.corto}: {pct(reales.poder)}`, 34)
+	renglon(`📦 Reliquia normal: {pct(reales.reliquia)}   ·   🧥 Equipo: {if falta then pct(reales.equipo) else "ya lo tienes"}   ·   🧪 Objeto: {pct(reales.objeto)}`, 56)
+	renglon("Su poder y la reliquia salen de esta rareza:", 80, CLARO)
+	for i, p in Botin.conSuerte(jefe.tabla, suerte) do
+		local r = Botin.Rarezas[i]
+		texto(c, `{r.icono} {if p > 0 then pct(p) else "–"}`, UDim2.fromOffset(78, 19), UDim2.fromOffset(10 + (i - 1) * 81, 101)).TextColor3 = r.color
+	end
+	renglon(`💠 {jefe.esencias} esencias seguras (+{Config.Jefe.EsenciasDelMejor} si eres el mejor de la ronda), monedas y experiencia`, 124, CLARO)
+	return y + 158
+end
+
 function PINTORES.Probabilidades(): number
-	local columnas = {
-		{ "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" },
-		{ "JefePiedra", "🗿 Guardián" }, { "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" },
-	}
+	local suerte = 1 + num("SuerteRunas")
+	local columnas = { { "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" } }
 	for c, col in columnas do
-		local t = texto(contenido, col[2], UDim2.fromOffset(84, 24), UDim2.fromOffset(142 + (c - 1) * 87, 0))
+		local t = texto(contenido, col[2], UDim2.fromOffset(170, 24), UDim2.fromOffset(142 + (c - 1) * 174, 0))
 		t.TextColor3 = ORO
 		Piezas.tope(t, 15)
 	end
+	local filas: { Frame } = {}
 	for i, r in Botin.Rarezas do
-		local f = caja(26, 26 + (i - 1) * 29)
-		texto(f, r.icono .. " " .. r.nombre, UDim2.fromOffset(130, 20), UDim2.fromOffset(8, 3), true).TextColor3 = r.color
-		for c, col in columnas do
-			local p = Botin.Tablas[col[1]][i]
-			texto(f, if p > 0 then p .. "%" else "–", UDim2.fromOffset(84, 20), UDim2.fromOffset(142 + (c - 1) * 87, 3))
+		filas[i] = caja(26, 26 + (i - 1) * 29)
+		texto(filas[i], r.icono .. " " .. r.nombre, UDim2.fromOffset(130, 20), UDim2.fromOffset(8, 3), true).TextColor3 = r.color
+	end
+	for c, col in columnas do
+		for i, p in Botin.conSuerte(col[1], suerte) do
+			texto(filas[i], if p > 0 then pct(p) else "–", UDim2.fromOffset(170, 20), UDim2.fromOffset(142 + (c - 1) * 174, 3))
 		end
 	end
 	local y = 264
-	for _, tipo in Config.OrdenJefes do
-		local info = Config.Enemigos[tipo]
-		if info.jefe then
-			local f = Habilidades.Familias[info.jefe.poder]
-			local propia = math.min(100, Config.Jefe.ProbabilidadPropia + num("Intentos" .. tipo) * Config.Jefe.SuertePorIntento)
-			y = linea(`{info.jefe.icono} {info.nombre}: {propia}% de soltar {f.nombre} · 💠 {info.jefe.esencias} esencias seguras · 🧥 {Config.ProbabilidadEquipo}% de una pieza de equipo`, y, f.color)
-		end
+	if suerte > 1 then
+		y = linea(`🍀 Todos estos % ya cuentan la suerte de tus runas (×{math.floor(suerte * 100 + 0.5) / 100}).`, y, ORO)
 	end
 	local salen: { string } = {}
 	for _, familia in Habilidades.Orden do
@@ -399,9 +522,16 @@ function PINTORES.Probabilidades(): number
 			table.insert(salen, Habilidades.Familias[familia].icono .. " " .. Habilidades.Familias[familia].corto)
 		end
 	end
-	y = linea(`Primero sale la rareza (tabla de arriba) y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una (con los jefes, cuando no sueltan su propio poder).`, y, ORO)
+	y = linea(`Primero sale la rareza y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una.`, y, ORO) + 4
+	for _, tipo in Config.OrdenJefes do
+		y = cajaJefe(tipo, y, suerte)
+	end
+	local g = Config.Jefe.Grupo
 	for _, t in {
-		`Cada vez que un jefe no suelta su poder, tu probabilidad sube {Config.Jefe.SuertePorIntento}%.`,
+		`👥 Entre varios, cada quien sortea lo suyo y pesa su daño: el mejor de la ronda tiene suerte ×{g.Mejor}; los demás, de ×{g.Piso} a ×{g.Techo}; solo, ×1. Hay que quitarle al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida.`,
+		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
+		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
+		`Cada vez que un jefe no suelta su poder, esa probabilidad sube {Config.Jefe.SuertePorIntento}%. La de su runa sube lo que dice su tarjeta en Equipo.`,
 		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y los ataques que ya abrió. Si es igual o peor, se vende sola.",
 		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
@@ -417,6 +547,8 @@ function PINTORES.Guia(): number
 	y = linea("👊 Toca la pantalla (clic en PC, R2 con mando) para dar tu golpe básico; déjala presionada para seguir golpeando. Los 3 botones son las habilidades de lo que llevas en la mano, arma o poder: tócalo en la barra de abajo para sacarlo (F en PC, L1/R1 con mando).", y)
 	y = linea("✨ Con el poder en la mano, de lejos lanzas tu poder y de cerca pegas con su propia arma.", y)
 	y = linea("🎯 Fija la mirada (Ctrl en PC, cruceta derecha con mando): tu personaje ve siempre hacia donde apunta la cámara, aunque camines de lado, y ahí salen tus ataques.", y) + 4
+	y = linea(`🔷 Runas: cada jefe suelta la suya, y sólo él. Póntelas en Equipo: 1 lugar al empezar, otro en nivel {Config.RanurasRuna[2]} y otro en nivel {Config.RanurasRuna[3]}. En la zona roja su fuerza cuenta la mitad y nunca se pierden al morir.`, y, ORO)
+	y = linea(`👥 Contra un jefe entre varios, cada quien recibe lo suyo. Quien más daño hace es el mejor de la ronda: suerte ×{Config.Jefe.Grupo.Mejor} y una esencia más.`, y) + 4
 	y = linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", y, ORO)
 	local anchos = { 126, 74, 84, 84, 84, 100, 100 }
 	local function fila(f: GuiObject, dy: number, celdas: { string }, color: Color3?)
@@ -567,7 +699,21 @@ function PINTORES.Pruebas(): number
 			end
 		end)
 	end
-	return y + 4 * 43
+	y = linea("4. Runas de jefe (cada toque sube un nivel):", y + 4 * 43, ORO)
+	local n = 0
+	for _, jefe in Config.OrdenJefes do
+		local runa = Runas.Todas[jefe]
+		if runa then
+			n += 1
+			celda(`{runa.icono} {runa.nombre} {Runas.romano(num("Runa_" .. jefe))}`, n, 3, y, 38, PANEL, function()
+				pedir("runa", jefe)
+			end)
+		end
+	end
+	celda("🧹 Quitar mis runas", n + 1, 3, y, 38, Piezas.ROJO, function()
+		pedir("sinRunas")
+	end)
+	return y + math.ceil((n + 1) / 3) * 43
 end
 
 local PESTANAS = {
@@ -726,10 +872,10 @@ function repintar()
 		pintar()
 	end)
 end
-local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true }
+local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true }
 yo.AttributeChanged:Connect(function(nombre)
 	local si = MIRA[nombre] or false
-	for _, inicio in { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal" } do
+	for _, inicio in { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal", "Runa_", "Ranura", "Faltas", "Intentos" } do
 		si = si or string.sub(nombre, 1, #inicio) == inicio
 	end
 	if si then

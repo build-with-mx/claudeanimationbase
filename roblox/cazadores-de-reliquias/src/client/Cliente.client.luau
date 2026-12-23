@@ -24,6 +24,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
+local Pixel = require(script.Parent:WaitForChild("Pixel"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -689,10 +690,16 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId, d.cerca)
 	end,
 	proyectil = function(d)
+		if d.cubo then
+			Pixel.proyectil(d.id, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.cubo)
+			return
+		end
 		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0)
 	end,
 	fin = function(d)
-		Efectos.terminar(d.id)
+		if not Pixel.terminar(d.id) then
+			Efectos.terminar(d.id)
+		end
 	end,
 	explosion = function(d)
 		Efectos.explosion(d.familia, d.pos, d.radio, d.grande)
@@ -750,12 +757,22 @@ local RECIBIR: { [string]: (any) -> () } = {
 	aviso = function(d)
 		Efectos.aviso(d.pos, d.radio, d.dur)
 	end,
+	-- los de los jefes de cuadritos
+	cuadro = function(d)
+		Pixel.aviso(d.pos, d.medio, d.dur, d.giro)
+		if d.cae then
+			Pixel.caer(d.pos, d.medio, d.dur, d.color)
+		end
+	end,
+	onda = function(d)
+		Pixel.onda(d.pos, d.desde, d.hasta, d.vel, Pixel.tono(d.color), d.giro)
+	end,
 	avisoLinea = function(d)
 		Efectos.avisoLinea(d.pos, d.dir, d.largo, d.ancho, d.dur)
 	end,
 	gesto = function(d)
-		Visuales.gesto(d.raiz, d.gesto, d.dur)
-		if d.gesto == "carga" or d.gesto == "alzar" then
+		local suyo = Visuales.gesto(d.raiz, d.gesto, d.dur, d)
+		if not suyo and (d.gesto == "carga" or d.gesto == "alzar") then
 			Efectos.sonido("rugido", (d.raiz and d.raiz.Position) or nil, 0.9)
 		end
 	end,
@@ -848,6 +865,7 @@ Remotos.Inventario.OnClientEvent:Connect(function(reliquias: { [string]: number 
 	Visuales.inventario(reliquias)
 end)
 Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
+Remotos.Ronda.OnClientEvent:Connect(Interfaz.ronda)
 Remotos.Impulso.OnClientEvent:Connect(impulso)
 
 -- ===== Personaje =====

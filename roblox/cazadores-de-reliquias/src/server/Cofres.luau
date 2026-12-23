@@ -38,7 +38,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 	else
 		p.cofres[cofre.id] = ahora + info.espera
 		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
-		Jugadores.darMonedas(j, info.monedas)
+		Jugadores.ganarMonedas(j, info.monedas)
 		Jugadores.sortear(j, cofre.tipo, info.nombre)
 		Jugadores.darExp(j, info.exp)
 		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)

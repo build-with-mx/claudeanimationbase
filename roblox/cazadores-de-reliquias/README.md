@@ -115,7 +115,45 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
-Cada uno suelta una reliquia, monedas, esencias, a veces su poder (10%, y sube 5% cada vez que no sale) y a veces una pieza de equipo (30%). Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo), así que salirse a curar no sirve de truco.
+Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo), así que salirse a curar no sirve de truco.
+
+### Cada uno más difícil que el anterior
+
+No basta con que pegue más: el jugador también crece. Por eso `pruebas/escalera.luau` pone a un robot del nivel recomendado de cada jefe a pelear completo y mide cuántas barras de vida le quita y cuánto tarda en caer. Si uno no resulta más difícil que el anterior, la prueba falla. También revisa que ningún golpe quite más de media vida.
+
+| Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
+|---|---|---|---|---|---|
+| Guardián de Piedra | 5 | 2,200 | 26 | 5.8 barras | 64 s |
+| Faraón Maldito | 12 | 3,600 | 32 | 8.2 barras | 76 s |
+| Señor de la Guerra | 20 | 6,400 | 62 | 12.9 barras | 102 s |
+
+(El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
+
+### Lo que sueltan
+
+Siempre dan monedas y esencias. Lo demás es suerte, cada cosa con su propio sorteo, y nunca sueltan todo: como mucho dos premios de los primeros cuatro (se quedan los más valiosos).
+
+| Premio | Probabilidad con suerte normal |
+|---|---|
+| Su runa | De 4% a 20% según el jefe; sube cada vez que no sale |
+| Su poder | 10%, y sube 5% cada vez que no sale |
+| Pieza de su equipo | 30% (si te falta alguna) |
+| Reliquia normal | 70% si no salió su poder |
+| Objeto para la barra | 40%; seguro si no salió nada más |
+
+**Si lo vencen entre varios, cada quien tiene su propio sorteo y recibe cosas distintas.** Entre más daño hiciste, más suerte: el mejor de la ronda tiene el doble (también para que lo que salga sea de rareza más alta) y se lleva una esencia extra; quien hizo su parte justa queda en ×1 y quien hizo poco en ×0.75, nunca en cero. Quien le lleva más de 15 niveles al jefe no pasa de ×1: así los de nivel alto no les ganan los premios a los que van empezando. El menú → 🎁 Botín enseña tus porcentajes de verdad.
+
+### Runas de jefe
+
+Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si te vuelve a salir, sube de nivel (de I a V). Se llevan hasta tres a la vez: el primer lugar está abierto desde el inicio, el segundo se abre en nivel 15 y el tercero en nivel 30. Se ponen en el menú → 🎒 Equipo. En la zona roja, lo de pelea cuenta la mitad.
+
+| Jefe | Runa | Cae | Qué da (nivel I → V) |
+|---|---|---|---|
+| Guardián de Piedra | 🪨 Runa de Roca | 20% | +10% → 20% de vida |
+| Faraón Maldito | 🪲 Runa del Escarabajo | 15% | +25% → 65% de monedas y +4% → 12% de suerte |
+| Señor de la Guerra | ⚔️ Runa de Guerra | 10% | +10% → 18% de daño |
+
+Las de los seis jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
 
 El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 9 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
 
@@ -174,14 +212,20 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 |---|---|
 | `src/shared/Config.luau` | Todos los números: vida, enemigos, niveles, zonas, misiones, precios |
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
+| `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
+| `src/server/Tacticas.luau`, `src/server/Jefes/` | Cómo pelea cada jefe: qué ataques elige y cuándo pegan |
+| `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas y exclusivos |
 | `src/server/Pruebas.luau` | Lo que hace la pestaña 🧪 Pruebas (sólo en Studio) |
 | `src/client/Animaciones.luau`, `Modelos.luau`, `Visuales.luau` | Movimientos, armas y cuerpos |
+| `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
+| `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
+| `src/client/Pixel.luau` | Efectos cuadrados: chispas, ondas, columnas de luz, rayos y trozos que se rompen |
 | `src/client/Ataques.luau`, `Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Efectos de los ataques, cámara, luz de cada lugar, escenas, muertes, sonido y música |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |

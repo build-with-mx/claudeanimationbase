@@ -5,7 +5,8 @@
     python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias jefe pvp   # algunas
 
 Cada prueba es un archivo `pruebas/<nombre>.luau` del juego y corre en su propio proceso, en paralelo.
-Con `--vista` ejecuta las escenas de `pruebas/vistas/` y las dibuja en 3D (ver vista.mjs).
+Con `--vista` ejecuta las escenas de `pruebas/vistas/` y las dibuja en 3D (ver vista.mjs), con los modelos propios que
+haya en .herramientas/mallas (`<Tipo>.glb` y `<Tipo>.json`).
 Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehavior = Deferred): Roblox avisa que
 algún día será lo normal, así que las pruebas deben pasar de las dos formas.
 
@@ -43,6 +44,15 @@ def nodo(juego: Path, n: dict, arbol: dict) -> str:
     return f'{{ name = {json.dumps(n["name"])}, className = "{n["className"]}"{fuente}, props = {{ {props} }}, children = {{ {hijos} }} }}'
 
 
+def mallas() -> str:
+    """Tamaño de cada pieza de los modelos propios que haya en .herramientas/mallas (los que hace el taller de pixel art)."""
+    filas = []
+    for f in sorted((RAIZ / ".herramientas/mallas").glob("*.json")):
+        piezas = ", ".join(f'["{p["nombre"]}"] = {{ {", ".join(map(str, p["tam"]))} }}' for p in json.loads(f.read_text("utf-8"))["piezas"])
+        filas.append(f"M.mallas.{f.stem} = {{ {piezas} }}\n")
+    return "".join(filas)
+
+
 def main() -> None:
     vista, diferido = "--vista" in sys.argv, "--diferido" in sys.argv
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -52,7 +62,7 @@ def main() -> None:
     comun = juego / "pruebas/comun.luau"
     base = (
         "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
-        + ("M.diferido = true\n" if diferido else "") +
+        + ("M.diferido = true\n" if diferido else "") + (mallas() if vista else "") +
         "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)

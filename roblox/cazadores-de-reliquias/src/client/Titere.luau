@@ -9,10 +9,13 @@ export type Cuadro = { t: number, a: { [string]: CFrame }, e: string? }
 -- `carga`: cuándo termina de tomar vuelo. `golpe`: cuándo pega. `vel`: studs por segundo a los que no patina.
 -- Las distancias de un clip (`vel`, `avance` y lo que se desplaza) son para un cuerpo con la cadera a 2 studs del piso.
 export type Clip = { largo: number, bucle: boolean, golpe: number?, carga: number?, vel: number?, avance: number?, cuadros: { Cuadro } }
-export type Junta = { nombre: string, hijo: string, padre: string, lugar: CFrame, vuelta: CFrame }
+-- Lo que cuelga (capas, vendas) se queda atrás y rebota: `punta` va de su articulación a la orilla libre, `tope` son los grados que se abre.
+-- Lo que flota (piedras, brasas) gira alrededor de su articulación y sube y baja.
+export type Colgante = { punta: Vector3, tope: number, dura: number, atras: boolean }
+export type Flotante = { eje: Vector3, gira: number, sube: number, fase: number }
+export type Junta = { nombre: string, hijo: string, padre: string, lugar: CFrame, vuelta: CFrame, cuelga: Colgante?, flota: Flotante? }
 export type Pieza = { p: BasePart, de: string, base: CFrame }
 export type Andar = { quieto: Clip, camina: Clip, corre: Clip? }
--- Lo que cuelga (capas, faldones) se queda atrás y rebota; lo que flota (aureolas, piedras) gira y sube y baja.
 type Cuelga = { punta: Vector3, largo: number, tope: number, dura: number, atras: boolean, q: Vector3?, v: Vector3 }
 type Flota = { eje: Vector3, gira: number, sube: number, fase: number }
 export type Titere = {
@@ -41,7 +44,14 @@ function Titere.leer(m: Model): ({ Junta }, { Pieza })
 			local pivote, padre = p:GetAttribute("Pivote"), p:GetAttribute("Padre")
 			if type(junta) == "string" and typeof(pivote) == "Vector3" then
 				local lugar = CFrame.new(pivote)
-				table.insert(sueltas, { nombre = junta, hijo = p.Name, padre = if type(padre) == "string" then padre else "", lugar = lugar, vuelta = lugar:Inverse() })
+				-- lo escribe Plantillas: (tope, dura, atrás) de lo que cuelga y (gira, sube, fase) de lo que flota
+				local punta, blando = p:GetAttribute("Cuelga"), p:GetAttribute("Blando")
+				local eje, vaiven = p:GetAttribute("Flota"), p:GetAttribute("Vaiven")
+				table.insert(sueltas, {
+					nombre = junta, hijo = p.Name, padre = if type(padre) == "string" then padre else "", lugar = lugar, vuelta = lugar:Inverse(),
+					cuelga = if typeof(punta) == "Vector3" and typeof(blando) == "Vector3" then { punta = punta, tope = blando.X, dura = blando.Y, atras = blando.Z > 0 } else nil,
+					flota = if typeof(eje) == "Vector3" and typeof(vaiven) == "Vector3" then { eje = eje, gira = vaiven.X, sube = vaiven.Y, fase = vaiven.Z } else nil,
+				})
 			end
 		end
 	end
@@ -69,11 +79,20 @@ function Titere.nuevo(juntas: { Junta }, piezas: { Pieza }, alto: number, andar:
 			cadera = j.lugar.Y
 		end
 	end
-	return {
+	local t: Titere = {
 		juntas = juntas, piezas = piezas, alto = alto, escala = cadera / 2, marcos = {}, andar = andar, fase = 0, anda = 0, reloj = 0,
 		accion = nil, inicio = 0, real = nil, ritmo = 1, queda = false, postura = {}, desde = {}, cambio = -1, dura = 0.1,
 		cuelgan = {}, flotan = {}, sacude = Vector3.zero, sacudeV = Vector3.zero, mira = nil, cuello = Vector3.zero, antes = nil, inclina = Vector3.zero,
 	}
+	for _, j in juntas do
+		local cu, fl = j.cuelga, j.flota
+		if cu then
+			Titere.colgar(t, j.hijo, cu.punta, cu.tope, cu.dura, cu.atras)
+		elseif fl then
+			Titere.flotar(t, j.hijo, fl.eje, fl.gira, fl.sube, fl.fase)
+		end
+	end
+	return t
 end
 
 -- Una pieza que cuelga: `punta` es a dónde apunta en reposo (desde su articulación). `atras`: no se mete en el cuerpo.

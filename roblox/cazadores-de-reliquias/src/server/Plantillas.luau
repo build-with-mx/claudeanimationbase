@@ -1,7 +1,7 @@
 --!strict
--- Trae los cuerpos de los enemigos al encender el servidor: personajes de Roblox para los chicos, modelos de Blender para
--- los jefes. Los deja en ReplicatedStorage.Cuerpos ya medidos y limpios (sin guiones ni articulaciones) para que cada
--- pantalla los copie y los mueva. Lo que no cargue se queda con su cuerpo de bloques: el juego nunca se detiene por esto.
+-- Trae los cuerpos de los enemigos al encender el servidor: los modelos propios de pixel art y, si a un enemigo chico le falta
+-- el suyo, un personaje de Roblox. Los deja en ReplicatedStorage.Cuerpos ya medidos y limpios (sin guiones ni articulaciones)
+-- para que cada pantalla los copie y los mueva. Lo que no cargue se queda con su cuerpo de bloques: el juego nunca se detiene por esto.
 local HttpService = game:GetService("HttpService")
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
@@ -14,7 +14,7 @@ local Fichas = require(script.Parent.Fichas)
 local Plantillas = {}
 
 type Arma = { id: number, mano: string?, tam: number?, giro: CFrame? }
--- Personajes y armas publicados por Roblox para usarse en cualquier juego.
+-- Personajes y armas publicados por Roblox para usarse en cualquier juego: sólo de repuesto.
 local CHICOS: { [string]: { cuerpo: number, arma: Arma? } } = {
 	Saqueador = { cuerpo = 131929399, arma = { id = 12187431, tam = 1.25 } },
 	Centinela = { cuerpo = 132923251 },
@@ -33,7 +33,16 @@ local R15 = {
 	{ "RightHip", "RightUpperLeg", "LowerTorso" }, { "RightKnee", "RightLowerLeg", "RightUpperLeg" }, { "RightAnkle", "RightFoot", "RightLowerLeg" },
 }
 
-type Suelta = { p: BasePart, de: string, base: CFrame, junta: string?, padre: string?, pivote: Vector3? }
+-- En los modelos propios cada articulación se llama como su pieza; las animaciones de persona usan los nombres de Roblox.
+local ARTICULACION: { [string]: string } = {}
+for _, j in R15 do
+	ARTICULACION[j[2]] = j[1]
+end
+
+type Suelta = {
+	p: BasePart, de: string, base: CFrame, junta: string?, padre: string?, pivote: Vector3?, fase: number?,
+	cuelga: Fichas.Colgante?, flota: Fichas.Flotante?,
+}
 
 -- Hasta tres intentos: al encender, los servicios de Roblox a veces contestan tarde.
 local function insistir<T>(que: string, f: () -> T): T?
@@ -61,6 +70,7 @@ local function armar(nombre: string, piezas: { Suelta }, mide: number, alto: num
 		p.Parent = m
 	end
 	m:SetAttribute("Piezas", #piezas) -- para que cada pantalla sepa si ya le llegó completo
+	m:SetAttribute("Mide", mide)
 	m.WorldPivot = CFrame.new()
 	local f = alto / mide
 	m:ScaleTo(f)
@@ -68,11 +78,22 @@ local function armar(nombre: string, piezas: { Suelta }, mide: number, alto: num
 		local p = z.p
 		p:SetAttribute("Base", p.CFrame)
 		p:SetAttribute("De", z.de)
+		if z.fase then
+			p:SetAttribute("Fase", z.fase) -- sólo se ve en esa fase de la pelea
+		end
 		local pivote = z.pivote
 		if z.junta and pivote then
 			p:SetAttribute("Junta", z.junta)
 			p:SetAttribute("Padre", z.padre or "")
 			p:SetAttribute("Pivote", pivote * f)
+			local cu, fl = z.cuelga, z.flota
+			if cu then -- capas, vendas: lo lee Titere
+				p:SetAttribute("Cuelga", cu.punta * f)
+				p:SetAttribute("Blando", Vector3.new(cu.tope, cu.dura, if cu.atras then 1 else 0))
+			elseif fl then -- piedras, brasas
+				p:SetAttribute("Flota", fl.eje)
+				p:SetAttribute("Vaiven", Vector3.new(fl.gira, fl.sube * f, fl.fase))
+			end
 		end
 	end
 	return m
@@ -168,7 +189,7 @@ local function personaje(tipo: string, cuerpo: number, arma: Arma?, alto: number
 	return listo
 end
 
-local function deBlender(tipo: string, id: number, alto: number): Model?
+local function propio(tipo: string, id: number, alto: number): Model?
 	local ficha = Fichas[tipo]
 	if not ficha then
 		return nil
@@ -203,7 +224,10 @@ local function deBlender(tipo: string, id: number, alto: number): Model?
 				piel.ResampleMode = Enum.ResamplerMode.Pixelated -- pixel art: cada cuadrito nítido, sin difuminar
 			end
 		end
-		table.insert(piezas, { p = p, de = z.de, base = CFrame.new(z.centro), junta = z.junta, padre = z.padre, pivote = z.pivote })
+		table.insert(piezas, {
+			p = p, de = z.de, base = CFrame.new(z.centro), junta = if z.junta then ARTICULACION[z.junta] or z.junta else nil,
+			padre = z.padre, pivote = z.pivote, fase = z.fase, cuelga = z.cuelga, flota = z.flota,
+		})
 	end
 	return armar(tipo, piezas, ficha.alto, alto)
 end
@@ -212,33 +236,26 @@ function Plantillas.iniciar()
 	local carpeta = Instance.new("Folder")
 	carpeta.Name = "Cuerpos"
 	carpeta.Parent = ReplicatedStorage
-	local function entregar(m: Model?)
-		if m then
-			m.Parent = carpeta
-		end
-	end
-	for tipo, d in CHICOS do
-		local info = Config.Enemigos[tipo]
-		if info then
-			task.spawn(function()
-				entregar(personaje(tipo, d.cuerpo, d.arma, info.altura))
-			end)
-		end
-	end
 	-- los números de los modelos se ponen al publicar: no están en el código
 	local nota = ServerStorage:FindFirstChild("Modelos")
-	local ok, ids = pcall(function()
+	local ok, leido = pcall(function()
 		return HttpService:JSONDecode(if nota and nota:IsA("StringValue") and nota.Value ~= "" then nota.Value else "{}")
 	end)
-	if ok and type(ids) == "table" then
-		for tipo, id in ids :: { [string]: unknown } do
-			local info = Config.Enemigos[tipo]
-			if info and type(id) == "number" then
-				task.spawn(function()
-					entregar(deBlender(tipo, id, info.altura))
-				end)
-			end
+	local ids: { [string]: unknown } = if ok and type(leido) == "table" then leido :: any else {}
+	for tipo, info in Config.Enemigos do
+		local id, prestado = ids[tipo], CHICOS[tipo]
+		if type(id) ~= "number" and not prestado then
+			continue -- sólo tiene cuerpo de bloques
 		end
+		task.spawn(function()
+			local m = if type(id) == "number" then propio(tipo, id, info.altura) else nil
+			if not m and prestado then
+				m = personaje(tipo, prestado.cuerpo, prestado.arma, info.altura)
+			end
+			if m then
+				m.Parent = carpeta
+			end
+		end)
 	end
 end
 

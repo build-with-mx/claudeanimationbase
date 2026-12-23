@@ -165,6 +165,10 @@ function CFrame.Angles(x, y, z)
 	local cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
 	return cf(0, 0, 0, 1, 0, 0, 0, cx, -sx, 0, sx, cx) * cf(0, 0, 0, cy, 0, sy, 0, 1, 0, -sy, 0, cy) * cf(0, 0, 0, cz, -sz, 0, sz, cz, 0, 0, 0, 1)
 end
+function CFrame.fromEulerAnglesYXZ(x, y, z)
+	return CFrame.Angles(0, y, 0) * CFrame.Angles(x, 0, 0) * CFrame.Angles(0, 0, z)
+end
+CFrame.fromOrientation = CFrame.fromEulerAnglesYXZ
 function CFrame.fromAxisAngle(eje, ang)
 	local u, m = eje.Unit, math.sin(ang / 2)
 	return deCuat(0, 0, 0, u.X * m, u.Y * m, u.Z * m, math.cos(ang / 2))
@@ -194,8 +198,15 @@ local function simple(mt, nombre, campos, metodos)
 	end
 end
 local c3
-c3 = simple(C3, "Color3", { "R", "G", "B" }, { Lerp = function(a, b, t) return c3(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end })
-local Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255) end, fromHSV = function(h, s, v)
+local function octeto(x) return math.clamp(math.round(x * 255), 0, 255) end
+c3 = simple(C3, "Color3", { "R", "G", "B" }, {
+	Lerp = function(a, b, t) return c3(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end,
+	ToHex = function(a) return string.format("%02x%02x%02x", octeto(a.R), octeto(a.G), octeto(a.B)) end,
+})
+local Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255) end, fromHex = function(t)
+	local r, g, b = string.match(t, "^#?(%x%x)(%x%x)(%x%x)$")
+	return c3(tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255)
+end, fromHSV = function(h, s, v)
 	local function canal(n)
 		local k = (n + h * 6) % 6
 		return v - v * s * math.max(0, math.min(k, 4 - k, 1))
@@ -224,6 +235,11 @@ local function datos(nombre)
 	local mt = { __type = nombre }
 	return { new = function(...) return setmetatable({ ... }, mt) end }
 end
+local RangoMT = { __type = "NumberRange", __index = function(r, k)
+	if k == "Min" then return rawget(r, 1) elseif k == "Max" then return rawget(r, 2) or rawget(r, 1) end
+	return if type(k) == "number" then nil else error("NumberRange no tiene " .. tostring(k), 2)
+end }
+local NumberRange = { new = function(a, b) return setmetatable({ a, b }, RangoMT) end }
 -- Valor de una secuencia (número o color) en f, de 0 a 1. Acepta (a), (a, b) y ({ puntos }).
 local function enSecuencia(q, f)
 	local a, b = q[1], q[2]
@@ -779,7 +795,7 @@ met.ParticleEmitter = { Emit = function(e, n)
 		local p = if e.Parent.d.clase == "Attachment" then e.Parent.WorldPosition else e.Parent.Position
 		local tam, col = q.Size[1], c[1]
 		table.insert(M.emisiones, { lado = e.d.lado, t = T, p = { p.X, p.Y, p.Z }, n = n, v = q.Speed[2] or q.Speed[1], s = tam[1].fake or tam[1][2], c = { col.R, col.G, col.B }, c2 = if c[2] then { c[2].R, c[2].G, c[2].B } else nil,
-			vida = q.Lifetime[2] or q.Lifetime[1], humo = string.find(q.Texture, "smoke") ~= nil, g = q.Acceleration.Y })
+			vida = q.Lifetime[2] or q.Lifetime[1], humo = string.find(q.Texture, "smoke") ~= nil, g = q.Acceleration.Y, cuadro = e:GetAttribute("Cuadro") })
 	end
 end }
 M.sonidos, M.ultimosSonidos = 0, {}
@@ -1195,6 +1211,32 @@ met.InsertService = { LoadAsset = function(_, id)
 	t.Parent = m
 	return m
 end }
+-- Modelos propios (los que sube herramientas/modelos.py). Antes de M.iniciar: M.ponerModelos({ Tipo = { "Pieza", … } }).
+-- Si hay .herramientas/mallas/<Tipo>.json (M.mallas), salen con su tamaño y, en las vistas, con su forma.
+M.mallas, M.ping = {}, 0 -- M.ping: segundos de ida y vuelta de la conexión de todos
+function M.ponerModelos(tipos)
+	local numeros, n = {}, 900000
+	for tipo, nombres in tipos do
+		n += 1
+		table.insert(numeros, `"{tipo}":{n}`)
+		local tam = M.mallas[tipo] or {}
+		M.modelos[n] = function(m)
+			for _, pieza in nombres do
+				local t = tam[pieza]
+				local caja, p = crear("Model", pieza .. "_Node"), crear("MeshPart", pieza)
+				p.Size = if t then v3(t[1], t[2], t[3]) else v3(2, 2, 2)
+				if t then p.MeshId = "malla:" .. tipo .. "/" .. pieza end
+				p.Material = Enum.Material.Plastic
+				crear("SurfaceAppearance").Parent = p
+				p.Parent = caja
+				caja.Parent = m
+			end
+		end
+	end
+	local nota = crear("StringValue", "Modelos")
+	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
+	nota.Parent = servicios.ServerStorage
+end
 -- Coloca cada pieza del cuerpo según sus articulaciones, como las ve `quien`.
 local function posar(c, quien)
 	for _, h in c.d.rig or {} do
@@ -1224,7 +1266,7 @@ local function poseBase(c)
 end
 M.fallosPersonaje = 0 -- cuántas veces falla crear un personaje
 M.expulsados = {} -- [UserId] = mensaje que vio al salir
-met.Player = { Kick = function(j, mensaje)
+met.Player = { GetNetworkPing = function() return M.ping end, Kick = function(j, mensaje)
 	M.expulsados[j.UserId] = mensaje
 	task.delay(0.05, function() M.salir(j) end)
 end, LoadCharacterAsync = function(j)
@@ -1265,7 +1307,7 @@ local function entorno(script)
 		Instance = { new = function(c) return crear(c) end },
 		RaycastParams = { new = function() return {} end }, ColorSequenceKeypoint = datos("ColorSequenceKeypoint"),
 		TweenInfo = { new = function(t, estilo, dir) return { t = t or 1, estilo = estilo, dir = dir } end },
-		ColorSequence = datos("ColorSequence"), NumberSequence = datos("NumberSequence"), NumberSequenceKeypoint = datos("NumberSequenceKeypoint"), NumberRange = datos("NumberRange"),
+		ColorSequence = datos("ColorSequence"), NumberSequence = datos("NumberSequence"), NumberSequenceKeypoint = datos("NumberSequenceKeypoint"), NumberRange = NumberRange,
 		typeof = tipoDe, warn = function(...)
 			local t = {}
 			for _, x in { ... } do table.insert(t, tostring(x)) end
@@ -1337,11 +1379,13 @@ function M.entrar(nombre, userId)
 	local ps = crear("Folder", "PlayerScripts")
 	ps.Parent = j
 	j.Parent = Players
-	for _, h in servicios.StarterPlayer:FindFirstChild("StarterPlayerScripts"):GetChildren() do
+	local function copiar(h, en) -- con lo que traiga adentro
 		local x = crear(h.d.clase, h.d.p.Name)
 		moduloDe[x] = moduloDe[h]
-		x.Parent = ps
+		x.Parent = en
+		for _, hijo in h:GetChildren() do copiar(hijo, x) end
 	end
+	for _, h in servicios.StarterPlayer:FindFirstChild("StarterPlayerScripts"):GetChildren() do copiar(h, ps) end
 	j.d.camara = crear("Camera")
 	j.d.camara.d.p.CameraType = Enum.CameraType.Custom
 	j.d.zoom = 13
@@ -1797,6 +1841,7 @@ function M.seguirEstelas()
 end
 -- Un cuadro tal como lo ve un jugador. Opciones: nombre, gui = jugador (con su pantalla) o de = jugador (sin pantalla),
 -- cam = { x, y, z, miraX, miraY, miraZ } (si falta, la cámara del jugador), campo = ángulo de la cámara.
+M.fijos = {}
 function M.foto(opciones)
 	opciones = opciones or {}
 	local quien = opciones.gui or opciones.de or M.vista or met.Players.GetPlayers(Players)[1]
@@ -1830,10 +1875,13 @@ function M.foto(opciones)
 		end
 	end
 	local piezas, luces, vigas, cintas, nubes, carteles = {}, {}, {}, {}, {}, {}
+	-- `fijo`: el mapa se exporta una sola vez con ese nombre y las demás fotos lo reusan (para sacar video)
+	local fijas = if opciones.fijo then {} else nil
+	local yaFijo = opciones.fijo and M.fijos[opciones.fijo]
 	local porPixel = vp.Y / 2 / math.tan(math.rad(campo) / 2)
 	for _, x in todo do
 		local clase = x.d.clase
-		if x:IsA("BasePart") and clase ~= "Terrain" then
+		if x:IsA("BasePart") and clase ~= "Terrain" and not (yaFijo and x:IsDescendantOf(workspace.Mapa)) then
 			local c, tam = x.CFrame, x.Size
 			local hacia = c.Position - ojo
 			local radio = tam.Magnitude / 2
@@ -1850,7 +1898,8 @@ function M.foto(opciones)
 					if t[2] > 0.7 then material = "Neon" end
 					if t[3] then extra = t[3] end
 				end
-				table.insert(piezas, pieza(c, tam, color, material, transparente, if clase == "MeshPart" then "Block" else x.Shape.Name, extra))
+				local forma = if clase ~= "MeshPart" then x.Shape.Name elseif string.sub(x.d.p.MeshId or "", 1, 6) == "malla:" then x.d.p.MeshId else "Block"
+				table.insert(if fijas and x:IsDescendantOf(workspace.Mapa) then fijas else piezas, pieza(c, tam, color, material, transparente, forma, extra))
 			end
 		elseif x:IsA("Light") and x.Enabled then
 			local de = x.Parent
@@ -1881,7 +1930,7 @@ function M.foto(opciones)
 			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
 			local c, c2, vida = enSecuencia(x.Color, 0.15), enSecuencia(x.Color, 0.9), x.Lifetime[2] or x.Lifetime[1]
 			table.insert(nubes, { p = { p.X, p.Y, p.Z }, n = math.min(40, math.ceil(x.Rate * vida * 0.75)), v = x.Speed[2] or x.Speed[1], s = enSecuencia(x.Size, 0.2), vida = vida, g = x.Acceleration.Y,
-				c = { c.R, c.G, c.B }, c2 = { c2.R, c2.G, c2.B }, a = 1 - enSecuencia(x.Transparency, 0.3), suma = x.LightEmission > 0.4 })
+				c = { c.R, c.G, c.B }, c2 = { c2.R, c2.G, c2.B }, a = 1 - enSecuencia(x.Transparency, 0.3), suma = x.LightEmission > 0.4, cuadro = x:GetAttribute("Cuadro") })
 		elseif clase == "BillboardGui" and x.Enabled and x.Parent then
 			local de = x.d.p.Adornee or x.Parent
 			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
@@ -1925,7 +1974,11 @@ function M.foto(opciones)
 	if opciones.cuerpo then vigas, cintas, nubes, em = {}, {}, {}, {} end -- sin efectos, para ver la postura
 	lado = antes
 	local mira, up = ojo + frente * 14, vista.UpVector
-	print("FOTO" .. json({ nombre = opciones.nombre or "x", cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas, cintas = cintas,
+	if fijas and not yaFijo then
+		M.fijos[opciones.fijo] = true
+		print("FOTO" .. json({ fijo = opciones.fijo, piezas = fijas }))
+	end
+	print("FOTO" .. json({ nombre = opciones.nombre or "x", usa = opciones.fijo, cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas, cintas = cintas,
 		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
 end
 -- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.

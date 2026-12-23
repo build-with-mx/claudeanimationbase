@@ -10,6 +10,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Runas = require(Compartido:WaitForChild("Runas"))
 local Datos = require(script.Parent.Datos)
 local Combate = require(script.Parent.Combate)
 local Mochila = require(script.Parent.Mochila)
@@ -39,6 +40,7 @@ export type Estado = {
 	enRoja: boolean, -- otros jugadores pueden pegarle: está en la zona roja, o en su orilla sin haber terminado de pelear
 	avisoOrilla: number,
 	sabeRoja: boolean, -- ya se le explicó cómo se pelea ahí
+	renace: number, -- os.clock() desde el que la runa de Ceniza vuelve a levantarte
 }
 
 local Jugadores = {}
@@ -108,12 +110,20 @@ local function bono(p: Datos.Partida, campo: "vida" | "energia" | "velocidad"): 
 	end
 	return suma
 end
--- En la zona roja los atributos cuentan la mitad: manda la habilidad.
+-- En la zona roja los atributos (y lo de pelea de las runas) cuentan la mitad: manda la habilidad.
+local function peso(e: Estado): number
+	return if e.enRoja then Config.PvP.PesoAtributos else 1
+end
 local function puntosEn(e: Estado, atributo: string): number
-	return e.partida.atributos[atributo] * (if e.enRoja then Config.PvP.PesoAtributos else 1)
+	return e.partida.atributos[atributo] * peso(e)
+end
+-- Lo que suman tus runas puestas (0.1 = +10%).
+local function runa(e: Estado, campo: string): number
+	return Runas.suma(e.partida.nivel, e.partida.runas, e.partida.ranuras, campo)
 end
 local function vidaMaxima(e: Estado): number
-	return Config.Jugador.VidaBase + puntosEn(e, "Vida") * Config.Jugador.VidaPorPunto + bono(e.partida, "vida")
+	local base = Config.Jugador.VidaBase + puntosEn(e, "Vida") * Config.Jugador.VidaPorPunto + bono(e.partida, "vida")
+	return math.floor(base * (1 + runa(e, "vida") * peso(e)) + 0.5)
 end
 local function energiaMaxima(e: Estado): number
 	return Config.Jugador.EnergiaBase + puntosEn(e, "Energia") * Config.Jugador.EnergiaPorPunto + bono(e.partida, "energia")
@@ -124,6 +134,15 @@ function Jugadores.ajustarVida(e: Estado, cura: number?)
 	if h and h.Health > 0 then
 		h.MaxHealth = vidaMaxima(e)
 		h.Health = math.min(h.MaxHealth, h.Health + (cura or 0))
+	end
+end
+-- Nueva vida máxima conservando la misma parte de tu vida (entrar a la zona roja, cambiar de runa).
+local function conservarParte(e: Estado)
+	local h = humanoide(e.jugador)
+	if h and h.Health > 0 then
+		local parte = h.Health / h.MaxHealth
+		h.MaxHealth = vidaMaxima(e)
+		h.Health = parte * h.MaxHealth
 	end
 end
 
@@ -188,6 +207,14 @@ local function publicar(e: Estado)
 		j:SetAttribute("Intentos" .. jefe, p.intentos[jefe] or 0)
 		j:SetAttribute("Vencido" .. jefe, p.vencidos[jefe] or 0)
 	end
+	for _, jefe in Runas.Orden do
+		j:SetAttribute("Runa_" .. jefe, p.runas[jefe] or 0)
+		j:SetAttribute("Faltas" .. jefe, p.faltas[jefe] or 0)
+	end
+	for i, jefe in p.ranuras do
+		j:SetAttribute("Ranura" .. i, jefe)
+	end
+	j:SetAttribute("SuerteRunas", runa(e, "suerte"))
 	j:SetAttribute("Infernales", p.infernales)
 	for _, puesto in Config.Puestos do
 		j:SetAttribute("Puesto_" .. puesto, p.puesto[puesto])
@@ -214,6 +241,12 @@ local function publicar(e: Estado)
 	revisarSecretos(e)
 end
 Jugadores.publicar = publicar
+
+-- Tras poner, quitar o mejorar una runa.
+function Jugadores.cambiaronRunas(e: Estado)
+	conservarParte(e)
+	publicar(e)
+end
 
 local function mandarInventario(e: Estado)
 	local equipo = {}
@@ -273,6 +306,13 @@ function Jugadores.darMonedas(j: Player, cantidad: number)
 	if e then
 		e.partida.monedas = math.max(0, e.partida.monedas + cantidad)
 		publicar(e)
+	end
+end
+-- Las de enemigos, jefes y cofres: ahí cuenta tu runa (no en las de vender ni en las de otro jugador).
+function Jugadores.ganarMonedas(j: Player, cantidad: number)
+	local e = estados[j]
+	if e then
+		Jugadores.darMonedas(j, math.floor(cantidad * (1 + runa(e, "monedas")) + 0.5))
 	end
 end
 
@@ -532,19 +572,81 @@ function Jugadores.darEsencias(j: Player, cantidad: number)
 	end
 end
 
+-- La suerte de tu botín: lo que hiciste en la pelea (`merito`, sólo contra jefes) por lo que te sumen tus runas.
+function Jugadores.suerte(j: Player, merito: number?): number
+	local e = estados[j]
+	return (merito or 1) * (1 + (if e then runa(e, "suerte") else 0))
+end
+
 -- Objeto al azar de una tabla de probabilidades (cofres y jefes).
-function Jugadores.sortear(j: Player, tabla: string, origen: string)
+function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?)
 	local opciones = {}
 	for _, familia in Habilidades.Orden do
 		if not Habilidades.Familias[familia].origen then
 			table.insert(opciones, familia)
 		end
 	end
-	Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], Botin.sortear(tabla, azar:NextNumber()), origen)
+	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
+	Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end
 
--- Premio del jefe: su poder propio (con suerte acumulada) o una reliquia normal, esencias y a veces una pieza de su equipo.
-function Jugadores.premioJefe(j: Player, tipo: string)
+-- La runa de un jefe: la primera vez en I; repetida, la tuya sube un nivel (hasta V).
+function Jugadores.darRuna(j: Player, jefe: string)
+	local e = estados[j]
+	local info = Runas.Todas[jefe]
+	if not e or not info then
+		return
+	end
+	local p = e.partida
+	local nivel = (p.runas[jefe] or 0) + 1
+	if nivel > Runas.Maximo then
+		return
+	end
+	local estrena = next(p.runas) == nil
+	p.runas[jefe] = nivel
+	p.faltas[jefe] = 0
+	Jugadores.cambiaronRunas(e)
+	local de = Config.Enemigos[jefe]
+	Remotos.Botin:FireClient(j, `runa|{jefe}|{nivel}`, false, if de then de.nombre else "")
+	if estrena then
+		Jugadores.aviso(j, "Póntela en el menú 🎒 → Equipo", "nivel")
+	end
+	if nivel == 1 then
+		for _, otro in Players:GetPlayers() do
+			Jugadores.aviso(otro, `{info.icono} {j.DisplayName} consiguió la {info.nombre}`, "nivel")
+		end
+	end
+end
+
+local function leFaltaEquipo(p: Datos.Partida, jefe: string): boolean
+	for _, puesto in Config.Puestos do
+		if Config.Equipo[jefe] and not p.equipo[puesto .. "|" .. jefe] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Un objeto al azar de los que todavía le caben. Con todos al tope, el precio de uno en monedas: nunca manos vacías.
+local function darObjetoAlAzar(j: Player, p: Datos.Partida)
+	local caben = {}
+	for _, id in Config.OrdenObjetos do
+		if (p.consumibles[id] or 0) < Config.TopeObjetos then
+			table.insert(caben, id)
+		end
+	end
+	if #caben > 0 then
+		Jugadores.darConsumible(j, caben[azar:NextInteger(1, #caben)], 1)
+	else
+		local precio = Config.Objetos[Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)]].precio
+		p.monedas += precio
+		Jugadores.aviso(j, `🎒 Ya no te caben objetos: +{precio} 🪙`)
+	end
+end
+
+-- El botín de un jefe para una persona: cada cosa con su propio sorteo (nunca suelta todo) y siempre sus esencias.
+-- `merito` sale del daño que hizo y `mejor` es quien más hizo del grupo.
+function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: boolean?)
 	local e = estados[j]
 	local info = Config.Enemigos[tipo]
 	local jefe = info.jefe
@@ -553,18 +655,33 @@ function Jugadores.premioJefe(j: Player, tipo: string)
 	end
 	local p = e.partida
 	p.vencidos[tipo] = (p.vencidos[tipo] or 0) + 1
-	local intentos = p.intentos[tipo] or 0
-	if azar:NextNumber() * 100 < Config.Jefe.ProbabilidadPropia + intentos * Config.Jefe.SuertePorIntento then
+	local suerte = Jugadores.suerte(j, merito)
+	local intentos, faltas = p.intentos[tipo] or 0, p.faltas[tipo] or 0
+	local tiradas = Botin.tiradas(tipo, suerte, intentos, faltas, p.runas[tipo] or 0, leFaltaEquipo(p, tipo))
+	local toca = Botin.repartir(tiradas, function()
+		return azar:NextNumber()
+	end)
+	if toca.runa then
+		Jugadores.darRuna(j, tipo)
+	elseif tiradas.runa > 0 then
+		p.faltas[tipo] = faltas + 1
+	end
+	if toca.poder then
 		p.intentos[tipo] = 0
-		Jugadores.darObjeto(j, jefe.poder, Botin.sortear(jefe.tabla, azar:NextNumber()), info.nombre)
+		Jugadores.darObjeto(j, jefe.poder, Botin.sortear(jefe.tabla, azar:NextNumber(), suerte), info.nombre)
 	else
 		p.intentos[tipo] = intentos + 1
-		Jugadores.sortear(j, jefe.tabla, info.nombre)
 	end
-	if azar:NextNumber() * 100 < Config.ProbabilidadEquipo then
+	if toca.equipo then
 		Jugadores.darEquipo(j, tipo)
 	end
-	Jugadores.darEsencias(j, jefe.esencias)
+	if toca.reliquia then
+		Jugadores.sortear(j, jefe.tabla, info.nombre, suerte)
+	end
+	if toca.objeto then
+		darObjetoAlAzar(j, p)
+	end
+	Jugadores.darEsencias(j, jefe.esencias + (if mejor then Config.Jefe.EsenciasDelMejor else 0))
 	Jugadores.mision(j, jefe.mision)
 end
 
@@ -626,6 +743,24 @@ local function firme(personaje: Model)
 end
 
 -- ===== Aparecer =====
+-- Runa de Ceniza: si un enemigo o el fuego te iba a vencer (nunca otro jugador), te levantas en vez de caer.
+local function renacer(e: Estado, h: Humanoid, atacante: Combate.Entidad?): boolean
+	local parte, ahora, pos = runa(e, "renacer"), os.clock(), Jugadores.posicion(e.jugador)
+	if parte <= 0 or (atacante and atacante.jugador) or not pos or ahora < e.renace or Combate.expuesto(e.entidad, pos) then
+		return false
+	end
+	e.renace = ahora + Config.Renacer.Espera
+	h.Health = h.MaxHealth * math.min(1, parte)
+	e.entidad.invulnerable = ahora + Config.Renacer.Invulnerable
+	e.entidad.arde = 0
+	Combate.efecto("despertar", pos, { quien = e.jugador.UserId, pos = pos, familia = "Fuego" })
+	for _, otro in Players:GetPlayers() do
+		local texto = if otro == e.jugador then "🔥 ¡Renaciste de tus cenizas!" else `🔥 {e.jugador.DisplayName} renació de sus cenizas`
+		Jugadores.aviso(otro, texto, "nivel", "renacer")
+	end
+	return true
+end
+
 -- Crea el personaje. Si Roblox falla, insiste: sin esto el jugador se quedaría mirando su cuerpo para siempre.
 local function crearPersonaje(j: Player)
 	local antes, espera = j.Character, 1
@@ -735,7 +870,7 @@ local function alEntrar(j: Player)
 		end,
 		quitarVida = function(cantidad, atacante, familia, con)
 			local h = humanoide(j)
-			if not h or h.Health <= 0 then
+			if not h or h.Health <= 0 or (cantidad >= h.Health and renacer(e, h, atacante)) then
 				return
 			end
 			if atacante and atacante.jugador then
@@ -755,11 +890,15 @@ local function alEntrar(j: Player)
 		mover = function(velocidad, duracion)
 			Remotos.Impulso:FireClient(j, velocidad, duracion)
 		end,
+		defensa = function()
+			return runa(e, "defensa") * peso(e)
+		end,
 	})
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
 		recargas = {}, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
+		renace = 0,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
 		e.pases[familia] = partida.reliquias[familia] ~= nil
@@ -977,6 +1116,8 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	local rework = p.reworks[familia][indice]
 	local nivel = Config.nivelReliquia(p.experiencia[familia] or 0)
 	local fuerza = 1 + atributo * Config.Jugador.DanoPorPunto + Config.danoNivel(nivel) + Config.danoRework(rework)
+	-- La runa de fuerza y la de ese tipo se suman antes de multiplicar. En la zona roja las parte `Combate.golpear`.
+	fuerza *= 1 + runa(e, "fuerza") + runa(e, tipo)
 	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework)
 end
 
@@ -1033,9 +1174,7 @@ local function ticRapido(e: Estado, dt: number)
 	if roja ~= e.enRoja then -- al entrar o salir, conservas la misma parte de tu vida
 		e.enRoja = roja
 		e.jugador:SetAttribute("Expuesto", roja)
-		local parte = h.Health / h.MaxHealth
-		h.MaxHealth = vidaMaxima(e)
-		h.Health = parte * h.MaxHealth
+		conservarParte(e)
 		e.energia = math.min(e.energia, energiaMaxima(e))
 		publicar(e)
 		if roja and not e.sabeRoja then
@@ -1054,6 +1193,7 @@ local function ticRapido(e: Estado, dt: number)
 		h.JumpHeight = salto
 	end
 	local porSegundo = Config.Jugador.EnergiaPorSegundo + puntosEn(e, "Energia") * Config.Jugador.EnergiaRecuperaPorPunto
+	porSegundo *= 1 + runa(e, "energia") * peso(e)
 	e.energia = math.min(energiaMaxima(e), e.energia + porSegundo * dt)
 	local mostrada = math.floor(e.energia)
 	if e.jugador:GetAttribute("Energia") ~= mostrada then

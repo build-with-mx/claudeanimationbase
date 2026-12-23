@@ -11,11 +11,14 @@ end
 local cayo, segundos, muertes = peleaDeJefe("JefeGuerra", equipo, 420)
 revisar("Cae ante 2 jugadores", cayo and #M.errores == 0, `{segundos} s de pelea, {muertes} muertes`)
 M.avanzar(0.5)
+local esencias = 0
 for _, j in equipo do
 	local e = J.estado(j)
+	esencias += e.partida.esencias
 	local propio = e.partida.reliquias.Sombra ~= nil
-	revisar("Premio para " .. j.Name, e.partida.mision > mision("guerra") and e.partida.esencias == 5 and (propio or e.partida.intentos.JefeGuerra == 1), `poder del jefe: {propio}`)
+	revisar("Premio para " .. j.Name, e.partida.mision > mision("guerra") and (e.partida.esencias == 5 or e.partida.esencias == 6) and (propio or e.partida.intentos.JefeGuerra == 1), `poder del jefe: {propio}`)
 end
+revisar("El mejor de la ronda recibe una esencia más", esencias == 11, esencias)
 M.salir(equipo[2])
 teletransportar(equipo[1], 0, 20)
 robots[equipo[1]].destino = nil

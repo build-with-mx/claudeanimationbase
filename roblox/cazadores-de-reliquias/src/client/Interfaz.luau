@@ -13,6 +13,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Runas = require(Compartido:WaitForChild("Runas"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
 
@@ -666,10 +667,14 @@ local function premio(icono: string, nombre: string, sub: string, color: Color3,
 		end,
 	})
 end
--- `clave`: una reliquia ("Fuego|3") o una pieza de equipo ("espalda|JefeGuerra").
+-- `clave`: una reliquia ("Fuego|3"), una pieza de equipo ("espalda|JefeGuerra") o una runa en su nivel ("runa|JefePiedra|2").
 function Interfaz.botin(clave: string, repetida: boolean, origen: string)
+	local deRuna, nivel = string.match(clave, "^runa|(%a+)|(%d)$")
 	local familia, rareza = Botin.leer(clave)
-	if familia then
+	if deRuna and nivel and Runas.Todas[deRuna] then
+		local runa, n = Runas.Todas[deRuna], tonumber(nivel) :: number
+		premio(runa.icono, Runas.titulo(deRuna, n), Runas.texto(deRuna, n), runa.color, true)
+	elseif familia then
 		if origen == "Arma escondida" then
 			return -- la escena de sacarla ya la presenta
 		end
@@ -684,6 +689,22 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 		end
 		premio(info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
 	end
+end
+
+-- Cómo te fue contra un jefe entre varios: el mejor es quien más daño hizo (sin ir sobrado de nivel).
+export type Ronda = { lugar: number, de: number, parte: number, suerte: number, mejor: string, sobrado: boolean }
+function Interfaz.ronda(r: Ronda)
+	local primero = r.lugar == 1 and r.mejor ~= ""
+	local sub = `{math.floor(r.parte * 100 + 0.5)}% del daño · suerte ×{math.floor(r.suerte * 100 + 0.5) / 100}`
+	if r.sobrado then
+		sub ..= ` · le sacas más de {Config.Jefe.NivelDeMas} niveles: no sube`
+	elseif not primero and r.mejor ~= "" then
+		sub ..= ` · el mejor: {r.mejor}`
+	end
+	Interfaz.anunciar({
+		titulo = if primero then "🏆 ¡El mejor de la ronda!" else `🎖️ {r.lugar}.º de {r.de} en la ronda`,
+		sub = sub, color = if primero then ORO else Piezas.CLARO, dura = 3,
+	})
 end
 
 -- ===== «¡JALA!»: sacar un arma escondida a toques =====

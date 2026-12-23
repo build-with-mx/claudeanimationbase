@@ -20,6 +20,7 @@ import {RenderPass} from 'x/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'x/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'x/postprocessing/OutputPass.js';
 import {ShaderPass} from 'x/postprocessing/ShaderPass.js';
+import {GLTFLoader} from 'x/loaders/GLTFLoader.js';
 const geo={Block:new T.BoxGeometry(1,1,1),Ball:new T.SphereGeometry(.5,20,14),Cylinder:new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),Wedge:cuna()};
 function cuna(){const a=[-.5,-.5,-.5],b=[-.5,-.5,.5],c=[-.5,.5,.5],d=[.5,-.5,-.5],e=[.5,-.5,.5],f=[.5,.5,.5];const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([a,b,c,d,f,e,a,d,e,a,e,b,b,e,f,b,f,c,a,c,f,a,f,d].flat(),3));g.computeVertexNormals();return g}
 const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.getElementById('c').append(r.domElement);
@@ -36,6 +37,27 @@ function escalar(t,w,h,max){let a=1,b=Math.min(h,max),mejor=[1,[t]];for(let i=0;
 await document.fonts.load('20px Fredoka').catch(()=>0);
 const punto=document.createElement('canvas');punto.width=punto.height=64;{const k=punto.getContext('2d');const g=k.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');k.fillStyle=g;k.fillRect(0,0,64,64)}
 const tex=new T.CanvasTexture(punto);
+const cuadrito=(()=>{const c=document.createElement('canvas');c.width=c.height=16;const k=c.getContext('2d');k.fillStyle='#fff';k.fillRect(1,1,14,14);const x=new T.CanvasTexture(c);x.magFilter=T.NearestFilter;return x})();
+// Modelos propios: cada pieza centrada en su lugar, con los ejes de Roblox y sin difuminar la textura.
+const mallas={};
+window.cargarMallas=async tipos=>{for(const n of tipos){const ficha=await (await fetch('/mallas/'+n+'.json')).json(),g=await new GLTFLoader().loadAsync('/mallas/'+n+'.glb');g.scene.updateMatrixWorld(true);
+ const por={};g.scene.traverse(o=>{if(o.isMesh)por[o.name]=o});const vuelta=new T.Matrix4().makeScale(-1,1,-1),pieles=new Map();
+ for(const z of ficha.piezas){const o=por[z.nombre]||por[z.nombre.replace(/[^\\w-]/g,'')];if(!o){console.error('falta '+z.nombre);continue}
+  const G=o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(vuelta);G.translate(-z.centro[0],-z.centro[1],-z.centro[2]);
+  let m=pieles.get(o.material.name+o.material.uuid);if(!m){m=o.material.clone();for(const k of['map','roughnessMap','metalnessMap'])if(m[k]){m[k].magFilter=T.NearestFilter;m[k].minFilter=T.LinearMipmapLinearFilter;m[k].generateMipmaps=true;m[k].anisotropy=8;m[k].needsUpdate=true}m.metalness*=.5;pieles.set(o.material.name+o.material.uuid,m)}
+  mallas['malla:'+n+'/'+z.nombre]={G,m,tam:z.tam}}}};
+// El mapa que comparten muchas fotos: se arma una vez, agrupando las piezas iguales.
+const fijos={};
+const pielDe=(mat,col,tr,forma,extra)=>{const neon=mat==='Neon',vidrio=mat==='Glass'||mat==='Ice'||mat==='ForceField';
+ const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'});
+ const t=mat==='ForceField'?Math.max(tr,.6):tr;if(t>0){m.transparent=true;m.opacity=1-t;m.depthWrite=false}return[m,neon,vidrio]};
+const lugar=(M4,p,forma)=>{const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz]=p,q=forma==='Cylinder'?Math.min(sy,sz):0,by=q||sy,bz=q||sz;
+ if(forma==='Ball'){const v=Math.min(sx,sy,sz);return M4.set(a*v,b*v,c*v,x,d*v,e*v,g*v,y,h*v,i*v,j*v,z,0,0,0,1)}
+ return M4.set(a*sx,b*by,c*bz,x,d*sx,e*by,g*bz,y,h*sx,i*by,j*bz,z,0,0,0,1)};
+window.fijar=(n,piezas)=>{const g=new T.Group(),grupos=new Map(),M4=new T.Matrix4();for(const p of piezas){if(p[18]>=.99)continue;const k=[p[19] in geo?p[19]:'Block',p[20],p[18].toFixed(2)].join('|');if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(p)}
+ for(const [k,ps] of grupos){const forma=k.split('|')[0],[m,neon,vidrio]=pielDe(ps[0][20],new T.Color(1,1,1),ps[0][18],forma);const o=new T.InstancedMesh(geo[forma],m,ps.length);
+  ps.forEach((p,i)=>{o.setMatrixAt(i,lugar(M4,p,forma));o.setColorAt(i,new T.Color().setRGB(p[15],p[16],p[17],T.SRGBColorSpace))});o.castShadow=!neon&&!vidrio;o.receiveShadow=!neon;o.frustumCulled=false;g.add(o)}
+ fijos[n]=g};
 // Corrección de color como la de Roblox: tinte, saturación, contraste y brillo.
 const filtro=q=>new ShaderPass({uniforms:{tDiffuse:{value:null},q:{value:new T.Vector3(q[0],q[1],q[2])},tinte:{value:new T.Vector3(q[3],q[4],q[5])}},
  vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -67,12 +89,16 @@ window.dibujar=f=>{
  s.add(new T.HemisphereLight(col3(amb),col3(amb).multiplyScalar(.45),4.2));
  const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.position.set(f.cam[3]+70,120,f.cam[5]+50);sol.target.position.set(f.cam[3],0,f.cam[5]);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false&&!f.plano;
  sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-90,right:90,top:90,bottom:-90,far:400});sol.shadow.bias=-.0006;s.add(sol,sol.target);
+ if(f.usa&&fijos[f.usa])s.add(fijos[f.usa]);
  for(const p of f.piezas){
   const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra]=p;
-  const col=new T.Color().setRGB(cr,cg,cb,T.SRGBColorSpace);const neon=mat==='Neon';
-  if(tr<.99){
+  const col=new T.Color().setRGB(cr,cg,cb,T.SRGBColorSpace);const neon=mat==='Neon';const malla=mallas[forma];
+  if(malla&&tr<.99){const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):/_luz[0-9]*$/.test(forma)?new T.MeshStandardMaterial({color:col,roughness:.95}):tr>0?malla.m.clone():malla.m;if(tr>0){m.transparent=true;m.opacity=1-tr}
+   const o=new T.Mesh(malla.G,m),k=[sx/malla.tam[0],sy/malla.tam[1],sz/malla.tam[2]];o.matrixAutoUpdate=false;o.castShadow=!neon;o.receiveShadow=!neon;
+   o.matrix.set(a*k[0],b*k[1],c*k[2],x,d*k[0],e*k[1],g*k[2],y,h*k[0],i*k[1],j*k[2],z,0,0,0,1);s.add(o)}
+  else if(tr<.99){
    const vidrio=mat==='Glass'||mat==='Ice'||mat==='ForceField';
-   const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.35)}):new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'});
+   const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'});
    const t=mat==='ForceField'?Math.max(tr,.6):tr;if(t>0){m.transparent=true;m.opacity=1-t;m.depthWrite=false}
    const o=new T.Mesh(geo[forma]||geo.Block,m);o.matrixAutoUpdate=false;o.castShadow=!neon&&!vidrio;o.receiveShadow=!neon;
    const q=forma==='Cylinder'?Math.min(sy,sz):0,by=q||sy,bz=q||sz;
@@ -92,11 +118,11 @@ window.dibujar=f=>{
   tira(s,filas,v[22])}
  for(const c of f.cintas)tira(s,c.map(q=>({a:new T.Vector3(q[0],q[1],q[2]),b:new T.Vector3(q[3],q[4],q[5]),c:lin(q.slice(6,9)),o:q[9]})),1);
  for(const e of f.nubes){sem=Math.floor(Math.abs(e.p[0]*77+e.p[2]*31+e.n*13))+9;for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),k=az(),ed=k*e.vida,v=e.v*(.3+.7*az())*ed;const c=lin(k>.5?e.c2:e.c);
-   const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:new T.Color(...c),transparent:true,opacity:Math.max(.05,e.a)*(1-k*.7),depthWrite:false,blending:e.suma?T.AdditiveBlending:T.NormalBlending}));
+   const m=new T.Sprite(new T.SpriteMaterial({map:e.cuadro?cuadrito:tex,color:new T.Color(...c),transparent:true,opacity:Math.max(.05,e.a)*(1-k*.7),depthWrite:false,blending:e.suma?T.AdditiveBlending:T.NormalBlending}));
    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*ed*ed/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(Math.max(.05,e.s*(1-k*.6)*1.2));s.add(m)}}
  for(const e of f.emisiones){sem=Math.floor(e.p[0]*77+e.n*13+9999)||7;const k=e.edad/e.vida;
   for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),v=e.v*(.4+.6*az())*(1-Math.exp(-3*e.edad))/3;
-   const c=e.c2&&k>.3?e.c2:e.c;const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:new T.Color(c[0],c[1],c[2]),transparent:true,opacity:(1-k)*(e.humo?.35:.9),depthWrite:false,blending:e.humo?T.NormalBlending:T.AdditiveBlending}));
+   const c=e.c2&&k>.3?e.c2:e.c;const m=new T.Sprite(new T.SpriteMaterial({map:e.cuadro?cuadrito:tex,color:new T.Color(c[0],c[1],c[2]),transparent:true,opacity:(1-k)*(e.humo?.35:.9),depthWrite:false,blending:e.humo?T.NormalBlending:T.AdditiveBlending}));
    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*e.edad*e.edad/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(e.humo?e.s*(1+k)*1.6:e.s*(1-k)*1.3+.05);s.add(m)}}
  const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,f.plano?500:.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
  componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
@@ -118,20 +144,27 @@ const srv = createServer((q, a) => {
     if (!existsSync(f)) { a.statusCode = 404; return a.end(); }
     a.setHeader('content-type', 'font/woff2'); return a.end(readFileSync(f));
   }
-  const f = join(dir, decodeURIComponent(q.url.split('?')[0]));
-  if (f.includes('..') || !existsSync(f)) { a.statusCode = 404; return a.end(); }
+  const u = decodeURIComponent(q.url.split('?')[0]);
+  const f = u.startsWith('/mallas/') ? join(dir, '..', u) : join(dir, u);
+  if (u.includes('..') || !existsSync(f)) { a.statusCode = 404; return a.end(); }
   a.setHeader('content-type', tipos[extname(f)] || 'application/octet-stream'); a.end(readFileSync(f));
 }).listen(0);
 const url = `http://127.0.0.1:${srv.address().port}/`;
 const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 // Cuatro páginas a la vez (una por núcleo) que van tomando el siguiente cuadro. Las escenas se turnan: así de todas hay algo pronto.
-const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 'utf8')).map((f, i) => [n, i, f]))
+const fijos = []; // los mapas que comparten varias fotos (M.foto{ fijo = … })
+const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 'utf8'))
+  .filter((f) => !f.fijo || (fijos.push([`${n}/${f.fijo}`, f.piezas]), false)).map((f, i) => [n, i, f.usa ? { ...f, usa: `${n}/${f.usa}` } : f]))
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
+const conMalla = [...new Set(cola.flatMap(([, , f]) => tiposDe(f.piezas)))];
 await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage();
   let actual = '';
   p.on('pageerror', (e) => console.log('error', actual, e.message));
   await p.goto(url); await p.waitForFunction('window.listo');
+  if (conMalla.length) await p.evaluate((t) => window.cargarMallas(t), conMalla);
+  for (const [n, piezas] of fijos) await p.evaluate(([a, b]) => window.fijar(a, b), [n, piezas]);
   for (let x = cola.shift(); x; x = cola.shift()) {
     const [n, i, f] = x;
     actual = `${n} ${f.nombre}`;

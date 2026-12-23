@@ -143,6 +143,8 @@ Config.Enemigos = {
 		nombre = "Brujo de brasas", nivel = 17, vida = 210, dano = 17, velocidad = 14, alerta = 52, correa = 90,
 		alcance = 38, espera = 2.8, radio = 2.6, altura = 7, exp = 145, monedas = 27, reaparece = 22, elemento = "Fuego", orbes = 1, suelo = true,
 	},
+	-- Los jefes van en escalera: cada uno es más difícil que el anterior PARA alguien de su nivel recomendado (que también creció).
+	-- pruebas/escalera.luau lo mide con un robot. Al agregar uno, va en su lugar de OrdenJefes y se ajusta hasta que pase.
 	JefePiedra = {
 		nombre = "Guardián de Piedra", vida = 2200, dano = 26, velocidad = 11, alerta = 85, correa = 110,
 		alcance = 16, espera = 2.2, radio = 8, altura = 24, exp = 350, monedas = 200, reaparece = 120, elemento = "Runas",
@@ -154,7 +156,7 @@ Config.Enemigos = {
 		jefe = { zona = Config.Tumba, tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 3 },
 	},
 	JefeGuerra = {
-		nombre = "Señor de la Guerra", vida = 6000, dano = 40, velocidad = 14, alerta = 85, correa = 110,
+		nombre = "Señor de la Guerra", vida = 6400, dano = 62, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
 	},
@@ -169,7 +171,20 @@ Config.Jefe = {
 	ReinicioSinJugadores = 20,
 	EsperaCura = 4, -- sin nadie en su arena durante este tiempo empieza a recuperarse: salir a curarse no da ventaja
 	CuraPorSegundo = 0.05, -- fracción de su vida máxima
+	ProbabilidadReliquia = 70, -- % de una reliquia normal si no salió su poder
+	ProbabilidadObjeto = 40, -- % de un objeto además de lo demás (si no salió nada más, es seguro)
+	TopePremios = 2, -- nunca suelta todo: de runa, poder, equipo y reliquia, a lo más estos
+	TopeProbabilidad = 95, -- ni con toda la suerte del mundo algo es seguro
+	-- En grupo la suerte sale del daño que hiciste: el mejor de la ronda, `Mejor`; quien hizo su parte justa, ×1.
+	Grupo = { Mejor = 2, Piso = 0.75, Techo = 1.25 },
+	EsenciasDelMejor = 1, -- de más para el mejor de la ronda
+	NivelDeMas = 15, -- quien le lleva más niveles que esto al jefe no pasa de ×1 ni es «el mejor de la ronda»
 }
+
+-- Runas de jefe (cuáles hay y qué dan: Runas.luau).
+Config.RanurasRuna = { 1, 15, 30 } -- nivel al que se abre cada lugar para llevar una
+Config.TopeDefensa = 0.4 -- lo más que le quitan al daño que recibes las runas y el amuleto juntos
+Config.Renacer = { Espera = 300, Invulnerable = 2.5 } -- la runa de Ceniza
 
 -- La lava de la fortaleza: cuánto quita por segundo y desde qué altura ya no alcanza (para poder saltarla).
 Config.Lava = { Dano = 12, Altura = 4.6 }

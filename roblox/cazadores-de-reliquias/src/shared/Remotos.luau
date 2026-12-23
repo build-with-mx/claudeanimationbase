@@ -44,6 +44,7 @@ return {
 	Ponerse = evento("Ponerse"), -- puesto, jefe ("" = quitárselo)
 	Ajustar = evento("Ajustar"), -- ajuste, valor
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
+	Runa = evento("Runa"), -- lugar (1 a 3), jefe de la runa ("" = dejarlo vacío)
 	Probar = probar,
 	-- servidor -> cliente
 	Aviso = evento("Aviso"), -- texto, tipo, grupo
@@ -53,4 +54,5 @@ return {
 	Inventario = evento("Inventario"), -- reliquias (familia -> rareza) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
 	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma
+	Ronda = evento("Ronda"), -- cómo te fue contra un jefe entre varios (ver Interfaz.ronda)
 }

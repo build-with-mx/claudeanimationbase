@@ -123,6 +123,12 @@ for _, f in { "Hielo", "Espada", "Cosmos" } do
 	if a.Character.Humanoid.Health > 0 then table.insert(caidas, f) end
 end
 revisar("Muere con la animación elegida y vuelve a aparecer", muertes == 3 and #caidas == 3, muertes .. "/" .. #caidas)
+-- runas: un toque sube un nivel y el otro botón las quita
+abrir() M.avanzar(0.3) M.tocar(a, "🪨 Runa de Roca") M.avanzar(0.3) M.tocar(a, "🪨 Runa de Roca I") M.avanzar(0.3)
+revisar("El botón de cada runa la da y la sube", p().runas.JefePiedra == 2, p().runas.JefePiedra)
+M.tocar(a, "🧹 Quitar mis runas") M.avanzar(0.3)
+revisar("El otro las quita todas", next(p().runas) == nil and atr(a, "Runa_JefePiedra") == 0)
+M.pulsar(a, "Menu") M.avanzar(0.3)
 -- cofres y de cero
 p().cofres.elegido = 1 a:SetAttribute("Cofre_elegido", 1)
 M.remoto(a, "Probar", "cofres") M.avanzar(0.2)

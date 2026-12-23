@@ -40,11 +40,14 @@ teletransportar(equipo[2], 10, -500) M.avanzar(0.5)
 local cayo, segundos, muertes = peleaDeJefe("JefePiedra", equipo, 420)
 revisar("El Guardián cae ante 2 jugadores", cayo and #M.errores == 0, `{segundos} s de pelea, {muertes} muertes`)
 M.avanzar(0.5)
+local esencias = 0
 for _, j in equipo do
 	local e = J.estado(j)
 	local propio = e.partida.reliquias.Runas ~= nil
-	revisar("Premio para " .. j.Name, e.partida.mision > mision("jefe") and e.partida.monedas >= 200 and e.partida.esencias == 2 and e.partida.vencidos.JefePiedra == 1 and (propio or e.partida.intentos.JefePiedra == 1), `poder del jefe: {propio}, {e.partida.esencias} esencias`)
+	esencias += e.partida.esencias
+	revisar("Premio para " .. j.Name, e.partida.mision > mision("jefe") and e.partida.monedas >= 200 and (e.partida.esencias == 2 or e.partida.esencias == 3) and e.partida.vencidos.JefePiedra == 1 and (propio or e.partida.intentos.JefePiedra == 1), `poder del jefe: {propio}, {e.partida.esencias} esencias`)
 end
+revisar("El mejor de la ronda recibe una esencia más", esencias == 5, esencias)
 -- suerte acumulada
 local e = J.estado(uno)
 local peor = 0

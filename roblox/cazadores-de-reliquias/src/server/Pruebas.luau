@@ -7,6 +7,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
 local Datos = require(script.Parent.Datos)
 local Enemigos = require(script.Parent.Enemigos)
@@ -106,6 +107,18 @@ function ACCIONES.equipo(e)
 	Jugadores.mandarInventario(e)
 end
 
+function ACCIONES.runa(e, jefe)
+	if type(jefe) == "string" and Runas.Todas[jefe] then
+		Jugadores.darRuna(e.jugador, jefe)
+	end
+end
+
+function ACCIONES.sinRunas(e)
+	local nueva, p = Datos.nueva(), e.partida
+	p.runas, p.ranuras, p.faltas = nueva.runas, nueva.ranuras, nueva.faltas
+	Jugadores.cambiaronRunas(e)
+end
+
 local function vaciarCofres(e: Estado)
 	e.partida.cofres = {}
 	for nombre in e.jugador:GetAttributes() do
@@ -191,7 +204,7 @@ end
 
 function ACCIONES.cero(e)
 	e.partida = Datos.nueva()
-	e.pases, e.avisadas, e.recargas, e.sueltos = {}, {}, {}, {}
+	e.pases, e.avisadas, e.recargas, e.sueltos, e.renace = {}, {}, {}, {}, 0
 	vaciarCofres(e)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)

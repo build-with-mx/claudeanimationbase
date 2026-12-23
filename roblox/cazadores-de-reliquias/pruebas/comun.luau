@@ -77,6 +77,33 @@ local function mirar(j, p)
 	r.CFrame = M.CFrame.lookAt(r.Position, v3(p.X, r.Position.Y, p.Z))
 end
 local function atr(j, n) return j:GetAttribute(n) end
+-- Un archivo del juego dentro de FUENTES, por su camino. Para cambiarlo antes de M.iniciar (una versión con falla a propósito).
+local function fuente(camino)
+	local n = FUENTES
+	for _, parte in string.split(camino, "/") do
+		local sigue = nil
+		for _, h in n.children do if h.name == parte then sigue = h end end
+		if not sigue then return nil end
+		n = sigue
+	end
+	return n
+end
+-- Las piezas de un modelo propio, según su armado (src/server/Fichas).
+local function piezasDe(tipo)
+	local lista = {}
+	for n in string.gmatch(fuente("ServerScriptService/Juego/Fichas/" .. tipo).fuente, '{ n = "([%w_]+)"') do table.insert(lista, n) end
+	return lista
+end
+-- Su cuerpo tal como lo tiene dibujado la pantalla de `j`.
+local function cuerpoDe(j, tipo)
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Efectos" and f.d.lado == j then
+			local m = f:FindFirstChild("Cuerpo" .. tipo)
+			if m then return m end
+		end
+	end
+	return nil
+end
 -- Aprieta el golpe básico (1) o una de las habilidades (2 a 4) de lo que lleve en la mano. Con `tipo` ("arma" o "poder") lo saca antes.
 local function atacar(j, i, tipo)
 	if tipo then
