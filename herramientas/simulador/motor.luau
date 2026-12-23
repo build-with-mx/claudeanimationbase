@@ -949,7 +949,7 @@ end }
 Players.d.p.CharacterAutoLoads = true
 servicios.TextChatService.d.p.ChatVersion = Enum.ChatVersion.LegacyChatService
 servicios.Lighting.d.p.GlobalShadows, servicios.Lighting.d.p.LightingStyle, servicios.Lighting.d.p.PrioritizeLightingQuality = false, Enum.LightingStyle.Soft, false
-servicios.StarterPlayer.d.p.CameraMaxZoomDistance, servicios.StarterPlayer.d.p.EnableMouseLockOption = 400, true
+servicios.StarterPlayer.d.p.CameraMinZoomDistance, servicios.StarterPlayer.d.p.CameraMaxZoomDistance, servicios.StarterPlayer.d.p.EnableMouseLockOption = 0.5, 400, true
 met.Players = {
 	GetPlayers = function(s) local r = {} for _, h in s.d.hijos do if h.d.clase == "Player" then table.insert(r, h) end end return r end,
 	GetPlayerByUserId = function(s, id) for _, h in s.d.hijos do if h.d.p.UserId == id then return h end end return nil end,
@@ -961,11 +961,15 @@ local function copia(x, camino)
 	local t = type(x)
 	if t == "table" then
 		assert(getmetatable(x) == nil, "No se puede guardar un objeto de Roblox en " .. camino)
-		local r = {}
-		for k, v in x do r[k] = copia(v, camino .. "." .. tostring(k)) end
+		local r, n = {}, #x
+		for k, v in x do
+			-- se guarda como JSON: o lista sin huecos o diccionario con nombres
+			assert(if n > 0 then type(k) == "number" and k <= n else type(k) == "string", `Tabla que Roblox no guarda bien: {camino}.{tostring(k)}`)
+			r[k] = copia(v, camino .. "." .. tostring(k))
+		end
 		return r
 	end
-	assert(t ~= "function" and t ~= "thread" and not (t == "number" and x ~= x), "Dato imposible de guardar en " .. camino)
+	assert(t ~= "function" and t ~= "thread" and not (t == "number" and (x ~= x or math.abs(x) == math.huge)), "Dato imposible de guardar en " .. camino)
 	return x
 end
 M.copia = copia
@@ -1233,6 +1237,8 @@ function M.entrar(nombre, userId)
 	end
 	j.d.camara = crear("Camera")
 	j.d.camara.d.p.CameraType = Enum.CameraType.Custom
+	j.d.zoom = 13
+	j.d.p.CameraMinZoomDistance, j.d.p.CameraMaxZoomDistance = servicios.StarterPlayer.CameraMinZoomDistance, servicios.StarterPlayer.CameraMaxZoomDistance
 	j.d.camara.d.lado = j
 	lanzarEn("servidor", function() senalDe(Players.d, "PlayerAdded"):Fire(j) end)
 	for _, x in ps:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
@@ -1359,15 +1365,34 @@ end
 function M.tiempo() return T end
 function M.jugadores() return servicios.Players.d.hijos end
 M.camaraDe = {} -- [jugador] = función(raíz) → CFrame, para poner su cámara donde haga falta
+-- Zoom de cada quien en j.d.zoom (13 = normal, 0.5 = primera persona, donde Roblox no le dibuja su propio cuerpo).
+local function escondido(j, c, si)
+	if j.d.escondido == (if si then c else nil) then return end
+	j.d.escondido = if si then c else nil
+	lanzarEn(j, function() for _, x in c:GetDescendants() do if x:IsA("BasePart") or x:IsA("Decal") then x.LocalTransparencyModifier = if si then 1 else 0 end end end)
+end
 local function camaras()
 	for _, j in Players.d.hijos do
 		local cam = j.d.camara
 		local c = j.d.p.Character
 		local raiz = c and hijoLlamado(c.d, "HumanoidRootPart")
-		if cam and raiz and cam.d.p.CameraType ~= Enum.CameraType.Scriptable then -- la cámara normal sigue al personaje
+		if not (cam and raiz) then continue end
+		local suyo = j.d.loc and j.d.loc[j] or {} -- los límites que puso su propio aparato
+		j.d.zoom = math.clamp(j.d.zoom, suyo.CameraMinZoomDistance or j.d.p.CameraMinZoomDistance, suyo.CameraMaxZoomDistance or j.d.p.CameraMaxZoomDistance)
+		local sujeto = cam.d.p.CameraSubject
+		local persona = sujeto == nil or sujeto.d.clase == "Humanoid"
+		if not persona then escondido(j, c, false) end
+		if cam.d.p.CameraType ~= Enum.CameraType.Scriptable then -- la cámara normal sigue al personaje
 			local f = M.camaraDe[j]
 			local r = raiz.d.p.CFrame
-			cam.d.p.CFrame = if f then f(r) else CFrame.lookAt(r.Position - r.LookVector * 13 + v3(0, 6, 0), r.Position + v3(0, 2, 0))
+			local mira = r.Position + v3(0, 2, 0)
+			if j.d.zoom < 1 then
+				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(mira, mira + r.LookVector), CFrame.new(mira + r.LookVector * 0.5)
+			else
+				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(r.Position - r.LookVector * j.d.zoom + v3(0, 6, 0), mira), CFrame.new(mira)
+			end
+			if f then cam.d.p.CFrame = f(r) end
+			if persona then escondido(j, c, j.d.zoom < 1) end
 		end
 	end
 end

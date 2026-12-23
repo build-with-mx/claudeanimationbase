@@ -158,6 +158,12 @@ local director: ((number) -> (CFrame, number))? = nil
 local directorDesde = 0
 local function dirigir(f: (number) -> (CFrame, number))
 	director, directorDesde = f, os.clock()
+	-- Quien juega en primera persona no se dibuja a sí mismo. Si la cámara sigue a una pieza y no a la persona, Roblox lo vuelve a dibujar.
+	local cam, c = workspace.CurrentCamera, yo.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if cam and r and r:IsA("BasePart") then
+		cam.CameraSubject = r
+	end
 end
 function Cine.dirigiendo(): boolean
 	return director ~= nil
@@ -347,7 +353,7 @@ function Cine.iniciar()
 			cam.CFrame = cf
 			cam.Focus = cf * CFrame.new(0, 0, -10)
 			cam.FieldOfView = campo
-			local c = yo.Character -- quien juega en primera persona no se dibuja a sí mismo: en la escena sí debe verse
+			local c = yo.Character -- por si la cámara de Roblox alcanzó a esconder el cuerpo en este cuadro
 			for _, p in (if c then c:GetDescendants() else {}) :: { Instance } do
 				if p:IsA("BasePart") or p:IsA("Decal") then
 					p.LocalTransparencyModifier = 0

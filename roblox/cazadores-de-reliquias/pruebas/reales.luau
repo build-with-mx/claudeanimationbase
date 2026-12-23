@@ -33,6 +33,8 @@ local function golpe(m, dano, efecto, dur)
 	M.lanzarEn("servidor", function() Combate.golpear(e.entidad, m.entidad, dano, { familia = "Lanza", rareza = 1, fuerza = 1, efecto = efecto, duracion = dur }) end)
 end
 revisar("Los sonidos se bajan al entrar, no en el primer golpe", M.precargados > 30, M.precargados)
+local listos = M.servicios.SoundService:FindFirstChild("SonidosListos")
+revisar("…y se quedan listos toda la partida", listos ~= nil and #listos:GetChildren() > 30, listos and #listos:GetChildren())
 
 -- puntería con ratón: el clic sobre el cuerpo cuenta como ese enemigo, no como el suelo de atrás
 darReliquia(j, "Fuego", 1)
@@ -306,6 +308,20 @@ h0.Health = 0 M.avanzar(1)
 revisar("Al morir la cámara se queda contigo, no con la cabeza que rueda", suya.CameraSubject == r0)
 M.avanzar(7)
 revisar("Al volver sigue al cuerpo nuevo", vivo(j) and hum(j) ~= h0 and suya.CameraSubject == hum(j))
+local function escondidas() -- partes de su cuerpo que él mismo no ve
+	local n = 0
+	M.lanzarEn(j, function() for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") and x.LocalTransparencyModifier > 0 then n += 1 end end end)
+	return n
+end
+local function limites() local t M.lanzarEn(j, function() t = `{j.CameraMinZoomDistance} a {j.CameraMaxZoomDistance}` end) return t end
+M.camaraDe[j] = nil
+j.d.zoom = 0.5 M.avanzar(0.3)
+local antes1a = escondidas()
+hum(j).Health = 0 M.avanzar(1)
+revisar("En primera persona, al morir la cámara se aleja y ves tu derrota", antes1a > 10 and j.d.zoom >= 12 and escondidas() == 0, `escondidas {antes1a} → {escondidas()}, a {j.d.zoom}`)
+M.avanzar(7)
+revisar("…y al volver sigues en primera persona, sin quedarte fijo ahí", vivo(j) and j.d.zoom < 1 and escondidas() > 10 and limites() == "0.5 a 70", `a {j.d.zoom}, límites {limites()}`)
+j.d.zoom = 13 M.avanzar(0.2)
 
 -- el Cofre del Elegido nunca da un poder débil contra el primer jefe
 local dio, darObjeto = {}, J.darObjeto
@@ -321,13 +337,10 @@ for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") == 
 e.partida.nivel, e.partida.vencidos, e.partida.experiencia.Espada = 25, { JefePiedra = 1 }, Config.expHasta(9)
 M.lanzarEn("servidor", function() J.publicar(e) end)
 teletransportar(j, piedra.Position.X, piedra.Position.Z + 9) mirar(j, piedra.Position) M.avanzar(1)
-local function ocultar() for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") then x.LocalTransparencyModifier = 1 end end end
-local function escondidas() -- como lo ve su propio aparato
-	local n = 0
-	M.lanzarEn(j, function() for _, x in j.Character:GetDescendants() do if x:IsA("BasePart") and x.LocalTransparencyModifier > 0 then n += 1 end end end)
-	return n
-end
+j.d.zoom = 0.5 M.avanzar(0.3)
+local antes2a = escondidas()
 M.letrero(j, piedra) M.avanzar(0.6)
-M.lanzarEn(j, ocultar) M.avanzar(0.1)
-revisar("En una escena tu cuerpo se ve aunque juegues en primera persona", atr(j, "Jalando") ~= nil and escondidas() == 0, `{escondidas()} partes invisibles`)
+revisar("En una escena tu cuerpo se ve aunque juegues en primera persona", atr(j, "Jalando") ~= nil and antes2a > 10 and escondidas() == 0, `{antes2a} → {escondidas()} partes invisibles`)
+M.remoto(j, "Jalar", false) M.avanzar(0.6)
+revisar("…y si la dejas, tu vista vuelve a ser la de antes", atr(j, "Jalando") == nil and escondidas() > 10, `{escondidas()} partes invisibles`)
 fin()

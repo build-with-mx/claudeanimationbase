@@ -468,7 +468,7 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 local cuerpos: { [Model]: Cuerpo } = {}
 
 -- Las poses están medidas para un avatar normal, con la cadera a 2 del piso: uno alto cae más y uno bajito, menos.
-function Animaciones.estatura(personaje: Model): number
+local function estatura(personaje: Model): number
 	local h = personaje:FindFirstChildOfClass("Humanoid")
 	return if h and h.RigType == Enum.HumanoidRigType.R15 and h.HipHeight > 0.2 then h.HipHeight / 2 else 1
 end
@@ -497,7 +497,7 @@ local function preparar(personaje: Model): Cuerpo
 	end
 	local c: Cuerpo = {
 		juntas = {}, revisar = 0, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
-		guardia = {}, combo = 0, comboHora = 0, alto = Animaciones.estatura(personaje),
+		guardia = {}, combo = 0, comboHora = 0, alto = estatura(personaje),
 	}
 	buscarJuntas(personaje, c)
 	cuerpos[personaje] = c
@@ -657,8 +657,8 @@ local function mover(c: Cuerpo, ahora: number)
 		local reposo = c.guardia[nombre] or NADA
 		local extra = if a then muestra(a, nombre, t, c.desde[nombre] or NADA, reposo) else reposo
 		c.extra[nombre] = extra
-		if nombre == "Root" and c.alto ~= 1 then
-			extra = extra.Rotation + extra.Position * c.alto
+		if nombre == "Root" and extra.Y < 0 then -- sólo lo que baja al piso: lo que vuela va a donde se dibujan los efectos
+			extra += Vector3.new(0, extra.Y * (c.alto - 1), 0)
 		end
 		if c.muerto then
 			if junta:IsA("AnimationConstraint") and not (junta.Enabled and junta.IsKinematic) then
@@ -687,7 +687,7 @@ function Animaciones.iniciar()
 			if personaje.Parent then
 				if ahora >= c.revisar then
 					c.revisar = ahora + 0.5
-					c.alto = Animaciones.estatura(personaje) -- la ropa y las medidas llegan un momento después
+					c.alto = estatura(personaje) -- la ropa y las medidas llegan un momento después
 					buscarJuntas(personaje, c)
 				end
 				mover(c, ahora)

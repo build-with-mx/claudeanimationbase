@@ -617,6 +617,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 			local centro, cam = if quien then quien:FindFirstChild("HumanoidRootPart") else nil, workspace.CurrentCamera
 			if cam and centro and centro:IsA("BasePart") then
 				cam.CameraSubject = centro
+				if (cam.CFrame.Position - cam.Focus.Position).Magnitude < 2 then
+					yo.CameraMinZoomDistance = 12 -- jugaba en primera persona: se aleja para no quedar dentro del cuerpo
+				end
 			end
 			vencidoPor = nil
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
@@ -662,6 +665,7 @@ Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
 Remotos.Impulso.OnClientEvent:Connect(impulso)
 
 -- ===== Personaje =====
+local LEJOS = { Min = yo.CameraMinZoomDistance, Max = yo.CameraMaxZoomDistance }
 local function alAparecer(c: Model)
 	local h = c:WaitForChild("Humanoid") :: Humanoid
 	local function vida()
@@ -678,6 +682,12 @@ local function alAparecer(c: Model)
 	Cine.revivir()
 	pantallaLimpia(false)
 	Interfaz.acciones.Visible = not Menu.abierto()
+	if yo.CameraMinZoomDistance > 1 then -- y al volver, otra vez en primera persona
+		yo.CameraMinZoomDistance = LEJOS.Min
+		yo.CameraMaxZoomDistance = LEJOS.Min
+		task.wait(0.1)
+		yo.CameraMaxZoomDistance = LEJOS.Max
+	end
 end
 yo.CharacterAdded:Connect(alAparecer)
 if yo.Character then

@@ -54,6 +54,7 @@ local RENGLON, POR_RENGLON = 20, 70
 local function linea(t: string, y: number, color: Color3?): number
 	local alto = math.ceil((utf8.len(t) or #t) / POR_RENGLON) * RENGLON
 	local l = texto(contenido, t, UDim2.fromOffset(W - 8, alto), UDim2.fromOffset(4, y), true)
+	l.TextYAlignment = Enum.TextYAlignment.Top
 	l.TextColor3 = color or CLARO
 	return y + alto + 5
 end

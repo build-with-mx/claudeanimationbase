@@ -70,27 +70,31 @@ local function sonar(id: number, volumen: number, tono: number, dura: number, do
 	return s
 end
 Dibujo.sonar = sonar
--- Roblox baja cada sonido la primera vez que se usa, y entonces llega tarde. Se piden todos al entrar, sin detener nada.
+-- Roblox baja cada sonido la primera vez que se usa, y entonces llega tarde. Se piden todos al entrar, sin detener nada,
+-- y se quedan guardados sin sonar: si nadie usa un sonido, Roblox lo olvida y la siguiente vez llegaría tarde otra vez.
 function Dibujo.precargar(otros: { number })
-	local lista: { Instance } = {}
-	local function pedir(id: number)
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxassetid://" .. id
-		table.insert(lista, s)
-	end
-	for _, info in SONIDOS do
-		pedir(info.id)
-	end
-	for _, id in otros do
-		pedir(id)
-	end
-	task.spawn(function()
+	local listos = Instance.new("Folder")
+	listos.Name = "SonidosListos"
+	listos.Parent = SoundService
+	local function pedir(ids: { number })
+		local lista: { Instance } = {}
+		for _, id in ids do
+			local s = Instance.new("Sound")
+			s.SoundId = "rbxassetid://" .. id
+			s.Parent = listos
+			table.insert(lista, s)
+		end
 		pcall(function()
 			ContentProvider:PreloadAsync(lista)
 		end)
-		for _, s in lista do
-			s:Destroy()
-		end
+	end
+	local pelea = {}
+	for _, info in SONIDOS do
+		table.insert(pelea, info.id)
+	end
+	task.spawn(function()
+		pedir(pelea)
+		pedir(otros)
 	end)
 end
 function Dibujo.sonido(nombre: string, donde: Vector3?, tono: number?, volumen: number?)

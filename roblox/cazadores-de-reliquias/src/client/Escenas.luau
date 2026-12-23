@@ -72,14 +72,14 @@ local function estatua(personaje: Model, color: Color3, material: Enum.Material,
 	end
 end
 -- Pedazos que saltan de donde estaba el cuerpo y caen al suelo.
-local function pedazos(centro: Vector3, cuantos: number, fuerza: number, color: Color3, color2: Color3, material: Enum.Material, t: number)
+local function pedazos(centro: Vector3, piso: number, cuantos: number, fuerza: number, color: Color3, color2: Color3, material: Enum.Material, t: number)
 	local lista = {}
 	for i = 1, cuantos do
 		local tam = azar:NextNumber(0.45, 1.15)
 		local desde = centro + Vector3.new(azar:NextNumber(-1.2, 1.2), azar:NextNumber(-2.4, 2.4), azar:NextNumber(-0.6, 0.6))
 		local p = parte(BLOQUE, Vector3.new(tam, tam * azar:NextNumber(0.6, 1.4), tam), CFrame.new(desde), color:Lerp(color2, azar:NextNumber()), material)
 		local dir = azar:NextUnitVector() * fuerza + ARRIBA * fuerza * 0.7
-		lista[i] = { p = p, desde = desde, v = dir, giro = azar:NextUnitVector() * 9, suelo = centro.Y - 2.9 + tam / 2 }
+		lista[i] = { p = p, desde = desde, v = dir, giro = azar:NextUnitVector() * 9, suelo = piso + tam / 2 }
 		Dibujo.luego(t - 0.35, p, 0.3)
 	end
 	Dibujo.durante(t, function(f)
@@ -143,7 +143,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 			task.wait(0.13)
 		end
 		deshacer(d.personaje, 0)
-		pedazos(d.centro, 18, if arena then 5 else 9, color, color:Lerp(NEGRO, 0.35), if arena then Enum.Material.Sand else PIEDRA, 1.7)
+		pedazos(d.centro, d.pie.Y - 0.1, 18, if arena then 5 else 9, color, color:Lerp(NEGRO, 0.35), if arena then Enum.Material.Sand else PIEDRA, 1.7)
 		Dibujo.particulas(d.centro, color, color, 20, 12, 2, 1, Dibujo.HUMO, 6)
 		sonido("derrumbe", d.centro, 1.3)
 	end },
@@ -180,7 +180,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		end
 		bloque:Destroy()
 		deshacer(d.personaje, 0)
-		pedazos(d.centro, 20, 13, d.c1, BLANCO, HIELO, 1.5)
+		pedazos(d.centro, d.pie.Y - 0.1, 20, 13, d.c1, BLANCO, HIELO, 1.5)
 		Dibujo.astillas(d.centro, d.c1, BLANCO, 14, 9, 0.4)
 		Dibujo.estrella(d.centro, 9, d.c1, 0.3, 8)
 		sonido("chasquido", d.centro, 0.7, 1.6)
@@ -290,9 +290,11 @@ function Escenas.caida(personaje: Model, familia: string?, pos: Vector3)
 	local con = if familia and Habilidades.Familias[familia] then familia else "Espada"
 	local f, m = Habilidades.Familias[con], MUERTES[CUAL[con]]
 	local base = if r and r:IsA("BasePart") then r.CFrame else CFrame.new(pos)
+	local h = personaje:FindFirstChildOfClass("Humanoid")
+	local alPiso = if h and r and r:IsA("BasePart") and h.RigType == Enum.HumanoidRigType.R15 then h.HipHeight + r.Size.Y / 2 else 3
 	Animaciones.morir(personaje, m.pose)
 	m.f({
-		personaje = personaje, centro = base.Position, pie = base.Position - ARRIBA * (2.8 * Animaciones.estatura(personaje)), base = base, familia = con,
+		personaje = personaje, centro = base.Position, pie = base.Position - ARRIBA * (alPiso - 0.2), base = base, familia = con,
 		c1 = f.color, c2 = f.color2,
 	})
 end
