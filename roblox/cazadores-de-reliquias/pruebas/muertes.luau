@@ -25,6 +25,15 @@ local function caer(familia)
 	M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 9000, { familia = familia, rareza = 1, fuerza = 1 }) end)
 	return t
 end
+-- Para `j`, el cuerpo sigue obedeciendo a sus articulaciones: Roblox las suelta al morir (trapo) y hay que devolverlas.
+local function firme(cuerpo, j)
+	for _, h in cuerpo.d.rig do
+		local q = h.junta.d
+		local mio = q.loc and q.loc[j] or {}
+		if not ((mio.IsKinematic or q.p.IsKinematic) and (mio.Enabled or q.p.Enabled)) then return false end
+	end
+	return true
+end
 local mal, invisibles, detalles = {}, {}, {}
 for n, f in Hab.Orden do
 	M.lanzarEn(a, function() end)
@@ -33,6 +42,7 @@ for n, f in Hab.Orden do
 	local cuerpo = b.Character
 	M.avanzar(0.6)
 	if hum(b).Health > 0 or not raiz(b).Anchored or raiz(b).Position.Y > 4 then table.insert(mal, f) end
+	if not (firme(cuerpo, a) and firme(cuerpo, b) and firme(cuerpo, c)) then table.insert(mal, f .. " cae como trapo") end
 	if not letrero(b, "TE VENCIÓ ANA") or not letrero(a, "VENCISTE A BETO") then table.insert(detalles, f .. " sin letrero") end
 	local de = memes(a, t)
 	local suyos = memes(b, t)

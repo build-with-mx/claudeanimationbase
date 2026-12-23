@@ -3,6 +3,7 @@
 -- El cliente ve su información por atributos del Player; aquí se decide todo.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -69,9 +70,23 @@ function Jugadores.posicion(j: Player): Vector3?
 	local e, c, h = estados[j], j.Character, humanoide(j)
 	local r = if c then c:FindFirstChild("HumanoidRootPart") else nil
 	if e and not e.muerto and h and h.Health > 0 and r and r:IsA("BasePart") then
-		return r.Position
+		local p = r.Position
+		if math.isfinite(p.X + p.Y + p.Z) then -- un tramposo puede mandar una posición imposible (NaN)
+			return p
+		end
 	end
 	return nil
+end
+
+-- Único modo permitido de mover a alguien lejos de golpe. Por la conexión, su aparato puede seguir mandando un momento la
+-- posición de antes: como la buena ya quedó anotada, `vigilar` no lo regresa.
+function Jugadores.llevar(e: Estado, cf: CFrame)
+	local c = e.jugador.Character
+	if c then
+		e.ultimaPos = cf.Position
+		e.sospechas = 0
+		c:PivotTo(cf)
+	end
 end
 
 -- Lo que suma el equipo de jefes que llevas puesto.
@@ -573,7 +588,33 @@ local function detener(h: Humanoid, r: BasePart)
 	r.CFrame = CFrame.lookAt(pos, pos + frente)
 end
 
+-- Roblox convierte en trapo el cuerpo de quien muere: se le devuelven las articulaciones para su animación de muerte.
+local function firme(personaje: Model)
+	for _, d in personaje:GetDescendants() do
+		if d:IsA("AnimationConstraint") then
+			d.IsKinematic = true
+			d.Enabled = true
+		end
+	end
+end
+
 -- ===== Aparecer =====
+-- Crea el personaje. Si Roblox falla, insiste: sin esto el jugador se quedaría mirando su cuerpo para siempre.
+local function crearPersonaje(j: Player)
+	local antes, espera = j.Character, 1
+	while j.Parent and j.Character == antes do
+		local ok, err = pcall(function()
+			j:LoadCharacterAsync()
+		end)
+		if ok then
+			return
+		end
+		warn("[Jugadores] No se pudo crear el personaje:", err)
+		task.wait(espera)
+		espera = math.min(espera + 1, 5)
+	end
+end
+
 local function alAparecer(e: Estado, personaje: Model)
 	local h = personaje:WaitForChild("Humanoid", 10)
 	if not (h and h:IsA("Humanoid")) then
@@ -619,13 +660,13 @@ local function alAparecer(e: Estado, personaje: Model)
 			detener(h, r)
 			Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position })
 		end
+		firme(personaje)
+		task.delay(0.1, firme, personaje) -- por si Roblox suelta el cuerpo después de avisar
 		derrotaPvP(e)
 		task.wait(Config.Jugador.Reaparece)
 		local j = e.jugador
-		if j.Parent and estados[j] == e and j.Character == personaje then
-			pcall(function()
-				j:LoadCharacterAsync()
-			end)
+		if estados[j] == e and j.Character == personaje then
+			crearPersonaje(j)
 		end
 	end)
 end
@@ -642,6 +683,11 @@ local function alEntrar(j: Player)
 		if puedeGuardar then
 			Datos.guardar(j.UserId, partida, true)
 		end
+		return
+	end
+	if not puedeGuardar and not RunService:IsStudio() then
+		-- Dejarlo jugar en blanco sería peor: perdería todo lo que haga. En Studio sí se puede, para probar sin publicar.
+		j:Kick("No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.")
 		return
 	end
 	local e: Estado = nil :: any -- se llena abajo; las funciones de la entidad lo usan después
@@ -708,12 +754,12 @@ local function alEntrar(j: Player)
 	j.CharacterAdded:Connect(function(personaje)
 		alAparecer(e, personaje)
 	end)
-	j:LoadCharacterAsync()
+	crearPersonaje(j)
 	if Jugadores.alCargar then
 		Jugadores.alCargar(j)
 	end
 	if not puedeGuardar then
-		Jugadores.aviso(j, "⚠️ No se pudo abrir tu partida guardada: esta vez no se guardará", "mal")
+		Jugadores.aviso(j, "🧪 Prueba en Studio: aquí el progreso no se guarda", "bien")
 	end
 end
 
@@ -808,13 +854,11 @@ local function usarObjeto(j: Player, id: string)
 		e.ultima.Objeto = ahora + Config.EsperaObjeto
 		Combate.efecto("objeto", pos, { quien = j.UserId, pos = pos, objeto = id })
 		task.wait(3)
-		local c = j.Character
-		if estados[j] ~= e or e.muerto or not c or ent.golpeado > ahora or (e.partida.consumibles[id] or 0) < 1 then
+		if estados[j] ~= e or e.muerto or not j.Character or ent.golpeado > ahora or (e.partida.consumibles[id] or 0) < 1 then
 			Jugadores.aviso(j, "Te golpearon: la piedra no funcionó", "mal")
 			return
 		end
-		e.ultimaPos = nil -- este viaje sí está permitido
-		c:PivotTo(CFrame.new(0, 4, 30))
+		Jugadores.llevar(e, CFrame.new(0, 4, 30))
 	end
 	e.ultima.Objeto = os.clock() + Config.EsperaObjeto
 	e.partida.consumibles[id] -= 1
@@ -962,10 +1006,8 @@ local function vigilar(e: Estado)
 	end
 	if antes and Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude > 160 then
 		e.sospechas += 1
-		local c = e.jugador.Character
-		if e.sospechas >= 2 and c then
-			c:PivotTo(CFrame.new(antes))
-			e.sospechas = 0
+		if e.sospechas >= 2 then
+			Jugadores.llevar(e, CFrame.new(antes))
 		end
 		return
 	end

@@ -39,7 +39,7 @@ export type Partida = {
 	victorias: number,
 }
 
-local CANDADO_VENCE = 10 * 60
+local CANDADO_VENCE = 4 * 60 -- se renueva en cada guardado automático (90 s): si pasa esto, aquel servidor se cayó
 local SERVIDOR = if RunService:IsStudio() then "studio-" .. HttpService:GenerateGUID(false) else game.JobId
 
 local almacen: DataStore? = nil
@@ -189,7 +189,7 @@ end
 
 local enFila: { [number]: number } = {} -- escrituras sin terminar de cada jugador
 
--- Devuelve la partida y si se podrá guardar (false = se juega, pero esta vez no se guarda).
+-- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco).
 function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boolean)
 	local store = almacen
 	if not store then

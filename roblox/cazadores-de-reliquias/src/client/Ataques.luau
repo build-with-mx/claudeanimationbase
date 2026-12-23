@@ -8,6 +8,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 
@@ -219,14 +220,8 @@ local function mirando(d: Datos, inclinado: number): CFrame
 	return CFrame.lookAt(c, c + d.dir) * CFrame.Angles(0, 0, math.rad(inclinado))
 end
 -- Los golpes básicos alternan de lado, igual que la animación.
-local lados: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local function otroLado(d: Datos): number
-	local q = d.quien
-	local lado = if q and lados[q] == 1 then -1 else 1
-	if q then
-		lados[q] = lado
-	end
-	return lado
+	return if Animaciones.paso(d.quien) % 2 == 1 then 1 else -1
 end
 -- Alas de luz pegadas a la espalda: vuelan con quien embiste. `alto` = altura de la pluma de arriba.
 local function alas(d: Datos, tam: number, alto: number, color: Color3, color2: Color3, t: number)

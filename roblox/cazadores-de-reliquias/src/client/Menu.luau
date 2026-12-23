@@ -582,15 +582,32 @@ for i, p in PESTANAS do
 	end)
 end
 
+-- Botones de la pestaña abierta, en el orden en que se pintan.
+local function botones(): { Instance }
+	local lista: { Instance } = {}
+	for _, d in contenido:GetDescendants() do
+		if d:IsA("GuiButton") then
+			table.insert(lista, d)
+		end
+	end
+	return lista
+end
 function pintar()
 	if not menu.Visible then
 		return
 	end
+	-- Con mando, el botón elegido se borra al repintar: después se elige el que quede en su lugar.
+	local elegido = GuiService.SelectedObject
+	local lugar = if elegido then table.find(botones(), elegido) else nil
 	contenido:ClearAllChildren()
 	for nombre, b in pestanas do
 		b.BackgroundColor3 = if nombre == pestana then Color3.fromRGB(150, 100, 50) else PANEL
 	end
 	contenido.CanvasSize = UDim2.fromOffset(0, PINTORES[pestana]())
+	if lugar then
+		local nuevos = botones()
+		GuiService.SelectedObject = (nuevos[math.min(lugar, #nuevos)] or pestanas[pestana]) :: GuiObject
+	end
 end
 
 function Menu.abierto(): boolean
@@ -598,6 +615,7 @@ function Menu.abierto(): boolean
 end
 function Menu.cerrar()
 	menu.Visible = false
+	Interfaz.despejar("menu", false)
 	Interfaz.acciones.Visible = true
 	GuiService.SelectedObject = nil
 end
@@ -609,6 +627,7 @@ function Menu.abrir(a: string?)
 		pestana = "Mejoras"
 	end
 	menu.Visible = true
+	Interfaz.despejar("menu", true)
 	Interfaz.acciones.Visible = false -- en celular el menú tapa los ataques
 	pintar()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then

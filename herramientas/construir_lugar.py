@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sourcemap import desde_arbol  # noqa: E402
 
 SCRIPTS = {"Script", "LocalScript", "ModuleScript"}
+ENUMS = {"ScreenOrientation": {"LandscapeSensor": 2}}  # en el archivo van como número
 _contador = 0
 
 
@@ -33,9 +34,12 @@ def item(raiz: Path, nodo: dict, arbol: dict) -> str:
     clase = nodo["className"]
     props = f'<string name="Name">{escape(nodo["name"])}</string>'
     for nombre, valor in arbol.get("$properties", {}).items():
-        if not isinstance(valor, bool):
-            raise ValueError(f"{nodo['name']}.{nombre}: sólo se admiten propiedades true/false")
-        props += f'<bool name="{nombre}">{str(valor).lower()}</bool>'
+        if isinstance(valor, bool):
+            props += f'<bool name="{nombre}">{str(valor).lower()}</bool>'
+        elif valor in ENUMS.get(nombre, {}):
+            props += f'<token name="{nombre}">{ENUMS[nombre][valor]}</token>'
+        else:
+            raise ValueError(f"{nodo['name']}.{nombre}: sólo se admiten propiedades true/false y las de ENUMS")
     if clase in SCRIPTS:
         rutas = [p for p in nodo.get("filePaths", []) if p.endswith((".luau", ".lua"))]
         fuente = (raiz / rutas[0]).read_text(encoding="utf-8") if rutas else ""

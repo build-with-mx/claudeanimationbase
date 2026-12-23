@@ -64,10 +64,8 @@ end
 
 function ACCIONES.ir(e, lugar)
 	local cf = if type(lugar) == "string" then lugares[lugar] else nil
-	local c = e.jugador.Character
-	if cf and c then
-		e.ultimaPos = nil -- este viaje sí está permitido
-		c:PivotTo(cf)
+	if cf then
+		Jugadores.llevar(e, cf)
 	end
 end
 

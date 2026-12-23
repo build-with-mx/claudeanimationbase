@@ -18,7 +18,7 @@ local Modelos = require(script.Parent:WaitForChild("Modelos"))
 local Visuales = {}
 local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
 
-type Hueso = { p: BasePart, base: CFrame, grupo: string, pivote: Vector3?, fase: number }
+type Hueso = { p: BasePart, base: CFrame, grupo: string, pivote: Vector3?, fase: number, color: Color3? } -- color: el suyo, mientras parpadea en blanco
 -- Articulaciones del lado derecho (el izquierdo es el espejo).
 type Esqueleto = { hombro: Vector3, codo: Vector3, cadera: Vector3, rodilla: Vector3, mano: Vector3 }
 type Pose = { [string]: number } -- grados: hD/hI hombros, cD/cI codos, zD/zI abrir brazos, tX/tY torso, m muñeca; alza en studs
@@ -1139,7 +1139,6 @@ function Visuales.iniciar()
 	end)
 
 	local blanco = Color3.new(1, 1, 1)
-	local colores: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
 	RunService.PreRender:Connect(function(dt)
 		local cam = workspace.CurrentCamera
 		if not cam then
@@ -1155,12 +1154,13 @@ function Visuales.iniciar()
 			if c.destello > 0 then
 				local encendido = ahora < c.destello
 				for _, h in c.huesos do
-					if encendido and not colores[h.p] then
-						colores[h.p] = h.p.Color
+					local suyo = h.color
+					if encendido and not suyo then
+						h.color = h.p.Color
 						h.p.Color = blanco
-					elseif not encendido and colores[h.p] then
-						h.p.Color = colores[h.p]
-						colores[h.p] = nil
+					elseif not encendido and suyo then
+						h.p.Color = suyo
+						h.color = nil
 					end
 				end
 				if not encendido then

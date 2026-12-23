@@ -1,9 +1,11 @@
 --!strict
 -- Pantalla de juego: vida, energía, ataques, misión, avisos, jefe, premios y el «¡JALA!» de las armas escondidas.
 -- El menú (reliquias, mejoras, altar, equipo…) está en Menu.luau.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -67,13 +69,13 @@ local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235))
 local exp, expTxt = barra(82, 19, Color3.fromRGB(235, 180, 60))
 
 -- ===== Misión, zona y avisos =====
-local mision = marco(gui, UDim2.fromOffset(430, 38), UDim2.new(0.5, -215, 0, 10), FONDO, 0.25)
+local mision = marco(gui, UDim2.fromOffset(430, 38), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
 redondo(mision, 10)
 local misionTxt = texto(mision, "", UDim2.new(1, -20, 1, -12), UDim2.fromOffset(10, 6))
-local zona = texto(gui, "", UDim2.fromOffset(620, 44), UDim2.new(0.5, -310, 0, 92))
+local zona = texto(gui, "", UDim2.fromOffset(480, 44), UDim2.new(0.5, 0, 0, 92))
 zona.TextTransparency = 1
 zona.TextStrokeTransparency = 1
-local avisos = marco(gui, UDim2.fromOffset(480, 160), UDim2.new(0.5, -240, 0, 142))
+local avisos = marco(gui, UDim2.fromOffset(480, 160), UDim2.new(0.5, 0, 0, 142))
 local lista = Instance.new("UIListLayout")
 lista.HorizontalAlignment = Enum.HorizontalAlignment.Center
 lista.Padding = UDim.new(0, 4)
@@ -91,7 +93,7 @@ function Interfaz.avisar(t: string, tipo: string)
 	if hijos >= 4 then
 		return
 	end
-	local a = texto(avisos, t, UDim2.fromOffset(470, 32), UDim2.new())
+	local a = texto(avisos, t, UDim2.new(1, -10, 0, 32), UDim2.new())
 	a.BackgroundColor3 = COLORES[tipo] or COLORES.bien
 	a.BackgroundTransparency = 0.1
 	redondo(a, 9)
@@ -115,7 +117,7 @@ function Interfaz.zona(nombre: string, peligro: boolean)
 end
 
 -- ===== Jefe =====
-local jefe = marco(gui, UDim2.fromOffset(480, 34), UDim2.new(0.5, -240, 0, 54), FONDO, 0.1)
+local jefe = marco(gui, UDim2.fromOffset(480, 34), UDim2.new(0.5, 0, 0, 54), FONDO, 0.1)
 redondo(jefe, 9)
 local jefeBorde = borde(jefe, ORO, 2)
 local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), ORO)
@@ -167,7 +169,7 @@ end
 local secciones: { [string]: Seccion } = { arma = seccion(), poder = seccion() }
 local esquiva = ranura(acciones)
 esquiva.icono.Text = "👟"
-local botonMenu = boton(gui, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.new(1, -132, 0, 10), Color3.fromRGB(150, 100, 50))
+local botonMenu = boton(gui, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
 relleno(botonMenu, 0.14)
 local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14, 0, -14))
 local function botonesDe(tipo: string): { GuiButton }
@@ -188,8 +190,55 @@ local function aparato(): string
 	return if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"
 end
 
--- Abajo al centro va la barra normal de Roblox: todo esto queda por encima y a la derecha.
+local tarjeta = marco(gui, UDim2.fromOffset(360, 140), UDim2.fromOffset(12, 174), FONDO, 0.05) -- premio conseguido (más abajo se llena)
+
+-- ===== Lo que ya trae Roblox =====
+-- La barra de objetos (abajo al centro), la lista de jugadores (arriba a la derecha) y el chat se dibujan SIEMPRE encima de lo nuestro.
+-- Por eso todo lo nuestro va en los huecos: ataques abajo a la derecha; vida, menú y premios arriba a la izquierda.
+local function acomodarChat(tactil: boolean, alto: number) -- alto: lo que queda libre abajo de la tarjeta de premio
+	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	if chat then -- en pantallas táctiles, abajo taparía el control de caminar
+		chat.VerticalAlignment = if tactil then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+		chat.WidthScale = if tactil then 1 else 0.62
+		chat.HeightScale = if tactil then 1 else math.clamp((alto - 60) / 275, 0.5, 0.8) -- mide 275 px, más la caja donde se escribe
+	end
+end
+-- Con el menú abierto y en las escenas se esconden, para que no tapen botones.
+local estorban: { [string]: boolean } = {}
+local function prenderRoblox(): boolean
+	local si = next(estorban) == nil
+	GuiService.TouchControlsEnabled = si
+	return (pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) -- la vida tiene su propia barra
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, si)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, si)
+		if si or aparato() ~= "tactil" then -- en pantallas táctiles el chat ya está cerrado
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, si)
+		end
+	end))
+end
+function Interfaz.despejar(motivo: string, si: boolean)
+	estorban[motivo] = if si then true else nil
+	prenderRoblox()
+end
+task.spawn(function() -- al entrar, Roblox puede tardar un momento en tenerlos listos
+	local chatListo = aparato() ~= "tactil"
+	for _ = 1, 20 do
+		local listo = prenderRoblox()
+		chatListo = chatListo or (pcall(function()
+			StarterGui:SetCore("ChatActive", false) -- en celular y tablet el chat empieza cerrado: se abre con su botón de arriba
+		end))
+		if listo and chatListo then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
 local tamanos: { UIScale } = {}
+local centro = 480 -- ancho que queda libre en medio, arriba
+for _, g in { mision, jefe, zona, avisos } :: { GuiObject } do
+	g.AnchorPoint = Vector2.new(0.5, 0)
+end
 for _, g in { secciones.arma.marco, secciones.poder.marco, esquiva.boton } :: { GuiObject } do
 	g.AnchorPoint = Vector2.new(1, 1)
 	local e = Instance.new("UIScale")
@@ -201,9 +250,20 @@ local function acomodar()
 	local cam = workspace.CurrentCamera
 	local vp = if cam then cam.ViewportSize else Vector2.new(1100, 640)
 	local libre = 78 -- alto de la barra de Roblox
-	if modo == "tactil" then -- y del botón de saltar, que termina a 90 px en celular y a 140 px en tablet
-		libre = if math.min(vp.X, vp.Y) <= 500 then 98 else 148
+	if modo == "tactil" then -- y del botón de saltar, que empieza a 90 px del borde en celular y a 210 px en tablet
+		libre = if math.min(vp.X, vp.Y) <= 500 then 98 else 218
 	end
+	-- La lista de jugadores ocupa unos 324 px (en celular no sale): lo de en medio se angosta para no quedar debajo.
+	centro = if math.min(vp.X, vp.Y) <= 500 then 480 else math.clamp(gui.AbsoluteSize.X / escala.Scale - 668 / escala.Scale, 300, 480)
+	mision.Size = UDim2.fromOffset(math.min(centro, 430), 38)
+	jefe.Size = UDim2.fromOffset(centro, 34)
+	zona.Size = UDim2.fromOffset(centro, 44)
+	avisos.Size = UDim2.fromOffset(centro, 160)
+	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo.
+	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
+	botonMenu.Position = if cabe then UDim2.fromOffset(292, 10) else UDim2.fromOffset(12, 120)
+	tarjeta.Position = UDim2.fromOffset(12, if cabe then 120 else 174)
+	acomodarChat(modo == "tactil", gui.AbsoluteSize.Y - 314 * escala.Scale)
 	local f = if modo == "tactil" then 1.2 else 1
 	for _, e in tamanos do
 		e.Scale = f
@@ -222,6 +282,7 @@ local function acomodar()
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
 escala:GetPropertyChangedSignal("Scale"):Connect(acomodar)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(acomodar)
 acomodar()
 
 local function equipada(tipo: string): (string?, number)
@@ -282,7 +343,6 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 end
 
 -- ===== Botín conseguido =====
-local tarjeta = marco(gui, UDim2.fromOffset(360, 140), UDim2.fromOffset(12, 120), FONDO, 0.05)
 redondo(tarjeta, 16)
 local tarjetaBorde = borde(tarjeta, BLANCO, 4)
 local tIcono = texto(tarjeta, "", UDim2.fromOffset(90, 90), UDim2.fromOffset(14, 25))
@@ -370,7 +430,8 @@ function Interfaz.golpeJalon()
 end
 
 -- Lista de lo que pide un arma escondida, con lo que ya cumples.
-local faltan = marco(gui, UDim2.fromOffset(440, 214), UDim2.new(0.5, -220, 0.5, -130), FONDO, 0.06)
+local faltan = marco(gui, UDim2.fromOffset(440, 214), UDim2.new(0.5, 0, 0.5, -130), FONDO, 0.06)
+faltan.AnchorPoint = Vector2.new(0.5, 0)
 redondo(faltan, 16)
 borde(faltan, Color3.fromRGB(170, 120, 255), 3)
 faltan.Visible = false
@@ -389,7 +450,8 @@ function Interfaz.requisitos(id: string)
 		local ya, tiene = Config.cumple(yo, r)
 		texto(faltan, `{if ya then "✅" else "❌"} {r.texto}{if ya or r.valor == 1 then "" else ` ({tiene}/{r.valor})`}`, UDim2.new(1, -40, 0, 28), UDim2.fromOffset(20, 50 + i * 38), true)
 	end
-	faltan.Position = UDim2.new(0.5, if aparato() == "tactil" then -314 else -220, 0.5, -130) -- en el celular, sin tapar los botones
+	faltan.Size = UDim2.fromOffset(math.min(centro, 440), 214)
+	faltan.Position = UDim2.new(0.5, if aparato() == "tactil" then -94 else 0, 0.5, -130) -- en el celular, sin tapar los botones
 	faltan.Visible = true
 	Efectos.sonido("choque", nil, 0.6)
 	task.delay(5, function()
@@ -447,17 +509,5 @@ yo.AttributeChanged:Connect(function(nombre)
 	end
 end)
 refrescar()
-
-task.spawn(function() -- la vida tiene su propia barra; la barra de objetos es la normal de Roblox
-	for _ = 1, 10 do
-		if pcall(function()
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
-		end) then
-			break
-		end
-		task.wait(0.5)
-	end
-end)
 
 return Interfaz

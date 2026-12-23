@@ -429,7 +429,8 @@ local POR_CLASE = {
 	Decal = function(p) p.Transparency, p.Color3 = 0, BLANCO end,
 	Camera = function(p) p.CFrame, p.Focus, p.FieldOfView, p.CameraType = CFrame.new(0, 20, 60), CFrame.new(), 70, Enum.CameraType.Custom end,
 	InputContext = function(p) p.Enabled, p.Priority, p.Sink = true, 1000, false end,
-	AnimationConstraint = function(p) p.Transform = CFrame.new() end,
+	AnimationConstraint = function(p) p.Transform, p.IsKinematic, p.Enabled = CFrame.new(), true, true end,
+	ChatWindowConfiguration = function(p) p.Enabled, p.VerticalAlignment, p.WidthScale, p.HeightScale = true, Enum.VerticalAlignment.Top, 1, 1 end,
 	Animator = function(p) p.EvaluationThrottled = false end,
 	Attachment = function(p) p.CFrame = CFrame.new() end,
 	IntValue = function(p) p.Value = 0 end,
@@ -527,6 +528,14 @@ local function ponerPadre(self, nuevo)
 		if x then if d.lado then x:FireAqui(self) else x:Fire(self) end end
 	end
 end
+-- Con BreakJointsOnDeath = false, Roblox suelta las articulaciones de quien muere (cae como un trapo) hasta que alguien las devuelva.
+local function trapo(c)
+	for _, h in c.d.rig or {} do
+		local q = h.junta.d
+		q.p.IsKinematic, q.p.Enabled = false, false
+		for _, mio in q.loc or {} do mio.IsKinematic, mio.Enabled = nil, nil end
+	end
+end
 -- El cuerpo propio lo mueve su dueño y eso sí le llega a los demás.
 local FISICA = { CFrame = true, Position = true, AssemblyLinearVelocity = true }
 Inst.__newindex = function(self, k, v)
@@ -559,7 +568,10 @@ Inst.__newindex = function(self, k, v)
 		if v == d.p.Health then return end
 		d.p.Health = v
 		senalDe(d, "HealthChanged"):Fire(v)
-		if v <= 0 then senalDe(d, "Died"):Fire() end
+		if v <= 0 then
+			senalDe(d, "Died"):Fire()
+			if not d.p.BreakJointsOnDeath and d.padre then trapo(d.padre) end
+		end
 		return
 	end
 	if d.clase == "UserInputService" or d.p[k] ~= v then
@@ -851,6 +863,10 @@ M.coreGui = {} -- qué partes de la pantalla de Roblox tiene prendidas cada quie
 met.StarterGui = { SetCoreGuiEnabled = function(_, que, si)
 	M.coreGui[lado] = M.coreGui[lado] or {}
 	M.coreGui[lado][que.Name] = si
+end, SetCore = function(_, que, valor)
+	if T < 1.5 then error(`SetCore: {que} todavía no está listo`) end -- como en Roblox: hay que insistir
+	M.coreGui[lado] = M.coreGui[lado] or {}
+	M.coreGui[lado][que] = valor
 end }
 -- Pases de juego de mentira: M.pases[userId][idDelPase] = true. M.pasesCaidos = cuántas consultas fallan.
 M.pases, M.pasesCaidos, M.compras = {}, 0, {}
@@ -880,9 +896,9 @@ servicios.UserInputService.d.p.PreferredInput = Enum.PreferredInput.Touch
 met.UserInputService = {
 	GetFocusedTextBox = function() return nil end,
 	GetMouseLocation = function() return M.raton or v2(640, 360) end,
-	IsMouseButtonPressed = function() return false end,
+	IsMouseButtonPressed = function() return M.apretado == true end,
 }
-met.PlayerGui = { GetGuiObjectsAtPosition = function() return {} end }
+crear("ChatWindowConfiguration").Parent = servicio("TextChatService")
 met.Camera = { ViewportPointToRay = function(s) return { Origin = s.CFrame.Position, Direction = s.CFrame.LookVector } end }
 Players.d.p.CharacterAutoLoads = true
 met.Players = {
@@ -1030,9 +1046,11 @@ end
 -- Coloca cada pieza del cuerpo según sus articulaciones, como las ve `quien`.
 local function posar(c, quien)
 	for _, h in c.d.rig or {} do
-		local loc = h.junta.d.loc
-		local t = loc and loc[quien] and loc[quien].Transform or h.junta.d.p.Transform
-		h.pieza.d.p.CFrame = h.de.d.p.CFrame * h.c0 * t * h.c1
+		local q = h.junta.d
+		local mio = q.loc and q.loc[quien] or {}
+		if (mio.IsKinematic or q.p.IsKinematic) and (mio.Enabled or q.p.Enabled) then
+			h.pieza.d.p.CFrame = h.de.d.p.CFrame * h.c0 * (mio.Transform or q.p.Transform) * h.c1
+		end
 	end
 end
 -- El Animator de Roblox vuelve a poner la pose base en cada cuadro (caminar o quieto); si el personaje murió ya no lo hace.
@@ -1052,7 +1070,13 @@ local function poseBase(c)
 		d.loc = nil
 	end
 end
-met.Player = { LoadCharacterAsync = function(j)
+M.fallosPersonaje = 0 -- cuántas veces falla crear un personaje
+M.expulsados = {} -- [UserId] = mensaje que vio al salir
+met.Player = { Kick = function(j, mensaje)
+	M.expulsados[j.UserId] = mensaje
+	task.delay(0.05, function() M.salir(j) end)
+end, LoadCharacterAsync = function(j)
+	if M.fallosPersonaje > 0 then M.fallosPersonaje -= 1 error("Roblox no pudo crear el personaje (a propósito)") end
 	local viejo = j.d.p.Character
 	if viejo then viejo:Destroy() end
 	task.wait(0.05)
@@ -1369,23 +1393,47 @@ local function pieza(cf0, tam, color, material, transp, forma, extra)
 	return { c.x, c.y, c.z, c.a, c.b, c.c, c.d, c.e, c.f, c.g, c.h, c.i, tam.X, tam.Y, tam.Z, color.R, color.G, color.B, transp, forma, material, extra or "" }
 end
 local function rgba(c, a) return { math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255), a } end
+-- Dónde queda un objeto de pantalla dentro del rectángulo de su padre: x, y, ancho, alto y escala de lo que lleva dentro.
+local function caja(g, px, py, pw, ph, esc)
+	local propia = g:FindFirstChildOfClass("UIScale")
+	local k = if propia then propia.Scale else 1
+	local tam, pos, ap = g.Size, g.Position, g.AnchorPoint
+	local w, h = (tam.X.Scale * pw + tam.X.Offset * esc) * k, (tam.Y.Scale * ph + tam.Y.Offset * esc) * k
+	local x, y = px + pos.X.Scale * pw + pos.X.Offset * esc - ap.X * w, py + pos.Y.Scale * ph + pos.Y.Offset * esc - ap.Y * h
+	local d = g.d.padre
+	if d and d:FindFirstChildOfClass("UIListLayout") then
+		local n = 0
+		for _, h2 in d:GetChildren() do if h2 == g then break end if h2:IsA("GuiObject") and h2.Visible then n += 1 end end
+		x, y = px + (pw - w) / 2, py + n * (h + 4 * esc * k)
+	end
+	return x, y, w, h, esc * k
+end
+-- Como en Roblox: devuelve también lo que está escondido o en una pantalla apagada.
+met.PlayerGui = { GetGuiObjectsAtPosition = function(pg, mx, my)
+	local r, vp = {}, camara.d.p.ViewportSize
+	local function baja(g, px, py, pw, ph, esc)
+		if g:IsA("GuiObject") then
+			px, py, pw, ph, esc = caja(g, px, py, pw, ph, esc)
+			if mx >= px and mx <= px + pw and my >= py and my <= py + ph then table.insert(r, 1, g) end
+			if g.d.clase == "ScrollingFrame" then px, py = px - g.CanvasPosition.X, py - g.CanvasPosition.Y end
+		end
+		for _, h in g:GetChildren() do if h:IsA("GuiObject") then baja(h, px, py, pw, ph, esc) end end
+	end
+	for _, s in pg:GetChildren() do
+		if s.d.clase == "ScreenGui" then
+			local e = s:FindFirstChildOfClass("UIScale")
+			local arriba = if s.ScreenInsets == Enum.ScreenInsets.None then -58 else 0
+			baja(s, 0, arriba, vp.X, vp.Y - 58 - arriba, if e then e.Scale else 1)
+		end
+	end
+	return r
+end }
 -- Convierte un objeto de pantalla (y lo que tiene dentro) en rectángulos con texto.
 local function medir(g, px, py, pw, ph, esc, lista, clip)
 	if g:IsA("GuiObject") then
 		if g.Visible == false then return end
-		local propia = g:FindFirstChildOfClass("UIScale")
-		local k = if propia then propia.Scale else 1
-		local tam, pos, ap = g.Size, g.Position, g.AnchorPoint
-		local w, h = (tam.X.Scale * pw + tam.X.Offset * esc) * k, (tam.Y.Scale * ph + tam.Y.Offset * esc) * k
-		local x, y = px + pos.X.Scale * pw + pos.X.Offset * esc - ap.X * w, py + pos.Y.Scale * ph + pos.Y.Offset * esc - ap.Y * h
-		esc *= k
-		local d = g.d.padre
-		local lay = d and d:FindFirstChildOfClass("UIListLayout")
-		if lay then
-			local n = 0
-			for _, h2 in d:GetChildren() do if h2 == g then break end if h2:IsA("GuiObject") and h2.Visible then n += 1 end end
-			x, y = px + (pw - w) / 2, py + n * (h + 4 * esc)
-		end
+		local x, y, w, h
+		x, y, w, h, esc = caja(g, px, py, pw, ph, esc)
 		local borde = nil
 		local cr, st = g:FindFirstChildOfClass("UICorner"), g:FindFirstChildOfClass("UIStroke")
 		if st and st.Transparency < 1 then borde = rgba(st.Color, st.Thickness * esc) end
@@ -1418,18 +1466,7 @@ local function pantallaDe(j)
 	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch and servicios.GuiService.TouchControlsEnabled then
 		local s = math.min(vp.X, vp.Y) <= 500
 		local m = if s then 70 else 120
-		table.insert(lista, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 140), w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
-	end
-	local todas = {}
-	if not (M.coreGui[j] and M.coreGui[j].Backpack == false) then
-		for _, t in M.barra(j) do table.insert(todas, t) end
-	end
-	table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
-	local n = math.min(#todas, if vp.X >= 1024 then 10 else 6)
-	for i = 1, n do
-		local t = todas[i]
-		local mano = t.Parent == j.Character
-		table.insert(lista, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65, y = vp.Y - 65, w = 60, h = 60, t = t.Name, max = 14, bg = { 31, 31, 31, 0.75 }, tc = { 255, 255, 255, 1 }, r = 6, b = if mano then { 255, 255, 255, 2 } else false, izq = false, p = 0.08, barra = true })
+		table.insert(lista, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 210), w = m, h = m, t = "SALTAR", bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
 	end
 	local guis = {}
 	for i, g in j.PlayerGui:GetChildren() do
@@ -1440,6 +1477,26 @@ local function pantallaDe(j)
 		local esc = x.g:FindFirstChildOfClass("UIScale")
 		local arriba = if x.g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58 -- la barra de Roblox
 		medir(x.g, 0, arriba, vp.X, vp.Y - arriba, if esc then esc.Scale else 1, lista)
+	end
+	-- Lo de Roblox va siempre encima de lo nuestro. El chat y la lista miden más o menos esto (en celular empiezan cerrados).
+	local ve = M.coreGui[j] or {}
+	local function deRoblox(t, x, y, w, h)
+		table.insert(lista, { x = x, y = y, w = w, h = h, t = t, max = 14, bg = { 25, 27, 29, 0.45 }, tc = { 255, 255, 255, 0.7 }, r = 8, b = false, izq = false, p = 0.4, roblox = true })
+	end
+	local tactil, celular = servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch, math.min(vp.X, vp.Y) <= 500
+	if ve.Chat ~= false and not celular and not (tactil and ve.ChatActive == false) then
+		local chat = servicios.TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		local w, h = 475 * chat.WidthScale, 275 * chat.HeightScale + 44
+		deRoblox("Chat de Roblox", 8, if chat.VerticalAlignment == Enum.VerticalAlignment.Bottom then vp.Y - h - 8 else 66, w, h)
+	end
+	if ve.PlayerList ~= false and not celular and j:FindFirstChild("leaderstats") then deRoblox("Lista de jugadores", vp.X - 324, 62, 320, 32 * 7) end
+	local todas = if ve.Backpack == false then {} else M.barra(j)
+	table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
+	local n = math.min(#todas, if vp.X >= 1024 then 10 else 6)
+	for i = 1, n do
+		local t = todas[i]
+		local mano = t.Parent == j.Character
+		table.insert(lista, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65, y = vp.Y - 65, w = 60, h = 60, t = t.Name, max = 14, bg = { 31, 31, 31, 0.75 }, tc = { 255, 255, 255, 1 }, r = 6, b = if mano then { 255, 255, 255, 2 } else false, izq = false, p = 0.08, barra = true })
 	end
 	return lista
 end
@@ -1591,12 +1648,23 @@ function M.foto(opciones)
 	print("FOTO" .. json({ nombre = opciones.nombre or "x", cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas, cintas = cintas,
 		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y }))
 end
--- Botones que se tapan entre sí, con la barra de objetos, con el botón de saltar o que se salen. Devuelve la lista y el botón de ataque más chico.
+-- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.
+function M.clic(j, x, y)
+	M.raton, M.apretado = v2(x, y), true
+	task.delay(0.05, function() M.apretado = false end) -- nadie suelta el botón en el mismo instante
+	return M.tecla(j, "MouseLeftButton")
+end
+-- Botones que se tapan entre sí, con la barra de objetos, con el botón de saltar o que se salen, y cualquier cosa nuestra debajo
+-- del chat o la lista de jugadores. Devuelve la lista y el botón de ataque más chico.
 function M.medirPantalla(j)
 	local vp = camara.d.p.ViewportSize
 	local cosas, choca, chico = {}, {}, 1e9
 	for _, q in M.foto({ gui = j, soloPantalla = true }) do
-		if q.barra or q.t == "SALTAR" or q.clase == "TextButton" then
+		if q.roblox then
+			table.insert(cosas, q)
+		elseif q.clase ~= "TextButton" and (q.bg or q.tc) and not q.barra and q.t ~= "SALTAR" and q.w * q.h < vp.X * vp.Y / 3 then
+			table.insert(cosas, { x = q.x, y = q.y, w = q.w, h = q.h, t = q.t, nombre = q.nombre, suelto = true })
+		elseif q.barra or q.t == "SALTAR" or q.clase == "TextButton" then
 			table.insert(cosas, q)
 			if q.clase == "TextButton" then
 				if q.x < 0 or q.y < 0 or q.x + q.w > vp.X or q.y + q.h > vp.Y then table.insert(choca, `se sale: {q.t} {math.floor(q.x)},{math.floor(q.y)}`) end
@@ -1607,6 +1675,7 @@ function M.medirPantalla(j)
 	for i, a in cosas do
 		for k = i + 1, #cosas do
 			local b = cosas[k]
+			if (a.suelto and not b.roblox) or (b.suelto and not a.roblox) then continue end -- un texto sobre su propio botón
 			if a.x < b.x + b.w - 1 and b.x < a.x + a.w - 1 and a.y < b.y + b.h - 1 and b.y < a.y + a.h - 1 then
 				table.insert(choca, `{if a.t == "" then "botón " .. tostring(a.nombre) else a.t} ({math.floor(a.x)},{math.floor(a.y)} {math.floor(a.w)}×{math.floor(a.h)}) con {if b.t == "" then "botón " .. tostring(b.nombre) else b.t} ({math.floor(b.x)},{math.floor(b.y)} {math.floor(b.w)}×{math.floor(b.h)})`)
 			end

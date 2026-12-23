@@ -56,7 +56,13 @@ for juego in "${JUEGOS[@]}"; do
 		"$BIN/luau-compile" --null "$archivo" >/dev/null || { echo "   error de sintaxis: $archivo"; fallos=$((fallos + 1)); }
 	done < <(find "$juego/src" -name '*.luau')
 
-	# 2. Tipos contra la API real de Roblox.
+	# 2. Una tabla débil pierde las Instances aunque sigan en el juego (Roblox sólo guarda una referencia prestada).
+	if grep -rnE '__mode' "$juego/src" | sed "s|$juego/||"; then
+		echo "   tabla débil: guarda el dato en un atributo o límpialo tú cuando el objeto desaparezca"
+		fallos=$((fallos + 1))
+	fi
+
+	# 3. Tipos contra la API real de Roblox.
 	python3 "$RAIZ/herramientas/sourcemap.py" "$juego" >/dev/null
 	salida="$(cd "$juego" && "$BIN/luau-lsp" analyze \
 		--definitions=@roblox="$BIN/globalTypes.d.luau" \

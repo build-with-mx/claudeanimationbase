@@ -12,7 +12,7 @@ type Activa = {
 	golpe: number, real: number, -- momento del impacto en la pose y cuándo ocurre de verdad el daño: se estira la preparación
 }
 type Cuerpo = {
-	juntas: { [string]: any }, activa: Activa?, muerto: boolean,
+	juntas: { [string]: any }, revisar: number, activa: Activa?, muerto: boolean,
 	desde: { [string]: CFrame }, -- postura en la que estaba al empezar la animación actual (para mezclar)
 	extra: { [string]: CFrame }, base: { [string]: CFrame }, puesto: { [string]: CFrame },
 	guardia: { [string]: CFrame }, combo: number, comboHora: number,
@@ -466,21 +466,33 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 
 local cuerpos: { [Model]: Cuerpo } = {}
 
-local function preparar(personaje: Model): Cuerpo
-	local viejo = cuerpos[personaje]
-	if viejo and next(viejo.juntas) then
-		return viejo
+-- Busca las 15 articulaciones de un R15. Las piezas pueden llegar tarde (o cambiarse al cargar la ropa): se vuelve a buscar cada medio segundo si falta alguna.
+local function buscarJuntas(personaje: Model, c: Cuerpo)
+	local sanas = 0
+	for _, junta in c.juntas do
+		sanas += if junta.Parent then 1 else 0
 	end
-	local juntas = {}
+	if sanas >= 15 then
+		return
+	end
+	table.clear(c.juntas)
 	for _, d in personaje:GetDescendants() do
 		if d:IsA("AnimationConstraint") or d:IsA("Motor6D") then
-			juntas[d.Name] = d
+			c.juntas[d.Name] = d
 		end
 	end
+end
+
+local function preparar(personaje: Model): Cuerpo
+	local viejo = cuerpos[personaje]
+	if viejo then
+		return viejo
+	end
 	local c: Cuerpo = {
-		juntas = juntas, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
-		guardia = if viejo then viejo.guardia else {}, combo = 0, comboHora = 0,
+		juntas = {}, revisar = 0, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
+		guardia = {}, combo = 0, comboHora = 0,
 	}
+	buscarJuntas(personaje, c)
 	cuerpos[personaje] = c
 	return c
 end
@@ -639,6 +651,9 @@ local function mover(c: Cuerpo, ahora: number)
 		local extra = if a then muestra(a, nombre, t, c.desde[nombre] or NADA, reposo) else reposo
 		c.extra[nombre] = extra
 		if c.muerto then
+			if junta:IsA("AnimationConstraint") and not (junta.Enabled and junta.IsKinematic) then
+				junta.IsKinematic, junta.Enabled = true, true -- al morir, Roblox suelta el cuerpo como un trapo
+			end
 			junta.Transform = extra
 		elseif extra ~= NADA then
 			-- Si el motor no refrescó la pose en este cuadro, sigue ahí lo que pusimos: sumar otra vez la deformaría.
@@ -660,6 +675,10 @@ function Animaciones.iniciar()
 		local ahora = os.clock()
 		for personaje, c in cuerpos do
 			if personaje.Parent then
+				if ahora >= c.revisar then
+					c.revisar = ahora + 0.5
+					buscarJuntas(personaje, c)
+				end
 				mover(c, ahora)
 			else
 				cuerpos[personaje] = nil

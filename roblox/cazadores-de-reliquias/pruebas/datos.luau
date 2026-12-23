@@ -53,9 +53,19 @@ M.salir(a) M.avanzar(3)
 -- otro servidor tiene la partida
 M.almacen.Reliquias_v1.User_8 = { datos = { monedas = 50, nivel = 4 }, candado = { servidor = "otro", hora = M.HORA0 + M.tiempo() } }
 local b = M.entrar("Beto", 8) M.avanzar(40)
-revisar("Partida abierta en otro servidor: juega sin pisarla", vivo(b) and atr(b, "Guardado") == false)
-M.salir(b) M.avanzar(3)
+revisar("Partida abierta en otro servidor: no lo deja jugar en blanco, le pide volver en unos minutos", M.expulsados[8] ~= nil and string.find(M.expulsados[8], "minutos") ~= nil and b.Parent == nil and J.estado(b) == nil, M.expulsados[8])
 revisar("…y queda intacta", M.almacen.Reliquias_v1.User_8.datos.monedas == 50 and M.almacen.Reliquias_v1.User_8.candado.servidor == "otro")
+M.almacen.Reliquias_v1.User_8.candado.hora = M.HORA0 + M.tiempo() - 4 * 60 - 1
+M.expulsados[8] = nil
+b = M.entrar("Beto", 8) M.avanzar(5)
+revisar("Si aquel servidor se cayó, a los 4 minutos ya se puede abrir", vivo(b) and M.expulsados[8] == nil and J.estado(b).partida.monedas == 50 and atr(b, "Guardado") == true)
+M.salir(b) M.avanzar(3)
+-- los datos de Roblox están caídos
+M.fallosDatos = 1000
+local f = M.entrar("Fede", 12) M.avanzar(60)
+revisar("Con los datos de Roblox caídos tampoco se juega en blanco", M.expulsados[12] ~= nil and f.Parent == nil)
+M.fallosDatos = 0
+M.avanzar(3)
 -- apagado con varios jugadores
 local c, d = M.entrar("Caro", 9), M.entrar("Dani", 10) M.avanzar(3)
 J.estado(c).partida.monedas, J.estado(d).partida.monedas = 11, 22

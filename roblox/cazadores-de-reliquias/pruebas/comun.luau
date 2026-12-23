@@ -34,7 +34,7 @@ end
 table.insert(M.fisica, function(dt)
 	for j, r in robots do
 		local rz, h = raiz(j), hum(j)
-		if rz and h and h.Health > 0 then
+		if rz and h and h.Health > 0 and rz.Position.X == rz.Position.X then
 			local imp = rz:FindFirstChild("Impulso")
 			if imp then
 				local v = plano(imp.VectorVelocity)

@@ -4,7 +4,6 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -210,6 +209,19 @@ end
 local function escribiendo(): boolean
 	return UserInputService:GetFocusedTextBox() ~= nil
 end
+-- GetGuiObjectsAtPosition devuelve también lo que está dentro de algo escondido o apagado.
+local function seVe(g: GuiObject): boolean
+	local x: Instance? = g
+	while x do
+		if x:IsA("GuiObject") and not x.Visible then
+			return false
+		elseif x:IsA("LayerCollector") then
+			return x.Enabled
+		end
+		x = x.Parent
+	end
+	return false
+end
 -- Un clic sobre un botón de la pantalla no debe contar como espadazo.
 local function sobreBoton(): boolean
 	if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
@@ -222,7 +234,7 @@ local function sobreBoton(): boolean
 	end
 	local m = raton - GuiService:GetGuiInset()
 	for _, g in (yo:WaitForChild("PlayerGui") :: PlayerGui):GetGuiObjectsAtPosition(m.X, m.Y) do
-		if g:IsA("GuiButton") and g.Visible then
+		if g:IsA("GuiButton") and seVe(g) then
 			return true
 		end
 	end
@@ -243,8 +255,10 @@ for tipo, teclas in { arma = { false, K.Q, K.E, K.R }, poder = { K.Z, K.X, K.C, 
 end
 local mando = { accion("Mando2", { K.ButtonX }), accion("Mando3", { K.ButtonY }), accion("Mando4", { K.ButtonL2 }) }
 local cambio = accion("Cambiar", { K.F })
-local esquiva = accion("Esquivar", { K.LeftShift, K.ButtonB }, B.esquivar)
-local menu = accion("Menu", { K.M, K.DPadDown }, B.menu)
+local esquiva = accion("Esquivar", { K.LeftShift }, B.esquivar)
+local menu = accion("Menu", { K.M }, B.menu)
+-- Con mando y el menú abierto, la cruceta lo recorre y B lo cierra.
+local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", { K.DPadDown })
 contexto.Parent = yo:WaitForChild("PlayerScripts")
 
 local atacando: string? = nil -- "arma" o "poder" mientras se mantiene el golpe básico
@@ -295,10 +309,23 @@ esquiva.Pressed:Connect(function()
 		esquivar()
 	end
 end)
-menu.Pressed:Connect(function()
+local function alternarMenu()
 	if not escribiendo() and not Cine.dirigiendo() then
 		Efectos.sonido("boton")
 		Menu.alternar()
+	end
+end
+menu.Pressed:Connect(alternarMenu)
+mandoMenu.Pressed:Connect(function()
+	if not Menu.abierto() then
+		alternarMenu()
+	end
+end)
+mandoB.Pressed:Connect(function()
+	if Menu.abierto() then
+		alternarMenu()
+	else
+		esquivar()
 	end
 end)
 
@@ -324,13 +351,10 @@ local function terminarJalon()
 	jalar.Enabled = false
 	Interfaz.jalando(false)
 end
--- La barra de objetos, los botones de moverse y el resto de la pantalla estorban en las escenas.
+-- En las escenas estorba todo: nuestra pantalla, la de Roblox y los botones de moverse.
 local function pantallaLimpia(si: boolean)
 	Interfaz.gui.Enabled = not si
-	GuiService.TouchControlsEnabled = not si
-	pcall(function()
-		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not si)
-	end)
+	Interfaz.despejar("escena", si)
 end
 local function empezarJalon(id: string)
 	local mapa = workspace:FindFirstChild("Mapa")

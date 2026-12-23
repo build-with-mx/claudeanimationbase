@@ -1,7 +1,7 @@
 --!strict
 -- La barra normal de Roblox: tus armas, el poder unido a ti y tus objetos son herramientas (Tool) que se equipan.
 -- Aquí sólo se crean y se vigilan; qué hace cada una lo decide Jugadores.
--- Cada herramienta se reconoce por su id: la familia ("Espada", "Fuego") o el objeto ("PocionVida").
+-- Cada herramienta se reconoce por su atributo Id: la familia ("Espada", "Fuego") o el objeto ("PocionVida").
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -9,16 +9,21 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 
 local Mochila = {}
-local idDe: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any -- la identidad vive en el servidor
 
 Mochila.alEmpunar = nil :: ((j: Player, id: string?) -> ())?
 Mochila.alActivar = nil :: ((j: Player, id: string) -> ())?
+
+-- Si el jugador cambia el atributo en su aparato, aquí no llega. (Una tabla no sirve: Roblox suelta la referencia de lo que está en la mochila.)
+local function idDe(t: Instance): string?
+	local id = t:GetAttribute("Id")
+	return if type(id) == "string" then id else nil
+end
 
 local function buscar(j: Player, id: string): Tool?
 	for _, lugar in { j.Character :: Instance?, j:FindFirstChildOfClass("Backpack") :: Instance? } do
 		if lugar then
 			for _, t in lugar:GetChildren() do
-				if t:IsA("Tool") and idDe[t] == id then
+				if t:IsA("Tool") and idDe(t) == id then
 					return t
 				end
 			end
@@ -64,7 +69,7 @@ function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: numbe
 	nueva.CanBeDropped = false
 	nueva.ManualActivationOnly = Config.Objetos[id] == nil -- los ataques tienen sus propios botones
 	rotular(nueva, id, cantidad, estrellas or 0)
-	idDe[nueva] = id
+	nueva:SetAttribute("Id", id)
 	if Config.Objetos[id] then
 		nueva.Activated:Connect(function()
 			if Mochila.alActivar then
@@ -131,7 +136,7 @@ function Mochila.vigilar(j: Player, personaje: Model)
 			pendiente = false
 			local t = personaje:FindFirstChildOfClass("Tool")
 			if personaje.Parent and Mochila.alEmpunar then
-				Mochila.alEmpunar(j, if t then idDe[t] else nil)
+				Mochila.alEmpunar(j, if t then idDe(t) else nil)
 			end
 		end)
 	end
