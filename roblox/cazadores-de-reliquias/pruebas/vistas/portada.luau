@@ -37,7 +37,6 @@ local function escena(tipo, base, reliquia, equipo, gesto, tomas)
 	end
 end
 escena("JefePiedra", BASES.JefePiedra, "Alba", "JefeGuerra", "golpe", {
-	{ nombre = "icono", ancho = 1024, alto = 1024, x = -1, y = 6.4, z = 12, ay = 12.5, campo = 58 },
 	{ nombre = "guardian", ancho = 1920, alto = 1080, x = -4, y = 5, z = 12, ay = 12, ax = 5, campo = 62 },
 })
 escena("JefeFaraon", BASES.JefeFaraon, "Fuego", "JefePiedra", "alzar", {
@@ -46,6 +45,37 @@ escena("JefeFaraon", BASES.JefeFaraon, "Fuego", "JefePiedra", "alzar", {
 escena("JefeGuerra", BASES.JefeGuerra, "Hielo", "JefeFaraon", "alzar", {
 	{ nombre = "guerra", ancho = 1920, alto = 1080, x = -4, y = 5, z = 12, ay = 12, ax = 5, campo = 62 },
 })
+-- el icono: su cara de frente, con el eclipse encendido como un sol detrás de los cuernos (sólo para la foto)
+do
+	M.avanzar(4) -- que baje la espada
+	local g, base = M.workspace.Enemigos.JefeGuerra.Position, BASES.JefeGuerra
+	local frente = base.LookVector * -1
+	local camara = v3(g.X, 12.5, g.Z) + base.RightVector * 2 + frente * 23
+	local partes, centro = {}, nil
+	for _, p in M.workspace.Mapa:GetDescendants() do
+		if p:IsA("BasePart") and p.Name == "Eclipse" then
+			table.insert(partes, p)
+			if p.Shape.Name == "Ball" then centro = p.Position p.Color = M.Color3.fromRGB(206, 66, 34) end
+		end
+	end
+	local cabeza = v3(g.X, 21.5, g.Z)
+	local detras = M.CFrame.lookAt(cabeza + (cabeza - camara).Unit * 52, camara)
+	local antes = M.CFrame.lookAt(centro, centro + frente)
+	for _, p in partes do p.CFrame = detras * antes:Inverse() * p.CFrame end
+	for _, m in M.workspace:GetDescendants() do
+		if m.Name == "CuerpoJefeGuerra" then
+			for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Material.Name == "Neon" then p.Color = M.Color3.fromRGB(255, 206, 110) end end
+		end
+	end
+	local foco, luz = M.crear("Part"), M.crear("PointLight")
+	foco.Anchored, foco.CanCollide, foco.Transparency, foco.Size = true, false, 1, v3(1, 1, 1)
+	foco.CFrame, foco.Parent = M.CFrame.new(camara + v3(0, 8, 0) - base.RightVector * 9 + frente * 6), M.workspace
+	luz.Range, luz.Brightness, luz.Color, luz.Shadows, luz.Parent = 60, 4.4, M.Color3.fromRGB(255, 214, 170), false, foco
+	M.mapaCambio()
+	M.workspace.CurrentCamera.ViewportSize = { X = 1024, Y = 1024 }
+	M.foto({ nombre = "icono", de = j, campo = 33, lejos = 420, cam = { camara.X, camara.Y, camara.Z, g.X, 22.1, g.Z } })
+	foco:Destroy()
+end
 -- duelo en el coliseo de la zona roja, con el altar del cofre infernal detrás
 local b = M.entrar("Beto")
 robot(b)
