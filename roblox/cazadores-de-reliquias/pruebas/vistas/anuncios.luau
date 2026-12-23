@@ -10,6 +10,7 @@ local camara = M.workspace.CurrentCamera
 for _, q in { { "cel", 844, 390, "Touch" }, { "pc", 1280, 720, "KeyboardAndMouse" }, { "tablet", 1180, 820, "Touch" } } do
 	M.servicios.UserInputService.PreferredInput = M.Enum.PreferredInput[q[4]]
 	camara.ViewportSize = { X = q[2], Y = q[3] }
+	J.estado(j).entidad.invulnerable = 1e9
 	teletransportar(j, -50, -156) teletransportar(b, -44, -166) M.avanzar(9)
 	mirar(j, v3(-50, 3, -174))
 	local r = raiz(j).Position

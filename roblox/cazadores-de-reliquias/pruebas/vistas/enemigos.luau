@@ -6,16 +6,20 @@ local Config = M.modulo("ReplicatedStorage/Compartido/Config")
 local j = M.entrar("Ana")
 robot(j)
 M.avanzar(3)
-M.workspace.CurrentCamera.ViewportSize = { X = 640, Y = 400 }
+M.workspace.CurrentCamera.ViewportSize = { X = 760, Y = 640 }
 J.estado(j).entidad.invulnerable = 1e9
 teletransportar(j, 0, -100) M.avanzar(2.5)
 -- los chicos: de frente, en guardia, preparando el golpe y soltándolo
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 for _, tipo in CHICOS do Config.Enemigos[tipo].alerta, Config.Enemigos[tipo].velocidad = 0, 0 end
 for _, tipo in CHICOS do
-	local g
-	for _, x in M.workspace.Enemigos:GetChildren() do if x.Name == tipo then g = g or x end end
-	teletransportar(j, g.Position.X, g.Position.Z + 24) M.avanzar(1)
+	local g, suyo
+	for _, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if m.tipo == tipo then suyo = suyo or m end end
+	g = suyo.raiz -- posa solo, en lo despejado del camino
+	suyo.pos, suyo.casa = v3(0, suyo.pos.Y, -118), v3(0, suyo.pos.Y, -118)
+	suyo.mira = v3(0, 0, 1)
+	g.CFrame = M.CFrame.lookAt(suyo.pos, suyo.pos + v3(0, 0, 1))
+	teletransportar(j, 32, -96) M.avanzar(1) -- cerca, para que salga con todos sus detalles
 	local frente, lado = g.CFrame.LookVector, g.CFrame.RightVector
 	local alto = Config.Enemigos[tipo].altura
 	local function foto(nombre, adelante, aUnLado, sube)
@@ -29,6 +33,8 @@ for _, tipo in CHICOS do
 	M.avanzar(0.46) foto("-3", 9, 5, 1.4)
 	M.avanzar(0.16) foto("-4", 9, 5, 1.4)
 	M.avanzar(1)
+	suyo.pos, suyo.casa = v3(0, suyo.pos.Y, -70), v3(0, suyo.pos.Y, -70) -- deja el lugar al siguiente
+	g.CFrame = M.CFrame.new(suyo.pos)
 end
 for _, tipo in Config.OrdenJefes do
 	local z = Config.Enemigos[tipo].jefe.zona

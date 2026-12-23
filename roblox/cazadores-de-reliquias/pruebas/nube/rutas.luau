@@ -9,6 +9,14 @@ for _, p in workspace:GetDescendants() do
 		table.insert(metas, { nombre = `{p.ObjectText} ({a.Name})`, donde = donde, alcance = p.MaxActivationDistance })
 	end
 end
+local cofres = 0
+for _, p in workspace:GetDescendants() do
+	if p:GetAttribute("CofreId") then -- se abren con llegar al frente
+		cofres += 1
+		table.insert(metas, { nombre = `{p:GetAttribute("CofreId")}`, donde = ((p :: BasePart).CFrame * CFrame.new(0, 0, -4)).Position, alcance = 4.5 })
+	end
+end
+assert(cofres == 17, `sólo hay {cofres} cofres`)
 for _, m in workspace.Enemigos:GetChildren() do
 	table.insert(metas, { nombre = m.Name, donde = (m :: Model):GetPivot().Position, alcance = 12 })
 end
