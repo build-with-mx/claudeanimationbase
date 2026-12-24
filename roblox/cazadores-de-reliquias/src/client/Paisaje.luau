@@ -20,6 +20,7 @@ carpeta.Name = "Paisaje"
 type Parte = { p: BasePart, base: Vector3, luz: boolean }
 local piezas: { [string]: { Parte } } = {}
 local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
+local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
 local azar = Random.new(77)
 
 local function alistar(kit: Model)
@@ -35,6 +36,7 @@ local function alistar(kit: Model)
 			piezas[nombre] = lista
 			local m, alto = mide[nombre] or Vector3.zero, base.Y + p.Size.Y / 2
 			mide[nombre] = V(math.max(m.X, p.Size.X), math.max(m.Y, alto), math.max(m.Z, p.Size.Z))
+			frente[nombre] = math.min(frente[nombre] or 0, base.Z - p.Size.Z / 2)
 		end
 	end
 end
@@ -123,9 +125,18 @@ local function torre(cf: CFrame, ancho: number, alto: number, entera: boolean, l
 	poner(punta, cf * CFrame.new(0, alto - remate, 0) * vuelta(suerte), grueso, luz)
 end
 
-local ARENISCA, BASALTO, QUEMADA = Color3.fromRGB(255, 214, 158), Color3.fromRGB(148, 122, 150), Color3.fromRGB(196, 140, 136)
-local function tonoDe(p: Vector3): Color3?
-	return if p.X < -220 then ARENISCA elseif p.X > 220 then BASALTO elseif p.Z > 100 then QUEMADA else nil
+-- La misma roca en cada tierra: arenisca en la del Faraón, basalto en la fortaleza y quemada en la zona roja, con sus símbolos.
+local TIERRAS = {
+	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
+	basalto = { tinte = Color3.fromRGB(148, 122, 150), luz = Color3.fromRGB(255, 86, 40) },
+	quemada = { tinte = Color3.fromRGB(196, 140, 136), luz = Color3.fromRGB(255, 104, 48) },
+}
+local function tierraDe(p: Vector3): (Color3?, Color3?)
+	local t = if p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 100 then TIERRAS.quemada else nil
+	if t then
+		return t.luz, t.tinte
+	end
+	return nil, nil
 end
 
 type Hacer = (cf: CFrame, mas: Vector3, luz: Color3?, suerte: Random) -> ()
@@ -152,7 +163,7 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 	-- mas: medidas de la roca
 	Roca = { con = "PenascoA", hacer = function(cf, mas, _, _)
 		local cual = if mas.X > 8.5 then "PenascoA" else "PenascoB"
-		poner(cual, cf, V(mas.X * 1.12 / mide[cual].X, mas.Y * 1.15 / mide[cual].Y, mas.Z * 1.05 / mide[cual].Z), nil, tonoDe(cf.Position))
+		poner(cual, cf, V(mas.X * 1.12 / mide[cual].X, mas.Y * 1.15 / mide[cual].Y, mas.Z * 1.05 / mide[cual].Z), tierraDe(cf.Position))
 	end },
 	-- mas: alto y número de orden. Mira hacia donde está la gente.
 	Risco = { con = "RiscoA", hacer = function(cf, mas, _, _)
@@ -160,10 +171,38 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 		local cual = if n % 9 == 4 then "RiscoCara" else ({ "RiscoA", "RiscoB", "RiscoC" })[n % 3 + 1]
 		local escala = V(1, math.clamp(mas.X / mide[cual].Y, 0.86, 1.22), 1)
 		local atras = 5.4 + n % 4 * 0.45 -- los vecinos se enciman un poco: a distinta profundidad para que no parpadeen
-		local p = cf.Position
-		poner(cual, cf * CFrame.new(0, 0, atras), escala, nil, tonoDe(p))
-		if math.abs(p.X) == 214 and p.Z > -350 and p.Z < -170 then -- por detrás se ve desde la arena de al lado
-			poner("RiscoB", cf * CFrame.new(0, 0, atras) * CFrame.Angles(0, math.pi, 0), escala, nil, if p.X < 0 then ARENISCA else BASALTO)
+		poner(cual, cf * CFrame.new(0, 0, atras), escala, tierraDe(cf.Position))
+		if cf.Position.X == 214 and math.abs(cf.Position.Z + 260) < 100 then -- su espalda, que es lisa, se ve desde la fortaleza
+			poner(if n % 2 == 0 then "RiscoA" else "RiscoC", cf * CFrame.new(0, 0, atras + 14.5) * CFrame.Angles(0, math.pi, 0), V(1.05, escala.Y * 1.05, 0.35), TIERRAS.basalto.luz, TIERRAS.basalto.tinte)
+		end
+	end },
+	-- El templo del Guardián, que se lo está tragando la selva.
+	-- mas: medidas del bloque de roca. Mira hacia -Z.
+	Muralla = { con = "RiscoA", hacer = function(cf, mas, _, suerte)
+		local cual = ({ "RiscoA", "RiscoC" })[suerte:NextInteger(1, 2)]
+		local fondo = mas.Z * 1.1 / mide[cual].Z
+		poner(cual, cf * CFrame.new(0, 0, -frente[cual] * fondo - mas.Z / 2 - 0.5), V(mas.X * 1.1 / mide[cual].X, mas.Y * 1.03 / mide[cual].Y, fondo), Color3.fromRGB(92, 214, 255), Color3.fromRGB(196, 216, 240))
+	end },
+	-- mas: cuánto mide del pie al centro de sus hojas. El tronco sube por donde apunta `cf`.
+	Copa = { con = "ArbolA", hacer = function(cf, mas, _, suerte)
+		poner("ArbolA", cf * vuelta(suerte), UNO * (mas.X / (mide.ArbolA.Y * 0.76)))
+	end },
+	-- mas: cuánto cuelga, y si va pegada a un filo
+	Liana = { con = "LianaA", hacer = function(cf, mas, _, suerte)
+		local filo = mas.Y == 1
+		local cual = if filo and mas.X < 13 and suerte:NextNumber() < 0.55 then "LianaC" elseif mas.X > 15 then "LianaB" else "LianaA"
+		local k = mas.X / piezas[cual][1].p.Size.Y
+		poner(cual, if filo then cf else cf * CFrame.Angles(0, suerte:NextNumber(0, 6.28), 0), V(math.clamp(k, 0.7, 1.3), k, 1), nil, nil, true)
+	end },
+	-- mas: largo de sus hojas, y si es de flor
+	Mata = { con = "Helecho", hacer = function(cf, mas, _, suerte)
+		local giro = cf * CFrame.Angles(0, suerte:NextNumber(0, 6.28), 0)
+		if mas.Y == 1 then
+			poner("FlorC", giro, UNO * (mas.X * 0.75), nil, nil, true)
+		elseif mas.X > 12 then
+			poner("Palmera", giro, UNO * (mas.X * 1.1 / mide.Palmera.Y))
+		else
+			poner(if suerte:NextNumber() < 0.5 then "MataB" else "Helecho", giro, UNO * (mas.X * 1.5 / 7.4))
 		end
 	end },
 }
@@ -241,7 +280,7 @@ local function pasto(): string
 end
 
 local function sembrar(sitios: { Guia })
-	local cuanto = if UserInputService.TouchEnabled then 0.55 else 1
+	local cuanto = if UserInputService.TouchEnabled then 0.5 else 1
 	-- matas al pie de cada cosa: así parece que llevan siglos ahí
 	for _, g in sitios do
 		local p, radio = g.cf.Position, if g.que == "Risco" then 0 elseif g.que == "Arco" then 17 elseif string.find(g.que, "Muro") then 5 else 4.6
@@ -303,11 +342,11 @@ local function sembrar(sitios: { Guia })
 		for cz = -468, -92, 21 do
 			local x0, z0 = cx + azar:NextNumber(-8, 8), cz + azar:NextNumber(-8, 8)
 			local denso = math.noise(x0 / 70, z0 / 70, 3.7) + 0.5 -- de 0 a 1
-			local cuantas = math.round(denso * 9 * cuanto)
+			local cuantas = math.round(denso * 16 * cuanto)
 			local s = math.noise(x0 / 45, z0 / 45, 9.1)
 			local flor = if s > 0.28 then "FlorA" elseif s < -0.3 then "FlorC" elseif math.abs(s) < 0.05 then "FlorB" else nil
 			for i = 1, cuantas do
-				local a, d = azar:NextNumber(0, 6.28), 9 * math.sqrt(azar:NextNumber())
+				local a, d = azar:NextNumber(0, 6.28), 11 * math.sqrt(azar:NextNumber())
 				local x, z = x0 + math.cos(a) * d, z0 + math.sin(a) * d
 				luego(function()
 					if brota(x, z) then
@@ -347,7 +386,7 @@ end
 -- Torres de roca en las esquinas del mundo.
 local function esquinas()
 	for i, p in { V(-212, 0, -672), V(212, 0, -672), V(-212, 0, 470), V(212, 0, 470) } do
-		poner("RiscoAlto", CFrame.lookAt(p, V(0, 0, p.Z / 2)) * CFrame.new(0, 0, 8), V(1.15, 0.95 + i % 2 * 0.12, 1.15), nil, tonoDe(p))
+		poner("RiscoAlto", CFrame.lookAt(p, V(0, 0, p.Z / 2)) * CFrame.new(0, 0, 8), V(1.15, 0.95 + i % 2 * 0.12, 1.15), tierraDe(p))
 	end
 end
 
@@ -384,7 +423,7 @@ function Paisaje.aire(clima: string)
 		RunService.Heartbeat:Connect(function()
 			local c = Players.LocalPlayer.Character
 			local r = c and c:FindFirstChild("HumanoidRootPart")
-			if r and r:IsA("BasePart") then
+			if r and r:IsA("BasePart") and r.Position == r.Position then -- un tramposo puede llegar a no tener lugar
 				p.CFrame = CFrame.new(r.Position + V(0, 11, 0))
 			end
 		end)

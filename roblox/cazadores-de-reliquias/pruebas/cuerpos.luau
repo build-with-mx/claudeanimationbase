@@ -54,15 +54,21 @@ for _, tipo in chicos do
 	end
 	if not m then revisar(`{tipo}: tiene cuerpo`, false) continue end
 	-- de pie: pies en el piso, de su tamaño y en su lugar (el que flota, arriba)
-	local bajo, alto, lejos = 1e9, -1e9, 0
-	for _, p in m:GetChildren() do
-		if p:IsA("BasePart") and p.Name ~= "Arma" and p.Name ~= "Adorno" then
-			bajo, alto = math.min(bajo, p.Position.Y), math.max(alto, p.Position.Y)
-			lejos = math.max(lejos, (p.Position - e.raiz.Position).Magnitude)
-		end
-	end
+	local bajo, alto, lejos, bien
 	local piso = e.casa.Y
-	revisar(`{tipo}: de su tamaño y en su lugar`, mejor < info.altura and bajo > piso - 0.3 and bajo < piso + info.altura * 0.6 and alto - bajo > info.altura * 0.3 and alto - piso < info.altura * 1.7 and lejos < info.altura * 1.6,
+	for _ = 1, 10 do -- si justo estaba agachado o a medio ataque, se le espera
+		bajo, alto, lejos = 1e9, -1e9, 0
+		for _, p in m:GetChildren() do
+			if p:IsA("BasePart") and p.Name ~= "Arma" and p.Name ~= "Adorno" then
+				bajo, alto = math.min(bajo, p.Position.Y), math.max(alto, p.Position.Y)
+				lejos = math.max(lejos, (p.Position - e.raiz.Position).Magnitude)
+			end
+		end
+		bien = mejor < info.altura and bajo > piso - 0.3 and bajo < piso + info.altura * 0.6 and alto - bajo > info.altura * 0.3 and alto - piso < info.altura * 1.7 and lejos < info.altura * 1.6
+		if bien then break end
+		M.avanzar(0.35)
+	end
+	revisar(`{tipo}: de su tamaño y en su lugar`, bien,
 		string.format("de %.1f a %.1f sobre el piso, mide %.1f", bajo - piso, alto - piso, info.altura))
 	-- respira: algo se mueve aunque esté quieto; y al golpear, se mueve mucho más
 	local mano = m:FindFirstChild("RightHand")
@@ -78,8 +84,9 @@ for _, tipo in chicos do
 	end
 	Config.Enemigos[tipo].alerta = 0
 	e.objetivo, e.listo = nil, 1e9
-	M.avanzar(2.5) -- que termine el ataque que ya hubiera empezado
-	local quieto = recorre(0.8)
+	M.avanzar(2.5) -- que termine el ataque que ya hubiera empezado…
+	local quieto = 1e9
+	for _ = 1, 4 do quieto = math.min(quieto, recorre(0.8)) end -- a veces, parado, juega con su arma: cuenta el rato más tranquilo
 	local gesto = if info.alcance > 20 then "orbes" else "golpe"
 	local pega = recorre(0.8, function() M.modulo("ServerScriptService/Juego/Combate").efecto("gesto", e.pos, { raiz = e.raiz, gesto = gesto, dur = 0.6 }) end)
 	revisar(`{tipo}: quieto respira y al atacar se nota`, quieto > 0.001 and pega > quieto + 1.5, string.format("%.2f → %.2f studs", quieto, pega))

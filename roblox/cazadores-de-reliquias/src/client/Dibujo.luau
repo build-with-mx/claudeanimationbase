@@ -742,8 +742,37 @@ function Dibujo.sacudir(fuerza: number, donde: Vector3?)
 	temblor = math.min(1.6, math.max(temblor, fuerza))
 end
 
+-- ===== Que nada te tape la pantalla =====
+-- Lo grande que estalla encima de tu cámara se vuelve casi transparente. Lo delgado no: los avisos del piso son los que salvan.
+local CERCA = 9
+local turno = 0
+local function despejar()
+	turno = (turno + 1) % 3 -- veinte veces por segundo sobran
+	local cam = workspace.CurrentCamera
+	if turno ~= 0 or not cam then
+		return
+	end
+	local ojo = cam.CFrame.Position
+	for _, p in carpeta:GetChildren() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local m = p.Size / 2
+		local delgado, largo = math.min(m.X, m.Y, m.Z), math.max(m.X, m.Y, m.Z)
+		local claro = 0
+		if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 1.5 then
+			local l = p.CFrame:PointToObjectSpace(ojo)
+			claro = math.clamp(1 - math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z) / CERCA, 0, 1) * 0.92
+		end
+		if p.LocalTransparencyModifier ~= claro then
+			p.LocalTransparencyModifier = claro
+		end
+	end
+end
+
 function Dibujo.iniciar()
 	RunService.PreRender:Connect(mover)
+	RunService.PreRender:Connect(despejar)
 	-- después de la cámara de Roblox, para que el temblor no se pierda
 	RunService:BindToRenderStep("Temblor", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		local cam = workspace.CurrentCamera

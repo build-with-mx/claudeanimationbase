@@ -35,6 +35,18 @@ local function bloques(nombre: string, cf: CFrame, lado: number, filas: Filas, c
 	return lista
 end
 
+-- Risco: igual que `bloques`, pero cada uno lleva su traje de roca tallada, con la cara hacia el patio.
+local function riscos(cf: CFrame, lado: number, filas: Filas): { Part }
+	local lista = {}
+	for _, f in filas do
+		local pie = cf * CFrame.new(f[4] * lado, f[5] - f[2] / 2, f[6]) * CFrame.Angles(0, math.rad((f[8] or 0) * lado) + math.pi, 0)
+		Obra.traje("Muralla", pie, Vector3.new(f[1], f[2], f[3]), nil, function()
+			table.insert(lista, bloques("Risco", cf, lado, { f }, RISCO, ROCA)[1])
+		end)
+	end
+	return lista
+end
+
 -- Lo que no se toca y además es plano o lejano va sin sombra: así el celular trabaja menos.
 local function ligera(p: Part): Part
 	p.CastShadow = false
@@ -50,7 +62,10 @@ local function cuelga(p: Part, tiras: Filas)
 	local frente = p.CFrame.LookVector * Vector3.new(1, 0, 1)
 	for _, t in tiras do
 		local filo = p.CFrame * Vector3.new(t[1] * p.Size.X / 2, p.Size.Y / 2, p.Size.Z / 2)
-		ligera(pieza("Musgo", Vector3.new(t[2], t[3], 0.9), CFrame.lookAt(filo, filo + frente) * CFrame.new(0, 0.6 - t[3] / 2, 0), tono(MUSGO), PASTO))
+		local cf = CFrame.lookAt(filo, filo + frente) * CFrame.new(0, 0.6, 0)
+		Obra.traje("Liana", cf * CFrame.new(0, 0, -0.35), Vector3.new(t[3], 1, 0), nil, function()
+			ligera(pieza("Musgo", Vector3.new(t[2], t[3], 0.9), cf * CFrame.new(0, -t[3] / 2, 0), tono(MUSGO), PASTO))
+		end)
 	end
 end
 
@@ -81,29 +96,37 @@ local function raiz(grosor: number, fin: number, puntos: Filas, pasos: number?)
 end
 
 -- Copa de selva: placas de hojas encimadas que se caen hacia la orilla, como una sombrilla. Abarca una vez y media su radio.
-local function copa(x: number, y: number, z: number, radio: number, cuantas: number)
-	for i = 0, cuantas - 1 do
-		local a, lejos = i * 2.4, 1.1 * math.sqrt(i / cuantas) -- con 2.4 radianes de una a otra quedan repartidas sin formar filas
-		local ancho = radio * azar:NextNumber(0.75, 1.05)
-		local cf = base * CFrame.new(x + math.cos(a) * lejos * radio, y + radio * (0.35 - 0.5 * lejos * lejos), z + math.sin(a) * lejos * radio)
-		local caida = CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, math.rad(-22 * lejos)) * CFrame.Angles(math.rad(azar:NextNumber(-10, 10)), azar:NextNumber(-0.6, 0.6), 0)
-		adorno(pieza("Copa", Vector3.new(ancho, radio * azar:NextNumber(0.24, 0.36), ancho * azar:NextNumber(0.8, 1.1)), cf * caida, tono(if i % 3 == 0 then HOJA_CLARA else HOJA), PASTO))
-	end
+-- `pie`: de dónde sale el tronco del árbol que la viste, adentro de una raíz.
+local function copa(x: number, y: number, z: number, radio: number, cuantas: number, pie: Vector3)
+	local abajo, arriba = base * pie, base * Vector3.new(x, y + 6, z)
+	Obra.traje("Copa", CFrame.lookAt(abajo, arriba) * CFrame.Angles(math.rad(-90), 0, 0), Vector3.new((arriba - abajo).Magnitude, 0, 0), nil, function()
+		for i = 0, cuantas - 1 do
+			local a, lejos = i * 2.4, 1.1 * math.sqrt(i / cuantas) -- con 2.4 radianes de una a otra quedan repartidas sin formar filas
+			local ancho = radio * azar:NextNumber(0.75, 1.05)
+			local cf = base * CFrame.new(x + math.cos(a) * lejos * radio, y + radio * (0.35 - 0.5 * lejos * lejos), z + math.sin(a) * lejos * radio)
+			local caida = CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, math.rad(-22 * lejos)) * CFrame.Angles(math.rad(azar:NextNumber(-10, 10)), azar:NextNumber(-0.6, 0.6), 0)
+			adorno(pieza("Copa", Vector3.new(ancho, radio * azar:NextNumber(0.24, 0.36), ancho * azar:NextNumber(0.8, 1.1)), cf * caida, tono(if i % 3 == 0 then HOJA_CLARA else HOJA), PASTO))
+		end
+	end)
 end
 
 -- Mata de hojas en punta (cuñas delgadas). Chica y rosa es un loto.
 local function mata(x: number, y: number, z: number, largo: number, hojas: number, color: Color3?)
-	for i = 1, hojas do
-		local l, giro = largo * azar:NextNumber(0.8, 1.15), i * 6.283 / hojas + azar:NextNumber(-0.3, 0.3)
-		local cf = base * CFrame.new(x, y, z) * CFrame.Angles(0, giro, 0) * CFrame.Angles(math.rad(azar:NextNumber(28, 62)), 0, 0)
-		ligera(Obra.cuna("Hoja", Vector3.new(l * 0.04, l * 0.34, l), cf * CFrame.new(0, 0, -l / 2) * CFrame.Angles(0, 0, math.rad(90)), tono(color or if i % 2 == 0 then HOJA_CLARA else HOJA), PASTO))
-	end
+	Obra.traje("Mata", base * CFrame.new(x, y, z), Vector3.new(largo, if color then 1 else 0, 0), nil, function()
+		for i = 1, hojas do
+			local l, giro = largo * azar:NextNumber(0.8, 1.15), i * 6.283 / hojas + azar:NextNumber(-0.3, 0.3)
+			local cf = base * CFrame.new(x, y, z) * CFrame.Angles(0, giro, 0) * CFrame.Angles(math.rad(azar:NextNumber(28, 62)), 0, 0)
+			ligera(Obra.cuna("Hoja", Vector3.new(l * 0.04, l * 0.34, l), cf * CFrame.new(0, 0, -l / 2) * CFrame.Angles(0, 0, math.rad(90)), tono(color or if i % 2 == 0 then HOJA_CLARA else HOJA), PASTO))
+		end
+	end)
 end
 
 local function lianas(filas: Filas) -- cada fila: x, y, z y largo
 	for _, l in filas do
 		local arriba = base * Vector3.new(l[1], l[2], l[3])
-		ligera(Obra.barra("Liana", arriba, arriba + Vector3.new(0.6, -l[4], 0.3), 0.9, tono(MUSGO), PASTO))
+		Obra.traje("Liana", CFrame.new(arriba), Vector3.new(l[4], 0, 0), nil, function()
+			ligera(Obra.barra("Liana", arriba, arriba + Vector3.new(0.6, -l[4], 0.3), 0.9, tono(MUSGO), PASTO))
+		end)
 	end
 end
 
@@ -224,7 +247,7 @@ end
 local function coloso()
 	raiz(15, 11, { { 24, 62, -94 }, { 31, 78, -93 }, { 42, 90, -88 } })
 	raiz(8, 4, { { 30, 78, -92 }, { 20, 92, -86 }, { 16, 100, -78 } })
-	copa(46, 92, -68, 24, 11)
+	copa(46, 92, -68, 24, 11, Vector3.new(37, 58, -91))
 	raiz(8, 3, { { 24, 70, -90 }, { 27, 63, -79 }, { 32, 50, -78.6 }, { 30, 36, -78 }, { 33, 20, -80 }, { 30, 7, -82 }, { 34, -1, -77 } }) -- por la sien derecha hasta el agua
 	raiz(6, 2, { { 20, 72, -90 }, { 8, 71.4, -83 }, { -14, 71.8, -83 }, { -30, 66, -81 }, { -36.6, 48, -83 }, { -35, 28, -83 }, { -39, -1, -78 } }) -- cruza la frente y baja por el otro lado
 	raiz(6.4, 2.4, { { 32, 68, -92 }, { 41, 54, -86 }, { 40, 34, -85 }, { 44, 14, -82 }, { 41, -1, -73 } })
@@ -235,8 +258,8 @@ end
 -- El agua baja en dos saltos: del risco a una repisa y de la repisa al estanque. Los riscos se abren como brazos hacia el patio.
 local function cascada(s: number)
 	local cf, alto = base * CFrame.new(s * 55, 0, -86) * CFrame.Angles(0, math.rad(s * -16), 0), 58 - s * 6
-	bloques("Risco", cf, s, { { 30, alto, 11, 0, alto / 2, -5.5 }, { 18, 21, 6, 0.5, 10.5, 2.6 } }, RISCO, ROCA) -- risco y repisa
-	local esquina = bloques("Risco", base, s, { { 22, 40 - s * 5, 14, 74, 20 - s * 2.5, -90, 0, -10, 0 }, { 24, 26, 14, 92, 13, -86, 0, -20, 0 } }, RISCO, ROCA)
+	riscos(cf, s, { { 30, alto, 11, 0, alto / 2, -5.5 }, { 18, 21, 6, 0.5, 10.5, 2.6 } }) -- risco y repisa
+	local esquina = riscos(base, s, { { 22, 40 - s * 5, 14, 74, 20 - s * 2.5, -90, 0, -10, 0 }, { 24, 26, 14, 92, 13, -86, 0, -20, 0 } })
 	cuelga(esquina[1], { { s * 0.5, 1.8, 14 }, { s * -0.2, 1.3, 9 } })
 	for _, q in { { -2.4, alto + 1, 1, 21, 3.6, 8 }, { 6.6, alto - 1, 0.9, 21, 3.2, 3 }, { -4, 21.5, 6.5, 0, 8, 6.5 }, { 2.4, 21.5, 6.3, 0, 7.8, 5 }, { 7.4, 21.4, 6.2, 0, 7.2, 2.6 } } do
 		Obra.caida("Cascada", cf * Vector3.new(s * q[1], q[2], q[3]), cf * Vector3.new(s * q[1], q[4], q[5]), q[6], ESPUMA, 0.3, 2)
@@ -339,7 +362,7 @@ end
 -- Izquierda, al fondo: un árbol enorme mete sus raíces entre los bloques hasta la poza.
 local function ceiba()
 	raiz(12, 8, { { -97, 16, -50 }, { -99, 38, -50 }, { -86, 64, -47 } })
-	copa(-78, 63, -48, 20, 9)
+	copa(-78, 63, -48, 20, 9, Vector3.new(-97, 26, -50))
 	raiz(7.5, 2.4, { { -97, 26, -48 }, { -84, 11, -42 }, { -78.6, 3, -34 }, { -78.4, -1, -22 } })
 	raiz(7, 2.4, { { -96, 26, -53 }, { -83, 13, -60 }, { -72, 4, -58 }, { -58, -1, -64 } })
 	lianas({ { -62, 58.6, -36, 18 }, { -92, 59, -28, 22 }, { -57, 63.6, -58, 20 } })
@@ -360,7 +383,7 @@ end
 -- Un árbol creció sobre el muro izquierdo; su raíz cruza la puerta y se agarra del otro pilón: ése es el arco.
 local function portal()
 	raiz(13, 8, { { -42, 10, 84 }, { -46, 30, 82 }, { -40, 46, 76 }, { -43, 60, 66 } })
-	copa(-40, 63, 60, 20, 10)
+	copa(-40, 63, 60, 20, 10, Vector3.new(-45, 27, 82))
 	raiz(7, 3, { { -42, 24, 84 }, { -26, 31, 87 }, { -5, 33, 87.4 }, { 14, 30.6, 86 }, { 24, 28.6, 85 }, { 30, 16, 80.4 }, { 28, -1, 79.6 } })
 	raiz(4.4, 2, { { -40, 20, 86 }, { -24, 27.6, 84.4 }, { -4, 29.6, 86 }, { 13, 33, 88.6 }, { 26, 22, 91 }, { 30, -1, 91 } })
 	raiz(6, 2.4, { { -42, 18, 80 }, { -47, 6, 79.4 }, { -57, 1, 78 }, { -68, -1, 72 } })

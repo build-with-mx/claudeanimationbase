@@ -203,6 +203,13 @@ local function octeto(x) return math.clamp(math.round(x * 255), 0, 255) end
 c3 = simple(C3, "Color3", { "R", "G", "B" }, {
 	Lerp = function(a, b, t) return c3(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end,
 	ToHex = function(a) return string.format("%02x%02x%02x", octeto(a.R), octeto(a.G), octeto(a.B)) end,
+	ToHSV = function(a)
+		local alto, bajo = math.max(a.R, a.G, a.B), math.min(a.R, a.G, a.B)
+		local d = alto - bajo
+		if d < 1e-9 then return 0, 0, alto end
+		local h = if alto == a.R then ((a.G - a.B) / d) % 6 elseif alto == a.G then (a.B - a.R) / d + 2 else (a.R - a.G) / d + 4
+		return h / 6, d / alto, alto
+	end,
 })
 local Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255) end, fromHex = function(t)
 	local r, g, b = string.match(t, "^#?(%x%x)(%x%x)(%x%x)$")
@@ -436,7 +443,7 @@ local POR_CLASE = {
 		p.CFrame, p.Size, p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyLinearVelocity = CFrame.new(), v3(4, 1.2, 2), 0, false, true, true, v3()
 		p.Shape, p.Color, p.Material = Enum.PartType.Block, c3(0.64, 0.64, 0.65), Enum.Material.Plastic
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Studs, Enum.SurfaceType.Inlet
-		p.LocalTransparencyModifier = 0
+		p.LocalTransparencyModifier, p.CastShadow, p.CanTouch, p.Massless = 0, true, true, false
 	end,
 	Humanoid = function(p)
 		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
@@ -478,7 +485,7 @@ local POR_CLASE = {
 	ChatWindowConfiguration = function(p) p.Enabled, p.VerticalAlignment, p.WidthScale, p.HeightScale = true, Enum.VerticalAlignment.Top, 1, 1 end,
 	Animator = function(p) p.EvaluationThrottled = false end,
 	Attachment = function(p) p.CFrame = CFrame.new() end,
-	MeshPart = function(p) p.TextureID, p.MeshId, p.Massless, p.CanTouch, p.CastShadow = "", "", false, true, true end,
+	MeshPart = function(p) p.TextureID, p.MeshId = "", "" end,
 	SpecialMesh = function(p) p.Scale, p.Offset, p.TextureId, p.MeshId = v3(1, 1, 1), v3(), "", "" end,
 	SurfaceAppearance = function(p) p.ResampleMode, p.Color = Enum.ResamplerMode.Default, BLANCO end,
 	IntValue = function(p) p.Value = 0 end,
@@ -1128,7 +1135,7 @@ met.Workspace = {
 				end
 			end
 		end
-		return if quien then { Instance = quien, Position = o + d * mejor, Normal = rotar(giro, cara), Distance = d.Magnitude * mejor } else nil
+		return if quien then { Instance = quien, Position = o + d * mejor, Normal = rotar(giro, cara), Distance = d.Magnitude * mejor, Material = quien.Material } else nil
 	end,
 }
 
@@ -1247,6 +1254,14 @@ function M.ponerModelos(tipos)
 		end
 	end
 	local nota = crear("StringValue", "Modelos")
+	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
+	nota.Parent = servicios.ServerStorage
+end
+-- Imágenes propias (las que sube herramientas/imagenes.py). Antes de M.iniciar: M.ponerImagenes({ "Llama", "CieloRuinas_Ft", … }).
+function M.ponerImagenes(nombres)
+	local numeros = {}
+	for i, n in nombres do table.insert(numeros, `"{n}":{700000 + i}`) end
+	local nota = crear("StringValue", "Imagenes")
 	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
 	nota.Parent = servicios.ServerStorage
 end
@@ -1915,11 +1930,15 @@ function M.foto(opciones)
 			local fuego = x:FindFirstChildOfClass("Fire") ~= nil
 			for _, h in x:GetChildren() do fuego = fuego or (h.d.clase == "Attachment" and h:FindFirstChildOfClass("Fire") ~= nil) end
 			local transparente = 1 - (1 - x.Transparency) * (1 - (x.LocalTransparencyModifier or 0))
+			local molde = x:FindFirstChildOfClass("SpecialMesh")
+			if molde and molde.Scale.Magnitude == 0 then transparente = 1 end -- así se esconden los bloques que ya tienen encima su pieza
 			if hacia.Magnitude - radio < alcance and hacia:Dot(frente) > -radio and (transparente < 0.99 or fuego) then
 				local extra = if fuego then "fuego" else ""
 				local cara = x:FindFirstChildOfClass("Decal")
 				if cara and cara.Transparency < 0.5 then extra = "cara" end
 				local color, material, t = x.Color, x.Material.Name, tinte[x]
+				local piel = x:FindFirstChildOfClass("SurfaceAppearance")
+				if piel and material ~= "Neon" then color = piel.Color end -- con textura propia, su color no se ve: sólo el baño de la textura
 				if t then
 					color = color:Lerp(t[1], t[2])
 					if t[2] > 0.7 then material = "Realce" end

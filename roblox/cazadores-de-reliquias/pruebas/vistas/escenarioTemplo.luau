@@ -1,3 +1,6 @@
+local kits = {}
+for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento" } do if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end end
+M.ponerModelos(kits)
 escenario("JefePiedra", function(toma, _, _, ir)
 	toma("rostro", v3(0, 14, -24), v3(0, 34, -90))
 	toma("mano", v3(16, 9, -36), v3(42, 14, -72)) -- la mano con su cuenco de fuego y la cascada

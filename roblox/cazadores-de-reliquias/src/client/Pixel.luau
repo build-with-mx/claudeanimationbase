@@ -269,7 +269,7 @@ function Pixel.cuadros(centro: Vector3, tam: number, colores: Colores, dura: num
 			return true
 		end)
 	end
-	local placa = Dibujo.parte(BLOQUE, V(tam * 1.5, 0.06, tam * 1.5), base, colores[3], NEON, 0.55)
+	local placa = Dibujo.parte(BLOQUE, V(tam * 1.5, 0.06, tam * 1.5), base, colores[3], NEON, 0.74)
 	Dibujo.desvanecer(placa, dura * 0.8)
 end
 

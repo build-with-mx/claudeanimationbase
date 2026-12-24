@@ -102,7 +102,7 @@ window.dibujar=f=>{
  for(const p of f.piezas){
   const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra]=p;
   const col=new T.Color().setRGB(cr,cg,cb,T.SRGBColorSpace);const realce=mat==='Realce',neon=mat==='Neon'||realce,brillo=realce?.66:1.12;const malla=mallas[forma]; // Realce: el blanco de un Highlight, plano y sin resplandor
-  if(malla&&tr<.99){const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(brillo)}):/_luz[0-9]*$/.test(forma)?new T.MeshStandardMaterial({color:col,roughness:.95}):tr>0?malla.m.clone():malla.m;if(tr>0){m.transparent=true;m.opacity=1-tr}
+  if(malla&&tr<.99){const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(brillo)}):/_luz[0-9]*$/.test(forma)?new T.MeshStandardMaterial({color:col,roughness:.95}):tr>0||cr*cg*cb<.999?malla.m.clone():malla.m;if(!neon&&m!==malla.m&&m.map)m.color.multiply(col);if(tr>0){m.transparent=true;m.opacity=1-tr}
    const o=new T.Mesh(malla.G,m),k=[sx/malla.tam[0],sy/malla.tam[1],sz/malla.tam[2]];o.matrixAutoUpdate=false;o.castShadow=!neon;o.receiveShadow=!neon;
    o.matrix.set(a*k[0],b*k[1],c*k[2],x,d*k[0],e*k[1],g*k[2],y,h*k[0],i*k[1],j*k[2],z,0,0,0,1);s.add(o)}
   else if(tr<.99){
