@@ -1,0 +1,115 @@
+-- Cuánto pesa cada ataque para un celular: piezas, cintas y partículas vivas al mismo tiempo, y que a los pocos segundos no quede nada.
+--   simular.py … peso [--dato familia=Hielo] [--dato lista=1 (enseña todos)]
+-- PARTES: familia=Espada | familia=Lanza | familia=Martillo | familia=Alba | familia=Arco | familia=Guadana | familia=Dragon | familia=Fuego | familia=Hielo | familia=Rayo | familia=Runas | familia=Maldicion | familia=Sombra | familia=Cosmos
+local D = M.datos
+vestir()
+M.iniciar(FUENTES)
+M.avanzar(1)
+local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local j = M.entrar("Ana")
+robot(j)
+M.avanzar(4)
+local e = J.estado(j)
+e.entidad.invulnerable = 1e9
+local X, Z = 118, 70 -- un prado sin nadie cerca
+teletransportar(j, X, Z)
+M.avanzar(1)
+M.grabando = true -- así las partículas de verdad nacen y mueren
+
+local function cuenta()
+	local piezas, cintas = 0, 0
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Efectos" and f.d.lado == j then
+			for _, x in f:GetDescendants() do
+				if x:IsA("BasePart") then
+					if x.Transparency < 0.98 and x.Position.Y < 3000 and x.Position.Y > -40 then piezas += 1 end
+				elseif x.ClassName == "Beam" then
+					if math.max(x.Width0, x.Width1) > 0.02 then cintas += 1 end
+				end
+			end
+		end
+	end
+	for _, x in M.workspace.Terrain:GetDescendants() do
+		if x.ClassName == "Beam" and math.max(x.Width0, x.Width1) > 0.02 then cintas += 1 end
+	end
+	local motas, emisores, quienes = 0, 0, {}
+	for em, vivas in M.nacidas do
+		if #vivas > 0 then
+			local camino, de, ajeno = em.Name, em.Parent, false
+			while de and de ~= M.workspace do -- el paisaje, los cofres y las armas escondidas sueltan sus propias motas: no cuentan
+				ajeno = ajeno or de.Name == "Mapa" or de.Name == "CofreDibujado" or (de.Name == "EnMano" and de.Parent.Name ~= "Ana")
+				camino, de = `{de.Name}/{camino}`, de.Parent
+			end
+			if de and not ajeno then
+				motas += #vivas
+				emisores += 1
+				table.insert(quienes, `{camino}={#vivas}`)
+			end
+		end
+	end
+	return piezas, cintas, motas, emisores, quienes
+end
+-- Lo que ya había antes de atacar: el brillo de la reliquia en la mano y del relicario. Lo más que llega a haber en segundo y medio.
+local p0, c0, m0, e0 = 0, 0, 0, 0
+local function enCalma()
+	M.avanzar(2.5)
+	p0, c0, m0, e0 = 0, 0, 0, 0
+	for _ = 1, 15 do
+		M.avanzar(0.1)
+		local p, c, m, em = cuenta()
+		p0, c0, m0, e0 = math.max(p0, p), math.max(c0, c), math.max(m0, m), math.max(e0, em)
+	end
+end
+local filas, quedan = {}, {}
+local function mide(nombre, dispara, dura)
+	local maxP, maxC, maxM, maxE = 0, 0, 0, 0
+	dispara()
+	for _ = 1, math.ceil(dura * 12) do
+		M.avanzar(1 / 12)
+		local p, c, m, em = cuenta()
+		maxP, maxC, maxM, maxE = math.max(maxP, p - p0), math.max(maxC, c - c0), math.max(maxM, m - m0), math.max(maxE, em - e0)
+	end
+	M.avanzar(1.7)
+	local p, c, m, _, quienes = cuenta()
+	if D.lista then print(nombre, "en calma", m0, "al final", m, table.concat(quienes, " ")) end
+	if p > p0 + 1 or c > c0 + 1 or m > m0 + 14 then table.insert(quedan, `{nombre} ({p - p0} piezas, {c - c0} cintas, {m - m0} motas)`) end
+	table.insert(filas, { nombre = nombre, p = maxP, c = maxC, m = maxM, e = maxE })
+end
+for _, familia in if D.familia then string.split(D.familia, ",") else Hab.Orden do
+	local f = Hab.Familias[familia]
+	for _, rework in { 0, 2 } do
+		darReliquia(j, familia, if rework > 0 then 5 else 1, 30, rework)
+		enCalma()
+		for i = 1, 4 do
+			local h = f.habilidades[i]
+			e.energia, e.recargas = 200, {}
+			teletransportar(j, X, Z)
+			mirar(j, v3(X + 34, 3, Z))
+			M.avanzar(0.4)
+			mide(`{familia} {i} rework {rework}`, function() atacar(j, i, f.tipo) end, (h.retraso or 0) + (h.golpes or 1) * (h.intervalo or 0) + 1.6)
+		end
+		if rework == 2 then
+			mide(`{familia} remate`, function()
+				M.lanzarEn(j, function()
+					M.modulo("Players/Ana/PlayerScripts/Efectos").remate(familia, 5, raiz(j).Position + v3(14, 0, 0), v3(1, 0, 0))
+				end)
+			end, 2)
+		end
+	end
+end
+local function peor(campo, tope)
+	table.sort(filas, function(a, b) return a[campo] > b[campo] end)
+	local lista = {}
+	for k = 1, math.min(3, #filas) do table.insert(lista, `{filas[k].nombre} {filas[k][campo]}`) end
+	return filas[1][campo] <= tope, table.concat(lista, " · ")
+end
+if D.lista then
+	for _, x in filas do revisar(string.format("%-24s %3d piezas %3d cintas %4d motas %2d emisores", x.nombre, x.p, x.c, x.m, x.e), true) end
+end
+for _, x in { { "p", 110, "piezas" }, { "c", 90, "cintas" }, { "m", 330, "motas" }, { "e", 50, "emisores" } } do
+	local bien, lista = peor(x[1], x[2])
+	revisar(`Ningún ataque pasa de {x[2]} {x[3]} a la vez`, bien, lista)
+end
+revisar("Pasados unos segundos no queda nada vivo", #quedan == 0, table.concat(quedan, " · "))
+fin()

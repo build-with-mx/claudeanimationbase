@@ -59,7 +59,7 @@ Habilidades.Familias = {
 			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 21, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
 			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 26, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
 			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 30, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
-			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 50, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un puño de piedra gigante" },
+			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 50, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un martillo gigante y revienta el piso" },
 		},
 	},
 	-- ===== ARMAS ESCONDIDAS: Alba > Guadaña > Arco > Alba =====
@@ -102,9 +102,9 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(35, 225, 170), color2 = Color3.fromRGB(40, 130, 255),
 		habilidades = {
 			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 9, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
-			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 21, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
-			{ nombre = "Espiral ascendente", icono = "🌪️", forma = "circulo", dano = 10, energia = 22, espera = 8, alcance = 0, radio = 14, pose = "Giro", retraso = 0.15, golpes = 2, intervalo = 0.25, efecto = "elevar", duracion = 0.5, texto = "El dragón sube enroscado a tu alrededor" },
-			{ nombre = "Dragón celeste", icono = "🐲", forma = "proyectil", dano = 34, energia = 36, espera = 13, alcance = 90, radio = 9, pose = "TajoFuerte", retraso = 0.3, velocidad = 65, texto = "Un dragón entero sale de tu espada" },
+			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 26, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
+			{ nombre = "Espiral ascendente", icono = "🌪️", forma = "circulo", dano = 13, energia = 22, espera = 8, alcance = 0, radio = 14, pose = "Giro", retraso = 0.15, golpes = 2, intervalo = 0.25, efecto = "elevar", duracion = 0.5, texto = "El dragón sube enroscado a tu alrededor" },
+			{ nombre = "Dragón celeste", icono = "🐲", forma = "proyectil", dano = 40, energia = 36, espera = 13, alcance = 90, radio = 9, pose = "TajoFuerte", retraso = 0.3, velocidad = 65, texto = "Un dragón entero sale de tu espada" },
 		},
 	},
 	-- ===== PODERES: Fuego > Hielo > Runas > Rayo > Maldicion > Sombra (Eclipse) > Fuego =====

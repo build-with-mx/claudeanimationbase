@@ -27,8 +27,12 @@ local CHICOS: { [string]: { cuerpo: number, arma: Arma? } } = {
 	Brujo = { cuerpo = 131929454 },
 }
 -- Juegos de piezas sueltas y cuánto crecen respecto a como se esculpieron: los riscos se hacen chicos para no gastar triángulos,
--- las armas grandes para que tengan más detalle.
-local JUEGOS: { [string]: number } = { Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Fundicion = 1, Armas = 0.5, Equipo = 0.5 }
+-- las armas grandes para que tengan más detalle. Los últimos son las formas de los ataques (client/Vfx).
+local JUEGOS: { [string]: number } = {
+	Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Fundicion = 1, Armas = 0.5, Equipo = 0.5,
+	Hielo = 1, Golpe = 1, PoderAlas = 1, PoderColoso = 1, PoderCosmos = 1, PoderDragon = 1, PoderFaraon = 1, PoderFuego = 1, PoderLuz = 1,
+	PoderRayo = 1, PoderRoca = 1, PoderSegador = 1, PoderSombra = 1,
+}
 -- articulación, pieza que mueve, de qué cuelga y el punto donde gira
 local R15 = {
 	{ "Root", "LowerTorso", "" }, { "Waist", "UpperTorso", "LowerTorso" }, { "Neck", "Head", "UpperTorso" },

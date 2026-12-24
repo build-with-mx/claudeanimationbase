@@ -12,21 +12,20 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Ataques = require(script.Parent:WaitForChild("Ataques"))
-local Pixel = require(script.Parent:WaitForChild("Pixel"))
+local Vfx = require(script.Parent:WaitForChild("Vfx"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
 local particulas, sonido = Dibujo.particulas, Dibujo.sonido
 local BLANCO = Color3.new(1, 1, 1)
 local NEON = Enum.Material.Neon
 local ARRIBA = Vector3.new(0, 1, 0)
-local BOLA, CILINDRO = Enum.PartType.Ball, Enum.PartType.Cylinder
+local BOLA = Enum.PartType.Ball
 local yo = Players.LocalPlayer
 
 local Efectos = {}
 Efectos.sonido, Efectos.sacudir, Efectos.particulas = sonido, Dibujo.sacudir, particulas
-Efectos.aviso, Efectos.avisoLinea, Efectos.explosion, Efectos.grieta = Ataques.aviso, Ataques.avisoLinea, Ataques.explosion, Ataques.grieta
+Efectos.aviso, Efectos.avisoLinea, Efectos.explosion = Ataques.aviso, Ataques.avisoLinea, Ataques.explosion
 Efectos.habilidad, Efectos.proyectil, Efectos.terminar, Efectos.remate = Ataques.habilidad, Ataques.proyectil, Ataques.terminar, Ataques.remate
-Efectos.VFX = Ataques.VFX
 
 -- El sonido que eliges para cuando vences a alguien. Sin `donde` suena sólo para ti (para probarlo en el menú).
 function Efectos.meme(id: string, donde: Vector3?)
@@ -35,6 +34,28 @@ function Efectos.meme(id: string, donde: Vector3?)
 	end
 	local m = Config.meme(id) or Config.Memes[azar:NextInteger(1, #Config.Memes)]
 	Dibujo.sonar(m.sonido, 0.8, m.tono, 7, donde)
+end
+
+-- ===== Piezas de estas escenas =====
+local V = Vector3.new
+local ORO, ORO_CLARO = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 240, 170)
+-- Dibujo tendido a la altura que sea (los pies de alguien que puede estar en una plataforma).
+local function tendido(que: string, pies: Vector3, r0: number, r1: number, t: number, color: Color3, op: Vfx.Piso?)
+	Vfx.lamina(que, CFrame.new(pies), r0, r1, t, color, op)
+end
+-- Columna de luz desde los pies.
+local function columna(pies: Vector3, ancho: number, alto: number, color: Color3, color2: Color3, t: number)
+	Vfx.raya("FxCintaEnergia", pies, pies + ARRIBA * alto, ancho * 2, color, t, { entra = 0.1, veces = 2, corre = 2.4, brillo = 1.3, suma = 0.7, color2 = color2, queda = 0.12 })
+	Vfx.raya("FxCintaEnergia", pies, pies + ARRIBA * alto, ancho * 0.6, color2, t * 0.8, { entra = 0.08, veces = 1.5, corre = 3.4, brillo = 1.7, queda = 0.1 })
+end
+-- Luces que suben despacio alrededor.
+local function subenLuces(que: string, pies: Vector3, radio: number, n: number, t: number, color: Color3, color2: Color3)
+	Vfx.motas(que, CFrame.new(pies + ARRIBA), { n = n, color = color, color2 = color2, area = V(radio * 2, 1, radio * 2), tam = { 0, 1.3, 1.1, 0 }, vida = { t * 0.6, t }, vel = { 4, 11 }, abre = 12, freno = 0.8, giro = { 0, 360 }, gira = { -90, 90 }, brillo = 2.6, suma = 1 })
+end
+-- Color claro de una familia (el segundo de algunas es casi negro).
+local function claro(f: Habilidades.Familia): Color3
+	local c = f.color2
+	return if c.R + c.G + c.B < 1.2 then f.color:Lerp(BLANCO, 0.6) else c
 end
 
 -- ===== Números de daño =====
@@ -63,104 +84,164 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 	animar(b, 0.75, { StudsOffset = Vector3.new(0, 4, 0) })
 	animar(t, 0.75, { TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 	Debris:AddItem(ancla, 0.8)
-	if f and cantidad >= 5 and not fuerte then
-		Dibujo.chispaX(pos - ARRIBA * 2, f.color, if grande then 5 else 3.4)
+	if not f or cantidad < 5 then
+		return
 	end
-	if f and fuerte then -- estalla: estrella blanca y cuadritos por todos lados
-		local donde = pos - ARRIBA * 2
-		Dibujo.estrella(donde, 7.5, f.color, 0.18, 8, azar:NextNumber(0, 45))
-		Pixel.cubos(donde, 14, { BLANCO, f.color, f.color2 }, 24, 0.6, 0.65)
+	local donde = pos - ARRIBA * 2
+	if fuerte then -- estalla: reventón de púas, estrella y chispas por todos lados
+		Vfx.motas("FxEstallido", CFrame.new(donde), { n = 1, color = f.color, tam = { 6, 12 }, vida = { 0.26 }, alfa = { 0, 0, 0.3 }, giro = { 0, 360 }, brillo = 2.6, suma = 0.95, z = 1.5 })
+		Vfx.estrella(donde, 8, BLANCO, 0.2)
+		Vfx.chispas(donde, ARRIBA, 10, 54, 180, claro(f), f.color)
 		sonido("golpazo", pos, 1.45, 0.8)
+		return
+	end
+	-- la chispa del golpe: un corte de luz cruzado y unas chispas
+	Vfx.corte(donde, if grande then 7.5 else 5, azar:NextNumber(0, 180), f.color:Lerp(BLANCO, 0.25), 0.16)
+	Vfx.chispas(donde, ARRIBA, if grande then 6 else 3, if grande then 44 else 30, 180, claro(f), f.color)
+	if grande then
+		Vfx.estrella(donde, 5.5, claro(f), 0.16)
 	end
 end
 
--- Un golpe que no entra: chispas cuadradas y sonido de metal.
+-- Un golpe que no entra: chispas doradas y sonido de metal.
 local ultimoRebote = 0
 function Efectos.rebote(pos: Vector3)
 	if os.clock() - ultimoRebote < 0.12 then
 		return
 	end
 	ultimoRebote = os.clock()
-	Pixel.cubos(pos - ARRIBA * 3, 8, { BLANCO, Color3.fromRGB(255, 205, 96) }, 20, 0.45, 0.45)
-	Dibujo.chispaX(pos - ARRIBA * 3, BLANCO, 4)
+	local donde = pos - ARRIBA * 3
+	Vfx.corte(donde, 5.5, azar:NextNumber(0, 180), BLANCO, 0.14)
+	Vfx.estrella(donde, 4, ORO_CLARO, 0.14)
+	Vfx.chispas(donde, ARRIBA, 7, 46, 180, BLANCO, ORO)
 	sonido("acero", pos, 1.3, 0.9)
 end
 
 function Efectos.estado(pos: Vector3, efecto: string, dur: number)
 	if efecto == "congelar" then
-		local p = parte(Enum.PartType.Block, Vector3.new(4, 2, 4), CFrame.new(pos - ARRIBA * 2), Color3.fromRGB(160, 230, 255), Enum.Material.Ice, 0.4)
-		animar(p, 0.15, { Size = Vector3.new(5, 7, 5), CFrame = CFrame.new(pos) }, Enum.EasingStyle.Back)
+		local pie, frio = Vfx.suelo(pos), Color3.fromRGB(130, 214, 255)
+		for i = 1, 5 do -- los cristales lo agarran hasta el pecho; al soltarlo se hacen pedazos
+			local a = i / 5 * math.pi * 2
+			Vfx.brota("RacimoC", CFrame.new(pie + Vector3.new(math.cos(a), 0, math.sin(a)) * 2) * CFrame.Angles(0, a * 2, 0), Vector3.new(0.85, 1.25, 0.85), { queda = math.max(0.1, dur - 0.13), color = BLANCO, brillo = frio })
+		end
+		Vfx.piso("FxSelloHielo", pie, 1, 4.6, dur, frio, { entra = 0.15, gira = 0.6, brillo = 1.6 })
 		task.delay(dur, function()
-			Dibujo.astillas(pos, Color3.fromRGB(170, 232, 255), BLANCO, 10, 6, 0.35)
-			particulas(pos, Color3.fromRGB(200, 240, 255), BLANCO, 20, 18, 1, 0.5)
 			sonido("chasquido", pos, 1.1)
-			p:Destroy()
 		end)
-	elseif efecto == "elevar" then -- un remolino que lo sube
-		Dibujo.espiral(pos - ARRIBA * 2.6, 2.8, 9, 1.6, 0.5, BLANCO, Color3.fromRGB(190, 215, 235), 0.35, 0.4)
-		Dibujo.polvo(pos, 9)
-	elseif efecto == "aturdir" then -- estrellitas dando vueltas
+	elseif efecto == "elevar" then -- un remolino de viento que lo sube
+		local pies = pos - ARRIBA * 2.6
+		Vfx.espiral("FxCintaViento", pies, 1.6, 3.2, 9, 1.5, 2, 2.6, BLANCO, Color3.fromRGB(170, 205, 235), 0.4, { entra = 0.35, brillo = 1.8 })
+		Vfx.rachas(pies + ARRIBA, ARRIBA, 3, 4, 26, 16, BLANCO)
+		tendido("FxAro", pies, 1, 5, 0.34, BLANCO, { brillo = 1.6 })
+		Vfx.polvo(pos, 5, 3)
+	elseif efecto == "aturdir" then -- estrellas dando vueltas sobre la cabeza
 		local lista = {}
-		for i = 1, 4 do
-			lista[i] = parte(Enum.PartType.Block, Vector3.new(0.75, 0.75, 0.2), CFrame.new(pos), if i % 2 == 0 then BLANCO else Color3.fromRGB(255, 230, 90))
-			Debris:AddItem(lista[i], dur + 0.05)
+		for i = 1, 3 do
+			lista[i] = Vfx.motas("FxBrillo", CFrame.new(pos + ARRIBA * 3.9), { n = 1, color = if i == 2 then BLANCO else Color3.fromRGB(255, 226, 90), tam = { 0, 2.5, 2.5, 2.5, 0 }, vida = { dur }, alfa = { 0 }, gira = { 150, 220 }, brillo = 2.6, suma = 1, pega = true, z = 1 })
 		end
 		Dibujo.durante(dur, function(f)
 			for i, p in lista do
-				local a = f * dur * 7 + i / 4 * math.pi * 2
-				p.CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2.1, 3.9 + math.sin(a * 2) * 0.25, math.sin(a) * 2.1)) * CFrame.Angles(0, -a, a * 2)
+				local a = f * dur * 7 + i / 3 * math.pi * 2
+				p.CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2.1, 3.9 + math.sin(a * 2) * 0.25, math.sin(a) * 2.1))
 			end
 		end)
 	end
 end
 
 -- ===== Mejoras =====
--- Subiste de nivel.
+-- Subiste de nivel: columna dorada, cintas que suben y estrellas.
 function Efectos.nivel(pos: Vector3)
-	local oro = Color3.fromRGB(255, 215, 90)
-	Dibujo.anillo(CFrame.new(pos - ARRIBA * 2.5), 1, 4.4, 0.5, oro, 0.5)
-	Dibujo.espiral(pos - ARRIBA * 2.6, 2.1, 6, 1.6, 0.35, oro, BLANCO, 0.4, 0.4)
-	particulas(pos, oro, BLANCO, 14, 9, 0.6, 0.8)
+	local pies = pos - ARRIBA * 2.7
+	tendido("FxAro", pies, 1, 6, 0.5, ORO, { brillo = 2.1 })
+	tendido("FxOndas", pies, 1.5, 5, 0.7, ORO_CLARO, { brillo = 1.5 })
+	columna(pies, 2.2, 30, ORO, ORO_CLARO, 0.55)
+	Vfx.espiral("FxCintaEnergia", pies, 2.2, 2.8, 8, 1.5, 2, 1.5, ORO_CLARO, ORO, 0.4, { entra = 0.4, brillo = 2.2 })
+	Vfx.estrella(pos + ARRIBA * 4, 7, ORO_CLARO, 0.34)
+	subenLuces("FxEstrellitas", pies, 3, 10, 1.1, ORO, BLANCO)
 	sonido("victoria", pos, 1.3, 0.7)
 end
 -- Subió de nivel una reliquia; `nuevo` = desbloqueó un ataque o un rework.
 function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean)
 	local f = Habilidades.Familias[familia]
-	Dibujo.espiral(pos - ARRIBA * 2.6, 3, 7, 1.2, 0.8, f.color, f.color2, 0.3, 0.4)
-	Dibujo.aro(pos - ARRIBA * 2, f.color, 7, 0.45, 0.3)
-	particulas(pos, f.color, f.color2, 16, 12, 0.9, 0.7)
+	local c2 = claro(f)
+	local pies = pos - ARRIBA * 2.7
+	Vfx.espiral("FxCintaEnergia", pies, 2.6, 3.4, 8, 1.3, 2, 1.7, f.color, c2, 0.4, { entra = 0.34, brillo = 2.2 })
+	tendido("FxAro", pies, 1, 7, 0.45, f.color, { brillo = 2.1 })
+	Vfx.halo(pos, 9, f.color, 0.4, 1.2)
+	subenLuces("FxBrillo", pies, 3, 9, 0.9, f.color, c2)
 	sonido("recoger", pos, 1.3, 0.8)
 	if nuevo then
-		Dibujo.sello(pos, 7, f.color, f.color2, 0.8, true)
-		Dibujo.astillas(pos, f.color, f.color2, 8, 6, 0.45, true)
+		Vfx.pide({ dibujos = { "FxSello" .. familia } })
+		tendido("FxSello" .. familia, pies + ARRIBA * 0.1, 2, 8, 1.1, f.color, { entra = 0.24, gira = 1.6, brillo = 1.9 })
+		columna(pies, 2.4, 34, f.color, c2, 0.6)
+		Vfx.estrella(pos + ARRIBA * 4, 9, c2, 0.36)
+		Vfx.orbitas(pies, 3, 5, 8, 0.7, c2, f.color)
 		sonido("victoria", pos, 1.1, 0.8)
 	end
 end
--- Un ataque despierta en la forja (rework).
+-- Un ataque despierta en la forja (rework): el sello de la familia, piedras que flotan, un tornado de cintas, su remate y la columna;
+-- después queda brillando un momento.
 function Efectos.despertar(familia: string, pos: Vector3)
 	local f = Habilidades.Familias[familia]
-	Dibujo.sello(pos, 12, f.color, f.color2, 1.5, true)
-	Dibujo.succion(pos, 14, f.color, f.color2, 16, 0.7)
-	Dibujo.rocasFlotan(pos, Color3.fromRGB(86, 82, 88), 10, 12, 9, 0.8)
+	local c2 = claro(f)
+	local pies = pos - ARRIBA * 2.7
+	Vfx.pide({ dibujos = { "FxSello" .. familia } })
+	tendido("FxSello" .. familia, pies + ARRIBA * 0.1, 3, 13, 3, f.color, { entra = 0.4, gira = 3.4, brillo = 1.9, alfa = { 0, 0.05, 0.1, 0.1, 0.15, 1 } })
+	tendido("FxOndas", pies + ARRIBA * 0.16, 15, 2, 0.72, c2, { brillo = 1.6, alfa = { 0.8, 0.3, 0.1, 0.6 } })
+	Vfx.junta(pos, 13, 10, c2, 0.7)
+	Vfx.halo(pos, 10, f.color, 0.75, 1.1)
 	sonido("ascenso", pos, 1.1)
-	for i = 0, 1 do
-		Dibujo.espiral(pos - ARRIBA * 2.6, 5, 12, 1.8, 1.4, f.color, f.color2, 0.6, 0.4, i * math.pi)
+	-- piedras que se despegan del piso y flotan
+	local rocas = {}
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2 + azar:NextNumber(0, 0.5)
+		rocas[i] = { trozos = Vfx.cuerpo(`Roca{i % 3 + 1}`, nil, Vfx.TIERRA), a = a, r = azar:NextNumber(5, 10.5), alto = azar:NextNumber(3, 8.5), k = azar:NextNumber(0.5, 1), eje = azar:NextUnitVector() }
 	end
+	Dibujo.durante(0.78, function(avance)
+		for _, x in rocas do
+			if avance >= 1 then
+				Vfx.quita(x.trozos)
+			else
+				local sube = 1 - (1 - avance) ^ 2
+				local a = x.a + avance * 0.9
+				Vfx.colocar(x.trozos, CFrame.new(pies + V(math.cos(a) * x.r, x.alto * sube, math.sin(a) * x.r)) * CFrame.fromAxisAngle(x.eje, avance * 3), Vector3.one * x.k * math.min(1, avance * 6))
+			end
+		end
+	end)
+	Vfx.espiral("FxCintaEnergia", pies, 3, 6.5, 13, 1.8, 3, 2.4, f.color, c2, 0.5, { entra = 0.6, brillo = 2.2 })
+	Vfx.espiral("FxCintaViento", pies, 4.5, 8, 10, 1.3, 2, 3.4, BLANCO, f.color, 0.4, { entra = 0.6, brillo = 1.5 })
 	task.wait(0.75)
 	Ataques.remate(familia, 1, pos, Vector3.new(0, 0, -1))
-	Dibujo.columna(pos, 4, 90, f.color, f.color2, 1.1)
+	columna(pies, 2.6, 90, f.color, c2, 1.1)
+	tendido("FxAro", pies + ARRIBA * 0.2, 3, 17, 0.5, c2, { brillo = 2.2 })
+	Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, pies + ARRIBA * 4, 7, 12, 0.7, 0.8, { tinte = Vfx.TIERRA })
 	sonido("victoria", pos, 0.8)
+	-- lo que queda vivo: luz, motas que suben y cintas que dan vueltas
+	Vfx.alumbra(pos + ARRIBA * 3, 40, f.color, 4, 1.9)
+	Vfx.motas("FxBrillo", CFrame.new(pies + ARRIBA), { cada = 12, dura = 1.5, color = f.color, color2 = c2, area = V(13, 1, 13), tam = { 0, 1.3, 1.1, 0 }, vida = { 0.7, 1.2 }, vel = { 4, 10 }, abre = 10, gira = { -90, 90 }, brillo = 2.6, suma = 1 })
+	for i = 0, 2 do
+		task.delay(0.25 + i * 0.5, function()
+			Vfx.orbitas(pies + ARRIBA, 3, 7 + i * 2, 9, 0.7, c2, f.color)
+			tendido("FxOndas", pies + ARRIBA * 0.16, 2, 12, 0.6, f.color, { brillo = 1.4, giro = i })
+		end)
+	end
 end
 
 function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)
 	task.wait(0.3)
-	particulas(pos, color, BLANCO, 24, 9, 1.1, 0.9, nil, -10)
-	Dibujo.espiral(pos - ARRIBA * 2.6, 2.8, 6, 1.3, 0.7, color, BLANCO, 0.3, 0.4)
-	Dibujo.aro(pos - ARRIBA * 2, color, 6, 0.5, 0.3)
-	if objeto == "Amuleto" then
-		desvanecer(parte(BOLA, Vector3.one * 5, CFrame.new(pos), color, Enum.Material.ForceField, 0.1), 0.9, { Size = Vector3.one * 9 })
-	elseif objeto == "PiedraRegreso" then
-		Dibujo.sello(pos, 6, color, BLANCO, 2.5, true)
+	local pies = pos - ARRIBA * 2.7
+	Vfx.espiral("FxCintaEnergia", pies, 2.4, 3, 7, 1.3, 2, 1.5, color, BLANCO, 0.4, { entra = 0.3, brillo = 2.2 })
+	tendido("FxAro", pies, 1, 6, 0.5, color, { brillo = 2 })
+	Vfx.halo(pos, 8, color, 0.4, 1.2)
+	subenLuces("FxBrillo", pies, 3, 12, 1, color, BLANCO)
+	if objeto == "Amuleto" then -- un escudo de luz que se abre
+		Vfx.aro(pos, ARRIBA, 3.4, color, 0.6)
+		Vfx.aro(pos, V(1, 0, 0), 3.4, BLANCO, 0.7)
+		Vfx.halo(pos, 13, color, 0.9, 1.3)
+	elseif objeto == "PiedraRegreso" then -- el piso queda marcado mientras te lleva
+		tendido("FxOndas", pies + ARRIBA * 0.1, 1.5, 6, 2.5, color, { entra = 0.3, gira = 4, brillo = 1.7, alfa = { 0, 0.1, 0.1, 0.2, 1 } })
+		tendido("FxRayos", pies + ARRIBA * 0.16, 1, 5, 2.5, BLANCO, { entra = 0.3, gira = -3, brillo = 1.6, alfa = { 0.2, 0.3, 0.3, 0.4, 1 } })
+		columna(pies, 1.6, 26, color, BLANCO, 0.9)
 	end
 	sonido(if objeto == "Amuleto" then "resorte" else "recoger", pos, 0.9)
 end
@@ -168,10 +249,13 @@ end
 local LUZ_COFRE = { Comun = Color3.fromRGB(255, 206, 110), Raro = Color3.fromRGB(96, 196, 255), Infernal = Color3.fromRGB(255, 88, 30), Elegido = Color3.fromRGB(255, 226, 130) }
 function Efectos.cofre(pos: Vector3, tipo: string)
 	local color = LUZ_COFRE[tipo]
-	desvanecer(parte(CILINDRO, Vector3.new(30, 4, 4), CFrame.new(pos + ARRIBA * 14) * CFrame.Angles(0, 0, math.rad(90)), color, NEON, 0.3), 1.2, { Size = Vector3.new(30, 0.4, 0.4) })
-	Dibujo.estrella(pos + ARRIBA * 2, 5.5, color, 0.35, 8)
-	Dibujo.astillas(pos + ARRIBA * 2, color, BLANCO, 8, 5, 0.45, true)
-	particulas(pos + ARRIBA * 2, color, BLANCO, 30, 16, 0.9, 1, nil, 12)
+	local centro = pos + ARRIBA * 2
+	columna(pos, 1.8, 30, color, BLANCO, 1)
+	Vfx.estrella(centro, 8, color, 0.36)
+	Vfx.rayos(centro, 2, 8, color, 0.34)
+	tendido("FxAro", pos + ARRIBA * 0.3, 1, 8, 0.45, color, { brillo = 2 })
+	Vfx.chispas(centro, ARRIBA, 12, 52, 60, BLANCO, color)
+	Vfx.motas("FxBrillo", CFrame.new(centro), { n = 12, color = color, color2 = BLANCO, tam = { 1.3, 1, 0 }, vida = { 0.7, 1.2 }, vel = { 12, 26 }, abre = 50, cae = 30, gira = { -120, 120 }, brillo = 2.6, suma = 1 })
 	sonido("chasquido", pos, 0.7)
 	sonido("recoger", pos, 0.8)
 	if tipo == "Infernal" then
@@ -196,9 +280,10 @@ function Efectos.figura(personaje: Model, color: Color3, dura: number)
 		end
 	end
 end
--- El rastro de una esquiva: tres figuras en lo que dura el impulso.
+-- El rastro de una esquiva: polvo, rachas y tres figuras en lo que dura el impulso.
 function Efectos.esquivar(pos: Vector3, personaje: Model?)
-	Dibujo.polvo(pos, 9)
+	Vfx.polvo(pos, 5, 2.6)
+	Vfx.rachas(pos, ARRIBA, 2, 4.5, 8, 180, CIELO)
 	sonido("soplo", pos, 1.2, 0.6)
 	if personaje then
 		for i = 0, 2 do
@@ -206,27 +291,29 @@ function Efectos.esquivar(pos: Vector3, personaje: Model?)
 		end
 	end
 end
--- Un salto más, ya en el aire: un cuadro de luz bajo los pies que se abre y cubitos que caen.
+-- Un salto más, ya en el aire: un aro de luz bajo los pies y chispas que caen.
 function Efectos.saltar(pos: Vector3)
 	local pies = pos - ARRIBA * 3
-	Dibujo.anillo(CFrame.new(pies), 1, 4.6, 0.8, CIELO, 0.28)
-	Dibujo.anillo(CFrame.new(pies), 0.6, 2.8, 0.5, BLANCO, 0.2)
-	Pixel.cubos(pies, 9, { BLANCO, CIELO, AZUL }, 15, 0.5, 0.55, { hacia = -ARRIBA, abre = 0.9 })
+	tendido("FxAro", pies, 1, 4.8, 0.28, CIELO, { brillo = 2.2 })
+	tendido("FxOndas", pies, 0.6, 3, 0.24, BLANCO, { brillo = 1.6 })
+	Vfx.chispas(pies, -ARRIBA, 6, 30, 40, BLANCO, AZUL)
 	sonido("soplo", pos, 1.7, 0.7)
 end
--- Paso veloz: se deshace en cuadritos donde estaba y vuelve a armarse donde aparece.
+-- Paso veloz: un destello donde estaba, la raya de luz y otro destello donde aparece.
 function Efectos.paso(desde: Vector3, hasta: Vector3, personaje: Model?)
-	local tonos = { BLANCO, CIELO, AZUL }
 	local va = hasta - desde
-	Pixel.destello(desde, 7, tonos, 0.24)
-	Pixel.cubos(desde, 14, tonos, 18, 0.7, 0.6)
+	Vfx.estrella(desde, 6, CIELO, 0.2)
+	Vfx.chispas(desde, ARRIBA, 6, 34, 180, BLANCO, AZUL)
 	if va.Magnitude > 1 then
-		Dibujo.trazo({ desde, desde:Lerp(hasta, 0.5), hasta }, 2.2, AZUL, BLANCO, 0.04, 0.26)
-		Pixel.cubos(desde:Lerp(hasta, 0.45), 12, tonos, 46, 0.5, 0.45, { hacia = va.Unit, abre = 0.16, cae = 12 })
+		Vfx.raya("FxCintaViento", desde, hasta, 6, AZUL, 0.3, { entra = 0.05, veces = 1.5, corre = -3, brillo = 1.8, w0 = 0.3 })
+		Vfx.raya("FxCintaEnergia", desde, hasta, 2.6, CIELO, 0.26, { entra = 0.05, brillo = 2.4, w0 = 0.2 })
+		Vfx.raya("FxCintaFilo", desde, hasta, 1, BLANCO, 0.2, { entra = 0.05, brillo = 3, w0 = 0.2 })
+		Vfx.aro(desde:Lerp(hasta, 0.5), va.Unit, 3, CIELO, 0.26)
 	end
-	Pixel.destello(hasta, 8, tonos, 0.28)
-	Dibujo.anillo(CFrame.new(hasta - ARRIBA * 2.7), 1, 7, 1, AZUL, 0.32)
-	Pixel.cubos(hasta - ARRIBA * 2, 10, tonos, 16, 0.6, 0.6)
+	Vfx.estrella(hasta, 7.5, BLANCO, 0.24)
+	Vfx.halo(hasta, 8, AZUL, 0.26)
+	tendido("FxAro", hasta - ARRIBA * 2.7, 1, 7, 0.32, AZUL, { brillo = 2.1 })
+	Vfx.chispas(hasta - ARRIBA * 2, ARRIBA, 7, 36, 70, BLANCO, CIELO)
 	sonido("propulsor", desde, 1.7, 0.6)
 	sonido("chasquido", hasta, 1.5, 0.9)
 	if personaje then
@@ -234,12 +321,13 @@ function Efectos.paso(desde: Vector3, hasta: Vector3, personaje: Model?)
 	end
 end
 -- Esquiva justa: se quitó en el último instante. Oro alrededor, y su siguiente golpe es el remate.
-local ORO, ORO_CLARO = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 240, 170)
 function Efectos.justa(pos: Vector3, personaje: Model?, propio: boolean)
-	local tonos = { BLANCO, ORO_CLARO, ORO }
-	Dibujo.estrella(pos, 14, ORO, 0.32, 8)
-	Dibujo.anillo(CFrame.new(pos - ARRIBA * 2.6), 1.5, 10, 1.2, ORO, 0.4)
-	Pixel.cubos(pos - ARRIBA * 2, 14, tonos, 20, 0.6, 0.8, { sube = 1.6, cae = 40 })
+	local pies = pos - ARRIBA * 2.6
+	Vfx.estrella(pos, 12, ORO_CLARO, 0.3)
+	Vfx.rayos(pos, 3, 9, ORO, 0.3)
+	tendido("FxAro", pies, 1.5, 10, 0.4, ORO, { brillo = 2.2 })
+	Vfx.orbitas(pies, 3, 4.5, 7, 0.5, ORO_CLARO, ORO)
+	Vfx.chispas(pos, ARRIBA, 9, 46, 60, BLANCO, ORO)
 	sonido("filo", pos, 1.9, 0.9)
 	sonido("magia", pos, 1.7, 0.7)
 	if personaje then
@@ -290,6 +378,8 @@ function Efectos.iniciar()
 		animar(musica, 0.3, { Volume = volumen() })
 	end)
 	Dibujo.iniciar()
+	Vfx.iniciar()
+	Vfx.pide({ dibujos = { "FxEstrellitas" } })
 	Ataques.iniciar()
 	Cine.iniciar()
 	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra }

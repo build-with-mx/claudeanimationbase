@@ -15,6 +15,8 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
+local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
@@ -437,7 +439,7 @@ local function romper(c: Cuerpo, familia: string)
 		local baja = Vector3.new(normal.X, 0, normal.Z)
 		baja = if baja.Magnitude > 0.05 then (baja.Unit - normal * baja.Unit:Dot(normal)).Unit else Vector3.new(1, 0, 0)
 		local lado = CFrame.lookAt(centro, centro + baja, normal)
-		Dibujo.mediaLuna(lado, 5.5 * k, -100, 100, f.color, f.color2, 1.4 * k, 0.4)
+		Vfx.tajo(lado, 5.5 * k, -100, 100, 1.6 * k, f.color, f.color2, 0.4)
 		Dibujo.arco(lado, 5.5 * k, 80, 280, 0.8 * k, Color3.new(1, 1, 1), f.color, 0.45)
 		Dibujo.sonido("filo", centro, 0.9, 1.2)
 		mueve = function(t: Trozo, s: number): CFrame
@@ -450,8 +452,8 @@ local function romper(c: Cuerpo, familia: string)
 		end
 	elseif estilo == "ceniza" then -- se quema de abajo hacia arriba y el viento se lo lleva
 		pintar(trozos, Color3.fromRGB(34, 28, 28), 0.85, Enum.Material.Slate)
-		Dibujo.particulas(centro, f.color, f.color2, 26, 12 * k, 2 * k, 0.9, Dibujo.LLAMA, -14)
-		Dibujo.humareda(centro, Color3.fromRGB(48, 42, 42), 10, 9 * k, 2.4 * k, 1.3, 9)
+		Vfx.motas("FxLlamarada", CFrame.new(centro), { n = 9, color = f.color, color2 = f.color2, area = Vector3.new(3, 5, 3) * k, tam = { 2 * k, 3.4 * k, 2.6 * k }, vida = { 0.45, 0.9 }, vel = { 2 * k, 8 * k }, abre = 40, sube = 10, giro = { -25, 25 }, brillo = 2.2, suma = 0.7 })
+		Vfx.vaho(centro + Vector3.new(0, 2 * k, 0), 4.5 * k, 5, 1.3, Color3.fromRGB(48, 42, 42), Color3.fromRGB(90, 70, 60), 0.1, 1)
 		Dibujo.sonido("explosion", centro, 1.3, 0.7)
 		for _, t in trozos do
 			t.espera = math.clamp((t.cf.Y - pie.Y) / (7 * k), 0, 1) * dura * 0.4
@@ -462,13 +464,16 @@ local function romper(c: Cuerpo, familia: string)
 	elseif estilo == "hielo" then -- queda congelado un instante y se hace añicos
 		pintar(trozos, Color3.fromRGB(170, 232, 255), 0.8, Enum.Material.Ice)
 		Dibujo.sonido("hielo", centro, 1.1)
-		Dibujo.picos(pie - Vector3.new(3 * k, 0, 0), Vector3.new(1, 0, 0), 6 * k, f.color, f.color2)
+		for i = 1, 4 do
+			local a = i / 4 * math.pi * 2
+			Vfx.brota("RacimoC", CFrame.new(pie + Vector3.new(math.cos(a), 0, math.sin(a)) * 2.2 * k) * CFrame.Angles(0, a, 0), k, { queda = 0.22, color = f.color2, brillo = f.color })
+		end
 		for _, t in trozos do
 			t.espera = 0.35
 		end
 		task.delay(0.35, function()
-			Dibujo.astillas(centro, f.color, f.color2, 14, 9 * k, 0.4)
-			Dibujo.particulas(centro, f.color2, f.color, 20, 16 * k, 1.2 * k, 0.6)
+			Vfx.quiebra(CFrame.new(centro), Vector3.new(4, 7, 4) * k, "FxCristal", f.color, 18)
+			Vfx.fogonazo(centro, 7 * k, f.color, 0.3)
 			Dibujo.sonido("chasquido", centro, 0.8, 1.6)
 		end)
 	elseif estilo == "rayo" then -- se sacude lleno de chispas y se desploma
@@ -476,7 +481,7 @@ local function romper(c: Cuerpo, familia: string)
 			task.delay(i * 0.07, function()
 				local a = azar:NextNumber(0, 6.28)
 				local lejos = Vector3.new(math.cos(a), azar:NextNumber(-0.4, 0.8), math.sin(a)) * 5 * k
-				Dibujo.rayo(centro + lejos, centro - lejos, f.color, 0.3 * k, 0.16, 1.2 * k)
+				Vfx.cinta("FxCintaRayo", { centro + lejos, centro + azar:NextUnitVector() * 1.4 * k, centro - lejos }, 1.8 * k, f.color, 0.16, { entra = 0.04, brillo = 2.6 })
 			end)
 		end
 		Dibujo.sonido("zumbido", centro, 1, 1.4)
@@ -486,7 +491,7 @@ local function romper(c: Cuerpo, familia: string)
 		end
 	elseif estilo == "arena" then -- se vuelve arena y se escurre
 		pintar(trozos, Color3.fromRGB(214, 184, 118), 0.9, Enum.Material.Sand)
-		Dibujo.particulas(centro, Color3.fromRGB(220, 196, 130), Color3.fromRGB(180, 150, 90), 34, 9 * k, 1.6 * k, 1.1, Dibujo.HUMO, 16)
+		Vfx.motas("Humo", CFrame.new(centro), { n = 12, color = Color3.fromRGB(180, 150, 90), color2 = Color3.fromRGB(220, 196, 130), area = Vector3.new(4, 6, 4) * k, tam = { 1.6 * k, 2.6 * k, 3 * k }, vida = { 0.6, 1.1 }, vel = { 1, 5 * k }, abre = 180, cae = 16, freno = 2, brillo = 1, suma = 0, alfa = { 0.35, 0.55, 1 }, giro = { 0, 360 } })
 		Dibujo.sonido("raspar", centro, 1.2, 1.6)
 		for _, t in trozos do
 			t.v *= 0.18
@@ -494,7 +499,7 @@ local function romper(c: Cuerpo, familia: string)
 		end
 	elseif estilo == "luz" then -- se vuelve luz y asciende
 		pintar(trozos, f.color, 0.85, NEON)
-		Dibujo.columna(pie, 2.4 * k, 40, f.color, f.color2, 0.8)
+		Vfx.pilar(pie, 2.4 * k, 40, f.color, f.color2, 0.8)
 		Dibujo.sonido("angel", centro, 1.3, 0.6)
 		mueve = function(t: Trozo, s: number): CFrame
 			return CFrame.new(t.cf.Position + Vector3.new(t.v.X * 0.12 * s, s * s * 13 * k + t.v.Y * 0.1 * s, t.v.Z * 0.12 * s)) * CFrame.Angles(0, t.giro.Y * s * 0.4, 0) * t.cf.Rotation
@@ -505,7 +510,7 @@ local function romper(c: Cuerpo, familia: string)
 		Dibujo.animar(negro, 0.25, { Size = if estilo == "vacio" then Vector3.new(0.2, 9 * k, 9 * k) else Vector3.one * 3.4 * k }, Enum.EasingStyle.Back)
 		Dibujo.luego(dura * 0.7, negro, 0.2, { Size = Vector3.one * 0.1 })
 		for i = 0, 2 do
-			Dibujo.anillo(CFrame.new(hoyo) * (if estilo == "vacio" then CFrame.new(0, 0.3 + i * 0.2, 0) else gira(20 * i - 20, 0, 24)), 6.5 * k, (1.5 + i) * k, 0.9 * k, if i == 1 then f.color2:Lerp(f.color, 0.5) else f.color, dura * 0.8)
+			Vfx.lamina(if estilo == "vacio" then "FxOndas" else "FxGalaxia", CFrame.new(hoyo) * (if estilo == "vacio" then CFrame.new(0, 0.3 + i * 0.2, 0) else gira(20 * i - 20, 0, 24)), 6.5 * k, (1.5 + i) * k, dura * 0.8, if i == 1 then f.color2:Lerp(f.color, 0.5) else f.color, { gira = 5 - i * 3, brillo = 1.9 })
 		end
 		Dibujo.sonido("succion", centro, 0.8, 1.3)
 		for _, t in trozos do
@@ -517,13 +522,13 @@ local function romper(c: Cuerpo, familia: string)
 			return CFrame.new(hoyo) * CFrame.Angles(0, g * g * 7, 0) * CFrame.new(d) * t.cf.Rotation
 		end
 		if estilo == "cosmos" then
-			task.delay(dura * 0.8, Dibujo.estrella, hoyo, 9 * k, f.color, 0.35, 8, 20)
+			task.delay(dura * 0.8, Vfx.estrella, hoyo, 9 * k, f.color, 0.35, 20)
 		end
 	else
 		Dibujo.sonido("rocas", centro, 1, 1.4)
-		Dibujo.polvo(pie + Vector3.new(0, 2.6, 0), 14)
+		Vfx.polvo(pie, 6, 4 * k)
 	end
-	Dibujo.particulas(centro, f.color, f.color2, 14, 14 * k, 1.1 * k, 0.6)
+	Vfx.chispas(centro, Vector3.yAxis, 8, 26 * math.sqrt(k), 180, f.color2, f.color)
 	Dibujo.durante(dura, function(avance)
 		mover(trozos, mueve, avance * dura)
 	end)
@@ -539,7 +544,9 @@ end
 
 -- Final de un jefe: la luz se le escapa por las grietas, tiembla y revienta.
 local function finalDeJefe(c: Cuerpo, familia: string)
-	local suyo = Habilidades.Familias[Config.Enemigos[c.tipo].elemento or "Runas"]
+	local elemento = Config.Enemigos[c.tipo].elemento or "Runas"
+	local suyo = Habilidades.Familias[elemento]
+	Vfx.pide({ dibujos = { "FxSello" .. elemento } })
 	local k, inicio = c.escala, c.cf
 	local centro = inicio.Position
 	local pie = Vector3.new(centro.X, 0.4, centro.Z)
@@ -559,7 +566,7 @@ local function finalDeJefe(c: Cuerpo, familia: string)
 			Dibujo.animar(Dibujo.viga(a, b, 0, 0, 0.6 * k, 2.6 * k, suyo.color, suyo.color2), 1.4 - i * 0.05, { Width0 = 0, Width1 = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			Debris:AddItem(a, 1.5)
 			Debris:AddItem(b, 1.5)
-			Dibujo.chispaX(centro + azar:NextUnitVector() * 3 * k, suyo.color, 2 * k)
+			Vfx.corte(centro + azar:NextUnitVector() * 3 * k, 4 * k, azar:NextNumber(0, 180), suyo.color, 0.16)
 			Dibujo.sonido("chasquido", centro, 0.6 + i * 0.05, 1.2)
 			Dibujo.sacudir(0.25 + i * 0.05, centro)
 		end)
@@ -576,16 +583,17 @@ local function finalDeJefe(c: Cuerpo, familia: string)
 	task.wait(1.3)
 	Cine.impacto(centro, suyo.color)
 	romper(c, familia)
-	Dibujo.sello(pie, 9 * k, suyo.color, suyo.color2, 1.6, true)
-	Dibujo.cupula(centro, 5 * k, suyo.color, suyo.color2, 0.8)
-	Dibujo.columna(pie, 3 * k, 90, suyo.color, suyo.color2, 1.3)
+	Vfx.piso("FxSello" .. elemento, pie, 2 * k, 9 * k, 1.6, suyo.color, { entra = 0.3, gira = 2, brillo = 1.8 })
+	Vfx.halo(centro, 12 * k, suyo.color, 0.8, 1.3)
+	Vfx.aro(centro, Vector3.yAxis, 5 * k, suyo.color2, 0.6)
+	Vfx.pilar(pie, 3 * k, 90, suyo.color, suyo.color2, 1.3)
 	Dibujo.estallido(centro, 6 * k, suyo.color, suyo.color2)
-	Dibujo.estrella(centro, 13 * k, suyo.color, 0.6, 8, 12)
+	Vfx.estrella(centro, 13 * k, suyo.color, 0.6, 12)
 	Dibujo.sonido("derrumbe", centro, 0.7, 1.6)
 	Dibujo.sonido("explosion", centro, 0.6, 1.4)
 	Dibujo.sacudir(1.5, centro)
 	for i = 1, 4 do
-		Dibujo.aro(pie + Vector3.new(0, 1, 0), if i % 2 == 0 then suyo.color2 else suyo.color, 7 * i * k, 0.8, 1.6)
+		Vfx.piso("FxAro", pie, 2 * k, 7 * i * k, 0.8, if i % 2 == 0 then suyo.color2 else suyo.color, { brillo = 1.8 })
 		task.wait(0.14)
 	end
 	Dibujo.sonido("victoria", nil, 0.9)
@@ -878,18 +886,21 @@ local function revisarMano(j: Player, personaje: Model)
 		return -- es la misma: sólo le llegó su modelo
 	end
 	local f = if familia then Habilidades.Familias[familia] else nil
+	if familia then
+		Poderes.preparar(familia)
+	end
 	aura(personaje, if f and despierta >= 2 then f.color else nil)
 	Animaciones.guardia(personaje, familia, f ~= nil and f.tipo == "poder")
 	if f and viejo then -- sacarla: destello y sonido
-		Dibujo.estrella(mano.Position, 2.6, f.color, 0.22, 4, 45)
+		Vfx.estrella(mano.Position, 2.6, f.color, 0.22, 45)
 		if f.tipo == "arma" then
 			Dibujo.sonido("acero", mano.Position, 1.15, 0.7)
 		else
 			if modelo then
 				formar(modelo, mano, 0.35)
 			end
-			Dibujo.particulas(mano.Position, f.color, f.color2, 16, 9, 0.8, 0.45)
-			Dibujo.succion(mano.Position, 5, f.color, f.color2, 8, 0.25)
+			Vfx.chispas(mano.Position, Vector3.yAxis, 6, 16, 180, f.color2, f.color)
+			Vfx.junta(mano.Position, 5, 6, f.color, 0.25)
 			Dibujo.sonido("magia", mano.Position, 1.6, 0.45)
 		end
 	end

@@ -10,7 +10,8 @@ internet: cada archivo de Python arma su pieza cubito por cubito (8 cubitos = 1 
 | Jefes | `guardian`, `alba`, `faraon`, `automata`, `guerra`, `fenix`, `leviatan`, `dragon`, `dios` |
 | Enemigos chicos | `saqueador`, `centinela`, `espiritu`, `momia`, `chacal`, `esqueleto`, `brujo` |
 | Mundo | `naturaleza` (riscos y plantas), `ruinas` (ruinas y campamento), `fundicion`, `nido`, `templo`, `cofres`, `armas` (armas y equipo) |
-| Imágenes | `cielos` (y dibujos de humo, llamas, astros), `baldosas` (materiales del mapa), `iconos` |
+| Efectos de poderes y armas | `facetas.py` (cristales y rocas de caras planas), `hielo`, `golpe` (medias lunas, cráter y rocas que usan todos), `formas_a` (dragón, segador, halcón y alas, coloso, faraón), `formas_b` (fuego, rayo, roca, sombra, cosmos, luz) |
+| Imágenes | `cielos` (y dibujos de humo, llamas, astros), `baldosas` (materiales del mapa), `iconos`, `efectos` (sellos, estelas y partículas: `efectos_base` tiene los pinceles) |
 
 ## Cómo se usa
 

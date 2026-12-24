@@ -1,49 +1,84 @@
+-- PARTES: tipo=arma | tipo=poder
 -- ¿Qué tan parejas son las armas y poderes? Daño en 20 s contra un rival quieto, con energía real y sin atributos.
+-- Cada parte prueba un tipo: así tarda la mitad, y las dos se comparan con la misma medida (NORMAL).
+local NORMAL = 410 -- lo que quita en 20 s una familia cualquiera
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
 for _, x in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do x.alerta = 0 end -- que nadie se meta en el duelo
-local a, b = M.entrar("Ana"), M.entrar("Beto")
-robot(a) robot(b)
-M.avanzar(4)
-local ea, eb = J.estado(a), J.estado(b)
-local filas, suma = {}, { arma = 0, poder = 0 }
+local familias = {}
 for _, f in Hab.Orden do
-	local tipo = Hab.Familias[f].tipo
-	darReliquia(a, f, 1)
-	-- rival sin ventaja ni desventaja: el mismo tipo de arma o poder
-	eb.partida.reliquias[f] = 1
-	eb.partida.arma, eb.partida.poder = if tipo == "arma" then f else "Espada", if tipo == "poder" then f else ""
-	teletransportar(a, -40, 165) teletransportar(b, -40, 158)
-	M.avanzar(26)
-	ea.energia, ea.entidad.invulnerable, eb.entidad.invulnerable = 100, 1e9, 0
-	local total, combo = 0, 0
-	hum(b).MaxHealth = 1e6
-	hum(b).Health = 5e5
-	local antes = hum(b).Health
-	for paso = 1, 200 do
-		if plano(raiz(a).Position - raiz(b).Position).Magnitude > 9 then teletransportar(a, -40, 165) teletransportar(b, -40, 158) end
-		mirar(a, raiz(b).Position)
-		for i = 4, 1, -1 do atacar(a, i) end
-		M.avanzar(0.1)
-		local v = hum(b).Health
-		total += math.max(0, antes - v) -- golpe por golpe: con tanta vida, la que se cura sola taparía los golpes
-		antes = v
-		if paso == 50 then combo = total end
+	if not M.datos.tipo or Hab.Familias[f].tipo == M.datos.tipo then table.insert(familias, f) end
+end
+-- dos duelos a la vez, lejos uno del otro
+local parejas = {}
+for i, lugar in { { -40, 165 }, { 30, 194 } } do
+	local a, b = M.entrar(`Ana{i}`), M.entrar(`Beto{i}`)
+	robot(a) robot(b)
+	parejas[i] = { a = a, b = b, x = lugar[1], z = lugar[2] }
+end
+M.avanzar(4)
+for _, d in parejas do d.ea, d.eb = J.estado(d.a), J.estado(d.b) end
+local function acomoda(d) teletransportar(d.a, d.x, d.z) teletransportar(d.b, d.x, d.z - 7) end
+local filas, suma, cuantas = {}, {}, {}
+for n = 1, #familias, #parejas do
+	for i, d in parejas do
+		local f = familias[n + i - 1]
+		d.f, d.tipo = f, f and Hab.Familias[f].tipo
+		if f then
+			darReliquia(d.a, f, 1)
+			-- rival sin ventaja ni desventaja: el mismo tipo de arma o poder
+			d.eb.partida.reliquias[f] = 1
+			d.eb.partida.arma, d.eb.partida.poder = if d.tipo == "arma" then f else "Espada", if d.tipo == "poder" then f else ""
+		end
+		acomoda(d)
 	end
-	suma[tipo] += total
-	table.insert(filas, { f, tipo, combo, total })
-	eb.entidad.invulnerable = 1e9 -- los golpes que queden en el aire ya no cuentan
-	hum(b).MaxHealth = 100
-	hum(b).Health = 100
+	M.avanzar(26)
+	for _, d in parejas do
+		d.ea.energia, d.ea.entidad.invulnerable, d.eb.entidad.invulnerable = 100, 1e9, 0
+		hum(d.b).MaxHealth = 1e6
+		hum(d.b).Health = 5e5
+		d.antes, d.total, d.combo, d.libre = hum(d.b).Health, 0, 0, 0
+	end
+	for paso = 1, 200 do
+		for _, d in parejas do
+			if not d.f then continue end
+			if plano(raiz(d.a).Position - raiz(d.b).Position).Magnitude > 9 then acomoda(d) end
+			mirar(d.a, raiz(d.b).Position)
+			-- un ataque a la vez, como una persona: si embistiera al soltar un proyectil, éste saldría ya del otro lado del rival
+			d.carga = d.ea.energia
+			for i = 4, 1, -1 do
+				if i == 1 or (paso >= d.libre and d.ea.energia > d.carga - 8) then atacar(d.a, i) end
+			end
+		end
+		M.avanzar(0.1)
+		for _, d in parejas do
+			if d.f and d.ea.energia < d.carga - 8 then d.libre = paso + 5 end -- gastó energía: soltó uno
+			local v = hum(d.b).Health
+			d.total += math.max(0, d.antes - v) -- golpe por golpe: con tanta vida, la que se cura sola taparía los golpes
+			d.antes = v
+			if paso == 50 then d.combo = d.total end
+		end
+	end
+	for _, d in parejas do
+		if d.f then
+			suma[d.tipo] = (suma[d.tipo] or 0) + d.total
+			cuantas[d.tipo] = (cuantas[d.tipo] or 0) + 1
+			table.insert(filas, { d.f, d.tipo, d.combo, d.total })
+		end
+		d.eb.entidad.invulnerable = 1e9 -- los golpes que queden en el aire ya no cuentan
+		hum(d.b).MaxHealth = 100
+		hum(d.b).Health = 100
+	end
 end
 for _, x in filas do
-	local media = suma[x[2]] / 7
-	local r = x[4] / media
+	local r = x[4] / (suma[x[2]] / cuantas[x[2]])
 	local tope = if Hab.Familias[x[1]].origen == "pase" then 1.08 else 1.25 -- lo de pago no puede ser lo mejor (hay ±6% de suerte)
 	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.8 and r < tope, string.format("%.0f%% de la media de su tipo", r * 100))
 end
-local ra = suma.arma / suma.poder
-revisar("Armas y poderes valen parecido", ra > 0.75 and ra < 1.35, string.format("%.2f", ra))
+for tipo, total in suma do -- las armas y los poderes valen parecido: la media de cada tipo queda cerca de la misma medida
+	local r = total / cuantas[tipo] / NORMAL
+	revisar(`La media de cada {tipo} es la de siempre`, r > 0.86 and r < 1.16, string.format("%.2f", r))
+end
 fin()

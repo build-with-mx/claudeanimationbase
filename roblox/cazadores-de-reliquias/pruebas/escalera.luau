@@ -4,11 +4,15 @@
 -- empiezan en distinto lugar, porque en una sola la suerte pesa mucho (del mismo jefe salen desde 5 hasta 9 barras). Aquí sólo
 -- caben tres por jefe, así que esto atrapa lo que esté fuera de su lugar. Que cada uno sea por lo menos 10% más difícil que el
 -- anterior se comprueba con muchas más: `herramientas/simulador/medir_jefes.py` corre esta misma prueba con `solo` y `veces`.
+-- Va por tramos que se encadenan, para que quepan en el tiempo del simulador.
+-- PARTES: tramo=1-3 | tramo=3-99
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Config, Runas = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Runas")
 local SOLO, VECES = M.datos.solo, tonumber(M.datos.veces) or 3
+local tramo = string.split(M.datos.tramo or `1-{#Config.OrdenJefes}`, "-")
+local DE, A = tonumber(tramo[1]), tonumber(tramo[2])
 for _, x in Config.Enemigos do if x.jefe then x.reaparece = 4 else x.alerta = 0 end end
 
 -- en papel: todo sube y su runa es cada vez más difícil de sacar
@@ -34,8 +38,8 @@ robot(j)
 M.avanzar(3)
 local function rareza(n) return if n < 8 then 2 elseif n < 16 then 3 elseif n < 24 then 4 elseif n < 34 then 5 elseif n < 42 then 6 else 7 end
 local previo
-for _, tipo in Config.OrdenJefes do
-	if SOLO and tipo ~= SOLO then continue end
+for cual, tipo in Config.OrdenJefes do
+	if (SOLO and tipo ~= SOLO) or cual < DE or cual > A then continue end
 	local info = Config.Enemigos[tipo]
 	local n, z = info.jefe.nivel, info.jefe.zona
 	local e = J.estado(j)

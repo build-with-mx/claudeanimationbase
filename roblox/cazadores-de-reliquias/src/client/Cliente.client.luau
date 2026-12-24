@@ -866,11 +866,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Efectos.sacudir(0.35)
 		end
 	end,
-	grieta = function(d)
-		Efectos.grieta(d.familia, d.pos, d.dir, d.largo, d.ancho)
-	end,
 	remate = function(d)
-		Efectos.remate(d.familia, d.rareza, d.pos, d.dir)
+		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre)
 	end,
 	despertar = function(d)
 		local quien = personajeDe(d.quien)

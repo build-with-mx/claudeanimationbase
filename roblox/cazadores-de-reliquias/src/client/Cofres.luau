@@ -10,6 +10,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Vfx = require(script.Parent:WaitForChild("Vfx"))
 
 local Cofres = {}
 local yo = Players.LocalPlayer
@@ -436,7 +437,7 @@ local function cerrar(c: Cofre)
 		colocarTapa(c, ABIERTO * (1 - f * f))
 	end)
 	local p = (c.base * CFrame.new(0, 3, 0)).Position
-	Dibujo.estrella(p, 6, ESTILOS[c.tipo].brillo, 0.35, 6)
+	Vfx.estrella(p, 6, ESTILOS[c.tipo].brillo, 0.35)
 end
 
 -- Cuánto falta para que este cofre vuelva a tener algo para ti (0 = ya).

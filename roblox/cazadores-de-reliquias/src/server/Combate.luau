@@ -453,12 +453,12 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	if indice == 1 then
 		conRemate, golpes = conRemate and fuerte, C.Golpes
 	end
-	local function remate(centro: Vector3)
+	local function remate(centro: Vector3, sobreMi: boolean?)
 		if not conRemate then
 			return
 		end
 		task.wait(0.35)
-		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion })
+		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi })
 		task.wait(0.15)
 		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
@@ -511,7 +511,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 				elseif h.forma == "embestida" then origen + direccion * largo
 				elseif h.forma == "linea" then aqui + direccion * h.alcance * 0.7
 				else aqui + direccion * 7
-			remate(fin)
+			remate(fin, h.forma == "circulo")
 		end
 	end)
 end

@@ -1,0 +1,13 @@
+-- Armado de PoderSegador (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 030baa4d683727ee.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 24.004,
+	piezas = {
+		{ n = "Segador_luz", de = "Segador", centro = V(0.3333, 8.6667, 0), luz = C("#FF4AE8") },
+		{ n = "Segador", de = "Segador", centro = V(0, 12, 1.3333), junta = "Segador", padre = "", pivote = V(0, 0, 0) },
+		{ n = "SegadorBrazo", de = "SegadorBrazo", centro = V(0, -0.8333, -4), junta = "SegadorBrazo", padre = "", pivote = V(0, 0, 0) },
+		{ n = "SegadorBrazo_luz", de = "SegadorBrazo", centro = V(0, -3.8333, -4), luz = C("#FF4AE8") },
+		{ n = "LunaNegra", de = "LunaNegra", centro = V(-1, 0, -0), junta = "LunaNegra", padre = "", pivote = V(0, 0, 0) },
+		{ n = "LunaNegra_luz", de = "LunaNegra", centro = V(1.3333, 0.3333, -0), luz = C("#F2E8FF") },
+	},
+}

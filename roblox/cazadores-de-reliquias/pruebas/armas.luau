@@ -86,5 +86,25 @@ for _, jefe in Config.OrdenJefes do
 	if n < 9 or cajas > 0 then table.insert(feas, `{jefe}: {n} y {cajas} bloques`) end
 end
 revisar("Casco, hombros y capa de cada jefe", #feas == 0, table.concat(feas, ", "))
+
+-- Los efectos: a ninguna familia le puede faltar una parte (si falta, el ataque se queda a medias y sale un error)
+local incompletas = {}
+M.lanzarEn(a, function()
+	local Poderes = M.modulo("Players/Ana/PlayerScripts/Poderes")
+	for _, f in Hab.Orden do
+		local x = Poderes.de(f)
+		local function pide(que, hay) if not hay then table.insert(incompletas, `{f}: {que}`) end end
+		pide("todo", x)
+		if not x then continue end
+		for i = 1, 4 do pide(`ataque {i}`, type(x.ataques[i]) == "function") end
+		for _, que in { "cierre", "remate" } do pide(que, type(x[que]) == "function") end
+		pide("qué usa", type(x.usa) == "table")
+		if Hab.Familias[f].cerca then pide("cerca", type(x.cerca) == "function") end
+		for _, h in Hab.Familias[f].habilidades do
+			if h.forma == "proyectil" then pide("proyectil", type(x.proyectil) == "function") end
+		end
+	end
+end)
+revisar("Los ataques de las 14 familias están completos", #incompletas == 0, table.concat(incompletas, ", "))
 revisar("Sin errores", #M.errores == 0, table.concat(M.errores, " | "))
 fin()

@@ -10,11 +10,13 @@ haya en .herramientas/mallas (`<Tipo>.glb` y `<Tipo>.json`).
 Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehavior = Deferred): Roblox avisa que
 algún día será lo normal, así que las pruebas deben pasar de las dos formas.
 Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py).
+Una prueba larga puede partirse sola: si su archivo trae `-- PARTES: familia=Hielo | familia=Fuego`, corre una vez por cada parte.
 Con `--corto` sólo se escribe lo que falló; con `--todo`, todo lo que imprima la prueba. `--a-la-vez=2` usa menos núcleos.
 
 Necesita el `luau` que descarga herramientas/revisar.sh. No sustituye probar en Studio.
 """
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -67,6 +69,12 @@ def cielos() -> str:
     return "M.CIELOS = { " + ", ".join(f'"{c}"' for c in hay) + " }\n"
 
 
+def efectos() -> str:
+    """Los dibujos de los ataques (Fx…) que haya en .herramientas/imagenes."""
+    hay = sorted(f.stem for f in (RAIZ / ".herramientas/imagenes").glob("Fx*.png"))
+    return "M.EFECTOS = { " + ", ".join(f'"{c}"' for c in hay) + " }\n"
+
+
 def main() -> None:
     vista, diferido = "--vista" in sys.argv, "--diferido" in sys.argv
     corto, todo = "--corto" in sys.argv, "--todo" in sys.argv
@@ -77,10 +85,9 @@ def main() -> None:
     proyecto = json.loads((juego / "default.project.json").read_text("utf-8"))
     arbol = desde_arbol(juego, proyecto["name"], proyecto["tree"], False)
     comun = juego / "pruebas/comun.luau"
+    motor = "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
     base = (
-        "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
-        + f"M.datos = {{ {', '.join(f'[{json.dumps(k)}] = {json.dumps(v)}' for k, v in datos.items())} }}\n"
-        + ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() + cielos() if vista else "") +
+        ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() + cielos() if vista else "") + efectos() +
         "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)
@@ -88,30 +95,39 @@ def main() -> None:
         pruebas = [p for p in pruebas if p.stem in args[1:]]
     destino = RAIZ / ".herramientas/vista"
     destino.mkdir(parents=True, exist_ok=True)
-    # las más largas primero, para que las 4 en paralelo terminen casi a la vez
+    tareas = []  # (archivo, nombre, datos)
+    for p in pruebas:
+        partes = re.search(r"^-- PARTES: (.+)$", p.read_text("utf-8"), re.M)
+        partes = [dict(x.strip().split("=", 1) for x in q.split(" y ")) for q in partes[1].split("|")] if partes else [{}]
+        if set(partes[0]) & set(datos):  # ya le dijeron cuál quieren
+            partes = [{}]
+        tareas += [(p, p.stem + (f" ({', '.join(q.values())})" if q else ""), datos | q) for q in partes]
+    # las más largas primero, para que las que van en paralelo terminen casi a la vez
     reloj = destino / f"duracion-{juego.name}.json"
     dura = json.loads(reloj.read_text()) if reloj.exists() else {}
-    pruebas.sort(key=lambda p: -dura.get(p.stem, 1e9))
+    tareas.sort(key=lambda x: -dura.get(x[1], 1e9))
 
     with tempfile.TemporaryDirectory() as tmp:
-        def correr(p: Path):
-            archivo = Path(tmp) / f"{p.stem}.luau"
-            archivo.write_text(base + "\n" + p.read_text("utf-8"), "utf-8")
+        def correr(tarea):
+            p, nombre, suyos = tarea
+            archivo = Path(tmp) / f"{tareas.index(tarea)}-{p.stem}.luau"
+            suyos = ", ".join(f"[{json.dumps(k)}] = {json.dumps(v)}" for k, v in suyos.items())
+            archivo.write_text(motor + f"M.datos = {{ {suyos} }}\n" + base + "\n" + p.read_text("utf-8"), "utf-8")
             inicio = time.time()
             try:
                 r = subprocess.run([LUAU, "-O2", str(archivo)], capture_output=True, text=True, timeout=300)
             except subprocess.TimeoutExpired:
-                return p.stem, False, "tardó más de 5 minutos"
-            dura[p.stem] = round(time.time() - inicio, 1)
+                return nombre, False, "tardó más de 5 minutos"
+            dura[nombre] = round(time.time() - inicio, 1)
             if vista:
                 fotos = [x[4:] for x in r.stdout.splitlines() if x.startswith("FOTO")]
                 (destino / f"{p.stem}.json").write_text("[" + ",\n".join(fotos) + "]", "utf-8")
                 r.stdout = "\n".join(x for x in r.stdout.splitlines() if not x.startswith("FOTO")) + f"\n{len(fotos)} cuadros"
-            return p.stem, r.returncode == 0 and "FALLA" not in r.stdout and "LISTO" in r.stdout, r.stdout + r.stderr
+            return nombre, r.returncode == 0 and "FALLA" not in r.stdout and "LISTO" in r.stdout, r.stdout + r.stderr
 
         mal = 0
         with ThreadPoolExecutor(a_la_vez) as grupo:
-            for hecha in as_completed([grupo.submit(correr, p) for p in pruebas]):
+            for hecha in as_completed([grupo.submit(correr, x) for x in tareas]):
                 nombre, ok, salida = hecha.result()
                 # de las primeras 45 líneas se enseña todo; de ahí en adelante, sólo lo que no salió bien y el resumen
                 lineas = [x for i, x in enumerate(salida.strip().splitlines()) if i < 45 or not x.startswith("ok ")]

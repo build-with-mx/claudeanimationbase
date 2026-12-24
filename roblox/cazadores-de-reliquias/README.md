@@ -276,8 +276,10 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
-| `src/client/Pixel.luau` | Efectos cuadrados: chispas, ondas, columnas de luz, rayos y trozos que se rompen |
-| `src/client/Ataques.luau`, `Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Efectos de los ataques, cámara, luz de cada lugar, escenas, muertes, sonido y música |
+| `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
+| `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, cintas de luz, sellos, partículas |
+| `src/client/Pixel.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen |
+| `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas, muertes y música |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |
@@ -292,6 +294,7 @@ herramientas/revisar.sh roblox/cazadores-de-reliquias                           
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias                # lógica con robots
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferido     # igual, con las señales diferidas
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista        # imágenes aproximadas
+python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias peso balance   # qué tan pesado y qué tan fuerte es cada ataque
 python3 herramientas/simulador/medir_jefes.py roblox/cazadores-de-reliquias            # qué tan difícil es cada jefe
 python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias                  # genera el .rbxlx
 ```
@@ -308,7 +311,7 @@ python3 herramientas/imagenes.py roblox/cazadores-de-reliquias .herramientas/ima
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, y que desde el refugio se llega caminando a los 78 lugares del mapa.
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, y que desde el refugio se llega caminando a los 83 lugares del mapa.
 
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 

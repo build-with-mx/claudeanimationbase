@@ -51,11 +51,16 @@ end
 -- «Cuadro de impacto»: dos cuadros en alto contraste cuando algo pega muy fuerte cerca. Nunca más de dos por segundo.
 local ultimo = -1
 function Cine.impacto(pos: Vector3, color: Color3)
-	if not destellos() or lejos(pos) > 75 or os.clock() - ultimo < 0.5 then
+	local distancia = lejos(pos)
+	if not destellos() or distancia > 75 or os.clock() - ultimo < 0.5 then
 		return
 	end
 	ultimo = os.clock()
-	poner(golpe, 0.18, 1.3, -1, BLANCO)
+	if distancia < 26 then -- de cerca todo brilla: se oscurece en vez de quemarse en blanco
+		poner(golpe, -0.3, 0.8, -1, BLANCO)
+	else
+		poner(golpe, 0.18, 1.3, -1, BLANCO)
+	end
 	task.delay(0.05, function()
 		poner(golpe, -0.12, 0.9, -1, color:Lerp(BLANCO, 0.35))
 	end)
@@ -160,8 +165,8 @@ function Cine.oscurecer(pos: Vector3, color: Color3, dura: number)
 	oscuro = true
 	turnoAmbiente += 1
 	local turno = turnoAmbiente
-	local sombra = color:Lerp(NEGRO, 0.5) -- oscuro, pero se sigue viendo a los rivales
-	animar(Lighting, 0.25, { ClockTime = 23.9, Brightness = 0.8, Ambient = sombra, OutdoorAmbient = sombra })
+	local sombra = color:Lerp(NEGRO, 0.28) -- oscuro, pero se sigue viendo a los rivales y los avisos
+	animar(Lighting, 0.25, { ClockTime = 23.9, Brightness = 1.4, Ambient = sombra, OutdoorAmbient = sombra })
 	poner(ambiente, 0, 0.1, 0.12, color:Lerp(BLANCO, 0.6), 0.25)
 	task.delay(dura, function()
 		if turno == turnoAmbiente then

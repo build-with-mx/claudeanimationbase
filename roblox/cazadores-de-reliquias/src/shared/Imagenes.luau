@@ -26,10 +26,28 @@ function Imagenes.de(nombre: string): string?
 	return if type(id) == "string" then id else nil
 end
 
+-- Los nombres de todas las que empiezan así.
+function Imagenes.todas(inicio: string): { string }
+	local f = nota or ReplicatedStorage:FindFirstChild("Imagenes")
+	local r = {}
+	for nombre in if f then f:GetAttributes() else {} do
+		if string.sub(nombre, 1, #inicio) == inicio then
+			table.insert(r, nombre)
+		end
+	end
+	return r
+end
+
 -- ===== Partículas =====
 -- Las que son una tira de 4×4 cuadros: las que dan vueltas en ciclo y las que pasan una sola vez.
 local CICLO, UNA = Enum.ParticleFlipbookMode.Loop, Enum.ParticleFlipbookMode.OneShot
-local TIRAS: { [string]: Enum.ParticleFlipbookMode } = { Llama = CICLO, LlamaTinte = CICLO, Hoja = CICLO, Humo = UNA, Polvo = UNA, Destello = UNA }
+local TIRAS: { [string]: Enum.ParticleFlipbookMode } = { Llama = CICLO, LlamaTinte = CICLO, Hoja = CICLO, Humo = UNA, Polvo = UNA, Destello = UNA,
+	-- las de los ataques (client/Vfx)
+	FxHumo = UNA, FxEstallido = UNA, FxCorte = UNA, FxLlamarada = UNA, FxSalpica = UNA, FxCalavera = UNA, FxArena = UNA,
+	FxCristal = CICLO, FxArcos = CICLO, FxOrbe = CICLO, FxRemolino = CICLO, FxEscarabajo = CICLO, FxAlma = CICLO, FxPluma = CICLO, FxPetalo = CICLO,
+	FxRoca = CICLO, FxGlifos = CICLO,
+}
+local SUELTAS = { FxGlifos = true } -- no es una animación: son 16 símbolos y cada partícula se queda con uno
 
 local FUEGO, HUMO = "rbxasset://textures/particles/fire_main.dds", "rbxasset://textures/particles/smoke_main.dds"
 local DE_FABRICA: { [string]: string } = { Llama = FUEGO, LlamaTinte = FUEGO, Humo = HUMO, Polvo = HUMO }
@@ -47,7 +65,7 @@ function Imagenes.poner(e: ParticleEmitter, nombre: string): boolean
 		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 		e.FlipbookMode = modo
 		if modo == CICLO then
-			e.FlipbookFramerate = NumberRange.new(10, 13)
+			e.FlipbookFramerate = if SUELTAS[nombre] then NumberRange.new(0) else NumberRange.new(10, 13)
 			e.FlipbookStartRandom = true
 		end
 	end

@@ -1,0 +1,882 @@
+--!strict
+-- Efectos grandes de los ataques, por capas: aviso en el piso, destello, la forma esculpida que brota blanca de calor y toma su color,
+-- lo que queda vivo un momento (cintas, estrellas, humo) y al final se rompe en pedazos. Aquí están las piezas para armarlos; cada
+-- familia las combina en Poderes/<Familia>. Lo sólido son modelos propios (juegos Hielo, Golpe…); las luces, dibujos propios que se
+-- tiñen (imágenes Fx…): gris claro = lo que quema, gris oscuro = el color puro.
+local ContentProvider = game:GetService("ContentProvider")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
+local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
+
+local azar, parte, animar, ancla, cupo, durante = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.ancla, Dibujo.cupo, Dibujo.durante
+local V, A = Vector3.new, CFrame.Angles
+local NEON, BLOQUE, BOLA = Enum.Material.Neon, Enum.PartType.Block, Enum.PartType.Ball
+local BLANCO, ARRIBA = Color3.new(1, 1, 1), Vector3.new(0, 1, 0)
+local QUAD, BACK, ENTRA, SALE = Enum.EasingStyle.Quad, Enum.EasingStyle.Back, Enum.EasingDirection.In, Enum.EasingDirection.Out
+
+local Vfx = {}
+Vfx.TIERRA = Color3.fromRGB(214, 196, 172) -- baño de las piedras sueltas (se esculpieron en gris)
+
+-- Lo que sabe cada ataque al dibujarse.
+export type Datos = {
+	pos: Vector3, dir: Vector3, punto: Vector3, largo: number, color: Color3, color2: Color3, radio: number, alcance: number,
+	quien: Model?, rework: number, combo: number,
+}
+-- Dónde está ahora quien ataca (para seguirlo mientras duran los golpes).
+function Vfx.centroDe(d: Datos): Vector3
+	local q = d.quien
+	local r = q and q:FindFirstChild("HumanoidRootPart")
+	return if r and r:IsA("BasePart") then r.Position else d.pos
+end
+-- Plano de un tajo: centro en quien ataca, de frente a donde pega, ladeado esos grados.
+function Vfx.mirando(d: Datos, inclinado: number): CFrame
+	local c = Vfx.centroDe(d)
+	return CFrame.lookAt(c, c + d.dir) * A(0, 0, math.rad(inclinado))
+end
+-- El mismo plano levantado de enfrente: el tajo se abre hacia la cámara de quien juega en vez de verse de canto.
+function Vfx.alzado(d: Datos, inclinado: number): CFrame
+	return Vfx.mirando(d, inclinado * 0.85) * CFrame.new(0, -0.9, 0) * A(math.rad(24), 0, 0)
+end
+-- Los golpes básicos alternan, igual que la animación.
+function Vfx.otroLado(d: Datos): number
+	return if d.combo % 2 == 1 then 1 else -1
+end
+function Vfx.suelo(p: Vector3): Vector3
+	return V(p.X, 0, p.Z)
+end
+-- Marco que apunta su lado de arriba hacia `dir`: así salen los emisores y quedan de frente los aros que lo rodean.
+function Vfx.hacia(p: Vector3, dir: Vector3): CFrame
+	if math.abs(dir.X) + math.abs(dir.Z) < 0.01 then
+		return CFrame.new(p) * A(if dir.Y < 0 then math.pi else 0, 0, 0)
+	end
+	return CFrame.lookAt(p, p + dir) * A(-math.pi / 2, 0, 0)
+end
+-- De lejos se dibuja menos: 1 = a un lado, 0.3 = apenas se alcanza a ver.
+local function detalle(p: Vector3): number
+	local cam = workspace.CurrentCamera
+	return if cam then math.clamp(1.35 - (cam.CFrame.Position - p).Magnitude / 200, 0.3, 1) else 1
+end
+
+-- ===== Formas esculpidas =====
+type Molde = { p: BasePart, base: Vector3, luz: boolean }
+local moldes: { [string]: { Molde } } = {}
+function Vfx.alistar(kit: Instance)
+	for _, x in kit:GetChildren() do
+		local de, base = x:GetAttribute("De"), x:GetAttribute("Base")
+		if x:IsA("BasePart") and type(de) == "string" and typeof(base) == "CFrame" then
+			local lista = moldes[de] or {}
+			table.insert(lista, { p = x, base = base.Position, luz = x.Material == NEON })
+			moldes[de] = lista
+		end
+	end
+end
+function Vfx.hay(nombre: string): boolean
+	return moldes[nombre] ~= nil
+end
+
+export type Trozo = { p: BasePart, tam: Vector3, base: Vector3, luz: boolean }
+-- Copia una pieza sin ponerla todavía en el mundo. `color` = el de sus luces; `tinte` = baño para su textura.
+local function copiar(nombre: string, color: Color3?, tinte: Color3?): { Trozo }
+	local r: { Trozo } = {}
+	for _, x in moldes[nombre] or {} :: { Molde } do
+		local p = x.p:Clone()
+		for atributo in p:GetAttributes() do
+			p:SetAttribute(atributo, nil)
+		end
+		p.CastShadow = false
+		if x.luz then
+			p.Color = color or p.Color
+		elseif tinte then
+			local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
+			if piel then
+				piel.Color = tinte
+			end
+		end
+		table.insert(r, { p = p, tam = p.Size, base = x.base, luz = x.luz })
+	end
+	if #r == 0 then -- todavía no llega el modelo: un bloque de luz en su lugar
+		local p = parte(BLOQUE, V(1.4, 4, 1.4), CFrame.new(0, -50, 0), color or tinte or BLANCO, NEON, 0.2)
+		p.Parent = nil
+		table.insert(r, { p = p, tam = p.Size, base = V(0, 2, 0), luz = false })
+	end
+	Dibujo.gastar(#r)
+	return r
+end
+local function colocar(trozos: { Trozo }, cf: CFrame, k: Vector3)
+	for _, x in trozos do
+		x.p.Size = x.tam * k
+		x.p.CFrame = cf * CFrame.new(x.base * k)
+	end
+end
+Vfx.colocar = colocar
+
+-- Forro de luz que cubre una pieza: recién nacida sale al rojo blanco y se enfría.
+local function forro(x: Trozo, color: Color3, claro: number): BasePart
+	local q = x.p:Clone()
+	q:ClearAllChildren()
+	q.Material, q.Color, q.Transparency = NEON, color, claro
+	q.Size, q.CFrame = x.p.Size * 1.04, x.p.CFrame
+	return q
+end
+
+-- Una pieza que alguien más va a mover cuadro a cuadro (con Vfx.colocar) y luego a quitar. Con `velo` se ve como espectro
+-- (`claro` = qué tan transparente es el velo: 0.3 casi la tapa, 0.65 deja ver su dibujo).
+function Vfx.cuerpo(nombre: string, color: Color3?, tinte: Color3?, velo: Color3?, claro: number?): { Trozo }
+	local trozos = copiar(nombre, color, tinte)
+	for _, x in table.clone(trozos) do
+		x.p.CFrame = CFrame.new(0, -60, 0)
+		if velo and not x.luz then
+			local q = forro(x, velo, claro or 0.3)
+			q.Parent = Dibujo.carpeta
+			table.insert(trozos, { p = q, tam = x.tam * 1.04, base = x.base, luz = true })
+		end
+		x.p.Parent = Dibujo.carpeta
+	end
+	return trozos
+end
+function Vfx.quita(trozos: { Trozo })
+	for _, x in trozos do
+		x.p:Destroy()
+	end
+end
+
+export type Paso = { color: Color3?, tinte: Color3?, velo: Color3?, claro: number?, acaba: (() -> ())? }
+-- Mueve una pieza cuadro a cuadro durante t segundos: `paso(f)` dice, de 0 a 1, dónde va y de qué tamaño.
+function Vfx.mueve(nombre: string, t: number, paso: (f: number) -> (CFrame, Vector3 | number), op: Paso?)
+	local o: Paso = op or {}
+	local trozos = Vfx.cuerpo(nombre, o.color, o.tinte, o.velo, o.claro)
+	durante(t, function(f)
+		if f >= 1 then
+			Vfx.quita(trozos)
+			if o.acaba then
+				o.acaba()
+			end
+			return
+		end
+		local cf, k = paso(f)
+		colocar(trozos, cf, if type(k) == "number" then Vector3.one * math.max(0.01, k) else k)
+	end)
+end
+-- Un ave (Halcon, Ave) que vuela por un camino batiendo las alas `aletea` veces.
+function Vfx.ave(nombre: string, t: number, aletea: number, paso: (f: number) -> (CFrame, number), op: Paso?)
+	local o: Paso = op or {}
+	local cuerpo, der, izq = Vfx.cuerpo(nombre .. "Cuerpo", o.color, o.tinte, o.velo), Vfx.cuerpo(nombre .. "AlaD", o.color, o.tinte, o.velo), Vfx.cuerpo(nombre .. "AlaI", o.color, o.tinte, o.velo)
+	durante(t, function(f)
+		if f >= 1 then
+			for _, x in { cuerpo, der, izq } do
+				Vfx.quita(x)
+			end
+			if o.acaba then
+				o.acaba()
+			end
+			return
+		end
+		local cf, k = paso(f)
+		local kk = Vector3.one * math.max(0.01, k)
+		local a = math.sin(f * aletea * math.pi * 2) * 0.62 + 0.12
+		colocar(cuerpo, cf, kk)
+		colocar(der, cf * CFrame.new(0.7 * k, 0.4 * k, 0) * A(0, 0, a), kk)
+		colocar(izq, cf * CFrame.new(-0.7 * k, 0.4 * k, 0) * A(0, 0, -a), kk)
+	end)
+end
+
+export type Brote = {
+	entra: number?, -- cuánto tarda en crecer
+	queda: number?, -- cuánto vive ya crecida
+	calor: number?, -- cuánto dura encendida (0 = nada)
+	ardor: Color3?, -- de qué color nace encendida (si falta, blanca)
+	sale: string?, -- "rompe", "hunde" o "apaga"
+	desde: Vector3?, -- de qué tamaño nace (fracción)
+	color: Color3?, tinte: Color3?,
+	trozo: string?, -- dibujo de los pedacitos al romperse
+	brillo: Color3?, -- color de los destellos al romperse
+	pedazos: { string }?, -- piezas esculpidas que salen volando al romperse
+}
+-- La pieza se vuelve pedacitos que brincan y caen.
+function Vfx.quiebra(centro: CFrame, tam: Vector3, que: string, color: Color3, n: number)
+	local grande = math.max(tam.X, tam.Y, tam.Z)
+	Vfx.motas(que, centro, {
+		n = n, color = color, area = tam * 0.7, tam = { math.clamp(grande * 0.13, 0.7, 2.6), math.clamp(grande * 0.1, 0.5, 2), 0 }, vida = { 0.45, 0.95 },
+		vel = { grande * 0.6, grande * 2.2 }, abre = 180, sube = grande * 0.9, cae = 46, freno = 1.2, brillo = 1.5, suma = 0.45, giro = { 0, 360 }, gira = { -260, 260 },
+	})
+	Vfx.motas("FxBrillo", centro, { n = 2 + n // 6, color = color, area = tam * 0.8, tam = { 0.4, math.clamp(grande * 0.28, 1.6, 5), 0 }, vida = { 0.18, 0.45 }, vel = { 0, grande * 0.5 }, abre = 180, brillo = 3, z = 1 })
+end
+-- Pone una pieza que crece de golpe desde su base (se pasa tantito y regresa), vive un momento y se va.
+function Vfx.brota(nombre: string, cf: CFrame, escala: Vector3 | number, op: Brote?): { Trozo }
+	local o: Brote = op or {}
+	local k = if type(escala) == "number" then Vector3.one * escala else escala
+	local entra, queda, calor, desde = o.entra or 0.13, o.queda or 0.9, o.calor or 0.24, o.desde or V(0.4, 0.06, 0.4)
+	local trozos = copiar(nombre, o.color, o.tinte)
+	colocar(trozos, cf, k * desde)
+	for _, x in trozos do
+		local meta = { Size = x.tam * k, CFrame = cf * CFrame.new(x.base * k) }
+		if not x.luz and calor > 0 and Dibujo.destellos() then
+			local q = forro(x, o.ardor or BLANCO, 0)
+			q.Parent = Dibujo.carpeta
+			animar(q, entra, { Size = x.tam * k * 1.04, CFrame = meta.CFrame }, BACK)
+			animar(q, entra + calor, { Transparency = 1 }, QUAD, ENTRA)
+			Debris:AddItem(q, entra + calor + 0.05)
+		end
+		x.p.Parent = Dibujo.carpeta
+		animar(x.p, entra, meta, BACK)
+	end
+	task.delay(entra + queda, function()
+		local sale = o.sale or "rompe"
+		if sale == "rompe" then
+			local mayor: Trozo? = nil
+			for _, x in trozos do
+				if not x.luz then
+					mayor = x
+				end
+				x.p:Destroy()
+			end
+			if mayor then
+				local tam, centro = mayor.tam * k, cf * CFrame.new(mayor.base * k)
+				if Dibujo.destellos() then -- último fogonazo con su silueta
+					local q = forro(mayor, o.ardor or BLANCO, 0.1)
+					q.Size, q.CFrame = tam * 1.05, centro
+					q.Parent = Dibujo.carpeta
+					animar(q, 0.12, { Transparency = 1, Size = tam * 1.16 })
+					Debris:AddItem(q, 0.2)
+				end
+				Vfx.quiebra(centro, tam, o.trozo or "FxCristal", o.brillo or o.color or BLANCO, math.clamp(math.floor(tam.Magnitude * 1.1), 6, 30))
+				if o.pedazos and tam.Magnitude > 7 then
+					local chico = math.min(tam.X, tam.Y, tam.Z)
+					Vfx.vuelan(o.pedazos, centro.Position, math.clamp(math.floor(tam.Magnitude * 0.3), 2, 8), chico * 1.3 + 3, 0.7 + tam.Magnitude * 0.045, 0.85, { tinte = o.tinte, color = o.color })
+				end
+			end
+			return
+		end
+		for _, x in trozos do
+			if sale == "hunde" then
+				animar(x.p, 0.4, { CFrame = x.p.CFrame - ARRIBA * (x.p.Size.Y + 1) }, QUAD, ENTRA)
+			else
+				animar(x.p, 0.35, { Transparency = 1 })
+			end
+			Debris:AddItem(x.p, 0.45)
+		end
+	end)
+	return trozos
+end
+
+export type Viaje = {
+	color: Color3?, tinte: Color3?,
+	velo: Color3?, claro: number?, -- forro de luz que la acompaña: se ve como espectro
+	estilo: Enum.EasingStyle?, sentido: Enum.EasingDirection?,
+	queda: number?, -- cuánto se queda donde llegó
+	alLlegar: (() -> ())?,
+}
+-- Lleva una pieza de un lugar a otro (una daga, un carámbano, una espada gigante) y avisa al llegar.
+function Vfx.lanza(nombre: string, de: CFrame, a: CFrame, escala: Vector3 | number, t: number, op: Viaje?)
+	local o: Viaje = op or {}
+	local k = if type(escala) == "number" then Vector3.one * escala else escala
+	local trozos = copiar(nombre, o.color, o.tinte)
+	colocar(trozos, de, k)
+	local todas: { BasePart } = {}
+	for _, x in trozos do
+		local va = { CFrame = a * CFrame.new(x.base * k) }
+		if o.velo and not x.luz then
+			local q = forro(x, o.velo, o.claro or 0.35)
+			q.Parent = Dibujo.carpeta
+			animar(q, t, va, o.estilo or QUAD, o.sentido or ENTRA)
+			table.insert(todas, q)
+		end
+		x.p.Parent = Dibujo.carpeta
+		animar(x.p, t, va, o.estilo or QUAD, o.sentido or ENTRA)
+		table.insert(todas, x.p)
+	end
+	local queda = o.queda or 0
+	task.delay(t, function()
+		if o.alLlegar then
+			o.alLlegar()
+		end
+		for _, p in todas do
+			if queda > 0 then
+				Dibujo.luego(queda, p, 0.3)
+			else
+				p:Destroy()
+			end
+		end
+	end)
+end
+
+-- Qué tan lejos del puño queda la punta de un arma (a escala 1).
+local function punta(nombre: string): number
+	local largo = 4
+	for _, x in moldes[nombre] or {} :: { Molde } do
+		largo = math.max(largo, x.p.Size.Z / 2 - x.base.Z)
+	end
+	return largo
+end
+-- Lo gigante que cae junto a la cámara se achica un poco, para no tapar a quien juega.
+local function holgado(pos: Vector3): number
+	local cam = workspace.CurrentCamera
+	return if cam then math.clamp((cam.CFrame.Position - pos).Magnitude / 30, 0.6, 1) else 1
+end
+export type Clavada = { color: Color3?, velo: Color3?, claro: number?, grueso: number?, hondo: number?, ladeo: number?, queda: number?, alto: number?, alLlegar: (() -> ())? }
+-- Un arma gigante cae de punta y se clava. `hacia` = para dónde se recuesta y mira su filo; `grueso` la ensancha sin alargarla y
+-- `hondo` dice qué parte de su largo se entierra (0.2 si falta).
+function Vfx.clava(nombre: string, donde: Vector3, tam: number, hacia: Vector3, op: Clavada?)
+	local o: Clavada = op or {}
+	local escala = tam * holgado(donde)
+	local largo = punta(nombre) * escala
+	local abajo = (-ARRIBA - hacia * (o.ladeo or 0.05)).Unit
+	local fin = donde - abajo * largo * (1 - (o.hondo or 0.2))
+	local de = fin - abajo * (o.alto or 34)
+	Vfx.raya("FxCintaEnergia", de - abajo * 6, fin, largo * 0.34, o.color or BLANCO, 0.34, { entra = 0.13, veces = 1.5, corre = 3, brillo = 2, w0 = 0.1 })
+	Vfx.lanza(nombre, CFrame.lookAlong(de, abajo, hacia), CFrame.lookAlong(fin, abajo, hacia), V(o.grueso or 1, o.grueso or 1, 1) * escala, 0.13, {
+		color = o.color, velo = o.velo, claro = o.claro or 0.45, estilo = Enum.EasingStyle.Linear, queda = o.queda or 0.7, alLlegar = o.alLlegar,
+	})
+end
+
+export type Lluvia = { hacia: Vector3?, tinte: Color3?, color: Color3?, cae: number?, piso: number? }
+-- Pedazos esculpidos que salen volando, giran y caen.
+function Vfx.vuelan(nombres: { string }, pos: Vector3, cuantos: number, radio: number, tam: number, t: number, op: Lluvia?)
+	local o: Lluvia = op or {}
+	local lista: { { trozos: { Trozo }, v: Vector3, eje: Vector3, rapido: number, k: number } } = {}
+	for _ = 1, math.ceil(cupo(cuantos) * detalle(pos)) do
+		local dir = azar:NextUnitVector()
+		dir = (V(dir.X, math.abs(dir.Y) * 0.8 + 0.5, dir.Z) + (o.hacia or Vector3.zero)).Unit
+		local trozos = copiar(nombres[azar:NextInteger(1, #nombres)], o.color, o.tinte)
+		local k = tam * azar:NextNumber(0.45, 1.15)
+		colocar(trozos, CFrame.new(pos), Vector3.one * k)
+		for _, x in trozos do
+			x.p.Parent = Dibujo.carpeta
+		end
+		table.insert(lista, { trozos = trozos, v = dir * radio * azar:NextNumber(0.9, 1.9) / t, eje = azar:NextUnitVector(), rapido = azar:NextNumber(5, 14), k = k })
+	end
+	local g, piso = o.cae or 60, o.piso or 0.3
+	durante(t, function(f)
+		local s = f * t
+		for _, x in lista do
+			local p = pos + x.v * s + ARRIBA * (g * t * 0.32 * s - g * s * s / 2)
+			local quieto = p.Y < piso
+			colocar(x.trozos, CFrame.new(if quieto then V(p.X, piso, p.Z) else p) * CFrame.fromAxisAngle(x.eje, x.rapido * s), Vector3.one * x.k * math.min(1, (1 - f) * 4))
+			if f >= 1 then
+				for _, y in x.trozos do
+					y.p:Destroy()
+				end
+			end
+		end
+	end)
+end
+
+-- ===== Partículas con dibujo propio =====
+-- Los emisores se reutilizan: uno recién puesto en el mundo tarda un par de cuadros en soltar algo y se notaría.
+export type Motas = {
+	n: number?, -- cuántas de golpe
+	cada: number?, dura: number?, -- o cuántas por segundo y durante cuánto
+	color: Color3, color2: Color3?, -- nacen con color2 y terminan en color
+	tam: { number }, vida: { number }, vel: { number }?, -- tamaños a lo largo de su vida; duración y rapidez: mínimo y máximo
+	alfa: { number }?, -- transparencia a lo largo de su vida
+	abre: number?, sube: number?, cae: number?, freno: number?, -- ángulo en que se riegan, empujón hacia arriba, gravedad
+	brillo: number?, suma: number?, -- más de 1 deslumbra; suma: 1 = luz que se suma, 0 = tapa lo de atrás
+	giro: { number }?, gira: { number }?, -- ángulo al nacer y grados por segundo
+	estira: { number }?, -- más de 0 = alta y angosta
+	mira: Enum.ParticleOrientation?, z: number?,
+	area: Vector3?, -- salen repartidas en una caja de este tamaño
+	pega: boolean?, -- se mueven con su emisor
+}
+type Emisor = { p: Part, e: ParticleEmitter, libre: number }
+local pozo: { [string]: { Emisor } } = {}
+local deposito = Instance.new("Folder")
+deposito.Name = "Motas"
+deposito.Parent = workspace
+
+local function curva(l: { number }): NumberSequence
+	if #l == 1 then
+		return NumberSequence.new(l[1])
+	end
+	local k: { NumberSequenceKeypoint } = {}
+	for i, v in l do
+		k[i] = NumberSequenceKeypoint.new((i - 1) / (#l - 1), v)
+	end
+	return NumberSequence.new(k)
+end
+local function entre(l: { number }): NumberRange
+	return NumberRange.new(l[1], l[2] or l[1])
+end
+local function emisor(que: string): Emisor
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, false, false, false, false, 1
+	p.Size = Vector3.one * 0.2
+	local e = Instance.new("ParticleEmitter")
+	Imagenes.poner(e, que)
+	e.Enabled, e.LightInfluence = false, 0
+	e.Parent = p
+	p.Parent = deposito
+	local x = { p = p, e = e, libre = 0 }
+	local lista = pozo[que] or {}
+	pozo[que] = lista
+	table.insert(lista, x)
+	return x
+end
+local function vestir(e: ParticleEmitter, m: Motas)
+	e.Color = if m.color2 then ColorSequence.new(m.color2, m.color) else ColorSequence.new(m.color)
+	e.Size = curva(m.tam)
+	e.Transparency = curva(m.alfa or { 0, 0, 1 })
+	e.Lifetime = entre(m.vida)
+	e.Speed = entre(m.vel or { 0 })
+	local abre = m.abre or 0
+	e.SpreadAngle = Vector2.new(abre, abre)
+	e.Acceleration = V(0, -(m.cae or 0), 0)
+	e.Drag = m.freno or 0
+	e.Brightness = if Dibujo.destellos() then m.brillo or 2 else math.min(1, m.brillo or 1)
+	e.LightEmission = m.suma or 0.9
+	e.Rotation = entre(m.giro or { 0 })
+	e.RotSpeed = entre(m.gira or { 0 })
+	e.Squash = curva(m.estira or { 0 })
+	e.Orientation = m.mira or Enum.ParticleOrientation.FacingCamera
+	e.ZOffset = m.z or 0
+	e.LockedToPart = m.pega == true
+end
+-- Suelta partículas con el dibujo `que`. Salen hacia el lado de arriba de `cf`. Devuelve el emisor por si hay que moverlo.
+function Vfx.motas(que: string, cf: CFrame, m: Motas): BasePart
+	local ahora = os.clock()
+	local x: Emisor? = nil
+	for _, y in pozo[que] or {} :: { Emisor } do
+		if y.libre <= ahora then
+			x = y
+			break
+		end
+	end
+	local nuevo = x == nil
+	local z = x or emisor(que)
+	local p, e = z.p, z.e
+	p.Size = m.area or Vector3.one * 0.2
+	p.CFrame = cf
+	vestir(e, m)
+	if m.sube then -- empujón hacia arriba sin importar para dónde salgan
+		e.Acceleration += ARRIBA * m.sube
+	end
+	local dura = m.dura or 0
+	z.libre = ahora + dura + (m.vida[2] or m.vida[1]) + 0.15
+	local k = detalle(cf.Position)
+	if m.cada then
+		e.Rate = m.cada * k
+		e.Enabled = true
+		task.delay(dura, function()
+			e.Enabled = false
+		end)
+	end
+	local n = if m.n then math.max(1, math.floor(cupo(m.n) * k + 0.5)) else 0
+	if n > 0 then
+		if nuevo then
+			task.delay(0.05, e.Emit, e, n)
+		else
+			e:Emit(n)
+		end
+	end
+	return p
+end
+-- Partículas que va soltando una pieza que se mueve (un proyectil, quien embiste).
+function Vfx.prende(base: BasePart, lugar: CFrame, que: string, m: Motas)
+	local a = ancla(lugar, base)
+	local e = Instance.new("ParticleEmitter")
+	Imagenes.poner(e, que)
+	e.LightInfluence = 0
+	vestir(e, m)
+	e.Rate = (m.cada or 20) * detalle(base.Position)
+	e.Parent = a
+	if m.dura then
+		task.delay(m.dura, function()
+			e.Enabled = false
+		end)
+		Debris:AddItem(a, m.dura + (m.vida[2] or m.vida[1]) + 0.1)
+	end
+end
+
+-- ===== Luces de un solo dibujo =====
+-- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de la distancia a la que está.
+local function cabe(pos: Vector3, tam: number, parte: number): number
+	local cam = workspace.CurrentCamera
+	return if cam then math.min(tam, math.max(3, (cam.CFrame.Position - pos).Magnitude * parte)) else tam
+end
+function Vfx.halo(pos: Vector3, grande: number, color: Color3, t: number, brillo: number?)
+	local tam = cabe(pos, grande, 0.95)
+	Vfx.motas("FxHalo", CFrame.new(pos), { n = 1, color = color, tam = { tam * 0.5, tam, tam * 0.85 }, vida = { t }, alfa = { 0.05, 0.35, 1 }, brillo = brillo or 1.5, suma = 1, z = 1 })
+end
+function Vfx.estrella(pos: Vector3, grande: number, color: Color3, t: number, giro: number?)
+	local tam = cabe(pos, grande, 0.6)
+	Vfx.motas("FxBrillo", CFrame.new(pos), { n = 1, color = color, tam = { tam * 0.35, tam, 0 }, vida = { t }, alfa = { 0, 0, 0.4 }, giro = { giro or azar:NextNumber(-12, 12) }, gira = { -70, 70 }, brillo = 3.2, suma = 1, z = 2 })
+end
+-- Luz que se queda prendida un rato (lo esculpido se ve aunque se haga de noche).
+function Vfx.alumbra(pos: Vector3, rango: number, color: Color3, brillo: number, t: number)
+	local p = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos), color, NEON, 1)
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows = color, rango, 0, false
+	l.Parent = p
+	animar(l, 0.15, { Brightness = brillo })
+	task.delay(math.max(0.15, t - 0.3), function()
+		animar(l, 0.3, { Brightness = 0 })
+	end)
+	Debris:AddItem(p, t + 0.05)
+end
+-- Aro que se abre atravesado a `dir` (rodea a un proyectil, a quien embiste…).
+function Vfx.aro(pos: Vector3, dir: Vector3, radio: number, color: Color3, t: number, brillo: number?)
+	Vfx.motas("FxAro", Vfx.hacia(pos, dir), { n = 1, color = color, tam = { radio * 0.5, radio * 1.6, radio * 2.1 }, vida = { t }, vel = { 0.5 }, alfa = { 0, 0.1, 1 }, giro = { 0, 360 }, mira = Enum.ParticleOrientation.VelocityPerpendicular, brillo = brillo or 2, suma = 0.9 })
+end
+-- Fogonazo: resplandor, reventón de púas, estrella y luz que alumbra alrededor.
+function Vfx.fogonazo(pos: Vector3, grande: number, color: Color3, t: number?)
+	local dura, tam = t or 0.34, cabe(pos, grande, 0.52)
+	Vfx.halo(pos, tam * 1.7, color, dura * 1.1)
+	Vfx.motas("FxEstallido", CFrame.new(pos), { n = 1, color = color, tam = { tam * 0.8, tam * 1.35 }, vida = { dura }, alfa = { 0, 0, 0.2 }, giro = { 0, 360 }, brillo = 3, suma = 0.95, z = 1.5 })
+	Vfx.estrella(pos, tam * 1.2, color, dura * 0.8)
+	Dibujo.destello(pos, color, math.min(60, tam * 3 + 8), dura)
+end
+
+-- Chispas largas que salen disparadas.
+function Vfx.chispas(p: Vector3, dir: Vector3, n: number, fuerza: number, abre: number, c1: Color3, c2: Color3)
+	Vfx.motas("FxRaya", Vfx.hacia(p, dir), { n = n, color = c2, color2 = c1, tam = { 1.8, 1.3, 0 }, vida = { 0.2, 0.45 }, vel = { fuerza * 0.4, fuerza }, abre = abre, freno = 3, cae = 24, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -0.8 }, brillo = 3, suma = 1 })
+end
+-- Rachas de viento con forma de media luna.
+function Vfx.rachas(p: Vector3, dir: Vector3, n: number, tam: number, fuerza: number, abre: number, color: Color3)
+	Vfx.motas("FxViento", Vfx.hacia(p, dir), { n = n, color = color, tam = { tam * 0.6, tam, tam * 1.1 }, vida = { 0.22, 0.4 }, vel = { fuerza * 0.6, fuerza }, abre = abre, freno = 4, alfa = { 0.2, 0.35, 1 }, giro = { 0, 360 }, gira = { -200, 200 }, brillo = 1.6, suma = 0.8 })
+end
+-- Corte de luz: aparece de golpe, cruza y se apaga. Con giro 0 va de abajo a la izquierda hacia arriba a la derecha.
+function Vfx.corte(p: Vector3, tam: number, giro: number, color: Color3, t: number)
+	Vfx.motas("FxCorte", CFrame.new(p), { n = 1, color = color, tam = { tam, tam * 1.12 }, vida = { t }, alfa = { 0, 0, 0.3 }, giro = { giro }, brillo = 3.2, suma = 1, z = 1.6 })
+end
+-- Polvo del piso que se abre y se asienta.
+function Vfx.polvo(p: Vector3, n: number, radio: number, color: Color3?)
+	Vfx.motas("Humo", CFrame.new(Vfx.suelo(p) + ARRIBA), { n = n, color = color or Vfx.TIERRA, area = V(radio, 0.5, radio), tam = { radio * 0.4, radio * 0.7, radio * 0.8 }, vida = { 0.4, 0.8 }, vel = { radio, radio * 2.2 }, abre = 80, freno = 3.5, sube = 3, brillo = 1, suma = 0, alfa = { 0.35, 0.55, 1 }, giro = { 0, 360 } })
+end
+-- Humo de color que se enrosca y se deshace. `suma` cerca de 0 = espeso, cerca de 1 = pura luz.
+function Vfx.vaho(pos: Vector3, radio: number, n: number, t: number, color: Color3, color2: Color3, suma: number?, brillo: number?)
+	Vfx.motas("FxHumo", CFrame.new(pos), { n = n, color = color, color2 = color2, area = V(radio, radio * 0.25, radio), tam = { radio * 0.55, radio, radio * 1.15 }, vida = { t * 0.6, t }, vel = { radio * 0.2, radio * 0.9 }, abre = 90, freno = 2.4, sube = 4, brillo = brillo or 1.3, suma = suma or 0.55, alfa = { 0.1, 0.25, 1 }, giro = { 0, 360 }, gira = { -40, 40 } })
+end
+-- Estallido de rayos rectos desde un punto.
+function Vfx.rayos(p: Vector3, r0: number, r1: number, color: Color3, t: number)
+	Vfx.motas("FxRayos", CFrame.new(p), { n = 1, color = color, tam = { r0 * 2, r1 * 2 }, vida = { t }, giro = { 0, 360 }, brillo = 2.3, suma = 1, z = 1 })
+end
+-- Luz que se junta desde todos lados hacia `p` antes de soltar el golpe.
+function Vfx.junta(p: Vector3, radio: number, n: number, color: Color3, t: number)
+	for i = 1, math.ceil(cupo(n) * detalle(p)) do
+		local fuera = azar:NextUnitVector() * V(1, 0.7, 1)
+		Vfx.raya("FxRaya", p + fuera * radio, p + fuera * radio * 0.15, radio * 0.12, color, t * 0.4, { entra = t * (0.55 + 0.4 * i / n), w0 = 0.2 })
+	end
+end
+
+export type Piso = { gira: number?, entra: number?, brillo: number?, suma: number?, alfa: { number }?, alto: number?, giro: number? }
+local ACUESTA = A(0, -math.pi / 2, 0) * A(math.pi / 2, 0, 0) -- la cinta corre hacia atrás y su ancho va de lado a lado
+-- Dibujo grande tendido en el plano XZ de `cf` (sellos, ondas, grietas). Crece de r0 a r1 y se apaga según `alfa`.
+function Vfx.lamina(que: string, cf: CFrame, r0: number, r1: number, t: number, color: Color3, op: Piso?)
+	local o: Piso = op or {}
+	local id = Imagenes.de(que)
+	if not id then
+		Dibujo.anillo(cf, r0, r1, math.max(0.6, r1 * 0.08), color, t)
+		return
+	end
+	local base = cf * A(0, o.giro or 0, 0)
+	local p = parte(BLOQUE, Vector3.one * 0.1, base, color, NEON, 1)
+	local a, b = ancla(CFrame.new(0, 0, -r0) * ACUESTA, p), ancla(CFrame.new(0, 0, r0) * ACUESTA, p)
+	local v = Instance.new("Beam")
+	v.Attachment0, v.Attachment1, v.Width0, v.Width1 = a, b, r0 * 2, r0 * 2
+	v.Texture, v.TextureMode, v.TextureLength, v.TextureSpeed = id, Enum.TextureMode.Stretch, 1, 0
+	v.Color, v.Brightness, v.LightEmission, v.LightInfluence = ColorSequence.new(color), o.brillo or 1.8, o.suma or 0.8, 0
+	v.FaceCamera, v.Segments = false, 1
+	v.Parent = p
+	local entra = o.entra or t
+	animar(a, entra, { Position = V(0, 0, -r1) }, Enum.EasingStyle.Quart)
+	animar(b, entra, { Position = V(0, 0, r1) }, Enum.EasingStyle.Quart)
+	animar(v, entra, { Width0 = r1 * 2, Width1 = r1 * 2 }, Enum.EasingStyle.Quart)
+	if o.gira then
+		animar(p, t, { CFrame = base * A(0, o.gira, 0) }, Enum.EasingStyle.Sine)
+	end
+	local alfa = o.alfa or { 0, 0.05, 0.3, 1 }
+	durante(t, function(f)
+		local i = f * (#alfa - 1)
+		local n = math.min(math.floor(i), #alfa - 2)
+		v.Transparency = NumberSequence.new(alfa[n + 1] + (alfa[n + 2] - alfa[n + 1]) * (i - n))
+	end)
+	Debris:AddItem(p, t + 0.05)
+end
+-- Lo mismo acostado sobre el piso (o a la altura `alto`: un sello en el cielo). `dir` = hacia dónde ve su lado de arriba.
+function Vfx.piso(que: string, pos: Vector3, r0: number, r1: number, t: number, color: Color3, op: Piso?, dir: Vector3?)
+	local centro = V(pos.X, op and op.alto or 0.5, pos.Z)
+	Vfx.lamina(que, if dir then CFrame.lookAt(centro, centro + dir) else CFrame.new(centro), r0, r1, t, color, op)
+end
+
+-- ===== Cintas con dibujo =====
+local function cinta(id: string, a: Attachment, b: Attachment, w0: number, w1: number, c0: Color3, c1: Color3, brillo: number, suma: number): Beam
+	local v = Instance.new("Beam")
+	v.Attachment0, v.Attachment1, v.Width0, v.Width1 = a, b, w0, w1
+	v.Texture, v.TextureMode, v.TextureLength, v.TextureSpeed = id, Enum.TextureMode.Stretch, 1, 0
+	v.Color, v.Transparency = ColorSequence.new(c0, c1), NumberSequence.new(0)
+	v.Brightness, v.LightEmission, v.LightInfluence = if Dibujo.destellos() then brillo else math.min(1, brillo), suma, 0
+	v.Parent = a
+	Dibujo.gastar(1)
+	return v
+end
+
+export type Tajo = {
+	entra: number?, -- cuánto tarda en barrer el arco
+	barre: number?, -- qué tanto gira mientras entra (0 a 1 del arco)
+	brillo: number?, fondo: Color3?, -- color de la capa de atrás
+	crece: number?, -- cuánto se aleja mientras se apaga
+	grueso: number?, -- cuánto se abren sus dos caras (radianes): así también se ve de canto
+}
+-- Tajo: media luna en el plano XZ de `base`, con el filo afuera. Va de `desde` a `hasta` grados (0 = al frente, positivo = izquierda),
+-- barre el arco, se adelgaza hacia el filo y deja vetas flotando.
+function Vfx.tajo(base: CFrame, radio: number, desde: number, hasta: number, ancho: number, color: Color3, color2: Color3, t: number, op: Tajo?)
+	local o: Tajo = op or {}
+	local lleno, filo, roto = Imagenes.de("FxCintaTajo"), Imagenes.de("FxCintaFilo"), Imagenes.de("FxCintaRoto")
+	if not lleno or not filo or not roto then
+		Dibujo.mediaLuna(base, radio, desde, hasta, color, color2, ancho * 0.7, t)
+		return
+	end
+	local entra = o.entra or 0.1
+	local total = math.rad(hasta - desde)
+	local n = math.max(1, math.ceil(math.abs(total) / math.rad(62)))
+	local paso = total / n
+	local mango = 4 / 3 * math.tan(math.abs(paso) / 4)
+	local tuerce = if paso > 0 then A(0, math.pi, 0) * A(math.pi / 2, 0, 0) else A(-math.pi / 2, 0, 0) -- X hacia donde avanza, Y hacia afuera
+	local giro = -total * (o.barre or 0.55)
+	local eje = parte(BLOQUE, Vector3.one * 0.1, base * A(0, giro, 0), color, NEON, 1)
+	animar(eje, entra, { CFrame = base }, QUAD, SALE)
+	Debris:AddItem(eje, entra + t * 1.9 + 0.1)
+	-- capa: dibujo, ancho, radio, color de la cola y de la punta, brillo, cuánto suma, cuánto dura, cuánto crece y cuánto se ladea
+	local function capa(id: string, w: number, r: number, c0: Color3, c1: Color3, brillo: number, suma: number, dura: number, crece: number, z: number, alza: number)
+		local anclas: { Attachment } = {}
+		local cara = tuerce * A(if paso > 0 then alza else -alza, 0, 0)
+		for i = 0, n do
+			local gira = A(0, math.rad(desde) + paso * i, 0)
+			local x = ancla(gira * CFrame.new(0, 0, -r) * cara * CFrame.new(0, -w / 2, 0), eje)
+			anclas[i + 1] = x
+			task.delay(entra * 0.8, function()
+				animar(x, dura, { Position = gira * V(0, 0, -(r * crece - w * 0.06)) }, QUAD, SALE)
+			end)
+		end
+		for i = 1, n do
+			local v = cinta(id, anclas[i], anclas[i + 1], w * 0.55, w * 0.55, c0:Lerp(c1, (i - 1) / n), c0:Lerp(c1, i / n), brillo, suma)
+			v.TextureLength = 1 / n
+			v:SetTextureOffset((i - 1) / n)
+			v.CurveSize0, v.CurveSize1, v.ZOffset, v.FaceCamera = mango * (r - w / 2), mango * (r - w / 2), z, false
+			animar(v, entra, { Width0 = w, Width1 = w }, QUAD, SALE)
+			task.delay(entra * 0.8, function()
+				animar(v, dura, { CurveSize0 = mango * r * crece, CurveSize1 = mango * r * crece, Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
+			end)
+		end
+	end
+	local crece = o.crece or 1.06
+	local b, g = o.brillo or 1, o.grueso or 0.5
+	local fondo = o.fondo or color2
+	capa(filo, ancho * 1.6, radio * 0.99, fondo:Lerp(Color3.new(), 0.25), fondo, 1.8 * b, 0.6, t * 1.1, crece, 0, -g)
+	capa(lleno, ancho, radio, color2:Lerp(color, 0.4), color, 2.2 * b, 0.85, t * 0.95, crece, 0.15, g)
+	capa(roto, ancho * 1.7, radio * 1.02, color2, color, 2 * b, 1, t * 1.8, crece * 1.08, 0.1, -g * 0.4)
+end
+
+export type Raya = { entra: number?, veces: number?, corre: number?, brillo: number?, suma: number?, w0: number?, color2: Color3?, queda: number? }
+-- Cinta recta de frente a la cámara: sale de `de`, llega a `a` y se adelgaza. `veces` = cuántas veces se repite su dibujo.
+function Vfx.raya(que: string, de: Vector3, a: Vector3, grueso: number, color: Color3, t: number, op: Raya?)
+	local o: Raya = op or {}
+	local cam, ancho = workspace.CurrentCamera, grueso
+	if cam then -- si pasa pegada a la cámara se adelgaza, para no borrar la pantalla
+		local ojo, va = cam.CFrame.Position, a - de
+		local f = math.clamp((ojo - de):Dot(va) / math.max(0.01, va:Dot(va)), 0, 1)
+		ancho *= math.clamp((ojo - (de + va * f)).Magnitude / (grueso * 2.6), 0.22, 1)
+	end
+	local entra, queda = o.entra or 0.06, o.queda or 0
+	local p, q = ancla(CFrame.new(de)), ancla(CFrame.new(de:Lerp(a, 0.1)))
+	local v = cinta(Imagenes.de(que) or "", p, q, (o.w0 or 1) * ancho, ancho, o.color2 or color, color, o.brillo or 2.6, o.suma or 1)
+	v.TextureLength, v.TextureSpeed, v.FaceCamera, v.Segments = o.veces or 1, o.corre or 0, true, 1
+	animar(q, entra, { Position = a }, QUAD, SALE)
+	task.delay(entra + queda, function()
+		animar(v, t, { Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
+	end)
+	Debris:AddItem(p, entra + queda + t + 0.05)
+	Debris:AddItem(q, entra + queda + t + 0.05)
+end
+export type Cinta = {
+	entra: number?, queda: number?, -- cuánto tarda en recorrerse y cuánto se queda entera
+	veces: number?, corre: number?, -- cuántas veces cabe su dibujo a lo largo y qué tan rápido corre
+	brillo: number?, suma: number?, color2: Color3?, -- color de la cola
+	anchos: { number }?, -- uno por punto, multiplica a `ancho`; si falta, termina en punta por los dos lados
+	padre: BasePart?, -- los puntos son relativos a esta pieza y se mueven con ella
+	z: number?,
+}
+-- Cinta curva de frente a la cámara que pasa por esos puntos: se va dibujando, se queda y se adelgaza desde la cola.
+function Vfx.cinta(que: string, puntos: { Vector3 }, ancho: number, color: Color3, t: number, op: Cinta?)
+	local o: Cinta = op or {}
+	local n = #puntos - 1
+	local id = Imagenes.de(que) or ""
+	local entra, queda, brillo, suma = o.entra or 0.12, o.queda or 0, o.brillo or 2.6, o.suma or 1
+	local veces, corre, cola = o.veces or 1, o.corre or 0, o.color2 or color
+	local function grueso(i: number): number
+		local lista = o.anchos
+		return ancho * (if lista then lista[math.min(i + 1, #lista)] else math.sin(math.pi * math.clamp(0.06 + 0.88 * i / n, 0, 1)) ^ 0.7)
+	end
+	local anclas: { Attachment } = {}
+	for i = 0, n do
+		local antes, luego = puntos[math.max(1, i)], puntos[math.min(n + 1, i + 2)]
+		local dir = luego - antes
+		local cf = CFrame.new(puntos[i + 1])
+		if dir.Magnitude > 0.01 then
+			cf = Vfx.hacia(puntos[i + 1], dir) * A(0, 0, math.pi / 2) -- su lado X mira hacia donde avanza la cinta
+		end
+		anclas[i + 1] = ancla(cf, o.padre)
+	end
+	for i = 1, n do
+		local a, b = anclas[i], anclas[i + 1]
+		local largo = (puntos[i + 1] - puntos[i]).Magnitude
+		task.delay((i - 1) / n * entra, function()
+			if not a.Parent then
+				return
+			end
+			local w0, w1 = grueso(i - 1), grueso(i)
+			local v = cinta(id, a, b, w0 * 0.3, w1 * 0.1, cola:Lerp(color, (i - 1) / n), cola:Lerp(color, i / n), brillo, suma)
+			v.TextureLength, v.TextureSpeed, v.FaceCamera, v.ZOffset = veces / n, corre, true, o.z or 0
+			v:SetTextureOffset((i - 1) / n * veces % 1)
+			v.CurveSize0, v.CurveSize1, v.Segments = largo / 3, largo / 3, 6
+			animar(v, 0.06, { Width0 = w0, Width1 = w1 })
+			task.delay(entra * (1 - (i - 1) / n * 0.6) + queda, function()
+				animar(v, t, { Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
+			end)
+		end)
+	end
+	for _, x in anclas do
+		Debris:AddItem(x, entra * 2 + queda + t + 0.1)
+	end
+end
+-- Cintas que suben en espiral alrededor de `pie` mientras giran (tornados, dragones que se enroscan). r0 abajo, r1 arriba.
+function Vfx.espiral(que: string, pie: Vector3, r0: number, r1: number, alto: number, vueltas: number, brazos: number, ancho: number, color: Color3, color2: Color3, t: number, op: Cinta?)
+	local eje = parte(BLOQUE, Vector3.one * 0.1, CFrame.new(pie), color, NEON, 1)
+	local o: Cinta = table.clone(op or {} :: Cinta)
+	o.padre, o.color2, o.veces = eje, o.color2 or color2, o.veces or math.max(1, vueltas * 2)
+	local total = (o.entra or 0.12) * 2 + (o.queda or 0) + t
+	local m = math.max(3, math.ceil(vueltas * 5))
+	local fase = azar:NextNumber(0, 6)
+	for k = 1, math.max(1, math.floor(cupo(brazos) * detalle(pie) + 0.5)) do
+		local puntos: { Vector3 } = {}
+		for i = 0, m do
+			local f = i / m
+			local a, r = fase + k / brazos * math.pi * 2 + f * vueltas * math.pi * 2, r0 + (r1 - r0) * f
+			puntos[i + 1] = V(math.cos(a) * r, alto * f, math.sin(a) * r)
+		end
+		Vfx.cinta(que, puntos, ancho, color, t, o)
+	end
+	durante(total, function(f)
+		eje.CFrame = CFrame.new(pie) * A(0, -f * total * 7, 0)
+	end)
+	Debris:AddItem(eje, total + 0.1)
+end
+-- Columna de luz del piso al cielo.
+function Vfx.pilar(pos: Vector3, radio: number, alto: number, color: Color3, color2: Color3, t: number)
+	local pie = Vfx.suelo(pos)
+	Vfx.raya("FxCintaEnergia", pie, pie + ARRIBA * alto, radio * 2.6, color, t, { entra = 0.09, veces = 2, corre = 2.4, brillo = 1.8, suma = 0.85, color2 = color2, queda = 0.1 })
+	Vfx.raya("FxCintaEnergia", pie, pie + ARRIBA * alto, radio, BLANCO, t * 0.8, { entra = 0.07, veces = 1.5, corre = 3.4, brillo = 3, queda = 0.08 })
+	Vfx.piso("FxAro", pie, radio * 0.6, radio * 3, 0.45, color2, { alto = 0.55 })
+	Vfx.motas("FxRaya", CFrame.new(pie), { n = 14, color = color, area = V(radio * 2, 1, radio * 2), tam = { 2.4, 1.6, 0 }, vida = { 0.35, 0.8 }, vel = { 24, 60 }, abre = 4, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -1 }, brillo = 2.6, suma = 1 })
+end
+
+-- Estela con dibujo que va dejando una pieza que se mueve. `suma` baja (0.1 a 0.3): se ve oscura, tapa en vez de alumbrar.
+function Vfx.cola(p: BasePart, que: string, ancho: number, color: Color3, color2: Color3, t: number, plana: boolean?, suma: number?)
+	local c = Instance.new("Trail")
+	local lado = if plana then V(ancho / 2, 0, 0) else V(0, ancho / 2, 0)
+	c.Attachment0, c.Attachment1 = ancla(CFrame.new(lado), p), ancla(CFrame.new(-lado), p)
+	c.Texture = Imagenes.de(que) or ""
+	c.TextureMode, c.TextureLength = Enum.TextureMode.Stretch, 1
+	c.Color, c.Transparency, c.WidthScale = ColorSequence.new(color, color2), NumberSequence.new(0, 1), curva({ 1, 0.8, 0.15 })
+	c.Lifetime, c.LightEmission, c.LightInfluence, c.FaceCamera = t, suma or 0.95, 0, not plana
+	c.Brightness = if suma and suma < 0.6 then 1 elseif Dibujo.destellos() then 2.4 else 1
+	c.Parent = p
+end
+
+-- Cintas con cabeza de estrella que giran alrededor de un punto mientras se abren.
+function Vfx.orbitas(centro: Vector3, cuantas: number, radio: number, alto: number, t: number, color: Color3, color2: Color3)
+	local n = math.max(1, math.floor(cupo(cuantas) * detalle(centro) + 0.5))
+	local fase = azar:NextNumber(0, 6)
+	for i = 1, n do
+		local p = parte(BOLA, Vector3.one * 0.2, CFrame.new(centro), color, NEON, 1)
+		local c = Instance.new("Trail")
+		c.Attachment0, c.Attachment1 = ancla(CFrame.new(0, 0.45, 0), p), ancla(CFrame.new(0, -0.45, 0), p)
+		c.Color, c.Transparency, c.WidthScale = ColorSequence.new(color, color2), NumberSequence.new(0, 1), curva({ 1, 0.8, 0 })
+		c.Lifetime, c.LightEmission, c.LightInfluence, c.Brightness, c.FaceCamera = 0.32, 1, 0, 2.2, true
+		c.Parent = p
+		local cabeza = Vfx.motas("FxBrillo", p.CFrame, { n = 1, color = color, tam = { 1, 3.4, 3, 0 }, vida = { t }, gira = { 200, 300 }, brillo = 3, suma = 1, pega = true, z = 1 })
+		local a0, vueltas, y0, y1 = fase + i / n * math.pi * 2, azar:NextNumber(0.8, 1.25), azar:NextNumber(0.1, 0.5) * alto, azar:NextNumber(0.5, 1) * alto
+		durante(t, function(f)
+			local a, r = a0 + (1 - (1 - f) * (1 - f)) * vueltas * math.pi * 2, radio * (0.3 + 0.7 * math.sqrt(f))
+			local cf = CFrame.new(centro + V(math.cos(a) * r, y0 + (y1 - y0) * f, math.sin(a) * r))
+			p.CFrame, cabeza.CFrame = cf, cf
+		end)
+		Debris:AddItem(p, t + 0.4)
+	end
+end
+
+-- Una reliquia despierta: antes de cada ataque especial aparece el sello de su familia y la rodean cintas de luz.
+function Vfx.despierta(d: Datos, sello: string, quieto: boolean)
+	local pie = Vfx.suelo(d.pos)
+	Vfx.piso(sello, pie, 2, 6 + d.rework * 1.6, 0.75, d.color, { entra = 0.2, gira = -1.2, brillo = 1.9, alto = 0.6 })
+	Vfx.halo(d.pos, 9 + d.rework * 2, d.color2, 0.3, 1.1)
+	Vfx.orbitas(pie + ARRIBA * 0.6, 1 + d.rework, 4 + d.rework, 9, 0.5, d.color, d.color2)
+	if quieto then
+		Vfx.motas("FxRaya", CFrame.new(pie), { n = 5 + d.rework * 4, color = d.color2, color2 = d.color, area = V(9, 0.5, 9), tam = { 1.6, 2.2, 0 }, vida = { 0.3, 0.6 }, vel = { 14, 34 }, abre = 3, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -1 }, brillo = 2.6, suma = 1 })
+	end
+end
+
+-- ===== Golpes contra el piso =====
+-- Cráter: losas que se levantan, piedras que brincan, grietas encendidas y polvo. `tierra` = color del suelo.
+function Vfx.crater(pos: Vector3, radio: number, color: Color3, tierra: Color3, queda: number?)
+	local s = Vfx.suelo(pos)
+	local grande = radio > 5
+	Vfx.brota(if grande then "Crater" else "CraterChico", CFrame.new(s) * A(0, azar:NextNumber(0, 6), 0), radio / (if grande then 7.6 else 3.8), { entra = 0.1, queda = queda or 0.9, calor = 0, sale = "hunde", tinte = tierra, desde = V(0.5, 0.1, 0.5) })
+	Vfx.piso("FxGrietas", s, radio * 0.6, radio * 1.5, (queda or 0.9) + 0.4, color, { entra = 0.12, brillo = 2.6, alfa = { 0, 0, 0.35, 1 }, giro = azar:NextNumber(0, 6) })
+	Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, s + ARRIBA, math.floor(radio * 0.9 + 1), radio * 1.3, 0.35 + radio * 0.07, 0.75, { tinte = tierra })
+	Vfx.motas("Humo", CFrame.new(s + ARRIBA), { n = 6 + math.floor(radio * 0.6), color = tierra, area = V(radio, 1, radio), tam = { radio * 0.3, radio * 0.6, radio * 0.7 }, vida = { 0.5, 0.95 }, vel = { radio * 0.9, radio * 2 }, abre = 75, freno = 3, sube = 3, brillo = 1, suma = 0, alfa = { 0.25, 0.45, 1 }, giro = { 0, 360 } })
+end
+
+-- ===== Encendido =====
+-- Cada familia pide sus dibujos y sus formas cuando alguien la saca (no todas de golpe: un celular no necesita catorce).
+export type Pedido = { kits: { string }?, dibujos: { string }? }
+local pedidos: { [string]: boolean } = {}
+local COMUNES: Pedido = {
+	kits = { "Golpe", "Armas" },
+	dibujos = { "FxBrillo", "FxHalo", "FxAro", "FxOndas", "FxGrietas", "FxRayos", "FxHumo", "FxEstallido", "FxCorte", "FxRaya", "FxViento", "FxCintaTajo", "FxCintaFilo", "FxCintaRoto", "FxCintaViento", "FxCintaEnergia" },
+}
+local LAMINAS: { [string]: boolean } = { FxAro = true, FxOndas = true, FxGrietas = true, FxGalaxia = true, FxRayos = true }
+function Vfx.pide(que: Pedido)
+	for _, nombre in que.kits or {} :: { string } do
+		if not pedidos[nombre] then
+			pedidos[nombre] = true
+			task.spawn(function()
+				local kit = Paisaje.recibir(nombre)
+				if kit then
+					Vfx.alistar(kit)
+					pcall(function()
+						ContentProvider:PreloadAsync({ kit })
+					end)
+				end
+			end)
+		end
+	end
+	local faltan: { Instance } = {}
+	for _, nombre in que.dibujos or {} :: { string } do
+		if not pedidos[nombre] then
+			pedidos[nombre] = true
+			if string.sub(nombre, 1, 7) == "FxCinta" or string.sub(nombre, 1, 7) == "FxSello" or LAMINAS[nombre] then -- va en cintas y láminas
+				local x = Instance.new("Beam")
+				x.Texture = Imagenes.de(nombre) or ""
+				table.insert(faltan, x)
+			end
+			if string.sub(nombre, 1, 7) ~= "FxCinta" then
+				table.insert(faltan, emisor(nombre).e)
+			end
+		end
+	end
+	if #faltan > 0 then
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync(faltan)
+			end)
+		end)
+	end
+end
+function Vfx.iniciar()
+	Vfx.pide(COMUNES)
+end
+
+return Vfx

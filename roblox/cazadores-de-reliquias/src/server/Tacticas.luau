@@ -139,7 +139,6 @@ function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso
 		end
 	end)
 end
-local golpeAvisado = Tacticas.golpeAvisado
 
 -- `cubo`: si es de los que vuelan como cubo con símbolo, su color.
 function Tacticas.orbe(m: Enemigo, dir: Vector3, velocidad: number, dano: number, alcance: number, cubo: string?)
@@ -151,23 +150,6 @@ function Tacticas.orbe(m: Enemigo, dir: Vector3, velocidad: number, dano: number
 			Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, centro = centro })
 		end
 	end, nil, cubo)
-end
-
--- Marca una franja en el suelo y golpea a todo lo que siga dentro.
-function Tacticas.lineaAvisada(m: Enemigo, dir: Vector3, largo: number, ancho: number, aviso: number, dano: number, efecto: any, duracion: number?, una: Tocados?)
-	local desde = m.pos
-	Combate.efecto("avisoLinea", desde, { pos = desde, dir = dir, largo = largo, ancho = ancho, dur = aviso })
-	task.delay(aviso, function()
-		if not m.vivo then
-			return
-		end
-		Combate.efecto("grieta", desde, { pos = desde, dir = dir, largo = largo, ancho = ancho, familia = m.info.elemento })
-		for _, b in Combate.enLinea(m.entidad, desde + Vector3.new(0, 3, 0), dir, largo, ancho / 2 - 1) do
-			if primera(una, b) then
-				Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = duracion or 0.8, direccion = dir })
-			end
-		end
-	end)
 end
 
 function Tacticas.anilloOrbes(m: Enemigo, cuantos: number, velocidad: number, cubo: string?)
@@ -189,21 +171,6 @@ function Tacticas.embestir(m: Enemigo, pos: Vector3, ahora: number, descanso: nu
 	m.cargaHasta = ahora + 0.9 + m.cargaTiempo
 	m.ocupado = m.cargaHasta + descanso -- queda cansado: momento de atacar
 	Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = 65, ancho = 16, dur = 0.9 })
-end
-
--- Un círculo bajo cada jugador y otros al azar por la arena.
-function Tacticas.circulosBajoTodos(m: Enemigo, radio: number, aviso: number, efecto: any, extras: number)
-	local una: Tocados = {}
-	for _, j in Players:GetPlayers() do
-		local p = valido(m, j)
-		if p then
-			golpeAvisado(m, Vector3.new(p.X, 0, p.Z), radio, aviso, m.info.dano * 1.2, efecto, una)
-		end
-	end
-	for _ = 1, extras do
-		local a, d = azar:NextNumber() * math.pi * 2, azar:NextNumber(10, 60)
-		golpeAvisado(m, m.casa + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), radio, aviso, m.info.dano * 1.2, efecto, una)
-	end
 end
 
 -- ===== Lo que dura varios cuadros ===== : una onda que corre, un rayo que barre. Termina cuando la función contesta false.

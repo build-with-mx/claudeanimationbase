@@ -1,0 +1,89 @@
+-- Un ataque cuadro a cuadro, como lo ve quien juega. Para retocar una familia sin esperar a las demás:
+--   simular.py … poder --vista --dato familia=Hielo --dato cual=2,4 [--dato rework=1] [--dato cam=atras|sigue|lado|arriba|lejos|alta] [--dato punto=30 (a qué distancia apunta)] [--dato t=0.1,0.3,0.6]
+-- `cual`: 1 a 4 = sus ataques · combo = los cuatro golpes seguidos · cerca = el golpe de cerca de un poder · remate = el final del Rework II.
+local D = M.datos
+local familia, rework = D.familia or "Hielo", tonumber(D.rework) or 0
+local ancho = tonumber(D.ancho) or 480
+vestir()
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local j = M.entrar("Ana")
+robot(j)
+M.avanzar(4)
+M.workspace.CurrentCamera.ViewportSize = { X = ancho, Y = ancho * 5 // 8 }
+local e = J.estado(j)
+e.entidad.invulnerable = 1e9
+darReliquia(j, familia, if rework > 0 then 5 else 1, 30, rework)
+local f = Hab.Familias[familia]
+local X, Z = 118, 70
+local CAMARAS = {
+	lado = { X - 8, 9, Z + 21, X + 12, 4, Z - 2 },
+	arriba = { X + 4, 46, Z + 12, X + 14, 0, Z },
+	lejos = { X - 26, 20, Z + 24, X + 14, 7, Z - 2 },
+	atras = { X - 17, 9, Z + 5, X + 14, 4, Z - 1 },
+	alta = { X - 22, 17, Z + 9, X + 18, 5, Z - 1 },
+}
+local APUNTA = tonumber(D.punto) or 60
+if (D.cam or "atras") == "sigue" then -- la cámara del juego va donde la foto: así se aclara lo que estorba
+	M.camaraDe[j] = function(r) return M.CFrame.lookAt(v3(r.Position.X - 14, 11, r.Position.Z + 2), v3(r.Position.X + 4, 4.5, r.Position.Z)) end
+end
+local function foto(nombre)
+	local cam = CAMARAS[D.cam or "atras"]
+	if D.cam == "sigue" then -- como en el juego: detrás de quien pega, a donde vaya
+		local p = raiz(j).Position
+		cam = { p.X - 14, 11, p.Z + 2, p.X + 4, 4.5, p.Z }
+	end
+	M.foto({ nombre = nombre, de = j, cam = cam, fijo = D.fijo })
+end
+for _, cual in string.split(D.cual or "1,2,3,4", ",") do
+	M.grabando = false
+	teletransportar(j, X, Z)
+	mirar(j, v3(X + 60, 3, Z))
+	M.avanzar(2)
+	M.grabando = true
+	M.avanzar(0.4)
+	e.energia, e.recargas = 200, {}
+	mirar(j, v3(X + APUNTA, 3, Z))
+	local i = tonumber(cual)
+	local h = if i then f.habilidades[i] else f.cerca or f.habilidades[1]
+	local r, dura = h.retraso or 0, (h.golpes or 1) * (h.intervalo or 0)
+	local t = { r * 0.6 + 0.05, r + 0.05, r + 0.12, r + 0.25, r + 0.5, r + 0.5 + dura * 0.6, r + 1 + dura }
+	if cual == "combo" then t = { 0.12, 0.18, 0.62, 0.68, 1.12, 1.18, 1.62, 1.68, 1.76, 1.9, 2.2 } elseif cual == "remate" then t = { 0.05, 0.15, 0.3, 0.45, 0.6, 0.9, 1.15, 1.4 } end
+	if D.t then
+		t = {}
+		for _, x in string.split(D.t, ",") do table.insert(t, tonumber(x)) end
+	elseif D.cada then
+		t = {}
+		for k = 0, (tonumber(D.hasta) or 2) // tonumber(D.cada) do t[k + 1] = (k + 1) * tonumber(D.cada) end
+	end
+	if i then
+		atacar(j, i, f.tipo)
+	elseif cual ~= "combo" then
+		M.lanzarEn(j, function()
+			local Efectos = M.modulo("Players/Ana/PlayerScripts/Efectos")
+			local p = raiz(j).Position
+			if cual == "cerca" then
+				Efectos.habilidad(familia, 1, if rework > 0 then 5 else 1, p, v3(1, 0, 0), p + v3(10, 0, 0), 0, j.Character, rework, true, true, 1)
+			else
+				Efectos.remate(familia, if rework > 0 then 5 else 1, p + v3(14, 0, 0), v3(1, 0, 0))
+			end
+		end)
+	end
+	local hecho, golpe = 0, 0
+	for k, cuando in t do
+		while cual == "combo" and golpe < 4 and cuando >= golpe * 0.5 do -- los cuatro golpes, uno cada medio segundo
+			M.avanzar(math.max(0, golpe * 0.5 - hecho))
+			hecho = math.max(hecho, golpe * 0.5)
+			golpe += 1
+			mirar(j, v3(X + 60, 3, Z))
+			atacar(j, 1, f.tipo)
+		end
+		M.avanzar(math.max(0, cuando - hecho))
+		hecho = math.max(hecho, cuando)
+		foto(string.format("%s%sr%d-%02d", familia, cual, rework, k))
+	end
+	M.avanzar(3)
+end
+fin()

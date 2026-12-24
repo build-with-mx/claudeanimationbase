@@ -128,12 +128,16 @@ local function chispas(p: Instance, color: Color3, color2: Color3, tam: number, 
 	e.Rate = cuanto
 	e.Parent = p
 end
-local function luz(p: Instance, color: Color3, rango: number, brillo: number)
+-- Luz en la punta del arma: a media asta quedaba junto a la cara y la quemaba de blanco.
+local function luzEnPunta(p: BasePart, color: Color3, rango: number, brillo: number)
+	local a = Instance.new("Attachment")
+	a.Position = V(0, 0, -p.Size.Z * 0.42)
+	a.Parent = p
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Range = rango
 	l.Brightness = brillo
-	l.Parent = p
+	l.Parent = a
 end
 -- Aro de luz que se queda pegado a una pieza (los anillos del Cosmos, la corona del Eclipse).
 local function aroFijo(p: BasePart, giro: CFrame, radio: number, ancho: number, color: Color3)
@@ -585,7 +589,7 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if rareza == 8 then LLAMA else nil)
 	end
 	if rareza >= 4 or despierta >= 1 then
-		luz(punta, if despierta >= 1 then f.color else r.color, 7 + rareza + despierta * 4, 1.5 + despierta * 0.5)
+		luzEnPunta(punta, if despierta >= 1 then f.color else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)
 	end
 	return m, satelites
 end

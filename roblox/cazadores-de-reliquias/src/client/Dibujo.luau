@@ -115,6 +115,7 @@ local function gastar(n: number)
 	gasto = math.max(0, gasto - (ahora - gastoEn) * DESCANSO) + n
 	gastoEn = ahora
 end
+Dibujo.gastar = gastar
 -- De `n` adornos, cuántos caben ahora mismo (al menos 1).
 local function cupo(n: number): number
 	gastar(0)
@@ -743,9 +744,33 @@ function Dibujo.sacudir(fuerza: number, donde: Vector3?)
 end
 
 -- ===== Que nada te tape la pantalla =====
--- Lo grande que estalla encima de tu cámara se vuelve casi transparente. Lo delgado no: los avisos del piso son los que salvan.
+-- Lo grande que estalla encima de tu cámara, o que se mete entre ella y tú, se vuelve casi transparente. Lo delgado no: los avisos
+-- del piso son los que salvan.
 local CERCA = 9
 local turno = 0
+-- ¿La caja de `p` corta la línea de tu cámara a ti? Si estás adentro no cuenta: un cráter a tu alrededor no te tapa.
+local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
+	if math.abs(b.X) < m.X and math.abs(b.Y) < m.Y and math.abs(b.Z) < m.Z then
+		return false
+	end
+	local t0, t1 = 0, 1
+	for _, e in { { a.X, b.X, m.X }, { a.Y, b.Y, m.Y }, { a.Z, b.Z, m.Z } } do
+		local va = e[2] - e[1]
+		if math.abs(va) < 1e-4 then
+			if math.abs(e[1]) > e[3] then
+				return false
+			end
+		else
+			local u, v = (-e[3] - e[1]) / va, (e[3] - e[1]) / va
+			t0 = math.max(t0, math.min(u, v))
+			t1 = math.min(t1, math.max(u, v))
+			if t0 > t1 then
+				return false
+			end
+		end
+	end
+	return true
+end
 local function despejar()
 	turno = (turno + 1) % 3 -- veinte veces por segundo sobran
 	local cam = workspace.CurrentCamera
@@ -753,6 +778,9 @@ local function despejar()
 		return
 	end
 	local ojo = cam.CFrame.Position
+	local yo = Players.LocalPlayer and Players.LocalPlayer.Character
+	local raiz = yo and yo:FindFirstChild("HumanoidRootPart")
+	local tu = if raiz and raiz:IsA("BasePart") and (raiz.Position - ojo).Magnitude > 4 then raiz.Position else nil
 	for _, p in carpeta:GetChildren() do
 		if not p:IsA("BasePart") then
 			continue
@@ -763,9 +791,13 @@ local function despejar()
 		if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
 			local l = p.CFrame:PointToObjectSpace(ojo)
 			claro = math.clamp(1 - math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z) / CERCA, 0, 1) * 0.92
+			if tu and claro < 0.75 and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
+				claro = 0.75
+			end
 		end
-		if p.LocalTransparencyModifier ~= claro then
-			p.LocalTransparencyModifier = claro
+		local va = p.LocalTransparencyModifier
+		if va ~= claro then
+			p.LocalTransparencyModifier = if math.abs(claro - va) < 0.06 then claro else va + (claro - va) * 0.5
 		end
 	end
 end

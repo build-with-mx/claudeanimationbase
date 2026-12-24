@@ -29,7 +29,7 @@ def main() -> None:
 
     def correr(tanda):
         jefe, diferido = tanda
-        orden = [sys.executable, str(AQUI / "simular.py"), juego, "escalera", "--dato", f"solo={jefe}", "--dato", f"veces={DE_A}"]
+        orden = [sys.executable, str(AQUI / "simular.py"), juego, "escalera", "--dato", f"solo={jefe}", "--dato", "tramo=1-99", "--dato", f"veces={DE_A}"]
         r = subprocess.run(orden + (["--diferido"] if diferido else []), capture_output=True, text=True)
         peleas = re.findall(rf"PELEA {jefe} (\S+) (\S+) (\S+)", r.stdout)
         if len(peleas) < DE_A:

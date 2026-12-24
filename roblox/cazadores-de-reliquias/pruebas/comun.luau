@@ -306,6 +306,27 @@ local function dibujado(j)
 	end
 	return lista
 end
+local function iconos() -- la lámina y el dibujo suelto de cada arma y poder (los de la barra)
+	local r = { "Iconos" }
+	for _, n in { "Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos" } do table.insert(r, "Icono_" .. n) end
+	return r
+end
+-- Todo lo esculpido y lo pintado, como lo ve el jugador cuando ya cargó (con `CHICOS`, también los siete enemigos chicos).
+local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
+local function vestir(...)
+	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse" }
+	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Armas", "Equipo", "Hielo", "Golpe",
+		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDragon", "PoderFaraon", "PoderFuego", "PoderLuz", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
+		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
+	end
+	for _, c in M.CIELOS or {} do
+		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
+	end
+	table.move(iconos(), 1, 15, #imagenes + 1, imagenes)
+	table.move(M.EFECTOS or {}, 1, #(M.EFECTOS or {}), #imagenes + 1, imagenes)
+	M.ponerModelos(kits)
+	M.ponerImagenes(imagenes)
+end
 -- Para las vistas: `j` usa cada ataque de esas familias y se toman fotos en momentos clave.
 -- `pedidos`: { { familia, ataque, rework } }. La cámara se pone de lado y un poco atrás.
 local function fotosDeAtaques(j, pedidos, x, z, momentos)
@@ -343,6 +364,7 @@ local function fotosDeAtaques(j, pedidos, x, z, momentos)
 end
 -- Los 4 ataques de cada familia con ese rework (0, 1 o 2). Van en varias escenas para que corran a la vez.
 local function escenaDeAtaques(familias, clase)
+	vestir()
 	M.iniciar(FUENTES)
 	M.avanzar(1)
 	local j = M.entrar("Ana")
@@ -358,7 +380,7 @@ local function escenaDeAtaques(familias, clase)
 end
 -- Una persona cumple los requisitos, encuentra el arma y la saca. Fotos con su propia cámara y su pantalla.
 local function sacarEscondida(id)
-	M.ponerModelos({ Armas = piezasDe("Armas") })
+	vestir()
 	M.iniciar(FUENTES)
 	M.avanzar(1)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -396,25 +418,6 @@ local function sacarEscondida(id)
 		M.foto({ nombre = "t" .. t, gui = j })
 	end
 	fin()
-end
-local function iconos() -- la lámina y el dibujo suelto de cada arma y poder (los de la barra)
-	local r = { "Iconos" }
-	for _, n in { "Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos" } do table.insert(r, "Icono_" .. n) end
-	return r
-end
--- Todo lo esculpido y lo pintado, como lo ve el jugador cuando ya cargó (con `CHICOS`, también los siete enemigos chicos).
-local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
-local function vestir(...)
-	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse" }
-	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Armas", "Equipo", ... } do
-		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
-	end
-	for _, c in M.CIELOS or {} do
-		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
-	end
-	table.move(iconos(), 1, 15, #imagenes + 1, imagenes)
-	M.ponerModelos(kits)
-	M.ponerImagenes(imagenes)
 end
 local function pantallas(ancho, alto, entrada)
 	vestir(table.unpack(CHICOS))

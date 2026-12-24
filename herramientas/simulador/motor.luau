@@ -481,9 +481,13 @@ local POR_CLASE = {
 	UIGradient = function(p) p.Color, p.Transparency, p.Rotation, p.Enabled = sec(BLANCO), sec(0), 0, true end,
 	Beam = function(p)
 		p.CurveSize0, p.CurveSize1, p.Width0, p.Width1, p.Segments, p.LightEmission, p.LightInfluence, p.Brightness, p.ZOffset = 0, 0, 1, 1, 10, 0, 0, 1, 0
+		p.Texture, p.TextureLength, p.TextureMode, p.TextureSpeed, p.FaceCamera = "", 1, Enum.TextureMode.Stretch, 1, false
 		p.Color, p.Transparency, p.FaceCamera, p.Enabled = sec(BLANCO), sec(0.5), false, true
 	end,
-	Trail = function(p) p.Lifetime, p.Enabled, p.Color, p.Transparency, p.WidthScale, p.LightEmission, p.FaceCamera = 2, true, sec(BLANCO), sec(0.5), sec(1), 0, false end,
+	Trail = function(p)
+		p.Lifetime, p.Enabled, p.Color, p.Transparency, p.WidthScale, p.LightEmission, p.FaceCamera = 2, true, sec(BLANCO), sec(0.5), sec(1), 0, false
+		p.Texture, p.TextureLength, p.TextureMode, p.Brightness, p.LightInfluence, p.MinLength, p.MaxLength = "", 1, Enum.TextureMode.Stretch, 1, 0, 0.1, 0
+	end,
 	GuiService = function(p) p.TouchControlsEnabled, p.MenuIsOpen = true, false end,
 	Highlight = function(p) p.Enabled, p.FillColor, p.FillTransparency, p.OutlineColor, p.OutlineTransparency, p.DepthMode = true, c3(1, 0, 0), 0.5, BLANCO, 0, Enum.HighlightDepthMode.AlwaysOnTop end,
 	ColorCorrectionEffect = function(p) p.Enabled, p.Brightness, p.Contrast, p.Saturation, p.TintColor = true, 0, 0, 0, BLANCO end,
@@ -508,6 +512,10 @@ local POR_CLASE = {
 	ParticleEmitter = function(p)
 		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
 		p.Lifetime, p.Speed, p.LightEmission, p.LightInfluence, p.Drag, p.SpreadAngle, p.Rotation, p.RotSpeed = sec(5, 10), sec(5), 0, 1, 0, v2(0, 0), sec(0), sec(0)
+		p.Brightness, p.ZOffset, p.Squash, p.TimeScale, p.LockedToPart, p.VelocityInheritance, p.WindAffectsDrag = 1, 0, sec(0), 1, false, 0, false
+		p.Orientation, p.EmissionDirection = Enum.ParticleOrientation.FacingCamera, Enum.NormalId.Top
+		p.Shape, p.ShapeStyle, p.ShapeInOut, p.ShapePartial = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume, Enum.ParticleEmitterShapeInOut.Outward, 1
+		p.FlipbookLayout, p.FlipbookMode, p.FlipbookFramerate, p.FlipbookStartRandom = Enum.ParticleFlipbookLayout.None, Enum.ParticleFlipbookMode.Loop, sec(1), false
 	end,
 	Sky = function(p)
 		for _, x in { "SkyboxFt", "SkyboxBk", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SkyboxDn", "SunTextureId", "MoonTextureId" } do p[x] = "" end
@@ -517,7 +525,7 @@ local POR_CLASE = {
 	Tool = function(p) p.RequiresHandle, p.CanBeDropped, p.ManualActivationOnly, p.Enabled, p.ToolTip, p.TextureId = true, true, false, true, "", "" end,
 }
 M.instancias = 0
-M.trails = {}
+M.trails, M.emisores = {}, {}
 local crear
 local function esA(clase, buscada)
 	if buscada == "Instance" then return true end
@@ -539,10 +547,11 @@ function crear(clase, nombre)
 		if POR_CLASE[x] then POR_CLASE[x](d.p) end
 	end
 	M.instancias += 1
-	d.casilla = M.instancias
+	d.casilla, d.nacio = M.instancias, T
 	if deCliente() then d.lado = lado end -- lo que crea un cliente no lo ven los demás
 	local x = setmetatable({ d = d }, Inst)
 	if clase == "Trail" then table.insert(M.trails, x) end
+	if clase == "ParticleEmitter" then table.insert(M.emisores, x) end
 	return x
 end
 local function visible(h)
@@ -813,17 +822,10 @@ met.Model = {
 		end
 	end,
 }
-M.emisiones = {}
+met.Beam = { SetTextureOffset = function(v, n) v.d.desfase = n or 0 end }
 met.ParticleEmitter = { Emit = function(e, n)
-	if M.grabando then
-		local q, c = e.d.p, e.d.p.Color
-		local p = if e.Parent.d.clase == "Attachment" then e.Parent.WorldPosition else e.Parent.Position
-		local tam, col = q.Size[1], c[1]
-		if type(tam) == "number" then tam = { { 0, tam } } end -- hecho con números y no con puntos
-		table.insert(M.emisiones, { lado = e.d.lado, t = T, p = { p.X, p.Y, p.Z }, n = n, v = q.Speed[2] or q.Speed[1], s = tam[1].fake or tam[1][2], c = { col.R, col.G, col.B }, c2 = if c[2] then { c[2].R, c[2].G, c[2].B } else nil,
-			vida = q.Lifetime[2] or q.Lifetime[1], humo = string.find(q.Texture, "smoke") ~= nil, g = q.Acceleration.Y, cuadro = e:GetAttribute("Cuadro") })
-	end
-end }
+	if M.grabando then M.nacer(e, n or 1) end
+end, Clear = function(e) M.nacidas[e] = nil end }
 M.sonidos, M.ultimosSonidos = 0, {}
 met.Sound = { Play = function(s)
 	M.sonidos += 1
@@ -1664,6 +1666,7 @@ local function camaras()
 	end
 end
 M.rastros = {} -- por dónde pasó cada estela (Trail), sólo al grabar
+M.nacidas = {} -- las partículas vivas de cada emisor
 M.peorPaso = 0
 function M.avanzar(segundos, hasta)
 	local fin = T + segundos
@@ -1699,7 +1702,10 @@ function M.avanzar(segundos, hasta)
 		for _, x in table.clone(pasosRender) do lanzarEn(x.lado, x.f, PASO) end
 		senalDe(rs, "PreRender"):Fire(PASO)
 		vaciarDiferidos()
-		if M.grabando then M.seguirEstelas() end
+		if M.grabando then
+			M.seguirEstelas()
+			M.seguirParticulas(PASO)
+		end
 		local tardo = relojReal() - real
 		if tardo > M.peorPaso then M.peorPaso, M.peorDonde = tardo, `a los {math.floor(T)} s, {M.instancias - habia} piezas nuevas, efectos: {table.concat(M.mandados, " ")}` end
 		table.clear(M.mandados)
@@ -1917,6 +1923,172 @@ function M.seguirEstelas()
 		end
 	end
 end
+-- ===== Partículas: nacen, vuelan y envejecen como dice la documentación de Roblox (sólo al grabar o al tomar una foto) =====
+local azP = azarNuevo(4321)
+local CARA = { Top = v3(0, 1, 0), Bottom = v3(0, -1, 0), Front = v3(0, 0, -1), Back = v3(0, 0, 1), Right = v3(1, 0, 0), Left = v3(-1, 0, 0) }
+local function entre(q) -- un número al azar de un NumberRange
+	local a, b = q[1], q[2]
+	return if b == nil or a == b then a else azP:NextNumber(math.min(a, b), math.max(a, b))
+end
+local function girarEje(v, eje, ang)
+	local c, s = math.cos(ang), math.sin(ang)
+	return v * c + eje:Cross(v) * s + eje * (eje:Dot(v) * (1 - c))
+end
+local function alAzar() -- hacia cualquier lado
+	local u, w = azP:NextNumber(-1, 1), azP:NextNumber(0, 2 * math.pi)
+	local r = math.sqrt(1 - u * u)
+	return v3(r * math.cos(w), u, r * math.sin(w))
+end
+local function emiteDesde(e) -- marco y tamaño de lo que emite
+	local de = e.d.padre
+	if not de then return nil end
+	if de.d.clase == "Attachment" then return mundoDe(de), v3() end
+	return if de:IsA("BasePart") then de.d.p.CFrame else nil, if de:IsA("BasePart") then de.d.p.Size else nil
+end
+local HASTA = 700 -- partículas vivas por emisor, para no ahogar la computadora
+function M.nacer(e, n, cuando, antes)
+	local q = e.d.p
+	local marco, tam = emiteDesde(e)
+	if not marco then return end
+	local vivas = M.nacidas[e] or {}
+	M.nacidas[e] = vivas
+	local cara = CARA[q.EmissionDirection.Name]
+	local u = if math.abs(cara.X) > 0.5 then v3(0, 1, 0) else v3(1, 0, 0)
+	local w = cara:Cross(u)
+	local forma, orilla, parte = q.Shape.Name, q.ShapeStyle.Name == "Surface", q.ShapePartial
+	for i = 1, math.min(n, HASTA - #vivas) do
+		local p, dir = v3(), cara
+		if tam.X > 0 then
+			local az, ju, jw = azP:NextNumber(-0.5, 0.5), azP:NextNumber(-0.5, 0.5), azP:NextNumber(-0.5, 0.5)
+			local alto = tam:Dot(cara) * az
+			if forma == "Box" then
+				if orilla then alto = math.abs(tam:Dot(cara)) / 2 end
+				p = cara * alto + u * (tam:Dot(u) * ju) + w * (tam:Dot(w) * jw)
+			elseif forma == "Sphere" then
+				local d = alAzar()
+				if parte < 1 then
+					local a, g = azP:NextNumber(0, math.pi * math.max(parte, 0.001)), azP:NextNumber(0, 2 * math.pi)
+					d = cara * math.cos(a) + (u * math.cos(g) + w * math.sin(g)) * math.sin(a)
+				end
+				local r = if orilla then 0.5 else 0.5 * azP:NextNumber(0, 1) ^ (1 / 3)
+				p, dir = v3(d.X * tam.X, d.Y * tam.Y, d.Z * tam.Z) * r, d
+			else
+				local g = azP:NextNumber(0, 2 * math.pi)
+				local d = u * math.cos(g) + w * math.sin(g)
+				local r = 0.5 * math.sqrt(azP:NextNumber(if forma == "Disc" then parte * parte else 0, 1))
+				if forma == "Cylinder" then
+					if orilla then r = 0.5 * (1 + (parte - 1) * (az + 0.5)) end
+					p, dir = cara * alto, if orilla then d else cara
+				elseif orilla then
+					r = 0.5
+				end
+				p += v3(d.X * tam.X, d.Y * tam.Y, d.Z * tam.Z) * r
+			end
+			if q.ShapeInOut.Name == "Inward" or (q.ShapeInOut.Name == "InAndOut" and azP:NextNumber(0, 1) < 0.5) then dir = -dir end
+		end
+		local s = q.SpreadAngle
+		if s.X ~= 0 then dir = girarEje(dir, u, math.rad(azP:NextNumber(-s.X, s.X))) end
+		if s.Y ~= 0 then dir = girarEje(dir, w, math.rad(azP:NextNumber(-s.Y, s.Y))) end
+		local v = dir * entre(q.Speed)
+		local f = if antes then azP:NextNumber(0, 1) else 1
+		local desde = if antes then antes:Lerp(marco, f) else marco
+		if not q.LockedToPart then p, v = desde * p, desde:VectorToWorldSpace(v) end
+		table.insert(vivas, { t = cuando or T, vida = entre(q.Lifetime), p = p, v = v, r = entre(q.Rotation), rs = entre(q.RotSpeed), e = azP:NextNumber(-1, 1), c = azP:NextNumber(0, 1), fps = entre(q.FlipbookFramerate), pegada = q.LockedToPart })
+	end
+end
+function M.seguirParticulas(dt)
+	for i = #M.emisores, 1, -1 do
+		local e = M.emisores[i]
+		local q, vivas = e.d.p, M.nacidas[e]
+		if e.d.muerto then
+			table.remove(M.emisores, i)
+			M.nacidas[e] = nil
+			continue
+		end
+		if vivas then
+			for k = #vivas, 1, -1 do
+				if (T - vivas[k].t) * q.TimeScale >= vivas[k].vida then table.remove(vivas, k) end
+			end
+		end
+		if q.Enabled and q.Rate > 0 and e.d.padre then
+			local marco = emiteDesde(e)
+			e.d.debe = (e.d.debe or 0) + q.Rate * q.TimeScale * dt
+			local n = math.floor(e.d.debe)
+			if n > 0 then
+				e.d.debe -= n
+				M.nacer(e, n, T, e.d.marco)
+			end
+			e.d.marco = marco
+		else
+			e.d.marco = nil
+		end
+	end
+end
+local function conSobre(q, f, az) -- valor de una secuencia con su «envelope»
+	local v = enSecuencia(q, f)
+	local a = q[1]
+	if type(a) == "table" and getmetatable(a) == nil then
+		for i = 2, #a do
+			if f <= a[i][1] then
+				local k = (f - a[i - 1][1]) / math.max(1e-6, a[i][1] - a[i - 1][1])
+				local x, y = a[i - 1][3] or 0, a[i][3] or 0
+				return v + (x + (y - x) * k) * az
+			end
+		end
+	end
+	return v
+end
+local REJILLA = { Grid2x2 = 2, Grid4x4 = 4, Grid8x8 = 8 }
+-- Cómo se ven ahora las partículas de un emisor.
+local function particulasDe(e, ojo, alcance)
+	local q = e.d.p
+	local marco = emiteDesde(e)
+	if not marco or (marco.Position - ojo).Magnitude > alcance then return nil end
+	local vivas = M.nacidas[e]
+	local suelto = q.Enabled and q.Rate > 0 and (not M.grabando or not vivas or (T - (e.d.vistoDesde or T)) < 0)
+	if q.Enabled and q.Rate > 0 and not e.d.lleno then -- ya llevaba rato encendido antes de empezar a grabar: se llena de golpe
+		e.d.lleno = M.grabando
+		local vida, lleva = q.Lifetime[2] or q.Lifetime[1], T - (e.d.nacio or 0)
+		if suelto or lleva > 0.2 then
+			M.nacidas[e] = {}
+			azP.s = (e.d.casilla or 1) * 7919 % 2147483000 + 1
+			local rato = math.min(vida, lleva + 0.05)
+			for _ = 1, math.min(80, math.ceil(q.Rate * rato)) do M.nacer(e, 1, T - azP:NextNumber(0, rato)) end
+			vivas = M.nacidas[e]
+		end
+	end
+	if not vivas or #vivas == 0 then return nil end
+	local lista, k, a, n = {}, q.Drag * 0.6931472, q.Acceleration, REJILLA[q.FlipbookLayout.Name] or 1
+	local modo, total = q.FlipbookMode.Name, n * n
+	local lejos = (marco.Position - ojo).Magnitude > 90
+	for i, b in vivas do
+		local ed = (T - b.t) * q.TimeScale
+		if ed < 0 or ed >= b.vida or (lejos and i % 3 ~= 0) then continue end
+		local f, p, v = ed / b.vida, b.p, b.v
+		if b.pegada then p, v = marco * p, marco:VectorToWorldSpace(v) end
+		if math.abs(k) > 1e-4 then
+			local w, lim = math.exp(-k * ed), a / k
+			p, v = p + lim * ed + (v - lim) * ((1 - w) / k), lim + (v - lim) * w
+		else
+			p, v = p + v * ed + a * (ed * ed / 2), v + a * ed
+		end
+		local c, cuadro = enSecuencia(q.Color, f), 0
+		if total > 1 then
+			local paso = ed * b.fps + (if q.FlipbookStartRandom then b.c * total else 0)
+			cuadro = if modo == "OneShot" then math.min(total - 1, math.floor(f * total)) elseif modo == "Random" then math.floor(b.c * 1000 + paso) * 7 % total else math.floor(paso) % total
+		end
+		local tr = math.clamp(conSobre(q.Transparency, f, b.e), 0, 1)
+		if tr < 0.995 then
+			table.insert(lista, { p.X, p.Y, p.Z, v.X, v.Y, v.Z, math.max(0, conSobre(q.Size, f, b.e)), conSobre(q.Squash, f, b.e), b.r + b.rs * ed, c.R, c.G, c.B, 1 - tr, cuadro })
+		end
+	end
+	if #lista == 0 then return nil end
+	return { dibujo = M.imagenes[q.Texture], cuadro = e:GetAttribute("Cuadro"), humo = string.find(q.Texture, "smoke") ~= nil, n = n, luz = q.LightEmission, brillo = q.Brightness, influye = q.LightInfluence, z = q.ZOffset, mira = q.Orientation.Name, l = lista }
+end
+-- Una tira de luz ya cortada en tramos: {x, y, z, ancho, r, g, b, a, u} y, si no mira a la cámara, hacia dónde va su ancho.
+local function tiraDe(x, puntos, cara)
+	return { dibujo = M.imagenes[x.Texture], luz = x.LightEmission, brillo = x.Brightness, z = x.d.p.ZOffset or 0, cara = cara, p = puntos }
+end
 -- Un cuadro tal como lo ve un jugador. Opciones: nombre, gui = jugador (con su pantalla) o de = jugador (sin pantalla),
 -- cam = { x, y, z, miraX, miraY, miraZ } (si falta, la cámara del jugador), campo = ángulo de la cámara.
 M.fijos = {}
@@ -1952,7 +2124,7 @@ function M.foto(opciones)
 			end
 		end
 	end
-	local piezas, luces, vigas, cintas, nubes, carteles = {}, {}, {}, {}, {}, {}
+	local piezas, luces, vigas, nubes, carteles = {}, {}, {}, {}, {}
 	-- `fijo`: el mapa se exporta una sola vez con ese nombre y las demás fotos lo reusan (para sacar video)
 	local fijas = if opciones.fijo then {} else nil
 	local yaFijo = opciones.fijo and M.fijos[opciones.fijo]
@@ -1981,7 +2153,9 @@ function M.foto(opciones)
 					if t[3] then extra = t[3] end
 				end
 				local forma = if clase ~= "MeshPart" then x.Shape.Name elseif string.sub(x.d.p.MeshId or "", 1, 6) == "malla:" then x.d.p.MeshId else "Block"
-				table.insert(if fijas and x:IsDescendantOf(workspace.Mapa) then fijas else piezas, pieza(c, tam, color, material, transparente, forma, extra))
+				local hecha = pieza(c, tam, color, material, transparente, forma, extra)
+				if not x.CastShadow then table.insert(hecha, 1) end
+				table.insert(if fijas and x:IsDescendantOf(workspace.Mapa) then fijas else piezas, hecha)
 			end
 		elseif x:IsA("Light") and x.Enabled then
 			local de = x.Parent
@@ -1993,26 +2167,44 @@ function M.foto(opciones)
 			local p0, p3 = a.Position, b.Position
 			if (p0 - ojo).Magnitude < alcance then
 				local p1, p2 = p0 + a.RightVector * x.CurveSize0, p3 - b.RightVector * x.CurveSize1
-				local c0, c1 = enSecuencia(x.Color, 0), enSecuencia(x.Color, 1)
-				table.insert(vigas, { p0.X, p0.Y, p0.Z, p1.X, p1.Y, p1.Z, p2.X, p2.Y, p2.Z, p3.X, p3.Y, p3.Z, x.Width0, x.Width1, c0.R, c0.G, c0.B, c1.R, c1.G, c1.B,
-					1 - enSecuencia(x.Transparency, 0), 1 - enSecuencia(x.Transparency, 1), x.LightEmission, x.Segments, x.Brightness })
+				local n, puntos, largo = math.clamp(x.Segments, 1, 40), {}, (p1 - p0).Magnitude + (p2 - p1).Magnitude + (p3 - p2).Magnitude
+				largo = (largo + (p3 - p0).Magnitude) / 2
+				local veces = if x.TextureMode == Enum.TextureMode.Stretch then x.TextureLength else largo / math.max(0.01, x.TextureLength)
+				local corre = x.TextureSpeed * (T - (x.d.nacio or 0))
+				for i = 0, n do
+					local f = i / n
+					local g = 1 - f
+					local p = p0 * (g * g * g) + p1 * (3 * g * g * f) + p2 * (3 * g * f * f) + p3 * (f * f * f)
+					local c = enSecuencia(x.Color, f)
+					local fila = { p.X, p.Y, p.Z, x.Width0 + (x.Width1 - x.Width0) * f, c.R, c.G, c.B, 1 - enSecuencia(x.Transparency, f), f * veces - corre + (x.d.desfase or 0) }
+					if not x.FaceCamera then -- el ancho va a lo largo del eje secundario (arriba) de sus anclas
+						local w = a.UpVector:Lerp(b.UpVector, f)
+						table.insert(fila, w.X)
+						table.insert(fila, w.Y)
+						table.insert(fila, w.Z)
+					end
+					table.insert(puntos, fila)
+				end
+				table.insert(vigas, tiraDe(x, puntos, x.FaceCamera))
 			end
 		elseif clase == "Trail" and M.rastros[x] and #M.rastros[x] > 1 then
-			local puntos = {}
-			for _, r in M.rastros[x] do
+			local puntos, total = {}, #M.rastros[x]
+			for i, r in M.rastros[x] do
 				local f = math.clamp((T - r.t) / x.Lifetime, 0, 1)
 				local c, k = enSecuencia(x.Color, f), enSecuencia(x.WidthScale, f)
-				local medio = (r.a + r.b) / 2
-				local a, b = medio + (r.a - medio) * k, medio + (r.b - medio) * k
-				table.insert(puntos, { a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.R, c.G, c.B, 1 - enSecuencia(x.Transparency, f) })
+				local medio, w = (r.a + r.b) / 2, r.a - r.b
+				local fila = { medio.X, medio.Y, medio.Z, w.Magnitude * k, c.R, c.G, c.B, 1 - enSecuencia(x.Transparency, f), f * x.TextureLength }
+				if not x.FaceCamera then
+					local d = if w.Magnitude > 1e-6 then w / w.Magnitude else v3(0, 1, 0)
+					table.insert(fila, d.X)
+					table.insert(fila, d.Y)
+					table.insert(fila, d.Z)
+				end
+				table.insert(puntos, fila)
 			end
-			table.insert(cintas, puntos)
-		elseif clase == "ParticleEmitter" and x.Enabled and x.Rate > 0 and x.Parent then
-			local de = x.Parent
-			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
-			local c, c2, vida = enSecuencia(x.Color, 0.15), enSecuencia(x.Color, 0.9), x.Lifetime[2] or x.Lifetime[1]
-			table.insert(nubes, { p = { p.X, p.Y, p.Z }, dibujo = M.imagenes[x.Texture], tira = x.d.p.FlipbookLayout == Enum.ParticleFlipbookLayout.Grid4x4, n = math.min(40, math.ceil(x.Rate * vida * 0.75)), v = x.Speed[2] or x.Speed[1], s = enSecuencia(x.Size, 0.2), vida = vida, g = x.Acceleration.Y,
-				c = { c.R, c.G, c.B }, c2 = { c2.R, c2.G, c2.B }, a = 1 - enSecuencia(x.Transparency, 0.3), suma = x.LightEmission > 0.4, cuadro = x:GetAttribute("Cuadro") })
+			table.insert(vigas, tiraDe(x, puntos, x.FaceCamera))
+		elseif clase == "ParticleEmitter" and x.Parent then
+			table.insert(nubes, particulasDe(x, ojo, alcance))
 		elseif clase == "BillboardGui" and x.Enabled and x.Parent then
 			local de = x.d.p.Adornee or x.Parent
 			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
@@ -2025,14 +2217,6 @@ function M.foto(opciones)
 				medir(x, vp.X / 2 + l.X * k - w / 2, vp.Y / 2 - l.Y * k - h / 2, w, h, 1, lista)
 				table.insert(carteles, { z = l.Z, lista = lista })
 			end
-		end
-	end
-	local em = {}
-	for _, e in M.emisiones do
-		if T - e.t < e.vida and (e.lado == nil or e.lado == quien) then
-			local x = table.clone(e)
-			x.edad, x.t, x.lado = T - e.t, nil, nil
-			table.insert(em, x)
 		end
 	end
 	local pantalla = {}
@@ -2060,15 +2244,15 @@ function M.foto(opciones)
 		local noche = L.ClockTime < 6 or L.ClockTime > 18
 		luzMapa.cielo = { caras = caras, giro = s.SkyboxOrientation.Y, astro = M.imagenes[if noche then s.MoonTextureId else s.SunTextureId], tam = if noche then s.MoonAngularSize else s.SunAngularSize }
 	end
-	if opciones.cuerpo then vigas, cintas, nubes, em = {}, {}, {}, {} end -- sin efectos, para ver la postura
+	if opciones.cuerpo then vigas, nubes = {}, {} end -- sin efectos, para ver la postura
 	lado = antes
 	local mira, up = ojo + frente * 14, vista.UpVector
 	if fijas and not yaFijo then
 		M.fijos[opciones.fijo] = true
 		print("FOTO" .. json({ fijo = opciones.fijo, piezas = fijas }))
 	end
-	print("FOTO" .. json({ nombre = opciones.nombre or "x", usa = opciones.fijo, cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas, cintas = cintas,
-		nubes = nubes, emisiones = em, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
+	print("FOTO" .. json({ nombre = opciones.nombre or "x", usa = opciones.fijo, cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas,
+		nubes = nubes, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
 end
 -- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.
 function M.clic(j, x, y)

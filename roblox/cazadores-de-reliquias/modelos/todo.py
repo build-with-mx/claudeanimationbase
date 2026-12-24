@@ -1,6 +1,6 @@
 """Arma los modelos y las imágenes del juego desde cero y los deja listos para subir.
 
-    python todo.py                      # todo (unos 3 minutos)
+    python todo.py                      # todo (unos 5 minutos)
     python todo.py nido fenix           # sólo ésos (el nombre de su archivo)
 
 Cada .py de esta carpeta esculpe lo suyo en `sal/`; aquí se corren varios a la vez y su resultado se copia a
@@ -20,11 +20,13 @@ HERRAMIENTAS = AQUI.parents[2] / ".herramientas"
 CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", "brujo"]
 JEFES = ["guardian", "alba", "faraon", "automata", "guerra", "fenix", "leviatan", "dragon", "dios"]
 KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "armas"]
-IMAGENES = ["cielos", "baldosas", "iconos"]
+PODERES = ["hielo", "golpe", "formas_a", "formas_b"]
+IMAGENES = ["cielos", "baldosas", "iconos", "efectos"]
+SIN_FOTOS = {"formas_a": ["nofotos"]}
 
 
 def correr(nombre: str) -> tuple[str, bool, str]:
-    r = subprocess.run([sys.executable, f"{nombre}.py"], cwd=AQUI, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, f"{nombre}.py", *SIN_FOTOS.get(nombre, [])], cwd=AQUI, capture_output=True, text=True)
     return nombre, r.returncode == 0, (r.stdout + r.stderr)[-600:]
 
 
@@ -33,7 +35,7 @@ def main() -> None:
         (AQUI / carpeta).mkdir(exist_ok=True)
     mal = 0
     with ThreadPoolExecutor(3) as grupo:
-        for nombre, bien, texto in grupo.map(correr, sys.argv[1:] or CHICOS + JEFES + KITS + IMAGENES):
+        for nombre, bien, texto in grupo.map(correr, sys.argv[1:] or CHICOS + JEFES + KITS + PODERES + IMAGENES):
             mal += not bien
             print(("bien  " if bien else "MAL   ") + nombre + ("" if bien else "\n" + texto), flush=True)
     for carpeta in ("mallas", "imagenes", "baldosas"):

@@ -90,11 +90,35 @@ const montajes=new Map();
 function componer(W,H,s,cam,filtros){const n=filtros.length,k=W+'x'+H+'/'+n;
  if(!montajes.has(k)){const c=new EffectComposer(r),toma=new RenderPass(s,cam),fs=filtros.map(filtro);c.addPass(toma);c.addPass(new UnrealBloomPass(new T.Vector2(W,H),.45,.5,.85));c.addPass(new OutputPass());fs.forEach(x=>c.addPass(x));c.setSize(W,H);montajes.set(k,{c,toma,fs})}
  const m=montajes.get(k);m.toma.scene=s;m.toma.camera=cam;filtros.forEach((q,i)=>{m.fs[i].uniforms.q.value.set(q[0],q[1],q[2]);m.fs[i].uniforms.tinte.value.set(q[3],q[4],q[5])});m.c.render()}
-// Tira de luz: lista de {a,b} (los dos bordes) con color y opacidad por punto. luz (LightEmission): 0 tapa lo de atrás, 1 se suma.
-const tira=(s,filas,luz)=>{const pos=[],col=[];const pone=f=>{for(const v of [f.a,f.b]){pos.push(v.x,v.y,v.z);col.push(f.c[0]*f.o,f.c[1]*f.o,f.c[2]*f.o,f.o*(1-luz))}};
- filas.forEach(pone);const idx=[];for(let i=0;i<filas.length-1;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,4));g.setIndex(idx);
- const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}));m.frustumCulled=false;m.propia=1;s.add(m)};
+// Luz con textura (partículas, vigas y estelas). luz = LightEmission: 0 tapa lo de atrás, 1 se suma. El brillo puede pasar de 1.
+const blanca=(()=>{const c=document.createElement('canvas');c.width=c.height=4;const k=c.getContext('2d');k.fillStyle='#fff';k.fillRect(0,0,4,4);const x=new T.CanvasTexture(c);x.colorSpace=T.SRGBColorSpace;return x})();
+const suaves=new Map(),suave=n=>{if(!suaves.has(n)){const t=pintadas[n].clone();t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;suaves.set(n,t)}return suaves.get(n)};
+const cachos=new Map(),luzMat=(t,luz)=>{const k=t.uuid+'/'+luz.toFixed(2);if(!cachos.has(k))cachos.set(k,new T.ShaderMaterial({uniforms:{m:{value:t},luz:{value:luz}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+ vertexShader:'attribute vec4 tono;varying vec4 c;varying vec2 u;void main(){c=tono;u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform sampler2D m;uniform float luz;varying vec4 c;varying vec2 u;void main(){vec4 t=texture2D(m,u);float a=t.a*c.a;gl_FragColor=vec4(t.rgb*c.rgb*a,a*(1.-luz));}'}));return cachos.get(k)};
+const malla4=(s,pos,uv,col,idx,mat,orden)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('tono',new T.Float32BufferAttribute(col,4));g.setIndex(idx);const m=new T.Mesh(g,mat);m.frustumCulled=false;m.propia=1;m.renderOrder=orden;s.add(m)};
+const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};
+// En una viga la imagen corre de arriba (Attachment0) a abajo (Attachment1); su lado izquierdo queda hacia el «arriba» de las anclas.
+const tira=(s,v,ojo)=>{const P=v.p.map(q=>new T.Vector3(q[0],q[1],q[2])),pos=[],uv=[],col=[],idx=[];
+ v.p.forEach((q,i)=>{const p=P[i];let lado;if(q.length>9)lado=new T.Vector3(q[9],q[10],q[11]);else{lado=P[Math.min(P.length-1,i+1)].clone().sub(P[Math.max(0,i-1)]).cross(ojo.clone().sub(p));if(lado.lengthSq()<1e-9)lado.set(1,0,0);lado.normalize()}
+  if(v.z)p.add(ojo.clone().sub(p).normalize().multiplyScalar(v.z));lado.multiplyScalar(q[3]/2);const c=lin([q[4],q[5],q[6]]).map(x=>x*v.brillo);
+  for(const k of[-1,1]){pos.push(p.x+lado.x*k,p.y+lado.y*k,p.z+lado.z*k);uv.push((1-k)/2,-q[8]);col.push(...c,q[7])}});
+ for(let i=0;i<P.length-1;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
+ malla4(s,pos,uv,col,idx,luzMat(v.dibujo&&pintadas[v.dibujo]?suave(v.dibujo):blanca,Math.max(0,Math.min(1,v.luz))),4)};
+const particulas=(s,grupos,cam,ojo,claridad)=>{const R=new T.Vector3(),U=new T.Vector3(),F=new T.Vector3();cam.matrixWorld.extractBasis(R,U,F);const ARR=new T.Vector3(0,1,0),todas=[];
+ for(const g of grupos){const mat=luzMat(g.dibujo&&pintadas[g.dibujo]?suave(g.dibujo):g.cuadro?cuadrito:tex,Math.max(0,Math.min(1,g.luz))),k=g.brillo*(1+(claridad-1)*g.influye)*(g.humo?.6:1);
+  for(const q of g.l){const p=new T.Vector3(q[0],q[1],q[2]);todas.push([p.clone().sub(ojo).dot(F)+g.z,mat,g,q,p,k])}}
+ todas.sort((a,b)=>a[0]-b[0]);let orden=5;
+ for(let i=0;i<todas.length;){const mat=todas[i][1],pos=[],uv=[],col=[],idx=[];
+  for(;i<todas.length&&todas[i][1]===mat;i++){const[,,g,q,p,k]=todas[i],vel=new T.Vector3(q[3],q[4],q[5]),rapido=vel.lengthSq()>1e-8;let X=R,Y=U;const haciaOjo=ojo.clone().sub(p),d=haciaOjo.length();haciaOjo.normalize();
+   if(g.mira==='FacingCameraWorldUp'){Y=ARR;X=ARR.clone().cross(haciaOjo).normalize()}
+   else if(g.mira==='VelocityParallel'&&rapido){X=vel.clone().normalize();Y=haciaOjo.clone().cross(X).normalize()}
+   else if(g.mira==='VelocityPerpendicular'&&rapido){const N=vel.clone().normalize();X=(Math.abs(N.y)>.9?new T.Vector3(1,0,0):ARR.clone().cross(N)).normalize();Y=N.clone().cross(X)}
+   let t=q[6]/2;if(g.z){p.addScaledVector(haciaOjo,g.z);t*=Math.max(.05,(d-g.z)/d)}
+   const e=Math.pow(2,q[7]),w=t/e,h=t*e,a=-q[8]*Math.PI/180,co=Math.cos(a),se=Math.sin(a),c=lin([q[9],q[10],q[11]]).map(x=>x*k),n=g.n,cx=q[13]%n,cy=Math.floor(q[13]/n),b=pos.length/3;
+   for(const[x,y,u,v]of[[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){const px=x*w*co-y*h*se,py=x*w*se+y*h*co;pos.push(p.x+X.x*px+Y.x*py,p.y+X.y*px+Y.y*py,p.z+X.z*px+Y.z*py);uv.push((cx+u)/n,1-(cy+1-v)/n);col.push(...c,q[12])}
+   idx.push(b,b+1,b+2,b,b+2,b+3)}
+  malla4(s,pos,uv,col,idx,mat,orden++)}};
 window.dibujar=f=>{
  const W=f.ancho,H=f.alto;r.setSize(W,H);
  const s=new T.Scene();
@@ -111,20 +135,20 @@ window.dibujar=f=>{
  s.fog=new T.Fog(niebla,cerca,lejosN);
  const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);const amb=L.o.map((v,i)=>Math.max(v,L.a[i]));
  s.add(new T.HemisphereLight(col3(amb),col3(amb).multiplyScalar(.45),4.2));
- const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.target.position.set(f.cam[3],0,f.cam[5]);sol.position.copy(sol.target.position).addScaledVector(astroDe(L.h),190);if(L.cielo&&!f.plano)cieloPintado(s,new T.Vector3(f.cam[0],f.cam[1],f.cam[2]),L.cielo,L.h,bajo,L.aire?L.aire.z:0);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false&&!f.plano;
+ const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.target.position.set(f.cam[3],0,f.cam[5]);sol.position.copy(sol.target.position).addScaledVector(astroDe(L.h),190);if(L.cielo&&!f.plano)cieloPintado(s,new T.Vector3(f.cam[0],f.cam[1],f.cam[2]),L.cielo,L.h,bajo,L.aire?L.aire.z:0);const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false&&!f.plano;
  sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-110,right:110,top:110,bottom:-110,far:480});sol.shadow.bias=-.0006;s.add(sol,sol.target);
  if(f.usa&&fijos[f.usa])s.add(fijos[f.usa]);
  for(const p of f.piezas){
-  const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra]=p;
+  const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra,sinSombra]=p;
   const col=new T.Color().setRGB(cr,cg,cb,T.SRGBColorSpace);const realce=mat==='Realce',neon=mat==='Neon'||realce,brillo=realce?.66:1.12;const malla=mallas[forma]; // Realce: el blanco de un Highlight, plano y sin resplandor
   if(malla&&tr<.99){const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(brillo)}):/_luz[0-9]*$/.test(forma)?new T.MeshStandardMaterial({color:col,roughness:.95}):tr>0||cr*cg*cb<.999?malla.m.clone():malla.m;if(!neon&&m!==malla.m&&m.map)m.color.multiply(col);if(tr>0){m.transparent=true;m.opacity=1-tr}
-   const o=new T.Mesh(malla.G,m),k=[sx/malla.tam[0],sy/malla.tam[1],sz/malla.tam[2]];o.matrixAutoUpdate=false;o.castShadow=!neon;o.receiveShadow=!neon;
+   const o=new T.Mesh(malla.G,m),k=[sx/malla.tam[0],sy/malla.tam[1],sz/malla.tam[2]];o.matrixAutoUpdate=false;o.castShadow=!neon&&!sinSombra;o.receiveShadow=!neon;
    o.matrix.set(a*k[0],b*k[1],c*k[2],x,d*k[0],e*k[1],g*k[2],y,h*k[0],i*k[1],j*k[2],z,0,0,0,1);s.add(o)}
   else if(tr<.99){
    const vidrio=mat==='Glass'||mat==='Ice'||mat==='ForceField';
    const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(brillo)}):forrar(new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'}),mat);
    const t=mat==='ForceField'?Math.max(tr,.6):tr;if(t>0){m.transparent=true;m.opacity=1-t;m.depthWrite=false}
-   const o=new T.Mesh(geo[forma]||geo.Block,m);o.matrixAutoUpdate=false;o.castShadow=!neon&&!vidrio;o.receiveShadow=!neon;
+   const o=new T.Mesh(geo[forma]||geo.Block,m);o.matrixAutoUpdate=false;o.castShadow=!neon&&!vidrio&&!sinSombra;o.receiveShadow=!neon;
    const q=forma==='Cylinder'?Math.min(sy,sz):0,by=q||sy,bz=q||sz;
    if(forma==='Ball'){const v=Math.min(sx,sy,sz);o.matrix.set(a*v,b*v,c*v,x,d*v,e*v,g*v,y,h*v,i*v,j*v,z,0,0,0,1)}
    else o.matrix.set(a*sx,b*by,c*bz,x,d*sx,e*by,g*bz,y,h*sx,i*by,j*bz,z,0,0,0,1);
@@ -135,25 +159,9 @@ window.dibujar=f=>{
   if(extra==='fuego')for(let k=0;k<14;k++){const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:k%3?0xff6a10:0xffd040,blending:T.AdditiveBlending,depthWrite:false,opacity:.75}));const v=Math.max(sx,2);m.position.set(x+(az()-.5)*v,y+az()*v*1.3,z+(az()-.5)*v);m.scale.setScalar(v*(.35+az()*.6));s.add(m)}
  }
  for(const l of f.luces.sort((a,b)=>Math.hypot(a[0]-f.cam[3],a[1]-f.cam[4],a[2]-f.cam[5])-Math.hypot(b[0]-f.cam[3],b[1]-f.cam[4],b[2]-f.cam[5])).slice(0,14)){const o=new T.PointLight(new T.Color(l[3],l[4],l[5]),l[7]*l[6]*.9,l[6]*1.3,1.7);o.position.set(l[0],l[1],l[2]);s.add(o)}
- for(const v of f.vigas){const P=k=>new T.Vector3(v[k],v[k+1],v[k+2]);const b=new T.CubicBezierCurve3(P(0),P(3),P(6),P(9));const n=v[23]<2?1:12;
-  const c0=lin(v.slice(14,17)),c1=lin(v.slice(17,20)),k=Math.min(2.2,.75+v[24]*.4)*(v[22]>.5?1:.6);const filas=[];
-  for(let i=0;i<=n;i++){const t=i/n,p=b.getPoint(t);let d=n===1?P(9).sub(P(0)):b.getTangent(t);const lado=d.clone().cross(ojo.clone().sub(p));if(lado.lengthSq()<1e-9)lado.set(1,0,0);lado.normalize().multiplyScalar((v[12]+(v[13]-v[12])*t)/2);
-   filas.push({a:p.clone().add(lado),b:p.clone().sub(lado),c:[0,1,2].map(j=>(c0[j]+(c1[j]-c0[j])*t)*k),o:v[20]+(v[21]-v[20])*t})}
-  tira(s,filas,v[22])}
- for(const c of f.cintas)tira(s,c.map(q=>({a:new T.Vector3(q[0],q[1],q[2]),b:new T.Vector3(q[3],q[4],q[5]),c:lin(q.slice(6,9)),o:q[9]})),1);
- for(const e of f.nubes){const dib=pintadas[e.dibujo];
-  if(dib){sem=Math.floor(Math.abs(e.p[0]*77+e.p[2]*31+e.n*13))+9;for(let n=0;n<Math.min(e.n,24);n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),k=az(),ed=k*e.vida,v=e.v*(.3+.7*az())*ed,c=lin(k>.5?e.c2:e.c);let t=dib;
-    if(e.tira){const i=Math.floor(az()*16);t=(dib.cuadros??=[])[i]??=Object.assign(dib.clone(),{needsUpdate:true});t.repeat.set(.25,.25);t.offset.set((i%4)/4,(3-Math.floor(i/4))/4)}
-    const m=new T.Sprite(new T.SpriteMaterial({map:t,color:new T.Color(...c),transparent:true,opacity:Math.max(.05,e.a)*(e.v>0?1-k*.5:1),depthWrite:false,blending:e.suma&&!e.tira?T.AdditiveBlending:T.NormalBlending}));
-    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*ed*ed/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(Math.max(.05,e.s));s.add(m)}continue}
-  sem=Math.floor(Math.abs(e.p[0]*77+e.p[2]*31+e.n*13))+9;for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),k=az(),ed=k*e.vida,v=e.v*(.3+.7*az())*ed;const c=lin(k>.5?e.c2:e.c);
-   const m=new T.Sprite(new T.SpriteMaterial({map:e.cuadro?cuadrito:tex,color:new T.Color(...c),transparent:true,opacity:Math.max(.05,e.a)*(1-k*.7),depthWrite:false,blending:e.suma?T.AdditiveBlending:T.NormalBlending}));
-   m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*ed*ed/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(Math.max(.05,e.s*(1-k*.6)*1.2));s.add(m)}}
- for(const e of f.emisiones){sem=Math.floor(e.p[0]*77+e.n*13+9999)||7;const k=e.edad/e.vida;
-  for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),v=e.v*(.4+.6*az())*(1-Math.exp(-3*e.edad))/3;
-   const c=e.c2&&k>.3?e.c2:e.c;const m=new T.Sprite(new T.SpriteMaterial({map:e.cuadro?cuadrito:tex,color:new T.Color(c[0],c[1],c[2]),transparent:true,opacity:(1-k)*(e.humo?.35:.9),depthWrite:false,blending:e.humo?T.NormalBlending:T.AdditiveBlending}));
-   m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*e.edad*e.edad/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(e.humo?e.s*(1+k)*1.6:e.s*(1-k)*1.3+.05);s.add(m)}}
  const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,f.plano?500:.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
+ for(const v of f.vigas)tira(s,v,ojo);
+ particulas(s,f.nubes,cam,ojo,.25+.75*dia);
  componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
  sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
@@ -190,7 +198,7 @@ const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
 const conMalla = [...new Set(cola.flatMap(([, , f]) => tiposDe(f.piezas)))];
-const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina)]))].filter(Boolean);
+const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...f.vigas.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina)]))].filter(Boolean);
 const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage();
