@@ -112,7 +112,14 @@ Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás p
 
 - **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
 - **Nivel de cada arma y poder**: ahí se ve cuánto llevas, cuánto falta y el daño que da. Sólo sube usándolos.
-- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas. Rework I: +10% daño y área, animación y efectos nuevos. Rework II: +20% y un remate propio de cada reliquia (en el golpe básico, el cuarto golpe seguido).
+- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas, y le suben **todos** sus atributos. Toca un ataque en Mejoras y verás cada número, antes y después:
+
+  | | Daño | Área | Alcance (y velocidad de lo que vuela) | Duración de su efecto | Recarga | Energía | Además |
+  |---|---|---|---|---|---|---|---|
+  | Rework I | +15% | +10% | +8% | +15% | −8% | −10% | animación y efectos nuevos |
+  | Rework II | +30% | +20% | +15% | +30% | −15% | −20% | un remate propio de cada reliquia (en el golpe básico, el cuarto golpe seguido) |
+
+  El daño del rework multiplica también lo que ya traes por tus puntos y por el nivel de la reliquia. En la zona roja, contra otro jugador, todo ese daño extra cuenta la mitad.
 
 ### Los poderes no se cambian como si nada
 
@@ -160,11 +167,11 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 2,200 | 26 | 5.4 barras | 62 s |
-| Alba, la Espada Viviente | 8 | 2,800 | 30 | 6.6 barras | 70 s |
-| Faraón Maldito | 12 | 4,400 | 40 | 8.6 barras | 84 s |
-| Autómata en Ruinas | 16 | 6,000 | 52 | 9.9 barras | 91 s |
-| Señor de la Guerra | 20 | 7,000 | 60 | 11.2 barras | 104 s |
+| Guardián de Piedra | 5 | 2,200 | 26 | 5.7 barras | 65 s |
+| Alba, la Espada Viviente | 8 | 2,800 | 30 | 6.8 barras | 70 s |
+| Faraón Maldito | 12 | 4,400 | 40 | 8.7 barras | 84 s |
+| Autómata en Ruinas | 16 | 7,000 | 52 | 10.7 barras | 93 s |
+| Señor de la Guerra | 20 | 8,300 | 60 | 11.9 barras | 107 s |
 
 (Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 

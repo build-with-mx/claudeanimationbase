@@ -109,7 +109,9 @@ local function alPulsar(b: GuiButton, f: () -> ())
 		f()
 	end)
 end
+local olvidarFicha: () -> ()
 local function ir(a: string)
+	olvidarFicha()
 	pestana = a
 	contenido.CanvasPosition = Vector2.zero
 	pintar()
@@ -161,8 +163,128 @@ function PINTORES.Reliquias(): number
 	return y + 6 + math.ceil(#lista / 4) * 144
 end
 
+-- ===== Ficha de un ataque =====
+-- Qué tan fuerte es hoy y cuánto sube cada uno de sus atributos al despertarlo (rework). `desde`: el rework que tenía al apretar el
+-- botón; cuando ya subió, la ficha enseña lo que ganó.
+local ficha: { familia: string, i: number, desde: number? }? = nil
+function olvidarFicha()
+	ficha = nil
+end
+local GANA = Color3.fromRGB(140, 240, 150)
+local QUE_HACE: { [string]: string } = { quemar = "Quema", lento = "Frena", congelar = "Congela", aturdir = "Aturde", elevar = "Levanta" }
+type Dato = { icono: string, emoji: string, nombre: string, valor: number, texto: string }
+local function corto(n: number): string -- 14.30 -> "14.3", 6.00 -> "6"
+	return (string.gsub(string.format(if n < 1 then "%.2f" else "%.1f", n), "%.?0+$", ""))
+end
+-- Lo que suman tus runas puestas, con la misma cuenta que hace el servidor.
+local function conRunas(campo: string): number
+	local tiene: { [string]: number }, puestas: { string } = {}, {}
+	for i = 1, #Config.RanurasRuna do
+		local jefe = txt("Ranura" .. i)
+		puestas[i], tiene[jefe] = jefe, num("Runa_" .. jefe)
+	end
+	return Runas.suma(num("Nivel"), tiene, puestas, campo)
+end
+local function datosDe(familia: string, i: number, rework: number): { Dato }
+	local f, r = Habilidades.Familias[familia], Botin.Rarezas[reliquias[familia]]
+	local h = Habilidades.con(f.habilidades[i], rework)
+	local lista: { Dato } = {}
+	local function pon(nombreIcono: string, emoji: string, nombre: string, valor: number, t: string)
+		table.insert(lista, { icono = nombreIcono, emoji = emoji, nombre = nombre, valor = valor, texto = t })
+	end
+	local dano = h.dano * r.dano * Config.fuerza(num(if f.tipo == "arma" then "AtrArma" else "AtrPoder"), num("Rel" .. familia), rework)
+		* (1 + conRunas("fuerza") + conRunas(f.tipo))
+	pon("Fuerza", "⚔️", "Daño", dano, tostring(math.floor(dano + 0.5)) .. (if h.golpes then ` x{h.golpes}` else ""))
+	local area = if h.forma == "cono" then h.alcance else h.radio
+	pon("Poder", "✨", "Área", area, corto(area))
+	if h.alcance > 0 and h.forma ~= "cono" then
+		pon("Fijar", "🎯", "Alcance", h.alcance, corto(h.alcance))
+	end
+	local hace, dura = if h.efecto then QUE_HACE[h.efecto] else nil, h.duracion
+	if hace and dura then
+		pon(familia, f.icono, hace, dura, `{corto(dura)} s`)
+	end
+	local espera = h.espera * r.espera
+	pon("Velocidad", "⏱️", if i == 1 then "Entre golpes" else "Recarga", espera, `{corto(espera)} s`)
+	if h.energia > 0 then
+		pon("Energia", "⚡", "Energía", h.energia, tostring(h.energia))
+	end
+	return lista
+end
+local function pintarFicha(familia: string, i: number, desde: number?): number
+	local f = Habilidades.Familias[familia]
+	local h, nivel, rareza = f.habilidades[i], num("Rel" .. familia), reliquias[familia]
+	local rework = Config.reworkDe(yo:GetAttribute("Rework" .. familia), i)
+	local listo = desde ~= nil and rework > desde -- acaba de despertar
+	local sig = Config.Reliquia.Rework[rework + 1]
+	-- qué se compara: lo de antes con lo que ganó, lo de hoy con lo que viene o, ya al máximo, lo normal con lo suyo
+	local a = if listo and desde then desde elseif sig then rework else 0
+	local b = if listo then rework elseif sig then rework + 1 else rework
+	local paso = Config.Reliquia.Rework[b]
+
+	local volver = boton(contenido, "« Volver", UDim2.fromOffset(112, 44), UDim2.fromOffset(0, 4), GRIS)
+	relleno(volver, 0.24)
+	alPulsar(volver, function()
+		ficha = nil
+		pintar()
+	end)
+	icono(contenido, if i == 1 then familia else familia .. i, h.icono, 124, 0, 52)
+	texto(contenido, `{h.nombre} {string.rep("★", rework)}`, UDim2.fromOffset(W - 190, 28), UDim2.fromOffset(184, 0), true).TextColor3 = f.color
+	texto(contenido, if listo then `¡Despertó! Así subieron sus atributos con el {paso.nombre}` elseif sig then `Con el {paso.nombre} suben todos sus atributos` else "Despierto al máximo: así subió desde el principio",
+		UDim2.fromOffset(W - 190, 20), UDim2.fromOffset(184, 30), true).TextColor3 = if listo then GANA else CLARO
+
+	local y = 60
+	local antes, luego = datosDe(familia, i, a), datosDe(familia, i, b)
+	for k, q in antes do
+		local z = luego[k]
+		local c = caja(56, y + (k - 1) // 2 * 62, (k - 1) % 2 * 336, 328)
+		icono(c, q.icono, q.emoji, 7, 7, 42)
+		texto(c, q.nombre, UDim2.fromOffset(150, 17), UDim2.fromOffset(58, 5), true).TextColor3 = CLARO
+		texto(c, q.texto, UDim2.fromOffset(74, 26), UDim2.fromOffset(58, 24), true)
+		texto(c, "»", UDim2.fromOffset(18, 26), UDim2.fromOffset(134, 23)).TextColor3 = CLARO
+		texto(c, z.texto, UDim2.fromOffset(92, 30), UDim2.fromOffset(158, 21), true).TextColor3 = GANA
+		local cambio = math.floor((z.valor / q.valor - 1) * 100 + 0.5)
+		texto(c, `{if cambio > 0 then "+" else ""}{cambio}%`, UDim2.fromOffset(66, 24), UDim2.fromOffset(256, 16)).TextColor3 = GANA
+	end
+	y += math.ceil(#antes / 2) * 62 + 2
+	y = linea(`🌟 Además: {paso.texto}.`, y, ORO) + 2
+	if listo or not sig then
+		if listo and sig then
+			local otra = boton(contenido, `Ver lo que da el {sig.nombre}`, UDim2.fromOffset(W, 48), UDim2.fromOffset(0, y), PANEL)
+			relleno(otra, 0.24)
+			alPulsar(otra, function()
+				ficha = { familia = familia, i = i }
+				pintar()
+			end)
+			y += 54
+		end
+		return y
+	end
+	local pide = Config.nivelQuePide(rareza, i, rework + 1)
+	local falta = if i > num("Abre" .. familia) then `Primero ábrelo: nivel {Config.nivelQuePide(rareza, i, 0)} de {f.corto}`
+		elseif nivel < pide then `Pide nivel {pide} de {f.corto} (vas en el {nivel}): úsalo más`
+		elseif num("Esencias") < sig.esencias then "Te faltan esencias: las sueltan los jefes"
+		elseif num("Monedas") < sig.monedas then "Te faltan monedas"
+		else nil
+	local w = boton(contenido, "", UDim2.fromOffset(W, 60), UDim2.fromOffset(0, y), if falta then GRIS else Color3.fromRGB(190, 130, 40))
+	icono(w, if falta then "Candado" else "Rework", if falta then "🔒" else "🌟", 14, 7, 46)
+	texto(w, `Despertar: {sig.nombre}`, UDim2.fromOffset(330, if falta then 27 else 34), UDim2.fromOffset(74, if falta then 6 else 13), true)
+	if falta then
+		texto(w, falta, UDim2.fromOffset(350, 19), UDim2.fromOffset(74, 35), true)
+	end
+	precio(w, W - 220, 15, 210, 30, sig.monedas, sig.esencias)
+	alPulsar(w, function()
+		ficha = { familia = familia, i = i, desde = rework }
+		Remotos.Mejorar:FireServer(familia, i)
+	end)
+	return y + 66
+end
+
 -- Zona de mejoras: atributos con puntos de nivel, el nivel de cada arma y poder, y el rework de cada ataque.
 function PINTORES.Mejoras(): number
+	if ficha and reliquias[ficha.familia] then
+		return pintarFicha(ficha.familia, ficha.i, ficha.desde)
+	end
 	local function dato(nombre: string, emoji: string, t: string, x: number)
 		icono(contenido, nombre, emoji, x, -2, 30)
 		texto(contenido, t, UDim2.fromOffset(150, 26), UDim2.fromOffset(x + 34, 0), true).TextColor3 = ORO
@@ -187,11 +309,7 @@ function PINTORES.Mejoras(): number
 	end
 	y += math.ceil(#Config.Atributos / 2) * 62 + 6
 	y = linea(`⬆️ Armas y poderes sólo suben de nivel si los usas. Cada nivel da +{Config.Reliquia.DanoPorNivel * 100}% de daño y va abriendo sus ataques.`, y, ORO)
-	y = linea("🌟 Rework: en la forja del refugio despiertas UN ataque a la vez.", y)
-	for _, r in Config.Reliquia.Rework do
-		y = linea(`{r.nombre}: {r.texto}.`, y)
-	end
-	y += 4
+	y = linea("🌟 Rework: en la forja del refugio despiertas UN ataque a la vez y le suben TODOS sus atributos. Toca un ataque para ver cuánto.", y) + 4
 	local lista = mias()
 	table.sort(lista, function(a, b) -- primero las que llevas puestas
 		local pa, pb = esActual(a), esActual(b)
@@ -217,24 +335,23 @@ function PINTORES.Mejoras(): number
 			local abierto = i <= num("Abre" .. familia)
 			local rework = Config.reworkDe(yo:GetAttribute("Rework" .. familia), i)
 			local sig = Config.Reliquia.Rework[rework + 1]
-			icono(c, if not abierto then "Candado" elseif i == 1 then familia else familia .. i, if abierto then h.icono else "🔒", x, 44, 30)
-			texto(c, `{h.nombre} {string.rep("★", rework)}`, UDim2.fromOffset(124, 19), UDim2.fromOffset(x + 33, 50), true)
-			if not abierto then
-				texto(c, `Se abre en nivel {Config.nivelQuePide(rareza, i, 0)}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
-			elseif not sig then
-				texto(c, "Despierto al máximo", UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = ORO
-			elseif nivel < Config.nivelQuePide(rareza, i, rework + 1) then
-				texto(c, `{sig.nombre} en nivel {Config.nivelQuePide(rareza, i, rework + 1)}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
+			local toca = abierto and sig ~= nil and nivel >= Config.nivelQuePide(rareza, i, rework + 1) -- ya puede despertar
+			local puede = toca and num("Monedas") >= sig.monedas and num("Esencias") >= sig.esencias
+			local w = boton(c, "", UDim2.fromOffset(160, 74), UDim2.fromOffset(x - 4, 43), if puede then Color3.fromRGB(190, 130, 40) else Color3.fromRGB(74, 61, 52))
+			icono(w, if not abierto then "Candado" elseif i == 1 then familia else familia .. i, if abierto then h.icono else "🔒", 4, 3, 32)
+			texto(w, `{h.nombre} {string.rep("★", rework)}`, UDim2.fromOffset(118, 19), UDim2.fromOffset(38, 9), true)
+			if toca then
+				texto(w, sig.nombre, UDim2.fromOffset(152, 17), UDim2.fromOffset(4, 36)).TextColor3 = if puede then BLANCO else CLARO
+				precio(w, 0, 54, 160, 17, sig.monedas, sig.esencias)
 			else
-				local puede = num("Monedas") >= sig.monedas and num("Esencias") >= sig.esencias
-				local w = boton(c, "", UDim2.fromOffset(152, 44), UDim2.fromOffset(x, 75), if puede then Color3.fromRGB(190, 130, 40) else GRIS)
-				icono(w, "Rework", "🌟", 14, 0, 24)
-				texto(w, sig.nombre, UDim2.fromOffset(94, 20), UDim2.fromOffset(42, 2), true)
-				precio(w, 0, 23, 152, 18, sig.monedas, sig.esencias)
-				alPulsar(w, function()
-					Remotos.Mejorar:FireServer(familia, i)
-				end)
+				texto(w, if not abierto then `Se abre en nivel {Config.nivelQuePide(rareza, i, 0)}` elseif sig then `{sig.nombre} en nivel {Config.nivelQuePide(rareza, i, rework + 1)}` else "Despierto al máximo",
+					UDim2.fromOffset(148, 17), UDim2.fromOffset(6, 44)).TextColor3 = if sig then CLARO else ORO
 			end
+			alPulsar(w, function()
+				ficha = { familia = familia, i = i }
+				contenido.CanvasPosition = Vector2.zero
+				pintar()
+			end)
 		end
 		y += 132
 	end
@@ -926,13 +1043,7 @@ function Menu.cerrar()
 	Interfaz.acciones.Visible = true
 	GuiService.SelectedObject = nil
 end
-function Menu.abrir(a: string?)
-	if a then
-		pestana = a
-		contenido.CanvasPosition = Vector2.zero
-	elseif num("Puntos") > 0 then
-		pestana = "Mejoras"
-	end
+local function mostrar()
 	menu.Visible = true
 	cerrar.Modal = true -- en primera persona suelta el ratón
 	Interfaz.despejar("menu", true)
@@ -940,6 +1051,24 @@ function Menu.abrir(a: string?)
 	pintar()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = pestanas[pestana]
+	end
+end
+function Menu.abrir(a: string?)
+	olvidarFicha()
+	if a then
+		pestana = a
+		contenido.CanvasPosition = Vector2.zero
+	elseif num("Puntos") > 0 then
+		pestana = "Mejoras"
+	end
+	mostrar()
+end
+-- Terminó la escena de la forja: si no te has ido, la ficha enseña cuánto subió el ataque.
+function Menu.gano()
+	local personaje = yo.Character
+	if ficha and ficha.desde and pestana == "Mejoras" and not menu.Visible and personaje and Config.dentro(Config.Pueblo, personaje:GetPivot().Position) then
+		contenido.CanvasPosition = Vector2.zero
+		mostrar()
 	end
 end
 function Menu.alternar()

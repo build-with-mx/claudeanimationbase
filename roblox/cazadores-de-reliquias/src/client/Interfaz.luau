@@ -650,7 +650,8 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	end
 	for i, r in habilidades do
 		local k = i + 1
-		local h = if f then f.habilidades[k] else nil
+		local rework = if familia then Interfaz.rework(familia, k) else 0
+		local h = if f then Habilidades.con(f.habilidades[k], rework) else nil
 		local cerrada = familia == nil or k > num("Abre" .. familia)
 		local s, parte = 0, 0
 		if familia and not cerrada then
@@ -668,7 +669,6 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		r.mando.Visible = not cerrada
 		r.boton.BackgroundColor3 = if f and not cerrada then f.color2:Lerp(FONDO, 0.62) else PANEL
 		r.boton.BackgroundTransparency = if cerrada then 0.35 else 0.1
-		local rework = if familia then Interfaz.rework(familia, k) else 0
 		r.borde.Color = if cerrada or not f then GRIS elseif rework > 0 then BLANCO:Lerp(f.color, 0.35) else f.color
 		r.borde.Thickness = 2 + rework * 1.5
 	end

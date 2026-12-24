@@ -6,6 +6,8 @@
 --   cono       golpe enfrente           circulo    alrededor de ti
 --   embestida  avanzas y golpeas        linea      todo lo que esté en una línea
 --   proyectil  sale volando             area       en el punto al que apuntas
+local Config = require(script.Parent:WaitForChild("Config"))
+
 export type Forma = "cono" | "circulo" | "embestida" | "linea" | "proyectil" | "area"
 export type Efecto = "quemar" | "lento" | "congelar" | "aturdir" | "elevar" | "empujar" | "atraer"
 
@@ -203,6 +205,34 @@ Habilidades.Orden = {
 	"Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon",
 	"Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos",
 }
+
+-- Los números de un ataque con su rework: sube todo lo que tenga. En un golpe en cono, su alcance ES su área. El daño no está aquí:
+-- lo multiplica `Config.fuerza`. Se guardan hechos, porque se preguntan en cada golpe y en cada cuadro de la barra.
+local hechos: { [Habilidad]: { [number]: Habilidad } } = {}
+function Habilidades.con(h: Habilidad, rework: number): Habilidad
+	local r = Config.Reliquia.Rework[rework]
+	if not r then
+		return h
+	end
+	local suyos = hechos[h] or {}
+	hechos[h] = suyos
+	local x = suyos[rework]
+	if not x then
+		x = table.clone(h)
+		x.radio *= 1 + r.area
+		x.alcance *= 1 + (if h.forma == "cono" then r.area else r.alcance)
+		x.espera *= 1 - r.recarga
+		x.energia = math.floor(h.energia * (1 - r.energia) + 0.5)
+		if h.velocidad then -- vuela más lejos en el mismo tiempo: también es más difícil de esquivar
+			x.velocidad = h.velocidad * (1 + r.alcance)
+		end
+		if h.duracion then
+			x.duracion = h.duracion * (1 + r.efecto)
+		end
+		suyos[rework] = x
+	end
+	return x
+end
 
 -- Texto corto de ventajas para los menús.
 function Habilidades.relacion(familia: string): string

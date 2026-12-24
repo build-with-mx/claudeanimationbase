@@ -56,9 +56,9 @@ Regla: cada uno es más difícil que el anterior para alguien de su nivel recome
 | 1 | Guardián de Piedra | 5 | 2,200 | 26 | Enseña: quítate del cuadro, salta la onda, hazte a un lado. Dos fases |
 | 2 | Alba, la Espada Viviente | 8 | 2,800 | 30 | Rápida y de cerca; a ratos no hay que pegarle, y sus espadas salen una tras otra |
 | 3 | Faraón Maldito | 12 | 4,400 | 40 | Ataca de lejos y por varios lados a la vez |
-| 4 | Autómata en Ruinas | 16 | 6,000 | 52 | El piso de la arena también ataca; su brazo llega lejos |
-| 5 | Señor de la Guerra | 20 | 7,000 | 60 | Combos seguidos: casi no deja huecos para pegarle |
-| 6 | Fénix | 25 | 9,000 | 76 | Vuela, y si no rompes sus cenizas a tiempo, renace |
-| 7 | Leviatán | 30 | 12,000 | 92 | La arena se inunda por partes; tres fases |
-| 8 | Dragón | 36 | 17,500 | 114 | Tres fases, fuego que se queda en el piso y ataques desde el aire |
-| 9 | El dios | 45 | 25,000 | 140 | Mezcla lo aprendido con todos los demás; tres fases |
+| 4 | Autómata en Ruinas | 16 | 7,000 | 52 | El piso de la arena también ataca; su brazo llega lejos |
+| 5 | Señor de la Guerra | 20 | 8,300 | 60 | Combos seguidos: casi no deja huecos para pegarle |
+| 6 | Fénix | 25 | 11,000 | 76 | Vuela, y si no rompes sus cenizas a tiempo, renace |
+| 7 | Leviatán | 30 | 14,500 | 92 | La arena se inunda por partes; tres fases |
+| 8 | Dragón | 36 | 21,500 | 114 | Tres fases, fuego que se queda en el piso y ataques desde el aire |
+| 9 | El dios | 45 | 30,500 | 140 | Mezcla lo aprendido con todos los demás; tres fases |

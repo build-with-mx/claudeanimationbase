@@ -129,21 +129,21 @@ local blanco = Combate.nueva({
 	nombre = "Blanco", jugador = nil, radio = 1, pesado = false, elemento = function() return nil end, arma = function() return nil end, curar = function() end,
 	posicion = function() return M.blanco end, quitarVida = function(c) M.recibido = (M.recibido or 0) + c M.veces = (M.veces or 0) + 1 return c end,
 })
-teletransportar(j, 0, 130) M.avanzar(1)
+teletransportar(j, -2, 228) M.avanzar(1) -- lejos del refugio: ahí adentro nadie pega, y las embestidas despiertas llegan más lejos
 local base = raiz(j).Position
 local function pegar(familia, i, rework, lejos)
 	teletransportar(j, base.X, base.Z) -- las embestidas lo mueven
 	M.avanzar(0.1)
 	M.recibido, M.veces = 0, 0
 	M.blanco = base + v3(0, 0, -lejos)
-	M.lanzarEn("servidor", function() Combate.ejecutar(e.entidad, familia, i, 1, 1 + Config.danoRework(rework), v3(0, 0, -1), base + v3(0, 0, -math.min(lejos, Hab.Familias[familia].habilidades[i].alcance)), rework) end)
+	M.lanzarEn("servidor", function() Combate.ejecutar(e.entidad, familia, i, 1, Config.fuerza(0, 1, rework), v3(0, 0, -1), base + v3(0, 0, -math.min(lejos, Hab.Familias[familia].habilidades[i].alcance)), rework) end)
 	M.avanzar(4)
 	return M.recibido, M.veces
 end
 local n0, g0 = pegar("Martillo", 2, 0, 8)
 local n1, g1 = pegar("Martillo", 2, 1, 8)
 local n2, g2 = pegar("Martillo", 2, 2, 8)
-revisar("Rework I pega 10% más; Rework II, 20% y un remate", n1 > n0 and math.abs(n1 / n0 - 1.1) < 0.03 and g1 == g0 and g2 == g0 + 1 and n2 > n0 * 1.4, `{n0} / {n1} / {n2} en {g0}/{g1}/{g2} golpes`)
+revisar("Rework I pega 15% más; Rework II, 30% y un remate", n1 > n0 and math.abs(n1 / n0 - 1.15) < 0.03 and g1 == g0 and g2 == g0 + 1 and n2 > n0 * 1.4, `{n0} / {n1} / {n2} en {g0}/{g1}/{g2} golpes`)
 local h = Hab.Familias.Martillo.habilidades[2]
 local borde = h.radio + 1 + h.radio * 0.05 -- fuera del ataque normal, dentro del Rework I
 revisar("Con rework el área crece 10%", pegar("Martillo", 2, 0, borde) == 0 and pegar("Martillo", 2, 1, borde) > 0)

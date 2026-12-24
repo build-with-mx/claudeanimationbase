@@ -1099,7 +1099,8 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 		noSalio()
 		return
 	end
-	local h = Habilidades.Familias[familia].habilidades[indice]
+	local rework = p.reworks[familia][indice]
+	local h = Habilidades.con(Habilidades.Familias[familia].habilidades[indice], rework)
 	local ahora = os.clock()
 	if indice > (p.abiertos[familia] or 1) then
 		if Jugadores.permitir(e, "Cerrado", 1) then
@@ -1153,9 +1154,8 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 		punto = pos + dir * lejos
 	end
 	local atributo = if tipo == "arma" then p.atributos.Arma else p.atributos.Poder
-	local rework = p.reworks[familia][indice]
 	local nivel = Config.nivelReliquia(p.experiencia[familia] or 0)
-	local fuerza = 1 + atributo * Config.Jugador.DanoPorPunto + Config.danoNivel(nivel) + Config.danoRework(rework)
+	local fuerza = Config.fuerza(atributo, nivel, rework)
 	-- La runa de fuerza y la de ese tipo se suman antes de multiplicar. En la zona roja las parte `Combate.golpear`.
 	fuerza *= 1 + runa(e, "fuerza") + runa(e, tipo)
 	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework, combo)

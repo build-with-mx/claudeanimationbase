@@ -285,7 +285,9 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	end
 	if rareza.quema > 0 or golpe.efecto == "quemar" then
 		local porSegundo = if golpe.efecto == "quemar" then 4 + rareza.quema else rareza.quema
-		b.arde = ahora + 3
+		-- la de tus ataques dura lo que diga cada uno (y su rework); la de una reliquia infernal y la de los enemigos, 3 segundos
+		local dura = if golpe.efecto == "quemar" and golpe.duracion and a and a.jugador then golpe.duracion else 3
+		b.arde = math.max(b.arde, ahora + dura)
 		b.ardeDano = porSegundo * (if entreJugadores then Config.PvP.Dano else 1)
 		b.ardeDe, b.ardeCon = a, familia
 	end
@@ -393,7 +395,7 @@ end
 -- `combo`: qué golpe seguido es (1 a 4), sólo para el básico.
 function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number, combo: number?)
 	local f = Habilidades.Familias[familia]
-	local h: Habilidad = f.habilidades[indice]
+	local h: Habilidad = Habilidades.con(f.habilidades[indice], rework)
 	local origen = a.posicion()
 	if not origen then
 		return
@@ -401,12 +403,15 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	local C = Config.Combo
 	local van = if indice == 1 then combo or 0 else 0
 	local fuerte = van == C.Golpes
-	local area = Config.areaRework(rework) * (if fuerte then C.Area else 1)
+	local area = if fuerte then C.Area else 1
 	-- Con prisa y con el retraso de la conexión, el servidor te ve un poco atrás: a los golpes de cerca se les perdona ese paso.
 	local gracia = if indice == 1 and a.jugador then Config.Golpe.Gracia else 0
 	local cerca = false
-	if indice == 1 and f.cerca and alAlcance(a, origen, direccion, f.cerca.alcance * area + 1) then
-		h, cerca = f.cerca, true
+	if indice == 1 and f.cerca then
+		local golpeDeCerca = Habilidades.con(f.cerca, rework)
+		if alAlcance(a, origen, direccion, golpeDeCerca.alcance * area + 1) then
+			h, cerca = golpeDeCerca, true
+		end
 	end
 	local retraso = h.retraso or 0
 	local radio = h.radio * area

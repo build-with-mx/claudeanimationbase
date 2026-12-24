@@ -197,12 +197,12 @@ Config.Enemigos = {
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4 },
 	},
 	JefeAutomata = {
-		nombre = "Autómata en Ruinas", vida = 6000, dano = 52, velocidad = 8, alerta = 85, correa = 110,
+		nombre = "Autómata en Ruinas", vida = 7000, dano = 52, velocidad = 8, alerta = 85, correa = 110,
 		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
 		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5 },
 	},
 	JefeGuerra = {
-		nombre = "Señor de la Guerra", vida = 7000, dano = 60, velocidad = 10, alerta = 85, correa = 110,
+		nombre = "Señor de la Guerra", vida = 8300, dano = 60, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6 },
 	},
@@ -264,9 +264,11 @@ Config.Reliquia = {
 		{ { 1, 8, 16, 24 }, { 13, 17, 23, 28 }, { 32, 36, 40, 45 } }, -- divino
 		{ { 1, 9, 18, 27 }, { 14, 19, 25, 30 }, { 35, 39, 43, 48 } }, -- infernal
 	} :: { { { number } } },
+	-- Con cada rework suben TODOS los atributos de ese ataque (0.15 = +15%): pega más, abarca más, llega más lejos, su efecto dura más,
+	-- vuelve antes y gasta menos. Quien aplica las cuentas es `Habilidades.con` (y `Config.fuerza` para el daño).
 	Rework = {
-		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.1, area = 0.1, texto = "+10% daño, +10% área, animación y efectos nuevos" },
-		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final (el básico, en el cuarto golpe seguido)" },
+		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.15, area = 0.1, alcance = 0.08, efecto = 0.15, recarga = 0.08, energia = 0.1, texto = "animación y efectos nuevos" },
+		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.3, area = 0.2, alcance = 0.15, efecto = 0.3, recarga = 0.15, energia = 0.2, texto = "un remate al final (el básico, en el cuarto golpe seguido)" },
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
 	RadioRemate = 11,
@@ -327,9 +329,10 @@ function Config.danoRework(rework: number): number
 	local r = Config.Reliquia.Rework[rework]
 	return if r then r.dano else 0
 end
-function Config.areaRework(rework: number): number
-	local r = Config.Reliquia.Rework[rework]
-	return 1 + (if r then r.area else 0)
+-- Por cuánto se multiplica el daño de un ataque. Tus puntos y el nivel de la reliquia se suman; el rework multiplica todo lo que ya
+-- traes: así se nota igual en nivel 15 que en nivel 50.
+function Config.fuerza(puntos: number, nivel: number, rework: number): number
+	return (1 + puntos * Config.Jugador.DanoPorPunto + Config.danoNivel(nivel)) * (1 + Config.danoRework(rework))
 end
 
 -- Altar del refugio: el poder queda unido a ti; para cambiarlo hay que venir, pagar y esperar.

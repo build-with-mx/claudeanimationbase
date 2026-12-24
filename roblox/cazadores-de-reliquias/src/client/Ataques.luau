@@ -1539,8 +1539,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	if not f or not fn then
 		return
 	end
-	local h = if cerca and f.cerca then f.cerca else f.habilidades[indice]
-	local area = Config.areaRework(rework)
+	local h = Habilidades.con(if cerca and f.cerca then f.cerca else f.habilidades[indice], rework)
 	local color, color2 = colores(familia, rareza)
 	if rareza >= 5 and indice > 1 then
 		aro(pos - ARRIBA * 2, color2, 9, 0.45, 0.4)
@@ -1574,7 +1573,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 		end)
 	end
 	local fuerte = combo == Config.Combo.Golpes
-	local crece = area * (if fuerte then Config.Combo.Area else 1)
+	local crece = if fuerte then Config.Combo.Area else 1
 	local d: Datos = {
 		pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = color, color2 = color2,
 		radio = h.radio * crece, alcance = if h.forma == "cono" then h.alcance * crece else h.alcance, quien = quien, rework = rework, combo = combo or 1,

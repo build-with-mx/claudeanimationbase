@@ -69,7 +69,7 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 	p.reworks[familia][que] = rework + 1
 	Jugadores.publicar(e)
 	Jugadores.rotular(e, familia)
-	Jugadores.aviso(j, `🌟 ¡{h.nombre} despertó! {r.nombre}`, "nivel")
+	Jugadores.aviso(j, `🌟 ¡{h.nombre} despertó! {r.nombre}: subieron todos sus atributos`, "nivel")
 	Combate.efecto("despertar", pos, { quien = j.UserId, pos = pos, familia = familia })
 	Jugadores.mision(j, "rework")
 end
