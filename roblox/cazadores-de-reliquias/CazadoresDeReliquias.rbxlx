@@ -3396,7 +3396,9 @@ function Escenario.construir(cf: CFrame): Guarida
 	local salida = puerta()
 	lejos()
 	-- se llega con el sol a la espalda (y lugar para la cámara): ella queda iluminada de frente, contra el lado de noche
-	return { pedestal = centro, salida = salida, llegada = C(0, 4, 26 - MEDIO, 180) }
+	local llegada = C(0, 4, 26 - MEDIO, 180)
+	salida:SetAttribute("Llegada", llegada.Position) -- aquí no se llega caminando: desde este punto se revisan sus caminos (pruebas/nube/rutas)
+	return { pedestal = centro, salida = salida, llegada = llegada }
 end
 
 return Escenario
