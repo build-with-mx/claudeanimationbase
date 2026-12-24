@@ -18,8 +18,9 @@ for _, p in workspace:GetDescendants() do
 	end
 end
 assert(cofres == 17, `sólo hay {cofres} cofres`)
-for _, m in workspace.Enemigos:GetChildren() do
-	table.insert(metas, { nombre = m.Name, donde = (m :: Model):GetPivot().Position, alcance = 12 })
+for _, m in workspace.Enemigos:GetChildren() do -- hasta sus pies: hay jefes de casi cuarenta studs
+	local cuerpo = m :: BasePart
+	table.insert(metas, { nombre = m.Name, donde = cuerpo.Position - Vector3.new(0, cuerpo.Size.Y / 2 - 3, 0), alcance = 12 })
 end
 assert(#metas > 30, `sólo encontré {#metas} lugares`)
 local llegadas = {}
