@@ -133,6 +133,36 @@ M.avanzar(Config.Jefe.ReinicioSinJugadores + 14)
 teletransportar(ana, base.X - 40, base.Z) M.avanzar(3)
 quieto()
 revisar("Si todos se van la pelea vuelve a empezar: la chatarra regresa y la sala se calma", jefe():GetAttribute("Fase") == 1 and estorba() == 16 and #piezasSueltas(ana) == montones and colores(ana) == rojosAntes, `fase {jefe():GetAttribute("Fase")}, {estorba()} montones, {#piezasSueltas(ana)} de {montones} piezas, {colores(ana)} rojas`)
+
+-- ===== La pelea entera =====: contra dos robots de nivel 17, con su modelo puesto (el guion corre de principio a fin).
+for _, j in { ana, beto } do
+	local p = J.estado(j).partida
+	for _, antes in { "JefePiedra", "JefeAlba", "JefeFaraon" } do p.vencidos[antes] = 1 end -- si no, regresaría a la misión de quien le falta
+	p.mision = mision("automata")
+end
+local gestos, efecto = {}, Combate.efecto
+Combate.efecto = function(tipo, pos, d)
+	if tipo == "gesto" and d and d.gesto then gestos[d.gesto] = (gestos[d.gesto] or 0) + 1 end
+	return efecto(tipo, pos, d)
+end
+local abrio = 0
+M.lanzarEn("servidor", function()
+	local x = suyo()
+	x.entidad.aturdido = 0
+	x.raiz:GetAttributeChangedSignal("Abierto"):Connect(function() if x.raiz:GetAttribute("Abierto") then abrio += 1 end end)
+end)
+local cayo, segundos, muertes = peleaDeJefe("JefeAutomata", { ana, beto }, 420)
+revisar("Cae ante 2 jugadores", cayo and #M.errores == 0, `{segundos} s de pelea, {muertes} muertes`)
+revisar("En la pelea usó el puño, los engranes y el ojo, y se transformó una vez", (gestos.puno or 0) > 0 and (gestos.engranes or 0) > 0 and (gestos.ojo or 0) > 0 and gestos.fase == 1, `alerta {gestos.alerta}, puño {gestos.puno}, engranes {gestos.engranes}, ojo {gestos.ojo}, vapor {gestos.vapor}, azote {gestos.azote}, fase {gestos.fase}`)
+revisar("Con la garra usó el imán o la descarga", (gestos.iman or 0) + (gestos.descarga or 0) > 0, `imán {gestos.iman}, descarga {gestos.descarga}, garrazo {gestos.garrazo}`)
+revisar("Dejó la guardia abierta varias veces", abrio >= 2, abrio)
+M.avanzar(0.5)
+revisar("Mientras cae su cuerpo sigue en pantalla", cuerpoDe(ana, "JefeAutomata") ~= nil)
+M.avanzar(9)
+revisar("…y después no queda nada suyo", cuerpoDe(ana, "JefeAutomata") == nil)
+for _, j in { ana, beto } do
+	revisar("Premio para " .. j.Name, J.estado(j).partida.mision > mision("automata"))
+end
 local quejas = 0
 for _, a in M.avisos do if string.find(tostring(a), "[jefe]", 1, true) then quejas += 1 end end
 revisar("Su guion no dejó quejas en la consola", quejas == 0, quejas)

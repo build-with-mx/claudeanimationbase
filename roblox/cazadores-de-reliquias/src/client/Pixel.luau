@@ -26,6 +26,7 @@ Pixel.PELIGRO = { C("#FFC9B0"), C("#FF9678"), C("#FF3228"), C("#A8140F") } :: Co
 Pixel.VENENO = { C("#F0FFD0"), C("#B6FF3C"), C("#4DFF5A"), C("#12913A") } :: Colores
 Pixel.ESPECTRO = { C("#F6EAFF"), C("#DDB8FF"), C("#9A4DFF"), C("#4F1FA8") } :: Colores
 Pixel.SANGRE = { C("#FFD0B8"), C("#FF7A5C"), C("#F0202E"), C("#7D0B1C") } :: Colores
+Pixel.VAPOR = { C("#FFFFFF"), C("#E6ECEC"), C("#C3CDCF"), C("#93A1A6") } :: Colores
 Pixel.ARENA = { C("#FFF0C2"), C("#F2D28C"), C("#D9AE62"), C("#A87C3C") } :: Colores
 Pixel.HIELO = { C("#F2FDFF"), C("#B9EEFF"), C("#5CC8FF"), C("#2670C8") } :: Colores
 Pixel.ALBA = { C("#FFF6E2"), C("#FFC27A"), C("#FF8FA3"), C("#C2487A") } :: Colores
@@ -34,7 +35,7 @@ Pixel.OBSIDIANA = { C("#6A5A86"), C("#43385C"), C("#2A2340"), C("#171226") } :: 
 local TONOS: { [string]: Colores } = {
 	ORO = Pixel.ORO, BRASA = Pixel.BRASA, TURQUESA = Pixel.TURQUESA, PIEDRA = Pixel.PIEDRA, PELIGRO = Pixel.PELIGRO, VENENO = Pixel.VENENO,
 	ESPECTRO = Pixel.ESPECTRO, SANGRE = Pixel.SANGRE, ARENA = Pixel.ARENA, HIELO = Pixel.HIELO, OBSIDIANA = Pixel.OBSIDIANA,
-	ALBA = Pixel.ALBA,
+	ALBA = Pixel.ALBA, VAPOR = Pixel.VAPOR,
 }
 -- Los colores por su nombre, como los manda el servidor.
 function Pixel.tono(nombre: unknown): Colores
@@ -1092,6 +1093,14 @@ function Pixel.rafaga(pos: Vector3, cuantas: number, r: Receta)
 	local e = Pixel.emisor(a, r)
 	task.delay(0.05, e.Emit, e, cuantas) -- un emisor recién puesto necesita un par de cuadros
 	task.delay(r.vida.Max + 0.4, a.Destroy, a)
+end
+-- Un chorro que revienta del piso (vapor de una rejilla, fuego de una grieta): la columna, sus cubos y su nube.
+function Pixel.chorro(pos: Vector3, lado: number, alto: number, colores: Colores)
+	Pixel.columna(pos, lado, alto, colores, 0.6)
+	Pixel.cubos(pos + V(0, 1, 0), 8, colores, alto * 1.6, lado * 0.13, 0.7, { hacia = V(0, 1, 0), abre = 0.45 })
+	Pixel.polvo(pos, 8, lado * 0.45, lado * 1.8, { colores[2], colores[3], colores[4] })
+	Dibujo.sonido("soplo", pos, 0.7, 0.8)
+	Dibujo.sacudir(0.25, pos)
 end
 -- Nube de polvo cuadrado a ras de piso.
 local POLVO = { C("#CDB48C"), C("#A98F68"), C("#8A7354") }

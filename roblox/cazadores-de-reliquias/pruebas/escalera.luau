@@ -47,6 +47,11 @@ for _, tipo in Config.OrdenJefes do
 	local barras, dura, mayor, cayo = 0, 0, 0, 0
 	for vez = 1, VECES do
 		while not jefe() or not vivo(j) do M.avanzar(1) end
+		-- lo que soltó la pelea anterior no cuenta: un casco se pone solo, da vida y haría parecer más fácil al jefe que sigue
+		table.clear(e.partida.equipo) table.clear(e.partida.runas)
+		for _, puesto in Config.Puestos do e.partida.puesto[puesto] = "" end
+		for i in e.partida.ranuras do e.partida.ranuras[i] = "" end
+		M.lanzarEn("servidor", function() J.ajustarVida(e) J.publicar(e) end)
 		local sx, sz = cx + (vez * 2 - VECES - 1) * 9, cz + 21 + vez * 4
 		teletransportar(j, sx, sz) M.avanzar(1.2 + vez * 0.23) teletransportar(j, sx, sz)
 		local h = hum(j)

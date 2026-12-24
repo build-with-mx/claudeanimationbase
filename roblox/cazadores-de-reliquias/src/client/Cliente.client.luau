@@ -948,6 +948,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 	charco = function(d)
 		Pixel.charco(d.forma, d.dur, d.tono)
 	end,
+	chorro = function(d) -- algo revienta del piso hacia arriba (vapor, fuego…)
+		Pixel.chorro(d.pos, d.lado, d.alto, Pixel.tono(d.tono))
+	end,
 	muro = function(d)
 		if d.luz then
 			Pixel.ola(d)

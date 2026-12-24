@@ -8,7 +8,9 @@ local equipo = { M.entrar("Robo1"), M.entrar("Robo2") }
 for _, j in equipo do robot(j) end
 M.avanzar(3)
 for i, j in equipo do
-	preparar(j, 21, if i == 1 then { "Martillo|4", "Maldicion|4" } else { "Espada|4", "Rayo|4" }, 24, 1).partida.mision = mision("guerra")
+	local p = preparar(j, 21, if i == 1 then { "Martillo|4", "Maldicion|4" } else { "Espada|4", "Rayo|4" }, 24, 1).partida
+	p.mision = mision("guerra")
+	for _, antes in { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata" } do p.vencidos[antes] = 1 end -- si no, regresaría a la misión de quien le falta
 end
 -- lo que el servidor le anuncia a las pantallas durante la pelea, y si alguna vez abrió la guardia
 local Combate = M.modulo("ServerScriptService/Juego/Combate")

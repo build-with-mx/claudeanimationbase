@@ -140,13 +140,14 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | ⚙️ Autómata en Ruinas | La Fundición Hundida | Sala redonda bajo tierra con el techo caído: engranes del tamaño de una casa que dan vueltas en los muros, un crisol que se vacía en un canal, rejillas con el horno encendido debajo y montones de chatarra. Sus columnas sirven para esconderse. Se baja y se sube en elevador |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres, una puerta con calavera y cuernos, una torre de asedio quemada y un eclipse |
 
-Cada uno avisa todo lo que va a hacer. Alba, el Faraón y el Señor de la Guerra, después de sus golpes grandes, **quedan con la guardia abierta** unos segundos: ahí reciben la mitad más de daño. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
+Cada uno avisa todo lo que va a hacer. Alba, el Faraón, el Autómata y el Señor de la Guerra, después de sus golpes grandes, **quedan con la guardia abierta** unos segundos: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
 
 | Jefe | Qué hace | Cuando baja de media vida |
 |---|---|---|
 | 🗿 Guardián de Piedra | Puños que flotan sobre ti y caen, tres martillazos con onda para saltar, anillo de orbes, y se hace bola y rueda | Se arrodilla y abre su ojo: rayo que persigue, lluvia de bloques y un estallido en ocho direcciones que va y vuelve |
 | 🌅 Alba, la Espada Viviente | Cae de punta desde el cielo, gira acostada por una franja, hace llover sus seis espadas y manda tajos de luz de ida y vuelta. Cada tanto cierra el ojo: si le pegas así, contesta con un giro | Suelta la roca y las cadenas, y aparece el caballero que la empuña: tajos en abanico, las seis espadas salen de sus alas como flechas, y el Juicio, donde se clava entre dos ondas y una cruz de luz |
 | 💀 Faraón Maldito | Gancho y mayal, plaga de escarabajos por casillas, muro de arena con dos huecos y sellos que revientan | Se le parte la máscara: rayo del cráneo que barre la sala, cerco de sus cuatro vasos y mordida de cobra |
+| ⚙️ Autómata en Ruinas | Dispara el puño con una cadena y se le queda clavado, lanza engranes por carriles (la segunda tanda sale por los huecos de la primera), echa vapor que empuja, barre la sala con el rayo del ojo (se salta o te escondes tras una columna), y si te le pegas te azota. Además **su fundición pelea con él**: las losas revientan bajo tus pies | Se arma con chatarra el brazo que le faltaba: garrazos que vuelven a apuntar, un imán que te jala antes del garrazo, descargas de tres en tres, el rayo va y vuelve, y las ondas salen dobles |
 | 👹 Señor de la Guerra | Tajo de media luna, embestida con el escudo (si choca con sus propios picos se estrella) y cruz de obsidiana que le deja la espada atorada | Revienta su armadura y suelta el escudo: látigo en círculo, tijera de brazos de sombra y doble cruz |
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
@@ -159,10 +160,11 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 2,200 | 26 | 5.5 barras | 63 s |
-| Alba, la Espada Viviente | 8 | 2,800 | 30 | 6.7 barras | 69 s |
-| Faraón Maldito | 12 | 4,400 | 40 | 8.8 barras | 84 s |
-| Señor de la Guerra | 20 | 7,000 | 60 | 11.4 barras | 103 s |
+| Guardián de Piedra | 5 | 2,200 | 26 | 5.4 barras | 62 s |
+| Alba, la Espada Viviente | 8 | 2,800 | 30 | 6.6 barras | 70 s |
+| Faraón Maldito | 12 | 4,400 | 40 | 8.6 barras | 84 s |
+| Autómata en Ruinas | 16 | 6,000 | 52 | 9.9 barras | 91 s |
+| Señor de la Guerra | 20 | 7,000 | 60 | 11.2 barras | 104 s |
 
 (Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 

@@ -197,7 +197,7 @@ Config.Enemigos = {
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4 },
 	},
 	JefeAutomata = {
-		nombre = "Autómata en Ruinas", vida = 5400, dano = 48, velocidad = 8, alerta = 85, correa = 110,
+		nombre = "Autómata en Ruinas", vida = 6000, dano = 52, velocidad = 8, alerta = 85, correa = 110,
 		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
 		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5 },
 	},
