@@ -408,12 +408,12 @@ local function colosos()
 		local color = if d[3] > 100 then QUEMADA else ARENISCA
 		Obra.traje(d[1], cf, Vector3.one, nil, function()
 			if d[1] == "Cabeza" then
-				pieza("Coloso", Vector3.new(16.4, 18, 15.6), cf * CFrame.new(0.8, 6, -0.9), color, L)
+				pieza("Coloso", Vector3.new(16.4, 18, 15.6), cf * CFrame.new(-0.8, 6, 0.9), color, L)
 			elseif d[1] == "Mano" then
-				pieza("Coloso", Vector3.new(10.4, 14, 4.4), cf * CFrame.new(-0.6, 5, 0), color, L)
+				pieza("Coloso", Vector3.new(10.4, 14, 4.4), cf * CFrame.new(0.6, 5, 0), color, L)
 			else
-				pieza("Coloso", Vector3.new(6, 24, 7), cf * CFrame.new(7, 12, 0), color, L)
-				pieza("Coloso", Vector3.new(6, 8, 7), cf * CFrame.new(-7, 4, 0), color, L)
+				pieza("Coloso", Vector3.new(6, 24, 7), cf * CFrame.new(-7, 12, -0.6), color, L)
+				pieza("Coloso", Vector3.new(6, 8, 7), cf * CFrame.new(7, 4, -0.6), color, L)
 			end
 		end)
 	end

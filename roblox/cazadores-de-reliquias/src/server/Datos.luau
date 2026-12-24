@@ -170,8 +170,11 @@ function Datos.normalizar(crudo: any): Partida
 	p.ajustes.destellos = ajustes.destellos ~= false
 	p.ajustes.oirMemes = ajustes.oirMemes ~= false
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
-	if entero(crudo.version, 1, 1, 1e6) < 3 and p.mision > 11 then -- la misión del Autómata se metió en el lugar 11: las de después se recorren
-		p.mision = math.min(p.mision + 1, #Config.Misiones)
+	-- Misiones que se metieron en medio después: ésa y las que siguen se recorren un lugar. { desde qué versión, en qué lugar }
+	for _, x in { { 3, 11 } } do -- el Autómata
+		if entero(crudo.version, 1, 1, 1e6) < x[1] and p.mision >= x[2] then
+			p.mision = math.min(p.mision + 1, #Config.Misiones)
+		end
 	end
 	p.avance = entero(crudo.avance, 0, 0, 1000)
 	p.victorias = entero(crudo.victorias, 0, 0, 1e9)

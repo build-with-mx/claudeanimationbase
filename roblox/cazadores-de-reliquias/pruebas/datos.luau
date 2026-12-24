@@ -72,6 +72,21 @@ M.salir(g) M.avanzar(3)
 suya = M.almacen.Reliquias_v1.User_20
 revisar("…que se sigue guardando", suya.datos.monedas == 71 and suya.candado == nil, suya.datos.monedas)
 
+-- partidas de cuando había menos jefes: ninguno se queda atrás, y al vencerlo cada quien sigue donde iba
+local function idMision(j) return Config.Misiones[J.estado(j).partida.mision].id end
+M.almacen.Reliquias_v1.User_31 = { datos = { version = 2, nivel = 20, mision = 11, vencidos = { JefePiedra = 1, JefeFaraon = 1 } } }
+M.almacen.Reliquias_v1.User_33 = { datos = { version = 2, nivel = 40, mision = 13, reliquias = { Espada = 3, Arco = 5 }, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1 } } }
+local h31, h33 = M.entrar("Hugo", 31), M.entrar("Juan", 33) M.avanzar(4)
+revisar("Quien iba por el Señor de la Guerra recibe antes la del jefe nuevo", idMision(h31) == "automata", idMision(h31))
+revisar("Quien ya había terminado también", idMision(h33) == "automata", idMision(h33))
+for _, x in { h31, h33 } do
+	J.estado(x).partida.vencidos.JefeAutomata = 1
+	M.lanzarEn("servidor", function() J.mision(x, "automata") end) M.avanzar(0.3)
+end
+revisar("…y al vencerlo cada quien sigue donde iba", idMision(h31) == "guerra" and idMision(h33) == "fin", `{idMision(h31)} y {idMision(h33)}`)
+for _, x in { h31, h33 } do M.salir(x) end
+M.avanzar(3)
+
 -- los datos de Roblox están caídos
 M.fallosDatos = 1000
 local f = M.entrar("Fede", 12) M.avanzar(60)

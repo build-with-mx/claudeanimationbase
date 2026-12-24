@@ -252,10 +252,10 @@ end
 -- En las ruinas: el brazo que perdió, medio enterrado, y junto a él la jaula del elevador. Los dos ven hacia -Z.
 function Escenario.entrada(brazo: CFrame, jaula: CFrame): Entrada
 	Obra.traje("BrazoCaido", brazo, UNO, nil, function()
-		local punio = pieza("BrazoCaido", V(8.6, 10.4, 12.4), brazo * CFrame.new(10.6, 5, 0), PIEDRA, M.Slate)
-		pieza("BrazoCaido", V(13, 7.2, 10), brazo * CFrame.new(0, 3.4, 0.4), COBRE, M.CorrodedMetal)
-		pieza("BrazoCaido", V(8.6, 8.8, 14), brazo * CFrame.new(-11, 4.2, 0.2), PIEDRA, M.Slate)
-		lumbre(punio, V(-20, 0, -9), CELESTE, 20, 1.6)
+		local punio = pieza("BrazoCaido", V(8.6, 10.4, 12.4), brazo * CFrame.new(-10.4, 5, -0.3), PIEDRA, M.Slate)
+		pieza("BrazoCaido", V(13, 7.2, 10), brazo * CFrame.new(0, 3.4, -0.4), COBRE, M.CorrodedMetal)
+		pieza("BrazoCaido", V(8.6, 8.8, 14), brazo * CFrame.new(11, 4.2, -0.2), PIEDRA, M.Slate)
+		lumbre(punio, V(1, 0, -8.7), CELESTE, 20, 1.6)
 	end)
 	local cables = vacio("Chispas", V(3, 2, 1), brazo * CFrame.new(-10.5, 4.6, -7.4)) -- los cables rotos todavía sueltan chispa
 	Obra.nube(cables, { color = rgb(222, 248, 255), color2 = CELESTE, tamano = 0.34, tamano2 = 0.12, vida = 0.6, rapidez = 9, porSegundo = 5, brilla = 1, cae = -30, abre = 70, dibujo = "Rombo" })

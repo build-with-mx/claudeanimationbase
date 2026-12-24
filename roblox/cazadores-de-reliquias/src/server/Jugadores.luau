@@ -356,19 +356,17 @@ local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
 		end
 		return false
 	end,
-	jefe = function(p)
-		return (p.vencidos.JefePiedra or 0) > 0
-	end,
-	faraon = function(p)
-		return (p.vencidos.JefeFaraon or 0) > 0
-	end,
-	automata = function(p)
-		return (p.vencidos.JefeAutomata or 0) > 0
-	end,
-	guerra = function(p)
-		return (p.vencidos.JefeGuerra or 0) > 0
-	end,
 }
+-- La de un jefe se cumple venciéndolo (la de Alba no es suya: vale cualquier arma escondida).
+local DE_JEFE: { [string]: boolean } = {}
+for tipo, info in Config.Enemigos do
+	if info.jefe and not CUMPLIDA[info.jefe.mision] then
+		DE_JEFE[info.jefe.mision] = true
+		CUMPLIDA[info.jefe.mision] = function(p)
+			return (p.vencidos[tipo] or 0) > 0
+		end
+	end
+end
 
 -- Un arma o un poder sólo sube así: quitando vida con él. Subir da daño, abre ataques y permite despertarlos.
 -- Los niveles que pide dependen de su rareza. Lo que ya se abrió no se cierra aunque después suba de rareza.
@@ -456,6 +454,17 @@ end
 function Jugadores.revisarMision(j: Player)
 	local e = estados[j]
 	local m = e and Config.Misiones[e.partida.mision]
+	if e and m then -- ningún jefe se queda atrás: si se agregó después de que pasaste por ahí, regresas a su misión
+		for i, x in Config.Misiones do
+			if i >= e.partida.mision then
+				break
+			elseif DE_JEFE[x.id] and not CUMPLIDA[x.id](e.partida) then
+				e.partida.mision, e.partida.avance = i, 0
+				publicar(e)
+				return
+			end
+		end
+	end
 	local ya = m and CUMPLIDA[m.id]
 	if e and m and ya and ya(e.partida) then
 		Jugadores.mision(j, m.id)
@@ -940,6 +949,7 @@ local function alEntrar(j: Player)
 		alAparecer(e, personaje)
 	end)
 	crearPersonaje(j)
+	Jugadores.revisarMision(j)
 	if Jugadores.alCargar then
 		Jugadores.alCargar(j)
 	end
