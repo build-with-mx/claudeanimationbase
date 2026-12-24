@@ -19,6 +19,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
+local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cuerpos = require(script.Parent:WaitForChild("Cuerpos"))
 local Titere = require(script.Parent:WaitForChild("Titere"))
 local Actores = require(script.Parent:WaitForChild("Actores"))
@@ -780,8 +781,8 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 end
 
 -- ===== Lo que lleva cada jugador: en la mano y puesto =====
-type EnMano = { modelo: Model?, firma: string, satelites: { Modelos.Satelite }, tool: Instance? }
-type Vestido = { firma: string, puesto: Modelos.Puesto }
+type EnMano = { modelo: Model?, firma: string, version: number, satelites: { Modelos.Satelite }, tool: Instance? }
+type Vestido = { firma: string, version: number, puesto: Modelos.Puesto }
 local enMano: { [Model]: EnMano } = {}
 local vestidos: { [Model]: { [string]: Vestido } } = {}
 
@@ -860,7 +861,7 @@ local function revisarMano(j: Player, personaje: Model)
 	local despierta = if familia then Config.despertar(j:GetAttribute("Rework" .. familia)) else 0
 	local firma = texto .. "/" .. despierta
 	local viejo = enMano[personaje]
-	if viejo and viejo.firma == firma and (viejo.modelo == nil or viejo.modelo.Parent == personaje) then
+	if viejo and viejo.firma == firma and viejo.version == Modelos.version and (viejo.modelo == nil or viejo.modelo.Parent == personaje) then
 		viejo.tool = tool
 		return
 	end
@@ -871,7 +872,10 @@ local function revisarMano(j: Player, personaje: Model)
 	if modelo then
 		modelo.Parent = personaje
 	end
-	enMano[personaje] = { modelo = modelo, firma = firma, satelites = satelites, tool = tool }
+	enMano[personaje] = { modelo = modelo, firma = firma, version = Modelos.version, satelites = satelites, tool = tool }
+	if viejo and viejo.firma == firma then
+		return -- es la misma: sólo le llegó su modelo
+	end
 	local f = if familia then Habilidades.Familias[familia] else nil
 	aura(personaje, if f and despierta >= 2 then f.color else nil)
 	Animaciones.guardia(personaje, familia, f ~= nil and f.tipo == "poder")
@@ -923,7 +927,7 @@ local function revisarEquipo(j: Player, personaje: Model)
 		local jefe = j:GetAttribute("Puesto_" .. puesto)
 		local firma = if type(jefe) == "string" then jefe else ""
 		local viejo = suyo[puesto]
-		if viejo and viejo.firma ~= firma then
+		if viejo and (viejo.firma ~= firma or viejo.version ~= Modelos.version) then
 			for _, m in viejo.puesto.modelos do
 				m:Destroy()
 			end
@@ -935,7 +939,7 @@ local function revisarEquipo(j: Player, personaje: Model)
 			if not viejo then
 				local nuevo = Modelos.equipo(personaje, puesto, firma)
 				if nuevo then
-					suyo[puesto] = { firma = firma, puesto = nuevo }
+					suyo[puesto] = { firma = firma, version = Modelos.version, puesto = nuevo }
 				end
 			end
 			tapar(personaje, puesto, true) -- los accesorios pueden cargar después
@@ -957,7 +961,7 @@ local function revisarJalon(j: Player, personaje: Model)
 end
 
 -- ===== Armas clavadas en su piedra ===== : cada quien ve sólo las que aún no saca.
-type Clavada = { base: BasePart, modelo: Model, lugar: CFrame, colores: { [BasePart]: Color3 } }
+type Clavada = { base: BasePart, modelo: Model, version: number, lugar: CFrame, colores: { [BasePart]: Color3 } }
 local clavadas: { [string]: Clavada } = {}
 local AGARRE = 3.15 -- altura de la empuñadura sobre la piedra
 local mias: { [string]: number }? = nil -- reliquias que ya tengo (llega del servidor)
@@ -985,11 +989,13 @@ local function revisarPiedras()
 		if info and type(id) == "string" then
 			local mia = tengo[id] ~= nil
 			local c = clavadas[id]
-			if mia and c then
+			if c and (mia or (c.version ~= Modelos.version and yo:GetAttribute("Jalando") == nil)) then
 				c.base:Destroy()
 				c.modelo:Destroy()
 				clavadas[id] = nil :: any
-			elseif not mia and not c then
+				c = nil :: any
+			end
+			if not mia and not c then
 				local lugar = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2 + AGARRE, 0) * gira(0, 90, 0) * gira(-90, 0, 0)
 				local base = Dibujo.parte(Enum.PartType.Block, Vector3.one * 0.2, lugar, Color3.new(1, 1, 1), NEON, 1)
 				local m = Modelos.reliquia(base, CFrame.new(), id, info.rareza, 0)
@@ -1000,7 +1006,7 @@ local function revisarPiedras()
 						colores[p] = p.Color
 					end
 				end
-				clavadas[id] = { base = base, modelo = m, lugar = lugar, colores = colores }
+				clavadas[id] = { base = base, modelo = m, version = Modelos.version, lugar = lugar, colores = colores }
 			end
 			local prompt = piedra:FindFirstChildOfClass("ProximityPrompt")
 			if prompt then
@@ -1019,6 +1025,10 @@ function Visuales.jalarPiedra(id: string, f: number)
 			p.Color = color:Lerp(Color3.new(1, 1, 1), f)
 			if f > 0.55 then
 				p.Material = NEON
+				local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
+				if piel then
+					piel:Destroy() -- con su textura puesta no se pondría blanca
+				end
 			end
 		end
 	end
@@ -1118,6 +1128,14 @@ function Visuales.iniciar()
 		end
 	end)
 
+	for _, nombre in { "Armas", "Equipo" } do
+		task.spawn(function()
+			local kit = Paisaje.recibir(nombre)
+			if kit then
+				Modelos.alistar(kit)
+			end
+		end)
+	end
 	task.spawn(function()
 		local traidos = ReplicatedStorage:WaitForChild("Cuerpos")
 		traidos.ChildAdded:Connect(estrenar)
@@ -1216,6 +1234,10 @@ function Visuales.iniciar()
 		for _, x in enMano do -- cristales de los reworks girando
 			for _, q in x.satelites do
 				local ang = ahora * 2.4 + q.fase
+				if q.base then
+					q.w.C0 = q.centro * CFrame.new(0, math.sin(ang) * 0.09, 0) * CFrame.Angles(0, ang * 0.5, 0) * q.base
+					continue
+				end
 				q.w.C0 = q.centro * CFrame.Angles(0.4, ang, 0) * CFrame.new(0, math.sin(ang * 1.7) * 0.25, -q.radio) * CFrame.Angles(ang, ang, 0)
 			end
 		end

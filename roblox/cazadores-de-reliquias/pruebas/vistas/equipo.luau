@@ -1,4 +1,5 @@
 -- Las nueve piezas de los jefes puestas, por delante y por detrás.
+M.ponerModelos({ Armas = piezasDe("Armas"), Equipo = piezasDe("Equipo") })
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")

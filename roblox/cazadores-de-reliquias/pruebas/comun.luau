@@ -354,6 +354,7 @@ local function escenaDeAtaques(familias, clase)
 end
 -- Una persona cumple los requisitos, encuentra el arma y la saca. Fotos con su propia cámara y su pantalla.
 local function sacarEscondida(id)
+	M.ponerModelos({ Armas = piezasDe("Armas") })
 	M.iniciar(FUENTES)
 	M.avanzar(1)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")

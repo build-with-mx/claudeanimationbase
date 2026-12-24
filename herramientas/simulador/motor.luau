@@ -807,6 +807,7 @@ met.ParticleEmitter = { Emit = function(e, n)
 		local q, c = e.d.p, e.d.p.Color
 		local p = if e.Parent.d.clase == "Attachment" then e.Parent.WorldPosition else e.Parent.Position
 		local tam, col = q.Size[1], c[1]
+		if type(tam) == "number" then tam = { { 0, tam } } end -- hecho con números y no con puntos
 		table.insert(M.emisiones, { lado = e.d.lado, t = T, p = { p.X, p.Y, p.Z }, n = n, v = q.Speed[2] or q.Speed[1], s = tam[1].fake or tam[1][2], c = { col.R, col.G, col.B }, c2 = if c[2] then { c[2].R, c[2].G, c[2].B } else nil,
 			vida = q.Lifetime[2] or q.Lifetime[1], humo = string.find(q.Texture, "smoke") ~= nil, g = q.Acceleration.Y, cuadro = e:GetAttribute("Cuadro") })
 	end

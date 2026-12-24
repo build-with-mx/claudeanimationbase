@@ -66,8 +66,13 @@ Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efec
 
 ### Todo en pixel art
 
-- **Enemigos chicos (7), cofres (4) y el Guardián** tienen su propio cuerpo de cubitos, con piezas sueltas que se mueven, flotan y brillan. El servidor los pide a Roblox al encender; si alguno no llega, aparece un cuerpo de repuesto.
-- **El mapa** usa 15 texturas propias (piedra, pasto, madera, metal, lava…) en lugar de las de fábrica: cambia todo el mundo sin sumar una sola pieza. Se tiñen con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; al abrir el archivo en Studio sin publicar se ven los materiales de Roblox.
+Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por cuadrito. El servidor las pide a Roblox al encender; **si alguna no llega, en su lugar queda la versión de bloques** y el juego sigue igual.
+
+- **Seres**: los 7 enemigos chicos, los 4 cofres y los 3 jefes, con piezas sueltas que se mueven, flotan y brillan.
+- **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de la rareza.
+- **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
+- **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
+- **El suelo y la piedra** usan 15 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
 - Para volver a los materiales de fábrica: `python3 herramientas/texturas.py roblox/cazadores-de-reliquias --quitar Slate Grass …` y publicar.
 
 ![Mapa visto desde arriba](imagenes/mapa.png)
@@ -132,19 +137,27 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | 💀 Faraón Maldito | Cámara funeraria | El único con techo: sala larga con pilares tallados, el Ojo de Horus en el piso, chacales, montañas de oro, arena que cae y un sarcófago colosal que se está abriendo |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres, una puerta con calavera y cuernos, una torre de asedio quemada y un eclipse |
 
+Cada uno avisa todo lo que va a hacer. El Faraón y el Señor de la Guerra, después de sus golpes grandes, **quedan con la guardia abierta** unos segundos: ahí reciben la mitad más de daño.
+
+| Jefe | Qué hace | Cuando baja de media vida |
+|---|---|---|
+| 🗿 Guardián de Piedra | Puños que flotan sobre ti y caen, tres martillazos con onda para saltar, anillo de orbes, y se hace bola y rueda | Se arrodilla y abre su ojo: rayo que persigue, lluvia de bloques y un estallido en ocho direcciones que va y vuelve |
+| 💀 Faraón Maldito | Gancho y mayal, plaga de escarabajos por casillas, muro de arena con dos huecos y sellos que revientan | Se le parte la máscara: rayo del cráneo que barre la sala, cerco de sus cuatro vasos y mordida de cobra |
+| 👹 Señor de la Guerra | Tajo de media luna, embestida con el escudo (si choca con sus propios picos se estrella) y cruz de obsidiana que le deja la espada atorada | Revienta su armadura y suelta el escudo: látigo en círculo, tijera de brazos de sombra y doble cruz |
+
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
 Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo), así que salirse a curar no sirve de truco.
 
 ### Cada uno más difícil que el anterior
 
-No basta con que pegue más: el jugador también crece. Por eso `pruebas/escalera.luau` pone a un robot del nivel recomendado de cada jefe a pelear completo y mide cuántas barras de vida le quita y cuánto tarda en caer. Si uno no resulta más difícil que el anterior, la prueba falla. También revisa que ningún golpe quite más de media vida.
+No basta con que pegue más: el jugador también crece. Por eso `pruebas/escalera.luau` pone a un robot del nivel recomendado de cada jefe a pelear completo y mide cuántas barras de vida le quita y cuánto tarda en caer. Si uno no resulta más difícil que el anterior, la prueba falla. También revisa que ningún golpe quite más de media vida; si dos golpes de un jefe caen casi al mismo tiempo, sólo cuenta el más fuerte.
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 2,200 | 26 | 6 barras | 64 s |
-| Faraón Maldito | 12 | 3,600 | 39 | 7.9 barras | 69 s |
-| Señor de la Guerra | 20 | 6,400 | 62 | 12.1 barras | 96 s |
+| Guardián de Piedra | 5 | 2,200 | 26 | 5.8 barras | 64 s |
+| Faraón Maldito | 12 | 4,000 | 38 | 8.7 barras | 77 s |
+| Señor de la Guerra | 20 | 7,000 | 60 | 11.7 barras | 102 s |
 
 (El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 
@@ -233,7 +246,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
-| `src/shared/Materiales.luau` | Sabe si están puestas las texturas de pixel art del mapa |
+| `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
@@ -247,6 +260,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
 | `src/client/Pixel.luau` | Efectos cuadrados: chispas, ondas, columnas de luz, rayos y trozos que se rompen |
 | `src/client/Ataques.luau`, `Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Efectos de los ataques, cámara, luz de cada lugar, escenas, muertes, sonido y música |
+| `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
@@ -268,6 +282,7 @@ python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y p
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
 python3 herramientas/modelos.py roblox/cazadores-de-reliquias <carpeta> [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias <carpeta> [Slate …]  # sube las texturas del mapa
+python3 herramientas/imagenes.py roblox/cazadores-de-reliquias <carpeta> [Llama …]  # sube cielos y partículas
 ```
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).

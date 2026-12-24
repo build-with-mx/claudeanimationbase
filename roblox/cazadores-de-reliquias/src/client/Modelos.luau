@@ -1,6 +1,7 @@
 --!strict
--- Modelos hechos con piezas: armas y reliquias en la mano, objetos de la barra y el equipo que sueltan los jefes.
--- Todo va pegado (Weld) a una parte del cuerpo. Las armas se arman con la hoja hacia -Z.
+-- Armas y reliquias en la mano, objetos de la barra y el equipo que sueltan los jefes. Todo va pegado (Weld) a una parte del
+-- cuerpo, y las armas van con la hoja hacia -Z. Se usan los modelos de pixel art (Cuerpos/Armas y Cuerpos/Equipo) en cuanto llegan
+-- a esta pantalla; mientras, o si este lugar no los trae, se arman con bloques.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -35,7 +36,61 @@ local DE_PIE = gira(0, 0, 90) -- cilindro vertical
 local AL_FRENTE = gira(0, 90) -- cilindro que mira a -Z
 
 type Pon = (tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, forma: Enum.PartType?) -> (Part, Weld)
-export type Satelite = { w: Weld, radio: number, fase: number, centro: CFrame }
+-- Lo que se mueve solo alrededor de `centro`: un cristal que da vueltas o, con `base`, la gema del poder girando en su lugar.
+export type Satelite = { w: Weld, radio: number, fase: number, centro: CFrame, base: CFrame? }
+
+-- ===== Piezas de pixel art =====
+type Parte = { p: BasePart, base: CFrame, luz: string? } -- luz: brilla del color de la "familia", de la "rareza" o el "suyo"; nil = lleva textura
+local esculpidas: { [string]: { Parte } } = {}
+local DE_FAMILIA, DE_RAREZA = Color3.fromHex("#30E0FF"), Color3.fromHex("#FFD040") -- así vienen pintadas las luces que cambian de color
+Modelos.version = 0 -- sube cada que llega un juego de piezas: lo que ya estaba puesto se vuelve a armar
+
+local function parecidos(a: Color3, b: Color3): boolean
+	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.03
+end
+-- Guarda un juego de piezas que ya llegó completo.
+function Modelos.alistar(kit: Model)
+	for _, x in kit:GetChildren() do
+		local de, base = x:GetAttribute("De"), x:GetAttribute("Base")
+		if x:IsA("BasePart") and type(de) == "string" and typeof(base) == "CFrame" then
+			local p = x:Clone()
+			for atributo in p:GetAttributes() do
+				p:SetAttribute(atributo, nil)
+			end
+			p.Anchored, p.CastShadow = false, false
+			local lista: { Parte } = esculpidas[de] or {}
+			local luz: string? = nil
+			if p.Material == NEON then
+				luz = if parecidos(p.Color, DE_FAMILIA) then "familia" elseif parecidos(p.Color, DE_RAREZA) then "rareza" else "suya"
+			end
+			table.insert(lista, { p = p, base = base, luz = luz })
+			esculpidas[de] = lista
+		end
+	end
+	Modelos.version += 1
+end
+
+type Pegada = { p: BasePart, w: Weld, base: CFrame }
+-- Pega a `base` la pieza `nombre` con su origen en `origen`, agrandada `k` veces. Devuelve la que lleva la textura y todas sus
+-- partes (`base`: dónde va cada una respecto al origen). nil si esa pieza no ha llegado.
+local function esculpida(m: Model, base: BasePart, origen: CFrame, nombre: string, k: number, familia: Color3?, rareza: Color3?): (BasePart?, { Pegada })
+	local principal: BasePart?, partes = nil, {}
+	for _, x in esculpidas[nombre] or {} :: { Parte } do
+		local p = x.p:Clone()
+		p.Size = x.p.Size * k
+		p.Color = (if x.luz == "familia" then familia elseif x.luz == "rareza" then rareza else nil) or p.Color
+		local lugar = CFrame.new(x.base.Position * k)
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1 = base, p
+		w.C0 = origen * lugar
+		p.CFrame = base.CFrame * w.C0
+		w.Parent = p
+		p.Parent = m
+		table.insert(partes, { p = p, w = w, base = lugar })
+		principal = if x.luz == nil then p else principal
+	end
+	return principal, partes
+end
 
 -- Mesa de trabajo: devuelve el modelo y la función que le pega piezas. `k` agranda todo. `en` = agregar a un modelo que ya existe.
 local function taller(base: BasePart, nombre: string, origen: CFrame, k: number, en: Model?): (Model, Pon)
@@ -491,10 +546,14 @@ local function orbe(m: Model, palma: BasePart, familia: string, brillo: Color3, 
 	local f = Habilidades.Familias[familia]
 	local t = 0.68 + despierta * 0.14
 	local _, pon = taller(palma, "EnMano", PALMA, 1, m)
-	local bola = (PODERES[familia] or poderNormal)(pon, f.color, f.color2, t)
+	local satelites: { Satelite } = {}
+	local gema, partes = esculpida(m, palma, PALMA, "Gema" .. familia, 0.84 + despierta * 0.12, f.color, brillo)
+	for _, x in partes do
+		table.insert(satelites, { w = x.w, radio = 0, fase = 0, centro = PALMA, base = x.base })
+	end
+	local bola: BasePart = gema or (PODERES[familia] or poderNormal)(pon, f.color, f.color2, t)
 	local llama = familia == "Fuego" or familia == "Maldicion"
 	chispas(bola, f.color, f.color2, if llama then 0.8 else 0.5, 10 + despierta * 5, if llama then LLAMA else nil)
-	local satelites: { Satelite } = {}
 	for i = 1, despierta * 3 do
 		local _, w = pon(V(0.2, 0.2, 0.2) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then f.color else brillo)
 		table.insert(satelites, { w = w, radio = 0.95 + despierta * 0.2, fase = i / (despierta * 3) * math.pi * 2, centro = PALMA })
@@ -508,7 +567,12 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 	local r = Botin.Rarezas[rareza]
 	local brillo = if rareza >= 2 then r.color else f.color2
 	local m, pon = taller(base, "EnMano", origen, 1)
-	local punta = (ARMAS[familia] or CONJUROS[familia])(pon, f.color, f.color2, brillo, despierta)
+	local crece = 1 + math.max(0, despierta - 1) * 0.08
+	local hecha = esculpida(m, base, origen, familia, crece, f.color, brillo)
+	if hecha and despierta >= 1 then -- alas, púas y runas que le salen al despertar
+		esculpida(m, base, origen, familia .. "Despierta", crece, f.color, brillo)
+	end
+	local punta: BasePart = hecha or (ARMAS[familia] or CONJUROS[familia])(pon, f.color, f.color2, brillo, despierta)
 	local satelites = if f.tipo == "poder" and palma then orbe(m, palma, familia, brillo, despierta) else {}
 	if f.tipo == "poder" then -- es energía: siempre suelta algo
 		local llama = familia == "Fuego" or familia == "Maldicion"
@@ -532,7 +596,9 @@ function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma:
 	local objeto = Config.Objetos[clave]
 	if objeto then
 		local m, pon = taller(mano, "EnMano", AGARRE, 1)
-		if string.sub(clave, 1, 6) == "Pocion" then
+		if esculpida(m, mano, AGARRE, clave, 1, objeto.color, objeto.color) then
+			return m, {}
+		elseif string.sub(clave, 1, 6) == "Pocion" then
 			pon(V(1.1, 1.1, 1.1), P(0, 0, -0.7), objeto.color, VIDRIO, BOLA)
 			pon(V(0.42, 0.42, 0.6), P(0, 0, -1.4), rgb(210, 230, 235), VIDRIO)
 			pon(V(0.34, 0.34, 0.3), P(0, 0, -1.8), rgb(120, 82, 50), MADERA)
@@ -736,6 +802,7 @@ local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 	return if p and p:IsA("BasePart") then p else nil
 end
 
+local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra" } -- cómo se llaman sus piezas
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")
@@ -745,9 +812,13 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	end
 	local listo: Puesto = { modelos = {}, capa = nil }
 	local k = math.clamp(torso.Size.X / 2, 0.6, 1.8)
+	local suyo = ESCULPIDO[jefe] or ""
 	if puesto == "cabeza" then
-		local m, pon = taller(cabeza, "Equipo", CFrame.new(), math.clamp(cabeza.Size.Y / 1.2, 0.6, 1.8))
-		CASCOS[jefe](pon)
+		local grande = math.clamp(cabeza.Size.Y / 1.2, 0.6, 1.8)
+		local m, pon = taller(cabeza, "Equipo", CFrame.new(), grande)
+		if not esculpida(m, cabeza, CFrame.new(), "Casco" .. suyo, grande) then
+			CASCOS[jefe](pon)
+		end
 		table.insert(listo.modelos, m)
 	elseif puesto == "hombros" then
 		local fn = HOMBRERAS[jefe]
@@ -755,14 +826,19 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 			for _, lado in { -1, 1 } do
 				local brazo = miembro(personaje, if lado == 1 then "RightUpperArm" else "LeftUpperArm", if lado == 1 then "Right Arm" else "Left Arm")
 				if brazo then
-					local m, pon = taller(brazo, "Equipo", P(0, math.max(0, brazo.Size.Y / 2 - 0.58 * k), 0), k)
-					fn(pon, lado)
+					local arriba = P(0, math.max(0, brazo.Size.Y / 2 - 0.58 * k), 0)
+					local m, pon = taller(brazo, "Equipo", arriba, k)
+					if not esculpida(m, brazo, if lado == 1 then arriba else arriba * gira(0, 180), "Hombrera" .. suyo, k) then
+						fn(pon, lado)
+					end
 					table.insert(listo.modelos, m)
 				end
 			end
 		else
 			local m, pon = taller(torso, "Equipo", CFrame.new(), k)
-			collar(pon)
+			if not esculpida(m, torso, CFrame.new(), "Collar" .. suyo, k) then
+				collar(pon)
+			end
 			table.insert(listo.modelos, m)
 		end
 	else
@@ -772,6 +848,14 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 		local m, pegar = taller(torso, "Equipo", CFrame.new(), k)
 		for i = 1, FILAS do
 			local fila = {}
+			local _, partes = esculpida(m, torso, CFrame.new(), `Capa{suyo}{i}`, k)
+			for _, x in partes do
+				table.insert(fila, { w = x.w, cf = x.base })
+			end
+			if #partes > 0 then
+				capa.filas[i] = fila
+				continue
+			end
 			local function pon(tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, forma: Enum.PartType?): (Part, Weld)
 				local dentro = P(0, -alto / 2, 0) * cf
 				local p, w = pegar(tam, dentro, color, material, forma)

@@ -501,7 +501,7 @@ end
 
 -- ===== Arranque =====
 -- Espera un juego de piezas completo. nil si esta copia del juego no lo trae.
-local function recibir(nombre: string): Model?
+function Paisaje.recibir(nombre: string): Model?
 	local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos", 60)
 	local m = cuerpos and cuerpos:WaitForChild(nombre, 120)
 	if not m or not m:IsA("Model") then
@@ -533,7 +533,7 @@ function Paisaje.iniciar()
 		local sitios = table.clone(guias)
 		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas" } do
 			task.spawn(function()
-				local kit = recibir(nombre)
+				local kit = Paisaje.recibir(nombre)
 				if not kit then
 					return
 				end
