@@ -75,8 +75,10 @@ Config.Tumba = { nombre = "💀 Tumba del Faraón Maldito", x0 = -386, x1 = -226
 Config.Campo = { nombre = "👹 Fortaleza del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180, clima = "Guerra" } :: Zona
 -- La cima de una torre rota, lejísimos de todo: sólo se llega despertando a Alba en su piedra (server/Escondidas).
 Config.Pedestal = { nombre = "🌅 Pedestal del Alba", x0 = -2070, x1 = -1930, z0 = -630, z1 = -490, clima = "Alba" } :: Zona
+-- Una sala enorme bajo tierra: se baja en el elevador que está junto al brazo caído, en las ruinas (server/EscenarioFundicion).
+Config.Fundicion = { nombre = "⚙️ La Fundición Hundida", x0 = 1930, x1 = 2070, z0 = -630, z1 = -490, clima = "Fundicion" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
-Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Campo } -- donde hay un jefe
+Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo } -- donde hay un jefe
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -120,6 +122,11 @@ Config.Climas = {
 		musica = "batalla", hora = 17.1, brillo = 2.6, techado = Color3.fromRGB(128, 108, 140), afuera = Color3.fromRGB(158, 132, 164),
 		aire = Color3.fromRGB(255, 196, 176), lejania = Color3.fromRGB(150, 98, 146), densidad = 0.2, bruma = 0.35, tinte = Color3.fromRGB(255, 246, 240),
 		cielo = "Alba", giro = Vector3.new(0, 139, 0), astro = "Sol", tamAstro = 20,
+	},
+	Fundicion = { -- el Autómata: bajo tierra; un chorro de sol entra por el techo roto y el resto lo alumbra el metal fundido
+		musica = "fundicion", hora = 14, brillo = 3, techado = Color3.fromRGB(104, 100, 116), afuera = Color3.fromRGB(122, 118, 136),
+		aire = Color3.fromRGB(214, 160, 104), lejania = Color3.fromRGB(56, 60, 84), densidad = 0.26, bruma = 1.2, tinte = Color3.fromRGB(255, 246, 232),
+		cielo = "Fundicion", giro = Vector3.new(0, 153, 0),
 	},
 } :: { [string]: Clima }
 
@@ -187,13 +194,18 @@ Config.Enemigos = {
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4 },
 	},
+	JefeAutomata = {
+		nombre = "Autómata en Ruinas", vida = 5400, dano = 48, velocidad = 8, alerta = 85, correa = 110,
+		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
+		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5 },
+	},
 	JefeGuerra = {
 		nombre = "Señor de la Guerra", vida = 7000, dano = 60, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
-		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
+		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6 },
 	},
 } :: { [string]: InfoEnemigo }
-Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeGuerra" }
+Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra" }
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -370,6 +382,7 @@ Config.Equipo = {
 	JefePiedra = { cabeza = "Casco del Guardián", hombros = "Hombreras de Roca", espalda = "Manto del Guardián" },
 	JefeAlba = { cabeza = "Yelmo del Alba", hombros = "Hombreras del Alba", espalda = "Capa del Alba" },
 	JefeFaraon = { cabeza = "Corona Maldita", hombros = "Collar del Faraón", espalda = "Capa de las Arenas" },
+	JefeAutomata = { cabeza = "Casco de Caldera", hombros = "Hombreras de Engranes", espalda = "Capa de Placas" },
 	JefeGuerra = { cabeza = "Yelmo del Eclipse", hombros = "Hombreras de Guerra", espalda = "Capa del Eclipse" },
 } :: { [string]: { [string]: string } }
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
@@ -439,11 +452,12 @@ Config.Misiones = {
 	{ id = "jefe", texto = "Nivel 5: derrota al Guardián de Piedra en su templo", objetivo = "EntradaTemplo" },
 	{ id = "rework", texto = "Usa mucho tu arma o tu poder y despierta un ataque (Rework) en la forja", objetivo = "Forja" },
 	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
+	{ id = "automata", texto = "Nivel 16: baja a la Fundición Hundida y derrota al Autómata", objetivo = "EntradaFundicion" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
-Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaCampo = Config.Campo }
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo }
 
 return Config

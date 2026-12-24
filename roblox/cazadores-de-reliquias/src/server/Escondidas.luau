@@ -14,13 +14,12 @@ local Enemigos = require(script.Parent.Enemigos)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
 local Mochila = require(script.Parent.Mochila)
+local Viajes = require(script.Parent.Viajes)
 
 type Intento = {
 	id: string, piedra: BasePart, lleno: number, -- de 0 a 1
 	inicio: number, cupo: number, visto: number, -- cupo: jalones que se aceptan ahora mismo
 }
-
-local VIAJE = 0.45 -- lo que tarda la pantalla en ponerse blanca
 
 local Escondidas = {}
 local intentos: { [Player]: Intento } = {}
@@ -32,17 +31,6 @@ local ocupado: { [string]: number } = {} -- hasta cuándo hay alguien empuñando
 local function viva(id: string): ({ salida: BasePart, llegada: CFrame, pedestal: BasePart }?, string?)
 	local guarda = Config.Escondidas[id].guarda
 	return if guarda then mapa.guaridas[id] else nil, guarda
-end
--- Lo lleva lejos en cuanto su pantalla se pone blanca. Mientras tanto, y al llegar, nada lo lastima.
-local function viajar(e: Jugadores.Estado, a: CFrame, tarda: number)
-	local j, ahora = e.jugador, os.clock()
-	e.quieto = ahora + tarda
-	e.entidad.invulnerable = math.max(e.entidad.invulnerable, ahora + tarda + 2)
-	task.delay(tarda, function()
-		if Jugadores.estado(j) == e and Jugadores.posicion(j) then
-			Jugadores.llevar(e, a)
-		end
-	end)
 end
 local function marcar(j: Player, id: string, si: boolean)
 	local suyas = despiertas[j] or {}
@@ -111,7 +99,7 @@ local function empezar(j: Player, id: string, piedra: BasePart)
 			Enemigos.despertar(guarda)
 		end
 		Combate.efecto("viaje", pos, { quien = j.UserId, familia = id })
-		viajar(e, g.llegada, VIAJE)
+		Viajes.llevar(e, g.llegada, Viajes.TARDA)
 		return
 	end
 	if tuya then
@@ -147,7 +135,7 @@ local function lograr(j: Player, x: Intento)
 		marcar(j, x.id, true)
 		Enemigos.despertar(guarda)
 		Combate.efecto("huye", x.piedra.Position, { quien = j.UserId, familia = x.id, piedra = x.piedra })
-		viajar(e, g.llegada, Config.Jalar.Huye)
+		Viajes.llevar(e, g.llegada, Config.Jalar.Huye)
 		return
 	end
 	escena(e, x.id, info.rareza, x.piedra)
@@ -180,35 +168,18 @@ local function jalar(j: Player, fuerza: unknown)
 	end
 end
 
-local function letrero(donde: BasePart, accion: string, que: string, f: (j: Player) -> ())
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = accion
-	prompt.ObjectText = que
-	prompt.HoldDuration = 0.4
-	prompt.MaxActivationDistance = 11
-	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode = Enum.KeyCode.T
-	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
-	prompt.Parent = donde
-	prompt.Triggered:Connect(f)
-end
-
 function Escondidas.iniciar(datos: Mapa.Datos)
 	mapa = datos
 	for id, piedra in mapa.escondidas do
-		letrero(piedra, "Sacar", "¿Un arma olvidada?", function(j)
+		Viajes.letrero(piedra, "Sacar", "¿Un arma olvidada?", function(j)
 			empezar(j, id, piedra)
 		end)
 		local g = viva(id)
 		if g then
 			local p = piedra.Position - piedra.CFrame.LookVector * 8 -- de vuelta frente a su piedra
 			local vuelta = CFrame.lookAt(Vector3.new(p.X, 4, p.Z), Vector3.new(piedra.Position.X, 4, piedra.Position.Z))
-			letrero(g.salida, "Volver", "Las ruinas", function(j)
-				local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
-				if e and pos and (pos - g.salida.Position).Magnitude < Config.Jalar.Radio + 4 then
-					Combate.efecto("viaje", pos, { quien = j.UserId, familia = id })
-					viajar(e, vuelta, VIAJE)
-				end
+			Viajes.letrero(g.salida, "Volver", "Las ruinas", function(j)
+				Viajes.cruzar(j, g.salida, vuelta, id)
 			end)
 		end
 	end

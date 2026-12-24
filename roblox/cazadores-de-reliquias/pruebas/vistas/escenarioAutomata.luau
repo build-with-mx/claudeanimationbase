@@ -1,0 +1,11 @@
+-- La Fundición Hundida: como se llega en el elevador, la colada del fondo, un engrane, la chatarra, el techo roto y la planta.
+escenario("JefeAutomata", function(toma)
+	toma("llegada", v3(3, 9, 56), v3(0, 14, -20))
+	toma("colada", v3(0, 9, -8), v3(0, 17, -60))
+	toma("engrane", v3(-6, 8, 8), v3(-60, 20, 34))
+	toma("horno", v3(10, 7, 20), v3(60, 14, 36))
+	toma("chatarra", v3(-26, 7, 12), v3(-52, 4, 28))
+	toma("elevador", v3(-14, 8, 14), v3(2, 7, 52))
+	toma("techo", v3(0, 7, 34), v3(0, 48, -26))
+	toma("planta", v3(0, 118, 2), v3(0, 0, 0), 62)
+end)

@@ -263,6 +263,7 @@ local PISTAS: { [string]: number } = {
 	batalla = 1837301451, -- Epic Battle Simulator (zona roja)
 	selva = 1846862498, -- Jungle Fight (Guardián)
 	tumba = 1836703883, -- Pharaohs Curse (Faraón)
+	fundicion = 1837779434, -- War Machine (Autómata)
 	guerra = 1848089099, -- Siege And Conquest (Señor de la Guerra)
 }
 local actual = ""
@@ -291,7 +292,7 @@ function Efectos.iniciar()
 	Dibujo.iniciar()
 	Ataques.iniciar()
 	Cine.iniciar()
-	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.guerra }
+	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra }
 	for _, m in Config.Memes do
 		table.insert(otros, m.sonido)
 	end

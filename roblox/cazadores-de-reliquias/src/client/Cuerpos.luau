@@ -829,6 +829,48 @@ local function espadaViva(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(0.8, 1.4, 0), codo = V(0.8, 0.6, 0), cadera = V(0.4, -0.5, 0), rodilla = V(0.4, -1.6, 0), mano = V(0.8, 0, 0), flota = true }, {}
 end
 
+-- ===== Autómata ===== : caldera con piernas de columna, un solo ojo y un solo brazo.
+local function robot(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
+	local h, pon = taller(m, s)
+	local cobre, laton, fierro, roca, ambar, claro, musgo = rgb(142, 78, 50), rgb(206, 156, 70), rgb(58, 58, 70), rgb(112, 114, 108), rgb(255, 182, 41), rgb(255, 233, 166), rgb(74, 100, 44)
+	pon("torso", V(0, 0.5, 0), V(4.2, 3.4, 3.4), cobre, METAL)
+	pon("torso", V(0, 0.5, 0), V(3.4, 3.6, 4), cobre, METAL)
+	for _, y in { -0.8, 1.7 } do
+		pon("torso", V(0, y, 0), V(4.4, 0.3, 3.6), laton, METAL)
+	end
+	pon("torso", V(0, -1.45, 0), V(3.9, 0.45, 3.4), laton, METAL)
+	pon("torso", V(0.3, 2.3, 0), V(4.6, 0.7, 3), roca)
+	pon("torso", V(0, 0.4, -1.95), V(0.3, 2.4, 2.4), laton, METAL, FRENTE, CIL)
+	pon("torso", V(0, 0.4, -2.02), V(0.3, 1.8, 1.8), ambar, NEON, FRENTE, CIL)
+	pon("torso", V(0, 0.4, -2.06), V(0.3, 0.8, 0.8), claro, NEON, FRENTE, CIL)
+	for k = -1, 1 do
+		pon("torso", V(k * 0.5, 0.4, -2.2), V(0.12, 1.9, 0.1), fierro, METAL)
+	end
+	for _, x in { 0.9, 2 } do
+		pon("torso", V(x, 3.1, 1.5), V(0.7, 1.7, 0.7), cobre, METAL)
+		pon("torso", V(x, 3.9, 1.5), V(0.9, 0.22, 0.9), laton, METAL)
+	end
+	pon("torso", V(-2, 2.7, 0.2), V(1.4, 0.3, 1.6), musgo, PASTO)
+	pon("torso", V(-2.7, 1.9, 0), V(1, 1.1, 1.1), fierro, METAL)
+	pon("cabeza", V(0, 3.1, -0.9), V(3, 1.6, 2.2), roca)
+	pon("cabeza", V(0, 3.1, -2), V(2.8, 0.66, 0.2), fierro, METAL)
+	pon("cabeza", V(-0.3, 3.1, -2.12), V(0.62, 0.62, 0.2), ambar, NEON)
+	pon("cabeza", V(-0.3, 3.1, -2.18), V(0.3, 0.3, 0.2), claro, NEON)
+	pon("cabeza", V(0, 2.5, -1.4), V(2.4, 0.5, 1.6), cobre, METAL)
+	pon("brazoD", V(3.2, 1.9, 0), V(2, 1.8, 2.2), roca)
+	pon("brazoD", V(3.3, 0.6, 0), V(1.2, 1.4, 1.3), cobre, METAL)
+	pon("antebrazoD", V(3.3, -0.6, 0), V(1.6, 1.8, 1.8), cobre, METAL)
+	pon("antebrazoD", V(3.3, -1.5, 0), V(0.8, 0.8, 0.8), fierro, METAL)
+	pon("antebrazoD", V(3.3, -2.5, -0.1), V(2, 1.8, 2.6), roca)
+	pon("antebrazoD", V(3.3, -2.5, -1.42), V(0.9, 0.9, 0.1), ambar, NEON)
+	for _, lado in { -1, 1 } do
+		local L = if lado == 1 then "D" else "I"
+		pon("pierna" .. L, V(lado * 1.2, -2.1, 0), V(1.6, 1.4, 1.6), roca)
+		pon("espinilla" .. L, V(lado * 1.2, -3.1, -0.15), V(2, 0.8, 2.3), roca)
+	end
+	return h, { hombro = V(2.6, 2.1, 0), codo = V(3.3, 0.3, 0), cadera = V(1.2, -1.5, 0), rodilla = V(1.2, -2.7, 0), mano = V(3.3, -2.5, 0) }, { zD = 4, cD = 6 }
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -839,6 +881,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return senorGuerra(m, s)
 	elseif tipo == "JefeAlba" then
 		return espadaViva(m, s)
+	elseif tipo == "JefeAutomata" then
+		return robot(m, s)
 	elseif tipo == "Saqueador" then
 		return saqueador(m, s)
 	elseif tipo == "Momia" then

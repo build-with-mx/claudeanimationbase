@@ -406,7 +406,7 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse" }
-	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Armas", "Equipo", ... } do
+	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Armas", "Equipo", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do
@@ -467,6 +467,7 @@ local BASES = {
 	JefeFaraon = M.CFrame.new(-306, 0, -260) * M.CFrame.Angles(0, math.rad(90), 0),
 	JefeGuerra = M.CFrame.new(306, 0, -260) * M.CFrame.Angles(0, math.rad(-90), 0),
 	JefeAlba = M.CFrame.new(-2000, 0, -560) * M.CFrame.Angles(0, math.rad(90), 0),
+	JefeAutomata = M.CFrame.new(2000, 0, -560) * M.CFrame.Angles(0, math.rad(-90), 0),
 }
 local function escenario(tipo, extras)
 	vestir(tipo)
@@ -498,7 +499,7 @@ local function escenario(tipo, extras)
 		local g = M.workspace.Enemigos:FindFirstChild(tipo)
 		local vis, luces = {}, {}
 		for _, x in M.workspace:GetDescendants() do
-			if x:IsA("BasePart") and g and (x.Position - g.Position).Magnitude < 26 and not x:IsDescendantOf(M.workspace.Mapa) and not x:IsDescendantOf(j.Character) then
+			if x:IsA("BasePart") and g and (x.Position - g.Position).Magnitude < 26 and not x:IsDescendantOf(M.workspace.Mapa) and not x:IsDescendantOf(j.Character) and x.Parent.Name ~= "Paisaje" then
 				vis[x] = x.Transparency x.Transparency = 1
 				for _, y in x:GetChildren() do -- su fuego y su luz tampoco
 					if (y:IsA("Light") or y:IsA("ParticleEmitter") or y:IsA("Fire")) and y.Enabled then luces[y] = true y.Enabled = false end
@@ -523,7 +524,7 @@ local function escenario(tipo, extras)
 	end)
 	-- con el jefe, desde la cámara del jugador
 	quieto(0)
-	local atras = if tipo == "JefeAlba" then 38 else 52 -- su torre es más chica
+	local atras = if tipo == "JefeAlba" then 38 elseif tipo == "JefeAutomata" then 36 else 52 -- su torre es más chica; en la Fundición más atrás está la jaula
 	ir(6, atras, 0, 0)
 	M.avanzar(1)
 	M.foto({ nombre = "jugador", gui = j })

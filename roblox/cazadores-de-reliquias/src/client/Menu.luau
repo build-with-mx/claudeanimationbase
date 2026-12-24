@@ -779,7 +779,8 @@ function PINTORES.Pruebas(): number
 	y = linea("2. Viaja al instante:", y + 52, ORO)
 	for i, l in {
 		{ "Refugio", "🏛️ Refugio" }, { "Altar", "🔮 Altar" }, { "Ruinas", "🌿 Ruinas" }, { "Roja", "☠️ Zona roja" }, { "JefePiedra", "🗿 Guardián" },
-		{ "JefeAlba", "⚔️ Alba viva" }, { "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" }, { "Guadana", "🌘 Guadaña" },
+		{ "JefeAlba", "⚔️ Alba viva" }, { "JefeFaraon", "💀 Faraón" }, { "JefeAutomata", "⚙️ Autómata" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" },
+		{ "Guadana", "🌘 Guadaña" }, { "Elevador", "⛓️ Elevador" },
 	} do
 		celda(l[2], i, 5, y, 36, PANEL, function()
 			pedir("ir", l[1])

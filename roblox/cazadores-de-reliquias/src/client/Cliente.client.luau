@@ -1023,8 +1023,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 	viaje = function(d)
 		if d.quien == yo.UserId then
 			Menu.cerrar()
-			Cine.viajar(Color3.fromRGB(255, 236, 226), 0.4)
-			Efectos.sonido("viento", nil, 1.4)
+			local baja = d.familia == "Elevador"
+			Cine.viajar(if baja then Color3.fromRGB(24, 18, 22) else Color3.fromRGB(255, 236, 226), 0.4)
+			Efectos.sonido(if baja then "cadenas" else "viento", nil, if baja then 0.8 else 1.4)
 		end
 	end,
 	rebote = function(d)
@@ -1298,7 +1299,7 @@ while true do
 	Interfaz.flecha(pos)
 	Cofres.revisar()
 	if pos then
-		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Pedestal, Config.Tumba, Config.Campo, Config.Ruinas } do
+		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Ruinas } do
 			if Config.dentro(z, pos) then
 				if z.nombre ~= zonaActual then
 					local clima = Config.Climas[z.clima]
@@ -1319,7 +1320,9 @@ while true do
 			local suyo = enemigos and enemigos:FindFirstChild(tipo)
 			local vida, entera = suyo and suyo:GetAttribute("Vida"), suyo and suyo:GetAttribute("VidaMax")
 			-- estés donde estés, para que nadie vuelva a un lugar que se quedó furioso
-			Lugares.furia(tipo, type(vida) == "number" and type(entera) == "number" and vida < entera * 0.5)
+			local enojado = type(vida) == "number" and type(entera) == "number" and vida < entera * 0.5
+			Lugares.furia(tipo, enojado)
+			Paisaje.furia(tipo, enojado)
 			if info and suyo and Config.dentro(info.zona, pos) then
 				jefe = suyo
 			end

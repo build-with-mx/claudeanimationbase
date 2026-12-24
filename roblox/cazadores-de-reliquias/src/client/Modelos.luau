@@ -624,6 +624,7 @@ local roca, clara, negra, brasaOro, musgo = rgb(66, 70, 82), rgb(92, 96, 108), r
 local azul, dorado, verde, venda = rgb(36, 46, 104), rgb(228, 176, 66), rgb(150, 255, 100), rgb(200, 182, 146)
 local marfil, noche, rosa, miel = rgb(238, 226, 206), rgb(38, 40, 84), rgb(255, 143, 163), rgb(255, 194, 122)
 local bronce, filo, brasa, morado = rgb(104, 80, 54), rgb(166, 124, 68), rgb(255, 118, 36), rgb(48, 30, 92)
+local cobre, laton, fierro, ambar = rgb(142, 78, 50), rgb(206, 156, 70), rgb(58, 58, 70), rgb(255, 182, 41)
 
 -- Frente = -Z. Medidas para una cabeza de 1.2 de alto.
 local CASCOS: { [string]: (Pon) -> () } = {
@@ -706,6 +707,20 @@ CASCOS.JefeAlba = function(pon: Pon) -- yelmo alado, con la cara libre
 		end
 	end
 end
+CASCOS.JefeAutomata = function(pon: Pon) -- caldera con su visor y chimenea
+	pon(V(1.44, 0.7, 1.5), P(0, 0.42, 0), cobre, METAL)
+	pon(V(1.2, 0.3, 1.24), P(0, 0.88, 0), cobre, METAL)
+	pon(V(1.52, 0.14, 1.58), P(0, 0.12, 0), laton, METAL)
+	pon(V(1.2, 0.34, 0.12), P(0, 0.42, -0.76), fierro, METAL)
+	pon(V(0.36, 0.36, 0.14), P(0.26, 0.42, -0.8), ambar)
+	pon(V(0.42, 0.44, 0.42), P(-0.28, 1.16, 0.2), cobre, METAL)
+	pon(V(0.54, 0.14, 0.54), P(-0.28, 1.4, 0.2), laton, METAL)
+	pon(V(1.28, 0.9, 0.22), P(0, -0.12, 0.7), cobre, METAL)
+	for _, x in { -1, 1 } do
+		pon(V(0.2, 0.8, 0.7), P(x * 0.72, -0.1, 0.1), cobre, METAL)
+		pon(V(0.16, 0.7, 0.7), P(x * 0.84, 0.3, 0.1), laton, METAL, CIL)
+	end
+end
 -- Hombreras: una por brazo (x = lado). El origen es el centro del brazo, que mide 1.17 de alto.
 local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 	JefePiedra = function(pon, x)
@@ -738,6 +753,13 @@ HOMBRERAS.JefeAlba = function(pon: Pon, x: number)
 	end
 	pon(V(0.46, 0.46, 0.14), P(x * 0.16, 0.5, -0.76) * ROMBO, dorado, METAL)
 	pon(V(0.26, 0.26, 0.14), P(x * 0.16, 0.5, -0.8) * ROMBO, rosa)
+end
+HOMBRERAS.JefeAutomata = function(pon: Pon, x: number)
+	pon(V(1.5, 0.9, 1.5), P(x * 0.2, 0.42, 0), cobre, METAL)
+	pon(V(1.56, 0.16, 1.56), P(x * 0.2, 0.86, 0), laton, METAL)
+	pon(V(0.14, 0.9, 0.9), P(x * 1, 0.4, 0), laton, METAL, CIL)
+	pon(V(0.18, 0.34, 0.34), P(x * 1.02, 0.4, 0), fierro, METAL)
+	pon(V(0.7, 0.12, 0.08), P(x * 0.2, 0.62, -0.78), ambar)
 end
 -- El del faraón no son hombreras sino un collar ancho sobre el pecho (origen: torso de 2 x 1.6).
 local function collar(pon: Pon)
@@ -839,12 +861,26 @@ CAPAS.JefeAlba = {
 	end,
 }
 
+CAPAS.JefeAutomata = { -- placas remachadas, una sobre otra
+	tela = rgb(96, 58, 44), orilla = laton, material = METAL,
+	fila = function(pon: Pon, i: number, ancho: number, alto: number)
+		pon(V(ancho * 0.96, 0.16, 0.24), P(0, alto * 0.42, 0.04), fierro, METAL)
+		if i == 3 then -- el engrane en la espalda
+			pon(V(1, 1, 0.08), P(0, 0.05, 0.1), laton, METAL)
+			pon(V(1, 1, 0.08), P(0, 0.05, 0.11) * ROMBO, laton, METAL)
+			pon(V(0.5, 0.5, 0.08), P(0, 0.05, 0.15), ambar)
+		elseif i % 2 == 0 then
+			pon(V(0.5, 0.12, 0.08), P(if i == 2 then 0.4 else -0.4, -0.05, 0.08), ambar)
+		end
+	end,
+}
+
 local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 	local p = personaje:FindFirstChild(r15) or personaje:FindFirstChild(r6)
 	return if p and p:IsA("BasePart") then p else nil
 end
 
-local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba" } -- cómo se llaman sus piezas
+local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata" } -- cómo se llaman sus piezas
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")

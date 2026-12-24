@@ -300,6 +300,20 @@ function Obra.furia(p: BasePart, jefe: string, color: Color3)
 	p:SetAttribute("Furia_" .. jefe, color)
 end
 
+-- Este engrane da vueltas en su eje Z: `lento` grados por segundo, y `rapido` cuando ese jefe baja de media vida (client/Paisaje).
+function Obra.gira(p: BasePart, jefe: string, lento: number, rapido: number)
+	p:SetAttribute("Gira", Vector3.new(lento, rapido, 0))
+	p:SetAttribute("GiraCon", jefe)
+end
+-- Metal fundido: sus dos colores de luz se turnan (client/Paisaje).
+function Obra.hierve(p: BasePart)
+	p:SetAttribute("Hierve", true)
+end
+-- Ese jefe se la lleva en su segunda fase: Enemigos la quita y la regresa; lo que la viste lo maneja client/Paisaje.
+function Obra.suya(p: BasePart, jefe: string)
+	p:SetAttribute("Suya", jefe)
+end
+
 -- Marca invisible hacia donde apunta la flecha de la misión.
 function Obra.marca(nombre: string, cf: CFrame)
 	Obra.vacio(nombre, Vector3.new(20, 1, 4), cf)

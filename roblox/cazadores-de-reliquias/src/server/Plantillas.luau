@@ -28,7 +28,7 @@ local CHICOS: { [string]: { cuerpo: number, arma: Arma? } } = {
 }
 -- Juegos de piezas sueltas y cuánto crecen respecto a como se esculpieron: los riscos se hacen chicos para no gastar triángulos,
 -- las armas grandes para que tengan más detalle.
-local JUEGOS: { [string]: number } = { Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Armas = 0.5, Equipo = 0.5 }
+local JUEGOS: { [string]: number } = { Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Fundicion = 1, Armas = 0.5, Equipo = 0.5 }
 -- articulación, pieza que mueve, de qué cuelga y el punto donde gira
 local R15 = {
 	{ "Root", "LowerTorso", "" }, { "Waist", "UpperTorso", "LowerTorso" }, { "Neck", "Head", "UpperTorso" },

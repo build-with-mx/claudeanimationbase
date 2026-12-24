@@ -9,6 +9,7 @@ local Materiales = require(Compartido:WaitForChild("Materiales"))
 local Obra = require(script.Parent.Obra)
 local Campamentos = require(script.Parent.Campamentos)
 local EscenarioAlba = require(script.Parent.EscenarioAlba)
+local EscenarioFundicion = require(script.Parent.EscenarioFundicion)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
@@ -18,6 +19,7 @@ export type Datos = {
 	carpeta: Folder, cofres: { Cofre }, enemigos: { { tipo: string, pos: Vector3 } },
 	altar: Vector3, escondidas: { [string]: BasePart },
 	guaridas: { [string]: EscenarioAlba.Guarida }, -- de cada arma escondida que hay que vencer: dónde se pelea
+	fundicion: { bajada: BasePart, vuelta: CFrame, salida: BasePart, llegada: CFrame }, -- por dónde se baja con el Autómata, y por dónde se regresa
 }
 
 local Mapa = {}
@@ -637,6 +639,10 @@ function Mapa.construir(): Datos
 	secretos(camara)
 	sembrar(28, 175, 445, QUEMADA, false)
 	colosos()
+	local hundida = Config.Fundicion
+	local sala = EscenarioFundicion.construir(CFrame.new((hundida.x0 + hundida.x1) / 2, 0, (hundida.z0 + hundida.z1) / 2) * CFrame.Angles(0, math.rad(-90), 0))
+	local mira = CFrame.Angles(0, math.rad(114), 0) -- hacia quien sale del refugio
+	local entrada = EscenarioFundicion.entrada(CFrame.new(122, 0, -116) * mira, CFrame.new(142, 0, -86) * mira)
 	for x = -190, 190, 20 do -- borde bien visible
 		if math.abs(x) > 12 then
 			local poste = pieza("BordeRojo", Vector3.new(2, 9, 2), CFrame.new(x, 4.5, 140), rojo, Enum.Material.Neon)
@@ -650,7 +656,10 @@ function Mapa.construir(): Datos
 
 	f:SetAttribute("Cofres", #cofres) -- para que cada cliente sepa cuándo ya le llegaron todos
 	f:SetAttribute("Trajes", Obra.trajes())
-	return { carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba } }
+	return {
+		carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba },
+		fundicion = { bajada = entrada.bajada, vuelta = entrada.vuelta, salida = sala.salida, llegada = sala.llegada },
+	}
 end
 
 return Mapa

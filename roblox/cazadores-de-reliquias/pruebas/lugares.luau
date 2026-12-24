@@ -16,7 +16,7 @@ local function igual(a, b) return math.abs(a.R - b.R) + math.abs(a.G - b.G) + ma
 
 -- ===== Luz, cielo y música de cada zona =====
 local pistas = {}
-for _, z in { { "Pueblo", 0, 30 }, { "Ruinas", 0, -150 }, { "Templo", 0, -500 }, { "Tumba", -246, -260 }, { "Campo", 246, -260 }, { "ZonaRoja", 0, 170 }, { "Pueblo", 0, 30 } } do
+for _, z in { { "Pueblo", 0, 30 }, { "Ruinas", 0, -150 }, { "Templo", 0, -500 }, { "Tumba", -246, -260 }, { "Campo", 246, -260 }, { "Fundicion", 1955, -560 }, { "ZonaRoja", 0, 170 }, { "Pueblo", 0, 30 } } do
 	e.entidad.invulnerable = 1e9
 	teletransportar(j, z[2], z[3]) M.avanzar(4)
 	local c = Config.Climas[Config[z[1]].clima]
@@ -35,12 +35,12 @@ local distintas = {}
 for _, p in pistas do distintas[p] = true end
 local n = 0
 for _ in distintas do n += 1 end
-revisar("Cinco músicas distintas", n == 5, n)
+revisar("Seis músicas distintas", n == 6, n)
 
 -- ===== Cada arena: se entra caminando, no se sale trepando y todos los rincones donde se pelea tienen piso =====
 local bajos = 0
 for _, p in mapa:GetDescendants() do if p:IsA("BasePart") then bajos += 1 end end
-revisar("El mundo entero cabe en un celular", bajos < 2950, `{bajos} piezas`)
+revisar("El mundo entero cabe en un celular", bajos < 3150, `{bajos} piezas`)
 local filtro = { FilterDescendantsInstances = { mapa } }
 for tipo, entrada in { JefePiedra = "EntradaTemplo", JefeFaraon = "EntradaTumba", JefeGuerra = "EntradaCampo" } do
 	local base, zona = BASES[tipo], Config.Enemigos[tipo].jefe.zona

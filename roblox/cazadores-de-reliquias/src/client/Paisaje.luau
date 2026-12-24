@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
@@ -102,7 +103,7 @@ local function vuelta(suerte: Random): CFrame
 end
 
 -- La misma roca en cada tierra, con sus símbolos: arenisca en la del Faraón, basalto en la fortaleza, quemada en la zona roja y clara
--- en la torre de Alba, que queda aparte.
+-- en la torre de Alba, que queda aparte. La Fundición está hecha a su medida: no lleva baño.
 local TIERRAS = {
 	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
 	basalto = { tinte = Color3.fromRGB(148, 122, 150), luz = Color3.fromRGB(255, 86, 40) },
@@ -110,7 +111,7 @@ local TIERRAS = {
 	alba = { tinte = Color3.fromRGB(255, 226, 212), luz = Color3.fromRGB(255, 143, 163) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
-	local t = if p.X < -1000 then TIERRAS.alba elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
+	local t = if p.X > 1000 then nil elseif p.X < -1000 then TIERRAS.alba elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
 	end
@@ -212,7 +213,10 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 }
 
 -- ===== Lo que se cubre =====
-type Guia = { que: string, cf: CFrame, mas: Vector3, luz: Color3?, bloques: { BasePart } }
+type Guia = {
+	que: string, cf: CFrame, mas: Vector3, luz: Color3?, bloques: { BasePart },
+	gira: Vector3?, con: string?, hierve: boolean, suya: string?, -- lo que hace además de estar ahí (ver Obra)
+}
 local guias: { Guia } = {}
 local function leerMapa(mapa: Instance)
 	local grupos: { [number]: { BasePart } } = {}
@@ -231,12 +235,121 @@ local function leerMapa(mapa: Instance)
 	for _, l in lideres do
 		local que, cf, mas, luz = l.p:GetAttribute("Traje"), l.p:GetAttribute("TrajeEn"), l.p:GetAttribute("TrajeMas"), l.p:GetAttribute("TrajeLuz")
 		if type(que) == "string" and typeof(cf) == "CFrame" and typeof(mas) == "Vector3" then
-			table.insert(guias, { que = que, cf = cf, mas = mas, luz = if typeof(luz) == "Color3" then luz else nil, bloques = grupos[l.grupo] })
+			local gira, con, suya = l.p:GetAttribute("Gira"), l.p:GetAttribute("GiraCon"), l.p:GetAttribute("Suya")
+			table.insert(guias, {
+				que = que, cf = cf, mas = mas, luz = if typeof(luz) == "Color3" then luz else nil, bloques = grupos[l.grupo],
+				gira = if typeof(gira) == "Vector3" then gira else nil, con = if type(con) == "string" then con else nil,
+				hierve = l.p:GetAttribute("Hierve") == true, suya = if type(suya) == "string" then suya else nil,
+			})
 		end
 	end
 	table.sort(guias, function(a: Guia, b: Guia) -- lo de cerca del refugio, primero
 		return a.cf.Position.Magnitude < b.cf.Position.Magnitude
 	end)
+end
+
+-- ===== Lo que se mueve ===== : engranes que dan vueltas, metal que hierve y la chatarra que un jefe se lleva.
+type Engrane = { partes: { BasePart }, bases: { CFrame }, cf: CFrame, vel: Vector3, con: string, prisa: number, giro: number }
+export type Monton = { cf: CFrame, partes: { BasePart } }
+local engranes: { Engrane } = {}
+local hervores: { { a: BasePart, b: BasePart, ca: Color3, cb: Color3 } } = {}
+local brillos: { [string]: { { p: BasePart, calma: Color3, furia: Color3 } } } = {} -- lo que brilla en las piezas marcadas con Obra.furia
+local montones: { [string]: { Monton } } = {}
+local llevados: { [string]: boolean } = {}
+local prisas: { [string]: boolean } = {} -- jefes enojados: con ellos los engranes corren
+local aqui = "" -- el clima en que estás: lo de un lugar que no se ve no se mueve
+local LEJOS = "Fundicion" -- sólo ahí hay cosas de éstas
+
+local function animar(g: Guia, puestas: { BasePart })
+	local vel, con, suya = g.gira, g.con, g.suya
+	if vel and con then
+		local bases = {}
+		for i, p in puestas do
+			bases[i] = g.cf:ToObjectSpace(p.CFrame)
+		end
+		table.insert(engranes, { partes = puestas, bases = bases, cf = g.cf, vel = vel, con = con, prisa = 0, giro = 0 })
+	end
+	if g.hierve then
+		local luces: { BasePart } = {}
+		for _, p in puestas do
+			if p.Material == Enum.Material.Neon then
+				table.insert(luces, p)
+			end
+		end
+		if #luces > 1 then
+			table.insert(hervores, { a = luces[1], b = luces[2], ca = luces[1].Color, cb = luces[2].Color })
+		end
+	end
+	for _, b in g.bloques do
+		for nombre, color in b:GetAttributes() do
+			local jefe = string.match(nombre, "^Furia_(.+)$")
+			if jefe and typeof(color) == "Color3" then
+				local lista = brillos[jefe] or {}
+				for _, p in puestas do
+					if p.Material == Enum.Material.Neon then
+						table.insert(lista, { p = p, calma = p.Color, furia = color })
+						if prisas[jefe] then
+							p.Color = color
+						end
+					end
+				end
+				brillos[jefe] = lista
+			end
+		end
+	end
+	if suya then
+		local lista = montones[suya] or {}
+		table.insert(lista, { cf = g.cf, partes = puestas })
+		montones[suya] = lista
+		if llevados[suya] then
+			for _, p in puestas do
+				p.Parent = nil
+			end
+		end
+	end
+end
+local volteado, cuando = false, 0
+local function mover(dt: number)
+	if aqui ~= LEJOS then
+		return
+	end
+	for _, e in engranes do
+		e.prisa += ((if prisas[e.con] then 1 else 0) - e.prisa) * math.min(1, dt * 1.6)
+		e.giro += (e.vel.X + (e.vel.Y - e.vel.X) * e.prisa) * dt
+		local cf = e.cf * CFrame.Angles(0, 0, math.rad(e.giro))
+		for i, p in e.partes do
+			p.CFrame = cf * e.bases[i]
+		end
+	end
+	cuando += dt
+	if cuando > 0.22 then -- dos cuadros y ya: así se mueve el metal en los juegos de pixel art
+		cuando, volteado = 0, not volteado
+		for _, h in hervores do
+			h.a.Color, h.b.Color = if volteado then h.cb else h.ca, if volteado then h.ca else h.cb
+		end
+	end
+end
+-- ¿Está enojado ese jefe? Sus engranes corren y lo que brilla en su sala cambia de color (los bloques los cambia Lugares).
+function Paisaje.furia(jefe: string, enojado: boolean)
+	if (prisas[jefe] or false) ~= enojado then
+		prisas[jefe] = enojado
+		for _, b in brillos[jefe] or {} do
+			TweenService:Create(b.p, TweenInfo.new(1.2, Enum.EasingStyle.Sine), { Color = if enojado then b.furia else b.calma }):Play()
+		end
+	end
+end
+-- Quita o regresa los montones que ese jefe se lleva en su segunda fase. Devuelve dónde están, para que su animación los haga volar.
+function Paisaje.montones(jefe: string, estan: boolean): { Monton }
+	local lista = montones[jefe] or {}
+	if llevados[jefe] ~= not estan then
+		llevados[jefe] = not estan
+		for _, m in lista do
+			for _, p in m.partes do
+				p.Parent = if estan then carpeta else nil
+			end
+		end
+	end
+	return lista
 end
 
 -- Cubre todo lo que ya se pueda con las piezas que han llegado.
@@ -255,7 +368,7 @@ local function vestir()
 			if traje then
 				traje.hacer(g.cf, g.mas, g.luz or luz, suerte)
 			else
-				poner(g.que, g.cf, g.mas, g.luz or luz, tinte)
+				animar(g, poner(g.que, g.cf, g.mas, g.luz or luz, tinte))
 			end
 			for _, b in g.bloques do
 				ocultar(b)
@@ -288,7 +401,7 @@ local function sembrar(sitios: { Guia })
 	local cuanto = if UserInputService.TouchEnabled then 0.5 else 1
 	-- matas al pie de cada cosa: así parece que llevan siglos ahí
 	for _, g in sitios do
-		local p, radio = g.cf.Position, if g.que == "Risco" then 0 elseif g.que == "Arco" then 17 elseif string.find(g.que, "Muro") then 5 else 4.6
+		local p, radio = g.cf.Position, if g.que == "Risco" then 0 elseif g.que == "Arco" then 17 elseif g.que == "BrazoCaido" then 12 elseif string.find(g.que, "Muro") then 5 else 4.6
 		if p.Z > 100 or math.abs(p.X) > 215 or p.Z < -478 then
 			continue -- la zona roja y las arenas no son de pasto
 		end
@@ -445,17 +558,22 @@ end
 -- ===== Lo que trae el aire de cada lugar =====
 type Mota = { dibujo: string, colores: { Color3 }?, tam: number, vida: number, ritmo: number, vel: number, cae: Vector3, luz: number, gira: boolean? }
 local rgb = Color3.fromRGB
+local HUMOS: { Mota } = {
+	{ dibujo = "Rombo", colores = { rgb(255, 214, 120), rgb(255, 110, 36) }, tam = 0.3, vida = 6, ritmo = 6, vel = 1.6, cae = V(0.4, 1.4, 0.2), luz = 1 },
+	{ dibujo = "Luciernaga", colores = { rgb(255, 236, 196) }, tam = 0.24, vida = 8, ritmo = 6, vel = 0.7, cae = V(0.1, -0.1, 0.1), luz = 0.6 }, -- polvo a contraluz
+}
 local BRASAS: { Mota } = { { dibujo = "Rombo", colores = { rgb(255, 206, 110), rgb(255, 96, 36) }, tam = 0.34, vida = 6, ritmo = 9, vel = 2, cae = V(0.8, 1.6, 0.4), luz = 1 } }
 local MOTAS: { Mota } = { { dibujo = "Luciernaga", colores = { rgb(255, 236, 176) }, tam = 0.3, vida = 7, ritmo = 5, vel = 0.8, cae = V(0.2, 0.1, 0.1), luz = 1 } }
 local AIRE: { [string]: { Mota } } = {
 	Ruinas = { { dibujo = "Hoja", tam = 1.1, vida = 9, ritmo = 1.6, vel = 1.6, cae = V(0.7, -1.1, 0.35), luz = 0 }, MOTAS[1] },
 	Selva = { { dibujo = "Luciernaga", colores = { rgb(196, 255, 150), rgb(80, 240, 214) }, tam = 0.55, vida = 7, ritmo = 9, vel = 1.4, cae = Vector3.zero, luz = 1 } },
-	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS,
+	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS, Fundicion = HUMOS,
 	Alba = { { dibujo = "Rombo", colores = { rgb(255, 214, 160), rgb(255, 143, 163) }, tam = 0.4, vida = 8, ritmo = 8, vel = 1.2, cae = V(0.6, 0.5, 0.2), luz = 1 } },
 }
 local nube: Part? = nil
 -- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.
 function Paisaje.aire(clima: string)
+	aqui = clima
 	local vieja = nube
 	if vieja then
 		for _, e in vieja:GetChildren() do
@@ -481,13 +599,13 @@ function Paisaje.aire(clima: string)
 			end
 		end)
 	end
-	-- Los rayos de luna del templo sólo se ven desde adentro: miden más que los muros y desde fuera parecen tubos blancos.
+	-- Los rayos de luz sólo se ven desde adentro de su lugar: miden más que los muros y desde fuera parecen tubos blancos.
 	local mapa = workspace:FindFirstChild("Mapa")
 	for _, rayo in if mapa then mapa:GetChildren() else {} do
 		if rayo.Name == "RayoDeLuna" then
 			for _, v in rayo:GetChildren() do
 				if v:IsA("Beam") then
-					v.Enabled = clima == "Selva"
+					v.Enabled = clima == (rayo:GetAttribute("Clima") or "Selva")
 				end
 			end
 		end
@@ -531,6 +649,7 @@ end
 function Paisaje.iniciar()
 	carpeta.Parent = workspace
 	RunService.Heartbeat:Connect(avanzar)
+	RunService.Heartbeat:Connect(mover)
 	task.spawn(function()
 		local mapa = workspace:WaitForChild("Mapa", 60)
 		if not mapa then
@@ -546,7 +665,7 @@ function Paisaje.iniciar()
 			task.wait(0.2)
 		end
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas" } do
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

@@ -362,6 +362,9 @@ local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
 	faraon = function(p)
 		return (p.vencidos.JefeFaraon or 0) > 0
 	end,
+	automata = function(p)
+		return (p.vencidos.JefeAutomata or 0) > 0
+	end,
 	guerra = function(p)
 		return (p.vencidos.JefeGuerra or 0) > 0
 	end,

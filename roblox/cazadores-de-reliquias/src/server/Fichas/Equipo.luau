@@ -1,4 +1,4 @@
--- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 8372e990f3109727.
+-- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 4b0331285a39e7c7.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 3.7515,
@@ -63,5 +63,23 @@ return {
 		{ n = "CapaAlba6_luz", de = "CapaAlba6", centro = V(0, -1.0625, 0), luz = C("#FFC27A") },
 		{ n = "CapaAlba6_luz2", de = "CapaAlba6", centro = V(0.375, -1.6875, 0), luz = C("#FF8FA3") },
 		{ n = "CapaAlba6", de = "CapaAlba6", centro = V(0, -0.5, 0), junta = "CapaAlba6", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoAutomata", de = "CascoAutomata", centro = V(0, 1.0625, -0.1875), junta = "CascoAutomata", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoAutomata_luz", de = "CascoAutomata", centro = V(0.4375, 2.125, -0.1875), luz = C("#FFB629") },
+		{ n = "CascoAutomata_luz2", de = "CascoAutomata", centro = V(0.3125, 0.875, -0.1875), luz = C("#FFE9A6") },
+		{ n = "HombreraAutomata", de = "HombreraAutomata", centro = V(0.6875, 1.1875, 0), junta = "HombreraAutomata", padre = "", pivote = V(0, 0, 0) },
+		{ n = "HombreraAutomata_luz", de = "HombreraAutomata", centro = V(0.625, 1.375, 0), luz = C("#FFB629") },
+		{ n = "CapaAutomata1", de = "CapaAutomata1", centro = V(0, -0.8125, 0.125), junta = "CapaAutomata1", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata1_luz", de = "CapaAutomata1", centro = V(0, -0.75, 0.4375), luz = C("#FFB629") },
+		{ n = "CapaAutomata2", de = "CapaAutomata2", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata2", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata2_luz", de = "CapaAutomata2", centro = V(0, -1.5625, 0.25), luz = C("#FFB629") },
+		{ n = "CapaAutomata3", de = "CapaAutomata3", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata3", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata3_luz", de = "CapaAutomata3", centro = V(0, -0.75, 0.3125), luz = C("#FFB629") },
+		{ n = "CapaAutomata3_luz2", de = "CapaAutomata3", centro = V(0, -0.75, 0.3125), luz = C("#FFE9A6") },
+		{ n = "CapaAutomata4", de = "CapaAutomata4", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata4", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata4_luz", de = "CapaAutomata4", centro = V(0, 0.0625, 0.25), luz = C("#FFB629") },
+		{ n = "CapaAutomata5", de = "CapaAutomata5", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata5", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata5_luz", de = "CapaAutomata5", centro = V(1.1875, -1.125, 0), luz = C("#FFB629") },
+		{ n = "CapaAutomata6", de = "CapaAutomata6", centro = V(0, -1.1875, 0.0625), junta = "CapaAutomata6", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata6_luz", de = "CapaAutomata6", centro = V(-0.5625, -1.375, 0.125), luz = C("#FFB629") },
 	},
 }

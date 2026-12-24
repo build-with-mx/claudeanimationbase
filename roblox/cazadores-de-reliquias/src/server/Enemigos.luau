@@ -92,6 +92,14 @@ local function repartir(m: Enemigo, nivelJefe: number)
 	end
 end
 
+-- Lo que un jefe se lleva en su segunda fase (Obra.suya): deja de estorbar, y vuelve cuando la pelea vuelve a empezar.
+local suyas: { [string]: { BasePart } } = {}
+local function acomodar(tipo: string, estan: boolean)
+	for _, p in suyas[tipo] or {} do
+		p.CanCollide, p.CanQuery = estan, estan
+	end
+end
+
 -- `familia`: lo que dio el último golpe; cada cliente dibuja una muerte distinta según eso.
 local function morir(m: Enemigo, familia: string?)
 	if not m.vivo then
@@ -148,6 +156,7 @@ end
 
 function crear(tipo: string, casa: Vector3): Enemigo
 	local info = Config.Enemigos[tipo]
+	acomodar(tipo, true)
 	local raiz = Instance.new("Part")
 	raiz.Name = tipo
 	raiz.Size = Vector3.new(info.radio * 2, info.altura, info.radio * 2)
@@ -214,6 +223,7 @@ local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
 	if furia and m.fase == 1 and plan.cambio then
 		m.fase, m.turno = 2, 0
 		plan.cambio(m, ahora)
+		acomodar(m.tipo, false)
 	else
 		local ataques = if furia then plan.furia else plan.calma
 		m.turno = m.turno % #ataques + 1
@@ -297,6 +307,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
 		m.raiz:SetAttribute("Fase", 1)
+		acomodar(m.tipo, true)
 		m.vidaMax = m.info.vida
 		m.vida = m.vidaMax
 		m.pos = m.casa
@@ -501,6 +512,14 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 end
 
 function Enemigos.iniciar(mapa: Mapa.Datos)
+	for _, p in mapa.carpeta:GetChildren() do
+		local de = p:GetAttribute("Suya")
+		if p:IsA("BasePart") and type(de) == "string" then
+			local lista = suyas[de] or {}
+			table.insert(lista, p)
+			suyas[de] = lista
+		end
+	end
 	for _, punto in mapa.enemigos do
 		crear(punto.tipo, punto.pos)
 	end

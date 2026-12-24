@@ -1,6 +1,6 @@
 # Cazadores de Reliquias
 
-Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y cuatro jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
+Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y cinco jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
 
 ## Cómo probarlo
 
@@ -14,7 +14,7 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni siquiera se crea el canal que la atiende.
 
 1. **Reliquia a la carta**: eliges cualquiera de las 14, su rareza, su nivel y su rework, y te la da en la mano (los poderes, sin pasar por el altar). También enseña cómo mueres con ella.
-2. **Viajes**: refugio, altar, ruinas, zona roja, los cuatro jefes y las tres armas escondidas.
+2. **Viajes**: refugio, altar, ruinas, zona roja, los cinco jefes, las tres armas escondidas y el elevador.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
 
 ## Controles
@@ -59,6 +59,7 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 | 🌿 Ruinas olvidadas | Norte | Centinelas, espíritus, cofres comunes y raros |
 | 🗿 Templo hundido | Final de las ruinas | Guardián de Piedra (nivel 5) |
 | 💀 Tumba del Faraón | Oeste de las ruinas | Faraón Maldito (nivel 12) |
+| ⚙️ La Fundición Hundida | Bajo tierra: se baja en el elevador que está junto a un brazo de máquina medio enterrado, entre el refugio y las ruinas (X 142, Z −86) | Autómata en Ruinas (nivel 16) |
 | 👹 Fortaleza en llamas | Este de las ruinas | Señor de la Guerra (nivel 20) |
 | ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
 
@@ -136,6 +137,7 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | 🗿 Guardián de Piedra | Templo hundido en la selva | De noche, con luna azul: patio de losas sobre agua turquesa, un rostro de piedra gigante con dos cascadas, ídolos, árboles y raíces enormes |
 | 🌅 Alba, la Espada Viviente | Pedestal del Alba | Lo alto de una torre rota sobre un mar de nubes al amanecer: un sol de oro en el piso, islas que flotan y las espadas de todos los que no pudieron con ella. Sólo se llega despertándola |
 | 💀 Faraón Maldito | Cámara funeraria | El único con techo: sala larga con pilares tallados, el Ojo de Horus en el piso, chacales, montañas de oro, arena que cae y un sarcófago colosal que se está abriendo |
+| ⚙️ Autómata en Ruinas | La Fundición Hundida | Sala redonda bajo tierra con el techo caído: engranes del tamaño de una casa que dan vueltas en los muros, un crisol que se vacía en un canal, rejillas con el horno encendido debajo y montones de chatarra. Sus columnas sirven para esconderse. Se baja y se sube en elevador |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres, una puerta con calavera y cuernos, una torre de asedio quemada y un eclipse |
 
 Cada uno avisa todo lo que va a hacer. Alba, el Faraón y el Señor de la Guerra, después de sus golpes grandes, **quedan con la guardia abierta** unos segundos: ahí reciben la mitad más de daño. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
@@ -187,11 +189,12 @@ Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si
 | Guardián de Piedra | 🪨 Runa de Roca | 20% | +10% → 20% de vida |
 | Alba, la Espada Viviente | 🗡️ Runa del Filo | 18% | +9% → 17% de daño con armas |
 | Faraón Maldito | 🪲 Runa del Escarabajo | 15% | +25% → 65% de monedas y +4% → 12% de suerte |
+| Autómata en Ruinas | ⚙️ Runa del Engranaje | 12% | +25% → 49% de energía y +5% → 9% de vida |
 | Señor de la Guerra | ⚔️ Runa de Guerra | 10% | +10% → 18% de daño |
 
-Las de los cinco jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
+Las de los cuatro jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
 
-El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 12 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
+El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 15 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
 
 ## PvP
 
@@ -231,7 +234,7 @@ Los cofres y las esencias nunca se venden por Robux.
    También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
 2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
 3. Para abrirlo a todos: otra vez **Archivo → Publicar**, **Continuar** y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance).
-4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay cuatro jefes y una zona roja para todos).
+4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay cinco jefes y una zona roja para todos).
 
 Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
 
@@ -253,12 +256,12 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
 | `src/shared/Iconos.luau` | Los 113 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
-| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
+| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Tacticas.luau`, `src/server/Jefes/` | Cómo pelea cada jefe: qué ataques elige y cuándo pegan |
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
-| `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas y exclusivos |
+| `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas, viajes a los lugares lejanos y exclusivos |
 | `src/server/Pruebas.luau` | Lo que hace la pestaña 🧪 Pruebas (sólo en Studio) |
 | `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan |
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
