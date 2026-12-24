@@ -9,6 +9,7 @@ Con `--vista` ejecuta las escenas de `pruebas/vistas/` y las dibuja en 3D (ver v
 haya en .herramientas/mallas (`<Tipo>.glb` y `<Tipo>.json`).
 Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehavior = Deferred): Roblox avisa que
 algún día será lo normal, así que las pruebas deben pasar de las dos formas.
+Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py).
 
 Necesita el `luau` que descarga herramientas/revisar.sh. No sustituye probar en Studio.
 """
@@ -67,13 +68,15 @@ def cielos() -> str:
 
 def main() -> None:
     vista, diferido = "--vista" in sys.argv, "--diferido" in sys.argv
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = [a for i, a in enumerate(sys.argv) if i and not a.startswith("--") and sys.argv[i - 1] != "--dato"]
+    datos = dict(d.split("=", 1) for i, d in enumerate(sys.argv) if sys.argv[i - 1] == "--dato")
     juego = Path(args[0]).resolve()
     proyecto = json.loads((juego / "default.project.json").read_text("utf-8"))
     arbol = desde_arbol(juego, proyecto["name"], proyecto["tree"], False)
     comun = juego / "pruebas/comun.luau"
     base = (
         "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
+        + f"M.datos = {{ {', '.join(f'[{json.dumps(k)}] = {json.dumps(v)}' for k, v in datos.items())} }}\n"
         + ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() + cielos() if vista else "") +
         "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )

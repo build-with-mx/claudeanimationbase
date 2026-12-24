@@ -949,7 +949,11 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Pixel.charco(d.forma, d.dur, d.tono)
 	end,
 	muro = function(d)
-		Pixel.muro(d)
+		if d.luz then
+			Pixel.ola(d)
+		else
+			Pixel.muro(d)
+		end
 	end,
 	barrido = function(d)
 		Pixel.barrido(d)

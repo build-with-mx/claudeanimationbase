@@ -69,7 +69,7 @@ for id in Config.Objetos do
 end
 revisar("Los objetos también", #mal == 0, table.concat(mal, ", "))
 
--- el equipo de los tres jefes
+-- el equipo de los jefes
 local feas = {}
 for _, jefe in Config.OrdenJefes do
 	M.lanzarEn("servidor", function() for _ = 1, 60 do J.premioJefe(a, jefe) end end) M.avanzar(0.4)

@@ -1,12 +1,14 @@
 -- La escalera de jefes: cada uno tiene que ser más difícil que el anterior. No basta con que pegue más: el jugador también
 -- crece, así que se mide con un robot del nivel recomendado de cada jefe, con equipo típico de ese nivel y sin pociones.
 -- Lo que cuenta es cuántas barras de vida le quita la pelea completa y cuánto tarda en caer: el promedio de varias peleas que
--- empiezan en distinto lugar, porque en una sola la suerte pesa mucho (del mismo jefe salen desde 5 hasta 9 barras).
+-- empiezan en distinto lugar, porque en una sola la suerte pesa mucho (del mismo jefe salen desde 5 hasta 9 barras). Aquí sólo
+-- caben tres por jefe, así que esto atrapa lo que esté fuera de su lugar. Que cada uno sea por lo menos 10% más difícil que el
+-- anterior se comprueba con muchas más: `herramientas/simulador/medir_jefes.py` corre esta misma prueba con `solo` y `veces`.
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Config, Runas = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Runas")
-local VECES = 2
+local SOLO, VECES = M.datos.solo, tonumber(M.datos.veces) or 3
 for _, x in Config.Enemigos do if x.jefe then x.reaparece = 4 else x.alerta = 0 end end
 
 -- en papel: todo sube y su runa es cada vez más difícil de sacar
@@ -33,6 +35,7 @@ M.avanzar(3)
 local function rareza(n) return if n < 8 then 2 elseif n < 16 then 3 elseif n < 24 then 4 elseif n < 34 then 5 elseif n < 42 then 6 else 7 end
 local previo
 for _, tipo in Config.OrdenJefes do
+	if SOLO and tipo ~= SOLO then continue end
 	local info = Config.Enemigos[tipo]
 	local n, z = info.jefe.nivel, info.jefe.zona
 	local e = J.estado(j)
@@ -49,7 +52,7 @@ for _, tipo in Config.OrdenJefes do
 		local h = hum(j)
 		local toda = h.MaxHealth
 		h.Health = toda
-		local turno, inicio = 0, M.tiempo()
+		local turno, inicio, llevaba = 0, M.tiempo(), barras
 		while jefe() and vivo(j) and M.tiempo() - inicio < 400 and #M.errores == 0 do
 			local b = jefe()
 			if not Config.dentro(z, raiz(j).Position) then teletransportar(j, cx, cz + 25) end
@@ -74,12 +77,13 @@ for _, tipo in Config.OrdenJefes do
 			if vivo(j) then h.Health = toda end -- sigue en pie: se cuenta lo que le quitó, no si cae
 		end
 		dura += (M.tiempo() - inicio) / VECES
+		if SOLO then print(string.format("PELEA %s %.3f %.1f %.3f", tipo, (barras - llevaba) * VECES, M.tiempo() - inicio, mayor)) end
 		if not jefe() then cayo += 1 end
 	end
 	revisar(`{info.nombre}: un robot de nivel {n} lo vence`, cayo == VECES and #M.errores == 0, string.format("%d s", dura))
 	revisar(`{info.nombre}: nada quita más de media vida de un golpe`, mayor <= 0.5, string.format("%.0f%%", mayor * 100))
 	if previo then
-		revisar(`{info.nombre} es más difícil que {previo.nombre}`, barras > previo.barras * 1.1 and dura > previo.dura,
+		revisar(`{info.nombre} no es más fácil que {previo.nombre}`, barras > previo.barras * 0.95 and dura > previo.dura * 0.95,
 			string.format("quita %.1f barras de vida en %d s; el otro, %.1f en %d s", barras, dura, previo.barras, previo.dura))
 	else
 		print(string.format("   {%s: quita %.1f barras de vida en %d s}", info.nombre, barras, dura))

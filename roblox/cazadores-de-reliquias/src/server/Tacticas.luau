@@ -313,10 +313,11 @@ end
 export type Muro = {
 	pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?,
 	dano: number, efecto: any, empuja: number?,
+	luz: boolean?, -- es una ola de luz (el filo de un tajo), no un muro de bloques
 }
 function Tacticas.muro(m: Enemigo, d: Muro)
 	local pos, dir = d.pos, d.dir
-	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono })
+	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	local salta = if d.alto < 5 then ALTA else d.alto

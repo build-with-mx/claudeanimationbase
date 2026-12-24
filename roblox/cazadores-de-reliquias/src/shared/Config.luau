@@ -183,7 +183,7 @@ Config.Enemigos = {
 		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado" },
 	},
 	JefeFaraon = {
-		nombre = "Faraón Maldito", vida = 4000, dano = 38, velocidad = 12, alerta = 85, correa = 110,
+		nombre = "Faraón Maldito", vida = 4400, dano = 40, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4 },
 	},

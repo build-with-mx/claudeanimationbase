@@ -1,6 +1,6 @@
 # Cazadores de Reliquias
 
-Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y tres jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
+Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y cuatro jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
 
 ## Cómo probarlo
 
@@ -14,7 +14,7 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni siquiera se crea el canal que la atiende.
 
 1. **Reliquia a la carta**: eliges cualquiera de las 14, su rareza, su nivel y su rework, y te la da en la mano (los poderes, sin pasar por el altar). También enseña cómo mueres con ella.
-2. **Viajes**: refugio, altar, ruinas, zona roja, los tres jefes y las tres armas escondidas.
+2. **Viajes**: refugio, altar, ruinas, zona roja, los cuatro jefes y las tres armas escondidas.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
 
 ## Controles
@@ -68,7 +68,7 @@ Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efec
 
 Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por cuadrito. El servidor las pide a Roblox al encender; **si alguna no llega, en su lugar queda la versión de bloques** y el juego sigue igual.
 
-- **Seres**: los 7 enemigos chicos, los 4 cofres y los 3 jefes, con piezas sueltas que se mueven, flotan y brillan.
+- **Seres**: los 7 enemigos chicos, los 4 cofres y los 4 jefes, con piezas sueltas que se mueven, flotan y brillan.
 - **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de la rareza.
 - **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
 - **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
@@ -119,11 +119,11 @@ El poder queda unido a ti. Para cambiarlo hay que ir al **altar del refugio**, p
 
 ## Armas escondidas
 
-No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar rápido) y tienen su escena. El menú → 🗝️ Secretos sólo da pistas. Ubicación (secreto del creador):
+No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar rápido) y tienen su escena. La Hoja del Alba además **está viva**: al sacarla de la piedra abre el ojo, se te va de las manos y te reta en su torre. Si la vences es tuya; si pierdes, vuelve a su piedra y puedes intentarlo otra vez. El menú → 🗝️ Secretos sólo da pistas. Ubicación (secreto del creador):
 
 | Arma | Dónde está | Pide |
 |---|---|---|
-| 🌅 Hoja del Alba (legendaria) | Rincón noroeste de las ruinas, puerta tapada con hiedra (X −186, Z −505) | Nivel 8, vencer al Guardián, Espada en nivel 5 |
+| 🌅 Hoja del Alba (legendaria) | Rincón noroeste de las ruinas, puerta tapada con hiedra (X −186, Z −505) | Nivel 8, vencer al Guardián, Espada en nivel 5… y vencerla a ella |
 | 🏹 Arco de Ra (mítico) | Tumba del Faraón, detrás de la puerta pintada del fondo a la izquierda; por debajo sale un hilo de sol (X −376, Z −188) | Nivel 14, vencer al Faraón, Lanza en nivel 7 |
 | 🌘 Guadaña del Olvido (secreta) | Cripta al oeste de la zona roja (X −187, Z 300) | Nivel 22, vencer al Señor de la Guerra, abrir 2 cofres infernales |
 
@@ -134,14 +134,16 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | Jefe | Escenario | Cómo es |
 |---|---|---|
 | 🗿 Guardián de Piedra | Templo hundido en la selva | De noche, con luna azul: patio de losas sobre agua turquesa, un rostro de piedra gigante con dos cascadas, ídolos, árboles y raíces enormes |
+| 🌅 Alba, la Espada Viviente | Pedestal del Alba | Lo alto de una torre rota sobre un mar de nubes al amanecer: un sol de oro en el piso, islas que flotan y las espadas de todos los que no pudieron con ella. Sólo se llega despertándola |
 | 💀 Faraón Maldito | Cámara funeraria | El único con techo: sala larga con pilares tallados, el Ojo de Horus en el piso, chacales, montañas de oro, arena que cae y un sarcófago colosal que se está abriendo |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres, una puerta con calavera y cuernos, una torre de asedio quemada y un eclipse |
 
-Cada uno avisa todo lo que va a hacer. El Faraón y el Señor de la Guerra, después de sus golpes grandes, **quedan con la guardia abierta** unos segundos: ahí reciben la mitad más de daño.
+Cada uno avisa todo lo que va a hacer. Alba, el Faraón y el Señor de la Guerra, después de sus golpes grandes, **quedan con la guardia abierta** unos segundos: ahí reciben la mitad más de daño. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
 
 | Jefe | Qué hace | Cuando baja de media vida |
 |---|---|---|
 | 🗿 Guardián de Piedra | Puños que flotan sobre ti y caen, tres martillazos con onda para saltar, anillo de orbes, y se hace bola y rueda | Se arrodilla y abre su ojo: rayo que persigue, lluvia de bloques y un estallido en ocho direcciones que va y vuelve |
+| 🌅 Alba, la Espada Viviente | Cae de punta desde el cielo, gira acostada por una franja, hace llover sus seis espadas y manda tajos de luz de ida y vuelta. Cada tanto cierra el ojo: si le pegas así, contesta con un giro | Suelta la roca y las cadenas, y aparece el caballero que la empuña: tajos en abanico, las seis espadas salen de sus alas como flechas, y el Juicio, donde se clava entre dos ondas y una cruz de luz |
 | 💀 Faraón Maldito | Gancho y mayal, plaga de escarabajos por casillas, muro de arena con dos huecos y sellos que revientan | Se le parte la máscara: rayo del cráneo que barre la sala, cerco de sus cuatro vasos y mordida de cobra |
 | 👹 Señor de la Guerra | Tajo de media luna, embestida con el escudo (si choca con sus propios picos se estrella) y cruz de obsidiana que le deja la espada atorada | Revienta su armadura y suelta el escudo: látigo en círculo, tijera de brazos de sombra y doble cruz |
 
@@ -151,15 +153,16 @@ Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien 
 
 ### Cada uno más difícil que el anterior
 
-No basta con que pegue más: el jugador también crece. Por eso `pruebas/escalera.luau` pone a un robot del nivel recomendado de cada jefe a pelear completo y mide cuántas barras de vida le quita y cuánto tarda en caer. Si uno no resulta más difícil que el anterior, la prueba falla. También revisa que ningún golpe quite más de media vida; si dos golpes de un jefe caen casi al mismo tiempo, sólo cuenta el más fuerte.
+No basta con que pegue más: el jugador también crece. Por eso `pruebas/escalera.luau` pone a un robot del nivel recomendado de cada jefe a pelear completo y mide cuántas barras de vida le quita y cuánto tarda en caer. Como en una sola pelea la suerte pesa mucho, `herramientas/simulador/medir_jefes.py` corre muchas de cada uno y se queja si alguno no es por lo menos 10% más difícil que el anterior. La prueba también revisa que ningún golpe quite más de media vida; si dos golpes de un jefe caen casi al mismo tiempo, sólo cuenta el más fuerte.
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 2,200 | 26 | 5.8 barras | 64 s |
-| Faraón Maldito | 12 | 4,000 | 38 | 8.7 barras | 77 s |
-| Señor de la Guerra | 20 | 7,000 | 60 | 11.7 barras | 102 s |
+| Guardián de Piedra | 5 | 2,200 | 26 | 5.5 barras | 63 s |
+| Alba, la Espada Viviente | 8 | 2,800 | 30 | 6.7 barras | 69 s |
+| Faraón Maldito | 12 | 4,400 | 40 | 8.8 barras | 84 s |
+| Señor de la Guerra | 20 | 7,000 | 60 | 11.4 barras | 103 s |
 
-(El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
+(Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 
 ### Lo que sueltan
 
@@ -182,12 +185,13 @@ Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si
 | Jefe | Runa | Cae | Qué da (nivel I → V) |
 |---|---|---|---|
 | Guardián de Piedra | 🪨 Runa de Roca | 20% | +10% → 20% de vida |
+| Alba, la Espada Viviente | 🗡️ Runa del Filo | 18% | +9% → 17% de daño con armas |
 | Faraón Maldito | 🪲 Runa del Escarabajo | 15% | +25% → 65% de monedas y +4% → 12% de suerte |
 | Señor de la Guerra | ⚔️ Runa de Guerra | 10% | +10% → 18% de daño |
 
-Las de los seis jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
+Las de los cinco jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
 
-El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 9 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
+El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 12 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
 
 ## PvP
 
@@ -227,7 +231,7 @@ Los cofres y las esencias nunca se venden por Robux.
    También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
 2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
 3. Para abrirlo a todos: otra vez **Archivo → Publicar**, **Continuar** y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance).
-4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay tres jefes y una zona roja para todos).
+4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay cuatro jefes y una zona roja para todos).
 
 Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
 
@@ -274,6 +278,7 @@ herramientas/revisar.sh roblox/cazadores-de-reliquias                           
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias                # lógica con robots
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferido     # igual, con las señales diferidas
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista        # imágenes aproximadas
+python3 herramientas/simulador/medir_jefes.py roblox/cazadores-de-reliquias            # qué tan difícil es cada jefe
 python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias                  # genera el .rbxlx
 ```
 

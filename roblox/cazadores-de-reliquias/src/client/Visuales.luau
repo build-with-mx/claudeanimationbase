@@ -48,6 +48,7 @@ type Cuerpo = {
 	jefe: Marioneta.Jefe?, -- sólo los jefes con guion: se mueven y caen a su manera
 	roto: boolean?, -- su guion falló: se queda con el cuerpo de bloques
 	abierto: { h: Highlight, chispa: number }?, -- el jefe tiene la guardia abierta: contorno dorado y cuadritos que suben
+	velo: { h: Highlight, f: number }?, -- el jefe se cubre: queda a oscuras
 	piso: number, -- a qué altura va su centro cuando está parado
 }
 local yo = Players.LocalPlayer
@@ -1074,9 +1075,11 @@ local function teTapa(c: Cuerpo, ojo: Vector3, tu: Vector3): boolean
 	local alto = ojo.Y + (tu.Y - ojo.Y) * t / largo
 	return (rel - hacia / largo * t).Magnitude < info.radio and alto < centro.Y + info.altura / 2 + 1
 end
-local function aclarar(c: Cuerpo, si: boolean, dt: number)
+-- Y aunque él no te tape, una pieza suya que pasa pegada a la cámara (una espada o un puño que vuela) sí: esa se aclara sola.
+local PEGADA = 7
+local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: boolean)
 	local meta = if si then 0.8 else 0
-	if c.claro == meta then
+	if c.claro == meta and not (toca and c.jefe) then
 		return
 	end
 	c.claro += (meta - c.claro) * (1 - math.exp(-14 * dt))
@@ -1084,7 +1087,41 @@ local function aclarar(c: Cuerpo, si: boolean, dt: number)
 		c.claro = meta
 	end
 	for _, h in c.huesos do
-		h.p.LocalTransparencyModifier = c.claro
+		local p, claro = h.p, c.claro
+		if c.jefe then
+			local m, l = p.Size / 2, p.CFrame:PointToObjectSpace(ojo)
+			local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
+			claro = math.max(claro, 0.95 * math.clamp(1 - separa / PEGADA, 0, 1))
+		end
+		if p.LocalTransparencyModifier ~= claro then
+			p.LocalTransparencyModifier = claro
+		end
+	end
+end
+
+-- Cuando se cubre y no le entra nada (Alba con el ojo cerrado) se queda a oscuras: se nota de lejos que no hay que pegarle.
+local SOMBRA, ACERO = Color3.fromRGB(26, 18, 44), Color3.fromRGB(150, 160, 205)
+local function velo(c: Cuerpo, dt: number)
+	local si = c.jefe ~= nil and c.raiz:GetAttribute("Cerrado") == true
+	local v = c.velo
+	if si and not v then
+		local h = Instance.new("Highlight")
+		h.FillColor, h.OutlineColor = SOMBRA, ACERO
+		h.FillTransparency, h.OutlineTransparency = 1, 1
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Parent = c.modelo
+		v = { h = h, f = 0 }
+		c.velo = v
+	end
+	if v then
+		v.f = math.clamp(v.f + (if si then dt / 0.25 else -dt / 0.12), 0, 1)
+		local f = math.floor(v.f * 4 + 0.5) / 4 -- a saltos, como todo lo de cuadritos
+		v.h.FillTransparency, v.h.OutlineTransparency = 1 - f * 0.6, 1 - f * 0.9
+		v.h.Enabled = c.brillo == nil
+		if v.f <= 0 and not si then
+			v.h:Destroy()
+			c.velo = nil
+		end
 	end
 end
 
@@ -1197,10 +1234,11 @@ function Visuales.iniciar()
 			if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
 				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
 				c.atrasado = 0
-				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt)
+				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt, ojo, cuadro % 3 == 0)
 			end
 			if c.jefe then
 				guardia(c, ahora, dt)
+				velo(c, dt)
 			end
 			if c.destello > 0 then
 				local encendido = ahora < c.destello

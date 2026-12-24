@@ -402,8 +402,22 @@ local function iconos() -- la lámina y el dibujo suelto de cada arma y poder (l
 	for _, n in { "Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos" } do table.insert(r, "Icono_" .. n) end
 	return r
 end
+-- Todo lo esculpido y lo pintado, como lo ve el jugador cuando ya cargó (con `CHICOS`, también los siete enemigos chicos).
+local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
+local function vestir(...)
+	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse" }
+	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Armas", "Equipo", ... } do
+		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
+	end
+	for _, c in M.CIELOS or {} do
+		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
+	end
+	table.move(iconos(), 1, 15, #imagenes + 1, imagenes)
+	M.ponerModelos(kits)
+	M.ponerImagenes(imagenes)
+end
 local function pantallas(ancho, alto, entrada)
-	M.ponerImagenes(iconos())
+	vestir(table.unpack(CHICOS))
 	M.iniciar(FUENTES)
 	M.avanzar(1)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -454,19 +468,6 @@ local BASES = {
 	JefeGuerra = M.CFrame.new(306, 0, -260) * M.CFrame.Angles(0, math.rad(-90), 0),
 	JefeAlba = M.CFrame.new(-2000, 0, -560) * M.CFrame.Angles(0, math.rad(90), 0),
 }
--- Todo lo esculpido y lo pintado, como lo ve el jugador cuando ya cargó.
-local function vestir(...)
-	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse" }
-	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Armas", "Equipo", ... } do
-		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
-	end
-	for _, c in M.CIELOS or {} do
-		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
-	end
-	table.move(iconos(), 1, 15, #imagenes + 1, imagenes)
-	M.ponerModelos(kits)
-	M.ponerImagenes(imagenes)
-end
 local function escenario(tipo, extras)
 	vestir(tipo)
 	M.iniciar(FUENTES)

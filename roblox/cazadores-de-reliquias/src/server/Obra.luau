@@ -1,5 +1,5 @@
 --!strict
--- Herramientas para levantar el mundo con piezas. Las usan Mapa y los escenarios de los tres jefes.
+-- Herramientas para levantar el mundo con piezas. Las usan Mapa y los escenarios de los jefes.
 local Imagenes = require(game:GetService("ReplicatedStorage").Compartido.Imagenes)
 
 local Obra = {}

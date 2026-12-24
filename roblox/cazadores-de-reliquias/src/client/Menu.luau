@@ -791,12 +791,12 @@ function PINTORES.Pruebas(): number
 	for i, a in {
 		{ "nivel", "⭐ Nivel 50 y todos los puntos" }, { "monedas", "🪙 +5000 y 💠 +20 esencias" }, { "objetos", "🧪 5 objetos de cada uno" },
 		{ "equipo", "🧥 Todo el equipo de jefes" }, { "escondidas", "🗝️ Preparar armas escondidas" }, { "altar", "🔮 Altar sin espera" },
-		{ "cofres", "📦 Rellenar los cofres" }, { "jefes", "👹 Que vuelvan los jefes" }, { "victoria", "🏆 Ver una victoria PvP" },
+		{ "cofres", "📦 Rellenar los cofres" }, { "jefes", "👹 Que vuelvan los jefes" }, { "mitad", "💔 Jefe a media vida" }, { "victoria", "🏆 Ver una victoria PvP" },
 		{ "inmortal", if inmortal then "❤️ No puedo morir: sí" else "❤️ No puedo morir: no" }, { "cero", "🔄 Empezar de cero" },
 	} do
 		celda(a[2], i, 3, y, 38, if a[1] == "inmortal" and inmortal then VERDE elseif a[1] == "cero" then Piezas.ROJO else PANEL, function()
 			pedir(a[1])
-			if a[1] == "victoria" or a[1] == "cero" then
+			if a[1] == "victoria" or a[1] == "cero" or a[1] == "mitad" then
 				Menu.cerrar()
 			end
 		end)

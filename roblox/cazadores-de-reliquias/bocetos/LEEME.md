@@ -49,15 +49,15 @@ Por si se quieren más: Rey del Invierno (nieve) y una serpiente emplumada de ja
 
 ## La escalera de los nueve jefes
 
-Regla: cada uno es más difícil que el anterior para alguien de su nivel recomendado. Los tres que ya existen están medidos; los demás son el punto de partida y se ajustan con `pruebas/escalera.luau` cuando entren (tiene que subir por lo menos 10% en cada escalón).
+Regla: cada uno es más difícil que el anterior para alguien de su nivel recomendado. Los cuatro que ya existen (Guardián, Alba, Faraón y Señor de la Guerra) están medidos; los demás son el punto de partida y se ajustan con `pruebas/escalera.luau` cuando entren (tiene que subir por lo menos 10% en cada escalón).
 
 | # | Jefe | Nivel | Vida | Daño | Qué lo hace más difícil que el anterior |
 |---|---|---|---|---|---|
 | 1 | Guardián de Piedra | 5 | 2,200 | 26 | Enseña: quítate del cuadro, salta la onda, hazte a un lado. Dos fases |
-| 2 | Alba, la Espada Viviente | 8 | 2,800 | 30 | Rápida y de cerca; sus espadas te rodean y salen una tras otra |
-| 3 | Faraón Maldito | 12 | 3,600 | 39 | Ataca de lejos y por varios lados a la vez; vendas que atrapan |
-| 4 | Autómata en Ruinas | 16 | 5,000 | 46 | El piso de la arena también ataca; su brazo llega lejos |
-| 5 | Señor de la Guerra | 20 | 6,400 | 62 | Combos seguidos: casi no deja huecos para pegarle |
+| 2 | Alba, la Espada Viviente | 8 | 2,800 | 30 | Rápida y de cerca; a ratos no hay que pegarle, y sus espadas salen una tras otra |
+| 3 | Faraón Maldito | 12 | 4,400 | 40 | Ataca de lejos y por varios lados a la vez |
+| 4 | Autómata en Ruinas | 16 | 5,400 | 48 | El piso de la arena también ataca; su brazo llega lejos |
+| 5 | Señor de la Guerra | 20 | 7,000 | 60 | Combos seguidos: casi no deja huecos para pegarle |
 | 6 | Fénix | 25 | 9,000 | 76 | Vuela, y si no rompes sus cenizas a tiempo, renace |
 | 7 | Leviatán | 30 | 12,000 | 92 | La arena se inunda por partes; tres fases |
 | 8 | Dragón | 36 | 17,500 | 114 | Tres fases, fuego que se queda en el piso y ataques desde el aire |

@@ -439,7 +439,7 @@ end
 
 -- Un muro (o una ola) de bloques que recorre la arena. Primero sale del piso donde está, para que veas por dónde se pasa.
 -- `d`: lo mismo que cuenta el servidor en Tacticas.muro.
-export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string? }
+export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?, luz: boolean? }
 function Pixel.muro(d: Muro)
 	local colores = Pixel.tono(d.tono)
 	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
@@ -516,6 +516,109 @@ function Pixel.muro(d: Muro)
 				local x = azar:NextNumber(tr[1], tr[2])
 				Pixel.cubos((base * CFrame.new(x, 0.6, -va - 1)).Position, 2, colores, 12, 0.8, 0.6, { hacia = d.dir + V(0, 0.8, 0), abre = 0.5 })
 			end
+		end
+		return true
+	end)
+end
+
+-- Una ola de luz: el filo de un tajo que corre por el piso. Es alta en medio y más baja y atrasada hacia las orillas; blanca por
+-- delante, encendida por detrás, y a su paso deja el piso cortado. No se ve antes de salir: de eso ya avisa la franja del piso.
+function Pixel.ola(d: Muro)
+	local colores = Pixel.tono(d.tono)
+	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
+	local paso = d.ancho / 5
+	local lista: { { p: Part, x: number, y: number, z: number } } = {}
+	-- por columna, del centro a la orilla: cada capa es { color, desde qué altura, cuánto mide, qué tan atrás, fondo, transparencia }
+	for i, capas in {
+		{ { 1, 0, 0.64, 0, 0.9, 0 }, { 1, 0.6, 0.4, 0.8, 0.9, 0 }, { 2, 0, 0.84, 1.2, 1.4, 0 }, { 3, 0, 0.58, 2.6, 1.6, 0.3 } },
+		{ { 2, 0, 0.6, 0.5, 0.9, 0 }, { 2, 0.56, 0.32, 1.3, 0.9, 0 }, { 3, 0, 0.72, 1.7, 1.4, 0.2 }, { 4, 0, 0.46, 3, 1.4, 0.5 } },
+		{ { 3, 0, 0.58, 2.2, 1, 0.1 }, { 4, 0, 0.42, 3.2, 1.4, 0.45 } },
+	} do
+		for lado = if i == 1 then 1 else -1, 1, 2 do
+			for _, q in capas do
+				local h = d.alto * q[3]
+				local p = Dibujo.parte(BLOQUE, V(paso * (1.04 - i * 0.02), h, q[5]), LEJOS, colores[q[1]], NEON, q[6])
+				table.insert(lista, { p = p, x = (i - 1) * paso * lado, y = d.alto * q[2] + h / 2, z = q[4] })
+			end
+		end
+	end
+	local corte = Dibujo.parte(BLOQUE, V(0.9, 0.16, 0.2), LEJOS, colores[2], NEON, 0)
+	local orillas = Dibujo.parte(BLOQUE, V(2.2, 0.08, 0.2), LEJOS, colores[3], NEON, 0.35)
+	local t, chispa = -d.aviso, 0
+	Pixel.animar(function(dt, partes, cfs)
+		t += dt
+		if t < 0 then
+			return true
+		end
+		local va = math.min(d.vel * t, d.recorre)
+		local acaba = t - d.recorre / d.vel
+		if acaba > 0.55 then
+			for _, b in lista do
+				b.p:Destroy()
+			end
+			corte:Destroy()
+			orillas:Destroy()
+			return false
+		end
+		-- nace del piso con el tajo y al final se hunde, a escalones
+		local sale = math.floor(math.min(1, t / 0.1) * 4 + 0.5) / 4
+		local hunde = math.floor(math.clamp(acaba / 0.25, 0, 1) * 4 + 0.5) / 4
+		for _, b in lista do
+			table.insert(partes, b.p)
+			table.insert(cfs, if hunde >= 1 then LEJOS else base * CFrame.new(b.x, b.y - (0.8 * (1 - sale) + hunde) * d.alto, b.z - va))
+		end
+		-- la cortada del piso crece con ella y se apaga sola
+		for n, p in { corte, orillas } do
+			p.Size = V(p.Size.X, p.Size.Y, math.max(0.2, va))
+			if acaba > 0.15 then
+				p.Transparency = math.floor(math.min(1, (acaba - 0.15) / 0.4) * 4) / 4
+			end
+			table.insert(partes, p)
+			table.insert(cfs, base * CFrame.new(0, PISO + 0.1 - n * 0.04, -va / 2))
+		end
+		chispa += dt
+		if chispa > 0.045 and acaba <= 0 then
+			chispa = 0
+			local lado = if azar:NextNumber() < 0.5 then -1 else 1
+			Pixel.cubos((base * CFrame.new(lado * d.ancho * 0.42, 1.2, 1 - va)).Position, 2, colores, 13, 0.6, 0.5, { hacia = (base.RightVector * lado + V(0, 0.9, 0)).Unit, abre = 0.4 })
+		end
+		return true
+	end)
+end
+
+-- La estela de algo que gira: arcos de luz que van detrás de sus puntas, anchos y blancos junto a ellas y delgados al final.
+-- `lee` dice en cada cuadro dónde está el eje, ya girado (la punta queda hacia su frente); con nil se deshace. Gira hacia la
+-- izquierda visto desde arriba (el giro positivo de Roblox). `puntas`: qué tan lejos llega cada una; van repartidas en la vuelta.
+function Pixel.estela(lee: () -> CFrame?, puntas: { number }, grados: number, colores: Colores)
+	local TROZOS = if Dibujo.cupo(10) > 5 then 7 else 4
+	local lista: { { p: Part, cf: CFrame, cola: number } } = {}
+	local arco = math.rad(grados) / TROZOS
+	for n, radio in puntas do
+		for i = 1, TROZOS do
+			local cola = (i - 1) / TROZOS
+			local ancho = 3.4 * (1 - cola) + 0.6
+			local p = Dibujo.parte(BLOQUE, V(arco * radio * 1.08, 0.5 - cola * 0.25, ancho), LEJOS, colores[if i <= 2 then 1 elseif i <= 4 then 2 else 3], NEON, math.floor(cola * 4) * 0.2)
+			table.insert(lista, { p = p, cf = CFrame.Angles(0, (n - 1) * math.pi * 2 / #puntas - arco * (i - 0.3), 0) * CFrame.new(0, 0, ancho / 2 - radio), cola = cola })
+		end
+	end
+	local quita = 0
+	local ultimo: CFrame? = nil
+	Pixel.animar(function(dt, partes, cfs)
+		local eje = if quita == 0 then lee() else nil
+		if eje then
+			ultimo = eje
+		else -- se deshace de la cola a la punta
+			quita += dt / 0.18
+			if quita >= 1 or not ultimo then
+				for _, x in lista do
+					x.p:Destroy()
+				end
+				return false
+			end
+		end
+		for _, x in lista do
+			table.insert(partes, x.p)
+			table.insert(cfs, if ultimo and 1 - x.cola > quita then ultimo * x.cf else LEJOS)
 		end
 		return true
 	end)

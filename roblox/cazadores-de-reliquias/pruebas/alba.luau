@@ -64,13 +64,22 @@ for _, j in { ana, beto } do
 end
 revisar("El mejor de la ronda recibe una esencia más", esencias == 2 * info.jefe.esencias + 1, esencias)
 local pantallas, juntos, listos = { [ana] = 0, [beto] = 0 }, 0, 0
-for _ = 1, 125 do
+local clavada, tirado = nil, nil -- su final: a los 4.4 s ya está chica sobre el pedestal; a los 5.2 s su cuerpo ya se quitó
+for paso = 1, 125 do
 	M.avanzar(0.2)
+	if paso == 20 then
+		local c = cuerpoDe(ana, "JefeAlba")
+		local hoja = c and c:FindFirstChild("Espada", true)
+		clavada = hoja ~= nil and plano(hoja.Position - base.Position).Magnitude < 2 and hoja.Position.Y < 12
+	elseif paso == 24 then
+		tirado = cuerpoDe(ana, "JefeAlba") ~= nil
+	end
 	local a, b = camara(ana) == "Scriptable", camara(beto) == "Scriptable"
 	if a then pantallas[ana] += 0.2 end
 	if b then pantallas[beto] += 0.2 end
 	if a and b then juntos += 1 end
 end
+revisar("Su final termina clavada y chica sobre el pedestal, y se quita antes de que empiece la entrega", clavada == true and tirado == false, `clavada {clavada}, sigue su cuerpo {tirado}`)
 revisar("Cada quien ve la suya: primero uno y luego el otro", pantallas[ana] > 5 and pantallas[beto] > 5 and juntos == 0, `{math.floor(pantallas[ana])} s y {math.floor(pantallas[beto])} s, {juntos} ratos encimados`)
 for _, j in { ana, beto } do
 	local t = j.Character:FindFirstChildOfClass("Tool")
@@ -104,6 +113,8 @@ revisar("Cae ante 2 jugadores", cayo and #M.errores == 0, `{segundos} s de pelea
 local cuantos, lista = 0, {}
 for g, n in gestos do cuantos += 1 table.insert(lista, `{g} {n}`) end
 revisar("Usó varios ataques distintos", cuantos >= 3, table.concat(lista, ", "))
+revisar("Avisó al despertar, usó sus cuatro ataques y cerró el ojo", (gestos.alerta or 0) >= 1 and (gestos.picada or 0) >= 1 and (gestos.trompo or 0) >= 1 and (gestos.lluvia or 0) >= 1 and (gestos.ola or 0) >= 1 and (gestos.ojo or 0) >= 1, table.concat(lista, ", "))
+revisar("A media vida se transformó (una vez) y sacó lo del caballero", gestos.fase == 1 and (gestos.juicio or 0) + (gestos.alas or 0) >= 1, `fase {gestos.fase}, juicio {gestos.juicio}, alas {gestos.alas}`)
 for _, j in { ana, beto } do robots[j].destino = nil end
 local otra = 0
 for _ = 1, 60 do M.avanzar(0.2) if camara(ana) == "Scriptable" or camara(beto) == "Scriptable" then otra += 1 end end

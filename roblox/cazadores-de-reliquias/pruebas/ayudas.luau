@@ -108,6 +108,10 @@ M.avanzar(1)
 revisar("El jefe cae", vivos("JefeGuerra") == 0)
 M.remoto(a, "Probar", "jefes") M.avanzar(0.3)
 revisar("Los jefes vuelven al pedirlo", vivos("JefeGuerra") == 1)
+M.remoto(a, "Probar", "mitad") M.avanzar(4.5)
+local fases = {}
+for _, m in Enemigos.lista() do if m.info.jefe then fases[m.tipo] = m.fase end end
+revisar("«Jefe a media vida» transforma al de esta arena y a ningún otro", fases.JefeGuerra == 2 and fases.JefePiedra ~= 2 and fases.JefeFaraon ~= 2, `{fases.JefeGuerra} {fases.JefePiedra} {fases.JefeFaraon}`)
 M.avanzar(Config.Enemigos.JefeGuerra.reaparece + 5)
 revisar("Y no se duplican cuando tocaba su regreso", vivos("JefeGuerra") == 1, vivos("JefeGuerra"))
 M.remoto(a, "Probar", "inmortal") M.avanzar(0.3)

@@ -760,7 +760,7 @@ local function despejar()
 		local m = p.Size / 2
 		local delgado, largo = math.min(m.X, m.Y, m.Z), math.max(m.X, m.Y, m.Z)
 		local claro = 0
-		if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 1.5 then
+		if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
 			local l = p.CFrame:PointToObjectSpace(ojo)
 			claro = math.clamp(1 - math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z) / CERCA, 0, 1) * 0.92
 		end

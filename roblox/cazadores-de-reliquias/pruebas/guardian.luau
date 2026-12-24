@@ -51,6 +51,29 @@ for _, p in cuerpo:GetDescendants() do
 	if p:IsA("BasePart") and p:IsDescendantOf(M.workspace) then bajo, alto = math.min(bajo, p.Position.Y), math.max(alto, p.Position.Y) end
 end
 revisar("Mide lo que dice Config, con los pies en el piso", bajo > 0 and bajo < 4 and alto > 18 and alto < 25, string.format("de %.1f a %.1f", bajo, alto))
+-- la cámara de Ana, pegada a su puño: el puño se aclara para no taparle la pantalla y el resto del cuerpo se queda igual
+local function claras()
+	local si, no = 0, 0
+	M.lanzarEn(uno, function()
+		for _, p in cuerpo:GetDescendants() do
+			if p:IsA("BasePart") and p:IsDescendantOf(M.workspace) then
+				if p.LocalTransparencyModifier > 0.5 then si += 1 else no += 1 end
+			end
+		end
+	end)
+	return si, no
+end
+local lejos = claras()
+M.camaraDe[uno] = function()
+	local puno = cuerpo:FindFirstChild("PalmaD", true)
+	return M.CFrame.lookAt(puno.Position + v3(0, 0, puno.Size.Z / 2 + 1.5), puno.Position + v3(0, 0, 60))
+end
+M.avanzar(0.6)
+local si, no = claras()
+revisar("Si su puño queda pegado a tu cámara se aclara él, no todo el cuerpo", lejos == 0 and si > 0 and no > si, `{lejos}; {si} claras y {no} no`)
+M.camaraDe[uno] = nil
+M.avanzar(0.6)
+revisar("…y al alejarse vuelve a verse", claras() == 0, claras())
 
 -- ===== el cuadro =====
 sanos() sitio(uno, 0, 30) sitio(dos, 9.5, 30)

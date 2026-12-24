@@ -14,9 +14,9 @@ type Enemigo = Tacticas.Enemigo
 local anunciar, luego, plano, azar = Tacticas.anunciar, Tacticas.luego, Tacticas.plano, Tacticas.azar
 local V = Vector3.new
 local TONO, ALTA = "VENENO", 4.9 -- lo que se salta pasa por debajo de esta altura (como las ondas)
--- Cuánto pega cada cosa, en veces su daño base. Ninguna pasa de 2.1: así, ni sumada al charco (0.3) llega a media vida de alguien
+-- Cuánto pega cada cosa, en veces su daño base. Ninguna pasa de 2: así, ni sumada al charco (0.3) llega a media vida de alguien
 -- de su nivel.
-local D = { gancho = 1.8, mayal = 2.1, onda = 1.2, plaga = 2, muro = 2.1, sello = 2.1, charco = 0.3, juicio = 2.1, vaso = 2.1, cerco = 2, mordida = 1.2 }
+local D = { gancho = 1.8, mayal = 2, onda = 1.2, plaga = 2, muro = 2, sello = 2, charco = 0.3, juicio = 2, vaso = 2, cerco = 2, mordida = 1.2 }
 
 -- Quiénes están en su arena, por su lugar en el piso.
 local function presentes(m: Enemigo): { Vector3 }

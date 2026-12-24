@@ -138,6 +138,18 @@ function ACCIONES.jefes(e)
 	Jugadores.aviso(e.jugador, "👹 Los jefes están de vuelta", "bien")
 end
 
+-- El jefe de la arena donde estás se queda con menos de media vida: se transforma enseguida.
+function ACCIONES.mitad(e)
+	local pos = Jugadores.posicion(e.jugador)
+	for _, m in Enemigos.lista() do
+		local jefe = m.info.jefe
+		if pos and jefe and Config.dentro(jefe.zona, pos) then
+			m.vida = math.min(m.vida, m.vidaMax * 0.49)
+			m.raiz:SetAttribute("Vida", math.ceil(m.vida))
+		end
+	end
+end
+
 function ACCIONES.altar(e)
 	e.partida.proximoCambio = 0
 	Jugadores.publicar(e)
