@@ -1,0 +1,36 @@
+# El taller: con esto se esculpe y se pinta todo el juego
+
+Jefes, enemigos, cofres, armas, equipo, ruinas, árboles, cielos, pisos e iconos salen de estos programas. No hay ningún modelo bajado de
+internet: cada archivo de Python arma su pieza cubito por cubito (8 cubitos = 1 stud), la pinta y la guarda. Si se corre otra vez, sale idéntica.
+
+| Qué | Archivos |
+|---|---|
+| Herramientas | `taller.py` (esculpir y pintar), `chico.py` (enemigos con esqueleto de persona), `fotos.py` + `visor.mjs` (retratos), `mueve.py` + `visor_mueve.mjs` (los ve moverse con las animaciones del juego) |
+| Guías de estilo | `GUIA.md` (jefes), `GUIA_JEFES.md` (moverlos en el juego), `GUIA_CHICOS.md`, `GUIA_MUNDO.md`; lo que se pensó de cada uno está en `notas/` |
+| Jefes | `guardian`, `alba`, `faraon`, `automata`, `guerra`, `fenix`, `leviatan`, `dragon`, `dios` |
+| Enemigos chicos | `saqueador`, `centinela`, `espiritu`, `momia`, `chacal`, `esqueleto`, `brujo` |
+| Mundo | `naturaleza` (riscos y plantas), `ruinas` (ruinas y campamento), `fundicion`, `nido`, `templo`, `cofres`, `armas` (armas y equipo) |
+| Imágenes | `cielos` (y dibujos de humo, llamas, astros), `baldosas` (materiales del mapa), `iconos` |
+
+## Cómo se usa
+
+Python 3 con `bpy` (Blender como librería), `numpy` y `pillow`; para las fotos, además, Node con Playwright y three.js (el mismo que usa `herramientas/simulador/vista.mjs`).
+
+```
+cd roblox/cazadores-de-reliquias/modelos
+python todo.py                 # arma todo y lo deja en .herramientas/ (sin nombres: todo; con nombres: sólo ésos)
+python fotos_fenix.py          # retratos, en sal/
+python mueve.py Saqueador      # el enemigo caminando y atacando
+python choques.py              # ¿se choca donde se ve la piedra? (compara los bloques del servidor con lo esculpido)
+```
+
+Desde la raíz del repositorio, lo que cambió se sube a Roblox con `herramientas/modelos.py` (que también escribe su ficha en `src/server/Fichas/`),
+`herramientas/imagenes.py` y `herramientas/texturas.py`; después, `herramientas/nube.py publicar`.
+
+## Cosas que cuestan caras si se olvidan
+
+- **En el `.glb` todo está girado media vuelta** respecto a como sale en el juego: ahí (x, z) son (−x, −z). La ficha `.json` ya viene derecha
+  (el frente mira a −Z). Al poner bloques para chocar, mide con la ficha y pasa `choques.py`.
+- Lo que brilla va en mallas aparte (`<pieza>_luz`): Roblox no recibe la luz de la textura.
+- Una sola textura por modelo. Jefes: hasta 55,000 triángulos y 90 mallas; enemigos chicos, 9,000 y 28.
+- Un cielo tiene seis caras vistas desde adentro; girando a la derecha se pasa por Lf → Bk → Rt → Ft, y Up queda sobre Lf.

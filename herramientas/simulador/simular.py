@@ -10,6 +10,7 @@ haya en .herramientas/mallas (`<Tipo>.glb` y `<Tipo>.json`).
 Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehavior = Deferred): Roblox avisa que
 algún día será lo normal, así que las pruebas deben pasar de las dos formas.
 Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py).
+Con `--corto` sólo se escribe lo que falló; con `--todo`, todo lo que imprima la prueba. `--a-la-vez=2` usa menos núcleos.
 
 Necesita el `luau` que descarga herramientas/revisar.sh. No sustituye probar en Studio.
 """
@@ -18,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -68,6 +69,8 @@ def cielos() -> str:
 
 def main() -> None:
     vista, diferido = "--vista" in sys.argv, "--diferido" in sys.argv
+    corto, todo = "--corto" in sys.argv, "--todo" in sys.argv
+    a_la_vez = next((int(a.split("=")[1]) for a in sys.argv if a.startswith("--a-la-vez=")), 4)
     args = [a for i, a in enumerate(sys.argv) if i and not a.startswith("--") and sys.argv[i - 1] != "--dato"]
     datos = dict(d.split("=", 1) for i, d in enumerate(sys.argv) if sys.argv[i - 1] == "--dato")
     juego = Path(args[0]).resolve()
@@ -107,11 +110,16 @@ def main() -> None:
             return p.stem, r.returncode == 0 and "FALLA" not in r.stdout and "LISTO" in r.stdout, r.stdout + r.stderr
 
         mal = 0
-        with ThreadPoolExecutor(4) as grupo:
-            for nombre, ok, salida in grupo.map(correr, pruebas):
+        with ThreadPoolExecutor(a_la_vez) as grupo:
+            for hecha in as_completed([grupo.submit(correr, p) for p in pruebas]):
+                nombre, ok, salida = hecha.result()
                 # de las primeras 45 líneas se enseña todo; de ahí en adelante, sólo lo que no salió bien y el resumen
                 lineas = [x for i, x in enumerate(salida.strip().splitlines()) if i < 45 or not x.startswith("ok ")]
-                print(f"{'✅' if ok else '❌'} {nombre}\n" + "\n".join("   " + x[:600] for x in lineas[:90]))
+                if todo:
+                    lineas = salida.strip().splitlines()
+                elif corto:
+                    lineas = [] if ok else [x for x in lineas if not x.startswith("ok ")]
+                print("\n".join([f"{'✅' if ok else '❌'} {nombre}", *("   " + (x if todo else x[:600]) for x in (lineas if todo else lineas[:90]))]), flush=True)
                 mal += not ok
     reloj.write_text(json.dumps(dura))
     if vista and not mal:

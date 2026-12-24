@@ -1,0 +1,1941 @@
+# Lámina de iconos de pixel art (113 iconos de 32x32) para la pantalla del juego.
+# Se corre:  python -I iconos.py          -> imagenes/Iconos.png, Iconos_hoja.png, Iconos_botones.png
+#            python -I iconos.py a b      -> además imagenes/Iconos_zona.png con las celdas a..b ampliadas
+import json, math, os, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+N = 32
+YY, XX = np.mgrid[0:N, 0:N]
+
+def hx(s):
+    s = s.lstrip('#')
+    return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
+
+CONT = hx('1d1426')      # contorno: casi negro tirando a morado
+
+# ------------------------------------------------------------------ materiales
+# cada material: 4 tonos de sombra a brillo, con cambio de matiz (sombra fría, luz cálida)
+MAT = {
+    'acero':    ['3d4264', '8a90ad', 'c8cede', 'ffffff'],
+    'oro':      ['8f4a1c', 'd98f27', 'f8cb4a', 'fff4b0'],
+    'madera':   ['3f2a26', '6f4631', '9a673d', 'c48f58'],
+    'cuero':    ['4a2a22', '80492c', 'b06f3c', 'd89a5a'],
+    'arenisca': ['6b4f3e', 'a98a62', 'd3ba8a', 'f0e1b6'],
+    'piedra':   ['34364e', '666a82', '989cae', 'c8ccd6'],
+    'roca':     ['2a2032', '4b3b4a', '705862', '957c7c'],
+    'marfil':   ['8a7672', 'd6c6a6', 'f4ead0', 'ffffff'],
+    'hueso':    ['6e5c5c', 'b8aa92', 'e6dcc0', 'fffbe8'],
+    'turq':     ['125c6c', '1fb0ae', '62e8d8', 'd2fff6'],
+    'jade':     ['0d5a55', '17a07c', '2be0a8', 'baffdf'],
+    'jadeosc':  ['083c44', '0f6e62', '17a07c', '2be0a8'],
+    'hoja_luna': ['2a2440', '57506f', '8a84a6', 'c9c2e4'],
+    'negro':    ['120a1c', '1d1230', '2c1c48', '3e2a62'],
+    'venda':    ['6e5a4a', 'b9a584', 'e2d4b0', 'fff7da'],
+    'arena':    ['7c5a2c', 'c9994a', 'f1ce7a', 'fff1b4'],
+    'nube':     ['2a2a5e', '4b4b90', '7474bc', 'a6a6e6'],
+    'rojo':     ['6e1426', 'c2263a', 'f0564a', 'ffb08a'],
+    'azul':     ['1c2f7a', '2f5fd0', '5c9cff', 'c4e4ff'],
+    'azulrey':  ['141c5c', '2438a6', '3d62d8', '86a8ff'],
+    'verde':    ['1f5a32', '3c9c3e', '86d84e', 'e0ff9a'],
+    'morado':   ['3a1670', '7030c8', 'a868ff', 'e2c4ff'],
+    'rosa':     ['8a2456', 'e0488c', 'ff8cb4', 'ffe0ec'],
+    'hierro':   ['262a3c', '4a5068', '767e98', 'aab2c8'],
+    'bronce':   ['5a3420', '9c6234', 'd0964c', 'f4d08a'],
+    'cobre':    ['1c4a4a', '2f8478', '5cc0a0', 'b4f0cc'],
+    'papel':    ['7a5c3c', 'c8a870', 'ecd8a0', 'fff6d0'],
+    'gris':     ['5a5e74', '9a9eb0', 'd0d4de', 'ffffff'],
+    # familias: tonos de sus efectos (color y color2 del juego)
+    'Espada':   ['a8380f', 'ff6e1e', 'ffd682', 'fff8dc'],
+    'Lanza':    ['4a2fa8', '7d5aeb', 'b9a2ff', 'ffe2a0'],
+    'Martillo': ['9c3210', 'eb5a14', 'ffb450', 'fff0b4'],
+    'Alba':     ['c8741e', 'ffb432', 'ffeaa5', 'ffffff'],
+    'Arco':     ['156a80', '3cc8d7', 'a5f2ee', 'ffffff'],
+    'Guadana':  ['7a1f9e', 'be5aff', 'ff4696', 'ffd0e8'],
+    'Dragon':   ['1b55b8', '2882ff', '23e1aa', 'd2fff0'],
+    'Fuego':    ['b0301a', 'ff821e', 'ffdc50', 'fffbd0'],
+    'Hielo':    ['3a78c0', '8ce1ff', 'd5f5ff', 'ffffff'],
+    'Rayo':     ['4444c8', '7d7dff', 'c4c4ff', 'ffffff'],
+    'Runas':    ['b4501a', 'ff781e', 'ffbe46', 'fff0b0'],
+    'Maldicion': ['3f8a2a', '96eb5a', 'd8ff9c', 'ffffff'],
+    'Sombra':   ['3a1470', '6a2cc0', '963cff', 'dcb4ff'],
+    'Cosmos':   ['b03ca8', 'ff5adc', '5adcff', 'e6fbff'],
+}
+
+def R(mat):
+    if isinstance(mat, str):
+        mat = MAT[mat]
+    return np.array([hx(c) if isinstance(c, str) else c for c in mat], np.uint8)
+
+def C(c, t=1):
+    """color: 'material' + tono, o '#hex' directo"""
+    if isinstance(c, tuple):
+        return c
+    if c in MAT:
+        return hx(MAT[c][t])
+    return hx(c)
+
+# ------------------------------------------------------------------ formas (máscaras de 32x32)
+def vacio():
+    return np.zeros((N, N), bool)
+
+def poli(*pts):
+    im = Image.new('L', (N, N), 0)
+    ImageDraw.Draw(im).polygon([(float(x), float(y)) for x, y in pts], fill=255, outline=255)
+    return np.array(im) > 0
+
+def rect(x0, y0, x1, y1):
+    return (XX >= x0) & (XX <= x1) & (YY >= y0) & (YY <= y1)
+
+def elip(cx, cy, rx, ry=None, ang=0):
+    ry = rx if ry is None else ry
+    a = math.radians(ang)
+    u = (XX - cx) * math.cos(a) - (YY - cy) * math.sin(a)
+    v = (XX - cx) * math.sin(a) + (YY - cy) * math.cos(a)
+    return (u / rx) ** 2 + (v / ry) ** 2 <= 1.0
+
+def aro(cx, cy, rx, ry, g, ang=0):
+    return elip(cx, cy, rx, ry, ang) & ~elip(cx, cy, rx - g, ry - g, ang)
+
+def arco(cx, cy, rx, ry, a0, a1, n=48):
+    """puntos de un arco; ángulos en grados, 0 = derecha, 90 = arriba"""
+    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+             cy - ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+def suave(pts, n=8):
+    """curva suave que pasa por los puntos"""
+    p = [pts[0]] + list(pts) + [pts[-1]]
+    out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1], p[i], p[i + 1], p[i + 2]
+        for k in range(n):
+            t = k / n
+            out.append(tuple(0.5 * ((2 * b[j]) + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t
+                                    + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
+    out.append(tuple(pts[-1]))
+    return out
+
+def trazo(pts, g0, g1=None, ini=0.0, fin=1.0):
+    """línea gruesa que pasa por los puntos; el grosor va de g0 a g1. ini/fin recortan el recorrido"""
+    g1 = g0 if g1 is None else g1
+    m = vacio()
+    segs = [(pts[i], pts[i + 1]) for i in range(len(pts) - 1)]
+    lens = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in segs]
+    tot = sum(lens) or 1.0
+    rec = 0.0
+    for (a, b), ln in zip(segs, lens):
+        k = max(1, int(ln / 0.3))
+        for i in range(k + 1):
+            f = (rec + ln * i / k) / tot
+            if f < ini or f > fin:
+                continue
+            x = a[0] + (b[0] - a[0]) * i / k
+            y = a[1] + (b[1] - a[1]) * i / k
+            r = (g0 + (g1 - g0) * f) / 2
+            if r < 0.75:
+                xi, yi = int(round(x)), int(round(y))
+                if 0 <= xi < N and 0 <= yi < N:
+                    m[yi, xi] = True
+            else:
+                m |= (XX - x) ** 2 + (YY - y) ** 2 <= r * r
+        rec += ln
+    return m
+
+def giro(ox, oy, ang):
+    """marco girado: u a lo largo (hacia la punta), v de lado. Devuelve la función que pasa (u,v) a la celda"""
+    a = math.radians(ang)
+    dx, dy = math.cos(a), -math.sin(a)
+    px, py = -dy, dx
+    def f(*uv):
+        return [(ox + u * dx + v * px, oy + u * dy + v * py) for u, v in uv]
+    f.lado = -1 if (-px - py) > 0 else 1      # lado (signo de v) que mira a la luz de arriba a la izquierda
+    return f
+
+def estrella(cx, cy, R1, R2, n=4, rot=90):
+    pts = []
+    for i in range(2 * n):
+        r = R1 if i % 2 == 0 else R2
+        a = math.radians(rot + i * 180 / n)
+        pts.append((cx + r * math.cos(a), cy - r * math.sin(a)))
+    return poli(*pts)
+
+def dil(m, diag=False):
+    o = m.copy()
+    o[1:] |= m[:-1]; o[:-1] |= m[1:]; o[:, 1:] |= m[:, :-1]; o[:, :-1] |= m[:, 1:]
+    if diag:
+        o[1:, 1:] |= m[:-1, :-1]; o[:-1, :-1] |= m[1:, 1:]; o[1:, :-1] |= m[:-1, 1:]; o[:-1, 1:] |= m[1:, :-1]
+    return o
+
+def ero(m):
+    return ~dil(~m)
+
+def espejo(m):
+    return m[:, ::-1]
+
+def mueve(m, dx, dy):
+    o = vacio()
+    ys, xs = np.nonzero(m)
+    ok = (xs + dx >= 0) & (xs + dx < N) & (ys + dy >= 0) & (ys + dy < N)
+    o[ys[ok] + dy, xs[ok] + dx] = True
+    return o
+
+DENTRO = rect(2, 2, 29, 29)      # 1 pixel libre + 1 de contorno
+
+# ------------------------------------------------------------------ lienzo
+class Lienzo:
+    def __init__(s):
+        s.c = np.zeros((N, N, 3), np.uint8)
+        s.a = vacio()
+        s.sin = []          # pixeles sueltos sin contorno (chispas)
+
+    def p(s, m, mat, modo='b', cont=False, c=None):
+        """pinta la máscara. modo: 'b' bisel (luz arriba-izquierda), 'o' bola, número = tono plano"""
+        m = m & DENTRO
+        if not m.any():
+            return m
+        rp = R(mat)
+        if cont:
+            s.c[dil(m) & ~m & s.a] = CONT
+        if isinstance(modo, int):
+            t = np.full((N, N), modo)
+        elif modo == 'o':
+            ys, xs = np.nonzero(m)
+            if c is None:
+                c = ((xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2, max(xs.max() - xs.min(), ys.max() - ys.min()) / 2 + 0.5)
+            d = ((XX - c[0]) * -0.62 + (YY - c[1]) * -0.72) / c[2]
+            t = np.where(d > 0.62, 3, np.where(d > 0.12, 2, np.where(d > -0.5, 1, 0)))
+        else:
+            arr = np.pad(m, 1)
+            luz = ~arr[:-2, 1:-1] | ~arr[1:-1, :-2]
+            som = ~arr[2:, 1:-1] | ~arr[1:-1, 2:]
+            t = np.where(luz, 2, np.where(som, 0, 1))
+        s.c[m] = rp[np.clip(t, 0, len(rp) - 1)][m]
+        s.a |= m
+        return m
+
+    def px(s, pts, col, t=1):
+        col = C(col, t)
+        for x, y in pts:
+            x, y = int(round(x)), int(round(y))
+            if 2 <= x <= 29 and 2 <= y <= 29:
+                s.c[y, x] = col
+                s.a[y, x] = True
+
+    def lin(s, pts, col, t=1):
+        """línea de 1 pixel por los puntos"""
+        m = trazo(pts, 1) & DENTRO
+        s.c[m] = C(col, t)
+        s.a |= m
+
+    def oscuro(s, m):
+        """raya de contorno por dentro (separa partes)"""
+        m = m & s.a
+        s.c[m] = CONT
+
+    def borra(s, m):
+        s.a &= ~m
+
+    def chispa(s, pts, col, t=3):
+        s.sin += [(int(x), int(y), C(col, t)) for x, y in pts]
+
+    def fin(s):
+        borde = dil(s.a) & ~s.a
+        s.c[borde] = CONT
+        a = s.a | borde
+        for x, y, col in s.sin:
+            if 1 <= x <= 30 and 1 <= y <= 30:
+                s.c[y, x] = col
+                a[y, x] = True
+        out = np.zeros((N, N, 4), np.uint8)
+        out[..., :3] = s.c
+        out[..., 3] = np.where(a, 255, 0)
+        out[~a] = 0
+        return out
+
+def estela(L, pts, g0, g1, fam, nucleo=True, t=(1, 2, 3)):
+    """estela de energía: borde del color2 de la familia, centro claro"""
+    L.p(trazo(pts, g0, g1), fam, t[0])
+    L.p(trazo(pts, max(g0 * 0.5, 1), max(g1 * 0.5, 0.5), fin=0.8) if g0 >= g1 else
+        trazo(pts, max(g0 * 0.5, 0.5), max(g1 * 0.5, 1), ini=0.2), fam, t[1])
+    if nucleo and max(g0, g1) >= 4:
+        if g0 >= g1:
+            L.p(trazo(pts, 1, 1, fin=0.35), fam, t[2])
+        else:
+            L.p(trazo(pts, 1, 1, ini=0.65), fam, t[2])
+
+def destello(L, cx, cy, r, col='#ffffff', col2=None):
+    """destello de cuatro puntas"""
+    for d in range(-r, r + 1):
+        L.px([(cx + d, cy), (cx, cy + d)], col2 if (col2 and abs(d) > r // 2) else col)
+
+def llama(L, base, punta, g, fam='Fuego', medio=None, tonos=(1, 2, 3)):
+    """lengua de fuego de base ancha a punta fina"""
+    mid = medio or ((base[0] + punta[0]) / 2, (base[1] + punta[1]) / 2)
+    pts = suave([base, mid, punta], 10)
+    L.p(trazo(pts, g, 0.6), fam, tonos[0])
+    if g >= 3:
+        L.p(trazo(pts, g * 0.55, 0.5, fin=0.7), fam, tonos[1])
+    if g >= 5.5:
+        L.p(trazo(pts, g * 0.25, 0.5, fin=0.4), fam, tonos[2])
+
+# ------------------------------------------------------------------ armas (como las del juego)
+def a_espada(L, x, y, ang, largo, hoja='acero', ancho=4.0, gw=9.0, alba=False):
+    """espada recta: pomo en (x,y), punta hacia ang"""
+    f = giro(x, y, ang)
+    hw = ancho / 2
+    g = 6.0
+    s = f.lado
+    L.p(poli(*f((g, -hw), (largo - 3.5, -hw), (largo, 0), (largo - 3.5, hw), (g, hw))), hoja, 1)
+    L.p(poli(*f((g, 0), (largo, 0), (largo - 3.5, s * hw), (g, s * hw))), hoja, 2)
+    L.p(trazo(f((g + 1, s * (hw - 0.4)), (largo - 4, s * (hw - 0.4))), 1), hoja, 3)
+    L.p(trazo(f((g, -s * hw), (largo - 3.5, -s * hw)), 1), hoja, 0)
+    if not alba:
+        L.p(trazo(f((g, 0), (g + (largo - g) * 0.45, 0)), 1), 'oro', 1)
+    L.p(trazo(f((2, 0), (g - 1, 0)), 2), 'madera' if not alba else 'marfil', 'b', cont=True)
+    L.p(trazo(f((0.8, 0), (1.2, 0)), 3), 'oro', 'b', cont=True)
+    if alba:      # guarda con alitas
+        L.p(poli(*f((g - 1.5, -gw / 2), (g + 2.5, -gw / 2 - 1), (g + 0.5, -2), (g + 0.5, 2), (g + 2.5, gw / 2 + 1), (g - 1.5, gw / 2))), 'oro', 'b', cont=True)
+    else:
+        L.p(poli(*f((g - 1.6, -gw / 2), (g + 0.4, -gw / 2), (g + 0.4, gw / 2), (g - 1.6, gw / 2))), 'oro', 'b', cont=True)
+    cx, cy = f((g - 0.4, 0))[0]
+    L.p(elip(cx, cy, 2.1), 'oro', 'o', cont=True)
+    L.px([(cx, cy)], '#ff5a2a' if not alba else '#ff8cb4')
+
+def a_lanza(L, x, y, ang, largo, g=2.0, pico=7.0):
+    """lanza: asta de madera con anillos de oro, corona de oro y punta de acero"""
+    f = giro(x, y, ang)
+    s = f.lado
+    b = largo - pico
+    L.p(trazo(f((0, 0), (b, 0)), g), 'madera', 'b')
+    for u in (largo * 0.18, largo * 0.42):
+        L.p(trazo(f((u, 0), (u + 0.6, 0)), g), 'oro', 2)
+    w = max(1.7, pico * 0.27)
+    L.p(poli(*f((b, -0.8), (b + pico * 0.4, -w), (largo, 0), (b + pico * 0.4, w), (b, 0.8))), 'acero', 1)
+    L.p(poli(*f((b, 0), (b + pico * 0.4, s * w), (largo, 0))), 'acero', 2)
+    L.p(trazo(f((b + pico * 0.3, s * (w - 0.8)), (largo - 2, s * 0.3)), 1), 'acero', 3)
+    if pico >= 9:      # corona con dos púas
+        for sg in (-1, 1):
+            L.p(trazo(f((b - 0.5, sg * 1.2), (b + 0.5, sg * (w + 2)), (b + pico * 0.42, sg * (w + 2.6))), 2, 1.2), 'oro', 'b', cont=True)
+        L.p(trazo(f((b - 1.6, 0), (b + 0.4, 0)), g + 2.4), 'oro', 'b', cont=True)
+    else:
+        L.p(poli(*f((b - 1.4, -w - 0.8), (b + 0.4, -w - 0.8), (b + 0.4, w + 0.8), (b - 1.4, w + 0.8))), 'oro', 'b', cont=True)
+
+def a_martillo(L, x, y, ang, largo, hw=7.0, hh=4.5):
+    """martillo: mango de madera y bloque de arenisca con tapas y sello de oro"""
+    f = giro(x, y, ang)
+    L.p(poli(*f((0, -1.2), (largo - hh, -1.2), (largo - hh, 1.2), (0, 1.2))), 'madera', 'b')
+    L.p(trazo(f((largo - hh - 2.5, 0), (largo - hh - 1.5, 0)), 3.4), 'oro', 'b', cont=True)
+    L.p(trazo(f((0.5, 0), (1, 0)), 3.2), 'oro', 'b', cont=True)
+    L.p(poli(*f((largo - hh, -hw), (largo + hh, -hw), (largo + hh, hw), (largo - hh, hw))), 'arenisca', 'b', cont=True)
+    tp = max(1.6, hw * 0.18)
+    for sg in (-1, 1):
+        L.p(poli(*f((largo - hh - 0.6, sg * hw), (largo + hh + 0.6, sg * hw), (largo + hh + 0.6, sg * (hw - tp)), (largo - hh - 0.6, sg * (hw - tp)))), 'oro', 'b', cont=True)
+    cx, cy = f((largo, 0))[0]
+    L.p(poli(*f((largo - 1.8, -1.8), (largo + 1.8, -1.8), (largo + 1.8, 1.8), (largo - 1.8, 1.8))), 'oro', 'b')
+    L.px([(cx, cy)], '#ff7a2a')
+
+def a_flecha(L, x, y, ang, largo, cab=5.0, pluma='turq', asta=('madera', 2)):
+    """flecha: cola en (x,y)"""
+    f = giro(x, y, ang)
+    s = f.lado
+    L.p(trazo(f((1, 0), (largo - cab + 1, 0)), 1.6), asta[0], asta[1])
+    L.p(poli(*f((0, -2.4), (3.5, -0.5), (3.5, 0.5), (0, 2.4), (1.2, 0))), pluma, 'b')
+    L.p(poli(*f((largo - cab, -cab * 0.6), (largo, 0), (largo - cab, cab * 0.6), (largo - cab + 1.2, 0))), 'oro', 1, cont=True)
+    L.p(poli(*f((largo - cab, s * cab * 0.6), (largo, 0), (largo - cab + 1.2, 0))), 'oro', 2)
+    L.px(f((largo - 1.5, 0)), 'oro', 3)
+
+def a_pluma(L, x, y, ang, largo, w=2.6, mat='marfil', raquis='oro'):
+    """pluma: cañón en (x,y)"""
+    f = giro(x, y, ang)
+    s = f.lado
+    L.p(poli(*f((1, 0), (largo * 0.35, -w), (largo * 0.8, -w * 0.8), (largo, 0), (largo * 0.8, w * 0.8), (largo * 0.35, w))), mat, 1)
+    L.p(poli(*f((1, 0), (largo * 0.35, s * w), (largo * 0.8, s * w * 0.8), (largo, 0))), mat, 2)
+    L.p(trazo(f((-1, 0), (largo - 1.5, 0)), 1), raquis, 2)
+    L.px(f((largo, 0)), mat, 3)
+
+CAB_DRAGON = ["..hh..............",
+              ".hH...hh..........",
+              "hH...hH.3333......",
+              "...2233333k3222...",
+              "..223332kyy22222..",
+              ".1222222222222232.",
+              "11222222222222k221",
+              "111222222222222221",
+              ".1111w11w11w11w11.",
+              "..011wmmwmmwmmw...",
+              "..0011mmmmwmmwm11.",
+              "...0011111111111..",
+              ".....00000000....."]
+
+def cabeza_dragon(L, x, y, mat='jade', ojo='#fff27a'):
+    """cabeza de dragón de perfil mirando a la derecha (18x13), esquina en (x,y)"""
+    ley = {'0': (mat, 0), '1': (mat, 1), '2': (mat, 2), '3': (mat, 3), 'h': ('hueso', 2), 'H': ('hueso', 1),
+           'y': hx(ojo.lstrip('#')), 'k': CONT, 'w': hx('ffffff'), 'm': ('Dragon', 0)}
+    sello(L, x, y, CAB_DRAGON, ley)
+
+# ------------------------------------------------------------------ registro
+ICONOS = {}
+def icono(nombre):
+    def deco(fn):
+        ICONOS[nombre] = fn
+        return fn
+    return deco
+
+# ================================================================== ATAQUES
+@icono('Espada2')            # corte giratorio: aro con la hoja
+def _(L):
+    pts = arco(15.5, 16, 11.5, 11.5, 50, 345)
+    estela(L, pts, 5, 1, 'Espada')
+    a_espada(L, 8, 24, 47, 21.5)
+
+@icono('Espada3')            # estocada: hoja lanzada con estela
+def _(L):
+    f = giro(9, 22, 45)
+    for v, u0, u1, g in ((-5.5, 15, -6, 3.2), (5.5, 15, -6, 3.2), (0, 0, -10, 3.6)):
+        estela(L, f((u0, v), (u1, v)), g, 0.6, 'Espada', nucleo=False)
+    a_espada(L, 9, 22, 45, 27.5, ancho=4.6, gw=9)
+
+
+@icono('Espada4')            # luna cortante: media luna de energía que vuela
+def _(L):
+    base = elip(13, 16, 13.4) & ~elip(7.4, 16, 12.6)
+    L.p(base, 'Espada', 0)
+    L.p(elip(13, 16, 13.4) & ~elip(8.6, 16, 12.9), 'Espada', 1)
+    L.p(elip(13, 16, 13.4) & ~elip(10.4, 16, 13.2), 'Espada', 2)
+    L.p(elip(13, 16, 13.4) & ~elip(12.0, 16, 13.4) & rect(0, 7, 31, 25), 'Espada', 3)
+    for y, x0, x1 in ((9, 2, 9), (16, 2, 12), (23, 2, 9)):
+        estela(L, [(x1, y), (x0, y)], 2.2, 0.6, 'Espada', nucleo=False)
+
+@icono('Lanza2')             # barrido: la lanza abre una media luna ancha
+def _(L):
+    luna = elip(15.5, 12, 14.5, 15.5) & ~elip(15.5, 7, 15.5, 14.5)
+    L.p(luna, 'Lanza', 0)
+    L.p(elip(15.5, 12, 14.5, 15.5) & ~elip(15.5, 8.4, 15.2, 15), 'Lanza', 1)
+    L.p(elip(15.5, 12, 14.5, 15.5) & ~elip(15.5, 10.2, 14.8, 15.4), 'Lanza', 2)
+    L.p(elip(15.5, 12, 14.5, 15.5) & ~elip(15.5, 11.2, 14.6, 15.4) & rect(8, 0, 23, 31), 'Lanza', 3)
+    a_lanza(L, 2, 19, 26.57, 30.5, g=2.6, pico=10)
+
+@icono('Lanza3')             # salto del cazador: arco del salto y lanza que cae
+def _(L):
+    L.p(aro(22, 27.5, 7.5, 2, 1.3), 'Lanza', 1)
+    pts = suave([(3, 28), (3, 15), (9, 5), (15, 7), (19, 13)], 10)
+    estela(L, pts, 1, 5, 'Lanza')
+    a_lanza(L, 11, 7, -45, 25, g=2.4, pico=9.5)
+
+@icono('Lanza4')             # lluvia de lanzas
+def _(L):
+    L.p(aro(15.5, 27, 13.5, 2.6, 1.4), 'Lanza', 1)
+    for x, y, lg in ((6.5, 4, 17), (24.5, 5, 17), (15.5, 7, 20)):
+        L.p(trazo([(x, y + 2), (x, y - 6)], 2.4, 0.8), 'Lanza', 1)
+        L.p(trazo([(x, y + 1), (x, y - 3)], 1, 0.8), 'Lanza', 2)
+        a_lanza(L, x, y, -90, lg, g=2, pico=8)
+
+@icono('Martillo2')          # terremoto: el piso revienta
+def _(L):
+    L.p(poli((2, 20), (13, 16), (15, 21), (12, 29), (2, 29)), 'arenisca', 'b')
+    L.p(poli((29, 20), (18, 16), (16, 21), (19, 29), (29, 29)), 'arenisca', 'b')
+    L.p(poli((12, 22), (15.5, 17), (19, 22), (18, 29), (13, 29)), 'Martillo', 1)
+    L.p(poli((14, 23), (15.5, 20), (17, 23), (16.5, 29), (14.5, 29)), 'Martillo', 2)
+    L.lin([(8, 19), (7, 23), (9, 25), (8, 29)], 'Martillo', 1)
+    L.lin([(23, 19), (24, 23), (22, 25), (23, 29)], 'Martillo', 1)
+    L.lin([(3, 24), (6, 24)], 'arenisca', 0); L.lin([(25, 24), (28, 24)], 'arenisca', 0)
+    a_martillo(L, 15.5, 2, -90, 9.5, hw=9, hh=4)
+    L.p(rect(3, 11, 5, 13), 'arenisca', 'b'); L.p(rect(26, 10, 28, 12), 'arenisca', 'b')
+    L.p(trazo([(9, 17), (4, 15)], 1.8, 1), 'Martillo', 2); L.p(trazo([(22, 17), (27, 15)], 1.8, 1), 'Martillo', 2)
+
+@icono('Martillo3')          # golpe ascendente
+def _(L):
+    pts = suave([(3, 24), (11, 29), (21, 27), (27, 20)], 10)
+    estela(L, pts, 1, 6.5, 'Martillo')
+    a_martillo(L, 6, 27, 45, 21, hw=7, hh=4.6)
+    L.p(rect(4, 6, 6, 8), 'arenisca', 'b'); L.p(rect(9, 2, 10, 3), 'arenisca', 'b')
+    L.p(trazo([(5, 13), (5, 17)], 1.6, 0.8), 'Martillo', 2); L.p(trazo([(10, 7), (10, 11)], 1.6, 0.8), 'Martillo', 2)
+
+@icono('Martillo4')          # juicio del titán: puño de piedra gigante
+def _(L):
+    L.p(aro(15.5, 26.5, 13.5, 3.2, 1.5), 'Martillo', 1)
+    for p, q in (((4, 23), (2, 19)), ((27, 23), (29, 19))):
+        L.p(trazo([p, q], 2.2, 1), 'Martillo', 2)
+    L.p(rect(10, 2, 21, 6), 'arenisca', 'b')
+    L.p(rect(8, 5, 23, 8), 'oro', 'b', cont=True)
+    L.p(poli((7, 9), (24, 9), (25, 12), (25, 22), (23, 25), (8, 25), (6, 22), (6, 12)), 'arenisca', 'b', cont=True)
+    for x in (10, 15, 20):
+        L.oscuro(rect(x, 17, x, 25))
+    L.oscuro(rect(7, 16, 24, 16))
+    for x in (7, 11, 16, 21):
+        L.px([(x, 17), (x + 1, 17), (x + 2, 17)], 'arenisca', 3)
+    L.p(poli((6, 12), (15, 11), (17, 13), (16, 15), (6, 15)), 'arenisca', 'b', cont=True)
+    L.px([(12, 21), (22, 20), (18, 22)], 'arenisca', 0)
+    L.p(rect(14, 6, 17, 7), 'Martillo', 2)
+
+@icono('Alba2')              # paso de luz: tajo de luz que deja plumas
+def _(L):
+    pts = [(2, 27), (29, 6)]
+    L.p(trazo(pts, 1, 4.5), 'Alba', 1)
+    L.p(trazo(pts, 1, 2.2, ini=0.15), 'Alba', 2)
+    L.p(trazo(pts, 1, 1, ini=0.5), 'Alba', 3)
+    a_pluma(L, 13, 5, 205, 10.5, 2.8)
+    a_pluma(L, 28, 17, 222, 11, 2.8)
+    a_pluma(L, 14, 28, 180, 8, 2.2)
+
+@icono('Alba3')              # corona solar: el sol sale bajo tus pies
+def _(L):
+    for a in range(0, 181, 30):
+        r1 = 15.5 if a % 60 == 0 else 13
+        ca, sa = math.cos(math.radians(a)), -math.sin(math.radians(a))
+        ba = math.radians(a + 90)
+        bx, by = math.cos(ba) * 2.2, -math.sin(ba) * 2.2
+        L.p(poli((15.5 + ca * 9 + bx, 24 + sa * 9 + by), (15.5 + ca * r1 * 1.0, 24 + sa * r1), (15.5 + ca * 9 - bx, 24 + sa * 9 - by)) & rect(0, 0, 31, 24), 'Alba', 1)
+        L.p(trazo([(15.5 + ca * 9, 24 + sa * 9), (15.5 + ca * (r1 - 2.5), 24 + sa * (r1 - 2.5))], 1) & rect(0, 0, 31, 24), 'Alba', 2)
+    sol = elip(15.5, 24, 8.6) & rect(0, 0, 31, 24)
+    L.p(sol, 'Alba', 1, cont=True)
+    L.p(elip(15.5, 24, 7) & rect(0, 0, 31, 24), 'Alba', 2)
+    L.p(elip(14.5, 23.5, 4.2) & rect(0, 0, 31, 24), 'Alba', 3)
+    L.p(rect(2, 25, 29, 26), 'Alba', 1)
+    L.p(rect(5, 25, 26, 25), 'Alba', 2)
+    L.p(rect(6, 28, 25, 28), 'Alba', 0); L.p(rect(11, 29, 20, 29), 'Alba', 0)
+
+@icono('Alba4')              # juicio del amanecer: rayo de sol hasta el horizonte
+def _(L):
+    L.p(poli((7, 18), (29, 2), (29, 17), (12, 28)), 'Alba', 0)
+    L.p(poli((7, 19), (29, 4), (29, 15), (11, 27)), 'Alba', 1)
+    L.p(poli((7, 21), (29, 6.5), (29, 12.5), (10, 26)), 'Alba', 2)
+    L.p(poli((7, 22.5), (29, 8.5), (29, 10.5), (9, 24.5)), 'Alba', 3)
+    L.p(elip(8, 23, 6), 'Alba', 1, cont=True)
+    L.p(elip(8, 23, 4.6), 'Alba', 2)
+    L.p(elip(7.4, 22.4, 2.6), 'Alba', 3)
+    L.chispa([(20, 4), (25, 20), (17, 26)], 'Alba', 2)
+
+@icono('Arco2')              # flecha perforante: atraviesa aros en fila
+def _(L):
+    aros = ((8, 10.5), (15, 8.5), (21, 6.5))
+    for cx, ry in aros:
+        L.p(aro(cx, 15.5, 3.2, ry, 1.5) & (XX < cx), 'Arco', 1)
+    a_flecha(L, 2, 15.5, 0, 28, cab=8)
+    for cx, ry in aros:
+        m = aro(cx, 15.5, 3.2, ry, 1.5) & (XX >= cx)
+        L.p(m, 'Arco', 2, cont=True)
+        L.p(m & (YY < 13), 'Arco', 3)
+
+@icono('Arco3')              # vuelo del halcón: alas de oro
+def _(L):
+    ala = poli((14, 17), (12, 11), (8, 5), (4, 2), (2, 4), (2, 9), (4, 12), (3, 15), (6, 16), (6, 19), (9, 19), (10, 22), (14, 22))
+    for m in (ala, espejo(ala)):
+        L.p(m, 'oro', 'b')
+    plum = trazo([(4, 5), (10, 14)], 1) | trazo([(3, 10), (9, 16)], 1) | trazo([(7, 16), (12, 19)], 1)
+    L.p(plum, 'oro', 0); L.p(espejo(plum), 'oro', 0)
+    pun = rect(2, 2, 4, 5) & ala | rect(2, 13, 4, 16) & ala | rect(5, 18, 7, 20) & ala | rect(9, 20, 11, 22) & ala
+    L.p(pun, 'Arco', 1); L.p(espejo(pun), 'Arco', 1)
+    L.p(poli((13, 24), (18, 24), (20, 29), (15.5, 27), (11, 29)), 'oro', 'b', cont=True)
+    L.p(elip(15.5, 19, 3.2, 6), 'bronce', 'b', cont=True)
+    L.p(elip(15.5, 12.5, 3), 'marfil', 'o', cont=True)
+    L.px([(15, 15), (16, 15), (15, 16), (16, 16)], 'oro', 1)
+    L.px([(14, 12), (17, 12)], CONT)
+    L.px([(15, 20), (16, 20), (15, 22), (16, 22)], 'bronce', 3)
+
+@icono('Arco4')              # lluvia de Ra: el sol dispara sus flechas
+def _(L):
+    for a in range(0, 360, 45):
+        ca, sa = math.cos(math.radians(a)), -math.sin(math.radians(a))
+        L.p(trazo([(15.5 + ca * 4.5, 7 + sa * 4.5), (15.5 + ca * 7.6, 7 + sa * 7.6)], 2), 'oro', 1)
+    L.p(elip(15.5, 7, 4.8), 'oro', 'o', cont=True)
+    L.px([(14, 5), (15, 5), (14, 6)], '#ffffff')
+    for x, y, lg in ((6.5, 12, 14), (24.5, 11, 14), (15.5, 16, 13.5)):
+        L.p(trazo([(x, y + 1), (x, y - 5 if x != 15.5 else y - 1)], 1), 'Arco', 2)
+        a_flecha(L, x, y, -90, lg, cab=6.5, asta=('Arco', 3))
+
+@icono('Guadana2')           # cosecha: la hoja gira y te cura
+def _(L):
+    c = 15.5
+    estela(L, arco(c, c, 11.6, 11.6, 128, 395), 5, 1, 'Guadana')
+    m = trazo(arco(c, c, 11.4, 11.4, 132, 38), 6.4, 1)
+    L.p(m, 'hoja_luna', 2, cont=True)
+    L.p(m & elip(c, c, 11), 'hoja_luna', 1)
+    L.p(m & ~elip(c, c, 13.2), 'Guadana', 3)
+    L.p(m & ~elip(c, c, 12.4) & elip(c, c, 13.2), 'hoja_luna', 3)
+    L.p(rect(4, 5, 9, 10), 'hueso', 'b', cont=True)
+    L.p(rect(6, 7, 7, 8), 'oro', 2)
+    cor = corazon(c, 15.5, 3.4)
+    L.p(cor, 'rosa', 'b', cont=True)
+    L.px([(13, 14), (12, 14)], '#ffffff')
+
+@icono('Guadana3')           # media luna errante: la hoja sale volando
+def _(L):
+    for y, x0, x1 in ((7, 2, 10), (16, 2, 8), (25, 3, 11)):
+        estela(L, [(x1, y), (x0, y)], 2.2, 0.6, 'Guadana', nucleo=False)
+    m = elip(15, 16, 13.5) & ~elip(9.5, 14.5, 11.5)
+    L.p(m, 'hoja_luna', 1)
+    L.p(m & ~elip(13.5, 16, 13.2), 'Guadana', 1)
+    L.p(m & elip(11.5, 15, 12.6), 'hoja_luna', 2)
+    L.p(m & elip(10.4, 14.8, 12.2), 'hoja_luna', 3)
+    L.p(m & ~elip(14.4, 16, 13.4), 'Guadana', 3)
+    L.p(poli((8, 2), (13, 2), (14, 6), (9, 7)), 'hueso', 'b', cont=True)
+    L.px([(11, 4)], 'oro', 2)
+
+@icono('Guadana4')           # luna negra: una guadaña gigante baja de la luna
+def _(L):
+    L.p(elip(13.5, 15, 11.6), 'Guadana', 1)
+    L.p(elip(13.5, 15, 10.4), 'negro', 1)
+    L.p(elip(12, 13.5, 7.6), 'negro', 2)
+    L.px([(9, 10), (10, 10), (9, 11), (15, 18), (16, 18), (10, 20), (17, 11)], 'negro', 3)
+    L.p(aro(13.5, 15, 11.6, 11.6, 1.3) & (XX + YY < 24), 'Guadana', 3)
+    L.p(trazo([(25, 4), (22, 29)], 2.4), 'hueso', 1, cont=True)
+    L.p(trazo([(24.5, 4), (21.5, 29)], 1), 'hueso', 2)
+    hoja = elip(16.5, 16.5, 13.5, 13.5) & ~elip(18.5, 20, 13, 13.6) & rect(0, 0, 25, 31)
+    L.p(hoja, 'hoja_luna', 2, cont=True)
+    L.p(hoja & ~elip(17.4, 18, 13.2, 13.4), 'hoja_luna', 3)
+    L.p(hoja & elip(18.5, 19, 13, 13.6), 'Guadana', 2)
+    L.p(rect(22, 2, 27, 7), 'oro', 'b', cont=True)
+    L.px([(24, 4), (25, 4)], 'rojo', 2)
+
+@icono('Dragon2')            # colmillo: las fauces se cierran
+def _(L):
+    L.p(poli((3, 12), (16, 11), (24, 13), (24, 19), (14, 20), (3, 20)), ['0c1c4a'], 0)
+    L.p(poli((3, 14), (9, 14), (13, 16), (9, 18), (3, 18)), 'Dragon', 1)
+    L.p(poli((3, 15.5), (7, 15.5), (9, 16), (7, 17), (3, 17)), 'Dragon', 2)
+    L.p(trazo([(6, 5), (2, 2)], 3, 1), 'hueso', 2)
+    L.p(trazo([(11, 4), (8, 2)], 2.4, 1), 'hueso', 2)
+    sup = poli((2, 6), (10, 4), (19, 3), (25, 5), (29, 9), (29, 13), (26, 12), (20, 12), (12, 13), (2, 13))
+    L.p(sup, 'jade', 'b')
+    L.p(poli((12, 4), (19, 4), (24, 6), (18, 6), (12, 6)), 'jade', 3)
+    inf = poli((2, 19), (12, 19), (20, 20), (26, 20), (29, 19), (28, 24), (23, 28), (14, 29), (2, 27))
+    L.p(inf, 'jade', 'b')
+    L.p(poli((2, 23), (14, 24), (24, 23), (23, 28), (14, 29), (2, 27)), 'jadeosc', 2)
+    for x, h in ((26.5, 5), (21.5, 3.6), (17, 2.6)):
+        L.p(poli((x - 1, 12), (x + 1, 12), (x, 12 + h)), [hx('ffffff')], 0, cont=True)
+    for x, h in ((24, 4.6), (19, 3), (14.5, 2.2)):
+        L.p(poli((x - 1, 20), (x + 1, 20), (x, 20 - h)), [hx('ffffff')], 0, cont=True)
+    L.oscuro(trazo([(12, 6), (19, 7)], 1))
+    L.p(rect(14, 8, 18, 9), ['fff27a'], 0)
+    L.px([(17, 8), (17, 9)], CONT)
+    L.px([(26, 8), (27, 9)], 'jade', 0)
+    L.px([(5, 8), (8, 9), (6, 10), (5, 23), (8, 22)], 'jade', 3)
+
+@icono('Dragon3')            # espiral ascendente: el dragón sube enroscado
+def _(L):
+    n = 120
+    def pt(i):
+        t = i / n
+        th = 2 * math.pi * 2.25 * t + 2.9
+        return (14.5 + (10.5 - 5 * t) * math.cos(th), 26.5 - 15 * t + 2.6 * math.sin(th)), math.sin(th) > 0
+    P = [pt(i) for i in range(n + 1)]
+    def tramos(delante):
+        out, cur = [], []
+        for (p, fr) in P:
+            if fr == delante:
+                cur.append(p)
+            elif cur:
+                out.append(cur); cur = []
+        if cur:
+            out.append(cur)
+        return out
+    for tr in tramos(False):
+        L.p(trazo(tr, 2.6), 'jadeosc', 1)
+    for tr in tramos(True):
+        if len(tr) < 3:
+            continue
+        m = trazo(tr, 4.4)
+        L.p(m, 'jade', 'b', cont=True)
+        L.p(trazo([(x, y + 1.5) for x, y in tr], 1.2) & m, 'Dragon', 1)
+    cabeza_dragon(L, 11, 2)
+    L.chispa([(27, 16), (3, 12), (28, 26)], 'Dragon', 2)
+
+@icono('Dragon4')            # dragón celeste: un dragón entero que vuela
+def _(L):
+    pts = suave([(28, 29), (22, 25), (15, 23), (8, 21), (4, 15), (7, 9), (13, 8)], 10)
+    for i in (20, 28, 36, 44, 52):
+        x, y = pts[i]
+        dx, dy = x - 14, y - 15
+        d = math.hypot(dx, dy)
+        L.p(trazo([(x + dx / d * 2, y + dy / d * 2), (x + dx / d * 5, y + dy / d * 5)], 2, 1), 'Dragon', 2)
+    m = trazo(pts, 1.2, 6)
+    L.p(m, 'jade', 'b')
+    L.p(trazo([(x + 1.3, y - 1.3) if i < 30 else (x + 1.6, y + 0.6) for i, (x, y) in enumerate(pts)], 1.4, 1.4, ini=0.15, fin=0.9) & m, 'Dragon', 1)
+    cabeza_dragon(L, 11, 3)
+    L.p(trazo([(27, 10), (29, 13), (28, 17)], 1.4, 1), 'oro', 2)
+
+@icono('Fuego2')             # bola ígnea
+def _(L):
+    for p, g in (((3, 4), 7), ((2, 13), 6), ((12, 2), 6)):
+        llama(L, (19, 19), p, g + 4, tonos=(0, 1, 2))
+    L.p(elip(19, 19, 9.4), 'Fuego', 0)
+    L.p(elip(19, 19, 8.4), 'Fuego', 1)
+    L.p(elip(19.6, 19.6, 6.2), 'Fuego', 2)
+    L.p(elip(20.4, 20.4, 3.4), 'Fuego', 3)
+    L.p(trazo([(8, 8), (15, 15)], 2.5, 1), 'Fuego', 2)
+    L.p(trazo([(6, 15), (12, 18)], 2, 1), 'Fuego', 2)
+    L.p(trazo([(15, 6), (18, 12)], 2, 1), 'Fuego', 2)
+
+@icono('Fuego3')             # anillo de llamas
+def _(L):
+    cx, cy, rx, ry = 15.5, 20.5, 12, 6
+    for a in (25, 50, 75, 105, 130, 155):       # llamas de atrás
+        x, y = cx + rx * math.cos(math.radians(a)), cy - ry * math.sin(math.radians(a))
+        llama(L, (x, y), (x + 1, y - 11 - (70 < a < 110) * 3), 5.5, tonos=(0, 1, 2))
+    L.p(elip(cx, cy, rx + 1.5, ry + 1.5), 'Fuego', 0)
+    L.p(elip(cx, cy - 0.5, rx - 2.5, ry - 2), 'negro', 1)
+    L.p(aro(cx, cy, rx + 1.5, ry + 1.5, 3.2) & (YY > cy - 1), 'Fuego', 1)
+    L.p(aro(cx, cy, rx + 0.6, ry + 0.6, 1.4) & (YY > cy), 'Fuego', 2)
+    for a, h in ((180, 6), (212, 5), (245, 5), (295, 5), (328, 5), (0, 6)):   # llamas de delante
+        x, y = cx + rx * math.cos(math.radians(a)), cy - ry * math.sin(math.radians(a))
+        llama(L, (x, y + 1.5), (x + 1, y - h), 5.5, medio=(x - 0.6, y - h * 0.45))
+
+@icono('Fuego4')             # meteoro
+def _(L):
+    llama(L, (11, 20), (28, 2), 17, tonos=(0, 1, 2))
+    llama(L, (13, 18), (29, 9), 9, tonos=(1, 2, 3))
+    llama(L, (11, 16), (21, 2), 9, tonos=(1, 2, 3))
+    L.p(elip(10.5, 20.5, 8.6), 'Fuego', 2)
+    L.p(elip(10.5, 20.5, 7.2), 'roca', 'o', cont=True)
+    L.p(elip(12, 18, 1.6), 'roca', 0); L.p(elip(8, 23, 1.3), 'roca', 0)
+    L.lin([(5, 19), (8, 20), (9, 18)], 'Fuego', 1)
+    L.lin([(11, 25), (13, 23), (15, 24)], 'Fuego', 1)
+    L.px([(13, 14), (6, 16)], 'roca', 3)
+
+def pico_hielo(L, bx0, bx1, by, ax, ay, mat='Hielo'):
+    """cristal en punta: cara clara a la izquierda, cara media a la derecha"""
+    mx = (bx0 + bx1) / 2 + (ax - (bx0 + bx1) / 2) * 0.3
+    L.p(poli((bx0, by), (ax, ay), (bx1, by)), mat, 1, cont=True)
+    L.p(poli((bx0, by), (ax, ay), (mx, by)), mat, 2)
+    L.p(poli((mx + 1.5, by), (ax, ay + 2), (bx1, by)), mat, 0)
+    L.p(poli((mx, by), (ax, ay), (mx + 1.5, by)), mat, 1)
+    L.p(trazo([(bx0 + 1.2, by - 1), (ax, ay + 1.5)], 1), mat, 3)
+
+@icono('Hielo2')             # picos de hielo en fila
+def _(L):
+    pico_hielo(L, 2, 9, 28, 5, 17)
+    pico_hielo(L, 17, 29, 28, 25, 2)
+    pico_hielo(L, 7, 19, 28, 13, 9)
+    L.p(rect(2, 28, 29, 29), 'Hielo', 0)
+    L.px([(4, 28), (5, 28), (11, 28), (12, 28), (13, 28), (22, 28), (23, 28)], 'Hielo', 2)
+
+@icono('Hielo3')             # paso helado: punta de hielo que se desliza
+def _(L):
+    for y, x0 in ((9, 3), (15.5, 2), (22, 4)):
+        L.p(trazo([(15, y), (x0, y)], 3, 0.8), 'Hielo', 0)
+        L.p(trazo([(15, y), (x0 + 3, y)], 1.2, 0.8), 'Hielo', 1)
+    L.p(rect(2, 27, 26, 28), 'Hielo', 0)
+    L.p(rect(4, 27, 22, 27), 'Hielo', 2)
+    A, B, Cc, D = (29, 15.5), (18, 5), (11, 15.5), (18, 26)
+    L.p(poli(A, B, Cc, D), 'Hielo', 1, cont=True)
+    L.p(poli(A, B, (19, 15.5)), 'Hielo', 2)
+    L.p(poli(B, Cc, (19, 15.5)), 'Hielo', 3)
+    L.p(poli(Cc, D, (19, 15.5)), 'Hielo', 1)
+    L.p(poli(A, D, (19, 15.5)), 'Hielo', 0)
+    L.p(trazo([B, (19, 15.5), D], 1) | trazo([Cc, A], 1), 'Hielo', 2)
+    L.p(trazo([(17, 8), (13, 14.5)], 1), [hx('ffffff')], 0)
+    L.chispa([(25, 6), (27, 24), (8, 4)], '#ffffff')
+
+@icono('Hielo4')             # ventisca
+def _(L):
+    estela(L, arco(15.5, 15.5, 12.5, 12.5, 100, 200), 1, 3.6, 'Hielo', nucleo=False, t=(0, 1, 2))
+    estela(L, arco(15.5, 15.5, 12.5, 12.5, 280, 380), 1, 3.6, 'Hielo', nucleo=False, t=(0, 1, 2))
+    cx, cy = 15.5, 15.5
+    m = vacio()
+    for a in (90, 30, 150):
+        ca, sa = math.cos(math.radians(a)), -math.sin(math.radians(a))
+        m |= trazo([(cx - ca * 10.5, cy - sa * 10.5), (cx + ca * 10.5, cy + sa * 10.5)], 2)
+        for sg in (-1, 1):
+            bx, by = cx + sg * ca * 6.5, cy + sg * sa * 6.5
+            for da in (-55, 55):
+                cb, sb = math.cos(math.radians(a + da)), -math.sin(math.radians(a + da))
+                m |= trazo([(bx, by), (bx + sg * cb * 3.6, by + sg * sb * 3.6)], 1.6)
+    L.p(m, 'Hielo', 2, cont=True)
+    L.p(m & (XX + YY < 30), 'Hielo', 3)
+    L.p(elip(cx, cy, 2.6), 'Hielo', 1, cont=True)
+    L.p(elip(cx, cy, 1.2), 'Hielo', 3)
+
+def rayo(L, pts, g0, g1, fam='Rayo', nucleo='#ffffff'):
+    L.p(trazo(pts, g0 + 2, g1 + 1.5), fam, 1)
+    L.p(trazo(pts, g0, g1), fam, 2)
+    L.p(trazo(pts, max(g0 - 2, 1), 1), nucleo if isinstance(nucleo, list) else [nucleo] * 4, 0)
+
+@icono('Rayo2')              # relámpago: un rayo cae del cielo
+def _(L):
+    oro4 = ['c8862a', 'ffd778', 'fff4c0', 'ffffff']
+    L.p(aro(12.5, 26.5, 11, 2.8, 1.4), 'Rayo', 1)
+    L.p(poli((19, 2), (8, 15), (14, 15.5), (9, 27), (25, 11), (18, 10.5), (26, 2)), 'Rayo', 1)
+    L.p(poli((20, 3), (10.5, 14.2), (16.5, 14.6), (12.5, 22.5), (22.5, 12.2), (16, 11.6), (24, 3)), 'Rayo', 2)
+    L.p(trazo([(21.5, 4), (13.5, 13), (18, 13.4), (11.5, 24)], 1.6), 'Rayo', 3)
+    L.p(estrella(10, 25.5, 5.6, 2), oro4, 1, cont=True)
+    L.p(estrella(10, 25.5, 3.4, 1.4), oro4, 3)
+    L.chispa([(3, 19), (21, 21), (24, 17)], oro4[1])
+
+@icono('Rayo3')              # parpadeo: cruzas el campo hecho un rayo
+def _(L):
+    pts = [(2, 24), (10, 15), (11, 21), (19, 11), (20, 17), (25, 9)]
+    L.p(trazo(pts, 2, 5.5), 'Rayo', 1)
+    L.p(trazo(pts, 1, 3), 'Rayo', 2)
+    L.p(trazo(pts, 1, 1.2, ini=0.3), 'Rayo', 3)
+    L.p(estrella(24.5, 8.5, 6.5, 2.2), ['ffd778', 'ffd778', 'fff4c0', 'ffffff'], 1, cont=True)
+    L.p(estrella(24.5, 8.5, 4, 1.5), ['ffd778', 'ffd778', 'fff4c0', 'ffffff'], 3)
+    for x, y, s in ((4, 12, 2), (8, 7, 1), (14, 27, 2), (22, 25, 1)):
+        L.p(rect(x, y, x + s, y + s), 'Rayo', 1)
+
+@icono('Rayo4')              # tormenta: nube y rayos alrededor
+def _(L):
+    oro4 = ['c8862a', 'ffd778', 'fff4c0', 'ffffff']
+    for pts in ([(7, 14), (4, 20), (8, 20), (4, 27)], [(24, 14), (27, 19), (23, 20), (27, 27)]):
+        L.p(trazo(pts, 2.6, 1.2), oro4, 1)
+        L.p(trazo(pts, 1, 1), oro4, 2)
+    pts = [(17, 14), (12, 21), (17, 21), (13, 29)]
+    L.p(trazo(pts, 3.6, 1.4), oro4, 1)
+    L.p(trazo(pts, 1.6, 1), oro4, 3)
+    nube = elip(8, 10, 5.5) | elip(15, 7.5, 6) | elip(22.5, 9.5, 6) | rect(4, 10, 27, 14)
+    L.p(nube, 'nube', 'b', cont=True)
+    L.p((elip(8, 12, 4) | elip(15.5, 11.5, 5) | elip(22.5, 12, 4.5)) & rect(0, 12, 31, 14), 'nube', 0)
+    L.p(elip(13.5, 6, 3, 2), 'nube', 3); L.px([(6, 8), (7, 7), (21, 6), (22, 6)], 'nube', 3)
+
+def greca(L, x, y, col, t=2, s=1):
+    """espiral cuadrada de 7x7 (la greca del guardián)"""
+    pts = []
+    for i in range(7):
+        pts += [(x + i, y), (x, y + i), (x + i, y + 6)]
+    for i in range(5):
+        pts += [(x + 6, y + 2 + i), (x + 2 + i, y + 2)]
+    pts += [(x + 2, y + 3), (x + 2, y + 4), (x + 3, y + 4), (x + 4, y + 4)]
+    L.px(pts, col, t)
+
+@icono('Runas2')             # círculo rúnico: sello de luz
+def _(L):
+    c = 15.5
+    L.p(aro(c, c, 13.6, 13.6, 2.6), 'Runas', 1)
+    L.p(aro(c, c, 13.0, 13.0, 1.2), 'Runas', 2)
+    L.p(aro(c, c, 9.4, 9.4, 1.2), 'Runas', 0)
+    for a in range(0, 360, 45):
+        x, y = c + 13 * math.cos(math.radians(a)), c - 13 * math.sin(math.radians(a))
+        if a % 90 == 0:
+            L.p(poli((x - 2.5, y), (x, y - 2.5), (x + 2.5, y), (x, y + 2.5)), 'turq', 2, cont=True)
+            L.px([(x, y)], 'turq', 3)
+        else:
+            L.px([(x, y)], 'Runas', 3)
+    L.p(rect(10, 10, 21, 21), 'piedra', 'b')
+    greca(L, 12, 12, 'Runas', 2)
+    L.px([(15, 15), (16, 15), (15, 16)], 'Runas', 3)
+
+@icono('Runas3')             # salto del coloso: caes como una roca
+def _(L):
+    for x, y0 in ((10, 2), (15.5, 2), (21, 2)):
+        estela(L, [(x, 13), (x, y0)], 4.4, 1, 'Runas', nucleo=False)
+    L.p(aro(15.5, 26.5, 13.5, 3, 1.5), 'Runas', 1)
+    L.p(poli((2, 25), (5, 21), (7, 25)), 'piedra', 'b'); L.p(poli((24, 25), (27, 20), (29, 25)), 'piedra', 'b')
+    L.p(rect(7, 9, 24, 26), 'piedra', 'b', cont=True)
+    L.p(rect(7, 9, 24, 11) | rect(7, 24, 24, 26), 'oro', 'b', cont=True)
+    g = greca_m(12, 14, 1)
+    L.p(mueve(g, 1, 1), 'piedra', 0)
+    L.p(g, 'Runas', 2)
+    L.px([(9, 14), (22, 21)], 'piedra', 0)
+
+@icono('Runas4')             # despertar del coloso: el suelo se parte en tres oleadas
+def _(L):
+    def cresta(x0, x1, base, alt, n, desf):
+        w = (x1 - x0) / n
+        m = rect(x0, base - 1, x1, base)
+        for i in range(n):
+            h = alt * (0.65 + 0.35 * ((i * 7 + desf) % 3) / 2)
+            cx = x0 + w * (i + 0.5)
+            m |= poli((cx - w * 0.62, base), (cx + ((i + desf) % 2 - 0.5) * 1.5, base - h), (cx + w * 0.62, base))
+        return m
+    for x0, x1, base, alt, n, d in ((8, 23, 11, 6.5, 3, 1), (5, 26, 19, 7.5, 4, 0), (2, 29, 28, 8.5, 4, 2)):
+        L.p(rect(x0, base, x1, base + 1), 'Runas', 2)
+        L.p(rect(x0 + 2, base, x1 - 2, base), 'Runas', 3)
+        m = cresta(x0, x1, base - 1, alt, n, d)
+        L.p(m, 'piedra', 'b', cont=True)
+        L.p(m & mueve(m, 2, 0) & mueve(m, 0, 2) & ~mueve(m, -3, 0), 'piedra', 0)
+
+@icono('Maldicion2')         # plaga de arena: remolino
+def _(L):
+    capas = ((26.5, 3.2, 1), (22, 5.5, -1), (17, 8, 1.5), (11.5, 10.5, -1), (6, 12.5, 0.5))
+    for y, rx, dx in capas:
+        cx = 15.5 + dx
+        m = elip(cx, y, rx, 2.9)
+        L.p(m, 'arena', 'b', cont=True)
+        L.p(trazo([(cx - rx * 0.55, y - 0.6), (cx + rx * 0.2, y - 0.9)], 1), 'arena', 3)
+        L.p(trazo([(cx - rx * 0.2, y + 1.4), (cx + rx * 0.7, y + 0.8)], 1), 'arena', 0)
+    for x, y in ((3, 20), (27, 17), (6, 27), (26, 25)):
+        L.p(rect(x, y, x + 1, y + 1), 'Maldicion', 1)
+    L.px([(28, 22), (4, 15), (24, 28)], 'Maldicion', 2)
+
+@icono('Maldicion3')         # paso de la momia: momia que se lanza con los brazos por delante
+def _(L):
+    for pts in ([(14, 13), (7, 9), (2, 11)], [(13, 19), (6, 21), (2, 18)], [(13, 24), (8, 27), (3, 26)]):
+        s = suave(pts)
+        L.p(trazo(s, 2.6, 1.4), 'venda', 'b')
+    L.p(trazo([(15, 22), (12, 29)], 3.4), 'venda', 'b')
+    L.p(trazo([(19, 22), (22, 29)], 3.4), 'venda', 'b')
+    L.p(poli((13, 11), (22, 11), (22, 23), (12, 24)), 'venda', 'b', cont=True)
+    for y in (14, 18):
+        L.p(trazo([(20, y), (28, y - 1)], 3.2), 'venda', 'b', cont=True)
+        L.px([(29, y - 1), (29, y - 2)], 'Maldicion', 1)
+    L.p(elip(18.5, 7, 4.8, 4.6), 'venda', 'b', cont=True)
+    L.p(rect(16, 6, 23, 8), 'negro', 0)
+    L.px([(18, 7), (21, 7)], 'Maldicion', 2)
+    for a, b in (((13, 14), (20, 12)), ((13, 18), (21, 20)), ((13, 22), (20, 22)), ((15, 4), (22, 4)), ((15, 10), (21, 10))):
+        L.oscuro(trazo([a, b], 1))
+    L.chispa([(26, 6), (27, 24), (6, 5)], 'Maldicion', 2)
+
+@icono('Maldicion4')         # juicio del faraón: vendas malditas que atrapan
+def _(L):
+    for pts in ([(10, 10), (5, 7), (3, 2)], [(21, 10), (25, 5), (29, 4)], [(9, 21), (4, 23), (2, 28)], [(22, 21), (27, 24), (28, 29)]):
+        L.p(trazo(suave(pts), 3), 'venda', 'b')
+    L.p(elip(15.5, 15.5, 10.4), 'venda', 'b', cont=True)
+    for k in (-9, -3, 9, 15):
+        L.oscuro(trazo([(5, 15.5 + k * 0.6 - 3), (26, 15.5 + k * 0.6 + 3)], 1) & elip(15.5, 15.5, 10))
+    ojo = poli((8, 15.5), (12, 12), (19, 12), (23, 15.5), (19, 19), (12, 19))
+    L.p(ojo, 'negro', 0)
+    L.p(elip(15.5, 15.5, 4.2, 3), 'Maldicion', 1)
+    L.p(elip(15.5, 15.5, 2.6, 2.4), 'Maldicion', 2)
+    L.p(rect(15, 13, 16, 18), 'negro', 0)
+    L.px([(14, 14)], '#ffffff')
+
+@icono('Sombra2')            # orbe del vacío: atrae
+def _(L):
+    c = 15.5
+    for a in (20, 110, 200, 290):
+        pts = [(c + (14 - 6.5 * k / 10) * math.cos(math.radians(a + k * 9)), c - (14 - 6.5 * k / 10) * math.sin(math.radians(a + k * 9))) for k in range(11)]
+        estela(L, pts, 0.8, 3.4, 'Sombra', nucleo=False, t=(1, 2, 3))
+    L.p(elip(c, c, 9), 'Sombra', 2)
+    L.p(elip(c, c, 7.8), 'Sombra', 1)
+    L.p(elip(c + 0.6, c + 0.6, 6.4), 'Sombra', 0)
+    L.p(elip(c + 1, c + 1, 4.6), 'negro', 0)
+    L.p(aro(c, c, 9, 9, 1.2) & (XX + YY < 27), 'Sombra', 3)
+    L.px([(12, 11), (13, 11), (12, 12)], 'Sombra', 3)
+
+@icono('Sombra3')            # paso sombrío: sombra encapuchada que se lanza
+def _(L):
+    capa = poli((19, 3), (24, 3), (27, 7), (28, 13), (26, 18), (27, 23), (25, 29), (20, 26), (16, 29), (14, 24),
+                (8, 27), (10, 21), (2, 22), (8, 16), (2, 13), (10, 11), (13, 6))
+    L.p(capa, 'Sombra', 1)
+    L.p(capa & mueve(capa, -3, 0) & mueve(capa, 0, 2), 'Sombra', 0)
+    L.p(capa & ~mueve(capa, 1, 1) | capa & ~mueve(capa, 0, 1), 'Sombra', 2)
+    L.p(capa & ~mueve(capa, -1, 1) & (XX > 22), 'Sombra', 3)
+    L.p(elip(22, 9.5, 3.8, 3.6), 'negro', 0)
+    L.px([(20, 9), (20, 10), (23, 9), (23, 10)], 'Sombra', 3)
+    L.px([(20, 9), (23, 9)], '#ffffff')
+    for y, x0, x1 in ((8, 3, 9), (18, 2, 5), (27, 3, 6)):
+        L.p(trazo([(x1, y), (x0, y)], 1.8, 0.8), 'Sombra', 2)
+
+@icono('Sombra4')            # eclipse: oscuridad que explota
+def _(L):
+    c = 15.5
+    for a in range(0, 360, 45):
+        r1 = 14.5 if a % 90 == 0 else 12.5
+        ca, sa = math.cos(math.radians(a)), -math.sin(math.radians(a))
+        ba = math.radians(a + 90)
+        bx, by = math.cos(ba) * 2.6, -math.sin(ba) * 2.6
+        L.p(poli((c + ca * 7 + bx, c + sa * 7 + by), (c + ca * r1, c + sa * r1), (c + ca * 7 - bx, c + sa * 7 - by)), 'Sombra', 2)
+        L.p(trazo([(c + ca * 8, c + sa * 8), (c + ca * (r1 - 3), c + sa * (r1 - 3))], 1), 'Sombra', 3)
+    L.p(elip(c, c, 9.2), 'Sombra', 3)
+    L.p(elip(c, c, 8.2), [hx('ffffff')] * 4, 0)
+    L.p(elip(c + 0.5, c + 0.5, 7.2), 'negro', 0)
+    L.p(aro(c + 0.5, c + 0.5, 7.2, 7.2, 1.2) & (XX + YY > 36), 'negro', 2)
+
+def planeta(L, cx, cy, r, bandas=('Cosmos',)):
+    L.p(elip(cx, cy, r), ['8a2a9c', 'ff5adc', 'ff9ae8', 'ffe0f6'], 'o')
+    m = elip(cx, cy, r)
+    L.p(m & ((YY == int(cy - r * 0.35)) | (YY == int(cy + r * 0.3)) | (YY == int(cy + r * 0.3) + 1)), ['8a2a9c', 'c83cb4'], 1)
+    L.p(m & ~elip(cx - 1, cy - 1, r), ['8a2a9c'], 0)
+
+@icono('Cosmos2')            # anillos de Saturno que se abren
+def _(L):
+    c = 15.5
+    anillos = ((14.5, 7.4, ['1c6a9c', '5adcff', 'e6fbff']), (10.8, 5.2, ['8a2a9c', 'ff5adc', 'ffc0f0']), (7.2, 3, ['a8742a', 'ffe27a', 'ffffff']))
+    for rx, ry, rp in anillos:
+        L.p(aro(c, c, rx, ry, 1.7) & (YY < c), rp, 0)
+    planeta(L, c, c, 4.6)
+    for rx, ry, rp in anillos:
+        fr = aro(c, c, rx, ry, 1.7) & (YY >= c)
+        L.p(fr, rp, 1, cont=True)
+        L.p(fr & (XX < c + 2) & (YY > c + ry * 0.5), rp, 2)
+    L.chispa([(4, 4), (27, 27), (26, 4), (5, 27)], '#ffffff')
+
+@icono('Cosmos3')            # salto estelar: estrella fugaz
+def _(L):
+    L.p(trazo([(22, 9), (2, 29)], 7, 0.8), 'Cosmos', 0)
+    L.p(trazo([(21, 12), (4, 29)], 3, 0.8), 'Cosmos', 1)
+    L.p(trazo([(19, 8), (5, 22)], 3, 0.8), 'Cosmos', 2)
+    L.p(trazo([(21, 10), (10, 21)], 1.6, 0.8), 'Cosmos', 3)
+    L.p(estrella(21.5, 9.5, 8, 3), 'Cosmos', 2, cont=True)
+    L.p(estrella(21.5, 9.5, 5.5, 2.2), 'Cosmos', 3)
+    L.p(elip(21.5, 9.5, 1.6), [hx('ffffff')], 0)
+    L.chispa([(6, 6), (27, 24), (11, 3)], 'Cosmos', 3)
+
+@icono('Cosmos4')            # agujero negro: remolino que se lo traga todo
+def _(L):
+    c = 15.5
+    for a0, rp in ((0, 2), (180, 1)):
+        pts = [(c + (4 + 10 * k / 30) * math.cos(math.radians(a0 + k * 11)), c - (4 + 10 * k / 30) * math.sin(math.radians(a0 + k * 11))) for k in range(31)]
+        L.p(trazo(pts, 5, 1), 'Cosmos', rp)
+        L.p(trazo(pts, 2, 0.6, fin=0.7), 'Cosmos', 3 if rp == 2 else 2)
+    L.p(elip(c, c, 7), 'Cosmos', 3)
+    L.p(elip(c, c, 6), 'Cosmos', 1)
+    L.p(elip(c, c, 5), 'negro', 0)
+    L.p(aro(c, c, 5, 5, 1.1) & (XX + YY > 34), 'negro', 2)
+    L.chispa([(4, 4), (27, 6), (5, 27), (27, 27)], '#ffffff')
+
+# ================================================================== BOTONES (marfil y turquesa)
+def bota(L, x, y, mat='marfil', suela='turq'):
+    """bota de perfil con la punta a la derecha; (x,y) esquina de arriba de la caña"""
+    m = poli((x, y + 1), (x + 7, y + 1), (x + 7, y + 9), (x + 13, y + 11), (x + 15, y + 14), (x + 15, y + 16), (x, y + 16))
+    L.p(m, mat, 'b')
+    L.p(rect(x - 1, y, x + 8, y + 2), suela, 'b', cont=True)
+    L.p(rect(x - 1, y + 16, x + 15, y + 17), suela, 0, cont=True)
+    L.p(rect(x - 1, y + 16, x + 15, y + 16), suela, 1)
+    L.oscuro(trazo([(x + 1, y + 11), (x + 6, y + 11)], 1))
+    L.px([(x + 9, y + 12), (x + 10, y + 12)], mat, 3)
+
+def ala(L, x, y, mat='turq'):
+    """alita de tres plumas que sale de (x,y) hacia arriba y atrás"""
+    plumas = (((0, 0), (-5, -1), (-11, -8), (-6, -6), (-2, -4)),
+              ((0, -1), (-3, -5), (-7, -11), (-3, -9), (1, -4)),
+              ((1, -2), (0, -7), (-1, -12), (2, -9), (3, -3)))
+    for pl in plumas:
+        L.p(poli(*[(x + a, y + b) for a, b in pl]), mat, 'b', cont=True)
+
+@icono('Esquivar')
+def _(L):
+    for y, x0, x1 in ((19, 2, 9), (23, 4, 10), (27, 2, 9)):
+        L.p(trazo([(x1, y), (x0, y)], 2.2, 0.8), 'turq', 1)
+    bota(L, 13, 11)
+    ala(L, 14, 15, 'turq')
+
+@icono('PasoVeloz')          # te desvaneces en cuadritos y apareces más allá
+def _(L):
+    def galon(x):
+        return poli((x, 5), (x + 5, 5), (x + 12, 15.5), (x + 5, 26), (x, 26), (x + 7, 15.5))
+    g1 = galon(7)
+    cuad = ((XX // 3 + YY // 3) % 2 == 0)
+    L.p(g1 & cuad, 'turq', 1)
+    L.p(galon(16), 'marfil', 'b')
+    for x, y, s in ((3, 8, 2), (2, 15, 3), (4, 22, 2), (6, 12, 1), (7, 19, 1), (2, 27, 1), (3, 4, 1)):
+        L.p(rect(x, y, x + s - 1, y + s - 1), 'turq', 2 if s == 3 else 1)
+
+@icono('Fijar')              # retícula con ojo
+def _(L):
+    for sx in (0, 1):
+        for sy in (0, 1):
+            x = 2 if sx == 0 else 29
+            y = 2 if sy == 0 else 29
+            dx = 1 if sx == 0 else -1
+            dy = 1 if sy == 0 else -1
+            m = rect(min(x, x + dx * 7), min(y, y + dy * 2), max(x, x + dx * 7), max(y, y + dy * 2)) | \
+                rect(min(x, x + dx * 2), min(y, y + dy * 7), max(x, x + dx * 2), max(y, y + dy * 7))
+            L.p(m, 'turq', 'b')
+    ojo = poli((5, 15.5), (11, 10), (20, 10), (26, 15.5), (20, 21), (11, 21))
+    L.p(ojo, 'marfil', 'b')
+    L.p(elip(15.5, 15.5, 4.6), 'turq', 'o', cont=True)
+    L.p(elip(15.5, 15.5, 2), 'negro', 0)
+    L.px([(14, 14)], '#ffffff')
+
+@icono('Candado')
+def _(L):
+    L.p(aro(15.5, 11, 7.5, 8, 3) & rect(0, 0, 31, 12), 'hierro', 'b')
+    L.p(rect(8, 11, 10, 15) | rect(21, 11, 23, 15), 'hierro', 'b')
+    L.p(rect(5, 14, 26, 29), 'hierro', 'b', cont=True)
+    L.p(rect(5, 14, 26, 16) | rect(5, 27, 26, 29), 'oro', 'b', cont=True)
+    L.p(elip(15.5, 20.5, 3.4), 'oro', 'o', cont=True)
+    L.p(elip(15.5, 20, 1.2) | rect(15, 20, 16, 23), 'negro', 0)
+    L.px([(7, 18), (24, 18), (7, 25), (24, 25)], 'hierro', 3)
+
+@icono('Menu')               # morral de cazador
+def _(L):
+    L.p(aro(15.5, 10, 8.5, 8, 2.4) & rect(0, 0, 31, 10), 'cuero', 'b')
+    L.p(poli((5, 11), (26, 11), (28, 16), (28, 26), (25, 29), (6, 29), (3, 26), (3, 16)), 'cuero', 'b', cont=True)
+    L.p(poli((4, 11), (27, 11), (28, 17), (22, 21), (15.5, 22), (9, 21), (3, 17)), 'cuero', 'b', cont=True)
+    L.p(poli((5, 12), (26, 12), (26, 13), (5, 13)), 'cuero', 3)
+    L.p(rect(13, 19, 18, 25), 'oro', 'b', cont=True)
+    L.p(rect(15, 21, 16, 23), 'cuero', 0)
+    L.px([(6, 25), (8, 26), (25, 25), (23, 26)], 'cuero', 3)
+    L.p(rect(7, 15, 8, 16) | rect(23, 15, 24, 16), 'turq', 2)
+
+# ================================================================== piezas comunes
+def greca_m(x, y, s=1):
+    """máscara de la greca (espiral cuadrada de 7x7) ampliada s veces"""
+    g = ["#######",
+         "#......",
+         "#.#####",
+         "#.#...#",
+         "#.###.#",
+         "#.....#",
+         "#######"]
+    m = vacio()
+    for j, fila in enumerate(g):
+        for i, ch in enumerate(fila):
+            if ch == '#':
+                m |= rect(x + i * s, y + j * s, x + i * s + s - 1, y + j * s + s - 1)
+    return m
+
+def corazon(cx, cy, r):
+    return elip(cx - r * 0.95, cy - r * 0.5, r) | elip(cx + r * 0.95, cy - r * 0.5, r) | \
+        poli((cx - r * 1.9, cy - r * 0.15), (cx + r * 1.9, cy - r * 0.15), (cx, cy + r * 2.1))
+
+def engranaje(cx, cy, r1, r2, n=8, ancho=2.2):
+    m = elip(cx, cy, r2)
+    for i in range(n):
+        a = math.radians(i * 360 / n)
+        ca, sa = math.cos(a), -math.sin(a)
+        px_, py_ = -sa * ancho, ca * ancho
+        m |= poli((cx + ca * (r2 - 1) + px_, cy + sa * (r2 - 1) + py_), (cx + ca * r1 + px_ * 0.7, cy + sa * r1 + py_ * 0.7),
+                  (cx + ca * r1 - px_ * 0.7, cy + sa * r1 - py_ * 0.7), (cx + ca * (r2 - 1) - px_, cy + sa * (r2 - 1) - py_))
+    return m
+
+def calavera(L, cx, cy, s=1.0, mat='hueso', ojo=None):
+    """calavera de frente; s = escala (1 ≈ 16 px de ancho)"""
+    cr = elip(cx, cy, 8 * s, 7 * s) | rect(cx - 5 * s, cy + 3 * s, cx + 5 * s, cy + 10 * s)
+    L.p(cr, mat, 'b', cont=True)
+    for sg in (-1, 1):
+        L.p(elip(cx + sg * 3.6 * s, cy + 1 * s, 2.5 * s, 2.7 * s), 'negro', 0)
+        if ojo:
+            L.px([(cx + sg * 3.6 * s, cy + 1.4 * s)], ojo, 2)
+    L.px([(cx - 0.5, cy + 5 * s), (cx + 0.5, cy + 5 * s), (cx - 0.5, cy + 4 * s)], CONT)
+    for dx in (-3, 0, 3):
+        L.oscuro(rect(cx + dx * s, cy + 7.5 * s, cx + dx * s, cy + 10 * s))
+    L.px([(cx - 4 * s, cy - 4 * s), (cx - 3 * s, cy - 5 * s)], mat, 3)
+
+def frasco(L, liq, simbolo=None):
+    """poción: frasco redondo con corcho"""
+    L.p(rect(12, 3, 19, 6), 'madera', 'b')
+    L.p(rect(11, 7, 20, 9), 'gris', 'b', cont=True)
+    L.p(rect(13, 9, 18, 13), 'gris', 2)
+    cuerpo = elip(15.5, 19.5, 10, 9.5)
+    L.p(cuerpo, 'gris', 2, cont=True)
+    L.p(cuerpo & ero(cuerpo) & (YY >= 15), liq, 'o', c=(15.5, 21, 9))
+    L.p(cuerpo & ero(cuerpo) & (YY == 15), liq, 3)
+    L.p(trazo(arco(15.5, 19.5, 7.5, 7.2, 110, 170), 1.6), [hx('ffffff')], 0)
+    L.px([(21, 25), (22, 24)], liq, 3)
+    L.px([(9, 13), (22, 13)], 'gris', 1)
+
+# ================================================================== FAMILIAS
+@icono('Espada')
+def _(L):
+    a_espada(L, 5, 26, 45, 31.5, ancho=5.2, gw=13)
+
+@icono('Lanza')
+def _(L):
+    L.p(poli((19, 14), (25, 17), (21, 19), (23, 22), (18, 19)), 'morado', 'b')
+    a_lanza(L, 3, 28, 45, 36, g=2.4, pico=11)
+
+@icono('Martillo')
+def _(L):
+    a_martillo(L, 15.5, 29, 90, 18.5, hw=12.5, hh=6.5)
+    L.px([(8, 8), (9, 13), (20, 14), (22, 7)], 'arenisca', 0)
+    L.p(rect(6, 14, 8, 16), 'verde', 1)
+
+@icono('Alba')               # hoja marfil, guarda de oro con alas y ojo rosa
+def _(L):
+    L.p(poli((13, 5), (15.5, 2), (18, 5), (18, 18), (13, 18)), 'marfil', 1)
+    L.p(poli((13, 5), (15.5, 2), (15.5, 18), (13, 18)), 'marfil', 2)
+    L.p(rect(14, 5, 14, 17), 'marfil', 3)
+    L.p(rect(15, 6, 16, 17), 'oro', 2)
+    L.p(rect(14, 22, 17, 26), 'marfil', 'b')
+    L.p(rect(14, 24, 17, 24), 'oro', 1)
+    L.p(elip(15.5, 27.5, 2), 'oro', 'o', cont=True)
+    al = poli((14, 18), (9, 17), (4, 13), (2, 14), (3, 18), (5, 19), (4, 21), (7, 22), (8, 24), (12, 22), (14, 22))
+    for m in (al, espejo(al)):
+        L.p(m, 'oro', 'b', cont=True)
+    L.oscuro(trazo([(5, 16), (9, 20)], 1)); L.oscuro(trazo([(26, 16), (22, 20)], 1))
+    L.p(elip(15.5, 19.5, 4.2), 'oro', 'o', cont=True)
+    L.p(elip(15.5, 19.5, 2.6), 'rosa', 2)
+    L.p(rect(15, 18, 16, 21), 'negro', 0)
+    L.px([(14, 18)], '#ffffff')
+
+@icono('Arco')               # arco dorado con sol y flecha
+def _(L):
+    pts = arco(6, 15.5, 13, 13.5, -78, 78)
+    L.lin([(8.6, 2.5), (8.6, 28.5)], 'gris', 2)
+    a_flecha(L, 4, 15.5, 0, 25.5, cab=6)
+    L.p(trazo(pts, 3.4), 'oro', 'b', cont=True)
+    L.p(trazo(arco(6, 15.5, 11.6, 12.2, -66, 66), 1), 'azulrey', 2)
+    L.p(rect(8, 2, 11, 3) | rect(8, 28, 11, 29), 'oro', 2, cont=True)
+    for a in range(0, 360, 45):
+        ca, sa = math.cos(math.radians(a)), -math.sin(math.radians(a))
+        L.p(trazo([(18.5 + ca * 3, 15.5 + sa * 3), (18.5 + ca * 6, 15.5 + sa * 6)], 1.6), 'oro', 1, cont=True)
+    L.p(elip(18.5, 15.5, 3.8), 'oro', 'o', cont=True)
+    L.px([(18, 15), (19, 15), (18, 16), (19, 16)], '#ff5a2a')
+
+@icono('Guadana')            # asta oscura, cabeza de hueso y hoja de luna con filo morado
+def _(L):
+    L.p(trazo([(10, 6), (6, 29)], 2.4), 'negro', 3)
+    L.p(trazo([(9.4, 6), (5.4, 29)], 1), 'morado', 1)
+    for u in (0.35, 0.7):
+        x, y = 10 - 4 * u, 6 + 23 * u
+        L.px([(x - 1, y), (x, y), (x + 1, y)], 'oro', 2)
+    L.px([(6, 29), (5, 29)], 'hueso', 2)
+    hoja = poli((12, 2), (19, 2), (25, 5), (28, 10), (29, 19), (26, 13), (22, 9), (17, 8), (12, 8))
+    L.p(hoja, 'hoja_luna', 1, cont=True)
+    L.p(poli((12, 2), (19, 2), (25, 5), (28, 10), (28, 14), (24, 8), (18, 5), (12, 5)), 'hoja_luna', 2)
+    L.p(trazo([(13, 3), (19, 3), (24, 6)], 1), 'hoja_luna', 3)
+    L.p(trazo([(12, 8), (17, 8), (22, 9), (26, 13), (29, 19)], 1.4), 'Guadana', 1)
+    L.p(trazo([(4, 9), (8, 7)], 2.6, 1), 'hoja_luna', 1)
+    L.p(rect(7, 2, 13, 8), 'hueso', 'b', cont=True)
+    L.p(rect(9, 4, 11, 6), 'oro', 2)
+    L.px([(10, 5)], 'negro', 0)
+
+@icono('Dragon')             # katana con guarda de dragón de jade
+def _(L):
+    pts = suave([(12, 20), (19, 14), (24, 8), (27, 2)], 10)
+    L.p(trazo(pts, 4.6, 1.2), 'acero', 1)
+    L.p(trazo([(x - 0.9, y - 0.9) for x, y in pts], 2.2, 1), 'acero', 2)
+    L.p(trazo([(x - 1.4, y - 1.4) for x, y in pts], 1, 1, fin=0.8), 'acero', 3)
+    L.p(trazo([(x + 1.6, y + 1.6) for x, y in pts], 1.2, 1, fin=0.9), 'jade', 2)
+    f = giro(3, 29, 45)
+    L.p(trazo(f((0, 0), (10, 0)), 3.4), 'jadeosc', 2)
+    for u in (2, 4.8, 7.6):
+        L.px(f((u, 0)), 'oro', 2)
+        L.px(f((u + 0.8, 0.8)), 'oro', 2)
+    L.p(trazo(f((0, 0), (0.5, 0)), 3.8), 'oro', 'b', cont=True)
+    L.p(trazo(f((11.5, -5.5), (11.5, 5.5)), 3.4), 'jade', 'b', cont=True)
+    L.p(trazo(f((12, -6), (15.5, -8)), 2.2, 1), 'jade', 3, cont=True)
+    L.p(trazo(f((12, 6), (15.5, 8)), 2.2, 1), 'jade', 2, cont=True)
+    c = f((11.5, 0))[0]
+    L.p(elip(c[0], c[1], 2.2), 'oro', 'o', cont=True)
+
+@icono('Fuego')
+def _(L):
+    llama(L, (8, 24), (5, 10), 7, medio=(5, 18), tonos=(0, 1, 2))
+    llama(L, (23, 24), (27, 12), 7, medio=(26, 19), tonos=(0, 1, 2))
+    L.p(elip(15.5, 21, 9.6, 8.4), 'Fuego', 0)
+    m = trazo(suave([(15.5, 22), (13, 13), (18, 8), (16, 2)], 10), 15, 0.8)
+    L.p(m, 'Fuego', 0)
+    L.p(elip(15.5, 21.5, 8.2, 7.2) | trazo(suave([(15.5, 22), (13.5, 14), (17.5, 9), (16, 4)], 10), 12, 0.8), 'Fuego', 1)
+    L.p(elip(15.5, 22.5, 6, 5.6) | trazo(suave([(15.5, 23), (14.5, 17), (17, 13), (16, 9)], 10), 8, 0.8), 'Fuego', 2)
+    L.p(elip(15.5, 24, 3.4, 3.6) | trazo([(15.5, 24), (16, 17)], 4, 0.8), 'Fuego', 3)
+
+@icono('Hielo')
+def _(L):
+    def cristal(x0, x1, ytop, ybase, punta):
+        cx = (x0 + x1) / 2
+        m = poli((x0, ytop + punta), (cx, ytop), (x1, ytop + punta), (x1, ybase), (x0, ybase))
+        L.p(m, 'Hielo', 1, cont=True)
+        L.p(poli((x0, ytop + punta), (cx, ytop), (cx - 0.5, ybase), (x0, ybase)), 'Hielo', 2)
+        L.p(poli((cx + 1.5, ytop + punta * 0.6), (x1, ytop + punta), (x1, ybase), (cx + 1.5, ybase)), 'Hielo', 0)
+        L.p(trazo([(x0 + 1, ytop + punta + 1), (x0 + 1, ybase - 2)], 1), 'Hielo', 3)
+        L.p(trazo([(x0 + 1, ytop + punta), (cx, ytop + 1)], 1), 'Hielo', 3)
+    cristal(3, 10, 13, 28, 4)
+    cristal(20, 28, 10, 28, 5)
+    cristal(9, 21, 2, 28, 7)
+    L.p(poli((2, 29), (6, 25), (11, 27), (15, 24), (21, 27), (25, 25), (29, 29)), 'Hielo', 2, cont=True)
+    L.p(rect(2, 29, 29, 29), 'Hielo', 0)
+    L.chispa([(25, 5), (5, 8)], '#ffffff')
+
+@icono('Rayo')
+def _(L):
+    b = poli((19, 2), (6, 17), (13, 17), (9, 29), (26, 12), (18, 12), (24, 2))
+    L.p(b, 'Rayo', 1)
+    L.p(poli((19.5, 3.5), (9, 15.8), (15, 15.8), (12, 25), (23, 13.2), (16, 13.2), (22, 3.5)), 'Rayo', 2)
+    L.p(trazo([(20.5, 4), (12.5, 14.5), (16.5, 14.5), (13, 23)], 1.6), 'Rayo', 3)
+    oro4 = ['c8862a', 'ffd778', 'fff4c0', 'ffffff']
+    L.p(rect(2, 6, 4, 8) | rect(26, 22, 28, 24), oro4, 1)
+    L.px([(5, 24), (27, 6)], oro4[1])
+
+@icono('Runas')              # bloque de piedra con greca turquesa y oro
+def _(L):
+    L.p(rect(3, 3, 28, 28), 'piedra', 'b')
+    L.p(rect(3, 3, 28, 5) | rect(3, 26, 28, 28), 'oro', 'b', cont=True)
+    g = greca_m(9, 9, 2)
+    L.p(mueve(g, 1, 1), 'piedra', 0)
+    L.p(g, 'turq', 2)
+    L.p(g & mueve(g, 1, 0) & (YY % 2 == 1), 'turq', 3)
+    L.px([(5, 9), (26, 20), (6, 22)], 'piedra', 0)
+    L.px([(15, 15), (16, 15), (15, 16), (16, 16)], 'oro', 3)
+
+@icono('Maldicion')          # calavera de faraón
+def _(L):
+    nemes = poli((6, 4), (25, 4), (28, 9), (29, 26), (23, 29), (8, 29), (2, 26), (3, 9))
+    L.p(nemes, 'oro', 'b')
+    for y in range(5, 30, 4):
+        L.p(nemes & ero(nemes) & rect(0, y + 2, 31, y + 3), 'azulrey', 2)
+    calavera(L, 15.5, 15, 0.92, ojo='Maldicion')
+    L.p(rect(13, 2, 18, 6), 'oro', 'b', cont=True)
+    L.px([(15, 4), (16, 4)], 'Maldicion', 1)
+
+@icono('Sombra')             # eclipse
+def _(L):
+    c = 15.5
+    L.p(elip(c, c, 13.4), 'Sombra', 0)
+    L.p(elip(c, c, 12.2), 'Sombra', 1)
+    L.p(elip(c, c, 11), 'Sombra', 2)
+    L.p(elip(c - 0.6, c - 0.6, 10.2), 'Sombra', 3)
+    L.p(elip(c + 0.8, c + 0.8, 9.6), 'negro', 0)
+    L.p(aro(c + 0.8, c + 0.8, 9.6, 9.6, 1.4) & (XX + YY > 40), 'negro', 2)
+    L.p(estrella(7.5, 7.5, 5.5, 1.6), [hx('ffffff')], 0)
+    L.px([(20, 21), (22, 19)], 'negro', 3)
+
+@icono('Cosmos')             # planeta con anillo
+def _(L):
+    c = 15.5
+    cyan = ['2a8cc8', '5adcff', 'e6fbff']
+    m = aro(c, c, 14.6, 5.4, 2.6, ang=-24)
+    L.p(m, cyan, 0)
+    planeta(L, c, c, 8.6)
+    fr = m & ((YY - c) > (XX - c) * math.tan(math.radians(-24)))
+    L.p(fr, cyan, 1, cont=True)
+    L.p(fr & ~mueve(m, 0, -1), cyan, 2)
+    L.chispa([(5, 5), (26, 27), (27, 5)], '#ffffff')
+
+# ================================================================== OBJETOS
+@icono('PocionVida')
+def _(L):
+    frasco(L, 'rojo')
+    L.p(corazon(15.5, 21, 2), 'rojo', 3)
+
+@icono('PocionEnergia')
+def _(L):
+    frasco(L, 'azul')
+    L.p(poli((17, 17), (13, 22), (15.5, 22), (14, 26), (18.5, 20.5), (16, 20.5)), 'azul', 3)
+
+@icono('Amuleto')            # amuleto de piedra con gema
+def _(L):
+    L.p(aro(15.5, 9, 9, 8, 1.6) & rect(0, 0, 31, 11), 'cuero', 2)
+    L.p(rect(13, 9, 18, 12), 'oro', 'b', cont=True)
+    cuerpo = poli((8, 12), (23, 12), (26, 16), (26, 23), (15.5, 29), (5, 23), (5, 16))
+    L.p(cuerpo, 'arenisca', 'b', cont=True)
+    L.p(aro(15.5, 19, 6.4, 6.4, 1.4), 'oro', 2)
+    L.p(elip(15.5, 19, 4.4), 'turq', 'o', cont=True)
+    L.px([(14, 17)], '#ffffff')
+    L.px([(8, 15), (23, 24), (9, 23)], 'arenisca', 0)
+
+@icono('PiedraRegreso')      # piedra con espiral de portal
+def _(L):
+    p = poli((9, 3), (21, 2), (27, 8), (29, 19), (24, 28), (11, 29), (4, 24), (2, 12))
+    L.p(p, 'piedra', 'b')
+    L.p(poli((9, 3), (21, 2), (27, 8), (20, 6), (10, 7), (4, 14), (2, 12)), 'piedra', 2)
+    pts = [(15.5 + (0.6 + k * 0.22) * math.cos(k * 0.36), 16 - (0.6 + k * 0.22) * math.sin(k * 0.36)) for k in range(42)]
+    L.p(trazo(pts, 3.2), 'turq', 0)
+    L.p(trazo(pts, 1.8), 'turq', 2)
+    L.p(trazo(pts[:14], 1), 'turq', 3)
+    L.px([(6, 21), (24, 23), (23, 7)], 'piedra', 0)
+
+# ================================================================== DATOS
+@icono('Vida')
+def _(L):
+    m = corazon(15.5, 13.5, 6.9)
+    L.p(m, 'rojo', 1)
+    L.p(m & ~mueve(m, 1, 1) | m & ~mueve(m, 2, 2) & (XX + YY < 30), 'rojo', 2)
+    L.p(m & ~mueve(m, -2, -2), 'rojo', 0)
+    L.p(elip(9.5, 9.5, 2.6, 2) , 'rojo', 3)
+    L.px([(8, 9), (9, 9)], '#ffffff')
+
+@icono('Fuerza')             # dos espadas cruzadas
+def _(L):
+    a_espada(L, 26.5, 26.5, 135, 31, ancho=4.2, gw=10)
+    a_espada(L, 4.5, 26.5, 45, 31, ancho=4.2, gw=10)
+
+@icono('Poder')              # destello de cuatro puntas
+def _(L):
+    oro4 = ['c8862a', 'ffc83c', 'fff0a0', 'ffffff']
+    L.p(estrella(15.5, 15.5, 14, 4.2), oro4, 1)
+    L.p(estrella(15.5, 15.5, 10.5, 3), oro4, 2)
+    L.p(estrella(15.5, 15.5, 6, 2), oro4, 3)
+    L.p(estrella(15.5, 15.5, 14, 4.2) & ~estrella(14.5, 14.5, 13.6, 4), oro4, 0)
+    L.p(estrella(24.5, 6.5, 4, 1.2), oro4, 2); L.p(estrella(6.5, 25.5, 3, 1), oro4, 2)
+
+@icono('Velocidad')          # bota con ala
+def _(L):
+    bota(L, 13, 11, 'cuero', 'oro')
+    ala(L, 14, 15, 'marfil')
+
+@icono('Energia')            # rayo en un orbe
+def _(L):
+    c = 15.5
+    L.p(elip(c, c, 13.4), 'azul', 'o')
+    L.p(aro(c, c, 13.4, 13.4, 1.4), 'azul', 0)
+    L.p(aro(c, c, 13.4, 13.4, 1.4) & (XX + YY < 26), 'azul', 3)
+    b = poli((18, 5), (9, 16.5), (14.5, 16.5), (12, 26), (22, 13.5), (16.5, 13.5), (21, 5))
+    L.p(b, ['c8862a', 'ffd23c', 'fff4a0', 'ffffff'], 1, cont=True)
+    L.p(b & mueve(b, 1, 1) & mueve(b, -1, 0), ['fff4a0'], 0)
+
+@icono('Monedas')            # moneda antigua con greca
+def _(L):
+    c = 15.5
+    L.p(elip(c, c, 13.4), 'oro', 'b')
+    L.p(aro(c, c, 11.2, 11.2, 1.2), 'oro', 0)
+    L.p(aro(c - 0.5, c - 0.5, 11.2, 11.2, 1), 'oro', 3)
+    g = greca_m(9, 9, 2)
+    L.p(mueve(g, 1, 1), 'oro', 0)
+    L.p(g, 'oro', 3)
+
+@icono('Esencia')            # gema alargada de jefe
+def _(L):
+    m = poli((15.5, 2), (22, 9), (22, 22), (15.5, 29), (9, 22), (9, 9))
+    L.p(m, 'morado', 1)
+    L.p(poli((15.5, 2), (9, 9), (9, 22), (15.5, 29), (13, 22), (13, 9)), 'morado', 2)
+    L.p(poli((15.5, 2), (22, 9), (22, 22), (15.5, 29), (18.5, 22), (18.5, 9)), 'morado', 0)
+    L.p(poli((15.5, 3), (13.5, 9), (17.5, 9)), 'morado', 3)
+    L.p(rect(10, 10, 11, 20), 'morado', 3)
+    L.px([(11, 9)], '#ffffff')
+    for x, y in ((5, 6), (26, 10), (4, 22), (26, 24)):
+        destello(L, x, y, 1, C('morado', 3))
+
+@icono('Nivel')              # estrella
+def _(L):
+    oro4 = ['c8862a', 'ffc83c', 'fff0a0', 'ffffff']
+    e = estrella(15.5, 16.5, 14.4, 6.2, n=5)
+    L.p(e, oro4, 'b')
+    L.p(e & ero(ero(e)), oro4, 1)
+    L.p(estrella(15, 16, 6.5, 3, n=5), oro4, 2)
+    L.px([(13, 13), (14, 12)], '#ffffff')
+
+@icono('Mision')             # pergamino con sello
+def _(L):
+    L.p(rect(6, 5, 25, 26), 'papel', 2)
+    L.p(rect(6, 5, 7, 26), 'papel', 3); L.p(rect(24, 5, 25, 26), 'papel', 1)
+    L.p(rect(3, 2, 28, 6), 'papel', 'b', cont=True)
+    L.p(rect(3, 25, 28, 29), 'papel', 'b', cont=True)
+    L.p(rect(3, 3, 4, 5) | rect(27, 3, 28, 5) | rect(3, 26, 4, 28) | rect(27, 26, 28, 28), 'papel', 0)
+    for y, x1 in ((9, 22), (12, 20), (15, 22), (18, 15)):
+        L.p(rect(9, y, x1, y), 'papel', 0)
+    L.p(elip(20.5, 20.5, 3.8), 'rojo', 'o', cont=True)
+    L.px([(20, 20), (21, 21)], 'rojo', 0)
+
+# ================================================================== EQUIPO (como el juego de piedra del guardián)
+@icono('Cabeza')             # casco de piedra y oro
+def _(L):
+    casco = (elip(15.5, 15, 12.5, 12.5) & rect(0, 0, 31, 15)) | rect(3, 15, 28, 21) | poli((3, 21), (11, 21), (9, 28), (5, 28)) | poli((28, 21), (20, 21), (22, 28), (26, 28))
+    L.p(casco, 'arenisca', 'b')
+    L.p(casco & elip(12, 10, 7, 5), 'arenisca', 2)
+    L.p(poli((7, 16), (14, 17), (14, 20), (8, 20)) | poli((24, 16), (17, 17), (17, 20), (23, 20)), 'negro', 0)
+    L.p(rect(3, 12, 28, 14), 'oro', 'b', cont=True)
+    L.p(rect(14, 2, 17, 24), 'oro', 'b', cont=True)
+    L.p(poli((15.5, 5), (18.5, 8.5), (15.5, 12), (12.5, 8.5)), 'turq', 2, cont=True)
+    L.px([(15, 8), (15, 7)], '#ffffff')
+    L.p(rect(6, 5, 10, 6) | rect(21, 6, 24, 7), 'verde', 2, cont=True)
+    L.px([(7, 10), (24, 10), (5, 24), (26, 24), (22, 9)], 'arenisca', 0)
+    L.p(rect(5, 27, 9, 28) | rect(22, 27, 26, 28), 'oro', 2, cont=True)
+
+@icono('Hombros')            # hombrera de placas
+def _(L):
+    p3 = poli((9, 22), (24, 22), (22, 28), (11, 28))
+    p2 = poli((5, 16), (27, 16), (26, 23), (7, 23))
+    p1 = poli((3, 17), (3, 10), (8, 4), (19, 2), (26, 6), (28, 13), (28, 17))
+    for m in (p3, p2):
+        L.p(m, 'arenisca', 'b', cont=True)
+        ys = np.nonzero(m.any(axis=1))[0]
+        L.p(m & (YY >= ys.max() - 1), 'oro', 2)
+    L.p(p1, 'arenisca', 'b', cont=True)
+    L.p(p1 & (YY >= 15), 'oro', 'b', cont=True)
+    L.p(p1 & elip(11, 8, 7, 3.4), 'arenisca', 3)
+    L.p(rect(11, 6, 20, 13), 'oro', 'b', cont=True)
+    L.p(rect(13, 8, 18, 11), 'turq', 2)
+    L.p(rect(15, 9, 16, 10), 'turq', 3)
+    L.p(poli((4, 9), (8, 4), (12, 3), (8, 6), (5, 10)), 'verde', 2)
+    L.px([(6, 13), (24, 11), (9, 20), (23, 19), (13, 25)], 'arenisca', 0)
+
+@icono('Espalda')            # capa
+def _(L):
+    capa = poli((9, 5), (22, 5), (26, 14), (28, 27), (24, 29), (20, 27), (15.5, 29), (11, 27), (7, 29), (3, 27), (5, 14))
+    L.p(capa, 'verde', 0)
+    L.p(capa & ero(capa), ['173f2a', '1f5a32', '2f7a3c'], 1)
+    L.p(capa & ~mueve(capa, 1, 0) | capa & ~mueve(capa, -1, 0), 'arenisca', 2)
+    for x in (9, 15, 21):
+        L.p(trazo([(x, 12), (x - 1, 27)], 1) & ero(capa), ['173f2a'], 0)
+    L.p(rect(7, 3, 24, 6), 'oro', 'b', cont=True)
+    L.p(rect(10, 10, 20, 20), 'turq', 0)
+    L.p(greca_m(12, 12, 1), 'turq', 2)
+    L.p(aro(15, 15, 6.5, 6.5, 1) | rect(10, 10, 20, 10) | rect(10, 20, 20, 20) | rect(10, 10, 10, 20) | rect(20, 10, 20, 20), 'turq', 2)
+    L.p(rect(13, 23, 17, 24) | rect(15, 22, 15, 25), 'turq', 2)
+
+# ================================================================== JEFES
+@icono('JefePiedra')         # cubo guardián con núcleo dorado
+def _(L):
+    L.p(rect(3, 4, 28, 28), 'arenisca', 'b')
+    L.p(poli((3, 4), (28, 4), (28, 6), (3, 6)), 'arenisca', 3)
+    for x, y in ((3, 4), (25, 4), (3, 25), (25, 25)):
+        L.p(rect(x, y, x + 3, y + 3), 'oro', 'b', cont=True)
+    for x, y in ((6, 9), (21, 9), (6, 20), (21, 20)):
+        L.p(rect(x, y, x + 4, y + 4), 'turq', 2)
+        L.p(rect(x + 1, y + 1, x + 3, y + 3), 'arenisca', 0)
+        L.px([(x + 2, y + 2), (x + 3, y + 2)], 'turq', 3)
+    L.p(rect(11, 11, 20, 20), 'oro', 'b', cont=True)
+    L.p(rect(13, 13, 18, 18), ['c8862a', 'ffc83c', 'fff0a0', 'ffffff'], 2)
+    L.p(rect(15, 15, 16, 16), 'negro', 0)
+    L.p(rect(14, 6, 17, 9) | rect(14, 22, 17, 25), 'turq', 2)
+    L.p(rect(8, 2, 13, 4) | rect(20, 3, 24, 4) | rect(3, 7, 4, 10), 'verde', 2, cont=True)
+    L.px([(9, 16), (23, 15), (12, 24)], 'arenisca', 0)
+
+@icono('JefeAlba')           # guarda de la espada con el ojo rosa y alitas
+def _(L):
+    for tip, g in (((2, 14), 4.5), ((2, 8), 5), ((5, 3), 5), ((10, 2), 4.5)):
+        m = trazo([(11, 13), tip], g, 2)
+        L.p(m, 'oro', 'b', cont=True); L.p(espejo(m), 'oro', 'b', cont=True)
+    L.p(poli((11, 20), (20, 20), (20, 29), (11, 29)), 'marfil', 'b')
+    L.p(rect(14, 22, 17, 29), 'azulrey', 0)
+    L.px([(15, 24), (16, 24), (15, 27), (16, 27)], 'rosa', 2)
+    L.p(poli((6, 9), (15.5, 6), (25, 9), (26, 16), (20, 22), (11, 22), (5, 16)), 'oro', 'b', cont=True)
+    L.p(poli((7, 14.5), (11, 11), (20, 11), (24, 14.5), (20, 19), (11, 19)), 'negro', 0)
+    ojo = elip(15.5, 15, 6.4, 3.6)
+    L.p(ojo, 'rosa', 2)
+    L.p(ojo & (YY > 16), 'rosa', 1)
+    L.p(rect(15, 12, 16, 18), 'negro', 0)
+    L.px([(12, 13), (11, 14)], '#ffffff')
+    L.p(rect(14, 3, 17, 6), 'oro', 'b', cont=True)
+
+@icono('JefeFaraon')         # máscara de faraón
+def _(L):
+    nemes = poli((8, 3), (23, 3), (27, 8), (29, 24), (25, 29), (6, 29), (2, 24), (4, 8))
+    L.p(nemes, 'oro', 'b')
+    for y in range(4, 30, 4):
+        L.p(nemes & ero(nemes) & rect(0, y + 2, 31, y + 3), 'azulrey', 2)
+    cara = poli((9, 9), (22, 9), (23, 20), (19, 27), (12, 27), (8, 20))
+    L.p(cara, 'oro', 'b', cont=True)
+    L.p(cara & rect(16, 0, 31, 31) & ero(cara), 'oro', 1)
+    L.p(cara & rect(0, 0, 15, 31) & ero(cara), 'oro', 2)
+    L.p(rect(9, 12, 14, 15) | rect(17, 12, 22, 15), 'azulrey', 0)
+    L.p(rect(11, 13, 12, 14) | rect(19, 13, 20, 14), 'Maldicion', 1)
+    L.px([(11, 13), (19, 13)], 'Maldicion', 3)
+    L.p(rect(15, 14, 16, 19), 'oro', 3)
+    L.oscuro(rect(13, 22, 18, 22))
+    L.p(rect(14, 26, 17, 29), 'azulrey', 2, cont=True)
+    L.p(rect(14, 2, 17, 7), 'oro', 'b', cont=True)
+    L.px([(15, 4), (16, 4)], 'rojo', 2)
+    L.px([(19, 16), (19, 17), (20, 18)], 'Maldicion', 1)
+
+@icono('JefeAutomata')       # cabeza de robot antiguo de bronce
+def _(L):
+    L.p(rect(14, 2, 17, 5), 'bronce', 'b')
+    L.p(rect(2, 12, 5, 21) | rect(26, 12, 29, 21), 'cobre', 'b')
+    L.p(rect(5, 5, 26, 27), 'bronce', 'b', cont=True)
+    L.p(rect(5, 5, 26, 8), 'cobre', 'b', cont=True)
+    L.p(rect(7, 10, 13, 16) | rect(18, 10, 24, 16), 'negro', 0)
+    amb = ['c85a14', 'ffa028', 'ffe078', 'ffffff']
+    L.p(rect(8, 11, 12, 15) | rect(19, 11, 23, 15), amb, 1)
+    L.p(rect(9, 12, 11, 14) | rect(20, 12, 22, 14), amb, 2)
+    L.px([(10, 13), (21, 13)], '#ffffff')
+    L.p(rect(8, 19, 23, 25), 'negro', 0)
+    for x in range(9, 23, 3):
+        L.p(rect(x, 20, x + 1, 24), amb, 1)
+        L.px([(x, 20)], amb[2])
+    L.px([(6, 9), (25, 9), (6, 26), (25, 26)], 'bronce', 3)
+    L.p(rect(15, 10, 16, 17), 'cobre', 1)
+    L.px([(20, 6), (21, 6), (9, 26)], 'verde', 2)
+
+@icono('JefeGuerra')         # yelmo con cuernos y ojos naranjas
+def _(L):
+    cu = poli((7, 12), (3, 9), (2, 3), (4, 2), (6, 7), (10, 9))
+    L.p(cu, 'hueso', 'b'); L.p(espejo(cu), 'hueso', 'b')
+    L.p(rect(14, 2, 17, 9), 'rojo', 'b')
+    y = poli((8, 7), (23, 7), (26, 12), (26, 24), (20, 29), (11, 29), (5, 24), (5, 12))
+    L.p(y, ['1c1638', '3a2c6a', '5c4a94', '8a78c0'], 'b', cont=True)
+    L.p(rect(5, 13, 26, 14) & y | rect(14, 7, 17, 29) & y, 'oro', 2)
+    L.p(rect(15, 8, 16, 28), 'oro', 3)
+    L.p(poli((7, 16), (13, 17), (13, 20), (8, 19)) | poli((24, 16), (18, 17), (18, 20), (23, 19)), 'negro', 0)
+    nar = ['c83c14', 'ff7a1e', 'ffd250', 'ffffff']
+    L.p(poli((8, 17), (12, 18), (12, 19), (9, 18.4)) | poli((23, 17), (19, 18), (19, 19), (22, 18.4)), nar, 1)
+    L.px([(11, 18), (20, 18)], nar[2])
+    for x in (9, 12, 19, 22):
+        L.oscuro(rect(x, 23, x, 27))
+    L.p(rect(5, 24, 6, 25) | rect(25, 24, 26, 25), 'oro', 2)
+
+@icono('JefeFenix')          # cabeza de fénix en llamas
+def _(L):
+    for p, q, g in (((12, 12), (5, 2), 7), ((16, 10), (14, 2), 7), ((20, 10), (23, 2), 6), ((9, 16), (2, 10), 6), ((8, 22), (2, 20), 5)):
+        llama(L, p, q, g, tonos=(0, 1, 2))
+    cab = elip(15.5, 17.5, 8.6, 8.4)
+    L.p(cab, 'rojo', 'o')
+    L.p(poli((6, 21), (15, 20), (19, 25), (17, 29), (8, 29), (4, 25)), 'rojo', 'b', cont=True)
+    for x, y in ((8, 24), (12, 23), (10, 27), (14, 26)):
+        L.px([(x, y), (x + 1, y + 1), (x + 2, y)], 'Fuego', 1)
+    L.p(poli((19, 15), (27, 17), (29, 21), (24, 21), (20, 22)), 'oro', 'b', cont=True)
+    L.p(poli((20, 22), (25, 22), (22, 25)), 'oro', 0, cont=True)
+    L.p(elip(16, 15.5, 2.6), ['fff27a'], 0, cont=True)
+    L.p(rect(16, 15, 17, 16), 'negro', 0)
+    L.px([(15, 14)], '#ffffff')
+    L.px([(11, 13), (12, 12), (9, 17)], 'rojo', 3)
+
+@icono('JefeLeviatan')       # cabeza de serpiente marina, de frente
+def _(L):
+    mar = ['12304e', '1f5a7c', '2f8cae', '7fd4e0']
+    al = poli((8, 12), (2, 5), (3, 12), (2, 17), (4, 22), (8, 20))
+    for m in (al, espejo(al)):
+        L.p(m, 'cobre', 'b')
+    ray = trazo([(8, 14), (3, 7)], 1) | trazo([(8, 16), (3, 14)], 1) | trazo([(8, 18), (4, 20)], 1)
+    L.p(ray & al, 'hueso', 2); L.p(espejo(ray) & espejo(al), 'hueso', 2)
+    cu = poli((11, 7), (9, 2), (13, 5)); L.p(cu, 'rojo', 'b'); L.p(espejo(cu), 'rojo', 'b')
+    cab = poli((10, 5), (21, 5), (25, 11), (25, 19), (21, 25), (10, 25), (6, 19), (6, 11))
+    L.p(cab, mar, 'b', cont=True)
+    L.p(poli((12, 5), (19, 5), (18, 13), (13, 13)), mar, 2)
+    L.p(rect(13, 6, 18, 8), 'oro', 'b', cont=True)
+    for m in (poli((8, 12), (13, 14), (13, 16), (9, 15)),):
+        L.p(m, ['2ab4ff', '6ae8ff', 'd8ffff'], 1, cont=True); L.p(espejo(m), ['2ab4ff', '6ae8ff', 'd8ffff'], 1, cont=True)
+    L.px([(11, 14), (20, 14)], '#ffffff')
+    L.p(poli((8, 20), (23, 20), (22, 28), (17, 29), (14, 29), (9, 28)), mar, 'b', cont=True)
+    L.p(rect(9, 21, 22, 25), 'negro', 0)
+    for x in (9, 12, 15, 18, 21):
+        L.p(poli((x - 0.5, 21), (x + 1.5, 21), (x + 0.5, 24)), [hx('ffffff')], 0)
+    for x in (11, 14, 17, 20):
+        L.px([(x, 25), (x, 24)], '#e6dcc0')
+    L.px([(14, 17), (17, 17)], mar[0])
+    L.px([(8, 9), (23, 9)], mar[3])
+
+@icono('JefeDragon')         # cabeza de dragón de jade, de frente
+def _(L):
+    cu = poli((9, 10), (5, 6), (3, 2), (6, 3), (9, 6), (12, 8))
+    L.p(cu, 'hueso', 'b'); L.p(espejo(cu), 'hueso', 'b')
+    cu2 = poli((7, 14), (3, 13), (2, 10), (5, 11))
+    L.p(cu2, 'oro', 'b'); L.p(espejo(cu2), 'oro', 'b')
+    cab = poli((10, 6), (21, 6), (25, 12), (24, 20), (20, 28), (11, 28), (7, 20), (6, 12))
+    L.p(cab, 'jade', 'b', cont=True)
+    L.p(poli((13, 6), (18, 6), (17, 14), (14, 14)), 'jade', 2)
+    L.p(poli((11, 20), (20, 20), (21, 26), (18, 29), (13, 29), (10, 26)), 'jadeosc', 2, cont=True)
+    for m in (poli((8, 13), (13, 15), (13, 17), (9, 16)),):
+        L.p(m, 'negro', 0); L.p(espejo(m), 'negro', 0)
+    L.px([(10, 15), (11, 15), (20, 15), (21, 15)], 'morado', 2)
+    L.px([(11, 16), (20, 16)], 'morado', 3)
+    L.px([(13, 22), (18, 22)], 'negro', 0)
+    L.p(rect(12, 25, 19, 26), 'negro', 0)
+    for x in (12, 14, 17, 19):
+        L.px([(x, 25)], '#ffffff')
+    L.p(trazo([(10, 23), (5, 25), (3, 29)], 1.6, 1), 'oro', 2)
+    L.p(trazo([(21, 23), (26, 25), (28, 29)], 1.6, 1), 'oro', 2)
+    L.px([(9, 9), (22, 9), (15, 9), (16, 9)], 'jade', 3)
+
+@icono('JefeDios')           # máscara dorada partida en día y noche
+def _(L):
+    m = poli((9, 5), (22, 5), (26, 10), (26, 20), (21, 28), (10, 28), (5, 20), (5, 10))
+    cor = poli((5, 9), (4, 2), (9, 5), (12, 2), (15.5, 5), (19, 2), (22, 5), (27, 2), (26, 9))
+    L.p(cor & (XX < 16), 'oro', 'b'); L.p(cor & (XX >= 16), 'azulrey', 'b')
+    L.p(m & (XX < 16), 'oro', 'b', cont=True)
+    L.p(m & (XX >= 16), ['101440', '1e2a7a', '3448b0', '7088e0'], 'b', cont=True)
+    L.p(rect(8, 13, 13, 16), 'oro', 0); L.p(rect(18, 13, 23, 16), 'negro', 0)
+    L.p(rect(9, 14, 12, 15), ['ffffff'], 0)
+    L.p(rect(19, 14, 22, 15), ['6ae8ff'], 0)
+    L.p(rect(15, 6, 15, 27), 'oro', 3); L.p(rect(16, 6, 16, 27), 'negro', 1)
+    L.p(rect(11, 22, 15, 23), 'oro', 0); L.p(rect(16, 22, 20, 23), 'negro', 0)
+    # sol y luna en la frente
+    L.p(elip(10.5, 9, 2), ['ffffff'], 0)
+    L.p(elip(21, 9, 2.2) & ~elip(22, 8.4, 1.8), ['d8e4ff'], 0)
+    L.px([(24, 18), (20, 25), (23, 22)], '#d8e4ff')
+    L.px([(7, 19), (11, 25)], 'oro', 3)
+
+# ================================================================== RUNAS DE JEFE (misma loseta, cambia el símbolo)
+def loseta(L, simbolo, ramp):
+    """loseta de piedra con marco de oro; simbolo = máscara que se enciende"""
+    L.p(rect(2, 2, 29, 29), 'oro', 'b')
+    L.p(rect(4, 4, 27, 27), 'piedra', 'b', cont=True)
+    L.p(rect(6, 6, 25, 25), ['20223a'], 0)
+    L.p(rect(6, 6, 25, 6) | rect(6, 6, 6, 25), ['15162a'], 0)
+    for x, y in ((2, 2), (28, 2), (2, 28), (28, 28)):
+        L.p(rect(x, y, x + 1, y + 1), 'oro', 3)
+    s = simbolo & rect(7, 7, 24, 24)
+    L.p(mueve(s, 1, 1) & rect(7, 7, 24, 24), ramp, 0)       # resplandor bajo el símbolo
+    L.p(s, ramp, 2)
+    L.p(s & ~mueve(s, -1, 0) & ~mueve(s, 0, -1) | s & mueve(s, 1, 1) & ~mueve(s, -1, -1), ramp, 1)
+    L.p(s & ~mueve(s, 1, 0) & ~mueve(s, 0, 1), ramp, 3)
+
+@icono('RunaPiedra')         # roca
+def _(L):
+    s = poli((9, 23), (8, 17), (12, 10), (19, 8), (23, 13), (24, 23))
+    s &= ~trazo([(12, 10), (15, 15), (8, 17)], 1) & ~trazo([(15, 15), (24, 18)], 1) & ~trazo([(15, 15), (16, 23)], 1)
+    loseta(L, s, ['0c4a58', '1fb0ae', '62e8d8', 'd2fff6'])
+
+@icono('RunaAlba')           # filo de espada
+def _(L):
+    s = poli((23, 8), (23, 11), (14, 20), (11, 20), (11, 17), (20, 8)) | trazo([(8, 15), (16, 23)], 2.2) | trazo([(10, 21), (8, 23)], 2.4)
+    loseta(L, s, ['8a2456', 'e0488c', 'ff8cb4', 'ffe0ec'])
+
+@icono('RunaFaraon')         # escarabajo
+def _(L):
+    s = elip(15.5, 17, 4.6, 5.6) | elip(15.5, 10.5, 2.8, 2.2) | rect(14, 7, 17, 8)
+    for y, dx in ((13, 4), (17, 5), (21, 4)):
+        s |= trazo([(11.5, y), (11.5 - dx, y - 1 + (y - 17) * 0.5)], 1.5) | trazo([(19.5, y), (19.5 + dx, y - 1 + (y - 17) * 0.5)], 1.5)
+    s &= ~rect(15, 14, 16, 22) & ~rect(11, 13, 20, 13)
+    loseta(L, s, ['2a6a1e', '6cc83c', 'b4f478', 'f0ffc8'])
+
+@icono('RunaAutomata')       # engranaje
+def _(L):
+    s = engranaje(15.5, 15.5, 8.8, 6.2, 8, 1.9) & ~elip(15.5, 15.5, 2.6)
+    loseta(L, s, ['8a4410', 'f08c1e', 'ffc850', 'fff4c0'])
+
+@icono('RunaGuerra')         # espadas cruzadas
+def _(L):
+    s = trazo([(8, 8), (22, 22)], 3) | trazo([(23, 8), (9, 22)], 3) | trazo([(17, 23), (23, 17)], 1.8) | trazo([(14, 23), (8, 17)], 1.8)
+    loseta(L, s, ['7a1414', 'e03a28', 'ff8a5a', 'ffe0c0'])
+
+@icono('RunaFenix')          # pluma encendida
+def _(L):
+    s = poli((9, 22), (10, 15), (14, 9), (21, 7), (23, 12), (19, 19), (13, 22)) & ~trazo([(10, 22), (20, 10)], 1)
+    s |= trazo([(10, 22), (8, 24)], 1.5) | rect(22, 17, 23, 18) | rect(20, 21, 21, 22) | rect(23, 21, 23, 21)
+    loseta(L, s, ['8a3410', 'ff7a1e', 'ffcf50', 'fffbd0'])
+
+@icono('RunaLeviatan')       # ola
+def _(L):
+    s = trazo(suave([(8, 22), (8, 14), (13, 9), (19, 9), (22, 13), (20, 17), (16, 16)], 10), 3) | rect(7, 21, 24, 23)
+    s |= trazo([(21, 20), (24, 18)], 1.6)
+    loseta(L, s, ['123c8a', '2f8cf0', '7fd0ff', 'e0f8ff'])
+
+@icono('RunaDragon')         # ojo de dragón
+def _(L):
+    alm = elip(15.5, 9.5, 10.5, 11.5) & elip(15.5, 21.5, 10.5, 11.5)
+    s = (alm & ~ero(ero(alm))) | poli((15.5, 11), (18, 15.5), (15.5, 20), (13, 15.5)) | rect(15, 10, 16, 21)
+    loseta(L, s, ['3a1670', '8a40e0', 'c090ff', 'f0e0ff'])
+
+@icono('RunaDios')           # sol
+def _(L):
+    s = elip(15.5, 15.5, 4)
+    for a in range(0, 360, 45):
+        ca, sa = math.cos(math.radians(a)), -math.sin(math.radians(a))
+        s |= trazo([(15.5 + ca * 6, 15.5 + sa * 6), (15.5 + ca * 8.6, 15.5 + sa * 8.6)], 2)
+    loseta(L, s, ['a87a28', 'ffd250', 'fff4b0', 'ffffff'])
+
+# ================================================================== RAREZAS (la misma gema tallada)
+def gema(L, ramp):
+    A, B, Cc, D, E = (9, 4), (22, 4), (28, 11), (15.5, 29), (3, 11)
+    L.p(poli(A, B, Cc, D, E), ramp, 1)
+    L.p(poli(E, A, (10, 11)), ramp, 2)                       # corona izquierda
+    L.p(poli(A, B, (21, 11), (10, 11)), ramp, 2)             # mesa
+    L.p(poli((11, 5), (20, 5), (19, 9), (12, 9)), ramp, 3)
+    L.p(poli(B, Cc, (21, 11)), ramp, 1)                      # corona derecha
+    L.p(poli(E, (10, 11), D), ramp, 1)                       # pabellón izquierdo
+    L.p(poli((10, 11), (21, 11), D), ramp, 2)                # pabellón centro
+    L.p(poli((21, 11), Cc, D), ramp, 0)                      # pabellón derecho
+    L.p(poli((16, 12), (21, 12), (16, 27)), ramp, 1)
+    L.p(rect(4, 11, 27, 11), ramp, 3)
+    L.p(trazo([(10, 12), (14.5, 25)], 1), ramp, 3)
+    L.p(trazo([A, (10, 11)], 1) | trazo([B, (21, 11)], 1), ramp, 1)
+    L.px([(6, 9), (7, 8), (12, 6), (13, 6)], '#ffffff')
+
+RAREZA = {
+    'Comun':      ['5c6078', '9ea2b6', 'd4d8e2', 'ffffff'],
+    'Raro':       ['1c2f8a', '2f6ae0', '6cb0ff', 'd4ecff'],
+    'Epico':      ['3a1670', '7a34d0', 'b47aff', 'ecd4ff'],
+    'Legendario': ['8f4a1c', 'e09a20', 'ffd24a', 'fff6b4'],
+    'Mitico':     ['6e1020', 'c8202e', 'ff5a4a', 'ffc0a0'],
+    'Secreto':    ['145a2c', '24a040', '6ee060', 'd8ffb0'],
+    'Divino':     ['b88a3c', 'f4dc8c', 'fff8d8', 'ffffff'],
+    'Infernal':   ['16060c', '4a0c14', 'a81a1a', 'ff5a28'],
+}
+for _n in ('Comun', 'Raro', 'Epico', 'Legendario', 'Mitico', 'Secreto'):
+    ICONOS[_n] = (lambda n: (lambda L: gema(L, RAREZA[n])))(_n)
+
+@icono('Divino')             # con destello
+def _(L):
+    gema(L, RAREZA['Divino'])
+    L.p(estrella(23.5, 7.5, 6.5, 1.6), [hx('ffffff')], 0, cont=True)
+    L.p(estrella(6.5, 21.5, 3.6, 1.1), [hx('ffffff')], 0, cont=True)
+    L.chispa([(4, 4), (27, 20), (25, 27), (3, 15)], '#fff0a0')
+
+@icono('Infernal')           # en llamas
+def _(L):
+    for p, q, g in (((7, 14), (3, 2), 8), ((15, 10), (14, 2), 7), ((24, 14), (27, 3), 8), ((5, 22), (2, 14), 6), ((26, 22), (29, 15), 6), ((11, 8), (9, 2), 5), ((20, 8), (21, 2), 5)):
+        llama(L, p, q, g, tonos=(0, 1, 2))
+    L.p(dil(poli((9, 4), (22, 4), (28, 11), (15.5, 29), (3, 11))), [CONT], 0)
+    gema(L, RAREZA['Infernal'])
+    L.px([(11, 15), (12, 17), (19, 13), (17, 20)], 'Fuego', 1)
+
+# ================================================================== MENÚ
+@icono('Cofre')
+def _(L):
+    L.p(rect(3, 14, 28, 27), 'madera', 'b')
+    tapa = poli((3, 14), (3, 9), (6, 5), (25, 5), (28, 9), (28, 14))
+    L.p(tapa, 'madera', 'b', cont=True)
+    L.p(tapa & rect(0, 5, 31, 6), 'madera', 3)
+    for x in (3, 26):
+        L.p(rect(x, 5, x + 2, 27) & (tapa | rect(3, 14, 28, 27)), 'oro', 'b', cont=True)
+    L.p(rect(3, 13, 28, 15), 'oro', 'b', cont=True)
+    L.p(rect(3, 26, 28, 28), 'oro', 'b', cont=True)
+    L.p(rect(13, 12, 18, 19), 'oro', 'b', cont=True)
+    L.p(rect(15, 15, 16, 17), 'negro', 0)
+    L.px([(9, 9), (10, 9), (21, 20), (9, 21)], 'madera', 3)
+    L.oscuro(rect(8, 17, 11, 17)); L.oscuro(rect(20, 23, 24, 23))
+
+@icono('Altar')              # altar con cristal morado
+def _(L):
+    L.p(poli((15.5, 2), (20, 8), (20, 14), (15.5, 18), (11, 14), (11, 8)), 'morado', 1)
+    L.p(poli((15.5, 2), (11, 8), (11, 14), (15.5, 18), (14, 13), (14, 8)), 'morado', 2)
+    L.p(poli((15.5, 2), (20, 8), (20, 14), (15.5, 18), (18, 13), (18, 8)), 'morado', 0)
+    L.p(rect(12, 8, 12, 12), 'morado', 3)
+    L.p(rect(6, 18, 25, 21), 'piedra', 'b', cont=True)
+    L.p(rect(9, 21, 22, 25), 'piedra', 'b', cont=True)
+    L.p(rect(4, 25, 27, 29), 'piedra', 'b', cont=True)
+    L.p(rect(6, 18, 25, 18), 'oro', 2)
+    L.p(rect(14, 22, 17, 24), 'morado', 2)
+    L.chispa([(6, 8), (25, 5), (24, 12), (7, 13)], 'morado', 3)
+
+@icono('Tienda')             # bolsa de monedas
+def _(L):
+    L.p(poli((10, 3), (14, 5), (17, 3), (21, 5), (20, 9), (11, 9)), 'cuero', 'b')
+    L.p(elip(15.5, 19.5, 11.5, 9.6) | poli((11, 9), (20, 9), (24, 14), (7, 14)), 'cuero', 'b', cont=True)
+    L.p(elip(12, 16, 4.5, 3), 'cuero', 3)
+    L.p(rect(10, 8, 21, 10), 'oro', 'b', cont=True)
+    L.p(elip(15.5, 20.5, 5.4), 'oro', 'o', cont=True)
+    L.p(rect(14, 18, 17, 18) | rect(14, 18, 14, 23) | rect(14, 23, 17, 23) | rect(16, 20, 17, 21), 'oro', 0)
+    L.px([(23, 24), (24, 22), (7, 23)], 'cuero', 0)
+
+@icono('Secretos')           # mapa viejo con marca
+def _(L):
+    m = poli((3, 6), (11, 3), (20, 6), (28, 3), (28, 25), (20, 28), (11, 25), (3, 28))
+    L.p(m, 'papel', 2)
+    L.p(m & rect(11, 0, 19, 31), 'papel', 1)
+    L.p(m & rect(3, 0, 4, 31), 'papel', 3)
+    L.p(m & ~mueve(m, 0, -1), 'papel', 0)
+    L.px([(6, 22), (7, 20), (8, 17), (7, 14), (9, 12), (12, 11), (14, 13), (16, 15), (19, 15)], 'madera', 0)
+    L.p(trazo([(20, 10), (25, 15)], 1.8) | trazo([(25, 10), (20, 15)], 1.8), 'rojo', 1)
+    L.p(poli((5, 8), (8, 7), (8, 10), (5, 11)), 'turq', 1)
+    L.px([(14, 21), (15, 20), (16, 21), (22, 22), (23, 21), (24, 22)], 'verde', 0)
+
+@icono('Guia')               # libro antiguo
+def _(L):
+    L.p(rect(5, 4, 27, 28), 'papel', 2)
+    L.p(rect(6, 26, 27, 28), 'papel', 1)
+    for y in (26, 28):
+        L.p(rect(7, y, 26, y), 'papel', 0)
+    L.p(rect(4, 3, 26, 26), 'rojo', 'b', cont=True)
+    L.p(rect(4, 3, 7, 26), 'rojo', 0)
+    L.p(rect(4, 5, 7, 6) | rect(4, 22, 7, 23), 'oro', 2)
+    L.p(aro(16.5, 14, 6, 6, 1.6), 'oro', 2)
+    L.p(estrella(16.5, 14, 4, 1.4), 'oro', 3)
+    for x, y in ((10, 5), (24, 5), (10, 24), (24, 24)):
+        L.px([(x, y)], 'oro', 2)
+
+@icono('Exclusivo')          # corona con gema
+def _(L):
+    c = poli((3, 24), (2, 8), (8, 15), (11, 5), (15.5, 13), (20, 5), (23, 15), (29, 8), (28, 24))
+    L.p(c, 'oro', 'b')
+    L.p(rect(3, 23, 28, 28), 'oro', 'b', cont=True)
+    for x, y in ((2, 7), (11, 4), (20, 4), (29, 7)):
+        L.p(elip(x if x < 15 else x, y, 1.8), 'oro', 'o', cont=True)
+    L.p(poli((15.5, 14), (19, 18), (15.5, 22), (12, 18)), 'rojo', 'b', cont=True)
+    L.px([(15, 17)], '#ffffff')
+    L.p(rect(6, 25, 8, 26) | rect(23, 25, 25, 26), 'turq', 2)
+    L.px([(7, 18), (24, 18)], 'oro', 3)
+
+@icono('Ajustes')            # engranaje
+def _(L):
+    g = engranaje(15.5, 15.5, 14, 10.4, 8, 3)
+    L.p(g, 'gris', 'b')
+    L.p(elip(15.5, 15.5, 8), 'gris', 1)
+    L.p(aro(15.5, 15.5, 8, 8, 1) & (XX + YY > 31), 'gris', 2)
+    L.p(aro(15.5, 15.5, 8, 8, 1) & (XX + YY <= 31), 'gris', 0)
+    L.p(elip(15.5, 15.5, 4.4), 'negro', 0)
+    L.borra(elip(15.5, 15.5, 3.4))
+
+@icono('Mejoras')            # yunque con flecha hacia arriba
+def _(L):
+    L.p(poli((15.5, 2), (22, 9), (18, 9), (18, 14), (13, 14), (13, 9), (9, 9)), 'verde', 'b')
+    L.p(poli((2, 16), (26, 16), (29, 17), (26, 21), (20, 22), (20, 25), (24, 26), (24, 29), (7, 29), (7, 26), (11, 25), (11, 22), (6, 21)), 'hierro', 'b')
+    L.p(rect(3, 16, 27, 17), 'hierro', 3)
+    L.px([(13, 24), (14, 26), (9, 28)], 'hierro', 2)
+
+@icono('Pelea')              # calavera sobre espadas cruzadas
+def _(L):
+    a_espada(L, 27, 28, 135, 33, ancho=4, gw=9)
+    a_espada(L, 4, 28, 45, 33, ancho=4, gw=9)
+    calavera(L, 15.5, 11, 0.78, ojo='rojo')
+
+@icono('Rework')             # estrella doble que asciende
+def _(L):
+    oro4 = ['c8862a', 'ffc83c', 'fff0a0', 'ffffff']
+    for x in (8, 15.5, 23):
+        L.p(trazo([(x, 29), (x, 20 if x != 15.5 else 23)], 2.2, 0.8), 'turq', 1)
+    e2 = estrella(22, 17, 7, 3, n=5)
+    L.p(e2, oro4, 'b')
+    e = estrella(12.5, 11.5, 10.6, 4.6, n=5)
+    L.p(e, oro4, 'b', cont=True)
+    L.p(e & ero(ero(e)), oro4, 1)
+    L.p(estrella(12, 11, 4.6, 2.2, n=5), oro4, 2)
+    L.px([(11, 9)], '#ffffff')
+
+def sello(L, x, y, filas, ley, esp=False):
+    """estampa un dibujo hecho pixel a pixel; ley: letra -> (material, tono) o color"""
+    for j, fila in enumerate(filas):
+        if esp:
+            fila = fila[::-1]
+        for i, ch in enumerate(fila):
+            if ch in ley:
+                v = ley[ch]
+                L.px([(x + i, y + j)], v[0], v[1]) if isinstance(v, tuple) and isinstance(v[0], str) else L.px([(x + i, y + j)], v)
+
+# --- fin ---
+# ================================================================== láminas
+def pinta_icono(nombre):
+    L = Lienzo()
+    if nombre in ICONOS:
+        ICONOS[nombre](L)
+    return L.fin()
+
+def color3(txt):
+    return tuple(int(v) for v in txt[txt.index('(') + 1:txt.index(')')].split(','))
+
+def mezcla(a, b, f):
+    return tuple(int(round(a[i] + (b[i] - a[i]) * f)) for i in range(3))
+
+def boton(icono_rgba, col, col2, tam=62, ic=40):
+    """botón redondeado como en el juego, con el icono a 40 px"""
+    fondo = mezcla(col2, hx('12141E'), 0.62)
+    im = Image.new('RGBA', (tam, tam), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, tam - 1, tam - 1], radius=14, fill=col + (255,))
+    d.rounded_rectangle([2, 2, tam - 3, tam - 3], radius=12, fill=fondo + (255,))
+    g = Image.fromarray(icono_rgba).resize((ic, ic), Image.NEAREST)
+    im.alpha_composite(g, ((tam - ic) // 2, (tam - ic) // 2))
+    return im
+
+def principal():
+    lista = json.load(open(os.path.join(AQUI, 'datos', 'iconos_lista.json'), encoding='utf-8'))
+    datos = json.load(open(os.path.join(AQUI, 'datos', 'iconos_datos.json'), encoding='utf-8'))
+    sal = os.path.join(AQUI, 'imagenes')
+    os.makedirs(sal, exist_ok=True)
+    fuente = ImageFont.load_default()
+    arte = {it['nombre']: pinta_icono(it['nombre']) for it in lista}
+    falta = [it['nombre'] for it in lista if it['nombre'] not in ICONOS]
+
+    # la lámina
+    lam = Image.new('RGBA', (12 * N, 10 * N), (0, 0, 0, 0))
+    for it in lista:
+        n = it['celda']
+        lam.paste(Image.fromarray(arte[it['nombre']]), ((n % 12) * N, (n // 12) * N))
+    lam.save(os.path.join(sal, 'Iconos.png'))
+    a = np.array(lam)
+    assert set(np.unique(a[..., 3])) <= {0, 255}
+
+    # hoja de revisión x4 con nombres
+    Z, PIE = 4, 14
+    hoja = Image.new('RGBA', (12 * N * Z, 10 * (N * Z + PIE)), hx('232838') + (255,))
+    d = ImageDraw.Draw(hoja)
+    for it in lista:
+        n = it['celda']
+        x, y = (n % 12) * N * Z, (n // 12) * (N * Z + PIE)
+        g = Image.fromarray(arte[it['nombre']]).resize((N * Z, N * Z), Image.NEAREST)
+        hoja.alpha_composite(g, (x, y))
+        d.text((x + 4, y + N * Z), it['nombre'], fill=(200, 205, 220, 255), font=fuente)
+    hoja.convert('RGB').save(os.path.join(sal, 'Iconos_hoja.png'))
+
+    # botones de ataque por familia
+    fams = list(datos.keys())
+    T, SEP = 62, 8
+    ancho_col = 96 + 3 * (T + SEP)
+    bot = Image.new('RGBA', (2 * ancho_col + 20, 7 * (T + SEP) + SEP), hx('232838') + (255,))
+    d = ImageDraw.Draw(bot)
+    for i, fam in enumerate(fams):
+        col, col2 = color3(datos[fam]['color']), color3(datos[fam]['color2'])
+        x0, y0 = 10 + (i // 7) * ancho_col, SEP + (i % 7) * (T + SEP)
+        d.text((x0, y0 + 24), fam, fill=(200, 205, 220, 255), font=fuente)
+        for k in (2, 3, 4):
+            b = boton(arte[f'{fam}{k}'], col, col2)
+            bot.alpha_composite(b, (x0 + 90 + (k - 2) * (T + SEP), y0))
+    bot.convert('RGB').save(os.path.join(sal, 'Iconos_botones.png'))
+
+    # zona ampliada para revisar de cerca (opcional): celdas a..b, x6, con su botón al lado
+    if len(sys.argv) >= 3:
+        a0, b0 = int(sys.argv[1]), int(sys.argv[2])
+        its = [it for it in lista if a0 <= it['celda'] <= b0]
+        Z2, POR = 7, 7
+        cw, ch = N * Z2 + 12, N * Z2 + 14 + 70
+        zona = Image.new('RGBA', (POR * cw, ((len(its) + POR - 1) // POR) * ch), hx('232838') + (255,))
+        d = ImageDraw.Draw(zona)
+        for i, it in enumerate(its):
+            x, y = (i % POR) * cw, (i // POR) * ch
+            fam = next((f for f in fams if it['nombre'].startswith(f)), None) if it['grupo'] in ('ataque', 'familia') else None
+            col, col2 = (color3(datos[fam]['color']), color3(datos[fam]['color2'])) if fam else ((120, 130, 160), (40, 46, 70))
+            fondo = mezcla(col2, hx('12141E'), 0.62)
+            d.rectangle([x + 2, y + 2, x + N * Z2 + 1, y + N * Z2 + 1], fill=fondo + (255,))
+            zona.alpha_composite(Image.fromarray(arte[it['nombre']]).resize((N * Z2, N * Z2), Image.NEAREST), (x + 2, y + 2))
+            d.text((x + 4, y + N * Z2 + 3), f"{it['celda']} {it['nombre']}", fill=(220, 225, 235, 255), font=fuente)
+            zona.alpha_composite(boton(arte[it['nombre']], col, col2), (x + 4, y + N * Z2 + 17))
+            zona.alpha_composite(Image.fromarray(arte[it['nombre']]), (x + 80, y + N * Z2 + 30))
+        zona.convert('RGB').save(os.path.join(sal, 'Iconos_zona.png'))
+    print('iconos pintados:', len(lista) - len(falta), 'de', len(lista), '| faltan:', falta)
+
+if __name__ == '__main__':
+    principal()

@@ -73,7 +73,7 @@ Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por 
 - **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de la rareza.
 - **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
 - **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
-- **El suelo y la piedra** usan 15 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
+- **El suelo y la piedra** usan 16 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
 - Para volver a los materiales de fábrica: `python3 herramientas/texturas.py roblox/cazadores-de-reliquias --quitar Slate Grass …` y publicar.
 
 ![Mapa visto desde arriba](imagenes/mapa.png)
@@ -273,10 +273,12 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
+| `modelos/` | El taller: los programas que esculpen y pintan jefes, enemigos, armas, ruinas, cielos, texturas e iconos ([cómo se usa](modelos/LEEME.md)) |
 
 ## Pruebas sin Studio
 
 ```
+python roblox/cazadores-de-reliquias/modelos/todo.py                                    # arma los modelos y las imágenes
 herramientas/revisar.sh roblox/cazadores-de-reliquias                                  # sintaxis y tipos
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias                # lógica con robots
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferido     # igual, con las señales diferidas
@@ -290,9 +292,9 @@ Y en Roblox de verdad, con la llave guardada en el entorno de Claude (la primera
 ```bash
 python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y prueba en un servidor real; si falla, regresa la última buena
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
-python3 herramientas/modelos.py roblox/cazadores-de-reliquias <carpeta> [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
-python3 herramientas/texturas.py roblox/cazadores-de-reliquias <carpeta> [Slate …]  # sube las texturas del mapa
-python3 herramientas/imagenes.py roblox/cazadores-de-reliquias <carpeta> [Llama …]  # sube cielos y partículas
+python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mallas [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
+python3 herramientas/texturas.py roblox/cazadores-de-reliquias .herramientas/baldosas [Slate …]  # sube las texturas del mapa
+python3 herramientas/imagenes.py roblox/cazadores-de-reliquias .herramientas/imagenes [Llama …]  # sube cielos y partículas
 ```
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).

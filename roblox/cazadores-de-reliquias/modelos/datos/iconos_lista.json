@@ -1,0 +1,680 @@
+[
+{
+"celda": 0,
+"nombre": "Espada2",
+"grupo": "ataque",
+"que": "Corte giratorio (circulo): Giras golpeando dos veces a tu alrededor"
+},
+{
+"celda": 1,
+"nombre": "Espada3",
+"grupo": "ataque",
+"que": "Estocada veloz (embestida): Atraviesas a tus rivales"
+},
+{
+"celda": 2,
+"nombre": "Espada4",
+"grupo": "ataque",
+"que": "Luna cortante (proyectil): Un corte enorme que vuela y frena"
+},
+{
+"celda": 3,
+"nombre": "Lanza2",
+"grupo": "ataque",
+"que": "Barrido (circulo): Aleja a todos los que te rodean"
+},
+{
+"celda": 4,
+"nombre": "Lanza3",
+"grupo": "ataque",
+"que": "Salto del cazador (embestida): Saltas y levantas a los enemigos"
+},
+{
+"celda": 5,
+"nombre": "Lanza4",
+"grupo": "ataque",
+"que": "Lluvia de lanzas (area): Caen lanzas donde apuntas"
+},
+{
+"celda": 6,
+"nombre": "Martillo2",
+"grupo": "ataque",
+"que": "Terremoto (circulo): Aturde a todos a tu alrededor"
+},
+{
+"celda": 7,
+"nombre": "Martillo3",
+"grupo": "ataque",
+"que": "Golpe ascendente (cono): Lanza al rival por los aires"
+},
+{
+"celda": 8,
+"nombre": "Martillo4",
+"grupo": "ataque",
+"que": "Juicio del Titán (area): Cae un puño de piedra gigante"
+},
+{
+"celda": 9,
+"nombre": "Alba2",
+"grupo": "ataque",
+"que": "Paso de luz (embestida): Cruzas el campo dejando plumas de luz"
+},
+{
+"celda": 10,
+"nombre": "Alba3",
+"grupo": "ataque",
+"que": "Corona solar (circulo): El sol sale bajo tus pies y levanta a todos"
+},
+{
+"celda": 11,
+"nombre": "Alba4",
+"grupo": "ataque",
+"que": "Juicio del amanecer (linea): Un rayo de sol que llega al horizonte"
+},
+{
+"celda": 12,
+"nombre": "Arco2",
+"grupo": "ataque",
+"que": "Flecha perforante (linea): Atraviesa a todos los que estén en fila"
+},
+{
+"celda": 13,
+"nombre": "Arco3",
+"grupo": "ataque",
+"que": "Vuelo del halcón (embestida): Saltas con alas de oro y apartas a los rivales"
+},
+{
+"celda": 14,
+"nombre": "Arco4",
+"grupo": "ataque",
+"que": "Lluvia de Ra (area): El sol dispara sus flechas donde apuntas"
+},
+{
+"celda": 15,
+"nombre": "Guadana2",
+"grupo": "ataque",
+"que": "Cosecha (circulo): Giras y te curas parte del daño"
+},
+{
+"celda": 16,
+"nombre": "Guadana3",
+"grupo": "ataque",
+"que": "Media luna errante (proyectil): La hoja sale volando y arrastra a los rivales"
+},
+{
+"celda": 17,
+"nombre": "Guadana4",
+"grupo": "ataque",
+"que": "Luna negra (area): Una guadaña gigante baja de la luna"
+},
+{
+"celda": 18,
+"nombre": "Dragon2",
+"grupo": "ataque",
+"que": "Colmillo (embestida): Las fauces del dragón se cierran al final"
+},
+{
+"celda": 19,
+"nombre": "Dragon3",
+"grupo": "ataque",
+"que": "Espiral ascendente (circulo): El dragón sube enroscado a tu alrededor"
+},
+{
+"celda": 20,
+"nombre": "Dragon4",
+"grupo": "ataque",
+"que": "Dragón celeste (proyectil): Un dragón entero sale de tu espada"
+},
+{
+"celda": 21,
+"nombre": "Fuego2",
+"grupo": "ataque",
+"que": "Bola ígnea (proyectil): Explota y deja ardiendo"
+},
+{
+"celda": 22,
+"nombre": "Fuego3",
+"grupo": "ataque",
+"que": "Anillo de llamas (circulo): Una ola de fuego te rodea"
+},
+{
+"celda": 23,
+"nombre": "Fuego4",
+"grupo": "ataque",
+"que": "Meteoro (area): Cae un meteoro donde apuntas"
+},
+{
+"celda": 24,
+"nombre": "Hielo2",
+"grupo": "ataque",
+"que": "Picos de hielo (linea): Congela a los que toca"
+},
+{
+"celda": 25,
+"nombre": "Hielo3",
+"grupo": "ataque",
+"que": "Paso helado (embestida): Te deslizas y frenas a los rivales"
+},
+{
+"celda": 26,
+"nombre": "Hielo4",
+"grupo": "ataque",
+"que": "Ventisca (area): Tormenta de hielo que frena"
+},
+{
+"celda": 27,
+"nombre": "Rayo2",
+"grupo": "ataque",
+"que": "Relámpago (area): Un rayo cae del cielo"
+},
+{
+"celda": 28,
+"nombre": "Rayo3",
+"grupo": "ataque",
+"que": "Parpadeo (embestida): Cruzas el campo hecho un rayo"
+},
+{
+"celda": 29,
+"nombre": "Rayo4",
+"grupo": "ataque",
+"que": "Tormenta (circulo): Caen rayos a tu alrededor"
+},
+{
+"celda": 30,
+"nombre": "Runas2",
+"grupo": "ataque",
+"que": "Círculo rúnico (area): Un sello de luz levanta a los rivales"
+},
+{
+"celda": 31,
+"nombre": "Runas3",
+"grupo": "ataque",
+"que": "Salto del coloso (embestida): Caes como una roca y aturdes"
+},
+{
+"celda": 32,
+"nombre": "Runas4",
+"grupo": "ataque",
+"que": "Despertar del coloso (circulo): El suelo se parte en tres oleadas"
+},
+{
+"celda": 33,
+"nombre": "Maldicion2",
+"grupo": "ataque",
+"que": "Plaga de arena (area): Tormenta de arena que frena"
+},
+{
+"celda": 34,
+"nombre": "Maldicion3",
+"grupo": "ataque",
+"que": "Paso de la momia (embestida): Te cura parte del daño"
+},
+{
+"celda": 35,
+"nombre": "Maldicion4",
+"grupo": "ataque",
+"que": "Juicio del faraón (area): Vendas malditas atrapan a todos"
+},
+{
+"celda": 36,
+"nombre": "Sombra2",
+"grupo": "ataque",
+"que": "Orbe del vacío (proyectil): Atrae a los enemigos"
+},
+{
+"celda": 37,
+"nombre": "Sombra3",
+"grupo": "ataque",
+"que": "Paso sombrío (embestida): Te cura parte del daño"
+},
+{
+"celda": 38,
+"nombre": "Sombra4",
+"grupo": "ataque",
+"que": "Eclipse (circulo): Oscuridad total: explota y aturde"
+},
+{
+"celda": 39,
+"nombre": "Cosmos2",
+"grupo": "ataque",
+"que": "Anillos de Saturno (circulo): Anillos de colores que se abren de golpe"
+},
+{
+"celda": 40,
+"nombre": "Cosmos3",
+"grupo": "ataque",
+"que": "Salto estelar (embestida): Viajas como una estrella fugaz"
+},
+{
+"celda": 41,
+"nombre": "Cosmos4",
+"grupo": "ataque",
+"que": "Agujero negro (area): Todo cae dentro… y luego explota en una estrella"
+},
+{
+"celda": 42,
+"nombre": "Esquivar",
+"grupo": "boton",
+"que": "deslizón: bota con alas o estela hacia un lado"
+},
+{
+"celda": 43,
+"nombre": "PasoVeloz",
+"grupo": "boton",
+"que": "te desvaneces y apareces más allá: silueta que se parte en cuadritos o rayo de paso"
+},
+{
+"celda": 44,
+"nombre": "Fijar",
+"grupo": "boton",
+"que": "mirada fija: retícula cuadrada con un ojo"
+},
+{
+"celda": 45,
+"nombre": "Candado",
+"grupo": "boton",
+"que": "ataque cerrado: candado de hierro y oro"
+},
+{
+"celda": 46,
+"nombre": "Menu",
+"grupo": "boton",
+"que": "morral de cazador"
+},
+{
+"celda": 47,
+"nombre": "Espada",
+"grupo": "familia",
+"que": "Espada del Guardián: espada recta de guardián"
+},
+{
+"celda": 48,
+"nombre": "Lanza",
+"grupo": "familia",
+"que": "Lanza del Cazador: lanza de cazador"
+},
+{
+"celda": 49,
+"nombre": "Martillo",
+"grupo": "familia",
+"que": "Martillo del Titán: martillo enorme de piedra y oro"
+},
+{
+"celda": 50,
+"nombre": "Alba",
+"grupo": "familia",
+"que": "Hoja del Alba: espada legendaria marfil y oro con ojo rosa"
+},
+{
+"celda": 51,
+"nombre": "Arco",
+"grupo": "familia",
+"que": "Arco de Ra: arco dorado egipcio"
+},
+{
+"celda": 52,
+"nombre": "Guadana",
+"grupo": "familia",
+"que": "Guadaña del Olvido: guadaña de luna morada"
+},
+{
+"celda": 53,
+"nombre": "Dragon",
+"grupo": "familia",
+"que": "Katana del Dragón: katana con dragón"
+},
+{
+"celda": 54,
+"nombre": "Fuego",
+"grupo": "familia",
+"que": "Reliquia de Fuego: llama"
+},
+{
+"celda": 55,
+"nombre": "Hielo",
+"grupo": "familia",
+"que": "Reliquia de Hielo: cristal de hielo"
+},
+{
+"celda": 56,
+"nombre": "Rayo",
+"grupo": "familia",
+"que": "Reliquia de Rayo: rayo"
+},
+{
+"celda": 57,
+"nombre": "Runas",
+"grupo": "familia",
+"que": "Reliquia del Guardián: bloque de piedra con greca turquesa y oro"
+},
+{
+"celda": 58,
+"nombre": "Maldicion",
+"grupo": "familia",
+"que": "Reliquia del Faraón: calavera de faraón"
+},
+{
+"celda": 59,
+"nombre": "Sombra",
+"grupo": "familia",
+"que": "Reliquia del Eclipse: eclipse"
+},
+{
+"celda": 60,
+"nombre": "Cosmos",
+"grupo": "familia",
+"que": "Reliquia del Cosmos: planeta con anillo"
+},
+{
+"celda": 61,
+"nombre": "PocionVida",
+"grupo": "objeto",
+"que": "poción roja"
+},
+{
+"celda": 62,
+"nombre": "PocionEnergia",
+"grupo": "objeto",
+"que": "poción azul"
+},
+{
+"celda": 63,
+"nombre": "Amuleto",
+"grupo": "objeto",
+"que": "amuleto de piedra con gema"
+},
+{
+"celda": 64,
+"nombre": "PiedraRegreso",
+"grupo": "objeto",
+"que": "piedra con espiral de portal"
+},
+{
+"celda": 65,
+"nombre": "Vida",
+"grupo": "dato",
+"que": "corazón"
+},
+{
+"celda": 66,
+"nombre": "Fuerza",
+"grupo": "dato",
+"que": "dos espadas cruzadas"
+},
+{
+"celda": 67,
+"nombre": "Poder",
+"grupo": "dato",
+"que": "destello de cuatro puntas"
+},
+{
+"celda": 68,
+"nombre": "Velocidad",
+"grupo": "dato",
+"que": "bota con ala"
+},
+{
+"celda": 69,
+"nombre": "Energia",
+"grupo": "dato",
+"que": "rayo en un orbe"
+},
+{
+"celda": 70,
+"nombre": "Monedas",
+"grupo": "dato",
+"que": "moneda antigua con greca"
+},
+{
+"celda": 71,
+"nombre": "Esencia",
+"grupo": "dato",
+"que": "gema alargada de jefe"
+},
+{
+"celda": 72,
+"nombre": "Nivel",
+"grupo": "dato",
+"que": "estrella"
+},
+{
+"celda": 73,
+"nombre": "Mision",
+"grupo": "dato",
+"que": "pergamino con sello"
+},
+{
+"celda": 74,
+"nombre": "Cabeza",
+"grupo": "equipo",
+"que": "casco"
+},
+{
+"celda": 75,
+"nombre": "Hombros",
+"grupo": "equipo",
+"que": "hombrera"
+},
+{
+"celda": 76,
+"nombre": "Espalda",
+"grupo": "equipo",
+"que": "capa"
+},
+{
+"celda": 77,
+"nombre": "JefePiedra",
+"grupo": "jefe",
+"que": "cubo guardián de piedra y oro con núcleo dorado"
+},
+{
+"celda": 78,
+"nombre": "JefeAlba",
+"grupo": "jefe",
+"que": "guarda de la espada con el ojo rosa y alitas"
+},
+{
+"celda": 79,
+"nombre": "JefeFaraon",
+"grupo": "jefe",
+"que": "máscara de faraón con calavera"
+},
+{
+"celda": 80,
+"nombre": "JefeAutomata",
+"grupo": "jefe",
+"que": "cabeza de robot antiguo de bronce"
+},
+{
+"celda": 81,
+"nombre": "JefeGuerra",
+"grupo": "jefe",
+"que": "yelmo con cuernos y ojos naranjas"
+},
+{
+"celda": 82,
+"nombre": "JefeFenix",
+"grupo": "jefe",
+"que": "cabeza de fénix en llamas"
+},
+{
+"celda": 83,
+"nombre": "JefeLeviatan",
+"grupo": "jefe",
+"que": "cabeza de serpiente marina"
+},
+{
+"celda": 84,
+"nombre": "JefeDragon",
+"grupo": "jefe",
+"que": "cabeza de dragón de jade"
+},
+{
+"celda": 85,
+"nombre": "JefeDios",
+"grupo": "jefe",
+"que": "máscara de dios dorada partida en día y noche"
+},
+{
+"celda": 86,
+"nombre": "RunaPiedra",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: roca"
+},
+{
+"celda": 87,
+"nombre": "RunaAlba",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: filo de espada"
+},
+{
+"celda": 88,
+"nombre": "RunaFaraon",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: escarabajo"
+},
+{
+"celda": 89,
+"nombre": "RunaAutomata",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: engranaje"
+},
+{
+"celda": 90,
+"nombre": "RunaGuerra",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: espadas cruzadas"
+},
+{
+"celda": 91,
+"nombre": "RunaFenix",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: pluma encendida"
+},
+{
+"celda": 92,
+"nombre": "RunaLeviatan",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: ola"
+},
+{
+"celda": 93,
+"nombre": "RunaDragon",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: ojo de dragón"
+},
+{
+"celda": 94,
+"nombre": "RunaDios",
+"grupo": "runa",
+"que": "loseta tallada, todas del mismo molde, con símbolo encendido: sol"
+},
+{
+"celda": 95,
+"nombre": "Comun",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: gris blanco"
+},
+{
+"celda": 96,
+"nombre": "Raro",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: azul"
+},
+{
+"celda": 97,
+"nombre": "Epico",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: morado"
+},
+{
+"celda": 98,
+"nombre": "Legendario",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: dorado"
+},
+{
+"celda": 99,
+"nombre": "Mitico",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: rojo"
+},
+{
+"celda": 100,
+"nombre": "Secreto",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: verde"
+},
+{
+"celda": 101,
+"nombre": "Divino",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: blanco dorado con destello"
+},
+{
+"celda": 102,
+"nombre": "Infernal",
+"grupo": "rareza",
+"que": "gema de rareza, misma talla para todas: rojo negro en llamas"
+},
+{
+"celda": 103,
+"nombre": "Cofre",
+"grupo": "menu",
+"que": "cofre de tesoro"
+},
+{
+"celda": 104,
+"nombre": "Altar",
+"grupo": "menu",
+"que": "altar con cristal morado"
+},
+{
+"celda": 105,
+"nombre": "Tienda",
+"grupo": "menu",
+"que": "bolsa de monedas"
+},
+{
+"celda": 106,
+"nombre": "Secretos",
+"grupo": "menu",
+"que": "mapa viejo con marca"
+},
+{
+"celda": 107,
+"nombre": "Guia",
+"grupo": "menu",
+"que": "libro antiguo"
+},
+{
+"celda": 108,
+"nombre": "Exclusivo",
+"grupo": "menu",
+"que": "corona con gema"
+},
+{
+"celda": 109,
+"nombre": "Ajustes",
+"grupo": "menu",
+"que": "engranaje"
+},
+{
+"celda": 110,
+"nombre": "Mejoras",
+"grupo": "menu",
+"que": "yunque con flecha hacia arriba"
+},
+{
+"celda": 111,
+"nombre": "Pelea",
+"grupo": "menu",
+"que": "calavera sobre espadas cruzadas"
+},
+{
+"celda": 112,
+"nombre": "Rework",
+"grupo": "menu",
+"que": "estrella doble que asciende"
+}
+]

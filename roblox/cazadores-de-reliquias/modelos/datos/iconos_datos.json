@@ -1,0 +1,506 @@
+{
+ "Espada": {
+  "ataques": [
+   {
+    "nombre": "Tajo",
+    "hoy": "🗡️",
+    "forma": "cono",
+    "texto": "Combo rápido"
+   },
+   {
+    "nombre": "Corte giratorio",
+    "hoy": "🌀",
+    "forma": "circulo",
+    "texto": "Giras golpeando dos veces a tu alrededor"
+   },
+   {
+    "nombre": "Estocada veloz",
+    "hoy": "💨",
+    "forma": "embestida",
+    "texto": "Atraviesas a tus rivales"
+   },
+   {
+    "nombre": "Luna cortante",
+    "hoy": "🌙",
+    "forma": "proyectil",
+    "texto": "Un corte enorme que vuela y frena"
+   }
+  ],
+  "nombre": "Espada del Guardián",
+  "tipo": "arma",
+  "hoy": "🗡️",
+  "color": "Color3.fromRGB(255, 214, 130)",
+  "color2": "Color3.fromRGB(255, 110, 30)"
+ },
+ "Lanza": {
+  "ataques": [
+   {
+    "nombre": "Punzada",
+    "hoy": "🔱",
+    "forma": "linea",
+    "texto": "Golpe de largo alcance"
+   },
+   {
+    "nombre": "Barrido",
+    "hoy": "🌪️",
+    "forma": "circulo",
+    "texto": "Aleja a todos los que te rodean"
+   },
+   {
+    "nombre": "Salto del cazador",
+    "hoy": "🦅",
+    "forma": "embestida",
+    "texto": "Saltas y levantas a los enemigos"
+   },
+   {
+    "nombre": "Lluvia de lanzas",
+    "hoy": "☄️",
+    "forma": "area",
+    "texto": "Caen lanzas donde apuntas"
+   }
+  ],
+  "nombre": "Lanza del Cazador",
+  "tipo": "arma",
+  "hoy": "🔱",
+  "color": "Color3.fromRGB(255, 226, 160)",
+  "color2": "Color3.fromRGB(125, 90, 235)"
+ },
+ "Martillo": {
+  "ataques": [
+   {
+    "nombre": "Mazazo",
+    "hoy": "🔨",
+    "forma": "cono",
+    "texto": "Lento pero muy fuerte"
+   },
+   {
+    "nombre": "Terremoto",
+    "hoy": "💥",
+    "forma": "circulo",
+    "texto": "Aturde a todos a tu alrededor"
+   },
+   {
+    "nombre": "Golpe ascendente",
+    "hoy": "⬆️",
+    "forma": "cono",
+    "texto": "Lanza al rival por los aires"
+   },
+   {
+    "nombre": "Juicio del Titán",
+    "hoy": "🗿",
+    "forma": "area",
+    "texto": "Cae un puño de piedra gigante"
+   }
+  ],
+  "nombre": "Martillo del Titán",
+  "tipo": "arma",
+  "hoy": "🔨",
+  "color": "Color3.fromRGB(255, 180, 80)",
+  "color2": "Color3.fromRGB(235, 90, 20)"
+ },
+ "Alba": {
+  "ataques": [
+   {
+    "nombre": "Filo del alba",
+    "hoy": "🌅",
+    "forma": "cono",
+    "texto": "Combo de luz"
+   },
+   {
+    "nombre": "Paso de luz",
+    "hoy": "🕊️",
+    "forma": "embestida",
+    "texto": "Cruzas el campo dejando plumas de luz"
+   },
+   {
+    "nombre": "Corona solar",
+    "hoy": "☀️",
+    "forma": "circulo",
+    "texto": "El sol sale bajo tus pies y levanta a todos"
+   },
+   {
+    "nombre": "Juicio del amanecer",
+    "hoy": "🌄",
+    "forma": "linea",
+    "texto": "Un rayo de sol que llega al horizonte"
+   }
+  ],
+  "nombre": "Hoja del Alba",
+  "tipo": "arma",
+  "hoy": "🌅",
+  "color": "Color3.fromRGB(255, 234, 165)",
+  "color2": "Color3.fromRGB(255, 180, 50)"
+ },
+ "Arco": {
+  "ataques": [
+   {
+    "nombre": "Flecha de luz",
+    "hoy": "🏹",
+    "forma": "proyectil",
+    "texto": "La única arma que pega de lejos"
+   },
+   {
+    "nombre": "Flecha perforante",
+    "hoy": "🎯",
+    "forma": "linea",
+    "texto": "Atraviesa a todos los que estén en fila"
+   },
+   {
+    "nombre": "Vuelo del halcón",
+    "hoy": "🦅",
+    "forma": "embestida",
+    "texto": "Saltas con alas de oro y apartas a los rivales"
+   },
+   {
+    "nombre": "Lluvia de Ra",
+    "hoy": "☀️",
+    "forma": "area",
+    "texto": "El sol dispara sus flechas donde apuntas"
+   }
+  ],
+  "nombre": "Arco de Ra",
+  "tipo": "arma",
+  "hoy": "🏹",
+  "color": "Color3.fromRGB(255, 205, 80)",
+  "color2": "Color3.fromRGB(60, 200, 215)"
+ },
+ "Guadana": {
+  "ataques": [
+   {
+    "nombre": "Siega",
+    "hoy": "🌘",
+    "forma": "cono",
+    "texto": "Cortes muy anchos"
+   },
+   {
+    "nombre": "Cosecha",
+    "hoy": "🌀",
+    "forma": "circulo",
+    "texto": "Giras y te curas parte del daño"
+   },
+   {
+    "nombre": "Media luna errante",
+    "hoy": "🌙",
+    "forma": "proyectil",
+    "texto": "La hoja sale volando y arrastra a los rivales"
+   },
+   {
+    "nombre": "Luna negra",
+    "hoy": "🌒",
+    "forma": "area",
+    "texto": "Una guadaña gigante baja de la luna"
+   }
+  ],
+  "nombre": "Guadaña del Olvido",
+  "tipo": "arma",
+  "hoy": "🌘",
+  "color": "Color3.fromRGB(190, 90, 255)",
+  "color2": "Color3.fromRGB(255, 70, 150)"
+ },
+ "Dragon": {
+  "ataques": [
+   {
+    "nombre": "Garra de dragón",
+    "hoy": "🐉",
+    "forma": "cono",
+    "texto": "Combo de tajos con estela de jade"
+   },
+   {
+    "nombre": "Colmillo",
+    "hoy": "🦷",
+    "forma": "embestida",
+    "texto": "Las fauces del dragón se cierran al final"
+   },
+   {
+    "nombre": "Espiral ascendente",
+    "hoy": "🌪️",
+    "forma": "circulo",
+    "texto": "El dragón sube enroscado a tu alrededor"
+   },
+   {
+    "nombre": "Dragón celeste",
+    "hoy": "🐲",
+    "forma": "proyectil",
+    "texto": "Un dragón entero sale de tu espada"
+   }
+  ],
+  "nombre": "Katana del Dragón",
+  "tipo": "arma",
+  "hoy": "🐉",
+  "color": "Color3.fromRGB(35, 225, 170)",
+  "color2": "Color3.fromRGB(40, 130, 255)"
+ },
+ "Fuego": {
+  "ataques": [
+   {
+    "nombre": "Brasa",
+    "hoy": "🔥",
+    "forma": "proyectil",
+    "texto": "Bola de fuego pequeña"
+   },
+   {
+    "nombre": "Bola ígnea",
+    "hoy": "☄️",
+    "forma": "proyectil",
+    "texto": "Explota y deja ardiendo"
+   },
+   {
+    "nombre": "Anillo de llamas",
+    "hoy": "⭕",
+    "forma": "circulo",
+    "texto": "Una ola de fuego te rodea"
+   },
+   {
+    "nombre": "Meteoro",
+    "hoy": "🌋",
+    "forma": "area",
+    "texto": "Cae un meteoro donde apuntas"
+   },
+   {
+    "nombre": "Corte de brasas",
+    "hoy": "🔥",
+    "forma": "cono",
+    "texto": "Tajos de fuego"
+   }
+  ],
+  "nombre": "Reliquia de Fuego",
+  "tipo": "poder",
+  "hoy": "🔥",
+  "color": "Color3.fromRGB(255, 130, 30)",
+  "color2": "Color3.fromRGB(255, 220, 80)"
+ },
+ "Hielo": {
+  "ataques": [
+   {
+    "nombre": "Esquirla",
+    "hoy": "❄️",
+    "forma": "proyectil",
+    "texto": "Esquirla veloz"
+   },
+   {
+    "nombre": "Picos de hielo",
+    "hoy": "🧊",
+    "forma": "linea",
+    "texto": "Congela a los que toca"
+   },
+   {
+    "nombre": "Paso helado",
+    "hoy": "⛸️",
+    "forma": "embestida",
+    "texto": "Te deslizas y frenas a los rivales"
+   },
+   {
+    "nombre": "Ventisca",
+    "hoy": "🌨️",
+    "forma": "area",
+    "texto": "Tormenta de hielo que frena"
+   },
+   {
+    "nombre": "Punzada helada",
+    "hoy": "❄️",
+    "forma": "linea",
+    "texto": "Punzadas de cristal"
+   }
+  ],
+  "nombre": "Reliquia de Hielo",
+  "tipo": "poder",
+  "hoy": "❄️",
+  "color": "Color3.fromRGB(140, 225, 255)",
+  "color2": "Color3.fromRGB(240, 252, 255)"
+ },
+ "Rayo": {
+  "ataques": [
+   {
+    "nombre": "Chispa",
+    "hoy": "⚡",
+    "forma": "proyectil",
+    "texto": "Muy rápida"
+   },
+   {
+    "nombre": "Relámpago",
+    "hoy": "🌩️",
+    "forma": "area",
+    "texto": "Un rayo cae del cielo"
+   },
+   {
+    "nombre": "Parpadeo",
+    "hoy": "✨",
+    "forma": "embestida",
+    "texto": "Cruzas el campo hecho un rayo"
+   },
+   {
+    "nombre": "Tormenta",
+    "hoy": "⛈️",
+    "forma": "circulo",
+    "texto": "Caen rayos a tu alrededor"
+   },
+   {
+    "nombre": "Descarga",
+    "hoy": "⚡",
+    "forma": "linea",
+    "texto": "Golpes rapidísimos"
+   }
+  ],
+  "nombre": "Reliquia de Rayo",
+  "tipo": "poder",
+  "hoy": "⚡",
+  "color": "Color3.fromRGB(125, 125, 255)",
+  "color2": "Color3.fromRGB(255, 215, 120)"
+ },
+ "Runas": {
+  "ataques": [
+   {
+    "nombre": "Fragmento rúnico",
+    "hoy": "🔶",
+    "forma": "proyectil",
+    "texto": "Lanza una piedra con runas"
+   },
+   {
+    "nombre": "Círculo rúnico",
+    "hoy": "🔆",
+    "forma": "area",
+    "texto": "Un sello de luz levanta a los rivales"
+   },
+   {
+    "nombre": "Salto del coloso",
+    "hoy": "🪨",
+    "forma": "embestida",
+    "texto": "Caes como una roca y aturdes"
+   },
+   {
+    "nombre": "Despertar del coloso",
+    "hoy": "🗿",
+    "forma": "circulo",
+    "texto": "El suelo se parte en tres oleadas"
+   },
+   {
+    "nombre": "Puñetazo de roca",
+    "hoy": "👊",
+    "forma": "cono",
+    "texto": "Puñetazos que parten piedra"
+   }
+  ],
+  "nombre": "Reliquia del Guardián",
+  "tipo": "poder",
+  "hoy": "🔶",
+  "color": "Color3.fromRGB(255, 190, 70)",
+  "color2": "Color3.fromRGB(255, 120, 30)"
+ },
+ "Maldicion": {
+  "ataques": [
+   {
+    "nombre": "Calavera espectral",
+    "hoy": "💀",
+    "forma": "proyectil",
+    "texto": "Un cráneo en llamas verdes"
+   },
+   {
+    "nombre": "Plaga de arena",
+    "hoy": "🏜️",
+    "forma": "area",
+    "texto": "Tormenta de arena que frena"
+   },
+   {
+    "nombre": "Paso de la momia",
+    "hoy": "🧟",
+    "forma": "embestida",
+    "texto": "Te cura parte del daño"
+   },
+   {
+    "nombre": "Juicio del faraón",
+    "hoy": "⚱️",
+    "forma": "area",
+    "texto": "Vendas malditas atrapan a todos"
+   },
+   {
+    "nombre": "Tajo maldito",
+    "hoy": "💀",
+    "forma": "cono",
+    "texto": "Cortes con fuego verde"
+   }
+  ],
+  "nombre": "Reliquia del Faraón",
+  "tipo": "poder",
+  "hoy": "💀",
+  "color": "Color3.fromRGB(150, 235, 90)",
+  "color2": "Color3.fromRGB(255, 210, 90)"
+ },
+ "Sombra": {
+  "ataques": [
+   {
+    "nombre": "Esfera umbría",
+    "hoy": "🌑",
+    "forma": "proyectil",
+    "texto": "Una esfera de sombra"
+   },
+   {
+    "nombre": "Orbe del vacío",
+    "hoy": "🔮",
+    "forma": "proyectil",
+    "texto": "Atrae a los enemigos"
+   },
+   {
+    "nombre": "Paso sombrío",
+    "hoy": "👤",
+    "forma": "embestida",
+    "texto": "Te cura parte del daño"
+   },
+   {
+    "nombre": "Eclipse",
+    "hoy": "🌚",
+    "forma": "circulo",
+    "texto": "Oscuridad total: explota y aturde"
+   },
+   {
+    "nombre": "Garra umbría",
+    "hoy": "😈",
+    "forma": "cono",
+    "texto": "Zarpazos de sombra"
+   }
+  ],
+  "nombre": "Reliquia del Eclipse",
+  "tipo": "poder",
+  "hoy": "🌘",
+  "color": "Color3.fromRGB(150, 60, 255)",
+  "color2": "Color3.fromRGB(40, 10, 70)"
+ },
+ "Cosmos": {
+  "ataques": [
+   {
+    "nombre": "Polvo estelar",
+    "hoy": "✨",
+    "forma": "proyectil",
+    "texto": "Una estrella pequeña"
+   },
+   {
+    "nombre": "Anillos de Saturno",
+    "hoy": "🪐",
+    "forma": "circulo",
+    "texto": "Anillos de colores que se abren de golpe"
+   },
+   {
+    "nombre": "Salto estelar",
+    "hoy": "🌠",
+    "forma": "embestida",
+    "texto": "Viajas como una estrella fugaz"
+   },
+   {
+    "nombre": "Agujero negro",
+    "hoy": "🕳️",
+    "forma": "area",
+    "texto": "Todo cae dentro… y luego explota en una estrella"
+   },
+   {
+    "nombre": "Corte orbital",
+    "hoy": "🪐",
+    "forma": "cono",
+    "texto": "El disco gira y corta"
+   }
+  ],
+  "nombre": "Reliquia del Cosmos",
+  "tipo": "poder",
+  "hoy": "🌌",
+  "color": "Color3.fromRGB(90, 220, 255)",
+  "color2": "Color3.fromRGB(255, 90, 220)"
+ }
+}
