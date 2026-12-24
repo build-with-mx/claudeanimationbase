@@ -101,30 +101,6 @@ local function vuelta(suerte: Random): CFrame
 	return CFrame.Angles(0, suerte:NextInteger(0, 3) * math.pi / 2, 0)
 end
 
--- Columna: basa, tramos y capitel (o la punta quebrada). Los tramos se estiran lo justo para dar la altura.
-local function torre(cf: CFrame, ancho: number, alto: number, entera: boolean, luz: Color3?, suerte: Random)
-	local grueso = V(ancho, 1, ancho)
-	local punta = if entera then "Capitel" else "FusteRoto"
-	local basa, remate, tramo = mide.Basa.Y, mide[punta].Y, mide.Fuste.Y
-	if not entera and alto < basa + remate then -- un muñón
-		poner(punta, cf * vuelta(suerte), V(ancho, alto / remate, ancho), luz)
-		return
-	end
-	local medio = alto - basa - remate
-	if medio < tramo * 0.6 then
-		medio += basa
-		basa = 0
-	else
-		poner("Basa", cf, grueso, luz)
-	end
-	local n = math.max(1, math.round(medio / tramo))
-	for i = 1, n do
-		local cual = if suerte:NextNumber() < 0.5 then "Fuste" else "FusteLiso"
-		poner(cual, cf * CFrame.new(0, basa + (i - 1) * medio / n, 0) * vuelta(suerte), V(ancho, medio / n / tramo, ancho), luz)
-	end
-	poner(punta, cf * CFrame.new(0, alto - remate, 0) * vuelta(suerte), grueso, luz)
-end
-
 -- La misma roca en cada tierra: arenisca en la del Faraón, basalto en la fortaleza y quemada en la zona roja, con sus símbolos.
 local TIERRAS = {
 	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
@@ -132,11 +108,36 @@ local TIERRAS = {
 	quemada = { tinte = Color3.fromRGB(196, 140, 136), luz = Color3.fromRGB(255, 104, 48) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
-	local t = if p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 100 then TIERRAS.quemada else nil
+	local t = if p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
 	end
 	return nil, nil
+end
+
+-- Columna: basa, tramos y capitel (o la punta quebrada). Los tramos se estiran lo justo para dar la altura.
+local function torre(cf: CFrame, ancho: number, alto: number, entera: boolean, luz: Color3?, suerte: Random)
+	local grueso = V(ancho, 1, ancho)
+	local _, tinte = tierraDe(cf.Position)
+	local punta = if entera then "Capitel" else "FusteRoto"
+	local basa, remate, tramo = mide.Basa.Y, mide[punta].Y, mide.Fuste.Y
+	if not entera and alto < basa + remate then -- un muñón
+		poner(punta, cf * vuelta(suerte), V(ancho, alto / remate, ancho), luz, tinte)
+		return
+	end
+	local medio = alto - basa - remate
+	if medio < tramo * 0.6 then
+		medio += basa
+		basa = 0
+	else
+		poner("Basa", cf, grueso, luz, tinte)
+	end
+	local n = math.max(1, math.round(medio / tramo))
+	for i = 1, n do
+		local cual = if suerte:NextNumber() < 0.5 then "Fuste" else "FusteLiso"
+		poner(cual, cf * CFrame.new(0, basa + (i - 1) * medio / n, 0) * vuelta(suerte), V(ancho, medio / n / tramo, ancho), luz, tinte)
+	end
+	poner(punta, cf * CFrame.new(0, alto - remate, 0) * vuelta(suerte), grueso, luz, tinte)
 end
 
 type Hacer = (cf: CFrame, mas: Vector3, luz: Color3?, suerte: Random) -> ()
@@ -147,7 +148,7 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 		local entera = mas.Y == 1
 		torre(cf, 0.85, mas.X + (if entera then 4 else 2), entera, luz, suerte)
 		if not entera then
-			poner("Caida", cf * CFrame.new(7, 0, 3) * CFrame.Angles(0, mas.Z - math.pi / 2, 0), UNO * 0.72, luz)
+			poner("Caida", cf * CFrame.new(7, 0, 3) * CFrame.Angles(0, mas.Z - math.pi / 2, 0), UNO * 0.72, luz, select(2, tierraDe(cf.Position)))
 		end
 	end },
 	-- mas: grosor, alto, y si está entero
@@ -247,10 +248,11 @@ local function vestir()
 		luego(function()
 			local p = g.cf.Position
 			local suerte = Random.new(math.floor(p.X * 7 + p.Z * 131) % 1000003) -- siempre igual para todos
+			local luz, tinte = tierraDe(p)
 			if traje then
-				traje.hacer(g.cf, g.mas, g.luz, suerte)
+				traje.hacer(g.cf, g.mas, g.luz or luz, suerte)
 			else
-				poner(g.que, g.cf, g.mas, g.luz)
+				poner(g.que, g.cf, g.mas, g.luz or luz, tinte)
 			end
 			for _, b in g.bloques do
 				ocultar(b)
@@ -293,7 +295,7 @@ local function sembrar(sitios: { Guia })
 				luego(function()
 					if brota(q.X, q.Z) then
 						local s = azar:NextNumber()
-						planta(if s < 0.3 then "MataB" elseif s < 0.6 then "MataA" elseif s < 0.8 then "Helecho" else pasto(), q.X, q.Z, azar:NextNumber(0.9, 1.35))
+						planta(if s < 0.3 then "MataB" elseif s < 0.6 then "MataA" elseif s < 0.7 then "Helecho" else pasto(), q.X, q.Z, azar:NextNumber(0.9, 1.35))
 					end
 				end)
 			end
@@ -303,7 +305,8 @@ local function sembrar(sitios: { Guia })
 				local x, z = p.X + math.cos(a) * d, p.Z + math.sin(a) * d
 				luego(function()
 					if brota(x, z, true) then
-						planta(if azar:NextNumber() < 0.8 then pasto() else "Helecho", x, z, azar:NextNumber(0.75, 1.15))
+						local helecho = azar:NextNumber() < 0.07
+						planta(if helecho then "Helecho" else pasto(), x, z, azar:NextNumber(0.75, 1.15) * (if helecho then 0.6 else 1))
 					end
 				end)
 			end
@@ -355,6 +358,52 @@ local function sembrar(sitios: { Guia })
 					end
 				end)
 			end
+		end
+	end
+end
+
+-- Pedazos de lo que se cayó: escombros y losas hundidas junto a las ruinas, y faroles a la orilla de los caminos.
+local function escombrar(sitios: { Guia })
+	local suerte = Random.new(41)
+	local cuanto = if UserInputService.TouchEnabled then 0.6 else 1
+	local function junto(g: Guia, cual: string, lejos: number, hondo: number, tam: number)
+		local a = suerte:NextNumber(0, 6.28)
+		local x, z = g.cf.X + math.cos(a) * lejos, g.cf.Z + math.sin(a) * lejos
+		local giro = suerte:NextNumber(0, 6.28)
+		luego(function()
+			local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
+			if r and r.Instance.Name == "Suelo" and r.Material ~= Enum.Material.Sandstone then
+				local luz, tinte = tierraDe(g.cf.Position)
+				poner(cual, CFrame.new(x, -hondo, z) * CFrame.Angles(0, giro, 0), UNO * tam, luz, tinte)
+			end
+		end)
+	end
+	for _, g in sitios do
+		local muro = string.find(g.que, "Muro") ~= nil
+		if g.que == "Columna" or g.que == "Arco" or g.que == "ArcoRoto" or g.que == "Cabeza" or muro then
+			local radio = if g.que == "Columna" then 6.5 elseif muro then 6 else 13
+			if suerte:NextNumber() < 0.5 * cuanto then
+				junto(g, "Escombro", radio + suerte:NextNumber(0, 2), 0.1, suerte:NextNumber(0.4, 0.62))
+			end
+			if suerte:NextNumber() < 0.6 * cuanto then
+				junto(g, "Losas", radio + suerte:NextNumber(2, 5), 0.42, suerte:NextNumber(0.7, 1))
+			end
+		end
+	end
+	local function farol(x: number, z: number, giro: number)
+		luego(function()
+			poner("Farol", CFrame.new(x, -0.1, z) * CFrame.Angles(0, giro, 0), UNO * 0.9)
+		end)
+	end
+	for lado = -1, 1, 2 do
+		for z = -154, -426, -68 do -- a media distancia entre antorcha y antorcha
+			if math.abs(z + 260) > 14 then
+				farol(lado * 11.8, z, 0)
+			end
+		end
+		for x = 42, 186, 36 do
+			farol(lado * x, -248.4, math.pi / 2)
+			farol(lado * (x + 18), -271.6, math.pi / 2)
 		end
 	end
 end
@@ -493,6 +542,8 @@ function Paisaje.iniciar()
 				if nombre == "Riscos" then
 					luego(esquinas)
 					luego(colgarIslas)
+				elseif nombre == "Ruinas" then
+					escombrar(sitios)
 				elseif nombre == "Plantas" then
 					sembrar(sitios)
 				end

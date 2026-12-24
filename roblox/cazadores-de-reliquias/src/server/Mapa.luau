@@ -393,6 +393,28 @@ local function primerCazador(base: CFrame)
 	luz(hoja, brillo, 26, 1.5)
 end
 
+-- Restos de colosos: se ven de lejos y sirven para ubicarse. Van en los huecos que quedaron, sin mover nada de lo demás.
+local function colosos()
+	local L = Enum.Material.Limestone
+	for _, d in { -- cuál, dónde, y hacia dónde mira
+		{ "Cabeza", 38, -298, 0, -262 }, { "Mano", -62, -370, -8, -352 }, { "ArcoRoto", -122, -226, -122, -260 }, { "ArcoRoto", 98, -350, 60, -330 },
+		{ "Cabeza", 142, 234, 70, 210 }, { "Mano", -146, 254, -70, 262 }, { "ArcoRoto", 2, 414, 0, 360 },
+	} :: { { any } } do
+		local cf = CFrame.lookAt(Vector3.new(d[2], 0, d[3]), Vector3.new(d[4], 0, d[5]))
+		local color = if d[3] > 100 then QUEMADA else ARENISCA
+		Obra.traje(d[1], cf, Vector3.one, nil, function()
+			if d[1] == "Cabeza" then
+				pieza("Coloso", Vector3.new(16.4, 18, 15.6), cf * CFrame.new(0.8, 6, -0.9), color, L)
+			elseif d[1] == "Mano" then
+				pieza("Coloso", Vector3.new(10.4, 14, 4.4), cf * CFrame.new(-0.6, 5, 0), color, L)
+			else
+				pieza("Coloso", Vector3.new(6, 24, 7), cf * CFrame.new(7, 12, 0), color, L)
+				pieza("Coloso", Vector3.new(6, 8, 7), cf * CFrame.new(-7, 4, 0), color, L)
+			end
+		end)
+	end
+end
+
 local function luces() -- tarde de oro; cada cliente la cambia al entrar a otra zona (Config.Climas)
 	for _, x in Lighting:GetChildren() do -- Studio pone sus propios efectos al abrir el lugar: sin quitarlos se vería distinto que publicado
 		if x:IsA("PostEffect") then
@@ -610,6 +632,7 @@ function Mapa.construir(): Datos
 	end
 	secretos(camara)
 	sembrar(28, 175, 445, QUEMADA, false)
+	colosos()
 	for x = -190, 190, 20 do -- borde bien visible
 		if math.abs(x) > 12 then
 			local poste = pieza("BordeRojo", Vector3.new(2, 9, 2), CFrame.new(x, 4.5, 140), rojo, Enum.Material.Neon)

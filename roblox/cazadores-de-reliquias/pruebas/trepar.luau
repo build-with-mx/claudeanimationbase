@@ -176,7 +176,7 @@ for _, caso in { { false, false }, { false, true }, { true, false } } do
 	raiz(j).CFrame = M.CFrame.new(repisa)
 	e.ultimaPos, e.entidad.invulnerable = nil, 0
 	tiros, dolio = 0, 0
-	for i = 1, 40 do
+	for i = 1, if brincando then 90 else 40 do -- brincando esquiva varias: hace falta mirar más rato
 		hum(j).Health = hum(j).MaxHealth
 		if brincando and i % 5 == 0 then saltar(j) end
 		M.avanzar(0.25)

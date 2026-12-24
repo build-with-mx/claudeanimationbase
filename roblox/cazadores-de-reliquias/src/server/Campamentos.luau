@@ -74,6 +74,16 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 			adorno(bola("Saco", 2.5, c * Vector3.new(6, 0.9, 7.4), Color3.fromRGB(178, 154, 108), TELA))
 			adorno(bola("Oro", 0.9, c * Vector3.new(6.2, 2.2, 7.2), Obra.Color.Oro, METAL))
 		end)
+		for i = 0, 1 do
+			local b = c * CFrame.new(9.2 - i * 1.6, 0, 8.4 + i * 2.2) * gira(0, i * 50, 0)
+			traje("Barril", b, UNO, nil, function()
+				cilindro("Barril", 2.4, 3.3, b * CFrame.new(0, 1.65, 0), tronco, Enum.Material.WoodPlanks)
+			end)
+		end
+		local jaula = c * CFrame.new(-9.4, 0, 6) * gira(0, 34, 0)
+		traje("Jaula", jaula, UNO, nil, function()
+			pieza("Jaula", Vector3.new(3.8, 5.6, 3.8), jaula * CFrame.new(0, 2.8, 0), Obra.Color.PiedraOscura, METAL)
+		end)
 	end,
 	Centinela = function(c) -- pedestales vacíos alrededor de una piedra con runas: de ahí bajaron las estatuas
 		local runa = Color3.fromRGB(255, 190, 80)
@@ -222,6 +232,12 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 		local lava = adorno(cilindro("Llama", 5.6, 0.3, c * CFrame.new(0, 4.1, 0), brasa, NEON))
 		luz(lava, brasa, 36, 2)
 		Obra.fuego(lava, brasa, 7)
+		for _, k in { -1, 1 } do
+			local t = c * CFrame.new(k * 12.6, 0, 7.3) * gira(0, k * -24, k * 4)
+			traje("Totem", t, UNO, brasa, function()
+				pieza("Totem", Vector3.new(0.8, 9, 0.8), t * CFrame.new(0, 4.5, 0), Color3.fromRGB(74, 50, 38), MADERA)
+			end)
+		end
 		rueda(c, 5, 9.4, function(cf, i)
 			local alto = 4.6 + i % 3 * 1.1
 			local p = cf * CFrame.new(0, alto / 2 - 0.3, 0) * gira(i % 2 * 9 - 4, i * 14, i % 3 * 6 - 6)

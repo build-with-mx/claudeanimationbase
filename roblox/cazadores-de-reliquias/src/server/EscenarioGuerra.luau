@@ -127,10 +127,13 @@ local function pendon(cf: CFrame, ancho: number, alto: number) -- tela con el so
 	bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.12, ancho * 1.5, 0.3, 0, ancho * -0.24, 0.3 }, { ancho * 0.9, ancho * 0.12, 0.3, 0, 0, 0.36 } })
 end
 local function craneo(cf: CFrame, d: number) -- de `d` de ancho; mira hacia +Z de `cf`
-	adorno(bola("Craneo", d, cf.Position, HUESO, M.Limestone))
-	deco("Craneo", V(d * 0.6, d * 0.5, d * 0.5), cf * CFrame.new(0, d * -0.44, d * 0.22), HUESO, M.Limestone)
-	adorno(bola("Craneo", d * 0.5, cf * V(d * -0.14, d * -0.02, d * 0.24), NEGRO, M.SmoothPlastic)) -- las cuencas: bolas negras hundidas que apenas asoman
-	adorno(bola("Craneo", d * 0.5, cf * V(d * 0.14, d * -0.02, d * 0.24), NEGRO, M.SmoothPlastic))
+	bloques("Craneo", cf, HUESO, M.Limestone, {
+		{ d, d * 0.66, d * 0.96, 0, d * 0.08, 0 }, { d * 0.8, d * 0.18, d * 0.76, 0, d * 0.49, d * -0.05 }, { d * 0.66, d * 0.4, d * 0.56, 0, d * -0.42, d * 0.16 },
+	})
+	local cara = d * 0.48 - d * 0.05 + 0.06 -- lo negro apenas asoma: se ve hundido
+	bloques("Craneo", cf, NEGRO, M.SmoothPlastic, {
+		{ d * 0.27, d * 0.27, d * 0.1, d * -0.24, d * -0.02, cara }, { d * 0.27, d * 0.27, d * 0.1, d * 0.24, d * -0.02, cara }, { d * 0.12, d * 0.15, d * 0.1, 0, d * -0.17, cara },
+	})
 end
 local function caseta()
 	for _, lado in { -1, 1 } do
