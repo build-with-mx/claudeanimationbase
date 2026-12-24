@@ -758,10 +758,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 				local a = i / 12 * math.pi * 2
 				local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 				local p = parte(BLOQUE, Vector3.new(3.4, 6, 1.4), CFrame.lookAt(c + dir * 3, c + dir * 4), d.color, NEON, 0.35)
-				local f = Instance.new("Fire")
-				f.Size = 6
-				f.Heat = 12
-				f.Parent = p
+				Dibujo.fuego(p, d.color, d.color2, 6)
 				local fin = c + dir * d.radio
 				desvanecer(p, 0.6, { CFrame = CFrame.lookAt(fin, fin + dir), Size = Vector3.new(7, 9, 1) })
 			end
@@ -796,9 +793,7 @@ local VFX: { [string]: { (Datos) -> () } } = {
 			for _ = 1, 6 do -- brasas en el suelo
 				local a, r = azar:NextNumber() * math.pi * 2, azar:NextNumber(2, d.radio)
 				local p = parte(BOLA, Vector3.one, CFrame.new(d.punto.X + math.cos(a) * r, 0.4, d.punto.Z + math.sin(a) * r), d.color, NEON, 1)
-				local f = Instance.new("Fire")
-				f.Size = 5
-				f.Parent = p
+				Dibujo.fuego(p, d.color, d.color2, 5)
 				Debris:AddItem(p, 2)
 			end
 		end,
@@ -1697,11 +1692,7 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 	l.Brightness = 3
 	l.Parent = p
 	if familia == "Fuego" or familia == "Maldicion" then
-		local fuego = Instance.new("Fire")
-		fuego.Size = d * 1.6
-		fuego.Color = f.color
-		fuego.SecondaryColor = f.color2
-		fuego.Parent = p
+		Dibujo.fuego(p, f.color, f.color2, d * 1.6)
 	end
 	vuelos[id] = {
 		cuerpo = p, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, extras = extras, cadena = cadena,

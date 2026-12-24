@@ -1,7 +1,8 @@
 --!strict
 -- Trae los cuerpos de los enemigos al encender el servidor: los modelos propios de pixel art y, si a un enemigo chico le falta
 -- el suyo, un personaje de Roblox. Los deja en ReplicatedStorage.Cuerpos ya medidos y limpios (sin guiones ni articulaciones)
--- para que cada pantalla los copie y los mueva. Lo que no cargue se queda con su cuerpo de bloques: el juego nunca se detiene por esto.
+-- para que cada pantalla los copie y los mueva. También los juegos de piezas sueltas con que se viste el mundo (client/Paisaje).
+-- Lo que no cargue se queda con sus bloques: el juego nunca se detiene por esto.
 local HttpService = game:GetService("HttpService")
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
@@ -9,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Compartido.Config)
+local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
 local Fichas = require(script.Parent.Fichas)
 
 local Plantillas = {}
@@ -24,6 +26,9 @@ local CHICOS: { [string]: { cuerpo: number, arma: Arma? } } = {
 	Esqueleto = { cuerpo = 404260649, arma = { id = 188644771, tam = 1.15 } },
 	Brujo = { cuerpo = 131929454 },
 }
+-- Juegos de piezas sueltas y cuánto crecen respecto a como se esculpieron: los riscos se hacen chicos para no gastar triángulos,
+-- las armas grandes para que tengan más detalle.
+local JUEGOS: { [string]: number } = { Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Armas = 0.5, Equipo = 0.5 }
 -- articulación, pieza que mueve, de qué cuelga y el punto donde gira
 local R15 = {
 	{ "Root", "LowerTorso", "" }, { "Waist", "UpperTorso", "LowerTorso" }, { "Neck", "Head", "UpperTorso" },
@@ -233,16 +238,33 @@ local function propio(tipo: string, id: number, alto: number?): Model?
 	return armar(tipo, piezas, ficha.alto, alto or ficha.alto)
 end
 
-function Plantillas.iniciar()
-	local carpeta = Instance.new("Folder")
-	carpeta.Name = "Cuerpos"
-	carpeta.Parent = ReplicatedStorage
-	-- los números de los modelos se ponen al publicar: no están en el código
-	local nota = ServerStorage:FindFirstChild("Modelos")
+-- Los números de modelos e imágenes se ponen al publicar (herramientas/nube.py): no están en el código.
+local function numeros(nombre: string): { [string]: unknown }
+	local nota = ServerStorage:FindFirstChild(nombre)
 	local ok, leido = pcall(function()
 		return HttpService:JSONDecode(if nota and nota:IsA("StringValue") and nota.Value ~= "" then nota.Value else "{}")
 	end)
-	local ids: { [string]: unknown } = if ok and type(leido) == "table" then leido :: any else {}
+	return if ok and type(leido) == "table" then leido :: any else {}
+end
+
+function Plantillas.iniciar()
+	Imagenes.anotar(numeros("Imagenes"))
+	local carpeta = Instance.new("Folder")
+	carpeta.Name = "Cuerpos"
+	carpeta.Parent = ReplicatedStorage
+	local ids = numeros("Modelos")
+	-- `alto` nil = como se esculpió
+	local function traer(nombre: string, alto: number?)
+		local id = ids[nombre]
+		if type(id) == "number" then
+			task.spawn(function()
+				local m = propio(nombre, id, alto)
+				if m then
+					m.Parent = carpeta
+				end
+			end)
+		end
+	end
 	for tipo, info in Config.Enemigos do
 		local id, prestado = ids[tipo], CHICOS[tipo]
 		if type(id) ~= "number" and not prestado then
@@ -259,15 +281,11 @@ function Plantillas.iniciar()
 		end)
 	end
 	for tipo in Config.Cofres do
-		local id = ids["Cofre" .. tipo]
-		if type(id) == "number" then
-			task.spawn(function()
-				local m = propio("Cofre" .. tipo, id)
-				if m then
-					m.Parent = carpeta
-				end
-			end)
-		end
+		traer("Cofre" .. tipo)
+	end
+	for nombre, crece in JUEGOS do
+		local ficha = Fichas[nombre]
+		traer(nombre, if ficha then ficha.alto * crece else nil)
 	end
 end
 

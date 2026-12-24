@@ -12,6 +12,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
@@ -799,7 +800,7 @@ local function aura(personaje: Model, color: Color3?)
 		a.Name = "AuraReliquia"
 		a.Position = Vector3.new(0, -2.6, 0)
 		local e = Instance.new("ParticleEmitter")
-		e.Texture = Dibujo.LLAMA
+		Imagenes.poner(e, Dibujo.LLAMA)
 		e.Color = ColorSequence.new(color)
 		e.LightEmission = 1
 		e.Size = NumberSequence.new(1.6, 0)

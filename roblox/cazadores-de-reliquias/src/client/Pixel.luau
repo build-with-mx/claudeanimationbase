@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Formas = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Formas"))
+local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
 local azar = Dibujo.azar
 
 local Pixel = {}
@@ -943,17 +944,11 @@ function Pixel.trozos(lista: { Trozo }, vida: number, alCaer: ((Vector3, number)
 end
 
 -- ===== Partículas con dibujo =====
--- Las hojas de cuadritos las sube herramientas/modelos.py; el servidor deja su número en la carpeta Cuerpos. Sin ellas se usan las de Roblox.
-local function hoja(nombre: string): string?
-	local carpeta = ReplicatedStorage:FindFirstChild("Cuerpos")
-	local id = carpeta and carpeta:GetAttribute("Hoja_" .. nombre)
-	return if type(id) == "number" then "rbxassetid://" .. id else nil
-end
 export type Receta = {
-	hoja: string, colores: { Color3 }, tam: { number }, vida: NumberRange, vel: NumberRange, abre: number?, cae: number?, freno: number?, luz: number?,
+	hoja: string, -- nombre de la imagen (ver Compartido/Imagenes)
+	colores: { Color3 }, tam: { number }, vida: NumberRange, vel: NumberRange, abre: number?, cae: number?, freno: number?, luz: number?,
 	ritmo: number?, transp: { number }?, giro: boolean?,
 }
-local REPUESTO: { [string]: string } = { chispa = Dibujo.CHISPA, polvo = Dibujo.HUMO, llama = Dibujo.LLAMA }
 local function secuencia(v: { number }): NumberSequence
 	local puntos = {}
 	for i, x in v do
@@ -963,12 +958,7 @@ local function secuencia(v: { number }): NumberSequence
 end
 function Pixel.emisor(padre: Instance, r: Receta): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	local propia = hoja(r.hoja)
-	e.Texture = propia or REPUESTO[r.hoja] or Dibujo.CHISPA
-	if propia then
-		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
-		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
-	end
+	Imagenes.poner(e, r.hoja)
 	local tonos = {}
 	for i, c in r.colores do
 		tonos[i] = ColorSequenceKeypoint.new((i - 1) / math.max(1, #r.colores - 1), c)
@@ -1001,7 +991,7 @@ end
 -- Nube de polvo cuadrado a ras de piso.
 local POLVO = { C("#CDB48C"), C("#A98F68"), C("#8A7354") }
 function Pixel.polvo(pos: Vector3, cuantas: number, tam: number, fuerza: number, color: { Color3 }?)
-	Pixel.rafaga(V(pos.X, PISO + tam * 0.3, pos.Z), cuantas, { hoja = "polvo", colores = color or POLVO, tam = { tam * 0.6, tam * 1.3, tam * 1.6 }, vida = NumberRange.new(0.45, 0.95), vel = NumberRange.new(fuerza * 0.4, fuerza), abre = 80, freno = 4, cae = -3, luz = 0, transp = { 0.15, 0.4, 1 } })
+	Pixel.rafaga(V(pos.X, PISO + tam * 0.3, pos.Z), cuantas, { hoja = "Polvo", colores = color or POLVO, tam = { tam * 0.6, tam * 1.3, tam * 1.6 }, vida = NumberRange.new(0.45, 0.95), vel = NumberRange.new(fuerza * 0.4, fuerza), abre = 80, freno = 4, cae = -3, luz = 0, transp = { 0.15, 0.4, 1 } })
 end
 
 return Pixel

@@ -297,7 +297,7 @@ local function campo()
 	end
 end
 local function aire()
-	local brasas: Obra.Nube = { color = CALIENTE, color2 = rgb(200, 40, 16), tamano = 0.7, tamano2 = 0.15, vida = 7, rapidez = 8, porSegundo = 9, brilla = 1, abre = 25, textura = "rbxasset://textures/particles/sparkles_main.dds" }
+	local brasas: Obra.Nube = { color = CALIENTE, color2 = rgb(200, 40, 16), tamano = 0.7, tamano2 = 0.15, vida = 7, rapidez = 8, porSegundo = 9, brilla = 1, abre = 25, dibujo = "Rombo" }
 	for _, a in { { -72, 0, 16, 150 }, { 72, 0, 16, 150 }, { 0, -73, 110, 14 } } do -- suben de la lava, no de donde se pelea
 		Obra.nube(Obra.vacio("Brasas", V(a[3], 1, a[4]), C(a[1], 1, a[2])), brasas)
 	end

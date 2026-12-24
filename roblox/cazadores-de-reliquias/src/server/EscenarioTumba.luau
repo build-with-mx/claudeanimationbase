@@ -214,7 +214,7 @@ local function chacales()
 			{ 5.2, 15.4, 0.6, 2.4, 9, 3, NEGRA }, { -5.2, 15.4, 0.6, 2.4, 9, 3, NEGRA }, { 0, 22.2, -1.2, 9.4, 1.6, 6.4, ORO } })
 		armar("Chacal", cf * CFrame.new(0, 26.4, -0.8) * gira(6, -lado * 34, 0), { { 0, 0, -0.6, 5, 7, 4.8, NEGRA }, { 0, 0.3, 4.2, 2.6, 2.2, 5.8, NEGRA },
 			{ 1.5, 6, -0.8, 1.4, 6.4, 1.8, NEGRA, -8 }, { -1.5, 6, -0.8, 1.4, 6.4, 1.8, NEGRA, 8 }, { 1.7, 1.9, 1.5, 1.8, 0.7, 1, BRASA }, { -1.7, 1.9, 1.5, 1.8, 0.7, 1, BRASA } })
-		Obra.nube(tazon(lado * 18, 0, 2, -64.6, MALDITO), { color = MALDITO.color, color2 = Color3.fromRGB(20, 120, 60), tamano = 3.4, tamano2 = 0.8, vida = 1, rapidez = 6, porSegundo = 10, clara = 0.2, brilla = 1, abre = 10, cae = 3, textura = "rbxasset://textures/particles/fire_main.dds" })
+		Obra.nube(tazon(lado * 18, 0, 2, -64.6, MALDITO), { color = MALDITO.color, color2 = Color3.fromRGB(20, 120, 60), tamano = 3.4, tamano2 = 0.8, vida = 1, rapidez = 6, porSegundo = 10, clara = 0.2, brilla = 1, abre = 10, cae = 3, dibujo = "LlamaTinte" })
 	end
 end
 
@@ -256,7 +256,7 @@ local function tesoro()
 		armar("Cofre", cf * CFrame.new(0, 4, -2.4) * gira(-70, 0, 0), { { 0, 0.7, 2.4, 7.6, 1.6, 4.8, MADERA } })
 		local monedas = armar("Cofre", cf, { { 0, 2, 0, 7.6, 4, 4.8, MADERA }, { 0, 2, 0, 1.6, 4.3, 5.1, ORO }, { 0, 4, 0, 6.6, 1.2, 3.8, CARA } })
 		armar("Gema", cf * CFrame.new(1, 4.9, 0.4) * DE_PUNTA, { { 0, 0, 0, 2, 2, 2, GEMA } })
-		Obra.nube(monedas, { color = CARA.color, tamano = 1.6, tamano2 = 0.2, vida = 1.6, rapidez = 3, porSegundo = 5, brilla = 1, abre = 180, textura = "rbxasset://textures/particles/sparkles_main.dds" })
+		Obra.nube(monedas, { color = CARA.color, tamano = 1.6, tamano2 = 0.2, vida = 1.6, rapidez = 3, porSegundo = 5, brilla = 1, abre = 180, dibujo = "Chispa" })
 	end
 	for _, q in { { -48, -30, 60 }, { 46, -18, -50 } } do -- calaveras y vasijas junto a las paredes
 		local cf, pie = base * CFrame.new(q[1], 1.4, q[2]) * gira(-10, q[3], 10), base * CFrame.new(q[1] * 1.12, 0.1, q[2] + 6)

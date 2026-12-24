@@ -1,0 +1,465 @@
+--!strict
+-- Viste el mundo con piezas de pixel art. El servidor levanta el mapa con bloques y marca cada cosa (Obra.traje); aquí, en cada
+-- pantalla, se cubren con columnas, árboles, riscos y tiendas de verdad, se siembra el pasto y se cuelgan las islas del cielo.
+-- Es sólo dibujo: los que chocan siguen siendo los bloques, así que las reglas son iguales para todos. Si un juego de piezas no
+-- llega, esa parte del mundo se queda con sus bloques.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+
+local Paisaje = {}
+local V = Vector3.new
+local UNO = Vector3.one
+local carpeta = Instance.new("Folder")
+carpeta.Name = "Paisaje"
+
+-- ===== Piezas =====
+type Parte = { p: BasePart, base: Vector3, luz: boolean }
+local piezas: { [string]: { Parte } } = {}
+local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
+local azar = Random.new(77)
+
+local function alistar(kit: Model)
+	for _, x in kit:GetChildren() do
+		local nombre, base = x:GetAttribute("De"), x:GetAttribute("Base")
+		if x:IsA("BasePart") and type(nombre) == "string" and typeof(base) == "CFrame" then
+			local p = x:Clone()
+			for atributo in p:GetAttributes() do
+				p:SetAttribute(atributo, nil)
+			end
+			local lista = piezas[nombre] or {}
+			table.insert(lista, { p = p, base = base.Position, luz = p.Material == Enum.Material.Neon })
+			piezas[nombre] = lista
+			local m, alto = mide[nombre] or Vector3.zero, base.Y + p.Size.Y / 2
+			mide[nombre] = V(math.max(m.X, p.Size.X), math.max(m.Y, alto), math.max(m.Z, p.Size.Z))
+		end
+	end
+end
+
+-- Pone una pieza apoyada en `cf`. `luz`: color de sus símbolos encendidos; `tinte`: baño de color para su textura.
+local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, tinte: Color3?, sinSombra: boolean?): { BasePart }
+	local puestas = {}
+	for _, x in piezas[nombre] or {} do
+		local p = x.p:Clone()
+		p.Size = x.p.Size * escala
+		p.CFrame = cf * CFrame.new(x.base * escala)
+		if x.luz then
+			p.Color = luz or p.Color
+		else
+			p.CastShadow = not sinSombra
+			local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
+			if piel and tinte then
+				piel.Color = tinte
+			end
+		end
+		p.Parent = carpeta
+		table.insert(puestas, p)
+	end
+	return puestas
+end
+
+-- Deja de verse pero sigue ahí. Los que chocan no se hacen transparentes: la cámara de Roblox los atravesaría.
+local function ocultar(p: BasePart)
+	p.CastShadow = false
+	if p.CanCollide then
+		local nada = Instance.new("SpecialMesh")
+		nada.MeshType = Enum.MeshType.Brick
+		nada.Scale = Vector3.zero
+		nada.Parent = p
+	else
+		p.Transparency = 1
+	end
+end
+
+-- ===== De a poquito =====
+local RATO = if UserInputService.TouchEnabled then 0.003 else 0.004 -- segundos por cuadro
+local pendientes: { () -> () } = {}
+local siguiente = 1
+local function avanzar()
+	local inicio = os.clock()
+	while siguiente <= #pendientes and os.clock() - inicio < RATO do
+		local hacer = pendientes[siguiente]
+		siguiente += 1
+		hacer()
+	end
+	if siguiente > #pendientes and siguiente > 1 then
+		table.clear(pendientes)
+		siguiente = 1
+	end
+end
+local function luego(f: () -> ())
+	table.insert(pendientes, f)
+end
+
+-- ===== Trajes que se arman con varias piezas =====
+local function vuelta(suerte: Random): CFrame
+	return CFrame.Angles(0, suerte:NextInteger(0, 3) * math.pi / 2, 0)
+end
+
+-- Columna: basa, tramos y capitel (o la punta quebrada). Los tramos se estiran lo justo para dar la altura.
+local function torre(cf: CFrame, ancho: number, alto: number, entera: boolean, luz: Color3?, suerte: Random)
+	local grueso = V(ancho, 1, ancho)
+	local punta = if entera then "Capitel" else "FusteRoto"
+	local basa, remate, tramo = mide.Basa.Y, mide[punta].Y, mide.Fuste.Y
+	if not entera and alto < basa + remate then -- un muñón
+		poner(punta, cf * vuelta(suerte), V(ancho, alto / remate, ancho), luz)
+		return
+	end
+	local medio = alto - basa - remate
+	if medio < tramo * 0.6 then
+		medio += basa
+		basa = 0
+	else
+		poner("Basa", cf, grueso, luz)
+	end
+	local n = math.max(1, math.round(medio / tramo))
+	for i = 1, n do
+		local cual = if suerte:NextNumber() < 0.5 then "Fuste" else "FusteLiso"
+		poner(cual, cf * CFrame.new(0, basa + (i - 1) * medio / n, 0) * vuelta(suerte), V(ancho, medio / n / tramo, ancho), luz)
+	end
+	poner(punta, cf * CFrame.new(0, alto - remate, 0) * vuelta(suerte), grueso, luz)
+end
+
+local ARENISCA, BASALTO, QUEMADA = Color3.fromRGB(255, 214, 158), Color3.fromRGB(148, 122, 150), Color3.fromRGB(196, 140, 136)
+local function tonoDe(p: Vector3): Color3?
+	return if p.X < -220 then ARENISCA elseif p.X > 220 then BASALTO elseif p.Z > 100 then QUEMADA else nil
+end
+
+type Hacer = (cf: CFrame, mas: Vector3, luz: Color3?, suerte: Random) -> ()
+-- `con`: una pieza que tiene que haber llegado. Lo que no está aquí se cubre con la pieza de su mismo nombre.
+local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
+	-- mas: alto del fuste, si está entera, y hacia dónde cayó el pedazo
+	Columna = { con = "Fuste", hacer = function(cf, mas, luz, suerte)
+		local entera = mas.Y == 1
+		torre(cf, 0.85, mas.X + (if entera then 4 else 2), entera, luz, suerte)
+		if not entera then
+			poner("Caida", cf * CFrame.new(7, 0, 3) * CFrame.Angles(0, mas.Z - math.pi / 2, 0), UNO * 0.72, luz)
+		end
+	end },
+	-- mas: grosor, alto, y si está entero
+	Pilar = { con = "Fuste", hacer = function(cf, mas, luz, suerte)
+		torre(cf, mas.X, mas.Y, mas.Z > 0, luz, suerte)
+	end },
+	-- mas: alto del tronco, si está vivo
+	Arbol = { con = "ArbolA", hacer = function(cf, mas, _, suerte)
+		local cual = if mas.Y == 0 then "ArbolSeco" elseif mas.X < 16.5 then "ArbolC" elseif suerte:NextNumber() < 0.35 then "ArbolB" else "ArbolA"
+		local alto = mas.X + (if mas.Y == 0 then 2 elseif cual == "ArbolB" then 9 else 5)
+		poner(cual, cf * CFrame.Angles(0, suerte:NextNumber(0, 6.28), 0), UNO * (alto / mide[cual].Y))
+	end },
+	-- mas: medidas de la roca
+	Roca = { con = "PenascoA", hacer = function(cf, mas, _, _)
+		local cual = if mas.X > 8.5 then "PenascoA" else "PenascoB"
+		poner(cual, cf, V(mas.X * 1.12 / mide[cual].X, mas.Y * 1.15 / mide[cual].Y, mas.Z * 1.05 / mide[cual].Z), nil, tonoDe(cf.Position))
+	end },
+	-- mas: alto y número de orden. Mira hacia donde está la gente.
+	Risco = { con = "RiscoA", hacer = function(cf, mas, _, _)
+		local n = mas.Y
+		local cual = if n % 9 == 4 then "RiscoCara" else ({ "RiscoA", "RiscoB", "RiscoC" })[n % 3 + 1]
+		local escala = V(1, math.clamp(mas.X / mide[cual].Y, 0.86, 1.22), 1)
+		local atras = 5.4 + n % 4 * 0.45 -- los vecinos se enciman un poco: a distinta profundidad para que no parpadeen
+		local p = cf.Position
+		poner(cual, cf * CFrame.new(0, 0, atras), escala, nil, tonoDe(p))
+		if math.abs(p.X) == 214 and p.Z > -350 and p.Z < -170 then -- por detrás se ve desde la arena de al lado
+			poner("RiscoB", cf * CFrame.new(0, 0, atras) * CFrame.Angles(0, math.pi, 0), escala, nil, if p.X < 0 then ARENISCA else BASALTO)
+		end
+	end },
+}
+
+-- ===== Lo que se cubre =====
+type Guia = { que: string, cf: CFrame, mas: Vector3, luz: Color3?, bloques: { BasePart } }
+local guias: { Guia } = {}
+local function leerMapa(mapa: Instance)
+	local grupos: { [number]: { BasePart } } = {}
+	local lideres: { { grupo: number, p: BasePart } } = {}
+	for _, p in mapa:GetChildren() do
+		local g = p:GetAttribute("Cubre")
+		if p:IsA("BasePart") and type(g) == "number" then
+			local lista = grupos[g] or {}
+			table.insert(lista, p)
+			grupos[g] = lista
+			if p:GetAttribute("Traje") then
+				table.insert(lideres, { grupo = g, p = p })
+			end
+		end
+	end
+	for _, l in lideres do
+		local que, cf, mas, luz = l.p:GetAttribute("Traje"), l.p:GetAttribute("TrajeEn"), l.p:GetAttribute("TrajeMas"), l.p:GetAttribute("TrajeLuz")
+		if type(que) == "string" and typeof(cf) == "CFrame" and typeof(mas) == "Vector3" then
+			table.insert(guias, { que = que, cf = cf, mas = mas, luz = if typeof(luz) == "Color3" then luz else nil, bloques = grupos[l.grupo] })
+		end
+	end
+	table.sort(guias, function(a: Guia, b: Guia) -- lo de cerca del refugio, primero
+		return a.cf.Position.Magnitude < b.cf.Position.Magnitude
+	end)
+end
+
+-- Cubre todo lo que ya se pueda con las piezas que han llegado.
+local function vestir()
+	local faltan: { Guia } = {}
+	for _, g in guias do
+		local traje = TRAJES[g.que]
+		if not piezas[if traje then traje.con else g.que] then
+			table.insert(faltan, g)
+			continue
+		end
+		luego(function()
+			local p = g.cf.Position
+			local suerte = Random.new(math.floor(p.X * 7 + p.Z * 131) % 1000003) -- siempre igual para todos
+			if traje then
+				traje.hacer(g.cf, g.mas, g.luz, suerte)
+			else
+				poner(g.que, g.cf, g.mas, g.luz)
+			end
+			for _, b in g.bloques do
+				ocultar(b)
+			end
+		end)
+	end
+	guias = faltan
+end
+
+-- ===== Pasto y flores =====
+local rayo = RaycastParams.new()
+rayo.FilterType = Enum.RaycastFilterType.Include
+-- ¿Ahí hay tierra a la vista? `grietas`: también entre las losas del refugio.
+local function brota(x: number, z: number, grietas: boolean?): boolean
+	local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
+	if not r or r.Instance.Name ~= "Suelo" then
+		return false
+	end
+	return r.Material == Enum.Material.Grass or (grietas == true and r.Material == Enum.Material.Sandstone)
+end
+local function planta(cual: string, x: number, z: number, tam: number)
+	poner(cual, CFrame.new(x, -0.05, z) * CFrame.Angles(0, azar:NextNumber(0, 6.28), 0), UNO * tam, nil, nil, true)
+end
+local PASTOS = { "PastoA", "PastoB", "PastoC" }
+local function pasto(): string
+	return PASTOS[azar:NextInteger(1, 3)]
+end
+
+local function sembrar(sitios: { Guia })
+	local cuanto = if UserInputService.TouchEnabled then 0.55 else 1
+	-- matas al pie de cada cosa: así parece que llevan siglos ahí
+	for _, g in sitios do
+		local p, radio = g.cf.Position, if g.que == "Risco" then 0 elseif g.que == "Arco" then 17 elseif string.find(g.que, "Muro") then 5 else 4.6
+		if p.Z > 100 or math.abs(p.X) > 215 or p.Z < -478 then
+			continue -- la zona roja y las arenas no son de pasto
+		end
+		if g.que == "Risco" then
+			for _ = 1, 5 do
+				local q = g.cf * V(azar:NextNumber(-20, 20), 0, azar:NextNumber(-19, -13))
+				luego(function()
+					if brota(q.X, q.Z) then
+						local s = azar:NextNumber()
+						planta(if s < 0.3 then "MataB" elseif s < 0.6 then "MataA" elseif s < 0.8 then "Helecho" else pasto(), q.X, q.Z, azar:NextNumber(0.9, 1.35))
+					end
+				end)
+			end
+		else
+			for _ = 1, math.round(5 * cuanto) do
+				local a, d = azar:NextNumber(0, 6.28), radio + azar:NextNumber(0, 2.6)
+				local x, z = p.X + math.cos(a) * d, p.Z + math.sin(a) * d
+				luego(function()
+					if brota(x, z, true) then
+						planta(if azar:NextNumber() < 0.8 then pasto() else "Helecho", x, z, azar:NextNumber(0.75, 1.15))
+					end
+				end)
+			end
+			if g.que == "Arbol" and azar:NextNumber() < 0.6 then
+				local a = azar:NextNumber(0, 6.28)
+				local x, z = p.X + math.cos(a) * 6, p.Z + math.sin(a) * 6
+				luego(function()
+					if brota(x, z) then
+						planta(if azar:NextNumber() < 0.55 then "Hongo" elseif azar:NextNumber() < 0.5 then "Raiz" else "Tocon", x, z, azar:NextNumber(0.85, 1.1))
+					end
+				end)
+			end
+		end
+	end
+	-- orillas de los caminos: el trébol rompe la línea recta
+	for lado = -1, 1, 2 do
+		for z = -472, -88, 8 do
+			local x, dz = lado * azar:NextNumber(9.5, 11.5), z + azar:NextNumber(-2.5, 2.5)
+			luego(function()
+				if azar:NextNumber() < 0.75 and brota(x, dz) then
+					planta("Trebol", x, dz, azar:NextNumber(0.8, 1.2))
+				end
+			end)
+		end
+		for x = -194, 194, 9 do
+			local z, dx = -260 + lado * azar:NextNumber(9.5, 11.5), x + azar:NextNumber(-3, 3)
+			luego(function()
+				if azar:NextNumber() < 0.7 and brota(dx, z) then
+					planta("Trebol", dx, z, azar:NextNumber(0.8, 1.2))
+				end
+			end)
+		end
+	end
+	-- manchones en el campo: unos de puro pasto, otros de flores de un solo color
+	for cx = -190, 190, 21 do
+		for cz = -468, -92, 21 do
+			local x0, z0 = cx + azar:NextNumber(-8, 8), cz + azar:NextNumber(-8, 8)
+			local denso = math.noise(x0 / 70, z0 / 70, 3.7) + 0.5 -- de 0 a 1
+			local cuantas = math.round(denso * 9 * cuanto)
+			local s = math.noise(x0 / 45, z0 / 45, 9.1)
+			local flor = if s > 0.28 then "FlorA" elseif s < -0.3 then "FlorC" elseif math.abs(s) < 0.05 then "FlorB" else nil
+			for i = 1, cuantas do
+				local a, d = azar:NextNumber(0, 6.28), 9 * math.sqrt(azar:NextNumber())
+				local x, z = x0 + math.cos(a) * d, z0 + math.sin(a) * d
+				luego(function()
+					if brota(x, z) then
+						local cual = if flor and i % 2 == 0 then flor elseif i == 1 and denso > 0.72 then "MataA" else pasto()
+						planta(cual, x, z, azar:NextNumber(0.7, 1.15))
+					end
+				end)
+			end
+		end
+	end
+end
+
+-- ===== Islas en el cielo =====
+local ISLAS = {
+	{ "IslaA", V(-470, 236, -610), 1.25, 0.6 }, { "IslaB", V(-330, 190, -820), 1.5, 2.2 }, { "IslaA", V(300, 300, -930), 1.5, 3.9 },
+	{ "IslaB", V(520, 214, -480), 1.7, 1.1 }, { "IslaA", V(560, 262, 210), 1.3, 5.1 }, { "IslaB", V(-540, 224, 90), 1.6, 0.2 },
+	{ "IslaB", V(-250, 250, 690), 1.5, 4.4 },
+} :: { { any } }
+local function colgarIslas()
+	local flotan: { { p: BasePart, base: CFrame, fase: number } } = {}
+	for i, d in ISLAS do
+		for _, p in poner(d[1], CFrame.new(d[2]) * CFrame.Angles(0, d[4], 0), UNO * d[3], nil, nil, true) do
+			table.insert(flotan, { p = p, base = p.CFrame, fase = i * 1.7 })
+		end
+	end
+	if #flotan == 0 then
+		return
+	end
+	RunService.Heartbeat:Connect(function()
+		local t = os.clock()
+		for _, x in flotan do
+			x.p.CFrame = x.base + V(0, math.sin(t * 0.28 + x.fase) * 5, 0)
+		end
+	end)
+end
+
+-- Torres de roca en las esquinas del mundo.
+local function esquinas()
+	for i, p in { V(-212, 0, -672), V(212, 0, -672), V(-212, 0, 470), V(212, 0, 470) } do
+		poner("RiscoAlto", CFrame.lookAt(p, V(0, 0, p.Z / 2)) * CFrame.new(0, 0, 8), V(1.15, 0.95 + i % 2 * 0.12, 1.15), nil, tonoDe(p))
+	end
+end
+
+-- ===== Lo que trae el aire de cada lugar =====
+type Mota = { dibujo: string, colores: { Color3 }?, tam: number, vida: number, ritmo: number, vel: number, cae: Vector3, luz: number, gira: boolean? }
+local rgb = Color3.fromRGB
+local BRASAS: { Mota } = { { dibujo = "Rombo", colores = { rgb(255, 206, 110), rgb(255, 96, 36) }, tam = 0.34, vida = 6, ritmo = 9, vel = 2, cae = V(0.8, 1.6, 0.4), luz = 1 } }
+local MOTAS: { Mota } = { { dibujo = "Luciernaga", colores = { rgb(255, 236, 176) }, tam = 0.3, vida = 7, ritmo = 5, vel = 0.8, cae = V(0.2, 0.1, 0.1), luz = 1 } }
+local AIRE: { [string]: { Mota } } = {
+	Ruinas = { { dibujo = "Hoja", tam = 1.1, vida = 9, ritmo = 1.6, vel = 1.6, cae = V(0.7, -1.1, 0.35), luz = 0 }, MOTAS[1] },
+	Selva = { { dibujo = "Luciernaga", colores = { rgb(196, 255, 150), rgb(80, 240, 214) }, tam = 0.55, vida = 7, ritmo = 9, vel = 1.4, cae = Vector3.zero, luz = 1 } },
+	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS,
+}
+local nube: Part? = nil
+-- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.
+function Paisaje.aire(clima: string)
+	local vieja = nube
+	if vieja then
+		for _, e in vieja:GetChildren() do
+			if e:IsA("ParticleEmitter") then
+				e.Enabled = false -- las que ya van volando terminan su viaje
+				task.delay(9, e.Destroy, e)
+			end
+		end
+	end
+	local p = vieja or Instance.new("Part")
+	if not vieja then
+		p.Name = "Aire"
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Transparency = 1
+		p.Size = V(90, 26, 90)
+		p.Parent = carpeta
+		nube = p
+		RunService.Heartbeat:Connect(function()
+			local c = Players.LocalPlayer.Character
+			local r = c and c:FindFirstChild("HumanoidRootPart")
+			if r and r:IsA("BasePart") then
+				p.CFrame = CFrame.new(r.Position + V(0, 11, 0))
+			end
+		end)
+	end
+	for _, m in AIRE[clima] or {} do
+		if not Imagenes.de(m.dibujo) then
+			continue
+		end
+		local e = Instance.new("ParticleEmitter")
+		Imagenes.poner(e, m.dibujo)
+		local c = m.colores
+		if c then
+			e.Color = ColorSequence.new(c[1], c[#c])
+		end
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.15, m.tam), NumberSequenceKeypoint.new(0.8, m.tam), NumberSequenceKeypoint.new(1, 0) })
+		e.Lifetime = NumberRange.new(m.vida * 0.7, m.vida)
+		e.Speed = NumberRange.new(m.vel * 0.4, m.vel)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Acceleration = m.cae
+		e.Rate = m.ritmo
+		e.LightEmission = m.luz
+		e.LightInfluence = 1 - m.luz
+		e.Parent = p
+	end
+end
+
+-- ===== Arranque =====
+-- Espera un juego de piezas completo. nil si esta copia del juego no lo trae.
+local function recibir(nombre: string): Model?
+	local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos", 60)
+	local m = cuerpos and cuerpos:WaitForChild(nombre, 120)
+	if not m or not m:IsA("Model") then
+		return nil
+	end
+	while m:GetAttribute("Piezas") ~= #m:GetChildren() do
+		task.wait(0.2)
+	end
+	return m
+end
+
+function Paisaje.iniciar()
+	carpeta.Parent = workspace
+	RunService.Heartbeat:Connect(avanzar)
+	task.spawn(function()
+		local mapa = workspace:WaitForChild("Mapa", 60)
+		if not mapa then
+			return
+		end
+		rayo.FilterDescendantsInstances = { mapa }
+		for _ = 1, 100 do -- hasta que llegue entero
+			table.clear(guias)
+			leerMapa(mapa)
+			if #guias >= ((mapa:GetAttribute("Trajes") :: number?) or math.huge) then
+				break
+			end
+			task.wait(0.2)
+		end
+		local sitios = table.clone(guias)
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas" } do
+			task.spawn(function()
+				local kit = recibir(nombre)
+				if not kit then
+					return
+				end
+				alistar(kit)
+				vestir()
+				if nombre == "Riscos" then
+					luego(esquinas)
+					luego(colgarIslas)
+				elseif nombre == "Plantas" then
+					sembrar(sitios)
+				end
+			end)
+		end
+	end)
+end
+
+return Paisaje

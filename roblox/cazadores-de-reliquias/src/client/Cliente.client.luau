@@ -23,6 +23,7 @@ local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
+local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
 
@@ -1092,6 +1093,7 @@ end
 Efectos.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
+Paisaje.iniciar()
 if Remotos.Probar then
 	task.delay(5, function()
 		if not Menu.abierto() then
@@ -1259,6 +1261,7 @@ while true do
 				if z.nombre ~= zonaActual then
 					local clima = Config.Climas[z.clima]
 					Cine.clima(clima, if zonaActual == "" then 0 else 1.6)
+					Paisaje.aire(z.clima)
 					zonaActual = z.nombre
 					task.spawn(encuadrar, z == Config.Templo or z == Config.Tumba or z == Config.Campo)
 					Interfaz.zona(z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas)

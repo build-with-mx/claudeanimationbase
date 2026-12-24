@@ -1,5 +1,7 @@
 --!strict
 -- Cómo está hecho el cuerpo de cada enemigo: piezas, articulaciones y postura. Quien los mueve y los rompe es Visuales.
+local Imagenes = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Imagenes"))
+
 local Cuerpos = {}
 local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
 
@@ -164,9 +166,9 @@ local function guardianPiedra(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(2.2, 2.2, 0), codo = V(2.5, 0.45, 0), cadera = V(1.05, -0.75, 0), rodilla = V(1.1, -2.05, 0), mano = V(2.6, -1.8, 0) }, { zD = 5, zI = 5, cD = 8, cI = 8 }
 end
 
-local function fuegoEn(p: BasePart, color: Color3, color2: Color3, tam: number, cuanto: number, textura: string?)
+local function fuegoEn(p: BasePart, color: Color3, color2: Color3, tam: number, cuanto: number, que: string?)
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = textura or "rbxasset://textures/particles/fire_main.dds"
+	local propia = Imagenes.poner(e, que or "LlamaTinte")
 	e.Color = ColorSequence.new(color2, color)
 	e.LightEmission = 0.9
 	e.Size = NumberSequence.new(tam, 0)
@@ -174,7 +176,7 @@ local function fuegoEn(p: BasePart, color: Color3, color2: Color3, tam: number, 
 	e.Lifetime = NumberRange.new(0.5, 1)
 	e.Speed = NumberRange.new(1, 4)
 	e.Acceleration = Vector3.new(0, 8, 0)
-	e.Rotation = NumberRange.new(0, 360)
+	e.Rotation = if propia then NumberRange.new(0) else NumberRange.new(0, 360)
 	e.SpreadAngle = Vector2.new(180, 180)
 	e.Rate = cuanto
 	e.Parent = p

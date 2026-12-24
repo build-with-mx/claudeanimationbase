@@ -83,27 +83,35 @@ export type Clima = {
 	techado: Color3, afuera: Color3, -- luz base bajo techo y a cielo abierto (`techado` nunca más claro que `afuera`)
 	aire: Color3, lejania: Color3, densidad: number, bruma: number, -- niebla y tono del cielo
 	tinte: Color3,
+	-- Cielo pintado (imágenes Cielo<nombre>_Ft…), cuánto se gira para que su luz quede del lado del sol, y qué astro se ve. Sin las
+	-- imágenes queda el cielo de Roblox.
+	cielo: string, giro: Vector3, astro: string?, tamAstro: number?,
 }
 Config.Climas = {
 	Ruinas = { -- tarde de oro: sol bajo, sombras azules largas
 		musica = "exploracion", hora = 16, brillo = 3.1, techado = Color3.fromRGB(82, 86, 114), afuera = Color3.fromRGB(94, 102, 142),
 		aire = Color3.fromRGB(206, 190, 160), lejania = Color3.fromRGB(104, 96, 124), densidad = 0.3, bruma = 1.4, tinte = Color3.fromRGB(255, 255, 255),
+		cielo = "Ruinas", giro = Vector3.zero, astro = "Sol", tamAstro = 16,
 	},
 	Sangre = { -- zona roja: atardecer rojizo
 		musica = "batalla", hora = 18.2, brillo = 2.4, techado = Color3.fromRGB(142, 112, 124), afuera = Color3.fromRGB(184, 140, 154),
 		aire = Color3.fromRGB(170, 92, 98), lejania = Color3.fromRGB(80, 30, 50), densidad = 0.32, bruma = 1.8, tinte = Color3.fromRGB(255, 240, 238),
+		cielo = "Sangre", giro = Vector3.zero, astro = "Sol", tamAstro = 20,
 	},
 	Selva = { -- Guardián: noche azul con la luna alta (así alumbra el patio y no sólo los muros) y cielo claro para que se recorten los árboles
 		musica = "selva", hora = 21.5, brillo = 4.6, techado = Color3.fromRGB(142, 142, 144), afuera = Color3.fromRGB(172, 174, 178),
 		aire = Color3.fromRGB(84, 138, 196), lejania = Color3.fromRGB(36, 84, 146), densidad = 0.33, bruma = 2.2, tinte = Color3.fromRGB(255, 250, 238),
+		cielo = "Selva", giro = Vector3.zero, astro = "Luna", tamAstro = 24,
 	},
 	Tumba = { -- Faraón: encierro oscuro con luz de oro
 		musica = "tumba", hora = 12.6, brillo = 2.8, techado = Color3.fromRGB(154, 142, 146), afuera = Color3.fromRGB(164, 152, 152),
 		aire = Color3.fromRGB(214, 180, 130), lejania = Color3.fromRGB(120, 84, 60), densidad = 0.28, bruma = 1.4, tinte = Color3.fromRGB(255, 246, 228),
+		cielo = "Ruinas", giro = Vector3.zero, astro = "Sol", tamAstro = 16,
 	},
 	Guerra = { -- Señor de la Guerra: noche morada de eclipse, con humo y brasas
 		musica = "guerra", hora = 18.3, brillo = 2.7, techado = Color3.fromRGB(172, 150, 176), afuera = Color3.fromRGB(212, 186, 222),
 		aire = Color3.fromRGB(164, 92, 108), lejania = Color3.fromRGB(56, 32, 92), densidad = 0.3, bruma = 2.2, tinte = Color3.fromRGB(255, 240, 234),
+		cielo = "Guerra", giro = Vector3.zero, astro = "Eclipse", tamAstro = 30,
 	},
 } :: { [string]: Clima }
 
@@ -161,12 +169,12 @@ Config.Enemigos = {
 		jefe = { zona = Config.Templo, tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2 },
 	},
 	JefeFaraon = {
-		nombre = "Faraón Maldito", vida = 3600, dano = 34, velocidad = 12, alerta = 85, correa = 110,
+		nombre = "Faraón Maldito", vida = 4000, dano = 38, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 3 },
 	},
 	JefeGuerra = {
-		nombre = "Señor de la Guerra", vida = 7000, dano = 56, velocidad = 10, alerta = 85, correa = 110,
+		nombre = "Señor de la Guerra", vida = 7000, dano = 60, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
 	},

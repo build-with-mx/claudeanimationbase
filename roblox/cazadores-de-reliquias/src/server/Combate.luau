@@ -39,6 +39,7 @@ export type Entidad = {
 	ardeCon: string?, -- reliquia que encendió el fuego
 	usos: { [Player]: { [string]: number } }, -- vida que le ha quitado cada jugador con cada reliquia
 	golpeado: number, -- último golpe recibido
+	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
 	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
@@ -95,7 +96,7 @@ function Combate.nueva(datos: {
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
 		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, defensa = datos.defensa,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
-		usos = {}, golpeado = -100, peleando = -100,
+		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
 	}
 	Combate.entidades[e] = true
 	return e
@@ -217,6 +218,7 @@ local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugado
 	end
 end
 
+local ENCIMADOS = 0.3 -- segundos
 local AMULETO = 0.3 -- lo que quita el amuleto (ver Config.Objetos.Amuleto)
 
 -- Qué parte del daño le llega: sus runas (más el amuleto, si lo tiene puesto) quitan otra, con tope.
@@ -253,6 +255,17 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	local abierto = ahora < (b.abierto or 0)
 	dano *= if abierto then Config.Jefe.Abierto else 1
 	dano = math.max(1, math.floor(dano + 0.5))
+	if a and a.pesado and b.jugador then -- dos golpes de un jefe encimados cuentan como el más fuerte, no como la suma: un error se paga una vez
+		local antes = if ahora < b.encimaHasta then b.encima else 0
+		b.encima = math.max(antes, dano)
+		if antes == 0 then
+			b.encimaHasta = ahora + ENCIMADOS
+		end
+		dano -= antes
+		if dano < 1 then
+			return 0
+		end
+	end
 
 	b.golpeado = ahora
 	if entreJugadores and a then

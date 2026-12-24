@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 
 local Cofres = {}
@@ -161,7 +162,7 @@ local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart
 	l.Range, l.Brightness = 16, 1.5
 	l.Parent = rendija
 	local chispas = Instance.new("ParticleEmitter")
-	chispas.Texture = Dibujo.CHISPA
+	Imagenes.poner(chispas, Dibujo.CHISPA)
 	chispas.Color = ColorSequence.new(e.brillo, Color3.new(1, 1, 1))
 	chispas.LightEmission = 1
 	chispas.LightInfluence = 0

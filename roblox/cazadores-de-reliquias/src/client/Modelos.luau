@@ -7,6 +7,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 
 local Modelos = {}
@@ -60,9 +61,9 @@ local function taller(base: BasePart, nombre: string, origen: CFrame, k: number,
 	end
 end
 
-local function chispas(p: Instance, color: Color3, color2: Color3, tam: number, cuanto: number, textura: string?)
+local function chispas(p: Instance, color: Color3, color2: Color3, tam: number, cuanto: number, que: string?)
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = textura or Dibujo.CHISPA
+	Imagenes.poner(e, que or Dibujo.CHISPA)
 	e.Color = ColorSequence.new(color2, color)
 	e.LightEmission = 0.9
 	e.Size = NumberSequence.new(tam, 0)

@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local Imagenes = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Imagenes"))
+
 local Dibujo = {}
 local azar = Random.new()
 Dibujo.azar = azar
@@ -22,9 +24,7 @@ local NEON = Enum.Material.Neon
 local LISA = Enum.SurfaceType.Smooth -- las piezas creadas desde código traen bolitas de bloque de juguete arriba
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLOQUE, BOLA, CILINDRO = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
-local HUMO = "rbxasset://textures/particles/smoke_main.dds"
-local LLAMA = "rbxasset://textures/particles/fire_main.dds"
-local CHISPA = "rbxasset://textures/particles/sparkles_main.dds"
+local HUMO, LLAMA, CHISPA = "Humo", "LlamaTinte", "Chispa"
 local OSCURO = Color3.fromRGB(38, 30, 46)
 Dibujo.HUMO, Dibujo.LLAMA, Dibujo.CHISPA, Dibujo.OSCURO = HUMO, LLAMA, CHISPA, OSCURO
 
@@ -163,18 +163,30 @@ local function luego(espera: number, p: BasePart, t: number, meta: { [string]: a
 end
 Dibujo.luego = luego
 
-local function particulas(pos: Vector3, color: Color3, color2: Color3, cuantas: number, rapidez: number, tam: number, vida: number, textura: string?, gravedad: number?)
+-- `que`: HUMO, LLAMA o CHISPA. Las de pixel art van derechas y sin desvanecerse: se deshacen en su propio dibujo.
+local function particulas(pos: Vector3, color: Color3, color2: Color3, cuantas: number, rapidez: number, tam: number, vida: number, que: string?, gravedad: number?)
 	local p = parte(BOLA, Vector3.one, CFrame.new(pos), color, NEON, 1)
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = textura or CHISPA
+	local propia = Imagenes.poner(e, que or CHISPA)
 	e.Color = ColorSequence.new(color2, color)
-	e.LightEmission = if textura then 0.35 else 0.9
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, tam), NumberSequenceKeypoint.new(1, if textura then tam * 2 else 0) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	if propia then
+		local desde, hasta = 1.2, 0
+		if que == HUMO then
+			desde, hasta = 1.7, 2.6
+		elseif que == LLAMA then
+			desde, hasta = 2.2, 0.8
+		end
+		e.Size = NumberSequence.new(tam * desde, tam * hasta)
+		e.LightEmission = if que == HUMO then 0 else 0.6
+	else
+		e.LightEmission = if que then 0.35 else 0.9
+		e.Size = NumberSequence.new(tam, if que then tam * 2 else 0)
+		e.Transparency = NumberSequence.new(0.1, 1)
+		e.Rotation = NumberRange.new(0, 360)
+	end
 	e.Lifetime = NumberRange.new(vida * 0.6, vida)
 	e.Speed = NumberRange.new(rapidez * 0.4, rapidez)
 	e.SpreadAngle = Vector2.new(180, 180)
-	e.Rotation = NumberRange.new(0, 360)
 	e.Drag = 3
 	e.Acceleration = Vector3.new(0, -(gravedad or 0), 0)
 	e.Enabled = false
@@ -184,6 +196,28 @@ local function particulas(pos: Vector3, color: Color3, color2: Color3, cuantas: 
 	Debris:AddItem(p, vida + 0.3)
 end
 Dibujo.particulas = particulas
+
+-- Deja ardiendo una pieza que se mueve o dura poco.
+function Dibujo.fuego(p: Instance, color: Color3, color2: Color3, tamano: number)
+	if not Imagenes.de(LLAMA) then
+		local f = Instance.new("Fire")
+		f.Size, f.Heat, f.Color, f.SecondaryColor = tamano, tamano * 2, color, color2
+		f.Parent = p
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	Imagenes.poner(e, LLAMA)
+	e.Color = ColorSequence.new(color2, color)
+	e.Size = NumberSequence.new(tamano * 1.2, tamano * 0.3)
+	e.Lifetime = NumberRange.new(0.3, 0.6)
+	e.Speed = NumberRange.new(tamano * 0.5, tamano)
+	e.SpreadAngle = Vector2.new(50, 50)
+	e.Acceleration = Vector3.new(0, tamano * 2, 0)
+	e.LightEmission = 0.6
+	e.LightInfluence = 0
+	e.Rate = 22
+	e.Parent = p
+end
 
 -- Humo oscuro que no brilla (la ola negra del templo, la ceniza…).
 function Dibujo.humareda(pos: Vector3, color: Color3, cuantas: number, rapidez: number, tam: number, vida: number, sube: number?)
@@ -439,10 +473,7 @@ Dibujo.picos = picos
 function Dibujo.caida(punto: Vector3, color: Color3, tam: number, t: number, forma: Enum.PartType, material: Enum.Material, conFuego: boolean)
 	local p = parte(forma, Vector3.new(tam, tam, tam), CFrame.new(punto + Vector3.new(14, 70, 10)), color, material)
 	if conFuego then
-		local f = Instance.new("Fire")
-		f.Size = tam * 1.6
-		f.Heat = 20
-		f.Parent = p
+		Dibujo.fuego(p, Color3.fromRGB(236, 90, 30), Color3.fromRGB(255, 206, 90), tam * 1.6)
 	end
 	animar(p, t, { CFrame = CFrame.new(punto + ARRIBA * tam * 0.2) * CFrame.Angles(3, 2, 1) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	Debris:AddItem(p, t + 0.02)

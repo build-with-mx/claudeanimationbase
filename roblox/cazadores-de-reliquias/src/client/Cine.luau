@@ -1,6 +1,7 @@
 --!strict
 -- Cámara y pantalla de cine: golpes en blanco y negro, líneas de velocidad, zoom, tarjetas con nombre
 -- y las tomas de la escena de sacar un arma escondida. Con «Destellos fuertes» apagado casi todo se suaviza.
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,10 +9,12 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
+local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local animar, azar, destellos = Dibujo.animar, Dibujo.azar, Dibujo.destellos
 local BLANCO, NEGRO = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local PENUMBRA = Color3.fromRGB(44, 44, 58)
 local ARRIBA = Vector3.new(0, 1, 0)
 
 local yo = Players.LocalPlayer
@@ -65,7 +68,58 @@ local function luzDe(c: Config.Clima): { [string]: any }
 end
 local normal = luzDe(Config.Climas.Ruinas)
 local oscuro = false
+
+-- Cielos pintados. Cada uno se arma una vez; el que toca se cuelga de Lighting.
+local cielos: { [string]: Sky } = {}
+local puesto: Sky? = nil
+local function cieloDe(c: Config.Clima): Sky?
+	local function cara(cual: string): string?
+		return Imagenes.de(`Cielo{c.cielo}_{cual}`)
+	end
+	local clave = `{c.cielo} {c.giro}`
+	local ft, bk, lf, rt, up, dn = cara("Ft"), cara("Bk"), cara("Lf"), cara("Rt"), cara("Up"), cara("Dn")
+	if cielos[clave] or not (ft and bk and lf and rt and up and dn) then
+		return cielos[clave]
+	end
+	local s = Instance.new("Sky")
+	s.Name = "Cielo" .. c.cielo
+	s.SkyboxFt, s.SkyboxBk, s.SkyboxLf, s.SkyboxRt, s.SkyboxUp, s.SkyboxDn = ft, bk, lf, rt, up, dn
+	s.SkyboxOrientation = c.giro
+	s.StarCount = 0 -- ya van pintadas
+	local astro = c.astro and Imagenes.de(c.astro)
+	s.CelestialBodiesShown = astro ~= nil
+	if astro then
+		s.SunTextureId, s.MoonTextureId = astro, astro
+		s.SunAngularSize, s.MoonAngularSize = c.tamAstro or 16, c.tamAstro or 16
+	end
+	cielos[clave] = s
+	return s
+end
+-- Los trae todos desde el principio, sin prisa: así ninguno sale en negro al cruzar una puerta.
+task.delay(6, function()
+	for _, c in Config.Climas do
+		local s = cieloDe(c)
+		if s then
+			pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+		end
+	end
+end)
+local function colgar(s: Sky)
+	for _, x in Lighting:GetChildren() do
+		if x:IsA("Sky") and x ~= s then
+			x.Parent = nil
+		end
+	end
+	s.Parent = Lighting
+end
+
 function Cine.clima(c: Config.Clima, t: number)
+	local s = cieloDe(c)
+	local cambia = s ~= nil and s ~= puesto
+	puesto = s or puesto
+	if s and t == 0 then
+		colgar(s)
+	end
 	normal = luzDe(c)
 	if not oscuro then
 		animar(Lighting, t, normal)
@@ -74,7 +128,17 @@ function Cine.clima(c: Config.Clima, t: number)
 	if aire then
 		animar(aire, t, { Color = c.aire, Decay = c.lejania, Density = c.densidad, Haze = c.bruma })
 	end
-	animar(tono, t, { TintColor = c.tinte })
+	if s and cambia and t > 0 then -- el cielo cambia detrás de un parpadeo oscuro
+		animar(tono, 0.25, { TintColor = PENUMBRA })
+		task.delay(0.25, function()
+			if puesto == s then
+				colgar(s)
+				animar(tono, t, { TintColor = c.tinte })
+			end
+		end)
+	else
+		animar(tono, t, { TintColor = c.tinte })
+	end
 end
 
 -- Se hace de noche mientras dura un ataque grande: se apaga el sol, no las luces, así los rayos y el fuego resaltan.

@@ -1,11 +1,13 @@
 -- La escalera de jefes: cada uno tiene que ser más difícil que el anterior. No basta con que pegue más: el jugador también
 -- crece, así que se mide con un robot del nivel recomendado de cada jefe, con equipo típico de ese nivel y sin pociones.
--- Lo que cuenta es cuántas barras de vida le quita la pelea completa y cuánto tarda en caer.
+-- Lo que cuenta es cuántas barras de vida le quita la pelea completa y cuánto tarda en caer: el promedio de varias peleas que
+-- empiezan en distinto lugar, porque en una sola la suerte pesa mucho (del mismo jefe salen desde 5 hasta 9 barras).
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Config, Runas = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Runas")
-for _, x in Config.Enemigos do if not x.jefe then x.alerta = 0 end end
+local VECES = 2
+for _, x in Config.Enemigos do if x.jefe then x.reaparece = 4 else x.alerta = 0 end end
 
 -- en papel: todo sube y su runa es cada vez más difícil de sacar
 local antes
@@ -38,36 +40,44 @@ for _, tipo in Config.OrdenJefes do
 	preparar(j, n, { "Martillo|" .. rareza(n), "Rayo|" .. rareza(n) }, math.min(50, n + 2), if n >= 24 then 2 elseif n >= 14 then 1 else 0)
 	e.partida.consumibles.PocionVida = 0
 	local cx, cz = (z.x0 + z.x1) / 2, (z.z0 + z.z1) / 2
-	teletransportar(j, cx, cz + 25) M.avanzar(1.5) teletransportar(j, cx, cz + 25)
 	local function jefe() return M.workspace.Enemigos:FindFirstChild(tipo) end
-	local h = hum(j)
-	local toda = h.MaxHealth
-	h.Health = toda
-	local quita, mayor, turno, inicio = 0, 0, 0, M.tiempo()
-	while jefe() and vivo(j) and M.tiempo() - inicio < 400 and #M.errores == 0 do
-		local b = jefe()
-		if not Config.dentro(z, raiz(j).Position) then teletransportar(j, cx, cz + 25) end
-		local pos = raiz(j).Position
-		local d = plano(b.Position - pos).Magnitude
-		robots[j].destino, robots[j].cerca = b.Position, if turno % 60 < 30 then 26 else 12
-		turno += 1
-		if d < 34 then
-			mirar(j, b.Position)
-			local con = if d < 18 then "arma" else "poder"
-			if turno % 2 == 1 then atacar(j, (turno % 6 + 3) / 2, con) end
-			atacar(j, 1, con)
+	local barras, dura, mayor, cayo = 0, 0, 0, 0
+	for vez = 1, VECES do
+		while not jefe() or not vivo(j) do M.avanzar(1) end
+		local sx, sz = cx + (vez * 2 - VECES - 1) * 9, cz + 21 + vez * 4
+		teletransportar(j, sx, sz) M.avanzar(1.2 + vez * 0.23) teletransportar(j, sx, sz)
+		local h = hum(j)
+		local toda = h.MaxHealth
+		h.Health = toda
+		local turno, inicio = 0, M.tiempo()
+		while jefe() and vivo(j) and M.tiempo() - inicio < 400 and #M.errores == 0 do
+			local b = jefe()
+			if not Config.dentro(z, raiz(j).Position) then teletransportar(j, cx, cz + 25) end
+			local pos = raiz(j).Position
+			local d = plano(b.Position - pos).Magnitude
+			robots[j].destino, robots[j].cerca = b.Position, if turno % 60 < 30 then 26 else 12
+			turno += 1
+			if d < 34 then
+				mirar(j, b.Position)
+				local con = if d < 18 then "arma" else "poder"
+				if turno % 2 == 1 then atacar(j, (turno % 6 + 3) / 2, con) end
+				atacar(j, 1, con)
+			end
+			if turno % 13 == 0 then
+				h.MoveDirection = (b.Position - pos):Cross(v3(0, 1, 0)).Unit
+				M.pulsar(j, "Esquivar")
+			end
+			M.avanzar(0.12)
+			local falta = math.max(0, toda - h.Health) / toda
+			barras += falta / VECES
+			mayor = math.max(mayor, falta)
+			if vivo(j) then h.Health = toda end -- sigue en pie: se cuenta lo que le quitó, no si cae
 		end
-		if turno % 13 == 0 then
-			h.MoveDirection = (b.Position - pos):Cross(v3(0, 1, 0)).Unit
-			M.pulsar(j, "Esquivar")
-		end
-		M.avanzar(0.12)
-		quita += math.max(0, toda - h.Health) mayor = math.max(mayor, toda - h.Health)
-		if vivo(j) then h.Health = toda end -- sigue en pie: se cuenta lo que le quitó, no si cae
+		dura += (M.tiempo() - inicio) / VECES
+		if not jefe() then cayo += 1 end
 	end
-	local dura, barras = M.tiempo() - inicio, quita / toda
-	revisar(`{info.nombre}: un robot de nivel {n} lo vence`, jefe() == nil and #M.errores == 0, string.format("%d s", dura))
-	revisar(`{info.nombre}: nada quita más de media vida de un golpe`, mayor / toda <= 0.5, string.format("%.0f%%", mayor / toda * 100))
+	revisar(`{info.nombre}: un robot de nivel {n} lo vence`, cayo == VECES and #M.errores == 0, string.format("%d s", dura))
+	revisar(`{info.nombre}: nada quita más de media vida de un golpe`, mayor <= 0.5, string.format("%.0f%%", mayor * 100))
 	if previo then
 		revisar(`{info.nombre} es más difícil que {previo.nombre}`, barras > previo.barras * 1.1 and dura > previo.dura,
 			string.format("quita %.1f barras de vida en %d s; el otro, %.1f en %d s", barras, dura, previo.barras, previo.dura))

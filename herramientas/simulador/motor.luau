@@ -488,7 +488,11 @@ local POR_CLASE = {
 	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed = 0.5, "", 1 end,
 	ParticleEmitter = function(p)
 		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
-		p.Lifetime, p.Speed, p.LightEmission, p.Drag = sec(5, 10), sec(5), 0, 0
+		p.Lifetime, p.Speed, p.LightEmission, p.LightInfluence, p.Drag, p.SpreadAngle, p.Rotation, p.RotSpeed = sec(5, 10), sec(5), 0, 1, 0, v2(0, 0), sec(0), sec(0)
+	end,
+	Sky = function(p)
+		for _, x in { "SkyboxFt", "SkyboxBk", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SkyboxDn", "SunTextureId", "MoonTextureId" } do p[x] = "" end
+		p.SkyboxOrientation, p.StarCount, p.CelestialBodiesShown, p.SunAngularSize, p.MoonAngularSize = v3(), 3000, true, 21, 11
 	end,
 	Player = function(p) p.DisplayName = "" end,
 	Tool = function(p) p.RequiresHandle, p.CanBeDropped, p.ManualActivationOnly, p.Enabled, p.ToolTip = true, true, false, true, "" end,
@@ -694,7 +698,7 @@ function I:WaitForChild(n, limite)
 		local h = hijoLlamado(self.d, n)
 		if h then return h end
 		if limite and T - desde > limite then return nil end
-		if T - desde > 30 then error("WaitForChild infinito: " .. self.d.p.Name .. "." .. n) end
+		if not limite and T - desde > 30 then error("WaitForChild infinito: " .. self.d.p.Name .. "." .. n) end
 		task.wait(0.03)
 	end
 end

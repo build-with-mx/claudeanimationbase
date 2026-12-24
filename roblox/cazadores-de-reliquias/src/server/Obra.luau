@@ -1,5 +1,7 @@
 --!strict
 -- Herramientas para levantar el mundo con piezas. Las usan Mapa y los escenarios de los tres jefes.
+local Imagenes = require(game:GetService("ReplicatedStorage").Compartido.Imagenes)
+
 local Obra = {}
 
 Obra.Color = {
@@ -11,12 +13,37 @@ Obra.Color = {
 	Quemada = Color3.fromRGB(82, 62, 60),
 }
 local BLANCO, NEGRO = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
-local HUMO = "rbxasset://textures/particles/smoke_main.dds"
 
 local carpeta: Folder
 -- Todo lo que se construya desde ahora va a esta carpeta.
 function Obra.en(f: Folder)
 	carpeta = f
+end
+
+-- Lo que se levante dentro de `f` queda marcado para que cada pantalla lo cubra con piezas de pixel art (client/Paisaje). `que`: con
+-- cuáles; `cf`: dónde se apoyan; `mas`: cuánto crecen (o las medidas que pida ese traje); `luz`: color de sus símbolos encendidos.
+-- Los bloques siguen siendo los que chocan, y los que se ven si ese modelo no llega.
+local vistiendo: number? = nil
+local guia: Part? = nil
+local grupo, trajes = 0, 0
+function Obra.traje(que: string, cf: CFrame, mas: Vector3, luz: Color3?, f: () -> ())
+	local fuera, guiaFuera = vistiendo, guia -- uno puede llevar otro adentro
+	grupo += 1
+	vistiendo, guia = grupo, nil
+	f()
+	local g = guia
+	vistiendo, guia = fuera, guiaFuera
+	if g then
+		trajes += 1
+		g:SetAttribute("Traje", que)
+		g:SetAttribute("TrajeEn", cf)
+		g:SetAttribute("TrajeMas", mas)
+		g:SetAttribute("TrajeLuz", luz)
+	end
+end
+-- Cuántos van: cada pantalla sabe así si ya le llegaron todos.
+function Obra.trajes(): number
+	return trajes
 end
 
 function Obra.pieza(nombre: string, tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
@@ -29,6 +56,10 @@ function Obra.pieza(nombre: string, tam: Vector3, cf: CFrame, color: Color3, mat
 	p.Material = material
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
+	if vistiendo then
+		p:SetAttribute("Cubre", vistiendo)
+		guia = guia or p
+	end
 	p.Parent = carpeta
 	return p
 end
@@ -109,24 +140,37 @@ function Obra.luz(p: Instance, color: Color3, rango: number, brillo: number): Po
 end
 
 -- Siempre arde hacia el cielo, aunque la pieza esté girada (un cilindro de pie lo está: su +Y queda acostado).
-function Obra.fuego(p: BasePart, color: Color3, tamano: number): Fire
+function Obra.fuego(p: Part, color: Color3, tamano: number)
 	local base = Instance.new("Attachment")
 	base.Name = "Fuego"
 	base.CFrame = p.CFrame.Rotation:Inverse()
 	base.Parent = p
+	local lado = tamano * 1.3
+	local e = Imagenes.fuego(color, lado)
+	if e then
+		local baja = 0
+		if p.Shape == Enum.PartType.Ball then -- esa bola hacía de llama: ya no hace falta
+			p.Transparency = 1
+			baja = p.Size.Y * 0.4
+		end
+		base.CFrame *= CFrame.new(0, lado * Imagenes.ALTO_FUEGO - baja, 0)
+		e.Parent = base
+		return
+	end
 	local f = Instance.new("Fire")
 	f.Color = color
 	f.SecondaryColor = color:Lerp(BLANCO, 0.35)
 	f.Size = tamano
 	f.Heat = tamano + 2
 	f.Parent = base
-	return f
 end
 
 -- Tazón de piedra con fuego.
 function Obra.brasero(cf: CFrame, color: Color3)
-	Obra.cilindro("Brasero", 3, 4, cf * CFrame.new(0, 2, 0), Obra.Color.PiedraOscura, Enum.Material.Slate)
-	Obra.cilindro("Brasero", 6, 1.8, cf * CFrame.new(0, 4.8, 0), Color3.fromRGB(70, 56, 46), Enum.Material.Metal)
+	Obra.traje("Pebetero", cf, Vector3.new(1.2, 0.95, 1.2), nil, function()
+		Obra.cilindro("Brasero", 3, 4, cf * CFrame.new(0, 2, 0), Obra.Color.PiedraOscura, Enum.Material.Slate)
+		Obra.cilindro("Brasero", 6, 1.8, cf * CFrame.new(0, 4.8, 0), Color3.fromRGB(70, 56, 46), Enum.Material.Metal)
+	end)
 	local llama = Obra.adorno(Obra.cilindro("Llama", 4.6, 0.6, cf * CFrame.new(0, 5.7, 0), color, Enum.Material.Neon))
 	Obra.luz(llama, color, 34, 1.8)
 	Obra.fuego(llama, color, 8)
@@ -140,12 +184,12 @@ export type Nube = {
 	brilla: number?, -- 0 = humo o polvo, 1 = luz
 	cae: number?, -- negativo baja, positivo sube
 	abre: number?, -- grados que se abre hacia los lados
-	textura: string?,
+	dibujo: string?, -- humo si no se dice (ver Compartido/Imagenes)
 }
 -- Humo, chispas, luciérnagas, polvo… Sale de todo el volumen de la pieza y se va hacia su cara de arriba.
 function Obra.nube(p: BasePart, d: Nube): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = d.textura or HUMO
+	local propia = Imagenes.poner(e, d.dibujo or "Humo")
 	e.Color = ColorSequence.new(d.color, d.color2 or d.color)
 	e.Size = NumberSequence.new(d.tamano, d.tamano2 or d.tamano)
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, d.clara or 0), NumberSequenceKeypoint.new(0.7, d.clara or 0), NumberSequenceKeypoint.new(1, 1) })
@@ -156,7 +200,7 @@ function Obra.nube(p: BasePart, d: Nube): ParticleEmitter
 	e.LightInfluence = if (d.brilla or 0) > 0.4 then 0 else 1
 	e.Acceleration = Vector3.new(0, d.cae or 0, 0)
 	e.SpreadAngle = Vector2.new(d.abre or 20, d.abre or 20)
-	e.Rotation = NumberRange.new(0, 360)
+	e.Rotation = if propia then NumberRange.new(0) else NumberRange.new(0, 360)
 	if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then -- los cilindros van girados por dentro: su cara de arriba es otra
 		local arriba = -math.huge
 		for _, cara in { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Right, Enum.NormalId.Left, Enum.NormalId.Front, Enum.NormalId.Back } do
@@ -192,7 +236,7 @@ function Obra.caida(nombre: string, arriba: Vector3, abajo: Vector3, ancho: numb
 		v.Transparency = NumberSequence.new(capa[2])
 		v.LightEmission = brilla
 		v.LightInfluence = 1 - brilla
-		v.Texture = HUMO
+		v.Texture = "rbxasset://textures/particles/smoke_main.dds"
 		v.TextureMode = Enum.TextureMode.Wrap
 		v.TextureLength = capa[3]
 		v.TextureSpeed = rapidez * capa[4]

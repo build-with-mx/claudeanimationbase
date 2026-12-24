@@ -116,7 +116,7 @@ class Juego:
         )
 
     def con_modelos(self, archivo: Path) -> Path:
-        """Una copia del juego con sus modelos y texturas propios. Esos números dicen de quién es la cuenta: no van a git."""
+        """Una copia del juego con sus modelos, texturas e imágenes propios. Esos números dicen de quién es la cuenta: no van a git."""
         ids = {}
         for tipo, m in sorted((self.d.get("modelos") or {}).items()):
             armado = self.carpeta / f"src/server/Fichas/{tipo}.luau"
@@ -125,20 +125,24 @@ class Juego:
             if m["huella"] not in armado.read_text("utf-8")[:300]:
                 raise Falla(f"el armado de {tipo} no es el del modelo que está subido: corre herramientas/modelos.py")
             ids[tipo] = m["id"]
+        imagenes = {n: x["id"] for n, x in sorted((self.d.get("imagenes") or {}).items())}
         nota = self.materiales()
-        if not ids and not nota:
+        if not ids and not imagenes and not nota:
             return archivo
-        nota += (
-            '<Item class="ServerStorage" referent="RBXMODELOS1"><Properties><string name="Name">ServerStorage</string></Properties>'
-            '<Item class="StringValue" referent="RBXMODELOS2"><Properties><string name="Name">Modelos</string>'
-            f'<string name="Value">{escape(json.dumps(ids))}</string></Properties></Item></Item>'
-        )
+        nota += '<Item class="ServerStorage" referent="RBXPROPIO"><Properties><string name="Name">ServerStorage</string></Properties>'
+        for nombre, d in (("Modelos", ids), ("Imagenes", imagenes)):  # los lee src/server/Plantillas
+            nota += (
+                f'<Item class="StringValue" referent="RBXPROPIO{nombre.upper()}"><Properties><string name="Name">{nombre}</string>'
+                f'<string name="Value">{escape(json.dumps(d))}</string></Properties></Item>'
+            )
+        nota += "</Item>"
         texto = archivo.read_text("utf-8")
         if 'class="ServerStorage"' in texto or 'class="MaterialService"' in texto or not texto.endswith("</roblox>"):
             raise Falla("el archivo del juego ya trae ServerStorage o MaterialService, o no termina como se espera: no sé dónde poner lo propio")
         copia = self.buena.with_name(f"{self.carpeta.name}-con-modelos.rbxlx")
         copia.write_text(texto[: -len("</roblox>")] + nota + "</roblox>", "utf-8")
         print(f"Modelos propios: {', '.join(ids) or 'ninguno'}")
+        print(f"Imágenes propias: {', '.join(imagenes) or 'ninguna'}")
         return copia
 
     def subir(self, archivo: Path) -> int:

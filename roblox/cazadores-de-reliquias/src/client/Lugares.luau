@@ -4,6 +4,7 @@
 local TweenService = game:GetService("TweenService")
 
 local Lugares = {}
+local Imagenes = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Imagenes"))
 type Cambio = { de: Instance, antes: { [string]: any }, furia: { [string]: any } }
 local lugares: { [string]: { Cambio } } = {} -- se apunta una sola vez cómo es cada lugar en calma
 local enojados: { [string]: boolean } = {}
@@ -17,6 +18,8 @@ local function apuntar(jefe: string, mapa: Instance): { Cambio }
 			for _, x in p:GetDescendants() do -- el fuego cuelga de un Attachment
 				if x:IsA("Light") then
 					table.insert(lista, { de = x, antes = { Color = x.Color, Brightness = x.Brightness }, furia = { Color = color, Brightness = x.Brightness * 1.6 } })
+				elseif x:IsA("ParticleEmitter") and x:GetAttribute("Tono") then
+					table.insert(lista, { de = x, antes = { Tono = x:GetAttribute("Tono") }, furia = { Tono = color } })
 				elseif x:IsA("Fire") then
 					table.insert(lista, { de = x, antes = { Color = x.Color, SecondaryColor = x.SecondaryColor }, furia = { Color = color, SecondaryColor = color:Lerp(Color3.new(1, 1, 1), 0.35) } })
 				end
@@ -35,7 +38,12 @@ function Lugares.furia(jefe: string, enojado: boolean)
 	local lista = lugares[jefe] or apuntar(jefe, mapa)
 	lugares[jefe] = lista
 	for _, x in lista do
-		TweenService:Create(x.de, TweenInfo.new(1.2, Enum.EasingStyle.Sine), if enojado then x.furia else x.antes):Play()
+		local meta = if enojado then x.furia else x.antes
+		if x.de:IsA("ParticleEmitter") then -- las llamas cambian de golpe: su color no se puede animar
+			Imagenes.tono(x.de, meta.Tono)
+		else
+			TweenService:Create(x.de, TweenInfo.new(1.2, Enum.EasingStyle.Sine), meta):Play()
+		end
 	end
 end
 
