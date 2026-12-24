@@ -30,11 +30,41 @@ local function plano(v) return v3(v.X, 0, v.Z) end
 local function pared(pos, dir, d)
 	return M.workspace:Raycast(pos + v3(0, -0.5, 0), dir * d, { FilterDescendantsInstances = { M.workspace.Mapa } }) ~= nil
 end
+-- Aprieta el botón de saltar como lo hacen los controles de Roblox (`Jump` prendido mientras está oprimido). Desde el piso sube y
+-- cae con la gravedad; en el aire, lo que pase depende del juego.
+local GRAVEDAD, AIRE, FIRME = 196.2, M.Enum.Material.Air, M.Enum.Material.Plastic
+local function saltar(j)
+	local h, rz, r = hum(j), raiz(j), robots[j]
+	h.Jump, r.boton = true, 3
+	if h.FloorMaterial ~= AIRE then
+		h.FloorMaterial, r.vuela = AIRE, true
+		rz.AssemblyLinearVelocity = v3(0, math.sqrt(2 * GRAVEDAD * h.JumpHeight), 0)
+	end
+end
+local function volar(r, rz, h, dt)
+	if r.boton then
+		r.boton -= 1
+		if r.boton == 0 then h.Jump, r.boton = false, nil end
+	end
+	if not r.vuela then return end
+	local imp, v = rz:FindFirstChild("Impulso"), rz.AssemblyLinearVelocity
+	local sube = if imp then imp.VectorVelocity.Y else v.Y - GRAVEDAD * dt
+	rz.AssemblyLinearVelocity = v3(v.X, sube, v.Z)
+	local y = rz.Position.Y + sube * dt
+	local piso = M.workspace:Raycast(rz.Position + v3(0, 1, 0), v3(0, -300, 0), { FilterDescendantsInstances = { M.workspace.Mapa } })
+	local pies = (if piso then piso.Position.Y else 0) + h.HipHeight + rz.Size.Y / 2
+	if sube < 0 and y <= pies then
+		y, r.vuela, h.FloorMaterial = pies, nil, FIRME
+		rz.AssemblyLinearVelocity = v3()
+	end
+	rz.CFrame = rz.CFrame + v3(0, y - rz.Position.Y, 0)
+end
 -- Mueve a cada robot hacia su destino a la velocidad de su personaje, sin atravesar paredes.
 table.insert(M.fisica, function(dt)
 	for j, r in robots do
 		local rz, h = raiz(j), hum(j)
 		if rz and h and h.Health > 0 and rz.Position.X == rz.Position.X then
+			volar(r, rz, h, dt)
 			local imp = rz:FindFirstChild("Impulso")
 			if imp then
 				local v = plano(imp.VectorVelocity)

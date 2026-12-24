@@ -36,11 +36,21 @@ Config.Jugador = {
 	Reaparece = 4,
 }
 
-Config.Esquivar = { Costo = 15, Espera = 0.9, Invulnerable = 0.4, Velocidad = 65, Duracion = 0.22 }
+-- Moverse. Esquivar sirve en el piso y en el aire; contra otra persona protege la mitad de tiempo: hay que atinarle.
+-- `Justa`: si el golpe te iba a dar en los primeros segundos de la esquiva, recuperas esa energía y tu siguiente golpe es el remate.
+Config.Esquivar = { Costo = 14, Espera = 0.7, Invulnerable = 0.4, ContraJugador = 0.2, Justa = 0.22, Velocidad = 88, Duracion = 0.22 }
+-- Saltar otra vez estando en el aire. Se recuperan al pisar.
+Config.SaltoAire = { Veces = 2, Costo = 10, Altura = 7.5 }
+-- Paso veloz: apareces donde apuntas, siempre a la vista. No protege, y al llegar tardas un instante en poder atacar.
+Config.PasoVeloz = { Nivel = 6, Costo = 10, Espera = 15, Alcance = 46, SinAtacar = 0.3 }
 
 -- Golpe básico con un arma: si el rival queda un poco fuera de alcance, das un paso hacia él (hasta `Paso` studs, en `Tiempo`
 -- segundos). Un poder no: ese, de lejos, se lanza. `Gracia`: lo que el servidor perdona de más, porque te ve un instante atrás.
 Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2 }
+-- Golpes seguidos: los tres primeros frenan un poco al rival y el cuarto remata: pega más, llega más lejos y lo avienta. Después
+-- descansas un momento, así que en total pega lo mismo que sin combo: lo que cambia es el ritmo.
+-- `Olvida`: segundos sin golpear para volver a empezar (el servidor espera un poco más, por la conexión).
+Config.Combo = { Golpes = 4, Dano = 1.6, Area = 1.25, Descanso = 0.6, Empuja = 34, Frena = 0.5, Olvida = 0.75, Gracia = 0.35 }
 
 Config.PvP = {
 	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
@@ -151,7 +161,7 @@ Config.Enemigos = {
 		jefe = { zona = Config.Templo, tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2 },
 	},
 	JefeFaraon = {
-		nombre = "Faraón Maldito", vida = 3600, dano = 32, velocidad = 12, alerta = 85, correa = 110,
+		nombre = "Faraón Maldito", vida = 3600, dano = 39, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 3 },
 	},
@@ -220,10 +230,9 @@ Config.Reliquia = {
 	} :: { { { number } } },
 	Rework = {
 		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.1, area = 0.1, texto = "+10% daño, +10% área, animación y efectos nuevos" },
-		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final (el básico, cada 5 golpes)" },
+		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final (el básico, en el cuarto golpe seguido)" },
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
-	BasicosPorRemate = 5,
 	RadioRemate = 11,
 }
 -- Nivel que pide el ataque `i`: rework 0 = abrirlo, 1 y 2 = despertarlo.

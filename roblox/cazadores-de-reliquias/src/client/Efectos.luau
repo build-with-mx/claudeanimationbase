@@ -12,6 +12,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Ataques = require(script.Parent:WaitForChild("Ataques"))
+local Pixel = require(script.Parent:WaitForChild("Pixel"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
 local particulas, sonido = Dibujo.particulas, Dibujo.sonido
@@ -37,11 +38,11 @@ function Efectos.meme(id: string, donde: Vector3?)
 end
 
 -- ===== Números de daño =====
--- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte.
-function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean, abierto: boolean?)
+-- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte. `fuerte`: era el cuarto golpe seguido.
+function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean, abierto: boolean?, fuerte: boolean?)
 	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
-	local grande = ventaja > 1 or cantidad >= 40 or abierto == true
+	local grande = ventaja > 1 or cantidad >= 40 or abierto == true or fuerte == true
 	b.Size = UDim2.fromOffset(if grande then 150 else 104, if grande then 60 else 42)
 	b.AlwaysOnTop = true
 	b.Parent = ancla
@@ -62,8 +63,14 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 	animar(b, 0.75, { StudsOffset = Vector3.new(0, 4, 0) })
 	animar(t, 0.75, { TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 	Debris:AddItem(ancla, 0.8)
-	if f and cantidad >= 5 then
+	if f and cantidad >= 5 and not fuerte then
 		Dibujo.chispaX(pos - ARRIBA * 2, f.color, if grande then 5 else 3.4)
+	end
+	if f and fuerte then -- estalla: estrella blanca y cuadritos por todos lados
+		local donde = pos - ARRIBA * 2
+		Dibujo.estrella(donde, 7.5, f.color, 0.18, 8, azar:NextNumber(0, 45))
+		Pixel.cubos(donde, 14, { BLANCO, f.color, f.color2 }, 24, 0.6, 0.65)
+		sonido("golpazo", pos, 1.45, 0.8)
 	end
 end
 
@@ -162,9 +169,74 @@ function Efectos.cofre(pos: Vector3, tipo: string)
 	end
 end
 
-function Efectos.esquivar(pos: Vector3)
+-- ===== Moverse =====
+-- Figura de bloques que se queda atrás un instante y se apaga: así se ve la rapidez.
+local FIGURA = { "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local AZUL, CIELO, HONDO = Color3.fromRGB(96, 214, 255), Color3.fromRGB(190, 240, 255), Color3.fromRGB(52, 120, 255)
+function Efectos.figura(personaje: Model, color: Color3, dura: number)
+	if Dibujo.cupo(10) < 5 then
+		return -- ya hay demasiado en pantalla
+	end
+	for _, nombre in FIGURA do
+		local p = personaje:FindFirstChild(nombre)
+		if p and p:IsA("BasePart") then
+			desvanecer(parte(Enum.PartType.Block, p.Size * 0.98, p.CFrame, color, NEON, 0.45), dura, { Size = p.Size * 0.86 })
+		end
+	end
+end
+-- El rastro de una esquiva: tres figuras en lo que dura el impulso.
+function Efectos.esquivar(pos: Vector3, personaje: Model?)
 	Dibujo.polvo(pos, 9)
 	sonido("soplo", pos, 1.2, 0.6)
+	if personaje then
+		for i = 0, 2 do
+			task.delay(i * 0.07, Efectos.figura, personaje, HONDO:Lerp(AZUL, i / 2), 0.28)
+		end
+	end
+end
+-- Un salto más, ya en el aire: un cuadro de luz bajo los pies que se abre y cubitos que caen.
+function Efectos.saltar(pos: Vector3)
+	local pies = pos - ARRIBA * 3
+	Dibujo.anillo(CFrame.new(pies), 1, 4.6, 0.8, CIELO, 0.28)
+	Dibujo.anillo(CFrame.new(pies), 0.6, 2.8, 0.5, BLANCO, 0.2)
+	Pixel.cubos(pies, 9, { BLANCO, CIELO, AZUL }, 15, 0.5, 0.55, { hacia = -ARRIBA, abre = 0.9 })
+	sonido("soplo", pos, 1.7, 0.7)
+end
+-- Paso veloz: se deshace en cuadritos donde estaba y vuelve a armarse donde aparece.
+function Efectos.paso(desde: Vector3, hasta: Vector3, personaje: Model?)
+	local tonos = { BLANCO, CIELO, AZUL }
+	local va = hasta - desde
+	Pixel.destello(desde, 7, tonos, 0.24)
+	Pixel.cubos(desde, 14, tonos, 18, 0.7, 0.6)
+	if va.Magnitude > 1 then
+		Dibujo.trazo({ desde, desde:Lerp(hasta, 0.5), hasta }, 2.2, AZUL, BLANCO, 0.04, 0.26)
+		Pixel.cubos(desde:Lerp(hasta, 0.45), 12, tonos, 46, 0.5, 0.45, { hacia = va.Unit, abre = 0.16, cae = 12 })
+	end
+	Pixel.destello(hasta, 8, tonos, 0.28)
+	Dibujo.anillo(CFrame.new(hasta - ARRIBA * 2.7), 1, 7, 1, AZUL, 0.32)
+	Pixel.cubos(hasta - ARRIBA * 2, 10, tonos, 16, 0.6, 0.6)
+	sonido("propulsor", desde, 1.7, 0.6)
+	sonido("chasquido", hasta, 1.5, 0.9)
+	if personaje then
+		Efectos.figura(personaje, AZUL, 0.4)
+	end
+end
+-- Esquiva justa: se quitó en el último instante. Oro alrededor, y su siguiente golpe es el remate.
+local ORO, ORO_CLARO = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 240, 170)
+function Efectos.justa(pos: Vector3, personaje: Model?, propio: boolean)
+	local tonos = { BLANCO, ORO_CLARO, ORO }
+	Dibujo.estrella(pos, 14, ORO, 0.32, 8)
+	Dibujo.anillo(CFrame.new(pos - ARRIBA * 2.6), 1.5, 10, 1.2, ORO, 0.4)
+	Pixel.cubos(pos - ARRIBA * 2, 14, tonos, 20, 0.6, 0.8, { sube = 1.6, cae = 40 })
+	sonido("filo", pos, 1.9, 0.9)
+	sonido("magia", pos, 1.7, 0.7)
+	if personaje then
+		Efectos.figura(personaje, ORO, 0.5)
+	end
+	if propio then
+		Cine.impacto(pos, ORO)
+		Cine.tiron(-7)
+	end
 end
 
 -- ===== Música =====

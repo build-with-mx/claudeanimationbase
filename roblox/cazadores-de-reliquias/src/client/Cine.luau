@@ -170,6 +170,13 @@ function Cine.cargar(propio: boolean, color: Color3, retraso: number, fuerte: bo
 	end)
 end
 
+-- Un tirón corto que se acomoda solo: positivo abre la vista (rapidez), negativo la acerca (un golpe que pesa).
+function Cine.tiron(grados: number)
+	if math.abs(grados) > math.abs(zoom) then
+		zoom = grados
+	end
+end
+
 -- ===== Cámara dirigida =====
 local director: ((number) -> (CFrame, number))? = nil
 local directorDesde = 0

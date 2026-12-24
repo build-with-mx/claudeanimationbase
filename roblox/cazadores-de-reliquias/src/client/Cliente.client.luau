@@ -32,6 +32,10 @@ local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
 local testigo = { toques = 0, botones = 0, ataques = 0, conecto = 0, cerca = 999 }
 local conecto = 0 -- golpes que ya le diste a alguien: con 3 deja de salir el letrero que enseña a golpear
+local remato = false -- ya le salió el cuarto golpe seguido: deja de salir el letrero que lo enseña
+-- Golpes seguidos: con qué, cuántos lleva y hasta cuándo sigue la cadena. El servidor lleva su propia cuenta con las mismas reglas.
+local cadena = { familia = "", van = 0, hasta = 0 }
+local contra = 0 -- hizo una esquiva justa: hasta entonces, su siguiente golpe es directamente el cuarto
 local girarHasta = 0
 local mirar = Vector3.new(0, 0, -1)
 
@@ -46,6 +50,12 @@ local function miCuerpo(): (Model?, BasePart?, Humanoid?)
 end
 
 -- ===== Mover el propio personaje (esquivas, embestidas y empujones) =====
+local function sinImpulso(r: BasePart) -- corta el empujón que traiga
+	local viejo = r:FindFirstChild("Impulso")
+	if viejo then
+		viejo:Destroy()
+	end
+end
 local function impulso(velocidad: Vector3, duracion: number)
 	local _, r = miCuerpo()
 	if not r then
@@ -58,10 +68,7 @@ local function impulso(velocidad: Vector3, duracion: number)
 		nuevo.Parent = r
 		a = nuevo
 	end
-	local viejo = r:FindFirstChild("Impulso")
-	if viejo then
-		viejo:Destroy()
-	end
+	sinImpulso(r)
 	local v = Instance.new("LinearVelocity")
 	v.Name = "Impulso"
 	v.Attachment0 = a :: Attachment
@@ -108,6 +115,26 @@ local function pared(desde: Vector3, trazo: Vector3): Vector3?
 	rayos.FilterDescendantsInstances = { mapa }
 	local choque = workspace:Raycast(desde, trazo, rayos)
 	return if choque then choque.Position else nil
+end
+-- Hacia dónde apunta el ratón y lo que se ve ahí. Las paredes invisibles no cuentan: con una a la espalda, la cámara queda
+-- detrás de ella y los golpes saldrían para atrás.
+local function bajoElRaton(cam: Camera): (Ray, Vector3?)
+	local m = UserInputService:GetMouseLocation()
+	local rayo = cam:ViewportPointToRay(m.X, m.Y)
+	local mapa, desde = workspace:FindFirstChild("Mapa"), rayo.Origin
+	if mapa then
+		rayos.FilterDescendantsInstances = { mapa }
+		for _ = 1, 8 do
+			local choque = workspace:Raycast(desde, rayo.Direction * 500, rayos)
+			if not choque then
+				break
+			elseif choque.Instance.Transparency < 0.9 then
+				return rayo, choque.Position
+			end
+			desde = choque.Position + rayo.Direction * 0.05
+		end
+	end
+	return rayo, nil
 end
 local function aplanar(v: Vector3, siNo: Vector3): Vector3
 	local p = Vector3.new(v.X, 0, v.Z)
@@ -205,9 +232,7 @@ end
 local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): Vector3
 	local cam = workspace.CurrentCamera
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
-		local m = UserInputService:GetMouseLocation()
-		local rayo = cam:ViewportPointToRay(m.X, m.Y)
-		local suelo = pared(rayo.Origin, rayo.Direction * 500)
+		local rayo, suelo = bajoElRaton(cam)
 		-- sobre el cuerpo de un rival cuenta él, no el suelo que hay detrás
 		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500, 1)
 		return if rival then rival.pieza.Position else suelo or r.Position + rayo.Direction * 60
@@ -286,6 +311,14 @@ local function usar(i: number)
 	end
 	local punto = apuntar(r, h, cuerpo.MoveDirection)
 	local espera = h.espera * Botin.Rarezas[rareza].espera
+	local C, paso = Config.Combo, nil :: number?
+	if i == 1 then
+		local sigue = cadena.familia == familia and ahora < cadena.hasta
+		local este = if ahora < contra then C.Golpes elseif sigue then cadena.van % C.Golpes + 1 else 1
+		espera *= if este == C.Golpes then 1 + C.Descanso else 1
+		cadena.familia, cadena.van, cadena.hasta = familia, este, ahora + espera + C.Olvida
+		paso, contra = este, 0
+	end
 	recargas[familia .. i] = { fin = ahora + espera, total = espera }
 	ritmo = ahora + 0.28
 	local hacia = Vector3.new(punto.X - r.Position.X, 0, punto.Z - r.Position.Z)
@@ -294,21 +327,32 @@ local function usar(i: number)
 		girarHasta = ahora + 0.3
 	end
 	local rework = Interfaz.rework(familia, i)
+	local area = Config.areaRework(rework) * (if paso == C.Golpes then C.Area else 1)
+	local freno = 0 -- si le va a dar a alguien, el arma se queda clavada un instante: se siente el golpe
 	if i == 1 then
 		local cerca = f.cerca
-		if cerca and alLado(r.Position, mirar, cerca.alcance * Config.areaRework(rework) + 1) then
+		if cerca and alLado(r.Position, mirar, cerca.alcance * area + 1) then
 			h = cerca -- con alguien al lado, el poder pega con su arma
 		elseif tipo == "arma" and h.forma ~= "proyectil" then
 			acercarse(r.Position, mirar, h.alcance)
 		end
+		if h.forma ~= "proyectil" and alLado(r.Position, mirar, h.alcance * area) then
+			freno = if paso == C.Golpes then 0.1 else 0.045
+			if paso == C.Golpes then
+				task.delay(h.retraso or 0, Cine.tiron, -6)
+			end
+		end
 	end
-	Animaciones.tocar(c, h.pose, rework > 0, h.retraso) -- la animación propia empieza ya, sin esperar al servidor
-	Remotos.Usar:FireServer(familia, i, punto)
+	Animaciones.tocar(c, h.pose, rework > 0, h.retraso, paso, freno) -- la animación propia empieza ya, sin esperar al servidor
+	Remotos.Usar:FireServer(familia, i, punto, paso)
 	testigo.ataques += 1
 end
 
 Remotos.NoSalio.OnClientEvent:Connect(function(id: string)
 	recargas[id] = nil
+	if id == cadena.familia .. "1" then
+		cadena.van = math.max(0, cadena.van - 1) -- ese golpe no contó
+	end
 end)
 
 local function esquivar()
@@ -322,11 +366,95 @@ local function esquivar()
 		return
 	end
 	recargas.Esquivar = { fin = os.clock() + Config.Esquivar.Espera, total = Config.Esquivar.Espera }
-	local dir = if h.MoveDirection.Magnitude > 0.1 then h.MoveDirection.Unit else r.CFrame.LookVector
-	mirar, girarHasta = Vector3.new(dir.X, 0, dir.Z).Unit, os.clock() + 0.25
-	impulso(mirar * Config.Esquivar.Velocidad, Config.Esquivar.Duracion)
-	Animaciones.tocar(c, "Esquivar")
-	Remotos.Esquivar:FireServer()
+	local frente = aplanar(r.CFrame.LookVector, Vector3.new(0, 0, -1))
+	local dir = aplanar(h.MoveDirection, frente)
+	-- Con la mirada fija el cuerpo no voltea: brinca de lado o hacia atrás sin perder de vista al rival.
+	local como = "Esquivar"
+	if h.FloorMaterial == Enum.Material.Air then
+		como = "EsquivarAire"
+	elseif fijo then
+		local adelante, lado = dir:Dot(frente), dir:Dot(r.CFrame.RightVector)
+		como = if math.abs(lado) > math.abs(adelante) then (if lado > 0 then "EsquivarDer" else "EsquivarIzq") elseif adelante < 0 then "EsquivarAtras" else como
+	end
+	mirar, girarHasta = dir, os.clock() + 0.25
+	impulso(dir * Config.Esquivar.Velocidad, Config.Esquivar.Duracion)
+	Animaciones.tocar(c, como)
+	Efectos.esquivar(r.Position, c)
+	Cine.tiron(8)
+	Remotos.Esquivar:FireServer(como)
+end
+
+-- ===== Saltar en el aire =====
+-- El botón de saltar es el de Roblox. Sus controles escriben `Jump` en cada cuadro: leyéndolo justo después se sabe cuándo se vuelve
+-- a apretar, sea la barra espaciadora, el botón de la pantalla o el del mando.
+local aire = { van = 0, apretado = false, piso = 0 }
+local function saltarEnAire(c: Model, r: BasePart, h: Humanoid)
+	local S = Config.SaltoAire
+	if aire.van >= S.Veces or h.WalkSpeed < 1 or h.Sit or Cine.dirigiendo() then
+		return
+	elseif Interfaz.num("Energia") < S.Costo then
+		Interfaz.sinEnergia()
+		return
+	end
+	aire.van += 1
+	sinImpulso(r) -- saltar corta la esquiva
+	local va, v = h.MoveDirection * h.WalkSpeed, r.AssemblyLinearVelocity
+	if va.Magnitude < 0.1 then
+		va = v
+	end
+	r.AssemblyLinearVelocity = Vector3.new(va.X, math.sqrt(2 * workspace.Gravity * S.Altura), va.Z)
+	Animaciones.tocar(c, if aire.van % 2 == 1 then "SaltoAire" else "SaltoAireDos")
+	Efectos.saltar(r.Position)
+	Remotos.Saltar:FireServer()
+end
+RunService:BindToRenderStep("SaltoAire", Enum.RenderPriority.Input.Value + 1, function()
+	local c, r, h = miCuerpo()
+	if not c or not r or not h then
+		return
+	end
+	local ahora, nuevo = os.clock(), h.Jump and not aire.apretado
+	aire.apretado = h.Jump
+	if h.FloorMaterial ~= Enum.Material.Air then
+		aire.van, aire.piso = 0, ahora
+	elseif nuevo and ahora - aire.piso > 0.1 then
+		saltarEnAire(c, r, h)
+	end
+end)
+
+-- ===== Paso veloz =====
+-- En PC, a donde apunta el ratón. En celular y mando, junto al rival que tienes señalado y, si no hay, hacia donde ve la cámara.
+local function pasoVeloz()
+	local P = Config.PasoVeloz
+	local c, r, h = miCuerpo()
+	local ahora, rec = os.clock(), recargas.PasoVeloz
+	if not c or not r or not h or h.WalkSpeed < 1 or Cine.dirigiendo() or (rec and ahora < rec.fin) then
+		return
+	elseif Interfaz.num("Nivel") < P.Nivel then
+		Interfaz.avisar(`🔒 El paso veloz se aprende en el nivel {P.Nivel}`, "mal")
+		return
+	elseif Interfaz.num("Energia") < P.Costo then
+		Interfaz.sinEnergia()
+		return
+	end
+	local punto: Vector3
+	local cam = workspace.CurrentCamera
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
+		local rayo, suelo = bajoElRaton(cam)
+		punto = suelo or r.Position + rayo.Direction * P.Alcance
+	else
+		local _, vista = haciaDondeVeo(r)
+		local x = rivalCercano(r, P.Alcance)
+		if x then
+			local hacia, d = rumbo(r.Position, x)
+			punto = r.Position + aplanar(hacia, vista) * math.max(4, d - 3)
+		else
+			punto = r.Position + vista * P.Alcance
+		end
+	end
+	recargas.PasoVeloz = { fin = ahora + P.Espera, total = P.Espera }
+	ritmo = math.max(ritmo, ahora + P.SinAtacar)
+	sinImpulso(r) -- si no, la esquiva te pasaría de largo
+	Remotos.PasoVeloz:FireServer(punto)
 end
 
 -- ===== Controles =====
@@ -390,6 +518,7 @@ local ataques = { accion("Ataque2", { K.Q, K.ButtonX }), accion("Ataque3", { K.E
 local cambio = accion("Cambiar", { K.F })
 local esquiva = accion("Esquivar", { K.LeftShift, K.G }) -- G: tocar Shift 5 veces seguidas abre una ventana de Windows
 local fija = accion("Fijar", { K.LeftControl, K.DPadRight })
+local veloz = accion("PasoVeloz", { K.Z, K.DPadLeft })
 local menu = accion("Menu", { K.M })
 -- Con mando y el menú abierto, la cruceta lo recorre y B lo cierra.
 local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", { K.DPadDown })
@@ -521,6 +650,14 @@ local function rodar()
 end
 esquiva.Pressed:Connect(rodar)
 alTocar(B.esquivar, rodar)
+local function correr()
+	if not escribiendo() and not Menu.abierto() then
+		Interfaz.apretar(-1)
+		pasoVeloz()
+	end
+end
+veloz.Pressed:Connect(correr)
+alTocar(B.paso, correr)
 local function alternarMirada()
 	if not escribiendo() and not Menu.abierto() and not Cine.dirigiendo() then
 		Efectos.sonido("chasquido", nil, if fijo then 1.1 else 1.5)
@@ -685,9 +822,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 		local f = Habilidades.Familias[d.familia]
 		local h = if d.cerca and f.cerca then f.cerca else f.habilidades[d.indice]
 		if quien and quien ~= yo.Character then
-			Animaciones.tocar(quien, h.pose, d.rework > 0, h.retraso)
+			Animaciones.tocar(quien, h.pose, d.rework > 0, h.retraso, d.combo)
 		end
-		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId, d.cerca)
+		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId, d.cerca, d.combo)
 	end,
 	proyectil = function(d)
 		if d.cubo then
@@ -708,7 +845,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 		local aMi = d.quien == yo.UserId
 		testigo.conecto += if aMi then 0 else 1
 		conecto += if aMi then 0 else 1
-		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi, d.abierto)
+		remato = remato or (not aMi and d.fuerte == true)
+		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi, d.abierto, d.fuerte)
 		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
 		local herido = personajeDe(d.quien)
 		if herido then
@@ -749,10 +887,40 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	esquivar = function(d)
 		local quien = personajeDe(d.quien)
-		if quien and quien ~= yo.Character then
-			Animaciones.tocar(quien, "Esquivar")
+		if quien and quien ~= yo.Character then -- lo propio ya se dibujó, sin esperar al servidor
+			Animaciones.tocar(quien, d.como)
+			Efectos.esquivar(d.pos, quien)
 		end
-		Efectos.esquivar(d.pos)
+	end,
+	saltar = function(d)
+		local quien = personajeDe(d.quien)
+		if quien and quien ~= yo.Character then
+			Animaciones.tocar(quien, "SaltoAire")
+			Efectos.saltar(d.pos)
+		end
+	end,
+	paso = function(d)
+		local quien = personajeDe(d.quien)
+		if quien then
+			Animaciones.tocar(quien, "PasoVeloz")
+		end
+		Efectos.paso(d.pos, d.a, quien)
+		if d.quien == yo.UserId then
+			local _, r = miCuerpo()
+			if r then
+				r.AssemblyLinearVelocity = Vector3.zero -- llegas parado, no con la carrera o la caída que traías
+			end
+			Cine.tiron(14)
+			Cine.lineas(Color3.fromRGB(150, 226, 255), 0.22)
+		end
+	end,
+	justa = function(d)
+		local propio = d.quien == yo.UserId
+		if propio then
+			contra = os.clock() + 2
+			Interfaz.anunciar({ titulo = "✨ ¡Esquiva justa!", sub = "Tu siguiente golpe es el remate", color = Color3.fromRGB(255, 214, 90), dura = 1.6, grupo = "justa", urge = true })
+		end
+		Efectos.justa(d.pos, personajeDe(d.quien), propio)
 	end,
 	aviso = function(d)
 		Efectos.aviso(d.pos, d.radio, d.dur)
@@ -880,6 +1048,16 @@ Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
 Remotos.Ronda.OnClientEvent:Connect(Interfaz.ronda)
 Remotos.Impulso.OnClientEvent:Connect(impulso)
 
+-- Al llegar al nivel que lo enseña, sale su botón y se explica.
+local nivelDeAntes = Interfaz.num("Nivel")
+yo:GetAttributeChangedSignal("Nivel"):Connect(function()
+	local nivel = Interfaz.num("Nivel")
+	if nivelDeAntes > 0 and nivelDeAntes < Config.PasoVeloz.Nivel and nivel >= Config.PasoVeloz.Nivel then
+		Interfaz.anunciar({ titulo = "💫 Aprendiste el paso veloz", sub = Interfaz.comoSeCorre(), color = Color3.fromRGB(120, 220, 255), dura = 5, grupo = "paso" })
+	end
+	nivelDeAntes = nivel
+end)
+
 -- ===== Personaje =====
 local LEJOS = { Min = yo.CameraMinZoomDistance, Max = yo.CameraMaxZoomDistance }
 local function alAparecer(c: Model)
@@ -924,7 +1102,8 @@ end
 
 -- Sin ratón no se ve a quién apuntas: una flecha señala al rival que recibiría tu golpe. Y al primer enemigo que tengas cerca,
 -- un letrero te dice cómo se golpea.
-local revisarMarca, ensena = 0, false
+local revisarMarca, ensena = 0, nil :: string?
+local ensenoCombo = 0 -- segundos que lleva puesto el letrero del combo
 local function marcar()
 	local ahora = os.clock()
 	if ahora < revisarMarca then
@@ -939,11 +1118,14 @@ local function marcar()
 		rival = rivalCercano(r, Habilidades.Familias[familia].habilidades[1].alcance + Config.Golpe.Paso)
 	end
 	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
-	ensena = false
-	if r and libre and conecto < 3 then
+	ensena = nil
+	if r and libre and (conecto < 3 or (not remato and ensenoCombo < 14)) then
 		for _, x in rivales() do
-			ensena = ensena or select(2, rumbo(r.Position, x)) < 28
+			if select(2, rumbo(r.Position, x)) < 28 then
+				ensena = if conecto < 3 then "golpe" else "combo"
+			end
 		end
+		ensenoCombo += if ensena == "combo" then 0.1 else 0
 	end
 end
 

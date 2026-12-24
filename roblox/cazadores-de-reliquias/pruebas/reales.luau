@@ -113,13 +113,12 @@ for _ = 1, 12 do M.avanzar(0.05) alto = math.max(alto, m.raiz.Position.Y - base)
 M.avanzar(0.6)
 revisar("Los ataques que levantan de verdad levantan al enemigo, y vuelve a caer", alto > 6 and math.abs(m.raiz.Position.Y - base) < 0.5, `sube {math.floor(alto * 10) / 10}`)
 
--- Rework II del golpe básico: cada 5 golpes hay un remate
+-- Rework II del golpe básico: el cuarto golpe seguido trae además su remate
 darReliquia(j, "Lanza", 1, 30, 2)
 m = centinela()
 m.vida, m.vidaMax = 1e6, 1e6
 local quitado = {}
-e.entidad.basicos = 0
-for i = 1, 10 do
+for i = 1, 8 do
 	teletransportar(j, m.pos.X, m.pos.Z + 5) mirar(j, m.pos)
 	e.recargas, e.energia = {}, 200
 	local v = m.vida
@@ -127,7 +126,7 @@ for i = 1, 10 do
 	atacar(j, 1) M.avanzar(1)
 	quitado[i] = v - m.vida
 end
-revisar("El básico con Rework II remata cada 5 golpes", quitado[1] > 0 and quitado[5] > quitado[1] * 1.3 and quitado[10] > quitado[6] * 1.3 and math.abs(quitado[6] - quitado[1]) < 1, table.concat(quitado, " "))
+revisar("El básico con Rework II remata en el cuarto golpe seguido", quitado[1] > 0 and quitado[4] > quitado[1] * Config.Combo.Dano * 1.25 and math.abs(quitado[8] - quitado[4]) < 1 and math.abs(quitado[5] - quitado[1]) < 1 and math.abs(quitado[3] - quitado[1]) < 1, table.concat(quitado, " "))
 m.vida, m.vidaMax = m.info.vida, m.info.vida
 
 -- pegado a una pared, el disparo no la atraviesa
@@ -237,7 +236,7 @@ for _, i in { 1, 1, largo } do M.remoto(j, "Usar", "Espada", i, raiz(j).Position
 M.avanzar(0.3)
 revisar("Si varios ataques llegan juntos, cada uno que no salió avisa", rebotados.Espada1 and rebotados["Espada" .. largo] == true)
 -- y si tiembla, llega un poco antes y se acepta… pero sin atacar más rápido
-local cada = Hab.Familias.Espada.habilidades[1].espera
+local cada = Hab.Familias.Espada.habilidades[1].espera * (1 + Config.Combo.Descanso / Config.Combo.Golpes) -- con su descanso cada cuatro
 M.avanzar(2)
 van = usos(j)
 local inicio = M.tiempo()
@@ -314,7 +313,7 @@ local conMando = dibujosDeMando()
 aparato(1920, 1080, "KeyboardAndMouse")
 local enPC = dibujosDeMando()
 aparato(1920, 1080, "Gamepad") aparato(812, 375, "Touch")
-revisar("Al dejar el mando se borran los dibujos de sus botones", conMando == 6 and enPC == 0 and dibujosDeMando() == 0, `{conMando} → {enPC} y {dibujosDeMando()}`)
+revisar("Al dejar el mando se borran los dibujos de sus botones", conMando == 7 and enPC == 0 and dibujosDeMando() == 0, `{conMando} → {enPC} y {dibujosDeMando()}`)
 
 -- menú en celular
 aparato(812, 375, "Touch")

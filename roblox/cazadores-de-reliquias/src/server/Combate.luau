@@ -29,6 +29,9 @@ export type Entidad = {
 	aturdido: number,
 	sinControl: number, -- hasta cuándo es inmune a aturdimientos
 	invulnerable: number,
+	rueda: number, -- está esquivando: los enemigos no le dan…
+	ruedaJ: number, -- …y otros jugadores tampoco, pero menos tiempo
+	justa: number, -- hasta cuándo cuenta como esquiva justa
 	escudo: number, -- amuleto: menos daño
 	arde: number,
 	ardeDano: number,
@@ -39,7 +42,6 @@ export type Entidad = {
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
 	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
-	basicos: number, -- golpes básicos dados: con Rework II, cada cierto número sale un remate
 	defensa: (() -> number)?, -- runas: parte del daño que no le llega
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
 }
@@ -54,12 +56,16 @@ export type Golpe = {
 	direccion: Vector3?,
 	centro: Vector3?,
 	empuja: number?, -- con qué velocidad empuja o jala, si no es la de siempre (dura 0.2 s)
+	frena: number?, -- segundos que deja más lento, además de su efecto (golpes seguidos)
+	fuerte: boolean?, -- es el cuarto golpe seguido: se dibuja más grande
 }
 
 local Combate = {}
 Combate.entidades = {} :: { [Entidad]: boolean }
 -- La reliquia gana experiencia con el daño que hace (lo conecta Jugadores).
 Combate.alDanar = nil :: ((j: Player, familia: string, vida: number) -> ())?
+-- Alguien se quitó justo antes de que le dieran (lo conecta Jugadores).
+Combate.alEsquivar = nil :: ((j: Player) -> ())?
 
 -- `a` le quita esa vida a `b` con una reliquia. Se llama justo antes de restarla: puede ser el golpe que lo vence.
 function Combate.anotar(b: Entidad, a: Entidad?, con: string?, vida: number)
@@ -87,8 +93,8 @@ function Combate.nueva(datos: {
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
-		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, defensa = datos.defensa, basicos = 0,
-		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
+		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, defensa = datos.defensa,
+		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		usos = {}, golpeado = -100, peleando = -100,
 	}
 	Combate.entidades[e] = true
@@ -130,7 +136,12 @@ function Combate.expuesto(e: Entidad, pos: Vector3): boolean
 	return Config.dentro(Config.ZonaRoja, pos) or (os.clock() - e.peleando < Config.PvP.EnCombate and Config.dentro(Config.Orilla, pos))
 end
 
-function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
+-- ¿Está a medio esquivar y ese golpe no le da?
+local function rodando(a: Entidad?, b: Entidad): boolean
+	return os.clock() < (if a and a.jugador then b.ruedaJ else b.rueda)
+end
+-- ¿Las reglas dejan que `a` le pegue a `b`? (sin contar lo que `b` haga para protegerse)
+local function seVale(a: Entidad?, b: Entidad): boolean
 	if a == b then
 		return false
 	end
@@ -152,6 +163,20 @@ function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
 		return pa ~= nil and Combate.expuesto(a, pa) and Combate.expuesto(b, pb)
 	end
 	return true
+end
+function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
+	return not rodando(a, b) and seVale(a, b)
+end
+-- Un golpe que no entró: si fue porque se quitó justo a tiempo, se le premia (una vez por esquiva).
+local function fallo(a: Entidad?, b: Entidad)
+	local j = b.jugador
+	if a and j and os.clock() < b.justa and rodando(a, b) and seVale(a, b) then
+		b.justa = 0
+		if Combate.alEsquivar then
+			Combate.alEsquivar(j)
+		end
+	end
+	explicar(a, b)
 end
 
 local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugadores: boolean)
@@ -202,7 +227,7 @@ end
 -- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
 function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
 	if not Combate.puedeDanar(a, b) then
-		explicar(a, b)
+		fallo(a, b)
 		return 0
 	end
 	local pos = b.posicion()
@@ -243,13 +268,16 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		b.ardeDe, b.ardeCon = a, familia
 	end
 	aplicarEfecto(b, pos, golpe, entreJugadores)
+	if golpe.frena and not b.pesado then
+		b.lento = math.max(b.lento, ahora + golpe.frena)
+	end
 	local roba = rareza.robaVida + (golpe.roba or 0)
 	if a and roba > 0 then
 		a.curar(dano * roba)
 	end
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
-		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil,
+		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte,
 	})
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
@@ -340,14 +368,18 @@ local function alAlcance(a: Entidad, desde: Vector3, dir: Vector3, alcance: numb
 end
 
 -- Ejecuta una habilidad ya validada (energía, recarga y arma las revisa Jugadores).
-function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number)
+-- `combo`: qué golpe seguido es (1 a 4), sólo para el básico.
+function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number, combo: number?)
 	local f = Habilidades.Familias[familia]
 	local h: Habilidad = f.habilidades[indice]
 	local origen = a.posicion()
 	if not origen then
 		return
 	end
-	local area = Config.areaRework(rework)
+	local C = Config.Combo
+	local van = if indice == 1 then combo or 0 else 0
+	local fuerte = van == C.Golpes
+	local area = Config.areaRework(rework) * (if fuerte then C.Area else 1)
 	-- Con prisa y con el retraso de la conexión, el servidor te ve un poco atrás: a los golpes de cerca se les perdona ese paso.
 	local gracia = if indice == 1 and a.jugador then Config.Golpe.Gracia else 0
 	local cerca = false
@@ -356,16 +388,26 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	end
 	local retraso = h.retraso or 0
 	local radio = h.radio * area
+	local dano = h.dano * (if fuerte then C.Dano else 1)
 	local golpe: Golpe = {
 		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
 	}
+	if fuerte then
+		golpe.fuerte = true
+		if h.efecto ~= "empujar" then -- el que ya avienta en cada golpe, aquí avienta como siempre
+			golpe.efecto, golpe.empuja = "empujar", C.Empuja
+		end
+	elseif van > 0 then
+		golpe.frena = C.Frena
+		golpe.efecto = if h.efecto == "empujar" then nil else h.efecto -- a media cadena no se avienta a nadie: se te iría
+	end
 	local largo = h.alcance
 	if h.forma == "embestida" then
 		largo = Combate.despejado(origen, direccion, h.alcance)
 	end
 	Combate.efecto("habilidad", origen, {
 		quien = a.jugador and a.jugador.UserId, familia = familia, indice = indice, rareza = rareza,
-		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework, cerca = cerca,
+		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework, cerca = cerca, combo = if van > 0 then van else nil,
 	})
 
 	local tocado: Entidad?, tocadoEn: Vector3? = nil, nil -- el primero que recibió el ataque: ahí cae el remate
@@ -373,18 +415,16 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		golpe.centro = centro
 		for _, b in objetivos do
 			local donde = b.posicion()
-			if Combate.golpear(a, b, h.dano, golpe) > 0 and not tocado then
+			if Combate.golpear(a, b, dano, golpe) > 0 and not tocado then
 				tocado, tocadoEn = b, donde
 			end
 		end
 	end
 
-	-- Rework II: el ataque termina con un remate propio de la reliquia. El básico lo suelta uno de cada tantos golpes.
+	-- Rework II: el ataque termina con un remate propio de la reliquia. El básico lo suelta con el cuarto golpe seguido.
 	local conRemate, golpes = rework >= 2, h.golpes or 1
-	if conRemate and indice == 1 then
-		a.basicos += 1
-		golpes = Config.Reliquia.BasicosPorRemate
-		conRemate = a.basicos % golpes == 0
+	if indice == 1 then
+		conRemate, golpes = conRemate and fuerte, C.Golpes
 	end
 	local function remate(centro: Vector3)
 		if not conRemate then
@@ -393,7 +433,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		task.wait(0.35)
 		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion })
 		task.wait(0.15)
-		golpe.efecto, golpe.centro = nil, centro
+		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
 			Combate.golpear(a, b, h.dano * golpes * Config.Reliquia.Remate, golpe)
 		end
@@ -470,7 +510,7 @@ local function pasoProyectiles(dt: number)
 					fin = p.pos + p.dir * math.clamp((pb - p.pos):Dot(p.dir), 0, avance)
 				end
 			else
-				explicar(p.a, b)
+				fallo(p.a, b)
 			end
 		end
 		p.pos += p.dir * avance

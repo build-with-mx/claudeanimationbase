@@ -9,9 +9,9 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Materiales = require(Compartido:WaitForChild("Materiales"))
-local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
+local Pixel = require(script.Parent:WaitForChild("Pixel"))
 
 local azar, parte, animar, desvanecer, luego = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer, Dibujo.luego
 local particulas, destello, onda, aro, mediaLuna = Dibujo.particulas, Dibujo.destello, Dibujo.onda, Dibujo.aro, Dibujo.mediaLuna
@@ -208,7 +208,7 @@ end
 -- ===== Un efecto propio para cada habilidad =====
 export type Datos = {
 	pos: Vector3, dir: Vector3, punto: Vector3, largo: number, color: Color3, color2: Color3, radio: number, alcance: number,
-	quien: Model?, rework: number,
+	quien: Model?, rework: number, combo: number,
 }
 -- Dónde está ahora quien ataca (para seguirlo mientras duran los golpes).
 local function centroDe(d: Datos): Vector3
@@ -222,7 +222,7 @@ local function mirando(d: Datos, inclinado: number): CFrame
 end
 -- Los golpes básicos alternan de lado, igual que la animación.
 local function otroLado(d: Datos): number
-	return if Animaciones.paso(d.quien) % 2 == 1 then 1 else -1
+	return if d.combo % 2 == 1 then 1 else -1
 end
 -- Alas de luz pegadas a la espalda: vuelan con quien embiste. `alto` = altura de la pluma de arriba.
 local function alas(d: Datos, tam: number, alto: number, color: Color3, color2: Color3, t: number)
@@ -1281,10 +1281,6 @@ local CERCA: { [string]: (Datos) -> () } = {
 		anillo(atravesado(p + d.dir * 2, d.dir), 0.5, 3.4 + d.rework, 0.6, d.color2, 0.22)
 		estrella(p, 4.6 + d.rework, d.color, 0.2, 8, azar:NextNumber(0, 45))
 		escombros(p + d.dir * 2, Color3.fromRGB(72, 74, 86), 4 + d.rework * 2, 4)
-		if Animaciones.paso(d.quien) == 3 then -- el mazazo parte el piso
-			grietas(p, 6, d.color, 5)
-			sacudir(0.2, p)
-		end
 		sonido("golpazo", d.pos, 1.5, 0.8)
 		sonido("rocas", d.pos, 1.7, 0.4)
 	end,
@@ -1319,6 +1315,49 @@ local CERCA: { [string]: (Datos) -> () } = {
 		sonido("magia", d.pos, 2.2, 0.3)
 	end,
 }
+
+-- ===== El cuarto golpe seguido =====
+-- Encima de lo suyo: dos cortes enormes cruzados (o un tiro con doble anillo) y cuadritos que salen disparados hacia adelante.
+local PARTEN = { Martillo = true, Runas = true } -- éstos parten el piso
+local function cierre(d: Datos, familia: string, forma: string, espera: number)
+	task.wait(math.max(0, espera - 0.03))
+	local c = centroDe(d)
+	local tonos = { BLANCO, d.color2, d.color, d.color }
+	if forma == "proyectil" then
+		local boca = c + d.dir * 3
+		for i = 0, 2 do
+			anillo(atravesado(boca + d.dir * i * 1.8, d.dir), 0.8, 6 - i * 1.5, 0.9, if i == 1 then d.color2 else d.color, 0.32)
+		end
+		estrella(boca, 6, d.color2, 0.2, 8, azar:NextNumber(0, 45))
+		Pixel.cubos(boca, 12, tonos, 30, 0.6, 0.55, { hacia = d.dir, abre = 0.8 })
+	elseif forma == "linea" then
+		local fin = c + d.dir * d.alcance
+		trazo({ c + d.dir * 2, c:Lerp(fin, 0.6), fin }, 3, d.color, d.color2, 0.03, 0.26, nil, function(f)
+			return if f < 0.99 then 0.5 + f * 0.5 else 0
+		end)
+		trazo({ c + d.dir * 2, c:Lerp(fin, 0.6), fin }, 0.9, BLANCO, BLANCO, 0.03, 0.22)
+		for i = 1, 3 do
+			anillo(atravesado(c:Lerp(fin, i * 0.28), d.dir), 0.6, 5.6 - i, 0.7, if i == 2 then d.color2 else d.color, 0.26 + i * 0.04)
+		end
+		estrella(fin, 6, d.color, 0.22, 8, azar:NextNumber(0, 45))
+		Pixel.cubos(fin - d.dir * 2, 14, tonos, 36, 0.65, 0.55, { hacia = d.dir, abre = 0.45 })
+	else
+		-- un corte grande de su color y otro, fino y blanco, que lo cruza: se ve la equis sin tapar a los que pelean
+		local radio = math.clamp(d.alcance * 0.95, 9, 15)
+		mediaLuna(mirando(d, 42), radio, -92, 92, d.color, d.color2, 2.4, 0.24)
+		arco(mirando(d, -42), radio - 0.8, 96, -96, 0.8, BLANCO, d.color2, 0.3)
+		anillo(CFrame.new(c.X, 0.6, c.Z), 2, radio, 0.7, d.color, 0.3)
+		Pixel.cubos(c + d.dir * radio * 0.6, 18, tonos, 40, 0.75, 0.62, { hacia = d.dir + ARRIBA * 0.25, abre = 0.6 })
+		if PARTEN[familia] then
+			local p = c + d.dir * radio * 0.55
+			grietas(p, 9, d.color, 8)
+			escombros(p, Color3.fromRGB(78, 74, 84), 8, 7)
+		end
+	end
+	sonido("golpazo", c, 1.25, 0.7)
+	sonido("filo", c, 0.75, 0.8)
+	sacudir(0.45, c)
+end
 
 -- ===== Reworks =====
 -- Remate del Rework II: cada reliquia termina a su manera.
@@ -1498,8 +1537,8 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 	end
 end
 
--- `cerca`: es el golpe básico de un poder con su arma.
-function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean, cerca: boolean?)
+-- `cerca`: es el golpe básico de un poder con su arma. `combo`: qué golpe seguido es (1 a 4).
+function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean, cerca: boolean?, combo: number?)
 	local f = Habilidades.Familias[familia]
 	local fn = if cerca then CERCA[familia] else VFX[familia] and VFX[familia][indice]
 	if not f or not fn then
@@ -1539,10 +1578,16 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 			estrella(boca, 3 + indice, color2, 0.16, 4, azar:NextNumber(0, 90))
 		end)
 	end
-	task.spawn(fn, {
+	local fuerte = combo == Config.Combo.Golpes
+	local crece = area * (if fuerte then Config.Combo.Area else 1)
+	local d: Datos = {
 		pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = color, color2 = color2,
-		radio = h.radio * area, alcance = if h.forma == "cono" then h.alcance * area else h.alcance, quien = quien, rework = rework,
-	})
+		radio = h.radio * crece, alcance = if h.forma == "cono" then h.alcance * crece else h.alcance, quien = quien, rework = rework, combo = combo or 1,
+	}
+	task.spawn(fn, d)
+	if fuerte then
+		task.spawn(cierre, d, familia, h.forma, h.retraso or 0.1)
+	end
 end
 
 -- ===== Proyectiles =====

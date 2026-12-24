@@ -77,8 +77,8 @@ for _, tipo in chicos do
 		return suma
 	end
 	Config.Enemigos[tipo].alerta = 0
-	e.objetivo = nil
-	M.avanzar(1)
+	e.objetivo, e.listo = nil, 1e9
+	M.avanzar(2.5) -- que termine el ataque que ya hubiera empezado
 	local quieto = recorre(0.8)
 	local gesto = if info.alcance > 20 then "orbes" else "golpe"
 	local pega = recorre(0.8, function() M.modulo("ServerScriptService/Juego/Combate").efecto("gesto", e.pos, { raiz = e.raiz, gesto = gesto, dur = 0.6 }) end)

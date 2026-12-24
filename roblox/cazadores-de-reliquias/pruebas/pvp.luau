@@ -84,6 +84,9 @@ M.remoto(b, "Esquivar") M.avanzar(0.05) aturde()
 local vidaAntes = hum(b).Health
 M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 30, golpe) end)
 revisar("Esquivar te hace invulnerable un instante", hum(b).Health == vidaAntes)
+M.avanzar(0.2)
+M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 30, golpe) end)
+revisar("…pero contra otra persona dura poco: hay que atinarle", hum(b).Health < vidaAntes)
 M.avanzar(1)
 
 -- derrota: monedas, victoria, sin abusar de la misma víctima

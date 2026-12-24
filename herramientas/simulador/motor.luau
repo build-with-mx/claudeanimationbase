@@ -441,6 +441,7 @@ local POR_CLASE = {
 	Humanoid = function(p)
 		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
 		p.UseJumpPower, p.BreakJointsOnDeath, p.HipHeight, p.RigType, p.CameraOffset = true, true, 2, Enum.HumanoidRigType.R15, v3()
+		p.Jump, p.Sit, p.FloorMaterial = false, false, Enum.Material.Plastic -- quien salta en una prueba lo mueve comun.luau
 	end,
 	GuiObject = function(p)
 		p.Visible, p.Size, p.Position, p.Text, p.BackgroundTransparency, p.TextTransparency, p.TextStrokeTransparency = true, UDim2.new(), UDim2.new(), "", 0, 0, 1
@@ -879,7 +880,7 @@ local terreno = crear("Terrain")
 terreno.Parent = workspace
 local camara = crear("Camera")
 camara.d.p.ViewportSize = v2(1280, 720)
-workspace.d.p.CurrentCamera = camara
+workspace.d.p.CurrentCamera, workspace.d.p.Gravity = camara, 196.2
 for _, s in { "ReplicatedStorage", "ServerScriptService", "ServerStorage", "InsertService", "StarterPlayer", "Lighting", "SoundService", "GuiService", "MaterialService" } do servicio(s) end
 -- Los materiales propios que pone nube.py al publicar: M.texturas = { Slate = true, … }
 M.texturas = {}
@@ -1095,7 +1096,7 @@ met.Workspace = {
 	Raycast = function(_, o, d, params)
 		M.rayosLanzados += 1
 		if not rejilla then armarRejilla(params.FilterDescendantsInstances) end
-		local mejor, quien = 1.0000001, nil
+		local mejor, quien, giro, cara = 1.0000001, nil, nil, nil
 		local visto = {}
 		local pasos = math.max(1, math.ceil(math.max(math.abs(d.X), math.abs(d.Z)) / (CELDA / 2)))
 		for s = 0, pasos do
@@ -1104,7 +1105,7 @@ met.Workspace = {
 				if not visto[info] then
 					visto[info] = true
 					local lo, ld = info.inv * o, rotar(info.inv, d)
-					local t0, t1 = -math.huge, math.huge
+					local t0, t1, por = -math.huge, math.huge, "Y"
 					for _, e in { "X", "Y", "Z" } do
 						local a, b, m = lo[e], ld[e], info.m[e]
 						if math.abs(b) < 1e-9 then
@@ -1112,14 +1113,18 @@ met.Workspace = {
 						else
 							local u, w = (-m - a) / b, (m - a) / b
 							if u > w then u, w = w, u end
-							t0, t1 = math.max(t0, u), math.min(t1, w)
+							if u > t0 then t0, por = u, e end
+							t1 = math.min(t1, w)
 						end
 					end
-					if t0 <= t1 and t0 >= 0 and t0 < mejor then mejor, quien = t0, info.p end
+					if t0 <= t1 and t0 >= 0 and t0 < mejor then
+						local s = if ld[por] > 0 then -1 else 1
+						mejor, quien, giro, cara = t0, info.p, info.cf, v3(if por == "X" then s else 0, if por == "Y" then s else 0, if por == "Z" then s else 0)
+					end
 				end
 			end
 		end
-		return if quien then { Instance = quien, Position = o + d * mejor, Normal = v3(0, 1, 0), Distance = d.Magnitude * mejor } else nil
+		return if quien then { Instance = quien, Position = o + d * mejor, Normal = rotar(giro, cara), Distance = d.Magnitude * mejor } else nil
 	end,
 }
 
@@ -1576,6 +1581,20 @@ local function escondido(j, c, si)
 	j.d.escondido = if si then c else nil
 	lanzarEn(j, function() for _, x in c:GetDescendants() do if x:IsA("BasePart") or x:IsA("Decal") then x.LocalTransparencyModifier = if si then 1 else 0 end end end)
 end
+-- Como la de Roblox: si algo sólido y opaco queda entre la cabeza y la cámara, se acerca hasta librarlo (lo invisible no la detiene).
+local function librar(cabeza, pos)
+	local mapa = hijoLlamado(workspace.d, "Mapa")
+	if not mapa then return pos end
+	local va, desde, habia = (pos - cabeza).Unit, cabeza, M.rayosLanzados
+	for _ = 1, 6 do
+		local h = met.Workspace.Raycast(nil, desde, pos - desde, { FilterDescendantsInstances = { mapa } })
+		M.rayosLanzados = habia
+		if not h then return pos end
+		if h.Instance.Transparency < 0.25 and h.Instance.CanCollide then return h.Position - va * 0.5 end
+		desde = h.Position + va * 0.05
+	end
+	return pos
+end
 local function camaras()
 	for _, j in Players.d.hijos do
 		local cam = j.d.camara
@@ -1594,7 +1613,7 @@ local function camaras()
 			if j.d.zoom < 1 then
 				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(mira, mira + r.LookVector), CFrame.new(mira + r.LookVector * 0.5)
 			else
-				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(r.Position - r.LookVector * j.d.zoom + v3(0, 6, 0), mira), CFrame.new(mira)
+				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(librar(mira, r.Position - r.LookVector * j.d.zoom + v3(0, 6, 0)), mira), CFrame.new(mira)
 			end
 			if f then cam.d.p.CFrame = f(r) end
 			if persona then escondido(j, c, j.d.zoom < 1) end

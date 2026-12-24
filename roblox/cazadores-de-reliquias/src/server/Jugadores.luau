@@ -24,6 +24,8 @@ export type Estado = {
 	modo: string, -- lo que lleva en la mano: "arma", "poder", "objeto" o "" (nada)
 	enMano: string, -- objeto en la mano
 	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
+	combo: { familia: string, van: number, hasta: number }, -- golpes seguidos: con qué, cuántos y hasta cuándo sigue la cadena
+	contra: number, -- hasta cuándo su siguiente golpe es directamente el remate (hizo una esquiva justa)
 	ultima: { [string]: number }, -- límite de frecuencia por acción
 	agresor: Player?, -- quién fue el último que le pegó, y a qué hora
 	agresorHora: number,
@@ -896,7 +898,7 @@ local function alEntrar(j: Player)
 	})
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
-		recargas = {}, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
+		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
 	} :: Estado
@@ -1040,7 +1042,7 @@ end
 -- Un ataque puede llegar un poquito antes de tiempo si la conexión tiembla. Se acepta, pero lo adelantado se descuenta
 -- del siguiente: nadie ataca más rápido por eso.
 local TEMBLOR = 0.15
-local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknown)
+local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknown, paso: unknown)
 	local e = estados[j]
 	if not e or type(familia) ~= "string" or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
 		return
@@ -1101,7 +1103,22 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	if tipo == "poder" then
 		Jugadores.mision(j, "cambiar")
 	end
-	e.recargas[id] = math.max(ahora, lista) + h.espera * Botin.Rarezas[rareza].espera
+	-- Golpes seguidos: la cuenta se lleva aquí. A su aparato sólo se le cree que empieza de nuevo (nunca da ventaja) y que ya se
+	-- enteró de su esquiva justa.
+	local espera, combo = h.espera * Botin.Rarezas[rareza].espera, 0
+	if indice == 1 then
+		local C, cadena = Config.Combo, e.combo
+		if ahora < e.contra and paso == C.Golpes then
+			combo, e.contra = C.Golpes, 0
+		elseif paso ~= 1 and cadena.familia == familia and ahora < cadena.hasta then
+			combo = cadena.van % C.Golpes + 1
+		else
+			combo = 1
+		end
+		espera *= if combo == C.Golpes then 1 + C.Descanso else 1
+		cadena.familia, cadena.van, cadena.hasta = familia, combo, math.max(ahora, lista) + espera + C.Olvida + C.Gracia
+	end
+	e.recargas[id] = math.max(ahora, lista) + espera
 	e.ultima.Ritmo = math.max(ahora, ritmo) + 0.25 -- no se pueden soltar todas las habilidades a la vez
 	j:SetAttribute("Energia", math.floor(e.energia))
 
@@ -1118,21 +1135,109 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	local fuerza = 1 + atributo * Config.Jugador.DanoPorPunto + Config.danoNivel(nivel) + Config.danoRework(rework)
 	-- La runa de fuerza y la de ese tipo se suman antes de multiplicar. En la zona roja las parte `Combate.golpear`.
 	fuerza *= 1 + runa(e, "fuerza") + runa(e, tipo)
-	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework)
+	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework, combo)
 end
 
-local function esquivar(j: Player)
+-- ===== Moverse =====
+local function gastar(e: Estado, cuanta: number)
+	e.energia -= cuanta
+	e.jugador:SetAttribute("Energia", math.floor(e.energia))
+end
+local MOVIMIENTOS = { Esquivar = true, EsquivarAtras = true, EsquivarDer = true, EsquivarIzq = true, EsquivarAire = true }
+local function esquivar(j: Player, como: unknown)
 	local e = Jugadores.activo(j)
-	if not e or e.energia < Config.Esquivar.Costo or not Jugadores.permitir(e, "Esquivar", Config.Esquivar.Espera - 0.05) then
+	local E = Config.Esquivar
+	if not e or e.energia < E.Costo or not Jugadores.permitir(e, "Esquivar", E.Espera - 0.05) then
 		return
 	end
-	e.energia -= Config.Esquivar.Costo
-	j:SetAttribute("Energia", math.floor(e.energia))
-	e.entidad.invulnerable = math.max(e.entidad.invulnerable, os.clock() + Config.Esquivar.Invulnerable)
+	gastar(e, E.Costo)
+	local ahora, ent = os.clock(), e.entidad
+	ent.rueda, ent.ruedaJ, ent.justa = ahora + E.Invulnerable, ahora + E.ContraJugador, ahora + E.Justa
 	local pos = Jugadores.posicion(j)
 	if pos then
-		Combate.efecto("esquivar", pos, { quien = j.UserId, pos = pos })
+		Combate.efecto("esquivar", pos, { quien = j.UserId, pos = pos, como = if type(como) == "string" and MOVIMIENTOS[como] then como else "Esquivar" })
 	end
+end
+-- Se quitó justo a tiempo: la esquiva sale gratis y el siguiente golpe es el remate.
+local function esquivaJusta(j: Player)
+	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
+	if e and pos then
+		e.energia = math.min(energiaMaxima(e), e.energia + Config.Esquivar.Costo)
+		e.contra = os.clock() + 2 + Config.Combo.Gracia
+		Combate.efecto("justa", pos, { quien = j.UserId, pos = pos })
+	end
+end
+
+local function saltar(j: Player)
+	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
+	local S = Config.SaltoAire
+	if e and pos and e.energia >= S.Costo and Jugadores.permitir(e, "Saltar", 0.15) then
+		gastar(e, S.Costo)
+		Combate.efecto("saltar", pos, { quien = j.UserId, pos = pos })
+	end
+end
+
+-- El piso donde se puede aparecer yendo de `pos` hacia `punto`: a la vista, sin pasar paredes, con espacio para estar de pie.
+-- Si ahí no se puede, un poco antes.
+local function aterrizar(pos: Vector3, punto: Vector3): Vector3?
+	local va = punto - pos
+	local lejos = math.min(va.Magnitude, Config.PasoVeloz.Alcance + 4) -- 4: con la conexión, aquí se le ve un instante atrás
+	if lejos < 3 then
+		return nil
+	end
+	local dir = va.Unit
+	local ojos = pos + Vector3.new(0, 1.5, 0)
+	local choque = workspace:Raycast(ojos, dir * lejos, Combate.rayos)
+	if choque and choque.Normal.Y < 0.6 then -- una pared: justo antes de ella
+		lejos = math.min(lejos, (choque.Position - ojos).Magnitude - 2.5)
+	end
+	for intento = 0, 3 do
+		local aqui = pos + dir * (lejos - intento * 4)
+		if lejos - intento * 4 < 3 then
+			return nil
+		end
+		local suelo = workspace:Raycast(aqui + Vector3.new(0, 4, 0), Vector3.new(0, -20, 0), Combate.rayos)
+		if suelo and suelo.Normal.Y > 0.6 and suelo.Instance.CanCollide then
+			local pies = suelo.Position
+			local tapa = workspace:Raycast(ojos, pies + Vector3.new(0, 3, 0) - ojos, Combate.rayos)
+			if not tapa and not workspace:Raycast(pies + Vector3.new(0, 0.3, 0), Vector3.new(0, 5.4, 0), Combate.rayos) then
+				return pies
+			end
+		end
+	end
+	return nil
+end
+-- Cuánto se movió desde que se revisó dónde estaba.
+local function brinco(e: Estado, pos: Vector3): number
+	local antes = e.ultimaPos
+	return if antes then Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude else 0
+end
+local function pasoVeloz(j: Player, punto: unknown)
+	local e, pos, h = estados[j], Jugadores.posicion(j), humanoide(j)
+	local P = Config.PasoVeloz
+	if not e or not pos or not h or typeof(punto) ~= "Vector3" or not math.isfinite(punto.X + punto.Y + punto.Z) or e.partida.nivel < P.Nivel then
+		return
+	end
+	local ahora = os.clock()
+	local puede = ahora >= math.max(e.ultima.PasoVeloz or 0, e.quieto, e.entidad.aturdido) and e.energia >= P.Costo
+		and brinco(e, pos) <= math.max(60, e.margen) -- si no, un teletransporte con trampas pasaría por bueno
+	local pies = if puede then aterrizar(pos, punto) else nil
+	if not pies then
+		if Jugadores.permitir(e, "NoSalioPaso", 0.05) then
+			Remotos.NoSalio:FireClient(j, "PasoVeloz")
+		end
+		return
+	end
+	e.ultima.PasoVeloz = ahora + P.Espera - 0.1
+	e.ultima.Ritmo = math.max(e.ultima.Ritmo or 0, ahora + P.SinAtacar)
+	gastar(e, P.Costo)
+	local c = j.Character :: Model
+	local raiz = c:FindFirstChild("HumanoidRootPart") :: BasePart
+	local alto = if h.RigType == Enum.HumanoidRigType.R6 then 3 else h.HipHeight + raiz.Size.Y / 2
+	local llega = pies + Vector3.new(0, alto + 0.1, 0)
+	local dir = Vector3.new(llega.X - pos.X, 0, llega.Z - pos.Z)
+	Jugadores.llevar(e, CFrame.lookAlong(llega, if dir.Magnitude > 0.1 then dir.Unit else raiz.CFrame.LookVector))
+	Combate.efecto("paso", pos, { quien = j.UserId, pos = pos, a = llega })
 end
 
 local function cambiar(j: Player)
@@ -1208,8 +1313,8 @@ local function ticRapido(e: Estado, dt: number)
 	end
 end
 
--- Si alguien se teletransporta con trampas, vuelve a donde estaba. Corriendo, esquivando y embistiendo no se pasa de 50 por
--- segundo: cada segundo se ganan 60 de margen y se juntan hasta 200. Así se perdona una conexión que se congela 7 segundos,
+-- Si alguien se teletransporta con trampas, vuelve a donde estaba. Corriendo, esquivando y embistiendo no se pasa de 60 por
+-- segundo: cada segundo se ganan 70 de margen y se juntan hasta 200. Así se perdona una conexión que se congela 7 segundos,
 -- pero nadie viaja a saltos.
 local function vigilar(e: Estado)
 	local pos = Jugadores.posicion(e.jugador)
@@ -1217,8 +1322,8 @@ local function vigilar(e: Estado)
 	if not pos then
 		return
 	end
-	e.margen = math.min(MARGEN, e.margen + 60)
-	local salto = if antes then Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude else 0
+	e.margen = math.min(MARGEN, e.margen + 70)
+	local salto = brinco(e, pos)
 	if antes and salto > e.margen then
 		e.sospechas += 1
 		if e.sospechas >= 2 then
@@ -1251,6 +1356,9 @@ function Jugadores.iniciar()
 	end
 	Remotos.Usar.OnServerEvent:Connect(usar)
 	Remotos.Esquivar.OnServerEvent:Connect(esquivar)
+	Remotos.Saltar.OnServerEvent:Connect(saltar)
+	Remotos.PasoVeloz.OnServerEvent:Connect(pasoVeloz)
+	Combate.alEsquivar = esquivaJusta
 	Remotos.Cambiar.OnServerEvent:Connect(cambiar)
 	Remotos.Equipar.OnServerEvent:Connect(equipar)
 	Remotos.UsarObjeto.OnServerEvent:Connect(function(j: Player, id: unknown)

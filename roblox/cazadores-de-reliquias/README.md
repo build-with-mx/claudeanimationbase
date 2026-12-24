@@ -24,13 +24,26 @@ Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni
 | Golpe básico de lo que llevas | Clic | Tocar la pantalla (dejar el dedo quieto golpea sin parar) | R2 |
 | Las 3 habilidades de lo que llevas | Q, E, R | Los botones alrededor del de saltar | X, Y, L2 |
 | Cambiar arma ↔ poder | F, 1 y 2, o la barra | Tocarlo en la barra | L1 / R1 |
-| Esquivar | Shift izquierdo o G | 👟 | B |
+| Saltar, y dos veces más en el aire | Espacio | El botón de saltar de Roblox | A |
+| Esquivar (también en el aire) | Shift izquierdo o G | 👟 | B |
+| Paso veloz (desde el nivel 6) | Z | 💫 | Cruceta izquierda |
 | 🎯 Fijar la mirada | Ctrl izquierdo | El botón chico de la mira | Cruceta derecha |
 | Usar un objeto | Sacarlo de la barra y clic | Su botón (abajo a la derecha, arriba de los ataques) | Sacarlo de la barra y R2 |
 | Abrir cofre, jalar arma, altar | T | Tocar el letrero | El botón del letrero |
 | Menú | M | 🎒 | Cruceta abajo (la cruceta lo recorre, B lo cierra) |
 
 Hay **un solo grupo de botones**: el de lo que llevas en la mano, sea arma o poder. Con el poder en la mano, el golpe básico lanza tu poder si el rival está lejos y pega con su arma conjurada si está cerca (la Espada de brasas del fuego, el Khopesh maldito del Faraón…).
+
+### Moverse y pelear
+
+- **Combo de cuatro**: el cuarto golpe seguido es un remate: pega 60% más, abarca más y empuja. Los tres primeros frenan un poco al rival. Si pasas 0.75 segundos sin pegar, vuelve a empezar.
+- **Esquivar**: 0.4 segundos sin recibir daño (0.2 contra otra persona). Con la mirada fija se brinca de lado o hacia atrás sin dejar de ver al rival.
+- **Esquiva justa**: si un golpe te pasa justo al empezar a esquivar, tu siguiente golpe es el remate.
+- **Saltos en el aire**: cada uno gasta 10 de energía. Se recuperan al pisar.
+- **Paso veloz**: apareces hasta 46 pasos adelante (en celular, junto al rival señalado). No atraviesa paredes y descansa 15 segundos.
+- **Pegar desde lo alto no se vale**: a quien se queda trepado, los enemigos chicos le tiran hasta allá (piedras o su disparo) y los jefes lo bajan al centro de su arena. Brincar allá arriba no lo evita.
+
+Todo se ajusta en `Config` (`Combo`, `Esquivar`, `SaltoAire`, `PasoVeloz`). Lo prueban `pruebas/movimiento.luau` y `pruebas/trepar.luau`.
 
 La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo). En celular y con mando se apunta solo al rival más conveniente (el que esté cerca y hacia donde miras tú o la cámara; una flecha lo señala); si tocas a uno, el golpe va para él. Con la **mirada fija** tu personaje ve siempre hacia donde apunta la cámara, camines hacia donde camines, y los ataques salen hacia el centro de la pantalla. En celular se juega con la pantalla acostada.
 
@@ -93,7 +106,7 @@ Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás p
 
 - **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
 - **Nivel de cada arma y poder**: ahí se ve cuánto llevas, cuánto falta y el daño que da. Sólo sube usándolos.
-- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas. Rework I: +10% daño y área, animación y efectos nuevos. Rework II: +20% y un remate propio de cada reliquia (en el golpe básico, uno cada 5 golpes).
+- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas. Rework I: +10% daño y área, animación y efectos nuevos. Rework II: +20% y un remate propio de cada reliquia (en el golpe básico, el cuarto golpe seguido).
 
 ### Los poderes no se cambian como si nada
 
@@ -129,9 +142,9 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 2,200 | 26 | 5.8 barras | 64 s |
-| Faraón Maldito | 12 | 3,600 | 32 | 8.2 barras | 76 s |
-| Señor de la Guerra | 20 | 6,400 | 62 | 12.9 barras | 102 s |
+| Guardián de Piedra | 5 | 2,200 | 26 | 6 barras | 64 s |
+| Faraón Maldito | 12 | 3,600 | 39 | 7.9 barras | 69 s |
+| Señor de la Guerra | 20 | 6,400 | 62 | 12.1 barras | 96 s |
 
 (El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 
@@ -256,6 +269,8 @@ python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores,
 python3 herramientas/modelos.py roblox/cazadores-de-reliquias <carpeta> [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias <carpeta> [Slate …]  # sube las texturas del mapa
 ```
+
+Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
 `pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, y que desde el refugio se llega caminando a los 43 lugares del mapa.
 

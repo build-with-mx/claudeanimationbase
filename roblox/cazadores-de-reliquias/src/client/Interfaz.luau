@@ -289,6 +289,10 @@ end
 local habilidades: { Ranura } = { ranura(acciones), ranura(acciones), ranura(acciones) } -- los ataques 2, 3 y 4
 local esquiva = ranura(acciones)
 esquiva.icono.Text = "👟"
+-- Paso veloz: sale al aprenderlo (Config.PasoVeloz.Nivel).
+local veloz = ranura(acciones)
+veloz.icono.Text = "💫"
+veloz.boton.Visible = false
 -- Fijar la mirada: tu personaje ve siempre hacia donde ve la cámara, aunque camines de lado.
 local fija = ranura(acciones)
 fija.icono.Text = "🎯"
@@ -321,11 +325,11 @@ local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14,
 local menuMando = dibujoMando(botonMenu, 34, UDim2.new(1, 6, 0.5, -17))
 Interfaz.botones = {
 	habilidades = { habilidades[1].boton, habilidades[2].boton, habilidades[3].boton } :: { GuiButton },
-	esquivar = esquiva.boton :: GuiButton, fijar = fija.boton :: GuiButton, menu = botonMenu :: GuiButton,
+	esquivar = esquiva.boton :: GuiButton, fijar = fija.boton :: GuiButton, menu = botonMenu :: GuiButton, paso = veloz.boton :: GuiButton,
 }
--- Late el botón que se usó: 2, 3 o 4 son los ataques; 0 es esquivar.
+-- Late el botón que se usó: 2, 3 o 4 son los ataques; 0 es esquivar y -1 el paso veloz.
 function Interfaz.apretar(i: number)
-	latir(if i == 0 then esquiva else habilidades[i - 1], 0.8, 0.18, 0)
+	latir(if i == 0 then esquiva elseif i == -1 then veloz else habilidades[i - 1], 0.8, 0.18, 0)
 end
 
 local TECLAS: { [string]: { string } } = { pc = { "Q", "E", "R" }, mando = { "X", "Y", "L2" }, tactil = { "", "", "" } }
@@ -470,7 +474,7 @@ local function acomodar()
 	local function poner(g: GuiObject, x: number, y: number) -- desde la esquina de abajo a la derecha
 		g.Position = UDim2.new(1, -x / s, 1, -y / s)
 	end
-	for _, r in { esquiva, fija, habilidades[1], habilidades[2], habilidades[3] } do
+	for _, r in { esquiva, veloz, fija, habilidades[1], habilidades[2], habilidades[3] } do
 		r.boton.Size = UDim2.fromOffset(lado / s, lado / s)
 		for _, c in r.esquinas do
 			c.CornerRadius = if tactil then UDim.new(0.5, 0) else UDim.new(0, 14)
@@ -515,9 +519,15 @@ local function acomodar()
 			x += #Config.OrdenObjetos * 68 * fila + 8
 		end
 		poner(fija.boton, x, y)
+		-- El paso veloz, junto a la esquiva: el mismo pulgar llega a los dos.
+		local sx, sy, salto = saltar()
+		local radio = math.max(salto / 2 + 8 + lado / 2, (lado + 6) / (2 * math.sin(math.rad(17.7))))
+		poner(veloz.boton, sx + radio + lado / 2 + 7 + chico / 2, sy - 6)
 	else
 		poner(fija.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s), 78 + lado * 0.4)
+		poner(veloz.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s) + chico + 9 * s, 78 + lado * 0.4)
 	end
+	veloz.boton.Size = fija.boton.Size
 	for i, r in habilidades do
 		letras[i] = if pintarMando(r.mando, MANDO[i]) then "" else TECLAS[modo][i]
 	end
@@ -525,6 +535,8 @@ local function acomodar()
 	esquiva.tecla.Text = if modo == "pc" then "Shift/G" elseif modo == "mando" and not dibujo then "B" else ""
 	dibujo = pintarMando(fija.mando, Enum.KeyCode.DPadRight)
 	fija.tecla.Text = if modo == "pc" then "Ctrl" elseif modo == "mando" and not dibujo then "▶" else ""
+	dibujo = pintarMando(veloz.mando, Enum.KeyCode.DPadLeft)
+	veloz.tecla.Text = if modo == "pc" then "Z" elseif modo == "mando" and not dibujo then "◀" else ""
 	pintarMando(menuMando, Enum.KeyCode.DPadDown)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
@@ -618,6 +630,15 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	local _, parte = falta("Esquivar")
 	enfriar(esquiva, parte)
 	esquiva.icono.TextTransparency = if e < Config.Esquivar.Costo then 0.55 else 0
+	local s, queda = falta("PasoVeloz")
+	enfriar(veloz, queda)
+	veloz.tiempo.Text = if s > 0.6 then tostring(math.ceil(s)) else ""
+	veloz.icono.TextTransparency = if e < Config.PasoVeloz.Costo then 0.55 else 0
+	veloz.boton.Visible = num("Nivel") >= Config.PasoVeloz.Nivel
+end
+function Interfaz.comoSeCorre(): string
+	local modo = aparato()
+	return if modo == "tactil" then "Toca 💫: apareces hacia donde ves" elseif modo == "mando" then "Cruceta izquierda: apareces hacia donde ves" else "Tecla Z: apareces donde apuntas"
 end
 
 -- ===== A quién y cómo se golpea =====
@@ -649,12 +670,13 @@ relleno(pista, 0.14)
 borde(pista, ORO, 2)
 local pistaEscala = Instance.new("UIScale")
 pistaEscala.Parent = pista
-function Interfaz.pistaDeGolpe(si: boolean)
-	pista.Visible = si
-	if si then
+function Interfaz.pistaDeGolpe(cual: string?) -- "golpe" o "combo"
+	pista.Visible = cual ~= nil
+	if cual then
 		local modo = aparato()
 		pistaEscala.Scale = (if esCelular() then 1.3 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
-		pista.Text = if modo == "tactil" then "👆 Toca la pantalla para golpear · deja el dedo para seguir"
+		pista.Text = if cual == "combo" then "🔥 Pega 4 veces seguidas: el último golpe remata"
+			elseif modo == "tactil" then "👆 Toca la pantalla para golpear · deja el dedo para seguir"
 			elseif modo == "mando" then "Aprieta R2 para golpear"
 			else "🖱️ Haz clic para golpear · déjalo apretado para seguir"
 	end

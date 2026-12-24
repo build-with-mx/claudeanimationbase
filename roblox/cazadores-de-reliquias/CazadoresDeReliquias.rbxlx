@@ -213,11 +213,21 @@ Config.Jugador = {
 	Reaparece = 4,
 }
 
-Config.Esquivar = { Costo = 15, Espera = 0.9, Invulnerable = 0.4, Velocidad = 65, Duracion = 0.22 }
+-- Moverse. Esquivar sirve en el piso y en el aire; contra otra persona protege la mitad de tiempo: hay que atinarle.
+-- `Justa`: si el golpe te iba a dar en los primeros segundos de la esquiva, recuperas esa energía y tu siguiente golpe es el remate.
+Config.Esquivar = { Costo = 14, Espera = 0.7, Invulnerable = 0.4, ContraJugador = 0.2, Justa = 0.22, Velocidad = 88, Duracion = 0.22 }
+-- Saltar otra vez estando en el aire. Se recuperan al pisar.
+Config.SaltoAire = { Veces = 2, Costo = 10, Altura = 7.5 }
+-- Paso veloz: apareces donde apuntas, siempre a la vista. No protege, y al llegar tardas un instante en poder atacar.
+Config.PasoVeloz = { Nivel = 6, Costo = 10, Espera = 15, Alcance = 46, SinAtacar = 0.3 }
 
 -- Golpe básico con un arma: si el rival queda un poco fuera de alcance, das un paso hacia él (hasta `Paso` studs, en `Tiempo`
 -- segundos). Un poder no: ese, de lejos, se lanza. `Gracia`: lo que el servidor perdona de más, porque te ve un instante atrás.
 Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2 }
+-- Golpes seguidos: los tres primeros frenan un poco al rival y el cuarto remata: pega más, llega más lejos y lo avienta. Después
+-- descansas un momento, así que en total pega lo mismo que sin combo: lo que cambia es el ritmo.
+-- `Olvida`: segundos sin golpear para volver a empezar (el servidor espera un poco más, por la conexión).
+Config.Combo = { Golpes = 4, Dano = 1.6, Area = 1.25, Descanso = 0.6, Empuja = 34, Frena = 0.5, Olvida = 0.75, Gracia = 0.35 }
 
 Config.PvP = {
 	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
@@ -328,7 +338,7 @@ Config.Enemigos = {
 		jefe = { zona = Config.Templo, tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2 },
 	},
 	JefeFaraon = {
-		nombre = "Faraón Maldito", vida = 3600, dano = 32, velocidad = 12, alerta = 85, correa = 110,
+		nombre = "Faraón Maldito", vida = 3600, dano = 39, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 3 },
 	},
@@ -397,10 +407,9 @@ Config.Reliquia = {
 	} :: { { { number } } },
 	Rework = {
 		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.1, area = 0.1, texto = "+10% daño, +10% área, animación y efectos nuevos" },
-		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final (el básico, cada 5 golpes)" },
+		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.2, area = 0.2, texto = "+20% daño, +20% área y un remate al final (el básico, en el cuarto golpe seguido)" },
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
-	BasicosPorRemate = 5,
 	RadioRemate = 11,
 }
 -- Nivel que pide el ataque `i`: rework 0 = abrirlo, 1 y 2 = despertarlo.
@@ -1058,8 +1067,11 @@ end
 
 return {
 	-- cliente -> servidor
-	Usar = evento("Usar"), -- familia de lo que lleva en la mano, número de ataque (1 = golpe básico), punto al que apunta (Vector3)
-	Esquivar = evento("Esquivar"),
+	-- familia de lo que lleva en la mano, número de ataque (1 = golpe básico), punto al que apunta (Vector3), qué golpe seguido cree que es
+	Usar = evento("Usar"),
+	Esquivar = evento("Esquivar"), -- con qué movimiento (hacia atrás, de lado, en el aire…): sólo para que lo vean los demás
+	Saltar = evento("Saltar"), -- otro salto estando en el aire
+	PasoVeloz = evento("PasoVeloz"), -- a dónde quiere aparecer (Vector3)
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- familia de un arma
 	UsarObjeto = evento("UsarObjeto"), -- poción, amuleto… desde su propio botón (celular)
@@ -1077,7 +1089,7 @@ return {
 	Aviso = evento("Aviso"), -- texto, tipo, grupo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
-	NoSalio = evento("NoSalio"), -- ataque que el servidor no aceptó ("Fuego2"): su botón no debe quedarse en recarga
+	NoSalio = evento("NoSalio"), -- lo que el servidor no aceptó ("Fuego2", "PasoVeloz"): su botón no debe quedarse en recarga
 	Inventario = evento("Inventario"), -- reliquias (familia -> rareza) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
 	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma
@@ -1553,6 +1565,9 @@ export type Entidad = {
 	aturdido: number,
 	sinControl: number, -- hasta cuándo es inmune a aturdimientos
 	invulnerable: number,
+	rueda: number, -- está esquivando: los enemigos no le dan…
+	ruedaJ: number, -- …y otros jugadores tampoco, pero menos tiempo
+	justa: number, -- hasta cuándo cuenta como esquiva justa
 	escudo: number, -- amuleto: menos daño
 	arde: number,
 	ardeDano: number,
@@ -1563,7 +1578,6 @@ export type Entidad = {
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
 	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
-	basicos: number, -- golpes básicos dados: con Rework II, cada cierto número sale un remate
 	defensa: (() -> number)?, -- runas: parte del daño que no le llega
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
 }
@@ -1578,12 +1592,16 @@ export type Golpe = {
 	direccion: Vector3?,
 	centro: Vector3?,
 	empuja: number?, -- con qué velocidad empuja o jala, si no es la de siempre (dura 0.2 s)
+	frena: number?, -- segundos que deja más lento, además de su efecto (golpes seguidos)
+	fuerte: boolean?, -- es el cuarto golpe seguido: se dibuja más grande
 }
 
 local Combate = {}
 Combate.entidades = {} :: { [Entidad]: boolean }
 -- La reliquia gana experiencia con el daño que hace (lo conecta Jugadores).
 Combate.alDanar = nil :: ((j: Player, familia: string, vida: number) -> ())?
+-- Alguien se quitó justo antes de que le dieran (lo conecta Jugadores).
+Combate.alEsquivar = nil :: ((j: Player) -> ())?
 
 -- `a` le quita esa vida a `b` con una reliquia. Se llama justo antes de restarla: puede ser el golpe que lo vence.
 function Combate.anotar(b: Entidad, a: Entidad?, con: string?, vida: number)
@@ -1611,8 +1629,8 @@ function Combate.nueva(datos: {
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
-		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, defensa = datos.defensa, basicos = 0,
-		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
+		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, defensa = datos.defensa,
+		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		usos = {}, golpeado = -100, peleando = -100,
 	}
 	Combate.entidades[e] = true
@@ -1654,7 +1672,12 @@ function Combate.expuesto(e: Entidad, pos: Vector3): boolean
 	return Config.dentro(Config.ZonaRoja, pos) or (os.clock() - e.peleando < Config.PvP.EnCombate and Config.dentro(Config.Orilla, pos))
 end
 
-function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
+-- ¿Está a medio esquivar y ese golpe no le da?
+local function rodando(a: Entidad?, b: Entidad): boolean
+	return os.clock() < (if a and a.jugador then b.ruedaJ else b.rueda)
+end
+-- ¿Las reglas dejan que `a` le pegue a `b`? (sin contar lo que `b` haga para protegerse)
+local function seVale(a: Entidad?, b: Entidad): boolean
 	if a == b then
 		return false
 	end
@@ -1676,6 +1699,20 @@ function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
 		return pa ~= nil and Combate.expuesto(a, pa) and Combate.expuesto(b, pb)
 	end
 	return true
+end
+function Combate.puedeDanar(a: Entidad?, b: Entidad): boolean
+	return not rodando(a, b) and seVale(a, b)
+end
+-- Un golpe que no entró: si fue porque se quitó justo a tiempo, se le premia (una vez por esquiva).
+local function fallo(a: Entidad?, b: Entidad)
+	local j = b.jugador
+	if a and j and os.clock() < b.justa and rodando(a, b) and seVale(a, b) then
+		b.justa = 0
+		if Combate.alEsquivar then
+			Combate.alEsquivar(j)
+		end
+	end
+	explicar(a, b)
 end
 
 local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugadores: boolean)
@@ -1726,7 +1763,7 @@ end
 -- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
 function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
 	if not Combate.puedeDanar(a, b) then
-		explicar(a, b)
+		fallo(a, b)
 		return 0
 	end
 	local pos = b.posicion()
@@ -1767,13 +1804,16 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		b.ardeDe, b.ardeCon = a, familia
 	end
 	aplicarEfecto(b, pos, golpe, entreJugadores)
+	if golpe.frena and not b.pesado then
+		b.lento = math.max(b.lento, ahora + golpe.frena)
+	end
 	local roba = rareza.robaVida + (golpe.roba or 0)
 	if a and roba > 0 then
 		a.curar(dano * roba)
 	end
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
-		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil,
+		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte,
 	})
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
@@ -1864,14 +1904,18 @@ local function alAlcance(a: Entidad, desde: Vector3, dir: Vector3, alcance: numb
 end
 
 -- Ejecuta una habilidad ya validada (energía, recarga y arma las revisa Jugadores).
-function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number)
+-- `combo`: qué golpe seguido es (1 a 4), sólo para el básico.
+function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number, combo: number?)
 	local f = Habilidades.Familias[familia]
 	local h: Habilidad = f.habilidades[indice]
 	local origen = a.posicion()
 	if not origen then
 		return
 	end
-	local area = Config.areaRework(rework)
+	local C = Config.Combo
+	local van = if indice == 1 then combo or 0 else 0
+	local fuerte = van == C.Golpes
+	local area = Config.areaRework(rework) * (if fuerte then C.Area else 1)
 	-- Con prisa y con el retraso de la conexión, el servidor te ve un poco atrás: a los golpes de cerca se les perdona ese paso.
 	local gracia = if indice == 1 and a.jugador then Config.Golpe.Gracia else 0
 	local cerca = false
@@ -1880,16 +1924,26 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	end
 	local retraso = h.retraso or 0
 	local radio = h.radio * area
+	local dano = h.dano * (if fuerte then C.Dano else 1)
 	local golpe: Golpe = {
 		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
 	}
+	if fuerte then
+		golpe.fuerte = true
+		if h.efecto ~= "empujar" then -- el que ya avienta en cada golpe, aquí avienta como siempre
+			golpe.efecto, golpe.empuja = "empujar", C.Empuja
+		end
+	elseif van > 0 then
+		golpe.frena = C.Frena
+		golpe.efecto = if h.efecto == "empujar" then nil else h.efecto -- a media cadena no se avienta a nadie: se te iría
+	end
 	local largo = h.alcance
 	if h.forma == "embestida" then
 		largo = Combate.despejado(origen, direccion, h.alcance)
 	end
 	Combate.efecto("habilidad", origen, {
 		quien = a.jugador and a.jugador.UserId, familia = familia, indice = indice, rareza = rareza,
-		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework, cerca = cerca,
+		pos = origen, dir = direccion, punto = punto, largo = largo, rework = rework, cerca = cerca, combo = if van > 0 then van else nil,
 	})
 
 	local tocado: Entidad?, tocadoEn: Vector3? = nil, nil -- el primero que recibió el ataque: ahí cae el remate
@@ -1897,18 +1951,16 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		golpe.centro = centro
 		for _, b in objetivos do
 			local donde = b.posicion()
-			if Combate.golpear(a, b, h.dano, golpe) > 0 and not tocado then
+			if Combate.golpear(a, b, dano, golpe) > 0 and not tocado then
 				tocado, tocadoEn = b, donde
 			end
 		end
 	end
 
-	-- Rework II: el ataque termina con un remate propio de la reliquia. El básico lo suelta uno de cada tantos golpes.
+	-- Rework II: el ataque termina con un remate propio de la reliquia. El básico lo suelta con el cuarto golpe seguido.
 	local conRemate, golpes = rework >= 2, h.golpes or 1
-	if conRemate and indice == 1 then
-		a.basicos += 1
-		golpes = Config.Reliquia.BasicosPorRemate
-		conRemate = a.basicos % golpes == 0
+	if indice == 1 then
+		conRemate, golpes = conRemate and fuerte, C.Golpes
 	end
 	local function remate(centro: Vector3)
 		if not conRemate then
@@ -1917,7 +1969,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		task.wait(0.35)
 		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion })
 		task.wait(0.15)
-		golpe.efecto, golpe.centro = nil, centro
+		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
 			Combate.golpear(a, b, h.dano * golpes * Config.Reliquia.Remate, golpe)
 		end
@@ -1994,7 +2046,7 @@ local function pasoProyectiles(dt: number)
 					fin = p.pos + p.dir * math.clamp((pb - p.pos):Dot(p.dir), 0, avance)
 				end
 			else
-				explicar(p.a, b)
+				fallo(p.a, b)
 			end
 		end
 		p.pos += p.dir * avance
@@ -2382,6 +2434,8 @@ local azar = Random.new()
 local VUELO, ALTURA_VUELO = 0.7, 9 -- lo que tarda en caer y hasta dónde sube un enemigo que levantan
 local A_LA_VEZ = 2 -- de un campamento entero, cuántos te pueden atacar en el mismo instante: los demás te rodean y esperan
 local AIRE = 1.2 -- cuánto espacio se dejan entre ellos, contra lo que miden
+local TREPADO = 6.5 -- a quien está parado más arriba que esto ya no lo alcanzan con las manos…
+local TECHO = 14.5 -- …y un jefe, con nada
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
@@ -2549,7 +2603,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0,
 		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0, recupera = false,
-		fase = 1, pelea = 0,
+		fase = 1, pelea = 0, altos = {},
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
 	raiz.Parent = carpeta
@@ -2574,11 +2628,30 @@ local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
 	m.listo = m.ocupado + (if furia then 0.5 else 1.1)
 end
 
+-- Cuánto lleva alguien parado a más de `alto` sobre el piso del enemigo. De un salto no cuenta, pero brincar allá arriba no borra la cuenta.
+local function trepado(m: Enemigo, j: Player, pos: Vector3, alto: number, dt: number): number
+	if pos.Y - 3 <= m.casa.Y + alto then
+		m.altos[j] = nil
+	elseif workspace:Raycast(pos, Vector3.new(0, -4.5, 0), Combate.rayos) then
+		m.altos[j] = (m.altos[j] or 0) + dt
+	end
+	return m.altos[j] or 0
+end
+
 local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	local hay, peleadores = false, 0
 	local dormia = next(m.vistos) == nil
 	for _, j in Players:GetPlayers() do
-		if valido(m, j) then
+		local pos = valido(m, j)
+		if pos then
+			if trepado(m, j, pos, TECHO, dt) > 0.8 then -- desde arriba no se vale: lo baja al centro de su arena
+				m.altos[j] = 0
+				local e, baja = Jugadores.estado(j), plano(m.casa - pos)
+				if e and e.entidad.mover and baja.Magnitude > 1 then
+					e.entidad.mover(baja.Unit * 60, 0.45)
+					Jugadores.aviso(j, `{m.info.nombre} te baja de ahí: ¡pelea de frente!`, "mal", "trepado")
+				end
+			end
 			hay = true
 			peleadores += if m.entidad.usos[j] then 1 else 0
 			if not m.vistos[j] then
@@ -2646,7 +2719,7 @@ local function leToca(m: Enemigo, ahora: number): boolean
 	return otros < A_LA_VEZ
 end
 
-local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
+local function atacarChico(m: Enemigo, pos: Vector3, ahora: number, arriba: boolean)
 	local info = m.info
 	m.golpes += 1
 	m.listo = ahora + info.espera * azar:NextNumber(0.9, 1.25)
@@ -2658,7 +2731,7 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
 		m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + tarda + 0.5
 		return
 	end
-	if info.suelo and m.golpes % 2 == 0 then
+	if info.suelo and m.golpes % 2 == 0 and not arriba then
 		anunciar(m, "suelo", 1)
 		m.ocupado, m.ataca = ahora + 1.1, ahora + 1.1
 		golpeAvisado(m, Vector3.new(pos.X, 0, pos.Z), 7, 1, info.dano, "quemar")
@@ -2666,12 +2739,26 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
 	end
 	anunciar(m, "orbes", 0.6)
 	m.ocupado, m.ataca = ahora + 0.7, ahora + 1
-	local dir = m.mira
+	local dir = if arriba then (pos - m.pos - Vector3.new(0, 3, 0)).Unit else m.mira
 	task.delay(0.6, function()
 		if m.vivo and os.clock() > m.entidad.aturdido then
 			for k = 1, orbes do
 				orbe(m, CFrame.Angles(0, math.rad((k - (orbes + 1) / 2) * 15), 0):VectorToWorldSpace(dir), 45, info.dano, 60)
 			end
+		end
+	end)
+end
+
+-- A quien se le trepa donde no llega, le avienta una piedra.
+local function apedrear(m: Enemigo, j: Player, ahora: number)
+	m.golpes += 1
+	m.listo = ahora + m.info.espera * azar:NextNumber(0.9, 1.25)
+	m.ocupado, m.ataca = ahora + 0.9, ahora + 1
+	anunciar(m, "golpe", 0.6)
+	task.delay(0.6, function()
+		local pos = Jugadores.posicion(j)
+		if pos and m.vivo and os.clock() > m.entidad.aturdido then
+			orbe(m, (pos - m.pos - Vector3.new(0, 3, 0)).Unit, 62, m.info.dano * 0.8, 70, "PIEDRA")
 		end
 	end)
 end
@@ -2755,21 +2842,28 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		return
 	end
 
-	local _, pos = buscar(m)
-	if pos then
+	local quien, pos = buscar(m)
+	if quien and pos then
 		local hacia = plano(pos - m.pos)
 		local d = hacia.Magnitude
 		if d > 0.1 then
 			m.mira = hacia.Unit
 		end
+		local arriba = not jefe and trepado(m, quien, pos, TREPADO, dt) > 0.9
 		if jefe then
 			if ahora > m.listo then
 				ataqueJefe(m, pos, ahora)
 			elseif d > 12 then
 				andar(m, m.mira, rapidez * dt)
 			end
+		elseif arriba and not m.info.orbes then
+			if d < 45 and ahora > m.listo and leToca(m, ahora) then
+				apedrear(m, quien, ahora)
+			elseif d < 16 then -- se aparta para verlo bien
+				andar(m, -m.mira, rapidez * dt)
+			end
 		elseif d < m.info.alcance and ahora > m.listo and leToca(m, ahora) then
-			atacarChico(m, pos, ahora)
+			atacarChico(m, pos, ahora, arriba)
 		elseif m.info.orbes then -- guarda su distancia
 			if d > m.info.alcance * 0.8 then
 				andar(m, m.mira, rapidez * dt)
@@ -4819,6 +4913,8 @@ export type Estado = {
 	modo: string, -- lo que lleva en la mano: "arma", "poder", "objeto" o "" (nada)
 	enMano: string, -- objeto en la mano
 	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
+	combo: { familia: string, van: number, hasta: number }, -- golpes seguidos: con qué, cuántos y hasta cuándo sigue la cadena
+	contra: number, -- hasta cuándo su siguiente golpe es directamente el remate (hizo una esquiva justa)
 	ultima: { [string]: number }, -- límite de frecuencia por acción
 	agresor: Player?, -- quién fue el último que le pegó, y a qué hora
 	agresorHora: number,
@@ -5691,7 +5787,7 @@ local function alEntrar(j: Player)
 	})
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
-		recargas = {}, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
+		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
 	} :: Estado
@@ -5835,7 +5931,7 @@ end
 -- Un ataque puede llegar un poquito antes de tiempo si la conexión tiembla. Se acepta, pero lo adelantado se descuenta
 -- del siguiente: nadie ataca más rápido por eso.
 local TEMBLOR = 0.15
-local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknown)
+local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknown, paso: unknown)
 	local e = estados[j]
 	if not e or type(familia) ~= "string" or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
 		return
@@ -5896,7 +5992,22 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	if tipo == "poder" then
 		Jugadores.mision(j, "cambiar")
 	end
-	e.recargas[id] = math.max(ahora, lista) + h.espera * Botin.Rarezas[rareza].espera
+	-- Golpes seguidos: la cuenta se lleva aquí. A su aparato sólo se le cree que empieza de nuevo (nunca da ventaja) y que ya se
+	-- enteró de su esquiva justa.
+	local espera, combo = h.espera * Botin.Rarezas[rareza].espera, 0
+	if indice == 1 then
+		local C, cadena = Config.Combo, e.combo
+		if ahora < e.contra and paso == C.Golpes then
+			combo, e.contra = C.Golpes, 0
+		elseif paso ~= 1 and cadena.familia == familia and ahora < cadena.hasta then
+			combo = cadena.van % C.Golpes + 1
+		else
+			combo = 1
+		end
+		espera *= if combo == C.Golpes then 1 + C.Descanso else 1
+		cadena.familia, cadena.van, cadena.hasta = familia, combo, math.max(ahora, lista) + espera + C.Olvida + C.Gracia
+	end
+	e.recargas[id] = math.max(ahora, lista) + espera
 	e.ultima.Ritmo = math.max(ahora, ritmo) + 0.25 -- no se pueden soltar todas las habilidades a la vez
 	j:SetAttribute("Energia", math.floor(e.energia))
 
@@ -5913,21 +6024,109 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	local fuerza = 1 + atributo * Config.Jugador.DanoPorPunto + Config.danoNivel(nivel) + Config.danoRework(rework)
 	-- La runa de fuerza y la de ese tipo se suman antes de multiplicar. En la zona roja las parte `Combate.golpear`.
 	fuerza *= 1 + runa(e, "fuerza") + runa(e, tipo)
-	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework)
+	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework, combo)
 end
 
-local function esquivar(j: Player)
+-- ===== Moverse =====
+local function gastar(e: Estado, cuanta: number)
+	e.energia -= cuanta
+	e.jugador:SetAttribute("Energia", math.floor(e.energia))
+end
+local MOVIMIENTOS = { Esquivar = true, EsquivarAtras = true, EsquivarDer = true, EsquivarIzq = true, EsquivarAire = true }
+local function esquivar(j: Player, como: unknown)
 	local e = Jugadores.activo(j)
-	if not e or e.energia < Config.Esquivar.Costo or not Jugadores.permitir(e, "Esquivar", Config.Esquivar.Espera - 0.05) then
+	local E = Config.Esquivar
+	if not e or e.energia < E.Costo or not Jugadores.permitir(e, "Esquivar", E.Espera - 0.05) then
 		return
 	end
-	e.energia -= Config.Esquivar.Costo
-	j:SetAttribute("Energia", math.floor(e.energia))
-	e.entidad.invulnerable = math.max(e.entidad.invulnerable, os.clock() + Config.Esquivar.Invulnerable)
+	gastar(e, E.Costo)
+	local ahora, ent = os.clock(), e.entidad
+	ent.rueda, ent.ruedaJ, ent.justa = ahora + E.Invulnerable, ahora + E.ContraJugador, ahora + E.Justa
 	local pos = Jugadores.posicion(j)
 	if pos then
-		Combate.efecto("esquivar", pos, { quien = j.UserId, pos = pos })
+		Combate.efecto("esquivar", pos, { quien = j.UserId, pos = pos, como = if type(como) == "string" and MOVIMIENTOS[como] then como else "Esquivar" })
 	end
+end
+-- Se quitó justo a tiempo: la esquiva sale gratis y el siguiente golpe es el remate.
+local function esquivaJusta(j: Player)
+	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
+	if e and pos then
+		e.energia = math.min(energiaMaxima(e), e.energia + Config.Esquivar.Costo)
+		e.contra = os.clock() + 2 + Config.Combo.Gracia
+		Combate.efecto("justa", pos, { quien = j.UserId, pos = pos })
+	end
+end
+
+local function saltar(j: Player)
+	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
+	local S = Config.SaltoAire
+	if e and pos and e.energia >= S.Costo and Jugadores.permitir(e, "Saltar", 0.15) then
+		gastar(e, S.Costo)
+		Combate.efecto("saltar", pos, { quien = j.UserId, pos = pos })
+	end
+end
+
+-- El piso donde se puede aparecer yendo de `pos` hacia `punto`: a la vista, sin pasar paredes, con espacio para estar de pie.
+-- Si ahí no se puede, un poco antes.
+local function aterrizar(pos: Vector3, punto: Vector3): Vector3?
+	local va = punto - pos
+	local lejos = math.min(va.Magnitude, Config.PasoVeloz.Alcance + 4) -- 4: con la conexión, aquí se le ve un instante atrás
+	if lejos < 3 then
+		return nil
+	end
+	local dir = va.Unit
+	local ojos = pos + Vector3.new(0, 1.5, 0)
+	local choque = workspace:Raycast(ojos, dir * lejos, Combate.rayos)
+	if choque and choque.Normal.Y < 0.6 then -- una pared: justo antes de ella
+		lejos = math.min(lejos, (choque.Position - ojos).Magnitude - 2.5)
+	end
+	for intento = 0, 3 do
+		local aqui = pos + dir * (lejos - intento * 4)
+		if lejos - intento * 4 < 3 then
+			return nil
+		end
+		local suelo = workspace:Raycast(aqui + Vector3.new(0, 4, 0), Vector3.new(0, -20, 0), Combate.rayos)
+		if suelo and suelo.Normal.Y > 0.6 and suelo.Instance.CanCollide then
+			local pies = suelo.Position
+			local tapa = workspace:Raycast(ojos, pies + Vector3.new(0, 3, 0) - ojos, Combate.rayos)
+			if not tapa and not workspace:Raycast(pies + Vector3.new(0, 0.3, 0), Vector3.new(0, 5.4, 0), Combate.rayos) then
+				return pies
+			end
+		end
+	end
+	return nil
+end
+-- Cuánto se movió desde que se revisó dónde estaba.
+local function brinco(e: Estado, pos: Vector3): number
+	local antes = e.ultimaPos
+	return if antes then Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude else 0
+end
+local function pasoVeloz(j: Player, punto: unknown)
+	local e, pos, h = estados[j], Jugadores.posicion(j), humanoide(j)
+	local P = Config.PasoVeloz
+	if not e or not pos or not h or typeof(punto) ~= "Vector3" or not math.isfinite(punto.X + punto.Y + punto.Z) or e.partida.nivel < P.Nivel then
+		return
+	end
+	local ahora = os.clock()
+	local puede = ahora >= math.max(e.ultima.PasoVeloz or 0, e.quieto, e.entidad.aturdido) and e.energia >= P.Costo
+		and brinco(e, pos) <= math.max(60, e.margen) -- si no, un teletransporte con trampas pasaría por bueno
+	local pies = if puede then aterrizar(pos, punto) else nil
+	if not pies then
+		if Jugadores.permitir(e, "NoSalioPaso", 0.05) then
+			Remotos.NoSalio:FireClient(j, "PasoVeloz")
+		end
+		return
+	end
+	e.ultima.PasoVeloz = ahora + P.Espera - 0.1
+	e.ultima.Ritmo = math.max(e.ultima.Ritmo or 0, ahora + P.SinAtacar)
+	gastar(e, P.Costo)
+	local c = j.Character :: Model
+	local raiz = c:FindFirstChild("HumanoidRootPart") :: BasePart
+	local alto = if h.RigType == Enum.HumanoidRigType.R6 then 3 else h.HipHeight + raiz.Size.Y / 2
+	local llega = pies + Vector3.new(0, alto + 0.1, 0)
+	local dir = Vector3.new(llega.X - pos.X, 0, llega.Z - pos.Z)
+	Jugadores.llevar(e, CFrame.lookAlong(llega, if dir.Magnitude > 0.1 then dir.Unit else raiz.CFrame.LookVector))
+	Combate.efecto("paso", pos, { quien = j.UserId, pos = pos, a = llega })
 end
 
 local function cambiar(j: Player)
@@ -6003,8 +6202,8 @@ local function ticRapido(e: Estado, dt: number)
 	end
 end
 
--- Si alguien se teletransporta con trampas, vuelve a donde estaba. Corriendo, esquivando y embistiendo no se pasa de 50 por
--- segundo: cada segundo se ganan 60 de margen y se juntan hasta 200. Así se perdona una conexión que se congela 7 segundos,
+-- Si alguien se teletransporta con trampas, vuelve a donde estaba. Corriendo, esquivando y embistiendo no se pasa de 60 por
+-- segundo: cada segundo se ganan 70 de margen y se juntan hasta 200. Así se perdona una conexión que se congela 7 segundos,
 -- pero nadie viaja a saltos.
 local function vigilar(e: Estado)
 	local pos = Jugadores.posicion(e.jugador)
@@ -6012,8 +6211,8 @@ local function vigilar(e: Estado)
 	if not pos then
 		return
 	end
-	e.margen = math.min(MARGEN, e.margen + 60)
-	local salto = if antes then Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude else 0
+	e.margen = math.min(MARGEN, e.margen + 70)
+	local salto = brinco(e, pos)
 	if antes and salto > e.margen then
 		e.sospechas += 1
 		if e.sospechas >= 2 then
@@ -6046,6 +6245,9 @@ function Jugadores.iniciar()
 	end
 	Remotos.Usar.OnServerEvent:Connect(usar)
 	Remotos.Esquivar.OnServerEvent:Connect(esquivar)
+	Remotos.Saltar.OnServerEvent:Connect(saltar)
+	Remotos.PasoVeloz.OnServerEvent:Connect(pasoVeloz)
+	Combate.alEsquivar = esquivaJusta
 	Remotos.Cambiar.OnServerEvent:Connect(cambiar)
 	Remotos.Equipar.OnServerEvent:Connect(equipar)
 	Remotos.UsarObjeto.OnServerEvent:Connect(function(j: Player, id: unknown)
@@ -7978,6 +8180,7 @@ export type Enemigo = {
 	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number, recupera: boolean,
 	fase: number, -- 2 desde que se transforma a media vida
 	pelea: number, -- cambia cada vez que la pelea vuelve a empezar: lo que quedó pendiente de la anterior ya no cuenta
+	altos: { [Player]: number }, -- segundos que lleva cada quien parado donde no lo alcanza
 }
 export type Ataque = (m: Enemigo, pos: Vector3, ahora: number, furia: boolean) -> ()
 -- Cómo pelea un jefe. Los ataques se usan en orden.
@@ -10069,12 +10272,14 @@ type Cuadro = { t: number, a: { [string]: CFrame }, e: string? }
 type Activa = {
 	cuadros: { Cuadro }, inicio: number, total: number, fija: boolean, bucle: boolean,
 	golpe: number, real: number, -- momento del impacto en la pose y cuándo ocurre de verdad el daño: se estira la preparación
+	freno: number, -- cuánto se queda clavado en el impacto (sólo si le va a dar a alguien): así se siente que el arma topó
 }
 type Cuerpo = {
 	juntas: { [string]: any }, revisar: number, activa: Activa?, muerto: boolean,
 	desde: { [string]: CFrame }, -- postura en la que estaba al empezar la animación actual (para mezclar)
 	extra: { [string]: CFrame }, base: { [string]: CFrame }, puesto: { [string]: CFrame },
-	guardia: { [string]: CFrame }, combo: number, comboHora: number,
+	guardia: { [string]: CFrame },
+	combo: number, -- en qué golpe seguido va
 	alto: number, -- estatura del avatar (1 = normal)
 }
 
@@ -10169,6 +10374,12 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.32, a = { RightWrist = g(-80), RightShoulder = g(94, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-26, 36), Root = flota(-0.7, -6), RightHip = g(76), RightKnee = g(-70), LeftHip = g(-50) } },
 		{ t = 0.6, a = {}, e = "s" },
 	},
+	PunzadaFuerte = { -- cuarto golpe: se agacha, junta fuerza atrás y se lanza con todo el cuerpo
+		{ t = 0.1, a = { RightWrist = g(-98), RightShoulder = g(18, 0, 34), RightElbow = g(94), LeftShoulder = g(94, 0, 30), Waist = g(-14, -64), Neck = g(6, 48), Root = flota(-1, 0, -20), RightHip = g(34), RightKnee = g(-82), LeftHip = g(66), LeftKnee = g(-86) } },
+		{ t = 0.18, e = "a", a = { RightWrist = g(-78), RightShoulder = g(98, 0, -8), LeftShoulder = g(-72, 0, -40), Waist = g(-34, 46), Neck = g(12, -30), Root = flota(-0.3, -20, 8), RightHip = g(86), RightKnee = g(-58), LeftHip = g(-56), LeftKnee = g(-8) } },
+		{ t = 0.38, a = { RightWrist = g(-78), RightShoulder = g(96, 0, -8), LeftShoulder = g(-68, 0, -42), Waist = g(-30, 46), Neck = g(12, -30), Root = flota(-0.45, -17, 8), RightHip = g(84), RightKnee = g(-62), LeftHip = g(-54), LeftKnee = g(-10) } },
+		{ t = 0.72, a = {}, e = "s" },
+	},
 	-- ===== Martillo =====
 	Mazazo = {
 		{ t = 0.1, a = { RightShoulder = g(165, 0, 52), LeftShoulder = g(140, 0, 0), Waist = g(10, -52), Root = flota(-0.2, 0, -22), RightKnee = g(-40), LeftHip = g(20), LeftKnee = g(-20) } },
@@ -10183,6 +10394,22 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.28, a = { RightWrist = g(-70), RightShoulder = g(165, 0, 72), LeftShoulder = g(118, 0, -36), Waist = g(18, -62), Root = flota(0.5, 6, -48), LeftHip = g(34), LeftKnee = g(-62), RightHip = g(-14) } },
 		{ t = 0.46, a = { RightWrist = g(-70), RightShoulder = g(168, 0, 76), LeftShoulder = g(112, 0, -36), Waist = g(16, -60), Root = flota(0.1, 4, -46), LeftHip = g(26), LeftKnee = g(-36), RightHip = g(-14) } },
 		{ t = 0.85, a = {}, e = "s" },
+	},
+	MazazoGiro = { -- tercero: el martillo lo arrastra una vuelta entera
+		{ t = 0.1, a = { RightWrist = g(-74), RightShoulder = g(74, 0, 84), LeftShoulder = g(58, 0, -30), Waist = g(-12, -46), Root = flota(-0.6, 0, -46), RightHip = g(42), RightKnee = g(-66), LeftHip = g(26), LeftKnee = g(-48) } },
+		{ t = 0.16, e = "a", a = { RightWrist = g(-84), RightShoulder = g(88, 0, 80), LeftShoulder = g(84, 0, -66), Waist = g(-8, -14), Root = flota(0.15, 0, 90), RightKnee = g(-44), LeftKnee = g(-20), LeftHip = g(16) } },
+		{ t = 0.21, e = "l", a = { RightWrist = g(-84), RightShoulder = g(90, 0, 60), LeftShoulder = g(82, 0, -66), Waist = g(-8, 6), Root = flota(0.1, 0, 230), RightHip = g(24), RightKnee = g(-56), LeftKnee = g(-30) } },
+		{ t = 0.27, a = { RightWrist = g(-82), RightShoulder = g(84, 0, 10), LeftShoulder = g(60, 0, -50), Waist = g(-14, 34), Root = flota(-0.5, 0, 359.9), RightHip = g(58), RightKnee = g(-72), LeftHip = g(-30), LeftKnee = g(-16) } },
+		{ t = 0.271, a = { RightWrist = g(-82), RightShoulder = g(84, 0, 10), LeftShoulder = g(60, 0, -50), Waist = g(-14, 34), Root = flota(-0.5), RightHip = g(58), RightKnee = g(-72), LeftHip = g(-30), LeftKnee = g(-16) } },
+		{ t = 0.46, a = { RightWrist = g(-76), RightShoulder = g(76, 0, -20), LeftShoulder = g(40, 0, -48), Waist = g(-14, 48), Root = flota(-0.5, 0, 14), RightHip = g(54), RightKnee = g(-68), LeftHip = g(-28), LeftKnee = g(-16) } },
+		{ t = 0.85, a = {}, e = "s" },
+	},
+	MazazoSalto = { -- cuarto: brinca y parte el piso
+		{ t = 0.09, a = { RightShoulder = g(150, 0, 34), LeftShoulder = g(138, 0, -8), Waist = g(12, -24), Root = flota(1.1, 6), RightHip = g(46), RightKnee = g(-100), LeftHip = g(16), LeftKnee = g(-78) } },
+		{ t = 0.19, e = "s", a = { RightShoulder = g(208, 0, 12), LeftShoulder = g(198, 0, -10), Waist = g(34, -6), Neck = g(18), Root = flota(2.5, 20), RightHip = g(-12), RightKnee = g(-94), LeftHip = g(28), LeftKnee = g(-100) } },
+		{ t = 0.26, e = "a", a = { RightWrist = g(-24), RightShoulder = g(22, 0, -12), LeftShoulder = g(26, 0, 12), Waist = g(-62), Neck = g(12), Root = flota(-0.9, -8), RightHip = g(84), RightKnee = g(-110), LeftHip = g(-12), LeftKnee = g(-66) } },
+		{ t = 0.54, a = { RightWrist = g(-24), RightShoulder = g(22, 0, -12), LeftShoulder = g(26, 0, 12), Waist = g(-54), Neck = g(12), Root = flota(-0.85, -7), RightHip = g(80), RightKnee = g(-104), LeftHip = g(-10), LeftKnee = g(-62) } },
+		{ t = 0.98, a = {}, e = "s" },
 	},
 	Salto = { -- mortal hacia adelante
 		{ t = 0.06, a = { Root = flota(0.6, -40), RightHip = g(70), RightKnee = g(-110), LeftHip = g(60), LeftKnee = g(-100), RightShoulder = g(150, 0, 15), LeftShoulder = g(150, 0, -10), Waist = g(-15) } },
@@ -10217,6 +10444,12 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.27, a = { RightShoulder = g(92, 0, -10), LeftShoulder = g(24, 0, -22), LeftElbow = g(98), Waist = g(-16, 48), Neck = g(4, -36), Root = flota(-0.4, -6, 14), LeftHip = g(55), LeftKnee = g(-52), RightHip = g(-38), RightKnee = g(-10) } },
 		{ t = 0.54, a = {}, e = "s" },
 	},
+	PunoReves = { -- segundo: de revés, con el dorso
+		{ t = 0.07, a = { RightShoulder = g(78, 0, -56), RightElbow = g(74), LeftShoulder = g(40, 0, -30), LeftElbow = g(60), Waist = g(-8, 56), Neck = g(2, -42), Root = flota(-0.4, 0, 22), LeftHip = g(18), LeftKnee = g(-50), RightHip = g(40), RightKnee = g(-54) } },
+		{ t = 0.15, e = "a", a = { RightShoulder = g(92, 0, 28), RightElbow = g(8), LeftShoulder = g(-20, 0, -40), Waist = g(-8, -14), Neck = g(2, 8), Root = flota(-0.25, 0, -12), RightHip = g(48), RightKnee = g(-44), LeftHip = g(-30), LeftKnee = g(-16) } },
+		{ t = 0.27, a = { RightShoulder = g(94, 0, 62), LeftShoulder = g(-24, 0, -44), Waist = g(-4, -44), Neck = g(2, 34), Root = flota(-0.2, 0, -22), RightHip = g(42), RightKnee = g(-40), LeftHip = g(-26), LeftKnee = g(-16) } },
+		{ t = 0.55, a = {}, e = "s" },
+	},
 	PunoGancho = { -- desde abajo, saliendo del piso
 		{ t = 0.08, a = { RightShoulder = g(-28, 0, 30), RightElbow = g(84), LeftShoulder = g(66, 0, 18), LeftElbow = g(84), Waist = g(-36, -46), Neck = g(16, 32), Root = flota(-1, 0, -10), RightHip = g(54), RightKnee = g(-88), LeftHip = g(48), LeftKnee = g(-84) } },
 		{ t = 0.16, e = "a", a = { RightShoulder = g(116, 0, -12), RightElbow = g(72), LeftShoulder = g(-30, 0, -32), Waist = g(10, 38), Neck = g(10, -20), Root = flota(0.7, 8, 16), RightHip = g(40), RightKnee = g(-80), LeftHip = g(-14), LeftKnee = g(-12) } },
@@ -10250,6 +10483,12 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.28, a = { Root = flota(0.4, -3), RightShoulder = g(94, 0, -4), LeftShoulder = g(94, 0, 4), Waist = g(-14), RightHip = g(30), RightKnee = g(-55), LeftHip = g(-15) } },
 		{ t = 0.55, a = {}, e = "s" },
 	},
+	SoltarDoble = { -- cuarto: junta las dos manos en el pecho y empuja con todo el cuerpo
+		{ t = 0.07, a = { RightShoulder = g(38, 0, 22), RightElbow = g(106), LeftShoulder = g(38, 0, -22), LeftElbow = g(106), Waist = g(16, -14), Neck = g(6, 10), Root = flota(0.35, 12, -8), RightHip = g(18), RightKnee = g(-72), LeftHip = g(46), LeftKnee = g(-70) } },
+		{ t = 0.14, e = "a", a = { RightShoulder = g(96, 0, -10), LeftShoulder = g(96, 0, 10), Waist = g(-28, 4), Neck = g(14), Root = flota(-0.45, -14), RightHip = g(-42), RightKnee = g(-12), LeftHip = g(74), LeftKnee = g(-62) } },
+		{ t = 0.34, a = { RightShoulder = g(108, 0, -4), LeftShoulder = g(108, 0, 4), Waist = g(-18, 2), Neck = g(10), Root = flota(-0.4, -8), RightHip = g(-36), RightKnee = g(-14), LeftHip = g(66), LeftKnee = g(-58) } },
+		{ t = 0.64, a = {}, e = "s" },
+	},
 	-- ===== Arco: el derecho sostiene, el izquierdo tensa =====
 	Disparar = {
 		{ t = 0.05, a = { Root = flota(-0.1, 0, 58), RightShoulder = g(90, 0, 56), LeftShoulder = g(88, 0, 58), LeftElbow = g(15), Neck = g(0, -54), LeftHip = g(-14), RightHip = g(16) } },
@@ -10264,6 +10503,22 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.18, a = { Root = flota(1.5, 20, 54), RightShoulder = g(86, 0, 56), LeftShoulder = g(84, 0, -86), LeftElbow = g(50), Waist = g(2, 12), Neck = g(-8, -52), RightHip = g(40), RightKnee = g(-80), LeftHip = g(0), LeftKnee = g(-50) } },
 		{ t = 0.34, e = "a", a = { Root = flota(-0.5, 0, 40), RightShoulder = g(70, 0, 40), LeftShoulder = g(40, 0, -50), Waist = g(-16), Neck = g(0, -30), RightHip = g(45), RightKnee = g(-75), LeftHip = g(20), LeftKnee = g(-60) } },
 		{ t = 0.6, a = {}, e = "s" },
+	},
+	DispararBajo = { -- tercero: con una rodilla en el piso
+		{ t = 0.05, a = { Root = flota(-1, 0, 54), RightShoulder = g(88, 0, 56), LeftShoulder = g(86, 0, 56), LeftElbow = g(18), Neck = g(0, -52), RightHip = g(70), RightKnee = g(-90), LeftHip = g(-6), LeftKnee = g(-84) } },
+		{ t = 0.14, e = "s", a = { Root = flota(-1.3, 0, 60), RightShoulder = g(92, 0, 60), LeftShoulder = g(90, 0, -18), LeftElbow = g(128), Waist = g(2, 8), Neck = g(0, -56), RightHip = g(86), RightKnee = g(-98), LeftHip = g(-10), LeftKnee = g(-98) } },
+		{ t = 0.18, a = { Root = flota(-1.2, 2, 56), RightShoulder = g(96, 0, 58), LeftShoulder = g(84, 0, -84), LeftElbow = g(52), Waist = g(8, 12), Neck = g(0, -54), RightHip = g(84), RightKnee = g(-96), LeftHip = g(-10), LeftKnee = g(-96) } },
+		{ t = 0.32, a = { Root = flota(-1.2, 1, 56), RightShoulder = g(91, 0, 58), LeftShoulder = g(76, 0, -86), LeftElbow = g(45), Waist = g(4, 12), Neck = g(0, -54), RightHip = g(84), RightKnee = g(-96), LeftHip = g(-10), LeftKnee = g(-96) } },
+		{ t = 0.6, a = {}, e = "s" },
+	},
+	DispararGiro = { -- cuarto: da la vuelta en el aire y suelta la flecha cargada
+		{ t = 0.045, a = { Root = flota(0.9, 0, -110), RightShoulder = g(80, 0, 70), LeftShoulder = g(80, 0, -60), RightKnee = g(-60), LeftKnee = g(-30) } },
+		{ t = 0.09, e = "l", a = { Root = flota(1.7, 0, -230), RightShoulder = g(88, 0, 62), LeftShoulder = g(88, 0, -10), LeftElbow = g(60), RightHip = g(30), RightKnee = g(-86), LeftKnee = g(-50) } },
+		{ t = 0.14, e = "l", a = { Root = flota(1.9, 6, -299), RightShoulder = g(92, 0, 60), LeftShoulder = g(90, 0, -20), LeftElbow = g(130), Waist = g(2, 8), Neck = g(-6, -56), RightHip = g(48), RightKnee = g(-98), LeftHip = g(4), LeftKnee = g(-66) } },
+		{ t = 0.141, a = { Root = flota(1.9, 6, 61), RightShoulder = g(92, 0, 60), LeftShoulder = g(90, 0, -20), LeftElbow = g(130), Waist = g(2, 8), Neck = g(-6, -56), RightHip = g(48), RightKnee = g(-98), LeftHip = g(4), LeftKnee = g(-66) } },
+		{ t = 0.18, a = { Root = flota(1.7, 22, 54), RightShoulder = g(98, 0, 56), LeftShoulder = g(84, 0, -88), LeftElbow = g(46), Waist = g(8, 12), Neck = g(-8, -52), RightHip = g(40), RightKnee = g(-84), LeftHip = g(0), LeftKnee = g(-50) } },
+		{ t = 0.36, e = "a", a = { Root = flota(-0.7, 0, 42), RightShoulder = g(72, 0, 42), LeftShoulder = g(40, 0, -50), Waist = g(-18), Neck = g(0, -30), RightHip = g(52), RightKnee = g(-82), LeftHip = g(20), LeftKnee = g(-64) } },
+		{ t = 0.66, a = {}, e = "s" },
 	},
 	Alzar = {
 		{ t = 0.16, a = { RightShoulder = g(40, 0, -30), LeftShoulder = g(40, 0, 30), RightElbow = g(80), LeftElbow = g(80), Waist = g(-30), Neck = g(-18), Root = flota(-0.6), RightKnee = g(-60), LeftKnee = g(-60), RightHip = g(38), LeftHip = g(38) } },
@@ -10310,6 +10565,53 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.32, a = { Root = g(-359.9), Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
 		{ t = 0.321, a = { Waist = g(-15), RightHip = g(40), LeftHip = g(40), RightKnee = g(-50), LeftKnee = g(-50) } },
 		{ t = 0.45, a = {} },
+	},
+	EsquivarAtras = { -- mortal hacia atrás, sin perder de vista al rival
+		{ t = 0.07, a = { Root = flota(1.2, 80), Waist = g(16), Neck = g(18), RightShoulder = g(168, 0, 14), LeftShoulder = g(168, 0, -14), RightHip = g(20), LeftHip = g(20), RightKnee = g(-40), LeftKnee = g(-40) } },
+		{ t = 0.15, e = "l", a = { Root = flota(2, 205), Waist = g(-30), Neck = g(-20), RightShoulder = g(120, 0, 10), LeftShoulder = g(120, 0, -10), RightHip = g(96), LeftHip = g(96), RightKnee = g(-104), LeftKnee = g(-104) } },
+		{ t = 0.26, e = "l", a = { Root = flota(0.9, 345), Waist = g(-20), RightShoulder = g(40, 0, 50), LeftShoulder = g(40, 0, -50), RightHip = g(66), LeftHip = g(40), RightKnee = g(-70), LeftKnee = g(-80) } },
+		{ t = 0.31, a = { Root = flota(-0.7, 359.9), Waist = g(-26), Neck = g(16), RightShoulder = g(20, 0, 60), LeftShoulder = g(50, 0, -40), RightHip = g(70), RightKnee = g(-92), LeftHip = g(-14), LeftKnee = g(-50) } },
+		{ t = 0.311, a = { Root = flota(-0.7), Waist = g(-26), Neck = g(16), RightShoulder = g(20, 0, 60), LeftShoulder = g(50, 0, -40), RightHip = g(70), RightKnee = g(-92), LeftHip = g(-14), LeftKnee = g(-50) } },
+		{ t = 0.5, a = {}, e = "s" },
+	},
+	EsquivarDer = { -- gira de lado, como un trompo acostado
+		{ t = 0.07, a = { Root = flota(1.2, -14, 0, -88), Waist = g(-26), RightShoulder = g(70, 0, -10), LeftShoulder = g(70, 0, 10), RightElbow = g(70), LeftElbow = g(70), RightHip = g(70), LeftHip = g(56), RightKnee = g(-96), LeftKnee = g(-90) } },
+		{ t = 0.17, e = "l", a = { Root = flota(1.8, -14, 0, -222), Waist = g(-34), Neck = g(-20), RightShoulder = g(76, 0, -14), LeftShoulder = g(76, 0, 14), RightElbow = g(80), LeftElbow = g(80), RightHip = g(94), LeftHip = g(94), RightKnee = g(-108), LeftKnee = g(-108) } },
+		{ t = 0.29, a = { Root = flota(-0.6, 0, 0, -359.9), Waist = g(-24, 20), RightShoulder = g(30, 0, 66), LeftShoulder = g(50, 0, -30), RightHip = g(30, 0, 34), RightKnee = g(-40), LeftHip = g(56), LeftKnee = g(-92) } },
+		{ t = 0.291, a = { Root = flota(-0.6), Waist = g(-24, 20), RightShoulder = g(30, 0, 66), LeftShoulder = g(50, 0, -30), RightHip = g(30, 0, 34), RightKnee = g(-40), LeftHip = g(56), LeftKnee = g(-92) } },
+		{ t = 0.48, a = {}, e = "s" },
+	},
+	EsquivarIzq = {
+		{ t = 0.07, a = { Root = flota(1.2, -14, 0, 88), Waist = g(-26), RightShoulder = g(70, 0, -10), LeftShoulder = g(70, 0, 10), RightElbow = g(70), LeftElbow = g(70), RightHip = g(56), LeftHip = g(70), RightKnee = g(-90), LeftKnee = g(-96) } },
+		{ t = 0.17, e = "l", a = { Root = flota(1.8, -14, 0, 222), Waist = g(-34), Neck = g(-20), RightShoulder = g(76, 0, -14), LeftShoulder = g(76, 0, 14), RightElbow = g(80), LeftElbow = g(80), RightHip = g(94), LeftHip = g(94), RightKnee = g(-108), LeftKnee = g(-108) } },
+		{ t = 0.29, a = { Root = flota(-0.6, 0, 0, 359.9), Waist = g(-24, -20), RightShoulder = g(50, 0, 30), LeftShoulder = g(30, 0, -66), LeftHip = g(30, 0, -34), LeftKnee = g(-40), RightHip = g(56), RightKnee = g(-92) } },
+		{ t = 0.291, a = { Root = flota(-0.6), Waist = g(-24, -20), RightShoulder = g(50, 0, 30), LeftShoulder = g(30, 0, -66), LeftHip = g(30, 0, -34), LeftKnee = g(-40), RightHip = g(56), RightKnee = g(-92) } },
+		{ t = 0.48, a = {}, e = "s" },
+	},
+	EsquivarAire = { -- sale disparado casi acostado, con los brazos atrás
+		{ t = 0.06, a = { Root = flota(0.4, -62), Waist = g(6), Neck = g(44), RightShoulder = g(-34, 0, 26), LeftShoulder = g(-34, 0, -26), RightHip = g(64), RightKnee = g(-96), LeftHip = g(-8), LeftKnee = g(-14) } },
+		{ t = 0.22, e = "l", a = { Root = flota(0.4, -70), Waist = g(8), Neck = g(48), RightShoulder = g(-46, 0, 20), LeftShoulder = g(-46, 0, -20), RightHip = g(10), RightKnee = g(-30), LeftHip = g(-10), LeftKnee = g(-10) } },
+		{ t = 0.42, a = {}, e = "s" },
+	},
+	-- Saltos en el aire: mortal hacia adelante y, el segundo, un giro con los brazos abiertos.
+	SaltoAire = {
+		{ t = 0.07, a = { Root = flota(0.3, -80), Waist = g(-34), Neck = g(-20), RightHip = g(92), LeftHip = g(92), RightKnee = g(-112), LeftKnee = g(-112), RightShoulder = g(76), LeftShoulder = g(76), RightElbow = g(50), LeftElbow = g(50) } },
+		{ t = 0.2, e = "l", a = { Root = flota(0.5, -230), Waist = g(-36), Neck = g(-24), RightHip = g(98), LeftHip = g(98), RightKnee = g(-114), LeftKnee = g(-114), RightShoulder = g(76), LeftShoulder = g(76), RightElbow = g(60), LeftElbow = g(60) } },
+		{ t = 0.33, e = "l", a = { Root = flota(0.2, -359.9), Waist = g(10), Neck = g(10), RightHip = g(30), RightKnee = g(-60), LeftHip = g(-10), LeftKnee = g(-24), RightShoulder = g(130, 0, 60), LeftShoulder = g(130, 0, -60) } },
+		{ t = 0.331, a = { Root = flota(0.2), Waist = g(10), Neck = g(10), RightHip = g(30), RightKnee = g(-60), LeftHip = g(-10), LeftKnee = g(-24), RightShoulder = g(130, 0, 60), LeftShoulder = g(130, 0, -60) } },
+		{ t = 0.6, a = {}, e = "s" },
+	},
+	SaltoAireDos = {
+		{ t = 0.07, a = { Root = flota(0.2, -10, 120), Waist = g(-6, 20), RightShoulder = g(60, 0, 80), LeftShoulder = g(60, 0, -80), RightHip = g(40), RightKnee = g(-90), LeftHip = g(-6), LeftKnee = g(-20) } },
+		{ t = 0.18, e = "l", a = { Root = flota(0.4, -6, 262), RightShoulder = g(120, 0, 50), LeftShoulder = g(120, 0, -50), RightHip = g(46), RightKnee = g(-100), LeftHip = g(-8), LeftKnee = g(-14) } },
+		{ t = 0.29, e = "l", a = { Root = flota(0.3, 0, 359.9), Waist = g(12), Neck = g(8), RightShoulder = g(160, 0, 40), LeftShoulder = g(160, 0, -40), RightHip = g(34), RightKnee = g(-84), LeftHip = g(-12), LeftKnee = g(-20) } },
+		{ t = 0.291, a = { Root = flota(0.3), Waist = g(12), Neck = g(8), RightShoulder = g(160, 0, 40), LeftShoulder = g(160, 0, -40), RightHip = g(34), RightKnee = g(-84), LeftHip = g(-12), LeftKnee = g(-20) } },
+		{ t = 0.58, a = {}, e = "s" },
+	},
+	PasoVeloz = { -- aparece agachado, frenando con una mano en el piso
+		{ t = 0.02, a = { Root = flota(-1.2, -16, 20), Waist = g(-34, 24), Neck = g(30, -30), RightShoulder = g(-50, 0, 40), LeftShoulder = g(66, 0, -24), RightHip = g(88), RightKnee = g(-112), LeftHip = g(-36, 0, -20), LeftKnee = g(-20) } },
+		{ t = 0.2, a = { Root = flota(-1.1, -12, 16), Waist = g(-30, 22), Neck = g(28, -28), RightShoulder = g(-46, 0, 42), LeftShoulder = g(60, 0, -26), RightHip = g(84), RightKnee = g(-108), LeftHip = g(-34, 0, -20), LeftKnee = g(-22) } },
+		{ t = 0.42, a = {}, e = "s" },
 	},
 	Beber = {
 		{ t = 0.18, a = { RightShoulder = g(105, 0, -18), RightElbow = g(95), RightWrist = g(-30), Neck = g(5) } },
@@ -10517,20 +10819,22 @@ local POSES: { [string]: { Cuadro } } = {
 -- Momento (en la pose) en que pega: se ajusta para que coincida con el daño de cada ataque.
 local GOLPE: { [string]: number } = {
 	Tajo = 0.11, TajoInverso = 0.11, TajoBajo = 0.11, TajoAlto = 0.13, ["TajoAlto+"] = 0.18, TajoFuerte = 0.29, ["TajoFuerte+"] = 0.3,
-	Giro = 0.14, ["Giro+"] = 0.12, Punzada = 0.13, PunzadaAlta = 0.13, PunzadaGiro = 0.14, Mazazo = 0.225, MazazoInverso = 0.2,
+	Giro = 0.14, ["Giro+"] = 0.12, Punzada = 0.13, PunzadaAlta = 0.13, PunzadaGiro = 0.14, PunzadaFuerte = 0.17,
+	Mazazo = 0.225, MazazoInverso = 0.2, MazazoGiro = 0.2, MazazoSalto = 0.25,
 	GolpeSuelo = 0.3, ["GolpeSuelo+"] = 0.3, Ascendente = 0.2, ["Ascendente+"] = 0.2,
-	Puno = 0.13, PunoGancho = 0.15, PunoMazo = 0.15,
-	Soltar = 0.1, SoltarReves = 0.1, SoltarGiro = 0.11, ["SoltarGiro+"] = 0.12, Disparar = 0.16, DispararAlto = 0.16,
+	Puno = 0.13, PunoReves = 0.13, PunoGancho = 0.15, PunoMazo = 0.15,
+	Soltar = 0.1, SoltarReves = 0.1, SoltarGiro = 0.11, ["SoltarGiro+"] = 0.12, SoltarDoble = 0.13,
+	Disparar = 0.16, DispararAlto = 0.16, DispararBajo = 0.16, DispararGiro = 0.16,
 	Alzar = 0.6, ["Alzar+"] = 0.6, Explosion = 0.3, ["Explosion+"] = 0.3, Cargar = 0.88, Invocar = 0.78,
 }
--- Los golpes básicos encadenan movimientos distintos: así se siente un combo.
+-- Golpes seguidos: cada uno con su movimiento, y el cuarto es el remate (ver Config.Combo).
 local COMBO: { [string]: { string } } = {
 	Tajo = { "Tajo", "TajoInverso", "TajoBajo", "TajoAlto" },
-	Punzada = { "Punzada", "PunzadaAlta", "PunzadaGiro" },
-	Mazazo = { "Mazazo", "MazazoInverso" },
-	Puno = { "Puno", "PunoGancho", "PunoMazo" },
-	Soltar = { "Soltar", "SoltarReves", "SoltarGiro" },
-	Disparar = { "Disparar", "DispararAlto" },
+	Punzada = { "Punzada", "PunzadaAlta", "PunzadaGiro", "PunzadaFuerte" },
+	Mazazo = { "Mazazo", "MazazoInverso", "MazazoGiro", "MazazoSalto" },
+	Puno = { "Puno", "PunoReves", "PunoGancho", "PunoMazo" },
+	Soltar = { "Soltar", "SoltarReves", "SoltarGiro", "SoltarDoble" },
+	Disparar = { "Disparar", "DispararAlto", "DispararBajo", "DispararGiro" },
 }
 
 -- Postura mientras llevas cada cosa en la mano (se suma a caminar, saltar y estar quieto).
@@ -10584,18 +10888,18 @@ local function preparar(personaje: Model): Cuerpo
 	end
 	local c: Cuerpo = {
 		juntas = {}, revisar = 0, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
-		guardia = {}, combo = 0, comboHora = 0, alto = estatura(personaje),
+		guardia = {}, combo = 1, alto = estatura(personaje),
 	}
 	buscarJuntas(personaje, c)
 	cuerpos[personaje] = c
 	return c
 end
 
-local function empezar(c: Cuerpo, cuadros: { Cuadro }, golpe: number, real: number, fija: boolean, bucle: boolean)
+local function empezar(c: Cuerpo, cuadros: { Cuadro }, golpe: number, real: number, fija: boolean, bucle: boolean, freno: number?)
 	c.desde = table.clone(c.extra)
 	c.activa = {
-		cuadros = cuadros, inicio = os.clock(), fija = fija, bucle = bucle, golpe = golpe, real = real,
-		total = cuadros[#cuadros].t - golpe + real,
+		cuadros = cuadros, inicio = os.clock(), fija = fija, bucle = bucle, golpe = golpe, real = real, freno = freno or 0,
+		total = cuadros[#cuadros].t - golpe + real + (freno or 0),
 	}
 end
 
@@ -10620,16 +10924,15 @@ local function exagerar(pose: string): { Cuadro }
 end
 
 -- Con `despierta` usa la versión del rework. `retraso` = segundos hasta el daño: la preparación se ajusta a ese tiempo.
-function Animaciones.tocar(personaje: Model, pose: string, despierta: boolean?, retraso: number?)
+-- `paso`: qué golpe seguido es (1 a 4). `freno`: segundos que se queda clavado al pegar.
+function Animaciones.tocar(personaje: Model, pose: string, despierta: boolean?, retraso: number?, paso: number?, freno: number?)
 	local c = preparar(personaje)
 	if c.muerto or not POSES[pose] then
 		return
 	end
 	local pasos = COMBO[pose]
 	if pasos then
-		local ahora = os.clock()
-		c.combo = if ahora - c.comboHora < 1.2 then c.combo % #pasos + 1 else 1
-		c.comboHora = ahora
+		c.combo = math.clamp(paso or 1, 1, #pasos)
 		pose = pasos[c.combo]
 	end
 	local cuadros = POSES[pose]
@@ -10643,7 +10946,7 @@ function Animaciones.tocar(personaje: Model, pose: string, despierta: boolean?, 
 	end
 	local golpe = GOLPE[pose]
 	if golpe and retraso and retraso > 0 then
-		empezar(c, cuadros, golpe, retraso, false, false)
+		empezar(c, cuadros, golpe, retraso, false, false, freno)
 	else
 		empezar(c, cuadros, 0, 0, false, false)
 	end
@@ -10652,7 +10955,7 @@ end
 -- Número de golpe dentro del combo (los efectos lo usan para inclinar cada corte igual que el cuerpo).
 function Animaciones.paso(personaje: Model?): number
 	local c = if personaje then cuerpos[personaje] else nil
-	return if c then math.max(1, c.combo) else 1
+	return if c then c.combo else 1
 end
 
 -- Se queda repitiendo una pose hasta `soltar`.
@@ -10737,7 +11040,7 @@ local function mover(c: Cuerpo, ahora: number)
 			c.activa = nil
 			a = nil
 		elseif a.real > 0 then -- la preparación se estira o se encoge; después del golpe sigue normal
-			t = if t < a.real then t * a.golpe / a.real else a.golpe + (t - a.real)
+			t = if t < a.real then t * a.golpe / a.real else a.golpe + math.max(0, t - a.real - a.freno)
 		end
 	end
 	for nombre, junta in c.juntas do
@@ -10800,9 +11103,9 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Materiales = require(Compartido:WaitForChild("Materiales"))
-local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
+local Pixel = require(script.Parent:WaitForChild("Pixel"))
 
 local azar, parte, animar, desvanecer, luego = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer, Dibujo.luego
 local particulas, destello, onda, aro, mediaLuna = Dibujo.particulas, Dibujo.destello, Dibujo.onda, Dibujo.aro, Dibujo.mediaLuna
@@ -10999,7 +11302,7 @@ end
 -- ===== Un efecto propio para cada habilidad =====
 export type Datos = {
 	pos: Vector3, dir: Vector3, punto: Vector3, largo: number, color: Color3, color2: Color3, radio: number, alcance: number,
-	quien: Model?, rework: number,
+	quien: Model?, rework: number, combo: number,
 }
 -- Dónde está ahora quien ataca (para seguirlo mientras duran los golpes).
 local function centroDe(d: Datos): Vector3
@@ -11013,7 +11316,7 @@ local function mirando(d: Datos, inclinado: number): CFrame
 end
 -- Los golpes básicos alternan de lado, igual que la animación.
 local function otroLado(d: Datos): number
-	return if Animaciones.paso(d.quien) % 2 == 1 then 1 else -1
+	return if d.combo % 2 == 1 then 1 else -1
 end
 -- Alas de luz pegadas a la espalda: vuelan con quien embiste. `alto` = altura de la pluma de arriba.
 local function alas(d: Datos, tam: number, alto: number, color: Color3, color2: Color3, t: number)
@@ -12072,10 +12375,6 @@ local CERCA: { [string]: (Datos) -> () } = {
 		anillo(atravesado(p + d.dir * 2, d.dir), 0.5, 3.4 + d.rework, 0.6, d.color2, 0.22)
 		estrella(p, 4.6 + d.rework, d.color, 0.2, 8, azar:NextNumber(0, 45))
 		escombros(p + d.dir * 2, Color3.fromRGB(72, 74, 86), 4 + d.rework * 2, 4)
-		if Animaciones.paso(d.quien) == 3 then -- el mazazo parte el piso
-			grietas(p, 6, d.color, 5)
-			sacudir(0.2, p)
-		end
 		sonido("golpazo", d.pos, 1.5, 0.8)
 		sonido("rocas", d.pos, 1.7, 0.4)
 	end,
@@ -12110,6 +12409,49 @@ local CERCA: { [string]: (Datos) -> () } = {
 		sonido("magia", d.pos, 2.2, 0.3)
 	end,
 }
+
+-- ===== El cuarto golpe seguido =====
+-- Encima de lo suyo: dos cortes enormes cruzados (o un tiro con doble anillo) y cuadritos que salen disparados hacia adelante.
+local PARTEN = { Martillo = true, Runas = true } -- éstos parten el piso
+local function cierre(d: Datos, familia: string, forma: string, espera: number)
+	task.wait(math.max(0, espera - 0.03))
+	local c = centroDe(d)
+	local tonos = { BLANCO, d.color2, d.color, d.color }
+	if forma == "proyectil" then
+		local boca = c + d.dir * 3
+		for i = 0, 2 do
+			anillo(atravesado(boca + d.dir * i * 1.8, d.dir), 0.8, 6 - i * 1.5, 0.9, if i == 1 then d.color2 else d.color, 0.32)
+		end
+		estrella(boca, 6, d.color2, 0.2, 8, azar:NextNumber(0, 45))
+		Pixel.cubos(boca, 12, tonos, 30, 0.6, 0.55, { hacia = d.dir, abre = 0.8 })
+	elseif forma == "linea" then
+		local fin = c + d.dir * d.alcance
+		trazo({ c + d.dir * 2, c:Lerp(fin, 0.6), fin }, 3, d.color, d.color2, 0.03, 0.26, nil, function(f)
+			return if f < 0.99 then 0.5 + f * 0.5 else 0
+		end)
+		trazo({ c + d.dir * 2, c:Lerp(fin, 0.6), fin }, 0.9, BLANCO, BLANCO, 0.03, 0.22)
+		for i = 1, 3 do
+			anillo(atravesado(c:Lerp(fin, i * 0.28), d.dir), 0.6, 5.6 - i, 0.7, if i == 2 then d.color2 else d.color, 0.26 + i * 0.04)
+		end
+		estrella(fin, 6, d.color, 0.22, 8, azar:NextNumber(0, 45))
+		Pixel.cubos(fin - d.dir * 2, 14, tonos, 36, 0.65, 0.55, { hacia = d.dir, abre = 0.45 })
+	else
+		-- un corte grande de su color y otro, fino y blanco, que lo cruza: se ve la equis sin tapar a los que pelean
+		local radio = math.clamp(d.alcance * 0.95, 9, 15)
+		mediaLuna(mirando(d, 42), radio, -92, 92, d.color, d.color2, 2.4, 0.24)
+		arco(mirando(d, -42), radio - 0.8, 96, -96, 0.8, BLANCO, d.color2, 0.3)
+		anillo(CFrame.new(c.X, 0.6, c.Z), 2, radio, 0.7, d.color, 0.3)
+		Pixel.cubos(c + d.dir * radio * 0.6, 18, tonos, 40, 0.75, 0.62, { hacia = d.dir + ARRIBA * 0.25, abre = 0.6 })
+		if PARTEN[familia] then
+			local p = c + d.dir * radio * 0.55
+			grietas(p, 9, d.color, 8)
+			escombros(p, Color3.fromRGB(78, 74, 84), 8, 7)
+		end
+	end
+	sonido("golpazo", c, 1.25, 0.7)
+	sonido("filo", c, 0.75, 0.8)
+	sacudir(0.45, c)
+end
 
 -- ===== Reworks =====
 -- Remate del Rework II: cada reliquia termina a su manera.
@@ -12289,8 +12631,8 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 	end
 end
 
--- `cerca`: es el golpe básico de un poder con su arma.
-function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean, cerca: boolean?)
+-- `cerca`: es el golpe básico de un poder con su arma. `combo`: qué golpe seguido es (1 a 4).
+function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean, cerca: boolean?, combo: number?)
 	local f = Habilidades.Familias[familia]
 	local fn = if cerca then CERCA[familia] else VFX[familia] and VFX[familia][indice]
 	if not f or not fn then
@@ -12330,10 +12672,16 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 			estrella(boca, 3 + indice, color2, 0.16, 4, azar:NextNumber(0, 90))
 		end)
 	end
-	task.spawn(fn, {
+	local fuerte = combo == Config.Combo.Golpes
+	local crece = area * (if fuerte then Config.Combo.Area else 1)
+	local d: Datos = {
 		pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = color, color2 = color2,
-		radio = h.radio * area, alcance = if h.forma == "cono" then h.alcance * area else h.alcance, quien = quien, rework = rework,
-	})
+		radio = h.radio * crece, alcance = if h.forma == "cono" then h.alcance * crece else h.alcance, quien = quien, rework = rework, combo = combo or 1,
+	}
+	task.spawn(fn, d)
+	if fuerte then
+		task.spawn(cierre, d, familia, h.forma, h.retraso or 0.1)
+	end
 end
 
 -- ===== Proyectiles =====
@@ -12897,6 +13245,13 @@ function Cine.cargar(propio: boolean, color: Color3, retraso: number, fuerte: bo
 	end)
 end
 
+-- Un tirón corto que se acomoda solo: positivo abre la vista (rapidez), negativo la acerca (un golpe que pesa).
+function Cine.tiron(grados: number)
+	if math.abs(grados) > math.abs(zoom) then
+		zoom = grados
+	end
+end
+
 -- ===== Cámara dirigida =====
 local director: ((number) -> (CFrame, number))? = nil
 local directorDesde = 0
@@ -13132,6 +13487,10 @@ local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
 local testigo = { toques = 0, botones = 0, ataques = 0, conecto = 0, cerca = 999 }
 local conecto = 0 -- golpes que ya le diste a alguien: con 3 deja de salir el letrero que enseña a golpear
+local remato = false -- ya le salió el cuarto golpe seguido: deja de salir el letrero que lo enseña
+-- Golpes seguidos: con qué, cuántos lleva y hasta cuándo sigue la cadena. El servidor lleva su propia cuenta con las mismas reglas.
+local cadena = { familia = "", van = 0, hasta = 0 }
+local contra = 0 -- hizo una esquiva justa: hasta entonces, su siguiente golpe es directamente el cuarto
 local girarHasta = 0
 local mirar = Vector3.new(0, 0, -1)
 
@@ -13146,6 +13505,12 @@ local function miCuerpo(): (Model?, BasePart?, Humanoid?)
 end
 
 -- ===== Mover el propio personaje (esquivas, embestidas y empujones) =====
+local function sinImpulso(r: BasePart) -- corta el empujón que traiga
+	local viejo = r:FindFirstChild("Impulso")
+	if viejo then
+		viejo:Destroy()
+	end
+end
 local function impulso(velocidad: Vector3, duracion: number)
 	local _, r = miCuerpo()
 	if not r then
@@ -13158,10 +13523,7 @@ local function impulso(velocidad: Vector3, duracion: number)
 		nuevo.Parent = r
 		a = nuevo
 	end
-	local viejo = r:FindFirstChild("Impulso")
-	if viejo then
-		viejo:Destroy()
-	end
+	sinImpulso(r)
 	local v = Instance.new("LinearVelocity")
 	v.Name = "Impulso"
 	v.Attachment0 = a :: Attachment
@@ -13208,6 +13570,26 @@ local function pared(desde: Vector3, trazo: Vector3): Vector3?
 	rayos.FilterDescendantsInstances = { mapa }
 	local choque = workspace:Raycast(desde, trazo, rayos)
 	return if choque then choque.Position else nil
+end
+-- Hacia dónde apunta el ratón y lo que se ve ahí. Las paredes invisibles no cuentan: con una a la espalda, la cámara queda
+-- detrás de ella y los golpes saldrían para atrás.
+local function bajoElRaton(cam: Camera): (Ray, Vector3?)
+	local m = UserInputService:GetMouseLocation()
+	local rayo = cam:ViewportPointToRay(m.X, m.Y)
+	local mapa, desde = workspace:FindFirstChild("Mapa"), rayo.Origin
+	if mapa then
+		rayos.FilterDescendantsInstances = { mapa }
+		for _ = 1, 8 do
+			local choque = workspace:Raycast(desde, rayo.Direction * 500, rayos)
+			if not choque then
+				break
+			elseif choque.Instance.Transparency < 0.9 then
+				return rayo, choque.Position
+			end
+			desde = choque.Position + rayo.Direction * 0.05
+		end
+	end
+	return rayo, nil
 end
 local function aplanar(v: Vector3, siNo: Vector3): Vector3
 	local p = Vector3.new(v.X, 0, v.Z)
@@ -13305,9 +13687,7 @@ end
 local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): Vector3
 	local cam = workspace.CurrentCamera
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
-		local m = UserInputService:GetMouseLocation()
-		local rayo = cam:ViewportPointToRay(m.X, m.Y)
-		local suelo = pared(rayo.Origin, rayo.Direction * 500)
+		local rayo, suelo = bajoElRaton(cam)
 		-- sobre el cuerpo de un rival cuenta él, no el suelo que hay detrás
 		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500, 1)
 		return if rival then rival.pieza.Position else suelo or r.Position + rayo.Direction * 60
@@ -13386,6 +13766,14 @@ local function usar(i: number)
 	end
 	local punto = apuntar(r, h, cuerpo.MoveDirection)
 	local espera = h.espera * Botin.Rarezas[rareza].espera
+	local C, paso = Config.Combo, nil :: number?
+	if i == 1 then
+		local sigue = cadena.familia == familia and ahora < cadena.hasta
+		local este = if ahora < contra then C.Golpes elseif sigue then cadena.van % C.Golpes + 1 else 1
+		espera *= if este == C.Golpes then 1 + C.Descanso else 1
+		cadena.familia, cadena.van, cadena.hasta = familia, este, ahora + espera + C.Olvida
+		paso, contra = este, 0
+	end
 	recargas[familia .. i] = { fin = ahora + espera, total = espera }
 	ritmo = ahora + 0.28
 	local hacia = Vector3.new(punto.X - r.Position.X, 0, punto.Z - r.Position.Z)
@@ -13394,21 +13782,32 @@ local function usar(i: number)
 		girarHasta = ahora + 0.3
 	end
 	local rework = Interfaz.rework(familia, i)
+	local area = Config.areaRework(rework) * (if paso == C.Golpes then C.Area else 1)
+	local freno = 0 -- si le va a dar a alguien, el arma se queda clavada un instante: se siente el golpe
 	if i == 1 then
 		local cerca = f.cerca
-		if cerca and alLado(r.Position, mirar, cerca.alcance * Config.areaRework(rework) + 1) then
+		if cerca and alLado(r.Position, mirar, cerca.alcance * area + 1) then
 			h = cerca -- con alguien al lado, el poder pega con su arma
 		elseif tipo == "arma" and h.forma ~= "proyectil" then
 			acercarse(r.Position, mirar, h.alcance)
 		end
+		if h.forma ~= "proyectil" and alLado(r.Position, mirar, h.alcance * area) then
+			freno = if paso == C.Golpes then 0.1 else 0.045
+			if paso == C.Golpes then
+				task.delay(h.retraso or 0, Cine.tiron, -6)
+			end
+		end
 	end
-	Animaciones.tocar(c, h.pose, rework > 0, h.retraso) -- la animación propia empieza ya, sin esperar al servidor
-	Remotos.Usar:FireServer(familia, i, punto)
+	Animaciones.tocar(c, h.pose, rework > 0, h.retraso, paso, freno) -- la animación propia empieza ya, sin esperar al servidor
+	Remotos.Usar:FireServer(familia, i, punto, paso)
 	testigo.ataques += 1
 end
 
 Remotos.NoSalio.OnClientEvent:Connect(function(id: string)
 	recargas[id] = nil
+	if id == cadena.familia .. "1" then
+		cadena.van = math.max(0, cadena.van - 1) -- ese golpe no contó
+	end
 end)
 
 local function esquivar()
@@ -13422,11 +13821,95 @@ local function esquivar()
 		return
 	end
 	recargas.Esquivar = { fin = os.clock() + Config.Esquivar.Espera, total = Config.Esquivar.Espera }
-	local dir = if h.MoveDirection.Magnitude > 0.1 then h.MoveDirection.Unit else r.CFrame.LookVector
-	mirar, girarHasta = Vector3.new(dir.X, 0, dir.Z).Unit, os.clock() + 0.25
-	impulso(mirar * Config.Esquivar.Velocidad, Config.Esquivar.Duracion)
-	Animaciones.tocar(c, "Esquivar")
-	Remotos.Esquivar:FireServer()
+	local frente = aplanar(r.CFrame.LookVector, Vector3.new(0, 0, -1))
+	local dir = aplanar(h.MoveDirection, frente)
+	-- Con la mirada fija el cuerpo no voltea: brinca de lado o hacia atrás sin perder de vista al rival.
+	local como = "Esquivar"
+	if h.FloorMaterial == Enum.Material.Air then
+		como = "EsquivarAire"
+	elseif fijo then
+		local adelante, lado = dir:Dot(frente), dir:Dot(r.CFrame.RightVector)
+		como = if math.abs(lado) > math.abs(adelante) then (if lado > 0 then "EsquivarDer" else "EsquivarIzq") elseif adelante < 0 then "EsquivarAtras" else como
+	end
+	mirar, girarHasta = dir, os.clock() + 0.25
+	impulso(dir * Config.Esquivar.Velocidad, Config.Esquivar.Duracion)
+	Animaciones.tocar(c, como)
+	Efectos.esquivar(r.Position, c)
+	Cine.tiron(8)
+	Remotos.Esquivar:FireServer(como)
+end
+
+-- ===== Saltar en el aire =====
+-- El botón de saltar es el de Roblox. Sus controles escriben `Jump` en cada cuadro: leyéndolo justo después se sabe cuándo se vuelve
+-- a apretar, sea la barra espaciadora, el botón de la pantalla o el del mando.
+local aire = { van = 0, apretado = false, piso = 0 }
+local function saltarEnAire(c: Model, r: BasePart, h: Humanoid)
+	local S = Config.SaltoAire
+	if aire.van >= S.Veces or h.WalkSpeed < 1 or h.Sit or Cine.dirigiendo() then
+		return
+	elseif Interfaz.num("Energia") < S.Costo then
+		Interfaz.sinEnergia()
+		return
+	end
+	aire.van += 1
+	sinImpulso(r) -- saltar corta la esquiva
+	local va, v = h.MoveDirection * h.WalkSpeed, r.AssemblyLinearVelocity
+	if va.Magnitude < 0.1 then
+		va = v
+	end
+	r.AssemblyLinearVelocity = Vector3.new(va.X, math.sqrt(2 * workspace.Gravity * S.Altura), va.Z)
+	Animaciones.tocar(c, if aire.van % 2 == 1 then "SaltoAire" else "SaltoAireDos")
+	Efectos.saltar(r.Position)
+	Remotos.Saltar:FireServer()
+end
+RunService:BindToRenderStep("SaltoAire", Enum.RenderPriority.Input.Value + 1, function()
+	local c, r, h = miCuerpo()
+	if not c or not r or not h then
+		return
+	end
+	local ahora, nuevo = os.clock(), h.Jump and not aire.apretado
+	aire.apretado = h.Jump
+	if h.FloorMaterial ~= Enum.Material.Air then
+		aire.van, aire.piso = 0, ahora
+	elseif nuevo and ahora - aire.piso > 0.1 then
+		saltarEnAire(c, r, h)
+	end
+end)
+
+-- ===== Paso veloz =====
+-- En PC, a donde apunta el ratón. En celular y mando, junto al rival que tienes señalado y, si no hay, hacia donde ve la cámara.
+local function pasoVeloz()
+	local P = Config.PasoVeloz
+	local c, r, h = miCuerpo()
+	local ahora, rec = os.clock(), recargas.PasoVeloz
+	if not c or not r or not h or h.WalkSpeed < 1 or Cine.dirigiendo() or (rec and ahora < rec.fin) then
+		return
+	elseif Interfaz.num("Nivel") < P.Nivel then
+		Interfaz.avisar(`🔒 El paso veloz se aprende en el nivel {P.Nivel}`, "mal")
+		return
+	elseif Interfaz.num("Energia") < P.Costo then
+		Interfaz.sinEnergia()
+		return
+	end
+	local punto: Vector3
+	local cam = workspace.CurrentCamera
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
+		local rayo, suelo = bajoElRaton(cam)
+		punto = suelo or r.Position + rayo.Direction * P.Alcance
+	else
+		local _, vista = haciaDondeVeo(r)
+		local x = rivalCercano(r, P.Alcance)
+		if x then
+			local hacia, d = rumbo(r.Position, x)
+			punto = r.Position + aplanar(hacia, vista) * math.max(4, d - 3)
+		else
+			punto = r.Position + vista * P.Alcance
+		end
+	end
+	recargas.PasoVeloz = { fin = ahora + P.Espera, total = P.Espera }
+	ritmo = math.max(ritmo, ahora + P.SinAtacar)
+	sinImpulso(r) -- si no, la esquiva te pasaría de largo
+	Remotos.PasoVeloz:FireServer(punto)
 end
 
 -- ===== Controles =====
@@ -13490,6 +13973,7 @@ local ataques = { accion("Ataque2", { K.Q, K.ButtonX }), accion("Ataque3", { K.E
 local cambio = accion("Cambiar", { K.F })
 local esquiva = accion("Esquivar", { K.LeftShift, K.G }) -- G: tocar Shift 5 veces seguidas abre una ventana de Windows
 local fija = accion("Fijar", { K.LeftControl, K.DPadRight })
+local veloz = accion("PasoVeloz", { K.Z, K.DPadLeft })
 local menu = accion("Menu", { K.M })
 -- Con mando y el menú abierto, la cruceta lo recorre y B lo cierra.
 local mandoB, mandoMenu = accion("MandoB", { K.ButtonB }), accion("MandoMenu", { K.DPadDown })
@@ -13621,6 +14105,14 @@ local function rodar()
 end
 esquiva.Pressed:Connect(rodar)
 alTocar(B.esquivar, rodar)
+local function correr()
+	if not escribiendo() and not Menu.abierto() then
+		Interfaz.apretar(-1)
+		pasoVeloz()
+	end
+end
+veloz.Pressed:Connect(correr)
+alTocar(B.paso, correr)
 local function alternarMirada()
 	if not escribiendo() and not Menu.abierto() and not Cine.dirigiendo() then
 		Efectos.sonido("chasquido", nil, if fijo then 1.1 else 1.5)
@@ -13785,9 +14277,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 		local f = Habilidades.Familias[d.familia]
 		local h = if d.cerca and f.cerca then f.cerca else f.habilidades[d.indice]
 		if quien and quien ~= yo.Character then
-			Animaciones.tocar(quien, h.pose, d.rework > 0, h.retraso)
+			Animaciones.tocar(quien, h.pose, d.rework > 0, h.retraso, d.combo)
 		end
-		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId, d.cerca)
+		Efectos.habilidad(d.familia, d.indice, d.rareza, d.pos, d.dir, d.punto, d.largo, quien, d.rework, d.quien == yo.UserId, d.cerca, d.combo)
 	end,
 	proyectil = function(d)
 		if d.cubo then
@@ -13808,7 +14300,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 		local aMi = d.quien == yo.UserId
 		testigo.conecto += if aMi then 0 else 1
 		conecto += if aMi then 0 else 1
-		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi, d.abierto)
+		remato = remato or (not aMi and d.fuerte == true)
+		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi, d.abierto, d.fuerte)
 		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
 		local herido = personajeDe(d.quien)
 		if herido then
@@ -13849,10 +14342,40 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	esquivar = function(d)
 		local quien = personajeDe(d.quien)
-		if quien and quien ~= yo.Character then
-			Animaciones.tocar(quien, "Esquivar")
+		if quien and quien ~= yo.Character then -- lo propio ya se dibujó, sin esperar al servidor
+			Animaciones.tocar(quien, d.como)
+			Efectos.esquivar(d.pos, quien)
 		end
-		Efectos.esquivar(d.pos)
+	end,
+	saltar = function(d)
+		local quien = personajeDe(d.quien)
+		if quien and quien ~= yo.Character then
+			Animaciones.tocar(quien, "SaltoAire")
+			Efectos.saltar(d.pos)
+		end
+	end,
+	paso = function(d)
+		local quien = personajeDe(d.quien)
+		if quien then
+			Animaciones.tocar(quien, "PasoVeloz")
+		end
+		Efectos.paso(d.pos, d.a, quien)
+		if d.quien == yo.UserId then
+			local _, r = miCuerpo()
+			if r then
+				r.AssemblyLinearVelocity = Vector3.zero -- llegas parado, no con la carrera o la caída que traías
+			end
+			Cine.tiron(14)
+			Cine.lineas(Color3.fromRGB(150, 226, 255), 0.22)
+		end
+	end,
+	justa = function(d)
+		local propio = d.quien == yo.UserId
+		if propio then
+			contra = os.clock() + 2
+			Interfaz.anunciar({ titulo = "✨ ¡Esquiva justa!", sub = "Tu siguiente golpe es el remate", color = Color3.fromRGB(255, 214, 90), dura = 1.6, grupo = "justa", urge = true })
+		end
+		Efectos.justa(d.pos, personajeDe(d.quien), propio)
 	end,
 	aviso = function(d)
 		Efectos.aviso(d.pos, d.radio, d.dur)
@@ -13980,6 +14503,16 @@ Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
 Remotos.Ronda.OnClientEvent:Connect(Interfaz.ronda)
 Remotos.Impulso.OnClientEvent:Connect(impulso)
 
+-- Al llegar al nivel que lo enseña, sale su botón y se explica.
+local nivelDeAntes = Interfaz.num("Nivel")
+yo:GetAttributeChangedSignal("Nivel"):Connect(function()
+	local nivel = Interfaz.num("Nivel")
+	if nivelDeAntes > 0 and nivelDeAntes < Config.PasoVeloz.Nivel and nivel >= Config.PasoVeloz.Nivel then
+		Interfaz.anunciar({ titulo = "💫 Aprendiste el paso veloz", sub = Interfaz.comoSeCorre(), color = Color3.fromRGB(120, 220, 255), dura = 5, grupo = "paso" })
+	end
+	nivelDeAntes = nivel
+end)
+
 -- ===== Personaje =====
 local LEJOS = { Min = yo.CameraMinZoomDistance, Max = yo.CameraMaxZoomDistance }
 local function alAparecer(c: Model)
@@ -14024,7 +14557,8 @@ end
 
 -- Sin ratón no se ve a quién apuntas: una flecha señala al rival que recibiría tu golpe. Y al primer enemigo que tengas cerca,
 -- un letrero te dice cómo se golpea.
-local revisarMarca, ensena = 0, false
+local revisarMarca, ensena = 0, nil :: string?
+local ensenoCombo = 0 -- segundos que lleva puesto el letrero del combo
 local function marcar()
 	local ahora = os.clock()
 	if ahora < revisarMarca then
@@ -14039,11 +14573,14 @@ local function marcar()
 		rival = rivalCercano(r, Habilidades.Familias[familia].habilidades[1].alcance + Config.Golpe.Paso)
 	end
 	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
-	ensena = false
-	if r and libre and conecto < 3 then
+	ensena = nil
+	if r and libre and (conecto < 3 or (not remato and ensenoCombo < 14)) then
 		for _, x in rivales() do
-			ensena = ensena or select(2, rumbo(r.Position, x)) < 28
+			if select(2, rumbo(r.Position, x)) < 28 then
+				ensena = if conecto < 3 then "golpe" else "combo"
+			end
 		end
+		ensenoCombo += if ensena == "combo" then 0.1 else 0
 	end
 end
 
@@ -16299,6 +16836,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Ataques = require(script.Parent:WaitForChild("Ataques"))
+local Pixel = require(script.Parent:WaitForChild("Pixel"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
 local particulas, sonido = Dibujo.particulas, Dibujo.sonido
@@ -16324,11 +16862,11 @@ function Efectos.meme(id: string, donde: Vector3?)
 end
 
 -- ===== Números de daño =====
--- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte.
-function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean, abierto: boolean?)
+-- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte. `fuerte`: era el cuarto golpe seguido.
+function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean, abierto: boolean?, fuerte: boolean?)
 	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
-	local grande = ventaja > 1 or cantidad >= 40 or abierto == true
+	local grande = ventaja > 1 or cantidad >= 40 or abierto == true or fuerte == true
 	b.Size = UDim2.fromOffset(if grande then 150 else 104, if grande then 60 else 42)
 	b.AlwaysOnTop = true
 	b.Parent = ancla
@@ -16349,8 +16887,14 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 	animar(b, 0.75, { StudsOffset = Vector3.new(0, 4, 0) })
 	animar(t, 0.75, { TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 	Debris:AddItem(ancla, 0.8)
-	if f and cantidad >= 5 then
+	if f and cantidad >= 5 and not fuerte then
 		Dibujo.chispaX(pos - ARRIBA * 2, f.color, if grande then 5 else 3.4)
+	end
+	if f and fuerte then -- estalla: estrella blanca y cuadritos por todos lados
+		local donde = pos - ARRIBA * 2
+		Dibujo.estrella(donde, 7.5, f.color, 0.18, 8, azar:NextNumber(0, 45))
+		Pixel.cubos(donde, 14, { BLANCO, f.color, f.color2 }, 24, 0.6, 0.65)
+		sonido("golpazo", pos, 1.45, 0.8)
 	end
 end
 
@@ -16449,9 +16993,74 @@ function Efectos.cofre(pos: Vector3, tipo: string)
 	end
 end
 
-function Efectos.esquivar(pos: Vector3)
+-- ===== Moverse =====
+-- Figura de bloques que se queda atrás un instante y se apaga: así se ve la rapidez.
+local FIGURA = { "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local AZUL, CIELO, HONDO = Color3.fromRGB(96, 214, 255), Color3.fromRGB(190, 240, 255), Color3.fromRGB(52, 120, 255)
+function Efectos.figura(personaje: Model, color: Color3, dura: number)
+	if Dibujo.cupo(10) < 5 then
+		return -- ya hay demasiado en pantalla
+	end
+	for _, nombre in FIGURA do
+		local p = personaje:FindFirstChild(nombre)
+		if p and p:IsA("BasePart") then
+			desvanecer(parte(Enum.PartType.Block, p.Size * 0.98, p.CFrame, color, NEON, 0.45), dura, { Size = p.Size * 0.86 })
+		end
+	end
+end
+-- El rastro de una esquiva: tres figuras en lo que dura el impulso.
+function Efectos.esquivar(pos: Vector3, personaje: Model?)
 	Dibujo.polvo(pos, 9)
 	sonido("soplo", pos, 1.2, 0.6)
+	if personaje then
+		for i = 0, 2 do
+			task.delay(i * 0.07, Efectos.figura, personaje, HONDO:Lerp(AZUL, i / 2), 0.28)
+		end
+	end
+end
+-- Un salto más, ya en el aire: un cuadro de luz bajo los pies que se abre y cubitos que caen.
+function Efectos.saltar(pos: Vector3)
+	local pies = pos - ARRIBA * 3
+	Dibujo.anillo(CFrame.new(pies), 1, 4.6, 0.8, CIELO, 0.28)
+	Dibujo.anillo(CFrame.new(pies), 0.6, 2.8, 0.5, BLANCO, 0.2)
+	Pixel.cubos(pies, 9, { BLANCO, CIELO, AZUL }, 15, 0.5, 0.55, { hacia = -ARRIBA, abre = 0.9 })
+	sonido("soplo", pos, 1.7, 0.7)
+end
+-- Paso veloz: se deshace en cuadritos donde estaba y vuelve a armarse donde aparece.
+function Efectos.paso(desde: Vector3, hasta: Vector3, personaje: Model?)
+	local tonos = { BLANCO, CIELO, AZUL }
+	local va = hasta - desde
+	Pixel.destello(desde, 7, tonos, 0.24)
+	Pixel.cubos(desde, 14, tonos, 18, 0.7, 0.6)
+	if va.Magnitude > 1 then
+		Dibujo.trazo({ desde, desde:Lerp(hasta, 0.5), hasta }, 2.2, AZUL, BLANCO, 0.04, 0.26)
+		Pixel.cubos(desde:Lerp(hasta, 0.45), 12, tonos, 46, 0.5, 0.45, { hacia = va.Unit, abre = 0.16, cae = 12 })
+	end
+	Pixel.destello(hasta, 8, tonos, 0.28)
+	Dibujo.anillo(CFrame.new(hasta - ARRIBA * 2.7), 1, 7, 1, AZUL, 0.32)
+	Pixel.cubos(hasta - ARRIBA * 2, 10, tonos, 16, 0.6, 0.6)
+	sonido("propulsor", desde, 1.7, 0.6)
+	sonido("chasquido", hasta, 1.5, 0.9)
+	if personaje then
+		Efectos.figura(personaje, AZUL, 0.4)
+	end
+end
+-- Esquiva justa: se quitó en el último instante. Oro alrededor, y su siguiente golpe es el remate.
+local ORO, ORO_CLARO = Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 240, 170)
+function Efectos.justa(pos: Vector3, personaje: Model?, propio: boolean)
+	local tonos = { BLANCO, ORO_CLARO, ORO }
+	Dibujo.estrella(pos, 14, ORO, 0.32, 8)
+	Dibujo.anillo(CFrame.new(pos - ARRIBA * 2.6), 1.5, 10, 1.2, ORO, 0.4)
+	Pixel.cubos(pos - ARRIBA * 2, 14, tonos, 20, 0.6, 0.8, { sube = 1.6, cae = 40 })
+	sonido("filo", pos, 1.9, 0.9)
+	sonido("magia", pos, 1.7, 0.7)
+	if personaje then
+		Efectos.figura(personaje, ORO, 0.5)
+	end
+	if propio then
+		Cine.impacto(pos, ORO)
+		Cine.tiron(-7)
+	end
 end
 
 -- ===== Música =====
@@ -17293,6 +17902,10 @@ end
 local habilidades: { Ranura } = { ranura(acciones), ranura(acciones), ranura(acciones) } -- los ataques 2, 3 y 4
 local esquiva = ranura(acciones)
 esquiva.icono.Text = "👟"
+-- Paso veloz: sale al aprenderlo (Config.PasoVeloz.Nivel).
+local veloz = ranura(acciones)
+veloz.icono.Text = "💫"
+veloz.boton.Visible = false
 -- Fijar la mirada: tu personaje ve siempre hacia donde ve la cámara, aunque camines de lado.
 local fija = ranura(acciones)
 fija.icono.Text = "🎯"
@@ -17325,11 +17938,11 @@ local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14,
 local menuMando = dibujoMando(botonMenu, 34, UDim2.new(1, 6, 0.5, -17))
 Interfaz.botones = {
 	habilidades = { habilidades[1].boton, habilidades[2].boton, habilidades[3].boton } :: { GuiButton },
-	esquivar = esquiva.boton :: GuiButton, fijar = fija.boton :: GuiButton, menu = botonMenu :: GuiButton,
+	esquivar = esquiva.boton :: GuiButton, fijar = fija.boton :: GuiButton, menu = botonMenu :: GuiButton, paso = veloz.boton :: GuiButton,
 }
--- Late el botón que se usó: 2, 3 o 4 son los ataques; 0 es esquivar.
+-- Late el botón que se usó: 2, 3 o 4 son los ataques; 0 es esquivar y -1 el paso veloz.
 function Interfaz.apretar(i: number)
-	latir(if i == 0 then esquiva else habilidades[i - 1], 0.8, 0.18, 0)
+	latir(if i == 0 then esquiva elseif i == -1 then veloz else habilidades[i - 1], 0.8, 0.18, 0)
 end
 
 local TECLAS: { [string]: { string } } = { pc = { "Q", "E", "R" }, mando = { "X", "Y", "L2" }, tactil = { "", "", "" } }
@@ -17474,7 +18087,7 @@ local function acomodar()
 	local function poner(g: GuiObject, x: number, y: number) -- desde la esquina de abajo a la derecha
 		g.Position = UDim2.new(1, -x / s, 1, -y / s)
 	end
-	for _, r in { esquiva, fija, habilidades[1], habilidades[2], habilidades[3] } do
+	for _, r in { esquiva, veloz, fija, habilidades[1], habilidades[2], habilidades[3] } do
 		r.boton.Size = UDim2.fromOffset(lado / s, lado / s)
 		for _, c in r.esquinas do
 			c.CornerRadius = if tactil then UDim.new(0.5, 0) else UDim.new(0, 14)
@@ -17519,9 +18132,15 @@ local function acomodar()
 			x += #Config.OrdenObjetos * 68 * fila + 8
 		end
 		poner(fija.boton, x, y)
+		-- El paso veloz, junto a la esquiva: el mismo pulgar llega a los dos.
+		local sx, sy, salto = saltar()
+		local radio = math.max(salto / 2 + 8 + lado / 2, (lado + 6) / (2 * math.sin(math.rad(17.7))))
+		poner(veloz.boton, sx + radio + lado / 2 + 7 + chico / 2, sy - 6)
 	else
 		poner(fija.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s), 78 + lado * 0.4)
+		poner(veloz.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s) + chico + 9 * s, 78 + lado * 0.4)
 	end
+	veloz.boton.Size = fija.boton.Size
 	for i, r in habilidades do
 		letras[i] = if pintarMando(r.mando, MANDO[i]) then "" else TECLAS[modo][i]
 	end
@@ -17529,6 +18148,8 @@ local function acomodar()
 	esquiva.tecla.Text = if modo == "pc" then "Shift/G" elseif modo == "mando" and not dibujo then "B" else ""
 	dibujo = pintarMando(fija.mando, Enum.KeyCode.DPadRight)
 	fija.tecla.Text = if modo == "pc" then "Ctrl" elseif modo == "mando" and not dibujo then "▶" else ""
+	dibujo = pintarMando(veloz.mando, Enum.KeyCode.DPadLeft)
+	veloz.tecla.Text = if modo == "pc" then "Z" elseif modo == "mando" and not dibujo then "◀" else ""
 	pintarMando(menuMando, Enum.KeyCode.DPadDown)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(acomodar)
@@ -17622,6 +18243,15 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	local _, parte = falta("Esquivar")
 	enfriar(esquiva, parte)
 	esquiva.icono.TextTransparency = if e < Config.Esquivar.Costo then 0.55 else 0
+	local s, queda = falta("PasoVeloz")
+	enfriar(veloz, queda)
+	veloz.tiempo.Text = if s > 0.6 then tostring(math.ceil(s)) else ""
+	veloz.icono.TextTransparency = if e < Config.PasoVeloz.Costo then 0.55 else 0
+	veloz.boton.Visible = num("Nivel") >= Config.PasoVeloz.Nivel
+end
+function Interfaz.comoSeCorre(): string
+	local modo = aparato()
+	return if modo == "tactil" then "Toca 💫: apareces hacia donde ves" elseif modo == "mando" then "Cruceta izquierda: apareces hacia donde ves" else "Tecla Z: apareces donde apuntas"
 end
 
 -- ===== A quién y cómo se golpea =====
@@ -17653,12 +18283,13 @@ relleno(pista, 0.14)
 borde(pista, ORO, 2)
 local pistaEscala = Instance.new("UIScale")
 pistaEscala.Parent = pista
-function Interfaz.pistaDeGolpe(si: boolean)
-	pista.Visible = si
-	if si then
+function Interfaz.pistaDeGolpe(cual: string?) -- "golpe" o "combo"
+	pista.Visible = cual ~= nil
+	if cual then
 		local modo = aparato()
 		pistaEscala.Scale = (if esCelular() then 1.3 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
-		pista.Text = if modo == "tactil" then "👆 Toca la pantalla para golpear · deja el dedo para seguir"
+		pista.Text = if cual == "combo" then "🔥 Pega 4 veces seguidas: el último golpe remata"
+			elseif modo == "tactil" then "👆 Toca la pantalla para golpear · deja el dedo para seguir"
 			elseif modo == "mando" then "Aprieta R2 para golpear"
 			else "🖱️ Haz clic para golpear · déjalo apretado para seguir"
 	end

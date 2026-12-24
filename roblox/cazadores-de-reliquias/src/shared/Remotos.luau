@@ -31,8 +31,11 @@ end
 
 return {
 	-- cliente -> servidor
-	Usar = evento("Usar"), -- familia de lo que lleva en la mano, número de ataque (1 = golpe básico), punto al que apunta (Vector3)
-	Esquivar = evento("Esquivar"),
+	-- familia de lo que lleva en la mano, número de ataque (1 = golpe básico), punto al que apunta (Vector3), qué golpe seguido cree que es
+	Usar = evento("Usar"),
+	Esquivar = evento("Esquivar"), -- con qué movimiento (hacia atrás, de lado, en el aire…): sólo para que lo vean los demás
+	Saltar = evento("Saltar"), -- otro salto estando en el aire
+	PasoVeloz = evento("PasoVeloz"), -- a dónde quiere aparecer (Vector3)
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- familia de un arma
 	UsarObjeto = evento("UsarObjeto"), -- poción, amuleto… desde su propio botón (celular)
@@ -50,7 +53,7 @@ return {
 	Aviso = evento("Aviso"), -- texto, tipo, grupo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
-	NoSalio = evento("NoSalio"), -- ataque que el servidor no aceptó ("Fuego2"): su botón no debe quedarse en recarga
+	NoSalio = evento("NoSalio"), -- lo que el servidor no aceptó ("Fuego2", "PasoVeloz"): su botón no debe quedarse en recarga
 	Inventario = evento("Inventario"), -- reliquias (familia -> rareza) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
 	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma

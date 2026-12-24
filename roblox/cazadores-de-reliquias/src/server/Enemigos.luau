@@ -25,6 +25,8 @@ local azar = Random.new()
 local VUELO, ALTURA_VUELO = 0.7, 9 -- lo que tarda en caer y hasta dónde sube un enemigo que levantan
 local A_LA_VEZ = 2 -- de un campamento entero, cuántos te pueden atacar en el mismo instante: los demás te rodean y esperan
 local AIRE = 1.2 -- cuánto espacio se dejan entre ellos, contra lo que miden
+local TREPADO = 6.5 -- a quien está parado más arriba que esto ya no lo alcanzan con las manos…
+local TECHO = 14.5 -- …y un jefe, con nada
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
@@ -192,7 +194,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0,
 		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0, recupera = false,
-		fase = 1, pelea = 0,
+		fase = 1, pelea = 0, altos = {},
 	} :: Enemigo
 	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
 	raiz.Parent = carpeta
@@ -217,11 +219,30 @@ local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
 	m.listo = m.ocupado + (if furia then 0.5 else 1.1)
 end
 
+-- Cuánto lleva alguien parado a más de `alto` sobre el piso del enemigo. De un salto no cuenta, pero brincar allá arriba no borra la cuenta.
+local function trepado(m: Enemigo, j: Player, pos: Vector3, alto: number, dt: number): number
+	if pos.Y - 3 <= m.casa.Y + alto then
+		m.altos[j] = nil
+	elseif workspace:Raycast(pos, Vector3.new(0, -4.5, 0), Combate.rayos) then
+		m.altos[j] = (m.altos[j] or 0) + dt
+	end
+	return m.altos[j] or 0
+end
+
 local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	local hay, peleadores = false, 0
 	local dormia = next(m.vistos) == nil
 	for _, j in Players:GetPlayers() do
-		if valido(m, j) then
+		local pos = valido(m, j)
+		if pos then
+			if trepado(m, j, pos, TECHO, dt) > 0.8 then -- desde arriba no se vale: lo baja al centro de su arena
+				m.altos[j] = 0
+				local e, baja = Jugadores.estado(j), plano(m.casa - pos)
+				if e and e.entidad.mover and baja.Magnitude > 1 then
+					e.entidad.mover(baja.Unit * 60, 0.45)
+					Jugadores.aviso(j, `{m.info.nombre} te baja de ahí: ¡pelea de frente!`, "mal", "trepado")
+				end
+			end
 			hay = true
 			peleadores += if m.entidad.usos[j] then 1 else 0
 			if not m.vistos[j] then
@@ -289,7 +310,7 @@ local function leToca(m: Enemigo, ahora: number): boolean
 	return otros < A_LA_VEZ
 end
 
-local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
+local function atacarChico(m: Enemigo, pos: Vector3, ahora: number, arriba: boolean)
 	local info = m.info
 	m.golpes += 1
 	m.listo = ahora + info.espera * azar:NextNumber(0.9, 1.25)
@@ -301,7 +322,7 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
 		m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + tarda + 0.5
 		return
 	end
-	if info.suelo and m.golpes % 2 == 0 then
+	if info.suelo and m.golpes % 2 == 0 and not arriba then
 		anunciar(m, "suelo", 1)
 		m.ocupado, m.ataca = ahora + 1.1, ahora + 1.1
 		golpeAvisado(m, Vector3.new(pos.X, 0, pos.Z), 7, 1, info.dano, "quemar")
@@ -309,12 +330,26 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number)
 	end
 	anunciar(m, "orbes", 0.6)
 	m.ocupado, m.ataca = ahora + 0.7, ahora + 1
-	local dir = m.mira
+	local dir = if arriba then (pos - m.pos - Vector3.new(0, 3, 0)).Unit else m.mira
 	task.delay(0.6, function()
 		if m.vivo and os.clock() > m.entidad.aturdido then
 			for k = 1, orbes do
 				orbe(m, CFrame.Angles(0, math.rad((k - (orbes + 1) / 2) * 15), 0):VectorToWorldSpace(dir), 45, info.dano, 60)
 			end
+		end
+	end)
+end
+
+-- A quien se le trepa donde no llega, le avienta una piedra.
+local function apedrear(m: Enemigo, j: Player, ahora: number)
+	m.golpes += 1
+	m.listo = ahora + m.info.espera * azar:NextNumber(0.9, 1.25)
+	m.ocupado, m.ataca = ahora + 0.9, ahora + 1
+	anunciar(m, "golpe", 0.6)
+	task.delay(0.6, function()
+		local pos = Jugadores.posicion(j)
+		if pos and m.vivo and os.clock() > m.entidad.aturdido then
+			orbe(m, (pos - m.pos - Vector3.new(0, 3, 0)).Unit, 62, m.info.dano * 0.8, 70, "PIEDRA")
 		end
 	end)
 end
@@ -398,21 +433,28 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		return
 	end
 
-	local _, pos = buscar(m)
-	if pos then
+	local quien, pos = buscar(m)
+	if quien and pos then
 		local hacia = plano(pos - m.pos)
 		local d = hacia.Magnitude
 		if d > 0.1 then
 			m.mira = hacia.Unit
 		end
+		local arriba = not jefe and trepado(m, quien, pos, TREPADO, dt) > 0.9
 		if jefe then
 			if ahora > m.listo then
 				ataqueJefe(m, pos, ahora)
 			elseif d > 12 then
 				andar(m, m.mira, rapidez * dt)
 			end
+		elseif arriba and not m.info.orbes then
+			if d < 45 and ahora > m.listo and leToca(m, ahora) then
+				apedrear(m, quien, ahora)
+			elseif d < 16 then -- se aparta para verlo bien
+				andar(m, -m.mira, rapidez * dt)
+			end
 		elseif d < m.info.alcance and ahora > m.listo and leToca(m, ahora) then
-			atacarChico(m, pos, ahora)
+			atacarChico(m, pos, ahora, arriba)
 		elseif m.info.orbes then -- guarda su distancia
 			if d > m.info.alcance * 0.8 then
 				andar(m, m.mira, rapidez * dt)
