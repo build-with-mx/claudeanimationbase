@@ -9,13 +9,42 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Cine = require(script.Parent:WaitForChild("Cine"))
 
 local Paisaje = {}
 local V = Vector3.new
 local UNO = Vector3.one
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Paisaje"
+
+-- ===== Lugares apartados =====
+-- Cada uno tiene su carpeta: se viste la primera vez que te acercas a su entrada y se descuelga al rato de irte. Así tu pantalla
+-- sólo carga con lo que puedes llegar a ver, por muchos que haya.
+type Aparte = { f: Folder, zona: Config.Zona, entradas: { Vector3 }, pedido: boolean, visto: number }
+local CERCA, SE_GUARDA = 110, 20 -- studs de la entrada; segundos sin nadie
+local apartes: { [string]: Aparte } = {}
+for _, z in Config.Aparte do
+	local f = Instance.new("Folder")
+	f.Name = z.clima
+	apartes[z.clima] = { f = f, zona = z, entradas = {}, pedido = false, visto = 0 }
+end
+-- ¿De qué lugar apartado es lo que está en `p`? Es el clima de su zona. nil: es del mapa.
+local function lugarDe(p: Vector3): string?
+	if math.abs(p.X) < 1000 then
+		return nil
+	end
+	local cual, cerca = nil, math.huge
+	for nombre, a in apartes do
+		local z = a.zona
+		local d = math.abs(p.X - (z.x0 + z.x1) / 2) + math.abs(p.Z - (z.z0 + z.z1) / 2)
+		if d < cerca then
+			cual, cerca = nombre, d
+		end
+	end
+	return cual
+end
 
 -- ===== Piezas =====
 type Parte = { p: BasePart, base: Vector3, luz: boolean }
@@ -45,6 +74,8 @@ end
 -- Pone una pieza apoyada en `cf`. `luz`: color de sus símbolos encendidos; `tinte`: baño de color para su textura.
 local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, tinte: Color3?, sinSombra: boolean?): { BasePart }
 	local puestas = {}
+	local lugar = lugarDe(cf.Position)
+	local donde = if lugar then apartes[lugar].f else carpeta
 	for _, x in piezas[nombre] or {} do
 		local p = x.p:Clone()
 		p.Size = x.p.Size * escala
@@ -58,7 +89,7 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 				piel.Color = tinte
 			end
 		end
-		p.Parent = carpeta
+		p.Parent = donde
 		table.insert(puestas, p)
 	end
 	return puestas
@@ -79,19 +110,25 @@ end
 
 -- ===== De a poquito =====
 local RATO = if UserInputService.TouchEnabled then 0.003 else 0.004 -- segundos por cuadro
-local pendientes: { () -> () } = {}
-local siguiente = 1
-local function avanzar()
-	local inicio = os.clock()
-	while siguiente <= #pendientes and os.clock() - inicio < RATO do
-		local hacer = pendientes[siguiente]
-		siguiente += 1
+type Fila = { [number]: () -> (), va: number }
+local pendientes: Fila = { va = 1 }
+local urgentes: Fila = { va = 1 } -- lo del lugar apartado al que vas
+local aqui = "" -- el clima en que estás
+local function gastar(fila: Fila, hasta: number)
+	while fila.va <= #fila and os.clock() < hasta do
+		local hacer = fila[fila.va]
+		fila.va += 1
 		hacer()
 	end
-	if siguiente > #pendientes and siguiente > 1 then
-		table.clear(pendientes)
-		siguiente = 1
+	if fila.va > #fila and fila.va > 1 then
+		table.clear(fila)
+		fila.va = 1
 	end
+end
+local function avanzar()
+	local inicio = os.clock()
+	gastar(urgentes, inicio + (if apartes[aqui] then RATO * 3 else RATO)) -- si ya estás ahí, que no lo veas a medio vestir
+	gastar(pendientes, inicio + RATO)
 end
 local function luego(f: () -> ())
 	table.insert(pendientes, f)
@@ -219,10 +256,16 @@ type Guia = {
 }
 local guias: { Guia } = {}
 local function leerMapa(mapa: Instance)
+	for _, a in apartes do
+		table.clear(a.entradas)
+	end
 	local grupos: { [number]: { BasePart } } = {}
 	local lideres: { { grupo: number, p: BasePart } } = {}
 	for _, p in mapa:GetChildren() do
-		local g = p:GetAttribute("Cubre")
+		local g, lleva = p:GetAttribute("Cubre"), p:GetAttribute("LlevaA")
+		if p:IsA("BasePart") and type(lleva) == "string" and apartes[lleva] then
+			table.insert(apartes[lleva].entradas, p.Position)
+		end
 		if p:IsA("BasePart") and type(g) == "number" then
 			local lista = grupos[g] or {}
 			table.insert(lista, p)
@@ -250,24 +293,27 @@ end
 
 -- ===== Lo que se mueve ===== : engranes que dan vueltas, metal que hierve y la chatarra que un jefe se lleva.
 type Engrane = { partes: { BasePart }, bases: { CFrame }, cf: CFrame, vel: Vector3, con: string, prisa: number, giro: number }
-export type Monton = { cf: CFrame, partes: { BasePart } }
-local engranes: { Engrane } = {}
-local hervores: { { a: BasePart, b: BasePart, ca: Color3, cb: Color3 } } = {}
+type Hervor = { a: BasePart, b: BasePart, ca: Color3, cb: Color3 }
+export type Monton = { cf: CFrame, partes: { BasePart }, donde: Instance }
+-- Por lugar apartado ("" = el mapa): lo de un lugar que no se ve no se mueve.
+local engranes: { [string]: { Engrane } } = {}
+local hervores: { [string]: { Hervor } } = {}
 local brillos: { [string]: { { p: BasePart, calma: Color3, furia: Color3 } } } = {} -- lo que brilla en las piezas marcadas con Obra.furia
 local montones: { [string]: { Monton } } = {}
 local llevados: { [string]: boolean } = {}
 local prisas: { [string]: boolean } = {} -- jefes enojados: con ellos los engranes corren
-local aqui = "" -- el clima en que estás: lo de un lugar que no se ve no se mueve
-local LEJOS = "Fundicion" -- sólo ahí hay cosas de éstas
 
 local function animar(g: Guia, puestas: { BasePart })
 	local vel, con, suya = g.gira, g.con, g.suya
+	local lugar = lugarDe(g.cf.Position) or ""
 	if vel and con then
 		local bases = {}
 		for i, p in puestas do
 			bases[i] = g.cf:ToObjectSpace(p.CFrame)
 		end
-		table.insert(engranes, { partes = puestas, bases = bases, cf = g.cf, vel = vel, con = con, prisa = 0, giro = 0 })
+		local lista = engranes[lugar] or {}
+		table.insert(lista, { partes = puestas, bases = bases, cf = g.cf, vel = vel, con = con, prisa = 0, giro = 0 })
+		engranes[lugar] = lista
 	end
 	if g.hierve then
 		local luces: { BasePart } = {}
@@ -277,7 +323,9 @@ local function animar(g: Guia, puestas: { BasePart })
 			end
 		end
 		if #luces > 1 then
-			table.insert(hervores, { a = luces[1], b = luces[2], ca = luces[1].Color, cb = luces[2].Color })
+			local lista = hervores[lugar] or {}
+			table.insert(lista, { a = luces[1], b = luces[2], ca = luces[1].Color, cb = luces[2].Color })
+			hervores[lugar] = lista
 		end
 	end
 	for _, b in g.bloques do
@@ -299,7 +347,7 @@ local function animar(g: Guia, puestas: { BasePart })
 	end
 	if suya then
 		local lista = montones[suya] or {}
-		table.insert(lista, { cf = g.cf, partes = puestas })
+		table.insert(lista, { cf = g.cf, partes = puestas, donde = if lugar == "" then carpeta else apartes[lugar].f })
 		montones[suya] = lista
 		if llevados[suya] then
 			for _, p in puestas do
@@ -310,10 +358,7 @@ local function animar(g: Guia, puestas: { BasePart })
 end
 local volteado, cuando = false, 0
 local function mover(dt: number)
-	if aqui ~= LEJOS then
-		return
-	end
-	for _, e in engranes do
+	for _, e in engranes[aqui] or {} do
 		e.prisa += ((if prisas[e.con] then 1 else 0) - e.prisa) * math.min(1, dt * 1.6)
 		e.giro += (e.vel.X + (e.vel.Y - e.vel.X) * e.prisa) * dt
 		local cf = e.cf * CFrame.Angles(0, 0, math.rad(e.giro))
@@ -324,7 +369,7 @@ local function mover(dt: number)
 	cuando += dt
 	if cuando > 0.22 then -- dos cuadros y ya: así se mueve el metal en los juegos de pixel art
 		cuando, volteado = 0, not volteado
-		for _, h in hervores do
+		for _, h in hervores[aqui] or {} do
 			h.a.Color, h.b.Color = if volteado then h.cb else h.ca, if volteado then h.ca else h.cb
 		end
 	end
@@ -334,7 +379,12 @@ function Paisaje.furia(jefe: string, enojado: boolean)
 	if (prisas[jefe] or false) ~= enojado then
 		prisas[jefe] = enojado
 		for _, b in brillos[jefe] or {} do
-			TweenService:Create(b.p, TweenInfo.new(1.2, Enum.EasingStyle.Sine), { Color = if enojado then b.furia else b.calma }):Play()
+			local color = if enojado then b.furia else b.calma
+			if b.p:IsDescendantOf(workspace) then
+				TweenService:Create(b.p, TweenInfo.new(1.2, Enum.EasingStyle.Sine), { Color = color }):Play()
+			else
+				b.p.Color = color
+			end
 		end
 	end
 end
@@ -345,7 +395,7 @@ function Paisaje.montones(jefe: string, estan: boolean): { Monton }
 		llevados[jefe] = not estan
 		for _, m in lista do
 			for _, p in m.partes do
-				p.Parent = if estan then carpeta else nil
+				p.Parent = if estan then m.donde else nil
 			end
 		end
 	end
@@ -356,12 +406,12 @@ end
 local function vestir()
 	local faltan: { Guia } = {}
 	for _, g in guias do
-		local traje = TRAJES[g.que]
-		if not piezas[if traje then traje.con else g.que] then
+		local traje, lugar = TRAJES[g.que], lugarDe(g.cf.Position)
+		if not piezas[if traje then traje.con else g.que] or lugar and not apartes[lugar].pedido then
 			table.insert(faltan, g)
 			continue
 		end
-		luego(function()
+		table.insert(if lugar then urgentes else pendientes, function()
 			local p = g.cf.Position
 			local suerte = Random.new(math.floor(p.X * 7 + p.Z * 131) % 1000003) -- siempre igual para todos
 			local luz, tinte = tierraDe(p)
@@ -376,6 +426,34 @@ local function vestir()
 		end)
 	end
 	guias = faltan
+end
+local function dondeEstas(): Vector3?
+	local c = Players.LocalPlayer.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if r and r:IsA("BasePart") and r.Position == r.Position then -- un tramposo puede llegar a no tener lugar
+		return r.Position
+	end
+	return nil
+end
+-- Cuelga lo que vas a ver y guarda lo que dejaste atrás.
+local function acercarse(p: Vector3)
+	for nombre, a in apartes do
+		local cerca = Config.dentro(a.zona, p)
+		for _, e in a.entradas do
+			cerca = cerca or (e - p).Magnitude < CERCA
+		end
+		if cerca then
+			a.visto = os.clock()
+			a.f.Parent = carpeta
+			if not a.pedido then
+				a.pedido = true
+				vestir()
+				task.spawn(Cine.traer, nombre)
+			end
+		elseif a.f.Parent and os.clock() - a.visto > SE_GUARDA then
+			a.f.Parent = nil
+		end
+	end
 end
 
 -- ===== Pasto y flores =====
@@ -592,10 +670,9 @@ function Paisaje.aire(clima: string)
 		p.Parent = carpeta
 		nube = p
 		RunService.Heartbeat:Connect(function()
-			local c = Players.LocalPlayer.Character
-			local r = c and c:FindFirstChild("HumanoidRootPart")
-			if r and r:IsA("BasePart") and r.Position == r.Position then -- un tramposo puede llegar a no tener lugar
-				p.CFrame = CFrame.new(r.Position + V(0, 11, 0))
+			local pos = dondeEstas()
+			if pos then
+				p.CFrame = CFrame.new(pos + V(0, 11, 0))
 			end
 		end)
 	end
@@ -664,6 +741,15 @@ function Paisaje.iniciar()
 			end
 			task.wait(0.2)
 		end
+		task.spawn(function()
+			while true do
+				local pos = dondeEstas()
+				if pos then
+					acercarse(pos)
+				end
+				task.wait(0.4)
+			end
+		end)
 		local sitios = table.clone(guias)
 		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion" } do
 			task.spawn(function()

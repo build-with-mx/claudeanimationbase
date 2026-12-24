@@ -68,6 +68,21 @@ end
 revisar("Si unas piezas no llegan, se quedan sus bloques", tiendas == 3 and tapadas == 0, `{tapadas} de {tiendas}`)
 revisar("El servidor no pierde ni una pieza del mapa", #mapa:GetChildren() == antes, `{antes} → {#mapa:GetChildren()}`)
 
+-- ===== Los lugares apartados: sólo se cargan cuando vas =====
+local function cuelga(cual) return visto(function() local f = paisaje:FindFirstChild(cual) return f and #f:GetChildren() or 0 end) end
+revisar("La torre de Alba y la Fundición no pesan mientras estás lejos", cuelga("Alba") == 0 and cuelga("Fundicion") == 0, `{cuelga("Alba")} y {cuelga("Fundicion")}`)
+teletransportar(j, -176, -470) M.avanzar(3)
+local torre = cuelga("Alba")
+revisar("Al acercarte a la piedra de Alba, su torre se va vistiendo", torre > 60, torre)
+revisar("…y sólo la suya", cuelga("Fundicion") == 0)
+teletransportar(j, 0, 30) M.avanzar(12)
+revisar("Si te alejas un momento, sigue ahí", cuelga("Alba") == torre)
+M.avanzar(14)
+revisar("Al rato de irte, se guarda", cuelga("Alba") == 0)
+teletransportar(j, -176, -470) M.avanzar(1)
+revisar("Al volver, sale entera otra vez", cuelga("Alba") == torre, `{cuelga("Alba")} de {torre}`)
+teletransportar(j, 0, 30) M.avanzar(1)
+
 -- ===== Cielo y aire de cada zona =====
 local function cielo() return visto(function() local s = Lighting:FindFirstChildOfClass("Sky") return s and s.Name, #Lighting:GetChildren() end) end
 for _, z in { { "Pueblo", 0, 30 }, { "Templo", 0, -500 }, { "Tumba", -246, -260 }, { "Campo", 246, -260 }, { "ZonaRoja", 0, 170 }, { "Ruinas", 0, -150 } } do

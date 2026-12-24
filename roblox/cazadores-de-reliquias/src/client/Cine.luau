@@ -95,12 +95,22 @@ local function cieloDe(c: Config.Clima): Sky?
 	cielos[clave] = s
 	return s
 end
--- Los trae todos desde el principio, sin prisa: así ninguno sale en negro al cruzar una puerta.
+-- Va bajando el cielo de un clima, para que no salga en negro al llegar.
+function Cine.traer(clima: string)
+	local s = cieloDe(Config.Climas[clima])
+	if s then
+		pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+	end
+end
+-- Los del mapa se piden desde el principio, sin prisa. Los de lugares apartados, hasta que te acercas a su entrada (Paisaje).
 task.delay(6, function()
-	for _, c in Config.Climas do
-		local s = cieloDe(c)
-		if s then
-			pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+	local aparte = {}
+	for _, z in Config.Aparte do
+		aparte[z.clima] = true
+	end
+	for nombre in Config.Climas do
+		if not aparte[nombre] then
+			Cine.traer(nombre)
 		end
 	end
 end)

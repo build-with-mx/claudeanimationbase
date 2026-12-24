@@ -85,7 +85,7 @@ local function piezasSueltas(j) -- las de su escenario, tal como están en su pa
 	local lista = {}
 	for _, f in M.workspace:GetChildren() do
 		if f.Name == "Paisaje" and f.d.lado == j then
-			for _, p in f:GetChildren() do if p.Position.X > 1800 then table.insert(lista, p) end end
+			for _, p in f:GetDescendants() do if p:IsA("BasePart") and p.Position.X > 1800 then table.insert(lista, p) end end
 		end
 	end
 	return lista

@@ -643,6 +643,8 @@ function Mapa.construir(): Datos
 	local sala = EscenarioFundicion.construir(CFrame.new((hundida.x0 + hundida.x1) / 2, 0, (hundida.z0 + hundida.z1) / 2) * CFrame.Angles(0, math.rad(-90), 0))
 	local mira = CFrame.Angles(0, math.rad(114), 0) -- hacia quien sale del refugio
 	local entrada = EscenarioFundicion.entrada(CFrame.new(122, 0, -116) * mira, CFrame.new(142, 0, -86) * mira)
+	entrada.bajada:SetAttribute("LlevaA", hundida.clima) -- quien se acerca va vistiendo el lugar de una vez
+	escondidas.Alba:SetAttribute("LlevaA", lejos.clima)
 	for x = -190, 190, 20 do -- borde bien visible
 		if math.abs(x) > 12 then
 			local poste = pieza("BordeRojo", Vector3.new(2, 9, 2), CFrame.new(x, 4.5, 140), rojo, Enum.Material.Neon)

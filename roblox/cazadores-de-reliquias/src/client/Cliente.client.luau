@@ -1293,13 +1293,16 @@ task.spawn(function()
 end)
 
 local zonaActual = ""
+local zonas = { Config.Pueblo, Config.ZonaRoja }
+table.move(Config.Arenas, 1, #Config.Arenas, 3, zonas)
+table.insert(zonas, Config.Ruinas)
 while true do
 	local _, r = miCuerpo()
 	local pos = if r then r.Position else nil
 	Interfaz.flecha(pos)
 	Cofres.revisar()
 	if pos then
-		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Ruinas } do
+		for _, z in zonas do
 			if Config.dentro(z, pos) then
 				if z.nombre ~= zonaActual then
 					local clima = Config.Climas[z.clima]

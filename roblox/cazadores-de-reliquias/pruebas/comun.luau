@@ -496,10 +496,10 @@ local function escenario(tipo, extras)
 	M.avanzar(2.5) -- el cielo cambia al de este lugar
 	-- el jefe estorba en las fotos del lugar: se le aparta un momento
 	local function sinJefe(f)
-		local g = M.workspace.Enemigos:FindFirstChild(tipo)
+		local g, paisaje = M.workspace.Enemigos:FindFirstChild(tipo), M.workspace:FindFirstChild("Paisaje")
 		local vis, luces = {}, {}
 		for _, x in M.workspace:GetDescendants() do
-			if x:IsA("BasePart") and g and (x.Position - g.Position).Magnitude < 26 and not x:IsDescendantOf(M.workspace.Mapa) and not x:IsDescendantOf(j.Character) and x.Parent.Name ~= "Paisaje" then
+			if x:IsA("BasePart") and g and (x.Position - g.Position).Magnitude < 26 and not x:IsDescendantOf(M.workspace.Mapa) and not x:IsDescendantOf(j.Character) and not (paisaje and x:IsDescendantOf(paisaje)) then
 				vis[x] = x.Transparency x.Transparency = 1
 				for _, y in x:GetChildren() do -- su fuego y su luz tampoco
 					if (y:IsA("Light") or y:IsA("ParticleEmitter") or y:IsA("Fire")) and y.Enabled then luces[y] = true y.Enabled = false end
