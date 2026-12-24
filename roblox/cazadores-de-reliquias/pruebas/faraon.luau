@@ -1,4 +1,5 @@
--- El Faraón Maldito contra dos robots de nivel 13, y contra uno solo.
+-- El Faraón Maldito contra dos robots de nivel 13, y contra uno solo. Golpe por golpe, en faraon_golpes.
+M.ponerModelos({ JefeFaraon = piezasDe("JefeFaraon") })
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -19,10 +20,15 @@ for _, j in equipo do
 	revisar("Premio para " .. j.Name, e.partida.mision > mision("faraon") and (e.partida.esencias == 3 or e.partida.esencias == 4) and (propio or e.partida.intentos.JefeFaraon == 1), `poder del jefe: {propio}`)
 end
 revisar("El mejor de la ronda recibe una esencia más", esencias == 7, esencias)
+M.avanzar(11)
+revisar("Su cuerpo se vuelve arena y no deja nada tirado", cuerpoDe(equipo[1], "JefeFaraon") == nil)
 M.salir(equipo[2])
 teletransportar(equipo[1], 0, 20)
 robots[equipo[1]].destino = nil
 M.avanzar(185)
 cayo, segundos, muertes = peleaDeJefe("JefeFaraon", { equipo[1] }, 420)
 revisar("También se puede vencer solo", cayo and #M.errores == 0, `{segundos} s de pelea, {muertes} muertes`)
+local tropiezos = {}
+for _, a in M.avisos do if string.find(a, "[jefe]", 1, true) then table.insert(tropiezos, a) end end
+revisar("Ninguna pantalla tropezó con su guion en las dos peleas", #tropiezos == 0, tropiezos[1])
 fin()

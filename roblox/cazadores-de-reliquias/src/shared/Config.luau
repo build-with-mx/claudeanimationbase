@@ -85,9 +85,9 @@ export type Clima = {
 	tinte: Color3,
 }
 Config.Climas = {
-	Ruinas = {
-		musica = "exploracion", hora = 17.1, brillo = 2.8, techado = Color3.fromRGB(122, 128, 156), afuera = Color3.fromRGB(150, 158, 194),
-		aire = Color3.fromRGB(140, 176, 214), lejania = Color3.fromRGB(86, 110, 160), densidad = 0.27, bruma = 1.2, tinte = Color3.fromRGB(255, 255, 255),
+	Ruinas = { -- tarde de oro: sol bajo, sombras azules largas
+		musica = "exploracion", hora = 16, brillo = 3.1, techado = Color3.fromRGB(82, 86, 114), afuera = Color3.fromRGB(94, 102, 142),
+		aire = Color3.fromRGB(206, 190, 160), lejania = Color3.fromRGB(104, 96, 124), densidad = 0.3, bruma = 1.4, tinte = Color3.fromRGB(255, 255, 255),
 	},
 	Sangre = { -- zona roja: atardecer rojizo
 		musica = "batalla", hora = 18.2, brillo = 2.4, techado = Color3.fromRGB(142, 112, 124), afuera = Color3.fromRGB(184, 140, 154),
@@ -161,12 +161,12 @@ Config.Enemigos = {
 		jefe = { zona = Config.Templo, tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2 },
 	},
 	JefeFaraon = {
-		nombre = "Faraón Maldito", vida = 3600, dano = 39, velocidad = 12, alerta = 85, correa = 110,
+		nombre = "Faraón Maldito", vida = 3600, dano = 34, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 3 },
 	},
 	JefeGuerra = {
-		nombre = "Señor de la Guerra", vida = 6400, dano = 62, velocidad = 14, alerta = 85, correa = 110,
+		nombre = "Señor de la Guerra", vida = 7000, dano = 56, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
 	},

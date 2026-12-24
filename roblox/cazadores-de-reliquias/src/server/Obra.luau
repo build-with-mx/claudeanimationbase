@@ -98,11 +98,12 @@ function Obra.tubo(nombre: string, puntos: { Vector3 }, grosor0: number, grosor1
 	return lista
 end
 
+local FUERZA = 0.55 -- baja todas las luces del mapa a la vez: a más, el piso junto al fuego se vuelve una mancha naranja
 function Obra.luz(p: Instance, color: Color3, rango: number, brillo: number): PointLight
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Range = rango
-	l.Brightness = brillo
+	l.Brightness = brillo * FUERZA
 	l.Parent = p
 	return l
 end

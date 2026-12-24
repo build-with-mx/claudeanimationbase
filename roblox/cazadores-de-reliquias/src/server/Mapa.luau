@@ -339,13 +339,18 @@ local function primerCazador(base: CFrame)
 	luz(hoja, brillo, 26, 1.5)
 end
 
-local function luces() -- noche azul con fuego dorado; cada cliente la cambia al entrar a otra zona (Config.Climas)
+local function luces() -- tarde de oro; cada cliente la cambia al entrar a otra zona (Config.Climas)
+	for _, x in Lighting:GetChildren() do -- Studio pone sus propios efectos al abrir el lugar: sin quitarlos se vería distinto que publicado
+		if x:IsA("PostEffect") then
+			x:Destroy()
+		end
+	end
 	local c = Config.Climas.Ruinas
 	Lighting.ClockTime = c.hora
 	Lighting.Brightness = c.brillo
 	Lighting.Ambient = c.techado
 	Lighting.OutdoorAmbient = c.afuera
-	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.6
 	local aire = Instance.new("Atmosphere")
 	aire.Density = c.densidad
@@ -354,10 +359,13 @@ local function luces() -- noche azul con fuego dorado; cada cliente la cambia al
 	aire.Haze = c.bruma
 	aire.Glare = 0.3 -- sin esto Roblox no usa el color de la lejanía
 	aire.Parent = Lighting
-	local brillo = Instance.new("BloomEffect")
-	brillo.Intensity = 0.8
-	brillo.Size = 22
-	brillo.Threshold = 1.1
+	local tonos = Instance.new("ColorGradingEffect")
+	tonos.TonemapperPreset = Enum.TonemapperPreset.Default
+	tonos.Parent = Lighting
+	local brillo = Instance.new("BloomEffect") -- sólo un halo corto alrededor de lo que arde: con más, la piedra y los jefes se ven quemados
+	brillo.Intensity = 0.3
+	brillo.Size = 12
+	brillo.Threshold = 2
 	brillo.Parent = Lighting
 	local color = Instance.new("ColorCorrectionEffect")
 	color.Contrast = 0.08
