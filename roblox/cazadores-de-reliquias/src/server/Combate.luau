@@ -41,6 +41,7 @@ export type Entidad = {
 	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
 	basicos: number, -- golpes básicos dados: con Rework II, cada cierto número sale un remate
 	defensa: (() -> number)?, -- runas: parte del daño que no le llega
+	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
 }
 
 export type Golpe = {
@@ -52,6 +53,7 @@ export type Golpe = {
 	roba: number?,
 	direccion: Vector3?,
 	centro: Vector3?,
+	empuja: number?, -- con qué velocidad empuja o jala, si no es la de siempre (dura 0.2 s)
 }
 
 local Combate = {}
@@ -185,7 +187,7 @@ local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugado
 				hacia = plano.Unit
 			end
 		end
-		local v = if efecto == "empujar" then hacia * 55 + Vector3.new(0, 18, 0) else hacia * -50
+		local v = if efecto == "empujar" then hacia * (golpe.empuja or 55) + Vector3.new(0, 18, 0) else hacia * -(golpe.empuja or 50)
 		mover(v, 0.2)
 	end
 end
@@ -223,6 +225,8 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	end
 	local dano = base * multiplica * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
 	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
+	local abierto = ahora < (b.abierto or 0)
+	dano *= if abierto then Config.Jefe.Abierto else 1
 	dano = math.max(1, math.floor(dano + 0.5))
 
 	b.golpeado = ahora
@@ -245,7 +249,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	end
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
-		familia = familia, quien = b.jugador and b.jugador.UserId,
+		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil,
 	})
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano

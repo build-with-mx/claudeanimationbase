@@ -7,8 +7,9 @@ local pieza, adorno = Obra.pieza, Obra.adorno
 local Escenario = {}
 
 local rgb = Color3.fromRGB
-local PIEDRA, CLARA, MURO, RISCO, HONDA = rgb(132, 140, 152), rgb(162, 166, 168), rgb(98, 112, 120), rgb(66, 78, 94), rgb(38, 46, 62)
-local LOSA, AGUA, ESPUMA, CORTEZA = rgb(158, 152, 142), rgb(28, 142, 144), rgb(112, 200, 218), rgb(150, 122, 94)
+-- Piedra dorada y tibia donde se pelea; lo del fondo se va a azul para que el Guardián se recorte.
+local PIEDRA, CLARA, MURO, RISCO, HONDA = rgb(140, 142, 146), rgb(206, 184, 138), rgb(170, 146, 102), rgb(74, 92, 116), rgb(38, 46, 62)
+local LOSA, AGUA, ESPUMA, CORTEZA = rgb(214, 186, 132), rgb(28, 142, 144), rgb(112, 200, 218), rgb(150, 122, 94)
 local MUSGO, HOJA, HOJA_CLARA, LOTO = rgb(104, 160, 66), rgb(48, 96, 58), rgb(92, 146, 74), rgb(255, 170, 210)
 local ORO, FUEGO, LUNA, HONDURA = rgb(255, 190, 74), rgb(255, 146, 54), rgb(176, 212, 255), rgb(64, 168, 255)
 local ROJO, VINO = rgb(255, 44, 30), rgb(150, 14, 34) -- furia; la del piso es más oscura para no confundirse con los avisos

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Formas = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Formas"))
 local azar = Dibujo.azar
 
 local Pixel = {}
@@ -20,8 +21,18 @@ Pixel.ORO = { C("#FFEFA0"), C("#FFD24A"), C("#FFAE22"), C("#E8780E") } :: Colore
 Pixel.BRASA = { C("#FFD36A"), C("#FF9A2E"), C("#FF5A1E"), C("#B8240C") } :: Colores
 Pixel.TURQUESA = { C("#E6FFFA"), C("#7CFFEA"), C("#17F2D4"), C("#0A8F86") } :: Colores
 Pixel.PIEDRA = { C("#D9B07A"), C("#B58A58"), C("#8E6A44"), C("#5E4630") } :: Colores
+Pixel.PELIGRO = { C("#FFC9B0"), C("#FF9678"), C("#FF3228"), C("#A8140F") } :: Colores -- el de los avisos
+Pixel.VENENO = { C("#F0FFD0"), C("#B6FF3C"), C("#4DFF5A"), C("#12913A") } :: Colores
+Pixel.ESPECTRO = { C("#F6EAFF"), C("#DDB8FF"), C("#9A4DFF"), C("#4F1FA8") } :: Colores
+Pixel.SANGRE = { C("#FFD0B8"), C("#FF7A5C"), C("#F0202E"), C("#7D0B1C") } :: Colores
+Pixel.ARENA = { C("#FFF0C2"), C("#F2D28C"), C("#D9AE62"), C("#A87C3C") } :: Colores
+Pixel.HIELO = { C("#F2FDFF"), C("#B9EEFF"), C("#5CC8FF"), C("#2670C8") } :: Colores
+Pixel.OBSIDIANA = { C("#6A5A86"), C("#43385C"), C("#2A2340"), C("#171226") } :: Colores
 
-local TONOS: { [string]: Colores } = { ORO = Pixel.ORO, BRASA = Pixel.BRASA, TURQUESA = Pixel.TURQUESA, PIEDRA = Pixel.PIEDRA }
+local TONOS: { [string]: Colores } = {
+	ORO = Pixel.ORO, BRASA = Pixel.BRASA, TURQUESA = Pixel.TURQUESA, PIEDRA = Pixel.PIEDRA, PELIGRO = Pixel.PELIGRO, VENENO = Pixel.VENENO,
+	ESPECTRO = Pixel.ESPECTRO, SANGRE = Pixel.SANGRE, ARENA = Pixel.ARENA, HIELO = Pixel.HIELO, OBSIDIANA = Pixel.OBSIDIANA,
+}
 -- Los colores por su nombre, como los manda el servidor.
 function Pixel.tono(nombre: unknown): Colores
 	return TONOS[nombre :: any] or Pixel.ORO
@@ -304,6 +315,279 @@ function Pixel.aviso(centro: Vector3, medio: number, dura: number, giro: number?
 			fin = true
 		end
 	end
+end
+
+-- ===== Formas en el piso =====
+-- Las placas de estos avisos nunca se niegan (a diferencia de los cubos sueltos): si va a pegar ahí, se tiene que ver.
+local placas: { Part } = {}
+local function placa(tam: Vector3, color: Color3, transp: number): Part
+	local p = table.remove(placas)
+	if not p then
+		return Dibujo.parte(BLOQUE, tam, LEJOS, color, NEON, transp)
+	end
+	p.Size, p.Color, p.Transparency = tam, color, transp
+	return p
+end
+local function guardar(p: Part, partes: { BasePart }, cfs: { CFrame })
+	table.insert(placas, p)
+	table.insert(partes, p)
+	table.insert(cfs, LEJOS)
+end
+
+type Renglon = { p: Part, x: number, z: number, ancho: number, fondo: number, grupo: number, orilla: boolean }
+local function tender(f: Formas.Forma, grupos: number, colores: Colores, fondo: number, orilla: number): { Renglon }
+	local lista: { Renglon } = {}
+	for i, r in Formas.renglones(f, grupos) do
+		local p = placa(V(r.ancho, if r.orilla then 0.24 else 0.12, r.fondo), colores[if r.orilla then 2 else 3], if r.orilla then orilla else fondo)
+		p.CFrame = CFrame.new(r.x, PISO, r.z)
+		lista[i] = { p = p, x = r.x, z = r.z, ancho = r.ancho, fondo = r.fondo, grupo = r.grupo, orilla = r.orilla }
+	end
+	return lista
+end
+
+-- Aviso con cualquier forma: se enciende por tiempos, parpadea justo antes y en el golpe los cuadritos brincan.
+-- Devuelve una función para quitarlo antes de tiempo.
+local GRUPOS = 4
+function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
+	local colores = if tono then Pixel.tono(tono) else Pixel.PELIGRO
+	local listo = colores[3]:Lerp(colores[2], 0.55) -- más claro, sin llegar a blanco: un área grande no debe deslumbrar
+	local lista = tender(f, GRUPOS, colores, 0.84, 0.35)
+	local t, van, blanco, fin = 0, 0, false, false
+	Pixel.animar(function(dt, partes, cfs)
+		t += dt
+		if t < dura and not fin then
+			local toca = math.min(GRUPOS, math.floor(t / dura * GRUPOS) + 1)
+			if toca > van then
+				van = toca
+				for _, r in lista do
+					if r.grupo <= van then
+						r.p.Transparency = if r.orilla then 0 else 0.5
+					end
+				end
+			end
+			if not blanco and t > dura - 0.13 then -- «¡ya!»
+				blanco = true
+				for _, r in lista do
+					r.p.Color = if r.orilla then colores[1] else listo
+					r.p.Transparency = if r.orilla then 0 else 0.3
+				end
+			end
+			return true
+		end
+		local k = if fin then 1 else (t - dura) / 0.26
+		if k >= 1 then
+			for _, r in lista do
+				guardar(r.p, partes, cfs)
+			end
+			return false
+		end
+		-- brincan por grupos, de a tres alturas
+		for _, r in lista do
+			local suyo = math.clamp(k * 1.6 - (r.grupo - 1) / GRUPOS * 0.6, 0, 1)
+			local alto = math.floor(4 * suyo * (1 - suyo) * 3 + 0.5) / 3 * (if r.orilla then 2.6 else 1.5) + 0.12
+			r.p.Size = V(r.ancho, alto, r.fondo)
+			r.p.Transparency = if suyo > 0.66 then 0.7 elseif r.orilla then 0.1 else 0.4
+			table.insert(partes, r.p)
+			table.insert(cfs, CFrame.new(r.x, PISO + alto / 2 - 0.06, r.z))
+		end
+		return true
+	end)
+	return function()
+		fin = true
+	end
+end
+
+-- El piso queda ardiendo (o maldito) con esa forma: los cuadritos cambian de tono a saltos y sueltan chispas.
+function Pixel.charco(f: Formas.Forma, dura: number, tono: string?): () -> ()
+	local colores = Pixel.tono(tono)
+	local lista = tender(f, 3, colores, 0.3, 0)
+	local t, cambio, chispa, fin = 0, 1, 0, false
+	Pixel.animar(function(dt, partes, cfs)
+		t += dt
+		cambio += dt
+		chispa += dt
+		if fin or t >= dura or #lista == 0 then
+			for _, r in lista do
+				guardar(r.p, partes, cfs)
+			end
+			return false
+		end
+		if cambio > 0.15 then
+			cambio = 0
+			local queda = (dura - t) / 0.45 -- al final se apaga de afuera hacia adentro
+			for _, r in lista do
+				local alto = if r.orilla then azar:NextInteger(1, 3) * 0.16 else 0.12
+				r.p.Size = V(r.ancho, alto, r.fondo)
+				r.p.Color = colores[if r.orilla then azar:NextInteger(1, 2) else azar:NextInteger(2, 4)]
+				r.p.Transparency = if queda < 1 and r.grupo / 3 > queda then 0.85 elseif r.orilla then 0 else 0.32
+			end
+		end
+		if chispa > 0.1 then
+			chispa = 0
+			local r = lista[azar:NextInteger(1, #lista)]
+			Pixel.cubos(V(r.x + azar:NextNumber(-0.5, 0.5) * r.ancho, PISO + 0.4, r.z + azar:NextNumber(-0.5, 0.5) * r.fondo), 1, colores, 5, 0.5, 0.7, { cae = -9, sube = 1.4 })
+		end
+		return true
+	end)
+	return function()
+		fin = true
+	end
+end
+
+-- Un muro (o una ola) de bloques que recorre la arena. Primero sale del piso donde está, para que veas por dónde se pasa.
+-- `d`: lo mismo que cuenta el servidor en Tacticas.muro.
+export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string? }
+function Pixel.muro(d: Muro)
+	local colores = Pixel.tono(d.tono)
+	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
+	type Bloque = { p: Part, x: number, y: number, z: number, h: number, i: number }
+	local lista: { Bloque } = {}
+	local postes: { Part } = {}
+	local function pieza(tam: Vector3, x: number, y: number, z: number, color: Color3, material: Enum.Material, i: number, transp: number?)
+		table.insert(lista, { p = Dibujo.parte(BLOQUE, tam, LEJOS, color, material, transp or 0), x = x, y = y, z = z, h = tam.Y, i = i })
+	end
+	-- los tramos entre hueco y hueco
+	local tramos: { { number } } = {}
+	local desde = -d.ancho / 2
+	local huecos = table.clone(d.huecos)
+	table.sort(huecos, function(a: { number }, b: { number })
+		return a[1] < b[1]
+	end)
+	for _, h in huecos do
+		if h[1] - desde > 0.5 then
+			table.insert(tramos, { desde, h[1] })
+		end
+		desde = h[2]
+		for _, x in h do -- dos postes de luz: por aquí se pasa
+			local p = Dibujo.parte(BLOQUE, V(0.7, d.alto + 1.5, 0.7), LEJOS, Pixel.ORO[2], NEON, 0)
+			table.insert(postes, p)
+			table.insert(lista, { p = p, x = x, y = (d.alto + 1.5) / 2, z = -0.4, h = d.alto + 1.5, i = 0 })
+		end
+	end
+	if d.ancho / 2 - desde > 0.5 then
+		table.insert(tramos, { desde, d.ancho / 2 })
+	end
+	for _, tr in tramos do
+		local n = math.max(1, math.floor((tr[2] - tr[1]) / 5 + 0.5))
+		local paso = (tr[2] - tr[1]) / n
+		for i = 1, n do
+			local x = tr[1] + (i - 0.5) * paso
+			local alto = d.alto * azar:NextNumber(0.86, 1.08)
+			local pisos = if d.alto > 5 then 3 else 2
+			local y = 0
+			for k = 1, pisos do -- cuerpo de bloques, más claro arriba
+				local h = alto / pisos
+				pieza(V(paso * azar:NextNumber(0.9, 1.04), h, 2.6 + (pisos - k) * 0.9), x, y + h / 2, 0.9, colores[math.max(1, 4 - k + (if azar:NextNumber() < 0.3 then 1 else 0))]:Lerp(colores[3], 0.25), LISO, #lista)
+				y += h
+			end
+			pieza(V(paso * 0.96, 0.55, 1.6), x, y + 0.2, 0.2, colores[1], NEON, #lista) -- la cresta
+		end
+		pieza(V(tr[2] - tr[1], 0.3, 1.1), (tr[1] + tr[2]) / 2, PISO, -1.4, colores[2], NEON, 0) -- el filo, al ras del piso
+	end
+	local t, polvo = -d.aviso, 0
+	Pixel.animar(function(dt, partes, cfs)
+		t += dt
+		local va = math.clamp(d.vel * t, 0, d.recorre)
+		local acaba = t - d.recorre / d.vel
+		if acaba > 0.4 then
+			for _, b in lista do
+				b.p:Destroy()
+			end
+			return false
+		end
+		local sale = if d.aviso > 0 then math.clamp((t + d.aviso) / (d.aviso * 0.7), 0, 1) else 1
+		sale = math.floor(sale * 6 + 0.5) / 6 -- sube a escalones
+		local hunde = math.max(0, acaba) / 0.4
+		local avanza = t > 0 and acaba <= 0
+		for _, b in lista do
+			local brinco = if avanza and b.i > 0 then math.floor(math.sin(t * 11 + b.i * 1.7) * 2 + 0.5) / 2 * 0.35 else 0
+			local baja = (1 - sale) * (d.alto + 2) + hunde * (d.alto + 2)
+			table.insert(partes, b.p)
+			table.insert(cfs, base * CFrame.new(b.x, b.y - baja + brinco, b.z - va))
+		end
+		polvo += dt
+		if polvo > 0.06 and (avanza or sale < 1) then
+			polvo = 0
+			local tr = tramos[azar:NextInteger(1, #tramos)]
+			if tr then
+				local x = azar:NextNumber(tr[1], tr[2])
+				Pixel.cubos((base * CFrame.new(x, 0.6, -va - 1)).Position, 2, colores, 12, 0.8, 0.6, { hacia = d.dir + V(0, 0.8, 0), abre = 0.5 })
+			end
+		end
+		return true
+	end)
+end
+
+-- Un rayo que barre el piso de una orilla a la otra de un abanico: `d.sentido` 1, de izquierda a derecha de quien lo lanza.
+export type Barrido = { pos: Vector3, dir: Vector3, angulo: number, r0: number, r1: number, aviso: number, dura: number, sentido: number, tono: string? }
+-- En qué ángulo va (contra su frente, en grados) a los `t` segundos de empezar a barrer.
+function Pixel.anguloDe(d: Barrido, t: number): number
+	return (math.clamp(t / d.dura, 0, 1) - 0.5) * d.angulo * d.sentido
+end
+function Pixel.barrido(d: Barrido)
+	local colores = Pixel.tono(d.tono)
+	local largo, medio = d.r1 - d.r0, (d.r0 + d.r1) / 2
+	local capas = {
+		{ p = Dibujo.parte(BLOQUE, V(0.8, 0.9, largo), LEJOS, colores[1], NEON, 0), y = 0.75 },
+		{ p = Dibujo.parte(BLOQUE, V(1.7, 0.5, largo + 0.6), LEJOS, colores[2], NEON, 0.15), y = 0.5 },
+		{ p = Dibujo.parte(BLOQUE, V(2.8, 0.2, largo + 1.2), LEJOS, colores[3], NEON, 0.45), y = 0.3 },
+	}
+	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
+	local t, chispa = -d.aviso, 0
+	Pixel.animar(function(dt, partes, cfs)
+		t += dt
+		if t < 0 then
+			return true
+		end
+		if t >= d.dura then
+			for _, c in capas do
+				c.p:Destroy()
+			end
+			return false
+		end
+		local cf = base * CFrame.Angles(0, -math.rad(Pixel.anguloDe(d, t)), 0) * CFrame.new(0, 0, -medio)
+		for _, c in capas do
+			table.insert(partes, c.p)
+			table.insert(cfs, cf * CFrame.new(0, c.y, 0))
+		end
+		chispa += dt
+		if chispa > 0.05 then
+			chispa = 0
+			Pixel.cubos((cf * CFrame.new(0, 0.6, azar:NextNumber(-0.5, 0.5) * largo)).Position, 2, colores, 11, 0.6, 0.6)
+		end
+		return true
+	end)
+end
+
+-- Picos de bloques que salen del piso y se quedan `dura` segundos: tres escalones, cada vez más delgados, con la punta de luz.
+function Pixel.pico(pos: Vector3, alto: number, ancho: number, dura: number, colores: Colores, luz: Color3, espera: number?)
+	local inclina = CFrame.Angles(math.rad(azar:NextNumber(-9, 9)), azar:NextNumber(0, math.pi), math.rad(azar:NextNumber(-9, 9)))
+	local pisos = { { k = 1, y = 0.21, h = 0.42, c = colores[4] }, { k = 0.72, y = 0.57, h = 0.34, c = colores[3] }, { k = 0.42, y = 0.86, h = 0.28, c = colores[2] } }
+	local suyas: { { p: Part, cf: CFrame } } = {}
+	for i, x in pisos do
+		suyas[i] = { p = Dibujo.parte(BLOQUE, V(ancho * x.k, alto * x.h, ancho * x.k), LEJOS, x.c, LISO), cf = CFrame.new(0, alto * x.y, 0) }
+	end
+	table.insert(suyas, { p = Dibujo.parte(BLOQUE, V(ancho * 0.22, alto * 0.2, ancho * 0.22), LEJOS, luz, NEON), cf = CFrame.new(0, alto * 1.04, 0) })
+	local t = -(espera or 0)
+	Pixel.animar(function(dt, partes, cfs)
+		t += dt
+		if t < 0 then
+			return true
+		elseif t >= dura then
+			for _, x in suyas do
+				x.p:Destroy()
+			end
+			Pixel.cubos(pos + V(0, alto * 0.4, 0), 5, colores, 13, ancho * 0.3, 0.9, { material = LISO })
+			return false
+		end
+		local sube = if t < 0.1 then t / 0.1 * 1.15 elseif t < 0.18 then 1.15 - (t - 0.1) / 0.08 * 0.15 else 1
+		local cf = CFrame.new(pos.X, (sube - 1) * alto, pos.Z) * inclina
+		for _, x in suyas do
+			table.insert(partes, x.p)
+			table.insert(cfs, cf * x.cf)
+		end
+		return true
+	end)
 end
 
 -- ===== Golpes =====

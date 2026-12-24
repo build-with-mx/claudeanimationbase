@@ -50,7 +50,7 @@ window.cargarMallas=async tipos=>{for(const n of tipos){const ficha=await (await
 const baldosas={};
 window.cargarBaldosas=async datos=>{const L=new T.TextureLoader(),abre=async(u,color)=>{const t=await L.loadAsync('/baldosas/'+u+'.png');t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;if(color)t.colorSpace=T.SRGBColorSpace;return t};
  for(const [n,d] of Object.entries(datos))baldosas[n]={t:await abre(n,1),b:d.brilla?await abre(n+'_brilla'):null,studs:d.studs}};
-const forrar=(m,mat)=>{const b=baldosas[mat];if(!b)return m;
+const forrar=(m,mat)=>{const b=baldosas[mat];if(!b)return m;m.metalness=0;m.roughness=.9; // sin mapa de metal, en Roblox tampoco brilla como metal
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{bald:{value:b.t},brl:{value:b.b},studs:{value:b.studs}});
   s.vertexShader='varying vec3 vBp,vBn;\\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\n mat4 q_=modelMatrix;\\n#ifdef USE_INSTANCING\\n q_=modelMatrix*instanceMatrix;\\n#endif\\n vBp=position*vec3(length(q_[0].xyz),length(q_[1].xyz),length(q_[2].xyz));vBn=normal;');
   s.fragmentShader='varying vec3 vBp,vBn;uniform sampler2D bald,brl;uniform float studs;\\n'+s.fragmentShader.replace('#include <map_fragment>',' vec3 an_=abs(vBn);vec2 ub_=(an_.x>an_.y&&an_.x>an_.z?vBp.zy:an_.y>an_.z?vBp.xz:vBp.xy)/studs;diffuseColor.rgb*=texture2D(bald,ub_).rgb;').replace('#include <emissivemap_fragment>',b.b?'totalEmissiveRadiance+=texture2D(brl,ub_).r*diffuseColor.rgb*2.2;':'')};
@@ -101,13 +101,13 @@ window.dibujar=f=>{
  if(f.usa&&fijos[f.usa])s.add(fijos[f.usa]);
  for(const p of f.piezas){
   const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra]=p;
-  const col=new T.Color().setRGB(cr,cg,cb,T.SRGBColorSpace);const neon=mat==='Neon';const malla=mallas[forma];
-  if(malla&&tr<.99){const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):/_luz[0-9]*$/.test(forma)?new T.MeshStandardMaterial({color:col,roughness:.95}):tr>0?malla.m.clone():malla.m;if(tr>0){m.transparent=true;m.opacity=1-tr}
+  const col=new T.Color().setRGB(cr,cg,cb,T.SRGBColorSpace);const realce=mat==='Realce',neon=mat==='Neon'||realce,brillo=realce?.66:1.12;const malla=mallas[forma]; // Realce: el blanco de un Highlight, plano y sin resplandor
+  if(malla&&tr<.99){const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(brillo)}):/_luz[0-9]*$/.test(forma)?new T.MeshStandardMaterial({color:col,roughness:.95}):tr>0?malla.m.clone():malla.m;if(tr>0){m.transparent=true;m.opacity=1-tr}
    const o=new T.Mesh(malla.G,m),k=[sx/malla.tam[0],sy/malla.tam[1],sz/malla.tam[2]];o.matrixAutoUpdate=false;o.castShadow=!neon;o.receiveShadow=!neon;
    o.matrix.set(a*k[0],b*k[1],c*k[2],x,d*k[0],e*k[1],g*k[2],y,h*k[0],i*k[1],j*k[2],z,0,0,0,1);s.add(o)}
   else if(tr<.99){
    const vidrio=mat==='Glass'||mat==='Ice'||mat==='ForceField';
-   const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(1.12)}):forrar(new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'}),mat);
+   const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(brillo)}):forrar(new T.MeshStandardMaterial({color:col,roughness:mat==='Metal'?.35:vidrio?.15:.9,metalness:mat==='Metal'?.6:0,flatShading:forma==='Block'}),mat);
    const t=mat==='ForceField'?Math.max(tr,.6):tr;if(t>0){m.transparent=true;m.opacity=1-t;m.depthWrite=false}
    const o=new T.Mesh(geo[forma]||geo.Block,m);o.matrixAutoUpdate=false;o.castShadow=!neon&&!vidrio;o.receiveShadow=!neon;
    const q=forma==='Cylinder'?Math.min(sy,sz):0,by=q||sy,bz=q||sz;

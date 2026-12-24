@@ -10,8 +10,9 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 
 local Modelos = {}
-local NEON, PIEDRA, METAL, OXIDO = Enum.Material.Neon, Enum.Material.Slate, Enum.Material.Metal, Enum.Material.CorrodedMetal
+local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
 local TELA, PASTO, CUERO, LISO = Enum.Material.Fabric, Enum.Material.Grass, Enum.Material.Leather, Enum.Material.SmoothPlastic
+local METAL, OXIDO = LISO, LISO -- las placas de pixel art del mapa, en piezas tan chicas, se ven como rayas negras
 local MADERA, VIDRIO, CAMPO = Enum.Material.Wood, Enum.Material.Glass, Enum.Material.ForceField
 local BLOQUE, BOLA, CIL, CUNA = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
 local NEGRO, BLANCO = Color3.new(0, 0, 0), Color3.new(1, 1, 1)

@@ -64,6 +64,8 @@ revisar("Apuntar con el ratón al cuerpo de un enemigo cae sobre él", cabeza ~=
 M.avanzar(Hab.Familias.Fuego.habilidades[area].espera + 0.5)
 teletransportar(j, sitio.X, sitio.Z + 20) mirar(j, sitio) M.avanzar(0.3)
 local suelo = raiz(j).Position + v3(7, -3, -9)
+m.pos, m.objetivo = sitio + v3(0, 0, -30), nil -- que no esté parado justo en medio
+M.avanzar(0.05)
 local libre = apuntarA(suelo)
 revisar("…y apuntar al suelo cae en el suelo", libre ~= nil and plano(libre - suelo).Magnitude < 3, libre and `a {math.floor(plano(libre - suelo).Magnitude * 10) / 10}`)
 

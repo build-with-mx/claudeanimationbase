@@ -708,7 +708,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		local aMi = d.quien == yo.UserId
 		testigo.conecto += if aMi then 0 else 1
 		conecto += if aMi then 0 else 1
-		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi)
+		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi, d.abierto)
 		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
 		local herido = personajeDe(d.quien)
 		if herido then
@@ -766,6 +766,18 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	onda = function(d)
 		Pixel.onda(d.pos, d.desde, d.hasta, d.vel, Pixel.tono(d.color), d.giro)
+	end,
+	zona = function(d)
+		Pixel.zona(d.forma, d.dur, d.tono)
+	end,
+	charco = function(d)
+		Pixel.charco(d.forma, d.dur, d.tono)
+	end,
+	muro = function(d)
+		Pixel.muro(d)
+	end,
+	barrido = function(d)
+		Pixel.barrido(d)
 	end,
 	avisoLinea = function(d)
 		Efectos.avisoLinea(d.pos, d.dir, d.largo, d.ancho, d.dur)
@@ -1086,7 +1098,7 @@ while true do
 			end
 		end
 		if jefe then
-			Interfaz.jefe(jefe.Name, (jefe:GetAttribute("Vida") :: number?) or 0, (jefe:GetAttribute("VidaMax") :: number?) or 1)
+			Interfaz.jefe(jefe.Name, (jefe:GetAttribute("Vida") :: number?) or 0, (jefe:GetAttribute("VidaMax") :: number?) or 1, jefe:GetAttribute("Abierto") == true)
 		else
 			Interfaz.jefe(nil, 0, 1)
 		end

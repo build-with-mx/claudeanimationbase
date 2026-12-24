@@ -206,15 +206,17 @@ local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), ORO)
 redondo(jefeVida, 9)
 local jefeTxt = texto(jefe, "", UDim2.new(1, -20, 1, -10), UDim2.fromOffset(10, 5))
 jefe.Visible = false
-function Interfaz.jefe(tipo: string?, v: number, max: number)
+-- `abierto`: tiene la guardia abierta; la barra lo dice y se pone dorada mientras dure.
+function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?)
 	local info = if tipo then Config.Enemigos[tipo] else nil
 	jefe.Visible = info ~= nil
 	if info and info.jefe and info.elemento then
 		local color = Habilidades.Familias[info.elemento].color
-		jefeBorde.Color = color
+		jefeBorde.Color = if abierto then ORO else color
+		jefeBorde.Thickness = if abierto then 4 else 2
 		jefeVida.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.35)
 		jefeVida.Size = UDim2.fromScale(math.clamp(v / math.max(max, 1), 0, 1), 1)
-		jefeTxt.Text = `{info.jefe.icono} {info.nombre}   {math.ceil(v)} / {math.ceil(max)}`
+		jefeTxt.Text = if abierto then `💥 ¡Guardia abierta! Pégale ahora   {math.ceil(v)} / {math.ceil(max)}` else `{info.jefe.icono} {info.nombre}   {math.ceil(v)} / {math.ceil(max)}`
 	end
 end
 

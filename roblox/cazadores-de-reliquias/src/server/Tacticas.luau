@@ -6,7 +6,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Formas = require(Compartido:WaitForChild("Formas"))
 local Combate = require(script.Parent.Combate)
 local Jugadores = require(script.Parent.Jugadores)
 
@@ -236,15 +238,25 @@ local function tarda(b: Combate.Entidad): number
 	local j = b.jugador
 	return if j then math.clamp(j:GetNetworkPing(), 0, TARDE) else 0
 end
+local GRUESO, ALTA = 1.6, 4.9 -- de una onda o un muro bajito: llegan a medio cuerpo, con un salto normal pasan por debajo
 -- `toca`: si ese lugar recibe el golpe.
-local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efecto: any, centro: Vector3?)
+export type Mas = {
+	una: Tocados?, -- la lista que comparten varios golpes que salen juntos: a cada quien le pega sólo uno
+	empuja: number?, -- con qué velocidad empuja o jala (55 o 50 si no se dice, durante 0.2 s)
+	direccion: Vector3?, -- hacia dónde, si no es desde el centro
+	tono: string?, -- color del aviso, por su nombre en Pixel; sin él, el rojo de siempre
+}
+local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efecto: any, centro: Vector3?, mas: Mas?)
 	local pelea = m.pelea
 	for b in Combate.entidades do
 		if b.jugador then
 			task.delay(tarda(b), function()
 				local p = b.posicion()
-				if m.vivo and m.pelea == pelea and p and toca(p) then
-					Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = centro })
+				if m.vivo and m.pelea == pelea and p and toca(p) and primera(mas and mas.una, b) then
+					local hacia = mas and mas.direccion
+					Combate.golpear(m.entidad, b, dano, {
+						familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = if hacia then nil else centro, direccion = hacia, empuja = mas and mas.empuja,
+					})
 				end
 			end)
 		end
@@ -266,8 +278,118 @@ function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, avis
 	end)
 end
 
+-- Marca en el piso una forma cualquiera (ver Formas) y golpea ahí después de `aviso` segundos.
+function Tacticas.zonaAvisada(m: Enemigo, f: Formas.Forma, aviso: number, dano: number, efecto: any, mas: Mas?)
+	Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = mas and mas.tono })
+	Tacticas.luego(m, aviso, function()
+		pegar(m, function(p)
+			return Formas.dentro(f, p)
+		end, dano, efecto, f.pos, mas)
+	end)
+end
+
+-- El piso queda ardiendo (o maldito) con esa forma: a quien esté encima le pega cada `CADA` segundos. No llega a quien salta.
+local CADA = 0.6
+function Tacticas.charco(m: Enemigo, f: Formas.Forma, dura: number, dano: number, tono: string?)
+	Combate.efecto("charco", f.pos, { forma = f, dur = dura, tono = tono })
+	local t = 0
+	local listos: { [Combate.Entidad]: number } = {}
+	Tacticas.mientras(m, function(dt)
+		t += dt
+		for b in Combate.entidades do
+			local p = if b.jugador and t >= (listos[b] or 0.25) then b.posicion() else nil -- el primer instante no quema: da tiempo de salir
+			if p and p.Y - f.pos.Y < 4.6 and Formas.dentro(f, p) then
+				listos[b] = t + CADA
+				Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1 })
+			end
+		end
+		return t < dura
+	end)
+end
+
+-- Un muro (o una ola) sale del piso, espera `aviso` segundos y recorre la arena hacia `dir`. Se pasa por sus huecos, { de, a }
+-- contra su línea de en medio (derecha positiva); si es bajito (`alto` menor que 5) también se salta. A cada quien le pega una vez.
+export type Muro = {
+	pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?,
+	dano: number, efecto: any, empuja: number?,
+}
+function Tacticas.muro(m: Enemigo, d: Muro)
+	local pos, dir = d.pos, d.dir
+	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono })
+	local t = -d.aviso
+	local tocados: { [Combate.Entidad]: boolean } = {}
+	local salta = if d.alto < 5 then ALTA else d.alto
+	Tacticas.mientras(m, function(dt)
+		t += dt
+		for b in Combate.entidades do
+			local p = if b.jugador and not tocados[b] then b.posicion() else nil
+			if p and p.Y - pos.Y < salta then
+				local q = plano(p - pos)
+				local frente, derecha = q:Dot(dir), q.Z * dir.X - q.X * dir.Z
+				local va = d.vel * (t - tarda(b)) -- por dónde va en su pantalla
+				local libre = math.abs(derecha) > d.ancho / 2
+				for _, h in d.huecos do
+					libre = libre or (derecha > h[1] - 0.6 and derecha < h[2] + 0.6)
+				end
+				if not libre and va >= 0 and va <= d.recorre and frente - va <= GRUESO and va - frente <= GRUESO + d.vel * dt then
+					tocados[b] = true
+					Combate.golpear(m.entidad, b, d.dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = d.efecto, duracion = 0.8, direccion = dir, empuja = d.empuja })
+				end
+			end
+		end
+		return d.vel * (t - TARDE) < d.recorre
+	end)
+end
+
+-- Un rayo barre el piso de una orilla a la otra de un abanico, entre `r0` y `r1`: `sentido` 1, de su izquierda a su derecha.
+-- Se salva quien esté más cerca, más lejos o lo salte (si `alto` es menor que 5).
+export type Barrido = {
+	pos: Vector3, dir: Vector3, angulo: number, r0: number, r1: number, aviso: number, dura: number, sentido: number, tono: string?,
+	alto: number?, dano: number, efecto: any,
+}
+function Tacticas.barrido(m: Enemigo, d: Barrido)
+	local pos, dir = d.pos, d.dir
+	Combate.efecto("zona", pos, { forma = { tipo = "abanico", pos = pos, dir = dir, r0 = d.r0, r1 = d.r1, angulo = d.angulo, orden = if d.sentido > 0 then "izquierda" else "derecha" }, dur = d.aviso })
+	Combate.efecto("barrido", pos, { pos = pos, dir = dir, angulo = d.angulo, r0 = d.r0, r1 = d.r1, aviso = d.aviso, dura = d.dura, sentido = d.sentido, tono = d.tono })
+	local t = -d.aviso
+	local tocados: { [Combate.Entidad]: boolean } = {}
+	Tacticas.mientras(m, function(dt)
+		t += dt
+		for b in Combate.entidades do
+			local p = if b.jugador and not tocados[b] then b.posicion() else nil
+			local suyo = t - tarda(b) -- cuándo va en su pantalla
+			if p and suyo > 0 and suyo < d.dura + dt and p.Y - pos.Y < (d.alto or ALTA) then
+				local q = plano(p - pos)
+				local r = q.Magnitude
+				if r >= d.r0 and r <= d.r1 then
+					local suyoEn = math.deg(math.atan2(q.Z * dir.X - q.X * dir.Z, q:Dot(dir))) * d.sentido + d.angulo / 2
+					local grueso = math.deg(1.3 / r)
+					local va = suyo / d.dura * d.angulo
+					if suyoEn <= va + grueso and suyoEn >= va - dt / d.dura * d.angulo - grueso then
+						tocados[b] = true
+						Combate.golpear(m.entidad, b, d.dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = d.efecto, duracion = 0.8, centro = pos })
+					end
+				end
+			end
+		end
+		return t < d.dura + TARDE
+	end)
+end
+
+-- Se le abre la guardia: se cansó, se atoró, se le rompió la armadura. Mientras dura recibe más daño (Config.Jefe.Abierto) y
+-- todas las pantallas lo enseñan.
+function Tacticas.abrir(m: Enemigo, segundos: number)
+	local hasta = math.max(m.entidad.abierto or 0, os.clock() + segundos)
+	m.entidad.abierto = hasta
+	m.raiz:SetAttribute("Abierto", true)
+	task.delay(segundos + 0.02, function()
+		if os.clock() >= (m.entidad.abierto or 0) then
+			m.raiz:SetAttribute("Abierto", nil)
+		end
+	end)
+end
+
 -- Onda cuadrada que corre por el piso desde un golpe: se salta. A cada quien le pega una vez.
-local GRUESO, ALTA = 1.6, 4.9 -- a medio cuerpo de alto: con un salto normal pasa por debajo
 function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta: number, vel: number, dano: number, color: string?)
 	Combate.efecto("onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color })
 	local t = 0

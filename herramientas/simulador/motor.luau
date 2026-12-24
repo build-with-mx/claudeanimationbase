@@ -182,6 +182,7 @@ function CFrame.lookAt(p, q, arriba)
 	local u = b:Cross(r)
 	return cf(p.X, p.Y, p.Z, r.X, u.X, b.X, r.Y, u.Y, b.Y, r.Z, u.Z, b.Z)
 end
+function CFrame.lookAlong(p, d, arriba) return CFrame.lookAt(p, p + d, arriba) end
 CFrame.identity = CFrame.new()
 
 local function simple(mt, nombre, campos, metodos)
@@ -1898,7 +1899,7 @@ function M.foto(opciones)
 				local color, material, t = x.Color, x.Material.Name, tinte[x]
 				if t then
 					color = color:Lerp(t[1], t[2])
-					if t[2] > 0.7 then material = "Neon" end
+					if t[2] > 0.7 then material = "Realce" end
 					if t[3] then extra = t[3] end
 				end
 				local forma = if clase ~= "MeshPart" then x.Shape.Name elseif string.sub(x.d.p.MeshId or "", 1, 6) == "malla:" then x.d.p.MeshId else "Block"

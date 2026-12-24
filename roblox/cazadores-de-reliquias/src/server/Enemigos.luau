@@ -24,6 +24,7 @@ local lista: { Enemigo } = {}
 local azar = Random.new()
 local VUELO, ALTURA_VUELO = 0.7, 9 -- lo que tarda en caer y hasta dónde sube un enemigo que levantan
 local A_LA_VEZ = 2 -- de un campamento entero, cuántos te pueden atacar en el mismo instante: los demás te rodean y esperan
+local AIRE = 1.2 -- cuánto espacio se dejan entre ellos, contra lo que miden
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
@@ -322,13 +323,38 @@ end
 local function separar(m: Enemigo)
 	for i, o in lista do
 		if o ~= m and not o.info.jefe then
-			local fuera, junto = plano(m.pos - o.pos), (m.info.radio + o.info.radio) * 0.85
+			local fuera, junto = plano(m.pos - o.pos), (m.info.radio + o.info.radio) * AIRE
 			local d = fuera.Magnitude
 			if d < junto then
 				andar(m, if d > 0.05 then fuera.Unit else Vector3.new(math.cos(i), 0, math.sin(i)), (junto - d) * 0.3)
 			end
 		end
 	end
+end
+
+-- Al perseguirte no hacen fila ni bola: cada uno busca su hueco a tu alrededor. Regresa hacia dónde ladearse (cero si ya cabe).
+local function rodear(m: Enemigo, pos: Vector3): Vector3
+	local mio, giro = plano(m.pos - pos), 0
+	for _, o in lista do
+		if o ~= m and o.vivo and o.objetivo == m.objetivo and not o.info.jefe and not o.info.orbes then
+			local suyo = plano(o.pos - pos)
+			local d = suyo.Magnitude
+			if d < mio.Magnitude + 5 then
+				local angulo = math.atan2(suyo.X * mio.Z - suyo.Z * mio.X, mio:Dot(suyo))
+				if math.abs(angulo) < 0.001 then -- justo enfrente: uno para cada lado
+					angulo = if m.casa.X + m.casa.Z < o.casa.X + o.casa.Z then 0.001 else -0.001
+				end
+				local hueco = math.min((m.info.radio + o.info.radio) * AIRE * 1.1 / math.max(d, 5), 1.5)
+				if math.abs(angulo) < hueco then
+					giro -= math.sign(angulo) * (1 - math.abs(angulo) / hueco)
+				end
+			end
+		end
+	end
+	if math.abs(giro) < 0.08 or mio.Magnitude < 0.1 then
+		return Vector3.zero
+	end
+	return Vector3.new(mio.Z, 0, -mio.X).Unit * math.clamp(giro * 1.6, -1, 1)
 end
 
 local function pensar(m: Enemigo, dt: number, ahora: number)
@@ -393,8 +419,13 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 			elseif d < 16 then
 				andar(m, -m.mira, rapidez * dt)
 			end
-		elseif d > m.info.alcance * 0.7 then
-			andar(m, m.mira, math.min(rapidez * dt, d))
+		else
+			local lado = rodear(m, pos)
+			if d > m.info.alcance * 0.7 then
+				andar(m, (m.mira + lado).Unit, math.min(rapidez * dt, d))
+			elseif lado.Magnitude > 0 then
+				andar(m, lado.Unit, rapidez * 0.6 * lado.Magnitude * dt)
+			end
 		end
 		return
 	end

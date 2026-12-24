@@ -37,10 +37,11 @@ function Efectos.meme(id: string, donde: Vector3?)
 end
 
 -- ===== Números de daño =====
-function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean)
+-- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte.
+function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean, abierto: boolean?)
 	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
-	local grande = ventaja > 1 or cantidad >= 40
+	local grande = ventaja > 1 or cantidad >= 40 or abierto == true
 	b.Size = UDim2.fromOffset(if grande then 150 else 104, if grande then 60 else 42)
 	b.AlwaysOnTop = true
 	b.Parent = ancla
@@ -52,9 +53,9 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.Rotation = azar:NextNumber(-10, 10)
-	t.Text = tostring(math.floor(cantidad)) .. (if ventaja > 1 then " ▲" elseif ventaja < 1 then " ▼" else "")
+	t.Text = tostring(math.floor(cantidad)) .. (if abierto then "!" else "") .. (if ventaja > 1 then " ▲" elseif ventaja < 1 then " ▼" else "")
 	local f = if familia then Habilidades.Familias[familia] else nil
-	t.TextColor3 = if aMi then Color3.fromRGB(255, 80, 70) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
+	t.TextColor3 = if aMi then Color3.fromRGB(255, 80, 70) elseif abierto then Color3.fromRGB(255, 214, 74) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
 	t.TextStrokeTransparency = 0.1
 	t.Parent = b
 	animar(t, 0.16, { Size = UDim2.fromScale(0.72, 0.72) }, Enum.EasingStyle.Back) -- cae de golpe y sube

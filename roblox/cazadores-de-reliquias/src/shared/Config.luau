@@ -76,23 +76,23 @@ export type Clima = {
 }
 Config.Climas = {
 	Ruinas = {
-		musica = "exploracion", hora = 18.4, brillo = 2, techado = Color3.fromRGB(92, 94, 128), afuera = Color3.fromRGB(112, 118, 158),
-		aire = Color3.fromRGB(110, 120, 175), lejania = Color3.fromRGB(60, 45, 90), densidad = 0.3, bruma = 1.4, tinte = Color3.fromRGB(255, 255, 255),
+		musica = "exploracion", hora = 17.1, brillo = 2.8, techado = Color3.fromRGB(122, 128, 156), afuera = Color3.fromRGB(150, 158, 194),
+		aire = Color3.fromRGB(140, 176, 214), lejania = Color3.fromRGB(86, 110, 160), densidad = 0.27, bruma = 1.2, tinte = Color3.fromRGB(255, 255, 255),
 	},
 	Sangre = { -- zona roja: atardecer rojizo
-		musica = "batalla", hora = 18.2, brillo = 1.8, techado = Color3.fromRGB(106, 80, 96), afuera = Color3.fromRGB(142, 104, 124),
+		musica = "batalla", hora = 18.2, brillo = 2.4, techado = Color3.fromRGB(142, 112, 124), afuera = Color3.fromRGB(184, 140, 154),
 		aire = Color3.fromRGB(170, 92, 98), lejania = Color3.fromRGB(80, 30, 50), densidad = 0.32, bruma = 1.8, tinte = Color3.fromRGB(255, 240, 238),
 	},
 	Selva = { -- Guardián: noche azul con la luna alta (así alumbra el patio y no sólo los muros) y cielo claro para que se recorten los árboles
-		musica = "selva", hora = 21.5, brillo = 4, techado = Color3.fromRGB(98, 116, 132), afuera = Color3.fromRGB(126, 148, 164),
-		aire = Color3.fromRGB(104, 158, 192), lejania = Color3.fromRGB(46, 96, 136), densidad = 0.33, bruma = 2.4, tinte = Color3.fromRGB(250, 250, 244),
+		musica = "selva", hora = 21.5, brillo = 4.6, techado = Color3.fromRGB(142, 142, 144), afuera = Color3.fromRGB(172, 174, 178),
+		aire = Color3.fromRGB(84, 138, 196), lejania = Color3.fromRGB(36, 84, 146), densidad = 0.33, bruma = 2.2, tinte = Color3.fromRGB(255, 250, 238),
 	},
 	Tumba = { -- Faraón: encierro oscuro con luz de oro
-		musica = "tumba", hora = 12.6, brillo = 2.4, techado = Color3.fromRGB(126, 116, 122), afuera = Color3.fromRGB(136, 126, 128),
+		musica = "tumba", hora = 12.6, brillo = 2.8, techado = Color3.fromRGB(154, 142, 146), afuera = Color3.fromRGB(164, 152, 152),
 		aire = Color3.fromRGB(214, 180, 130), lejania = Color3.fromRGB(120, 84, 60), densidad = 0.28, bruma = 1.4, tinte = Color3.fromRGB(255, 246, 228),
 	},
 	Guerra = { -- Señor de la Guerra: noche morada de eclipse, con humo y brasas
-		musica = "guerra", hora = 18.3, brillo = 2.2, techado = Color3.fromRGB(146, 124, 152), afuera = Color3.fromRGB(180, 156, 192),
+		musica = "guerra", hora = 18.3, brillo = 2.7, techado = Color3.fromRGB(172, 150, 176), afuera = Color3.fromRGB(212, 186, 222),
 		aire = Color3.fromRGB(164, 92, 108), lejania = Color3.fromRGB(56, 32, 92), densidad = 0.3, bruma = 2.2, tinte = Color3.fromRGB(255, 240, 234),
 	},
 } :: { [string]: Clima }
@@ -177,6 +177,7 @@ Config.Jefe = {
 	TopeProbabilidad = 95, -- ni con toda la suerte del mundo algo es seguro
 	-- En grupo la suerte sale del daño que hiciste: el mejor de la ronda, `Mejor`; quien hizo su parte justa, ×1.
 	Grupo = { Mejor = 2, Piso = 0.75, Techo = 1.25 },
+	Abierto = 1.5, -- cuánto más se le pega mientras tiene la guardia abierta: cansado, atorado o con la armadura rota
 	EsenciasDelMejor = 1, -- de más para el mejor de la ronda
 	NivelDeMas = 15, -- quien le lleva más niveles que esto al jefe no pasa de ×1 ni es «el mejor de la ronda»
 }

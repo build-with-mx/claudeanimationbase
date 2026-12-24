@@ -13,6 +13,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Pixel = require(script.Parent:WaitForChild("Pixel"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
@@ -44,6 +45,7 @@ type Cuerpo = {
 	actor: Actores.Actor?, estela: Trail?, brillo: Highlight?, -- sólo si tiene cuerpo nuevo: quien lo mueve, el rastro de su arma y el destello
 	jefe: Marioneta.Jefe?, -- sólo los jefes con guion: se mueven y caen a su manera
 	roto: boolean?, -- su guion falló: se queda con el cuerpo de bloques
+	abierto: { h: Highlight, chispa: number }?, -- el jefe tiene la guardia abierta: contorno dorado y cuadritos que suben
 	piso: number, -- a qué altura va su centro cuando está parado
 }
 local yo = Players.LocalPlayer
@@ -1064,6 +1066,36 @@ local function aclarar(c: Cuerpo, si: boolean, dt: number)
 	end
 end
 
+-- Con la guardia abierta (se cansó, se atoró…) le late un contorno dorado: es el momento de pegarle.
+local DORADO = Color3.fromRGB(255, 214, 74)
+local function guardia(c: Cuerpo, ahora: number, dt: number)
+	local si = c.jefe ~= nil and c.raiz:GetAttribute("Abierto") == true
+	local a = c.abierto
+	if si and not a then
+		local h = Instance.new("Highlight")
+		h.FillColor, h.OutlineColor = DORADO, DORADO
+		h.FillTransparency, h.OutlineTransparency = 0.85, 0
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Parent = c.modelo
+		c.abierto = { h = h, chispa = 0 }
+	elseif a and not si then
+		a.h:Destroy()
+		c.abierto = nil
+	elseif a then
+		local paso = math.floor(ahora * 6) % 3 -- a saltos, como todo lo de cuadritos
+		a.h.FillTransparency = 0.7 + paso * 0.1
+		a.h.Enabled = c.brillo == nil -- el blanco del golpe manda
+		a.chispa += dt
+		if a.chispa > 0.09 then
+			a.chispa = 0
+			local info = Config.Enemigos[c.tipo]
+			local lado = azar:NextNumber(0, math.pi * 2)
+			local p = c.cf.Position + V(math.cos(lado) * info.radio, azar:NextNumber(-0.4, 0.3) * info.altura, math.sin(lado) * info.radio)
+			Pixel.cubos(p, 1, Pixel.ORO, 5, 0.7, 0.8, { cae = -12, sube = 1.5 })
+		end
+	end
+end
+
 function Visuales.iniciar()
 	local carpeta = workspace:WaitForChild("Enemigos")
 	carpeta.ChildAdded:Connect(agregarEnemigo)
@@ -1136,6 +1168,9 @@ function Visuales.iniciar()
 				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
 				c.atrasado = 0
 				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt)
+			end
+			if c.jefe then
+				guardia(c, ahora, dt)
 			end
 			if c.destello > 0 then
 				local encendido = ahora < c.destello

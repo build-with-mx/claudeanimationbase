@@ -55,8 +55,9 @@ end
 local CIL, BOLA, CUNA = Enum.PartType.Cylinder, Enum.PartType.Ball, Enum.PartType.Wedge
 local FRENTE = gira(0, 90, 0) -- un cilindro mirando al frente
 local DIAMANTE = gira(0, 0, 45)
-local METAL, OXIDO, TELA, PASTO = Enum.Material.Metal, Enum.Material.CorrodedMetal, Enum.Material.Fabric, Enum.Material.Grass
+local TELA, PASTO = Enum.Material.Fabric, Enum.Material.Grass
 local LISO, CUERO, MADERA = Enum.Material.SmoothPlastic, Enum.Material.Leather, Enum.Material.Wood
+local METAL, OXIDO = LISO, LISO -- igual que en Modelos: las placas del mapa rayan de negro las piezas chicas
 
 local function runa(pon: Pon, grupo: string, pos: Vector3, alto: number, color: Color3)
 	pon(grupo, pos, V(0.08, alto, 0.08), color, NEON)
