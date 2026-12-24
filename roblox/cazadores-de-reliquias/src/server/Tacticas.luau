@@ -390,6 +390,27 @@ function Tacticas.abrir(m: Enemigo, segundos: number)
 	end)
 end
 
+-- Se cubre: mientras dure no le entra nada. `alGolpe`: qué hace la primera vez que le pegan así.
+function Tacticas.cerrar(m: Enemigo, segundos: number, alGolpe: ((a: Combate.Entidad) -> ())?)
+	local e = m.entidad
+	local hasta = os.clock() + segundos
+	e.cerrado = hasta
+	e.alCerrado = if alGolpe then function(a: Combate.Entidad)
+		e.alCerrado = nil
+		alGolpe(a)
+	end else nil
+	m.raiz:SetAttribute("Cerrado", true)
+	task.delay(segundos + 0.02, function()
+		if e.cerrado == hasta then
+			Tacticas.descubrir(m)
+		end
+	end)
+end
+function Tacticas.descubrir(m: Enemigo)
+	m.entidad.cerrado, m.entidad.alCerrado = nil, nil
+	m.raiz:SetAttribute("Cerrado", nil)
+end
+
 -- Onda cuadrada que corre por el piso desde un golpe: se salta. A cada quien le pega una vez.
 function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta: number, vel: number, dano: number, color: string?)
 	Combate.efecto("onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color })

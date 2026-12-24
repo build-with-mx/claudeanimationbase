@@ -396,6 +396,97 @@ function Escenas.toque(agarre: Vector3, color: Color3, avance: number)
 	Dibujo.sacudir(0.12 + avance * 0.3)
 end
 
+-- La que está viva: se arranca sola, abre el ojo que trae en la guarda, te mira y se va por el techo roto. `hoja`: el arma, si la ves.
+local ROSA, MIEL = Color3.fromRGB(255, 143, 163), Color3.fromRGB(255, 194, 122)
+local OJO = { -- pieza, medidas, dónde respecto al centro del ojo (X a lo ancho, Y a lo alto, Z hacia quien mira) y color
+	{ "blanco", Vector3.new(1.1, 0.62, 0.14), Vector3.new(0, 0, 0), Color3.fromRGB(58, 26, 46) },
+	{ "iris", Vector3.new(0.5, 0.5, 0.16), Vector3.new(0, 0, 0.03), ROSA },
+	{ "brasa", Vector3.new(0.26, 0.38, 0.16), Vector3.new(0, 0, 0.05), MIEL },
+	{ "pupila", Vector3.new(0.1, 0.44, 0.16), Vector3.new(0, 0, 0.08), Color3.fromRGB(40, 8, 24) },
+	{ "brillo", Vector3.new(0.09, 0.09, 0.16), Vector3.new(0.1, 0.13, 0.1), BLANCO },
+} :: { { any } }
+local PARPADO = Color3.fromRGB(255, 205, 96)
+function Escenas.huye(personaje: Model?, familia: string, piedra: BasePart, hoja: BasePart?, dura: number, propio: boolean)
+	local H, f = Cine.Huida, Habilidades.Familias[familia]
+	local cima = piedra.Position + ARRIBA * piedra.Size.Y / 2
+	local suelo = Vector3.new(piedra.Position.X, 0.6, piedra.Position.Z)
+	local frente = -piedra.CFrame.LookVector
+	-- se arranca: piedras, luz y quien jalaba sale para atrás
+	Dibujo.columna(cima, 1.6, 40, BLANCO, ROSA, 0.6)
+	Dibujo.escombros(suelo, piedra.Color, 12, 7)
+	Dibujo.rocasFlotan(suelo, piedra.Color, 12, 10, 9, H.Salta, piedra.CFrame.LookVector)
+	Dibujo.anillo(CFrame.new(suelo + ARRIBA * 0.3), 3, 20, 2, ROSA, 0.7)
+	Dibujo.grietas(suelo, 9, ROSA, 6)
+	sonido("derrumbe", cima, 1.2, 1.2)
+	sonido("golpazo", cima, 1.1)
+	Dibujo.sacudir(1, cima)
+	if personaje then
+		Animaciones.tocar(personaje, "EsquivarAtras")
+	end
+	if hoja then
+		local desde = hoja.CFrame
+		local ojos = {}
+		for i, o in OJO do
+			ojos[i] = parte(BLOQUE, o[2], desde, o[4], NEON, 1)
+		end
+		local parpados = { parte(BLOQUE, Vector3.new(1.36, 0.5, 0.3), desde, PARPADO, NEON, 1), parte(BLOQUE, Vector3.new(1.36, 0.5, 0.3), desde, PARPADO, NEON, 1) }
+		local estira = parpados[1].Size
+		Dibujo.durante(dura, function(k)
+			local t = k * dura
+			local sube = 1.9 * (1 - math.exp(-t * 3.2)) + math.sin(t * 2.6) * 0.12
+			local s = math.max(0, t - H.Salta)
+			local carga = math.clamp(s / 0.28, 0, 1)
+			sube += -0.8 * math.sin(carga * math.pi / 2) + (if s > 0.28 then (s - 0.28) ^ 2 * 90 else 0) -- toma impulso y se va
+			local tiembla = if t < 0.7 then 0.05 * (0.7 - t) else 0
+			hoja.CFrame = CFrame.new(ARRIBA * sube + Vector3.new(azar:NextNumber(-tiembla, tiembla) * 6, 0, azar:NextNumber(-tiembla, tiembla) * 6)) * desde
+			-- el ojo se abre, busca a los lados y se queda contigo
+			local abre = math.clamp((t - H.Ojo) / 0.16, 0, 1)
+			local mira = if t < H.Ojo + 0.75 then math.sin((t - H.Ojo) * 9) * 0.2 * abre else 0
+			local centro = CFrame.lookAt(hoja.Position - ARRIBA * 1.12 + frente * 0.42, hoja.Position - ARRIBA * 1.12 + frente * 4) * CFrame.Angles(0, math.pi, 0)
+			for i, o in OJO do
+				ojos[i].Transparency = if t > H.Ojo - 0.05 then 0 else 1
+				ojos[i].CFrame = centro * CFrame.new(o[3] + (if i > 1 then Vector3.new(mira, 0, 0) else Vector3.zero))
+			end
+			for i, p in parpados do
+				local lado = if i == 1 then 1 else -1
+				p.Transparency = if t > H.Ojo - 0.25 then 0 else 1
+				p.Size = Vector3.new(estira.X, 0.36 - abre * 0.2, estira.Z)
+				p.CFrame = centro * CFrame.new(0, lado * (0.17 + abre * 0.26), 0.08)
+			end
+			if k >= 1 then
+				hoja:Destroy()
+				for _, p in ojos do
+					p:Destroy()
+				end
+				for _, p in parpados do
+					p:Destroy()
+				end
+			end
+		end)
+	end
+	task.wait(H.Ojo)
+	-- abre el ojo
+	local ojo = (if hoja then hoja.Position else cima + ARRIBA * 5) - ARRIBA * 1.1
+	Dibujo.destello(ojo - frente * 3, ROSA, 20, 1.2) -- por detrás: que no tape el ojo
+	sonido("angel", ojo, 0.75, 1.1)
+	sonido("zumbido", ojo, 0.6, 1)
+	Dibujo.sacudir(0.4, ojo)
+	if propio then
+		Cine.tarjeta("⚔️ LA ESPADA ESTÁ VIVA", Piezas.mayusculas(f.corto), "Véncela y será tuya", ROSA, H.Salta - H.Ojo + 0.3)
+	end
+	for i = 1, 3 do
+		Dibujo.succion(ojo, 6, ROSA, MIEL, 5, 0.4)
+		task.wait((H.Salta - H.Ojo) / 3)
+	end
+	-- se va
+	task.wait(0.28)
+	Dibujo.columna(cima, 2.4, 90, BLANCO, MIEL, 0.8)
+	Dibujo.anillo(CFrame.new(cima + ARRIBA * 2), 2, 16, 1.8, MIEL, 0.5)
+	sonido("viento", cima, 1.5, 1.4)
+	sonido("explosion", cima, 1.3, 0.8)
+	Dibujo.sacudir(1.2, cima)
+end
+
 -- La escena de sacarla. Los tiempos son los de las cámaras (Cine.Tiempos).
 function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedra: BasePart, propio: boolean)
 	local T = Cine.Tiempos
@@ -477,7 +568,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	hasta(T.Cerca)
 	if propio then
 		Cine.fogonazo(c1, 0.35)
-		Cine.tarjeta("🗝️ ARMA ESCONDIDA", Piezas.mayusculas(f.nombre), `{r.icono} {r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6)
+		Cine.tarjeta(if Config.Escondidas[familia].guarda then "⚔️ LA VENCISTE: AHORA ES TUYA" else "🗝️ ARMA ESCONDIDA", Piezas.mayusculas(f.nombre), `{r.icono} {r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6)
 		sonido("victoria", nil, 0.85)
 	end
 	while os.clock() - inicio < T.Fin - 0.6 do -- chispas y plumas de luz cayendo

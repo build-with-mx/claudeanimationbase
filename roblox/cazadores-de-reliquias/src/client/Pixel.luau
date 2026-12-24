@@ -28,11 +28,13 @@ Pixel.ESPECTRO = { C("#F6EAFF"), C("#DDB8FF"), C("#9A4DFF"), C("#4F1FA8") } :: C
 Pixel.SANGRE = { C("#FFD0B8"), C("#FF7A5C"), C("#F0202E"), C("#7D0B1C") } :: Colores
 Pixel.ARENA = { C("#FFF0C2"), C("#F2D28C"), C("#D9AE62"), C("#A87C3C") } :: Colores
 Pixel.HIELO = { C("#F2FDFF"), C("#B9EEFF"), C("#5CC8FF"), C("#2670C8") } :: Colores
+Pixel.ALBA = { C("#FFF6E2"), C("#FFC27A"), C("#FF8FA3"), C("#C2487A") } :: Colores
 Pixel.OBSIDIANA = { C("#6A5A86"), C("#43385C"), C("#2A2340"), C("#171226") } :: Colores
 
 local TONOS: { [string]: Colores } = {
 	ORO = Pixel.ORO, BRASA = Pixel.BRASA, TURQUESA = Pixel.TURQUESA, PIEDRA = Pixel.PIEDRA, PELIGRO = Pixel.PELIGRO, VENENO = Pixel.VENENO,
 	ESPECTRO = Pixel.ESPECTRO, SANGRE = Pixel.SANGRE, ARENA = Pixel.ARENA, HIELO = Pixel.HIELO, OBSIDIANA = Pixel.OBSIDIANA,
+	ALBA = Pixel.ALBA,
 }
 -- Los colores por su nombre, como los manda el servidor.
 function Pixel.tono(nombre: unknown): Colores

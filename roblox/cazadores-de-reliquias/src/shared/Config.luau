@@ -73,7 +73,10 @@ Config.Orilla = { nombre = "☠️ Orilla de la zona roja", x0 = -200, x1 = 200,
 Config.Templo = { nombre = "🗿 Templo hundido del Guardián", x0 = -80, x1 = 80, z0 = -640, z1 = -480, clima = "Selva" } :: Zona
 Config.Tumba = { nombre = "💀 Tumba del Faraón Maldito", x0 = -386, x1 = -226, z0 = -340, z1 = -180, clima = "Tumba" } :: Zona
 Config.Campo = { nombre = "👹 Fortaleza del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180, clima = "Guerra" } :: Zona
+-- La cima de una torre rota, lejísimos de todo: sólo se llega despertando a Alba en su piedra (server/Escondidas).
+Config.Pedestal = { nombre = "🌅 Pedestal del Alba", x0 = -2070, x1 = -1930, z0 = -630, z1 = -490, clima = "Alba" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
+Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Campo } -- donde hay un jefe
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -91,17 +94,17 @@ Config.Climas = {
 	Ruinas = { -- tarde de oro: sol bajo, sombras azules largas
 		musica = "exploracion", hora = 16, brillo = 3.1, techado = Color3.fromRGB(82, 86, 114), afuera = Color3.fromRGB(94, 102, 142),
 		aire = Color3.fromRGB(206, 190, 160), lejania = Color3.fromRGB(104, 96, 124), densidad = 0.3, bruma = 1.4, tinte = Color3.fromRGB(255, 255, 255),
-		cielo = "Ruinas", giro = Vector3.zero, astro = "Sol", tamAstro = 16,
+		cielo = "Ruinas", giro = Vector3.new(0, 141, 0), astro = "Sol", tamAstro = 16,
 	},
 	Sangre = { -- zona roja: atardecer rojizo
 		musica = "batalla", hora = 18.2, brillo = 2.4, techado = Color3.fromRGB(142, 112, 124), afuera = Color3.fromRGB(184, 140, 154),
 		aire = Color3.fromRGB(170, 92, 98), lejania = Color3.fromRGB(80, 30, 50), densidad = 0.32, bruma = 1.8, tinte = Color3.fromRGB(255, 240, 238),
-		cielo = "Sangre", giro = Vector3.zero, astro = "Sol", tamAstro = 20,
+		cielo = "Sangre", giro = Vector3.new(0, 138, 0), astro = "Sol", tamAstro = 20,
 	},
 	Selva = { -- Guardián: noche azul con la luna alta (así alumbra el patio y no sólo los muros) y cielo claro para que se recorten los árboles
 		musica = "selva", hora = 21.5, brillo = 4.6, techado = Color3.fromRGB(142, 142, 144), afuera = Color3.fromRGB(172, 174, 178),
 		aire = Color3.fromRGB(84, 138, 196), lejania = Color3.fromRGB(36, 84, 146), densidad = 0.33, bruma = 2.2, tinte = Color3.fromRGB(255, 250, 238),
-		cielo = "Selva", giro = Vector3.zero, astro = "Luna", tamAstro = 24,
+		cielo = "Selva", giro = Vector3.new(0, 73, 0), astro = "Luna", tamAstro = 24,
 	},
 	Tumba = { -- Faraón: encierro oscuro con luz de oro
 		musica = "tumba", hora = 12.6, brillo = 2.8, techado = Color3.fromRGB(154, 142, 146), afuera = Color3.fromRGB(164, 152, 152),
@@ -112,6 +115,11 @@ Config.Climas = {
 		musica = "guerra", hora = 18.3, brillo = 2.7, techado = Color3.fromRGB(172, 150, 176), afuera = Color3.fromRGB(212, 186, 222),
 		aire = Color3.fromRGB(164, 92, 108), lejania = Color3.fromRGB(56, 32, 92), densidad = 0.3, bruma = 2.2, tinte = Color3.fromRGB(255, 240, 234),
 		cielo = "Guerra", giro = Vector3.zero, astro = "Eclipse", tamAstro = 30,
+	},
+	Alba = { -- la Espada Viviente: amanecer por encima de las nubes, con el sol a sus espaldas
+		musica = "batalla", hora = 17.1, brillo = 2.6, techado = Color3.fromRGB(128, 108, 140), afuera = Color3.fromRGB(158, 132, 164),
+		aire = Color3.fromRGB(255, 196, 176), lejania = Color3.fromRGB(150, 98, 146), densidad = 0.2, bruma = 0.35, tinte = Color3.fromRGB(255, 246, 240),
+		cielo = "Alba", giro = Vector3.new(0, 139, 0), astro = "Sol", tamAstro = 20,
 	},
 } :: { [string]: Clima }
 
@@ -127,7 +135,8 @@ export type InfoEnemigo = {
 	-- Cómo pelea un enemigo chico. De cerca: qué tan ancho pega, cuánto avisa antes y qué te deja. De lejos: cuántos orbes suelta
 	-- a la vez, y si además enciende el suelo bajo tus pies.
 	barrido: number?, tarda: number?, efecto: string?, orbes: number?, suelo: boolean?,
-	jefe: { zona: Zona, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number }?,
+	-- mira: hacia dónde queda su entrada · cubre: cómo se ve cuando no le entra nada
+	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string? }?,
 }
 Config.Enemigos = {
 	-- Ruinas: para empezar
@@ -166,20 +175,25 @@ Config.Enemigos = {
 	JefePiedra = {
 		nombre = "Guardián de Piedra", vida = 2200, dano = 26, velocidad = 11, alerta = 85, correa = 110,
 		alcance = 16, espera = 2.2, radio = 8, altura = 24, exp = 350, monedas = 200, reaparece = 120, elemento = "Runas",
-		jefe = { zona = Config.Templo, tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2 },
+		jefe = { zona = Config.Templo, mira = Vector3.new(0, 0, 1), tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2 },
+	},
+	JefeAlba = {
+		nombre = "Alba, la Espada Viviente", vida = 2800, dano = 30, velocidad = 14, alerta = 85, correa = 110,
+		alcance = 20, espera = 2.1, radio = 5, altura = 25, exp = 520, monedas = 290, reaparece = 135, elemento = "Alba",
+		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado" },
 	},
 	JefeFaraon = {
 		nombre = "Faraón Maldito", vida = 4000, dano = 38, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
-		jefe = { zona = Config.Tumba, tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 3 },
+		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4 },
 	},
 	JefeGuerra = {
 		nombre = "Señor de la Guerra", vida = 7000, dano = 60, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
-		jefe = { zona = Config.Campo, tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
+		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
 	},
 } :: { [string]: InfoEnemigo }
-Config.OrdenJefes = { "JefePiedra", "JefeFaraon", "JefeGuerra" }
+Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeGuerra" }
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -312,7 +326,7 @@ export type Requisito = { atributo: string, valor: number, texto: string }
 Config.OrdenEscondidas = { "Alba", "Arco", "Guadana" }
 Config.Escondidas = {
 	Alba = {
-		rareza = 4, pista = "Donde terminan las ruinas del noroeste, la hiedra guarda una puerta que no lo parece.",
+		rareza = 4, guarda = "JefeAlba", pista = "Donde terminan las ruinas del noroeste, la hiedra guarda una puerta que no lo parece.",
 		requisitos = {
 			{ atributo = "Nivel", valor = 8, texto = "Ser nivel 8" },
 			{ atributo = "VencidoJefePiedra", valor = 1, texto = "Vencer al Guardián de Piedra" },
@@ -335,9 +349,10 @@ Config.Escondidas = {
 			{ atributo = "Infernales", valor = 2, texto = "Abrir 2 cofres infernales" },
 		},
 	},
-} :: { [string]: { rareza: number, pista: string, requisitos: { Requisito } } }
--- «¡JALA!»: hay que tocar rápido; la barra baja sola. Escena = segundos que dura la animación al sacarla.
-Config.Jalar = { Toques = 24, Baja = 0.08, MaxPorSegundo = 11, Limite = 25, Radio = 14, Escena = 9 }
+} :: { [string]: { rareza: number, pista: string, requisitos: { Requisito }, guarda: string? } } -- guarda: el jefe en que se convierte; es tuya si lo vences
+-- «¡JALA!»: hay que tocar rápido; la barra baja sola. Escena = segundos que dura la animación al sacarla; Huye = los que tarda en
+-- escaparse la que tiene guarda; Acepta = los que pasan desde que la vences hasta que se deja empuñar.
+Config.Jalar = { Toques = 24, Baja = 0.08, MaxPorSegundo = 11, Limite = 25, Radio = 14, Escena = 9, Huye = 3.6, Acepta = 5.5 }
 function Config.cumple(j: Player, r: Requisito): (boolean, number)
 	local v = j:GetAttribute(r.atributo)
 	local n = if type(v) == "number" then v else 0
@@ -353,6 +368,7 @@ Config.InfoPuestos = {
 } :: { [string]: { icono: string, nombre: string, texto: string, vida: number, energia: number, velocidad: number } }
 Config.Equipo = {
 	JefePiedra = { cabeza = "Casco del Guardián", hombros = "Hombreras de Roca", espalda = "Manto del Guardián" },
+	JefeAlba = { cabeza = "Yelmo del Alba", hombros = "Hombreras del Alba", espalda = "Capa del Alba" },
 	JefeFaraon = { cabeza = "Corona Maldita", hombros = "Collar del Faraón", espalda = "Capa de las Arenas" },
 	JefeGuerra = { cabeza = "Yelmo del Eclipse", hombros = "Hombreras de Guerra", espalda = "Capa del Eclipse" },
 } :: { [string]: { [string]: string } }

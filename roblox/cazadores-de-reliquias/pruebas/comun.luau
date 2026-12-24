@@ -296,7 +296,8 @@ local function dibujado(j)
 	for _, f in M.workspace:GetChildren() do
 		if f.Name == "Efectos" and f.d.lado == j then
 			for _, x in f:GetChildren() do
-				if x.ClassName ~= "Model" and not x:FindFirstChildOfClass("Model") then table.insert(lista, x) end
+				local guardada = x:IsA("BasePart") and x.Position.Y > 3000 -- los cubos y placas que se reutilizan esperan allá arriba
+				if x.ClassName ~= "Model" and not guardada and not x:FindFirstChildOfClass("Model") then table.insert(lista, x) end
 			end
 		end
 	end
@@ -385,7 +386,8 @@ local function sacarEscondida(id)
 		if k == 9 or k == 20 then M.foto({ nombre = "jala" .. k, gui = j }) end
 	end
 	local hecho = 0
-	for _, t in { 0.12, 0.6, 1.2, 1.7, 2.4, 3.05, 3.25, 3.5, 4.2, 5.05, 5.6, 7, 8.2, 9.3 } do
+	-- la que está viva no se entrega: despierta, se va y te lleva con ella
+	for _, t in if Config.Escondidas[id].guarda then { 0.12, 0.4, 0.8, 1.1, 1.3, 1.7, 2.2, 2.6, 2.85, 3.05, 3.3, 4.2, 5.2 } else { 0.12, 0.6, 1.2, 1.7, 2.4, 3.05, 3.25, 3.5, 4.2, 5.05, 5.6, 7, 8.2, 9.3 } do
 		M.avanzar(t - hecho)
 		hecho = t
 		M.foto({ nombre = "t" .. t, gui = j })
@@ -441,8 +443,22 @@ local BASES = {
 	JefePiedra = M.CFrame.new(0, 0, -560),
 	JefeFaraon = M.CFrame.new(-306, 0, -260) * M.CFrame.Angles(0, math.rad(90), 0),
 	JefeGuerra = M.CFrame.new(306, 0, -260) * M.CFrame.Angles(0, math.rad(-90), 0),
+	JefeAlba = M.CFrame.new(-2000, 0, -560) * M.CFrame.Angles(0, math.rad(90), 0),
 }
+-- Todo lo esculpido y lo pintado, como lo ve el jugador cuando ya cargó.
+local function vestir(...)
+	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse" }
+	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Armas", "Equipo", ... } do
+		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
+	end
+	for _, c in M.CIELOS or {} do
+		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
+	end
+	M.ponerModelos(kits)
+	M.ponerImagenes(imagenes)
+end
 local function escenario(tipo, extras)
+	vestir(tipo)
 	M.iniciar(FUENTES)
 	M.avanzar(1)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -496,7 +512,8 @@ local function escenario(tipo, extras)
 	end)
 	-- con el jefe, desde la cámara del jugador
 	quieto(0)
-	ir(6, 52, 0, 0)
+	local atras = if tipo == "JefeAlba" then 38 else 52 -- su torre es más chica
+	ir(6, atras, 0, 0)
 	M.avanzar(1)
 	M.foto({ nombre = "jugador", gui = j })
 	local hechas = 0
@@ -521,6 +538,6 @@ local function escenario(tipo, extras)
 	end)
 	ir(0, 40, 0, 0)
 	M.avanzar(2)
-	sinJefe(function() toma("furia", v3(0, 9, 70), v3(0, 16, -80)) end)
+	sinJefe(function() toma("furia", v3(0, 9, atras + 14), v3(0, 16, -80)) end)
 	fin()
 end

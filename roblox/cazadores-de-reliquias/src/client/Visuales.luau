@@ -969,6 +969,19 @@ local piedras: { BasePart } = {} -- se buscan una vez: el mapa no cambia
 function Visuales.inventario(reliquias: { [string]: number })
 	mias = reliquias
 end
+local function clavar(id: string, piedra: BasePart, rareza: number): Clavada
+	local lugar = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2 + AGARRE, 0) * gira(0, 90, 0) * gira(-90, 0, 0)
+	local base = Dibujo.parte(Enum.PartType.Block, Vector3.one * 0.2, lugar, Color3.new(1, 1, 1), NEON, 1)
+	local m = Modelos.reliquia(base, CFrame.new(), id, rareza, 0)
+	m.Parent = base
+	local colores = {}
+	for _, p in m:GetChildren() do
+		if p:IsA("BasePart") then
+			colores[p] = p.Color
+		end
+	end
+	return { base = base, modelo = m, version = Modelos.version, lugar = lugar, colores = colores }
+end
 local function revisarPiedras()
 	local mapa = workspace:FindFirstChild("Mapa")
 	local tengo = mias
@@ -988,29 +1001,22 @@ local function revisarPiedras()
 		local info = if type(id) == "string" then Config.Escondidas[id] else nil
 		if info and type(id) == "string" then
 			local mia = tengo[id] ~= nil
+			local ida = info.guarda ~= nil and (mia or yo:GetAttribute("Despierta" .. id) == true) -- despertó y se fue a su guarida
 			local c = clavadas[id]
-			if c and (mia or (c.version ~= Modelos.version and yo:GetAttribute("Jalando") == nil)) then
+			if c and (mia or ida or (c.version ~= Modelos.version and yo:GetAttribute("Jalando") == nil)) then
 				c.base:Destroy()
 				c.modelo:Destroy()
 				clavadas[id] = nil :: any
 				c = nil :: any
 			end
-			if not mia and not c then
-				local lugar = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2 + AGARRE, 0) * gira(0, 90, 0) * gira(-90, 0, 0)
-				local base = Dibujo.parte(Enum.PartType.Block, Vector3.one * 0.2, lugar, Color3.new(1, 1, 1), NEON, 1)
-				local m = Modelos.reliquia(base, CFrame.new(), id, info.rareza, 0)
-				m.Parent = base
-				local colores = {}
-				for _, p in m:GetChildren() do
-					if p:IsA("BasePart") then
-						colores[p] = p.Color
-					end
-				end
-				clavadas[id] = { base = base, modelo = m, version = Modelos.version, lugar = lugar, colores = colores }
+			if not mia and not ida and not c then
+				clavadas[id] = clavar(id, piedra, info.rareza)
 			end
 			local prompt = piedra:FindFirstChildOfClass("ProximityPrompt")
 			if prompt then
-				prompt.Enabled = not mia and yo:GetAttribute("Jalando") == nil
+				prompt.Enabled = (ida or not mia) and yo:GetAttribute("Jalando") == nil
+				prompt.ActionText = if not ida then "Sacar" elseif mia then "Retarla otra vez" else "Ir tras ella"
+				prompt.ObjectText = if ida and info.guarda then Config.Enemigos[info.guarda].nombre else "¿Un arma olvidada?"
 			end
 		end
 	end
@@ -1045,6 +1051,11 @@ function Visuales.quitarPiedra(id: string)
 		c.modelo:Destroy()
 		clavadas[id] = nil :: any
 	end
+end
+-- La despega de su piedra, otra vez con sus colores, para que la mueva una escena. Quien la pide la destruye.
+function Visuales.soltarPiedra(id: string, piedra: BasePart): BasePart
+	Visuales.quitarPiedra(id)
+	return clavar(id, piedra, Config.Escondidas[id].rareza).base
 end
 
 -- Un jefe mide como cuatro personas y la cámara lo atraviesa. ¿Está entre tu cámara y tu personaje?

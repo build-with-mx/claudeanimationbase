@@ -248,7 +248,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
-| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
+| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Tacticas.luau`, `src/server/Jefes/` | Cómo pelea cada jefe: qué ataques elige y cuándo pegan |
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |

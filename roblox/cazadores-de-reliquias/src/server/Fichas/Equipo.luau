@@ -1,4 +1,4 @@
--- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 0109cfc700211a25.
+-- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 8372e990f3109727.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 3.7515,
@@ -43,5 +43,25 @@ return {
 		{ n = "CapaGuerra4_luz", de = "CapaGuerra4", centro = V(0, -0.3125, 0.125), luz = C("#FF7624") },
 		{ n = "CapaGuerra5", de = "CapaGuerra5", centro = V(0, -0.75, 0), junta = "CapaGuerra5", padre = "", pivote = V(0, 0, 0) },
 		{ n = "CapaGuerra6", de = "CapaGuerra6", centro = V(0, -1.1875, 0), junta = "CapaGuerra6", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoAlba", de = "CascoAlba", centro = V(0, 0.8125, 0.1875), junta = "CascoAlba", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoAlba_luz", de = "CascoAlba", centro = V(0, 1, -0.125), luz = C("#FF8FA3") },
+		{ n = "HombreraAlba", de = "HombreraAlba", centro = V(0.8125, 1.4375, 0), junta = "HombreraAlba", padre = "", pivote = V(0, 0, 0) },
+		{ n = "HombreraAlba_luz", de = "HombreraAlba", centro = V(0.125, 1.375, 0), luz = C("#FF8FA3") },
+		{ n = "CapaAlba1", de = "CapaAlba1", centro = V(0, -0.8125, 0.125), junta = "CapaAlba1", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAlba1_luz", de = "CapaAlba1", centro = V(0, -1, 0.125), luz = C("#FFC27A") },
+		{ n = "CapaAlba1_luz2", de = "CapaAlba1", centro = V(0, -0.5, 0.4375), luz = C("#FF8FA3") },
+		{ n = "CapaAlba2", de = "CapaAlba2", centro = V(0, -0.75, 0.0625), junta = "CapaAlba2", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAlba2_luz", de = "CapaAlba2", centro = V(0, -0.75, 0.125), luz = C("#FFC27A") },
+		{ n = "CapaAlba3", de = "CapaAlba3", centro = V(0, -0.75, 0.0625), junta = "CapaAlba3", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAlba3_luz", de = "CapaAlba3", centro = V(0, -0.75, 0.1867), luz = C("#FFC27A") },
+		{ n = "CapaAlba3_luz2", de = "CapaAlba3", centro = V(0, -0.75, 0.3125), luz = C("#FF8FA3") },
+		{ n = "CapaAlba4", de = "CapaAlba4", centro = V(0, -0.75, 0.0625), junta = "CapaAlba4", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAlba4_luz", de = "CapaAlba4", centro = V(0, -0.75, 0.125), luz = C("#FFC27A") },
+		{ n = "CapaAlba5_luz", de = "CapaAlba5", centro = V(0, -0.6875, 0), luz = C("#FFC27A") },
+		{ n = "CapaAlba5", de = "CapaAlba5", centro = V(0, -0.6875, 0), junta = "CapaAlba5", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAlba5_luz2", de = "CapaAlba5", centro = V(-0.25, -1, 0), luz = C("#FF8FA3") },
+		{ n = "CapaAlba6_luz", de = "CapaAlba6", centro = V(0, -1.0625, 0), luz = C("#FFC27A") },
+		{ n = "CapaAlba6_luz2", de = "CapaAlba6", centro = V(0.375, -1.6875, 0), luz = C("#FF8FA3") },
+		{ n = "CapaAlba6", de = "CapaAlba6", centro = V(0, -0.5, 0), junta = "CapaAlba6", padre = "", pivote = V(0, 0, 0) },
 	},
 }

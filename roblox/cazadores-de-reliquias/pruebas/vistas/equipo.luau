@@ -8,7 +8,7 @@ robot(j)
 M.avanzar(3)
 M.workspace.CurrentCamera.ViewportSize = { X = 420, Y = 420 }
 teletransportar(j, 118, 70) mirar(j, v3(118, 3, 200))
-for _, jefe in { "JefePiedra", "JefeFaraon", "JefeGuerra" } do
+for _, jefe in M.modulo("ReplicatedStorage/Compartido/Config").OrdenJefes do
 	M.lanzarEn("servidor", function() for _ = 1, 60 do J.premioJefe(j, jefe) end end)
 	M.avanzar(0.3)
 	for _, puesto in { "cabeza", "hombros", "espalda" } do M.remoto(j, "Ponerse", puesto, jefe) M.avanzar(0.2) end

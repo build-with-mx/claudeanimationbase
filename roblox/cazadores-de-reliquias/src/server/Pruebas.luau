@@ -11,6 +11,7 @@ local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
 local Datos = require(script.Parent.Datos)
 local Enemigos = require(script.Parent.Enemigos)
+local Escondidas = require(script.Parent.Escondidas)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
 local Mochila = require(script.Parent.Mochila)
@@ -169,6 +170,7 @@ function ACCIONES.escondidas(e)
 		end
 		Jugadores.rotular(e, id)
 	end
+	Escondidas.dormir(e.jugador)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
 	Mochila.empunar(e.jugador, p.arma)
@@ -233,6 +235,12 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 			local centro = Vector3.new((z.x0 + z.x1) / 2, 0, (z.z0 + z.z1) / 2)
 			local p = centro + (ruinas - centro).Unit * 62 -- recién pasada la entrada
 			lugares[tipo] = parado(p.X, p.Z, centro)
+		end
+	end
+	for id, g in mapa.guaridas do
+		local guarda = Config.Escondidas[id].guarda
+		if guarda then
+			lugares[guarda] = g.llegada
 		end
 	end
 	for id, piedra in mapa.escondidas do

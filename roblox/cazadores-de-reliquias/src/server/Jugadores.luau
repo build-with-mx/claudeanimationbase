@@ -648,6 +648,7 @@ end
 
 -- El botín de un jefe para una persona: cada cosa con su propio sorteo (nunca suelta todo) y siempre sus esencias.
 -- `merito` sale del daño que hizo y `mejor` es quien más hizo del grupo.
+Jugadores.alGanarArma = nil :: ((j: Player, id: string, rareza: number) -> ())? -- la escena de empuñar un arma que era un jefe (Escondidas)
 function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: boolean?)
 	local e = estados[j]
 	local info = Config.Enemigos[tipo]
@@ -659,7 +660,9 @@ function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: b
 	p.vencidos[tipo] = (p.vencidos[tipo] or 0) + 1
 	local suerte = Jugadores.suerte(j, merito)
 	local intentos, faltas = p.intentos[tipo] or 0, p.faltas[tipo] or 0
-	local tiradas = Botin.tiradas(tipo, suerte, intentos, faltas, p.runas[tipo] or 0, leFaltaEquipo(p, tipo))
+	local secreta = Config.Escondidas[jefe.poder]
+	local ganada = secreta ~= nil and p.reliquias[jefe.poder] == nil
+	local tiradas = Botin.tiradas(tipo, suerte, intentos, faltas, p.runas[tipo] or 0, leFaltaEquipo(p, tipo), ganada)
 	local toca = Botin.repartir(tiradas, function()
 		return azar:NextNumber()
 	end)
@@ -670,7 +673,14 @@ function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: b
 	end
 	if toca.poder then
 		p.intentos[tipo] = 0
-		Jugadores.darObjeto(j, jefe.poder, Botin.sortear(jefe.tabla, azar:NextNumber(), suerte), info.nombre)
+		local rareza = Botin.sortear(jefe.tabla, azar:NextNumber(), suerte)
+		if ganada then
+			rareza = math.max(rareza, secreta.rareza)
+		end
+		Jugadores.darObjeto(j, jefe.poder, rareza, info.nombre)
+		if ganada and Jugadores.alGanarArma then
+			Jugadores.alGanarArma(j, jefe.poder, rareza)
+		end
 	else
 		p.intentos[tipo] = intentos + 1
 	end

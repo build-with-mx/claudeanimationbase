@@ -12,14 +12,14 @@ end
 local cayo, segundos, muertes = peleaDeJefe("JefeFaraon", equipo, 420)
 revisar("Cae ante 2 jugadores", cayo and #M.errores == 0, `{segundos} s de pelea, {muertes} muertes`)
 M.avanzar(0.5)
-local esencias = 0
+local esencias, da = 0, M.modulo("ReplicatedStorage/Compartido/Config").Enemigos.JefeFaraon.jefe.esencias
 for _, j in equipo do
 	local e = J.estado(j)
 	esencias += e.partida.esencias
 	local propio = e.partida.reliquias.Maldicion ~= nil
-	revisar("Premio para " .. j.Name, e.partida.mision > mision("faraon") and (e.partida.esencias == 3 or e.partida.esencias == 4) and (propio or e.partida.intentos.JefeFaraon == 1), `poder del jefe: {propio}`)
+	revisar("Premio para " .. j.Name, e.partida.mision > mision("faraon") and (e.partida.esencias == da or e.partida.esencias == da + 1) and (propio or e.partida.intentos.JefeFaraon == 1), `poder del jefe: {propio}`)
 end
-revisar("El mejor de la ronda recibe una esencia más", esencias == 7, esencias)
+revisar("El mejor de la ronda recibe una esencia más", esencias == 2 * da + 1, esencias)
 M.avanzar(11)
 revisar("Su cuerpo se vuelve arena y no deja nada tirado", cuerpoDe(equipo[1], "JefeFaraon") == nil)
 M.salir(equipo[2])

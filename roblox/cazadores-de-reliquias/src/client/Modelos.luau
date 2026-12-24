@@ -622,6 +622,7 @@ export type Puesto = { modelos: { Model }, capa: Capa? }
 
 local roca, clara, negra, brasaOro, musgo = rgb(66, 70, 82), rgb(92, 96, 108), rgb(38, 40, 50), rgb(255, 180, 64), rgb(78, 106, 46)
 local azul, dorado, verde, venda = rgb(36, 46, 104), rgb(228, 176, 66), rgb(150, 255, 100), rgb(200, 182, 146)
+local marfil, noche, rosa, miel = rgb(238, 226, 206), rgb(38, 40, 84), rgb(255, 143, 163), rgb(255, 194, 122)
 local bronce, filo, brasa, morado = rgb(104, 80, 54), rgb(166, 124, 68), rgb(255, 118, 36), rgb(48, 30, 92)
 
 -- Frente = -Z. Medidas para una cabeza de 1.2 de alto.
@@ -690,6 +691,21 @@ local CASCOS: { [string]: (Pon) -> () } = {
 		end
 	end,
 }
+CASCOS.JefeAlba = function(pon: Pon) -- yelmo alado, con la cara libre
+	pon(V(1.42, 0.62, 1.46), P(0, 0.46, 0), marfil, METAL)
+	pon(V(1.16, 0.3, 1.2), P(0, 0.86, 0.02), marfil, METAL)
+	pon(V(1.5, 0.16, 1.54), P(0, 0.18, 0), dorado, METAL)
+	pon(V(0.22, 0.5, 1.3), P(0, 1.06, 0.06), dorado, METAL)
+	pon(V(1.26, 0.9, 0.24), P(0, -0.12, 0.66), marfil, METAL)
+	local gema = pon(V(0.3, 0.3, 0.14), P(0, 0.46, -0.78) * ROMBO, rosa)
+	chispas(gema, rosa, miel, 0.35, 5)
+	for _, x in { -1, 1 } do
+		pon(V(0.2, 0.8, 0.7), P(x * 0.7, -0.17, 0.1), marfil, METAL)
+		for k = 0, 2 do -- alitas
+			pon(V(0.12, 0.95 - k * 0.2, 0.3), P(x * (0.84 + k * 0.1), 0.72 - k * 0.16, 0.12 + k * 0.26) * gira(28, 0, -x * (10 + k * 10)), dorado, METAL)
+		end
+	end
+end
 -- Hombreras: una por brazo (x = lado). El origen es el centro del brazo, que mide 1.17 de alto.
 local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 	JefePiedra = function(pon, x)
@@ -714,6 +730,15 @@ local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 		pon(V(0.18, 0.28, 0.28), P(x * 0.1, 0.5, -0.82) * AL_FRENTE, brasa, NEON, CIL)
 	end,
 }
+HOMBRERAS.JefeAlba = function(pon: Pon, x: number)
+	for k = 0, 2 do
+		local cf = P(x * (0.12 + k * 0.18), 0.64 - k * 0.3, 0) * gira(0, 0, -x * (10 + k * 12))
+		pon(V(1.2, 0.26, 1.46 - k * 0.1), cf, marfil, METAL)
+		pon(V(0.12, 0.32, 1.5 - k * 0.1), cf * P(x * 0.58, -0.04, 0), dorado, METAL)
+	end
+	pon(V(0.46, 0.46, 0.14), P(x * 0.16, 0.5, -0.76) * ROMBO, dorado, METAL)
+	pon(V(0.26, 0.26, 0.14), P(x * 0.16, 0.5, -0.8) * ROMBO, rosa)
+end
 -- El del faraón no son hombreras sino un collar ancho sobre el pecho (origen: torso de 2 x 1.6).
 local function collar(pon: Pon)
 	for i, q in { { 2.16, 0.76, dorado }, { 1.96, 0.56, azul }, { 1.66, 0.37, dorado }, { 1.26, 0.19, azul } } :: { { any } } do
@@ -797,12 +822,29 @@ local CAPAS: { [string]: { tela: Color3, orilla: Color3, material: Enum.Material
 	},
 }
 
+CAPAS.JefeAlba = {
+	tela = noche, orilla = miel, material = TELA,
+	fila = function(pon: Pon, i: number, ancho: number, alto: number)
+		if i == 1 then
+			pon(V(ancho + 0.4, 0.34, 0.34), P(0, alto * 0.38, 0), dorado, METAL)
+		elseif i == 3 then -- el sol cuadrado en la espalda
+			pon(V(0.9, 0.9, 0.06), P(0, 0.1, 0.09) * ROMBO, miel)
+			pon(V(0.6, 0.6, 0.06), P(0, 0.1, 0.11), rosa)
+			pon(V(0.3, 0.3, 0.06), P(0, 0.1, 0.13) * ROMBO, marfil, METAL)
+		elseif i >= 5 then -- abajo se deshace en cuadritos de luz
+			for k = -2, 2 do
+				pon(V(0.26, 0.26, 0.12), P(k * 0.44, -alto * (0.2 + (k % 2) * 0.3), 0.02), if k % 2 == 0 then rosa else miel)
+			end
+		end
+	end,
+}
+
 local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 	local p = personaje:FindFirstChild(r15) or personaje:FindFirstChild(r6)
 	return if p and p:IsA("BasePart") then p else nil
 end
 
-local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra" } -- cómo se llaman sus piezas
+local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba" } -- cómo se llaman sus piezas
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")

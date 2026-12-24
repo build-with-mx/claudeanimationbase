@@ -275,7 +275,7 @@ local function medir(nombre, arma, poder, tiene, ...)
 	revisar(nombre, arma0 > 0 and poder0 > 0 and cerca(a / arma0, arma) and cerca(p / poder0, poder), string.format("arma ×%.3f, poder ×%.3f", a / arma0, p / poder0))
 end
 medir("Guerra V: +18% a todo el daño", 1.18, 1.18, { JefeGuerra = 5 }, "JefeGuerra")
-medir("Filo V: +17% sólo con armas", 1.17, 1, { Alba = 5 }, "Alba")
+medir("Filo V: +17% sólo con armas", 1.17, 1, { JefeAlba = 5 }, "JefeAlba")
 medir("Dragón V: +28% con poderes y +16% con armas", 1.16, 1.28, { JefeDragon = 5 }, "JefeDragon")
 medir("Se suman antes de multiplicar", 1.34, 1.46, { JefeDragon = 5, JefeGuerra = 5 }, "JefeDragon", "JefeGuerra")
 

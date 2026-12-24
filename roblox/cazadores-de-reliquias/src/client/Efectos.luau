@@ -74,6 +74,18 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 	end
 end
 
+-- Un golpe que no entra: chispas cuadradas y sonido de metal.
+local ultimoRebote = 0
+function Efectos.rebote(pos: Vector3)
+	if os.clock() - ultimoRebote < 0.12 then
+		return
+	end
+	ultimoRebote = os.clock()
+	Pixel.cubos(pos - ARRIBA * 3, 8, { BLANCO, Color3.fromRGB(255, 205, 96) }, 20, 0.45, 0.45)
+	Dibujo.chispaX(pos - ARRIBA * 3, BLANCO, 4)
+	sonido("acero", pos, 1.3, 0.9)
+end
+
 function Efectos.estado(pos: Vector3, efecto: string, dur: number)
 	if efecto == "congelar" then
 		local p = parte(Enum.PartType.Block, Vector3.new(4, 2, 4), CFrame.new(pos - ARRIBA * 2), Color3.fromRGB(160, 230, 255), Enum.Material.Ice, 0.4)

@@ -8,6 +8,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Materiales = require(Compartido:WaitForChild("Materiales"))
 local Obra = require(script.Parent.Obra)
 local Campamentos = require(script.Parent.Campamentos)
+local EscenarioAlba = require(script.Parent.EscenarioAlba)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
@@ -16,6 +17,7 @@ export type Cofre = { id: string, tipo: string, parte: BasePart }
 export type Datos = {
 	carpeta: Folder, cofres: { Cofre }, enemigos: { { tipo: string, pos: Vector3 } },
 	altar: Vector3, escondidas: { [string]: BasePart },
+	guaridas: { [string]: EscenarioAlba.Guarida }, -- de cada arma escondida que hay que vencer: dónde se pelea
 }
 
 local Mapa = {}
@@ -615,10 +617,12 @@ function Mapa.construir(): Datos
 		antorcha(13, z, Color3.fromRGB(255, 170, 70))
 	end
 
-	-- ===== Los tres dominios: cada jefe con su propio escenario =====
+	-- ===== Los dominios: cada jefe con su propio escenario =====
 	EscenarioTemplo.construir(CFrame.new(0, 0, -560))
 	local camara = EscenarioTumba.construir(CFrame.new(-306, 0, -260) * CFrame.Angles(0, math.rad(90), 0))
 	EscenarioGuerra.construir(CFrame.new(306, 0, -260) * CFrame.Angles(0, math.rad(-90), 0))
+	local lejos = Config.Pedestal
+	local alba = EscenarioAlba.construir(CFrame.new((lejos.x0 + lejos.x1) / 2, 0, (lejos.z0 + lejos.z1) / 2) * CFrame.Angles(0, math.rad(90), 0)) -- el fondo, hacia el sol
 
 	-- ===== Zona roja =====
 	local rojo = Color3.fromRGB(255, 50, 30)
@@ -646,7 +650,7 @@ function Mapa.construir(): Datos
 
 	f:SetAttribute("Cofres", #cofres) -- para que cada cliente sepa cuándo ya le llegaron todos
 	f:SetAttribute("Trajes", Obra.trajes())
-	return { carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas }
+	return { carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba } }
 end
 
 return Mapa

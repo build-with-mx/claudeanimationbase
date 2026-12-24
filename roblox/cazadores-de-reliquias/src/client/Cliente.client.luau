@@ -722,6 +722,16 @@ local function pantallaLimpia(si: boolean)
 	Interfaz.gui.Enabled = not si
 	Interfaz.despejar("escena", si)
 end
+-- De pie sobre la piedra, detrás del arma y mirando hacia la entrada.
+local function subirse(piedra: BasePart)
+	local c, r, h = miCuerpo()
+	if c and r and h then
+		local alto = if h.RigType == Enum.HumanoidRigType.R6 then 3 else h.HipHeight + r.Size.Y / 2
+		local pies = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2, -1.65)
+		c:PivotTo(CFrame.lookAt(pies.Position + Vector3.new(0, alto + 0.1, 0), pies.Position + Vector3.new(0, alto + 0.1, 0) - piedra.CFrame.LookVector))
+		r.AssemblyLinearVelocity = Vector3.zero
+	end
+end
 local function empezarJalon(id: string)
 	local mapa = workspace:FindFirstChild("Mapa")
 	local c, r, h = miCuerpo()
@@ -737,11 +747,7 @@ local function empezarJalon(id: string)
 	end
 	Menu.cerrar()
 	local agarre = Visuales.agarre(piedra)
-	-- de pie sobre la piedra, detrás del arma y mirando hacia la entrada
-	local alto = if h.RigType == Enum.HumanoidRigType.R6 then 3 else h.HipHeight + r.Size.Y / 2
-	local pies = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2, -1.65)
-	c:PivotTo(CFrame.lookAt(pies.Position + Vector3.new(0, alto + 0.1, 0), pies.Position + Vector3.new(0, alto + 0.1, 0) - piedra.CFrame.LookVector))
-	r.AssemblyLinearVelocity = Vector3.zero
+	subirse(piedra)
 	tirando = { id = id, piedra = piedra, agarre = agarre, color = Habilidades.Familias[id].color }
 	atacando = false
 	jalar.Enabled = true
@@ -974,6 +980,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			pantallaLimpia(true)
 			Cine.fogonazo(Color3.new(1, 1, 1), 0.55)
 			if d.piedra then
+				subirse(d.piedra) -- a su piedra ya se había subido; al pedestal donde la venció, no
 				Cine.sacar(d.piedra, function()
 					pantallaLimpia(false)
 					Interfaz.acciones.Visible = true
@@ -987,6 +994,37 @@ local RECIBIR: { [string]: (any) -> () } = {
 		if d.piedra then
 			Escenas.sacar(personajeDe(d.quien), d.familia, d.rareza, d.piedra, propio)
 		end
+	end,
+	huye = function(d)
+		if not d.piedra then
+			return
+		end
+		local dura = Config.Jalar.Huye
+		local hoja: BasePart? = nil
+		if d.quien == yo.UserId then
+			local suya = Visuales.soltarPiedra(d.familia, d.piedra)
+			hoja = suya
+			terminarJalon()
+			pantallaLimpia(true)
+			Cine.fogonazo(Color3.new(1, 1, 1), 0.45)
+			Cine.huye(d.piedra, suya, dura)
+			task.delay(dura - 0.5, Cine.viajar, Color3.fromRGB(255, 236, 226), 0.45, function()
+				Cine.soltar()
+				pantallaLimpia(false)
+				Interfaz.acciones.Visible = true
+			end)
+		end
+		Escenas.huye(personajeDe(d.quien), d.familia, d.piedra, hoja, dura, hoja ~= nil)
+	end,
+	viaje = function(d)
+		if d.quien == yo.UserId then
+			Menu.cerrar()
+			Cine.viajar(Color3.fromRGB(255, 236, 226), 0.4)
+			Efectos.sonido("viento", nil, 1.4)
+		end
+	end,
+	rebote = function(d)
+		Efectos.rebote(d.pos)
 	end,
 	caida = function(d)
 		local quien = personajeDe(d.quien)
@@ -1256,14 +1294,14 @@ while true do
 	Interfaz.flecha(pos)
 	Cofres.revisar()
 	if pos then
-		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Tumba, Config.Campo, Config.Ruinas } do
+		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Pedestal, Config.Tumba, Config.Campo, Config.Ruinas } do
 			if Config.dentro(z, pos) then
 				if z.nombre ~= zonaActual then
 					local clima = Config.Climas[z.clima]
-					Cine.clima(clima, if zonaActual == "" then 0 else 1.6)
+					Cine.clima(clima, if zonaActual == "" or Cine.viajando() then 0 else 1.6)
 					Paisaje.aire(z.clima)
 					zonaActual = z.nombre
-					task.spawn(encuadrar, z == Config.Templo or z == Config.Tumba or z == Config.Campo)
+					task.spawn(encuadrar, table.find(Config.Arenas, z) ~= nil)
 					Interfaz.zona(z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas)
 					Efectos.musica(clima.musica)
 				end
@@ -1283,7 +1321,7 @@ while true do
 			end
 		end
 		if jefe then
-			Interfaz.jefe(jefe.Name, (jefe:GetAttribute("Vida") :: number?) or 0, (jefe:GetAttribute("VidaMax") :: number?) or 1, jefe:GetAttribute("Abierto") == true)
+			Interfaz.jefe(jefe.Name, (jefe:GetAttribute("Vida") :: number?) or 0, (jefe:GetAttribute("VidaMax") :: number?) or 1, jefe:GetAttribute("Abierto") == true, jefe:GetAttribute("Cerrado") == true)
 		else
 			Interfaz.jefe(nil, 0, 1)
 		end

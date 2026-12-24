@@ -43,7 +43,7 @@ revisar("Común nivel 20: 4 ataques, Rework I en todos y II en el primero", p().
 
 -- viajes
 local lejos = {}
-for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeFaraon", "JefeGuerra", "Alba", "Arco", "Guadana" } do
+for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeGuerra", "Alba", "Arco", "Guadana" } do
 	e.entidad.invulnerable = 1e9
 	M.remoto(a, "Probar", "ir", l) M.avanzar(0.2)
 	local pos = a.Character.HumanoidRootPart.Position
@@ -62,7 +62,7 @@ for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeFaraon", 
 	M.avanzar(2.4)
 	if (a.Character.HumanoidRootPart.Position - pos).Magnitude > 60 then table.insert(lejos, l .. " (lo regresó)") end
 end
-revisar("Los 10 viajes llegan y el vigilante de trampas no lo regresa", #lejos == 0, table.concat(lejos, ","))
+revisar("Los 11 viajes llegan y el vigilante de trampas no lo regresa", #lejos == 0, table.concat(lejos, ","))
 
 -- ayudas
 M.remoto(a, "Probar", "nivel") M.avanzar(0.2)
@@ -75,7 +75,7 @@ M.remoto(a, "Probar", "objetos") M.avanzar(0.2)
 revisar("Cinco objetos más de cada uno", p().consumibles.PocionVida == tenia + 5 and p().consumibles.PiedraRegreso >= 5, `{p().consumibles.PocionVida} pociones, tenía {tenia}`)
 M.remoto(a, "Probar", "equipo") M.avanzar(0.2)
 local piezas = 0 for _ in p().equipo do piezas += 1 end
-revisar("Las 9 piezas de equipo, ya puesto", piezas == 9 and p().puesto.espalda ~= "")
+revisar("Las 12 piezas de equipo, ya puesto", piezas == 12 and p().puesto.espalda ~= "")
 M.remoto(a, "Probar", "reliquia", "Guadana", 6, 50, 0) M.avanzar(0.3)
 M.remoto(a, "Probar", "escondidas") M.avanzar(0.3)
 local listas = true

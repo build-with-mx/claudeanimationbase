@@ -18,13 +18,13 @@ Runas.Maximo = 5
 local ROMANOS = { "I", "II", "III", "IV", "V" }
 
 -- Del jefe más débil al más fuerte. Sólo se enseñan y se ganan las de los jefes que ya existen (Config.OrdenJefes).
-Runas.Orden = { "JefePiedra", "Alba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios" }
+Runas.Orden = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios" }
 Runas.Todas = {
 	JefePiedra = {
 		nombre = "Runa de Roca", icono = "🪨", color = Color3.fromRGB(190, 165, 130), caeBase = 20, sube = 4,
 		efectos = { vida = { base = 10, paso = 2.5 } },
 	},
-	Alba = {
+	JefeAlba = {
 		nombre = "Runa del Filo", icono = "🗡️", color = Color3.fromRGB(255, 220, 130), caeBase = 18, sube = 3.5,
 		efectos = { arma = { base = 9, paso = 2 } },
 	},

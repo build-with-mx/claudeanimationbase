@@ -1259,9 +1259,13 @@ function M.ponerModelos(tipos)
 	nota.Parent = servicios.ServerStorage
 end
 -- Imágenes propias (las que sube herramientas/imagenes.py). Antes de M.iniciar: M.ponerImagenes({ "Llama", "CieloRuinas_Ft", … }).
+M.imagenes = {}
 function M.ponerImagenes(nombres)
 	local numeros = {}
-	for i, n in nombres do table.insert(numeros, `"{n}":{700000 + i}`) end
+	for i, n in nombres do
+		table.insert(numeros, `"{n}":{700000 + i}`)
+		M.imagenes[`rbxassetid://{700000 + i}`] = n
+	end
 	local nota = crear("StringValue", "Imagenes")
 	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
 	nota.Parent = servicios.ServerStorage
@@ -1976,7 +1980,7 @@ function M.foto(opciones)
 			local de = x.Parent
 			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
 			local c, c2, vida = enSecuencia(x.Color, 0.15), enSecuencia(x.Color, 0.9), x.Lifetime[2] or x.Lifetime[1]
-			table.insert(nubes, { p = { p.X, p.Y, p.Z }, n = math.min(40, math.ceil(x.Rate * vida * 0.75)), v = x.Speed[2] or x.Speed[1], s = enSecuencia(x.Size, 0.2), vida = vida, g = x.Acceleration.Y,
+			table.insert(nubes, { p = { p.X, p.Y, p.Z }, dibujo = M.imagenes[x.Texture], tira = x.d.p.FlipbookLayout == Enum.ParticleFlipbookLayout.Grid4x4, n = math.min(40, math.ceil(x.Rate * vida * 0.75)), v = x.Speed[2] or x.Speed[1], s = enSecuencia(x.Size, 0.2), vida = vida, g = x.Acceleration.Y,
 				c = { c.R, c.G, c.B }, c2 = { c2.R, c2.G, c2.B }, a = 1 - enSecuencia(x.Transparency, 0.3), suma = x.LightEmission > 0.4, cuadro = x:GetAttribute("Cuadro") })
 		elseif clase == "BillboardGui" and x.Enabled and x.Parent then
 			local de = x.d.p.Adornee or x.Parent
@@ -2017,6 +2021,13 @@ function M.foto(opciones)
 	if aire then
 		local c, d = aire.Color, aire.Decay
 		luzMapa.aire = { c = { c.R, c.G, c.B }, l = { d.R, d.G, d.B }, d = aire.Density, z = aire.Haze }
+	end
+	local s = L:FindFirstChildOfClass("Sky")
+	if s and M.imagenes[s.SkyboxFt] then
+		local caras = {}
+		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do caras[q] = M.imagenes[s["Skybox" .. q]] end
+		local noche = L.ClockTime < 6 or L.ClockTime > 18
+		luzMapa.cielo = { caras = caras, giro = s.SkyboxOrientation.Y, astro = M.imagenes[if noche then s.MoonTextureId else s.SunTextureId], tam = if noche then s.MoonAngularSize else s.SunAngularSize }
 	end
 	if opciones.cuerpo then vigas, cintas, nubes, em = {}, {}, {}, {} end -- sin efectos, para ver la postura
 	lado = antes

@@ -14,7 +14,7 @@ assert(L.GlobalShadows, "no hay sombras")
 assert(not L.PrioritizeLightingQuality, "la calidad de la luz le gana a los cuadros por segundo")
 assert(not workspace.StreamingEnabled, "el mapa se carga por pedazos")
 assert(not game:GetService("Players").CharacterAutoLoads, "Roblox aparece a la gente antes de tiempo")
-for _, n in { "JefePiedra", "JefeFaraon", "JefeGuerra" } do
+for _, n in { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeGuerra" } do
 	assert(workspace.Enemigos:FindFirstChild(n), `falta {n}`)
 end
 return `{piezas} piezas, {math.round(workspace:GetRealPhysicsFPS())} cuadros por segundo`

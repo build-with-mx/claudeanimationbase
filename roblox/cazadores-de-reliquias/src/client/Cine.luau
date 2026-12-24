@@ -165,10 +165,43 @@ end
 local velo = Piezas.marco(gui, UDim2.fromScale(1, 1), UDim2.new(), BLANCO, 1)
 velo.ZIndex = 9
 -- Pantallazo de color que se apaga solo.
+local viajando = false
 function Cine.fogonazo(color: Color3, t: number)
+	if viajando then
+		return
+	end
 	velo.BackgroundColor3 = color
 	velo.BackgroundTransparency = if destellos() then 0 else 0.65
 	animar(velo, t, { BackgroundTransparency = 1 })
+end
+
+-- Viaje a otro lugar: la pantalla se llena de color en `tarda` segundos y se aclara cuando ya estás del otro lado.
+function Cine.viajar(color: Color3, tarda: number, alLlegar: (() -> ())?)
+	local c = yo.Character
+	local raiz = c and c:FindFirstChild("HumanoidRootPart")
+	local desde = if raiz and raiz:IsA("BasePart") then raiz.Position else nil
+	-- ¿sigue donde estaba?
+	local function aqui(): boolean
+		return desde ~= nil and raiz ~= nil and raiz:IsA("BasePart") and raiz.Parent ~= nil and (raiz.Position - desde).Magnitude < 300
+	end
+	viajando = true
+	velo.BackgroundColor3, velo.BackgroundTransparency = color, 1
+	animar(velo, tarda, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(tarda, function()
+		local hasta = os.clock() + 2.5 -- con mala conexión tarda, pero nadie se queda a ciegas
+		while os.clock() < hasta and aqui() do
+			task.wait()
+		end
+		task.wait(0.3) -- lo que tarda en cambiar el cielo
+		viajando = false
+		if alLlegar then
+			alLlegar()
+		end
+		animar(velo, 0.9, { BackgroundTransparency = 1 })
+	end)
+end
+function Cine.viajando(): boolean
+	return viajando
 end
 
 -- ===== Líneas de velocidad en los bordes =====
@@ -357,6 +390,27 @@ function Cine.sacar(piedra: BasePart, alTerminar: () -> ())
 	task.delay(T.Fin, function()
 		Cine.soltar()
 		alTerminar()
+	end)
+end
+
+-- La que tiene guarda despierta: se arranca sola, abre el ojo, te mira y sale volando. `hoja`: el arma que mueve Escenas.
+Cine.Huida = { Ojo = 1.15, Salta = 2.55 }
+function Cine.huye(piedra: BasePart, hoja: BasePart, dura: number)
+	local frente, lado = -piedra.CFrame.LookVector, piedra.CFrame.RightVector
+	local pie = piedra.Position + ARRIBA * piedra.Size.Y / 2
+	local H = Cine.Huida
+	formato(true)
+	dirigir(function(t)
+		local mira = hoja.Position
+		if t < H.Ojo then -- desde abajo, mientras sale
+			local k = suave(t / H.Ojo)
+			return toma(pie + frente * (8.4 - k * 1.2) + lado * (3 - k * 1.4) + ARRIBA * (0.5 + k), mira - ARRIBA * (1.6 - k)), 70 - k * 6
+		elseif t < H.Salta then -- muy de cerca: el ojo
+			local k = suave((t - H.Ojo) / (H.Salta - H.Ojo))
+			return toma(mira - ARRIBA * 1.5 + frente * (4.6 - k * 1.5) + lado * (0.7 - k * 0.7), mira - ARRIBA * 1.1), 58 - k * 14
+		end
+		local k = suave((t - H.Salta) / (dura - H.Salta)) -- y se va por el techo roto
+		return toma(pie + frente * (7.4 + k) + ARRIBA * 0.6, pie + ARRIBA * math.min(mira.Y - pie.Y, 5 + k * 22)), 84
 	end)
 end
 

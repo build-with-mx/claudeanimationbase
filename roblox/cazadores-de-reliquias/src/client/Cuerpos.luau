@@ -317,7 +317,7 @@ local function senorGuerra(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	pon("torso", V(0, -0.15, 0), V(2, 0.36, 1.35), borde, METAL)
 	pon("torso", V(0, -0.15, -0.72), V(0.16, 0.72, 0.72), borde, METAL, FRENTE, CIL)
 	for k = 0, 3 do
-		pon("torso", V(0, -0.15, -0.74), V(1.05, 0.12, 0.1), borde, METAL, gira(0, 0, k * 45))
+		pon("torso", V(0, -0.15, -0.79), V(1.05, 0.12, 0.1), borde, METAL, gira(0, 0, k * 45))
 	end
 	pon("torso", V(0, -0.15, -0.82), V(0.12, 0.34, 0.34), brasa, NEON, FRENTE, CIL)
 	-- tela del frente y capa
@@ -806,6 +806,29 @@ local function espectro(m: Model, s: number, brujo: boolean): ({ Hueso }, Esquel
 	return h, { hombro = V(0.82, 1.85, 0), codo = V(1, 0.9, 0), cadera = V(0.4, -0.2, 0), rodilla = V(0.4, -1.6, 0), mano = V(1.02, -0.32, 0), flota = true }, { hD = 44, cD = 52, m = -96, zD = 6, hI = 18, cI = 40, zI = 10, tX = -4 }
 end
 
+-- Una espada enorme, de punta hacia abajo, con el ojo en la guarda. No tiene brazos ni piernas.
+local function espadaViva(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
+	local h, pon = taller(m, s)
+	local marfil, oro, noche, rosa, miel = rgb(238, 226, 206), rgb(228, 176, 66), rgb(38, 40, 84), rgb(255, 143, 163), rgb(255, 194, 122)
+	pon("torso", V(0, -0.9, 0), V(0.86, 4.2, 0.24), marfil, METAL)
+	pon("torso", V(0, -3.05, 0), V(0.6, 0.6, 0.22), marfil, METAL, DIAMANTE)
+	pon("torso", V(0, -0.9, 0), V(0.16, 3.7, 0.3), rosa, NEON)
+	for _, x in { -1, 1 } do
+		pon("torso", V(x * 0.44, -0.9, 0), V(0.08, 4.1, 0.16), miel, NEON)
+		for k = 0, 3 do -- alas de la guarda
+			pon("torso", V(x * (1.05 + k * 0.42), 1.5 + k * 0.3, 0), V(0.9, 0.34, 0.3), oro, METAL, gira(0, 0, x * (18 + k * 12)))
+		end
+	end
+	pon("torso", V(0, 1.4, 0), V(1.5, 1, 0.6), oro, METAL)
+	pon("cabeza", V(0, 1.4, -0.3), V(0.9, 0.5, 0.1), noche, LISO)
+	pon("cabeza", V(0, 1.4, -0.36), V(0.4, 0.42, 0.08), rosa, NEON)
+	pon("cabeza", V(0, 1.4, -0.4), V(0.09, 0.36, 0.08), noche, LISO)
+	pon("torso", V(0, 2.4, 0), V(0.34, 1.2, 0.34), noche, CUERO)
+	pon("torso", V(0, 3.2, 0), V(0.62, 0.62, 0.3), oro, METAL, DIAMANTE)
+	pon("torso", V(0, 3.2, -0.12), V(0.3, 0.3, 0.2), miel, NEON, DIAMANTE)
+	return h, { hombro = V(0.8, 1.4, 0), codo = V(0.8, 0.6, 0), cadera = V(0.4, -0.5, 0), rodilla = V(0.4, -1.6, 0), mano = V(0.8, 0, 0), flota = true }, {}
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -814,6 +837,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return faraon(m, s)
 	elseif tipo == "JefeGuerra" then
 		return senorGuerra(m, s)
+	elseif tipo == "JefeAlba" then
+		return espadaViva(m, s)
 	elseif tipo == "Saqueador" then
 		return saqueador(m, s)
 	elseif tipo == "Momia" then

@@ -101,14 +101,16 @@ local function vuelta(suerte: Random): CFrame
 	return CFrame.Angles(0, suerte:NextInteger(0, 3) * math.pi / 2, 0)
 end
 
--- La misma roca en cada tierra: arenisca en la del Faraón, basalto en la fortaleza y quemada en la zona roja, con sus símbolos.
+-- La misma roca en cada tierra, con sus símbolos: arenisca en la del Faraón, basalto en la fortaleza, quemada en la zona roja y clara
+-- en la torre de Alba, que queda aparte.
 local TIERRAS = {
 	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
 	basalto = { tinte = Color3.fromRGB(148, 122, 150), luz = Color3.fromRGB(255, 86, 40) },
 	quemada = { tinte = Color3.fromRGB(196, 140, 136), luz = Color3.fromRGB(255, 104, 48) },
+	alba = { tinte = Color3.fromRGB(255, 226, 212), luz = Color3.fromRGB(255, 143, 163) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
-	local t = if p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
+	local t = if p.X < -1000 then TIERRAS.alba elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
 	end
@@ -180,9 +182,10 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 	-- El templo del Guardián, que se lo está tragando la selva.
 	-- mas: medidas del bloque de roca. Mira hacia -Z.
 	Muralla = { con = "RiscoA", hacer = function(cf, mas, _, suerte)
+		local luz, tinte = tierraDe(cf.Position)
 		local cual = ({ "RiscoA", "RiscoC" })[suerte:NextInteger(1, 2)]
 		local fondo = mas.Z * 1.1 / mide[cual].Z
-		poner(cual, cf * CFrame.new(0, 0, -frente[cual] * fondo - mas.Z / 2 - 0.5), V(mas.X * 1.1 / mide[cual].X, mas.Y * 1.03 / mide[cual].Y, fondo), Color3.fromRGB(92, 214, 255), Color3.fromRGB(196, 216, 240))
+		poner(cual, cf * CFrame.new(0, 0, -frente[cual] * fondo - mas.Z / 2 - 0.5), V(mas.X * 1.1 / mide[cual].X, mas.Y * 1.03 / mide[cual].Y, fondo), luz or Color3.fromRGB(92, 214, 255), tinte or Color3.fromRGB(196, 216, 240))
 	end },
 	-- mas: cuánto mide del pie al centro de sus hojas. El tronco sube por donde apunta `cf`.
 	Copa = { con = "ArbolA", hacer = function(cf, mas, _, suerte)
@@ -448,6 +451,7 @@ local AIRE: { [string]: { Mota } } = {
 	Ruinas = { { dibujo = "Hoja", tam = 1.1, vida = 9, ritmo = 1.6, vel = 1.6, cae = V(0.7, -1.1, 0.35), luz = 0 }, MOTAS[1] },
 	Selva = { { dibujo = "Luciernaga", colores = { rgb(196, 255, 150), rgb(80, 240, 214) }, tam = 0.55, vida = 7, ritmo = 9, vel = 1.4, cae = Vector3.zero, luz = 1 } },
 	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS,
+	Alba = { { dibujo = "Rombo", colores = { rgb(255, 214, 160), rgb(255, 143, 163) }, tam = 0.4, vida = 8, ritmo = 8, vel = 1.2, cae = V(0.6, 0.5, 0.2), luz = 1 } },
 }
 local nube: Part? = nil
 -- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.

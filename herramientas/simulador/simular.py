@@ -59,6 +59,12 @@ def texturas() -> str:
     return "".join(f"M.texturas.{m} = true\n" for m in json.loads(f.read_text("utf-8"))) if f.exists() else ""
 
 
+def cielos() -> str:
+    """Los cielos pintados que haya en .herramientas/imagenes (los que sube imagenes.py)."""
+    hay = sorted({f.name[5:-7] for f in (RAIZ / ".herramientas/imagenes").glob("Cielo*_Ft.png")})
+    return "M.CIELOS = { " + ", ".join(f'"{c}"' for c in hay) + " }\n"
+
+
 def main() -> None:
     vista, diferido = "--vista" in sys.argv, "--diferido" in sys.argv
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -68,7 +74,7 @@ def main() -> None:
     comun = juego / "pruebas/comun.luau"
     base = (
         "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
-        + ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() if vista else "") +
+        + ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() + cielos() if vista else "") +
         "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)

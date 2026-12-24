@@ -32,7 +32,7 @@ carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
 
 local crear: (string, Vector3) -> Enemigo
-local jefesPorVolver: { [string]: Vector3 } = {} -- jefe vencido -> dónde vuelve a aparecer
+local jefesPorVolver: { [string]: { casa: Vector3 } } = {} -- jefe vencido -> dónde vuelve a aparecer
 
 function Enemigos.lista(): { Enemigo }
 	return lista
@@ -123,20 +123,26 @@ local function morir(m: Enemigo, familia: string?)
 		task.delay(m.info.reaparece, crear, m.tipo, m.casa)
 		return
 	end
-	jefesPorVolver[m.tipo] = m.casa
+	local espera = { casa = m.casa }
+	jefesPorVolver[m.tipo] = espera
 	task.delay(m.info.reaparece, function()
-		if jefesPorVolver[m.tipo] then
-			jefesPorVolver[m.tipo] = nil
-			crear(m.tipo, m.casa)
+		if jefesPorVolver[m.tipo] == espera then -- si lo despertaron antes y volvió a caer, la que cuenta es la espera nueva
+			Enemigos.despertar(m.tipo)
 		end
 	end)
 end
 
--- Los jefes vencidos vuelven ya (lo usa la pestaña de pruebas).
-function Enemigos.revivir()
-	for tipo, casa in table.clone(jefesPorVolver) do
+-- Si ese jefe está vencido, vuelve ya.
+function Enemigos.despertar(tipo: string)
+	local espera = jefesPorVolver[tipo]
+	if espera then
 		jefesPorVolver[tipo] = nil
-		crear(tipo, casa)
+		crear(tipo, espera.casa)
+	end
+end
+function Enemigos.revivir() -- todos (lo usa la pestaña de pruebas)
+	for tipo in table.clone(jefesPorVolver) do
+		Enemigos.despertar(tipo)
 	end
 end
 
@@ -191,12 +197,12 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		end,
 	})
 	m = {
-		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = Vector3.new(0, 0, 1),
+		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = if info.jefe then info.jefe.mira else Vector3.new(0, 0, 1), -- un jefe espera viendo hacia su entrada
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0,
 		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0, recupera = false,
 		fase = 1, pelea = 0, altos = {},
 	} :: Enemigo
-	raiz.CFrame = CFrame.new(casa + Vector3.new(0, info.altura / 2, 0))
+	raiz.CFrame = CFrame.lookAlong(casa + Vector3.new(0, info.altura / 2, 0), m.mira)
 	raiz.Parent = carpeta
 	table.insert(lista, m)
 	return m

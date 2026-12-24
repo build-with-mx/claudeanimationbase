@@ -336,13 +336,18 @@ local function pintarRuna(jefe: string, y: number): number
 	return y + alto + 8
 end
 
+-- ¿Es un arma viva que todavía no es tuya? La primera vez que la vences te la quedas.
+local function porGanar(tipo: string): boolean
+	local jefe = Config.Enemigos[tipo].jefe
+	return jefe ~= nil and Config.Escondidas[jefe.poder] ~= nil and reliquias[jefe.poder] == nil
+end
 -- Tus % de hoy contra ese jefe peleando solo, y si te falta alguna pieza suya. Los enseñan Equipo y Botín.
 local function realesDe(tipo: string, suerte: number): ({ [string]: number }, boolean)
 	local falta = false
 	for _, puesto in Config.Puestos do
 		falta = falta or (Config.Equipo[tipo] ~= nil and not equipo[puesto .. "|" .. tipo])
 	end
-	return Botin.reales(Botin.tiradas(tipo, suerte, num("Intentos" .. tipo), num("Faltas" .. tipo), num("Runa_" .. tipo), falta)), falta
+	return Botin.reales(Botin.tiradas(tipo, suerte, num("Intentos" .. tipo), num("Faltas" .. tipo), num("Runa_" .. tipo), falta, porGanar(tipo))), falta
 end
 
 function PINTORES.Equipo(): number
@@ -381,7 +386,7 @@ function PINTORES.Equipo(): number
 end
 
 function PINTORES.Secretos(): number
-	local y = linea("Hay armas clavadas en lugares secretos. No salen en cofres: hay que encontrarlas, ser digno y sacarlas a jalones.", 0) + 3
+	local y = linea("Hay armas clavadas en lugares secretos. No salen en cofres: hay que encontrarlas, ser digno y sacarlas a jalones. Una está viva: despierta y hay que vencerla.", 0) + 3
 	for _, id in Config.OrdenEscondidas do
 		local info, f = Config.Escondidas[id], Habilidades.Familias[id]
 		local tengo = reliquias[id] ~= nil
@@ -483,9 +488,10 @@ local function cajaJefe(tipo: string, y: number, suerte: number): number
 	end
 	texto(c, `{jefe.icono} {info.nombre} · nivel {jefe.nivel}`, UDim2.fromOffset(W - 20, 24), UDim2.fromOffset(10, 6), true).TextColor3 = f.color
 	local deRuna = if not runa then "" else `{runa.icono} {runa.nombre}: {if nivel < Runas.Maximo then pct(reales.runa) else "ya está en V"}   ·   `
-	renglon(`{deRuna}{f.icono} Su poder, {f.corto}: {pct(reales.poder)}`, 34)
+	local suyo = if Habilidades.Familias[jefe.poder].tipo == "arma" then "Ella misma" else "Su poder, " .. f.corto
+	renglon(`{deRuna}{f.icono} {suyo}: {if porGanar(tipo) then "segura la primera vez que la vences" else pct(reales.poder)}`, 34)
 	renglon(`📦 Reliquia normal: {pct(reales.reliquia)}   ·   🧥 Equipo: {if falta then pct(reales.equipo) else "ya lo tienes"}   ·   🧪 Objeto: {pct(reales.objeto)}`, 56)
-	renglon("Su poder y la reliquia salen de esta rareza:", 80, CLARO)
+	renglon(if f.tipo == "arma" then "Ella y la reliquia salen de esta rareza:" else "Su poder y la reliquia salen de esta rareza:", 80, CLARO)
 	for i, p in Botin.conSuerte(jefe.tabla, suerte) do
 		local r = Botin.Rarezas[i]
 		texto(c, `{r.icono} {if p > 0 then pct(p) else "–"}`, UDim2.fromOffset(78, 19), UDim2.fromOffset(10 + (i - 1) * 81, 101)).TextColor3 = r.color
@@ -677,7 +683,7 @@ function PINTORES.Pruebas(): number
 	y = linea("2. Viaja al instante:", y + 52, ORO)
 	for i, l in {
 		{ "Refugio", "🏛️ Refugio" }, { "Altar", "🔮 Altar" }, { "Ruinas", "🌿 Ruinas" }, { "Roja", "☠️ Zona roja" }, { "JefePiedra", "🗿 Guardián" },
-		{ "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" }, { "Guadana", "🌘 Guadaña" },
+		{ "JefeAlba", "⚔️ Alba viva" }, { "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" }, { "Guadana", "🌘 Guadaña" },
 	} do
 		celda(l[2], i, 5, y, 36, PANEL, function()
 			pedir("ir", l[1])

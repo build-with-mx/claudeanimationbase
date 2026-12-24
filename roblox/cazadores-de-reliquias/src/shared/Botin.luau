@@ -32,6 +32,7 @@ Botin.Tablas = {
 	Raro = { 35, 43, 17, 3.9, 0.8, 0.2, 0.07, 0.03 },
 	Infernal = { 0, 45, 35, 15, 3.5, 1, 0.3, 0.2 },
 	JefePiedra = { 0, 50, 32, 13, 3.5, 1, 0.3, 0.2 },
+	JefeAlba = { 0, 41, 36, 16.5, 4.7, 1.25, 0.35, 0.2 },
 	JefeFaraon = { 0, 30, 40, 21, 6.5, 1.8, 0.45, 0.25 },
 	JefeGuerra = { 0, 12, 40, 32, 11, 3.6, 0.9, 0.5 },
 } :: { [string]: { number } }
@@ -109,14 +110,14 @@ end
 export type Tiradas = { runa: number, poder: number, equipo: number, reliquia: number } -- en %
 
 -- Tus probabilidades contra `jefe`, ya con tu suerte (0 = no entra al sorteo). La de la reliquia normal sólo cuenta
--- cuando no sale su poder.
-function Botin.tiradas(jefe: string, suerte: number, intentos: number, faltas: number, nivelRuna: number, faltaEquipo: boolean): Tiradas
+-- cuando no sale su poder. `ganada`: es un arma viva y todavía no es tuya: vencerla es ganársela.
+function Botin.tiradas(jefe: string, suerte: number, intentos: number, faltas: number, nivelRuna: number, faltaEquipo: boolean, ganada: boolean?): Tiradas
 	local function con(p: number): number
 		return math.min(Config.Jefe.TopeProbabilidad, p * suerte)
 	end
 	return {
 		runa = if Runas.Todas[jefe] and nivelRuna < Runas.Maximo then con(Runas.cae(jefe, faltas)) else 0,
-		poder = con(Config.Jefe.ProbabilidadPropia + intentos * Config.Jefe.SuertePorIntento),
+		poder = if ganada then 100 else con(Config.Jefe.ProbabilidadPropia + intentos * Config.Jefe.SuertePorIntento),
 		equipo = if faltaEquipo then con(Config.ProbabilidadEquipo) else 0,
 		reliquia = con(Config.Jefe.ProbabilidadReliquia),
 	}

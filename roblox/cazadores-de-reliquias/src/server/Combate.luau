@@ -45,6 +45,8 @@ export type Entidad = {
 	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
 	defensa: (() -> number)?, -- runas: parte del daño que no le llega
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
+	cerrado: number?, -- jefes: hasta cuándo no les entra nada (se cubren)…
+	alCerrado: ((a: Entidad) -> ())?, -- …y qué hacen si alguien les pega así
 }
 
 export type Golpe = {
@@ -237,6 +239,13 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		return 0
 	end
 	local ahora = os.clock()
+	if ahora < (b.cerrado or 0) then -- está cubierto: el golpe rebota
+		Combate.efecto("rebote", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), quien = a and a.jugador and a.jugador.UserId })
+		if a and b.alCerrado then
+			b.alCerrado(a)
+		end
+		return 0
+	end
 	local rareza = Botin.Rarezas[golpe.rareza] or Botin.Rarezas[1]
 	local entreJugadores = a ~= nil and a.jugador ~= nil and b.jugador ~= nil
 	local ventaja = 1
@@ -558,7 +567,7 @@ function Combate.iniciar(mapa: Folder)
 				return lista
 			end)() do
 				local pos = b.posicion()
-				if pos and ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
+				if pos and ahora < b.arde and ahora >= (b.cerrado or 0) and Combate.puedeDanar(b.ardeDe, b) then
 					local dano = math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5))
 					b.golpeado = ahora
 					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })

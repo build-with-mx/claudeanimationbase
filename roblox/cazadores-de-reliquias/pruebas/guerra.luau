@@ -31,14 +31,14 @@ M.avanzar(0.5)
 revisar("Mientras cae su cuerpo sigue en pantalla", cuerpoDe(equipo[1], "JefeGuerra") ~= nil)
 M.avanzar(9)
 revisar("…y después no queda nada suyo: ni cuerpo, ni picos, ni el escudo tirado", cuerpoDe(equipo[1], "JefeGuerra") == nil and sueltos("Pico") + sueltos("Escudo") + sueltos("FantasmaEspadaD") == 0, `{sueltos("Pico")} picos, {sueltos("Escudo")} escudos`)
-local esencias = 0
+local esencias, da = 0, M.modulo("ReplicatedStorage/Compartido/Config").Enemigos.JefeGuerra.jefe.esencias
 for _, j in equipo do
 	local e = J.estado(j)
 	esencias += e.partida.esencias
 	local propio = e.partida.reliquias.Sombra ~= nil
-	revisar("Premio para " .. j.Name, e.partida.mision > mision("guerra") and (e.partida.esencias == 5 or e.partida.esencias == 6) and (propio or e.partida.intentos.JefeGuerra == 1), `poder del jefe: {propio}`)
+	revisar("Premio para " .. j.Name, e.partida.mision > mision("guerra") and (e.partida.esencias == da or e.partida.esencias == da + 1) and (propio or e.partida.intentos.JefeGuerra == 1), `poder del jefe: {propio}`)
 end
-revisar("El mejor de la ronda recibe una esencia más", esencias == 11, esencias)
+revisar("El mejor de la ronda recibe una esencia más", esencias == 2 * da + 1, esencias)
 M.salir(equipo[2])
 teletransportar(equipo[1], 0, 20)
 robots[equipo[1]].destino = nil

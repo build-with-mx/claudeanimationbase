@@ -1,4 +1,5 @@
--- Armas escondidas: requisitos, jalones, la escena completa y todas las formas de que salga mal.
+-- Armas escondidas: requisitos, jalones, la escena completa y todas las formas de que salga mal. Alba, la que está viva, despierta
+-- y se va en vez de entregarse (la pelea y cómo te acepta: alba).
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -10,6 +11,7 @@ local ea, eb = J.estado(a), J.estado(b)
 local piedras = {}
 for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") then piedras[x:GetAttribute("Escondida")] = x end end
 revisar("Hay tres armas escondidas en el mapa", piedras.Alba and piedras.Arco and piedras.Guadana ~= nil)
+for _, x in Config.Enemigos do x.alerta = 0 end -- aquí nadie estorba
 local usos = contarUsos()
 local function ira(j, id) local p = piedras[id].Position teletransportar(j, p.X, p.Z + 5) M.avanzar(0.6) end
 local function cumplir(e, id)
@@ -23,6 +25,17 @@ local function cumplir(e, id)
 end
 local function panel(j) for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, "El arma no se mueve") then return x.Parent.Visible end end return false end
 local function camara(j) return j.d.camara.CameraType.Name end
+-- ¿ve esa arma clavada en su piedra?
+local function clavada(j, id)
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Efectos" and f.d.lado == j then
+			for _, x in f:GetDescendants() do
+				if x.Name == "EnMano" and (x.Parent.Position - piedras[id].Position).Magnitude < 14 then return true end
+			end
+		end
+	end
+	return false
+end
 local function botonesDeMover(j) local si M.lanzarEn(j, function() si = M.servicios.GuiService.TouchControlsEnabled end) return si end
 local function jalando(j) return j.PlayerGui.Jalon.Enabled and not j.PlayerGui.Reliquias.Enabled and M.coreGui[j].Backpack == false and not botonesDeMover(j) end
 local function limpia(j) return j.PlayerGui.Reliquias.Enabled and not j.PlayerGui.Jalon.Enabled and (M.coreGui[j] == nil or M.coreGui[j].Backpack ~= false) and botonesDeMover(j) and camara(j) == "Custom" end
@@ -83,16 +96,52 @@ ira(a, "Alba") ira(b, "Alba")
 M.letrero(a, piedras.Alba) M.letrero(b, piedras.Alba) M.avanzar(0.6)
 revisar("Dos personas pueden jalar a la vez", atr(a, "Jalando") == "Alba" and atr(b, "Jalando") == "Alba")
 jalones(a, 60, 8)
-revisar("Tocando 8 veces por segundo sale", ea.partida.reliquias.Alba == 4 and atr(a, "Jalando") == nil, `Alba {ea.partida.reliquias.Alba}`)
+revisar("Tocando 8 veces por segundo sale… y está viva: no se entrega", ea.partida.reliquias.Alba == nil and atr(a, "Jalando") == nil and atr(a, "DespiertaAlba") == true)
 M.avanzar(0.3)
-revisar("Empieza la escena: cámara dirigida y pantalla limpia", camara(a) == "Scriptable" and a.PlayerGui.Reliquias.Enabled == false and M.coreGui[a].Backpack == false)
-revisar("Nadie te puede atacar durante la escena", ea.entidad.invulnerable > M.tiempo() + 9 and hum(a).WalkSpeed == 0)
+revisar("Ves cómo despierta: cámara dirigida, pantalla limpia y nadie te lastima", camara(a) == "Scriptable" and a.PlayerGui.Reliquias.Enabled == false and M.coreGui[a].Backpack == false and ea.entidad.invulnerable > M.tiempo() + Config.Jalar.Huye and hum(a).WalkSpeed == 0)
 van = usos(a)
 for _, t in { "Q", "E", "MouseLeftButton", "Z", "LeftShift", "M", "F" } do M.tecla(a, t) M.avanzar(0.1) end
 revisar("Los controles no estorban la escena", usos(a) == van and camara(a) == "Scriptable")
 revisar("A Beto no le mueve la cámara de Ana: sigue en su jalón", atr(b, "Jalando") == "Alba" and jalando(b))
 M.tecla(b, "ButtonB") M.avanzar(0.3)
-revisar("Beto conserva la suya clavada", limpia(b) and eb.partida.reliquias.Alba == nil)
+revisar("Beto conserva la suya clavada", limpia(b) and eb.partida.reliquias.Alba == nil and clavada(b, "Alba") and atr(b, "DespiertaAlba") == nil)
+M.avanzar(Config.Jalar.Huye)
+revisar("Vas a dar a su torre, y todo vuelve: cámara, barra y movimiento", Config.dentro(Config.Pedestal, raiz(a).Position) and limpia(a) and hum(a).WalkSpeed > 0, tostring(raiz(a).Position))
+local viva = M.workspace.Enemigos:FindFirstChild("JefeAlba")
+revisar("Ahí te espera ella", viva ~= nil and plano(viva.Position - raiz(a).Position).Magnitude < 60)
+M.avanzar(3)
+revisar("Y el vigilante de trampas no te regresa", Config.dentro(Config.Pedestal, raiz(a).Position))
+revisar("Tu piedra quedó vacía", not clavada(a, "Alba"))
+-- la puerta de regreso, y volver por ella sin jalar otra vez
+local salida = M.workspace.Mapa:FindFirstChild("SalidaAlba")
+teletransportar(a, salida.Position.X - 6, salida.Position.Z) M.avanzar(0.6)
+revisar("La puerta te deja volver", M.letrero(a, salida))
+M.avanzar(1.5)
+revisar("Sales frente a su piedra, mirándola", plano(raiz(a).Position - piedras.Alba.Position).Magnitude < Config.Jalar.Radio and raiz(a).CFrame.LookVector:Dot(plano(piedras.Alba.Position - raiz(a).Position).Unit) > 0.9, plano(raiz(a).Position - piedras.Alba.Position).Magnitude)
+M.avanzar(2)
+local suya, letra = nil, nil
+M.lanzarEn(a, function() suya = piedras.Alba:FindFirstChildOfClass("ProximityPrompt") letra = suya.ActionText end)
+revisar("El letrero de la piedra vacía te ofrece ir tras ella", letra == "Ir tras ella", letra)
+M.letrero(a, piedras.Alba) M.avanzar(1.5)
+revisar("Vuelves a su torre sin jalar otra vez", atr(a, "Jalando") == nil and Config.dentro(Config.Pedestal, raiz(a).Position) and limpia(a))
+-- alguien que no la ha despertado sigue teniendo que jalar, aunque a su lado haya quien ya la despertó
+M.letrero(b, piedras.Alba) M.avanzar(0.6)
+revisar("Beto todavía tiene que sacarla", atr(b, "Jalando") == "Alba" and not Config.dentro(Config.Pedestal, raiz(b).Position), `{atr(b, "Jalando")}`)
+-- caer justo cuando despierta: revives en el refugio, no en su torre
+jalones(b, 60, 8) M.avanzar(1)
+eb.entidad.invulnerable = 0
+hum(b).Health = 0 M.avanzar(9)
+revisar("Si caes mientras despierta, revives en el refugio y sin la pantalla trabada", vivo(b) and Config.dentro(Config.Pueblo, raiz(b).Position) and limpia(b), tostring(raiz(b).Position))
+teletransportar(a, 0, 30) M.avanzar(1)
+
+-- la escena de sacarla, con una que no está viva
+cumplir(ea, "Arco")
+ira(a, "Arco") M.letrero(a, piedras.Arco) M.avanzar(0.6)
+jalones(a, 60, 8)
+revisar("Las demás sí se entregan", ea.partida.reliquias.Arco == Config.Escondidas.Arco.rareza and atr(a, "Jalando") == nil, `Arco {ea.partida.reliquias.Arco}`)
+M.avanzar(0.3)
+revisar("Empieza la escena: cámara dirigida y pantalla limpia", camara(a) == "Scriptable" and a.PlayerGui.Reliquias.Enabled == false and M.coreGui[a].Backpack == false)
+revisar("Nadie te puede atacar durante la escena", ea.entidad.invulnerable > M.tiempo() + 9 and hum(a).WalkSpeed == 0)
 local tomas, antes = 0, nil
 for _ = 1, 160 do -- un corte es un salto de la cámara; moviéndose suave no pasa de medio paso en este tiempo
 	M.avanzar(0.05)
@@ -102,13 +151,13 @@ for _ = 1, 160 do -- un corte es un salto de la cámara; moviéndose suave no pa
 end
 revisar("La escena sigue cambiando de toma (rayo y acercamiento)", tomas >= 2, tomas)
 M.avanzar(1)
-revisar("Al terminar vuelve todo: cámara, barra, movimiento y el arma en la mano", limpia(a) and hum(a).WalkSpeed > 0 and atr(a, "Arma") == "Alba|4" and string.find((a.Character:FindFirstChildOfClass("Tool") or { Name = "" }).Name, "Alba") ~= nil)
-M.letrero(a, piedras.Alba) M.avanzar(0.4)
+revisar("Al terminar vuelve todo: cámara, barra, movimiento y el arma en la mano", limpia(a) and hum(a).WalkSpeed > 0 and atr(a, "Arma") == `Arco|{Config.Escondidas.Arco.rareza}` and string.find((a.Character:FindFirstChildOfClass("Tool") or { Name = "" }).Name, "Arco") ~= nil)
+M.letrero(a, piedras.Arco) M.avanzar(0.4)
 revisar("No se saca dos veces", atr(a, "Jalando") == nil)
 M.avanzar(4)
 
--- las otras dos
-for _, id in { "Arco", "Guadana" } do
+-- la otra
+for _, id in { "Guadana" } do
 	ira(a, id) M.letrero(a, piedras[id]) M.avanzar(0.5)
 	jalones(a, 60, 7)
 	revisar(`También sale: {id}`, ea.partida.reliquias[id] == Config.Escondidas[id].rareza and atr(a, "Arma") == `{id}|{Config.Escondidas[id].rareza}`)

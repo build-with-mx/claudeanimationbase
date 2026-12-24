@@ -55,6 +55,21 @@ const forrar=(m,mat)=>{const b=baldosas[mat];if(!b)return m;m.metalness=0;m.roug
   s.vertexShader='varying vec3 vBp,vBn;\\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\n mat4 q_=modelMatrix;\\n#ifdef USE_INSTANCING\\n q_=modelMatrix*instanceMatrix;\\n#endif\\n vBp=position*vec3(length(q_[0].xyz),length(q_[1].xyz),length(q_[2].xyz));vBn=normal;');
   s.fragmentShader='varying vec3 vBp,vBn;uniform sampler2D bald,brl;uniform float studs;\\n'+s.fragmentShader.replace('#include <map_fragment>',' vec3 an_=abs(vBn);vec2 ub_=(an_.x>an_.y&&an_.x>an_.z?vBp.zy:an_.y>an_.z?vBp.xz:vBp.xy)/studs;diffuseColor.rgb*=texture2D(bald,ub_).rgb;').replace('#include <emissivemap_fragment>',b.b?'totalEmissiveRadiance+=texture2D(brl,ub_).r*diffuseColor.rgb*2.2;':'')};
  m.customProgramCacheKey=()=>'bald'+(b.b?1:0);return m};
+// Cielo pintado: seis caras vistas desde adentro. Girando a la derecha: Lf, Bk, Rt, Ft; Up va arriba de Lf y Dn abajo (documentación de
+// Roblox). Se supone que Ft mira a -Z. El astro va aparte, donde está el sol (o la luna) a esa hora.
+const pintadas={};
+window.cargarCielos=async nombres=>{const L=new T.TextureLoader();for(const n of nombres){const t=await L.loadAsync('/imagenes/'+n+'.png').catch(()=>null);if(t){t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;pintadas[n]=t}}};
+const CARAS={Ft:[[0,0,-1],[1,0,0],[0,1,0]],Lf:[[1,0,0],[0,0,1],[0,1,0]],Bk:[[0,0,1],[-1,0,0],[0,1,0]],Rt:[[-1,0,0],[0,0,-1],[0,1,0]],Up:[[0,1,0],[0,0,1],[-1,0,0]],Dn:[[0,-1,0],[0,0,1],[1,0,0]]};
+const astroDe=h=>{const a=(h-12)*Math.PI/12,d=new T.Vector3(-Math.sin(a)*.9497,Math.cos(a)*.9497,.3132);return d.y<0?d.negate():d}; // la latitud de fábrica del juego
+function cieloPintado(s,ojo,c,h,bajo,bruma){const R=900,g=new T.Group(),plano=(t,o)=>new T.MeshBasicMaterial({map:t,color:new T.Color(.8,.8,.8),fog:false,toneMapped:false,depthWrite:false,depthTest:false,side:T.DoubleSide,...o});
+ for(const [n,[N,U,V]] of Object.entries(CARAS)){const t=pintadas[c.caras[n]];if(!t)continue;const q=[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([u,v])=>[0,1,2].map(i=>(N[i]+U[i]*u+V[i]*v)*R));
+  const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(q,3));G.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));G.setIndex([0,1,2,0,2,3]);const m=new T.Mesh(G,plano(t));m.renderOrder=-10;m.propia=1;g.add(m)}
+ g.rotation.y=(c.giro||0)*Math.PI/180;
+ const a=pintadas[c.astro];if(a){const m=new T.Sprite(new T.SpriteMaterial({map:a,fog:false,toneMapped:false,depthWrite:false,blending:T.AdditiveBlending}));m.position.copy(astroDe(h)).multiplyScalar(R*.95);m.scale.setScalar(1.9*R*Math.tan((c.tam||20)*Math.PI/360));m.renderOrder=-9;const f=new T.Group();f.add(m);f.position.copy(ojo);s.add(f)}
+ // la bruma de la atmósfera tapa el horizonte y se va deshaciendo hacia arriba
+ {const G=new T.CylinderGeometry(R*.9,R*.9,R*1.4,32,16,true),C=[];const p=G.attributes.position;for(let i=0;i<p.count;i++){const e=Math.abs(p.getY(i))/(R*.7);C.push(bajo.r,bajo.g,bajo.b,Math.min(.9,bruma*.28)*Math.max(0,1-e)**2)}G.setAttribute('color',new T.Float32BufferAttribute(C,4));
+  const m=new T.Mesh(G,plano(null,{vertexColors:true,transparent:true,depthTest:true,side:T.BackSide}));m.renderOrder=-8;m.propia=1;g.add(m)}
+ g.position.copy(ojo);s.add(g)}
 // El mapa que comparten muchas fotos: se arma una vez, agrupando las piezas iguales.
 const fijos={};
 const pielDe=(mat,col,tr,forma,extra)=>{const neon=mat==='Neon',vidrio=mat==='Glass'||mat==='Ice'||mat==='ForceField';
@@ -96,8 +111,8 @@ window.dibujar=f=>{
  s.fog=new T.Fog(niebla,cerca,lejosN);
  const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);const amb=L.o.map((v,i)=>Math.max(v,L.a[i]));
  s.add(new T.HemisphereLight(col3(amb),col3(amb).multiplyScalar(.45),4.2));
- const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.position.set(f.cam[3]+70,120,f.cam[5]+50);sol.target.position.set(f.cam[3],0,f.cam[5]);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false&&!f.plano;
- sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-90,right:90,top:90,bottom:-90,far:400});sol.shadow.bias=-.0006;s.add(sol,sol.target);
+ const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.target.position.set(f.cam[3],0,f.cam[5]);sol.position.copy(sol.target.position).addScaledVector(astroDe(L.h),190);if(L.cielo&&!f.plano)cieloPintado(s,new T.Vector3(f.cam[0],f.cam[1],f.cam[2]),L.cielo,L.h,bajo,L.aire?L.aire.z:0);const lin=c=>{const q=new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);return[q.r,q.g,q.b]};const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false&&!f.plano;
+ sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-110,right:110,top:110,bottom:-110,far:480});sol.shadow.bias=-.0006;s.add(sol,sol.target);
  if(f.usa&&fijos[f.usa])s.add(fijos[f.usa]);
  for(const p of f.piezas){
   const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra]=p;
@@ -126,7 +141,12 @@ window.dibujar=f=>{
    filas.push({a:p.clone().add(lado),b:p.clone().sub(lado),c:[0,1,2].map(j=>(c0[j]+(c1[j]-c0[j])*t)*k),o:v[20]+(v[21]-v[20])*t})}
   tira(s,filas,v[22])}
  for(const c of f.cintas)tira(s,c.map(q=>({a:new T.Vector3(q[0],q[1],q[2]),b:new T.Vector3(q[3],q[4],q[5]),c:lin(q.slice(6,9)),o:q[9]})),1);
- for(const e of f.nubes){sem=Math.floor(Math.abs(e.p[0]*77+e.p[2]*31+e.n*13))+9;for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),k=az(),ed=k*e.vida,v=e.v*(.3+.7*az())*ed;const c=lin(k>.5?e.c2:e.c);
+ for(const e of f.nubes){const dib=pintadas[e.dibujo];
+  if(dib){sem=Math.floor(Math.abs(e.p[0]*77+e.p[2]*31+e.n*13))+9;for(let n=0;n<Math.min(e.n,24);n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),k=az(),ed=k*e.vida,v=e.v*(.3+.7*az())*ed,c=lin(k>.5?e.c2:e.c);let t=dib;
+    if(e.tira){const i=Math.floor(az()*16);t=(dib.cuadros??=[])[i]??=Object.assign(dib.clone(),{needsUpdate:true});t.repeat.set(.25,.25);t.offset.set((i%4)/4,(3-Math.floor(i/4))/4)}
+    const m=new T.Sprite(new T.SpriteMaterial({map:t,color:new T.Color(...c),transparent:true,opacity:Math.max(.05,e.a)*(e.v>0?1-k*.5:1),depthWrite:false,blending:e.suma&&!e.tira?T.AdditiveBlending:T.NormalBlending}));
+    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*ed*ed/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(Math.max(.05,e.s));s.add(m)}continue}
+  sem=Math.floor(Math.abs(e.p[0]*77+e.p[2]*31+e.n*13))+9;for(let n=0;n<e.n;n++){const u=az()*2-1,w=az()*6.283,q=Math.sqrt(1-u*u),k=az(),ed=k*e.vida,v=e.v*(.3+.7*az())*ed;const c=lin(k>.5?e.c2:e.c);
    const m=new T.Sprite(new T.SpriteMaterial({map:e.cuadro?cuadrito:tex,color:new T.Color(...c),transparent:true,opacity:Math.max(.05,e.a)*(1-k*.7),depthWrite:false,blending:e.suma?T.AdditiveBlending:T.NormalBlending}));
    m.position.set(e.p[0]+q*Math.cos(w)*v,e.p[1]+u*v+e.g*ed*ed/2,e.p[2]+q*Math.sin(w)*v);m.scale.setScalar(Math.max(.05,e.s*(1-k*.6)*1.2));s.add(m)}}
  for(const e of f.emisiones){sem=Math.floor(e.p[0]*77+e.n*13+9999)||7;const k=e.edad/e.vida;
@@ -154,7 +174,7 @@ const srv = createServer((q, a) => {
     a.setHeader('content-type', 'font/woff2'); return a.end(readFileSync(f));
   }
   const u = decodeURIComponent(q.url.split('?')[0]);
-  const f = /^\/(mallas|baldosas)\//.test(u) ? join(dir, '..', u) : join(dir, u);
+  const f = /^\/(mallas|baldosas|imagenes)\//.test(u) ? join(dir, '..', u) : join(dir, u);
   if (u.includes('..') || !existsSync(f)) { a.statusCode = 404; return a.end(); }
   a.setHeader('content-type', tipos[extname(f)] || 'application/octet-stream'); a.end(readFileSync(f));
 }).listen(0);
@@ -167,6 +187,7 @@ const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
 const conMalla = [...new Set(cola.flatMap(([, , f]) => tiposDe(f.piezas)))];
+const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : [])]))].filter(Boolean);
 const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage();
@@ -174,6 +195,7 @@ await Promise.all([0, 1, 2, 3].map(async () => {
   p.on('pageerror', (e) => console.log('error', actual, e.message));
   await p.goto(url); await p.waitForFunction('window.listo');
   if (conMalla.length) await p.evaluate((t) => window.cargarMallas(t), conMalla);
+  if (cielos.length) await p.evaluate((t) => window.cargarCielos(t), cielos);
   if (existsSync(baldosas) && !process.env.SIN_BALDOSAS) await p.evaluate((d) => window.cargarBaldosas(d), JSON.parse(readFileSync(baldosas, 'utf8')));
   for (const [n, piezas] of fijos) await p.evaluate(([a, b]) => window.fijar(a, b), [n, piezas]);
   for (let x = cola.shift(); x; x = cola.shift()) {
