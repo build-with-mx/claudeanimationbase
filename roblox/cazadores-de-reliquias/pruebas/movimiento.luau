@@ -223,7 +223,9 @@ M.remoto(j, "PasoVeloz", v3(0, 0, 412)) M.avanzar(3.2)
 revisar("Con trampas no tapa un teletransporte: regresas a donde estabas", plano(raiz(j).Position - v3(0, 3, -150)).Magnitude < 5, `quedó en z {math.floor(raiz(j).Position.Z)}`)
 -- con los botones: en computadora hacia donde apunta el ratón, en celular junto al rival señalado
 M.avanzar(P.Espera)
-local libre = aDonde(m.pos, 26)
+m.pos = v3(0, 0, -200) -- a medio camino, sin nada alrededor: junto a su carpa el paso se queda antes de ella, como debe ser
+m.casa, m.paseo, m.raiz.CFrame = m.pos, m.pos, M.CFrame.new(m.pos)
+local libre = v3(0, 0, 1)
 teletransportar(j, m.pos.X + libre.X * 26, m.pos.Z + libre.Z * 26) mirar(j, m.pos) M.avanzar(0.6)
 e.energia = 100
 UIS.PreferredInput = M.Enum.PreferredInput.Touch
