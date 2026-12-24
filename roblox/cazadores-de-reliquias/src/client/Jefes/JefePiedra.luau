@@ -7,6 +7,7 @@ local Marioneta = require(Raiz:WaitForChild("Marioneta"))
 local Pixel = require(Raiz:WaitForChild("Pixel"))
 local Dibujo = require(Raiz:WaitForChild("Dibujo"))
 local Cine = require(Raiz:WaitForChild("Cine"))
+local Vfx = require(Raiz:WaitForChild("Vfx"))
 
 type Jefe = Marioneta.Jefe
 type Canales = Marioneta.Canales
@@ -146,7 +147,7 @@ local function reposo(j: Jefe, C: Canales, dt: number)
 			if anda > 0.4 and not j.gesto then
 				local p = pie(j, if n % 2 == 0 then 4 else -4, -ZANCADA / 2)
 				Pixel.polvo(p, 5, 1.5, 10)
-				Pixel.cubos(p, 3, Pixel.PIEDRA, 9, 0.5, 0.6, { material = Enum.Material.SmoothPlastic, radio = 2.5 })
+				Pixel.cubos(p, 3, Pixel.TEMPLO, 9, 0.5, 0.6, { material = Enum.Material.SmoothPlastic, radio = 2.5 })
 				sonar("golpazo", p, 1.25, 0.28)
 				Dibujo.sacudir(0.22, p)
 			end
@@ -455,7 +456,13 @@ acciones.carga = {
 					local p = pie(j, 0, -6)
 					Pixel.cuadros(p, 17, Pixel.ORO, 0.35)
 					Pixel.polvo(p, 9, 2.4, 20)
-					Pixel.cubos(p, 10, Pixel.PIEDRA, 17, 0.8, 0.8, { material = Enum.Material.SmoothPlastic, radio = 7 })
+					Pixel.cubos(p, 10, Pixel.TEMPLO, 17, 0.8, 0.8, { material = Enum.Material.SmoothPlastic, radio = 7 })
+					-- el surco: piso roto y chispas hacia atrás
+					local atras = -j.suelo.LookVector
+					Vfx.piso("FxGrietas", p, 3, 8.5, 1.8, FUEGO, { entra = 0.06, brillo = 2.2, alfa = { 0, 0, 0.4, 1 }, giro = n * 1.57 })
+					Vfx.chispas(p + V(0, 1, 0), atras + V(0, 0.7, 0), 8, 40, 26, ORO, FUEGO)
+					Vfx.rachas(p + V(0, 2, 0), atras + V(0, 0.4, 0), 3, 7, 40, 16, CALIENTE)
+					Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, p + V(0, 1, 0), 3, 5, 0.5, 0.8, { hacia = atras * 0.8, tinte = Pixel.TEMPLO[2] })
 					sonar("golpazo", p, 0.9, 0.9)
 					Dibujo.sacudir(0.7, p)
 				end
@@ -544,8 +551,8 @@ acciones.rayo = {
 				Pixel.cubos(punto, 3, Pixel.ORO, 20, 0.7, 0.55)
 			end
 			if e.quema % 7 == 0 then -- deja el piso marcado
-				local p = Dibujo.parte(Enum.PartType.Block, V(4.6, 0.12, 4.6), CFrame.new(punto.X, 0.45 + (e.quema % 3) * 0.02, punto.Z) * CFrame.Angles(0, math.rad(90 * (e.quema % 4) + 8), 0), Pixel.ORO[4], Enum.Material.Neon, 0.1)
-				Dibujo.desvanecer(p, 1.3, { Color = C3("#5A1408") })
+				Vfx.piso("FxGrietas", V(punto.X, 0.45, punto.Z), 1.6, QUEMA, 1.5, FUEGO, { entra = 0.06, brillo = 2.4, alfa = { 0, 0, 0.3, 1 }, giro = e.quema })
+				Vfx.piso("FxAro", V(punto.X, 0.45, punto.Z), 1, QUEMA, 0.3, CALIENTE, { brillo = 1.6 })
 				Dibujo.sacudir(0.35, punto)
 			end
 		elseif rayo and t >= dura then
@@ -599,7 +606,7 @@ acciones.alzar = {
 			for i = 1, 5 do -- el piso suelta piedras hacia arriba
 				task.delay(i * 0.13, function()
 					local a = i * 1.7
-					Pixel.cubos(p + V(math.cos(a) * 15, 0.5, math.sin(a) * 15), 7, Pixel.PIEDRA, 26, 1, 0.9, { cae = 12, sube = 1.5, radio = 4, material = Enum.Material.SmoothPlastic })
+					Pixel.cubos(p + V(math.cos(a) * 15, 0.5, math.sin(a) * 15), 7, Pixel.TEMPLO, 26, 1, 0.9, { cae = 12, sube = 1.5, radio = 4, material = Enum.Material.SmoothPlastic })
 					Dibujo.sacudir(0.3, p)
 				end)
 			end
@@ -632,26 +639,63 @@ acciones.estallido = {
 		{ t = -0.8, haz = function(j: Jefe)
 			Pixel.juntar(function()
 				return ojoDe(j)
-			end, 14, 30, Pixel.BRASA, 0.7, 0.75)
+			end, 14, 30, Pixel.NUCLEO, 0.7, 0.75)
 			sonar("succion", ojoDe(j), 0.7, 1.2)
 		end },
 		{ t = 0, haz = function(j: Jefe)
 			local p = ojoDe(j)
 			Pixel.destello(p, 20, Pixel.ORO, 0.34)
-			Pixel.cuadros(pie(j, 0, 0), 34, Pixel.BRASA, 0.6)
-			Pixel.cubos(p, 26, Pixel.BRASA, 34, 0.9, 0.8)
+			Pixel.cuadros(pie(j, 0, 0), 34, Pixel.NUCLEO, 0.6)
+			Pixel.cubos(p, 26, Pixel.NUCLEO, 34, 0.9, 0.8)
+			-- ocho franjas: cada pedazo arrastra su cinta de brasas y levanta losas donde llega
+			local suelo = pie(j, 0, 0)
+			for i = 0, 7 do
+				local a = i * math.pi / 4
+				local dir = j.suelo:VectorToWorldSpace(V(math.sin(a), 0, -math.cos(a)))
+				Vfx.raya("FxCintaEnergia", p, suelo + dir * 40 + V(0, 3, 0), 5, FUEGO, 0.5, { entra = 0.24, veces = 3, corre = -4, brillo = 1.8, color2 = ORO, w0 = 0.4 })
+				Vfx.piso("FxGrietas", suelo + dir * 22, 4, 20, 1.2, FUEGO, { entra = 0.2, brillo = 2, alfa = { 0, 0, 0.4, 1 }, giro = a }, dir)
+				task.delay(0.22, function()
+					local q = suelo + dir * 38
+					Vfx.brota(if i % 2 == 0 then "OlaRoca2" else "OlaRoca3", CFrame.lookAt(q, q + dir), 0.6, { entra = 0.1, queda = 0.6, calor = 0.1, ardor = FUEGO, sale = "rompe", trozo = "FxRoca", tinte = Pixel.TEMPLO[2], desde = V(0.5, 0.05, 0.4) })
+					Vfx.chispas(q + V(0, 1, 0), dir + V(0, 1, 0), 4, 30, 40, ORO, FUEGO)
+				end)
+			end
 			sonar("explosion", p, 0.7, 1.3)
 			sonar("rocas", p, 0.8, 1.2)
 			Dibujo.sacudir(1.3, p)
 		end },
+		{ t = 0.75, haz = function(j: Jefe) -- al volver dejan rastro turquesa
+			local p, suelo = ojoDe(j), pie(j, 0, 0)
+			for i = 0, 7 do
+				local a = i * math.pi / 4
+				local dir = j.suelo:VectorToWorldSpace(V(math.sin(a), 0, -math.cos(a)))
+				Vfx.raya("FxCintaEnergia", suelo + dir * 38 + V(0, 3, 0), p, 2.6, TURQUESA, 0.4, { entra = 0.32, veces = 3, corre = -5, brillo = 1.7, w1 = 0.4 })
+			end
+		end },
 		{ t = 1.1, haz = function(j: Jefe)
 			local p = ojoDe(j)
 			Pixel.destello(p, 10, Pixel.TURQUESA, 0.25)
+			Vfx.aro(p, j.suelo.LookVector, 7, TURQUESA, 0.3)
+			Vfx.piso("FxAro", pie(j, 0, 0), 16, 4, 0.3, TURQUESA, { brillo = 1.6 })
 			sonar("choque", p, 0.8, 1.2)
 			Dibujo.sacudir(0.7, p)
 		end },
 	},
 }
+
+-- Lo que deja al reventar: rayos sólidos de luz por las grietas, corona de rachas y una flor de roca.
+local function corona(p: Vector3, suelo: Vector3, k: number)
+	for i = 0, 7 do
+		local a = i * math.pi / 4 + 0.4
+		local dir = V(math.cos(a), 0.25 + (i % 3) * 0.35, math.sin(a)).Unit
+		Vfx.raya("FxCintaEnergia", p, p + dir * 30 * k, 3.4 * k, ORO, 0.5, { entra = 0.1, veces = 1.5, corre = -3, brillo = 2, color2 = FUEGO, w0 = 0.5 })
+		Vfx.rachas(p + dir * 8, dir, 2, 10 * k, 60, 8, CALIENTE)
+	end
+	Vfx.brota("FlorRoca", CFrame.new(suelo), V(1.1 * k, 0.8 * k, 1.1 * k), { entra = 0.14, queda = 1.1 * k, calor = 0.1, ardor = FUEGO, sale = "rompe", trozo = "FxRoca", tinte = Pixel.TEMPLO[2], desde = V(0.3, 0.05, 0.3) })
+	Vfx.piso("FxGrietas", suelo, 8, 30 * k, 2.4, FUEGO, { entra = 0.12, brillo = 2.2, alfa = { 0, 0, 0.3, 1 } })
+	Vfx.piso("FxAro", suelo, 6, 34 * k, 0.5, TURQUESA, { brillo = 1.8 })
+	Vfx.orbitas(suelo + V(0, 3, 0), 4, 18 * k, 16, 1, ORO, TURQUESA)
+end
 
 -- A media vida: cae de rodillas, se agrieta con fuego por dentro, revienta y se levanta flotando con el ojo abierto.
 local PATAS = { "MusloD", "EspinillaD", "PieD", "MusloI", "EspinillaI", "PieI" }
@@ -693,8 +737,8 @@ acciones.fase = {
 					local c = Marioneta.lugar(j, "Corazon", CENTRO)
 					local d = Dibujo.azar:NextUnitVector()
 					d = V(d.X, math.abs(d.Y) * 0.7 - 0.1, -math.abs(d.Z)).Unit
-					Pixel.cubos(c + d * 8, 5, Pixel.BRASA, 24, 0.7, 0.6, { hacia = d, cae = 20 })
-					local r = Pixel.rayo(0.35, 1.5, Pixel.BRASA)
+					Pixel.cubos(c + d * 8, 5, Pixel.NUCLEO, 24, 0.7, 0.6, { hacia = d, cae = 20 })
+					local r = Pixel.rayo(0.35, 1.5, Pixel.NUCLEO)
 					r.poner(c + d * 5, d, 15)
 					task.delay(0.55 - i * 0.03, r.quitar)
 					Dibujo.sacudir(0.2 + i * 0.06, c)
@@ -711,9 +755,10 @@ acciones.fase = {
 			Pixel.destello(p, 34, Pixel.ORO, 0.4)
 			Pixel.columna(suelo, 13, 90, Pixel.ORO, 0.9)
 			Pixel.cuadros(suelo, 46, Pixel.ORO, 0.8)
-			Pixel.losas(suelo, 24, 5.4, 5, Pixel.PIEDRA, Pixel.ORO[3])
-			Pixel.cubos(p, 40, Pixel.BRASA, 42, 1.1, 1.1)
-			Pixel.cubos(p, 26, Pixel.PIEDRA, 36, 1.7, 1.6, { material = Enum.Material.SmoothPlastic })
+			Pixel.losas(suelo, 24, 5.4, 5, Pixel.TEMPLO, Pixel.ORO[3])
+			Pixel.cubos(p, 40, Pixel.NUCLEO, 42, 1.1, 1.1)
+			Pixel.cubos(p, 26, Pixel.TEMPLO, 36, 1.7, 1.6, { material = Enum.Material.SmoothPlastic })
+			corona(p, suelo, 1)
 			sonar("explosion", p, 0.55, 1.6)
 			sonar("derrumbe", p, 0.8, 1.3)
 			sonar("rugido", p, 0.45, 1.6)
@@ -763,7 +808,7 @@ acciones.muerte = {
 					local c = Marioneta.lugar(j, "Corazon", CENTRO)
 					sonar("latido", c, 0.7 + i * 0.07, 1.6)
 					Pixel.cuadros(V(c.X, 0.42, c.Z), 14 + i * 3, Pixel.ORO, 0.4)
-					Pixel.cubos(c, 8 + i, Pixel.BRASA, 18 + i * 2, 0.8, 0.8)
+					Pixel.cubos(c, 8 + i, Pixel.NUCLEO, 18 + i * 2, 0.8, 0.8)
 					Dibujo.sacudir(0.3 + i * 0.1, c)
 					for _ = 1, 2 do
 						local d = Dibujo.azar:NextUnitVector()
@@ -822,10 +867,11 @@ local function final(j: Jefe, _: string)
 	Pixel.destello(c, 46, Pixel.ORO, 0.5)
 	Pixel.columna(suelo, 17, 150, Pixel.ORO, 1.5)
 	Pixel.cuadros(suelo, 60, Pixel.ORO, 1)
-	Pixel.losas(suelo, 27, 5.4, 6, Pixel.PIEDRA, Pixel.ORO[3])
+	Pixel.losas(suelo, 27, 5.4, 6, Pixel.TEMPLO, Pixel.ORO[3])
 	Pixel.cubos(c, 54, Pixel.ORO, 48, 1.1, 1.5)
 	Pixel.cubos(c, 30, Pixel.TURQUESA, 40, 0.8, 1.6)
 	Pixel.onda(suelo, 4, 60, 60, Pixel.ORO)
+	corona(c, suelo, 1.5)
 	sonar("explosion", c, 0.5, 1.7)
 	sonar("derrumbe", c, 0.7, 1.6)
 	Dibujo.sacudir(1.6, c)
@@ -834,5 +880,8 @@ local function final(j: Jefe, _: string)
 	end)
 end
 
-local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 5 }
+local Guion: Marioneta.Guion = {
+	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 5,
+	usa = { kits = { "PoderRoca" }, dibujos = { "FxRoca" } },
+}
 return Guion

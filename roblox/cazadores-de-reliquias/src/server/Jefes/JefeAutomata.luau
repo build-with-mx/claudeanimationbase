@@ -214,7 +214,7 @@ local function tanda(m: Enemigo, desde: Vector3, dir: Vector3, rumbos: { number 
 		local largo = math.max(4, libre(m, desde + d * SALE, d, 110) - 1.5)
 		carriles[i] = { d, largo }
 		mayor = math.max(mayor, largo)
-		Combate.efecto("zona", desde, { forma = { tipo = "carril", pos = desde + d * SALE, dir = d, largo = largo, ancho = CARRIL, orden = "dentro" }, dur = aviso, tono = "ORO" })
+		Combate.efecto("zona", desde, { forma = { tipo = "carril", pos = desde + d * SALE, dir = d, largo = largo, ancho = CARRIL, orden = "dentro" }, dur = aviso, tono = "BRASA" })
 	end
 	anunciar(m, "engranes", aviso, { carriles = carriles, vel = RUEDA, sale = SALE })
 	local t = -aviso

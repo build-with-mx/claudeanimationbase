@@ -871,6 +871,53 @@ local function robot(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(2.6, 2.1, 0), codo = V(3.3, 0.3, 0), cadera = V(1.2, -1.5, 0), rodilla = V(1.2, -2.7, 0), mano = V(3.3, -2.5, 0) }, { zD = 4, cD = 6 }
 end
 
+-- ===== Fénix ===== : las alas son sus brazos.
+local function ave(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
+	local h, pon = taller(m, s)
+	local vino, carmesi, naranja, miel, oro, ceniza, blanco = rgb(92, 20, 30), rgb(168, 36, 34), rgb(238, 104, 34), rgb(255, 211, 74), rgb(206, 156, 70), rgb(84, 78, 88), rgb(255, 246, 210)
+	pon("torso", V(0, -0.3, 0), V(1.9, 2.2, 1.7), carmesi, LISO)
+	pon("torso", V(0, -0.1, 0), V(1.6, 2.4, 2), vino, LISO)
+	pon("torso", V(0, 0.2, -1.02), V(0.72, 0.72, 0.2), miel, NEON, DIAMANTE)
+	for _, x in { -1, 1 } do
+		pon("torso", V(x * 0.62, 0.1, -0.98), V(0.5, 1, 0.24), ceniza)
+	end
+	for k = -2, 2 do -- la cola, en abanico
+		local a = gira(-62, k * -20, 0)
+		pon("torso", V(k * 0.5, -1.5, 1.6), V(0.46, 2.6, 0.16), vino, LISO, a)
+		pon("torso", V(k * 0.95, -2.3, 3), V(0.6, 1.4, 0.16), naranja, LISO, a)
+		pon("torso", V(k * 1.15, -2.6, 3.7), V(0.34, 0.34, 0.2), miel, NEON, a)
+	end
+	pon("cabeza", V(0, 1.24, -0.24), V(0.8, 1, 0.8), carmesi, LISO)
+	pon("cabeza", V(0, 2, -0.5), V(1.1, 0.8, 1.2), oro, METAL)
+	pon("cabeza", V(0, 1.85, -1.35), V(0.4, 0.4, 0.7), oro, METAL)
+	pon("cabeza", V(0, 1.6, -1.5), V(0.26, 0.3, 0.3), oro, METAL)
+	for _, x in { -1, 1 } do
+		pon("cabeza", V(x * 0.52, 2, -0.8), V(0.14, 0.18, 0.4), blanco, NEON)
+	end
+	for k = -2, 2 do -- la cresta
+		pon("cabeza", V(k * 0.24, 2.95 - math.abs(k) * 0.16, 0), V(0.22, 1.3 - math.abs(k) * 0.2, 0.2), if k % 2 == 0 then naranja else miel, LISO, gira(10, 0, k * -10))
+	end
+	for _, x in { -1, 1 } do
+		local L = if x == 1 then "D" else "I"
+		pon("brazo" .. L, V(x * 1.7, 0.8, 0.1), V(1.7, 0.6, 0.5), carmesi, LISO, gira(0, 0, x * 20))
+		pon("brazo" .. L, V(x * 1.1, 0.7, 0.1), V(0.7, 0.8, 0.7), oro, METAL)
+		pon("antebrazo" .. L, V(x * 3.3, 1.3, 0.1), V(1.9, 0.44, 0.4), carmesi, LISO, gira(0, 0, x * 10))
+		for k = 0, 6 do -- plumas largas: oscuras de la raíz y encendidas de la punta
+			local grupo = (if k < 3 then "brazo" else "antebrazo") .. L
+			local px, giro = x * (1.3 + k * 0.48), gira(0, 0, x * (4 + k * 8))
+			local largo = 1.5 + k * 0.16
+			local cf = CFrame.new(px, 0.9 + k * 0.06, 0.13 + (k % 2) * 0.05) * giro -- una adelante y otra atrás: así no se enciman sus caras
+			local a, b = (cf * CFrame.new(0, -largo * 0.4, 0)).Position, (cf * CFrame.new(0, -largo * 0.95, 0)).Position
+			pon(grupo, a, V(0.44, largo * 0.8, 0.14), if k % 2 == 0 then vino else carmesi, LISO, giro)
+			pon(grupo, b, V(0.36, largo * 0.4, 0.12), if k % 2 == 0 then naranja else miel, LISO, giro)
+		end
+		pon("pierna" .. L, V(x * 0.5, -1.7, 0.1), V(0.7, 0.9, 0.8), vino, LISO)
+		pon("espinilla" .. L, V(x * 0.5, -2.6, 0), V(0.26, 1.2, 0.26), oro, METAL)
+		pon("espinilla" .. L, V(x * 0.5, -3.35, -0.2), V(0.6, 0.24, 0.9), oro, METAL)
+	end
+	return h, { hombro = V(0.9, 0.7, 0), codo = V(2.4, 1.1, 0), cadera = V(0.5, -1.3, 0), rodilla = V(0.5, -2.1, 0), mano = V(4.2, 1.4, 0) }, { zD = 6, zI = 6 }
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -883,6 +930,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return espadaViva(m, s)
 	elseif tipo == "JefeAutomata" then
 		return robot(m, s)
+	elseif tipo == "JefeFenix" then
+		return ave(m, s)
 	elseif tipo == "Saqueador" then
 		return saqueador(m, s)
 	elseif tipo == "Momia" then

@@ -826,6 +826,12 @@ local function personajeDe(id: unknown): Model?
 end
 local vencidoPor: string? = nil -- quién me venció (llega justo después de caer)
 
+-- Cómo se ve cada viaje a un lugar apartado (ver server/Viajes).
+local VIAJES: { [string]: { color: Color3, sonido: string, tono: number } } = {
+	Alba = { color = Color3.fromRGB(255, 236, 226), sonido = "viento", tono = 1.4 },
+	Elevador = { color = Color3.fromRGB(24, 18, 22), sonido = "cadenas", tono = 0.8 },
+	Pluma = { color = Color3.fromRGB(255, 176, 96), sonido = "propulsor", tono = 0.7 },
+}
 local RECIBIR: { [string]: (any) -> () } = {
 	habilidad = function(d)
 		local quien = personajeDe(d.quien)
@@ -1027,9 +1033,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 	viaje = function(d)
 		if d.quien == yo.UserId then
 			Menu.cerrar()
-			local baja = d.familia == "Elevador"
-			Cine.viajar(if baja then Color3.fromRGB(24, 18, 22) else Color3.fromRGB(255, 236, 226), 0.4)
-			Efectos.sonido(if baja then "cadenas" else "viento", nil, if baja then 0.8 else 1.4)
+			local v = VIAJES[d.familia] or VIAJES.Alba
+			Cine.viajar(v.color, 0.4)
+			Efectos.sonido(v.sonido, nil, v.tono)
 		end
 	end,
 	rebote = function(d)

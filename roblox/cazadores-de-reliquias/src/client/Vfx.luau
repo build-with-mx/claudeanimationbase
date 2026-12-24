@@ -76,6 +76,15 @@ end
 function Vfx.hay(nombre: string): boolean
 	return moldes[nombre] ~= nil
 end
+-- Cuánto mide esa pieza a escala 1 (1×1×1 si todavía no llega).
+function Vfx.mide(nombre: string): Vector3
+	local a, b = Vector3.one * 1e4, Vector3.one * -1e4
+	for _, x in moldes[nombre] or {} :: { Molde } do
+		a = a:Min(x.base - x.p.Size / 2)
+		b = b:Max(x.base + x.p.Size / 2)
+	end
+	return if b.X > a.X then b - a else Vector3.one
+end
 
 export type Trozo = { p: BasePart, tam: Vector3, base: Vector3, luz: boolean }
 -- Copia una pieza sin ponerla todavía en el mundo. `color` = el de sus luces; `tinte` = baño para su textura.
@@ -472,6 +481,17 @@ function Vfx.motas(que: string, cf: CFrame, m: Motas): BasePart
 	end
 	return p
 end
+-- Calla antes de tiempo a un emisor de Vfx.motas (el rayo se cortó, el proyectil ya chocó).
+function Vfx.calla(p: BasePart)
+	for _, lista in pozo do
+		for _, x in lista do
+			if x.p == p then
+				x.e.Enabled = false
+				x.libre = math.min(x.libre, os.clock() + x.e.Lifetime.Max + 0.15)
+			end
+		end
+	end
+end
 -- Partículas que va soltando una pieza que se mueve (un proyectil, quien embiste).
 function Vfx.prende(base: BasePart, lugar: CFrame, que: string, m: Motas)
 	local a = ancla(lugar, base)
@@ -495,6 +515,7 @@ local function cabe(pos: Vector3, tam: number, parte: number): number
 	local cam = workspace.CurrentCamera
 	return if cam then math.min(tam, math.max(3, (cam.CFrame.Position - pos).Magnitude * parte)) else tam
 end
+Vfx.cabe = cabe
 function Vfx.halo(pos: Vector3, grande: number, color: Color3, t: number, brillo: number?)
 	local tam = cabe(pos, grande, 0.95)
 	Vfx.motas("FxHalo", CFrame.new(pos), { n = 1, color = color, tam = { tam * 0.5, tam, tam * 0.85 }, vida = { t }, alfa = { 0.05, 0.35, 1 }, brillo = brillo or 1.5, suma = 1, z = 1 })
@@ -598,6 +619,34 @@ end
 function Vfx.piso(que: string, pos: Vector3, r0: number, r1: number, t: number, color: Color3, op: Piso?, dir: Vector3?)
 	local centro = V(pos.X, op and op.alto or 0.5, pos.Z)
 	Vfx.lamina(que, if dir then CFrame.lookAt(centro, centro + dir) else CFrame.new(centro), r0, r1, t, color, op)
+end
+
+-- Un dibujo tendido que alguien más mueve (una mira, un sello que gira bajo los pies): la pieza trae puesta su cinta.
+function Vfx.disco(que: string, radio: number, color: Color3, brillo: number?, suma: number?): (BasePart, Beam)
+	local p = parte(BLOQUE, Vector3.one * 0.1, CFrame.new(0, -60, 0), color, NEON, 1)
+	local v = Instance.new("Beam")
+	v.Attachment0, v.Attachment1 = ancla(CFrame.new(0, 0, -radio) * ACUESTA, p), ancla(CFrame.new(0, 0, radio) * ACUESTA, p)
+	v.Width0, v.Width1 = radio * 2, radio * 2
+	v.Texture, v.TextureMode, v.TextureLength, v.TextureSpeed = Imagenes.de(que) or "", Enum.TextureMode.Stretch, 1, 0
+	v.Color, v.Brightness, v.LightEmission, v.LightInfluence = ColorSequence.new(color), brillo or 1.8, suma or 0.85, 0
+	v.Transparency = NumberSequence.new(if Imagenes.de(que) then 0 else 1)
+	v.FaceCamera, v.Segments = false, 1
+	v.Parent = p
+	return p, v
+end
+-- Una banda tendida de `largo` por `ancho` que corre hacia el frente (-Z) de la pieza que la trae. `espejo` = su lado encendido
+-- queda del otro lado.
+function Vfx.banda(que: string, ancho: number, largo: number, color: Color3, color2: Color3, veces: number, corre: number, claro: number, espejo: boolean?): (BasePart, Beam)
+	local p, v = Vfx.disco(que, largo / 2, color, 2, 0.85)
+	local a, b = v.Attachment0 :: Attachment, v.Attachment1 :: Attachment
+	v.Attachment0, v.Attachment1 = b, a -- nace atrás y termina al frente
+	if espejo then
+		a.CFrame *= A(math.pi, 0, 0)
+		b.CFrame *= A(math.pi, 0, 0)
+	end
+	v.Width0, v.Width1, v.TextureLength, v.TextureSpeed = ancho, ancho, veces, corre
+	v.Color, v.Transparency = ColorSequence.new(color2, color), NumberSequence.new(if v.Texture ~= "" then claro else 1)
+	return p, v
 end
 
 -- ===== Cintas con dibujo =====
@@ -837,7 +886,7 @@ local COMUNES: Pedido = {
 	kits = { "Golpe", "Armas" },
 	dibujos = { "FxBrillo", "FxHalo", "FxAro", "FxOndas", "FxGrietas", "FxRayos", "FxHumo", "FxEstallido", "FxCorte", "FxRaya", "FxViento", "FxCintaTajo", "FxCintaFilo", "FxCintaRoto", "FxCintaViento", "FxCintaEnergia" },
 }
-local LAMINAS: { [string]: boolean } = { FxAro = true, FxOndas = true, FxGrietas = true, FxGalaxia = true, FxRayos = true }
+local LAMINAS: { [string]: boolean } = { FxAro = true, FxOndas = true, FxGrietas = true, FxGalaxia = true, FxRayos = true, FxMarco = true }
 function Vfx.pide(que: Pedido)
 	for _, nombre in que.kits or {} :: { string } do
 		if not pedidos[nombre] then

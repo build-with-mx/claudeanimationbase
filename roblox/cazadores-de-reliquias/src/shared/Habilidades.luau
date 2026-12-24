@@ -36,8 +36,8 @@ Habilidades.Familias = {
 		habilidades = {
 			{ nombre = "Tajo", icono = "🗡️", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo rápido" },
 			{ nombre = "Corte giratorio", icono = "🌀", forma = "circulo", dano = 13, energia = 20, espera = 6, alcance = 0, radio = 13, pose = "Giro", retraso = 0.12, golpes = 2, intervalo = 0.22, efecto = "empujar", texto = "Giras golpeando dos veces a tu alrededor" },
-			{ nombre = "Estocada veloz", icono = "💨", forma = "embestida", dano = 24, energia = 20, espera = 7, alcance = 34, radio = 6, pose = "Estocada", texto = "Atraviesas a tus rivales" },
-			{ nombre = "Luna cortante", icono = "🌙", forma = "proyectil", dano = 34, energia = 32, espera = 11, alcance = 90, radio = 6, pose = "TajoFuerte", retraso = 0.25, velocidad = 85, efecto = "lento", duracion = 1.5, texto = "Un corte enorme que vuela y frena" },
+			{ nombre = "Estocada veloz", icono = "💨", forma = "embestida", dano = 24, energia = 20, espera = 7, alcance = 34, radio = 6, pose = "Estocada", texto = "Envuelto en una espada gigante, los atraviesas" },
+			{ nombre = "Luna cortante", icono = "🌙", forma = "proyectil", dano = 34, energia = 32, espera = 11, alcance = 90, radio = 6, pose = "TajoFuerte", retraso = 0.25, velocidad = 85, efecto = "lento", duracion = 1.5, texto = "Una luna de luz que rompe el piso y frena" },
 		},
 	},
 	Lanza = {
@@ -47,8 +47,8 @@ Habilidades.Familias = {
 		habilidades = {
 			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 12, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
 			{ nombre = "Barrido", icono = "🌪️", forma = "circulo", dano = 24, energia = 20, espera = 7, alcance = 0, radio = 17, pose = "Giro", retraso = 0.18, efecto = "empujar", texto = "Aleja a todos los que te rodean" },
-			{ nombre = "Salto del cazador", icono = "🦅", forma = "embestida", dano = 28, energia = 24, espera = 9, alcance = 42, radio = 7, pose = "Salto", efecto = "elevar", duracion = 0.6, texto = "Saltas y levantas a los enemigos" },
-			{ nombre = "Lluvia de lanzas", icono = "☄️", forma = "area", dano = 10, energia = 35, espera = 13, alcance = 55, radio = 14, pose = "Alzar", retraso = 0.5, golpes = 5, intervalo = 0.25, efecto = "lento", duracion = 0.8, texto = "Caen lanzas donde apuntas" },
+			{ nombre = "Salto del cazador", icono = "🦅", forma = "embestida", dano = 28, energia = 24, espera = 9, alcance = 42, radio = 7, pose = "Salto", efecto = "elevar", duracion = 0.6, texto = "Caes con una corona de lanzas y los levantas" },
+			{ nombre = "Lluvia de lanzas", icono = "☄️", forma = "area", dano = 10, energia = 35, espera = 13, alcance = 55, radio = 14, pose = "Alzar", retraso = 0.5, golpes = 5, intervalo = 0.25, efecto = "lento", duracion = 0.8, texto = "Caen lanzas donde apuntas; la última, gigante" },
 		},
 	},
 	Martillo = {
@@ -57,8 +57,8 @@ Habilidades.Familias = {
 		fuerteContra = "Espada", debilContra = "Lanza",
 		habilidades = {
 			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 21, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
-			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 26, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Aturde a todos a tu alrededor" },
-			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 30, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Lanza al rival por los aires" },
+			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 26, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Brota una flor de roca que aturde a todos" },
+			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 30, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Columnas de roca los lanzan por los aires" },
 			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 50, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un martillo gigante y revienta el piso" },
 		},
 	},
@@ -127,9 +127,9 @@ Habilidades.Familias = {
 		fuerteContra = "Runas", debilContra = "Fuego",
 		habilidades = {
 			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
-			{ nombre = "Picos de hielo", icono = "🧊", forma = "linea", dano = 24, energia = 24, espera = 8, alcance = 42, radio = 5, pose = "GolpeSuelo", retraso = 0.25, efecto = "congelar", duracion = 1.2, texto = "Congela a los que toca" },
+			{ nombre = "Picos de hielo", icono = "🧊", forma = "linea", dano = 24, energia = 24, espera = 8, alcance = 42, radio = 5, pose = "GolpeSuelo", retraso = 0.25, efecto = "congelar", duracion = 1.2, texto = "Cristales cada vez más altos que congelan" },
 			{ nombre = "Paso helado", icono = "⛸️", forma = "embestida", dano = 16, energia = 18, espera = 7, alcance = 38, radio = 7, pose = "Deslizar", efecto = "lento", duracion = 2, texto = "Te deslizas y frenas a los rivales" },
-			{ nombre = "Ventisca", icono = "🌨️", forma = "area", dano = 8, energia = 40, espera = 15, alcance = 55, radio = 18, pose = "Alzar", retraso = 0.4, golpes = 6, intervalo = 0.4, efecto = "lento", duracion = 1, texto = "Tormenta de hielo que frena" },
+			{ nombre = "Ventisca", icono = "🌨️", forma = "area", dano = 8, energia = 40, espera = 15, alcance = 55, radio = 18, pose = "Alzar", retraso = 0.4, golpes = 6, intervalo = 0.4, efecto = "lento", duracion = 1, texto = "Nevada que frena y acaba en flor de cristal" },
 		},
 		conjuro = "Lanza de escarcha",
 		cerca = { nombre = "Punzada helada", icono = "❄️", forma = "linea", dano = 10, energia = 0, espera = 0.45, alcance = 14, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Punzadas de cristal" },
@@ -155,7 +155,7 @@ Habilidades.Familias = {
 			{ nombre = "Fragmento rúnico", icono = "🔶", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 65, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 85, texto = "Lanza una piedra con runas" },
 			{ nombre = "Círculo rúnico", icono = "🔆", forma = "area", dano = 26, energia = 24, espera = 8, alcance = 55, radio = 10, pose = "Alzar", retraso = 0.5, efecto = "elevar", duracion = 0.7, texto = "Un sello de luz levanta a los rivales" },
 			{ nombre = "Salto del coloso", icono = "🪨", forma = "embestida", dano = 24, energia = 22, espera = 9, alcance = 36, radio = 8, pose = "Salto", efecto = "aturdir", duracion = 0.6, texto = "Caes como una roca y aturdes" },
-			{ nombre = "Despertar del coloso", icono = "🗿", forma = "circulo", dano = 15, energia = 42, espera = 16, alcance = 0, radio = 21, pose = "GolpeSuelo", retraso = 0.4, golpes = 3, intervalo = 0.4, efecto = "empujar", texto = "El suelo se parte en tres oleadas" },
+			{ nombre = "Despertar del coloso", icono = "🗿", forma = "circulo", dano = 15, energia = 42, espera = 16, alcance = 0, radio = 21, pose = "GolpeSuelo", retraso = 0.4, golpes = 3, intervalo = 0.4, efecto = "empujar", texto = "El coloso asoma del suelo en tres oleadas" },
 		},
 		conjuro = "Puño del coloso",
 		cerca = { nombre = "Puñetazo de roca", icono = "👊", forma = "cono", dano = 13, energia = 0, espera = 0.55, alcance = 10, radio = 0, pose = "Puno", retraso = 0.14, texto = "Puñetazos que parten piedra" },
@@ -166,9 +166,9 @@ Habilidades.Familias = {
 		fuerteContra = "Sombra", debilContra = "Rayo",
 		habilidades = {
 			{ nombre = "Calavera espectral", icono = "💀", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 75, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 80, texto = "Un cráneo en llamas verdes" },
-			{ nombre = "Plaga de arena", icono = "🏜️", forma = "area", dano = 7, energia = 25, espera = 9, alcance = 55, radio = 13, pose = "Alzar", retraso = 0.3, golpes = 5, intervalo = 0.3, efecto = "lento", duracion = 0.8, texto = "Tormenta de arena que frena" },
+			{ nombre = "Plaga de arena", icono = "🏜️", forma = "area", dano = 7, energia = 25, espera = 9, alcance = 55, radio = 13, pose = "Alzar", retraso = 0.3, golpes = 5, intervalo = 0.3, efecto = "lento", duracion = 0.8, texto = "Un tornado de arena y escarabajos que frena" },
 			{ nombre = "Paso de la momia", icono = "🧟", forma = "embestida", dano = 20, energia = 20, espera = 8, alcance = 38, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
-			{ nombre = "Juicio del faraón", icono = "⚱️", forma = "area", dano = 42, energia = 42, espera = 16, alcance = 55, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "congelar", duracion = 1.1, texto = "Vendas malditas atrapan a todos" },
+			{ nombre = "Juicio del faraón", icono = "⚱️", forma = "area", dano = 42, energia = 42, espera = 16, alcance = 55, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "congelar", duracion = 1.1, texto = "La máscara del faraón los mira y los atrapa" },
 		},
 		conjuro = "Khopesh maldito",
 		cerca = { nombre = "Tajo maldito", icono = "💀", forma = "cono", dano = 12, energia = 0, espera = 0.55, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.11, texto = "Cortes con fuego verde" },
@@ -179,9 +179,9 @@ Habilidades.Familias = {
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
 			{ nombre = "Esfera umbría", icono = "🌑", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 65, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 90, texto = "Una esfera de sombra" },
-			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Soltar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Atrae a los enemigos" },
+			{ nombre = "Orbe del vacío", icono = "🔮", forma = "proyectil", dano = 22, energia = 24, espera = 8, alcance = 75, radio = 9, pose = "Soltar", retraso = 0.2, velocidad = 55, efecto = "atraer", texto = "Los atrae y revienta en una flor de espinas" },
 			{ nombre = "Paso sombrío", icono = "👤", forma = "embestida", dano = 18, energia = 20, espera = 7, alcance = 40, radio = 6, pose = "Deslizar", roba = 0.4, texto = "Te cura parte del daño" },
-			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 38, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Oscuridad total: explota y aturde" },
+			{ nombre = "Eclipse", icono = "🌚", forma = "circulo", dano = 38, energia = 45, espera = 17, alcance = 0, radio = 22, pose = "Explosion", retraso = 0.8, efecto = "aturdir", duracion = 1, texto = "Un sol negro lo apaga todo, explota y aturde" },
 		},
 		conjuro = "Garras del vacío",
 		cerca = { nombre = "Garra umbría", icono = "😈", forma = "cono", dano = 10, energia = 0, espera = 0.45, alcance = 12, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Zarpazos de sombra" },

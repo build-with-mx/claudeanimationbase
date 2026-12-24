@@ -353,6 +353,7 @@ local PISTAS: { [string]: number } = {
 	tumba = 1836703883, -- Pharaohs Curse (Faraón)
 	fundicion = 1837779434, -- War Machine (Autómata)
 	guerra = 1848089099, -- Siege And Conquest (Señor de la Guerra)
+	nido = 1838610029, -- Rise From The Ashes (Fénix)
 }
 local actual = ""
 local function volumen(): number
@@ -382,7 +383,7 @@ function Efectos.iniciar()
 	Vfx.pide({ dibujos = { "FxEstrellitas" } })
 	Ataques.iniciar()
 	Cine.iniciar()
-	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra }
+	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra, PISTAS.nido }
 	for _, m in Config.Memes do
 		table.insert(otros, m.sonido)
 	end

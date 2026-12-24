@@ -49,6 +49,7 @@ type Cuerpo = {
 	actor: Actores.Actor?, estela: Trail?, brillo: Highlight?, -- sólo si tiene cuerpo nuevo: quien lo mueve, el rastro de su arma y el destello
 	jefe: Marioneta.Jefe?, -- sólo los jefes con guion: se mueven y caen a su manera
 	roto: boolean?, -- su guion falló: se queda con el cuerpo de bloques
+	pidio: boolean?, -- ya se pidieron las formas y los dibujos de sus efectos
 	abierto: { h: Highlight, chispa: number }?, -- el jefe tiene la guardia abierta: contorno dorado y cuadritos que suben
 	velo: { h: Highlight, f: number }?, -- el jefe se cubre: queda a oscuras
 	piso: number, -- a qué altura va su centro cuando está parado
@@ -200,8 +201,9 @@ local function armar(c: Cuerpo)
 				for i, z in j.piezas do
 					c.huesos[i] = { p = z.p, base = z.base, grupo = z.de, fase = 0 }
 				end
-				if c.raiz:GetAttribute("Fase") == 2 then -- llegó con la pelea empezada
-					Marioneta.fase(j, 2)
+				local fase = c.raiz:GetAttribute("Fase")
+				if type(fase) == "number" and fase > 1 then -- llegó con la pelea empezada
+					Marioneta.fase(j, fase)
 				end
 			else
 				m:Destroy()
@@ -353,7 +355,8 @@ local function agregarEnemigo(raiz: Instance)
 	raiz:GetAttributeChangedSignal("Fase"):Connect(function()
 		local j, fase = c.jefe, raiz:GetAttribute("Fase")
 		-- quien vio la transformación ya la tiene: aquí sólo se pone al día el que estaba lejos, o cuando el jefe vuelve a empezar
-		if j and type(fase) == "number" and fase ~= j.fase and not (fase > j.fase and j.gesto and j.gesto.nombre == "fase") then
+		local g = if j then j.gesto else nil
+		if j and type(fase) == "number" and fase ~= j.fase and not (fase > 1 and g and (g.nombre == "fase" or g.accion.cambia)) then
 			Marioneta.soltar(j, 0.4)
 			Marioneta.fase(j, fase)
 		end
@@ -1241,6 +1244,11 @@ function Visuales.iniciar()
 				c.actor.t.mira = if tu and lejos < 60 then tu else nil -- voltea a verte
 			elseif c.jefe then
 				c.jefe.vista = if tu and lejos < 130 then tu else nil
+				if not c.pidio and tu then -- alguien se acerca: que sus efectos estén listos para cuando empiece la pelea
+					c.pidio = true
+					Vfx.pide(Pixel.usa)
+					Vfx.pide(c.jefe.guion.usa or {})
+				end
 			end
 			if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
 				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)

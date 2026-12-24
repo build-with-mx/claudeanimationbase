@@ -1,7 +1,7 @@
--- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 4b0331285a39e7c7.
+-- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo ea657f9e75d8608c.
 local V, C = Vector3.new, Color3.fromHex
 return {
-	alto = 3.7515,
+	alto = 5.3765,
 	piezas = {
 		{ n = "CascoGuardian", de = "CascoGuardian", centro = V(0, 0.5625, -0.1875), junta = "CascoGuardian", padre = "", pivote = V(0, 0, 0) },
 		{ n = "CascoGuardian_luz", de = "CascoGuardian", centro = V(0, 1.0625, -0.1875), luz = C("#17F2D4") },
@@ -81,5 +81,23 @@ return {
 		{ n = "CapaAutomata5_luz", de = "CapaAutomata5", centro = V(1.1875, -1.125, 0), luz = C("#FFB629") },
 		{ n = "CapaAutomata6", de = "CapaAutomata6", centro = V(0, -1.1875, 0.0625), junta = "CapaAutomata6", padre = "", pivote = V(0, 0, 0) },
 		{ n = "CapaAutomata6_luz", de = "CapaAutomata6", centro = V(-0.5625, -1.375, 0.125), luz = C("#FFB629") },
+		{ n = "CascoFenix", de = "CascoFenix", centro = V(0, 2.0625, -0.1875), junta = "CascoFenix", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoFenix_luz", de = "CascoFenix", centro = V(0, 1.125, -0.1875), luz = C("#FF6A14") },
+		{ n = "CascoFenix_luz2", de = "CascoFenix", centro = V(0, 1, -0.1875), luz = C("#FFD34A") },
+		{ n = "HombreraFenix", de = "HombreraFenix", centro = V(0.6875, 0.5, 0), junta = "HombreraFenix", padre = "", pivote = V(0, 0, 0) },
+		{ n = "HombreraFenix_luz", de = "HombreraFenix", centro = V(1.875, 1.4375, 0), luz = C("#FF6A14") },
+		{ n = "HombreraFenix_luz2", de = "HombreraFenix", centro = V(1.875, 1.4375, 0), luz = C("#FFD34A") },
+		{ n = "CapaFenix1", de = "CapaFenix1", centro = V(0, -0.8125, 0.125), junta = "CapaFenix1", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaFenix1_luz", de = "CapaFenix1", centro = V(0, -0.625, 0.4375), luz = C("#FF6A14") },
+		{ n = "CapaFenix1_luz2", de = "CapaFenix1", centro = V(0, -0.625, 0.4375), luz = C("#FFD34A") },
+		{ n = "CapaFenix2", de = "CapaFenix2", centro = V(0, -0.75, 0.0625), junta = "CapaFenix2", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaFenix3", de = "CapaFenix3", centro = V(0, -0.75, 0.0625), junta = "CapaFenix3", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaFenix3_luz", de = "CapaFenix3", centro = V(0, -0.75, 0.25), luz = C("#FF6A14") },
+		{ n = "CapaFenix3_luz2", de = "CapaFenix3", centro = V(0, -0.75, 0.1875), luz = C("#FFD34A") },
+		{ n = "CapaFenix4", de = "CapaFenix4", centro = V(0, -0.75, 0.0625), junta = "CapaFenix4", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaFenix5", de = "CapaFenix5", centro = V(0, -0.75, 0.0625), junta = "CapaFenix5", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaFenix5_luz", de = "CapaFenix5", centro = V(0, -1, 0.1875), luz = C("#FF6A14") },
+		{ n = "CapaFenix6", de = "CapaFenix6", centro = V(0.1875, -1.25, 0), junta = "CapaFenix6", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaFenix6_luz", de = "CapaFenix6", centro = V(0, -1.25, 0.1875), luz = C("#FF6A14") },
 	},
 }

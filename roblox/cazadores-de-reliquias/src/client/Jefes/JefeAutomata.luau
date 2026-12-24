@@ -10,6 +10,8 @@ local Marioneta = require(Raiz:WaitForChild("Marioneta"))
 local Paisaje = require(Raiz:WaitForChild("Paisaje"))
 local Pixel = require(Raiz:WaitForChild("Pixel"))
 local Dibujo = require(Raiz:WaitForChild("Dibujo"))
+local Vfx = require(Raiz:WaitForChild("Vfx"))
+local Cine = require(Raiz:WaitForChild("Cine"))
 
 type Jefe = Marioneta.Jefe
 type Canales = Marioneta.Canales
@@ -23,7 +25,12 @@ local LEJOS = CFrame.new(0, -600, 0)
 local AMBAR, CLARO = "#FFB629", "#FFE9A6"
 local C_AMBAR, C_CLARO, C_APAGADO, C_BLANCO = C3(AMBAR), C3(CLARO), C3("#4A3312"), C3("#FFF8E0")
 local VAHO, VAHO_GRIS = C3("#E9EEF0"), C3("#AEB6BA")
+local CREMA, C_OSCURECE = C3("#F2E2C2"), C3("#FFD98A")
 local POLVO = { C3("#8C8478"), C3("#5A544C") }
+local C_CELESTE, C_ROJO, C_HONDO = C3("#9FE8FF"), C3("#FF5A1E"), C3("#8A2A10")
+local ARRIBA = V(0, 1, 0)
+local CHATARRAS = { "Chatarra1", "Chatarra2", "Chatarra3", "Chatarra4" }
+local azar = Dibujo.azar
 
 -- ===== El cuerpo, como se esculpió =====
 local OJO, BOCA, HORNO = V(0, 19.6, -8.5), V(0, 17.2, -8.6), V(0, 12, -8.6)
@@ -171,7 +178,7 @@ local function nuevo(j: Jefe): Suyo
 			c.Name = nombre
 			c.Size = z.p.Size * 1.45
 			c.Parent = j.modelo
-			table.insert(j.piezas, { p = c, de = nombre, base = z.base })
+			table.insert(j.piezas, { p = c, de = nombre, base = z.base, tam = c.Size, talla = 1 })
 		end
 		table.insert(j.juntas, { nombre = nombre, padre = "", pivote = eje, ida = CFrame.new(eje), vuelta = CFrame.new(-eje) })
 	end
@@ -573,6 +580,42 @@ local function clonc(j: Jefe, junta: string, punto: Vector3, tono: number)
 	sonar("choque", p, tono, 0.5)
 	chispas(p, 3, 8)
 end
+-- Arco eléctrico quebrado entre dos puntos.
+local function arco(de: Vector3, a: Vector3, ancho: number, dura: number)
+	local largo = (a - de).Magnitude
+	local puntos = { de }
+	for i = 1, 2 do
+		table.insert(puntos, de:Lerp(a, i / 3) + azar:NextUnitVector() * largo * 0.17)
+	end
+	table.insert(puntos, a)
+	Vfx.cinta("FxCintaRayo", puntos, ancho, C_CELESTE, dura, { entra = 0.04, brillo = 2.6 })
+end
+-- Arcos que brincan de un punto a lo que tenga cerca, con sus chispas.
+local function chisporrotea(p: Vector3, radio: number, cuantos: number)
+	for _ = 1, cuantos do
+		local d = azar:NextUnitVector()
+		arco(p, p + V(d.X, math.abs(d.Y) * 0.6 - 0.2, d.Z) * radio, radio * 0.3, 0.18)
+	end
+	Vfx.chispas(p, ARRIBA, 4, 26, 180, C_BLANCO, C_CELESTE)
+end
+-- Nube de vapor grande y translúcida.
+local function nube(p: Vector3, cuantas: number, radio: number, vida: number)
+	Vfx.motas("FxHumo", CFrame.new(p), { n = cuantas, color = CREMA, color2 = C_BLANCO, area = V(radio, 1, radio), tam = { 9, 13, 17 }, vida = { vida * 0.7, vida }, vel = { 2, 6 }, abre = 80, freno = 1, giro = { 0, 360 }, gira = { -40, 40 }, brillo = 1.1, suma = 0.18, alfa = { 0.4, 0.55, 1 } })
+end
+-- Chatarra esculpida que salta de un golpe.
+local function chatarra(p: Vector3, cuantos: number, radio: number, tam: number)
+	Vfx.vuelan(CHATARRAS, p + V(0, 0.6, 0), cuantos, radio, tam, 0.9)
+end
+-- Metal al rojo en el piso: una raya que llega en `llega` segundos y se enfría despacio.
+local function alRojo(de: Vector3, a: Vector3, ancho: number, llega: number, dura: number)
+	local veces = math.max(1, (a - de).Magnitude / 9)
+	Vfx.raya("FxCintaLlama", de, a, ancho, C_ROJO, dura, { entra = llega, queda = dura * 0.3, veces = veces, brillo = 2.1, suma = 0.6, color2 = C_HONDO })
+	Vfx.raya("FxCintaHaz", de, a, ancho * 0.22, C_AMBAR, dura * 0.3, { entra = llega, queda = 0.05, veces = veces, brillo = 2 })
+end
+-- Su marca: un engrane encendido en el piso bajo el golpe.
+local function sello(p: Vector3, radio: number, dura: number)
+	Vfx.piso("FxSelloEngrane", p, radio * 0.4, radio, dura, C_AMBAR, { entra = 0.1, gira = 1.2, brillo = 1.8, alfa = { 0, 0.1, 0.4, 1 } })
+end
 local function mapaDe(e: Suyo): RaycastParams
 	local m = e.mapa
 	if m then
@@ -632,7 +675,8 @@ acciones.alerta = {
 		{ t = 0, haz = function(j: Jefe)
 			local p = lugar(j, "PunoD", CABEZA_MARTILLO)
 			p = V(p.X, j.suelo.Position.Y, p.Z)
-			Pixel.losas(p, 6, 2, 1.2, Pixel.PIEDRA, C_AMBAR)
+			Pixel.losas(p, 6, 2, 1.2, Pixel.CHATARRA, C_AMBAR)
+			sello(p, 7, 1.3)
 			Pixel.polvo(p, 12, 3.5, 16, POLVO)
 			chispas(p + V(0, 0.5, 0), 8, 16)
 			Dibujo.sacudir(0.8, p)
@@ -719,6 +763,8 @@ acciones.puno = {
 			for i = 1, 3 do
 				vaho(j, p, V(i - 2, 2, 3), 0.7, 1.8, 0.6)
 			end
+			Vfx.vaho(p, 3 * j.k, 3, 0.8, VAHO_GRIS, VAHO, 0.3, 1.2)
+			Vfx.rachas(p, ((j.propio :: Suyo).marco.LookVector * -1 + ARRIBA * 0.5).Unit, 4, 2.4, 30, 26, VAHO)
 			sonar("soplo", p, 1.5, 0.6)
 			sonar("resorte", p, 0.6, 0.5)
 		end },
@@ -730,7 +776,9 @@ acciones.puno = {
 			local e: Suyo = j.propio
 			local b = g.punto or enPiso(j, 6, 0, -26)
 			local p = V(b.X, j.suelo.Position.Y, b.Z)
-			Pixel.impacto(p, 14 * j.k, Pixel.ORO, Pixel.PIEDRA)
+			Pixel.impacto(p, 14 * j.k, Pixel.ORO, Pixel.CHATARRA)
+			sello(p, 10 * j.k, 1.6)
+			chatarra(p, 5, 7 * j.k, 1 * j.k)
 			Pixel.polvo(p, 10, 4, 20, POLVO)
 			Dibujo.sacudir(1.5, p)
 			sonar("golpazo", p, 0.6, 1)
@@ -738,6 +786,24 @@ acciones.puno = {
 			Marioneta.empujar(j, "antenas", 160)
 			Marioneta.empujar(j, "arbol", 50)
 			e.humo = 0.35 -- el vapor escapa después del esfuerzo
+		end },
+		{ t = 0.2, haz = function(j: Jefe, g: Gesto)
+			-- atorado: rechina y echa chispas hasta que lo recoge
+			local b = g.punto
+			if not b then
+				return
+			end
+			for i = 0, math.floor(((g.d.clavado or 1.6) - 0.35) / 0.3) do
+				task.delay(i * 0.3, function()
+					if j.gesto == g and j.modelo.Parent then
+						local q = V(b.X, j.suelo.Position.Y + 1.2, b.Z) + azar:NextUnitVector() * 1.6 * j.k
+						Vfx.chispas(q, ARRIBA, 5, 32, 70, C_CLARO, C_AMBAR)
+						if i % 2 == 0 then
+							Vfx.estrella(q, 2.6, C_CLARO, 0.12)
+						end
+					end
+				end)
+			end
 		end },
 		{ t = 0.4, haz = function(j: Jefe)
 			resoplar(j, 6, 10)
@@ -817,10 +883,13 @@ acciones.engranes = {
 			end
 			local radio = 3.1 * k
 			local centro = V(j.centro.Position.X, j.suelo.Position.Y, j.centro.Position.Z)
-			type Rueda = { p: { BasePart }, rel: { CFrame }, d: Vector3, largo: number, rota: boolean, rastro: number }
+			type Rueda = { p: { BasePart }, rel: { CFrame }, d: Vector3, largo: number, rota: boolean, rastro: number, chispa: BasePart }
 			local ruedas: { Rueda } = {}
 			for _, c in carriles do
-				local r: Rueda = { p = {}, rel = {}, d = c[1], largo = c[2], rota = false, rastro = 0 }
+				local r: Rueda = {
+					p = {}, rel = {}, d = c[1], largo = c[2], rota = false, rastro = 0,
+					chispa = Vfx.motas("FxRaya", LEJOS, { cada = 22, dura = BROTAN + c[2] / vel, color = C_ROJO, color2 = C_CLARO, tam = { 2.2, 1.5, 0 }, vida = { 0.2, 0.4 }, vel = { 18, 40 }, abre = 24, cae = 30, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -0.9 }, brillo = 2.8, suma = 1 }),
+				}
 				for i, m in moldes do
 					local copia = m:Clone()
 					copia.CFrame = LEJOS
@@ -830,6 +899,13 @@ acciones.engranes = {
 				table.insert(ruedas, r)
 			end
 			sonar("raspar", centro, 0.6, 0.8)
+			task.delay(BROTAN, function() -- cada uno deja su corte al rojo en el piso
+				if j.gesto == g and j.modelo.Parent then
+					for _, r in ruedas do
+						alRojo(centro + r.d * sale + V(0, 0.5, 0), centro + r.d * (sale + r.largo) + V(0, 0.5, 0), 2.2, r.largo / vel, 0.9)
+					end
+				end
+			end)
 			local t = -BROTAN
 			Pixel.animar(function(dt, partes, cfs)
 				t += dt
@@ -843,8 +919,12 @@ acciones.engranes = {
 					local p = centro + r.d * (sale + va)
 					if not vivo or va >= r.largo then
 						r.rota = true
+						Vfx.calla(r.chispa)
 						if vivo then
 							local q = p + V(0, radio, 0)
+							chatarra(q, 3, 4, 0.8)
+							Vfx.estrella(q, 6, C_CLARO, 0.16)
+							Vfx.piso("FxSelloEngrane", p, 1.5, 4.5, 0.8, C_ROJO, { entra = 0.08, brillo = 2, alfa = { 0, 0.2, 1 } })
 							Pixel.cubos(q, 7, Pixel.ORO, 22, 0.9, 0.7, { hacia = -r.d + V(0, 0.8, 0), abre = 0.9 })
 							Pixel.destello(q, 3.5, Pixel.ORO, 0.2)
 							sonar("choque", q, 0.8, 0.8)
@@ -864,6 +944,8 @@ acciones.engranes = {
 						table.insert(partes, x)
 						table.insert(cfs, cf * r.rel[i])
 					end
+					table.insert(partes, r.chispa)
+					table.insert(cfs, Vfx.hacia(p + V(0, 0.5, 0), (-r.d + V(0, 0.7, 0)).Unit))
 					r.rastro -= dt
 					if r.rastro <= 0 then
 						r.rastro = if t < 0 then 0.12 else 0.07
@@ -911,27 +993,47 @@ acciones.vapor = {
 		C.ruge = soplando * 0.5
 		C.brillo = 1 - tramo(t, -g.dur, -0.3) * 0.3 + soplando * 0.3
 		e.humo = 1.5 -- mientras toma aire las chimeneas no sueltan nada
-		-- el chorro
-		if soplando > 0.5 then
-			e.chispa -= e.dt
-			if e.chispa <= -0.03 then
-				e.chispa = 0
-				local boca = lugar(j, "Cabeza", BOCA)
-				local n = math.floor(t * 22)
-				local grados = ((n * 37) % ancho) - ancho / 2 + sin(t * 3.4) * 6
-				local lejos = 12 + (n * 13) % 15
-				local a = enPiso(j, sin(rad(grados)) * lejos, 3.2, -cos(rad(grados)) * lejos)
-				vaho(j, boca, (a - boca) * 2.6, 0.9, 3.3, 0.72, 9)
+		-- el chorro: cintas de viento por todo el abanico, nube grande, y calor en la boca
+		if soplando > 0.5 and t >= (g.d.chorro or 0) then
+			g.d.chorro = t + 0.15
+			local n: number = (g.d.vez or 0) + 1
+			g.d.vez = n
+			local boca = lugar(j, "Cabeza", BOCA)
+			local frente = (enPiso(j, 0, 3, -20) - boca).Unit
+			for i = 1, 3 do
+				local grados = (((n * 3 + i) * 37) % ancho) - ancho / 2
+				local lejos = 19 + ((n + i) * 5) % 9
+				local a = enPiso(j, sin(rad(grados)) * lejos, 1.6, -cos(rad(grados)) * lejos)
+				Vfx.raya("FxCintaViento", boca, a, 7 + (i % 2) * 2, CREMA, 0.45, { w0 = 1.2, entra = 0.08, corre = 5, queda = 0.2, brillo = 1.3, suma = 0.45, color2 = C_BLANCO })
+				if i == 1 then
+					Vfx.motas("FxHumo", Vfx.hacia(boca, (a - boca).Unit), { n = 2, color = CREMA, color2 = C_BLANCO, tam = { 9, 15, 20 }, vida = { 0.6, 0.85 }, vel = { lejos * 1.3, lejos * 1.9 }, abre = 10, freno = 1, giro = { 0, 360 }, gira = { -40, 40 }, brillo = 1.1, suma = 0.2, alfa = { 0.35, 0.5, 1 } })
+				end
+			end
+			Vfx.halo(boca + frente * 2, 5 + (n % 2) * 2, C_ROJO, 0.22, 1.6)
+			Vfx.chispas(boca, frente, 3, 70, 24, C_CLARO, C_ROJO)
+			if n % 2 == 1 then
+				Vfx.aro(boca + frente * 4, frente, 5, C_AMBAR, 0.3, 1.5)
+				local grados = ((n * 53) % ancho) - ancho / 2
+				local lejos = 14 + (n * 7) % 11
+				nube(enPiso(j, sin(rad(grados)) * lejos, 2.5, -cos(rad(grados)) * lejos), 2, 8, 0.9)
 			end
 		end
 	end,
 	marcas = {
-		{ t = -0.95, haz = function(j: Jefe) sonar("viento", lugar(j, "Cabeza", BOCA), 1.4, 0.7) end },
-		{ t = 0, haz = function(j: Jefe)
+		{ t = -0.95, haz = function(j: Jefe)
+			local p = lugar(j, "Cabeza", BOCA)
+			sonar("viento", p, 1.4, 0.7)
+			Vfx.junta(p, 8, 8, VAHO, 0.9) -- toma aire
+		end },
+		{ t = 0, haz = function(j: Jefe, g: Gesto)
 			local p = lugar(j, "Cabeza", BOCA)
 			sonar("soplo", p, 0.5, 1)
 			sonar("propulsor", p, 1.2, 0.6)
 			Dibujo.sacudir(0.5, p)
+			-- la boca se abre al rojo
+			Vfx.estrella(p, 8, C_ROJO, 0.18)
+			Vfx.halo(p, 9, C_AMBAR, 0.3, 1.8)
+			g.d.chorro = 0
 		end },
 	},
 }
@@ -992,6 +1094,12 @@ acciones.ojo = {
 			local r0: number = g.d.r0 or 7
 			if llega > r0 + 1 then
 				e.rayos[2].poner(centro + dir * r0 + V(0, 1.1, 0), dir, llega - r0)
+				e.chispa -= e.dt
+				if e.chispa <= -0.1 then -- por donde pasó el piso queda derretido un momento
+					e.chispa = 0
+					local de, a = centro + dir * r0 + V(0, 0.5, 0), centro + dir * llega + V(0, 0.5, 0)
+					Vfx.raya("FxCintaLlama", de, a, 2.3, C_ROJO, 1.1, { entra = 0.02, queda = 0.2, veces = math.max(1, (llega - r0) / 9), brillo = 2, suma = 0.6, color2 = C_HONDO })
+				end
 			end
 		end
 	end,
@@ -1052,7 +1160,9 @@ acciones.azote = {
 		{ t = 0.03, haz = function(j: Jefe)
 			local q = lugar(j, "PunoD", CABEZA_MARTILLO)
 			local p = V(q.X, j.suelo.Position.Y, q.Z)
-			Pixel.impacto(p, 10, Pixel.ORO, Pixel.PIEDRA)
+			Pixel.impacto(p, 10, Pixel.ORO, Pixel.CHATARRA)
+			sello(p, 7.5, 1.3)
+			chatarra(p, 4, 6, 0.9)
 			Pixel.polvo(p, 10, 3.5, 22, POLVO)
 			Dibujo.sacudir(1.1, p)
 			sonar("golpazo", p, 0.75, 1)
@@ -1098,7 +1208,15 @@ acciones.iman = {
 				local a = rad((n * 97) % 360)
 				local desde = j.suelo.Position + V(cos(a) * 50, 1.5, sin(a) * 50)
 				local palma = lugar(j, "GarraPalma", PALMA)
-				Pixel.cubos(desde, 1, Pixel.PIEDRA, 62, 1.5, 0.85, { hacia = (palma - desde).Unit + V(0, 0.28, 0), abre = 0.05, material = Enum.Material.Slate })
+				local giro = CFrame.Angles(n, n * 2, 0)
+				Vfx.lanza(CHATARRAS[n % 4 + 1], CFrame.new(desde + V(0, 4, 0)) * giro, CFrame.new(palma) * giro * CFrame.Angles(3, 2, 1), 1.5 * j.k, 0.6, { estilo = Enum.EasingStyle.Quad, sentido = Enum.EasingDirection.In })
+				arco(palma, palma + azar:NextUnitVector() * 10 * j.k, 2, 0.16)
+				if n % 3 == 0 then -- el campo: aros que se cierran sobre la garra y en el piso
+					local frente = (e.marco.LookVector + ARRIBA * 0.5).Unit
+					Vfx.lamina("FxAro", CFrame.lookAt(palma, palma + frente) * CFrame.Angles(-math.pi / 2, 0, 0), 16, 3, 0.45, C_CELESTE, { brillo = 2.2 })
+					Vfx.piso("FxAro", j.suelo.Position, 44, 9, 0.6, C_AMBAR, { brillo = 1.7, alfa = { 0.6, 0.3, 0.2 } })
+					Vfx.piso("FxOndas", j.suelo.Position, 30, 7, 0.6, C_CELESTE, { brillo = 1.3, alfa = { 0.8, 0.5, 0.4 } })
+				end
 			end
 		end
 	end,
@@ -1145,7 +1263,10 @@ acciones.garrazo = {
 		{ t = 0.04, haz = function(j: Jefe)
 			local q = lugar(j, "GarraPalma", PALMA)
 			local p = V(q.X, j.suelo.Position.Y, q.Z)
-			Pixel.impacto(p, 12, Pixel.ORO, Pixel.PIEDRA)
+			Pixel.impacto(p, 12, Pixel.ORO, Pixel.CHATARRA)
+			sello(p, 8.5, 1.5)
+			chatarra(p, 5, 7, 1)
+			chisporrotea(q, 5, 3)
 			Pixel.polvo(p, 12, 4, 22, POLVO)
 			Dibujo.sacudir(1.4, p)
 			sonar("golpazo", p, 0.65, 1)
@@ -1165,6 +1286,7 @@ for _, cuando in { 0.45, 0.78 } do -- los dos jalones para desatorarla
 				local q = lugar(j, "GarraPalma", PALMA)
 				sonar("raspar", q, 0.7, 0.7)
 				chispas(V(q.X, j.suelo.Position.Y + 0.5, q.Z), 5, 12)
+				chisporrotea(q, 5, 3)
 				Dibujo.sacudir(0.25, q)
 			end
 		end)
@@ -1209,6 +1331,17 @@ acciones.descarga = {
 			sonar("zumbido", lugar(j, "GarraPalma", PALMA), 1, 0.9)
 			Pixel.juntar(function() return lugar(j, "GarraPalma", PALMA) end, 7, 12, Pixel.ORO, 0.6, 0.75)
 		end },
+		{ t = -0.78, haz = function(j: Jefe, g: Gesto)
+			for i = 0, 6 do -- carga: arcos entre los dedos, cada vez más largos
+				task.delay(i * 0.11, function()
+					if j.gesto == g and j.modelo.Parent then
+						local p = lugar(j, "GarraPalma", PALMA)
+						arco(p, p + azar:NextUnitVector() * (3 + i * 0.6) * j.k, 1.1, 0.12)
+						arco(p, p + azar:NextUnitVector() * (3 + i * 0.6) * j.k, 0.9, 0.12)
+					end
+				end)
+			end
+		end },
 		{ t = 0, haz = function(j: Jefe, g: Gesto)
 			local e: Suyo = j.propio
 			local p = lugar(j, "GarraPalma", PALMA)
@@ -1220,6 +1353,18 @@ acciones.descarga = {
 			local desde: Vector3 = g.d.desde or j.suelo.Position
 			local fin = V(desde.X, j.suelo.Position.Y + 2, desde.Z) + dir * (g.d.largo or 55)
 			Pixel.cubos(fin, 10, Pixel.ORO, 24, 0.8, 0.7, { hacia = -dir + V(0, 0.6, 0), abre = 1 })
+			-- el disparo: rayos celestes quebrados al salir, fogonazo en la boca del cañón y el piso quemado por donde pasó
+			local largo = (fin - p).Magnitude
+			for n = 1, 3 do -- rayos quebrados que acompañan el primer tramo del haz, lejos de quien juega
+				local q = p + (fin - p).Unit * math.min(largo * 0.3, 14) + azar:NextUnitVector() * 3
+				arco(p, q, 2.4 - n * 0.4, 0.2)
+			end
+			Vfx.estrella(p, 6, C_CELESTE, 0.12)
+			Vfx.aro(p + dir * 2, dir, 3.4, C_CELESTE, 0.22, 1.2)
+			local piso = V(desde.X, j.suelo.Position.Y + 0.5, desde.Z)
+			alRojo(piso + dir * 8, piso + dir * (g.d.largo or 55), 3.2, 0.05, 1.4)
+			chisporrotea(fin, 4, 3)
+			chatarra(fin - V(0, 1.5, 0), 3, 4, 0.8)
 			Marioneta.empujar(j, "antenas", 150)
 			local mios = e.rayos
 			task.delay(0.32, function()
@@ -1277,6 +1422,10 @@ local function llegada(i: number): Marca
 			sonar("choque", p, 0.6 + i * 0.07, 0.8)
 			Pixel.destello(p, 2.6, Pixel.ORO, 0.16)
 			Dibujo.sacudir(0.25, p)
+			-- la soldadura: un arco desde el hombro y chispas blancas
+			arco(lugar(j, "MunonI", HOMBRO_I), p, 2.2, 0.2)
+			Vfx.estrella(p, 6.5, C_CELESTE, 0.14)
+			Vfx.chispas(p, ARRIBA, 5, 34, 180, C_BLANCO, C_CELESTE)
 		end
 		chispas(p, 3, 12)
 		Marioneta.empujar(j, "golpeado", V(0, 0, 0.012))
@@ -1355,10 +1504,13 @@ acciones.fase = {
 			sonar("magia", j.suelo.Position, 0.6, 0.9)
 			for _, p in e.montones do
 				Pixel.polvo(p, 5, 4, 14, POLVO)
-				Pixel.cubos(p + V(0, 2, 0), 3, Pixel.PIEDRA, 30, 1.3, 0.9, { hacia = (lugar(j, "MunonI", HOMBRO_I) - p).Unit + V(0, 0.7, 0), abre = 0.3, material = Enum.Material.Slate })
+				Pixel.cubos(p + V(0, 2, 0), 3, Pixel.CHATARRA, 30, 1.3, 0.9, { hacia = (lugar(j, "MunonI", HOMBRO_I) - p).Unit + V(0, 0.7, 0), abre = 0.3, material = Enum.Material.Slate })
 			end
+			-- su engrane arde en el piso mientras se arma
+			Vfx.piso("FxSelloEngrane", j.suelo.Position, 6, 17, 1.75, C_AMBAR, { entra = 0.5, gira = 2.6, brillo = 1.6, alfa = { 0.3, 0.2, 0.2, 0.3, 1 } })
 		end },
 		{ t = -1.5, haz = function(j: Jefe)
+			Cine.oscurecer(lugar(j, "Torso", HORNO), C_OSCURECE, 2.2)
 			Pixel.destello(lugar(j, "Ojo", OJO), 3, Pixel.PELIGRO, 0.3)
 			sonar("zumbido", lugar(j, "Ojo", OJO), 0.5, 0.8)
 		end },
@@ -1374,6 +1526,29 @@ acciones.fase = {
 				vaho(j, piso + V(cos(a) * 6, 2.5, sin(a) * 6), V(cos(a) * 46, 3, sin(a) * 46), 1.6, 4.6, 0.8, 3)
 			end
 			resoplar(j, 6, 14)
+			-- encajó la última pieza: golpe de vapor a los lados, su engrane grande, rayos del brazo nuevo al piso y luz en el pecho
+			local pecho, hombro = lugar(j, "Torso", HORNO), lugar(j, "MunonI", HOMBRO_I)
+			Cine.impacto(pecho, C_CLARO)
+			Vfx.piso("FxSelloEngrane", piso, 8, 20, 1.5, C_AMBAR, { entra = 0.2, gira = -3, brillo = 2.1, alfa = { 0, 0.1, 0.5, 1 } })
+			Vfx.pilar(V(pecho.X, piso.Y, pecho.Z), 2.2, 60, C_AMBAR, C_CLARO, 0.7)
+			Vfx.fogonazo(pecho, 9, C_AMBAR, 0.3)
+			local lado = j.suelo.RightVector
+			for _, c in CHIMENEAS do
+				local q = lugar(j, "Torso", c)
+				for _, sgn in { -1, 1 } do
+					Vfx.raya("FxCintaViento", q, q + (lado * sgn + V(0, 0.25, 0)) * 26, 7, CREMA, 0.5, { w0 = 1.2, entra = 0.1, corre = 5, queda = 0.25, brillo = 1.3, suma = 0.45, color2 = C_BLANCO })
+				end
+			end
+			nube(pecho + lado * 13 + V(0, 4, 0), 3, 6, 1.2)
+			nube(pecho - lado * 13 + V(0, 4, 0), 3, 6, 1.2)
+			for i = 1, 6 do
+				local a = i / 6 * math.pi * 2
+				local cae = V(hombro.X + cos(a) * 13, piso.Y + 0.5, hombro.Z + sin(a) * 13)
+				task.delay(i * 0.05, function()
+					arco(hombro, cae, 3.6, 0.32)
+					Vfx.chispas(cae, ARRIBA, 4, 30, 60, C_BLANCO, C_CELESTE)
+				end)
+			end
 			Marioneta.empujar(j, "antenas", 200)
 			Marioneta.empujar(j, "arbol", 80)
 		end },
@@ -1463,9 +1638,68 @@ end
 for i, x in { { "Torso", V(3.5, 12, -8.5) }, { "Torso", V(-2.75, 11.5, 7.5) }, { "BrazoD", V(15.6, 16.75, 0) }, { "MunonI", V(-10, 16.75, 0) } } :: { { any } } do
 	alMorir(2.3 - (i - 1) * 0.45, function(j: Jefe)
 		clonc(j, x[1], x[2], 0.5 + i * 0.06)
+		-- cada engrane que se para suelta su último vapor y un chispazo
+		local p = lugar(j, x[1], x[2])
+		nube(p, 2, 3, 1.3)
+		chisporrotea(p, 9 * j.k, 3)
+		Vfx.fogonazo(p, 9 * j.k, C_AMBAR, 0.3)
+		Vfx.estrella(p, 9 * j.k, C_CLARO, 0.2)
+		Vfx.chispas(p, ARRIBA, 8, 34, 120, C_CLARO, C_AMBAR)
 		Marioneta.empujar(j, "antenas", 40)
 	end)
 end
+-- Se sobrecarga: haces de luz por las juntas, rayos al piso y a las paredes, y su engrane girando cada vez más rápido.
+table.insert(acciones.muerte.marcas :: { Marca }, { t = -2.45, haz = function(j: Jefe, g: Gesto)
+	local piso = j.suelo.Position
+	Cine.oscurecer(lugar(j, "Torso", HORNO), C_OSCURECE, 3)
+	Vfx.piso("FxSelloEngrane", piso, 16, 16, 1.2, C_AMBAR, { entra = 0.3, gira = 1.5, brillo = 1.6, alfa = { 0.3, 0.2, 0.6 } })
+	task.delay(1.1, function()
+		if j.gesto == g and j.modelo.Parent then
+			Vfx.piso("FxSelloEngrane", piso, 16, 17, 1.35, C_CLARO, { entra = 0.1, gira = 7, brillo = 2, alfa = { 0.6, 0.2, 0.1, 1 } })
+		end
+	end)
+	local t, toca, n = 0, 0, 0
+	Pixel.animar(function(dt)
+		t += dt
+		if t >= 2.4 or j.gesto ~= g or not j.modelo.Parent then
+			return false
+		end
+		toca -= dt
+		if toca <= 0 then
+			toca = 0.19
+			n += 1
+			local pecho = lugar(j, "Torso", HORNO)
+			local hacia = if j.vista then (V(j.vista.X, pecho.Y, j.vista.Z) - pecho).Unit else j.suelo.LookVector
+			local giro = rad(((n * 67) % 150) - 75)
+			local sale = (CFrame.Angles(0, giro, 0) * hacia + V(0, ((n * 29) % 17) / 12 + 0.15, 0)).Unit
+			Vfx.raya("FxCintaHaz", pecho, pecho + sale * (17 + (n * 7) % 9), 2.2, C_AMBAR, 0.45, { entra = 0.08, queda = 0.3, corre = 3, brillo = 1.7, suma = 0.85, w0 = 0.4, color2 = C_CLARO })
+			Vfx.chispas(pecho + sale * 4, sale, 4, 34, 30, C_CLARO, C_ROJO)
+			Vfx.halo(pecho, 6 + (n % 3) * 2, C_CLARO, 0.16, 1.6)
+			if n % 2 == 0 then
+				local d = CFrame.Angles(0, giro * 2.3 + n, 0) * hacia
+				local cae = if n % 4 == 0 then V(pecho.X, piso.Y + 0.5, pecho.Z) + d * 16 else pecho + d * 24 + V(0, 8, 0)
+				arco(pecho, cae, 3, 0.26)
+				Vfx.chispas(cae, ARRIBA, 3, 26, 80, C_BLANCO, C_CELESTE)
+			end
+		end
+		return true
+	end)
+end })
+-- Revienta: lo último que tenía dentro sale de golpe, y con ello sus engranes.
+table.insert(acciones.muerte.marcas :: { Marca }, { t = -0.02, haz = function(j: Jefe)
+	local pecho, piso = lugar(j, "Torso", HORNO), j.suelo.Position
+	Cine.impacto(pecho, C_CLARO)
+	Vfx.pilar(V(pecho.X, piso.Y, pecho.Z), 3, 64, C_AMBAR, C_CLARO, 0.7)
+	Vfx.fogonazo(pecho, 12, C_AMBAR, 0.3)
+	Pixel.onda(piso, 4, 26, 60, Pixel.ORO)
+	Vfx.piso("FxSelloEngrane", piso, 6, 24, 0.9, C_CLARO, { entra = 0.15, gira = -4, brillo = 2, alfa = { 0, 0.3, 1 } })
+	Vfx.vuelan({ "Chatarra1" }, pecho, 7, 6, 2.8, 1.6, { hacia = j.suelo.LookVector * 0.4 })
+	chatarra(pecho, 8, 8, 1.2)
+	chisporrotea(pecho, 12, 5)
+	sonar("explosion", pecho, 0.7, 1.3)
+	sonar("trueno", pecho, 0.9, 0.8)
+	Dibujo.sacudir(1.5, pecho)
+end })
 table.sort(acciones.muerte.marcas :: { Marca }, function(a: Marca, b: Marca)
 	return a.t < b.t
 end)
@@ -1473,14 +1707,24 @@ table.insert(acciones.muerte.marcas :: { Marca }, { t = 0.34, haz = function(j: 
 	-- se venció: el golpe del cuerpo y del martillo
 	local p = lugar(j, "PunoD", CABEZA_MARTILLO)
 	p = V(p.X, j.suelo.Position.Y, p.Z)
-	Pixel.polvo(p, 8, 3.5, 12, POLVO)
+	Pixel.polvo(p, 14, 5.5, 20, POLVO)
+	Vfx.vaho(V(p.X, j.suelo.Position.Y + 2, p.Z), 13, 5, 1.5, POLVO[1], POLVO[2], 0.05, 1)
 	Dibujo.sacudir(0.9, p)
 	sonar("golpazo", p, 0.6, 0.9)
 	Marioneta.empujar(j, "antenas", 120)
 	resoplar(j, 5, 3)
+	chatarra(p, 6, 8, 1)
+	sello(p, 8, 1.2)
+	Vfx.vaho(lugar(j, "Torso", HORNO), 8 * j.k, 6, 1.8, VAHO, C_BLANCO, 0.4, 1.3)
+	Vfx.chispas(lugar(j, "Torso", HORNO), ARRIBA, 10, 34, 100, C_CLARO, C_ROJO)
 end })
 table.insert(acciones.muerte.marcas :: { Marca }, { t = 0.8, haz = function(j: Jefe) sonar("latido", lugar(j, "Torso", HORNO), 0.6, 1) end })
-table.insert(acciones.muerte.marcas :: { Marca }, { t = 1.25, haz = function(j: Jefe) sonar("latido", lugar(j, "Torso", HORNO), 0.5, 0.8) end })
+table.insert(acciones.muerte.marcas :: { Marca }, { t = 1.25, haz = function(j: Jefe)
+	sonar("latido", lugar(j, "Torso", HORNO), 0.5, 0.8)
+	local ojo = lugar(j, "Ojo", OJO)
+	Vfx.estrella(ojo, 3, C_AMBAR, 0.14)
+	Vfx.chispas(ojo, ARRIBA, 3, 14, 120, C_CLARO, C_AMBAR)
+end })
 
 local function fase(j: Jefe, n: number)
 	local e: Suyo = j.propio
@@ -1513,6 +1757,9 @@ local function final(j: Jefe, _: string)
 				j.modelo:Destroy()
 			end)
 			Pixel.polvo(p, 16, 4, 16, POLVO)
+			chatarra(p + V(0, 5, 0), 8, 10, 1.3)
+			Vfx.vaho(p + V(0, 6, 0), 9, 6, 1.8, VAHO_GRIS, VAHO, 0.25, 1.1)
+			Vfx.piso("FxSelloEngrane", p, 14, 11, 2.4, C_APAGADO:Lerp(C_AMBAR, 0.5), { entra = 0.3, gira = 0.3, brillo = 1.3, alfa = { 0.2, 0.3, 1 } })
 			sonar("derrumbe", p, 0.8, 1)
 			task.delay(0.5, function()
 				Dibujo.sonido("victoria", nil, 0.9)
@@ -1522,5 +1769,8 @@ local function final(j: Jefe, _: string)
 	end)
 end
 
-local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 30 }
+local Guion: Marioneta.Guion = {
+	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 30,
+	usa = { dibujos = { "FxSelloEngrane", "FxCintaRayo", "FxCintaLlama", "FxCintaHaz", "FxViento", "FxCuadritos" } },
+}
 return Guion

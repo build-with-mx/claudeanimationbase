@@ -1,6 +1,6 @@
 # Cazadores de Reliquias
 
-Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y cinco jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
+Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y seis jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
 
 ## Cómo probarlo
 
@@ -14,7 +14,7 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni siquiera se crea el canal que la atiende.
 
 1. **Reliquia a la carta**: eliges cualquiera de las 14, su rareza, su nivel y su rework, y te la da en la mano (los poderes, sin pasar por el altar). También enseña cómo mueres con ella.
-2. **Viajes**: refugio, altar, ruinas, zona roja, los cinco jefes, las tres armas escondidas y el elevador.
+2. **Viajes**: refugio, altar, ruinas, zona roja, los seis jefes, las tres armas escondidas, el elevador y la Pluma Eterna.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
 
 ## Controles
@@ -61,6 +61,7 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 | 💀 Tumba del Faraón | Oeste de las ruinas | Faraón Maldito (nivel 12) |
 | ⚙️ La Fundición Hundida | Bajo tierra: se baja en el elevador que está junto a un brazo de máquina medio enterrado, entre el refugio y las ruinas (X 142, Z −86) | Autómata en Ruinas (nivel 16) |
 | 👹 Fortaleza en llamas | Este de las ruinas | Señor de la Guerra (nivel 20) |
+| 🔥 El Nido de Ceniza | El cráter de un volcán, lejísimos: se llega tocando la Pluma Eterna, que arde sin apagarse junto a la entrada de la fortaleza (X 158, Z −310) | Fénix de Ceniza (nivel 25) |
 | ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
@@ -69,9 +70,9 @@ Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efec
 
 Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por cuadrito. El servidor las pide a Roblox al encender; **si alguna no llega, en su lugar queda la versión de bloques** y el juego sigue igual.
 
-- **Seres**: los 7 enemigos chicos, los 4 cofres y los 4 jefes, con piezas sueltas que se mueven, flotan y brillan.
+- **Seres**: los 7 enemigos chicos, los 4 cofres y los jefes, con piezas sueltas que se mueven, flotan y brillan.
 - **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de la rareza.
-- **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
+- **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición, el Nido) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
 - **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
 - **El suelo y la piedra** usan 16 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
 - Para volver a los materiales de fábrica: `python3 herramientas/texturas.py roblox/cazadores-de-reliquias --quitar Slate Grass …` y publicar.
@@ -146,8 +147,9 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | 💀 Faraón Maldito | Cámara funeraria | El único con techo: sala larga con pilares tallados, el Ojo de Horus en el piso, chacales, montañas de oro, arena que cae y un sarcófago colosal que se está abriendo |
 | ⚙️ Autómata en Ruinas | La Fundición Hundida | Sala redonda bajo tierra con el techo caído: engranes del tamaño de una casa que dan vueltas en los muros, un crisol que se vacía en un canal, rejillas con el horno encendido debajo y montones de chatarra. Sus columnas sirven para esconderse. Se baja y se sube en elevador |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres, una puerta con calavera y cuernos, una torre de asedio quemada y un eclipse |
+| 🔥 Fénix de Ceniza | El Nido de Ceniza | La boca de un volcán dormido, de noche: paredes de roca en prismas por donde escurre magma, plumas gigantes hechas piedra, un nido con huevos y un ave de oro en el piso. Las seis columnas bajas sirven para esconderse… hasta que renace y las tira |
 
-Cada uno avisa todo lo que va a hacer. Alba, el Faraón, el Autómata y el Señor de la Guerra, después de sus golpes grandes, **quedan con la guardia abierta** unos segundos: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
+Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan con la guardia abierta** unos segundos después de sus golpes grandes: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso; al Fénix, cuando aterriza, después de su rueda de luz y mientras es huevo. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
 
 | Jefe | Qué hace | Cuando baja de media vida |
 |---|---|---|
@@ -156,6 +158,7 @@ Cada uno avisa todo lo que va a hacer. Alba, el Faraón, el Autómata y el Seño
 | 💀 Faraón Maldito | Gancho y mayal, plaga de escarabajos por casillas, muro de arena con dos huecos y sellos que revientan | Se le parte la máscara: rayo del cráneo que barre la sala, cerco de sus cuatro vasos y mordida de cobra |
 | ⚙️ Autómata en Ruinas | Dispara el puño con una cadena y se le queda clavado, lanza engranes por carriles (la segunda tanda sale por los huecos de la primera), echa vapor que empuja, barre la sala con el rayo del ojo (se salta o te escondes tras una columna), y si te le pegas te azota. Además **su fundición pelea con él**: las losas revientan bajo tus pies | Se arma con chatarra el brazo que le faltaba: garrazos que vuelven a apuntar, un imán que te jala antes del garrazo, descargas de tres en tres, el rayo va y vuelve, y las ondas salen dobles |
 | 👹 Señor de la Guerra | Tajo de media luna, embestida con el escudo (si choca con sus propios picos se estrella) y cruz de obsidiana que le deja la espada atorada | Revienta su armadura y suelta el escudo: látigo en círculo, tijera de brazos de sombra y doble cruz |
+| 🔥 Fénix de Ceniza | Cruza la sala volando y deja un camino en llamas, lanza abanicos de plumas (las columnas bajas las detienen), hace llover brasas donde pisas y aletea ondas de fuego que se saltan. Si te le quedas a la espalda, te barre con la cola | Se consume y queda hecho huevo: hay 7 segundos para pegarle, y si lo rompes antes nace mareado. Renace con fuego celeste, tira las columnas y suma columnas de fuego y una rueda de cuatro rayos para saltar |
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
@@ -172,6 +175,7 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 | Faraón Maldito | 12 | 4,400 | 40 | 8.7 barras | 84 s |
 | Autómata en Ruinas | 16 | 7,000 | 52 | 10.7 barras | 93 s |
 | Señor de la Guerra | 20 | 8,300 | 60 | 11.9 barras | 107 s |
+| Fénix de Ceniza | 25 | 11,000 | 76 | 13.9 barras | 124 s |
 
 (Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 
@@ -200,10 +204,11 @@ Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si
 | Faraón Maldito | 🪲 Runa del Escarabajo | 15% | +25% → 65% de monedas y +4% → 12% de suerte |
 | Autómata en Ruinas | ⚙️ Runa del Engranaje | 12% | +25% → 49% de energía y +5% → 9% de vida |
 | Señor de la Guerra | ⚔️ Runa de Guerra | 10% | +10% → 18% de daño |
+| Fénix de Ceniza | 🔥 Runa de Ceniza | 8% | 35% → 55% de revivir donde caíste (no contra jugadores; cada 5 minutos) y +8% → 16% de vida |
 
-Las de los cuatro jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
+Las de los tres jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
 
-El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 15 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
+El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 18 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
 
 ## PvP
 
@@ -243,7 +248,7 @@ Los cofres y las esencias nunca se venden por Robux.
    También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
 2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
 3. Para abrirlo a todos: otra vez **Archivo → Publicar**, **Continuar** y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance).
-4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay cinco jefes y una zona roja para todos).
+4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay seis jefes y una zona roja para todos).
 
 Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
 
@@ -265,7 +270,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
 | `src/shared/Iconos.luau` | Los 113 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
-| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
+| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Tacticas.luau`, `src/server/Jefes/` | Cómo pelea cada jefe: qué ataques elige y cuándo pegan |
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
@@ -294,7 +299,7 @@ herramientas/revisar.sh roblox/cazadores-de-reliquias                           
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias                # lógica con robots
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferido     # igual, con las señales diferidas
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista        # imágenes aproximadas
-python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias peso balance   # qué tan pesado y qué tan fuerte es cada ataque
+python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias peso peso_jefes balance   # qué tan pesado y qué tan fuerte es cada ataque
 python3 herramientas/simulador/medir_jefes.py roblox/cazadores-de-reliquias            # qué tan difícil es cada jefe
 python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias                  # genera el .rbxlx
 ```

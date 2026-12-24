@@ -8,6 +8,7 @@ local Marioneta = require(Raiz:WaitForChild("Marioneta"))
 local Pixel = require(Raiz:WaitForChild("Pixel"))
 local Dibujo = require(Raiz:WaitForChild("Dibujo"))
 local Cine = require(Raiz:WaitForChild("Cine"))
+local Vfx = require(Raiz:WaitForChild("Vfx"))
 
 type Jefe = Marioneta.Jefe
 type Canales = Marioneta.Canales
@@ -365,6 +366,24 @@ local function hacia(d: Vector3): CFrame
 end
 local ACOSTADO = gira(-90, 0, 0) * gira(0, 90, 0) -- el cayado hacia el frente con el gancho hacia abajo
 
+-- Lo suyo: llamas verdes, calaveras de almas, arena y manos de momia.
+local LLAMA, PALIDO, FONDO, ARENA, ORO = Pixel.VENENO[3], Pixel.VENENO[1], C3("#0A4628"), Pixel.ARENA[2], Pixel.ORO[2]
+local ARRIBA = V(0, 1, 0)
+-- el mismo veneno sin su blanco: para lo que le estalla encima a quien juega
+local HONDA = { LLAMA, LLAMA, C3("#1FA83A"), FONDO }
+local function llamas(p: Vector3, n: number, tam: number)
+	Vfx.motas("FxLlamarada", CFrame.new(p), { n = n, color = LLAMA, color2 = C3("#1FA83A"), area = V(tam, 0.5, tam), tam = { tam * 0.5, tam, tam * 0.7 }, vida = { 0.35, 0.65 }, vel = { 5, 14 }, abre = 20, sube = 8, alfa = { 0.1, 0.2, 1 }, giro = { -25, 25 }, brillo = 1.4, suma = 0.4 })
+end
+local function almas(p: Vector3, n: number, tam: number, fuerza: number)
+	Vfx.motas("FxCalavera", CFrame.new(p), { n = n, color = LLAMA, color2 = PALIDO, area = V(tam, 1, tam), tam = { tam * 0.5, tam, tam * 1.1 }, vida = { 0.5, 0.9 }, vel = { fuerza * 0.5, fuerza }, abre = 35, freno = 1.5, alfa = { 0, 0, 0.3, 1 }, giro = { -20, 20 }, brillo = 1.6, suma = 0.5 })
+end
+local function arenal(p: Vector3, n: number, radio: number)
+	Vfx.motas("FxArena", CFrame.new(p), { n = n, color = ARENA, area = V(radio, 0.5, radio), tam = { radio * 0.4, radio * 0.7, radio * 0.8 }, vida = { 0.4, 0.8 }, vel = { radio * 0.6, radio * 1.6 }, abre = 70, freno = 3, sube = 4, alfa = { 0.15, 0.35, 1 }, giro = { 0, 360 }, brillo = 1.2, suma = 0.15 })
+end
+local function quemada(p: Vector3, radio: number, dura: number)
+	Vfx.piso("FxGrietas", p, radio * 0.4, radio, dura, LLAMA, { entra = 0.1, brillo = 2.2, alfa = { 0, 0, 0.4, 1 }, giro = p.X + p.Z })
+end
+
 local acciones: { [string]: Marioneta.Accion } = {}
 
 -- Ve a alguien: se alza con los cetros abiertos y los cruza de golpe sobre el pecho, como en su sarcófago.
@@ -444,8 +463,13 @@ acciones.gancho = {
 			local d = V(m.X, 0, m.Z).Unit
 			local lejos = tonumber(g.d.lejos) or 26
 			local p = enPiso(j.centro.Position + d * lejos)
-			Pixel.impacto(p, 7, Pixel.VENENO)
+			Pixel.impacto(p, 7, HONDA, Pixel.ARENISCA)
 			Pixel.polvo(p, 8, 1.6, 12)
+			local de = pecho(j)
+			Vfx.cinta("FxCintaArena", { de, (de + p) / 2 + ARRIBA * 7, p + ARRIBA }, 4.5, ARENA, 0.45, { entra = 0.1, brillo = 1.4, suma = 0.3, color2 = ORO })
+			llamas(p + ARRIBA, 5, 3)
+			almas(p + ARRIBA * 3, 2, 3, 10)
+			quemada(p, 6, 1)
 			sonar("acero", p, 0.8, 1.1)
 			sonar("golpazo", p, 1.1, 0.8)
 			Dibujo.sacudir(0.6, p)
@@ -467,8 +491,13 @@ acciones.gancho = {
 			if g.d.remata == true then
 				local m = j.centro.LookVector
 				local p = enPiso(j.centro.Position + V(m.X, 0, m.Z).Unit * 10)
-				Pixel.impacto(p, 10, Pixel.VENENO)
+				Pixel.impacto(p, 10, HONDA, Pixel.ARENISCA)
 				Pixel.polvo(p, 10, 2, 16)
+				llamas(p + ARRIBA, 8, 4.4)
+				almas(p + ARRIBA * 3, 4, 3.6, 16)
+				quemada(p, 9, 1.4)
+				Vfx.piso("FxAro", p, 2, 10, 0.4, PALIDO, { brillo = 1.8 })
+				arenal(p + ARRIBA, 5, 5)
 				sonar("golpazo", p, 0.8, 1.2)
 				sonar("cadenas", p, 0.8, 1)
 				Dibujo.sacudir(0.9, p)
@@ -530,6 +559,23 @@ acciones.plaga = {
 			sonar("zumbido", p, 1.3, 1)
 			local d = g.d
 			local ola, olas = tonumber(d.ola) or 0.7, tonumber(d.olas) or 2
+			local medio = tonumber(d.medio) or 24
+			local centros: any = d.centros
+			local nido: unknown = if type(centros) == "table" then centros[1] else nil
+			if typeof(nido) == "Vector3" then -- el enjambre da vueltas sobre el tablero mientras dura
+				local c: Vector3 = nido
+				local total = 1 + olas * ola
+				for b = 1, 8 do -- marchan en fila por la orilla, pegados al piso
+					Vfx.mueve("EscarabajoOro", total, function(f: number)
+						local s = f * total
+						local a = b * math.pi / 4 + s * 1.1
+						local r = medio * 1.14 + math.sin(s * 3 + b * 2)
+						local q = V(c.X + math.cos(a) * r, PISO + 1.5 + math.abs(math.sin(s * 11 + b)) * 0.5, c.Z + math.sin(a) * r)
+						return CFrame.lookAt(q, q + V(-math.sin(a), 0, math.cos(a))) * CFrame.Angles(0, 0, math.sin(s * 22 + b) * 0.12), 1.15 * math.clamp(math.min(f * 8, (1 - f) * 8), 0, 1)
+					end, { color = ORO })
+				end
+				Vfx.motas("FxEscarabajo", CFrame.new(c + ARRIBA * 10), { cada = 12, dura = total - 0.3, color = ORO, color2 = PALIDO, area = V(medio * 1.6, 3, medio * 1.6), tam = { 1, 1.4, 1.1 }, vida = { 0.6, 1 }, vel = { 6, 14 }, abre = 180, alfa = { 0, 0, 0.2, 1 }, giro = { -30, 30 }, brillo = 1.7, suma = 0.6 })
+			end
 			for i = 0, olas - 1 do
 				-- salen un poco antes para caer justo cuando pega su casilla
 				task.delay(math.max(0, 1 + i * ola - 0.35), function()
@@ -540,9 +586,25 @@ acciones.plaga = {
 					casillas(d, i % 2, function(q: Vector3)
 						van += 1
 						if van <= 40 then
-							Pixel.cubos(q + V(0, 15, 0), 1, Pixel.OBSIDIANA, 44, 2.3, 0.4, { hacia = V(0, -1, 0), abre = 0.05, cae = 30, material = Enum.Material.SmoothPlastic })
-							Pixel.cubos(q + V(0, 16.5, 0), 2, Pixel.VENENO, 44, 0.8, 0.4, { hacia = V(0, -1, 0), abre = 0.08, cae = 30 })
+							Pixel.cubos(q + V(0, 15, 0), 1, Pixel.OBSIDIANA, 44, 1.1, 0.4, { hacia = V(0, -1, 0), abre = 0.05, cae = 30, material = Enum.Material.SmoothPlastic })
+							Pixel.cubos(q + V(0, 16.5, 0), 2, HONDA, 44, 0.45, 0.4, { hacia = V(0, -1, 0), abre = 0.08, cae = 30 })
 						end
+					end)
+					task.delay(0.33, function() -- las casillas revientan en verde
+						local cuenta = 0
+						casillas(d, i % 2, function(q: Vector3)
+							cuenta += 1
+							if cuenta <= 12 and cuenta % 2 == i % 2 then
+								llamas(q + ARRIBA, 2, 3.4)
+								if cuenta <= 8 then -- de la casilla brinca un escarabajo panza arriba
+									local gira = cuenta * 1.7
+									Vfx.mueve("EscarabajoOro", 0.6, function(f: number)
+										return CFrame.new(q + ARRIBA * (0.5 + 9 * f * (1.25 - f))) * CFrame.Angles(f * 7, gira, f * 3), 1.1 * math.clamp(math.min(f * 7, (1 - f) * 4), 0, 1)
+									end, { color = ORO })
+								end
+								Vfx.motas("FxEscarabajo", CFrame.new(q + ARRIBA), { n = 2, color = ORO, color2 = PALIDO, tam = { 1.2, 1.7, 0 }, vida = { 0.4, 0.7 }, vel = { 8, 18 }, abre = 60, giro = { 0, 360 }, brillo = 2.2, suma = 0.7 })
+							end
+						end)
 					end)
 					task.delay(0.3, function()
 						sonar("chillido", p, 1.5, 0.5)
@@ -616,8 +678,15 @@ local function tronar(j: Jefe, g: Gesto)
 					return
 				end
 				local q = enPiso(p)
-				Pixel.columna(q, 5, 22, Pixel.VENENO, 0.45)
+				Pixel.columna(q, 5, 22, HONDA, 0.45)
 				Pixel.cubos(q, 4, Pixel.VENENO, 22, 0.6, 0.6)
+				Vfx.piso("FxSelloMaldicion", q, 1, 3.4, 0.9, LLAMA, { entra = 0.1, gira = 4, brillo = 1.2, alfa = { 0.1, 0, 0.3, 1 } })
+				if i % 2 == 1 then
+					almas(q + ARRIBA * 2, 1, 2.6, 18)
+				end
+				if i <= 4 then -- una mano de momia sale con la columna
+					Vfx.brota("ManoMomia", CFrame.new(q) * CFrame.Angles(0, i * 1.9, 0), 0.34, { entra = 0.1, queda = 0.5, calor = 0.06, sale = "hunde", desde = V(0.6, 0.05, 0.6) })
+				end
 				if i <= 2 or i % 2 == 0 then
 					sonar("explosion", q, 1.5, 0.6)
 					Dibujo.sacudir(0.4, q)
@@ -729,10 +798,40 @@ acciones.juicio = {
 				return boca(j)
 			end, 10, 26, Pixel.VENENO, 0.5, 0.85)
 			sonar("succion", boca(j), 0.8, 1.2)
+			for i = 0, 2 do -- la boca traga almas
+				task.delay(i * 0.28, function()
+					if not j.muerto and j.modelo.Parent then
+						Vfx.junta(boca(j), 8 * j.k + 3, 5, if i % 2 == 0 then LLAMA else PALIDO, 0.28)
+						Vfx.motas("FxCalavera", CFrame.new(boca(j)), { n = 2, color = LLAMA, color2 = PALIDO, area = V(9, 6, 9), tam = { 2.6, 1.6, 0 }, vida = { 0.3, 0.4 }, vel = { 0 }, alfa = { 1, 0.2, 0 }, brillo = 2.4, suma = 0.9 })
+					end
+				end)
+			end
 		end },
-		{ t = 0, haz = function(j: Jefe)
+		{ t = 0, haz = function(j: Jefe, g: Gesto)
 			local p = boca(j)
 			Pixel.destello(p, 12, Pixel.VENENO, 0.3)
+			Vfx.aro(p, j.centro.LookVector, 5, LLAMA, 0.3)
+			if juzga(g) then -- el piso queda ardiendo por donde pasa el rayo
+				local barrido, pasa, tic, van = g.d.dura :: number, 0, 0, 0
+				Pixel.animar(function(dt: number)
+					pasa += dt
+					tic += dt
+					if pasa > barrido or j.muerto or not j.modelo.Parent or (pasa > 0.2 and not (j.propio :: Suyo).rayo) then
+						return false
+					end
+					if tic >= 0.11 then
+						tic = 0
+						van += 1
+						local q = enPiso(barre(g, pasa))
+						llamas(q + ARRIBA, 2, 3.2)
+						if van % 3 == 1 then
+							quemada(q, 4, 1.8)
+							almas(q + ARRIBA * 2, 1, 2.2, 8)
+						end
+					end
+					return true
+				end)
+			end
 			sonar("trueno", p, 0.7, 1.4)
 			sonar("zumbido", p, 0.6, 1.2)
 			Dibujo.sacudir(1, p)
@@ -826,6 +925,36 @@ acciones.cerco = {
 				end
 			end)
 			sonar("zumbido", enPiso(g.d.centro), 1.1, 1.1)
+			-- cadenas de almas entre los vasos, una cortina baja y el centro que hierve
+			local c: Vector3 = g.d.centro
+			local medio, quieto, cierra, juntos = tonumber(g.d.medio) or 14, tonumber(g.d.quieto) or 0.8, tonumber(g.d.cierra) or 1.5, tonumber(g.d.juntos) or 3
+			local pasa, cuenta, tic = 0.1, 0, 0
+			Vfx.motas("FxLlamarada", CFrame.new(enPiso(c) + ARRIBA), { cada = 9, dura = dura, color = LLAMA, color2 = PALIDO, area = V(juntos * 2, 0.5, juntos * 2), tam = { 2, 3.6, 2.4 }, vida = { 0.35, 0.6 }, vel = { 4, 10 }, abre = 20, sube = 8, alfa = { 0, 0.1, 1 }, giro = { -25, 25 }, brillo = 2, suma = 0.8 })
+			Vfx.piso("FxSelloMaldicion", enPiso(c), 1, juntos * 1.6, dura, LLAMA, { entra = 0.3, gira = 3, brillo = 1.6, alfa = { 0, 0.2, 0.3, 0.3, 1 } })
+			Pixel.animar(function(dt: number)
+				pasa += dt
+				tic += dt
+				if e.lazos ~= lazos or j.muerto or not j.modelo.Parent or pasa > dura then
+					return false
+				end
+				if tic < 0.13 then
+					return true
+				end
+				tic = 0
+				cuenta += 1
+				local lado = if pasa < quieto then medio else medio - (medio - juntos) * math.min(1, (pasa - quieto) / cierra)
+				for i = 1, 4 do
+					local a, b = enPiso(c + ESQUINAS[i] * lado), enPiso(c + ESQUINAS[i % 4 + 1] * lado)
+					Vfx.raya("FxCintaEnergia", a + ARRIBA * 4.6, b + ARRIBA * 4.6, 2.6, LLAMA, 0.17, { entra = 0.03, veces = 3, corre = 5, brillo = 1.9, color2 = FONDO })
+					if cuenta % 2 == 0 then
+						Vfx.raya("FxCintaSombra", a + ARRIBA * 1.6, b + ARRIBA * 1.6, 3.6, FONDO, 0.3, { entra = 0.03, veces = 2, corre = 2, brillo = 1, suma = 0.2, color2 = LLAMA })
+					end
+					if cuenta % 4 == i % 4 then
+						almas((a + b) / 2 + ARRIBA * 4, 1, 2.4, 6)
+					end
+				end
+				return true
+			end)
 		end },
 		{ t = 0.8, haz = function(_: Jefe, g: Gesto)
 			sonar("raspar", enPiso(g.d.centro), 0.6, 1.2)
@@ -838,6 +967,11 @@ acciones.cerco = {
 			local p = enPiso(c) + V(0, 3, 0)
 			Pixel.destello(p, 16, Pixel.VENENO, 0.35)
 			Pixel.cubos(p, 22, Pixel.VENENO, 30, 0.7, 0.8)
+			Vfx.motas("FxCalavera", CFrame.new(p + ARRIBA * 3), { n = 1, color = LLAMA, color2 = PALIDO, tam = { 7, 13, 15 }, vida = { 0.6 }, vel = { 3 }, alfa = { 0, 0, 0.2, 1 }, brillo = 2.6, suma = 0.9, z = 1 })
+			llamas(enPiso(c) + ARRIBA, 10, 5)
+			almas(p, 5, 3, 22)
+			quemada(enPiso(c), 10, 1.6)
+			Vfx.piso("FxAro", enPiso(c), 2, 14, 0.45, PALIDO, { brillo = 1.8 })
 			Pixel.cuadros(enPiso(c), 22, Pixel.VENENO, 0.6)
 			sonar("choque", p, 0.7, 1.4)
 			sonar("explosion", p, 1.2, 0.9)
@@ -875,6 +1009,12 @@ acciones.mordida = {
 				Dibujo.desvanecer(Dibujo.parte(Enum.PartType.Block, V(0.9, 0.9, largo), cf, Pixel.VENENO[3], Enum.Material.Neon, 0.5), 0.2, { Size = V(0.1, 0.1, largo) })
 			end
 			Pixel.cubos(a, 8, Pixel.VENENO, 16, 0.5, 0.5)
+			local q = a + ARRIBA * 2.5 -- dos colmillos
+			Vfx.corte(q, 8, 76, PALIDO, 0.2)
+			Vfx.corte(q, 8, 104, PALIDO, 0.2)
+			Vfx.corte(q, 11, 90, LLAMA, 0.26)
+			Vfx.estrella(q, 4, PALIDO, 0.16)
+			llamas(a + ARRIBA, 3, 2.6)
 			sonar("tajo", a, 1.4, 0.8)
 		end },
 	},
@@ -957,6 +1097,12 @@ acciones.fase = {
 			Cine.impacto(cara, VIVO)
 			Pixel.destello(cara, 22, Pixel.VENENO, 0.35)
 			Pixel.cubos(cara, 26, Pixel.ORO, 34, 0.8, 1.1, { material = Enum.Material.SmoothPlastic })
+			local pie = enPiso(j.suelo.Position)
+			Vfx.corte(cara, 30, 90, PALIDO, 0.3)
+			Vfx.espiral("FxCintaArena", pie, 14 * j.k, 9 * j.k, 26 * j.k, 1.6, 3, 7, C3("#C48C3C"), ORO, 0.5, { entra = 0.3, queda = 1.2, brillo = 1.4, suma = 0.15, corre = -1.5 })
+			Vfx.espiral("FxCintaEnergia", pie, 10 * j.k, 6 * j.k, 22 * j.k, 1.2, 2, 3, LLAMA, FONDO, 0.5, { entra = 0.3, queda = 1, brillo = 1.7, corre = -2.5 })
+			arenal(pie + ARRIBA, 8, 9)
+			almas(cara, 6, 3.4, 26)
 			Pixel.cubos(cara, 16, Pixel.VENENO, 28, 0.6, 0.9)
 			sonar("choque", cara, 0.6, 1.5)
 			sonar("derrumbe", cara, 1.2, 1.1)
@@ -980,6 +1126,9 @@ acciones.fase = {
 			local p = boca(j)
 			Pixel.destello(p, 18, Pixel.VENENO, 0.4)
 			Pixel.cubos(p, 20, Pixel.VENENO, 36, 0.7, 0.9, { hacia = j.suelo.LookVector, abre = 0.6 })
+			Vfx.aro(p, j.suelo.LookVector, 8, LLAMA, 0.4)
+			Vfx.aro(p + j.suelo.LookVector * 3, j.suelo.LookVector, 12, PALIDO, 0.5)
+			Vfx.motas("FxCalavera", Vfx.hacia(p, j.suelo.LookVector), { n = 6, color = LLAMA, color2 = PALIDO, tam = { 2, 3.4, 3.8 }, vida = { 0.5, 0.9 }, vel = { 18, 34 }, abre = 28, freno = 1.5, alfa = { 0, 0, 0.3, 1 }, brillo = 2.4, suma = 0.9 })
 			Pixel.cuadros(enPiso(p), 40, Pixel.VENENO, 0.8)
 			sonar("rugido", p, 0.42, 1.7)
 			sonar("leon", p, 0.5, 1.1)
@@ -1154,6 +1303,17 @@ local function final(j: Jefe, _: string)
 	local t, van, suena = 0, 0, 0
 	sonar("viento", base, 0.6, 1.4)
 	sonar("derrumbe", base, 1.3, 0.8)
+	-- el viento se lo lleva: velos de arena que salen de él y un remolino que se apaga
+	local viento = j.suelo.RightVector
+	Vfx.motas("FxArena", Vfx.hacia(base + ARRIBA * 9, viento + ARRIBA * 0.2), { cada = 12, dura = DURA, color = ARENA, area = V(9, 14, 9), tam = { 4, 8, 10 }, vida = { 0.8, 1.3 }, vel = { 8, 18 }, abre = 16, alfa = { 0.2, 0.4, 1 }, giro = { 0, 360 }, brillo = 1.2, suma = 0.12 })
+	Vfx.espiral("FxCintaArena", base, 9, 3, 20, 1.5, 2, 6, C3("#C48C3C"), ORO, 0.6, { entra = 0.5, queda = DURA - 1, brillo = 1.4, suma = 0.15, corre = -1.2 })
+	for i = 0, 2 do
+		task.delay(0.3 + i * 0.5, function()
+			local de = base + ARRIBA * (14 - i * 4)
+			Vfx.cinta("FxCintaArena", { de, de + viento * 9 + ARRIBA * 2, de + viento * 22 + ARRIBA * 5 }, 6, ARENA, 0.8, { entra = 0.5, brillo = 1.3, suma = 0.2, color2 = ORO })
+			almas(de, 1, 3, 8)
+		end)
+	end
 	Pixel.animar(function(dt: number)
 		t += dt
 		local f = math.min(1, t / DURA)
@@ -1204,5 +1364,8 @@ local function final(j: Jefe, _: string)
 	end)
 end
 
-local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4 }
+local Guion: Marioneta.Guion = {
+	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4,
+	usa = { kits = { "PoderFaraon" }, dibujos = { "FxCalavera", "FxEscarabajo", "FxArena", "FxLlamarada", "FxCintaArena", "FxCintaSombra", "FxSelloMaldicion" } },
+}
 return Guion

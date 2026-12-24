@@ -410,6 +410,66 @@ end
 
 -- ===== Lo que hacen las seis espadas por su cuenta =====
 -- Sube, desaparece arriba, cae de punta en `punto` cuando han pasado `cae` segundos, se queda clavada `queda` y regresa.
+-- Lo suyo: oro sobre coral y magenta (en la torre clara la luz sola se lava), plumas y soles.
+local Vfx = require(Raiz:WaitForChild("Vfx"))
+local SOL, CORAL, MAGENTA = ALBA[2], ALBA[3], ALBA[4]
+local function plumas(p: Vector3, n: number, fuerza: number)
+	Vfx.motas("FxPluma", CFrame.new(p), { n = n, color = C_CLARO, color2 = SOL, tam = { 1, 1.7, 1.3 }, vida = { 0.8, 1.4 }, vel = { fuerza * 0.4, fuerza }, abre = 70, cae = 6, freno = 2, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -120, 120 }, brillo = 1.6, suma = 0.5 })
+end
+-- Un sol: sombra morada que lo recorta, disco hondo, rayos y un corazón claro chico.
+local MORADO, ATARDECER = C3("#4A1F6E"), C3("#D9A6F0")
+local function sol(p: Vector3, tam: number, dura: number)
+	Vfx.motas("FxHalo", CFrame.new(p), { n = 1, color = MORADO, tam = { tam * 0.8, tam * 1.7, tam * 1.5 }, vida = { dura }, alfa = { 0.25, 0.3, 0.5, 1 }, brillo = 1, suma = 0, z = -3 })
+	Vfx.motas("FxHalo", CFrame.new(p), { n = 1, color = MAGENTA, tam = { tam * 0.6, tam * 1.4, tam * 1.2 }, vida = { dura }, alfa = { 0.1, 0.3, 0.4, 1 }, brillo = 1, suma = 0.2, z = -2 })
+	Vfx.motas("FxRayos", CFrame.new(p), { n = 1, color = CORAL, color2 = SOL, tam = { tam * 0.5, tam * 1.3, tam * 1.5 }, vida = { dura }, alfa = { 0.1, 0, 0.3, 1 }, giro = { 0, 360 }, gira = { 30 }, brillo = 1.4, suma = 0.4, z = -1 })
+	Vfx.motas("FxHalo", CFrame.new(p), { n = 1, color = SOL, color2 = C_CLARO, tam = { tam * 0.2, tam * 0.4, tam * 0.3 }, vida = { dura * 0.7 }, alfa = { 0, 0.1, 1 }, brillo = 1.6, suma = 0.5 })
+end
+-- Mancha morada en el piso: debajo de la luz, para que se recorte a pleno día.
+local function sombra(p: Vector3, radio: number, dura: number)
+	Vfx.piso("FxHalo", p, radio * 0.8, radio, dura, MORADO, { brillo = 1, suma = 0, alfa = { 0.3, 0.35, 0.6, 1 }, alto = 0.46 })
+end
+-- Qué tan cerca de la cámara pasa un trazo.
+local function cercaDeCamara(a: Vector3, b: Vector3): number
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return 99
+	end
+	local c, ab = cam.CFrame.Position, b - a
+	local f = math.clamp((c - a):Dot(ab) / math.max(0.01, ab:Dot(ab)), 0, 1)
+	return (a + ab * f - c).Magnitude
+end
+-- Sus alas de aurora: se despliegan con rebote detrás de los hombros, dan un coletazo cuando `patada` lo pide,
+-- y al final se cierran y se deshacen en plumas y brillos.
+local function abrirAlas(j: Jefe, total: number, escala: number, sigue: (() -> boolean)?, patada: ((s: number) -> number)?)
+	local vivo = true
+	local corta: number? = nil
+	for n, nombre in { "AlaAuroraD", "AlaAuroraI" } do
+		local lado = if n == 1 then 1 else -1
+		local ultimo = j.suelo
+		Vfx.mueve(nombre, total, function(f: number)
+			local s = f * total
+			if vivo and (j.muerto and sigue == nil or (sigue ~= nil and not sigue())) then
+				vivo = false
+				corta = s
+			end
+			local resta = if corta then math.max(0, 0.3 - (s - corta)) / 0.3 * 0.4 else total - s
+			local abre = math.min(1, s / 0.45)
+			local rebote = 1 - (1 - abre) ^ 3 + math.sin(abre * math.pi) * 0.16 -- se pasa un poco y regresa
+			local cierra = 1 - math.clamp(resta / 0.4, 0, 1)
+			local a = 78 * (1 - rebote) + 70 * cierra * cierra - (if patada then patada(s) else 0) + math.sin(s * 2.6) * 2.5
+			local k = j.k * escala * math.max(0.03, math.min(1, abre * 1.6) * (1 - cierra) ^ 0.6)
+			ultimo = j.suelo * CFrame.new(lado * 2.2 * j.k, 19 * j.k, 2.6 * j.k) * CFrame.Angles(0, -lado * math.rad(a), math.rad(-4 * lado))
+			return ultimo, k
+		end, { acaba = function()
+			if j.modelo.Parent then
+				local c = (ultimo * CFrame.new(lado * 7 * escala * j.k, 9 * escala * j.k, 0)).Position
+				Vfx.motas("FxPluma", CFrame.new(c), { n = 7, color = SOL, color2 = MAGENTA, area = V(8, 12, 3) * escala, tam = { 1.3, 2, 1.5 }, vida = { 0.9, 1.5 }, vel = { 3, 12 }, abre = 180, cae = 5, freno = 2, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -120, 120 }, brillo = 1.4, suma = 0.4 })
+				Vfx.motas("FxBrillo", CFrame.new(c), { n = 8, color = SOL, color2 = CORAL, area = V(8, 12, 3) * escala, tam = { 0.5, 1.1, 0 }, vida = { 0.5, 1 }, vel = { 2, 9 }, abre = 180, brillo = 2, suma = 0.5 })
+			end
+		end })
+	end
+end
+
 local function lloverEspada(j: Jefe, e: Suyo, i: number, punto: Vector3, cae: number, queda: number)
 	local r0, de = j.reloj, e.donde[i]
 	local azar = Dibujo.azar
@@ -445,6 +505,11 @@ local function alCaerEspada(j: Jefe, punto: Vector3, n: number)
 	Pixel.cuadros(p, 6, ALBA, 0.4)
 	Pixel.cubos(p + V(0, 0.6, 0), 5, ALBA, 15, 0.55, 0.5)
 	Pixel.cubos(p + V(0, 0.6, 0), 3, LOSA, 12, 0.7, 0.7, { material = LISO })
+	Vfx.raya("FxCintaEnergia", p + ARRIBA * 40, p, 3, CORAL, 0.3, { entra = 0.04, veces = 2, corre = 4, brillo = 1.4, suma = 0.4, color2 = MAGENTA })
+	sombra(p, 4.2, 0.9)
+	Vfx.piso("FxSelloAlba", p, 1, 3.6, 0.8, MAGENTA, { entra = 0.08, gira = 2, brillo = 1.5, suma = 0.35, alfa = { 0, 0, 0.3, 1 } })
+	Vfx.piso("FxGrietas", p, 1, 4, 1.2, CORAL, { entra = 0.06, brillo = 1.5, suma = 0.3, alfa = { 0, 0, 0.4, 1 }, giro = n })
+	plumas(p + ARRIBA * 3, 3, 12)
 	sonar("acero", p, 1.15 + n * 0.05, 0.7)
 	sonar("golpazo", p, 1.5, 0.35)
 	Dibujo.sacudir(0.3, p)
@@ -486,9 +551,15 @@ local function dispararEspada(j: Jefe, e: Suyo, i: number, dir: Vector3, largo: 
 			if paso < 1 then
 				paso = 1
 				e.blanco[i] = 1
-				local r = Pixel.rayo(0.4, 1.5, ALBA)
+				local hasta = carga + dir * (corre - 6)
+				local roza = cercaDeCamara(carga, hasta) < 18 -- si pasa junto a la cámara, delgada y sin sumar: no ciega
+				local r = if roza then Pixel.rayo(0.12, 0.35, { CORAL, CORAL, MAGENTA, MAGENTA }) else Pixel.rayo(0.4, 1.5, ALBA)
 				r.poner(carga, dir, corre - 6)
 				task.delay(0.16, r.quitar)
+				Vfx.raya("FxCintaEnergia", carga, hasta, if roza then 1 else 2.6, CORAL, 0.34, { entra = VUELO, veces = 2, corre = -4, brillo = if roza then 1 else 1.4, suma = if roza then 0 else 0.4, color2 = MAGENTA, w0 = 0.3 })
+				if not roza then
+					Vfx.aro(carga + dir * 2, dir, 3.4, CORAL, 0.26)
+				end
 				sonar("filo", carga, 1.3 + i * 0.04, 0.9)
 				sonar("soplo", carga, 1.5, 0.6)
 			end
@@ -501,6 +572,8 @@ local function dispararEspada(j: Jefe, e: Suyo, i: number, dir: Vector3, largo: 
 				local p = enPiso(j, base + dir * corre)
 				Pixel.cuadros(p, 5, ALBA, 0.35)
 				Pixel.cubos(p + V(0, 0.6, 0), 5, ALBA, 14, 0.5, 0.5, { hacia = (dir + ARRIBA).Unit })
+				plumas(p + ARRIBA * 2, 3, 10)
+				Vfx.estrella(p + ARRIBA * 2, 4, C_CLARO, 0.16)
 				sonar("acero", p, 1.4, 0.5)
 			end
 			return fin * CFrame.Angles(vibra(q, 0.16, 5, 38), 0, 0)
@@ -623,6 +696,8 @@ acciones.ojo = {
 			sonar("chasquido", p, 0.6, 1.5)
 			sonar("acero", p, 0.6, 0.8)
 			Pixel.cubos(p, 5, Pixel.ORO, 9, 0.35, 0.5)
+			Vfx.aro(p, j.suelo.LookVector, 4.5, MAGENTA, 0.4, 1.2) -- el aro que devuelve el golpe
+			Vfx.piso("FxAro", pie(j, 0, 0), 9, 4, 0.5, CORAL, { brillo = 1.4, suma = 0.5 })
 			Pixel.cuadros(pie(j, 0, 0), 15, Pixel.OBSIDIANA, 0.5)
 		end },
 	},
@@ -660,8 +735,9 @@ acciones.contragolpe = {
 		end
 	end,
 	marcas = {
-		{ t = -9, haz = function(j: Jefe)
+		{ t = -9, haz = function(j: Jefe, g: Gesto)
 			local p = ojoDe(j)
+			Cine.oscurecer(p, ATARDECER, g.dur + 0.7)
 			Pixel.destello(p, 8, { C_BLANCO, C_BLANCO, ALBA[1], ALBA[2] }, 0.34)
 			Pixel.juntar(function()
 				return ojoDe(j)
@@ -674,6 +750,13 @@ acciones.contragolpe = {
 			Pixel.cuadros(suelo, 21, ALBA, 0.45)
 			Pixel.destello(p, 10, ALBA, 0.25)
 			Pixel.cubos(suelo + V(0, 2, 0), 14, ALBA, 30, 0.6, 0.55, { radio = 6, sube = 0.5 })
+			Vfx.tajo(CFrame.new(suelo + ARRIBA * 3) * j.suelo.Rotation, 10.5, -180, 180, 4, SOL, CORAL, 0.34, { entra = 0.1, grueso = 0.7, fondo = MAGENTA })
+			sombra(suelo, 12, 0.6)
+			Vfx.corte(p, 30, 45, MAGENTA, 0.34)
+			Vfx.corte(p, 30, -45, MAGENTA, 0.34)
+			Vfx.corte(p, 24, 45, SOL, 0.24)
+			Vfx.corte(p, 24, -45, SOL, 0.24)
+			plumas(p, 6, 22)
 			sonar("tajo", p, 0.7, 1.4)
 			sonar("filo", p, 1, 1.2)
 			Dibujo.sacudir(0.9, p)
@@ -737,6 +820,15 @@ end
 local function alClavarse(j: Jefe, tam: number, fuerza: number)
 	local p = pie(j, 0, 0)
 	Pixel.impacto(p, tam, ALBA, if j.fase == 1 then ROCA else LOSA)
+	Vfx.raya("FxCintaEnergia", p + ARRIBA * 46, p + ARRIBA * 4, tam * 0.8, MAGENTA, 0.45, { entra = 0.03, veces = 2, corre = 5, brillo = 1.2, suma = 0.2, color2 = MORADO, w0 = 0.2 })
+	Vfx.raya("FxCintaEnergia", p + ARRIBA * 46, p + ARRIBA * 4, tam * 0.45, SOL, 0.4, { entra = 0.03, veces = 2, corre = 6, brillo = 1.5, suma = 0.45, color2 = CORAL, w0 = 0.2 })
+	sombra(p, tam * 1.15, 1.2)
+	sol(p + ARRIBA * 3, tam * 1.6, 0.8)
+	Vfx.rachas(p + ARRIBA * 2, ARRIBA, 8, tam * 0.8, 60, 80, MAGENTA)
+	Vfx.piso("FxSelloAlba", p, 2, tam, 1.2, MAGENTA, { entra = 0.12, gira = 1.5, brillo = 1.5, suma = 0.35, alfa = { 0, 0, 0.2, 1 } })
+	Vfx.piso("FxAro", p, 2, tam * 1.2, 0.45, CORAL, { brillo = 1.5, suma = 0.4 })
+	Vfx.piso("FxGrietas", p, tam * 0.4, tam, 1.6, CORAL, { entra = 0.08, brillo = 1.5, suma = 0.3, alfa = { 0, 0, 0.4, 1 } })
+	plumas(p + ARRIBA * 6, 8, 20)
 	Cine.impacto(p, C_ROSA)
 	sonar("golpazo", p, 0.7, 1.3)
 	sonar("acero", p, 0.6, 1.2)
@@ -747,6 +839,8 @@ local function alSubir(j: Jefe)
 	local p = pie(j, 0, 0)
 	Pixel.polvo(p, 10, 2, 14)
 	Pixel.cuadros(p, 12, ALBA, 0.4)
+	Vfx.raya("FxCintaViento", p, p + ARRIBA * 26, 5, CORAL, 0.45, { entra = 0.25, veces = 2, corre = -4, brillo = 1.3, suma = 0.35, color2 = MAGENTA })
+	plumas(p + ARRIBA * 4, 5, 12)
 	sonar("soplo", p, 0.7, 1.2)
 	sonar("ascenso", ojoDe(j), 1.1, 0.7)
 end
@@ -769,7 +863,10 @@ acciones.picada = {
 	end,
 	marcas = {
 		{ t = -9, haz = alSubir },
-		{ t = -0.3, haz = destelloEnLaPunta },
+		{ t = -0.3, haz = function(j: Jefe)
+			destelloEnLaPunta(j)
+			Cine.oscurecer(puntaDe(j), ATARDECER, 0.9) -- atardece un instante: a pleno sol su luz se lava
+		end },
 		{ t = 0, haz = function(j: Jefe)
 			alClavarse(j, 12, 1.2)
 		end },
@@ -864,6 +961,29 @@ acciones.trompo = {
 			Pixel.estela(function(): CFrame?
 				return if j.gesto == g and not j.muerto and j.reloj < g.inicio + g.dur + dura + 0.12 then j.suelo * e.eje else nil
 			end, { 11.8 * j.k, 13.4 * j.k }, 125, ALBA)
+			-- tornado pegado al piso que va con ella, y chispas en la orilla
+			local tic, vuelta = 1, 0
+			Pixel.animar(function(dt: number)
+				if j.gesto ~= g or j.muerto or j.reloj > g.inicio + g.dur + dura then
+					return false
+				end
+				tic += dt
+				if tic >= 0.16 then
+					tic = 0
+					vuelta += 1
+					local c = enPiso(j, (j.suelo * e.eje).Position)
+					local r = 12.6 * j.k
+					Vfx.piso("FxAro", c, r * 0.96, r, 0.34, MORADO, { brillo = 1, suma = 0, alfa = { 0.25, 0.3, 0.6, 1 }, alto = 0.46 })
+					Vfx.espiral(if vuelta % 2 == 0 then "FxCintaViento" else "FxCintaEnergia", c, r * 0.5, r, 4.5, 0.8, 2, 2.4, if vuelta % 2 == 0 then CORAL else SOL, MAGENTA, 0.2, { entra = 0.14, brillo = 1.4, suma = 0.4, corre = -3 })
+					local a = vuelta * 2.4
+					local q = c + V(math.cos(a), 0, math.sin(a)) * r
+					Vfx.chispas(q + ARRIBA, V(-math.sin(a), 0.6, math.cos(a)), 4, 34, 24, SOL, CORAL)
+					if vuelta % 3 == 0 then
+						plumas(c + ARRIBA * 3, 2, 16)
+					end
+				end
+				return true
+			end)
 		end },
 	},
 }
@@ -1046,12 +1166,35 @@ acciones.juicio = {
 				return puntaDe(j)
 			end, 12, 18, ALBA, 0.55, 1)
 			sonar("ascenso", ojoDe(j), 0.9, 1.1)
+			-- atardece y sale un sol enorme detrás de donde va a caer, visto desde quien juega
+			local donde = lugarDeJuicio(j, g) or pie(j, 0, 0)
+			Cine.oscurecer(donde, ATARDECER, 2.5)
+			local cam = workspace.CurrentCamera
+			local mira = if cam then V(donde.X - cam.CFrame.Position.X, 0, donde.Z - cam.CFrame.Position.Z) else -j.suelo.LookVector
+			local atras = if mira.Magnitude > 1 then mira.Unit else -j.suelo.LookVector
+			local plano = CFrame.lookAlong(Vector3.zero, atras) * CFrame.Angles(math.pi / 2, 0, 0)
+			local centro = V(donde.X, PISO + 24, donde.Z) + atras * 26
+			for n, nombre in { "SolAlba", "SolAlbaB" } do
+				Vfx.mueve(nombre, 2.2, function(f: number)
+					local sale = 1 - (1 - math.min(1, f * 3.5)) ^ 3
+					return CFrame.new(centro + atras * (n * 2) - ARRIBA * (1 - sale) * 14) * plano * CFrame.Angles(0, f * (if n == 1 then 1 else -1.6), 0), (if n == 1 then 1.5 else 2) * j.k * math.max(0.03, sale * math.clamp((1 - f) * 7, 0, 1))
+				end, { color = if n == 1 then SOL else CORAL, velo = if n == 1 then SOL else CORAL, claro = 0.5 })
+			end
+			Vfx.motas("FxHalo", CFrame.new(centro + atras * 6), { n = 1, color = MAGENTA, tam = { 30, 70, 64 }, vida = { 2.2 }, alfa = { 1, 0.25, 0.35, 1 }, brillo = 1, suma = 0.2, z = -3 })
+			Vfx.motas("FxRayos", CFrame.new(centro + atras * 5), { n = 1, color = SOL, color2 = CORAL, tam = { 14, 56, 60 }, vida = { 2.2 }, alfa = { 1, 0.35, 0.45, 1 }, gira = { 14 }, brillo = 1.3, suma = 0.5, z = -2 })
+			Vfx.motas("FxHalo", CFrame.new(centro), { n = 1, color = C_CLARO, color2 = SOL, tam = { 6, 17, 20 }, vida = { 2.2 }, alfa = { 1, 0.15, 0.2, 1 }, brillo = 1.4, suma = 0.5 })
 		end },
 		{ t = -0.3, haz = destelloEnLaPunta },
 		{ t = 0, haz = function(j: Jefe)
 			alClavarse(j, 16, 1.6)
 			local p = pie(j, 0, 0)
 			Pixel.columna(p, 9, 70, ALBA, 0.7)
+			Vfx.pilar(p, 4, 80, SOL, MAGENTA, 0.9)
+			Vfx.piso("FxRayos", p, 8, 30, 0.9, SOL, { entra = 0.1, gira = 1, brillo = 1.6, suma = 0.4, alfa = { 0, 0, 0.3, 1 }, alto = 0.6 })
+			Vfx.rachas(p + ARRIBA * 3, ARRIBA, 10, 14, 70, 85, CORAL)
+			Vfx.motas("FxRayos", Vfx.hacia(p + ARRIBA * 30, ARRIBA), { n = 1, color = CORAL, color2 = SOL, tam = { 10, 40, 46 }, vida = { 0.9 }, vel = { 0.01 }, alfa = { 0.2, 0, 0.4, 1 }, gira = { 60 }, mira = Enum.ParticleOrientation.VelocityPerpendicular, brillo = 1.6, suma = 0.6 })
+			Vfx.piso("FxOndas", p, 4, 34, 0.9, CORAL, { brillo = 1.5, suma = 0.4, alto = 0.5 })
+			Vfx.piso("FxAro", p, 6, 38, 0.6, MAGENTA, { brillo = 1.5, suma = 0.3, alto = 0.55 })
 			sonar("trueno", p, 0.9, 1)
 		end },
 		{ t = 0.15, haz = tandaDeJuicio(0) },
@@ -1110,6 +1253,21 @@ acciones.alas = {
 		C.capa = (C.capa :: number) - 14 * dentro - coz * 26
 		C.abanico = 1 + 0.2 * dentro
 	end,
+	marcas = {
+		{ t = -9, haz = function(j: Jefe, g: Gesto) -- atardece y abre las alas; cada espada que sale les da un coletazo
+			local entre = g.d.entre or 0.3
+			local total = g.dur + 5 * entre + 0.9
+			Cine.oscurecer(ojoDe(j), ATARDECER, total)
+			abrirAlas(j, total, 0.92, function()
+				return j.gesto == g and not j.muerto
+			end, function(s: number)
+				local n = math.clamp(math.floor((s - g.dur) / entre), 0, 5)
+				local q = s - g.dur - n * entre
+				return if q >= 0 and q < 0.24 then math.sin(q / 0.24 * math.pi) * 16 else 0
+			end)
+			plumas(ojoDe(j), 6, 22)
+		end },
+	},
 }
 
 -- A media vida. Cierra el ojo y tiembla; la roca y las cadenas se sueltan; los filos se encienden; las seis se abren de alas;
@@ -1203,7 +1361,7 @@ local function marcasDeFase(dur: number): { Marioneta.Marca }
 		end })
 	end
 	table.insert(lista, { t = -0.45, haz = function(j: Jefe) -- el silencio: todo a oscuras un instante
-		Cine.oscurecer(ojoDe(j), C_ROSA, 0.5)
+		Cine.oscurecer(ojoDe(j), ATARDECER, 2.4)
 	end })
 	table.insert(lista, { t = 0, haz = function(j: Jefe)
 		local p, suelo = ojoDe(j), pie(j, 0, 0)
@@ -1214,6 +1372,11 @@ local function marcasDeFase(dur: number): { Marioneta.Marca }
 		Pixel.onda(suelo, 4, 22, 60, ALBA)
 		Pixel.losas(suelo, 15, 5, 4, LOSA, ALBA[2])
 		Pixel.cubos(p, 34, ALBA, 44, 0.9, 1.1)
+		sol(p, 34, 0.9)
+		abrirAlas(j, 1.7, 1.45) -- un instante, enormes
+		Vfx.piso("FxSelloAlba", suelo, 4, 24, 1.6, MAGENTA, { entra = 0.2, gira = 1, brillo = 1.6, suma = 0.4, alfa = { 0, 0, 0.2, 1 } })
+		Vfx.espiral("FxCintaEnergia", suelo, 8, 12, 30, 1.4, 3, 2.6, SOL, MAGENTA, 0.6, { entra = 0.3, brillo = 1.5, suma = 0.45, corre = -2 })
+		Vfx.motas("FxPluma", CFrame.new(p), { n = 18, color = C_CLARO, color2 = SOL, area = V(10, 16, 10), tam = { 1.4, 2.2, 1.6 }, vida = { 1.2, 2 }, vel = { 10, 26 }, abre = 180, cae = 5, freno = 2, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -120, 120 }, brillo = 1.6, suma = 0.5 })
 		sonar("explosion", p, 0.6, 1.5)
 		sonar("angel", p, 0.8, 1.4)
 		sonar("leon", p, 0.6, 1.2)
@@ -1401,6 +1564,21 @@ local function final(j: Jefe, _: string)
 	local e: Suyo = j.propio
 	local k = j.k
 	local centro = casa(j)
+	-- atardece, las alas se apagan y se deshojan, y su luz se le escapa hacia arriba
+	local ojo = ojoDe(j)
+	Cine.oscurecer(ojo, ATARDECER, 3)
+	abrirAlas(j, 1.5, 1.1, function()
+		return j.modelo.Parent ~= nil
+	end)
+	sol(ojo, 22, 1.2)
+	Vfx.motas("FxBrillo", CFrame.new(ojo), { cada = 14, dura = QUEDA, color = SOL, color2 = C_CLARO, area = V(5, 16 * k, 5), tam = { 0.6, 1.4, 0 }, vida = { 0.8, 1.4 }, vel = { 8, 20 }, abre = 6, brillo = 2.6, suma = 0.8 })
+	Vfx.motas("FxPluma", CFrame.new(ojo), { cada = 5, dura = QUEDA, color = C_CLARO, color2 = CORAL, area = V(8, 14 * k, 8), tam = { 1.2, 1.8, 1.4 }, vida = { 1, 1.8 }, vel = { 2, 8 }, abre = 30, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -90, 90 }, brillo = 1.6, suma = 0.5 })
+	for i = 0, 3 do
+		task.delay(i * 0.4, function()
+			local de = ojo + V(math.cos(i * 2.1) * 3, 0, math.sin(i * 2.1) * 3)
+			Vfx.raya("FxCintaEnergia", de, de + ARRIBA * 60, 2.6, if i % 2 == 0 then SOL else CORAL, 0.5, { entra = 0.4, veces = 3, corre = -5, brillo = 1.6, suma = 0.6, color2 = MAGENTA, w0 = 0.3 })
+		end)
+	end
 	local pedestal = centro + V(0, 1, 0)
 	local punta = puntaDe(j)
 	local eje = CFrame.new(punta) * (e.cuerpo.Rotation)
@@ -1493,5 +1671,8 @@ local function final(j: Jefe, _: string)
 	end)
 end
 
-local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4.5 }
+local Guion: Marioneta.Guion = {
+	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4.5,
+	usa = { kits = { "PoderLuz", "Escombros" }, dibujos = { "FxPluma", "FxSelloAlba" } },
+}
 return Guion

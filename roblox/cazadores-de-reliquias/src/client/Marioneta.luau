@@ -11,7 +11,7 @@ local RunService = game:GetService("RunService")
 local Marioneta = {}
 
 export type Junta = { nombre: string, padre: string, pivote: Vector3, ida: CFrame, vuelta: CFrame }
-export type Pieza = { p: BasePart, de: string, base: CFrame }
+export type Pieza = { p: BasePart, de: string, base: CFrame, tam: Vector3, talla: number }
 export type Canales = { [string]: any }
 type Resorte = { x: any, v: any }
 export type Marca = { t: number, haz: (Jefe, Gesto) -> () }
@@ -22,6 +22,7 @@ export type Accion = {
 	marcas: { Marca }?, -- lo que pasa en momentos exactos: sonidos, destellos, polvo
 	-- Puede terminar su golpe mientras empieza otro igual (un puño baja y el otro ya va). Sólo mueve lo suyo y acaba en reposo.
 	convive: boolean?,
+	cambia: boolean?, -- ella misma enseña las piezas de la fase nueva, en su momento (la que se llama «fase» siempre)
 }
 -- `punto`: a dónde apunta, si el servidor lo dice (Tacticas.apuntar). Cada golpe tiene el suyo.
 export type Gesto = { nombre: string, inicio: number, dur: number, d: { [string]: any }, accion: Accion, van: number, punto: Vector3? }
@@ -33,12 +34,17 @@ export type Guion = {
 	fase: (Jefe, number) -> (), -- ya cambió de fase: qué piezas se ven
 	final: (Jefe, string) -> (), -- se desarma; después de esto nadie más lo mueve
 	gira: number?, -- qué tan rápido voltea (veces por segundo)
+	sinCuerpo: { [number]: boolean }?, -- fases en que su cuerpo no se ve, sólo las piezas de ésa (el huevo del Fénix)
+	usa: { kits: { string }?, dibujos: { string }? }?, -- formas y dibujos de sus efectos (además de los que comparten todos): se piden al acercarse
 }
 export type Jefe = {
 	tipo: string, guion: Guion, modelo: Model, alto: number, k: number, -- k: cuánto se agrandó respecto a como se esculpió
 	juntas: { Junta }, piezas: { Pieza }, fases: { [number]: Model }, luces: { [string]: { BasePart } }, tonos: { [string]: Color3 },
 	reloj: number, andado: number, velocidad: number, suelo: CFrame, centro: CFrame, vista: Vector3?,
 	pose: { [string]: CFrame }, libre: { [string]: CFrame }, marcos: { [string]: CFrame },
+	-- Cuánto mide cada junta (con lo que lleva pegado) respecto a lo normal, alrededor de donde gira; no pasa a las que cuelgan
+	-- de ella. `todo` encoge el cuerpo entero hacia `hacia`, un punto del mundo.
+	tallas: { [string]: number }, todo: number, hacia: Vector3?, pivotes: { [string]: Vector3 },
 	canal: Canales, desde: Canales, cambio: number, tarda: number,
 	gesto: Gesto?, otros: { Gesto }, -- lo que hace, y lo que todavía no acaba de lo anterior
 	fase: number, desdeFase: number, resortes: { [string]: Resorte }, propio: any, muerto: boolean,
@@ -149,7 +155,7 @@ function Marioneta.nuevo(tipo: string, guion: Guion, m: Model, alto: number, med
 			continue
 		end
 		local de, junta, padre, pivote, fase = p:GetAttribute("De"), p:GetAttribute("Junta"), p:GetAttribute("Padre"), p:GetAttribute("Pivote"), p:GetAttribute("Fase")
-		table.insert(piezas, { p = p, de = if type(de) == "string" then de else p.Name, base = base })
+		table.insert(piezas, { p = p, de = if type(de) == "string" then de else p.Name, base = base, tam = p.Size, talla = 1 })
 		if type(junta) == "string" and typeof(pivote) == "Vector3" then
 			local ida = CFrame.new(pivote)
 			table.insert(sueltas, { nombre = junta, padre = if type(padre) == "string" then padre else "", pivote = pivote, ida = ida, vuelta = ida:Inverse() })
@@ -159,6 +165,9 @@ function Marioneta.nuevo(tipo: string, guion: Guion, m: Model, alto: number, med
 			luces[tono] = luces[tono] or {}
 			table.insert(luces[tono], p)
 			tonos[tono] = p.Color
+		end
+		if type(fase) ~= "number" and guion.sinCuerpo then
+			fase = 0 -- el cuerpo también va en su grupo, para poder esconderlo
 		end
 		if type(fase) == "number" then
 			local grupo = fases[fase]
@@ -186,8 +195,12 @@ function Marioneta.nuevo(tipo: string, guion: Guion, m: Model, alto: number, med
 	local j: Jefe = {
 		tipo = tipo, guion = guion, modelo = m, alto = alto, k = alto / medido, juntas = orden, piezas = piezas, fases = fases, luces = luces, tonos = tonos,
 		reloj = 0, andado = 0, velocidad = 0, suelo = CFrame.new(), centro = CFrame.new(), vista = nil, pose = {}, libre = {}, marcos = {},
+		tallas = {}, todo = 1, hacia = nil, pivotes = {},
 		canal = {}, desde = {}, cambio = -100, tarda = 0.1, gesto = nil, otros = {}, fase = 1, desdeFase = -100, resortes = {}, propio = nil, muerto = false,
 	}
+	for _, x in orden do
+		j.pivotes[x.nombre] = x.pivote
+	end
 	j.propio = guion.nuevo(j)
 	Marioneta.fase(j, 1)
 	return j
@@ -196,8 +209,9 @@ end
 -- Enseña sólo las piezas de su fase.
 function Marioneta.fase(j: Jefe, n: number)
 	j.fase, j.desdeFase = n, j.reloj
+	local sin = j.guion.sinCuerpo
 	for i, grupo in j.fases do
-		grupo.Parent = if i == n then j.modelo else nil
+		grupo.Parent = if i == n or i == 0 and not (sin and sin[n]) then j.modelo else nil
 	end
 	j.guion.fase(j, n)
 end
@@ -327,10 +341,24 @@ function Marioneta.paso(j: Jefe, centro: CFrame, velocidad: number, dt: number, 
 			marcos[x.nombre] = if pose then padre * x.ida * pose * x.vuelta else padre
 		end
 	end
+	local todo, hacia = j.todo, j.hacia
 	for _, z in j.piezas do
 		if z.p.Parent then
+			local marco = marcos[z.de] or j.suelo
+			local cf, talla = marco * z.base, j.tallas[z.de] or 1
+			if talla ~= 1 then
+				cf = cf.Rotation + (marco * (j.pivotes[z.de] or Vector3.zero)):Lerp(cf.Position, talla)
+			end
+			if todo ~= 1 and hacia then
+				cf = cf.Rotation + hacia:Lerp(cf.Position, todo)
+				talla *= todo
+			end
+			if talla ~= z.talla then
+				z.talla = talla
+				z.p.Size = z.tam * math.max(talla, 0.02)
+			end
 			table.insert(partes, z.p)
-			table.insert(cfs, (marcos[z.de] or j.suelo) * z.base)
+			table.insert(cfs, cf)
 		end
 	end
 

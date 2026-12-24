@@ -77,10 +77,12 @@ Config.Campo = { nombre = "👹 Fortaleza del Señor de la Guerra", x0 = 226, x1
 Config.Pedestal = { nombre = "🌅 Pedestal del Alba", x0 = -2070, x1 = -1930, z0 = -630, z1 = -490, clima = "Alba" } :: Zona
 -- Una sala enorme bajo tierra: se baja en el elevador que está junto al brazo caído, en las ruinas (server/EscenarioFundicion).
 Config.Fundicion = { nombre = "⚙️ La Fundición Hundida", x0 = 1930, x1 = 2070, z0 = -630, z1 = -490, clima = "Fundicion" } :: Zona
+-- La boca de un volcán dormido: se llega tocando la Pluma Eterna, que arde en las ruinas (server/EscenarioNido).
+Config.Nido = { nombre = "🔥 El Nido de Ceniza", x0 = 1926, x1 = 2074, z0 = 486, z1 = 634, clima = "Nido" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
-Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo } -- donde hay un jefe
+Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido } -- donde hay un jefe
 -- A éstas no se llega caminando. Cada pantalla las viste y trae su cielo hasta que te acercas a su entrada (client/Paisaje).
-Config.Aparte = { Config.Pedestal, Config.Fundicion }
+Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido }
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -129,6 +131,11 @@ Config.Climas = {
 		musica = "fundicion", hora = 14, brillo = 3, techado = Color3.fromRGB(104, 100, 116), afuera = Color3.fromRGB(122, 118, 136),
 		aire = Color3.fromRGB(214, 160, 104), lejania = Color3.fromRGB(56, 60, 84), densidad = 0.26, bruma = 1.2, tinte = Color3.fromRGB(255, 246, 232),
 		cielo = "Fundicion", giro = Vector3.new(0, 153, 0),
+	},
+	Nido = { -- el Fénix: noche de humo sobre el volcán. Luz fría y pareja (el basalto es casi negro), para que lo que arde resalte
+		musica = "nido", hora = 21.5, brillo = 6, techado = Color3.fromRGB(184, 172, 198), afuera = Color3.fromRGB(226, 212, 240),
+		aire = Color3.fromRGB(150, 96, 104), lejania = Color3.fromRGB(44, 34, 66), densidad = 0.28, bruma = 1.5, tinte = Color3.fromRGB(255, 246, 240),
+		cielo = "Nido", giro = Vector3.new(0, -142, 0), -- el cometa queda arriba del Fénix para quien va llegando
 	},
 } :: { [string]: Clima }
 
@@ -206,8 +213,13 @@ Config.Enemigos = {
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6 },
 	},
+	JefeFenix = {
+		nombre = "Fénix de Ceniza", vida = 11000, dano = 76, velocidad = 16, alerta = 85, correa = 110,
+		alcance = 24, espera = 1.8, radio = 6, altura = 24.3, exp = 2150, monedas = 1100, reaparece = 195, elemento = "Fuego",
+		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7 },
+	},
 } :: { [string]: InfoEnemigo }
-Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra" }
+Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix" }
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -389,6 +401,7 @@ Config.Equipo = {
 	JefeFaraon = { cabeza = "Corona Maldita", hombros = "Collar del Faraón", espalda = "Capa de las Arenas" },
 	JefeAutomata = { cabeza = "Casco de Caldera", hombros = "Hombreras de Engranes", espalda = "Capa de Placas" },
 	JefeGuerra = { cabeza = "Yelmo del Eclipse", hombros = "Hombreras de Guerra", espalda = "Capa del Eclipse" },
+	JefeFenix = { cabeza = "Diadema de Ceniza", hombros = "Hombreras de Plumas", espalda = "Alas de Ceniza" },
 } :: { [string]: { [string]: string } }
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
 
@@ -459,10 +472,11 @@ Config.Misiones = {
 	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
 	{ id = "automata", texto = "Nivel 16: baja a la Fundición Hundida y derrota al Autómata", objetivo = "EntradaFundicion" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
+	{ id = "fenix", texto = "Nivel 25: toca la Pluma Eterna y derrota al Fénix de Ceniza", objetivo = "EntradaNido" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
-Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo }
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido }
 
 return Config

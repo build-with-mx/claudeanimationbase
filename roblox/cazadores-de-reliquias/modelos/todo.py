@@ -20,7 +20,7 @@ HERRAMIENTAS = AQUI.parents[2] / ".herramientas"
 CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", "brujo"]
 JEFES = ["guardian", "alba", "faraon", "automata", "guerra", "fenix", "leviatan", "dragon", "dios"]
 KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "armas"]
-PODERES = ["hielo", "golpe", "formas_a", "formas_b"]
+PODERES = ["hielo", "golpe", "formas_a", "formas_b", "formas_c", "escombros"]
 IMAGENES = ["cielos", "baldosas", "iconos", "efectos"]
 SIN_FOTOS = {"formas_a": ["nofotos"]}
 

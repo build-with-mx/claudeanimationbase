@@ -89,12 +89,12 @@ local function lluvia(m: Enemigo, ahora: number)
 				local j = b.jugador
 				local p = if j then Tacticas.valido(m, j) else nil
 				if p then
-					Tacticas.cuadroAvisado(m, plano(p), 7, 1.05, m.info.dano, "elevar", { cae = true, color = "BRASA" })
+					Tacticas.cuadroAvisado(m, plano(p), 7, 1.05, m.info.dano, "elevar", { cae = true, color = "NUCLEO" })
 				end
 			end
 			for _ = 1, 3 do
 				local a, d = Tacticas.azar:NextNumber() * math.pi * 2, Tacticas.azar:NextNumber(14, 62)
-				Tacticas.cuadroAvisado(m, plano(m.casa) + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), 7, 1.05, m.info.dano, "elevar", { cae = true, color = "BRASA" })
+				Tacticas.cuadroAvisado(m, plano(m.casa) + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), 7, 1.05, m.info.dano, "elevar", { cae = true, color = "NUCLEO" })
 			end
 		end)
 	end

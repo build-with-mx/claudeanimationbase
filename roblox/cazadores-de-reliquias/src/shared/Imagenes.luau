@@ -45,9 +45,9 @@ local TIRAS: { [string]: Enum.ParticleFlipbookMode } = { Llama = CICLO, LlamaTin
 	-- las de los ataques (client/Vfx)
 	FxHumo = UNA, FxEstallido = UNA, FxCorte = UNA, FxLlamarada = UNA, FxSalpica = UNA, FxCalavera = UNA, FxArena = UNA,
 	FxCristal = CICLO, FxArcos = CICLO, FxOrbe = CICLO, FxRemolino = CICLO, FxEscarabajo = CICLO, FxAlma = CICLO, FxPluma = CICLO, FxPetalo = CICLO,
-	FxRoca = CICLO, FxGlifos = CICLO,
+	FxRoca = CICLO, FxGlifos = CICLO, FxCuadritos = CICLO, FxGeiser = UNA,
 }
-local SUELTAS = { FxGlifos = true } -- no es una animación: son 16 símbolos y cada partícula se queda con uno
+local SUELTAS = { FxGlifos = true, FxCuadritos = true } -- no son animaciones: son 16 dibujos y cada partícula se queda con uno
 
 local FUEGO, HUMO = "rbxasset://textures/particles/fire_main.dds", "rbxasset://textures/particles/smoke_main.dds"
 local DE_FABRICA: { [string]: string } = { Llama = FUEGO, LlamaTinte = FUEGO, Humo = HUMO, Polvo = HUMO }

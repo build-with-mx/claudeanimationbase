@@ -1,0 +1,132 @@
+-- Cuánto pesan los ataques de los jefes para un celular: piezas, cintas y partículas vivas a la vez sin contar su cuerpo ni su sala, y
+-- que a los pocos segundos no quede nada.
+--   simular.py … peso_jefes [--dato tipo=JefePiedra] [--dato lista=1 (enseña todos)]
+-- PARTES: tipo=JefePiedra | tipo=JefeAlba | tipo=JefeFaraon | tipo=JefeAutomata | tipo=JefeGuerra | tipo=JefeFenix
+local D = M.datos
+local tipo = D.tipo or "JefePiedra"
+vestir(tipo)
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+local Plan = M.modulo("ServerScriptService/Juego/Jefes")[tipo]
+local j = M.entrar("Ana")
+robot(j)
+M.avanzar(3)
+J.estado(j).entidad.invulnerable = 1e9
+Config.Enemigos[tipo].velocidad = 0
+local base = BASES[tipo]
+local m
+for _, x in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if x.tipo == tipo then m = x end end
+local suyos = { calma = table.clone(Plan.calma), furia = table.clone(Plan.furia) }
+for lista, ataques in suyos do
+	for i in ataques do Plan[lista][i] = function(a, _, ahora) a.ocupado = ahora + 0.2 end end
+end
+Plan.alerta = function() end
+local function sitio()
+	local p = base * v3(4, 0, 27)
+	teletransportar(j, p.X, p.Z)
+	mirar(j, base * v3(0, 8, 0))
+end
+sitio()
+M.avanzar(3)
+M.grabando = true -- así las partículas de verdad nacen y mueren
+
+local function cuenta()
+	local piezas, cintas, motas, emisores, quienes = 0, 0, 0, 0, {}
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Efectos" and f.d.lado == j then
+			for _, x in f:GetDescendants() do
+				if x:IsA("BasePart") then
+					if x.Transparency < 0.98 and x.Position.Y < 3000 and x.Position.Y > -40 then piezas += 1 end
+				elseif x.ClassName == "Beam" then
+					if x.Enabled and math.max(x.Width0, x.Width1) > 0.03 then cintas += 1 end
+				end
+			end
+		end
+	end
+	for _, x in M.workspace.Terrain:GetDescendants() do
+		if x.ClassName == "Beam" and x.Enabled and math.max(x.Width0, x.Width1) > 0.03 then cintas += 1 end
+	end
+	for em, vivas in M.nacidas do
+		if #vivas > 0 then
+			local camino, de, ajeno = em.Name, em.Parent, false
+			while de and de ~= M.workspace do -- lo que sueltan el paisaje, los cofres y las armas escondidas no cuenta
+				ajeno = ajeno or de.Name == "Mapa" or de.Name == "Paisaje" or de.Name == "CofreDibujado" or (de.Name == "EnMano" and de.Parent.Name ~= "Ana")
+				camino, de = `{de.Name}/{camino}`, de.Parent
+			end
+			if de and not ajeno then
+				motas += #vivas
+				emisores += 1
+				table.insert(quienes, `{camino}={#vivas}`)
+			end
+		end
+	end
+	return { p = piezas, c = cintas, m = motas, e = emisores }, quienes
+end
+local calma = {}
+local function enCalma(seg)
+	M.avanzar(seg)
+	calma = { p = 0, c = 0, m = 0, e = 0 }
+	for _ = 1, 12 do
+		M.avanzar(0.12)
+		local x, quienes = cuenta()
+		for k, v in x do calma[k] = math.max(calma[k], v) end
+		if D.lista and _ == 12 then print("en calma", x.m, table.concat(quienes, " ")) end
+	end
+end
+local filas, quedan = {}, {}
+local function mide(nombre, dispara, dura)
+	local alto = { p = 0, c = 0, m = 0, e = 0 }
+	M.lanzarEn("servidor", dispara)
+	for _ = 1, math.ceil(dura * 12) do
+		M.avanzar(1 / 12)
+		local x = cuenta()
+		for k, v in x do alto[k] = math.max(alto[k], v - calma[k]) end
+	end
+	alto.nombre = nombre
+	table.insert(filas, alto)
+end
+for _, lista in { "calma", "furia" } do
+	if lista == "furia" then
+		mide("transformación", function()
+			m.fase = 2
+			Plan.cambio(m, M.tiempo())
+			m.listo = 1e9
+		end, if tipo == "JefeFenix" then 14 else 6) -- el Fénix pasa un rato siendo huevo antes de renacer
+		enCalma(3)
+	else
+		enCalma(1)
+	end
+	for i, ataca in suyos[lista] do
+		if D.solo and D.solo ~= `{lista}{i}` then continue end
+		M.lanzarEn("servidor", function()
+			local p = base * v3(0, 0, 0)
+			m.pos, m.mira = v3(p.X, m.pos.Y, p.Z), base:VectorToWorldSpace(v3(0, 0, 1))
+			m.ocupado, m.carga, m.listo = 0, nil, 1e9
+		end)
+		sitio()
+		M.avanzar(0.6)
+		mide(`{lista} {i}`, function()
+			ataca(m, J.posicion(j), M.tiempo(), lista == "furia")
+			m.listo = 1e9
+		end, 5.5)
+		M.avanzar(if tipo == "JefeFenix" and lista == "furia" and i == 2 then 8 else 2.5) -- renacido pasa dos veces y su reguero arde 7 s
+		local q, quienes = cuenta()
+		if D.lista then print(lista, i, "al final", q.m, table.concat(quienes, " ")) end
+		if q.p > calma.p + 20 or q.c > calma.c + 2 or q.m > calma.m + 25 then
+			table.insert(quedan, `{lista} {i} ({q.p - calma.p} piezas, {q.c - calma.c} cintas, {q.m - calma.m} motas)`)
+		end
+	end
+end
+if D.lista then
+	for _, x in filas do revisar(string.format("%-16s %3d piezas %3d cintas %4d motas %2d emisores", x.nombre, x.p, x.c, x.m, x.e), true) end
+end
+for _, x in { { "p", 300, "piezas" }, { "c", 110, "cintas" }, { "m", 420, "motas" }, { "e", 75, "emisores" } } do
+	table.sort(filas, function(a, b) return a[x[1]] > b[x[1]] end)
+	local lista = {}
+	for k = 1, math.min(3, #filas) do table.insert(lista, `{filas[k].nombre}: {filas[k][x[1]]}`) end
+	revisar(`{tipo}: ningún ataque pasa de {x[2]} {x[3]} a la vez`, filas[1][x[1]] <= x[2], table.concat(lista, " · "))
+end
+revisar(`{tipo}: pasados unos segundos no queda nada vivo`, #quedan == 0, table.concat(quedan, " · "))
+fin()

@@ -1,0 +1,11 @@
+-- El Nido de Ceniza: como se llega, el nido, una colada, las columnas de en medio, las de la orilla, la salida y la planta.
+escenario("JefeFenix", function(toma)
+	toma("llegada", v3(3, 9, 58), v3(0, 14, -20))
+	toma("nido", v3(6, 9, -22), v3(0, 10, -64))
+	toma("colada", v3(20, 8, -8), v3(62, 16, -36))
+	toma("bajas", v3(8, 7, 6), v3(-24, 6, -26))
+	toma("altas", v3(-20, 8, 14), v3(-66, 14, 18))
+	toma("vuelta", v3(-12, 8, 30), v3(3, 8, 64))
+	toma("cielo", v3(0, 7, 34), v3(0, 48, -26))
+	toma("planta", v3(0, 124, 2), v3(0, 0, 0), 62)
+end)

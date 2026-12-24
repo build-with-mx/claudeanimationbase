@@ -43,13 +43,14 @@ revisar("Común nivel 20: 4 ataques, Rework I en todos y II en el primero", p().
 
 -- viajes
 local lejos = {}
-for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "Alba", "Arco", "Guadana", "Elevador" } do
+for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "Alba", "Arco", "Guadana", "Elevador", "Pluma" } do
 	e.entidad.invulnerable = 1e9
 	M.remoto(a, "Probar", "ir", l) M.avanzar(0.2)
 	local pos = a.Character.HumanoidRootPart.Position
 	local z = Config.Enemigos[l] and Config.Enemigos[l].jefe.zona
 	local bueno = if z then Config.dentro(z, pos) elseif l == "Refugio" or l == "Altar" then Config.dentro(Config.Pueblo, pos) elseif l == "Ruinas" then Config.dentro(Config.Ruinas, pos) elseif l == "Roja" then Config.dentro(Config.ZonaRoja, pos) else false
 	if l == "Elevador" then bueno = (M.workspace.Mapa.BajadaFundicion.Position - pos).Magnitude < 20 end
+	if l == "Pluma" then bueno = (M.workspace.Mapa.SubidaNido.Position - pos).Magnitude < 20 end
 	for _, x in M.workspace.Mapa:GetChildren() do
 		if x:GetAttribute("Escondida") == l then bueno = (x.Position - pos).Magnitude < Config.Jalar.Radio - 3 end
 	end
@@ -76,7 +77,7 @@ M.remoto(a, "Probar", "objetos") M.avanzar(0.2)
 revisar("Cinco objetos más de cada uno", p().consumibles.PocionVida == tenia + 5 and p().consumibles.PiedraRegreso >= 5, `{p().consumibles.PocionVida} pociones, tenía {tenia}`)
 M.remoto(a, "Probar", "equipo") M.avanzar(0.2)
 local piezas = 0 for _ in p().equipo do piezas += 1 end
-revisar("Las 15 piezas de equipo, ya puesto", piezas == 15 and p().puesto.espalda ~= "")
+revisar("Las 18 piezas de equipo, ya puesto", piezas == 18 and p().puesto.espalda ~= "")
 M.remoto(a, "Probar", "reliquia", "Guadana", 6, 50, 0) M.avanzar(0.3)
 M.remoto(a, "Probar", "escondidas") M.avanzar(0.3)
 local listas = true

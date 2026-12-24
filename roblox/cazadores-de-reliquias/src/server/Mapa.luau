@@ -10,16 +10,18 @@ local Obra = require(script.Parent.Obra)
 local Campamentos = require(script.Parent.Campamentos)
 local EscenarioAlba = require(script.Parent.EscenarioAlba)
 local EscenarioFundicion = require(script.Parent.EscenarioFundicion)
+local EscenarioNido = require(script.Parent.EscenarioNido)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
 
 export type Cofre = { id: string, tipo: string, parte: BasePart }
+export type Puerta = { entra: BasePart, vuelta: CFrame, sale: BasePart, llegada: CFrame }
 export type Datos = {
 	carpeta: Folder, cofres: { Cofre }, enemigos: { { tipo: string, pos: Vector3 } },
 	altar: Vector3, escondidas: { [string]: BasePart },
 	guaridas: { [string]: EscenarioAlba.Guarida }, -- de cada arma escondida que hay que vencer: dónde se pelea
-	fundicion: { bajada: BasePart, vuelta: CFrame, salida: BasePart, llegada: CFrame }, -- por dónde se baja con el Autómata, y por dónde se regresa
+	puertas: { [string]: Puerta }, -- por dónde se va y se regresa de los lugares apartados, por el clima de su zona
 }
 
 local Mapa = {}
@@ -639,12 +641,19 @@ function Mapa.construir(): Datos
 	secretos(camara)
 	sembrar(28, 175, 445, QUEMADA, false)
 	colosos()
-	local hundida = Config.Fundicion
-	local sala = EscenarioFundicion.construir(CFrame.new((hundida.x0 + hundida.x1) / 2, 0, (hundida.z0 + hundida.z1) / 2) * CFrame.Angles(0, math.rad(-90), 0))
+	-- ===== Los lugares apartados y sus puertas =====
+	local puertas: { [string]: Puerta } = {}
+	local function apartado(z: Config.Zona, giro: number): CFrame
+		return CFrame.new((z.x0 + z.x1) / 2, 0, (z.z0 + z.z1) / 2) * CFrame.Angles(0, math.rad(giro), 0)
+	end
+	local function puerta(z: Config.Zona, adentro: Obra.Adentro, afuera: Obra.Afuera)
+		afuera.entra:SetAttribute("LlevaA", z.clima) -- quien se acerca va vistiendo el lugar de una vez
+		puertas[z.clima] = { entra = afuera.entra, vuelta = afuera.vuelta, sale = adentro.sale, llegada = adentro.llegada }
+	end
 	local mira = CFrame.Angles(0, math.rad(114), 0) -- hacia quien sale del refugio
-	local entrada = EscenarioFundicion.entrada(CFrame.new(122, 0, -116) * mira, CFrame.new(142, 0, -86) * mira)
-	entrada.bajada:SetAttribute("LlevaA", hundida.clima) -- quien se acerca va vistiendo el lugar de una vez
-	escondidas.Alba:SetAttribute("LlevaA", lejos.clima)
+	puerta(Config.Fundicion, EscenarioFundicion.construir(apartado(Config.Fundicion, -90)), EscenarioFundicion.entrada(CFrame.new(122, 0, -116) * mira, CFrame.new(142, 0, -86) * mira))
+	puerta(Config.Nido, EscenarioNido.construir(apartado(Config.Nido, 90)), EscenarioNido.entrada(CFrame.new(158, 0, -310) * CFrame.Angles(0, math.rad(110), 0)))
+	escondidas.Alba:SetAttribute("LlevaA", Config.Pedestal.clima)
 	for x = -190, 190, 20 do -- borde bien visible
 		if math.abs(x) > 12 then
 			local poste = pieza("BordeRojo", Vector3.new(2, 9, 2), CFrame.new(x, 4.5, 140), rojo, Enum.Material.Neon)
@@ -660,7 +669,7 @@ function Mapa.construir(): Datos
 	f:SetAttribute("Trajes", Obra.trajes())
 	return {
 		carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba },
-		fundicion = { bajada = entrada.bajada, vuelta = entrada.vuelta, salida = sala.salida, llegada = sala.llegada },
+		puertas = puertas,
 	}
 end
 

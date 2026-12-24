@@ -1,6 +1,6 @@
 --!strict
--- Viajes a los lugares que quedan lejísimos de todo: la torre de Alba (Escondidas) y la Fundición Hundida, adonde se baja en
--- elevador desde las ruinas.
+-- Viajes a los lugares que quedan lejísimos de todo: la torre de Alba (Escondidas), la Fundición Hundida, adonde se baja en
+-- elevador desde las ruinas, y el Nido de Ceniza, adonde te sube una pluma que nunca se apagó.
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Combate = require(script.Parent.Combate)
@@ -45,15 +45,23 @@ function Viajes.cruzar(j: Player, puerta: BasePart, a: CFrame, por: string)
 	end
 end
 
+-- Cómo se cruza a cada lugar apartado, por el clima de su zona. `por`: qué viaje es (cada uno se ve distinto, ver Cliente).
+Viajes.Cruces = {
+	Fundicion = { jefe = "JefeAutomata", va = "Bajar", que = "La Fundición Hundida", regresa = "Subir", por = "Elevador" },
+	Nido = { jefe = "JefeFenix", va = "Tocar", que = "La Pluma Eterna", regresa = "Volver", por = "Pluma" },
+} :: { [string]: { jefe: string, va: string, que: string, regresa: string, por: string } }
+
 function Viajes.iniciar(mapa: Mapa.Datos)
-	local f = mapa.fundicion
-	local jefe = Config.Enemigos.JefeAutomata.jefe
-	Viajes.letrero(f.bajada, "Bajar", `La Fundición Hundida (nivel {if jefe then jefe.nivel else 1})`, function(j)
-		Viajes.cruzar(j, f.bajada, f.llegada, "Elevador")
-	end)
-	Viajes.letrero(f.salida, "Subir", "Las ruinas", function(j)
-		Viajes.cruzar(j, f.salida, f.vuelta, "Elevador")
-	end)
+	for clima, p in mapa.puertas do
+		local c = Viajes.Cruces[clima]
+		local jefe = Config.Enemigos[c.jefe].jefe
+		Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else 1})`, function(j)
+			Viajes.cruzar(j, p.entra, p.llegada, c.por)
+		end)
+		Viajes.letrero(p.sale, c.regresa, "Las ruinas", function(j)
+			Viajes.cruzar(j, p.sale, p.vuelta, c.por)
+		end)
+	end
 end
 
 return Viajes

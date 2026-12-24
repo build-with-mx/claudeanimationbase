@@ -15,8 +15,6 @@ local AMBAR, CLARO, CELESTE, ROJO = rgb(255, 182, 41), rgb(255, 233, 166), rgb(1
 local SOL = V(0.313, 0.822, 0.475) -- de dónde llega la luz a esta hora, en medidas del escenario
 
 local Escenario = {}
-export type Sala = { salida: BasePart, llegada: CFrame }
-export type Entrada = { bajada: BasePart, vuelta: CFrame }
 
 local MURO = 69.5 -- del centro a la mitad del muro
 local CELDA = 14 -- lado de cada losa
@@ -234,7 +232,7 @@ local function aire()
 	Obra.nube(brasas, { color = AMBAR, color2 = ROJO, tamano = 0.34, tamano2 = 0.2, vida = 7, rapidez = 5, porSegundo = 12, clara = 0.05, brilla = 1, cae = 0.4, abre = 16, dibujo = "Rombo" })
 end
 
-function Escenario.construir(cf: CFrame): Sala
+function Escenario.construir(cf: CFrame): Obra.Adentro
 	base = cf
 	piso()
 	muros()
@@ -246,11 +244,11 @@ function Escenario.construir(cf: CFrame): Sala
 	local salida = vacio("SalidaFundicion", V(14, 8, 3), C(0, 4, 58))
 	local llegada = C(0, 4.6, 45)
 	salida:SetAttribute("Llegada", llegada.Position) -- aquí no se llega caminando: desde este punto se revisan sus caminos (pruebas/nube/rutas)
-	return { salida = salida, llegada = llegada }
+	return { sale = salida, llegada = llegada }
 end
 
 -- En las ruinas: el brazo que perdió, medio enterrado, y junto a él la jaula del elevador. Los dos ven hacia -Z.
-function Escenario.entrada(brazo: CFrame, jaula: CFrame): Entrada
+function Escenario.entrada(brazo: CFrame, jaula: CFrame): Obra.Afuera
 	Obra.traje("BrazoCaido", brazo, UNO, nil, function()
 		local punio = pieza("BrazoCaido", V(8.6, 10.4, 12.4), brazo * CFrame.new(-10.4, 5, -0.3), PIEDRA, M.Slate)
 		pieza("BrazoCaido", V(13, 7.2, 10), brazo * CFrame.new(0, 3.4, -0.4), COBRE, M.CorrodedMetal)
@@ -261,7 +259,7 @@ function Escenario.entrada(brazo: CFrame, jaula: CFrame): Entrada
 	Obra.nube(cables, { color = rgb(222, 248, 255), color2 = CELESTE, tamano = 0.34, tamano2 = 0.12, vida = 0.6, rapidez = 9, porSegundo = 5, brilla = 1, cae = -30, abre = 70, dibujo = "Rombo" })
 	elevador(jaula)
 	Obra.marca("EntradaFundicion", jaula)
-	return { bajada = vacio("BajadaFundicion", V(14, 8, 14), jaula * CFrame.new(0, 4, 0)), vuelta = jaula * CFrame.new(0, 4.6, -15) }
+	return { entra = vacio("BajadaFundicion", V(14, 8, 14), jaula * CFrame.new(0, 4, 0)), vuelta = jaula * CFrame.new(0, 4.6, -15) }
 end
 
 return Escenario

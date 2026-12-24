@@ -75,16 +75,22 @@ revisar("…que se sigue guardando", suya.datos.monedas == 71 and suya.candado =
 -- partidas de cuando había menos jefes: ninguno se queda atrás, y al vencerlo cada quien sigue donde iba
 local function idMision(j) return Config.Misiones[J.estado(j).partida.mision].id end
 M.almacen.Reliquias_v1.User_31 = { datos = { version = 2, nivel = 20, mision = 11, vencidos = { JefePiedra = 1, JefeFaraon = 1 } } }
+M.almacen.Reliquias_v1.User_32 = { datos = { version = 3, nivel = 24, mision = 13, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1 } } }
 M.almacen.Reliquias_v1.User_33 = { datos = { version = 2, nivel = 40, mision = 13, reliquias = { Espada = 3, Arco = 5 }, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1 } } }
-local h31, h33 = M.entrar("Hugo", 31), M.entrar("Juan", 33) M.avanzar(4)
+local h31, h32, h33 = M.entrar("Hugo", 31), M.entrar("Iris", 32), M.entrar("Juan", 33) M.avanzar(4)
 revisar("Quien iba por el Señor de la Guerra recibe antes la del jefe nuevo", idMision(h31) == "automata", idMision(h31))
-revisar("Quien ya había terminado también", idMision(h33) == "automata", idMision(h33))
-for _, x in { h31, h33 } do
-	J.estado(x).partida.vencidos.JefeAutomata = 1
-	M.lanzarEn("servidor", function() J.mision(x, "automata") end) M.avanzar(0.3)
-end
-revisar("…y al vencerlo cada quien sigue donde iba", idMision(h31) == "guerra" and idMision(h33) == "fin", `{idMision(h31)} y {idMision(h33)}`)
-for _, x in { h31, h33 } do M.salir(x) end
+revisar("Quien iba por el arma escondida también", idMision(h32) == "fenix", idMision(h32))
+revisar("Quien ya había terminado recibe la del primer jefe nuevo", idMision(h33) == "automata", idMision(h33))
+J.estado(h31).partida.vencidos.JefeAutomata = 1
+M.lanzarEn("servidor", function() J.mision(h31, "automata") end) M.avanzar(0.3)
+revisar("…y al vencerlo sigue donde iba", idMision(h31) == "guerra", idMision(h31))
+J.estado(h33).partida.vencidos.JefeAutomata = 1
+M.lanzarEn("servidor", function() J.mision(h33, "automata") end) M.avanzar(0.3)
+revisar("…y al vencerlo pasa directo al siguiente que le falta", idMision(h33) == "fenix", idMision(h33))
+J.estado(h33).partida.vencidos.JefeFenix = 1
+M.lanzarEn("servidor", function() J.mision(h33, "fenix") end) M.avanzar(0.3)
+revisar("Con todos vencidos se queda en la última", idMision(h33) == "fin", idMision(h33))
+for _, x in { h31, h32, h33 } do M.salir(x) end
 M.avanzar(3)
 
 -- los datos de Roblox están caídos

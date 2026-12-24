@@ -257,6 +257,8 @@ class Kit:
                 for q in c.luces:
                     k = len(LV)
                     pts = (q @ G.T) * s + p
+                    if espejo:  # al voltear la pieza, sus luces quedarían viendo hacia adentro
+                        pts = pts[::-1]
                     n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
                     LV += list(pts)
                     LN += [n / max(1e-9, np.linalg.norm(n))] * len(pts)

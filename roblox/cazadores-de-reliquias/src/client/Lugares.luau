@@ -20,6 +20,8 @@ local function apuntar(jefe: string, mapa: Instance): { Cambio }
 					table.insert(lista, { de = x, antes = { Color = x.Color, Brightness = x.Brightness }, furia = { Color = color, Brightness = x.Brightness * 1.6 } })
 				elseif x:IsA("ParticleEmitter") and x:GetAttribute("Tono") then
 					table.insert(lista, { de = x, antes = { Tono = x:GetAttribute("Tono") }, furia = { Tono = color } })
+				elseif x:IsA("ParticleEmitter") and x.LightEmission > 0.4 then -- brasas y chispas (el humo no cambia)
+					table.insert(lista, { de = x, antes = { Color = x.Color }, furia = { Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.6), color) } })
 				elseif x:IsA("Fire") then
 					table.insert(lista, { de = x, antes = { Color = x.Color, SecondaryColor = x.SecondaryColor }, furia = { Color = color, SecondaryColor = color:Lerp(Color3.new(1, 1, 1), 0.35) } })
 				end
@@ -40,7 +42,11 @@ function Lugares.furia(jefe: string, enojado: boolean)
 	for _, x in lista do
 		local meta = if enojado then x.furia else x.antes
 		if x.de:IsA("ParticleEmitter") then -- las llamas cambian de golpe: su color no se puede animar
-			Imagenes.tono(x.de, meta.Tono)
+			if meta.Tono then
+				Imagenes.tono(x.de, meta.Tono)
+			else
+				x.de.Color = meta.Color
+			end
 		else
 			TweenService:Create(x.de, TweenInfo.new(1.2, Enum.EasingStyle.Sine), meta):Play()
 		end

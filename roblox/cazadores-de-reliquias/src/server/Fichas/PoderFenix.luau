@@ -1,0 +1,33 @@
+-- Armado de PoderFenix (lo escribe herramientas/modelos.py: no se edita a mano). Modelo e809f3bdf04bacd6.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 22.1928,
+	piezas = {
+		{ n = "PlumaBrasa", de = "PlumaBrasa", centro = V(-0.006, 0.195, 0), junta = "PlumaBrasa", padre = "", pivote = V(0, 0, 0) },
+		{ n = "PlumaBrasa_luz", de = "PlumaBrasa", centro = V(0.1081, 0.1737, 0.21), luz = C("#FFF2A8") },
+		{ n = "PlumaCeleste", de = "PlumaCeleste", centro = V(0.0424, 0.195, 0), junta = "PlumaCeleste", padre = "", pivote = V(0, 0, 0) },
+		{ n = "PlumaCeleste_luz", de = "PlumaCeleste", centro = V(0.1081, 0.1737, 0.21), luz = C("#E8FBFF") },
+		{ n = "AlaCelesteD", de = "AlaCelesteD", centro = V(9.6846, 10.2316, 1.5976), junta = "AlaCelesteD", padre = "", pivote = V(0, 0, 0) },
+		{ n = "AlaCelesteD_luz", de = "AlaCelesteD", centro = V(10.4745, 10.3316, 1.5128), luz = C("#E8FBFF") },
+		{ n = "AlaCelesteI", de = "AlaCelesteI", centro = V(-9.6846, 10.2316, 1.5976), junta = "AlaCelesteI", padre = "", pivote = V(0, 0, 0) },
+		{ n = "AlaCelesteI_luz", de = "AlaCelesteI", centro = V(-10.4745, 10.3316, 1.5128), luz = C("#E8FBFF") },
+		{ n = "CelesteA", de = "CelesteA", centro = V(0.5444, 2.9849, -0.7683), junta = "CelesteA", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CelesteA_luz", de = "CelesteA", centro = V(-0.3473, 1.369, -0.7956), luz = C("#E8FBFF") },
+		{ n = "CelesteB", de = "CelesteB", centro = V(0.6711, 4.5996, -0.7855), junta = "CelesteB", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CelesteB_luz", de = "CelesteB", centro = V(0.6025, 1.9196, -1.1733), luz = C("#E8FBFF") },
+		{ n = "CelesteC", de = "CelesteC", centro = V(0.0043, 5.97, -1.1318), junta = "CelesteC", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CelesteC_luz", de = "CelesteC", centro = V(0.2106, 2.6676, -1.1557), luz = C("#E8FBFF") },
+		{ n = "AnilloCeleste", de = "AnilloCeleste", centro = V(-0.2654, 3.15, 0.3843), junta = "AnilloCeleste", padre = "", pivote = V(0, 0, 0) },
+		{ n = "AnilloCeleste_luz", de = "AnilloCeleste", centro = V(-1.2319, 1.0452, -0.329), luz = C("#E8FBFF") },
+		{ n = "FlorCelesteA", de = "FlorCelesteA", centro = V(0.0812, 2.0162, 0.4644), junta = "FlorCelesteA", padre = "", pivote = V(0, 0, 0) },
+		{ n = "FlorCelesteA_luz", de = "FlorCelesteA", centro = V(-0.3438, 0.8572, -0.8055), luz = C("#E8FBFF") },
+		{ n = "FlorCelesteB", de = "FlorCelesteB", centro = V(-0.0842, 6.9703, 0.5794), junta = "FlorCelesteB", padre = "", pivote = V(0, 0, 0) },
+		{ n = "FlorCelesteB_luz", de = "FlorCelesteB", centro = V(-0.7435, 2.8524, -0.161), luz = C("#E8FBFF") },
+		{ n = "Ascua", de = "Ascua", centro = V(0.2988, 3.9264, -0.0401), junta = "Ascua", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Ascua_luz", de = "Ascua", centro = V(0.3265, 2.6767, -0.1123), luz = C("#FFB43C") },
+		{ n = "AscuaCeleste", de = "AscuaCeleste", centro = V(-0.5936, 3.9475, 0.5694), junta = "AscuaCeleste", padre = "", pivote = V(0, 0, 0) },
+		{ n = "AscuaCeleste_luz", de = "AscuaCeleste", centro = V(0.0241, 2.7657, 0.019), luz = C("#E8FBFF") },
+		{ n = "MontonCeniza", de = "MontonCeniza", centro = V(0.2651, -0.1076, 0.5269), junta = "MontonCeniza", padre = "", pivote = V(0, 0, 0) },
+		{ n = "MontonCeniza_luz", de = "MontonCeniza", centro = V(0.1127, 0.218, 0.8761), luz = C("#FF8A2E") },
+	},
+}

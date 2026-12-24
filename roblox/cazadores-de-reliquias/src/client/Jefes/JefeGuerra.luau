@@ -9,6 +9,7 @@ local Marioneta = require(Raiz:WaitForChild("Marioneta"))
 local Pixel = require(Raiz:WaitForChild("Pixel"))
 local Dibujo = require(Raiz:WaitForChild("Dibujo"))
 local Cine = require(Raiz:WaitForChild("Cine"))
+local Vfx = require(Raiz:WaitForChild("Vfx"))
 
 type Jefe = Marioneta.Jefe
 type Canales = Marioneta.Canales
@@ -129,6 +130,27 @@ local function punta(j: Jefe): Vector3
 	return Marioneta.lugar(j, "Filo5", PUNTA)
 end
 
+local SANGRE = C3("#F0202E")
+local ESQUIRLAS = { "Esquirla1", "Esquirla2" }
+-- Brasas que se derraman de un punto y caen.
+local function brasas(p: Vector3, cuantas: number, fuerza: number)
+	Vfx.motas("FxCuadritos", CFrame.new(p), { n = cuantas, color = BRASA, color2 = CLARA, area = V(3, 2, 3), tam = { 1.5, 1.1, 0.2 }, vida = { 0.6, 1.2 }, vel = { fuerza * 0.3, fuerza }, abre = 180, cae = 46, giro = { 0, 360 }, gira = { -200, 200 }, brillo = 2.6, suma = 0.95 })
+end
+-- Almas que suben de un punto.
+local function almas(p: Vector3, cuantas: number, radio: number)
+	Vfx.motas("FxAlma", CFrame.new(p), { n = cuantas, color = MORADO, color2 = LILA, area = V(radio, 1, radio), tam = { 1.6, 2.6, 2 }, vida = { 0.6, 1.1 }, vel = { 6, 15 }, abre = 14, freno = 1, alfa = { 0, 0.1, 1 }, brillo = 2.2, suma = 0.85 })
+end
+local function almasGrandes(p: Vector3, cuantas: number, radio: number, vida: number)
+	Vfx.motas("FxAlma", CFrame.new(p), { n = cuantas, color = MORADO, color2 = BLANCA, area = V(radio, 2, radio), tam = { 3, 4.4, 3.4 }, vida = { vida * 0.7, vida }, vel = { 5, 12 }, abre = 16, freno = 0.4, alfa = { 0, 0.1, 1 }, brillo = 2.2, suma = 0.85 })
+end
+-- Grieta encendida que corre por el piso.
+local function grieta(de: Vector3, a: Vector3, ancho: number, llega: number, dura: number)
+	Vfx.raya("FxCintaLlama", de, a, ancho, BRASA, dura, { entra = llega, queda = dura * 0.3, veces = math.max(1, (a - de).Magnitude / 8), brillo = 2, suma = 0.6, color2 = HONDA })
+end
+-- Obsidiana que revienta.
+local function esquirlas(p: Vector3, cuantas: number, radio: number, tam: number)
+	Vfx.vuelan(ESQUIRLAS, p, cuantas, radio, tam, 1)
+end
 local function golpazo(p: Vector3, tam: number, fuerza: number, colores: Pixel.Colores)
 	Pixel.impacto(p, tam, colores, Pixel.OBSIDIANA)
 	Pixel.polvo(p, 12, tam * 0.24, tam * 2.4)
@@ -929,6 +951,26 @@ acciones.tajo = {
 		{ t = -9, haz = function(j: Jefe)
 			sonar("raspar", pecho(j), 0.6, 0.8)
 		end },
+		{ t = -0.5, haz = function(j: Jefe, g: Gesto)
+			-- la hoja se enciende mientras carga y llega ardiendo
+			local t, toca = 0, 0
+			Pixel.animar(function(dt)
+				t += dt
+				if t >= 0.6 or j.gesto ~= g or not j.modelo.Parent then
+					return false
+				end
+				toca -= dt
+				if toca <= 0 then
+					toca = 0.07
+					local p = punta(j)
+					local mango = Marioneta.lugar(j, "Filo1", PUNO)
+					for i, f in { 0.9, 0.5 } do
+						Vfx.motas("FxLlamarada", CFrame.new(mango:Lerp(p, f)), { n = 1, color = if i == 1 then BRASA else SANGRE, color2 = if i == 1 then CLARA else VIVA, tam = { 4, 6.5, 4 }, vida = { 0.3, 0.45 }, vel = { 1, 5 }, abre = 180, sube = 6, giro = { -25, 25 }, brillo = 2.2, suma = 0.75 })
+					end
+				end
+				return true
+			end)
+		end },
 		{ t = -0.3, haz = function(j: Jefe)
 			sonar("acero", punta(j), 0.8, 0.7)
 		end },
@@ -943,6 +985,11 @@ acciones.tajo = {
 			local e: Suyo = j.propio
 			chispasDeTajo(j, g)
 			pisada(j, e.pies[1], 0.9)
+			-- el paso rompe el piso
+			local pie = V(e.pies[1].mundo.X, j.suelo.Position.Y + 0.42, e.pies[1].mundo.Z)
+			Pixel.losas(pie, 5, 1.8, 1, Pixel.OBSIDIANA, BRASA)
+			Vfx.piso("FxGrietas", pie, 2.5, 8, 1.2, BRASA, { entra = 0.08, brillo = 2.4, alfa = { 0, 0, 0.4, 1 } })
+			brasas(pie + V(0, 1, 0), 8, 22)
 			Dibujo.sacudir(0.7, pecho(j))
 			if g.d.latigo then
 				sonar("trueno", punta(j), 1.5, 0.8)
@@ -1029,6 +1076,10 @@ acciones.pisoton = {
 			e.pies[1].punta = 0
 			-- las grietas revientan por tramos, de dentro hacia fuera
 			local piso, giro = j.suelo.Position + V(0, 0.5, 0), j.suelo.Rotation
+			for _, grados in GRIETAS do
+				grieta(piso + giro * rumbo(grados) * 5, piso + giro * rumbo(grados) * 29, 2.2, 0.3, 1.1)
+			end
+			esquirlas(p, 5, 7, 1.1)
 			for i = 1, 3 do
 				task.delay(i * 0.1, function()
 					for _, grados in GRIETAS do
@@ -1114,11 +1165,22 @@ acciones.juicio = {
 			local piso = j.suelo.Position.Y
 			golpazo(V(p.X, piso + 0.42, p.Z), 14, 1.2, Pixel.BRASA)
 			Cine.impacto(p, BRASA)
+			-- una hoja de luz gigante cae con la espada
+			local pie = V(p.X, piso + 0.5, p.Z)
+			Vfx.raya("FxCintaLlama", pie + V(0, 46, 0), pie, 9, SANGRE, 0.3, { entra = 0.05, queda = 0.08, veces = 2, corre = 3, brillo = 1.8, suma = 0.7, color2 = HONDA })
+			Vfx.raya("FxCintaHaz", pie + V(0, 46, 0), pie, 3, CLARA, 0.22, { entra = 0.05, queda = 0.06, veces = 2, corre = 5, brillo = 2.6 })
+			if g.d.dir then -- y el piso se abre por los cuatro brazos antes de que asomen los picos
+				local dir: Vector3 = g.d.dir
+				local der = V(-dir.Z, 0, dir.X)
+				for _, x in { { dir, g.d.frente }, { -dir, g.d.atras }, { der, g.d.lados }, { -der, g.d.lados } } :: { { any } } do
+					grieta(pie, pie + x[1] * (x[2] or 20), 2.4, 0.09, 0.8)
+				end
+			end
 			sonar("hielo", p, 0.6, 1.2)
 			if g.d.dir then
 				brotar(e, cruzDe(g, 0, false), p, piso, g.d.duran or 6)
 				for _, q in cruzDe(g, 0, false) do
-					if Dibujo.azar:NextNumber() < 0.5 then
+					if Dibujo.azar:NextNumber() < 0.3 then
 						Pixel.cubos(V(q.X, piso + 1, q.Z), 1, Pixel.OBSIDIANA, 22, 0.8, 0.8, { material = Enum.Material.SmoothPlastic, sube = 1.5 })
 					end
 				end
@@ -1131,6 +1193,13 @@ acciones.juicio = {
 				local piso = j.suelo.Position.Y
 				golpazo(V(p.X, piso + 0.42, p.Z), 12, 1, Pixel.BRASA)
 				sonar("hielo", p, 0.75, 1.2)
+				local pie = V(p.X, piso + 0.5, p.Z)
+				local dir: Vector3 = CFrame.Angles(0, -rad(45), 0) * (g.d.dir :: Vector3)
+				local der = V(-dir.Z, 0, dir.X)
+				for _, d in { dir, -dir, der, -der } do
+					grieta(pie, pie + d * (g.d.lados or 20), 2.4, 0.09, 0.8)
+				end
+				Vfx.rayos(pie + V(0, 3, 0), 3, 11, VIVA, 0.26)
 				brotar(e, cruzDe(g, 45, true), p, piso, (g.d.duran or 6) - 0.8)
 			end
 		end },
@@ -1183,6 +1252,24 @@ acciones.ariete = {
 					end
 					Pixel.cubos(b.pos + V(0, 2, 0), 4, Pixel.OBSIDIANA, 26, 1, 0.8, { material = Enum.Material.SmoothPlastic, hacia = j.suelo.LookVector + V(0, 0.8, 0), abre = 0.7 })
 					sonar("hielo", b.pos, 0.9, 0.7)
+				end
+			end
+		end
+		if t > 0 and t < c then -- el frente de choque: una cuña delante del escudo y el piso arado a los lados
+			if t >= (g.d.surco or 0) then
+				g.d.surco = t + 0.1
+				local frente, der = j.suelo.LookVector, j.suelo.RightVector
+				local proa = j.suelo.Position + frente * 9 * j.k + V(0, 3, 0)
+				for _, s in { -1, 1 } do
+					local cola = proa - frente * 12 * j.k + der * s * 8 * j.k
+					Vfx.raya("FxCintaViento", proa, cola, 3.4, CLARA, 0.16, { entra = 0.04, queda = 0.05, brillo = 2, color2 = VIVA })
+					Vfx.raya("FxCintaLlama", proa - V(0, 2.4, 0), cola - V(0, 2.4, 0), 1.8, BRASA, 0.5, { entra = 0.04, queda = 0.2, brillo = 1.8, suma = 0.6, color2 = HONDA })
+				end
+				for _, s in { -1, 1 } do
+					local lado = proa + der * s * 5 * j.k - V(0, 2.4, 0)
+					Vfx.rachas(lado, (der * s - frente * 0.7 + V(0, 0.5, 0)).Unit, 3, 2.6, 40, 20, CLARA)
+					Pixel.cubos(lado, 1, Pixel.OBSIDIANA, 20, 0.9, 0.7, { material = Enum.Material.SmoothPlastic, hacia = (der * s + V(0, 0.9, 0)).Unit, abre = 0.3 })
+					Pixel.polvo(lado, 1, 1.8, 10)
 				end
 			end
 		end
@@ -1268,6 +1355,9 @@ acciones.choque = {
 			Pixel.cubos(p, 16, Pixel.OBSIDIANA, 40, 1.4, 1.3, { material = Enum.Material.SmoothPlastic, hacia = j.suelo.LookVector + V(0, 0.7, 0), abre = 0.8 })
 			Pixel.cubos(p, 10, Pixel.BRASA, 34, 0.8, 0.9)
 			Pixel.polvo(p - V(0, 2.5, 0), 14, 3, 30)
+			esquirlas(p, 9, 11, 1.5)
+			Vfx.rayos(p, 4, 15, CLARA, 0.28)
+			Vfx.piso("FxGrietas", p, 5, 15, 1.6, VIVA, { entra = 0.08, brillo = 2.4, alfa = { 0, 0, 0.4, 1 } })
 			sonar("choque", p, 0.55, 1.6)
 			sonar("rocas", p, 0.7, 1.3)
 			sonar("hielo", p, 0.5, 1.2)
@@ -1347,6 +1437,12 @@ acciones.circulo = {
 		{ t = 0, haz = function(j: Jefe, g: Gesto)
 			local p = j.suelo.Position
 			Pixel.barrido({ pos = p, dir = j.suelo.LookVector, angulo = 360, r0 = 10, r1 = 32, aviso = 0, dura = g.d.vuelta or 0.56, sentido = -1, tono = "BRASA" })
+			-- el anillo de llamas crece con la vuelta, y los eslabones al rojo dejan su reguero
+			local vu: number = g.d.vuelta or 0.56
+			local k = 32 / 13.4
+			Vfx.brota("AnilloFuego", CFrame.new(p.X, p.Y, p.Z), V(k, 0.55, k), { entra = vu, queda = 0.25, calor = 0.1, ardor = VIVA, sale = "apaga", desde = V(0.3, 0.4, 0.3) })
+			Vfx.piso("FxAro", p, 9, 32, vu + 0.15, SANGRE, { brillo = 1.9 })
+			Vfx.motas("FxCuadritos", CFrame.new(p + V(0, 1.5, 0)), { cada = 40, dura = vu, color = BRASA, color2 = CLARA, area = V(50, 0.5, 50), tam = { 1.6, 1.2, 0.2 }, vida = { 0.4, 0.8 }, vel = { 8, 22 }, abre = 40, cae = 40, giro = { 0, 360 }, brillo = 2.6, suma = 0.95 })
 			sonar("viento", p, 0.5, 1.5)
 			sonar("propulsor", p, 0.9, 1)
 		end },
@@ -1393,6 +1489,14 @@ acciones.tijera = {
 				for _, p in puntos do
 					local q = V(p.X, piso + 0.42, p.Z)
 					Pixel.cuadros(q, 16, Pixel.ESPECTRO, 0.4)
+					local giro = if tono < 0.9 then 45 else 0
+					Vfx.corte(q + V(0, 3, 0), 15, giro, MORADO, 0.2)
+					for _, a in { giro, giro + 90 } do
+						local d = CFrame.Angles(0, rad(a), 0) * V(0, 0, 13)
+						Vfx.raya("FxCintaEnergia", q - d, q + d, 3, MORADO, 0.4, { entra = 0.05, queda = 0.1, brillo = 2.2, color2 = LILA })
+					end
+					Vfx.piso("FxGrietas", q, 4, 10, 1, MORADO, { entra = 0.06, brillo = 2.2, alfa = { 0, 0, 0.4, 1 } })
+					almas(q + V(0, 1, 0), 7, 10)
 					Pixel.cubos(q + V(0, 1, 0), 6, Pixel.ESPECTRO, 22, 0.7, 0.6, { sube = 1.2, radio = 7 })
 					sonar("filo", q, tono, 1.3)
 					Dibujo.sacudir(0.5, q)
@@ -1470,6 +1574,8 @@ acciones.fase = {
 			sonar("golpazo", p, 0.75, 0.9)
 			Dibujo.sacudir(0.5, p)
 			Cine.oscurecer(pecho(j), BRASA, 2.4)
+			-- su sello arde en el piso mientras revienta la armadura
+			Vfx.piso("FxSelloGuerra", enPiso(j, 0, 0), 7, 24, 2.7, SANGRE, { entra = 0.7, gira = 1.2, brillo = 1.9, alfa = { 0.3, 0.1, 0.1, 0.1, 0.3, 1 } })
 		end },
 		{ t = -0.05, haz = function(j: Jefe)
 			sonar("zumbido", pecho(j), 0.5, 1.2)
@@ -1482,6 +1588,9 @@ acciones.fase = {
 			Pixel.onda(suelo, 4, 30, 70, Pixel.BRASA)
 			Pixel.cubos(p, 18, Pixel.OBSIDIANA, 44, 1.3, 1.4, { material = Enum.Material.SmoothPlastic })
 			Pixel.cubos(p, 16, Pixel.BRASA, 38, 0.9, 1)
+			esquirlas(p, 8, 12, 1.4)
+			Vfx.rayos(p, 5, 20, VIVA, 0.3)
+			Vfx.pilar(suelo, 4, 60, SANGRE, CLARA, 0.6)
 			sonar("explosion", p, 0.6, 1.6)
 			sonar("acero", p, 0.5, 1.4)
 			sonar("rugido", p, 0.42, 1.6)
@@ -1490,6 +1599,10 @@ acciones.fase = {
 		{ t = 0.9, haz = function(j: Jefe)
 			local p = Marioneta.lugar(j, "Torso", V(0, 21, 6))
 			Pixel.cubos(p, 8, Pixel.ESPECTRO, 16, 0.6, 0.9, { sube = 1 })
+			-- los brazos de sombra nacen entre almas
+			almas(p - V(0, 6, 0), 12, 12)
+			Vfx.espiral("FxCintaEnergia", enPiso(j, 0, 0), 7, 11, 28, 1.4, 2, 2.6, MORADO, LILA, 0.6, { entra = 0.5, brillo = 2 })
+			Vfx.halo(p, 16, MORADO, 0.6, 1.2)
 			sonar("magia", p, 0.6, 1.2)
 		end },
 		{ t = 1.72, haz = function(j: Jefe)
@@ -1598,13 +1711,35 @@ acciones.muerte = {
 			sonar("retumbo", p, 0.8, 1.2)
 			Dibujo.sacudir(0.8, p)
 		end },
-		{ t = -2.2, haz = function(j: Jefe)
+		{ t = -2.2, haz = function(j: Jefe, g: Gesto)
+			-- se le abren las grietas de la armadura: haces rojo sangre en abanico, y su sello ardiendo debajo
+			Vfx.piso("FxSelloGuerra", enPiso(j, 0, 0), 10, 20, 3.6, SANGRE, { entra = 0.5, gira = 0.9, brillo = 1.9, alfa = { 0.3, 0.1, 0.1, 0.2, 1 } })
+			local t, toca, n = 0, 0, 0
+			Pixel.animar(function(dt)
+				t += dt
+				if t >= 2.1 or j.gesto ~= g or not j.modelo.Parent then
+					return false
+				end
+				toca -= dt
+				if toca <= 0 then
+					toca = 0.19
+					n += 1
+					local p = pecho(j)
+					local giro = rad(((n * 67) % 160) - 80)
+					local sale = (j.suelo.Rotation * CFrame.Angles(0, giro, 0) * FRENTE + V(0, ((n * 29) % 17) / 10 - 0.4, 0)).Unit
+					Vfx.raya("FxCintaHaz", p, p + sale * (20 + (n * 7) % 12), 2.4, SANGRE, 0.5, { entra = 0.08, queda = 0.45, corre = 3, brillo = 2, suma = 0.85, w0 = 0.4, color2 = VIVA })
+					Vfx.chispas(p + sale * 3, sale, 4, 34, 30, CLARA, BRASA)
+					Vfx.estrella(p + sale * 3, 4, VIVA, 0.16)
+				end
+				return true
+			end)
 			soltarPiezas(j, { "Filo1", "Filo2", "Filo3", "Filo4", "Filo5" }, 9)
 			sonar("cadenas", punta(j), 0.7, 1.2)
 		end },
 		{ t = -1.7, haz = function(j: Jefe)
 			local p = Marioneta.lugar(j, "Torso", V(0, 24, 5))
 			Pixel.cubos(p, 12, Pixel.ESPECTRO, 14, 0.7, 1.2, { sube = 1.4, cae = -6, radio = 8 })
+			almas(p - V(0, 4, 0), 12, 12)
 			sonar("magia", p, 0.5, 1)
 		end },
 		{ t = -0.55, haz = function(j: Jefe)
@@ -1612,27 +1747,59 @@ acciones.muerte = {
 			Pixel.polvo(p, 12, 2.6, 16)
 			golpazo(p, 12, 0.9, Pixel.BRASA)
 			soltarPiezas(j, PLACAS[1], 12)
+			brasas(pecho(j), 14, 18)
+			Vfx.vaho(pecho(j), 6, 4, 1.4, CENIZA, HONDA, 0.15, 1)
+			-- de rodillas: su ejército sale de él en espiral
+			local pie = enPiso(j, 0, 0)
+			Vfx.espiral("FxCintaEnergia", pie, 8, 5, 30, 1.8, 3, 2.6, MORADO, LILA, 2, { entra = 1.1, brillo = 2 })
+			almasGrandes(pie + V(0, 3, 0), 8, 16, 1.8)
 		end },
 		{ t = -0.35, haz = function(j: Jefe)
 			soltarPiezas(j, PLACAS[2], 12)
+			brasas(pecho(j), 12, 16)
 		end },
 		{ t = -0.15, haz = function(j: Jefe)
 			soltarPiezas(j, PLACAS[3], 10)
+			brasas(pecho(j), 12, 16)
 		end },
 		{ t = 0.15, haz = function(j: Jefe)
 			sonar("latido", pecho(j), 0.7, 1.5)
+			almasGrandes(enPiso(j, 0, 0) + V(0, 3, 0), 7, 16, 1.8)
 		end },
 		{ t = 0.45, haz = function(j: Jefe)
 			sonar("latido", pecho(j), 0.6, 1.3)
+			almasGrandes(enPiso(j, 0, 0) + V(0, 3, 0), 7, 16, 1.8)
 		end },
 		{ t = 0.72, haz = function(j: Jefe)
 			sonar("latido", pecho(j), 0.5, 1.1)
+			almasGrandes(enPiso(j, 0, 0) + V(0, 3, 0), 7, 16, 1.8)
 		end },
 		{ t = 1.5, haz = function(j: Jefe)
 			local p = enPiso(j, 0, -12)
 			golpazo(p, 20, 1.4, Pixel.OBSIDIANA)
 			Pixel.onda(p, 3, 34, 40, { C3("#5A5560"), C3("#3A363E"), C3("#26232A"), C3("#17151A") })
 			Pixel.polvo(p, 22, 4, 30, { C3("#6A6670"), C3("#3A363E") })
+			esquirlas(p + V(0, 2, 0), 8, 12, 1.3)
+			brasas(p + V(0, 3, 0), 16, 26)
+			Vfx.piso("FxSelloGuerra", enPiso(j, 0, 0), 20, 16, 2.6, HONDA:Lerp(BRASA, 0.4), { entra = 0.2, gira = 0.3, brillo = 1.3, alfa = { 0.2, 0.3, 1 } })
+			-- revienta: columna roja que arriba se vuelve violeta, y una corona de picos que brotan y se rompen
+			local centro = enPiso(j, 0, -4)
+			Cine.impacto(centro, SANGRE)
+			Vfx.pilar(centro, 3.4, 34, SANGRE, CLARA, 0.7)
+			Vfx.pilar(centro + V(0, 30, 0), 2.6, 44, MORADO, LILA, 0.9)
+			Vfx.fogonazo(centro + V(0, 5, 0), 12, SANGRE, 0.3)
+			for i = 1, 8 do
+				local a = i / 8 * math.pi * 2
+				Pixel.pico(centro + V(math.cos(a) * 17, 0, math.sin(a) * 17), 9 + (i % 3) * 2, 3.2, 1.3, Pixel.OBSIDIANA, BRASA, i * 0.03)
+			end
+			-- y las últimas almas suben despacio de la armadura vacía
+			for i = 1, 3 do
+				task.delay(0.5 + i * 0.6, function()
+					if j.modelo.Parent then
+						Vfx.motas("FxAlma", CFrame.new(centro + V(0, 2, 0)), { n = 3, color = MORADO, color2 = BLANCA, area = V(9, 1, 9), tam = { 3, 4, 3 }, vida = { 1.8, 2.6 }, vel = { 3, 6 }, abre = 8, alfa = { 0, 0.15, 1 }, brillo = 2, suma = 0.85 })
+					end
+				end)
+			end
 			sonar("derrumbe", p, 0.7, 1.5)
 		end },
 	},
@@ -1716,5 +1883,8 @@ local function final(j: Jefe, _: string)
 	end)
 end
 
-local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4 }
+local Guion: Marioneta.Guion = {
+	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4,
+	usa = { kits = { "PoderFuego" }, dibujos = { "FxSelloGuerra", "FxCintaLlama", "FxCintaViento", "FxCintaEnergia", "FxCintaHaz", "FxLlamarada", "FxAlma", "FxCuadritos" } },
+}
 return Guion

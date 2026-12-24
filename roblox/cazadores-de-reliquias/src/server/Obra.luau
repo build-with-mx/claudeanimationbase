@@ -14,6 +14,10 @@ Obra.Color = {
 }
 local BLANCO, NEGRO = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 
+-- Los lugares apartados se cruzan tocando una pieza allá en el mapa y otra adentro (ver Viajes).
+export type Afuera = { entra: BasePart, vuelta: CFrame } -- la que se toca para ir, y dónde apareces al volver
+export type Adentro = { sale: BasePart, llegada: CFrame } -- la que se toca para volver, y dónde caes al llegar
+
 local carpeta: Folder
 -- Todo lo que se construya desde ahora va a esta carpeta.
 function Obra.en(f: Folder)

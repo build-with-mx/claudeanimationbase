@@ -44,6 +44,8 @@ V3.m = {
 	Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end,
 	Cross = function(a, b) return v3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end,
 	Lerp = function(a, b, t) return a + (b - a) * t end,
+	Min = function(a, b) return v3(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z)) end,
+	Max = function(a, b) return v3(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) end,
 }
 local Vector3 = { new = v3, zero = v3(), one = v3(1, 1, 1), xAxis = v3(1, 0, 0), yAxis = v3(0, 1, 0), zAxis = v3(0, 0, 1) }
 function Vector3.FromNormalId(cara)
@@ -1917,7 +1919,12 @@ function M.seguirEstelas()
 			lado = x.d.lado or "prueba"
 			local r = M.rastros[x] or {}
 			M.rastros[x] = r
-			table.insert(r, { t = T, a = mundoDe(q.Attachment0).Position, b = mundoDe(q.Attachment1).Position })
+			if q.Enabled == false then -- apagada no deja más rastro; al prenderla empieza uno nuevo
+				r.corte = true
+			else
+				if r.corte then table.clear(r) end
+				table.insert(r, { t = T, a = mundoDe(q.Attachment0).Position, b = mundoDe(q.Attachment1).Position })
+			end
 			while #r > 0 and T - r[1].t > q.Lifetime do table.remove(r, 1) end
 			lado = antes
 		end
@@ -2189,7 +2196,7 @@ function M.foto(opciones)
 			end
 		elseif clase == "Trail" and M.rastros[x] and #M.rastros[x] > 1 then
 			local puntos, total = {}, #M.rastros[x]
-			for i, r in M.rastros[x] do
+			for i, r in ipairs(M.rastros[x]) do -- (también guarda su marca de corte)
 				local f = math.clamp((T - r.t) / x.Lifetime, 0, 1)
 				local c, k = enSecuencia(x.Color, f), enSecuencia(x.WidthScale, f)
 				local medio, w = (r.a + r.b) / 2, r.a - r.b

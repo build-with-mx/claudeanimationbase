@@ -293,7 +293,7 @@ end
 
 -- ===== Lo que se mueve ===== : engranes que dan vueltas, metal que hierve y la chatarra que un jefe se lleva.
 type Engrane = { partes: { BasePart }, bases: { CFrame }, cf: CFrame, vel: Vector3, con: string, prisa: number, giro: number }
-type Hervor = { a: BasePart, b: BasePart, ca: Color3, cb: Color3 }
+type Hervor = { a: BasePart, b: BasePart, ca: Color3, cb: Color3, fa: Color3, fb: Color3, con: string? } -- sus dos colores, y los que toma si `con` se enoja
 export type Monton = { cf: CFrame, partes: { BasePart }, donde: Instance }
 -- Por lugar apartado ("" = el mapa): lo de un lugar que no se ve no se mueve.
 local engranes: { [string]: { Engrane } } = {}
@@ -302,6 +302,9 @@ local brillos: { [string]: { { p: BasePart, calma: Color3, furia: Color3 } } } =
 local montones: { [string]: { Monton } } = {}
 local llevados: { [string]: boolean } = {}
 local prisas: { [string]: boolean } = {} -- jefes enojados: con ellos los engranes corren
+local function lustre(c: Color3): number -- qué tan claro se ve
+	return c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+end
 
 local function animar(g: Guia, puestas: { BasePart })
 	local vel, con, suya = g.gira, g.con, g.suya
@@ -315,30 +318,40 @@ local function animar(g: Guia, puestas: { BasePart })
 		table.insert(lista, { partes = puestas, bases = bases, cf = g.cf, vel = vel, con = con, prisa = 0, giro = 0 })
 		engranes[lugar] = lista
 	end
-	if g.hierve then
-		local luces: { BasePart } = {}
-		for _, p in puestas do
-			if p.Material == Enum.Material.Neon then
-				table.insert(luces, p)
-			end
+	local luces: { BasePart }, oscura: number = {}, 1
+	for _, p in puestas do
+		if p.Material == Enum.Material.Neon then
+			table.insert(luces, p)
+			oscura = math.min(oscura, lustre(p.Color))
 		end
-		if #luces > 1 then
-			local lista = hervores[lugar] or {}
-			table.insert(lista, { a = luces[1], b = luces[2], ca = luces[1].Color, cb = luces[2].Color })
-			hervores[lugar] = lista
-		end
+	end
+	local hierve: Hervor? = nil
+	if g.hierve and #luces > 1 then
+		local a, b = luces[1], luces[2]
+		local h: Hervor = { a = a, b = b, ca = a.Color, cb = b.Color, fa = a.Color, fb = b.Color, con = nil }
+		local lista = hervores[lugar] or {}
+		table.insert(lista, h)
+		hervores[lugar], hierve = lista, h
 	end
 	for _, b in g.bloques do
 		for nombre, color in b:GetAttributes() do
 			local jefe = string.match(nombre, "^Furia_(.+)$")
 			if jefe and typeof(color) == "Color3" then
 				local lista = brillos[jefe] or {}
-				for _, p in puestas do
-					if p.Material == Enum.Material.Neon then
-						table.insert(lista, { p = p, calma = p.Color, furia = color })
-						if prisas[jefe] then
-							p.Color = color
+				for _, p in luces do -- la más clara de sus luces lo sigue siendo
+					local suya2 = if lustre(p.Color) > oscura + 0.15 then color:Lerp(Color3.new(1, 1, 1), 0.6) else color
+					if hierve and (p == hierve.a or p == hierve.b) then
+						hierve.con = jefe
+						if p == hierve.a then
+							hierve.fa = suya2
+						else
+							hierve.fb = suya2
 						end
+						continue
+					end
+					table.insert(lista, { p = p, calma = p.Color, furia = suya2 })
+					if prisas[jefe] then
+						p.Color = suya2
 					end
 				end
 				brillos[jefe] = lista
@@ -370,7 +383,9 @@ local function mover(dt: number)
 	if cuando > 0.22 then -- dos cuadros y ya: así se mueve el metal en los juegos de pixel art
 		cuando, volteado = 0, not volteado
 		for _, h in hervores[aqui] or {} do
-			h.a.Color, h.b.Color = if volteado then h.cb else h.ca, if volteado then h.ca else h.cb
+			local enojado = h.con and prisas[h.con]
+			local a, b = if enojado then h.fa else h.ca, if enojado then h.fb else h.cb
+			h.a.Color, h.b.Color = if volteado then b else a, if volteado then a else b
 		end
 	end
 end
@@ -647,6 +662,7 @@ local AIRE: { [string]: { Mota } } = {
 	Selva = { { dibujo = "Luciernaga", colores = { rgb(196, 255, 150), rgb(80, 240, 214) }, tam = 0.55, vida = 7, ritmo = 9, vel = 1.4, cae = Vector3.zero, luz = 1 } },
 	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS, Fundicion = HUMOS,
 	Alba = { { dibujo = "Rombo", colores = { rgb(255, 214, 160), rgb(255, 143, 163) }, tam = 0.4, vida = 8, ritmo = 8, vel = 1.2, cae = V(0.6, 0.5, 0.2), luz = 1 } },
+	Nido = { { dibujo = "Rombo", colores = { rgb(176, 168, 172), rgb(92, 86, 96) }, tam = 0.4, vida = 9, ritmo = 14, vel = 1, cae = V(0.5, -1.3, 0.3), luz = 0, gira = true }, BRASAS[1] }, -- ceniza que cae y brasas que suben
 }
 local nube: Part? = nil
 -- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.
@@ -751,7 +767,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion" } do
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

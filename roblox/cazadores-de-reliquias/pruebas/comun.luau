@@ -315,8 +315,8 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse" }
-	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Armas", "Equipo", "Hielo", "Golpe",
-		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDragon", "PoderFaraon", "PoderFuego", "PoderLuz", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
+	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
+		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderLuz", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do
@@ -471,6 +471,7 @@ local BASES = {
 	JefeGuerra = M.CFrame.new(306, 0, -260) * M.CFrame.Angles(0, math.rad(-90), 0),
 	JefeAlba = M.CFrame.new(-2000, 0, -560) * M.CFrame.Angles(0, math.rad(90), 0),
 	JefeAutomata = M.CFrame.new(2000, 0, -560) * M.CFrame.Angles(0, math.rad(-90), 0),
+	JefeFenix = M.CFrame.new(2000, 0, 560) * M.CFrame.Angles(0, math.rad(90), 0),
 }
 local function escenario(tipo, extras)
 	vestir(tipo)
@@ -527,7 +528,7 @@ local function escenario(tipo, extras)
 	end)
 	-- con el jefe, desde la cámara del jugador
 	quieto(0)
-	local atras = if tipo == "JefeAlba" then 38 elseif tipo == "JefeAutomata" then 36 else 52 -- su torre es más chica; en la Fundición más atrás está la jaula
+	local atras = if tipo == "JefeAlba" then 38 elseif tipo == "JefeAutomata" then 36 elseif tipo == "JefeFenix" then 44 else 52 -- su torre es más chica; en la Fundición más atrás está la jaula
 	ir(6, atras, 0, 0)
 	M.avanzar(1)
 	M.foto({ nombre = "jugador", gui = j })
