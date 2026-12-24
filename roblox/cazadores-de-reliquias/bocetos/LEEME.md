@@ -49,7 +49,7 @@ Por si se quieren más: Rey del Invierno (nieve) y una serpiente emplumada de ja
 
 ## La escalera de los nueve jefes
 
-Regla: cada uno es más difícil que el anterior para alguien de su nivel recomendado. Los cuatro que ya existen (Guardián, Alba, Faraón y Señor de la Guerra) están medidos; los demás son el punto de partida y se ajustan con `pruebas/escalera.luau` cuando entren (tiene que subir por lo menos 10% en cada escalón).
+Regla: cada uno es más difícil que el anterior para alguien de su nivel recomendado. Los cuatro que ya existen (Guardián, Alba, Faraón y Señor de la Guerra) están medidos; los demás son el punto de partida y se ajustan con `herramientas/simulador/medir_jefes.py` cuando entren (tiene que subir por lo menos 10% en cada escalón).
 
 | # | Jefe | Nivel | Vida | Daño | Qué lo hace más difícil que el anterior |
 |---|---|---|---|---|---|
