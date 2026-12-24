@@ -12,10 +12,10 @@ robot(j)
 M.avanzar(3)
 local e = J.estado(j)
 local usos = contarUsos()
-revisar("La barra de energía trae sus números desde el principio", (function() for _, q in M.foto({ gui = j, soloPantalla = true }) do if string.find(q.t, "⚡ %d+ / %d+") then return true end end return false end)())
+revisar("La barra de energía trae sus números desde el principio", (function() local n = 0 for _, q in M.foto({ gui = j, soloPantalla = true }) do if string.find(q.t or "", "^%d+ / %d+$") then n += 1 end end return n >= 3 end)())
 local function pantalla() return M.foto({ gui = j, soloPantalla = true }) end
 local function seVe(t) for _, q in pantalla() do if string.find(q.t, t, 1, true) then return q end end return nil end
-local function menuAbierto() return seVe("📖 Guía") ~= nil end
+local function menuAbierto() return seVe("Guía") ~= nil end
 local function pega(x, y)
 	M.avanzar(0.8)
 	local antes = usos(j)
@@ -26,7 +26,7 @@ end
 
 -- clic
 revisar("Clic en cualquier parte de la pantalla ataca, aunque ahí haya botones escondidos", pega(640, 360) and pega(900, 300) and pega(150, 420) and pega(640, 560))
-local b = seVe("🎒 Menú")
+local b = seVe("Menú")
 revisar("Clic sobre un botón nuestro o la barra de objetos no ataca", b ~= nil and not pega(b.x + b.w / 2, b.y + b.h / 2) and not pega(640, 690))
 M.pulsar(j, "Menu") M.avanzar(0.3)
 revisar("Con el menú abierto el clic no ataca", menuAbierto() and not pega(640, 360))
@@ -55,7 +55,7 @@ for _, x in { { "PC", 1280, 720, "KeyboardAndMouse" }, { "laptop", 1366, 768, "K
 	local encima, abierto = {}, false
 	for _, q in M.foto({ gui = k, soloPantalla = true }) do
 		if q.roblox or q.barra or q.t == M.SALTO then table.insert(encima, q.t) end
-		abierto = abierto or q.t == "📖 Guía"
+		abierto = abierto or q.t == "Guía"
 	end
 	if #encima > 0 or not abierto then revisar(`…nada de Roblox encima del menú en {x[1]}`, false, table.concat(encima, ", ")) end
 	M.salir(k)
@@ -190,7 +190,7 @@ revisar("…también en la zona de la palanca, si es un toque corto", toque(150,
 local total, durante = toque(560, 150, 2)
 revisar("Dejar el dedo quieto golpea sin parar hasta soltarlo", durante >= 3 and total == durante, `{durante} golpes`)
 revisar("Girar la cámara o caminar no golpea", toque(560, 150, 0.5, 60) == 0 and toque(150, 300, 0.5, 40) == 0 and toque(150, 300, 1) == 0)
-local bm = seVe("🎒")
+local bm = seVe("Menú")
 revisar("Tocar un botón o la barra de objetos no golpea", toque(bm.x + 10, bm.y + 10, 0.08) == 0 and (function() M.pulsar(j, "Menu") return true end)() and toque(422, 380, 0.08) == 0)
 UIS.PreferredInput = M.Enum.PreferredInput.KeyboardAndMouse
 

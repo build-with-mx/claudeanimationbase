@@ -7,6 +7,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 
 local Mochila = {}
 
@@ -44,6 +45,7 @@ local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 	if f and r then
 		t.Name = `{f.icono} {f.corto} {r.icono}{string.rep("★", estrellas)}`
 		t.ToolTip = `{f.nombre} · {r.nombre}`
+		t.TextureId = Imagenes.de("Icono_" .. id) or "" -- con dibujo, la barra de Roblox ya no escribe el nombre
 	end
 end
 

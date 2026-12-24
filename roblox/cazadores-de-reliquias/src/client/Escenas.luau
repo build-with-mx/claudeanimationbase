@@ -383,7 +383,7 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 	sonido("golpazo", p, 1.2)
 	Dibujo.sacudir(0.8, p)
 	if propio then
-		Cine.tarjeta("🔮 PODER UNIDO", Piezas.mayusculas(f.corto), r.icono .. " " .. r.nombre, c1, 2.2)
+		Cine.tarjeta("PODER UNIDO", Piezas.mayusculas(f.corto), r.nombre, c1, 2.2, familia)
 	end
 end
 
@@ -472,7 +472,7 @@ function Escenas.huye(personaje: Model?, familia: string, piedra: BasePart, hoja
 	sonido("zumbido", ojo, 0.6, 1)
 	Dibujo.sacudir(0.4, ojo)
 	if propio then
-		Cine.tarjeta("⚔️ LA ESPADA ESTÁ VIVA", Piezas.mayusculas(f.corto), "Véncela y será tuya", ROSA, H.Salta - H.Ojo + 0.3)
+		Cine.tarjeta("LA ESPADA ESTÁ VIVA", Piezas.mayusculas(f.corto), "Véncela y será tuya", ROSA, H.Salta - H.Ojo + 0.3)
 	end
 	for i = 1, 3 do
 		Dibujo.succion(ojo, 6, ROSA, MIEL, 5, 0.4)
@@ -568,7 +568,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	hasta(T.Cerca)
 	if propio then
 		Cine.fogonazo(c1, 0.35)
-		Cine.tarjeta(if Config.Escondidas[familia].guarda then "⚔️ LA VENCISTE: AHORA ES TUYA" else "🗝️ ARMA ESCONDIDA", Piezas.mayusculas(f.nombre), `{r.icono} {r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6)
+		Cine.tarjeta(if Config.Escondidas[familia].guarda then "LA VENCISTE: AHORA ES TUYA" else "ARMA ESCONDIDA", Piezas.mayusculas(f.nombre), `{r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6, familia)
 		sonido("victoria", nil, 0.85)
 	end
 	while os.clock() - inicio < T.Fin - 0.6 do -- chispas y plumas de luz cayendo

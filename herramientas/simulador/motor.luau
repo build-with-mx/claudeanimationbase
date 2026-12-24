@@ -131,6 +131,16 @@ CF.m = {
 		local n = math.sqrt(cx * cx + cy * cy + cz * cz + cw * cw)
 		return deCuat(x, y, z, cx / n, cy / n, cz / n, cw / n)
 	end,
+	ToAxisAngle = function(p)
+		local x, y, z, w = cuat(p)
+		if w < 0 then x, y, z, w = -x, -y, -z, -w end
+		local m = math.sqrt(x * x + y * y + z * z)
+		if m < 1e-9 then return v3(1, 0, 0), 0 end
+		return v3(x / m, y / m, z / m), 2 * math.atan2(m, w)
+	end,
+	ToOrientation = function(p) -- (x, y, z) de fromOrientation
+		return math.asin(math.clamp(-p.f, -1, 1)), math.atan2(p.c, p.i), math.atan2(p.d, p.e)
+	end,
 	FuzzyEq = function(p, q, e)
 		e = e or 1e-5
 		for _, k in { "x", "y", "z", "a", "b", "c", "d", "e", "f", "g", "h", "i" } do
@@ -234,6 +244,8 @@ V2.__mul = function(a, b) return if type(b) == "number" then v2(a.X * b, a.Y * b
 V2.__div = function(a, b) return if type(b) == "number" then v2(a.X / b, a.Y / b) else v2(a.X / b.X, a.Y / b.Y) end
 local ud = simple(UD, "UDim", { "Scale", "Offset" })
 local ud2 = simple(UD2, "UDim2", { "X", "Y" })
+UD2.__add = function(a, b) return ud2(ud(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset), ud(a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset)) end
+UD2.__sub = function(a, b) return ud2(ud(a.X.Scale - b.X.Scale, a.X.Offset - b.X.Offset), ud(a.Y.Scale - b.Y.Scale, a.Y.Offset - b.Y.Offset)) end
 local UDim2 = {
 	new = function(a, b, c, d) return ud2(ud(a, b), ud(c, d)) end,
 	fromScale = function(x, y) return ud2(ud(x, 0), ud(y, 0)) end,
@@ -456,7 +468,7 @@ local POR_CLASE = {
 		p.Rotation, p.ZIndex, p.AnchorPoint, p.BackgroundColor3, p.TextColor3, p.CanvasPosition, p.AutoLocalize = 0, 1, v2(0, 0), c3(0.64, 0.64, 0.64), c3(0, 0, 0), v2(0, 0), true
 	end,
 	TextLabel = function(p) p.Text = "Label" end,
-	ImageLabel = function(p) p.Image = "" end,
+	ImageLabel = function(p) p.Image, p.ImageTransparency, p.ImageColor3, p.ResampleMode, p.ImageRectOffset, p.ImageRectSize = "", 0, Color3.new(1, 1, 1), Enum.ResamplerMode.Default, v2(0, 0), v2(0, 0) end,
 	TextButton = function(p) p.Text, p.Modal = "Button", false end,
 	UIListLayout = function(p) p.SortOrder, p.FillDirection, p.HorizontalAlignment, p.Padding = Enum.SortOrder.Name, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, ud(0, 0) end,
 	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn = true, Enum.ZIndexBehavior.Global, true end,
@@ -502,7 +514,7 @@ local POR_CLASE = {
 		p.SkyboxOrientation, p.StarCount, p.CelestialBodiesShown, p.SunAngularSize, p.MoonAngularSize = v3(), 3000, true, 21, 11
 	end,
 	Player = function(p) p.DisplayName = "" end,
-	Tool = function(p) p.RequiresHandle, p.CanBeDropped, p.ManualActivationOnly, p.Enabled, p.ToolTip = true, true, false, true, "" end,
+	Tool = function(p) p.RequiresHandle, p.CanBeDropped, p.ManualActivationOnly, p.Enabled, p.ToolTip, p.TextureId = true, true, false, true, "", "" end,
 }
 M.instancias = 0
 M.trails = {}
@@ -1553,17 +1565,24 @@ function M.letrero(j, pieza)
 	return true
 end
 -- Toca un botón de la pantalla por su texto (sólo si se ve).
+-- El botón que dice eso; si ninguno, el que lleve adentro un letrero con exactamente ese texto.
 function M.tocar(j, texto)
-	for _, x in j.PlayerGui:GetDescendants() do
-		if x.d.clase == "TextButton" and string.find(x.Text, texto, 1, true) then
-			local ve, y = true, x
-			while y and y ~= j do
-				if y.d.p.Visible == false or (y.d.clase == "ScreenGui" and not y.Enabled) then ve = false end
-				y = y.d.padre
+	for vez = 1, 2 do
+		for _, x in j.PlayerGui:GetDescendants() do
+			local es = x.d.clase == "TextButton" and string.find(x.Text, texto, 1, true) ~= nil
+			if vez == 2 and x.d.clase == "TextButton" then
+				for _, h in x:GetChildren() do es = es or (h.d.clase == "TextLabel" and h.Text == texto) end
 			end
-			if ve then
-				for _, con in table.clone(senalDe(x.d, "Activated").c) do avisar(con) end
-				return x
+			if es then
+				local ve, y = true, x
+				while y and y ~= j do
+					if y.d.p.Visible == false or (y.d.clase == "ScreenGui" and not y.Enabled) then ve = false end
+					y = y.d.padre
+				end
+				if ve then
+					for _, con in table.clone(senalDe(x.d, "Activated").c) do avisar(con) end
+					return x
+				end
 			end
 		end
 	end
@@ -1727,7 +1746,9 @@ local function caja(g, px, py, pw, ph, esc)
 	local propia = g:FindFirstChildOfClass("UIScale")
 	local k = if propia then propia.Scale else 1
 	local tam, pos, ap = g.Size, g.Position, g.AnchorPoint
-	local w, h = (tam.X.Scale * pw + tam.X.Offset * esc) * k, (tam.Y.Scale * ph + tam.Y.Offset * esc) * k
+	local ref = g.d.p.SizeConstraint
+	local rw, rh = if ref == Enum.SizeConstraint.RelativeYY then ph else pw, if ref == Enum.SizeConstraint.RelativeXX then pw else ph
+	local w, h = (tam.X.Scale * rw + tam.X.Offset * esc) * k, (tam.Y.Scale * rh + tam.Y.Offset * esc) * k
 	local x, y = px + pos.X.Scale * pw + pos.X.Offset * esc - ap.X * w, py + pos.Y.Scale * ph + pos.Y.Offset * esc - ap.Y * h
 	local d = g.d.padre
 	local fila = d and d:FindFirstChildOfClass("UIListLayout")
@@ -1799,7 +1820,14 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
 				grad = if gr then degradado(gr) else false, clip = clip or false })
 		end
-		if not fuera and g.d.clase == "ImageLabel" and g.Image ~= "" then -- el dibujo de un botón del mando
+		local lamina = g.d.clase == "ImageLabel" and M.imagenes[g.Image]
+		if lamina then -- una casilla de una lámina propia
+			if not fuera then
+				local de, mide = g.ImageRectOffset, g.ImageRectSize
+				table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", lamina = lamina, casilla = { de.X, de.Y, mide.X, mide.Y }, suave = g.ResampleMode ~= Enum.ResamplerMode.Pixelated,
+					opaco = 1 - g.ImageTransparency, negro = g.ImageColor3.R < 0.1, luz = g.ImageColor3.R, nombre = g.Name, z = g.ZIndex, clip = clip or false })
+			end
+		elseif not fuera and g.d.clase == "ImageLabel" and g.Image ~= "" then -- el dibujo de un botón del mando
 			table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", t = string.match(g.Image, "xbox(%w+)") or "?", max = h * 0.5, bg = { 245, 245, 245, 1 }, tc = { 20, 20, 20, 1 }, r = w / 2, b = false, izq = false, p = 0.1, nombre = g.Name, z = g.ZIndex })
 		end
 		if g.d.clase == "ScrollingFrame" or g.d.p.ClipsDescendants then
@@ -1859,8 +1887,11 @@ local function pantallaDe(j)
 	local n = math.min(#todas, if vp.X >= 1024 or not servicios.UserInputService.TouchEnabled then 10 else 3) -- así de pocas enseña Roblox en una pantalla táctil angosta
 	for i = 1, n do
 		local t = todas[i]
-		local mano = t.Parent == j.Character
-		table.insert(lista, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65, y = vp.Y - 65, w = 60, h = 60, t = t.Name, max = 14, bg = { 31, 31, 31, 0.75 }, tc = { 255, 255, 255, 1 }, r = 6, b = if mano then { 255, 255, 255, 2 } else false, izq = false, p = 0.08, barra = true })
+		local mano, dibujo = t.Parent == j.Character, M.imagenes[t.TextureId]
+		table.insert(lista, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65, y = vp.Y - 65, w = 60, h = 60, t = if dibujo then "" else t.Name, max = 14, bg = { 31, 31, 31, 0.75 }, tc = { 255, 255, 255, 1 }, r = 6, b = if mano then { 255, 255, 255, 2 } else false, izq = false, p = 0.08, barra = true })
+		if dibujo then
+			table.insert(lista, { x = vp.X / 2 - n * 65 / 2 + (i - 1) * 65 + 6, y = vp.Y - 59, w = 48, h = 48, clase = "ImageLabel", lamina = dibujo, casilla = { 0, 0, 256, 256 }, suave = true, opaco = 1, negro = false, luz = 1, z = 1, clip = false })
+		end
 	end
 	return lista
 end

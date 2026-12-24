@@ -60,7 +60,7 @@ const forrar=(m,mat)=>{const b=baldosas[mat];if(!b)return m;m.metalness=0;m.roug
 const pintadas={};
 window.cargarCielos=async nombres=>{const L=new T.TextureLoader();for(const n of nombres){const t=await L.loadAsync('/imagenes/'+n+'.png').catch(()=>null);if(t){t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;pintadas[n]=t}}};
 const CARAS={Ft:[[0,0,-1],[1,0,0],[0,1,0]],Lf:[[1,0,0],[0,0,1],[0,1,0]],Bk:[[0,0,1],[-1,0,0],[0,1,0]],Rt:[[-1,0,0],[0,0,-1],[0,1,0]],Up:[[0,1,0],[0,0,1],[-1,0,0]],Dn:[[0,-1,0],[0,0,1],[1,0,0]]};
-const astroDe=h=>{const a=(h-12)*Math.PI/12,d=new T.Vector3(-Math.sin(a)*.9497,Math.cos(a)*.9497,.3132);return d.y<0?d.negate():d}; // la latitud de fábrica del juego
+const astroDe=h=>{const a=(h-12)*Math.PI/12,k=Math.cos(a)<0?-1:1;return new T.Vector3(-Math.sin(a)*.9497*k,Math.cos(a)*.9497*k,.3132)}; // medido en Roblox: el sol y, de noche, la luna; los dos se cargan hacia +Z
 function cieloPintado(s,ojo,c,h,bajo,bruma){const R=900,g=new T.Group(),plano=(t,o)=>new T.MeshBasicMaterial({map:t,color:new T.Color(.8,.8,.8),fog:false,toneMapped:false,depthWrite:false,depthTest:false,side:T.DoubleSide,...o});
  for(const [n,[N,U,V]] of Object.entries(CARAS)){const t=pintadas[c.caras[n]];if(!t)continue;const q=[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([u,v])=>[0,1,2].map(i=>(N[i]+U[i]*u+V[i]*v)*R));
   const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(q,3));G.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));G.setIndex([0,1,2,0,2,3]);const m=new T.Mesh(G,plano(t));m.renderOrder=-10;m.propia=1;g.add(m)}
@@ -159,7 +159,10 @@ window.dibujar=f=>{
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
  const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);
   if(t){const util=w*(1-2*(st.lados??st.pad??0)),[z,lineas]=st.fija?[st.max,renglones(t,util,st.max)]:escalar(t,util,h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':'left';e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t);if(partio)chicas.push('se parte «'+partio+'» en: '+t)}g.append(e)};const chicas=[];
- for(const q of f.gui){const est={background:q.bg?(q.grad?'linear-gradient('+(q.grad[0]+90)+'deg,'+q.grad.slice(1).map(([k,o])=>rgba([...q.bg.slice(0,3),q.bg[3]*o])+' '+k*100+'%').join(',')+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':'center',alignItems:q.arriba?'flex-start':'center',pad:q.p,lados:q.pl,max:q.max,fija:q.fija};
+ for(const q of f.gui){if(q.lamina){const im=(pintadas[q.lamina]||{}).image;if(!im)continue;const[ox,oy,rw,rh]=q.casilla,k=Math.min(q.w/rw,q.h/rh),e=document.createElement('div'),x=q.x+(q.w-rw*k)/2,y=q.y+(q.h-rh*k)/2;
+   Object.assign(e.style,{left:x+'px',top:y+'px',width:rw*k+'px',height:rh*k+'px',background:'url(/imagenes/'+q.lamina+'.png) '+(-ox*k)+'px '+(-oy*k)+'px / '+im.width*k+'px '+im.height*k+'px no-repeat',imageRendering:q.suave?'auto':'pixelated',opacity:q.opaco,filter:q.negro?'brightness(0)':q.luz<0.9?'brightness('+q.luz+')':'none'});
+   if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-y),Math.max(0,x+rw*k-cx-cw),Math.max(0,y+rh*k-cy-ch),Math.max(0,cx-x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}
+  const est={background:q.bg?(q.grad?'linear-gradient('+(q.grad[0]+90)+'deg,'+q.grad.slice(1).map(([k,o])=>rgba([...q.bg.slice(0,3),q.bg[3]*o])+' '+k*100+'%').join(',')+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':'center',alignItems:q.arriba?'flex-start':'center',pad:q.p,lados:q.pl,max:q.max,fija:q.fija};
   if(q.giro)est.transform='rotate('+q.giro+'deg)';if(q.clip){const[x,y,w,h]=q.clip;est.clipPath='inset('+[Math.max(0,y-q.y),Math.max(0,q.x+q.w-x-w),Math.max(0,q.y+q.h-y-h),Math.max(0,x-q.x)].map(v=>v+'px').join(' ')+')'}
   poner(q.tc?q.t:'',q.x,q.y,q.w,q.h,est)}
  return chicas;
@@ -187,7 +190,7 @@ const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
 const conMalla = [...new Set(cola.flatMap(([, , f]) => tiposDe(f.piezas)))];
-const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : [])]))].filter(Boolean);
+const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina)]))].filter(Boolean);
 const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage();

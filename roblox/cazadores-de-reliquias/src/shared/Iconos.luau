@@ -1,0 +1,77 @@
+--!strict
+-- Iconos de pixel art de la pantalla: una sola lámina («Iconos») y en qué casilla está cada dibujo.
+-- Se piden con Piezas.dibujo; si la lámina no está, en su lugar sale el emoji.
+local Imagenes = require(script.Parent.Imagenes)
+
+local COLUMNAS, LADO = 12, 64 -- cada casilla: 32 × 32 pixeles de dibujo, guardados al doble
+local ORDEN = {
+	-- los ataques 2, 3 y 4 de cada familia
+	"Espada2", "Espada3", "Espada4", "Lanza2", "Lanza3", "Lanza4", "Martillo2", "Martillo3", "Martillo4", "Alba2", "Alba3",
+	"Alba4", "Arco2", "Arco3", "Arco4", "Guadana2", "Guadana3", "Guadana4", "Dragon2", "Dragon3", "Dragon4", "Fuego2", "Fuego3",
+	"Fuego4", "Hielo2", "Hielo3", "Hielo4", "Rayo2", "Rayo3", "Rayo4", "Runas2", "Runas3", "Runas4", "Maldicion2", "Maldicion3",
+	"Maldicion4", "Sombra2", "Sombra3", "Sombra4", "Cosmos2", "Cosmos3", "Cosmos4",
+	-- botones
+	"Esquivar", "PasoVeloz", "Fijar", "Candado", "Menu",
+	-- armas y poderes
+	"Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra",
+	"Cosmos",
+	-- objetos
+	"PocionVida", "PocionEnergia", "Amuleto", "PiedraRegreso",
+	-- datos
+	"Vida", "Fuerza", "Poder", "Velocidad", "Energia", "Monedas", "Esencia", "Nivel", "Mision",
+	-- equipo
+	"Cabeza", "Hombros", "Espalda",
+	-- jefes
+	"JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios",
+	-- runas de jefe
+	"RunaPiedra", "RunaAlba", "RunaFaraon", "RunaAutomata", "RunaGuerra", "RunaFenix", "RunaLeviatan", "RunaDragon", "RunaDios",
+	-- rarezas
+	"Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal",
+	-- menú
+	"Cofre", "Altar", "Tienda", "Secretos", "Guia", "Exclusivo", "Ajustes", "Mejoras", "Pelea", "Rework",
+}
+local LUGAR: { [string]: Vector2 } = {}
+for i, nombre in ORDEN do
+	LUGAR[nombre] = Vector2.new((i - 1) % COLUMNAS, (i - 1) // COLUMNAS) * LADO
+end
+
+local Iconos = { Lado = Vector2.new(LADO, LADO), Orden = ORDEN }
+function Iconos.lamina(): string?
+	return Imagenes.de("Iconos")
+end
+function Iconos.lugar(nombre: string): Vector2?
+	return LUGAR[nombre]
+end
+
+-- La runa de un jefe: JefePiedra -> RunaPiedra.
+function Iconos.runa(jefe: string): string
+	return "Runa" .. string.sub(jefe, 5)
+end
+
+-- La gema de una rareza, por su número (ver Botin.Rarezas).
+local GEMAS = { "Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal" }
+function Iconos.rareza(n: number): string
+	return GEMAS[n]
+end
+
+-- Los textos que manda el servidor empiezan con un emoji: qué dibujo le toca a cada uno.
+local EMOJIS: { { string } } = {
+	{ "🗡️", "Espada" }, { "🔱", "Lanza" }, { "🔨", "Martillo" }, { "🌅", "Alba" }, { "🏹", "Arco" }, { "🌘", "Guadana" }, { "🌑", "Sombra" }, { "🐉", "Dragon" },
+	{ "🔥", "Fuego" }, { "❄️", "Hielo" }, { "⚡", "Rayo" }, { "🔶", "Runas" }, { "💀", "Maldicion" }, { "🌌", "Cosmos" },
+	{ "🔓", "Rework" }, { "🔒", "Candado" }, { "⭐", "Nivel" }, { "🪙", "Monedas" }, { "💠", "Esencia" }, { "📦", "Cofre" }, { "🗝️", "Secretos" },
+	{ "🔮", "Altar" }, { "☠️", "Pelea" }, { "🧪", "PocionVida" }, { "🔋", "PocionEnergia" }, { "🛡️", "Amuleto" }, { "🌀", "PiedraRegreso" }, { "🎯", "Mision" }, { "🏆", "Exclusivo" },
+	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
+	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" },
+}
+-- El dibujo con que empieza un texto y lo que queda sin su emoji.
+function Iconos.leer(t: string): (string?, string)
+	for _, e in EMOJIS do
+		local n = #e[1]
+		if string.sub(t, 1, n) == e[1] then
+			return e[2], (string.gsub(string.sub(t, n + 1), "^%s+", ""))
+		end
+	end
+	return nil, t
+end
+
+return Iconos

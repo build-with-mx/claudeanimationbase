@@ -64,6 +64,7 @@ table.insert(M.fisica, function(dt)
 	for j, r in robots do
 		local rz, h = raiz(j), hum(j)
 		if rz and h and h.Health > 0 and rz.Position.X == rz.Position.X then
+			local antes = rz.Position
 			volar(r, rz, h, dt)
 			local imp = rz:FindFirstChild("Impulso")
 			if imp then
@@ -93,6 +94,8 @@ table.insert(M.fisica, function(dt)
 					end
 				end
 			end
+			local v = plano(rz.Position - antes) / dt -- la velocidad que lleva: con ella se inclina el cuerpo y vuela la capa
+			rz.AssemblyLinearVelocity = v3(v.X, rz.AssemblyLinearVelocity.Y, v.Z)
 		end
 	end
 end)
@@ -394,7 +397,13 @@ local function sacarEscondida(id)
 	end
 	fin()
 end
+local function iconos() -- la lámina y el dibujo suelto de cada arma y poder (los de la barra)
+	local r = { "Iconos" }
+	for _, n in { "Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos" } do table.insert(r, "Icono_" .. n) end
+	return r
+end
 local function pantallas(ancho, alto, entrada)
+	M.ponerImagenes(iconos())
 	M.iniciar(FUENTES)
 	M.avanzar(1)
 	local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -454,6 +463,7 @@ local function vestir(...)
 	for _, c in M.CIELOS or {} do
 		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
 	end
+	table.move(iconos(), 1, 15, #imagenes + 1, imagenes)
 	M.ponerModelos(kits)
 	M.ponerImagenes(imagenes)
 end

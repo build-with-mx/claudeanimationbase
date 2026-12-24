@@ -294,7 +294,7 @@ function Jugadores.darExp(j: Player, cantidad: number)
 		if h and h.Health > 0 then
 			h.Health = h.MaxHealth
 		end
-		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! {p.puntos} puntos por repartir en el menú 🎒`, "nivel", "nivel")
+		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! {p.puntos} puntos por repartir en el menú`, "nivel", "nivel")
 		local pos = Jugadores.posicion(j)
 		if pos then
 			Combate.efecto("nivel", pos, { pos = pos })
@@ -396,7 +396,7 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 	local nuevo = false
 	for i = abiertos + 1, p.abiertos[familia] do
 		nuevo = true
-		Jugadores.aviso(j, `🔓 {f.corto} nivel {nivel}: ¡nuevo ataque! {f.habilidades[i].icono} {f.habilidades[i].nombre}`, "nivel")
+		Jugadores.aviso(j, `🔓 {f.corto} nivel {nivel}: ¡nuevo ataque! {f.habilidades[i].nombre}`, "nivel")
 	end
 	for i, hecho in p.reworks[familia] do
 		local r = Config.Reliquia.Rework[hecho + 1]
@@ -441,7 +441,7 @@ function Jugadores.mision(j: Player, id: string)
 	if p.avance >= (m.meta or 1) then
 		p.mision += 1
 		p.avance = 0
-		Jugadores.aviso(j, "✅ ¡Misión cumplida! +40 exp, +25 monedas", "bien")
+		Jugadores.aviso(j, "🎯 ¡Misión cumplida! +40 exp, +25 monedas", "bien")
 		p.monedas += 25
 		Jugadores.darExp(j, 40)
 		Jugadores.revisarMision(j)
@@ -611,7 +611,7 @@ function Jugadores.darRuna(j: Player, jefe: string)
 	local de = Config.Enemigos[jefe]
 	Remotos.Botin:FireClient(j, `runa|{jefe}|{nivel}`, false, if de then de.nombre else "")
 	if estrena then
-		Jugadores.aviso(j, "Póntela en el menú 🎒 → Equipo", "nivel")
+		Jugadores.aviso(j, "Póntela en el menú → Equipo", "nivel")
 	end
 	if nivel == 1 then
 		for _, otro in Players:GetPlayers() do
@@ -642,7 +642,7 @@ local function darObjetoAlAzar(j: Player, p: Datos.Partida)
 	else
 		local precio = Config.Objetos[Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)]].precio
 		p.monedas += precio
-		Jugadores.aviso(j, `🎒 Ya no te caben objetos: +{precio} 🪙`)
+		Jugadores.aviso(j, `🎒 Ya no te caben objetos: +{precio} monedas`)
 	end
 end
 
@@ -727,8 +727,8 @@ local function derrotaPvP(e: Estado)
 	publicar(e)
 	g.partida.victorias += 1
 	g.partida.monedas += botin
-	Jugadores.aviso(agresor, `⚔️ Venciste a {e.jugador.DisplayName} · +{botin} 🪙`, "nivel", "victoria")
-	Jugadores.aviso(e.jugador, `💀 Te venció {agresor.DisplayName} · −{botin} 🪙`, "mal", "derrota")
+	Jugadores.aviso(agresor, `⚔️ Venciste a {e.jugador.DisplayName} · +{botin} monedas`, "nivel", "victoria")
+	Jugadores.aviso(e.jugador, `💀 Te venció {agresor.DisplayName} · −{botin} monedas`, "mal", "derrota")
 	Jugadores.darExp(agresor, Config.PvP.Exp)
 	Jugadores.expVictoria(agresor, Config.Reliquia.ExpPorJugador, e.entidad.usos[agresor])
 end
@@ -1270,7 +1270,7 @@ local function equipar(j: Player, familia: unknown)
 	if Habilidades.Familias[familia].tipo == "arma" or familia == e.partida.poder then
 		Mochila.empunar(j, familia)
 	else
-		Jugadores.aviso(j, "Los poderes se cambian en el Altar del refugio 🔮", "mal")
+		Jugadores.aviso(j, "Los poderes se cambian en el Altar del refugio", "mal")
 	end
 end
 

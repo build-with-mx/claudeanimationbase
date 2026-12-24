@@ -573,10 +573,22 @@ apretar(hugo, "Runa del Escarabajo II", "Tocar para ponértela")
 revisar("Con más lugares, cada una al primero libre", atr(hugo, "Ranura1") == "JefePiedra" and atr(hugo, "Ranura2") == "JefeFaraon")
 apretar(hugo, "Runa de Guerra", "La suelta:")
 revisar("La que no tienes no se puede poner", atr(hugo, "Ranura3") == "")
-M.tocar(hugo, "🎲 Botín") M.avanzar(0.4)
+M.tocar(hugo, "Botín") M.avanzar(0.4)
 local function pct(p) return string.format("%.3g%%", p) end
 local reales = Botin.reales(Botin.tiradas("JefePiedra", 1.06, 0, 2, 1, true))
-revisar("Botín: una caja por jefe con los mismos números que sortean, ya con tu suerte", hay(hugo, "🪨 Runa de Roca: " .. pct(reales.runa)) and hay(hugo, "Su poder, ") and hay(hugo, pct(reales.poder)) and hay(hugo, "📦 Reliquia normal: " .. pct(reales.reliquia)) and hay(hugo, "🧥 Equipo: " .. pct(reales.equipo)) and hay(hugo, "🧪 Objeto: " .. pct(reales.objeto)) and hay(hugo, "ya cuentan la suerte de tus runas (×1.06)"), `{pct(reales.runa)} {pct(reales.poder)} {pct(reales.reliquia)} {pct(reales.equipo)} {pct(reales.objeto)}`)
+-- cada premio es una casilla: su dibujo, su nombre y su %
+local function casilla(nombre, cuanto)
+	for _, x in hugo.PlayerGui:GetDescendants() do
+		if x.d.clase == "TextLabel" and x.Text == nombre then
+			for _, y in x.Parent:GetChildren() do
+				if y ~= x and y.d.clase == "TextLabel" and y.Text == cuanto then return true end
+			end
+		end
+	end
+	return false
+end
+local suPoder = M.modulo("ReplicatedStorage/Compartido/Habilidades").Familias[Config.Enemigos.JefePiedra.jefe.poder].corto
+revisar("Botín: una caja por jefe con los mismos números que sortean, ya con tu suerte", casilla("Runa de Roca", pct(reales.runa)) and casilla(suPoder, pct(reales.poder)) and casilla("Reliquia", pct(reales.reliquia)) and casilla("Equipo", pct(reales.equipo)) and casilla("Objeto", pct(reales.objeto)) and hay(hugo, "ya cuentan la suerte de tus runas (×1.06)"), `{pct(reales.runa)} {pct(reales.poder)} {pct(reales.reliquia)} {pct(reales.equipo)} {pct(reales.objeto)}`)
 revisar("…y las reglas del grupo, el tope y el nivel de más", hay(hugo, "suerte ×2") and hay(hugo, "×0.75") and hay(hugo, "a lo más 2 por victoria") and hay(hugo, "más de 15 niveles"))
 h.partida.intentos.JefePiedra, h.partida.faltas.JefePiedra = 9, 8
 enServidor(function() J.cambiaronRunas(h) end)
@@ -659,7 +671,7 @@ M.avanzar(0.3)
 local paga = h.partida.monedas - monedas
 local esPrecio = false
 for _, id in Config.OrdenObjetos do esPrecio = esPrecio or paga == Config.Objetos[id].precio end
-revisar("Con los objetos al tope no te quedas sin nada: su precio en monedas, y se avisa", esPrecio and lleno_ == `🎒 Ya no te caben objetos: +{paga} 🪙` and atr(hugo, "Monedas") == h.partida.monedas, `{paga} · {lleno_}`)
+revisar("Con los objetos al tope no te quedas sin nada: su precio en monedas, y se avisa", esPrecio and lleno_ == `🎒 Ya no te caben objetos: +{paga} monedas` and atr(hugo, "Monedas") == h.partida.monedas, `{paga} · {lleno_}`)
 Botin.repartir, J.mision = repartir, mision
 
 revisar("Nadie vio un error", #M.errores == 0)

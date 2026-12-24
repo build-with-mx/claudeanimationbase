@@ -61,7 +61,7 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 		Jugadores.aviso(j, `Usa más {f.corto}: hace falta nivel {pide}`, "mal")
 		return
 	elseif p.monedas < r.monedas or p.esencias < r.esencias then
-		Jugadores.aviso(j, `Necesitas 🪙 {r.monedas} y 💠 {r.esencias} (las esencias las sueltan los jefes)`, "mal")
+		Jugadores.aviso(j, `Necesitas {r.monedas} monedas y {r.esencias} esencias (las sueltan los jefes)`, "mal")
 		return
 	end
 	p.monedas -= r.monedas
@@ -125,7 +125,7 @@ local function vincular(j: Player, familia: unknown)
 		return
 	end
 	if (pos - altar).Magnitude > Config.Altar.Radio then
-		Jugadores.aviso(j, "Los poderes sólo se cambian en el Altar del refugio 🔮", "mal")
+		Jugadores.aviso(j, "Los poderes sólo se cambian en el Altar del refugio", "mal")
 		return
 	end
 	-- Un exclusivo recién comprado se une la primera vez sin pagar monedas ni esperar.
@@ -136,7 +136,7 @@ local function vincular(j: Player, familia: unknown)
 			Jugadores.aviso(j, `El altar descansa: podrás cambiar de poder en {math.ceil(falta / 60)} min`, "mal")
 			return
 		elseif p.monedas < Config.Altar.Monedas then
-			Jugadores.aviso(j, `Cambiar de poder cuesta 🪙 {Config.Altar.Monedas}`, "mal")
+			Jugadores.aviso(j, `Cambiar de poder cuesta {Config.Altar.Monedas} monedas`, "mal")
 			return
 		end
 		p.monedas -= Config.Altar.Monedas

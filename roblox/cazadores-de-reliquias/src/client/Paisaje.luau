@@ -481,6 +481,17 @@ function Paisaje.aire(clima: string)
 			end
 		end)
 	end
+	-- Los rayos de luna del templo sólo se ven desde adentro: miden más que los muros y desde fuera parecen tubos blancos.
+	local mapa = workspace:FindFirstChild("Mapa")
+	for _, rayo in if mapa then mapa:GetChildren() else {} do
+		if rayo.Name == "RayoDeLuna" then
+			for _, v in rayo:GetChildren() do
+				if v:IsA("Beam") then
+					v.Enabled = clima == "Selva"
+				end
+			end
+		end
+	end
 	for _, m in AIRE[clima] or {} do
 		if not Imagenes.de(m.dibujo) then
 			continue

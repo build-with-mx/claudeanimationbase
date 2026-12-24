@@ -425,6 +425,8 @@ end
 local function quitar(g: GuiObject, t: number)
 	if g:IsA("TextLabel") then
 		animar(g, t, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	elseif g:IsA("ImageLabel") then
+		animar(g, t, { ImageTransparency = 1 })
 	else
 		animar(g, t, { BackgroundTransparency = 1 })
 	end
@@ -432,17 +434,27 @@ local function quitar(g: GuiObject, t: number)
 end
 
 -- Tarjeta con el nombre del arma: entra desde la izquierda.
-function Cine.tarjeta(arriba: string, nombre: string, abajo: string, color: Color3, dura: number)
+function Cine.tarjeta(arriba: string, nombre: string, abajo: string, color: Color3, dura: number, dibujo: string?)
 	local cosas: { GuiObject } = {}
+	local x = 0.05
+	if dibujo then -- cuadrado, a la izquierda de las letras: más arriba taparía el botón del menú
+		local lado = 0.21
+		local d = Piezas.dibujo(gui, dibujo, "", UDim2.fromScale(lado, lado), UDim2.fromScale(-0.2, 0.545))
+		d.SizeConstraint, d.ZIndex = Enum.SizeConstraint.RelativeYY, 8
+		animar(d, 0.45, { Position = UDim2.fromScale(x, 0.545) }, Enum.EasingStyle.Back)
+		table.insert(cosas, d)
+		local p = pantalla()
+		x += lado * p.Y / math.max(p.X, 1) + 0.012
+	end
 	for i, q in { { arriba, 0.042, 0.52, BLANCO }, { nombre, 0.125, 0.57, color }, { abajo, 0.055, 0.725, color:Lerp(BLANCO, 0.45) } } :: { { any } } do
-		local l = letrero(q[1], q[2], -0.05, q[3], 0.5, true)
+		local l = letrero(q[1], q[2], x - 0.1, q[3], 0.5, true)
 		l.TextColor3 = q[4]
 		task.delay(i * 0.09, function()
-			animar(l, 0.45, { Position = UDim2.fromScale(0.05, q[3]), TextTransparency = 0 }, Enum.EasingStyle.Quint)
+			animar(l, 0.45, { Position = UDim2.fromScale(x, q[3]), TextTransparency = 0 }, Enum.EasingStyle.Quint)
 		end)
 		table.insert(cosas, l)
 	end
-	local raya = Piezas.marco(gui, UDim2.fromScale(0, 0.006), UDim2.fromScale(0.05, 0.708), color)
+	local raya = Piezas.marco(gui, UDim2.fromScale(0, 0.006), UDim2.fromScale(x, 0.708), color)
 	raya.ZIndex = 8
 	animar(raya, 0.6, { Size = UDim2.fromScale(0.42, 0.006) }, Enum.EasingStyle.Quint)
 	table.insert(cosas, raya)

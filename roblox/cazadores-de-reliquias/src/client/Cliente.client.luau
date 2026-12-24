@@ -925,7 +925,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		local propio = d.quien == yo.UserId
 		if propio then
 			contra = os.clock() + 2
-			Interfaz.anunciar({ titulo = "✨ ¡Esquiva justa!", sub = "Tu siguiente golpe es el remate", color = Color3.fromRGB(255, 214, 90), dura = 1.6, grupo = "justa", urge = true })
+			Interfaz.anunciar({ titulo = "¡Esquiva justa!", icono = "Esquivar", sub = "Tu siguiente golpe es el remate", color = Color3.fromRGB(255, 214, 90), dura = 1.6, grupo = "justa", urge = true })
 		end
 		Efectos.justa(d.pos, personajeDe(d.quien), propio)
 	end,
@@ -1041,7 +1041,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Cine.derrota()
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
 				Interfaz.anunciar({
-					titulo = if vencidoPor then `💀 Te venció {vencidoPor}` else "💀 Caíste", sub = "Vuelves al refugio en un momento…",
+					titulo = if vencidoPor then `Te venció {vencidoPor}` else "Caíste", icono = "Pelea", sub = "Vuelves al refugio en un momento…",
 					color = Color3.fromRGB(255, 95, 85), dura = 3, grupo = "derrota", urge = true,
 				})
 			end)
@@ -1302,7 +1302,7 @@ while true do
 					Paisaje.aire(z.clima)
 					zonaActual = z.nombre
 					task.spawn(encuadrar, table.find(Config.Arenas, z) ~= nil)
-					Interfaz.zona(z.nombre, z ~= Config.Pueblo and z ~= Config.Ruinas)
+					Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)
 					Efectos.musica(clima.musica)
 				end
 				break

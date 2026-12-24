@@ -11,6 +11,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
@@ -51,11 +52,48 @@ local pestana = "Reliquias"
 local pintar: () -> ()
 local repintar: () -> ()
 
+-- Un icono cuadrado. `falta`: todavía no es tuyo, sale su silueta (o `falta` mismo, si no hay dibujos).
+local function icono(padre: Instance, nombre: string, emoji: string, x: number, y: number, lado: number, falta: string?): GuiObject
+	local d = Piezas.dibujo(padre, nombre, falta or emoji, UDim2.fromOffset(lado, lado), UDim2.fromOffset(x, y))
+	if falta then
+		Piezas.silueta(d)
+	end
+	return d
+end
+local function gema(padre: Instance, rareza: number, x: number, y: number, lado: number)
+	icono(padre, Iconos.rareza(rareza), Botin.Rarezas[rareza].icono, x, y, lado)
+end
+-- Lo que cuesta algo: la moneda (y la esencia) con su número, centrados en un pedazo del botón.
+local function precio(padre: Instance, x: number, y: number, ancho: number, alto: number, monedas: number, esencias: number?)
+	local cosas = { { "Monedas", "🪙", tostring(monedas) } }
+	if esencias then
+		table.insert(cosas, { "Esencia", "💠", tostring(esencias) })
+	end
+	local total = (#cosas - 1) * 8
+	for _, c in cosas do
+		total += alto + 3 + #c[3] * alto * 0.62
+	end
+	x += (ancho - total) / 2
+	for _, c in cosas do
+		icono(padre, c[1], c[2], x, y, alto)
+		texto(padre, c[3], UDim2.fromOffset(#c[3] * alto * 0.62, alto), UDim2.fromOffset(x + alto + 3, y), true)
+		x += alto + 11 + #c[3] * alto * 0.62
+	end
+end
 -- Un párrafo: ocupa los renglones que haga falta para que la letra no se achique. Devuelve dónde sigue lo demás.
+-- Si empieza con un emoji que tiene dibujo, el dibujo va a la izquierda.
 local RENGLON, POR_RENGLON = 20, 70
-local function linea(t: string, y: number, color: Color3?): number
-	local alto = math.ceil((utf8.len(t) or #t) / POR_RENGLON) * RENGLON
-	local l = texto(contenido, t, UDim2.fromOffset(W - 8, alto), UDim2.fromOffset(4, y), true)
+local function linea(entero: string, y: number, color: Color3?): number
+	local nombre: string?, t = nil, entero
+	if Iconos.lamina() then
+		nombre, t = Iconos.leer(entero)
+	end
+	local x = if nombre then 34 else 4
+	local alto = math.ceil((utf8.len(t) or #t) / (POR_RENGLON - x // 9)) * RENGLON
+	local l = texto(contenido, t, UDim2.fromOffset(W - 4 - x, alto), UDim2.fromOffset(x, y), true)
+	if nombre then
+		icono(contenido, nombre, "", 0, y + (alto - 28) / 2, 28)
+	end
 	l.TextYAlignment = Enum.TextYAlignment.Top
 	l.TextColor3 = color or CLARO
 	return y + alto + 5
@@ -104,13 +142,14 @@ function PINTORES.Reliquias(): number
 		local puesta = esActual(familia)
 		local b = boton(contenido, "", UDim2.fromOffset(160, 134), UDim2.fromOffset(((i - 1) % 4) * 168, y + math.floor((i - 1) / 4) * 144), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
 		borde(b, r.color, if puesta then 4 else 2)
-		texto(b, f.icono, UDim2.fromOffset(46, 44), UDim2.fromOffset(57, 5))
-		texto(b, f.nombre, UDim2.new(1, -12, 0, 19), UDim2.fromOffset(6, 50))
-		texto(b, `{r.icono} {r.nombre}`, UDim2.new(1, -12, 0, 17), UDim2.fromOffset(6, 71)).TextColor3 = r.color
+		icono(b, familia, f.icono, 52, 0, 56)
+		gema(b, reliquias[familia], 126, 4, 28)
+		texto(b, f.nombre, UDim2.new(1, -12, 0, 19), UDim2.fromOffset(6, 53))
+		texto(b, r.nombre, UDim2.new(1, -12, 0, 17), UDim2.fromOffset(6, 73)).TextColor3 = r.color
 		local pide = num("RelPide" .. familia)
 		texto(b, `Nivel {num("Rel" .. familia)}`, UDim2.fromOffset(62, 15), UDim2.fromOffset(10, 92), true)
 		Piezas.barra(b, UDim2.fromOffset(74, 8), UDim2.fromOffset(76, 96), f.color, if pide > 0 then num("RelExp" .. familia) / pide else 1)
-		texto(b, if puesta then "✅ La llevas" elseif f.tipo == "arma" then "Tocar para equipar" else "🔮 Se cambia en el altar", UDim2.new(1, -12, 0, 14), UDim2.fromOffset(6, 113)).TextColor3 = CLARO
+		texto(b, if puesta then "✅ La llevas" elseif f.tipo == "arma" then "Tocar para equipar" else "Se cambia en el altar", UDim2.new(1, -12, 0, 14), UDim2.fromOffset(6, 113)).TextColor3 = CLARO
 		alPulsar(b, function()
 			if f.tipo == "arma" then
 				Remotos.Equipar:FireServer(familia)
@@ -124,15 +163,21 @@ end
 
 -- Zona de mejoras: atributos con puntos de nivel, el nivel de cada arma y poder, y el rework de cada ataque.
 function PINTORES.Mejoras(): number
-	texto(contenido, `⭐ Puntos: {num("Puntos")}`, UDim2.fromOffset(200, 26), UDim2.fromOffset(4, 0), true).TextColor3 = ORO
-	texto(contenido, `🪙 {num("Monedas")}    💠 {num("Esencias")} esencias`, UDim2.fromOffset(300, 26), UDim2.fromOffset(W - 300, 0), true).TextColor3 = ORO
+	local function dato(nombre: string, emoji: string, t: string, x: number)
+		icono(contenido, nombre, emoji, x, -2, 30)
+		texto(contenido, t, UDim2.fromOffset(150, 26), UDim2.fromOffset(x + 34, 0), true).TextColor3 = ORO
+	end
+	dato("Nivel", "⭐", `Puntos: {num("Puntos")}`, 2)
+	dato("Monedas", "🪙", tostring(num("Monedas")), W - 330)
+	dato("Esencia", "💠", `{num("Esencias")} esencias`, W - 180)
 	local y = 32
 	for i, nombre in Config.Atributos do
 		local info = Config.InfoAtributos[nombre]
 		local f = caja(56, y + math.floor((i - 1) / 2) * 62, ((i - 1) % 2) * 336, 328)
 		local valor = num("Atr" .. nombre)
-		texto(f, `{info.icono} {info.nombre}  {valor}/{Config.TopeAtributo}`, UDim2.fromOffset(236, 26), UDim2.fromOffset(10, 4), true)
-		texto(f, info.texto, UDim2.fromOffset(244, 17), UDim2.fromOffset(12, 33), true).TextColor3 = CLARO
+		icono(f, if nombre == "Arma" then "Fuerza" else nombre, info.icono, 6, 6, 44)
+		texto(f, `{info.nombre}  {valor}/{Config.TopeAtributo}`, UDim2.fromOffset(196, 26), UDim2.fromOffset(56, 4), true)
+		texto(f, info.texto, UDim2.fromOffset(204, 17), UDim2.fromOffset(57, 33), true).TextColor3 = CLARO
 		local puede = num("Puntos") > 0 and valor < Config.TopeAtributo
 		local b = boton(f, "+", UDim2.fromOffset(56, 44), UDim2.new(1, -62, 0, 6), if puede then VERDE else GRIS)
 		b.Activated:Connect(function()
@@ -161,7 +206,9 @@ function PINTORES.Mejoras(): number
 		local lleva, pide = num("RelExp" .. familia), num("RelPide" .. familia)
 		local c = caja(124, y)
 		borde(c, f.color, if esActual(familia) then 3 else 1)
-		texto(c, `{f.icono} {f.nombre} {Botin.Rarezas[rareza].icono} · Nivel {nivel}`, UDim2.fromOffset(330, 26), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
+		icono(c, familia, f.icono, 6, 0, 40)
+		gema(c, rareza, 46, 5, 28)
+		texto(c, `{f.nombre} · Nivel {nivel}`, UDim2.fromOffset(266, 26), UDim2.fromOffset(78, 6), true).TextColor3 = f.color
 		texto(c, `+{math.floor(Config.danoNivel(nivel) * 100 + 0.5)}% de daño`, UDim2.fromOffset(110, 20), UDim2.fromOffset(352, 10), true)
 		Piezas.barra(c, UDim2.fromOffset(180, 12), UDim2.fromOffset(W - 192, 9), f.color, if pide > 0 then lleva / pide else 1)
 		texto(c, if pide > 0 then `{lleva} / {pide} para el nivel {nivel + 1}` else "Nivel máximo", UDim2.fromOffset(180, 16), UDim2.fromOffset(W - 192, 25), true).TextColor3 = CLARO
@@ -170,17 +217,20 @@ function PINTORES.Mejoras(): number
 			local abierto = i <= num("Abre" .. familia)
 			local rework = Config.reworkDe(yo:GetAttribute("Rework" .. familia), i)
 			local sig = Config.Reliquia.Rework[rework + 1]
-			texto(c, `{if abierto then h.icono else "🔒"} {h.nombre} {string.rep("★", rework)}`, UDim2.fromOffset(156, 19), UDim2.fromOffset(x, 50), true)
+			icono(c, if not abierto then "Candado" elseif i == 1 then familia else familia .. i, if abierto then h.icono else "🔒", x, 44, 30)
+			texto(c, `{h.nombre} {string.rep("★", rework)}`, UDim2.fromOffset(124, 19), UDim2.fromOffset(x + 33, 50), true)
 			if not abierto then
 				texto(c, `Se abre en nivel {Config.nivelQuePide(rareza, i, 0)}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
 			elseif not sig then
-				texto(c, "🌟 Despierto al máximo", UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = ORO
+				texto(c, "Despierto al máximo", UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = ORO
 			elseif nivel < Config.nivelQuePide(rareza, i, rework + 1) then
 				texto(c, `{sig.nombre} en nivel {Config.nivelQuePide(rareza, i, rework + 1)}`, UDim2.fromOffset(156, 16), UDim2.fromOffset(x, 82), true).TextColor3 = CLARO
 			else
 				local puede = num("Monedas") >= sig.monedas and num("Esencias") >= sig.esencias
-				local w = boton(c, `🌟 {sig.nombre}  🪙{sig.monedas} 💠{sig.esencias}`, UDim2.fromOffset(152, 42), UDim2.fromOffset(x, 74), if puede then Color3.fromRGB(190, 130, 40) else GRIS)
-				relleno(w, 0.12)
+				local w = boton(c, "", UDim2.fromOffset(152, 44), UDim2.fromOffset(x, 75), if puede then Color3.fromRGB(190, 130, 40) else GRIS)
+				icono(w, "Rework", "🌟", 14, 0, 24)
+				texto(w, sig.nombre, UDim2.fromOffset(94, 20), UDim2.fromOffset(42, 2), true)
+				precio(w, 0, 23, 152, 18, sig.monedas, sig.esencias)
 				alPulsar(w, function()
 					Remotos.Mejorar:FireServer(familia, i)
 				end)
@@ -198,7 +248,7 @@ local function deDonde(familia: string): string
 			return `Sólo lo suelta: {Config.Enemigos[tipo].nombre}`
 		end
 	end
-	return if Habilidades.Familias[familia].origen == "pase" then "Exclusivo 💎" else "Sale en cofres y jefes"
+	return if Habilidades.Familias[familia].origen == "pase" then "Exclusivo" else "Sale en cofres y jefes"
 end
 local function junto(): boolean -- ¿estoy en el altar?
 	local mapa, c = workspace:FindFirstChild("Mapa"), yo.Character
@@ -210,7 +260,7 @@ end
 function PINTORES.Poderes(): number
 	local falta = num("CambioPoder") - workspace:GetServerTimeNow()
 	local actual, cerca = Interfaz.equipada("poder"), junto()
-	local y = linea(`El poder se une a ti: sólo se cambia en el Altar del refugio. Cuesta 🪙 {Config.Altar.Monedas} y después el altar descansa {Config.Altar.Espera / 60} min.`, 0) + 3
+	local y = linea(`El poder se une a ti: sólo se cambia en el Altar del refugio. Cuesta {Config.Altar.Monedas} monedas y después el altar descansa {Config.Altar.Espera / 60} min.`, 0) + 3
 	local lista = {}
 	for _, con in { true, false } do
 		for _, familia in Habilidades.Orden do
@@ -222,27 +272,37 @@ function PINTORES.Poderes(): number
 	for _, familia in lista do
 		local f, rareza = Habilidades.Familias[familia], reliquias[familia]
 		local c = caja(76, y)
-		texto(c, if rareza then f.icono else "❔", UDim2.fromOffset(52, 52), UDim2.fromOffset(10, 12))
-		local titulo = texto(c, f.nombre .. (if rareza then ` {Botin.Rarezas[rareza].icono} · Nivel {num("Rel" .. familia)}` else ""), UDim2.fromOffset(400, 25), UDim2.fromOffset(72, 7), true)
+		icono(c, familia, f.icono, 6, 7, 62, if rareza then nil else "❔")
+		local titulo = texto(c, f.nombre .. (if rareza then ` · Nivel {num("Rel" .. familia)}` else ""), UDim2.fromOffset(if rareza then 370 else 400, 25), UDim2.fromOffset(if rareza then 106 else 76, 7), true)
 		titulo.TextColor3 = if rareza then f.color else GRIS:Lerp(BLANCO, 0.4)
-		texto(c, `{Habilidades.relacion(familia)}   ·   {if rareza then `{f.habilidades[4].icono} {f.habilidades[4].nombre}` else deDonde(familia)}`, UDim2.fromOffset(420, 18), UDim2.fromOffset(72, 40), true).TextColor3 = CLARO
+		texto(c, Habilidades.relacion(familia), UDim2.fromOffset(200, 18), UDim2.fromOffset(77, 43), true).TextColor3 = CLARO
+		if rareza then
+			gema(c, rareza, 74, 5, 29)
+			icono(c, familia .. "4", f.habilidades[4].icono, 284, 35, 34)
+		end
+		texto(c, if rareza then f.habilidades[4].nombre else deDonde(familia), UDim2.fromOffset(if rareza then 180 else 216, 18), UDim2.fromOffset(if rareza then 322 else 284, 43), true).TextColor3 = CLARO
 		if rareza then
 			borde(c, f.color, if familia == actual then 3 else 1)
-			local t, color, sirve = "🔮 Unir", Color3.fromRGB(110, 80, 190), true
+			local t, color, sirve, cuesta = "Unir", Color3.fromRGB(110, 80, 190), true, false
 			local estrena = Config.Pases[familia] ~= nil and num("Rel" .. familia) <= 1 and num("RelExp" .. familia) == 0
 			if familia == actual then
 				t, color, sirve = "✅ Unido a ti", VERDE, false
 			elseif not cerca then
 				t, color = "Ve al altar", GRIS
 			elseif actual and estrena then
-				t = "🔮 Unir gratis"
+				t = "Unir gratis"
 			elseif actual and falta > 0 then
 				t, color = `⏳ {math.ceil(falta / 60)} min`, GRIS
 			elseif actual then
-				t = `🔮 Unir  🪙 {Config.Altar.Monedas}`
+				t, cuesta = "", true
 			end
 			local b = boton(c, t, UDim2.fromOffset(150, 48), UDim2.new(1, -160, 0, 14), color)
-			relleno(b, 0.2)
+			if cuesta then
+				texto(b, "Unir", UDim2.fromOffset(52, 28), UDim2.fromOffset(12, 10))
+				precio(b, 64, 11, 84, 26, Config.Altar.Monedas)
+			else
+				relleno(b, 0.2)
+			end
 			if sirve then
 				alPulsar(b, function()
 					Remotos.Vincular:FireServer(familia)
@@ -291,7 +351,16 @@ local function pintarLugares(y: number): number
 		local runa = if i <= abiertos then Runas.Todas[jefe] else nil
 		local b = boton(contenido, "", UDim2.fromOffset(214, 60), UDim2.fromOffset((i - 1) * 224, y), if runa then Color3.fromRGB(70, 95, 60) else PANEL)
 		borde(b, if runa then runa.color else GRIS, if runa then 3 else 1)
-		texto(b, if runa then runa.icono elseif i > abiertos then "🔒" else "➕", UDim2.fromOffset(40, 40), UDim2.fromOffset(8, 10))
+		if runa then
+			icono(b, Iconos.runa(jefe), runa.icono, 5, 7, 46)
+		elseif i > abiertos then
+			icono(b, "Candado", "🔒", 6, 8, 44)
+		else -- un hueco donde cabe una
+			local hueco = marco(b, UDim2.fromOffset(38, 38), UDim2.fromOffset(9, 11), FONDO, 0.2)
+			redondo(hueco, 6)
+			borde(hueco, GRIS, 2)
+			texto(hueco, "+", UDim2.fromScale(1, 1), UDim2.new()).TextColor3 = CLARO
+		end
 		texto(b, if runa then Runas.titulo(jefe, num("Runa_" .. jefe)) elseif i > abiertos then `Lugar {i}` else "Lugar libre", UDim2.fromOffset(154, 24), UDim2.fromOffset(54, 8), true)
 		texto(b, if runa then "Tocar para quitarla" elseif i > abiertos then `Se abre en nivel {pide}` else "Toca una de abajo", UDim2.fromOffset(154, 18), UDim2.fromOffset(54, 34), true).TextColor3 = CLARO
 		alPulsar(b, function()
@@ -321,7 +390,10 @@ local function pintarRuna(jefe: string, y: number): number
 	local alto = 36 + #renglones * 23
 	local b = boton(contenido, "", UDim2.fromOffset(W, alto), UDim2.fromOffset(0, y), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
 	borde(b, if nivel > 0 then runa.color else GRIS, if puesta then 4 else 2)
-	texto(b, if nivel > 0 then runa.icono else "🔒", UDim2.fromOffset(44, 44), UDim2.fromOffset(10, 8))
+	local piedra = icono(b, Iconos.runa(jefe), if nivel > 0 then runa.icono else "🔒", 6, 6, 52)
+	if nivel == 0 then
+		Piezas.apagado(piedra)
+	end
 	texto(b, if nivel > 0 then Runas.titulo(jefe, nivel) else runa.nombre, UDim2.fromOffset(330, 24), UDim2.fromOffset(64, 6), true).TextColor3 = if nivel > 0 then runa.color else BLANCO
 	local quien = Config.Enemigos[jefe].nombre
 	texto(b, if puesta then "✅ Puesta (tocar para quitar)" elseif nivel > 0 then "Tocar para ponértela" else `La suelta: {quien}`, UDim2.fromOffset(250, 20), UDim2.fromOffset(W - 258, 8)).TextColor3 = if puesta then ORO else CLARO
@@ -363,14 +435,16 @@ function PINTORES.Equipo(): number
 		local info = Config.Enemigos[tipo]
 		local color = if info.elemento then Habilidades.Familias[info.elemento].color else ORO
 		local reales, falta = realesDe(tipo, 1 + num("SuerteRunas"))
-		linea(`{if info.jefe then info.jefe.icono else ""} {info.nombre} · {if falta then "pieza: " .. pct(reales.equipo) .. " por victoria" else "ya tienes sus piezas"}`, y, color)
+		icono(contenido, tipo, if info.jefe then info.jefe.icono else "", 0, y - 8, 34)
+		local quien = texto(contenido, `{info.nombre} · {if falta then "pieza: " .. pct(reales.equipo) .. " por victoria" else "ya tienes sus piezas"}`, UDim2.fromOffset(W - 48, 20), UDim2.fromOffset(40, y), true)
+		quien.TextColor3 = color
 		for i, puesto in Config.Puestos do
 			local ip = Config.InfoPuestos[puesto]
 			local tengo = equipo[puesto .. "|" .. tipo]
 			local puesta = txt("Puesto_" .. puesto) == tipo
 			local b = boton(contenido, "", UDim2.fromOffset(214, 92), UDim2.fromOffset((i - 1) * 224, y + 26), if puesta then Color3.fromRGB(70, 95, 60) else PANEL)
 			borde(b, if tengo then color else GRIS, if puesta then 4 else 2)
-			texto(b, if tengo then ip.icono else "🔒", UDim2.fromOffset(44, 44), UDim2.fromOffset(8, 10))
+			icono(b, ip.nombre, ip.icono, 5, 7, 50, if tengo then nil else "🔒")
 			texto(b, Config.Equipo[tipo][puesto], UDim2.fromOffset(150, 24), UDim2.fromOffset(58, 10), true)
 			texto(b, ip.texto, UDim2.fromOffset(150, 18), UDim2.fromOffset(58, 38), true).TextColor3 = CLARO
 			texto(b, if puesta then "✅ Puesto (tocar para quitar)" elseif tengo then "Tocar para ponértelo" else "Aún no la tienes", UDim2.fromOffset(196, 17), UDim2.fromOffset(9, 66), true).TextColor3 = if puesta then ORO else CLARO
@@ -393,8 +467,9 @@ function PINTORES.Secretos(): number
 		local r = Botin.Rarezas[info.rareza]
 		local c = caja(134, y)
 		borde(c, if tengo then f.color else r.color, if tengo then 3 else 1)
-		texto(c, if tengo then f.icono else "❔", UDim2.fromOffset(64, 64), UDim2.fromOffset(14, 14))
-		texto(c, `{r.icono} {r.nombre}`, UDim2.fromOffset(84, 18), UDim2.fromOffset(4, 88)).TextColor3 = r.color
+		icono(c, id, f.icono, 8, 6, 78, if tengo then nil else "❔")
+		gema(c, info.rareza, 4, 86, 24)
+		texto(c, r.nombre, UDim2.fromOffset(62, 18), UDim2.fromOffset(28, 89), true).TextColor3 = r.color
 		texto(c, if tengo then `{f.nombre} · ya es tuya` else "Arma escondida", UDim2.fromOffset(330, 25), UDim2.fromOffset(94, 8), true).TextColor3 = if tengo then f.color else ORO
 		local pista = texto(c, `«{info.pista}»`, UDim2.fromOffset(320, 84), UDim2.fromOffset(94, 38), true)
 		pista.TextWrapped = true
@@ -419,12 +494,13 @@ function PINTORES.Exclusivos(): number
 		local suyo = yo:GetAttribute("Pase" .. familia) == true
 		local c = caja(202, y)
 		borde(c, f.color, 2)
-		texto(c, f.icono, UDim2.fromOffset(74, 74), UDim2.fromOffset(14, 14))
+		icono(c, familia, f.icono, 6, 8, 90)
 		texto(c, `{f.nombre} · {if f.tipo == "arma" then "arma" else "poder"} exclusiv{if f.tipo == "arma" then "a" else "o"}`, UDim2.fromOffset(390, 28), UDim2.fromOffset(102, 8), true).TextColor3 = f.color
 		for i, h in f.habilidades do
-			texto(c, `{h.icono} {h.nombre}: {h.texto}`, UDim2.fromOffset(550, 21), UDim2.fromOffset(104, 40 + i * 26), true).TextColor3 = CLARO
+			icono(c, if i == 1 then familia else familia .. i, h.icono, 102, 37 + i * 26, 27)
+			texto(c, `{h.nombre}: {h.texto}`, UDim2.fromOffset(518, 21), UDim2.fromOffset(134, 40 + i * 26), true).TextColor3 = CLARO
 		end
-		texto(c, if f.tipo == "arma" then "⚖️ Equilibrada: sin ventajas ni debilidades" else "⚖️ Equilibrado: sin ventajas ni debilidades. Se une a ti en el Altar 🔮: la primera vez es gratis", UDim2.fromOffset(580, 19), UDim2.fromOffset(104, 173), true)
+		texto(c, if f.tipo == "arma" then "Equilibrada: sin ventajas ni debilidades" else "Equilibrado: sin ventajas ni debilidades. Se une a ti en el Altar: la primera vez es gratis", UDim2.fromOffset(580, 19), UDim2.fromOffset(104, 173), true)
 		if id ~= 0 and not precios[familia] then
 			precios[familia] = "…"
 			task.spawn(function()
@@ -451,19 +527,20 @@ end
 
 function PINTORES.Tienda(): number
 	linea(`🪙 {num("Monedas")} monedas · sólo funciona dentro del refugio`, 4, ORO)
-	local cosas: { { id: string, nombre: string, texto: string, precio: number } } = {}
+	local cosas: { { id: string, dibujo: string, emoji: string, nombre: string, texto: string, precio: number } } = {}
 	for _, id in Config.OrdenObjetos do
 		local o = Config.Objetos[id]
-		table.insert(cosas, { id = id, nombre = o.icono .. " " .. o.nombre, texto = o.texto, precio = o.precio })
+		table.insert(cosas, { id = id, dibujo = id, emoji = o.icono, nombre = o.nombre, texto = o.texto, precio = o.precio })
 	end
-	table.insert(cosas, { id = "CofreComun", nombre = "📦 Cofre común", texto = "Una reliquia al azar (mira la pestaña Botín)", precio = Config.Tienda.CofreComun })
-	table.insert(cosas, { id = "ReiniciarPuntos", nombre = "🔄 Reiniciar atributos", texto = "Te devuelve todos los puntos para repartirlos otra vez", precio = Config.Tienda.ReiniciarPuntos })
+	table.insert(cosas, { id = "CofreComun", dibujo = "Cofre", emoji = "📦", nombre = "Cofre común", texto = "Una reliquia al azar (mira la pestaña Botín)", precio = Config.Tienda.CofreComun })
+	table.insert(cosas, { id = "ReiniciarPuntos", dibujo = "Nivel", emoji = "🔄", nombre = "Reiniciar atributos", texto = "Te devuelve todos los puntos para repartirlos otra vez", precio = Config.Tienda.ReiniciarPuntos })
 	for i, x in cosas do
 		local f = caja(58, 34 + (i - 1) * 65)
-		texto(f, x.nombre, UDim2.fromOffset(440, 28), UDim2.fromOffset(14, 4), true)
-		texto(f, x.texto, UDim2.fromOffset(480, 18), UDim2.fromOffset(16, 35), true).TextColor3 = CLARO
-		local b = boton(f, "🪙 " .. x.precio, UDim2.fromOffset(120, 42), UDim2.new(1, -132, 0, 8), if num("Monedas") >= x.precio then VERDE else GRIS)
-		relleno(b, 0.15)
+		icono(f, x.dibujo, x.emoji, 6, 4, 50)
+		texto(f, x.nombre, UDim2.fromOffset(400, 28), UDim2.fromOffset(64, 4), true)
+		texto(f, x.texto, UDim2.fromOffset(450, 18), UDim2.fromOffset(65, 35), true).TextColor3 = CLARO
+		local b = boton(f, "", UDim2.fromOffset(120, 42), UDim2.new(1, -132, 0, 8), if num("Monedas") >= x.precio then VERDE else GRIS)
+		precio(b, 0, 7, 120, 28, x.precio)
 		alPulsar(b, function()
 			Remotos.Comprar:FireServer(x.id)
 		end)
@@ -481,23 +558,36 @@ local function cajaJefe(tipo: string, y: number, suerte: number): number
 	local f, runa = Habilidades.Familias[jefe.poder], Runas.Todas[tipo]
 	local reales, falta = realesDe(tipo, suerte)
 	local nivel = num("Runa_" .. tipo)
-	local c = caja(150, y)
+	local c = caja(190, y)
 	borde(c, f.color, 2)
-	local function renglon(t: string, dy: number, color: Color3?)
-		texto(c, t, UDim2.fromOffset(W - 20, 19), UDim2.fromOffset(10, dy), true).TextColor3 = color or BLANCO
+	icono(c, tipo, jefe.icono, 4, 0, 50)
+	texto(c, `{info.nombre} · nivel {jefe.nivel}`, UDim2.fromOffset(W - 80, 26), UDim2.fromOffset(60, 10), true).TextColor3 = f.color
+	-- Una casilla por cada cosa que puede soltar: qué es y con qué % te toca.
+	local va = 8
+	local function casilla(dibujo: string, emoji: string, nombre: string, cuanto: string)
+		local q = marco(c, UDim2.fromOffset(126, 54), UDim2.fromOffset(va, 52), FONDO, 0.35)
+		redondo(q, 8)
+		icono(q, dibujo, emoji, 2, 5, 44)
+		texto(q, nombre, UDim2.fromOffset(76, 18), UDim2.fromOffset(47, 5), true).TextColor3 = CLARO
+		texto(q, cuanto, UDim2.fromOffset(76, 23), UDim2.fromOffset(47, 25), true)
+		va += 131
 	end
-	texto(c, `{jefe.icono} {info.nombre} · nivel {jefe.nivel}`, UDim2.fromOffset(W - 20, 24), UDim2.fromOffset(10, 6), true).TextColor3 = f.color
-	local deRuna = if not runa then "" else `{runa.icono} {runa.nombre}: {if nivel < Runas.Maximo then pct(reales.runa) else "ya está en V"}   ·   `
-	local suyo = if Habilidades.Familias[jefe.poder].tipo == "arma" then "Ella misma" else "Su poder, " .. f.corto
-	renglon(`{deRuna}{f.icono} {suyo}: {if porGanar(tipo) then "segura la primera vez que la vences" else pct(reales.poder)}`, 34)
-	renglon(`📦 Reliquia normal: {pct(reales.reliquia)}   ·   🧥 Equipo: {if falta then pct(reales.equipo) else "ya lo tienes"}   ·   🧪 Objeto: {pct(reales.objeto)}`, 56)
-	renglon(if f.tipo == "arma" then "Ella y la reliquia salen de esta rareza:" else "Su poder y la reliquia salen de esta rareza:", 80, CLARO)
+	if runa then
+		casilla(Iconos.runa(tipo), runa.icono, runa.nombre, if nivel < Runas.Maximo then pct(reales.runa) else "ya en V")
+	end
+	casilla(jefe.poder, f.icono, if f.tipo == "arma" then "Ella misma" else f.corto, if porGanar(tipo) then "¡segura!" else pct(reales.poder))
+	casilla("Cofre", "📦", "Reliquia", pct(reales.reliquia))
+	casilla("Cabeza", "🧥", "Equipo", if falta then pct(reales.equipo) else "completo")
+	casilla("PocionVida", "🧪", "Objeto", pct(reales.objeto))
+	local que = if f.tipo == "arma" then "Ella y la reliquia salen de esta rareza" else "Su poder y la reliquia salen de esta rareza"
+	texto(c, que .. (if porGanar(tipo) then " (la primera vez que la vences, ella es segura):" else ":"), UDim2.fromOffset(W - 20, 18), UDim2.fromOffset(10, 112), true).TextColor3 = CLARO
 	for i, p in Botin.conSuerte(jefe.tabla, suerte) do
-		local r = Botin.Rarezas[i]
-		texto(c, `{r.icono} {if p > 0 then pct(p) else "–"}`, UDim2.fromOffset(78, 19), UDim2.fromOffset(10 + (i - 1) * 81, 101)).TextColor3 = r.color
+		gema(c, i, 8 + (i - 1) * 81, 133, 24)
+		texto(c, if p > 0 then pct(p) else "–", UDim2.fromOffset(50, 19), UDim2.fromOffset(34 + (i - 1) * 81, 135), true).TextColor3 = Botin.Rarezas[i].color
 	end
-	renglon(`💠 {jefe.esencias} esencias seguras (+{Config.Jefe.EsenciasDelMejor} si eres el mejor de la ronda), monedas y experiencia`, 124, CLARO)
-	return y + 158
+	icono(c, "Esencia", "💠", 8, 159, 26)
+	texto(c, `{jefe.esencias} esencias seguras (+{Config.Jefe.EsenciasDelMejor} si eres el mejor de la ronda), monedas y experiencia`, UDim2.fromOffset(W - 50, 19), UDim2.fromOffset(38, 162), true).TextColor3 = CLARO
+	return y + 198
 end
 
 function PINTORES.Probabilidades(): number
@@ -511,7 +601,8 @@ function PINTORES.Probabilidades(): number
 	local filas: { Frame } = {}
 	for i, r in Botin.Rarezas do
 		filas[i] = caja(26, 26 + (i - 1) * 29)
-		texto(filas[i], r.icono .. " " .. r.nombre, UDim2.fromOffset(130, 20), UDim2.fromOffset(8, 3), true).TextColor3 = r.color
+		gema(filas[i], i, 5, 0, 26)
+		texto(filas[i], r.nombre, UDim2.fromOffset(104, 20), UDim2.fromOffset(35, 3), true).TextColor3 = r.color
 	end
 	for c, col in columnas do
 		for i, p in Botin.conSuerte(col[1], suerte) do
@@ -520,12 +611,12 @@ function PINTORES.Probabilidades(): number
 	end
 	local y = 264
 	if suerte > 1 then
-		y = linea(`🍀 Todos estos % ya cuentan la suerte de tus runas (×{math.floor(suerte * 100 + 0.5) / 100}).`, y, ORO)
+		y = linea(`🔷 Todos estos % ya cuentan la suerte de tus runas (×{math.floor(suerte * 100 + 0.5) / 100}).`, y, ORO)
 	end
 	local salen: { string } = {}
 	for _, familia in Habilidades.Orden do
 		if not Habilidades.Familias[familia].origen then
-			table.insert(salen, Habilidades.Familias[familia].icono .. " " .. Habilidades.Familias[familia].corto)
+			table.insert(salen, Habilidades.Familias[familia].corto)
 		end
 	end
 	y = linea(`Primero sale la rareza y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una.`, y, ORO) + 4
@@ -534,12 +625,12 @@ function PINTORES.Probabilidades(): number
 	end
 	local g = Config.Jefe.Grupo
 	for _, t in {
-		`👥 Entre varios, cada quien sortea lo suyo y pesa su daño: el mejor de la ronda tiene suerte ×{g.Mejor}; los demás, de ×{g.Piso} a ×{g.Techo}; solo, ×1. Hay que quitarle al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida.`,
+		`🏆 Entre varios, cada quien sortea lo suyo y pesa su daño: el mejor de la ronda tiene suerte ×{g.Mejor}; los demás, de ×{g.Piso} a ×{g.Techo}; solo, ×1. Hay que quitarle al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida.`,
 		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
 		`Cada vez que un jefe no suelta su poder, esa probabilidad sube {Config.Jefe.SuertePorIntento}%. La de su runa sube lo que dice su tarjeta en Equipo.`,
 		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y los ataques que ya abrió. Si es igual o peor, se vende sola.",
-		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia 💠. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
+		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
 	} do
@@ -552,15 +643,16 @@ function PINTORES.Guia(): number
 	local y = linea("Cómo se pelea:", 0, ORO)
 	y = linea("👊 Toca la pantalla (clic en PC, R2 con mando) para dar tu golpe básico; déjala presionada para seguir golpeando. Los 3 botones son las habilidades de lo que llevas en la mano, arma o poder: tócalo en la barra de abajo para sacarlo (F en PC, L1/R1 con mando).", y)
 	y = linea("✨ Con el poder en la mano, de lejos lanzas tu poder y de cerca pegas con su propia arma.", y)
-	y = linea("🎯 Fija la mirada (Ctrl en PC, cruceta derecha con mando): tu personaje ve siempre hacia donde apunta la cámara, aunque camines de lado, y ahí salen tus ataques.", y) + 4
+	y = linea("👁️ Fija la mirada (Ctrl en PC, cruceta derecha con mando): tu personaje ve siempre hacia donde apunta la cámara, aunque camines de lado, y ahí salen tus ataques.", y) + 4
 	y = linea(`🔷 Runas: cada jefe suelta la suya, y sólo él. Póntelas en Equipo: 1 lugar al empezar, otro en nivel {Config.RanurasRuna[2]} y otro en nivel {Config.RanurasRuna[3]}. En la zona roja su fuerza cuenta la mitad y nunca se pierden al morir.`, y, ORO)
-	y = linea(`👥 Contra un jefe entre varios, cada quien recibe lo suyo. Quien más daño hace es el mejor de la ronda: suerte ×{Config.Jefe.Grupo.Mejor} y una esencia más.`, y) + 4
+	y = linea(`🏆 Contra un jefe entre varios, cada quien recibe lo suyo. Quien más daño hace es el mejor de la ronda: suerte ×{Config.Jefe.Grupo.Mejor} y una esencia más.`, y) + 4
 	y = linea("Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:", y, ORO)
 	local anchos = { 126, 74, 84, 84, 84, 100, 100 }
 	local function fila(f: GuiObject, dy: number, celdas: { string }, color: Color3?)
 		local x = 8
 		for i, celda in celdas do
-			local t = texto(f, celda, UDim2.fromOffset(anchos[i] - 4, 20), UDim2.fromOffset(x, dy), i == 1)
+			local mueve = if color and i == 1 then 27 else 0 -- deja lugar para la gema
+			local t = texto(f, celda, UDim2.fromOffset(anchos[i] - 4 - mueve, 20), UDim2.fromOffset(x + mueve, dy), i == 1)
 			t.TextColor3 = if color and i == 1 then color elseif color then BLANCO else ORO
 			Piezas.tope(t, 16)
 			x += anchos[i]
@@ -569,8 +661,10 @@ function PINTORES.Guia(): number
 	fila(contenido, y, { "Rareza", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
 	for r, info in Botin.Rarezas do
 		local n = Config.Reliquia.Niveles[r]
-		fila(caja(26, y + 22 + (r - 1) * 29), 3, {
-			`{info.icono} {info.nombre}`, `+{math.floor((info.dano - 1) * 100 + 0.5)}%`, `Nv {n[1][2]}`, `Nv {n[1][3]}`, `Nv {n[1][4]}`, `Nv {n[2][1]} a {n[2][4]}`, `Nv {n[3][1]} a {n[3][4]}`,
+		local f = caja(26, y + 22 + (r - 1) * 29)
+		gema(f, r, 5, 0, 26)
+		fila(f, 3, {
+			info.nombre, `+{math.floor((info.dano - 1) * 100 + 0.5)}%`, `Nv {n[1][2]}`, `Nv {n[1][3]}`, `Nv {n[1][4]}`, `Nv {n[2][1]} a {n[2][4]}`, `Nv {n[3][1]} a {n[3][4]}`,
 		}, info.color)
 	end
 	y += 28 + #Botin.Rarezas * 29
@@ -581,16 +675,18 @@ function PINTORES.Guia(): number
 		local cerca = f.cerca
 		local alto = if cerca then 160 else 136
 		local c = caja(alto, y)
-		local donde = if f.origen == "escondida" then "🗝️ Arma escondida" else deDonde(familia)
-		texto(c, `{f.icono} {f.nombre}   {Habilidades.relacion(familia)}   · {donde}`, UDim2.fromOffset(W - 24, 24), UDim2.fromOffset(12, 6), true).TextColor3 = f.color
+		local donde = if f.origen == "escondida" then "Arma escondida" else deDonde(familia)
+		icono(c, familia, f.icono, 6, 0, 36)
+		texto(c, `{f.nombre}   {Habilidades.relacion(familia)}   · {donde}`, UDim2.fromOffset(W - 60, 24), UDim2.fromOffset(46, 6), true).TextColor3 = f.color
 		for i, h in f.habilidades do
 			local recarga = if i == 1 then "básico" else `{h.espera} s`
 			local r = reliquias[familia]
-			local marca = if not r then `{i}.` elseif i <= num("Abre" .. familia) then "✅" else `🔒 Nv {Config.nivelQuePide(r, i, 0)}`
-			texto(c, `{marca}  {h.icono} {h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 10 + i * 24), true)
+			local marca = if not r then "" elseif i <= num("Abre" .. familia) then "✅ " else `🔒 Nv {Config.nivelQuePide(r, i, 0)} · `
+			icono(c, if i == 1 then familia else familia .. i, h.icono, 16, 8 + i * 24, 25)
+			texto(c, `{marca}{h.nombre} ({recarga}): {h.texto}`, UDim2.fromOffset(W - 62, 21), UDim2.fromOffset(46, 10 + i * 24), true)
 		end
 		if cerca and f.conjuro then
-			texto(c, `De cerca  {cerca.icono} {f.conjuro}: {string.lower(cerca.texto)}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 130), true).TextColor3 = CLARO
+			texto(c, `De cerca · {f.conjuro}: {string.lower(cerca.texto)}`, UDim2.fromOffset(W - 30, 21), UDim2.fromOffset(16, 130), true).TextColor3 = CLARO
 		end
 		y += alto + 10
 	end
@@ -722,20 +818,23 @@ function PINTORES.Pruebas(): number
 	return y + math.ceil((n + 1) / 3) * 43
 end
 
-local PESTANAS = {
-	{ "Reliquias", "🗡️ Reliquias" }, { "Mejoras", "🔨 Mejoras" }, { "Poderes", "🔮 Poderes" }, { "Equipo", "🧥 Equipo" }, { "Secretos", "🗝️ Secretos" },
-	{ "Exclusivos", "💎 Exclusivos" }, { "Tienda", "🛒 Tienda" }, { "Probabilidades", "🎲 Botín" }, { "Guia", "📖 Guía" }, { "Ajustes", "⚙️ Ajustes" },
+local PESTANAS = { -- cuál, cómo se llama, su dibujo y su emoji
+	{ "Reliquias", "Reliquias", "Fuerza", "🗡️" }, { "Mejoras", "Mejoras", "Mejoras", "🔨" }, { "Poderes", "Poderes", "Altar", "🔮" }, { "Equipo", "Equipo", "Cabeza", "🧥" },
+	{ "Secretos", "Secretos", "Secretos", "🗝️" }, { "Exclusivos", "Exclusivos", "Exclusivo", "💎" }, { "Tienda", "Tienda", "Tienda", "🛒" }, { "Probabilidades", "Botín", "Cofre", "🎲" },
+	{ "Guia", "Guía", "Guia", "📖" }, { "Ajustes", "Ajustes", "Ajustes", "⚙️" },
 }
 if Remotos.Probar then
-	table.insert(PESTANAS, { "Pruebas", "🧪 Pruebas" })
+	table.insert(PESTANAS, { "Pruebas", "Pruebas", "PocionEnergia", "🧪" })
 end
 local pestanas: { [string]: TextButton } = {}
+local rotulos: { [string]: { dibujo: GuiObject, letras: TextLabel } } = {}
 local columna = marco(menu, UDim2.new(), UDim2.fromOffset(12, 14))
 for _, p in PESTANAS do
-	local b = boton(columna, p[2], UDim2.new(), UDim2.new(), PANEL)
-	relleno(b, 0.16)
-	b.TextScaled, b.TextWrapped = false, true
+	local b = boton(columna, "", UDim2.new(), UDim2.new(), PANEL)
+	local letras = texto(b, p[2], UDim2.new(), UDim2.new())
+	letras.TextScaled = false
 	pestanas[p[1]] = b
+	rotulos[p[1]] = { dibujo = Piezas.dibujo(b, p[3], p[4], UDim2.new(), UDim2.new()), letras = letras }
 	alPulsar(b, function()
 		ir(p[1])
 	end)
@@ -765,15 +864,23 @@ local function ajustar()
 	contenido.Position = UDim2.fromOffset(172 + extra, 14)
 	local filas = math.ceil(#PESTANAS / n)
 	-- La letra va a la medida: con TextScaled, Roblox parte las palabras largas («Exclusivo-s») para usar una más grande.
-	-- «💎 Exclusivos» mide 5.5 veces el tamaño de la letra; en dos columnas el dibujo va arriba y la palabra sola mide 4.3.
-	local util, renglon = ((148 + extra) / n - 3) * 0.88, ((alto - 25) / filas - 6) * 0.68
-	local letra = if n == 2 then math.min(util / 4.3, renglon / 2) else math.min(util / 5.5, renglon)
+	-- La más larga, «Exclusivos», mide 4.3 veces el tamaño de la letra. En una columna el dibujo va a la izquierda; en dos, arriba.
+	local mide, grueso = (148 + extra) / n - 3, (alto - 25) / filas - 5.5
+	local lado = if n == 2 then grueso * 0.6 else math.min(grueso * 0.9, 38)
+	local letra = if n == 2 then math.min((mide - 10) / 4.3, grueso * 0.32) else math.min((mide - lado - 18) / 4.3, grueso * 0.6)
 	for i, p in PESTANAS do
-		local b = pestanas[p[1]]
+		local b, r = pestanas[p[1]], rotulos[p[1]]
 		b.Size = UDim2.new(1 / n, if n == 2 then -3 else 0, 1 / filas, -5.5)
 		b.Position = UDim2.new((i - 1) % n / n, (i - 1) % n * 3, math.floor((i - 1) / n) / filas, 0)
-		b.TextSize = letra
-		b.TextXAlignment = if n == 2 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+		r.letras.TextSize = letra
+		r.letras.TextXAlignment = if n == 2 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+		if n == 2 then
+			r.dibujo.Size, r.dibujo.Position = UDim2.new(1, 0, 0, lado), UDim2.fromOffset(0, grueso * 0.04)
+			r.letras.Size, r.letras.Position = UDim2.new(1, 0, 0, grueso * 0.34), UDim2.fromOffset(0, grueso * 0.63)
+		else
+			r.dibujo.Size, r.dibujo.Position = UDim2.fromOffset(lado, lado), UDim2.new(0, 6, 0.5, -lado / 2)
+			r.letras.Size, r.letras.Position = UDim2.new(1, -lado - 14, 1, 0), UDim2.fromOffset(lado + 12, 0)
+		end
 	end
 end
 ajustar()

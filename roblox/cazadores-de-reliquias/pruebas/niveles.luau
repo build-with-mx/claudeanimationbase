@@ -45,9 +45,10 @@ revisar("El servidor tampoco los deja (trampas)", usos(j) == 0)
 -- se sube peleando: la experiencia sale del daño hecho de verdad
 local x = enemigoCerca(raiz(j).Position)
 teletransportar(j, x.Position.X, x.Position.Z + 7) mirar(j, x.Position) M.avanzar(0.2)
-local vida = x:GetAttribute("Vida")
+local function vidaDeTodos() local s = 0 for _, q in M.modulo("ServerScriptService/Juego/Enemigos").lista() do s += q.vida end return s end -- el tajo puede alcanzar a dos
+local vida = vidaDeTodos()
 mirar(j, x.Position) atacar(j, 1) M.avanzar(0.5)
-local hecho = vida - x:GetAttribute("Vida")
+local hecho = vida - vidaDeTodos()
 revisar("Pegar da experiencia a la reliquia", hecho > 0 and atr(j, "RelExpEspada") == math.floor(hecho * Config.Reliquia.ExpPorDano + 1e-6), `{hecho} de daño, {atr(j, "RelExpEspada")} exp`)
 local niveles = {}
 for _, meta in { 2, 5, 9 } do

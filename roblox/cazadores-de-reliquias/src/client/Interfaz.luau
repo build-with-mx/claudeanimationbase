@@ -13,6 +13,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
@@ -56,25 +57,31 @@ end
 
 -- ===== Panel de estado =====
 local estado = marco(lienzo, UDim2.fromOffset(270, 102), UDim2.fromOffset(12, 10))
-local tituloNivel = texto(estado, "Nivel 1", UDim2.fromOffset(150, 24), UDim2.new(), true)
-local monedas = texto(estado, "🪙 0", UDim2.fromOffset(115, 24), UDim2.fromOffset(155, 0), true)
+local tituloNivel = Piezas.renglon(estado, "Nivel", "⭐", "Nivel 1", UDim2.fromOffset(150, 24), UDim2.new())
+local monedas = Piezas.renglon(estado, "Monedas", "🪙", "0", UDim2.fromOffset(115, 24), UDim2.fromOffset(155, 0))
 monedas.TextColor3 = ORO
-local function barra(y: number, alto: number, color: Color3): (Frame, TextLabel)
+local function barra(y: number, alto: number, color: Color3, icono: string?, emoji: string?): (Frame, TextLabel)
 	local f = marco(estado, UDim2.new(1, 0, 0, alto), UDim2.fromOffset(0, y), FONDO, 0.15)
 	redondo(f, 7)
 	local r = marco(f, UDim2.fromScale(1, 1), UDim2.new(), color)
 	redondo(r, 7)
+	if icono and emoji then
+		Piezas.dibujo(f, icono, emoji, UDim2.fromOffset(alto + 4, alto + 4), UDim2.fromOffset(2, -2))
+		return r, texto(f, "", UDim2.new(1, -alto - 18, 1, -4), UDim2.fromOffset(alto + 12, 2), true)
+	end
 	return r, texto(f, "", UDim2.new(1, -12, 1, -4), UDim2.fromOffset(6, 2), true)
 end
-local vida, vidaTxt = barra(28, 26, Color3.fromRGB(215, 60, 60))
-local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235))
+local vida, vidaTxt = barra(28, 26, Color3.fromRGB(215, 60, 60), "Vida", "❤️")
+local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235), "Energia", "⚡")
 local exp, expTxt = barra(82, 19, Color3.fromRGB(235, 180, 60))
 
 -- ===== Misión y anuncios =====
 -- Comparten UN solo lugar, hasta arriba de la pantalla, y los anuncios pasan de uno en uno: nada se atraviesa mientras peleas.
 local mision = marco(lienzo, UDim2.fromOffset(430, 52), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
 redondo(mision, 10)
-local misionTxt = texto(mision, "", UDim2.new(1, -20, 1, -8), UDim2.fromOffset(10, 4)) -- caben dos renglones: en celular se tiene que leer
+local misionDibujo = Piezas.dibujo(mision, "Mision", "🎯", UDim2.new(0, 38, 0.74, 0), UDim2.fromScale(0, 0.13))
+misionDibujo.Position += UDim2.fromOffset(8, 0)
+local misionTxt = texto(mision, "", UDim2.new(1, -62, 1, -8), UDim2.fromOffset(52, 4)) -- caben dos renglones: en celular se tiene que leer
 local misionTope = Piezas.tope(misionTxt, 26)
 local cartel = marco(lienzo, UDim2.fromOffset(430, 52), UDim2.new(0.5, 0, 0, 10), FONDO, 0.08)
 cartel.ZIndex = 10 -- encima del menú, que va en 5
@@ -84,10 +91,12 @@ local cartelBorde = borde(cartel, ORO, 2.5)
 local cartelTxt = texto(cartel, "", UDim2.new(1, -20, 1, -8), UDim2.fromOffset(10, 4))
 local cartelTope = Piezas.tope(cartelTxt, 26)
 local cartelSub = texto(cartel, "", UDim2.new(1, -20, 0.38, -2), UDim2.new(0, 10, 0.6, -2))
+local cartelDibujo = Piezas.dibujo(cartel, "Nivel", "", UDim2.new(0, 44, 0.84, 0), UDim2.new(0, 8, 0.08, 0))
 local tiraY = 10 -- dónde quedan (ver `acomodar`)
 
 export type Anuncio = {
 	titulo: string, sub: string?, color: Color3, dura: number,
+	icono: string?, -- si no se dice, el del emoji con que empiece el título
 	grupo: string?, -- uno nuevo del mismo grupo cambia al anterior en vez de formarse detrás
 	urge: boolean?, -- pasa al frente de la fila
 	fugaz: boolean?, -- un «no se puede»: el siguiente le quita el lugar
@@ -100,8 +109,22 @@ local desde, dura, pasando = 0, 0, false
 local function pintarAnuncio(a: Anuncio)
 	local sub = a.sub or ""
 	visto, desde, dura = a, os.clock(), a.dura
-	cartelTxt.Text, cartelSub.Text = a.titulo, sub
-	cartelTxt.Size = if sub == "" then UDim2.new(1, -20, 1, -8) else UDim2.new(1, -20, 0.6, -5)
+	local icono, titulo = a.icono, a.titulo
+	local suyo, resto = Iconos.leer(titulo)
+	if cartelDibujo:IsA("TextLabel") then
+		icono = nil -- sin la lámina se queda el emoji del texto
+	elseif suyo then
+		icono, titulo = icono or suyo, resto
+	end
+	cartelDibujo.Visible = icono ~= nil
+	if icono then
+		Piezas.cambiar(cartelDibujo, icono, "")
+	end
+	local x = if icono then 58 else 10
+	cartelTxt.Text, cartelSub.Text = titulo, sub
+	cartelTxt.Position, cartelSub.Position = UDim2.fromOffset(x, 4), UDim2.new(0, x, 0.6, -2)
+	cartelTxt.Size = if sub == "" then UDim2.new(1, -x - 10, 1, -8) else UDim2.new(1, -x - 10, 0.6, -5)
+	cartelSub.Size = UDim2.new(1, -x - 10, 0.38, -2)
 	cartelBorde.Color, cartelSub.TextColor3 = a.color, a.color:Lerp(BLANCO, 0.25)
 	if a.alSalir then
 		a.alSalir()
@@ -175,11 +198,19 @@ function Interfaz.avisar(t: string, tipo: string, grupo: string?)
 		grupo = grupo, urge = mal, fugaz = mal, caduca = if mal then os.clock() + 2 else nil,
 	})
 end
-function Interfaz.zona(nombre: string, peligro: boolean)
-	Interfaz.anunciar({
-		titulo = (if peligro then "☠️ " else "📍 ") .. nombre, color = if peligro then COLORES.mal else ORO, dura = 1.7,
-		grupo = "zona", caduca = os.clock() + 5,
-	})
+-- Al entrar a un lugar: con la cara de su jefe, o el mapa si no hay peligro.
+function Interfaz.zona(z: Config.Zona, peligro: boolean)
+	local icono, titulo = if peligro then "Pelea" else "Secretos", z.nombre
+	if Iconos.lamina() then
+		titulo = string.match(titulo, "^%S+%s+(.+)$") or titulo -- sin su emoji
+	end
+	for _, tipo in Config.OrdenJefes do
+		local j = Config.Enemigos[tipo].jefe
+		if j and j.zona == z then
+			icono = tipo
+		end
+	end
+	Interfaz.anunciar({ titulo = titulo, icono = icono, color = if peligro then COLORES.mal else ORO, dura = 1.7, grupo = "zona", caduca = os.clock() + 5 })
 end
 
 -- Sin energía no hay letrero: parpadea su barra.
@@ -204,7 +235,8 @@ redondo(jefe, 9)
 local jefeBorde = borde(jefe, ORO, 2)
 local jefeVida = marco(jefe, UDim2.fromScale(1, 1), UDim2.new(), ORO)
 redondo(jefeVida, 9)
-local jefeTxt = texto(jefe, "", UDim2.new(1, -20, 1, -10), UDim2.fromOffset(10, 5))
+local jefeTxt = texto(jefe, "", UDim2.new(1, -96, 1, -10), UDim2.fromOffset(48, 5))
+local jefeDibujo = Piezas.dibujo(jefe, "JefePiedra", "", UDim2.fromOffset(50, 50), UDim2.new(0, -6, 0.5, -25)) -- se sale un poco de la barra
 jefe.Visible = false
 -- `abierto`: tiene la guardia abierta; la barra lo dice y se pone dorada mientras dure. `cerrado`: se cubre y no le entra nada.
 function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?, cerrado: boolean?)
@@ -216,7 +248,8 @@ function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?,
 		jefeBorde.Thickness = if abierto or cerrado then 4 else 2
 		jefeVida.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.35)
 		jefeVida.Size = UDim2.fromScale(math.clamp(v / math.max(max, 1), 0, 1), 1)
-		jefeTxt.Text = if cerrado then `🚫 {info.jefe.cubre or "Se cubre"}: ¡no le pegues!   {math.ceil(v)} / {math.ceil(max)}` elseif abierto then `💥 ¡Guardia abierta! Pégale ahora   {math.ceil(v)} / {math.ceil(max)}` else `{info.jefe.icono} {info.nombre}   {math.ceil(v)} / {math.ceil(max)}`
+		Piezas.cambiar(jefeDibujo, tipo :: string, info.jefe.icono)
+		jefeTxt.Text = if cerrado then `{info.jefe.cubre or "Se cubre"}: ¡no le pegues!   {math.ceil(v)} / {math.ceil(max)}` elseif abierto then `¡Guardia abierta! Pégale ahora   {math.ceil(v)} / {math.ceil(max)}` else `{info.nombre}   {math.ceil(v)} / {math.ceil(max)}`
 	end
 end
 
@@ -224,7 +257,7 @@ end
 -- Un solo grupo de botones: el de lo que llevas en la mano, arma o poder. El golpe básico no tiene botón (tocar la pantalla, clic o R2).
 -- En celular y tablet rodean el botón de saltar de Roblox; en PC y con mando van en fila, abajo a la derecha.
 type Ranura = {
-	boton: TextButton, sombra: Frame, telon: UIGradient, icono: TextLabel, tecla: TextLabel, mando: ImageLabel, tiempo: TextLabel,
+	boton: TextButton, sombra: Frame, telon: UIGradient, icono: GuiObject, tecla: TextLabel, mando: ImageLabel, tiempo: TextLabel,
 	borde: UIStroke, esquinas: { UICorner }, pulso: UIScale, falta: number,
 }
 local acciones = marco(lienzo, UDim2.fromScale(1, 1), UDim2.new())
@@ -238,12 +271,12 @@ local function dibujoMando(padre: Instance, tam: number, pos: UDim2): ImageLabel
 	i.Parent = padre
 	return i
 end
-local function ranura(padre: Instance): Ranura
+local function ranura(padre: Instance, nombre: string, emoji: string): Ranura
 	local b = boton(padre, "", UDim2.fromOffset(64, 64), UDim2.new(), PANEL)
 	b.AnchorPoint = Vector2.new(0.5, 0.5)
 	b.AutoButtonColor = false -- al apretarlo late
 	local filo = borde(b, ORO, 2)
-	local icono = texto(b, "", UDim2.fromScale(0.62, 0.62), UDim2.fromScale(0.19, 0.12))
+	local icono = Piezas.dibujo(b, nombre, emoji, UDim2.fromScale(0.7, 0.7), UDim2.fromScale(0.15, 0.08))
 	local sombra = marco(b, UDim2.fromScale(1, 1), UDim2.new(), Color3.new(0, 0, 0), 0.35)
 	redondo(sombra, 12)
 	sombra.Visible = false
@@ -286,16 +319,16 @@ local function latir(r: Ranura, desde: number, t: number, espera: number)
 	r.pulso.Scale = desde
 	TweenService:Create(r.pulso, TweenInfo.new(t, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, espera), { Scale = 1 }):Play()
 end
-local habilidades: { Ranura } = { ranura(acciones), ranura(acciones), ranura(acciones) } -- los ataques 2, 3 y 4
-local esquiva = ranura(acciones)
-esquiva.icono.Text = "👟"
+local habilidades: { Ranura } = {} -- los ataques 2, 3 y 4
+for i = 1, 3 do
+	habilidades[i] = ranura(acciones, "Candado", "🔒")
+end
+local esquiva = ranura(acciones, "Esquivar", "👟")
 -- Paso veloz: sale al aprenderlo (Config.PasoVeloz.Nivel).
-local veloz = ranura(acciones)
-veloz.icono.Text = "💫"
+local veloz = ranura(acciones, "PasoVeloz", "💫")
 veloz.boton.Visible = false
 -- Fijar la mirada: tu personaje ve siempre hacia donde ve la cámara, aunque camines de lado.
-local fija = ranura(acciones)
-fija.icono.Text = "🎯"
+local fija = ranura(acciones, "Fijar", "🎯")
 -- La mira va en su propia pantalla, sin márgenes: el centro de lo que ve la cámara no es el centro de lo que deja libre Roblox.
 local mira = marco(Piezas.pantalla("Mira", 1, Enum.ScreenInsets.None), UDim2.fromOffset(9, 9), UDim2.fromScale(0.5, 0.5), BLANCO, 0.15)
 mira.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -314,14 +347,19 @@ Interfaz.fijado(false)
 local placa = marco(acciones, UDim2.fromOffset(284, 36), UDim2.new(), FONDO, 0.2)
 redondo(placa, 16)
 local placaBorde = borde(placa, GRIS, 2)
-local placaTxt = texto(placa, "", UDim2.new(1, -28, 0, 22), UDim2.fromOffset(14, 3))
+local placaTxt = texto(placa, "", UDim2.new(1, -84, 0, 22), UDim2.fromOffset(42, 3))
+local placaDibujo = Piezas.dibujo(placa, "Espada", "", UDim2.fromOffset(40, 40), UDim2.fromOffset(2, -3))
+local placaGema = Piezas.dibujo(placa, "Comun", "", UDim2.fromOffset(28, 28), UDim2.new(1, -36, 0, 1))
 local placaNivel = Piezas.barra(placa, UDim2.new(1, -36, 0, 5), UDim2.fromOffset(18, 27), ORO, 0)
 local placaEscala = Instance.new("UIScale")
 placaEscala.Parent = placa
 
-local botonMenu = boton(lienzo, "🎒 Menú", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
-relleno(botonMenu, 0.14)
-local puntito = texto(botonMenu, "", UDim2.fromOffset(30, 30), UDim2.new(1, -14, 0, -14))
+local botonMenu = boton(lienzo, "", UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 120), Color3.fromRGB(150, 100, 50))
+local menuDibujo = Piezas.dibujo(botonMenu, "Menu", "🎒", UDim2.fromScale(0.36, 0.9), UDim2.fromScale(0.03, 0.05))
+local menuTxt = texto(botonMenu, "Menú", UDim2.fromScale(0.54, 0.7), UDim2.fromScale(0.41, 0.15))
+local puntito = marco(botonMenu, UDim2.fromOffset(20, 20), UDim2.new(1, -11, 0, -9), Color3.fromRGB(235, 60, 60)) -- hay puntos por repartir
+redondo(puntito, 10)
+borde(puntito, BLANCO, 2)
 local menuMando = dibujoMando(botonMenu, 34, UDim2.new(1, 6, 0.5, -17))
 Interfaz.botones = {
 	habilidades = { habilidades[1].boton, habilidades[2].boton, habilidades[3].boton } :: { GuiButton },
@@ -337,7 +375,7 @@ local MANDO = { Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonL
 -- Las misiones dicen [poder], [golpe] o [menu]: aquí se cambia por lo que toca en cada aparato.
 local PISTAS: { [string]: { [string]: string } } = {
 	pc = { poder = "(tecla 2 o F)", golpe = "haz clic para golpear", menu = "(tecla M)" },
-	tactil = { poder = "(tócalo en la barra de abajo)", golpe = "toca la pantalla para golpear", menu = "(botón 🎒)" },
+	tactil = { poder = "(tócalo en la barra de abajo)", golpe = "toca la pantalla para golpear", menu = "(botón Menú)" },
 	mando = { poder = "(L1/R1)", golpe = "aprieta R2 para golpear", menu = "(cruceta abajo)" },
 }
 local function aparato(): string
@@ -357,9 +395,8 @@ filaObjetos.Parent = objetos
 local fichas: { [string]: Ranura } = {}
 Interfaz.objetos = {} :: { [string]: TextButton }
 for i, id in Config.OrdenObjetos do
-	local r = ranura(objetos)
+	local r = ranura(objetos, id, Config.Objetos[id].icono)
 	r.boton.LayoutOrder = i
-	r.icono.Text = Config.Objetos[id].icono
 	r.borde.Color = Config.Objetos[id].color
 	fichas[id], Interfaz.objetos[id] = r, r.boton
 end
@@ -462,7 +499,9 @@ local function acomodar()
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
 	local corto = not cabe and modo == "tactil" and not esCelular()
 	local alto = if corto then 48 elseif esCelular() then 66 else 44 -- en celular todo se achica: más grande, para el dedo
-	botonMenu.Text = if corto then "🎒" else "🎒 Menú"
+	menuTxt.Visible = not corto
+	menuDibujo.Size = UDim2.fromScale(if corto then 0.9 else 0.36, 0.9)
+	menuDibujo.Position = UDim2.fromScale(if corto then 0.05 else 0.03, 0.05)
 	botonMenu.Size = UDim2.fromOffset(if corto then 48 elseif esCelular() then 150 else 120, alto)
 	botonMenu.Position = if cabe or corto then UDim2.fromOffset(286, 9) else UDim2.fromOffset(12, 120)
 	acomodarChat(gui.AbsoluteSize.Y - 190 * escala.Scale)
@@ -597,9 +636,11 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		local nivel, lleva, pide = num("Rel" .. familia), num("RelExp" .. familia), num("RelPide" .. familia)
 		local cambio = "" -- con qué se saca lo otro (en celular y tablet, tocando la barra)
 		if aparato() ~= "tactil" and txt("Poder") ~= "" then
-			cambio = `   {if aparato() == "mando" then "L1/R1" else "F"} ⇄ {if tipo == "poder" then "🗡️" else "✨"}`
+			cambio = `   {if aparato() == "mando" then "L1/R1" else "F"} ⇄ {if tipo == "poder" then "arma" else "poder"}`
 		end
-		placaTxt.Text = `{f.icono} {f.corto} {Botin.Rarezas[rareza].icono} Nv {nivel}{cambio}`
+		Piezas.cambiar(placaDibujo, familia, f.icono)
+		Piezas.cambiar(placaGema, Iconos.rareza(rareza), Botin.Rarezas[rareza].icono)
+		placaTxt.Text = `{f.corto}  Nv {nivel}{cambio}`
 		placaNivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(lleva / pide, 0, 1) else 1, 1)
 		if llevaba ~= lleva then
 			llevaba, aprendio = lleva, ahora -- acaba de aprender algo: la barrita brilla
@@ -617,8 +658,12 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		end
 		enfriar(r, parte)
 		r.tiempo.Text = if s > 0.6 then tostring(math.ceil(s)) else ""
-		r.icono.Text = if h and not cerrada then h.icono else "🔒"
-		r.icono.TextTransparency = if h == nil or cerrada or e < h.energia then 0.55 else 0
+		if h and not cerrada then
+			Piezas.cambiar(r.icono, `{familia}{k}`, h.icono)
+		else
+			Piezas.cambiar(r.icono, "Candado", "🔒")
+		end
+		Piezas.tenue(r.icono, if h == nil or cerrada or e < h.energia then 0.55 else 0)
 		r.tecla.Text = if cerrada and f and rareza > 0 then `Nv {Config.nivelQuePide(rareza, k, 0)}` else letras[i]
 		r.mando.Visible = not cerrada
 		r.boton.BackgroundColor3 = if f and not cerrada then f.color2:Lerp(FONDO, 0.62) else PANEL
@@ -629,16 +674,16 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	end
 	local _, parte = falta("Esquivar")
 	enfriar(esquiva, parte)
-	esquiva.icono.TextTransparency = if e < Config.Esquivar.Costo then 0.55 else 0
+	Piezas.tenue(esquiva.icono, if e < Config.Esquivar.Costo then 0.55 else 0)
 	local s, queda = falta("PasoVeloz")
 	enfriar(veloz, queda)
 	veloz.tiempo.Text = if s > 0.6 then tostring(math.ceil(s)) else ""
-	veloz.icono.TextTransparency = if e < Config.PasoVeloz.Costo then 0.55 else 0
+	Piezas.tenue(veloz.icono, if e < Config.PasoVeloz.Costo then 0.55 else 0)
 	veloz.boton.Visible = num("Nivel") >= Config.PasoVeloz.Nivel
 end
 function Interfaz.comoSeCorre(): string
 	local modo = aparato()
-	return if modo == "tactil" then "Toca 💫: apareces hacia donde ves" elseif modo == "mando" then "Cruceta izquierda: apareces hacia donde ves" else "Tecla Z: apareces donde apuntas"
+	return if modo == "tactil" then "Toca este botón: apareces hacia donde ves" elseif modo == "mando" then "Cruceta izquierda: apareces hacia donde ves" else "Tecla Z: apareces donde apuntas"
 end
 
 -- ===== A quién y cómo se golpea =====
@@ -675,17 +720,17 @@ function Interfaz.pistaDeGolpe(cual: string?) -- "golpe" o "combo"
 	if cual then
 		local modo = aparato()
 		pistaEscala.Scale = (if esCelular() then 1.3 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
-		pista.Text = if cual == "combo" then "🔥 Pega 4 veces seguidas: el último golpe remata"
-			elseif modo == "tactil" then "👆 Toca la pantalla para golpear · deja el dedo para seguir"
+		pista.Text = if cual == "combo" then "Pega 4 veces seguidas: el último golpe remata"
+			elseif modo == "tactil" then "Toca la pantalla para golpear · deja el dedo para seguir"
 			elseif modo == "mando" then "Aprieta R2 para golpear"
-			else "🖱️ Haz clic para golpear · déjalo apretado para seguir"
+			else "Haz clic para golpear · déjalo apretado para seguir"
 	end
 end
 
 -- ===== Botín conseguido =====
-local function premio(icono: string, nombre: string, sub: string, color: Color3, grande: boolean)
+local function premio(dibujo: string, icono: string, nombre: string, sub: string, color: Color3, grande: boolean)
 	Interfaz.anunciar({
-		titulo = icono .. " " .. nombre, sub = sub, color = color, dura = if grande then 3.2 else 2.4,
+		titulo = if Iconos.lamina() then nombre else icono .. " " .. nombre, icono = dibujo, sub = sub, color = color, dura = if grande then 3.2 else 2.4,
 		alSalir = function()
 			Efectos.sonido(if grande then "victoria" else "recoger", nil, if grande then 0.8 else 1)
 		end,
@@ -697,21 +742,21 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 	local familia, rareza = Botin.leer(clave)
 	if deRuna and nivel and Runas.Todas[deRuna] then
 		local runa, n = Runas.Todas[deRuna], tonumber(nivel) :: number
-		premio(runa.icono, Runas.titulo(deRuna, n), Runas.texto(deRuna, n), runa.color, true)
+		premio(Iconos.runa(deRuna), runa.icono, Runas.titulo(deRuna, n), Runas.texto(deRuna, n), runa.color, true)
 	elseif familia then
 		if origen == "Arma escondida" then
 			return -- la escena de sacarla ya la presenta
 		end
 		local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
-		local extra = if repetida then `repetida: +{r.venta} 🪙` elseif r.extra ~= "" then r.extra else origen
-		premio(f.icono, f.nombre, `{r.icono} {r.nombre} · {extra}`, r.color, rareza >= 4 and not repetida)
+		local extra = if repetida then `repetida: +{r.venta} monedas` elseif r.extra ~= "" then r.extra else origen
+		premio(familia, f.icono, f.nombre, `{r.nombre} · {extra}`, r.color, rareza >= 4 and not repetida)
 	else
 		local puesto, jefe = string.match(clave, "^(%a+)|(%a+)$")
 		local info = if puesto then Config.InfoPuestos[puesto] else nil
 		if not info or not puesto or not jefe then
 			return
 		end
-		premio(info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
+		premio(info.nombre, info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
 	end
 end
 
@@ -741,7 +786,7 @@ redondo(jalonFondo, 13)
 borde(jalonFondo, ORO, 2)
 local jalonLleno = marco(jalonFondo, UDim2.fromScale(0, 1), UDim2.new(), ORO)
 redondo(jalonLleno, 13)
-local jalonBoton = boton(jalon, "✊ TOCA RÁPIDO", UDim2.fromOffset(280, 84), UDim2.fromOffset(20, 106), Color3.fromRGB(190, 110, 40))
+local jalonBoton = boton(jalon, "¡TOCA RÁPIDO!", UDim2.fromOffset(280, 84), UDim2.fromOffset(20, 106), Color3.fromRGB(190, 110, 40))
 relleno(jalonBoton, 0.2)
 local soltarBoton = boton(jalon, "Soltar", UDim2.fromOffset(94, 60), UDim2.fromOffset(314, 118), GRIS)
 relleno(soltarBoton, 0.22)
@@ -749,7 +794,7 @@ Interfaz.jalonBoton, Interfaz.soltarBoton = jalonBoton, soltarBoton
 local jalonMando, soltarMando = dibujoMando(jalonBoton, 44, UDim2.new(0, -22, 0.5, -22)), dibujoMando(soltarBoton, 36, UDim2.new(1, -18, 0.5, -18))
 function Interfaz.jalando(si: boolean)
 	local modo = aparato()
-	jalonBoton.Text = if modo == "pc" then "✊ CLIC RÁPIDO" elseif modo == "mando" then "✊ ¡RÁPIDO!" else "✊ TOCA RÁPIDO"
+	jalonBoton.Text = if modo == "pc" then "¡CLIC RÁPIDO!" elseif modo == "mando" then "¡RÁPIDO!" else "¡TOCA RÁPIDO!"
 	pintarMando(jalonMando, Enum.KeyCode.ButtonX)
 	pintarMando(soltarMando, Enum.KeyCode.ButtonB)
 	guiJalon.Enabled = si
@@ -778,7 +823,7 @@ function Interfaz.requisitos(id: string)
 			h:Destroy()
 		end
 	end
-	texto(faltan, "🔒 El arma no se mueve", UDim2.new(1, -32, 0, 34), UDim2.fromOffset(16, 12)).TextColor3 = ORO
+	texto(faltan, "El arma no se mueve", UDim2.new(1, -32, 0, 34), UDim2.fromOffset(16, 12)).TextColor3 = ORO
 	texto(faltan, "Todavía no te considera digno. Te falta:", UDim2.new(1, -32, 0, 20), UDim2.fromOffset(16, 50)).TextColor3 = Piezas.CLARO
 	for i, r in Config.Escondidas[id].requisitos do
 		local ya, tiene = Config.cumple(yo, r)
@@ -804,7 +849,7 @@ flecha.AlwaysOnTop = true
 flecha.ResetOnSpawn = false
 flecha.Enabled = false
 flecha.Parent = gui.Parent
-texto(flecha, "⬇️", UDim2.fromScale(1, 0.62), UDim2.new())
+texto(flecha, "▼", UDim2.fromScale(1, 0.62), UDim2.new()).TextColor3 = ORO
 local flechaTxt = texto(flecha, "", UDim2.fromScale(1, 0.34), UDim2.fromScale(0, 0.64))
 function Interfaz.flecha(miPos: Vector3?)
 	local nombre = txt("Objetivo")
@@ -823,23 +868,23 @@ end
 
 -- ===== Refrescar =====
 local function refrescar()
-	tituloNivel.Text = "⭐ Nivel " .. num("Nivel")
-	monedas.Text = "🪙 " .. num("Monedas")
-	misionTxt.Text = "🎯 " .. string.gsub(txt("Mision"), "%[(%a+)%]", PISTAS[aparato()])
+	tituloNivel.Text = "Nivel " .. num("Nivel")
+	monedas.Text = tostring(num("Monedas"))
+	misionTxt.Text = string.gsub(txt("Mision"), "%[(%a+)%]", PISTAS[aparato()])
 	local sube = num("ExpSubir")
 	exp.Size = UDim2.fromScale(if sube > 0 then math.clamp(num("Exp") / sube, 0, 1) else 1, 1)
 	expTxt.Text = if sube > 0 then `{num("Exp")} / {sube}` else "Nivel máximo"
-	puntito.Text = if num("Puntos") > 0 then "🔴" else ""
+	puntito.Visible = num("Puntos") > 0
 end
 function Interfaz.vida(v: number, max: number)
 	vida.Size = UDim2.fromScale(if max > 0 then math.clamp(v / max, 0, 1) else 0, 1)
-	vidaTxt.Text = `❤️ {math.ceil(v)} / {math.ceil(max)}`
+	vidaTxt.Text = `{math.ceil(v)} / {math.ceil(max)}`
 end
 local function pintarEnergia()
 	local max = num("EnergiaMax")
 	if max > 0 then
 		energia.Size = UDim2.fromScale(math.clamp(num("Energia") / max, 0, 1), 1)
-		energiaTxt.Text = `⚡ {num("Energia")} / {max}`
+		energiaTxt.Text = `{num("Energia")} / {max}`
 	end
 end
 yo.AttributeChanged:Connect(function(nombre)

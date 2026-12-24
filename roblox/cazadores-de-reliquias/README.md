@@ -247,6 +247,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
+| `src/shared/Iconos.luau` | Los 113 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
@@ -255,7 +256,8 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas y exclusivos |
 | `src/server/Pruebas.luau` | Lo que hace la pestaña 🧪 Pruebas (sólo en Studio) |
-| `src/client/Animaciones.luau`, `Modelos.luau`, `Visuales.luau` | Movimientos, armas y cuerpos |
+| `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan |
+| `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
 | `src/client/Pixel.luau` | Efectos cuadrados: chispas, ondas, columnas de luz, rayos y trozos que se rompen |

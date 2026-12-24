@@ -9,7 +9,7 @@ local a = M.entrar("Ana") robot(a) M.avanzar(3)
 local e = J.estado(a)
 local function p() return e.partida end
 local function enMano() local t = a.Character and a.Character:FindFirstChildOfClass("Tool") return t and t.Name or "" end
-local function abrir() M.pulsar(a, "Menu") M.avanzar(0.4) return M.tocar(a, "🧪 Pruebas") end
+local function abrir() M.pulsar(a, "Menu") M.avanzar(0.4) return M.tocar(a, "Pruebas") end
 
 revisar("En Studio el menú trae la pestaña Pruebas", abrir())
 M.avanzar(0.4)

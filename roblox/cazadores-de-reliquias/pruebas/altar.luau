@@ -27,7 +27,7 @@ e.partida.monedas = 1000
 
 -- como una persona: letrero del altar → pestaña Poderes → botón Unir
 local letrero = M.letrero(j, altar) M.avanzar(0.3)
-local boton = M.tocar(j, "🔮 Unir  🪙 150")
+local boton = M.tocar(j, "Unir")
 M.avanzar(0.5)
 revisar("Con el letrero del altar y el botón Unir", letrero and boton ~= nil and atr(j, "Poder") == "Hielo|4" and e.partida.monedas == 850, atr(j, "Poder"))
 revisar("El ritual te deja quieto un momento", hum(j).WalkSpeed == 0)

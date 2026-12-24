@@ -1,4 +1,5 @@
 -- La tira de arriba: misión, subir de nivel, vencer a alguien, premio y «no se puede», en celular y en computadora, peleando.
+M.ponerImagenes(iconos())
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -19,7 +20,7 @@ for _, q in { { "cel", 844, 390, "Touch" }, { "pc", 1280, 720, "KeyboardAndMouse
 	M.lanzarEn("servidor", function() J.darExp(j, 400) end) M.avanzar(0.5) foto("nivel") M.avanzar(9)
 	M.lanzarEn("servidor", function()
 		Combate.efecto("victoria", raiz(b).Position, { quien = j.UserId, victima = b.UserId, nombre = "Beto", pos = raiz(b).Position, meme = "patito" })
-		J.aviso(j, "⚔️ Venciste a Beto · +120 🪙", "nivel", "victoria")
+		J.aviso(j, "⚔️ Venciste a Beto · +120 monedas", "nivel", "victoria")
 	end)
 	M.avanzar(0.5) foto("victoria") M.avanzar(4)
 	M.lanzarEn("servidor", function() J.darObjeto(j, "Rayo", 4, "Cofre infernal") end) M.avanzar(0.5) foto("premio") M.avanzar(9)

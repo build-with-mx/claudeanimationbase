@@ -1,4 +1,5 @@
 -- El ritual de unir un poder, desde la cámara de quien lo hace y desde afuera.
+M.ponerImagenes(iconos())
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")

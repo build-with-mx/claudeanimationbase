@@ -2,6 +2,7 @@
 -- Animaciones de combate hechas con código: giran las articulaciones encima de la animación normal.
 -- Funcionan con los avatares R15 nuevos (AnimationConstraint) y con los viejos (Motor6D).
 local RunService = game:GetService("RunService")
+local Fluidez = require(script.Parent.Fluidez)
 
 local Animaciones = {}
 
@@ -19,6 +20,9 @@ type Cuerpo = {
 	guardia: { [string]: CFrame },
 	combo: number, -- en qué golpe seguido va
 	alto: number, -- estatura del avatar (1 = normal)
+	giro: { [string]: Vector3 }, sube: Vector3, -- con qué giro viene cada articulación, y el cuerpo entero (ver Fluidez)
+	andar: Fluidez.Andar, pelea: number, -- cuándo dio su último golpe
+	lejos: boolean, -- no se alcanza a notar: sólo la pose
 }
 
 local function g(x: number, y: number?, z: number?): CFrame
@@ -60,7 +64,7 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.55, a = {}, e = "s" },
 	},
 	TajoAlto = { -- salto y corte de arriba abajo
-		{ t = 0.07, a = { Root = flota(1.1, 18), RightShoulder = g(198, 0, 16), LeftShoulder = g(188, 0, -12), Waist = g(24, -14), RightHip = g(20), RightKnee = g(-95), LeftHip = g(-20), LeftKnee = g(-75), Neck = g(12) } },
+		{ t = 0.07, a = { Root = flota(1.1, 18), RightShoulder = g(164, 0, 16), LeftShoulder = g(158, 0, -12), Waist = g(26, -14), RightHip = g(20), RightKnee = g(-95), LeftHip = g(-20), LeftKnee = g(-75), Neck = g(12) } },
 		{ t = 0.15, e = "a", a = { Root = flota(1, -24), RightWrist = g(-60), RightShoulder = g(62, 0, -8), LeftShoulder = g(62, 0, 10), Waist = g(-34), RightHip = g(60), RightKnee = g(-70), LeftHip = g(15), LeftKnee = g(-70) } },
 		{ t = 0.23, a = { Root = flota(-0.65), RightWrist = g(-40), RightShoulder = g(12, 0, -16), LeftShoulder = g(16, 0, 14), Waist = g(-50, 10), RightHip = g(82), RightKnee = g(-98), LeftHip = g(-28), LeftKnee = g(-40) } },
 		{ t = 0.4, a = { Root = flota(-0.6), RightWrist = g(-40), RightShoulder = g(12, 0, -16), LeftShoulder = g(16, 0, 14), Waist = g(-44, 10), RightHip = g(76), RightKnee = g(-92), LeftHip = g(-26), LeftKnee = g(-38) } },
@@ -104,13 +108,14 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.27, a = { RightWrist = g(-85), RightShoulder = g(108, 0, -4), LeftShoulder = g(-45, 0, -45), Waist = g(-30, 36), Root = flota(-0.3, -8), RightHip = g(56), RightKnee = g(-50), LeftHip = g(-42) } },
 		{ t = 0.52, a = {}, e = "s" },
 	},
-	PunzadaGiro = {
-		{ t = 0.05, a = { RightWrist = g(-88), RightShoulder = g(85, 0, 80), LeftShoulder = g(80, 0, -60), Root = flota(-0.3, 0, -120), RightKnee = g(-40) } },
-		{ t = 0.1, e = "l", a = { RightWrist = g(-88), RightShoulder = g(88, 0, 80), LeftShoulder = g(80, 0, -60), Root = flota(-0.2, 0, -255), LeftKnee = g(-40) } },
-		{ t = 0.16, a = { RightWrist = g(-80), RightShoulder = g(96, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-28, 36), Root = flota(-0.7, -6, -359.9), RightHip = g(78), RightKnee = g(-72), LeftHip = g(-52) } },
-		{ t = 0.161, a = { RightWrist = g(-80), RightShoulder = g(96, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-28, 36), Root = flota(-0.7, -6), RightHip = g(78), RightKnee = g(-72), LeftHip = g(-52) } },
-		{ t = 0.32, a = { RightWrist = g(-80), RightShoulder = g(94, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-26, 36), Root = flota(-0.7, -6), RightHip = g(76), RightKnee = g(-70), LeftHip = g(-50) } },
-		{ t = 0.6, a = {}, e = "s" },
+	PunzadaGiro = { -- tercero: estocada a fondo, y sale de ella con una vuelta entera
+		{ t = 0.06, a = { RightWrist = g(-92), RightShoulder = g(26, 0, 40), RightElbow = g(88), LeftShoulder = g(84, 0, 34), Waist = g(-10, -56), Neck = g(4, 42), Root = flota(-0.5, 0, -22), RightHip = g(28), RightKnee = g(-62), LeftHip = g(46), LeftKnee = g(-64) } },
+		{ t = 0.14, a = { RightWrist = g(-80), RightShoulder = g(96, 0, -4), LeftShoulder = g(-55, 0, -40), Waist = g(-28, 36), Root = flota(-0.7, -6), RightHip = g(78), RightKnee = g(-72), LeftHip = g(-52) } },
+		{ t = 0.19, a = { RightWrist = g(-82), RightShoulder = g(94, 0, 8), LeftShoulder = g(-40, 0, -50), Waist = g(-24, 26), Root = flota(-0.7, -5, -10), RightHip = g(74), RightKnee = g(-72), LeftHip = g(-46) } },
+		{ t = 0.3, e = "l", a = { RightWrist = g(-88), RightShoulder = g(88, 0, 80), LeftShoulder = g(74, 0, -70), Waist = g(-6, -14), Root = flota(-0.1, 0, -185), RightHip = g(24), RightKnee = g(-52), LeftHip = g(10), LeftKnee = g(-36) } },
+		{ t = 0.4, a = { RightWrist = g(-74), RightShoulder = g(56, 0, 52), LeftShoulder = g(30, 0, -40), Waist = g(-6, -10), Root = flota(-0.2, 0, -359.9), RightHip = g(26), RightKnee = g(-42), LeftHip = g(-8), LeftKnee = g(-20) } },
+		{ t = 0.401, a = { RightWrist = g(-74), RightShoulder = g(56, 0, 52), LeftShoulder = g(30, 0, -40), Waist = g(-6, -10), Root = flota(-0.2), RightHip = g(26), RightKnee = g(-42), LeftHip = g(-8), LeftKnee = g(-20) } },
+		{ t = 0.62, a = {}, e = "s" },
 	},
 	PunzadaFuerte = { -- cuarto golpe: se agacha, junta fuerza atrás y se lanza con todo el cuerpo
 		{ t = 0.1, a = { RightWrist = g(-98), RightShoulder = g(18, 0, 34), RightElbow = g(94), LeftShoulder = g(94, 0, 30), Waist = g(-14, -64), Neck = g(6, 48), Root = flota(-1, 0, -20), RightHip = g(34), RightKnee = g(-82), LeftHip = g(66), LeftKnee = g(-86) } },
@@ -213,12 +218,12 @@ local POSES: { [string]: { Cuadro } } = {
 		{ t = 0.24, a = { LeftShoulder = g(92, 0, -44), Waist = g(-8, 34), RightShoulder = g(-46, 0, 42), Root = flota(-0.2, -2, 14), RightHip = g(30), RightKnee = g(-28), LeftHip = g(-24) } },
 		{ t = 0.48, a = {}, e = "s" },
 	},
-	SoltarGiro = {
-		{ t = 0.045, a = { Root = flota(0.5, 0, -125), RightShoulder = g(80, 0, 75), LeftShoulder = g(80, 0, -75), RightKnee = g(-50) } },
-		{ t = 0.09, e = "l", a = { Root = flota(0.9, 0, -260), RightShoulder = g(85, 0, 60), LeftShoulder = g(85, 0, -60), RightKnee = g(-70), LeftKnee = g(-20) } },
-		{ t = 0.14, a = { Root = flota(0.8, -6, -359.9), RightShoulder = g(100, 0, -8), LeftShoulder = g(100, 0, 8), Waist = g(-18), RightHip = g(38), RightKnee = g(-72), LeftHip = g(-20) } },
-		{ t = 0.141, a = { Root = flota(0.8, -6), RightShoulder = g(100, 0, -8), LeftShoulder = g(100, 0, 8), Waist = g(-18), RightHip = g(38), RightKnee = g(-72), LeftHip = g(-20) } },
-		{ t = 0.28, a = { Root = flota(0.4, -3), RightShoulder = g(94, 0, -4), LeftShoulder = g(94, 0, 4), Waist = g(-14), RightHip = g(30), RightKnee = g(-55), LeftHip = g(-15) } },
+	SoltarGiro = { -- tercero: lo avienta de revés, de izquierda a derecha, y el impulso le da la vuelta entera
+		{ t = 0.05, a = { Root = flota(0.2, -4, 40), Waist = g(-12, 32), Neck = g(6, -58), RightShoulder = g(56, 0, -48), RightElbow = g(78), LeftShoulder = g(40, 0, 20), LeftElbow = g(84), RightHip = g(34), RightKnee = g(-52), LeftHip = g(16), LeftKnee = g(-36) } },
+		{ t = 0.11, a = { Root = flota(0.6, -6, -34), Waist = g(-10, -24), Neck = g(6, 44), RightShoulder = g(96, 0, 26), LeftShoulder = g(-24, 0, -52), LeftElbow = g(20), RightHip = g(30), RightKnee = g(-58), LeftHip = g(-22), LeftKnee = g(-14) } },
+		{ t = 0.22, e = "l", a = { Root = flota(0.8, 0, -190), Waist = g(-4, -12), RightShoulder = g(84, 0, 74), LeftShoulder = g(78, 0, -70), RightHip = g(20), RightKnee = g(-70), LeftKnee = g(-26) } },
+		{ t = 0.33, a = { Root = flota(0.1, 0, -359.9), Waist = g(-8, -8), RightShoulder = g(58, 0, 42), LeftShoulder = g(44, 0, -40), RightHip = g(24), RightKnee = g(-40), LeftHip = g(-10), LeftKnee = g(-20) } },
+		{ t = 0.331, a = { Root = flota(0.1), Waist = g(-8, -8), RightShoulder = g(58, 0, 42), LeftShoulder = g(44, 0, -40), RightHip = g(24), RightKnee = g(-40), LeftHip = g(-10), LeftKnee = g(-20) } },
 		{ t = 0.55, a = {}, e = "s" },
 	},
 	SoltarDoble = { -- cuarto: junta las dos manos en el pecho y empuja con todo el cuerpo
@@ -627,6 +632,7 @@ local function preparar(personaje: Model): Cuerpo
 	local c: Cuerpo = {
 		juntas = {}, revisar = 0, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
 		guardia = {}, combo = 1, alto = estatura(personaje),
+		giro = {}, sube = Vector3.zero, andar = Fluidez.nuevo(), pelea = -math.huge, lejos = false,
 	}
 	buscarJuntas(personaje, c)
 	cuerpos[personaje] = c
@@ -669,6 +675,9 @@ function Animaciones.tocar(personaje: Model, pose: string, despierta: boolean?, 
 		return
 	end
 	local pasos = COMBO[pose]
+	if GOLPE[pose] or pasos then
+		c.pelea = os.clock()
+	end
 	if pasos then
 		c.combo = math.clamp(paso or 1, 1, #pasos)
 		pose = pasos[c.combo]
@@ -763,33 +772,59 @@ local function muestra(a: Activa, junta: string, t: number, desde: CFrame, repos
 	return antes
 end
 
-local function mover(c: Cuerpo, ahora: number)
+-- En qué parte de la pose va, `antes` segundos por delante del reloj.
+local function momento(a: Activa, t: number): number
+	if a.bucle then
+		return math.min(t, a.total)
+	elseif a.real > 0 then -- la preparación se estira o se encoge; después del golpe sigue normal
+		return if t < a.real then t * a.golpe / a.real else a.golpe + math.max(0, t - a.real - a.freno)
+	end
+	return t
+end
+
+local GUARDIA_DURA = 2.6 -- segundos que se queda en guardia después de golpear
+local function mover(c: Cuerpo, raiz: BasePart?, ahora: number, dt: number, pasos: Fluidez.Pasos)
 	local a = c.activa
 	local t = 0
 	if a then
 		t = ahora - a.inicio
-		if a.bucle then
-			if t >= a.total then
+		if t >= a.total then
+			if a.bucle then
 				a.inicio = ahora
 				c.desde = a.cuadros[#a.cuadros].a
 				t = 0
+			elseif not a.fija then
+				c.activa = nil
+				a = nil
 			end
-		elseif t >= a.total and not a.fija then
-			c.activa = nil
-			a = nil
-		elseif a.real > 0 then -- la preparación se estira o se encoge; después del golpe sigue normal
-			t = if t < a.real then t * a.golpe / a.real else a.golpe + math.max(0, t - a.real - a.freno)
 		end
 	end
+	local suma = if c.muerto or c.lejos or not raiz then nil
+		else Fluidez.andar(c.andar, raiz, c.alto, dt, if a then 0.35 else 1, ahora - c.pelea < GUARDIA_DURA)
+	local ve = math.min(1, t / 0.06) -- al empezar todavía no se adelanta: si no, arrancaría de un tirón
 	for nombre, junta in c.juntas do
+		local k = pasos[nombre] or pasos.Root
 		local reposo = c.guardia[nombre] or NADA
-		local extra = if a then muestra(a, nombre, t, c.desde[nombre] or NADA, reposo) else reposo
+		local extra = if a then muestra(a, nombre, momento(a, t + k.antes * ve), c.desde[nombre] or NADA, reposo) else reposo
+		if not c.lejos then
+			local esta, meta = c.extra[nombre] or extra, extra
+			extra, c.giro[nombre] = Fluidez.girar(k, esta.Rotation, meta.Rotation, c.giro[nombre] or Vector3.zero)
+			if nombre == "Root" then
+				local pos, va = Fluidez.mover(k, esta.Position, meta.Position, c.sube)
+				c.sube = va
+				extra += pos
+			end
+		end
 		c.extra[nombre] = extra
 		if nombre == "Root" then
 			-- Al caer, los altos bajan más. Al rodar en el aire, a quien tiene piernas cortas se le suma la que le falta: si no, su
 			-- cabeza tocaría el piso. Lo que vuela o se hunde no cambia: va a donde se dibujan los efectos.
 			local y = extra.Y
 			extra += Vector3.new(0, math.clamp(y, -2, 0) * (c.alto - 1) + math.clamp(y, 0, 1) * math.max(0, 2 - 2 * c.alto), 0)
+		end
+		local va = if suma then suma[nombre] else nil
+		if va then
+			extra = va * extra
 		end
 		if c.muerto then
 			if junta:IsA("AnimationConstraint") and not (junta.Enabled and junta.IsKinematic) then
@@ -812,16 +847,28 @@ local function mover(c: Cuerpo, ahora: number)
 end
 
 function Animaciones.iniciar()
-	RunService.PreSimulation:Connect(function()
+	RunService.PreSimulation:Connect(function(dt)
 		local ahora = os.clock()
+		dt = math.clamp(dt, 0.001, 0.1)
+		local pasos = Fluidez.pasos(dt)
+		local cam = workspace.CurrentCamera
+		local ojo = if cam then cam.CFrame.Position else Vector3.zero
 		for personaje, c in cuerpos do
 			if personaje.Parent then
+				local raiz = personaje:FindFirstChild("HumanoidRootPart")
+				local parte = if raiz and raiz:IsA("BasePart") then raiz else nil
 				if ahora >= c.revisar then
 					c.revisar = ahora + 0.5
+					local lejos = parte ~= nil and (parte.Position - ojo).Magnitude > 140
+					if lejos and not c.lejos then
+						table.clear(c.giro) -- al volver a acercarse no arranca con el impulso de antes
+						c.sube = Vector3.zero
+					end
+					c.lejos = lejos
 					c.alto = estatura(personaje) -- la ropa y las medidas llegan un momento después
 					buscarJuntas(personaje, c)
 				end
-				mover(c, ahora)
+				mover(c, parte, ahora, dt, pasos)
 			else
 				cuerpos[personaje] = nil
 			end

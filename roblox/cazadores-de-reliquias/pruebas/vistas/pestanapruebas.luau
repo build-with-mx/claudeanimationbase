@@ -10,7 +10,7 @@ for _, q in { { 1280, 720, "KeyboardAndMouse", "pc" }, { 844, 390, "Touch", "cel
 	M.workspace.CurrentCamera.ViewportSize = { X = q[1], Y = q[2] }
 	M.avanzar(0.5)
 	M.pulsar(j, "Menu") M.avanzar(0.4)
-	M.tocar(j, "🧪 Pruebas") M.avanzar(0.4)
+	M.tocar(j, "Pruebas") M.avanzar(0.4)
 	M.foto({ nombre = q[4], gui = j })
 	local lista = nil
 	for _, x in j.PlayerGui:GetDescendants() do if x:IsA("ScrollingFrame") and x.CanvasSize.Y.Offset > 0 then lista = x end end

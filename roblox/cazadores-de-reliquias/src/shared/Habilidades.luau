@@ -172,7 +172,7 @@ Habilidades.Familias = {
 		cerca = { nombre = "Tajo maldito", icono = "💀", forma = "cono", dano = 12, energia = 0, espera = 0.55, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.11, texto = "Cortes con fuego verde" },
 	},
 	Sombra = {
-		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌘", tipo = "poder", origen = "jefe",
+		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌑", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {

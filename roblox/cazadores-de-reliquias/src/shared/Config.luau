@@ -104,7 +104,7 @@ Config.Climas = {
 	Selva = { -- Guardián: noche azul con la luna alta (así alumbra el patio y no sólo los muros) y cielo claro para que se recorten los árboles
 		musica = "selva", hora = 21.5, brillo = 4.6, techado = Color3.fromRGB(142, 142, 144), afuera = Color3.fromRGB(172, 174, 178),
 		aire = Color3.fromRGB(84, 138, 196), lejania = Color3.fromRGB(36, 84, 146), densidad = 0.33, bruma = 2.2, tinte = Color3.fromRGB(255, 250, 238),
-		cielo = "Selva", giro = Vector3.new(0, 73, 0), astro = "Luna", tamAstro = 24,
+		cielo = "Selva", giro = Vector3.new(0, 12, 0), astro = "Luna", tamAstro = 24,
 	},
 	Tumba = { -- Faraón: encierro oscuro con luz de oro
 		musica = "tumba", hora = 12.6, brillo = 2.8, techado = Color3.fromRGB(154, 142, 146), afuera = Color3.fromRGB(164, 152, 152),
@@ -440,8 +440,8 @@ Config.Misiones = {
 	{ id = "rework", texto = "Usa mucho tu arma o tu poder y despierta un ataque (Rework) en la forja", objetivo = "Forja" },
 	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
-	{ id = "secreta", texto = "Encuentra un arma escondida (menú → 🗝️ Secretos)" },
-	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja ☠️" },
+	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
+	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
 Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaCampo = Config.Campo }

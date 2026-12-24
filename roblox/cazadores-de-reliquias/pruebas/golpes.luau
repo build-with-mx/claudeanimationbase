@@ -132,7 +132,14 @@ revisar("Caminando de lado, el poder sale hacia donde ve la cámara", va.X > 0.9
 -- mirada fija
 r.destino = nil
 yo(X, Z)
-local function boton(t) for _, q in M.foto({ gui = j, soloPantalla = true }) do if q.t == t then return q end end return nil end
+-- El dibujo de la misión también es una mira: el botón es el de más a la derecha.
+local function boton(t)
+	local es = nil
+	for _, q in M.foto({ gui = j, soloPantalla = true }) do
+		if q.t == t and (not es or q.x > es.x) then es = q end
+	end
+	return es
+end
 local b = boton("🎯")
 local dedo = M.dedo(j, b.x + b.w / 2, b.y + b.h / 2) M.avanzar(0.05) dedo.soltar() M.avanzar(0.4)
 revisar("El botón 🎯 fija la mirada y pone una mira en el centro", M.ajustesDe(j).RotationType == M.Enum.RotationType.CameraRelative and j.PlayerGui.Mira:GetChildren()[1].Visible)
