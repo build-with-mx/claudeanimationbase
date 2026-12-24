@@ -34,6 +34,7 @@ Botin.Tablas = {
 	JefePiedra = { 0, 50, 32, 13, 3.5, 1, 0.3, 0.2 },
 	JefeAlba = { 0, 41, 36, 16.5, 4.7, 1.25, 0.35, 0.2 },
 	JefeFaraon = { 0, 30, 40, 21, 6.5, 1.8, 0.45, 0.25 },
+	JefeAutomata = { 0, 21, 40, 26.5, 8.7, 2.7, 0.7, 0.4 },
 	JefeGuerra = { 0, 12, 40, 32, 11, 3.6, 0.9, 0.5 },
 } :: { [string]: { number } }
 
@@ -253,8 +254,10 @@ Config.Tumba = { nombre = "💀 Tumba del Faraón Maldito", x0 = -386, x1 = -226
 Config.Campo = { nombre = "👹 Fortaleza del Señor de la Guerra", x0 = 226, x1 = 386, z0 = -340, z1 = -180, clima = "Guerra" } :: Zona
 -- La cima de una torre rota, lejísimos de todo: sólo se llega despertando a Alba en su piedra (server/Escondidas).
 Config.Pedestal = { nombre = "🌅 Pedestal del Alba", x0 = -2070, x1 = -1930, z0 = -630, z1 = -490, clima = "Alba" } :: Zona
+-- Una sala enorme bajo tierra: se baja en el elevador que está junto al brazo caído, en las ruinas (server/EscenarioFundicion).
+Config.Fundicion = { nombre = "⚙️ La Fundición Hundida", x0 = 1930, x1 = 2070, z0 = -630, z1 = -490, clima = "Fundicion" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
-Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Campo } -- donde hay un jefe
+Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo } -- donde hay un jefe
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -298,6 +301,11 @@ Config.Climas = {
 		musica = "batalla", hora = 17.1, brillo = 2.6, techado = Color3.fromRGB(128, 108, 140), afuera = Color3.fromRGB(158, 132, 164),
 		aire = Color3.fromRGB(255, 196, 176), lejania = Color3.fromRGB(150, 98, 146), densidad = 0.2, bruma = 0.35, tinte = Color3.fromRGB(255, 246, 240),
 		cielo = "Alba", giro = Vector3.new(0, 139, 0), astro = "Sol", tamAstro = 20,
+	},
+	Fundicion = { -- el Autómata: bajo tierra; un chorro de sol entra por el techo roto y el resto lo alumbra el metal fundido
+		musica = "fundicion", hora = 14, brillo = 3, techado = Color3.fromRGB(104, 100, 116), afuera = Color3.fromRGB(122, 118, 136),
+		aire = Color3.fromRGB(214, 160, 104), lejania = Color3.fromRGB(56, 60, 84), densidad = 0.26, bruma = 1.2, tinte = Color3.fromRGB(255, 246, 232),
+		cielo = "Fundicion", giro = Vector3.new(0, 153, 0),
 	},
 } :: { [string]: Clima }
 
@@ -365,13 +373,18 @@ Config.Enemigos = {
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4 },
 	},
+	JefeAutomata = {
+		nombre = "Autómata en Ruinas", vida = 5400, dano = 48, velocidad = 8, alerta = 85, correa = 110,
+		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
+		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5 },
+	},
 	JefeGuerra = {
 		nombre = "Señor de la Guerra", vida = 7000, dano = 60, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
-		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 5 },
+		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6 },
 	},
 } :: { [string]: InfoEnemigo }
-Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeGuerra" }
+Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra" }
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -548,6 +561,7 @@ Config.Equipo = {
 	JefePiedra = { cabeza = "Casco del Guardián", hombros = "Hombreras de Roca", espalda = "Manto del Guardián" },
 	JefeAlba = { cabeza = "Yelmo del Alba", hombros = "Hombreras del Alba", espalda = "Capa del Alba" },
 	JefeFaraon = { cabeza = "Corona Maldita", hombros = "Collar del Faraón", espalda = "Capa de las Arenas" },
+	JefeAutomata = { cabeza = "Casco de Caldera", hombros = "Hombreras de Engranes", espalda = "Capa de Placas" },
 	JefeGuerra = { cabeza = "Yelmo del Eclipse", hombros = "Hombreras de Guerra", espalda = "Capa del Eclipse" },
 } :: { [string]: { [string]: string } }
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
@@ -617,12 +631,13 @@ Config.Misiones = {
 	{ id = "jefe", texto = "Nivel 5: derrota al Guardián de Piedra en su templo", objetivo = "EntradaTemplo" },
 	{ id = "rework", texto = "Usa mucho tu arma o tu poder y despierta un ataque (Rework) en la forja", objetivo = "Forja" },
 	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
+	{ id = "automata", texto = "Nivel 16: baja a la Fundición Hundida y derrota al Autómata", objetivo = "EntradaFundicion" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
-Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaCampo = Config.Campo }
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo }
 
 return Config
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">Formas</string><ProtectedString name="Source"><![CDATA[--!strict
@@ -1412,7 +1427,7 @@ function Runas.suma(nivel: number, tiene: { [string]: number }, puestas: { strin
 end
 
 return Runas
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000041"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000040"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000046"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000045"><Properties><string name="Name">Juego</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cazadores de Reliquias: arranque del servidor.
 local Plantillas = require(script.Plantillas)
 local Mapa = require(script.Mapa)
@@ -1422,6 +1437,7 @@ local Enemigos = require(script.Enemigos)
 local Cofres = require(script.Cofres)
 local Refugio = require(script.Refugio)
 local Escondidas = require(script.Escondidas)
+local Viajes = require(script.Viajes)
 local Lava = require(script.Lava)
 local Pases = require(script.Pases)
 local Pruebas = require(script.Pruebas)
@@ -1433,6 +1449,7 @@ Cofres.iniciar(mapa)
 Enemigos.iniciar(mapa)
 Refugio.iniciar(mapa)
 Escondidas.iniciar(mapa)
+Viajes.iniciar(mapa)
 Lava.iniciar()
 Pases.iniciar()
 Pruebas.iniciar(mapa) -- sólo hace algo dentro de Studio
@@ -2438,7 +2455,7 @@ function Datos.nueva(): Partida
 		reworks[familia] = { 0, 0, 0, 0 }
 	end
 	return {
-		version = 2, nivel = 1, exp = 0, puntos = 0,
+		version = 3, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, reliquias = { Espada = 1 }, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
@@ -2536,6 +2553,9 @@ function Datos.normalizar(crudo: any): Partida
 	p.ajustes.destellos = ajustes.destellos ~= false
 	p.ajustes.oirMemes = ajustes.oirMemes ~= false
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
+	if entero(crudo.version, 1, 1, 1e6) < 3 and p.mision > 11 then -- la misión del Autómata se metió en el lugar 11: las de después se recorren
+		p.mision = math.min(p.mision + 1, #Config.Misiones)
+	end
 	p.avance = entero(crudo.avance, 0, 0, 1000)
 	p.victorias = entero(crudo.victorias, 0, 0, 1e9)
 	local gastados = 0
@@ -2772,6 +2792,14 @@ local function repartir(m: Enemigo, nivelJefe: number)
 	end
 end
 
+-- Lo que un jefe se lleva en su segunda fase (Obra.suya): deja de estorbar, y vuelve cuando la pelea vuelve a empezar.
+local suyas: { [string]: { BasePart } } = {}
+local function acomodar(tipo: string, estan: boolean)
+	for _, p in suyas[tipo] or {} do
+		p.CanCollide, p.CanQuery = estan, estan
+	end
+end
+
 -- `familia`: lo que dio el último golpe; cada cliente dibuja una muerte distinta según eso.
 local function morir(m: Enemigo, familia: string?)
 	if not m.vivo then
@@ -2828,6 +2856,7 @@ end
 
 function crear(tipo: string, casa: Vector3): Enemigo
 	local info = Config.Enemigos[tipo]
+	acomodar(tipo, true)
 	local raiz = Instance.new("Part")
 	raiz.Name = tipo
 	raiz.Size = Vector3.new(info.radio * 2, info.altura, info.radio * 2)
@@ -2894,6 +2923,7 @@ local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
 	if furia and m.fase == 1 and plan.cambio then
 		m.fase, m.turno = 2, 0
 		plan.cambio(m, ahora)
+		acomodar(m.tipo, false)
 	else
 		local ataques = if furia then plan.furia else plan.calma
 		m.turno = m.turno % #ataques + 1
@@ -2977,6 +3007,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
 		m.raiz:SetAttribute("Fase", 1)
+		acomodar(m.tipo, true)
 		m.vidaMax = m.info.vida
 		m.vida = m.vidaMax
 		m.pos = m.casa
@@ -3181,6 +3212,14 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 end
 
 function Enemigos.iniciar(mapa: Mapa.Datos)
+	for _, p in mapa.carpeta:GetChildren() do
+		local de = p:GetAttribute("Suya")
+		if p:IsA("BasePart") and type(de) == "string" then
+			local lista = suyas[de] or {}
+			table.insert(lista, p)
+			suyas[de] = lista
+		end
+	end
 	for _, punto in mapa.enemigos do
 		crear(punto.tipo, punto.pos)
 	end
@@ -3402,7 +3441,274 @@ function Escenario.construir(cf: CFrame): Guarida
 end
 
 return Escenario
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">EscenarioGuerra</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">EscenarioFundicion</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Escenario del Autómata: la Fundición Hundida. Una sala redonda bajo tierra con el techo caído: engranes del tamaño de una casa en
+-- las paredes, un crisol que nunca se enfrió y montones de chatarra, de donde él se arma el brazo que le falta. Queda lejísimos de
+-- todo: se baja en el elevador que está junto a ese brazo, en las ruinas (Viajes). Medidas del propio escenario: +Z es el elevador,
+-- -Z el fondo, donde cae el metal fundido.
+local Obra = require(script.Parent.Obra)
+local pieza, adorno, vacio = Obra.pieza, Obra.adorno, Obra.vacio
+local rgb, M, rad, V = Color3.fromRGB, Enum.Material, math.rad, Vector3.new
+local UNO = Vector3.one
+local JEFE = "JefeAutomata"
+local PIEDRA, HONDA, HIERRO = rgb(112, 114, 108), rgb(34, 30, 38), rgb(66, 64, 76)
+local LOSAS = { rgb(126, 128, 120), rgb(116, 118, 112), rgb(136, 136, 126) } -- piedra gris, en tres tonos
+local COBRE, BRONCE = rgb(142, 78, 50), rgb(178, 124, 60)
+local AMBAR, CLARO, CELESTE, ROJO = rgb(255, 182, 41), rgb(255, 233, 166), rgb(127, 227, 255), rgb(255, 92, 34)
+local SOL = V(0.313, 0.822, 0.475) -- de dónde llega la luz a esta hora, en medidas del escenario
+
+local Escenario = {}
+export type Sala = { salida: BasePart, llegada: CFrame }
+export type Entrada = { bajada: BasePart, vuelta: CFrame }
+
+local MURO = 69.5 -- del centro a la mitad del muro
+local CELDA = 14 -- lado de cada losa
+local PISO = -0.25 -- las piezas del piso sobresalen un cuarto de stud: así quedan parejas
+local CANAL = -44.5 -- por dónde corre el metal
+local base, azar = CFrame.new(), Random.new(16)
+
+local function C(x: number, y: number, z: number, giro: number?): CFrame
+	return base * CFrame.new(x, y, z) * CFrame.Angles(0, rad(giro or 0), 0)
+end
+-- A `r` del centro, en el ángulo `a` (0 = el elevador), viendo hacia adentro.
+local function aro(a: number, r: number, y: number?): CFrame
+	return C(math.sin(rad(a)) * r, y or 0, math.cos(rad(a)) * r, a)
+end
+local function lumbre(p: BasePart, donde: Vector3, color: Color3, rango: number, brillo: number)
+	local a = Instance.new("Attachment")
+	a.Position = donde
+	a.Parent = p
+	Obra.luz(a, color, rango, brillo)
+end
+
+-- ===== Piso ===== : losas grandes con la junta oscura entre una y otra. Hacia la orilla, rejillas con el horno encendido debajo; en
+-- medio no hay nada que brille, porque ahí se leen los avisos de sus golpes.
+local function rejilla(x: number, z: number): boolean
+	local a, b = math.abs(x), math.abs(z)
+	return (a == 49 and b == 7) or (a == 35 and (b == 35 or z == -49))
+end
+local function losa(x: number, z: number, fondo: number)
+	local falta = azar:NextNumber(0.12, 0.25)
+	pieza("Losa", V(CELDA - falta, 0.5, fondo - falta), C(x, PISO, z), LOSAS[azar:NextInteger(1, 3)], M.Slate)
+end
+local function raya(largo: number, a: number, r: number, giro: number)
+	adorno(pieza("Raya", V(largo, 0.2, 1.1), aro(a, r, -0.05) * CFrame.Angles(0, rad(giro), 0), BRONCE, M.CorrodedMetal)).CastShadow = false
+end
+local function piso()
+	pieza("Cimiento", V(150, 8, 150), C(0, -4.62, 0), HONDA, M.Slate)
+	for i = -5, 4 do
+		for k = -5, 4 do
+			local x, z = (i + 0.5) * CELDA, (k + 0.5) * CELDA
+			local cf = C(x, PISO, z)
+			if x * x + z * z > 70 * 70 then
+				continue
+			elseif rejilla(x, z) then
+				Obra.traje("RejillaF", cf, UNO, nil, function()
+					local p = pieza("Rejilla", V(13.8, 0.6, 13.8), cf, COBRE, M.CorrodedMetal)
+					if z > 0 then
+						lumbre(p, V(0, 4, 0), AMBAR, 20, 1.3)
+						Obra.furia(p, JEFE, ROJO)
+					end
+				end)
+			elseif math.abs(x) < 14 and math.abs(z) < 14 then -- el sello de en medio
+				Obra.traje("LosaF", cf, UNO, nil, function()
+					pieza("Losa", V(13.8, 0.5, 13.8), cf, LOSAS[1], M.Slate)
+				end)
+			elseif math.abs(x) < 28 and z == -49 then -- le falta la orilla: por ahí corre el metal
+				losa(x, -51.5, 9)
+			else
+				losa(x, z, CELDA)
+			end
+		end
+	end
+	for i = 0, 11 do -- rieles: un aro alrededor del centro y los que salen de él
+		raya(12.9, i * 30, 24, 0)
+	end
+	for _, a in { 60, 120, 240, 300 } do
+		raya(37, a, 43.5, 90)
+	end
+	raya(15.4, 0, 32.2, 90)
+	raya(16.8, 180, 33, 90)
+end
+
+-- ===== Los muros ===== : doce paños, uno con horno y otro con un engrane enorme. Cuando él se enoja, giran más rápido.
+local function engrane(que: string, cf: CFrame, diametro: number, grueso: number, vel: number)
+	Obra.traje(que, cf, UNO, nil, function()
+		local p = adorno(pieza("Engrane", V(grueso, diametro, diametro), cf * CFrame.Angles(0, rad(90), 0), BRONCE, M.CorrodedMetal))
+		p.Shape = Enum.PartType.Cylinder
+		Obra.gira(p, JEFE, vel, vel * 5)
+	end)
+end
+local function muros()
+	for i = 0, 11 do
+		local cf, sentido = aro(i * 30, MURO), if i % 4 < 2 then 1 else -1
+		if i % 2 == 0 then
+			Obra.traje("ParedA", cf, UNO, nil, function()
+				local p = pieza("Muro", V(37.4, 46, 6.8), cf * CFrame.new(0, 23, 0), PIEDRA, M.Cobblestone)
+				lumbre(p, V(-7, -13.5, -7), AMBAR, 34, 1.9)
+				Obra.furia(p, JEFE, ROJO)
+			end)
+			engrane("EngraneMedio", cf * CFrame.new(-9, 37, -3), 11, 2, sentido * 24)
+		else
+			Obra.traje("ParedB", cf, UNO, nil, function()
+				pieza("Muro", V(37.4, 46, 6.8), cf * CFrame.new(0, 23, 0), PIEDRA, M.Cobblestone)
+			end)
+			engrane("EngraneMayor", cf * CFrame.new(0, 23, -0.6), 24, 3, sentido * 11)
+			local tubo = aro(i * 30 + sentido * 15, 65.2)
+			Obra.traje("TuboF", tubo, UNO, nil, function()
+				adorno(Obra.cilindro("Tubo", 2.6, 26, tubo * CFrame.new(0, 13, 0), COBRE, M.CorrodedMetal))
+			end)
+		end
+		local limite = vacio("Limite", V(38, 46, 3), aro(i * 30, 68, 69)) -- nadie se asoma por arriba
+		limite.CanCollide, limite.CanQuery = true, true
+	end
+end
+
+-- ===== Lo que sostenía el techo =====
+local function viga(cf: CFrame)
+	Obra.traje("Viga", cf, UNO, nil, function()
+		adorno(pieza("Viga", V(44, 3.2, 5), cf * CFrame.new(22, -0.6, 0), HIERRO, M.CorrodedMetal))
+	end)
+end
+local function gancho(x: number, y: number, z: number, largo: number)
+	local cf = C(x, y, z)
+	Obra.traje("Gancho", cf, V(1, largo / 18, 1), nil, function()
+		adorno(pieza("Gancho", V(1.6, largo, 1.6), cf * CFrame.new(0, -largo / 2, 0), HIERRO, M.CorrodedMetal))
+	end)
+end
+local HACIA_ADENTRO = CFrame.Angles(0, rad(90), 0) -- las vigas corren hacia su +X
+local function estructura()
+	for _, a in { 30, 90, 150, 210, 270, 330 } do
+		local rota = a == 90 or a == 330
+		local cf, alto = aro(a, 36), if rota then 15 else 44
+		Obra.traje(if rota then "ColumnaRota" else "ColumnaF", cf, UNO, nil, function()
+			Obra.furia(pieza("Columna", V(10.8, alto, 10.8), cf * CFrame.new(0, alto / 2, 0), PIEDRA, M.Cobblestone), JEFE, ROJO)
+		end)
+	end
+	for _, a in { 30, 270 } do -- del muro a su columna, con la punta vencida
+		viga(aro(a, 67, 45.6) * HACIA_ADENTRO)
+	end
+	viga(aro(90, 65, 45) * HACIA_ADENTRO * CFrame.Angles(0, 0, rad(-42))) -- ésta se cayó con todo y columna
+	gancho(-51, 44, 0, 18)
+	gancho(26, 44, 45, 15)
+	-- la grúa: dos vigas y otra atravesada, de donde cuelga el crisol
+	for _, x in { -18, 18 } do
+		viga(C(x, 45.6, -67, -90))
+	end
+	viga(C(-22, 48.8, CANAL - 8.6))
+	for _, x in { -4, 4 } do
+		gancho(x, 47.4, CANAL - 8.6, 11.4)
+	end
+end
+
+-- ===== El metal fundido ===== : el crisol se vacía en un canal que cruza el fondo y se pierde bajo las rejillas.
+local function colada()
+	local alto = 28.1
+	local olla = C(0, alto + 1.6, CANAL - 8.6, 180)
+	Obra.traje("Crisol", olla, UNO, nil, function()
+		local p = adorno(pieza("Crisol", V(15, 10, 14), olla * CFrame.new(0, -4, 0), HIERRO, M.CorrodedMetal))
+		lumbre(p, V(0, 6, -8), AMBAR, 44, 2.4)
+		Obra.hierve(p)
+	end)
+	local cae = C(0, alto, CANAL)
+	Obra.traje("Chorro", cae, V(1, alto / 20, 1), nil, function()
+		local p = Obra.cilindro("MetalFundido", 3, alto, cae * CFrame.new(0, -alto / 2, 0), AMBAR, M.Neon) -- sí choca: nadie se mete al chorro
+		p.CastShadow = false
+		Obra.hierve(p)
+	end)
+	for i, x in { -21, -7, 7, 21 } do
+		local cf = C(x, PISO, CANAL, if i % 2 == 0 then 180 else 0)
+		Obra.traje("CanalF", cf, UNO, nil, function()
+			local p = pieza("Canal", V(14, 0.5, 5), cf, AMBAR, M.Neon)
+			Obra.hierve(p)
+		end)
+	end
+	local pie = vacio("Salpica", V(4, 1, 4), C(0, 0.6, CANAL))
+	Obra.luz(pie, AMBAR, 30, 2)
+	Obra.nube(pie, { color = CLARO, color2 = AMBAR, tamano = 0.6, tamano2 = 0.25, vida = 0.8, rapidez = 16, porSegundo = 26, clara = 0, brilla = 1, cae = -46, abre = 38, dibujo = "Rombo" })
+end
+
+-- ===== La chatarra ===== : cuando baja de media vida la jala toda y se arma un brazo con ella (Enemigos la quita y la regresa).
+local function chatarra()
+	for _, d in {
+		{ "MontonA", 62, 56 }, { "MontonA", 118, 56 }, { "MontonA", 242, 56 }, { "MontonA", 298, 56 },
+		{ "MontonB", 24, 56 }, { "MontonB", -24, 56 }, { "MontonB", 90, 59 }, { "MontonB", 270, 59 },
+	} :: { { any } } do
+		local cf = aro(d[2], d[3]) * CFrame.Angles(0, rad(azar:NextNumber(-25, 25)), 0)
+		Obra.traje(d[1], cf, UNO, nil, function()
+			local tam = if d[1] == "MontonA" then { V(17, 4.4, 11.6), V(13, 7.6, 9.6) } else { V(11, 3.2, 8), V(6.4, 5.6, 7.4) }
+			for i, t in tam do
+				Obra.suya(pieza("Chatarra", t, cf * CFrame.new(if i == 2 then -0.6 else 0, t.Y / 2, 0), COBRE, M.CorrodedMetal), JEFE)
+			end
+		end)
+	end
+end
+
+-- ===== El elevador ===== : una plataforma con su jaula. Es igual arriba, en las ruinas, que abajo.
+local function elevador(cf: CFrame)
+	Obra.traje("Elevador", cf, UNO, nil, function()
+		pieza("Plataforma", V(20, 1.2, 20), cf, HIERRO, M.CorrodedMetal)
+	end)
+	Obra.traje("JaulaF", cf, UNO, nil, function()
+		for _, x in { -8.1, 8.1 } do
+			for _, z in { -8.1, 8.1 } do
+				pieza("Poste", V(1.8, 16.4, 1.8), cf * CFrame.new(x, 8.2, z), HIERRO, M.CorrodedMetal)
+			end
+		end
+		local p = adorno(pieza("Travesano", V(17, 1.6, 1.4), cf * CFrame.new(0, 15.2, -8.1), HIERRO, M.CorrodedMetal))
+		lumbre(p, V(0, -2, -1), CLARO, 26, 1.5)
+	end)
+end
+
+-- Por el techo caído entra el día, en tres chorros parejos con el sol; y del horno suben brasas.
+local function aire()
+	for _, r in { { -17, 12, 15 }, { 20, -12, 11 }, { 2, 33, 8 } } do
+		local abajo = base * V(r[1], 0, r[2])
+		local rayo = Obra.caida("RayoDeLuna", abajo + base:VectorToWorldSpace(SOL * 105), abajo, r[3], rgb(255, 236, 196), 1, 0.05)
+		rayo:SetAttribute("Clima", "Fundicion")
+		for _, v in rayo:GetChildren() do
+			if v:IsA("Beam") then
+				v.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.9), NumberSequenceKeypoint.new(1, 0.97) })
+				v.Segments = 10
+			end
+		end
+	end
+	local brasas = vacio("Brasas", V(110, 1, 110), C(0, 1, 0))
+	Obra.nube(brasas, { color = AMBAR, color2 = ROJO, tamano = 0.34, tamano2 = 0.2, vida = 7, rapidez = 5, porSegundo = 12, clara = 0.05, brilla = 1, cae = 0.4, abre = 16, dibujo = "Rombo" })
+end
+
+function Escenario.construir(cf: CFrame): Sala
+	base = cf
+	piso()
+	muros()
+	estructura()
+	colada()
+	chatarra()
+	elevador(C(0, 0, 50))
+	aire()
+	local salida = vacio("SalidaFundicion", V(14, 8, 3), C(0, 4, 58))
+	local llegada = C(0, 4.6, 45)
+	salida:SetAttribute("Llegada", llegada.Position) -- aquí no se llega caminando: desde este punto se revisan sus caminos (pruebas/nube/rutas)
+	return { salida = salida, llegada = llegada }
+end
+
+-- En las ruinas: el brazo que perdió, medio enterrado, y junto a él la jaula del elevador. Los dos ven hacia -Z.
+function Escenario.entrada(brazo: CFrame, jaula: CFrame): Entrada
+	Obra.traje("BrazoCaido", brazo, UNO, nil, function()
+		local punio = pieza("BrazoCaido", V(8.6, 10.4, 12.4), brazo * CFrame.new(10.6, 5, 0), PIEDRA, M.Slate)
+		pieza("BrazoCaido", V(13, 7.2, 10), brazo * CFrame.new(0, 3.4, 0.4), COBRE, M.CorrodedMetal)
+		pieza("BrazoCaido", V(8.6, 8.8, 14), brazo * CFrame.new(-11, 4.2, 0.2), PIEDRA, M.Slate)
+		lumbre(punio, V(-20, 0, -9), CELESTE, 20, 1.6)
+	end)
+	local cables = vacio("Chispas", V(3, 2, 1), brazo * CFrame.new(-10.5, 4.6, -7.4)) -- los cables rotos todavía sueltan chispa
+	Obra.nube(cables, { color = rgb(222, 248, 255), color2 = CELESTE, tamano = 0.34, tamano2 = 0.12, vida = 0.6, rapidez = 9, porSegundo = 5, brilla = 1, cae = -30, abre = 70, dibujo = "Rombo" })
+	elevador(jaula)
+	Obra.marca("EntradaFundicion", jaula)
+	return { bajada = vacio("BajadaFundicion", V(14, 8, 14), jaula * CFrame.new(0, 4, 0)), vuelta = jaula * CFrame.new(0, 4.6, -15) }
+end
+
+return Escenario
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">EscenarioGuerra</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Escenario del Señor de la Guerra: el patio de su fortaleza, inundado de lava, bajo un eclipse.
 -- Se pelea sobre una costra de basalto partida; al fondo arde la ciudadela con el casco gigante del jefe.
 local Materiales = require(game:GetService("ReplicatedStorage").Compartido.Materiales)
@@ -3736,7 +4042,7 @@ function Escenario.lava(p: Vector3): boolean -- ¿este punto del mundo cae en la
 end
 
 return Escenario
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">EscenarioTemplo</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">EscenarioTemplo</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Escenario del Guardián de Piedra: un templo hundido que la selva se está tragando, de noche y con luna.
 -- Al fondo, un rostro colosal al que le creció un árbol en la cabeza, entre dos cascadas.
 local Obra = require(script.Parent.Obra)
@@ -4172,7 +4478,7 @@ function Escenario.construir(donde: CFrame)
 end
 
 return Escenario
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">EscenarioTumba</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">EscenarioTumba</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Escenario del Faraón Maldito: su sala funeraria, enterrada en la arena. Es el único lugar con techo:
 -- pilares tallados, montañas de oro, arena que cae y, al fondo, un sarcófago colosal que se está abriendo.
 local Obra = require(script.Parent.Obra)
@@ -4504,7 +4810,7 @@ function Escenario.construir(lugar: CFrame): CFrame
 end
 
 return Escenario
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">Escondidas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">Escondidas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Armas escondidas: cada una está clavada en una piedra en un lugar secreto. Si cumples lo que pide,
 -- la sacas a jalones (tocar rápido). Cada jugador saca la suya: nadie te la puede quitar.
 -- Las que tienen guarda (Config.Escondidas) están vivas: al sacarlas despiertan y huyen a su guarida, y tú con ellas. Quien las
@@ -4520,13 +4826,12 @@ local Enemigos = require(script.Parent.Enemigos)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
 local Mochila = require(script.Parent.Mochila)
+local Viajes = require(script.Parent.Viajes)
 
 type Intento = {
 	id: string, piedra: BasePart, lleno: number, -- de 0 a 1
 	inicio: number, cupo: number, visto: number, -- cupo: jalones que se aceptan ahora mismo
 }
-
-local VIAJE = 0.45 -- lo que tarda la pantalla en ponerse blanca
 
 local Escondidas = {}
 local intentos: { [Player]: Intento } = {}
@@ -4538,17 +4843,6 @@ local ocupado: { [string]: number } = {} -- hasta cuándo hay alguien empuñando
 local function viva(id: string): ({ salida: BasePart, llegada: CFrame, pedestal: BasePart }?, string?)
 	local guarda = Config.Escondidas[id].guarda
 	return if guarda then mapa.guaridas[id] else nil, guarda
-end
--- Lo lleva lejos en cuanto su pantalla se pone blanca. Mientras tanto, y al llegar, nada lo lastima.
-local function viajar(e: Jugadores.Estado, a: CFrame, tarda: number)
-	local j, ahora = e.jugador, os.clock()
-	e.quieto = ahora + tarda
-	e.entidad.invulnerable = math.max(e.entidad.invulnerable, ahora + tarda + 2)
-	task.delay(tarda, function()
-		if Jugadores.estado(j) == e and Jugadores.posicion(j) then
-			Jugadores.llevar(e, a)
-		end
-	end)
 end
 local function marcar(j: Player, id: string, si: boolean)
 	local suyas = despiertas[j] or {}
@@ -4617,7 +4911,7 @@ local function empezar(j: Player, id: string, piedra: BasePart)
 			Enemigos.despertar(guarda)
 		end
 		Combate.efecto("viaje", pos, { quien = j.UserId, familia = id })
-		viajar(e, g.llegada, VIAJE)
+		Viajes.llevar(e, g.llegada, Viajes.TARDA)
 		return
 	end
 	if tuya then
@@ -4653,7 +4947,7 @@ local function lograr(j: Player, x: Intento)
 		marcar(j, x.id, true)
 		Enemigos.despertar(guarda)
 		Combate.efecto("huye", x.piedra.Position, { quien = j.UserId, familia = x.id, piedra = x.piedra })
-		viajar(e, g.llegada, Config.Jalar.Huye)
+		Viajes.llevar(e, g.llegada, Config.Jalar.Huye)
 		return
 	end
 	escena(e, x.id, info.rareza, x.piedra)
@@ -4686,35 +4980,18 @@ local function jalar(j: Player, fuerza: unknown)
 	end
 end
 
-local function letrero(donde: BasePart, accion: string, que: string, f: (j: Player) -> ())
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = accion
-	prompt.ObjectText = que
-	prompt.HoldDuration = 0.4
-	prompt.MaxActivationDistance = 11
-	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode = Enum.KeyCode.T
-	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
-	prompt.Parent = donde
-	prompt.Triggered:Connect(f)
-end
-
 function Escondidas.iniciar(datos: Mapa.Datos)
 	mapa = datos
 	for id, piedra in mapa.escondidas do
-		letrero(piedra, "Sacar", "¿Un arma olvidada?", function(j)
+		Viajes.letrero(piedra, "Sacar", "¿Un arma olvidada?", function(j)
 			empezar(j, id, piedra)
 		end)
 		local g = viva(id)
 		if g then
 			local p = piedra.Position - piedra.CFrame.LookVector * 8 -- de vuelta frente a su piedra
 			local vuelta = CFrame.lookAt(Vector3.new(p.X, 4, p.Z), Vector3.new(piedra.Position.X, 4, piedra.Position.Z))
-			letrero(g.salida, "Volver", "Las ruinas", function(j)
-				local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
-				if e and pos and (pos - g.salida.Position).Magnitude < Config.Jalar.Radio + 4 then
-					Combate.efecto("viaje", pos, { quien = j.UserId, familia = id })
-					viajar(e, vuelta, VIAJE)
-				end
+			Viajes.letrero(g.salida, "Volver", "Las ruinas", function(j)
+				Viajes.cruzar(j, g.salida, vuelta, id)
 			end)
 		end
 	end
@@ -4746,7 +5023,7 @@ function Escondidas.iniciar(datos: Mapa.Datos)
 end
 
 return Escondidas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000030"><Properties><string name="Name">Fichas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000033"><Properties><string name="Name">Fichas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cómo está armado cada modelo del taller de pixel art: un módulo por modelo, escrito por herramientas/modelos.py.
 -- Desde el piso, con el frente en -Z. `luz`: pieza que brilla sola. `fase`: sólo se ve en esa fase del jefe.
 -- `cuelga`: capas y vendas (punta = de su articulación a la orilla libre, tope en grados). `flota`: piedras y brasas que giran.
@@ -4766,7 +5043,7 @@ for _, m in script:GetChildren() do
 end
 
 return Fichas
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">Armas</string><ProtectedString name="Source"><![CDATA[-- Armado de Armas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo d11b8d3f9f61b8fa.
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX0000001C"><Properties><string name="Name">Armas</string><ProtectedString name="Source"><![CDATA[-- Armado de Armas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo d11b8d3f9f61b8fa.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6.5015,
@@ -4878,7 +5155,7 @@ return {
 		{ n = "PiedraRegreso_luz", de = "PiedraRegreso", centro = V(0, 0, -1.5), luz = C("#30E0FF") },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001C"><Properties><string name="Name">Brujo</string><ProtectedString name="Source"><![CDATA[-- Armado de Brujo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 1f142fa77e22f599.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Brujo</string><ProtectedString name="Source"><![CDATA[-- Armado de Brujo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 1f142fa77e22f599.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 7,
@@ -4913,7 +5190,7 @@ return {
 		{ n = "Brasa3", de = "Brasa3", centro = V(2.125, 7.25, 0), junta = "Brasa3", padre = "Head", pivote = V(0, 7.25, 0.25), flota = { eje = V(0, 1, 0), gira = -2.3, sube = 0.125, fase = 4.1 } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">Campamento</string><ProtectedString name="Source"><![CDATA[-- Armado de Campamento (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 77a2d8bd350de00a.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Campamento</string><ProtectedString name="Source"><![CDATA[-- Armado de Campamento (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 77a2d8bd350de00a.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 23.0015,
@@ -4947,7 +5224,7 @@ return {
 		{ n = "Horno_luz2", de = "Horno", centro = V(0, 2.125, -1.9125), luz = C("#FFD34A") },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Centinela</string><ProtectedString name="Source"><![CDATA[-- Armado de Centinela (lo escribe herramientas/modelos.py: no se edita a mano). Modelo c357670e1a07e108.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Centinela</string><ProtectedString name="Source"><![CDATA[-- Armado de Centinela (lo escribe herramientas/modelos.py: no se edita a mano). Modelo c357670e1a07e108.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6.8,
@@ -4981,7 +5258,7 @@ return {
 		{ n = "MusgoHombro", de = "MusgoHombro", centro = V(2.375, 4.375, -1.3125), junta = "MusgoHombro", padre = "RightUpperArm", pivote = V(2.375, 5, -1.25), cuelga = { punta = V(0, -1.25, 0), tope = 40, dura = 60, atras = false } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">Chacal</string><ProtectedString name="Source"><![CDATA[-- Armado de Chacal (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 671e6145eb59ab20.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Chacal</string><ProtectedString name="Source"><![CDATA[-- Armado de Chacal (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 671e6145eb59ab20.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 7,
@@ -5012,7 +5289,7 @@ return {
 		{ n = "Panel", de = "Panel", centro = V(0, 1.8125, -0.875), junta = "Panel", padre = "LowerTorso", pivote = V(0, 2.75, -0.875), cuelga = { punta = V(0, -1.875, 0), tope = 40, dura = 70, atras = false } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">CofreComun</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreComun (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 603164dfbfe9dcc3.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">CofreComun</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreComun (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 603164dfbfe9dcc3.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6.1265,
@@ -5025,7 +5302,7 @@ return {
 		{ n = "Luciernagas", de = "Luciernagas", centro = V(0, 5.3125, -0.625), junta = "Luciernagas", padre = "Caja", pivote = V(0, 5, 0), luz = C("#FFD34A"), flota = { eje = V(0, 1, 0), gira = 0.35, sube = 0.3125, fase = 0 } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">CofreElegido</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreElegido (lo escribe herramientas/modelos.py: no se edita a mano). Modelo c24c380e5f42e57d.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">CofreElegido</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreElegido (lo escribe herramientas/modelos.py: no se edita a mano). Modelo c24c380e5f42e57d.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 7.3765,
@@ -5040,7 +5317,7 @@ return {
 		{ n = "Sol_luz", de = "Sol", centro = V(0.0625, 6.4375, 0.0625), luz = C("#FFE282") },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">CofreInfernal</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreInfernal (lo escribe herramientas/modelos.py: no se edita a mano). Modelo fa3c89098c10ef62.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">CofreInfernal</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreInfernal (lo escribe herramientas/modelos.py: no se edita a mano). Modelo fa3c89098c10ef62.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6.7515,
@@ -5054,7 +5331,7 @@ return {
 		{ n = "Brasas", de = "Brasas", centro = V(0, 5.8125, -0.5), junta = "Brasas", padre = "Caja", pivote = V(0, 5.75, 0), luz = C("#FF581E"), flota = { eje = V(0, 1, 0), gira = 0.45, sube = 0.375, fase = 0 } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">CofreRaro</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreRaro (lo escribe herramientas/modelos.py: no se edita a mano). Modelo fc4d1b55dd4d460c.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">CofreRaro</string><ProtectedString name="Source"><![CDATA[-- Armado de CofreRaro (lo escribe herramientas/modelos.py: no se edita a mano). Modelo fc4d1b55dd4d460c.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6.6265,
@@ -5069,7 +5346,7 @@ return {
 		{ n = "Cristales", de = "Cristales", centro = V(-0.125, 5.75, -0.25), junta = "Cristales", padre = "Caja", pivote = V(0, 5.75, 0), flota = { eje = V(0, 1, 0), gira = 0.5, sube = 0.25, fase = 0 } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">Equipo</string><ProtectedString name="Source"><![CDATA[-- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 8372e990f3109727.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">Equipo</string><ProtectedString name="Source"><![CDATA[-- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 4b0331285a39e7c7.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 3.7515,
@@ -5134,9 +5411,27 @@ return {
 		{ n = "CapaAlba6_luz", de = "CapaAlba6", centro = V(0, -1.0625, 0), luz = C("#FFC27A") },
 		{ n = "CapaAlba6_luz2", de = "CapaAlba6", centro = V(0.375, -1.6875, 0), luz = C("#FF8FA3") },
 		{ n = "CapaAlba6", de = "CapaAlba6", centro = V(0, -0.5, 0), junta = "CapaAlba6", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoAutomata", de = "CascoAutomata", centro = V(0, 1.0625, -0.1875), junta = "CascoAutomata", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoAutomata_luz", de = "CascoAutomata", centro = V(0.4375, 2.125, -0.1875), luz = C("#FFB629") },
+		{ n = "CascoAutomata_luz2", de = "CascoAutomata", centro = V(0.3125, 0.875, -0.1875), luz = C("#FFE9A6") },
+		{ n = "HombreraAutomata", de = "HombreraAutomata", centro = V(0.6875, 1.1875, 0), junta = "HombreraAutomata", padre = "", pivote = V(0, 0, 0) },
+		{ n = "HombreraAutomata_luz", de = "HombreraAutomata", centro = V(0.625, 1.375, 0), luz = C("#FFB629") },
+		{ n = "CapaAutomata1", de = "CapaAutomata1", centro = V(0, -0.8125, 0.125), junta = "CapaAutomata1", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata1_luz", de = "CapaAutomata1", centro = V(0, -0.75, 0.4375), luz = C("#FFB629") },
+		{ n = "CapaAutomata2", de = "CapaAutomata2", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata2", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata2_luz", de = "CapaAutomata2", centro = V(0, -1.5625, 0.25), luz = C("#FFB629") },
+		{ n = "CapaAutomata3", de = "CapaAutomata3", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata3", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata3_luz", de = "CapaAutomata3", centro = V(0, -0.75, 0.3125), luz = C("#FFB629") },
+		{ n = "CapaAutomata3_luz2", de = "CapaAutomata3", centro = V(0, -0.75, 0.3125), luz = C("#FFE9A6") },
+		{ n = "CapaAutomata4", de = "CapaAutomata4", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata4", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata4_luz", de = "CapaAutomata4", centro = V(0, 0.0625, 0.25), luz = C("#FFB629") },
+		{ n = "CapaAutomata5", de = "CapaAutomata5", centro = V(0, -0.75, 0.0625), junta = "CapaAutomata5", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata5_luz", de = "CapaAutomata5", centro = V(1.1875, -1.125, 0), luz = C("#FFB629") },
+		{ n = "CapaAutomata6", de = "CapaAutomata6", centro = V(0, -1.1875, 0.0625), junta = "CapaAutomata6", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaAutomata6_luz", de = "CapaAutomata6", centro = V(-0.5625, -1.375, 0.125), luz = C("#FFB629") },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">Espiritu</string><ProtectedString name="Source"><![CDATA[-- Armado de Espiritu (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 851481c08c4fb6cb.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">Espiritu</string><ProtectedString name="Source"><![CDATA[-- Armado de Espiritu (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 851481c08c4fb6cb.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6.4,
@@ -5171,7 +5466,7 @@ return {
 		{ n = "Faldon", de = "Faldon", centro = V(0, 1.4375, -1), junta = "Faldon", padre = "LowerTorso", pivote = V(0, 2.375, -0.875), cuelga = { punta = V(0, -1.75, 0), tope = 50, dura = 50, atras = false } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">Esqueleto</string><ProtectedString name="Source"><![CDATA[-- Armado de Esqueleto (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 1dc49243866f2452.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Esqueleto</string><ProtectedString name="Source"><![CDATA[-- Armado de Esqueleto (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 1dc49243866f2452.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 7,
@@ -5205,7 +5500,52 @@ return {
 		{ n = "FaldonA", de = "FaldonA", centro = V(0, 1.6875, 0.9375), junta = "FaldonA", padre = "LowerTorso", pivote = V(0, 2.75, 0.875), cuelga = { punta = V(0, -2.125, 0.0625), tope = 55, dura = 45, atras = true } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">JefeAlba</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeAlba (lo escribe herramientas/modelos.py: no se edita a mano). Modelo b3de53b7e7f39e86.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">Fundicion</string><ProtectedString name="Source"><![CDATA[-- Armado de Fundicion (lo escribe herramientas/modelos.py: no se edita a mano). Modelo ca4715493b3dc6f3.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 46.003,
+	piezas = {
+		{ n = "ParedA", de = "ParedA", centro = V(0, 23, -0.125), junta = "ParedA", padre = "", pivote = V(0, 0, 0) },
+		{ n = "ParedA_luz", de = "ParedA", centro = V(-6.75, 21.375, -2.1625), luz = C("#FFB629") },
+		{ n = "ParedA_luz2", de = "ParedA", centro = V(-6.5, 9.5, -0.75), luz = C("#FFE9A6") },
+		{ n = "ParedB", de = "ParedB", centro = V(0, 23, 0), junta = "ParedB", padre = "", pivote = V(0, 0, 0) },
+		{ n = "ParedB_luz", de = "ParedB", centro = V(0.125, 24.5, -2.7), luz = C("#FFB629") },
+		{ n = "EngraneMayor", de = "EngraneMayor", centro = V(0, 0, 0), junta = "EngraneMayor", padre = "", pivote = V(0, 0, 0) },
+		{ n = "EngraneMedio", de = "EngraneMedio", centro = V(0, 0, 0), junta = "EngraneMedio", padre = "", pivote = V(0, 0, 0) },
+		{ n = "ColumnaF", de = "ColumnaF", centro = V(-0.0938, 22.0313, 0), junta = "ColumnaF", padre = "", pivote = V(0, 0, 0) },
+		{ n = "ColumnaF_luz", de = "ColumnaF", centro = V(-0.1875, 17.1562, -0), luz = C("#FFB629") },
+		{ n = "ColumnaRota", de = "ColumnaRota", centro = V(-0.0938, 9, 0), junta = "ColumnaRota", padre = "", pivote = V(0, 0, 0) },
+		{ n = "ColumnaRota_luz", de = "ColumnaRota", centro = V(-2.0895, 10.2188, -0), luz = C("#FFB629") },
+		{ n = "Viga", de = "Viga", centro = V(22.1313, -0.9782, 0), junta = "Viga", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Gancho", de = "Gancho", centro = V(0, -9, 0), junta = "Gancho", padre = "", pivote = V(0, 0, 0) },
+		{ n = "RejillaF", de = "RejillaF", centro = V(0, -0.0125, 0), junta = "RejillaF", padre = "", pivote = V(0, 0, 0) },
+		{ n = "RejillaF_luz", de = "RejillaF", centro = V(-0.25, 0.05, 0), luz = C("#FFB629") },
+		{ n = "RejillaF_luz2", de = "RejillaF", centro = V(-0.25, 0.05, -0.25), luz = C("#FFE9A6") },
+		{ n = "CanalF_luz", de = "CanalF", centro = V(0, 0.05, 0), luz = C("#FFB629") },
+		{ n = "CanalF_luz2", de = "CanalF", centro = V(0, 0.05, -0.0625), luz = C("#FFE9A6") },
+		{ n = "CanalF", de = "CanalF", centro = V(0, -0.0125, 0), junta = "CanalF", padre = "", pivote = V(0, 0, 0) },
+		{ n = "LosaF", de = "LosaF", centro = V(0, -0, 0), junta = "LosaF", padre = "", pivote = V(0, 0, 0) },
+		{ n = "MontonA", de = "MontonA", centro = V(-0.4482, 4.535, 0.4455), junta = "MontonA", padre = "", pivote = V(0, 0, 0) },
+		{ n = "MontonA_luz", de = "MontonA", centro = V(0.1587, 6.9887, -0.2993), luz = C("#FFB629") },
+		{ n = "MontonB", de = "MontonB", centro = V(0, 2.9567, -0.4287), junta = "MontonB", padre = "", pivote = V(0, 0, 0) },
+		{ n = "MontonB_luz", de = "MontonB", centro = V(1.3111, 3.9538, -0.762), luz = C("#FFB629") },
+		{ n = "Crisol", de = "Crisol", centro = V(0, -1.975, 0.4672), junta = "Crisol", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Crisol_luz", de = "Crisol", centro = V(0, -3.407, -1.2538), luz = C("#FFB629") },
+		{ n = "Crisol_luz2", de = "Crisol", centro = V(-0.75, -2.5752, -2.3867), luz = C("#FFE9A6") },
+		{ n = "Chorro", de = "Chorro", centro = V(0, -11.25, 0), junta = "Chorro", padre = "", pivote = V(0, 0, 0), luz = C("#FFE9A6") },
+		{ n = "Chorro_luz", de = "Chorro", centro = V(0, -10, 0), luz = C("#FFB629") },
+		{ n = "TuboF", de = "TuboF", centro = V(0, 13, 0), junta = "TuboF", padre = "", pivote = V(0, 0, 0) },
+		{ n = "BrazoCaido", de = "BrazoCaido", centro = V(0.2349, 2.8717, -0.1875), junta = "BrazoCaido", padre = "", pivote = V(0, 0, 0) },
+		{ n = "BrazoCaido_luz", de = "BrazoCaido", centro = V(-9.4534, 4.2171, -5.7188), luz = C("#7FE3FF") },
+		{ n = "BrazoCaido_luz2", de = "BrazoCaido", centro = V(12.7376, 8.458, -0.4688), luz = C("#FFB629") },
+		{ n = "Elevador", de = "Elevador", centro = V(0, 0.9125, 0), junta = "Elevador", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Elevador_luz", de = "Elevador", centro = V(0, 0.6375, 0), luz = C("#FFB629") },
+		{ n = "JaulaF", de = "JaulaF", centro = V(0, 11.125, 0), junta = "JaulaF", padre = "", pivote = V(0, 0, 0) },
+		{ n = "JaulaF_luz", de = "JaulaF", centro = V(0, 17.375, -8.125), luz = C("#FFE9A6") },
+		{ n = "JaulaF_luz2", de = "JaulaF", centro = V(0, 17.375, -8.125), luz = C("#FFB629") },
+	},
+}
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">JefeAlba</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeAlba (lo escribe herramientas/modelos.py: no se edita a mano). Modelo b3de53b7e7f39e86.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 26.314,
@@ -5283,7 +5623,88 @@ return {
 		{ n = "Capa3_luz", de = "Capa3", centro = V(0.5625, 6.8125, 2.125), luz = C("#FF8FA3"), fase = 2 },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">JefeFaraon</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeFaraon (lo escribe herramientas/modelos.py: no se edita a mano). Modelo f035dfb4fa3caa0f.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002A"><Properties><string name="Name">JefeAutomata</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeAutomata (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 703dbfa7abbc901d.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 24.6265,
+	piezas = {
+		{ n = "Cadera", de = "Cadera", centro = V(-0.0625, 4.5, -0.4375), junta = "Cadera", padre = "", pivote = V(0, 6, 0) },
+		{ n = "Cadera_luz", de = "Cadera", centro = V(0.0625, 4.0625, -4.5), luz = C("#FFB629") },
+		{ n = "PieD", de = "PieD", centro = V(4.0625, 1, -0.8125), junta = "PieD", padre = "PiernaD", pivote = V(4, 1.625, -0.25) },
+		{ n = "PiernaD", de = "PiernaD", centro = V(4.0625, 4.1875, -0.1875), junta = "PiernaD", padre = "Cadera", pivote = V(4, 5.5, -0.25) },
+		{ n = "PieI", de = "PieI", centro = V(-4.0625, 1, -0.8125), junta = "PieI", padre = "PiernaI", pivote = V(-4, 1.625, -0.25) },
+		{ n = "PiernaI", de = "PiernaI", centro = V(-4.0625, 4.1875, -0.1875), junta = "PiernaI", padre = "Cadera", pivote = V(-4, 5.5, -0.25) },
+		{ n = "EngraneCintura", de = "EngraneCintura", centro = V(0, 7.25, 0), junta = "EngraneCintura", padre = "Cadera", pivote = V(0, 7.25, 0) },
+		{ n = "Torso", de = "Torso", centro = V(0.5625, 13, 0.1875), junta = "Torso", padre = "Cadera", pivote = V(0, 7.5, 0) },
+		{ n = "Torso_luz", de = "Torso", centro = V(1.8125, 14.4375, 1.375), luz = C("#FFB629") },
+		{ n = "Sobrecarga", de = "Sobrecarga", centro = V(0.0625, 11.375, -0.3125), junta = "Sobrecarga", padre = "Torso", pivote = V(0, 7.5, 0), luz = C("#FFB629"), fase = 2 },
+		{ n = "Sobrecarga_luz", de = "Sobrecarga", centro = V(0.0625, 11.375, -0.3125), luz = C("#FF3A1E"), fase = 2 },
+		{ n = "PlacaSuelta", de = "PlacaSuelta", centro = V(5.6809, 11.1946, -6.1323), junta = "PlacaSuelta", padre = "Torso", pivote = V(5, 12.5, -6.5), fase = 1 },
+		{ n = "EngranePecho", de = "EngranePecho", centro = V(0, 12, -8), junta = "EngranePecho", padre = "Torso", pivote = V(0, 12, -8) },
+		{ n = "PuertaD", de = "PuertaD", centro = V(1.3125, 12, -8.125), junta = "PuertaD", padre = "Torso", pivote = V(2.625, 12, -8) },
+		{ n = "PuertaI", de = "PuertaI", centro = V(-1.3125, 12, -8.125), junta = "PuertaI", padre = "Torso", pivote = V(-2.625, 12, -8) },
+		{ n = "Fogon", de = "Fogon", centro = V(0, 12, -6.9383), junta = "Fogon", padre = "Torso", pivote = V(0, 12, -6.875), luz = C("#FFE9A6") },
+		{ n = "Fogon_luz", de = "Fogon", centro = V(0, 12, -6.875), luz = C("#FFB629") },
+		{ n = "LlamaradaHorno", de = "LlamaradaHorno", centro = V(0, 14, -8.6875), junta = "LlamaradaHorno", padre = "Torso", pivote = V(0, 12, -8.625), luz = C("#FFB629"), fase = 2 },
+		{ n = "LlamaradaHorno_luz", de = "LlamaradaHorno", centro = V(0.125, 12.75, -8.75), luz = C("#FFE9A6"), fase = 2 },
+		{ n = "LlamaradaChimeneas", de = "LlamaradaChimeneas", centro = V(4.8125, 22.75, 5.75), junta = "LlamaradaChimeneas", padre = "Torso", pivote = V(5, 22, 5.75), luz = C("#FFB629"), fase = 2 },
+		{ n = "LlamaradaChimeneas_luz", de = "LlamaradaChimeneas", centro = V(4.8125, 22, 5.75), luz = C("#FFE9A6"), fase = 2 },
+		{ n = "EngraneEspalda", de = "EngraneEspalda", centro = V(-2.75, 11.5, 7.25), junta = "EngraneEspalda", padre = "Torso", pivote = V(-2.75, 11.5, 7.25) },
+		{ n = "Cabeza", de = "Cabeza", centro = V(-0.125, 19.9375, -4), junta = "Cabeza", padre = "Torso", pivote = V(0, 17.5, -2.75) },
+		{ n = "Cabeza_luz", de = "Cabeza", centro = V(-2.625, 21.4375, -5.375), luz = C("#7FE3FF") },
+		{ n = "Cabeza_luz2", de = "Cabeza", centro = V(2.25, 21.125, -8.25), luz = C("#FFB629") },
+		{ n = "Mandibula", de = "Mandibula", centro = V(0, 17.375, -5.625), junta = "Mandibula", padre = "Cabeza", pivote = V(0, 17.625, -3.25) },
+		{ n = "Ojo", de = "Ojo", centro = V(0, 19.625, -7.5), junta = "Ojo", padre = "Cabeza", pivote = V(0, 19.625, -6.5) },
+		{ n = "Ojo_luz", de = "Ojo", centro = V(0, 19.625, -8.375), luz = C("#FFB629") },
+		{ n = "Ojo_luz2", de = "Ojo", centro = V(0, 19.625, -8.375), luz = C("#FFE9A6") },
+		{ n = "OjoRojo", de = "OjoRojo", centro = V(0, 19.625, -8.4375), junta = "OjoRojo", padre = "Ojo", pivote = V(0, 19.625, -8.375), luz = C("#FF3A1E"), fase = 2 },
+		{ n = "OjoRojo_luz", de = "OjoRojo", centro = V(0, 19.625, -8.4375), luz = C("#FFE9A6"), fase = 2 },
+		{ n = "AntenaD", de = "AntenaD", centro = V(4.4375, 23.375, -3.75), junta = "AntenaD", padre = "Cabeza", pivote = V(4.25, 22.25, -3.75) },
+		{ n = "AntenaI", de = "AntenaI", centro = V(-5, 22.3125, -2), junta = "AntenaI", padre = "Cabeza", pivote = V(-4.5, 22.25, -2) },
+		{ n = "AntenaI_luz", de = "AntenaI", centro = V(-5.75, 21.3125, -2), luz = C("#7FE3FF") },
+		{ n = "BrazoD", de = "BrazoD", centro = V(11.75, 16.3125, 0), junta = "BrazoD", padre = "Torso", pivote = V(8.5, 16.75, 0) },
+		{ n = "BrazoD_luz", de = "BrazoD", centro = V(11.6875, 18.1875, -3.125), luz = C("#FFB629") },
+		{ n = "AntebrazoD", de = "AntebrazoD", centro = V(11.75, 10.1875, 0), junta = "AntebrazoD", padre = "BrazoD", pivote = V(11.75, 12, 0) },
+		{ n = "PistonD", de = "PistonD", centro = V(11.75, 7.125, 0), junta = "PistonD", padre = "AntebrazoD", pivote = V(11.75, 7, 0) },
+		{ n = "PunoD", de = "PunoD", centro = V(11.75, 3.5, -0.375), junta = "PunoD", padre = "PistonD", pivote = V(11.75, 5.875, 0) },
+		{ n = "PunoD_luz", de = "PunoD", centro = V(12.4367, 3.3125, -1.9992), luz = C("#FFB629") },
+		{ n = "Eslabon", de = "Eslabon", centro = V(11.75, 7.5, 0), junta = "Eslabon", padre = "PistonD", pivote = V(11.75, 7.5, 0) },
+		{ n = "EngraneHombroD", de = "EngraneHombroD", centro = V(15.625, 16.75, 0), junta = "EngraneHombroD", padre = "BrazoD", pivote = V(15.625, 16.75, 0) },
+		{ n = "EngraneMunon", de = "EngraneMunon", centro = V(-10, 16.75, 0), junta = "EngraneMunon", padre = "MunonI", pivote = V(-10, 16.75, 0) },
+		{ n = "EngraneCodoD", de = "EngraneCodoD", centro = V(14.625, 12, 0), junta = "EngraneCodoD", padre = "AntebrazoD", pivote = V(14.625, 12, 0) },
+		{ n = "MunonI", de = "MunonI", centro = V(-10.125, 15.125, 0), junta = "MunonI", padre = "Torso", pivote = V(-7.25, 16.75, 0) },
+		{ n = "MunonI_luz", de = "MunonI", centro = V(-8.9375, 12.625, 0.1875), luz = C("#7FE3FF") },
+		{ n = "Arbol", de = "Arbol", centro = V(-7.25, 19.875, -0.625), junta = "Arbol", padre = "Torso", pivote = V(-6.625, 18.25, 0.625) },
+		{ n = "ChimeneaA", de = "ChimeneaA", centro = V(6, 18.5, 5.75), junta = "ChimeneaA", padre = "Torso", pivote = V(6, 15.75, 5.75) },
+		{ n = "ChimeneaB", de = "ChimeneaB", centro = V(3.5, 17.875, 5.875), junta = "ChimeneaB", padre = "Torso", pivote = V(3.5, 15.75, 5.875) },
+		{ n = "ChimeneaC", de = "ChimeneaC", centro = V(8.6271, 16.4996, 5.7058), junta = "ChimeneaC", padre = "Torso", pivote = V(8.5, 15.75, 5.625) },
+		{ n = "ChatarraHombro", de = "ChatarraHombro", centro = V(-13.7366, 20.211, 0.0625), junta = "ChatarraHombro", padre = "MunonI", pivote = V(-12.25, 19.25, 0), fase = 2 },
+		{ n = "ChatarraHombro_luz", de = "ChatarraHombro", centro = V(-14.4563, 19.8835, -0.8117), luz = C("#FFB629"), fase = 2 },
+		{ n = "ChatarraBrazo", de = "ChatarraBrazo", centro = V(-13.625, 15.75, -0.375), junta = "ChatarraBrazo", padre = "MunonI", pivote = V(-13.5, 18.5, 0), fase = 2 },
+		{ n = "ChatarraBrazo_luz", de = "ChatarraBrazo", centro = V(-12.375, 18.125, -1.875), luz = C("#7FE3FF"), fase = 2 },
+		{ n = "ChatarraEngrane", de = "ChatarraEngrane", centro = V(-13.5, 12, 0), junta = "ChatarraEngrane", padre = "ChatarraBrazo", pivote = V(-13.5, 12, 0), fase = 2 },
+		{ n = "ChatarraAntebrazo", de = "ChatarraAntebrazo", centro = V(-13.5, 8, -0.5625), junta = "ChatarraAntebrazo", padre = "ChatarraBrazo", pivote = V(-13.5, 12, 0), fase = 2 },
+		{ n = "ChatarraAntebrazo_luz", de = "ChatarraAntebrazo", centro = V(-13.5, 7.375, -2.5), luz = C("#FFB629"), fase = 2 },
+		{ n = "GarraPalma", de = "GarraPalma", centro = V(-13.5, 4.375, 0), junta = "GarraPalma", padre = "ChatarraAntebrazo", pivote = V(-13.5, 5.5, 0), fase = 2 },
+		{ n = "GarraPalma_luz", de = "GarraPalma", centro = V(-13.5, 3.125, 0), luz = C("#FFB629"), fase = 2 },
+		{ n = "GarraPalma_luz2", de = "GarraPalma", centro = V(-13.5, 3.125, 0), luz = C("#FFE9A6"), fase = 2 },
+		{ n = "GarraDedo1", de = "GarraDedo1", centro = V(-13.5, 2.625, -2.8125), junta = "GarraDedo1", padre = "GarraPalma", pivote = V(-13.5, 4.125, -1.875), fase = 2 },
+		{ n = "GarraDedo2", de = "GarraDedo2", centro = V(-15.9044, 2.625, 1.3521), junta = "GarraDedo2", padre = "GarraPalma", pivote = V(-15.1238, 4.125, 0.9375), fase = 2 },
+		{ n = "GarraDedo3", de = "GarraDedo3", centro = V(-11.0956, 2.625, 1.3521), junta = "GarraDedo3", padre = "GarraPalma", pivote = V(-11.8762, 4.125, 0.9375), fase = 2 },
+		{ n = "ChatarraCubo1", de = "ChatarraCubo1", centro = V(-18.4966, 15.25, 1.25), junta = "ChatarraCubo1", padre = "ChatarraBrazo", pivote = V(-18.5, 15.25, 1.25), fase = 2 },
+		{ n = "ChatarraCubo2", de = "ChatarraCubo2", centro = V(-9, 8.3066, 2), junta = "ChatarraCubo2", padre = "ChatarraAntebrazo", pivote = V(-9, 8.25, 2), fase = 2 },
+		{ n = "ChatarraCubo3", de = "ChatarraCubo3", centro = V(-18.2235, 5, -1.75), junta = "ChatarraCubo3", padre = "ChatarraAntebrazo", pivote = V(-18.25, 5, -1.75), fase = 2 },
+		{ n = "ChatarraPlaca1", de = "ChatarraPlaca1", centro = V(-18.4635, 9.75, -0.4176), junta = "ChatarraPlaca1", padre = "ChatarraAntebrazo", pivote = V(-18.5, 9.75, -0.5), fase = 2 },
+		{ n = "ChatarraPlaca2", de = "ChatarraPlaca2", centro = V(-12.8988, 15.2391, 3.794), junta = "ChatarraPlaca2", padre = "ChatarraBrazo", pivote = V(-12.75, 15.25, 3.75), fase = 2 },
+		{ n = "Arco1", de = "Arco1", centro = V(-10.6593, 16.2074, -0.7702), junta = "Arco1", padre = "MunonI", pivote = V(-8.75, 16.5, -0.5), luz = C("#FFB629"), fase = 2 },
+		{ n = "Arco2", de = "Arco2", centro = V(-9.5411, 18.6721, -1.771), junta = "Arco2", padre = "MunonI", pivote = V(-7.75, 18, -1.75), luz = C("#FFB629"), fase = 2 },
+		{ n = "Arco3", de = "Arco3", centro = V(-13.6512, 11.9927, -1.4298), junta = "Arco3", padre = "ChatarraBrazo", pivote = V(-13.125, 13.75, -1.25), luz = C("#FFB629"), fase = 2 },
+		{ n = "Arco4", de = "Arco4", centro = V(-13.4375, 2, -0.0625), junta = "Arco4", padre = "GarraPalma", pivote = V(-13.5, 3.25, 0), luz = C("#FFB629"), fase = 2 },
+		{ n = "Arco5", de = "Arco5", centro = V(-16.853, 14.264, 0.8269), junta = "Arco5", padre = "ChatarraBrazo", pivote = V(-15, 13.75, 0.5), luz = C("#FFB629"), fase = 2 },
+		{ n = "Arco6", de = "Arco6", centro = V(-16.7061, 6.8993, -0.7162), junta = "Arco6", padre = "ChatarraAntebrazo", pivote = V(-16, 7.75, 0), luz = C("#FFB629"), fase = 2 },
+	},
+}
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002B"><Properties><string name="Name">JefeFaraon</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeFaraon (lo escribe herramientas/modelos.py: no se edita a mano). Modelo f035dfb4fa3caa0f.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 23.1265,
@@ -5350,7 +5771,7 @@ return {
 		{ n = "Canopo4_luz", de = "Canopo4", centro = V(-11.6049, 6.25, -11.6049), luz = C("#4DFF5A"), fase = 2 },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 12abbe24e44f5df4.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002C"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 12abbe24e44f5df4.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 33.5872,
@@ -5441,7 +5862,7 @@ return {
 		{ n = "Pico_luz", de = "Pico", centro = V(-0.0625, 1.6875, 0.5), luz = C("#FF4A14") },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002A"><Properties><string name="Name">JefePiedra</string><ProtectedString name="Source"><![CDATA[-- Armado de JefePiedra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 337ebd67f40e231c.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002D"><Properties><string name="Name">JefePiedra</string><ProtectedString name="Source"><![CDATA[-- Armado de JefePiedra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 337ebd67f40e231c.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 24.2515,
@@ -5565,7 +5986,7 @@ return {
 		{ n = "Escombro8", de = "Escombro8", centro = V(7.4246, 12.75, -6.5407), junta = "Escombro8", padre = "", pivote = V(7.4246, 12.75, -6.5407), fase = 2 },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002B"><Properties><string name="Name">Momia</string><ProtectedString name="Source"><![CDATA[-- Armado de Momia (lo escribe herramientas/modelos.py: no se edita a mano). Modelo eab8ee2a78f5b297.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002E"><Properties><string name="Name">Momia</string><ProtectedString name="Source"><![CDATA[-- Armado de Momia (lo escribe herramientas/modelos.py: no se edita a mano). Modelo eab8ee2a78f5b297.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6.6,
@@ -5596,7 +6017,7 @@ return {
 		{ n = "VendaCadera", de = "VendaCadera", centro = V(-1.375, 1.9375, -0.0625), junta = "VendaCadera", padre = "LowerTorso", pivote = V(-1.25, 2.75, 0), cuelga = { punta = V(-0.125, -1.875, 0), tope = 65, dura = 45, atras = false } },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002C"><Properties><string name="Name">Plantas</string><ProtectedString name="Source"><![CDATA[-- Armado de Plantas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 65b732339a6369bc.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002F"><Properties><string name="Name">Plantas</string><ProtectedString name="Source"><![CDATA[-- Armado de Plantas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 65b732339a6369bc.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 29.5015,
@@ -5630,7 +6051,7 @@ return {
 		{ n = "Palmera", de = "Palmera", centro = V(0, 8.875, 0.0625), junta = "Palmera", padre = "", pivote = V(0, 0, 0) },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002D"><Properties><string name="Name">Riscos</string><ProtectedString name="Source"><![CDATA[-- Armado de Riscos (lo escribe herramientas/modelos.py: no se edita a mano). Modelo cb9062606acbbced.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000030"><Properties><string name="Name">Riscos</string><ProtectedString name="Source"><![CDATA[-- Armado de Riscos (lo escribe herramientas/modelos.py: no se edita a mano). Modelo cb9062606acbbced.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 35.2515,
@@ -5653,7 +6074,7 @@ return {
 		{ n = "PenascoB", de = "PenascoB", centro = V(0, 1.125, -0.125), junta = "PenascoB", padre = "", pivote = V(0, 0, 0) },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002E"><Properties><string name="Name">Ruinas</string><ProtectedString name="Source"><![CDATA[-- Armado de Ruinas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo a7c5db15ba2c9fa5.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000031"><Properties><string name="Name">Ruinas</string><ProtectedString name="Source"><![CDATA[-- Armado de Ruinas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo a7c5db15ba2c9fa5.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 34.003,
@@ -5702,7 +6123,7 @@ return {
 		{ n = "Cristal", de = "Cristal", centro = V(0, 1.68, 0), junta = "Cristal", padre = "", pivote = V(0, 0, 0), luz = C("#17F2D4") },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002F"><Properties><string name="Name">Saqueador</string><ProtectedString name="Source"><![CDATA[-- Armado de Saqueador (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 6d3d592d5ce8f006.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000032"><Properties><string name="Name">Saqueador</string><ProtectedString name="Source"><![CDATA[-- Armado de Saqueador (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 6d3d592d5ce8f006.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 6,
@@ -5730,7 +6151,7 @@ return {
 		{ n = "BufandaB", de = "BufandaB", centro = V(-0.6875, 3.3125, 1.25), junta = "BufandaB", padre = "Head", pivote = V(-0.75, 4.375, 1.25), cuelga = { punta = V(0, -2.125, 0.125), tope = 65, dura = 38, atras = true } },
 	},
 }
-]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX00000035"><Properties><string name="Name">Jefes</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX00000039"><Properties><string name="Name">Jefes</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cómo pelea cada jefe: un archivo por jefe, con el mismo nombre que en Config.
 local Tacticas = require(script.Parent.Tacticas)
 
@@ -5741,7 +6162,7 @@ for _, m in script:GetChildren() do
 	end
 end
 return Jefes
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000031"><Properties><string name="Name">JefeAlba</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000034"><Properties><string name="Name">JefeAlba</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Alba, la Espada Viviente. Es un arma, no un cuerpo con manos: pelea cayendo de punta, girando acostada y cortando con luz, y
 -- con las seis espadas de los vencidos que la rodean. Cada tanto cierra el ojo: ahí no le entra nada, y si le pegas te lo
 -- devuelve. Su premio es cuando se queda clavada (Picada y Juicio): ahí tiene la guardia abierta.
@@ -6147,7 +6568,42 @@ local Plan: Tacticas.Plan = {
 	end,
 }
 return Plan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000032"><Properties><string name="Name">JefeFaraon</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000035"><Properties><string name="Name">JefeAutomata</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Autómata en Ruinas (provisional): puño de pistón, engranes que ruedan y vapor.
+local Tacticas = require(script.Parent.Parent.Tacticas)
+
+type Enemigo = Tacticas.Enemigo
+local anunciar, luego, plano = Tacticas.anunciar, Tacticas.luego, Tacticas.plano
+
+local function puno(m: Enemigo, pos: Vector3, ahora: number)
+	local lugar = plano(pos)
+	m.mira = Tacticas.haciaJugador(m, pos)
+	anunciar(m, "puno", 1, { punto = lugar })
+	Tacticas.zonaAvisada(m, { tipo = "cuadro", pos = lugar, medio = 7 }, 1, m.info.dano * 1.3, "empujar")
+	luego(m, 1, function()
+		Tacticas.abrir(m, 1.6)
+	end)
+	m.ocupado = ahora + 1 + 1.8
+end
+local function engranes(m: Enemigo, pos: Vector3, ahora: number)
+	local dir = Tacticas.haciaJugador(m, pos)
+	m.mira = dir
+	anunciar(m, "vapor", 0.8)
+	for k = -1, 1 do
+		Tacticas.lineaAvisada(m, CFrame.Angles(0, math.rad(k * 25), 0):VectorToWorldSpace(dir), 60, 3, 0.8, m.info.dano, nil)
+	end
+	m.ocupado = ahora + 1.8
+end
+local function cambio(m: Enemigo, ahora: number)
+	m.raiz:SetAttribute("Fase", 2)
+	anunciar(m, "fase", 2)
+	m.entidad.invulnerable = ahora + 2
+	m.ocupado = ahora + 2
+end
+
+local Plan: Tacticas.Plan = { calma = { puno, engranes }, furia = { puno, engranes, puno }, cambio = cambio }
+return Plan
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000036"><Properties><string name="Name">JefeFaraon</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Faraón Maldito: un busto que flota y manda desde lejos. Con la máscara puesta enseña a leer el piso (sal del carril, cambia
 -- de casilla, cruza por el hueco, deja el sello); con el cráneo afuera suma el rayo que barre, el corral que se cierra y la cobra.
 -- Su premio es el corazón: después del Muro y los Sellos (y del Cerco y el Juicio) se queda sin aire y abre las costillas.
@@ -6542,7 +6998,7 @@ local Plan: Tacticas.Plan = {
 	end,
 }
 return Plan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000033"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000037"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Señor de la Guerra: un titán con espada y escudo. Su pelea es leer el arma y la forma que deja en el piso (abanico, grietas,
 -- cruz, carril). Sus propios picos de obsidiana se usan en su contra: si embiste hacia uno, se estrella y queda abierto.
 -- A media vida revienta la armadura, suelta el escudo y la espada se vuelve látigo: corona, equis espectrales y juicio doble.
@@ -6877,7 +7333,7 @@ local Plan: Tacticas.Plan = {
 	end,
 }
 return Plan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000034"><Properties><string name="Name">JefePiedra</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000038"><Properties><string name="Name">JefePiedra</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Guardián de Piedra. De pie enseña lo básico (quítate del cuadro, salta la onda, hazte a un lado); con el ojo abierto lo
 -- mezcla todo y agrega el rayo que persigue, la lluvia de bloques y el estallido en ocho direcciones.
 local Tacticas = require(script.Parent.Parent.Tacticas)
@@ -7060,7 +7516,7 @@ local Plan: Tacticas.Plan = {
 	end,
 }
 return Plan
-]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX00000036"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX0000003A"><Properties><string name="Name">Jugadores</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Estado de cada jugador: nivel, atributos, inventario, energía, misiones y PvP.
 -- El cliente ve su información por atributos del Player; aquí se decide todo.
 local Players = game:GetService("Players")
@@ -7423,6 +7879,9 @@ local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
 	end,
 	faraon = function(p)
 		return (p.vencidos.JefeFaraon or 0) > 0
+	end,
+	automata = function(p)
+		return (p.vencidos.JefeAutomata or 0) > 0
 	end,
 	guerra = function(p)
 		return (p.vencidos.JefeGuerra or 0) > 0
@@ -8477,7 +8936,7 @@ function Jugadores.iniciar()
 end
 
 return Jugadores
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000037"><Properties><string name="Name">Lava</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003B"><Properties><string name="Name">Lava</string><ProtectedString name="Source"><![CDATA[--!strict
 -- La lava de la fortaleza del Señor de la Guerra quema a quien la pisa. En la plataforma y en los puentes no pasa nada.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8512,7 +8971,7 @@ function Lava.iniciar()
 end
 
 return Lava
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000038"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003C"><Properties><string name="Name">Mapa</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Construye el mundo con código. Norte (-Z): ruinas y templo hundido del Guardián. Oeste (-X): tumba del Faraón.
 -- Este (+X): fortaleza del Señor de la Guerra. Sur (+Z): zona roja. Cada jefe tiene su escenario en su propio archivo.
 local Lighting = game:GetService("Lighting")
@@ -8523,6 +8982,7 @@ local Materiales = require(Compartido:WaitForChild("Materiales"))
 local Obra = require(script.Parent.Obra)
 local Campamentos = require(script.Parent.Campamentos)
 local EscenarioAlba = require(script.Parent.EscenarioAlba)
+local EscenarioFundicion = require(script.Parent.EscenarioFundicion)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
@@ -8532,6 +8992,7 @@ export type Datos = {
 	carpeta: Folder, cofres: { Cofre }, enemigos: { { tipo: string, pos: Vector3 } },
 	altar: Vector3, escondidas: { [string]: BasePart },
 	guaridas: { [string]: EscenarioAlba.Guarida }, -- de cada arma escondida que hay que vencer: dónde se pelea
+	fundicion: { bajada: BasePart, vuelta: CFrame, salida: BasePart, llegada: CFrame }, -- por dónde se baja con el Autómata, y por dónde se regresa
 }
 
 local Mapa = {}
@@ -9151,6 +9612,10 @@ function Mapa.construir(): Datos
 	secretos(camara)
 	sembrar(28, 175, 445, QUEMADA, false)
 	colosos()
+	local hundida = Config.Fundicion
+	local sala = EscenarioFundicion.construir(CFrame.new((hundida.x0 + hundida.x1) / 2, 0, (hundida.z0 + hundida.z1) / 2) * CFrame.Angles(0, math.rad(-90), 0))
+	local mira = CFrame.Angles(0, math.rad(114), 0) -- hacia quien sale del refugio
+	local entrada = EscenarioFundicion.entrada(CFrame.new(122, 0, -116) * mira, CFrame.new(142, 0, -86) * mira)
 	for x = -190, 190, 20 do -- borde bien visible
 		if math.abs(x) > 12 then
 			local poste = pieza("BordeRojo", Vector3.new(2, 9, 2), CFrame.new(x, 4.5, 140), rojo, Enum.Material.Neon)
@@ -9164,11 +9629,14 @@ function Mapa.construir(): Datos
 
 	f:SetAttribute("Cofres", #cofres) -- para que cada cliente sepa cuándo ya le llegaron todos
 	f:SetAttribute("Trajes", Obra.trajes())
-	return { carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba } }
+	return {
+		carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba },
+		fundicion = { bajada = entrada.bajada, vuelta = entrada.vuelta, salida = sala.salida, llegada = sala.llegada },
+	}
 end
 
 return Mapa
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000039"><Properties><string name="Name">Mochila</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003D"><Properties><string name="Name">Mochila</string><ProtectedString name="Source"><![CDATA[--!strict
 -- La barra normal de Roblox: tus armas, el poder unido a ti y tus objetos son herramientas (Tool) que se equipan.
 -- Aquí sólo se crean y se vigilan; qué hace cada una lo decide Jugadores.
 -- Cada herramienta se reconoce por su atributo Id: la familia ("Espada", "Fuego") o el objeto ("PocionVida").
@@ -9323,7 +9791,7 @@ function Mochila.vigilar(j: Player, personaje: Model)
 end
 
 return Mochila
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003A"><Properties><string name="Name">Obra</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003E"><Properties><string name="Name">Obra</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Herramientas para levantar el mundo con piezas. Las usan Mapa y los escenarios de los jefes.
 local Imagenes = require(game:GetService("ReplicatedStorage").Compartido.Imagenes)
 
@@ -9625,6 +10093,20 @@ function Obra.furia(p: BasePart, jefe: string, color: Color3)
 	p:SetAttribute("Furia_" .. jefe, color)
 end
 
+-- Este engrane da vueltas en su eje Z: `lento` grados por segundo, y `rapido` cuando ese jefe baja de media vida (client/Paisaje).
+function Obra.gira(p: BasePart, jefe: string, lento: number, rapido: number)
+	p:SetAttribute("Gira", Vector3.new(lento, rapido, 0))
+	p:SetAttribute("GiraCon", jefe)
+end
+-- Metal fundido: sus dos colores de luz se turnan (client/Paisaje).
+function Obra.hierve(p: BasePart)
+	p:SetAttribute("Hierve", true)
+end
+-- Ese jefe se la lleva en su segunda fase: Enemigos la quita y la regresa; lo que la viste lo maneja client/Paisaje.
+function Obra.suya(p: BasePart, jefe: string)
+	p:SetAttribute("Suya", jefe)
+end
+
 -- Marca invisible hacia donde apunta la flecha de la misión.
 function Obra.marca(nombre: string, cf: CFrame)
 	Obra.vacio(nombre, Vector3.new(20, 1, 4), cf)
@@ -9638,7 +10120,7 @@ function Obra.claro(c: Color3, cuanto: number): Color3
 end
 
 return Obra
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003B"><Properties><string name="Name">Pases</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003F"><Properties><string name="Name">Pases</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Exclusivos con Robux: pases de juego (se compran una vez y son para siempre).
 -- La compra la cobra Roblox; aquí sólo se pregunta si el pase es del jugador antes de darle la reliquia.
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -9727,7 +10209,7 @@ function Pases.iniciar()
 end
 
 return Pases
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003C"><Properties><string name="Name">Plantillas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000040"><Properties><string name="Name">Plantillas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Trae los cuerpos de los enemigos al encender el servidor: los modelos propios de pixel art y, si a un enemigo chico le falta
 -- el suyo, un personaje de Roblox. Los deja en ReplicatedStorage.Cuerpos ya medidos y limpios (sin guiones ni articulaciones)
 -- para que cada pantalla los copie y los mueva. También los juegos de piezas sueltas con que se viste el mundo (client/Paisaje).
@@ -9757,7 +10239,7 @@ local CHICOS: { [string]: { cuerpo: number, arma: Arma? } } = {
 }
 -- Juegos de piezas sueltas y cuánto crecen respecto a como se esculpieron: los riscos se hacen chicos para no gastar triángulos,
 -- las armas grandes para que tengan más detalle.
-local JUEGOS: { [string]: number } = { Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Armas = 0.5, Equipo = 0.5 }
+local JUEGOS: { [string]: number } = { Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Fundicion = 1, Armas = 0.5, Equipo = 0.5 }
 -- articulación, pieza que mueve, de qué cuelga y el punto donde gira
 local R15 = {
 	{ "Root", "LowerTorso", "" }, { "Waist", "UpperTorso", "LowerTorso" }, { "Neck", "Head", "UpperTorso" },
@@ -10019,7 +10501,7 @@ function Plantillas.iniciar()
 end
 
 return Plantillas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003D"><Properties><string name="Name">Pruebas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000041"><Properties><string name="Name">Pruebas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Ayudas para probar el juego sin jugar horas: darte cualquier reliquia, viajar, llenar la bolsa, ver cada muerte…
 -- Sólo existen dentro de Roblox Studio: en el juego publicado su canal ni siquiera se crea (ver Remotos.Probar).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10276,6 +10758,8 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 			lugares[guarda] = g.llegada
 		end
 	end
+	lugares.JefeAutomata = mapa.fundicion.llegada
+	lugares.Elevador = mapa.fundicion.vuelta
 	for id, piedra in mapa.escondidas do
 		local p = piedra.Position - piedra.CFrame.LookVector * 8
 		lugares[id] = parado(p.X, p.Z, piedra.Position)
@@ -10300,7 +10784,7 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 end
 
 return Pruebas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003E"><Properties><string name="Name">Refugio</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000042"><Properties><string name="Name">Refugio</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Lo que se hace desde el menú y en el refugio: atributos, forja (mejoras y reworks), tienda, altar de poderes,
 -- equipo de jefes y ajustes. El cliente sólo pide; aquí se revisa y se cobra.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10525,7 +11009,7 @@ function Refugio.iniciar(mapa: Mapa.Datos)
 end
 
 return Refugio
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003F"><Properties><string name="Name">Tacticas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000043"><Properties><string name="Name">Tacticas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Las formas de atacar que comparten los enemigos: círculos y franjas que avisan en el piso, orbes, embestidas y, para
 -- los jefes de cuadritos, losas marcadas, ondas que se saltan y puntos que persiguen. Aquí se decide el daño; cómo se ve
 -- es cosa de cada pantalla.
@@ -11047,7 +11531,66 @@ function Tacticas.rayoQuePersigue(m: Enemigo, desde: Vector3, dura: number, radi
 end
 
 return Tacticas
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000061"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool><float name="CameraMaxZoomDistance">70</float></Properties><Item class="StarterPlayerScripts" referent="RBX0000005E"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000042"><Properties><string name="Name">Actores</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000044"><Properties><string name="Name">Viajes</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Viajes a los lugares que quedan lejísimos de todo: la torre de Alba (Escondidas) y la Fundición Hundida, adonde se baja en
+-- elevador desde las ruinas.
+local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Combate = require(script.Parent.Combate)
+local Jugadores = require(script.Parent.Jugadores)
+local Mapa = require(script.Parent.Mapa)
+
+local Viajes = {}
+Viajes.TARDA = 0.45 -- lo que tarda la pantalla en taparse
+
+-- Una tecla sobre una pieza. En pantalla táctil es un botón, y también sirve con control.
+function Viajes.letrero(donde: BasePart, accion: string, que: string, f: (j: Player) -> ())
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = accion
+	prompt.ObjectText = que
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
+	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
+	prompt.Parent = donde
+	prompt.Triggered:Connect(f)
+end
+
+-- Lo lleva lejos en cuanto su pantalla se tapa. Mientras tanto, y al llegar, nada lo lastima.
+function Viajes.llevar(e: Jugadores.Estado, a: CFrame, tarda: number)
+	local j, ahora = e.jugador, os.clock()
+	e.quieto = ahora + tarda
+	e.entidad.invulnerable = math.max(e.entidad.invulnerable, ahora + tarda + 2)
+	task.delay(tarda, function()
+		if Jugadores.estado(j) == e and Jugadores.posicion(j) then
+			Jugadores.llevar(e, a)
+		end
+	end)
+end
+
+-- Si de verdad está junto a esa puerta, aparece del otro lado. `por`: qué viaje es, para que su pantalla lo pinte.
+function Viajes.cruzar(j: Player, puerta: BasePart, a: CFrame, por: string)
+	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
+	if e and pos and (pos - puerta.Position).Magnitude < Config.Jalar.Radio + 4 then
+		Combate.efecto("viaje", pos, { quien = j.UserId, familia = por })
+		Viajes.llevar(e, a, Viajes.TARDA)
+	end
+end
+
+function Viajes.iniciar(mapa: Mapa.Datos)
+	local f = mapa.fundicion
+	local jefe = Config.Enemigos.JefeAutomata.jefe
+	Viajes.letrero(f.bajada, "Bajar", `La Fundición Hundida (nivel {if jefe then jefe.nivel else 1})`, function(j)
+		Viajes.cruzar(j, f.bajada, f.llegada, "Elevador")
+	end)
+	Viajes.letrero(f.salida, "Subir", "Las ruinas", function(j)
+		Viajes.cruzar(j, f.salida, f.vuelta, "Elevador")
+	end)
+end
+
+return Viajes
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000067"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool><float name="CameraMaxZoomDistance">70</float></Properties><Item class="StarterPlayerScripts" referent="RBX00000064"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000047"><Properties><string name="Name">Actores</string><ProtectedString name="Source"><![CDATA[--!strict
 -- El reparto: con qué se mueve cada enemigo que tiene cuerpo nuevo. El servidor anuncia («golpe», «orbes»,
 -- «alerta», «suelo») y en cuántos segundos cae; aquí se escoge con qué movimiento se ve.
 -- Los movimientos están hechos a mano como POSES (cadera, pecho, cabeza, manos con la dirección del arma y pies) y
@@ -12651,7 +13194,7 @@ function Actores.paso(a: Actor, centro: CFrame, arriba: number, velocidad: numbe
 end
 
 return Actores
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000043"><Properties><string name="Name">Animaciones</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000048"><Properties><string name="Name">Animaciones</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Animaciones de combate hechas con código: giran las articulaciones encima de la animación normal.
 -- Funcionan con los avatares R15 nuevos (AnimationConstraint) y con los viejos (Motor6D).
 local RunService = game:GetService("RunService")
@@ -13530,7 +14073,7 @@ function Animaciones.iniciar()
 end
 
 return Animaciones
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000044"><Properties><string name="Name">Ataques</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000049"><Properties><string name="Name">Ataques</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cómo se ve cada uno de los 56 ataques, los golpes con las armas de los poderes, las explosiones, los proyectiles y los remates del Rework II.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15280,7 +15823,7 @@ function Ataques.iniciar()
 end
 
 return Ataques
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000045"><Properties><string name="Name">Biblioteca</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004A"><Properties><string name="Name">Biblioteca</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Biblioteca de animaciones para R15, convertidas de Universal Animation Library 1 y 2 (CC0, Quaternius).
 -- Uso: Biblioteca.obtener("caminar") devuelve el clip; cuadros[i].a[junta] es el Transform del Motor6D/AnimationConstraint.
 -- Cada cuadro (68 bytes): u16 tiempo en ms, 3 i16 traslacion de Root en milesimas de stud, 15 cuaterniones en u32.
@@ -15502,7 +16045,7 @@ function Biblioteca.nombres(): { string }
 end
 
 return Biblioteca
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000046"><Properties><string name="Name">Cine</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004B"><Properties><string name="Name">Cine</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cámara y pantalla de cine: golpes en blanco y negro, líneas de velocidad, zoom, tarjetas con nombre
 -- y las tomas de la escena de sacar un arma escondida. Con «Destellos fuertes» apagado casi todo se suaviza.
 local ContentProvider = game:GetService("ContentProvider")
@@ -16012,7 +16555,7 @@ function Cine.iniciar()
 end
 
 return Cine
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000047"><Properties><string name="Name">Cliente</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX0000004C"><Properties><string name="Name">Cliente</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Arranque del cliente: controles (PC, celular y mando), apuntado y conexión con efectos, escenas y pantalla.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -17037,8 +17580,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 	viaje = function(d)
 		if d.quien == yo.UserId then
 			Menu.cerrar()
-			Cine.viajar(Color3.fromRGB(255, 236, 226), 0.4)
-			Efectos.sonido("viento", nil, 1.4)
+			local baja = d.familia == "Elevador"
+			Cine.viajar(if baja then Color3.fromRGB(24, 18, 22) else Color3.fromRGB(255, 236, 226), 0.4)
+			Efectos.sonido(if baja then "cadenas" else "viento", nil, if baja then 0.8 else 1.4)
 		end
 	end,
 	rebote = function(d)
@@ -17312,7 +17856,7 @@ while true do
 	Interfaz.flecha(pos)
 	Cofres.revisar()
 	if pos then
-		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Pedestal, Config.Tumba, Config.Campo, Config.Ruinas } do
+		for _, z in { Config.Pueblo, Config.ZonaRoja, Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Ruinas } do
 			if Config.dentro(z, pos) then
 				if z.nombre ~= zonaActual then
 					local clima = Config.Climas[z.clima]
@@ -17333,7 +17877,9 @@ while true do
 			local suyo = enemigos and enemigos:FindFirstChild(tipo)
 			local vida, entera = suyo and suyo:GetAttribute("Vida"), suyo and suyo:GetAttribute("VidaMax")
 			-- estés donde estés, para que nadie vuelva a un lugar que se quedó furioso
-			Lugares.furia(tipo, type(vida) == "number" and type(entera) == "number" and vida < entera * 0.5)
+			local enojado = type(vida) == "number" and type(entera) == "number" and vida < entera * 0.5
+			Lugares.furia(tipo, enojado)
+			Paisaje.furia(tipo, enojado)
 			if info and suyo and Config.dentro(info.zona, pos) then
 				jefe = suyo
 			end
@@ -17346,7 +17892,7 @@ while true do
 	end
 	task.wait(0.25)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000048"><Properties><string name="Name">Cofres</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004D"><Properties><string name="Name">Cofres</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Los cofres como los ve cada jugador. El servidor sólo pone una pieza invisible; aquí se arma el modelo, se abre su tapa, y se
 -- queda abierto y vacío hasta que a ese jugador le toque otra vez. Si llegó el modelo de pixel art de ese cofre
 -- (ReplicatedStorage.Cuerpos, lo trae Plantillas) se usa ése; si no, el de bloques que se arma aquí.
@@ -17871,7 +18417,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 return Cofres
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000049"><Properties><string name="Name">Cuerpos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004E"><Properties><string name="Name">Cuerpos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cómo está hecho el cuerpo de cada enemigo: piezas, articulaciones y postura. Quien los mueve y los rompe es Visuales.
 local Imagenes = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Imagenes"))
 
@@ -18702,6 +19248,48 @@ local function espadaViva(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(0.8, 1.4, 0), codo = V(0.8, 0.6, 0), cadera = V(0.4, -0.5, 0), rodilla = V(0.4, -1.6, 0), mano = V(0.8, 0, 0), flota = true }, {}
 end
 
+-- ===== Autómata ===== : caldera con piernas de columna, un solo ojo y un solo brazo.
+local function robot(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
+	local h, pon = taller(m, s)
+	local cobre, laton, fierro, roca, ambar, claro, musgo = rgb(142, 78, 50), rgb(206, 156, 70), rgb(58, 58, 70), rgb(112, 114, 108), rgb(255, 182, 41), rgb(255, 233, 166), rgb(74, 100, 44)
+	pon("torso", V(0, 0.5, 0), V(4.2, 3.4, 3.4), cobre, METAL)
+	pon("torso", V(0, 0.5, 0), V(3.4, 3.6, 4), cobre, METAL)
+	for _, y in { -0.8, 1.7 } do
+		pon("torso", V(0, y, 0), V(4.4, 0.3, 3.6), laton, METAL)
+	end
+	pon("torso", V(0, -1.45, 0), V(3.9, 0.45, 3.4), laton, METAL)
+	pon("torso", V(0.3, 2.3, 0), V(4.6, 0.7, 3), roca)
+	pon("torso", V(0, 0.4, -1.95), V(0.3, 2.4, 2.4), laton, METAL, FRENTE, CIL)
+	pon("torso", V(0, 0.4, -2.02), V(0.3, 1.8, 1.8), ambar, NEON, FRENTE, CIL)
+	pon("torso", V(0, 0.4, -2.06), V(0.3, 0.8, 0.8), claro, NEON, FRENTE, CIL)
+	for k = -1, 1 do
+		pon("torso", V(k * 0.5, 0.4, -2.2), V(0.12, 1.9, 0.1), fierro, METAL)
+	end
+	for _, x in { 0.9, 2 } do
+		pon("torso", V(x, 3.1, 1.5), V(0.7, 1.7, 0.7), cobre, METAL)
+		pon("torso", V(x, 3.9, 1.5), V(0.9, 0.22, 0.9), laton, METAL)
+	end
+	pon("torso", V(-2, 2.7, 0.2), V(1.4, 0.3, 1.6), musgo, PASTO)
+	pon("torso", V(-2.7, 1.9, 0), V(1, 1.1, 1.1), fierro, METAL)
+	pon("cabeza", V(0, 3.1, -0.9), V(3, 1.6, 2.2), roca)
+	pon("cabeza", V(0, 3.1, -2), V(2.8, 0.66, 0.2), fierro, METAL)
+	pon("cabeza", V(-0.3, 3.1, -2.12), V(0.62, 0.62, 0.2), ambar, NEON)
+	pon("cabeza", V(-0.3, 3.1, -2.18), V(0.3, 0.3, 0.2), claro, NEON)
+	pon("cabeza", V(0, 2.5, -1.4), V(2.4, 0.5, 1.6), cobre, METAL)
+	pon("brazoD", V(3.2, 1.9, 0), V(2, 1.8, 2.2), roca)
+	pon("brazoD", V(3.3, 0.6, 0), V(1.2, 1.4, 1.3), cobre, METAL)
+	pon("antebrazoD", V(3.3, -0.6, 0), V(1.6, 1.8, 1.8), cobre, METAL)
+	pon("antebrazoD", V(3.3, -1.5, 0), V(0.8, 0.8, 0.8), fierro, METAL)
+	pon("antebrazoD", V(3.3, -2.5, -0.1), V(2, 1.8, 2.6), roca)
+	pon("antebrazoD", V(3.3, -2.5, -1.42), V(0.9, 0.9, 0.1), ambar, NEON)
+	for _, lado in { -1, 1 } do
+		local L = if lado == 1 then "D" else "I"
+		pon("pierna" .. L, V(lado * 1.2, -2.1, 0), V(1.6, 1.4, 1.6), roca)
+		pon("espinilla" .. L, V(lado * 1.2, -3.1, -0.15), V(2, 0.8, 2.3), roca)
+	end
+	return h, { hombro = V(2.6, 2.1, 0), codo = V(3.3, 0.3, 0), cadera = V(1.2, -1.5, 0), rodilla = V(1.2, -2.7, 0), mano = V(3.3, -2.5, 0) }, { zD = 4, cD = 6 }
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -18712,6 +19300,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return senorGuerra(m, s)
 	elseif tipo == "JefeAlba" then
 		return espadaViva(m, s)
+	elseif tipo == "JefeAutomata" then
+		return robot(m, s)
 	elseif tipo == "Saqueador" then
 		return saqueador(m, s)
 	elseif tipo == "Momia" then
@@ -18727,7 +19317,7 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 end
 
 return Cuerpos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004A"><Properties><string name="Name">Dibujo</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004F"><Properties><string name="Name">Dibujo</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Caja de herramientas para dibujar: sonidos, piezas de luz, cintas curvas, estrellas, humo y temblor de cámara.
 -- Aquí no hay reglas del juego: sólo formas que usan los demás módulos de efectos.
 -- Sonidos: subidos por las cuentas oficiales de Roblox, APM y Pro Sound Effects, públicos para cualquier juego.
@@ -19514,7 +20104,7 @@ function Dibujo.iniciar()
 end
 
 return Dibujo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004B"><Properties><string name="Name">Efectos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000050"><Properties><string name="Name">Efectos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Puerta de entrada a los efectos: junta los ataques, los números de daño, los avisos de estado,
 -- las subidas de nivel, los sonidos de meme y la música.
 local Debris = game:GetService("Debris")
@@ -19779,6 +20369,7 @@ local PISTAS: { [string]: number } = {
 	batalla = 1837301451, -- Epic Battle Simulator (zona roja)
 	selva = 1846862498, -- Jungle Fight (Guardián)
 	tumba = 1836703883, -- Pharaohs Curse (Faraón)
+	fundicion = 1837779434, -- War Machine (Autómata)
 	guerra = 1848089099, -- Siege And Conquest (Señor de la Guerra)
 }
 local actual = ""
@@ -19807,7 +20398,7 @@ function Efectos.iniciar()
 	Dibujo.iniciar()
 	Ataques.iniciar()
 	Cine.iniciar()
-	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.guerra }
+	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra }
 	for _, m in Config.Memes do
 		table.insert(otros, m.sonido)
 	end
@@ -19815,7 +20406,7 @@ function Efectos.iniciar()
 end
 
 return Efectos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004C"><Properties><string name="Name">Escenas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000051"><Properties><string name="Name">Escenas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Escenas completas: cómo cae un jugador según lo que lo venció, la victoria con su meme,
 -- unir un poder en el altar y sacar un arma escondida de la piedra.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20406,7 +20997,7 @@ function Escenas.meme(id: unknown): (string, string)
 end
 
 return Escenas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004D"><Properties><string name="Name">Fluidez</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000052"><Properties><string name="Name">Fluidez</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Lo que hace fluido el movimiento de los jugadores (lo usa Animaciones). Son dos cosas:
 -- 1. Resortes: cada articulación persigue a su pose. El cuerpo se adelanta tantito; la mano, la cabeza y el brazo libre llegan después,
 --    se pasan un poco y se asientan, como un látigo.
@@ -20543,7 +21134,7 @@ function Fluidez.andar(s: Andar, raiz: BasePart, alto: number, dt: number, peso:
 end
 
 return Fluidez
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000004E"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000053"><Properties><string name="Name">Interfaz</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Pantalla de juego: vida, energía, ataques, misión, avisos, jefe, premios y el «¡JALA!» de las armas escondidas.
 -- El menú (reliquias, mejoras, altar, equipo…) está en Menu.luau.
 local GuiService = game:GetService("GuiService")
@@ -21446,7 +22037,7 @@ pintarEnergia()
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refrescar)
 
 return Interfaz
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000053"><Properties><string name="Name">Jefes</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000059"><Properties><string name="Name">Jefes</string><ProtectedString name="Source"><![CDATA[--!strict
 -- El guion de cada jefe grande: un archivo por jefe, con el mismo nombre que en Config. Se busca hasta que hace falta.
 local Marioneta = require(script.Parent:WaitForChild("Marioneta"))
 
@@ -21462,7 +22053,7 @@ function Jefes.de(tipo: string): Marioneta.Guion?
 end
 
 return Jefes
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX0000004F"><Properties><string name="Name">JefeAlba</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000054"><Properties><string name="Name">JefeAlba</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Alba, la Espada Viviente: una espada enorme que flota de punta, con un ojo en la guarda, dos alas de oro y las seis espadas de
 -- quienes no pudieron con ella dando vueltas a su alrededor. No tiene manos: todo lo hace con el cuerpo entero (cae, gira, corta)
 -- y con esas seis espadas. Con el ojo cerrado se apaga, pliega las alas y las espadas la encierran: así no se le pega.
@@ -22959,7 +23550,62 @@ end
 
 local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4.5 }
 return Guion
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000050"><Properties><string name="Name">JefeFaraon</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000055"><Properties><string name="Name">JefeAutomata</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Autómata en Ruinas (provisional): camina, mira con su ojo de riel y levanta el martillo.
+local Raiz = script.Parent.Parent
+local Marioneta = require(Raiz:WaitForChild("Marioneta"))
+local Paisaje = require(Raiz:WaitForChild("Paisaje"))
+local Pixel = require(Raiz:WaitForChild("Pixel"))
+
+type Jefe = Marioneta.Jefe
+type Canales = Marioneta.Canales
+type Gesto = Marioneta.Gesto
+local gira = Marioneta.gira
+
+local function reposo(j: Jefe, C: Canales, _: number)
+	C.ojo = math.sin(j.reloj * 2) * 0.9
+	C.brazo, C.inclina = 0, 0
+	C.sube = math.sin(j.reloj * 2.6) * 0.15
+end
+local function armar(j: Jefe, C: Canales, _: number)
+	j.pose.Cadera = CFrame.new(0, C.sube, 0)
+	j.pose.Torso = gira(C.inclina, 0, 0)
+	j.pose.Ojo = CFrame.new(C.ojo, 0, 0)
+	j.pose.BrazoD = gira(C.brazo, 0, 0)
+	j.pose.EngranePecho = gira(0, 0, j.reloj * 12)
+	j.pose.EngraneEspalda = gira(0, 0, j.reloj * 20)
+	j.pose.EngraneMunon = gira(math.floor(j.reloj / 1.2) * 15, 0, 0)
+end
+local acciones: { [string]: Marioneta.Accion } = {
+	puno = { sigue = 1.6, poner = function(_: Jefe, C: Canales, t: number, f: number, _: Gesto)
+		C.brazo = if t < 0 then -20 * f else 66
+	end },
+	vapor = { sigue = 1.2, poner = function(_: Jefe, C: Canales, t: number, f: number, _: Gesto)
+		C.inclina = if t < 0 then 5 * f else -9
+	end },
+	fase = { sigue = 0.3, poner = function(_: Jefe, C: Canales, _: number, f: number, _: Gesto)
+		C.inclina = -6 * f
+	end },
+	muerte = { sigue = 0, poner = function(_: Jefe, C: Canales, _: number, f: number, _: Gesto)
+		C.inclina = -14 * f
+	end },
+}
+local Guion: Marioneta.Guion = {
+	nuevo = function()
+		return {}
+	end,
+	reposo = reposo, armar = armar, acciones = acciones,
+	fase = function(_, n)
+		Paisaje.montones("JefeAutomata", n == 1)
+	end,
+	final = function(j)
+		Pixel.trozos(Marioneta.sueltos(j, nil, 40), 2.4, nil, function()
+			j.modelo:Destroy()
+		end)
+	end,
+}
+return Guion
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000056"><Properties><string name="Name">JefeFaraon</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Faraón Maldito: un busto de sarcófago que flota sobre la arena, con dos manos sueltas que cargan el cayado y el mayal.
 -- Con menos de media vida la máscara se parte: adentro hay un cráneo con llamas en los ojos, la cobra despierta y cuatro
 -- vasos canopos le dan vueltas. Nunca toca el piso: todo llega tarde, se pasa y regresa.
@@ -24167,7 +24813,7 @@ end
 
 local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4 }
 return Guion
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000051"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000057"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Señor de la Guerra: un titán de obsidiana con espada rúnica y escudo de torre. Camina de verdad: cada pie se queda clavado
 -- donde cayó hasta que le toca dar el paso, la cadera carga el peso y la capa y los faldones cuelgan de resortes.
 -- Con menos de media vida revienta la armadura, suelta el escudo, la espada se vuelve látigo de fuego y le salen dos brazos de sombra.
@@ -25887,7 +26533,7 @@ end
 
 local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4 }
 return Guion
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000052"><Properties><string name="Name">JefePiedra</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000058"><Properties><string name="Name">JefePiedra</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Guardián de Piedra: un cubo de templo con piernas cortas y dos puños que flotan. Con menos de media vida pierde las
 -- piernas, se abre en trozos alrededor de un ojo de oro y pelea flotando.
 -- Las medidas están en studs como se esculpió (de pie mide 24.25): `k` las ajusta al tamaño del juego.
@@ -26725,7 +27371,7 @@ end
 
 local Guion: Marioneta.Guion = { nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 5 }
 return Guion
-]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX00000054"><Properties><string name="Name">Lugares</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX0000005A"><Properties><string name="Name">Lugares</string><ProtectedString name="Source"><![CDATA[--!strict
 -- El escenario reacciona: cuando su jefe baja de media vida, las piezas marcadas (Obra.furia) cambian de color y brillan más.
 -- Si el jefe cae o vuelve a empezar, el lugar se calma.
 local TweenService = game:GetService("TweenService")
@@ -26775,7 +27421,7 @@ function Lugares.furia(jefe: string, enojado: boolean)
 end
 
 return Lugares
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000055"><Properties><string name="Name">Mano</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005B"><Properties><string name="Name">Mano</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Qué lleva cada quien en la mano. Se lee de la herramienta misma: cambia en el instante en que tocas la barra, sin esperar al servidor.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26830,7 +27476,7 @@ function Mano.enUso(j: Player): (string, string?, number)
 end
 
 return Mano
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000056"><Properties><string name="Name">Marioneta</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005C"><Properties><string name="Name">Marioneta</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Marioneta: mueve los cuerpos de los jefes grandes, hechos de muchas piezas. Cada jefe tiene su guion (carpeta Jefes), que
 -- dice cómo respira, camina, pega, se transforma y cae; aquí está lo que todos comparten: armar el cuerpo, pasar de un
 -- movimiento a otro sin brincos, resortes y curvas.
@@ -27244,7 +27890,7 @@ function Marioneta.morir(j: Jefe, familia: string, dura: number)
 end
 
 return Marioneta
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000057"><Properties><string name="Name">Menu</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005D"><Properties><string name="Name">Menu</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Menú: reliquias, mejoras, poderes (altar), equipo de jefes, secretos, exclusivos, tienda, botín, guía y ajustes.
 local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -28025,7 +28671,8 @@ function PINTORES.Pruebas(): number
 	y = linea("2. Viaja al instante:", y + 52, ORO)
 	for i, l in {
 		{ "Refugio", "🏛️ Refugio" }, { "Altar", "🔮 Altar" }, { "Ruinas", "🌿 Ruinas" }, { "Roja", "☠️ Zona roja" }, { "JefePiedra", "🗿 Guardián" },
-		{ "JefeAlba", "⚔️ Alba viva" }, { "JefeFaraon", "💀 Faraón" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" }, { "Guadana", "🌘 Guadaña" },
+		{ "JefeAlba", "⚔️ Alba viva" }, { "JefeFaraon", "💀 Faraón" }, { "JefeAutomata", "⚙️ Autómata" }, { "JefeGuerra", "👹 Guerra" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" },
+		{ "Guadana", "🌘 Guadaña" }, { "Elevador", "⛓️ Elevador" },
 	} do
 		celda(l[2], i, 5, y, 36, PANEL, function()
 			pedir("ir", l[1])
@@ -28243,7 +28890,7 @@ yo.AttributeChanged:Connect(function(nombre)
 end)
 
 return Menu
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000058"><Properties><string name="Name">Modelos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005E"><Properties><string name="Name">Modelos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Armas y reliquias en la mano, objetos de la barra y el equipo que sueltan los jefes. Todo va pegado (Weld) a una parte del
 -- cuerpo, y las armas van con la hoja hacia -Z. Se usan los modelos de pixel art (Cuerpos/Armas y Cuerpos/Equipo) en cuanto llegan
 -- a esta pantalla; mientras, o si este lugar no los trae, se arman con bloques.
@@ -28869,6 +29516,7 @@ local roca, clara, negra, brasaOro, musgo = rgb(66, 70, 82), rgb(92, 96, 108), r
 local azul, dorado, verde, venda = rgb(36, 46, 104), rgb(228, 176, 66), rgb(150, 255, 100), rgb(200, 182, 146)
 local marfil, noche, rosa, miel = rgb(238, 226, 206), rgb(38, 40, 84), rgb(255, 143, 163), rgb(255, 194, 122)
 local bronce, filo, brasa, morado = rgb(104, 80, 54), rgb(166, 124, 68), rgb(255, 118, 36), rgb(48, 30, 92)
+local cobre, laton, fierro, ambar = rgb(142, 78, 50), rgb(206, 156, 70), rgb(58, 58, 70), rgb(255, 182, 41)
 
 -- Frente = -Z. Medidas para una cabeza de 1.2 de alto.
 local CASCOS: { [string]: (Pon) -> () } = {
@@ -28951,6 +29599,20 @@ CASCOS.JefeAlba = function(pon: Pon) -- yelmo alado, con la cara libre
 		end
 	end
 end
+CASCOS.JefeAutomata = function(pon: Pon) -- caldera con su visor y chimenea
+	pon(V(1.44, 0.7, 1.5), P(0, 0.42, 0), cobre, METAL)
+	pon(V(1.2, 0.3, 1.24), P(0, 0.88, 0), cobre, METAL)
+	pon(V(1.52, 0.14, 1.58), P(0, 0.12, 0), laton, METAL)
+	pon(V(1.2, 0.34, 0.12), P(0, 0.42, -0.76), fierro, METAL)
+	pon(V(0.36, 0.36, 0.14), P(0.26, 0.42, -0.8), ambar)
+	pon(V(0.42, 0.44, 0.42), P(-0.28, 1.16, 0.2), cobre, METAL)
+	pon(V(0.54, 0.14, 0.54), P(-0.28, 1.4, 0.2), laton, METAL)
+	pon(V(1.28, 0.9, 0.22), P(0, -0.12, 0.7), cobre, METAL)
+	for _, x in { -1, 1 } do
+		pon(V(0.2, 0.8, 0.7), P(x * 0.72, -0.1, 0.1), cobre, METAL)
+		pon(V(0.16, 0.7, 0.7), P(x * 0.84, 0.3, 0.1), laton, METAL, CIL)
+	end
+end
 -- Hombreras: una por brazo (x = lado). El origen es el centro del brazo, que mide 1.17 de alto.
 local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 	JefePiedra = function(pon, x)
@@ -28983,6 +29645,13 @@ HOMBRERAS.JefeAlba = function(pon: Pon, x: number)
 	end
 	pon(V(0.46, 0.46, 0.14), P(x * 0.16, 0.5, -0.76) * ROMBO, dorado, METAL)
 	pon(V(0.26, 0.26, 0.14), P(x * 0.16, 0.5, -0.8) * ROMBO, rosa)
+end
+HOMBRERAS.JefeAutomata = function(pon: Pon, x: number)
+	pon(V(1.5, 0.9, 1.5), P(x * 0.2, 0.42, 0), cobre, METAL)
+	pon(V(1.56, 0.16, 1.56), P(x * 0.2, 0.86, 0), laton, METAL)
+	pon(V(0.14, 0.9, 0.9), P(x * 1, 0.4, 0), laton, METAL, CIL)
+	pon(V(0.18, 0.34, 0.34), P(x * 1.02, 0.4, 0), fierro, METAL)
+	pon(V(0.7, 0.12, 0.08), P(x * 0.2, 0.62, -0.78), ambar)
 end
 -- El del faraón no son hombreras sino un collar ancho sobre el pecho (origen: torso de 2 x 1.6).
 local function collar(pon: Pon)
@@ -29084,12 +29753,26 @@ CAPAS.JefeAlba = {
 	end,
 }
 
+CAPAS.JefeAutomata = { -- placas remachadas, una sobre otra
+	tela = rgb(96, 58, 44), orilla = laton, material = METAL,
+	fila = function(pon: Pon, i: number, ancho: number, alto: number)
+		pon(V(ancho * 0.96, 0.16, 0.24), P(0, alto * 0.42, 0.04), fierro, METAL)
+		if i == 3 then -- el engrane en la espalda
+			pon(V(1, 1, 0.08), P(0, 0.05, 0.1), laton, METAL)
+			pon(V(1, 1, 0.08), P(0, 0.05, 0.11) * ROMBO, laton, METAL)
+			pon(V(0.5, 0.5, 0.08), P(0, 0.05, 0.15), ambar)
+		elseif i % 2 == 0 then
+			pon(V(0.5, 0.12, 0.08), P(if i == 2 then 0.4 else -0.4, -0.05, 0.08), ambar)
+		end
+	end,
+}
+
 local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 	local p = personaje:FindFirstChild(r15) or personaje:FindFirstChild(r6)
 	return if p and p:IsA("BasePart") then p else nil
 end
 
-local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba" } -- cómo se llaman sus piezas
+local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata" } -- cómo se llaman sus piezas
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")
@@ -29182,7 +29865,7 @@ function Modelos.mecer(capa: Capa, ahora: number, prisa: number)
 end
 
 return Modelos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000059"><Properties><string name="Name">Paisaje</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005F"><Properties><string name="Name">Paisaje</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Viste el mundo con piezas de pixel art. El servidor levanta el mapa con bloques y marca cada cosa (Obra.traje); aquí, en cada
 -- pantalla, se cubren con columnas, árboles, riscos y tiendas de verdad, se siembra el pasto y se cuelgan las islas del cielo.
 -- Es sólo dibujo: los que chocan siguen siendo los bloques, así que las reglas son iguales para todos. Si un juego de piezas no
@@ -29190,6 +29873,7 @@ return Modelos
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
@@ -29286,7 +29970,7 @@ local function vuelta(suerte: Random): CFrame
 end
 
 -- La misma roca en cada tierra, con sus símbolos: arenisca en la del Faraón, basalto en la fortaleza, quemada en la zona roja y clara
--- en la torre de Alba, que queda aparte.
+-- en la torre de Alba, que queda aparte. La Fundición está hecha a su medida: no lleva baño.
 local TIERRAS = {
 	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
 	basalto = { tinte = Color3.fromRGB(148, 122, 150), luz = Color3.fromRGB(255, 86, 40) },
@@ -29294,7 +29978,7 @@ local TIERRAS = {
 	alba = { tinte = Color3.fromRGB(255, 226, 212), luz = Color3.fromRGB(255, 143, 163) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
-	local t = if p.X < -1000 then TIERRAS.alba elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
+	local t = if p.X > 1000 then nil elseif p.X < -1000 then TIERRAS.alba elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
 	end
@@ -29396,7 +30080,10 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 }
 
 -- ===== Lo que se cubre =====
-type Guia = { que: string, cf: CFrame, mas: Vector3, luz: Color3?, bloques: { BasePart } }
+type Guia = {
+	que: string, cf: CFrame, mas: Vector3, luz: Color3?, bloques: { BasePart },
+	gira: Vector3?, con: string?, hierve: boolean, suya: string?, -- lo que hace además de estar ahí (ver Obra)
+}
 local guias: { Guia } = {}
 local function leerMapa(mapa: Instance)
 	local grupos: { [number]: { BasePart } } = {}
@@ -29415,12 +30102,121 @@ local function leerMapa(mapa: Instance)
 	for _, l in lideres do
 		local que, cf, mas, luz = l.p:GetAttribute("Traje"), l.p:GetAttribute("TrajeEn"), l.p:GetAttribute("TrajeMas"), l.p:GetAttribute("TrajeLuz")
 		if type(que) == "string" and typeof(cf) == "CFrame" and typeof(mas) == "Vector3" then
-			table.insert(guias, { que = que, cf = cf, mas = mas, luz = if typeof(luz) == "Color3" then luz else nil, bloques = grupos[l.grupo] })
+			local gira, con, suya = l.p:GetAttribute("Gira"), l.p:GetAttribute("GiraCon"), l.p:GetAttribute("Suya")
+			table.insert(guias, {
+				que = que, cf = cf, mas = mas, luz = if typeof(luz) == "Color3" then luz else nil, bloques = grupos[l.grupo],
+				gira = if typeof(gira) == "Vector3" then gira else nil, con = if type(con) == "string" then con else nil,
+				hierve = l.p:GetAttribute("Hierve") == true, suya = if type(suya) == "string" then suya else nil,
+			})
 		end
 	end
 	table.sort(guias, function(a: Guia, b: Guia) -- lo de cerca del refugio, primero
 		return a.cf.Position.Magnitude < b.cf.Position.Magnitude
 	end)
+end
+
+-- ===== Lo que se mueve ===== : engranes que dan vueltas, metal que hierve y la chatarra que un jefe se lleva.
+type Engrane = { partes: { BasePart }, bases: { CFrame }, cf: CFrame, vel: Vector3, con: string, prisa: number, giro: number }
+export type Monton = { cf: CFrame, partes: { BasePart } }
+local engranes: { Engrane } = {}
+local hervores: { { a: BasePart, b: BasePart, ca: Color3, cb: Color3 } } = {}
+local brillos: { [string]: { { p: BasePart, calma: Color3, furia: Color3 } } } = {} -- lo que brilla en las piezas marcadas con Obra.furia
+local montones: { [string]: { Monton } } = {}
+local llevados: { [string]: boolean } = {}
+local prisas: { [string]: boolean } = {} -- jefes enojados: con ellos los engranes corren
+local aqui = "" -- el clima en que estás: lo de un lugar que no se ve no se mueve
+local LEJOS = "Fundicion" -- sólo ahí hay cosas de éstas
+
+local function animar(g: Guia, puestas: { BasePart })
+	local vel, con, suya = g.gira, g.con, g.suya
+	if vel and con then
+		local bases = {}
+		for i, p in puestas do
+			bases[i] = g.cf:ToObjectSpace(p.CFrame)
+		end
+		table.insert(engranes, { partes = puestas, bases = bases, cf = g.cf, vel = vel, con = con, prisa = 0, giro = 0 })
+	end
+	if g.hierve then
+		local luces: { BasePart } = {}
+		for _, p in puestas do
+			if p.Material == Enum.Material.Neon then
+				table.insert(luces, p)
+			end
+		end
+		if #luces > 1 then
+			table.insert(hervores, { a = luces[1], b = luces[2], ca = luces[1].Color, cb = luces[2].Color })
+		end
+	end
+	for _, b in g.bloques do
+		for nombre, color in b:GetAttributes() do
+			local jefe = string.match(nombre, "^Furia_(.+)$")
+			if jefe and typeof(color) == "Color3" then
+				local lista = brillos[jefe] or {}
+				for _, p in puestas do
+					if p.Material == Enum.Material.Neon then
+						table.insert(lista, { p = p, calma = p.Color, furia = color })
+						if prisas[jefe] then
+							p.Color = color
+						end
+					end
+				end
+				brillos[jefe] = lista
+			end
+		end
+	end
+	if suya then
+		local lista = montones[suya] or {}
+		table.insert(lista, { cf = g.cf, partes = puestas })
+		montones[suya] = lista
+		if llevados[suya] then
+			for _, p in puestas do
+				p.Parent = nil
+			end
+		end
+	end
+end
+local volteado, cuando = false, 0
+local function mover(dt: number)
+	if aqui ~= LEJOS then
+		return
+	end
+	for _, e in engranes do
+		e.prisa += ((if prisas[e.con] then 1 else 0) - e.prisa) * math.min(1, dt * 1.6)
+		e.giro += (e.vel.X + (e.vel.Y - e.vel.X) * e.prisa) * dt
+		local cf = e.cf * CFrame.Angles(0, 0, math.rad(e.giro))
+		for i, p in e.partes do
+			p.CFrame = cf * e.bases[i]
+		end
+	end
+	cuando += dt
+	if cuando > 0.22 then -- dos cuadros y ya: así se mueve el metal en los juegos de pixel art
+		cuando, volteado = 0, not volteado
+		for _, h in hervores do
+			h.a.Color, h.b.Color = if volteado then h.cb else h.ca, if volteado then h.ca else h.cb
+		end
+	end
+end
+-- ¿Está enojado ese jefe? Sus engranes corren y lo que brilla en su sala cambia de color (los bloques los cambia Lugares).
+function Paisaje.furia(jefe: string, enojado: boolean)
+	if (prisas[jefe] or false) ~= enojado then
+		prisas[jefe] = enojado
+		for _, b in brillos[jefe] or {} do
+			TweenService:Create(b.p, TweenInfo.new(1.2, Enum.EasingStyle.Sine), { Color = if enojado then b.furia else b.calma }):Play()
+		end
+	end
+end
+-- Quita o regresa los montones que ese jefe se lleva en su segunda fase. Devuelve dónde están, para que su animación los haga volar.
+function Paisaje.montones(jefe: string, estan: boolean): { Monton }
+	local lista = montones[jefe] or {}
+	if llevados[jefe] ~= not estan then
+		llevados[jefe] = not estan
+		for _, m in lista do
+			for _, p in m.partes do
+				p.Parent = if estan then carpeta else nil
+			end
+		end
+	end
+	return lista
 end
 
 -- Cubre todo lo que ya se pueda con las piezas que han llegado.
@@ -29439,7 +30235,7 @@ local function vestir()
 			if traje then
 				traje.hacer(g.cf, g.mas, g.luz or luz, suerte)
 			else
-				poner(g.que, g.cf, g.mas, g.luz or luz, tinte)
+				animar(g, poner(g.que, g.cf, g.mas, g.luz or luz, tinte))
 			end
 			for _, b in g.bloques do
 				ocultar(b)
@@ -29472,7 +30268,7 @@ local function sembrar(sitios: { Guia })
 	local cuanto = if UserInputService.TouchEnabled then 0.5 else 1
 	-- matas al pie de cada cosa: así parece que llevan siglos ahí
 	for _, g in sitios do
-		local p, radio = g.cf.Position, if g.que == "Risco" then 0 elseif g.que == "Arco" then 17 elseif string.find(g.que, "Muro") then 5 else 4.6
+		local p, radio = g.cf.Position, if g.que == "Risco" then 0 elseif g.que == "Arco" then 17 elseif g.que == "BrazoCaido" then 12 elseif string.find(g.que, "Muro") then 5 else 4.6
 		if p.Z > 100 or math.abs(p.X) > 215 or p.Z < -478 then
 			continue -- la zona roja y las arenas no son de pasto
 		end
@@ -29629,17 +30425,22 @@ end
 -- ===== Lo que trae el aire de cada lugar =====
 type Mota = { dibujo: string, colores: { Color3 }?, tam: number, vida: number, ritmo: number, vel: number, cae: Vector3, luz: number, gira: boolean? }
 local rgb = Color3.fromRGB
+local HUMOS: { Mota } = {
+	{ dibujo = "Rombo", colores = { rgb(255, 214, 120), rgb(255, 110, 36) }, tam = 0.3, vida = 6, ritmo = 6, vel = 1.6, cae = V(0.4, 1.4, 0.2), luz = 1 },
+	{ dibujo = "Luciernaga", colores = { rgb(255, 236, 196) }, tam = 0.24, vida = 8, ritmo = 6, vel = 0.7, cae = V(0.1, -0.1, 0.1), luz = 0.6 }, -- polvo a contraluz
+}
 local BRASAS: { Mota } = { { dibujo = "Rombo", colores = { rgb(255, 206, 110), rgb(255, 96, 36) }, tam = 0.34, vida = 6, ritmo = 9, vel = 2, cae = V(0.8, 1.6, 0.4), luz = 1 } }
 local MOTAS: { Mota } = { { dibujo = "Luciernaga", colores = { rgb(255, 236, 176) }, tam = 0.3, vida = 7, ritmo = 5, vel = 0.8, cae = V(0.2, 0.1, 0.1), luz = 1 } }
 local AIRE: { [string]: { Mota } } = {
 	Ruinas = { { dibujo = "Hoja", tam = 1.1, vida = 9, ritmo = 1.6, vel = 1.6, cae = V(0.7, -1.1, 0.35), luz = 0 }, MOTAS[1] },
 	Selva = { { dibujo = "Luciernaga", colores = { rgb(196, 255, 150), rgb(80, 240, 214) }, tam = 0.55, vida = 7, ritmo = 9, vel = 1.4, cae = Vector3.zero, luz = 1 } },
-	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS,
+	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS, Fundicion = HUMOS,
 	Alba = { { dibujo = "Rombo", colores = { rgb(255, 214, 160), rgb(255, 143, 163) }, tam = 0.4, vida = 8, ritmo = 8, vel = 1.2, cae = V(0.6, 0.5, 0.2), luz = 1 } },
 }
 local nube: Part? = nil
 -- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.
 function Paisaje.aire(clima: string)
+	aqui = clima
 	local vieja = nube
 	if vieja then
 		for _, e in vieja:GetChildren() do
@@ -29665,13 +30466,13 @@ function Paisaje.aire(clima: string)
 			end
 		end)
 	end
-	-- Los rayos de luna del templo sólo se ven desde adentro: miden más que los muros y desde fuera parecen tubos blancos.
+	-- Los rayos de luz sólo se ven desde adentro de su lugar: miden más que los muros y desde fuera parecen tubos blancos.
 	local mapa = workspace:FindFirstChild("Mapa")
 	for _, rayo in if mapa then mapa:GetChildren() else {} do
 		if rayo.Name == "RayoDeLuna" then
 			for _, v in rayo:GetChildren() do
 				if v:IsA("Beam") then
-					v.Enabled = clima == "Selva"
+					v.Enabled = clima == (rayo:GetAttribute("Clima") or "Selva")
 				end
 			end
 		end
@@ -29715,6 +30516,7 @@ end
 function Paisaje.iniciar()
 	carpeta.Parent = workspace
 	RunService.Heartbeat:Connect(avanzar)
+	RunService.Heartbeat:Connect(mover)
 	task.spawn(function()
 		local mapa = workspace:WaitForChild("Mapa", 60)
 		if not mapa then
@@ -29730,7 +30532,7 @@ function Paisaje.iniciar()
 			task.wait(0.2)
 		end
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas" } do
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then
@@ -29752,7 +30554,7 @@ function Paisaje.iniciar()
 end
 
 return Paisaje
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005A"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000060"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Piezas de la pantalla (marcos, textos y botones) que comparten la interfaz, el menú y las escenas.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29922,7 +30724,7 @@ function Piezas.barra(padre: Instance, tam: UDim2, pos: UDim2, color: Color3, f:
 end
 
 return Piezas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005B"><Properties><string name="Name">Pixel</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000061"><Properties><string name="Name">Pixel</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Efectos de cuadritos para los jefes: ondas cuadradas que corren por el piso, cubos que saltan y rebotan, rayos de
 -- bloques, losas que brincan y pedazos de cuerpo que caen. Todo con piezas de luz: las que más se repiten se reutilizan,
 -- y un solo reloj las mueve a todas juntas. Aquí no hay reglas del juego.
@@ -31024,7 +31826,7 @@ function Pixel.polvo(pos: Vector3, cuantas: number, tam: number, fuerza: number,
 end
 
 return Pixel
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005C"><Properties><string name="Name">Titere</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000062"><Properties><string name="Name">Titere</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Títere: un cuerpo de piezas sueltas (mallas de Blender o personajes de Roblox) movido con animaciones completas.
 -- Vive sólo en la pantalla de cada quien. Cuándo pega lo decide el servidor: aquí la preparación se estira hasta ese
 -- momento y el golpe sale a su velocidad natural. Las medidas van desde el piso, justo debajo del cuerpo; el frente es -Z.
@@ -31428,7 +32230,7 @@ function Titere.punto(t: Titere, hijo: string, p: Vector3): Vector3
 end
 
 return Titere
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000005D"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000063"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Enemigos (se animan y se rompen en cada cliente), lo que cada jugador lleva en la mano o puesto, y las armas escondidas
 -- clavadas en su piedra. El cuerpo de un enemigo es el modelo que trajo el servidor (Plantillas) movido por Actores
 -- (o por Marioneta, los jefes que ya tienen su guion);
@@ -32755,6 +33557,6 @@ function Visuales.iniciar()
 end
 
 return Visuales
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000060"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX0000005F"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX00000066"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX00000065"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
 -- Aquí la vida la recupera el servidor cuando llevas un rato sin pelear (server/Jugadores.luau).
 ]]></ProtectedString></Properties></Item></Item></Item></roblox>
