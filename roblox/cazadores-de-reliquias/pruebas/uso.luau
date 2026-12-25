@@ -112,12 +112,12 @@ revisar("Vencer a otro jugador con el poder sube sólo al poder", casi(exp(eb, "
 -- y el menú lo explica, sin botón para pagar
 M.avanzar(6)
 teletransportar(a, 40, 0) M.avanzar(1)
-M.pulsar(a, "Menu") M.avanzar(0.3) M.tocar(a, "Mejoras") M.avanzar(0.3)
+M.pulsar(a, "Menu") M.avanzar(0.3) M.tocarNombre(a, "Reliquias") M.avanzar(0.3) M.tocarNombre(a, "Ayuda") M.avanzar(0.3)
 local dice, paga = false, false
-for _, t in a.PlayerGui.Reliquias:GetDescendants() do
+for _, t in a.PlayerGui.Menu:GetDescendants() do
 	if t.ClassName == "TextLabel" or t.ClassName == "TextButton" then
-		dice = dice or string.find(t.Text, "sólo suben de nivel si los usas", 1, true) ~= nil
-		paga = paga or string.find(t.Text, "⬆️ 🪙", 1, true) ~= nil
+		dice = dice or string.find(t.Text, "sube de nivel SÓLO si lo usas", 1, true) ~= nil
+		paga = paga or string.find(string.lower(t.Text), "subir", 1, true) ~= nil
 	end
 end
 revisar("El menú lo explica y no ofrece subir con monedas", dice and not paga)

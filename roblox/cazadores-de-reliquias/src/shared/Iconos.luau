@@ -63,6 +63,15 @@ local EMOJIS: { { string } } = {
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
 	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" },
 }
+-- El emoji de un dibujo, para cuando la lámina no ha llegado.
+function Iconos.emoji(nombre: string): string?
+	for _, e in EMOJIS do
+		if e[2] == nombre then
+			return e[1]
+		end
+	end
+	return nil
+end
 -- El dibujo con que empieza un texto y lo que queda sin su emoji.
 function Iconos.leer(t: string): (string?, string)
 	for _, e in EMOJIS do

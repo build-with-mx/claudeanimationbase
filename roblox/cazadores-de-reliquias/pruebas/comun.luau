@@ -330,6 +330,7 @@ local function vestir(...)
 	for _, c in M.CIELOS or {} do
 		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
 	end
+	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto" } do table.insert(imagenes, n) end -- el menú
 	table.move(iconos(), 1, 15, #imagenes + 1, imagenes)
 	table.move(M.EFECTOS or {}, 1, #(M.EFECTOS or {}), #imagenes + 1, imagenes)
 	M.ponerModelos(kits)
@@ -464,11 +465,19 @@ local function pantallas(ancho, alto, entrada)
 	atacar(j, 2) M.avanzar(0.3)
 	M.foto({ nombre = "peleando", gui = j })
 	teletransportar(j, 0, 30) M.avanzar(5)
-	M.pulsar(j, "Menu") M.avanzar(0.4)
-	for _, t in { "Reliquias", "Mejoras", "Poderes", "Equipo", "Secretos", "Exclusivos", "Tienda", "Botín", "Guía", "Ajustes" } do
-		if not M.tocar(j, t) then print("FALLA  no hay pestaña " .. t) end
-		M.avanzar(0.4)
-		M.foto({ nombre = "menu-" .. t, gui = j })
+	M.pulsar(j, "Menu") M.avanzar(0.5)
+	-- Cada pestaña y, dentro de ella, lo que se abre al tocar: { foto, botones que se tocan antes (por su nombre) }
+	for _, paso in {
+		{ "heroe" }, { "heroe-arma", "Casilla_arma" }, { "heroe-equipo", "Casilla_cabeza" }, { "heroe-runa", "Casilla_runa1" },
+		{ "reliquias", "Reliquias" }, { "reliquias-ataque", "Ataque2" }, { "reliquias-poder", "Volver", "Tarjeta_Rayo" }, { "reliquias-falta", "Tarjeta_Martillo" },
+		{ "jefes", "Jefes" }, { "jefes-otro", "Tarjeta_JefeFaraon" }, { "jefes-cofres", "Tarjeta_Cofres" },
+		{ "secretos", "Secretos" }, { "tienda", "Tienda" }, { "tienda-objeto", "Ver_Amuleto" }, { "guia", "Guia" }, { "ajustes", "Ajustes" }, { "ayuda", "Heroe", "Ayuda" },
+	} do
+		for i = 2, #paso do
+			if not M.tocarNombre(j, paso[i]) then print("FALLA  no hay botón " .. paso[i]) end
+			M.avanzar(0.5)
+		end
+		M.foto({ nombre = "menu-" .. paso[1], gui = j })
 	end
 	fin()
 end

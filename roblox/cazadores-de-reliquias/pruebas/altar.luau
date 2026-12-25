@@ -25,9 +25,10 @@ for _, x in { "Sombra", "Espada", "Hack", 5, {}, 0 / 0, "" } do pedir(x) end
 revisar("Datos falsos no hacen nada", atr(j, "Poder") == "Fuego|2" and e.partida.monedas == 149)
 e.partida.monedas = 1000
 
--- como una persona: letrero del altar → pestaña Poderes → botón Unir
+-- como una persona: letrero del altar → sus poderes → toca el que quiere → botón Unir
 local letrero = M.letrero(j, altar) M.avanzar(0.3)
-local boton = M.tocar(j, "Unir")
+M.tocarNombre(j, "Tarjeta_Hielo") M.avanzar(0.3)
+local boton = M.tocarNombre(j, "Principal")
 M.avanzar(0.5)
 revisar("Con el letrero del altar y el botón Unir", letrero and boton ~= nil and atr(j, "Poder") == "Hielo|4" and e.partida.monedas == 850, atr(j, "Poder"))
 revisar("El ritual te deja quieto un momento", hum(j).WalkSpeed == 0)
@@ -51,8 +52,8 @@ revisar("El poder que dejas conserva su nivel", atr(j, "RelHielo") == 8)
 -- el poder exclusivo se estrena gratis y sin esperar, una sola vez
 e.partida.reliquias.Cosmos, e.pases.Cosmos, e.partida.monedas = 1, true, 0
 M.lanzarEn("servidor", function() J.publicar(e) J.mandarInventario(e) end) M.avanzar(0.3)
-M.pulsar(j, "Menu") M.avanzar(0.3) M.tocar(j, "Poderes") M.avanzar(0.3)
-local gratis = M.tocar(j, "Unir gratis") M.avanzar(2.5)
+M.pulsar(j, "Menu") M.avanzar(0.3) M.tocarNombre(j, "Reliquias") M.avanzar(0.3) M.tocarNombre(j, "Tarjeta_Cosmos") M.avanzar(0.3)
+local gratis = M.tocar(j, "UNIR GRATIS") M.avanzar(2.5)
 revisar("El poder exclusivo se estrena gratis y sin esperar", gratis ~= nil and atr(j, "Poder") == "Cosmos|1" and e.partida.monedas == 0, atr(j, "Poder"))
 e.partida.proximoCambio, e.partida.monedas = 0, 1000
 pedir("Fuego") M.avanzar(2)

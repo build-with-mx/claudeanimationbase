@@ -9,7 +9,7 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 3. Para probar el PvP tú solo: arriba, junto al botón de reproducir, abre la lista de modos → **Servidor y clientes / Server & Clients** → 2 jugadores → Reproducir (F7). Se abren dos ventanas de juego.
 4. Para que guarde en Studio: primero publica el juego, luego **Archivo → Configuración de la experiencia / Experience Settings → Seguridad → Habilitar acceso de Studio a los servicios de API** → Guardar. Sin eso, Studio empieza de cero cada vez. Studio usa una partida aparte de la del juego publicado.
 
-### Ver todo sin jugar horas: menú → 🧪 Pruebas
+### Ver todo sin jugar horas: menú → Pruebas (el frasco, arriba a la derecha)
 
 Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni siquiera se crea el canal que la atiende.
 
@@ -30,7 +30,7 @@ Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni
 | 🎯 Fijar la mirada | Ctrl izquierdo | El botón chico de la mira | Cruceta derecha |
 | Usar un objeto | Sacarlo de la barra y clic | Su botón (abajo a la derecha, arriba de los ataques) | Sacarlo de la barra y R2 |
 | Abrir cofre, jalar arma, altar | T | Tocar el letrero | El botón del letrero |
-| Menú | M | 🎒 | Cruceta abajo (la cruceta lo recorre, B lo cierra) |
+| Menú | M | 🎒 | Cruceta abajo (la cruceta lo recorre, L1/R1 cambian de pestaña, la palanca derecha gira al héroe, B lo cierra) |
 
 Hay **un solo grupo de botones**: el de lo que llevas en la mano, sea arma o poder. Con el poder en la mano, el golpe básico lanza tu poder si el rival está lejos y pega con su arma conjurada si está cerca (la Espada de brasas del fuego, el Khopesh maldito del Faraón…).
 
@@ -110,7 +110,22 @@ Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás p
 - En la zona roja, lo que agregan la rareza, el nivel y los atributos (también la vida y la energía) cuenta la mitad: manda la habilidad.
 - La tabla está en `Config.Reliquia.Niveles`; el daño, en `Botin.Rarezas`.
 
-### Zona de mejoras (menú → 🔨 Mejoras)
+### El menú
+
+Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes a la izquierda y tres chicas arriba (Guía, Ajustes y, en Studio, Pruebas):
+
+| Pestaña | Qué tiene |
+|---|---|
+| **Héroe** | Tu personaje en 3D (se gira con el dedo, el ratón o la palanca derecha), lo que llevas puesto (arma, poder, 3 de equipo y 3 runas: tocas una casilla y eliges), los objetos que llevas (pociones, amuleto, piedra: tocas uno, lees qué hace y lo usas), la misión de ahora completa y los atributos con su «+» |
+| **Reliquias** | Todas tus armas y poderes como tarjetas; la ficha de cada una con sus 4 ataques, el «antes » después» de despertarlos y un solo botón: Equipar, Unir (en el altar) o Despertar (en la forja) |
+| **Jefes** | El álbum: cada jefe con su nivel, su runa, lo que suelta **con tu probabilidad de hoy** y su equipo; la última tarjeta son las tablas de los cofres |
+| **Secretos** | El mapa de las armas escondidas: pista y requisitos |
+| **Tienda** | Objetos por monedas y los exclusivos |
+
+Los textos largos de ayuda salen con el botón «?» de cada pestaña. El código está en `src/client/Menu/` (un archivo por pestaña; `Kit.luau` son las piezas:
+losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py`. La forja abre Reliquias en tu arma y el altar en tu poder.
+
+### Zona de mejoras (menú → Héroe y Reliquias)
 
 - **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
 - **Nivel de cada arma y poder**: ahí se ve cuánto llevas, cuánto falta y el daño que da. Sólo sube usándolos.
@@ -220,7 +235,7 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 - Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
-- **Sonido de victoria**: 16 a elegir en el menú → ⚙️ Ajustes. Para agregar otro basta una línea en `Config.Memes` con el número del sonido. Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
+- **Sonido de victoria**: 16 a elegir en el menú → Ajustes (el engrane). Para agregar otro basta una línea en `Config.Memes` con el número del sonido. Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
 
 ## Guardado
 
@@ -281,7 +296,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas, viajes a los lugares lejanos y exclusivos |
-| `src/server/Pruebas.luau` | Lo que hace la pestaña 🧪 Pruebas (sólo en Studio) |
+| `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo en Studio) |
 | `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan |
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
@@ -292,7 +307,8 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas, muertes y música |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
-| `src/client/Interfaz.luau`, `Menu.luau`, `Piezas.luau` | Pantalla y menú |
+| `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego |
+| `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos` y un archivo por pestaña |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
 | `modelos/` | El taller: los programas que esculpen y pintan jefes, enemigos, armas, ruinas, cielos, texturas e iconos ([cómo se usa](modelos/LEEME.md)) |
 

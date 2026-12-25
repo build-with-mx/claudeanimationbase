@@ -79,8 +79,8 @@ for _ = 1, 6 do t = caer("Espada") M.avanzar(1) vistos[memes(b, t)[1] or "nada"]
 local n = 0 for k in vistos do n += 1 end
 revisar("Sorpresa: sale uno distinto cada vez", n >= 3 and not vistos.nada, n)
 -- probar un sonido desde el menú
-M.pulsar(a, "Menu") M.avanzar(0.2) M.tocar(a, "Ajustes") M.avanzar(0.2)
-t = M.tiempo() M.tocar(a, "Patito") M.avanzar(0.4)
+M.pulsar(a, "Menu") M.avanzar(0.2) M.tocarNombre(a, "Ajustes") M.avanzar(0.2)
+t = M.tiempo() M.tocarNombre(a, "Meme_patito") M.avanzar(0.4)
 revisar("En Ajustes se escuchan y se eligen", memes(a, t)[1] == "patito" and #memes(b, t) == 0 and atr(a, "AjusteMeme") == "patito")
 M.pulsar(a, "Menu")
 -- caer sin que te venza nadie

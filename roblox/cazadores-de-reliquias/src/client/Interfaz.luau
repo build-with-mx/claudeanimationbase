@@ -228,7 +228,12 @@ function Interfaz.anunciar(a: Anuncio)
 	task.spawn(pasar)
 end
 -- Un texto del servidor. Los «no se puede» pasan primero, duran poco y tarde ya no se entienden.
+Interfaz.desvio = nil :: ((t: string, tipo: string) -> boolean)? -- con el menú abierto, él enseña los avisos cortos
 function Interfaz.avisar(t: string, tipo: string, grupo: string?)
+	local otro = Interfaz.desvio
+	if otro and otro(t, tipo) then
+		return
+	end
 	local mal = tipo == "mal"
 	local largo = (utf8.len(t) or 0) > 46
 	Interfaz.anunciar({
@@ -482,6 +487,13 @@ local function prenderRoblox(): boolean
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, si)
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, si)
 	end))
+end
+-- Esconde toda la pantalla de juego (barras, misión, botones) mientras haya algún motivo: una escena o el menú abierto.
+-- Los anuncios esperan formados y pasan cuando vuelve.
+local ocultos: { [string]: boolean } = {}
+function Interfaz.ocultar(motivo: string, si: boolean)
+	ocultos[motivo] = if si then true else nil
+	gui.Enabled = next(ocultos) == nil
 end
 function Interfaz.despejar(motivo: string, si: boolean)
 	estorban[motivo] = if si then true else nil
