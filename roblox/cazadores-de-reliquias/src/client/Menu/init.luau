@@ -185,6 +185,10 @@ local function cerrarAyuda()
 		if p then
 			p.marco.Visible = true
 		end
+		local placa = raiz and raiz:FindFirstChild("Titulo")
+		if placa and placa:IsA("GuiObject") then
+			placa.Visible = true
+		end
 	end
 end
 local ir: (a: string, dato: any?) -> ()
@@ -233,6 +237,9 @@ local function abrirPagina(dato: any?)
 		end,
 	}
 	PESTANAS[pestana].pintar(ctx)
+	if pestana ~= "Secretos" then -- musgo colgando de la orilla de piedra (el mapa es de papel)
+		Kit.pieza(marco, "Musgo", w - 84, 3).ZIndex = 4
+	end
 	-- El nombre de la pestaña, en una placa montada sobre la orilla.
 	local nombre = TITULOS[pestana]
 	local ancho = (utf8.len(nombre) or #nombre) * 16 + 22
@@ -274,6 +281,10 @@ local function abrirAyuda()
 	local p = pagina
 	if p then
 		p.marco.Visible = false
+	end
+	local placa = r:FindFirstChild("Titulo") -- la placa del título quedaría a medias bajo el papel
+	if placa and placa:IsA("GuiObject") then
+		placa.Visible = false
 	end
 	Kit.pieza(f, "Pergamino", 0, 0, w, h)
 	local alto = 14
@@ -497,8 +508,8 @@ end
 local function esToque(x: InputObject): boolean
 	return x.UserInputType == Enum.UserInputType.MouseButton1 or x.UserInputType == Enum.UserInputType.Touch
 end
-local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Exp = true, ExpSubir = true }
-local INICIOS = { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal", "Runa_", "Ranura", "Faltas", "Intentos", "Rel", "Abre", "Infernales" }
+local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Exp = true, ExpSubir = true, Mision = true }
+local INICIOS = { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal", "Runa_", "Ranura", "Faltas", "Intentos", "Rel", "Abre", "Infernales", "Obj_" }
 local function mostrar(dato: any?)
 	if abierto then
 		abrirPagina(dato)

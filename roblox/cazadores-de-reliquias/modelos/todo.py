@@ -21,7 +21,7 @@ CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", 
 JEFES = ["guardian", "alba", "faraon", "automata", "guerra", "fenix", "leviatan", "dragon", "dios"]
 KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "armas"]
 PODERES = ["hielo", "golpe", "formas_a", "formas_b", "formas_c", "poder_mar", "poder_jade", "escombros"]
-IMAGENES = ["cielos", "baldosas", "iconos", "efectos"]
+IMAGENES = ["cielos", "baldosas", "iconos", "efectos", "interfaz"]
 SIN_FOTOS = {"formas_a": ["nofotos"]}
 
 

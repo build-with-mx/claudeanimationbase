@@ -32,6 +32,8 @@ M.lanzarEn("servidor", function()
 	J.mandarInventario(e)
 	J.cambiaronRunas(e)
 	for _, f in { "Espada", "Rayo", "Lanza" } do J.rotular(e, f) end
+	J.darConsumible(j, "PocionVida", 3)
+	J.darConsumible(j, "PiedraRegreso", 1)
 end)
 teletransportar(j, 40, 0) M.avanzar(2) -- dentro del refugio
 e.entidad.peleando = -1e9
@@ -102,7 +104,7 @@ local nombres = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Se
 local ORDEN = { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Ajustes", "Pruebas" }
 -- Lo que se abre dentro de cada pestaña al tocar: se mide todo.
 local DENTRO = {
-	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Volver" } },
+	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Casilla_obj_PocionVida" }, { "Casilla_obj_PiedraRegreso" }, { "Volver" } },
 	Reliquias = { {}, { "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Tarjeta_Rayo" }, { "Tarjeta_Martillo" }, { "Tarjeta_Espada" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
 	Tienda = { {}, { "Ver_Amuleto" } },
@@ -193,8 +195,23 @@ local d = M.dedo(j, centro.x + centro.w / 2 - 60, centro.y + centro.h / 2)
 for i = 1, 6 do d.mover(centro.x + centro.w / 2 - 60 + i * 20, centro.y + centro.h / 2) M.avanzar(0.05) end
 d.soltar() M.avanzar(0.6)
 revisar("Se gira con el dedo", d.boton ~= nil and d.boton.Name == "Girar" and m0:Dot(mira()) < 0.6, m0:Dot(mira()))
-revisar("Casillas: arma, poder, 3 de equipo y 3 de runa", cuenta("TextButton", "Casilla_") == 8 and boton("Casilla_arma") and boton("Casilla_poder") and boton("Casilla_hombros") and boton("Casilla_runa3"), cuenta("TextButton", "Casilla_"))
+revisar("Casillas: arma, poder, 3 de equipo, 3 de runa y los 4 objetos", cuenta("TextButton", "Casilla_") == 12 and boton("Casilla_obj_Amuleto") and boton("Casilla_arma") and boton("Casilla_poder") and boton("Casilla_hombros") and boton("Casilla_runa3"), cuenta("TextButton", "Casilla_"))
 revisar("Las runas cerradas dicen en qué nivel se abren", dice("Nivel 30") ~= nil and dice("Nivel 15") == nil)
+-- la misión y los objetos: en la pantalla de juego van chicos, aquí se ven enteros
+local mision = string.gsub(string.gsub(atr(j, "Mision"), "%[(%a+)%]", { poder = "(tócalo en la barra de abajo)", golpe = "toca la pantalla para golpear", menu = "(botón Menú)" }), "^[\128-\255%s]+", "")
+local letrero = boton("Mision")
+revisar("Héroe enseña la misión de ahora, entera y con el botón de tu aparato", #mision > 10 and letrero ~= nil and letrero.Text == mision and letrero.TextWrapped, mision)
+local function lleva(id) local l = boton("Casilla_obj_" .. id):FindFirstChild("Letra") return l and l.Text end
+revisar("…y cuántos llevas de cada objeto", lleva("PocionVida") == "3" and lleva("PiedraRegreso") == "1" and lleva("Amuleto") == "0")
+toca("Casilla_obj_PocionVida")
+revisar("Tocar un objeto dice qué hace y cuántos llevas", dice(Config.Objetos.PocionVida.nombre) and dice(Config.Objetos.PocionVida.texto) and dice("Llevas 3 de " .. Config.TopeObjetos))
+hum(j).Health = hum(j).MaxHealth * 0.3
+M.lanzarEn(j, function() dice("Usar ahora").Parent.Activated:Fire() end) M.avanzar(0.8)
+revisar("…y «Usar ahora» lo gasta y hace su efecto", p.consumibles.PocionVida == 2 and hum(j).Health > hum(j).MaxHealth * 0.5 and dice("Llevas 2 de " .. Config.TopeObjetos) ~= nil and abierto(), `{p.consumibles.PocionVida} / {hum(j).Health}`)
+hum(j).Health = hum(j).MaxHealth
+toca("Casilla_obj_Amuleto")
+revisar("El que no llevas dice de dónde sale y no hay nada que usar", dice("No llevas ninguno") ~= nil and dice("Usar ahora") == nil)
+toca("Volver")
 local at = Config.Atributos[1]
 local antes = p.atributos[at]
 revisar("Hay un «+» gordo por atributo", cuenta("TextButton", "Mas") == #Config.Atributos)

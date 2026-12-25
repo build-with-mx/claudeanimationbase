@@ -150,7 +150,7 @@ M.avanzar(0.3)
 local function dano(w) return tostring(math.floor(espada.habilidades[1].dano * Botin.Rarezas[3].dano * Config.fuerza(10, 12, w) + 0.5)) end
 revisar("La ficha enseña el daño de hoy y el que tendrá", letras("Daño") and letras(dano(0)) and letras(dano(1)) and letras("+15%"), `{dano(0)} » {dano(1)}`)
 revisar("…y todo lo demás que sube", letras("Área") and letras("+10%") and letras("Entre golpes") and letras("-8%"))
-revisar("El botón principal dice Despertar y enseña lo que cuesta", M.tocar(j, "DESPERTAR") ~= nil and letras("250"))
+revisar("El botón principal dice Despertar y enseña lo que cuesta", letras("250") and M.tocar(j, "DESPERTAR") ~= nil)
 M.avanzar(0.6)
 revisar("Despertarlo cobra y cierra el menú para verlo", atr(j, "ReworkEspada") == "1000" and e.partida.esencias == 0 and e.partida.monedas == 750 and not j.PlayerGui.Menu.Enabled and not boton("Volver"), `{atr(j, "ReworkEspada")} {e.partida.monedas}`)
 M.avanzar(4)

@@ -1,5 +1,5 @@
 --!strict
--- Dónde está cada pieza en la lámina UiPiezas (la pinta menu/arte/ui.py, que también escribe este archivo: no se edita a mano).
+-- Dónde está cada pieza en la lámina UiPiezas (la pinta modelos/interfaz.py, que también escribe este archivo: no se edita a mano).
 -- x, y, w, h en pixeles de la imagen; corte = la parte de en medio que se estira (dentro de la pieza).
 export type Pieza = { x: number, y: number, w: number, h: number, corte: { number }? }
 local Lamina: { [string]: Pieza } = {

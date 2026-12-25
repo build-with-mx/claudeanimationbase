@@ -26,6 +26,7 @@ local llevaba: string? = nil -- lo que llevaba la última vez que se pintó (par
 function Heroe.ayuda(): { string }
 	local lineas = {
 		"Toca una casilla para cambiar lo que llevas.",
+		"Abajo está tu misión de ahora y, junto al héroe, los objetos que llevas: toca uno para usarlo.",
 		"Gira a tu héroe con el dedo (o con la palanca derecha).",
 		`Cada nivel te da {Config.PuntosPorNivel} puntos. Repártelos con el botón +.`,
 	}
@@ -75,6 +76,8 @@ end
 
 function Heroe.pintar(ctx: Kit.Ctx)
 	local w, h = ctx.w, ctx.h
+	local vistos: { [string]: number } = {} -- cuánto valía cada atributo la última vez que se pintó
+	elegida = nil -- al volver a la pestaña se ven los atributos, no la casilla que dejaste abierta
 	local anchoDer = math.clamp(math.floor(w * 0.38), 240, 300)
 	local anchoIzq = w - anchoDer - 2
 	local function elegir(id: string?)
@@ -89,19 +92,26 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local jefe = txt("Ranura" .. i)
 			table.insert(t, jefe .. num("Runa_" .. jefe))
 		end
+		table.insert(t, Datos.mision())
+		for _, id in Config.OrdenObjetos do
+			table.insert(t, tostring(Datos.objetos(id)))
+		end
 		local arma, poder = Datos.equipada("arma"), Datos.equipada("poder")
 		table.insert(t, tostring(if arma then num("Rel" .. arma) else 0) .. "/" .. tostring(if poder then num("Rel" .. poder) else 0))
 		return table.concat(t, "|")
-	end, function(f, l, sw, sh)
+	end, function(f, l, sw, alto)
+		local sh = alto
 		Kit.pieza(f, "Losa", 0, 0, sw, sh)
-		local y0 = math.max(20, (sh - 238) / 2)
+		local pie = 46 -- abajo, la misión de ahora
+		local grande = if sh - pie < 276 then 88 else 98
+		local y0 = math.max(20, (sh - pie - grande - 140) / 2)
 		-- arma y poder
 		local nuevo = puesto()
 		local cambio = llevaba ~= nil and llevaba ~= nuevo
 		for i, tipo in { "arma", "poder" } do
 			local familia, rareza = Datos.equipada(tipo)
 			local fam = if familia then Habilidades.Familias[familia] else nil
-			local b = casilla(f, tipo, 16 + (i - 1) * 102, y0, 98, {
+			local b = casilla(f, tipo, 16 + (i - 1) * 102, y0, grande, {
 				icono = familia or (if tipo == "arma" then "Fuerza" else "Altar"), modo = if familia then nil else "apagado",
 				color = if familia then Kit.colorRareza(rareza) else nil, gema = if familia then rareza else nil,
 				nivel = if familia then `Nv {num("Rel" .. familia)}` else nil,
@@ -118,7 +128,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local jefe = txt("Puesto_" .. p)
 			local info = Config.Enemigos[jefe]
 			local color = if info and info.elemento then Habilidades.Familias[info.elemento].color else nil
-			casilla(f, p, 16 + (i - 1) * 68, y0 + 104, 64, {
+			casilla(f, p, 16 + (i - 1) * 68, y0 + grande + 6, 64, {
 				icono = Config.InfoPuestos[p].nombre, modo = if jefe == "" then "apagado" else nil, color = if jefe == "" then nil else color or Kit.ORO,
 			}, function()
 				elegir(p)
@@ -129,7 +139,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 		for i in Config.RanurasRuna do
 			local jefe = txt("Ranura" .. i)
 			local runa = if i <= abiertos then Runas.Todas[jefe] else nil
-			casilla(f, "runa" .. i, 16 + (i - 1) * 68, y0 + 172, 64, {
+			casilla(f, "runa" .. i, 16 + (i - 1) * 68, y0 + grande + 74, 64, {
 				icono = if runa then Iconos.runa(jefe) elseif i > abiertos then "Candado" else "RunaPiedra",
 				modo = if runa then nil elseif i > abiertos then nil else "silueta", color = if runa then runa.color else nil,
 				nivel = if runa then Runas.romano(num("Runa_" .. jefe)) else nil, pie = if i > abiertos then `Nivel {Config.RanurasRuna[i]}` else nil,
@@ -139,7 +149,27 @@ function Heroe.pintar(ctx: Kit.Ctx)
 		end
 		llevaba = nuevo
 		-- el nicho con el héroe
-		local ax, aw = 230, sw - 230 - 16
+		-- lo que llevas en la bolsa: tocar uno dice qué hace y deja usarlo
+		for i, id in Config.OrdenObjetos do
+			local tengo = Datos.objetos(id)
+			local b = Kit.zona(f, sw - 16 - 48, 16 + (i - 1) * 52, 48, 48, function()
+				elegir("obj_" .. id)
+			end)
+			b.Name = "Casilla_obj_" .. id
+			Kit.pieza(b, "Hueco", 0, 0, 48, 48)
+			Kit.icono(b, id, 8, 4, 32, if tengo > 0 then nil else "apagado")
+			Kit.arcade(b, tostring(tengo), 0, 29, 46, 16, if tengo > 0 then Kit.BLANCO else Kit.TENUE, "der")
+			if elegida == "obj_" .. id then
+				Kit.pieza(b, "Eleccion", -4, -4, 56, 56, Kit.ORO)
+			end
+		end
+		-- la misión, entera
+		local mision = Datos.mision()
+		Kit.pieza(f, "Hueco", 16, sh - 14 - pie + 4, sw - 32, pie - 4)
+		Kit.icono(f, "Mision", 22, sh - 14 - pie + 9, 32)
+		Kit.texto(f, if mision == "" then "Sin misión por ahora" else mision, 60, sh - 14 - pie + 7, sw - 32 - 52, 36, 15, if mision == "" then Kit.TENUE else Kit.BLANCO, nil, true).Name = "Mision"
+		local ax, aw = 230, sw - 230 - 16 - 54
+		sh -= pie -- el nicho llega hasta la misión
 		if aw >= 80 then
 			local nicho = Kit.caja(f, ax, 14, aw, sh - 28)
 			Kit.pieza(nicho, "Arco", 0, 0, aw, sh - 28)
@@ -182,6 +212,9 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			return table.concat(t, "|")
 		end
 		local t = { e, puesto(), tostring(num("Nivel")), tostring(num("Monedas") >= Config.Altar.Monedas), tostring(math.ceil(math.max(0, num("CambioPoder") - workspace:GetServerTimeNow()) / 60)), tostring(Datos.junto()) }
+		for _, id in Config.OrdenObjetos do
+			table.insert(t, tostring(Datos.objetos(id)))
+		end
 		for familia, rareza in Datos.reliquias do
 			table.insert(t, familia .. rareza .. "." .. num("Rel" .. familia))
 		end
@@ -209,7 +242,12 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				local info = Config.InfoAtributos[nombre]
 				local y = 46 + (i - 1) * alto
 				local valor = num("Atr" .. nombre)
-				Kit.pieza(f, "Hueco", 14, y, sw - 28, alto - 4)
+				local fondo = Kit.pieza(f, "Hueco", 14, y, sw - 28, alto - 4)
+				if vistos[nombre] and valor > vistos[nombre] then -- acaba de subir
+					Kit.destello(fondo, Kit.VERDE)
+					Kit.sonido("ascenso", 1.5)
+				end
+				vistos[nombre] = valor
 				Kit.icono(f, if nombre == "Arma" then "Fuerza" else nombre, 18, y + (alto - 4 - 32) / 2, 32)
 				Kit.texto(f, info.nombre, 56, y + (alto - 4) / 2 - 20, 90, 20, 20, Kit.BLANCO)
 				-- lo corto; la explicación entera está en la ayuda «?»
@@ -291,6 +329,22 @@ function Heroe.pintar(ctx: Kit.Ctx)
 					end
 				end
 			end
+		elseif string.sub(e, 1, 4) == "obj_" then
+			local id = string.sub(e, 5)
+			local o = Config.Objetos[id]
+			local tengo = Datos.objetos(id)
+			titulo, sub = o.nombre, o.texto
+			table.insert(opciones, {
+				icono = id, modo = if tengo > 0 then nil else "apagado", color = if tengo > 0 then o.color else nil, marca = false,
+				nombre = if tengo > 0 then "Usar ahora" else "No llevas ninguno",
+				texto = if tengo > 0 then `Llevas {tengo} de {Config.TopeObjetos}` else "Se compran en la Tienda o los sueltan los enemigos",
+				tocar = if tengo > 0 then function()
+					Remotos.UsarObjeto:FireServer(id)
+					if id == "Amuleto" or id == "PiedraRegreso" then
+						ctx.cerrar() -- lo que hacen se ve en el mundo
+					end
+				end else nil,
+			})
 		else
 			local ip = Config.InfoPuestos[e]
 			titulo, sub = ip.nombre, ip.texto .. " (todas dan lo mismo)"
@@ -309,9 +363,12 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			end
 		end
 		Kit.texto(f, titulo, 72, 14, sw - 90, 24, 22, Kit.ORO)
-		Kit.texto(f, sub, 72, 38, sw - 90, 18, 15, Kit.TENUE)
+		local largo = Kit.renglones(sub, sw - 90, 15) > 1 -- lo que hace un objeto ocupa dos o tres renglones
+		local renglones = if largo then math.min(3, Kit.renglones(sub, sw - 90, 15)) else 1
+		Kit.texto(f, sub, 72, 38, sw - 90, renglones * 18, 15, Kit.TENUE, nil, largo)
 		local fila = 56
-		local lista = Kit.lista(f, 14, 64, sw - 28, sh - 64 - 16, #opciones * fila)
+		local arriba = 46 + renglones * 18
+		local lista = Kit.lista(f, 14, arriba, sw - 28, sh - arriba - 16, #opciones * fila)
 		local primero: TextButton? = nil
 		for i, o in opciones do
 			local b = Kit.zona(lista, 0, (i - 1) * fila, sw - 38, fila - 4, o.tocar)

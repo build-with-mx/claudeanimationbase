@@ -2,6 +2,7 @@
 -- Lo que el menú sabe del jugador y las cuentas que comparten varias pestañas (las mismas que hace el servidor).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -31,6 +32,23 @@ function Datos.pct(p: number): string
 end
 function Datos.corto(n: number): string -- 14.30 -> "14.3", 6.00 -> "6"
 	return (string.gsub(string.format(if n < 1 then "%.2f" else "%.1f", n), "%.?0+$", ""))
+end
+
+-- La misión de ahora, con el botón de tu aparato en vez de [poder], [golpe] o [menu] (las mismas pistas que el letrero de la pantalla de juego).
+local PISTAS: { [string]: { [string]: string } } = {
+	pc = { poder = "(tecla 2 o F)", golpe = "haz clic para golpear", menu = "(tecla M)" },
+	tactil = { poder = "(tócalo en la barra de abajo)", golpe = "toca la pantalla para golpear", menu = "(botón Menú)" },
+	mando = { poder = "(L1/R1)", golpe = "aprieta R2 para golpear", menu = "(cruceta abajo)" },
+}
+function Datos.mision(): string
+	local p = UserInputService.PreferredInput
+	local pistas = PISTAS[if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"]
+	local t = string.gsub(Datos.txt("Mision"), "%[(%a+)%]", pistas)
+	return (string.gsub(t, "^[\128-\255%s]+", "")) -- sin el emoji del principio: aquí lleva su dibujo
+end
+-- Cuántos llevas de ese objeto.
+function Datos.objetos(id: string): number
+	return Datos.num("Obj_" .. id)
 end
 
 -- Las reliquias de tu colección, en orden: primero las tuyas (armas y luego poderes), después las que faltan.

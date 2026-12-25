@@ -190,7 +190,7 @@ window.dibujar=f=>{
    const s2=new T.Scene(),[ar,ag,ab,lr,lg,lb,dx,dy,dz]=q.luz;s2.add(new T.AmbientLight(new T.Color(ar,ag,ab),3.2));const sol2=new T.DirectionalLight(new T.Color(lr,lg,lb),3.4);sol2.position.set(-dx,-dy,-dz);s2.add(sol2);
    for(const p of q.piezas)ponerPieza(s2,p);s2.traverse(o=>{o.castShadow=o.receiveShadow=false});
    const c2=new T.PerspectiveCamera(q.cam[9]||70,w/h,.1,500);c2.position.set(q.cam[0],q.cam[1],q.cam[2]);c2.up.set(q.cam[6],q.cam[7],q.cam[8]);c2.lookAt(q.cam[3],q.cam[4],q.cam[5]);
-   r2.setSize(w,h);r2.render(s2,c2);e.getContext('2d').drawImage(r2.domElement,0,0);sol2.dispose();
+   r2.setSize(w,h);r2.render(s2,c2);e.getContext('2d').drawImage(r2.domElement,0,0,w,h);sol2.dispose();
    if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-q.y),Math.max(0,q.x+w-cx-cw),Math.max(0,q.y+h-cy-ch),Math.max(0,cx-q.x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}
   if(q.lamina&&(q.corte||q.mosaico||(q.tinte&&!(q.tinte[0]==q.tinte[1]&&q.tinte[1]==q.tinte[2])))){const im=(pintadas[q.lamina]||{}).image;if(!im)continue;const e=lienzoDe(q,im);Object.assign(e.style,{position:'absolute',left:Math.round(q.x)+'px',top:Math.round(q.y)+'px',opacity:q.opaco});if(q.giro)e.style.transform='rotate('+q.giro+'deg)';
    if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-q.y),Math.max(0,q.x+q.w-cx-cw),Math.max(0,q.y+q.h-cy-ch),Math.max(0,cx-q.x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}

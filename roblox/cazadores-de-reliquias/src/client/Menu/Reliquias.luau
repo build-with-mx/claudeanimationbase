@@ -21,10 +21,11 @@ local Reliquias = {}
 local elegida: string? = nil -- la reliquia que enseña la ficha
 local ataque: number? = nil -- el ataque con la hoja abierta
 local desde: number? = nil -- el rework que tenía al apretar «Despertar»: cuando ya subió, la hoja enseña lo que ganó
+local eraActual = "" -- la ficha pintada la última vez y si era la que llevabas
 local GANA = Color3.fromRGB(140, 240, 150)
 
 function Reliquias.olvidar()
-	ataque, desde = nil, nil
+	ataque, desde, eraActual = nil, nil, ""
 end
 -- ¿Se apretó «Despertar» y falta enseñar cuánto subió? (lo pregunta el menú al acabar la escena de la forja)
 function Reliquias.esperaForja(): boolean
@@ -210,6 +211,11 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		Kit.pieza(f, "Hueco", 16, 16, sw - 32, altoVista)
 		local luz = Kit.pieza(f, "Halo", sw / 2 - 48, 16 + altoVista / 2 - 48, nil, nil, if r then r.color else Kit.APAGADO)
 		luz.ImageTransparency = 0.4
+		if eraActual == e .. "0" and Datos.esActual(e) then -- la acabas de equipar o de unir
+			Kit.destello(f, fam.color)
+			Kit.sonido(if fam.tipo == "arma" then "acero" else "magia")
+		end
+		eraActual = e .. (if Datos.esActual(e) then "1" else "0")
 		local vista = if rareza and fam.tipo == "arma" then Vista3D.reliquia(l, f, 18, 18, sw - 36, altoVista - 4, e, rareza, Config.despertar(yo:GetAttribute("Rework" .. e))) else nil
 		if not vista then
 			Kit.icono(f, e, sw / 2 - 32, 16 + altoVista / 2 - 32, 64, if rareza then nil else "silueta")

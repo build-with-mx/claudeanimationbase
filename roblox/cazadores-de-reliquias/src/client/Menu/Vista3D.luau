@@ -169,7 +169,7 @@ function Vista3D.reliquia(l: Kit.Limpia, padre: Instance, x: number, y: number, 
 	base.Name = "Base"
 	base.Anchored, base.Transparency = true, 1
 	base.Size = Vector3.one * 0.2
-	base.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(-68)) -- acostada, con la punta un poco hacia arriba
+	base.CFrame = CFrame.Angles(0, 0, math.rad(20)) * CFrame.Angles(0, math.rad(90), 0) -- de perfil (el filo va a lo largo de Z), con la punta un poco hacia arriba
 	local ok, m = pcall(Modelos.reliquia, base, CFrame.new(), familia, rareza, despierta, nil)
 	if not ok or not m then
 		base:Destroy()
