@@ -12,6 +12,7 @@ local EscenarioAlba = require(script.Parent.EscenarioAlba)
 local EscenarioFundicion = require(script.Parent.EscenarioFundicion)
 local EscenarioNido = require(script.Parent.EscenarioNido)
 local EscenarioAbismo = require(script.Parent.EscenarioAbismo)
+local EscenarioCima = require(script.Parent.EscenarioCima)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
@@ -655,6 +656,7 @@ function Mapa.construir(): Datos
 	puerta(Config.Fundicion, EscenarioFundicion.construir(apartado(Config.Fundicion, -90)), EscenarioFundicion.entrada(CFrame.new(122, 0, -116) * mira, CFrame.new(142, 0, -86) * mira))
 	puerta(Config.Nido, EscenarioNido.construir(apartado(Config.Nido, 90)), EscenarioNido.entrada(CFrame.new(158, 0, -310) * CFrame.Angles(0, math.rad(110), 0)))
 	puerta(Config.Abismo, EscenarioAbismo.construir(apartado(Config.Abismo, -90)), EscenarioAbismo.entrada(CFrame.new(-146, 0, -102) * CFrame.Angles(0, math.rad(-80), 0)))
+	puerta(Config.Cima, EscenarioCima.construir(apartado(Config.Cima, 0)), EscenarioCima.entrada(CFrame.new(-126, 0, -350) * CFrame.Angles(0, math.rad(-110), 0)))
 	escondidas.Alba:SetAttribute("LlevaA", Config.Pedestal.clima)
 	for x = -190, 190, 20 do -- borde bien visible
 		if math.abs(x) > 12 then

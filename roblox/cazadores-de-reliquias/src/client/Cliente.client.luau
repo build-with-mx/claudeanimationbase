@@ -27,6 +27,7 @@ local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
+local Jade = require(script.Parent:WaitForChild("Jade"))
 local Mar = require(script.Parent:WaitForChild("Mar"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
@@ -860,7 +861,19 @@ local VIAJES: { [string]: { color: Color3, sonido: string, tono: number } } = {
 	Elevador = { color = Color3.fromRGB(24, 18, 22), sonido = "cadenas", tono = 0.8 },
 	Pluma = { color = Color3.fromRGB(255, 176, 96), sonido = "propulsor", tono = 0.7 },
 	Marea = { color = Color3.fromRGB(24, 92, 128), sonido = "zambullida", tono = 0.8 },
+	Campana = { color = Color3.fromRGB(214, 206, 255), sonido = "campana", tono = 0.55 },
 }
+-- Lo que un jefe ya avisó y todavía no pega: si algo lo interrumpe (las campanas del Dragón), se borra.
+local pendientes: { [() -> ()]: number } = {}
+local function pendiente(quita: () -> (), dura: number)
+	local ahora = os.clock()
+	for f, hasta in pendientes do
+		if ahora > hasta then
+			pendientes[f] = nil
+		end
+	end
+	pendientes[quita] = ahora + dura
+end
 local RECIBIR: { [string]: (any) -> () } = {
 	habilidad = function(d)
 		local quien = personajeDe(d.quien)
@@ -970,18 +983,23 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	-- los de los jefes de cuadritos
 	cuadro = function(d)
-		Pixel.aviso(d.pos, d.medio, d.dur, d.giro)
+		local quita = Pixel.aviso(d.pos, d.medio, d.dur, d.giro)
+		pendiente(function()
+			quita(nil)
+		end, d.dur)
 		if d.cae then
 			Pixel.caer(d.pos, d.medio, d.dur, d.color)
 		elseif d.brota then
 			Mar.geiser(d.pos, d.medio, d.dur, d.color)
+		elseif d.que == "columna" then
+			Jade.columna(d)
 		end
 	end,
 	onda = function(d)
 		Pixel.onda(d.pos, d.desde, d.hasta, d.vel, Pixel.tono(d.color), d.giro)
 	end,
 	zona = function(d)
-		Pixel.zona(d.forma, d.dur, d.tono)
+		pendiente(Pixel.zona(d.forma, d.dur, d.tono), d.dur)
 		if d.tono == "ABISMO" and d.forma.tipo == "tablero" then
 			Mar.espinas(d.forma, d.dur)
 		end
@@ -989,6 +1007,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 	charco = function(d)
 		if d.tono == "MAREA" or d.tono == "ABISMO" then
 			Mar.hierve(d.forma, d.dur, d.tono)
+		elseif d.tono == "JADE" or d.tono == "DRAGON" then
+			Jade.arde(d.forma, d.dur, d.tono)
 		else
 			Pixel.charco(d.forma, d.dur, d.tono)
 		end
@@ -999,6 +1019,10 @@ local RECIBIR: { [string]: (any) -> () } = {
 	muro = function(d)
 		if d.mar then
 			Mar.marea(d)
+		elseif d.plumas then
+			Jade.plumas(d)
+		elseif d.luz and (d.tono == "JADE" or d.tono == "DRAGON") then
+			Jade.garra(d)
 		elseif d.luz then
 			Pixel.ola(d)
 		else
@@ -1009,12 +1033,34 @@ local RECIBIR: { [string]: (any) -> () } = {
 		if d.dura < 0.7 and (d.tono == "MAREA" or d.tono == "ABISMO") then -- la cola del Leviatán
 			Mar.barre(d)
 			return
+		elseif d.tono == "JADE" or d.tono == "DRAGON" then
+			Jade.barre(d)
+			return
 		end
 		Pixel.barrido(d)
 	end,
-	-- Agua que jala hacia un punto: cada quien mueve su propio cuerpo. Corriendo hacia fuera se le gana; en el aire jala la mitad.
+	cristales = Jade.cristales,
+	rompe = Jade.rompe,
+	espiritu = Jade.espiritu,
+	campana = Jade.campana,
+	corta = function()
+		local ahora = os.clock()
+		for quita, hasta in pendientes do
+			if ahora < hasta then
+				quita()
+			end
+		end
+		table.clear(pendientes)
+		Jade.corta()
+	end,
+	-- Agua que jala hacia un punto, o viento que empuja hacia `dir`: cada quien mueve su propio cuerpo. Corriendo en contra se le gana; en
+	-- el aire puede la mitad.
 	corriente = function(d)
-		Mar.remolino(d)
+		if d.dir then
+			Jade.viento(d)
+		else
+			Mar.remolino(d)
+		end
 		local hasta = os.clock() + d.dura
 		local con: RBXScriptConnection
 		con = RunService.PreSimulation:Connect(function(dt)
@@ -1028,7 +1074,10 @@ local RECIBIR: { [string]: (any) -> () } = {
 			if not r or not h or lejos > d.radio or lejos < 2 then
 				return
 			end
-			local dir = va / lejos
+			local dir: Vector3 = d.dir or va / lejos
+			if d.dir and (va:Dot(dir) > -4 or math.abs(va.X * dir.Z - va.Z * dir.X) > d.ancho / 2) then
+				return -- detrás de él, o a un lado, no sopla
+			end
 			local paso = (dir * d.vel + Vector3.new(-dir.Z, 0, dir.X) * d.gira) * dt * math.min(1, (d.radio - lejos) / 6) * (if h.FloorMaterial == Enum.Material.Air then 0.5 else 1)
 			if paso.Magnitude > 0 and not pared(r.Position, paso + paso.Unit * 1.8) then
 				r.CFrame += paso

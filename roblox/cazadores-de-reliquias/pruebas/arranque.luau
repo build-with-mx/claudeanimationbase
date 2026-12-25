@@ -97,7 +97,7 @@ for _, p in puntos do
 	end
 end
 revisar("Nada tapa apariciones, cofres ni enemigos", #mal == 0, table.concat(mal, "; "))
-revisar("Piezas del mapa razonables para celular", partes < 3700, partes)
+revisar("Piezas del mapa razonables para celular", partes < 4100, partes)
 
 -- pantalla: entra un jugador y abre todas las pestañas
 local j = M.entrar("Ana")

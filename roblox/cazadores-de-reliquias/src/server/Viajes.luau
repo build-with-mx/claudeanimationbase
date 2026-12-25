@@ -1,6 +1,7 @@
 --!strict
 -- Viajes a los lugares que quedan lejísimos de todo: la torre de Alba (Escondidas), la Fundición Hundida, adonde se baja en
--- elevador desde las ruinas, el Nido de Ceniza, adonde te sube una pluma que nunca se apagó, y la Fosa del Abismo, por la bodega de un barco encallado.
+-- elevador desde las ruinas, el Nido de Ceniza, adonde te sube una pluma que nunca se apagó, la Fosa del Abismo, por la bodega de
+-- un barco encallado, y la Cima del Dragón, que contesta si tocas la campana dormida.
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Combate = require(script.Parent.Combate)
@@ -52,6 +53,7 @@ Viajes.Cruces = {
 	Fundicion = { jefe = "JefeAutomata", va = "Bajar", que = "La Fundición Hundida", regresa = "Subir", por = "Elevador" },
 	Nido = { jefe = "JefeFenix", va = "Tocar", que = "La Pluma Eterna", regresa = "Volver", por = "Pluma" },
 	Abismo = { jefe = "JefeLeviatan", va = "Sumergirte", que = "El Barco Encallado", regresa = "Salir a flote", por = "Marea" },
+	Cima = { jefe = "JefeDragon", va = "Tocarla", que = "La Campana Dormida", regresa = "Bajar a la selva", por = "Campana" },
 } :: { [string]: { jefe: string, va: string, que: string, regresa: string, por: string } }
 
 function Viajes.iniciar(mapa: Mapa.Datos)

@@ -173,7 +173,7 @@ end
 
 -- cuerpos de los enemigos
 M.modulo("ServerScriptService/Juego/Jugadores").estado(j).entidad.invulnerable = 1e9
-for _, tipo in { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" } do
+for _, tipo in { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" } do
 	local r
 	for _, x in M.workspace.Enemigos:GetChildren() do if x:GetAttribute("Tipo") == tipo then r = x end end
 	teletransportar(j, r.Position.X, r.Position.Z + 14) M.avanzar(0.6)

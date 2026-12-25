@@ -140,4 +140,16 @@ M.juego.CreatorId = 5
 a = M.entrar("Duena", M.DUENO) robot(a) M.avanzar(4) e = J.estado(a)
 revisar("Quien deja de ser dueño vuelve a su partida normal", p().nivel == 7 and p().monedas == 321 and p().antes == nil and atr(a, "Prueba") == nil)
 M.juego.CreatorId = M.DUENO
+-- la partida normal que quedó aparte es de cuando había un jefe menos: su misión se recorre una vez, ni más ni menos
+M.salir(a) M.avanzar(3)
+local suya = { version = 5, nivel = 34, monedas = 99, mision = 15, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1, JefeFenix = 1, JefeLeviatan = 1 } }
+M.almacen.Reliquias_v1[guardado] = { datos = { version = 5, nivel = 50, mision = 15, prueba = "todo", antes = suya } }
+local function idMision(x) return Config.Misiones[x.mision].id end
+a = M.entrar("Duena", M.DUENO) robot(a) M.avanzar(4) e = J.estado(a)
+revisar("La partida que espera aparte sigue en su misión, que ahora es una más allá", idMision(p().antes) == "secreta" and p().antes.monedas == 99, idMision(p().antes))
+M.salir(a) M.avanzar(3)
+a = M.entrar("Duena", M.DUENO) robot(a) M.avanzar(4) e = J.estado(a)
+revisar("…y no se recorre otra vez cada que entra", idMision(p().antes) == "secreta", idMision(p().antes))
+M.remoto(a, "Probar", "volver") M.avanzar(4)
+revisar("Al volver a ella le toca primero el jefe nuevo", p().prueba == "no" and p().nivel == 34 and idMision(p()) == "dragon", idMision(p()))
 fin()

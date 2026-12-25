@@ -536,6 +536,7 @@ export type Estampa = {
 	cabe: number?, -- lo más que puede medir, en veces su distancia a la cámara
 	color: Color3?,
 	cae: Vector3?, -- hacia dónde vuela: el dibujo gira para que su lado de abajo vaya por delante
+	lleva: (() -> (Vector3, number, Vector3))?, -- lo que cambia en cada cuadro: su centro, cuánto mide y hacia dónde va
 	gira: number?, -- las tendidas: radianes que da mientras dura
 	cubre: number?, -- las figuras: qué parte del alto de su cuadro ocupa lo pintado (def 1); lo demás puede salirse de la pantalla
 }
@@ -636,11 +637,16 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 	g.Brightness = o.brillo or 1.25
 	g.SizeOffset = Vector2.new(0, if o.pie then 0.5 else 0)
 	g.Size = UDim2.fromScale(w, w)
-	local crece, sigue, sube, cae, z, parte_ = o.crece, o.sigue, o.sube or 0, o.cae, o.z or 1, o.cabe or 1
+	local crece, sigue, lleva, sube, z, parte_ = o.crece, o.sigue, o.lleva, o.sube or 0, o.z or 1, o.cabe or 1
 	local puesto = w
 	return pasar(x, id, info, t, o, function(f)
 		local k = if crece then w * enCurva(crece, f) else w
-		local aqui = if sigue then sigue() else pos + ARRIBA * sube * f * t
+		local aqui, cae = if sigue then sigue() else pos + ARRIBA * sube * f * t, o.cae
+		if lleva then
+			local mide: number
+			aqui, mide, cae = lleva()
+			k = mide * if crece then enCurva(crece, f) else 1
+		end
 		if cam then
 			local ojo = cam.CFrame
 			local entre_ = ojo.Position - aqui
@@ -678,9 +684,9 @@ function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Es
 	end)
 end
 
--- Un rayo de `de` hasta `a`, con un dibujo pintado de arriba (de donde sale) a abajo (donde pega). Se tiende en el plano de la pantalla, a la
--- distancia de donde sale: así une los dos puntos aunque uno esté lejísimos. `pega`: a qué parte de su alto, desde abajo, está pintado el golpe.
-function Vfx.haz(que: string, de: Vector3, a: Vector3, t: number, op: Estampa, pega: number)
+-- Dónde va, cuánto mide y hacia dónde apunta el dibujo de un rayo de `de` hasta `a`. Se tiende en el plano de la pantalla, a la distancia de
+-- donde sale: así une los dos puntos aunque uno esté lejísimos. `pega`: a qué parte de su alto, desde abajo, está pintado el golpe.
+local function tendido(de: Vector3, a: Vector3, pega: number): (Vector3, number, Vector3)
 	local cam = workspace.CurrentCamera
 	local hasta = a
 	if cam then
@@ -694,9 +700,26 @@ function Vfx.haz(que: string, de: Vector3, a: Vector3, t: number, op: Estampa, p
 	local largo = v.Magnitude
 	local hacia = if largo > 0.1 then v / largo else V(0, -1, 0)
 	local mide = math.max(8, largo) / (1 - pega)
+	return de + hacia * mide * 0.5, mide, hacia
+end
+-- Un rayo quieto, con un dibujo pintado de arriba (de donde sale) a abajo (donde pega).
+function Vfx.haz(que: string, de: Vector3, a: Vector3, t: number, op: Estampa, pega: number)
+	local centro, mide, hacia = tendido(de, a, pega)
 	local o: Estampa = table.clone(op)
 	o.cae, o.cabe = hacia, op.cabe or 1.6
-	Vfx.dibujo(que, de + hacia * mide * 0.5, mide, t, o)
+	Vfx.dibujo(que, centro, mide, t, o)
+end
+-- El mismo, pero se mueve: `puntas` dice en cada cuadro de dónde sale y dónde pega (un aliento que barre). Devuelve cómo apagarlo.
+function Vfx.chorro(que: string, t: number, op: Estampa, pega: number, puntas: () -> (Vector3, Vector3)): () -> ()
+	local o: Estampa = table.clone(op)
+	o.cabe = op.cabe or 1.6
+	o.lleva = function()
+		local de, a = puntas()
+		return tendido(de, a, pega)
+	end
+	local de, a = puntas()
+	local centro, mide = tendido(de, a, pega)
+	return Vfx.dibujo(que, centro, mide, t, o)
 end
 
 -- Dónde parar algo tan `alto` cerca de `pos` para que se vea entero: lo aleja de la cámara (hasta `max` studs, def 4) y luego lo achica.

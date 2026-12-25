@@ -5,12 +5,13 @@
 local Formas = {}
 
 export type Forma = {
-	tipo: string, -- abanico | carril | cruz | corona | cuadro | tablero | marco
+	tipo: string, -- abanico | carril | cruz | corona | cuadro | tablero | marco | sierpe
 	pos: Vector3, -- desde dónde se mide, en el piso
 	dir: Vector3?, -- hacia dónde mira (sin ella, al norte)
 	r0: number?, r1: number?, -- abanico y corona: de qué distancia a cuál
 	angulo: number?, -- abanico: de orilla a orilla, en grados
-	largo: number?, ancho: number?, -- carril: sale de `pos` hacia `dir`. En la cruz y el marco, `ancho` es su grueso
+	largo: number?, ancho: number?, -- carril y sierpe: sale de `pos` hacia `dir`. En la cruz y el marco, `ancho` es su grueso
+	onda: number?, vuelta: number?, fase: number?, -- sierpe: cuánto se ladea, cada cuántos studs repite, y con qué ángulo empieza (radianes)
 	huecos: { { number } }?, -- carril: pedazos por donde se pasa, { de, a } contra su línea de en medio (derecha positiva)
 	frente: number?, lados: number?, atras: number?, -- cruz: qué tan largo es cada brazo
 	medio: number?, -- cuadro, tablero y marco (un corral): la mitad de su lado, por fuera
@@ -38,6 +39,8 @@ local function alcance(f: Forma): number
 		return f.r1 or 20
 	elseif t == "carril" then
 		return math.sqrt((f.largo or 20) ^ 2 + ((f.ancho or 8) / 2) ^ 2)
+	elseif t == "sierpe" then
+		return math.sqrt((f.largo or 20) ^ 2 + ((f.onda or 12) + (f.ancho or 8)) ^ 2)
 	elseif t == "cruz" then
 		return math.max(f.frente or 0, f.lados or 0, f.atras or 0) + (f.ancho or 6) / 2
 	end
@@ -52,6 +55,13 @@ local function paso(f: Forma): number
 	return f.paso or (if (f.tipo == "corona" or f.tipo == "abanico") and (f.r1 or 0) > 30 then 4 else 2)
 end
 Formas.paso = paso
+
+-- Por dónde va una sierpe a `a` studs de donde sale: cuánto a la derecha, y con qué pendiente cruza.
+function Formas.sierpe(f: Forma, a: number): (number, number)
+	local k, onda = math.pi * 2 / (f.vuelta or 50), f.onda or 12
+	local x = k * a + (f.fase or 0)
+	return onda * math.sin(x), onda * k * math.cos(x)
+end
 
 -- ¿Este punto exacto? `a`: hacia el frente; `d`: hacia la derecha.
 local function toca(f: Forma, a: number, d: number): boolean
@@ -74,6 +84,11 @@ local function toca(f: Forma, a: number, d: number): boolean
 			end
 		end
 		return true
+	elseif t == "sierpe" then
+		if a < 0 or a > (f.largo or 20) then
+			return false
+		end
+		return math.abs(d - (Formas.sierpe(f, a))) <= (f.ancho or 8) / 2
 	elseif t == "cruz" then
 		local g = (f.ancho or 6) / 2
 		return (math.abs(d) <= g and a <= (f.frente or 0) + g and a >= -(f.atras or 0) - g) or (math.abs(a) <= g and math.abs(d) <= (f.lados or 0) + g)
@@ -123,6 +138,10 @@ function Formas.dentro(f: Forma, q: Vector3): boolean
 	end
 	local p = paso(f)
 	local fx, fz = frente(f)
+	if f.tipo == "sierpe" then -- su aviso es una banda lisa, no cuadritos: se mira el punto exacto
+		local x, z = q.X - f.pos.X, q.Z - f.pos.Z
+		return toca(f, x * fx + z * fz, -x * fz + z * fx)
+	end
 	return (celda(f, math.floor(q.X / p), math.floor(q.Z / p), p, fx, fz))
 end
 
@@ -149,7 +168,8 @@ function Formas.renglones(f: Forma, grupos: number): { Renglon }
 		local fila = claves[q]
 		return fila ~= nil and (fila[c] or 0) > 0
 	end
-	local contorno = f.tipo ~= "tablero" -- sus casillas se leen solas
+	-- las casillas de un tablero se leen solas; y una tira angosta de cuadritos grandes sería toda orilla
+	local contorno = f.tipo ~= "tablero" and not (p >= 4 and f.tipo ~= "abanico" and f.tipo ~= "corona" and (f.ancho or 99) < p * 4)
 	local orillas: { { boolean } } = {}
 	for q = 1, alto do
 		local fila = {}

@@ -47,6 +47,7 @@ export type Entidad = {
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
 	cerrado: number?, -- jefes: hasta cuándo no les entra nada (se cubren)…
 	alCerrado: ((a: Entidad) -> ())?, -- …y qué hacen si alguien les pega así
+	alTocar: ((a: Entidad) -> ())?, -- no es alguien a quien lastimar, sino una cosa que responde al golpe (una campana)
 	cuerpo: { Vector3 }?, -- jefes muy largos: por dónde pasa su cuerpo, además de su posición (el cuello tendido hasta la cabeza)
 }
 
@@ -257,6 +258,12 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	local desde = if b.cuerpo and a then a.posicion() else nil
 	local pos = if desde then donde(b, desde) else b.posicion()
 	if not pos then
+		return 0
+	end
+	if b.alTocar then
+		if a then
+			b.alTocar(a)
+		end
 		return 0
 	end
 	local ahora = os.clock()

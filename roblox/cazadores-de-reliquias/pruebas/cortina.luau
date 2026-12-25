@@ -1,5 +1,5 @@
 -- La cortina de aura: cuándo se cierra la entrada de un jefe, quién la cruza, quién no puede salir y cuándo se abre. Y su canción.
--- PARTES: tipo=JefePiedra | tipo=JefeFaraon | tipo=JefeGuerra | tipo=JefeAlba | tipo=JefeAutomata | tipo=JefeFenix | tipo=JefeLeviatan
+-- PARTES: tipo=JefePiedra | tipo=JefeFaraon | tipo=JefeGuerra | tipo=JefeAlba | tipo=JefeAutomata | tipo=JefeFenix | tipo=JefeLeviatan | tipo=JefeDragon
 local tipo = M.datos.tipo or "JefePiedra"
 vestir(tipo)
 M.ponerImagenes({ "FxCortina", "FxCortinaLengua", "FxCintaHaz", "FxCuadritos", "FxSombra", "FxHalo" })

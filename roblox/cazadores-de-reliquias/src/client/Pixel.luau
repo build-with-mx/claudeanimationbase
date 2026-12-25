@@ -49,6 +49,10 @@ Pixel.CELESTE = { C("#B4EEFF"), C("#5CC6FF"), C("#2C8CFF"), C("#1C3FC4") } :: Co
 -- La luz del Leviatán: la del mar, y la violeta de cuando se enfurece.
 Pixel.MAREA = { C("#CFF6FF"), C("#58DDFF"), C("#1FA6E8"), C("#10539C") } :: Colores
 Pixel.ABISMO = { C("#E4D2FF"), C("#B48CFF"), C("#8A4CFF"), C("#3C1C9E") } :: Colores
+-- La del Dragón: jade, y violeta cuando se le rompe la piel de estatua.
+Pixel.JADE = { C("#D8FFF0"), C("#4DFFC0"), C("#17C98E"), C("#0B6B55") } :: Colores
+Pixel.DRAGON = { C("#F0E0FF"), C("#CF9BFF"), C("#A94DFF"), C("#5B1BB8") } :: Colores
+Pixel.LOSETA = { C("#A9C4B6"), C("#7D9A8C"), C("#5A7466"), C("#38493F") } :: Colores -- las losas de su patio
 Pixel.PIZARRA = { C("#7C9CA8"), C("#587884"), C("#3E5A68"), C("#263A46") } :: Colores -- las losas de su templo
 -- La brasa del corazón del Guardián: mismo fuego, pero sus marcas son cuadradas como él.
 Pixel.NUCLEO = table.clone(Pixel.BRASA) :: Colores
@@ -57,7 +61,7 @@ local TONOS: { [string]: Colores } = {
 	ORO = Pixel.ORO, BRASA = Pixel.BRASA, TURQUESA = Pixel.TURQUESA, PIEDRA = Pixel.PIEDRA, PELIGRO = Pixel.PELIGRO, VENENO = Pixel.VENENO,
 	ESPECTRO = Pixel.ESPECTRO, SANGRE = Pixel.SANGRE, ARENA = Pixel.ARENA, HIELO = Pixel.HIELO, OBSIDIANA = Pixel.OBSIDIANA,
 	ALBA = Pixel.ALBA, VAPOR = Pixel.VAPOR, NUCLEO = Pixel.NUCLEO, LUMBRE = Pixel.LUMBRE, CELESTE = Pixel.CELESTE,
-	MAREA = Pixel.MAREA, ABISMO = Pixel.ABISMO,
+	MAREA = Pixel.MAREA, ABISMO = Pixel.ABISMO, JADE = Pixel.JADE, DRAGON = Pixel.DRAGON,
 }
 -- Los colores por su nombre, como los manda el servidor.
 function Pixel.tono(nombre: unknown): Colores
@@ -72,6 +76,7 @@ export type Luz = {
 	cuadrado: boolean?, -- sus marcas en el piso son cuadros; si no, ondas redondas
 	llamas: { string }?, -- lenguas esculpidas, de chica a grande: con ellas arden sus charcos y corren sus olas
 	cae: string?, -- lo que cae del cielo si no es un bloque del templo
+	rojo: boolean?, -- sus avisos van en rojo (de su color no se leerían, o parecerían un lugar seguro); lo suyo se ve al reventar
 }
 export type Roca = {
 	piezas: { string }, -- escombros esculpidos (ninguno = bloques lisos de su color)
@@ -93,8 +98,10 @@ local LUCES: { [Colores]: Luz } = {
 	[Pixel.ALBA] = { cinta = "FxCintaHaz", arde = "FxPluma", roca = Pixel.MARMOL },
 	[Pixel.LUMBRE] = { cinta = "FxCintaLlama", arde = "FxLlamarada", roca = Pixel.BASALTO, llamas = { "LenguaA", "LenguaB", "LenguaC" }, cae = "Ascua" },
 	[Pixel.CELESTE] = { cinta = "FxCintaLlama", arde = "FxLlamarada", roca = Pixel.BASALTO, llamas = { "CelesteA", "CelesteB", "CelesteC" }, cae = "AscuaCeleste" },
-	[Pixel.MAREA] = { cinta = "FxCintaMarea", arde = "FxSalpica", roca = Pixel.PIZARRA },
-	[Pixel.ABISMO] = { cinta = "FxCintaMarea", arde = "FxSalpica", roca = Pixel.PIZARRA },
+	[Pixel.MAREA] = { cinta = "FxCintaMarea", arde = "FxSalpica", roca = Pixel.PIZARRA, rojo = true },
+	[Pixel.ABISMO] = { cinta = "FxCintaMarea", arde = "FxSalpica", roca = Pixel.PIZARRA, rojo = true },
+	[Pixel.JADE] = { cinta = "FxCintaEnergia", arde = "FxLlamarada", roca = Pixel.LOSETA, rojo = true },
+	[Pixel.DRAGON] = { cinta = "FxCintaEnergia", arde = "FxLlamarada", roca = Pixel.LOSETA, rojo = true },
 }
 local LUZ: Luz = { cinta = "FxCintaEnergia", arde = "FxLlamarada", roca = Pixel.PIEDRA }
 local TIERRA = C("#CDB48C")
@@ -107,6 +114,7 @@ local ROCAS: { [Colores]: Roca } = {
 	[Pixel.OBSIDIANA] = { piezas = { "Esquirla1", "Esquirla2" }, polvo = C("#5A4E66") },
 	[Pixel.BASALTO] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#8C848E") },
 	[Pixel.PIZARRA] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#8FB4C0") },
+	[Pixel.LOSETA] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#A8C0B4") },
 	[Pixel.ORO] = { piezas = {}, polvo = TIERRA },
 }
 local ROCA: Roca = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = TIERRA }
@@ -683,11 +691,15 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 			end
 		end
 	end
-	-- por su piso corre agua de ese mismo color: ahí el aviso va en rojo, y lo suyo se ve hasta que revienta
-	local mojado = colores == Pixel.MAREA or colores == Pixel.ABISMO
-	local avisa = if mojado then Pixel.PELIGRO else colores
+	local rojo = luzDe(colores).rojo == true
+	local avisa = if rojo then Pixel.PELIGRO else colores
 	local listo = avisa[3]:Lerp(avisa[2], 0.55) -- más claro, sin llegar a blanco: un área grande no debe deslumbrar
 	local lista = tender(f, GRUPOS, avisa, 0.84, 0.35)
+	local sola = true -- sin orilla que la dibuje, va más llena
+	for _, r in lista do
+		sola = sola and not r.orilla
+	end
+	local llena = if sola and f.tipo ~= "tablero" then 0.32 else 0.5
 	local t, van, blanco, fin, ardio = 0, 0, false, false, false
 	Pixel.animar(function(dt, partes, cfs)
 		t += dt
@@ -697,7 +709,7 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 				van = toca
 				for _, r in lista do
 					if r.grupo <= van then
-						r.p.Transparency = if r.orilla then 0 else 0.5
+						r.p.Transparency = if r.orilla then 0 else llena
 					end
 				end
 			end
@@ -705,7 +717,7 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 				blanco = true
 				for _, r in lista do
 					r.p.Color = if r.orilla then avisa[1] else listo
-					r.p.Transparency = if r.orilla then 0 else 0.3
+					r.p.Transparency = if r.orilla then 0 else llena * 0.6
 				end
 			end
 			return true
@@ -732,7 +744,7 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 			end
 			return true
 		end
-		if mojado and not ardio then
+		if rojo and not ardio then
 			ardio = true
 			for _, r in lista do
 				r.p.Color = colores[if r.orilla then 2 else 3]

@@ -94,10 +94,19 @@ local function repartir(m: Enemigo, nivelJefe: number)
 end
 
 -- Lo que un jefe se lleva en su segunda fase (Obra.suya): deja de estorbar, y vuelve cuando la pelea vuelve a empezar.
-local suyas: { [string]: { BasePart } } = {}
+local suyas: { [string]: { { p: BasePart, firme: boolean } } } = {}
 local function acomodar(tipo: string, estan: boolean)
-	for _, p in suyas[tipo] or {} do
-		p.CanCollide, p.CanQuery = estan, estan
+	for _, x in suyas[tipo] or {} do
+		x.p.CanCollide, x.p.CanQuery = estan and x.firme, estan and x.firme
+		for _, l in x.p:GetDescendants() do -- si tenía fuego, se apaga
+			if l:IsA("Light") then
+				l.Enabled = estan
+			elseif l:IsA("ParticleEmitter") then
+				l.Enabled = estan
+			elseif l:IsA("Fire") then
+				l.Enabled = estan
+			end
+		end
 	end
 end
 
@@ -431,7 +440,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 	if ahora < m.entidad.aturdido then
 		return
 	end
-	local rapidez = m.info.velocidad * (if ahora < m.entidad.lento then 0.5 else 1)
+	local rapidez = m.info.velocidad * (if ahora < m.entidad.lento then 0.5 else 1) * (if jefe and m.fase == 2 then jefe.prisa or 1 else 1)
 
 	-- embestida del jefe en curso
 	local carga = m.carga
@@ -472,7 +481,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		if jefe then
 			if ahora > m.listo then
 				ataqueJefe(m, pos, ahora)
-			elseif d > 12 then
+			elseif d > (jefe.cerca or 12) then
 				andar(m, m.mira, rapidez * dt)
 			end
 		elseif arriba and not m.info.orbes then
@@ -527,7 +536,7 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 		local de = p:GetAttribute("Suya")
 		if p:IsA("BasePart") and type(de) == "string" then
 			local lista = suyas[de] or {}
-			table.insert(lista, p)
+			table.insert(lista, { p = p, firme = p.CanCollide })
 			suyas[de] = lista
 		end
 	end

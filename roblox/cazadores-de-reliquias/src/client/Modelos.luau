@@ -630,6 +630,7 @@ local marfil, noche, rosa, miel = rgb(238, 226, 206), rgb(38, 40, 84), rgb(255, 
 local bronce, filo, brasa, morado = rgb(104, 80, 54), rgb(166, 124, 68), rgb(255, 118, 36), rgb(48, 30, 92)
 local cobre, laton, fierro, ambar = rgb(142, 78, 50), rgb(206, 156, 70), rgb(58, 58, 70), rgb(255, 182, 41)
 local pluma, fuego, llama = rgb(150, 34, 34), rgb(255, 106, 20), rgb(255, 211, 74)
+local jade, jadeClaro, laca = rgb(34, 104, 78), rgb(92, 168, 130), rgb(150, 54, 42)
 local marino, escama, coral, agua, espuma = rgb(18, 52, 70), rgb(34, 92, 112), rgb(196, 58, 52), rgb(43, 217, 255), rgb(214, 248, 255)
 
 -- Frente = -Z. Medidas para una cabeza de 1.2 de alto.
@@ -761,6 +762,23 @@ CASCOS.JefeLeviatan = function(pon: Pon) -- yelmo de bronce con aletas de vela y
 		pon(V(0.2, 0.72, 0.2), P(x * 0.5, 1.2, 0.1) * gira(22, 0, -x * 26), coral)
 	end
 end
+CASCOS.JefeDragon = function(pon: Pon) -- corona de jade y oro con cuernos hacia atrás y la perla en la frente
+	pon(V(1.42, 0.6, 1.46), P(0, 0.52, 0.02), jade, METAL)
+	pon(V(1.1, 0.3, 1.16), P(0, 0.92, 0.06), jadeClaro, METAL)
+	pon(V(1.5, 0.2, 1.52), P(0, 0.3, 0), dorado, METAL)
+	local perla = pon(V(0.34, 0.34, 0.2), P(0, 0.66, -0.84), rgb(216, 255, 240))
+	chispas(perla, rgb(77, 255, 192), rgb(216, 255, 240), 0.3, 4, LLAMA)
+	pon(V(0.9, 0.34, 0.14), P(0, 0.5, -0.78), dorado, METAL)
+	pon(V(1.26, 0.8, 0.22), P(0, -0.06, 0.68), jade, TELA)
+	for _, x in { -1, 1 } do
+		pon(V(0.2, 0.2, 1.1), P(x * 0.5, 1.24, 0.5) * gira(28, x * -10, 0), dorado, METAL)
+		pon(V(0.16, 0.5, 0.16), P(x * 0.56, 1.6, 0.62) * gira(20, 0, -x * 20), dorado, METAL)
+		for k = 0, 1 do -- melena en picos
+			pon(V(0.14, 0.3, 0.7), P(x * 0.8, 0.5 - k * 0.34, 0.5) * gira(16 - k * 14, x * 22, 0), jadeClaro, TELA)
+		end
+		pon(V(0.08, 0.6, 0.08), P(x * 0.66, 0.02, -0.72) * gira(0, 0, x * 12), dorado, METAL)
+	end
+end
 -- Hombreras: una por brazo (x = lado). El origen es el centro del brazo, que mide 1.17 de alto.
 local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 	JefePiedra = function(pon, x)
@@ -819,6 +837,15 @@ HOMBRERAS.JefeLeviatan = function(pon: Pon, x: number) -- una concha de placas c
 		pon(V(0.18, 0.6 - math.abs(k) * 0.14, 0.18), P(x * 0.24, 1.06, k * 0.42) * gira(k * 18, 0, -x * 20), coral)
 	end
 	pon(V(0.6, 0.12, 0.08), P(x * 0.1, 0.6, -0.8), agua)
+end
+HOMBRERAS.JefeDragon = function(pon: Pon, x: number) -- tres hileras de escamas y una cabecita de león de oro
+	for k = 0, 2 do
+		pon(V(1.3 - k * 0.1, 0.24, 1.5 - k * 0.08), P(x * (0.08 + k * 0.17), 0.62 - k * 0.27, 0) * gira(0, 0, -x * (10 + k * 13)), if k == 1 then jadeClaro else jade, METAL)
+	end
+	pon(V(1.1, 0.16, 1.56), P(x * 0.04, 0.8, 0) * gira(0, 0, -x * 8), dorado, METAL)
+	pon(V(0.56, 0.5, 0.56), P(x * 0.2, 1.06, 0) * gira(0, 0, -x * 8), dorado, METAL)
+	pon(V(0.16, 0.7, 0.16), P(x * 0.84, -0.1, -0.5), laca, TELA)
+	pon(V(0.6, 0.12, 0.08), P(x * 0.1, 0.6, -0.8), rgb(77, 255, 192))
 end
 -- El del faraón no son hombreras sino un collar ancho sobre el pecho (origen: torso de 2 x 1.6).
 local function collar(pon: Pon)
@@ -976,12 +1003,32 @@ CAPAS.JefeLeviatan = { -- una vela rasgada: cada hilera, más clara, con la oril
 	end,
 }
 
+CAPAS.JefeDragon = { -- el lomo del dragón hecho capa: escamas que se oscurecen, cresta de oro y dos puntas
+	tela = jade, orilla = laca, material = TELA,
+	fila = function(pon: Pon, i: number, ancho: number, alto: number)
+		if i == 1 then
+			pon(V(ancho + 0.2, 0.26, 0.3), P(0, alto * 0.38, 0), dorado, METAL)
+			pon(V(0.4, 0.4, 0.12), P(0, alto * 0.38, 0.18) * ROMBO, rgb(216, 255, 240))
+			return
+		end
+		pon(V(ancho, alto * 1.06, 0.08), P(0, 0, 0.045 + (i % 2) * 0.02), jadeClaro:Lerp(jade, math.min(1, (i - 2) / 3)), TELA)
+		pon(V(0.18, alto * 0.7, 0.22), P(0, 0, 0.14), dorado, METAL)
+		for _, x in { -1, 1 } do
+			pon(V(0.12, alto * 1.08, 0.14), P(x * (ancho / 2 - 0.02), 0, 0.07 + (i % 2) * 0.02), laca, TELA)
+			if i == 6 then
+				pon(V(ancho * 0.3, alto * 0.7, 0.08), P(x * ancho * 0.3, -alto * 0.8, 0.03) * gira(0, 0, x * 8), jade, TELA)
+				pon(V(0.16, 0.24, 0.1), P(x * ancho * 0.34, -alto * 1.2, 0.03), rgb(77, 255, 192))
+			end
+		end
+	end,
+}
+
 local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 	local p = personaje:FindFirstChild(r15) or personaje:FindFirstChild(r6)
 	return if p and p:IsA("BasePart") then p else nil
 end
 
-local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix", JefeLeviatan = "Leviatan" } -- cómo se llaman sus piezas
+local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix", JefeLeviatan = "Leviatan", JefeDragon = "Dragon" } -- cómo se llaman sus piezas
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")

@@ -323,8 +323,8 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
-		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
+	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
+		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do
@@ -490,6 +490,7 @@ local BASES = {
 	JefeAutomata = M.CFrame.new(2000, 0, -560) * M.CFrame.Angles(0, math.rad(-90), 0),
 	JefeFenix = M.CFrame.new(2000, 0, 560) * M.CFrame.Angles(0, math.rad(90), 0),
 	JefeLeviatan = M.CFrame.new(-2000, 0, 560) * M.CFrame.Angles(0, math.rad(-90), 0),
+	JefeDragon = M.CFrame.new(2000, 0, -1700),
 }
 local function escenario(tipo, extras)
 	vestir(tipo)

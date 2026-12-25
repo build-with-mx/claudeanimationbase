@@ -954,6 +954,48 @@ local function serpiente(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(1, 1.7, 0.3), codo = V(2.4, 1.9, 0.5), cadera = V(3.6, -3.2, 1), rodilla = V(3.6, -3.8, 1), mano = V(3, 2, 0.5) }, {}
 end
 
+-- Un dragón de cuatro patas: lomo de tejas, cuello en S, alas de vigas y cola con maza.
+local function reptil(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
+	local h, pon = taller(m, s)
+	local jade, claro, oro, hueso, panza, tela, luz = rgb(34, 104, 78), rgb(92, 168, 130), rgb(206, 160, 70), rgb(226, 214, 184), rgb(170, 196, 164), rgb(96, 50, 110), rgb(196, 110, 255)
+	pon("torso", V(0, -1.2, 0.9), V(2.2, 1.7, 3.2), jade, LISO)
+	pon("torso", V(0, -1.6, 0.6), V(1.7, 1.3, 3.3), panza, LISO)
+	for k = 0, 3 do -- tejas del lomo, con su remate de oro
+		pon("torso", V(0, -0.24 + k * 0.02, -0.4 + k * 0.8), V(2.5 - k * 0.2, 0.26, 0.7), claro, LISO, gira(8, 0, 0))
+		pon("torso", V(0, 0.1, -0.4 + k * 0.8), V(0.24, 0.5, 0.36), oro, METAL)
+	end
+	pon("torso", V(0, -0.9, -0.84), V(0.7, 0.7, 0.24), luz, NEON, DIAMANTE)
+	for k = 0, 4 do -- la cola: serpentea y levanta la maza
+		pon("torso", V(math.sin(k * 0.9) * -0.6, -1.4 + k * k * 0.07, 2.9 + k * 0.8), V(1.4 - k * 0.2, 1.2 - k * 0.16, 1), if k % 2 == 0 then jade else claro, LISO, gira(0, k * 12 - 24, 0))
+	end
+	pon("torso", V(0.3, 0.2, 6.8), V(1.1, 1.1, 1.1), luz, NEON, DIAMANTE)
+	for k = 0, 2 do -- el cuello, en S
+		pon("cabeza", V(0, -0.2 + k * 0.86, -1.1 - ({ 0, 0.3, 0.1 })[k + 1]), V(1.2 - k * 0.08, 1.05, 1.2 - k * 0.08), if k % 2 == 0 then jade else claro, LISO)
+		pon("cabeza", V(0, -0.2 + k * 0.86, -1.74 - ({ 0, 0.3, 0.1 })[k + 1]), V(0.7, 0.8, 0.16), panza, LISO)
+	end
+	pon("cabeza", V(0, 2.5, -1.7), V(1.5, 1, 1.7), jade, LISO)
+	pon("cabeza", V(0, 2.35, -2.9), V(1.1, 0.6, 1.1), claro, LISO)
+	pon("cabeza", V(0, 1.86, -2.4), V(1, 0.3, 1.7), hueso, LISO)
+	pon("cabeza", V(0, 2.98, -2), V(0.5, 0.2, 0.9), oro, METAL)
+	for _, x in { -1, 1 } do
+		local L = if x == 1 then "D" else "I"
+		pon("cabeza", V(x * 0.7, 2.7, -2.3), V(0.16, 0.22, 0.4), luz, NEON)
+		pon("cabeza", V(x * 0.55, 3.4, -1.2), V(0.24, 1.3, 0.24), hueso, LISO, gira(38, 0, -x * 14))
+		pon("cabeza", V(x * 0.9, 2.1, -3.1), V(0.9, 0.1, 0.1), oro, METAL, gira(0, x * 26, x * 18))
+		pon("brazo" .. L, V(x * 1.5, 0.9, 0.5), V(0.4, 3, 0.5), jade, LISO, gira(0, 0, -x * 26)) -- las vigas del ala y su estandarte
+		pon("brazo" .. L, V(x * 2.7, 2.4, 0.6), V(2, 0.36, 0.42), jade, LISO, gira(0, 0, x * 22))
+		pon("brazo" .. L, V(x * 2.8, 1.3, 0.62), V(1.7, 2, 0.1), tela, TELA, gira(0, 0, x * 10))
+		pon("brazo" .. L, V(x * 2, 2.1, 0.6), V(0.5, 0.5, 0.6), oro, METAL)
+		for i, z in { -0.7, 2 } do -- cuatro patas: las de adelante y las de atrás
+			local g = if i == 1 then "pierna" else "espinilla"
+			pon(g .. L, V(x * 1.3, -1.7, z), V(0.8, 1.5, 0.9), jade, LISO)
+			pon(g .. L, V(x * 1.35, -2.8, z), V(0.62, 1.1, 0.62), claro, LISO)
+			pon(g .. L, V(x * 1.35, -3.5, z - 0.2), V(0.9, 0.4, 1.2), oro, METAL)
+		end
+	end
+	return h, { hombro = V(1, 0.2, 0.4), codo = V(2, 2.1, 0.6), cadera = V(1.3, -1.1, -0.7), rodilla = V(1.3, -1.1, 2), mano = V(3.4, 2, 0.6) }, {}
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -970,6 +1012,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return ave(m, s)
 	elseif tipo == "JefeLeviatan" then
 		return serpiente(m, s)
+	elseif tipo == "JefeDragon" then
+		return reptil(m, s)
 	elseif tipo == "Saqueador" then
 		return saqueador(m, s)
 	elseif tipo == "Momia" then

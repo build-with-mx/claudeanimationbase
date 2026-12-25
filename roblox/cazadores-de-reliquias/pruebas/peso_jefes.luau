@@ -1,12 +1,15 @@
 -- Cuánto pesan los ataques de los jefes para un celular: piezas, cintas y partículas vivas a la vez sin contar su cuerpo ni su sala, y
 -- que a los pocos segundos no quede nada.
 --   simular.py … peso_jefes [--dato tipo=JefePiedra] [--dato parte=calma|furia] [--dato solo=furia4] [--dato lista=1 (enseña todos)]
--- PARTES: tipo=JefePiedra | tipo=JefeAlba | tipo=JefeFaraon | tipo=JefeAutomata | tipo=JefeGuerra | tipo=JefeFenix | tipo=JefeLeviatan y parte=calma | tipo=JefeLeviatan y parte=furia
+-- PARTES: tipo=JefePiedra | tipo=JefeAlba | tipo=JefeFaraon | tipo=JefeAutomata | tipo=JefeGuerra | tipo=JefeFenix | tipo=JefeLeviatan y parte=calma | tipo=JefeLeviatan y parte=furia | tipo=JefeDragon y parte=calma | tipo=JefeDragon y parte=furia
 local D = M.datos
 local tipo = D.tipo or "JefePiedra"
 -- cuánto más hay que esperar a que termine lo que de verdad sigue pasando: el Fénix renacido pasa dos veces y su reguero arde 7 s;
--- la última ola del Leviatán todavía va cruzando la sala
-local TARDA = { JefeFenix = { furia2 = 5.5 }, JefeLeviatan = { calma4 = 2.5, calma6 = 3, furia6 = 4 } }
+-- la última ola del Leviatán todavía va cruzando la sala; los cristales del Dragón truenan a los 7 s y su perla caza 9
+local TARDA = {
+	JefeFenix = { furia2 = 5.5 }, JefeLeviatan = { calma4 = 2.5, calma6 = 3, furia6 = 4 },
+	JefeDragon = { calma2 = 6, furia2 = 7, furia4 = 6 },
+}
 vestir(tipo)
 M.iniciar(FUENTES)
 M.avanzar(1)

@@ -315,6 +315,34 @@ local function lustre(c: Color3): number -- qué tan claro se ve
 	return c.R * 0.3 + c.G * 0.59 + c.B * 0.11
 end
 
+-- Campanas: se mecen cuando alguien les pega. Mientras no se les pueda volver a pegar (atributo Dormida de su bloque), su luz se apaga.
+type Mecida = { partes: { BasePart }, bases: { CFrame }, cf: CFrame, eje: Vector3, fuerza: number, reloj: number }
+local campanas: { Mecida } = {}
+local function colgar(g: Guia, bloque: BasePart, puestas: { BasePart }, luces: { BasePart })
+	local bases = {}
+	for i, p in puestas do
+		bases[i] = g.cf:ToObjectSpace(p.CFrame)
+	end
+	table.insert(campanas, { partes = puestas, bases = bases, cf = g.cf, eje = Vector3.xAxis, fuerza = 0, reloj = 0 })
+	local function luz()
+		for _, p in luces do
+			p.Transparency = if bloque:GetAttribute("Dormida") then 0.75 else 0
+		end
+	end
+	bloque:GetAttributeChangedSignal("Dormida"):Connect(luz)
+	luz()
+end
+-- La campana que esté en `pos` se mece hacia donde la empujaron.
+function Paisaje.tocar(pos: Vector3, hacia: Vector3?)
+	for _, c in campanas do
+		if (c.cf.Position - pos).Magnitude < 14 then
+			local d = c.cf:VectorToObjectSpace(hacia or Vector3.zAxis) * V(1, 0, 1)
+			c.eje = if d.Magnitude > 0.01 then V(-d.Z, 0, d.X).Unit else Vector3.xAxis
+			c.fuerza, c.reloj = 1, 0
+		end
+	end
+end
+
 local function animar(g: Guia, puestas: { BasePart })
 	local vel, con, suya = g.gira, g.con, g.suya
 	local lugar = lugarDe(g.cf.Position) or ""
@@ -343,6 +371,9 @@ local function animar(g: Guia, puestas: { BasePart })
 		hervores[lugar], hierve = lista, h
 	end
 	for _, b in g.bloques do
+		if b:GetAttribute("Campana") ~= nil then
+			colgar(g, b, puestas, luces)
+		end
 		for nombre, color in b:GetAttributes() do
 			local jefe = string.match(nombre, "^Furia_(.+)$")
 			if jefe and typeof(color) == "Color3" then
@@ -516,6 +547,16 @@ local function mover(dt: number)
 		local cf = e.cf * CFrame.Angles(0, 0, math.rad(e.giro))
 		for i, p in e.partes do
 			p.CFrame = cf * e.bases[i]
+		end
+	end
+	for _, c in campanas do
+		if c.fuerza > 0 then
+			c.reloj += dt
+			c.fuerza = math.max(0, 1 - c.reloj / 4.5)
+			local cf = c.cf * CFrame.fromAxisAngle(c.eje, math.sin(c.reloj * 4.2) * 0.44 * c.fuerza * c.fuerza)
+			for i, p in c.partes do
+				p.CFrame = cf * c.bases[i]
+			end
 		end
 	end
 	cuando += dt
@@ -806,6 +847,7 @@ local AIRE: { [string]: { Mota } } = {
 	Alba = { { dibujo = "Rombo", colores = { rgb(255, 214, 160), rgb(255, 143, 163) }, tam = 0.4, vida = 8, ritmo = 8, vel = 1.2, cae = V(0.6, 0.5, 0.2), luz = 1 } },
 	Nido = { { dibujo = "Rombo", colores = { rgb(176, 168, 172), rgb(92, 86, 96) }, tam = 0.4, vida = 9, ritmo = 14, vel = 1, cae = V(0.5, -1.3, 0.3), luz = 0, gira = true }, BRASAS[1] }, -- ceniza que cae y brasas que suben
 	Abismo = { { dibujo = "Burbuja", colores = { rgb(214, 248, 255), rgb(120, 220, 255) }, tam = 0.45, vida = 7, ritmo = 9, vel = 0.8, cae = V(0.15, 0.7, 0.1), luz = 0.8 }, { dibujo = "Luciernaga", colores = { rgb(150, 226, 240) }, tam = 0.2, vida = 8, ritmo = 8, vel = 0.5, cae = V(0.1, -0.1, 0.05), luz = 0.5 } }, -- burbujas y nieve de mar
+	Cima = { { dibujo = "Hoja", colores = { rgb(236, 112, 62), rgb(255, 186, 88) }, tam = 0.9, vida = 9, ritmo = 1.6, vel = 1.6, cae = V(0.9, -1, 0.35), luz = 0 }, { dibujo = "Luciernaga", colores = { rgb(255, 226, 160), rgb(255, 179, 71) }, tam = 0.34, vida = 8, ritmo = 5, vel = 0.7, cae = V(0.1, 0.4, 0.1), luz = 1 } }, -- hojas de arce y pavesas de farol
 }
 local nube: Part? = nil
 -- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.
@@ -910,7 +952,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido", "Abismo" } do
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido", "Abismo", "Cima" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

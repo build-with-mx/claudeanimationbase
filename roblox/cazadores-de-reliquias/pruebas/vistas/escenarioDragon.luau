@@ -1,0 +1,11 @@
+-- La Cima del Dragón Dormido: como se llega, la puerta de la luna, una campana, un pabellón, el muro, la bajada, el cielo y la planta.
+escenario("JefeDragon", function(toma)
+	toma("llegada", v3(3, 9, 62), v3(0, 14, -20))
+	toma("puerta", v3(8, 9, -14), v3(0, 18, -76))
+	toma("campana", v3(28, 8, 16), v3(54, 8, 31))
+	toma("pabellon", v3(38, 8, 38), v3(76, 16, 76))
+	toma("muro", v3(-34, 9, 6), v3(-82, 9, -10))
+	toma("vuelta", v3(-10, 8, 34), v3(2, 6, 84))
+	toma("cielo", v3(0, 7, 34), v3(0, 48, -26))
+	toma("planta", v3(0, 124, 2), v3(0, 0, 0), 66)
+end)

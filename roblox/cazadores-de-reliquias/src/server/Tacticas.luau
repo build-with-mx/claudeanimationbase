@@ -238,9 +238,10 @@ local function enCuadro(p: Vector3, centro: Vector3, medio: number): boolean
 	return math.abs(p.X - centro.X) <= medio and math.abs(p.Z - centro.Z) <= medio and p.Y - centro.Y < 14
 end
 
--- Marca un cuadro en el piso y golpea ahí después de `aviso` segundos. `como.cae`: cae un bloque del cielo.
-function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, brota: boolean?, color: string? }?)
-	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color })
+-- Marca un cuadro en el piso y golpea ahí después de `aviso` segundos. `como.cae`: cae un bloque del cielo; `como.que`: lo que
+-- aparece ahí al golpear, si tiene su propio dibujo.
+function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, brota: boolean?, color: string?, que: string? }?)
+	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color, que = como and como.que })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
 			return enCuadro(p, centro, medio)
@@ -284,6 +285,7 @@ export type Muro = {
 	dano: number, efecto: any, empuja: number?,
 	luz: boolean?, -- es una ola de luz (el filo de un tajo), no un muro de bloques
 	mar: boolean?, -- es una ola de agua
+	plumas: boolean?, -- es una fila de plumas de luz
 	salva: ((Vector3) -> boolean)?, -- si en ese lugar algo te tapa
 }
 local function aLaVista(_: Vector3): boolean -- nada tapa a nadie
@@ -291,7 +293,7 @@ local function aLaVista(_: Vector3): boolean -- nada tapa a nadie
 end
 function Tacticas.muro(m: Enemigo, d: Muro)
 	local pos, dir = d.pos, d.dir
-	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar })
+	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar, plumas = d.plumas })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	local salta = if d.alto < 5 then ALTA else d.alto

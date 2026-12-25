@@ -81,10 +81,13 @@ Config.Fundicion = { nombre = "⚙️ La Fundición Hundida", x0 = 1930, x1 = 20
 Config.Nido = { nombre = "🔥 El Nido de Ceniza", x0 = 1926, x1 = 2074, z0 = 486, z1 = 634, clima = "Nido" } :: Zona
 -- Un templo en el fondo del mar, dentro de una bolsa de aire: se llega por la bodega del barco encallado en la selva (server/EscenarioAbismo).
 Config.Abismo = { nombre = "🌊 La Fosa del Abismo", x0 = -2082, x1 = -1918, z0 = 478, z1 = 642, clima = "Abismo" } :: Zona
+-- El patio de un templo en la punta de una montaña, por encima de las nubes: se llega tocando la campana del campanario que se
+-- comió la selva (server/EscenarioCima).
+Config.Cima = { nombre = "🐉 La Cima del Dragón Dormido", x0 = 1918, x1 = 2082, z0 = -1802, z1 = -1598, clima = "Cima" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
-Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido, Config.Abismo } -- donde hay un jefe
+Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido, Config.Abismo, Config.Cima } -- donde hay un jefe
 -- A éstas no se llega caminando. Cada pantalla las viste y trae su cielo hasta que te acercas a su entrada (client/Paisaje).
-Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo }
+Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo, Config.Cima }
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -144,6 +147,11 @@ Config.Climas = {
 		aire = Color3.fromRGB(70, 160, 186), lejania = Color3.fromRGB(14, 48, 78), densidad = 0.36, bruma = 2, tinte = Color3.fromRGB(238, 250, 255),
 		cielo = "Abismo", giro = Vector3.new(0, -97, 0),
 	},
+	Cima = { -- el Dragón de Jade: noche clara sobre un mar de nubes; la luna gigante está pintada detrás de su puerta redonda
+		musica = "JefeDragon", hora = 20, brillo = 4.4, techado = Color3.fromRGB(138, 134, 168), afuera = Color3.fromRGB(170, 166, 204),
+		aire = Color3.fromRGB(150, 146, 206), lejania = Color3.fromRGB(66, 58, 122), densidad = 0.24, bruma = 1, tinte = Color3.fromRGB(255, 250, 246),
+		cielo = "Cima", giro = Vector3.zero,
+	},
 } :: { [string]: Clima }
 
 function Config.dentro(z: Zona, p: Vector3): boolean
@@ -182,9 +190,9 @@ export type InfoEnemigo = {
 	-- Cómo pelea un enemigo chico. De cerca: qué tan ancho pega, cuánto avisa antes y qué te deja. De lejos: cuántos orbes suelta
 	-- a la vez, y si además enciende el suelo bajo tus pies.
 	barrido: number?, tarda: number?, efecto: string?, orbes: number?, suelo: boolean?,
-	-- mira: hacia dónde queda su entrada · cubre: cómo se ve cuando no le entra nada
-	-- lema: lo que dice su letrero al entrar
-	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, lema: string, cortina: Cortina }?,
+	-- mira: hacia dónde queda su entrada · cubre: cómo se ve cuando no le entra nada · lema: lo que dice su letrero al entrar
+	-- cerca: a qué distancia deja de acercarse (12) · prisa: cuántas veces más rápido camina enfurecido
+	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, lema: string, cortina: Cortina }?,
 }
 Config.Enemigos = {
 	-- Ruinas: para empezar
@@ -269,8 +277,15 @@ Config.Enemigos = {
 			cortina = { en = Vector3.new(-2066, 0, 560), adentro = Vector3.new(1, 0, 0), ancho = 16, alto = 26, radio = 8.4, tarda = 1.2, tono = "MAREA", furia = "ABISMO", sello = "FxSelloAbismo" },
 		},
 	},
+	JefeDragon = { -- su altura es la de sus cuernos; mira desde 27
+		nombre = "Dragón de Jade", vida = 35000, dano = 134, velocidad = 10, alerta = 85, correa = 110,
+		alcance = 30, espera = 1.6, radio = 8, altura = 39.6, exp = 4200, monedas = 2000, reaparece = 225, elemento = "Dragon",
+		jefe = { zona = Config.Cima, mira = Vector3.new(0, 0, 1), tabla = "JefeDragon", poder = "Lanza", icono = "🐉", nivel = 36, mision = "dragon", esencias = 9, cerca = 19, prisa = 1.3, lema = "Tú lo despertaste",
+			cortina = { en = Vector3.new(2000, 0, -1620.4), adentro = Vector3.new(0, 0, -1), ancho = 28, alto = 26, tarda = 1.2, tono = "JADE", furia = "DRAGON", sello = "FxSelloDragon" },
+		},
+	},
 } :: { [string]: InfoEnemigo }
-Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan" }
+Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon" }
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -454,6 +469,7 @@ Config.Equipo = {
 	JefeGuerra = { cabeza = "Yelmo del Eclipse", hombros = "Hombreras de Guerra", espalda = "Capa del Eclipse" },
 	JefeFenix = { cabeza = "Diadema de Ceniza", hombros = "Hombreras de Plumas", espalda = "Alas de Ceniza" },
 	JefeLeviatan = { cabeza = "Yelmo del Abismo", hombros = "Hombreras de Coral", espalda = "Capa de las Mareas" },
+	JefeDragon = { cabeza = "Corona del Dragón", hombros = "Hombreras de Jade", espalda = "Lomo del Dragón" },
 } :: { [string]: { [string]: string } }
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
 
@@ -526,10 +542,11 @@ Config.Misiones = {
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
 	{ id = "fenix", texto = "Nivel 25: toca la Pluma Eterna y derrota al Fénix de Ceniza", objetivo = "EntradaNido" },
 	{ id = "leviatan", texto = "Nivel 30: entra al barco encallado y derrota al Leviatán", objetivo = "EntradaAbismo" },
+	{ id = "dragon", texto = "Nivel 36: toca la campana dormida y derrota al Dragón de Jade", objetivo = "EntradaCima" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
-Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo }
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo, EntradaCima = Config.Cima }
 
 return Config

@@ -172,14 +172,14 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				end
 			end
 			titulo("Lo que suelta (tu % de hoy)")
-			fila(jefe.poder, if fam.tipo == "arma" then "Ella misma" else fam.nombre, if Datos.porGanar(elegido) then "SEGURA" else pct(reales.poder), fam.color)
+			fila(jefe.poder, if Config.Escondidas[jefe.poder] then "Ella misma" else fam.nombre, if Datos.porGanar(elegido) then "SEGURA" else pct(reales.poder), fam.color)
 			fila("Cofre", "Una reliquia", pct(reales.reliquia))
 			fila("Cabeza", "Una pieza de equipo", if falta then pct(reales.equipo) else "YA", if falta then nil else Kit.VERDE)
 			fila("PocionVida", "Un objeto", pct(reales.objeto))
 			fila("Esencia", "Esencias seguras", tostring(jefe.esencias), Kit.MORADO)
 			Kit.texto(lienzo, `+{Config.Jefe.EsenciasDelMejor} esencia si eres el mejor de la ronda. También monedas y experiencia.`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
 			y += 36
-			titulo(if fam.tipo == "arma" then "Rareza de ella y de la reliquia" else "Rareza de su poder y de la reliquia")
+			titulo(if Config.Escondidas[jefe.poder] then "Rareza de ella y de la reliquia" elseif fam.tipo == "arma" then "Rareza de su arma y de la reliquia" else "Rareza de su poder y de la reliquia")
 			tabla(jefe.tabla)
 			if Config.Equipo[elegido] then
 				titulo("Su equipo")

@@ -38,6 +38,7 @@ Botin.Tablas = {
 	JefeGuerra = { 0, 12, 40, 32, 11, 3.6, 0.9, 0.5 },
 	JefeFenix = { 0, 7, 38, 36, 12.5, 4.7, 1.15, 0.65 },
 	JefeLeviatan = { 0, 3, 35, 39, 14.7, 6, 1.45, 0.85 },
+	JefeDragon = { 0, 1, 31, 41, 17, 7.3, 1.7, 1 },
 } :: { [string]: { number } }
 
 local PRIMERA_ALTA = 4 -- Legendario: de aquí para arriba ayuda la suerte
