@@ -316,6 +316,7 @@ python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y p
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
 python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mallas [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias .herramientas/baldosas [Slate …]  # sube las texturas del mapa
+python3 herramientas/hornear.py roblox/cazadores-de-reliquias        # SIEMPRE después de los dos de arriba: sin esto, en los celulares todo sale liso
 python3 herramientas/imagenes.py roblox/cazadores-de-reliquias .herramientas/imagenes [Llama …]  # sube cielos y partículas
 ```
 

@@ -26,7 +26,8 @@ python choques.py              # ¿se choca donde se ve la piedra? (compara los 
 ```
 
 Desde la raíz del repositorio, lo que cambió se sube a Roblox con `herramientas/modelos.py` (que también escribe su ficha en `src/server/Fichas/`),
-`herramientas/imagenes.py` y `herramientas/texturas.py`; después, `herramientas/nube.py publicar`.
+`herramientas/imagenes.py` y `herramientas/texturas.py`; luego `herramientas/hornear.py`, que deja listas las texturas para los celulares
+(publicar por la nube no lo hace solo, y en Studio no se nota), y al final `herramientas/nube.py publicar`.
 
 ## Cosas que cuestan caras si se olvidan
 

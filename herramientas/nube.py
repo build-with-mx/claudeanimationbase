@@ -104,6 +104,10 @@ class Juego:
                 f'<ContentId name="ColorMap"><url>rbxassetid://{t["color"]["id"]}</url></ContentId>'
                 f'<token name="MaterialPattern">0</token><float name="StudsPerTile">{t["studs"]}</float>'
             )
+            # lo que de verdad leen los celulares: sin esto el piso sale liso
+            if (t.get("paquete") or {}).get("de") != [t["color"]["id"], (t.get("brilla") or {}).get("id")]:
+                raise Falla(f"el material {material} no tiene preparada su textura: corre herramientas/hornear.py")
+            props += f'<Content name="TexturePackContent"><uri>rbxassetid://{t["paquete"]["id"]}</uri></Content>'
             if t.get("brilla"):
                 props += f'<Content name="EmissiveMaskContent"><uri>rbxassetid://{t["brilla"]["id"]}</uri></Content><float name="EmissiveStrength">2.2</float>'
             variantes += f'<Item class="MaterialVariant" referent="RBXTEXTURA{i}"><Properties>{props}</Properties></Item>'
@@ -124,7 +128,9 @@ class Juego:
                 continue  # ya no se usa
             if m["huella"] not in armado.read_text("utf-8")[:300]:
                 raise Falla(f"el armado de {tipo} no es el del modelo que está subido: corre herramientas/modelos.py")
-            ids[tipo] = m["id"]
+            if (m.get("listo") or {}).get("de") != m["id"]:  # sin esto sale sin texturas en los celulares
+                raise Falla(f"a {tipo} le falta preparar sus texturas: corre herramientas/hornear.py")
+            ids[tipo] = m["listo"]["id"]
         imagenes = {n: x["id"] for n, x in sorted((self.d.get("imagenes") or {}).items())}
         nota = self.materiales()
         if not ids and not imagenes and not nota:
