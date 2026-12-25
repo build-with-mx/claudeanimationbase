@@ -65,12 +65,12 @@ local function cuenta()
 			end
 		end
 	end
-	return { p = piezas, c = cintas, m = motas, e = emisores }, quienes
+	return { p = piezas, c = cintas, m = motas, e = emisores, d = M.dibujos(j) }, quienes
 end
 local calma = {}
 local function enCalma(seg)
 	M.avanzar(seg)
-	calma = { p = 0, c = 0, m = 0, e = 0 }
+	calma = { p = 0, c = 0, m = 0, e = 0, d = 0 }
 	for _ = 1, 12 do
 		M.avanzar(0.12)
 		local x, quienes = cuenta()
@@ -80,7 +80,7 @@ local function enCalma(seg)
 end
 local filas, quedan = {}, {}
 local function mide(nombre, dispara, dura)
-	local alto = { p = 0, c = 0, m = 0, e = 0 }
+	local alto = { p = 0, c = 0, m = 0, e = 0, d = 0 }
 	M.lanzarEn("servidor", dispara)
 	for _ = 1, math.ceil(dura * 12) do
 		M.avanzar(1 / 12)
@@ -125,9 +125,9 @@ for _, lista in { "calma", "furia" } do
 	end
 end
 if D.lista then
-	for _, x in filas do revisar(string.format("%-16s %3d piezas %3d cintas %4d motas %2d emisores", x.nombre, x.p, x.c, x.m, x.e), true) end
+	for _, x in filas do revisar(string.format("%-16s %3d piezas %3d cintas %4d motas %2d emisores %2d dibujos", x.nombre, x.p, x.c, x.m, x.e, x.d), true) end
 end
-for _, x in { { "p", 300, "piezas" }, { "c", 110, "cintas" }, { "m", 420, "motas" }, { "e", 75, "emisores" } } do
+for _, x in { { "p", 300, "piezas" }, { "c", 110, "cintas" }, { "m", 420, "motas" }, { "e", 75, "emisores" }, { "d", 34, "dibujos" } } do
 	table.sort(filas, function(a, b) return a[x[1]] > b[x[1]] end)
 	local lista = {}
 	for k = 1, math.min(3, #filas) do table.insert(lista, `{filas[k].nombre}: {filas[k][x[1]]}`) end

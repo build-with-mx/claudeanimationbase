@@ -51,7 +51,7 @@ local TIRAS: { [string]: Enum.ParticleFlipbookMode } = { Llama = CICLO, LlamaTin
 -- cuántos puntos mide cada cuadro en su hoja de 4×4 y si da vueltas o pasa una sola vez.
 local ESTAMPAS: { [string]: { lado: number, ciclo: boolean } } = {
 	Estalla = { lado = 128, ciclo = false }, Brota = { lado = 128, ciclo = false }, Tajo = { lado = 128, ciclo = false }, Onda = { lado = 128, ciclo = false },
-	Aura = { lado = 96, ciclo = true }, Bola = { lado = 96, ciclo = true }, Llama = { lado = 96, ciclo = true }, Cometa = { lado = 128, ciclo = true },
+	Aura = { lado = 96, ciclo = true }, Bola = { lado = 96, ciclo = true }, Queda = { lado = 96, ciclo = true }, Cometa = { lado = 128, ciclo = true },
 }
 local function queEs(nombre: string): string?
 	return if string.sub(nombre, 1, 3) == "Est" then string.match(nombre, "%u%l+$") else nil

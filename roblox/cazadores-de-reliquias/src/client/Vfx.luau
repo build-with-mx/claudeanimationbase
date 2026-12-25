@@ -632,26 +632,25 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 	end
 	local p, l = x.p, x.l
 	local w = math.min(tam, lejos * (o.cabe or 1))
-	p.CFrame = CFrame.new(pos)
-	g.Brightness = o.brillo or 1.35
+	g.Brightness = o.brillo or 1.25
 	g.SizeOffset = Vector2.new(0, if o.pie then 0.5 else 0)
-	g.StudsOffset = V(0, 0, o.z or 1)
 	g.Size = UDim2.fromScale(w, w)
-	local crece, sigue, sube, cae = o.crece, o.sigue, o.sube, o.cae
+	local crece, sigue, sube, cae, z = o.crece, o.sigue, o.sube or 0, o.cae, o.z or 1
 	return pasar(x, id, info, t, o, function(f)
 		if crece then
 			local k = w * enCurva(crece, f)
 			g.Size = UDim2.fromScale(k, k)
 		end
-		if sigue then
-			p.CFrame = CFrame.new(sigue())
-		elseif sube then
-			p.CFrame = CFrame.new(pos + ARRIBA * sube * f * t)
+		local aqui = if sigue then sigue() else pos + ARRIBA * sube * f * t
+		if cam then
+			local ojo = cam.CFrame
+			aqui += (ojo.Position - aqui).Unit * z
+			if cae then
+				local v = ojo:VectorToObjectSpace(cae)
+				l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
+			end
 		end
-		if cae and cam then
-			local v = cam.CFrame:VectorToObjectSpace(cae)
-			l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
-		end
+		p.CFrame = CFrame.new(aqui)
 	end)
 end
 -- Lo mismo tendido en el piso: ondas que se abren, charcos que hierven. `radio` = lo que alcanza el dibujo.
@@ -665,7 +664,7 @@ function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Es
 	end
 	local p, crece = x.p, o.crece
 	local base = CFrame.new(pos.X, 0.5, pos.Z) * A(0, math.rad(o.giro or 0), 0)
-	g.Brightness = o.brillo or 1.35
+	g.Brightness = o.brillo or 1.25
 	return pasar(x, id, info, t, { alfa = o.alfa, ritmo = o.ritmo, veces = o.veces, color = o.color, espejo = o.espejo }, function(f)
 		local k = radio * 2 * if crece then enCurva(crece, f) else 1
 		p.Size = V(k, 0.05, k)
@@ -1281,7 +1280,7 @@ function Vfx.pide(que: Pedido)
 	for _, nombre in que.dibujos or {} :: { string } do
 		if not pedidos[nombre] then
 			pedidos[nombre] = true
-			if string.sub(nombre, 1, 7) == "FxCinta" or string.sub(nombre, 1, 7) == "FxSello" or string.sub(nombre, -6) == "Huella" or LAMINAS[nombre] then -- va en cintas y láminas
+			if string.sub(nombre, 1, 7) == "FxCinta" or string.sub(nombre, 1, 7) == "FxSello" or string.sub(nombre, -6) == "Huella" or string.sub(nombre, -5) == "Sello" or LAMINAS[nombre] then -- va en cintas y láminas
 				local x = Instance.new("Beam")
 				x.Texture = Imagenes.de(nombre) or ""
 				table.insert(faltan, x)

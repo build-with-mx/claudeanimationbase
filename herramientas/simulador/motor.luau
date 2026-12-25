@@ -568,6 +568,19 @@ function crear(clase, nombre)
 	if clase == "ParticleEmitter" then table.insert(M.emisores, x) end
 	return x
 end
+-- Cuántos dibujos grandes (Vfx.dibujo y Vfx.tendida) tiene a la vista un jugador en este momento.
+function M.dibujos(j)
+	local n = 0
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Motas" and f.d.lado == j then
+			for _, p in f:GetChildren() do
+				local g = p:FindFirstChild("Estampa")
+				if g and g.Enabled then n += 1 end
+			end
+		end
+	end
+	return n
+end
 -- Qué pedazo de la ventana `vp` le toca a una pantalla según sus orillas: x, y (el 0 está bajo la barra de Roblox), ancho y alto.
 function M.orillas(g, vp)
 	local b = g.d.p.ScreenInsets
