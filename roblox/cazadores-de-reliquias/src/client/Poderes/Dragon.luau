@@ -4,6 +4,7 @@
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
+local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
@@ -11,6 +12,7 @@ local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLANCO = Color3.new(1, 1, 1)
 local JADE, HONDO, PALIDO = Color3.fromRGB(12, 128, 112), Color3.fromRGB(17, 84, 147), Color3.fromRGB(170, 255, 224)
+local NOCHE = Color3.fromRGB(180, 208, 212)
 local BRILLO = 1
 
 local E = Estampas.de("Dragon", { luz = JADE, vivo = PALIDO, hondo = HONDO, sube = 5, brillo = BRILLO })
@@ -153,6 +155,7 @@ Dragon.ataques = {
 	end,
 	-- Dragón celeste: junta jade en la hoja y lo suelta con un zarpazo (el dragón es lo que vuela)
 	function(d: Vfx.Datos)
+		Cine.oscurecer(Vfx.suelo(d.pos), NOCHE, 1.9) -- de noche el dragón se ve hasta donde llega
 		E.sello(Vfx.suelo(d.pos), 6, 3.5, 0.6, 2.6)
 		E.aura(d, 10, 0.42)
 		sonido("succion", d.pos, 1.5, 0.6)
