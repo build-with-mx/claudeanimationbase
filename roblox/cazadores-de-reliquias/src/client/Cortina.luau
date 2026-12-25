@@ -137,9 +137,9 @@ local function armar(tipo: string, c: Config.Cortina): Tela
 			tela = cinta("FxCortina", a, b, ancho, ancho * 4, 0.42, 2.1, 0.15, base), lengua = cinta("FxCortinaLengua", a, b, ancho, ancho * 4, 0.95, 1.7, 0.85, base), raya = raya,
 		})
 	end
-	-- cuadritos que suben y llamas en la orilla de arriba: un emisor por cada tres pliegues
-	for i = 1, n, 3 do
-		local k = math.min(i + 3, #puntos)
+	-- cuadritos que suben y llamas en la orilla de arriba: un emisor por cada cuatro pliegues
+	for i = 1, n, 4 do
+		local k = math.min(i + 4, #puntos)
 		local p, q = puntos[i], puntos[k]
 		local medio, ancho = (p + q) / 2, (q - p).Magnitude
 		for cual = 1, 2 do
