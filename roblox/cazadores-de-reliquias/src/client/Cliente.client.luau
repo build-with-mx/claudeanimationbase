@@ -2,6 +2,7 @@
 -- Arranque del cliente: controles (PC, celular y mando), apuntado y conexión con efectos, escenas y pantalla.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
@@ -1382,6 +1383,26 @@ task.spawn(function()
 						.. `cerca={math.floor(testigo.cerca)} modo={Interfaz.enMano()} camina={h.WalkSpeed} escena={Cine.dirigiendo()} menu={Menu.abierto()}`
 				)
 			end
+		end
+	end
+end)
+
+-- Y una vez dice si a este aparato le llegaron las texturas del piso y los muros (sólo en el juego publicado: ahí el servidor anota cuáles son).
+task.spawn(function()
+	local lista = ReplicatedStorage:WaitForChild("Texturas", 60)
+	if lista then
+		task.wait(50)
+		local cuantas: { [string]: { string } } = {}
+		for material, paquete in lista:GetAttributes() do
+			local e = "sin permiso"
+			pcall(function()
+				e = ContentProvider:GetAssetFetchStatus(tostring(paquete)).Name
+			end)
+			cuantas[e] = cuantas[e] or {}
+			table.insert(cuantas[e], material)
+		end
+		for estado, cuales in cuantas do
+			warn(`[Testigo] texturas {estado}: {#cuales} ({table.concat(cuales, ", ")})`)
 		end
 	end
 end)

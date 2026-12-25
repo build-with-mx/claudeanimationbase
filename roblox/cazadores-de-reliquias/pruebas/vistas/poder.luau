@@ -12,7 +12,7 @@ local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
 local j = M.entrar("Ana")
 robot(j)
 M.avanzar(4)
-M.workspace.CurrentCamera.ViewportSize = { X = ancho, Y = ancho * 5 // 8 }
+M.workspace.CurrentCamera.ViewportSize = { X = ancho, Y = tonumber(D.alto) or ancho * 5 // 8 }
 local e = J.estado(j)
 e.entidad.invulnerable = 1e9
 darReliquia(j, familia, if rework > 0 then 5 else 1, 30, rework)

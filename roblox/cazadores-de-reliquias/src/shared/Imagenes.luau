@@ -2,6 +2,7 @@
 -- Imágenes propias de pixel art (cielos, fuego, humo…), por su nombre. Los números no están en el código: se ponen al publicar
 -- (herramientas/imagenes.py) y el servidor los anota al encender. La que falte devuelve nil y quien la pidió usa algo de fábrica.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Hojas = require(script.Parent:WaitForChild("Hojas"))
 
 local Imagenes = {}
 local nota: Instance? = nil
@@ -47,18 +48,12 @@ local TIRAS: { [string]: Enum.ParticleFlipbookMode } = { Llama = CICLO, LlamaTin
 	FxCristal = CICLO, FxArcos = CICLO, FxOrbe = CICLO, FxRemolino = CICLO, FxEscarabajo = CICLO, FxAlma = CICLO, FxPluma = CICLO, FxPetalo = CICLO,
 	FxRoca = CICLO, FxGlifos = CICLO, FxCuadritos = CICLO, FxGeiser = UNA,
 }
--- Las estampas `Est<Familia><Qué>` son a todo color: se pintan en grande y tapan lo de atrás (client/Vfx, `Vfx.dibujo`). Según lo que son:
--- cuántos puntos mide cada cuadro en su hoja de 4×4 y si da vueltas o pasa una sola vez.
-local ESTAMPAS: { [string]: { lado: number, ciclo: boolean } } = {
-	Estalla = { lado = 128, ciclo = false }, Brota = { lado = 128, ciclo = false }, Tajo = { lado = 128, ciclo = false }, Onda = { lado = 128, ciclo = false },
-	Aura = { lado = 96, ciclo = true }, Bola = { lado = 96, ciclo = true }, Queda = { lado = 96, ciclo = true }, Cometa = { lado = 128, ciclo = true },
-}
-local function queEs(nombre: string): string?
-	return if string.sub(nombre, 1, 3) == "Est" then string.match(nombre, "%u%l+$") else nil
-end
+-- Las estampas `Est<Familia><Qué>` son a todo color: se pintan en grande y tapan lo de atrás (client/Vfx, `Vfx.dibujo`).
 function Imagenes.estampa(nombre: string): { lado: number, ciclo: boolean }?
-	local que = queEs(nombre)
-	return if que then ESTAMPAS[que] else nil
+	return Hojas[nombre]
+end
+local function copo(nombre: string): boolean -- las que se sueltan de a muchas
+	return string.sub(nombre, 1, 3) == "Est" and (string.match(nombre, "Bocanada$") or string.match(nombre, "Estela$")) ~= nil
 end
 
 local SUELTAS = { FxGlifos = true, FxCuadritos = true } -- no son animaciones: son 16 dibujos y cada partícula se queda con uno
@@ -74,8 +69,7 @@ function Imagenes.poner(e: ParticleEmitter, nombre: string): boolean
 		return false
 	end
 	e.Texture = id
-	local que = queEs(nombre)
-	local modo = if que == "Bocanada" or que == "Estela" then UNA else TIRAS[nombre]
+	local modo = if copo(nombre) then UNA else TIRAS[nombre]
 	if modo then
 		e.FlipbookBlendFrames = false -- de un cuadro al otro de golpe, como todo pixel art
 		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4

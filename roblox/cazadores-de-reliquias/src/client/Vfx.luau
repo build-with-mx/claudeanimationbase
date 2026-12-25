@@ -1233,7 +1233,12 @@ end
 -- Una reliquia despierta: antes de cada ataque especial aparece el sello de su familia y la rodean cintas de luz.
 function Vfx.despierta(d: Datos, sello: string, quieto: boolean)
 	local pie = Vfx.suelo(d.pos)
-	Vfx.piso(sello, pie, 2, 6 + d.rework * 1.6, 0.75, d.color, { entra = 0.2, gira = -1.2, brillo = 1.9, alto = 0.6 })
+	local propio = `Est{string.sub(sello, 8)}Sello` -- el de a todo color, si esa familia ya lo tiene
+	if Imagenes.de(propio) then
+		Vfx.piso(propio, pie, 2, 7 + d.rework * 1.8, 0.75, BLANCO, { entra = 0.2, gira = -1.2, brillo = 1.25, suma = 0, alto = 0.4 })
+	else
+		Vfx.piso(sello, pie, 2, 6 + d.rework * 1.6, 0.75, d.color, { entra = 0.2, gira = -1.2, brillo = 1.9, alto = 0.6 })
+	end
 	Vfx.halo(d.pos, 9 + d.rework * 2, d.color2, 0.3, 1.1)
 	Vfx.orbitas(pie + ARRIBA * 0.6, 1 + d.rework, 4 + d.rework, 9, 0.5, d.color, d.color2)
 	if quieto then

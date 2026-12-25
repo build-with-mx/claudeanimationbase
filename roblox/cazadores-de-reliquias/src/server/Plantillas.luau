@@ -255,6 +255,16 @@ end
 function Plantillas.iniciar()
 	Imagenes.anotar(numeros("Imagenes"))
 	Canciones.anotar(numeros("Canciones"))
+	local texturas = Instance.new("Folder") -- las del piso y los muros: el testigo de cada aparato avisa si le llegaron
+	texturas.Name = "Texturas"
+	for material, id in numeros("Texturas") do
+		if type(id) == "number" then
+			texturas:SetAttribute(material, string.format("rbxassetid://%d", id))
+		end
+	end
+	if next(texturas:GetAttributes()) then
+		texturas.Parent = ReplicatedStorage
+	end
 	local carpeta = Instance.new("Folder")
 	carpeta.Name = "Cuerpos"
 	carpeta.Parent = ReplicatedStorage

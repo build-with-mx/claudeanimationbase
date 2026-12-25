@@ -228,7 +228,7 @@ Config.Enemigos = {
 		},
 	},
 	JefeAlba = {
-		nombre = "Alba, la Espada Viviente", vida = 2800, dano = 30, velocidad = 14, alerta = 85, correa = 110,
+		nombre = "Alba, la Espada Viviente", vida = 3200, dano = 30, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 20, espera = 2.1, radio = 5, altura = 25, exp = 520, monedas = 290, reaparece = 135, elemento = "Alba",
 		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado", lema = "Una espada sin dueño",
 			cortina = { en = Vector3.new(-1940.8, 0, -560), adentro = Vector3.new(-1, 0, 0), ancho = 19, alto = 23, tarda = 1.2, tono = "ALBA", furia = "ORO", sello = "FxSelloAlba" },
@@ -249,21 +249,21 @@ Config.Enemigos = {
 		},
 	},
 	JefeGuerra = {
-		nombre = "Señor de la Guerra", vida = 8300, dano = 60, velocidad = 10, alerta = 85, correa = 110,
+		nombre = "Señor de la Guerra", vida = 9200, dano = 60, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6, lema = "El último de su ejército",
 			cortina = { en = Vector3.new(226.1, 0, -260), adentro = Vector3.new(1, 0, 0), ancho = 38.6, alto = 34, tarda = 0, tono = "SANGRE", furia = "ESPECTRO", sello = "FxSelloGuerra" },
 		},
 	},
 	JefeFenix = {
-		nombre = "Fénix de Ceniza", vida = 11000, dano = 76, velocidad = 16, alerta = 85, correa = 110,
+		nombre = "Fénix de Ceniza", vida = 12000, dano = 76, velocidad = 16, alerta = 85, correa = 110,
 		alcance = 24, espera = 1.8, radio = 6, altura = 24.3, exp = 2150, monedas = 1100, reaparece = 195, elemento = "Fuego",
 		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7, lema = "Morir es sólo el principio",
 			cortina = { en = Vector3.new(2060, 0, 560), adentro = Vector3.new(-1, 0, 0), ancho = 16, alto = 24, radio = 8.4, tarda = 1.2, tono = "LUMBRE", furia = "CELESTE", sello = "FxSelloFenix" },
 		},
 	},
 	JefeLeviatan = { -- su altura es la de sus aletas; mira desde 26
-		nombre = "Leviatán del Abismo", vida = 20500, dano = 100, velocidad = 9, alerta = 85, correa = 110,
+		nombre = "Leviatán del Abismo", vida = 22500, dano = 100, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.7, radio = 7, altura = 38.8, exp = 3000, monedas = 1500, reaparece = 210, elemento = "Hielo",
 		jefe = { zona = Config.Abismo, mira = Vector3.new(-1, 0, 0), tabla = "JefeLeviatan", poder = "Hielo", icono = "🌊", nivel = 30, mision = "leviatan", esencias = 8, lema = "Lo que el mar escondió",
 			cortina = { en = Vector3.new(-2066, 0, 560), adentro = Vector3.new(1, 0, 0), ancho = 16, alto = 26, radio = 8.4, tarda = 1.2, tono = "MAREA", furia = "ABISMO", sello = "FxSelloAbismo" },

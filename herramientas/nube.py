@@ -141,7 +141,8 @@ class Juego:
         if not ids and not imagenes and not canciones and not nota:
             return archivo
         nota += '<Item class="ServerStorage" referent="RBXPROPIO"><Properties><string name="Name">ServerStorage</string></Properties>'
-        for nombre, d in (("Modelos", ids), ("Imagenes", imagenes), ("Canciones", canciones)):  # los lee src/server/Plantillas
+        paquetes = {m: x["paquete"]["id"] for m, x in sorted((self.d.get("texturas") or {}).items())}
+        for nombre, d in (("Modelos", ids), ("Imagenes", imagenes), ("Canciones", canciones), ("Texturas", paquetes)):  # los lee src/server/Plantillas
             nota += (
                 f'<Item class="StringValue" referent="RBXPROPIO{nombre.upper()}"><Properties><string name="Name">{nombre}</string>'
                 f'<string name="Value">{escape(json.dumps(d))}</string></Properties></Item>'

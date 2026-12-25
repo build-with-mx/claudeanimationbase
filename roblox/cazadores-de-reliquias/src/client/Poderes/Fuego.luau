@@ -17,7 +17,7 @@ local PEDAZOS = { "MeteoroPedazo" }
 local E = Estampas.de("Fuego", { luz = NARANJA, vivo = Color3.fromRGB(255, 210, 90), hondo = ROJO })
 
 local Fuego = {}
-Fuego.usa = { kits = { "PoderFuego", "PoderAlas" }, dibujos = Estampas.dibujos("Fuego", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Cometa", "Sello", "Huella", "Bocanada", "Estela") }
+Fuego.usa = { kits = { "PoderFuego" }, dibujos = Estampas.dibujos("Fuego", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Cometa", "Sello", "Huella", "Bocanada", "Estela", "Fenix") }
 Fuego.ataques = {
 	-- Brasa: la bola se enciende en la mano
 	function(d: Vfx.Datos)
@@ -38,7 +38,7 @@ Fuego.ataques = {
 		sonido("succion", d.pos, 1.5, 0.5)
 		task.wait(0.2)
 		p = Vfx.centroDe(d) + d.dir * 3.4 + ARRIBA * 0.5
-		Vfx.dibujo("EstFuegoEstalla", p, 12 + d.rework * 1.5, 0.5, { z = 0.6 })
+		E.golpe(p, 12 + d.rework * 1.5, 0.5)
 		Vfx.aro(p, d.dir, 5, d.color2, 0.32)
 		Vfx.aro(p + d.dir * 3, d.dir, 3.4, d.color, 0.28)
 		E.bocanadas(p, d.dir, 6, 34, 40, 4, 0.6)
@@ -104,7 +104,7 @@ Fuego.ataques = {
 		local cielo = s + ARRIBA * 27 + d.dir * 14 + lado * 42
 		task.wait(0.2)
 		Vfx.halo(cielo, 50, NARANJA, 0.5, 1.6)
-		Vfx.dibujo("EstFuegoEstalla", cielo, 24, 0.6) -- rompe el cielo
+		E.golpe(cielo, 24, 0.6) -- rompe el cielo
 		local cae, baja = 0.75, (s - cielo).Unit
 		local estela = Vfx.motas("EstFuegoEstela", CFrame.new(cielo), { cada = 46, dura = cae, color = BLANCO, tam = { 9 * k, 10 * k, 7 * k }, vida = { 0.35, 0.6 }, vel = { 1, 8 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.35, suma = 0 })
 		local humo = Vfx.motas("EstFuegoBocanada", CFrame.new(cielo), { cada = 22, dura = cae, color = BLANCO, tam = { 9 * k, 12 * k, 13 * k }, vida = { 0.8, 1.2 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.2, suma = 0, z = -4 })
@@ -128,7 +128,7 @@ Fuego.ataques = {
 				Vfx.lanza("MeteoroPedazo", CFrame.new(fin - baja * 30), CFrame.new(fin + ARRIBA), 2.2, 0.11, {
 					estilo = Enum.EasingStyle.Linear,
 					alLlegar = function()
-						Vfx.dibujo("EstFuegoEstalla", fin + ARRIBA * 4, 13, 0.6)
+						E.golpe(fin + ARRIBA * 4, 13, 0.6)
 						E.onda(fin, 8, 0.45)
 						sonido("choque", fin, 1.3, 0.5)
 					end,
@@ -154,7 +154,7 @@ Fuego.ataques = {
 		sonido("rugido", s, 1.2, 0.8)
 		if d.rework >= 2 then -- la onda de fuego se abre
 			E.onda(s, r * 1.8, 0.7)
-			Vfx.dibujo("EstFuegoEstalla", s + ARRIBA * 16 * k, 26 * k, 0.9, { z = 6 })
+			E.golpe(s + ARRIBA * 16 * k, 26 * k, 0.9, 6)
 		end
 		task.wait(0.6)
 		E.brasas(s + ARRIBA * 3, r * 1.4, 14, 1.5, d.color2)
@@ -173,7 +173,7 @@ function Fuego.cerca(d: Vfx.Datos)
 		E.bocanadas(c + (d.dir * math.cos(a) + costado * math.sin(a)) * r * 0.95, d.dir + ARRIBA * 0.5, 1, 9, 20, 3 + d.rework * 0.4, 0.5)
 	end
 	task.wait(0.05)
-	Vfx.dibujo("EstFuegoEstalla", c + d.dir * r * 0.95, 8 + d.rework, 0.42, { z = -0.5, giro = azar:NextInteger(0, 3) * 90 })
+	E.golpe(c + d.dir * r * 0.95, 8 + d.rework, 0.42, -0.5)
 	Vfx.halo(c + d.dir * r * 0.9, 14, NARANJA, 0.26, 1.2)
 	Vfx.chispas(c + d.dir * 6, d.dir - costado * lado * 0.7, 8 + d.rework * 2, 50, 30, d.color2, d.color)
 	sonido("tajo", d.pos, 0.95 + azar:NextNumber(0, 0.15))
@@ -184,7 +184,7 @@ end
 function Fuego.cierre(d: Vfx.Datos)
 	local c, lado = Vfx.centroDe(d), V(-d.dir.Z, 0, d.dir.X)
 	local p = Vfx.suelo(c + d.dir * math.min(d.alcance * 0.7, 12))
-	Vfx.dibujo("EstFuegoEstalla", p + ARRIBA * 4.5, 15 + d.rework * 1.5, 0.7, { z = 1 })
+	E.golpe(p + ARRIBA * 4.5, 15 + d.rework * 1.5, 0.7, 1)
 	E.huella(p, 7, 1.6)
 	E.onda(p, 13, 0.5)
 	E.bocanadas(p + ARRIBA * 2, ARRIBA, 5, 28, 60, 4, 0.75)
@@ -211,7 +211,7 @@ function Fuego.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color
 		return
 	end
 	Vfx.halo(pos, 12 + radio, NARANJA, 0.3, 1.4)
-	Vfx.dibujo("EstFuegoEstalla", pos, 9 + radio, 0.5, { z = 1, giro = azar:NextInteger(0, 3) * 90 })
+	E.golpe(pos, 9 + radio, 0.5, 1)
 	E.bocanadas(pos, ARRIBA, 4, 26, 90, 2.8, 0.6)
 	Vfx.chispas(pos, ARRIBA, 10, 54, 90, c2, c1)
 	if pos.Y - Vfx.suelo(pos).Y < 7 then
@@ -224,16 +224,12 @@ end
 function Fuego.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
 	local k = 0.62 + tam * 0.115 + rework * 0.07
 	local mide = 7.5 * k
-	local quita = Vfx.dibujo("EstFuegoBola", p.Position, mide, 6, { veces = 20, z = 0.8, cabe = 0.5, sigue = function()
-		return p.Position
-	end })
+	local quita = E.vuela(p, mide, 34 + tam * 2) -- deja copos de lumbre que se achican
 	local chicas = {}
 	for i = 1, rework do
 		chicas[i] = Vfx.cuerpo("MeteoroPedazo")
 	end
 	Vfx.cola(p, "FxCintaLlama", 4 * k, c2, ROJO, 0.3)
-	-- la estela: copos de lumbre que se achican atrás de la bola
-	Vfx.prende(p, CFrame.new(0, 0, 1.5 * k), "EstFuegoEstela", { cada = 34 + tam * 2, color = BLANCO, tam = { mide * 0.62, mide * 0.7, mide * 0.5 }, vida = { 0.2, 0.42 }, vel = { 0, 4 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.35, suma = 0, z = -1 })
 	Vfx.prende(p, CFrame.new(), "FxCuadritos", { cada = 24, color = ROJO, color2 = c2, tam = { 1, 0.7, 0 }, vida = { 0.4, 0.8 }, vel = { 2, 9 }, abre = 180, sube = 6, brillo = 2.1, suma = 0.6 })
 	return {
 		mueve = function(cf: CFrame, giro: number)
@@ -251,47 +247,39 @@ function Fuego.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c
 	}
 end
 
--- Remate: el ave de fuego nace del reventón y sube aleteando
+-- Remate: el fénix nace del reventón, sube aleteando entre las columnas y se deshace en lumbre
 function Fuego.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	local s = Vfx.suelo(p)
-	E.sello(s, 2, 14, 1.6, 1.2)
+	E.sello(s, 2, 14, 2.1, 1.2)
 	E.estalla(s, 11, c1, c2)
-	Vfx.espiral(s, 2, 6, 24, 3, 2.6, c2, ROJO, 0.5, { entra = 0.5 })
 	sonido("rugido", p, 1.1, 1)
 	sonido("chillido", p, 0.9, 0.8)
 	task.wait(0.16)
-	local lado = V(-dir.Z, 0, dir.X)
 	for i = 1, 5 do
 		local a = i / 5 * math.pi * 2
-		task.delay(i * 0.04, E.columna, s + V(math.cos(a), 0, math.sin(a)) * 9, 16, 0.85)
+		task.delay(i * 0.04, E.columna, s + V(math.cos(a), 0, math.sin(a)) * 9, 14, 0.85)
 	end
-	local function camino(f: number): Vector3
-		local a = f * 5.2
-		return s + ARRIBA * (3 + 15 * f * (0.5 + 0.5 * f)) + dir * 24 * f * f + (dir * math.sin(a) + lado * math.cos(a)) * (2 + 9 * math.sin(f * math.pi)) -- se aleja al subir: así no se sale de la pantalla
+	local desde = os.clock()
+	local function camino(): Vector3 -- se aleja al subir: así no se sale de la pantalla
+		local f = math.min(1, (os.clock() - desde) / 1.5)
+		return s + ARRIBA * (7 + 5 * f) + dir * (3 + 13 * f * f)
 	end
-	local rastro = Vfx.motas("EstFuegoBocanada", CFrame.new(s), { cada = 34, dura = 1.2, color = BLANCO, tam = { 5, 7, 6 }, vida = { 0.4, 0.7 }, vel = { 1, 5 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.35, suma = 0 })
-	Vfx.ave("Ave", 1.25, 5, function(f: number)
-		local aqui, luego = camino(f), camino(f + 0.03)
-		rastro.CFrame = CFrame.new(aqui - ARRIBA * 2)
-		return CFrame.lookAt(aqui, luego), (0.3 + 0.75 * math.min(1, f * 3)) * math.min(1, (1 - f) * 7)
-	end, {
-		velo = c1, claro = 0.62,
-		acaba = function()
-			local alto = camino(1)
-			Vfx.halo(alto, 44, NARANJA, 0.6, 1.5)
-			Vfx.dibujo("EstFuegoEstalla", alto, 32, 0.95)
-			Vfx.rayos(alto, 6, 20, c1, 0.3)
-			E.brasas(alto, 14, 18, 1.5, c2)
-			sonido("explosion", alto, 1.3, 0.8)
-		end,
-	})
-	for i = 1, 4 do -- alas de calor que deja al subir
-		task.delay(i * 0.24, function()
-			local aqui = camino(i * 0.2)
-			Vfx.aro(aqui, ARRIBA, 5 + i, c1, 0.4)
-			E.brasas(aqui, 6, 5, 1, c2)
+	Vfx.dibujo("EstFuegoFenix", camino(), 46, 1.5, { veces = 22, z = 9, brillo = 1.2, crece = { 0.25, 0.9, 1, 1, 1, 0.95 }, sigue = camino })
+	for i = 1, 5 do -- cada aletazo suelta lumbre
+		task.delay(i * 0.27, function()
+			local aqui = camino()
+			Vfx.halo(aqui - ARRIBA * 5, 22, NARANJA, 0.3, 0.7)
+			E.brasas(aqui, 12, 5, 1.1, c2)
+			sonido("soplo", aqui, 1 + i * 0.08, 0.6)
 		end)
 	end
+	task.wait(1.48)
+	local alto = camino()
+	Vfx.halo(alto, 46, NARANJA, 0.6, 1.5)
+	E.golpe(alto, 32, 0.95)
+	Vfx.rayos(alto, 6, 20, c1, 0.3)
+	E.brasas(alto, 14, 18, 1.5, c2)
+	sonido("explosion", alto, 1.3, 0.8)
 end
 
 return Fuego
