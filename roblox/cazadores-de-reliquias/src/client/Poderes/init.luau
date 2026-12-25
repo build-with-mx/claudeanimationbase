@@ -10,7 +10,7 @@ export type Poder = {
 	ataques: { (Vfx.Datos) -> () },
 	cerca: ((Vfx.Datos) -> ())?,
 	cierre: (Vfx.Datos) -> (), -- lo que se suma en el cuarto golpe seguido
-	proyectil: ((p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3) -> Vuelo)?,
+	proyectil: ((p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3, combo: number) -> Vuelo)?, -- combo: qué golpe seguido es
 	explosion: ((pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3) -> ())?,
 	remate: (p: Vector3, c1: Color3, c2: Color3, dir: Vector3) -> (),
 }

@@ -156,7 +156,7 @@ local function bola(p: BasePart, tam: number, c1: Color3, c2: Color3): Poderes.V
 	return { mueve = function() end, acaba = function() end }
 end
 
-function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number, rework: number)
+function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number, rework: number, combo: number)
 	local f, suyo = Habilidades.Familias[familia], Poderes.de(familia)
 	if not f then
 		return
@@ -169,7 +169,7 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 	local forma = suyo and suyo.proyectil
 	vuelos[id] = {
 		cuerpo = base, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0,
-		suyo = if forma then forma(base, tam, rework, f.color, f.color2) else bola(base, tam, f.color, f.color2),
+		suyo = if forma then forma(base, tam, rework, f.color, f.color2, combo) else bola(base, tam, f.color, f.color2),
 	}
 end
 

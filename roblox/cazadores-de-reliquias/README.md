@@ -103,6 +103,27 @@ Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por 
 | **Armas** | Espada, Lanza, Martillo | | Hoja del Alba, Arco de Ra, Guadaña del Olvido | Katana del Dragón |
 | **Poderes** | Fuego, Hielo, Rayo | Guardián, Faraón, Eclipse | | Cosmos |
 
+### Cómo se ve cada una
+
+Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con su figura propia. El cuarto golpe seguido, el ataque 4 y el remate del Rework II son los más vistosos, y despertar una reliquia agrega cosas a sus cuatro ataques.
+
+| Familia | Su figura | En los ataques |
+|---|---|---|
+| ⚔️ Espada | La espada gigante | Tajos de oro con cola de brasa; el cuarto son dos cortes en X que rajan el piso. Corte giratorio con aro de filos, Estocada con corona de hojas, Luna cortante. Remate: la espada cae y se clava |
+| 🔱 Lanza | La falange de luz | Puntas de oro y violeta; el Barrido y la Lluvia hacen brotar cercas y coronas de lanzas con banderines. Remate: la cerca se cierra y cae la lanza gigante |
+| 🔨 Martillo | El martillo del titán | Rompe el piso en losas con lava entre las grietas. Remate: el martillo del cielo |
+| 🌅 Alba | La Hoja alada | Tajos que son alas; un sol tallado en oro cuyo rayo barre el piso (con Rework II, dos soles). Remate: la Hoja del Alba con las alas abiertas |
+| 🏹 Arco de Ra | El arco gigante y el Ojo de Ra | En cada tiro se tensa un arco de luz; el cuarto lanza un halcón. En la Lluvia, el Ojo de Ra dispara desde el cielo. Remate: el halcón cae en picada |
+| 🌘 Guadaña | La segadora | Medias lunas violetas con calaveras y almas; en Luna negra aparece la segadora delante de la luna. Remate: siega de lado a lado |
+| 🐉 Katana | El dragón entero | Zarpazos de jade y fauces que muerden; un dragón que ondula sube en la Espiral y sale volando en Dragón celeste (despierto, dos que se cruzan). Remate: cae en picada y asoma rugiendo |
+| 🔥 Fuego | El fénix | Llamaradas, anillo y meteoro. Remate: el fénix abre las alas |
+| ❄️ Hielo | El ciervo de escarcha | Picos y flor de hielo gigante. Remate: el ciervo |
+| ⚡ Rayo | El león | Relámpagos y una nube de tormenta que cubre el cielo. Remate: el león |
+| 🗿 Guardián | El coloso | Monolitos, puños de piedra que caen y el coloso con su rayo |
+| 💀 Faraón | La máscara y la calavera | Calaveras en llamas, tornado de arena con escarabajos y la máscara de oro con rayos en los ojos. Remate: la calavera gigante que ríe |
+| 🌑 Eclipse | El sol negro con ojo | Espinas, tentáculos y el eclipse que abre su ojo. Remate: dos manos de sombra |
+| 🌌 Cosmos | La galaxia | Noche estrellada, Saturno y una galaxia que se vuelve agujero negro y luego supernova |
+
 Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%): espada > lanza > martillo > espada; alba > guadaña > arco > alba; fuego > hielo > guardián > rayo > faraón > eclipse > fuego. Los de pase no tienen ventajas ni debilidades.
 
 ### Entre más rara, más fuerte y más difícil de abrir
@@ -334,7 +355,8 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
-| `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, cintas de luz, sellos, partículas |
+| `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, estampas de pie o tendidas, cintas de luz, sellos, partículas |
+| `src/client/Estampas.luau` | Lo que comparten las estampas de una familia: golpe, brote, tajo, aura, huella, sello, onda y su figura. Las pinta `modelos/estampas.py` |
 | `src/client/Pixel.luau`, `Mar.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen; `Mar` es el agua del Leviatán: olas, chorros, géiseres y el remolino |
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |
 | `src/client/Musica.luau` | Toca las canciones: las mezcla al cambiar de lugar y salta a la parte furiosa sin que se note el corte |

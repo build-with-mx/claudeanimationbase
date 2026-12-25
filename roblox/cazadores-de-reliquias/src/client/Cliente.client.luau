@@ -866,7 +866,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Pixel.proyectil(d.id, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.cubo)
 			return
 		end
-		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0)
+		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0, d.combo or 1)
 	end,
 	fin = function(d)
 		if not Pixel.terminar(d.id) then

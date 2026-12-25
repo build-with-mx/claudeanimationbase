@@ -399,10 +399,10 @@ local proyectiles: { Proyectil } = {}
 local siguienteId = 0
 
 -- `cubo`: si se ve como un cubo de piedra con luz (jefes de cuadritos), de qué color.
-function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> (), rework: number?, cubo: string?)
+function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> (), rework: number?, cubo: string?, combo: number?)
 	siguienteId += 1
 	table.insert(proyectiles, { id = siguienteId, a = a, pos = pos, dir = dir, velocidad = velocidad, queda = alcance, radio = radio, alChocar = alChocar })
-	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework, cubo = cubo })
+	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework, cubo = cubo, combo = combo })
 end
 
 -- ¿Hay a quien pegarle de cerca, sin una pared en medio? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
@@ -522,7 +522,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = radio, grande = grande, rework = rework })
 					repartir(enCirculo(a, centro, radio), centro)
 					remate(centro)
-				end, rework)
+				end, rework, nil, combo)
 			end
 			if h.golpes and i < h.golpes then
 				task.wait(h.intervalo or 0.3)

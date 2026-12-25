@@ -45,22 +45,6 @@ local function vuela(que: string, de: Vector3, a: Vector3, tam: number, t: numbe
 	end })
 end
 
--- Qué tiro del combo sigue: el dibujo de la flecha que vuela depende de él.
-local tiros: { { pos: Vector3, combo: number, hora: number } } = {}
-local function tiroDe(p: Vector3): number
-	local ahora = os.clock()
-	for i = #tiros, 1, -1 do
-		local x = tiros[i]
-		if ahora - x.hora > 1 then
-			table.remove(tiros, i)
-		elseif (x.pos - p).Magnitude < 12 then
-			table.remove(tiros, i)
-			return x.combo
-		end
-	end
-	return 1
-end
-
 local Arco = {}
 Arco.usa = { dibujos = Estampas.dibujos("Arco", "Flecha", "Halcon", "Taladro", "Aro", "Estalla", "Brota", "Aura", "Alas", "Queda", "Bocanada", "Estela", "Onda", "Sello", "Huella", "Ave", "Luz", "Cae", "Ojo") }
 table.insert(Arco.usa.dibujos, "FxCintaEnergia")
@@ -68,7 +52,6 @@ table.insert(Arco.usa.dibujos, "FxCintaFilo")
 Arco.ataques = {
 	-- Flecha de luz: en cada tiro aparece el arco de luz gigante, ya tensado, y suelta; el tercero son dos flechas y el cuarto un halcón
 	function(d: Vfx.Datos)
-		table.insert(tiros, { pos = d.pos, combo = d.combo, hora = os.clock() })
 		arcoDeLuz(d, if d.combo == 4 then 26 + d.rework else 19 + d.rework * 0.5)
 		task.wait(0.14)
 		Vfx.chispas(boca(d, 5), d.dir, 4, 44, 30, d.color2, d.color)
@@ -218,9 +201,8 @@ function Arco.cierre(d: Vfx.Datos)
 end
 
 -- La flecha se ve por detrás: nada atrás que la tape, sólo un hilo de luz
-function Arco.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
+function Arco.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3, combo: number)
 	local k = (0.8 + tam * 0.08) * (1 + rework * 0.1)
-	local combo = tiroDe(p.Position)
 	local dir, lado = p.CFrame.LookVector, p.CFrame.RightVector
 	local function una(que: string, mide: number, aparte: number): () -> ()
 		return Vfx.dibujo(que, p.Position, mide, 6, { veces = 20, z = 1, cabe = 0.85, brillo = BRILLO, cae = dir, sigue = function()
