@@ -31,9 +31,12 @@ function Estampas.de(familia: string, trato: Trato)
 		return azar:NextNumber() < 0.5
 	end
 	local E = {}
-	-- Copos que salen soplados, se hinchan y se apagan solos.
+	-- Copos que salen soplados, se hinchan y se apagan solos. `z`: menos de 0 = pasan por detrás de los dibujos.
+	local function copos(pos: Vector3, dir: Vector3, n: number, fuerza: number, abre: number, tam: number, t: number, z: number)
+		Vfx.motas(`Est{familia}Bocanada`, Vfx.hacia(pos, dir), { n = n, color = BLANCO, tam = { tam * 0.75, tam, tam * 1.1 }, vida = { t * 0.65, t }, vel = { fuerza * 0.35, fuerza }, abre = abre, freno = 3.2, sube = sube, giro = { -30, 30 }, alfa = { 0 }, brillo = brillo * 1.04, suma = 0, z = z })
+	end
 	function E.bocanadas(pos: Vector3, dir: Vector3, n: number, fuerza: number, abre: number, tam: number, t: number)
-		Vfx.motas(`Est{familia}Bocanada`, Vfx.hacia(pos, dir), { n = n, color = BLANCO, tam = { tam * 0.75, tam, tam * 1.1 }, vida = { t * 0.65, t }, vel = { fuerza * 0.35, fuerza }, abre = abre, freno = 3.2, sube = sube, giro = { -30, 30 }, alfa = { 0 }, brillo = brillo * 1.04, suma = 0 })
+		copos(pos, dir, n, fuerza, abre, tam, t, 0)
 	end
 	-- Cuadritos encendidos que flotan regados por ahí.
 	function E.brasas(pos: Vector3, radio: number, n: number, t: number, color: Color3?)
@@ -92,7 +95,7 @@ function Estampas.de(familia: string, trato: Trato)
 		E.huella(s, radio * 0.95, 2.6)
 		E.onda(s, radio * 1.5, 0.6)
 		Vfx.piso("FxAro", s, radio * 0.35, radio * 1.45, 0.42, c1, { brillo = 1.8, alto = 0.56 })
-		E.bocanadas(p - ARRIBA * radio * 0.3, ARRIBA, 7, radio * 4.2, 82, radio * 0.62, 0.95)
+		copos(p - ARRIBA * radio * 0.3, ARRIBA, 7, radio * 4.2, 82, radio * 0.62, 0.95, if trato.derecho then -radio * 1.2 else 0) -- si tiene cara, no se la tapan
 		E.brasas(s + ARRIBA * 2, radio * 1.5, 18, 1.6, c2)
 	end
 	-- La figura de la familia, de pie en `s`, tan grande como quepa en la pantalla (hasta `alto`). Devuelve dónde quedó y cuánto mide.

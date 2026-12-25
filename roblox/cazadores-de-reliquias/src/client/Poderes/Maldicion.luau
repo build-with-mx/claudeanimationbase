@@ -175,7 +175,10 @@ Maldicion.ataques = {
 		E.quedan(s, r * 0.9, 5, 1.6)
 		Vfx.alumbra(s + ARRIBA * 8, 56, PALIDO, 5, 1.6)
 		arena(s, 8, r * 0.8)
-		manos(s, r * 0.5, 3 + d.rework, 12.5, 0.95, azar:NextNumber(0, 6), 0.05) -- las manos atrapan lo que quedó dentro
+		for i = 1, 3 + d.rework do -- las manos atrapan lo que quedó dentro, sin tapar la cara
+			local a = math.atan2(d.dir.Z, d.dir.X) + ((i - 1) / (2 + d.rework) * 2 - 1) * 1.7
+			task.delay(i * 0.05, E.columna, s + V(math.cos(a), 0, math.sin(a)) * r * 0.8, 12.5, 0.95)
+		end
 		sonido("explosion", s, 0.8, 1)
 		sonido("chillido", s, 0.7, 0.7)
 		sacudir(1, s)

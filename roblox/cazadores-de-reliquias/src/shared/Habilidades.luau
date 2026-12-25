@@ -36,7 +36,7 @@ Habilidades.Familias = {
 		habilidades = {
 			{ nombre = "Tajo", icono = "🗡️", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo rápido" },
 			{ nombre = "Corte giratorio", icono = "🌀", forma = "circulo", dano = 13, energia = 20, espera = 6, alcance = 0, radio = 13, pose = "Giro", retraso = 0.12, golpes = 2, intervalo = 0.22, efecto = "empujar", texto = "Giras golpeando dos veces a tu alrededor" },
-			{ nombre = "Estocada veloz", icono = "💨", forma = "embestida", dano = 24, energia = 20, espera = 7, alcance = 34, radio = 6, pose = "Estocada", texto = "Envuelto en una espada gigante, los atraviesas" },
+			{ nombre = "Estocada veloz", icono = "💨", forma = "embestida", dano = 24, energia = 20, espera = 7, alcance = 34, radio = 6, pose = "Estocada", texto = "Te vuelves luz: los cortes llegan después" },
 			{ nombre = "Luna cortante", icono = "🌙", forma = "proyectil", dano = 34, energia = 32, espera = 11, alcance = 90, radio = 6, pose = "TajoFuerte", retraso = 0.25, velocidad = 85, efecto = "lento", duracion = 1.5, texto = "Una luna de luz que rompe el piso y frena" },
 		},
 	},

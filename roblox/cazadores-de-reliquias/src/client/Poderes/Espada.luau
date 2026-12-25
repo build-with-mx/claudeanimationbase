@@ -1,47 +1,73 @@
 --!strict
--- Espada: tajos de oro y brasa que parten el piso, la espada gigante que atraviesa y la luna que arranca piedras al volar.
+-- Espada: tajos limpios de oro y brasa que terminan en X, el giro que barre el piso y hace brotar hojas, la estocada que se vuelve luz y
+-- después parte el aire de lado a lado, la luna que va rajando la tierra y la espada gigante que cae sobre el vencido.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
+local Cine = require(Cliente:WaitForChild("Cine"))
+local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
 local V, A = Vector3.new, CFrame.Angles
-local ARRIBA = Vector3.new(0, 1, 0)
-local ORO, BLANCO = Color3.fromRGB(255, 186, 60), Color3.new(1, 1, 1)
+local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
+local ORO, BRASA, CLARO, LUMBRE = Color3.fromRGB(255, 186, 60), Color3.fromRGB(228, 74, 24), Color3.fromRGB(255, 235, 164), Color3.fromRGB(214, 92, 16)
+local TARDE = Color3.fromRGB(236, 206, 182)
 local TIERRA = Vfx.TIERRA
+local ROCAS = { "Roca1", "Roca2", "Roca3" }
 
-local chispas, rachas, corte, polvo = Vfx.chispas, Vfx.rachas, Vfx.corte, Vfx.polvo
+local E = Estampas.de("Espada", { luz = LUMBRE, vivo = CLARO, hondo = BRASA, sube = -9, brillo = 1 })
+
+-- Un corte recto que se abre en dos: `giro` en grados.
+local function corte(p: Vector3, tam: number, giro: number, t: number, z: number)
+	Vfx.dibujo("EstEspadaCorte", p, tam, t, { z = z, giro = giro, brillo = 1, cabe = 0.6 })
+end
+-- Los dos cortes en X.
+local function cruz(p: Vector3, tam: number, t: number, z: number)
+	Vfx.halo(p, tam * 1.15, LUMBRE, t * 0.6, 1.2)
+	Vfx.dibujo("EstEspadaCruz", p, tam, t, { z = z, espejo = azar:NextNumber() < 0.5, brillo = 1 })
+end
+-- El piso cortado, suelto (sin pasar por `E.huella`, que va más grande).
+local function rajada(p: Vector3, r: number, t: number)
+	Vfx.piso("EstEspadaHuella", Vfx.suelo(p), r * 0.4, r, t, BLANCO, { entra = 0.07, brillo = 1, suma = 0, alfa = { 0, 0, 0, 0.3, 1 }, giro = azar:NextNumber(0, 6), alto = 0.3 })
+end
+local function piedras(s: Vector3, n: number, radio: number)
+	Vfx.vuelan(ROCAS, Vfx.suelo(s) + ARRIBA * 0.5, n, radio, 0.45, 0.6, { tinte = TIERRA })
+	Vfx.polvo(s, n + 1, radio * 0.6)
+end
 
 local Espada = {}
-Espada.usa = {}
+Espada.usa = { dibujos = Estampas.dibujos("Espada", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Corte", "Cruz", "Proa", "Gigante") }
 Espada.ataques = {
-	-- Tajo: cada golpe seguido sale de otro lado
+	-- Tajo: de un lado, del otro y de arriba abajo
 	function(d: Vfx.Datos)
 		local lado = Vfx.otroLado(d)
-		local ladeo = if d.combo == 3 then 14 elseif d.combo >= 4 then 58 else 40
-		task.wait(0.06)
-		local base = Vfx.alzado(d, ladeo * lado)
-		Vfx.tajo(base, d.alcance * 0.92, -92 * lado, 96 * lado, 5, d.color, d.color2, 0.3, { entra = 0.08 })
+		local alto = d.combo == 3
+		task.wait(0.05)
+		local r, c = d.alcance * 0.92, Vfx.centroDe(d)
+		E.tajo(d, lado, r, if alto then 62 else 16, 0.42)
 		if d.rework > 0 then -- despierta: lo cruza un segundo corte
-			task.delay(0.07, function()
-				Vfx.tajo(Vfx.mirando(d, -40 * lado), d.alcance * 0.98, 76 * lado, -80 * lado, 2.6 + d.rework * 0.5, BLANCO, d.color2, 0.24, { entra = 0.08 })
+			task.delay(0.08, function()
+				E.tajo(d, -lado, r * 1.08, if alto then 20 else 48, 0.36)
 			end)
 		end
-		local c = Vfx.centroDe(d)
-		corte(c + d.dir * 6.5, d.alcance * 1.15, if d.combo == 3 then 45 elseif lado > 0 then 90 else 0, d.color, 0.24)
-		local punta = base * (A(0, math.rad(50 * lado), 0) * V(0, 0, -d.alcance * 0.85))
-		Vfx.estrella(punta, 3.6 + d.rework, d.color, 0.18)
-		chispas(c + d.dir * 6, d.dir + base.RightVector * -lado * 0.7, 6 + d.rework * 2, 46, 28, d.color, d.color2)
-		rachas(c + d.dir * 4, d.dir, 2, 5, 26, 24, d.color)
+		task.wait(0.05)
+		local p = c + d.dir * r * 0.95
+		corte(p, 8 + d.rework * 1.5 + (if alto then 3 else 0), if alto then 84 else lado * 32, 0.32, -0.5)
+		if alto then
+			rajada(p, 4 + d.rework * 0.6, 0.8)
+		end
+		Vfx.halo(p, 9, LUMBRE, 0.2, 0.9)
+		Vfx.chispas(p, d.dir + ARRIBA * 0.2, 5 + d.rework * 2, 46, 34, d.color, d.color2)
 		sonido("tajo", d.pos, 1.05 + azar:NextNumber(0, 0.2))
 		if d.combo % 2 == 0 then
 			sonido("filo", d.pos, 1.6, 0.4)
 		end
 	end,
-	-- Corte giratorio: dos aros de filo que barren todo alrededor
+	-- Corte giratorio: dos vueltas; en la primera barre el filo, en la segunda además brotan hojas alrededor
 	function(d: Vfx.Datos)
 		local r = d.radio
-		Vfx.piso("FxSelloEspada", d.pos, 1.5, r * 0.75, 0.9, d.color, { entra = 0.22, gira = 1.6, brillo = 1.6 })
+		E.aura(d, 10, 0.4)
+		E.sello(Vfx.suelo(d.pos), 2, r * 0.66, 1, 1.6)
 		if d.rework > 0 then -- despierta: giran con ella espadas gigantes de luz
 			local espadas = {}
 			for i = 1, 2 + d.rework do
@@ -58,192 +84,226 @@ Espada.ataques = {
 				end
 			end)
 		end
+		task.wait(0.08)
 		for i = 0, 1 do
 			local c = Vfx.centroDe(d)
 			local s = Vfx.suelo(c)
-			local inicio = azar:NextNumber(0, 360)
-			Vfx.tajo(Vfx.mirando(d, if i == 0 then 9 else -11), r * (0.88 + i * 0.1), inicio, inicio + 345, 4.4 + i, d.color, d.color2, 0.34, { entra = 0.16, barre = 0.8, crece = 1.12 })
-			Vfx.piso("FxAro", s, r * 0.3, r * 1.12, 0.36, d.color2, { brillo = 1.9 })
-			Vfx.piso("FxOndas", s, r * 0.4, r * 1.2, 0.5, d.color, { brillo = 1.2, alto = 0.56 })
-			for k = 1, 5 do
-				local fuera = A(0, k / 5 * math.pi * 2 + i, 0).LookVector
-				rachas(c + fuera * r * 0.55, fuera, 1, 7, 30, 10, d.color)
-				chispas(c + fuera * r * 0.7, fuera + V(-fuera.Z, 0.2, fuera.X), 2 + d.rework, 52, 16, d.color, d.color2)
+			local giro = azar:NextNumber(0, 6)
+			E.tajo(d, if i == 0 then 1 else -1, r * (0.62 + i * 0.06), if i == 0 then 9 else 5, 0.44)
+			E.onda(s, r * (1.15 + i * 0.1), 0.5)
+			for k = 1, 5 do -- el filo va pegando todo alrededor
+				local a = giro + k / 5 * math.pi * 2
+				local fuera = V(math.cos(a), 0, math.sin(a))
+				task.delay(k * 0.022, function()
+					corte(s + fuera * r * 0.82 + ARRIBA * azar:NextNumber(1.6, 3.6), 7.5 + d.rework, azar:NextNumber(-60, 60), 0.32, 0)
+				end)
+				Vfx.chispas(c + fuera * r * 0.7, fuera + V(-fuera.Z, 0.2, fuera.X), 2 + d.rework, 52, 16, d.color, d.color2)
 			end
-			polvo(s, 8, r * 0.5)
-			Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, s + ARRIBA * 0.5, 4, r, 0.4, 0.55, { tinte = TIERRA })
+			piedras(s, 4, r * 0.8)
 			sonido("filo", d.pos, 0.85 + i * 0.2)
 			sonido("viento", d.pos, 1.7, 0.5)
-			sacudir(0.25 + i * 0.15, s)
+			sacudir(0.25 + i * 0.2, s)
+			if i == 1 then
+				E.huella(s, r * 0.85, 1.7)
+				local n = 5 + d.rework
+				for k = 1, n do
+					local a = giro + k / n * math.pi * 2
+					task.delay(k * 0.015, E.columna, s + V(math.cos(a), 0, math.sin(a)) * r * 0.95, 9 + d.rework + (k % 2) * 2, 0.8)
+				end
+				sonido("golpazo", s, 1.4, 0.6)
+			end
 			task.wait(0.22)
 		end
 	end,
-	-- Estocada veloz: una espada gigante de luz la envuelve; después, el camino se llena de cortes
+	-- Estocada veloz: se vuelve una corona de filo; los cortes llegan después y al final uno enorme parte el aire de lado a lado
 	function(d: Vfx.Datos)
 		local fin = d.pos + d.dir * d.largo
-		Vfx.fogonazo(d.pos, 6, d.color2, 0.24)
-		polvo(d.pos, 6, 4)
-		Vfx.lanza("Espada", CFrame.lookAt(d.pos - d.dir * 4, fin) * A(0, 0, math.pi / 2), CFrame.lookAt(fin - d.dir * 4, fin + d.dir * 9) * A(0, 0, math.pi / 2), 2.3 + d.rework * 0.3, 0.2, {
-			color = d.color, velo = ORO, claro = 0.4, estilo = Enum.EasingStyle.Linear, queda = 0.08,
-		})
-		Vfx.raya("FxCintaViento", d.pos - d.dir * 3, fin, 9, d.color, 0.42, { entra = 0.16, veces = 1.5, corre = -2.5, brillo = 1.8, w0 = 0.4 })
-		Vfx.raya("FxCintaFilo", d.pos, fin + d.dir * 3, 5, d.color2, 0.4, { entra = 0.17, brillo = 2.2, w0 = 0.2 })
-		Vfx.raya("FxCintaFilo", d.pos, fin + d.dir * 4, 2, BLANCO, 0.3, { entra = 0.17, brillo = 3, w0 = 0.2 })
-		for i = 1, 4 do
-			task.delay(i * 0.035, function()
-				local p = d.pos + d.dir * (d.largo * i / 4.4)
-				Vfx.aro(p, d.dir, 3 + i * 0.8, if i % 2 == 0 then d.color else d.color2, 0.32)
-				rachas(p, d.dir, 1, 6, 20, 30, d.color)
-			end)
-		end
+		local costado = V(-d.dir.Z, 0, d.dir.X)
+		E.golpe(d.pos - d.dir * 1.5, 9, 0.4, -1)
+		E.onda(Vfx.suelo(d.pos), 8, 0.4)
+		Vfx.polvo(d.pos, 6, 4)
+		local quita = Vfx.dibujo("EstEspadaProa", d.pos, 16.5 + d.rework, 0.32, { veces = 24, z = 0.6, cabe = 0.95, brillo = 1, sigue = function()
+			return Vfx.centroDe(d) + ARRIBA * 0.6
+		end })
+		Vfx.raya("FxCintaFilo", d.pos, fin + d.dir * 3, 5, LUMBRE, 0.42, { entra = 0.17, brillo = 1.8, w0 = 0.2 })
+		Vfx.raya("FxCintaFilo", d.pos, fin + d.dir * 4, 1.8, BLANCO, 0.3, { entra = 0.17, brillo = 2.6, w0 = 0.2 })
 		sonido("soplo", d.pos, 1.3)
 		sonido("filo", d.pos, 1.1)
-		task.wait(0.2)
+		task.wait(0.19)
 		local n = 5 + d.rework * 2
-		for i = 1, n do -- cortes que revientan por el camino
-			local p = d.pos + d.dir * (d.largo * (i - 0.3) / n) + V(azar:NextNumber(-1, 1), azar:NextNumber(-0.6, 1.4), azar:NextNumber(-1, 1)) * 1.2
-			corte(p, d.radio * azar:NextNumber(1.7, 2.3), azar:NextNumber(0, 360), if i % 3 == 0 then BLANCO else d.color, 0.26)
-			chispas(p, ARRIBA + d.dir * 0.4, 3, 34, 80, d.color, d.color2)
+		for i = 1, n do -- cortes a un lado y al otro, por donde pasó
+			local p = d.pos + d.dir * (d.largo * (i - 0.3) / n) + costado * (if i % 2 == 0 then 1 else -1) * azar:NextNumber(1.5, d.radio * 0.6) + ARRIBA * azar:NextNumber(-0.6, 2.4)
+			Vfx.dibujo("EstEspadaCorte", p, d.radio * azar:NextNumber(1.5, 2), 0.36, { giro = azar:NextNumber(-80, 80), brillo = 1, cabe = 0.42 })
+			Vfx.chispas(p, ARRIBA + d.dir * 0.4, 3, 34, 80, d.color, d.color2)
 			if i % 2 == 0 then
 				sonido("filo", p, 1.3 + i * 0.08, 0.5)
 			end
-			task.wait(0.022)
+			task.wait(0.02)
 		end
-		Vfx.fogonazo(fin, 10 + d.rework * 2, d.color, 0.32)
-		Vfx.motas("FxRayos", CFrame.new(fin), { n = 1, color = d.color2, tam = { 8, 17 }, vida = { 0.24 }, giro = { 0, 360 }, brillo = 2.2, z = 1 })
-		Vfx.piso("FxGrietas", fin, 2, 7, 1, d.color2, { entra = 0.1, brillo = 2.6, alfa = { 0, 0.1, 0.5, 1 }, giro = azar:NextNumber(0, 6) })
+		quita()
+		local s = Vfx.suelo(fin)
+		local p = fin + d.dir * 7 + ARRIBA * 2.4
+		Cine.fogonazo(CLARO, 0.1)
+		Vfx.dibujo("EstEspadaCorte", p, 46, 0.66, { giro = azar:NextNumber(-7, 7), brillo = 1, z = 0.4, cabe = 2.4 }) -- de orilla a orilla de la pantalla
+		E.golpe(p, 13 + d.rework * 1.5, 0.55, -1)
+		E.huella(s + d.dir * 3, d.radio * 1.2, 1.8)
+		E.onda(s, d.radio * 1.8, 0.45)
+		E.bocanadas(p, d.dir + ARRIBA * 0.4, 5 + d.rework, 40, 70, 3.4, 0.6)
+		if d.rework > 0 then -- despierta: además brotan hojas donde termina
+			for i = -1, 1, 2 do
+				E.columna(s + costado * i * d.radio * 1.2 + d.dir * 4, 9.5 + d.rework * 1.5, 0.8)
+			end
+		end
+		piedras(fin + d.dir * 3, 5, 6)
+		Vfx.chispas(p, costado, 6, 90, 14, d.color, d.color2)
+		Vfx.chispas(p, -costado, 6, 90, 14, d.color, d.color2)
 		sonido("golpazo", fin, 1.3, 0.7)
-		sacudir(0.35, fin)
+		sonido("filo", fin, 0.7)
+		sacudir(0.45, fin)
 	end,
-	-- Luna cortante: junta luz en la hoja y suelta un corte enorme
+	-- Luna cortante: junta luz en la hoja y suelta un corte enorme que sale volando
 	function(d: Vfx.Datos)
-		Vfx.piso("FxSelloEspada", d.pos, 9, 4, 0.5, d.color, { entra = 0.24, gira = 2.4, brillo = 1.8, alfa = { 0.6, 0.1, 0.2, 1 } })
-		for i = 1, 8 do -- luz que se junta
+		local s = Vfx.suelo(d.pos)
+		Cine.oscurecer(s, TARDE, 1.3)
+		E.aura(d, 11, 0.45)
+		E.sello(s, 10, 6, 0.9, 2.4)
+		for i = 1, 7 do -- luz que se junta
 			local fuera = azar:NextUnitVector() * V(1, 0.6, 1)
 			Vfx.raya("FxRaya", d.pos + fuera * 9, d.pos + fuera * 1.5 + ARRIBA * 2, 1.1, d.color, 0.1, { entra = 0.14 + i * 0.01, w0 = 0.2 })
 		end
-		Vfx.halo(d.pos + ARRIBA * 2, 9, d.color2, 0.28, 1.4)
 		sonido("succion", d.pos, 1.6, 0.6)
-		task.wait(0.2)
+		task.wait(0.19)
 		local c = Vfx.centroDe(d)
-		Vfx.tajo(Vfx.mirando(d, 66), 11.5, -100, 104, 6, d.color, d.color2, 0.34, { entra = 0.09, brillo = 1.2 })
+		E.tajo(d, 1, 11.5, 58, 0.5)
 		if d.rework > 0 then
-			Vfx.tajo(Vfx.mirando(d, -52), 11, 100, -104, 4, BLANCO, d.color2, 0.3, { entra = 0.09 })
+			E.tajo(d, -1, 11, 52, 0.44)
 		end
-		Vfx.fogonazo(c + d.dir * 6, 10 + d.rework * 2, d.color, 0.28)
-		Vfx.crater(c + d.dir * 7, 3.6, d.color2, TIERRA, 0.8)
-		chispas(c + d.dir * 6, d.dir, 14, 80, 36, d.color, d.color2)
-		rachas(c + d.dir * 5, d.dir, 4, 8, 46, 34, d.color)
+		local costado = V(-d.dir.Z, 0, d.dir.X)
+		local p = c + d.dir * 9
+		Vfx.halo(p + ARRIBA * 1.5, 18, LUMBRE, 0.3, 1.1) -- sin estallido enfrente: lo que se tiene que ver es la luna
+		E.huella(Vfx.suelo(p), 6.5, 1.5)
+		E.onda(Vfx.suelo(c), 13, 0.45)
+		E.bocanadas(p, d.dir, 4 + d.rework, 44, 34, 3.4, 0.6)
+		for i = -1, 1, 2 do -- el aire se abre a los lados
+			corte(p + costado * i * 6 + ARRIBA * 1.5, 11 + d.rework, i * 64, 0.42, 0)
+		end
+		piedras(p, 6, 6)
+		Vfx.chispas(p, d.dir, 12, 80, 36, d.color, d.color2)
 		sonido("filo", d.pos, 0.7, 1.4)
 		sonido("golpazo", d.pos, 1.2, 0.8)
 		sacudir(0.5, d.pos)
 	end,
 }
 
--- Cuarto golpe seguido: dos cortes enormes en cruz que parten el piso
+-- Cuarto golpe seguido: dos cortes enormes en X que parten el piso
 function Espada.cierre(d: Vfx.Datos)
 	local c = Vfx.centroDe(d)
 	local r = math.clamp(d.alcance * 1.05, 10, 16)
-	Vfx.tajo(Vfx.alzado(d, 52), r, -96, 96, 6, d.color, d.color2, 0.34, { entra = 0.08, brillo = 1.1, crece = 1.14 })
-	Vfx.tajo(Vfx.alzado(d, -52), r * 0.97, 98, -98, 4.4, BLANCO, d.color, 0.3, { entra = 0.1, crece = 1.14 })
-	local p = c + d.dir * r * 0.72
-	corte(p, r * 1.5, 0, d.color, 0.28)
-	corte(p, r * 1.5, 90, d.color2, 0.3)
-	Vfx.estrella(p, r * 0.9, d.color, 0.24)
-	Vfx.crater(p, 3.8, d.color2, TIERRA, 0.7)
-	chispas(p, d.dir + ARRIBA * 0.3, 14, 70, 40, d.color, d.color2)
-	rachas(p, d.dir, 3, 8, 40, 30, d.color)
+	local costado = V(-d.dir.Z, 0, d.dir.X)
+	local p = c + d.dir * r * 0.95
+	local s = Vfx.suelo(p)
+	cruz(p + ARRIBA * 1.4, r * 2 + d.rework * 2, 0.7, 0)
+	E.huella(s, 6.5, 1.6)
+	E.onda(s, 12, 0.42)
+	E.bocanadas(p, d.dir + ARRIBA * 0.5, 4, 34, 60, 3.2, 0.6)
+	if d.rework > 0 then -- despierta: brota una hoja a cada lado
+		for i = -1, 1, 2 do
+			E.columna(s + costado * i * 7 + d.dir * 1.5, 9 + d.rework * 1.5, 0.8)
+		end
+	end
+	piedras(p, 5, 6)
+	Vfx.chispas(p, d.dir + ARRIBA * 0.3, 10, 70, 40, d.color, d.color2)
 	sonido("golpazo", p, 1.15, 0.9)
 	sonido("filo", p, 0.75)
-	sacudir(0.35, p)
+	sacudir(0.4, p)
 end
 
-function Espada.explosion(pos: Vector3, radio: number, _grande: boolean, c1: Color3, c2: Color3)
-	corte(pos, radio * 3.2, 0, c1, 0.34)
-	corte(pos, radio * 3.2, 90, c2, 0.36)
-	Vfx.fogonazo(pos, radio * 1.6, c1, 0.34)
-	Vfx.crater(pos, radio * 0.95, c2, TIERRA, 0.8)
-	Vfx.piso("FxAro", pos, 2, radio * 1.4, 0.4, c1, { brillo = 2 })
-	chispas(pos, ARRIBA, 16, 70, 80, c1, c2)
-	rachas(pos, ARRIBA, 3, 8, 30, 90, c1)
+function Espada.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3)
+	local s = Vfx.suelo(pos)
+	cruz(pos + ARRIBA * radio * 0.4, radio * 3.3, 0.8, 1)
+	E.huella(s, radio * 1.1, 1.8)
+	E.onda(s, radio * 1.9, 0.5)
+	E.bocanadas(pos, ARRIBA, 5, 34, 80, 3.4, 0.7)
+	E.brasas(s + ARRIBA, radio * 1.4, 10, 1.2, c2)
+	piedras(pos, 4, radio)
+	Vfx.chispas(pos, ARRIBA, 12, 70, 80, c1, c2)
+	if grande then
+		local giro = azar:NextNumber(0, 6)
+		for i = 1, 4 do
+			local a = giro + i / 4 * math.pi * 2
+			task.delay(i * 0.02, E.columna, s + V(math.cos(a), 0, math.sin(a)) * radio * 1.1, 10.5, 0.8)
+		end
+	end
 	sonido("golpazo", pos, 1, 1)
 	sonido("filo", pos, 0.8)
 	sacudir(0.5, pos)
 end
 
--- La luna: tres medias lunas de luz, una dentro de otra, que van raspando el piso
+-- La luna: media luna de filo que va rajando el piso y levantando piedras
 function Espada.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
-	local k = tam / 6.6
-	local lunas = { Vfx.cuerpo("Luna", c1), Vfx.cuerpo("Luna", c2), Vfx.cuerpo("Luna", c2) }
-	local cruz = if rework > 0 then { Vfx.cuerpo("Luna", c1:Lerp(c2, 0.5)) } else {}
-	Vfx.cola(p, "FxCintaFilo", 11 * k, c1, c2, 0.24, true)
-	Vfx.cola(p, "FxCintaViento", 17 * k, c2, c2, 0.36, true)
-	Vfx.prende(p, CFrame.new(0, 0, 1), "FxRaya", { cada = 40, color = c2, color2 = c1, tam = { 1.7, 1.2, 0 }, vida = { 0.2, 0.45 }, vel = { 6, 24 }, abre = 180, cae = 10, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -0.8 }, brillo = 3, suma = 1 })
-	local desde, lleva = 0, 0
+	local k = 0.9 + tam * 0.05 -- tam = 2 siempre
+	-- sin copos por detrás: vista por la espalda, su propia cola la taparía
+	local function vuela(mide: number, z: number, espejo: boolean): () -> ()
+		return Vfx.dibujo("EstEspadaBola", p.Position, mide, 6, { veces = 20, z = z, cabe = 0.85, espejo = espejo, brillo = 1, sigue = function()
+			return p.Position + ARRIBA * 2
+		end })
+	end
+	local quita = vuela(22 * k, 1.5, false)
+	local otra = if rework > 0 then vuela(20 * k, 1, true) else nil -- despierta: vuelan dos, cruzadas
+	Vfx.cola(p, "FxCintaFilo", 9 * k, LUMBRE, BRASA, 0.24, true)
+	Vfx.prende(p, CFrame.new(0, 0, 1), "FxCuadritos", { cada = 26, color = c1, color2 = c2, tam = { 1, 0.8, 0 }, vida = { 0.25, 0.5 }, vel = { 4, 16 }, abre = 180, cae = 20, brillo = 2.1, suma = 0.6 })
+	local desde = 0
 	return {
-		mueve = function(cf: CFrame, giro: number, avance: number)
-			local late = 1 + math.sin(giro * 1.7) * 0.05
-			for i, x in lunas do -- las de color se abren hacia atrás desde el filo, como una cuña
-				local abre = (i // 2) * 0.24 * (if i % 2 == 0 then 1 else -1)
-				Vfx.colocar(x, cf * A(0, 0, math.rad(38)) * CFrame.new(0, 0, (i // 2 - 3.5) * k) * A(abre, 0, 0) * CFrame.new(0, 0, 10 * k), V(late, 1, 1) * k * (1 - i // 2 * 0.06))
-			end
-			for i, x in cruz do
-				Vfx.colocar(x, cf * A(0, 0, math.rad(-52)) * CFrame.new(0, i * 0.06, 8 * k), V(1, 1, late) * k * 0.92)
-			end
-			lleva += avance
+		mueve = function(cf: CFrame, _giro: number, avance: number)
 			desde += avance
-			if desde > 6.5 then -- va partiendo el piso y levantando piedras
+			if desde > 7 then
 				desde = 0
-				local q = cf.Position + cf.RightVector * azar:NextNumber(-2.5, 2.5)
+				local q = cf.Position + cf.RightVector * azar:NextNumber(-2, 2)
 				if q.Y < 7 then
-					Vfx.piso("FxGrietas", q, 1.5, 4.4, 0.8, c2, { entra = 0.08, brillo = 2.6, alfa = { 0, 0.2, 0.6, 1 }, giro = azar:NextNumber(0, 6) })
-					Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, Vfx.suelo(q) + ARRIBA * 0.5, 2, 4.5, 0.42, 0.5, { tinte = TIERRA })
-					polvo(q, 3, 2.5)
+					rajada(q, 4.6 * k, 1)
+					Vfx.vuelan(ROCAS, Vfx.suelo(q) + ARRIBA * 0.5, 2, 4.5, 0.42, 0.5, { tinte = TIERRA })
 				end
 			end
 		end,
 		acaba = function()
-			for _, x in lunas do
-				Vfx.quita(x)
-			end
-			for _, x in cruz do
-				Vfx.quita(x)
+			quita()
+			if otra then
+				otra()
 			end
 		end,
 	}
 end
 
--- Remate: caen cuatro espadas gigantes y al final la mayor, que parte el piso
+-- Remate: el corte en X lo suspende, brotan hojas a los lados y del cielo cae la espada gigante
 function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	local s = Vfx.suelo(p)
-	Vfx.piso("FxSelloEspada", s, 3, 13, 1.7, c1, { entra = 0.2, gira = 0.8, brillo = 2, alfa = { 0, 0.1, 0.15, 1 } })
-	Vfx.estrella(s + ARRIBA * 3, 12, c1, 0.3)
-	local a0 = math.atan2(dir.Z, dir.X) + math.pi / 4
-	for i = 0, 3 do
-		task.delay(0.06 + i * 0.05, function()
-			local fuera = V(math.cos(a0 + i * math.pi / 2), 0, math.sin(a0 + i * math.pi / 2))
-			Vfx.clava("Espada", s + fuera * 8, 1.5, fuera, { color = c1, velo = ORO, ladeo = 0.16, queda = 0.95 })
-			Vfx.crater(s + fuera * 8, 3, c2, TIERRA, 0.8)
-			sonido("filo", s, 1 + i * 0.1, 0.7)
+	local cam = workspace.CurrentCamera
+	local der = if cam then cam.CFrame.RightVector else V(-dir.Z, 0, dir.X)
+	E.sello(s, 3, 13, 2.2, 0.8)
+	cruz(s + ARRIBA * 5, 20, 0.6, 1)
+	Vfx.chispas(s + ARRIBA * 4, ARRIBA, 10, 60, 80, c1, c2)
+	sonido("filo", s, 0.9)
+	sonido("ascenso", p, 1.4, 0.5)
+	for i, x in { -1, 1, -1.6, 1.6 } do -- más chicas que la que viene, y a los lados: no la tapan
+		task.delay(0.1 + i * 0.045, function()
+			E.columna(s + der * x * 12 + dir * (if i > 2 then 5 else -1), if i > 2 then 8 else 10, 1.1)
+			sonido("filo", s, 1 + i * 0.1, 0.6)
 		end)
 	end
-	task.delay(0.34, function()
-		Vfx.clava("Espada", s, 3, dir, {
-			color = c1, velo = ORO, queda = 0.75,
-			alLlegar = function()
-				Vfx.pilar(s, 3.4, 70, c1, c2, 0.5)
-				Vfx.fogonazo(s + ARRIBA * 4, 16, c1, 0.4)
-				Vfx.crater(s, 10, c2, TIERRA, 0.9)
-				Vfx.piso("FxAro", s, 4, 19, 0.5, c1, { brillo = 2.2 })
-				chispas(s + ARRIBA, ARRIBA, 20, 90, 70, c1, c2)
-				polvo(s, 10, 8)
-				sonido("golpazo", s, 0.7, 1.4)
-				sonido("derrumbe", s, 1.2, 0.7)
-				sacudir(0.9, s)
-			end,
-		})
-	end)
-	sonido("ascenso", p, 1.4, 0.5)
+	task.wait(0.32)
+	local lugar, mide = E.figura("Gigante", s + dir, 33, 1.9, { z = 2.5, ritmo = 0.85 })
+	task.wait(0.17)
+	Cine.fogonazo(CLARO, 0.12)
+	E.golpe(lugar + ARRIBA * mide * 0.36, mide * 1.35, 0.8, -4)
+	E.onda(s, 20, 0.6)
+	E.huella(s, 10.5, 2.1)
+	E.bocanadas(s + dir * 4 + ARRIBA * 2, ARRIBA, 6, 44, 80, 4, 0.8)
+	E.brasas(s + ARRIBA * 2, 14, 14, 1.5, c2)
+	piedras(s, 8, 9)
+	Vfx.alumbra(s + ARRIBA * 8, 50, CLARO, 4, 0.9)
+	sonido("golpazo", s, 0.7, 1.4)
+	sonido("derrumbe", s, 1.2, 0.7)
+	sacudir(0.9, s)
 end
 
 return Espada
