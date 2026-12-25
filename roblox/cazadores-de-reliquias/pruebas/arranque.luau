@@ -174,7 +174,7 @@ for _, t in { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Ajus
 	M.avanzar(0.1)
 end
 revisar("Se abren todas las pestañas del menú", #abiertas == 7, table.concat(abiertas, ", "))
-revisar("En el juego publicado no existe la pestaña de pruebas ni su canal", M.tocarNombre(j, "Pruebas") == nil and M.servicios.ReplicatedStorage.Remotos:FindFirstChild("Probar") == nil)
+revisar("En el juego publicado un jugador no ve la pestaña de pruebas", M.tocarNombre(j, "Pruebas") == nil and atr(j, "Prueba") == nil)
 M.pulsar(j, "Menu")
 for _, modo in { "Gamepad", "KeyboardAndMouse", "Touch" } do
 	M.servicios.UserInputService.PreferredInput = M.Enum.PreferredInput[modo]

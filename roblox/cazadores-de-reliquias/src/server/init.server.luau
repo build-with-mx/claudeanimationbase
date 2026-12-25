@@ -25,6 +25,6 @@ Escondidas.iniciar(mapa)
 Viajes.iniciar(mapa)
 Lava.iniciar()
 Pases.iniciar()
-Pruebas.iniciar(mapa) -- sólo hace algo dentro de Studio
+Pruebas.iniciar(mapa) -- sólo le sirven a quien hizo el juego
 Jugadores.iniciar()
 print("[Reliquias] Mundo listo")

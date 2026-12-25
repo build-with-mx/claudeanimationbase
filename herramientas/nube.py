@@ -142,6 +142,7 @@ class Juego:
             return archivo
         nota += '<Item class="ServerStorage" referent="RBXPROPIO"><Properties><string name="Name">ServerStorage</string></Properties>'
         paquetes = {m: x["paquete"]["id"] for m, x in sorted((self.d.get("texturas") or {}).items())}
+        paquetes |= {t: self.d["modelos"][t]["listo"]["paquete"] for t in ids if "paquete" in self.d["modelos"][t]["listo"]}
         for nombre, d in (("Modelos", ids), ("Imagenes", imagenes), ("Canciones", canciones), ("Texturas", paquetes)):  # los lee src/server/Plantillas
             nota += (
                 f'<Item class="StringValue" referent="RBXPROPIO{nombre.upper()}"><Properties><string name="Name">{nombre}</string>'

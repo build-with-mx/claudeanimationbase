@@ -41,6 +41,8 @@ export type Partida = {
 	mision: number,
 	avance: number,
 	victorias: number,
+	prueba: string, -- "" = partida normal · "todo" = probando con todo al máximo · "libre" = probando con las ayudas · "no" = ya volvió a la suya
+	antes: Partida?, -- mientras prueba, su partida normal espera aquí sin que nada la toque
 }
 
 local CANDADO_VENCE = 4 * 60 -- se renueva en cada guardado automático (90 s): si pasa esto, aquel servidor se cayó
@@ -80,6 +82,7 @@ function Datos.nueva(): Partida
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true },
 		cofres = {}, mision = 1, avance = 0, victorias = 0,
+		prueba = "", antes = nil,
 	}
 end
 
@@ -185,8 +188,15 @@ function Datos.normalizar(crudo: any): Partida
 			gastados += p.atributos[nombre]
 		end
 	end
-	-- los puntos libres se calculan: nunca hay más de los que da tu nivel
-	local total = (p.nivel - 1) * Config.PuntosPorNivel
+	-- Sólo quien hizo el juego llega a tener esto (ver server/Pruebas). Su partida normal pasa por la misma revisión.
+	if crudo.prueba == "todo" or crudo.prueba == "libre" or crudo.prueba == "no" then
+		p.prueba = crudo.prueba
+	end
+	if Datos.probando(p) and type(crudo.antes) == "table" then
+		p.antes = Datos.copia(crudo.antes)
+	end
+	-- los puntos libres se calculan: nunca hay más de los que da tu nivel (probando, los que hacen falta para llenar todo)
+	local total = if p.prueba == "todo" then #Config.Atributos * Config.TopeAtributo else (p.nivel - 1) * Config.PuntosPorNivel
 	if gastados > total then
 		p.atributos = Datos.sinPuntos()
 		gastados = 0
@@ -205,6 +215,17 @@ function Datos.normalizar(crudo: any): Partida
 	p.arma = equipada(crudo.arma, "arma") or "Espada"
 	p.poder = equipada(crudo.poder, "poder") or ""
 	return p
+end
+
+-- ¿Está jugando con las ayudas de prueba?
+function Datos.probando(p: Partida): boolean
+	return p.prueba == "todo" or p.prueba == "libre"
+end
+-- Una copia aparte, como partida normal.
+function Datos.copia(p: any): Partida
+	local c = Datos.normalizar(p)
+	c.prueba, c.antes = "", nil
+	return c
 end
 
 local function clave(userId: number): string

@@ -459,15 +459,23 @@ function Kit.barra(padre: Instance, x: number, y: number, w: number, h: number, 
 	poner(f)
 	return poner
 end
+-- Un número que no pasa de tantas cifras: si no cabe, en miles o millones (50000 -> «50K»).
+function Kit.cifra(n: number, cifras: number?): string
+	local t = tostring(n)
+	if not cifras or #t <= cifras then
+		return t
+	end
+	return if n >= 1e6 then `{n // 1e6}M` else `{n // 1000}K`
+end
 -- Un número que cuenta hasta su valor en vez de saltar. Devuelve cómo ponerle otro.
-function Kit.contador(l: Limpia, letrero: TextLabel, inicial: number): (number) -> ()
+function Kit.contador(l: Limpia, letrero: TextLabel, inicial: number, cifras: number?): (number) -> ()
 	local va, meta = inicial, inicial
-	letrero.Text = tostring(inicial)
+	letrero.Text = Kit.cifra(inicial, cifras)
 	l.cada(function(dt)
 		if va ~= meta then
 			local paso = math.max(1, math.abs(meta - va) * dt * 9)
 			va = if math.abs(meta - va) <= paso then meta elseif meta > va then va + paso else va - paso
-			letrero.Text = tostring(math.floor(va + 0.5))
+			letrero.Text = Kit.cifra(math.floor(va + 0.5), cifras)
 		end
 	end)
 	return function(n: number)

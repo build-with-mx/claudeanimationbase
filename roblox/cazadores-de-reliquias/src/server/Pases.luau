@@ -9,6 +9,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Datos = require(script.Parent.Datos)
 local Jugadores = require(script.Parent.Jugadores)
 
 local Pases = {}
@@ -30,6 +31,13 @@ end
 
 -- Pregunta a Roblox. Si no contesta se respeta lo que ya había en la partida guardada.
 local function comprobar(j: Player, familia: string)
+	local e = Jugadores.estado(j)
+	if e and Datos.probando(e.partida) then -- quien hizo el juego prueba también los exclusivos (los que se haya dado)
+		if e.partida.reliquias[familia] then
+			entregar(j, familia, true)
+		end
+		return
+	end
 	local id = Config.Pases[familia].id
 	if id == 0 then
 		if not RunService:IsStudio() then

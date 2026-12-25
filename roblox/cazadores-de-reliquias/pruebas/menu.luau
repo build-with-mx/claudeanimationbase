@@ -349,7 +349,7 @@ revisar("…y se elige el sonido de victoria", atr(j, "AjusteMeme") == Config.Me
 toca("Pruebas")
 monedas = p.monedas
 toca("+5000 monedas y +20 esencias") M.avanzar(0.4)
-revisar("Pruebas (sólo en Studio): sus botones funcionan", p.monedas == monedas + 5000 and dice("1. Elige una reliquia") ~= nil, p.monedas)
+revisar("Pruebas (en Studio le sale a cualquiera): sus botones funcionan", p.monedas == monedas + 5000 and dice("1. Toca un arma o un poder") ~= nil, p.monedas)
 revisar("Todos los botones del recorrido existían", #fallas == 0, table.concat(fallas, ", "))
 
 -- ===== la forja y el altar abren su parte =====

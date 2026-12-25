@@ -255,7 +255,7 @@ end
 function Plantillas.iniciar()
 	Imagenes.anotar(numeros("Imagenes"))
 	Canciones.anotar(numeros("Canciones"))
-	local texturas = Instance.new("Folder") -- las del piso y los muros: el testigo de cada aparato avisa si le llegaron
+	local texturas = Instance.new("Folder") -- las del mapa y los modelos: el testigo de cada aparato avisa si le llegaron
 	texturas.Name = "Texturas"
 	for material, id in numeros("Texturas") do
 		if type(id) == "number" then

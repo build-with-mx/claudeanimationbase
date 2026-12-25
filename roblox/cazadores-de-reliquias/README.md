@@ -11,11 +11,19 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 
 ### Ver todo sin jugar horas: menú → Pruebas (el frasco, arriba a la derecha)
 
-Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni siquiera se crea el canal que la atiende.
+Esta pestaña **sólo le sale a quien hizo el juego** (Roblox dice qué cuenta es) y a cualquiera dentro de Roblox Studio. A los demás jugadores no les aparece y, aunque un tramposo mandara los pedidos, el servidor no les hace caso.
 
-1. **Reliquia a la carta**: eliges cualquiera de las 14, su rareza, su nivel y su rework, y te la da en la mano (los poderes, sin pasar por el altar). También enseña cómo mueres con ella.
-2. **Viajes**: refugio, altar, ruinas, zona roja, los siete jefes, las tres armas escondidas, el elevador y la Pluma Eterna.
+En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, los 5 atributos llenos, las 14 armas y poderes infernales al nivel 50 con los 4 ataques despiertos (Rework II), todo el equipo, las runas al máximo y 20 de cada objeto. Se repone cada vez que entra. **Su partida normal espera guardada aparte** y nada de esta pestaña la cambia: con «Volver a mi partida» regresa a ella tal como estaba.
+
+1. **Un toque y a probar**: eliges cualquiera de las 14 armas y poderes y sales con ella en la mano (los poderes, sin pasar por el altar).
+2. **Viajes**: refugio, altar, ruinas, zona roja, los siete jefes, las tres armas escondidas, el elevador, la Pluma Eterna y el barco encallado.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
+4. **Reliquia a la medida**: cualquiera de las 14 con la rareza, el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
+5. **Runas**: subirlas de una en una o quitarlas.
+
+Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`); se leen con `nube.py partidas`.
+
+> Antes de abrir el juego al público: «Volver a mi partida» (con todo al máximo las peleas entre jugadores no serían justas) y quitar los `[Testigo]` de `Cliente.client.luau`.
 
 ## Controles
 
@@ -149,7 +157,7 @@ Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás p
 
 ### El menú
 
-Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes a la izquierda y tres chicas arriba (Guía, Ajustes y, en Studio, Pruebas):
+Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes a la izquierda y tres chicas arriba (Guía, Ajustes y, sólo para quien hizo el juego, Pruebas):
 
 | Pestaña | Qué tiene |
 |---|---|
@@ -349,7 +357,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas, viajes a los lugares lejanos y exclusivos |
-| `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo en Studio) |
+| `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo para quien hizo el juego) y su partida con todo al máximo |
 | `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan |
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |

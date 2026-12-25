@@ -1,6 +1,6 @@
 --!strict
 -- El menú: pantalla completa en pixel art. Cinco pestañas grandes (Héroe, Reliquias, Jefes, Secretos, Tienda) y tres chicas
--- (Guía, Ajustes y, sólo en Studio, Pruebas). Cada pestaña vive en su módulo; las piezas, en Kit.
+-- (Guía, Ajustes y, sólo para quien hizo el juego, Pruebas). Cada pestaña vive en su módulo; las piezas, en Kit.
 -- Mientras está abierto el mundo se oscurece y la pantalla de juego se esconde (los anuncios esperan). Todo lo que se crea al abrir
 -- se destruye al cerrar: no quedan conexiones, animaciones ni copias en 3D.
 local GuiService = game:GetService("GuiService")
@@ -11,7 +11,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
-local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Kit = require(script:WaitForChild("Kit"))
@@ -30,15 +29,12 @@ local PESTANAS: { [string]: Kit.Pestana } = {
 }
 -- cuál y su dibujo
 local GRANDES = { { "Heroe", "Cabeza" }, { "Reliquias", "Fuerza" }, { "Jefes", "JefePiedra" }, { "Secretos", "Secretos" }, { "Tienda", "Tienda" } }
-local CHICAS = { { "Guia", "Guia" }, { "Ajustes", "Ajustes" } }
-if Remotos.Probar then
-	table.insert(CHICAS, { "Pruebas", "PocionEnergia" })
-end
-local ORDEN: { string } = {}
-for _, lista in { GRANDES, CHICAS } do
-	for _, p in lista do
-		table.insert(ORDEN, p[1])
+local function chicas(): { { string } }
+	local lista = { { "Guia", "Guia" }, { "Ajustes", "Ajustes" } }
+	if yo:GetAttribute("Prueba") then -- el servidor se lo pone sólo a quien puede usarla
+		table.insert(lista, { "Pruebas", "PocionEnergia" })
 	end
+	return lista
 end
 local TITULOS: { [string]: string } = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Secretos = "SECRETOS", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
 -- Los nombres de antes (los usan la forja, el altar y la tienda del refugio) y a dónde llevan hoy.
@@ -361,8 +357,9 @@ local function armarCabecera(r: Frame, l: Kit.Limpia)
 	local duda = Kit.boton(c, "Piedra", x, 6, 46, 46, abrirAyuda)
 	duda.Name = "Ayuda"
 	Kit.pieza(duda, "Duda", 14, 9)
-	for i = #CHICAS, 1, -1 do
-		local p = CHICAS[i]
+	local lista = chicas()
+	for i = #lista, 1, -1 do
+		local p = lista[i]
 		x -= 50
 		local b = Kit.boton(c, "Piedra", x, 6, 46, 46, function()
 			ir(p[1])
@@ -385,11 +382,12 @@ local function armarCabecera(r: Frame, l: Kit.Limpia)
 	end
 	Kit.icono(c, "Monedas", xi, 12, 32)
 	local monedas = Kit.arcade(c, "", xi + 34, 20, 84, 16, Kit.ORO)
-	local contarMonedas = Kit.contador(l, monedas, num("Monedas"))
-	xi += 34 + math.max(3, #tostring(num("Monedas"))) * 16 + 8
+	local caben = math.max(3, (libre - xi - 34 - 8 - 34 - 3 * 16) // 16) -- dejando lugar para 3 cifras de esencias
+	local contarMonedas = Kit.contador(l, monedas, num("Monedas"), caben)
+	xi += 34 + math.max(3, #Kit.cifra(num("Monedas"), caben)) * 16 + 8
 	Kit.icono(c, "Esencia", xi, 12, 32)
 	local esencias = Kit.arcade(c, "", xi + 34, 20, 50, 16, Kit.MORADO)
-	local contarEsencias = Kit.contador(l, esencias, num("Esencias"))
+	local contarEsencias = Kit.contador(l, esencias, num("Esencias"), 3)
 	table.insert(alCambiar, function()
 		nivel.Text = tostring(num("Nivel"))
 		local sube = num("ExpSubir")
@@ -512,7 +510,7 @@ end
 local function esToque(x: InputObject): boolean
 	return x.UserInputType == Enum.UserInputType.MouseButton1 or x.UserInputType == Enum.UserInputType.Touch
 end
-local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Exp = true, ExpSubir = true, Mision = true }
+local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Exp = true, ExpSubir = true, Mision = true, Prueba = true }
 local INICIOS = { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal", "Runa_", "Ranura", "Faltas", "Intentos", "Rel", "Abre", "Infernales", "Obj_" }
 local function mostrar(dato: any?)
 	if abierto then
@@ -558,8 +556,14 @@ local function mostrar(dato: any?)
 		end
 	end))
 	local function vecina(paso: number)
-		local i = table.find(ORDEN, pestana) or 1
-		ir(ORDEN[(i - 1 + paso) % #ORDEN + 1])
+		local orden: { string } = {}
+		for _, lista in { GRANDES, chicas() } do
+			for _, p in lista do
+				table.insert(orden, p[1])
+			end
+		end
+		local i = table.find(orden, pestana) or 1
+		ir(orden[(i - 1 + paso) % #orden + 1])
 	end
 	l.con(antesL1.Pressed:Connect(function()
 		vecina(-1)

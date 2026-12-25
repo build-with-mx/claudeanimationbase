@@ -245,7 +245,7 @@ def main() -> None:
             if "error" in r or len(tiene) != r["pieles"]:
                 mal.append(f"{p['tipo']}: {r.get('error') or 'quedó sin su paquete de textura'}")
                 continue
-            modelos[p["tipo"]]["listo"] = {"id": int(r["id"]), "de": p["id"]}
+            modelos[p["tipo"]]["listo"] = {"id": int(r["id"]), "de": p["id"], **({"paquete": int(tiene[0])} if tiene else {})}
             print(f"  {p['tipo']}: listo ({r['pieles']} piezas, {len(set(tiene))} textura)")
         for x in datos["materiales"]:
             r = (d["materiales"] or {}).get(x["material"]) or {"error": "no contestó"}
@@ -256,6 +256,7 @@ def main() -> None:
             texturas[x["material"]]["paquete"] = {"id": int(tiene[0]), "de": [x["color"], x.get("brilla")]}
             print(f"  material {x['material']}: listo")
         juego.guardar()
+    print("  Roblox tarda horas en repartir una textura recién preparada: conviene hacerlo mucho antes de publicar.")
     if mal:
         raise Falla("vuelve a correrlo, faltó: " + " · ".join(mal))
 

@@ -47,6 +47,7 @@ export type Estado = {
 }
 
 local Jugadores = {}
+Jugadores.alAbrir = nil :: ((j: Player, partida: Datos.Partida) -> Datos.Partida)? -- lo conecta Pruebas: la partida recién abierta, antes de usarla
 Jugadores.alCargar = nil :: ((j: Player) -> ())? -- lo conecta Pases
 Jugadores.topar = nil :: ((j: Player, desde: Vector3, hasta: Vector3) -> Vector3)? -- lo conecta Cortinas: hasta dónde puede llegar
 local estados: { [Player]: Estado } = {}
@@ -803,6 +804,7 @@ local function crearPersonaje(j: Player)
 		espera = math.min(espera + 1, 5)
 	end
 end
+Jugadores.crearPersonaje = crearPersonaje
 
 local function alAparecer(e: Estado, personaje: Model)
 	local h = personaje:WaitForChild("Humanoid", 10)
@@ -882,6 +884,9 @@ local function alEntrar(j: Player)
 		-- Dejarlo jugar en blanco sería peor: perdería todo lo que haga. En Studio sí se puede, para probar sin publicar.
 		j:Kick("No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.")
 		return
+	end
+	if Jugadores.alAbrir then
+		partida = Jugadores.alAbrir(j, partida)
 	end
 	local e: Estado = nil :: any -- se llena abajo; las funciones de la entidad lo usan después
 	local entidad = Combate.nueva({

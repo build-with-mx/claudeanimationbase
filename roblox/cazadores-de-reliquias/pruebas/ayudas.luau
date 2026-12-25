@@ -1,4 +1,4 @@
--- La pestaña de pruebas: todo a la mano dentro de Studio y nada en el juego publicado.
+-- La pestaña de pruebas dentro de Studio: todo a la mano. (En el juego publicado, sólo para quien lo hizo: pruebas/dueno.luau.)
 M.studio = true
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -18,7 +18,7 @@ local bien, malas = 0, {}
 for _, f in Habilidades.Orden do
 	local x = Habilidades.Familias[f]
 	if not a.PlayerGui.Reliquias.Enabled then M.avanzar(1) end
-	M.tocarNombre(a, x.corto) M.avanzar(0.15)
+	M.tocarNombre(a, "Medida_" .. f) M.avanzar(0.15)
 	M.tocarNombre(a, `Dame {x.corto} así`) M.avanzar(0.5)
 	local lleva = if x.tipo == "arma" then p().arma else p().poder
 	if lleva == f and p().reliquias[f] == 8 and p().abiertos[f] == 4 and table.concat(p().reworks[f]) == "2222" and string.find(enMano(), x.corto, 1, true) then bien += 1 else table.insert(malas, f) end

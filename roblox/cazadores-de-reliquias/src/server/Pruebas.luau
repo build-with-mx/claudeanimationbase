@@ -1,7 +1,10 @@
 --!strict
--- Ayudas para probar el juego sin jugar horas: darte cualquier reliquia, viajar, llenar la bolsa, ver cada muerte…
--- Sólo existen dentro de Roblox Studio: en el juego publicado su canal ni siquiera se crea (ver Remotos.Probar).
+-- Ayudas para probar el juego sin jugar horas: todo al máximo, cualquier reliquia, viajar, llenar la bolsa, ver cada muerte…
+-- Sólo le sirven a quien hizo el juego (Roblox dice qué cuenta es) y a cualquiera dentro de Studio: a los demás no se les hace caso.
+-- En el juego publicado, quien lo hizo entra con todo al máximo hasta que pida volver a la suya. Su partida normal espera aparte
+-- (`antes`): ninguna ayuda la toca.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
@@ -21,6 +24,55 @@ type Estado = Jugadores.Estado
 local Pruebas = {}
 local lugares: { [string]: CFrame } = {}
 local ACCIONES: { [string]: (e: Estado, a: unknown, b: unknown, c: unknown, d: unknown) -> () } = {}
+-- Las que no cambian nada de lo que se guarda; antes de cualquier otra, la partida normal se pone aparte.
+local INOFENSIVAS: { [string]: boolean } = { ir = true, jefes = true, mitad = true, inmortal = true, muerte = true, victoria = true, volver = true }
+local BOLSA = { monedas = 50000, esencias = 500 }
+
+local function puede(j: Player): boolean
+	return RunService:IsStudio() or (game.CreatorType == Enum.CreatorType.User and j.UserId == game.CreatorId)
+end
+local function apartar(p: Datos.Partida, como: string)
+	if not Datos.probando(p) then
+		p.antes = Datos.copia(p)
+	end
+	p.prueba = como
+end
+
+-- Todo al máximo: nivel, atributos, las 14 reliquias, equipo, runas y objetos. Lo que ya lleva puesto se respeta.
+local function llenar(p: Datos.Partida)
+	p.nivel, p.exp, p.puntos = Config.NivelMaximo, 0, 0
+	for _, nombre in Config.Atributos do
+		p.atributos[nombre] = Config.TopeAtributo
+	end
+	for _, familia in Habilidades.Orden do
+		p.reliquias[familia], p.abiertos[familia] = #Botin.Rarezas, 4
+		p.experiencia[familia] = Config.expHasta(Config.Reliquia.NivelMaximo)
+		p.reworks[familia] = table.create(4, #Config.Reliquia.Rework)
+		if p.poder == "" and Habilidades.Familias[familia].tipo == "poder" then
+			p.poder = familia
+		end
+	end
+	for i = #Config.OrdenJefes, 1, -1 do -- del más fuerte al más débil: lo que tenga vacío se llena con lo mejor
+		local jefe = Config.OrdenJefes[i]
+		for _, puesto in Config.Puestos do
+			p.equipo[puesto .. "|" .. jefe] = true
+			if p.puesto[puesto] == "" then
+				p.puesto[puesto] = jefe
+			end
+		end
+		if Runas.Todas[jefe] then
+			p.runas[jefe] = Runas.Maximo
+			local vacio = table.find(p.ranuras, "")
+			if vacio and not table.find(p.ranuras, jefe) then
+				p.ranuras[vacio] = jefe
+			end
+		end
+	end
+	for _, id in Config.OrdenObjetos do
+		p.consumibles[id] = Config.TopeObjetos
+	end
+	p.monedas, p.esencias, p.proximoCambio = math.max(p.monedas, BOLSA.monedas), math.max(p.esencias, BOLSA.esencias), 0
+end
 
 local function entero(v: unknown, minimo: number, maximo: number): number
 	return if type(v) == "number" and math.isfinite(v) then math.clamp(math.floor(v), minimo, maximo) else minimo
@@ -33,6 +85,17 @@ local function subirReliquia(e: Estado, familia: string, nivel: number)
 	local p = e.partida
 	p.experiencia[familia] = math.max(p.experiencia[familia] or 0, Config.expHasta(nivel))
 	p.abiertos[familia] = math.max(p.abiertos[familia] or 1, Config.ataquesAbiertos(p.reliquias[familia], nivel))
+end
+
+local function empunar(e: Estado, id: string)
+	local p = e.partida
+	if Habilidades.Familias[id].tipo == "poder" and p.poder ~= id then
+		Mochila.poner(e.jugador, p.poder, 0)
+		p.poder = id -- sin altar ni espera
+	end
+	Jugadores.rotular(e, id)
+	Jugadores.publicar(e)
+	Mochila.empunar(e.jugador, id)
 end
 
 -- La reliquia tal como la tendría alguien con ese nivel: abre y despierta sólo lo que su rareza permite.
@@ -54,16 +117,17 @@ function ACCIONES.reliquia(e, familia, rareza, nivel, rework)
 		end
 		p.reworks[id][i] = hecho
 	end
-	if f.tipo == "poder" and p.poder ~= id then
-		Mochila.poner(j, p.poder, 0)
-		p.poder = id -- sin altar ni espera
-	end
-	Jugadores.rotular(e, id)
-	Jugadores.publicar(e)
+	empunar(e, id)
 	Jugadores.mandarInventario(e)
-	Mochila.empunar(j, id)
 	Jugadores.revisarMision(j)
 	Remotos.Botin:FireClient(j, Botin.clave(id, r), false, `Prueba · nivel {n}`)
+end
+
+-- Cambia en el acto a un arma o un poder que ya tenga.
+function ACCIONES.lleva(e, familia)
+	if type(familia) == "string" and e.partida.reliquias[familia] then
+		empunar(e, familia)
+	end
 end
 
 function ACCIONES.ir(e, lugar)
@@ -121,8 +185,7 @@ function ACCIONES.sinRunas(e)
 	Jugadores.cambiaronRunas(e)
 end
 
-local function vaciarCofres(e: Estado)
-	e.partida.cofres = {}
+local function olvidarCofres(e: Estado)
 	for nombre in e.jugador:GetAttributes() do
 		if string.sub(nombre, 1, 6) == "Cofre_" then
 			e.jugador:SetAttribute(nombre, nil)
@@ -130,7 +193,8 @@ local function vaciarCofres(e: Estado)
 	end
 end
 function ACCIONES.cofres(e)
-	vaciarCofres(e)
+	e.partida.cofres = {}
+	olvidarCofres(e)
 	Jugadores.aviso(e.jugador, "📦 Todos los cofres están llenos otra vez", "bien")
 end
 
@@ -217,14 +281,52 @@ function ACCIONES.victoria(e)
 	end
 end
 
-function ACCIONES.cero(e)
-	e.partida = Datos.nueva()
+-- Estrena otra partida (o la misma, muy cambiada): su personaje vuelve a aparecer con lo que diga.
+local function estrenar(e: Estado, p: Datos.Partida)
+	local j = e.jugador
+	olvidarCofres(e)
+	Escondidas.dormir(j)
+	j:SetAttribute("Inmortal", nil)
+	e.partida = p
 	e.pases, e.avisadas, e.recargas, e.sueltos, e.renace = {}, {}, {}, {}, 0
-	vaciarCofres(e)
+	for _, familia in Config.OrdenPases do
+		e.pases[familia] = p.reliquias[familia] ~= nil
+	end
+	for id, hora in p.cofres do
+		j:SetAttribute("Cofre_" .. id, hora)
+	end
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
-	e.jugador:LoadCharacterAsync()
+	Jugadores.crearPersonaje(j)
+	e.viajes += 1 -- aunque estuviera encerrado con un jefe: salió con permiso
+	Jugadores.revisarMision(j)
+	if Jugadores.alCargar then
+		Jugadores.alCargar(j) -- los exclusivos que de verdad son suyos
+	end
+end
+
+function ACCIONES.todo(e)
+	apartar(e.partida, "todo")
+	llenar(e.partida)
+	estrenar(e, e.partida)
+	Jugadores.aviso(e.jugador, "🧪 Tienes todo al máximo", "nivel")
+end
+
+-- Otra vez como alguien que apenas llega. La normal sigue aparte.
+function ACCIONES.cero(e)
+	local nueva = Datos.nueva()
+	nueva.antes, nueva.prueba = e.partida.antes, "libre"
+	estrenar(e, nueva)
 	Jugadores.aviso(e.jugador, "🔄 Empiezas de cero", "bien")
+end
+
+function ACCIONES.volver(e)
+	local antes = e.partida.antes
+	if antes then
+		antes.prueba = "no" -- que no vuelva a llenarse sola la próxima vez que entre
+		estrenar(e, antes)
+		Jugadores.aviso(e.jugador, "🏠 De vuelta en tu partida normal", "bien")
+	end
 end
 
 local function parado(x: number, z: number, hacia: Vector3): CFrame
@@ -232,9 +334,20 @@ local function parado(x: number, z: number, hacia: Vector3): CFrame
 end
 
 function Pruebas.iniciar(mapa: Mapa.Datos)
-	local canal = Remotos.Probar
-	if not canal then
-		return
+	Jugadores.alAbrir = function(j: Player, partida: Datos.Partida): Datos.Partida
+		if not puede(j) then
+			local normal = partida.antes or partida -- (si el juego cambia de dueño, el anterior sigue con lo que ganó jugando)
+			normal.prueba = ""
+			return normal
+		end
+		if partida.prueba == "" and not RunService:IsStudio() then
+			apartar(partida, "todo")
+		end
+		if partida.prueba == "todo" then
+			llenar(partida)
+		end
+		j:SetAttribute("Prueba", partida.prueba) -- con esto su menú enseña la pestaña
+		return partida
 	end
 	lugares.Refugio = parado(0, 30, Vector3.zero)
 	lugares.Altar = parado(mapa.altar.X, mapa.altar.Z + 13, mapa.altar)
@@ -264,11 +377,15 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 		local p = piedra.Position - piedra.CFrame.LookVector * 8
 		lugares[id] = parado(p.X, p.Z, piedra.Position)
 	end
-	canal.OnServerEvent:Connect(function(j, accion: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
+	Remotos.Probar.OnServerEvent:Connect(function(j, accion: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
 		local e = Jugadores.estado(j)
 		local f = if type(accion) == "string" then ACCIONES[accion] else nil
-		if e and f and Jugadores.permitir(e, "Probar", 0.1) then
+		if e and f and puede(j) and Jugadores.permitir(e, "Probar", 0.1) then
+			if not INOFENSIVAS[accion :: string] then
+				apartar(e.partida, if e.partida.prueba == "todo" then "todo" else "libre")
+			end
 			f(e, a, b, c, d)
+			j:SetAttribute("Prueba", e.partida.prueba)
 		end
 	end)
 	task.spawn(function()

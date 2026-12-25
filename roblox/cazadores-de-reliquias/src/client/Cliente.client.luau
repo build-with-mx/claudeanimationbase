@@ -37,6 +37,14 @@ local recargas: { [string]: { fin: number, total: number } } = {}
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
 local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999 }
+-- …y cuánto le pesa a este aparato cada ataque y cada pelea con un jefe: los menos cuadros por segundo que hubo y el cuadro más largo.
+local peso: { [string]: { veces: number, menos: number, largo: number } } = {}
+local mide = { que = "", hasta = 0, cuadros = 0, largo = 0, desde = os.clock() }
+local function pesar(que: string, cuenta: boolean)
+	local x = peso[que] or { veces = 0, menos = 999, largo = 0 }
+	x.veces += if cuenta then 1 else 0
+	peso[que] = x
+end
 local conecto = 0 -- golpes que ya le diste a alguien: con 3 deja de salir el letrero que enseña a golpear
 local remato = false -- ya le salió el cuarto golpe seguido: deja de salir el letrero que lo enseña
 -- Golpes seguidos: con qué, cuántos lleva y hasta cuándo sigue la cadena. El servidor lleva su propia cuenta con las mismas reglas.
@@ -368,6 +376,8 @@ local function usar(i: number)
 	Animaciones.tocar(c, h.pose, rework > 0, h.retraso, paso, freno) -- la animación propia empieza ya, sin esperar al servidor
 	Remotos.Usar:FireServer(familia, i, punto, paso)
 	testigo.ataques += 1
+	pesar(familia .. i, true)
+	mide.que, mide.hasta = familia .. i, ahora + 1.8
 end
 
 Remotos.NoSalio.OnClientEvent:Connect(function(id: string)
@@ -1234,13 +1244,12 @@ Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Paisaje.iniciar()
-if Remotos.Probar then
-	task.delay(5, function()
-		if not Menu.abierto() then
-			Interfaz.avisar("🧪 Estás en Studio: abre el menú → Pruebas para verlo todo rápido", "nivel")
-		end
-	end)
-end
+task.delay(5, function()
+	local prueba = yo:GetAttribute("Prueba") -- sólo lo tiene quien hizo el juego (ver server/Pruebas)
+	if prueba and prueba ~= "no" and not Menu.abierto() then
+		Interfaz.avisar(if prueba == "todo" then "🧪 Tienes todo al máximo · menú → Pruebas" else "🧪 Menú → Pruebas: para verlo todo rápido", "nivel")
+	end
+end)
 
 -- Sin ratón no se ve a quién apuntas: una flecha señala al rival que recibiría tu golpe. Y al primer enemigo que tengas cerca,
 -- un letrero te dice cómo se golpea.
@@ -1389,22 +1398,86 @@ task.spawn(function()
 	end
 end)
 
--- Y una vez dice si a este aparato le llegaron las texturas del piso y los muros (sólo en el juego publicado: ahí el servidor anota cuáles son).
+RunService:BindToRenderStep("Testigo", Enum.RenderPriority.Last.Value, function(dt)
+	mide.cuadros += 1
+	mide.largo = math.max(mide.largo, dt)
+	local ahora = os.clock()
+	local van = ahora - mide.desde
+	if van < 0.5 then
+		return
+	end
+	local que = { mide.que }
+	for _, tipo in Config.OrdenJefes do
+		if Cortina.adentro(tipo) then
+			pesar(tipo, false)
+			table.insert(que, tipo)
+		end
+	end
+	for _, q in que do
+		local x = peso[q]
+		if x then
+			x.menos, x.largo = math.min(x.menos, mide.cuadros / van), math.max(x.largo, mide.largo)
+		end
+	end
+	if ahora > mide.hasta then
+		mide.que = ""
+	end
+	mide.cuadros, mide.largo, mide.desde = 0, 0, ahora
+end)
+task.spawn(function()
+	while true do
+		task.wait(20)
+		local lista = {}
+		for que, x in peso do
+			if x.menos < 999 then
+				table.insert(lista, `{que}{if x.veces > 0 then ` x{x.veces}` else ""} {math.floor(x.menos)} ({math.floor(x.largo * 1000)} ms)`)
+				peso[que] = nil
+			end
+		end
+		if #lista > 0 then
+			table.sort(lista)
+			warn(`[Testigo] cuadros por segundo: {table.concat(lista, " · ")}`)
+		end
+	end
+end)
+
+-- Y dice si a este aparato le llegaron las texturas del mapa y de los modelos (sólo en el juego publicado: ahí el servidor anota cuáles son).
+-- Roblox tarda horas en terminar de preparar las recién subidas: las que fallan se vuelven a pedir cada minuto.
 task.spawn(function()
 	local lista = ReplicatedStorage:WaitForChild("Texturas", 60)
-	if lista then
-		task.wait(50)
-		local cuantas: { [string]: { string } } = {}
-		for material, paquete in lista:GetAttributes() do
+	if not lista then
+		return
+	end
+	local dicho: { [string]: string } = {}
+	for vuelta = 1, 20 do
+		task.wait(if vuelta == 1 then 50 else 60)
+		local cuantas: { [string]: { string } } = { Failure = {}, Success = {} }
+		local otraVez: { any } = {}
+		for nombre, paquete in lista:GetAttributes() do
 			local e = "sin permiso"
 			pcall(function()
 				e = ContentProvider:GetAssetFetchStatus(tostring(paquete)).Name
 			end)
 			cuantas[e] = cuantas[e] or {}
-			table.insert(cuantas[e], material)
+			table.insert(cuantas[e], nombre)
+			if e == "Failure" or e == "TimedOut" then
+				table.insert(otraVez, tostring(paquete))
+			end
 		end
 		for estado, cuales in cuantas do
-			warn(`[Testigo] texturas {estado}: {#cuales} ({table.concat(cuales, ", ")})`)
+			table.sort(cuales)
+			local x = `{#cuales}{if estado == "Success" or estado == "None" or #cuales == 0 then "" else ` ({table.concat(cuales, ", ")})`}`
+			if dicho[estado] ~= x then
+				dicho[estado] = x
+				warn(`[Testigo] texturas {estado}: {x}`)
+			end
+		end
+		if #otraVez > 0 then
+			task.spawn(function()
+				pcall(function()
+					ContentProvider:PreloadAsync(otraVez)
+				end)
+			end)
 		end
 	end
 end)

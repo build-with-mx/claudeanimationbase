@@ -961,6 +961,9 @@ met.DataModel = {
 	BindToClose = function(_, f) M.alCerrar = f end,
 }
 game.d.p.JobId = "servidor-1"
+-- De quién es el juego: en las pruebas nadie tiene ese número, salvo quien entre con M.entrar(nombre, M.DUENO).
+M.DUENO = 777001
+game.d.p.CreatorType, game.d.p.CreatorId = Enum.CreatorType.User, M.DUENO
 M.game, M.workspace, M.Players = game, workspace, Players
 
 servicio("RunService")
@@ -1080,7 +1083,11 @@ met.UserInputService = {
 }
 M.precargados = 0
 servicio("ContentProvider")
-met.ContentProvider = { PreloadAsync = function(_, lista) M.precargados += #lista task.wait(0.5) end }
+M.llegaron = {} -- contenido → "Success", "Failure"…
+met.ContentProvider = {
+	PreloadAsync = function(_, lista) M.precargados += #lista task.wait(0.5) end,
+	GetAssetFetchStatus = function(_, id) return Enum.AssetFetchStatus[M.llegaron[id] or "None"] end,
+}
 crear("ChatWindowConfiguration").Parent = servicio("TextChatService")
 crear("ChatInputBarConfiguration").Parent = servicios.TextChatService
 met.Camera = { ViewportPointToRay = function(s, x, y)

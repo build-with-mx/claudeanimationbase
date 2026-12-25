@@ -142,7 +142,7 @@ local function vincular(j: Player, familia: unknown)
 		p.monedas -= Config.Altar.Monedas
 	end
 	if p.poder ~= "" then
-		p.proximoCambio = os.time() + Config.Altar.Espera
+		p.proximoCambio = if p.prueba == "todo" then 0 else os.time() + Config.Altar.Espera
 		Mochila.poner(j, p.poder, 0)
 	end
 	p.poder = familia
