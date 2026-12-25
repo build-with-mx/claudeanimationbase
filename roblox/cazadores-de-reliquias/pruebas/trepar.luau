@@ -123,6 +123,7 @@ M.avanzar(3)
 local e = J.estado(j)
 e.entidad.invulnerable = 1e9
 for _, m in En.lista() do if m.info.jefe then m.entidad.aturdido = 1e9 end end
+for _, tipo in Config.OrdenJefes do M.modulo("ServerScriptService/Juego/Cortinas").conoce(j, tipo) end -- sin la escena de entrada
 for _, tipo in Config.OrdenJefes do
 	local zona = Config.Enemigos[tipo].jefe.zona
 	local cx, cz = (zona.x0 + zona.x1) / 2, (zona.z0 + zona.z1) / 2
@@ -135,6 +136,7 @@ for _, tipo in Config.OrdenJefes do
 	if lugar then
 		raiz(j).CFrame = M.CFrame.new(lugar + v3(0, 3, 0))
 		e.ultimaPos = nil
+		e.viajes += 1 -- como si lo llevara el juego: si no, la cortina del jefe anterior lo regresa
 		M.avanzar(0.6)
 		local antes = plano(raiz(j).Position - v3(cx, 0, cz)).Magnitude
 		M.avanzar(1.2)
@@ -142,6 +144,7 @@ for _, tipo in Config.OrdenJefes do
 		revisar(`{tipo}: a quien se queda en lo alto lo baja`, math.abs(antes - lejos) < 1 and ahora < antes - 8, string.format("a %.0f de alto; del centro, de %.0f a %.0f", lugar.Y, antes, ahora))
 		raiz(j).CFrame = M.CFrame.new(cx, 3, cz + 40)
 		e.ultimaPos = nil
+		e.viajes += 1 -- como si lo llevara el juego: si no, la cortina del jefe anterior lo regresa
 		antes = raiz(j).Position
 		M.avanzar(2)
 		revisar("…y a quien pelea en el piso no lo mueve", (raiz(j).Position - antes).Magnitude < 0.5)
@@ -175,6 +178,7 @@ for _, caso in { { false, false }, { false, true }, { true, false } } do
 	end
 	raiz(j).CFrame = M.CFrame.new(repisa)
 	e.ultimaPos, e.entidad.invulnerable = nil, 0
+	e.viajes += 1
 	tiros, dolio = 0, 0
 	for i = 1, if brincando then 90 else 40 do -- brincando esquiva varias: hace falta mirar más rato
 		hum(j).Health = hum(j).MaxHealth

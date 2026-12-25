@@ -161,7 +161,8 @@ window.dibujar=f=>{
  }
  for(const l of f.luces.sort((a,b)=>Math.hypot(a[0]-f.cam[3],a[1]-f.cam[4],a[2]-f.cam[5])-Math.hypot(b[0]-f.cam[3],b[1]-f.cam[4],b[2]-f.cam[5])).slice(0,14)){const o=new T.PointLight(new T.Color(l[3],l[4],l[5]),l[7]*l[6]*.9,l[6]*1.3,1.7);o.position.set(l[0],l[1],l[2]);s.add(o)}
  const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,f.plano?500:.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
- for(const v of f.vigas)tira(s,v,ojo);
+ const deFrente=cam.getWorldDirection(new T.Vector3()),hondo=v=>{let d=0;for(const q of v.p)d+=(q[0]-ojo.x)*deFrente.x+(q[1]-ojo.y)*deFrente.y+(q[2]-ojo.z)*deFrente.z;return d/v.p.length-(v.z||0)};
+ for(const[,v]of f.vigas.map(v=>[hondo(v),v]).sort((a,b)=>b[0]-a[0]))tira(s,v,ojo); // primero las de atrás, como Roblox
  particulas(s,f.nubes,cam,ojo,.25+.75*dia);
  componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
  sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro

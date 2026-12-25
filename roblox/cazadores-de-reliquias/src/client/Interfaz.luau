@@ -76,13 +76,16 @@ local energia, energiaTxt = barra(58, 20, Color3.fromRGB(70, 150, 235), "Energia
 local exp, expTxt = barra(82, 19, Color3.fromRGB(235, 180, 60))
 
 -- ===== Misión y anuncios =====
--- Comparten UN solo lugar, hasta arriba de la pantalla, y los anuncios pasan de uno en uno: nada se atraviesa mientras peleas.
-local mision = marco(lienzo, UDim2.fromOffset(430, 52), UDim2.new(0.5, 0, 0, 10), FONDO, 0.25)
-redondo(mision, 10)
-local misionDibujo = Piezas.dibujo(mision, "Mision", "🎯", UDim2.new(0, 38, 0.74, 0), UDim2.fromScale(0, 0.13))
-misionDibujo.Position += UDim2.fromOffset(8, 0)
-local misionTxt = texto(mision, "", UDim2.new(1, -62, 1, -8), UDim2.fromOffset(52, 4)) -- caben dos renglones: en celular se tiene que leer
-local misionTope = Piezas.tope(misionTxt, 26)
+-- Comparten UN solo lugar, dentro de la barra de arriba de Roblox si cabe, y los anuncios pasan de uno en uno: nada se atraviesa mientras peleas.
+-- En celular y tablet la misión se lee unos segundos y se guarda en su pergamino (al tocarlo vuelve a salir). A quien apenas empieza no se le guarda.
+local mision = boton(lienzo, "", UDim2.fromOffset(40, 40), UDim2.new(), FONDO)
+mision.Name = "Mision"
+mision.AutoButtonColor = false
+mision.BackgroundTransparency = 0.4
+mision.ClipsDescendants = true -- al guardarse, el texto se esconde detrás de la orilla
+local misionDibujo = Piezas.dibujo(mision, "Mision", "🎯", UDim2.fromOffset(28, 28), UDim2.new())
+local misionTxt = texto(mision, "", UDim2.new(), UDim2.new(), true)
+local misionTope = Piezas.tope(misionTxt, 20)
 local cartel = marco(lienzo, UDim2.fromOffset(430, 52), UDim2.new(0.5, 0, 0, 10), FONDO, 0.08)
 cartel.ZIndex = 10 -- encima del menú, que va en 5
 cartel.Visible = false
@@ -92,7 +95,42 @@ local cartelTxt = texto(cartel, "", UDim2.new(1, -20, 1, -8), UDim2.fromOffset(1
 local cartelTope = Piezas.tope(cartelTxt, 26)
 local cartelSub = texto(cartel, "", UDim2.new(1, -20, 0.38, -2), UDim2.new(0, 10, 0.6, -2))
 local cartelDibujo = Piezas.dibujo(cartel, "Nivel", "", UDim2.new(0, 44, 0.84, 0), UDim2.new(0, 8, 0.08, 0))
-local tiraY = 10 -- dónde quedan (ver `acomodar`)
+local tiraY, cartelX = 10, 0 -- dónde quedan los anuncios (ver `acomodar`)
+local puesto = { x = 0, y = 10, alto = 40, letra = 20, tope = 440, medio = true, guarda = false } -- dónde queda la misión, en medidas del lienzo
+local MISION_DURA, MISION_NOVATO = 7, 3 -- segundos a la vista; hasta qué nivel se queda siempre
+local misionHasta, misionAbierta = 0, true
+local function doblarMision(tarda: number)
+	local largo = utf8.len(misionTxt.Text) or 0
+	local texto1 = largo * puesto.letra * 0.47 -- lo que mide en un renglón
+	local ancho = math.min(puesto.tope - puesto.alto - 12, if puesto.guarda and largo > 26 then texto1 * 0.6 else texto1) -- en celular, dos renglones cortos
+	misionAbierta = not puesto.guarda or os.clock() < misionHasta or num("Nivel") < MISION_NOVATO
+	local lado = puesto.alto * 0.72
+	misionDibujo.Size, misionDibujo.Position = UDim2.fromOffset(lado, lado), UDim2.fromOffset((puesto.alto - lado) / 2, (puesto.alto - lado) / 2)
+	misionTxt.Size, misionTxt.Position = UDim2.fromOffset(ancho, puesto.alto - 6), UDim2.fromOffset(puesto.alto, 3)
+	misionTope.MaxTextSize = puesto.letra
+	mision.AnchorPoint = Vector2.new(if puesto.medio then 0.5 else 0, 0)
+	mision.Position = UDim2.fromOffset(puesto.x, puesto.y)
+	local tam = UDim2.fromOffset(if misionAbierta then puesto.alto + ancho + 12 else puesto.alto, puesto.alto)
+	if tarda > 0 then
+		TweenService:Create(mision, TweenInfo.new(tarda, Enum.EasingStyle.Quint), { Size = tam }):Play()
+	else
+		mision.Size = tam
+	end
+end
+local function verMision(t: number)
+	misionHasta = os.clock() + t
+	doblarMision(0.28)
+	task.delay(t + 0.05, function()
+		if misionAbierta and os.clock() >= misionHasta then
+			doblarMision(0.35)
+		end
+	end)
+end
+mision.Activated:Connect(function()
+	if puesto.guarda then
+		verMision(if misionAbierta then 0 else MISION_DURA)
+	end
+end)
 
 export type Anuncio = {
 	titulo: string, sub: string?, color: Color3, dura: number,
@@ -143,8 +181,8 @@ local function pasar()
 		end
 		pintarAnuncio(a)
 		mision.Visible, cartel.Visible = false, true
-		cartel.Position = UDim2.new(0.5, 0, 0, tiraY - 16)
-		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, tiraY) }):Play()
+		cartel.Position = UDim2.fromOffset(cartelX, tiraY - 16)
+		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(cartelX, tiraY) }):Play()
 		while gui.Enabled do
 			local sigue = fila[1]
 			if os.clock() - desde >= (if not sigue then dura elseif sigue.urge then math.min(dura, 0.9) else dura * 0.6) then
@@ -383,26 +421,34 @@ local function aparato(): string
 	return if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"
 end
 
--- Botones propios de los objetos. Con menos de 1024 px de ancho la barra de Roblox sólo enseña 3 casillas:
--- en el celular, las pociones quedarían guardadas en plena pelea.
-local objetos = marco(acciones, UDim2.fromOffset(#Config.OrdenObjetos * 68, 64), UDim2.new())
-local filaObjetos = Instance.new("UIListLayout")
-filaObjetos.FillDirection = Enum.FillDirection.Horizontal
-filaObjetos.HorizontalAlignment = Enum.HorizontalAlignment.Right
-filaObjetos.SortOrder = Enum.SortOrder.LayoutOrder
-filaObjetos.Padding = UDim.new(0, 4)
-filaObjetos.Parent = objetos
+-- Botones propios de los objetos. Con menos de 1024 px de ancho la barra de Roblox sólo enseña 3 casillas: en el celular, las pociones
+-- quedarían guardadas en plena pelea. Para no estorbar van en un solo botón chico: al tocarlo salen, y se guardan solas. La de vida se
+-- asoma cuando te queda poca.
+local bolsa = ranura(acciones, "PocionVida", "🧪")
+bolsa.boton.Name = "Bolsa"
+bolsa.boton.BackgroundTransparency = 0.5
+bolsa.borde.Color, bolsa.borde.Thickness = GRIS, 1.5
+bolsa.icono.Size, bolsa.icono.Position = UDim2.fromScale(0.72, 0.72), UDim2.fromScale(0.14, 0.14)
 local fichas: { [string]: Ranura } = {}
 Interfaz.objetos = {} :: { [string]: TextButton }
-for i, id in Config.OrdenObjetos do
-	local r = ranura(objetos, id, Config.Objetos[id].icono)
-	r.boton.LayoutOrder = i
+for _, id in Config.OrdenObjetos do
+	local r = ranura(acciones, id, Config.Objetos[id].icono)
+	r.boton.Name = id
+	r.boton.Visible = false
 	r.borde.Color = Config.Objetos[id].color
 	fichas[id], Interfaz.objetos[id] = r, r.boton
 end
+local BOLSA_DURA, POCA_VIDA = 4, 0.5
+local usaBolsa, bolsaHasta = false, 0 -- ¿hace falta en esta pantalla?; hasta cuándo está abierta
+local bolsaX, bolsaY, bolsaPaso = 0, 0, 0 -- dónde está, desde la esquina de abajo a la derecha, y de cuánto en cuánto van los objetos (píxeles)
+local parteDeVida = 1
+bolsa.boton.Activated:Connect(function()
+	bolsaHasta = if os.clock() < bolsaHasta then 0 else os.clock() + BOLSA_DURA
+end)
 local objetoListo = 0 -- hasta cuándo hay que esperar para usar otro
 function Interfaz.gastoObjeto()
 	objetoListo = os.clock() + Config.EsperaObjeto
+	bolsaHasta = math.min(bolsaHasta, os.clock() + 0.5)
 end
 
 -- ===== Lo que ya trae Roblox =====
@@ -452,12 +498,9 @@ end)
 local centro = 480 -- ancho que queda libre en medio, arriba
 -- La barra de arriba de Roblox está vacía en medio: esta pantalla (sin nada adentro) sólo sirve para medir ese hueco.
 local hueco = Piezas.pantalla("HuecoDeArriba", 0, Enum.ScreenInsets.TopbarSafeInsets)
-for _, g in { mision, jefe, cartel } :: { GuiObject } do
+for _, g in { jefe, cartel } :: { GuiObject } do
 	g.AnchorPoint = Vector2.new(0.5, 0)
 end
-objetos.AnchorPoint = Vector2.new(1, 1)
-local objetosEscala = Instance.new("UIScale")
-objetosEscala.Parent = objetos
 local function pintarMando(i: ImageLabel, tecla: Enum.KeyCode): boolean -- ¿hay dibujo que enseñar?
 	i.Image = if aparato() == "mando" then UserInputService:GetImageForKeyCode(tecla) else ""
 	return i.Image ~= ""
@@ -484,17 +527,31 @@ local function acomodar()
 	local tactil, celular, s = modo == "tactil", esCelular(), escala.Scale
 	-- La lista de jugadores ocupa unos 324 px (en celular no sale): lo de en medio se angosta para no quedar debajo.
 	centro = if esCelular() then 480 else math.clamp((gui.AbsoluteSize.X - 668) / escala.Scale, 300, 480)
-	-- La tira de misión y anuncios va dentro de la barra de Roblox si cabe entre sus botones; así no le quita nada a la vista.
-	local ancho, grueso = if celular then 500 else math.min(centro, 440), if celular then 78 else 52
+	-- La misión y los anuncios van dentro de la barra de arriba de Roblox, en lo que dejan libre sus botones; así no le quitan nada a la vista.
+	-- Todo esto se piensa en píxeles y al final se pasa a medidas del lienzo.
 	local p, t = hueco.AbsolutePosition - gui.AbsolutePosition, hueco.AbsoluteSize
-	local medio, mitad = gui.AbsoluteSize.X / 2, ancho * s / 2
-	local cabeArriba = t.Y >= 36 and p.Y < -20 and medio - mitad > p.X + 6 and medio + mitad < p.X + t.X - 6
-	tiraY = if cabeArriba then (p.Y + 4) / s else 10
-	misionTope.MaxTextSize, cartelTope.MaxTextSize = if celular then 32 else 26, if celular then 34 else 28
-	for _, g in { mision, cartel } do
-		g.Size, g.Position = UDim2.fromOffset(ancho, grueso), UDim2.new(0.5, 0, 0, tiraY)
+	local ancho, grueso = if celular then 300 else math.min(centro, 420) * s, if celular then 42 elseif tactil then 46 else math.min(46 * s, 50)
+	local desdeX, hastaX = p.X + 8, p.X + t.X - 8
+	local cabeArriba = t.Y >= 36 and p.Y < -20 and hastaX - desdeX >= math.min(ancho, 240)
+	if cabeArriba then
+		ancho = math.min(ancho, hastaX - desdeX)
 	end
-	jefe.Size, jefe.Position = UDim2.fromOffset(centro, 34), UDim2.new(0.5, 0, 0, tiraY + grueso + 8)
+	local renglon = p.Y + t.Y / 2 + (if t.Y >= 50 then 5 else 0) -- a la altura de los botones de Roblox
+	local medio = if cabeArriba then math.clamp(gui.AbsoluteSize.X / 2, desdeX + ancho / 2, hastaX - ancho / 2) else gui.AbsoluteSize.X / 2
+	tiraY = if cabeArriba then (renglon - grueso / 2) / s else 10
+	cartelTope.MaxTextSize = (if celular then 16 else 19) / s
+	cartel.Size = UDim2.fromOffset(ancho / s, grueso / s)
+	cartelX = medio / s
+	cartel.Position = UDim2.fromOffset(cartelX, tiraY)
+	puesto.guarda = tactil
+	puesto.alto = (if celular then 36 elseif tactil then 42 else math.min(36 * s, 44)) / s
+	puesto.letra = (if celular then 14 elseif tactil then 16 else 15 * math.max(s, 1)) / s
+	puesto.medio = not tactil
+	puesto.tope = (if cabeArriba then hastaX - desdeX elseif tactil then 320 else centro * s) / s
+	puesto.x = (if not tactil then medio elseif cabeArriba then desdeX else 12 * s) / s
+	puesto.y = if cabeArriba then (renglon - puesto.alto * s / 2) / s elseif tactil then 196 else 10 -- sin lugar arriba: debajo del menú
+	doblarMision(0)
+	jefe.Size, jefe.Position = UDim2.fromOffset(centro, 34), UDim2.new(0.5, 0, 0, if cabeArriba then 8 else tiraY + grueso / s + 8)
 	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo. En tablet, abajo está el chat: va junto, pero sin letras.
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
 	local corto = not cabe and modo == "tactil" and not esCelular()
@@ -535,27 +592,37 @@ local function acomodar()
 		end
 		arriba = 78 + lado
 	end
-	placaEscala.Scale = if celular then 1.4 else 1
+	placaEscala.Scale = if celular then 1.12 else 1
 	if tactil then -- pegada a la barra de Roblox, que es donde se escoge
 		placa.AnchorPoint, placa.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -72 / s)
 	else
 		placa.AnchorPoint = Vector2.new(1, 1)
 		poner(placa, 16 * s, arriba + 11 * s)
 	end
-	objetosEscala.Scale = if celular then 1.35 elseif tactil then 1.15 else 1
-	poner(objetos, 12, arriba + 10)
 	local cam = workspace.CurrentCamera
-	objetos.Visible = UserInputService.TouchEnabled and cam ~= nil and cam.ViewportSize.X < 1024 -- la misma regla con la que Roblox deja su barra en 3 casillas
+	usaBolsa = UserInputService.TouchEnabled and cam ~= nil and cam.ViewportSize.X < 1024 -- la misma regla con la que Roblox deja su barra en 3 casillas
 
 	-- Fijar la mirada se toca una vez y ya: va en la orilla, lejos del pulgar y de en medio de la pantalla.
 	local chico = if celular then 44 elseif tactil then 54 else lado * 0.8
 	fija.boton.Size = UDim2.fromOffset(chico / s, chico / s)
 	if tactil then
-		local fila = objetosEscala.Scale * s
-		local libre = arriba + 10 + (if objetos.Visible then 64 * fila + 8 else 0) -- encima de las pociones
+		-- La bolsa va encima de los ataques, en la orilla, y la mirada más arriba.
+		local libre = arriba + 10 + (if usaBolsa then chico + 8 else 0)
+		bolsaX, bolsaY, bolsaPaso = 12 + chico / 2, arriba + 10 + chico / 2, chico + 8
+		for _, r in fichas do
+			r.boton.Size = UDim2.fromOffset((chico + 2) / s, (chico + 2) / s)
+			for _, c in r.esquinas do
+				c.CornerRadius = UDim.new(0.5, 0)
+			end
+		end
+		bolsa.boton.Size = UDim2.fromOffset((chico - 4) / s, (chico - 4) / s)
+		for _, c in bolsa.esquinas do
+			c.CornerRadius = UDim.new(0.5, 0)
+		end
+		poner(bolsa.boton, bolsaX, bolsaY)
 		local x, y = 12 + chico / 2, if celular then gui.AbsoluteSize.Y - 8 - chico / 2 else libre + chico / 2
-		if y - chico / 2 < libre - 4 then -- en una pantalla muy bajita no cabe encima: junto a ellas
-			x += #Config.OrdenObjetos * 68 * fila + 8
+		if y - chico / 2 < libre - 4 then -- en una pantalla muy bajita no cabe encima: junto a ella
+			x += chico + 8
 		end
 		poner(fija.boton, x, y)
 		-- El paso veloz, junto a la esquiva: el mismo pulgar llega a los dos.
@@ -610,12 +677,31 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 			acomodar()
 		end
 	end
-	for id, r in fichas do
-		local n = num("Obj_" .. id)
-		r.boton.Visible = n > 0
-		r.tecla.Text = "x" .. n
-		enfriar(r, (objetoListo - ahora) / Config.EsperaObjeto)
+	-- Los objetos salen de la bolsa hacia la izquierda, uno junto al otro.
+	local abierta, llevas, van = usaBolsa and ahora < bolsaHasta, 0, 0
+	local pocaVida = parteDeVida > 0 and parteDeVida < POCA_VIDA
+	for _, id in Config.OrdenObjetos do
+		local r, n = fichas[id], num("Obj_" .. id)
+		llevas += n
+		local urge = pocaVida and id == "PocionVida"
+		local sale = usaBolsa and n > 0 and (abierta or urge)
+		if sale then
+			van += 1
+			r.boton.Position = UDim2.new(1, -(bolsaX + van * bolsaPaso) / escala.Scale, 1, -bolsaY / escala.Scale)
+			r.tecla.Text = "x" .. n
+			r.borde.Color = if urge then BLANCO:Lerp(Config.Objetos[id].color, 0.5 + math.sin(ahora * 7) * 0.5) else Config.Objetos[id].color
+			r.borde.Thickness = if urge then 3 else 2
+			enfriar(r, (objetoListo - ahora) / Config.EsperaObjeto)
+		end
+		if sale ~= r.boton.Visible then
+			r.boton.Visible = sale
+			if sale then
+				latir(r, 0.3, 0.2, 0)
+			end
+		end
 	end
+	bolsa.boton.Visible = usaBolsa and llevas > 0
+	bolsa.borde.Color = if abierta then ORO else GRIS
 	local function falta(clave: string): (number, number) -- segundos, y qué parte de la espera
 		local rec = recargas[clave]
 		local s = if rec then math.max(0, rec.fin - ahora) else 0
@@ -624,7 +710,14 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 
 	local tipo, familia, rareza = Mano.enUso(yo)
 	local f = if familia then Habilidades.Familias[familia] else nil
-	placa.Visible = f ~= nil and rareza > 0
+	local objeto = Config.Objetos[txt("EnMano")] -- una poción en la mano: cuántas quedan (la barra de Roblox sólo enseña su dibujo)
+	placa.Visible = (f ~= nil and rareza > 0) or objeto ~= nil
+	placaGema.Visible, placaNivel.Visible = objeto == nil, objeto == nil
+	if objeto then
+		Piezas.cambiar(placaDibujo, txt("EnMano"), objeto.icono)
+		placaTxt.Text = `{objeto.nombre}  x{num("Obj_" .. txt("EnMano"))}`
+		placaBorde.Color = objeto.color
+	end
 	if familia ~= cargada then -- sacó otra cosa: se carga su juego de habilidades
 		cargada = familia
 		for i, r in habilidades do
@@ -632,7 +725,7 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		end
 		llevaba = if familia then num("RelExp" .. familia) else 0
 	end
-	if f and familia and rareza > 0 then
+	if f and familia and rareza > 0 and not objeto then
 		local nivel, lleva, pide = num("Rel" .. familia), num("RelExp" .. familia), num("RelPide" .. familia)
 		local cambio = "" -- con qué se saca lo otro (en celular y tablet, tocando la barra)
 		if aparato() ~= "tactil" and txt("Poder") ~= "" then
@@ -689,7 +782,7 @@ end
 -- ===== A quién y cómo se golpea =====
 local marca = Instance.new("BillboardGui")
 marca.Name = "Marca"
-marca.Size = UDim2.fromOffset(34, 26)
+marca.Size = UDim2.fromOffset(24, 18)
 marca.AlwaysOnTop = true
 marca.ResetOnSpawn = false
 marca.Enabled = false
@@ -700,30 +793,30 @@ function Interfaz.marcar(rival: BasePart?, color: Color3?)
 	marca.Enabled = gui.Enabled and rival ~= nil
 	if rival then
 		marca.Adornee = rival
-		marca.StudsOffsetWorldSpace = Vector3.new(0, rival.Size.Y / 2 + 3.4, 0) -- encima de su nombre y su vida
+		marca.StudsOffsetWorldSpace = Vector3.new(0, rival.Size.Y / 2 + 2.8, 0) -- encima de su nombre y su vida
 		marcaTxt.TextColor3 = color or BLANCO
 	end
 end
 
 -- El letrero sale con el primer enemigo cerca y se va cuando ya lo entendiste.
-local pista = texto(lienzo, "", UDim2.fromOffset(440, 42), UDim2.fromScale(0.5, 0.62))
+local pista = texto(lienzo, "", UDim2.fromOffset(330, 30), UDim2.fromScale(0.5, 0.66))
 pista.AnchorPoint = Vector2.new(0.5, 0.5)
-pista.BackgroundColor3, pista.BackgroundTransparency = FONDO, 0.15
+pista.BackgroundColor3, pista.BackgroundTransparency = FONDO, 0.45
 pista.Visible = false
 redondo(pista, 14)
-relleno(pista, 0.14)
-borde(pista, ORO, 2)
+relleno(pista, 0.12)
+borde(pista, ORO, 1.5)
 local pistaEscala = Instance.new("UIScale")
 pistaEscala.Parent = pista
 function Interfaz.pistaDeGolpe(cual: string?) -- "golpe" o "combo"
 	pista.Visible = cual ~= nil
 	if cual then
 		local modo = aparato()
-		pistaEscala.Scale = (if esCelular() then 1.3 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
-		pista.Text = if cual == "combo" then "Pega 4 veces seguidas: el último golpe remata"
-			elseif modo == "tactil" then "Toca la pantalla para golpear · deja el dedo para seguir"
+		pistaEscala.Scale = (if esCelular() then 1.1 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
+		pista.Text = if cual == "combo" then "Pega 4 veces seguidas: el último remata"
+			elseif modo == "tactil" then "Toca la pantalla para golpear"
 			elseif modo == "mando" then "Aprieta R2 para golpear"
-			else "Haz clic para golpear · déjalo apretado para seguir"
+			else "Haz clic para golpear"
 	end
 end
 
@@ -870,13 +963,23 @@ end
 local function refrescar()
 	tituloNivel.Text = "Nivel " .. num("Nivel")
 	monedas.Text = tostring(num("Monedas"))
-	misionTxt.Text = string.gsub(txt("Mision"), "%[(%a+)%]", PISTAS[aparato()])
+	local m = string.gsub(txt("Mision"), "%[(%a+)%]", PISTAS[aparato()])
+	if m ~= misionTxt.Text then
+		local otra = string.gsub(m, "%d+/%d+", "") ~= string.gsub(misionTxt.Text, "%d+/%d+", "") -- sólo avanzar en la misma no la vuelve a sacar
+		misionTxt.Text = m
+		if otra then
+			verMision(MISION_DURA)
+		else
+			doblarMision(0)
+		end
+	end
 	local sube = num("ExpSubir")
 	exp.Size = UDim2.fromScale(if sube > 0 then math.clamp(num("Exp") / sube, 0, 1) else 1, 1)
 	expTxt.Text = if sube > 0 then `{num("Exp")} / {sube}` else "Nivel máximo"
 	puntito.Visible = num("Puntos") > 0
 end
 function Interfaz.vida(v: number, max: number)
+	parteDeVida = if max > 0 then v / max else 1
 	vida.Size = UDim2.fromScale(if max > 0 then math.clamp(v / max, 0, 1) else 0, 1)
 	vidaTxt.Text = `{math.ceil(v)} / {math.ceil(max)}`
 end

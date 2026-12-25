@@ -23,6 +23,7 @@ export type Enemigo = {
 	fase: number, -- 2 desde que se transforma a media vida
 	pelea: number, -- cambia cada vez que la pelea vuelve a empezar: lo que quedó pendiente de la anterior ya no cuenta
 	altos: { [Player]: number }, -- segundos que lleva cada quien parado donde no lo alcanza
+	despierta: number?, -- cuándo le toca despertar: un momento después de que se cierra su cortina
 }
 export type Ataque = (m: Enemigo, pos: Vector3, ahora: number, furia: boolean) -> ()
 -- Cómo pelea un jefe. Los ataques se usan en orden.

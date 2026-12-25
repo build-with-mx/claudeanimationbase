@@ -101,9 +101,17 @@ table.insert(M.fisica, function(dt)
 end)
 local function robot(j) robots[j] = {} return robots[j] end
 -- La prueba mueve a la gente a propósito: se avisa a la protección contra teletransportes.
-local function teletransportar(j, x, z)
+local function teletransportar(j, x, z, aEscondidas)
 	raiz(j).CFrame = M.CFrame.new(x, 3, z)
-	M.modulo("ServerScriptService/Juego/Jugadores").estado(j).ultimaPos = nil
+	local e = M.modulo("ServerScriptService/Juego/Jugadores").estado(j)
+	e.ultimaPos = nil
+	if not aEscondidas then e.viajes += 1 end -- como si lo llevara el juego: así también sale de una arena cerrada
+end
+-- Abre la entrada de un jefe, como si su pelea hubiera terminado (si queda alguien adentro, al rato se vuelve a cerrar).
+local function abrirCortina(tipo)
+	M.modulo("ServerScriptService/Juego/Cortinas").abrir(tipo)
+	local g = M.workspace.Enemigos:FindFirstChild(tipo)
+	if g then g:SetAttribute("Cortina", nil) end
 end
 local function mirar(j, p)
 	local r = raiz(j)

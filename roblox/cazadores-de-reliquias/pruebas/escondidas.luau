@@ -115,7 +115,9 @@ revisar("Tu piedra quedó vacía", not clavada(a, "Alba"))
 -- la puerta de regreso, y volver por ella sin jalar otra vez
 local salida = M.workspace.Mapa:FindFirstChild("SalidaAlba")
 teletransportar(a, salida.Position.X - 6, salida.Position.Z) M.avanzar(0.6)
-revisar("La puerta te deja volver", M.letrero(a, salida))
+revisar("Mientras pelea contigo, la puerta está cerrada", not M.letrero(a, salida))
+abrirCortina("JefeAlba")
+revisar("Cuando se abre, te deja volver", M.letrero(a, salida))
 M.avanzar(1.5)
 revisar("Sales frente a su piedra, mirándola", plano(raiz(a).Position - piedras.Alba.Position).Magnitude < Config.Jalar.Radio and raiz(a).CFrame.LookVector:Dot(plano(piedras.Alba.Position - raiz(a).Position).Unit) > 0.9, plano(raiz(a).Position - piedras.Alba.Position).Magnitude)
 M.avanzar(2)
@@ -135,6 +137,9 @@ revisar("Si caes mientras despierta, revives en el refugio y sin la pantalla tra
 teletransportar(a, 0, 30) M.avanzar(1)
 
 -- la escena de sacarla, con una que no está viva
+-- (el arco está dentro de la tumba: el Faraón duerme, y a Ana ya se lo presentaron)
+for _, x in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if x.tipo == "JefeFaraon" then x.entidad.aturdido = 1e9 end end
+M.modulo("ServerScriptService/Juego/Cortinas").conoce(a, "JefeFaraon")
 cumplir(ea, "Arco")
 ira(a, "Arco") M.letrero(a, piedras.Arco) M.avanzar(0.6)
 jalones(a, 60, 8)

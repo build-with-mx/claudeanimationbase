@@ -317,7 +317,7 @@ local function senorGuerra(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	pon("torso", V(0, -0.15, 0), V(2, 0.36, 1.35), borde, METAL)
 	pon("torso", V(0, -0.15, -0.72), V(0.16, 0.72, 0.72), borde, METAL, FRENTE, CIL)
 	for k = 0, 3 do
-		pon("torso", V(0, -0.15, -0.79), V(1.05, 0.12, 0.1), borde, METAL, gira(0, 0, k * 45))
+		pon("torso", V(0, -0.15, -0.812), V(1.05, 0.12, 0.12), borde, METAL, gira(0, 0, k * 45)) -- la tela ondea por dentro: así no le toca ninguna cara
 	end
 	pon("torso", V(0, -0.15, -0.82), V(0.12, 0.34, 0.34), brasa, NEON, FRENTE, CIL)
 	-- tela del frente y capa

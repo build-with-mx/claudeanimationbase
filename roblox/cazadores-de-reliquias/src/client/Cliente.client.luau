@@ -27,6 +27,9 @@ local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
 local Mar = require(script.Parent:WaitForChild("Mar"))
+local Cortina = require(script.Parent:WaitForChild("Cortina"))
+local Musica = require(script.Parent:WaitForChild("Musica"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -1029,7 +1032,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 	end,
 	reliquia = function(d)
-		Efectos.reliquia(d.familia, d.pos, d.nuevo)
+		Efectos.reliquia(d.familia, d.pos, d.nuevo, d.nuevo and d.quien == yo.UserId and Musica.tonada("Reliquia"))
 	end,
 	vincular = function(d)
 		if d.quien == yo.UserId then
@@ -1089,6 +1092,28 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Efectos.sonido(v.sonido, nil, v.tono)
 		end
 	end,
+	-- Se cerró la entrada de un jefe con uno adentro: su canción pega en ese instante. La primera vez con cada uno, además, la cámara lo presenta.
+	entrada = function(d)
+		local info = Config.Enemigos[d.tipo]
+		local jefe = if info then info.jefe else nil
+		local enemigos = workspace:FindFirstChild("Enemigos")
+		local raiz = if enemigos then enemigos:FindFirstChild(d.tipo) else nil
+		if not jefe then
+			return
+		end
+		Menu.cerrar()
+		Musica.poner(d.tipo, true)
+		if d.escena and raiz and raiz:IsA("BasePart") and not Cine.dirigiendo() then
+			pantallaLimpia(true)
+			Cine.entrada(jefe.cortina, raiz, function()
+				pantallaLimpia(false)
+				Interfaz.acciones.Visible = not Menu.abierto()
+			end)
+			task.delay(Cine.Puerta + 0.1, function()
+				Cine.tarjeta(`JEFE · NIVEL {jefe.nivel}`, Piezas.mayusculas(info.nombre), jefe.lema, Pixel.tono(jefe.cortina.tono)[2], Config.Cortina.Escena - Cine.Puerta + 0.5, d.tipo)
+			end)
+		end
+	end,
 	rebote = function(d)
 		Efectos.rebote(d.pos)
 	end,
@@ -1105,6 +1130,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			end
 			vencidoPor = nil
 			Cine.derrota()
+			Musica.tonada("Caida")
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
 				Interfaz.anunciar({
 					titulo = if vencidoPor then `Te venció {vencidoPor}` else "Caíste", icono = "Pelea", sub = "Vuelves al refugio en un momento…",
@@ -1130,7 +1156,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 	end,
 	nivel = function(d)
-		Efectos.nivel(d.pos)
+		Efectos.nivel(d.pos, d.quien == yo.UserId and Musica.tonada("Nivel"))
 	end,
 	cofre = function(d)
 		Cofres.revisar() -- si lo abriste tú, la tapa salta al mismo tiempo que el brillo
@@ -1149,7 +1175,13 @@ Remotos.Inventario.OnClientEvent:Connect(function(reliquias: { [string]: number 
 	Menu.inventario(reliquias, piezas)
 	Visuales.inventario(reliquias)
 end)
-Remotos.Botin.OnClientEvent:Connect(Interfaz.botin)
+Remotos.Botin.OnClientEvent:Connect(function(clave: string, repetida: boolean, origen: string)
+	Interfaz.botin(clave, repetida, origen)
+	local familia, rareza = Botin.leer(clave)
+	if string.find(clave, "^runa|") or (familia and rareza >= 4 and not repetida) then
+		Musica.tonada("Reliquia")
+	end
+end)
 Remotos.Ronda.OnClientEvent:Connect(Interfaz.ronda)
 Remotos.Impulso.OnClientEvent:Connect(impulso)
 
@@ -1195,6 +1227,7 @@ if yo.Character then
 end
 
 Efectos.iniciar()
+Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Paisaje.iniciar()
@@ -1353,6 +1386,57 @@ task.spawn(function()
 	end
 end)
 
+-- Qué suena en cada lugar. Con un jefe: silencio mientras espera, su canción desde que se cierra la entrada, y la de las ruinas si ya cayó.
+local venciendo: string? = nil
+local function sonar(z: Config.Zona)
+	for _, tipo in Config.OrdenJefes do
+		local jefe = Config.Enemigos[tipo].jefe
+		if jefe and jefe.zona == z then
+			local enemigos = workspace:FindFirstChild("Enemigos")
+			local raiz = if enemigos then enemigos:FindFirstChild(tipo) else nil
+			if raiz and Cortina.adentro(tipo) then
+				venciendo = tipo
+				Musica.poner(tipo, true)
+				if raiz:GetAttribute("Fase") == 2 then
+					Musica.furia()
+				end
+			elseif raiz and not raiz:GetAttribute("Caida") then
+				venciendo = nil
+				Musica.poner("")
+			else
+				if venciendo == tipo then
+					venciendo = nil
+					Musica.tonada("Victoria")
+				end
+				Musica.poner("Ruinas")
+			end
+			return
+		end
+	end
+	venciendo = nil
+	Musica.poner(if z == Config.Pueblo then "Refugio" else Config.Climas[z.clima].musica)
+end
+-- Tocar la cortina, o llegar a la puerta de un jefe despierto.
+local avisoCortina: { [string]: number } = {}
+local function avisarCortina(clave: string, cada: number, texto: string, tipo: string)
+	local ahora = os.clock()
+	if ahora > (avisoCortina[clave] or 0) then
+		avisoCortina[clave] = ahora + cada
+		Interfaz.avisar(texto, tipo, "cortina")
+	end
+end
+Cortina.alTopar = function(tipo: string)
+	avisarCortina("topar", 5, `La cortina no te deja salir: ¡vence a {Config.Enemigos[tipo].nombre}!`, "mal")
+end
+Cortina.alLlegar = function(tipo: string)
+	local info = Config.Enemigos[tipo]
+	local jefe = info.jefe
+	if jefe then
+		local bajo = Interfaz.num("Nivel") < jefe.nivel
+		avisarCortina(tipo, 150, if bajo then `{info.nombre}: nivel {jefe.nivel}. Si entras, la puerta se cierra detrás de ti` else "Si entras, la puerta se cierra hasta que alguien gane", if bajo then "mal" else "nivel")
+	end
+end
+
 local zonaActual = ""
 local zonas = { Config.Pueblo, Config.ZonaRoja }
 table.move(Config.Arenas, 1, #Config.Arenas, 3, zonas)
@@ -1372,8 +1456,8 @@ while true do
 					zonaActual = z.nombre
 					task.spawn(encuadrar, table.find(Config.Arenas, z) ~= nil)
 					Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)
-					Efectos.musica(clima.musica)
 				end
+				sonar(z)
 				break
 			end
 		end

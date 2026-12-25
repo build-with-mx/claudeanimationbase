@@ -73,6 +73,7 @@ revisar("…y apuntar al suelo cae en el suelo", libre ~= nil and plano(libre - 
 local grande
 for _, x in Enemigos.lista() do if x.tipo == "JefePiedra" then grande = x end end
 M.avanzar(Hab.Familias.Fuego.habilidades[area].espera + 0.5)
+M.modulo("ServerScriptService/Juego/Cortinas").conoce(j, "JefePiedra") -- sin la escena de entrada
 teletransportar(j, 0, -540) mirar(j, v3(0, 3, -500))
 grande.pos, grande.ocupado = v3(0, grande.pos.Y, -550), M.tiempo() + 2
 M.avanzar(0.1)
@@ -262,9 +263,7 @@ M.lanzarEn("servidor", function()
 end)
 M.lanzarEn("servidor", function() J.darConsumible(j, "PocionVida", 3) J.darConsumible(j, "Amuleto", 1) end)
 local function ficha(id)
-	for _, x in j.PlayerGui.Reliquias:GetDescendants() do
-		if x.d.clase == "TextLabel" and x.Text == Config.Objetos[id].icono and x.Parent.d.clase == "TextButton" then return x.Parent end
-	end
+	return j.PlayerGui.Reliquias:FindFirstChild(id, true)
 end
 local function sale(id) -- se ve de verdad, con su cuenta
 	local x = ficha(id)
@@ -275,9 +274,17 @@ local function sale(id) -- se ve de verdad, con su cuenta
 	return x ~= nil
 end
 aparato(812, 375, "Touch")
-revisar("En celular cada objeto que tienes sale con su botón", sale("PocionVida") and sale("Amuleto") and not sale("PocionEnergia"))
+revisar("En celular los objetos van guardados en un solo botón", sale("Bolsa") and not sale("PocionVida") and not sale("Amuleto"))
+M.tocarNombre(j, "Bolsa") M.avanzar(0.3)
+revisar("…al tocarlo sale cada uno de los que tienes", sale("PocionVida") and sale("Amuleto") and not sale("PocionEnergia"))
+local choca, chico = M.medirPantalla(j)
+revisar("Los botones de objetos no tapan nada", #choca == 0 and chico >= 40, if #choca == 0 then `{math.floor(chico)} px` else table.concat(choca, "; "))
+M.avanzar(5)
+revisar("…y se guardan solos", sale("Bolsa") and not sale("PocionVida") and not sale("Amuleto"))
 e.entidad.golpeado = M.tiempo() + 60
 hum(j).Health = 40
+M.avanzar(0.2)
+revisar("Con poca vida la poción se asoma sola", sale("PocionVida") and not sale("Amuleto"))
 local function tocarFicha(id) M.lanzarEn(j, function() ficha(id).Activated:Fire() end) M.avanzar(0.3) end
 tocarFicha("PocionVida")
 revisar("…y con un toque se usa, sin sacarlo de la barra", hum(j).Health > 100 and e.partida.consumibles.PocionVida == 2 and atr(j, "Modo") ~= "objeto", `{hum(j).Health} de vida`)
@@ -286,12 +293,10 @@ tocarFicha("PocionVida")
 revisar("…pero no dos veces seguidas", hum(j).Health < 60 and e.partida.consumibles.PocionVida == 2)
 for _, x in { "", "Hack", 5, {}, 0 / 0 } do M.remoto(j, "UsarObjeto", x) M.avanzar(0.25) end M.remoto(j, "UsarObjeto", nil)
 revisar("Objetos inventados no hacen nada", e.partida.consumibles.PocionVida == 2)
-local choca, chico = M.medirPantalla(j)
-revisar("Los botones de objetos no tapan nada", #choca == 0 and chico >= 40, if #choca == 0 then `{math.floor(chico)} px` else table.concat(choca, "; "))
 aparato(1280, 720, "KeyboardAndMouse")
-revisar("En pantallas anchas está la barra completa: esos botones se esconden", not sale("PocionVida"))
+revisar("En pantallas anchas está la barra completa: esos botones se esconden", not sale("PocionVida") and not sale("Bolsa"))
 aparato(900, 600, "KeyboardAndMouse")
-revisar("…y en una ventana chica de PC también: sin pantalla táctil Roblox enseña las 10 casillas", not sale("PocionVida"))
+revisar("…y en una ventana chica de PC también: sin pantalla táctil Roblox enseña las 10 casillas", not sale("PocionVida") and not sale("Bolsa"))
 aparato(1280, 720, "KeyboardAndMouse")
 e.entidad.golpeado = 0
 

@@ -4,7 +4,6 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -13,6 +12,7 @@ local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Ataques = require(script.Parent:WaitForChild("Ataques"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Musica = require(script.Parent:WaitForChild("Musica"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
 local particulas, sonido = Dibujo.particulas, Dibujo.sonido
@@ -150,7 +150,8 @@ end
 
 -- ===== Mejoras =====
 -- Subiste de nivel: columna dorada, cintas que suben y estrellas.
-function Efectos.nivel(pos: Vector3)
+-- `callado`: ya está sonando su tonada.
+function Efectos.nivel(pos: Vector3, callado: boolean?)
 	local pies = pos - ARRIBA * 2.7
 	tendido("FxAro", pies, 1, 6, 0.5, ORO, { brillo = 2.1 })
 	tendido("FxOndas", pies, 1.5, 5, 0.7, ORO_CLARO, { brillo = 1.5 })
@@ -158,10 +159,12 @@ function Efectos.nivel(pos: Vector3)
 	Vfx.espiral(pies, 2.2, 2.8, 8, 2, 1.5, ORO_CLARO, ORO, 0.4, { entra = 0.4 })
 	Vfx.estrella(pos + ARRIBA * 4, 7, ORO_CLARO, 0.34)
 	subenLuces("FxEstrellitas", pies, 3, 10, 1.1, ORO, BLANCO)
-	sonido("victoria", pos, 1.3, 0.7)
+	if not callado then
+		sonido("victoria", pos, 1.3, 0.7)
+	end
 end
 -- Subió de nivel una reliquia; `nuevo` = desbloqueó un ataque o un rework.
-function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean)
+function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean, callado: boolean?)
 	local f = Habilidades.Familias[familia]
 	local c2 = claro(f)
 	local pies = pos - ARRIBA * 2.7
@@ -176,7 +179,9 @@ function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean)
 		columna(pies, 2.4, 34, f.color, c2, 0.6)
 		Vfx.estrella(pos + ARRIBA * 4, 9, c2, 0.36)
 		Vfx.orbitas(pies, 3, 5, 8, 0.7, c2, f.color)
-		sonido("victoria", pos, 1.1, 0.8)
+		if not callado then
+			sonido("victoria", pos, 1.1, 0.8)
+		end
 	end
 end
 -- Un ataque despierta en la forja (rework): el sello de la familia, piedras que flotan, un tornado de cintas, su remate y la columna;
@@ -339,52 +344,14 @@ function Efectos.justa(pos: Vector3, personaje: Model?, propio: boolean)
 	end
 end
 
--- ===== Música =====
-local musica = Instance.new("Sound")
-musica.Name = "Musica"
-musica.Looped = true
-musica.Volume = 0
-musica.Parent = SoundService
--- Todas son de APM Music, la biblioteca que Roblox deja usar gratis en cualquier juego.
-local PISTAS: { [string]: number } = {
-	exploracion = 1844106749, -- A Curious Adventure
-	batalla = 1837301451, -- Epic Battle Simulator (zona roja)
-	selva = 1846862498, -- Jungle Fight (Guardián)
-	tumba = 1836703883, -- Pharaohs Curse (Faraón)
-	fundicion = 1837779434, -- War Machine (Autómata)
-	guerra = 1848089099, -- Siege And Conquest (Señor de la Guerra)
-	nido = 1838610029, -- Rise From The Ashes (Fénix)
-	abismo = 1843013836, -- Leviathan (Leviatán)
-}
-local actual = ""
-local function volumen(): number
-	return if yo:GetAttribute("AjusteMusica") == false then 0 else 0.22
-end
-function Efectos.musica(nombre: string)
-	if nombre == actual then
-		return
-	end
-	actual = nombre
-	animar(musica, 0.8, { Volume = 0 })
-	task.delay(0.85, function()
-		if actual == nombre then
-			musica.SoundId = "rbxassetid://" .. PISTAS[nombre]
-			musica:Play()
-			animar(musica, 1.2, { Volume = volumen() })
-		end
-	end)
-end
-
 function Efectos.iniciar()
-	yo:GetAttributeChangedSignal("AjusteMusica"):Connect(function()
-		animar(musica, 0.3, { Volume = volumen() })
-	end)
 	Dibujo.iniciar()
 	Vfx.iniciar()
 	Vfx.pide({ dibujos = { "FxEstrellitas" } })
 	Ataques.iniciar()
 	Cine.iniciar()
-	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra, PISTAS.nido, PISTAS.abismo }
+	Musica.iniciar()
+	local otros: { number } = {}
 	for _, m in Config.Memes do
 		table.insert(otros, m.sonido)
 	end

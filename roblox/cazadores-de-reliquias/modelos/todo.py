@@ -23,6 +23,7 @@ KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima",
 PODERES = ["hielo", "golpe", "formas_a", "formas_b", "formas_c", "poder_mar", "poder_jade", "escombros"]
 IMAGENES = ["cielos", "baldosas", "iconos", "efectos"]
 SIN_FOTOS = {"formas_a": ["nofotos"]}
+AL_FINAL = {"efectos"}  # las caras de las cortinas de los jefes salen de la lámina de iconos
 
 
 def correr(nombre: str) -> tuple[str, bool, str]:
@@ -34,10 +35,12 @@ def main() -> None:
     for carpeta in ("sal", "imagenes"):
         (AQUI / carpeta).mkdir(exist_ok=True)
     mal = 0
-    with ThreadPoolExecutor(3) as grupo:
-        for nombre, bien, texto in grupo.map(correr, sys.argv[1:] or CHICOS + JEFES + KITS + PODERES + IMAGENES):
-            mal += not bien
-            print(("bien  " if bien else "MAL   ") + nombre + ("" if bien else "\n" + texto), flush=True)
+    pide = sys.argv[1:] or CHICOS + JEFES + KITS + PODERES + IMAGENES
+    for tanda in ([n for n in pide if n not in AL_FINAL], [n for n in pide if n in AL_FINAL]):
+        with ThreadPoolExecutor(3) as grupo:
+            for nombre, bien, texto in grupo.map(correr, tanda):
+                mal += not bien
+                print(("bien  " if bien else "MAL   ") + nombre + ("" if bien else "\n" + texto), flush=True)
     for carpeta in ("mallas", "imagenes", "baldosas"):
         (HERRAMIENTAS / carpeta).mkdir(parents=True, exist_ok=True)
     for glb in (AQUI / "sal").glob("*.glb"):

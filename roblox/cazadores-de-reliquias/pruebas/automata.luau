@@ -61,19 +61,22 @@ revisar("Junto a la jaula sí", M.letrero(ana, arriba))
 M.avanzar(0.3)
 revisar("Mientras la pantalla se oscurece no se mueve", not dentro(ana) and hum(ana).WalkSpeed == 0, hum(ana).WalkSpeed)
 M.avanzar(0.6)
-local cerca = plano(raiz(ana).Position - base * v3(0, 0, 45)).Magnitude
-revisar("Aparece en el elevador de abajo, viendo al Autómata", dentro(ana) and cerca < 4 and raiz(ana).CFrame.LookVector:Dot(plano(jefe().Position - raiz(ana).Position).Unit) > 0.95, `a {math.floor(cerca)} studs`)
+local cerca = plano(raiz(ana).Position - base * v3(0, 0, 33)).Magnitude
+revisar("Aparece abajo, junto al elevador, viendo al Autómata", dentro(ana) and cerca < 4 and raiz(ana).CFrame.LookVector:Dot(plano(jefe().Position - raiz(ana).Position).Unit) > 0.95, `a {math.floor(cerca)} studs`)
 revisar("Al llegar nada lo lastima todavía", J.estado(ana).entidad.invulnerable > M.tiempo())
 revisar("Beto no se movió", not dentro(beto))
-M.avanzar(3)
+M.avanzar(4.5)
 revisar("El vigilante de trampas no lo regresa", dentro(ana) and hum(ana).WalkSpeed > 0)
+revisar("La cortina ya se cerró detrás de ella", jefe():GetAttribute("Cortina") == true)
 M.foto({ nombre = "llega", gui = ana })
 local r = robots[ana]
 r.destino, r.cerca = base * v3(0, 0, 14), 5
 M.avanzar(4)
 r.destino = nil
-revisar("Sale de la jaula caminando", plano(raiz(ana).Position - base * v3(0, 0, 14)).Magnitude < 8, math.floor(plano(raiz(ana).Position - base.Position).Magnitude))
+revisar("Camina hacia él", plano(raiz(ana).Position - base * v3(0, 0, 14)).Magnitude < 8, math.floor(plano(raiz(ana).Position - base.Position).Magnitude))
 teletransportar(ana, abajo.Position.X + 5, abajo.Position.Z) M.avanzar(1)
+revisar("Mientras pelea no se puede regresar", not M.letrero(ana, abajo))
+abrirCortina("JefeAutomata")
 revisar("Abajo dice por dónde se regresa", letra(ana, abajo) == "Subir · Las ruinas" and M.letrero(ana, abajo), letra(ana, abajo))
 M.avanzar(1.5)
 revisar("Sale junto a la jaula de las ruinas", not dentro(ana) and plano(raiz(ana).Position - antes).Magnitude < 24, `a {math.floor(plano(raiz(ana).Position - antes).Magnitude)} studs de donde bajó`)

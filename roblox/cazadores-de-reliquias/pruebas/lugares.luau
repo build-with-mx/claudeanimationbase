@@ -10,13 +10,17 @@ local r = robot(j)
 M.avanzar(3)
 local e = J.estado(j)
 e.partida.nivel = 30
-local function musica() return M.servicios.SoundService:FindFirstChild("Musica") end
+local function musica() -- la bocina que se oye: hay dos y se turnan
+	local cual = M.servicios.SoundService:FindFirstChild("Musica")
+	for _, s in M.servicios.SoundService:GetChildren() do if s.Name == "Musica2" and s.Volume > cual.Volume then cual = s end end
+	return cual
+end
 local function visto(f) local x M.lanzarEn(j, function() x = f() end) return x end -- lo que ve Ana en su pantalla
 local function igual(a, b) return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.02 end
 
 -- ===== Luz, cielo y música de cada zona =====
 local pistas = {}
-for _, z in { { "Pueblo", 0, 30 }, { "Ruinas", 0, -150 }, { "Templo", 0, -500 }, { "Tumba", -246, -260 }, { "Campo", 246, -260 }, { "Fundicion", 1955, -560 }, { "Nido", 2045, 560 }, { "Abismo", -2045, 560 }, { "ZonaRoja", 0, 170 }, { "Pueblo", 0, 30 } } do
+for _, z in { { "Pueblo", 0, 30 }, { "Ruinas", 0, -150 }, { "Templo", 0, -500 }, { "Tumba", -246, -260 }, { "Campo", 246, -260 }, { "Fundicion", 1967, -560 }, { "Nido", 2045, 560 }, { "Abismo", -2045, 560 }, { "ZonaRoja", 0, 170 }, { "Pueblo", 0, 30 } } do
 	e.entidad.invulnerable = 1e9
 	teletransportar(j, z[2], z[3]) M.avanzar(4)
 	local c = Config.Climas[Config[z[1]].clima]

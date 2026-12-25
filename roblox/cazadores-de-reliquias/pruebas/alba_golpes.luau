@@ -28,7 +28,7 @@ Combate.efecto = function(tipo, cerca, d)
 end
 local function hubo(g, desde) for _, x in gestos do if x.g == g and x.t >= (desde or 0) then return x end end return nil end
 sitio(uno, -26, 4) sitio(dos, -26, -4)
-M.avanzar(1)
+M.avanzar(3) -- primero se cierra su cortina
 revisar("Al ver entrar a alguien despierta", hubo("alerta") ~= nil)
 local m
 for _, x in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if x.tipo == "JefeAlba" then m = x end end

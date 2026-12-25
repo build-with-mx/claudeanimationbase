@@ -4,6 +4,7 @@
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Combate = require(script.Parent.Combate)
+local Cortinas = require(script.Parent.Cortinas)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
 
@@ -11,7 +12,7 @@ local Viajes = {}
 Viajes.TARDA = 0.45 -- lo que tarda la pantalla en taparse
 
 -- Una tecla sobre una pieza. En pantalla táctil es un botón, y también sirve con control.
-function Viajes.letrero(donde: BasePart, accion: string, que: string, f: (j: Player) -> ())
+function Viajes.letrero(donde: BasePart, accion: string, que: string, f: (j: Player) -> ()): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = accion
 	prompt.ObjectText = que
@@ -22,6 +23,7 @@ function Viajes.letrero(donde: BasePart, accion: string, que: string, f: (j: Pla
 	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
 	prompt.Parent = donde
 	prompt.Triggered:Connect(f)
+	return prompt
 end
 
 -- Lo lleva lejos en cuanto su pantalla se tapa. Mientras tanto, y al llegar, nada lo lastima.
@@ -39,7 +41,7 @@ end
 -- Si de verdad está junto a esa puerta, aparece del otro lado. `por`: qué viaje es, para que su pantalla lo pinte.
 function Viajes.cruzar(j: Player, puerta: BasePart, a: CFrame, por: string)
 	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
-	if e and pos and (pos - puerta.Position).Magnitude < Config.Jalar.Radio + 4 then
+	if e and pos and (pos - puerta.Position).Magnitude < Config.Jalar.Radio + 4 and not Cortinas.con(j) then
 		Combate.efecto("viaje", pos, { quien = j.UserId, familia = por })
 		Viajes.llevar(e, a, Viajes.TARDA)
 	end
@@ -59,9 +61,9 @@ function Viajes.iniciar(mapa: Mapa.Datos)
 		Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else 1})`, function(j)
 			Viajes.cruzar(j, p.entra, p.llegada, c.por)
 		end)
-		Viajes.letrero(p.sale, c.regresa, "Las ruinas", function(j)
+		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, "Las ruinas", function(j)
 			Viajes.cruzar(j, p.sale, p.vuelta, c.por)
-		end)
+		end))
 	end
 end
 

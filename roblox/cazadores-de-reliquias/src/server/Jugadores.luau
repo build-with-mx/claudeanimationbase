@@ -37,6 +37,7 @@ export type Estado = {
 	ultimaPos: Vector3?,
 	sospechas: number,
 	margen: number, -- cuánto se puede mover de golpe sin que sea trampa: se rellena con el tiempo
+	viajes: number, -- cuántas veces lo ha movido el juego (así se sabe si alguien salió de una arena cerrada con permiso)
 	victimas: { [number]: number },
 	muerto: boolean,
 	enRoja: boolean, -- otros jugadores pueden pegarle: está en la zona roja, o en su orilla sin haber terminado de pelear
@@ -47,6 +48,7 @@ export type Estado = {
 
 local Jugadores = {}
 Jugadores.alCargar = nil :: ((j: Player) -> ())? -- lo conecta Pases
+Jugadores.topar = nil :: ((j: Player, desde: Vector3, hasta: Vector3) -> Vector3)? -- lo conecta Cortinas: hasta dónde puede llegar
 local estados: { [Player]: Estado } = {}
 local azar = Random.new()
 
@@ -97,6 +99,7 @@ function Jugadores.llevar(e: Estado, cf: CFrame)
 		e.ultimaPos = cf.Position
 		e.sospechas = 0
 		e.margen = 0 -- si no, la posición atrasada se daría por buena y la de verdad parecería trampa
+		e.viajes += 1
 		c:PivotTo(cf)
 	end
 end
@@ -297,7 +300,7 @@ function Jugadores.darExp(j: Player, cantidad: number)
 		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! {p.puntos} puntos por repartir en el menú`, "nivel", "nivel")
 		local pos = Jugadores.posicion(j)
 		if pos then
-			Combate.efecto("nivel", pos, { pos = pos })
+			Combate.efecto("nivel", pos, { quien = j.UserId, pos = pos })
 		end
 	end
 	publicar(e)
@@ -921,7 +924,7 @@ local function alEntrar(j: Player)
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
 		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
-		ultimaPos = nil, sospechas = 0, margen = MARGEN, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
+		ultimaPos = nil, sospechas = 0, margen = MARGEN, viajes = 0, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
@@ -1244,7 +1247,8 @@ local function pasoVeloz(j: Player, punto: unknown)
 	local ahora = os.clock()
 	local puede = ahora >= math.max(e.ultima.PasoVeloz or 0, e.quieto, e.entidad.aturdido) and e.energia >= P.Costo
 		and brinco(e, pos) <= math.max(60, e.margen) -- si no, un teletransporte con trampas pasaría por bueno
-	local pies = if puede then aterrizar(pos, punto) else nil
+	local topar = Jugadores.topar
+	local pies = if puede then aterrizar(pos, if topar then topar(j, pos, punto) else punto) else nil
 	if not pies then
 		if Jugadores.permitir(e, "NoSalioPaso", 0.05) then
 			Remotos.NoSalio:FireClient(j, "PasoVeloz")

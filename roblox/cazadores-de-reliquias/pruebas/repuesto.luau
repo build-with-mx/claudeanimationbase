@@ -20,7 +20,7 @@ revisar("Un modelo incompleto no se usa", carpeta:FindFirstChild("JefePiedra") ~
 teletransportar(j, 306, -230) M.avanzar(1.5)
 local general = cuerpoDe(j, "JefeGuerra")
 revisar("…y ese jefe sale con su cuerpo de bloques", general ~= nil and #general:GetDescendants() > 5)
-teletransportar(j, 0, -526) M.avanzar(6)
+teletransportar(j, 0, -526) M.avanzar(11) -- la escena de entrada, y luego su reposo hasta que tropieza
 local cuerpo = cuerpoDe(j, "JefePiedra")
 revisar("Si su guion tropieza, sigue con cuerpo de bloques", cuerpo ~= nil and cuerpo:FindFirstChild("PalmaD", true) == nil and #cuerpo:GetDescendants() > 5)
 local cuantos = 0

@@ -31,7 +31,7 @@ local function hubo(g, desde) for _, x in gestos do if x.g == g and x.t >= (desd
 local function otro(desde) for _, x in gestos do if x.g ~= "alerta" and x.t >= desde then return x end end return nil end
 local llega = M.tiempo()
 sitio(uno, 47, 0) sitio(dos, 47, 6)
-M.avanzar(1)
+M.avanzar(2.9) -- primero se cierra su cortina (está en la mera puerta: tarda un poco más)
 revisar("Al ver entrar a alguien despierta", hubo("alerta") ~= nil)
 M.avanzar(0.9)
 revisar("Recién llegado no te ataca: primero termina de despertar", otro(llega) == nil, otro(llega) and otro(llega).g)

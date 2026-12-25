@@ -429,6 +429,42 @@ function Cine.huye(piedra: BasePart, hoja: BasePart, dura: number)
 	end)
 end
 
+-- Acabas de entrar con un jefe: la cortina se cierra a tu espalda y, de un corte, él despierta. Termina detrás de ti, viéndolo de frente.
+Cine.Puerta = 1 -- lo que dura la primera toma
+function Cine.entrada(c: Config.Cortina, jefe: BasePart, alTerminar: () -> ())
+	local personaje = yo.Character
+	local r = personaje and personaje:FindFirstChild("HumanoidRootPart")
+	if not (r and r:IsA("BasePart")) then
+		return
+	end
+	local dura = Config.Cortina.Escena
+	local puerta, lado = c.en + c.adentro * (c.radio or 0), c.adentro:Cross(ARRIBA)
+	local lejos = math.clamp(c.alto * 0.95, 20, 32)
+	local ultima = jefe.Position -- (por si desaparece a media escena)
+	formato(true)
+	dirigir(function(t)
+		if t < Cine.Puerta then -- desde adentro y bajito
+			local k = suave(t / Cine.Puerta)
+			return toma(puerta + c.adentro * (lejos - k * 3) + lado * (6.5 - k * 2.5) + ARRIBA * (3.2 + k * 1.6), puerta + ARRIBA * c.alto * (0.3 + 0.1 * k)), 72 - k * 5
+		end
+		ultima = if jefe.Parent then jefe.Position else ultima
+		local alto = jefe.Size.Y
+		local hacia = (r.Position - ultima) * Vector3.new(1, 0, 1)
+		hacia = if hacia.Magnitude > 1 then hacia.Unit else c.adentro
+		local k = suave((t - Cine.Puerta) / (dura - Cine.Puerta))
+		local el = toma(ultima + hacia * alto * (1.22 - 0.2 * k) + hacia:Cross(ARRIBA) * alto * (0.34 - 0.24 * k) - ARRIBA * alto * 0.32, ultima + ARRIBA * alto * 0.08)
+		local v = suave((t - dura + 0.4) / 0.4)
+		if v <= 0 then
+			return el, 70 - k * 6
+		end
+		return el:Lerp(toma(r.Position + hacia * 12.5 + ARRIBA * 6, ultima), v), 64 + 6 * v
+	end)
+	task.delay(dura, function()
+		Cine.soltar()
+		alTerminar()
+	end)
+end
+
 -- ===== Letreros =====
 local function letrero(t: string, alto: number, x: number, y: number, ancho: number, izquierda: boolean?): TextLabel
 	local l = Piezas.texto(gui, t, UDim2.fromScale(ancho, alto), UDim2.fromScale(x, y), izquierda)

@@ -38,14 +38,15 @@ local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 	local objeto = Config.Objetos[id]
 	if objeto then
 		t.Name = `{objeto.icono} {objeto.nombre} x{cantidad}`
-		t.ToolTip = objeto.texto
+		t.ToolTip = `{objeto.nombre} (llevas {cantidad}): {objeto.texto}`
+		t.TextureId = Imagenes.de("Icono_" .. id) or "" -- con dibujo, la barra de Roblox ya no escribe el nombre
 		return
 	end
 	local f, r = Habilidades.Familias[id], Botin.Rarezas[cantidad]
 	if f and r then
 		t.Name = `{f.icono} {f.corto} {r.icono}{string.rep("★", estrellas)}`
 		t.ToolTip = `{f.nombre} · {r.nombre}`
-		t.TextureId = Imagenes.de("Icono_" .. id) or "" -- con dibujo, la barra de Roblox ya no escribe el nombre
+		t.TextureId = Imagenes.de("Icono_" .. id) or ""
 	end
 end
 

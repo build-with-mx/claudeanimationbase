@@ -10,6 +10,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Combate = require(script.Parent.Combate)
+local Cortinas = require(script.Parent.Cortinas)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
 local Tacticas = require(script.Parent.Tacticas)
@@ -115,6 +116,7 @@ local function morir(m: Enemigo, familia: string?)
 	task.delay(0.5, m.raiz.Destroy, m.raiz) -- da tiempo a que todos vean cómo cayó
 	local jefe = m.info.jefe
 	if jefe then
+		Cortinas.abrir(m.tipo)
 		repartir(m, jefe.nivel)
 	else
 		for j, usos in m.entidad.usos do
@@ -171,7 +173,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	raiz:SetAttribute("VidaMax", info.vida)
 	local m: Enemigo = nil :: any -- se llena abajo
 	local entidad = Combate.nueva({
-		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil, arena = if info.jefe then info.jefe.zona else nil,
+		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil, arena = if info.jefe then info.jefe.zona else nil, cortina = if info.jefe then info.jefe.cortina else nil,
 		posicion = function()
 			return if m.vivo then m.pos + Vector3.new(0, 3, 0) else nil
 		end,
@@ -248,6 +250,11 @@ end
 local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	local hay, peleadores = false, 0
 	local dormia = next(m.vistos) == nil
+	if Cortinas.vigilar(m, dt) then -- se acaba de cerrar su entrada: ahora sí empieza la pelea
+		m.ocupado = math.max(m.ocupado, ahora + Config.Cortina.Alerta + 0.3)
+		m.despierta = if dormia then ahora + Config.Cortina.Alerta else nil
+	end
+	local cerrada = Cortinas.cerrada(m.tipo)
 	for _, j in Players:GetPlayers() do
 		local pos = valido(m, j)
 		if pos then
@@ -261,22 +268,22 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 			end
 			hay = true
 			peleadores += if m.entidad.usos[j] then 1 else 0
-			if not m.vistos[j] then
+			if cerrada and not m.vistos[j] then
 				m.vistos[j] = true
 				local jefe = m.info.jefe
 				local e = Jugadores.estado(j)
-				if jefe and e then
-					Jugadores.aviso(j, `{jefe.icono} {m.info.nombre} despierta…`, "mal")
-					if e.partida.nivel < jefe.nivel then
-						Jugadores.aviso(j, `Es muy fuerte: se recomienda nivel {jefe.nivel}`, "mal")
-					end
+				if jefe and e and e.partida.nivel < jefe.nivel then
+					Jugadores.aviso(j, `{m.info.nombre} es muy fuerte: se recomienda nivel {jefe.nivel}`, "mal")
 				end
 			end
 		end
 	end
-	local despierta = Jefes[m.tipo].alerta
-	if dormia and hay and despierta then
-		despierta(m, ahora)
+	if m.despierta and ahora >= m.despierta then
+		m.despierta = nil
+		local alerta = Jefes[m.tipo].alerta
+		if hay and alerta then
+			alerta(m, ahora)
+		end
 	end
 	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida; si se va, la pierde. La fracción que le queda no cambia.
 	if hay then
@@ -303,7 +310,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	end
 	m.recupera = recupera
 	if m.vacio > Config.Jefe.ReinicioSinJugadores and (m.vida < m.vidaMax or next(m.vistos)) then
-		m.vistos, m.entidad.usos, m.turno, m.carga, m.ocupado = {}, {}, 0, nil, 0
+		m.vistos, m.entidad.usos, m.turno, m.carga, m.ocupado, m.despierta = {}, {}, 0, nil, 0, nil
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
 		m.raiz:SetAttribute("Fase", 1)
@@ -455,7 +462,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 	end
 
 	local quien, pos = buscar(m)
-	if quien and pos then
+	if quien and pos and not (jefe and not Cortinas.cerrada(m.tipo)) then -- un jefe no se mueve mientras su puerta siga abierta
 		local hacia = plano(pos - m.pos)
 		local d = hacia.Magnitude
 		if d > 0.1 then

@@ -41,6 +41,16 @@ for paso, rareza in { 1, 5, 8 } do -- por rareza y rework (0, I y II), para que 
 		end
 	end
 end
+-- cada sonido que se pide por su nombre existe (uno mal escrito no falla: sólo no se oye)
+local sonidos, mudos = fuente("StarterPlayer/StarterPlayerScripts/Dibujo") or fuente("StarterPlayer/StarterPlayerScripts/Cliente/Dibujo"), {}
+local function revisarSonidos(n)
+	for nombre in string.gmatch(n.fuente or "", "sonido%(%s*\"([%w]+)\"") do
+		if not string.find(sonidos.fuente, `%f[%w]{nombre} = %{ id = `) and not table.find(mudos, nombre) then table.insert(mudos, nombre) end
+	end
+	for _, h in n.children or {} do revisarSonidos(h) end
+end
+revisarSonidos(FUENTES)
+revisar("Todos los sonidos que se piden existen", #mudos == 0, table.concat(mudos, " "))
 revisar("Equipa las 14 reliquias en 3 rarezas", #malEquipado == 0, table.concat(malEquipado, " "))
 revisar("Todas las habilidades se usan y se dibujan", #sinDibujo == 0, table.concat(sinDibujo, " "))
 teletransportar(j, 0, 20) -- lejos de los espíritus, que siguen disparando

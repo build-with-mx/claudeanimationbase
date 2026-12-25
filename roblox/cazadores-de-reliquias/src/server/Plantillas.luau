@@ -11,6 +11,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Compartido.Config)
 local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
+local Canciones = require(ReplicatedStorage.Compartido.Canciones)
 local Fichas = require(script.Parent.Fichas)
 
 local Plantillas = {}
@@ -242,7 +243,7 @@ local function propio(tipo: string, id: number, alto: number?): Model?
 	return armar(tipo, piezas, ficha.alto, alto or ficha.alto)
 end
 
--- Los números de modelos e imágenes se ponen al publicar (herramientas/nube.py): no están en el código.
+-- Los números de modelos, imágenes y canciones se ponen al publicar (herramientas/nube.py): no están en el código.
 local function numeros(nombre: string): { [string]: unknown }
 	local nota = ServerStorage:FindFirstChild(nombre)
 	local ok, leido = pcall(function()
@@ -253,6 +254,7 @@ end
 
 function Plantillas.iniciar()
 	Imagenes.anotar(numeros("Imagenes"))
+	Canciones.anotar(numeros("Canciones"))
 	local carpeta = Instance.new("Folder")
 	carpeta.Name = "Cuerpos"
 	carpeta.Parent = ReplicatedStorage

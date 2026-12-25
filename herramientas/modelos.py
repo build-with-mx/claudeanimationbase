@@ -23,15 +23,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nube import BASE, PAUSA, Falla, Juego, exigir, pedir  # noqa: E402
 
 
+TIPOS = {"Model": "model/gltf-binary", "Image": "image/png", "Audio": "audio/ogg"}
+
+
 def subir(juego: Juego, archivo: Path, nombre: str, clase: str = "Model") -> int:
-    """Sube un .glb (`Model`) o un .png (`Image`) y devuelve su número."""
+    """Sube un .glb (`Model`), un .png (`Image`) o un .ogg (`Audio`) y devuelve su número."""
     dueno = exigir("buscar al dueño", pedir("GET", f"/cloud/v2/universes/{juego.d['universo']}")).get("user") or ""
     if not dueno:
         raise Falla("el juego no es de una persona: falta decir a qué grupo suben los modelos")
     pet = {"assetType": clase, "displayName": nombre[:50], "description": "Pieza del juego",
            "creationContext": {"creator": {"userId": dueno.split("/")[-1]}}}
     r = subprocess.run(["curl", "-sS", "-m", "180", "-w", "\n%{http_code}", "-X", "POST", f"{BASE}/assets/v1/assets",
-                        "--form-string", "request=" + json.dumps(pet), "-F", f"fileContent=@{archivo};type={'image/png' if clase == 'Image' else 'model/gltf-binary'}"],
+                        "--form-string", "request=" + json.dumps(pet), "-F", f"fileContent=@{archivo};type={TIPOS[clase]}"],
                        capture_output=True, text=True)
     texto, _, codigo = r.stdout.rpartition("\n")
     if codigo != "200":

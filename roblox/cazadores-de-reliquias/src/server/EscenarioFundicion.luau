@@ -242,7 +242,7 @@ function Escenario.construir(cf: CFrame): Obra.Adentro
 	elevador(C(0, 0, 50))
 	aire()
 	local salida = vacio("SalidaFundicion", V(14, 8, 3), C(0, 4, 58))
-	local llegada = C(0, 4.6, 45)
+	local llegada = C(0, 4.6, 33) -- ya fuera de la jaula: durante la pelea la rodea la cortina de aura
 	salida:SetAttribute("Llegada", llegada.Position) -- aquí no se llega caminando: desde este punto se revisan sus caminos (pruebas/nube/rutas)
 	return { sale = salida, llegada = llegada }
 end

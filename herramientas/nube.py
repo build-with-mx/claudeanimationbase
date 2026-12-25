@@ -132,11 +132,16 @@ class Juego:
                 raise Falla(f"a {tipo} le falta preparar sus texturas: corre herramientas/hornear.py")
             ids[tipo] = m["listo"]["id"]
         imagenes = {n: x["id"] for n, x in sorted((self.d.get("imagenes") or {}).items())}
+        canciones = {n: x["id"] for n, x in sorted((self.d.get("canciones") or {}).items())}
+        tiempos = self.carpeta / "src/shared/Partituras.luau"
+        for n in canciones:  # sus vueltas están en el código: tienen que ser las de esa grabación
+            if self.d["canciones"][n]["huella"] not in (tiempos.read_text("utf-8") if tiempos.exists() else ""):
+                raise Falla(f"los tiempos de la canción {n} no son los de la que está subida: corre herramientas/canciones.py")
         nota = self.materiales()
-        if not ids and not imagenes and not nota:
+        if not ids and not imagenes and not canciones and not nota:
             return archivo
         nota += '<Item class="ServerStorage" referent="RBXPROPIO"><Properties><string name="Name">ServerStorage</string></Properties>'
-        for nombre, d in (("Modelos", ids), ("Imagenes", imagenes)):  # los lee src/server/Plantillas
+        for nombre, d in (("Modelos", ids), ("Imagenes", imagenes), ("Canciones", canciones)):  # los lee src/server/Plantillas
             nota += (
                 f'<Item class="StringValue" referent="RBXPROPIO{nombre.upper()}"><Properties><string name="Name">{nombre}</string>'
                 f'<string name="Value">{escape(json.dumps(d))}</string></Properties></Item>'
@@ -149,6 +154,7 @@ class Juego:
         copia.write_text(texto[: -len("</roblox>")] + nota + "</roblox>", "utf-8")
         print(f"Modelos propios: {', '.join(ids) or 'ninguno'}")
         print(f"Imágenes propias: {', '.join(imagenes) or 'ninguna'}")
+        print(f"Canciones propias: {', '.join(canciones) or 'ninguna'}")
         return copia
 
     def subir(self, archivo: Path) -> int:

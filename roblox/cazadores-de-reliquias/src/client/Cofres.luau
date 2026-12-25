@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
@@ -183,7 +184,7 @@ local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart
 	local letrero = Instance.new("BillboardGui")
 	letrero.Size = UDim2.fromOffset(190, 24)
 	letrero.StudsOffset = V(0, alto + 1.6, 0)
-	letrero.MaxDistance = 46
+	letrero.MaxDistance = 44
 	letrero.Adornee = peana
 	letrero.Parent = m
 	local letra = Instance.new("TextLabel")
@@ -191,8 +192,8 @@ local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart
 	letra.BackgroundTransparency = 1
 	letra.Font = Enum.Font.FredokaOne
 	letra.TextScaled = false
-	letra.TextSize = 17
-	letra.TextStrokeTransparency = 0.25
+	letra.TextSize = if UserInputService.TouchEnabled then 12 else 14
+	letra.TextStrokeTransparency = 0.4
 	letra.Text = Config.Cofres[tipo].nombre
 	letra.TextColor3 = e.brillo
 	letra.Parent = letrero

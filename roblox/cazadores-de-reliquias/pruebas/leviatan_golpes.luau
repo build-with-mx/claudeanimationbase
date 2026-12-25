@@ -42,9 +42,9 @@ local function otro(desde) for _, x in gestos do if x.g ~= "alerta" and x.t >= d
 local llega = M.tiempo()
 revisar("Sin nadie en su sala está bajo el agua", jefe():GetAttribute("Despierto") ~= true)
 sitio(uno, 50, 0) sitio(dos, 50, 6)
-M.avanzar(1)
+M.avanzar(2.5) -- primero se cierra su cortina
 revisar("Al entrar alguien, sale", hubo("alerta") ~= nil and jefe():GetAttribute("Despierto") == true)
-M.avanzar(1.2)
+M.avanzar(1.1)
 revisar("Recién llegado no te ataca: primero termina de salir", otro(llega) == nil, otro(llega) and otro(llega).g)
 local m
 for _, x in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if x.tipo == "JefeLeviatan" then m = x end end

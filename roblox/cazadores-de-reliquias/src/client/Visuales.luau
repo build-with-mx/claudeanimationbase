@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Debris = game:GetService("Debris")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -79,28 +80,31 @@ local function tonoDeNivel(t: TextLabel, info: Config.InfoEnemigo)
 	local mas = (info.nivel or 1) - (if type(mio) == "number" then mio else 1)
 	t.TextColor3 = if mas >= 5 then Color3.fromRGB(255, 96, 80) elseif mas >= 3 then Color3.fromRGB(255, 190, 90) else Color3.new(1, 1, 1)
 end
--- Letrero de un enemigo chico: nivel y nombre. La barra de vida sólo sale cuando ya está herido.
+-- Letrero de un enemigo chico: nivel y nombre, en letra pequeña. La barra de vida sólo sale cuando ya está herido.
+local LETRA = if UserInputService.TouchEnabled then 11 else 13
+local NOMBRE_LEJOS = 42 -- studs desde ti: más allá, sin letrero
 local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLabel)
 	local b = Instance.new("BillboardGui")
-	b.Size = UDim2.fromOffset(190, 34)
-	b.StudsOffset = Vector3.new(0, info.altura / 2 + 1.4, 0)
+	b.Size = UDim2.fromOffset(130, LETRA + 9)
+	b.StudsOffset = Vector3.new(0, info.altura / 2 + 1, 0)
 	b.MaxDistance = 75
 	b.Adornee = raiz
 	b.Parent = raiz
 	local t = Instance.new("TextLabel")
-	t.Size = UDim2.new(1, 0, 0, 20)
+	t.Size = UDim2.new(1, 0, 0, LETRA + 1)
 	t.BackgroundTransparency = 1
 	t.Text = `Nv {info.nivel}`
+	t.Visible = false
 	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = false
-	t.TextSize = 16
-	t.TextStrokeTransparency = 0.25
+	t.TextSize = LETRA
+	t.TextStrokeTransparency = 0.4
 	t.Parent = b
 	tonoDeNivel(t, info)
 	local fondo = Instance.new("Frame")
 	fondo.AnchorPoint = Vector2.new(0.5, 0)
-	fondo.Position = UDim2.new(0.5, 0, 0, 22)
-	fondo.Size = UDim2.fromOffset(92, 9)
+	fondo.Position = UDim2.new(0.5, 0, 0, LETRA + 3)
+	fondo.Size = UDim2.fromOffset(LETRA * 4.4, 5)
 	fondo.BackgroundColor3 = Color3.fromRGB(24, 18, 24)
 	fondo.BorderSizePixel = 0
 	fondo.Visible = false
@@ -108,7 +112,7 @@ local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLa
 	redonda(fondo)
 	local borde = Instance.new("UIStroke")
 	borde.Color = Color3.fromRGB(12, 8, 14)
-	borde.Thickness = 2
+	borde.Thickness = 1.5
 	borde.Parent = fondo
 	local barra = Instance.new("Frame")
 	barra.Size = UDim2.fromScale(1, 1)
@@ -122,23 +126,46 @@ local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLa
 	brillo.Parent = barra
 	return barra, t
 end
--- Van en grupo: sólo el más cercano de cada tipo enseña su nombre completo, y los demás su nivel. Así no se enciman.
-local function unNombre(desde: Vector3)
-	local mejor: { [string]: Cuerpo }, cuanto: { [string]: number } = {}, {}
+-- Pocos letreros y sin encimarse: de cada tipo sólo el más cercano dice su nombre, los demás su nivel, y el que caería sobre otro no sale.
+-- Con quien ya estás peleando va primero.
+type Letrero = { c: Cuerpo, letra: TextLabel, d: number }
+local function nombrar(desde: Vector3, cam: Camera)
+	local lista: { Letrero } = {}
 	for _, c in cuerpos do
-		if c.letra and not c.oculto then
-			local d = (c.raiz.Position - desde).Magnitude - (if c.nombrado then 4 else 0) -- para que no brinque de uno a otro
-			if d < (cuanto[c.tipo] or 1e9) then
-				mejor[c.tipo], cuanto[c.tipo] = c, d
+		local letra = c.letra
+		if letra then
+			local d = (c.raiz.Position - desde).Magnitude
+			if c.oculto or not (d < NOMBRE_LEJOS) then
+				letra.Visible, c.nombrado = false, false
+			else
+				local herido = c.barra ~= nil and (c.barra.Parent :: Frame).Visible
+				table.insert(lista, { c = c, letra = letra, d = d - (if c.nombrado then 4 else 0) - (if herido then 16 else 0) }) -- el 4: para que no brinque de uno a otro
 			end
 		end
 	end
-	for _, c in cuerpos do
-		local letra, si = c.letra, mejor[c.tipo] == c
-		if letra and si ~= c.nombrado then
-			c.nombrado = si
-			local info = Config.Enemigos[c.tipo]
-			letra.Text = if si then `Nv {info.nivel} · {info.nombre}` else `Nv {info.nivel}`
+	table.sort(lista, function(a: Letrero, b: Letrero)
+		return a.d < b.d
+	end)
+	local pantalla = cam.ViewportSize.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2))
+	local dicho: { [string]: boolean }, puestos: { { x: number, y: number, medio: number } } = {}, {}
+	for _, q in lista do
+		local c, info = q.c, Config.Enemigos[q.c.tipo]
+		local p = cam.CFrame:PointToObjectSpace(c.raiz.Position + Vector3.new(0, info.altura / 2 + 1, 0))
+		local entero = not dicho[c.tipo]
+		local t = if entero then `Nv {info.nivel} · {info.nombre}` else `Nv {info.nivel}`
+		local x, y, medio = p.X / -p.Z * pantalla, p.Y / -p.Z * pantalla, (utf8.len(t) or 0) * LETRA * 0.24 + 3
+		local cabe = p.Z < -1
+		for _, o in puestos do
+			if math.abs(o.x - x) < o.medio + medio and math.abs(o.y - y) < LETRA + 4 then
+				cabe = false
+				break
+			end
+		end
+		q.letra.Visible, c.nombrado = cabe, cabe and entero
+		if cabe then
+			dicho[c.tipo] = true
+			table.insert(puestos, { x = x, y = y, medio = medio })
+			q.letra.Text = t
 		end
 	end
 end
@@ -1219,7 +1246,7 @@ function Visuales.iniciar()
 		local tu = if miRaiz and miRaiz:IsA("BasePart") then miRaiz.Position else nil
 		local partes: { BasePart }, cfs: { CFrame } = {}, {}
 		if cuadro % 15 == 0 then
-			unNombre(tu or ojo)
+			nombrar(tu or ojo, cam)
 		end
 		for _, c in cuerpos do
 			local lejos = (c.raiz.Position - ojo).Magnitude

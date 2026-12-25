@@ -434,6 +434,10 @@ function Senal:FireAqui(...)
 	end
 end
 
+-- Un celular con muesca (iPhone de 896 × 414): lo que se come la muesca a cada lado y hasta dónde llegan los botones de arriba de Roblox.
+-- Cambiarlo antes de M.iniciar; sin muesca, una pantalla cualquiera.
+M.muesca, M.deRoblox = 0, 164
+function M.conMuesca() M.muesca, M.deRoblox = 48, 260 end
 -- ===== Instancias =====
 local Inst = { __type = "Instance" }
 local PADRES = {
@@ -476,7 +480,7 @@ local POR_CLASE = {
 	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn = true, Enum.ZIndexBehavior.Global, true end,
 	ScreenGui = function(p)
 		local v = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
-		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize, p.AbsolutePosition = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X, v.Y - 58), v2(0, 0)
+		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize, p.AbsolutePosition = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X - 2 * M.muesca, v.Y - 58), v2(M.muesca, 0)
 	end,
 	UIScale = function(p) p.Scale = 1 end,
 	UIStroke = function(p) p.Color, p.Thickness, p.Transparency, p.Enabled = c3(), 1, 0, true end,
@@ -510,7 +514,7 @@ local POR_CLASE = {
 	Light = function(p) p.Enabled, p.Brightness, p.Range, p.Color = true, 1, 8, BLANCO end,
 	ProximityPrompt = function(p) p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", "" end,
 	BillboardGui = function(p) p.Enabled, p.StudsOffset = true, v3() end,
-	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed = 0.5, "", 1 end,
+	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.IsLoaded = 0.5, "", 1, 0, false, false, true end,
 	ParticleEmitter = function(p)
 		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
 		p.Lifetime, p.Speed, p.LightEmission, p.LightInfluence, p.Drag, p.SpreadAngle, p.Rotation, p.RotSpeed = sec(5, 10), sec(5), 0, 1, 0, v2(0, 0), sec(0), sec(0)
@@ -666,7 +670,7 @@ Inst.__newindex = function(self, k, v)
 		d.p[k] = v
 		if k == "ScreenInsets" and v == Enum.ScreenInsets.TopbarSafeInsets then
 			local cam = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
-			d.p.AbsoluteSize, d.p.AbsolutePosition = v2(cam.X - 164, 58), v2(164, -58)
+			d.p.AbsoluteSize, d.p.AbsolutePosition = v2(cam.X - 2 * M.muesca - M.deRoblox, 58), v2(M.muesca + M.deRoblox, -58)
 		end
 		if k == "ViewportSize" then -- el tamaño de la ventana es de todas las cámaras
 			for _, j in M.jugadores() do
@@ -675,9 +679,9 @@ Inst.__newindex = function(self, k, v)
 				for _, g in j.PlayerGui:GetChildren() do
 					if g.d.clase == "ScreenGui" then
 						if g.ScreenInsets == Enum.ScreenInsets.TopbarSafeInsets then
-							g.d.p.AbsoluteSize = v2(v.X - 164, 58) -- a la derecha de los botones de Roblox
+							g.d.p.AbsoluteSize = v2(v.X - 2 * M.muesca - M.deRoblox, 58) -- a la derecha de los botones de Roblox
 						else
-							g.d.p.AbsoluteSize = v2(v.X, v.Y - (if g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58))
+							g.d.p.AbsoluteSize = if g.ScreenInsets == Enum.ScreenInsets.None then v2(v.X, v.Y) else v2(v.X - 2 * M.muesca, v.Y - 58)
 						end
 						if g.d.propSen.AbsoluteSize then g.d.propSen.AbsoluteSize:Fire() end
 					end
@@ -1286,6 +1290,14 @@ function M.ponerImagenes(nombres)
 	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
 	nota.Parent = servicios.ServerStorage
 end
+-- Como si ya estuvieran subidas estas canciones propias. Llamar antes de M.iniciar.
+function M.ponerCanciones(nombres)
+	local numeros = {}
+	for i, n in nombres do table.insert(numeros, `"{n}":{800000 + i}`) end
+	local nota = crear("StringValue", "Canciones")
+	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
+	nota.Parent = servicios.ServerStorage
+end
 -- Coloca cada pieza del cuerpo según sus articulaciones, como las ve `quien`.
 local function posar(c, quien)
 	for _, h in c.d.rig or {} do
@@ -1548,7 +1560,7 @@ function M.palanca(j)
 		m.d.p.AbsolutePosition, m.d.p.AbsoluteSize = v2(0, (vp.Y - 58) / 3), v2(vp.X * 0.4, (vp.Y - 58) * 2 / 3)
 		local chica = math.min(vp.X, vp.Y) <= 500
 		local lado = if chica then 70 else 120
-		b.d.p.AbsolutePosition, b.d.p.AbsoluteSize = v2(vp.X - (if chica then 95 else 170), vp.Y - 58 - (if chica then 90 else 210)), v2(lado, lado)
+		b.d.p.AbsolutePosition, b.d.p.AbsoluteSize = v2(vp.X - M.muesca - (if chica then 95 else 170), vp.Y - 58 - (if chica then 90 else 210)), v2(lado, lado)
 		m.Visible, b.Visible = false, false -- aquí no se dibujan
 		m.Parent, b.Parent = g, g
 		g.Parent = j.PlayerGui
@@ -1587,6 +1599,23 @@ function M.tocar(j, texto)
 					for _, con in table.clone(senalDe(x.d, "Activated").c) do avisar(con) end
 					return x
 				end
+			end
+		end
+	end
+	return nil
+end
+-- Toca un botón por su nombre (los que sólo llevan un dibujo). `dentro`: buscarlo sólo ahí.
+function M.tocarNombre(j, nombre, dentro)
+	for _, x in (dentro or j.PlayerGui):GetDescendants() do
+		if x.Name == nombre and x:IsA("GuiButton") then
+			local ve, y = true, x
+			while y and y ~= j do
+				if y.d.p.Visible == false or (y.d.clase == "ScreenGui" and not y.Enabled) then ve = false end
+				y = y.d.padre
+			end
+			if ve then
+				for _, con in table.clone(senalDe(x.d, "Activated").c) do avisar(con) end
+				return x
 			end
 		end
 	end
@@ -1793,7 +1822,8 @@ met.PlayerGui = { GetGuiObjectsAtPosition = function(pg, mx, my)
 		if s.d.clase == "ScreenGui" then
 			local e = s:FindFirstChildOfClass("UIScale")
 			local arriba = if s.ScreenInsets == Enum.ScreenInsets.None then -58 else 0
-			baja(s, 0, arriba, vp.X, vp.Y - 58 - arriba, if e then e.Scale else 1)
+			local m = if s.ScreenInsets == Enum.ScreenInsets.None then 0 else M.muesca
+			baja(s, m, arriba, vp.X - 2 * m, vp.Y - 58 - arriba, if e then e.Scale else 1)
 		end
 	end
 	return r
@@ -1858,7 +1888,7 @@ local function pantallaDe(j)
 	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch and servicios.GuiService.TouchControlsEnabled then
 		local s = math.min(vp.X, vp.Y) <= 500
 		local m = if s then 70 else 120
-		table.insert(lista, { x = vp.X - (if s then 95 else 170), y = vp.Y - (if s then 90 else 210), w = m, h = m, t = SALTO, bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
+		table.insert(lista, { x = vp.X - M.muesca - (if s then 95 else 170), y = vp.Y - (if s then 90 else 210), w = m, h = m, t = SALTO, bg = { 230, 230, 230, 0.5 }, tc = { 0, 0, 0, 1 }, r = m / 2, b = false, izq = false, p = 0.15 })
 	end
 	local guis = {}
 	for i, g in j.PlayerGui:GetChildren() do
@@ -1869,7 +1899,8 @@ local function pantallaDe(j)
 		local esc = x.g:FindFirstChildOfClass("UIScale")
 		local arriba = if x.g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58 -- la barra de Roblox
 		local suyos = {}
-		medir(x.g, 0, arriba, vp.X, vp.Y - arriba, if esc then esc.Scale else 1, suyos)
+		local m = if x.g.ScreenInsets == Enum.ScreenInsets.None then 0 else M.muesca
+		medir(x.g, m, arriba, vp.X - 2 * m, vp.Y - arriba, if esc then esc.Scale else 1, suyos)
 		if x.g.ZIndexBehavior == Enum.ZIndexBehavior.Global then -- aquí un panel con ZIndex alto tapa a sus propios hijos
 			for _, q in suyos do vez += 1 q.vez = vez end
 			table.sort(suyos, function(a, b) return if a.z == b.z then a.vez < b.vez else a.z < b.z end)
@@ -1890,6 +1921,11 @@ local function pantallaDe(j)
 		deRoblox("Chat de Roblox", 8, if lugar == "Bottom" then vp.Y - h - 8 elseif lugar == "Center" then vp.Y / 2 - h / 2 else 66, w, h)
 	end
 	if ve.PlayerList ~= false and not celular and j:FindFirstChild("leaderstats") then deRoblox("Lista de jugadores", vp.X - 324, 62, 320, 32 * 7) end
+	if M.muesca > 0 then -- los botones de arriba de Roblox, medidos en la captura de un celular de verdad
+		for _, q in { { 16, 44 }, { 68, 184 } } do
+			table.insert(lista, { x = M.muesca + q[1], y = 12, w = q[2], h = 44, t = "", max = 14, bg = { 246, 246, 248, 1 }, tc = { 20, 20, 20, 1 }, r = 22, b = false, izq = false, p = 0.2, roblox = true })
+		end
+	end
 	local todas = if ve.Backpack == false then {} else M.barra(j)
 	table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
 	local n = math.min(#todas, if vp.X >= 1024 or not servicios.UserInputService.TouchEnabled then 10 else 3) -- así de pocas enseña Roblox en una pantalla táctil angosta

@@ -89,7 +89,7 @@ Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
 export type Clima = {
-	musica: string,
+	musica: string, -- (shared/Canciones). La de un jefe empieza cuando se cierra su cortina
 	hora: number, brillo: number, -- sol o luna
 	techado: Color3, afuera: Color3, -- luz base bajo techo y a cielo abierto (`techado` nunca más claro que `afuera`)
 	aire: Color3, lejania: Color3, densidad: number, bruma: number, -- niebla y tono del cielo
@@ -100,47 +100,47 @@ export type Clima = {
 }
 Config.Climas = {
 	Ruinas = { -- tarde de oro: sol bajo, sombras azules largas
-		musica = "exploracion", hora = 16, brillo = 3.1, techado = Color3.fromRGB(82, 86, 114), afuera = Color3.fromRGB(94, 102, 142),
+		musica = "Ruinas", hora = 16, brillo = 3.1, techado = Color3.fromRGB(82, 86, 114), afuera = Color3.fromRGB(94, 102, 142),
 		aire = Color3.fromRGB(206, 190, 160), lejania = Color3.fromRGB(104, 96, 124), densidad = 0.3, bruma = 1.4, tinte = Color3.fromRGB(255, 255, 255),
 		cielo = "Ruinas", giro = Vector3.new(0, 141, 0), astro = "Sol", tamAstro = 16,
 	},
 	Sangre = { -- zona roja: atardecer rojizo
-		musica = "batalla", hora = 18.2, brillo = 2.4, techado = Color3.fromRGB(142, 112, 124), afuera = Color3.fromRGB(184, 140, 154),
+		musica = "Roja", hora = 18.2, brillo = 2.4, techado = Color3.fromRGB(142, 112, 124), afuera = Color3.fromRGB(184, 140, 154),
 		aire = Color3.fromRGB(170, 92, 98), lejania = Color3.fromRGB(80, 30, 50), densidad = 0.32, bruma = 1.8, tinte = Color3.fromRGB(255, 240, 238),
 		cielo = "Sangre", giro = Vector3.new(0, 138, 0), astro = "Sol", tamAstro = 20,
 	},
 	Selva = { -- Guardián: noche azul con la luna alta (así alumbra el patio y no sólo los muros) y cielo claro para que se recorten los árboles
-		musica = "selva", hora = 21.5, brillo = 4.6, techado = Color3.fromRGB(142, 142, 144), afuera = Color3.fromRGB(172, 174, 178),
+		musica = "JefePiedra", hora = 21.5, brillo = 4.6, techado = Color3.fromRGB(142, 142, 144), afuera = Color3.fromRGB(172, 174, 178),
 		aire = Color3.fromRGB(84, 138, 196), lejania = Color3.fromRGB(36, 84, 146), densidad = 0.33, bruma = 2.2, tinte = Color3.fromRGB(255, 250, 238),
 		cielo = "Selva", giro = Vector3.new(0, 12, 0), astro = "Luna", tamAstro = 24,
 	},
 	Tumba = { -- Faraón: encierro oscuro con luz de oro
-		musica = "tumba", hora = 12.6, brillo = 2.8, techado = Color3.fromRGB(154, 142, 146), afuera = Color3.fromRGB(164, 152, 152),
+		musica = "JefeFaraon", hora = 12.6, brillo = 2.8, techado = Color3.fromRGB(154, 142, 146), afuera = Color3.fromRGB(164, 152, 152),
 		aire = Color3.fromRGB(214, 180, 130), lejania = Color3.fromRGB(120, 84, 60), densidad = 0.28, bruma = 1.4, tinte = Color3.fromRGB(255, 246, 228),
 		cielo = "Ruinas", giro = Vector3.zero, astro = "Sol", tamAstro = 16,
 	},
 	Guerra = { -- Señor de la Guerra: noche morada de eclipse, con humo y brasas
-		musica = "guerra", hora = 18.3, brillo = 2.7, techado = Color3.fromRGB(172, 150, 176), afuera = Color3.fromRGB(212, 186, 222),
+		musica = "JefeGuerra", hora = 18.3, brillo = 2.7, techado = Color3.fromRGB(172, 150, 176), afuera = Color3.fromRGB(212, 186, 222),
 		aire = Color3.fromRGB(164, 92, 108), lejania = Color3.fromRGB(56, 32, 92), densidad = 0.3, bruma = 2.2, tinte = Color3.fromRGB(255, 240, 234),
 		cielo = "Guerra", giro = Vector3.zero, astro = "Eclipse", tamAstro = 30,
 	},
 	Alba = { -- la Espada Viviente: amanecer por encima de las nubes, con el sol a sus espaldas
-		musica = "batalla", hora = 17.1, brillo = 2.6, techado = Color3.fromRGB(128, 108, 140), afuera = Color3.fromRGB(158, 132, 164),
+		musica = "JefeAlba", hora = 17.1, brillo = 2.6, techado = Color3.fromRGB(128, 108, 140), afuera = Color3.fromRGB(158, 132, 164),
 		aire = Color3.fromRGB(255, 196, 176), lejania = Color3.fromRGB(150, 98, 146), densidad = 0.2, bruma = 0.35, tinte = Color3.fromRGB(255, 246, 240),
 		cielo = "Alba", giro = Vector3.new(0, 139, 0), astro = "Sol", tamAstro = 20,
 	},
 	Fundicion = { -- el Autómata: bajo tierra; un chorro de sol entra por el techo roto y el resto lo alumbra el metal fundido
-		musica = "fundicion", hora = 14, brillo = 3, techado = Color3.fromRGB(104, 100, 116), afuera = Color3.fromRGB(122, 118, 136),
+		musica = "JefeAutomata", hora = 14, brillo = 3, techado = Color3.fromRGB(104, 100, 116), afuera = Color3.fromRGB(122, 118, 136),
 		aire = Color3.fromRGB(214, 160, 104), lejania = Color3.fromRGB(56, 60, 84), densidad = 0.26, bruma = 1.2, tinte = Color3.fromRGB(255, 246, 232),
 		cielo = "Fundicion", giro = Vector3.new(0, 153, 0),
 	},
 	Nido = { -- el Fénix: noche de humo sobre el volcán. Luz fría y pareja (el basalto es casi negro), para que lo que arde resalte
-		musica = "nido", hora = 21.5, brillo = 6, techado = Color3.fromRGB(184, 172, 198), afuera = Color3.fromRGB(226, 212, 240),
+		musica = "JefeFenix", hora = 21.5, brillo = 6, techado = Color3.fromRGB(184, 172, 198), afuera = Color3.fromRGB(226, 212, 240),
 		aire = Color3.fromRGB(150, 96, 104), lejania = Color3.fromRGB(44, 34, 66), densidad = 0.28, bruma = 1.5, tinte = Color3.fromRGB(255, 246, 240),
 		cielo = "Nido", giro = Vector3.new(0, -142, 0), -- el cometa queda arriba del Fénix para quien va llegando
 	},
 	Abismo = { -- el Leviatán: el sol visto desde el fondo del mar. Luz fría que baja de lado; lo que se aleja se pierde en el azul
-		musica = "abismo", hora = 14, brillo = 2.6, techado = Color3.fromRGB(110, 140, 160), afuera = Color3.fromRGB(134, 168, 188),
+		musica = "JefeLeviatan", hora = 14, brillo = 2.6, techado = Color3.fromRGB(110, 140, 160), afuera = Color3.fromRGB(134, 168, 188),
 		aire = Color3.fromRGB(70, 160, 186), lejania = Color3.fromRGB(14, 48, 78), densidad = 0.36, bruma = 2, tinte = Color3.fromRGB(238, 250, 255),
 		cielo = "Abismo", giro = Vector3.new(0, -97, 0),
 	},
@@ -148,6 +148,30 @@ Config.Climas = {
 
 function Config.dentro(z: Zona, p: Vector3): boolean
 	return p.X > z.x0 and p.X < z.x1 and p.Z > z.z0 and p.Z < z.z1
+end
+
+-- La cortina de aura que cierra la entrada de un jefe mientras se pelea con él (la cierra server/Cortinas, la dibuja client/Cortina).
+export type Cortina = {
+	en: Vector3, adentro: Vector3, -- la mitad de la puerta, en el piso, y hacia dónde queda la arena
+	ancho: number, alto: number, -- lo que tapa
+	radio: number?, -- si en vez de plana es redonda: rodea lo que te saca de ahí
+	tarda: number, -- a los lugares apartados se llega con la pantalla tapada: se espera a que la veas cerrarse
+	tono: string, furia: string, -- su color (los de client/Pixel) y el que toma cuando el jefe se transforma
+	sello: string, -- el sello que gira detrás de su cara
+}
+Config.Cortina = {
+	Dentro = 8, -- se cierra cuando alguien ya entró todo esto…
+	Duda = 1.6, -- …o lleva este tiempo en la puerta sin decidirse
+	Alerta = 0.9, -- luego despierta el jefe
+	Cuida = 2.6, -- a quien se le acaba de cerrar no le pasa nada durante esto
+	Escena = 2.5, Mete = 1.15, -- la primera vez con cada jefe, la cámara enseña la puerta y luego a él
+	Sola = 3, -- se abre si no queda nadie vivo adentro
+	Fuga = 0.6, -- a quien aparece del otro lado se le regresa después de esto
+}
+-- Cuánto le falta a `p` para tocar la cortina desde el lado de la pelea. Negativo: está del otro lado.
+function Config.alInterior(c: Cortina, p: Vector3): number
+	local d = Vector3.new(p.X - c.en.X, 0, p.Z - c.en.Z)
+	return if c.radio then d.Magnitude - c.radio else d:Dot(c.adentro)
 end
 
 export type InfoEnemigo = {
@@ -159,7 +183,8 @@ export type InfoEnemigo = {
 	-- a la vez, y si además enciende el suelo bajo tus pies.
 	barrido: number?, tarda: number?, efecto: string?, orbes: number?, suelo: boolean?,
 	-- mira: hacia dónde queda su entrada · cubre: cómo se ve cuando no le entra nada
-	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string? }?,
+	-- lema: lo que dice su letrero al entrar
+	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, lema: string, cortina: Cortina }?,
 }
 Config.Enemigos = {
 	-- Ruinas: para empezar
@@ -198,37 +223,51 @@ Config.Enemigos = {
 	JefePiedra = {
 		nombre = "Guardián de Piedra", vida = 2200, dano = 26, velocidad = 11, alerta = 85, correa = 110,
 		alcance = 16, espera = 2.2, radio = 8, altura = 24, exp = 350, monedas = 200, reaparece = 120, elemento = "Runas",
-		jefe = { zona = Config.Templo, mira = Vector3.new(0, 0, 1), tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2 },
+		jefe = { zona = Config.Templo, mira = Vector3.new(0, 0, 1), tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2, lema = "Nadie ha cruzado su templo",
+			cortina = { en = Vector3.new(0, 0, -480.2), adentro = Vector3.new(0, 0, -1), ancho = 26, alto = 27, tarda = 0, tono = "ORO", furia = "BRASA", sello = "FxSelloRunas" },
+		},
 	},
 	JefeAlba = {
 		nombre = "Alba, la Espada Viviente", vida = 2800, dano = 30, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 20, espera = 2.1, radio = 5, altura = 25, exp = 520, monedas = 290, reaparece = 135, elemento = "Alba",
-		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado" },
+		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado", lema = "Una espada sin dueño",
+			cortina = { en = Vector3.new(-1940.8, 0, -560), adentro = Vector3.new(-1, 0, 0), ancho = 19, alto = 23, tarda = 1.2, tono = "ALBA", furia = "ORO", sello = "FxSelloAlba" },
+		},
 	},
 	JefeFaraon = {
 		nombre = "Faraón Maldito", vida = 4400, dano = 40, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
-		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4 },
+		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4, lema = "Mil años sin dormir",
+			cortina = { en = Vector3.new(-225.8, 0, -260), adentro = Vector3.new(-1, 0, 0), ancho = 24.6, alto = 20, tarda = 0, tono = "VENENO", furia = "VENENO", sello = "FxSelloMaldicion" },
+		},
 	},
 	JefeAutomata = {
 		nombre = "Autómata en Ruinas", vida = 7000, dano = 52, velocidad = 8, alerta = 85, correa = 110,
 		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
-		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5 },
+		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5, lema = "Aún cumple su última orden",
+			cortina = { en = Vector3.new(1950, 0, -560), adentro = Vector3.new(1, 0, 0), ancho = 24, alto = 24, radio = 12.6, tarda = 1.2, tono = "CELESTE", furia = "BRASA", sello = "FxSelloEngrane" },
+		},
 	},
 	JefeGuerra = {
 		nombre = "Señor de la Guerra", vida = 8300, dano = 60, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
-		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6 },
+		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6, lema = "El último de su ejército",
+			cortina = { en = Vector3.new(226.1, 0, -260), adentro = Vector3.new(1, 0, 0), ancho = 38.6, alto = 34, tarda = 0, tono = "SANGRE", furia = "ESPECTRO", sello = "FxSelloGuerra" },
+		},
 	},
 	JefeFenix = {
 		nombre = "Fénix de Ceniza", vida = 11000, dano = 76, velocidad = 16, alerta = 85, correa = 110,
 		alcance = 24, espera = 1.8, radio = 6, altura = 24.3, exp = 2150, monedas = 1100, reaparece = 195, elemento = "Fuego",
-		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7 },
+		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7, lema = "Morir es sólo el principio",
+			cortina = { en = Vector3.new(2060, 0, 560), adentro = Vector3.new(-1, 0, 0), ancho = 16, alto = 24, radio = 8.4, tarda = 1.2, tono = "LUMBRE", furia = "CELESTE", sello = "FxSelloFenix" },
+		},
 	},
 	JefeLeviatan = { -- su altura es la de sus aletas; mira desde 26
 		nombre = "Leviatán del Abismo", vida = 20500, dano = 100, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.7, radio = 7, altura = 38.8, exp = 3000, monedas = 1500, reaparece = 210, elemento = "Hielo",
-		jefe = { zona = Config.Abismo, mira = Vector3.new(-1, 0, 0), tabla = "JefeLeviatan", poder = "Hielo", icono = "🌊", nivel = 30, mision = "leviatan", esencias = 8 },
+		jefe = { zona = Config.Abismo, mira = Vector3.new(-1, 0, 0), tabla = "JefeLeviatan", poder = "Hielo", icono = "🌊", nivel = 30, mision = "leviatan", esencias = 8, lema = "Lo que el mar escondió",
+			cortina = { en = Vector3.new(-2066, 0, 560), adentro = Vector3.new(1, 0, 0), ancho = 16, alto = 26, radio = 8.4, tarda = 1.2, tono = "MAREA", furia = "ABISMO", sello = "FxSelloAbismo" },
+		},
 	},
 } :: { [string]: InfoEnemigo }
 Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan" }

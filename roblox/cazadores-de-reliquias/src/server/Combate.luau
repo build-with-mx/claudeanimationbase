@@ -42,7 +42,7 @@ export type Entidad = {
 	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
-	arena: Config.Zona?, -- los jefes sólo reciben daño de quien está dentro de su arena
+	arena: Config.Zona?, cortina: Config.Cortina?, -- los jefes sólo reciben daño de quien está dentro de su arena, pasando la cortina
 	defensa: (() -> number)?, -- runas: parte del daño que no le llega
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
 	cerrado: number?, -- jefes: hasta cuándo no les entra nada (se cubren)…
@@ -92,12 +92,12 @@ Combate.rayos = rayos
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
 	quitarVida: (number, Entidad?, string?, string?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
-	arena: Config.Zona?, defensa: (() -> number)?,
+	arena: Config.Zona?, cortina: Config.Cortina?, defensa: (() -> number)?,
 }): Entidad
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
-		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, defensa = datos.defensa,
+		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
 	}
@@ -141,7 +141,8 @@ end
 -- Nadie pega a los enemigos desde donde ellos no pueden responder: el refugio, o la puerta de la arena de un jefe.
 local function desdeFuera(a: Entidad?, b: Entidad): boolean
 	local pa = if a and a.jugador and not b.jugador then a.posicion() else nil
-	return pa ~= nil and (Config.dentro(Config.Pueblo, pa) or (b.arena ~= nil and not Config.dentro(b.arena, pa)))
+	return pa ~= nil and (Config.dentro(Config.Pueblo, pa) or (b.arena ~= nil and not Config.dentro(b.arena, pa))
+		or (b.cortina ~= nil and Config.alInterior(b.cortina, pa) < 0))
 end
 local avisados: { [Player]: number } = {}
 local function explicar(a: Entidad?, b: Entidad)

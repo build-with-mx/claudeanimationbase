@@ -10,6 +10,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Combate = require(script.Parent.Combate)
+local Cortinas = require(script.Parent.Cortinas)
 local Enemigos = require(script.Parent.Enemigos)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
@@ -134,6 +135,7 @@ local function lograr(j: Player, x: Intento)
 	if g and guarda then -- despierta y se va; tú con ella
 		marcar(j, x.id, true)
 		Enemigos.despertar(guarda)
+		Cortinas.conoce(j, guarda)
 		Combate.efecto("huye", x.piedra.Position, { quien = j.UserId, familia = x.id, piedra = x.piedra })
 		Viajes.llevar(e, g.llegada, Config.Jalar.Huye)
 		return
@@ -174,13 +176,13 @@ function Escondidas.iniciar(datos: Mapa.Datos)
 		Viajes.letrero(piedra, "Sacar", "¿Un arma olvidada?", function(j)
 			empezar(j, id, piedra)
 		end)
-		local g = viva(id)
-		if g then
+		local g, guarda = viva(id)
+		if g and guarda then
 			local p = piedra.Position - piedra.CFrame.LookVector * 8 -- de vuelta frente a su piedra
 			local vuelta = CFrame.lookAt(Vector3.new(p.X, 4, p.Z), Vector3.new(piedra.Position.X, 4, piedra.Position.Z))
-			Viajes.letrero(g.salida, "Volver", "Las ruinas", function(j)
+			Cortinas.salida(guarda, Viajes.letrero(g.salida, "Volver", "Las ruinas", function(j)
 				Viajes.cruzar(j, g.salida, vuelta, id)
-			end)
+			end))
 		end
 	end
 	Jugadores.alGanarArma = aceptar

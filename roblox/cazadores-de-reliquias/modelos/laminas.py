@@ -1,5 +1,5 @@
 """La lámina de iconos sale a 32 puntos por casilla. Roblox la quiere a 64 y con color debajo de lo transparente (si no, las orillas
-se ven negras), y la barra de abajo no recorta láminas: las armas y poderes van también cada uno en su imagen."""
+se ven negras), y la barra de abajo no recorta láminas: las armas, los poderes y los objetos van también cada uno en su imagen."""
 import json
 from pathlib import Path
 
@@ -8,6 +8,7 @@ from PIL import Image
 
 AQUI = Path(__file__).resolve().parent
 FAMILIAS = "Espada Lanza Martillo Alba Arco Guadana Dragon Fuego Hielo Rayo Runas Maldicion Sombra Cosmos".split()
+OBJETOS = "PocionVida PocionEnergia Amuleto PiedraRegreso".split()
 
 
 def iconos(de: Path, a: Path) -> None:
@@ -27,6 +28,6 @@ def iconos(de: Path, a: Path) -> None:
     Image.fromarray(lamina.astype("uint8")).save(a / "Iconos.png", optimize=True)
     lista = json.loads((AQUI / "datos/iconos_lista.json").read_text("utf-8"))
     orden = [x["nombre"] for x in sorted(lista, key=lambda x: x["celda"])]
-    for nombre in FAMILIAS:
+    for nombre in FAMILIAS + OBJETOS:
         y, x = (64 * v for v in divmod(orden.index(nombre), 12))
         Image.fromarray(lamina[y:y + 64, x:x + 64].astype("uint8")).resize((256, 256), Image.NEAREST).save(a / f"Icono_{nombre}.png", optimize=True)
