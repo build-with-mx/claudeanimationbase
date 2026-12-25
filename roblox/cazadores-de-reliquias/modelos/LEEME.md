@@ -12,6 +12,7 @@ internet: cada archivo de Python arma su pieza cubito por cubito (8 cubitos = 1 
 | Mundo | `naturaleza` (riscos y plantas), `ruinas` (ruinas y campamento), `fundicion`, `nido`, `abismo` (el templo hundido y el barco encallado), `cima` (el templo del Dragón sobre las nubes y su campanario), `templo`, `cofres`, `armas` (armas y equipo) |
 | Efectos de poderes y armas | Se modelan con caras (`facetas.py`), se pasan a cubitos (`cubitos.py`; `en_cubos.py` dice de qué tamaño y cuáles no) y lo que es puro filo o pura luz se pone cubo por cubo (`a_mano.py`: tajos, rayos, espirales, soles). Las piezas: `hielo`, `golpe` (medias lunas, cráter y rocas que usan todos), `formas_a` (dragón, segador, halcón y alas, coloso, faraón), `formas_b` (fuego, rayo, roca, sombra, cosmos, luz), `formas_c` (el fuego y las plumas del Fénix, rojas y celestes), `poder_mar` (olas, chorro, espinas y remolino del Leviatán), `poder_jade` (cristales, llamas de nube, perla y plumas del Dragón), `escombros` (lo que sale volando y lo que sueltan los jefes: cubos del templo, chatarra, mármol, obsidiana, olas de arena, las alas de espadas de Alba) |
 | Imágenes | `cielos` (y dibujos de humo, llamas, astros), `baldosas` (materiales del mapa), `iconos`, `interfaz` (las piezas del menú: losas, botones, tarjetas, pedestal; también escribe `src/client/Menu/Lamina.luau`), `efectos` (sellos, estelas y partículas: `efectos_base` tiene los pinceles y `efectos_px` los dibujos en pixeles gordos y cuatro tonos; `efectos_t7`, la cortina de cada jefe con su cara) |
+| Estampas (los dibujos grandes a todo color de poderes y armas) | `estampas` las pinta; `estampas_base` tiene los pinceles y la escala de siete tonos de cada familia; hay un archivo por familia: `estampas_fuego`, `_hielo`, `_rayo`, `_sombra`, `_cosmos`, `_maldicion`, `_runas`, `_espada`, `_lanza`, `_martillo`, `_alba`, `_arco`, `_guadana`, `_dragon`. `lupa` agranda los cuadros de una para revisarla |
 | Música | [`musica/`](musica/LEEME.md): las canciones, escritas nota por nota |
 
 ## Cómo se usa
@@ -24,6 +25,8 @@ python todo.py                 # arma todo y lo deja en .herramientas/ (sin nomb
 python fotos_fenix.py          # retratos, en sal/
 python mueve.py Saqueador      # el enemigo caminando y atacando
 python choques.py              # ¿se choca donde se ve la piedra? (compara los bloques del servidor con lo esculpido)
+python estampas.py EstFuego     # las estampas de una familia, en imagenes/ (con --hoja salida.jpg, sólo la hoja para revisarlas)
+python estampas.py --medidas ../../..   # escribe src/shared/Hojas.luau: el juego lo necesita si una estampa es nueva o cambió de tamaño
 ```
 
 Desde la raíz del repositorio, lo que cambió se sube a Roblox con `herramientas/modelos.py` (que también escribe su ficha en `src/server/Fichas/`),
@@ -32,6 +35,8 @@ Desde la raíz del repositorio, lo que cambió se sube a Roblox con `herramienta
 
 ## Cosas que cuestan caras si se olvidan
 
+- **Una estampa se lee por su silueta**, vista por la espalda del jugador y en un celular: una figura clara y grande, con orilla oscura, tonos medios en
+  las caras y blanco sólo en el filo. Nada que parezca otra cosa al girar (cruces, estrellas de seis picos, aros con mira, remolinos de cuatro ganchos).
 - **Todo en pixel art, también los efectos**: un cubito o un pixel de un efecto mide de 0.3 a 0.5 studs en el juego. Más fino se ve como una
   línea lisa desde la cámara del jugador. La luz va en cuatro tonos parejos (1, 0.75, 0.5, 0.25), cada uno en su malla: el juego los pinta.
 - **En el `.glb` todo está girado media vuelta** respecto a como sale en el juego: ahí (x, z) son (−x, −z). La ficha `.json` ya viene derecha

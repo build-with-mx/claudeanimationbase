@@ -1,241 +1,168 @@
 --!strict
--- Dragón: zarpazos de jade, las fauces que se cierran, el dragón que sube enroscado y el que sale entero de la espada.
+-- Dragón: manda la hoja. Zarpazos de tres garras de jade, el rasguño de arriba abajo, las fauces que se cierran,
+-- el dragón que sube enroscado entre nubes y el que sale entero de la espada; donde revienta, su cabeza ruge.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
+local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
-local V, A = Vector3.new, CFrame.Angles
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLANCO = Color3.new(1, 1, 1)
-local JADE, HONDO, PALIDO = Color3.fromRGB(35, 225, 170), Color3.fromRGB(8, 96, 84), Color3.fromRGB(200, 255, 232)
-local TIERRA = Vfx.TIERRA
+local JADE, HONDO, PALIDO = Color3.fromRGB(12, 128, 112), Color3.fromRGB(17, 84, 147), Color3.fromRGB(170, 255, 224)
+local BRILLO = 1
 
--- ===== El dragón armado =====
-type Sierpe = { cabeza: { Vfx.Trozo }, quijada: { Vfx.Trozo }, tramos: { { Vfx.Trozo } }, cola: { Vfx.Trozo } }
-local function sierpe(n: number, luz: Color3?, velo: Color3?): Sierpe
-	local tramos = {}
+local E = Estampas.de("Dragon", { luz = JADE, vivo = PALIDO, hondo = HONDO, sube = 5, brillo = BRILLO })
+
+-- Hacia la derecha de quien mira la pantalla.
+local function derecha(dir: Vector3): Vector3
+	local cam = workspace.CurrentCamera
+	return if cam then cam.CFrame.RightVector else V(-dir.Z, 0, dir.X)
+end
+-- El rasguño de arriba abajo, de pie en `s`: `ladeo` en grados.
+local function rasguno(s: Vector3, alto: number, ladeo: number, t: number, z: number?)
+	Vfx.dibujo("EstDragonTajo2", s + ARRIBA * alto * 0.5, alto, t, { z = z or 0.5, giro = ladeo, cabe = 0.7, espejo = ladeo < 0, brillo = BRILLO })
+end
+-- Nubes de templo que salen sopladas.
+local function nubes(p: Vector3, dir: Vector3, n: number, fuerza: number, tam: number)
+	E.bocanadas(p, dir, n, fuerza, 60, tam, 0.8)
+end
+-- Colmillos de jade que brotan en arco alrededor de `s`, hacia `dir`.
+local function colmillos(s: Vector3, dir: Vector3, radio: number, n: number, alto: number, abre: number)
+	local a0 = math.atan2(dir.Z, dir.X)
 	for i = 1, n do
-		tramos[i] = Vfx.cuerpo(if n >= 6 and (i == 2 or i == n - 2) then "DragonPata" else "DragonCuerpo", luz, nil, velo)
+		local a = a0 + (if n > 1 then (i - 1) / (n - 1) - 0.5 else 0) * abre
+		task.delay((i - 1) * 0.03, function()
+			E.brote(s + V(math.cos(a), 0, math.sin(a)) * radio, alto * (if i % 2 == 0 then 1.15 else 0.92), 0.75, 0.4)
+		end)
 	end
-	return { cabeza = Vfx.cuerpo("DragonCabeza", luz, nil, velo), quijada = Vfx.cuerpo("DragonQuijada", luz, nil, velo), tramos = tramos, cola = Vfx.cuerpo("DragonCola", luz, nil, velo) }
-end
-local function suelta(s: Sierpe)
-	Vfx.quita(s.cabeza)
-	Vfx.quita(s.quijada)
-	Vfx.quita(s.cola)
-	for _, x in s.tramos do
-		Vfx.quita(x)
-	end
-end
--- Lo tiende sobre un camino: `camino(u)` = dónde va lo que está u studs detrás del cuello. `boca` en radianes; `talla(u)` adelgaza o esconde.
-local function tiende(s: Sierpe, camino: (u: number) -> Vector3, k: number, boca: number, arriba: Vector3?, talla: ((u: number) -> number)?)
-	local techo = arriba or ARRIBA
-	local function marco(u: number): CFrame
-		local p = camino(u)
-		local hacia = if u < 0.01 then p - camino(1.5) else camino(u - 1.5) - p
-		if hacia.Magnitude < 0.001 then
-			hacia = V(0, 0, -1)
-		end
-		return CFrame.lookAt(p, p + hacia, techo)
-	end
-	local function tam(u: number): Vector3
-		return Vector3.one * k * math.max(0.01, if talla then talla(u) else 1)
-	end
-	local c = marco(0)
-	Vfx.colocar(s.cabeza, c, tam(0))
-	Vfx.colocar(s.quijada, c * A(-boca, 0, 0), tam(0))
-	local n = #s.tramos
-	for i, x in s.tramos do
-		local u = (3 + 4 * (i - 1)) * k
-		Vfx.colocar(x, marco(u), tam(u) * (1 - 0.28 * i / n))
-	end
-	local u = (4 * n + 2) * k
-	Vfx.colocar(s.cola, marco(u), tam(u) * 0.74)
 end
 
--- Jade que salta: chispas largas y humo hondo detrás para que resalten.
-local function salpica(p: Vector3, dir: Vector3, n: number, fuerza: number, c1: Color3, c2: Color3)
-	Vfx.chispas(p, dir, n, fuerza, 40, c1, c2)
-	Vfx.motas("FxBrillo", Vfx.hacia(p, dir), { n = math.max(2, n // 3), color = c1, color2 = BLANCO, tam = { 0.6, 1.6, 0 }, vida = { 0.3, 0.6 }, vel = { fuerza * 0.2, fuerza * 0.6 }, abre = 70, freno = 3, brillo = 3, suma = 1, gira = { -200, 200 } })
+-- El dragón entero, visto por el lomo, con la cabeza hacia `hacia`; `camino(f)` = dónde va su centro, f de 0 a 1.
+local function dragon(mide: number, dura: number, hacia: Vector3, espejo: boolean, z: number, camino: (f: number) -> Vector3)
+	local nace = os.clock()
+	Vfx.dibujo("EstDragonBola", camino(0), mide, dura, { veces = 20, z = z, cabe = 0.95, brillo = BRILLO, espejo = espejo, cae = hacia, sigue = function()
+		return camino(math.clamp((os.clock() - nace) / dura, 0, 1))
+	end })
 end
-local function bruma(p: Vector3, radio: number, n: number, t: number)
-	Vfx.vaho(p, radio, n, t, HONDO, JADE, 0.3, 1.2)
-end
--- Las fauces: aparecen abiertas, muerden y se apagan. `cf` = el cuello, mirando a −Z.
-local function fauces(cf: () -> CFrame, k: number, abre: number, muerde: number, t: number, alMorder: () -> ())
-	local mordio = false
-	local function boca(f: number): number
-		local s = f * t
-		return if s < abre then 0.75 * math.min(1, s / (abre * 0.6)) elseif s < muerde then 0.75 * (1 - ((s - abre) / (muerde - abre)) ^ 2) else 0
-	end
-	local function crece(f: number): number
-		return math.min(1, f * t / 0.07) * math.clamp((1 - f) * t / 0.12, 0, 1)
-	end
-	Vfx.mueve("DragonCabeza", t, function(f)
-		if not mordio and f * t >= muerde then
-			mordio = true
-			task.spawn(alMorder)
-		end
-		return cf() * A(boca(f) * 0.35, 0, 0), k * crece(f)
-	end, { velo = JADE, claro = 0.62 })
-	Vfx.mueve("DragonQuijada", t, function(f)
-		return cf() * A(-boca(f), 0, 0), k * crece(f)
-	end, { velo = JADE, claro = 0.62 })
+
+-- La mordida: fauces de luz que se cierran de golpe en `p` a los 0.14 s; `alMorder` corre en ese instante.
+local function mordida(p: Vector3, tam: number, alMorder: () -> ())
+	Vfx.dibujo("EstDragonMuerde", p, tam, 0.7, { z = -0.5, cabe = 0.8, brillo = BRILLO })
+	task.delay(0.14, alMorder)
 end
 
 local Dragon = {}
-Dragon.usa = { kits = { "PoderDragon" }, dibujos = { "FxCintaEnergia", "FxCintaViento" } }
+Dragon.usa = { dibujos = Estampas.dibujos("Dragon", "Tajo", "Tajo2", "Estalla", "Brota", "Aura", "Queda", "Onda", "Sello", "Huella", "Bocanada", "Cabeza", "Muerde", "Melena", "Bola") }
+table.insert(Dragon.usa.dibujos, "FxCuadritos")
 Dragon.ataques = {
-	-- Garra de dragón: tres zarpazos paralelos, cada golpe desde otro lado
+	-- Garra de dragón: tres garras de un lado, del otro, y el rasguño de arriba abajo; el cuarto golpe lo cierran las fauces
 	function(d: Vfx.Datos)
 		local lado = Vfx.otroLado(d)
-		local ladeo = if d.combo == 3 then 6 elseif d.combo >= 4 then 62 else 36
+		local r = d.alcance * 1.05
 		task.wait(0.04)
-		local base = Vfx.alzado(d, ladeo * lado)
-		local r = d.alcance * 0.92
-		for i = -1, 1 do
-			local puntos = {}
-			for j = 0, 5 do
-				local a = math.rad((-88 + j * 35) * lado)
-				puntos[j + 1] = base * (A(0, a, 0) * V(0, i * 1.7, -r * (1 - math.abs(i) * 0.07)))
-			end
-			Vfx.cinta("FxCintaFilo", puntos, if i == 0 then 3 else 2.3, if i == 0 then PALIDO else d.color, 0.2, { entra = 0.07 + math.abs(i) * 0.012, brillo = 2.8, color2 = d.color2, queda = 0.03, z = 0.2 })
-		end
 		local c = Vfx.centroDe(d)
-		local frente = base * (A(0, math.rad(20 * lado), 0) * V(0, 0, -r))
-		task.wait(0.06)
-		Vfx.motas("FxViento", Vfx.hacia(c + d.dir * r * 0.5, d.dir), { n = 2, color = d.color, tam = { 5, 8, 9 }, vida = { 0.2, 0.3 }, vel = { 18, 26 }, abre = 14, freno = 4, alfa = { 0.3, 0.5, 1 }, giro = { 0, 360 }, brillo = 1.5, suma = 0.7 })
-		Vfx.estrella(frente, 4.5 + d.rework, PALIDO, 0.16)
-		Vfx.halo(c + d.dir * r * 0.7, 9, d.color, 0.2, 1.1)
-		salpica(c + d.dir * r * 0.7, d.dir + base.RightVector * lado * 0.6, 6 + d.rework * 2, 44, d.color, d.color2)
-		if d.rework > 0 then -- despierta: las garras dejan su marca en el aire
-			local cam = workspace.CurrentCamera
-			local der, sube = if cam then cam.CFrame.RightVector else V(-d.dir.Z, 0, d.dir.X), if cam then cam.CFrame.UpVector else ARRIBA
-			local centro = c + d.dir * r * 0.75 + ARRIBA
-			local largo, va = (der * -lado + sube * 0.8).Unit, (der * lado * 0.8 + sube).Unit
-			for i = -1, 1 do
-				local p = centro + va * i * (1.5 + d.rework * 0.3)
-				Vfx.raya("FxCintaFilo", p - largo * (4 + d.rework), p + largo * (4 + d.rework), 1.5, BLANCO, 0.2, { entra = 0.05, brillo = 3, color2 = d.color, w0 = 0.2, queda = 0.05 })
-			end
-		end
-		sonido("tajo", d.pos, 1.2 + azar:NextNumber(0, 0.2))
-		if d.combo % 2 == 0 then
+		local enfrente = Vfx.suelo(c + d.dir * r * 0.8)
+		if d.combo == 3 then
+			rasguno(enfrente, r * 1.7 + d.rework, 0, 0.36, 0)
+			E.huella(enfrente, 3.6, 1.1)
 			sonido("raspar", d.pos, 1.7, 0.35)
+		else
+			E.tajo(d, lado, r, if d.combo == 1 then 30 elseif d.combo == 2 then -16 else 48, 0.3)
 		end
+		if d.rework > 0 and d.combo ~= 3 then -- despierta: las garras dejan su marca en el aire
+			task.delay(0.07, rasguno, enfrente, r * 1.1 + d.rework, 50 * lado, 0.28, 0)
+		end
+		nubes(c + d.dir * r * 0.8 + ARRIBA * 2, d.dir + ARRIBA * 0.4, 1 + d.rework, 14, 2.4)
+		Vfx.chispas(c + d.dir * r * 0.6, d.dir + V(-d.dir.Z, 0, d.dir.X) * lado * 0.6, 6 + d.rework * 2, 44, 40, d.color2, d.color)
+		sonido("tajo", d.pos, 1.2 + azar:NextNumber(0, 0.2))
 	end,
-	-- Colmillo: la cabeza del dragón la lleva, su cuerpo queda por el camino y las fauces se cierran al llegar
+	-- Colmillo: embiste dentro de la melena del dragón (se ve por la nuca), deja zarpazos por el camino y las fauces se cierran al llegar
 	function(d: Vfx.Datos)
 		local s, fin = Vfx.suelo(d.pos), d.pos + d.dir * d.largo
-		local k = 0.85 + d.rework * 0.07
-		Vfx.fogonazo(d.pos + ARRIBA, 5, d.color, 0.2)
 		Vfx.polvo(d.pos, 6, 4)
 		sonido("rugido", d.pos, 1.5, 0.7)
 		sonido("soplo", d.pos, 1.2)
-		fauces(function()
-			local c = Vfx.centroDe(d)
-			return CFrame.lookAt(c, c + d.dir) * CFrame.new(0, 1.6, -1.5)
-		end, k, 0.17, 0.24, 0.85, function()
-			local q = Vfx.suelo(fin)
-			local p = Vfx.centroDe(d) + d.dir * 5 * k
-			Vfx.fogonazo(p, 10 + d.rework * 2, d.color, 0.3)
-			Vfx.corte(p, d.radio * 2.6, 20, PALIDO, 0.24)
-			Vfx.corte(p, d.radio * 2.6, 110, d.color, 0.26)
-			Vfx.piso("FxAro", q, 2, d.radio * 1.2, 0.4, d.color, { brillo = 2 })
-			Vfx.piso("FxGrietas", q + d.dir * 3, 2, d.radio, 1, d.color, { entra = 0.1, brillo = 2.6, alfa = { 0, 0.1, 0.5, 1 }, giro = azar:NextNumber(0, 6) })
-			salpica(p, d.dir + ARRIBA * 0.4, 14, 60, d.color, d.color2)
-			bruma(q + ARRIBA * 2, 4, 4, 0.9)
+		Vfx.dibujo("EstDragonMelena", d.pos, 15 + d.rework, 0.34, { veces = 24, z = 0.6, cabe = 0.95, brillo = BRILLO, crece = { 0.5, 1, 1, 1, 1, 0.7 }, sigue = function()
+			return Vfx.centroDe(d) + ARRIBA * 0.8
+		end })
+		local n = math.max(2, math.floor(d.largo / 9))
+		local lado = derecha(d.dir)
+		for i = 1, n do -- los zarpazos del camino, a un lado y al otro
+			task.delay(0.03 + i / n * 0.12, function()
+				local p = s + d.dir * (d.largo * (i - 0.2) / n) + lado * (if i % 2 == 0 then 4.5 else -4.5)
+				E.huella(p, 3.4, 1.3)
+				nubes(p + ARRIBA * 1.5, lado * (if i % 2 == 0 then 1 else -1) + ARRIBA, 1, 10, 2.6)
+			end)
+		end
+		task.wait(0.1)
+		local q = Vfx.suelo(fin)
+		local p = q + d.dir * (d.radio * 0.6 + 10)
+		mordida(p + ARRIBA * 6.5, d.radio * 3 + d.rework * 2, function()
+			E.onda(q, d.radio * 1.3, 0.5)
+			E.huella(p, d.radio * 0.7, 1.8)
+			nubes(p + ARRIBA * 2, d.dir + ARRIBA * 0.6, 4, 30, 3)
+			Vfx.chispas(p + ARRIBA * 3, d.dir + ARRIBA * 0.4, 14, 60, 40, d.color2, d.color)
+			if d.rework > 0 then
+				colmillos(q, d.dir, d.radio * 1.6 + 5, 1 + d.rework, 8, 2.6)
+			end
 			sonido("golpazo", fin, 1.3, 0.8)
 			sonido("acero", fin, 0.8, 0.6)
 			sacudir(0.4, fin)
 		end)
-		Vfx.raya("FxCintaEnergia", d.pos + ARRIBA, fin + ARRIBA, 6.5, d.color, 0.45, { entra = 0.18, veces = 2, corre = -3, brillo = 2, w0 = 0.3, color2 = d.color2 })
-		Vfx.raya("FxCintaViento", d.pos - d.dir * 3, fin, 9, PALIDO, 0.4, { entra = 0.16, veces = 1.5, corre = -2.5, brillo = 1.6, w0 = 0.4 })
-		local n = 5 + d.rework
-		for i = 1, n do -- el cuerpo de luz que deja
-			task.delay(0.02 + i / n * 0.1, function()
-				local p = s + d.dir * (d.largo * (i - 0.9) / n) + ARRIBA * (2.2 + math.sin(i * 1.3) * 0.9)
-				Vfx.brota(if i == 2 then "DragonPata" else "DragonCuerpo", CFrame.lookAt(p, p + d.dir), k * (0.6 + 0.3 * i / n), { entra = 0.07, queda = 0.42 - i * 0.03, calor = 0.1, sale = "rompe", trozo = "FxBrillo", brillo = d.color, desde = V(0.3, 0.3, 0.6) })
-				Vfx.aro(p, d.dir, 3 + i * 0.4, if i % 2 == 0 then d.color else d.color2, 0.3, 1.6)
-			end)
-		end
 	end,
-	-- Espiral ascendente: el dragón sale del piso y sube enroscado; pega al subir y al abrirse
+	-- Espiral ascendente: el dragón sale del piso y sube culebreando detrás de ti; pega al subir y al abrirse. Despierto suben dos, cruzados.
 	function(d: Vfx.Datos)
 		local r = d.radio
 		local pie = Vfx.suelo(d.pos)
-		local k = 0.6 + d.rework * 0.05
-		local n = 11
-		Vfx.piso("FxSelloDragon", pie, 2, r * 0.78, 1.05, d.color, { entra = 0.18, gira = -2.6, brillo = 1.3 })
-		Vfx.halo(pie + ARRIBA, 8, d.color, 0.24)
-		bruma(pie + ARRIBA, r * 0.4, 5, 1)
+		E.sello(pie, 2, r * 0.6, 1.1, -2.6)
+		E.aura(d, 10, 0.5)
 		sonido("rugido", d.pos, 1.2, 0.9)
 		sonido("viento", d.pos, 1.3, 0.8)
-		local dragon = sierpe(n)
-		local radio, a0, dura = r * 0.5, math.atan2(d.dir.Z, d.dir.X) + 2.4, 0.98
-		local largo = (4 * n + 8) * k
-		local centro = pie
-		durante(dura, function(f)
-			if f >= 1 then
-				suelta(dragon)
-				return
-			end
-			centro = Vfx.suelo(Vfx.centroDe(d))
-			local t = f * dura
-			local cabeza = 14 + (largo + 52) * (1 - (1 - f) ^ 2.2)
-			local abre = 1 + math.clamp((t - 0.38) / 0.22, 0, 1) ^ 0.6 * 0.75
-			tiende(dragon, function(u)
-				local x = cabeza - u
-				local a = a0 + x / (radio * abre)
-				return centro + V(math.cos(a) * radio * abre, x * 0.3 - 1.5, math.sin(a) * radio * abre)
-			end, k, 0.35 + math.clamp((t - 0.3) / 0.12, 0, 1) * 0.4, nil, function()
-				return math.clamp((1 - f) * dura / 0.14, 0, 1)
+		local lado = derecha(d.dir)
+		local fondo = ARRIBA:Cross(lado)
+		local mide = 25 + d.rework
+		for i = 1, if d.rework > 0 then 2 else 1 do
+			local signo = if i == 1 then 1 else -1
+			dragon(mide * (if i == 1 then 1 else 0.9), 0.98, ARRIBA + lado * signo * 0.25, i == 2, -1 - i, function(f)
+				local a = f * math.pi * 2.1
+				return Vfx.suelo(Vfx.centroDe(d)) + lado * signo * math.sin(a) * r * 0.62 + fondo * (3 + i) + ARRIBA * (mide * (f * 1.75 - 0.42))
 			end)
-		end)
+		end
 		task.wait(0.12)
 		for golpe = 1, 2 do
 			local c = Vfx.suelo(Vfx.centroDe(d))
-			Vfx.piso("FxOndas", c, r * 0.3, r * 1.1, 0.5, d.color, { brillo = 1.1, alto = 0.56, giro = golpe })
-			Vfx.piso("FxAro", c, r * 0.3, r * 1.12, 0.36, d.color2, { brillo = 1.4 })
-			Vfx.espiral(c + ARRIBA * 0.5, r * (0.35 + golpe * 0.25), r * (0.5 + golpe * 0.22), 9 + golpe * 4, 2 + math.min(1, d.rework), 3.4, d.color, d.color2, 0.3, { entra = 0.2 })
-			for i = 1, 5 do
-				local fuera = A(0, i / 5 * math.pi * 2 + golpe, 0).LookVector
-				Vfx.rachas(c + fuera * r * 0.6 + ARRIBA * 2, fuera + ARRIBA * 0.7, 1, 7, 32, 12, d.color)
-			end
-			Vfx.polvo(c, 7, r * 0.5)
+			E.onda(c, r * (0.9 + golpe * 0.12), 0.5)
+			E.tajo(d, if golpe == 1 then 1 else -1, r * 0.62, 10, 0.34)
+			nubes(c + ARRIBA * 2, ARRIBA, 2 + golpe, 44, 3)
 			sonido("filo", d.pos, 0.8 + golpe * 0.25, 0.8)
 			sacudir(0.25 + golpe * 0.15, c)
 			if golpe == 2 then -- se abre: ruge arriba y suelta jade
-				local alto = c + ARRIBA * 13
-				Vfx.halo(alto, r * 0.7, d.color, 0.34, 1.2)
-				Vfx.estrella(alto, r * 0.4, PALIDO, 0.24)
-				salpica(alto, ARRIBA, 16 + d.rework * 4, 60, d.color, d.color2)
-				Vfx.orbitas(c + ARRIBA * 2, 2 + d.rework, r * 0.95, 14, 0.7, d.color, d.color2)
+				E.golpe(c + ARRIBA * 7 + fondo * 4, r * 1.35, 0.7, -5)
+				E.brasas(c + ARRIBA * 6, r * 0.8, 12 + d.rework * 4, 1.2, PALIDO)
+				Vfx.chispas(c + ARRIBA * 8, ARRIBA, 12, 60, 80, d.color2, d.color)
+				E.huella(c, r * 0.6, 1.8)
+				colmillos(c, d.dir, r * 0.85, 2 + d.rework, 9, 2.4)
 				sonido("rugido", d.pos, 0.9, 1.2)
 			end
 			task.wait(0.25)
 		end
 		task.wait(0.3)
-		Vfx.quiebra(CFrame.new(centro + ARRIBA * 15), V(r, 8, r), "FxBrillo", d.color, 16)
-		bruma(centro + ARRIBA * 14, r * 0.4, 5, 0.8)
+		nubes(Vfx.suelo(Vfx.centroDe(d)) + ARRIBA * 12, ARRIBA, 4, 20, 3.4)
 	end,
-	-- Dragón celeste: junta jade en la hoja y lo suelta (el dragón es lo que vuela)
+	-- Dragón celeste: junta jade en la hoja y lo suelta con un zarpazo (el dragón es lo que vuela)
 	function(d: Vfx.Datos)
-		Vfx.piso("FxSelloDragon", d.pos, 8, 4.5, 0.6, d.color, { entra = 0.3, gira = 2.6, brillo = 1.9, alfa = { 0.5, 0.1, 0.2, 1 } })
-		Vfx.junta(d.pos + ARRIBA * 2, 10, 9, d.color, 0.3)
-		Vfx.halo(d.pos + ARRIBA * 2, 10, d.color2, 0.3, 1.3)
+		E.sello(Vfx.suelo(d.pos), 6, 3.5, 0.6, 2.6)
+		E.aura(d, 10, 0.42)
 		sonido("succion", d.pos, 1.5, 0.6)
 		task.wait(0.28)
 		local c = Vfx.centroDe(d)
-		local boca = c + d.dir * 4 + ARRIBA * 2
-		Vfx.fogonazo(boca, 13 + d.rework * 2, d.color, 0.32)
-		for i = 0, 2 do
-			Vfx.aro(boca + d.dir * i * 3, d.dir, 5 + i * 2.2, if i == 1 then PALIDO else d.color, 0.3 + i * 0.05)
-		end
-		Vfx.tajo(Vfx.alzado(d, 58), 10, -96, 100, 5, d.color, d.color2, 0.3, { entra = 0.08, brillo = 1.1 })
-		Vfx.rachas(c + d.dir * 5, d.dir, 4, 9, 50, 30, d.color)
-		salpica(boca, d.dir, 14, 80, d.color, d.color2)
-		Vfx.polvo(c, 8, 5)
+		local boca = c + d.dir * 9 + ARRIBA * 2.5
+		E.tajo(d, 1, 7, 44, 0.24)
+		E.golpe(boca, 7 + d.rework, 0.45, -1)
+		nubes(c + d.dir * 5 + ARRIBA, d.dir, 3, 30, 2.6)
+		Vfx.chispas(boca, d.dir, 14, 80, 40, d.color2, d.color)
 		sonido("rugido", d.pos, 0.85, 1.5)
 		sonido("filo", d.pos, 0.7, 1)
 		sacudir(0.5, d.pos)
@@ -245,130 +172,118 @@ Dragon.ataques = {
 -- Cuarto golpe seguido: las fauces de luz se cierran sobre lo que hay enfrente
 function Dragon.cierre(d: Vfx.Datos)
 	local r = math.clamp(d.alcance, 9, 15)
-	local k = r / 13
 	local c = Vfx.centroDe(d)
-	local cuello = CFrame.lookAt(c + d.dir * (r * 0.72 - 6 * k) + ARRIBA * 1.2, c + d.dir * 40)
+	local p = c + d.dir * r * 0.9
 	sonido("rugido", d.pos, 1.6, 0.7)
-	fauces(function()
-		return cuello
-	end, k, 0.06, 0.13, 0.42, function()
-		local p = c + d.dir * r * 0.72
-		Vfx.fogonazo(p, r * 0.8, d.color, 0.28)
-		Vfx.corte(p, r * 1.4, 20, PALIDO, 0.26)
-		Vfx.corte(p, r * 1.4, 110, d.color, 0.28)
-		Vfx.crater(p, 3.6, d.color, TIERRA, 0.7)
-		salpica(p, d.dir + ARRIBA * 0.4, 14, 66, d.color, d.color2)
-		bruma(p, 3.5, 3, 0.8)
+	mordida(p + ARRIBA * 2.5, r * 1.6 + d.rework * 1.5, function()
+		local q = Vfx.suelo(p)
+		E.onda(q, r * 0.8, 0.45)
+		E.huella(q, 4.5, 1.5)
+		nubes(p + ARRIBA, d.dir + ARRIBA * 0.5, 3, 24, 2.8)
+		Vfx.chispas(p, d.dir + ARRIBA * 0.4, 14, 66, 40, d.color2, d.color)
 		sonido("golpazo", p, 1.2, 0.9)
 		sonido("acero", p, 0.9, 0.6)
 		sacudir(0.35, p)
 	end)
 end
 
--- El dragón entero: ondula tras su cabeza, con melena de chispas, y va partiendo el piso
-function Dragon.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
-	local k = tam / 6.6 * (1 + rework * 0.08)
-	local dragon = sierpe(10)
-	Vfx.cola(p, "FxCintaEnergia", 8 * k, c1, c2, 0.45)
-	Vfx.cola(p, "FxCintaViento", 13 * k, PALIDO, c1, 0.3, true)
-	Vfx.prende(p, CFrame.new(0, 2 * k, 2), "FxRaya", { cada = 34, color = c2, color2 = PALIDO, tam = { 1.8, 1.3, 0 }, vida = { 0.25, 0.5 }, vel = { 8, 26 }, abre = 180, cae = 8, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -0.8 }, brillo = 3, suma = 1 })
-	Vfx.prende(p, CFrame.new(0, 2 * k, 6), "FxHumo", { cada = 16, color = HONDO, color2 = c1, tam = { 3 * k, 5.5 * k, 6 * k }, vida = { 0.4, 0.7 }, vel = { 0, 3 }, abre = 180, brillo = 1.2, suma = 0.3, alfa = { 0.3, 0.55, 1 }, giro = { 0, 360 } })
-	local lleva, desde = 0, 0
+-- El dragón entero, visto por el lomo: ondula hacia donde vuela, entre aliento de jade, y va rasgando el piso. Despierto son dos que se cruzan.
+function Dragon.proyectil(p: BasePart, _tam: number, rework: number, c1: Color3, c2: Color3)
+	local k = 1 + rework * 0.06
+	local dir = p.CFrame.LookVector
+	local lado = V(-dir.Z, 0, dir.X)
+	local lleva = 0
+	local function vuela(mide: number, espejo: boolean, z: number): () -> ()
+		return Vfx.dibujo("EstDragonBola", p.Position, mide, 6, { veces = 20, z = z, cabe = 0.75, brillo = BRILLO, espejo = espejo, cae = dir, sigue = function()
+			local cruza = if rework > 0 then math.sin(lleva * 0.09) * (if espejo then -5.5 else 5.5) else 0
+			local cam = workspace.CurrentCamera
+			local tam = math.min(mide, if cam then (cam.CFrame.Position - p.Position).Magnitude * 0.75 else mide)
+			return p.Position - dir * tam * 0.2 + lado * cruza + ARRIBA * tam * 0.22
+		end })
+	end
+	local quita = vuela(33 * k, false, 1.5)
+	local otra = if rework > 0 then vuela(28 * k, true, 0.5) else nil
+	Vfx.prende(p, CFrame.new(0, 3, -3), "EstDragonBocanada", { cada = 9 + rework * 2, color = BLANCO, area = V(13, 6, 2), tam = { 2.4 * k, 3.6 * k, 4 * k }, vida = { 0.45, 0.8 }, vel = { 1, 5 }, abre = 180, alfa = { 0 }, brillo = BRILLO, suma = 0, z = -1 })
+	Vfx.prende(p, CFrame.new(0, 2, 2), "FxCuadritos", { cada = 24, color = c2, color2 = c1, area = V(9, 5, 2), tam = { 0.9, 0.7, 0 }, vida = { 0.3, 0.6 }, vel = { 4, 14 }, abre = 180, brillo = 2, suma = 0.5 })
+	local desde = 0
 	return {
-		mueve = function(cf: CFrame, giro: number, avance: number)
+		mueve = function(cf: CFrame, _giro: number, avance: number)
 			lleva += avance
 			desde += avance
-			tiende(dragon, function(u)
-				local x, fuerza = lleva - u, math.min(1, 0.2 + u / (14 * k))
-				return cf * V(math.sin(x * 0.11) * 3.4 * k * fuerza, (2.6 + math.sin(x * 0.15 + 1) * 3.2 * fuerza) * k, u)
-			end, k, 0.3 + math.sin(giro * 0.8) * 0.22, nil, function(u)
-				return if u > lleva + 2 then 0.01 else 1
-			end)
-			if desde > 8 then
+			if desde > 9 then
 				desde = 0
-				local q = cf.Position + cf.RightVector * azar:NextNumber(-3, 3)
+				local q = cf.Position + lado * azar:NextNumber(-4, 4)
 				if q.Y < 9 then
-					Vfx.piso("FxGrietas", q, 2, 5.5 * k, 0.9, c1, { entra = 0.08, brillo = 2.6, alfa = { 0, 0.2, 0.6, 1 }, giro = azar:NextNumber(0, 6) })
-					Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, Vfx.suelo(q) + ARRIBA * 0.5, 2, 5, 0.45, 0.5, { tinte = TIERRA })
-					Vfx.polvo(q, 3, 3)
+					E.huella(Vfx.suelo(q), 4 * k, 1.2)
 				end
 			end
 		end,
 		acaba = function()
-			suelta(dragon)
+			quita()
+			if otra then
+				otra()
+			end
 		end,
 	}
 end
 
--- Revienta en un remolino de jade
+-- Donde revienta, la cabeza del dragón sale entre nubes y ruge; abajo, el remolino de jade
 function Dragon.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3)
 	local s = Vfx.suelo(pos)
 	if not grande then
-		Vfx.fogonazo(pos, 6 + radio, c1, 0.28)
-		Vfx.corte(pos, radio * 3, 30, PALIDO, 0.24)
-		salpica(pos, ARRIBA, 8, 40, c1, c2)
+		E.golpe(pos, 6 + radio * 1.6, 0.5, 1)
+		nubes(pos, ARRIBA, 3, 24, 2.6)
+		Vfx.chispas(pos, ARRIBA, 8, 40, 80, c2, c1)
 		sonido("golpe", pos, 1.3, 0.7)
 		return
 	end
-	local alto = pos + ARRIBA * 2
-	Vfx.fogonazo(alto, radio * 1.5, c1, 0.4)
-	Vfx.rayos(alto, radio * 0.5, radio * 1.6, PALIDO, 0.3)
-	Vfx.espiral(s + ARRIBA * 0.5, radio * 0.25, radio * 1.05, 15, 3, 4.2, c1, c2, 0.4, { entra = 0.2, queda = 0.1 })
-	Vfx.espiral(s + ARRIBA * 0.5, radio * 0.9, radio * 0.4, 20, 2, 5, PALIDO, c1, 0.34, { entra = 0.24 })
-	Vfx.piso("FxSelloDragon", s, radio * 0.3, radio * 1.1, 0.9, c1, { entra = 0.16, gira = -3, brillo = 2 })
-	Vfx.piso("FxAro", s, 2, radio * 1.3, 0.45, PALIDO, { brillo = 2.2 })
-	Vfx.crater(s, radio * 0.7, c1, TIERRA, 0.9)
-	Vfx.vuelan({ "DragonCuerpo" }, alto, 4, radio * 0.9, 0.5, 0.7)
-	salpica(alto, ARRIBA, 20, 80, c1, c2)
-	bruma(alto, radio * 0.5, 6, 1.1)
-	Vfx.orbitas(s + ARRIBA * 2, 4, radio * 1.1, 14, 0.8, c1, c2)
+	E.figura("Cabeza", s, radio * 2.9, 1.2, { z = -1, ritmo = 0.8 })
+	E.golpe(s + ARRIBA * radio * 0.3, radio * 1.7, 0.6, 3) -- bajo: la cabeza queda encima
+	E.onda(s, radio * 1.4, 0.55)
+	E.huella(s, radio * 0.9, 2.4)
+	nubes(s + ARRIBA * 2, ARRIBA, 6, radio * 4, radio * 0.45)
+	E.brasas(s + ARRIBA * 2, radio * 1.3, 14, 1.4, PALIDO)
+	Vfx.chispas(s + ARRIBA * 2, ARRIBA, 16, 80, 80, c2, c1)
+	Vfx.alumbra(s + ARRIBA * 6, 44, PALIDO, 3, 0.7)
 	sonido("explosion", pos, 1.1, 1)
 	sonido("rugido", pos, 0.8, 1.2)
 	sacudir(0.7, pos)
+	task.wait(0.9)
+	E.quedan(s, radio * 0.8, 3, 1)
 end
 
--- Remate: el dragón cae en picada sobre el vencido y se hunde en el piso
+-- Remate: el dragón cae en picada y se clava en el piso sobre el vencido; detrás, su cabeza sale entre nubes y ruge
 function Dragon.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	local s = Vfx.suelo(p)
-	local k = 1.15
-	local de = s + ARRIBA * 52 - dir * 22
-	local baja = (s - ARRIBA * 3 - de).Unit
-	local lado = baja:Cross(dir).Unit
-	local hasta, dura = (s - de).Magnitude, 0.85
-	local llega = 0.32
-	local dragon = sierpe(10)
-	Vfx.piso("FxSelloDragon", s, 3, 13, 1.5, c1, { entra = 0.2, gira = 1.4, brillo = 2, alfa = { 0, 0.1, 0.15, 1 } })
-	Vfx.raya("FxCintaEnergia", de, s, 9, c1, 0.4, { entra = llega, veces = 2, corre = 3, brillo = 2, w0 = 0.2, color2 = c2 })
+	local der = derecha(dir)
+	local de = s + ARRIBA * 44 - der * 26
+	local baja = (s - de).Unit
+	local mide, llega = 34, 0.3
+	E.sello(s, 3, 12, 1.6, 1.4)
 	sonido("rugido", p, 1, 1.4)
-	durante(dura, function(f)
-		if f >= 1 then
-			suelta(dragon)
-			return
-		end
-		local cabeza = hasta * f * dura / llega
-		tiende(dragon, function(u)
-			local x = cabeza - u
-			local suelto = math.clamp((hasta - x) / 30, 0, 1)
-			return de + baja * x + (lado * math.sin(x * 0.16) + dir * math.cos(x * 0.16)) * 3.4 * suelto
-		end, k, 0.6, dir, function(u)
-			return if cabeza - u > hasta + 1 or cabeza - u < 0 then 0.01 else 1
-		end)
+	dragon(mide, 0.62, baja, false, 0, function(f)
+		return de + baja * ((s - de).Magnitude * f * 0.62 / llega - mide * 0.45)
 	end)
 	task.wait(llega)
-	Vfx.pilar(s, 3.2, 60, c1, c2, 0.5)
-	Vfx.fogonazo(s + ARRIBA * 4, 17, c1, 0.42)
-	Vfx.crater(s, 10, c1, TIERRA, 1)
-	Vfx.piso("FxAro", s, 4, 19, 0.5, PALIDO, { brillo = 2.2 })
-	Vfx.espiral(s + ARRIBA * 0.5, 4, 13, 16, 3, 4.5, c1, c2, 0.4, { entra = 0.22, queda = 0.15 })
-	salpica(s + ARRIBA * 2, ARRIBA, 22, 90, c1, c2)
-	bruma(s + ARRIBA * 2, 7, 6, 1.2)
-	Vfx.polvo(s, 10, 8)
+	E.golpe(s + ARRIBA * 3, 16, 0.75, -3) -- por detrás del vencido: no tapa a quien remata
+	E.onda(s, 15, 0.55)
+	E.huella(s, 9, 2.6)
+	for i = -1, 1, 2 do
+		E.brote(s + der * i * 8 + dir * 2, 10, 0.8, 0.4)
+	end
+	nubes(s + ARRIBA * 2, ARRIBA, 6, 40, 3.4)
+	Vfx.chispas(s + ARRIBA * 2, ARRIBA, 22, 90, 80, c2, c1)
 	sonido("golpazo", s, 0.7, 1.4)
 	sonido("derrumbe", s, 1.2, 0.7)
 	sacudir(0.9, s)
+	task.wait(0.34)
+	E.figura("Cabeza", s + dir * 5, 32, 1.35, { z = -2, ritmo = 0.85 })
 	task.wait(0.5)
-	Vfx.orbitas(s + ARRIBA * 2, 5, 14, 16, 0.8, c1, c2)
-	Vfx.piso("FxOndas", s, 4, 16, 0.6, c1, { brillo = 1.6, alto = 0.56 })
+	sonido("rugido", p, 0.75, 1.5)
+	E.onda(s, 13, 0.5)
+	E.brasas(s + ARRIBA * 3, 11, 14, 1.3, PALIDO)
+	task.wait(0.6)
+	E.quedan(s, 8, 4, 1)
 end
 
 return Dragon

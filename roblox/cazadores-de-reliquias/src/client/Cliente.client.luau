@@ -36,7 +36,7 @@ local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
-local testigo = { toques = 0, botones = 0, ataques = 0, conecto = 0, cerca = 999 }
+local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999 }
 local conecto = 0 -- golpes que ya le diste a alguien: con 3 deja de salir el letrero que enseña a golpear
 local remato = false -- ya le salió el cuarto golpe seguido: deja de salir el letrero que lo enseña
 -- Golpes seguidos: con qué, cuántos lleva y hasta cuándo sigue la cadena. El servidor lleva su propia cuenta con las mismas reglas.
@@ -322,10 +322,12 @@ local function usar(i: number)
 	local rework = Interfaz.rework(familia, i)
 	local h = Habilidades.con(f.habilidades[i], rework)
 	if i > Interfaz.num("Abre" .. familia) then
+		testigo.trabados += 1
 		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {f.corto} en nivel {Config.nivelQuePide(rareza, i, 0)}`, "mal")
 		return
 	end
 	if Interfaz.num("Energia") < h.energia then
+		testigo.cansado += 1
 		Interfaz.sinEnergia()
 		recargas[familia .. i] = { fin = ahora + 0.4, total = 0.4 }
 		return
@@ -1379,7 +1381,7 @@ task.spawn(function()
 			if desde and os.clock() - desde > cuando[1] then
 				table.remove(cuando, 1)
 				warn(
-					`[Testigo] {UserInputService.PreferredInput.Name} toques={testigo.toques} botones={testigo.botones} ataques={testigo.ataques} conecto={testigo.conecto} `
+					`[Testigo] {UserInputService.PreferredInput.Name} toques={testigo.toques} botones={testigo.botones} trabados={testigo.trabados} cansado={testigo.cansado} ataques={testigo.ataques} conecto={testigo.conecto} `
 						.. `cerca={math.floor(testigo.cerca)} modo={Interfaz.enMano()} camina={h.WalkSpeed} escena={Cine.dirigiendo()} menu={Menu.abierto()}`
 				)
 			end

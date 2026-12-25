@@ -1,286 +1,239 @@
 --!strict
--- Lanza: puntas de luz que perforan, la lanza gigante que barre todo alrededor y las que salen del piso o llueven del cielo.
+-- Lanza: una falange de luz. La estocada es una punta con dos alas que se abren hacia ti; del piso brotan lanzas con su banderín, en cerca y en
+-- corona; del cielo caen en lluvia y, al final, la gigante.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
-local V, A = Vector3.new, CFrame.Angles
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
-local ORO, VIOLETA, BLANCO = Color3.fromRGB(255, 196, 84), Color3.fromRGB(132, 84, 255), Color3.new(1, 1, 1)
-local TARDE = Color3.fromRGB(176, 160, 240) -- a qué se tiñe el día en la Lluvia
-local TIERRA = Vfx.TIERRA
-local chispas, rachas, polvo = Vfx.chispas, Vfx.rachas, Vfx.polvo
-local LARGO = 11.4 -- lo que mide la lanza a escala 1
+local ORO, VIOLETA, HONDO = Color3.fromRGB(255, 226, 160), Color3.fromRGB(125, 90, 235), Color3.fromRGB(96, 56, 226)
+local TARDE = Color3.fromRGB(196, 184, 240) -- a qué se tiñe el día en la Lluvia
+
+local E = Estampas.de("Lanza", { luz = HONDO, vivo = ORO, hondo = VIOLETA, sube = 6, brillo = 1 })
 
 local Lanza = {}
-Lanza.usa = { kits = { "PoderLuz" } }
+Lanza.usa = { dibujos = Estampas.dibujos("Lanza", "Estalla", "Brota", "Tajo", "Punzada", "Alza", "Lluvia", "Aura", "Onda", "Sello", "Huella", "Bocanada", "Gigante") }
 
--- Una punta de luz sale disparada de `de` a `a` y revienta en una estrella.
-local function punzada(de: Vector3, a: Vector3, k: number, c1: Color3, c2: Color3, t: number)
-	local dir = (a - de).Unit
-	local mira = CFrame.lookAt(de, a)
-	local largo = (a - de).Magnitude
-	local total = t + 0.13
-	Vfx.mueve("PuntaLanza", total, function(f) -- sale, llega y se afila hasta desaparecer
-		local va, queda = math.min(1, f * total / t), math.clamp((f * total - t) / 0.13, 0, 1)
-		return mira * CFrame.new(0, 0, -(va * (largo - 3.4 * k)) - queda * 3), V(1 - queda, 1 - queda, 1 + queda * 0.5) * k * (0.35 + va * 0.65)
-	end, { color = c1, velo = c1, claro = 0.6 })
-	Vfx.raya("FxCintaFilo", de - dir * 2, a, 4.2 * k, c2, 0.34, { entra = t, w0 = 0.1, brillo = 2.4 })
-	Vfx.raya("FxCintaFilo", de, a + dir * 1.5, 1.8 * k, BLANCO, 0.24, { entra = t, w0 = 0.1, brillo = 3 })
-	task.delay(t, function()
-		Vfx.estrella(a, 7.5 * k, c1, 0.22)
-		chispas(a, dir, 6, 50, 36, c1, c2)
-	end)
+local function alLado(dir: Vector3): Vector3
+	return V(-dir.Z, 0, dir.X)
 end
--- Aire que se enrosca alrededor de la punta: un taladro de luz que gira y se abre.
-local function taladro(de: Vector3, dir: Vector3, largo: number, k: number, color: Color3, t: number)
-	local mira = CFrame.lookAt(de, de + dir)
-	Vfx.mueve("Taladro", t, function(f)
-		local abre = 1 - (1 - f) ^ 3
-		return mira * CFrame.new(0, 0, -largo * (0.3 + abre * 0.45)) * A(0, 0, f * 9), V(k * (0.6 + abre * 0.6), k * (0.6 + abre * 0.6), k * (1 - f * 0.55)) * math.min(1, (1 - f) * 3)
-	end, { color = color })
+-- Hacia dónde ve la cámara, a ras de piso, y su derecha.
+local function mirada(): (Vector3, Vector3)
+	local cam = workspace.CurrentCamera
+	local v = if cam then cam.CFrame.LookVector else V(0, 0, -1)
+	local plano = V(v.X, 0, v.Z)
+	local ve = if plano.Magnitude > 0.05 then plano.Unit else V(0, 0, -1)
+	return ve, alLado(ve)
 end
--- Una lanza gigante que rompe el piso desde abajo, se queda clavada al cielo y se hunde.
-local function asoma(p: Vector3, k: number, ladeo: Vector3, queda: number, c1: Color3, velo: Color3)
-	local pie, alza = Vfx.suelo(p), (ARRIBA + ladeo).Unit
-	local de, total = pie - alza * LARGO * k * 0.8, 0.12 + queda + 0.28
-	Vfx.mueve("Lanza", total, function(f)
-		local s = f * total
-		local sube = if s < 0.12 then 1 - (1 - s / 0.12) ^ 3 elseif s > 0.12 + queda then 1 - ((s - 0.12 - queda) / 0.28) ^ 2 else 1
-		return CFrame.lookAlong(de + alza * LARGO * k * 0.86 * sube, alza, V(ladeo.Z, 0.01, -ladeo.X + 0.01)), V(1.35, 1.35, 1) * k
-	end, { color = c1, velo = velo, claro = 0.62 })
-	Vfx.piso("FxGrietas", pie, 1.4 * k, 3.6 * k, queda + 0.3, c1, { entra = 0.08, brillo = 2.6, alfa = { 0, 0.1, 0.5, 1 }, giro = azar:NextNumber(0, 6) })
-	Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, pie + ARRIBA * 0.5, 2, 3.4 * k, 0.3 * k, 0.55, { tinte = TIERRA })
-	polvo(pie, 3, 1.6 * k)
+-- La estocada como la ve quien la da: queda dentro del hueco de las alas. `ladea` = grados que se recuesta.
+local function punzada(de: Vector3, dir: Vector3, lejos: number, tam: number, t: number, ladea: number)
+	Vfx.dibujo("EstLanzaPunzada", Vfx.suelo(de) + dir * lejos + ARRIBA * 0.8, tam, t, { pie = true, z = 0.5, giro = ladea, brillo = 1, ritmo = 0.8, espejo = ladea < 0, crece = { 0.8, 1, 1.03, 1.05 } })
+end
+-- Una lanza que brota del piso, recostada hacia afuera de `centro`.
+local function alza(p: Vector3, alto: number, t: number, centro: Vector3)
+	local _, derecha = mirada()
+	Vfx.dibujo("EstLanzaAlza", Vfx.suelo(p) + ARRIBA * 0.2, alto, t, { pie = true, z = 0.4, brillo = 1, cabe = 0.6, espejo = (p - centro):Dot(derecha) < 0 })
+end
+-- La cerca: lanzas alrededor de `s`, del fondo hacia los lados; las que quedarían pegadas a la cámara no se ponen. `n`, impar.
+local function cerca(s: Vector3, radio: number, n: number, alto: number, t: number, cada: number)
+	local ve, derecha = mirada()
+	for i = 1, n do
+		local k = math.floor(i / 2) * (if i % 2 == 0 then 1 else -1)
+		local a = k / ((n - 1) / 2) * math.rad(104)
+		local p = s + (ve * math.cos(a) + derecha * math.sin(a)) * radio
+		alza(p, alto * azar:NextNumber(0.92, 1.06), t - (i - 1) * cada, s)
+		if i % 2 == 1 then
+			sonido("filo", p, 1.05 + i * 0.05, 0.45)
+		end
+		task.wait(cada)
+	end
+end
+-- Donde llega la punta: el destello y sus chispas.
+local function pica(p: Vector3, dir: Vector3, tam: number, c1: Color3, c2: Color3)
+	E.golpe(p, tam, 0.42, 1)
+	E.bocanadas(p, dir, 3, 22, 50, 2.2, 0.5)
+	Vfx.chispas(p, dir, 7, 54, 36, c1, c2)
 end
 
 Lanza.ataques = {
-	-- Punzada: una punta de luz que perfora; el tercer golpe son dos
+	-- Punzada: una estocada, el barrido corto y «mil puntas»
 	function(d: Vfx.Datos)
-		task.wait(0.05)
-		local c = Vfx.centroDe(d) + ARRIBA * 0.4
-		local lado = d.dir:Cross(ARRIBA)
-		local veces = if d.combo == 3 then 2 else 1
-		for i = 1, veces do
-			local corre = if veces == 2 then i * 2 - 3 else Vfx.otroLado(d) * 0.6
-			local de = c + lado * corre * 1.6 + ARRIBA * (0.6 + corre * 0.5)
-			local a = c + d.dir * d.alcance + lado * corre * 0.5
-			punzada(de, a, 1.15 + d.rework * 0.12, d.color, d.color2, 0.07)
-			taladro(de, (a - de).Unit, d.alcance, 0.62 + d.rework * 0.08, if i == 1 then d.color2 else d.color, 0.26)
-			Vfx.aro(de + d.dir * d.alcance * 0.2, d.dir, 4.2, d.color, 0.24, 2.6)
-			Vfx.aro(de + d.dir * d.alcance * 0.75, d.dir, 5 + d.rework * 0.5, d.color2, 0.3, 2.6)
-			rachas(de + d.dir * 3, d.dir, 3, 6, 44, 16, d.color)
-			Vfx.corte(a - d.dir * 3, d.alcance * 0.8, 45 + corre * 45, d.color, 0.22)
-			Vfx.corte(a - d.dir * 3, d.alcance * 0.5, 135 + corre * 45, d.color2, 0.26)
-			sonido("filo", d.pos, 1.35 + i * 0.15 + azar:NextNumber(0, 0.15), 0.8)
-			if i < veces then
-				task.wait(0.07)
+		local paso = (d.combo - 1) % 3 + 1
+		task.wait(0.04)
+		local c = Vfx.centroDe(d)
+		local lado, mano = alLado(d.dir), Vfx.otroLado(d)
+		local largo = d.alcance * (1 + d.rework * 0.05)
+		local punta = c + d.dir * largo + ARRIBA
+		if paso == 1 then
+			punzada(c, d.dir, 5, 14 + d.rework * 0.8, 0.44, mano * 6)
+			task.delay(0.06, pica, punta, d.dir, 8 + d.rework, d.color, d.color2)
+			sonido("filo", d.pos, 1.4 + azar:NextNumber(0, 0.15), 0.8)
+		elseif paso == 2 then -- de lado a lado, con la punta
+			E.tajo(d, mano, d.alcance * 0.5, 10, 0.36)
+			task.wait(0.05)
+			pica(c + d.dir * d.alcance * 0.6 + ARRIBA, d.dir, 8 + d.rework, d.color, d.color2)
+			sonido("filo", d.pos, 1.2, 0.8)
+		else -- mil puntas: a un lado, al otro, y la de en medio
+			for i, k in { -1, 1, 0 } do
+				local dir = (d.dir + lado * k * 0.42).Unit
+				punzada(c + lado * k * 3.4, dir, if k == 0 then 5 else 6.5, (if k == 0 then 14 else 10.5) + d.rework * 0.8, 0.4, k * 24)
+				task.delay(0.06, pica, c + dir * largo + ARRIBA, dir, 6.5 + d.rework, d.color, d.color2)
+				sonido("filo", d.pos, 1.2 + i * 0.12, 0.7)
+				task.wait(0.06)
 			end
 		end
-		for i = 1, d.rework do -- despierta: puntas violetas que la escoltan
-			local corre = i * 2 - 3
-			task.delay(0.05 + i * 0.03, punzada, c + lado * corre * 2.6, c + lado * corre * 1.2 + d.dir * d.alcance * 0.92, 0.6, VIOLETA, d.color, 0.07)
+		for i = 1, d.rework do -- despierta: donde llega la punta brota una lanza por nivel
+			local k = if i == 1 then mano else -mano
+			task.delay(0.05 + i * 0.05, alza, punta + lado * k * 4, 10 + d.rework, 0.85, punta)
 		end
 		sonido("soplo", d.pos, 1.7, 0.5)
 	end,
-	-- Barrido: la lanza crece y da la vuelta entera arrastrando el viento
+	-- Barrido: la vuelta entera, y detrás del giro se levanta una cerca de lanzas
 	function(d: Vfx.Datos)
 		local r = d.radio
-		Vfx.piso("FxSelloLanza", d.pos, 2, r * 0.62, 0.8, d.color2, { entra = 0.2, gira = 1.8, brillo = 1.8 })
+		E.aura(d, 9, 0.5)
+		E.sello(Vfx.suelo(d.pos), 2, r * 0.6, 1.0, 1.8)
 		Vfx.junta(Vfx.centroDe(d) + ARRIBA, 7, 6, d.color, 0.14)
 		sonido("soplo", d.pos, 1.1)
 		task.wait(0.1)
-		local n, inicio = 1 + d.rework, math.atan2(-d.dir.X, -d.dir.Z)
-		local lanzas = {}
-		for i = 1, n do
-			lanzas[i] = Vfx.cuerpo("Lanza", d.color, nil, if i == 1 then ORO else VIOLETA, 0.6)
-		end
-		durante(0.44, function(f)
-			local c = CFrame.new(Vfx.centroDe(d))
-			local crece = math.min(1, f * 7, (1 - f) * 5)
-			for i, x in lanzas do
-				local k = r / LARGO * 0.98 * crece
-				Vfx.colocar(x, c * A(0, inicio + math.rad(100) - f * 8.2 + (i - 1) / n * math.pi * 2, 0) * CFrame.new(0, 0.2, -LARGO * k * 0.18) * A(0, 0, math.pi / 2), Vector3.one * math.max(0.02, k))
-				if f >= 1 then
-					Vfx.quita(x)
-				end
-			end
-		end)
 		local c = Vfx.centroDe(d)
 		local s = Vfx.suelo(c)
-		Vfx.tajo(Vfx.mirando(d, 7), r * 0.98, 110, -250, 5, d.color, d.color2, 0.4, { entra = 0.24, barre = 0.7, crece = 1.12 })
-		Vfx.tajo(Vfx.mirando(d, -6), r * 0.7, 60, -290, 3, VIOLETA, d.color2, 0.36, { entra = 0.22, barre = 0.7, crece = 1.3 })
-		Vfx.piso("FxAro", s, r * 0.3, r * 1.12, 0.4, d.color, { brillo = 2 })
-		Vfx.piso("FxOndas", s, r * 0.35, r * 1.2, 0.6, d.color2, { brillo = 1.4, alto = 0.56 })
-		for i = 1, 8 do -- medias lunas de viento que empujan hacia afuera
-			local fuera = A(0, i / 8 * math.pi * 2, 0).LookVector
-			task.delay(0.02 * i, function()
-				Vfx.motas("FxViento", CFrame.new(c + fuera * r * 0.45), { n = 1, color = if i % 2 == 0 then d.color else d.color2, tam = { 4, 8, 9 }, vida = { 0.34 }, vel = { 0 }, brillo = 1.6, suma = 0.8, giro = { 0, 360 } })
-				rachas(c + fuera * r * 0.4, fuera, 1, 7, 46, 8, d.color)
-				chispas(c + fuera * r * 0.8, fuera, 2, 40, 24, d.color, d.color2)
-			end)
+		E.tajo(d, 1, r * 0.5, 6, 0.46)
+		task.delay(0.07, function()
+			E.tajo(d, -1, r * 0.44, -8, 0.42)
+		end)
+		E.onda(s, r * 1.08, 0.5)
+		Vfx.halo(c, r * 2, HONDO, 0.3, 1.3)
+		sonido("filo", d.pos, 0.8, 1.1)
+		sacudir(0.4, s)
+		E.brasas(c, r * 0.8, 10 + d.rework * 3, 1.1)
+		cerca(s, r * 0.8, if d.rework > 0 then 9 else 7, 12.5 + d.rework * 0.8, 1.05, 0.03)
+		if d.rework > 0 then
+			task.wait(0.1)
+			E.onda(s, r * 1.2, 0.45)
 		end
-		polvo(s, 9, r * 0.6)
-		sonido("viento", d.pos, 1.5, 0.9)
-		sonido("filo", d.pos, 0.8)
-		sacudir(0.35, s)
 	end,
-	-- Salto del cazador: vuela en arco y, donde pasa, el piso se llena de lanzas
+	-- Salto del cazador: brotan lanzas por donde pasa, y al caer se abre una corona entera
 	function(d: Vfx.Datos)
 		local fin = d.pos + d.dir * d.largo
-		local pie = Vfx.suelo(d.pos)
-		Vfx.piso("FxAro", pie, 1, 8, 0.4, d.color, { brillo = 2.2 })
-		Vfx.piso("FxGrietas", pie, 1.5, 5, 0.8, d.color, { entra = 0.08, brillo = 2.4, alfa = { 0, 0.2, 0.6, 1 } })
-		Vfx.fogonazo(d.pos, 6, d.color2, 0.22)
-		polvo(pie, 7, 4)
-		sonido("soplo", d.pos, 1.2)
-		sonido("viento", d.pos, 1.8, 0.6)
-		local arco = {}
-		for i = 0, 8 do
-			arco[i + 1] = d.pos + d.dir * (d.largo * i / 8) + ARRIBA * math.sin(i / 8 * math.pi) * 5
-		end
-		Vfx.cinta("FxCintaViento", arco, 8, d.color2, 0.45, { entra = 0.2, veces = 2, corre = -2, brillo = 1.7 })
-		Vfx.cinta("FxCintaFilo", arco, 3.4, d.color, 0.4, { entra = 0.2, brillo = 2.6 })
-		local lado = d.dir:Cross(ARRIBA)
-		local n = 3 + d.rework
-		for i = 1, n do
-			task.delay(0.07 + i / n * 0.15, function()
-				local p = d.pos + d.dir * (d.largo * i / (n + 0.8)) + lado * (if i % 2 == 0 then 1 else -1) * d.radio * azar:NextNumber(0.85, 1.05) -- a los lados: por en medio pasa la cámara
-				asoma(p, azar:NextNumber(1.15, 1.5), d.dir * 0.5 + lado * azar:NextNumber(-0.2, 0.2), 0.45, d.color2, VIOLETA)
+		local lado = alLado(d.dir)
+		pica(d.pos + ARRIBA, ARRIBA, 9, d.color, d.color2)
+		E.aura(d, 9, 0.5)
+		sonido("soplo", d.pos, 1.25)
+		sonido("filo", d.pos, 1.1, 0.6)
+		local n = 4
+		for i = 1, n do -- por donde pasa: a los lados, alternadas
+			task.delay(0.04 + i / n * 0.15, function()
+				local p = d.pos + d.dir * (d.largo * i / (n + 1))
+				alza(p + lado * (if i % 2 == 0 then 1 else -1) * d.radio * azar:NextNumber(0.85, 1.05), azar:NextNumber(8, 9.5) + d.rework * 0.6, 0.72, p)
 			end)
 		end
-		task.wait(0.22)
-		for i = 1, 5 do -- la corona donde cae
-			local fuera = A(0, i / 5 * math.pi * 2 + 0.3, 0).LookVector
-			asoma(fin + fuera * d.radio * 0.66, 1.45 + i % 2 * 0.4, fuera * 0.46, 0.6 + i * 0.03, d.color, ORO)
-		end
-		Vfx.crater(fin, d.radio * 0.85, d.color, TIERRA, 0.8)
-		Vfx.pilar(fin, 2.4 + d.rework * 0.4, 40, d.color, d.color2, 0.36)
-		taladro(Vfx.suelo(fin) - ARRIBA * 2, ARRIBA, 16, 1.5, d.color2, 0.5)
-		Vfx.piso("FxAro", fin, 2, d.radio * 1.7, 0.42, d.color2, { brillo = 2.2 })
-		Vfx.fogonazo(fin + ARRIBA * 2, 11, d.color, 0.3)
-		chispas(fin, ARRIBA, 14, 74, 60, d.color, d.color2)
-		sonido("golpazo", fin, 1.1)
-		sonido("filo", fin, 0.7)
-		sacudir(0.55, fin)
+		task.wait(0.2)
+		local s = Vfx.suelo(fin)
+		E.golpe(s + ARRIBA * 5, 17 + d.rework * 1.5, 0.6, -4)
+		E.brote(s + d.dir * 4, 14 + d.rework, 1.1, 0.6)
+		E.huella(s, d.radio * 1.3, 2.2)
+		E.onda(s, d.radio * 1.7, 0.5)
+		Vfx.halo(s + ARRIBA * 4, 26, HONDO, 0.4, 1.3)
+		E.bocanadas(s + ARRIBA * 2, ARRIBA, 5, 30, 70, 2.6, 0.7)
+		Vfx.chispas(s + ARRIBA, ARRIBA, 14, 74, 60, d.color, d.color2)
+		sonido("golpazo", s, 1.1)
+		sonido("filo", s, 0.7)
+		sacudir(0.6, s)
+		cerca(s, d.radio * 1.15, if d.rework > 1 then 9 else 7, 11 + d.rework * 0.6, 1.1, 0.025)
 	end,
-	-- Lluvia de lanzas: se abre un sello en el cielo y de ahí caen, cinco tandas; la última es enorme
+	-- Lluvia de lanzas: tandas que caen en diagonal y, al final, la gigante, que levanta una corona al clavarse
 	function(d: Vfx.Datos)
 		local r, s = d.radio, Vfx.suelo(d.punto)
-		local cielo = s + ARRIBA * 24 + d.dir * 4
-		local mira = (d.dir * -0.6 - ARRIBA).Unit -- el sello se asoma hacia quien lo llama
-		Cine.oscurecer(s, TARDE, 2.1)
+		local ancho = alLado(d.dir)
+		Cine.oscurecer(s, TARDE, 2.3)
 		sonido("ascenso", s, 1.2)
-		Vfx.piso("FxSelloLanza", s, r * 0.3, r, 1.9, d.color2, { entra = 0.4, gira = 0.7, brillo = 2, alfa = { 0, 0.05, 0.1, 1 } })
-		Vfx.piso("FxAro", s, r * 0.8, r * 1.04, 1.8, d.color, { entra = 0.4, brillo = 1.8, alto = 0.56, alfa = { 0.1, 0.2, 0.4, 1 } })
-		Vfx.lamina("FxSelloLanza", Vfx.hacia(cielo, mira), 2, r, 1.9, d.color, { entra = 0.4, gira = -1, brillo = 2.6, alfa = { 0, 0, 0.1, 1 } })
-		Vfx.halo(cielo, r * 1.6, d.color2, 0.9, 1.4)
-		Vfx.alumbra(s + ARRIBA * 13, 56, d.color, 4, 1.9)
+		E.aura(d, 10, 0.6)
+		E.sello(s, r * 0.3, r, 2.4, 0.7)
+		Vfx.alumbra(s + ARRIBA * 13, 56, d.color, 4, 2.1)
 		task.wait(0.38)
-		for tanda = 1, 5 do
-			local ultima = tanda == 5
-			local n = if ultima then 0 else 2 + (if d.rework > 0 then 1 else 0)
-			for i = 1, n do
-				local a = tanda * 2.4 + i / n * math.pi * 2
-				local fuera = V(math.cos(a), 0, math.sin(a))
-				local p = s + fuera * r * azar:NextNumber(0.35, 0.86)
-				task.delay(i * 0.02, function()
-					Vfx.clava("Lanza", p, azar:NextNumber(1.6, 2.1), fuera, {
-						color = d.color, velo = if (i + tanda) % 2 == 0 then ORO else VIOLETA, claro = 0.6, grueso = 1.5, hondo = 0.04, ladeo = 0.16, queda = (5 - tanda) * 0.25 + 0.5, alto = 28,
-						alLlegar = function()
-							Vfx.piso("FxAro", p, 1.5, 8, 0.34, d.color2, { brillo = 2.4 })
-							Vfx.estrella(p + ARRIBA * 2, 8, d.color, 0.2)
-							Vfx.piso("FxGrietas", p, 1.8, 5.5, 1, d.color, { entra = 0.06, brillo = 2.4, alfa = { 0, 0.1, 0.5, 1 }, giro = a })
-							chispas(p + ARRIBA, ARRIBA, 5, 44, 60, d.color, d.color2)
-							polvo(p, 2, 2)
-						end,
-					})
-				end)
-			end
-			if ultima then
-				Vfx.clava("Lanza", s, 3.7, d.dir, {
-					color = d.color, velo = ORO, claro = 0.6, grueso = 1.6, hondo = 0.06, queda = 0.55, alto = 30,
-					alLlegar = function()
-						Vfx.pilar(s, 4.4 + d.rework * 0.5, 64, d.color, d.color2, 0.5)
-						taladro(s - ARRIBA * 2, ARRIBA, 26, 2.6, d.color2, 0.7)
-						Vfx.crater(s, r * 0.6, d.color, TIERRA, 0.9)
-						Vfx.fogonazo(s + ARRIBA * 4, 16, d.color, 0.36)
-						Vfx.piso("FxAro", s, 3, r * 1.3, 0.5, d.color, { brillo = 2.4 })
-						Vfx.piso("FxOndas", s, 3, r * 1.2, 0.7, d.color2, { brillo = 1.6, alto = 0.58 })
-						chispas(s + ARRIBA, ARRIBA, 18, 84, 66, d.color, d.color2)
-						sonido("golpazo", s, 0.8, 1.2)
-						sacudir(0.7, s)
-					end,
-				})
-			else
-				Vfx.piso("FxOndas", s, r * 0.5, r * 1.02, 0.4, d.color2, { brillo = 1.2, alto = 0.54 })
-			end
+		local tandas = if d.rework > 0 then 5 else 4
+		for tanda = 1, tandas do
+			local k = if tanda % 2 == 0 then 1 else -1
+			local p = s + ancho * k * r * 0.2 + d.dir * (tanda - (tandas + 1) / 2) * r * 0.3
+			Vfx.dibujo("EstLanzaLluvia", p, 30 + d.rework, 1.5 - tanda * 0.12, { pie = true, z = 0.4, brillo = 1, espejo = k > 0, cabe = 0.9 })
+			task.delay(0.12, function()
+				pica(p + ancho * k * 4 + ARRIBA * 1.5, ARRIBA, 7, d.color, d.color2)
+				E.onda(s, r * (0.6 + tanda * 0.1), 0.4)
+				sacudir(0.2, s)
+			end)
 			sonido("filo", s, 0.9 + tanda * 0.1, 0.9)
-			sacudir(0.2, s)
-			task.wait(0.25)
+			task.wait(if tanda < tandas then 1 / tandas else 0.3)
 		end
+		local dura = 1.7
+		local lugar, mide = E.figura("Gigante", s, r * 2.9 + d.rework * 2, dura, { z = 1.5, cubre = 0.8 })
+		task.wait(dura * 0.18)
+		E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.8, 0.7, -3)
+		E.huella(s, r, 2.6)
+		E.onda(s, r * 1.5, 0.6)
+		Vfx.piso("FxAro", s, 3, r * 1.4, 0.5, d.color, { brillo = 1.8, alto = 0.56 })
+		Vfx.chispas(s + ARRIBA, ARRIBA, 18, 84, 66, d.color, d.color2)
+		E.brasas(s + ARRIBA * 3, r, 16, 1.6)
+		sonido("golpazo", s, 0.8, 1.2)
+		sonido("filo", s, 0.7, 1)
+		sacudir(0.8, s)
+		cerca(s, r * 0.9, 7, 11 + d.rework, 1.2, 0.025)
 	end,
 }
 
--- Cuarto golpe seguido: tres puntas en abanico que rompen un anillo de luz
+-- Cuarto golpe seguido: la estocada grande, y donde llega se levanta la falange, más alta en medio que a los lados
 function Lanza.cierre(d: Vfx.Datos)
-	local c = Vfx.centroDe(d) + ARRIBA * 0.4
-	local largo = math.max(d.alcance, 12) * 1.12
-	local frente = CFrame.lookAt(c, c + d.dir)
-	Vfx.lamina("FxSelloLanza", frente * CFrame.new(0, 0.4, -3.5) * A(math.pi / 2, 0, 0), 2, 6.6 + d.rework, 0.6, d.color2, { entra = 0.1, gira = 4, brillo = 2.8, alfa = { 0, 0, 0.1, 1 } })
-	for i = -1, 1 do -- tres lanzas de luz salen por el sello
-		local dir = A(0, math.rad(12 * i), 0) * d.dir
-		local fin = c + dir * largo * (if i == 0 then 1.1 else 0.95)
-		local color = if i == 0 then d.color else VIOLETA
-		Vfx.lanza("Lanza", CFrame.lookAt(c + dir * 5, fin + dir * 9), CFrame.lookAt(fin - dir * 5, fin + dir * 9), V(1.4, 1.4, 1) * (if i == 0 then 1.25 else 0.9), 0.08, {
-			color = color, velo = if i == 0 then ORO else VIOLETA, claro = 0.5, estilo = Enum.EasingStyle.Linear, queda = 0.16,
-		})
-		Vfx.raya("FxCintaFilo", c, fin + dir * 2, if i == 0 then 5 else 3.4, color, 0.34, { entra = 0.08, brillo = 2.6, w0 = 0.15 })
+	local c = Vfx.centroDe(d)
+	local lado = alLado(d.dir)
+	local s = Vfx.suelo(c + d.dir * math.max(d.alcance, 12))
+	punzada(c, d.dir, 5, 17, 0.45, 0)
+	sonido("soplo", d.pos, 1.3, 0.7)
+	task.wait(0.1)
+	E.golpe(s + ARRIBA * 6, 19 + d.rework * 1.5, 0.6, -4)
+	E.brote(s, 15 + d.rework, 1.15, 0.6)
+	E.onda(s, 13, 0.45)
+	E.huella(s, 7.5, 1.8)
+	Vfx.halo(s + ARRIBA * 4, 24, HONDO, 0.3, 1.3)
+	E.bocanadas(s + ARRIBA, d.dir, 5, 30, 60, 2.6, 0.6)
+	Vfx.chispas(s + ARRIBA, ARRIBA, 12, 80, 50, d.color, d.color2)
+	sonido("golpazo", s, 1.4, 0.8)
+	sonido("filo", s, 0.9)
+	sacudir(0.45, s)
+	for i = 1, 2 + math.min(d.rework, 1) do
+		task.wait(0.045)
+		for _, k in { -1, 1 } do
+			alza(s + lado * k * (2.5 + i * 4.8) - d.dir * i * 1.2, 14 - i * 1.9, 1.05 - i * 0.05, s)
+		end
 	end
-	taladro(c, d.dir, largo, 1.05, d.color2, 0.34)
-	Vfx.aro(c + d.dir * 4, d.dir, 4.6, d.color, 0.26, 2.4)
-	Vfx.aro(c + d.dir * largo * 0.6, d.dir, 6.4, d.color2, 0.36, 2.4)
-	local p = c + d.dir * largo
-	Vfx.fogonazo(p, 9 + d.rework * 1.5, d.color, 0.26)
-	Vfx.piso("FxGrietas", c + d.dir * largo * 0.55, 3, 8, 0.8, d.color, { entra = 0.08, brillo = 2.4, alfa = { 0, 0.1, 0.5, 1 } })
-	chispas(p, d.dir, 12, 80, 34, d.color, d.color2)
-	rachas(c + d.dir * 6, d.dir, 4, 8, 60, 14, d.color)
-	sonido("golpazo", p, 1.4, 0.8)
-	sonido("filo", p, 0.9)
-	sacudir(0.35, p)
 end
 
--- Remate: seis lanzas gigantes se cierran sobre el punto como una corona y sube una columna
-function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, _dir: Vector3)
+-- Remate: la cerca se cierra alrededor y, en medio, la gigante
+function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	local s = Vfx.suelo(p)
-	Vfx.piso("FxSelloLanza", s, 2, 12, 1.6, c2, { entra = 0.18, gira = -1, brillo = 2.2, alfa = { 0, 0.1, 0.15, 1 } })
-	Vfx.estrella(s + ARRIBA * 3, 11, c1, 0.26)
-	for i = 1, 6 do
-		task.delay(0.05 + i * 0.035, function()
-			local fuera = A(0, i / 6 * math.pi * 2, 0).LookVector
-			local abajo = (-ARRIBA - fuera * 0.8).Unit
-			local fin = s + ARRIBA * 1.2 + fuera * 1.5
-			local de = fin - abajo * 34
-			Vfx.raya("FxCintaFilo", de, fin, 5, if i % 2 == 0 then c1 else c2, 0.34, { entra = 0.12, brillo = 2.4, w0 = 0.1 })
-			Vfx.lanza("Lanza", CFrame.lookAlong(de, abajo, fuera), CFrame.lookAlong(fin - abajo * LARGO * 1.5, abajo, fuera), 1.7, 0.12, {
-				color = c1, velo = if i % 2 == 0 then ORO else VIOLETA, claro = 0.62, estilo = Enum.EasingStyle.Linear, queda = 0.75,
-				alLlegar = function()
-					chispas(fin, ARRIBA, 4, 50, 60, c1, c2)
-					sonido("filo", s, 0.9 + i * 0.08, 0.7)
-				end,
-			})
-		end)
-	end
-	task.wait(0.4)
-	Vfx.pilar(s, 3.2, 74, c1, c2, 0.55)
-	Vfx.fogonazo(s + ARRIBA * 4, 17, c1, 0.4)
-	Vfx.crater(s, 8.5, c1, TIERRA, 0.8)
-	Vfx.piso("FxAro", s, 3, 18, 0.5, c2, { brillo = 2.4 })
-	chispas(s + ARRIBA, ARRIBA, 20, 92, 70, c1, c2)
+	E.sello(s, 2, 12, 2, -1)
+	sonido("ascenso", s, 1.1, 0.6)
+	task.spawn(cerca, s, 10.5, 7, 12, 1.9, 0.03)
+	task.wait(0.24)
+	local dura = 1.6
+	local lugar, mide = E.figura("Gigante", s, 32, dura, { z = 1, cubre = 0.8 })
+	task.wait(dura * 0.18)
+	E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.85, 0.8, -3)
+	E.huella(s, 11, 2.5)
+	E.onda(s, 16, 0.6)
+	Vfx.piso("FxAro", s, 3, 17, 0.5, c2, { brillo = 1.8, alto = 0.56 })
+	Vfx.chispas(s + ARRIBA, ARRIBA, 18, 92, 70, c1, c2)
+	E.brasas(s + ARRIBA * 3, 11, 16, 1.5)
 	sonido("golpazo", s, 0.75, 1.3)
 	sacudir(0.8, s)
+	local ancho = alLado(dir)
+	for _, x in { -15, 15 } do
+		task.wait(0.05)
+		E.brote(s + ancho * x, 12, 1.0, 0.3)
+	end
 end
 
 return Lanza

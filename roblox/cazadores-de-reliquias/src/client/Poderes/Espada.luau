@@ -36,7 +36,7 @@ local function piedras(s: Vector3, n: number, radio: number)
 end
 
 local Espada = {}
-Espada.usa = { dibujos = Estampas.dibujos("Espada", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Corte", "Cruz", "Proa", "Gigante") }
+Espada.usa = { dibujos = Estampas.dibujos("Espada", "Estalla", "Brota", "Aura", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Corte", "Cruz", "Proa", "Gigante") }
 Espada.ataques = {
 	-- Tajo: de un lado, del otro y de arriba abajo
 	function(d: Vfx.Datos)

@@ -768,7 +768,7 @@ function Vfx.corte(p: Vector3, tam: number, giro: number, color: Color3, t: numb
 end
 -- Polvo del piso que se abre y se asienta.
 function Vfx.polvo(p: Vector3, n: number, radio: number, color: Color3?)
-	Vfx.motas("Humo", CFrame.new(Vfx.suelo(p) + ARRIBA), { n = n, color = color or Vfx.TIERRA, area = V(radio, 0.5, radio), tam = { radio * 0.4, radio * 0.7, radio * 0.8 }, vida = { 0.4, 0.8 }, vel = { radio, radio * 2.2 }, abre = 80, freno = 3.5, sube = 3, brillo = 1, suma = 0, alfa = { 0.35, 0.55, 1 }, giro = { 0, 360 } })
+	Vfx.motas("Humo", CFrame.new(Vfx.suelo(p) + ARRIBA), { n = math.max(2, math.floor(n * 0.75)), color = color or Vfx.TIERRA, area = V(radio, 0.5, radio), tam = { radio * 0.35, radio * 0.6, radio * 0.7 }, vida = { 0.4, 0.8 }, vel = { radio, radio * 2.2 }, abre = 80, freno = 3.5, sube = 3, brillo = 1, suma = 0, alfa = { 0, 0.05, 0.3 } })
 end
 -- Humo de color que se enrosca y se deshace. `suma` cerca de 0 = espeso, cerca de 1 = pura luz.
 function Vfx.vaho(pos: Vector3, radio: number, n: number, t: number, color: Color3, color2: Color3, suma: number?, brillo: number?)
@@ -1298,7 +1298,7 @@ function Vfx.crater(pos: Vector3, radio: number, color: Color3, tierra: Color3, 
 	Vfx.brota(if grande then "Crater" else "CraterChico", CFrame.new(s) * A(0, azar:NextNumber(0, 6), 0), radio / (if grande then 7.6 else 3.8), { entra = 0.1, queda = queda or 0.9, calor = 0, sale = "hunde", tinte = tierra, desde = V(0.5, 0.1, 0.5) })
 	Vfx.piso("FxGrietas", s, radio * 0.6, radio * 1.5, (queda or 0.9) + 0.4, color, { entra = 0.12, brillo = 2.6, alfa = { 0, 0, 0.35, 1 }, giro = azar:NextNumber(0, 6) })
 	Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, s + ARRIBA, math.floor(radio * 0.9 + 1), radio * 1.3, 0.35 + radio * 0.07, 0.75, { tinte = tierra })
-	Vfx.motas("Humo", CFrame.new(s + ARRIBA), { n = 6 + math.floor(radio * 0.6), color = tierra, area = V(radio, 1, radio), tam = { radio * 0.3, radio * 0.6, radio * 0.7 }, vida = { 0.5, 0.95 }, vel = { radio * 0.9, radio * 2 }, abre = 75, freno = 3, sube = 3, brillo = 1, suma = 0, alfa = { 0.25, 0.45, 1 }, giro = { 0, 360 } })
+	Vfx.motas("Humo", CFrame.new(s + ARRIBA), { n = 6 + math.floor(radio * 0.6), color = tierra, area = V(radio, 1, radio), tam = { radio * 0.3, radio * 0.55, radio * 0.65 }, vida = { 0.5, 0.95 }, vel = { radio * 0.9, radio * 2 }, abre = 75, freno = 3, sube = 3, brillo = 1, suma = 0, alfa = { 0, 0.05, 0.3 } })
 end
 
 -- ===== Encendido =====

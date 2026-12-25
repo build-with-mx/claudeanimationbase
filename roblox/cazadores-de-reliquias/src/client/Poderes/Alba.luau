@@ -32,7 +32,7 @@ local function plumas(p: Vector3, dir: Vector3, n: number, fuerza: number, abre:
 end
 
 local Alba = {}
-Alba.usa = { dibujos = Estampas.dibujos("Alba", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Sello", "Huella", "Bocanada", "Estela", "Sol", "Alada", "Haz", "Amanece") }
+Alba.usa = { dibujos = Estampas.dibujos("Alba", "Estalla", "Brota", "Aura", "Tajo", "Onda", "Sello", "Huella", "Bocanada", "Sol", "Alada", "Haz", "Amanece") }
 Alba.ataques = {
 	-- Filo del alba: un tajo que es un ala; al final de cada uno, un sol chiquito y plumas
 	function(d: Vfx.Datos)
