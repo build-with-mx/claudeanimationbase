@@ -198,7 +198,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				end
 			end)
 			Kit.pieza(nicho, "Pedestal", aw / 2 - 72, sh - 28 - 66)
-			local vista = Vista3D.heroe(l, nicho, 4, 6, aw - 8, sh - 28 - 46)
+			local vista = Vista3D.heroe(l, nicho, 4, 6, aw - 8, sh - 28 - 46, 17)
 			if not vista then -- todavía no hay personaje: su dibujo
 				Kit.icono(nicho, "Cabeza", aw / 2 - 32, sh - 28 - 124, 64)
 			end

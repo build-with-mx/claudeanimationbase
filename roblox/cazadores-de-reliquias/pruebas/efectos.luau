@@ -45,7 +45,7 @@ end
 local sonidos, mudos = fuente("StarterPlayer/StarterPlayerScripts/Dibujo") or fuente("StarterPlayer/StarterPlayerScripts/Cliente/Dibujo"), {}
 local function revisarSonidos(n)
 	for nombre in string.gmatch(n.fuente or "", "sonido%(%s*\"([%w]+)\"") do
-		if not string.find(sonidos.fuente, `%f[%w]{nombre} = %{ id = `) and not table.find(mudos, nombre) then table.insert(mudos, nombre) end
+		if not string.find(sonidos.fuente, "%f[%w]" .. nombre .. " = { id = ") and not table.find(mudos, nombre) then table.insert(mudos, nombre) end
 	end
 	for _, h in n.children or {} do revisarSonidos(h) end
 end

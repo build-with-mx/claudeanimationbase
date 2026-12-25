@@ -1,6 +1,6 @@
 # Cazadores de Reliquias
 
-Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y seis jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
+Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y siete jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
 
 ## Cómo probarlo
 
@@ -14,7 +14,7 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni siquiera se crea el canal que la atiende.
 
 1. **Reliquia a la carta**: eliges cualquiera de las 14, su rareza, su nivel y su rework, y te la da en la mano (los poderes, sin pasar por el altar). También enseña cómo mueres con ella.
-2. **Viajes**: refugio, altar, ruinas, zona roja, los seis jefes, las tres armas escondidas, el elevador y la Pluma Eterna.
+2. **Viajes**: refugio, altar, ruinas, zona roja, los siete jefes, las tres armas escondidas, el elevador y la Pluma Eterna.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
 
 ## Controles
@@ -28,7 +28,7 @@ Esta pestaña **sólo existe dentro de Roblox Studio**; en el juego publicado ni
 | Esquivar (también en el aire) | Shift izquierdo o G | 👟 | B |
 | Paso veloz (desde el nivel 6) | Z | 💫 | Cruceta izquierda |
 | 🎯 Fijar la mirada | Ctrl izquierdo | El botón chico de la mira | Cruceta derecha |
-| Usar un objeto | Sacarlo de la barra y clic | Su botón (abajo a la derecha, arriba de los ataques) | Sacarlo de la barra y R2 |
+| Usar un objeto | Sacarlo de la barra y clic | El botón de la bolsa: los enseña 4 segundos y tocas uno | Sacarlo de la barra y R2 |
 | Abrir cofre, jalar arma, altar | T | Tocar el letrero | El botón del letrero |
 | Menú | M | 🎒 | Cruceta abajo (la cruceta lo recorre, L1/R1 cambian de pestaña, la palanca derecha gira al héroe, B lo cierra) |
 
@@ -47,9 +47,18 @@ Todo se ajusta en `Config` (`Combo`, `Esquivar`, `SaltoAire`, `PasoVeloz`). Lo p
 
 La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo). En celular y con mando se apunta solo al rival más conveniente (el que esté cerca y hacia donde miras tú o la cámara; una flecha lo señala); si tocas a uno, el golpe va para él. Con la **mirada fija** tu personaje ve siempre hacia donde apunta la cámara, camines hacia donde camines, y los ataques salen hacia el centro de la pantalla. En celular se juega con la pantalla acostada.
 
-En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox sólo enseña 3 casillas; las demás cosas siguen en su inventario. Por eso ahí los objetos tienen además su propio botón, y las armas se equipan también desde el menú. Si aprietas Shift 5 veces seguidas, Windows abre una ventana suya: para eso está la G.
+En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox sólo enseña 3 casillas; las demás cosas siguen en su inventario. Por eso ahí los objetos van en una bolsa, un solo botón chico, y las armas se equipan también desde el menú. Si aprietas Shift 5 veces seguidas, Windows abre una ventana suya: para eso está la G.
 
 El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre quedan encima: por eso el juego deja libres esos lugares y los esconde mientras el menú está abierto.
+
+### Una pantalla que no estorba
+
+- La **misión** se lee completa unos segundos cuando cambia y luego se dobla en un pergamino junto a los botones de Roblox; se toca para volver a leerla.
+- La **poción de vida** sale sola de la bolsa, parpadeando, cuando te queda menos de la mitad.
+- Los **enemigos chicos** sólo llevan su nivel («Nv 8»); el nombre lo enseña el más cercano de cada tipo, y ninguno se encima con otro.
+- Los **anuncios** salen de uno en uno en el hueco de arriba.
+
+Lo prueban `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.luau` lo dibuja en el tamaño de un celular de verdad, con su muesca.
 
 ## El mundo
 
@@ -66,6 +75,13 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 | ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
+
+### La música
+
+Toda es propia: el refugio suena a **ocarina** antigua, las ruinas y la zona roja tienen su tema, y **cada jefe tiene su canción de pelea**, con un golpe al
+cerrarse la puerta, una parte tranquila que da vueltas y otra furiosa a la que salta cuando baja de media vida. También hay tonadas cortas para la victoria,
+una reliquia nueva, subir de nivel y caer. Se escriben nota por nota en [`modelos/musica/`](modelos/musica/LEEME.md) y las toca `src/client/Musica.luau`; si una
+no ha cargado en 8 segundos, suena en su lugar una de la biblioteca gratuita de Roblox.
 
 ### Todo en pixel art
 
@@ -154,7 +170,21 @@ No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar r
 
 ## Jefes
 
-Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra música:
+### La cortina de aura
+
+Al entrar con un jefe, la puerta **se cierra detrás de ti con una cortina de su color**, con su cara encendida, y empieza su canción. La primera vez de cada visita al
+juego la cámara te lo presenta con su nombre. Las reglas:
+
+- Se cierra cuando alguien ya entró de verdad (8 studs), le pegó al jefe o se quedó en la puerta más de un segundo y medio.
+- **Quien venga a ayudar puede entrar; de adentro nadie sale** hasta vencerlo, caer o usar la Piedra de Regreso. Si el equipo entero cae, se abre a los 3 segundos.
+- Desde afuera no se le puede pegar.
+- Cuando el jefe se enfurece, la cortina cambia al color de su furia; cuando lo vences, se rompe en pedazos.
+
+Los tiempos están en `Config.Cortina` y la puerta de cada jefe, en su `jefe.cortina`.
+
+### Sus escenarios
+
+Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra canción:
 
 | Jefe | Escenario | Cómo es |
 |---|---|---|
@@ -180,7 +210,7 @@ Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan c
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
-Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo), así que salirse a curar no sirve de truco.
+Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo).
 
 ### Cada uno más difícil que el anterior
 
@@ -210,11 +240,11 @@ Siempre dan monedas y esencias. Lo demás es suerte, cada cosa con su propio sor
 | Reliquia normal | 70% si no salió su poder |
 | Objeto para la barra | 40%; seguro si no salió nada más |
 
-**Si lo vencen entre varios, cada quien tiene su propio sorteo y recibe cosas distintas.** Entre más daño hiciste, más suerte: el mejor de la ronda tiene el doble (también para que lo que salga sea de rareza más alta) y se lleva una esencia extra; quien hizo su parte justa queda en ×1 y quien hizo poco en ×0.75, nunca en cero. Quien le lleva más de 15 niveles al jefe no pasa de ×1: así los de nivel alto no les ganan los premios a los que van empezando. El menú → 🎁 Botín enseña tus porcentajes de verdad.
+**Si lo vencen entre varios, cada quien tiene su propio sorteo y recibe cosas distintas.** Entre más daño hiciste, más suerte: el mejor de la ronda tiene el doble (también para que lo que salga sea de rareza más alta) y se lleva una esencia extra; quien hizo su parte justa queda en ×1 y quien hizo poco en ×0.75, nunca en cero. Quien le lleva más de 15 niveles al jefe no pasa de ×1: así los de nivel alto no les ganan los premios a los que van empezando. El menú → Jefes enseña tus porcentajes de verdad.
 
 ### Runas de jefe
 
-Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si te vuelve a salir, sube de nivel (de I a V). Se llevan hasta tres a la vez: el primer lugar está abierto desde el inicio, el segundo se abre en nivel 15 y el tercero en nivel 30. Se ponen en el menú → 🎒 Equipo. En la zona roja, lo de pelea cuenta la mitad.
+Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si te vuelve a salir, sube de nivel (de I a V). Se llevan hasta tres a la vez: el primer lugar está abierto desde el inicio, el segundo se abre en nivel 15 y el tercero en nivel 30. Se ponen en el menú → Héroe. En la zona roja, lo de pelea cuenta la mitad.
 
 | Jefe | Runa | Cae | Qué da (nivel I → V) |
 |---|---|---|---|
@@ -268,7 +298,7 @@ Los cofres y las esencias nunca se venden por Robux.
    También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
 2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
 3. Para abrirlo a todos: otra vez **Archivo → Publicar**, **Continuar** y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance).
-4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay seis jefes y una zona roja para todos).
+4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay siete jefes y una zona roja para todos).
 
 Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
 
@@ -287,12 +317,14 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
+| `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
 | `src/shared/Iconos.luau` | Los 113 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Tacticas.luau`, `src/server/Jefes/` | Cómo pelea cada jefe: qué ataques elige y cuándo pegan |
+| `src/server/Cortinas.luau`, `src/client/Cortina.luau` | La cortina de aura: cuándo se cierra y a quién deja pasar; cómo se ve |
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas, viajes a los lugares lejanos y exclusivos |
@@ -304,13 +336,14 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
 | `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, cintas de luz, sellos, partículas |
 | `src/client/Pixel.luau`, `Mar.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen; `Mar` es el agua del Leviatán: olas, chorros, géiseres y el remolino |
-| `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas, muertes y música |
+| `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |
+| `src/client/Musica.luau` | Toca las canciones: las mezcla al cambiar de lugar y salta a la parte furiosa sin que se note el corte |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego |
 | `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos` y un archivo por pestaña |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
-| `modelos/` | El taller: los programas que esculpen y pintan jefes, enemigos, armas, ruinas, cielos, texturas e iconos ([cómo se usa](modelos/LEEME.md)) |
+| `modelos/` | El taller: los programas que esculpen y pintan jefes, enemigos, armas, ruinas, cielos, texturas e iconos, y los que componen la música ([cómo se usa](modelos/LEEME.md)) |
 
 ## Pruebas sin Studio
 
@@ -334,12 +367,13 @@ python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mall
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias .herramientas/baldosas [Slate …]  # sube las texturas del mapa
 python3 herramientas/hornear.py roblox/cazadores-de-reliquias        # SIEMPRE después de los dos de arriba: sin esto, en los celulares todo sale liso
 python3 herramientas/imagenes.py roblox/cazadores-de-reliquias .herramientas/imagenes [Llama …]  # sube cielos y partículas
+python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/musica/sal [Refugio …]  # sube la música y apunta sus tiempos
 ```
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, y que desde el refugio se llega caminando a los 86 lugares del mapa.
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, y que desde el refugio se llega caminando a los 89 lugares del mapa.
 
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 
-Sonidos y música: subidos por las cuentas oficiales de Roblox, APM Music y Pro Sound Effects, gratuitos dentro de Roblox.
+Música: propia, tocada con FluidSynth y los sonidos de FluidR3 GM (los dos con licencia MIT). Sonidos, y las canciones que suplen a una que no haya cargado: subidos por las cuentas oficiales de Roblox, APM Music y Pro Sound Effects, gratuitos dentro de Roblox.

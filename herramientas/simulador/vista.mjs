@@ -23,7 +23,7 @@ import {ShaderPass} from 'x/postprocessing/ShaderPass.js';
 import {GLTFLoader} from 'x/loaders/GLTFLoader.js';
 const geo={Block:new T.BoxGeometry(1,1,1),Ball:new T.SphereGeometry(.5,20,14),Cylinder:new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),Wedge:cuna()};
 function cuna(){const a=[-.5,-.5,-.5],b=[-.5,-.5,.5],c=[-.5,.5,.5],d=[.5,-.5,-.5],e=[.5,-.5,.5],f=[.5,.5,.5];const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([a,b,c,d,f,e,a,d,e,a,e,b,b,e,f,b,f,c,a,c,f,a,f,d].flat(),3));g.computeVertexNormals();return g}
-const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.getElementById('c').append(r.domElement);
+const DPR=window.devicePixelRatio||1;const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(DPR);document.getElementById('c').append(r.domElement);
 r.shadowMap.enabled=true;r.toneMapping=T.ACESFilmicToneMapping;
 let sem=1;const az=()=>(sem=sem*48271%2147483647)/2147483647;
 // Texto como TextScaled de Roblox: la letra más grande que quepa, partiendo en renglones (TextSize = alto del renglón).
@@ -38,9 +38,9 @@ function renglones(t,w,z){const r=[];let l='';partio='';for(let p of t.split(' '
 function escalar(t,w,h,max){let a=1,b=Math.min(h,max),mejor=[1,[t]];for(let i=0;i<12;i++){const z=(a+b)/2,r=renglones(t,w,z);if(r.length*z<=h+.01){mejor=[z,r];a=z}else b=z}const r=renglones(t,w,Math.min(h,max));if(r.length===1)return[Math.min(h,max),r];renglones(t,w,mejor[0]);return mejor}
 await document.fonts.load('20px Fredoka').catch(()=>0);await document.fonts.load('20px Arcade').catch(()=>0);await document.fonts.load('20px Oswald').catch(()=>0);
 // Las vistas 3D de la pantalla (ViewportFrame): otro pintor, con fondo transparente; cada una se copia a su lienzo.
-const r2=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r2.setClearColor(0,0);
+const r2=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r2.setPixelRatio(DPR);r2.setClearColor(0,0);
 // Imágenes de la pantalla que no van enteras y tal cual: de 9 partes, en mosaico o teñidas. Se pintan a mano en un lienzo.
-function lienzoDe(q,im){const c=document.createElement('canvas'),W=Math.max(1,Math.round(q.w)),H=Math.max(1,Math.round(q.h));c.width=W;c.height=H;const k=c.getContext('2d');k.imageSmoothingEnabled=!!q.suave;
+function lienzoDe(q,im){const c=document.createElement('canvas'),W=Math.max(1,Math.round(q.w)),H=Math.max(1,Math.round(q.h));c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';const k=c.getContext('2d');k.scale(DPR,DPR);k.imageSmoothingEnabled=!!q.suave;
  const[ox,oy,rw,rh]=q.casilla;
  if(q.corte){const[x0,y0,x1,y1,e]=q.corte,l=x0,t=y0,d=rw-x1,b=rh-y1;let L=l*e,D=d*e,A=t*e,B=b*e;if(L+D>W){const f=W/(L+D);L*=f;D*=f}if(A+B>H){const f=H/(A+B);A*=f;B*=f}
   L=Math.round(L);D=Math.round(D);A=Math.round(A);B=Math.round(B);
@@ -48,7 +48,7 @@ function lienzoDe(q,im){const c=document.createElement('canvas'),W=Math.max(1,Ma
   for(const[sy,sh,dy,dh]of ys)for(const[sx,sw,dx,dw]of xs)if(sw>0&&sh>0&&dw>0&&dh>0)k.drawImage(im,sx,sy,sw,sh,dx,dy,dw,dh)}
  else if(q.mosaico){const[tw,th]=q.mosaico;for(let y=0;y<H;y+=th)for(let x=0;x<W;x+=tw)k.drawImage(im,ox,oy,rw,rh,x,y,tw,th)}
  else k.drawImage(im,ox,oy,rw,rh,0,0,W,H);
- if(q.tinte){const t=document.createElement('canvas');t.width=W;t.height=H;const u=t.getContext('2d');u.drawImage(c,0,0);u.globalCompositeOperation='multiply';u.fillStyle='rgb('+q.tinte.join(',')+')';u.fillRect(0,0,W,H);u.globalCompositeOperation='destination-in';u.drawImage(c,0,0);k.clearRect(0,0,W,H);k.drawImage(t,0,0)}
+ if(q.tinte){const t=document.createElement('canvas');t.width=c.width;t.height=c.height;const u=t.getContext('2d');u.drawImage(c,0,0);u.globalCompositeOperation='multiply';u.fillStyle='rgb('+q.tinte.join(',')+')';u.fillRect(0,0,c.width,c.height);u.globalCompositeOperation='destination-in';u.drawImage(c,0,0);k.clearRect(0,0,W,H);k.drawImage(t,0,0,W,H)}
  return c}
 const punto=document.createElement('canvas');punto.width=punto.height=64;{const k=punto.getContext('2d');const g=k.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');k.fillStyle=g;k.fillRect(0,0,64,64)}
 const tex=new T.CanvasTexture(punto);
@@ -187,11 +187,11 @@ window.dibujar=f=>{
  const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);
   if(t){usar(st.letra);const util=w*(1-2*(st.lados??st.pad??0)),[z,lineas]=st.fija?[st.max,renglones(t,util,st.max)]:escalar(t,util,h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':st.justifyContent=='flex-end'?'right':'left';if(letra){sp.style.fontFamily=LETRAS[letra][0];e.style.overflow='visible';e.style.textShadow=letra=='arcade'?'none':'0 1px 1px #000a'}e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t);if(partio)chicas.push('se parte «'+partio+'» en: '+t)}g.append(e)};const chicas=[];
  for(const q of f.gui){
-  if(q.visor){const e=document.createElement('canvas'),w=Math.max(1,Math.round(q.w)),h=Math.max(1,Math.round(q.h));e.width=w;e.height=h;Object.assign(e.style,{position:'absolute',left:q.x+'px',top:q.y+'px',opacity:q.opaco});
+  if(q.visor){const e=document.createElement('canvas'),w=Math.max(1,Math.round(q.w)),h=Math.max(1,Math.round(q.h));e.width=w*DPR;e.height=h*DPR;Object.assign(e.style,{position:'absolute',left:q.x+'px',top:q.y+'px',width:w+'px',height:h+'px',opacity:q.opaco});
    const s2=new T.Scene(),[ar,ag,ab,lr,lg,lb,dx,dy,dz]=q.luz;s2.add(new T.AmbientLight(new T.Color(ar,ag,ab),3.2));const sol2=new T.DirectionalLight(new T.Color(lr,lg,lb),3.4);sol2.position.set(-dx,-dy,-dz);s2.add(sol2);
    for(const p of q.piezas)ponerPieza(s2,p);s2.traverse(o=>{o.castShadow=o.receiveShadow=false});
    const c2=new T.PerspectiveCamera(q.cam[9]||70,w/h,.1,500);c2.position.set(q.cam[0],q.cam[1],q.cam[2]);c2.up.set(q.cam[6],q.cam[7],q.cam[8]);c2.lookAt(q.cam[3],q.cam[4],q.cam[5]);
-   r2.setSize(w,h);r2.render(s2,c2);e.getContext('2d').drawImage(r2.domElement,0,0,w,h);sol2.dispose();
+   r2.setSize(w,h);r2.render(s2,c2);e.getContext('2d').drawImage(r2.domElement,0,0,w*DPR,h*DPR);sol2.dispose();
    if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-q.y),Math.max(0,q.x+w-cx-cw),Math.max(0,q.y+h-cy-ch),Math.max(0,cx-q.x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}
   if(q.lamina&&(q.corte||q.mosaico||(q.tinte&&!(q.tinte[0]==q.tinte[1]&&q.tinte[1]==q.tinte[2])))){const im=(pintadas[q.lamina]||{}).image;if(!im)continue;const e=lienzoDe(q,im);Object.assign(e.style,{position:'absolute',left:Math.round(q.x)+'px',top:Math.round(q.y)+'px',opacity:q.opaco});if(q.giro)e.style.transform='rotate('+q.giro+'deg)';
    if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-q.y),Math.max(0,q.x+q.w-cx-cw),Math.max(0,q.y+q.h-cy-ch),Math.max(0,cx-q.x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}
@@ -235,7 +235,7 @@ const conMalla = [...new Set(cola.flatMap(([, , f]) => [...tiposDe(f.piezas), ..
 const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...f.vigas.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina)]))].filter(Boolean);
 const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {
-  const p = await nav.newPage();
+  const p = await nav.newPage({ deviceScaleFactor: +process.env.ESCALA || 1 }); // ESCALA=2: el doble de nítida, para enseñarla
   let actual = '';
   p.on('pageerror', (e) => console.log('error', actual, e.message));
   await p.goto(url); await p.waitForFunction('window.listo');

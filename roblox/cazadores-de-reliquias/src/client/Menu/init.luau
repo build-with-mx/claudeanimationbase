@@ -95,6 +95,7 @@ local numeroAviso = 0
 -- La escala más grande con la que cabe todo. En el celular acostado la cabecera va en el hueco de la barra de Roblox, a la derecha
 -- de sus botones; si no cabe ahí (pantallas grandes, con todo más grande), va debajo y el menú se centra.
 local CABECERA, ANCHO_MIN, ALTO_MIN, ANCHO_MAX, ALTO_MAX = 56, 640, 300, 880, 392
+local ASOMA = 10 -- lo que sube el título sobre su panel: si alcanza el alto, los botones de Roblox no se lo comen
 local function medir()
 	local v, origen = gui.AbsoluteSize, gui.AbsolutePosition
 	local arriba = GuiService:GetGuiInset().Y -- alto de la barra de Roblox
@@ -111,7 +112,9 @@ local function medir()
 	local e = elegida
 	Kit.E = e
 	if enBarra then
-		plano.x, plano.y, plano.w, plano.h = 0, arriba / e, v.X / e, (v.Y - arriba) / e
+		local libre = (v.Y - arriba) / e
+		local baja = math.floor(math.clamp(libre - ALTO_MIN, 0, ASOMA))
+		plano.x, plano.y, plano.w, plano.h = 0, arriba / e + baja, v.X / e, libre - baja
 		plano.cx, plano.cy, plano.cw = hx / e, (arriba - CABECERA * e) / e, hw / e
 	else
 		local w = math.min(v.X / e - 8, ANCHO_MAX)

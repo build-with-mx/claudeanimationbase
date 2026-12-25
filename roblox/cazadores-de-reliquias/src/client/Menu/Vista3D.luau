@@ -130,8 +130,22 @@ local function encuadre(piezas: { Instance }, w: number, h: number, holgura: num
 	return centro, lejos
 end
 
+-- La altura de las suelas de sus pies (nil si no tiene).
+local function suelas(c: Instance): number?
+	local y: number? = nil
+	for _, p in c:GetDescendants() do
+		if p:IsA("BasePart") and (string.find(p.Name, "Foot") or string.find(p.Name, "Leg")) then
+			local r, m = p.CFrame, p.Size / 2
+			local abajo = p.Position.Y - math.abs(r.RightVector.Y) * m.X - math.abs(r.UpVector.Y) * m.Y - math.abs(r.LookVector.Y) * m.Z
+			y = math.min(y or abajo, abajo)
+		end
+	end
+	return y
+end
+
 -- Tu personaje como está ahora mismo: con su arma en la mano y su equipo. nil si todavía no hay personaje.
-function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number): Vista?
+-- `pies`: a cuántos puntos de la orilla de abajo quedan sus suelas (ahí va el pedestal).
+function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, pies: number): Vista?
 	local c = yo.Character
 	local raiz = c and c:FindFirstChild("HumanoidRootPart")
 	if not c or not raiz or not raiz:IsA("BasePart") then
@@ -145,13 +159,19 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 		return nil
 	end
 	limpiar(copia)
-	-- se mide el cuerpo (lo que queda junto a su centro); la holgura es para lo que lleva en la mano
+	-- se mide el cuerpo con su equipo (lo que queda junto a su centro), sin lo que lleva en la mano
 	local cuerpo: { Instance } = {}
-	for _, p in copia:GetDescendants() do
-		if p:IsA("BasePart") and (p.Position - raiz.Position).Magnitude < 4 and p.Size.Magnitude < 7 then
-			table.insert(cuerpo, p)
+	local function medir(x: Instance)
+		for _, h in x:GetChildren() do
+			if h.Name ~= "EnMano" and not h:IsA("Tool") then
+				if h:IsA("BasePart") and (h.Position - raiz.Position).Magnitude < 4 then
+					table.insert(cuerpo, h)
+				end
+				medir(h)
+			end
 		end
 	end
+	medir(copia)
 	local centro, lejos = encuadre(cuerpo, w, h, 1.15)
 	if not centro then
 		copia:Destroy()
@@ -160,7 +180,7 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 	-- De frente: la cámara empieza delante de él, un poco de lado.
 	local mira = raiz.CFrame.LookVector
 	local frente = math.deg(math.atan2(mira.X, mira.Z)) + 38 -- de tres cuartos
-	-- lo que lleva en la mano también tiene que caber a lo ancho: se mide cuánto se sale hacia los lados visto desde ahí
+	-- lo que lleva en la mano también cabe a lo ancho, sin que por un arma enorme se vea chiquito: se mide cuánto se sale visto desde ahí
 	local a = math.rad(frente)
 	local lado = Vector3.new(math.cos(a), 0, -math.sin(a))
 	local sale = 0
@@ -175,8 +195,15 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 			end
 		end
 	end
-	lejos = math.max(lejos, sale * 1.12 / (math.tan(math.rad(15)) * w / h))
-	return montar(l, padre, x, y, w, h, copia, centro, lejos, 1.2, frente)
+	lejos = math.clamp(sale * 1.12 / (math.tan(math.rad(15)) * w / h), lejos, lejos * 1.3)
+	-- parado en su pedestal, esté lejos o cerca la cámara
+	local alto, suelo = 1.2, suelas(copia)
+	if suelo then
+		local baja, inclina = (1 - 2 * pies / h) * math.tan(math.rad(15)), math.atan2(alto, lejos)
+		local k = baja * math.sqrt(lejos * lejos + alto * alto) / (math.cos(inclina) - baja * math.sin(inclina))
+		centro = Vector3.new(centro.X, suelo + k, centro.Z)
+	end
+	return montar(l, padre, x, y, w, h, copia, centro, lejos, alto, frente)
 end
 
 -- Un arma (o lo que forma un poder) sola, flotando. nil si su modelo todavía no llega: quien llama enseña su icono.
