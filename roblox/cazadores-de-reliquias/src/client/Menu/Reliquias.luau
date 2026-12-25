@@ -107,6 +107,8 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			local a = if listo and desde then desde elseif sig then rework else 0
 			local b = if listo then rework elseif sig then rework + 1 else rework
 			local paso = Config.Reliquia.Rework[b]
+			f = Kit.caja(f, 0, 12, sw, sh - 12) -- debajo de la placa del título
+			sh -= 12
 			local volver = Kit.boton(f, "Piedra", 16, 16, 50, 46, function()
 				ataque, desde = nil, nil
 				ctx.refrescar()

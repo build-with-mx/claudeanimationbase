@@ -70,7 +70,7 @@ local function cuenta(clase, nombre)
 	return n
 end
 local function abierto() return gui.Enabled and gui:FindFirstChild("Raiz") ~= nil end
-local function titulo() local r = gui:FindFirstChild("Raiz") local t = r and r:FindFirstChild("Titulo") local l = t and t:FindFirstChild("Letra") return l and l.Text end
+local function titulo() local r = gui:FindFirstChild("Raiz") local t = r and r:FindFirstChild("Titulo") local l = t and t:FindFirstChild("Letra") return t and t:GetAttribute("Texto") or (l and l.Text) end
 local function conexiones() -- todo lo que sigue escuchando: teclas, dedos, cada cuadro y los datos del jugador
 	local n = 0
 	for _, s in { UIS.InputBegan, UIS.InputEnded, UIS.InputChanged, RS.Heartbeat, RS.PreRender, RS.PreSimulation, j.AttributeChanged } do n += #s.c end

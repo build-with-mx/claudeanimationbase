@@ -243,14 +243,15 @@ local function abrirPagina(dato: any?)
 	-- El nombre de la pestaña, en una placa montada sobre la orilla.
 	local nombre = TITULOS[pestana]
 	local ancho = (utf8.len(nombre) or #nombre) * 16 + 22
-	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 8, ancho + 4, 28)
+	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho + 4, 32)
 	l.al(function()
 		placa:Destroy()
 	end)
 	placa.Name = "Titulo"
+	placa:SetAttribute("Texto", nombre) -- la letra va sin acento (la tilde se pinta aparte): aquí queda el nombre entero
 	placa.ZIndex = 5
-	Kit.pieza(placa, "LosaLisa", 0, 0, ancho + 4, 28)
-	Kit.arcade(placa, nombre, 0, 6, ancho + 4, 16, Kit.ORO, "centro")
+	Kit.pieza(placa, "LosaLisa", 0, 0, ancho + 4, 32)
+	Kit.titulo(placa, nombre, 0, 10, ancho + 4, Kit.ORO)
 end
 function ir(a: string, dato: any?)
 	local nueva = ANTES[a] or a

@@ -58,7 +58,17 @@ local function casilla(f: Frame, id: string, x: number, y: number, lado: number,
 	if c.color then
 		Kit.pieza(b, "TarjetaFilo", 0, 0, lado, lado, c.color)
 	end
-	Kit.icono(b, c.icono, (lado - 64) / 2, (lado - 64) / 2 - (if c.nivel or c.pie then 8 else 0), 64, c.modo)
+	if c.pie then -- con letrero abajo: el dibujo más chico, arriba
+		Kit.icono(b, c.icono, (lado - 40) / 2, 3, 40, c.modo)
+	elseif c.modo == "vacio" then -- un lugar libre: la silueta de lo que va ahí y un «+»
+		local i = Kit.icono(b, c.icono, (lado - 48) / 2, (lado - 48) / 2, 48, "apagado")
+		if i:IsA("ImageLabel") then
+			i.ImageTransparency = 0.55
+		end
+		Kit.pieza(b, "Mas", lado - 28, lado - 26)
+	else
+		Kit.icono(b, c.icono, (lado - 64) / 2, (lado - 64) / 2 - (if c.nivel then 8 else 0), 64, c.modo)
+	end
 	if c.gema then
 		Kit.gema(b, c.gema, lado - 36, 4, 32)
 	end
@@ -66,7 +76,7 @@ local function casilla(f: Frame, id: string, x: number, y: number, lado: number,
 		Kit.arcade(b, c.nivel, 0, lado - 24, lado, 16, Kit.ORO_CLARO, "centro")
 	end
 	if c.pie then
-		Kit.texto(b, c.pie, 0, lado - 21, lado, 16, 14, Kit.CLARO, "centro")
+		Kit.texto(b, c.pie, 0, lado - 24, lado, 20, 14, Kit.CLARO, "centro")
 	end
 	if elegida == id then
 		Kit.pieza(b, "Eleccion", -4, -4, lado + 8, lado + 8, Kit.ORO)
@@ -141,7 +151,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local runa = if i <= abiertos then Runas.Todas[jefe] else nil
 			casilla(f, "runa" .. i, 16 + (i - 1) * 68, y0 + grande + 74, 64, {
 				icono = if runa then Iconos.runa(jefe) elseif i > abiertos then "Candado" else "RunaPiedra",
-				modo = if runa then nil elseif i > abiertos then nil else "silueta", color = if runa then runa.color else nil,
+				modo = if runa then nil elseif i > abiertos then nil else "vacio", color = if runa then runa.color else nil,
 				nivel = if runa then Runas.romano(num("Runa_" .. jefe)) else nil, pie = if i > abiertos then `Nivel {Config.RanurasRuna[i]}` else nil,
 			}, function()
 				elegir("runa" .. i)

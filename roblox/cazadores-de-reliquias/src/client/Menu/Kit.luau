@@ -293,6 +293,29 @@ function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number,
 	end)
 	return l
 end
+-- Mayúsculas de verdad: string.upper no sube las letras con acento.
+local ALTAS = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
+function Kit.mayusculas(t: string): string
+	return (string.gsub(string.upper(t), "[\195][\128-\191]", ALTAS))
+end
+-- Un rótulo en mayúsculas de la letra de píxeles, centrado en su caja. En esa letra las mayúsculas con acento salen
+-- encogidas (parecen minúsculas): aquí la letra va sin acento y la tilde se pinta encima con dos cuadritos.
+local LISAS = { ["Á"] = "A", ["É"] = "E", ["Í"] = "I", ["Ó"] = "O", ["Ú"] = "U" }
+function Kit.titulo(padre: Instance, t: string, x: number, y: number, w: number, color: Color3?): TextLabel
+	t = Kit.mayusculas(t)
+	local n = utf8.len(t) or #t
+	local x0, k = x + (w - n * 16) / 2, 0
+	for _, c in utf8.codes(t) do
+		if LISAS[utf8.char(c)] then
+			for _, q in { { 8, -5, Kit.TINTA, 2 }, { 5, -2, Kit.TINTA, 2 }, { 8, -5, color or Kit.BLANCO, 0 }, { 5, -2, color or Kit.BLANCO, 0 } } :: { { any } } do
+				Kit.liso(padre, x0 + k * 16 + q[1], y + q[2] + q[4], 4, 3, q[3]).ZIndex = if q[4] == 0 then 3 else 2
+			end
+		end
+		k += 1
+	end
+	local l = Kit.arcade(padre, (string.gsub(t, "[\195][\128-\191]", LISAS)), x, y, w, 16, color, "centro")
+	return l
+end
 -- Oswald es angosta y deja mucho aire arriba y abajo: se pide un poco más grande de lo que mide el renglón para que se lea en el celular.
 function Kit.tam(tam: number): number
 	return if tam < 20 then tam + 2 else tam + 1

@@ -152,14 +152,30 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 			table.insert(cuerpo, p)
 		end
 	end
-	local centro, lejos = encuadre(cuerpo, w, h, 1.12)
+	local centro, lejos = encuadre(cuerpo, w, h, 1.15)
 	if not centro then
 		copia:Destroy()
 		return nil
 	end
 	-- De frente: la cámara empieza delante de él, un poco de lado.
 	local mira = raiz.CFrame.LookVector
-	local frente = math.deg(math.atan2(mira.X, mira.Z)) + 22
+	local frente = math.deg(math.atan2(mira.X, mira.Z)) + 38 -- de tres cuartos
+	-- lo que lleva en la mano también tiene que caber a lo ancho: se mide cuánto se sale hacia los lados visto desde ahí
+	local a = math.rad(frente)
+	local lado = Vector3.new(math.cos(a), 0, -math.sin(a))
+	local sale = 0
+	for _, p in copia:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 0.9 and (p.Position - centro).Magnitude < 9 then
+			local m = p.Size / 2
+			for sx = -1, 1, 2 do
+				for sz = -1, 1, 2 do
+					local q = p.CFrame * Vector3.new(m.X * sx, 0, m.Z * sz)
+					sale = math.max(sale, math.abs((q - centro):Dot(lado)))
+				end
+			end
+		end
+	end
+	lejos = math.max(lejos, sale * 1.12 / (math.tan(math.rad(15)) * w / h))
 	return montar(l, padre, x, y, w, h, copia, centro, lejos, 1.2, frente)
 end
 

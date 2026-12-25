@@ -134,10 +134,11 @@ function Jefes.pintar(ctx: Kit.Ctx)
 		local function tabla(nombreTabla: string)
 			local lista = Botin.conSuerte(nombreTabla, suerte)
 			local col = ancho / 4
+			local tam = math.clamp(math.floor((col - 31) / 2.9), 12, 16) -- que «0.005%» quepa en un renglón
 			for i, p in lista do
 				local x, yy = ((i - 1) % 4) * col, y + ((i - 1) // 4) * 36
 				Kit.gema(lienzo, i, x, yy, 32)
-				Kit.texto(lienzo, if p > 0 then pct(p) else "–", x + 32, yy + 7, col - 34, 18, 16, Botin.Rarezas[i].color)
+				Kit.texto(lienzo, if p > 0 then pct(p) else "–", x + 31, yy + 7, col - 31, 18, tam, Botin.Rarezas[i].color).TextTruncate = Enum.TextTruncate.None
 			end
 			y += math.ceil(#lista / 4) * 36 + 2
 		end
