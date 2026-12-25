@@ -1,4 +1,5 @@
 -- Los 56 ataques se dibujan, normales y despertadas (reworks), sin errores y no dejan basura.
+M.ponerImagenes(M.EFECTOS or {})
 M.iniciar(FUENTES)
 M.avanzar(1)
 local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
@@ -31,13 +32,14 @@ for paso, rareza in { 1, 5, 8 } do -- por rareza y rework (0, I y II), para que 
 			e.partida.atributos.Energia = 50
 			e.entidad.invulnerable = 1e9
 			M.avanzar(0.3)
-			local antes, van = M.instancias, usos(j)
+			local antes, van, seVio = M.instancias, usos(j), false
 			atacar(j, i)
 			for _ = 1, 10 do
 				M.avanzar(0.25)
 				maximo = math.max(maximo, cuantos())
+				seVio = seVio or M.dibujos(j) > 0 -- los dibujos grandes se vuelven a usar: no crean piezas
 			end
-			if M.instancias - antes < 3 or usos(j) ~= van + 1 then table.insert(sinDibujo, `{clave}/{i}`) end
+			if not (seVio or M.instancias - antes >= 3) or usos(j) ~= van + 1 then table.insert(sinDibujo, `{clave}/{i}`) end
 		end
 	end
 end
