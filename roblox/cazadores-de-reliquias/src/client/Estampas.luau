@@ -43,11 +43,14 @@ function Estampas.de(familia: string, trato: Trato)
 	function E.golpe(pos: Vector3, tam: number, t: number, z: number?)
 		Vfx.dibujo(`Est{familia}Estalla`, pos, tam, t, { z = z or 0.6, giro = giro(), espejo = voltea(), brillo = brillo })
 	end
-	-- Lo que sale de golpe del piso.
-	function E.columna(pos: Vector3, alto: number, t: number)
+	-- Lo que sale de golpe del piso. `parte`: qué tanto de la pantalla puede ocupar si queda cerca de la cámara.
+	function E.brote(pos: Vector3, alto: number, t: number, parte: number)
 		local s = Vfx.suelo(pos)
 		Vfx.halo(s + ARRIBA * alto * 0.4, alto * 1.1, luz, t * 0.6, 1)
-		Vfx.dibujo(`Est{familia}Brota`, s + ARRIBA * 0.4, alto, t, { pie = true, cabe = 0.6, espejo = voltea(), brillo = brillo })
+		Vfx.dibujo(`Est{familia}Brota`, s + ARRIBA * 0.4, alto, t, { pie = true, cabe = parte, espejo = voltea(), brillo = brillo })
+	end
+	function E.columna(pos: Vector3, alto: number, t: number)
+		E.brote(pos, alto, t, 0.55)
 	end
 	-- Lo que se queda vivo un rato, regado.
 	function E.quedan(s: Vector3, radio: number, n: number, t: number)
@@ -92,13 +95,14 @@ function Estampas.de(familia: string, trato: Trato)
 		E.bocanadas(p - ARRIBA * radio * 0.3, ARRIBA, 7, radio * 4.2, 82, radio * 0.62, 0.95)
 		E.brasas(s + ARRIBA * 2, radio * 1.5, 18, 1.6, c2)
 	end
-	-- La figura de la familia, de pie en `s`, tan grande como quepa en la pantalla (hasta `alto`).
-	function E.figura(sufijo: string, s: Vector3, alto: number, t: number, op: Vfx.Estampa?)
+	-- La figura de la familia, de pie en `s`, tan grande como quepa en la pantalla (hasta `alto`). Devuelve dónde quedó y cuánto mide.
+	function E.figura(sufijo: string, s: Vector3, alto: number, t: number, op: Vfx.Estampa?): (Vector3, number)
 		local lugar, mide = Vfx.encuadra(s, alto)
 		local o: Vfx.Estampa = if op then table.clone(op) else {}
 		o.pie, o.brillo = true, o.brillo or brillo
 		Vfx.motas("FxHalo", CFrame.new(lugar + ARRIBA * mide * 0.5), { n = 1, color = luz, tam = { mide, mide * 1.9, mide * 1.7 }, vida = { t * 0.7 }, alfa = { 0.3, 0.45, 1 }, brillo = 1, suma = 1, z = -4 }) -- resplandor, por detrás
 		Vfx.dibujo(`Est{familia}{sufijo}`, lugar, mide, t, o)
+		return lugar, mide
 	end
 	-- Lo que vuela: el dibujo sigue a `p` y deja su cola de copos. Devuelve cómo quitarlo.
 	function E.vuela(p: BasePart, mide: number, cada: number, apunta: boolean?): () -> ()

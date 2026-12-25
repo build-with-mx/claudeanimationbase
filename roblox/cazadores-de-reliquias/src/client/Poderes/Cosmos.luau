@@ -1,380 +1,285 @@
 --!strict
--- Cosmos: estrellas que giran, el planeta con sus anillos, el salto de cometa y el agujero negro que se lo traga todo y estalla.
+-- Cosmos: la estrella que vuela, los anillos de Saturno que se abren con su planeta, el salto de estrella fugaz y la galaxia que se
+-- hunde en un agujero negro, lo jala todo y revienta en supernova.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
-local V, A = Vector3.new, CFrame.Angles
-local ARRIBA = Vector3.new(0, 1, 0)
-local BLANCO, VIOLETA, HONDO = Color3.new(1, 1, 1), Color3.fromRGB(150, 110, 255), Color3.fromRGB(44, 30, 120)
-local ROSA = Color3.fromRGB(255, 214, 244)
-local NOCHE = Color3.fromRGB(150, 160, 255)
-local CUERPOS = { "PlanetaA", "PlanetaB", "Roca1", "PlanetaB", "Roca2", "PlanetaA", "Roca3" }
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local V = Vector3.new
+local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
+local AZUL, CELESTE, VIOLETA, MAGENTA = Color3.fromRGB(50, 100, 255), Color3.fromRGB(116, 228, 255), Color3.fromRGB(123, 77, 255), Color3.fromRGB(190, 56, 220)
+local CLARO = Color3.fromRGB(190, 215, 255)
 
--- Estrellitas que se riegan.
-local function estrellitas(pos: Vector3, dir: Vector3, n: number, fuerza: number, abre: number, tam: number, c1: Color3, c2: Color3)
-	Vfx.motas("FxEstrellitas", Vfx.hacia(pos, dir), { n = n, color = c1, color2 = c2, tam = { tam, tam * 0.8, 0 }, vida = { 0.4, 0.9 }, vel = { fuerza * 0.3, fuerza }, abre = abre, freno = 2.4, giro = { 0, 360 }, gira = { -90, 90 }, brillo = 2.6, suma = 1 })
+local E = Estampas.de("Cosmos", { luz = AZUL, vivo = CELESTE, hondo = MAGENTA, sube = 6, brillo = 1 })
+
+-- Un punto a esa distancia de `s`, girado `a` radianes desde `dir`.
+local function alrededor(s: Vector3, dir: Vector3, a: number, lejos: number): Vector3
+	local lado = V(-dir.Z, 0, dir.X)
+	return s + (dir * math.cos(a) + lado * math.sin(a)) * lejos
 end
--- Nube de color de fondo.
-local function nebulosa(pos: Vector3, radio: number, n: number, t: number, c2: Color3)
-	Vfx.vaho(pos, radio, n, t, HONDO, c2, 0.35, 1.2)
-end
--- De cara a quien mira.
-local function deFrente(p: Vector3): CFrame
-	local cam = workspace.CurrentCamera
-	return if cam then CFrame.lookAt(p, cam.CFrame.Position) else CFrame.new(p)
-end
--- Una estrella esculpida que aparece girando, crece y se apaga.
-local function astro(p: Vector3, k: number, t: number, color: Color3)
-	local cf = deFrente(p)
-	Vfx.mueve("EstrellaC", t, function(f)
-		return cf * A(0, 0, f * 2.6), k * (1 - (1 - f) ^ 3) * math.min(1, (1 - f) * 2.5)
-	end, { velo = color, claro = 0.6 })
-end
--- Planetas y piedras que caen en espiral hacia un punto y se encogen al llegar.
-local function tragados(centro: Vector3, radio: number, n: number, t: number, k: number)
+-- Corona de auroras alrededor de `s`: se levantan una tras otra.
+local function corona(s: Vector3, radio: number, n: number, alto: number, t: number, giro: number)
 	for i = 1, n do
-		local cuerpo = Vfx.cuerpo(CUERPOS[(i - 1) % #CUERPOS + 1])
-		local a0, vueltas, alto = i / n * math.pi * 2 + azar:NextNumber(0, 0.6), azar:NextNumber(1.1, 1.6), azar:NextNumber(-2, 5)
-		local espera = (i - 1) / n * 0.5
-		local tam, eje = k * azar:NextNumber(0.55, 1), azar:NextUnitVector()
-		durante(t, function(f)
-			if f >= 1 then
-				Vfx.quita(cuerpo)
-				return
-			end
-			local g = math.clamp((f - espera) / (1 - espera), 0, 1)
-			local cae = g * g
-			local a, r = a0 + cae * vueltas * math.pi * 2, radio * (1 - cae * 0.94)
-			local p = centro + V(math.cos(a) * r, alto * (1 - cae), math.sin(a) * r)
-			Vfx.colocar(cuerpo, CFrame.new(p) * CFrame.fromAxisAngle(eje, f * 9), Vector3.one * math.max(0.02, tam * math.min(1, g * 8, (1 - cae) * 2.4 + 0.1)))
+		local a = giro + i / n * math.pi * 2
+		E.brote(s + V(math.cos(a), 0, math.sin(a)) * radio, alto + (i % 2) * alto * 0.25, t, 0.42)
+		task.wait(0.016)
+	end
+end
+-- Una de sus figuras flotando en `p` (su centro).
+local function flota(cual: string, p: Vector3, tam: number, t: number, crece: { number }, z: number?): () -> ()
+	return Vfx.dibujo("EstCosmos" .. cual, p, tam, t, { veces = 16, z = z or 0, crece = crece, brillo = 1 })
+end
+-- Estrellas que caen hacia `centro` desde alrededor.
+local function caen(centro: Vector3, radio: number, n: number, t: number)
+	for i = 1, n do
+		local a = azar:NextNumber(0, 6.28)
+		local de = centro + V(math.cos(a) * radio, azar:NextNumber(-3, 4), math.sin(a) * radio)
+		local desde = os.clock()
+		Vfx.dibujo("EstCosmosQueda", de, azar:NextNumber(4.5, 6.5), t, { cabe = 0.3, brillo = 1, crece = { 1, 0.9, 0.3 }, sigue = function()
+			local f = math.min(1, (os.clock() - desde) / t)
+			return de:Lerp(centro, f * f)
+		end })
+	end
+end
+-- Los anillos: tres aros que se abren uno dentro de otro.
+local function anillos(s: Vector3, radio: number)
+	E.onda(s, radio, 0.6)
+	for i = 1, 2 do
+		task.delay(i * 0.07, function()
+			Vfx.tendida("EstCosmosOnda", s, radio * (1 - i * 0.25), 0.6 - i * 0.05, { brillo = 1, giro = i * 40 })
 		end)
 	end
-end
--- Brazos de luz que se enroscan hacia el centro.
-local function brazos(centro: Vector3, radio: number, cuantos: number, ancho: number, c1: Color3, c2: Color3, t: number)
-	local fase = azar:NextNumber(0, 6)
-	for k = 1, cuantos do
-		local puntos: { Vector3 } = {}
-		for i = 0, 5 do
-			local f = i / 5
-			local a = fase + k / cuantos * math.pi * 2 + f * 3.6
-			puntos[i + 1] = centro + V(math.cos(a), 0, math.sin(a)) * radio * (1 - f * 0.9)
-		end
-		Vfx.cinta("FxCintaEnergia", puntos, ancho, c1, t, { entra = t * 0.8, brillo = 2.4, color2 = c2, veces = 2, corre = 2 })
-	end
-end
--- La estrella que nace: destello blanco, estrella gigante, aros de colores y polvo de estrellas.
-local function supernova(p: Vector3, r: number, c1: Color3, c2: Color3, bola: number?)
-	local s = Vfx.suelo(p)
-	Vfx.fogonazo(p, r * 0.9, c1, 0.4)
-	Vfx.rayos(p, r * 0.4, r * 1.6, c1, 0.4)
-	Vfx.mueve("PlanetaB", 0.62, function(f) -- la esfera blanca que crece y se consume
-		return CFrame.new(p) * A(0, f * 3, 0), (bola or r / 5.2) * (1 - (1 - f) ^ 3) * math.min(1, (1 - f) * 3)
-	end, { velo = BLANCO, claro = 0.12 })
-	astro(p, r / 2.3, 0.8, c1)
-	for i = 1, 5 do -- estrellas de cuatro puntas que se encienden alrededor
-		local a = i * 1.26 + azar:NextNumber(0, 0.5)
-		task.delay(0.08 + i * 0.07, Vfx.estrella, p + V(math.cos(a) * r * 0.7, azar:NextNumber(-0.2, 0.5) * r, math.sin(a) * r * 0.7), r * 0.45, if i % 2 == 0 then c2 else c1, 0.34, i * 20)
-	end
-	Vfx.motas("FxEstrellitas", CFrame.new(p), { n = 16, color = c2, color2 = c1, area = Vector3.one * r * 0.8, tam = { 0, 1.6, 1.4, 0 }, vida = { 1.1, 1.9 }, vel = { 1, 5 }, abre = 180, freno = 1, giro = { 0, 360 }, gira = { -60, 60 }, brillo = 2.6, suma = 1 })
-	Vfx.vaho(p, r * 0.55, 5, 1.9, c2, c1, 0.6, 1.3)
-	Vfx.piso("FxAro", s, r * 0.2, r * 1.25, 0.5, c1, { brillo = 2.4 })
-	task.delay(0.09, function()
-		Vfx.piso("FxAro", s, r * 0.2, r * 1.1, 0.5, c2, { brillo = 2.2 })
-	end)
-	Vfx.aro(p, (deFrente(p)).LookVector, r * 0.7, c2, 0.45)
-	Vfx.piso("FxGalaxia", s, r * 0.3, r * 1.2, 1, VIOLETA, { entra = 0.3, gira = 2.4, brillo = 1.8, alto = 0.56 })
-	estrellitas(p, ARRIBA, 20, r * 3, 180, 1.6, c1, BLANCO)
-	Vfx.chispas(p, ARRIBA, 14, r * 4.5, 180, c2, c1)
-	nebulosa(p, r * 0.6, 4, 1.6, VIOLETA)
-	Vfx.orbitas(s + ARRIBA * 2, 4, r * 1.1, r * 0.8, 0.9, c1, c2)
-	Vfx.alumbra(p + ARRIBA * 4, 56, c1, 5, 1.1)
 end
 
 local Cosmos = {}
-Cosmos.usa = { kits = { "PoderCosmos" }, dibujos = { "FxGalaxia", "FxPlaneta", "FxEstrellitas" } }
+Cosmos.usa = { dibujos = Estampas.dibujos("Cosmos", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Galaxia", "Agujero", "Planeta") }
 Cosmos.ataques = {
-	-- Polvo estelar: una estrella de cuatro puntas se enciende en la mano
+	-- Polvo estelar: un tajo de noche y la estrella sale de la mano
 	function(d: Vfx.Datos)
-		local p = d.pos + d.dir * 2.8
-		local lado = Vfx.otroLado(d)
-		Vfx.estrella(p, 6.5 + d.rework * 1.5, d.color, 0.2, if lado > 0 then 0 else 45)
-		Vfx.halo(p, 6, d.color2, 0.22)
-		Vfx.corte(p + d.dir, 6.5 + d.rework, if lado > 0 then 25 else 115, d.color2, 0.18)
-		Vfx.aro(p, d.dir, 2.5 + d.rework * 0.6, d.color, 0.24)
-		Vfx.tajo(Vfx.alzado(d, 50 * lado), 6.5 + d.rework * 0.5, -66 * lado, 70 * lado, 2.8, d.color, d.color2, 0.22, { entra = 0.07 })
-		estrellitas(p, d.dir, 4 + d.rework * 2, 22, 40, 1, d.color, d.color2)
-		sonido("magia", d.pos, 1.7, 0.4)
-		sonido("chasquido", d.pos, 2, 0.4)
+		local p = d.pos + d.dir * 3
+		E.tajo(d, Vfx.otroLado(d), 6 + d.rework * 0.7, 15, 0.36)
+		Vfx.halo(p, 8, AZUL, 0.22, 1.2)
+		E.bocanadas(p + d.dir * 2, d.dir, 3 + d.rework, 24, 34, 2.4, 0.5)
+		Vfx.chispas(p, d.dir, 5 + d.rework * 2, 44, 30, CELESTE, d.color2)
+		sonido("magia", d.pos, 1.5, 0.5)
+		sonido("soplo", d.pos, 1.3, 0.4)
 	end,
-	-- Anillos de Saturno: aparece el planeta sobre ti y sus anillos se abren inclinados hasta la orilla
+	-- Anillos de Saturno: el planeta asoma enfrente y sus anillos se abren de golpe por el piso entre auroras
 	function(d: Vfx.Datos)
 		local r = d.radio
 		local s = Vfx.suelo(d.pos)
-		Vfx.piso("FxSelloCosmos", s, 1.5, r * 0.5, 0.9, d.color, { entra = 0.2, gira = 1.4, brillo = 1.7 })
-		Vfx.piso("FxGalaxia", s, r * 0.2, r, 1, VIOLETA, { entra = 0.25, gira = 2.6, brillo = 1.4, alto = 0.55, alfa = { 0.6, 0.5, 0.7, 1 } })
-		local arriba = ARRIBA * 7.5
-		Vfx.estrella(d.pos + arriba, 9, d.color, 0.2)
-		sonido("magia", d.pos, 1.1, 0.6)
-		local dura = 0.95
-		Vfx.mueve("PlanetaA", dura, function(f)
-			local crece = math.min(1, f * 7, (1 - f) * 7)
-			return CFrame.new(Vfx.centroDe(d) + arriba) * A(0.3, f * 5, 0), (0.85 + d.rework * 0.1) * (1 - (1 - crece) ^ 2)
-		end)
-		Vfx.halo(d.pos + arriba, 15, d.color2, 0.9, 1.1)
-		task.wait(0.08)
-		local c = CFrame.new(Vfx.suelo(Vfx.centroDe(d)) + ARRIBA * 2.2)
+		E.aura(d, 10, 0.5)
+		E.sello(s, 2, r * 0.6, 0.6, 1)
+		Vfx.piso("FxOndas", s, r * 0.7, r * 0.15, 0.24, CELESTE, { brillo = 1.5, alto = 0.56, alfa = { 0.7, 0.1, 0.5 } })
+		sonido("succion", d.pos, 1.4, 0.5)
+		task.wait(0.25)
+		s = Vfx.suelo(Vfx.centroDe(d))
 		local giro = azar:NextNumber(0, 6)
-		-- cada anillo: ladeo, tamaño final, retraso y sentido
-		local anillos = { { 0.14, 1, 0, 1 }, { -0.17, 0.93, 0.05, -1 } }
-		if d.rework >= 2 then
-			table.insert(anillos, { 0.3, 0.86, 0.1, 1 })
+		anillos(s, r * 1.25)
+		flota("Planeta", s + d.dir * r * 0.72 + ARRIBA * 7.5, 17 + d.rework * 2, 1.1, { 0.25, 1.08, 1, 1, 1, 1, 0.95, 0.3 }, -1)
+		Vfx.halo(s + ARRIBA * 3, r * 2.2, AZUL, 0.4, 1.1)
+		Vfx.piso("FxAro", s, r * 0.3, r * 1.12, 0.4, d.color, { brillo = 1.8, alto = 0.56 })
+		E.huella(s, r * 0.75, 2.2)
+		for _, a in { 0.95, -0.95 } do
+			E.golpe(alrededor(s, d.dir, a, r * 0.8) + ARRIBA * 4, 9 + d.rework, 0.55, -1)
 		end
-		for _, x in anillos do
-			task.delay(x[3], function()
-				Vfx.mueve("AnilloSaturno", dura - 0.1 - x[3], function(f)
-					local abre = 1 - (1 - math.min(1, f * 5.2)) ^ 3 -- llega a su tamaño justo en el golpe
-					local k = r / 9 * x[2] * (0.12 + 0.88 * abre) * (1 + f * 0.06)
-					local fino = if f > 0.75 then 1 - (f - 0.75) * 4 else 1
-					return c * A(0, giro + f * 2.4 * x[4], 0) * A(x[1], 0, x[1] * 0.6), V(k, 1, k * math.max(0.02, fino))
-				end)
-			end)
+		E.quedan(s, r, 4, 1.5)
+		E.brasas(s + ARRIBA, r * 1.5, 16, 1.4, d.color2)
+		Vfx.chispas(s + ARRIBA, ARRIBA, 12, 70, 80, CELESTE, d.color2)
+		sonido("explosion", s, 1.3, 0.9)
+		sonido("magia", s, 0.9, 0.8)
+		sacudir(0.5, s)
+		corona(s, r * 0.86, 6 + math.min(d.rework, 1), 11 + d.rework * 1.5, 0.8, giro)
+		if d.rework >= 2 then -- los anillos se abren otra vez
+			task.wait(0.3)
+			anillos(s, r * 1.15)
+			corona(s, r * 0.5, 4, 15, 0.7, -giro)
+			sonido("magia", s, 1.2, 0.7)
 		end
-		task.wait(0.17)
-		local p = c.Position
-		Vfx.fogonazo(p + ARRIBA * 2, 9, d.color, 0.28)
-		Vfx.piso("FxAro", s, r * 0.3, r * 1.1, 0.4, d.color, { brillo = 2.3 })
-		task.delay(0.07, function()
-			Vfx.piso("FxAro", s, r * 0.3, r, 0.4, d.color2, { brillo = 2.1 })
-		end)
-		Vfx.piso("FxOndas", s, r * 0.35, r * 1.1, 0.6, VIOLETA, { brillo = 1.6, alto = 0.56 })
-		local inicio = azar:NextNumber(0, 360)
-		Vfx.tajo(c * A(0.16, 0, 0.1), r * 0.95, inicio, inicio + 345, 4.4, d.color, d.color2, 0.34, { entra = 0.13, barre = 0.8, crece = 1.08 })
-		for i = 1, 6 do
-			local fuera = A(0, giro + i / 6 * math.pi * 2, 0).LookVector
-			estrellitas(p + fuera * r * 0.6, fuera + ARRIBA * 0.3, 2, 30, 20, 1.3, d.color, d.color2)
-		end
-		for i = 1, d.rework do -- despierta: lunas que dan la vuelta por el anillo
-			local a0 = giro + i * math.pi
-			Vfx.mueve("PlanetaB", 0.7, function(f)
-				local a = a0 + f * 5
-				return c * CFrame.new(math.cos(a) * r * 0.8, 0.8, math.sin(a) * r * 0.8) * A(f * 4, f * 3, 0), 0.7 * math.min(1, f * 6, (1 - f) * 6)
-			end)
-		end
-		Vfx.chispas(p, ARRIBA, 10, 60, 85, d.color2, d.color)
-		sonido("filo", s, 1.4, 0.6)
-		sonido("explosion", s, 1.5, 0.6)
-		sacudir(0.4, s)
 	end,
-	-- Salto estelar: viajas como cometa, con la estrella por delante y la cola de colores
+	-- Salto estelar: sale de un destello, cruza como estrella fugaz dejando luceros y llega en una supernova chica
 	function(d: Vfx.Datos)
-		local alto = ARRIBA * 0.4
-		local de, fin = d.pos + alto, d.pos + d.dir * d.largo + alto
-		Vfx.fogonazo(d.pos, 7, d.color, 0.26)
-		Vfx.aro(d.pos + d.dir * 2, d.dir, 4.6, d.color2, 0.32)
-		estrellitas(d.pos, -d.dir + ARRIBA * 0.4, 6, 24, 50, 1.2, d.color, d.color2)
-		sonido("soplo", d.pos, 1.3)
-		sonido("ascenso", d.pos, 1.8, 0.4)
-		local k = 1.5 + d.rework * 0.2
-		local viaje = 0.2
-		Vfx.mueve("EstrellaC", viaje + 0.06, function(f)
-			local g = math.min(1, f * (viaje + 0.06) / viaje)
-			return CFrame.lookAt(de:Lerp(fin, g) + d.dir * 3.5, fin + d.dir * 9) * A(0, 0, f * 9), k * math.min(1, f * 8, (1 - f) * 5)
-		end, { velo = d.color, claro = 0.55 })
-		Vfx.raya("FxCintaEnergia", de - d.dir * 2, fin, 8, d.color, 0.5, { entra = 0.17, veces = 2, corre = -3, brillo = 2.2, w0 = 0.2, color2 = d.color2 })
-		Vfx.raya("FxCintaViento", de - d.dir * 3, fin, 11, d.color2, 0.42, { entra = 0.16, veces = 1.5, corre = -2.5, brillo = 1.7, w0 = 0.3, color2 = VIOLETA })
-		Vfx.raya("FxCintaFilo", de, fin + d.dir * 3, 2, BLANCO, 0.34, { entra = 0.17, brillo = 3, w0 = 0.2 })
-		local raiz = if d.quien then d.quien:FindFirstChild("HumanoidRootPart") else nil
-		if raiz and raiz:IsA("BasePart") then
-			Vfx.prende(raiz, CFrame.new(), "FxEstrellitas", { cada = 44, dura = 0.26, color = d.color, color2 = BLANCO, tam = { 1.3, 0.9, 0 }, vida = { 0.4, 0.8 }, vel = { 2, 9 }, abre = 180, brillo = 2.6, suma = 1, giro = { 0, 360 }, gira = { -90, 90 } })
-		end
-		for i = 1, 4 do
-			task.delay(i * 0.04, function()
-				local p = d.pos + d.dir * (d.largo * i / 4.5)
-				Vfx.aro(p, d.dir, 3 + i * 0.7, if i % 2 == 0 then d.color else d.color2, 0.34)
-				if d.rework > 0 and i % 2 == 1 then -- despierta: deja estrellas por el camino
-					astro(p + ARRIBA * 2, 1 + d.rework * 0.25, 0.4, d.color2)
-				end
+		local s, fin = Vfx.suelo(d.pos), Vfx.suelo(d.pos + d.dir * d.largo)
+		local lado = V(-d.dir.Z, 0, d.dir.X)
+		local r = d.radio
+		E.golpe(d.pos - d.dir * 1.5, 10, 0.45, -1)
+		E.huella(s, 4, 1.4)
+		sonido("soplo", d.pos, 1.5)
+		sonido("magia", d.pos, 1.6, 0.5)
+		local alto = ARRIBA * 2.5
+		Vfx.raya("FxCintaEnergia", s + alto - d.dir * 2, fin + alto, 7, AZUL, 0.5, { entra = 0.17, veces = 2, corre = -3, brillo = 2, w0 = 0.2, color2 = MAGENTA })
+		Vfx.raya("FxCintaFilo", s + alto, fin + alto + d.dir * 3, 1.8, BLANCO, 0.34, { entra = 0.17, brillo = 3, w0 = 0.2 })
+		local n = 4 + d.rework
+		for i = 1, n do -- luceros que se quedan por donde pasó, a un lado y al otro
+			task.delay(i * 0.16 / n, function()
+				local p = s + d.dir * (d.largo * (i - 0.4) / n) + lado * (if i % 2 == 0 then 1 else -1) * r * 0.7
+				Vfx.dibujo("EstCosmosQueda", p + ARRIBA * azar:NextNumber(1, 3.5), 4 + d.rework * 0.5, 0.75, { cabe = 0.25, brillo = 1, crece = { 0.3, 1, 1, 0.9, 0.2 } })
 			end)
 		end
-		task.wait(viaje)
-		local q = Vfx.suelo(fin)
-		local r = d.radio
-		Vfx.fogonazo(fin + ARRIBA * 2, 9 + d.rework * 1.5, d.color, 0.3)
-		astro(fin + ARRIBA * 2.5, r / 2.2, 0.42, d.color)
-		Vfx.piso("FxGalaxia", q, 1.5, r * 1.2, 0.8, VIOLETA, { entra = 0.2, gira = 2.2, brillo = 1.8, alto = 0.56 })
-		Vfx.piso("FxAro", q, 1.5, r * 1.3, 0.4, d.color2, { brillo = 2.1 })
-		estrellitas(fin + ARRIBA, ARRIBA, 9, 34, 90, 1.4, d.color, d.color2)
-		nebulosa(fin + ARRIBA, 3.4, 3, 0.8, d.color2)
-		sonido("golpazo", q, 1.3, 0.6)
-		sonido("magia", q, 1.5, 0.5)
-		sacudir(0.35, q)
+		task.wait(0.2)
+		E.huella(fin, r * 0.9, 2)
+		anillos(fin, r * 1.4)
+		Vfx.piso("FxAro", fin, 1.5, r * 1.3, 0.4, CELESTE, { brillo = 2, alto = 0.56 })
+		E.golpe(fin + d.dir * r * 0.9 + ARRIBA * 4, 14 + d.rework * 1.5, 0.65)
+		Vfx.halo(fin + ARRIBA * 3, r * 3, AZUL, 0.35, 1.1)
+		for i = -1, 1 do
+			E.columna(alrededor(fin, d.dir, i * 1.25, r * 0.85), (if i == 0 then 12 else 9) + d.rework * 1.5, 0.8)
+		end
+		if d.rework >= 2 then
+			for _, k in { -1, 1 } do
+				E.golpe(alrededor(fin, d.dir, k * 2, r) + ARRIBA * 3, 9, 0.5, -1)
+			end
+		end
+		E.quedan(fin, r, 2, 1.2)
+		E.brasas(fin + ARRIBA, r, 10, 1.2, d.color2)
+		Vfx.chispas(fin + ARRIBA * 2, ARRIBA, 8, 50, 80, CELESTE, d.color2)
+		sonido("explosion", fin, 1.5, 0.7)
+		sonido("magia", fin, 1.1, 0.6)
+		sacudir(0.35, fin)
 	end,
-	-- Agujero negro: noche de estrellas; crece, se traga planetas y luz con cada golpe y al final nace una estrella
+	-- Agujero negro: una galaxia gira sobre el lugar, se hunde en el agujero que lo jala todo, y al final revienta en supernova
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
-		local centro = s + ARRIBA * (6.5 + r * 0.28)
-		local dura = 0.75 + 5 * 0.32 -- hasta el último golpe
-		Cine.oscurecer(s, NOCHE, dura + 0.9)
-		Vfx.piso("FxSelloCosmos", s, 2, r, dura + 0.2, d.color, { entra = 0.36, gira = 2.2, brillo = 1.7, alfa = { 0, 0.1, 0.15, 0.2, 1 } })
-		Vfx.piso("FxGalaxia", s, r * 0.3, r * 1.2, dura + 0.1, VIOLETA, { entra = 0.5, gira = -7, brillo = 2.2, alto = 0.56, alfa = { 0.4, 0.15, 0.15, 0.2, 1 } })
-		Vfx.motas("FxEstrellitas", CFrame.new(s + ARRIBA * 24), { cada = 26, dura = dura, color = d.color, color2 = BLANCO, area = V(r * 3.4, 12, r * 3.4), tam = { 0, 1.5, 1.3, 0 }, vida = { 0.7, 1.3 }, vel = { 0, 1 }, abre = 180, brillo = 2.6, suma = 1, giro = { 0, 360 } })
-		Vfx.motas("FxPlaneta", CFrame.new(s + ARRIBA * 30), { n = 2, color = d.color2, color2 = d.color, area = V(r * 2.6, 6, r * 2.6), tam = { 0, 5, 5, 0 }, vida = { dura }, gira = { -20, 20 }, brillo = 1.5, suma = 0.6 })
-		sonido("succion", s, 0.5, 1.2)
-		sonido("magia", s, 0.7, 0.6)
-		Vfx.estrella(centro, 9, d.color, 0.24)
-		Vfx.junta(centro, r * 0.9, 8, d.color2, 0.6)
-		-- el agujero: crece despacio, se abre de golpe en el primer golpe y gira hasta el final
-		local hoyo = Vfx.cuerpo("AgujeroNegro")
-		Vfx.pinta(hoyo, ROSA:Lerp(BLANCO, 0.75), ROSA, d.color2, VIOLETA)
-		local ladeo = CFrame.lookAlong(centro, d.dir) * A(0.55, 0, 0.16) -- su disco, inclinado hacia quien lo lanzó
-		local k = r / 7.9
-		durante(dura + 0.1, function(f)
-			if f >= 1 then
-				Vfx.quita(hoyo)
-				return
-			end
-			local t = f * (dura + 0.1)
-			local crece = if t < 0.62 then 0.34 * (t / 0.62) elseif t < 0.78 then 0.34 + 0.72 * (t - 0.62) / 0.16 elseif t < dura then 1.06 - 0.06 * math.min(1, (t - 0.78) * 5) else math.max(0.02, 1 - (t - dura) * 10)
-			Vfx.colocar(hoyo, ladeo * A(0, -t * 3.4, 0), Vector3.one * math.max(0.02, k * crece))
-		end)
-		Vfx.alumbra(s + ARRIBA * 14, 56, NOCHE, 5, dura + 0.2)
-		-- resplandor y espiral de luz detrás: sobre ellos se recorta lo negro
-		Vfx.motas("FxHalo", CFrame.new(centro), { n = 1, color = VIOLETA, tam = { 6, r * 2.1, r * 2.2, r * 0.6 }, vida = { dura + 0.1 }, alfa = { 1, 0.45, 0.45, 0.8 }, brillo = 1.3, suma = 1, z = -9 })
-		Vfx.lamina("FxGalaxia", ladeo * CFrame.new(0, -1.2, 0), r * 0.4, r * 1.6, dura + 0.1, d.color2, { entra = 0.75, gira = -11, brillo = 1.5, alfa = { 0.5, 0.2, 0.2, 0.3, 1 } })
-		task.delay(0.6, function() -- el arco de luz que rodea la esfera por arriba y por abajo, de cara a quien mira
-			Vfx.lamina("FxAro", deFrente(centro) * A(math.pi / 2, 0, 0), r * 0.1, r * 0.72, dura - 0.5, d.color2, { entra = 0.2, gira = -2, brillo = 1.8, alfa = { 0.1, 0.1, 0.1, 0.2, 1 } })
-		end)
+		local centro = s + ARRIBA * 7.5
+		Cine.oscurecer(s, CLARO, 3.1)
+		E.aura(d, 10, 0.5)
+		E.sello(s, 2, r, 2.2, 1.4)
+		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.7, CELESTE, { brillo = 1.6, alto = 0.56, alfa = { 0.8, 0.3, 0.1, 0.6 } })
+		flota("Galaxia", centro, r * 1.9, 0.8, { 0.15, 0.9, 1, 1, 0.85, 0.5, 0.12 })
+		Vfx.halo(centro, r * 2, AZUL, 0.7, 0.9)
+		sonido("succion", s, 0.7, 1)
+		sonido("ascenso", s, 0.8, 0.5)
 		task.wait(0.75)
-		tragados(centro, r * 1.15, 6 + d.rework * 2, dura - 0.75 + 0.05, 1.3)
-		for golpe = 1, 5 do
-			Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.3, if golpe % 2 == 1 then d.color else d.color2, { brillo = 1.7, alto = 0.58, alfa = { 0.6, 0.1, 0.6 }, giro = golpe })
-			Vfx.motas("FxRaya", CFrame.new(centro), { n = 9, color = d.color, color2 = BLANCO, area = V(r * 1.9, 5, r * 1.9), tam = { 0, 2, 1.4 }, vida = { 0.26, 0.3 }, vel = { 0 }, brillo = 2.8, suma = 1 })
-			if golpe % 2 == 1 then
-				brazos(centro, r * 0.95, 2, 2.6, d.color, d.color2, 0.3)
-			end
-			if golpe == 1 then
-				Vfx.fogonazo(centro, r * 0.6, d.color2, 0.3)
-				sacudir(0.5, s)
-			end
-			sonido("succion", s, 0.7 + golpe * 0.08, 0.6)
-			sonido("latido", s, 0.8 + golpe * 0.1, 0.7)
-			task.wait(0.32)
+		-- se abre: lo que hay alrededor cae hacia dentro en cada golpe
+		local golpes, cada = 5, 0.32
+		flota("Agujero", centro, r * 2.9, golpes * cada + 0.12, { 0.12, 1.06, 1, 1, 1, 1, 1, 1, 1, 1, 1.05, 0.15 }, 1)
+		sonido("latido", s, 0.6, 1.2)
+		for i = 1, golpes do
+			Vfx.piso("FxOndas", s, r * 1.15, r * 0.15, 0.3, if i % 2 == 0 then MAGENTA else CELESTE, { brillo = 1.6, alto = 0.56, alfa = { 0.7, 0.2, 0.6 } })
+			caen(centro, r * 1.1, 3 + math.min(d.rework, 1), 0.3)
+			E.bocanadas(centro, ARRIBA, 2, 14, 180, 3, 0.4)
+			E.golpe(alrededor(s, d.dir, i * 2.4, r * 0.7) + ARRIBA * 3, 10 + d.rework, 0.4, 1)
+			sonido("succion", s, 0.9 + i * 0.08, 0.6)
+			sacudir(0.2, s)
+			task.wait(cada)
 		end
-		-- se cierra y estalla
-		supernova(centro, r, d.color, d.color2)
-		Vfx.pilar(s, r * 0.2, 60, d.color, d.color2, 0.4)
-		if d.rework >= 2 then -- estrellas que salen disparadas
-			for i = 1, 4 do
-				local a = i / 4 * math.pi * 2 + 0.8
-				local fuera = V(math.cos(a), 0.25, math.sin(a))
-				Vfx.lanza("EstrellaC", deFrente(centro), deFrente(centro + fuera * r * 1.2), 1.6, 0.3, { velo = d.color2, claro = 0.55, sentido = Enum.EasingDirection.Out })
-			end
-		end
-		sonido("explosion", s, 0.8, 1.6)
-		sonido("angel", s, 1.2, 0.6)
+		task.wait(0.1)
+		-- la supernova
+		Cine.fogonazo(CLARO, 0.2)
+		E.estalla(s, r * 0.8, d.color, d.color2, 1.15)
+		anillos(s, r * 1.5)
+		Vfx.alumbra(s + ARRIBA * 10, 60, CLARO, 5, 1.2)
+		sonido("explosion", s, 0.8, 1.7)
+		sonido("magia", s, 0.7, 1)
 		sacudir(1.2, s)
+		E.quedan(s, r, 4, 1.5)
+		if d.rework >= 2 then -- de la supernova nace otra galaxia
+			flota("Galaxia", centro + ARRIBA * 2, r * 1.7, 1.1, { 0.1, 0.8, 1, 1, 1, 0.9, 0.3 }, 5)
+		end
+		corona(s, r * 0.84, 5 + d.rework, 14, 0.85, azar:NextNumber(0, 6))
 	end,
 }
 
--- Corte orbital: el disco gira enfrente y corta, cada golpe ladeado al otro lado
+-- Corte orbital: un tajo de noche estrellada, cada golpe de otro lado, con su destello donde pega
 function Cosmos.cerca(d: Vfx.Datos)
 	local lado = Vfx.otroLado(d)
-	local ladeo = if d.combo == 3 then 8 else 34
-	task.wait(0.06)
-	local base = Vfx.alzado(d, ladeo * lado)
-	local r = d.alcance * 0.9
-	Vfx.mueve("AnilloSaturno", 0.24, function(f)
-		local k = r / 9 * 0.56 * math.min(1, f * 6, (1 - f) * 3.5)
-		return Vfx.alzado(d, ladeo * lado) * CFrame.new(0, 0, -r * 0.5) * A(0, f * 9 * lado, 0), V(k, 1, k)
-	end)
-	Vfx.tajo(base, r, -88 * lado, 92 * lado, 4.6, d.color, d.color2, 0.28, { entra = 0.08 })
-	local c = Vfx.centroDe(d)
-	Vfx.corte(c + d.dir * 6.5, d.alcance * 1.1, if d.combo == 3 then 45 elseif lado > 0 then 90 else 0, d.color2, 0.2)
-	estrellitas(c + d.dir * r * 0.6, d.dir + base.RightVector * -lado * 0.6, 4 + d.rework * 2, 30, 36, 1.1, d.color, d.color2)
-	sonido("tajo", d.pos, 1.2 + azar:NextNumber(0, 0.15))
-	sonido("filo", d.pos, 1.8, 0.4)
+	task.wait(0.05)
+	local r, c = d.alcance * 0.9, Vfx.centroDe(d)
+	E.tajo(d, lado, r, if d.combo == 3 then 4 else 16, 0.46)
+	local costado = V(-d.dir.Z, 0, d.dir.X)
+	task.wait(0.05)
+	E.golpe(c + d.dir * r * 0.95, 7.5 + d.rework, 0.4, -0.5)
+	E.bocanadas(c + (d.dir + costado * lado * 0.5) * r * 0.9, d.dir + ARRIBA * 0.5, 2 + math.min(d.rework, 1), 12, 30, 2.6, 0.5)
+	Vfx.halo(c + d.dir * r * 0.9, 12, AZUL, 0.24, 1)
+	Vfx.chispas(c + d.dir * 6, d.dir - costado * lado * 0.7, 6 + d.rework * 2, 46, 30, CELESTE, d.color2)
+	sonido("tajo", d.pos, 1.1 + azar:NextNumber(0, 0.15))
+	sonido("magia", d.pos, 1.7, 0.4)
 end
 
--- Cuarto golpe seguido: una estrella revienta enfrente
+-- Cuarto golpe seguido: una supernova chica enfrente, con sus anillos y tres auroras
 function Cosmos.cierre(d: Vfx.Datos)
-	local p = Vfx.centroDe(d) + d.dir * math.min(d.alcance * 0.7, 12) + ARRIBA
-	astro(p, 3 + d.rework * 0.4, 0.4, d.color)
-	Vfx.fogonazo(p, 9, d.color, 0.28)
-	Vfx.piso("FxAro", p, 1, 9, 0.36, d.color2, { brillo = 2.1 })
-	Vfx.piso("FxGalaxia", p, 1, 7, 0.7, VIOLETA, { entra = 0.2, gira = 2, brillo = 1.8, alto = 0.56 })
-	estrellitas(p, ARRIBA, 8, 30, 90, 1.3, d.color, d.color2)
-	sonido("golpazo", p, 1.4, 0.7)
-	sacudir(0.35, p)
+	local c, lado = Vfx.centroDe(d), V(-d.dir.Z, 0, d.dir.X)
+	local p = Vfx.suelo(c + d.dir * math.min(d.alcance * 0.7, 12))
+	E.golpe(p + ARRIBA * 4.5, 15 + d.rework * 1.5, 0.7, 1)
+	E.huella(p, 7, 1.6)
+	anillos(p, 13)
+	E.bocanadas(p + ARRIBA * 2, ARRIBA, 4, 26, 60, 3.6, 0.7)
+	sonido("explosion", p, 1.5, 0.8)
+	sacudir(0.4, p)
+	for i = -1, 1 do
+		E.columna(p + lado * i * 5 + d.dir * (3 - math.abs(i) * 2), (if i == 0 then 15 else 11) + d.rework * 1.5, 0.75)
+		task.wait(0.05)
+	end
 end
 
 function Cosmos.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3)
 	if grande then
-		supernova(pos + ARRIBA * 2, radio, c1, c2)
-		sonido("explosion", pos, 1.1, 1.2)
+		local s = Vfx.suelo(pos)
+		E.estalla(s, radio * 1.25, c1, c2)
+		E.quedan(s, radio, 4, 1.4)
+		sonido("explosion", pos, 1.1, 1.3)
 		sacudir(0.6, pos)
+		corona(s, radio * 0.75, 4, 11, 0.8, azar:NextNumber(0, 6))
 		return
 	end
-	Vfx.fogonazo(pos, 6 + radio, c1, 0.26)
-	astro(pos, 1.5 + radio * 0.2, 0.34, c1)
-	estrellitas(pos, ARRIBA, 7, 26, 180, 1.2, c1, c2)
-	Vfx.aro(pos, deFrente(pos).LookVector, 3.4, c2, 0.3)
+	Vfx.halo(pos, 12 + radio, AZUL, 0.3, 1.2)
+	E.golpe(pos, 9 + radio, 0.5, 1)
+	E.bocanadas(pos, ARRIBA, 3, 24, 90, 2.6, 0.55)
+	Vfx.chispas(pos, ARRIBA, 8, 50, 90, CELESTE, c2)
 	if pos.Y - Vfx.suelo(pos).Y < 7 then
-		Vfx.piso("FxAro", Vfx.suelo(pos), 1, 5 + radio, 0.32, c2, { brillo = 2 })
+		E.onda(Vfx.suelo(pos), 7 + radio, 0.42)
+		E.huella(Vfx.suelo(pos), 3 + radio * 0.6, 1.1)
 	end
-	sonido("chasquido", pos, 1.8, 0.6)
-	sonido("magia", pos, 1.9, 0.4)
+	sonido("magia", pos, 1.5, 0.6)
+	sonido("golpe", pos, 1.2, 0.5)
 end
 
 function Cosmos.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
-	local k = 0.8 + tam * 0.1 + rework * 0.08
-	local astroC = Vfx.cuerpo("EstrellaC", nil, nil, c1, 0.62)
-	local lunas = {}
-	for i = 1, rework do
-		lunas[i] = Vfx.cuerpo("PlanetaB")
+	local k = 0.62 + tam * 0.135 + rework * 0.07
+	local quita = E.vuela(p, 8 * k, 28 + tam * 2)
+	Vfx.cola(p, "FxCintaEnergia", 2.6 * k, c1, VIOLETA, 0.32)
+	if rework > 0 then
+		Vfx.cola(p, "FxCintaEnergia", 4.2 * k, c2, VIOLETA, 0.22, true)
 	end
-	Vfx.cola(p, "FxCintaEnergia", 3 * k, c1, c2, 0.34)
-	Vfx.cola(p, "FxCintaEnergia", 4.4 * k, c2, VIOLETA, 0.26, true)
-	Vfx.prende(p, CFrame.new(), "FxHalo", { cada = 9, color = c1, tam = { 5.5 * k, 6.5 * k }, vida = { 0.22 }, alfa = { 0.6, 0.55, 1 }, brillo = 1.4, suma = 1, pega = true, z = -1.5 })
-	Vfx.prende(p, CFrame.new(0, 0, 1), "FxEstrellitas", { cada = 22, color = c2, color2 = c1, tam = { 1.2, 0.8, 0 }, vida = { 0.35, 0.7 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, gira = { -90, 90 }, brillo = 2.6, suma = 1 })
+	Vfx.prende(p, CFrame.new(), "FxCuadritos", { cada = 16 + rework * 8, color = MAGENTA, color2 = CELESTE, tam = { 0.9, 0.7, 0 }, vida = { 0.35, 0.7 }, vel = { 2, 8 }, abre = 180, sube = 4, brillo = 2.1, suma = 0.6 })
 	return {
-		mueve = function(cf: CFrame, giro: number)
-			local late = 1 + math.sin(giro * 2) * 0.1
-			Vfx.colocar(astroC, cf * A(0, 0, giro * 0.9), Vector3.one * k * late)
-			for i, x in lunas do
-				local a = giro * 0.8 + i / #lunas * math.pi * 2
-				Vfx.colocar(x, cf * CFrame.new(math.cos(a) * 2.8 * k, math.sin(a) * 2.8 * k, 0.8) * A(giro, giro * 0.6, 0), Vector3.one * 0.26 * k)
-			end
-		end,
-		acaba = function()
-			Vfx.quita(astroC)
-			for _, x in lunas do
-				Vfx.quita(x)
-			end
-		end,
+		mueve = function() end,
+		acaba = quita,
 	}
 end
 
--- Remate: la galaxia del piso se cierra en un punto, se lleva lo que hay y estalla
-function Cosmos.remate(p: Vector3, c1: Color3, c2: Color3)
+-- Remate: un agujero negro se traga al vencido, revienta en supernova y de ella nace una galaxia
+function Cosmos.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	local s = Vfx.suelo(p)
-	local centro = s + ARRIBA * 7
-	Vfx.piso("FxGalaxia", s, 17, 1.5, 0.72, VIOLETA, { entra = 0.72, gira = -9, brillo = 2, alto = 0.56, alfa = { 0.3, 0.1, 0, 0.2 } })
-	Vfx.piso("FxSelloCosmos", s, 13, 2, 0.7, c1, { entra = 0.7, gira = 3, brillo = 1.9, alfa = { 0.2, 0.1, 0.4 } })
-	tragados(centro, 15, 5, 0.72, 0.6)
-	brazos(centro, 15, 3, 2.8, c1, c2, 0.6)
-	Vfx.junta(centro, 14, 8, c2, 0.66)
+	local centro = s + ARRIBA * 6.5
+	E.sello(s, 2, 14, 2.3, 1.2)
+	Vfx.piso("FxOndas", s, 15, 2, 0.5, CELESTE, { brillo = 1.6, alto = 0.56, alfa = { 0.7, 0.2, 0.5 } })
+	flota("Agujero", centro, 28, 0.62, { 0.1, 1.05, 1, 1, 0.9, 0.12 }, -2)
+	caen(centro, 12, 5, 0.5)
 	sonido("succion", p, 0.7, 1)
-	task.wait(0.66)
-	Vfx.estrella(centro, 8, BLANCO, 0.12)
-	task.wait(0.08)
-	supernova(centro, 9, c1, c2, 1.2)
-	Vfx.pilar(s, 3, 60, c1, c2, 0.45)
-	sonido("explosion", p, 0.9, 1.4)
-	sonido("angel", p, 1.3, 0.6)
+	task.wait(0.58)
+	Vfx.halo(centro, 40, AZUL, 0.6, 1.2)
+	E.golpe(centro, 24, 0.95, -3) -- por detrás del vencido: no tapa a quien remata
+	E.huella(s, 9.5, 2.6)
+	anillos(s, 16)
+	E.bocanadas(centro, ARRIBA, 6, 40, 82, 5, 0.9)
+	E.brasas(s + ARRIBA * 2, 14, 16, 1.5, c2)
+	sonido("explosion", p, 0.8, 1.5)
+	sonido("magia", p, 0.7, 1)
+	sacudir(0.7, p)
+	task.spawn(corona, s, 9.5, 4, 13, 0.85, azar:NextNumber(0, 6))
+	task.wait(0.3)
+	local desde = os.clock()
+	Vfx.dibujo("EstCosmosGalaxia", centro, 34, 1.5, { veces = 16, z = 0, brillo = 1, crece = { 0.1, 0.8, 1, 1, 1, 1, 0.95, 0.4 }, sigue = function()
+		local f = math.min(1, (os.clock() - desde) / 1.5)
+		return centro + ARRIBA * 3 * f + dir * (4 + 8 * f)
+	end })
+	E.quedan(s, 11, 3, 1.5)
+	task.wait(1.4)
+	E.brasas(centro + ARRIBA * 3 + dir * 12, 10, 16, 1.4, c2)
 end
 
 return Cosmos
