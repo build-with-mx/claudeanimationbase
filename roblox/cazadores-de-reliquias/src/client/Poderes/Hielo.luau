@@ -10,7 +10,7 @@ local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA = Vector3.new(0, 1, 0)
 local HONDO, FRIO, NIEVE = Color3.fromRGB(38, 104, 220), Color3.fromRGB(96, 196, 255), Color3.fromRGB(226, 248, 255)
-local NOCHE = Color3.fromRGB(120, 160, 240)
+local NOCHE = Color3.fromRGB(168, 192, 244)
 local AZUL = Color3.fromRGB(40, 112, 255)
 local PEDAZOS = { "Pedazo", "PedazoB" }
 

@@ -635,20 +635,25 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 	g.Brightness = o.brillo or 1.25
 	g.SizeOffset = Vector2.new(0, if o.pie then 0.5 else 0)
 	g.Size = UDim2.fromScale(w, w)
-	local crece, sigue, sube, cae, z = o.crece, o.sigue, o.sube or 0, o.cae, o.z or 1
+	local crece, sigue, sube, cae, z, parte_ = o.crece, o.sigue, o.sube or 0, o.cae, o.z or 1, o.cabe or 1
+	local puesto = w
 	return pasar(x, id, info, t, o, function(f)
-		if crece then
-			local k = w * enCurva(crece, f)
-			g.Size = UDim2.fromScale(k, k)
-		end
+		local k = if crece then w * enCurva(crece, f) else w
 		local aqui = if sigue then sigue() else pos + ARRIBA * sube * f * t
 		if cam then
 			local ojo = cam.CFrame
-			aqui += (ojo.Position - aqui).Unit * z
+			local entre_ = ojo.Position - aqui
+			local cuanto = entre_.Magnitude
+			k = math.min(k, cuanto * parte_) -- si la cámara se le acerca (al correr, al embestir), se achica
+			aqui += entre_ * (math.min(z, cuanto * 0.5) / math.max(cuanto, 0.1))
 			if cae then
 				local v = ojo:VectorToObjectSpace(cae)
 				l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
 			end
+		end
+		if math.abs(k - puesto) > 0.02 then
+			puesto = k
+			g.Size = UDim2.fromScale(k, k)
 		end
 		p.CFrame = CFrame.new(aqui)
 	end)

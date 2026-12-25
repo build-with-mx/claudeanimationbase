@@ -66,7 +66,7 @@ Fuego.ataques = {
 		E.onda(s, r * 1.2, 0.6)
 		Vfx.piso("FxAro", s, r * 0.3, r * 1.12, 0.4, d.color, { brillo = 1.8, alto = 0.56 })
 		E.huella(s, r * 0.8, 2.2)
-		E.quedan(s, r, 5, 1.7)
+		E.quedan(s, r, if d.rework >= 2 then 3 else 5, 1.7)
 		E.brasas(s + ARRIBA, r * 1.6, 18, 1.5, d.color2)
 		Vfx.chispas(s + ARRIBA, ARRIBA, 12, 70, 80, d.color2, d.color)
 		sonido("explosion", s, 1.1, 1)
