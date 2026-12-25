@@ -50,7 +50,15 @@ for _, cual in string.split(D.cual or "1,2,3,4", ",") do
 	local h = if i then f.habilidades[i] else f.cerca or f.habilidades[1]
 	local r, dura = h.retraso or 0, (h.golpes or 1) * (h.intervalo or 0)
 	local t = { r * 0.6 + 0.05, r + 0.05, r + 0.12, r + 0.25, r + 0.5, r + 0.5 + dura * 0.6, r + 1 + dura }
-	if cual == "combo" then t = { 0.12, 0.18, 0.62, 0.68, 1.12, 1.18, 1.62, 1.68, 1.76, 1.9, 2.2 } elseif cual == "remate" then t = { 0.05, 0.15, 0.3, 0.45, 0.6, 0.9, 1.15, 1.4 } end
+	local PASO = math.max(0.5, h.espera + 0.04) -- cada cuánto pega en el combo: lo que de verdad tarda su golpe
+	if cual == "combo" then
+		t = {}
+		for n = 0, 3 do
+			table.insert(t, n * PASO + r + 0.04)
+			table.insert(t, n * PASO + r + 0.12)
+		end
+		for _, x in { 0.22, 0.4, 0.7 } do table.insert(t, 3 * PASO + r + x) end
+	elseif cual == "remate" then t = { 0.05, 0.15, 0.3, 0.45, 0.6, 0.9, 1.15, 1.4 } end
 	if D.t then
 		t = {}
 		for _, x in string.split(D.t, ",") do table.insert(t, tonumber(x)) end
@@ -73,9 +81,9 @@ for _, cual in string.split(D.cual or "1,2,3,4", ",") do
 	end
 	local hecho, golpe = 0, 0
 	for k, cuando in t do
-		while cual == "combo" and golpe < 4 and cuando >= golpe * 0.5 do -- los cuatro golpes, uno cada medio segundo
-			M.avanzar(math.max(0, golpe * 0.5 - hecho))
-			hecho = math.max(hecho, golpe * 0.5)
+		while cual == "combo" and golpe < 4 and cuando >= golpe * PASO do -- los cuatro golpes seguidos
+			M.avanzar(math.max(0, golpe * PASO - hecho))
+			hecho = math.max(hecho, golpe * PASO)
 			golpe += 1
 			mirar(j, v3(X + 60, 3, Z))
 			atacar(j, 1, f.tipo)

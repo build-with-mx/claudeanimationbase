@@ -77,8 +77,9 @@ function Estampas.de(familia: string, trato: Trato)
 		Vfx.tendida(`Est{familia}Onda`, s, radio, t, { brillo = brillo })
 	end
 	-- La media luna del golpe: barre por enfrente, y el cuerpo se ve por el hueco. `lado` 1 o -1 (Vfx.otroLado); `ladeo` en grados.
-	function E.tajo(d: Vfx.Datos, lado: number, radio: number, ladeo: number, t: number)
-		Vfx.dibujo(`Est{familia}Tajo`, Vfx.centroDe(d) + ARRIBA * radio * 0.24, radio * 2.8, t, { z = 2.4, giro = -ladeo * lado, espejo = lado > 0, brillo = brillo * 0.96 })
+	-- `que`: otro dibujo de golpe que tenga la familia (Tajo2…).
+	function E.tajo(d: Vfx.Datos, lado: number, radio: number, ladeo: number, t: number, que: string?)
+		Vfx.dibujo(`Est{familia}{que or "Tajo"}`, Vfx.centroDe(d) + ARRIBA * radio * 0.24, radio * 2.8, t, { z = 2.4, giro = -ladeo * lado, espejo = lado > 0, brillo = brillo * 0.96 })
 	end
 	-- Lo que envuelve a quien ataca mientras junta fuerza: va detrás de él.
 	function E.aura(d: Vfx.Datos, tam: number, t: number)
@@ -100,8 +101,10 @@ function Estampas.de(familia: string, trato: Trato)
 	end
 	-- La figura de la familia, de pie en `s`, tan grande como quepa en la pantalla (hasta `alto`). Devuelve dónde quedó y cuánto mide.
 	function E.figura(sufijo: string, s: Vector3, alto: number, t: number, op: Vfx.Estampa?): (Vector3, number)
-		local lugar, mide = Vfx.encuadra(s, alto)
 		local o: Vfx.Estampa = if op then table.clone(op) else {}
+		local cubre = o.cubre or 1
+		local lugar, mide = Vfx.encuadra(s, alto * cubre)
+		mide /= cubre
 		o.pie, o.brillo = true, o.brillo or brillo
 		Vfx.motas("FxHalo", CFrame.new(lugar + ARRIBA * mide * 0.5), { n = 1, color = luz, tam = { mide, mide * 1.9, mide * 1.7 }, vida = { t * 0.7 }, alfa = { 0.3, 0.45, 1 }, brillo = 1, suma = 1, z = -4 }) -- resplandor, por detrás
 		Vfx.dibujo(`Est{familia}{sufijo}`, lugar, mide, t, o)

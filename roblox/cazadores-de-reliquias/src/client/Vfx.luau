@@ -537,6 +537,7 @@ export type Estampa = {
 	color: Color3?,
 	cae: Vector3?, -- hacia dónde vuela: el dibujo gira para que su lado de abajo vaya por delante
 	gira: number?, -- las tendidas: radianes que da mientras dura
+	cubre: number?, -- las figuras: qué parte del alto de su cuadro ocupa lo pintado (def 1); lo demás puede salirse de la pantalla
 }
 type Letrero = { p: Part, g: LayerCollector, l: ImageLabel, libre: boolean, turno: number }
 local letreros: { [string]: { Letrero } } = { DePie = {}, Tendida = {} }
@@ -675,6 +676,27 @@ function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Es
 		p.Size = V(k, 0.05, k)
 		p.CFrame = base * A(0, (o.gira or 0) * f, 0)
 	end)
+end
+
+-- Un rayo de `de` hasta `a`, con un dibujo pintado de arriba (de donde sale) a abajo (donde pega). Se tiende en el plano de la pantalla, a la
+-- distancia de donde sale: así une los dos puntos aunque uno esté lejísimos. `pega`: a qué parte de su alto, desde abajo, está pintado el golpe.
+function Vfx.haz(que: string, de: Vector3, a: Vector3, t: number, op: Estampa, pega: number)
+	local cam = workspace.CurrentCamera
+	local hasta = a
+	if cam then
+		local c = cam.CFrame
+		local lejosDe, lejosA = (de - c.Position):Dot(c.LookVector), (a - c.Position):Dot(c.LookVector)
+		if lejosDe > 2 and lejosA > 2 then
+			hasta = c.Position + (a - c.Position) * (lejosDe / lejosA)
+		end
+	end
+	local v = hasta - de
+	local largo = v.Magnitude
+	local hacia = if largo > 0.1 then v / largo else V(0, -1, 0)
+	local mide = math.max(8, largo) / (1 - pega)
+	local o: Estampa = table.clone(op)
+	o.cae, o.cabe = hacia, op.cabe or 1.6
+	Vfx.dibujo(que, de + hacia * mide * 0.5, mide, t, o)
 end
 
 -- Dónde parar algo tan `alto` cerca de `pos` para que se vea entero: lo aleja de la cámara (hasta `max` studs, def 4) y luego lo achica.

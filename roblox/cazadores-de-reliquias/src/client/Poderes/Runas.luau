@@ -41,14 +41,7 @@ local function monolitos(s: Vector3, radio: number, n: number, alto: number, t: 
 end
 -- El haz dorado de `de` a `a`: revienta donde llega.
 local function haz(de: Vector3, a: Vector3, t: number)
-	local cam = workspace.CurrentCamera
-	local v = a - de
-	local largo = v.Magnitude
-	if cam then -- lo que mide visto desde la cámara
-		local w = cam.CFrame:VectorToObjectSpace(v)
-		largo = math.max(8, math.sqrt(w.X * w.X + w.Y * w.Y))
-	end
-	Vfx.dibujo("EstRunasHaz", (de + a) / 2, largo * 1.1, t, { cae = v.Unit, z = 2, ritmo = 0.75, brillo = BRILLO })
+	Vfx.haz("EstRunasHaz", de, a, t, { z = 2, ritmo = 0.75, brillo = BRILLO }, 0.125)
 end
 -- El puño del coloso cae de `desde` a `fin` con los nudillos por delante.
 local function puno(desde: Vector3, fin: Vector3, tam: number, t: number, alLlegar: () -> ())
