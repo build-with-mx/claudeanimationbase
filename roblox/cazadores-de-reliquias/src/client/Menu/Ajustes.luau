@@ -36,14 +36,14 @@ function Ajustes.pintar(ctx: Kit.Ctx)
 		local paso = ancho / 3
 		for i, a in INTERRUPTORES do
 			local si = yo:GetAttribute(a[2]) ~= false
-			local b = Kit.boton(f, if si then "Verde" else "Apagado", 18 + (i - 1) * paso, 18, paso - 6, 50, function()
+			local b = Kit.boton(f, if si then "Verde" else "Apagado", 18 + (i - 1) * paso, 22, paso - 6, 50, function()
 				Remotos.Ajustar:FireServer(a[1], not si)
 			end)
 			b.Name = "Ajuste_" .. a[1]
 			Kit.pieza(b, if si then "Palomita" else "Tache", 10, 12)
-			Kit.texto(b, `{a[3]}: {if si then "sí" else "no"}`, 36, 11, paso - 6 - 42, 22, 18, Kit.BLANCO)
+			Kit.texto(b, `{a[3]}: {if si then "sí" else "no"}`, 40, 11, paso - 6 - 46, 22, 18, Kit.BLANCO)
 		end
-		Kit.pieza(f, "Linea", 18, 76, ancho, 10)
+		Kit.pieza(f, "Linea", 18, 78, ancho, 10)
 		Kit.texto(f, "Sonido de victoria contra otro jugador", 18, 90, ancho, 20, 18, Kit.ORO)
 		local elegido = Datos.txt("AjusteMeme")
 		local lista = { { id = "sorpresa", nombre = "Sorpresa" } }

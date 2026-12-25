@@ -293,12 +293,16 @@ function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number,
 	end)
 	return l
 end
+-- Oswald es angosta y deja mucho aire arriba y abajo: se pide un poco más grande de lo que mide el renglón para que se lea en el celular.
+function Kit.tam(tam: number): number
+	return if tam < 20 then tam + 2 else tam + 1
+end
 -- Texto corrido: Oswald, angosta y clara. `tam` es el alto del renglón.
 function Kit.texto(padre: Instance, t: string, x: number, y: number, w: number, h: number, tam: number?, color: Color3?, donde: string?, envuelve: boolean?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Font = Enum.Font.Oswald
-	l.TextSize = px(tam or 18)
+	l.TextSize = px(Kit.tam(tam or 18))
 	l.TextColor3 = color or Kit.CLARO
 	l.Text = t
 	l.TextWrapped = envuelve == true
@@ -317,7 +321,7 @@ function Kit.sinEmoji(t: string): string
 end
 -- Cuántos renglones ocupa un texto de Oswald en ese ancho (a ojo: una letra mide 0.3 del renglón).
 function Kit.renglones(t: string, ancho: number, tam: number): number
-	local n, por = utf8.len(t) or #t, math.max(8, math.floor(ancho / (tam * 0.3)))
+	local n, por = utf8.len(t) or #t, math.max(8, math.floor(ancho / (Kit.tam(tam) * 0.3)))
 	return math.max(1, math.ceil(n / por))
 end
 

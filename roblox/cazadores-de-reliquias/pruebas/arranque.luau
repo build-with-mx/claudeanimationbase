@@ -169,12 +169,12 @@ end
 M.pulsar(j, "Menu")
 M.avanzar(0.2)
 local abiertas = {}
-for _, t in { "Reliquias", "Mejoras", "Poderes", "Equipo", "Secretos", "Exclusivos", "Tienda", "Botín", "Guía", "Ajustes" } do
-	if M.tocar(j, t) then table.insert(abiertas, t) end
+for _, t in { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Ajustes" } do
+	if M.tocarNombre(j, t) and j.PlayerGui.Menu.Raiz.Pagina:FindFirstChildWhichIsA("GuiObject") then table.insert(abiertas, t) end
 	M.avanzar(0.1)
 end
-revisar("Se abren todas las pestañas del menú", #abiertas == 10, table.concat(abiertas, ", "))
-revisar("En el juego publicado no existe la pestaña de pruebas ni su canal", M.tocar(j, "Pruebas") == nil and M.servicios.ReplicatedStorage.Remotos:FindFirstChild("Probar") == nil)
+revisar("Se abren todas las pestañas del menú", #abiertas == 7, table.concat(abiertas, ", "))
+revisar("En el juego publicado no existe la pestaña de pruebas ni su canal", M.tocarNombre(j, "Pruebas") == nil and M.servicios.ReplicatedStorage.Remotos:FindFirstChild("Probar") == nil)
 M.pulsar(j, "Menu")
 for _, modo in { "Gamepad", "KeyboardAndMouse", "Touch" } do
 	M.servicios.UserInputService.PreferredInput = M.Enum.PreferredInput[modo]

@@ -533,6 +533,17 @@ local function botonCon(j, ...)
 	end
 	return nil
 end
+-- un texto y, en la misma caja (no hace falta que sea botón), otro
+local function botonCon2(j, a, b)
+	for _, x in j.PlayerGui.Menu:GetDescendants() do
+		if x.d.clase == "TextLabel" and x.Text == a then
+			for _, y in x.Parent:GetChildren() do
+				if y ~= x and y.d.clase == "TextLabel" and y.Text == b then return true end
+			end
+		end
+	end
+	return false
+end
 local function apretar(j, ...)
 	local b = botonCon(j, ...)
 	if not b then
@@ -551,29 +562,46 @@ end
 local hugo, h = viejo, J.estado(viejo)
 h.partida.nivel, h.partida.runas, h.partida.faltas = 1, { JefePiedra = 1, JefeFaraon = 2 }, { JefePiedra = 2 }
 enServidor(function() J.cambiaronRunas(h) end)
-M.pulsar(hugo, "Menu") M.avanzar(0.3) M.tocar(hugo, "Equipo") M.avanzar(0.4)
-revisar("Equipo: los 3 lugares, y los cerrados dicen a qué nivel se abren", hay(hugo, "Lugar libre") and hay(hugo, "Se abre en nivel 15") and hay(hugo, "Se abre en nivel 30"))
-revisar("La tarjeta dice qué hace, qué hará y tu % de ahora", hay(hugo, "Ahora: +10% de vida") and hay(hugo, "Al subir a II: +12.5% de vida") and hay(hugo, "Cae 20% por victoria · si no sale, sube 4% · ahora 28%"))
-revisar("La que no tienes dice quién la suelta", botonCon(hugo, "Runa de Guerra", "La suelta: " .. Config.Enemigos.JefeGuerra.nombre, "Con ella: +10% de daño") ~= nil)
-apretar(hugo, "Runa de Roca I", "Tocar para ponértela")
-revisar("Tocar la tarjeta la pone", atr(hugo, "Ranura1") == "JefePiedra" and hum(hugo).MaxHealth == 110, atr(hugo, "Ranura1"))
-apretar(hugo, "Runa de Roca I", "✅ Puesta")
+-- El menú nuevo: en Héroe están los 3 lugares (tocas uno y eliges su runa); en Jefes, la ficha de cada runa con sus %.
+local function ir(...) for _, n in { ... } do if not M.tocarNombre(hugo, n) then revisar("Existe el botón " .. n, false) end M.avanzar(0.4) end end
+M.pulsar(hugo, "Menu") M.avanzar(0.3) ir("Heroe")
+local function abre(n) M.tocarNombre(hugo, "Casilla_runa" .. n) M.avanzar(0.4) return hay(hugo, "Se abre en nivel " .. Config.RanurasRuna[n]) end
+revisar("Héroe: los 3 lugares, y los cerrados dicen a qué nivel se abren", hugo.PlayerGui.Menu:FindFirstChild("Casilla_runa1", true) and hay(hugo, "Nivel 15") and hay(hugo, "Nivel 30") and abre(2) and abre(3))
+ir("Jefes", "Tarjeta_JefePiedra")
+revisar("La ficha dice qué hace, qué hará y tu % de ahora", hay(hugo, "Ahora: +10% de vida") and hay(hugo, "Al subir a II: +12.5% de vida") and hay(hugo, "Cae 20% por victoria · si no sale, sube 4%") and botonCon2(hugo, "Runa de Roca I", "28%"))
+ir("Tarjeta_JefeGuerra")
+local conElla = hay(hugo, "Con ella: +10% de daño")
+ir("Heroe", "Casilla_runa1")
+revisar("La que no tienes dice quién la suelta", conElla and botonCon(hugo, "Runa de Guerra", "La suelta: " .. Config.Enemigos.JefeGuerra.nombre) ~= nil)
+apretar(hugo, "Runa de Roca I", "+10% de vida")
+revisar("Tocar la runa la pone en ese lugar", atr(hugo, "Ranura1") == "JefePiedra" and hum(hugo).MaxHealth == 110, atr(hugo, "Ranura1"))
+apretar(hugo, "Runa de Roca I", "Puesta · toca para quitarla")
 revisar("Tocarla otra vez la quita", atr(hugo, "Ranura1") == "" and hum(hugo).MaxHealth == 100)
-apretar(hugo, "Runa de Roca I", "Tocar para ponértela")
-apretar(hugo, "Runa del Escarabajo II", "Tocar para ponértela")
-revisar("Sin lugar libre, sustituye al último", atr(hugo, "Ranura1") == "JefeFaraon" and atr(hugo, "Ranura2") == "", atr(hugo, "Ranura1"))
-revisar("El % ya cuenta la suerte de tus runas", hay(hugo, "ahora 29.7%"))
-apretar(hugo, "Runa del Escarabajo II", "Tocar para quitarla")
-revisar("Tocar el lugar quita la que tiene", atr(hugo, "Ranura1") == "")
+apretar(hugo, "Runa de Roca I", "+10% de vida")
+apretar(hugo, "Runa del Escarabajo II", "de monedas")
+revisar("Sin lugar libre, sustituye a la que estaba", atr(hugo, "Ranura1") == "JefeFaraon" and atr(hugo, "Ranura2") == "", atr(hugo, "Ranura1"))
+ir("Jefes", "Tarjeta_JefePiedra")
+revisar("El % ya cuenta la suerte de tus runas", botonCon2(hugo, "Runa de Roca I", "29.7%"))
+ir("Heroe", "Casilla_runa1")
+apretar(hugo, "Runa del Escarabajo II", "Puesta · toca para quitarla")
+revisar("Tocar la que está puesta la quita", atr(hugo, "Ranura1") == "")
 h.partida.nivel = 30
 enServidor(function() J.cambiaronRunas(h) end)
 M.avanzar(0.4)
-apretar(hugo, "Runa de Roca I", "Tocar para ponértela")
-apretar(hugo, "Runa del Escarabajo II", "Tocar para ponértela")
-revisar("Con más lugares, cada una al primero libre", atr(hugo, "Ranura1") == "JefePiedra" and atr(hugo, "Ranura2") == "JefeFaraon")
+apretar(hugo, "Runa de Roca I", "+10% de vida")
+ir("Volver", "Casilla_runa2")
+apretar(hugo, "Runa del Escarabajo II", "de monedas")
+revisar("Con más lugares, cada una en el suyo", atr(hugo, "Ranura1") == "JefePiedra" and atr(hugo, "Ranura2") == "JefeFaraon")
+apretar(hugo, "Runa de Roca I", "En el lugar 1")
+M.avanzar(0.6)
+revisar("Una runa puesta en otro lugar se muda, no se duplica", atr(hugo, "Ranura1") == "" and atr(hugo, "Ranura2") == "JefePiedra", atr(hugo, "Ranura1") .. "/" .. atr(hugo, "Ranura2"))
+apretar(hugo, "Runa del Escarabajo II", "de monedas") M.avanzar(0.3)
+ir("Volver", "Casilla_runa1")
+apretar(hugo, "Runa de Roca I", "+10% de vida") M.avanzar(0.6)
+ir("Volver", "Casilla_runa3")
 apretar(hugo, "Runa de Guerra", "La suelta:")
-revisar("La que no tienes no se puede poner", atr(hugo, "Ranura3") == "")
-M.tocar(hugo, "Botín") M.avanzar(0.4)
+revisar("La que no tienes no se puede poner", atr(hugo, "Ranura3") == "" and atr(hugo, "Ranura1") == "JefePiedra" and atr(hugo, "Ranura2") == "JefeFaraon", atr(hugo, "Ranura1") .. "/" .. atr(hugo, "Ranura2"))
+ir("Jefes", "Tarjeta_JefePiedra")
 local function pct(p) return string.format("%.3g%%", p) end
 local reales = Botin.reales(Botin.tiradas("JefePiedra", 1.06, 0, 2, 1, true))
 -- cada premio es una casilla: su dibujo, su nombre y su %
@@ -587,16 +615,19 @@ local function casilla(nombre, cuanto)
 	end
 	return false
 end
-local suPoder = M.modulo("ReplicatedStorage/Compartido/Habilidades").Familias[Config.Enemigos.JefePiedra.jefe.poder].corto
-revisar("Botín: una caja por jefe con los mismos números que sortean, ya con tu suerte", casilla("Runa de Roca", pct(reales.runa)) and casilla(suPoder, pct(reales.poder)) and casilla("Reliquia", pct(reales.reliquia)) and casilla("Equipo", pct(reales.equipo)) and casilla("Objeto", pct(reales.objeto)) and hay(hugo, "ya cuentan la suerte de tus runas (×1.06)"), `{pct(reales.runa)} {pct(reales.poder)} {pct(reales.reliquia)} {pct(reales.equipo)} {pct(reales.objeto)}`)
+local suPoder = M.modulo("ReplicatedStorage/Compartido/Habilidades").Familias[Config.Enemigos.JefePiedra.jefe.poder].nombre
+local cajas = casilla("Runa de Roca I", pct(reales.runa)) and casilla(suPoder, pct(reales.poder)) and casilla("Una reliquia", pct(reales.reliquia)) and casilla("Una pieza de equipo", pct(reales.equipo)) and casilla("Un objeto", pct(reales.objeto))
+ir("Ayuda")
+revisar("Jefes: una ficha por jefe con los mismos números que sortean, ya con tu suerte", cajas and hay(hugo, "ya cuentan la suerte de tus runas (×1.06)"), `{pct(reales.runa)} {pct(reales.poder)} {pct(reales.reliquia)} {pct(reales.equipo)} {pct(reales.objeto)}`)
 revisar("…y las reglas del grupo, el tope y el nivel de más", hay(hugo, "suerte ×2") and hay(hugo, "×0.75") and hay(hugo, "a lo más 2 por victoria") and hay(hugo, "más de 15 niveles"))
+ir("CerrarAyuda")
 h.partida.intentos.JefePiedra, h.partida.faltas.JefePiedra = 9, 8
 enServidor(function() J.cambiaronRunas(h) end)
-M.tocar(hugo, "Equipo") M.avanzar(0.4)
+M.avanzar(0.4)
 local pieza = pct(Botin.reales(Botin.tiradas("JefePiedra", 1.06, 9, 8, 1, true)).equipo)
-revisar("Equipo: el % de la pieza es el de hoy (con tu suerte y el tope), no el fijo", pieza ~= pct(Config.ProbabilidadEquipo) and hay(hugo, "pieza: " .. pieza .. " por victoria") and not hay(hugo, `({Config.ProbabilidadEquipo}% por victoria)`), pieza)
-M.tocar(hugo, "Guía") M.avanzar(0.4)
-revisar("La Guía explica las runas y la pelea en grupo", hay(hugo, "🔷 Runas:") and hay(hugo, "mejor de la ronda"))
+revisar("Jefes: el % de la pieza es el de hoy (con tu suerte y el tope), no el fijo", pieza ~= pct(Config.ProbabilidadEquipo) and casilla("Una pieza de equipo", pieza) and not hay(hugo, `{Config.ProbabilidadEquipo}% por victoria`), pieza)
+ir("Guia")
+revisar("La Guía explica las runas y la pelea en grupo", hay(hugo, "Runas y jefes") and hay(hugo, "Cada jefe suelta su runa") and hay(hugo, "mejor de la ronda"))
 
 -- ===== 8. De punta a punta: lo que entrega el servidor sale con tu suerte y con los % del menú =====
 local darRuna, darObjeto, darEquipo, darConsumible, darEsencias, mision = J.darRuna, J.darObjeto, J.darEquipo, J.darConsumible, J.darEsencias, J.mision

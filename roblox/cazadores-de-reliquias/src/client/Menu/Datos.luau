@@ -33,13 +33,15 @@ function Datos.corto(n: number): string -- 14.30 -> "14.3", 6.00 -> "6"
 	return (string.gsub(string.format(if n < 1 then "%.2f" else "%.1f", n), "%.?0+$", ""))
 end
 
--- Todas las reliquias que existen, en orden: primero las tuyas (armas y luego poderes), después las que faltan.
+-- Las reliquias de tu colección, en orden: primero las tuyas (armas y luego poderes), después las que faltan.
+-- Las exclusivas que no tienes no salen como «te falta»: viven en la Tienda.
 function Datos.todas(): { string }
 	local lista = {}
 	for _, tengo in { true, false } do
 		for _, tipo in { "arma", "poder" } do
 			for _, familia in Habilidades.Orden do
-				if Habilidades.Familias[familia].tipo == tipo and (Datos.reliquias[familia] ~= nil) == tengo then
+				local fam = Habilidades.Familias[familia]
+				if fam.tipo == tipo and (Datos.reliquias[familia] ~= nil) == tengo and (tengo or fam.origen ~= "pase") then
 					table.insert(lista, familia)
 				end
 			end

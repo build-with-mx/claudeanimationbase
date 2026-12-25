@@ -1,0 +1,435 @@
+-- El menú nuevo de punta a punta: cada pestaña y cada botón, con dedo, ratón y mando, en celular, tablet y PC.
+M.studio = true
+M.iniciar(FUENTES)
+M.avanzar(1)
+local J = M.modulo("ServerScriptService/Juego/Jugadores")
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local Botin = M.modulo("ReplicatedStorage/Compartido/Botin")
+local Runas = M.modulo("ReplicatedStorage/Compartido/Runas")
+local UIS, GS, RS, cam = M.servicios.UserInputService, M.servicios.GuiService, M.servicios.RunService, M.workspace.CurrentCamera
+local function aparato(w, h, modo)
+	UIS.PreferredInput = M.Enum.PreferredInput[modo]
+	cam.ViewportSize = { X = w, Y = h }
+	M.avanzar(0.5)
+end
+aparato(812, 375, "Touch")
+local j = M.entrar("Ana") robot(j) M.avanzar(3)
+local e = J.estado(j)
+local p = e.partida
+e.entidad.invulnerable = 1e9
+p.nivel, p.monedas, p.esencias, p.puntos = 16, 2640, 5, 4
+p.vencidos = { JefePiedra = 4, JefeFaraon = 1 }
+for f, r in { Lanza = 4, Espada = 5, Fuego = 3, Rayo = 6, Runas = 5 } do p.reliquias[f] = r end
+p.experiencia.Espada, p.experiencia.Rayo, p.experiencia.Fuego = Config.expHasta(18) + 60, Config.expHasta(8) + 90, Config.expHasta(4)
+p.reworks.Espada = { 1, 1, 0, 0 }
+for f, r in p.reliquias do p.abiertos[f] = Config.ataquesAbiertos(r, (Config.nivelReliquia(p.experiencia[f] or 0))) end
+p.arma, p.poder = "Espada", "Rayo"
+p.equipo = { ["cabeza|JefePiedra"] = true, ["espalda|JefePiedra"] = true, ["espalda|JefeFaraon"] = true }
+p.runas = { JefePiedra = 2, JefeFaraon = 1 }
+M.lanzarEn("servidor", function()
+	J.publicar(e)
+	J.mandarInventario(e)
+	J.cambiaronRunas(e)
+	for _, f in { "Espada", "Rayo", "Lanza" } do J.rotular(e, f) end
+end)
+teletransportar(j, 40, 0) M.avanzar(2) -- dentro del refugio
+e.entidad.peleando = -1e9
+
+local gui, hud, velo = j.PlayerGui.Menu, j.PlayerGui.Reliquias, j.PlayerGui.MenuVelo
+local fallas = {}
+local function boton(n) return gui:FindFirstChild(n, true) end
+local function toca(...) -- toca esos botones, uno tras otro, por su nombre
+	local ultimo
+	for _, n in { ... } do
+		ultimo = M.tocarNombre(j, n)
+		if not ultimo then table.insert(fallas, n) end
+		M.avanzar(0.4)
+	end
+	return ultimo
+end
+local function dice(t) -- ¿hay un letrero que lo diga?
+	for _, x in gui:GetDescendants() do
+		if x.ClassName == "TextLabel" and string.find(x.Text, t, 1, true) then return x end
+	end
+	return nil
+end
+local function junto(a, b) -- dos letreros en la misma caja
+	for _, x in gui:GetDescendants() do
+		if x.ClassName == "TextLabel" and x.Text == a then
+			for _, y in x.Parent:GetChildren() do if y ~= x and y.ClassName == "TextLabel" and y.Text == b then return true end end
+		end
+	end
+	return false
+end
+local function cuenta(clase, nombre)
+	local n = 0
+	for _, x in gui:GetDescendants() do if x.ClassName == clase and (nombre == nil or string.find(x.Name, nombre, 1, true) == 1) then n += 1 end end
+	return n
+end
+local function abierto() return gui.Enabled and gui:FindFirstChild("Raiz") ~= nil end
+local function titulo() local r = gui:FindFirstChild("Raiz") local t = r and r:FindFirstChild("Titulo") local l = t and t:FindFirstChild("Letra") return l and l.Text end
+local function conexiones() -- todo lo que sigue escuchando: teclas, dedos, cada cuadro y los datos del jugador
+	local n = 0
+	for _, s in { UIS.InputBegan, UIS.InputEnded, UIS.InputChanged, RS.Heartbeat, RS.PreRender, RS.PreSimulation, j.AttributeChanged } do n += #s.c end
+	for _, ctx in j.PlayerScripts:GetChildren() do
+		for _, a in ctx:GetChildren() do if a.ClassName == "InputAction" then n += #a.Pressed.c + #a.Released.c end end
+	end
+	return n
+end
+local function menu() M.pulsar(j, "Menu") M.avanzar(0.4) end
+local function elegido() local x M.lanzarEn(j, function() x = GS.SelectedObject end) return x end
+
+-- ===== abrir y cerrar =====
+local alEmpezar = conexiones()
+revisar("Cerrado no existe: ni marco, ni vistas 3D", not gui.Enabled and gui:FindFirstChild("Raiz") == nil and not velo.Enabled and hud.Enabled)
+M.pulsar(j, "Menu") M.avanzar(0.05)
+revisar("Abre al instante, con las losas de piedra todavía corriéndose", abierto() and cuenta("Frame", "Puerta") == 2 and boton("Cerrar") ~= nil)
+M.avanzar(0.25)
+revisar("…y en un cuarto de segundo ya se quitaron", cuenta("Frame", "Puerta") == 0)
+M.avanzar(0.3)
+revisar("Abierto se oscurece el mundo y se esconden el HUD, la barra y el chat", velo.Enabled and not hud.Enabled and M.coreGui[j].Backpack == false and M.coreGui[j].PlayerList == false)
+revisar("Con puntos por repartir abre en Héroe", titulo() == "HÉROE", titulo())
+local cab = gui.Raiz.Cabecera
+local function enCabecera(t) for _, x in cab:GetDescendants() do if x.ClassName == "TextLabel" and x.Text == t then return true end end return false end
+revisar("La franja de arriba trae nivel, monedas y esencias", enCabecera("16") and enCabecera("2640") and enCabecera("5"))
+M.lanzarEn("servidor", function() J.aviso(j, "Esto esperará a que cierres", "bien") J.aviso(j, "Te faltan monedas", "mal") end) M.avanzar(0.3)
+local aviso = gui.Raiz:FindFirstChild("Aviso")
+revisar("Un «no se puede» sale sobre el menú; los anuncios largos esperan", aviso ~= nil and dice("Te faltan monedas") ~= nil)
+
+-- ===== las pestañas =====
+local nombres = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Secretos = "SECRETOS", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
+local ORDEN = { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Ajustes", "Pruebas" }
+-- Lo que se abre dentro de cada pestaña al tocar: se mide todo.
+local DENTRO = {
+	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Volver" } },
+	Reliquias = { {}, { "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Tarjeta_Rayo" }, { "Tarjeta_Martillo" }, { "Tarjeta_Espada" } },
+	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
+	Tienda = { {}, { "Ver_Amuleto" } },
+}
+local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo y ningún botón queda encima de otro
+	local vp = cam.ViewportSize
+	local mal, chico, botones = {}, 1e9, {}
+	for _, q in M.foto({ gui = j, soloPantalla = true }) do
+		if q.clase == "TextButton" and not q.roblox then
+			if not q.clip then
+				if q.x < -0.5 or q.y < -0.5 or q.x + q.w > vp.X + 0.5 or q.y + q.h > vp.Y + 0.5 then table.insert(mal, `{donde}: se sale {q.nombre}`) end
+				if q.nombre ~= "Girar" then
+					for _, o in botones do
+						if q.x < o.x + o.w - 1 and o.x < q.x + q.w - 1 and q.y < o.y + o.h - 1 and o.y < q.y + q.h - 1 then table.insert(mal, `{donde}: {q.nombre} encima de {o.nombre}`) end
+					end
+					table.insert(botones, q)
+				end
+			end
+			if math.min(q.w, q.h) < minimo then table.insert(mal, `{donde}: {q.nombre} mide {math.floor(q.w)}×{math.floor(q.h)}`) end
+			chico = math.min(chico, q.w, q.h)
+		end
+		if q.clase == "TextLabel" and q.t ~= "" and not q.clip and (q.x + q.w < 0 or q.x > vp.X or q.y + q.h < 0 or q.y > vp.Y) then table.insert(mal, `{donde}: letrero fuera «{q.t}»`) end
+	end
+	return mal, chico
+end
+local function recorrer(minimo)
+	local mal, chico, vistas, visitadas = {}, 1e9, 0, 0
+	for _, t in ORDEN do
+		if not M.tocarNombre(j, t) then table.insert(mal, "no hay pestaña " .. t) continue end
+		M.avanzar(0.4)
+		if titulo() == nombres[t] and gui.Raiz.Pagina:FindFirstChildWhichIsA("GuiObject") then visitadas += 1 else table.insert(mal, `{t} no abre ({titulo()})`) end
+		for _, pasos in DENTRO[t] or { {} } do
+			for _, n in pasos do
+				if not M.tocarNombre(j, n) then table.insert(mal, `{t}: no hay {n}`) end
+				M.avanzar(0.4)
+			end
+			local m, c = medir(t .. "/" .. table.concat(pasos, "+"), minimo)
+			table.move(m, 1, #m, #mal + 1, mal)
+			chico = math.min(chico, c)
+			vistas = math.max(vistas, cuenta("ViewportFrame"))
+		end
+		-- la ayuda «?» de cada pestaña
+		toca("Ayuda")
+		local hoja = gui.Raiz:FindFirstChild("Ayuda")
+		local lineas = 0
+		if hoja then for _, x in hoja:GetDescendants() do if x.ClassName == "TextLabel" and #x.Text > 12 then lineas += 1 end end end
+		if not hoja or lineas < 2 or not boton("CerrarAyuda") then table.insert(mal, t .. ": sin ayuda") end
+		local m = medir(t .. "/ayuda", minimo)
+		table.move(m, 1, #m, #mal + 1, mal)
+		toca("CerrarAyuda")
+		if gui.Raiz:FindFirstChild("Ayuda") then table.insert(mal, t .. ": la ayuda no cierra") end
+	end
+	return mal, chico, vistas, visitadas
+end
+local mal, chico, vistas, visitadas = recorrer(44)
+revisar("Celular: las 8 pestañas abren, con su nombre y su ayuda «?»", visitadas == 8 and #fallas == 0, `{visitadas} pestañas; {table.concat(fallas, ", ")}`)
+revisar("Celular: nada se sale, nada se encima y ningún botón mide menos de 44 puntos", #mal == 0, if #mal == 0 then `el más chico, {math.floor(chico)}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
+revisar("En el celular nunca hay más de una vista 3D a la vez", vistas == 1, vistas)
+local sinTexto = {}
+for _, g in gui:GetDescendants() do
+	if (g.ClassName == "TextLabel" and g.Text == "Label") or (g.ClassName == "TextButton" and g.Text == "Button") then table.insert(sinTexto, g.Name) end
+end
+revisar("Ningún letrero se queda diciendo «Label» o «Button»", #sinTexto == 0, table.concat(sinTexto, ", "))
+local redondos, suaves, sinPixel = cuenta("UICorner"), cuenta("UIGradient"), 0
+for _, g in gui:GetDescendants() do
+	if g.ClassName == "ImageLabel" and string.find(g.Image, "Ui", 1, true) and g.ResampleMode ~= M.Enum.ResamplerMode.Pixelated then sinPixel += 1 end
+end
+revisar("Pixel art de verdad: sin esquinas redondas, sin degradados y las piezas sin suavizar", redondos == 0 and suaves == 0 and sinPixel == 0, `{redondos} / {suaves} / {sinPixel}`)
+
+-- ===== Héroe =====
+fallas = {}
+toca("Heroe")
+local vista = boton("Vista")
+local function copia() local n = 0 for _, x in vista:GetDescendants() do if x:IsA("BasePart") then n += 1 end end return n end
+revisar("Héroe: tu personaje en 3D, copiado con lo que lleva", vista ~= nil and vista.ClassName == "ViewportFrame" and vista.CurrentCamera ~= nil and vista:FindFirstChildOfClass("WorldModel") ~= nil and copia() >= 6, vista and copia())
+local scripts = 0
+for _, x in vista:GetDescendants() do if x:IsA("LuaSourceContainer") or x:IsA("ParticleEmitter") or x:IsA("Sound") then scripts += 1 end end
+revisar("…la copia no trae programas, sonidos ni chispas", scripts == 0, scripts)
+local function mira() return vista.CurrentCamera.CFrame.LookVector end
+local m0 = mira()
+M.avanzar(1)
+local quieto = m0:Dot(mira())
+revisar("Respira y se mece despacio (la cámara nunca está quieta)", quieto < 0.99999 and quieto > 0.9, quieto)
+local centro
+for _, q in M.foto({ gui = j, soloPantalla = true }) do if q.nombre == "Girar" then centro = q end end
+m0 = mira()
+local d = M.dedo(j, centro.x + centro.w / 2 - 60, centro.y + centro.h / 2)
+for i = 1, 6 do d.mover(centro.x + centro.w / 2 - 60 + i * 20, centro.y + centro.h / 2) M.avanzar(0.05) end
+d.soltar() M.avanzar(0.6)
+revisar("Se gira con el dedo", d.boton ~= nil and d.boton.Name == "Girar" and m0:Dot(mira()) < 0.6, m0:Dot(mira()))
+revisar("Casillas: arma, poder, 3 de equipo y 3 de runa", cuenta("TextButton", "Casilla_") == 8 and boton("Casilla_arma") and boton("Casilla_poder") and boton("Casilla_hombros") and boton("Casilla_runa3"), cuenta("TextButton", "Casilla_"))
+revisar("Las runas cerradas dicen en qué nivel se abren", dice("Nivel 30") ~= nil and dice("Nivel 15") == nil)
+local at = Config.Atributos[1]
+local antes = p.atributos[at]
+revisar("Hay un «+» gordo por atributo", cuenta("TextButton", "Mas") == #Config.Atributos)
+toca("Mas" .. at) M.avanzar(0.3)
+revisar("El «+» sube el atributo y gasta un punto", p.atributos[at] == antes + 1 and p.puntos == 3 and boton("Mas" .. at) ~= nil, `{p.atributos[at]} / {p.puntos}`)
+toca("Casilla_arma")
+revisar("Tocar el arma abre tus armas", dice("Tu arma") ~= nil and dice("Lanza del Cazador") ~= nil and dice("Espada del Guardián") ~= nil and dice("Reliquia de Rayo") == nil)
+local function opcion(texto) local l = dice(texto) return l and l.Parent end
+M.lanzarEn(j, function() opcion("Lanza del Cazador").Activated:Fire() end) M.avanzar(1.2)
+revisar("…y tocar otra la empuña", p.arma == "Lanza", p.arma)
+revisar("…la vista 3D se vuelve a copiar, sin dejar la vieja", cuenta("ViewportFrame") == 1 and boton("Vista") ~= vista and vista.Parent == nil)
+M.lanzarEn(j, function() opcion("Espada del Guardián").Activated:Fire() end) M.avanzar(1.2)
+toca("Casilla_poder")
+revisar("El poder dice que se cambia en el Altar", dice("Se cambia en el Altar") ~= nil and dice("Reliquia de Fuego") ~= nil)
+toca("Casilla_cabeza")
+local casco = Config.Equipo.JefePiedra.cabeza
+revisar("Equipo: las piezas que tienes y, de las que no, quién las suelta", dice(casco) ~= nil and dice("La suelta: " .. Config.Enemigos.JefeGuerra.nombre) ~= nil)
+M.lanzarEn(j, function() opcion(casco).Activated:Fire() end) M.avanzar(0.8)
+local puesta = atr(j, "Puesto_cabeza")
+M.lanzarEn(j, function() opcion(casco).Activated:Fire() end) M.avanzar(0.8)
+revisar("…tocar una pieza se la pone y tocarla otra vez la quita", (puesta == "JefePiedra" and atr(j, "Puesto_cabeza") == "") or (puesta == "" and atr(j, "Puesto_cabeza") == "JefePiedra"), puesta .. " → " .. atr(j, "Puesto_cabeza"))
+toca("Casilla_runa1")
+M.lanzarEn(j, function() opcion(Runas.titulo("JefePiedra", 2)).Activated:Fire() end) M.avanzar(0.6)
+revisar("Runas: tocar un lugar y luego la runa la pone ahí", atr(j, "Ranura1") == "JefePiedra" and dice("Puesta · toca para quitarla") ~= nil, atr(j, "Ranura1"))
+toca("Casilla_runa3")
+revisar("Un lugar cerrado no deja poner nada", dice("Se abre en nivel 30") ~= nil and cuenta("TextButton", "Opcion") == 0)
+toca("Casilla_arma")
+M.lanzarEn(j, function() opcion("Ver todas").Activated:Fire() end) M.avanzar(0.4)
+revisar("«Ver todas» lleva a Reliquias", titulo() == "RELIQUIAS")
+
+-- ===== Reliquias =====
+local tarjetas = cuenta("TextButton", "Tarjeta_")
+revisar("Reliquias: una tarjeta por arma y poder (las que faltan, en silueta; las exclusivas sin comprar no salen)", tarjetas == 12 and boton("Tarjeta_Martillo") and not boton("Tarjeta_Dragon") and not boton("Tarjeta_Cosmos"), tarjetas)
+toca("Tarjeta_Espada")
+revisar("La ficha: nombre, rareza, nivel y lo que falta para el siguiente", dice("Espada del Guardián") and dice(Botin.Rarezas[5].nombre) and dice("Nv 18") and dice("para el nivel 19") and cuenta("TextButton", "Ataque") == 4)
+revisar("Un arma se ve en 3D", cuenta("ViewportFrame") == 1)
+revisar("UN solo botón principal", cuenta("TextButton", "Principal") == 1 and dice("EQUIPADA") ~= nil)
+toca("Tarjeta_Lanza")
+revisar("En otra arma, el botón dice Equipar", dice("EQUIPAR") ~= nil and dice("Lanza del Cazador") ~= nil)
+toca("Principal") M.avanzar(0.8)
+revisar("…y la equipa", p.arma == "Lanza" and dice("EQUIPADA") ~= nil, p.arma)
+toca("Tarjeta_Espada", "Principal") M.avanzar(0.8)
+toca("Tarjeta_Rayo")
+revisar("Un poder se ve con su dibujo (sin vista 3D) y dice que está unido a ti", cuenta("ViewportFrame") == 0 and dice("UNIDO A TI") ~= nil)
+toca("Tarjeta_Fuego")
+local monedas = p.monedas
+revisar("Otro poder, lejos del altar: manda al altar", dice("VE AL ALTAR") ~= nil)
+toca("Principal") M.avanzar(0.6)
+revisar("…y apretar no cambia nada", p.poder == "Rayo" and p.monedas == monedas)
+toca("Tarjeta_Martillo")
+revisar("La que no tienes: en silueta, dice de dónde sale y no hay nada que apretar", dice("NO LA TIENES") ~= nil and dice("Sale en cofres y jefes") ~= nil)
+toca("Tarjeta_Espada", "Ataque2")
+local hab = Hab.Familias.Espada.habilidades[2]
+revisar("Tocar un ataque abre su hoja: antes » después de cada atributo", dice(hab.nombre) ~= nil and dice("Daño") ~= nil and dice("Recarga") ~= nil and dice("Energía") ~= nil and cuenta("ImageLabel", "Sigue") >= 3 and boton("Volver") ~= nil)
+revisar("…y el botón principal pasa a ser Despertar, con lo que cuesta o lo que falta", dice("DESPERTAR") ~= nil and (dice("Pide nivel") ~= nil or dice(tostring(Config.Reliquia.Rework[2].monedas)) ~= nil))
+toca("Volver")
+revisar("Volver regresa a las tarjetas", boton("Tarjeta_Espada") ~= nil and boton("Volver") == nil)
+
+-- ===== Jefes =====
+toca("Jefes")
+revisar("Jefes: un retrato por jefe y la tarjeta de cofres", cuenta("TextButton", "Tarjeta_") == #Config.OrdenJefes + 1 and boton("Tarjeta_Cofres") ~= nil)
+local sinNumeros = {}
+local suerte = 1 + (atr(j, "SuerteRunas") or 0)
+for _, tipo in Config.OrdenJefes do
+	toca("Tarjeta_" .. tipo)
+	local jefe = Config.Enemigos[tipo].jefe
+	local falta = false
+	for _, puesto in Config.Puestos do falta = falta or not p.equipo[puesto .. "|" .. tipo] end
+	local reales = Botin.reales(Botin.tiradas(tipo, suerte, p.intentos[tipo] or 0, p.faltas[tipo] or 0, p.runas[tipo] or 0, falta, Config.Escondidas[jefe.poder] ~= nil and p.reliquias[jefe.poder] == nil))
+	local pct = function(x) return string.format("%.3g%%", x) end
+	local bien = dice(Config.Enemigos[tipo].nombre) and dice("Nivel " .. jefe.nivel) and junto("Una reliquia", pct(reales.reliquia)) and junto("Un objeto", pct(reales.objeto))
+		and junto("Esencias seguras", tostring(jefe.esencias)) and dice(if (p.vencidos[tipo] or 0) > 0 then "Ya lo venciste" else "Aún no lo vences")
+	if Runas.Todas[tipo] then bien = bien and dice(Runas.Todas[tipo].nombre) and dice("por victoria") end
+	bien = bien and junto("Una pieza de equipo", if falta then pct(reales.equipo) else "YA")
+	if not bien then table.insert(sinNumeros, tipo) end
+end
+revisar("Cada ficha: nivel, dónde está, su runa y los premios con su probabilidad de hoy a la vista", #sinNumeros == 0, table.concat(sinNumeros, ", "))
+toca("Tarjeta_JefePiedra")
+revisar("Tu runa sale con su nivel y lo que hará al subir", dice(Runas.titulo("JefePiedra", 2)) and dice("Ahora: ") and dice("Al subir a III: "))
+revisar("…y su equipo, con lo que ya tienes", dice(Config.Equipo.JefePiedra.cabeza) and dice(Config.Equipo.JefePiedra.hombros) and cuenta("ImageLabel", "Palomita") >= 3)
+toca("Tarjeta_Cofres")
+local faltan = 0
+for _, tabla in { "Comun", "Raro", "Infernal" } do
+	for _, x in Botin.conSuerte(tabla, suerte) do
+		if x > 0 and not dice(string.format("%.3g%%", x)) then faltan += 1 end
+	end
+end
+revisar("Cofres: la rareza que sale en cada uno, con todos sus %", faltan == 0 and dice("Cofre común") and dice("Cofre raro") and dice("Cofre infernal"), faltan)
+
+-- ===== Secretos =====
+toca("Secretos")
+local pistas, piden = 0, 0
+for _, id in Config.OrdenEscondidas do
+	if dice(Config.Escondidas[id].pista) then pistas += 1 end
+	for _, q in Config.Escondidas[id].requisitos do if dice(q.texto) then piden += 1 end end
+end
+revisar("Secretos: las 3 armas escondidas con su pista y lo que piden", pistas == 3 and piden >= 6 and dice("Arma escondida") ~= nil, `{pistas} pistas, {piden} requisitos`)
+
+-- ===== Tienda =====
+toca("Tienda")
+revisar("Tienda: cada objeto con su precio, el cofre y reiniciar atributos", cuenta("TextButton", "Comprar_") == #Config.OrdenObjetos + 2 and dice(tostring(Config.Objetos.PocionVida.precio)) ~= nil and dice(tostring(Config.Tienda.CofreComun)) ~= nil)
+toca("Ver_PocionVida")
+revisar("Tocar un objeto dice qué hace", dice(Config.Objetos.PocionVida.texto) ~= nil)
+monedas = p.monedas
+local tenia = p.consumibles.PocionVida or 0
+toca("Comprar_PocionVida") M.avanzar(1.2)
+revisar("Comprar cobra y entrega", p.monedas == monedas - Config.Objetos.PocionVida.precio and (p.consumibles.PocionVida or 0) == tenia + 1, `{p.monedas} / {p.consumibles.PocionVida}`)
+revisar("…y las monedas de arriba se ponen al día (contando)", enCabecera(tostring(p.monedas)), p.monedas)
+p.monedas = 3
+M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(1.2)
+tenia = p.consumibles.PocionVida or 0
+toca("Comprar_PocionVida") M.avanzar(0.4)
+revisar("Sin monedas no compra y el menú dice por qué", (p.consumibles.PocionVida or 0) == tenia and p.monedas == 3 and gui.Raiz:FindFirstChild("Aviso") ~= nil)
+p.monedas = 2640
+M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.3)
+revisar("Exclusivos: los dos, con su botón y la leyenda honesta", boton("Pase_Dragon") and boton("Pase_Cosmos") and dice("No son más fuertes") ~= nil and dice("EXCLUSIVOS") ~= nil)
+toca("Ver_Dragon")
+revisar("Tocar un exclusivo enseña sus ataques en Reliquias, sin regalarlo", titulo() == "RELIQUIAS" and dice(Hab.Familias.Dragon.nombre) ~= nil and dice("NO LA TIENES") ~= nil and p.reliquias.Dragon == nil)
+
+-- ===== Guía, Ajustes y Pruebas =====
+toca("Guia")
+local familias = 0
+for _, f in Hab.Orden do if dice(Hab.Familias[f].nombre) then familias += 1 end end
+local rarezas = 0
+for _, r in Botin.Rarezas do if dice(r.nombre) then rarezas += 1 end end
+revisar("Guía: cómo se pelea, la tabla de rarezas y todo lo que existe", dice("Cómo se pelea") and dice("Runas y jefes") and rarezas == #Botin.Rarezas and familias == #Hab.Orden, `{rarezas} rarezas, {familias} familias`)
+toca("Ajustes")
+local musica = atr(j, "AjusteMusica")
+toca("Ajuste_musica") M.avanzar(0.3)
+local apagada = atr(j, "AjusteMusica")
+toca("Ajuste_musica") M.avanzar(0.3)
+revisar("Ajustes: los interruptores cambian y regresan", musica ~= apagada and atr(j, "AjusteMusica") == musica and boton("Ajuste_destellos") and boton("Ajuste_oirMemes"), `{musica} → {apagada}`)
+toca("Meme_" .. Config.Memes[2].id) M.avanzar(0.3)
+revisar("…y se elige el sonido de victoria", atr(j, "AjusteMeme") == Config.Memes[2].id and cuenta("TextButton", "Meme_") == #Config.Memes + 1, atr(j, "AjusteMeme"))
+toca("Pruebas")
+monedas = p.monedas
+toca("+5000 monedas y +20 esencias") M.avanzar(0.4)
+revisar("Pruebas (sólo en Studio): sus botones funcionan", p.monedas == monedas + 5000 and dice("1. Elige una reliquia") ~= nil, p.monedas)
+revisar("Todos los botones del recorrido existían", #fallas == 0, table.concat(fallas, ", "))
+
+-- ===== la forja y el altar abren su parte =====
+menu()
+revisar("El botón de menú lo cierra", not abierto() and hud.Enabled and not velo.Enabled)
+local function pieza(nombre, letrero) for _, x in M.workspace.Mapa:GetChildren() do if x.Name == nombre and x:FindFirstChild(letrero) then return x end end end
+local forja, altar = pieza("Forja", "Forjar"), pieza("AltarPoderes", "Vincular")
+teletransportar(j, forja.Position.X, forja.Position.Z + 5) M.avanzar(0.6)
+local si = M.letrero(j, forja) M.avanzar(0.5)
+revisar("La forja abre Reliquias con tu arma", si and abierto() and titulo() == "RELIQUIAS" and dice("Espada del Guardián") ~= nil and dice("EQUIPADA") ~= nil, titulo())
+toca("Cerrar")
+revisar("La X cierra", not abierto())
+teletransportar(j, altar.Position.X, altar.Position.Z + 5) M.avanzar(0.6)
+si = M.letrero(j, altar) M.avanzar(0.5)
+revisar("El altar abre Reliquias con tu poder", si and abierto() and titulo() == "RELIQUIAS" and dice("Reliquia de Rayo") ~= nil and dice("UNIDO A TI") ~= nil, titulo())
+toca("Tarjeta_Fuego")
+revisar("Junto al altar, otro poder se puede unir y dice lo que cuesta", dice("UNIR") ~= nil and dice(tostring(Config.Altar.Monedas)) ~= nil)
+menu()
+
+-- ===== mando =====
+aparato(1920, 1080, "Gamepad")
+M.tecla(j, "DPadDown") M.avanzar(0.5)
+local primero = elegido()
+revisar("Mando: al abrir hay algo elegido", abierto() and primero ~= nil and primero.Parent ~= nil and primero:IsA("GuiButton"), primero and primero.Name)
+local t0 = titulo()
+M.tecla(j, "ButtonR1") M.avanzar(0.4)
+local t1, e1 = titulo(), elegido()
+M.tecla(j, "ButtonL1") M.avanzar(0.4)
+revisar("R1 y L1 cambian de pestaña, y la elegida sigue siendo un botón vivo", t1 ~= t0 and titulo() == t0 and e1 ~= nil and e1.Parent ~= nil and elegido() ~= nil and elegido().Parent ~= nil, `{t0} → {t1} → {titulo()}`)
+local vueltas = {}
+for _ = 1, #ORDEN do M.tecla(j, "ButtonR1") M.avanzar(0.3) vueltas[titulo()] = true end
+local n = 0 for _ in vueltas do n += 1 end
+revisar("Con R1 se llega a todas las pestañas", n == #ORDEN and titulo() == t0, n)
+local sueltos = {}
+for _, t in ORDEN do
+	toca(t)
+	for _, x in gui:GetDescendants() do
+		if x:IsA("GuiButton") and x.Selectable and x.Activated and #x.Activated.c > 0 and x.SelectionImageObject == nil then table.insert(sueltos, t .. "." .. x.Name) end
+	end
+end
+revisar("Todo botón que se puede elegir con la cruceta tiene su marco de «elegido»", #sueltos == 0, table.concat(sueltos, ", ", 1, math.min(#sueltos, 6)))
+toca("Heroe")
+vista = boton("Vista")
+m0 = mira()
+local palanca = { KeyCode = M.Enum.KeyCode.Thumbstick2, UserInputType = M.Enum.UserInputType.Gamepad1, Position = v3(1, 0, 0) }
+M.lanzarEn(j, function() UIS.InputChanged:FireAqui(palanca, false) end) M.avanzar(0.7)
+palanca.Position = v3(0, 0, 0)
+M.lanzarEn(j, function() UIS.InputChanged:FireAqui(palanca, false) end) M.avanzar(0.3)
+revisar("La palanca derecha gira al héroe", m0:Dot(mira()) < 0.6, m0:Dot(mira()))
+toca("Ayuda")
+M.tecla(j, "ButtonB") M.avanzar(0.3)
+local soloAyuda = abierto() and gui.Raiz:FindFirstChild("Ayuda") == nil
+M.tecla(j, "ButtonB") M.avanzar(0.3)
+revisar("B cierra primero la ayuda y luego el menú", soloAyuda and not abierto() and elegido() == nil)
+
+-- ===== tablet, PC y celular chico =====
+for _, x in { { "Tablet", 1180, 820, "Touch", 44 }, { "PC", 1280, 720, "KeyboardAndMouse", 32 }, { "PC chico", 1024, 600, "KeyboardAndMouse", 32 }, { "Celular chico", 667, 375, "Touch", 44 }, { "Celular grande", 932, 430, "Touch", 44 } } do
+	aparato(x[2], x[3], x[4])
+	fallas = {}
+	menu()
+	mal, chico, vistas, visitadas = recorrer(x[5])
+	revisar(`{x[1]}: todo abre, nada se sale ni se encima y los botones miden al menos {x[5]}`, abierto() and visitadas == 8 and #mal == 0 and #fallas == 0, if #mal == 0 then `el más chico, {math.floor(chico)}; {table.concat(fallas, ", ")}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
+	local entero = true
+	for _, g in gui:GetDescendants() do -- los pixeles del arte, enteros: la escala va en pasos
+		if g.ClassName == "ImageLabel" and g.ScaleType == M.Enum.ScaleType.Slice and (g.SliceScale * 2) % 1 ~= 0 then entero = false end
+	end
+	revisar(`{x[1]}: la escala del arte va en pasos (pixeles enteros)`, entero)
+	menu()
+end
+aparato(1280, 720, "KeyboardAndMouse")
+M.tecla(j, "M") M.avanzar(0.4)
+local conM = abierto()
+M.tecla(j, "M") M.avanzar(0.4)
+revisar("En PC, la tecla M abre y cierra", conM and not abierto())
+
+-- ===== girar el aparato con el menú abierto =====
+aparato(812, 375, "Touch")
+menu()
+toca("Jefes")
+cam.ViewportSize = { X = 1180, Y = 820 } M.avanzar(0.6)
+mal = medir("girado", 44)
+revisar("Si cambia el tamaño de la pantalla, el menú se vuelve a armar en la misma pestaña", abierto() and titulo() == "JEFES" and #mal == 0, table.concat(mal, "; ", 1, math.min(#mal, 4)))
+menu()
+aparato(812, 375, "Touch")
+
+-- ===== abrir y cerrar 30 veces =====
+local copias, vivos = {}, {}
+for i = 1, 30 do
+	menu()
+	toca(ORDEN[i % 5 + 1])
+	if i % 4 == 0 then p.monedas += 1 M.lanzarEn("servidor", function() J.publicar(e) end) end
+	if i % 3 == 0 then toca("Ayuda", "Cerrar") else menu() end -- con la ayuda abierta, la X cierra todo
+	if abierto() or cuenta("ViewportFrame") > 0 or #gui:GetChildren() > 1 then table.insert(copias, i) end
+	if (gui:GetAttribute("Vivos") or 0) ~= 0 or (gui:GetAttribute("Copias") or 0) ~= 0 then table.insert(vivos, i) end
+end
+M.avanzar(1)
+revisar("Abrir y cerrar 30 veces no deja marcos ni copias 3D", #copias == 0 and #fallas == 0, table.concat(copias, ","))
+revisar("…ni conexiones vivas (las que cuenta el menú y las que cuenta el motor)", #vivos == 0 and conexiones() == alEmpezar, `{alEmpezar} → {conexiones()}; {table.concat(vivos, ",")}`)
+revisar("Cerrado, el HUD y la barra de objetos están de vuelta", hud.Enabled and not velo.Enabled and M.coreGui[j].Backpack ~= false)
+fin()

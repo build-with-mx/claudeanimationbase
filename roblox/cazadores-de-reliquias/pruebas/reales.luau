@@ -319,25 +319,27 @@ revisar("Al dejar el mando se borran los dibujos de sus botones", conMando == 7 
 aparato(812, 375, "Touch")
 M.pulsar(j, "Menu") M.avanzar(0.4)
 local afuera, letra = {}, 1e9
-for _, t in { "Reliquias", "Mejoras", "Poderes", "Equipo", "Secretos", "Exclusivos", "Tienda", "Botín", "Guía", "Ajustes" } do
-	M.tocar(j, t) M.avanzar(0.4)
+for _, t in { "Heroe", "Casilla_arma", "Casilla_runa1", "Reliquias", "Ataque1", "Jefes", "Tarjeta_Cofres", "Secretos", "Tienda", "Guia", "Ajustes", "Ayuda" } do
+	if not M.tocarNombre(j, t) then table.insert(afuera, "no hay " .. t) end
+	M.avanzar(0.4)
 	for _, q in M.foto({ gui = j, soloPantalla = true }) do
 		if q.clase == "TextButton" and not q.clip and (q.y < 0 or q.y + q.h > 375 or q.x < 0 or q.x + q.w > 812) then table.insert(afuera, `{t}: {q.t}`) end
 		if q.clase == "TextButton" and not q.clip then letra = math.min(letra, q.h) end
 	end
 end
 revisar("El menú cabe entero en un celular y sus pestañas se pueden tocar", #afuera == 0 and letra >= 32, if #afuera == 0 then `pestañas de {math.floor(letra)} px` else table.concat(afuera, "; "))
-local function modal() for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "TextButton" and x.Modal then return true end end return false end
+local function modal() for _, x in j.PlayerGui.Menu:GetDescendants() do if x.d.clase == "TextButton" and x.Modal then return true end end return false end
 revisar("El menú suelta el ratón en primera persona", modal())
 -- apretar «+» justo cuando algo cambia: el botón no desaparece debajo del dedo
-M.tocar(j, "Mejoras") M.avanzar(0.3)
+M.tocarNombre(j, "CerrarAyuda") M.tocarNombre(j, "Heroe") M.avanzar(0.3)
 e.partida.puntos = 5
 M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.4)
-local function mas() for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "TextButton" and x.Text == "+" then return x end end end
+local function mas() for _, x in j.PlayerGui.Menu:GetDescendants() do if x.d.clase == "TextButton" and x.Text == "+" then return x end end end
 local b = mas()
 local dedo = { UserInputType = M.Enum.UserInputType.Touch, KeyCode = M.Enum.KeyCode.Unknown }
 M.lanzarEn(j, function() UIS.InputBegan:FireAqui(dedo, true) end)
-M.lanzarEn("servidor", function() J.darMonedas(j, 10) J.mandarInventario(e) end) M.avanzar(0.3)
+e.partida.puntos = 6 -- ahora sólo se repinta el tablero que cambió: llega otro punto
+M.lanzarEn("servidor", function() J.darMonedas(j, 10) J.publicar(e) J.mandarInventario(e) end) M.avanzar(0.3)
 local sigue = b ~= nil and b.Parent ~= nil
 M.lanzarEn(j, function() UIS.InputEnded:FireAqui(dedo, true) end) M.avanzar(0.3)
 revisar("Mientras aprietas un botón del menú no se redibuja; al soltar sí", sigue and b.Parent == nil and mas() ~= nil)

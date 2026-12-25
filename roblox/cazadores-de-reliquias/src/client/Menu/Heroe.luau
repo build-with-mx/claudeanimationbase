@@ -49,7 +49,7 @@ local function puesto(): string -- todo lo que se ve puesto, en un texto
 end
 
 -- Una casilla: hueco de piedra, marco del color de lo que lleva y su dibujo.
-type Casilla = { icono: string, color: Color3?, modo: string?, nivel: string?, gema: number? }
+type Casilla = { icono: string, color: Color3?, modo: string?, nivel: string?, gema: number?, pie: string? }
 local function casilla(f: Frame, id: string, x: number, y: number, lado: number, c: Casilla, alTocar: () -> ()): TextButton
 	local b = Kit.zona(f, x, y, lado, lado, alTocar)
 	b.Name = "Casilla_" .. id
@@ -57,12 +57,15 @@ local function casilla(f: Frame, id: string, x: number, y: number, lado: number,
 	if c.color then
 		Kit.pieza(b, "TarjetaFilo", 0, 0, lado, lado, c.color)
 	end
-	Kit.icono(b, c.icono, (lado - 64) / 2, (lado - 64) / 2 - (if c.nivel then 8 else 0), 64, c.modo)
+	Kit.icono(b, c.icono, (lado - 64) / 2, (lado - 64) / 2 - (if c.nivel or c.pie then 8 else 0), 64, c.modo)
 	if c.gema then
 		Kit.gema(b, c.gema, lado - 36, 4, 32)
 	end
 	if c.nivel then
 		Kit.arcade(b, c.nivel, 0, lado - 24, lado, 16, Kit.ORO_CLARO, "centro")
+	end
+	if c.pie then
+		Kit.texto(b, c.pie, 0, lado - 21, lado, 16, 14, Kit.CLARO, "centro")
 	end
 	if elegida == id then
 		Kit.pieza(b, "Eleccion", -4, -4, lado + 8, lado + 8, Kit.ORO)
@@ -91,7 +94,6 @@ function Heroe.pintar(ctx: Kit.Ctx)
 		return table.concat(t, "|")
 	end, function(f, l, sw, sh)
 		Kit.pieza(f, "Losa", 0, 0, sw, sh)
-		Kit.pieza(f, "Musgo", 6, 4)
 		local y0 = math.max(20, (sh - 238) / 2)
 		-- arma y poder
 		local nuevo = puesto()
@@ -130,7 +132,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			casilla(f, "runa" .. i, 16 + (i - 1) * 68, y0 + 172, 64, {
 				icono = if runa then Iconos.runa(jefe) elseif i > abiertos then "Candado" else "RunaPiedra",
 				modo = if runa then nil elseif i > abiertos then nil else "silueta", color = if runa then runa.color else nil,
-				nivel = if runa then Runas.romano(num("Runa_" .. jefe)) else nil,
+				nivel = if runa then Runas.romano(num("Runa_" .. jefe)) else nil, pie = if i > abiertos then `Nivel {Config.RanurasRuna[i]}` else nil,
 			}, function()
 				elegir("runa" .. i)
 			end)
@@ -156,7 +158,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				end
 			end)
 			Kit.pieza(nicho, "Pedestal", aw / 2 - 72, sh - 28 - 66)
-			local vista = Vista3D.heroe(l, nicho, 4, 4, aw - 8, sh - 28 - 22)
+			local vista = Vista3D.heroe(l, nicho, 4, 6, aw - 8, sh - 28 - 46)
 			if not vista then -- todavía no hay personaje: su dibujo
 				Kit.icono(nicho, "Cabeza", aw / 2 - 32, sh - 28 - 124, 64)
 			end
@@ -210,8 +212,10 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				Kit.pieza(f, "Hueco", 14, y, sw - 28, alto - 4)
 				Kit.icono(f, if nombre == "Arma" then "Fuerza" else nombre, 18, y + (alto - 4 - 32) / 2, 32)
 				Kit.texto(f, info.nombre, 56, y + (alto - 4) / 2 - 20, 90, 20, 20, Kit.BLANCO)
-				Kit.texto(f, info.texto, 56, y + (alto - 4) / 2, sw - 28 - 56 - 60, 15, 14, Kit.TENUE)
-				Kit.arcade(f, tostring(valor), sw - 14 - 58 - 70, y + (alto - 4) / 2 - 18, 64, 16, Kit.BLANCO, "der")
+				-- lo corto; la explicación entera está en la ayuda «?»
+				local corto = string.gsub(string.gsub(info.texto, "%s*%(.*", ""), " y .*", "")
+				Kit.texto(f, corto, 56, y + (alto - 4) / 2 + 1, sw - 28 - 56 - 60, 17, 14, Kit.TENUE)
+				Kit.arcade(f, tostring(valor), sw - 14 - 58 - 70, y + (alto - 4) / 2 - 17, 64, 16, Kit.ORO_CLARO, "der")
 				local puede = puntos > 0 and valor < Config.TopeAtributo
 				local b = Kit.boton(f, if puede then "Verde" else "Apagado", sw - 14 - 56, y + (alto - 4 - 46) / 2, 54, 46, function()
 					Remotos.SubirAtributo:FireServer(nombre)
@@ -270,7 +274,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 						table.insert(opciones, {
 							icono = Iconos.runa(jefe), modo = if nivel > 0 then nil else "apagado", color = if nivel > 0 then runa.color else nil, marca = donde == i,
 							nombre = if nivel > 0 then Runas.titulo(jefe, nivel) else runa.nombre,
-							texto = if nivel == 0 then `La suelta: {Config.Enemigos[jefe].nombre}` elseif donde > 0 and donde ~= i then `En el lugar {donde} · {Runas.texto(jefe, nivel)}` else Runas.texto(jefe, nivel),
+							texto = if nivel == 0 then `La suelta: {Config.Enemigos[jefe].nombre}` elseif donde == i then "Puesta · toca para quitarla" elseif donde > 0 then `En el lugar {donde} · {Runas.texto(jefe, nivel)}` else Runas.texto(jefe, nivel),
 							tocar = if nivel == 0 then nil else function()
 								if donde == i then
 									Remotos.Runa:FireServer(i, "") -- la quitas

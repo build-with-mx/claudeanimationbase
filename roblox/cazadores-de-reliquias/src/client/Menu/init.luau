@@ -40,6 +40,7 @@ for _, lista in { GRANDES, CHICAS } do
 		table.insert(ORDEN, p[1])
 	end
 end
+local TITULOS: { [string]: string } = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Secretos = "SECRETOS", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
 -- Los nombres de antes (los usan la forja, el altar y la tienda del refugio) y a dónde llevan hoy.
 local ANTES: { [string]: string } = {
 	Mejoras = "Reliquias", Poderes = "Reliquias", Equipo = "Heroe", Exclusivos = "Tienda", Probabilidades = "Jefes", ["Botín"] = "Jefes", ["Guía"] = "Guia", ["Héroe"] = "Heroe",
@@ -180,6 +181,10 @@ local function cerrarAyuda()
 	if ayuda then
 		ayuda:Destroy()
 		ayuda = nil
+		local p = pagina
+		if p then
+			p.marco.Visible = true
+		end
 	end
 end
 local ir: (a: string, dato: any?) -> ()
@@ -228,6 +233,17 @@ local function abrirPagina(dato: any?)
 		end,
 	}
 	PESTANAS[pestana].pintar(ctx)
+	-- El nombre de la pestaña, en una placa montada sobre la orilla.
+	local nombre = TITULOS[pestana]
+	local ancho = (utf8.len(nombre) or #nombre) * 16 + 22
+	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 8, ancho + 4, 28)
+	l.al(function()
+		placa:Destroy()
+	end)
+	placa.Name = "Titulo"
+	placa.ZIndex = 5
+	Kit.pieza(placa, "LosaLisa", 0, 0, ancho + 4, 28)
+	Kit.arcade(placa, nombre, 0, 6, ancho + 4, 16, Kit.ORO, "centro")
 end
 function ir(a: string, dato: any?)
 	local nueva = ANTES[a] or a
@@ -249,25 +265,35 @@ local function abrirAyuda()
 		return
 	end
 	local lineas = PESTANAS[pestana].ayuda()
-	local w, h = math.min(plano.w - 90, 620), plano.h - 16
-	local f = Kit.caja(r, plano.x + 66 + (plano.w - 66 - w) / 2, plano.y + 8, w, h)
+	-- Ocupa el lugar de la página (que se esconde mientras tanto: así nada de abajo se toca ni se elige con la cruceta).
+	local w, h = plano.w - 66, plano.h
+	local f = Kit.caja(r, plano.x + 66, plano.y, w, h)
 	f.Name = "Ayuda"
 	f.ZIndex = 30
 	ayuda = f
+	local p = pagina
+	if p then
+		p.marco.Visible = false
+	end
 	Kit.pieza(f, "Pergamino", 0, 0, w, h)
 	local alto = 14
 	for _, t in lineas do
-		alto += Kit.renglones(t, w - 60, 18) * 19 + 7
+		alto += Kit.renglones(t, w - 66, 18) * 20 + 7
 	end
-	local lista = Kit.lista(f, 22, 16, w - 36, h - 78, alto)
+	local lista = Kit.lista(f, 26, 26, w - 44, h - 96, alto)
 	local y = 0
 	for _, t in lineas do
-		local n = Kit.renglones(t, w - 60, 18)
+		local n = Kit.renglones(t, w - 66, 18)
 		Kit.pieza(lista, "Glifo4", 0, y + 1, 18, 18, Kit.CAFE)
-		Kit.texto(lista, t, 24, y, w - 66, n * 19, 18, Kit.CAFE, nil, true)
-		y += n * 19 + 7
+		Kit.texto(lista, t, 24, y, w - 66, n * 20, 18, Kit.CAFE, nil, true)
+		y += n * 20 + 7
 	end
-	local b = Kit.boton(f, "Oro", (w - 180) / 2, h - 58, 180, 46, cerrarAyuda)
+	local b = Kit.boton(f, "Oro", (w - 180) / 2, h - 62, 180, 46, function()
+		cerrarAyuda()
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = botonDe[pestana]
+		end
+	end)
 	b.Name = "CerrarAyuda"
 	Kit.rotulo(b, "ENTENDIDO", Kit.TINTA)
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then

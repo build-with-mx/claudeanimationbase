@@ -153,31 +153,31 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		end
 		-- ----- Las tarjetas -----
 		local lista = Datos.todas()
-		local columnas = math.max(2, math.floor((sw - 28 - 8 + 4) / 100))
+		local columnas = math.max(3, math.floor((sw - 28 - 8 + 4) / 92))
 		local paso = (sw - 28 - 8) / columnas
 		local lienzo = Kit.lista(f, 14, 14, sw - 28, sh - 28, math.ceil(#lista / columnas) * 112 + 4)
 		for k, familia in lista do
 			local fam, rareza = Habilidades.Familias[familia], Datos.reliquias[familia]
-			local x, y = ((k - 1) % columnas) * paso + (paso - 96) / 2, 4 + ((k - 1) // columnas) * 112
-			local t = Kit.tarjeta(l, lienzo, x, y, 96, 108, Kit.colorRareza(rareza), rareza or 0, function()
+			local x, y = ((k - 1) % columnas) * paso + (paso - 88) / 2, 4 + ((k - 1) // columnas) * 112
+			local t = Kit.tarjeta(l, lienzo, x, y, 88, 108, Kit.colorRareza(rareza), rareza or 0, function()
 				elegida, ataque, desde = familia, nil, nil
 				ctx.refrescar()
 			end)
 			t.boton.Name = "Tarjeta_" .. familia
-			Kit.icono(t.boton, familia, 16, 4, 64, if rareza then nil else "silueta")
+			Kit.icono(t.boton, familia, 12, 4, 64, if rareza then nil else "silueta")
 			if rareza then
-				Kit.gema(t.boton, rareza, 62, 2, 32)
-				Kit.arcade(t.boton, `Nv {num("Rel" .. familia)}`, 0, 70, 96, 16, Kit.BLANCO, "centro")
+				Kit.gema(t.boton, rareza, 56, 0, 32)
+				Kit.arcade(t.boton, `Nv{num("Rel" .. familia)}`, 0, 70, 88, 16, Kit.BLANCO, "centro")
 				local pide = num("RelPide" .. familia)
-				Kit.barra(t.boton, 12, 90, 72, 8, fam.color, if pide > 0 then num("RelExp" .. familia) / pide else 1)
+				Kit.barra(t.boton, 10, 90, 68, 8, fam.color, if pide > 0 then num("RelExp" .. familia) / pide else 1)
 				if Datos.esActual(familia) then
 					Kit.pieza(t.boton, "Palomita", 6, 6)
 				end
 			else
-				Kit.pieza(t.boton, "Duda", 39, 76, nil, nil, Kit.APAGADO)
+				Kit.pieza(t.boton, "Duda", 35, 76, nil, nil, Kit.APAGADO)
 			end
 			if familia == elegida then
-				Kit.pieza(t.boton, "Eleccion", -4, -4, 104, 116, Kit.ORO)
+				Kit.pieza(t.boton, "Eleccion", -4, -4, 96, 116, Kit.ORO)
 			end
 			Kit.cascada(t.boton, k)
 		end

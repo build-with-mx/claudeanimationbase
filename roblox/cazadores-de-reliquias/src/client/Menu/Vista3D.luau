@@ -102,6 +102,34 @@ local function montar(l: Kit.Limpia, padre: Instance, x: number, y: number, w: n
 	}
 end
 
+-- Dónde poner la cámara para que quepa entero: el centro de la caja que lo envuelve y a qué distancia (campo de visión de 30°).
+local function encuadre(piezas: { Instance }, w: number, h: number, holgura: number): (Vector3?, number)
+	local desde, hasta = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, p in piezas do
+		if p:IsA("BasePart") and p.Transparency < 0.9 then
+			local m = p.Size / 2
+			for sx = -1, 1, 2 do
+				for sy = -1, 1, 2 do
+					for sz = -1, 1, 2 do
+						local q = p.CFrame * Vector3.new(m.X * sx, m.Y * sy, m.Z * sz)
+						for k, v in { q.X, q.Y, q.Z } do
+							desde[k], hasta[k] = math.min(desde[k], v), math.max(hasta[k], v)
+						end
+					end
+				end
+			end
+		end
+	end
+	if hasta[1] < desde[1] then
+		return nil, 0
+	end
+	local centro = Vector3.new((desde[1] + hasta[1]) / 2, (desde[2] + hasta[2]) / 2, (desde[3] + hasta[3]) / 2)
+	local medioAlto = (hasta[2] - desde[2]) / 2
+	local medioAncho = math.max(hasta[1] - desde[1], hasta[3] - desde[3]) / 2
+	local lejos = math.max(medioAlto, medioAncho * h / w) / math.tan(math.rad(15)) * holgura + medioAncho
+	return centro, lejos
+end
+
 -- Tu personaje como está ahora mismo: con su arma en la mano y su equipo. nil si todavía no hay personaje.
 function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number): Vista?
 	local c = yo.Character
@@ -117,11 +145,22 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 		return nil
 	end
 	limpiar(copia)
+	-- se mide el cuerpo (lo que queda junto a su centro); la holgura es para lo que lleva en la mano
+	local cuerpo: { Instance } = {}
+	for _, p in copia:GetDescendants() do
+		if p:IsA("BasePart") and (p.Position - raiz.Position).Magnitude < 4 and p.Size.Magnitude < 7 then
+			table.insert(cuerpo, p)
+		end
+	end
+	local centro, lejos = encuadre(cuerpo, w, h, 1.12)
+	if not centro then
+		copia:Destroy()
+		return nil
+	end
 	-- De frente: la cámara empieza delante de él, un poco de lado.
 	local mira = raiz.CFrame.LookVector
 	local frente = math.deg(math.atan2(mira.X, mira.Z)) + 22
-	local centro = raiz.Position + Vector3.new(0, 0.35, 0)
-	return montar(l, padre, x, y, w, h, copia, centro, 13.5 * math.max(1, (h / w) / 1.45), 1.2, frente)
+	return montar(l, padre, x, y, w, h, copia, centro, lejos, 1.2, frente)
 end
 
 -- Un arma (o lo que forma un poder) sola, flotando. nil si su modelo todavía no llega: quien llama enseña su icono.
@@ -130,7 +169,7 @@ function Vista3D.reliquia(l: Kit.Limpia, padre: Instance, x: number, y: number, 
 	base.Name = "Base"
 	base.Anchored, base.Transparency = true, 1
 	base.Size = Vector3.one * 0.2
-	base.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(-35)) -- ladeada, con la punta hacia arriba
+	base.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(-68)) -- acostada, con la punta un poco hacia arriba
 	local ok, m = pcall(Modelos.reliquia, base, CFrame.new(), familia, rareza, despierta, nil)
 	if not ok or not m then
 		base:Destroy()
@@ -140,23 +179,12 @@ function Vista3D.reliquia(l: Kit.Limpia, padre: Instance, x: number, y: number, 
 	base.Parent = caja
 	m.Parent = caja
 	limpiar(caja)
-	-- Qué tanto mide, para encuadrarla.
-	local desde, hasta = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") and p.Transparency < 1 then
-			local r, c = p.Size.Magnitude / 2, p.Position
-			for k, v in { c.X, c.Y, c.Z } do
-				desde[k], hasta[k] = math.min(desde[k], v - r), math.max(hasta[k], v + r)
-			end
-		end
-	end
-	if hasta[1] < desde[1] then
+	local centro, lejos = encuadre(m:GetDescendants(), w, h, 0.95)
+	if not centro then
 		caja:Destroy()
 		return nil
 	end
-	local centro = Vector3.new((desde[1] + hasta[1]) / 2, (desde[2] + hasta[2]) / 2, (desde[3] + hasta[3]) / 2)
-	local mide = math.sqrt((hasta[1] - desde[1]) ^ 2 + (hasta[2] - desde[2]) ^ 2 + (hasta[3] - desde[3]) ^ 2)
-	return montar(l, padre, x, y, w, h, caja, centro, mide * 1.25 + 1, mide * 0.12, 180)
+	return montar(l, padre, x, y, w, h, caja, centro, lejos, lejos * 0.08, 180)
 end
 
 return Vista3D

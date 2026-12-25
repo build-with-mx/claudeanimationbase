@@ -32,7 +32,7 @@ revisar("Ana y Beto las ven puestas", modelos(a) >= 3 and modelos(b) >= 3, `{mod
 local gorra = a.Character.Gorra.Handle
 revisar("El casco tapa la gorra", gorra.d.loc and gorra.d.loc[a] and gorra.d.loc[a].Transparency == 1)
 -- desde el menú, como una persona
-M.pulsar(a, "Menu") M.avanzar(0.2) M.tocar(a, "Equipo") M.avanzar(0.2)
+M.pulsar(a, "Menu") M.avanzar(0.2) M.tocarNombre(a, "Heroe") M.avanzar(0.2) M.tocarNombre(a, "Casilla_cabeza") M.avanzar(0.2)
 M.remoto(a, "Ponerse", "cabeza", "") M.remoto(a, "Ponerse", "x", "") M.avanzar(0.6)
 revisar("Se puede quitar", atr(a, "Puesto_cabeza") == "" and hum(a).MaxHealth == 100 and hum(a).Health <= 100 and (gorra.d.loc[a] == nil or gorra.d.loc[a].Transparency == 0))
 M.lanzarEn("servidor", function() for _ = 1, 40 do J.premioJefe(a, "JefePiedra") end end) M.avanzar(0.6)

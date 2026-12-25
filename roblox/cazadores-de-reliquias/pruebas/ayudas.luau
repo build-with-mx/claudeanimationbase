@@ -9,7 +9,7 @@ local a = M.entrar("Ana") robot(a) M.avanzar(3)
 local e = J.estado(a)
 local function p() return e.partida end
 local function enMano() local t = a.Character and a.Character:FindFirstChildOfClass("Tool") return t and t.Name or "" end
-local function abrir() M.pulsar(a, "Menu") M.avanzar(0.4) return M.tocar(a, "Pruebas") end
+local function abrir() M.pulsar(a, "Menu") M.avanzar(0.4) return M.tocarNombre(a, "Pruebas") end
 
 revisar("En Studio el menú trae la pestaña Pruebas", abrir())
 M.avanzar(0.4)
@@ -18,8 +18,8 @@ local bien, malas = 0, {}
 for _, f in Habilidades.Orden do
 	local x = Habilidades.Familias[f]
 	if not a.PlayerGui.Reliquias.Enabled then M.avanzar(1) end
-	M.tocar(a, `{x.icono} {x.corto}`) M.avanzar(0.15)
-	M.tocar(a, `🎁 Dame {x.icono} {x.corto} así`) M.avanzar(0.5)
+	M.tocarNombre(a, x.corto) M.avanzar(0.15)
+	M.tocarNombre(a, `Dame {x.corto} así`) M.avanzar(0.5)
 	local lleva = if x.tipo == "arma" then p().arma else p().poder
 	if lleva == f and p().reliquias[f] == 8 and p().abiertos[f] == 4 and table.concat(p().reworks[f]) == "2222" and string.find(enMano(), x.corto, 1, true) then bien += 1 else table.insert(malas, f) end
 	abrir() M.avanzar(0.3)
@@ -131,9 +131,9 @@ for _, f in { "Hielo", "Espada", "Cosmos" } do
 end
 revisar("Muere con la animación elegida y vuelve a aparecer", muertes == 3 and #caidas == 3, muertes .. "/" .. #caidas)
 -- runas: un toque sube un nivel y el otro botón las quita
-abrir() M.avanzar(0.3) M.tocar(a, "🪨 Runa de Roca") M.avanzar(0.3) M.tocar(a, "🪨 Runa de Roca I") M.avanzar(0.3)
+abrir() M.avanzar(0.3) M.tocarNombre(a, "Runa de Roca") M.avanzar(0.3) M.tocarNombre(a, "Runa de Roca I") M.avanzar(0.3)
 revisar("El botón de cada runa la da y la sube", p().runas.JefePiedra == 2, p().runas.JefePiedra)
-M.tocar(a, "🧹 Quitar mis runas") M.avanzar(0.3)
+M.tocarNombre(a, "Quitar mis runas") M.avanzar(0.3)
 revisar("El otro las quita todas", next(p().runas) == nil and atr(a, "Runa_JefePiedra") == 0)
 M.pulsar(a, "Menu") M.avanzar(0.3)
 -- cofres y de cero

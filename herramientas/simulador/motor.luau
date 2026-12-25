@@ -1558,7 +1558,10 @@ function M.dedo(j, x, y)
 	end)
 	return {
 		boton = boton,
-		mover = function(px, py) d.Position, d.UserInputState = v3(px, py - 58, 0), Enum.UserInputState.Change end,
+		mover = function(px, py)
+			d.Position, d.UserInputState = v3(px, py - 58, 0), Enum.UserInputState.Change
+			M.lanzarEn(j, function() uis.InputChanged:FireAqui(d, procesado) end)
+		end,
 		soltar = function(sorbido) -- sorbido: la palanca de caminar se queda con el aviso si el dedo se movió
 			d.UserInputState = Enum.UserInputState.End
 			M.lanzarEn(j, function()
@@ -1604,7 +1607,7 @@ function M.tocar(j, texto)
 		for _, x in j.PlayerGui:GetDescendants() do
 			local es = x.d.clase == "TextButton" and string.find(x.Text, texto, 1, true) ~= nil
 			if vez == 2 and x.d.clase == "TextButton" then
-				for _, h in x:GetChildren() do es = es or (h.d.clase == "TextLabel" and h.Text == texto) end
+				for _, h in x:GetDescendants() do es = es or (h.d.clase == "TextLabel" and h.Text == texto) end
 			end
 			if es then
 				local ve, y = true, x

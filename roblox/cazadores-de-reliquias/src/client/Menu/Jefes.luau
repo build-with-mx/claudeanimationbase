@@ -88,7 +88,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			Kit.icono(t.boton, if jefe then tipo else "Cofre", 12, 6, 64, if vencido then nil else "silueta")
 			Kit.texto(t.boton, if info then info.nombre else "Cofres", 6, 72, 76, 32, 15, if vencido then Kit.BLANCO else Kit.TENUE, "centro", true)
 			if jefe then
-				Kit.arcade(t.boton, `Nv {jefe.nivel}`, 0, alto - 26, 88, 16, if vencido then Kit.ORO_CLARO else Kit.TENUE, "centro")
+				Kit.arcade(t.boton, `Nv{jefe.nivel}`, 0, alto - 26, 88, 16, if vencido then Kit.ORO_CLARO else Kit.TENUE, "centro")
 			end
 			if tipo == elegido then
 				Kit.pieza(t.boton, "Eleccion", -4, -4, 96, alto + 8, Kit.ORO)
@@ -123,10 +123,12 @@ function Jefes.pintar(ctx: Kit.Ctx)
 		end
 		-- Una fila: dibujo, qué es y, a la derecha, cuánto.
 		local function fila(icono: string, nombre: string, valor: string, color: Color3?, modo: string?)
-			Kit.pieza(lienzo, "Hueco", 0, y, ancho, 36)
-			Kit.icono(lienzo, icono, 4, y + 2, 32, modo)
-			Kit.texto(lienzo, nombre, 42, y + 8, ancho - 42 - #valor * 16 - 12, 20, 18, Kit.BLANCO)
-			Kit.arcade(lienzo, valor, ancho - #valor * 16 - 8, y + 10, #valor * 16, 16, color or Kit.ORO_CLARO, "der")
+			local c = Kit.caja(lienzo, 0, y, ancho, 36)
+			c.Name = "Fila"
+			Kit.pieza(c, "Hueco", 0, 0, ancho, 36)
+			Kit.icono(c, icono, 4, 2, 32, modo)
+			Kit.texto(c, nombre, 42, 8, ancho - 42 - #valor * 16 - 12, 20, 18, Kit.BLANCO)
+			Kit.arcade(c, valor, ancho - #valor * 16 - 8, 10, #valor * 16, 16, color or Kit.ORO_CLARO, "der")
 			y += 39
 		end
 		local function tabla(nombreTabla: string)
@@ -148,18 +150,20 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			Kit.texto(lienzo, info.nombre, 70, y + 2, ancho - 72, 24, 21, colorDe(elegido))
 			Kit.texto(lienzo, `Nivel {jefe.nivel} · {sinEmoji(jefe.zona.nombre)}`, 70, y + 26, ancho - 72, 18, 15, Kit.CLARO)
 			Kit.pieza(lienzo, if vencido then "Palomita" else "Tache", 70, y + 46)
-			Kit.texto(lienzo, if vencido then "Ya lo venciste" else "Aún no lo vences", 94, y + 45, ancho - 96, 18, 15, if vencido then Kit.VERDE else Kit.TENUE)
+			Kit.texto(lienzo, if vencido then "Ya lo venciste" else "Aún no lo vences", 98, y + 46, ancho - 100, 18, 15, if vencido then Kit.VERDE else Kit.TENUE)
 			y += 68
 			if runa then
 				titulo("Su runa")
-				Kit.pieza(lienzo, "Hueco", 0, y, ancho, 62)
-				Kit.icono(lienzo, Iconos.runa(elegido), 4, y + 4, 32, if nivel > 0 then nil else "apagado")
-				Kit.texto(lienzo, if nivel > 0 then Runas.titulo(elegido, nivel) else runa.nombre, 42, y + 3, ancho - 140, 20, 18, if nivel > 0 then runa.color else Kit.BLANCO)
-				Kit.arcade(lienzo, if nivel < Runas.Maximo then pct(reales.runa) else "MAX", ancho - 104, y + 6, 96, 16, Kit.ORO_CLARO, "der")
-				Kit.texto(lienzo, Runas.texto(elegido, math.max(1, nivel)), 42, y + 23, ancho - 48, 17, 14, Kit.CLARO)
-				Kit.texto(lienzo, if nivel >= Runas.Maximo then "Está al máximo: ya no vuelve a salir"
+				local c = Kit.caja(lienzo, 0, y, ancho, 62)
+				c.Name = "Fila"
+				Kit.pieza(c, "Hueco", 0, 0, ancho, 62)
+				Kit.icono(c, Iconos.runa(elegido), 4, 4, 32, if nivel > 0 then nil else "apagado")
+				Kit.texto(c, if nivel > 0 then Runas.titulo(elegido, nivel) else runa.nombre, 42, 3, ancho - 140, 20, 18, if nivel > 0 then runa.color else Kit.BLANCO)
+				Kit.arcade(c, if nivel < Runas.Maximo then pct(reales.runa) else "MAX", ancho - 104, 6, 96, 16, Kit.ORO_CLARO, "der")
+				Kit.texto(c, (if nivel > 0 then "Ahora: " else "Con ella: ") .. Runas.texto(elegido, math.max(1, nivel)), 42, 23, ancho - 48, 17, 14, Kit.CLARO)
+				Kit.texto(c, if nivel >= Runas.Maximo then "Está al máximo: ya no vuelve a salir"
 					elseif nivel == 0 then `Cae {pct(runa.caeBase)} por victoria · si no sale, sube {pct(runa.sube)}`
-					else `Al subir a {Runas.romano(nivel + 1)}: {Runas.texto(elegido, nivel + 1)}`, 42, y + 41, ancho - 48, 17, 14, Kit.TENUE)
+					else `Al subir a {Runas.romano(nivel + 1)}: {Runas.texto(elegido, nivel + 1)}`, 42, 41, ancho - 48, 17, 14, Kit.TENUE)
 				y += 65
 				if nivel > 0 and nivel < Runas.Maximo then
 					Kit.texto(lienzo, `Cae {pct(runa.caeBase)} por victoria · si no sale, sube {pct(runa.sube)}`, 2, y, ancho, 17, 14, Kit.TENUE)

@@ -30,7 +30,7 @@ function Guia.pintar(ctx: Kit.Ctx)
 		Kit.pieza(f, "Losa", 0, 0, w, h)
 		local ancho = w - 44
 		local lienzo = Kit.lista(f, 16, 16, w - 26, h - 32, 10)
-		local y = 0
+		local y = 8
 		local function titulo(t: string)
 			y += 4
 			Kit.texto(lienzo, t, 0, y, ancho, 22, 20, Kit.ORO)

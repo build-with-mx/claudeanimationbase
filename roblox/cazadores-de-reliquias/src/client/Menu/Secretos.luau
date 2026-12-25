@@ -57,13 +57,13 @@ function Secretos.pintar(ctx: Kit.Ctx)
 			Kit.texto(c, if tengo then `{r.nombre} · ya es tuya` else r.nombre, 6, 100, ancho - 12, 17, 15, Kit.CAFE, "centro")
 			local pista = `«{info.pista}»`
 			local renglones = Kit.renglones(pista, ancho - 20, 16)
-			Kit.texto(c, pista, 10, 122, ancho - 20, renglones * 17, 16, Kit.CAFE, "centro", true)
-			local y = math.max(122 + renglones * 17 + 6, h - 24 - 22 - #info.requisitos * 21)
+			Kit.texto(c, pista, 10, 122, ancho - 20, renglones * 18, 16, Kit.CAFE, "centro", true)
+			local y = math.max(122 + renglones * 18 + 8, h - 24 - 26 - #info.requisitos * 23)
 			Kit.texto(c, "Pide:", 10, y, ancho - 20, 18, 16, Kit.TINTA)
 			for k, q in info.requisitos do
 				local ya, tiene = Config.cumple(yo, q)
-				Kit.pieza(c, if ya then "Palomita" else "Tache", 10, y + k * 21 - 1)
-				Kit.texto(c, q.texto .. (if ya or q.valor == 1 then "" else ` ({tiene})`), 34, y + k * 21, ancho - 40, 18, 15, Kit.TINTA)
+				Kit.pieza(c, if ya then "Palomita" else "Tache", 10, y + k * 23)
+				Kit.texto(c, q.texto .. (if ya or q.valor == 1 then "" else ` ({tiene})`), 38, y + k * 23, ancho - 44, 20, 15, Kit.TINTA)
 			end
 			Kit.cascada(c, i * 2)
 		end

@@ -67,7 +67,7 @@ function Tienda.pintar(ctx: Kit.Ctx)
 		end
 		for i, x in lista do
 			local cx, cy = 16 + ((i - 1) % columnas) * paso, 16 + ((i - 1) // columnas) * alto
-			local ver = Kit.zona(f, cx + 2, cy, paso - 4, 78, function()
+			local ver = Kit.zona(f, cx + 2, cy, paso - 4, math.min(78, alto - 52), function()
 				vista = x.id
 				ctx.refrescar()
 			end)

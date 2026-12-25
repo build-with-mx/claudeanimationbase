@@ -51,6 +51,7 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 			local paso = (ancho + 4) / columnas
 			for i, c in celdas do
 				local b = Kit.boton(lienzo, c[2], ((i - 1) % columnas) * paso, y + ((i - 1) // columnas) * 50, paso - 4, 46, c[3])
+				b.Name = c[1]
 				Kit.rotuloChico(b, c[1], if columnas >= 7 then 14 else 16)
 			end
 			y += math.ceil(#celdas / columnas) * 50 + 6
@@ -134,7 +135,8 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 		for _, jefe in Config.OrdenJefes do
 			local runa = Runas.Todas[jefe]
 			if runa then
-				table.insert(celdas, { `{runa.nombre} {Runas.romano(num("Runa_" .. jefe))}`, "Piedra", function()
+				local nivel = num("Runa_" .. jefe)
+				table.insert(celdas, { if nivel > 0 then `{runa.nombre} {Runas.romano(nivel)}` else runa.nombre, "Piedra", function()
 					pedir("runa", jefe)
 				end })
 			end
