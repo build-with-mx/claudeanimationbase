@@ -47,6 +47,20 @@ local TIRAS: { [string]: Enum.ParticleFlipbookMode } = { Llama = CICLO, LlamaTin
 	FxCristal = CICLO, FxArcos = CICLO, FxOrbe = CICLO, FxRemolino = CICLO, FxEscarabajo = CICLO, FxAlma = CICLO, FxPluma = CICLO, FxPetalo = CICLO,
 	FxRoca = CICLO, FxGlifos = CICLO, FxCuadritos = CICLO, FxGeiser = UNA,
 }
+-- Las estampas `Est<Familia><Qué>` son a todo color: se pintan en grande y tapan lo de atrás (client/Vfx, `Vfx.dibujo`). Según lo que son:
+-- cuántos puntos mide cada cuadro en su hoja de 4×4 y si da vueltas o pasa una sola vez.
+local ESTAMPAS: { [string]: { lado: number, ciclo: boolean } } = {
+	Estalla = { lado = 128, ciclo = false }, Brota = { lado = 128, ciclo = false }, Tajo = { lado = 128, ciclo = false }, Onda = { lado = 128, ciclo = false },
+	Aura = { lado = 96, ciclo = true }, Bola = { lado = 96, ciclo = true }, Llama = { lado = 96, ciclo = true }, Cometa = { lado = 128, ciclo = true },
+}
+local function queEs(nombre: string): string?
+	return if string.sub(nombre, 1, 3) == "Est" then string.match(nombre, "%u%l+$") else nil
+end
+function Imagenes.estampa(nombre: string): { lado: number, ciclo: boolean }?
+	local que = queEs(nombre)
+	return if que then ESTAMPAS[que] else nil
+end
+
 local SUELTAS = { FxGlifos = true, FxCuadritos = true } -- no son animaciones: son 16 dibujos y cada partícula se queda con uno
 
 local FUEGO, HUMO = "rbxasset://textures/particles/fire_main.dds", "rbxasset://textures/particles/smoke_main.dds"
@@ -60,8 +74,10 @@ function Imagenes.poner(e: ParticleEmitter, nombre: string): boolean
 		return false
 	end
 	e.Texture = id
-	local modo = TIRAS[nombre]
+	local que = queEs(nombre)
+	local modo = if que == "Bocanada" or que == "Estela" then UNA else TIRAS[nombre]
 	if modo then
+		e.FlipbookBlendFrames = false -- de un cuadro al otro de golpe, como todo pixel art
 		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 		e.FlipbookMode = modo
 		if modo == CICLO then

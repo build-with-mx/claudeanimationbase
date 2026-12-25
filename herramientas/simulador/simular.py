@@ -70,8 +70,8 @@ def cielos() -> str:
 
 
 def efectos() -> str:
-    """Los dibujos de los ataques (Fx…) que haya en .herramientas/imagenes."""
-    hay = sorted(f.stem for f in (RAIZ / ".herramientas/imagenes").glob("Fx*.png"))
+    """Los dibujos de los ataques (Fx… y las estampas Est…) que haya en .herramientas/imagenes."""
+    hay = sorted(f.stem for f in (RAIZ / ".herramientas/imagenes").glob("Fx*.png")) + sorted(f.stem for f in (RAIZ / ".herramientas/imagenes").glob("Est*.png"))
     return "M.EFECTOS = { " + ", ".join(f'"{c}"' for c in hay) + " }\n"
 
 

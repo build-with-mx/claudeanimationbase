@@ -109,6 +109,7 @@ function componer(W,H,s,cam,filtros){const n=filtros.length,k=W+'x'+H+'/'+n;
 // Luz con textura (partículas, vigas y estelas). luz = LightEmission: 0 tapa lo de atrás, 1 se suma. El brillo puede pasar de 1.
 const blanca=(()=>{const c=document.createElement('canvas');c.width=c.height=4;const k=c.getContext('2d');k.fillStyle='#fff';k.fillRect(0,0,4,4);const x=new T.CanvasTexture(c);x.colorSpace=T.SRGBColorSpace;return x})();
 const suaves=new Map(),suave=n=>{if(!suaves.has(n)){const t=pintadas[n].clone();t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;suaves.set(n,t)}return suaves.get(n)};
+const nitidos=new Map(),nitido=n=>{if(!nitidos.has(n)){const t=pintadas[n].clone();t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;nitidos.set(n,t)}return nitidos.get(n)}; // las estampas: cuadritos a filo
 const cachos=new Map(),luzMat=(t,luz)=>{const k=t.uuid+'/'+luz.toFixed(2);if(!cachos.has(k))cachos.set(k,new T.ShaderMaterial({uniforms:{m:{value:t},luz:{value:luz}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
  vertexShader:'attribute vec4 tono;varying vec4 c;varying vec2 u;void main(){c=tono;u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform sampler2D m;uniform float luz;varying vec4 c;varying vec2 u;void main(){vec4 t=texture2D(m,u);float a=t.a*c.a;gl_FragColor=vec4(t.rgb*c.rgb*a,a*(1.-luz));}'}));return cachos.get(k)};
@@ -122,17 +123,18 @@ const tira=(s,v,ojo)=>{const P=v.p.map(q=>new T.Vector3(q[0],q[1],q[2])),pos=[],
  for(let i=0;i<P.length-1;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
  malla4(s,pos,uv,col,idx,luzMat(v.dibujo&&pintadas[v.dibujo]?suave(v.dibujo):blanca,Math.max(0,Math.min(1,v.luz))),4)};
 const particulas=(s,grupos,cam,ojo,claridad)=>{const R=new T.Vector3(),U=new T.Vector3(),F=new T.Vector3();cam.matrixWorld.extractBasis(R,U,F);const ARR=new T.Vector3(0,1,0),todas=[];
- for(const g of grupos){const mat=luzMat(g.dibujo&&pintadas[g.dibujo]?suave(g.dibujo):g.cuadro?cuadrito:tex,Math.max(0,Math.min(1,g.luz))),k=g.brillo*(1+(claridad-1)*g.influye)*(g.humo?.6:1);
-  for(const q of g.l){const p=new T.Vector3(q[0],q[1],q[2]);todas.push([p.clone().sub(ojo).dot(F)+g.z,mat,g,q,p,k])}}
+ for(const g of grupos){const mat=luzMat(g.dibujo&&pintadas[g.dibujo]?(g.casilla?nitido:suave)(g.dibujo):g.cuadro?cuadrito:tex,Math.max(0,Math.min(1,g.luz))),k=g.brillo*(1+(claridad-1)*g.influye)*(g.humo?.6:1);
+  for(const q of g.l){const p=new T.Vector3(q[0],q[1],q[2]);todas.push([p.clone().sub(ojo).dot(F)+g.z-(g.ejes?60:0),mat,g,q,p,k])}}
  todas.sort((a,b)=>a[0]-b[0]);let orden=5;
  for(let i=0;i<todas.length;){const mat=todas[i][1],pos=[],uv=[],col=[],idx=[];
   for(;i<todas.length&&todas[i][1]===mat;i++){const[,,g,q,p,k]=todas[i],vel=new T.Vector3(q[3],q[4],q[5]),rapido=vel.lengthSq()>1e-8;let X=R,Y=U;const haciaOjo=ojo.clone().sub(p),d=haciaOjo.length();haciaOjo.normalize();
-   if(g.mira==='FacingCameraWorldUp'){Y=ARR;X=ARR.clone().cross(haciaOjo).normalize()}
+   if(g.ejes){X=new T.Vector3(...g.ejes[0]);Y=new T.Vector3(...g.ejes[1])}
+   else if(g.mira==='FacingCameraWorldUp'){Y=ARR;X=ARR.clone().cross(haciaOjo).normalize()}
    else if(g.mira==='VelocityParallel'&&rapido){X=vel.clone().normalize();Y=haciaOjo.clone().cross(X).normalize()}
    else if(g.mira==='VelocityPerpendicular'&&rapido){const N=vel.clone().normalize();X=(Math.abs(N.y)>.9?new T.Vector3(1,0,0):ARR.clone().cross(N)).normalize();Y=N.clone().cross(X)}
    let t=q[6]/2;if(g.z){p.addScaledVector(haciaOjo,g.z);t*=Math.max(.05,(d-g.z)/d)}
-   const e=Math.pow(2,q[7]),w=t/e,h=t*e,a=-q[8]*Math.PI/180,co=Math.cos(a),se=Math.sin(a),c=lin([q[9],q[10],q[11]]).map(x=>x*k),n=g.n,cx=q[13]%n,cy=Math.floor(q[13]/n),b=pos.length/3;
-   for(const[x,y,u,v]of[[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){const px=x*w*co-y*h*se,py=x*w*se+y*h*co;pos.push(p.x+X.x*px+Y.x*py,p.y+X.y*px+Y.y*py,p.z+X.z*px+Y.z*py);uv.push((cx+u)/n,1-(cy+1-v)/n);col.push(...c,q[12])}
+   const e=Math.pow(2,q[7]),w=t/e,h=t*e,a=-q[8]*Math.PI/180,co=Math.cos(a),se=Math.sin(a),c=lin([q[9],q[10],q[11]]).map(x=>x*k),n=g.n,cx=q[13]%n,cy=Math.floor(q[13]/n),b=pos.length/3,I=g.casilla&&pintadas[g.dibujo].image,[ox,oy,ow,oh]=g.casilla||[];
+   for(const[x,y,u,v]of[[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){const px=x*w*co-y*h*se,py=x*w*se+y*h*co;pos.push(p.x+X.x*px+Y.x*py,p.y+X.y*px+Y.y*py,p.z+X.z*px+Y.z*py);I?uv.push((ox+u*ow)/I.width,1-(oy+(1-v)*oh)/I.height):uv.push((cx+u)/n,1-(cy+1-v)/n);col.push(...c,q[12])}
    idx.push(b,b+1,b+2,b,b+2,b+3)}
   malla4(s,pos,uv,col,idx,mat,orden++)}};
 window.dibujar=f=>{

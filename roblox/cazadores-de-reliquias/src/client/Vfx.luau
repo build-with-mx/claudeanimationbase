@@ -520,6 +520,159 @@ function Vfx.prende(base: BasePart, lugar: CFrame, que: string, m: Motas)
 	end
 end
 
+-- ===== Estampas =====
+-- Dibujos grandes de pixel art a todo color (imágenes Est…, con su contorno): miran a la cámara y TAPAN lo de atrás, así que se leen igual
+-- sobre el pasto de día que de noche. Van en letreros y no en partículas porque ahí cada cuadrito sale nítido, el ritmo lo decide el
+-- ataque y un celular con poca memoria no les apaga la animación.
+export type Estampa = {
+	pie: boolean?, -- `pos` es donde pisa; si no, su centro
+	z: number?, -- studs que se adelanta hacia la cámara
+	crece: { number }?, alfa: { number }?, -- tamaño (en veces `tam`) y transparencia a lo largo de su vida
+	giro: number?, espejo: boolean?, -- grados (positivo = como el reloj) y volteada de lado
+	brillo: number?, sube: number?, -- studs por segundo hacia arriba
+	ritmo: number?, -- las que pasan una vez: menos de 1 = arrancan rápido y se quedan más al final
+	veces: number?, -- las que dan vueltas: cuadros por segundo
+	sigue: (() -> Vector3)?, -- dónde está ahora aquello a lo que va pegada
+	cabe: number?, -- lo más que puede medir, en veces su distancia a la cámara
+	color: Color3?,
+	cae: Vector3?, -- hacia dónde vuela: el dibujo gira para que su lado de abajo vaya por delante
+	gira: number?, -- las tendidas: radianes que da mientras dura
+}
+type Letrero = { p: Part, g: LayerCollector, l: ImageLabel, libre: boolean, turno: number }
+local letreros: { [string]: { Letrero } } = { DePie = {}, Tendida = {} }
+local ESTAMPAS = { DePie = 40, Tendida = 14 } -- a la vez; las que no caben no se dibujan
+local function letrero(modo: string): Letrero?
+	local lista = letreros[modo]
+	for _, x in lista do
+		if x.libre then
+			return x
+		end
+	end
+	if #lista >= ESTAMPAS[modo] then
+		return nil
+	end
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, false, false, false, false, 1
+	p.Size = Vector3.one * 0.05
+	local g: LayerCollector
+	if modo == "DePie" then
+		local b = Instance.new("BillboardGui")
+		b.LightInfluence, b.ClipsDescendants, b.Adornee = 0, false, p
+		g = b
+	else
+		local s = Instance.new("SurfaceGui")
+		s.LightInfluence, s.Face, s.Adornee = 0, Enum.NormalId.Top, p
+		s.SizingMode, s.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(512, 512)
+		g = s
+	end
+	g.Name, g.Enabled = "Estampa", false
+	local l = Instance.new("ImageLabel")
+	l.BackgroundTransparency, l.BorderSizePixel, l.Size = 1, 0, UDim2.fromScale(1, 1)
+	l.ResampleMode = Enum.ResamplerMode.Pixelated
+	l.Parent = g
+	g.Parent = p
+	p.Parent = deposito
+	local x: Letrero = { p = p, g = g :: LayerCollector, l = l, libre = true, turno = 0 }
+	table.insert(lista, x)
+	return x
+end
+local function enCurva(l: { number }, f: number): number
+	local i = f * (#l - 1)
+	local n = math.min(math.floor(i), #l - 2)
+	return if #l == 1 then l[1] else l[n + 1] + (l[n + 2] - l[n + 1]) * (i - n)
+end
+local function nada() end
+-- Va pasando los cuadros de `x` y lo acomoda en cada uno. Devuelve cómo quitarlo antes de tiempo.
+local function pasar(x: Letrero, id: string, info: { lado: number, ciclo: boolean }, t: number, o: Estampa, acomoda: (number) -> ()): () -> ()
+	local l, lado = x.l, info.lado
+	x.turno += 1
+	local turno = x.turno
+	x.libre = false
+	l.Image, l.ImageColor3, l.Rotation = id, o.color or BLANCO, o.giro or 0
+	l.ImageRectSize = Vector2.new(if o.espejo then -lado else lado, lado)
+	local alfa, ritmo, veces = o.alfa, o.ritmo or 0.85, o.veces or 14
+	local antes, empieza = -1, azar:NextInteger(0, 15)
+	local function quita()
+		if x.turno == turno and not x.libre then
+			x.g.Enabled = false
+			x.libre = true
+		end
+	end
+	durante(t, function(f)
+		if x.turno ~= turno or x.libre then
+			return
+		elseif f >= 1 then
+			quita()
+			return
+		end
+		local n = if info.ciclo then (empieza + math.floor(f * t * veces)) % 16 else math.floor(f ^ ritmo * 16)
+		if n ~= antes then
+			antes = n
+			l.ImageRectOffset = Vector2.new((n % 4 + if o.espejo then 1 else 0) * lado, n // 4 * lado)
+		end
+		l.ImageTransparency = if alfa then enCurva(alfa, f) else 0
+		acomoda(f)
+		x.g.Enabled = true
+	end)
+	return quita
+end
+-- `tam` = lo que mide el cuadro entero. Encima de la cámara no se dibuja y cerca de ella se achica: nunca tapa la pantalla.
+function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estampa?): () -> ()
+	local o: Estampa = op or {}
+	local id, info = Imagenes.de(que), Imagenes.estampa(que)
+	local cam = workspace.CurrentCamera
+	local lejos = if cam then (cam.CFrame.Position - pos).Magnitude else 100
+	if not (id and info) or lejos < 6 then
+		return nada
+	end
+	local x = letrero("DePie")
+	local g = x and x.g
+	if not (x and g and g:IsA("BillboardGui")) then
+		return nada
+	end
+	local p, l = x.p, x.l
+	local w = math.min(tam, lejos * (o.cabe or 1))
+	p.CFrame = CFrame.new(pos)
+	g.Brightness = o.brillo or 1.35
+	g.SizeOffset = Vector2.new(0, if o.pie then 0.5 else 0)
+	g.StudsOffset = V(0, 0, o.z or 1)
+	g.Size = UDim2.fromScale(w, w)
+	local crece, sigue, sube, cae = o.crece, o.sigue, o.sube, o.cae
+	return pasar(x, id, info, t, o, function(f)
+		if crece then
+			local k = w * enCurva(crece, f)
+			g.Size = UDim2.fromScale(k, k)
+		end
+		if sigue then
+			p.CFrame = CFrame.new(sigue())
+		elseif sube then
+			p.CFrame = CFrame.new(pos + ARRIBA * sube * f * t)
+		end
+		if cae and cam then
+			local v = cam.CFrame:VectorToObjectSpace(cae)
+			l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
+		end
+	end)
+end
+-- Lo mismo tendido en el piso: ondas que se abren, charcos que hierven. `radio` = lo que alcanza el dibujo.
+function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Estampa?): () -> ()
+	local o: Estampa = op or {}
+	local id, info = Imagenes.de(que), Imagenes.estampa(que)
+	local x = if id and info then letrero("Tendida") else nil
+	local g = x and x.g
+	if not (id and info and x and g and g:IsA("SurfaceGui")) then
+		return nada
+	end
+	local p, crece = x.p, o.crece
+	local base = CFrame.new(pos.X, 0.5, pos.Z) * A(0, math.rad(o.giro or 0), 0)
+	g.Brightness = o.brillo or 1.35
+	return pasar(x, id, info, t, { alfa = o.alfa, ritmo = o.ritmo, veces = o.veces, color = o.color, espejo = o.espejo }, function(f)
+		local k = radio * 2 * if crece then enCurva(crece, f) else 1
+		p.Size = V(k, 0.05, k)
+		p.CFrame = base * A(0, (o.gira or 0) * f, 0)
+	end)
+end
+
 -- ===== Luces de un solo dibujo =====
 -- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de la distancia a la que está.
 local function cabe(pos: Vector3, tam: number, parte: number): number
@@ -1128,12 +1281,16 @@ function Vfx.pide(que: Pedido)
 	for _, nombre in que.dibujos or {} :: { string } do
 		if not pedidos[nombre] then
 			pedidos[nombre] = true
-			if string.sub(nombre, 1, 7) == "FxCinta" or string.sub(nombre, 1, 7) == "FxSello" or LAMINAS[nombre] then -- va en cintas y láminas
+			if string.sub(nombre, 1, 7) == "FxCinta" or string.sub(nombre, 1, 7) == "FxSello" or string.sub(nombre, -6) == "Huella" or LAMINAS[nombre] then -- va en cintas y láminas
 				local x = Instance.new("Beam")
 				x.Texture = Imagenes.de(nombre) or ""
 				table.insert(faltan, x)
 			end
-			if string.sub(nombre, 1, 7) ~= "FxCinta" then
+			if Imagenes.estampa(nombre) then -- va en letreros
+				local x = Instance.new("ImageLabel")
+				x.Image = Imagenes.de(nombre) or ""
+				table.insert(faltan, x)
+			elseif string.sub(nombre, 1, 7) ~= "FxCinta" then
 				table.insert(faltan, emisor(nombre).e)
 			end
 		end

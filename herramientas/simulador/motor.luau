@@ -442,7 +442,7 @@ function M.conMuesca() M.muesca, M.deRoblox = 48, 260 end
 local Inst = { __type = "Instance" }
 local PADRES = {
 	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject", ViewportFrame = "GuiObject", ImageButton = "GuiButton", WorldModel = "Model",
-	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector",
+	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector", SurfaceGui = "LayerCollector",
 }
 -- Los valores de abajo son los que trae cada objeto recién creado con Instance.new, no los que pone Studio al insertarlo.
 -- Comparados con la lista medida de rbx-dom (rbx_dom_lua/src/database.json) y el «Full-API-Dump» oficial, versión 0.751.
@@ -520,7 +520,8 @@ local POR_CLASE = {
 	IntValue = function(p) p.Value = 0 end,
 	Light = function(p) p.Enabled, p.Brightness, p.Range, p.Color = true, 1, 8, BLANCO end,
 	ProximityPrompt = function(p) p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", "" end,
-	BillboardGui = function(p) p.Enabled, p.StudsOffset = true, v3() end,
+	SurfaceGui = function(p) p.Enabled, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.CanvasSize = true, 1, 1, true, v2(800, 600) end,
+	BillboardGui = function(p) p.Enabled, p.StudsOffset, p.SizeOffset, p.Brightness, p.LightInfluence, p.ClipsDescendants = true, v3(), v2(0, 0), 1, 1, true end,
 	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.IsLoaded = 0.5, "", 1, 0, false, false, true end,
 	ParticleEmitter = function(p)
 		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
@@ -2317,6 +2318,23 @@ function M.foto(opciones)
 			table.insert(vigas, tiraDe(x, puntos, x.FaceCamera))
 		elseif clase == "ParticleEmitter" and x.Parent then
 			table.insert(nubes, particulasDe(x, ojo, alcance))
+		elseif clase == "SurfaceGui" and x.Name == "Estampa" and x.Enabled and x.Parent then -- la misma, tendida en el piso (Vfx.tendida)
+			local foto, p = x:FindFirstChildOfClass("ImageLabel"), x.Adornee
+			local de, mide, c, cf = foto.ImageRectOffset, foto.ImageRectSize, foto.ImageColor3, p.CFrame
+			local r, u = cf.RightVector, cf.LookVector
+			if M.imagenes[foto.Image] and foto.ImageTransparency < 0.99 then
+				table.insert(nubes, { dibujo = M.imagenes[foto.Image], casilla = { de.X, de.Y, mide.X, mide.Y }, ejes = { { r.X, r.Y, r.Z }, { u.X, u.Y, u.Z } }, n = 1, luz = 0, brillo = x.Brightness, influye = 0, z = 0, mira = "Tendida",
+					l = { { cf.X, cf.Y + 0.03, cf.Z, 0, 0, 0, p.Size.X, 0, 0, c.R, c.G, c.B, 1 - foto.ImageTransparency, 0 } } })
+			end
+		elseif clase == "BillboardGui" and x.Name == "Estampa" and x.Enabled and x.Parent then -- un dibujo grande dentro del mundo (Vfx.dibujo)
+			local foto = x:FindFirstChildOfClass("ImageLabel")
+			local s, w, h = x.StudsOffset or v3(), x.Size.X.Scale, x.Size.Y.Scale
+			local p = (x.d.p.Adornee or x.Parent).Position + vista.RightVector * s.X + vista.UpVector * (s.Y + x.SizeOffset.Y * h) - vista.LookVector * s.Z
+			local de, mide, c = foto.ImageRectOffset, foto.ImageRectSize, foto.ImageColor3
+			if M.imagenes[foto.Image] and foto.ImageTransparency < 0.99 then
+				table.insert(nubes, { dibujo = M.imagenes[foto.Image], casilla = { de.X, de.Y, mide.X, mide.Y }, n = 1, luz = 0, brillo = x.Brightness, influye = 0, z = 0, mira = "FacingCamera",
+					l = { { p.X, p.Y, p.Z, 0, 0, 0, w, 0, foto.Rotation or 0, c.R, c.G, c.B, 1 - foto.ImageTransparency, 0 } } })
+			end
 		elseif clase == "BillboardGui" and x.Enabled and x.Parent then
 			local de = x.d.p.Adornee or x.Parent
 			local p = if de.d.clase == "Attachment" then mundoDe(de).Position else de.Position
