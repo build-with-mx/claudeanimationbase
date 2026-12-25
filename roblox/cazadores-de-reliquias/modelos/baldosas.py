@@ -541,6 +541,53 @@ MUESTRA = {"Slate": (120, 112, 98), "Cobblestone": (205, 182, 135), "Limestone":
            "Metal": (244, 184, 70), "CorrodedMetal": (149, 107, 69), "Fabric": (122, 16, 22), "Basalt": (88, 79, 95), "Ground": (72, 62, 54), "CrackedLava": (230, 230, 230)}
 
 
+# Agua (material Glacier en el juego): casi blanca, tirando a azul en las sombras; el juego la tiñe con el color de la pieza.
+AGUA = [(.54, .64, .76), (.67, .76, .85), (.79, .86, .915), (.89, .94, .965), (1, 1, 1)]
+
+
+def glacier():
+    """Agua oscura y quieta: manchas grandes y suaves en cuatro tonos y algún reflejo corto. Sin espuma ni crestas (ésas van en Olas.png)."""
+    n = 128
+    L = Lienzo(n, 131, AGUA, 2)
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    X, Y = (X // 2) * 2 + 1, (Y // 2) * 2 + 1          # manchas en cuadros de 2: orillas gordas
+    a = 2 * np.pi / n
+    # ondas largas que dan la vuelta completa (frecuencias enteras): no hay costura
+    f = (np.sin(a * (2 * Y + 9 * np.sin(a * X) + 5 * np.sin(2 * a * X + 1.3)))
+         + 0.8 * np.sin(a * (3 * Y - X) + 2.5 * np.sin(a * 2 * X + 0.6))
+         + 0.6 * np.sin(a * (X + 5 * Y) + 1.9 * np.sin(a * 3 * Y + 2.0) + 0.9)
+         + 0.45 * np.sin(a * (4 * X - 2 * Y) + 2.1))
+    L.t[:] = 2
+    L.t[f > 0.75] = 3
+    L.t[f < -0.55] = 1
+    L.t[f < -1.55] = 0
+    # las manchas más anchas a lo ancho que a lo alto: orillas con dientes cortos
+    for _ in range(46):
+        x, y = L.r.integers(0, n, 2)
+        t = int(L.t[y, x])
+        for i in range(int(L.r.integers(3, 8))):
+            L.pon(x + i, y, t)
+    L.manchas(26, (2, 5), -1)
+    L.manchas(16, (2, 4), 1)
+    L.t = np.clip(L.t, 0, 3)
+    # reflejos: rayitas cortas sobre lo más claro
+    hechos = 0
+    while hechos < 22:
+        x, y = L.r.integers(0, n, 2)
+        if L.t[y, x] != 3:
+            continue
+        w = int(L.r.integers(3, 7))
+        for i in range(w):
+            L.pon(x + i, y, 4)
+        L.pon(x + w, y + 1, 4) if L.r.random() < .4 else None
+        hechos += 1
+    return L
+
+
+TODAS["Glacier"] = glacier
+MUESTRA["Glacier"] = (24, 84, 108)
+
+
 def main():
     SAL.mkdir(parents=True, exist_ok=True)
     pide = sys.argv[1:] or list(TODAS)

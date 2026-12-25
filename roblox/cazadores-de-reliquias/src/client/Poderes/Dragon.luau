@@ -197,7 +197,7 @@ Dragon.ataques = {
 			local c = Vfx.suelo(Vfx.centroDe(d))
 			Vfx.piso("FxOndas", c, r * 0.3, r * 1.1, 0.5, d.color, { brillo = 1.1, alto = 0.56, giro = golpe })
 			Vfx.piso("FxAro", c, r * 0.3, r * 1.12, 0.36, d.color2, { brillo = 1.4 })
-			Vfx.espiral("FxCintaViento", c + ARRIBA * 0.5, r * (0.35 + golpe * 0.25), r * (0.5 + golpe * 0.22), 9 + golpe * 4, 1.1, 2 + math.min(1, d.rework), 3.4, d.color, d.color2, 0.3, { entra = 0.2, brillo = 1.3, corre = -2 })
+			Vfx.espiral(c + ARRIBA * 0.5, r * (0.35 + golpe * 0.25), r * (0.5 + golpe * 0.22), 9 + golpe * 4, 2 + math.min(1, d.rework), 3.4, d.color, d.color2, 0.3, { entra = 0.2 })
 			for i = 1, 5 do
 				local fuera = A(0, i / 5 * math.pi * 2 + golpe, 0).LookVector
 				Vfx.rachas(c + fuera * r * 0.6 + ARRIBA * 2, fuera + ARRIBA * 0.7, 1, 7, 32, 12, d.color)
@@ -313,8 +313,8 @@ function Dragon.explosion(pos: Vector3, radio: number, grande: boolean, c1: Colo
 	local alto = pos + ARRIBA * 2
 	Vfx.fogonazo(alto, radio * 1.5, c1, 0.4)
 	Vfx.rayos(alto, radio * 0.5, radio * 1.6, PALIDO, 0.3)
-	Vfx.espiral("FxCintaEnergia", s + ARRIBA * 0.5, radio * 0.25, radio * 1.05, 15, 1.5, 3, 4.2, c1, c2, 0.4, { entra = 0.2, brillo = 2.2, queda = 0.1 })
-	Vfx.espiral("FxCintaViento", s + ARRIBA * 0.5, radio * 0.9, radio * 0.4, 20, 1.2, 2, 5, PALIDO, c1, 0.34, { entra = 0.24, brillo = 1.6 })
+	Vfx.espiral(s + ARRIBA * 0.5, radio * 0.25, radio * 1.05, 15, 3, 4.2, c1, c2, 0.4, { entra = 0.2, queda = 0.1 })
+	Vfx.espiral(s + ARRIBA * 0.5, radio * 0.9, radio * 0.4, 20, 2, 5, PALIDO, c1, 0.34, { entra = 0.24 })
 	Vfx.piso("FxSelloDragon", s, radio * 0.3, radio * 1.1, 0.9, c1, { entra = 0.16, gira = -3, brillo = 2 })
 	Vfx.piso("FxAro", s, 2, radio * 1.3, 0.45, PALIDO, { brillo = 2.2 })
 	Vfx.crater(s, radio * 0.7, c1, TIERRA, 0.9)
@@ -359,7 +359,7 @@ function Dragon.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	Vfx.fogonazo(s + ARRIBA * 4, 17, c1, 0.42)
 	Vfx.crater(s, 10, c1, TIERRA, 1)
 	Vfx.piso("FxAro", s, 4, 19, 0.5, PALIDO, { brillo = 2.2 })
-	Vfx.espiral("FxCintaEnergia", s + ARRIBA * 0.5, 4, 13, 16, 1.4, 3, 4.5, c1, c2, 0.4, { entra = 0.22, brillo = 2.2, queda = 0.15 })
+	Vfx.espiral(s + ARRIBA * 0.5, 4, 13, 16, 3, 4.5, c1, c2, 0.4, { entra = 0.22, queda = 0.15 })
 	salpica(s + ARRIBA * 2, ARRIBA, 22, 90, c1, c2)
 	bruma(s + ARRIBA * 2, 7, 6, 1.2)
 	Vfx.polvo(s, 10, 8)

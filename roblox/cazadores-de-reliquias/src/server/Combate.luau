@@ -47,6 +47,7 @@ export type Entidad = {
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
 	cerrado: number?, -- jefes: hasta cuándo no les entra nada (se cubren)…
 	alCerrado: ((a: Entidad) -> ())?, -- …y qué hacen si alguien les pega así
+	cuerpo: { Vector3 }?, -- jefes muy largos: por dónde pasa su cuerpo, además de su posición (el cuello tendido hasta la cabeza)
 }
 
 export type Golpe = {
@@ -102,6 +103,24 @@ function Combate.nueva(datos: {
 	}
 	Combate.entidades[e] = true
 	return e
+end
+
+-- Dónde está, visto desde `cerca`: de un cuerpo largo cuenta su punto más próximo.
+local function donde(b: Entidad, cerca: Vector3): Vector3?
+	local mejor = b.posicion()
+	local cuerpo = b.cuerpo
+	if not mejor or not cuerpo then
+		return mejor
+	end
+	local cuanto = (mejor - cerca).Magnitude
+	for i = 2, #cuerpo do
+		local a, va = cuerpo[i - 1], cuerpo[i] - cuerpo[i - 1]
+		local p = a + va * math.clamp((cerca - a):Dot(va) / math.max(va:Dot(va), 0.01), 0, 1)
+		if (p - cerca).Magnitude < cuanto then
+			mejor, cuanto = p, (p - cerca).Magnitude
+		end
+	end
+	return mejor
 end
 
 function Combate.quitar(e: Entidad)
@@ -234,7 +253,8 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		fallo(a, b)
 		return 0
 	end
-	local pos = b.posicion()
+	local desde = if b.cuerpo and a then a.posicion() else nil
+	local pos = if desde then donde(b, desde) else b.posicion()
 	if not pos then
 		return 0
 	end
@@ -317,7 +337,7 @@ end
 local function enCirculo(a: Entidad?, centro: Vector3, radio: number): { Entidad }
 	local lista = {}
 	for b in Combate.entidades do
-		local p = b.posicion()
+		local p = donde(b, centro)
 		if p and b ~= a then
 			local plano = Vector3.new(p.X - centro.X, 0, p.Z - centro.Z).Magnitude
 			if plano <= radio + b.radio and math.abs(p.Y - centro.Y) < 14 + b.radio then
@@ -332,10 +352,14 @@ Combate.enCirculo = enCirculo
 local function enLinea(a: Entidad?, desde: Vector3, dir: Vector3, largo: number, ancho: number): { Entidad }
 	local lista = {}
 	for b in Combate.entidades do
-		local p = b.posicion()
+		local p = donde(b, desde)
 		if p and b ~= a then
 			local rel = p - desde
 			local t = math.clamp(rel:Dot(dir), 0, largo)
+			for _ = 1, if b.cuerpo then 3 else 0 do -- entre dos tramos: del punto más cercano de uno al del otro, y otra vez
+				rel = (donde(b, desde + dir * t) or p) - desde
+				t = math.clamp(rel:Dot(dir), 0, largo)
+			end
 			if (rel - dir * t).Magnitude <= ancho + b.radio then
 				table.insert(lista, b)
 			end
@@ -349,7 +373,7 @@ Combate.enLinea = enLinea
 local function enCono(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): { Entidad }
 	local lista = {}
 	for _, b in enCirculo(a, desde, alcance) do
-		local p = b.posicion()
+		local p = donde(b, desde)
 		if p then
 			local plano = Vector3.new(p.X - desde.X, 0, p.Z - desde.Z)
 			if plano.Magnitude < 4 + b.radio or plano.Unit:Dot(dir) > 0.25 then
@@ -383,7 +407,7 @@ end
 -- ¿Hay a quien pegarle de cerca, sin una pared en medio? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
 local function alAlcance(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): boolean
 	for _, b in enCono(a, desde, dir, alcance) do
-		local p = b.posicion()
+		local p = donde(b, desde)
 		if p and Combate.puedeDanar(a, b) and not workspace:Raycast(desde, Vector3.new(p.X - desde.X, 0, p.Z - desde.Z), rayos) then
 			return true
 		end
@@ -441,9 +465,9 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	local function repartir(objetivos: { Entidad }, centro: Vector3?)
 		golpe.centro = centro
 		for _, b in objetivos do
-			local donde = b.posicion()
+			local ahi = donde(b, centro or origen)
 			if Combate.golpear(a, b, dano, golpe) > 0 and not tocado then
-				tocado, tocadoEn = b, donde
+				tocado, tocadoEn = b, ahi
 			end
 		end
 	end
@@ -507,7 +531,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		if aqui and h.forma ~= "proyectil" then
 			local fin = if h.forma == "area" then punto
 				elseif h.forma == "circulo" then aqui
-				elseif tocado and tocadoEn then tocado.posicion() or tocadoEn
+				elseif tocado and tocadoEn then donde(tocado, tocadoEn) or tocadoEn
 				elseif h.forma == "embestida" then origen + direccion * largo
 				elseif h.forma == "linea" then aqui + direccion * h.alcance * 0.7
 				else aqui + direccion * 7
@@ -530,7 +554,7 @@ local function pasoProyectiles(dt: number)
 		local mejor = math.huge
 		for _, b in enLinea(p.a, p.pos, p.dir, avance, p.radio) do
 			if Combate.puedeDanar(p.a, b) then
-				local pb = b.posicion() :: Vector3
+				local pb = donde(b, p.pos) :: Vector3
 				local d = (pb - p.pos).Magnitude
 				if d < mejor then
 					mejor = d

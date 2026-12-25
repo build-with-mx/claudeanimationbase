@@ -1,0 +1,11 @@
+-- La Fosa del Abismo: como se llega, el galeón, un arco por donde se ve el mar, las columnas, la orilla, la salida y la planta.
+escenario("JefeLeviatan", function(toma)
+	toma("llegada", v3(3, 9, 62), v3(0, 14, -20))
+	toma("galeon", v3(8, 9, -14), v3(0, 14, -64))
+	toma("arco", v3(18, 8, 14), v3(66, 16, -38))
+	toma("columna", v3(-6, 8, -14), v3(-40, 9, -24))
+	toma("orilla", v3(-26, 9, 4), v3(-70, 8, 6))
+	toma("vuelta", v3(-10, 8, 34), v3(2, 8, 66))
+	toma("cielo", v3(0, 7, 34), v3(0, 48, -26))
+	toma("planta", v3(0, 124, 2), v3(0, 0, 0), 66)
+end)

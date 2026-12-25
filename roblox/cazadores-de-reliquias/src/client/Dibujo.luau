@@ -47,6 +47,9 @@ local SONIDOS: { [string]: { id: number, vol: number, dura: number? } } = {
 	leon = { id = 9116302323, vol = 0.6 }, chillido = { id = 9125474229, vol = 0.45 }, ascenso = { id = 9117297453, vol = 0.45, dura = 4 },
 	angel = { id = 9113122722, vol = 0.45, dura = 9 }, huesos = { id = 9113542363, vol = 0.5 }, cadenas = { id = 9113763590, vol = 0.5 },
 	latido = { id = 9119882039, vol = 0.6 },
+	zambullida = { id = 9120585252, vol = 0.6, dura = 4 }, oleaje = { id = 9120611452, vol = 0.6, dura = 5 }, chorro = { id = 9120502958, vol = 0.55 },
+	burbujas = { id = 9120311209, vol = 0.45, dura = 5 }, vortice = { id = 9120673937, vol = 0.55, dura = 6 }, ballena = { id = 9113906939, vol = 0.7, dura = 5 },
+	salpica = { id = 9117823374, vol = 0.45 },
 }
 local function sonar(id: number, volumen: number, tono: number, dura: number, donde: Vector3?): Sound
 	local s = Instance.new("Sound")
@@ -208,6 +211,15 @@ local function destello(pos: Vector3, color: Color3, rango: number, t: number, f
 	Debris:AddItem(p, t + 0.1)
 end
 Dibujo.destello = destello
+
+-- Enciende una cinta o un emisor con dibujo. Los dibujos traen cuatro tonos ya pintados: con demasiado brillo, o sumando toda su luz a un
+-- piso claro, los cuatro terminan en blanco y se pierden los cuadritos. `humo` = un resplandor sin tonos: ése sí se suma entero.
+local TOPE, SUMA = 2.1, 0.72
+local function encender(v: Beam | ParticleEmitter, brillo: number, suma: number, humo: boolean?)
+	v.Brightness = math.min(brillo, if not Dibujo.destellos() then 1 elseif humo then 3 else TOPE)
+	v.LightEmission = if humo then suma else suma * SUMA
+end
+Dibujo.encender = encender
 
 -- ===== Cintas: líneas curvas de luz (Beam) =====
 -- El eje X de cada ancla mira hacia donde avanza la cinta: así las curvas salen lisas con muy pocas piezas.

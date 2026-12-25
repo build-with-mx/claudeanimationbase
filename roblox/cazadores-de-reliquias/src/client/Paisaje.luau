@@ -22,13 +22,13 @@ carpeta.Name = "Paisaje"
 -- ===== Lugares apartados =====
 -- Cada uno tiene su carpeta: se viste la primera vez que te acercas a su entrada y se descuelga al rato de irte. Así tu pantalla
 -- sólo carga con lo que puedes llegar a ver, por muchos que haya.
-type Aparte = { f: Folder, zona: Config.Zona, entradas: { Vector3 }, pedido: boolean, visto: number }
+type Aparte = { f: Folder, zona: Config.Zona, entradas: { Vector3 }, aguas: { BasePart }, pedido: boolean, visto: number }
 local CERCA, SE_GUARDA = 110, 20 -- studs de la entrada; segundos sin nadie
 local apartes: { [string]: Aparte } = {}
 for _, z in Config.Aparte do
 	local f = Instance.new("Folder")
 	f.Name = z.clima
-	apartes[z.clima] = { f = f, zona = z, entradas = {}, pedido = false, visto = 0 }
+	apartes[z.clima] = { f = f, zona = z, entradas = {}, aguas = {}, pedido = false, visto = 0 }
 end
 -- ¿De qué lugar apartado es lo que está en `p`? Es el clima de su zona. nil: es del mapa.
 local function lugarDe(p: Vector3): string?
@@ -140,7 +140,7 @@ local function vuelta(suerte: Random): CFrame
 end
 
 -- La misma roca en cada tierra, con sus símbolos: arenisca en la del Faraón, basalto en la fortaleza, quemada en la zona roja y clara
--- en la torre de Alba, que queda aparte. La Fundición está hecha a su medida: no lleva baño.
+-- en la torre de Alba, que queda aparte. Los demás lugares apartados están hechos a su medida: no llevan baño.
 local TIERRAS = {
 	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
 	basalto = { tinte = Color3.fromRGB(148, 122, 150), luz = Color3.fromRGB(255, 86, 40) },
@@ -148,7 +148,7 @@ local TIERRAS = {
 	alba = { tinte = Color3.fromRGB(255, 226, 212), luz = Color3.fromRGB(255, 143, 163) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
-	local t = if p.X > 1000 then nil elseif p.X < -1000 then TIERRAS.alba elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
+	local t = if p.X > 1000 then nil elseif p.X < -1000 then (if p.Z < 0 then TIERRAS.alba else nil) elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
 	end
@@ -258,6 +258,7 @@ local guias: { Guia } = {}
 local function leerMapa(mapa: Instance)
 	for _, a in apartes do
 		table.clear(a.entradas)
+		table.clear(a.aguas)
 	end
 	local grupos: { [number]: { BasePart } } = {}
 	local lideres: { { grupo: number, p: BasePart } } = {}
@@ -265,6 +266,12 @@ local function leerMapa(mapa: Instance)
 		local g, lleva = p:GetAttribute("Cubre"), p:GetAttribute("LlevaA")
 		if p:IsA("BasePart") and type(lleva) == "string" and apartes[lleva] then
 			table.insert(apartes[lleva].entradas, p.Position)
+		end
+		if p:IsA("BasePart") and p:GetAttribute("Agua") then
+			local lugar = lugarDe(p.Position)
+			if lugar then
+				table.insert(apartes[lugar].aguas, if p:GetAttribute("Cae") or p:GetAttribute("Sello") then #apartes[lugar].aguas + 1 else 1, p) -- primero el piso
+			end
 		end
 		if p:IsA("BasePart") and type(g) == "number" then
 			local lista = grupos[g] or {}
@@ -300,6 +307,8 @@ local engranes: { [string]: { Engrane } } = {}
 local hervores: { [string]: { Hervor } } = {}
 local brillos: { [string]: { { p: BasePart, calma: Color3, furia: Color3 } } } = {} -- lo que brilla en las piezas marcadas con Obra.furia
 local montones: { [string]: { Monton } } = {}
+type Agua = { p: BasePart, jefe: string, color: Color3, furia: Color3, y: number, olas: { { v: Beam, vel: number, desde: number } }, cortinas: { Beam }, sellos: { BasePart }, sube: number }
+local aguas: { [string]: Agua } = {}
 local llevados: { [string]: boolean } = {}
 local prisas: { [string]: boolean } = {} -- jefes enojados: con ellos los engranes corren
 local function lustre(c: Color3): number -- qué tan claro se ve
@@ -369,8 +378,138 @@ local function animar(g: Guia, puestas: { BasePart })
 		end
 	end
 end
+
+-- Olas a ras de piso: franjas de luz acostadas que corren en dos sentidos y se cruzan. Son sólo los brillos (el piso se ve entre ellas
+-- y los avisos de los golpes siempre quedan encima), y cubren el redondo que cabe en la pieza. Suben un poco cuando su jefe se enoja.
+local OLA, SUBE = 20, 0.2 -- lado del dibujo en studs; cuánto sube
+local function inundar(p: BasePart, f: Instance)
+	local lugar, jefe, color, id = lugarDe(p.Position), p:GetAttribute("Agua"), p:GetAttribute("AguaColor"), Imagenes.de("Olas")
+	if not lugar or type(jefe) ~= "string" or typeof(color) ~= "Color3" or not id then
+		return
+	end
+	local ancla = Instance.new("Part")
+	ancla.Name = "Olas"
+	ancla.Anchored, ancla.CanCollide, ancla.CanQuery, ancla.CanTouch, ancla.CastShadow = true, false, false, false, false
+	ancla.Transparency, ancla.Size, ancla.CFrame = 1, V(1, 0.1, 1), CFrame.new(p.Position)
+	local radio = p.Size.X / 2
+	local furia = p:GetAttribute("Furia_" .. jefe)
+	local a: Agua = { p = ancla, jefe = jefe, color = color, furia = if typeof(furia) == "Color3" then furia else color, y = p.Position.Y, olas = {}, cortinas = {}, sellos = {}, sube = 0 }
+	for capa = 1, 2 do
+		local giro = CFrame.Angles(0, if capa == 1 then 0 else math.pi / 2, 0)
+		for k = -math.ceil(radio / OLA), math.ceil(radio / OLA) - 1 do
+			local cerca = math.min(math.abs(k), math.abs(k + 1)) * OLA -- la orilla de esta franja que queda más al centro
+			local medio = math.sqrt(math.max(0, radio * radio - cerca * cerca))
+			if medio > 4 then
+				local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+				for i, x in { a0, a1 } do -- acostada: su ancho va a lo largo del «arriba» de sus anclas
+					x.CFrame = giro * CFrame.new((k + 0.5) * OLA, capa * 0.02, if i == 1 then medio else -medio) * CFrame.Angles(0, 0, -math.pi / 2)
+					x.Parent = ancla
+				end
+				local v = Instance.new("Beam")
+				v.Attachment0, v.Attachment1 = a0, a1
+				v.Width0, v.Width1 = OLA, OLA
+				v.Texture = id
+				v.TextureMode, v.TextureLength, v.TextureSpeed = Enum.TextureMode.Wrap, OLA, 0
+				v.FaceCamera, v.Segments = false, 1
+				v.Color = ColorSequence.new(color)
+				v.Transparency = NumberSequence.new(if capa == 1 then 0.55 else 0.72)
+				v.LightEmission, v.LightInfluence, v.Brightness = 0.8, 0.2, 1
+				v.Parent = ancla
+				table.insert(a.olas, { v = v, vel = if capa == 1 then 0.05 else -0.035, desde = medio / OLA })
+			end
+		end
+	end
+	ancla.Parent = f
+	aguas[lugar] = a
+end
+-- Agua que cae: dos cortinas al frente de la pieza, una más angosta y más rápida que la otra.
+local CORTINA = 16 -- cuántos studs de alto cubre el dibujo
+local function despenar(p: BasePart, f: Instance)
+	local lugar, color, id = lugarDe(p.Position), p:GetAttribute("AguaColor"), Imagenes.de("Caida")
+	local a = if lugar then aguas[lugar] else nil
+	if not a or typeof(color) ~= "Color3" or not id then
+		return
+	end
+	local ancla = Instance.new("Part")
+	ancla.Name = "Cortina"
+	ancla.Anchored, ancla.CanCollide, ancla.CanQuery, ancla.CanTouch, ancla.CastShadow = true, false, false, false, false
+	ancla.Transparency, ancla.Size, ancla.CFrame = 1, V(1, 1, 1), p.CFrame
+	for capa = 1, 2 do
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		for i, x in { a0, a1 } do -- de arriba abajo, con su ancho a lo largo de X
+			x.CFrame = CFrame.new(0, if i == 1 then p.Size.Y / 2 else -p.Size.Y / 2, -p.Size.Z / 2 - capa * 0.3) * CFrame.Angles(0, 0, -math.pi / 2)
+			x.Parent = ancla
+		end
+		local v = Instance.new("Beam")
+		v.Attachment0, v.Attachment1 = a0, a1
+		v.Width0, v.Width1 = p.Size.X * (if capa == 1 then 0.85 else 0.6), p.Size.X * (if capa == 1 then 1.05 else 0.8)
+		v.Texture = id
+		v.TextureMode, v.TextureLength, v.TextureSpeed = Enum.TextureMode.Wrap, CORTINA, if capa == 1 then 1.1 else 1.7
+		v.FaceCamera, v.Segments = false, 1
+		v.Color = ColorSequence.new(color)
+		v.Transparency = NumberSequence.new(if capa == 1 then 0.15 else 0.4)
+		v.LightEmission, v.LightInfluence, v.Brightness = 0.6, 0.3, 1.1
+		v.Parent = ancla
+		table.insert(a.cortinas, v)
+	end
+	ancla.Parent = f
+end
+-- Un sello de luz tendido en el piso, del ancho de la pieza, que gira despacio.
+local function sellar(p: BasePart, f: Instance)
+	local lugar, color, id = lugarDe(p.Position), p:GetAttribute("AguaColor"), Imagenes.de(tostring(p:GetAttribute("Sello")))
+	local a = if lugar then aguas[lugar] else nil
+	if not a or typeof(color) ~= "Color3" or not id then
+		return
+	end
+	local ancla, r = Instance.new("Part"), p.Size.X / 2
+	ancla.Name = "Sello"
+	ancla.Anchored, ancla.CanCollide, ancla.CanQuery, ancla.CanTouch, ancla.CastShadow = true, false, false, false, false
+	ancla.Transparency, ancla.Size, ancla.CFrame = 1, V(1, 0.1, 1), CFrame.new(p.Position)
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	for i, x in { a0, a1 } do
+		x.CFrame = CFrame.new(0, 0, if i == 1 then -r else r) * CFrame.Angles(0, -math.pi / 2, 0) * CFrame.Angles(math.pi / 2, 0, 0)
+		x.Parent = ancla
+	end
+	local v = Instance.new("Beam")
+	v.Attachment0, v.Attachment1 = a0, a1
+	v.Width0, v.Width1 = r * 2, r * 2
+	v.Texture = id
+	v.TextureMode, v.TextureLength, v.TextureSpeed = Enum.TextureMode.Stretch, 1, 0
+	v.FaceCamera, v.Segments = false, 1
+	v.Color = ColorSequence.new(color)
+	v.Transparency = NumberSequence.new(0)
+	v.LightEmission, v.LightInfluence, v.Brightness = 0.8, 0, 1.5
+	v.Parent = ancla
+	table.insert(a.cortinas, v)
+	table.insert(a.sellos, ancla)
+	ancla.Parent = f
+end
+local corrida = 0
 local volteado, cuando = false, 0
 local function mover(dt: number)
+	local agua = aguas[aqui]
+	if agua then
+		local enojado = prisas[agua.jefe] or false
+		corrida += dt * (if enojado then 2.2 else 1)
+		local meta = if enojado then 1 else 0
+		if agua.sube ~= meta then
+			agua.sube = if meta > agua.sube then math.min(meta, agua.sube + dt / 2) else math.max(meta, agua.sube - dt / 2)
+			agua.p.CFrame = CFrame.new(agua.p.Position.X, agua.y + SUBE * agua.sube, agua.p.Position.Z)
+			local color = ColorSequence.new(agua.color:Lerp(agua.furia, agua.sube))
+			for _, o in agua.olas do
+				o.v.Color = color
+			end
+			for _, v in agua.cortinas do
+				v.Color = color
+			end
+		end
+		for _, o in agua.olas do -- todas las franjas de una capa van parejas, midan lo que midan
+			o.v:SetTextureOffset((corrida * o.vel - o.desde) % 1)
+		end
+		for _, q in agua.sellos do
+			q.CFrame = CFrame.new(q.Position) * CFrame.Angles(0, corrida * -0.5, 0)
+		end
+	end
 	for _, e in engranes[aqui] or {} do
 		e.prisa += ((if prisas[e.con] then 1 else 0) - e.prisa) * math.min(1, dt * 1.6)
 		e.giro += (e.vel.X + (e.vel.Y - e.vel.X) * e.prisa) * dt
@@ -463,6 +602,9 @@ local function acercarse(p: Vector3)
 			if not a.pedido then
 				a.pedido = true
 				vestir()
+				for _, p in a.aguas do
+					(if p:GetAttribute("Cae") then despenar elseif p:GetAttribute("Sello") then sellar else inundar)(p, a.f)
+				end
 				task.spawn(Cine.traer, nombre)
 			end
 		elseif a.f.Parent and os.clock() - a.visto > SE_GUARDA then
@@ -663,6 +805,7 @@ local AIRE: { [string]: { Mota } } = {
 	Tumba = MOTAS, Sangre = BRASAS, Guerra = BRASAS, Fundicion = HUMOS,
 	Alba = { { dibujo = "Rombo", colores = { rgb(255, 214, 160), rgb(255, 143, 163) }, tam = 0.4, vida = 8, ritmo = 8, vel = 1.2, cae = V(0.6, 0.5, 0.2), luz = 1 } },
 	Nido = { { dibujo = "Rombo", colores = { rgb(176, 168, 172), rgb(92, 86, 96) }, tam = 0.4, vida = 9, ritmo = 14, vel = 1, cae = V(0.5, -1.3, 0.3), luz = 0, gira = true }, BRASAS[1] }, -- ceniza que cae y brasas que suben
+	Abismo = { { dibujo = "Burbuja", colores = { rgb(214, 248, 255), rgb(120, 220, 255) }, tam = 0.45, vida = 7, ritmo = 9, vel = 0.8, cae = V(0.15, 0.7, 0.1), luz = 0.8 }, { dibujo = "Luciernaga", colores = { rgb(150, 226, 240) }, tam = 0.2, vida = 8, ritmo = 8, vel = 0.5, cae = V(0.1, -0.1, 0.05), luz = 0.5 } }, -- burbujas y nieve de mar
 }
 local nube: Part? = nil
 -- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.
@@ -767,7 +910,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido" } do
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido", "Abismo" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

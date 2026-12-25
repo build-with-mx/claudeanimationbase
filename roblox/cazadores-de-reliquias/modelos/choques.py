@@ -16,7 +16,7 @@ import numpy as np
 
 AQUI = Path(__file__).resolve().parent
 JUEGO, RAIZ = AQUI.parent, AQUI.parents[2]
-KITS = ["Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido"]
+KITS = ["Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo"]
 ESCENA = """
 M.iniciar(FUENTES)
 M.avanzar(1)

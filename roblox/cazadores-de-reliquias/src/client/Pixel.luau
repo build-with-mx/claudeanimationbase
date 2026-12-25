@@ -46,6 +46,10 @@ Pixel.BASALTO = { C("#6A6474"), C("#524C5A"), C("#3C3744"), C("#28242E") } :: Co
 -- La lumbre del Fénix: de brasa en su primera vida; celeste, casi blanca, al renacer.
 Pixel.LUMBRE = { C("#FFC552"), C("#FF8A1C"), C("#F4420E"), C("#9C1408") } :: Colores
 Pixel.CELESTE = { C("#B4EEFF"), C("#5CC6FF"), C("#2C8CFF"), C("#1C3FC4") } :: Colores
+-- La luz del Leviatán: la del mar, y la violeta de cuando se enfurece.
+Pixel.MAREA = { C("#CFF6FF"), C("#58DDFF"), C("#1FA6E8"), C("#10539C") } :: Colores
+Pixel.ABISMO = { C("#E4D2FF"), C("#B48CFF"), C("#8A4CFF"), C("#3C1C9E") } :: Colores
+Pixel.PIZARRA = { C("#7C9CA8"), C("#587884"), C("#3E5A68"), C("#263A46") } :: Colores -- las losas de su templo
 -- La brasa del corazón del Guardián: mismo fuego, pero sus marcas son cuadradas como él.
 Pixel.NUCLEO = table.clone(Pixel.BRASA) :: Colores
 
@@ -53,6 +57,7 @@ local TONOS: { [string]: Colores } = {
 	ORO = Pixel.ORO, BRASA = Pixel.BRASA, TURQUESA = Pixel.TURQUESA, PIEDRA = Pixel.PIEDRA, PELIGRO = Pixel.PELIGRO, VENENO = Pixel.VENENO,
 	ESPECTRO = Pixel.ESPECTRO, SANGRE = Pixel.SANGRE, ARENA = Pixel.ARENA, HIELO = Pixel.HIELO, OBSIDIANA = Pixel.OBSIDIANA,
 	ALBA = Pixel.ALBA, VAPOR = Pixel.VAPOR, NUCLEO = Pixel.NUCLEO, LUMBRE = Pixel.LUMBRE, CELESTE = Pixel.CELESTE,
+	MAREA = Pixel.MAREA, ABISMO = Pixel.ABISMO,
 }
 -- Los colores por su nombre, como los manda el servidor.
 function Pixel.tono(nombre: unknown): Colores
@@ -88,6 +93,8 @@ local LUCES: { [Colores]: Luz } = {
 	[Pixel.ALBA] = { cinta = "FxCintaHaz", arde = "FxPluma", roca = Pixel.MARMOL },
 	[Pixel.LUMBRE] = { cinta = "FxCintaLlama", arde = "FxLlamarada", roca = Pixel.BASALTO, llamas = { "LenguaA", "LenguaB", "LenguaC" }, cae = "Ascua" },
 	[Pixel.CELESTE] = { cinta = "FxCintaLlama", arde = "FxLlamarada", roca = Pixel.BASALTO, llamas = { "CelesteA", "CelesteB", "CelesteC" }, cae = "AscuaCeleste" },
+	[Pixel.MAREA] = { cinta = "FxCintaMarea", arde = "FxSalpica", roca = Pixel.PIZARRA },
+	[Pixel.ABISMO] = { cinta = "FxCintaMarea", arde = "FxSalpica", roca = Pixel.PIZARRA },
 }
 local LUZ: Luz = { cinta = "FxCintaEnergia", arde = "FxLlamarada", roca = Pixel.PIEDRA }
 local TIERRA = C("#CDB48C")
@@ -99,6 +106,7 @@ local ROCAS: { [Colores]: Roca } = {
 	[Pixel.CHATARRA] = { piezas = { "Chatarra1", "Chatarra2", "Chatarra3", "Chatarra4" }, polvo = C("#A08C78") },
 	[Pixel.OBSIDIANA] = { piezas = { "Esquirla1", "Esquirla2" }, polvo = C("#5A4E66") },
 	[Pixel.BASALTO] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#8C848E") },
+	[Pixel.PIZARRA] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#8FB4C0") },
 	[Pixel.ORO] = { piezas = {}, polvo = TIERRA },
 }
 local ROCA: Roca = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = TIERRA }
@@ -161,7 +169,7 @@ local function devolver(p: Part, partes: { BasePart }, cfs: { CFrame })
 end
 -- Escombros, losas y bloques esculpidos: copiar un modelo cuesta, así que al terminar se guardan. Mientras su modelo no llega hace de
 -- suplente un bloque liso.
-type Cuerpo = { nombre: string, trozos: { Vfx.Trozo }, k: Vector3, suplente: boolean }
+export type Cuerpo = { nombre: string, trozos: { Vfx.Trozo }, k: Vector3, suplente: boolean }
 local cajon: { [string]: { Cuerpo } } = {}
 local sueltos = 0
 local TOPE_CUERPOS = 72
@@ -370,13 +378,13 @@ local function capa(a: Attachment, b: Attachment, que: string, w0: number, w1: n
 	v.TextureMode = if o.largo then Enum.TextureMode.Wrap else Enum.TextureMode.Stretch
 	v.TextureLength, v.TextureSpeed = o.largo or 1, o.corre or 0
 	v.Color, v.Transparency = ColorSequence.new(color, color2), NumberSequence.new(0)
-	v.Brightness = if Dibujo.destellos() then brillo else math.min(1, brillo)
-	v.LightEmission, v.LightInfluence, v.FaceCamera, v.Segments, v.ZOffset = suma, 0, o.cara == true, 1, o.z or 0
+	Dibujo.encender(v, brillo, suma)
+	v.LightInfluence, v.FaceCamera, v.Segments, v.ZOffset = 0, o.cara == true, 1, o.z or 0
 	v.Parent = a
 	Dibujo.gastar(1)
 	return v
 end
-type Tira = { a: Attachment, b: Attachment, v: Beam }
+export type Tira = { a: Attachment, b: Attachment, v: Beam }
 local function tira(que: string, ancho: number, color: Color3, color2: Color3, brillo: number, suma: number, op: OpCapa?): Tira
 	local a, b = Dibujo.ancla(LEJOS), Dibujo.ancla(LEJOS)
 	return { a = a, b = b, v = capa(a, b, que, ancho, ancho, color, color2, brillo, suma, op) }
@@ -389,6 +397,9 @@ local function cortar(lista: { Tira })
 end
 local DE_PIE, TENDIDA = A(math.pi, 0, 0), A(-math.pi / 2, 0, 0) -- el lado encendido de su dibujo queda abajo, o hacia el frente
 local ACOSTADA = A(0, -math.pi / 2, 0) * A(math.pi / 2, 0, 0) -- corre hacia atrás y su ancho va de lado a lado
+-- Lo que necesita quien hace sus propias formas con este mismo reloj y este mismo almacén (el agua del Leviatán).
+Pixel.DE_PIE, Pixel.TENDIDA, Pixel.ACOSTADA = DE_PIE, TENDIDA, ACOSTADA
+Pixel.sacar, Pixel.tallar, Pixel.llevar, Pixel.aclara, Pixel.dejar, Pixel.tira, Pixel.cortar = sacar, tallar, llevar, aclara, dejar, tira, cortar
 
 -- Lo que sale del piso mientras arde: llamas, almas, vapor, plumas…
 local function arde(que: string, colores: Colores, lugar: CFrame, area: Vector3, cada: number, dura: number): BasePart
@@ -672,8 +683,11 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 			end
 		end
 	end
-	local listo = colores[3]:Lerp(colores[2], 0.55) -- más claro, sin llegar a blanco: un área grande no debe deslumbrar
-	local lista = tender(f, GRUPOS, colores, 0.84, 0.35)
+	-- por su piso corre agua de ese mismo color: ahí el aviso va en rojo, y lo suyo se ve hasta que revienta
+	local mojado = colores == Pixel.MAREA or colores == Pixel.ABISMO
+	local avisa = if mojado then Pixel.PELIGRO else colores
+	local listo = avisa[3]:Lerp(avisa[2], 0.55) -- más claro, sin llegar a blanco: un área grande no debe deslumbrar
+	local lista = tender(f, GRUPOS, avisa, 0.84, 0.35)
 	local t, van, blanco, fin, ardio = 0, 0, false, false, false
 	Pixel.animar(function(dt, partes, cfs)
 		t += dt
@@ -690,7 +704,7 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 			if not blanco and t > dura - 0.13 then -- «¡ya!»
 				blanco = true
 				for _, r in lista do
-					r.p.Color = if r.orilla then colores[1] else listo
+					r.p.Color = if r.orilla then avisa[1] else listo
 					r.p.Transparency = if r.orilla then 0 else 0.3
 				end
 			end
@@ -717,6 +731,12 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 				table.insert(cfs, CFrame.new(r.x, PISO, r.z))
 			end
 			return true
+		end
+		if mojado and not ardio then
+			ardio = true
+			for _, r in lista do
+				r.p.Color = colores[if r.orilla then 2 else 3]
+			end
 		end
 		-- brincan por grupos, de a tres alturas
 		for _, r in lista do
@@ -868,11 +888,10 @@ end
 -- Un muro de arena que recorre la arena como una ola. Primero sale del piso donde está, para que veas por dónde se pasa: cada hueco
 -- va entre dos postes de luz. `d`: lo mismo que cuenta el servidor en Tacticas.muro.
 export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?, luz: boolean? }
--- La misma ola, pero de fuego: una fila de lenguas echadas hacia adelante, con el filo encendido al ras del piso y lo quemado detrás.
-local function llamarada(d: Muro, colores: Colores, llamas: { string })
-	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
-	local alta = d.alto > 4
-	local tramos: { { number } }, postes: { { p: Part, x: number } } = {}, {}
+-- Los tramos que quedan entre hueco y hueco, y los dos postes de luz de cada hueco: por ahí se pasa.
+export type Poste = { p: Part, x: number }
+function Pixel.partir(d: Muro): ({ { number } }, { Poste })
+	local tramos: { { number } }, postes: { Poste } = {}, {}
 	local desde = -d.ancho / 2
 	local huecos = table.clone(d.huecos)
 	table.sort(huecos, function(a: { number }, b: { number })
@@ -883,13 +902,20 @@ local function llamarada(d: Muro, colores: Colores, llamas: { string })
 			table.insert(tramos, { desde, h[1] })
 		end
 		desde = h[2]
-		for _, x in h do -- por aquí se pasa
+		for _, x in h do
 			table.insert(postes, { p = Dibujo.parte(BLOQUE, V(0.7, d.alto + 1.5, 0.7), LEJOS, Pixel.ORO[2], NEON, 0), x = x })
 		end
 	end
 	if d.ancho / 2 - desde > 0.5 then
 		table.insert(tramos, { desde, d.ancho / 2 })
 	end
+	return tramos, postes
+end
+-- La misma ola, pero de fuego: una fila de lenguas echadas hacia adelante, con el filo encendido al ras del piso y lo quemado detrás.
+local function llamarada(d: Muro, colores: Colores, llamas: { string })
+	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
+	local alta = d.alto > 4
+	local tramos, postes = Pixel.partir(d)
 	type Lengua = { c: Cuerpo, x: number, z: number, y: number, alto: number, fase: number, gira: number }
 	type Frente = { a: number, b: number, filo: Tira, cortina: Tira, quemado: Tira, lumbre: BasePart, humo: BasePart }
 	local lista: { Lengua }, frentes: { Frente } = {}, {}
@@ -991,26 +1017,7 @@ function Pixel.muro(d: Muro)
 	end
 	local roca = luzDe(colores).roca
 	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
-	-- los tramos entre hueco y hueco
-	local tramos: { { number } } = {}
-	local desde = -d.ancho / 2
-	local huecos = table.clone(d.huecos)
-	table.sort(huecos, function(a: { number }, b: { number })
-		return a[1] < b[1]
-	end)
-	local postes: { { p: Part, x: number } } = {}
-	for _, h in huecos do
-		if h[1] - desde > 0.5 then
-			table.insert(tramos, { desde, h[1] })
-		end
-		desde = h[2]
-		for _, x in h do -- dos postes de luz: por aquí se pasa
-			table.insert(postes, { p = Dibujo.parte(BLOQUE, V(0.7, d.alto + 1.5, 0.7), LEJOS, Pixel.ORO[2], NEON, 0), x = x })
-		end
-	end
-	if d.ancho / 2 - desde > 0.5 then
-		table.insert(tramos, { desde, d.ancho / 2 })
-	end
+	local tramos, postes = Pixel.partir(d)
 	type Pedazo = { c: Cuerpo, x: number, y: number, gira: number, i: number }
 	type Tramo = { a: number, b: number, pie: Tira, cresta: Tira, polvo: BasePart, arena: BasePart }
 	local lista: { Pedazo }, frentes: { Tramo } = {}, {}
@@ -1141,17 +1148,20 @@ function Pixel.ola(d: Muro)
 				table.insert(cintas, { v = v, claro = claro })
 			end
 		end
-		pon(0, arco(eje, "FxCintaFilo", r * 1.09, r * 0.95, -74, 74, colores[4], colores[4], 1, 0, 0.1, gira * CFrame.new(0, 0, 0.5), true)) -- un borde hondo para que resalte
-		pon(0, arco(eje, "FxCintaFilo", r * 1.05, r * 0.9, -72, 72, colores[3], colores[3], 2, 0.6, 0.4, gira, true))
-		pon(0, arco(eje, "FxCintaTajo", r * 1.02, r * 0.75, -68, 68, colores[2], colores[2], 2.8, 0.8, -0.4, gira, true))
-		pon(0.1, arco(eje, "FxCintaRoto", r * 1.18, r * 0.7, -62, 62, colores[2], colores[3], 2.4, 1, 0, gira, true))
-		if i == 1 then -- los ecos que deja atrás le dan cuerpo
-			pon(0.3, arco(eje, "FxCintaTajo", r * 0.98, r * 0.6, -66, 66, colores[3], colores[3], 2.2, 0.7, 0.2, gira * CFrame.new(0, 0, 2.4), true))
-			pon(0.5, arco(eje, "FxCintaTajo", r * 0.94, r * 0.5, -62, 62, colores[4], colores[4], 2, 0.6, -0.2, gira * CFrame.new(0, 0, 4.8), true))
+		if not Vfx.hay("Luna") then -- sin las lunas esculpidas, con cintas
+			pon(0, arco(eje, "FxCintaFilo", r * 1.09, r * 0.95, -74, 74, colores[4], colores[4], 1, 0, 0.1, gira * CFrame.new(0, 0, 0.5), true)) -- un borde hondo para que resalte
+			pon(0, arco(eje, "FxCintaFilo", r * 1.05, r * 0.9, -72, 72, colores[3], colores[3], 2, 0.6, 0.4, gira, true))
+			pon(0, arco(eje, "FxCintaTajo", r * 1.02, r * 0.75, -68, 68, colores[2], colores[2], 2.8, 0.8, -0.4, gira, true))
+			pon(0.1, arco(eje, "FxCintaRoto", r * 1.18, r * 0.7, -62, 62, colores[2], colores[3], 2.4, 1, 0, gira, true))
+			if i == 1 then -- los ecos que deja atrás le dan cuerpo
+				pon(0.3, arco(eje, "FxCintaTajo", r * 0.98, r * 0.6, -66, 66, colores[3], colores[3], 2.2, 0.7, 0.2, gira * CFrame.new(0, 0, 2.4), true))
+				pon(0.5, arco(eje, "FxCintaTajo", r * 0.94, r * 0.5, -62, 62, colores[4], colores[4], 2, 0.6, -0.2, gira * CFrame.new(0, 0, 4.8), true))
+			end
 		end
-		table.insert(hojas, { trozos = Vfx.cuerpo("Luna3", BLANCO), cruza = cruza, k = k * x[2], atras = 0 })
-		if Dibujo.cupo(10) > 4 then
-			table.insert(hojas, { trozos = Vfx.cuerpo("Luna2", colores[2]), cruza = cruza, k = k * x[2], atras = 0.5 })
+		for eco = 0, if Dibujo.cupo(10) > 4 then 2 - i else 0 do -- la de atrás, más honda, le da cuerpo
+			local luna = Vfx.cuerpo("Luna", colores[2])
+			Vfx.pinta(luna, if eco == 0 then BLANCO else colores[2], if eco == 0 then colores[1] else colores[3], if eco == 0 then colores[2] else colores[3], colores[4])
+			table.insert(hojas, { trozos = luna, cruza = cruza, k = k * x[2] * (1 - eco * 0.05), atras = eco * 2.2 })
 		end
 	end
 	Vfx.cola(eje, "FxCintaFilo", d.alto, colores[2], colores[4], 0.26)
@@ -1222,8 +1232,16 @@ end
 function Pixel.estela(lee: () -> CFrame?, puntas: { number }, grados: number, colores: Colores)
 	local eje = Dibujo.parte(BLOQUE, Vector3.one * 0.1, LEJOS, colores[2], NEON, 1)
 	local cintas: { Beam } = {}
+	local hojas: { { trozos: { Vfx.Trozo }, gira: CFrame, k: number } } = {}
+	local cubos = Vfx.hay("GranA4")
 	for n, radio in puntas do
 		local a = (n - 1) * 360 / #puntas
+		if cubos then -- la media luna esculpida abarca 150 grados y su punta va adelante
+			local hoja = Vfx.cuerpo("GranA4", colores[2])
+			Vfx.pinta(hoja, colores[1], colores[2], colores[3], colores[4])
+			table.insert(hojas, { trozos = hoja, gira = A(0, math.rad(a - 75), 0), k = radio / 10 })
+			continue
+		end
 		local ancho = math.clamp(radio * 0.34, 3, 9)
 		for _, x in {
 			arco(eje, "FxCintaTajo", radio, ancho, a - grados, a, colores[3], colores[1], 2.4, 0.9, 0.45),
@@ -1242,6 +1260,9 @@ function Pixel.estela(lee: () -> CFrame?, puntas: { number }, grados: number, co
 		else -- se apaga en su lugar
 			quita += dt / 0.2
 			if quita >= 1 or not ultimo then
+				for _, x in hojas do
+					Vfx.quita(x.trozos)
+				end
 				eje:Destroy()
 				return false
 			end
@@ -1249,8 +1270,13 @@ function Pixel.estela(lee: () -> CFrame?, puntas: { number }, grados: number, co
 				v.Transparency = NumberSequence.new(quita)
 			end
 		end
+		local donde = ultimo or LEJOS
+		for _, x in hojas do
+			local k = x.k * (1 - quita * 0.25)
+			Vfx.colocar(x.trozos, donde * x.gira, V(k, k * 0.6 * (1 - quita), k))
+		end
 		table.insert(partes, eje)
-		table.insert(cfs, ultimo or LEJOS)
+		table.insert(cfs, donde)
 		return true
 	end)
 end
@@ -1267,10 +1293,9 @@ local function tajada(d: Barrido, colores: Colores)
 	local desde, hasta = d.angulo / 2 * d.sentido, -d.angulo / 2 * d.sentido
 	local ancho = d.r1 - d.r0
 	local entra = math.max(0.06, d.dura)
-	Vfx.tajo(base * CFrame.new(0, 2.6, 0), d.r1, desde, hasta, ancho * 0.32, colores[2], colores[3], 0.4, { entra = entra, barre = 0.8, brillo = 0.62, fondo = colores[4], crece = 1.03, grueso = 0.24 })
-	Vfx.tajo(base * CFrame.new(0, 2.7, 0), d.r1 * 1.01, desde, hasta, ancho * 0.1, colores[1], colores[2], 0.26, { entra = entra, barre = 0.8, brillo = 1.8, fondo = colores[3], crece = 1.03, grueso = 0.1 }) -- el filo: delgado y fuerte
-	Vfx.tajo(base * CFrame.new(0, 5.2, 0) * A(math.rad(-5), 0, math.rad(4 * d.sentido)), d.r1 * 0.86, desde * 0.94, hasta * 0.94, ancho * 0.24, colores[1], colores[2], 0.26, { entra = entra, barre = 0.8, brillo = 0.9, fondo = colores[3], grueso = 0.3 })
-	Vfx.tajo(base * CFrame.new(0, 0.1, 0), d.r1 * 0.99, desde, hasta, ancho * 0.3, colores[3], colores[4], 0.95, { entra = entra, barre = 0.8, brillo = 0.55, fondo = C("#2A0C08"), crece = 1, grueso = 0.02 }) -- la quemada
+	Vfx.tajo(base * CFrame.new(0, 1.5, 0), d.r1, desde, hasta, ancho * 0.32, colores[2], colores[3], 0.4, { exacto = true, entra = entra, brillo = 0.62, fondo = colores[4] })
+	Vfx.tajo(base * CFrame.new(0, 4.4, 0) * A(math.rad(-6), 0, math.rad(5 * d.sentido)), d.r1 * 0.66, desde, hasta, ancho * 0.24, colores[1], colores[2], 0.24, { exacto = true, entra = entra, brillo = 0.9, fondo = colores[3], grueso = 0.5 })
+	Vfx.tajo(base * CFrame.new(0, 0.1, 0), d.r1 * 0.99, desde, hasta, ancho * 0.3, colores[3], colores[4], 0.95, { exacto = true, entra = entra, brillo = 0.55, fondo = colores[4]:Lerp(C("#120A10"), 0.6), quema = true })
 	local n = Dibujo.cupo(math.ceil(d.angulo / 24))
 	for i = 1, n do
 		local f = (i - 0.5) / n

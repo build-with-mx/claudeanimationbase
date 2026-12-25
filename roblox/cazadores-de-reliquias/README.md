@@ -62,6 +62,7 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 | ⚙️ La Fundición Hundida | Bajo tierra: se baja en el elevador que está junto a un brazo de máquina medio enterrado, entre el refugio y las ruinas (X 142, Z −86) | Autómata en Ruinas (nivel 16) |
 | 👹 Fortaleza en llamas | Este de las ruinas | Señor de la Guerra (nivel 20) |
 | 🔥 El Nido de Ceniza | El cráter de un volcán, lejísimos: se llega tocando la Pluma Eterna, que arde sin apagarse junto a la entrada de la fortaleza (X 158, Z −310) | Fénix de Ceniza (nivel 25) |
+| 🌊 La Fosa del Abismo | El fondo del mar: se llega metiéndose a la bodega de un barco encallado en plena selva, entre el refugio y las ruinas (X −146, Z −102) | Leviatán del Abismo (nivel 30) |
 | ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
@@ -72,7 +73,7 @@ Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por 
 
 - **Seres**: los 7 enemigos chicos, los 4 cofres y los jefes, con piezas sueltas que se mueven, flotan y brillan.
 - **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de la rareza.
-- **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición, el Nido) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
+- **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición, el Nido, la Fosa) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
 - **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
 - **El suelo y la piedra** usan 16 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
 - Para volver a los materiales de fábrica: `python3 herramientas/texturas.py roblox/cazadores-de-reliquias --quitar Slate Grass …` y publicar.
@@ -148,8 +149,9 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | ⚙️ Autómata en Ruinas | La Fundición Hundida | Sala redonda bajo tierra con el techo caído: engranes del tamaño de una casa que dan vueltas en los muros, un crisol que se vacía en un canal, rejillas con el horno encendido debajo y montones de chatarra. Sus columnas sirven para esconderse. Se baja y se sube en elevador |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres, una puerta con calavera y cuernos, una torre de asedio quemada y un eclipse |
 | 🔥 Fénix de Ceniza | El Nido de Ceniza | La boca de un volcán dormido, de noche: paredes de roca en prismas por donde escurre magma, plumas gigantes hechas piedra, un nido con huevos y un ave de oro en el piso. Las seis columnas bajas sirven para esconderse… hasta que renace y las tira |
+| 🌊 Leviatán del Abismo | La Fosa del Abismo | Un templo redondo hundido en el fondo del mar, dentro de una bolsa de aire: por los arcos rotos se ve el agua, de los muros caen cascadas y al fondo está el galeón que él estrelló. El piso es agua que llega al tobillo. Sus columnas altas detienen el chorro y las olas… hasta que se enfurece y saca los tentáculos por cuatro de ellas |
 
-Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan con la guardia abierta** unos segundos después de sus golpes grandes: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso; al Fénix, cuando aterriza, después de su rueda de luz y mientras es huevo. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
+Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan con la guardia abierta** unos segundos después de sus golpes grandes: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso; al Fénix, cuando aterriza, después de su rueda de luz y mientras es huevo; al Leviatán, cuando se le clava la mordida o cae tendido fuera del agua. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
 
 | Jefe | Qué hace | Cuando baja de media vida |
 |---|---|---|
@@ -159,6 +161,7 @@ Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan c
 | ⚙️ Autómata en Ruinas | Dispara el puño con una cadena y se le queda clavado, lanza engranes por carriles (la segunda tanda sale por los huecos de la primera), echa vapor que empuja, barre la sala con el rayo del ojo (se salta o te escondes tras una columna), y si te le pegas te azota. Además **su fundición pelea con él**: las losas revientan bajo tus pies | Se arma con chatarra el brazo que le faltaba: garrazos que vuelven a apuntar, un imán que te jala antes del garrazo, descargas de tres en tres, el rayo va y vuelve, y las ondas salen dobles |
 | 👹 Señor de la Guerra | Tajo de media luna, embestida con el escudo (si choca con sus propios picos se estrella) y cruz de obsidiana que le deja la espada atorada | Revienta su armadura y suelta el escudo: látigo en círculo, tijera de brazos de sombra y doble cruz |
 | 🔥 Fénix de Ceniza | Cruza la sala volando y deja un camino en llamas, lanza abanicos de plumas (las columnas bajas las detienen), hace llover brasas donde pisas y aletea ondas de fuego que se saltan. Si te le quedas a la espalda, te barre con la cola | Se consume y queda hecho huevo: hay 7 segundos para pegarle, y si lo rompes antes nace mareado. Renace con fuego celeste, tira las columnas y suma columnas de fuego y una rueda de cuatro rayos para saltar |
+| 🌊 Leviatán del Abismo | No camina: asoma el cuello, el lomo y la cola por donde quiere. Muerde donde estás, barre con la cola de ida y vuelta (se salta), dispara un chorro que deja el agua hirviendo (las columnas lo detienen), manda una ola que cruza la sala (se pasa por sus huecos o detrás de una columna) y se zambulle para cazarte con la aleta de fuera, como tiburón. Además **el templo hace agua**: bajo tus pies revientan géiseres | Rompe cuatro columnas y por ahí salen cuatro tentáculos que azotan por su cuenta. Muerde dos veces, el chorro barre la sala, brotan espinas por casillas y un remolino jala a todos hacia el centro |
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
@@ -176,6 +179,7 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 | Autómata en Ruinas | 16 | 7,000 | 52 | 10.7 barras | 93 s |
 | Señor de la Guerra | 20 | 8,300 | 60 | 11.9 barras | 107 s |
 | Fénix de Ceniza | 25 | 11,000 | 76 | 13.9 barras | 124 s |
+| Leviatán del Abismo | 30 | 20,500 | 100 | 16.5 barras | 148 s |
 
 (Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 
@@ -205,10 +209,11 @@ Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si
 | Autómata en Ruinas | ⚙️ Runa del Engranaje | 12% | +25% → 49% de energía y +5% → 9% de vida |
 | Señor de la Guerra | ⚔️ Runa de Guerra | 10% | +10% → 18% de daño |
 | Fénix de Ceniza | 🔥 Runa de Ceniza | 8% | 35% → 55% de revivir donde caíste (no contra jugadores; cada 5 minutos) y +8% → 16% de vida |
+| Leviatán del Abismo | 🌊 Runa del Abismo | 6% | recibes 10% → 18% menos daño y +10% → 20% de vida |
 
-Las de los tres jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
+Las de los dos jefes que vienen ya están escritas en `src/shared/Runas.luau`; no se enseñan ni caen hasta que su jefe exista.
 
-El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 18 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
+El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 21 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
 
 ## PvP
 
@@ -270,7 +275,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
 | `src/shared/Iconos.luau` | Los 113 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
-| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
+| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Tacticas.luau`, `src/server/Jefes/` | Cómo pelea cada jefe: qué ataques elige y cuándo pegan |
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
@@ -283,7 +288,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
 | `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, cintas de luz, sellos, partículas |
-| `src/client/Pixel.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen |
+| `src/client/Pixel.luau`, `Mar.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen; `Mar` es el agua del Leviatán: olas, chorros, géiseres y el remolino |
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas, muertes y música |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |

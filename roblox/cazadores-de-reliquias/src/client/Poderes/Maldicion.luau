@@ -82,9 +82,9 @@ Maldicion.ataques = {
 		sonido("magia", s, 0.8, 0.5)
 		task.wait(0.22)
 		local alto = 36
-		Vfx.espiral("FxCintaArena", s + ARRIBA * 0.4, r * 0.3, r * 0.95, alto, 1.6, 3, 16, Color3.fromRGB(196, 140, 60), ORO, 0.35, { entra = 0.2, queda = dura - 0.5, brillo = 1.3, suma = 0.08, corre = -1.5 })
-		Vfx.espiral("FxCintaSombra", s + ARRIBA * 0.4, r * 0.4, r * 1.05, alto * 0.9, 1.3, 2, 22, Color3.fromRGB(70, 46, 20), HONDO, 0.35, { entra = 0.2, queda = dura - 0.5, brillo = 1, suma = 0.05, corre = -1, z = -0.5 })
-		Vfx.espiral("FxCintaArena", s + ARRIBA * 0.4, r * 0.2, r * 0.6, alto * 0.85, 2, 2, 11, ORO, ARENA, 0.35, { entra = 0.24, queda = dura - 0.55, brillo = 2.4, suma = 0.8, corre = -2.2 })
+		Vfx.espiral(s + ARRIBA * 0.4, r * 0.3, r * 0.95, alto, 3, 16, Color3.fromRGB(196, 140, 60), ORO, 0.35, { entra = 0.2, queda = dura - 0.5, suma = 0.08 })
+		Vfx.espiral(s + ARRIBA * 0.4, r * 0.4, r * 1.05, alto * 0.9, 2, 22, Color3.fromRGB(70, 46, 20), HONDO, 0.35, { entra = 0.2, queda = dura - 0.5, suma = 0.05 })
+		Vfx.espiral(s + ARRIBA * 0.4, r * 0.2, r * 0.6, alto * 0.85, 2, 11, ORO, ARENA, 0.35, { entra = 0.24, queda = dura - 0.55, suma = 0.8 })
 		Vfx.motas("FxHumo", CFrame.new(s + ARRIBA * 2), { cada = 12, dura = dura - 0.3, color = HONDO, color2 = Color3.fromRGB(70, 50, 24), area = V(r * 1.3, 1, r * 1.3), tam = { r * 0.4, r * 0.6, r * 0.7 }, vida = { 0.6, 0.9 }, vel = { 1, 5 }, abre = 60, brillo = 1, suma = 0.2, alfa = { 0.35, 0.5, 1 }, giro = { 0, 360 } })
 		for i = 1, 4 do -- manos que salen alrededor
 			local a = i / 4 * math.pi * 2 + 0.8
@@ -212,7 +212,7 @@ Maldicion.ataques = {
 		arena(s + ARRIBA, r * 0.8, 8)
 		tufo(s + ARRIBA * 2, r * 0.45, 5, 1.2)
 		-- las vendas malditas atrapan lo que quedó dentro
-		Vfx.espiral("FxCintaViento", s + ARRIBA * 0.5, r * 0.75, r * 0.3, 9, 1.4, 3 + math.min(1, d.rework), 3, LINO, ARENA, 0.4, { entra = 0.25, queda = 0.5, brillo = 1.6, suma = 0.5 })
+		Vfx.espiral(s + ARRIBA * 0.5, r * 0.75, r * 0.3, 9, 3 + math.min(1, d.rework), 3, LINO, ARENA, 0.4, { entra = 0.25, queda = 0.5, suma = 0.5 })
 		if d.rework > 0 then
 			Vfx.orbitas(s + ARRIBA * 2, 2 + d.rework * 2, r * 1.1, 15, 0.9, d.color, d.color2)
 		end

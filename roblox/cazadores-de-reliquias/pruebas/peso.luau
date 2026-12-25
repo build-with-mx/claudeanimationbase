@@ -87,7 +87,7 @@ for _, familia in if D.familia then string.split(D.familia, ",") else Hab.Orden 
 			teletransportar(j, X, Z)
 			mirar(j, v3(X + 34, 3, Z))
 			M.avanzar(0.4)
-			mide(`{familia} {i} rework {rework}`, function() atacar(j, i, f.tipo) end, (h.retraso or 0) + (h.golpes or 1) * (h.intervalo or 0) + 1.6)
+			mide(`{familia} {i} rework {rework}`, function() atacar(j, i, f.tipo) end, (h.retraso or 0) + (h.golpes or 1) * (h.intervalo or 0) + (if h.velocidad then h.alcance * 1.2 / h.velocidad else 0) + 1.6) -- lo que vuela revienta hasta el final
 		end
 		if rework == 2 then
 			mide(`{familia} remate`, function()

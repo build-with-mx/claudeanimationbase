@@ -974,7 +974,7 @@ acciones.trompo = {
 					local c = enPiso(j, (j.suelo * e.eje).Position)
 					local r = 12.6 * j.k
 					Vfx.piso("FxAro", c, r * 0.96, r, 0.34, MORADO, { brillo = 1, suma = 0, alfa = { 0.25, 0.3, 0.6, 1 }, alto = 0.46 })
-					Vfx.espiral(if vuelta % 2 == 0 then "FxCintaViento" else "FxCintaEnergia", c, r * 0.5, r, 4.5, 0.8, 2, 2.4, if vuelta % 2 == 0 then CORAL else SOL, MAGENTA, 0.2, { entra = 0.14, brillo = 1.4, suma = 0.4, corre = -3 })
+					Vfx.espiral(c, r * 0.5, r, 4.5, 2, 2.4, if vuelta % 2 == 0 then CORAL else SOL, MAGENTA, 0.2, { entra = 0.14, suma = 0.4 })
 					local a = vuelta * 2.4
 					local q = c + V(math.cos(a), 0, math.sin(a)) * r
 					Vfx.chispas(q + ARRIBA, V(-math.sin(a), 0.6, math.cos(a)), 4, 34, 24, SOL, CORAL)
@@ -1375,7 +1375,7 @@ local function marcasDeFase(dur: number): { Marioneta.Marca }
 		sol(p, 34, 0.9)
 		abrirAlas(j, 1.7, 1.45) -- un instante, enormes
 		Vfx.piso("FxSelloAlba", suelo, 4, 24, 1.6, MAGENTA, { entra = 0.2, gira = 1, brillo = 1.6, suma = 0.4, alfa = { 0, 0, 0.2, 1 } })
-		Vfx.espiral("FxCintaEnergia", suelo, 8, 12, 30, 1.4, 3, 2.6, SOL, MAGENTA, 0.6, { entra = 0.3, brillo = 1.5, suma = 0.45, corre = -2 })
+		Vfx.espiral(suelo, 8, 12, 30, 3, 2.6, SOL, MAGENTA, 0.6, { entra = 0.3, suma = 0.45 })
 		Vfx.motas("FxPluma", CFrame.new(p), { n = 18, color = C_CLARO, color2 = SOL, area = V(10, 16, 10), tam = { 1.4, 2.2, 1.6 }, vida = { 1.2, 2 }, vel = { 10, 26 }, abre = 180, cae = 5, freno = 2, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -120, 120 }, brillo = 1.6, suma = 0.5 })
 		sonar("explosion", p, 0.6, 1.5)
 		sonar("angel", p, 0.8, 1.4)

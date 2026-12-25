@@ -5,7 +5,7 @@ local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
 
-local azar, sonido, sacudir, durante, animar = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante, Dibujo.animar
+local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLANCO, HONDO, PLOMO = Color3.new(1, 1, 1), Color3.fromRGB(64, 40, 190), Color3.fromRGB(52, 46, 92)
@@ -51,12 +51,8 @@ local function descarga(s: Vector3, k: number, alto: number, c1: Color3, c2: Col
 	local nombre = if azar:NextNumber() < 0.5 then "RayoA" else "RayoB"
 	local cf = CFrame.new(s) * A(0, azar:NextNumber(0, 6), 0)
 	local tam = V(k, alto / 30.5, k)
-	local dentro, fuera = Vfx.cuerpo(nombre, BLANCO), Vfx.cuerpo(nombre .. "Fuera", c1)
-	for _, x in fuera do
-		x.p.Transparency = 0.5
-	end
-	Vfx.colocar(dentro, cf, tam)
-	Vfx.colocar(fuera, cf, tam)
+	local rayo = Vfx.cuerpo(nombre, c1) -- corazón blanco con su borde de color
+	Vfx.colocar(rayo, cf, tam)
 	Vfx.raya("FxCintaRayo", s + ARRIBA * alto, s, 9 * k, c1, 0.3, { entra = 0.04, veces = 2, brillo = 2.2, color2 = HONDO })
 	nublado(s + ARRIBA * alto * 0.4, 5 * k, 3, 0.7)
 	toque(s, k, c1, c2)
@@ -64,26 +60,25 @@ local function descarga(s: Vector3, k: number, alto: number, c1: Color3, c2: Col
 	local doble = parpadea and Dibujo.destellos()
 	if doble then
 		task.delay(0.07, function()
-			Vfx.colocar(dentro, LEJOS, tam)
-			Vfx.colocar(fuera, LEJOS, tam)
+			Vfx.colocar(rayo, LEJOS, tam)
 		end)
 		task.delay(0.14, function() -- vuelve por otro camino
 			local otra = cf * A(0, 2.3, 0)
-			Vfx.colocar(dentro, otra, tam * V(0.8, 1, 0.8))
-			Vfx.colocar(fuera, otra, tam * V(0.8, 1, 0.8))
+			Vfx.colocar(rayo, otra, tam * V(0.8, 1, 0.8))
 			arcos(s + ARRIBA * 3 * k, 6 * k, 2, 0.24, c2)
 		end)
 	end
 	task.delay(if doble then 0.22 else 0.1, function()
-		for _, x in dentro do
-			animar(x.p, 0.14, { Transparency = 1 })
-		end
-		for _, x in fuera do
-			animar(x.p, 0.2, { Transparency = 1 })
-		end
-		task.wait(0.22)
-		Vfx.quita(dentro)
-		Vfx.quita(fuera)
+		-- se adelgaza hasta ser un hilo: a un dibujo de cubos no le queda volverse transparente
+		Dibujo.durante(0.16, function(f)
+			if f >= 1 then
+				Vfx.quita(rayo)
+				return
+			end
+			for _, x in rayo do
+				x.p.Size = V(math.max(0.05, x.tam.X * tam.X * (1 - f)), x.p.Size.Y, math.max(0.05, x.tam.Z * tam.Z * (1 - f)))
+			end
+		end)
 	end)
 end
 
@@ -142,20 +137,15 @@ Rayo.ataques = {
 		-- el trazo esculpido acostado a lo largo del camino
 		local tendido = Vfx.hacia(de + d.dir * 9, d.dir) * A(0, azar:NextNumber(0, 6), 0) -- empieza adelante: pegado a la cámara la taparía
 		local tam = V(0.26, math.max(4, d.largo - 9) / 30.5, 0.26)
-		local dentro, fuera = Vfx.cuerpo("RayoA", BLANCO), Vfx.cuerpo("RayoAFuera", d.color)
-		for _, x in fuera do
-			x.p.Transparency = 0.72
-		end
+		local rayo = Vfx.cuerpo("RayoA", d.color)
 		durante(0.42, function(f)
 			if f >= 1 then
-				Vfx.quita(dentro)
-				Vfx.quita(fuera)
+				Vfx.quita(rayo)
 				return
 			end
 			local crece = math.min(1, f * 3.2) -- se tiende detrás de quien corre
 			local flaco = if f > 0.55 then math.max(0.03, 1 - (f - 0.55) / 0.45) else 1
-			Vfx.colocar(dentro, tendido, tam * V(flaco, crece, flaco))
-			Vfx.colocar(fuera, tendido, tam * V(flaco, crece, flaco))
+			Vfx.colocar(rayo, tendido, tam * V(flaco, crece, flaco))
 		end)
 		quebrada(de, fin, 6.5, d.color, 0.4, 0.13, 2.4)
 		quebrada(de, fin, 2.6, d.color2, 0.3, 0.13, 1.6)
@@ -240,7 +230,7 @@ function Rayo.cerca(d: Vfx.Datos)
 	local fin = c + d.dir * d.alcance
 	local k = 1 + d.rework * 0.12
 	Vfx.lanza("Centella", CFrame.lookAt(c + d.dir * 2, fin), CFrame.lookAt(fin - d.dir * 3, fin + d.dir), V(1.2, 1.2, 1.7) * k, 0.06, {
-		color = d.color2, sentido = Enum.EasingDirection.Out, queda = 0.05,
+		color = d.color, sentido = Enum.EasingDirection.Out, queda = 0.05,
 		alLlegar = function()
 			Vfx.fogonazo(fin - d.dir, 5.5 + d.rework, d.color2, 0.22)
 			arcos(fin, 5, 2 + d.rework, 0.26, d.color)
@@ -282,10 +272,7 @@ end
 
 function Rayo.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
 	local k = 0.75 + tam * 0.07 + rework * 0.1
-	local centella, halo = Vfx.cuerpo("Centella", BLANCO), Vfx.cuerpo("Centella", c1)
-	for _, x in halo do
-		x.p.Transparency = 0.55
-	end
+	local centella = Vfx.cuerpo("Centella", c1)
 	Vfx.cola(p, "FxCintaRayo", 3.4 * k, c2, c1, 0.2)
 	Vfx.cola(p, "FxCintaRayo", 5 * k, c1, HONDO, 0.3, true)
 	Vfx.prende(p, CFrame.new(0, 0, 1), "FxArcos", { cada = 16 + rework * 6, color = c1, color2 = BLANCO, tam = { 2.2 * k, 3.4 * k, 2.6 * k }, vida = { 0.14, 0.26 }, alfa = { 0, 0, 0.5 }, vel = { 0, 3 }, abre = 180, giro = { 0, 360 }, brillo = 3, suma = 1 })
@@ -297,12 +284,10 @@ function Rayo.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2
 				salto = giro + 1.1
 				quiebre = A(0, 0, azar:NextNumber(0, 6)) * A(azar:NextNumber(-0.2, 0.2), azar:NextNumber(-0.2, 0.2), 0)
 			end
-			Vfx.colocar(centella, cf * quiebre, V(1, 1, 1.5) * k)
-			Vfx.colocar(halo, cf * quiebre, V(1.7, 1.7, 1.75) * k)
+			Vfx.colocar(centella, cf * quiebre, V(1.1, 1.1, 1.3) * k)
 		end,
 		acaba = function()
 			Vfx.quita(centella)
-			Vfx.quita(halo)
 		end,
 	}
 end

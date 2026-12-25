@@ -150,7 +150,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		silueta(d.personaje, color, 0.45, 0.42)
 		estatua(d.personaje, color, if arena then Enum.Material.Sand else PIEDRA, 0.45)
 		Vfx.piso("FxSello" .. d.familia, d.pie, 1.5, 6, 1.35, d.c1, { entra = 0.3, gira = 1.5, brillo = 1.8, alfa = { 0, 0.1, 0.2, 1 } })
-		Vfx.espiral(if arena then "FxCintaArena" else "FxCintaEnergia", d.pie, 3.4, 1.6, 6, 1.2, 2, 1.6, if arena then color else d.c1, d.c2, 0.5, { entra = 0.45, brillo = 1.5, suma = if arena then 0.4 else 0.9 })
+		Vfx.espiral(d.pie, 3.4, 1.6, 6, 2, 1.6, if arena then color else d.c1, d.c2, 0.5, { entra = 0.45, suma = if arena then 0.4 else 0.9 })
 		sonido(if arena then "raspar" else "rocas", d.centro, 0.9, 1.3)
 		task.wait(0.95)
 		for i = 1, 3 do -- se agrieta con luz
@@ -217,12 +217,10 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 	rayo = { pose = "MuerteRayo", f = function(d)
 		local h = silueta(d.personaje, BLANCO, 0.03, 0.1)
 		local giro = azar:NextNumber(0, 6)
-		for i, nombre in { "RayoA", "RayoAFuera" } do -- el rayo que lo fulmina
-			Vfx.mueve(nombre, 0.34, function(f)
-				local ancho = (if i == 1 then 0.5 else 0.62) * math.clamp((1 - f) * 2.2, 0.04, 1)
-				return CFrame.new(d.pie) * A(0, giro, 0), V(ancho, 2.1, ancho)
-			end, { color = if i == 1 then BLANCO else d.c1 })
-		end
+		Vfx.mueve("RayoA", 0.34, function(f) -- el rayo que lo fulmina
+			local ancho = 0.55 * math.clamp((1 - f) * 2.2, 0.04, 1)
+			return CFrame.new(d.pie) * A(0, giro, 0), V(ancho, 2.1, ancho)
+		end, { color = d.c1 })
 		Vfx.raya("FxCintaRayo", d.pie + ARRIBA * 64, d.pie, 5, d.c1, 0.3, { entra = 0.04, veces = 2, brillo = 2.2 })
 		Vfx.estrella(d.centro, 11, BLANCO, 0.2)
 		Vfx.halo(d.centro, 12, d.c1, 0.4, 1.3)
@@ -265,7 +263,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 			end)
 		end
 		for i = 0, 5 do
-			Vfx.espiral("FxCintaSombra", d.pie + ARRIBA * 0.3, 5.5, 1.2, 0.6 + i * 0.5, 0.8, 2, 2.2, hondo, d.c1, 0.3, { entra = 0.27, brillo = 1, suma = 0.15 })
+			Vfx.espiral(d.pie + ARRIBA * 0.3, 5.5, 1.2, 0.6 + i * 0.5, 2, 2.2, hondo, d.c1, 0.3, { entra = 0.27, suma = 0.15 })
 			humo(d.pie, 2, 3, hondo)
 			task.wait(0.27)
 		end
@@ -320,7 +318,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		sonido("succion", d.centro, 0.6, 1.5)
 		for i = 1, 4 do
 			Vfx.junta(hoyo, 10 - i, 5, if i % 2 == 0 then d.c2 else d.c1, 0.3)
-			Vfx.espiral("FxCintaEnergia", d.pie, 3.6, 0.6, 7.5, 1, 2, 1.3, if i % 2 == 0 then d.c1 else d.c2, BLANCO, 0.26, { entra = 0.22, brillo = 1.7 })
+			Vfx.espiral(d.pie, 3.6, 0.6, 7.5, 2, 1.3, if i % 2 == 0 then d.c1 else d.c2, BLANCO, 0.26, { entra = 0.22 })
 			task.wait(0.26)
 		end
 		task.wait(0.1)
@@ -427,7 +425,7 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 	Vfx.prende(orbe, CFrame.new(), "FxHalo", { cada = 14, dura = 1.2, color = c1, tam = { 7, 5 }, vida = { 0.12, 0.16 }, alfa = { 0.5, 1 }, brillo = 1.4, suma = 1, pega = true })
 	Vfx.prende(orbe, CFrame.new(), mota, { cada = 14, dura = 1.2, color = c1, color2 = BLANCO, tam = { 1.2, 1.8, 0 }, vida = { 0.3, 0.55 }, vel = { 4, 10 }, abre = 180, giro = { 0, 360 }, brillo = 2.4, suma = 0.9 })
 	Vfx.cola(orbe, "FxCintaEnergia", 2.6, c1, c2, 0.3)
-	Vfx.espiral("FxCintaEnergia", altar + ARRIBA * 1.5, 7, 1, 4.5, 1.2, 3, 1.4, c1, c2, 0.5, { entra = 0.8, brillo = 1.7, corre = -2 })
+	Vfx.espiral(altar + ARRIBA * 1.5, 7, 1, 4.5, 3, 1.4, c1, c2, 0.5, { entra = 0.8 })
 	for i = 0, 2 do
 		task.delay(i * 0.26, Vfx.junta, gema, 9, 6, if i % 2 == 0 then c1 else c2, 0.3)
 	end
@@ -449,7 +447,7 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 	Vfx.pilar(pie, 1.6, 60, c1, c2, 0.8)
 	Vfx.piso("FxOndas", pie, 2, 15, 0.6, c1, { brillo = 1.5, alto = 0.56 })
 	Vfx.piso("FxSello" .. familia, pie, 2, 7, 1.2, c1, { entra = 0.14, gira = -2, brillo = 2, alfa = { 0, 0.1, 0.3, 1 } })
-	Vfx.espiral("FxCintaEnergia", pie, 3.4, 4.4, 9, 1.4, 2, 1.5, c1, c2, 0.5, { entra = 0.3, brillo = 1.8, corre = -2 })
+	Vfx.espiral(pie, 3.4, 4.4, 9, 2, 1.5, c1, c2, 0.5, { entra = 0.3 })
 	Vfx.motas(mota, CFrame.new(p), { n = 14, color = c1, color2 = BLANCO, tam = { 1.2, 2, 0 }, vida = { 0.6, 1.1 }, vel = { 10, 24 }, abre = 180, freno = 2, giro = { 0, 360 }, brillo = 2.4, suma = 0.9 })
 	Vfx.orbitas(pie + ARRIBA * 2, 3, 7, 9, 0.9, c1, c2)
 	sonido("explosion", p, 1.2)
@@ -564,7 +562,7 @@ function Escenas.huye(personaje: Model?, familia: string, piedra: BasePart, hoja
 	task.wait(0.28)
 	Vfx.pilar(cima, 1.8, 90, MIEL, ROSA, 0.8)
 	Vfx.piso("FxAro", cima, 2, 16, 0.5, MIEL, { brillo = 2 })
-	Vfx.espiral("FxCintaViento", cima, 2, 5, 22, 1.5, 3, 2, ROSA, BLANCO, 0.5, { entra = 0.3, brillo = 1.7, corre = -3 })
+	Vfx.espiral(cima, 2, 5, 22, 3, 2, ROSA, BLANCO, 0.5, { entra = 0.3 })
 	Vfx.rachas(cima + ARRIBA * 4, ARRIBA, 6, 8, 60, 14, MIEL)
 	sonido("viento", cima, 1.5, 1.4)
 	sonido("explosion", cima, 1.3, 0.8)
@@ -609,7 +607,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	sonido("angel", cima, 0.9, 1.1)
 	sacudir(1.1, cima)
 	for i = 1, 4 do
-		Vfx.espiral("FxCintaEnergia", cima, 4.4, 2.4, 13, 1.5, 2, 1.5, if i % 2 == 0 then c1 else c2, if i % 2 == 0 then c2 else c1, 0.4, { entra = 0.3, brillo = 1.7, corre = -2 })
+		Vfx.espiral(cima, 4.4, 2.4, 13, 2, 1.5, if i % 2 == 0 then c1 else c2, if i % 2 == 0 then c2 else c1, 0.4, { entra = 0.3 })
 		task.wait(0.3)
 	end
 	-- el cielo se oscurece
@@ -630,12 +628,10 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	-- cae el rayo
 	hasta(T.Rayo)
 	local giro = azar:NextNumber(0, 6)
-	for i, nombre in { "RayoA", "RayoAFuera" } do -- el rayo esculpido cae en la punta
-		Vfx.mueve(nombre, 0.7, function(g)
-			local ancho = (if i == 1 then 1 else 1.25) * math.clamp((1 - g) * 1.8, 0.04, 1) * (if math.floor(g * 14) % 3 == 2 then 0.6 else 1)
-			return CFrame.new(punta) * A(0, giro, 0), V(ancho, 2.6, ancho)
-		end, { color = if i == 1 then BLANCO else c1 })
-	end
+	Vfx.mueve("RayoA", 0.7, function(g) -- el rayo esculpido cae en la punta
+		local ancho = 1.1 * math.clamp((1 - g) * 1.8, 0.04, 1) * (if math.floor(g * 14) % 3 == 2 then 0.6 else 1)
+		return CFrame.new(punta) * A(0, giro, 0), V(ancho, 2.6, ancho)
+	end, { color = c1 })
 	Vfx.raya("FxCintaRayo", punta + ARRIBA * 80, punta, 9, c1, 0.6, { entra = 0.04, veces = 3, brillo = 2.4, color2 = c2 })
 	Cine.impacto(cima, c1)
 	Vfx.pilar(cima, 2.6, 120, c1, c2, 1)
@@ -676,7 +672,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 		local arriba = CFrame.new(cima + ARRIBA * 8)
 		Vfx.motas(if familia == "Alba" or familia == "Arco" then "FxPluma" else "FxPetalo", arriba, { cada = 9, dura = falta, color = c1, color2 = BLANCO, area = V(11, 3, 11), tam = { 0.9, 1.3, 1 }, vida = { 1.2, 1.8 }, vel = { 0.5, 2 }, abre = 180, cae = 5, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -120, 120 }, brillo = 2, suma = 0.7 })
 		Vfx.motas("FxBrillo", arriba, { cada = 8, dura = falta, color = c2, color2 = BLANCO, area = V(11, 5, 11), tam = { 0.4, 0.9, 0 }, vida = { 0.6, 1 }, vel = { 0.5, 2 }, abre = 180, cae = 3, brillo = 3, suma = 1 })
-		Vfx.espiral("FxCintaEnergia", cima, 5, 3, 12, 1.2, 2, 1.2, c1, c2, math.min(falta, 1.2), { entra = 0.5, brillo = 1.6, corre = -1.5 })
+		Vfx.espiral(cima, 5, 3, 12, 2, 1.2, c1, c2, math.min(falta, 1.2), { entra = 0.5 })
 		task.wait(falta)
 	end
 end

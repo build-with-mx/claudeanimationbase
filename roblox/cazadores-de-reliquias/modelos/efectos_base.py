@@ -23,11 +23,30 @@ def fx(nombre, tipo, modo="fija", continua=False, familia="Hielo", nota=None, br
     return deco
 
 
+# ---------------------------------------------------------------- grano
+# Pixel art de verdad: el pixel se tiene que notar desde la cámara del juego y parecerse al tamaño de los cubitos (0.3 a 0.5 studs). Cada
+# dibujo se piensa fino y al final se junta en pixeles gordos de n×n.
+GRANO = {"tira": 2, "grande": 2, "cinta": 4, "suelta": 4}
+GRANO_DE = {}
+AHORA = dict(grano=1, impar=False)
+
+
+def engruesa(g, a, n):
+    """Cada bloque de n×n se queda con su n-ésimo pixel más fuerte: una línea de 1 pixel sobrevive entera y el polvo suelto se borra."""
+    h, w = g.shape
+    b = lambda x: x[:h // n * n, :w // n * n].reshape(h // n, n, w // n, n).swapaxes(1, 2).reshape(h // n, w // n, n * n)
+    G, A = b(g), b(a)
+    i = np.argsort(-(G * A), -1, kind="stable")[..., n - 1:n]
+    return np.take_along_axis(G, i, -1)[..., 0], np.take_along_axis(A, i, -1)[..., 0]
+
+
 # ---------------------------------------------------------------- mallas
 def malla(n, m=None, impar=False):
     """Coordenadas en pixeles desde el centro. impar: el centro cae justo en
     un pixel (para líneas de 1 pixel simétricas)."""
     m = m or n
+    if impar:
+        AHORA["impar"] = True
     Y, X = np.mgrid[0:m, 0:n].astype(float)
     if impar:
         return X - n // 2, Y - m // 2
@@ -269,8 +288,13 @@ def acaba(g, a, k, halo=(6.0, 1.1), halo2=None, gris_halo=0.3, extra=None,
     """Amplía con vecino más cercano y pega debajo el resplandor liso.
     halo = (sigma en pixeles finales, fuerza). extra = resplandor ya hecho a
     tamaño final. Regresa (gris, alfa) finales."""
-    G = amplia(g, k)
-    A = amplia(a, k)
+    n = AHORA["grano"]
+    if n > 1:
+        mitad = n // 2 if AHORA["impar"] else 0
+        g, a = engruesa(np.roll(g, (mitad, mitad), (0, 1)), np.roll(a, (mitad, mitad), (0, 1)), n)
+        G, A = (np.roll(amplia(x, k * n), (-mitad * k, -mitad * k), (0, 1)) for x in (g, a))
+    else:
+        G, A = amplia(g, k), amplia(a, k)
     E = G * A
     ha = np.zeros_like(E)
     if halo:

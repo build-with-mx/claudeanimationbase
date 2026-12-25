@@ -79,10 +79,12 @@ Config.Pedestal = { nombre = "🌅 Pedestal del Alba", x0 = -2070, x1 = -1930, z
 Config.Fundicion = { nombre = "⚙️ La Fundición Hundida", x0 = 1930, x1 = 2070, z0 = -630, z1 = -490, clima = "Fundicion" } :: Zona
 -- La boca de un volcán dormido: se llega tocando la Pluma Eterna, que arde en las ruinas (server/EscenarioNido).
 Config.Nido = { nombre = "🔥 El Nido de Ceniza", x0 = 1926, x1 = 2074, z0 = 486, z1 = 634, clima = "Nido" } :: Zona
+-- Un templo en el fondo del mar, dentro de una bolsa de aire: se llega por la bodega del barco encallado en la selva (server/EscenarioAbismo).
+Config.Abismo = { nombre = "🌊 La Fosa del Abismo", x0 = -2082, x1 = -1918, z0 = 478, z1 = 642, clima = "Abismo" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
-Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido } -- donde hay un jefe
+Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido, Config.Abismo } -- donde hay un jefe
 -- A éstas no se llega caminando. Cada pantalla las viste y trae su cielo hasta que te acercas a su entrada (client/Paisaje).
-Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido }
+Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo }
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -136,6 +138,11 @@ Config.Climas = {
 		musica = "nido", hora = 21.5, brillo = 6, techado = Color3.fromRGB(184, 172, 198), afuera = Color3.fromRGB(226, 212, 240),
 		aire = Color3.fromRGB(150, 96, 104), lejania = Color3.fromRGB(44, 34, 66), densidad = 0.28, bruma = 1.5, tinte = Color3.fromRGB(255, 246, 240),
 		cielo = "Nido", giro = Vector3.new(0, -142, 0), -- el cometa queda arriba del Fénix para quien va llegando
+	},
+	Abismo = { -- el Leviatán: el sol visto desde el fondo del mar. Luz fría que baja de lado; lo que se aleja se pierde en el azul
+		musica = "abismo", hora = 14, brillo = 2.6, techado = Color3.fromRGB(110, 140, 160), afuera = Color3.fromRGB(134, 168, 188),
+		aire = Color3.fromRGB(70, 160, 186), lejania = Color3.fromRGB(14, 48, 78), densidad = 0.36, bruma = 2, tinte = Color3.fromRGB(238, 250, 255),
+		cielo = "Abismo", giro = Vector3.new(0, -97, 0),
 	},
 } :: { [string]: Clima }
 
@@ -218,8 +225,13 @@ Config.Enemigos = {
 		alcance = 24, espera = 1.8, radio = 6, altura = 24.3, exp = 2150, monedas = 1100, reaparece = 195, elemento = "Fuego",
 		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7 },
 	},
+	JefeLeviatan = { -- su altura es la de sus aletas; mira desde 26
+		nombre = "Leviatán del Abismo", vida = 20500, dano = 100, velocidad = 9, alerta = 85, correa = 110,
+		alcance = 34, espera = 1.7, radio = 7, altura = 38.8, exp = 3000, monedas = 1500, reaparece = 210, elemento = "Hielo",
+		jefe = { zona = Config.Abismo, mira = Vector3.new(-1, 0, 0), tabla = "JefeLeviatan", poder = "Hielo", icono = "🌊", nivel = 30, mision = "leviatan", esencias = 8 },
+	},
 } :: { [string]: InfoEnemigo }
-Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix" }
+Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan" }
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -402,6 +414,7 @@ Config.Equipo = {
 	JefeAutomata = { cabeza = "Casco de Caldera", hombros = "Hombreras de Engranes", espalda = "Capa de Placas" },
 	JefeGuerra = { cabeza = "Yelmo del Eclipse", hombros = "Hombreras de Guerra", espalda = "Capa del Eclipse" },
 	JefeFenix = { cabeza = "Diadema de Ceniza", hombros = "Hombreras de Plumas", espalda = "Alas de Ceniza" },
+	JefeLeviatan = { cabeza = "Yelmo del Abismo", hombros = "Hombreras de Coral", espalda = "Capa de las Mareas" },
 } :: { [string]: { [string]: string } }
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
 
@@ -473,10 +486,11 @@ Config.Misiones = {
 	{ id = "automata", texto = "Nivel 16: baja a la Fundición Hundida y derrota al Autómata", objetivo = "EntradaFundicion" },
 	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
 	{ id = "fenix", texto = "Nivel 25: toca la Pluma Eterna y derrota al Fénix de Ceniza", objetivo = "EntradaNido" },
+	{ id = "leviatan", texto = "Nivel 30: entra al barco encallado y derrota al Leviatán", objetivo = "EntradaAbismo" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
-Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido }
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo }
 
 return Config

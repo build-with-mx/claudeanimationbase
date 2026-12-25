@@ -72,7 +72,7 @@ function Datos.nueva(): Partida
 		reworks[familia] = { 0, 0, 0, 0 }
 	end
 	return {
-		version = 4, nivel = 1, exp = 0, puntos = 0,
+		version = 5, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, reliquias = { Espada = 1 }, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
@@ -171,7 +171,7 @@ function Datos.normalizar(crudo: any): Partida
 	p.ajustes.oirMemes = ajustes.oirMemes ~= false
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
 	-- Misiones que se metieron en medio después: ésa y las que siguen se recorren un lugar. { desde qué versión, en qué lugar }
-	for _, x in { { 3, 11 }, { 4, 13 } } do -- el Autómata, el Fénix
+	for _, x in { { 3, 11 }, { 4, 13 }, { 5, 14 } } do -- el Autómata, el Fénix, el Leviatán
 		if entero(crudo.version, 1, 1, 1e6) < x[1] and p.mision >= x[2] then
 			p.mision = math.min(p.mision + 1, #Config.Misiones)
 		end

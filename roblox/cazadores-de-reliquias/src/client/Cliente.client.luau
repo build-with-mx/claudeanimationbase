@@ -26,6 +26,7 @@ local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
+local Mar = require(script.Parent:WaitForChild("Mar"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -143,14 +144,15 @@ local function aplanar(v: Vector3, siNo: Vector3): Vector3
 end
 
 -- A quién se le puede pegar desde aquí: su pieza y la mitad de su tamaño.
-type Rival = { pieza: BasePart, medio: Vector3 }
+type Rival = { pieza: BasePart, medio: Vector3, cabeza: Vector3? } -- `cabeza`: un jefe muy largo la tiene tendida hasta ahí
 local function rivales(): { Rival }
 	local lista: { Rival } = {}
 	local enemigos = workspace:FindFirstChild("Enemigos")
 	if enemigos then
 		for _, e in enemigos:GetChildren() do
 			if e:IsA("BasePart") and e:GetAttribute("Caida") == nil then
-				table.insert(lista, { pieza = e, medio = e.Size / 2 })
+				local cabeza = e:GetAttribute("Cabeza")
+				table.insert(lista, { pieza = e, medio = e.Size / 2, cabeza = if typeof(cabeza) == "Vector3" then cabeza else nil })
 			end
 		end
 	end
@@ -169,7 +171,17 @@ end
 -- Hacia dónde queda y cuánto falta para llegar a su orilla (un jefe es muy ancho: su centro engaña).
 local function rumbo(pos: Vector3, x: Rival): (Vector3, number)
 	local hacia = Vector3.new(x.pieza.Position.X - pos.X, 0, x.pieza.Position.Z - pos.Z)
+	local cabeza = x.cabeza
+	if cabeza then -- lo que te quede más cerca de todo ese tramo
+		local a = Vector3.new(cabeza.X - pos.X, 0, cabeza.Z - pos.Z)
+		local va = hacia - a
+		hacia = a + va * math.clamp(-a:Dot(va) / math.max(va:Dot(va), 0.01), 0, 1)
+	end
 	return hacia, math.max(0, hacia.Magnitude - x.medio.X)
+end
+
+local function centroDe(pos: Vector3, x: Rival): Vector3 -- a dónde apuntarle
+	return if x.cabeza then pos + (rumbo(pos, x)) else x.pieza.Position
 end
 
 local function haciaDondeVeo(r: BasePart): (Vector3, Vector3) -- el frente del cuerpo y el de la cámara
@@ -196,7 +208,7 @@ local function rivalCercano(r: BasePart, alcance: number): Rival?
 				else alineado > 0.2 or d < 8 or suyo
 			if cuenta then
 				local nota = (d + 4) * (1.6 - alineado) * (if suyo and f and f.tocado then 0.05 elseif suyo then 0.6 else 1)
-				if nota < puntos and pared(pos, x.pieza.Position - pos) then
+				if nota < puntos and pared(pos, if x.cabeza then hacia else x.pieza.Position - pos) then
 					nota *= 3
 				end
 				if nota < puntos then
@@ -239,7 +251,7 @@ local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): 
 		local rayo, suelo = bajoElRaton(cam)
 		-- sobre el cuerpo de un rival cuenta él, no el suelo que hay detrás
 		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500, 1)
-		return if rival then rival.pieza.Position else suelo or r.Position + rayo.Direction * 60
+		return if rival then centroDe(r.Position, rival) else suelo or r.Position + rayo.Direction * 60
 	end
 	-- celular y mando
 	local rival = rivalCercano(r, busca(h))
@@ -247,7 +259,7 @@ local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): 
 		local antes = blanco
 		local tocado = antes ~= nil and antes.pieza == rival.pieza and antes.tocado
 		blanco = { pieza = rival.pieza, hasta = os.clock() + (if tocado then 2.5 else 1.5), tocado = tocado }
-		return rival.pieza.Position
+		return centroDe(r.Position, rival)
 	end
 	-- Sin nadie a quien darle: los golpes, hacia donde ve tu personaje; las embestidas, hacia donde caminas; lo que se lanza, hacia
 	-- donde ve la cámara (caminando de lado, tu personaje mira a otra parte).
@@ -831,6 +843,7 @@ local VIAJES: { [string]: { color: Color3, sonido: string, tono: number } } = {
 	Alba = { color = Color3.fromRGB(255, 236, 226), sonido = "viento", tono = 1.4 },
 	Elevador = { color = Color3.fromRGB(24, 18, 22), sonido = "cadenas", tono = 0.8 },
 	Pluma = { color = Color3.fromRGB(255, 176, 96), sonido = "propulsor", tono = 0.7 },
+	Marea = { color = Color3.fromRGB(24, 92, 128), sonido = "zambullida", tono = 0.8 },
 }
 local RECIBIR: { [string]: (any) -> () } = {
 	habilidad = function(d)
@@ -944,6 +957,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Pixel.aviso(d.pos, d.medio, d.dur, d.giro)
 		if d.cae then
 			Pixel.caer(d.pos, d.medio, d.dur, d.color)
+		elseif d.brota then
+			Mar.geiser(d.pos, d.medio, d.dur, d.color)
 		end
 	end,
 	onda = function(d)
@@ -951,22 +966,58 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	zona = function(d)
 		Pixel.zona(d.forma, d.dur, d.tono)
+		if d.tono == "ABISMO" and d.forma.tipo == "tablero" then
+			Mar.espinas(d.forma, d.dur)
+		end
 	end,
 	charco = function(d)
-		Pixel.charco(d.forma, d.dur, d.tono)
+		if d.tono == "MAREA" or d.tono == "ABISMO" then
+			Mar.hierve(d.forma, d.dur, d.tono)
+		else
+			Pixel.charco(d.forma, d.dur, d.tono)
+		end
 	end,
 	chorro = function(d) -- algo revienta del piso hacia arriba (vapor, fuego…)
 		Pixel.chorro(d.pos, d.lado, d.alto, Pixel.tono(d.tono))
 	end,
 	muro = function(d)
-		if d.luz then
+		if d.mar then
+			Mar.marea(d)
+		elseif d.luz then
 			Pixel.ola(d)
 		else
 			Pixel.muro(d)
 		end
 	end,
 	barrido = function(d)
+		if d.dura < 0.7 and (d.tono == "MAREA" or d.tono == "ABISMO") then -- la cola del Leviatán
+			Mar.barre(d)
+			return
+		end
 		Pixel.barrido(d)
+	end,
+	-- Agua que jala hacia un punto: cada quien mueve su propio cuerpo. Corriendo hacia fuera se le gana; en el aire jala la mitad.
+	corriente = function(d)
+		Mar.remolino(d)
+		local hasta = os.clock() + d.dura
+		local con: RBXScriptConnection
+		con = RunService.PreSimulation:Connect(function(dt)
+			if os.clock() > hasta or not d.raiz or not d.raiz.Parent then
+				con:Disconnect()
+				return
+			end
+			local _, r, h = miCuerpo()
+			local va = if r then Vector3.new(d.pos.X - r.Position.X, 0, d.pos.Z - r.Position.Z) else Vector3.zero
+			local lejos = va.Magnitude
+			if not r or not h or lejos > d.radio or lejos < 2 then
+				return
+			end
+			local dir = va / lejos
+			local paso = (dir * d.vel + Vector3.new(-dir.Z, 0, dir.X) * d.gira) * dt * math.min(1, (d.radio - lejos) / 6) * (if h.FloorMaterial == Enum.Material.Air then 0.5 else 1)
+			if paso.Magnitude > 0 and not pared(r.Position, paso + paso.Unit * 1.8) then
+				r.CFrame += paso
+			end
+		end)
 	end,
 	avisoLinea = function(d)
 		Efectos.avisoLinea(d.pos, d.dir, d.largo, d.ancho, d.dur)

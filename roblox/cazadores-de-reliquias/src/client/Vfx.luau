@@ -61,14 +61,26 @@ local function detalle(p: Vector3): number
 end
 
 -- ===== Formas esculpidas =====
-type Molde = { p: BasePart, base: Vector3, luz: boolean }
+type Molde = { p: BasePart, base: Vector3, luz: boolean, tono: number? }
 local moldes: { [string]: { Molde } } = {}
+-- Una luz esculpida en gris (con una pizca de azul de más) no es un color: es un tono del que se le pida. 1 = blanco, 0.75 = claro,
+-- 0.5 = el color vivo, 0.25 = hondo. Así una sola pieza se ve pintada con cuatro tonos, como un dibujo de pixel art.
+local function tonoDe(c: Color3): number?
+	local r, g, b = math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)
+	return if r == g and b == r + 1 then r / 254 else nil
+end
+function Vfx.tono(tono: number, color: Color3, hondo: Color3?): Color3
+	if tono >= 0.5 then
+		return color:Lerp(BLANCO, math.min(1, tono * 2 - 1) * 0.9)
+	end
+	return (hondo or Color3.new(color.R * 0.5, color.G * 0.3, color.B * 0.6)):Lerp(color, math.max(0, tono * 4 - 1))
+end
 function Vfx.alistar(kit: Instance)
 	for _, x in kit:GetChildren() do
 		local de, base = x:GetAttribute("De"), x:GetAttribute("Base")
 		if x:IsA("BasePart") and type(de) == "string" and typeof(base) == "CFrame" then
 			local lista = moldes[de] or {}
-			table.insert(lista, { p = x, base = base.Position, luz = x.Material == NEON })
+			table.insert(lista, { p = x, base = base.Position, luz = x.Material == NEON, tono = tonoDe(x.Color) })
 			moldes[de] = lista
 		end
 	end
@@ -86,7 +98,7 @@ function Vfx.mide(nombre: string): Vector3
 	return if b.X > a.X then b - a else Vector3.one
 end
 
-export type Trozo = { p: BasePart, tam: Vector3, base: Vector3, luz: boolean }
+export type Trozo = { p: BasePart, tam: Vector3, base: Vector3, luz: boolean, tono: number? }
 -- Copia una pieza sin ponerla todavía en el mundo. `color` = el de sus luces; `tinte` = baño para su textura.
 local function copiar(nombre: string, color: Color3?, tinte: Color3?): { Trozo }
 	local r: { Trozo } = {}
@@ -97,14 +109,14 @@ local function copiar(nombre: string, color: Color3?, tinte: Color3?): { Trozo }
 		end
 		p.CastShadow = false
 		if x.luz then
-			p.Color = color or p.Color
+			p.Color = if color and x.tono then Vfx.tono(x.tono, color) else color or p.Color
 		elseif tinte then
 			local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
 			if piel then
 				piel.Color = tinte
 			end
 		end
-		table.insert(r, { p = p, tam = p.Size, base = x.base, luz = x.luz })
+		table.insert(r, { p = p, tam = p.Size, base = x.base, luz = x.luz, tono = x.tono })
 	end
 	if #r == 0 then -- todavía no llega el modelo: un bloque de luz en su lugar
 		local p = parte(BLOQUE, V(1.4, 4, 1.4), CFrame.new(0, -50, 0), color or tinte or BLANCO, NEON, 0.2)
@@ -423,7 +435,7 @@ local function emisor(que: string): Emisor
 	table.insert(lista, x)
 	return x
 end
-local function vestir(e: ParticleEmitter, m: Motas)
+local function vestir(e: ParticleEmitter, m: Motas, que: string)
 	e.Color = if m.color2 then ColorSequence.new(m.color2, m.color) else ColorSequence.new(m.color)
 	e.Size = curva(m.tam)
 	e.Transparency = curva(m.alfa or { 0, 0, 1 })
@@ -433,8 +445,7 @@ local function vestir(e: ParticleEmitter, m: Motas)
 	e.SpreadAngle = Vector2.new(abre, abre)
 	e.Acceleration = V(0, -(m.cae or 0), 0)
 	e.Drag = m.freno or 0
-	e.Brightness = if Dibujo.destellos() then m.brillo or 2 else math.min(1, m.brillo or 1)
-	e.LightEmission = m.suma or 0.9
+	Dibujo.encender(e, m.brillo or 2, m.suma or 0.9, que == "FxHalo" or que == "FxBrillo")
 	e.Rotation = entre(m.giro or { 0 })
 	e.RotSpeed = entre(m.gira or { 0 })
 	e.Squash = curva(m.estira or { 0 })
@@ -457,7 +468,7 @@ function Vfx.motas(que: string, cf: CFrame, m: Motas): BasePart
 	local p, e = z.p, z.e
 	p.Size = m.area or Vector3.one * 0.2
 	p.CFrame = cf
-	vestir(e, m)
+	vestir(e, m, que)
 	if m.sube then -- empujón hacia arriba sin importar para dónde salgan
 		e.Acceleration += ARRIBA * m.sube
 	end
@@ -498,7 +509,7 @@ function Vfx.prende(base: BasePart, lugar: CFrame, que: string, m: Motas)
 	local e = Instance.new("ParticleEmitter")
 	Imagenes.poner(e, que)
 	e.LightInfluence = 0
-	vestir(e, m)
+	vestir(e, m, que)
 	e.Rate = (m.cada or 20) * detalle(base.Position)
 	e.Parent = a
 	if m.dura then
@@ -597,7 +608,8 @@ function Vfx.lamina(que: string, cf: CFrame, r0: number, r1: number, t: number, 
 	local v = Instance.new("Beam")
 	v.Attachment0, v.Attachment1, v.Width0, v.Width1 = a, b, r0 * 2, r0 * 2
 	v.Texture, v.TextureMode, v.TextureLength, v.TextureSpeed = id, Enum.TextureMode.Stretch, 1, 0
-	v.Color, v.Brightness, v.LightEmission, v.LightInfluence = ColorSequence.new(color), o.brillo or 1.8, o.suma or 0.8, 0
+	v.Color, v.LightInfluence = ColorSequence.new(color), 0
+	Dibujo.encender(v, o.brillo or 1.8, o.suma or 0.8)
 	v.FaceCamera, v.Segments = false, 1
 	v.Parent = p
 	local entra = o.entra or t
@@ -628,7 +640,8 @@ function Vfx.disco(que: string, radio: number, color: Color3, brillo: number?, s
 	v.Attachment0, v.Attachment1 = ancla(CFrame.new(0, 0, -radio) * ACUESTA, p), ancla(CFrame.new(0, 0, radio) * ACUESTA, p)
 	v.Width0, v.Width1 = radio * 2, radio * 2
 	v.Texture, v.TextureMode, v.TextureLength, v.TextureSpeed = Imagenes.de(que) or "", Enum.TextureMode.Stretch, 1, 0
-	v.Color, v.Brightness, v.LightEmission, v.LightInfluence = ColorSequence.new(color), brillo or 1.8, suma or 0.85, 0
+	v.Color, v.LightInfluence = ColorSequence.new(color), 0
+	Dibujo.encender(v, brillo or 1.8, suma or 0.85)
 	v.Transparency = NumberSequence.new(if Imagenes.de(que) then 0 else 1)
 	v.FaceCamera, v.Segments = false, 1
 	v.Parent = p
@@ -655,7 +668,8 @@ local function cinta(id: string, a: Attachment, b: Attachment, w0: number, w1: n
 	v.Attachment0, v.Attachment1, v.Width0, v.Width1 = a, b, w0, w1
 	v.Texture, v.TextureMode, v.TextureLength, v.TextureSpeed = id, Enum.TextureMode.Stretch, 1, 0
 	v.Color, v.Transparency = ColorSequence.new(c0, c1), NumberSequence.new(0)
-	v.Brightness, v.LightEmission, v.LightInfluence = if Dibujo.destellos() then brillo else math.min(1, brillo), suma, 0
+	Dibujo.encender(v, brillo, suma)
+	v.LightInfluence = 0
 	v.Parent = a
 	Dibujo.gastar(1)
 	return v
@@ -667,11 +681,175 @@ export type Tajo = {
 	brillo: number?, fondo: Color3?, -- color de la capa de atrás
 	crece: number?, -- cuánto se aleja mientras se apaga
 	grueso: number?, -- cuánto se abren sus dos caras (radianes): así también se ve de canto
+	exacto: boolean?, -- a la medida justa del ángulo (barridos de jefe)
+	quema: boolean?, -- con `exacto`: es lo que queda marcado en el piso
 }
--- Tajo: media luna en el plano XZ de `base`, con el filo afuera. Va de `desde` a `hasta` grados (0 = al frente, positivo = izquierda),
--- barre el arco, se adelgaza hacia el filo y deja vetas flotando.
+-- Círculo de cubitos acostado en el piso, listo para `colocar`: regresa sus pedazos y cuánto mide de radio. Hay de tres tamaños para que el
+-- cubo siempre se vea parecido. El relleno trae tono 0.5 y la orilla 1.
+local PLATOS = { { nombre = "DiscoA", radio = 4 }, { nombre = "DiscoB", radio = 8 }, { nombre = "DiscoC", radio = 16 } }
+function Vfx.plato(radio: number): ({ Trozo }, number)
+	local mejor = PLATOS[1]
+	for _, x in PLATOS do
+		if math.abs(math.log(radio / x.radio)) < math.abs(math.log(radio / mejor.radio)) then
+			mejor = x
+		end
+	end
+	return Vfx.cuerpo(mejor.nombre), mejor.radio
+end
+
+-- Los tajos esculpidos son dibujos animados en cubitos: nace, se abre completo, se rompe y quedan trazos. Hay gruesos (Tajo) y delgados
+-- (Hoja), de varios largos. Cada juego de piezas se guarda al terminar y se vuelve a usar en el siguiente golpe.
+type Filo = { nombre: string, abre: number, cuadros: number }
+local GRUESOS: { Filo } = { { nombre = "TajoA", abre = 150, cuadros = 4 }, { nombre = "TajoB", abre = 206, cuadros = 4 }, { nombre = "TajoC", abre = 344, cuadros = 4 } }
+local DELGADOS: { Filo } = { { nombre = "HojaA", abre = 150, cuadros = 3 }, { nombre = "HojaB", abre = 206, cuadros = 3 }, { nombre = "TajoC", abre = 344, cuadros = 4 } }
+local GUARDADO = CFrame.new(0, 4000, 0)
+local libres: { [string]: { { Trozo } } } = {}
+local function prestar(nombre: string): { Trozo }
+	local r = table.remove(libres[nombre] or {}) or Vfx.cuerpo(nombre)
+	Dibujo.gastar(#r)
+	return r
+end
+local function devolver(nombre: string, trozos: { Trozo })
+	local lista = libres[nombre] or {}
+	libres[nombre] = lista
+	if #lista >= 6 then
+		Vfx.quita(trozos)
+		return
+	end
+	for _, x in trozos do
+		x.p.CFrame, x.p.Transparency = GUARDADO, 0
+	end
+	table.insert(lista, trozos)
+end
+-- Los cuatro tonos de una pieza de luz, del filo hacia adentro.
+function Vfx.pinta(trozos: { Trozo }, filo: Color3, claro: Color3, vivo: Color3, hondo: Color3)
+	for _, x in trozos do
+		if x.tono then
+			x.p.Color = if x.tono > 0.9 then filo elseif x.tono > 0.6 then claro elseif x.tono > 0.4 then vivo else hondo
+		end
+	end
+end
+-- Barrido de jefe: la punta va siempre donde de verdad está pegando. Son cuatro cuadros llegando (el cuarto ya está completo), se rompe y
+-- quedan trazos. Hay piezas de 150 grados y de casi la vuelta entera; con otra medida regresa false.
+-- `quema`: lo que deja marcado en el piso; aparece detrás de la punta, aplastado, y se borra.
+local function siega(base: CFrame, radio: number, desde: number, hasta: number, color: Color3, color2: Color3, t: number, o: Tajo): boolean
+	local abre = math.abs(hasta - desde)
+	local nombre = if math.abs(abre - 150) < 12 then "GranA" elseif abre > 320 then "GranC" else nil
+	if not nombre or not Vfx.hay(nombre .. "1") then
+		return false
+	end
+	local mide = math.rad(if nombre == "GranA" then 150 else 344)
+	local entra, quema = math.max(0.06, o.entra or 0.1), o.quema == true
+	local total = entra + t
+	local fondo = o.fondo or color2:Lerp(Color3.new(), 0.45)
+	local plano = base * A(0, math.rad((desde + hasta) / 2), 0) * (if hasta > desde then CFrame.identity else A(0, 0, math.pi))
+	local k, crece = radio / 10, (o.crece or 1.03) - 1
+	local alto = k * (o.grueso or 0.4)
+	local puesto, trozos = 0, nil :: { Trozo }?
+	durante(total, function(f)
+		local s = f * total
+		local p = math.min(1, s / entra)
+		local va = if f >= 1 then 0 elseif quema then (if p < 0.6 then 0 else 5) elseif p < 1 then 1 + math.floor(p * 4) elseif s < entra + t * 0.3 then 4 elseif s < entra + t * 0.66 then 5 else 6
+		if va ~= puesto then
+			if trozos then
+				devolver(nombre .. puesto, trozos)
+				trozos = nil
+			end
+			puesto = va
+			if va > 0 then
+				local otros = prestar(nombre .. va)
+				trozos = otros
+				if quema then
+					Vfx.pinta(otros, color, color:Lerp(color2, 0.5), color2, fondo)
+				else
+					Vfx.pinta(otros, color:Lerp(BLANCO, 0.45), color, color:Lerp(color2, 0.7), fondo)
+				end
+			end
+		end
+		if not trozos then
+			return
+		end
+		if quema then
+			colocar(trozos, plano, V(k, 0.12, k))
+			for _, x in trozos do
+				x.p.Transparency = math.clamp((s - entra) / t, 0, 1) ^ 1.6
+			end
+			return
+		end
+		local r = k * (1 + crece * math.max(0, s - entra) / t)
+		colocar(trozos, plano * A(0, if p < 1 then (p - va / 4) * mide else 0, 0), V(r, alto, r))
+	end)
+	return true
+end
+
+-- Tajo: media luna en el plano XZ de `base`, con el filo afuera. Va de `desde` a `hasta` grados (0 = al frente, positivo = izquierda).
+-- Con `exacto` (barridos de jefe: lo que se ve tiene que medir lo mismo que lo que pega) usa las piezas grandes, y si no hay de esa medida, cintas.
 function Vfx.tajo(base: CFrame, radio: number, desde: number, hasta: number, ancho: number, color: Color3, color2: Color3, t: number, op: Tajo?)
 	local o: Tajo = op or {}
+	local abre = math.abs(hasta - desde)
+	local hoja: Filo?, falta = nil, 34
+	if o.exacto then
+		if siega(base, radio, desde, hasta, color, color2, t, o) then
+			return
+		end
+	else
+		for _, x in if ancho < radio * 0.4 then DELGADOS else GRUESOS do
+			if math.abs(abre - x.abre) < falta and Vfx.hay(x.nombre .. "1") then
+				hoja, falta = x, math.abs(abre - x.abre)
+			end
+		end
+	end
+	if not hoja then
+		Vfx.barrida(base, radio, desde, hasta, ancho, color, color2, t, o)
+		return
+	end
+	local corte1: Filo, rumbo = hoja, math.rad((desde + hasta) / 2)
+	if corte1.abre > 300 then -- una vuelta entera con la cámara encima: sólo la mitad de enfrente, para que no le pase por debajo
+		local cam = workspace.CurrentCamera
+		local v = if cam then base:PointToObjectSpace(cam.CFrame.Position) else Vector3.one * 999
+		if math.abs(v.Y) < 12 and v.X * v.X + v.Z * v.Z < (radio * 1.4 + 5) ^ 2 then
+			corte1, rumbo, abre = GRUESOS[2], math.atan2(v.X, v.Z), 200
+		end
+	end
+	local entra, cuantos, nombre = o.entra or 0.1, corte1.cuadros, corte1.nombre
+	local total = entra + t * 1.05
+	-- a qué hora empieza cada cuadro
+	local horas = if cuantos == 4 then { 0, entra * 0.75, entra + t * 0.36, entra + t * 0.72 } else { 0, entra * 0.75 + t * 0.3, entra + t * 0.66 }
+	local fondo = o.fondo or color2:Lerp(Color3.new(), 0.45)
+	local lado = if hasta > desde then 1 else -1
+	local plano = base * A(0, rumbo, 0) * (if lado > 0 then CFrame.identity else A(0, 0, math.pi))
+	local barre, crece = math.rad(abre) * (o.barre or 0.55) * 0.55, (o.crece or 1.06) - 1
+	local puesto, trozos = 0, nil :: { Trozo }?
+	durante(total, function(f)
+		local s = f * total
+		if f >= 1 then
+			if trozos then
+				devolver(nombre .. puesto, trozos)
+				trozos = nil
+			end
+			return
+		end
+		local va = puesto
+		while va < cuantos and s >= horas[va + 1] do
+			va += 1
+		end
+		if va ~= puesto then
+			if trozos then
+				devolver(nombre .. puesto, trozos)
+			end
+			local otros = prestar(nombre .. va)
+			trozos, puesto = otros, va
+			Vfx.pinta(otros, color:Lerp(BLANCO, 0.85), color:Lerp(BLANCO, 0.2), color:Lerp(color2, 0.6), fondo)
+		end
+		if trozos then
+			local sale = 1 - (1 - math.min(1, s / (entra * 1.4))) ^ 3
+			local k = radio / 10 * (0.93 + 0.07 * sale + crece * math.max(0, s - entra) / t)
+			colocar(trozos, plano * A(0, -barre * (1 - sale) + 0.05 * f, 0), V(k, k, k))
+		end
+	end)
+end
+-- La misma media luna hecha de cintas: con cualquier ángulo y a la medida exacta.
+function Vfx.barrida(base: CFrame, radio: number, desde: number, hasta: number, ancho: number, color: Color3, color2: Color3, t: number, o: Tajo)
 	local lleno, filo, roto = Imagenes.de("FxCintaTajo"), Imagenes.de("FxCintaFilo"), Imagenes.de("FxCintaRoto")
 	if not lleno or not filo or not roto then
 		Dibujo.mediaLuna(base, radio, desde, hasta, color, color2, ancho * 0.7, t)
@@ -726,7 +904,7 @@ function Vfx.raya(que: string, de: Vector3, a: Vector3, grueso: number, color: C
 	if cam then -- si pasa pegada a la cámara se adelgaza, para no borrar la pantalla
 		local ojo, va = cam.CFrame.Position, a - de
 		local f = math.clamp((ojo - de):Dot(va) / math.max(0.01, va:Dot(va)), 0, 1)
-		ancho *= math.clamp((ojo - (de + va * f)).Magnitude / (grueso * 2.6), 0.22, 1)
+		ancho *= math.clamp((ojo - (de + va * f)).Magnitude / (grueso * 4), 0.12, 1)
 	end
 	local entra, queda = o.entra or 0.06, o.queda or 0
 	local p, q = ancla(CFrame.new(de)), ancla(CFrame.new(de:Lerp(a, 0.1)))
@@ -790,27 +968,64 @@ function Vfx.cinta(que: string, puntos: { Vector3 }, ancho: number, color: Color
 		Debris:AddItem(x, entra * 2 + queda + t + 0.1)
 	end
 end
--- Cintas que suben en espiral alrededor de `pie` mientras giran (tornados, dragones que se enroscan). r0 abajo, r1 arriba.
-function Vfx.espiral(que: string, pie: Vector3, r0: number, r1: number, alto: number, vueltas: number, brazos: number, ancho: number, color: Color3, color2: Color3, t: number, op: Cinta?)
-	local eje = parte(BLOQUE, Vector3.one * 0.1, CFrame.new(pie), color, NEON, 1)
-	local o: Cinta = table.clone(op or {} :: Cinta)
-	o.padre, o.color2, o.veces = eje, o.color2 or color2, o.veces or math.max(1, vueltas * 2)
-	local total = (o.entra or 0.12) * 2 + (o.queda or 0) + t
-	local m = math.max(3, math.ceil(vueltas * 5))
-	local fase = azar:NextNumber(0, 6)
-	for k = 1, math.max(1, math.floor(cupo(brazos) * detalle(pie) + 0.5)) do
-		local puntos: { Vector3 } = {}
-		for i = 0, m do
-			local f = i / m
-			local a, r = fase + k / brazos * math.pi * 2 + f * vueltas * math.pi * 2, r0 + (r1 - r0) * f
-			puntos[i + 1] = V(math.cos(a) * r, alto * f, math.sin(a) * r)
-		end
-		Vfx.cinta(que, puntos, ancho, color, t, o)
+-- Lo que gira alrededor de quien juega no debe pasar pegado a su cámara: ahí cada cubo se vería enorme y taparía la pelea.
+local function holgura(pie: Vector3, radio: number, alto: number): number
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return 1
 	end
+	local v = cam.CFrame.Position - pie
+	local lejos = math.sqrt(v.X * v.X + v.Z * v.Z)
+	if v.Y > alto + 5 or v.Y < -5 or lejos > radio * 1.3 + 4 then
+		return 1
+	end
+	return math.clamp(lejos * 0.55, math.min(2.6, radio), radio) / radio
+end
+export type Espiral = { entra: number?, queda: number?, suma: number? } -- `suma` menor que 0.6: humo, sombra o arena, que no se queman de blanco
+-- Hilos de cubos que suben enroscados alrededor de `pie` mientras giran. r0 abajo, r1 arriba. Con `ancho` de 5 o más es un remolino entero.
+function Vfx.espiral(pie: Vector3, r0: number, r1: number, alto: number, hilos: number, ancho: number, color: Color3, color2: Color3, t: number, op: Espiral?)
+	local o: Espiral = op or {}
+	local cabe = holgura(pie, math.max(r0, r1), alto)
+	local radio, entra, queda = math.max(r0, r1) * cabe, o.entra or 0.12, o.queda or 0
+	local bajo = cabe < 1 and ancho < 5 -- quien lo mira está adentro: da vueltas a ras del piso y no le tapa la vista
+	local total, fase = entra * 2 + queda + t, azar:NextNumber(0, 6)
+	if ancho >= 5 then -- tan ancho que es un remolino entero: arena, ceniza, viento
+		local embudo, vuelta = Vfx.cuerpo("Torbellino", nil, color), azar:NextNumber(5, 9)
+		local boca = if r1 >= r0 then CFrame.identity else CFrame.new(0, alto, 0) * A(math.pi, 0, 0)
+		durante(total, function(f)
+			if f >= 1 then
+				Vfx.quita(embudo)
+				return
+			end
+			local s = f * total
+			local sube, sale = 1 - (1 - math.min(1, s / (entra * 1.6))) ^ 2, math.clamp((s - entra * 2 - queda) / t, 0, 1)
+			local k = radio / 9 * (0.5 + 0.5 * sube) * (1 + 0.35 * sale)
+			colocar(embudo, CFrame.new(pie) * A(0, fase + s * vuelta, 0) * boca, V(k, alto / 17 * math.max(0.03, sube * (1 - sale)), k))
+		end)
+		return
+	end
+	local grande = radio > 8
+	local forma = if r1 > r0 * 1.35 then "Abre" elseif r1 < r0 * 0.74 then "Cierra" else ""
+	local nombre = if bajo then "GiroBajo" elseif grande then "GiroGrande" .. forma elseif forma ~= "" then "Giro" .. forma elseif hilos < 3 then "Giro2" else "Giro3"
+	local trozos = prestar(nombre)
+	local solido = (o.suma or 1) < 0.6 -- humo, sombra, arena: el filo no se quema
+	Vfx.pinta(trozos, color:Lerp(BLANCO, if solido then 0.3 elseif bajo then 0.55 else 0.8), color:Lerp(BLANCO, 0.2), color, if solido then color2 else color2:Lerp(color, 0.3))
+	local mide, alza = if bajo then 6.5 elseif grande then 12 else 5, if bajo then 2.6 elseif grande then 18 else 10
+	local sube1 = if bajo then math.min(alto, 2.6) else alto
 	durante(total, function(f)
-		eje.CFrame = CFrame.new(pie) * A(0, -f * total * 7, 0)
+		if f >= 1 then
+			devolver(nombre, trozos)
+			return
+		end
+		local s = f * total
+		local sube, sale = 1 - (1 - math.min(1, s / (entra * 1.6))) ^ 2, math.clamp((s - entra * 2 - queda) / t, 0, 1)
+		for _, x in trozos do -- se deshace por tonos: primero la cola honda, al final la punta blanca
+			local tono = x.tono or 1
+			x.p.Transparency = if sale > (if tono < 0.3 then 0.2 elseif tono < 0.6 then 0.5 else 0.85) then 1 else 0
+		end
+		local k = radio / mide * (1 + 0.12 * sale)
+		colocar(trozos, CFrame.new(pie + ARRIBA * sube1 * 0.25 * sale) * A(0, fase + s * 7, 0), V(k, sube1 / alza * math.max(0.03, sube * (1 - 0.3 * sale)), k))
 	end)
-	Debris:AddItem(eje, total + 0.1)
 end
 -- Columna de luz del piso al cielo.
 function Vfx.pilar(pos: Vector3, radio: number, alto: number, color: Color3, color2: Color3, t: number)
@@ -837,22 +1052,29 @@ end
 -- Cintas con cabeza de estrella que giran alrededor de un punto mientras se abren.
 function Vfx.orbitas(centro: Vector3, cuantas: number, radio: number, alto: number, t: number, color: Color3, color2: Color3)
 	local n = math.max(1, math.floor(cupo(cuantas) * detalle(centro) + 0.5))
-	local fase = azar:NextNumber(0, 6)
+	local fase, abre = azar:NextNumber(0, 6), radio * holgura(centro, radio, alto)
 	for i = 1, n do
-		local p = parte(BOLA, Vector3.one * 0.2, CFrame.new(centro), color, NEON, 1)
-		local c = Instance.new("Trail")
-		c.Attachment0, c.Attachment1 = ancla(CFrame.new(0, 0.45, 0), p), ancla(CFrame.new(0, -0.45, 0), p)
-		c.Color, c.Transparency, c.WidthScale = ColorSequence.new(color, color2), NumberSequence.new(0, 1), curva({ 1, 0.8, 0 })
-		c.Lifetime, c.LightEmission, c.LightInfluence, c.Brightness, c.FaceCamera = 0.32, 1, 0, 2.2, true
-		c.Parent = p
-		local cabeza = Vfx.motas("FxBrillo", p.CFrame, { n = 1, color = color, tam = { 1, 3.4, 3, 0 }, vida = { t }, gira = { 200, 300 }, brillo = 3, suma = 1, pega = true, z = 1 })
+		local cubos: { BasePart } = {} -- una fila de cubitos: el primero blanco y grande, los demás cada vez más chicos
+		for k = 1, 6 do
+			cubos[k] = parte(BLOQUE, Vector3.one * (0.85 - k * 0.1), CFrame.new(centro), if k == 1 then BLANCO else color:Lerp(color2, (k - 2) / 4), NEON, 0)
+		end
 		local a0, vueltas, y0, y1 = fase + i / n * math.pi * 2, azar:NextNumber(0.8, 1.25), azar:NextNumber(0.1, 0.5) * alto, azar:NextNumber(0.5, 1) * alto
-		durante(t, function(f)
-			local a, r = a0 + (1 - (1 - f) * (1 - f)) * vueltas * math.pi * 2, radio * (0.3 + 0.7 * math.sqrt(f))
-			local cf = CFrame.new(centro + V(math.cos(a) * r, y0 + (y1 - y0) * f, math.sin(a) * r))
-			p.CFrame, cabeza.CFrame = cf, cf
+		local total = t + 0.24
+		durante(total, function(f)
+			for k, p in cubos do
+				local g = math.clamp((f * total - (k - 1) * 0.045) / t, 0, 1)
+				local a, r = a0 + (1 - (1 - g) * (1 - g)) * vueltas * math.pi * 2, abre * (0.3 + 0.7 * math.sqrt(g))
+				p.CFrame = CFrame.new(centro + V(math.cos(a) * r, y0 + (y1 - y0) * g, math.sin(a) * r)) * A(0, -a, 0)
+				if g >= 1 then
+					p.Transparency = 1
+				end
+			end
+			if f >= 1 then
+				for _, p in cubos do
+					p:Destroy()
+				end
+			end
 		end)
-		Debris:AddItem(p, t + 0.4)
 	end
 end
 

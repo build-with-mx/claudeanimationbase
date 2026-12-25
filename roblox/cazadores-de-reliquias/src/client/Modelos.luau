@@ -630,6 +630,7 @@ local marfil, noche, rosa, miel = rgb(238, 226, 206), rgb(38, 40, 84), rgb(255, 
 local bronce, filo, brasa, morado = rgb(104, 80, 54), rgb(166, 124, 68), rgb(255, 118, 36), rgb(48, 30, 92)
 local cobre, laton, fierro, ambar = rgb(142, 78, 50), rgb(206, 156, 70), rgb(58, 58, 70), rgb(255, 182, 41)
 local pluma, fuego, llama = rgb(150, 34, 34), rgb(255, 106, 20), rgb(255, 211, 74)
+local marino, escama, coral, agua, espuma = rgb(18, 52, 70), rgb(34, 92, 112), rgb(196, 58, 52), rgb(43, 217, 255), rgb(214, 248, 255)
 
 -- Frente = -Z. Medidas para una cabeza de 1.2 de alto.
 local CASCOS: { [string]: (Pon) -> () } = {
@@ -745,6 +746,21 @@ CASCOS.JefeFenix = function(pon: Pon) -- diadema en terrazas, con aletas y crest
 		end
 	end
 end
+CASCOS.JefeLeviatan = function(pon: Pon) -- yelmo de bronce con aletas de vela y cuernos de coral; la cara, libre
+	pon(V(1.42, 0.62, 1.46), P(0, 0.52, 0.02), marino, METAL)
+	pon(V(1.12, 0.3, 1.2), P(0, 0.92, 0.06), escama, METAL)
+	pon(V(1.5, 0.2, 1.52), P(0, 0.3, 0), laton, METAL)
+	pon(V(0.36, 0.7, 0.2), P(0, 0.5, -0.76), laton, METAL)
+	local gema = pon(V(0.28, 0.28, 0.14), P(0, 0.62, -0.88) * ROMBO, agua)
+	chispas(gema, agua, espuma, 0.3, 4, LLAMA)
+	pon(V(1.26, 0.8, 0.22), P(0, -0.06, 0.68), marino, TELA)
+	pon(V(0.12, 0.7, 1.3), P(0, 1.24, 0.24) * gira(-12, 0, 0), escama, TELA)
+	for _, x in { -1, 1 } do
+		pon(V(0.1, 0.9, 0.8), P(x * 0.84, 0.46, 0.3) * gira(20, x * 24, 0), escama, TELA)
+		pon(V(0.12, 0.14, 0.95), P(x * 0.9, 0.9, 0.32) * gira(20, x * 24, 0), espuma, TELA)
+		pon(V(0.2, 0.72, 0.2), P(x * 0.5, 1.2, 0.1) * gira(22, 0, -x * 26), coral)
+	end
+end
 -- Hombreras: una por brazo (x = lado). El origen es el centro del brazo, que mide 1.17 de alto.
 local HOMBRERAS: { [string]: (Pon, number) -> () } = {
 	JefePiedra = function(pon, x)
@@ -793,6 +809,16 @@ HOMBRERAS.JefeFenix = function(pon: Pon, x: number)
 	end
 	pon(V(1.1, 0.24, 1.5), P(x * 0.02, 0.76, 0) * gira(0, 0, -x * 8), dorado, METAL)
 	pon(V(0.6, 0.12, 0.08), P(x * 0.1, 0.62, -0.78), fuego)
+end
+HOMBRERAS.JefeLeviatan = function(pon: Pon, x: number) -- una concha de placas con ramas de coral
+	for k = 0, 2 do
+		pon(V(1.3 - k * 0.1, 0.24, 1.5 - k * 0.08), P(x * (0.08 + k * 0.17), 0.62 - k * 0.27, 0) * gira(0, 0, -x * (10 + k * 13)), if k == 1 then escama else marino, METAL)
+	end
+	pon(V(1.1, 0.16, 1.56), P(x * 0.04, 0.8, 0) * gira(0, 0, -x * 8), laton, METAL)
+	for k = -1, 1 do
+		pon(V(0.18, 0.6 - math.abs(k) * 0.14, 0.18), P(x * 0.24, 1.06, k * 0.42) * gira(k * 18, 0, -x * 20), coral)
+	end
+	pon(V(0.6, 0.12, 0.08), P(x * 0.1, 0.6, -0.8), agua)
 end
 -- El del faraón no son hombreras sino un collar ancho sobre el pecho (origen: torso de 2 x 1.6).
 local function collar(pon: Pon)
@@ -930,12 +956,32 @@ CAPAS.JefeFenix = { -- dos alas plegadas: cada hilera, más encendida
 	end,
 }
 
+CAPAS.JefeLeviatan = { -- una vela rasgada: cada hilera, más clara, con la orilla de espuma
+	tela = marino, orilla = agua, material = TELA,
+	fila = function(pon: Pon, i: number, ancho: number, alto: number)
+		if i == 1 then
+			pon(V(ancho + 0.2, 0.26, 0.3), P(0, alto * 0.38, 0), laton, METAL)
+			pon(V(0.34, 0.34, 0.12), P(0, alto * 0.38, 0.18) * ROMBO, agua)
+			return
+		end
+		pon(V(ancho, alto * 1.06, 0.08), P(0, 0, 0.045), if i <= 3 then marino else escama, TELA)
+		for k = -1, 1 do -- las varillas de hueso
+			pon(V(0.1, alto * 1.08, 0.1), P(k * ancho * 0.36, 0, 0.09) * gira(0, 0, k * 3), rgb(198, 200, 180), TELA)
+		end
+		if i == 6 then
+			for k = -2, 2 do
+				pon(V(ancho * 0.17, alto * (0.34 + (k % 2) * 0.22), 0.08), P(k * ancho * 0.2, -alto * 0.62, 0.03), if k % 2 == 0 then espuma else agua)
+			end
+		end
+	end,
+}
+
 local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 	local p = personaje:FindFirstChild(r15) or personaje:FindFirstChild(r6)
 	return if p and p:IsA("BasePart") then p else nil
 end
 
-local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix" } -- cómo se llaman sus piezas
+local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix", JefeLeviatan = "Leviatan" } -- cómo se llaman sus piezas
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")

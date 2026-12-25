@@ -130,7 +130,7 @@ function Efectos.estado(pos: Vector3, efecto: string, dur: number)
 		end)
 	elseif efecto == "elevar" then -- un remolino de viento que lo sube
 		local pies = pos - ARRIBA * 2.6
-		Vfx.espiral("FxCintaViento", pies, 1.6, 3.2, 9, 1.5, 2, 2.6, BLANCO, Color3.fromRGB(170, 205, 235), 0.4, { entra = 0.35, brillo = 1.8 })
+		Vfx.espiral(pies, 1.6, 3.2, 9, 2, 2.6, BLANCO, Color3.fromRGB(170, 205, 235), 0.4, { entra = 0.35 })
 		Vfx.rachas(pies + ARRIBA, ARRIBA, 3, 4, 26, 16, BLANCO)
 		tendido("FxAro", pies, 1, 5, 0.34, BLANCO, { brillo = 1.6 })
 		Vfx.polvo(pos, 5, 3)
@@ -155,7 +155,7 @@ function Efectos.nivel(pos: Vector3)
 	tendido("FxAro", pies, 1, 6, 0.5, ORO, { brillo = 2.1 })
 	tendido("FxOndas", pies, 1.5, 5, 0.7, ORO_CLARO, { brillo = 1.5 })
 	columna(pies, 2.2, 30, ORO, ORO_CLARO, 0.55)
-	Vfx.espiral("FxCintaEnergia", pies, 2.2, 2.8, 8, 1.5, 2, 1.5, ORO_CLARO, ORO, 0.4, { entra = 0.4, brillo = 2.2 })
+	Vfx.espiral(pies, 2.2, 2.8, 8, 2, 1.5, ORO_CLARO, ORO, 0.4, { entra = 0.4 })
 	Vfx.estrella(pos + ARRIBA * 4, 7, ORO_CLARO, 0.34)
 	subenLuces("FxEstrellitas", pies, 3, 10, 1.1, ORO, BLANCO)
 	sonido("victoria", pos, 1.3, 0.7)
@@ -165,7 +165,7 @@ function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean)
 	local f = Habilidades.Familias[familia]
 	local c2 = claro(f)
 	local pies = pos - ARRIBA * 2.7
-	Vfx.espiral("FxCintaEnergia", pies, 2.6, 3.4, 8, 1.3, 2, 1.7, f.color, c2, 0.4, { entra = 0.34, brillo = 2.2 })
+	Vfx.espiral(pies, 2.6, 3.4, 8, 2, 1.7, f.color, c2, 0.4, { entra = 0.34 })
 	tendido("FxAro", pies, 1, 7, 0.45, f.color, { brillo = 2.1 })
 	Vfx.halo(pos, 9, f.color, 0.4, 1.2)
 	subenLuces("FxBrillo", pies, 3, 9, 0.9, f.color, c2)
@@ -208,8 +208,8 @@ function Efectos.despertar(familia: string, pos: Vector3)
 			end
 		end
 	end)
-	Vfx.espiral("FxCintaEnergia", pies, 3, 6.5, 13, 1.8, 3, 2.4, f.color, c2, 0.5, { entra = 0.6, brillo = 2.2 })
-	Vfx.espiral("FxCintaViento", pies, 4.5, 8, 10, 1.3, 2, 3.4, BLANCO, f.color, 0.4, { entra = 0.6, brillo = 1.5 })
+	Vfx.espiral(pies, 3, 6.5, 13, 3, 2.4, f.color, c2, 0.5, { entra = 0.6 })
+	Vfx.espiral(pies, 4.5, 8, 10, 2, 3.4, BLANCO, f.color, 0.4, { entra = 0.6 })
 	task.wait(0.75)
 	Ataques.remate(familia, 1, pos, Vector3.new(0, 0, -1))
 	columna(pies, 2.6, 90, f.color, c2, 1.1)
@@ -230,7 +230,7 @@ end
 function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)
 	task.wait(0.3)
 	local pies = pos - ARRIBA * 2.7
-	Vfx.espiral("FxCintaEnergia", pies, 2.4, 3, 7, 1.3, 2, 1.5, color, BLANCO, 0.4, { entra = 0.3, brillo = 2.2 })
+	Vfx.espiral(pies, 2.4, 3, 7, 2, 1.5, color, BLANCO, 0.4, { entra = 0.3 })
 	tendido("FxAro", pies, 1, 6, 0.5, color, { brillo = 2 })
 	Vfx.halo(pos, 8, color, 0.4, 1.2)
 	subenLuces("FxBrillo", pies, 3, 12, 1, color, BLANCO)
@@ -354,6 +354,7 @@ local PISTAS: { [string]: number } = {
 	fundicion = 1837779434, -- War Machine (Autómata)
 	guerra = 1848089099, -- Siege And Conquest (Señor de la Guerra)
 	nido = 1838610029, -- Rise From The Ashes (Fénix)
+	abismo = 1843013836, -- Leviathan (Leviatán)
 }
 local actual = ""
 local function volumen(): number
@@ -383,7 +384,7 @@ function Efectos.iniciar()
 	Vfx.pide({ dibujos = { "FxEstrellitas" } })
 	Ataques.iniciar()
 	Cine.iniciar()
-	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra, PISTAS.nido }
+	local otros = { PISTAS.exploracion, PISTAS.selva, PISTAS.batalla, PISTAS.tumba, PISTAS.fundicion, PISTAS.guerra, PISTAS.nido, PISTAS.abismo }
 	for _, m in Config.Memes do
 		table.insert(otros, m.sonido)
 	end

@@ -1,9 +1,12 @@
 -- Cuánto pesan los ataques de los jefes para un celular: piezas, cintas y partículas vivas a la vez sin contar su cuerpo ni su sala, y
 -- que a los pocos segundos no quede nada.
---   simular.py … peso_jefes [--dato tipo=JefePiedra] [--dato lista=1 (enseña todos)]
--- PARTES: tipo=JefePiedra | tipo=JefeAlba | tipo=JefeFaraon | tipo=JefeAutomata | tipo=JefeGuerra | tipo=JefeFenix
+--   simular.py … peso_jefes [--dato tipo=JefePiedra] [--dato parte=calma|furia] [--dato solo=furia4] [--dato lista=1 (enseña todos)]
+-- PARTES: tipo=JefePiedra | tipo=JefeAlba | tipo=JefeFaraon | tipo=JefeAutomata | tipo=JefeGuerra | tipo=JefeFenix | tipo=JefeLeviatan y parte=calma | tipo=JefeLeviatan y parte=furia
 local D = M.datos
 local tipo = D.tipo or "JefePiedra"
+-- cuánto más hay que esperar a que termine lo que de verdad sigue pasando: el Fénix renacido pasa dos veces y su reguero arde 7 s;
+-- la última ola del Leviatán todavía va cruzando la sala
+local TARDA = { JefeFenix = { furia2 = 5.5 }, JefeLeviatan = { calma4 = 2.5, calma6 = 3, furia6 = 4 } }
 vestir(tipo)
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -88,7 +91,9 @@ local function mide(nombre, dispara, dura)
 	table.insert(filas, alto)
 end
 for _, lista in { "calma", "furia" } do
+	if D.parte and D.parte ~= lista then continue end
 	if lista == "furia" then
+		if D.parte then enCalma(1) end
 		mide("transformación", function()
 			m.fase = 2
 			Plan.cambio(m, M.tiempo())
@@ -111,7 +116,7 @@ for _, lista in { "calma", "furia" } do
 			ataca(m, J.posicion(j), M.tiempo(), lista == "furia")
 			m.listo = 1e9
 		end, 5.5)
-		M.avanzar(if tipo == "JefeFenix" and lista == "furia" and i == 2 then 8 else 2.5) -- renacido pasa dos veces y su reguero arde 7 s
+		M.avanzar(2.5 + ((TARDA[tipo] or {})[`{lista}{i}`] or 0))
 		local q, quienes = cuenta()
 		if D.lista then print(lista, i, "al final", q.m, table.concat(quienes, " ")) end
 		if q.p > calma.p + 20 or q.c > calma.c + 2 or q.m > calma.m + 25 then

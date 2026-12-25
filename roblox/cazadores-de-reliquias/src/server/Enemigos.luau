@@ -313,6 +313,10 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		m.pos = m.casa
 		m.raiz:SetAttribute("VidaMax", m.vidaMax)
 		m.raiz:SetAttribute("Vida", m.vida)
+		local vuelve = Jefes[m.tipo].vuelve
+		if vuelve then
+			vuelve(m)
+		end
 	end
 end
 

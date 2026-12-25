@@ -894,17 +894,18 @@ function PINTORES.Pruebas(): number
 		Menu.cerrar()
 	end)
 	y = linea("2. Viaja al instante:", y + 52, ORO)
-	for i, l in {
+	local lugares = {
 		{ "Refugio", "🏛️ Refugio" }, { "Altar", "🔮 Altar" }, { "Ruinas", "🌿 Ruinas" }, { "Roja", "☠️ Zona roja" }, { "JefePiedra", "🗿 Guardián" },
-		{ "JefeAlba", "⚔️ Alba viva" }, { "JefeFaraon", "💀 Faraón" }, { "JefeAutomata", "⚙️ Autómata" }, { "JefeGuerra", "👹 Guerra" }, { "JefeFenix", "🔥 Fénix" }, { "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" },
-		{ "Guadana", "🌘 Guadaña" }, { "Elevador", "⛓️ Elevador" }, { "Pluma", "🪶 Pluma Eterna" },
-	} do
+		{ "JefeAlba", "⚔️ Alba viva" }, { "JefeFaraon", "💀 Faraón" }, { "JefeAutomata", "⚙️ Autómata" }, { "JefeGuerra", "👹 Guerra" }, { "JefeFenix", "🔥 Fénix" }, { "JefeLeviatan", "🌊 Leviatán" },
+		{ "Alba", "🌅 Hoja del Alba" }, { "Arco", "🏹 Arco de Ra" }, { "Guadana", "🌘 Guadaña" }, { "Elevador", "⛓️ Elevador" }, { "Pluma", "🪶 Pluma Eterna" }, { "Marea", "⚓ Barco encallado" },
+	}
+	for i, l in lugares do
 		celda(l[2], i, 5, y, 36, PANEL, function()
 			pedir("ir", l[1])
 			Menu.cerrar()
 		end)
 	end
-	y = linea("3. Más ayudas:", y + 90, ORO)
+	y = linea("3. Más ayudas:", y + math.ceil(#lugares / 5) * 41 + 8, ORO)
 	local inmortal = yo:GetAttribute("Inmortal") == true
 	for i, a in {
 		{ "nivel", "⭐ Nivel 50 y todos los puntos" }, { "monedas", "🪙 +5000 y 💠 +20 esencias" }, { "objetos", "🧪 5 objetos de cada uno" },

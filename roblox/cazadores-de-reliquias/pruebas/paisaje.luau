@@ -70,11 +70,11 @@ revisar("El servidor no pierde ni una pieza del mapa", #mapa:GetChildren() == an
 
 -- ===== Los lugares apartados: sólo se cargan cuando vas =====
 local function cuelga(cual) return visto(function() local f = paisaje:FindFirstChild(cual) return f and #f:GetChildren() or 0 end) end
-revisar("La torre de Alba, la Fundición y el Nido no pesan mientras estás lejos", cuelga("Alba") == 0 and cuelga("Fundicion") == 0 and cuelga("Nido") == 0, `{cuelga("Alba")}, {cuelga("Fundicion")} y {cuelga("Nido")}`)
+revisar("Los lugares apartados no pesan mientras estás lejos", cuelga("Alba") + cuelga("Fundicion") + cuelga("Nido") + cuelga("Abismo") == 0, `Alba {cuelga("Alba")}, Fundición {cuelga("Fundicion")}, Nido {cuelga("Nido")}, Abismo {cuelga("Abismo")}`)
 teletransportar(j, -176, -470) M.avanzar(3)
 local torre = cuelga("Alba")
 revisar("Al acercarte a la piedra de Alba, su torre se va vistiendo", torre > 60, torre)
-revisar("…y sólo la suya", cuelga("Fundicion") == 0 and cuelga("Nido") == 0)
+revisar("…y sólo la suya", cuelga("Fundicion") + cuelga("Nido") + cuelga("Abismo") == 0)
 teletransportar(j, 0, 30) M.avanzar(12)
 revisar("Si te alejas un momento, sigue ahí", cuelga("Alba") == torre)
 M.avanzar(14)

@@ -765,6 +765,9 @@ class Modelo:
                 bien = np.dot(np.cross(b - a, c - a), n) > 0
                 I += [k, k + 1, k + 2, k, k + 2, k + 3] if bien else [k, k + 2, k + 1, k, k + 3, k + 2]
             V = np.array(V) + L.origen
+            if getattr(L, "reves", False):  # cáscara volteada: sólo se ve por dentro (el borde de color de los rayos)
+                N = [[-c for c in n] for n in N]
+                I = [x for k in range(0, len(I), 3) for x in (I[k], I[k + 2], I[k + 1])]
             if m["espejo"]:
                 V[:, 0] *= -1
                 N = [[-n[0], n[1], n[2]] for n in N]

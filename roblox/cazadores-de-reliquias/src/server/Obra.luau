@@ -313,6 +313,20 @@ end
 function Obra.hierve(p: BasePart)
 	p:SetAttribute("Hierve", true)
 end
+-- Agua a ras de piso: cada pantalla le pone sus olas, del tamaño de esta pieza (client/Paisaje). Cuando ese jefe baja de media vida
+-- toman ese color, corren más y suben un poco.
+-- Con `cae` es una cascada: una cortina parada en el frente de la pieza (-Z), de su ancho y su alto.
+function Obra.agua(p: BasePart, jefe: string, color: Color3, furia: Color3, cae: boolean?)
+	p:SetAttribute("Agua", jefe)
+	p:SetAttribute("Cae", cae == true or nil)
+	p:SetAttribute("AguaColor", color)
+	Obra.furia(p, jefe, furia)
+end
+-- Un sello de luz tendido en el piso que gira despacio: `dibujo` es su imagen y mide lo que la pieza. Va en un lugar que tenga agua.
+function Obra.sello(p: BasePart, jefe: string, color: Color3, furia: Color3, dibujo: string)
+	Obra.agua(p, jefe, color, furia)
+	p:SetAttribute("Sello", dibujo)
+end
 -- Ese jefe se la lleva en su segunda fase: Enemigos la quita y la regresa; lo que la viste lo maneja client/Paisaje.
 function Obra.suya(p: BasePart, jefe: string)
 	p:SetAttribute("Suya", jefe)

@@ -10,7 +10,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import efectos_base as B  # noqa: E402
 import efectos_t1  # noqa: E402,F401
-for _m in ("efectos_t2", "efectos_t3", "efectos_t4", "efectos_t5"):
+for _m in ("efectos_t2", "efectos_t3", "efectos_t4", "efectos_t5", "efectos_t6", "efectos_px"):
     try:
         __import__(_m)
     except ImportError:
@@ -19,7 +19,9 @@ for _m in ("efectos_t2", "efectos_t3", "efectos_t4", "efectos_t5"):
 
 def pinta(nombre):
     t = time.time()
-    g, a = B.REG[nombre]["fn"]()
+    r = B.REG[nombre]
+    B.AHORA.update(grano=B.GRANO_DE.get(nombre, 4 if nombre.startswith("FxSello") else B.GRANO[r["tipo"]]), impar=False)
+    g, a = r["fn"]()
     B.guarda(nombre, g, a)
     print("%-18s %dx%d  %.1fs" % (nombre, g.shape[1], g.shape[0], time.time() - t))
 

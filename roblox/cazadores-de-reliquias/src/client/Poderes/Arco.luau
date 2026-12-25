@@ -285,7 +285,7 @@ function Arco.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	for i = 1, 7 do
 		llama(s + A(0, i / 7 * math.pi * 2, 0).LookVector * 6.5, 2)
 	end
-	Vfx.espiral("FxCintaEnergia", s, 7, 3, 26, 1.4, 3, 2.6, c2, c1, 0.5, { entra = 0.2, brillo = 2.4 })
+	Vfx.espiral(s, 7, 3, 26, 3, 2.6, c2, c1, 0.5, { entra = 0.2 })
 	plumas(s + ARRIBA * 4, ARRIBA, 22, 52, 90)
 	chispas(s + ARRIBA, ARRIBA, 20, 92, 70, c1, c2)
 	sonido("golpazo", s, 0.75, 1.3)

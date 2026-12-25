@@ -2,15 +2,15 @@
 -- crece, así que se mide con un robot del nivel recomendado de cada jefe, con equipo típico de ese nivel y sin pociones.
 -- Lo que cuenta es cuántas barras de vida le quita la pelea completa y cuánto tarda en caer: el promedio de varias peleas que
 -- empiezan en distinto lugar, porque en una sola la suerte pesa mucho (del mismo jefe salen desde 5 hasta 9 barras). Aquí sólo
--- caben tres por jefe, así que esto atrapa lo que esté fuera de su lugar. Que cada uno sea por lo menos 10% más difícil que el
--- anterior se comprueba con muchas más: `herramientas/simulador/medir_jefes.py` corre esta misma prueba con `solo` y `veces`.
--- Va por tramos que se encadenan, para que quepan en el tiempo del simulador.
--- PARTES: tramo=1-3 | tramo=3-99
+-- caben cuatro por jefe: el promedio todavía baila cerca de 10%, así que esto atrapa lo que esté muy fuera de su lugar. Que cada
+-- uno sea por lo menos 10% más difícil que el anterior se comprueba con muchas más: `herramientas/simulador/medir_jefes.py`
+-- corre esta misma prueba con `solo` y `veces`. Va por tramos que se encadenan, para que quepan en el tiempo del simulador.
+-- PARTES: tramo=1-3 | tramo=3-5 | tramo=5-7 | tramo=7-99
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Config, Runas = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Runas")
-local SOLO, VECES = M.datos.solo, tonumber(M.datos.veces) or 3
+local SOLO, VECES = M.datos.solo, tonumber(M.datos.veces) or 4
 local tramo = string.split(M.datos.tramo or `1-{#Config.OrdenJefes}`, "-")
 local DE, A = tonumber(tramo[1]), tonumber(tramo[2])
 for _, x in Config.Enemigos do if x.jefe then x.reaparece = 4 else x.alerta = 0 end end
@@ -92,7 +92,7 @@ for cual, tipo in Config.OrdenJefes do
 	revisar(`{info.nombre}: un robot de nivel {n} lo vence`, cayo == VECES and #M.errores == 0, string.format("%d s", dura))
 	revisar(`{info.nombre}: nada quita más de media vida de un golpe`, mayor <= 0.5, string.format("%.0f%%", mayor * 100))
 	if previo then
-		revisar(`{info.nombre} no es más fácil que {previo.nombre}`, barras > previo.barras * 0.95 and dura > previo.dura * 0.95,
+		revisar(`{info.nombre} no es más fácil que {previo.nombre}`, barras > previo.barras * 0.8 and dura > previo.dura * 0.9,
 			string.format("quita %.1f barras de vida en %d s; el otro, %.1f en %d s", barras, dura, previo.barras, previo.dura))
 	else
 		print(string.format("   {%s: quita %.1f barras de vida en %d s}", info.nombre, barras, dura))

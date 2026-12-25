@@ -32,6 +32,7 @@ export type Plan = {
 	alerta: ((m: Enemigo, ahora: number) -> ())?, -- al ver entrar al primero
 	cambio: ((m: Enemigo, ahora: number) -> ())?, -- cómo se transforma a media vida (una vez por pelea)
 	acercarse: number?, -- cuál ataque usa si el primero no te alcanza
+	vuelve: ((m: Enemigo) -> ())?, -- la pelea vuelve a empezar: que no quede nada de la anterior
 }
 
 local Tacticas = {}
@@ -237,8 +238,8 @@ local function enCuadro(p: Vector3, centro: Vector3, medio: number): boolean
 end
 
 -- Marca un cuadro en el piso y golpea ahí después de `aviso` segundos. `como.cae`: cae un bloque del cielo.
-function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, color: string? }?)
-	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, color = como and como.color })
+function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, brota: boolean?, color: string? }?)
+	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
 			return enCuadro(p, centro, medio)
@@ -281,13 +282,19 @@ export type Muro = {
 	pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?,
 	dano: number, efecto: any, empuja: number?,
 	luz: boolean?, -- es una ola de luz (el filo de un tajo), no un muro de bloques
+	mar: boolean?, -- es una ola de agua
+	salva: ((Vector3) -> boolean)?, -- si en ese lugar algo te tapa
 }
+local function aLaVista(_: Vector3): boolean -- nada tapa a nadie
+	return false
+end
 function Tacticas.muro(m: Enemigo, d: Muro)
 	local pos, dir = d.pos, d.dir
-	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz })
+	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	local salta = if d.alto < 5 then ALTA else d.alto
+	local salva: (Vector3) -> boolean = d.salva or aLaVista
 	Tacticas.mientras(m, function(dt)
 		t += dt
 		for b in Combate.entidades do
@@ -300,7 +307,7 @@ function Tacticas.muro(m: Enemigo, d: Muro)
 				for _, h in d.huecos do
 					libre = libre or (derecha > h[1] - 0.6 and derecha < h[2] + 0.6)
 				end
-				if not libre and va >= 0 and va <= d.recorre and frente - va <= GRUESO and va - frente <= GRUESO + d.vel * dt then
+				if not libre and va >= 0 and va <= d.recorre and frente - va <= GRUESO and va - frente <= GRUESO + d.vel * dt and not salva(p) then
 					tocados[b] = true
 					Combate.golpear(m.entidad, b, d.dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = d.efecto, duracion = 0.8, direccion = dir, empuja = d.empuja })
 				end
@@ -315,9 +322,11 @@ end
 export type Barrido = {
 	pos: Vector3, dir: Vector3, angulo: number, r0: number, r1: number, aviso: number, dura: number, sentido: number, tono: string?,
 	alto: number?, dano: number, efecto: any,
+	salva: ((Vector3) -> boolean)?, -- si en ese lugar algo te tapa
 }
 function Tacticas.barrido(m: Enemigo, d: Barrido)
 	local pos, dir = d.pos, d.dir
+	local salva: (Vector3) -> boolean = d.salva or aLaVista
 	Combate.efecto("zona", pos, { forma = { tipo = "abanico", pos = pos, dir = dir, r0 = d.r0, r1 = d.r1, angulo = d.angulo, orden = if d.sentido > 0 then "izquierda" else "derecha" }, dur = d.aviso })
 	Combate.efecto("barrido", pos, { pos = pos, dir = dir, angulo = d.angulo, r0 = d.r0, r1 = d.r1, aviso = d.aviso, dura = d.dura, sentido = d.sentido, tono = d.tono })
 	local t = -d.aviso
@@ -334,7 +343,7 @@ function Tacticas.barrido(m: Enemigo, d: Barrido)
 					local suyoEn = math.deg(math.atan2(q.Z * dir.X - q.X * dir.Z, q:Dot(dir))) * d.sentido + d.angulo / 2
 					local grueso = math.deg(1.3 / r)
 					local va = suyo / d.dura * d.angulo
-					if suyoEn <= va + grueso and suyoEn >= va - dt / d.dura * d.angulo - grueso then
+					if suyoEn <= va + grueso and suyoEn >= va - dt / d.dura * d.angulo - grueso and not salva(p) then
 						tocados[b] = true
 						Combate.golpear(m.entidad, b, d.dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = d.efecto, duracion = 0.8, centro = pos })
 					end

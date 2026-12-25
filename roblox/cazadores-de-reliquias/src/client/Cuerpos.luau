@@ -918,6 +918,42 @@ local function ave(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(0.9, 0.7, 0), codo = V(2.4, 1.1, 0), cadera = V(0.5, -1.3, 0), rodilla = V(0.5, -2.1, 0), mano = V(4.2, 1.4, 0) }, { zD = 6, zI = 6 }
 end
 
+-- Una serpiente de mar que asoma del agua: el cuello, la cabeza con sus aletas y dos arcos del lomo.
+local function serpiente(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
+	local h, pon = taller(m, s)
+	local honda, escama, clara, panza, bronce, coral, vela, luz = rgb(16, 46, 62), rgb(28, 78, 98), rgb(44, 112, 130), rgb(184, 196, 170), rgb(150, 120, 64), rgb(196, 58, 52), rgb(40, 150, 150), rgb(43, 217, 255)
+	for k = 0, 3 do -- el cuello, en S
+		local z, y = ({ 0.4, -0.2, -0.3, 0 })[k + 1], -3.6 + k * 1.25
+		pon("torso", V(0, y, z), V(1.7 - k * 0.12, 1.4, 1.7 - k * 0.12), if k % 2 == 0 then escama else honda, LISO)
+		pon("torso", V(0, y, z - 0.86 + k * 0.06), V(1, 1.1, 0.2), panza)
+		pon("torso", V(0, y + 0.1, z + 1), V(0.16, 1, 0.7), vela, LISO, gira(-16, 0, 0))
+		for _, x in { -1, 1 } do
+			pon("torso", V(x * (0.86 - k * 0.06), y, z), V(0.08, 0.2, 1), luz, NEON)
+		end
+	end
+	pon("torso", V(0, 0.4, -0.05), V(1.9, 0.4, 1.9), bronce, METAL)
+	pon("cabeza", V(0, 1.5, -0.6), V(2, 1.1, 2.6), escama, LISO)
+	pon("cabeza", V(0, 2.1, -0.2), V(1.6, 0.4, 1.9), clara, LISO)
+	pon("cabeza", V(0, 1.6, -2.1), V(1.3, 0.8, 0.9), bronce, METAL)
+	pon("cabeza", V(0, 0.8, -1), V(1.6, 0.4, 2.2), honda, LISO)
+	pon("cabeza", V(0, 1.05, -1.7), V(1.1, 0.16, 1.3), luz, NEON)
+	for _, x in { -1, 1 } do
+		local L = if x == 1 then "D" else "I"
+		for k = 0, 2 do
+			pon("cabeza", V(x * 1.02, 1.75 + (k % 2) * 0.24, -1.4 + k * 0.6), V(0.1, 0.18, 0.3), luz, NEON)
+		end
+		pon("cabeza", V(x * 0.7, 2.8, 0.3), V(0.3, 1.3, 0.3), coral, LISO, gira(24, 0, -x * 18))
+		pon("brazo" .. L, V(x * 1.9, 1.9, 0.5), V(1.8, 1.6, 0.12), vela, LISO, gira(0, x * -24, x * 14)) -- las aletas de la cabeza
+		pon("brazo" .. L, V(x * 1.9, 2.7, 0.5), V(1.9, 0.14, 0.22), panza, LISO, gira(0, x * -24, x * 14))
+		local a = if x == 1 then 1 else 0.8
+		for k = -1, 1 do -- los arcos del lomo
+			pon("pierna" .. L, V(x * (3.6 + k * 0.9), -3.3 + (1 - math.abs(k)) * 0.9 * a, 1), V(1.2, 1.2, if k == 0 then 1.36 else 1.2) * a, if k == 0 then clara else escama, LISO, gira(0, 0, k * x * -40))
+			pon("pierna" .. L, V(x * (3.6 + k * 0.9), -2.6 + (1 - math.abs(k)) * 0.9 * a, 1), V(0.5, 0.5, 0.14) * a, vela, LISO, gira(0, 0, 45))
+		end
+	end
+	return h, { hombro = V(1, 1.7, 0.3), codo = V(2.4, 1.9, 0.5), cadera = V(3.6, -3.2, 1), rodilla = V(3.6, -3.8, 1), mano = V(3, 2, 0.5) }, {}
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -932,6 +968,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return robot(m, s)
 	elseif tipo == "JefeFenix" then
 		return ave(m, s)
+	elseif tipo == "JefeLeviatan" then
+		return serpiente(m, s)
 	elseif tipo == "Saqueador" then
 		return saqueador(m, s)
 	elseif tipo == "Momia" then

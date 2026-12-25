@@ -43,7 +43,7 @@ revisar("Común nivel 20: 4 ataques, Rework I en todos y II en el primero", p().
 
 -- viajes
 local lejos = {}
-for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "Alba", "Arco", "Guadana", "Elevador", "Pluma" } do
+for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "Alba", "Arco", "Guadana", "Elevador", "Pluma", "Marea" } do
 	e.entidad.invulnerable = 1e9
 	M.remoto(a, "Probar", "ir", l) M.avanzar(0.2)
 	local pos = a.Character.HumanoidRootPart.Position
@@ -51,6 +51,7 @@ for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "J
 	local bueno = if z then Config.dentro(z, pos) elseif l == "Refugio" or l == "Altar" then Config.dentro(Config.Pueblo, pos) elseif l == "Ruinas" then Config.dentro(Config.Ruinas, pos) elseif l == "Roja" then Config.dentro(Config.ZonaRoja, pos) else false
 	if l == "Elevador" then bueno = (M.workspace.Mapa.BajadaFundicion.Position - pos).Magnitude < 20 end
 	if l == "Pluma" then bueno = (M.workspace.Mapa.SubidaNido.Position - pos).Magnitude < 20 end
+	if l == "Marea" then bueno = (M.workspace.Mapa.BajadaAbismo.Position - pos).Magnitude < 24 end
 	for _, x in M.workspace.Mapa:GetChildren() do
 		if x:GetAttribute("Escondida") == l then bueno = (x.Position - pos).Magnitude < Config.Jalar.Radio - 3 end
 	end
@@ -64,7 +65,7 @@ for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "J
 	M.avanzar(2.4)
 	if (a.Character.HumanoidRootPart.Position - pos).Magnitude > 60 then table.insert(lejos, l .. " (lo regresó)") end
 end
-revisar("Los 13 viajes llegan y el vigilante de trampas no lo regresa", #lejos == 0, table.concat(lejos, ","))
+revisar("Los viajes llegan y el vigilante de trampas no lo regresa", #lejos == 0, table.concat(lejos, ","))
 
 -- ayudas
 M.remoto(a, "Probar", "nivel") M.avanzar(0.2)
@@ -77,7 +78,7 @@ M.remoto(a, "Probar", "objetos") M.avanzar(0.2)
 revisar("Cinco objetos más de cada uno", p().consumibles.PocionVida == tenia + 5 and p().consumibles.PiedraRegreso >= 5, `{p().consumibles.PocionVida} pociones, tenía {tenia}`)
 M.remoto(a, "Probar", "equipo") M.avanzar(0.2)
 local piezas = 0 for _ in p().equipo do piezas += 1 end
-revisar("Las 18 piezas de equipo, ya puesto", piezas == 18 and p().puesto.espalda ~= "")
+revisar("Las 21 piezas de equipo, ya puesto", piezas == 21 and p().puesto.espalda ~= "")
 M.remoto(a, "Probar", "reliquia", "Guadana", 6, 50, 0) M.avanzar(0.3)
 M.remoto(a, "Probar", "escondidas") M.avanzar(0.3)
 local listas = true

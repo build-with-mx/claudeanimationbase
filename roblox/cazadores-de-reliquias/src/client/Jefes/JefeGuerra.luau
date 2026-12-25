@@ -1601,7 +1601,7 @@ acciones.fase = {
 			Pixel.cubos(p, 8, Pixel.ESPECTRO, 16, 0.6, 0.9, { sube = 1 })
 			-- los brazos de sombra nacen entre almas
 			almas(p - V(0, 6, 0), 12, 12)
-			Vfx.espiral("FxCintaEnergia", enPiso(j, 0, 0), 7, 11, 28, 1.4, 2, 2.6, MORADO, LILA, 0.6, { entra = 0.5, brillo = 2 })
+			Vfx.espiral(enPiso(j, 0, 0), 7, 11, 28, 2, 2.6, MORADO, LILA, 0.6, { entra = 0.5 })
 			Vfx.halo(p, 16, MORADO, 0.6, 1.2)
 			sonar("magia", p, 0.6, 1.2)
 		end },
@@ -1751,7 +1751,7 @@ acciones.muerte = {
 			Vfx.vaho(pecho(j), 6, 4, 1.4, CENIZA, HONDA, 0.15, 1)
 			-- de rodillas: su ejército sale de él en espiral
 			local pie = enPiso(j, 0, 0)
-			Vfx.espiral("FxCintaEnergia", pie, 8, 5, 30, 1.8, 3, 2.6, MORADO, LILA, 2, { entra = 1.1, brillo = 2 })
+			Vfx.espiral(pie, 8, 5, 30, 3, 2.6, MORADO, LILA, 2, { entra = 1.1 })
 			almasGrandes(pie + V(0, 3, 0), 8, 16, 1.8)
 		end },
 		{ t = -0.35, haz = function(j: Jefe)

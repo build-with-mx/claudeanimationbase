@@ -174,8 +174,8 @@ end
 -- La luna: tres medias lunas de luz, una dentro de otra, que van raspando el piso
 function Espada.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
 	local k = tam / 6.6
-	local lunas = { Vfx.cuerpo("Luna3", BLANCO), Vfx.cuerpo("Luna2", c1), Vfx.cuerpo("Luna2", c1), Vfx.cuerpo("Luna1", c2), Vfx.cuerpo("Luna1", c2) }
-	local cruz = if rework > 0 then { Vfx.cuerpo("Luna2", c2), Vfx.cuerpo("Luna3", c1) } else {}
+	local lunas = { Vfx.cuerpo("Luna", c1), Vfx.cuerpo("Luna", c2), Vfx.cuerpo("Luna", c2) }
+	local cruz = if rework > 0 then { Vfx.cuerpo("Luna", c1:Lerp(c2, 0.5)) } else {}
 	Vfx.cola(p, "FxCintaFilo", 11 * k, c1, c2, 0.24, true)
 	Vfx.cola(p, "FxCintaViento", 17 * k, c2, c2, 0.36, true)
 	Vfx.prende(p, CFrame.new(0, 0, 1), "FxRaya", { cada = 40, color = c2, color2 = c1, tam = { 1.7, 1.2, 0 }, vida = { 0.2, 0.45 }, vel = { 6, 24 }, abre = 180, cae = 10, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -0.8 }, brillo = 3, suma = 1 })
@@ -184,8 +184,8 @@ function Espada.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, 
 		mueve = function(cf: CFrame, giro: number, avance: number)
 			local late = 1 + math.sin(giro * 1.7) * 0.05
 			for i, x in lunas do -- las de color se abren hacia atrás desde el filo, como una cuña
-				local abre = (i // 2) * 0.17 * (if i % 2 == 0 then 1 else -1)
-				Vfx.colocar(x, cf * A(0, 0, math.rad(38)) * CFrame.new(0, 0, -3.5 * k) * A(abre, 0, 0) * CFrame.new(0, 0, 10 * k), V(late, 1, 1) * k)
+				local abre = (i // 2) * 0.24 * (if i % 2 == 0 then 1 else -1)
+				Vfx.colocar(x, cf * A(0, 0, math.rad(38)) * CFrame.new(0, 0, (i // 2 - 3.5) * k) * A(abre, 0, 0) * CFrame.new(0, 0, 10 * k), V(late, 1, 1) * k * (1 - i // 2 * 0.06))
 			end
 			for i, x in cruz do
 				Vfx.colocar(x, cf * A(0, 0, math.rad(-52)) * CFrame.new(0, i * 0.06, 8 * k), V(1, 1, late) * k * 0.92)

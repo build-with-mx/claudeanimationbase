@@ -270,7 +270,7 @@ end
 function Guadana.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
 	local k = tam / 8 * (1 + rework * 0.08)
 	local hoja = Vfx.cuerpo("Guadana", c2, nil, c1, 0.6)
-	local lunas = { Vfx.cuerpo("Luna2", NEGRO), Vfx.cuerpo("Luna1", c1), Vfx.cuerpo("Luna3", c2) }
+	local lunas = { Vfx.cuerpo("Luna", c1:Lerp(NEGRO, 0.6)), Vfx.cuerpo("Luna", c1), Vfx.cuerpo("Luna", c2) }
 	Vfx.cola(p, "FxCintaSombra", 15 * k, HONDO, NEGRO, 0.36, true)
 	Vfx.cola(p, "FxCintaFilo", 9 * k, c2, c1, 0.22, true)
 	Vfx.prende(p, CFrame.new(0, 0, 2), "FxAlma", { cada = 9 + rework * 3, color = c2, color2 = LILA, tam = { 1.6, 2.6, 2 }, vida = { 0.5, 0.9 }, vel = { 2, 7 }, abre = 180, alfa = { 0.1, 0, 0.3, 1 }, brillo = 2.2, suma = 0.85 })
@@ -310,7 +310,7 @@ function Guadana.explosion(pos: Vector3, radio: number, grande: boolean, c1: Col
 	Vfx.chispas(pos, ARRIBA, 12, 64, 80, c2, c1)
 	Vfx.piso("FxAro", s, 2, radio * 1.3, 0.4, c1, { brillo = 2 })
 	if grande then
-		Vfx.espiral("FxCintaSombra", s + ARRIBA * 0.5, radio * 1.1, radio * 0.3, 11, 1.2, 3, 5, c1, HONDO, 0.34, { entra = 0.2, brillo = 1.3, suma = 0.5 })
+		Vfx.espiral(s + ARRIBA * 0.5, radio * 1.1, radio * 0.3, 11, 3, 5, c1, HONDO, 0.34, { entra = 0.2, suma = 0.5 })
 		Vfx.piso("FxGrietas", s, radio * 0.4, radio * 1.1, 1.1, c2, { entra = 0.1, brillo = 2.6, alfa = { 0, 0.1, 0.5, 1 }, giro = azar:NextNumber(0, 6) })
 		Vfx.crater(s, radio * 0.6, c2, TIERRA, 0.8)
 	end

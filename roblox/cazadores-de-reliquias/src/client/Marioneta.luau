@@ -35,6 +35,9 @@ export type Guion = {
 	final: (Jefe, string) -> (), -- se desarma; después de esto nadie más lo mueve
 	gira: number?, -- qué tan rápido voltea (veces por segundo)
 	sinCuerpo: { [number]: boolean }?, -- fases en que su cuerpo no se ve, sólo las piezas de ésa (el huevo del Fénix)
+	-- Movimientos de una sola parte del cuerpo (un tentáculo): (jefe, cuánto dura el aviso, lo demás que mandó el servidor). No
+	-- interrumpen lo que hace el resto; el guion los lleva por su cuenta.
+	aparte: { [string]: (Jefe, number, { [string]: any }) -> () }?,
 	usa: { kits: { string }?, dibujos: { string }? }?, -- formas y dibujos de sus efectos (además de los que comparten todos): se piden al acercarse
 }
 export type Jefe = {
@@ -232,6 +235,13 @@ local function cambiar(j: Jefe, tarda: number)
 	j.cambio, j.tarda = j.reloj, tarda
 end
 function Marioneta.gesto(j: Jefe, nombre: string, dur: number, d: { [string]: any }?)
+	local suyo = if j.guion.aparte then j.guion.aparte[nombre] else nil
+	if suyo then
+		if not j.muerto then
+			suyo(j, dur, d or {})
+		end
+		return
+	end
 	local accion = j.guion.acciones[nombre]
 	if not accion or (j.muerto and nombre ~= "muerte") then
 		return

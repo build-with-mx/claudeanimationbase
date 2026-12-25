@@ -228,7 +228,9 @@ Cosmos.ataques = {
 		Vfx.estrella(centro, 9, d.color, 0.24)
 		Vfx.junta(centro, r * 0.9, 8, d.color2, 0.6)
 		-- el agujero: crece despacio, se abre de golpe en el primer golpe y gira hasta el final
-		local hoyo = Vfx.cuerpo("AgujeroNegro", ROSA)
+		local hoyo = Vfx.cuerpo("AgujeroNegro")
+		Vfx.pinta(hoyo, ROSA:Lerp(BLANCO, 0.75), ROSA, d.color2, VIOLETA)
+		local ladeo = CFrame.lookAlong(centro, d.dir) * A(0.55, 0, 0.16) -- su disco, inclinado hacia quien lo lanzó
 		local k = r / 7.9
 		durante(dura + 0.1, function(f)
 			if f >= 1 then
@@ -237,18 +239,14 @@ Cosmos.ataques = {
 			end
 			local t = f * (dura + 0.1)
 			local crece = if t < 0.62 then 0.34 * (t / 0.62) elseif t < 0.78 then 0.34 + 0.72 * (t - 0.62) / 0.16 elseif t < dura then 1.06 - 0.06 * math.min(1, (t - 0.78) * 5) else math.max(0.02, 1 - (t - dura) * 10)
-			Vfx.colocar(hoyo, CFrame.new(centro) * A(0, -t * 3.4, 0), Vector3.one * math.max(0.02, k * crece))
+			Vfx.colocar(hoyo, ladeo * A(0, -t * 3.4, 0), Vector3.one * math.max(0.02, k * crece))
 		end)
 		Vfx.alumbra(s + ARRIBA * 14, 56, NOCHE, 5, dura + 0.2)
 		-- resplandor y espiral de luz detrás: sobre ellos se recorta lo negro
-		Vfx.motas("FxHalo", CFrame.new(centro), { n = 1, color = VIOLETA, tam = { 6, r * 2.1, r * 2.2, r * 0.6 }, vida = { dura + 0.1 }, alfa = { 1, 0.2, 0.2, 0.7 }, brillo = 2.2, suma = 1, z = -3 })
-		local disco = CFrame.new(centro - ARRIBA * 0.6) * A(0.28, 0, 0.24)
-		Vfx.lamina("FxGalaxia", disco, r * 0.2, r * 1.5, dura + 0.1, d.color2, { entra = 0.75, gira = -11, brillo = 2.4, alfa = { 0.5, 0.1, 0.1, 0.15, 1 } })
-		Vfx.lamina("FxGalaxia", disco * CFrame.new(0, 0.3, 0), r * 0.15, r * 0.85, dura + 0.1, BLANCO, { entra = 0.75, gira = -15, brillo = 3, alfa = { 0.5, 0.05, 0.05, 0.1, 1 } })
+		Vfx.motas("FxHalo", CFrame.new(centro), { n = 1, color = VIOLETA, tam = { 6, r * 2.1, r * 2.2, r * 0.6 }, vida = { dura + 0.1 }, alfa = { 1, 0.45, 0.45, 0.8 }, brillo = 1.3, suma = 1, z = -9 })
+		Vfx.lamina("FxGalaxia", ladeo * CFrame.new(0, -1.2, 0), r * 0.4, r * 1.6, dura + 0.1, d.color2, { entra = 0.75, gira = -11, brillo = 1.5, alfa = { 0.5, 0.2, 0.2, 0.3, 1 } })
 		task.delay(0.6, function() -- el arco de luz que rodea la esfera por arriba y por abajo, de cara a quien mira
-			local frente = deFrente(centro) * A(math.pi / 2, 0, 0)
-			Vfx.lamina("FxAro", frente, r * 0.1, r * 0.62, dura - 0.5, BLANCO, { entra = 0.16, gira = 2, brillo = 3, suma = 1, alfa = { 0, 0, 0, 0.1, 1 } })
-			Vfx.lamina("FxAro", frente * CFrame.new(0, -0.4, 0), r * 0.1, r * 0.8, dura - 0.5, d.color2, { entra = 0.2, gira = -2, brillo = 2.2, alfa = { 0.1, 0.1, 0.1, 0.2, 1 } })
+			Vfx.lamina("FxAro", deFrente(centro) * A(math.pi / 2, 0, 0), r * 0.1, r * 0.72, dura - 0.5, d.color2, { entra = 0.2, gira = -2, brillo = 1.8, alfa = { 0.1, 0.1, 0.1, 0.2, 1 } })
 		end)
 		task.wait(0.75)
 		tragados(centro, r * 1.15, 6 + d.rework * 2, dura - 0.75 + 0.05, 1.3)

@@ -15,10 +15,9 @@ local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 
 local parte, animar, sonido, sacudir = Dibujo.parte, Dibujo.animar, Dibujo.sonido, Dibujo.sacudir
-local BLOQUE, CILINDRO, NEON = Enum.PartType.Block, Enum.PartType.Cylinder, Enum.Material.Neon
+local BLOQUE, NEON = Enum.PartType.Block, Enum.Material.Neon
 local BLANCO, ROJO = Color3.new(1, 1, 1), Color3.fromRGB(255, 50, 40)
 local ARRIBA = Vector3.new(0, 1, 0)
-local DE_PIE = CFrame.Angles(0, 0, math.rad(90)) -- pone un cilindro vertical
 
 local Ataques = {}
 
@@ -26,12 +25,25 @@ local Ataques = {}
 -- Aquí va a caer algo: se llena desde el centro y termina justo en el golpe.
 function Ataques.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
 	local c = color or ROJO
-	local cf = CFrame.new(pos.X, 0.42, pos.Z) * DE_PIE
-	local fondo = parte(CILINDRO, Vector3.new(0.15, radio * 2, radio * 2), cf, c, NEON, 0.75)
-	local crece = parte(CILINDRO, Vector3.new(0.2, 1, 1), cf, c, NEON, 0.5)
-	animar(crece, t, { Size = Vector3.new(0.2, radio * 2, radio * 2) }, Enum.EasingStyle.Linear)
-	Debris:AddItem(fondo, t)
-	Debris:AddItem(crece, t)
+	local en = CFrame.new(pos.X, 0.42, pos.Z)
+	local fondo, mide = Vfx.plato(radio)
+	local crece = Vfx.plato(radio)
+	local k = radio / mide
+	for _, x in fondo do
+		x.p.Color, x.p.Transparency = c, if x.tono == 1 then 0.25 else 0.75 -- la orilla dice hasta dónde
+	end
+	for _, x in crece do
+		x.p.Color, x.p.Transparency = c, 0.5
+	end
+	Vfx.colocar(fondo, en, Vector3.new(k, 0.3, k))
+	Dibujo.durante(t, function(f)
+		if f >= 1 then
+			Vfx.quita(fondo)
+			Vfx.quita(crece)
+			return
+		end
+		Vfx.colocar(crece, en, Vector3.new(k * math.max(0.05, f), 0.4, k * math.max(0.05, f)))
+	end)
 end
 function Ataques.avisoLinea(pos: Vector3, dir: Vector3, largo: number, ancho: number, t: number)
 	local suelo = Vector3.new(pos.X, 0.42, pos.Z)

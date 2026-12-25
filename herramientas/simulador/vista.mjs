@@ -86,9 +86,10 @@ window.fijar=(n,piezas)=>{const g=new T.Group(),grupos=new Map(),M4=new T.Matrix
 const filtro=q=>new ShaderPass({uniforms:{tDiffuse:{value:null},q:{value:new T.Vector3(q[0],q[1],q[2])},tinte:{value:new T.Vector3(q[3],q[4],q[5])}},
  vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'varying vec2 u;uniform sampler2D tDiffuse;uniform vec3 q,tinte;void main(){vec3 c=texture2D(tDiffuse,u).rgb*tinte;float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.+q.y*0.+q.z);c=(c-.5)*(1.+q.y)+.5+q.x;gl_FragColor=vec4(clamp(c,0.,1.),1.);}'});
+// El resplandor del juego es corto (BloomEffect.Size son pixeles; Mapa.luces usa 12): sólo los niveles finos del filtro.
 const montajes=new Map();
 function componer(W,H,s,cam,filtros){const n=filtros.length,k=W+'x'+H+'/'+n;
- if(!montajes.has(k)){const c=new EffectComposer(r),toma=new RenderPass(s,cam),fs=filtros.map(filtro);c.addPass(toma);c.addPass(new UnrealBloomPass(new T.Vector2(W,H),.45,.5,.85));c.addPass(new OutputPass());fs.forEach(x=>c.addPass(x));c.setSize(W,H);montajes.set(k,{c,toma,fs})}
+ if(!montajes.has(k)){const c=new EffectComposer(r),toma=new RenderPass(s,cam),fs=filtros.map(filtro);c.addPass(toma);const b=new UnrealBloomPass(new T.Vector2(W,H),.5,0,1);b.compositeMaterial.uniforms.bloomFactors.value=[1,.8,.12,0,0];c.addPass(b);c.addPass(new OutputPass());fs.forEach(x=>c.addPass(x));c.setSize(W,H);montajes.set(k,{c,toma,fs})}
  const m=montajes.get(k);m.toma.scene=s;m.toma.camera=cam;filtros.forEach((q,i)=>{m.fs[i].uniforms.q.value.set(q[0],q[1],q[2]);m.fs[i].uniforms.tinte.value.set(q[3],q[4],q[5])});m.c.render()}
 // Luz con textura (partículas, vigas y estelas). luz = LightEmission: 0 tapa lo de atrás, 1 se suma. El brillo puede pasar de 1.
 const blanca=(()=>{const c=document.createElement('canvas');c.width=c.height=4;const k=c.getContext('2d');k.fillStyle='#fff';k.fillRect(0,0,4,4);const x=new T.CanvasTexture(c);x.colorSpace=T.SRGBColorSpace;return x})();

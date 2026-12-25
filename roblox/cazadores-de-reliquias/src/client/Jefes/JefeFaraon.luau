@@ -1099,8 +1099,8 @@ acciones.fase = {
 			Pixel.cubos(cara, 26, Pixel.ORO, 34, 0.8, 1.1, { material = Enum.Material.SmoothPlastic })
 			local pie = enPiso(j.suelo.Position)
 			Vfx.corte(cara, 30, 90, PALIDO, 0.3)
-			Vfx.espiral("FxCintaArena", pie, 14 * j.k, 9 * j.k, 26 * j.k, 1.6, 3, 7, C3("#C48C3C"), ORO, 0.5, { entra = 0.3, queda = 1.2, brillo = 1.4, suma = 0.15, corre = -1.5 })
-			Vfx.espiral("FxCintaEnergia", pie, 10 * j.k, 6 * j.k, 22 * j.k, 1.2, 2, 3, LLAMA, FONDO, 0.5, { entra = 0.3, queda = 1, brillo = 1.7, corre = -2.5 })
+			Vfx.espiral(pie, 14 * j.k, 9 * j.k, 26 * j.k, 3, 7, C3("#C48C3C"), ORO, 0.5, { entra = 0.3, queda = 1.2, suma = 0.15 })
+			Vfx.espiral(pie, 10 * j.k, 6 * j.k, 22 * j.k, 2, 3, LLAMA, FONDO, 0.5, { entra = 0.3, queda = 1 })
 			arenal(pie + ARRIBA, 8, 9)
 			almas(cara, 6, 3.4, 26)
 			Pixel.cubos(cara, 16, Pixel.VENENO, 28, 0.6, 0.9)
@@ -1306,7 +1306,7 @@ local function final(j: Jefe, _: string)
 	-- el viento se lo lleva: velos de arena que salen de él y un remolino que se apaga
 	local viento = j.suelo.RightVector
 	Vfx.motas("FxArena", Vfx.hacia(base + ARRIBA * 9, viento + ARRIBA * 0.2), { cada = 12, dura = DURA, color = ARENA, area = V(9, 14, 9), tam = { 4, 8, 10 }, vida = { 0.8, 1.3 }, vel = { 8, 18 }, abre = 16, alfa = { 0.2, 0.4, 1 }, giro = { 0, 360 }, brillo = 1.2, suma = 0.12 })
-	Vfx.espiral("FxCintaArena", base, 9, 3, 20, 1.5, 2, 6, C3("#C48C3C"), ORO, 0.6, { entra = 0.5, queda = DURA - 1, brillo = 1.4, suma = 0.15, corre = -1.2 })
+	Vfx.espiral(base, 9, 3, 20, 2, 6, C3("#C48C3C"), ORO, 0.6, { entra = 0.5, queda = DURA - 1, suma = 0.15 })
 	for i = 0, 2 do
 		task.delay(0.3 + i * 0.5, function()
 			local de = base + ARRIBA * (14 - i * 4)

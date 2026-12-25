@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Cielos, astros y partículas de «Cazadores de Reliquias» (numpy + PIL, sin 3D).
 
-Uso:  python cielos.py [ruinas|selva|guerra|sangre|alba|fundicion|nido|astros|particulas|todo]
+Uso:  python cielos.py [ruinas|selva|guerra|sangre|alba|fundicion|nido|abismo|cima|astros|particulas|agua|todo]
 
 Convención de caras (la oficial de Roblox, vista desde adentro): girando a la
 derecha Lf -> Bk -> Rt -> Ft -> Lf; Up se pega arriba de Lf sin girar; Dn abajo.
@@ -1915,6 +1915,716 @@ def nido():
 
 
 # ----------------------------------------------------------------------------
+# CIELO ABISMO (arena del Leviatán): no es un cielo, es el mar visto desde el fondo
+# ----------------------------------------------------------------------------
+SOL_ABISMO = (50.0, 52.0)        # (azimut desde +X hacia +Z, altura) del centro del sol roto: de ese lado va la luz del juego
+CLARO_ABISMO = (50.0, 67.0)      # centro de la mancha de claridad de la superficie
+BANDAS_ABISMO = [
+    (-90, "#02070D"), (-12, "#030B14"), (-4, "#06182A"), (1, "#0A2A40"), (5, "#0E3B56"), (10, "#124A68"), (15, "#165878"), (21, "#196486"),
+    (28, "#1C7092"), (36, "#207C9C"), (45, "#2488A6"), (55, "#2A94AE"), (66, "#32A2B8"), (78, "#3CB0C0"),
+]
+SUPERFICIE = ["#1F829E", "#2A98AE", "#3BAEBE", "#55C5CC", "#7FDAD8", "#ADECE4", "#D6F8F0", "#F6FFFB"]
+HAZ_ABISMO = "#C4F6EE"
+LEJOS_ABISMO = ["#0B3B55", "#06273A", "#031520"]       # tinta de cada capa de siluetas: lejos (se funde con el agua), medio, cerca (casi negro)
+
+ESTATUA_ABISMO = """
+..#...##...#..
+..#..####..#..
+.############.
+.############.
+##############
+##..######..##
+##..######..##
+##############
+######..######
+######..######
+##############
+###........###
+##############
+.############.
+..##########..
+..##########.."""
+MANO_ABISMO = """
+.#.#.#...
+.#.#.#.#.
+.#.#.#.#.
+.#####.#.
+.#######.
+.#######.
+..#####..
+..####...
+..####...
+..####...
+..####..."""
+BARCO_ABISMO = """
+.........#.................
+.........#........#........
+....#....#........#........
+....#..#####......#........
+....#....#......#####......
+..#####..#........#........
+....#....#........#......##
+#...#....#........#....####
+##########################.
+.##.##.##.##.##.##.##.###..
+.#######################...
+..##.##.##.##.##.##.###....
+...##################......"""
+MEDUSA_ABISMO = np.array([[0, 1, 1, 1, 0], [1, 2, 2, 1, 1], [1, 1, 1, 1, 1], [3, 0, 3, 0, 3], [3, 0, 3, 0, 3], [0, 0, 3, 0, 3], [0, 0, 3, 0, 0]])
+
+
+def _h1(i, s):
+    """Azar fijo 0..1 por número entero (arreglos)."""
+    h = (np.asarray(i).astype(np.int64) * 374761393 + s * 668265263) % 4294967296
+    h = ((h ^ (h >> 13)) * 1274126177) % 4294967296
+    return ((h ^ (h >> 16)) % 65536) / 65536.0
+
+
+def _arte(txt):
+    r = txt.strip("\n").split("\n")
+    w = max(len(x) for x in r)
+    return np.array([[c == "#" for c in x.ljust(w)] for x in r])[::-1]       # [y hacia arriba][x]
+
+
+def _estampa(A, x, y, paso, sesgo=0.0):
+    """¿Cae (x, y) —grados desde la esquina de abajo a la izquierda— dentro del dibujo A? `sesgo` lo ladea."""
+    x = x - sesgo * y
+    i, j = np.floor(x / paso).astype(np.int64), np.floor(y / paso).astype(np.int64)
+    ok = (i >= 0) & (i < A.shape[1]) & (j >= 0) & (j < A.shape[0])
+    return ok & A[np.clip(j, 0, A.shape[0] - 1), np.clip(i, 0, A.shape[1] - 1)]
+
+
+def _dir_local(az0, el0, x, y):
+    """Inversa de `_local`: dirección que queda a (x, y) grados del punto (az0, el0)."""
+    c, r = direccion(az0 * G, el0 * G), derecha(az0 * G)
+    u = np.cross(c, r)
+    u = -u if u[1] < 0 else u
+    x, y = np.asarray(x, dtype=np.float64) * G, np.asarray(y, dtype=np.float64) * G
+    return (np.cos(y) * np.cos(x))[..., None] * c + (np.cos(y) * np.sin(x))[..., None] * r + np.sin(y)[..., None] * u
+
+
+def _cuadritos(L, d, col, t=1.0):
+    """Pinta (mezclando t) el cuadrito que mira hacia cada dirección de d. Un cuadrito suelto no hace costura."""
+    c, px, py = buscar(np.atleast_2d(d), L.n)
+    for k in range(len(c)):
+        nom = CARAS[int(c[k])]
+        if nom in L.caras:
+            i = L.caras.index(nom) * L.n * L.n + int(py[k]) * L.n + int(px[k])
+            L.rgb[i] = mezcla(L.rgb[i], col[k] if np.ndim(col) > 1 else col, t[k] if np.ndim(t) > 0 else t)
+
+
+def _algas(az, el, paso, sem, alto0, alto1, ancho, vaiven, hueco):
+    """Bosque de algas: un tallo por cada `paso` grados de azimut (los que tocan), que sube ondulando hasta su altura, con hojas alternadas."""
+    i = np.floor(az / paso)
+    hay = (_h1(i, sem) > hueco) & (np.sin(az * G * 2 + sem) + 0.9 * np.sin(az * G * 5 + sem * 2.3) > -0.25)
+    centro = (i + 0.5 + 0.3 * (_h1(i, sem + 1) - 0.5)) * paso
+    alto = alto0 + (alto1 - alto0) * _h1(i, sem + 2) ** 0.7
+    fase = _h1(i, sem + 3) * 6.28
+    elq = np.floor(el / 0.7) * 0.7
+    x = (az - centro) * np.cos(el * G) - vaiven * np.sin(elq * 0.32 + fase) * np.clip(elq / 12.0, 0.2, 1.0)
+    g = ancho * (0.55 + 0.45 * np.clip((alto - el) / 6.0, 0, 1))
+    tallo = np.abs(x) < g / 2
+    lado = np.where(np.floor(el / 2.4 + fase) % 2 == 0, 1.0, -1.0)
+    hoja = (x * lado > 0) & (x * lado < g * 0.5 + 1.1 * ancho) & ((el / 2.4 + fase) % 1.0 < 0.42) & (el > 2.5)
+    return hay & (el < alto) & (el > -30) & (tallo | hoja)
+
+
+def pinta_abismo(L, sellos=True):
+    rng = np.random.default_rng(707)
+    az, el, D = L.az % 360.0, L.el, L.D
+    azs, els = SOL_ABISMO
+    sol = direccion(azs * G, els * G)
+    angs = L.angulo_a(sol)
+    angc = L.angulo_a(direccion(CLARO_ABISMO[0] * G, CLARO_ABISMO[1] * G))
+
+    # --- el agua: negro azulado abajo, azul profundo al horizonte, turquesa arriba; más clara del lado del sol ---
+    L.rgb[:] = bandas(L, el + 9.0 * np.exp(-(angs / 48.0) ** 2), BANDAS_ABISMO, ancho=0.9)
+
+    # --- la superficie, muy arriba: parches cuadrados de claridad (cuadrícula sobre el plano del agua) ---
+    sube = np.maximum(D[:, 1], 0.05)
+    X, Z = D[:, 0] / sube, D[:, 2] / sube
+    c1 = 6.0 / 128.0                                                       # parche = 6 cuadritos en el cenit
+    i1, j1 = np.floor(X / c1), np.floor(Z / c1)
+    xc, zc = (i1 + 0.5) * c1, (j1 + 0.5) * c1
+    n1 = _h1(i1 * 7919 + j1 * 104729, 1)
+    n2 = _h1(np.floor(X / c1 / 2 + 0.5) * 7919 + np.floor(Z / c1 / 2) * 104729, 2)
+    n3 = _h1(np.floor(X / c1 / 5) * 7919 + np.floor(Z / c1 / 5 + 0.5) * 104729, 3)
+    ola = np.sin(xc * 9.0 + 2.2 * np.sin(zc * 7.0)) * np.sin(zc * 11.0 + 2.2 * np.sin(xc * 5.0))
+    red = 1.0 - np.abs(np.sin(xc * 6.0 + 1.7 * np.sin(zc * 9.0 + 1.0)))         # crestas finas de la red de luz
+    ventana = np.clip((48.0 - (90.0 - el)) / 10.0, 0, 1)                         # el círculo por donde se ve el cielo desde abajo del agua
+    b = 6.6 * np.exp(-(angc / 27.0) ** 2) + 1.3 * ventana + (n1 - 0.5) * 1.7 + (n2 - 0.5) * 1.3 + (n3 - 0.5) * 1.6 + ola * 1.0 + (red > 0.86) * 1.2 - 1.9
+    b = b - 3.0 * np.clip((34.0 - el) / 14.0, 0, 1) ** 2                         # hacia el horizonte los parches se van apagando, de uno en uno
+    idx = np.floor(b).astype(np.int64)
+    pal = np.array([hx(c) for c in SUPERFICIE])
+    m = (idx >= 0) & (el > 20)
+    L.rgb[m] = pal[np.clip(idx[m], 0, len(pal) - 1)]
+    m = (idx == -1) & (el > 24) & (n1 > 0.62)                                   # fuera de la mancha: parches sueltos apenas más claros
+    L.rgb[m] = mezcla(L.rgb[m], pal[0], 0.55)
+
+    # --- el sol, roto en pedazos por el oleaje ---
+    xs_, ys_, ok = _local(L, azs, els)
+    p = 1.7
+    ci, cj = np.floor(xs_ / p), np.floor(ys_ / p)
+    hs = _h1(ci * 7919 + cj * 104729, 11)
+    rc = np.hypot((ci + 0.5) * p * 0.85, (cj + 0.5) * p)                         # un poco estirado a lo ancho
+    blanco, clarito = hx("#FFFFFF"), hx("#D6F8F0")
+    m = ok & (rc < 4.4) & (hs > 0.2)
+    L.rgb[m] = blanco
+    m = ok & (rc < 4.4) & (hs <= 0.2)
+    L.rgb[m] = pal[5]
+    m = ok & (rc >= 4.4) & (rc < 8.2) & (hs > 0.5 + (rc - 4.4) * 0.1)
+    L.rgb[m] = blanco
+    m = ok & (rc >= 4.4) & (rc < 9.5) & (hs <= 0.5 + (rc - 4.4) * 0.1) & (hs > 0.3)
+    L.rgb[m] = clarito
+    m = ok & (rc >= 8.2) & (rc < 14.0) & (hs > 0.9)
+    L.rgb[m] = blanco
+    m = ok & (rc >= 9.5) & (rc < 15.0) & (hs > 0.74) & (hs <= 0.9)
+    L.rgb[m] = clarito
+
+    # --- haces de luz que bajan del sol, inclinados, anchos y suaves (rectas de verdad: salen todos del sol) ---
+    abajo = -ARRIBA - sol * np.dot(-ARRIBA, sol)
+    abajo /= np.linalg.norm(abajo)
+    lado = np.cross(sol, abajo)
+    P = D - (D @ sol)[:, None] * sol
+    th = np.arctan2(P @ lado, P @ abajo) / G                                    # 0 = derecho hacia abajo
+    fuerza = np.zeros(len(D))
+    for (t0, w, f, largo) in ((-62, 7, 0.55, 62), (-43, 11, 0.9, 80), (-24, 6, 0.6, 66), (-8, 13, 1.0, 88), (13, 7, 0.7, 72), (29, 12, 0.95, 84), (48, 6, 0.55, 60),
+                              (66, 9, 0.7, 70), (-84, 8, 0.5, 52), (88, 7, 0.45, 50), (118, 10, 0.4, 36), (-120, 9, 0.4, 34), (160, 12, 0.35, 28)):
+        s = np.clip(1.0 - np.abs(_dif(th, t0)) / w, 0, 1) ** 0.7 * f * np.clip((angs - 5.0) / 6.0, 0, 1) * np.clip((largo - angs) / (largo * 0.55), 0, 1)
+        fuerza = np.maximum(fuerza, s)
+    fuerza = fuerza * np.clip((el + 4.0) / 14.0, 0, 1)
+    nivel = np.floor(fuerza * 5.0 + 0.3)
+    L.rgb[:] = mezcla(L.rgb, hx(HAZ_ABISMO), (np.clip(nivel, 0, 5) * 0.07)[:, None])
+
+    # --- muy al fondo, casi invisible: la sombra larguísima de otro leviatán ---
+    t = (_dif(az, 285.0) + 52.0) / 104.0                                       # 0 = cola, 1 = cabeza
+    lomo = 35.0 + 4.5 * np.sin(t * 9.5) + 5.0 * (t - 0.5)
+    grueso = np.where(t > 0.9, 2.6, 0.5 + 2.0 * np.sin(np.pi * np.clip(t / 0.95, 0, 1)) ** 0.7)
+    espina = ((az % 3.0) < 1.0) & (t > 0.15) & (t < 0.88)
+    m = (t > 0) & (t < 1) & (el > lomo - grueso) & (el < lomo + grueso * 0.7 + 1.1 * espina)
+    m |= (t > 0.93) & (t < 1.03) & (el > lomo - 3.6) & (el < lomo - 2.0)        # la quijada
+    m |= (t > -0.04) & (t <= 0.0) & (np.abs(el - lomo) < 2.2)                   # la aleta de la cola
+    L.rgb[m] = mezcla(L.rgb[m], hx("#0B3550"), 0.15)
+
+    # --- la sombra enorme de una ballena cruzando frente a la claridad ---
+    bx, by, ok = _local(L, 104.0, 63.0)
+    ca, sa = math.cos(-12 * G), math.sin(-12 * G)
+    wx, wy = bx * ca - by * sa, bx * sa + by * ca
+    wx, wy = np.floor(wx / 0.6) * 0.6 + 0.3, np.floor(wy / 0.6) * 0.6 + 0.3
+    tt = np.clip((wx + 19.0) / 38.0, 0, 1)                                      # 0 = cola, 1 = hocico
+    lom = 5.2 * np.sin(np.pi * tt ** 0.62) ** 0.75
+    pan = -4.2 * np.sin(np.pi * tt ** 0.8) ** 0.9 - 1.6 * np.exp(-((tt - 0.78) / 0.12) ** 2)
+    ballena = (np.abs(wx) < 19.0) & (wy < lom) & (wy > pan)
+    ballena |= (wx > -25.0) & (wx <= -18.0) & (np.abs(wy - 1.0) < (-18.0 - wx) * 0.95 + 0.6) & (np.abs(wy - 1.0) > (-21.5 - wx) * 1.3)      # la cola
+    ballena |= (wx > 1.0) & (wx < 9.0) & (wy < pan + 1.0) & (wy > pan - (9.0 - wx) * 0.9) & (wy > pan - 6.5)                              # la aleta
+    ballena |= (wx > -8.0) & (wx < -4.5) & (wy >= lom - 0.2) & (wy < lom + (wx + 8.0) * 0.5)                                              # aleta del lomo
+    ballena &= ok
+    L.rgb[ballena] = mezcla(L.rgb[ballena], hx("#0A3148"), 0.8)
+    m = ballena & (wy < pan + 1.3) & (np.abs(wx) < 18)                           # la panza recibe un poco de luz del fondo
+    L.rgb[m] = mezcla(L.rgb[m], hx("#1C6C88"), 0.45)
+    m = ballena & (tt > 0.5) & (tt < 0.9) & (wy < pan + 3.2) & (wy > pan + 1.3) & (np.floor(wy / 0.6) % 2 == 0)      # pliegues de la garganta
+    L.rgb[m] = mezcla(L.rgb[m], hx("#06202F"), 0.5)
+
+    # --- dos mantas ---
+    for (a0, e0, tam, giro) in ((20.0, 50.0, 1.0, 22.0), (8.0, 40.0, 0.62, 8.0)):
+        mx, my, ok = _local(L, a0, e0)
+        ca, sa = math.cos(giro * G), math.sin(giro * G)
+        ux, uy = (mx * ca - my * sa) / tam, (mx * sa + my * ca) / tam
+        ux, uy = np.floor(ux / 0.5) * 0.5 + 0.25, np.floor(uy / 0.5) * 0.5 + 0.25
+        yc = uy + 0.07 * ux * ux                                                 # las puntas de las alas caen
+        manta = (np.abs(ux) < 6.5) & (yc < 2.3 * (1 - np.abs(ux) / 6.5) ** 0.9 + 0.3) & (yc > -2.6 * (1 - np.abs(ux) / 6.5) ** 1.4 - 0.2)
+        manta |= (np.abs(np.abs(ux) - 1.0) < 0.5) & (uy >= 2.0) & (uy < 3.6)     # cuernitos
+        manta |= (np.abs(ux) < 0.3) & (uy < -2.0) & (uy > -9.0)                  # la cola
+        manta &= ok
+        L.rgb[manta] = mezcla(L.rgb[manta], hx("#082A3E"), 0.78)
+        m = manta & (np.abs(ux) < 1.6) & (uy > -1.2) & (uy < 1.4)
+        L.rgb[m] = mezcla(L.rgb[m], hx("#2A88A0"), 0.4)                          # la panza clara
+
+    # --- franja baja: ciudad hundida, barcos, estatua caída y bosque de algas en tres capas que se aclaran con la distancia ---
+    fondo = L.rgb.copy()
+    tinta = [hx(c) for c in LEJOS_ABISMO]
+
+    def capa(m, k, peso, filo=None):
+        L.rgb[m] = mezcla(fondo[m], tinta[k], peso)
+        if filo is not None:
+            L.rgb[filo & m] = mezcla(L.rgb[filo & m], hx("#3BAEBE"), 0.22)
+
+    # lejos: torres y columnas
+    w = 2.25
+    i = np.floor(az / w)
+    f = az / w - i
+    alto = 5.0 + 13.0 * _h1(i, 21) ** 1.8 + 3.0 * np.sin(az * G * 3 + 1.0)
+    alto = np.where(_h1(i, 22) < 0.28, 3.5 + 2.0 * _h1(i, 23), alto)
+    corona = np.where((f > 0.3) & (f < 0.7), 1.4, 0.0) * (_h1(i, 24) > 0.45)
+    lejos = el < np.floor((alto + corona) / 0.7) * 0.7
+    lejos &= ~((el > alto * 0.45) & (el < alto * 0.62) & (f > 0.36) & (f < 0.64) & (_h1(i, 25) > 0.4) & (alto > 9))          # ventanas
+    col = (_h1(np.floor(az / 9.0), 26) > 0.62) & ((az % 1.5) < 0.6) & (el < 12.5) | ((_h1(np.floor(az / 9.0), 26) > 0.62) & (el > 12.5) & (el < 14.0) & ((az % 9.0) > 0.6) & ((az % 9.0) < 8.2))
+    lejos |= col
+    lejos |= _estampa(_arte(BARCO_ABISMO), _dif(az, 128.0) + 9.0, el - 5.0, 0.62, -0.25)
+    alga_l = _algas(az, el, 3.0, 31, 9.0, 19.0, 0.5, 0.6, 0.35)
+    capa((lejos | alga_l) & (el > -30), 0, 0.5)
+    # medio: ruinas grandes con arcos, la estatua gigante caída con su mano, y un casco de barco
+    def claro_de(az, a0, ancho):
+        return np.abs(_dif(az, a0)) < ancho
+
+    def medio_f(az, el):
+        w = 6.0
+        i = np.floor(az / w)
+        f = az / w - i
+        alto = 4.5 + 10.0 * _h1(i, 41) ** 1.5
+        alto = np.where(_h1(i, 42) < 0.4, 3.0 + 1.5 * _h1(i, 43), alto)
+        alto = np.floor((alto - 2.2 * (f < 0.12) * _h1(i, 44) * 2 - 1.5 * ((f > 0.8) & (_h1(i, 45) > 0.5))) / 0.7) * 0.7
+        m = el < alto
+        arco = (alto > 8) & (np.abs(f - 0.5) < 0.22) & (el > 2.0) & (el < alto * 0.62 - 9.0 * np.abs(f - 0.5) ** 2 * 6)
+        m &= ~arco
+        m &= ~(claro_de(az, 214.0, 27.0) | claro_de(az, 318.0, 19.0)) | (el < 3.5)
+        m |= _estampa(_arte(ESTATUA_ABISMO), _dif(az, 207.0) + 8.4, el - 2.5, 1.2, 0.22)
+        m |= _estampa(_arte(MANO_ABISMO), _dif(az, 230.0) + 4.5, el - 3.0, 1.0, -0.1)
+        m |= _estampa(_arte(BARCO_ABISMO), _dif(az, 318.0) + 14.0, el - 3.5, 1.1, 0.3)
+        m |= _algas(az, el, 4.5, 51, 12.0, 24.5, 0.8, 0.9, 0.45) & ~claro_de(az, 214.0, 27.0) & ~claro_de(az, 318.0, 19.0)
+        return m & (el > -30)
+
+    def cerca_f(az, el):
+        suelo = 2.6 + 1.6 * np.sin(az * G * 4 + 0.5) + 1.2 * np.sin(az * G * 11 + 2.0)
+        suelo = np.floor((suelo + 2.4 * (_h1(np.floor(az / 3.75), 61) > 0.7)) / 0.7) * 0.7
+        suelo = np.where(claro_de(az, 214.0, 27.0) | claro_de(az, 318.0, 19.0), np.minimum(suelo, 2.8), suelo)
+        m = el < suelo
+        m |= _algas(az, el, 7.5, 71, 15.0, 29.0, 1.25, 1.3, 0.5) & ~claro_de(az, 214.0, 24.0) & ~claro_de(az, 318.0, 16.0)
+        return m & (el > -30)
+
+    todo = medio_f(az, el)
+    capa(todo, 1, 0.85)
+    filo = todo & ~medio_f(az, el + 0.42)                                       # la luz de arriba toca los cantos
+    L.rgb[filo] = mezcla(L.rgb[filo], hx("#2A98AE"), 0.3)
+    ex, ey = _dif(az, 207.0) + 8.4 - 0.22 * (el - 2.5), el - 2.5                 # ojos y boca huecos de la estatua: se ve el agua de atrás, y en los ojos queda luz
+    hueco = ((np.abs(ex - 3.6) < 1.2) | (np.abs(ex - 13.2) < 1.2)) & (ey > 10.8) & (ey < 13.2)
+    L.rgb[hueco] = mezcla(fondo[hueco], hx("#2BD9FF"), 0.38)
+    hueco = (ex > 3.6) & (ex < 13.2) & (ey > 4.8) & (ey < 6.0)
+    L.rgb[hueco] = mezcla(fondo[hueco], tinta[0], 0.5)
+    # cerca: lomas del fondo, escombros y las algas más altas, casi negras
+    todo = cerca_f(az, el)
+    capa(todo, 2, 0.96)
+    filo = todo & ~cerca_f(az, el + 0.42) & (el > 1.0)
+    L.rgb[filo] = mezcla(L.rgb[filo], hx("#1F829E"), 0.3)
+    L.rgb[el <= -30] = hx(BANDAS_ABISMO[0][1])
+    if sellos:
+        # luces celestes del templo hundido, pocas y tenues
+        for (a, e) in ((38.0, 6.5), (96.0, 5.0), (171.0, 8.0), (246.0, 5.5), (297.0, 7.0), (341.0, 6.0)):
+            _cuadritos(L, direccion(a * G, e * G)[None], hx("#2BD9FF"), 0.8)
+            _cuadritos(L, direccion((a + 0.36) * G, e * G)[None], hx("#2BD9FF"), 0.45)
+        # el banco de peces que gira en espiral: los de adelante claros, los de atrás apagados
+        for k in range(9):                                                       # anillos de un embudo que se abre hacia arriba
+            R = 1.8 + 1.0 * k
+            n = int(10 + 5.5 * k)
+            th_ = (np.arange(n) + rng.uniform(0, 1)) * 2 * math.pi / n + rng.uniform(-0.12, 0.12, n)
+            th_ = th_[rng.uniform(0, 1, n) > 0.12]
+            fx = R * np.cos(th_) + 0.5 * math.sin(k * 1.3)
+            fy = -12.0 + 3.0 * k + 0.34 * R * np.sin(th_) + rng.uniform(-0.25, 0.25, len(th_))
+            cerca_ = np.sin(th_) < 0
+            colp = np.where(cerca_[:, None], hx("#D6F8F0"), hx("#62BCCB"))
+            _cuadritos(L, _dir_local(150.0, 44.0, fx, fy), colp, np.where(cerca_, 0.95, 0.65))
+            _cuadritos(L, _dir_local(150.0, 44.0, fx + 0.37 * np.where(cerca_, 1.0, -1.0), fy), colp, np.where(cerca_, 0.95, 0.0))
+        # medusas que alumbran muy tenue
+        for (a, e) in ((112.0, 34.0), (176.0, 30.0), (203.0, 44.0), (236.0, 52.0), (262.0, 31.0), (318.0, 45.0), (348.0, 33.0), (124.0, 56.0), (66.0, 36.0), (290.0, 58.0)):
+            cara, px, py = _punto(a, e)
+            if cara in L.caras and 8 <= px < L.n - 8 and 8 <= py < L.n - 8:
+                A_ = L.cara(cara)
+                for (k, colm, tm) in ((1, "#7AD6E6", 0.62), (2, "#E6FCFF", 0.8), (3, "#62C2DC", 0.36)):
+                    ys, xs2 = np.nonzero(MEDUSA_ABISMO == k)
+                    A_[py + ys - 3, px + xs2 - 2] = mezcla(A_[py + ys - 3, px + xs2 - 2], hx(colm), tm)
+        # burbujas en columnas
+        for (a, e1) in ((27.0, 58.0), (71.0, 40.0), (104.0, 50.0), (139.0, 26.0), (166.0, 56.0), (192.0, 38.0), (231.0, 34.0), (254.0, 60.0), (277.0, 42.0), (306.0, 30.0), (333.0, 52.0), (357.0, 44.0)):
+            e = 3.0 + rng.uniform(0, 2)
+            while e < e1:
+                dx = 0.7 * math.sin(e * 0.5 + a) + rng.uniform(-0.3, 0.3)
+                d = direccion((a + dx / max(0.3, math.cos(e * G))) * G, e * G)[None]
+                _cuadritos(L, d, hx("#D6F8F0"), 0.75 if e > 12 else 0.5)
+                if rng.uniform() < 0.3:
+                    _cuadritos(L, direccion((a + (dx + 0.37) / max(0.3, math.cos(e * G))) * G, (e + 0.37) * G)[None], hx("#ADECE4"), 0.55)
+                e += rng.uniform(1.1, 3.6)
+
+
+def abismo():
+    L = Lienzo(CARAS[:5], N)
+    pinta_abismo(L, True)
+    Ld = Lienzo(["Dn"], 64)
+    pinta_abismo(Ld, False)
+    cubo = guardar_cielo("Abismo", L, Ld)
+    informe_costuras("Abismo", cubo)
+    vistas("Abismo", cubo, (SOL_ABISMO[0] + 10, 38), (SOL_ABISMO[0], 80), extra=[((150, 34), None), ((214, 14), None), ((305, 24), None)])
+    # como se verá en el juego: paredes rotas con arcos (tapan de 3° a 28° salvo en los huecos) y el jefe, azul oscuro, recortado contra el agua
+    for i, (a, cab) in enumerate(((SOL_ABISMO[0] + 6, 30), (212, 26))):
+        img = vista(cubo, a, cab)
+        f, r = direccion(a * G, cab * G), derecha(a * G)
+        u = np.cross(r, f)
+        u = -u if u[1] < 0 else u
+        t = math.tan(35 * G)
+        X, Y = np.meshgrid((np.arange(1280) + 0.5 - 640) / 360 * t, -(np.arange(720) + 0.5 - 360) / 360 * t)
+        d = f[None, None] + X[..., None] * r + Y[..., None] * u
+        d /= np.linalg.norm(d, axis=-1, keepdims=True)
+        e = np.arcsin(d[..., 1]) / G
+        z = np.arctan2(d[..., 2], d[..., 0]) / G % 360
+        tramo = z % 40.0
+        hueco = (tramo > 12) & (tramo < 30) & (e < 25.0 - 0.09 * (tramo - 21.0) ** 2 * 1.2) & (np.floor(z / 40.0) % 2 == 0)
+        muro = (e < 27.0 + 1.5 * np.sign(np.sin(z * G * 13)) * (np.sin(z * G * 31) > 0.1)) & ~hueco | (e < 3)
+        img[muro] = (20, 34, 44)
+        img[muro & (e > 24.5) & (np.sin(z * G * 31) > 0.6)] = (36, 58, 70)
+        jefe = (np.abs(X) < 0.16) & (Y > -0.2) & (Y < 0.42) | (np.abs(X) < 0.3) & (Y > 0.3) & (Y < 0.55)
+        img[jefe] = (16, 48, 65)
+        img[jefe & (np.abs(X) < 0.05) & (Y > 0.4) & (Y < 0.46)] = (43, 217, 255)
+        Image.fromarray(img).save(os.path.join(SAL, "CieloAbismo_vista%d.png" % (6 + i)))
+
+
+# ----------------------------------------------------------------------------
+# CIELO CIMA (arena del Dragón de Jade): de noche, por encima de las nubes
+# ----------------------------------------------------------------------------
+LUNA_CIMA = (270.0, 11.0, 12.8)     # (azimut desde +X hacia +Z, altura del centro, radio): el centro de la cara Ft, detrás de la puerta redonda del templo
+BANDAS_CIMA = [
+    (-90, "#9C7CBC"), (-6, "#8A6EB4"), (2.5, "#7862AC"), (6, "#6857A4"), (10, "#594D9A"), (15, "#4B448F"), (21, "#3E3B84"), (28, "#323277"),
+    (36, "#282A69"), (46, "#1F225B"), (57, "#181B4D"), (69, "#121541"), (80, "#0E1138")]
+LUNA_TONOS = ["#E9D7AA", "#F6E6BE", "#FCF1D2"]        # mares, cara, canto alumbrado: marfil cálido, casi el mismo valor
+ROCA_CIMA = [("#5F56A2", "#8078BE"), ("#3D3C7E", "#5F5EA6"), ("#23244F", "#44467F")]      # (cuerpo, canto) de lejos a cerca
+NUBES_CIMA = [  # (altura de la base, alto de los lomos, cuántos lomos en la vuelta, sombra, cuerpo, lomo, canto) de lejos a cerca
+    (1.2, 1.5, 60, "#7A70B6", "#8E86C6", "#B4AEDC", "#D8D2EE"),
+    (-0.4, 2.2, 40, "#6A66AE", "#807EC2", "#AAAADA", "#D6D6F0"),
+    (-2.8, 3.0, 30, "#5758A2", "#6E70B8", "#9A9ED4", "#CED2EE"),
+    (-6.4, 4.2, 24, "#484A94", "#5E62AC", "#8A90CC", "#C4CAEC"),
+    (-11.5, 5.6, 18, "#3B3E86", "#5054A0", "#7C84C4", "#BAC2E8"),
+    (-19.0, 7.6, 12, "#303378", "#444892", "#6E76BA", "#AEB8E2"),
+    (-30.0, 10.0, 9, "#272A6A", "#383C84", "#5E66AC", "#9EA8D8")]
+
+PAGODA_CIMA = """
+......#......
+......#......
+.....rrr.....
+r...rrrrr...r
+.rrrrrrrrrrr.
+....#w#w#....
+r...#####...r
+.rrrrrrrrrrr.
+...##w#w##...
+r..#######..r
+.rrrrrrrrrrr.
+...#w#W#w#...
+...#######...
+"""
+PINO_CIMA = """
+..###.....
+.#####.#..
+..##..###.
+...#.#####
+...##.##..
+....##....
+....#.....
+...##.....
+"""
+RIZO_CIMA = """
+.####.
+#....#
+#.##.#
+#..#.#
+.###.#
+.....#
+"""
+# la constelación del dragón, en grados alrededor de (azimut de la luna, 47° de altura): (x, y, tamaño de la estrella)
+DRAGON_ESTRELLAS = [(-58, 4, 1), (-52, -3, 2), (-45, -8, 1), (-38, -4, 2), (-32, 4, 1), (-25, 9, 2), (-17, 6, 1), (-10, -2, 2), (-3, -8, 1), (5, -6, 2), (12, 2, 1), (19, 8, 2),
+                    (26, 6, 1), (32, 0, 2), (38, 2, 1),                                       # 0-14 el lomo en ondas, de la cola (izquierda) al cuello
+                    (43, 8, 2), (49, 11, 2), (55, 8, 1), (57, 3, 2), (50, 2, 1),              # 15-19 la cabeza: nuca, frente, nariz, hocico, quijada
+                    (41, 15, 1), (47, 18, 1), (62, 0, 1), (64, 5, 1),                         # 20-21 cuernos, 22-23 bigote
+                    (67, 12, 3),                                                              # 24 la perla que persigue
+                    (-13, -10, 1), (-7, -12, 1), (22, -1, 1), (27, -4, 1),                    # 25-28 patas
+                    (-63, 9, 1), (-63, -1, 1)]                                                # 29-30 la cola en horquilla
+DRAGON_LINEAS = [(i, i + 1) for i in range(18)] + [(18, 19), (19, 14), (15, 20), (16, 21), (18, 22), (22, 23), (7, 25), (25, 26), (12, 27), (27, 28), (0, 29), (0, 30)]
+
+
+def _arte_k(txt):
+    """Dibujo de texto a matriz de letras ([y hacia arriba][x]; "." = nada)."""
+    r = txt.strip("\n").split("\n")
+    w = max(len(x) for x in r)
+    return np.array([list(x.ljust(w, ".")) for x in r])[::-1]
+
+
+def _estampa_k(A, x, y, paso):
+    """Letra del dibujo A que cae en (x, y) —grados desde su esquina de abajo a la izquierda—; "." si queda fuera."""
+    i, j = np.floor(x / paso).astype(np.int64), np.floor(y / paso).astype(np.int64)
+    ok = (i >= 0) & (i < A.shape[1]) & (j >= 0) & (j < A.shape[0])
+    return np.where(ok, A[np.clip(j, 0, A.shape[0] - 1), np.clip(i, 0, A.shape[1] - 1)], ".")
+
+
+def _pico_cima(az, el, a0, ancho, alto, sem, paso=0.7):
+    """Pico de roca como pilar (paisaje de tinta): sube casi a plomo, en escalones, con un hombro más bajo a un lado. Regresa (dentro, altura de la cima ahí)."""
+    x = _dif(az, a0)
+    u = np.abs(np.floor(x / paso) * paso + paso / 2) / ancho
+    lado = 1.0 if _h1(np.array(sem), 5) > 0.5 else -1.0
+    xq = np.floor(x / paso) * paso + paso / 2
+    u = np.abs(xq + lado * ancho * 0.12) / (ancho * 0.58)                                  # el pilar mayor, un poco cargado a un lado
+    t = np.floor(alto * (1.0 - 0.9 * np.clip(u, 0, 1) ** 3.0) / paso) * paso
+    u2 = np.abs(xq - lado * ancho * 0.6) / (ancho * 0.4)                                   # hombro
+    t2 = np.floor(alto * (0.5 + 0.22 * float(_h1(np.array(sem), 6))) * (1.0 - 0.9 * np.clip(u2, 0, 1) ** 3.0) / paso) * paso
+    u3 = np.abs(xq + lado * ancho * 0.72) / (ancho * 0.28)                                 # aguja suelta del otro lado
+    t3 = np.floor(alto * (0.3 + 0.2 * float(_h1(np.array(sem), 8))) * (1.0 - 0.9 * np.clip(u3, 0, 1) ** 3.0) / paso) * paso
+    falda = np.floor(alto * 0.16 * (1.0 - np.clip(np.abs(xq) / (ancho * 1.25), 0, 1)) / paso) * paso + 1.0
+    cima = np.maximum(np.maximum(np.where(u < 1, t, -99.0), np.where(u2 < 1, t2, -99.0)), np.maximum(np.where(u3 < 1, t3, -99.0), np.where(np.abs(xq) < ancho * 1.25, falda, -99.0)))
+    return el < cima, cima
+
+
+def pinta_cima(L, sellos=True):
+    rng = np.random.default_rng(808)
+    az, el, D = L.az % 360.0, L.el, L.D
+    azl, ell, rl = LUNA_CIMA
+    luna_d = direccion(azl * G, ell * G)
+    angl = L.angulo_a(luna_d)
+    dl = _dif(az, azl)                                           # grados de azimut desde la luna
+
+    # --- la noche: índigo arriba, violeta tibio al horizonte, más claro alrededor de la luna ---
+    L.rgb[:] = bandas(L, el - 9.0 * np.exp(-(angl / 42.0) ** 2), BANDAS_CIMA, ancho=0.9)
+    fondo_horiz = hx(BANDAS_CIMA[1][1])
+
+    # --- vía láctea: franja tenue de parches cuadrados, lejos de la luna ---
+    nv = direccion(300.0 * G, 25.0 * G)
+    v1 = np.cross(nv, ARRIBA)
+    v1 /= np.linalg.norm(v1)
+    v2 = np.cross(nv, v1)
+    largo = np.arctan2(D @ v2, D @ v1) / G                       # a lo largo de la franja (−180…180)
+    cruza = np.arcsin(np.clip(D @ nv, -1, 1)) / G                 # a lo ancho
+    ci, cj = np.floor(largo / 2.5), np.floor(cruza / 2.5)
+    p1 = _h1(ci * 7919 + cj * 104729, 3)
+    p2 = _h1(np.floor(largo / 7.5) * 7919 + np.floor(cruza / 5.0) * 104729, 4)
+    f = (1.0 - np.abs((cj + 0.5) * 2.5) / 15.0) + (p1 - 0.5) * 0.55 + (p2 - 0.5) * 0.5 + 0.18 * np.sin((ci + 0.5) * 2.5 * G * 4)
+    polvo = (np.abs(cj + 0.5 - 0.6 * np.sin(ci * 0.35)) < 0.8) & (p2 < 0.55)            # la veta oscura del centro
+    m = (el > 20) & (f > 0.5) & ~polvo
+    L.rgb[m] = mezcla(L.rgb[m], hx("#5C5CB8"), 0.17)
+    m = (el > 22) & (f > 0.78) & ~polvo
+    L.rgb[m] = mezcla(L.rgb[m], hx("#7C74C8"), 0.2)
+    m = (el > 24) & (f > 1.02) & ~polvo
+    L.rgb[m] = mezcla(L.rgb[m], hx("#A89ADC"), 0.17)
+
+    if sellos:
+        # --- estrellas de cuadritos en tres tamaños (más en la vía láctea), ninguna cerca de la luna ---
+        def peso(v):
+            if math.degrees(math.acos(max(-1.0, min(1.0, float(v @ luna_d))))) < rl + 9.0:
+                return 0.0
+            return 0.3 + 0.7 * max(0.0, 1.0 - abs(math.degrees(math.asin(float(v @ nv)))) / 14.0)
+        blanca, azul, calida, jade = [255, 255, 255, 1.0], [200, 214, 255, 0.9], [255, 236, 200, 0.9], [216, 255, 240, 0.9]
+        estrellas(L, rng, 620, np.array([[1.0]]), [[200, 206, 255, 0.5], [214, 220, 255, 0.7], azul, calida], peso, el_min=21.0)
+        estrellas(L, rng, 90, np.array([[1.0, 0.75], [0.75, 0.5]]), [blanca, azul, calida], peso, el_min=24.0)
+        estrellas(L, rng, 22, np.array([[0, 0.55, 0], [0.55, 1.0, 0.55], [0, 0.55, 0]]), [blanca, calida, jade], peso, el_min=27.0)
+        estrellas(L, rng, 7, np.array([[0, 0, 0.4, 0, 0], [0, 0, 0.7, 0, 0], [0.4, 0.7, 1.0, 0.7, 0.4], [0, 0, 0.7, 0, 0], [0, 0, 0.4, 0, 0]]), [blanca, jade], peso, el_min=32.0)
+
+        # --- la constelación del dragón: de lado a lado por encima de la luna; líneas punteadas muy tenues uniendo sus estrellas ---
+        c0 = (azl, 47.0)
+        for (i, j) in DRAGON_LINEAS:
+            (x0, y0, _), (x1, y1, _) = DRAGON_ESTRELLAS[i], DRAGON_ESTRELLAS[j]
+            n = int(math.hypot(x1 - x0, y1 - y0) / 1.05)
+            t = (np.arange(1, n) + 0.0) / n
+            _cuadritos(L, _dir_local(c0[0], c0[1], x0 + (x1 - x0) * t, y0 + (y1 - y0) * t), hx("#A8B2F6"), 0.42)
+        for (x, y, g) in DRAGON_ESTRELLAS:
+            col = hx("#D8FFF0") if g == 3 else hx("#FFFFFF")
+            _cuadritos(L, _dir_local(c0[0], c0[1], np.array([x]), np.array([y])), col, 1.0)
+            if g >= 2:
+                for (ex, ey) in ((0.36, 0), (-0.36, 0), (0, 0.36), (0, -0.36)):
+                    _cuadritos(L, _dir_local(c0[0], c0[1], np.array([x + ex]), np.array([y + ey])), col, 0.62 if g == 2 else 0.9)
+            if g == 3:
+                for (ex, ey) in ((0.72, 0), (-0.72, 0), (0, 0.72), (0, -0.72)):
+                    _cuadritos(L, _dir_local(c0[0], c0[1], np.array([x + ex]), np.array([y + ey])), col, 0.4)
+
+    # --- la luna gigante: disco de escalones, marfil cálido en tres tonos casi iguales, y halo escalonado de cuadritos ---
+    xl, yl, okl = _local(L, azl, ell)
+    q = 1.4                                                       # el halo va en cuadros de 4 cuadritos
+    rq = np.hypot(np.floor(xl / q) * q + q / 2, np.floor(yl / q) * q + q / 2)
+    for (r1, col, t) in ((rl * 1.62, "#5A5CC8", 0.2), (rl * 1.42, "#6C70D8", 0.3), (rl * 1.25, "#8F96F0", 0.36), (rl * 1.12, "#B7B4F2", 0.42)):
+        m = okl & (rq < r1)
+        L.rgb[m] = mezcla(L.rgb[m], hx(col), t)
+    q = 0.7
+    xq, yq = np.floor(xl / q) * q + q / 2, np.floor(yl / q) * q + q / 2
+    disco = okl & (np.hypot(xq, yq) < rl)
+    L.rgb[disco] = hx(LUNA_TONOS[1])
+    q2 = 1.4
+    xm, ym = np.floor(xl / q2) * q2 + q2 / 2, np.floor(yl / q2) * q2 + q2 / 2
+    mar = np.zeros(len(el), bool)
+    for (mx, my, mr, ma) in ((-4.6, 4.4, 3.4, 1.25), (-1.2, 6.6, 2.4, 1.0), (3.6, 1.6, 4.4, 0.9), (5.8, -3.2, 2.6, 1.2), (-5.4, -3.4, 2.2, 1.0), (0.8, -6.4, 2.0, 1.4)):
+        mar |= np.hypot((xm - mx) / ma, ym - my) < mr
+    L.rgb[disco & mar] = hx(LUNA_TONOS[0])
+    canto = disco & (np.hypot(xq + 1.6, yq - 1.6) > rl - 0.5) & (xq < 2.0) & (yq > -2.0) & ~mar       # canto alumbrado, arriba a la izquierda
+    L.rgb[canto] = hx(LUNA_TONOS[2])
+
+    # --- los picos: tres capas de distancia. Frente a la luna (±20° de azimut) no se levanta nada: ahí manda el dragón ---
+    libre = np.abs(dl) < rl + 7.0
+    pag, pino = _arte_k(PAGODA_CIMA), _arte_k(PINO_CIMA)
+    ambar, ambar_c = hx("#FFB347"), hx("#FFF0C8")
+    lejos = [(a, w, h, 0, 0, 0) for (a, w, h) in ((4, 4.5, 7.5), (17, 3.0, 5.5), (26, 4.0, 8.5), (52, 3.5, 6.5), (63, 5.0, 9.0), (76, 3.0, 6.0), (86, 4.0, 8.0), (108, 3.5, 7.0), (117, 3.0, 5.0),
+                                                 (143, 4.5, 9.0), (152, 3.0, 6.5), (160, 3.5, 7.5), (186, 4.0, 8.5), (197, 3.0, 6.0), (228, 4.0, 8.0), (238, 3.0, 6.0), (245, 2.5, 4.5),
+                                                 (296, 2.5, 4.5), (303, 3.5, 7.0), (311, 3.0, 5.5), (337, 4.5, 9.0), (346, 3.0, 6.5))]
+    # (azimut, medio ancho, alto, pagoda, pinos, cascada)
+    medio = [(11, 5.0, 14.5, 0, 2, 0), (47, 4.5, 11.0, 0, 2, 0), (70, 5.5, 12.5, 1, 1, 1), (112, 4.5, 13.0, 0, 2, 0), (148, 5.0, 11.5, 0, 1, 0), (192, 5.5, 15.0, 0, 2, 1),
+             (233, 5.0, 11.5, 1, 1, 0), (305, 4.5, 12.5, 0, 2, 0), (339, 5.0, 11.0, 1, 1, 1)]
+    cerca = [(33, 8.0, 13.5, 1, 1, 1), (92, 7.0, 19.5, 0, 2, 0), (127, 8.5, 14.0, 1, 1, 1), (171, 7.0, 17.5, 0, 2, 1), (212, 8.0, 20.0, 0, 2, 1), (323, 8.0, 13.5, 1, 1, 1), (356, 6.5, 18.5, 0, 2, 0)]
+    bruma = lambda c, e, t0: mezcla(c, fondo_horiz, np.clip((4.5 - e) / 9.0, 0, 1)[:, None] * t0)
+    for k, picos in enumerate((lejos, medio, cerca)):
+        cuerpo, filo = hx(ROCA_CIMA[k][0]), hx(ROCA_CIMA[k][1])
+        paso = (0.35, 0.35, 0.7)[k]
+        for n, (a0, w, h, con_pag, con_pino, con_agua) in enumerate(picos):
+            cerca_de = np.abs(_dif(az, a0)) < w * 1.6 + 5.0
+            if not cerca_de.any():
+                continue
+            ii = np.nonzero(cerca_de)[0]
+            a_, e_ = az[ii], el[ii]
+            dentro, cima = _pico_cima(a_, e_, a0, w, h, k * 100 + n, paso=max(paso, 0.7))
+            dentro &= ~libre[ii] | (e_ < 2.6)
+            x = _dif(a_, a0)
+            col = np.tile(cuerpo, (len(ii), 1))
+            # estratos: columnas más oscuras, y el lado que mira a la luna más claro
+            veta = _h1(np.floor(x / (paso * 2)) + n * 31, 7 + k)
+            col = np.where((veta > 0.7)[:, None], col * 0.86, col)
+            hacia = np.sign(_dif(azl, a0)) if abs(_dif(azl, a0)) > 1 else 1.0
+            _, cima_l = _pico_cima(a_ + hacia * paso * 2, e_, a0, w, h, k * 100 + n, paso=max(paso, 0.7))
+            lado_luz = dentro & (cima_l < e_)
+            col[lado_luz] = filo
+            arriba = dentro & (cima - e_ < paso * 1.01)
+            col[arriba] = filo
+            # nieve en las cimas más altas
+            if h > 12.0:
+                nieve = dentro & (cima - e_ < paso * 2.01) & (cima > h * 0.8)
+                col[nieve] = mezcla(filo, hx("#D6D8F2"), 0.6)
+            # cascada: hilo claro que cae del hombro a las nubes
+            if con_agua:
+                xc = (0.35 if n % 2 else -0.4) * w
+                agua = dentro & (np.abs(x - xc) < paso * 0.75) & (e_ < h * 0.62)
+                col[agua] = mezcla(cuerpo, hx("#C8D2FA"), 0.75)
+                col[agua & (np.floor(e_ / paso) % 3 == 0)] = mezcla(cuerpo, hx("#EEF2FF"), 0.8)
+            L.rgb[ii[dentro]] = bruma(col[dentro], e_[dentro], (0.9, 0.7, 0.45)[k])
+            # pinos torcidos y pagodas, parados en la cima
+            if k == 0:
+                continue
+            sellitos = []
+            lado_p = 1.0 if _h1(np.array(k * 100 + n), 5) > 0.5 else -1.0
+            if con_pag:
+                sellitos.append((pag, -lado_p * w * 0.12, paso, True))
+            for j in range(con_pino):
+                sellitos.append((pino, (lado_p * 0.6 if j == 0 else -lado_p * 0.72) * w, paso, False))
+            for (A, dx, p, es_pag) in sellitos:
+                ancho_s = A.shape[1] * p
+                _, c1 = _pico_cima(np.array([a0 + dx]), np.array([0.0]), a0, w, h, k * 100 + n, paso=max(paso, 0.7))
+                base = float(c1[0]) - (p if not es_pag else 0.0)
+                if base < 1.0:
+                    continue
+                sx = x - dx + ancho_s / 2
+                if not es_pag and dx > 0:
+                    sx = ancho_s - sx                                  # el pino del otro lado, volteado
+                letra = _estampa_k(A, sx, e_ - base, p)
+                s = (letra != ".") & ~libre[ii]
+                tono = mezcla(cuerpo, hx("#141433"), 0.35) if es_pag else mezcla(cuerpo, hx("#12322F"), 0.45)
+                L.rgb[ii[s]] = tono
+                if es_pag:
+                    techo = s & (letra == "r")                                       # aleros: teja de jade a la luz de la luna, el canto de arriba más claro
+                    L.rgb[ii[techo]] = mezcla(tono, hx("#3E9C80"), 0.4)
+                    L.rgb[ii[techo & (_estampa_k(A, sx, e_ - base + p, p) != "r")]] = mezcla(tono, hx("#7DCDB0"), 0.55)
+                    L.rgb[ii[s & (letra == "w")]] = ambar
+                    L.rgb[ii[s & (letra == "W")]] = ambar_c
+        if k == 2:
+            # el puente colgante, larguísimo, entre dos picos cercanos: tablas punteadas, cuerda de arriba y tirantes
+            a1, e1, a2, e2 = 96.0, 13.0, 121.0, 11.0
+            t = (az - a1) / (a2 - a1)
+            ent = (t > 0) & (t < 1)
+            cat = e1 + (e2 - e1) * t - 6.2 * 4 * t * (1 - t) * 0.5
+            tabla = ent & (np.abs(el - cat) < 0.2)
+            cuerda = ent & (np.abs(el - cat - 1.4 + 1.0 * 4 * t * (1 - t) * 0.5) < 0.19)
+            tirante = ent & (el > cat) & (el < cat + 1.4 - 1.0 * 4 * t * (1 - t) * 0.5) & (np.floor(az / 0.36) % 5 == 0)
+            L.rgb[tabla & (np.floor(az / 0.36) % 4 != 3)] = hx("#17183A")
+            L.rgb[cuerda | tirante] = mezcla(hx("#17183A"), hx("#3D3C7E"), 0.35)
+            farol = ent & (np.abs(el - cat - 0.4) < 0.2) & (np.floor(az / 0.36) % 20 == 10)
+            L.rgb[farol] = ambar
+
+    # --- el mar de nubes: capas de lomos en espiral (nube oriental, en escalones) que se pierden hacia abajo ---
+    rizo = _arte(RIZO_CIMA)
+    marfil = hx("#F2E4CC")
+    for k, (base, alto, cuantos, sombra, cuerpo, lomo, canto) in enumerate(NUBES_CIMA):
+        per = 360.0 / cuantos
+        fase = (k * 0.37 % 1.0) * per
+        i = np.floor((az + fase) / per)
+        t = (az + fase) / per - i
+        tam = 0.55 + 0.45 * _h1(i % cuantos, 20 + k)                                 # lomos grandes y chicos
+        paso = max(0.35, round(alto / 3.0 / 0.35) * 0.35 * 0.5)
+        tq = (np.floor(t * per / paso) * paso + paso / 2) / per
+        arco = np.sqrt(np.clip(1.0 - ((tq - 0.5) / 0.5) ** 2, 0, 1))
+        cima = base + np.floor(alto * tam * arco / paso) * paso
+        d = cima - el
+        dentro = d > 0
+        col = np.tile(hx(cuerpo), (len(el), 1))
+        col[d < paso * 2.01] = hx(lomo)
+        col[d < paso * 1.01] = hx(canto)
+        col[d > alto * 0.75 + 2 * paso] = hx(sombra)
+        # el rizo: espiral cuadrada en el corazón de cada lomo grande
+        pr = paso
+        rx = (t - 0.5) * per + rizo.shape[1] * pr / 2
+        ry = el - (base + alto * tam - paso * 2 - rizo.shape[0] * pr)
+        es_rizo = _estampa(rizo, np.where(i % 2 == 0, rx, rizo.shape[1] * pr - rx), ry, pr) & (tam > 0.7) & (k >= 1)
+        col[es_rizo & dentro] = hx(canto if k < 5 else lomo)
+        # la luna toca los cantos de las nubes que tiene debajo
+        toque = np.exp(-(dl / 26.0) ** 2) * (0.75 if k < 4 else 0.45)
+        cl = (d < paso * 1.01) | es_rizo
+        col[cl] = mezcla(col[cl], marfil, toque[cl][:, None])
+        L.rgb[dentro] = col[dentro]
+    # lo más hondo: se apaga en cuadros grandes
+    sube = np.maximum(-D[:, 1], 0.05)
+    X, Z = D[:, 0] / sube, D[:, 2] / sube
+    h3 = _h1(np.floor(X * 3.0) * 7919 + np.floor(Z * 3.0) * 104729, 31)
+    hondo = el < -38.0
+    L.rgb[hondo] = mezcla(hx("#272A6A"), hx("#1C1F54"), np.clip((-38.0 - el[hondo]) / 20.0, 0, 1)[:, None])
+    m = hondo & (h3 > 0.72)
+    L.rgb[m] = mezcla(L.rgb[m], hx("#383C84"), 0.5)
+
+    if sellos:
+        # --- farolitos de papel que suben: grupos de 6 a 12, ámbar, más chicos cuanto más lejos (ninguno delante de la luna) ---
+        for (a, e, n, tam) in ((28, 26, 11, 2), (64, 44, 8, 1), (104, 30, 12, 2), (139, 55, 7, 1), (168, 36, 9, 2), (203, 27, 10, 2), (229, 58, 6, 1),
+                               (318, 30, 10, 2), (341, 50, 7, 1), (3, 66, 6, 1), (298, 62, 6, 1), (243, 34, 8, 1)):
+            for j in range(n):
+                fx = rng.uniform(-6.0, 6.0) + 2.0 * math.sin(j * 1.7)
+                fy = (j - n / 2) * 1.5 + rng.uniform(-0.7, 0.7)
+                if e + fy < 21.0 or e + fy > 80.0:
+                    continue
+                g = tam if j % 3 else max(1, tam - 1)
+                d0 = lambda ex, ey: _dir_local(a, e, np.array([fx + ex]), np.array([fy + ey]))
+                if g == 1:
+                    _cuadritos(L, d0(0, 0), ambar, 0.95)
+                    _cuadritos(L, d0(0, -0.36), hx("#B85A2A"), 0.6)
+                else:
+                    for (ex, ey, c_, t_) in ((0, 0, ambar_c, 1.0), (0.36, 0, ambar, 1.0), (0, 0.36, ambar, 1.0), (0.36, 0.36, ambar, 1.0),
+                                             (0, -0.36, hx("#D06A2A"), 0.95), (0.36, -0.36, hx("#B85A2A"), 0.95), (0.18, 0.72, hx("#8A4A3A"), 0.6)):
+                        _cuadritos(L, d0(ex, ey), c_, t_)
+
+
+def cima():
+    L = Lienzo(CARAS[:5], N)
+    pinta_cima(L, True)
+    Ld = Lienzo(["Dn"], 64)
+    pinta_cima(Ld, False)
+    cubo = guardar_cielo("Cima", L, Ld)
+    informe_costuras("Cima", cubo)
+    a = LUNA_CIMA[0]
+    vistas("Cima", cubo, (a, 14), (a, 52), extra=[((110, 16), None), ((30, 18), None), ((200, 20), None), ((335, 30), None)])
+    # como se verá en el juego (monigote): el muro del patio y el dragón (jade y oro) recortado contra la luna
+    img = vista(cubo, a, 10)
+    f, r = direccion(a * G, 10 * G), derecha(a * G)
+    u = np.cross(r, f)
+    u = -u if u[1] < 0 else u
+    t = math.tan(35 * G)
+    X, Y = np.meshgrid((np.arange(1280) + 0.5 - 640) / 360 * t, -(np.arange(720) + 0.5 - 360) / 360 * t)
+    d = f[None, None] + X[..., None] * r + Y[..., None] * u
+    d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    e = np.arcsin(d[..., 1]) / G
+    z = (np.arctan2(d[..., 2], d[..., 0]) / G - a + 180.0) % 360.0 - 180.0
+    muro = e < 4.0 + 1.0 * (np.floor(z / 6.0) % 2 == 0)
+    img[muro] = (120, 52, 40)
+    img[muro & (e > 3.0)] = (62, 156, 128)
+    img[e < -1.0] = (92, 104, 100)
+    jefe = (np.abs(z + 0.5) < 4.0) & (e > -1.0) & (e < 13.0) | (np.hypot(z + 0.5, (e - 16.0) * 1.1) < 4.0) | (np.abs(np.abs(z + 0.5) - 9.0) < 4.5) & (e > 9.0) & (e < 23.0 - np.abs(z) * 0.4)
+    img[jefe] = (33, 117, 86)
+    img[jefe & (np.abs(e - 9.5) < 0.5)] = (208, 160, 53)
+    Image.fromarray(img).save(os.path.join(SAL, "CieloCima_vista7.png"))
+
+
+# ----------------------------------------------------------------------------
 # ASTROS (fondo negro puro: Roblox los suma al cielo). 64x64 cuadritos x8 = 512.
 # ----------------------------------------------------------------------------
 def _malla(n=64):
@@ -2401,6 +3111,96 @@ def particulas():
     llama(); chispas(); humo(); polvo(); hoja(); destello()
 
 
+# ----------------------------------------------------------------------------
+# AGUA del Abismo: crestas de luz (Olas) y burbuja suelta
+# ----------------------------------------------------------------------------
+def olas():
+    """Olas.png (256×256, rejilla de 64×64 cuadritos de 4 puntos): sólo la red de crestas de luz del agua poco profunda, casi blanca, con dos fuerzas de
+    opacidad. Se repite sin costura en los dos sentidos: la red son las orillas entre celdas sembradas en un toro (todas las distancias dan la vuelta)."""
+    n = 64
+    rng = np.random.default_rng(4107)
+    # semillas repartidas en una rejilla de 5×5 con desorden: celdas de tamaño parecido, ninguna gigante
+    g = 5
+    P = np.array([((i + 0.5 + rng.uniform(-0.38, 0.38)) * n / g, (j + 0.5 + rng.uniform(-0.38, 0.38)) * n / g) for i in range(g) for j in range(g)])
+    peso = rng.uniform(0.85, 1.2, len(P))
+    yy, xx = np.mgrid[0:n, 0:n]
+    X = xx + 0.5 + 1.6 * np.sin(2 * math.pi * (yy + 0.5) / n * 3 + 0.7)          # la red ondula un poco (ondas que también dan la vuelta)
+    Y = yy + 0.5 + 1.6 * np.sin(2 * math.pi * (xx + 0.5) / n * 2 + 2.1)
+    dx = np.abs(X[..., None] - P[:, 0]) % n
+    dy = np.abs(Y[..., None] - P[:, 1]) % n
+    dx, dy = np.minimum(dx, n - dx), np.minimum(dy, n - dy)
+    d = np.hypot(dx, dy) * peso
+    o = np.argsort(d, axis=-1)
+    d1 = np.take_along_axis(d, o[..., :1], -1)[..., 0]
+    d2 = np.take_along_axis(d, o[..., 1:2], -1)[..., 0]
+    a, b = o[..., 0], o[..., 1]
+    par = (np.minimum(a, b) * 31 + np.maximum(a, b) * 17) % 7                     # cada tramo de la red tiene su fuerza
+    borde = d2 - d1
+    fuerte = (borde < 0.55) & (par < 4)
+    suave = ((borde < 0.55) & (par >= 4)) | ((borde >= 0.55) & (borde < 1.15) & (par < 2))
+    nudo = (np.take_along_axis(d, o[..., 2:3], -1)[..., 0] - d1) < 1.0             # donde se juntan tres crestas, un nudo más ancho
+    fuerte |= nudo
+    c = np.zeros((n, n, 4), dtype=np.uint8)
+    c[..., :3] = (226, 250, 255)
+    c[suave, 3] = 120
+    c[fuerte, :3] = (240, 254, 255)
+    c[fuerte, 3] = 235
+    c[c[..., 3] == 0, :3] = 0
+    cub = (c[..., 3] > 0).mean()
+    im = sangrar(c)
+    Image.fromarray(im, "RGBA").resize((256, 256), Image.NEAREST).save(os.path.join(SAL, "Olas.png"), optimize=True)
+    # prueba de costura: la diferencia al dar la vuelta contra la diferencia entre dos filas/columnas vecinas de adentro
+    al = c[..., 3].astype(np.float64)
+    dv, dh = np.abs(np.diff(al, axis=0)).mean(1), np.abs(np.diff(al, axis=1)).mean(0)
+    v_borde, v_dentro, v_max = np.abs(al[0] - al[-1]).mean(), dv.mean(), dv.max()
+    h_borde, h_dentro, h_max = np.abs(al[:, 0] - al[:, -1]).mean(), dh.mean(), dh.max()
+    print("Olas: cubierta %.1f %% (fuerte %.1f %%, suave %.1f %%) | costura arriba-abajo %.1f (adentro: media %.1f, peor %.1f), izq-der %.1f (adentro: media %.1f, peor %.1f)" % (
+        100 * cub, 100 * fuerte.mean(), 100 * (suave & ~fuerte).mean(), v_borde, v_dentro, v_max, h_borde, h_dentro, h_max))
+    # hoja de revisión: 3×3 repetida sobre agua, y otra copia girada y corrida encima, como la usará el juego
+    t = np.tile(c, (3, 3, 1)).astype(np.float64)
+    f = np.zeros(t.shape[:2] + (3,))
+    f[:] = (18, 74, 96)
+    t2 = np.roll(np.rot90(t), (23, 41), (0, 1))
+    for capa_, k in ((t2, 0.45), (t, 0.8)):
+        al = capa_[..., 3:4] / 255.0 * k
+        f = f * (1 - al) + capa_[..., :3] * al
+    Image.fromarray(f.astype(np.uint8)).resize((768, 768), Image.NEAREST).save(os.path.join(SAL, "Olas_hoja.png"))
+
+
+def burbuja():
+    """Burbuja.png (64×64; 16×16 cuadritos de 4 puntos, orilla vacía de 1 cuadrito): aro de 1 cuadrito, brillo en escuadra arriba a la izquierda y otro chico
+    abajo a la derecha, por dentro un velo del 10 %. En grises claros: el juego la tiñe."""
+    yy, xx = np.mgrid[0:16, 0:16]
+    X, Y = xx + 0.5 - 8.0, yy + 0.5 - 8.0
+    R = np.hypot(X, Y)
+    c = np.zeros((16, 16, 4), dtype=np.uint8)
+    dentro = R < 7.0
+    aro = dentro & (R >= 5.95)
+    c[dentro, :3] = 255
+    c[dentro, 3] = 26                                               # el velo
+    c[aro, :3] = 232
+    c[aro & (X + Y > 3), :3] = 205                                  # el aro, un poco más gris abajo a la derecha
+    c[aro & (X + Y < -6), :3] = 250
+    c[aro, 3] = 255
+    for (x, y) in ((4, 3), (5, 3), (6, 3), (3, 4), (3, 5), (3, 6), (4, 4)):       # brillo en escuadra
+        c[y, x] = (255, 255, 255, 255)
+    for (x, y) in ((11, 11), (10, 12)):                             # brillo chico
+        c[y, x] = (255, 255, 255, 215)
+    op = c[..., 3] > 0
+    assert not op[0].any() and not op[-1].any() and not op[:, 0].any() and not op[:, -1].any(), "la burbuja invade la orilla"
+    assert op.any(0).sum() == 14 and op.any(1).sum() == 14
+    Image.fromarray(sangrar(c), "RGBA").resize((64, 64), Image.NEAREST).save(os.path.join(SAL, "Burbuja.png"), optimize=True)
+    f = np.zeros((16, 48, 3))
+    for i, fondo in enumerate(((18, 74, 96), (6, 20, 30), (120, 190, 200))):
+        al = c[..., 3:4] / 255.0
+        f[:, i * 16:(i + 1) * 16] = c[..., :3] * np.array((0.75, 0.95, 1.0)) * al + np.array(fondo) * (1 - al)
+    Image.fromarray(f.astype(np.uint8)).resize((576, 192), Image.NEAREST).save(os.path.join(SAL, "Burbuja_hoja.png"))
+
+
+def agua():
+    olas(); burbuja()
+
+
 if __name__ == "__main__":
     que = sys.argv[1:] or ["todo"]
     todo = "todo" in que
@@ -2418,6 +3218,10 @@ if __name__ == "__main__":
         fundicion()
     if todo or "nido" in que:
         nido()
+    if todo or "abismo" in que:
+        abismo()
+    if todo or "cima" in que:
+        cima()
     if todo or "astros" in que:
         astros()
     if "llama" in que:
@@ -2425,3 +3229,7 @@ if __name__ == "__main__":
         chispas()
     if todo or "particulas" in que:
         particulas()
+    if "agua" in que or "olas" in que:
+        olas()
+    if "agua" in que or "burbuja" in que:
+        burbuja()
