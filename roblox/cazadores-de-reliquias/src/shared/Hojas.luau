@@ -11,5 +11,13 @@ local Hojas: { [string]: { lado: number, ciclo: boolean } } = {
 	EstFuegoOnda = { lado = 128, ciclo = false },
 	EstFuegoQueda = { lado = 96, ciclo = true },
 	EstFuegoTajo = { lado = 128, ciclo = false },
+	EstHieloAura = { lado = 96, ciclo = true },
+	EstHieloBola = { lado = 96, ciclo = true },
+	EstHieloBrota = { lado = 128, ciclo = false },
+	EstHieloCiervo = { lado = 96, ciclo = false },
+	EstHieloEstalla = { lado = 128, ciclo = false },
+	EstHieloOnda = { lado = 128, ciclo = false },
+	EstHieloQueda = { lado = 96, ciclo = true },
+	EstHieloVentisca = { lado = 96, ciclo = true },
 }
 return Hojas

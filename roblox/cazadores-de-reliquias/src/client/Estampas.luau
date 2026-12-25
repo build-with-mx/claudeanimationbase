@@ -4,6 +4,7 @@
 --   Estalla  el reventón            Brota  lo que sale del piso       Tajo   la media luna del golpe    Onda  el aro que corre por el piso
 --   Aura     lo que envuelve        Bola   lo que vuela               Queda  lo que se queda un rato    Sello el círculo del piso
 --   Huella   el piso marcado        Bocanada, Estela  copos sueltos (éstos son partículas)
+-- Aparte, cada una tiene su figura (el fénix, el ciervo de escarcha…): sale en el ataque más fuerte o en el remate.
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
 
@@ -17,10 +18,12 @@ export type Trato = {
 	hondo: Color3, -- …y se apagan en `hondo`
 	sube: number?, -- hacia dónde se van sus copos (def 7; menos de 0 = caen)
 	derecho: boolean?, -- su reventón tiene arriba y abajo: no se voltea
+	brillo: number?, -- qué tan encendidos van sus dibujos (def 1.25); los de colores claros, 1: si no, se queman de blanco
 }
 local Estampas = {}
 function Estampas.de(familia: string, trato: Trato)
-	local luz, hondo, sube = trato.luz, trato.hondo, trato.sube or 7
+	local luz, hondo, sube, brillo = trato.luz, trato.hondo, trato.sube or 7, trato.brillo or 1.25
+	Vfx.brillos[familia] = brillo
 	local function giro(): number
 		return if trato.derecho then 0 else azar:NextInteger(0, 3) * 90
 	end
@@ -30,7 +33,7 @@ function Estampas.de(familia: string, trato: Trato)
 	local E = {}
 	-- Copos que salen soplados, se hinchan y se apagan solos.
 	function E.bocanadas(pos: Vector3, dir: Vector3, n: number, fuerza: number, abre: number, tam: number, t: number)
-		Vfx.motas(`Est{familia}Bocanada`, Vfx.hacia(pos, dir), { n = n, color = BLANCO, tam = { tam * 0.75, tam, tam * 1.1 }, vida = { t * 0.65, t }, vel = { fuerza * 0.35, fuerza }, abre = abre, freno = 3.2, sube = sube, giro = { -30, 30 }, alfa = { 0 }, brillo = 1.3, suma = 0 })
+		Vfx.motas(`Est{familia}Bocanada`, Vfx.hacia(pos, dir), { n = n, color = BLANCO, tam = { tam * 0.75, tam, tam * 1.1 }, vida = { t * 0.65, t }, vel = { fuerza * 0.35, fuerza }, abre = abre, freno = 3.2, sube = sube, giro = { -30, 30 }, alfa = { 0 }, brillo = brillo * 1.04, suma = 0 })
 	end
 	-- Cuadritos encendidos que flotan regados por ahí.
 	function E.brasas(pos: Vector3, radio: number, n: number, t: number, color: Color3?)
@@ -38,13 +41,13 @@ function Estampas.de(familia: string, trato: Trato)
 	end
 	-- El reventón solo, en el aire. `z`: qué tanto se viene hacia la cámara.
 	function E.golpe(pos: Vector3, tam: number, t: number, z: number?)
-		Vfx.dibujo(`Est{familia}Estalla`, pos, tam, t, { z = z or 0.6, giro = giro(), espejo = voltea() })
+		Vfx.dibujo(`Est{familia}Estalla`, pos, tam, t, { z = z or 0.6, giro = giro(), espejo = voltea(), brillo = brillo })
 	end
 	-- Lo que sale de golpe del piso.
 	function E.columna(pos: Vector3, alto: number, t: number)
 		local s = Vfx.suelo(pos)
 		Vfx.halo(s + ARRIBA * alto * 0.4, alto * 1.1, luz, t * 0.6, 1)
-		Vfx.dibujo(`Est{familia}Brota`, s + ARRIBA * 0.4, alto, t, { pie = true, cabe = 0.6, espejo = voltea() })
+		Vfx.dibujo(`Est{familia}Brota`, s + ARRIBA * 0.4, alto, t, { pie = true, cabe = 0.6, espejo = voltea(), brillo = brillo })
 	end
 	-- Lo que se queda vivo un rato, regado.
 	function E.quedan(s: Vector3, radio: number, n: number, t: number)
@@ -52,28 +55,28 @@ function Estampas.de(familia: string, trato: Trato)
 		for i = 1, n do
 			local a, r = a0 + i / n * math.pi * 2, radio * azar:NextNumber(0.45, 0.95)
 			task.delay(azar:NextNumber(0, 0.25), function()
-				Vfx.dibujo(`Est{familia}Queda`, s + V(math.cos(a) * r, 0.4, math.sin(a) * r), azar:NextNumber(3.6, 6), t * azar:NextNumber(0.7, 1), { pie = true, crece = { 0.4, 1, 1, 0.9, 0.2 }, espejo = i % 2 == 0 })
+				Vfx.dibujo(`Est{familia}Queda`, s + V(math.cos(a) * r, 0.4, math.sin(a) * r), azar:NextNumber(3.6, 6), t * azar:NextNumber(0.7, 1), { pie = true, crece = { 0.4, 1, 1, 0.9, 0.2 }, espejo = i % 2 == 0, brillo = brillo })
 			end)
 		end
 	end
 	-- El piso marcado y el círculo que se enciende: los dos van debajo de los avisos rojos, que nunca se tapan.
 	function E.huella(s: Vector3, radio: number, t: number)
-		Vfx.piso(`Est{familia}Huella`, s, radio * 0.5, radio, t, BLANCO, { entra = 0.12, brillo = 1.25, suma = 0, alfa = { 0, 0, 0, 0, 0.25, 1 }, giro = azar:NextNumber(0, 6), alto = 0.3 })
+		Vfx.piso(`Est{familia}Huella`, s, radio * 0.5, radio, t, BLANCO, { entra = 0.12, brillo = brillo, suma = 0, alfa = { 0, 0, 0, 0, 0.25, 1 }, giro = azar:NextNumber(0, 6), alto = 0.3 })
 	end
 	function E.sello(s: Vector3, r0: number, r1: number, t: number, gira: number)
-		Vfx.piso(`Est{familia}Sello`, s, r0, r1, t, BLANCO, { entra = 0.2, gira = gira, brillo = 1.25, suma = 0, alfa = { 0, 0, 0, 0, 0.2, 1 }, alto = 0.36 })
+		Vfx.piso(`Est{familia}Sello`, s, r0, r1, t, BLANCO, { entra = 0.2, gira = gira, brillo = brillo, suma = 0, alfa = { 0, 0, 0, 0, 0.2, 1 }, alto = 0.36 })
 	end
 	-- El aro que corre por el piso hasta `radio`.
 	function E.onda(s: Vector3, radio: number, t: number)
-		Vfx.tendida(`Est{familia}Onda`, s, radio, t)
+		Vfx.tendida(`Est{familia}Onda`, s, radio, t, { brillo = brillo })
 	end
 	-- La media luna del golpe: barre por enfrente, y el cuerpo se ve por el hueco. `lado` 1 o -1 (Vfx.otroLado); `ladeo` en grados.
 	function E.tajo(d: Vfx.Datos, lado: number, radio: number, ladeo: number, t: number)
-		Vfx.dibujo(`Est{familia}Tajo`, Vfx.centroDe(d) + ARRIBA * radio * 0.24, radio * 2.8, t, { z = 2.4, giro = -ladeo * lado, espejo = lado > 0, brillo = 1.2 })
+		Vfx.dibujo(`Est{familia}Tajo`, Vfx.centroDe(d) + ARRIBA * radio * 0.24, radio * 2.8, t, { z = 2.4, giro = -ladeo * lado, espejo = lado > 0, brillo = brillo * 0.96 })
 	end
 	-- Lo que envuelve a quien ataca mientras junta fuerza: va detrás de él.
 	function E.aura(d: Vfx.Datos, tam: number, t: number)
-		Vfx.dibujo(`Est{familia}Aura`, d.pos, tam, t, { z = -1.2, crece = { 0.3, 1, 1.05, 1.05, 1, 0.45 }, pie = true, sigue = function()
+		Vfx.dibujo(`Est{familia}Aura`, d.pos, tam, t, { z = -1.2, crece = { 0.3, 1, 1.05, 1.05, 1, 0.45 }, pie = true, brillo = brillo, sigue = function()
 			return Vfx.centroDe(d) - ARRIBA * 3.2
 		end })
 	end
@@ -89,10 +92,18 @@ function Estampas.de(familia: string, trato: Trato)
 		E.bocanadas(p - ARRIBA * radio * 0.3, ARRIBA, 7, radio * 4.2, 82, radio * 0.62, 0.95)
 		E.brasas(s + ARRIBA * 2, radio * 1.5, 18, 1.6, c2)
 	end
+	-- La figura de la familia, de pie en `s`, tan grande como quepa en la pantalla (hasta `alto`).
+	function E.figura(sufijo: string, s: Vector3, alto: number, t: number, op: Vfx.Estampa?)
+		local lugar, mide = Vfx.encuadra(s, alto)
+		local o: Vfx.Estampa = if op then table.clone(op) else {}
+		o.pie, o.brillo = true, o.brillo or brillo
+		Vfx.motas("FxHalo", CFrame.new(lugar + ARRIBA * mide * 0.5), { n = 1, color = luz, tam = { mide, mide * 1.9, mide * 1.7 }, vida = { t * 0.7 }, alfa = { 0.3, 0.45, 1 }, brillo = 1, suma = 1, z = -4 }) -- resplandor, por detrás
+		Vfx.dibujo(`Est{familia}{sufijo}`, lugar, mide, t, o)
+	end
 	-- Lo que vuela: el dibujo sigue a `p` y deja su cola de copos. Devuelve cómo quitarlo.
 	function E.vuela(p: BasePart, mide: number, cada: number, apunta: boolean?): () -> ()
-		Vfx.prende(p, CFrame.new(0, 0, mide * 0.2), `Est{familia}Estela`, { cada = cada, color = BLANCO, tam = { mide * 0.62, mide * 0.7, mide * 0.5 }, vida = { 0.2, 0.42 }, vel = { 0, 4 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.3, suma = 0, z = -1 })
-		return Vfx.dibujo(`Est{familia}Bola`, p.Position, mide, 6, { veces = 20, z = 0.8, cabe = 0.5, cae = if apunta then p.CFrame.LookVector else nil, sigue = function()
+		Vfx.prende(p, CFrame.new(0, 0, mide * 0.2), `Est{familia}Estela`, { cada = cada, color = BLANCO, tam = { mide * 0.62, mide * 0.7, mide * 0.5 }, vida = { 0.2, 0.42 }, vel = { 0, 4 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = brillo * 1.04, suma = 0, z = -1 })
+		return Vfx.dibujo(`Est{familia}Bola`, p.Position, mide, 6, { veces = 20, z = 0.8, cabe = 0.5, brillo = brillo, cae = if apunta then p.CFrame.LookVector else nil, sigue = function()
 			return p.Position
 		end })
 	end

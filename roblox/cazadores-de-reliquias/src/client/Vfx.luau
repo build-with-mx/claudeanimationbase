@@ -672,6 +672,21 @@ function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Es
 	end)
 end
 
+-- Dónde parar algo tan `alto` cerca de `pos` para que se vea entero: lo aleja de la cámara (hasta `max` studs, def 4) y luego lo achica.
+function Vfx.encuadra(pos: Vector3, alto: number, max: number?): (Vector3, number)
+	local cam = workspace.CurrentCamera
+	local ojo = if cam then cam.CFrame else CFrame.new()
+	local plano = V(pos.X - ojo.X, 0, pos.Z - ojo.Z)
+	local d = plano.Magnitude
+	if not cam or d < 1 then
+		return pos, alto
+	end
+	local sube = math.tan(math.clamp(math.asin(math.clamp(ojo.LookVector.Y, -1, 1)) + math.rad(cam.FieldOfView / 2), -0.3, 1.2)) * 0.94 -- la orilla de arriba de la pantalla
+	local altura = ojo.Y - pos.Y
+	local k = if sube > 0.05 then math.clamp((alto - altura) / sube - d, 0, max or 4) else max or 4
+	return pos + plano.Unit * k, math.clamp(altura + (d + k) * sube, alto * 0.45, alto)
+end
+
 -- ===== Luces de un solo dibujo =====
 -- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de la distancia a la que está.
 local function cabe(pos: Vector3, tam: number, parte: number): number
@@ -1208,7 +1223,7 @@ function Vfx.orbitas(centro: Vector3, cuantas: number, radio: number, alto: numb
 	for i = 1, n do
 		local cubos: { BasePart } = {} -- una fila de cubitos: el primero blanco y grande, los demás cada vez más chicos
 		for k = 1, 6 do
-			cubos[k] = parte(BLOQUE, Vector3.one * (0.85 - k * 0.1), CFrame.new(centro), if k == 1 then BLANCO else color:Lerp(color2, (k - 2) / 4), NEON, 0)
+			cubos[k] = parte(BLOQUE, Vector3.one * (0.72 - k * 0.09), CFrame.new(centro), if k == 1 then BLANCO else color:Lerp(color2, (k - 2) / 4), NEON, 0)
 		end
 		local a0, vueltas, y0, y1 = fase + i / n * math.pi * 2, azar:NextNumber(0.8, 1.25), azar:NextNumber(0.1, 0.5) * alto, azar:NextNumber(0.5, 1) * alto
 		local total = t + 0.24
@@ -1231,11 +1246,13 @@ function Vfx.orbitas(centro: Vector3, cuantas: number, radio: number, alto: numb
 end
 
 -- Una reliquia despierta: antes de cada ataque especial aparece el sello de su familia y la rodean cintas de luz.
+Vfx.brillos = {} :: { [string]: number } -- qué tan encendidos van los dibujos de cada familia (lo apunta Estampas)
 function Vfx.despierta(d: Datos, sello: string, quieto: boolean)
 	local pie = Vfx.suelo(d.pos)
-	local propio = `Est{string.sub(sello, 8)}Sello` -- el de a todo color, si esa familia ya lo tiene
+	local familia = string.sub(sello, 8)
+	local propio = `Est{familia}Sello` -- el de a todo color, si esa familia ya lo tiene
 	if Imagenes.de(propio) then
-		Vfx.piso(propio, pie, 2, 7 + d.rework * 1.8, 0.75, BLANCO, { entra = 0.2, gira = -1.2, brillo = 1.25, suma = 0, alto = 0.4 })
+		Vfx.piso(propio, pie, 2, 7 + d.rework * 1.8, 0.75, BLANCO, { entra = 0.2, gira = -1.2, brillo = Vfx.brillos[familia] or 1.25, suma = 0, alto = 0.4 })
 	else
 		Vfx.piso(sello, pie, 2, 6 + d.rework * 1.6, 0.75, d.color, { entra = 0.2, gira = -1.2, brillo = 1.9, alto = 0.6 })
 	end

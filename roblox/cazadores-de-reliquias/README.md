@@ -218,13 +218,13 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 2,200 | 26 | 5.7 barras | 65 s |
-| Alba, la Espada Viviente | 8 | 2,800 | 30 | 6.8 barras | 70 s |
-| Faraón Maldito | 12 | 4,400 | 40 | 8.7 barras | 84 s |
-| Autómata en Ruinas | 16 | 7,000 | 52 | 10.7 barras | 93 s |
-| Señor de la Guerra | 20 | 8,300 | 60 | 11.9 barras | 107 s |
-| Fénix de Ceniza | 25 | 11,000 | 76 | 13.9 barras | 124 s |
-| Leviatán del Abismo | 30 | 20,500 | 100 | 16.5 barras | 148 s |
+| Guardián de Piedra | 5 | 2,200 | 26 | 5.7 barras | 62 s |
+| Alba, la Espada Viviente | 8 | 3,200 | 30 | 6.8 barras | 77 s |
+| Faraón Maldito | 12 | 4,400 | 40 | 9.8 barras | 84 s |
+| Autómata en Ruinas | 16 | 7,000 | 52 | 11.0 barras | 93 s |
+| Señor de la Guerra | 20 | 9,200 | 60 | 12.4 barras | 115 s |
+| Fénix de Ceniza | 25 | 12,000 | 76 | 14.6 barras | 136 s |
+| Leviatán del Abismo | 30 | 22,500 | 100 | 18.3 barras | 161 s |
 
 (Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
 
