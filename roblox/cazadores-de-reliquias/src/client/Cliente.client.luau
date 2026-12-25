@@ -734,7 +734,7 @@ local function terminarJalon()
 end
 -- En las escenas estorba todo: nuestra pantalla, la de Roblox y los botones de moverse.
 local function pantallaLimpia(si: boolean)
-	Interfaz.gui.Enabled = not si
+	Interfaz.ocultar("escena", si)
 	Interfaz.despejar("escena", si)
 end
 -- De pie sobre la piedra, detrás del arma y mirando hacia la entrada.

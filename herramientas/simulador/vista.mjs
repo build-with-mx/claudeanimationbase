@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const [dir, ...escenas] = process.argv.slice(2);
 
-const pagina = `<!doctype html><meta charset=utf8><style>@font-face{font-family:Fredoka;src:url(/fuente.woff2)}body{margin:0;overflow:hidden;background:#000}#g{position:absolute;inset:0;font-family:Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif}
+const pagina = `<!doctype html><meta charset=utf8><style>@font-face{font-family:Fredoka;src:url(/fuente.woff2)}@font-face{font-family:Arcade;src:url(/arcade.woff2)}@font-face{font-family:Oswald;src:url(/oswald.woff2)}body{margin:0;overflow:hidden;background:#000}#g{position:absolute;inset:0;font-family:Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif}
 #g div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:pre;overflow:hidden;text-shadow:0 0 2px #000}canvas{display:block}</style>
 <div id=c></div><div id=g></div>
 <script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js","x/":"/node_modules/three/examples/jsm/"}}</script>
@@ -28,13 +28,28 @@ r.shadowMap.enabled=true;r.toneMapping=T.ACESFilmicToneMapping;
 let sem=1;const az=()=>(sem=sem*48271%2147483647)/2147483647;
 // Texto como TextScaled de Roblox: la letra más grande que quepa, partiendo en renglones (TextSize = alto del renglón).
 // Igual que él, si una palabra no cabe a lo ancho la parte (y se avisa).
-const EM=.826,regla=document.createElement('canvas').getContext('2d'),anchos=new Map();
-const ancho=p=>{if(!anchos.has(p)){regla.font='100px Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif';anchos.set(p,regla.measureText(p).width/100*EM)}return anchos.get(p)};
+// Cada letra con lo que mide su renglón: en Roblox TextSize es el alto del renglón, no el de la letra (Press Start 2P: iguales; Oswald: renglón de 1.48).
+const LETRAS={'':['Fredoka',.826],arcade:['Arcade',1],oswald:['Oswald',.675]};let letra='',EM=.826;const usar=l=>{letra=l||'';EM=LETRAS[letra][1]};
+const regla=document.createElement('canvas').getContext('2d'),anchos=new Map();
+const ancho=p=>{const k=letra+'|'+p;if(!anchos.has(k)){regla.font='100px '+LETRAS[letra][0]+',"Noto Color Emoji","DejaVu Sans",sans-serif';anchos.set(k,regla.measureText(p).width/100*EM)}return anchos.get(k)};
 let partio=''; // la última palabra que hubo que partir
 function renglones(t,w,z){const r=[];let l='';partio='';for(let p of t.split(' ')){const con=l?l+' '+p:p;if(ancho(con)*z<=w){l=con;continue}if(l)r.push(l);
  while(ancho(p)*z>w){const c=Array.from(p);if(c.length<2)break;partio=p;let n=c.length-1;while(n>1&&ancho(c.slice(0,n).join(''))*z>w)n--;r.push(c.slice(0,n).join(''));p=c.slice(n).join('')}l=p}r.push(l);return r}
 function escalar(t,w,h,max){let a=1,b=Math.min(h,max),mejor=[1,[t]];for(let i=0;i<12;i++){const z=(a+b)/2,r=renglones(t,w,z);if(r.length*z<=h+.01){mejor=[z,r];a=z}else b=z}const r=renglones(t,w,Math.min(h,max));if(r.length===1)return[Math.min(h,max),r];renglones(t,w,mejor[0]);return mejor}
-await document.fonts.load('20px Fredoka').catch(()=>0);
+await document.fonts.load('20px Fredoka').catch(()=>0);await document.fonts.load('20px Arcade').catch(()=>0);await document.fonts.load('20px Oswald').catch(()=>0);
+// Las vistas 3D de la pantalla (ViewportFrame): otro pintor, con fondo transparente; cada una se copia a su lienzo.
+const r2=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r2.setClearColor(0,0);
+// Imágenes de la pantalla que no van enteras y tal cual: de 9 partes, en mosaico o teñidas. Se pintan a mano en un lienzo.
+function lienzoDe(q,im){const c=document.createElement('canvas'),W=Math.max(1,Math.round(q.w)),H=Math.max(1,Math.round(q.h));c.width=W;c.height=H;const k=c.getContext('2d');k.imageSmoothingEnabled=!!q.suave;
+ const[ox,oy,rw,rh]=q.casilla;
+ if(q.corte){const[x0,y0,x1,y1,e]=q.corte,l=x0,t=y0,d=rw-x1,b=rh-y1;let L=l*e,D=d*e,A=t*e,B=b*e;if(L+D>W){const f=W/(L+D);L*=f;D*=f}if(A+B>H){const f=H/(A+B);A*=f;B*=f}
+  L=Math.round(L);D=Math.round(D);A=Math.round(A);B=Math.round(B);
+  const xs=[[ox,l,0,L],[ox+l,x1-x0,L,W-L-D],[ox+x1,d,W-D,D]],ys=[[oy,t,0,A],[oy+t,y1-y0,A,H-A-B],[oy+y1,b,H-B,B]];
+  for(const[sy,sh,dy,dh]of ys)for(const[sx,sw,dx,dw]of xs)if(sw>0&&sh>0&&dw>0&&dh>0)k.drawImage(im,sx,sy,sw,sh,dx,dy,dw,dh)}
+ else if(q.mosaico){const[tw,th]=q.mosaico;for(let y=0;y<H;y+=th)for(let x=0;x<W;x+=tw)k.drawImage(im,ox,oy,rw,rh,x,y,tw,th)}
+ else k.drawImage(im,ox,oy,rw,rh,0,0,W,H);
+ if(q.tinte){const t=document.createElement('canvas');t.width=W;t.height=H;const u=t.getContext('2d');u.drawImage(c,0,0);u.globalCompositeOperation='multiply';u.fillStyle='rgb('+q.tinte.join(',')+')';u.fillRect(0,0,W,H);u.globalCompositeOperation='destination-in';u.drawImage(c,0,0);k.clearRect(0,0,W,H);k.drawImage(t,0,0)}
+ return c}
 const punto=document.createElement('canvas');punto.width=punto.height=64;{const k=punto.getContext('2d');const g=k.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');k.fillStyle=g;k.fillRect(0,0,64,64)}
 const tex=new T.CanvasTexture(punto);
 const cuadrito=(()=>{const c=document.createElement('canvas');c.width=c.height=16;const k=c.getContext('2d');k.fillStyle='#fff';k.fillRect(1,1,14,14);const x=new T.CanvasTexture(c);x.magFilter=T.NearestFilter;return x})();
@@ -122,6 +137,7 @@ const particulas=(s,grupos,cam,ojo,claridad)=>{const R=new T.Vector3(),U=new T.V
   malla4(s,pos,uv,col,idx,mat,orden++)}};
 window.dibujar=f=>{
  const W=f.ancho,H=f.alto;r.setSize(W,H);
+ const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);
  const s=new T.Scene();
  // Cielo y luz según la hora del mapa: día, atardecer o noche.
  const L=f.luz,alt=Math.sin((L.h-6)/12*Math.PI),dia=Math.max(0,Math.min(1,(alt+.05)/.5)),tarde=Math.max(0,Math.min(1,(alt+.6)/.5));
@@ -134,12 +150,12 @@ window.dibujar=f=>{
  {const k=document.createElement('canvas');k.width=2;k.height=256;const q=k.getContext('2d'),g=q.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+alto.getHexString());g.addColorStop(.62,'#'+bajo.getHexString());q.fillStyle=g;q.fillRect(0,0,2,256);const x=new T.CanvasTexture(k);x.colorSpace=T.SRGBColorSpace;s.background=x}
  if(f.plano){cerca=1e6;lejosN=2e6;s.background=new T.Color(0x10141f)} // el mapa entero desde arriba: sin niebla ni cielo
  s.fog=new T.Fog(niebla,cerca,lejosN);
- const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);const amb=L.o.map((v,i)=>Math.max(v,L.a[i]));
+ const amb=L.o.map((v,i)=>Math.max(v,L.a[i]));
  s.add(new T.HemisphereLight(col3(amb),col3(amb).multiplyScalar(.45),4.2));
  const sol=new T.DirectionalLight(dia>.3?0xffe9c8:tarde>.4?0xffc890:0x9fb4ff,L.b*(.25+dia*.9+tarde*.35));sol.target.position.set(f.cam[3],0,f.cam[5]);sol.position.copy(sol.target.position).addScaledVector(astroDe(L.h),190);if(L.cielo&&!f.plano)cieloPintado(s,new T.Vector3(f.cam[0],f.cam[1],f.cam[2]),L.cielo,L.h,bajo,L.aire?L.aire.z:0);const ojo=new T.Vector3(f.cam[0],f.cam[1],f.cam[2]);sol.castShadow=L.s!==false&&!f.plano;
  sol.shadow.mapSize.set(2048,2048);Object.assign(sol.shadow.camera,{left:-110,right:110,top:110,bottom:-110,far:480});sol.shadow.bias=-.0006;s.add(sol,sol.target);
  if(f.usa&&fijos[f.usa])s.add(fijos[f.usa]);
- for(const p of f.piezas){
+ const ponerPieza=(s,p)=>{
   const [x,y,z,a,b,c,d,e,g,h,i,j,sx,sy,sz,cr,cg,cb,tr,forma,mat,extra,sinSombra]=p;
   const col=new T.Color().setRGB(cr,cg,cb,T.SRGBColorSpace);const realce=mat==='Realce',neon=mat==='Neon'||realce,brillo=realce?.66:1.12;const malla=mallas[forma]; // Realce: el blanco de un Highlight, plano y sin resplandor
   if(malla&&tr<.99){const m=neon?new T.MeshBasicMaterial({color:col.clone().multiplyScalar(brillo)}):/_luz[0-9]*$/.test(forma)?new T.MeshStandardMaterial({color:col,roughness:.95}):tr>0||cr*cg*cb<.999?malla.m.clone():malla.m;if(!neon&&m!==malla.m&&m.map)m.color.multiply(col);if(tr>0){m.transparent=true;m.opacity=1-tr}
@@ -158,7 +174,8 @@ window.dibujar=f=>{
   }
   if(Array.isArray(extra)&&forma==='Ball'){const v=Math.min(sx,sy,sz)+.7,m=new T.Mesh(geo.Ball,new T.MeshBasicMaterial({color:col3(extra).multiplyScalar(1.5),side:T.BackSide}));m.position.set(x,y,z);m.scale.setScalar(v);s.add(m)} // borde del Highlight
   if(extra==='fuego')for(let k=0;k<14;k++){const m=new T.Sprite(new T.SpriteMaterial({map:tex,color:k%3?0xff6a10:0xffd040,blending:T.AdditiveBlending,depthWrite:false,opacity:.75}));const v=Math.max(sx,2);m.position.set(x+(az()-.5)*v,y+az()*v*1.3,z+(az()-.5)*v);m.scale.setScalar(v*(.35+az()*.6));s.add(m)}
- }
+ };
+ for(const p of f.piezas)ponerPieza(s,p);
  for(const l of f.luces.sort((a,b)=>Math.hypot(a[0]-f.cam[3],a[1]-f.cam[4],a[2]-f.cam[5])-Math.hypot(b[0]-f.cam[3],b[1]-f.cam[4],b[2]-f.cam[5])).slice(0,14)){const o=new T.PointLight(new T.Color(l[3],l[4],l[5]),l[7]*l[6]*.9,l[6]*1.3,1.7);o.position.set(l[0],l[1],l[2]);s.add(o)}
  const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,f.plano?500:.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
  for(const v of f.vigas)tira(s,v,ojo);
@@ -167,11 +184,20 @@ window.dibujar=f=>{
  sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
  const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);
-  if(t){const util=w*(1-2*(st.lados??st.pad??0)),[z,lineas]=st.fija?[st.max,renglones(t,util,st.max)]:escalar(t,util,h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':'left';e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t);if(partio)chicas.push('se parte «'+partio+'» en: '+t)}g.append(e)};const chicas=[];
- for(const q of f.gui){if(q.lamina){const im=(pintadas[q.lamina]||{}).image;if(!im)continue;const[ox,oy,rw,rh]=q.casilla,k=Math.min(q.w/rw,q.h/rh),e=document.createElement('div'),x=q.x+(q.w-rw*k)/2,y=q.y+(q.h-rh*k)/2;
+  if(t){usar(st.letra);const util=w*(1-2*(st.lados??st.pad??0)),[z,lineas]=st.fija?[st.max,renglones(t,util,st.max)]:escalar(t,util,h*(1-2*(st.pad||0)),Math.min(100,st.max||999)),sp=document.createElement('span');sp.textContent=lineas.join('\\n');sp.style.fontSize=z*EM+'px';sp.style.lineHeight=z+'px';sp.style.textAlign=st.justifyContent=='center'?'center':st.justifyContent=='flex-end'?'right':'left';if(letra){sp.style.fontFamily=LETRAS[letra][0];e.style.overflow='visible';e.style.textShadow=letra=='arcade'?'none':'0 1px 1px #000a'}e.append(sp);if(z<8.5&&/[a-záéíóúñ]{3}/i.test(t))chicas.push(z.toFixed(1)+' '+t);if(partio)chicas.push('se parte «'+partio+'» en: '+t)}g.append(e)};const chicas=[];
+ for(const q of f.gui){
+  if(q.visor){const e=document.createElement('canvas'),w=Math.max(1,Math.round(q.w)),h=Math.max(1,Math.round(q.h));e.width=w;e.height=h;Object.assign(e.style,{position:'absolute',left:q.x+'px',top:q.y+'px',opacity:q.opaco});
+   const s2=new T.Scene(),[ar,ag,ab,lr,lg,lb,dx,dy,dz]=q.luz;s2.add(new T.AmbientLight(new T.Color(ar,ag,ab),3.2));const sol2=new T.DirectionalLight(new T.Color(lr,lg,lb),3.4);sol2.position.set(-dx,-dy,-dz);s2.add(sol2);
+   for(const p of q.piezas)ponerPieza(s2,p);s2.traverse(o=>{o.castShadow=o.receiveShadow=false});
+   const c2=new T.PerspectiveCamera(q.cam[9]||70,w/h,.1,500);c2.position.set(q.cam[0],q.cam[1],q.cam[2]);c2.up.set(q.cam[6],q.cam[7],q.cam[8]);c2.lookAt(q.cam[3],q.cam[4],q.cam[5]);
+   r2.setSize(w,h);r2.render(s2,c2);e.getContext('2d').drawImage(r2.domElement,0,0);sol2.dispose();
+   if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-q.y),Math.max(0,q.x+w-cx-cw),Math.max(0,q.y+h-cy-ch),Math.max(0,cx-q.x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}
+  if(q.lamina&&(q.corte||q.mosaico||(q.tinte&&!(q.tinte[0]==q.tinte[1]&&q.tinte[1]==q.tinte[2])))){const im=(pintadas[q.lamina]||{}).image;if(!im)continue;const e=lienzoDe(q,im);Object.assign(e.style,{position:'absolute',left:Math.round(q.x)+'px',top:Math.round(q.y)+'px',opacity:q.opaco});if(q.giro)e.style.transform='rotate('+q.giro+'deg)';
+   if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-q.y),Math.max(0,q.x+q.w-cx-cw),Math.max(0,q.y+q.h-cy-ch),Math.max(0,cx-q.x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}
+  if(q.lamina){const im=(pintadas[q.lamina]||{}).image;if(!im)continue;const[ox,oy,rw,rh]=q.casilla,k=Math.min(q.w/rw,q.h/rh),e=document.createElement('div'),x=q.x+(q.w-rw*k)/2,y=q.y+(q.h-rh*k)/2;
    Object.assign(e.style,{left:x+'px',top:y+'px',width:rw*k+'px',height:rh*k+'px',background:'url(/imagenes/'+q.lamina+'.png) '+(-ox*k)+'px '+(-oy*k)+'px / '+im.width*k+'px '+im.height*k+'px no-repeat',imageRendering:q.suave?'auto':'pixelated',opacity:q.opaco,filter:q.negro?'brightness(0)':q.luz<0.9?'brightness('+q.luz+')':'none'});
    if(q.clip){const[cx,cy,cw,ch]=q.clip;e.style.clipPath='inset('+[Math.max(0,cy-y),Math.max(0,x+rw*k-cx-cw),Math.max(0,y+rh*k-cy-ch),Math.max(0,cx-x)].map(v=>v+'px').join(' ')+')'}g.append(e);continue}
-  const est={background:q.bg?(q.grad?'linear-gradient('+(q.grad[0]+90)+'deg,'+q.grad.slice(1).map(([k,o])=>rgba([...q.bg.slice(0,3),q.bg[3]*o])+' '+k*100+'%').join(',')+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':'center',alignItems:q.arriba?'flex-start':'center',pad:q.p,lados:q.pl,max:q.max,fija:q.fija};
+  const est={background:q.bg?(q.grad?'linear-gradient('+(q.grad[0]+90)+'deg,'+q.grad.slice(1).map(([k,o])=>rgba([...q.bg.slice(0,3),q.bg[3]*o])+' '+k*100+'%').join(',')+')':rgba(q.bg)):'none',color:q.tc?rgba(q.tc):'#fff',borderRadius:q.r+'px',border:q.b?q.b[3]+'px solid rgb('+q.b.slice(0,3)+')':'none',justifyContent:q.izq?'flex-start':q.der?'flex-end':'center',alignItems:q.arriba?'flex-start':q.abajo?'flex-end':'center',letra:q.letra,pad:q.p,lados:q.pl,max:q.max,fija:q.fija};
   if(q.giro)est.transform='rotate('+q.giro+'deg)';if(q.clip){const[x,y,w,h]=q.clip;est.clipPath='inset('+[Math.max(0,y-q.y),Math.max(0,q.x+q.w-x-w),Math.max(0,q.y+q.h-y-h),Math.max(0,x-q.x)].map(v=>v+'px').join(' ')+')'}
   poner(q.tc?q.t:'',q.x,q.y,q.w,q.h,est)}
  return chicas;
@@ -182,6 +208,12 @@ const srv = createServer((q, a) => {
   if (q.url === '/') { a.setHeader('content-type', 'text/html'); return a.end(pagina); }
   if (q.url === '/fuente.woff2') { // la letra del juego (Fredoka One, licencia OFL): npm pack @fontsource/fredoka-one en .herramientas/fuente
     const f = join(dir, '../fuente/paquete/package/files/fredoka-one-latin-400-normal.woff2');
+    if (!existsSync(f)) { a.statusCode = 404; return a.end(); }
+    a.setHeader('content-type', 'font/woff2'); return a.end(readFileSync(f));
+  }
+  const otra = { '/arcade.woff2': 'press-start-2p/package/files/press-start-2p-latin-400-normal.woff2', '/oswald.woff2': 'oswald/package/files/oswald-latin-500-normal.woff2' }[q.url];
+  if (otra) { // las del menú (Press Start 2P y Oswald, licencia OFL): npm pack @fontsource/press-start-2p y @fontsource/oswald, desempacados en .herramientas/fuente/<nombre>
+    const f = join(dir, '../fuente', otra);
     if (!existsSync(f)) { a.statusCode = 404; return a.end(); }
     a.setHeader('content-type', 'font/woff2'); return a.end(readFileSync(f));
   }
@@ -198,7 +230,7 @@ const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 
   .filter((f) => !f.fijo || (fijos.push([`${n}/${f.fijo}`, f.piezas]), false)).map((f, i) => [n, i, f.usa ? { ...f, usa: `${n}/${f.usa}` } : f]))
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
-const conMalla = [...new Set(cola.flatMap(([, , f]) => tiposDe(f.piezas)))];
+const conMalla = [...new Set(cola.flatMap(([, , f]) => [...tiposDe(f.piezas), ...f.gui.flatMap((g) => (g.visor ? tiposDe(g.piezas) : []))]))];
 const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...f.vigas.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina)]))].filter(Boolean);
 const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {

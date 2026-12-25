@@ -437,7 +437,7 @@ end
 -- ===== Instancias =====
 local Inst = { __type = "Instance" }
 local PADRES = {
-	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject",
+	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject", ViewportFrame = "GuiObject", ImageButton = "GuiButton", WorldModel = "Model",
 	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector",
 }
 -- Los valores de abajo son los que trae cada objeto recién creado con Instance.new, no los que pone Studio al insertarlo.
@@ -445,11 +445,11 @@ local PADRES = {
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
 	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
-	"InputBegan", "InputEnded", "WindowFocusReleased" } do
+	"InputBegan", "InputEnded", "InputChanged", "WindowFocusReleased" } do
 	SENALES[s] = true
 end
 local NIL = {} -- propiedades que pueden valer nil sin que sea un error
-for _, k in { "Parent", "Character", "PrimaryPart", "Adornee", "CurrentCamera", "SelectedObject", "LocalPlayer", "CameraSubject" } do NIL[k] = true end
+for _, k in { "Parent", "Character", "PrimaryPart", "Adornee", "CurrentCamera", "SelectedObject", "LocalPlayer", "CameraSubject", "NextSelectionUp", "NextSelectionDown", "NextSelectionLeft", "NextSelectionRight" } do NIL[k] = true end
 local BLANCO = c3(1, 1, 1)
 local function sec(...) return setmetatable({ ... }, { __type = "Secuencia" }) end
 local POR_CLASE = {
@@ -465,13 +465,20 @@ local POR_CLASE = {
 		p.Jump, p.Sit, p.FloorMaterial = false, false, Enum.Material.Plastic -- quien salta en una prueba lo mueve comun.luau
 	end,
 	GuiObject = function(p)
+		p.Active, p.Selectable, p.ClipsDescendants, p.TextWrapped, p.TextSize, p.RichText, p.TextScaled = false, false, false, false, 14, false, false
 		p.Visible, p.Size, p.Position, p.Text, p.BackgroundTransparency, p.TextTransparency, p.TextStrokeTransparency = true, UDim2.new(), UDim2.new(), "", 0, 0, 1
 		p.LayoutOrder = 0
 		p.Rotation, p.ZIndex, p.AnchorPoint, p.BackgroundColor3, p.TextColor3, p.CanvasPosition, p.AutoLocalize = 0, 1, v2(0, 0), c3(0.64, 0.64, 0.64), c3(0, 0, 0), v2(0, 0), true
 	end,
 	TextLabel = function(p) p.Text = "Label" end,
-	ImageLabel = function(p) p.Image, p.ImageTransparency, p.ImageColor3, p.ResampleMode, p.ImageRectOffset, p.ImageRectSize = "", 0, Color3.new(1, 1, 1), Enum.ResamplerMode.Default, v2(0, 0), v2(0, 0) end,
-	TextButton = function(p) p.Text, p.Modal = "Button", false end,
+	ImageLabel = function(p)
+		p.Image, p.ImageTransparency, p.ImageColor3, p.ResampleMode, p.ImageRectOffset, p.ImageRectSize = "", 0, Color3.new(1, 1, 1), Enum.ResamplerMode.Default, v2(0, 0), v2(0, 0)
+		p.ScaleType, p.SliceScale, p.SliceCenter, p.TileSize = Enum.ScaleType.Stretch, 1, { Min = v2(0, 0), Max = v2(0, 0) }, UDim2.new(1, 0, 1, 0)
+	end,
+	-- Lo que dice la documentación: luz gris desde arriba a la izquierda, y sin cámara no se ve nada.
+	ViewportFrame = function(p) p.ImageTransparency, p.ImageColor3, p.Ambient, p.LightColor, p.LightDirection = 0, Color3.new(1, 1, 1), c3(200 / 255, 200 / 255, 200 / 255), c3(140 / 255, 140 / 255, 140 / 255), v3(-1, -1, -1) end,
+	TextButton = function(p) p.Text, p.Modal, p.Active, p.Selectable, p.AutoButtonColor = "Button", false, true, true, true end,
+	ScrollingFrame = function(p) p.CanvasSize, p.ScrollBarThickness, p.ScrollingDirection, p.AbsoluteSize = UDim2.new(0, 0, 2, 0), 12, Enum.ScrollingDirection.XY, v2(0, 0) end,
 	UIListLayout = function(p) p.SortOrder, p.FillDirection, p.HorizontalAlignment, p.Padding = Enum.SortOrder.Name, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, ud(0, 0) end,
 	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn = true, Enum.ZIndexBehavior.Global, true end,
 	ScreenGui = function(p)
@@ -556,6 +563,10 @@ function crear(clase, nombre)
 	if clase == "ParticleEmitter" then table.insert(M.emisores, x) end
 	return x
 end
+function M.hastaArriba(g) -- ¿esta pantalla empieza en la orilla de la ventana, detrás de la barra de Roblox?
+	local b = g.d.p.ScreenInsets
+	return b == Enum.ScreenInsets.None or b == Enum.ScreenInsets.DeviceSafeInsets
+end
 local function visible(h)
 	local d = h.d
 	if lado == "prueba" then return true end
@@ -590,6 +601,7 @@ Inst.__index = function(self, k)
 	f = met.Instance[k]
 	if f then return f end
 	if NIL[k] then return nil end
+	if k == "Archivable" then return true end
 	local h = hijoLlamado(d, k)
 	if h then return h end
 	error(`{d.clase} "{d.p.Name}" no tiene "{tostring(k)}" (en el simulador)`, 2)
@@ -667,6 +679,9 @@ Inst.__newindex = function(self, k, v)
 		if k == "ScreenInsets" and v == Enum.ScreenInsets.TopbarSafeInsets then
 			local cam = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
 			d.p.AbsoluteSize, d.p.AbsolutePosition = v2(cam.X - 164, 58), v2(164, -58)
+		elseif k == "ScreenInsets" and (v == Enum.ScreenInsets.None or v == Enum.ScreenInsets.DeviceSafeInsets) then
+			local cam = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
+			d.p.AbsoluteSize, d.p.AbsolutePosition = v2(cam.X, cam.Y), v2(0, -58) -- sin muesca: toda la ventana, también detrás de la barra de Roblox
 		end
 		if k == "ViewportSize" then -- el tamaño de la ventana es de todas las cámaras
 			for _, j in M.jugadores() do
@@ -677,7 +692,7 @@ Inst.__newindex = function(self, k, v)
 						if g.ScreenInsets == Enum.ScreenInsets.TopbarSafeInsets then
 							g.d.p.AbsoluteSize = v2(v.X - 164, 58) -- a la derecha de los botones de Roblox
 						else
-							g.d.p.AbsoluteSize = v2(v.X, v.Y - (if g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58))
+							g.d.p.AbsoluteSize = v2(v.X, v.Y - (if M.hastaArriba(g) then 0 else 58))
 						end
 						if g.d.propSen.AbsoluteSize then g.d.propSen.AbsoluteSize:Fire() end
 					end
@@ -716,10 +731,22 @@ end
 function I:FindFirstChildOfClass(c) for _, h in self.d.hijos do if h.d.clase == c and visible(h) then return h end end return nil end
 function I:FindFirstChildWhichIsA(c, rec) for _, h in if rec then self:GetDescendants() else self.d.hijos do if esA(h.d.clase, c) and visible(h) then return h end end return nil end
 function I:Clone()
-	local x = crear(self.d.clase)
-	for k, v in self.d.p do x.d.p[k] = v end
-	for k, v in self.d.atr do x.d.atr[k] = v end
-	for _, h in self:GetChildren() do h:Clone().Parent = x end
+	local pares = {}
+	local function copiar(de)
+		local x = crear(de.d.clase)
+		pares[de] = x
+		for k, v in de.d.p do x.d.p[k] = v end
+		for k, v in de.d.loc and de.d.loc[lado] or {} do x.d.p[k] = v end -- lo que este cliente le cambió también es suyo
+		for k, v in de.d.atr do x.d.atr[k] = v end
+		for _, h in de:GetChildren() do copiar(h).Parent = x end
+		return x
+	end
+	local x = copiar(self)
+	for _, copia in pares do -- como en Roblox: lo que apuntaba a una pieza copiada apunta a su copia
+		for k, v in copia.d.p do
+			if type(v) == "table" and getmetatable(v) == Inst and pares[v] then copia.d.p[k] = pares[v] end
+		end
+	end
 	return x
 end
 function I:WaitForChild(n, limite)
@@ -1356,6 +1383,8 @@ local function entorno(script)
 		Instance = { new = function(c) return crear(c) end },
 		RaycastParams = { new = function() return {} end }, ColorSequenceKeypoint = datos("ColorSequenceKeypoint"),
 		TweenInfo = { new = function(t, estilo, dir) return { t = t or 1, estilo = estilo, dir = dir } end },
+		Rect = { new = function(x0, y0, x1, y1) return { Min = v2(x0, y0), Max = v2(x1, y1) } end },
+		Font = { new = function(familia, peso) return { Family = familia, Weight = peso } end, fromEnum = function(e) return { Family = e.Name } end },
 		ColorSequence = datos("ColorSequence"), NumberSequence = datos("NumberSequence"), NumberSequenceKeypoint = datos("NumberSequenceKeypoint"), NumberRange = NumberRange,
 		typeof = tipoDe, warn = function(...)
 			local t = {}
@@ -1592,6 +1621,23 @@ function M.tocar(j, texto)
 	end
 	return nil
 end
+-- Toca un botón por su nombre (los que sólo llevan un dibujo). `dentro`: buscarlo sólo ahí.
+function M.tocarNombre(j, nombre, dentro)
+	for _, x in (dentro or j.PlayerGui):GetDescendants() do
+		if x.Name == nombre and x:IsA("GuiButton") then
+			local ve, y = true, x
+			while y and y ~= j do
+				if y.d.p.Visible == false or (y.d.clase == "ScreenGui" and not y.Enabled) then ve = false end
+				y = y.d.padre
+			end
+			if ve then
+				for _, con in table.clone(senalDe(x.d, "Activated").c) do avisar(con) end
+				return x
+			end
+		end
+	end
+	return nil
+end
 -- La barra de objetos de Roblox: tocar una casilla saca o guarda esa herramienta.
 function M.barra(j)
 	local lista = {}
@@ -1792,7 +1838,7 @@ met.PlayerGui = { GetGuiObjectsAtPosition = function(pg, mx, my)
 	for _, s in pg:GetChildren() do
 		if s.d.clase == "ScreenGui" then
 			local e = s:FindFirstChildOfClass("UIScale")
-			local arriba = if s.ScreenInsets == Enum.ScreenInsets.None then -58 else 0
+			local arriba = if M.hastaArriba(s) then -58 else 0
 			baja(s, 0, arriba, vp.X, vp.Y - 58 - arriba, if e then e.Scale else 1)
 		end
 	end
@@ -1821,7 +1867,10 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 		local fuera = clip and (x > clip[1] + clip[3] or x + w < clip[1] or y > clip[2] + clip[4] or y + h < clip[2])
 		if not fuera and w > 0.4 and h > 0.4 then
 			local fija = (g.d.clase == "TextLabel" or g.d.clase == "TextButton") and g.TextScaled == false
+			local letra = g.d.p.FontFace and g.d.p.FontFace.Family or (g.d.p.Font and g.d.p.Font.Name) or ""
 			table.insert(lista, { fija = fija, max = if fija then g.TextSize * esc elseif tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
+				letra = if string.find(letra, "Arcade") or string.find(letra, "PressStart") then "arcade" elseif string.find(letra, "Oswald") then "oswald" else false, envuelve = g.TextWrapped,
+				der = g.d.p.TextXAlignment == Enum.TextXAlignment.Right, abajo = g.d.p.TextYAlignment == Enum.TextYAlignment.Bottom,
 				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
 				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
@@ -1832,14 +1881,52 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 		if lamina then -- una casilla de una lámina propia
 			if not fuera then
 				local de, mide = g.ImageRectOffset, g.ImageRectSize
+				local tinte, modo, sc = g.ImageColor3, g.ScaleType.Name, g.SliceCenter
 				table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", lamina = lamina, casilla = { de.X, de.Y, mide.X, mide.Y }, suave = g.ResampleMode ~= Enum.ResamplerMode.Pixelated,
-					opaco = 1 - g.ImageTransparency, negro = g.ImageColor3.R < 0.1, luz = g.ImageColor3.R, nombre = g.Name, z = g.ZIndex, clip = clip or false })
+					opaco = 1 - g.ImageTransparency, negro = g.ImageColor3.R < 0.1, luz = g.ImageColor3.R, nombre = g.Name, z = g.ZIndex, clip = clip or false,
+					-- 9 partes: el corte va medido dentro de la casilla; mosaico: cuánto mide cada baldosa en la pantalla
+					corte = if modo == "Slice" then { sc.Min.X, sc.Min.Y, sc.Max.X, sc.Max.Y, g.SliceScale * esc } else false,
+					mosaico = if modo == "Tile" then { g.TileSize.X.Scale * w + g.TileSize.X.Offset * esc, g.TileSize.Y.Scale * h + g.TileSize.Y.Offset * esc } else false,
+					tinte = if tinte.R < 0.995 or tinte.G < 0.995 or tinte.B < 0.995 then { math.floor(tinte.R * 255), math.floor(tinte.G * 255), math.floor(tinte.B * 255) } else false,
+					estira = modo == "Stretch", giro = g.Rotation })
 			end
 		elseif not fuera and g.d.clase == "ImageLabel" and g.Image ~= "" then -- el dibujo de un botón del mando
 			table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", t = string.match(g.Image, "xbox(%w+)") or "?", max = h * 0.5, bg = { 245, 245, 245, 1 }, tc = { 20, 20, 20, 1 }, r = w / 2, b = false, izq = false, p = 0.1, nombre = g.Name, z = g.ZIndex })
 		end
+		if g.d.clase == "ViewportFrame" then -- una vista 3D: sus piezas, su cámara y su luz; lo demás que lleve dentro no es de pantalla
+			local cam, piezas = g.d.p.CurrentCamera, {}
+			if cam and not fuera then
+				local todas = g:GetDescendants()
+				for _, s in todas do
+					if s.d.clase == "Weld" and s.d.p.Part0 and s.d.p.Part1 and s.Enabled then s.d.p.Part1.d.p.CFrame = s.Part0.CFrame * s.C0 * s.C1:Inverse() end
+				end
+				for _, s in todas do
+					if s:IsA("BasePart") and s.Transparency < 0.99 then
+						local molde = s:FindFirstChildOfClass("SpecialMesh")
+						if not (molde and molde.Scale.Magnitude == 0) then
+							local piel = s:FindFirstChildOfClass("SurfaceAppearance")
+							local forma = if s.d.clase ~= "MeshPart" then s.Shape.Name elseif string.sub(s.d.p.MeshId or "", 1, 6) == "malla:" then s.d.p.MeshId else "Block"
+							local cara = s:FindFirstChildOfClass("Decal")
+							table.insert(piezas, pieza(s.CFrame, s.Size, if piel and s.Material.Name ~= "Neon" then piel.Color else s.Color, s.Material.Name, s.Transparency, forma, if cara and cara.Transparency < 0.5 then "cara" else ""))
+						end
+					end
+				end
+				local c = cam.CFrame
+				local mira, arr = c.Position + c.LookVector * 10, c.UpVector
+				table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ViewportFrame", visor = true, t = "", piezas = piezas, nombre = g.Name, z = g.ZIndex, clip = clip or false, opaco = 1 - g.ImageTransparency,
+					cam = { c.Position.X, c.Position.Y, c.Position.Z, mira.X, mira.Y, mira.Z, arr.X, arr.Y, arr.Z, cam.FieldOfView },
+					luz = { g.Ambient.R, g.Ambient.G, g.Ambient.B, g.LightColor.R, g.LightColor.G, g.LightColor.B, g.LightDirection.X, g.LightDirection.Y, g.LightDirection.Z } })
+			end
+			return
+		end
 		if g.d.clase == "ScrollingFrame" or g.d.p.ClipsDescendants then
-			clip = { x, y, w, h }
+			if clip then -- un recorte dentro de otro: lo que dejan ver los dos
+				local x0, y0 = math.max(x, clip[1]), math.max(y, clip[2])
+				local x1, y1 = math.min(x + w, clip[1] + clip[3]), math.min(y + h, clip[2] + clip[4])
+				clip = { x0, y0, math.max(0, x1 - x0), math.max(0, y1 - y0) }
+			else
+				clip = { x, y, w, h }
+			end
 			if g.d.clase == "ScrollingFrame" then x, y = x - g.CanvasPosition.X, y - g.CanvasPosition.Y end
 		end
 		px, py, pw, ph = x, y, w, h
@@ -1867,7 +1954,7 @@ local function pantallaDe(j)
 	table.sort(guis, function(a, b) return if a.o == b.o then a.i < b.i else a.o < b.o end)
 	for _, x in guis do
 		local esc = x.g:FindFirstChildOfClass("UIScale")
-		local arriba = if x.g.ScreenInsets == Enum.ScreenInsets.None then 0 else 58 -- la barra de Roblox
+		local arriba = if M.hastaArriba(x.g) then 0 else 58 -- la barra de Roblox
 		local suyos = {}
 		medir(x.g, 0, arriba, vp.X, vp.Y - arriba, if esc then esc.Scale else 1, suyos)
 		if x.g.ZIndexBehavior == Enum.ZIndexBehavior.Global then -- aquí un panel con ZIndex alto tapa a sus propios hijos

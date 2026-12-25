@@ -1,0 +1,115 @@
+--!strict
+-- Pestaña Guía: cómo se pelea, la tabla de rarezas y todo lo que existe con sus ataques. Es el libro de consulta: aquí sí hay texto.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
+local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Kit = require(script.Parent:WaitForChild("Kit"))
+local Datos = require(script.Parent:WaitForChild("Datos"))
+local num = Datos.num
+
+local Guia = {}
+
+function Guia.ayuda(): { string }
+	return {
+		"Aquí está todo explicado con calma.",
+		"Desliza hacia abajo para ver la tabla de rarezas y todos los ataques.",
+	}
+end
+
+function Guia.pintar(ctx: Kit.Ctx)
+	ctx.seccion(0, 0, ctx.w, ctx.h, function()
+		local t = {}
+		for _, familia in Habilidades.Orden do
+			table.insert(t, tostring(Datos.reliquias[familia] or 0) .. "." .. num("Abre" .. familia))
+		end
+		return table.concat(t, "|")
+	end, function(f, _, w, h)
+		Kit.pieza(f, "Losa", 0, 0, w, h)
+		local ancho = w - 44
+		local lienzo = Kit.lista(f, 16, 16, w - 26, h - 32, 10)
+		local y = 0
+		local function titulo(t: string)
+			y += 4
+			Kit.texto(lienzo, t, 0, y, ancho, 22, 20, Kit.ORO)
+			Kit.pieza(lienzo, "Linea", 0, y + 23, ancho, 10)
+			y += 36
+		end
+		local function parrafo(icono: string?, t: string, color: Color3?)
+			local x = if icono then 38 else 0
+			local n = Kit.renglones(t, ancho - x, 17)
+			if icono then
+				Kit.icono(lienzo, icono, 0, y + math.max(0, (n * 18 - 32) / 2) - 2, 32)
+			end
+			Kit.texto(lienzo, t, x, y, ancho - x, n * 18, 17, color or Kit.CLARO, nil, true)
+			y += math.max(n * 18, if icono then 30 else 0) + 7
+		end
+		titulo("Cómo se pelea")
+		parrafo("Fuerza", "Toca la pantalla (clic en PC, R2 con mando) para dar tu golpe básico; déjala presionada para seguir golpeando.")
+		parrafo("Poder", "Los 3 botones son las habilidades de lo que llevas en la mano, arma o poder. Tócalo en la barra de abajo para sacarlo (F en PC, L1/R1 con mando).")
+		parrafo("Altar", "Con el poder en la mano, de lejos lanzas tu poder y de cerca pegas con su propia arma.")
+		parrafo("Fijar", "Fija la mirada (Ctrl en PC, cruceta derecha con mando): tu personaje ve siempre hacia donde apunta la cámara, aunque camines de lado, y ahí salen tus ataques.")
+		titulo("Runas y jefes")
+		parrafo("RunaPiedra", `Cada jefe suelta su runa, y sólo él. Póntelas en Héroe: 1 lugar al empezar, otro en nivel {Config.RanurasRuna[2]} y otro en nivel {Config.RanurasRuna[3]}.`)
+		parrafo("Pelea", "En la zona roja la fuerza de las runas cuenta la mitad. Nunca se pierden al morir.")
+		parrafo("Exclusivo", `Contra un jefe entre varios, cada quien recibe lo suyo. Quien más daño hace es el mejor de la ronda: suerte ×{Config.Jefe.Grupo.Mejor} y una esencia más.`)
+		titulo("Rarezas")
+		parrafo(nil, "Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:")
+		local anchos = { 0.22, 0.11, 0.12, 0.12, 0.12, 0.155, 0.155 }
+		local function fila(celdas: { string }, color: Color3?, rareza: number?)
+			if rareza then
+				Kit.pieza(lienzo, "Hueco", 0, y, ancho, 30)
+				Kit.gema(lienzo, rareza, 2, y - 1, 32)
+			end
+			local x = 4
+			for i, celda in celdas do
+				local mueve = if rareza and i == 1 then 32 else 0
+				Kit.texto(lienzo, celda, x + mueve, y + 6, anchos[i] * ancho - 4 - mueve, 18, 15, if i == 1 and color then color elseif rareza then Kit.BLANCO else Kit.ORO, if i == 1 then nil else "centro")
+				x += anchos[i] * ancho
+			end
+			y += if rareza then 32 else 26
+		end
+		fila({ "Rareza", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
+		for r, info in Botin.Rarezas do
+			local n = Config.Reliquia.Niveles[r]
+			fila({ info.nombre, `+{math.floor((info.dano - 1) * 100 + 0.5)}%`, `Nv {n[1][2]}`, `Nv {n[1][3]}`, `Nv {n[1][4]}`, `Nv {n[2][1]} a {n[2][4]}`, `Nv {n[3][1]} a {n[3][4]}` }, info.color, r)
+		end
+		y += 6
+		parrafo(nil, "Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra.")
+		parrafo(nil, "Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema.")
+		parrafo(nil, "En la zona roja, rareza, nivel y atributos suman la mitad: manda la habilidad.")
+		titulo("Todo lo que existe")
+		for _, familia in Habilidades.Orden do
+			local fam = Habilidades.Familias[familia]
+			local cerca = fam.cerca
+			local r = Datos.reliquias[familia]
+			Kit.icono(lienzo, familia, 0, y - 4, 32)
+			Kit.texto(lienzo, fam.nombre, 38, y, ancho - 40, 20, 19, fam.color)
+			y += 22
+			local a, b = fam.fuerteContra, fam.debilContra
+			Kit.texto(lienzo, (if a and b then `Fuerte contra {Habilidades.Familias[a].corto} · débil contra {Habilidades.Familias[b].corto}` else "Sin ventajas ni debilidades") .. " · " .. Datos.deDonde(familia), 38, y, ancho - 40, 17, 14, Kit.TENUE)
+			y += 22
+			for i, hab in fam.habilidades do
+				local recarga = if i == 1 then "básico" else `{hab.espera} s`
+				local marca = if not r then "" elseif i <= num("Abre" .. familia) then "" else `Se abre en nivel {Config.nivelQuePide(r, i, 0)} · `
+				local t = `{hab.nombre} ({recarga}): {marca}{hab.texto}`
+				local n = Kit.renglones(t, ancho - 48, 16)
+				Kit.icono(lienzo, if i == 1 then familia else familia .. i, 10, y - 6, 32, if r and i > num("Abre" .. familia) then "apagado" else nil)
+				Kit.texto(lienzo, t, 48, y, ancho - 48, n * 17, 16, Kit.CLARO, nil, true)
+				y += math.max(26, n * 17 + 6)
+			end
+			if cerca and fam.conjuro then
+				local t = `De cerca · {fam.conjuro}: {string.lower(cerca.texto)}`
+				local n = Kit.renglones(t, ancho - 48, 16)
+				Kit.texto(lienzo, t, 48, y, ancho - 48, n * 17, 16, Kit.TENUE, nil, true)
+				y += n * 17 + 6
+			end
+			y += 10
+		end
+		lienzo.CanvasSize = UDim2.fromOffset(0, Kit.px(y + 8))
+	end)
+end
+
+return Guia
