@@ -29,9 +29,8 @@ for _, tipo in esperados do
 			nitidas += if p.ResampleMode == Enum.ResamplerMode.Pixelated then 1 else 0
 		end
 	end
-	-- Un cuerpo con menos de 16 piezas llegó a medias; los cofres y las formas de los ataques son juegos chicos
-	local pocas = if string.find(tipo, "^Cofre") or string.find(tipo, "^Poder") or tipo == "Golpe" or tipo == "Hielo" then 4 else 16
-	assert(piezas == m:GetAttribute("Piezas") and piezas >= pocas, `{tipo}: {piezas} piezas de {m:GetAttribute("Piezas")}`)
+	-- De los nuestros el servidor ya revisó pieza por pieza (si falta una, no lo entrega); uno prestado de Roblox con menos de 16 llegó a medias
+	assert(piezas == m:GetAttribute("Piezas") and piezas >= (if propios[tipo] then 1 else 16), `{tipo}: {piezas} piezas de {m:GetAttribute("Piezas")}`)
 	if propios[tipo] then
 		assert(pieles > 0 and nitidas == pieles, `{tipo}: {nitidas} de {pieles} pieles nítidas`)
 	end
