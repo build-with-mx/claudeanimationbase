@@ -1,6 +1,7 @@
 """La pantalla de carga: el titulo del juego, letra por letra, y el fondo sacado de una foto del propio juego.
 
     python portada.py <salida> [<foto.png>]   ->  PortadaTitulo.png (y Portada.png si se da la foto)
+    python portada.py retoca <portada.png>…   ->  las de la página del juego: el cielo de noche y el agua con ondas
 
 La foto es la vista pruebas/vistas/portada.luau con --dato escena=carga y ESCALA=2.
 """
@@ -162,6 +163,31 @@ def titulo():
     return L.a
 
 
+CELESTE = (101, 191, 227)  # el cielo liso de las fotos
+
+
+def retoca(a, k=4):
+    """Lo que la foto deja liso: el cielo de día que se cuela entre las piedras se vuelve noche, y el agua lleva ondas. `k`: puntos por cuadro."""
+    azar = np.random.default_rng(7)
+    alto, ancho = a.shape[:2]
+
+    def en_cuadros(n, m):
+        r = azar.random((alto // (k * n) + 2, ancho // (k * m) + 2))
+        return np.kron(r, np.ones((k * n, k * m)))[:alto, :ancho]
+    cielo = np.abs(a - np.array(CELESTE) / 255).max(2) < 0.06
+    noche = np.array([[10, 17, 46], [15, 25, 62], [22, 36, 80], [32, 50, 98]]) / 255
+    if cielo.any():
+        y = np.nonzero(cielo.any(1))[0]
+        f = np.clip((np.arange(alto) - y[0]) / max(1, y[-1] - y[0]), 0, 1)[:, None] * 2.6 + en_cuadros(1, 4) * 1.2 - 0.3
+        a[cielo] = noche[np.clip(np.round(f), 0, 3).astype(int)][cielo]
+        estrella = (en_cuadros(1, 1) > 0.975) & cielo & (np.arange(alto)[:, None] % k < k // 2) & (np.arange(ancho)[None, :] % k < k // 2)
+        a[estrella] = np.array([214, 226, 255]) / 255
+    agua = (a[..., 0] < 0.09) & (a[..., 1] > 0.5) & (a[..., 1] < 0.68) & (a[..., 2] > 0.5) & (a[..., 2] < 0.7)
+    onda = en_cuadros(1, 5)
+    a[agua & (onda > 0.86)] = np.array([72, 204, 196]) / 255
+    a[agua & (onda < 0.16)] = np.array([0, 122, 138]) / 255
+
+
 def fondo(ruta):
     """La foto a 1024×576, con menos colores y la izquierda en penumbra, para que ahí se lean el título y la barra."""
     im = Image.open(ruta).convert('RGB')
@@ -169,6 +195,7 @@ def fondo(ruta):
     alto = round(w * 9 / 16)
     im = im.crop((0, (h - alto) // 2, w, (h - alto) // 2 + alto)).resize((1024, 576), Image.BOX)
     a = np.asarray(im).astype(float) / 255
+    retoca(a)
     gris = a.mean(2, keepdims=True)
     a = np.clip(gris + (a - gris) * 1.12, 0, 1)
     xx = np.linspace(0, 1, 1024)[None, :, None]
@@ -183,6 +210,12 @@ def fondo(ruta):
 
 
 if __name__ == '__main__':
+    if sys.argv[1] == 'retoca':  # las portadas de la página del juego, en su mismo archivo
+        for ruta in sys.argv[2:]:
+            a = np.asarray(Image.open(ruta).convert('RGB')).astype(float) / 255
+            retoca(a, max(4, round(a.shape[1] / 256)))
+            Image.fromarray((np.clip(a, 0, 1) * 255).round().astype(np.uint8)).save(ruta, optimize=True)
+        sys.exit()
     sal = Path(sys.argv[1])
     t = titulo()
     k = 1024 // t.shape[1]
