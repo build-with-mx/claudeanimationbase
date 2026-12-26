@@ -18,6 +18,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Mosaicos = require(script.Parent:WaitForChild("Mosaicos"))
 local Roja = require(script.Parent:WaitForChild("Roja"))
+local Salas = require(script.Parent:WaitForChild("Salas"))
 local Selva = require(script.Parent:WaitForChild("Selva"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
@@ -62,7 +63,7 @@ local piezas: { [string]: { Parte } } = {}
 local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
 local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
 local sinBano: { [string]: boolean } = {} -- las que ya traen los colores de su tierra (ver `tierraDe`)
-local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true } -- los juegos hechos para la zona roja
+local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true } -- los juegos hechos para un solo lugar
 local azar = Random.new(77)
 
 local function alistar(kit: Model)
@@ -271,10 +272,13 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 		local cual = if n % 9 == 4 then "RiscoCara" else ({ "RiscoA", "RiscoB", "RiscoC" })[n % 3 + 1]
 		local escala = V(1, math.clamp(mas.X / mide[cual].Y, 0.86, 1.22), 1)
 		local atras = 5.4 + n % 4 * 0.45 -- los vecinos se enciman un poco: a distinta profundidad para que no parpadeen
-		poner(cual, cf * CFrame.new(0, 0, atras), escala, tierraDe(cf.Position))
-		if cf.Position.X == 214 and math.abs(cf.Position.Z + 260) < 100 then -- su espalda, que es lisa, se ve desde la fortaleza
-			poner(if n % 2 == 0 then "RiscoA" else "RiscoC", cf * CFrame.new(0, 0, atras + 14.5) * CFrame.Angles(0, math.pi, 0), V(1.05, escala.Y * 1.05, 0.35), TIERRAS.basalto.luz, TIERRAS.basalto.tinte)
+		if math.abs(cf.Position.X) == 214 and math.abs(cf.Position.Z + 260) < 86 then -- atrás de éstos están la tumba y la fortaleza: más delgados, que no se asomen adentro
+			escala, atras = V(1, escala.Y, 0.64), 0.6 + n % 4 * 0.4
+			if cf.Position.X > 0 then -- su espalda, que es lisa, sobresale de la muralla de la fortaleza
+				poner(if n % 2 == 0 then "RiscoA" else "RiscoC", cf * CFrame.new(0, 0, 11.2) * CFrame.Angles(0, math.pi, 0), V(1.05, escala.Y * 1.05, 0.07), TIERRAS.basalto.luz, TIERRAS.basalto.tinte)
+			end
 		end
+		poner(cual, cf * CFrame.new(0, 0, atras), escala, tierraDe(cf.Position))
 	end },
 	-- El templo del Guardián, que se lo está tragando la selva.
 	-- mas: medidas del bloque de roca. Mira hacia -Z.
@@ -355,6 +359,9 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 		Sellos.puerta(poner, cf)
 	end },
 }
+for que, t in Salas.trajes(poner) do
+	TRAJES[que] = t
+end
 
 -- ===== Lo que se cubre =====
 type Guia = {
@@ -1222,7 +1229,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
+		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

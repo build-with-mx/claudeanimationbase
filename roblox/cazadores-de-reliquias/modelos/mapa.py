@@ -945,7 +945,7 @@ J_GUERRA = borde(spr('''
 .OEO..hhQVQPhhPQQhhhh.
 .OFO.hQVQPQSTTSPhSSSSh
 hhhhhhQQPPQSTTSPhSiiSh
-.hih..PP.PQQQQQPhSSiSh
+.hih..PP.PQQQQQPhSiiSh
 .OhO.....PQPPPQP.hSSh.
 .........QQP.PQQ..hh..
 ........hPPP.PPPh.....

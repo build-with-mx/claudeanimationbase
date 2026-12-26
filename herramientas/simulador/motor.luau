@@ -1581,7 +1581,7 @@ function M.ponerModelos(tipos)
 				local t = tam[pieza]
 				local caja, p = crear("Model", pieza .. "_Node"), crear("MeshPart", pieza)
 				p.Size = if t then v3(t[1], t[2], t[3]) else v3(2, 2, 2)
-				if t then p.MeshId = "malla:" .. tipo .. "/" .. pieza end
+				if t then p.d.p.MeshId = "malla:" .. tipo .. "/" .. pieza end -- directo: un juego encendido no puede escribirla (ver permisos.luau)
 				p.Material = Enum.Material.Plastic
 				crear("SurfaceAppearance").Parent = p
 				p.Parent = caja

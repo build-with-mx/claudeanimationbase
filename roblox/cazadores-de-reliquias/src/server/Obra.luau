@@ -269,14 +269,14 @@ function Obra.estandarte(cf: CFrame, tela: Color3, dibujo: Color3)
 	end
 end
 
-function Obra.cadena(a: Vector3, b: Vector3, cuelga: number)
+function Obra.cadena(a: Vector3, b: Vector3, cuelga: number, color: Color3?)
 	local n = 9
 	local antes = a
 	for i = 1, n do
 		local f = i / n
 		local p = a:Lerp(b, f) - Vector3.new(0, math.sin(f * math.pi) * cuelga, 0)
 		local largo = (p - antes).Magnitude
-		Obra.adorno(Obra.pieza("Cadena", Vector3.new(if i % 2 == 0 then 1.8 else 0.7, if i % 2 == 0 then 0.7 else 1.8, largo * 1.05), CFrame.lookAt(antes:Lerp(p, 0.5), p), Color3.fromRGB(52, 48, 50), Enum.Material.CorrodedMetal))
+		Obra.adorno(Obra.pieza("Cadena", Vector3.new(if i % 2 == 0 then 1.8 else 0.7, if i % 2 == 0 then 0.7 else 1.8, largo * 1.05), CFrame.lookAt(antes:Lerp(p, 0.5), p), color or Color3.fromRGB(52, 48, 50), Enum.Material.CorrodedMetal))
 		antes = p
 	end
 end

@@ -694,15 +694,14 @@ def sello_espada():
 def sello_lanza():
     X, Y, r, t = _s()
     ax, ay = np.abs(X), np.abs(Y)
-    hoja = poligono(X, Y, [(0, -24.5), (7, -6), (3, 2.2), (-3, 2.2), (-7, -6)])
+    hoja = poligono(X, Y, [(0, -25), (8.2, -7), (4.6, 0.6), (0, 3), (-4.6, 0.6), (-8.2, -7)])       # sin barra atravesada: con ella parece una cruz
     pon(t, hoja, C)
     pon(t, orilla(hoja, True), W)
     pon(t, (ax < 1) & (Y > -21) & (Y < 2), W)                         # nervio
-    pon(t, caja(ax, Y, 0, 2, 2, 6), W)                                # cubo
-    pon(t, caja(ax, Y, 0, 8, 6, 8), W)                                # alas
-    pon(t, caja(ax, Y, 7, 8, 8, 10), W)
-    pon(t, caja(ax, Y, 0, 1, 8, 20), W)                               # asta
-    pon(t, rombo(X, Y, 0, 21.5, 3), W)
+    pon(t, caja(ax, Y, 0, 1, 2, 24), W)                               # asta
+    borla = poligono(X, Y, [(0, 3), (2.6, 4.5), (3.4, 8), (7.4, 17), (4.6, 15.6), (3.6, 19), (0, 15), (-3.6, 19), (-4.6, 15.6), (-7.4, 17), (-3.4, 8), (-2.6, 4.5)])
+    pon(t, borla, C)                                                  # la borla, con sus hilos
+    pon(t, borla & ((np.abs(ax - 2.5 - np.clip(Y - 8, 0, 9) * 0.32) < 0.6) | (Y < 6)), W)
     for cx, cy in ((20, 0), (15, -15), (15, 15), (13, 4)):
         pon(t, rombo(ax, Y, cx, cy, 2.6 if cx > 13 else 1.6), W if cx > 13 else C)
     pon(t, (r >= 28) & (r < 30), W)
@@ -783,18 +782,24 @@ def sello_arco():
 
 @fx("FxSelloSombra", "grande", familia="Sombra")
 def sello_sombra():
+    """La luna negra: su corona son once lenguas derechas y disparejas (brazos torcidos hacia un mismo lado parecerían otra cosa)."""
     X, Y, r, t = _s()
-    th = np.arctan2(Y, X)
-    f = ((th - 0.075 * (r - 11)) * 8 / (2 * PI)) % 1.0                              # ocho tentáculos que se enroscan
-    dist = np.abs(f - 0.5) * (2 * PI * r / 8)
-    w = 2.3 - 1.5 * np.clip((r - 11) / 13.0, 0, 1)
-    ten = (dist < w) & (r >= 12.5) & (r < 25)
-    pon(t, ten, C)
-    pon(t, ten & (r < 19), W)
-    pon(t, (r >= 7.6) & (r < 9.8), W)                                               # el eclipse
-    pon(t, disco(X, Y, 0, 0, 7.6) & ~disco(X, Y, 2.6, -2.6, 7.8), M)
-    pon(t, rombo(X, Y, 0, 0, 1.3, 4.2), W)                                           # la pupila
-    pon(t, (r >= 28) & (r < 30) & (np.cos(8 * th - 0.075 * 17 * 8 + PI) > -0.55), W)
+    n = 11
+    th = np.arctan2(Y, X) + PI / 2 + PI / n
+    k = np.floor(th * n / (2 * PI)).astype(int) % n
+    f = np.abs((th * n / (2 * PI)) % 1.0 - 0.5) * (2 * PI * np.minimum(r, 14) / n)
+    largo = np.array([25.4, 18.5, 22.5, 17.5, 23.6, 19.5, 21.0, 24.6, 17.0, 22.0, 18.0])[k]
+    len_ = (r >= 11.6) & (r < largo) & (f < 3.4 * np.clip(1 - (r - 11.6) / (largo - 11.6), 0, 1) ** 0.8 + 0.25)
+    pon(t, len_, C)
+    pon(t, len_ & ~ero(len_, True), W)
+    pon(t, (r >= 8.6) & (r < 10.8), W)                                               # el aro del eclipse
+    pon(t, disco(X, Y, 0, 0, 8.6) & ~disco(X, Y, 2.8, -2.8, 8.8), M)
+    pon(t, rombo(X, Y, 0, 0, 1.6, 5.0), W)                                           # la pupila
+    corte = np.zeros(X.shape, bool)
+    for a in (0.55, 1.75, 2.5, 3.6, 4.35, 5.5, 6.1):                                 # el aro de afuera, roto en siete pedazos disparejos
+        d = (np.arctan2(Y, X) - a + PI) % (2 * PI) - PI
+        corte |= np.abs(d) < 0.085
+    pon(t, (r >= 28) & (r < 30) & ~corte, W)
     return _sello(t)
 
 
@@ -813,8 +818,7 @@ def sello_cosmos():
     _lleno(t, pl & ((V < 0) | ~an), M, W)
     pon(t, pl & ~an & ((np.abs(V + 4.5) < 1) | (np.abs(V - 5) < 1)) & ero(pl, True, 1), C)      # bandas
     for cx, cy, L in ((-17, -15, 3), (18, 13, 3), (15, -18, 1), (-15, 16, 1), (-21, 3, 1), (21, -4, 1)):
-        m = (np.abs(X - cx) + np.abs(Y - cy) <= L + 0.2) & ((np.abs(X - cx) < 1) | (np.abs(Y - cy) < 1))
-        pon(t, m, W if L > 1 else C)
+        pon(t, rombo(X, Y, cx, cy, 2.6 if L > 1 else 1.4), W if L > 1 else C)
     u, v = _gajo(X, Y, 12, 0)
     pon(t, (r >= 28) & (r < 30), W)
     pon(t, (u > 25.4) & (u < 28.5) & (v < 1.0), W)                                   # rayitas de reloj
@@ -834,7 +838,8 @@ def sello_engrane():
     pon(t, (r >= 8.6) & (r < 11.4), W)                                               # engrane de adentro
     pon(t, (u8 >= 10.5) & (u8 < 14.6) & (v8 < 2.2), W)
     pon(t, (r >= 2.6) & (r < 4.8), W)                                                # eje
-    pon(t, (np.minimum(ax, ay) < 1) & (r >= 4.8) & (r < 9), C)                       # rayos
+    u5, v5 = _gajo(X, Y, 5, -PI / 2)
+    pon(t, (v5 < 1) & (r >= 4.8) & (r < 9), C)                                       # cinco rayos: cuatro harían una cruz dentro de un aro
     u8b, v8b = _gajo(X, Y, 8, PI / 8)
     pon(t, rombo(u8b, v8b, 17, 0, 1.7), C)                                           # remaches
     return _sello(t)
@@ -842,19 +847,38 @@ def sello_engrane():
 
 @fx("FxSelloGuerra", "grande", familia="Guadana")
 def sello_guerra():
+    """El yelmo del Señor de la Guerra: sus cuernos rompen un aro de trece púas disparejas. Nunca una cruz: dentro de un aro es un símbolo de odio."""
     X, Y, r, t = _s()
-    ax, ay = np.abs(X), np.abs(Y)
-    u, v = _gajo(X, Y, 16, 0)
-    pon(t, (r >= 23) & (r < 25.2), W)                                                # aro del escudo, con picos hacia afuera
-    pon(t, (u >= 25) & (u < 30.6) & (v < (30.6 - u) * 0.5), W)
-    esc = poligono(X, Y, [(-9.2, -10.2), (9.2, -10.2), (9.2, 2), (0, 13.6), (-9.2, 2)])
-    _lleno(t, esc, M, W, 2)
-    pon(t, esc & (((ax < 1) & (Y > -8) & (Y < 10)) | ((np.abs(Y + 3) < 1) & (ax < 7))), W)       # cruz
-    for v0 in (13.5, 17.5):
-        pon(t, (np.abs(ax - v0 - ay) < 0.8) & (ay < 4.2) & (ax < 22), C)             # galones a los lados
-    pon(t, (np.abs(-Y - 14.5 - ax) < 0.8) & (ax < 4.2) & (Y < 0), C)                 # y arriba
-    pon(t, (np.abs(-Y - 18.5 - ax) < 0.8) & (ax < 3.2) & (Y < 0), C)
-    pon(t, rombo(X, Y, 0, 19, 2.2), C)
+    ax = np.abs(X)
+    n = 13
+    th = np.arctan2(Y, X) + PI / 2 + PI / n
+    k = np.floor(th * n / (2 * PI)).astype(int) % n
+    v = np.abs((th * n / (2 * PI)) % 1.0 - 0.5) * (2 * PI / n) * r
+    largo = np.array([30.0, 28.0, 30.6, 29.0, 31.0, 28.6, 30.2, 29.6, 29.0, 31.0, 28.4, 30.4, 28.4])[k]
+    pon(t, (r >= 23.4) & (r < 25.4), W)
+    pon(t, (r >= 25) & (r < largo) & (v < (largo - r) * 0.62), W)
+    cuerno = poligono(ax, Y, [(8, -0.5), (15, -1), (20.6, -5), (24, -12.5), (23.4, -25), (18.4, -14.5), (14.4, -9.4), (8, -8.4)])
+    t[dil(cuerno, True, 2)] = 0
+    _lleno(t, cuerno, C, W)
+    for a, b in (((12.6, -10), (13.6, 0)), ((17.6, -13), (21.6, -5))):                # sus dos argollas
+        pon(t, tramo_m(ax, Y, a[0], a[1], b[0], b[1], 1.8) & cuerno, W)
+    for g, l in ((0, 9.6), (24, 9.0), (48, 7.6)):                                     # la cimera, en abanico
+        c, s = np.sin(np.radians(g)), -np.cos(np.radians(g))
+        pon(t, tramo_m(ax, Y, 5 * c, -11 + 5 * s, l * c, -11 + l * s, 2.3), C)
+    casco = poligono(ax, Y, [(-1, -14.6), (4, -13.8), (7.8, -10.6), (9.6, -5), (9.6, 9), (6.6, 17), (-1, 17)])
+    t[dil(casco, True)] = 0
+    pon(t, casco & (Y < 3), M)
+    pon(t, casco & (Y < 1) & ~ero(casco, True), W)
+    pon(t, (ax < 1.1) & (Y > -14.6) & (Y < 3), W)                                     # la costilla de en medio
+    ceja = poligono(ax, Y, [(-1, 2.2), (4, 0.2), (12.4, -5.4), (12.4, -2.4), (5, 3.6), (-1, 6.0)])       # la ceja, en pico
+    t[dil(ceja, True) | (ax > 7) & (ax < 11) & (Y > -1) & (Y < 5)] = 0
+    pon(t, ceja, W)
+    pon(t, poligono(ax, Y, [(2.4, 6.6), (8.0, 3.0), (8.0, 5.6), (4.4, 8.4)]), W)      # los ojos
+    mejilla = poligono(ax, Y, [(10.2, 4.6), (10.2, 9), (7.4, 16.6), (5.4, 19.4), (5.2, 11), (9.0, 7.4)])
+    pon(t, mejilla, C)
+    pon(t, mejilla & ~ero(mejilla, True) & (ax > 6.4), W)
+    pon(t, (Y > 11) & ((ax < 1) & (Y < 18.4) | (np.abs(ax - 3) < 1.1) & (Y < 16.6)), W)       # los colmillos
+    pon(t, (ax < 4.4) & (np.abs(Y - 10) < 1), C)
     return _sello(t)
 
 
@@ -900,7 +924,7 @@ def sello_guadana():
     pon(t, hoja, C)
     pon(t, hoja & ~disco(X, Y, 1, 2, 19.2), W)
     pon(t, orilla(hoja, True), W)
-    pon(t, (np.abs(X - 11) + np.abs(Y - 9) <= 3.2) & ((np.abs(X - 11) < 1) | (np.abs(Y - 9) < 1)), W)       # estrella
+    pon(t, rombo(X, Y, 11, 9, 1.8), W)
     pon(t, rombo(X, Y, 19, 0, 1.6) | rombo(X, Y, 3, 19, 1.6) | rombo(X, Y, 17, 16, 1.2), C)
     pon(t, (r >= 28) & (r < 30) & (np.cos(20 * th) > -0.35), W)                      # aro de cuentas
     pon(t, (r >= 25.3) & (r < 26.3), C)
@@ -925,19 +949,22 @@ def sello_fuego():
 
 @fx("FxSelloRayo", "grande", familia="Rayo")
 def sello_rayo():
+    """Una nube de tormenta con tres rayos disparejos. Nada cruza el aro: un solo rayo que atraviesa un círculo es un símbolo de odio."""
     X, Y, r, t = _s()
-    P = np.array([(7, -29), (-11, 4), (-1, 4), (-9, 29), (12, -6), (2, -6), (14, -29)], float)
-    ray = poligono(X, Y, P)
-    u, v = _gajo(X, Y, 8, 0)
-    th = np.arctan2(Y, X)
-    lejos = ~dil(ray, True, 2)
-    pon(t, (r >= 28) & (r < 30) & lejos, W)
-    pon(t, (u < 28.5) & (u > 24.6) & (v < (u - 24.6) * 0.7) & lejos, W)
-    pon(t, (r >= 21) & (r < 22) & (np.cos(8 * th + PI) > -0.2) & ~dil(ray, True, 3), C)
-    for cx, cy, rr in ((-15, -9, 2.6), (16, 9, 2.6), (-17, 6, 1.5), (18, -6, 1.5)):
+    nube = disco(X, Y, -9.5, -8.5, 5.6) | disco(X, Y, -1.5, -12.2, 8.0) | disco(X, Y, 8.2, -9.6, 6.4) | caja(X, Y, -13, 13, -8.5, -4)
+    nube &= Y < -3.6
+    _lleno(t, nube, M, W, 2)
+    pon(t, (disco(X, Y, -1.5, -12.2, 5.2) & ~disco(X, Y, -0.4, -10.6, 5.2) | disco(X, Y, -9.5, -8.5, 2.8) & ~disco(X, Y, -8.7, -7.4, 2.8)) & nube, C)      # la luz de su lomo
+    for x, y, a, g in ((-9.5, -1.6, 11.5, 0.82), (0.8, -1.6, 21.5, 1.15), (10.0, -1.6, 14.5, 0.9)):       # x, y, largo y grosor
+        P = [(1.8, 0), (-3.4, 0.56), (-0.5, 0.56), (-2.6, 1.0), (3.6, 0.4), (0.9, 0.4), (3.9, 0)]
+        ray = poligono(X, Y, [(x + (u - 0.6) * g, y + v * a) for u, v in P])
+        t[dil(ray, True) & ~ray] = np.minimum(t[dil(ray, True) & ~ray], H)
+        t[ray] = W
+    u, v = _gajo(X, Y, 11, -PI / 2)
+    pon(t, (r >= 28) & (r < 30), W)
+    pon(t, (u < 28.5) & (u > 25.2) & (v < (u - 25.2) * 0.7), W)
+    for cx, cy, rr in ((-18, 6, 2.2), (17.5, 12, 2.2), (-12.5, 17, 1.5), (19.5, -1, 1.5)):
         pon(t, rombo(X, Y, cx, cy, rr), C)
-    pon(t, dil(ray, True) & ~ray, M)
-    t[ray] = W
     return _sello(t)
 
 
@@ -1902,8 +1929,8 @@ def sello_dragon():
     t[15:17, 40:44] = W
     pon(t, r < 4.2, W)                                   # la perla
     pon(t, (r >= 6.6) & (r < 7.6), C)
-    for cx, cy in ((0, -10.5), (0, 10.5), (-10.5, 0), (10.5, 0)):
-        pon(t, rombo(X, Y, cx, cy, 1.6), C)
+    for a in (-90, -18, 54, 126, 198):                                 # cinco: con cuatro parece una mira
+        pon(t, rombo(X, Y, 10.8 * np.cos(np.radians(a)), 10.8 * np.sin(np.radians(a)), 1.7), C)
     pon(t, (r >= 28) & (r < 30), W)
     return _sello(t)
 

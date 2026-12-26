@@ -461,6 +461,8 @@ class ModG(Mod):
                 q0 = E4.reshape(-1, 4, 3)
                 sg = np.sign((np.cross(q0[:, 2] - q0[:, 0], q0[:, 3] - q0[:, 1]) * fuera).sum(1))
                 V = lugar(m, E4)
+                if m["espejo"]:                                             # la otra mano: misma textura, volteada en X
+                    V, sg = V * [-1, 1, 1], -sg
                 q1 = V.reshape(-1, 4, 3)
                 N = np.cross(q1[:, 2] - q1[:, 0], q1[:, 3] - q1[:, 1]) * sg[:, None]
                 N /= np.maximum(1e-9, np.linalg.norm(N, axis=1))[:, None]

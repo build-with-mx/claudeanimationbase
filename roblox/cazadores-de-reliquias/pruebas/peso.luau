@@ -45,7 +45,7 @@ local function cuenta()
 		if #vivas > 0 then
 			local camino, de, ajeno = em.Name, em.Parent, false
 			while de and de ~= M.workspace do -- el paisaje, los cofres y las armas escondidas sueltan sus propias motas: no cuentan
-				ajeno = ajeno or de.Name == "Mapa" or de.Name == "CofreDibujado" or (de.Name == "EnMano" and de.Parent.Name ~= "Ana")
+				ajeno = ajeno or de.Name == "Mapa" or de.Name == "Paisaje" or de.Name == "CofreDibujado" or (de.Name == "EnMano" and de.Parent.Name ~= "Ana")
 				camino, de = `{de.Name}/{camino}`, de.Parent
 			end
 			if de and not ajeno then

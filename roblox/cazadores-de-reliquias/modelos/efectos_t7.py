@@ -110,7 +110,7 @@ CARAS = {
     "Alba": {W: "ff8cb4 f4ead0 ffffff", C: "f8cb4a e0488c d6c6a6", M: "d98f27", H: "8f4a1c 141c5c 8a7672"},
     "Faraon": {W: "fff4b0 96eb5a f0564a ffffff", C: "f8cb4a", M: "d98f27", H: "3d62d8 8f4a1c"},
     "Automata": {W: "ffa028 ffe078 f4d08a ffffff", C: "5cc0a0 d0964c 86d84e", M: "9c6234 2f8478", H: "5a3420 1c4a4a"},
-    "Guerra": {W: "ff7a1e fff4b0 ffd250", C: "f8cb4a 5c4a94 e6dcc0 f0564a", M: "3a2c6a b8aa92 c2263a", H: "1c1638 6e5c5c 6e1426"},
+    "Guerra": {W: "ff7a1e fff4b0 ffd250", C: "f8cb4a d98f27 e6dcc0 f0564a", M: "8f4a1c 5c4a94 b8aa92 c2263a", H: "3a2c6a 1c1638 6e5c5c 6e1426"},
     "Fenix": {W: "fff27a ffdc50 ffb08a ffffff", C: "ff821e f8cb4a d98f27 f0564a", M: "c2263a 8f4a1c", H: "b0301a 6e1426"},
     "Leviatan": {W: "ffffff 6ae8ff 7fd4e0 f8cb4a", C: "2f8cae 5cc0a0 e6dcc0 d98f27 f0564a", M: "1f5a7c 2f8478", H: "12304e 1c4a4a 8f4a1c 6e1426"},
     "Dragon": {W: "baffdf a868ff e2c4ff ffffff", C: "2be0a8 f8cb4a e6dcc0", M: "17a07c b8aa92 d98f27", H: "0d5a55 6e5c5c 8f4a1c"},

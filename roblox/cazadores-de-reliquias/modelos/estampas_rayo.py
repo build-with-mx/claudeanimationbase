@@ -234,7 +234,7 @@ def _(L, i, t):
     brasas(L, t, 4, 24, 60, O, 0, L.n / 2, cae=0)
 
 
-@estampa("EstRayoSello", modo="fija", n=128, amplia=4, nota="el sello del trueno: un rayo entre dos aros con símbolos de las ruinas, visto desde arriba")
+@estampa("EstRayoSello", modo="fija", n=128, amplia=4, nota="el sello del trueno: una nube con tres rayos entre dos aros con símbolos de las ruinas, visto desde arriba")
 def _(L, i, t):
     x, y = L.X, L.Y - L.n / 2
     r, a = np.hypot(x, y), np.arctan2(y, x)
@@ -249,33 +249,47 @@ def _(L, i, t):
         tira(L, p, [0.9, 0.8, 0.8, 0], 2, O)
     aro(55, 57, 4); aro(53.4, 55, 2, O); aro(52, 53.4, 5)
     aro(37.6, 38.8, 5); aro(36.0, 37.6, 2, O); aro(34.2, 36.0, 4)
-    for j in range(8):
-        q = (j + 0.5) / 8 * 2 * np.pi
+    for j in range(7):  # siete rayas entre los aros: con cuatro u ocho se arma una cruz
+        q = np.pi / 2 + (j + 0.5) / 7 * 2 * np.pi
         u, v = x * np.cos(q) + y * np.sin(q) - 45.4, -x * np.sin(q) + y * np.cos(q)
         si, sj = np.floor(v / 1.35 + 3.5).astype(int), np.floor(u / 1.35 + 3.5).astype(int)
         ok = (si >= 0) & (si < 7) & (sj >= 0) & (sj < 7)
-        L.pon(ok & (SIGNOS[(j * 3 + 1) % 8][np.clip(sj, 0, 6), np.clip(si, 0, 6)] == 1), 3, E)
-        c = j / 8 * 2 * np.pi
+        L.pon(ok & (SIGNOS[(1, 4, 7, 2, 0, 3, 6)[j]][np.clip(sj, 0, 6), np.clip(si, 0, 6)] == 1), 3, E)
+        c = np.pi / 2 + j / 7 * 2 * np.pi
         for w, tono, e in ((1.4, 4, E), (0.6, 3, O)):
             linea(L, (np.cos(c) * 38, L.n / 2 + np.sin(c) * 38), (np.cos(c) * 53, L.n / 2 + np.sin(c) * 53), w, w, tono, e)
-    for j in range(8):  # rayitos del aro hacia el centro
-        q = (j + 0.5) / 8 * 2 * np.pi
+    for j in range(9):  # rayitos del aro hacia el centro
+        q = (j + 0.5) / 9 * 2 * np.pi - np.pi / 2
         c = np.array((np.cos(q), np.sin(q)))
-        chispazo(L, quebrado((0, L.n / 2) + c * 34, (0, L.n / 2) + c * 23, 2, 2.6, 40 + j), 0.8)
-    # el rayo del centro, de una pieza
-    zig = [(3.6, 19), (-8.6, -2), (-1.2, -0.6), (-5, -19), (9.2, 3), (1.2, 1.8)]
-    dentro = np.zeros_like(r, bool)
-    for k in range(6):
-        (xa, ya), (xb, yb) = zig[k], zig[(k + 1) % 6]
-        dentro ^= ((ya > y) != (yb > y)) & (x < (xb - xa) * (y - ya) / (yb - ya + 1e-9) + xa)
-    borde = np.zeros_like(dentro)
-    for dy in range(-2, 3):
-        for dx in range(-2, 3):
-            if dx * dx + dy * dy <= 5:
-                borde |= np.roll(np.roll(dentro, dy, 0), dx, 1)
-    L.pon(borde, 4, E)
-    L.pon(dentro, 1, O)
-    L.pon(dentro & (x + y * 0.35 > 0.8), 2, O)
+        chispazo(L, quebrado((0, L.n / 2) + c * 34, (0, L.n / 2) + c * 26, 2, 2.2, 40 + j), 0.7)
+
+    def gorda(m, k):
+        s = np.zeros_like(m)
+        for dy in range(-k, k + 1):
+            for dx in range(-k, k + 1):
+                if dx * dx + dy * dy <= k * k + 1:
+                    s |= np.roll(np.roll(m, dy, 0), dx, 1)
+        return s
+    # la nube de tormenta y sus tres rayos (uno solo dentro de un aro es un símbolo de odio)
+    nube = np.zeros_like(r, bool)
+    for cx, cy, q in ((-8.5, 8.6, 6.2), (0.5, 12, 8.6), (9.5, 8.4, 5.8)):
+        nube |= np.hypot(x - cx, y - cy) < q
+    nube = (nube | ((np.abs(x) < 13) & (y < 8))) & (y > 3.6)
+    L.pon(gorda(nube, 2), 5, E)
+    L.pon(nube, 4, E)
+    L.pon(nube & (np.roll(np.roll(nube, 3, 0), -3, 1)), 3, E)
+    for cx, cy, q in ((-9, 9.4, 4.6), (-0.5, 13.2, 6.4), (8.8, 9.4, 4.0)):
+        L.pon(nube & (np.hypot(x - cx, y - cy) < q), 2, E)
+        L.pon(nube & (np.hypot(x - cx + 1.2, y - cy - 1.2) < q * 0.52), 1, E)
+    for cx, largo, g in ((-9.0, 13, 0.9), (0.8, 22, 1.25), (10.0, 16, 1.0)):
+        zig = [(cx + a * g, 2.6 - b * largo) for a, b in ((1.4, 0), (-3.4, 0.54), (-0.6, 0.54), (-2.4, 1), (3.4, 0.4), (0.8, 0.4), (3.6, 0))]
+        dentro = np.zeros_like(r, bool)
+        for k in range(len(zig)):
+            (xa, ya), (xb, yb) = zig[k], zig[(k + 1) % len(zig)]
+            dentro ^= ((ya > y) != (yb > y)) & (x < (xb - xa) * (y - ya) / (yb - ya + 1e-9) + xa)
+        L.pon(gorda(dentro, 1), 4, E)
+        L.pon(dentro, 1, O)
+        L.pon(dentro & ~np.roll(dentro, -1, 1), 2, O)
     L.contorno(E, 6)
 
 

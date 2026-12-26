@@ -1032,8 +1032,8 @@ def ef_alba(D):
 def torre_alba(w, h, variante=0, espada=False):
     """Torre rota en silueta. 1 cuerpo, 2 luz (orilla izquierda), 5 sombra, 3 ventana, 6 espada, 7 filo de la espada."""
     he = 36 if espada else 0
-    m = np.zeros((h + he, w + 14), dtype=np.int64)
-    x0 = 7
+    m = np.zeros((h + he, w + 20), dtype=np.int64)
+    x0 = 10
     m[he:, x0:x0 + w] = 1
     m[he:, x0] = 2
     if w >= 9:
@@ -1061,50 +1061,54 @@ def torre_alba(w, h, variante=0, espada=False):
         yy, xx = he + dy, x0 + dx
         if 0 <= yy and xx + n <= m.shape[1] and espada is False:
             m[yy:yy + n, xx:xx + n] = 1
-    if espada:                                        # espada enorme clavada en la punta, un poco ladeada
-        cx = x0 + w // 2 - 2
-        for j in range(he + 12):
-            x = cx + (he + 12 - j) // 8
-            if j < 4:
-                m[j, x - 1:x + 4] = 6                 # pomo
-                m[j, x - 1] = 7
-            elif j < 11:
-                m[j, x:x + 3] = 6                     # empuñadura
-            elif j < 14:
-                m[j, x - 7:x + 10] = 6                # guarda
-                m[j, x - 7] = 7
-                if j == 11:
-                    m[j, x - 7:x + 10] = 7
-            else:
-                m[j, x - 1:x + 4] = 6                 # hoja
-                m[j, x - 1] = 7
-                m[j, x + 3] = 5
-        m[13, x0 + w // 2 - 9:x0 + w // 2 - 7] = 0
-        m[13, x0 + w // 2 + 8:x0 + w // 2 + 10] = 0
+    if espada:                                        # un espadón enorme clavado en la punta, ladeado
+        e = arma_alba(he + 12, "espadon", 11)[:, :m.shape[1] - 4]
+        d = m[:he + 12, 4:4 + e.shape[1]]
+        d[e > 0] = np.array([0, 6, 7, 5])[e[e > 0]]
     return m
 
 
-def espadon_alba(h, lado=1, ancho=3):
-    """Espada gigante hincada en las nubes, ladeada. 1 cuerpo, 2 filo de luz."""
-    w = h // 2 + 16
-    m = np.zeros((h, w), dtype=np.int64)
-    g = max(4, ancho + 2)
-    for j in range(h):
-        x = 8 + (h - j) // 4
-        if j < 3:
-            m[j, x - 1:x + ancho + 1] = 1
-        elif j < 3 + g + 1:
-            m[j, x:x + ancho] = 1
-            if ancho > 2:
-                m[j, x + ancho - 1] = 0
-        elif j < 3 + g + 3:
-            m[j, x - g:x + ancho + g] = 1
-            if j == 3 + g + 1:
-                m[j, x - g:x + ancho + g] = 2
-        else:
-            m[j, x:x + ancho] = 1
-            m[j, x] = 2
-    return m if lado > 0 else m[:, ::-1]
+def arma_alba(h, tipo, giro):
+    """Silueta de un arma gigante hincada en las nubes, siempre ladeada (derecha y con la guarda recta, de lejos parecía una cruz).
+    1 cuerpo, 2 filo de luz, 3 sombra."""
+    g = math.radians(giro)
+    jj, ii = np.mgrid[0:h, 0:int(h * math.tan(g)) + 20]
+    x, y = ii + 0.5 - 9, h - jj - 0.5
+    u, v = x * math.sin(g) + y * math.cos(g), x * math.cos(g) - y * math.sin(g)      # a lo largo, desde el pie; y a lo ancho
+    largo = h / math.cos(g) - 1.5
+    m = np.zeros(jj.shape, dtype=np.int64)
+    if tipo == "espadon":                             # hoja ancha con canal, guarda de alas que suben hacia el puño
+        a, u0, n = max(1.9, h / 15), largo * 0.66, np.abs(v)
+        m[(u < u0) & (n <= a)] = 1
+        m[(u < u0) & (n <= a) & (v > a - 1.1)] = 3
+        m[(u < u0 - 3) & (n < 0.55)] = 3
+        m[(u < u0) & (n <= a) & (v < 1 - a)] = 2
+        alza = u - u0 - 0.5 * (n - a)
+        ala = (n > a - 1) & (n < a * 3.1) & (alza > -0.4) & (alza < 3.4 - 0.22 * (n - a))
+        m[ala | ((n <= a) & (u >= u0) & (u < u0 + 2.6))] = 1
+        m[ala & (alza > 2.3 - 0.22 * (n - a))] = 2
+        m[(n < a * 0.55) & (u >= u0 + 2.6) & (u < largo * 0.93)] = 3
+        m[(n < a * 0.95) & (u >= largo * 0.93) & (u < largo)] = 2
+    elif tipo == "sable":                             # hoja curva, sin guarda que se cruce; el puño con su cordón
+        w = v + h * 0.2 * (u / largo) ** 2 - h * 0.05
+        a, u0 = max(1.8, h / 17), largo * 0.68
+        m[(u < u0) & (np.abs(w) <= a)] = 1
+        m[(u < u0) & (np.abs(w) <= a) & (w < 1 - a)] = 2
+        m[(u < u0) & (np.abs(w) <= a) & (w > a - 1.1)] = 3
+        m[(u >= u0) & (u < u0 + 1.7) & (np.abs(w) <= a + 1.3)] = 2
+        pu = (u >= u0 + 1.7) & (u < largo) & (np.abs(w) <= a * 0.72)
+        m[pu] = np.where((u[pu] // 2) % 2 == 0, 1, 3)
+    else:                                             # lanza con la punta ancha y su banderín roto
+        m[(np.abs(v) <= 0.95) & (u < largo * 0.82)] = 1
+        t = (u - largo * 0.86) / (largo * 0.14)
+        punta = np.abs(v) <= h * 0.075 * np.where(t < 0, 1 + t * 2.4, 1 - t)
+        m[punta & (t > -0.4) & (t < 1)] = 1
+        m[punta & (t > -0.4) & (t < 1) & (v < -0.3)] = 2
+        caida = largo * 0.76 - u
+        tela = (v > 0.9) & (caida > 0.32 * v + np.sin(v * 0.8)) & (caida < h * 0.19 - 0.1 * v + np.sin(v * 0.8)) & (v < h * 0.34 - (caida * 1.7) % 4)
+        m[tela] = 1
+        m[tela & (caida < 0.32 * v + np.sin(v * 0.8) + 1.4)] = 2
+    return m
 
 
 LUNA_ALBA = np.array([[0, 0, 1, 1, 1, 0, 0, 0],
@@ -1207,13 +1211,13 @@ def pinta_alba(L, sellos=True):
                7: mezcla(cu, hx("#FFF6D8"), 0.85)}
         sello(L, cara, cx, pie - m.shape[0] // 2, m, col)
 
-    def espadon(cara, cx, pie, h, lado, ancho, lej):
+    def arma(cara, cx, pie, h, lado, tipo, lej):
         az = {"Lf": 0, "Bk": 90, "Rt": 180, "Ft": 270}[cara] + math.atan((cx - 128) / 128.0) / G
         w_ = lado_sol(az)
         hz = mezcla(hx(BRUMA_NOCHE), hx(BRUMA_SOL), w_)
         cu = mezcla(mezcla(hx("#5E5AA8"), hx("#B596CC"), w_), hz, lej)
-        m = espadon_alba(h, lado, ancho)
-        sello(L, cara, cx, pie - h // 2, m, {1: cu, 2: mezcla(cu, hx("#FFF6D8"), 0.55)})
+        m = arma_alba(h, tipo, {"espadon": 19, "sable": 24, "lanza": 15}[tipo])[:, ::lado]
+        sello(L, cara, cx, pie - h // 2, m, {1: cu, 2: mezcla(cu, hx("#FFF6D8"), 0.55), 3: mezcla(cu, hx("#34347E"), 0.25)})
 
     def isla_alba(cara, cx, cy, variante, espejo, lej):
         az = {"Lf": 0, "Bk": 90, "Rt": 180, "Ft": 270}[cara] + math.atan((cx - 128) / 128.0) / G
@@ -1226,11 +1230,11 @@ def pinta_alba(L, sellos=True):
 
     # qué siluetas se pintan después de cada fila (así las olas de más cerca les tapan el pie)
     siluetas = {
-        1: [lambda: espadon("Ft", 236, 139, 30, 1, 2, 0.62), lambda: espadon("Bk", 60, 138, 26, -1, 2, 0.55)],
+        1: [lambda: arma("Ft", 234, 139, 30, 1, "lanza", 0.62), lambda: arma("Bk", 60, 138, 28, -1, "sable", 0.55)],
         2: [lambda: torre("Lf", 164, 146, 12, 46, 1, False, 0.42), lambda: torre("Bk", 118, 146, 11, 40, 2, False, 0.35),
-            lambda: espadon("Rt", 196, 142, 40, 1, 3, 0.5), lambda: espadon("Lf", 226, 141, 34, -1, 3, 0.55)],
+            lambda: arma("Rt", 196, 143, 44, 1, "sable", 0.5), lambda: arma("Lf", 226, 142, 38, -1, "espadon", 0.55)],
         3: [lambda: torre("Ft", 92, 150, 18, 62, 0, True, 0.2), lambda: torre("Rt", 78, 150, 15, 54, 2, False, 0.22),
-            lambda: espadon("Ft", 30, 146, 46, -1, 3, 0.42)],
+            lambda: arma("Ft", 30, 147, 50, -1, "lanza", 0.42)],
     }
     if sellos:
         isla_alba("Lf", 60, 92, 1, False, 0.35)

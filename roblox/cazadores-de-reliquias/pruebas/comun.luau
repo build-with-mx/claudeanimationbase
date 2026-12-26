@@ -334,7 +334,7 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Hitos", "Rio", "Roja", "Gigantes", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
+	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
 		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end

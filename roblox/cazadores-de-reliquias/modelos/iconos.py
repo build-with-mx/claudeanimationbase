@@ -1510,22 +1510,30 @@ def _(L):
     L.p(rect(15, 10, 16, 17), 'cobre', 1)
     L.px([(20, 6), (21, 6), (9, 26)], 'verde', 2)
 
-@icono('JefeGuerra')         # yelmo con cuernos y ojos naranjas
+@icono('JefeGuerra')         # yelmo con cuernos, ceja de oro en «V» y ojos naranjas (sin nariguera larga: con la banda hacía una cruz)
 def _(L):
-    cu = poli((7, 12), (3, 9), (2, 3), (4, 2), (6, 7), (10, 9))
+    cu = poli((8, 13), (3, 10), (2, 3), (4, 2), (6, 7), (11, 9))
     L.p(cu, 'hueso', 'b'); L.p(espejo(cu), 'hueso', 'b')
-    L.p(rect(14, 2, 17, 9), 'rojo', 'b')
-    y = poli((8, 7), (23, 7), (26, 12), (26, 24), (20, 29), (11, 29), (5, 24), (5, 12))
+    for x0, x1, y0 in ((9, 12, 5), (19, 22, 5), (13, 18, 2)):   # penacho de tres mechones
+        L.p(rect(x0, y0, x1, 9), 'rojo', 'b', cont=True)
+    y = poli((9, 7), (22, 7), (26, 12), (26, 23), (21, 29), (10, 29), (5, 23), (5, 12))
     L.p(y, ['1c1638', '3a2c6a', '5c4a94', '8a78c0'], 'b', cont=True)
-    L.p(rect(5, 13, 26, 14) & y | rect(14, 7, 17, 29) & y, 'oro', 2)
-    L.p(rect(15, 8, 16, 28), 'oro', 3)
-    L.p(poli((7, 16), (13, 17), (13, 20), (8, 19)) | poli((24, 16), (18, 17), (18, 20), (23, 19)), 'negro', 0)
+    ceja = poli((5, 10), (15.5, 15), (26, 10), (26, 14), (15.5, 19.4), (5, 14)) & y
+    L.oscuro(dil(ceja, True) & y)
+    L.p(ceja, 'oro', 'b')
+    L.p(rect(14, 14, 17, 17), 'rojo', 2, cont=True)
     nar = ['c83c14', 'ff7a1e', 'ffd250', 'ffffff']
-    L.p(poli((8, 17), (12, 18), (12, 19), (9, 18.4)) | poli((23, 17), (19, 18), (19, 19), (22, 18.4)), nar, 1)
-    L.px([(11, 18), (20, 18)], nar[2])
-    for x in (9, 12, 19, 22):
-        L.oscuro(rect(x, 23, x, 27))
-    L.p(rect(5, 24, 6, 25) | rect(25, 24, 26, 25), 'oro', 2)
+    ojo = poli((7, 17), (13, 20), (13, 21.4), (8, 20))
+    for m in (ojo, espejo(ojo)):
+        m = m & ~dil(ceja)
+        L.oscuro(dil(m) & y & ~ceja)
+        L.p(m, nar, 1)
+    L.px([(9, 20), (10, 20), (22, 20), (21, 20)], nar[2])
+    L.oscuro(rect(10, 24, 21, 28) & y)
+    for x in (11, 14, 17, 20):
+        L.p(rect(x, 24, x, 27) & y, nar, 1)
+        L.px([(x, 25)], nar[2])
+    L.p((rect(5, 23, 7, 24) | rect(24, 23, 26, 24)) & y, 'oro', 2)
 
 @icono('JefeFenix')          # cabeza de fénix en llamas
 def _(L):
