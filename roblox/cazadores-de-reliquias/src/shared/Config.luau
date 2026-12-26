@@ -91,6 +91,15 @@ Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion
 -- A éstas no se llega caminando. Cada pantalla las viste y trae su cielo hasta que te acercas a su entrada (client/Paisaje).
 Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo, Config.Cima, Config.Atrio }
 
+-- Cómo se cruza a cada lugar apartado, por el clima de su zona. `por`: qué viaje es (cada uno se ve distinto, ver Cliente); `a`: adónde regresa.
+Config.Cruces = {
+	Fundicion = { jefe = "JefeAutomata", va = "Bajar", que = "La Fundición Hundida", regresa = "Subir", por = "Elevador" },
+	Nido = { jefe = "JefeFenix", va = "Tocar", que = "La Pluma Eterna", regresa = "Volver", por = "Pluma" },
+	Abismo = { jefe = "JefeLeviatan", va = "Sumergirte", que = "El Barco Encallado", regresa = "Salir a flote", por = "Marea" },
+	Cima = { jefe = "JefeDragon", va = "Tocarla", que = "La Campana Dormida", regresa = "Bajar a la selva", por = "Campana" },
+	Atrio = { jefe = "JefeDios", va = "Cruzar", que = "La Puerta de los Ocho Sellos", regresa = "Volver", por = "Sellos", a = "El refugio" },
+} :: { [string]: { jefe: string, va: string, que: string, regresa: string, por: string, a: string? } }
+
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
 export type Clima = {
@@ -307,6 +316,29 @@ Config.Enemigos = {
 		},
 	},
 } :: { [string]: InfoEnemigo }
+-- Dónde viven los chicos. Entre más lejos del refugio, más fuertes. Al oeste, los del Faraón; al este, los del Señor de la Guerra.
+-- Los construye server/Campamentos y los enseña el mapa del menú. `giro`: hacia dónde da su frente: los senderos entran por el frente o por
+-- los lados, y su espalda queda libre para lo grande.
+Config.Campamentos = {
+	{ tipo = "Saqueador", x = -50, z = -174, cuantos = 4, giro = -170 },
+	{ tipo = "Saqueador", x = 48, z = -146, cuantos = 4, giro = -175 },
+	{ tipo = "Centinela", x = 56, z = -219, cuantos = 3, giro = 0 },
+	{ tipo = "Centinela", x = -114, z = -160, cuantos = 3, giro = -21 },
+	{ tipo = "Centinela", x = 127, z = -196, cuantos = 3, giro = 58 },
+	{ tipo = "Espiritu", x = -52, z = -324, cuantos = 3, giro = 20 },
+	{ tipo = "Espiritu", x = 50, z = -406, cuantos = 3, giro = -15 },
+	{ tipo = "Centinela", x = -48, z = -412, cuantos = 3, giro = -31 },
+	{ tipo = "Momia", x = -126, z = -306, cuantos = 4, giro = -31 },
+	{ tipo = "Chacal", x = -154, z = -416, cuantos = 3, giro = -109 },
+	{ tipo = "Esqueleto", x = 118, z = -314, cuantos = 4, giro = -106 },
+	{ tipo = "Brujo", x = 148, z = -376, cuantos = 3, giro = 76 },
+	-- zona roja
+	{ tipo = "Saqueador", x = 82, z = 192, cuantos = 3, giro = 32 },
+	{ tipo = "Centinela", x = -84, z = 192, cuantos = 3, giro = -58 },
+	{ tipo = "Esqueleto", x = -116, z = 384, cuantos = 4, giro = -54 },
+	{ tipo = "Brujo", x = 116, z = 386, cuantos = 3, giro = 53 },
+} :: { { tipo: string, x: number, z: number, cuantos: number, giro: number } }
+
 Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios" }
 
 -- Los sellos que cierran la puerta del último: uno por cada otro jefe, en el orden de su disco. `tono`: de qué color brilla lo suyo (client/Pixel).
@@ -599,7 +631,7 @@ Config.Misiones = {
 	{ id = "leviatan", texto = "Nivel 30: entra al barco encallado y derrota al Leviatán", objetivo = "EntradaAbismo" },
 	{ id = "dragon", texto = "Nivel 36: toca la campana dormida y derrota al Dragón de Jade", objetivo = "EntradaCima" },
 	{ id = "dios", texto = "Nivel 45: abre la Puerta de los Ocho Sellos y derrota al Dios Olvidado", objetivo = "EntradaAtrio" },
-	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
+	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Mapa → Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).

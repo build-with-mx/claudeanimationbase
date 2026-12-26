@@ -463,6 +463,7 @@ for _, k in { "Parent", "Character", "PrimaryPart", "Adornee", "CurrentCamera", 
 local BLANCO = c3(1, 1, 1)
 local function sec(...) return setmetatable({ ... }, { __type = "Secuencia" }) end
 local POR_CLASE = {
+	PathfindingModifier = function(p) p.Label, p.PassThrough = "", false end,
 	BasePart = function(p)
 		p.CFrame, p.Size, p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyLinearVelocity = CFrame.new(), v3(4, 1.2, 2), 0, false, true, true, v3()
 		p.Shape, p.Color, p.Material = Enum.PartType.Block, c3(0.64, 0.64, 0.65), Enum.Material.Plastic
@@ -1248,6 +1249,34 @@ local function armarRejilla(raiz) -- una por cada carpeta que alguien pide revis
 end
 function M.mapaCambio() rejillas = {} end -- llamar si una prueba pone o quita paredes a media partida
 M.rayosLanzados = 0
+-- Buscador de caminos: aquí va derecho y a ras del suelo. Una prueba puede cambiar M.ruta por la suya (nil: no hay por dónde).
+M.caminosPedidos = 0
+function M.ruta(a, b)
+	local va = v3(b.X - a.X, 0, b.Z - a.Z)
+	local n = math.max(1, math.ceil(va.Magnitude / 4))
+	local t = {}
+	for i = 0, n do
+		local f = i / n
+		t[i + 1] = v3(a.X + va.X * f, 0, a.Z + va.Z * f)
+	end
+	return t
+end
+servicio("PathfindingService")
+met.PathfindingService = { CreatePath = function(_, como)
+	local c, puntos = { Status = Enum.PathStatus.NoPath }, {}
+	function c.ComputeAsync(_, a, b)
+		task.wait(0.05)
+		M.caminosPedidos += 1
+		puntos = M.ruta(a, b, como) or {}
+		c.Status = if #puntos > 0 then Enum.PathStatus.Success else Enum.PathStatus.NoPath
+	end
+	function c.GetWaypoints()
+		local t = {}
+		for i, p in puntos do t[i] = { Position = p, Action = Enum.PathWaypointAction.Walk, Label = "" } end
+		return t
+	end
+	return c
+end }
 met.Workspace = {
 	GetServerTimeNow = function() return M.HORA0 + T end,
 	BulkMoveTo = function(_, ps, cs) for i, p in ps do if p.d.lado == nil and deCliente() then p.CFrame = cs[i] else p.d.p.CFrame = cs[i] end end end,
@@ -1264,7 +1293,7 @@ met.Workspace = {
 		for s = 0, pasos do
 			local k = math.floor((o.X + d.X * s / pasos) / CELDA) * 10000 + math.floor((o.Z + d.Z * s / pasos) / CELDA)
 			for _, rejilla in suyas do for _, info in rejilla[k] or {} do
-				if not visto[info] then
+				if not visto[info] and not (params.RespectCanCollide and not info.p.d.p.CanCollide) then
 					visto[info] = true
 					local lo, ld = info.inv * o, rotar(info.inv, d)
 					local t0, t1, por = -math.huge, math.huge, "Y"

@@ -971,7 +971,7 @@ function Interfaz.requisitos(id: string)
 	end)
 end
 
--- ===== Flecha de misión =====
+-- ===== Flecha de misión ===== (o, si pediste que te guíen a un lugar, la suya: turquesa)
 local flecha = Instance.new("BillboardGui")
 flecha.Name = "Flecha"
 flecha.Size = UDim2.fromOffset(70, 80)
@@ -980,9 +980,26 @@ flecha.AlwaysOnTop = true
 flecha.ResetOnSpawn = false
 flecha.Enabled = false
 flecha.Parent = gui.Parent
-Piezas.flecha(marco(flecha, UDim2.fromOffset(46, 46), UDim2.new(0.5, -23, 0, 4)), ORO)
+local flechaDibujo = Piezas.flecha(marco(flecha, UDim2.fromOffset(46, 46), UDim2.new(0.5, -23, 0, 4)), ORO)
+local GUIA = Color3.fromRGB(98, 232, 216)
+local estaca = Instance.new("Part") -- dónde se clava la flecha cuando el lugar no tiene pieza propia
+estaca.Name = "Estaca"
+estaca.Anchored, estaca.CanCollide, estaca.CanQuery, estaca.CanTouch, estaca.Transparency, estaca.CastShadow = true, false, false, false, 1, false
+estaca.Size = Vector3.one
 local flechaTxt = arcade(flecha, "", 10, UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.64))
-function Interfaz.flecha(miPos: Vector3?)
+function Interfaz.flecha(miPos: Vector3?, guia: Vector3?)
+	if guia then
+		local lejos = if miPos then (guia - miPos).Magnitude else 0
+		estaca.Position = guia
+		estaca.Parent = workspace
+		flecha.Adornee = estaca
+		flecha.Enabled = gui.Enabled and lejos > 14
+		flechaTxt.Text = math.floor(lejos) .. " m"
+		Piezas.pintarFlecha(flechaDibujo, GUIA)
+		return
+	end
+	estaca.Parent = nil
+	Piezas.pintarFlecha(flechaDibujo, ORO)
 	local nombre = txt("Objetivo")
 	local mapa = workspace:FindFirstChild("Mapa")
 	local o = if nombre ~= "" and mapa then mapa:FindFirstChild(nombre) else nil

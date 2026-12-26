@@ -46,6 +46,8 @@ function Guia.pintar(ctx: Kit.Ctx)
 			Kit.texto(lienzo, t, x, y, ancho - x, n * 18, 17, color or Kit.CLARO, nil, true)
 			y += math.max(n * 18, if icono then 30 else 0) + 7
 		end
+		titulo("A dónde ir")
+		parrafo("Secretos", "En Mapa está el mundo entero, con el nivel de cada lugar. Toca uno y luego GUÍAME: sigue las flechas de luz del piso.")
 		titulo("Cómo se pelea")
 		parrafo("Fuerza", "Toca la pantalla (clic en PC, R2 con mando) para dar tu golpe básico; déjala presionada para seguir golpeando.")
 		parrafo("Poder", "Los 3 botones son las habilidades de lo que llevas en la mano, arma o poder. Tócalo en la barra de abajo para sacarlo (F en PC, L1/R1 con mando).")

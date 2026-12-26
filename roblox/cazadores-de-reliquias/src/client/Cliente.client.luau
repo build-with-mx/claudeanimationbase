@@ -28,6 +28,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
+local Rastro = require(script.Parent:WaitForChild("Rastro"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
 local Jade = require(script.Parent:WaitForChild("Jade"))
@@ -1695,7 +1696,7 @@ table.insert(zonas, Config.Ruinas)
 while true do
 	local _, r = miCuerpo()
 	local pos = if r then r.Position else nil
-	Interfaz.flecha(pos)
+	Interfaz.flecha(pos, Rastro.revisar(pos))
 	Cofres.revisar()
 	if pos then
 		for _, z in zonas do

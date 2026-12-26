@@ -341,7 +341,7 @@ local function vestir(...)
 	for _, c in M.CIELOS or {} do
 		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
 	end
-	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud", "Portada", "PortadaTitulo" } do table.insert(imagenes, n) end -- las pantallas
+	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud", "Portada", "PortadaTitulo", "MapaMundo", "MapaMundoB", "UiMapa", "Rastro" } do table.insert(imagenes, n) end -- las pantallas
 	for _, n in iconos() do table.insert(imagenes, n) end
 	table.move(M.EFECTOS or {}, 1, #(M.EFECTOS or {}), #imagenes + 1, imagenes)
 	M.ponerModelos(kits)
@@ -482,7 +482,7 @@ local function pantallas(ancho, alto, entrada)
 		{ "heroe" }, { "heroe-arma", "Casilla_arma" }, { "heroe-equipo", "Casilla_cabeza" }, { "heroe-runa", "Casilla_runa1" },
 		{ "reliquias", "Reliquias" }, { "reliquias-ataque", "Ataque2" }, { "reliquias-poder", "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "reliquias-falta", "Seccion_arma", "Tarjeta_Martillo" },
 		{ "jefes", "Jefes" }, { "jefes-otro", "Tarjeta_JefeFaraon" }, { "jefes-cofres", "Tarjeta_Cofres" },
-		{ "secretos", "Secretos" }, { "tienda", "Tienda" }, { "tienda-objeto", "Ver_Amuleto" }, { "guia", "Guia" }, { "ajustes", "Ajustes" }, { "ayuda", "Heroe", "Ayuda" },
+		{ "mapa", "Mapa" }, { "mapa-jefe", "Lugar_JefeFaraon" }, { "secretos", "Seccion_secretos" }, { "tienda", "Tienda" }, { "tienda-objeto", "Ver_Amuleto" }, { "guia", "Guia" }, { "ajustes", "Ajustes" }, { "ayuda", "Heroe", "Ayuda" },
 	} do
 		for i = 2, #paso do
 			if not M.tocarNombre(j, paso[i]) then print("FALLA  no hay botón " .. paso[i]) end

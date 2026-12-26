@@ -1,5 +1,5 @@
 --!strict
--- El menú: pantalla completa en pixel art. Cinco pestañas grandes (Héroe, Reliquias, Jefes, Secretos, Tienda) y tres chicas
+-- El menú: pantalla completa en pixel art. Cinco pestañas grandes (Héroe, Reliquias, Jefes, Mapa, Tienda) y tres chicas
 -- (Guía, Ajustes y, sólo para quien hizo el juego, Pruebas). Cada pestaña vive en su módulo; las piezas, en Kit.
 -- Mientras está abierto el mundo se oscurece y la pantalla de juego se esconde (los anuncios esperan). Todo lo que se crea al abrir
 -- se destruye al cerrar: no quedan conexiones, animaciones ni copias en 3D.
@@ -24,11 +24,11 @@ local Menu = {}
 
 local PESTANAS: { [string]: Kit.Pestana } = {
 	Heroe = require(script:WaitForChild("Heroe")), Reliquias = Reliquias, Jefes = require(script:WaitForChild("Jefes")),
-	Secretos = require(script:WaitForChild("Secretos")), Tienda = require(script:WaitForChild("Tienda")),
+	Mapa = require(script:WaitForChild("Mapa")), Tienda = require(script:WaitForChild("Tienda")),
 	Guia = require(script:WaitForChild("Guia")), Ajustes = require(script:WaitForChild("Ajustes")), Pruebas = require(script:WaitForChild("Pruebas")),
 }
 -- cuál y su dibujo
-local GRANDES = { { "Heroe", "Cabeza" }, { "Reliquias", "Fuerza" }, { "Jefes", "JefePiedra" }, { "Secretos", "Secretos" }, { "Tienda", "Tienda" } }
+local GRANDES = { { "Heroe", "Cabeza" }, { "Reliquias", "Fuerza" }, { "Jefes", "JefePiedra" }, { "Mapa", "Secretos" }, { "Tienda", "Tienda" } }
 local function chicas(): { { string } }
 	local lista = { { "Guia", "Guia" }, { "Ajustes", "Ajustes" } }
 	if yo:GetAttribute("Prueba") then -- el servidor se lo pone sólo a quien puede usarla
@@ -36,10 +36,10 @@ local function chicas(): { { string } }
 	end
 	return lista
 end
-local TITULOS: { [string]: string } = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Secretos = "SECRETOS", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
+local TITULOS: { [string]: string } = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
 -- Los nombres de antes (los usan la forja, el altar y la tienda del refugio) y a dónde llevan hoy.
 local ANTES: { [string]: string } = {
-	Mejoras = "Reliquias", Poderes = "Reliquias", Equipo = "Heroe", Exclusivos = "Tienda", Probabilidades = "Jefes", ["Botín"] = "Jefes", ["Guía"] = "Guia", ["Héroe"] = "Heroe",
+	Mejoras = "Reliquias", Poderes = "Reliquias", Equipo = "Heroe", Exclusivos = "Tienda", Secretos = "Mapa", Probabilidades = "Jefes", ["Botín"] = "Jefes", ["Guía"] = "Guia", ["Héroe"] = "Heroe",
 }
 
 local velo = Piezas.pantalla("MenuVelo", 4, Enum.ScreenInsets.None) -- lo que oscurece el mundo: hasta las orillas
@@ -236,10 +236,10 @@ local function abrirPagina(dato: any?)
 		end,
 	}
 	PESTANAS[pestana].pintar(ctx)
-	if pestana ~= "Secretos" then -- musgo colgando de la orilla de piedra (el mapa es de papel)
+	if pestana ~= "Mapa" then -- musgo colgando de la orilla de piedra (el mapa es de papel)
 		Kit.pieza(marco, "Musgo", w - 84, 3).ZIndex = 4
 	end
-	-- El nombre de la pestaña, en una placa montada sobre la orilla (Reliquias pone ahí sus dos secciones: ARMAS y PODERES).
+	-- El nombre de la pestaña, en una placa montada sobre la orilla (Reliquias y Mapa ponen ahí los botones de sus dos mitades).
 	local nombre = TITULOS[pestana]
 	local ancho = (utf8.len(nombre) or #nombre) * 16 + 26
 	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho, 32)
@@ -249,7 +249,7 @@ local function abrirPagina(dato: any?)
 	placa.Name = "Titulo"
 	placa:SetAttribute("Texto", nombre) -- la letra va sin acento (la tilde se pinta aparte): aquí queda el nombre entero
 	placa.ZIndex = 5
-	if pestana ~= "Reliquias" then
+	if pestana ~= "Reliquias" and pestana ~= "Mapa" then
 		Kit.pieza(placa, "LosaLisa", 0, 0, ancho, 32)
 		Kit.titulo(placa, nombre, 0, 10, ancho, Kit.ORO)
 	end
@@ -584,7 +584,7 @@ function Menu.abrir(a: string?)
 	if a then
 		pestana = if PESTANAS[ANTES[a] or a] then ANTES[a] or a else pestana
 		-- La forja abre tu arma con sus ataques; el altar, tus poderes; el botín de antes, los cofres.
-		dato = if a == "Mejoras" then "arma" elseif a == "Poderes" then "poder" elseif a == "Probabilidades" or a == "Botín" then "Cofres" elseif a == "Exclusivos" then "Exclusivos" else nil
+		dato = if a == "Mejoras" then "arma" elseif a == "Poderes" then "poder" elseif a == "Probabilidades" or a == "Botín" then "Cofres" elseif a == "Exclusivos" then "Exclusivos" elseif a == "Secretos" then "secretos" else nil
 	elseif num("Puntos") > 0 then
 		pestana = "Heroe"
 	end

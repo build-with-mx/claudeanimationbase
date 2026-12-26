@@ -19,7 +19,6 @@ local Escondidas = require(script.Parent.Escondidas)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
 local Mochila = require(script.Parent.Mochila)
-local Viajes = require(script.Parent.Viajes)
 
 type Estado = Jugadores.Estado
 local Pruebas = {}
@@ -374,7 +373,7 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 		end
 	end
 	for clima, p in mapa.puertas do
-		local c = Viajes.Cruces[clima]
+		local c = Config.Cruces[clima]
 		lugares[c.jefe], lugares[c.por] = p.llegada, p.vuelta
 	end
 	for id, piedra in mapa.escondidas do

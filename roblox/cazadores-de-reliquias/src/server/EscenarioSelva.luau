@@ -46,7 +46,10 @@ local function terreno()
 	-- El fondo del río y su agua van de lado a lado, por debajo de todo: sólo asoman donde no hay tierra encima.
 	local ancho, largo = #Relieve.Filas[1] * Relieve.Lado, #Relieve.Filas * Relieve.Lado
 	local centro = V(Relieve.X0 + ancho / 2, 0, Relieve.Z0 + largo / 2)
-	pieza("Lecho", V(ancho + 4, 2, largo + 4), CFrame.new(centro + V(0, Relieve.FONDO + PISO - 1, 0)), Color3.fromRGB(150, 132, 96), Enum.Material.Sand)
+	local lecho = pieza("Lecho", V(ancho + 4, 2, largo + 4), CFrame.new(centro + V(0, Relieve.FONDO + PISO - 1, 0)), Color3.fromRGB(150, 132, 96), Enum.Material.Sand)
+	local vado = Instance.new("PathfindingModifier") -- «Guíame» prefiere los puentes (client/Rastro)
+	vado.Label = "Rio"
+	vado.Parent = lecho
 	local agua = adorno(pieza("Agua", V(ancho + 2, 0.2, largo + 2), CFrame.new(centro + V(0, Relieve.AGUA - 0.1, 0)), Color3.fromRGB(38, 138, 158), Enum.Material.SmoothPlastic))
 	agua.CastShadow = false
 end

@@ -175,7 +175,7 @@ local function revisarSecretos(e: Estado)
 			end
 			if lista then
 				e.avisadas[id] = true
-				Jugadores.aviso(e.jugador, "🗝️ Ya eres digno de un arma escondida: lee su pista en el menú → Secretos", "nivel")
+				Jugadores.aviso(e.jugador, "🗝️ Ya eres digno de un arma escondida: lee su pista en el menú → Mapa → Secretos", "nivel")
 			end
 		end
 	end

@@ -1,34 +1,16 @@
 --!strict
 -- Campamentos de enemigos chicos. Van en grupo (así se sube de nivel sin andar buscándolos) y cada tipo tiene su propio rincón,
 -- que se reconoce de lejos: fogata, tumbas, sarcófagos, estandartes de guerra…
-local Relieve = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Relieve"))
+local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Obra = require(script.Parent.Obra)
 local pieza, adorno, cilindro, bola, barra, luz, traje = Obra.pieza, Obra.adorno, Obra.cilindro, Obra.bola, Obra.barra, Obra.luz, Obra.traje
 
 local Campamentos = {}
 Campamentos.RADIO = 30 -- lo que se deja libre de ruinas alrededor
 
--- Entre más lejos del refugio, más fuertes. Al oeste, los del Faraón; al este, los del Señor de la Guerra.
--- `giro`: hacia dónde da su frente. Los senderos entran por el frente o por los lados, y su espalda queda libre para lo grande.
-Campamentos.Lista = {
-	{ tipo = "Saqueador", x = -50, z = -174, cuantos = 4, giro = -170 },
-	{ tipo = "Saqueador", x = 48, z = -146, cuantos = 4, giro = -175 },
-	{ tipo = "Centinela", x = 56, z = -219, cuantos = 3, giro = 0 },
-	{ tipo = "Centinela", x = -114, z = -160, cuantos = 3, giro = -21 },
-	{ tipo = "Centinela", x = 127, z = -196, cuantos = 3, giro = 58 },
-	{ tipo = "Espiritu", x = -52, z = -324, cuantos = 3, giro = 20 },
-	{ tipo = "Espiritu", x = 50, z = -406, cuantos = 3, giro = -15 },
-	{ tipo = "Centinela", x = -48, z = -412, cuantos = 3, giro = -31 },
-	{ tipo = "Momia", x = -126, z = -306, cuantos = 4, giro = -31 },
-	{ tipo = "Chacal", x = -154, z = -416, cuantos = 3, giro = -109 },
-	{ tipo = "Esqueleto", x = 118, z = -314, cuantos = 4, giro = -106 },
-	{ tipo = "Brujo", x = 148, z = -376, cuantos = 3, giro = 76 },
-	-- zona roja
-	{ tipo = "Saqueador", x = 82, z = 192, cuantos = 3, giro = 32 },
-	{ tipo = "Centinela", x = -84, z = 192, cuantos = 3, giro = -58 },
-	{ tipo = "Esqueleto", x = -116, z = 384, cuantos = 4, giro = -54 },
-	{ tipo = "Brujo", x = 116, z = 386, cuantos = 3, giro = 53 },
-} :: { { tipo: string, x: number, z: number, cuantos: number, giro: number } }
+Campamentos.Lista = Config.Campamentos
 
 local MADERA, TELA, ROCA, LAJA, METAL, NEON = Enum.Material.Wood, Enum.Material.Fabric, Enum.Material.Rock, Enum.Material.Slate, Enum.Material.Metal, Enum.Material.Neon
 local UNO = Vector3.one

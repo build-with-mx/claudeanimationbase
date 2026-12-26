@@ -72,21 +72,15 @@ function Viajes.cruzar(j: Player, puerta: BasePart, a: CFrame, por: string)
 	end
 end
 
--- Cómo se cruza a cada lugar apartado, por el clima de su zona. `por`: qué viaje es (cada uno se ve distinto, ver Cliente).
-Viajes.Cruces = {
-	Fundicion = { jefe = "JefeAutomata", va = "Bajar", que = "La Fundición Hundida", regresa = "Subir", por = "Elevador" },
-	Nido = { jefe = "JefeFenix", va = "Tocar", que = "La Pluma Eterna", regresa = "Volver", por = "Pluma" },
-	Abismo = { jefe = "JefeLeviatan", va = "Sumergirte", que = "El Barco Encallado", regresa = "Salir a flote", por = "Marea" },
-	Cima = { jefe = "JefeDragon", va = "Tocarla", que = "La Campana Dormida", regresa = "Bajar a la selva", por = "Campana" },
-	Atrio = { jefe = "JefeDios", va = "Cruzar", que = "La Puerta de los Ocho Sellos", regresa = "Volver", por = "Sellos", a = "El refugio", falta = faltan },
-} :: { [string]: { jefe: string, va: string, que: string, regresa: string, por: string, a: string?, falta: ((j: Player) -> string?)? } } -- `a`: adónde regresa; `falta`: qué le falta a alguien para poder ir
+local FALTA: { [string]: (j: Player) -> string? } = { Atrio = faltan } -- qué le falta a alguien para poder cruzar ahí
+
 
 function Viajes.iniciar(mapa: Mapa.Datos)
 	for clima, p in mapa.puertas do
-		local c = Viajes.Cruces[clima]
+		local c, falta = Config.Cruces[clima], FALTA[clima]
 		local jefe = Config.Enemigos[c.jefe].jefe
 		Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else 1})`, c.jefe, function(j)
-			local nada = if c.falta then c.falta(j) else nil
+			local nada = if falta then falta(j) else nil
 			if nada then
 				Jugadores.aviso(j, nada, "mal", "sellos")
 			else

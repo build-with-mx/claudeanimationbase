@@ -100,13 +100,14 @@ local aviso = gui.Raiz:FindFirstChild("Aviso")
 revisar("Un «no se puede» sale sobre el menú; los anuncios largos esperan", aviso ~= nil and dice("Te faltan monedas") ~= nil)
 
 -- ===== las pestañas =====
-local nombres = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Secretos = "SECRETOS", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
-local ORDEN = { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Ajustes", "Pruebas" }
+local nombres = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
+local ORDEN = { "Heroe", "Reliquias", "Jefes", "Mapa", "Tienda", "Guia", "Ajustes", "Pruebas" }
 -- Lo que se abre dentro de cada pestaña al tocar: se mide todo.
 local DENTRO = {
 	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Casilla_obj_PocionVida" }, { "Casilla_obj_PiedraRegreso" }, { "Volver" } },
 	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
+	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
 	Tienda = { {}, { "Ver_Amuleto" } },
 }
 local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo y ningún botón queda encima de otro
@@ -320,8 +321,8 @@ for _, tabla in { "Comun", "Raro", "Infernal" } do
 end
 revisar("Cofres: la categoría que sale en cada uno, con todos sus %", faltan == 0 and dice("Cofre común") and dice("Cofre raro") and dice("Cofre infernal"), faltan)
 
--- ===== Secretos =====
-toca("Secretos")
+-- ===== Secretos ===== (la otra mitad del Mapa; el mapa tiene su propia prueba: sitios)
+toca("Mapa", "Seccion_secretos")
 local pistas, piden = 0, 0
 for _, id in Config.OrdenEscondidas do
 	if dice(Config.Escondidas[id].pista) then pistas += 1 end

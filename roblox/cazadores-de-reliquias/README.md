@@ -122,7 +122,9 @@ Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por 
 - **El suelo y la piedra** usan 16 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
 - Para volver a los materiales de fábrica: `python3 herramientas/texturas.py roblox/cazadores-de-reliquias --quitar Slate Grass …` y publicar.
 
-![Mapa visto desde arriba](imagenes/mapa.png)
+![El mapa del mundo, como sale en el menú](imagenes/mapa.png)
+
+Lo pinta `modelos/mapa.py` con los datos del propio juego: si el terreno o un campamento cambian de lugar, se vuelve a correr y se suben sus imágenes.
 
 ## Reliquias: 7 armas y 7 poderes, 56 ataques (y 7 armas conjuradas)
 
@@ -232,11 +234,21 @@ Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes
 | **Héroe** | Tu personaje en 3D (se gira con el dedo, el ratón o la palanca derecha), lo que llevas puesto (arma, poder, 3 de equipo y 3 runas: tocas una casilla y eliges), los objetos que llevas (pociones, amuleto, piedra: tocas uno, lees qué hace y lo usas), la misión de ahora completa y los atributos con su «+» |
 | **Reliquias** | Dividida en dos secciones que nunca se mezclan: **ARMAS** y **PODERES**, con un botón grande cada una. Cada tarjeta abre su ficha: sus 4 ataques con el «antes » después» de despertarlos, su gema (el camino de sus 9 pasos, su don y su forma final) y un solo botón: Equipar, Unir (en el altar), Despertar o Evolucionar (en la forja) |
 | **Jefes** | El álbum: cada jefe con su nivel, su runa, lo que suelta **con tu probabilidad de hoy** y su equipo; la última tarjeta son las tablas de los cofres |
-| **Secretos** | El mapa de las armas escondidas: pista y requisitos |
+| **Mapa** | Dos mitades: **MUNDO**, el mundo pintado, con dónde estás, qué jefe vive en cada lugar y de qué nivel es cada sitio (verde, a tu medida; amarillo, te va a costar; rojo, peligroso), la ficha del que toques y su botón «GUÍAME»; y **SECRETOS**, las pistas de las armas escondidas y lo que piden. En el mapa no salen los cofres ni los lugares secretos |
 | **Tienda** | Objetos por monedas y los exclusivos |
 
 Los textos largos de ayuda salen con el botón «?» de cada pestaña. El código está en `src/client/Menu/` (un archivo por pestaña; `Kit.luau` son las piezas:
-losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py`. La forja abre la sección de Armas en la tuya y el altar la de Poderes en el tuyo.
+losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py` (el del mapa, `modelos/mapa.py`). La forja abre la sección de Armas en la tuya y el altar la de Poderes en el tuyo.
+
+### «Guíame»
+
+Eliges un lugar en el mapa y en el piso aparecen flechas de luz que corren hacia allá por los caminos y los puentes, una columna de luz en la meta y, encima, una flecha turquesa con lo que falta. Se apaga sola al llegar (o con «DEJAR»).
+
+- El camino lo busca cada aparato con el buscador de rutas de Roblox. Si te sales más de 14 studs, busca otro; si no hay por dónde, al menos señala derecho.
+- A los jefes que viven aparte (Fundición, Nido, Fosa, Cima, Atrio) te lleva hasta su puerta. Si ya estás en uno de esos lugares y quieres ir a otro, primero te lleva a la salida.
+- Encerrado con un jefe, en una escena o con el menú abierto no se ve: ahí estorbaría.
+- El Pedestal del Alba sale como un dibujo a tinta con un «?» hasta que lo encuentres.
+- Los lugares están en `src/shared/Sitios.luau`; dónde va cada uno en el dibujo, en `src/client/Menu/LaminaMapa.luau` (lo escribe `modelos/mapa.py`). La prueba `sitios` revisa que coincidan con el mundo.
 
 ### Zona de mejoras (menú → Héroe y Reliquias)
 
@@ -421,6 +433,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Config.luau` | Todos los números: vida, enemigos, niveles, zonas, misiones, precios |
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
+| `src/shared/Sitios.luau` | Los lugares a los que se puede ir: jefes, campamentos, altar, forja y coliseo. Los leen el mapa del menú y «Guíame» |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
@@ -448,6 +461,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
 | `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté. A quien hizo el juego le pide todas al entrar: Roblox tarda horas en preparar cada una la primera vez que la pide un tipo de aparato, así que después de publicar modelos nuevos conviene entrar un minuto desde un celular y desde una computadora |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
+| `src/client/Rastro.luau` | «Guíame»: busca el camino y pinta las flechas de luz del piso |
 | `src/client/Sellos.luau` | La Puerta de los Ocho Sellos: enciende el de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
 | `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada; `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |

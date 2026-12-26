@@ -1,0 +1,287 @@
+--!strict
+-- «Guíame»: un rastro de flechas de luz que corre por el piso, siguiendo los caminos y los puentes, hasta el lugar que elegiste en el mapa
+-- del menú; allá, una columna de luz, y encima la flecha turquesa con lo que falta (Interfaz). Se acaba al llegar.
+local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
+local Sitios = require(Compartido:WaitForChild("Sitios"))
+local Cine = require(script.Parent:WaitForChild("Cine"))
+local Cortina = require(script.Parent:WaitForChild("Cortina"))
+local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
+local Vfx = require(script.Parent:WaitForChild("Vfx"))
+
+local yo = Players.LocalPlayer
+local Rastro = {}
+
+local TURQUESA = Color3.fromRGB(98, 232, 216)
+local FLECHAS, PASO, VELOZ, EMPIEZA = 10, 7, 10, 5 -- cuántas, cada cuántos studs, qué tan rápido corren y a cuánto de ti nace la primera
+local DESVIO = 14 -- si te sales del camino más que esto, se busca otro
+local COMO = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = false, Costs = { Rio = 6, Grass = 1.5 } } -- mejor por el camino y los puentes
+local LADOS = { Vector3.zero, Vector3.new(0, 0, 6), Vector3.new(6, 0, 0), Vector3.new(-6, 0, 0), Vector3.new(0, 0, -6), Vector3.new(0, 0, 12), Vector3.new(0, 0, -12) }
+
+local meta: Sitios.Sitio? = nil
+local puntos: { Vector3 } = {} -- el camino, a ras del suelo…
+local largos: { number } = {} -- …y cuánto se ha andado hasta cada punto
+local hacia: Vector3? = nil -- a dónde lleva ese camino
+local pedido, buscando, listo = 0, false, 0 -- el último que se pidió, si todavía no contestan y desde cuándo se puede pedir otro
+Rastro.alCambiar = nil :: (() -> ())? -- lo escucha el mapa del menú
+
+-- ===== El camino =====
+local function poner(lista: { Vector3 }, a: Vector3)
+	puntos, largos, hacia = lista, table.create(#lista, 0), a
+	for i = 2, #lista do
+		largos[i] = largos[i - 1] + (lista[i] - lista[i - 1]).Magnitude
+	end
+end
+local function plano(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+-- Por dónde vas: cuánto camino llevas andado y qué tan lejos te quedó.
+local function voy(pos: Vector3): (number, number)
+	local mejor, donde = math.huge, 0
+	for i = 1, #puntos - 1 do
+		local a, b = puntos[i], puntos[i + 1]
+		local v = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+		local f = if v.Magnitude > 0.01 then math.clamp(Vector3.new(pos.X - a.X, 0, pos.Z - a.Z):Dot(v) / v:Dot(v), 0, 1) else 0
+		local d = plano(pos, a:Lerp(b, f))
+		if d < mejor - 0.01 then
+			mejor, donde = d, largos[i] + (largos[i + 1] - largos[i]) * f
+		end
+	end
+	return donde, mejor
+end
+local function buscar(desde: Vector3, a: Vector3)
+	pedido += 1
+	local este = pedido
+	buscando = true
+	task.spawn(function()
+		local lista: { Vector3 } = {}
+		for _, lado in LADOS do -- hay lugares que por dentro son macizos: se llega a un lado
+			local camino = PathfindingService:CreatePath(COMO)
+			local salio = pcall(function()
+				camino:ComputeAsync(desde, a + lado)
+			end)
+			if este ~= pedido then
+				return
+			end
+			if salio and camino.Status == Enum.PathStatus.Success then
+				for _, w in camino:GetWaypoints() do
+					table.insert(lista, w.Position)
+				end
+				break
+			end
+		end
+		buscando = false
+		if #lista < 2 then -- no se encontró por dónde: al menos, derecho hacia allá
+			lista = {}
+			local n = math.max(1, math.ceil(plano(desde, a) / 8))
+			for i = 0, n do
+				local p = desde:Lerp(a, i / n)
+				table.insert(lista, Vector3.new(p.X, Relieve.tapa(p.X, p.Z), p.Z))
+			end
+			listo = os.clock() + 5
+		else
+			listo = os.clock() + 1
+		end
+		poner(lista, a)
+	end)
+end
+function Rastro.camino(): { Vector3 }
+	return puntos
+end
+
+-- ===== Lo que se ve =====
+type Flecha = { pieza: BasePart, cinta: Beam, alfa: number }
+local flechas: { Flecha } = {}
+local columna: Part? = nil
+local movido: RBXScriptConnection? = nil
+local rayos = RaycastParams.new()
+rayos.FilterType = Enum.RaycastFilterType.Include
+rayos.RespectCanCollide = true
+
+local function apagar()
+	if movido then
+		movido:Disconnect()
+		movido = nil
+	end
+	for _, f in flechas do
+		f.pieza:Destroy()
+	end
+	table.clear(flechas)
+	if columna then
+		columna:Destroy()
+		columna = nil
+	end
+end
+-- En una pelea de jefe, en una escena o con el menú abierto no se pinta nada.
+local function estorba(): boolean
+	if not Interfaz.gui.Enabled or Cine.viajando() then
+		return true
+	end
+	for _, tipo in Config.OrdenJefes do
+		if Cortina.adentro(tipo) then
+			return true
+		end
+	end
+	return false
+end
+local oculto = false
+local function transparentar(f: Flecha, alfa: number)
+	alfa = math.floor(alfa * 12 + 0.5) / 12
+	if alfa ~= f.alfa then
+		f.alfa = alfa
+		f.cinta.Transparency = NumberSequence.new(alfa)
+	end
+end
+local function mover()
+	local c = yo.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if not (r and r:IsA("BasePart")) or #puntos < 2 or oculto then
+		for _, f in flechas do
+			transparentar(f, 1)
+		end
+		return
+	end
+	local mapa, lomas = workspace:FindFirstChild("Mapa"), workspace:FindFirstChild("Lomas")
+	if mapa then
+		rayos.FilterDescendantsInstances = { mapa, lomas or mapa }
+	end
+	local llevas = voy(r.Position)
+	local total, corre = largos[#largos], (os.clock() * VELOZ) % PASO
+	local i = 1
+	for k, f in flechas do
+		local s = llevas + EMPIEZA + (k - 1) * PASO + corre
+		if s > total - 1 then
+			transparentar(f, 1)
+			continue
+		end
+		while i < #puntos - 1 and largos[i + 1] < s do
+			i += 1
+		end
+		local a, b = puntos[i], puntos[i + 1]
+		local v, tramo = b - a, largos[i + 1] - largos[i]
+		local p = a + v * (if tramo > 0.01 then math.clamp((s - largos[i]) / tramo, 0, 1) else 0)
+		local suelo = workspace:Raycast(p + Vector3.new(0, 4, 0), Vector3.new(0, -10, 0), rayos)
+		local y = math.max(if suelo then suelo.Position.Y else p.Y, Relieve.tapa(p.X, p.Z)) + 0.34
+		local dir = Vector3.new(v.X, 0, v.Z)
+		if dir.Magnitude > 0.05 then
+			local aqui = Vector3.new(p.X, y, p.Z)
+			f.pieza.CFrame = CFrame.lookAt(aqui, aqui + dir)
+		end
+		-- nace y se apaga poco a poco en las dos puntas
+		local punta = (k - 1) + corre / PASO
+		transparentar(f, 1 - math.clamp(math.min(punta + 0.35, (FLECHAS - punta) / 3), 0, 1))
+	end
+end
+local function encender()
+	if #flechas == 0 then
+		for k = 1, FLECHAS do
+			local pieza, cinta = Vfx.disco("Rastro", 2.8, if Imagenes.de("Rastro") then Color3.new(1, 1, 1) else TURQUESA, 1, 0)
+			pieza.Name = "Rastro"
+			cinta.Transparency = NumberSequence.new(1)
+			flechas[k] = { pieza = pieza, cinta = cinta, alfa = 1 }
+		end
+		movido = RunService.Heartbeat:Connect(mover)
+	end
+end
+-- La columna de luz que marca el lugar desde lejos.
+local function levantar(): Part
+	local p = Instance.new("Part")
+	p.Name = "ColumnaGuia"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.CastShadow = true, false, false, false, 1, false
+	p.Size = Vector3.one * 0.2
+	local abajo, arriba = Instance.new("Attachment"), Instance.new("Attachment")
+	arriba.Position = Vector3.new(0, 70, 0)
+	abajo.Parent, arriba.Parent = p, p
+	local v = Instance.new("Beam")
+	v.Attachment0, v.Attachment1, v.Width0, v.Width1 = arriba, abajo, 6, 6
+	v.Texture, v.TextureMode, v.TextureLength, v.TextureSpeed = Imagenes.de("FxCintaEnergia") or "", Enum.TextureMode.Wrap, 18, 0.5
+	v.Color, v.LightInfluence, v.FaceCamera, v.Segments = ColorSequence.new(TURQUESA), 0, true, 1
+	v.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 0.15) })
+	Dibujo.encender(v, 1.4, 0.8)
+	v.Parent = p
+	p.Parent = Dibujo.carpeta
+	return p
+end
+local function plantar(a: Vector3)
+	local p = columna or levantar()
+	columna = p
+	p.CFrame = CFrame.new(Vfx.suelo(a))
+end
+
+-- ===== Pedirlo y soltarlo =====
+function Rastro.a(): string?
+	return if meta then meta.id else nil
+end
+-- A qué lugar te lleva (nil: ya no te lleva a ninguno).
+function Rastro.guiar(id: string?)
+	local s = if id then Sitios.de(id) else nil
+	meta = s
+	pedido += 1
+	buscando, listo = false, 0
+	puntos, largos, hacia = {}, {}, nil
+	if s then
+		encender()
+	else
+		apagar()
+	end
+	if Rastro.alCambiar then
+		Rastro.alCambiar()
+	end
+end
+-- El punto al que hay que caminar ahora: el lugar o, si estás en uno de los que quedan aparte, primero su salida.
+local function destino(s: Sitios.Sitio, pos: Vector3): Vector3?
+	local lejos = Sitios.aparte(pos)
+	if lejos and lejos ~= s.zona then
+		local mapa = workspace:FindFirstChild("Mapa")
+		local salida = mapa and mapa:FindFirstChild("Salida" .. lejos.clima)
+		return if salida and salida:IsA("BasePart") then salida.Position else nil
+	end
+	return Sitios.donde(s)
+end
+-- Lo llama el juego cuatro veces por segundo. Devuelve dónde va la flecha de encima.
+function Rastro.revisar(pos: Vector3?): Vector3?
+	local s = meta
+	if not s then
+		return nil
+	end
+	oculto = estorba()
+	if not pos then
+		return nil
+	end
+	local a = destino(s, pos)
+	if not a then
+		return nil
+	end
+	local fuera = Sitios.aparte(pos)
+	if (s.zona and Config.dentro(s.zona, pos)) or (plano(pos, a) <= s.cerca and (fuera == nil or fuera == s.zona)) then
+		local jefe = if s.tipo then Config.Enemigos[s.tipo].jefe else nil
+		local cruce = if jefe then Config.Cruces[jefe.zona.clima] else nil
+		if cruce and s.zona and not Config.dentro(s.zona, pos) then -- los que quedan aparte: hasta su puerta
+			Interfaz.avisar(`¡Llegaste! Por aquí se entra: {string.lower(string.sub(cruce.que, 1, 1)) .. string.sub(cruce.que, 2)}`, "bien", "guia")
+		else
+			Interfaz.avisar(`¡Llegaste! {s.nombre}`, "bien", "guia")
+		end
+		Dibujo.sonido("encanto")
+		Rastro.guiar(nil)
+		return nil
+	end
+	plantar(a)
+	local otro = hacia == nil or plano(hacia, a) > 3
+	if not buscando and (otro or os.clock() > listo) then
+		local _, lejos = voy(pos)
+		if otro or lejos > DESVIO then
+			buscar(pos, a)
+		end
+	end
+	return if oculto then nil else a
+end
+
+return Rastro

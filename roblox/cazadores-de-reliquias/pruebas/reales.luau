@@ -330,7 +330,7 @@ revisar("Al dejar el mando se borran los dibujos de sus botones", conMando == 7 
 aparato(812, 375, "Touch")
 M.pulsar(j, "Menu") M.avanzar(0.4)
 local afuera, letra = {}, 1e9
-for _, t in { "Heroe", "Casilla_arma", "Casilla_runa1", "Reliquias", "Ataque1", "Jefes", "Tarjeta_Cofres", "Secretos", "Tienda", "Guia", "Ajustes", "Ayuda" } do
+for _, t in { "Heroe", "Casilla_arma", "Casilla_runa1", "Reliquias", "Ataque1", "Jefes", "Tarjeta_Cofres", "Mapa", "Lugar_JefePiedra", "Seccion_secretos", "Tienda", "Guia", "Ajustes", "Ayuda" } do
 	if not M.tocarNombre(j, t) then table.insert(afuera, "no hay " .. t) end
 	M.avanzar(0.4)
 	for _, q in M.foto({ gui = j, soloPantalla = true }) do

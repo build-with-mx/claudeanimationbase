@@ -1,0 +1,104 @@
+--!strict
+-- Los lugares del mundo que enseña el mapa del menú (client/Menu/Mapa) y adonde sabe llevarte el rastro de luz (client/Rastro): quién vive
+-- en cada uno, de qué nivel es y por dónde se llega. Aquí no están los cofres ni las armas escondidas: ésos se encuentran jugando.
+local Config = require(script.Parent:WaitForChild("Config"))
+
+local Sitios = {}
+export type Sitio = {
+	id: string, -- "JefePiedra", "Saqueador2", "Altar"…
+	clase: string, -- "jefe", "campamento", "servicio" (los del refugio) o "pelea" (el coliseo)
+	nombre: string, nivel: number, -- 0: no tiene
+	tipo: string?, cuantos: number?, -- quién vive ahí
+	marca: string?, -- la pieza del mapa hacia donde te lleva la flecha: el lugar o su puerta…
+	punto: Vector3?, -- …o el punto, si no tiene pieza
+	cerca: number, -- a esta distancia ya llegaste…
+	zona: Config.Zona?, -- …o en cuanto entras aquí
+	roja: boolean, -- está en la zona roja
+	secreto: boolean, -- no se dice dónde queda hasta que venciste a su jefe
+}
+
+local LUGAR: { [string]: string } = {
+	Saqueador = "Campamento de saqueadores", Centinela = "Ruedo de centinelas", Espiritu = "Cementerio de espíritus", Momia = "Arenas de las momias",
+	Chacal = "Santuario del chacal", Esqueleto = "Campo de huesos", Brujo = "Guarida de los brujos",
+}
+
+local todos: { Sitio } = {}
+local function agrega(s: Sitio)
+	table.insert(todos, s)
+end
+for _, tipo in Config.OrdenJefes do
+	local jefe = Config.Enemigos[tipo].jefe
+	if jefe then
+		local marca: string? = nil
+		for nombre, z in Config.ZonaDeEntrada :: { [string]: Config.Zona } do
+			marca = if z == jefe.zona then nombre else marca
+		end
+		-- La que no tiene puerta es la que despierta en su piedra: sólo la conoce quien ya la encontró.
+		agrega({ id = tipo, clase = "jefe", nombre = Config.Enemigos[tipo].nombre, nivel = jefe.nivel, tipo = tipo, marca = marca, cerca = 14, zona = jefe.zona, roja = false, secreto = marca == nil })
+	end
+end
+local van: { [string]: number } = {}
+for _, c in Config.Campamentos do
+	local n = (van[c.tipo] or 0) + 1
+	van[c.tipo] = n
+	local p, info = Vector3.new(c.x, 0, c.z), Config.Enemigos[c.tipo]
+	agrega({ id = c.tipo .. n, clase = "campamento", nombre = LUGAR[c.tipo] or info.nombre, nivel = info.nivel or 1, tipo = c.tipo, cuantos = c.cuantos, punto = p, cerca = 24, roja = Config.dentro(Config.ZonaRoja, p), secreto = false })
+end
+agrega({ id = "Altar", clase = "servicio", nombre = "Altar de los poderes", nivel = 0, marca = "AltarPoderes", cerca = 10, roja = false, secreto = false })
+agrega({ id = "Forja", clase = "servicio", nombre = "Forja del refugio", nivel = 0, marca = "Forja", cerca = 10, roja = false, secreto = false })
+agrega({ id = "Coliseo", clase = "pelea", nombre = "Coliseo de la zona roja", nivel = 0, punto = Vector3.new(0, 0, 300), cerca = 56, roja = true, secreto = false })
+
+-- En el orden en que se recorren: lo del refugio, la selva del más fácil al más difícil y, al final, la zona roja.
+local function turno(s: Sitio): number
+	return (if s.clase == "servicio" then 0 elseif s.roja then 200 else 100) + (if s.clase == "pelea" then 0 else s.nivel) + (if s.clase == "jefe" then 0.5 else 0)
+end
+local puesto: { [string]: number } = {}
+for i, s in todos do
+	puesto[s.id] = i
+end
+table.sort(todos, function(a: Sitio, b: Sitio): boolean
+	local x, y = turno(a), turno(b)
+	return if x ~= y then x < y else puesto[a.id] < puesto[b.id]
+end)
+Sitios.Todos = todos
+
+function Sitios.de(id: string): Sitio?
+	for _, s in todos do
+		if s.id == id then
+			return s
+		end
+	end
+	return nil
+end
+
+-- Dónde está de verdad (nil: todavía no llega esa parte del mapa).
+function Sitios.donde(s: Sitio): Vector3?
+	if s.punto then
+		return s.punto
+	end
+	local mapa = workspace:FindFirstChild("Mapa")
+	if mapa and s.marca then
+		local p = mapa:FindFirstChild(s.marca)
+		return if p and p:IsA("BasePart") then p.Position else nil
+	elseif mapa and s.tipo then
+		local jefe = Config.Enemigos[s.tipo].jefe
+		for _, p in mapa:GetChildren() do
+			if jefe and p:IsA("BasePart") and p:GetAttribute("Escondida") == jefe.poder then
+				return p.Position
+			end
+		end
+	end
+	return nil
+end
+
+-- En qué lugar apartado (de los que no se llega caminando) está ese punto.
+function Sitios.aparte(p: Vector3): Config.Zona?
+	for _, z in Config.Aparte do
+		if Config.dentro(z, p) then
+			return z
+		end
+	end
+	return nil
+end
+
+return Sitios

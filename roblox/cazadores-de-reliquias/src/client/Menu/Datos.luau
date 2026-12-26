@@ -90,7 +90,7 @@ function Datos.deDonde(familia: string): string
 		end
 	end
 	local origen = Habilidades.Familias[familia].origen
-	return if origen == "pase" then "Exclusivo: está en la Tienda" elseif origen == "escondida" then "Arma escondida: mira Secretos" else "Sale en cofres y jefes"
+	return if origen == "pase" then "Exclusivo: está en la Tienda" elseif origen == "escondida" then "Arma escondida: mira Mapa → Secretos" else "Sale en cofres y jefes"
 end
 
 -- ¿Estoy junto al altar del refugio?

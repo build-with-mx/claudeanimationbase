@@ -169,7 +169,7 @@ end
 M.pulsar(j, "Menu")
 M.avanzar(0.2)
 local abiertas = {}
-for _, t in { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Ajustes" } do
+for _, t in { "Heroe", "Reliquias", "Jefes", "Mapa", "Tienda", "Guia", "Ajustes" } do
 	if M.tocarNombre(j, t) and j.PlayerGui.Menu.Raiz.Pagina:FindFirstChildWhichIsA("GuiObject") then table.insert(abiertas, t) end
 	M.avanzar(0.1)
 end
