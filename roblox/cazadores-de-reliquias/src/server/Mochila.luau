@@ -33,7 +33,7 @@ local function buscar(j: Player, id: string): Tool?
 	return nil
 end
 
--- `cantidad`: cuántos objetos quedan, o la rareza si es una reliquia.
+-- `cantidad`: cuántos objetos quedan, o en qué paso va si es una reliquia.
 local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 	local objeto = Config.Objetos[id]
 	if objeto then
@@ -42,10 +42,11 @@ local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 		t.TextureId = Imagenes.de("Icono_" .. id) or "" -- con dibujo, la barra de Roblox ya no escribe el nombre
 		return
 	end
-	local f, r = Habilidades.Familias[id], Botin.Rarezas[cantidad]
-	if f and r then
-		t.Name = `{f.icono} {f.corto} {r.icono}{string.rep("★", estrellas)}`
-		t.ToolTip = `{f.nombre} · {r.nombre}`
+	local f = Habilidades.Familias[id]
+	if f and cantidad >= 1 then
+		local suya = Botin.de(id, cantidad)
+		t.Name = `{f.icono} {f.corto} {suya.icono}{string.rep("★", estrellas)}`
+		t.ToolTip = `{Botin.titulo(id, cantidad)} · {suya.nombre}`
 		t.TextureId = Imagenes.de("Icono_" .. id) or ""
 	end
 end

@@ -321,6 +321,7 @@ Config.Cofres = {
 	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0 },
 } :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number } }
 
+export type Evolucion = { nivel: number, esencias: number, monedas: number }
 -- Nivel de cada arma y cada poder: sube SÓLO al usarlo (nada de monedas ni por llevarlo puesto).
 -- Cada nivel pega un poco más, desbloquea sus ataques y, después, el rework de cada uno.
 Config.Reliquia = {
@@ -350,10 +351,24 @@ Config.Reliquia = {
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
 	RadioRemate = 11,
+	-- Subir de categoría en la forja: lo que pide llegar a cada paso (el 9 es la forma final). Es igual para todas: lo que cambia entre
+	-- una y otra es su tipo (ver Botin). El nivel sólo se gana usándola.
+	Evolucion = {
+		[2] = { nivel = 3, esencias = 1, monedas = 100 },
+		[3] = { nivel = 8, esencias = 2, monedas = 300 },
+		[4] = { nivel = 15, esencias = 4, monedas = 800 },
+		[5] = { nivel = 22, esencias = 7, monedas = 1800 },
+		[6] = { nivel = 29, esencias = 11, monedas = 3500 },
+		[7] = { nivel = 36, esencias = 16, monedas = 6000 },
+		[8] = { nivel = 43, esencias = 22, monedas = 9000 },
+		[9] = { nivel = 50, esencias = 27, monedas = 12000 },
+	} :: { [number]: Evolucion },
+	TopeCura = 0.01, -- lo que cura el don Divino, como mucho, por segundo: parte de tu vida (a los jefes se les pega muchísimo más que eso)
+	ArdeDon = 3, -- segundos que tarda en quemar el don Infernal
 }
 -- Nivel que pide el ataque `i`: rework 0 = abrirlo, 1 y 2 = despertarlo.
 function Config.nivelQuePide(rareza: number, i: number, rework: number): number
-	return Config.Reliquia.Niveles[rareza][rework + 1][i]
+	return Config.Reliquia.Niveles[math.min(rareza, #Config.Reliquia.Niveles)][rework + 1][i] -- la forma final pide lo mismo que el paso 8
 end
 -- Cuántos ataques abre ese nivel.
 function Config.ataquesAbiertos(rareza: number, nivel: number): number

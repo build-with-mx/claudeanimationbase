@@ -92,8 +92,9 @@ end
 -- ===== Los ataques =====
 local function colores(familia: string, rareza: number): (Color3, Color3)
 	local f = Habilidades.Familias[familia]
-	-- las reliquias muy raras cambian el color del efecto
-	return f.color, if rareza >= 5 then Botin.Rarezas[rareza].color else f.color2
+	-- de Mítico para arriba, su categoría cambia el color del efecto
+	local suya = Botin.de(familia, rareza)
+	return f.color, if suya.gema >= 5 then suya.color else f.color2
 end
 
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
@@ -118,7 +119,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	if not f or not suyo or not fn then
 		return
 	end
-	local h = Habilidades.con(if cerca and f.cerca then f.cerca else f.habilidades[indice], rework)
+	local h = Botin.con(familia, if cerca and f.cerca then f.cerca else f.habilidades[indice], rareza, rework)
 	local color, color2 = colores(familia, rareza)
 	local retraso = h.retraso or 0.1
 	if indice == 4 or (rework > 0 and indice > 1) then -- cámara de cine sólo para quien ataca

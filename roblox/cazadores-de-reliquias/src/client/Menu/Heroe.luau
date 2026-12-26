@@ -50,7 +50,7 @@ local function puesto(): string -- todo lo que se ve puesto, en un texto
 end
 
 -- Una casilla: hueco de piedra, marco del color de lo que lleva y su dibujo.
-type Casilla = { icono: string, color: Color3?, modo: string?, nivel: string?, gema: number?, pie: string? }
+type Casilla = { icono: string, color: Color3?, modo: string?, nivel: string?, familia: string?, paso: number?, pie: string? } -- familia y paso: qué reliquia es, para su gema
 local function casilla(f: Frame, id: string, x: number, y: number, lado: number, c: Casilla, alTocar: () -> ()): TextButton
 	local b = Kit.zona(f, x, y, lado, lado, alTocar)
 	b.Name = "Casilla_" .. id
@@ -69,8 +69,9 @@ local function casilla(f: Frame, id: string, x: number, y: number, lado: number,
 	else
 		Kit.icono(b, c.icono, (lado - 64) / 2, (lado - 64) / 2 - (if c.nivel then 8 else 0), 64, c.modo)
 	end
-	if c.gema then
-		Kit.gema(b, c.gema, lado - 36, 4, 32)
+	if c.familia and c.paso then -- qué es, para no confundir el arma con el poder, y su categoría
+		Kit.texto(b, if Habilidades.Familias[c.familia].tipo == "arma" then "Arma" else "Poder", 7, 3, 44, 18, 15, Kit.CLARO)
+		Kit.categoria(b, c.familia, c.paso, lado - 36, 4, 32, nil, true)
 	end
 	if c.nivel then
 		Kit.arcade(b, c.nivel, 0, lado - 24, lado, 16, Kit.ORO_CLARO, "centro")
@@ -123,7 +124,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local fam = if familia then Habilidades.Familias[familia] else nil
 			local b = casilla(f, tipo, 16 + (i - 1) * 102, y0, grande, {
 				icono = familia or (if tipo == "arma" then "Fuerza" else "Altar"), modo = if familia then nil else "apagado",
-				color = if familia then Kit.colorRareza(rareza) else nil, gema = if familia then rareza else nil,
+				color = if familia then Kit.colorDe(familia, rareza) else nil, familia = familia, paso = rareza,
 				nivel = if familia then `Nv {num("Rel" .. familia)}` else nil,
 			}, function()
 				elegir(tipo)
@@ -289,14 +290,14 @@ function Heroe.pintar(ctx: Kit.Ctx)
 		if e == "arma" or e == "poder" then
 			titulo, sub = if e == "arma" then "Tu arma" else "Tu poder", if e == "arma" then "Toca otra para empuñarla" else "Se cambia en el Altar"
 			for _, familia in Datos.mias(e) do
-				local fam, a = Habilidades.Familias[familia], Datos.accion(familia)
-				local rareza = Botin.Rarezas[Datos.reliquias[familia]]
-				local detalle = if e == "arma" then `{rareza.nombre} · Nivel {num("Rel" .. familia)}`
+				local a = Datos.accion(familia)
+				local suya = Botin.de(familia, Datos.reliquias[familia])
+				local detalle = if e == "arma" then `{suya.nombre} · Nivel {num("Rel" .. familia)}`
 					elseif a.monedas then `Unir: {a.monedas} monedas`
 					elseif a.nota then a.nota
-					else `{rareza.nombre} · Nivel {num("Rel" .. familia)}`
+					else `{suya.nombre} · Nivel {num("Rel" .. familia)}`
 				table.insert(opciones, {
-					icono = familia, nombre = fam.nombre, texto = detalle, color = rareza.color, marca = Datos.esActual(familia),
+					icono = familia, nombre = Botin.titulo(familia, Datos.reliquias[familia]), texto = detalle, color = suya.color, marca = Datos.esActual(familia),
 					tocar = if not a.sirve then nil elseif e == "arma" then function()
 						Remotos.Equipar:FireServer(familia)
 					end else function()

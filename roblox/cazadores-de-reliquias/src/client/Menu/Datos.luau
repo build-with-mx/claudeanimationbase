@@ -13,7 +13,7 @@ local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 
 local yo = Players.LocalPlayer
 local Datos = {}
-Datos.reliquias = {} :: { [string]: number } -- familia -> rareza
+Datos.reliquias = {} :: { [string]: number } -- familia -> en qué paso va (1 a 9: ver Botin)
 Datos.equipo = {} :: { [string]: boolean } -- "cabeza|JefePiedra"
 
 function Datos.num(nombre: string): number
@@ -51,17 +51,15 @@ function Datos.objetos(id: string): number
 	return Datos.num("Obj_" .. id)
 end
 
--- Las reliquias de tu colección, en orden: primero las tuyas (armas y luego poderes), después las que faltan.
+-- Las armas (o los poderes) de tu colección, en orden: primero las tuyas, después las que faltan.
 -- Las exclusivas que no tienes no salen como «te falta»: viven en la Tienda.
-function Datos.todas(): { string }
+function Datos.todas(tipo: string): { string }
 	local lista = {}
 	for _, tengo in { true, false } do
-		for _, tipo in { "arma", "poder" } do
-			for _, familia in Habilidades.Orden do
-				local fam = Habilidades.Familias[familia]
-				if fam.tipo == tipo and (Datos.reliquias[familia] ~= nil) == tengo and (tengo or fam.origen ~= "pase") then
-					table.insert(lista, familia)
-				end
+		for _, familia in Habilidades.Orden do
+			local fam = Habilidades.Familias[familia]
+			if fam.tipo == tipo and (Datos.reliquias[familia] ~= nil) == tengo and (tengo or fam.origen ~= "pase") then
+				table.insert(lista, familia)
 			end
 		end
 	end
@@ -148,8 +146,9 @@ local QUE_HACE: { [string]: string } = { quemar = "Quema", lento = "Frena", cong
 export type Dato = { icono: string, nombre: string, valor: number, texto: string }
 -- Qué tan fuerte es un ataque con ese rework.
 function Datos.ataque(familia: string, i: number, rework: number): { Dato }
-	local f, r = Habilidades.Familias[familia], Botin.Rarezas[Datos.reliquias[familia] or 1]
-	local h = Habilidades.con(f.habilidades[i], rework)
+	local f, paso = Habilidades.Familias[familia], Datos.reliquias[familia] or 1
+	local r = Botin.de(familia, paso)
+	local h = Botin.con(familia, f.habilidades[i], paso, rework)
 	local lista: { Dato } = {}
 	local function pon(icono: string, nombre: string, valor: number, t: string)
 		table.insert(lista, { icono = icono, nombre = nombre, valor = valor, texto = t })
@@ -189,6 +188,22 @@ function Datos.faltaParaDespertar(familia: string, i: number): string?
 		elseif nivel < pide then `Pide nivel {pide} de {f.corto} (vas en el {nivel}): úsalo más`
 		elseif num("Esencias") < sig.esencias then "Te faltan esencias: las sueltan los jefes"
 		elseif num("Monedas") < sig.monedas then "Te faltan monedas"
+		else nil
+end
+
+-- Por qué todavía no puede subir de categoría en la forja (nil = ya puede).
+function Datos.faltaParaEvolucionar(familia: string): string?
+	local f, paso = Habilidades.Familias[familia], Datos.reliquias[familia]
+	if not paso then
+		return "Todavía no la tienes"
+	end
+	local pide, nivel = Botin.siguiente(familia, paso), num("Rel" .. familia)
+	if not pide then
+		return if paso >= Botin.FINAL then "Ya está en su forma final" elseif f.tipo == "arma" then "Sube sola, con tu mejor arma ganada jugando" else "Sube solo, con tu mejor poder ganado jugando"
+	end
+	return if nivel < pide.nivel then `Pide nivel {pide.nivel} de {f.corto} (vas en el {nivel}): úsalo más`
+		elseif num("Esencias") < pide.esencias then "Te faltan esencias: las sueltan los jefes"
+		elseif num("Monedas") < pide.monedas then "Te faltan monedas"
 		else nil
 end
 

@@ -16,7 +16,7 @@ local num = Datos.num
 
 local yo = Players.LocalPlayer
 local Pruebas = {}
-local prueba = { familia = "Fuego", rareza = 8, nivel = 50, rework = 2 }
+local prueba = { familia = "Fuego", rareza = Botin.FINAL, nivel = 50, rework = 2 }
 
 function Pruebas.ayuda(): { string }
 	return {
@@ -79,20 +79,26 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 			end })
 		end
 		rejilla(2, celdas)
-		titulo("1. Toca un arma o un poder y sal a probarlo:")
 		local paso = (ancho + 4) / 7
-		for i, familia in Habilidades.Orden do
-			local mia = Datos.reliquias[familia] ~= nil
-			local enUso = Datos.equipada(Habilidades.Familias[familia].tipo) == familia
-			local b = Kit.boton(lienzo, if enUso then "Verde" else "Piedra", ((i - 1) % 7) * paso, y + ((i - 1) // 7) * 90, paso - 4, 86, if mia then function()
-				pedir("lleva", familia)
-				ctx.cerrar()
-			end else nil)
-			b.Name = "Lleva_" .. familia
-			Kit.icono(b, familia, (paso - 4 - 64) / 2, 1, 64, if mia then nil else "silueta")
-			Kit.texto(b, Habilidades.Familias[familia].corto, 0, 62, paso - 4, 17, 15, Kit.BLANCO, "centro")
+		for _, tipo in { "arma", "poder" } do
+			titulo(if tipo == "arma" then "1. ARMAS: toca una y sal a probarla" else "PODERES: toca uno y sal a probarlo (aquí no hace falta el altar)")
+			local i = 0
+			for _, familia in Habilidades.Orden do
+				if Habilidades.Familias[familia].tipo ~= tipo then
+					continue
+				end
+				local mia = Datos.reliquias[familia] ~= nil
+				local b = Kit.boton(lienzo, if Datos.equipada(tipo) == familia then "Verde" else "Piedra", (i % 7) * paso, y + (i // 7) * 90, paso - 4, 86, if mia then function()
+					pedir("lleva", familia)
+					ctx.cerrar()
+				end else nil)
+				b.Name = "Lleva_" .. familia
+				Kit.icono(b, familia, (paso - 4 - 64) / 2, 1, 64, if mia then nil else "silueta")
+				Kit.texto(b, Habilidades.Familias[familia].corto, 0, 62, paso - 4, 17, 15, Kit.BLANCO, "centro")
+				i += 1
+			end
+			y += math.ceil(i / 7) * 90 + 6
 		end
-		y += math.ceil(#Habilidades.Orden / 7) * 90 + 6
 		titulo("2. Viaja al instante:")
 		celdas = {}
 		for _, lugar in {
@@ -124,17 +130,17 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 		end
 		rejilla(3, celdas)
 		local fam = Habilidades.Familias[prueba.familia]
-		titulo("4. Una reliquia a la medida (más débil, de otra rareza, sin despertar):")
+		titulo("4. Una reliquia a la medida (más débil, de otra categoría, sin despertar):")
 		celdas = {}
 		for _, familia in Habilidades.Orden do
 			table.insert(celdas, { Habilidades.Familias[familia].corto, if familia == prueba.familia then "Verde" else "Piedra", elegir("familia", familia), "Medida_" .. familia })
 		end
 		rejilla(7, celdas)
 		celdas = {}
-		for i, r in Botin.Rarezas do
-			table.insert(celdas, { r.nombre, if i == prueba.rareza then "Verde" else "Piedra", elegir("rareza", i) })
+		for i = 1, Botin.FINAL do
+			table.insert(celdas, { `{i}. {Botin.de(prueba.familia, i).nombre}`, if i == prueba.rareza then "Verde" else "Piedra", elegir("rareza", i), "Paso_" .. i })
 		end
-		rejilla(8, celdas)
+		rejilla(5, celdas)
 		celdas = {}
 		for _, nivel in { 1, 10, 20, 30, 50 } do
 			table.insert(celdas, { `Nivel {nivel}`, if nivel == prueba.nivel then "Verde" else "Piedra", elegir("nivel", nivel) })

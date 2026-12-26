@@ -25,7 +25,7 @@ local ORDEN = {
 	"JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios",
 	-- runas de jefe
 	"RunaPiedra", "RunaAlba", "RunaFaraon", "RunaAutomata", "RunaGuerra", "RunaFenix", "RunaLeviatan", "RunaDragon", "RunaDios",
-	-- rarezas
+	-- categorías
 	"Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal",
 	-- menú
 	"Cofre", "Altar", "Tienda", "Secretos", "Guia", "Exclusivo", "Ajustes", "Mejoras", "Pelea", "Rework",
@@ -57,7 +57,7 @@ function Iconos.equipo(puesto: string, jefe: string): string
 	return puesto .. string.sub(jefe, 5)
 end
 
--- La gema de una rareza, por su número (ver Botin.Rarezas).
+-- La gema de una categoría, por su número (ver Botin.Rarezas).
 local GEMAS = { "Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal" }
 function Iconos.rareza(n: number): string
 	return GEMAS[n]
@@ -70,7 +70,7 @@ local EMOJIS: { { string } } = {
 	{ "🔓", "Rework" }, { "🔒", "Candado" }, { "⭐", "Nivel" }, { "🪙", "Monedas" }, { "💠", "Esencia" }, { "📦", "Cofre" }, { "🗝️", "Secretos" },
 	{ "🔮", "Altar" }, { "☠️", "Pelea" }, { "🧪", "PocionVida" }, { "🔋", "PocionEnergia" }, { "🛡️", "Amuleto" }, { "🌀", "PiedraRegreso" }, { "🎯", "Mision" }, { "🏆", "Exclusivo" },
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
-	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" },
+	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" }, { "💎", "Mejoras" },
 }
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?

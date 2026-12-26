@@ -255,7 +255,7 @@ local function darReliquia(j, familia, rareza, nivel, rework)
 	local p, w = e.partida, rework or 0
 	p.experiencia[familia], p.abiertos[familia] = Config.expHasta(nivel or 30), 4
 	p.reworks[familia] = { w, w, w, w }
-	if Config.Pases[familia] then e.pases[familia] = true end
+	if Config.Pases[familia] then e.pases[familia], p.finales[familia] = true, if rareza == 9 then true else nil end
 	M.lanzarEn("servidor", function()
 		J.darObjeto(j, familia, rareza, "prueba")
 		p.reliquias[familia] = rareza -- los exclusivos copian la rareza de los demás: aquí se fuerza

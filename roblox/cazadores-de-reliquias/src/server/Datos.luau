@@ -19,7 +19,8 @@ export type Partida = {
 	puntos: number,
 	atributos: { [string]: number },
 	monedas: number,
-	reliquias: { [string]: number }, -- familia -> mejor rareza conseguida
+	reliquias: { [string]: number }, -- familia -> en qué paso va (1 a 9: ver Botin)
+	finales: { [string]: boolean }, -- exclusivos que ya tomaron su forma final (su paso no se guarda: sale de lo mejor que tengas)
 	arma: string, -- familia que usas
 	poder: string, -- familia unida en el altar ("" = ninguna)
 	proximoCambio: number, -- os.time() en que el altar deja cambiar de poder
@@ -76,7 +77,7 @@ function Datos.nueva(): Partida
 	return {
 		version = 6, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
-		monedas = 0, reliquias = { Espada = 1 }, arma = "Espada", poder = "", proximoCambio = 0,
+		monedas = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
@@ -123,7 +124,7 @@ function Datos.normalizar(crudo: any): Partida
 		p.vencidos[jefe] = entero(tabla("vencidos")[jefe], 0, 0, 1e6)
 	end
 	for _, familia in Habilidades.Orden do
-		local rareza = entero(tabla("reliquias")[familia], 0, 0, #Botin.Rarezas)
+		local rareza = entero(tabla("reliquias")[familia], 0, 0, Botin.FINAL)
 		if rareza > 0 then
 			p.reliquias[familia] = rareza
 		end
@@ -140,6 +141,9 @@ function Datos.normalizar(crudo: any): Partida
 			end
 			p.reworks[familia][i] = r
 		end
+	end
+	for _, familia in Config.OrdenPases do
+		p.finales[familia] = if tabla("finales")[familia] == true then true else nil
 	end
 	for jefe, piezas in Config.Equipo do
 		for puesto in piezas do

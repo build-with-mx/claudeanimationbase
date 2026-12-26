@@ -1,6 +1,7 @@
 --!strict
--- Rarezas y probabilidades. Los mismos números que se usan para sortear se muestran al jugador.
+-- Categorías y probabilidades. Los mismos números que se usan para sortear se muestran al jugador.
 local Config = require(script.Parent:WaitForChild("Config"))
+local Habilidades = require(script.Parent:WaitForChild("Habilidades"))
 local Runas = require(script.Parent:WaitForChild("Runas"))
 
 local Botin = {}
@@ -9,22 +10,151 @@ export type Rareza = {
 	nombre: string, icono: string, color: Color3,
 	dano: number, -- multiplicador de daño
 	espera: number, -- multiplicador del tiempo de recarga
-	robaVida: number, -- fracción del daño que te cura
-	quema: number, -- daño extra por segundo durante 3 s
 	venta: number, -- monedas si te sale repetida
-	extra: string,
 }
 
 Botin.Rarezas = {
-	{ nombre = "Común", icono = "⚪", color = Color3.fromRGB(200, 200, 200), dano = 1, espera = 1, robaVida = 0, quema = 0, venta = 10, extra = "" },
-	{ nombre = "Raro", icono = "🔵", color = Color3.fromRGB(70, 140, 255), dano = 1.1, espera = 1, robaVida = 0, quema = 0, venta = 25, extra = "+10% de daño" },
-	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.2, espera = 1, robaVida = 0, quema = 0, venta = 70, extra = "+20% de daño" },
-	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.32, espera = 0.95, robaVida = 0, quema = 0, venta = 200, extra = "+32% de daño · recarga 5% antes" },
-	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.45, espera = 0.9, robaVida = 0, quema = 0, venta = 600, extra = "+45% de daño · recarga 10% antes" },
-	{ nombre = "Secreto", icono = "🟢", color = Color3.fromRGB(60, 255, 200), dano = 1.6, espera = 0.9, robaVida = 0.05, quema = 0, venta = 1500, extra = "+60% de daño · recarga 10% antes · te cura al golpear" },
-	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.75, espera = 0.88, robaVida = 0.09, quema = 0, venta = 3000, extra = "+75% de daño · recarga 12% antes · te cura más al golpear" },
-	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.9, espera = 0.85, robaVida = 0, quema = 3, venta = 6000, extra = "+90% de daño · recarga 15% antes · quema lo que golpea" },
+	{ nombre = "Común", icono = "⚪", color = Color3.fromRGB(200, 200, 200), dano = 1, espera = 1, venta = 10 },
+	{ nombre = "Raro", icono = "🔵", color = Color3.fromRGB(70, 140, 255), dano = 1.1, espera = 1, venta = 25 },
+	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.2, espera = 1, venta = 70 },
+	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.32, espera = 0.95, venta = 200 },
+	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.45, espera = 0.9, venta = 600 },
+	{ nombre = "Secreto", icono = "🟢", color = Color3.fromRGB(60, 255, 200), dano = 1.6, espera = 0.9, venta = 1500 },
+	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.75, espera = 0.88, venta = 3000 },
+	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.9, espera = 0.85, venta = 6000 },
 } :: { Rareza }
+
+-- ===== El camino de cada reliquia =====
+-- Todas suben los mismos 9 pasos, y en cada paso todas valen lo mismo. Lo que cambia es su TIPO: hasta qué categoría llega
+-- (`tope` en Habilidades). De ahí ya no cambia de color: sigue como «Legendario +1, +2…» y en el paso 9 toma su forma final, con su
+-- propio nombre. Su don despierta a medias en el paso 4 y entero en la forma final: es lo que hace distintos a los finales.
+Botin.FINAL = 9
+Botin.DESPIERTA = 4 -- el paso en que despierta el don
+local FINAL = { dano = 2.05, espera = 0.85, venta = 9000 }
+
+export type Tipo = { don: string, texto: string, numeros: Habilidades.Don }
+local function don(x: { [string]: number }): Habilidades.Don
+	return {
+		recarga = x.recarga or 0, especial = x.especial or 0, energia = x.energia or 0, area = x.area or 0, alcance = x.alcance or 0,
+		efecto = x.efecto or 0, jefes = x.jefes or 0, cura = x.cura or 0, quema = x.quema or 0,
+	}
+end
+-- Por tope. Todos valen parecido: lo mide pruebas/finales.luau.
+Botin.Tipos = {
+	[4] = { don = "Maestría", texto = "Ataca más rápido y llega más lejos", numeros = don({ recarga = 0.13, alcance = 0.12 }) },
+	[5] = { don = "Coloso", texto = "Abarca más y sus efectos duran más; a los jefes les pega más fuerte", numeros = don({ area = 0.2, efecto = 0.5, jefes = 0.15 }) },
+	[6] = { don = "Manantial", texto = "Sus habilidades gastan menos energía y vuelven antes", numeros = don({ energia = 0.3, especial = 0.3 }) },
+	[7] = { don = "Bendición", texto = "Cada golpe te devuelve vida", numeros = don({ cura = 0.15 }) },
+	[8] = { don = "Brasa eterna", texto = "Lo que golpea sigue ardiendo", numeros = don({ quema = 0.15 }) },
+} :: { [number]: Tipo }
+
+local mitades: { [number]: Habilidades.Don } = {}
+for tope, tipo in Botin.Tipos do
+	local m: { [string]: number } = {}
+	for que, n in tipo.numeros :: any do
+		m[que] = n / 2
+	end
+	mitades[tope] = don(m)
+end
+
+-- Una reliquia en su paso (1 a 9): cómo se llama, cómo se ve y cuánto vale.
+export type Suya = {
+	nombre: string, icono: string, color: Color3, dano: number, espera: number, venta: number,
+	gema: number, -- el dibujo de su categoría (1 a 8)
+	mas: number, -- cuántos pasos lleva después de su tope (0 = ninguno)
+	final: boolean,
+	don: Habilidades.Don?, -- nil = todavía no despierta
+}
+local suyas: { [string]: { Suya } } = {}
+for familia, f in Habilidades.Familias do
+	local lista: { Suya } = {}
+	for paso = 1, Botin.FINAL do
+		local final = paso == Botin.FINAL
+		local gema = math.min(paso, f.tope)
+		local r, vale = Botin.Rarezas[gema], if final then FINAL else Botin.Rarezas[paso]
+		local mas = if final then 0 else paso - gema
+		lista[paso] = {
+			nombre = if final then "Forma final" elseif mas > 0 then `{r.nombre} +{mas}` else r.nombre,
+			icono = if final then "⭐" else r.icono, color = r.color, dano = vale.dano, espera = vale.espera, venta = vale.venta,
+			gema = gema, mas = mas, final = final,
+			don = if final then Botin.Tipos[f.tope].numeros elseif paso >= Botin.DESPIERTA then mitades[f.tope] else nil,
+		}
+	end
+	suyas[familia] = lista
+end
+function Botin.de(familia: string, paso: number): Suya
+	return suyas[familia][math.clamp(paso, 1, Botin.FINAL)]
+end
+-- Los números de uno de sus ataques, con su rework y su don.
+function Botin.con(familia: string, h: Habilidades.Habilidad, paso: number, rework: number): Habilidades.Habilidad
+	return Habilidades.con(h, rework, Botin.de(familia, paso).don)
+end
+-- Cómo se llama hoy: en su forma final tiene nombre propio.
+function Botin.titulo(familia: string, paso: number): string
+	local f = Habilidades.Familias[familia]
+	return if paso >= Botin.FINAL then f.forma else f.nombre
+end
+local function porciento(n: number): string
+	return `{math.floor(n * 100 + 0.5)}%`
+end
+-- Lo que gana por su paso, en un renglón.
+function Botin.ventajas(familia: string, paso: number): string
+	local s, partes = Botin.de(familia, paso), {}
+	if s.dano > 1 then
+		table.insert(partes, `+{porciento(s.dano - 1)} de daño`)
+	end
+	if s.espera < 1 then
+		table.insert(partes, `recarga {porciento(1 - s.espera)} antes`)
+	end
+	return table.concat(partes, " · ")
+end
+-- Los números de su don, en un renglón ("" si todavía duerme).
+function Botin.don(familia: string, paso: number): string
+	local d, partes = Botin.de(familia, paso).don, {}
+	if not d then
+		return ""
+	end
+	local function pon(n: number, antes: string, despues: string)
+		if n > 0 then
+			table.insert(partes, `{antes}{porciento(n)}{despues}`)
+		end
+	end
+	pon(d.recarga, "ataques ", " más seguidos")
+	pon(d.alcance, "alcance +", "")
+	pon(d.area, "área +", "")
+	pon(d.efecto, "efectos +", "")
+	pon(d.jefes, "+", " de daño a jefes")
+	pon(d.energia, "energía −", "")
+	pon(d.especial, "habilidades ", " antes")
+	pon(d.cura, "te cura ", " de lo que pegas")
+	pon(d.quema, "quema ", " de lo que pegas")
+	return table.concat(partes, " · ")
+end
+-- Lo que pide la forja para el siguiente paso (nil = ya no sube ahí). Un exclusivo sube solo, junto con lo mejor que tengas ganado
+-- jugando; su forma final cuesta lo mismo que el camino entero de las demás.
+local entero: Config.Evolucion = { nivel = 0, esencias = 0, monedas = 0 }
+for _, x in Config.Reliquia.Evolucion do
+	entero.nivel = math.max(entero.nivel, x.nivel)
+	entero.esencias += x.esencias
+	entero.monedas += x.monedas
+end
+function Botin.siguiente(familia: string, paso: number): Config.Evolucion?
+	if Habilidades.Familias[familia].origen == "pase" then
+		return if paso == Botin.FINAL - 1 then entero else nil
+	end
+	return Config.Reliquia.Evolucion[paso + 1]
+end
+-- Las que pueden salir en cofres y como premio de cualquier jefe, en esa categoría.
+function Botin.salen(rareza: number): { string }
+	local lista = {}
+	for _, familia in Habilidades.Orden do
+		local f = Habilidades.Familias[familia]
+		if not f.origen and f.tope >= rareza then
+			table.insert(lista, familia)
+		end
+	end
+	return lista
+end
 
 -- Porcentajes en el orden de Rarezas. Cada fila suma 100.
 Botin.Tablas = {
@@ -83,7 +213,7 @@ function Botin.sortear(tabla: string, azar: number, suerte: number?): number
 	return ultima
 end
 
--- Un objeto se guarda como "Espada|3" (familia y número de rareza): así no se puede duplicar.
+-- Un objeto se guarda como "Espada|3" (familia y paso): así no se puede duplicar.
 function Botin.clave(familia: string, rareza: number): string
 	return familia .. "|" .. rareza
 end
@@ -91,7 +221,7 @@ end
 function Botin.leer(clave: string): (string?, number)
 	local familia, r = string.match(clave, "^(%a+)|(%d)$")
 	local n = tonumber(r)
-	if familia and n and Botin.Rarezas[n] then
+	if familia and n and n >= 1 and n <= Botin.FINAL then
 		return familia, n
 	end
 	return nil, 0

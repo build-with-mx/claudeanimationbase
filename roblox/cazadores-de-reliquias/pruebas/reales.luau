@@ -165,7 +165,7 @@ h.Health = h.MaxHealth / 2
 local lleno = h.MaxHealth
 local vistos = 0
 teletransportar(j, -40, 165) M.avanzar(0.4)
-local AVISO = "☠️ Aquí tus atributos, nivel y rareza cuentan la mitad: manda la habilidad"
+local AVISO = "☠️ Aquí tus atributos, nivel y categoría cuentan la mitad: manda la habilidad"
 if textos()[AVISO] then vistos += 1 end
 revisar("En la zona roja la vida de los atributos cuenta la mitad y conservas la misma parte", lleno == 180 and h.MaxHealth == 140 and math.abs(h.Health - 70) < 1, `{lleno} → {h.MaxHealth}, vida {h.Health}`)
 e.partida.puntos = 5

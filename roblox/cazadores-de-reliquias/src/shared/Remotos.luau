@@ -36,6 +36,7 @@ return {
 	UsarObjeto = evento("UsarObjeto"), -- poción, amuleto… desde su propio botón (celular)
 	Vincular = evento("Vincular"), -- familia de un poder (sólo en el altar)
 	Mejorar = evento("Mejorar"), -- familia, 1-4: despierta (rework) ese ataque
+	Evolucionar = evento("Evolucionar"), -- familia: la sube un paso en la forja
 	SubirAtributo = evento("SubirAtributo"), -- nombre
 	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos" | nombre de un objeto
 	ComprarPase = evento("ComprarPase"), -- familia exclusiva
@@ -49,7 +50,7 @@ return {
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
 	NoSalio = evento("NoSalio"), -- lo que el servidor no aceptó ("Fuego2", "PasoVeloz"): su botón no debe quedarse en recarga
-	Inventario = evento("Inventario"), -- reliquias (familia -> rareza) y equipo de jefes (lista)
+	Inventario = evento("Inventario"), -- reliquias (familia -> en qué paso va) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
 	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma
 	Ronda = evento("Ronda"), -- cómo te fue contra un jefe entre varios (ver Interfaz.ronda)

@@ -383,8 +383,8 @@ end
 
 -- ===== Altar: el poder se une a ti =====
 function Escenas.vincular(personaje: Model?, familia: string, rareza: number, altar: Vector3, propio: boolean)
-	local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
-	local c1, c2 = f.color, if rareza >= 5 then r.color else f.color2
+	local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
+	local c1, c2 = f.color, if r.gema >= 5 then r.color else f.color2
 	local gema = altar + ARRIBA * 6
 	local cuerpo = if personaje then personaje:FindFirstChild("HumanoidRootPart") else nil
 	local function pecho(): Vector3
@@ -572,7 +572,7 @@ end
 -- La escena de sacarla. Los tiempos son los de las cámaras (Cine.Tiempos).
 function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedra: BasePart, propio: boolean)
 	local T = Cine.Tiempos
-	local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
+	local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
 	local c1, c2 = f.color, f.color2
 	local cima = piedra.Position + ARRIBA * piedra.Size.Y / 2
 	local suelo = Vector3.new(piedra.Position.X, 0.6, piedra.Position.Z)

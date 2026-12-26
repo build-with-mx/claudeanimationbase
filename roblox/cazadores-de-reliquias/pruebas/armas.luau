@@ -1,4 +1,4 @@
--- Armas, objetos y equipo de pixel art: se arman completos, con los colores de su familia y su rareza, y si su modelo
+-- Armas, objetos y equipo de pixel art: se arman completos, con los colores de su familia y su categoría, y si su modelo
 -- tarda en llegar mientras tanto se ven los de bloques.
 M.ponerModelos({ Armas = piezasDe("Armas"), Equipo = piezasDe("Equipo") })
 M.iniciar(FUENTES)
@@ -42,7 +42,7 @@ for _, f in Hab.Orden do
 		local n, _, colores, m = enMano()
 		cuantas[#cuantas + 1] = n
 		if n == 0 then table.insert(faltan, `{f}{x[2]}`) end
-		if not colores[fam.color:ToHex()] and not colores[Botin.Rarezas[x[1]].color:ToHex()] then table.insert(sinColor, `{f}{x[2]}`) end
+		if not colores[fam.color:ToHex()] and not colores[Botin.de(f, x[1]).color:ToHex()] then table.insert(sinColor, `{f}{x[2]}`) end
 		for _, p in if m then m:GetChildren() else {} do
 			local w = p:FindFirstChildOfClass("Weld")
 			if p:IsA("BasePart") and (p.Anchored or p.CanCollide or not w or not w.Part0 or not w.Part0:IsDescendantOf(a.Character)) then table.insert(flojas, `{f}: {p.Name}`) end
@@ -51,7 +51,7 @@ for _, f in Hab.Orden do
 	if not (cuantas[2] > cuantas[1]) then table.insert(sinCrecer, `{f} {cuantas[1]} → {cuantas[2]}`) end
 end
 revisar("Las 14 tienen su modelo", #faltan == 0, table.concat(faltan, ", "))
-revisar("Brillan del color de su familia o su rareza", #sinColor == 0, table.concat(sinColor, ", "))
+revisar("Brillan del color de su familia o su categoría", #sinColor == 0, table.concat(sinColor, ", "))
 revisar("Al despertar les salen piezas", #sinCrecer == 0, table.concat(sinCrecer, ", "))
 revisar("Van bien pegadas a la mano y no estorban", #flojas == 0, table.concat(flojas, ", "))
 

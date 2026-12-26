@@ -55,8 +55,31 @@ function Guia.pintar(ctx: Kit.Ctx)
 		parrafo("RunaPiedra", `Cada jefe suelta su runa, y sólo él. Póntelas en Héroe: 1 lugar al empezar, otro en nivel {Config.RanurasRuna[2]} y otro en nivel {Config.RanurasRuna[3]}.`)
 		parrafo("Pelea", "En la zona roja la fuerza de las runas cuenta la mitad. Nunca se pierden al morir.")
 		parrafo("Exclusivo", `Contra un jefe entre varios, cada quien recibe lo suyo. Quien más daño hace es el mejor de la ronda: suerte ×{Config.Jefe.Grupo.Mejor} y una esencia más.`)
-		titulo("Rarezas")
-		parrafo(nil, "Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:")
+		titulo("Categorías")
+		parrafo(nil, `Todas las armas y los poderes suben los mismos {Botin.FINAL} pasos, y en cada paso todos valen lo mismo. Suben con suerte (si te sale uno mejor) o en la forja, con esencias y monedas.`)
+		parrafo(nil, "Lo que cambia es su tipo: hasta qué categoría llega cada uno. Después sigue como +1, +2… y en el último paso toma su forma final, con su propio nombre. Todos terminan igual de fuertes, cada uno con el don de su tipo:")
+		for tope = #Botin.Rarezas, 1, -1 do
+			local tipo = Botin.Tipos[tope]
+			if tipo then
+				local r, suyas = Botin.Rarezas[tope], {}
+				for _, familia in Habilidades.Orden do
+					if Habilidades.Familias[familia].tope == tope then
+						table.insert(suyas, familia)
+					end
+				end
+				Kit.pieza(lienzo, "Hueco", 0, y, ancho, 44)
+				Kit.gema(lienzo, tope, 6, y + 6, 32)
+				local dibujos = #suyas * 36
+				Kit.texto(lienzo, `{r.nombre} · {tipo.don}`, 46, y + 3, ancho - 56 - dibujos, 20, 18, r.color)
+				Kit.texto(lienzo, tipo.texto .. ".", 46, y + 23, ancho - 56 - dibujos, 17, 14, Kit.CLARO)
+				for k, familia in suyas do
+					Kit.icono(lienzo, familia, ancho - 4 - dibujos + (k - 1) * 36, y + 6, 32)
+				end
+				y += 47
+			end
+		end
+		y += 6
+		parrafo(nil, "Entre más alto el paso, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:")
 		local anchos = { 0.22, 0.11, 0.12, 0.12, 0.12, 0.155, 0.155 }
 		local function fila(celdas: { string }, color: Color3?, rareza: number?)
 			if rareza then
@@ -71,15 +94,15 @@ function Guia.pintar(ctx: Kit.Ctx)
 			end
 			y += if rareza then 32 else 26
 		end
-		fila({ "Rareza", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
+		fila({ "Paso", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
 		for r, info in Botin.Rarezas do
 			local n = Config.Reliquia.Niveles[r]
 			fila({ info.nombre, `+{math.floor((info.dano - 1) * 100 + 0.5)}%`, `Nv {n[1][2]}`, `Nv {n[1][3]}`, `Nv {n[1][4]}`, `Nv {n[2][1]} a {n[2][4]}`, `Nv {n[3][1]} a {n[3][4]}` }, info.color, r)
 		end
 		y += 6
 		parrafo(nil, "Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra.")
-		parrafo(nil, "Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema.")
-		parrafo(nil, "En la zona roja, rareza, nivel y atributos suman la mitad: manda la habilidad.")
+		parrafo(nil, `Desde el paso {Botin.DESPIERTA} recargan más rápido y despierta la mitad de su don. En la forma final, el don entero y +{math.floor((Botin.de("Espada", Botin.FINAL).dano - 1) * 100 + 0.5)}% de daño.`)
+		parrafo(nil, "En la zona roja, categoría, nivel y atributos suman la mitad: manda la habilidad.")
 		titulo("Todo lo que existe")
 		for _, familia in Habilidades.Orden do
 			local fam = Habilidades.Familias[familia]
@@ -90,6 +113,8 @@ function Guia.pintar(ctx: Kit.Ctx)
 			y += 22
 			local a, b = fam.fuerteContra, fam.debilContra
 			Kit.texto(lienzo, (if a and b then `Fuerte contra {Habilidades.Familias[a].corto} · débil contra {Habilidades.Familias[b].corto}` else "Sin ventajas ni debilidades") .. " · " .. Datos.deDonde(familia), 38, y, ancho - 40, 17, 14, Kit.TENUE)
+			y += 17
+			Kit.texto(lienzo, `Llega a {Botin.Rarezas[fam.tope].nombre} · don: {Botin.Tipos[fam.tope].don} · forma final: «{fam.forma}»`, 38, y, ancho - 40, 17, 14, Botin.Rarezas[fam.tope].color)
 			y += 22
 			for i, hab in fam.habilidades do
 				local recarga = if i == 1 then "básico" else `{hab.espera} s`

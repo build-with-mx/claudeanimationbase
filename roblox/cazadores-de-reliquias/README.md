@@ -13,12 +13,12 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 
 Esta pestaña **sólo le sale a quien hizo el juego** (Roblox dice qué cuenta es) y a cualquiera dentro de Roblox Studio. A los demás jugadores no les aparece y, aunque un tramposo mandara los pedidos, el servidor no les hace caso.
 
-En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, los 5 atributos llenos, las 14 armas y poderes infernales al nivel 50 con los 4 ataques despiertos (Rework II), todo el equipo, las runas al máximo y 20 de cada objeto. Se repone cada vez que entra. **Su partida normal espera guardada aparte** y nada de esta pestaña la cambia: con «Volver a mi partida» regresa a ella tal como estaba.
+En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, los 5 atributos llenos, las 14 armas y poderes en su forma final, al nivel 50 y con los 4 ataques despiertos (Rework II), todo el equipo, las runas al máximo y 20 de cada objeto. Se repone cada vez que entra. **Su partida normal espera guardada aparte** y nada de esta pestaña la cambia: con «Volver a mi partida» regresa a ella tal como estaba.
 
-1. **Un toque y a probar**: eliges cualquiera de las 14 armas y poderes y sales con ella en la mano (los poderes, sin pasar por el altar).
+1. **Un toque y a probar**: primero las armas y luego los poderes; eliges uno y sales con él en la mano (los poderes, sin pasar por el altar).
 2. **Viajes**: refugio, altar, ruinas, zona roja, los ocho jefes, las tres armas escondidas y las puertas de los lugares lejanos: el elevador, la Pluma Eterna, el barco encallado y el campanario.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
-4. **Reliquia a la medida**: cualquiera de las 14 con la rareza, el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
+4. **Reliquia a la medida**: cualquiera de las 14 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
 5. **Runas**: subirlas de una en una o quitarlas.
 
 Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`); se leen con `nube.py partidas`.
@@ -97,7 +97,7 @@ no ha cargado en 8 segundos, suena en su lugar una de la biblioteca gratuita de 
 Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por cuadrito. El servidor las pide a Roblox al encender; **si alguna no llega, en su lugar queda la versión de bloques** y el juego sigue igual.
 
 - **Seres**: los 7 enemigos chicos, los 4 cofres y los jefes, con piezas sueltas que se mueven, flotan y brillan.
-- **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de la rareza.
+- **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de su categoría, y en su forma final sueltan lo de su tipo.
 - **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición, el Nido, la Fosa) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
 - **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
 - **El suelo y la piedra** usan 16 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
@@ -135,26 +135,58 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 
 Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%): espada > lanza > martillo > espada; alba > guadaña > arco > alba; fuego > hielo > guardián > rayo > faraón > eclipse > fuego. Los de pase no tienen ventajas ni debilidades.
 
-### Entre más rara, más fuerte y más difícil de abrir
+### Cada una con su tope: categorías por tipo y formas finales
+
+No todas llegan a Infernal. Cada reliquia tiene un **tipo**, y su tipo decide hasta qué categoría llega y en qué termina. Todas suben los mismos 9 pasos y **en cada paso todas valen lo mismo**: una Espada legendaria en su paso 7 pega igual que un Fuego divino en el suyo. Al pasar de su tope sigue como «Legendario +1, +2…» y en el paso 9 toma su **forma final**, con nombre propio.
+
+| Tipo (su tope) | Su don | En su forma final | Quiénes y cómo se llaman al final |
+|---|---|---|---|
+| 🟡 Legendario | **Maestría** | Todos sus ataques vuelven 13% antes y llegan 12% más lejos | Espada «Filo del Primer Rey», Lanza «Colmillo del Gran Cazador» |
+| 🔴 Mítico | **Coloso** | +20% de área, efectos 50% más largos y +15% de daño a jefes | Martillo «Puño del Titán», Hielo «Invierno sin Fin», Runas «Corazón del Coloso» |
+| 🟢 Secreto | **Manantial** | Sus habilidades gastan 30% menos energía y vuelven 30% antes | Katana «Garra del Dragón Celeste», Maldición «Ira de las Arenas», Cosmos «Corazón de Galaxia» |
+| 🌟 Divino | **Bendición** | Te cura 15% de lo que pegas (cuando mucho, 1% de tu vida por segundo) | Hoja del Alba «Amanecer Eterno», Arco «Ojo de Ra», Rayo «Juicio del Cielo» |
+| 🔥 Infernal | **Brasa eterna** | Lo que golpea sigue ardiendo: 15% más de daño en 3 segundos | Fuego «Sol Enterrado», Eclipse «Eclipse Total», Guadaña «Última Cosecha» |
+
+El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco valen parecido: en una pelea larga contra un jefe, tener tu forma final equivale a pegar entre 11% y 15% más (lo revisa `pruebas/finales.luau`).
+
+**Cómo suben.** En la forja del refugio (menú → Reliquias → su gema → Evolucionar), o de golpe si te sale mejor en un cofre o de un jefe:
+
+| Paso | Categoría | Daño | Recarga | Nivel de la reliquia | Esencias | Monedas |
+|---|---|---|---|---|---|---|
+| 1 | Común | — | — | 1 | | |
+| 2 | Raro | +10% | — | 3 | 1 | 100 |
+| 3 | Épico | +20% | — | 8 | 2 | 300 |
+| 4 | Legendario | +32% | 5% antes | 15 | 4 | 800 |
+| 5 | Mítico, o su tope +1 | +45% | 10% antes | 22 | 7 | 1 800 |
+| 6 | Secreto, o su tope +… | +60% | 10% antes | 29 | 11 | 3 500 |
+| 7 | Divino, o su tope +… | +75% | 12% antes | 36 | 16 | 6 000 |
+| 8 | Infernal, o su tope +… | +90% | 15% antes | 43 | 22 | 9 000 |
+| 9 | **Forma final** | +105% | 15% antes | 50 | 27 | 12 000 |
+
+- Los cofres y los jefes nunca sueltan una reliquia por encima de su tope, ni una forma final: esa sólo se forja.
+- Los exclusivos suben solos, junto con la mejor arma (o poder) que tengas ganada jugando. Su forma final se paga aparte y cuesta lo mismo que el camino entero de las demás.
+- Los números están en `Config.Reliquia.Evolucion`, `Botin.Rarezas` y `Botin.Tipos`; el tope y el nombre final de cada una, en `Habilidades`.
+
+### Entre más alta, más fuerte y más difícil de abrir
 
 Cada arma y cada poder tiene su propio nivel (1 a 50) y **sólo sube si lo usas**: por la vida que quitas con él y por los enemigos o jugadores que vences usándolo. Si peleas con los dos, cada uno aprende según el daño que hizo. No se suben con monedas, ni por llevarlos puestos, ni con cofres, ni con tu nivel de jugador.
 
-Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás piden nivel según la rareza:
+Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás piden nivel según el paso en que esté:
 
-| Rareza | Daño | Ataque 2 | Ataque 3 | Ataque 4 | Rework I | Rework II | Además |
-|---|---|---|---|---|---|---|---|
-| ⚪ Común | — | 2 | 5 | 9 | 7 a 17 | 20 a 28 | |
-| 🔵 Raro | +10% | 3 | 6 | 11 | 8 a 19 | 22 a 31 | |
-| 🟣 Épico | +20% | 4 | 8 | 13 | 9 a 21 | 24 a 33 | |
-| 🟡 Legendario | +32% | 5 | 10 | 15 | 10 a 22 | 26 a 36 | recarga 5% antes |
-| 🔴 Mítico | +45% | 6 | 12 | 18 | 11 a 24 | 28 a 39 | recarga 10% antes |
-| 🟢 Secreto | +60% | 7 | 14 | 21 | 12 a 26 | 30 a 42 | y te cura al golpear |
-| 🌟 Divino | +75% | 8 | 16 | 24 | 13 a 28 | 32 a 45 | y te cura más |
-| 🔥 Infernal | +90% | 9 | 18 | 27 | 14 a 30 | 35 a 48 | recarga 15% antes y quema |
+| Paso | Ataque 2 | Ataque 3 | Ataque 4 | Rework I | Rework II |
+|---|---|---|---|---|---|
+| 1 | 2 | 5 | 9 | 7 a 17 | 20 a 28 |
+| 2 | 3 | 6 | 11 | 8 a 19 | 22 a 31 |
+| 3 | 4 | 8 | 13 | 9 a 21 | 24 a 33 |
+| 4 | 5 | 10 | 15 | 10 a 22 | 26 a 36 |
+| 5 | 6 | 12 | 18 | 11 a 24 | 28 a 39 |
+| 6 | 7 | 14 | 21 | 12 a 26 | 30 a 42 |
+| 7 | 8 | 16 | 24 | 13 a 28 | 32 a 45 |
+| 8 y 9 | 9 | 18 | 27 | 14 a 30 | 35 a 48 |
 
-- Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube y conserva su nivel. **Los ataques que ya abriste no se cierran**; los que faltan piden lo de la rareza nueva.
-- En la zona roja, lo que agregan la rareza, el nivel y los atributos (también la vida y la energía) cuenta la mitad: manda la habilidad.
-- La tabla está en `Config.Reliquia.Niveles`; el daño, en `Botin.Rarezas`.
+- Si te sale una reliquia que ya tienes en un paso más alto, la tuya sube y conserva su nivel. **Los ataques que ya abriste no se cierran**; los que faltan piden lo del paso nuevo.
+- En la zona roja, lo que agregan el paso, el nivel y los atributos (también la vida y la energía) cuenta la mitad: manda la habilidad.
+- La tabla está en `Config.Reliquia.Niveles`.
 
 ### El menú
 
@@ -163,13 +195,13 @@ Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes
 | Pestaña | Qué tiene |
 |---|---|
 | **Héroe** | Tu personaje en 3D (se gira con el dedo, el ratón o la palanca derecha), lo que llevas puesto (arma, poder, 3 de equipo y 3 runas: tocas una casilla y eliges), los objetos que llevas (pociones, amuleto, piedra: tocas uno, lees qué hace y lo usas), la misión de ahora completa y los atributos con su «+» |
-| **Reliquias** | Todas tus armas y poderes como tarjetas; la ficha de cada una con sus 4 ataques, el «antes » después» de despertarlos y un solo botón: Equipar, Unir (en el altar) o Despertar (en la forja) |
+| **Reliquias** | Dividida en dos secciones que nunca se mezclan: **ARMAS** y **PODERES**, con un botón grande cada una. Cada tarjeta abre su ficha: sus 4 ataques con el «antes » después» de despertarlos, su gema (el camino de sus 9 pasos, su don y su forma final) y un solo botón: Equipar, Unir (en el altar), Despertar o Evolucionar (en la forja) |
 | **Jefes** | El álbum: cada jefe con su nivel, su runa, lo que suelta **con tu probabilidad de hoy** y su equipo; la última tarjeta son las tablas de los cofres |
 | **Secretos** | El mapa de las armas escondidas: pista y requisitos |
 | **Tienda** | Objetos por monedas y los exclusivos |
 
 Los textos largos de ayuda salen con el botón «?» de cada pestaña. El código está en `src/client/Menu/` (un archivo por pestaña; `Kit.luau` son las piezas:
-losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py`. La forja abre Reliquias en tu arma y el altar en tu poder.
+losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py`. La forja abre la sección de Armas en la tuya y el altar la de Poderes en el tuyo.
 
 ### Zona de mejoras (menú → Héroe y Reliquias)
 
@@ -308,14 +340,14 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 
 ## Exclusivos con Robux
 
-La Katana del Dragón y el poder del Cosmos se venden como **pases**: se pagan una vez y son para siempre. No dan ventaja: tienen la rareza de tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y piden los mismos niveles que las demás. En Studio se pueden probar gratis. Mientras no tengan número, en el juego publicado dicen «Próximamente».
+La Katana del Dragón y el poder del Cosmos se venden como **pases**: se pagan una vez y son para siempre. No dan ventaja: van en el paso de tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y piden los mismos niveles que las demás. En Studio se pueden probar gratis. Mientras no tengan número, en el juego publicado dicen «Próximamente».
 
 Para venderlos:
 
 1. Publica el juego en Roblox.
 2. Entra a [create.roblox.com](https://create.roblox.com/dashboard/creations), elige el juego → **Monetización** → **Pases** → **Crear pase**. Haz dos, con las imágenes de la carpeta `imagenes/`; el precio lo eliges tú:
-   - `pase-katana-del-dragon.png` — **Katana del Dragón**: «Arma exclusiva con 4 ataques propios. No da ventaja: empieza en nivel 1 y tiene la rareza de tu mejor arma ganada jugando.»
-   - `pase-poder-del-cosmos.png` — **Poder del Cosmos**: «Poder exclusivo con 4 ataques propios. No da ventaja: empieza en nivel 1 y tiene la rareza de tu mejor poder ganado jugando.»
+   - `pase-katana-del-dragon.png` — **Katana del Dragón**: «Arma exclusiva con 4 ataques propios. No da ventaja: empieza en nivel 1 y sube junto con tu mejor arma ganada jugando.»
+   - `pase-poder-del-cosmos.png` — **Poder del Cosmos**: «Poder exclusivo con 4 ataques propios. No da ventaja: empieza en nivel 1 y sube junto con tu mejor poder ganado jugando.»
 3. En la lista de pases, toca **⋯** sobre cada uno → **Copy Asset ID / Copiar ID del recurso**.
 4. Escribe los dos números en `Config.Pases` (`src/shared/Config.luau`) y vuelve a generar el `.rbxlx`.
 

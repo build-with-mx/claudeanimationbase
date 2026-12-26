@@ -44,12 +44,13 @@ function Secretos.pintar(ctx: Kit.Ctx)
 		for i, id in Config.OrdenEscondidas do
 			local info, fam = Config.Escondidas[id], Habilidades.Familias[id]
 			local tengo = Datos.reliquias[id] ~= nil
-			local r = Botin.Rarezas[info.rareza]
+			local mia = Datos.reliquias[id] :: number?
+			local r = Botin.de(id, mia or info.rareza)
 			local x = 22 + (i - 1) * ancho
 			local c = Kit.caja(f, x, 12, ancho, h - 24)
 			Kit.pieza(c, "Halo", ancho / 2 - 48, -4, nil, nil, Kit.PAPEL).ImageTransparency = 0
 			Kit.icono(c, id, ancho / 2 - 32, 8, 64, if tengo then nil else "silueta")
-			Kit.gema(c, info.rareza, ancho / 2 + 26, 2, 32)
+			Kit.categoria(c, id, mia or info.rareza, ancho / 2 + 26, 2, 32)
 			if tengo then
 				Kit.pieza(c, "Palomita", ancho / 2 - 50, 10)
 			end

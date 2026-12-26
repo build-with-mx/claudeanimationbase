@@ -105,7 +105,7 @@ local ORDEN = { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Aj
 -- Lo que se abre dentro de cada pestaña al tocar: se mide todo.
 local DENTRO = {
 	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Casilla_obj_PocionVida" }, { "Casilla_obj_PiedraRegreso" }, { "Volver" } },
-	Reliquias = { {}, { "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Tarjeta_Rayo" }, { "Tarjeta_Martillo" }, { "Tarjeta_Espada" } },
+	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
 	Tienda = { {}, { "Ver_Amuleto" } },
 }
@@ -243,10 +243,26 @@ M.lanzarEn(j, function() opcion("Ver todas").Activated:Fire() end) M.avanzar(0.4
 revisar("«Ver todas» lleva a Reliquias", titulo() == "RELIQUIAS")
 
 -- ===== Reliquias =====
-local tarjetas = cuenta("TextButton", "Tarjeta_")
-revisar("Reliquias: una tarjeta por arma y poder (las que faltan, en silueta; las exclusivas sin comprar no salen)", tarjetas == 12 and boton("Tarjeta_Martillo") and not boton("Tarjeta_Dragon") and not boton("Tarjeta_Cosmos"), tarjetas)
+local function pasos_() local n = 0 for _, x in gui:GetDescendants() do if string.find(x.Name, "^Paso%d$") then n += 1 end end return n end
+local function solo(tipo) -- ¿salen todas las de ese tipo y ninguna del otro? (las exclusivas sin comprar, no)
+	local n = 0
+	for _, f in Hab.Orden do
+		local fam = Hab.Familias[f]
+		local toca_ = fam.tipo == tipo and fam.origen ~= "pase"
+		if (boton("Tarjeta_" .. f) ~= nil) ~= toca_ then return false end
+		n += if toca_ then 1 else 0
+	end
+	return n == 6 and cuenta("TextButton", "Tarjeta_") == n
+end
+revisar("ARMAS: una tarjeta por arma y ningún poder (las que faltan, en silueta; la exclusiva sin comprar no sale)", solo("arma") and dice("EQUIPADA") ~= nil and dice("Llevas UN arma") ~= nil, cuenta("TextButton", "Tarjeta_"))
+toca("Seccion_poder")
+revisar("PODERES: una tarjeta por poder y ningún arma; se abre en el que llevas", solo("poder") and dice("Reliquia de Rayo") ~= nil and dice("UNIDO A TI") ~= nil and dice("Llevas UN poder") ~= nil, cuenta("TextButton", "Tarjeta_"))
+toca("Seccion_poder")
+revisar("Tocar la sección en la que ya estás no cambia nada", solo("poder"))
+toca("Seccion_arma")
+revisar("…y de regreso a las armas, en la que llevas", solo("arma") and dice("Espada del Guardián") ~= nil and dice("EQUIPADA") ~= nil)
 toca("Tarjeta_Espada")
-revisar("La ficha: nombre, rareza, nivel y lo que falta para el siguiente", dice("Espada del Guardián") and dice(Botin.Rarezas[5].nombre) and dice("Nv 18") and dice("para el nivel 19") and cuenta("TextButton", "Ataque") == 4)
+revisar("La ficha: nombre, categoría, nivel, lo que falta para el siguiente, sus 4 ataques y su gema", dice("Espada del Guardián") and dice(Botin.de("Espada", 5).nombre) and dice("Nv 18") and dice("para el nivel 19") and cuenta("TextButton", "Ataque") == 4 and boton("Evolucion") ~= nil)
 revisar("Un arma se ve en 3D", cuenta("ViewportFrame") == 1)
 revisar("UN solo botón principal", cuenta("TextButton", "Principal") == 1 and dice("EQUIPADA") ~= nil)
 toca("Tarjeta_Lanza")
@@ -254,21 +270,24 @@ revisar("En otra arma, el botón dice Equipar", dice("EQUIPAR") ~= nil and dice(
 toca("Principal") M.avanzar(0.8)
 revisar("…y la equipa", p.arma == "Lanza" and dice("EQUIPADA") ~= nil, p.arma)
 toca("Tarjeta_Espada", "Principal") M.avanzar(0.8)
-toca("Tarjeta_Rayo")
+toca("Seccion_poder", "Tarjeta_Rayo")
 revisar("Un poder se ve con su dibujo (sin vista 3D) y dice que está unido a ti", cuenta("ViewportFrame") == 0 and dice("UNIDO A TI") ~= nil)
 toca("Tarjeta_Fuego")
 local monedas = p.monedas
 revisar("Otro poder, lejos del altar: manda al altar", dice("VE AL ALTAR") ~= nil)
 toca("Principal") M.avanzar(0.6)
 revisar("…y apretar no cambia nada", p.poder == "Rayo" and p.monedas == monedas)
-toca("Tarjeta_Martillo")
+toca("Seccion_arma", "Tarjeta_Martillo")
 revisar("La que no tienes: en silueta, dice de dónde sale y no hay nada que apretar", dice("NO LA TIENES") ~= nil and dice("Sale en cofres y jefes") ~= nil)
 toca("Tarjeta_Espada", "Ataque2")
 local hab = Hab.Familias.Espada.habilidades[2]
-revisar("Tocar un ataque abre su hoja: antes » después de cada atributo", dice(hab.nombre) ~= nil and dice("Daño") ~= nil and dice("Recarga") ~= nil and dice("Energía") ~= nil and cuenta("ImageLabel", "Sigue") >= 3 and boton("Volver") ~= nil)
+revisar("Tocar un ataque abre su hoja: antes » después de cada atributo", dice(hab.nombre) ~= nil and dice("Daño") ~= nil and dice("Recarga") ~= nil and dice("Energía") ~= nil and cuenta("ImageLabel", "Sigue") >= 3 and boton("Volver") ~= nil and dice("ESPADA") ~= nil and boton("Seccion_arma") == nil)
 revisar("…y el botón principal pasa a ser Despertar, con lo que cuesta o lo que falta", dice("DESPERTAR") ~= nil and (dice("Pide nivel") ~= nil or dice(tostring(Config.Reliquia.Rework[2].monedas)) ~= nil))
 toca("Volver")
-revisar("Volver regresa a las tarjetas", boton("Tarjeta_Espada") ~= nil and boton("Volver") == nil)
+revisar("Volver regresa a las tarjetas", boton("Tarjeta_Espada") ~= nil and boton("Volver") == nil and boton("Seccion_poder") ~= nil)
+toca("Evolucion")
+revisar("La gema abre su camino: los 9 pasos, su don, su forma final y lo que falta", pasos_() == Botin.FINAL and dice("Su don: Maestría") ~= nil and dice("Filo del Primer Rey") ~= nil and dice("EVOLUCIONAR") ~= nil and dice("Pide nivel 29 de Espada") ~= nil, `{pasos_()} pasos; {dice("Su don: Maestría") ~= nil} {dice("Filo del Primer Rey") ~= nil} {dice("EVOLUCIONAR") ~= nil} {dice("Pide nivel 29 de Espada") ~= nil}`)
+toca("Volver")
 
 -- ===== Jefes =====
 toca("Jefes")
@@ -299,7 +318,7 @@ for _, tabla in { "Comun", "Raro", "Infernal" } do
 		if x > 0 and not dice(string.format("%.3g%%", x)) then faltan += 1 end
 	end
 end
-revisar("Cofres: la rareza que sale en cada uno, con todos sus %", faltan == 0 and dice("Cofre común") and dice("Cofre raro") and dice("Cofre infernal"), faltan)
+revisar("Cofres: la categoría que sale en cada uno, con todos sus %", faltan == 0 and dice("Cofre común") and dice("Cofre raro") and dice("Cofre infernal"), faltan)
 
 -- ===== Secretos =====
 toca("Secretos")
@@ -337,7 +356,7 @@ local familias = 0
 for _, f in Hab.Orden do if dice(Hab.Familias[f].nombre) then familias += 1 end end
 local rarezas = 0
 for _, r in Botin.Rarezas do if dice(r.nombre) then rarezas += 1 end end
-revisar("Guía: cómo se pelea, la tabla de rarezas y todo lo que existe", dice("Cómo se pelea") and dice("Runas y jefes") and rarezas == #Botin.Rarezas and familias == #Hab.Orden, `{rarezas} rarezas, {familias} familias`)
+revisar("Guía: cómo se pelea, la tabla de categorías y todo lo que existe", dice("Cómo se pelea") and dice("Runas y jefes") and rarezas == #Botin.Rarezas and familias == #Hab.Orden, `{rarezas} rarezas, {familias} familias`)
 toca("Ajustes")
 local musica = atr(j, "AjusteMusica")
 toca("Ajuste_musica") M.avanzar(0.3)
@@ -349,7 +368,7 @@ revisar("…y se elige el sonido de victoria", atr(j, "AjusteMeme") == Config.Me
 toca("Pruebas")
 monedas = p.monedas
 toca("+5000 monedas y +20 esencias") M.avanzar(0.4)
-revisar("Pruebas (en Studio le sale a cualquiera): sus botones funcionan", p.monedas == monedas + 5000 and dice("1. Toca un arma o un poder") ~= nil, p.monedas)
+revisar("Pruebas (en Studio le sale a cualquiera): sus botones funcionan", p.monedas == monedas + 5000 and dice("1. ARMAS: toca una") ~= nil and dice("PODERES: toca uno") ~= nil, p.monedas)
 revisar("Todos los botones del recorrido existían", #fallas == 0, table.concat(fallas, ", "))
 
 -- ===== la forja y el altar abren su parte =====

@@ -18,10 +18,19 @@ local elegido = Config.OrdenJefes[1] -- un jefe o "Cofres"
 
 function Jefes.ayuda(): { string }
 	local g = Config.Jefe.Grupo
-	local salen: { string } = {}
-	for _, familia in Habilidades.Orden do
-		if not Habilidades.Familias[familia].origen then
-			table.insert(salen, Habilidades.Familias[familia].corto)
+	local salen: { string } = {} -- qué reliquias salen en cada categoría, juntando las que son iguales
+	local anterior, primera = "", 1
+	for r = 1, #Botin.Rarezas + 1 do
+		local nombres = {}
+		for _, familia in if r <= #Botin.Rarezas then Botin.salen(r) else {} do
+			table.insert(nombres, Habilidades.Familias[familia].corto)
+		end
+		local esta = table.concat(nombres, ", ")
+		if esta ~= anterior then
+			if anterior ~= "" then
+				table.insert(salen, `{if primera == 1 then "hasta " .. Botin.Rarezas[r - 1].nombre elseif primera == r - 1 then Botin.Rarezas[primera].nombre else `{Botin.Rarezas[primera].nombre} y {Botin.Rarezas[r - 1].nombre}`}: {anterior}`)
+			end
+			anterior, primera = esta, r
 		end
 	end
 	local lineas = {
@@ -31,8 +40,9 @@ function Jefes.ayuda(): { string }
 		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
 		`Cada vez que un jefe no suelta su poder, esa probabilidad sube {Config.Jefe.SuertePorIntento}%. La de su runa sube lo que dice su ficha.`,
-		`Primero sale la rareza y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una.`,
-		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
+		`Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {table.concat(salen, " · ")}.`,
+		"El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2.",
+		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
 		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
@@ -179,8 +189,12 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			fila("Esencia", "Esencias seguras", tostring(jefe.esencias), Kit.MORADO)
 			Kit.texto(lienzo, `+{Config.Jefe.EsenciasDelMejor} esencia si eres el mejor de la ronda. También monedas y experiencia.`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
 			y += 36
-			titulo(if Config.Escondidas[jefe.poder] then "Rareza de ella y de la reliquia" elseif fam.tipo == "arma" then "Rareza de su arma y de la reliquia" else "Rareza de su poder y de la reliquia")
+			titulo(if Config.Escondidas[jefe.poder] then "Categoría de ella y de la reliquia" elseif fam.tipo == "arma" then "Categoría de su arma y de la reliquia" else "Categoría de su poder y de la reliquia")
 			tabla(jefe.tabla)
+			if fam.tope < #Botin.Rarezas then
+				Kit.texto(lienzo, `{fam.corto} llega a {Botin.Rarezas[fam.tope].nombre}: si sale algo más alto, son pasos de más (+1, +2…).`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
+				y += 36
+			end
 			if Config.Equipo[elegido] then
 				titulo("Su equipo")
 				for _, p in Config.Puestos do
@@ -196,7 +210,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 		else
 			Kit.icono(lienzo, "Cofre", 0, y, 64)
 			Kit.texto(lienzo, "Cofres", 70, y + 6, ancho - 72, 24, 21, Kit.ORO)
-			Kit.texto(lienzo, "Qué rareza sale en cada uno", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
+			Kit.texto(lienzo, "Qué categoría sale en cada uno", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
 			y += 68
 			for _, c in { { "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" } } do
 				titulo(c[2])

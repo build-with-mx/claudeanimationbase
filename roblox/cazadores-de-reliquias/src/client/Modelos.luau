@@ -566,10 +566,13 @@ local function orbe(m: Model, palma: BasePart, familia: string, brillo: Color3, 
 	return satelites
 end
 
+-- Lo que suelta una reliquia en su forma final, según su tipo: estrellas, piedra, agua de luz, plumas o fuego.
+local AURAS: { [number]: string } = { [4] = "FxEstrellitas", [5] = "FxCuadritos", [6] = "FxSalpica", [7] = "FxPluma", [8] = LLAMA }
+
 -- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada). Un poder forma su arma ahí y flota sobre `palma`.
 function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite })
 	local f = Habilidades.Familias[familia]
-	local r = Botin.Rarezas[rareza]
+	local r = Botin.de(familia, rareza)
 	local brillo = if rareza >= 2 then r.color else f.color2
 	local m, pon = taller(base, "EnMano", origen, 1)
 	local crece = 1 + math.max(0, despierta - 1) * 0.08
@@ -586,8 +589,11 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 	if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
 		chispas(punta, f.color, brillo, 1.5, 26, LLAMA)
 	end
-	if rareza >= 4 then -- de legendario para arriba, aura del color de la rareza
-		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if rareza == 8 then LLAMA else nil)
+	if rareza >= 4 then -- desde Legendario, aura del color de su categoría: crece con cada paso
+		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if r.gema == 8 then LLAMA else nil)
+	end
+	if r.final then
+		chispas(punta, r.color, Color3.new(1, 1, 1), 1.1, 9, AURAS[f.tope])
 	end
 	if rareza >= 4 or despierta >= 1 then
 		luzEnPunta(punta, if despierta >= 1 then f.color else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)

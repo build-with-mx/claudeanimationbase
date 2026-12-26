@@ -1,8 +1,10 @@
 --!strict
 -- Lo que se hace desde el menú y en el refugio: atributos, forja (mejoras y reworks), tienda, altar de poderes,
 -- equipo de jefes y ajustes. El cliente sólo pide; aquí se revisa y se cobra.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
@@ -72,6 +74,50 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 	Jugadores.aviso(j, `🌟 ¡{h.nombre} despertó! {r.nombre}: subieron todos sus atributos`, "nivel")
 	Combate.efecto("despertar", pos, { quien = j.UserId, pos = pos, familia = familia })
 	Jugadores.mision(j, "rework")
+end
+
+-- La forja también sube de categoría a una reliquia entera, un paso cada vez. En el último toma su forma final.
+local function evolucionar(j: Player, familia: unknown)
+	local e = Jugadores.activo(j)
+	local pos = Jugadores.posicion(j)
+	if not e or not pos or type(familia) ~= "string" or not Jugadores.permitir(e, "Mejorar", 0.25) then
+		return
+	end
+	local f, p = Habilidades.Familias[familia], e.partida
+	local paso = if f then p.reliquias[familia] else nil
+	local pide = if paso then Botin.siguiente(familia, paso) else nil
+	if not paso or not pide then
+		return
+	end
+	if not Config.dentro(Config.Pueblo, pos) then
+		Jugadores.aviso(j, "Las mejoras se hacen en la forja del refugio", "mal")
+		return
+	elseif Config.nivelReliquia(p.experiencia[familia] or 0) < pide.nivel then
+		Jugadores.aviso(j, `Usa más {f.corto}: hace falta nivel {pide.nivel}`, "mal")
+		return
+	elseif p.monedas < pide.monedas or p.esencias < pide.esencias then
+		Jugadores.aviso(j, `Necesitas {pide.monedas} monedas y {pide.esencias} esencias (las sueltan los jefes)`, "mal")
+		return
+	end
+	p.monedas -= pide.monedas
+	p.esencias -= pide.esencias
+	local suya = Botin.de(familia, paso + 1)
+	p.reliquias[familia] = paso + 1
+	if f.origen == "pase" then -- su único paso propio es el último
+		p.finales[familia] = true
+	end
+	Jugadores.ajustarPases(e)
+	Jugadores.publicar(e)
+	Jugadores.mandarInventario(e)
+	Jugadores.rotular(e, familia)
+	if suya.final then
+		for _, otro in Players:GetPlayers() do
+			Jugadores.aviso(otro, `⭐ {if otro == j then "¡Tu" else j.DisplayName .. ":"} {f.corto} tomó su forma final: {f.forma}{if otro == j then "!" else ""}`, "nivel")
+		end
+	else
+		Jugadores.aviso(j, `💎 ¡{f.nombre} evolucionó! Ahora es {suya.nombre}`, "nivel")
+	end
+	Combate.efecto("evoluciona", pos, { quien = j.UserId, pos = pos, familia = familia, rareza = paso + 1 })
 end
 
 local function comprar(j: Player, que: unknown)
@@ -215,6 +261,7 @@ function Refugio.iniciar(mapa: Mapa.Datos)
 	altar = mapa.altar
 	Remotos.SubirAtributo.OnServerEvent:Connect(subirAtributo)
 	Remotos.Mejorar.OnServerEvent:Connect(mejorar)
+	Remotos.Evolucionar.OnServerEvent:Connect(evolucionar)
 	Remotos.Comprar.OnServerEvent:Connect(comprar)
 	Remotos.Vincular.OnServerEvent:Connect(vincular)
 	Remotos.Ponerse.OnServerEvent:Connect(ponerse)

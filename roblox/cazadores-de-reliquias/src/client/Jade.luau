@@ -453,7 +453,7 @@ function Jade.garra(d: Pixel.Muro)
 end
 -- Una fila de plumas con huecos (los datos de Tacticas.muro).
 function Jade.plumas(d: Pixel.Muro)
-	Jade.fila(d, "Pluma", 9, true)
+	Jade.fila(d, "Pluma", 10, true)
 end
 -- Lo que tienen en común: una fila de estampas, una cada `cada` studs, que sale al acabar el aviso y corre hasta `recorre`. Los huecos
 -- quedan marcados con dos postes de luz dorada: por ahí se pasa.
@@ -473,7 +473,7 @@ function Jade.fila(d: Pixel.Muro, que: string, cada: number, apuntan: boolean)
 			local function donde(): Vector3
 				return (base * CFrame.new(x, alto, -avance)).Position
 			end
-			local tam = if apuntan then 9 else math.min(ancho * 1.12, d.alto * 1.5)
+			local tam = if apuntan then cada else math.min(ancho * 1.12, d.alto * 1.5)
 			table.insert(apagan, Vfx.dibujo(est(que, d.tono), donde(), tam, dura + 0.05, {
 				pie = not apuntan, z = 0.6, brillo = BRILLO, veces = 14, cabe = 0.9, espejo = i % 2 == 0, crece = { 0.2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
 				lleva = if apuntan then function()

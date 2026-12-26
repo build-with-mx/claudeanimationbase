@@ -414,6 +414,11 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 			end
 		end
 	end
+	local sigue = Botin.siguiente(familia, rareza)
+	if sigue and sigue.nivel > antes and sigue.nivel <= nivel then
+		nuevo = true
+		Jugadores.aviso(j, `💎 {f.corto} nivel {nivel}: ya puede evolucionar en la forja ({Botin.de(familia, rareza + 1).nombre})`, "nivel")
+	end
 	if not nuevo then
 		Jugadores.aviso(j, `{f.icono} {f.corto} sube a nivel {nivel}`, "bien", "sube" .. familia)
 	end
@@ -476,8 +481,9 @@ function Jugadores.revisarMision(j: Player)
 	end
 end
 
--- Los exclusivos no traen ventaja: valen lo mismo que tu mejor arma (o poder) ganada jugando.
--- Si el pase ya no es tuyo, se guardan aparte (conservan su nivel por si vuelve).
+-- Los exclusivos no traen ventaja: van en el mismo paso que tu mejor arma (o poder) ganada jugando. Su forma final también se gana
+-- jugando, y cuesta lo que todo el camino de las demás (ver Botin.siguiente).
+-- Si el pase ya no es tuyo, se guardan aparte (conservan su nivel y su forma final por si vuelve).
 function Jugadores.ajustarPases(e: Estado)
 	local p = e.partida
 	for _, familia in Config.OrdenPases do
@@ -492,7 +498,7 @@ function Jugadores.ajustarPases(e: Estado)
 					mejor = math.max(mejor, r)
 				end
 			end
-			rareza = mejor
+			rareza = if p.finales[familia] then Botin.FINAL else math.min(mejor, Botin.FINAL - 1)
 		end
 		p.reliquias[familia] = rareza :: any
 		if not rareza then
@@ -508,7 +514,7 @@ function Jugadores.ajustarPases(e: Estado)
 	end
 end
 
--- Una reliquia nueva (o la misma en mejor rareza: la tuya sube y conserva nivel y ataques). Si ya la tenías igual o mejor, se vende.
+-- Una reliquia nueva (o la misma en un paso más alto: la tuya sube y conserva nivel y ataques). Si ya la tenías igual o mejor, se vende.
 function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string)
 	local e = estados[j]
 	if not e then
@@ -517,7 +523,7 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	local p, f = e.partida, Habilidades.Familias[familia]
 	local repetida = rareza <= (p.reliquias[familia] or 0)
 	if repetida then
-		p.monedas += Botin.Rarezas[rareza].venta
+		p.monedas += Botin.de(familia, rareza).venta
 	else
 		p.reliquias[familia] = rareza
 		if p.poder == "" and f.tipo == "poder" then
@@ -531,8 +537,9 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	-- Un exclusivo llega ya con la rareza de lo mejor que tienes: que la tarjeta diga esa.
 	Remotos.Botin:FireClient(j, Botin.clave(familia, if repetida then rareza else p.reliquias[familia] or rareza), repetida, origen)
 	if (rareza >= 5 or f.origen == "escondida") and not repetida then
+		local suya = Botin.de(familia, rareza)
 		for _, otro in Players:GetPlayers() do
-			Jugadores.aviso(otro, `{Botin.Rarezas[rareza].icono} {j.DisplayName} consiguió {f.nombre} ({Botin.Rarezas[rareza].nombre})`, "nivel")
+			Jugadores.aviso(otro, `{suya.icono} {j.DisplayName} consiguió {f.nombre} ({suya.nombre})`, "nivel")
 		end
 	end
 end
@@ -599,13 +606,8 @@ end
 
 -- Objeto al azar de una tabla de probabilidades (cofres y jefes).
 function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?)
-	local opciones = {}
-	for _, familia in Habilidades.Orden do
-		if not Habilidades.Familias[familia].origen then
-			table.insert(opciones, familia)
-		end
-	end
 	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
+	local opciones = Botin.salen(rareza) -- primero la categoría; luego cuál, entre las que llegan a ella
 	Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end
 
@@ -782,6 +784,7 @@ local function renacer(e: Estado, h: Humanoid, atacante: Combate.Entidad?): bool
 	h.Health = h.MaxHealth * math.min(1, parte)
 	e.entidad.invulnerable = ahora + Config.Renacer.Invulnerable
 	e.entidad.arde = 0
+	table.clear(e.entidad.brasas)
 	Combate.efecto("despertar", pos, { quien = e.jugador.UserId, pos = pos, familia = "Fuego" })
 	for _, otro in Players:GetPlayers() do
 		local texto = if otro == e.jugador then "🔥 ¡Renaciste de tus cenizas!" else `🔥 {e.jugador.DisplayName} renació de sus cenizas`
@@ -826,6 +829,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	local ent = e.entidad
 	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando = 0, 0, 0, -100, -100
 	ent.usos = {}
+	table.clear(ent.brasas)
 	ent.invulnerable = os.clock() + 2
 	e.enRoja = false
 	e.jugador:SetAttribute("Expuesto", false)
@@ -1135,7 +1139,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 		return
 	end
 	local rework = p.reworks[familia][indice]
-	local h = Habilidades.con(Habilidades.Familias[familia].habilidades[indice], rework)
+	local h = Botin.con(familia, Habilidades.Familias[familia].habilidades[indice], rareza, rework)
 	local ahora = os.clock()
 	if indice > (p.abiertos[familia] or 1) then
 		if Jugadores.permitir(e, "Cerrado", 1) then
@@ -1164,7 +1168,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	end
 	-- Golpes seguidos: la cuenta se lleva aquí. A su aparato sólo se le cree que empieza de nuevo (nunca da ventaja) y que ya se
 	-- enteró de su esquiva justa.
-	local espera, combo = h.espera * Botin.Rarezas[rareza].espera, 0
+	local espera, combo = h.espera * Botin.de(familia, rareza).espera, 0
 	if indice == 1 then
 		local C, cadena = Config.Combo, e.combo
 		if ahora < e.contra and paso == C.Golpes then
@@ -1343,7 +1347,7 @@ local function ticRapido(e: Estado, dt: number)
 		publicar(e)
 		if roja and not e.sabeRoja then
 			e.sabeRoja = true
-			Jugadores.aviso(e.jugador, "☠️ Aquí tus atributos, nivel y rareza cuentan la mitad: manda la habilidad", "nivel")
+			Jugadores.aviso(e.jugador, "☠️ Aquí tus atributos, nivel y categoría cuentan la mitad: manda la habilidad", "nivel")
 		end
 	end
 	local quieto = ahora < ent.aturdido or ahora < e.quieto

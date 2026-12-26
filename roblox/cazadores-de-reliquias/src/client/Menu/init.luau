@@ -239,18 +239,20 @@ local function abrirPagina(dato: any?)
 	if pestana ~= "Secretos" then -- musgo colgando de la orilla de piedra (el mapa es de papel)
 		Kit.pieza(marco, "Musgo", w - 84, 3).ZIndex = 4
 	end
-	-- El nombre de la pestaña, en una placa montada sobre la orilla.
+	-- El nombre de la pestaña, en una placa montada sobre la orilla (Reliquias pone ahí sus dos secciones: ARMAS y PODERES).
 	local nombre = TITULOS[pestana]
-	local ancho = (utf8.len(nombre) or #nombre) * 16 + 22
-	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho + 4, 32)
+	local ancho = (utf8.len(nombre) or #nombre) * 16 + 26
+	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho, 32)
 	l.al(function()
 		placa:Destroy()
 	end)
 	placa.Name = "Titulo"
 	placa:SetAttribute("Texto", nombre) -- la letra va sin acento (la tilde se pinta aparte): aquí queda el nombre entero
 	placa.ZIndex = 5
-	Kit.pieza(placa, "LosaLisa", 0, 0, ancho + 4, 32)
-	Kit.titulo(placa, nombre, 0, 10, ancho + 4, Kit.ORO)
+	if pestana ~= "Reliquias" then
+		Kit.pieza(placa, "LosaLisa", 0, 0, ancho, 32)
+		Kit.titulo(placa, nombre, 0, 10, ancho, Kit.ORO)
+	end
 end
 function ir(a: string, dato: any?)
 	local nueva = ANTES[a] or a

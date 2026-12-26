@@ -393,6 +393,7 @@ local placaBorde = borde(placa, GRIS, 2)
 local placaTxt = texto(placa, "", UDim2.new(1, -84, 0, 22), UDim2.fromOffset(42, 3))
 local placaDibujo = Piezas.dibujo(placa, "Espada", "", UDim2.fromOffset(40, 40), UDim2.fromOffset(2, -3))
 local placaGema = Piezas.dibujo(placa, "Comun", "", UDim2.fromOffset(28, 28), UDim2.new(1, -36, 0, 1))
+local placaMas = texto(placaGema, "", UDim2.fromOffset(20, 14), UDim2.fromOffset(12, 15)) -- los pasos que lleva después de su tope
 local placaNivel = Piezas.barra(placa, UDim2.new(1, -36, 0, 5), UDim2.fromOffset(18, 27), ORO, 0)
 local placaEscala = Instance.new("UIScale")
 placaEscala.Parent = placa
@@ -744,7 +745,9 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 			cambio = `   {if aparato() == "mando" then "L1/R1" else "F"} ⇄ {if tipo == "poder" then "arma" else "poder"}`
 		end
 		Piezas.cambiar(placaDibujo, familia, f.icono)
-		Piezas.cambiar(placaGema, Iconos.rareza(rareza), Botin.Rarezas[rareza].icono)
+		local suya = Botin.de(familia, rareza)
+		Piezas.cambiar(placaGema, Iconos.rareza(suya.gema), suya.icono)
+		placaMas.Text = if suya.final then "★" elseif suya.mas > 0 then `+{suya.mas}` else ""
 		placaTxt.Text = `{f.corto}  Nv {nivel}{cambio}`
 		placaNivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(lleva / pide, 0, 1) else 1, 1)
 		if llevaba ~= lleva then
@@ -756,7 +759,7 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	for i, r in habilidades do
 		local k = i + 1
 		local rework = if familia then Interfaz.rework(familia, k) else 0
-		local h = if f then Habilidades.con(f.habilidades[k], rework) else nil
+		local h = if f and familia then Botin.con(familia, f.habilidades[k], rareza, rework) else nil
 		local cerrada = familia == nil or k > num("Abre" .. familia)
 		local s, parte = 0, 0
 		if familia and not cerrada then
@@ -852,8 +855,9 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 		if origen == "Arma escondida" then
 			return -- la escena de sacarla ya la presenta
 		end
-		local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
-		local extra = if repetida then `repetida: +{r.venta} monedas` elseif r.extra ~= "" then r.extra else origen
+		local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
+		local ventajas = Botin.ventajas(familia, rareza)
+		local extra = if repetida then `repetida: +{r.venta} monedas` elseif ventajas ~= "" then ventajas else origen
 		premio(familia, f.icono, f.nombre, `{r.nombre} · {extra}`, r.color, rareza >= 4 and not repetida)
 	else
 		local puesto, jefe = string.match(clave, "^(%a+)|(%a+)$")

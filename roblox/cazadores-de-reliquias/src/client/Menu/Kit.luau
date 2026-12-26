@@ -263,8 +263,21 @@ function Kit.icono(padre: Instance, nombre: string, x: number, y: number, lado: 
 	i.Parent = padre
 	return i
 end
-function Kit.gema(padre: Instance, rareza: number, x: number, y: number, lado: number): GuiObject
-	return Kit.icono(padre, Iconos.rareza(rareza), x, y, lado)
+function Kit.gema(padre: Instance, rareza: number, x: number, y: number, lado: number, modo: string?): GuiObject
+	return Kit.icono(padre, Iconos.rareza(rareza), x, y, lado, modo)
+end
+
+-- La categoría de una reliquia: la gema y, pasado su tope, cuántos pasos lleva de más. En su forma final, con una estrella. En la esquina de
+-- una carta (`esquina`) el número va bajo la punta de la gema, para no pisar el marco.
+function Kit.categoria(padre: Instance, familia: string, paso: number, x: number, y: number, lado: number, modo: string?, esquina: boolean?): GuiObject
+	local s = Botin.de(familia, paso)
+	local g = Kit.gema(padre, s.gema, x, y, lado, modo)
+	if s.final then
+		Kit.pieza(padre, "Estrella", x + lado - 15, y + lado - 18, nil, nil, if modo then Kit.APAGADO else nil)
+	elseif s.mas > 0 then
+		Kit.texto(padre, `+{s.mas}`, x + lado - (if esquina then 27 else 21), y + lado - (if esquina then 4 else 16), 22, 18, 16, if modo then Kit.TENUE else Kit.BLANCO, if esquina then "centro" else "der")
+	end
+	return g
 end
 
 -- ===== Letra =====
@@ -484,9 +497,9 @@ function Kit.contador(l: Limpia, letrero: TextLabel, inicial: number, cifras: nu
 	end
 end
 
--- ===== Tarjetas de rareza =====
+-- ===== Tarjetas =====
 export type Tarjeta = { boton: TextButton, velo: ImageLabel, filo: ImageLabel }
--- Una tarjeta con el marco del color de su rareza. De legendario para arriba lleva esquinas; de mítico para arriba, un brillo que la barre.
+-- Una tarjeta con el marco del color de su categoría. Desde el paso 4 lleva esquinas; desde el 5, un brillo que la barre.
 function Kit.tarjeta(l: Limpia, padre: Instance, x: number, y: number, w: number, h: number, color: Color3?, rareza: number, f: (() -> ())?): Tarjeta
 	local b = Kit.zona(padre, x, y, w, h, f)
 	b.Name = "Tarjeta"
@@ -524,9 +537,8 @@ function Kit.tarjeta(l: Limpia, padre: Instance, x: number, y: number, w: number
 	end
 	return { boton = b, velo = velo, filo = filo }
 end
-function Kit.colorRareza(rareza: number?): Color3?
-	local r = if rareza then Botin.Rarezas[rareza] else nil
-	return if r then r.color else nil
+function Kit.colorDe(familia: string, paso: number?): Color3?
+	return if paso then Botin.de(familia, paso).color else nil
 end
 
 -- ===== Listas que se deslizan =====

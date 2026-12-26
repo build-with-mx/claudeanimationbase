@@ -25,7 +25,8 @@ function Tienda.ayuda(): { string }
 		`Llevas hasta {Config.TopeObjetos} de cada objeto.`,
 		"Cofre común: una reliquia al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres.",
 		"Exclusivos: se compran una sola vez con Robux y son para siempre.",
-		"No son más fuertes: tienen la misma rareza que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.",
+		"No son más fuertes: van en la misma categoría que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.",
+		"Su forma final también se gana jugando: cuesta lo mismo que todo el camino de las otras.",
 		"Un poder exclusivo se une a ti en el Altar: la primera vez es gratis.",
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
 	}
@@ -133,7 +134,7 @@ function Tienda.pintar(ctx: Kit.Ctx)
 			b.Name = "Pase_" .. familia
 			Kit.rotuloChico(b, rotulo, 19)
 		end
-		Kit.texto(f, "No son más fuertes: igualan tu mejor rareza y empiezan en nivel 1.", 16, sh - 16 - 34, sw - 32, 32, 14, Kit.TENUE, "centro", true)
+		Kit.texto(f, "No son más fuertes: igualan tu mejor categoría y empiezan en nivel 1.", 16, sh - 16 - 34, sw - 32, 32, 14, Kit.TENUE, "centro", true)
 	end)
 end
 

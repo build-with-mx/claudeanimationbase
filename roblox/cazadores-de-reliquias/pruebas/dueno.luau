@@ -25,7 +25,7 @@ local function completa(x)
 	local faltan = {}
 	for _, n in Config.Atributos do if x.atributos[n] ~= Config.TopeAtributo then table.insert(faltan, n) end end
 	for _, f in Habilidades.Orden do
-		if x.reliquias[f] ~= #Botin.Rarezas or x.abiertos[f] ~= 4 or table.concat(x.reworks[f]) ~= "2222" or Config.nivelReliquia(x.experiencia[f]) ~= 50 then table.insert(faltan, f) end
+		if x.reliquias[f] ~= Botin.FINAL or x.abiertos[f] ~= 4 or table.concat(x.reworks[f]) ~= "2222" or Config.nivelReliquia(x.experiencia[f]) ~= 50 then table.insert(faltan, f) end
 	end
 	for _, jefe in Config.OrdenJefes do
 		for _, q in Config.Puestos do if not x.equipo[q .. "|" .. jefe] then table.insert(faltan, q .. jefe) end end
@@ -81,7 +81,7 @@ si, falta = completa(p())
 revisar("Al volver a entrar sigue todo al máximo (y repone lo que gastó)", si, falta)
 revisar("…y la partida normal que espera es la misma", p().antes.nivel == 7 and p().antes.monedas == 321 and p().antes.reliquias.Espada == 3)
 M.avanzar(4)
-revisar("Los exclusivos no se le van aunque el pase todavía no exista", p().reliquias.Dragon == 8 and p().reliquias.Cosmos == 8 and atr(a, "PaseDragon") == true)
+revisar("Los exclusivos no se le van aunque el pase todavía no exista", p().reliquias.Dragon == Botin.FINAL and p().reliquias.Cosmos == Botin.FINAL and atr(a, "PaseDragon") == true)
 
 -- encerrada con un jefe, pide volver a su partida
 abrirCortina("JefePiedra")

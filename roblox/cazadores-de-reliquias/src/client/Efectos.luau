@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
@@ -15,7 +16,7 @@ local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
-local particulas, sonido = Dibujo.particulas, Dibujo.sonido
+local particulas, sonido, sacudir = Dibujo.particulas, Dibujo.sonido, Dibujo.sacudir
 local BLANCO = Color3.new(1, 1, 1)
 local NEON = Enum.Material.Neon
 local ARRIBA = Vector3.new(0, 1, 0)
@@ -185,10 +186,10 @@ function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean, callado
 	end
 end
 -- Un ataque despierta en la forja (rework): el sello de la familia, piedras que flotan, un tornado de cintas, su remate y la columna;
--- después queda brillando un momento.
-function Efectos.despertar(familia: string, pos: Vector3)
+-- después queda brillando un momento. `tono`: el color de la categoría a la que sube, si está evolucionando.
+function Efectos.despertar(familia: string, pos: Vector3, tono: Color3?)
 	local f = Habilidades.Familias[familia]
-	local c2 = claro(f)
+	local c2 = tono or claro(f)
 	local pies = pos - ARRIBA * 2.7
 	Vfx.pide({ dibujos = { "FxSello" .. familia } })
 	tendido("FxSello" .. familia, pies + ARRIBA * 0.1, 3, 13, 3, f.color, { entra = 0.4, gira = 3.4, brillo = 1.9, alfa = { 0, 0.05, 0.1, 0.1, 0.15, 1 } })
@@ -230,6 +231,91 @@ function Efectos.despertar(familia: string, pos: Vector3)
 			tendido("FxOndas", pies + ARRIBA * 0.16, 2, 12, 0.6, f.color, { brillo = 1.4, giro = i })
 		end)
 	end
+end
+
+-- Cómo termina cada tipo al tomar su forma final: lo que brota alrededor (c1, el color de la reliquia; c2, el de su categoría).
+local SOL = Color3.fromRGB(255, 160, 48) -- el dorado de lo divino: el de su categoría es casi blanco y encendido se quema
+-- Dibujos de pie en media rueda, vistos desde la cámara de cada quien: al fondo y a los lados, nunca tapando a quien evoluciona.
+local function ronda(que: string, pies: Vector3, radio: number, alto: number, n: number, t: number, brillo: number?)
+	local camara = workspace.CurrentCamera
+	local mira = if camara then camara.CFrame.LookVector else V(0, 0, -1)
+	local base = math.atan2(mira.Z, mira.X)
+	for i = 1, n do
+		local k = (i - (n + 1) / 2) / n
+		task.delay(math.abs(k) * 0.5, function()
+			local a = base + k * 4.4
+			Vfx.dibujo(que, pies + V(math.cos(a) * radio, 0.3, math.sin(a) * radio), alto * (1 - math.abs(k) * 0.55), t, { pie = true, cabe = 0.5, espejo = k < 0, brillo = brillo })
+		end)
+	end
+end
+local FINALES: { [number]: (Vector3, Color3, Color3, string) -> () } = {
+	[4] = function(pies, c1, c2, familia) -- Maestría: tres anillos de filos de luz que salen disparados, uno detrás del otro
+		ronda(`Est{familia}Brota`, pies, 9, 13, 7, 1.5, Vfx.brillos[familia])
+		for vuelta = 0, 2 do
+			task.delay(vuelta * 0.28, function()
+				for i = 1, 9 do
+					local a = (i + vuelta / 3) / 9 * math.pi * 2
+					Vfx.rachas(pies + ARRIBA * (2.5 + vuelta * 2.5), V(math.cos(a), 0.1 + vuelta * 0.12, math.sin(a)), 3, 8, 90, 7, if i % 2 == 0 then c1 else c2)
+				end
+				tendido("FxAro", pies + ARRIBA * (0.2 + vuelta * 0.06), 3, 20 - vuelta * 4, 0.55, c2, { brillo = 1.8 })
+			end)
+		end
+		Vfx.motas("FxEstrellitas", CFrame.new(pies + ARRIBA * 2), { cada = 26, dura = 1.1, color = c1, color2 = c2, tam = { 0, 2.6, 1.8, 0 }, vida = { 0.8, 1.6 }, vel = { 22, 46 }, abre = 75, cae = 20, freno = 1.6, gira = { -160, 160 }, brillo = 2.1, suma = 0.9 })
+	end,
+	[5] = function(pies, c1, c2, familia) -- Coloso: el piso se levanta y los bloques se quedan flotando a su alrededor
+		ronda(`Est{familia}Brota`, pies, 8.5, 12, 7, 1.7, Vfx.brillos[familia])
+		task.delay(0.35, ronda, `Est{familia}Brota`, pies, 15, 21, 8, 1.7, Vfx.brillos[familia])
+		Vfx.crater(pies, 13, c1, Vfx.TIERRA, 2.6)
+		Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, pies + ARRIBA * 2, 9, 16, 1.5, 1.4, { tinte = Vfx.TIERRA })
+		Vfx.motas("FxCuadritos", CFrame.new(pies + ARRIBA), { n = 40, color = c2, color2 = c1, area = V(20, 1, 20), tam = { 1.8, 1.5, 0 }, vida = { 0.9, 1.8 }, vel = { 20, 44 }, abre = 16, cae = 46, gira = { -120, 120 }, brillo = 1.7, suma = 0.5 })
+		tendido("FxOndas", pies + ARRIBA * 0.2, 3, 22, 0.8, c1, { brillo = 1.6 })
+		sacudir(1.1, pies)
+	end,
+	[6] = function(pies, c1, c2, familia) -- Manantial: un chorro de energía que sube y vuelve a caer
+		ronda(`Est{familia}Brota`, pies, 10, 14, 7, 1.6, Vfx.brillos[familia])
+		Vfx.espiral(pies, 2, 7, 22, 4, 3.4, c2, c1, 1.6, { entra = 0.4 })
+		Vfx.motas("FxSalpica", CFrame.new(pies + ARRIBA * 2), { cada = 34, dura = 1.7, color = c2, color2 = c1, tam = { 0.8, 2.4, 1.6, 0 }, vida = { 1, 1.7 }, vel = { 36, 56 }, abre = 18, cae = 54, brillo = 1.9, suma = 0.8 })
+		for i = 0, 3 do
+			task.delay(i * 0.32, function()
+				tendido("FxOndas", pies + ARRIBA * (0.2 + i * 0.05), 2, 19, 0.95, if i % 2 == 0 then c2 else c1, { brillo = 1.5 })
+			end)
+		end
+	end,
+	[7] = function(pies, c1, c2, familia) -- Bendición: un sol de luz se abre en el cielo y bajan plumas
+		tendido("FxSelloSol", pies + ARRIBA * 14, 3, 12, 2.6, SOL, { entra = 0.4, gira = 0.8, brillo = 1.25 })
+		Vfx.pilar(pies, 4, 46, SOL, c1, 1.7)
+		ronda(`Est{familia}Brota`, pies, 10, 14, 7, 1.6, Vfx.brillos[familia])
+		tendido("FxOndas", pies + ARRIBA * 0.2, 14, 3, 1.1, SOL, { brillo = 1.4 })
+		Vfx.motas("FxPluma", CFrame.new(pies + ARRIBA * 13), { cada = 18, dura = 1.7, color = c2, color2 = SOL, area = V(20, 2, 20), tam = { 0, 2, 2, 0 }, vida = { 1.5, 2.2 }, vel = { 0.5, 2 }, abre = 180, cae = 8, freno = 0.6, giro = { 0, 360 }, gira = { -70, 70 }, brillo = 1.7, suma = 0.5 })
+	end,
+	[8] = function(pies, c1, c2) -- Brasa eterna: un anillo de fuego que se queda ardiendo
+		ronda("EstFuegoQueda", pies, 7.5, 6.5, 9, 2.6)
+		ronda("EstFuegoBrota", pies, 13, 17, 7, 1.7)
+		Vfx.motas("FxCuadritos", CFrame.new(pies + ARRIBA), { cada = 26, dura = 1.7, color = c2, color2 = c1, area = V(20, 1, 20), tam = { 1.2, 0.9, 0 }, vida = { 0.9, 1.7 }, vel = { 8, 20 }, abre = 20, sube = 9, gira = { -120, 120 }, brillo = 2, suma = 0.6 })
+		tendido("FxGrietas", pies + ARRIBA * 0.12, 3, 13, 2.8, c2, { brillo = 1.9, entra = 0.2 })
+		sacudir(0.8, pies)
+	end,
+}
+-- Una reliquia sube de categoría en la forja: la misma escena, con el color de la que alcanza. En su forma final se hace de noche y,
+-- cuando termina el despertar, brota lo de su tipo.
+function Efectos.evoluciona(familia: string, paso: number, pos: Vector3)
+	local f, suya = Habilidades.Familias[familia], Botin.de(familia, paso)
+	if not suya.final then
+		Efectos.despertar(familia, pos, suya.color)
+		return
+	end
+	Vfx.pide({ dibujos = { `Est{familia}Brota`, if f.tope == 8 then "EstFuegoQueda" else "FxPluma", if f.tope == 8 then "EstFuegoBrota" else "FxSelloSol", "FxGrietas", "FxSalpica", "FxCuadritos", "FxEstrellitas" } })
+	local noche = f.color:Lerp(BLANCO, 0.5):Lerp(Color3.new(), 0.12)
+	Cine.oscurecer(pos, noche, 4)
+	task.spawn(Efectos.despertar, familia, pos, suya.color)
+	task.wait(2.05)
+	Cine.oscurecer(pos, noche, 2.9) -- el remate del despertar trae su propia noche y al terminar la quita: sigue la de esta escena
+	local pies = pos - ARRIBA * 2.7
+	Cine.impacto(pos, suya.color)
+	Vfx.halo(pos + ARRIBA * 2, 16, suya.color, 0.5, 1.3)
+	Vfx.alumbra(pos + ARRIBA * 4, 55, suya.color, 5, 2.4)
+	FINALES[f.tope](pies, f.color, suya.color, familia)
+	sonido("ascenso", pos, 0.8)
 end
 
 function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)

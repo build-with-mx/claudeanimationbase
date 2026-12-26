@@ -1,6 +1,7 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4"><Item class="Workspace" referent="RBX00000001"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="Lighting" referent="RBX00000002"><Properties><string name="Name">Lighting</string><bool name="GlobalShadows">true</bool><token name="LightingStyle">0</token><bool name="PrioritizeLightingQuality">false</bool><BinaryString name="AttributesSerialize"><![CDATA[AQAAACYAAABSQlhfTGlnaHRpbmdUZWNobm9sb2d5VW5pZmllZE1pZ3JhdGlvbgMB]]></BinaryString></Properties></Item><Item class="Players" referent="RBX00000003"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item><Item class="TextChatService" referent="RBX00000004"><Properties><string name="Name">TextChatService</string><token name="ChatVersion">1</token></Properties></Item><Item class="StarterGui" referent="RBX00000005"><Properties><string name="Name">StarterGui</string><token name="ScreenOrientation">2</token></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000013"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000012"><Properties><string name="Name">Compartido</string></Properties><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">Botin</string><ProtectedString name="Source"><![CDATA[--!strict
--- Rarezas y probabilidades. Los mismos números que se usan para sortear se muestran al jugador.
+-- Categorías y probabilidades. Los mismos números que se usan para sortear se muestran al jugador.
 local Config = require(script.Parent:WaitForChild("Config"))
+local Habilidades = require(script.Parent:WaitForChild("Habilidades"))
 local Runas = require(script.Parent:WaitForChild("Runas"))
 
 local Botin = {}
@@ -9,22 +10,151 @@ export type Rareza = {
 	nombre: string, icono: string, color: Color3,
 	dano: number, -- multiplicador de daño
 	espera: number, -- multiplicador del tiempo de recarga
-	robaVida: number, -- fracción del daño que te cura
-	quema: number, -- daño extra por segundo durante 3 s
 	venta: number, -- monedas si te sale repetida
-	extra: string,
 }
 
 Botin.Rarezas = {
-	{ nombre = "Común", icono = "⚪", color = Color3.fromRGB(200, 200, 200), dano = 1, espera = 1, robaVida = 0, quema = 0, venta = 10, extra = "" },
-	{ nombre = "Raro", icono = "🔵", color = Color3.fromRGB(70, 140, 255), dano = 1.1, espera = 1, robaVida = 0, quema = 0, venta = 25, extra = "+10% de daño" },
-	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.2, espera = 1, robaVida = 0, quema = 0, venta = 70, extra = "+20% de daño" },
-	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.32, espera = 0.95, robaVida = 0, quema = 0, venta = 200, extra = "+32% de daño · recarga 5% antes" },
-	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.45, espera = 0.9, robaVida = 0, quema = 0, venta = 600, extra = "+45% de daño · recarga 10% antes" },
-	{ nombre = "Secreto", icono = "🟢", color = Color3.fromRGB(60, 255, 200), dano = 1.6, espera = 0.9, robaVida = 0.05, quema = 0, venta = 1500, extra = "+60% de daño · recarga 10% antes · te cura al golpear" },
-	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.75, espera = 0.88, robaVida = 0.09, quema = 0, venta = 3000, extra = "+75% de daño · recarga 12% antes · te cura más al golpear" },
-	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.9, espera = 0.85, robaVida = 0, quema = 3, venta = 6000, extra = "+90% de daño · recarga 15% antes · quema lo que golpea" },
+	{ nombre = "Común", icono = "⚪", color = Color3.fromRGB(200, 200, 200), dano = 1, espera = 1, venta = 10 },
+	{ nombre = "Raro", icono = "🔵", color = Color3.fromRGB(70, 140, 255), dano = 1.1, espera = 1, venta = 25 },
+	{ nombre = "Épico", icono = "🟣", color = Color3.fromRGB(170, 80, 255), dano = 1.2, espera = 1, venta = 70 },
+	{ nombre = "Legendario", icono = "🟡", color = Color3.fromRGB(255, 200, 40), dano = 1.32, espera = 0.95, venta = 200 },
+	{ nombre = "Mítico", icono = "🔴", color = Color3.fromRGB(255, 70, 110), dano = 1.45, espera = 0.9, venta = 600 },
+	{ nombre = "Secreto", icono = "🟢", color = Color3.fromRGB(60, 255, 200), dano = 1.6, espera = 0.9, venta = 1500 },
+	{ nombre = "Divino", icono = "🌟", color = Color3.fromRGB(255, 250, 200), dano = 1.75, espera = 0.88, venta = 3000 },
+	{ nombre = "Infernal", icono = "🔥", color = Color3.fromRGB(255, 60, 0), dano = 1.9, espera = 0.85, venta = 6000 },
 } :: { Rareza }
+
+-- ===== El camino de cada reliquia =====
+-- Todas suben los mismos 9 pasos, y en cada paso todas valen lo mismo. Lo que cambia es su TIPO: hasta qué categoría llega
+-- (`tope` en Habilidades). De ahí ya no cambia de color: sigue como «Legendario +1, +2…» y en el paso 9 toma su forma final, con su
+-- propio nombre. Su don despierta a medias en el paso 4 y entero en la forma final: es lo que hace distintos a los finales.
+Botin.FINAL = 9
+Botin.DESPIERTA = 4 -- el paso en que despierta el don
+local FINAL = { dano = 2.05, espera = 0.85, venta = 9000 }
+
+export type Tipo = { don: string, texto: string, numeros: Habilidades.Don }
+local function don(x: { [string]: number }): Habilidades.Don
+	return {
+		recarga = x.recarga or 0, especial = x.especial or 0, energia = x.energia or 0, area = x.area or 0, alcance = x.alcance or 0,
+		efecto = x.efecto or 0, jefes = x.jefes or 0, cura = x.cura or 0, quema = x.quema or 0,
+	}
+end
+-- Por tope. Todos valen parecido: lo mide pruebas/finales.luau.
+Botin.Tipos = {
+	[4] = { don = "Maestría", texto = "Ataca más rápido y llega más lejos", numeros = don({ recarga = 0.13, alcance = 0.12 }) },
+	[5] = { don = "Coloso", texto = "Abarca más y sus efectos duran más; a los jefes les pega más fuerte", numeros = don({ area = 0.2, efecto = 0.5, jefes = 0.15 }) },
+	[6] = { don = "Manantial", texto = "Sus habilidades gastan menos energía y vuelven antes", numeros = don({ energia = 0.3, especial = 0.3 }) },
+	[7] = { don = "Bendición", texto = "Cada golpe te devuelve vida", numeros = don({ cura = 0.15 }) },
+	[8] = { don = "Brasa eterna", texto = "Lo que golpea sigue ardiendo", numeros = don({ quema = 0.15 }) },
+} :: { [number]: Tipo }
+
+local mitades: { [number]: Habilidades.Don } = {}
+for tope, tipo in Botin.Tipos do
+	local m: { [string]: number } = {}
+	for que, n in tipo.numeros :: any do
+		m[que] = n / 2
+	end
+	mitades[tope] = don(m)
+end
+
+-- Una reliquia en su paso (1 a 9): cómo se llama, cómo se ve y cuánto vale.
+export type Suya = {
+	nombre: string, icono: string, color: Color3, dano: number, espera: number, venta: number,
+	gema: number, -- el dibujo de su categoría (1 a 8)
+	mas: number, -- cuántos pasos lleva después de su tope (0 = ninguno)
+	final: boolean,
+	don: Habilidades.Don?, -- nil = todavía no despierta
+}
+local suyas: { [string]: { Suya } } = {}
+for familia, f in Habilidades.Familias do
+	local lista: { Suya } = {}
+	for paso = 1, Botin.FINAL do
+		local final = paso == Botin.FINAL
+		local gema = math.min(paso, f.tope)
+		local r, vale = Botin.Rarezas[gema], if final then FINAL else Botin.Rarezas[paso]
+		local mas = if final then 0 else paso - gema
+		lista[paso] = {
+			nombre = if final then "Forma final" elseif mas > 0 then `{r.nombre} +{mas}` else r.nombre,
+			icono = if final then "⭐" else r.icono, color = r.color, dano = vale.dano, espera = vale.espera, venta = vale.venta,
+			gema = gema, mas = mas, final = final,
+			don = if final then Botin.Tipos[f.tope].numeros elseif paso >= Botin.DESPIERTA then mitades[f.tope] else nil,
+		}
+	end
+	suyas[familia] = lista
+end
+function Botin.de(familia: string, paso: number): Suya
+	return suyas[familia][math.clamp(paso, 1, Botin.FINAL)]
+end
+-- Los números de uno de sus ataques, con su rework y su don.
+function Botin.con(familia: string, h: Habilidades.Habilidad, paso: number, rework: number): Habilidades.Habilidad
+	return Habilidades.con(h, rework, Botin.de(familia, paso).don)
+end
+-- Cómo se llama hoy: en su forma final tiene nombre propio.
+function Botin.titulo(familia: string, paso: number): string
+	local f = Habilidades.Familias[familia]
+	return if paso >= Botin.FINAL then f.forma else f.nombre
+end
+local function porciento(n: number): string
+	return `{math.floor(n * 100 + 0.5)}%`
+end
+-- Lo que gana por su paso, en un renglón.
+function Botin.ventajas(familia: string, paso: number): string
+	local s, partes = Botin.de(familia, paso), {}
+	if s.dano > 1 then
+		table.insert(partes, `+{porciento(s.dano - 1)} de daño`)
+	end
+	if s.espera < 1 then
+		table.insert(partes, `recarga {porciento(1 - s.espera)} antes`)
+	end
+	return table.concat(partes, " · ")
+end
+-- Los números de su don, en un renglón ("" si todavía duerme).
+function Botin.don(familia: string, paso: number): string
+	local d, partes = Botin.de(familia, paso).don, {}
+	if not d then
+		return ""
+	end
+	local function pon(n: number, antes: string, despues: string)
+		if n > 0 then
+			table.insert(partes, `{antes}{porciento(n)}{despues}`)
+		end
+	end
+	pon(d.recarga, "ataques ", " más seguidos")
+	pon(d.alcance, "alcance +", "")
+	pon(d.area, "área +", "")
+	pon(d.efecto, "efectos +", "")
+	pon(d.jefes, "+", " de daño a jefes")
+	pon(d.energia, "energía −", "")
+	pon(d.especial, "habilidades ", " antes")
+	pon(d.cura, "te cura ", " de lo que pegas")
+	pon(d.quema, "quema ", " de lo que pegas")
+	return table.concat(partes, " · ")
+end
+-- Lo que pide la forja para el siguiente paso (nil = ya no sube ahí). Un exclusivo sube solo, junto con lo mejor que tengas ganado
+-- jugando; su forma final cuesta lo mismo que el camino entero de las demás.
+local entero: Config.Evolucion = { nivel = 0, esencias = 0, monedas = 0 }
+for _, x in Config.Reliquia.Evolucion do
+	entero.nivel = math.max(entero.nivel, x.nivel)
+	entero.esencias += x.esencias
+	entero.monedas += x.monedas
+end
+function Botin.siguiente(familia: string, paso: number): Config.Evolucion?
+	if Habilidades.Familias[familia].origen == "pase" then
+		return if paso == Botin.FINAL - 1 then entero else nil
+	end
+	return Config.Reliquia.Evolucion[paso + 1]
+end
+-- Las que pueden salir en cofres y como premio de cualquier jefe, en esa categoría.
+function Botin.salen(rareza: number): { string }
+	local lista = {}
+	for _, familia in Habilidades.Orden do
+		local f = Habilidades.Familias[familia]
+		if not f.origen and f.tope >= rareza then
+			table.insert(lista, familia)
+		end
+	end
+	return lista
+end
 
 -- Porcentajes en el orden de Rarezas. Cada fila suma 100.
 Botin.Tablas = {
@@ -83,7 +213,7 @@ function Botin.sortear(tabla: string, azar: number, suerte: number?): number
 	return ultima
 end
 
--- Un objeto se guarda como "Espada|3" (familia y número de rareza): así no se puede duplicar.
+-- Un objeto se guarda como "Espada|3" (familia y paso): así no se puede duplicar.
 function Botin.clave(familia: string, rareza: number): string
 	return familia .. "|" .. rareza
 end
@@ -91,7 +221,7 @@ end
 function Botin.leer(clave: string): (string?, number)
 	local familia, r = string.match(clave, "^(%a+)|(%d)$")
 	local n = tonumber(r)
-	if familia and n and Botin.Rarezas[n] then
+	if familia and n and n >= 1 and n <= Botin.FINAL then
 		return familia, n
 	end
 	return nil, 0
@@ -572,6 +702,7 @@ Config.Cofres = {
 	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0 },
 } :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number } }
 
+export type Evolucion = { nivel: number, esencias: number, monedas: number }
 -- Nivel de cada arma y cada poder: sube SÓLO al usarlo (nada de monedas ni por llevarlo puesto).
 -- Cada nivel pega un poco más, desbloquea sus ataques y, después, el rework de cada uno.
 Config.Reliquia = {
@@ -601,10 +732,24 @@ Config.Reliquia = {
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
 	RadioRemate = 11,
+	-- Subir de categoría en la forja: lo que pide llegar a cada paso (el 9 es la forma final). Es igual para todas: lo que cambia entre
+	-- una y otra es su tipo (ver Botin). El nivel sólo se gana usándola.
+	Evolucion = {
+		[2] = { nivel = 3, esencias = 1, monedas = 100 },
+		[3] = { nivel = 8, esencias = 2, monedas = 300 },
+		[4] = { nivel = 15, esencias = 4, monedas = 800 },
+		[5] = { nivel = 22, esencias = 7, monedas = 1800 },
+		[6] = { nivel = 29, esencias = 11, monedas = 3500 },
+		[7] = { nivel = 36, esencias = 16, monedas = 6000 },
+		[8] = { nivel = 43, esencias = 22, monedas = 9000 },
+		[9] = { nivel = 50, esencias = 27, monedas = 12000 },
+	} :: { [number]: Evolucion },
+	TopeCura = 0.01, -- lo que cura el don Divino, como mucho, por segundo: parte de tu vida (a los jefes se les pega muchísimo más que eso)
+	ArdeDon = 3, -- segundos que tarda en quemar el don Infernal
 }
 -- Nivel que pide el ataque `i`: rework 0 = abrirlo, 1 y 2 = despertarlo.
 function Config.nivelQuePide(rareza: number, i: number, rework: number): number
-	return Config.Reliquia.Niveles[rareza][rework + 1][i]
+	return Config.Reliquia.Niveles[math.min(rareza, #Config.Reliquia.Niveles)][rework + 1][i] -- la forma final pide lo mismo que el paso 8
 end
 -- Cuántos ataques abre ese nivel.
 function Config.ataquesAbiertos(rareza: number, nivel: number): number
@@ -1035,8 +1180,20 @@ export type Familia = {
 	nombre: string, corto: string, icono: string, tipo: "arma" | "poder", color: Color3, color2: Color3,
 	fuerteContra: string?, debilContra: string?, -- sin ninguno = equilibrada
 	origen: ("jefe" | "escondida" | "pase")?, -- nil = sale en cofres y jefes
+	tope: number, forma: string, -- su tipo: hasta qué categoría llega (4 a 8, ver Botin) y cómo se llama su forma final
 	habilidades: { Habilidad },
 	conjuro: string?, cerca: Habilidad?, -- sólo los poderes: su arma y el golpe que da con ella
+}
+
+-- Lo que una reliquia gana por ser de su tipo (los números están en Botin.Dones). Todo es una parte: 0.15 = 15%.
+export type Don = {
+	recarga: number, -- todo vuelve antes…
+	especial: number, -- …y sus habilidades, todavía más
+	energia: number, area: number, alcance: number,
+	efecto: number, -- lo que duran sus efectos (frenar, congelar, aturdir…)
+	jefes: number, -- daño de más a quien no se deja detener
+	cura: number, -- parte del daño que te vuelve como vida
+	quema: number, -- parte del daño que sigue ardiendo después
 }
 
 local Habilidades = {}
@@ -1046,6 +1203,7 @@ Habilidades.Familias = {
 	Espada = {
 		nombre = "Espada del Guardián", corto = "Espada", icono = "🗡️", tipo = "arma",
 		color = Color3.fromRGB(255, 214, 130), color2 = Color3.fromRGB(255, 110, 30),
+		tope = 4, forma = "Filo del Primer Rey",
 		fuerteContra = "Lanza", debilContra = "Martillo",
 		habilidades = {
 			{ nombre = "Tajo", icono = "🗡️", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo rápido" },
@@ -1057,6 +1215,7 @@ Habilidades.Familias = {
 	Lanza = {
 		nombre = "Lanza del Cazador", corto = "Lanza", icono = "🔱", tipo = "arma",
 		color = Color3.fromRGB(255, 226, 160), color2 = Color3.fromRGB(125, 90, 235),
+		tope = 4, forma = "Colmillo del Gran Cazador",
 		fuerteContra = "Martillo", debilContra = "Espada",
 		habilidades = {
 			{ nombre = "Punzada", icono = "🔱", forma = "linea", dano = 12, energia = 0, espera = 0.52, alcance = 15, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Golpe de largo alcance" },
@@ -1068,18 +1227,20 @@ Habilidades.Familias = {
 	Martillo = {
 		nombre = "Martillo del Titán", corto = "Martillo", icono = "🔨", tipo = "arma",
 		color = Color3.fromRGB(255, 180, 80), color2 = Color3.fromRGB(235, 90, 20),
+		tope = 5, forma = "Puño del Titán",
 		fuerteContra = "Espada", debilContra = "Lanza",
 		habilidades = {
-			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 21, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
+			{ nombre = "Mazazo", icono = "🔨", forma = "cono", dano = 20, energia = 0, espera = 0.85, alcance = 11, radio = 0, pose = "Mazazo", retraso = 0.22, efecto = "empujar", texto = "Lento pero muy fuerte" },
 			{ nombre = "Terremoto", icono = "💥", forma = "circulo", dano = 26, energia = 28, espera = 10, alcance = 0, radio = 16, pose = "GolpeSuelo", retraso = 0.35, efecto = "aturdir", duracion = 1.1, texto = "Brota una flor de roca que aturde a todos" },
 			{ nombre = "Golpe ascendente", icono = "⬆️", forma = "cono", dano = 30, energia = 22, espera = 8, alcance = 13, radio = 0, pose = "Ascendente", retraso = 0.15, efecto = "elevar", duracion = 0.8, texto = "Columnas de roca los lanzan por los aires" },
-			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 50, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un martillo gigante y revienta el piso" },
+			{ nombre = "Juicio del Titán", icono = "🗿", forma = "area", dano = 48, energia = 40, espera = 15, alcance = 45, radio = 15, pose = "Alzar", retraso = 0.9, efecto = "empujar", texto = "Cae un martillo gigante y revienta el piso" },
 		},
 	},
 	-- ===== ARMAS ESCONDIDAS: Alba > Guadaña > Arco > Alba =====
 	Alba = {
 		nombre = "Hoja del Alba", corto = "Alba", icono = "🌅", tipo = "arma", origen = "escondida",
 		color = Color3.fromRGB(255, 234, 165), color2 = Color3.fromRGB(255, 180, 50),
+		tope = 7, forma = "Amanecer Eterno",
 		fuerteContra = "Guadana", debilContra = "Arco",
 		habilidades = {
 			{ nombre = "Filo del alba", icono = "🌅", forma = "cono", dano = 10, energia = 0, espera = 0.42, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de luz" },
@@ -1091,9 +1252,10 @@ Habilidades.Familias = {
 	Arco = {
 		nombre = "Arco de Ra", corto = "Arco", icono = "🏹", tipo = "arma", origen = "escondida",
 		color = Color3.fromRGB(255, 205, 80), color2 = Color3.fromRGB(60, 200, 215),
+		tope = 7, forma = "Ojo de Ra",
 		fuerteContra = "Alba", debilContra = "Guadana",
 		habilidades = {
-			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 10, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 145, texto = "La única arma que pega de lejos" },
+			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 11, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 145, texto = "La única arma que pega de lejos" },
 			{ nombre = "Flecha perforante", icono = "🎯", forma = "linea", dano = 25, energia = 22, espera = 8, alcance = 80, radio = 3.5, pose = "Disparar", retraso = 0.32, efecto = "lento", duracion = 1.2, texto = "Atraviesa a todos los que estén en fila" },
 			{ nombre = "Vuelo del halcón", icono = "🦅", forma = "embestida", dano = 20, energia = 18, espera = 7, alcance = 34, radio = 7, pose = "Salto", efecto = "empujar", texto = "Saltas con alas de oro y apartas a los rivales" },
 			{ nombre = "Lluvia de Ra", icono = "☀️", forma = "area", dano = 8, energia = 38, espera = 14, alcance = 75, radio = 15, pose = "Alzar", retraso = 0.6, golpes = 6, intervalo = 0.22, efecto = "quemar", duracion = 2, texto = "El sol dispara sus flechas donde apuntas" },
@@ -1102,18 +1264,20 @@ Habilidades.Familias = {
 	Guadana = {
 		nombre = "Guadaña del Olvido", corto = "Guadaña", icono = "🌘", tipo = "arma", origen = "escondida",
 		color = Color3.fromRGB(190, 90, 255), color2 = Color3.fromRGB(255, 70, 150),
+		tope = 8, forma = "Última Cosecha",
 		fuerteContra = "Arco", debilContra = "Alba",
 		habilidades = {
-			{ nombre = "Siega", icono = "🌘", forma = "cono", dano = 13, energia = 0, espera = 0.55, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.12, texto = "Cortes muy anchos" },
+			{ nombre = "Siega", icono = "🌘", forma = "cono", dano = 12.5, energia = 0, espera = 0.55, alcance = 13, radio = 0, pose = "Tajo", retraso = 0.12, texto = "Cortes muy anchos" },
 			{ nombre = "Cosecha", icono = "🌀", forma = "circulo", dano = 22, energia = 22, espera = 8, alcance = 0, radio = 16, pose = "Giro", retraso = 0.18, roba = 0.25, texto = "Giras y te curas parte del daño" },
 			{ nombre = "Media luna errante", icono = "🌙", forma = "proyectil", dano = 23, energia = 22, espera = 8, alcance = 65, radio = 8, pose = "TajoFuerte", retraso = 0.28, velocidad = 75, efecto = "atraer", texto = "La hoja sale volando y arrastra a los rivales" },
-			{ nombre = "Luna negra", icono = "🌒", forma = "area", dano = 44, energia = 40, espera = 15, alcance = 50, radio = 15, pose = "Alzar", retraso = 0.95, efecto = "lento", duracion = 2, texto = "Una guadaña gigante baja de la luna" },
+			{ nombre = "Luna negra", icono = "🌒", forma = "area", dano = 42, energia = 40, espera = 15, alcance = 50, radio = 15, pose = "Alzar", retraso = 0.95, efecto = "lento", duracion = 2, texto = "Una guadaña gigante baja de la luna" },
 		},
 	},
 	-- ===== EXCLUSIVA CON PASE (equilibrada: sin ventajas ni debilidades) =====
 	Dragon = {
 		nombre = "Katana del Dragón", corto = "Dragón", icono = "🐉", tipo = "arma", origen = "pase",
 		color = Color3.fromRGB(35, 225, 170), color2 = Color3.fromRGB(40, 130, 255),
+		tope = 6, forma = "Garra del Dragón Celeste",
 		habilidades = {
 			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 9, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
 			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 26, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
@@ -1125,6 +1289,7 @@ Habilidades.Familias = {
 	Fuego = {
 		nombre = "Reliquia de Fuego", corto = "Fuego", icono = "🔥", tipo = "poder",
 		color = Color3.fromRGB(255, 130, 30), color2 = Color3.fromRGB(255, 220, 80),
+		tope = 8, forma = "Sol Enterrado",
 		fuerteContra = "Hielo", debilContra = "Sombra",
 		habilidades = {
 			{ nombre = "Brasa", icono = "🔥", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 95, texto = "Bola de fuego pequeña" },
@@ -1138,6 +1303,7 @@ Habilidades.Familias = {
 	Hielo = {
 		nombre = "Reliquia de Hielo", corto = "Hielo", icono = "❄️", tipo = "poder",
 		color = Color3.fromRGB(140, 225, 255), color2 = Color3.fromRGB(240, 252, 255),
+		tope = 5, forma = "Invierno sin Fin",
 		fuerteContra = "Runas", debilContra = "Fuego",
 		habilidades = {
 			{ nombre = "Esquirla", icono = "❄️", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 110, texto = "Esquirla veloz" },
@@ -1151,6 +1317,7 @@ Habilidades.Familias = {
 	Rayo = {
 		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder",
 		color = Color3.fromRGB(125, 125, 255), color2 = Color3.fromRGB(255, 215, 120),
+		tope = 7, forma = "Juicio del Cielo",
 		fuerteContra = "Maldicion", debilContra = "Runas",
 		habilidades = {
 			{ nombre = "Chispa", icono = "⚡", forma = "proyectil", dano = 6, energia = 0, espera = 0.36, alcance = 60, radio = 2.5, pose = "Soltar", retraso = 0.05, velocidad = 150, texto = "Muy rápida" },
@@ -1164,6 +1331,7 @@ Habilidades.Familias = {
 	Runas = {
 		nombre = "Reliquia del Guardián", corto = "Runas", icono = "🔶", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(255, 190, 70), color2 = Color3.fromRGB(255, 120, 30),
+		tope = 5, forma = "Corazón del Coloso",
 		fuerteContra = "Rayo", debilContra = "Hielo",
 		habilidades = {
 			{ nombre = "Fragmento rúnico", icono = "🔶", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 65, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 85, texto = "Lanza una piedra con runas" },
@@ -1177,6 +1345,7 @@ Habilidades.Familias = {
 	Maldicion = {
 		nombre = "Reliquia del Faraón", corto = "Maldición", icono = "💀", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 235, 90), color2 = Color3.fromRGB(255, 210, 90),
+		tope = 6, forma = "Ira de las Arenas",
 		fuerteContra = "Sombra", debilContra = "Rayo",
 		habilidades = {
 			{ nombre = "Calavera espectral", icono = "💀", forma = "proyectil", dano = 9, energia = 0, espera = 0.55, alcance = 75, radio = 3, pose = "Soltar", retraso = 0.08, velocidad = 80, texto = "Un cráneo en llamas verdes" },
@@ -1190,6 +1359,7 @@ Habilidades.Familias = {
 	Sombra = {
 		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌑", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
+		tope = 8, forma = "Eclipse Total",
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
 			{ nombre = "Esfera umbría", icono = "🌑", forma = "proyectil", dano = 7, energia = 0, espera = 0.45, alcance = 65, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 90, texto = "Una esfera de sombra" },
@@ -1204,14 +1374,15 @@ Habilidades.Familias = {
 	Cosmos = {
 		nombre = "Reliquia del Cosmos", corto = "Cosmos", icono = "🌌", tipo = "poder", origen = "pase",
 		color = Color3.fromRGB(90, 220, 255), color2 = Color3.fromRGB(255, 90, 220),
+		tope = 6, forma = "Corazón de Galaxia",
 		habilidades = {
 			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
-			{ nombre = "Anillos de Saturno", icono = "🪐", forma = "circulo", dano = 23, energia = 24, espera = 8, alcance = 0, radio = 16, pose = "Explosion", retraso = 0.25, efecto = "empujar", texto = "Anillos de colores que se abren de golpe" },
-			{ nombre = "Salto estelar", icono = "🌠", forma = "embestida", dano = 18, energia = 20, espera = 6.5, alcance = 44, radio = 6, pose = "Deslizar", texto = "Viajas como una estrella fugaz" },
+			{ nombre = "Anillos de Saturno", icono = "🪐", forma = "circulo", dano = 25, energia = 24, espera = 8, alcance = 0, radio = 16, pose = "Explosion", retraso = 0.25, efecto = "empujar", texto = "Anillos de colores que se abren de golpe" },
+			{ nombre = "Salto estelar", icono = "🌠", forma = "embestida", dano = 19, energia = 20, espera = 6.5, alcance = 44, radio = 6, pose = "Deslizar", texto = "Viajas como una estrella fugaz" },
 			{ nombre = "Agujero negro", icono = "🕳️", forma = "area", dano = 9, energia = 42, espera = 16, alcance = 60, radio = 17, pose = "Invocar", retraso = 0.75, golpes = 5, intervalo = 0.32, efecto = "atraer", texto = "Todo cae dentro… y luego explota en una estrella" },
 		},
 		conjuro = "Disco de Saturno",
-		cerca = { nombre = "Corte orbital", icono = "🪐", forma = "cono", dano = 10, energia = 0, espera = 0.5, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "El disco gira y corta" },
+		cerca = { nombre = "Corte orbital", icono = "🪐", forma = "cono", dano = 10.5, energia = 0, espera = 0.5, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "El disco gira y corta" },
 	},
 } :: { [string]: Familia }
 
@@ -1220,30 +1391,37 @@ Habilidades.Orden = {
 	"Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos",
 }
 
--- Los números de un ataque con su rework: sube todo lo que tenga. En un golpe en cono, su alcance ES su área. El daño no está aquí:
--- lo multiplica `Config.fuerza`. Se guardan hechos, porque se preguntan en cada golpe y en cada cuadro de la barra.
-local hechos: { [Habilidad]: { [number]: Habilidad } } = {}
-function Habilidades.con(h: Habilidad, rework: number): Habilidad
+-- Los números de un ataque con su rework y con el don de su reliquia (lo da `Botin.con`): sube todo lo que tenga. En un golpe en cono,
+-- su alcance ES su área. El daño no está aquí: lo multiplica `Config.fuerza`. Se guardan hechos, porque se preguntan en cada golpe y
+-- en cada cuadro de la barra.
+local SIN_DON: Don = { recarga = 0, especial = 0, energia = 0, area = 0, alcance = 0, efecto = 0, jefes = 0, cura = 0, quema = 0 }
+local NADA = { area = 0, alcance = 0, recarga = 0, energia = 0, efecto = 0 }
+local hechos: { [Habilidad]: { [Don]: { [number]: Habilidad } } } = {}
+function Habilidades.con(h: Habilidad, rework: number, don: Don?): Habilidad
 	local r = Config.Reliquia.Rework[rework]
-	if not r then
+	if not r and not don then
 		return h
 	end
+	local d = don or SIN_DON
 	local suyos = hechos[h] or {}
 	hechos[h] = suyos
-	local x = suyos[rework]
+	local estos = suyos[d] or {}
+	suyos[d] = estos
+	local x = estos[rework]
 	if not x then
+		local k = r or NADA
 		x = table.clone(h)
-		x.radio *= 1 + r.area
-		x.alcance *= 1 + (if h.forma == "cono" then r.area else r.alcance)
-		x.espera *= 1 - r.recarga
-		x.energia = math.floor(h.energia * (1 - r.energia) + 0.5)
+		x.radio *= (1 + k.area) * (1 + d.area)
+		x.alcance *= if h.forma == "cono" then (1 + k.area) * (1 + d.area + d.alcance) else (1 + k.alcance) * (1 + d.alcance)
+		x.espera *= (1 - k.recarga) * (1 - d.recarga) * (if h.energia > 0 then 1 - d.especial else 1)
+		x.energia = math.floor(h.energia * (1 - k.energia) * (1 - d.energia) + 0.5)
 		if h.velocidad then -- vuela más lejos en el mismo tiempo: también es más difícil de esquivar
-			x.velocidad = h.velocidad * (1 + r.alcance)
+			x.velocidad = h.velocidad * (1 + k.alcance) * (1 + d.alcance)
 		end
 		if h.duracion then
-			x.duracion = h.duracion * (1 + r.efecto)
+			x.duracion = h.duracion * (1 + k.efecto) * (1 + d.efecto)
 		end
-		suyos[rework] = x
+		estos[rework] = x
 	end
 	return x
 end
@@ -1476,7 +1654,7 @@ local ORDEN = {
 	"JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios",
 	-- runas de jefe
 	"RunaPiedra", "RunaAlba", "RunaFaraon", "RunaAutomata", "RunaGuerra", "RunaFenix", "RunaLeviatan", "RunaDragon", "RunaDios",
-	-- rarezas
+	-- categorías
 	"Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal",
 	-- menú
 	"Cofre", "Altar", "Tienda", "Secretos", "Guia", "Exclusivo", "Ajustes", "Mejoras", "Pelea", "Rework",
@@ -1508,7 +1686,7 @@ function Iconos.equipo(puesto: string, jefe: string): string
 	return puesto .. string.sub(jefe, 5)
 end
 
--- La gema de una rareza, por su número (ver Botin.Rarezas).
+-- La gema de una categoría, por su número (ver Botin.Rarezas).
 local GEMAS = { "Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal" }
 function Iconos.rareza(n: number): string
 	return GEMAS[n]
@@ -1521,7 +1699,7 @@ local EMOJIS: { { string } } = {
 	{ "🔓", "Rework" }, { "🔒", "Candado" }, { "⭐", "Nivel" }, { "🪙", "Monedas" }, { "💠", "Esencia" }, { "📦", "Cofre" }, { "🗝️", "Secretos" },
 	{ "🔮", "Altar" }, { "☠️", "Pelea" }, { "🧪", "PocionVida" }, { "🔋", "PocionEnergia" }, { "🛡️", "Amuleto" }, { "🌀", "PiedraRegreso" }, { "🎯", "Mision" }, { "🏆", "Exclusivo" },
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
-	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" },
+	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" }, { "💎", "Mejoras" },
 }
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?
@@ -1729,6 +1907,7 @@ return {
 	UsarObjeto = evento("UsarObjeto"), -- poción, amuleto… desde su propio botón (celular)
 	Vincular = evento("Vincular"), -- familia de un poder (sólo en el altar)
 	Mejorar = evento("Mejorar"), -- familia, 1-4: despierta (rework) ese ataque
+	Evolucionar = evento("Evolucionar"), -- familia: la sube un paso en la forja
 	SubirAtributo = evento("SubirAtributo"), -- nombre
 	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos" | nombre de un objeto
 	ComprarPase = evento("ComprarPase"), -- familia exclusiva
@@ -1742,7 +1921,7 @@ return {
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
 	NoSalio = evento("NoSalio"), -- lo que el servidor no aceptó ("Fuego2", "PasoVeloz"): su botón no debe quedarse en recarga
-	Inventario = evento("Inventario"), -- reliquias (familia -> rareza) y equipo de jefes (lista)
+	Inventario = evento("Inventario"), -- reliquias (familia -> en qué paso va) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
 	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma
 	Ronda = evento("Ronda"), -- cómo te fue contra un jefe entre varios (ver Interfaz.ronda)
@@ -2265,6 +2444,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 
 type Habilidad = Habilidades.Habilidad
+type Brasa = { falta: number, hasta: number, con: string } -- lo que le falta quemar, hasta cuándo y con qué reliquia se la prendieron
 
 export type Entidad = {
 	nombre: string,
@@ -2290,6 +2470,8 @@ export type Entidad = {
 	ardeDano: number,
 	ardeDe: Entidad?,
 	ardeCon: string?, -- reliquia que encendió el fuego
+	brasas: { [Entidad]: Brasa }, -- las del don Infernal, de cada quien que se las prendió
+	porCurar: number, porCurarDesde: number, -- lo que todavía le deja curarse el don Divino
 	usos: { [Player]: { [string]: number } }, -- vida que le ha quitado cada jugador con cada reliquia
 	golpeado: number, -- último golpe recibido
 	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
@@ -2353,6 +2535,7 @@ function Combate.nueva(datos: {
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
 		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
+		brasas = {}, porCurar = 0, porCurarDesde = -100,
 		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
 	}
 	Combate.entidades[e] = true
@@ -2502,6 +2685,29 @@ local function leLlega(b: Entidad, amuleto: number): number
 	return 1 - math.min(amuleto + (if b.defensa then b.defensa() else 0), Config.TopeDefensa)
 end
 
+-- El don Infernal: una parte del golpe se queda ardiendo. Lo que ya ardía no se pierde: se suma y vuelve a empezar la cuenta.
+local function dejarBrasas(a: Entidad, b: Entidad, cuanto: number, con: string)
+	local x = b.brasas[a] or { falta = 0, hasta = 0, con = con }
+	x.falta += cuanto
+	x.hasta, x.con = os.clock() + Config.Reliquia.ArdeDon, con
+	b.brasas[a] = x
+end
+-- El don Divino: te devuelve una parte de lo que pegas, pero cada segundo no más de lo que toca. Lo que no uses se junta (hasta 3 s): un
+-- golpe grande de vez en cuando cura igual que muchos chicos.
+local function bendecir(a: Entidad, dano: number, parte: number)
+	local c = if a.jugador then a.jugador.Character else nil
+	local h = if c then c:FindFirstChildOfClass("Humanoid") else nil
+	if not h then
+		return
+	end
+	local ahora, porSegundo = os.clock(), h.MaxHealth * Config.Reliquia.TopeCura * parte / Botin.Tipos[7].numeros.cura
+	a.porCurar = math.min(porSegundo * 3, a.porCurar + (ahora - a.porCurarDesde) * porSegundo)
+	a.porCurarDesde = ahora
+	local cura = math.min(a.porCurar, dano * parte)
+	a.porCurar -= cura
+	a.curar(cura)
+end
+
 -- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
 function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
 	if not Combate.puedeDanar(a, b) then
@@ -2527,15 +2733,15 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		end
 		return 0
 	end
-	local rareza = Botin.Rarezas[golpe.rareza] or Botin.Rarezas[1]
 	local entreJugadores = a ~= nil and a.jugador ~= nil and b.jugador ~= nil
-	local ventaja = 1
-	local familia = golpe.familia
+	local ventaja, familia = 1, golpe.familia
+	local info = if familia then Habilidades.Familias[familia] else nil
+	local suya = if familia and info then Botin.de(familia, golpe.rareza) else nil
+	local don = if suya then suya.don else nil
 	if familia then
-		local info = Habilidades.Familias[familia]
 		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
 	end
-	local fuerza, multiplica = golpe.fuerza, rareza.dano
+	local fuerza, multiplica = golpe.fuerza, if suya then suya.dano else 1
 	if entreJugadores then
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
@@ -2544,6 +2750,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
 	local abierto = ahora < (b.abierto or 0)
 	dano *= if abierto then Config.Jefe.Abierto else 1
+	dano *= if don and b.pesado then 1 + don.jefes else 1
 	dano = math.max(1, math.floor(dano + 0.5))
 	if a and a.pesado and b.jugador then -- dos golpes de un jefe encimados cuentan como el más fuerte, no como la suma: un error se paga una vez
 		local antes = if ahora < b.encimaHasta then b.encima else 0
@@ -2564,21 +2771,25 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		end
 		a.peleando, b.peleando = ahora, ahora
 	end
-	if rareza.quema > 0 or golpe.efecto == "quemar" then
-		local porSegundo = if golpe.efecto == "quemar" then 4 + rareza.quema else rareza.quema
-		-- la de tus ataques dura lo que diga cada uno (y su rework); la de una reliquia infernal y la de los enemigos, 3 segundos
-		local dura = if golpe.efecto == "quemar" and golpe.duracion and a and a.jugador then golpe.duracion else 3
-		b.arde = math.max(b.arde, ahora + dura)
-		b.ardeDano = porSegundo * (if entreJugadores then Config.PvP.Dano else 1)
+	if golpe.efecto == "quemar" then
+		-- la de tus ataques crece con tu fuerza y dura lo que diga cada uno (y su rework); la de los enemigos, 3 segundos
+		local mia = a ~= nil and a.jugador ~= nil
+		b.arde = math.max(b.arde, ahora + (if mia and golpe.duracion then golpe.duracion else 3))
+		b.ardeDano = 4 * (if mia then multiplica * fuerza else 1) * (if entreJugadores then Config.PvP.Dano else 1)
 		b.ardeDe, b.ardeCon = a, familia
+	end
+	if a and don and familia and don.quema > 0 then
+		dejarBrasas(a, b, dano * don.quema, familia)
 	end
 	aplicarEfecto(b, pos, golpe, entreJugadores)
 	if golpe.frena and not b.pesado then
 		b.lento = math.max(b.lento, ahora + golpe.frena)
 	end
-	local roba = rareza.robaVida + (golpe.roba or 0)
-	if a and roba > 0 then
-		a.curar(dano * roba)
+	if a and golpe.roba then
+		a.curar(dano * golpe.roba)
+	end
+	if a and don and don.cura > 0 then
+		bendecir(a, dano, don.cura)
 	end
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
@@ -2680,7 +2891,7 @@ end
 -- `combo`: qué golpe seguido es (1 a 4), sólo para el básico.
 function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number, combo: number?)
 	local f = Habilidades.Familias[familia]
-	local h: Habilidad = Habilidades.con(f.habilidades[indice], rework)
+	local h: Habilidad = Botin.con(familia, f.habilidades[indice], rareza, rework)
 	local origen = a.posicion()
 	if not origen then
 		return
@@ -2693,7 +2904,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	local gracia = if indice == 1 and a.jugador then Config.Golpe.Gracia else 0
 	local cerca = false
 	if indice == 1 and f.cerca then
-		local golpeDeCerca = Habilidades.con(f.cerca, rework)
+		local golpeDeCerca = Botin.con(familia, f.cerca, rareza, rework)
 		if alAlcance(a, origen, direccion, golpeDeCerca.alcance * area + 1) then
 			h, cerca = golpeDeCerca, true
 		end
@@ -2857,11 +3068,31 @@ function Combate.iniciar(mapa: Folder)
 				return lista
 			end)() do
 				local pos = b.posicion()
-				if pos and ahora < b.arde and ahora >= (b.cerrado or 0) and Combate.puedeDanar(b.ardeDe, b) then
-					local dano = math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5))
+				if not pos then
+					table.clear(b.brasas)
+					continue
+				end
+				local function quemar(dano: number, de: Entidad?, con: string?)
 					b.golpeado = ahora
 					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
-					b.quitarVida(dano, b.ardeDe, "Fuego", b.ardeCon)
+					b.quitarVida(dano, de, "Fuego", con)
+				end
+				if ahora < (b.cerrado or 0) then
+					continue -- cubierto no le entra nada: las brasas esperan
+				end
+				if ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
+					quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5)), b.ardeDe, b.ardeCon)
+				end
+				for de, x in table.clone(b.brasas) do
+					-- lo que falta, repartido entre los segundos que quedan: al final siempre quemó lo que tenía que quemar
+					local dano = math.floor(x.falta / math.max(1, math.ceil(x.hasta - ahora)) + 0.5)
+					x.falta -= dano
+					if ahora >= x.hasta or x.falta < 0.5 then
+						b.brasas[de] = nil
+					end
+					if dano >= 1 and b.posicion() and Combate.puedeDanar(de, b) then
+						quemar(dano, de, x.con)
+					end
 				end
 			end
 		end
@@ -3092,7 +3323,8 @@ export type Partida = {
 	puntos: number,
 	atributos: { [string]: number },
 	monedas: number,
-	reliquias: { [string]: number }, -- familia -> mejor rareza conseguida
+	reliquias: { [string]: number }, -- familia -> en qué paso va (1 a 9: ver Botin)
+	finales: { [string]: boolean }, -- exclusivos que ya tomaron su forma final (su paso no se guarda: sale de lo mejor que tengas)
 	arma: string, -- familia que usas
 	poder: string, -- familia unida en el altar ("" = ninguna)
 	proximoCambio: number, -- os.time() en que el altar deja cambiar de poder
@@ -3149,7 +3381,7 @@ function Datos.nueva(): Partida
 	return {
 		version = 6, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
-		monedas = 0, reliquias = { Espada = 1 }, arma = "Espada", poder = "", proximoCambio = 0,
+		monedas = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
@@ -3196,7 +3428,7 @@ function Datos.normalizar(crudo: any): Partida
 		p.vencidos[jefe] = entero(tabla("vencidos")[jefe], 0, 0, 1e6)
 	end
 	for _, familia in Habilidades.Orden do
-		local rareza = entero(tabla("reliquias")[familia], 0, 0, #Botin.Rarezas)
+		local rareza = entero(tabla("reliquias")[familia], 0, 0, Botin.FINAL)
 		if rareza > 0 then
 			p.reliquias[familia] = rareza
 		end
@@ -3213,6 +3445,9 @@ function Datos.normalizar(crudo: any): Partida
 			end
 			p.reworks[familia][i] = r
 		end
+	end
+	for _, familia in Config.OrdenPases do
+		p.finales[familia] = if tabla("finales")[familia] == true then true else nil
 	end
 	for jefe, piezas in Config.Equipo do
 		for puesto in piezas do
@@ -13140,6 +13375,11 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 			end
 		end
 	end
+	local sigue = Botin.siguiente(familia, rareza)
+	if sigue and sigue.nivel > antes and sigue.nivel <= nivel then
+		nuevo = true
+		Jugadores.aviso(j, `💎 {f.corto} nivel {nivel}: ya puede evolucionar en la forja ({Botin.de(familia, rareza + 1).nombre})`, "nivel")
+	end
 	if not nuevo then
 		Jugadores.aviso(j, `{f.icono} {f.corto} sube a nivel {nivel}`, "bien", "sube" .. familia)
 	end
@@ -13202,8 +13442,9 @@ function Jugadores.revisarMision(j: Player)
 	end
 end
 
--- Los exclusivos no traen ventaja: valen lo mismo que tu mejor arma (o poder) ganada jugando.
--- Si el pase ya no es tuyo, se guardan aparte (conservan su nivel por si vuelve).
+-- Los exclusivos no traen ventaja: van en el mismo paso que tu mejor arma (o poder) ganada jugando. Su forma final también se gana
+-- jugando, y cuesta lo que todo el camino de las demás (ver Botin.siguiente).
+-- Si el pase ya no es tuyo, se guardan aparte (conservan su nivel y su forma final por si vuelve).
 function Jugadores.ajustarPases(e: Estado)
 	local p = e.partida
 	for _, familia in Config.OrdenPases do
@@ -13218,7 +13459,7 @@ function Jugadores.ajustarPases(e: Estado)
 					mejor = math.max(mejor, r)
 				end
 			end
-			rareza = mejor
+			rareza = if p.finales[familia] then Botin.FINAL else math.min(mejor, Botin.FINAL - 1)
 		end
 		p.reliquias[familia] = rareza :: any
 		if not rareza then
@@ -13234,7 +13475,7 @@ function Jugadores.ajustarPases(e: Estado)
 	end
 end
 
--- Una reliquia nueva (o la misma en mejor rareza: la tuya sube y conserva nivel y ataques). Si ya la tenías igual o mejor, se vende.
+-- Una reliquia nueva (o la misma en un paso más alto: la tuya sube y conserva nivel y ataques). Si ya la tenías igual o mejor, se vende.
 function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string)
 	local e = estados[j]
 	if not e then
@@ -13243,7 +13484,7 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	local p, f = e.partida, Habilidades.Familias[familia]
 	local repetida = rareza <= (p.reliquias[familia] or 0)
 	if repetida then
-		p.monedas += Botin.Rarezas[rareza].venta
+		p.monedas += Botin.de(familia, rareza).venta
 	else
 		p.reliquias[familia] = rareza
 		if p.poder == "" and f.tipo == "poder" then
@@ -13257,8 +13498,9 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	-- Un exclusivo llega ya con la rareza de lo mejor que tienes: que la tarjeta diga esa.
 	Remotos.Botin:FireClient(j, Botin.clave(familia, if repetida then rareza else p.reliquias[familia] or rareza), repetida, origen)
 	if (rareza >= 5 or f.origen == "escondida") and not repetida then
+		local suya = Botin.de(familia, rareza)
 		for _, otro in Players:GetPlayers() do
-			Jugadores.aviso(otro, `{Botin.Rarezas[rareza].icono} {j.DisplayName} consiguió {f.nombre} ({Botin.Rarezas[rareza].nombre})`, "nivel")
+			Jugadores.aviso(otro, `{suya.icono} {j.DisplayName} consiguió {f.nombre} ({suya.nombre})`, "nivel")
 		end
 	end
 end
@@ -13325,13 +13567,8 @@ end
 
 -- Objeto al azar de una tabla de probabilidades (cofres y jefes).
 function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?)
-	local opciones = {}
-	for _, familia in Habilidades.Orden do
-		if not Habilidades.Familias[familia].origen then
-			table.insert(opciones, familia)
-		end
-	end
 	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
+	local opciones = Botin.salen(rareza) -- primero la categoría; luego cuál, entre las que llegan a ella
 	Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end
 
@@ -13508,6 +13745,7 @@ local function renacer(e: Estado, h: Humanoid, atacante: Combate.Entidad?): bool
 	h.Health = h.MaxHealth * math.min(1, parte)
 	e.entidad.invulnerable = ahora + Config.Renacer.Invulnerable
 	e.entidad.arde = 0
+	table.clear(e.entidad.brasas)
 	Combate.efecto("despertar", pos, { quien = e.jugador.UserId, pos = pos, familia = "Fuego" })
 	for _, otro in Players:GetPlayers() do
 		local texto = if otro == e.jugador then "🔥 ¡Renaciste de tus cenizas!" else `🔥 {e.jugador.DisplayName} renació de sus cenizas`
@@ -13552,6 +13790,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	local ent = e.entidad
 	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando = 0, 0, 0, -100, -100
 	ent.usos = {}
+	table.clear(ent.brasas)
 	ent.invulnerable = os.clock() + 2
 	e.enRoja = false
 	e.jugador:SetAttribute("Expuesto", false)
@@ -13861,7 +14100,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 		return
 	end
 	local rework = p.reworks[familia][indice]
-	local h = Habilidades.con(Habilidades.Familias[familia].habilidades[indice], rework)
+	local h = Botin.con(familia, Habilidades.Familias[familia].habilidades[indice], rareza, rework)
 	local ahora = os.clock()
 	if indice > (p.abiertos[familia] or 1) then
 		if Jugadores.permitir(e, "Cerrado", 1) then
@@ -13890,7 +14129,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	end
 	-- Golpes seguidos: la cuenta se lleva aquí. A su aparato sólo se le cree que empieza de nuevo (nunca da ventaja) y que ya se
 	-- enteró de su esquiva justa.
-	local espera, combo = h.espera * Botin.Rarezas[rareza].espera, 0
+	local espera, combo = h.espera * Botin.de(familia, rareza).espera, 0
 	if indice == 1 then
 		local C, cadena = Config.Combo, e.combo
 		if ahora < e.contra and paso == C.Golpes then
@@ -14069,7 +14308,7 @@ local function ticRapido(e: Estado, dt: number)
 		publicar(e)
 		if roja and not e.sabeRoja then
 			e.sabeRoja = true
-			Jugadores.aviso(e.jugador, "☠️ Aquí tus atributos, nivel y rareza cuentan la mitad: manda la habilidad", "nivel")
+			Jugadores.aviso(e.jugador, "☠️ Aquí tus atributos, nivel y categoría cuentan la mitad: manda la habilidad", "nivel")
 		end
 	end
 	local quieto = ahora < ent.aturdido or ahora < e.quieto
@@ -14946,7 +15185,7 @@ local function buscar(j: Player, id: string): Tool?
 	return nil
 end
 
--- `cantidad`: cuántos objetos quedan, o la rareza si es una reliquia.
+-- `cantidad`: cuántos objetos quedan, o en qué paso va si es una reliquia.
 local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 	local objeto = Config.Objetos[id]
 	if objeto then
@@ -14955,10 +15194,11 @@ local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 		t.TextureId = Imagenes.de("Icono_" .. id) or "" -- con dibujo, la barra de Roblox ya no escribe el nombre
 		return
 	end
-	local f, r = Habilidades.Familias[id], Botin.Rarezas[cantidad]
-	if f and r then
-		t.Name = `{f.icono} {f.corto} {r.icono}{string.rep("★", estrellas)}`
-		t.ToolTip = `{f.nombre} · {r.nombre}`
+	local f = Habilidades.Familias[id]
+	if f and cantidad >= 1 then
+		local suya = Botin.de(id, cantidad)
+		t.Name = `{f.icono} {f.corto} {suya.icono}{string.rep("★", estrellas)}`
+		t.ToolTip = `{Botin.titulo(id, cantidad)} · {suya.nombre}`
 		t.TextureId = Imagenes.de("Icono_" .. id) or ""
 	end
 end
@@ -15912,14 +16152,15 @@ local function apartar(p: Datos.Partida, como: string)
 	p.prueba = como
 end
 
--- Todo al máximo: nivel, atributos, las 14 reliquias, equipo, runas y objetos. Lo que ya lleva puesto se respeta.
+-- Todo al máximo: nivel, atributos, las 14 reliquias en su forma final, equipo, runas y objetos. Lo que ya lleva puesto se respeta.
 local function llenar(p: Datos.Partida)
 	p.nivel, p.exp, p.puntos = Config.NivelMaximo, 0, 0
 	for _, nombre in Config.Atributos do
 		p.atributos[nombre] = Config.TopeAtributo
 	end
 	for _, familia in Habilidades.Orden do
-		p.reliquias[familia], p.abiertos[familia] = #Botin.Rarezas, 4
+		p.reliquias[familia], p.abiertos[familia] = Botin.FINAL, 4
+		p.finales[familia] = if Config.Pases[familia] then true else nil
 		p.experiencia[familia] = Config.expHasta(Config.Reliquia.NivelMaximo)
 		p.reworks[familia] = table.create(4, #Config.Reliquia.Rework)
 		if p.poder == "" and Habilidades.Familias[familia].tipo == "poder" then
@@ -15979,9 +16220,10 @@ function ACCIONES.reliquia(e, familia, rareza, nivel, rework)
 		return
 	end
 	local j, p, id = e.jugador, e.partida, familia :: string
-	local r, n, tope = entero(rareza, 1, #Botin.Rarezas), entero(nivel, 1, Config.Reliquia.NivelMaximo), entero(rework, 0, #Config.Reliquia.Rework)
+	local r, n, tope = entero(rareza, 1, Botin.FINAL), entero(nivel, 1, Config.Reliquia.NivelMaximo), entero(rework, 0, #Config.Reliquia.Rework)
 	if f.origen == "pase" then
 		e.pases[id] = true
+		p.finales[id] = if r == Botin.FINAL then true else nil
 	end
 	p.reliquias[id], p.experiencia[id], p.abiertos[id] = r, Config.expHasta(n), Config.ataquesAbiertos(r, n)
 	for i = 1, 4 do
@@ -16278,8 +16520,10 @@ return Pruebas
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000063"><Properties><string name="Name">Refugio</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Lo que se hace desde el menú y en el refugio: atributos, forja (mejoras y reworks), tienda, altar de poderes,
 -- equipo de jefes y ajustes. El cliente sólo pide; aquí se revisa y se cobra.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
@@ -16349,6 +16593,50 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 	Jugadores.aviso(j, `🌟 ¡{h.nombre} despertó! {r.nombre}: subieron todos sus atributos`, "nivel")
 	Combate.efecto("despertar", pos, { quien = j.UserId, pos = pos, familia = familia })
 	Jugadores.mision(j, "rework")
+end
+
+-- La forja también sube de categoría a una reliquia entera, un paso cada vez. En el último toma su forma final.
+local function evolucionar(j: Player, familia: unknown)
+	local e = Jugadores.activo(j)
+	local pos = Jugadores.posicion(j)
+	if not e or not pos or type(familia) ~= "string" or not Jugadores.permitir(e, "Mejorar", 0.25) then
+		return
+	end
+	local f, p = Habilidades.Familias[familia], e.partida
+	local paso = if f then p.reliquias[familia] else nil
+	local pide = if paso then Botin.siguiente(familia, paso) else nil
+	if not paso or not pide then
+		return
+	end
+	if not Config.dentro(Config.Pueblo, pos) then
+		Jugadores.aviso(j, "Las mejoras se hacen en la forja del refugio", "mal")
+		return
+	elseif Config.nivelReliquia(p.experiencia[familia] or 0) < pide.nivel then
+		Jugadores.aviso(j, `Usa más {f.corto}: hace falta nivel {pide.nivel}`, "mal")
+		return
+	elseif p.monedas < pide.monedas or p.esencias < pide.esencias then
+		Jugadores.aviso(j, `Necesitas {pide.monedas} monedas y {pide.esencias} esencias (las sueltan los jefes)`, "mal")
+		return
+	end
+	p.monedas -= pide.monedas
+	p.esencias -= pide.esencias
+	local suya = Botin.de(familia, paso + 1)
+	p.reliquias[familia] = paso + 1
+	if f.origen == "pase" then -- su único paso propio es el último
+		p.finales[familia] = true
+	end
+	Jugadores.ajustarPases(e)
+	Jugadores.publicar(e)
+	Jugadores.mandarInventario(e)
+	Jugadores.rotular(e, familia)
+	if suya.final then
+		for _, otro in Players:GetPlayers() do
+			Jugadores.aviso(otro, `⭐ {if otro == j then "¡Tu" else j.DisplayName .. ":"} {f.corto} tomó su forma final: {f.forma}{if otro == j then "!" else ""}`, "nivel")
+		end
+	else
+		Jugadores.aviso(j, `💎 ¡{f.nombre} evolucionó! Ahora es {suya.nombre}`, "nivel")
+	end
+	Combate.efecto("evoluciona", pos, { quien = j.UserId, pos = pos, familia = familia, rareza = paso + 1 })
 end
 
 local function comprar(j: Player, que: unknown)
@@ -16492,6 +16780,7 @@ function Refugio.iniciar(mapa: Mapa.Datos)
 	altar = mapa.altar
 	Remotos.SubirAtributo.OnServerEvent:Connect(subirAtributo)
 	Remotos.Mejorar.OnServerEvent:Connect(mejorar)
+	Remotos.Evolucionar.OnServerEvent:Connect(evolucionar)
 	Remotos.Comprar.OnServerEvent:Connect(comprar)
 	Remotos.Vincular.OnServerEvent:Connect(vincular)
 	Remotos.Ponerse.OnServerEvent:Connect(ponerse)
@@ -19650,8 +19939,9 @@ end
 -- ===== Los ataques =====
 local function colores(familia: string, rareza: number): (Color3, Color3)
 	local f = Habilidades.Familias[familia]
-	-- las reliquias muy raras cambian el color del efecto
-	return f.color, if rareza >= 5 then Botin.Rarezas[rareza].color else f.color2
+	-- de Mítico para arriba, su categoría cambia el color del efecto
+	local suya = Botin.de(familia, rareza)
+	return f.color, if suya.gema >= 5 then suya.color else f.color2
 end
 
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
@@ -19676,7 +19966,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	if not f or not suyo or not fn then
 		return
 	end
-	local h = Habilidades.con(if cerca and f.cerca then f.cerca else f.habilidades[indice], rework)
+	local h = Botin.con(familia, if cerca and f.cerca then f.cerca else f.habilidades[indice], rareza, rework)
 	local color, color2 = colores(familia, rareza)
 	local retraso = h.retraso or 0.1
 	if indice == 4 or (rework > 0 and indice > 1) then -- cámara de cine sólo para quien ataca
@@ -20801,8 +21091,8 @@ local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: 
 end
 
 -- Hasta dónde busca rival cada ataque (los de alcance 0 salen alrededor de ti: se voltea hacia el que esté cerca).
-local function golpeBasico(familia: string): Habilidades.Habilidad -- el golpe de tocar la pantalla, con su rework
-	return Habilidades.con(Habilidades.Familias[familia].habilidades[1], Interfaz.rework(familia, 1))
+local function golpeBasico(familia: string, rareza: number): Habilidades.Habilidad -- el golpe de tocar la pantalla, con su don y su rework
+	return Botin.con(familia, Habilidades.Familias[familia].habilidades[1], rareza, Interfaz.rework(familia, 1))
 end
 local function busca(h: Habilidades.Habilidad): number
 	return math.max(h.alcance, 16) + Config.Golpe.Paso
@@ -20878,7 +21168,7 @@ local function usar(i: number)
 	end
 	local f = Habilidades.Familias[familia]
 	local rework = Interfaz.rework(familia, i)
-	local h = Habilidades.con(f.habilidades[i], rework)
+	local h = Botin.con(familia, f.habilidades[i], rareza, rework)
 	if i > Interfaz.num("Abre" .. familia) then
 		testigo.trabados += 1
 		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {f.corto} en nivel {Config.nivelQuePide(rareza, i, 0)}`, "mal")
@@ -20891,7 +21181,7 @@ local function usar(i: number)
 		return
 	end
 	local punto = apuntar(r, h, cuerpo.MoveDirection)
-	local espera = h.espera * Botin.Rarezas[rareza].espera
+	local espera = h.espera * Botin.de(familia, rareza).espera
 	local C, paso = Config.Combo, nil :: number?
 	if i == 1 then
 		local sigue = cadena.familia == familia and ahora < cadena.hasta
@@ -20901,7 +21191,7 @@ local function usar(i: number)
 		paso, contra = este, 0
 	end
 	recargas[familia .. i] = { fin = ahora + espera, total = espera }
-	ritmo = ahora + 0.28
+	ritmo = ahora + math.clamp(espera, 0.25, 0.28) -- el servidor no acepta dos en menos de 0.25 s
 	local hacia = Vector3.new(punto.X - r.Position.X, 0, punto.Z - r.Position.Z)
 	if hacia.Magnitude > 0.1 then
 		mirar = hacia.Unit
@@ -20910,7 +21200,7 @@ local function usar(i: number)
 	local area = if paso == C.Golpes then C.Area else 1
 	local freno = 0 -- si le va a dar a alguien, el arma se queda clavada un instante: se siente el golpe
 	if i == 1 then
-		local cerca = if f.cerca then Habilidades.con(f.cerca, rework) else nil
+		local cerca = if f.cerca then Botin.con(familia, f.cerca, rareza, rework) else nil
 		if cerca and alLado(r.Position, mirar, cerca.alcance * area + 1) then
 			h = cerca -- con alguien al lado, el poder pega con su arma
 		elseif tipo == "arma" and h.forma ~= "proyectil" then
@@ -21178,11 +21468,11 @@ end
 local function tocarRival(p: Vector3)
 	local cam = workspace.CurrentCamera
 	local _, r = miCuerpo()
-	local _, familia = Mano.enUso(yo)
+	local _, familia, rareza = Mano.enUso(yo)
 	if cam and r and familia then
 		local rayo = cam:ScreenPointToRay(p.X, p.Y)
 		local x = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, 500, 2.5) -- un dedo es ancho
-		if x and select(2, rumbo(r.Position, x)) < busca(golpeBasico(familia)) then
+		if x and select(2, rumbo(r.Position, x)) < busca(golpeBasico(familia, rareza)) then
 			blanco = { pieza = x.pieza, hasta = os.clock() + 2.5, tocado = true }
 		end
 	end
@@ -21476,6 +21766,17 @@ local RECIBIR: { [string]: (any) -> () } = {
 			task.delay(3.4, Menu.gano) -- …y luego cuánto subió
 		end
 		Efectos.despertar(d.familia, d.pos)
+	end,
+	evoluciona = function(d)
+		local quien, final = personajeDe(d.quien), d.rareza >= Botin.FINAL
+		if quien then
+			Animaciones.tocar(quien, "Alzar", true)
+		end
+		if d.quien == yo.UserId then
+			Menu.cerrar()
+			task.delay(if final then 5.4 else 3.4, Menu.gano)
+		end
+		Efectos.evoluciona(d.familia, d.rareza, d.pos)
 	end,
 	objeto = function(d)
 		local quien = personajeDe(d.quien)
@@ -21872,11 +22173,11 @@ local function marcar()
 	end
 	revisarMarca = ahora + 0.1
 	local _, r = miCuerpo()
-	local _, familia = Mano.enUso(yo)
+	local _, familia, rareza = Mano.enUso(yo)
 	local libre = r ~= nil and familia ~= nil and not Menu.abierto() and not Cine.dirigiendo() and tirando == nil and Interfaz.enMano() ~= "objeto"
 	local rival: Rival? = nil
 	if r and familia and libre and UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
-		rival = rivalCercano(r, golpeBasico(familia).alcance + Config.Golpe.Paso)
+		rival = rivalCercano(r, golpeBasico(familia, rareza).alcance + Config.Golpe.Paso)
 	end
 	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
 	ensena = nil
@@ -24650,6 +24951,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
@@ -24659,7 +24961,7 @@ local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
-local particulas, sonido = Dibujo.particulas, Dibujo.sonido
+local particulas, sonido, sacudir = Dibujo.particulas, Dibujo.sonido, Dibujo.sacudir
 local BLANCO = Color3.new(1, 1, 1)
 local NEON = Enum.Material.Neon
 local ARRIBA = Vector3.new(0, 1, 0)
@@ -24829,10 +25131,10 @@ function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean, callado
 	end
 end
 -- Un ataque despierta en la forja (rework): el sello de la familia, piedras que flotan, un tornado de cintas, su remate y la columna;
--- después queda brillando un momento.
-function Efectos.despertar(familia: string, pos: Vector3)
+-- después queda brillando un momento. `tono`: el color de la categoría a la que sube, si está evolucionando.
+function Efectos.despertar(familia: string, pos: Vector3, tono: Color3?)
 	local f = Habilidades.Familias[familia]
-	local c2 = claro(f)
+	local c2 = tono or claro(f)
 	local pies = pos - ARRIBA * 2.7
 	Vfx.pide({ dibujos = { "FxSello" .. familia } })
 	tendido("FxSello" .. familia, pies + ARRIBA * 0.1, 3, 13, 3, f.color, { entra = 0.4, gira = 3.4, brillo = 1.9, alfa = { 0, 0.05, 0.1, 0.1, 0.15, 1 } })
@@ -24874,6 +25176,91 @@ function Efectos.despertar(familia: string, pos: Vector3)
 			tendido("FxOndas", pies + ARRIBA * 0.16, 2, 12, 0.6, f.color, { brillo = 1.4, giro = i })
 		end)
 	end
+end
+
+-- Cómo termina cada tipo al tomar su forma final: lo que brota alrededor (c1, el color de la reliquia; c2, el de su categoría).
+local SOL = Color3.fromRGB(255, 160, 48) -- el dorado de lo divino: el de su categoría es casi blanco y encendido se quema
+-- Dibujos de pie en media rueda, vistos desde la cámara de cada quien: al fondo y a los lados, nunca tapando a quien evoluciona.
+local function ronda(que: string, pies: Vector3, radio: number, alto: number, n: number, t: number, brillo: number?)
+	local camara = workspace.CurrentCamera
+	local mira = if camara then camara.CFrame.LookVector else V(0, 0, -1)
+	local base = math.atan2(mira.Z, mira.X)
+	for i = 1, n do
+		local k = (i - (n + 1) / 2) / n
+		task.delay(math.abs(k) * 0.5, function()
+			local a = base + k * 4.4
+			Vfx.dibujo(que, pies + V(math.cos(a) * radio, 0.3, math.sin(a) * radio), alto * (1 - math.abs(k) * 0.55), t, { pie = true, cabe = 0.5, espejo = k < 0, brillo = brillo })
+		end)
+	end
+end
+local FINALES: { [number]: (Vector3, Color3, Color3, string) -> () } = {
+	[4] = function(pies, c1, c2, familia) -- Maestría: tres anillos de filos de luz que salen disparados, uno detrás del otro
+		ronda(`Est{familia}Brota`, pies, 9, 13, 7, 1.5, Vfx.brillos[familia])
+		for vuelta = 0, 2 do
+			task.delay(vuelta * 0.28, function()
+				for i = 1, 9 do
+					local a = (i + vuelta / 3) / 9 * math.pi * 2
+					Vfx.rachas(pies + ARRIBA * (2.5 + vuelta * 2.5), V(math.cos(a), 0.1 + vuelta * 0.12, math.sin(a)), 3, 8, 90, 7, if i % 2 == 0 then c1 else c2)
+				end
+				tendido("FxAro", pies + ARRIBA * (0.2 + vuelta * 0.06), 3, 20 - vuelta * 4, 0.55, c2, { brillo = 1.8 })
+			end)
+		end
+		Vfx.motas("FxEstrellitas", CFrame.new(pies + ARRIBA * 2), { cada = 26, dura = 1.1, color = c1, color2 = c2, tam = { 0, 2.6, 1.8, 0 }, vida = { 0.8, 1.6 }, vel = { 22, 46 }, abre = 75, cae = 20, freno = 1.6, gira = { -160, 160 }, brillo = 2.1, suma = 0.9 })
+	end,
+	[5] = function(pies, c1, c2, familia) -- Coloso: el piso se levanta y los bloques se quedan flotando a su alrededor
+		ronda(`Est{familia}Brota`, pies, 8.5, 12, 7, 1.7, Vfx.brillos[familia])
+		task.delay(0.35, ronda, `Est{familia}Brota`, pies, 15, 21, 8, 1.7, Vfx.brillos[familia])
+		Vfx.crater(pies, 13, c1, Vfx.TIERRA, 2.6)
+		Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, pies + ARRIBA * 2, 9, 16, 1.5, 1.4, { tinte = Vfx.TIERRA })
+		Vfx.motas("FxCuadritos", CFrame.new(pies + ARRIBA), { n = 40, color = c2, color2 = c1, area = V(20, 1, 20), tam = { 1.8, 1.5, 0 }, vida = { 0.9, 1.8 }, vel = { 20, 44 }, abre = 16, cae = 46, gira = { -120, 120 }, brillo = 1.7, suma = 0.5 })
+		tendido("FxOndas", pies + ARRIBA * 0.2, 3, 22, 0.8, c1, { brillo = 1.6 })
+		sacudir(1.1, pies)
+	end,
+	[6] = function(pies, c1, c2, familia) -- Manantial: un chorro de energía que sube y vuelve a caer
+		ronda(`Est{familia}Brota`, pies, 10, 14, 7, 1.6, Vfx.brillos[familia])
+		Vfx.espiral(pies, 2, 7, 22, 4, 3.4, c2, c1, 1.6, { entra = 0.4 })
+		Vfx.motas("FxSalpica", CFrame.new(pies + ARRIBA * 2), { cada = 34, dura = 1.7, color = c2, color2 = c1, tam = { 0.8, 2.4, 1.6, 0 }, vida = { 1, 1.7 }, vel = { 36, 56 }, abre = 18, cae = 54, brillo = 1.9, suma = 0.8 })
+		for i = 0, 3 do
+			task.delay(i * 0.32, function()
+				tendido("FxOndas", pies + ARRIBA * (0.2 + i * 0.05), 2, 19, 0.95, if i % 2 == 0 then c2 else c1, { brillo = 1.5 })
+			end)
+		end
+	end,
+	[7] = function(pies, c1, c2, familia) -- Bendición: un sol de luz se abre en el cielo y bajan plumas
+		tendido("FxSelloSol", pies + ARRIBA * 14, 3, 12, 2.6, SOL, { entra = 0.4, gira = 0.8, brillo = 1.25 })
+		Vfx.pilar(pies, 4, 46, SOL, c1, 1.7)
+		ronda(`Est{familia}Brota`, pies, 10, 14, 7, 1.6, Vfx.brillos[familia])
+		tendido("FxOndas", pies + ARRIBA * 0.2, 14, 3, 1.1, SOL, { brillo = 1.4 })
+		Vfx.motas("FxPluma", CFrame.new(pies + ARRIBA * 13), { cada = 18, dura = 1.7, color = c2, color2 = SOL, area = V(20, 2, 20), tam = { 0, 2, 2, 0 }, vida = { 1.5, 2.2 }, vel = { 0.5, 2 }, abre = 180, cae = 8, freno = 0.6, giro = { 0, 360 }, gira = { -70, 70 }, brillo = 1.7, suma = 0.5 })
+	end,
+	[8] = function(pies, c1, c2) -- Brasa eterna: un anillo de fuego que se queda ardiendo
+		ronda("EstFuegoQueda", pies, 7.5, 6.5, 9, 2.6)
+		ronda("EstFuegoBrota", pies, 13, 17, 7, 1.7)
+		Vfx.motas("FxCuadritos", CFrame.new(pies + ARRIBA), { cada = 26, dura = 1.7, color = c2, color2 = c1, area = V(20, 1, 20), tam = { 1.2, 0.9, 0 }, vida = { 0.9, 1.7 }, vel = { 8, 20 }, abre = 20, sube = 9, gira = { -120, 120 }, brillo = 2, suma = 0.6 })
+		tendido("FxGrietas", pies + ARRIBA * 0.12, 3, 13, 2.8, c2, { brillo = 1.9, entra = 0.2 })
+		sacudir(0.8, pies)
+	end,
+}
+-- Una reliquia sube de categoría en la forja: la misma escena, con el color de la que alcanza. En su forma final se hace de noche y,
+-- cuando termina el despertar, brota lo de su tipo.
+function Efectos.evoluciona(familia: string, paso: number, pos: Vector3)
+	local f, suya = Habilidades.Familias[familia], Botin.de(familia, paso)
+	if not suya.final then
+		Efectos.despertar(familia, pos, suya.color)
+		return
+	end
+	Vfx.pide({ dibujos = { `Est{familia}Brota`, if f.tope == 8 then "EstFuegoQueda" else "FxPluma", if f.tope == 8 then "EstFuegoBrota" else "FxSelloSol", "FxGrietas", "FxSalpica", "FxCuadritos", "FxEstrellitas" } })
+	local noche = f.color:Lerp(BLANCO, 0.5):Lerp(Color3.new(), 0.12)
+	Cine.oscurecer(pos, noche, 4)
+	task.spawn(Efectos.despertar, familia, pos, suya.color)
+	task.wait(2.05)
+	Cine.oscurecer(pos, noche, 2.9) -- el remate del despertar trae su propia noche y al terminar la quita: sigue la de esta escena
+	local pies = pos - ARRIBA * 2.7
+	Cine.impacto(pos, suya.color)
+	Vfx.halo(pos + ARRIBA * 2, 16, suya.color, 0.5, 1.3)
+	Vfx.alumbra(pos + ARRIBA * 4, 55, suya.color, 5, 2.4)
+	FINALES[f.tope](pies, f.color, suya.color, familia)
+	sonido("ascenso", pos, 0.8)
 end
 
 function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)
@@ -25388,8 +25775,8 @@ end
 
 -- ===== Altar: el poder se une a ti =====
 function Escenas.vincular(personaje: Model?, familia: string, rareza: number, altar: Vector3, propio: boolean)
-	local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
-	local c1, c2 = f.color, if rareza >= 5 then r.color else f.color2
+	local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
+	local c1, c2 = f.color, if r.gema >= 5 then r.color else f.color2
 	local gema = altar + ARRIBA * 6
 	local cuerpo = if personaje then personaje:FindFirstChild("HumanoidRootPart") else nil
 	local function pecho(): Vector3
@@ -25577,7 +25964,7 @@ end
 -- La escena de sacarla. Los tiempos son los de las cámaras (Cine.Tiempos).
 function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedra: BasePart, propio: boolean)
 	local T = Cine.Tiempos
-	local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
+	local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
 	local c1, c2 = f.color, f.color2
 	local cima = piedra.Position + ARRIBA * piedra.Size.Y / 2
 	local suelo = Vector3.new(piedra.Position.X, 0.6, piedra.Position.Z)
@@ -26354,6 +26741,7 @@ local placaBorde = borde(placa, GRIS, 2)
 local placaTxt = texto(placa, "", UDim2.new(1, -84, 0, 22), UDim2.fromOffset(42, 3))
 local placaDibujo = Piezas.dibujo(placa, "Espada", "", UDim2.fromOffset(40, 40), UDim2.fromOffset(2, -3))
 local placaGema = Piezas.dibujo(placa, "Comun", "", UDim2.fromOffset(28, 28), UDim2.new(1, -36, 0, 1))
+local placaMas = texto(placaGema, "", UDim2.fromOffset(20, 14), UDim2.fromOffset(12, 15)) -- los pasos que lleva después de su tope
 local placaNivel = Piezas.barra(placa, UDim2.new(1, -36, 0, 5), UDim2.fromOffset(18, 27), ORO, 0)
 local placaEscala = Instance.new("UIScale")
 placaEscala.Parent = placa
@@ -26705,7 +27093,9 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 			cambio = `   {if aparato() == "mando" then "L1/R1" else "F"} ⇄ {if tipo == "poder" then "arma" else "poder"}`
 		end
 		Piezas.cambiar(placaDibujo, familia, f.icono)
-		Piezas.cambiar(placaGema, Iconos.rareza(rareza), Botin.Rarezas[rareza].icono)
+		local suya = Botin.de(familia, rareza)
+		Piezas.cambiar(placaGema, Iconos.rareza(suya.gema), suya.icono)
+		placaMas.Text = if suya.final then "★" elseif suya.mas > 0 then `+{suya.mas}` else ""
 		placaTxt.Text = `{f.corto}  Nv {nivel}{cambio}`
 		placaNivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(lleva / pide, 0, 1) else 1, 1)
 		if llevaba ~= lleva then
@@ -26717,7 +27107,7 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	for i, r in habilidades do
 		local k = i + 1
 		local rework = if familia then Interfaz.rework(familia, k) else 0
-		local h = if f then Habilidades.con(f.habilidades[k], rework) else nil
+		local h = if f and familia then Botin.con(familia, f.habilidades[k], rareza, rework) else nil
 		local cerrada = familia == nil or k > num("Abre" .. familia)
 		local s, parte = 0, 0
 		if familia and not cerrada then
@@ -26813,8 +27203,9 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 		if origen == "Arma escondida" then
 			return -- la escena de sacarla ya la presenta
 		end
-		local f, r = Habilidades.Familias[familia], Botin.Rarezas[rareza]
-		local extra = if repetida then `repetida: +{r.venta} monedas` elseif r.extra ~= "" then r.extra else origen
+		local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
+		local ventajas = Botin.ventajas(familia, rareza)
+		local extra = if repetida then `repetida: +{r.venta} monedas` elseif ventajas ~= "" then ventajas else origen
 		premio(familia, f.icono, f.nombre, `{r.nombre} · {extra}`, r.color, rareza >= 4 and not repetida)
 	else
 		local puesto, jefe = string.match(clave, "^(%a+)|(%a+)$")
@@ -27432,7 +27823,7 @@ function Jade.garra(d: Pixel.Muro)
 end
 -- Una fila de plumas con huecos (los datos de Tacticas.muro).
 function Jade.plumas(d: Pixel.Muro)
-	Jade.fila(d, "Pluma", 9, true)
+	Jade.fila(d, "Pluma", 10, true)
 end
 -- Lo que tienen en común: una fila de estampas, una cada `cada` studs, que sale al acabar el aviso y corre hasta `recorre`. Los huecos
 -- quedan marcados con dos postes de luz dorada: por ahí se pasa.
@@ -27452,7 +27843,7 @@ function Jade.fila(d: Pixel.Muro, que: string, cada: number, apuntan: boolean)
 			local function donde(): Vector3
 				return (base * CFrame.new(x, alto, -avance)).Position
 			end
-			local tam = if apuntan then 9 else math.min(ancho * 1.12, d.alto * 1.5)
+			local tam = if apuntan then cada else math.min(ancho * 1.12, d.alto * 1.5)
 			table.insert(apagan, Vfx.dibujo(est(que, d.tono), donde(), tam, dura + 0.05, {
 				pie = not apuntan, z = 0.6, brillo = BRILLO, veces = 14, cabe = 0.9, espejo = i % 2 == 0, crece = { 0.2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
 				lleva = if apuntan then function()
@@ -42802,18 +43193,20 @@ local function abrirPagina(dato: any?)
 	if pestana ~= "Secretos" then -- musgo colgando de la orilla de piedra (el mapa es de papel)
 		Kit.pieza(marco, "Musgo", w - 84, 3).ZIndex = 4
 	end
-	-- El nombre de la pestaña, en una placa montada sobre la orilla.
+	-- El nombre de la pestaña, en una placa montada sobre la orilla (Reliquias pone ahí sus dos secciones: ARMAS y PODERES).
 	local nombre = TITULOS[pestana]
-	local ancho = (utf8.len(nombre) or #nombre) * 16 + 22
-	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho + 4, 32)
+	local ancho = (utf8.len(nombre) or #nombre) * 16 + 26
+	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho, 32)
 	l.al(function()
 		placa:Destroy()
 	end)
 	placa.Name = "Titulo"
 	placa:SetAttribute("Texto", nombre) -- la letra va sin acento (la tilde se pinta aparte): aquí queda el nombre entero
 	placa.ZIndex = 5
-	Kit.pieza(placa, "LosaLisa", 0, 0, ancho + 4, 32)
-	Kit.titulo(placa, nombre, 0, 10, ancho + 4, Kit.ORO)
+	if pestana ~= "Reliquias" then
+		Kit.pieza(placa, "LosaLisa", 0, 0, ancho, 32)
+		Kit.titulo(placa, nombre, 0, 10, ancho, Kit.ORO)
+	end
 end
 function ir(a: string, dato: any?)
 	local nueva = ANTES[a] or a
@@ -43261,7 +43654,7 @@ local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 
 local yo = Players.LocalPlayer
 local Datos = {}
-Datos.reliquias = {} :: { [string]: number } -- familia -> rareza
+Datos.reliquias = {} :: { [string]: number } -- familia -> en qué paso va (1 a 9: ver Botin)
 Datos.equipo = {} :: { [string]: boolean } -- "cabeza|JefePiedra"
 
 function Datos.num(nombre: string): number
@@ -43299,17 +43692,15 @@ function Datos.objetos(id: string): number
 	return Datos.num("Obj_" .. id)
 end
 
--- Las reliquias de tu colección, en orden: primero las tuyas (armas y luego poderes), después las que faltan.
+-- Las armas (o los poderes) de tu colección, en orden: primero las tuyas, después las que faltan.
 -- Las exclusivas que no tienes no salen como «te falta»: viven en la Tienda.
-function Datos.todas(): { string }
+function Datos.todas(tipo: string): { string }
 	local lista = {}
 	for _, tengo in { true, false } do
-		for _, tipo in { "arma", "poder" } do
-			for _, familia in Habilidades.Orden do
-				local fam = Habilidades.Familias[familia]
-				if fam.tipo == tipo and (Datos.reliquias[familia] ~= nil) == tengo and (tengo or fam.origen ~= "pase") then
-					table.insert(lista, familia)
-				end
+		for _, familia in Habilidades.Orden do
+			local fam = Habilidades.Familias[familia]
+			if fam.tipo == tipo and (Datos.reliquias[familia] ~= nil) == tengo and (tengo or fam.origen ~= "pase") then
+				table.insert(lista, familia)
 			end
 		end
 	end
@@ -43396,8 +43787,9 @@ local QUE_HACE: { [string]: string } = { quemar = "Quema", lento = "Frena", cong
 export type Dato = { icono: string, nombre: string, valor: number, texto: string }
 -- Qué tan fuerte es un ataque con ese rework.
 function Datos.ataque(familia: string, i: number, rework: number): { Dato }
-	local f, r = Habilidades.Familias[familia], Botin.Rarezas[Datos.reliquias[familia] or 1]
-	local h = Habilidades.con(f.habilidades[i], rework)
+	local f, paso = Habilidades.Familias[familia], Datos.reliquias[familia] or 1
+	local r = Botin.de(familia, paso)
+	local h = Botin.con(familia, f.habilidades[i], paso, rework)
 	local lista: { Dato } = {}
 	local function pon(icono: string, nombre: string, valor: number, t: string)
 		table.insert(lista, { icono = icono, nombre = nombre, valor = valor, texto = t })
@@ -43437,6 +43829,22 @@ function Datos.faltaParaDespertar(familia: string, i: number): string?
 		elseif nivel < pide then `Pide nivel {pide} de {f.corto} (vas en el {nivel}): úsalo más`
 		elseif num("Esencias") < sig.esencias then "Te faltan esencias: las sueltan los jefes"
 		elseif num("Monedas") < sig.monedas then "Te faltan monedas"
+		else nil
+end
+
+-- Por qué todavía no puede subir de categoría en la forja (nil = ya puede).
+function Datos.faltaParaEvolucionar(familia: string): string?
+	local f, paso = Habilidades.Familias[familia], Datos.reliquias[familia]
+	if not paso then
+		return "Todavía no la tienes"
+	end
+	local pide, nivel = Botin.siguiente(familia, paso), num("Rel" .. familia)
+	if not pide then
+		return if paso >= Botin.FINAL then "Ya está en su forma final" elseif f.tipo == "arma" then "Sube sola, con tu mejor arma ganada jugando" else "Sube solo, con tu mejor poder ganado jugando"
+	end
+	return if nivel < pide.nivel then `Pide nivel {pide.nivel} de {f.corto} (vas en el {nivel}): úsalo más`
+		elseif num("Esencias") < pide.esencias then "Te faltan esencias: las sueltan los jefes"
+		elseif num("Monedas") < pide.monedas then "Te faltan monedas"
 		else nil
 end
 
@@ -43530,8 +43938,31 @@ function Guia.pintar(ctx: Kit.Ctx)
 		parrafo("RunaPiedra", `Cada jefe suelta su runa, y sólo él. Póntelas en Héroe: 1 lugar al empezar, otro en nivel {Config.RanurasRuna[2]} y otro en nivel {Config.RanurasRuna[3]}.`)
 		parrafo("Pelea", "En la zona roja la fuerza de las runas cuenta la mitad. Nunca se pierden al morir.")
 		parrafo("Exclusivo", `Contra un jefe entre varios, cada quien recibe lo suyo. Quien más daño hace es el mejor de la ronda: suerte ×{Config.Jefe.Grupo.Mejor} y una esencia más.`)
-		titulo("Rarezas")
-		parrafo(nil, "Entre más rara es un arma o un poder, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:")
+		titulo("Categorías")
+		parrafo(nil, `Todas las armas y los poderes suben los mismos {Botin.FINAL} pasos, y en cada paso todos valen lo mismo. Suben con suerte (si te sale uno mejor) o en la forja, con esencias y monedas.`)
+		parrafo(nil, "Lo que cambia es su tipo: hasta qué categoría llega cada uno. Después sigue como +1, +2… y en el último paso toma su forma final, con su propio nombre. Todos terminan igual de fuertes, cada uno con el don de su tipo:")
+		for tope = #Botin.Rarezas, 1, -1 do
+			local tipo = Botin.Tipos[tope]
+			if tipo then
+				local r, suyas = Botin.Rarezas[tope], {}
+				for _, familia in Habilidades.Orden do
+					if Habilidades.Familias[familia].tope == tope then
+						table.insert(suyas, familia)
+					end
+				end
+				Kit.pieza(lienzo, "Hueco", 0, y, ancho, 44)
+				Kit.gema(lienzo, tope, 6, y + 6, 32)
+				local dibujos = #suyas * 36
+				Kit.texto(lienzo, `{r.nombre} · {tipo.don}`, 46, y + 3, ancho - 56 - dibujos, 20, 18, r.color)
+				Kit.texto(lienzo, tipo.texto .. ".", 46, y + 23, ancho - 56 - dibujos, 17, 14, Kit.CLARO)
+				for k, familia in suyas do
+					Kit.icono(lienzo, familia, ancho - 4 - dibujos + (k - 1) * 36, y + 6, 32)
+				end
+				y += 47
+			end
+		end
+		y += 6
+		parrafo(nil, "Entre más alto el paso, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:")
 		local anchos = { 0.22, 0.11, 0.12, 0.12, 0.12, 0.155, 0.155 }
 		local function fila(celdas: { string }, color: Color3?, rareza: number?)
 			if rareza then
@@ -43546,15 +43977,15 @@ function Guia.pintar(ctx: Kit.Ctx)
 			end
 			y += if rareza then 32 else 26
 		end
-		fila({ "Rareza", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
+		fila({ "Paso", "Daño", "Ataque 2", "Ataque 3", "Ataque 4", "Rework I", "Rework II" })
 		for r, info in Botin.Rarezas do
 			local n = Config.Reliquia.Niveles[r]
 			fila({ info.nombre, `+{math.floor((info.dano - 1) * 100 + 0.5)}%`, `Nv {n[1][2]}`, `Nv {n[1][3]}`, `Nv {n[1][4]}`, `Nv {n[2][1]} a {n[2][4]}`, `Nv {n[3][1]} a {n[3][4]}` }, info.color, r)
 		end
 		y += 6
 		parrafo(nil, "Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra.")
-		parrafo(nil, "Desde Legendario recargan más rápido, Secreto y Divino te curan al golpear e Infernal quema.")
-		parrafo(nil, "En la zona roja, rareza, nivel y atributos suman la mitad: manda la habilidad.")
+		parrafo(nil, `Desde el paso {Botin.DESPIERTA} recargan más rápido y despierta la mitad de su don. En la forma final, el don entero y +{math.floor((Botin.de("Espada", Botin.FINAL).dano - 1) * 100 + 0.5)}% de daño.`)
+		parrafo(nil, "En la zona roja, categoría, nivel y atributos suman la mitad: manda la habilidad.")
 		titulo("Todo lo que existe")
 		for _, familia in Habilidades.Orden do
 			local fam = Habilidades.Familias[familia]
@@ -43565,6 +43996,8 @@ function Guia.pintar(ctx: Kit.Ctx)
 			y += 22
 			local a, b = fam.fuerteContra, fam.debilContra
 			Kit.texto(lienzo, (if a and b then `Fuerte contra {Habilidades.Familias[a].corto} · débil contra {Habilidades.Familias[b].corto}` else "Sin ventajas ni debilidades") .. " · " .. Datos.deDonde(familia), 38, y, ancho - 40, 17, 14, Kit.TENUE)
+			y += 17
+			Kit.texto(lienzo, `Llega a {Botin.Rarezas[fam.tope].nombre} · don: {Botin.Tipos[fam.tope].don} · forma final: «{fam.forma}»`, 38, y, ancho - 40, 17, 14, Botin.Rarezas[fam.tope].color)
 			y += 22
 			for i, hab in fam.habilidades do
 				local recarga = if i == 1 then "básico" else `{hab.espera} s`
@@ -43640,7 +44073,7 @@ local function puesto(): string -- todo lo que se ve puesto, en un texto
 end
 
 -- Una casilla: hueco de piedra, marco del color de lo que lleva y su dibujo.
-type Casilla = { icono: string, color: Color3?, modo: string?, nivel: string?, gema: number?, pie: string? }
+type Casilla = { icono: string, color: Color3?, modo: string?, nivel: string?, familia: string?, paso: number?, pie: string? } -- familia y paso: qué reliquia es, para su gema
 local function casilla(f: Frame, id: string, x: number, y: number, lado: number, c: Casilla, alTocar: () -> ()): TextButton
 	local b = Kit.zona(f, x, y, lado, lado, alTocar)
 	b.Name = "Casilla_" .. id
@@ -43659,8 +44092,9 @@ local function casilla(f: Frame, id: string, x: number, y: number, lado: number,
 	else
 		Kit.icono(b, c.icono, (lado - 64) / 2, (lado - 64) / 2 - (if c.nivel then 8 else 0), 64, c.modo)
 	end
-	if c.gema then
-		Kit.gema(b, c.gema, lado - 36, 4, 32)
+	if c.familia and c.paso then -- qué es, para no confundir el arma con el poder, y su categoría
+		Kit.texto(b, if Habilidades.Familias[c.familia].tipo == "arma" then "Arma" else "Poder", 7, 3, 44, 18, 15, Kit.CLARO)
+		Kit.categoria(b, c.familia, c.paso, lado - 36, 4, 32, nil, true)
 	end
 	if c.nivel then
 		Kit.arcade(b, c.nivel, 0, lado - 24, lado, 16, Kit.ORO_CLARO, "centro")
@@ -43713,7 +44147,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local fam = if familia then Habilidades.Familias[familia] else nil
 			local b = casilla(f, tipo, 16 + (i - 1) * 102, y0, grande, {
 				icono = familia or (if tipo == "arma" then "Fuerza" else "Altar"), modo = if familia then nil else "apagado",
-				color = if familia then Kit.colorRareza(rareza) else nil, gema = if familia then rareza else nil,
+				color = if familia then Kit.colorDe(familia, rareza) else nil, familia = familia, paso = rareza,
 				nivel = if familia then `Nv {num("Rel" .. familia)}` else nil,
 			}, function()
 				elegir(tipo)
@@ -43879,14 +44313,14 @@ function Heroe.pintar(ctx: Kit.Ctx)
 		if e == "arma" or e == "poder" then
 			titulo, sub = if e == "arma" then "Tu arma" else "Tu poder", if e == "arma" then "Toca otra para empuñarla" else "Se cambia en el Altar"
 			for _, familia in Datos.mias(e) do
-				local fam, a = Habilidades.Familias[familia], Datos.accion(familia)
-				local rareza = Botin.Rarezas[Datos.reliquias[familia]]
-				local detalle = if e == "arma" then `{rareza.nombre} · Nivel {num("Rel" .. familia)}`
+				local a = Datos.accion(familia)
+				local suya = Botin.de(familia, Datos.reliquias[familia])
+				local detalle = if e == "arma" then `{suya.nombre} · Nivel {num("Rel" .. familia)}`
 					elseif a.monedas then `Unir: {a.monedas} monedas`
 					elseif a.nota then a.nota
-					else `{rareza.nombre} · Nivel {num("Rel" .. familia)}`
+					else `{suya.nombre} · Nivel {num("Rel" .. familia)}`
 				table.insert(opciones, {
-					icono = familia, nombre = fam.nombre, texto = detalle, color = rareza.color, marca = Datos.esActual(familia),
+					icono = familia, nombre = Botin.titulo(familia, Datos.reliquias[familia]), texto = detalle, color = suya.color, marca = Datos.esActual(familia),
 					tocar = if not a.sirve then nil elseif e == "arma" then function()
 						Remotos.Equipar:FireServer(familia)
 					end else function()
@@ -44013,10 +44447,19 @@ local elegido = Config.OrdenJefes[1] -- un jefe o "Cofres"
 
 function Jefes.ayuda(): { string }
 	local g = Config.Jefe.Grupo
-	local salen: { string } = {}
-	for _, familia in Habilidades.Orden do
-		if not Habilidades.Familias[familia].origen then
-			table.insert(salen, Habilidades.Familias[familia].corto)
+	local salen: { string } = {} -- qué reliquias salen en cada categoría, juntando las que son iguales
+	local anterior, primera = "", 1
+	for r = 1, #Botin.Rarezas + 1 do
+		local nombres = {}
+		for _, familia in if r <= #Botin.Rarezas then Botin.salen(r) else {} do
+			table.insert(nombres, Habilidades.Familias[familia].corto)
+		end
+		local esta = table.concat(nombres, ", ")
+		if esta ~= anterior then
+			if anterior ~= "" then
+				table.insert(salen, `{if primera == 1 then "hasta " .. Botin.Rarezas[r - 1].nombre elseif primera == r - 1 then Botin.Rarezas[primera].nombre else `{Botin.Rarezas[primera].nombre} y {Botin.Rarezas[r - 1].nombre}`}: {anterior}`)
+			end
+			anterior, primera = esta, r
 		end
 	end
 	local lineas = {
@@ -44026,8 +44469,9 @@ function Jefes.ayuda(): { string }
 		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
 		`Cada vez que un jefe no suelta su poder, esa probabilidad sube {Config.Jefe.SuertePorIntento}%. La de su runa sube lo que dice su ficha.`,
-		`Primero sale la rareza y luego cuál reliquia es: {table.concat(salen, ", ")}. Las {#salen} salen igual de seguido: {math.floor(1000 / #salen + 0.5) / 10}% cada una.`,
-		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
+		`Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {table.concat(salen, " · ")}.`,
+		"El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2.",
+		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
 		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
@@ -44174,8 +44618,12 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			fila("Esencia", "Esencias seguras", tostring(jefe.esencias), Kit.MORADO)
 			Kit.texto(lienzo, `+{Config.Jefe.EsenciasDelMejor} esencia si eres el mejor de la ronda. También monedas y experiencia.`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
 			y += 36
-			titulo(if Config.Escondidas[jefe.poder] then "Rareza de ella y de la reliquia" elseif fam.tipo == "arma" then "Rareza de su arma y de la reliquia" else "Rareza de su poder y de la reliquia")
+			titulo(if Config.Escondidas[jefe.poder] then "Categoría de ella y de la reliquia" elseif fam.tipo == "arma" then "Categoría de su arma y de la reliquia" else "Categoría de su poder y de la reliquia")
 			tabla(jefe.tabla)
+			if fam.tope < #Botin.Rarezas then
+				Kit.texto(lienzo, `{fam.corto} llega a {Botin.Rarezas[fam.tope].nombre}: si sale algo más alto, son pasos de más (+1, +2…).`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
+				y += 36
+			end
 			if Config.Equipo[elegido] then
 				titulo("Su equipo")
 				for _, p in Config.Puestos do
@@ -44191,7 +44639,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 		else
 			Kit.icono(lienzo, "Cofre", 0, y, 64)
 			Kit.texto(lienzo, "Cofres", 70, y + 6, ancho - 72, 24, 21, Kit.ORO)
-			Kit.texto(lienzo, "Qué rareza sale en cada uno", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
+			Kit.texto(lienzo, "Qué categoría sale en cada uno", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
 			y += 68
 			for _, c in { { "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" } } do
 				titulo(c[2])
@@ -44470,8 +44918,21 @@ function Kit.icono(padre: Instance, nombre: string, x: number, y: number, lado: 
 	i.Parent = padre
 	return i
 end
-function Kit.gema(padre: Instance, rareza: number, x: number, y: number, lado: number): GuiObject
-	return Kit.icono(padre, Iconos.rareza(rareza), x, y, lado)
+function Kit.gema(padre: Instance, rareza: number, x: number, y: number, lado: number, modo: string?): GuiObject
+	return Kit.icono(padre, Iconos.rareza(rareza), x, y, lado, modo)
+end
+
+-- La categoría de una reliquia: la gema y, pasado su tope, cuántos pasos lleva de más. En su forma final, con una estrella. En la esquina de
+-- una carta (`esquina`) el número va bajo la punta de la gema, para no pisar el marco.
+function Kit.categoria(padre: Instance, familia: string, paso: number, x: number, y: number, lado: number, modo: string?, esquina: boolean?): GuiObject
+	local s = Botin.de(familia, paso)
+	local g = Kit.gema(padre, s.gema, x, y, lado, modo)
+	if s.final then
+		Kit.pieza(padre, "Estrella", x + lado - 15, y + lado - 18, nil, nil, if modo then Kit.APAGADO else nil)
+	elseif s.mas > 0 then
+		Kit.texto(padre, `+{s.mas}`, x + lado - (if esquina then 27 else 21), y + lado - (if esquina then 4 else 16), 22, 18, 16, if modo then Kit.TENUE else Kit.BLANCO, if esquina then "centro" else "der")
+	end
+	return g
 end
 
 -- ===== Letra =====
@@ -44691,9 +45152,9 @@ function Kit.contador(l: Limpia, letrero: TextLabel, inicial: number, cifras: nu
 	end
 end
 
--- ===== Tarjetas de rareza =====
+-- ===== Tarjetas =====
 export type Tarjeta = { boton: TextButton, velo: ImageLabel, filo: ImageLabel }
--- Una tarjeta con el marco del color de su rareza. De legendario para arriba lleva esquinas; de mítico para arriba, un brillo que la barre.
+-- Una tarjeta con el marco del color de su categoría. Desde el paso 4 lleva esquinas; desde el 5, un brillo que la barre.
 function Kit.tarjeta(l: Limpia, padre: Instance, x: number, y: number, w: number, h: number, color: Color3?, rareza: number, f: (() -> ())?): Tarjeta
 	local b = Kit.zona(padre, x, y, w, h, f)
 	b.Name = "Tarjeta"
@@ -44731,9 +45192,8 @@ function Kit.tarjeta(l: Limpia, padre: Instance, x: number, y: number, w: number
 	end
 	return { boton = b, velo = velo, filo = filo }
 end
-function Kit.colorRareza(rareza: number?): Color3?
-	local r = if rareza then Botin.Rarezas[rareza] else nil
-	return if r then r.color else nil
+function Kit.colorDe(familia: string, paso: number?): Color3?
+	return if paso then Botin.de(familia, paso).color else nil
 end
 
 -- ===== Listas que se deslizan =====
@@ -44866,7 +45326,7 @@ local num = Datos.num
 
 local yo = Players.LocalPlayer
 local Pruebas = {}
-local prueba = { familia = "Fuego", rareza = 8, nivel = 50, rework = 2 }
+local prueba = { familia = "Fuego", rareza = Botin.FINAL, nivel = 50, rework = 2 }
 
 function Pruebas.ayuda(): { string }
 	return {
@@ -44929,20 +45389,26 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 			end })
 		end
 		rejilla(2, celdas)
-		titulo("1. Toca un arma o un poder y sal a probarlo:")
 		local paso = (ancho + 4) / 7
-		for i, familia in Habilidades.Orden do
-			local mia = Datos.reliquias[familia] ~= nil
-			local enUso = Datos.equipada(Habilidades.Familias[familia].tipo) == familia
-			local b = Kit.boton(lienzo, if enUso then "Verde" else "Piedra", ((i - 1) % 7) * paso, y + ((i - 1) // 7) * 90, paso - 4, 86, if mia then function()
-				pedir("lleva", familia)
-				ctx.cerrar()
-			end else nil)
-			b.Name = "Lleva_" .. familia
-			Kit.icono(b, familia, (paso - 4 - 64) / 2, 1, 64, if mia then nil else "silueta")
-			Kit.texto(b, Habilidades.Familias[familia].corto, 0, 62, paso - 4, 17, 15, Kit.BLANCO, "centro")
+		for _, tipo in { "arma", "poder" } do
+			titulo(if tipo == "arma" then "1. ARMAS: toca una y sal a probarla" else "PODERES: toca uno y sal a probarlo (aquí no hace falta el altar)")
+			local i = 0
+			for _, familia in Habilidades.Orden do
+				if Habilidades.Familias[familia].tipo ~= tipo then
+					continue
+				end
+				local mia = Datos.reliquias[familia] ~= nil
+				local b = Kit.boton(lienzo, if Datos.equipada(tipo) == familia then "Verde" else "Piedra", (i % 7) * paso, y + (i // 7) * 90, paso - 4, 86, if mia then function()
+					pedir("lleva", familia)
+					ctx.cerrar()
+				end else nil)
+				b.Name = "Lleva_" .. familia
+				Kit.icono(b, familia, (paso - 4 - 64) / 2, 1, 64, if mia then nil else "silueta")
+				Kit.texto(b, Habilidades.Familias[familia].corto, 0, 62, paso - 4, 17, 15, Kit.BLANCO, "centro")
+				i += 1
+			end
+			y += math.ceil(i / 7) * 90 + 6
 		end
-		y += math.ceil(#Habilidades.Orden / 7) * 90 + 6
 		titulo("2. Viaja al instante:")
 		celdas = {}
 		for _, lugar in {
@@ -44974,17 +45440,17 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 		end
 		rejilla(3, celdas)
 		local fam = Habilidades.Familias[prueba.familia]
-		titulo("4. Una reliquia a la medida (más débil, de otra rareza, sin despertar):")
+		titulo("4. Una reliquia a la medida (más débil, de otra categoría, sin despertar):")
 		celdas = {}
 		for _, familia in Habilidades.Orden do
 			table.insert(celdas, { Habilidades.Familias[familia].corto, if familia == prueba.familia then "Verde" else "Piedra", elegir("familia", familia), "Medida_" .. familia })
 		end
 		rejilla(7, celdas)
 		celdas = {}
-		for i, r in Botin.Rarezas do
-			table.insert(celdas, { r.nombre, if i == prueba.rareza then "Verde" else "Piedra", elegir("rareza", i) })
+		for i = 1, Botin.FINAL do
+			table.insert(celdas, { `{i}. {Botin.de(prueba.familia, i).nombre}`, if i == prueba.rareza then "Verde" else "Piedra", elegir("rareza", i), "Paso_" .. i })
 		end
-		rejilla(8, celdas)
+		rejilla(5, celdas)
 		celdas = {}
 		for _, nivel in { 1, 10, 20, 30, 50 } do
 			table.insert(celdas, { `Nivel {nivel}`, if nivel == prueba.nivel then "Verde" else "Piedra", elegir("nivel", nivel) })
@@ -45032,9 +45498,11 @@ end
 
 return Pruebas
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000008D"><Properties><string name="Name">Reliquias</string><ProtectedString name="Source"><![CDATA[--!strict
--- Pestaña Reliquias: todas tus armas y poderes como tarjetas con el marco de su rareza (las que faltan, en silueta).
--- A la derecha, la ficha de la elegida: vista grande, nivel, sus 4 ataques y UN botón principal (equipar, unir en el altar o despertar).
--- Tocar un ataque abre su hoja: qué tan fuerte es hoy y cuánto sube cada atributo al despertarlo (antes » después).
+-- Pestaña Reliquias, dividida en dos: ARMAS y PODERES (juntas confundían). Cada sección enseña sólo lo suyo: tarjetas con el marco de
+-- su categoría (las que faltan, en silueta).
+-- A la derecha, la ficha de la elegida: vista grande, nivel, sus 4 ataques, su gema y UN botón principal (equipar, unir en el altar,
+-- despertar o evolucionar). Tocar un ataque abre su hoja: qué tan fuerte es hoy y cuánto sube cada atributo al despertarlo
+-- (antes » después). Tocar la gema abre su camino: las 9 categorías por las que pasa, su don y su forma final.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -45051,30 +45519,44 @@ local num = Datos.num
 local yo = Players.LocalPlayer
 local Reliquias = {}
 
-local elegida: string? = nil -- la reliquia que enseña la ficha
-local ataque: number? = nil -- el ataque con la hoja abierta
-local desde: number? = nil -- el rework que tenía al apretar «Despertar»: cuando ya subió, la hoja enseña lo que ganó
+local elegida: string? = nil -- la reliquia que enseña la ficha (y, con ella, si estás viendo armas o poderes)
+local EVOLUCION = 5 -- la quinta casilla: no es un ataque, es su camino de categorías
+local ataque: number? = nil -- el ataque con la hoja abierta (o EVOLUCION)
+local desde: number? = nil -- el rework (o el paso) que tenía al apretar el botón: cuando ya subió, la hoja enseña lo que ganó
 local eraActual = "" -- la ficha pintada la última vez y si era la que llevabas
 local GANA = Color3.fromRGB(140, 240, 150)
 
 function Reliquias.olvidar()
 	ataque, desde, eraActual = nil, nil, ""
 end
--- ¿Se apretó «Despertar» y falta enseñar cuánto subió? (lo pregunta el menú al acabar la escena de la forja)
+-- ¿Se apretó «Despertar» o «Evolucionar» y falta enseñar cuánto subió? (lo pregunta el menú al acabar la escena de la forja)
 function Reliquias.esperaForja(): boolean
 	return ataque ~= nil and desde ~= nil
 end
+-- Las dos secciones: cuál, su título y su dibujo.
+local SECCIONES = { { "arma", "ARMAS", "Fuerza" }, { "poder", "PODERES", "Poder" } }
+local function tipoVisto(): string
+	return if elegida then Habilidades.Familias[elegida].tipo else "arma"
+end
+local function hojaAbierta(): boolean
+	return ataque ~= nil and elegida ~= nil and Datos.reliquias[elegida] ~= nil
+end
+-- Al entrar a una sección se ve lo que llevas puesto de ese tipo (o lo primero que haya).
+local function verSeccion(tipo: string)
+	elegida, ataque, desde = (Datos.equipada(tipo)) or Datos.todas(tipo)[1], nil, nil
+end
 function Reliquias.ayuda(): { string }
 	return {
-		"Llevas un arma y un poder a la vez.",
+		"Llevas un arma y un poder a la vez. Arriba escoges qué ver: ARMAS o PODERES.",
 		"Cada uno sube de nivel SÓLO si lo usas: así pega más y abre sus ataques.",
 		`Cada nivel da +{Config.Reliquia.DanoPorNivel * 100}% de daño.`,
-		"Entre más rara es una reliquia, más fuerte pega y más niveles pide cada ataque (la tabla está en la Guía).",
 		"Toca un ataque para ver qué tan fuerte es.",
+		"Toca la gema para ver su camino: sube de categoría con suerte (si te sale una mejor) o en la forja del refugio, con esencias y monedas.",
+		"Cada reliquia tiene su tope según su tipo. Después sigue subiendo como +1, +2… hasta su forma final: todas terminan igual de fuertes, cada una con su propio don.",
 		"Despertar (rework): en la forja del refugio despiertas UN ataque a la vez y le suben TODOS sus atributos.",
 		`El poder se une a ti: sólo se cambia en el Altar del refugio. Cuesta {Config.Altar.Monedas} monedas y después el altar descansa {Config.Altar.Espera / 60} min.`,
 		"Cada poder conserva su nivel aunque lo cambies.",
-		"Si te sale una reliquia que ya tienes en mejor rareza, la tuya sube de rareza y conserva su nivel.",
+		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel.",
 	}
 end
 
@@ -45092,6 +45574,102 @@ local function estrellas(padre: Instance, x: number, y: number, cuantas: number)
 	end
 end
 
+-- La hoja de su camino: los 9 pasos, lo que gana con el siguiente, su don y lo que pide la forja.
+local function hojaEvolucion(ctx: Kit.Ctx, padre: Instance, e: string, sw: number, alto: number)
+	local fam, paso, nivel = Habilidades.Familias[e], Datos.reliquias[e], num("Rel" .. e)
+	local listo = desde ~= nil and paso > desde -- acaba de evolucionar
+	local a = if listo and desde then desde else paso
+	local b = math.min(a + 1, Botin.FINAL)
+	local antes, luego = Botin.de(e, a), Botin.de(e, b)
+	local pase = fam.origen == "pase"
+	local f = Kit.caja(padre, 0, 12, sw, alto - 12) -- debajo de la placa del título
+	local volver = Kit.boton(f, "Piedra", 16, 16, 50, 46, function()
+		ataque, desde = nil, nil
+		ctx.refrescar()
+	end)
+	volver.Name = "Volver"
+	Kit.pieza(volver, "Volver", 13, 9)
+	Kit.icono(f, e, 72, 6, 64)
+	local hoy = Botin.de(e, paso)
+	Kit.texto(f, if listo then (if hoy.final then `¡{fam.forma}!` else `¡Evolucionó a {hoy.nombre}!`) else `Categoría: {hoy.nombre}`, 140, 14, sw - 156, 24, 22, hoy.color)
+	Kit.texto(f, `Forma final: «{fam.forma}»`, 140, 40, sw - 156, 18, 15, if listo and hoy.final then GANA else Kit.TENUE)
+	if listo then
+		Kit.destello(f, hoy.color)
+		Kit.sonido("angel", 1.3)
+	end
+	-- el camino
+	local cada = (sw - 32) / Botin.FINAL
+	Kit.liso(f, 16 + cada / 2, 86, cada * (Botin.FINAL - 1), 4, Kit.APAGADO, 0.35)
+	Kit.liso(f, 16 + cada / 2, 86, cada * (paso - 1), 4, Kit.ORO)
+	for n = 1, Botin.FINAL do
+		local x = 16 + (n - 1) * cada + (cada - 32) / 2
+		if n == paso then
+			Kit.pieza(f, "Eleccion", x - 3, 69, 38, 38, Kit.ORO)
+		end
+		Kit.categoria(f, e, n, x, 72, 32, if n <= paso then nil else "apagado").Name = "Paso" .. n
+		if not pase then
+			local pide = if n > 1 then Config.Reliquia.Evolucion[n].nivel else 1
+			Kit.texto(f, `Nv {pide}`, x - 6, 105, 44, 15, 13, if nivel >= pide then Kit.CLARO else Kit.TENUE, "centro")
+		end
+	end
+	-- lo que gana con el siguiente paso
+	local ancho = (sw - 38) / 2
+	local x0 = if sw < 400 then 8 else 44
+	local function celda(k: number, icono: string, nombre: string, vale: string, valdra: string)
+		local c = Kit.caja(f, 16 + (k - 1) * (ancho + 6), 124, ancho, 44)
+		Kit.pieza(c, "Hueco", 0, 0, ancho, 44)
+		if x0 > 40 then
+			Kit.icono(c, icono, 6, 6, 32)
+		end
+		Kit.texto(c, nombre, x0, 2, ancho - x0 - 4, 16, 14, Kit.TENUE)
+		Kit.texto(c, vale, x0, 19, 50, 22, 20, Kit.BLANCO)
+		if valdra ~= vale then
+			Kit.pieza(c, "Sigue", x0 + 50, 21)
+			Kit.texto(c, valdra, x0 + 76, 19, 60, 22, 20, GANA)
+		end
+		Kit.cascada(c, k)
+	end
+	local function pct(n: number): string
+		return `{math.floor(n * 100 + 0.5)}%`
+	end
+	celda(1, "Fuerza", "Daño por su categoría", "+" .. pct(antes.dano - 1), "+" .. pct(luego.dano - 1))
+	celda(2, "Velocidad", "Recarga antes", pct(1 - antes.espera), pct(1 - luego.espera))
+	-- su don: lo que hace distinto a su tipo
+	local tipo, tope = Botin.Tipos[fam.tope], Botin.Rarezas[fam.tope]
+	local c = Kit.caja(f, 16, 172, sw - 32, 74)
+	Kit.pieza(c, "Hueco", 0, 0, sw - 32, 74)
+	if x0 > 40 then
+		Kit.gema(c, fam.tope, 6, 4, 32)
+	end
+	Kit.texto(c, `Su don: {tipo.don}`, x0, 3, sw - 40 - x0, 19, 17, tope.color)
+	Kit.texto(c, tipo.texto .. ".", x0, 21, sw - 40 - x0, 17, 14, Kit.CLARO)
+	local vale, valdra = Botin.don(e, a), Botin.don(e, b)
+	Kit.texto(c, if vale == "" then `Despierta a la mitad en el paso {Botin.DESPIERTA} y completo en su forma final` elseif a == b then `Completo: {vale}` else `{if listo then "Antes" else "Hoy"}: {vale}`, x0, 38, sw - 40 - x0, 17, 14, if a == b then GANA else Kit.TENUE)
+	if valdra ~= vale then
+		Kit.texto(c, `{if listo then "Ahora" else "Sigue"}: {valdra}`, x0, 54, sw - 40 - x0, 17, 14, GANA)
+	end
+	Kit.cascada(c, 3)
+	-- lo que pide la forja
+	local pide = if listo then nil else Botin.siguiente(e, paso)
+	if pide then
+		local w3 = (sw - 32 - 8) / 3
+		for k, x in {
+			{ icono = "Nivel", texto = `Nv {pide.nivel}`, ya = nivel >= pide.nivel },
+			{ icono = "Esencia", texto = tostring(pide.esencias), ya = num("Esencias") >= pide.esencias },
+			{ icono = "Monedas", texto = tostring(pide.monedas), ya = num("Monedas") >= pide.monedas },
+		} do
+			local r = Kit.caja(f, 16 + (k - 1) * (w3 + 4), 250, w3, 36)
+			r.Name = "Pide" .. x.icono
+			Kit.pieza(r, "Hueco", 0, 0, w3, 36)
+			Kit.icono(r, x.icono, 3, 2, 32)
+			Kit.texto(r, x.texto, 38, 8, w3 - 64, 20, 17, if x.ya then Kit.BLANCO else Kit.TENUE)
+			Kit.pieza(r, if x.ya then "Palomita" else "Tache", w3 - 26, 9)
+		end
+	elseif pase and paso < Botin.FINAL then
+		Kit.texto(f, `Es exclusiva: sube sola, junto con lo mejor que tengas ganado jugando.`, 18, 252, sw - 36, 34, 15, Kit.ORO, nil, true)
+	end
+end
+
 function Reliquias.pintar(ctx: Kit.Ctx)
 	local w, h = ctx.w, ctx.h
 	local anchoDer = math.clamp(math.floor(w * 0.42), 270, 330)
@@ -45099,13 +45677,14 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 	-- Con qué se abre: lo que pidieron (la forja, tu arma; el altar, tu poder) o lo que llevas en la mano.
 	local dato = ctx.dato
 	if type(dato) == "string" then
-		local pedida = if dato == "arma" or dato == "poder" then (Datos.equipada(dato)) or Datos.mias(dato)[1] else dato
-		if pedida and Habilidades.Familias[pedida] then
-			elegida = pedida
+		if dato == "arma" or dato == "poder" then
+			verSeccion(dato)
+		elseif Habilidades.Familias[dato] then
+			elegida, ataque, desde = dato, nil, nil
 		end
 	end
 	if not elegida or not Habilidades.Familias[elegida] then
-		elegida = (Datos.equipada("arma")) or Datos.todas()[1]
+		verSeccion("arma")
 	end
 
 	local function firmaDe(familia: string): string
@@ -45119,7 +45698,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 	ctx.seccion(0, 0, anchoIzq, h, function()
 		local e, i = elegida, ataque
 		if e and i and Datos.reliquias[e] then
-			return table.concat({ "hoja", firmaDe(e), tostring(i), tostring(desde or -1), tostring(num("AtrArma")), tostring(num("AtrPoder")), tostring(num("Nivel")), Datos.txt("Ranura1"), Datos.txt("Ranura2"), Datos.txt("Ranura3") }, "|")
+			return table.concat({ "hoja", firmaDe(e), tostring(i), tostring(desde or -1), Datos.faltaParaEvolucionar(e) or "ya", tostring(num("AtrArma")), tostring(num("AtrPoder")), tostring(num("Nivel")), Datos.txt("Ranura1"), Datos.txt("Ranura2"), Datos.txt("Ranura3") }, "|")
 		end
 		local t = { "lista", e or "" }
 		for _, familia in Habilidades.Orden do
@@ -45129,6 +45708,10 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 	end, function(f, l, sw, sh)
 		Kit.pieza(f, "Losa", 0, 0, sw, sh)
 		local e, i = elegida, ataque
+		if e and i == EVOLUCION and Datos.reliquias[e] then
+			hojaEvolucion(ctx, f, e, sw, sh)
+			return
+		end
 		if e and i and Datos.reliquias[e] then
 			-- ----- Hoja de un ataque -----
 			local fam = Habilidades.Familias[e]
@@ -45169,14 +45752,16 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				local c = Kit.caja(f, x, y, ancho, alto - 4)
 				Kit.pieza(c, "Hueco", 0, 0, ancho, alto - 4)
 				Kit.icono(c, q.icono, 6, (alto - 4 - 32) / 2, 32)
-				Kit.texto(c, q.nombre, 44, 3, 110, 16, 14, Kit.TENUE)
-				local mitad = (alto - 4) / 2
-				Kit.texto(c, q.texto, 44, mitad - 2, 64, 22, 20, Kit.BLANCO)
+				-- en renglones bajitos (celulares muy chicos) todo va en la misma línea
+				local bajo, mitad = alto < 44, (alto - 4) / 2
+				local x1, y1 = if bajo then 108 else 44, if bajo then mitad - 11 else mitad - 2
+				Kit.texto(c, q.nombre, 44, if bajo then mitad - 8 else 3, if bajo then 62 else 110, 16, 14, Kit.TENUE)
+				Kit.texto(c, q.texto, x1, y1, 64, 22, 20, Kit.BLANCO)
 				if z.texto ~= q.texto then
-					Kit.pieza(c, "Sigue", 44 + 58, mitad + 1)
-					Kit.texto(c, z.texto, 44 + 86, mitad - 2, 70, 22, 20, GANA)
+					Kit.pieza(c, "Sigue", x1 + (if bajo then 44 else 58), y1 + 3)
+					Kit.texto(c, z.texto, x1 + (if bajo then 68 else 86), y1, 70, 22, 20, GANA)
 					local cambio = math.floor((z.valor / q.valor - 1) * 100 + 0.5)
-					Kit.texto(c, `{if cambio > 0 then "+" else ""}{cambio}%`, ancho - 62, 3, 56, 16, 15, GANA, "der")
+					Kit.texto(c, `{if cambio > 0 then "+" else ""}{cambio}%`, ancho - 62, if bajo then mitad - 8 else 3, 56, 16, 15, GANA, "der")
 				end
 				Kit.cascada(c, k)
 			end
@@ -45188,21 +45773,23 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			return
 		end
 		-- ----- Las tarjetas -----
-		local lista = Datos.todas()
+		local tipo = tipoVisto()
+		local lista = Datos.todas(tipo)
 		local columnas = math.max(3, math.floor((sw - 28 - 8 + 4) / 92))
 		local paso = (sw - 28 - 8) / columnas
-		local lienzo = Kit.lista(f, 14, 14, sw - 28, sh - 28, math.ceil(#lista / columnas) * 112 + 4)
+		local lienzo = Kit.lista(f, 14, 36, sw - 28, sh - 36 - 36, math.ceil(#lista / columnas) * 112) -- caben 2 renglones: los 7 sin deslizar
+		Kit.texto(f, if tipo == "arma" then "Llevas UN arma: toca otra y luego EQUIPAR." else "Llevas UN poder: se cambia en el Altar del refugio.", 20, sh - 34, sw - 40, 18, 15, Kit.CLARO, "centro")
 		for k, familia in lista do
-			local fam, rareza = Habilidades.Familias[familia], Datos.reliquias[familia]
+			local fam, rareza = Habilidades.Familias[familia], Datos.reliquias[familia] :: number?
 			local x, y = ((k - 1) % columnas) * paso + (paso - 88) / 2, 4 + ((k - 1) // columnas) * 112
-			local t = Kit.tarjeta(l, lienzo, x, y, 88, 108, Kit.colorRareza(rareza), rareza or 0, function()
+			local t = Kit.tarjeta(l, lienzo, x, y, 88, 108, Kit.colorDe(familia, rareza), rareza or 0, function()
 				elegida, ataque, desde = familia, nil, nil
 				ctx.refrescar()
 			end)
 			t.boton.Name = "Tarjeta_" .. familia
 			Kit.icono(t.boton, familia, 12, 4, 64, if rareza then nil else "silueta")
 			if rareza then
-				Kit.gema(t.boton, rareza, 56, 0, 32)
+				Kit.categoria(t.boton, familia, rareza, 56, 0, 32, nil, true)
 				Kit.arcade(t.boton, `Nv{num("Rel" .. familia)}`, 0, 70, 88, 16, Kit.BLANCO, "centro")
 				local pide = num("RelPide" .. familia)
 				Kit.barra(t.boton, 10, 90, 68, 8, fam.color, if pide > 0 then num("RelExp" .. familia) / pide else 1)
@@ -45225,9 +45812,10 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		local a = Datos.accion(e)
 		local t = { firmaDe(e), tostring(ataque or 0), tostring(desde or -1), a.texto, tostring(a.monedas or 0) }
 		local i = ataque
-		if i then
+		if i and i ~= EVOLUCION then
 			table.insert(t, Datos.faltaParaDespertar(e, i) or "ya")
 		end
+		table.insert(t, Datos.faltaParaEvolucionar(e) or "ya")
 		for k = 1, 4 do -- ¿cuáles ya se pueden despertar?
 			table.insert(t, if Datos.reliquias[e] and Datos.faltaParaDespertar(e, k) == nil then "1" else "0")
 		end
@@ -45239,10 +45827,11 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			return
 		end
 		local fam, rareza = Habilidades.Familias[e], Datos.reliquias[e]
-		local r = if rareza then Botin.Rarezas[rareza] else nil
+		local r = if rareza then Botin.de(e, rareza) else nil
+		local evoluciona = rareza ~= nil and Datos.faltaParaEvolucionar(e) == nil
 		local nivel = num("Rel" .. e)
 		-- la vista grande
-		local altoVista = 80 + math.max(0, sh - 317)
+		local altoVista = math.max(56, 80 + sh - 317)
 		Kit.pieza(f, "Hueco", 16, 16, sw - 32, altoVista)
 		local luz = Kit.pieza(f, "Halo", sw / 2 - 48, 16 + altoVista / 2 - 48, nil, nil, if r then r.color else Kit.APAGADO)
 		luz.ImageTransparency = 0.4
@@ -45256,11 +45845,11 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			Kit.icono(f, e, sw / 2 - 32, 16 + altoVista / 2 - 32, 64, if rareza then nil else "silueta")
 		end
 		if rareza then
-			Kit.gema(f, rareza, 20, 18, 32)
+			Kit.categoria(f, e, rareza, 20, 18, 32)
 			Kit.arcade(f, `Nv {nivel}`, sw - 124, 24, 100, 16, Kit.ORO_CLARO, "der")
 		end
 		local y = 16 + altoVista + 4
-		Kit.texto(f, fam.nombre, 18, y, sw - 36, 24, 22, if rareza then fam.color else Kit.TENUE)
+		Kit.texto(f, Botin.titulo(e, rareza or 1), 18, y, sw - 36, 24, 22, if rareza then fam.color else Kit.TENUE)
 		Kit.texto(f, if r then r.nombre .. (if r.dano > 1 then ` · +{math.floor((r.dano - 1) * 100 + 0.5)}% de daño` else "") else Datos.deDonde(e), 18, y + 23, sw - 36, 17, 15, if r then r.color else Kit.CLARO)
 		if rareza then
 			local lleva, pide = num("RelExp" .. e), num("RelPide" .. e)
@@ -45270,9 +45859,9 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		else
 			Kit.texto(f, relacion(e), 18, y + 44, sw - 36, 17, 14, Kit.TENUE)
 		end
-		-- sus 4 ataques
+		-- sus 4 ataques y, al final, su gema: abre su camino
 		local ya = y + 72
-		local ancho = (sw - 32 - 9) / 4
+		local ancho = (sw - 32 - 12) / 5
 		for i, hab in fam.habilidades do
 			local abierto = rareza ~= nil and i <= num("Abre" .. e)
 			local rework = Datos.rework(e, i)
@@ -45304,13 +45893,64 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				Kit.pieza(b, "Eleccion", -3, -3, ancho + 6, 58, Kit.ORO)
 			end
 		end
+		local g = Kit.zona(f, 16 + 4 * (ancho + 3), ya, ancho, 52, if rareza then function()
+			if ataque ~= EVOLUCION then
+				desde = nil
+			end
+			ataque = if ataque == EVOLUCION then nil else EVOLUCION
+			ctx.refrescar()
+		end else nil)
+		g.Name = "Evolucion"
+		Kit.pieza(g, "Hueco", 0, 0, ancho, 52)
+		Kit.pieza(g, "TarjetaFilo", 0, 0, ancho, 52, if evoluciona then Kit.ORO elseif r then r.color else Kit.APAGADO)
+		if rareza then
+			Kit.categoria(g, e, rareza, (ancho - 32) / 2, 1, 32)
+		else
+			Kit.gema(g, fam.tope, (ancho - 32) / 2, 1, 32, "apagado")
+		end
+		if evoluciona then
+			Kit.pieza(g, "Arriba", (ancho - 20) / 2, 33)
+		else
+			Kit.texto(g, `{rareza or 0} de {Botin.FINAL}`, 0, 34, ancho, 16, 14, if rareza then Kit.CLARO else Kit.TENUE, "centro")
+		end
+		if ataque == EVOLUCION then
+			Kit.pieza(g, "Eleccion", -3, -3, ancho + 6, 58, Kit.ORO)
+		end
 		-- el botón principal (y arriba de él, lo que cuesta o lo que falta)
 		local by = sh - 16 - 50
 		local i = ataque
 		local function nota(t: string, color: Color3?)
 			Kit.texto(f, t, 18, by - 21, sw - 36, 18, 15, color or Kit.TENUE, "centro")
 		end
-		if rareza and i then
+		if rareza and i == EVOLUCION then
+			local pide = Botin.siguiente(e, rareza)
+			if desde ~= nil and rareza > desde and rareza < Botin.FINAL then
+				local b = Kit.boton(f, "Piedra", 16, by, sw - 32, 50, function()
+					desde = nil
+					ctx.refrescar()
+				end)
+				b.Name = "Principal"
+				Kit.rotuloChico(b, "Ver el siguiente paso", 20)
+			elseif not pide then
+				local b = Kit.boton(f, "Apagado", 16, by, sw - 32, 50)
+				b.Name = "Principal"
+				Kit.rotuloChico(b, if rareza >= Botin.FINAL then "Ya está en su forma final" else "Sube sola", 20, Kit.ORO)
+			else
+				local falta = Datos.faltaParaEvolucionar(e)
+				local b = Kit.boton(f, if falta then "Apagado" else "Oro", 16, by, sw - 32, 50, function()
+					desde = rareza
+					Remotos.Evolucionar:FireServer(e)
+				end)
+				b.Name = "Principal"
+				Kit.rotulo(b, if rareza + 1 == Botin.FINAL then "FORMA FINAL" else "EVOLUCIONAR", if falta then Kit.CLARO else Kit.TINTA)
+				if falta then
+					nota(falta, Kit.ROJO)
+				else
+					Kit.texto(f, "Cuesta:", 18, by - 22, 60, 18, 16, Kit.ORO)
+					Kit.precio(f, 70, by - 21, sw - 88, pide.monedas, pide.esencias, Kit.ORO)
+				end
+			end
+		elseif rareza and i then
 			local rework = Datos.rework(e, i)
 			local sig = Config.Reliquia.Rework[rework + 1]
 			local listo = desde ~= nil and rework > desde
@@ -45356,9 +45996,43 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				Kit.precio(f, 70, by - 21, sw - 88, a.monedas, nil, Kit.ORO)
 			elseif a.nota and rareza then
 				nota(a.nota)
+			elseif evoluciona then
+				nota("¡Ya puede evolucionar! Toca su gema", Kit.ORO)
 			elseif rareza then
 				nota(relacion(e))
 			end
+		end
+	end)
+
+	-- ===== Montados sobre la orilla: los botones de las dos secciones o, con una hoja abierta, de quién es =====
+	ctx.seccion(12, -12, 330, 44, function()
+		return if hojaAbierta() then "de " .. (elegida or "") else tipoVisto()
+	end, function(f)
+		f.ZIndex = 5
+		if hojaAbierta() and elegida then
+			local nombre = Kit.mayusculas(Habilidades.Familias[elegida].corto)
+			local ancho = (utf8.len(nombre) or #nombre) * 16 + 26
+			Kit.pieza(f, "LosaLisa", 0, 0, ancho, 32)
+			Kit.titulo(f, nombre, 0, 10, ancho, Kit.ORO)
+			return
+		end
+		local conDibujo = anchoIzq >= 330 -- en lo más angosto sólo cabe el nombre
+		local x = 0
+		for _, p in SECCIONES do
+			local si, letras = p[1] == tipoVisto(), #p[2] * 16
+			local ancho = letras + (if conDibujo then 58 else 24)
+			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
+				if tipoVisto() ~= p[1] then
+					verSeccion(p[1])
+					ctx.refrescar()
+				end
+			end)
+			b.Name = "Seccion_" .. p[1]
+			if conDibujo then
+				Kit.icono(b, p[3], 8, 3, 32)
+			end
+			Kit.arcade(b, p[2], ancho - letras - 12, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
+			x += ancho + 6
 		end
 	end)
 end
@@ -45410,12 +46084,13 @@ function Secretos.pintar(ctx: Kit.Ctx)
 		for i, id in Config.OrdenEscondidas do
 			local info, fam = Config.Escondidas[id], Habilidades.Familias[id]
 			local tengo = Datos.reliquias[id] ~= nil
-			local r = Botin.Rarezas[info.rareza]
+			local mia = Datos.reliquias[id] :: number?
+			local r = Botin.de(id, mia or info.rareza)
 			local x = 22 + (i - 1) * ancho
 			local c = Kit.caja(f, x, 12, ancho, h - 24)
 			Kit.pieza(c, "Halo", ancho / 2 - 48, -4, nil, nil, Kit.PAPEL).ImageTransparency = 0
 			Kit.icono(c, id, ancho / 2 - 32, 8, 64, if tengo then nil else "silueta")
-			Kit.gema(c, info.rareza, ancho / 2 + 26, 2, 32)
+			Kit.categoria(c, id, mia or info.rareza, ancho / 2 + 26, 2, 32)
 			if tengo then
 				Kit.pieza(c, "Palomita", ancho / 2 - 50, 10)
 			end
@@ -45464,7 +46139,8 @@ function Tienda.ayuda(): { string }
 		`Llevas hasta {Config.TopeObjetos} de cada objeto.`,
 		"Cofre común: una reliquia al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres.",
 		"Exclusivos: se compran una sola vez con Robux y son para siempre.",
-		"No son más fuertes: tienen la misma rareza que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.",
+		"No son más fuertes: van en la misma categoría que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.",
+		"Su forma final también se gana jugando: cuesta lo mismo que todo el camino de las otras.",
 		"Un poder exclusivo se une a ti en el Altar: la primera vez es gratis.",
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
 	}
@@ -45572,7 +46248,7 @@ function Tienda.pintar(ctx: Kit.Ctx)
 			b.Name = "Pase_" .. familia
 			Kit.rotuloChico(b, rotulo, 19)
 		end
-		Kit.texto(f, "No son más fuertes: igualan tu mejor rareza y empiezan en nivel 1.", 16, sh - 16 - 34, sw - 32, 32, 14, Kit.TENUE, "centro", true)
+		Kit.texto(f, "No son más fuertes: igualan tu mejor categoría y empiezan en nivel 1.", 16, sh - 16 - 34, sw - 32, 32, 14, Kit.TENUE, "centro", true)
 	end)
 end
 
@@ -46378,10 +47054,13 @@ local function orbe(m: Model, palma: BasePart, familia: string, brillo: Color3, 
 	return satelites
 end
 
+-- Lo que suelta una reliquia en su forma final, según su tipo: estrellas, piedra, agua de luz, plumas o fuego.
+local AURAS: { [number]: string } = { [4] = "FxEstrellitas", [5] = "FxCuadritos", [6] = "FxSalpica", [7] = "FxPluma", [8] = LLAMA }
+
 -- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada). Un poder forma su arma ahí y flota sobre `palma`.
 function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite })
 	local f = Habilidades.Familias[familia]
-	local r = Botin.Rarezas[rareza]
+	local r = Botin.de(familia, rareza)
 	local brillo = if rareza >= 2 then r.color else f.color2
 	local m, pon = taller(base, "EnMano", origen, 1)
 	local crece = 1 + math.max(0, despierta - 1) * 0.08
@@ -46398,8 +47077,11 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 	if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
 		chispas(punta, f.color, brillo, 1.5, 26, LLAMA)
 	end
-	if rareza >= 4 then -- de legendario para arriba, aura del color de la rareza
-		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if rareza == 8 then LLAMA else nil)
+	if rareza >= 4 then -- desde Legendario, aura del color de su categoría: crece con cada paso
+		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if r.gema == 8 then LLAMA else nil)
+	end
+	if r.final then
+		chispas(punta, r.color, Color3.new(1, 1, 1), 1.1, 9, AURAS[f.tope])
 	end
 	if rareza >= 4 or despierta >= 1 then
 		luzEnPunta(punta, if despierta >= 1 then f.color else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)

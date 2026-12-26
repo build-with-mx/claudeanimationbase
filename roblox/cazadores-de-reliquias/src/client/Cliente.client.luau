@@ -253,8 +253,8 @@ local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: 
 end
 
 -- Hasta dónde busca rival cada ataque (los de alcance 0 salen alrededor de ti: se voltea hacia el que esté cerca).
-local function golpeBasico(familia: string): Habilidades.Habilidad -- el golpe de tocar la pantalla, con su rework
-	return Habilidades.con(Habilidades.Familias[familia].habilidades[1], Interfaz.rework(familia, 1))
+local function golpeBasico(familia: string, rareza: number): Habilidades.Habilidad -- el golpe de tocar la pantalla, con su don y su rework
+	return Botin.con(familia, Habilidades.Familias[familia].habilidades[1], rareza, Interfaz.rework(familia, 1))
 end
 local function busca(h: Habilidades.Habilidad): number
 	return math.max(h.alcance, 16) + Config.Golpe.Paso
@@ -330,7 +330,7 @@ local function usar(i: number)
 	end
 	local f = Habilidades.Familias[familia]
 	local rework = Interfaz.rework(familia, i)
-	local h = Habilidades.con(f.habilidades[i], rework)
+	local h = Botin.con(familia, f.habilidades[i], rareza, rework)
 	if i > Interfaz.num("Abre" .. familia) then
 		testigo.trabados += 1
 		Interfaz.avisar(`🔒 {h.nombre} se desbloquea con {f.corto} en nivel {Config.nivelQuePide(rareza, i, 0)}`, "mal")
@@ -343,7 +343,7 @@ local function usar(i: number)
 		return
 	end
 	local punto = apuntar(r, h, cuerpo.MoveDirection)
-	local espera = h.espera * Botin.Rarezas[rareza].espera
+	local espera = h.espera * Botin.de(familia, rareza).espera
 	local C, paso = Config.Combo, nil :: number?
 	if i == 1 then
 		local sigue = cadena.familia == familia and ahora < cadena.hasta
@@ -353,7 +353,7 @@ local function usar(i: number)
 		paso, contra = este, 0
 	end
 	recargas[familia .. i] = { fin = ahora + espera, total = espera }
-	ritmo = ahora + 0.28
+	ritmo = ahora + math.clamp(espera, 0.25, 0.28) -- el servidor no acepta dos en menos de 0.25 s
 	local hacia = Vector3.new(punto.X - r.Position.X, 0, punto.Z - r.Position.Z)
 	if hacia.Magnitude > 0.1 then
 		mirar = hacia.Unit
@@ -362,7 +362,7 @@ local function usar(i: number)
 	local area = if paso == C.Golpes then C.Area else 1
 	local freno = 0 -- si le va a dar a alguien, el arma se queda clavada un instante: se siente el golpe
 	if i == 1 then
-		local cerca = if f.cerca then Habilidades.con(f.cerca, rework) else nil
+		local cerca = if f.cerca then Botin.con(familia, f.cerca, rareza, rework) else nil
 		if cerca and alLado(r.Position, mirar, cerca.alcance * area + 1) then
 			h = cerca -- con alguien al lado, el poder pega con su arma
 		elseif tipo == "arma" and h.forma ~= "proyectil" then
@@ -630,11 +630,11 @@ end
 local function tocarRival(p: Vector3)
 	local cam = workspace.CurrentCamera
 	local _, r = miCuerpo()
-	local _, familia = Mano.enUso(yo)
+	local _, familia, rareza = Mano.enUso(yo)
 	if cam and r and familia then
 		local rayo = cam:ScreenPointToRay(p.X, p.Y)
 		local x = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, 500, 2.5) -- un dedo es ancho
-		if x and select(2, rumbo(r.Position, x)) < busca(golpeBasico(familia)) then
+		if x and select(2, rumbo(r.Position, x)) < busca(golpeBasico(familia, rareza)) then
 			blanco = { pieza = x.pieza, hasta = os.clock() + 2.5, tocado = true }
 		end
 	end
@@ -928,6 +928,17 @@ local RECIBIR: { [string]: (any) -> () } = {
 			task.delay(3.4, Menu.gano) -- …y luego cuánto subió
 		end
 		Efectos.despertar(d.familia, d.pos)
+	end,
+	evoluciona = function(d)
+		local quien, final = personajeDe(d.quien), d.rareza >= Botin.FINAL
+		if quien then
+			Animaciones.tocar(quien, "Alzar", true)
+		end
+		if d.quien == yo.UserId then
+			Menu.cerrar()
+			task.delay(if final then 5.4 else 3.4, Menu.gano)
+		end
+		Efectos.evoluciona(d.familia, d.rareza, d.pos)
 	end,
 	objeto = function(d)
 		local quien = personajeDe(d.quien)
@@ -1324,11 +1335,11 @@ local function marcar()
 	end
 	revisarMarca = ahora + 0.1
 	local _, r = miCuerpo()
-	local _, familia = Mano.enUso(yo)
+	local _, familia, rareza = Mano.enUso(yo)
 	local libre = r ~= nil and familia ~= nil and not Menu.abierto() and not Cine.dirigiendo() and tirando == nil and Interfaz.enMano() ~= "objeto"
 	local rival: Rival? = nil
 	if r and familia and libre and UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
-		rival = rivalCercano(r, golpeBasico(familia).alcance + Config.Golpe.Paso)
+		rival = rivalCercano(r, golpeBasico(familia, rareza).alcance + Config.Golpe.Paso)
 	end
 	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
 	ensena = nil

@@ -66,13 +66,15 @@ golpe(m.entidad, ea.entidad, "Espada", 1e4) M.avanzar(0.1)
 local parte = quito / info.vida
 revisar("Con las dos se reparte según lo que hizo cada una", quito > 0 and casi(exp(ea, "Fuego") - fuego, quito * Config.Reliquia.ExpPorDano + premio * parte) and casi(exp(ea, "Espada") - espada, (info.vida - quito) * Config.Reliquia.ExpPorDano + premio * (1 - parte)), string.format("fuego quitó %d%%", parte * 100))
 
--- el fuego de una reliquia infernal cuenta para la reliquia que lo encendió, no para el poder de fuego
-espada, fuego = exp(ea, "Espada"), exp(ea, "Fuego")
+-- las brasas de un arma infernal cuentan para el arma que las encendió, no para el poder de fuego
+M.lanzarEn("servidor", function() J.darObjeto(a, "Guadana", 1, "p") end) M.avanzar(0.3)
+local guadana
+guadana, fuego = exp(ea, "Guadana"), exp(ea, "Fuego")
 m = centinela()
-golpe(m.entidad, ea.entidad, "Espada", 1, 8)
-local tras = exp(ea, "Espada")
+golpe(m.entidad, ea.entidad, "Guadana", 10, 8)
+local tras = exp(ea, "Guadana")
 M.avanzar(3.5)
-revisar("La quemadura de una espada infernal sube a la espada", tras > espada and exp(ea, "Espada") > tras and exp(ea, "Fuego") == fuego, `{tras - espada} del golpe y {exp(ea, "Espada") - tras} de quemadura`)
+revisar("Las brasas de una guadaña infernal suben a la guadaña", tras > guadana and exp(ea, "Guadana") > tras and exp(ea, "Fuego") == fuego, `{tras - guadana} del golpe y {exp(ea, "Guadana") - tras} de las brasas`)
 
 -- monedas, premios, cofres y nivel de jugador no suben reliquias
 espada, fuego = exp(ea, "Espada"), exp(ea, "Fuego")

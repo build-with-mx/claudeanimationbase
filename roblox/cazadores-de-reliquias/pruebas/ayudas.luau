@@ -21,10 +21,10 @@ for _, f in Habilidades.Orden do
 	M.tocarNombre(a, "Medida_" .. f) M.avanzar(0.15)
 	M.tocarNombre(a, `Dame {x.corto} así`) M.avanzar(0.5)
 	local lleva = if x.tipo == "arma" then p().arma else p().poder
-	if lleva == f and p().reliquias[f] == 8 and p().abiertos[f] == 4 and table.concat(p().reworks[f]) == "2222" and string.find(enMano(), x.corto, 1, true) then bien += 1 else table.insert(malas, f) end
+	if lleva == f and p().reliquias[f] == 9 and p().abiertos[f] == 4 and table.concat(p().reworks[f]) == "2222" and string.find(enMano(), x.corto, 1, true) then bien += 1 else table.insert(malas, f) end
 	abrir() M.avanzar(0.3)
 end
-revisar("Los 14 botones entregan la reliquia infernal, con todo abierto y en la mano", bien == 14, table.concat(malas, ","))
+revisar("Los 14 botones entregan la reliquia en su forma final, con todo abierto y en la mano", bien == 14, table.concat(malas, ","))
 local usos = 0
 for _, f in Habilidades.Orden do
 	M.remoto(a, "Probar", "reliquia", f, 8, 50, 2) M.avanzar(0.4)
@@ -37,9 +37,9 @@ end
 revisar("Los 56 ataques se pueden lanzar", usos == 56, usos)
 
 M.remoto(a, "Probar", "reliquia", "Hielo", 8, 10, 2) M.avanzar(0.3)
-revisar("Respeta los niveles de su rareza: infernal nivel 10 abre 2 y no despierta nada", p().abiertos.Hielo == 2 and table.concat(p().reworks.Hielo) == "0000" and atr(a, "RelHielo") == 10)
+revisar("Respeta los niveles de su paso: en el 8, con nivel 10, abre 2 y no despierta nada", p().abiertos.Hielo == 2 and table.concat(p().reworks.Hielo) == "0000" and atr(a, "RelHielo") == 10)
 M.remoto(a, "Probar", "reliquia", "Hielo", 1, 20, 2) M.avanzar(0.3)
-revisar("Común nivel 20: 4 ataques, Rework I en todos y II en el primero", p().abiertos.Hielo == 4 and table.concat(p().reworks.Hielo) == "2111")
+revisar("En el paso 1 con nivel 20: 4 ataques, Rework I en todos y II en el primero", p().abiertos.Hielo == 4 and table.concat(p().reworks.Hielo) == "2111")
 
 -- viajes
 local lejos = {}

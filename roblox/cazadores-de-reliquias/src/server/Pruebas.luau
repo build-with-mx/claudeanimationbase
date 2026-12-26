@@ -38,14 +38,15 @@ local function apartar(p: Datos.Partida, como: string)
 	p.prueba = como
 end
 
--- Todo al máximo: nivel, atributos, las 14 reliquias, equipo, runas y objetos. Lo que ya lleva puesto se respeta.
+-- Todo al máximo: nivel, atributos, las 14 reliquias en su forma final, equipo, runas y objetos. Lo que ya lleva puesto se respeta.
 local function llenar(p: Datos.Partida)
 	p.nivel, p.exp, p.puntos = Config.NivelMaximo, 0, 0
 	for _, nombre in Config.Atributos do
 		p.atributos[nombre] = Config.TopeAtributo
 	end
 	for _, familia in Habilidades.Orden do
-		p.reliquias[familia], p.abiertos[familia] = #Botin.Rarezas, 4
+		p.reliquias[familia], p.abiertos[familia] = Botin.FINAL, 4
+		p.finales[familia] = if Config.Pases[familia] then true else nil
 		p.experiencia[familia] = Config.expHasta(Config.Reliquia.NivelMaximo)
 		p.reworks[familia] = table.create(4, #Config.Reliquia.Rework)
 		if p.poder == "" and Habilidades.Familias[familia].tipo == "poder" then
@@ -105,9 +106,10 @@ function ACCIONES.reliquia(e, familia, rareza, nivel, rework)
 		return
 	end
 	local j, p, id = e.jugador, e.partida, familia :: string
-	local r, n, tope = entero(rareza, 1, #Botin.Rarezas), entero(nivel, 1, Config.Reliquia.NivelMaximo), entero(rework, 0, #Config.Reliquia.Rework)
+	local r, n, tope = entero(rareza, 1, Botin.FINAL), entero(nivel, 1, Config.Reliquia.NivelMaximo), entero(rework, 0, #Config.Reliquia.Rework)
 	if f.origen == "pase" then
 		e.pases[id] = true
+		p.finales[id] = if r == Botin.FINAL then true else nil
 	end
 	p.reliquias[id], p.experiencia[id], p.abiertos[id] = r, Config.expHasta(n), Config.ataquesAbiertos(r, n)
 	for i = 1, 4 do

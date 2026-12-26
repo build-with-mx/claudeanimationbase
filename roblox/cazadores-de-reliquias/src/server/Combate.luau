@@ -12,6 +12,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 
 type Habilidad = Habilidades.Habilidad
+type Brasa = { falta: number, hasta: number, con: string } -- lo que le falta quemar, hasta cuándo y con qué reliquia se la prendieron
 
 export type Entidad = {
 	nombre: string,
@@ -37,6 +38,8 @@ export type Entidad = {
 	ardeDano: number,
 	ardeDe: Entidad?,
 	ardeCon: string?, -- reliquia que encendió el fuego
+	brasas: { [Entidad]: Brasa }, -- las del don Infernal, de cada quien que se las prendió
+	porCurar: number, porCurarDesde: number, -- lo que todavía le deja curarse el don Divino
 	usos: { [Player]: { [string]: number } }, -- vida que le ha quitado cada jugador con cada reliquia
 	golpeado: number, -- último golpe recibido
 	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
@@ -100,6 +103,7 @@ function Combate.nueva(datos: {
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
 		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
+		brasas = {}, porCurar = 0, porCurarDesde = -100,
 		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
 	}
 	Combate.entidades[e] = true
@@ -249,6 +253,29 @@ local function leLlega(b: Entidad, amuleto: number): number
 	return 1 - math.min(amuleto + (if b.defensa then b.defensa() else 0), Config.TopeDefensa)
 end
 
+-- El don Infernal: una parte del golpe se queda ardiendo. Lo que ya ardía no se pierde: se suma y vuelve a empezar la cuenta.
+local function dejarBrasas(a: Entidad, b: Entidad, cuanto: number, con: string)
+	local x = b.brasas[a] or { falta = 0, hasta = 0, con = con }
+	x.falta += cuanto
+	x.hasta, x.con = os.clock() + Config.Reliquia.ArdeDon, con
+	b.brasas[a] = x
+end
+-- El don Divino: te devuelve una parte de lo que pegas, pero cada segundo no más de lo que toca. Lo que no uses se junta (hasta 3 s): un
+-- golpe grande de vez en cuando cura igual que muchos chicos.
+local function bendecir(a: Entidad, dano: number, parte: number)
+	local c = if a.jugador then a.jugador.Character else nil
+	local h = if c then c:FindFirstChildOfClass("Humanoid") else nil
+	if not h then
+		return
+	end
+	local ahora, porSegundo = os.clock(), h.MaxHealth * Config.Reliquia.TopeCura * parte / Botin.Tipos[7].numeros.cura
+	a.porCurar = math.min(porSegundo * 3, a.porCurar + (ahora - a.porCurarDesde) * porSegundo)
+	a.porCurarDesde = ahora
+	local cura = math.min(a.porCurar, dano * parte)
+	a.porCurar -= cura
+	a.curar(cura)
+end
+
 -- Un golpe directo. Devuelve el daño hecho (0 si no se pudo).
 function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): number
 	if not Combate.puedeDanar(a, b) then
@@ -274,15 +301,15 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		end
 		return 0
 	end
-	local rareza = Botin.Rarezas[golpe.rareza] or Botin.Rarezas[1]
 	local entreJugadores = a ~= nil and a.jugador ~= nil and b.jugador ~= nil
-	local ventaja = 1
-	local familia = golpe.familia
+	local ventaja, familia = 1, golpe.familia
+	local info = if familia then Habilidades.Familias[familia] else nil
+	local suya = if familia and info then Botin.de(familia, golpe.rareza) else nil
+	local don = if suya then suya.don else nil
 	if familia then
-		local info = Habilidades.Familias[familia]
 		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
 	end
-	local fuerza, multiplica = golpe.fuerza, rareza.dano
+	local fuerza, multiplica = golpe.fuerza, if suya then suya.dano else 1
 	if entreJugadores then
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
@@ -291,6 +318,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
 	local abierto = ahora < (b.abierto or 0)
 	dano *= if abierto then Config.Jefe.Abierto else 1
+	dano *= if don and b.pesado then 1 + don.jefes else 1
 	dano = math.max(1, math.floor(dano + 0.5))
 	if a and a.pesado and b.jugador then -- dos golpes de un jefe encimados cuentan como el más fuerte, no como la suma: un error se paga una vez
 		local antes = if ahora < b.encimaHasta then b.encima else 0
@@ -311,21 +339,25 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		end
 		a.peleando, b.peleando = ahora, ahora
 	end
-	if rareza.quema > 0 or golpe.efecto == "quemar" then
-		local porSegundo = if golpe.efecto == "quemar" then 4 + rareza.quema else rareza.quema
-		-- la de tus ataques dura lo que diga cada uno (y su rework); la de una reliquia infernal y la de los enemigos, 3 segundos
-		local dura = if golpe.efecto == "quemar" and golpe.duracion and a and a.jugador then golpe.duracion else 3
-		b.arde = math.max(b.arde, ahora + dura)
-		b.ardeDano = porSegundo * (if entreJugadores then Config.PvP.Dano else 1)
+	if golpe.efecto == "quemar" then
+		-- la de tus ataques crece con tu fuerza y dura lo que diga cada uno (y su rework); la de los enemigos, 3 segundos
+		local mia = a ~= nil and a.jugador ~= nil
+		b.arde = math.max(b.arde, ahora + (if mia and golpe.duracion then golpe.duracion else 3))
+		b.ardeDano = 4 * (if mia then multiplica * fuerza else 1) * (if entreJugadores then Config.PvP.Dano else 1)
 		b.ardeDe, b.ardeCon = a, familia
+	end
+	if a and don and familia and don.quema > 0 then
+		dejarBrasas(a, b, dano * don.quema, familia)
 	end
 	aplicarEfecto(b, pos, golpe, entreJugadores)
 	if golpe.frena and not b.pesado then
 		b.lento = math.max(b.lento, ahora + golpe.frena)
 	end
-	local roba = rareza.robaVida + (golpe.roba or 0)
-	if a and roba > 0 then
-		a.curar(dano * roba)
+	if a and golpe.roba then
+		a.curar(dano * golpe.roba)
+	end
+	if a and don and don.cura > 0 then
+		bendecir(a, dano, don.cura)
 	end
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
@@ -427,7 +459,7 @@ end
 -- `combo`: qué golpe seguido es (1 a 4), sólo para el básico.
 function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: number, fuerza: number, direccion: Vector3, punto: Vector3, rework: number, combo: number?)
 	local f = Habilidades.Familias[familia]
-	local h: Habilidad = Habilidades.con(f.habilidades[indice], rework)
+	local h: Habilidad = Botin.con(familia, f.habilidades[indice], rareza, rework)
 	local origen = a.posicion()
 	if not origen then
 		return
@@ -440,7 +472,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	local gracia = if indice == 1 and a.jugador then Config.Golpe.Gracia else 0
 	local cerca = false
 	if indice == 1 and f.cerca then
-		local golpeDeCerca = Habilidades.con(f.cerca, rework)
+		local golpeDeCerca = Botin.con(familia, f.cerca, rareza, rework)
 		if alAlcance(a, origen, direccion, golpeDeCerca.alcance * area + 1) then
 			h, cerca = golpeDeCerca, true
 		end
@@ -604,11 +636,31 @@ function Combate.iniciar(mapa: Folder)
 				return lista
 			end)() do
 				local pos = b.posicion()
-				if pos and ahora < b.arde and ahora >= (b.cerrado or 0) and Combate.puedeDanar(b.ardeDe, b) then
-					local dano = math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5))
+				if not pos then
+					table.clear(b.brasas)
+					continue
+				end
+				local function quemar(dano: number, de: Entidad?, con: string?)
 					b.golpeado = ahora
 					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
-					b.quitarVida(dano, b.ardeDe, "Fuego", b.ardeCon)
+					b.quitarVida(dano, de, "Fuego", con)
+				end
+				if ahora < (b.cerrado or 0) then
+					continue -- cubierto no le entra nada: las brasas esperan
+				end
+				if ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
+					quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5)), b.ardeDe, b.ardeCon)
+				end
+				for de, x in table.clone(b.brasas) do
+					-- lo que falta, repartido entre los segundos que quedan: al final siempre quemó lo que tenía que quemar
+					local dano = math.floor(x.falta / math.max(1, math.ceil(x.hasta - ahora)) + 0.5)
+					x.falta -= dano
+					if ahora >= x.hasta or x.falta < 0.5 then
+						b.brasas[de] = nil
+					end
+					if dano >= 1 and b.posicion() and Combate.puedeDanar(de, b) then
+						quemar(dano, de, x.con)
+					end
 				end
 			end
 		end
