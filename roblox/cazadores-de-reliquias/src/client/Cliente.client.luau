@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserGameSettings = UserSettings():GetService("UserGameSettings")
@@ -36,6 +37,7 @@ local Espiritu = require(script.Parent:WaitForChild("Espiritu"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
+local Carga = require(script.Parent:WaitForChild("Carga"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -1358,6 +1360,7 @@ Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Paisaje.iniciar()
+Carga.iniciar(contexto)
 task.spawn(Divino.iniciar)
 task.delay(5, function()
 	local prueba = yo:GetAttribute("Prueba") -- sólo lo tiene quien hizo el juego (ver server/Pruebas)
@@ -1559,6 +1562,33 @@ task.spawn(function()
 			figuras = van
 			warn(`[Testigo] figuras gigantes: {van}`)
 		end
+	end
+end)
+
+-- En qué se le va la memoria a este aparato: la de los celulares es poca, y así se sabe qué conviene aligerar.
+type Gasto = { que: string, mb: number }
+task.spawn(function()
+	for _, espera in { 40, 80, 120, 180, 240, 300, 300, 300 } do
+		task.wait(espera)
+		local lista: { Gasto } = {}
+		if Stats.MemoryTrackingEnabled then
+			for _, que in Enum.DeveloperMemoryTag:GetEnumItems() do
+				local mb = Stats:GetMemoryUsageMbForTag(que)
+				if mb >= 10 then
+					table.insert(lista, { que = que.Name, mb = mb })
+				end
+			end
+		end
+		table.sort(lista, function(a: Gasto, b: Gasto)
+			return a.mb > b.mb
+		end)
+		local dice = {}
+		for i, x in lista do
+			if i <= 9 then
+				table.insert(dice, `{x.que} {math.round(x.mb)}`)
+			end
+		end
+		warn(`[Testigo] memoria: {math.round(Stats:GetTotalMemoryUsageMb())} MB ({table.concat(dice, ", ")})`)
 	end
 end)
 

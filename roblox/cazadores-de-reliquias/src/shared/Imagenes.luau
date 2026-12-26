@@ -1,6 +1,7 @@
 --!strict
 -- Imágenes propias de pixel art (cielos, fuego, humo…), por su nombre. Los números no están en el código: se ponen al publicar
 -- (herramientas/imagenes.py) y el servidor los anota al encender. La que falte devuelve nil y quien la pidió usa algo de fábrica.
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Hojas = require(script.Parent:WaitForChild("Hojas"))
 
@@ -18,6 +19,12 @@ function Imagenes.anotar(ids: { [string]: unknown })
 	end
 	f.Parent = ReplicatedStorage
 	nota = f
+	local primero = Instance.new("Folder") -- las de la portada viajan antes que nadie (src/primero/Portada)
+	primero.Name = "Imagenes"
+	for _, nombre in { "Portada", "PortadaTitulo" } do
+		primero:SetAttribute(nombre, f:GetAttribute(nombre))
+	end
+	primero.Parent = ReplicatedFirst
 end
 
 function Imagenes.de(nombre: string): string?

@@ -229,11 +229,11 @@ Rayo.ataques = {
 			for i = 1, 2 do
 				quebrada(puno(i), frente + ARRIBA * 30, 7, d.color2, 0.45, 0.05, 4)
 			end
-			E.muralla(pie, d.dir, r * 1.5, 26, 4 + d.rework, 1.2)
+			E.muralla(pie, d.dir, r * 1.5, 26, 5, 1.2)
 		end
 		E.estalla(frente, r * 0.72, d.color, ORO, 0.95)
-		for i = 1, 6 + d.rework do -- corona de rayos en la orilla
-			local a = a0 + (i / (6 + d.rework) - 0.58) * 4.4
+		for i = 1, 6 do -- corona de rayos en la orilla
+			local a = a0 + (i / 6 - 0.58) * 4.4
 			task.delay(i * 0.025, E.columna, s + V(math.cos(a), 0, math.sin(a)) * r * 0.88, azar:NextNumber(12, 16), 0.8)
 		end
 		sonido("explosion", s, 0.9, 1.4)

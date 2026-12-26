@@ -270,31 +270,37 @@ function Plantillas.iniciar()
 	carpeta.Name = "Cuerpos"
 	carpeta.Parent = ReplicatedStorage
 	local ids = numeros("Modelos")
+	-- Llegó, o ya se sabe que no va a llegar: así ninguna pantalla se queda esperándolo (Paisaje.recibir).
+	local function entregar(nombre: string, m: Model?)
+		if m then
+			m.Parent = carpeta
+		else
+			carpeta:SetAttribute("Sin_" .. nombre, true)
+		end
+	end
 	-- `alto` nil = como se esculpió
 	local function traer(nombre: string, alto: number?)
 		local id = ids[nombre]
 		if type(id) == "number" then
 			task.spawn(function()
-				local m = propio(nombre, id, alto)
-				if m then
-					m.Parent = carpeta
-				end
+				entregar(nombre, propio(nombre, id, alto))
 			end)
+		else
+			entregar(nombre, nil)
 		end
 	end
 	for tipo, info in Config.Enemigos do
 		local id, prestado = ids[tipo], CHICOS[tipo]
 		if type(id) ~= "number" and not prestado then
-			continue -- sólo tiene cuerpo de bloques
+			entregar(tipo, nil) -- sólo tiene cuerpo de bloques
+			continue
 		end
 		task.spawn(function()
 			local m = if type(id) == "number" then propio(tipo, id, info.altura) else nil
 			if not m and prestado then
 				m = personaje(tipo, prestado.cuerpo, prestado.arma, info.altura)
 			end
-			if m then
-				m.Parent = carpeta
-			end
+			entregar(tipo, m)
 		end)
 	end
 	for tipo in Config.Cofres do

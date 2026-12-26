@@ -331,8 +331,8 @@ local function vestir(...)
 	for _, c in M.CIELOS or {} do
 		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
 	end
-	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud" } do table.insert(imagenes, n) end -- el menú
-	table.move(iconos(), 1, 15, #imagenes + 1, imagenes)
+	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud", "Portada", "PortadaTitulo" } do table.insert(imagenes, n) end -- las pantallas
+	for _, n in iconos() do table.insert(imagenes, n) end
 	table.move(M.EFECTOS or {}, 1, #(M.EFECTOS or {}), #imagenes + 1, imagenes)
 	M.ponerModelos(kits)
 	M.ponerImagenes(imagenes)

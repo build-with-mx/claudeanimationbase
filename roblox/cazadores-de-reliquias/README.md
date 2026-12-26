@@ -59,6 +59,10 @@ En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox 
 
 El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre quedan encima: por eso el juego deja libres esos lugares y los esconde mientras el menú está abierto.
 
+### Al entrar
+
+Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título, una barra que avanza con lo que ya llegó y un consejo que va cambiando. Se abre sola, como una reja de piedra, en cuanto el refugio está vestido. Si algo tarda, a los 5 segundos avisa que ya se puede entrar con un toque; a los 18 entra solo, y nunca dura más de un minuto. Mientras se ve, los toques y las teclas no hacen nada en el juego.
+
 ### Una pantalla que no estorba
 
 - La **misión** se lee completa unos segundos cuando cambia y luego se dobla en un pergamino junto a los botones de Roblox; se toca para volver a leerla.
@@ -69,7 +73,7 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 
 Todo está dibujado en **pixel art**: botones, barras, recuadros, avisos, letreros y números de daño (con una flecha verde si tu elemento le gana al suyo y una gris si pierde). Sólo hay dos letras: la de pixeles para lo corto y una angosta para lo que hay que leer. Lo único que se queda como lo pone Roblox es la barra de objetos, el botón de saltar, el chat y la lista de jugadores.
 
-Lo prueban `pruebas/pantalla.luau`, `pruebas/letreros.luau`, `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.luau` lo dibuja en el tamaño de un celular de verdad, con su muesca.
+Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau`, `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.luau` lo dibuja en el tamaño de un celular de verdad, con su muesca.
 
 ## El mundo
 
@@ -434,6 +438,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté. A quien hizo el juego le pide todas al entrar: Roblox tarda horas en preparar cada una la primera vez que la pide un tipo de aparato, así que después de publicar modelos nuevos conviene entrar un minuto desde un celular y desde una computadora |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Sellos.luau` | La Puerta de los Ocho Sellos: enciende el de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
+| `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada; `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
 | `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |
 | `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos` y un archivo por pestaña |
@@ -467,7 +472,7 @@ python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/mu
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, y que desde el refugio se llega caminando a cada lugar del mapa.
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, y que desde el refugio se llega caminando a cada lugar del mapa.
 
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 

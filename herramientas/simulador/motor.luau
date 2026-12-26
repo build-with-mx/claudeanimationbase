@@ -296,8 +296,12 @@ function RandomMT:NextUnitVector()
 end
 
 local enums = {}
+M.itemsDe = { DeveloperMemoryTag = { "Instances", "LuaHeap", "GraphicsMeshParts", "GraphicsTexture", "Sounds", "Gui" } }
 local Enum = setmetatable({}, { __index = function(_, tipo)
 	enums[tipo] = enums[tipo] or setmetatable({}, { __index = function(t, k)
+		if k == "GetEnumItems" then -- sólo de los que el juego recorre
+			return function() local r = {} for _, n in (M.itemsDe[tipo] or {}) do table.insert(r, enums[tipo][n]) end return r end
+		end
 		local item = setmetatable({ Name = k, Value = 200, EnumType = tipo }, { __type = "EnumItem", __tostring = function() return "Enum." .. tipo .. "." .. k end })
 		rawset(t, k, item)
 		return item
@@ -450,7 +454,7 @@ local PADRES = {
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
 	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
-	"InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "MessageOut",
+	"Loaded", "Destroying", "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "MessageOut",
 	"PromptShown", "PromptHidden", "PromptButtonHoldBegan", "PromptButtonHoldEnded", "TriggerEnded", "PromptTriggered", "PromptTriggerEnded" } do
 	SENALES[s] = true
 end
@@ -814,6 +818,8 @@ function I:Destroy()
 		self.d.oculto[lado] = true
 		return
 	end
+	local x = self.d.sen.Destroying
+	if x then if self.d.lado then x:FireAqui() else x:Fire() end end
 	self:ClearAllChildren()
 	ponerPadre(self, nil)
 	self.d.muerto = true
@@ -979,14 +985,19 @@ terreno.Parent = workspace
 local camara = crear("Camera")
 camara.d.p.ViewportSize = v2(1280, 720)
 workspace.d.p.CurrentCamera, workspace.d.p.Gravity = camara, 196.2
-for _, s in { "ReplicatedStorage", "ServerScriptService", "ServerStorage", "InsertService", "StarterPlayer", "Lighting", "SoundService", "GuiService", "MaterialService" } do servicio(s) end
+for _, s in { "ReplicatedStorage", "ServerScriptService", "ServerStorage", "InsertService", "StarterPlayer", "Lighting", "SoundService", "GuiService", "MaterialService", "ReplicatedFirst" } do servicio(s) end
 -- Los materiales propios que pone nube.py al publicar: M.texturas = { Slate = true, … }
 M.texturas = {}
 met.MaterialService = { GetMaterialVariant = function(_, material, nombre) return if nombre == "Pixel" and M.texturas[material.Name] then {} else nil end }
 met.DataModel = {
 	GetService = function(_, n) return servicios[n] or error("Servicio sin imitar: " .. n) end,
 	BindToClose = function(_, f) M.alCerrar = f end,
+	IsLoaded = function() return not M.cargando end,
 }
+-- La portada (ReplicatedFirst) corre antes que lo demás. M.cargando = true: el juego todavía no termina de llegar; M.llego() avisa que ya.
+function M.llego() M.cargando = false senalDe(game.d, "Loaded"):Fire() end
+M.sinRoblox = {} -- quién ya quitó la pantalla de carga de Roblox
+met.ReplicatedFirst = { RemoveDefaultLoadingScreen = function() M.sinRoblox[lado] = T end }
 game.d.p.JobId = "servidor-1"
 -- De quién es el juego: en las pruebas nadie tiene ese número, salvo quien entre con M.entrar(nombre, M.DUENO).
 M.DUENO = 777001
@@ -1029,7 +1040,7 @@ met.TweenService = { Create = function(_, o, info, meta)
 				end
 			end
 		end
-		table.insert(animando, { o = o, meta = meta, desde = desde, t0 = T, dur = math.max(info.t, 1e-6), dir = info.dir, estilo = info.estilo, tw = tw, lado = lado })
+		table.insert(animando, { o = o, meta = meta, desde = desde, t0 = T + (info.espera or 0), dur = math.max(info.t, 1e-6), dir = info.dir, estilo = info.estilo, tw = tw, lado = lado })
 	end
 	function tw.Cancel() tw.vivo = false end
 	return tw
@@ -1119,13 +1130,17 @@ function M.llega(id, estado)
 end
 M.pedidos = {} -- cuántas veces se pidió cada contenido suelto
 met.ContentProvider = {
-	PreloadAsync = function(_, lista)
+	PreloadAsync = function(_, lista, cada)
 		M.precargados += #lista
 		task.wait(0.5)
 		for _, x in lista do
 			if type(x) == "string" then
 				M.pedidos[x] = (M.pedidos[x] or 0) + 1
 				if M.alPedir then M.alPedir(x, M.pedidos[x]) end
+			end
+			if cada then
+				local id = if type(x) == "string" then x elseif x:IsA("ImageLabel") then x.Image else ""
+				cada(id, Enum.AssetFetchStatus[M.llegaron[id] or "Success"])
 			end
 		end
 	end,
@@ -1147,6 +1162,8 @@ met.CollectionService = {
 		return oyenMarca[marca]
 	end,
 }
+servicio("Stats").MemoryTrackingEnabled = true
+met.Stats = { GetTotalMemoryUsageMb = function() return 900 end, GetMemoryUsageMbForTag = function(_, que) return 4 * #que.Name end }
 servicio("LogService")
 M.dicho = {} -- lo que ya salió en la consola antes de que alguien escuchara
 met.LogService = { GetLogHistory = function() return table.clone(M.dicho) end }
@@ -1627,7 +1644,7 @@ local function entorno(script)
 		Vector2 = { new = v2, zero = v2(0, 0) }, UDim = { new = ud }, UDim2 = UDim2, Random = { new = azarNuevo },
 		Instance = { new = function(c) return crear(c) end },
 		RaycastParams = { new = function() return {} end }, ColorSequenceKeypoint = datos("ColorSequenceKeypoint"),
-		TweenInfo = { new = function(t, estilo, dir) return { t = t or 1, estilo = estilo, dir = dir } end },
+		TweenInfo = { new = function(t, estilo, dir, _, _, espera) return { t = t or 1, estilo = estilo, dir = dir, espera = espera } end },
 		Rect = { new = function(x0, y0, x1, y1) return { Min = v2(x0, y0), Max = v2(x1, y1) } end },
 		Font = { new = function(familia, peso) return { Family = familia, Weight = peso } end, fromEnum = function(e) return { Family = e.Name } end },
 		ColorSequence = datos("ColorSequence"), NumberSequence = datos("NumberSequence"), NumberSequenceKeypoint = datos("NumberSequenceKeypoint"), NumberRange = NumberRange,
@@ -1714,6 +1731,9 @@ function M.entrar(nombre, userId)
 	j.d.zoom = 13
 	j.d.p.CameraMinZoomDistance, j.d.p.CameraMaxZoomDistance = servicios.StarterPlayer.CameraMinZoomDistance, servicios.StarterPlayer.CameraMaxZoomDistance
 	j.d.camara.d.lado = j
+	if not M.sinPortada then
+		for _, x in servicios.ReplicatedFirst:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
+	end
 	lanzarEn("servidor", function() senalDe(Players.d, "PlayerAdded"):Fire(j) end)
 	for _, x in ps:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
 	return j
@@ -1757,7 +1777,8 @@ end
 -- (ContextActionService:BindActivate, para usar herramientas) y se lo tragan.
 function M.tecla(j, tecla)
 	local grupos, hechos = {}, {}
-	local avisoDirecto = { KeyCode = Enum.KeyCode[tecla] }
+	local de = if string.find(tecla, "^Button") or string.find(tecla, "^DPad") then "Gamepad1" elseif string.find(tecla, "^Mouse") then "MouseButton1" else "Keyboard"
+	local avisoDirecto = { KeyCode = Enum.KeyCode[tecla], UserInputType = Enum.UserInputType[de] }
 	M.lanzarEn(j, function() servicios.UserInputService.InputBegan:FireAqui(avisoDirecto, false) end)
 	task.delay(0.03, function() M.lanzarEn(j, function() servicios.UserInputService.InputEnded:FireAqui(avisoDirecto, false) end) end)
 	if tecla == "ButtonR2" then return hechos end
@@ -2233,7 +2254,7 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 					corte = if modo == "Slice" then { sc.Min.X, sc.Min.Y, sc.Max.X, sc.Max.Y, g.SliceScale * esc } else false,
 					mosaico = if modo == "Tile" then { g.TileSize.X.Scale * w + g.TileSize.X.Offset * esc, g.TileSize.Y.Scale * h + g.TileSize.Y.Offset * esc } else false,
 					tinte = if tinte.R < 0.995 or tinte.G < 0.995 or tinte.B < 0.995 then { math.floor(tinte.R * 255), math.floor(tinte.G * 255), math.floor(tinte.B * 255) } else false,
-					estira = modo == "Stretch", giro = g.Rotation, grad = if gr then degradado(gr) else false })
+					estira = modo == "Stretch", llena = modo == "Crop", giro = g.Rotation, grad = if gr then degradado(gr) else false })
 			end
 		elseif not fuera and g.d.clase == "ImageLabel" and g.Image ~= "" then -- el dibujo de un botón del mando
 			table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", t = string.match(g.Image, "xbox(%w+)") or "?", max = h * 0.5, bg = { 245, 245, 245, 1 }, tc = { 20, 20, 20, 1 }, r = w / 2, b = false, izq = false, p = 0.1, nombre = g.Name, z = g.ZIndex })

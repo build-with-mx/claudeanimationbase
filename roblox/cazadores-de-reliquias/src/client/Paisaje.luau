@@ -112,6 +112,10 @@ Paisaje.ocultar = ocultar
 
 -- ===== De a poquito =====
 local RATO = if UserInputService.TouchEnabled then 0.003 else 0.004 -- segundos por cuadro
+local prisa = 1
+function Paisaje.prisa(si: boolean) -- detrás de la portada nadie ve los tropezones
+	prisa = if si then 5 else 1
+end
 type Fila = { [number]: () -> (), va: number }
 local pendientes: Fila = { va = 1 }
 local urgentes: Fila = { va = 1 } -- lo del lugar apartado al que vas
@@ -130,7 +134,7 @@ end
 local function avanzar()
 	local inicio = os.clock()
 	gastar(urgentes, inicio + (if apartes[aqui] then RATO * 3 else RATO)) -- si ya estás ahí, que no lo veas a medio vestir
-	gastar(pendientes, inicio + RATO)
+	gastar(pendientes, inicio + RATO * prisa)
 end
 local function luego(f: () -> ())
 	table.insert(pendientes, f)
@@ -991,7 +995,17 @@ end
 -- Espera un juego de piezas completo. nil si esta copia del juego no lo trae.
 function Paisaje.recibir(nombre: string): Model?
 	local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos", 60)
-	local m = cuerpos and cuerpos:WaitForChild(nombre, 120)
+	if not cuerpos then
+		return nil
+	end
+	local m = cuerpos:FindFirstChild(nombre)
+	for _ = 1, 600 do -- dos minutos, o hasta que el servidor avise que no lo trae
+		if m or cuerpos:GetAttribute("Sin_" .. nombre) then
+			break
+		end
+		task.wait(0.2)
+		m = cuerpos:FindFirstChild(nombre)
+	end
 	if not m or not m:IsA("Model") then
 		return nil
 	end
@@ -999,6 +1013,21 @@ function Paisaje.recibir(nombre: string): Model?
 		task.wait(0.2)
 	end
 	return m
+end
+
+-- Cuánto lleva vestido lo que se ve desde el refugio, de 0 a 1.
+local DEL_REFUGIO = { "Riscos", "Ruinas", "Plantas" }
+local alistados: { [string]: boolean } = {}
+function Paisaje.vestido(): number
+	local n = 0
+	for _, nombre in DEL_REFUGIO do
+		if alistados[nombre] then
+			n += 1
+		end
+	end
+	local cola = #pendientes
+	local va = n / #DEL_REFUGIO * 0.5
+	return if n == #DEL_REFUGIO then va + 0.5 * (if cola == 0 then 1 else math.min(0.98, (pendientes.va - 1) / cola)) else va
 end
 
 function Paisaje.iniciar()
@@ -1033,6 +1062,7 @@ function Paisaje.iniciar()
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then
+					alistados[nombre] = true -- esta copia no lo trae: no hay nada que esperar
 					return
 				end
 				alistar(kit)
@@ -1045,6 +1075,7 @@ function Paisaje.iniciar()
 				elseif nombre == "Plantas" then
 					sembrar(sitios)
 				end
+				alistados[nombre] = true
 			end)
 		end
 	end)
