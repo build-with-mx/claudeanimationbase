@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
@@ -25,7 +26,7 @@ export type Estado = {
 	modo: string, -- lo que lleva en la mano: "arma", "poder", "objeto" o "" (nada)
 	enMano: string, -- objeto en la mano
 	pocas: boolean, -- su barra sólo enseña 3 casillas (celular)
-	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
+	recargas: { [string]: number }, -- "Espada2" (o "Basico") -> os.clock() en que vuelve a estar lista
 	combo: { familia: string, van: number, hasta: number }, -- golpes seguidos: con qué, cuántos y hasta cuándo sigue la cadena
 	contra: number, -- hasta cuándo su siguiente golpe es directamente el remate (hizo una esquiva justa)
 	ultima: { [string]: number }, -- límite de frecuencia por acción
@@ -81,16 +82,23 @@ local function humanoide(j: Player): Humanoid?
 	return if c then c:FindFirstChildOfClass("Humanoid") else nil
 end
 
-function Jugadores.posicion(j: Player): Vector3?
+-- ¿Es un punto de este mundo? Un tramposo puede mandar NaN, infinito o números tan grandes que se desbordan al medirlos.
+local function deVerdad(p: Vector3): boolean
+	return math.isfinite(p.X + p.Y + p.Z) and math.max(math.abs(p.X), math.abs(p.Y), math.abs(p.Z)) < 1e5
+end
+
+local function raizViva(j: Player): BasePart?
 	local e, c, h = estados[j], j.Character, humanoide(j)
 	local r = if c then c:FindFirstChild("HumanoidRootPart") else nil
-	if e and not e.muerto and h and h.Health > 0 and r and r:IsA("BasePart") then
-		local p = r.Position
-		if math.isfinite(p.X + p.Y + p.Z) then -- un tramposo puede mandar una posición imposible (NaN)
-			return p
-		end
-	end
-	return nil
+	return if e and not e.muerto and h and h.Health > 0 and r and r:IsA("BasePart") then r else nil
+end
+-- Está vivo, aunque su cuerpo ande en una posición imposible.
+function Jugadores.vivo(j: Player): boolean
+	return raizViva(j) ~= nil
+end
+function Jugadores.posicion(j: Player): Vector3?
+	local r = raizViva(j)
+	return if r and deVerdad(r.Position) then r.Position else nil
 end
 
 local MARGEN = 200 -- lo más que alguien se puede mover de golpe (ver `vigilar`)
@@ -774,6 +782,16 @@ local function firme(personaje: Model)
 	end
 end
 
+local function caer(e: Estado, personaje: Model, h: Humanoid)
+	local r = personaje:FindFirstChild("HumanoidRootPart")
+	if r and r:IsA("BasePart") and deVerdad(r.Position) then
+		detener(h, r)
+		Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position })
+	end
+	firme(personaje)
+	task.delay(0.1, firme, personaje) -- por si Roblox suelta el cuerpo después de avisar
+end
+
 -- ===== Aparecer =====
 -- Runa de Ceniza: si un enemigo o el fuego te iba a vencer (nunca otro jugador), te levantas en vez de caer.
 local function renacer(e: Estado, h: Humanoid, atacante: Combate.Entidad?): boolean
@@ -820,6 +838,9 @@ Jugadores.crearPersonaje = crearPersonaje
 local function alAparecer(e: Estado, personaje: Model)
 	local h = personaje:WaitForChild("Humanoid", 10)
 	if not (h and h:IsA("Humanoid")) then
+		if estados[e.jugador] == e and e.jugador.Character == personaje then
+			crearPersonaje(e.jugador) -- llegó sin cuerpo: otro
+		end
 		return
 	end
 	e.muerto = false
@@ -860,14 +881,8 @@ local function alAparecer(e: Estado, personaje: Model)
 	end)
 	h.Died:Once(function()
 		e.muerto = true
-		local r = personaje:FindFirstChild("HumanoidRootPart")
-		if r and r:IsA("BasePart") then
-			detener(h, r)
-			Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position })
-		end
-		firme(personaje)
-		task.delay(0.1, firme, personaje) -- por si Roblox suelta el cuerpo después de avisar
-		derrotaPvP(e)
+		Firme.hacer(caer, e, personaje, h) -- falle lo que falle, al rato reaparece
+		Firme.hacer(derrotaPvP, e)
 		task.wait(Config.Jugador.Reaparece)
 		local j = e.jugador
 		if estados[j] == e and j.Character == personaje then
@@ -1110,7 +1125,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	if not e or type(familia) ~= "string" or type(indice) ~= "number" or indice % 1 ~= 0 or indice < 1 or indice > 4 or typeof(apunta) ~= "Vector3" then
 		return
 	end
-	if not (math.isfinite(apunta.X) and math.isfinite(apunta.Y) and math.isfinite(apunta.Z)) then
+	if not deVerdad(apunta) then
 		return
 	end
 	local p = e.partida
@@ -1118,7 +1133,8 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	if not rareza then
 		return
 	end
-	local id = familia .. indice
+	-- El golpe básico lleva un solo ritmo, traigas lo que traigas en la mano: cambiar entre arma y poder no da golpes de más.
+	local id = if indice == 1 then "Basico" else familia .. indice
 	local function noSalio()
 		if Jugadores.permitir(e, "NoSalio" .. id, 0.05) then -- un freno por ataque: tras un atorón llegan varios juntos
 			Remotos.NoSalio:FireClient(j, id)
@@ -1278,7 +1294,7 @@ end
 local function pasoVeloz(j: Player, punto: unknown)
 	local e, pos, h = estados[j], Jugadores.posicion(j), humanoide(j)
 	local P = Config.PasoVeloz
-	if not e or not pos or not h or typeof(punto) ~= "Vector3" or not math.isfinite(punto.X + punto.Y + punto.Z) or e.partida.nivel < P.Nivel then
+	if not e or not pos or not h or typeof(punto) ~= "Vector3" or not deVerdad(punto) or e.partida.nivel < P.Nivel then
 		return
 	end
 	local ahora = os.clock()
@@ -1380,10 +1396,25 @@ end
 -- Si alguien se teletransporta con trampas, vuelve a donde estaba. Corriendo, esquivando y embistiendo no se pasa de 60 por
 -- segundo: cada segundo se ganan 70 de margen y se juntan hasta 200. Así se perdona una conexión que se congela 7 segundos,
 -- pero nadie viaja a saltos.
+local PERDIDO = 4 -- segundos
 local function vigilar(e: Estado)
 	local pos = Jugadores.posicion(e.jugador)
 	local antes = e.ultimaPos
 	if not pos then
+		-- No ha caído, pero su cuerpo no está en ningún lado: se le rompió, o hace trampa para que nadie le pegue. Cae y reaparece.
+		if not e.muerto then
+			e.sospechas += 1
+			if e.sospechas >= PERDIDO then
+				e.sospechas = 0
+				local h = humanoide(e.jugador)
+				if h and h.Health > 0 then
+					h.Health = 0
+				else
+					e.muerto = true
+					task.spawn(crearPersonaje, e.jugador)
+				end
+			end
+		end
 		return
 	end
 	e.margen = math.min(MARGEN, e.margen + 70)
@@ -1438,29 +1469,20 @@ function Jugadores.iniciar()
 		end
 	end)
 
-	task.spawn(function()
-		while true do
-			local dt = task.wait(0.1)
-			for _, e in estados do
-				ticRapido(e, dt)
-			end
+	Firme.cada(0.1, function(dt)
+		for _, e in estados do
+			Firme.hacer(ticRapido, e, dt)
 		end
 	end)
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			for _, e in estados do
-				vigilar(e)
-			end
+	Firme.cada(1, function()
+		for _, e in estados do
+			Firme.hacer(vigilar, e)
 		end
 	end)
-	task.spawn(function()
-		while true do
-			task.wait(90)
-			for j, e in estados do
-				if e.puedeGuardar then
-					task.spawn(Datos.guardar, j.UserId, e.partida, false)
-				end
+	Firme.cada(90, function()
+		for j, e in estados do
+			if e.puedeGuardar then
+				task.spawn(Datos.guardar, j.UserId, e.partida, false)
 			end
 		end
 	end)

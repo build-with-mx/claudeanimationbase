@@ -1,6 +1,7 @@
 --!strict
--- Las salas de los jefes que están en el mapa, armadas con sus piezas de pixel art. Cada traje cubre de una vez una pared, un piso o un techo
+-- Las salas de los jefes armadas con sus piezas de pixel art. Cada traje cubre de una vez una pared, un piso o un techo
 -- enteros: así el servidor no manda una marca por cada pieza. Los bloques que chocan los pone él (EscenarioTumba, EscenarioGuerra). Lo usa Paisaje.
+local RunService = game:GetService("RunService")
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
 
 local Salas = {}
@@ -8,6 +9,7 @@ local V = Vector3.new
 local UNO = Vector3.one
 export type Traje = { con: string, hacer: (cf: CFrame, mas: Vector3, luz: Color3?, suerte: Random, suyas: { BasePart }) -> () }
 type Pon = (nombre: string, lugar: CFrame, escala: Vector3?, sombra: boolean?) -> ()
+type Flota = { p: BasePart, en: CFrame, fase: number, sube: number, gira: number }
 
 -- Los muros miran hacia su -Z: a cuántos grados queda cada pared vista desde adentro.
 local FONDO, FRENTE = 180, 0
@@ -173,6 +175,55 @@ function Salas.trajes(poner: Terreno.Poner): { [string]: Traje }
 			pon(if (i + mas.Z) % 4 == 2 then "MurallaFB" else "MurallaF", en((i - (n + 1) / 2) * mas.X / n, -1, 0, 180), V(mas.X / n / 20, (mas.Y + 2) / 48, 1), true)
 		end
 	end)
+
+	-- ===== La cima de Alba ===== (la columnata, los caballeros, las espadas y la puerta son de una sola pieza; aquí, el piso, la torre y el cielo)
+	traje("CimaAlba", "SueloAlba", function(pon)
+		pon("SueloAlba", en(0, -0.2, 0, 0))
+		for lado = 0, 3 do -- el cuerpo de la torre, que se pierde en las nubes
+			for i = -1.5, 1.5 do
+				pon("TorreAlba", CFrame.Angles(0, math.rad(lado * 90), 0) * en(i * 33, -0.3, 66.4, 180))
+			end
+		end
+		pon("AlaAlbaA", en(46, 0, -76, FONDO), nil, true) -- entre las dos alas sale el sol
+		pon("AlaAlbaB", en(-46, 0, -76, FONDO), nil, true)
+		local azar = Random.new(12)
+		for _ = 1, 44 do -- pasto y flores en las esquinas, donde se levantaron las losas
+			local a = math.rad(azar:NextInteger(0, 3) * 90 + 45 + azar:NextNumber(-24, 24))
+			local r = azar:NextNumber(57, 80)
+			local x, z = math.sin(a) * r, math.cos(a) * r
+			if math.max(math.abs(x), math.abs(z)) < 64 and math.max(math.abs(math.abs(x) - 59), math.abs(math.abs(z) - 59)) > 6 then -- ni en la columna ni en el aire
+				pon(if azar:NextNumber() < 0.6 then "MataAlbaA" else "MataAlbaB", en(x, 0, z, azar:NextInteger(0, 3) * 90), UNO * azar:NextNumber(0.9, 1.35))
+			end
+		end
+	end)
+	-- Lo que flota alrededor: pedazos de la torre que suben y bajan, y nubes que le dan la vuelta muy despacio.
+	trajes.CieloAlba = { con = "NubeAlbaA", hacer = function(cf: CFrame, _: Vector3, _: Color3?, _: Random, _: { BasePart })
+		local flotan: { Flota } = {}
+		local function cuelga(nombre: string, donde: CFrame, escala: number, sube: number, gira: number)
+			for _, p in poner(nombre, cf * donde, UNO * escala, nil, nil, true) do
+				table.insert(flotan, { p = p, en = cf:ToObjectSpace(p.CFrame), fase = #flotan * 1.7, sube = sube, gira = gira })
+			end
+		end
+		for i, d in { { -150, -20, -130, 1.6 }, { 170, -10, -60, 1.3 }, { -190, 20, 40, 1.4 }, { 120, -30, 190, 1.9 }, { -90, -34, 210, 1.7 } } do
+			cuelga(if i % 2 == 1 then "TrozoAlbaA" else "TrozoAlbaB", en(d[1], d[2], d[3], d[1]), d[4], 3, 0)
+		end
+		local azar = Random.new(7)
+		for i = 0, 17 do
+			local a, r = math.rad(i * 20 + azar:NextNumber(-6, 6)), azar:NextNumber(102, 150)
+			cuelga(({ "NubeAlbaA", "NubeAlbaB", "NubeAlbaC" })[i % 3 + 1], en(math.sin(a) * r, azar:NextNumber(-17, -9), math.cos(a) * r, math.deg(a)), azar:NextNumber(0.9, 1.5), 1, 0.004)
+		end
+		local toca = 0
+		RunService.Heartbeat:Connect(function()
+			local t = os.clock()
+			if t < toca or #flotan == 0 or not flotan[1].p:IsDescendantOf(workspace) then
+				return -- sólo se mueven mientras alguien está ahí
+			end
+			toca = t + 1 / 20
+			for _, x in flotan do
+				x.p.CFrame = cf * CFrame.Angles(0, t * x.gira % (2 * math.pi), 0) * x.en + V(0, math.sin(t * 0.4 + x.fase) * x.sube, 0)
+			end
+		end)
+	end }
 	return trajes
 end
 

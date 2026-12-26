@@ -118,7 +118,7 @@ M.remoto(a, "Probar", "todo") M.avanzar(4)
 si, falta = completa(p())
 revisar("Con un botón vuelve a tener todo", si and p().antes.monedas == 321 and vivo(a), falta)
 for i = 1, 4 do M.remoto(a, "Usar", p().poder, i, raiz(a).Position + v3(0, 0, -12)) M.avanzar(1.3) end
-revisar("Sus 4 ataques salen", (e.recargas[p().poder .. "1"] or 0) > 0 and (e.recargas[p().poder .. "2"] or 0) > 0 and (e.recargas[p().poder .. "3"] or 0) > 0 and (e.recargas[p().poder .. "4"] or 0) > 0)
+revisar("Sus 4 ataques salen", (e.recargas.Basico or 0) > 0 and (e.recargas[p().poder .. "2"] or 0) > 0 and (e.recargas[p().poder .. "3"] or 0) > 0 and (e.recargas[p().poder .. "4"] or 0) > 0)
 
 -- los demás
 local b = M.entrar("Beto") robot(b) M.avanzar(4)

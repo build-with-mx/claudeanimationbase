@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Aldea = require(Compartido:WaitForChild("Aldea"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Biblioteca = require(script.Parent:WaitForChild("Biblioteca"))
 local Charlas = require(script.Parent:WaitForChild("Charlas"))
@@ -312,36 +313,41 @@ local function regar(v: Vecino)
 	end
 end
 
+local function vivir(v: Vecino, dt: number, cam: CFrame, r: BasePart?, partes: { BasePart }, cfs: { CFrame })
+	local t, m = v.t, v.modelo
+	if not t or not m then
+		return
+	end
+	local hacia = v.suelo.Position - cam.Position
+	local d = hacia.Magnitude
+	local seVe = d < LEJOS
+	if (m.Parent ~= nil) ~= seVe then
+		m.Parent = if seVe then Dibujo.carpeta else nil
+	end
+	if not seVe then
+		return
+	end
+	v.debe += dt
+	if v.debe < (if d > 14 and hacia:Dot(cam.LookVector) < 0 then 0.25 elseif d > 90 then 0.12 elseif d > 55 then 0.06 else 0) then
+		return -- de lejos, o a tu espalda, se mueve menos veces
+	end
+	trabajar(v, t, d)
+	t.mira = if r and (r.Position - v.suelo.Position).Magnitude < ATIENDE then r.Position + V(0, 1.5, 0) else nil
+	Titere.paso(t, v.suelo, 0, v.debe, partes, cfs)
+	v.debe = 0
+	regar(v)
+end
 local function mover(dt: number)
 	local cam, r = workspace.CurrentCamera, miRaiz()
 	if not cam then
 		return
 	end
-	local ojo, vista = cam.CFrame.Position, cam.CFrame.LookVector
 	local partes: { BasePart }, cfs: { CFrame } = {}, {}
 	for _, v in vecinos do
-		local t, m = v.t, v.modelo
-		if not t or not m then
-			continue
+		local n = #partes
+		if not Firme.hacer(vivir, v, dt, cam.CFrame, r, partes, cfs) then
+			Firme.recortar(n, partes, cfs)
 		end
-		local hacia = v.suelo.Position - ojo
-		local d = hacia.Magnitude
-		local seVe = d < LEJOS
-		if (m.Parent ~= nil) ~= seVe then
-			m.Parent = if seVe then Dibujo.carpeta else nil
-		end
-		if not seVe then
-			continue
-		end
-		v.debe += dt
-		if v.debe < (if d > 14 and hacia:Dot(vista) < 0 then 0.25 elseif d > 90 then 0.12 elseif d > 55 then 0.06 else 0) then
-			continue -- de lejos, o a tu espalda, se mueve menos veces
-		end
-		trabajar(v, t, d)
-		t.mira = if r and (r.Position - v.suelo.Position).Magnitude < ATIENDE then r.Position + V(0, 1.5, 0) else nil
-		Titere.paso(t, v.suelo, 0, v.debe, partes, cfs)
-		v.debe = 0
-		regar(v)
 	end
 	if #partes > 0 then
 		workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)

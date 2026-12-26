@@ -1,7 +1,7 @@
 -- El mundo de pixel art: cada bloque marcado se cubre con su pieza, sigue chocando igual, el cielo cambia con la zona y, si algo
 -- no llega, se queda lo de antes.
 local kits = {}
-for _, t in { "Plantas", "Riscos", "Ruinas" } do -- los campamentos no llegan, a propósito
+for _, t in { "Plantas", "Riscos", "Ruinas", "Alborada" } do -- los campamentos no llegan, a propósito
 	if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 end
 M.ponerModelos(kits)
@@ -73,7 +73,7 @@ local function cuelga(cual) return visto(function() local f = paisaje:FindFirstC
 revisar("Los lugares apartados no pesan mientras estás lejos", cuelga("Alba") + cuelga("Fundicion") + cuelga("Nido") + cuelga("Abismo") == 0, `Alba {cuelga("Alba")}, Fundición {cuelga("Fundicion")}, Nido {cuelga("Nido")}, Abismo {cuelga("Abismo")}`)
 teletransportar(j, -176, -470) M.avanzar(3)
 local torre = cuelga("Alba")
-revisar("Al acercarte a la piedra de Alba, su torre se va vistiendo", torre > 60, torre)
+revisar("Al acercarte a la piedra de Alba, su cima se va vistiendo", torre > 60, torre)
 revisar("…y sólo la suya", cuelga("Fundicion") + cuelga("Nido") + cuelga("Abismo") == 0)
 teletransportar(j, 0, 30) M.avanzar(12)
 revisar("Si te alejas un momento, sigue ahí", cuelga("Alba") == torre)

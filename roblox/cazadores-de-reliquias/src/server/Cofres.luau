@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Combate = require(script.Parent.Combate)
 local Jugadores = require(script.Parent.Jugadores)
@@ -55,23 +56,23 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 end
 
 -- Se abren con sólo llegar: ni letrero ni botón que estorbe en el celular.
-function Cofres.iniciar(mapa: Mapa.Datos)
-	task.spawn(function()
-		while true do
-			task.wait(0.15)
-			for _, j in Players:GetPlayers() do
-				local e, pos = Jugadores.estado(j), Jugadores.posicion(j)
-				local antes = if e then e.ultimaPos else nil
-				-- quien se teletransporta con trampas no alcanza a llevarse nada: todavía no pasa la revisión de `vigilar`
-				if e and pos and antes and Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude < 90 then
-					for _, cofre in mapa.cofres do
-						local d = cofre.parte.Position - pos
-						if d.X * d.X + d.Z * d.Z < ALCANCE * ALCANCE and math.abs(d.Y) < 7 then
-							abrir(j, e, cofre)
-						end
-					end
-				end
+local function arrimarse(j: Player, cofres: { Mapa.Cofre })
+	local e, pos = Jugadores.estado(j), Jugadores.posicion(j)
+	local antes = if e then e.ultimaPos else nil
+	-- quien se teletransporta con trampas no alcanza a llevarse nada: todavía no pasa la revisión de `vigilar`
+	if e and pos and antes and Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude < 90 then
+		for _, cofre in cofres do
+			local d = cofre.parte.Position - pos
+			if d.X * d.X + d.Z * d.Z < ALCANCE * ALCANCE and math.abs(d.Y) < 7 then
+				abrir(j, e, cofre)
 			end
+		end
+	end
+end
+function Cofres.iniciar(mapa: Mapa.Datos)
+	Firme.cada(0.15, function()
+		for _, j in Players:GetPlayers() do
+			Firme.hacer(arrimarse, j, mapa.cofres)
 		end
 	end)
 end

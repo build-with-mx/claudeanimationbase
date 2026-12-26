@@ -354,7 +354,8 @@ local function ganadas(f)
 end
 local enemigo = nil
 for x in Combate.entidades do
-	if not x.jugador and x.posicion() and not Config.Enemigos[x.nombre].jefe then enemigo = x break end
+	local suyo = Config.Enemigos[x.nombre] -- los muñecos del patio de práctica no están en la lista
+	if suyo and x.posicion() and not suyo.jefe then enemigo = x break end
 end
 local porEnemigo = ganadas(function() enServidor(function() enemigo.quitarVida(1e9, e.entidad, "Espada") end) end)
 revisar("Escarabajo V: +65% de monedas de los enemigos", porEnemigo == math.floor(Config.Enemigos[enemigo.nombre].monedas * 1.65 + 0.5), `{porEnemigo} por {Config.Enemigos[enemigo.nombre].monedas}`)

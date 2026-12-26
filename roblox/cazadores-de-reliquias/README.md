@@ -45,6 +45,7 @@ Hay **un solo grupo de botones**: el de lo que llevas en la mano, sea arma o pod
 ### Moverse y pelear
 
 - **Combo de cuatro**: el cuarto golpe seguido es un remate: pega 60% más, abarca más y empuja. Los tres primeros frenan un poco al rival. Si pasas 0.75 segundos sin pegar, vuelve a empezar.
+- **Un solo ritmo**: el golpe básico tarda lo mismo aunque cambies entre arma y poder: cambiar de mano no da golpes de más.
 - **Esquivar**: 0.4 segundos sin recibir daño (0.2 contra otra persona). Con la mirada fija se brinca de lado o hacia atrás sin dejar de ver al rival.
 - **Esquiva justa**: si un golpe te pasa justo al empezar a esquivar, tu siguiente golpe es el remate.
 - **Saltos en el aire**: cada uno gasta 10 de energía. Se recuperan al pisar.
@@ -329,7 +330,7 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | Jefe | Escenario | Cómo es |
 |---|---|---|
 | 🗿 Guardián de Piedra | Templo hundido en la selva | De noche, con luna azul: patio de losas sobre agua turquesa, con su cara hecha sello en el centro; al fondo, su rostro de piedra del alto de una torre, entre dos cascadas y dos manos que sostienen el fuego; un templo a cada lado, ídolos, signos turquesa que brillan y raíces enormes que lo abrazan todo |
-| 🌅 Alba, la Espada Viviente | Pedestal del Alba | Lo alto de una torre rota sobre un mar de nubes al amanecer: un sol de oro en el piso, islas que flotan y las espadas de todos los que no pudieron con ella. Sólo se llega despertándola |
+| 🌅 Alba, la Espada Viviente | Pedestal del Alba | La cima de una torre sobre un mar de nubes, al amanecer: todo el piso es un reloj de sol y ella era su aguja. La rodean dos alas de piedra gigantes, caballeros arrodillados y las armas de todos los que no pudieron con ella. Sólo se llega despertándola |
 | 💀 Faraón Maldito | Cámara funeraria | El único con techo: sala larga pintada de piso a techo (dioses, la barca del sol, jeroglíficos, un cielo azul de estrellas de oro), pilares con reyes y chacales, el Ojo de Horus en el piso, montañas de oro, arena que cae y un sarcófago colosal que se está abriendo entre dos Anubis en su trono |
 | ⚙️ Autómata en Ruinas | La Fundición Hundida | Sala redonda bajo tierra con el techo caído: engranes del tamaño de una casa que dan vueltas en los muros, un crisol que se vacía en un canal, rejillas con el horno encendido debajo y montones de chatarra. Sus columnas sirven para esconderse. Se baja y se sube en elevador |
 | 👹 Señor de la Guerra | Fortaleza en llamas | Plataforma partida sobre lava, puente levadizo, murallas y torres con ventanas encendidas, bocas de piedra que vomitan lava, una ciudadela con un yelmo colosal de cuernos, los restos del sitio (catapultas, una torre de asedio que aún arde, espadas de gigante clavadas) y un eclipse que se ve desde la selva |
@@ -465,6 +466,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Sitios.luau` | Los lugares a los que se puede ir: jefes, campamentos, altar, forja y coliseo. Los leen el mapa del menú y «Guíame» |
+| `src/shared/Firme.luau` | Lo que se repite sin parar pasa por aquí: si algo falla con un jugador, un enemigo o un efecto, se anota en la consola (`[Firme]`) y todo lo demás sigue |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |
 | `src/shared/Imagenes.luau` | Sabe si están puestas las imágenes (cielos, fuego, humo, estampas) y con qué número |
@@ -537,6 +539,12 @@ python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/mu
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
 `pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, y que desde el refugio se llega caminando a cada lugar del mapa.
+
+### A prueba de trampas y de fallas
+
+- **Trampas**: el servidor no le cree nada al aparato de nadie. Revisa cada petición (que sea lo que dice ser, que no traiga números imposibles, que esté en el lugar correcto, que alcance el dinero y que no venga antes de tiempo). Quien ponga su cuerpo en una posición imposible, para que nadie le pegue, cae y reaparece en el refugio. Lo prueba `pruebas/trampas.luau`: miles de peticiones mal hechas, compras desde lejos y ráfagas de ataques.
+- **Fallas**: si algo se descompone con un jugador, un enemigo, un proyectil o un efecto, los demás siguen como si nada (`src/shared/Firme.luau`). Lo prueba `pruebas/firme.luau`, que los rompe a propósito.
+- **Horas prendido**: `pruebas/aguante.luau` repite lo mismo muchas veces, con gente que entra y sale, y cuenta lo que queda vivo: un servidor viejo no debe juntar basura.
 
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 

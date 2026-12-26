@@ -1,11 +1,11 @@
--- Armado de JefeAlba (lo escribe herramientas/modelos.py: no se edita a mano). Modelo b3de53b7e7f39e86.
+-- Armado de JefeAlba (lo escribe herramientas/modelos.py: no se edita a mano). Modelo bc3d71edc1e61873.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 26.314,
 	piezas = {
 		{ n = "Espada", de = "Espada", centro = V(0, 13.125, -0.5625), junta = "Espada", padre = "", pivote = V(0, 12.5, 0) },
 		{ n = "Espada_luz", de = "Espada", centro = V(0, 7.5, 0), luz = C("#FF8FA3") },
-		{ n = "Espada_luz2", de = "Espada", centro = V(0, 24.125, 0), luz = C("#FFC27A") },
+		{ n = "Espada_luz2", de = "Espada", centro = V(0, 21.0625, 0.4375), luz = C("#FFC27A") },
 		{ n = "Filo", de = "Filo", centro = V(0, 7.4375, -0), junta = "Filo", padre = "Espada", pivote = V(0, 12.5, 0), luz = C("#FF8FA3"), fase = 2 },
 		{ n = "Filo_luz", de = "Filo", centro = V(-0, 7.75, -0), luz = C("#FFC27A"), fase = 2 },
 		{ n = "Iris", de = "Iris", centro = V(0, 17.5, -1.4375), junta = "Iris", padre = "Espada", pivote = V(0, 17.5, -1.4375), luz = C("#FF8FA3") },
@@ -48,7 +48,7 @@ return {
 		{ n = "Brillo2", de = "Brillo2", centro = V(-10.2845, 7.1097, -5.9655), junta = "Brillo2", padre = "Vencida2", pivote = V(-10.625, 10.875, -5.625), luz = C("#FFC27A"), fase = 2 },
 		{ n = "Vencida3", de = "Vencida3", centro = V(8.475, 9.3231, 8.4825), junta = "Vencida3", padre = "", pivote = V(8.5, 11.875, 8.5) },
 		{ n = "Brillo3", de = "Brillo3", centro = V(8.7143, 8.1341, 8.65), junta = "Brillo3", padre = "Vencida3", pivote = V(8.5, 11.875, 8.5), luz = C("#FFC27A"), fase = 2 },
-		{ n = "Vencida4", de = "Vencida4", centro = V(-4.0776, 8.4058, 11.2373), junta = "Vencida4", padre = "", pivote = V(-4.125, 10.75, 11.25) },
+		{ n = "Vencida4", de = "Vencida4", centro = V(-4.0408, 8.4058, 11.2274), junta = "Vencida4", padre = "", pivote = V(-4.125, 10.75, 11.25) },
 		{ n = "Brillo4", de = "Brillo4", centro = V(-4.2355, 6.7489, 11.2796), junta = "Brillo4", padre = "Vencida4", pivote = V(-4.125, 10.75, 11.25), luz = C("#FFC27A"), fase = 2 },
 		{ n = "Vencida5", de = "Vencida5", centro = V(12.4756, 9.8252, -0.4089), junta = "Vencida5", padre = "", pivote = V(12, 12.125, -1) },
 		{ n = "Brillo5", de = "Brillo5", centro = V(12.6828, 8.0652, -0.1863), junta = "Brillo5", padre = "Vencida5", pivote = V(12, 12.125, -1), luz = C("#FFC27A"), fase = 2 },

@@ -186,7 +186,23 @@ def espada():
     # espalda: tablero de esmalte azul con el sol naciente
     panel = (ax < 19.5) & (Y >= 132) & (Y < 156)
     pon(L, panel & (Z > 11) & (Z < 12), None)
-    pon(L, panel & (Z > 10) & (Z < 11), "cuero")
+    fondo = pon(L, panel & (Z > 10) & (Z < 11), "cuero")
+    y0 = 140                                                    # el horizonte
+    L.t = np.where(fondo, np.clip((146 - Y) / 5, -0.6, 2.2), L.t).astype(L.t.dtype)      # el cielo clarea hacia el horizonte
+    dx, dy = X, Y - y0
+    r, a = np.hypot(dx, dy), np.degrees(np.arctan2(dx, np.maximum(dy, 0.01)))
+    k = np.round(a / 18)                                        # nueve rayos delgados, uno largo y uno corto
+    lejos = np.where(k % 2 == 0, 16, 12.5)
+    rayo = (np.abs(np.sin(np.radians(a - 18 * k)) * r) < 0.62) & (r > 8.6) & (r < lejos) & (np.abs(k) <= 4) & (dy > 0) & (ax < 16.5) & (Y < 153)
+    pon(L, fondo & rayo, "oroAlba", 0.6)
+    for y, tramos in ((137.5, ((-15, -4), (-1, 7), (10, 14))), (135.5, ((-11, -7), (-4, 3), (6, 12)))):      # el reflejo, en rayas rotas
+        for x0, x1 in tramos:
+            pon(L, fondo & (Y == y) & (X >= x0) & (X <= x1), "oroAlba", -0.8)
+    marco_ = panel & ((ax > 17.5) & (ax < 18.5) | (Y == 133.5) | (Y == 154.5)) & (ax < 18.5) & (Y > 133) & (Y < 155)
+    pon(L, marco_ & (Z > 10) & (Z < 11), "oroAlba", -1.2)
+    pon(L, panel & (Z > 10) & (Z < 12) & (dy > 0) & (r > 5.4) & (r <= 7.6), "oroAlba", 1.2)                   # el sol, realzado: aro de oro y centro encendido
+    pon(L, panel & (Z > 10) & (Z < 12) & (Y == y0 - 0.5) & (ax < 16.5), "oroAlba", 1.0)
+    pon(L, fondo & (dy > 0) & (r <= 5.4), "alba")
     # hombros: discos donde giran las alas
     for s in (1, -1):
         r2 = (X - s * HOMBRO[0]) ** 2 + (Y - HOMBRO[1]) ** 2
@@ -414,7 +430,7 @@ def vencida(k):
     elif k == 3:  # flamígera: hoja de llama, con ganchos
         zig = np.array([0, 1, 2, 2, 1, 0, -1, -2, -2, -1])[(np.floor(t / 2) % 10).astype(int)]
         hoja_ = ((np.abs(X - zig) <= np.select([t > 51, t > 48, t > 45], [0.4, 1.2, 2.2], 3.2)) & (t > 0) & (t < 54)) | ((ax <= 7) & (t > 6) & (t < 9)) | ((ax >= 5.6) & (ax <= 8) & (t > 8) & (t < 11))
-        guarda = ((ax <= 10) & (Y > 0) & (Y < 3)) | ((ax >= 8.6) & (ax <= 11) & (Y > 2) & (Y < 5))
+        guarda = (ax <= 9.6) & (Y > np.floor(ax * 0.62)) & (Y < np.floor(ax * 0.62) + 3.2)      # en V, como cuernos
         puno, pomo = ((ax <= 1.4) & (Y > 3) & (Y < 19)) | ((ax <= 2.6) & (Y > 10) & (Y < 12)), (ax <= 2.7) & (Y > 19) & (Y < 23)
         luz, mg = (np.abs(X - zig) < 0.8) & (t > 12) & (t < 44), ("aceroViejo", -1.0)
     elif k == 4:  # hoz de guerra: astil recto y media luna

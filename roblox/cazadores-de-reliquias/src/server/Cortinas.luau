@@ -108,7 +108,7 @@ end
 local function cuidar(x: Estado, dt: number)
 	local c = x.c
 	for j in table.clone(x.presos) do
-		if not Jugadores.posicion(j) then -- cayó, o se fue del juego
+		if not Jugadores.vivo(j) then -- cayó, o se fue del juego
 			x.presos[j] = nil
 		end
 	end

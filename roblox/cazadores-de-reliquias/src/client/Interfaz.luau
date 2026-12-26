@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
@@ -179,7 +180,7 @@ local function pasar()
 		if os.clock() > (a.caduca or math.huge) then
 			continue
 		end
-		pintarAnuncio(a)
+		Firme.hacer(pintarAnuncio, a) -- si uno no se puede pintar, los que siguen sí
 		mision.Visible, cartel.Visible = false, true
 		cartel.Position = UDim2.fromOffset(cartelX, tiraY - 16)
 		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(cartelX, tiraY) }):Play()

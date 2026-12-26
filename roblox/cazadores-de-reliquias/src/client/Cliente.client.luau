@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
@@ -45,6 +46,9 @@ local Vecinos = require(script.Parent:WaitForChild("Vecinos"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
+local function reloj(familia: string, i: number): string -- el golpe básico lleva un solo ritmo, traigas lo que traigas en la mano
+	return if i == 1 then "Basico" else familia .. i
+end
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
 local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999 }
@@ -55,6 +59,14 @@ local function pesar(que: string, cuenta: boolean)
 	local x = peso[que] or { veces = 0, menos = 999, largo = 0 }
 	x.veces += if cuenta then 1 else 0
 	peso[que] = x
+end
+-- …y qué acababa de pasar cuando algo se trabó: así se sabe qué aligerar.
+local pasos: { { que: string, cuando: number } } = {}
+local function anotarPaso(que: string)
+	table.insert(pasos, { que = que, cuando = os.clock() })
+	if #pasos > 7 then
+		table.remove(pasos, 1)
+	end
 end
 local conecto = 0 -- golpes que ya le diste a alguien: con 3 deja de salir el letrero que enseña a golpear
 local remato = false -- ya le salió el cuarto golpe seguido: deja de salir el letrero que lo enseña
@@ -342,7 +354,7 @@ local function usar(i: number)
 	if cuerpo.WalkSpeed < 1 then
 		return -- congelado o aturdido: el servidor no lo aceptaría y se gastaría la recarga
 	end
-	local rec = recargas[familia .. i]
+	local rec = recargas[reloj(familia, i)]
 	if rec and ahora < rec.fin then
 		return
 	end
@@ -357,7 +369,7 @@ local function usar(i: number)
 	if Interfaz.num("Energia") < h.energia then
 		testigo.cansado += 1
 		Interfaz.sinEnergia()
-		recargas[familia .. i] = { fin = ahora + 0.4, total = 0.4 }
+		recargas[reloj(familia, i)] = { fin = ahora + 0.4, total = 0.4 }
 		return
 	end
 	local punto = apuntar(r, h, cuerpo.MoveDirection)
@@ -370,7 +382,7 @@ local function usar(i: number)
 		cadena.familia, cadena.van, cadena.hasta = familia, este, ahora + espera + C.Olvida
 		paso, contra = este, 0
 	end
-	recargas[familia .. i] = { fin = ahora + espera, total = espera }
+	recargas[reloj(familia, i)] = { fin = ahora + espera, total = espera }
 	ritmo = ahora + math.clamp(espera, 0.25, 0.28) -- el servidor no acepta dos en menos de 0.25 s
 	local hacia = Vector3.new(punto.X - r.Position.X, 0, punto.Z - r.Position.Z)
 	if hacia.Magnitude > 0.1 then
@@ -402,7 +414,7 @@ end
 
 Remotos.NoSalio.OnClientEvent:Connect(function(id: string)
 	recargas[id] = nil
-	if id == cadena.familia .. "1" then
+	if id == "Basico" then
 		cadena.van = math.max(0, cadena.van - 1) -- ese golpe no contó
 	end
 end)
@@ -595,7 +607,7 @@ local function pulsar(i: number)
 		return -- otro golpe básico no le quita el lugar a una habilidad que está por salir
 	end
 	local _, familia = Mano.enUso(yo)
-	local rec = if familia then recargas[familia .. i] else nil
+	local rec = if familia then recargas[reloj(familia, i)] else nil
 	local ahora = os.clock()
 	local falta = math.max(ritmo, if rec then rec.fin else 0) - ahora
 	if falta > 0 and falta < 0.35 then
@@ -1298,6 +1310,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 }
 Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
+	anotarPaso(tipo)
 	local fn = RECIBIR[tipo]
 	if fn then
 		fn(d)
@@ -1560,10 +1573,21 @@ task.spawn(function()
 	end
 end)
 
+local empezo, tirones = os.clock(), 0
 RunService:BindToRenderStep("Testigo", Enum.RenderPriority.Last.Value, function(dt)
 	mide.cuadros += 1
 	mide.largo = math.max(mide.largo, dt)
 	local ahora = os.clock()
+	if dt > 0.15 and ahora - empezo > 12 and tirones < 12 then
+		tirones += 1
+		local dice = {}
+		for _, x in pasos do
+			if ahora - x.cuando < dt + 1.5 then
+				table.insert(dice, `{x.que} hace {string.format("%.1f", ahora - x.cuando)}`)
+			end
+		end
+		warn(`[Testigo] tirón de {math.floor(dt * 1000)} ms a los {math.floor(ahora - empezo)} s (vestido {math.floor(Paisaje.vestido() * 100)}%): {table.concat(dice, " · ")}`)
+	end
 	local van = ahora - mide.desde
 	if van < 0.5 then
 		return
@@ -1611,7 +1635,22 @@ end)
 
 -- En qué se le va la memoria a este aparato: la de los celulares es poca, y así se sabe qué conviene aligerar.
 type Gasto = { que: string, mb: number }
+local pesado: { [string]: boolean } = {}
+local function pesarLugar(clima: string) -- cuánta memoria lleva y cuánto cuesta dibujar cada lugar, al rato de llegar por primera vez
+	anotarPaso(`llega a {clima}`)
+	if not pesado[clima] then
+		pesado[clima] = true
+		task.delay(8, function()
+			warn(
+				`[Testigo] en {clima}: {math.round(Stats:GetTotalMemoryUsageMb())} MB, {Stats.InstanceCount} cosas, {Stats.SceneDrawcallCount} dibujos con {math.round(Stats.SceneTriangleCount / 1000)} mil triángulos, `
+					.. `sombras {Stats.ShadowsDrawcallCount} con {math.round(Stats.ShadowsTriangleCount / 1000)} mil, pantalla {Stats.UI2DDrawcallCount}, `
+					.. string.format("tarjeta %.4f, procesador %.4f", Stats.RenderGPUFrameTime, Stats.RenderCPUFrameTime)
+			)
+		end)
+	end
+end
 task.spawn(function()
+	warn(`[Testigo] memoria al entrar: {math.round(Stats:GetTotalMemoryUsageMb())} MB`)
 	for _, espera in { 40, 80, 120, 180, 240, 300, 300, 300 } do
 		task.wait(espera)
 		local lista: { Gasto } = {}
@@ -1735,7 +1774,7 @@ local zonaActual, climaActual = "", ""
 local zonas = { Config.Pueblo, Config.ZonaRoja }
 table.move(Config.Arenas, 1, #Config.Arenas, 3, zonas)
 table.insert(zonas, Config.Ruinas)
-while true do
+local function mirarAlrededor()
 	local _, r = miCuerpo()
 	local pos = if r then r.Position else nil
 	Interfaz.flecha(pos, Rastro.revisar(pos))
@@ -1748,9 +1787,11 @@ while true do
 					Cine.clima(Config.Climas[clima], if zonaActual == "" or Cine.viajando() then 0 else 1.6)
 					Paisaje.aire(clima, z.clima)
 					climaActual = clima
+					anotarPaso(`cielo {clima}`)
 				end
 				if z.nombre ~= zonaActual then
 					zonaActual = z.nombre
+					pesarLugar(z.clima)
 					task.spawn(encuadrar, table.find(Config.Arenas, z) ~= nil)
 					Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)
 				end
@@ -1778,5 +1819,8 @@ while true do
 			Interfaz.jefe(nil, 0, 1)
 		end
 	end
+end
+while true do
+	Firme.hacer(mirarAlrededor)
 	task.wait(0.25)
 end

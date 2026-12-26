@@ -241,7 +241,7 @@ local rebotados = {}
 M.lanzarEn(j, function() M.servicios.ReplicatedStorage.Remotos.NoSalio.OnClientEvent:Connect(function(id) rebotados[id] = true end) end)
 for _, i in { 1, 1, largo } do M.remoto(j, "Usar", "Espada", i, raiz(j).Position + v3(0, 0, -5)) end
 M.avanzar(0.3)
-revisar("Si varios ataques llegan juntos, cada uno que no salió avisa", rebotados.Espada1 and rebotados["Espada" .. largo] == true)
+revisar("Si varios ataques llegan juntos, cada uno que no salió avisa", rebotados.Basico and rebotados["Espada" .. largo] == true)
 -- y si tiembla, llega un poco antes y se acepta… pero sin atacar más rápido
 local cada = Hab.Familias.Espada.habilidades[1].espera * (1 + Config.Combo.Descanso / Config.Combo.Golpes) -- con su descanso cada cuatro
 M.avanzar(2)

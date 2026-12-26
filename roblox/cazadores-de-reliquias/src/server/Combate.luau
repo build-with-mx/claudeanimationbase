@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
@@ -479,7 +480,7 @@ end
 
 type Proyectil = {
 	id: number, a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, queda: number, radio: number,
-	alChocar: (centro: Vector3) -> (),
+	alChocar: (centro: Vector3) -> (), fin: Vector3?,
 }
 local proyectiles: { Proyectil } = {}
 local siguienteId = 0
@@ -630,39 +631,75 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	end)
 end
 
+-- Lo que avanza uno en este cuadro. `p.fin`: dónde terminó.
+local function volar(p: Proyectil, dt: number)
+	local avance = math.min(p.velocidad * dt, p.queda)
+	local fin: Vector3? = nil
+	local choque = Relieve.choque(p.pos, Relieve.avanza(p.pos, p.dir * avance) - p.pos, rayos)
+	if choque then
+		avance = math.min(avance, (choque.Position - p.pos).Magnitude)
+		fin = choque.Position
+	end
+	-- el primero que toque
+	local mejor = math.huge
+	for _, b in enLinea(p.a, p.pos, p.dir, avance, p.radio) do
+		if Combate.puedeDanar(p.a, b) then
+			local va = aplana(donde(b, p.pos) :: Vector3) - aplana(p.pos)
+			local d = va.Magnitude
+			if d < mejor then
+				mejor = d
+				fin = Relieve.avanza(p.pos, p.dir * math.clamp(va:Dot(p.dir), 0, avance))
+			end
+		else
+			fallo(p.a, b)
+		end
+	end
+	p.pos = Relieve.avanza(p.pos, p.dir * avance)
+	p.queda -= avance
+	p.fin = fin or (if p.queda <= 0.01 then p.pos else nil)
+end
 local function pasoProyectiles(dt: number)
 	for i = #proyectiles, 1, -1 do
 		local p = proyectiles[i]
-		local avance = math.min(p.velocidad * dt, p.queda)
-		local fin: Vector3? = nil
-		local choque = Relieve.choque(p.pos, Relieve.avanza(p.pos, p.dir * avance) - p.pos, rayos)
-		if choque then
-			avance = math.min(avance, (choque.Position - p.pos).Magnitude)
-			fin = choque.Position
+		if not Firme.hacer(volar, p, dt) then
+			p.fin = p.pos -- falló: ahí termina
 		end
-		-- el primero que toque
-		local mejor = math.huge
-		for _, b in enLinea(p.a, p.pos, p.dir, avance, p.radio) do
-			if Combate.puedeDanar(p.a, b) then
-				local va = aplana(donde(b, p.pos) :: Vector3) - aplana(p.pos)
-				local d = va.Magnitude
-				if d < mejor then
-					mejor = d
-					fin = Relieve.avanza(p.pos, p.dir * math.clamp(va:Dot(p.dir), 0, avance))
-				end
-			else
-				fallo(p.a, b)
-			end
-		end
-		p.pos = Relieve.avanza(p.pos, p.dir * avance)
-		p.queda -= avance
-		if not fin and p.queda <= 0.01 then
-			fin = p.pos
-		end
+		local fin = p.fin
 		if fin then
 			table.remove(proyectiles, i)
 			Combate.efecto("fin", fin, { id = p.id })
 			task.spawn(p.alChocar, fin)
+		end
+	end
+end
+
+-- Un segundo de fuego para `b`.
+local function arder(b: Entidad)
+	local ahora, pos = os.clock(), b.posicion()
+	if not pos then
+		table.clear(b.brasas)
+		return
+	end
+	local function quemar(dano: number, de: Entidad?, con: string?)
+		b.golpeado = ahora
+		Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", brasa = true, quien = b.jugador and b.jugador.UserId })
+		b.quitarVida(dano, de, "Fuego", con)
+	end
+	if ahora < (b.cerrado or 0) then
+		return -- cubierto no le entra nada: las brasas esperan
+	end
+	if ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
+		quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5)), b.ardeDe, b.ardeCon)
+	end
+	for de, x in table.clone(b.brasas) do
+		-- lo que falta, repartido entre los segundos que quedan: al final siempre quemó lo que tenía que quemar
+		local dano = math.floor(x.falta / math.max(1, math.ceil(x.hasta - ahora)) + 0.5)
+		x.falta -= dano
+		if ahora >= x.hasta or x.falta < 0.5 then
+			b.brasas[de] = nil
+		end
+		if dano >= 1 and b.posicion() and Combate.puedeDanar(de, b) then
+			quemar(dano, de, x.con)
 		end
 	end
 end
@@ -674,46 +711,9 @@ function Combate.iniciar(mapa: Folder, lomas: Folder)
 		avisados[j] = nil
 	end)
 	RunService.Heartbeat:Connect(pasoProyectiles)
-	-- quemaduras: una vez por segundo
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			local ahora = os.clock()
-			for _, b in (function()
-				local lista: { Entidad } = {}
-				for e in Combate.entidades do
-					table.insert(lista, e)
-				end
-				return lista
-			end)() do
-				local pos = b.posicion()
-				if not pos then
-					table.clear(b.brasas)
-					continue
-				end
-				local function quemar(dano: number, de: Entidad?, con: string?)
-					b.golpeado = ahora
-					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", brasa = true, quien = b.jugador and b.jugador.UserId })
-					b.quitarVida(dano, de, "Fuego", con)
-				end
-				if ahora < (b.cerrado or 0) then
-					continue -- cubierto no le entra nada: las brasas esperan
-				end
-				if ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
-					quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5)), b.ardeDe, b.ardeCon)
-				end
-				for de, x in table.clone(b.brasas) do
-					-- lo que falta, repartido entre los segundos que quedan: al final siempre quemó lo que tenía que quemar
-					local dano = math.floor(x.falta / math.max(1, math.ceil(x.hasta - ahora)) + 0.5)
-					x.falta -= dano
-					if ahora >= x.hasta or x.falta < 0.5 then
-						b.brasas[de] = nil
-					end
-					if dano >= 1 and b.posicion() and Combate.puedeDanar(de, b) then
-						quemar(dano, de, x.con)
-					end
-				end
-			end
+	Firme.cada(1, function() -- quemaduras
+		for b in table.clone(Combate.entidades) do -- copia: alguien puede morir y desaparecer a media vuelta
+			Firme.hacer(arder, b)
 		end
 	end)
 end

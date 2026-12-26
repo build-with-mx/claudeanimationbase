@@ -2,6 +2,7 @@
 -- Animaciones de combate hechas con código: giran las articulaciones encima de la animación normal.
 -- Funcionan con los avatares R15 nuevos (AnimationConstraint) y con los viejos (Motor6D).
 local RunService = game:GetService("RunService")
+local Firme = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Firme"))
 local Fluidez = require(script.Parent.Fluidez)
 
 local Animaciones = {}
@@ -846,6 +847,22 @@ local function mover(c: Cuerpo, raiz: BasePart?, ahora: number, dt: number, paso
 	end
 end
 
+local function animar(personaje: Model, c: Cuerpo, ojo: Vector3, ahora: number, dt: number, pasos: Fluidez.Pasos)
+	local raiz = personaje:FindFirstChild("HumanoidRootPart")
+	local parte = if raiz and raiz:IsA("BasePart") then raiz else nil
+	if ahora >= c.revisar then
+		c.revisar = ahora + 0.5
+		local lejos = parte ~= nil and (parte.Position - ojo).Magnitude > 140
+		if lejos and not c.lejos then
+			table.clear(c.giro) -- al volver a acercarse no arranca con el impulso de antes
+			c.sube = Vector3.zero
+		end
+		c.lejos = lejos
+		c.alto = estatura(personaje) -- la ropa y las medidas llegan un momento después
+		buscarJuntas(personaje, c)
+	end
+	mover(c, parte, ahora, dt, pasos)
+end
 function Animaciones.iniciar()
 	RunService.PreSimulation:Connect(function(dt)
 		local ahora = os.clock()
@@ -855,20 +872,7 @@ function Animaciones.iniciar()
 		local ojo = if cam then cam.CFrame.Position else Vector3.zero
 		for personaje, c in cuerpos do
 			if personaje.Parent then
-				local raiz = personaje:FindFirstChild("HumanoidRootPart")
-				local parte = if raiz and raiz:IsA("BasePart") then raiz else nil
-				if ahora >= c.revisar then
-					c.revisar = ahora + 0.5
-					local lejos = parte ~= nil and (parte.Position - ojo).Magnitude > 140
-					if lejos and not c.lejos then
-						table.clear(c.giro) -- al volver a acercarse no arranca con el impulso de antes
-						c.sube = Vector3.zero
-					end
-					c.lejos = lejos
-					c.alto = estatura(personaje) -- la ropa y las medidas llegan un momento después
-					buscarJuntas(personaje, c)
-				end
-				mover(c, parte, ahora, dt, pasos)
+				Firme.hacer(animar, personaje, c, ojo, ahora, dt, pasos) -- hay cuerpos muy raros: que uno no detenga a los demás
 			else
 				cuerpos[personaje] = nil
 			end

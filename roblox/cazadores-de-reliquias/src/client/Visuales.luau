@@ -13,6 +13,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
@@ -1167,6 +1168,24 @@ local function guardia(c: Cuerpo, ahora: number, dt: number)
 	end
 end
 
+-- Lo que cada quien lleva puesto. Hay cuerpos muy raros: a quien falle tres veces seguidas se le deja como está, y los demás se visten igual.
+local tropiezos: { [Model]: number } = {}
+local function vestir(j: Player, personaje: Model)
+	local van = tropiezos[personaje] or 0
+	if van >= 3 then
+		return
+	end
+	local bien = true
+	for _, f in { revisarMano, revisarEquipo, revisarJalon } do
+		bien = Firme.hacer(f, j, personaje) and bien
+	end
+	if not bien then
+		tropiezos[personaje] = van + 1
+	elseif van > 0 then
+		tropiezos[personaje] = nil
+	end
+end
+
 function Visuales.iniciar()
 	local carpeta = workspace:WaitForChild("Enemigos")
 	carpeta.ChildAdded:Connect(agregarEnemigo)
@@ -1206,6 +1225,77 @@ function Visuales.iniciar()
 
 	local blanco = Color3.new(1, 1, 1)
 	local cuadro = 0
+	local estampas: { [string]: string }? = nil -- los dibujos del jefe que esté cerca
+	local function dibujar(c: Cuerpo, dt: number, ahora: number, ojo: Vector3, tu: Vector3?, partes: { BasePart }, cfs: { CFrame })
+		local lejos = (c.raiz.Position - ojo).Magnitude
+		if lejos ~= lejos then
+			return -- cámara en una posición imposible
+		end
+		c.atrasado += dt
+		if (lejos > (if c.barra then LEJOS else JEFE_LEJOS) + (if c.oculto then 0 else 15)) ~= c.oculto then
+			c.oculto = not c.oculto
+			c.modelo.Parent = if c.oculto then nil else efectos()
+		end
+		if c.oculto then
+			return
+		end
+		if c.barra and (lejos > MEDIO + (if c.simple then 0 else 8)) ~= c.simple then
+			c.simple = not c.simple
+			if c.detalles then
+				c.detalles.Parent = if c.simple then nil else c.modelo
+			end
+		end
+		if c.actor then
+			c.actor.t.mira = if tu and lejos < 60 then tu else nil -- voltea a verte
+		elseif c.jefe then
+			c.jefe.vista = if tu and lejos < 130 then tu else nil
+			estampas = if c.jefe.vista then c.jefe.guion.estampas else estampas
+			if not c.pidio and tu then -- alguien se acerca: que sus efectos estén listos para cuando empiece la pelea
+				c.pidio = true
+				Vfx.pide(Pixel.usa)
+				Vfx.pide(c.jefe.guion.usa or {})
+				Pixel.pideEstampas(c.jefe.guion.estampas)
+			end
+		end
+		if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
+			Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
+			c.atrasado = 0
+			aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt, ojo, cuadro % 3 == 0)
+		end
+		if c.jefe then
+			guardia(c, ahora, dt)
+			velo(c, dt)
+		end
+		if c.destello > 0 then
+			local encendido = ahora < c.destello
+			if c.actor or c.jefe then -- lleva dibujo encima: el blanco va por fuera, con borde negro
+				if encendido and not c.brillo then
+					local b = Instance.new("Highlight")
+					b.FillColor, b.OutlineColor = blanco, Color3.new(0, 0, 0)
+					b.FillTransparency = 0.1
+					b.DepthMode = Enum.HighlightDepthMode.Occluded
+					b.Parent = c.modelo
+					c.brillo = b
+				elseif not encendido and c.brillo then
+					c.brillo:Destroy()
+					c.brillo = nil
+				end
+			end
+			for _, h in if c.actor or c.jefe then {} else c.huesos do
+				local suyo = h.color
+				if encendido and not suyo then
+					h.color = h.p.Color
+					h.p.Color = blanco
+				elseif not encendido and suyo then
+					h.p.Color = suyo
+					h.color = nil
+				end
+			end
+			if not encendido then
+				c.destello = 0
+			end
+		end
+	end
 	RunService.PreRender:Connect(function(dt)
 		cuadro += 1
 		local cam = workspace.CurrentCamera
@@ -1214,80 +1304,16 @@ function Visuales.iniciar()
 		end
 		local ojo, ahora = cam.CFrame.Position, os.clock()
 		local miRaiz = yo.Character and yo.Character:FindFirstChild("HumanoidRootPart")
-		local tu = if miRaiz and miRaiz:IsA("BasePart") then miRaiz.Position else nil
+		local tu = if miRaiz and miRaiz:IsA("BasePart") and miRaiz.Position.X == miRaiz.Position.X then miRaiz.Position else nil -- (NaN: no estás en ningún lado)
 		local partes: { BasePart }, cfs: { CFrame } = {}, {}
 		if cuadro % 15 == 0 then
 			nombrar(tu or ojo, cam)
 		end
-		local estampas: { [string]: string }? = nil -- los dibujos del jefe que esté cerca
+		estampas = nil
 		for _, c in cuerpos do
-			local lejos = (c.raiz.Position - ojo).Magnitude
-			if lejos ~= lejos then
-				continue -- cámara en una posición imposible
-			end
-			c.atrasado += dt
-			if (lejos > (if c.barra then LEJOS else JEFE_LEJOS) + (if c.oculto then 0 else 15)) ~= c.oculto then
-				c.oculto = not c.oculto
-				c.modelo.Parent = if c.oculto then nil else efectos()
-			end
-			if c.oculto then
-				continue
-			end
-			if c.barra and (lejos > MEDIO + (if c.simple then 0 else 8)) ~= c.simple then
-				c.simple = not c.simple
-				if c.detalles then
-					c.detalles.Parent = if c.simple then nil else c.modelo
-				end
-			end
-			if c.actor then
-				c.actor.t.mira = if tu and lejos < 60 then tu else nil -- voltea a verte
-			elseif c.jefe then
-				c.jefe.vista = if tu and lejos < 130 then tu else nil
-				estampas = if c.jefe.vista then c.jefe.guion.estampas else estampas
-				if not c.pidio and tu then -- alguien se acerca: que sus efectos estén listos para cuando empiece la pelea
-					c.pidio = true
-					Vfx.pide(Pixel.usa)
-					Vfx.pide(c.jefe.guion.usa or {})
-					Pixel.pideEstampas(c.jefe.guion.estampas)
-				end
-			end
-			if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
-				Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
-				c.atrasado = 0
-				aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt, ojo, cuadro % 3 == 0)
-			end
-			if c.jefe then
-				guardia(c, ahora, dt)
-				velo(c, dt)
-			end
-			if c.destello > 0 then
-				local encendido = ahora < c.destello
-				if c.actor or c.jefe then -- lleva dibujo encima: el blanco va por fuera, con borde negro
-					if encendido and not c.brillo then
-						local b = Instance.new("Highlight")
-						b.FillColor, b.OutlineColor = blanco, Color3.new(0, 0, 0)
-						b.FillTransparency = 0.1
-						b.DepthMode = Enum.HighlightDepthMode.Occluded
-						b.Parent = c.modelo
-						c.brillo = b
-					elseif not encendido and c.brillo then
-						c.brillo:Destroy()
-						c.brillo = nil
-					end
-				end
-				for _, h in if c.actor or c.jefe then {} else c.huesos do
-					local suyo = h.color
-					if encendido and not suyo then
-						h.color = h.p.Color
-						h.p.Color = blanco
-					elseif not encendido and suyo then
-						h.p.Color = suyo
-						h.color = nil
-					end
-				end
-				if not encendido then
-					c.destello = 0
-				end
+			local n = #partes
+			if not Firme.hacer(dibujar, c, dt, ahora, ojo, tu, partes, cfs) then -- uno que falla no congela a los demás
+				Firme.recortar(n, partes, cfs)
 			end
 		end
 		Pixel.viste(estampas)
@@ -1300,7 +1326,7 @@ function Visuales.iniciar()
 			if personaje and x then
 				local tool = personaje:FindFirstChildOfClass("Tool")
 				if x.tool ~= tool or (tool and x.id ~= tool:GetAttribute("Id")) then -- la misma casilla puede pasar a ser otra arma
-					revisarMano(j, personaje)
+					vestir(j, personaje)
 				end
 			end
 		end
@@ -1325,26 +1351,21 @@ function Visuales.iniciar()
 		end
 	end)
 
-	task.spawn(function()
-		while true do
-			for _, j in Players:GetPlayers() do
-				local personaje = j.Character
-				if personaje and personaje.Parent then
-					revisarMano(j, personaje)
-					revisarEquipo(j, personaje)
-					revisarJalon(j, personaje)
-				end
+	Firme.cada(0.2, function()
+		for _, j in Players:GetPlayers() do
+			local personaje = j.Character
+			if personaje and personaje.Parent then
+				vestir(j, personaje)
 			end
-			for _, tabla in { enMano, vestidos, jalando } :: { { [Model]: any } } do
-				for personaje in tabla do
-					if not personaje.Parent then
-						tabla[personaje] = nil
-					end
-				end
-			end
-			revisarPiedras()
-			task.wait(0.2)
 		end
+		for _, tabla in { enMano, vestidos, jalando, tropiezos } :: { { [Model]: any } } do
+			for personaje in tabla do
+				if not personaje.Parent then
+					tabla[personaje] = nil
+				end
+			end
+		end
+		revisarPiedras()
 	end)
 end
 

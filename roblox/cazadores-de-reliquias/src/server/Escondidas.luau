@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Combate = require(script.Parent.Combate)
 local Cortinas = require(script.Parent.Cortinas)
@@ -170,6 +171,21 @@ local function jalar(j: Player, fuerza: unknown)
 	end
 end
 
+-- Cada instante que alguien lleva jalando: se le puede soltar, o hundirse otro poco.
+local function seguir(j: Player, x: Intento, dt: number)
+	local e, pos, ahora = Jugadores.estado(j), Jugadores.posicion(j), os.clock()
+	if not e or not pos then
+		soltar(j)
+	elseif e.entidad.golpeado > x.inicio then
+		soltar(j, "¡Te golpearon! El arma volvió a hundirse")
+	elseif (pos - x.piedra.Position).Magnitude > Config.Jalar.Radio + 4 or ahora - x.inicio > Config.Jalar.Limite then
+		soltar(j, "El arma volvió a hundirse. Inténtalo otra vez")
+	else
+		x.lleno = math.max(0, x.lleno - Config.Jalar.Baja * dt)
+		j:SetAttribute("Jalon", math.floor(x.lleno * 100) / 100)
+	end
+end
+
 function Escondidas.iniciar(datos: Mapa.Datos)
 	mapa = datos
 	for id, piedra in mapa.escondidas do
@@ -191,23 +207,9 @@ function Escondidas.iniciar(datos: Mapa.Datos)
 		intentos[j] = nil
 		despiertas[j] = nil
 	end)
-	task.spawn(function()
-		while true do
-			local dt = task.wait(0.1)
-			local ahora = os.clock()
-			for j, x in table.clone(intentos) do
-				local e, pos = Jugadores.estado(j), Jugadores.posicion(j)
-				if not e or not pos then
-					soltar(j)
-				elseif e.entidad.golpeado > x.inicio then
-					soltar(j, "¡Te golpearon! El arma volvió a hundirse")
-				elseif (pos - x.piedra.Position).Magnitude > Config.Jalar.Radio + 4 or ahora - x.inicio > Config.Jalar.Limite then
-					soltar(j, "El arma volvió a hundirse. Inténtalo otra vez")
-				else
-					x.lleno = math.max(0, x.lleno - Config.Jalar.Baja * dt)
-					j:SetAttribute("Jalon", math.floor(x.lleno * 100) / 100)
-				end
-			end
+	Firme.cada(0.1, function(dt)
+		for j, x in table.clone(intentos) do
+			Firme.hacer(seguir, j, x, dt)
 		end
 	end)
 end

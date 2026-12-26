@@ -25,16 +25,15 @@ for _, f in Habilidades.Orden do
 	abrir() M.avanzar(0.3)
 end
 revisar("Los 14 botones entregan la reliquia en su forma final, con todo abierto y en la mano", bien == 14, table.concat(malas, ","))
-local usos = 0
+local cuenta = contarUsos()
 for _, f in Habilidades.Orden do
 	M.remoto(a, "Probar", "reliquia", f, 8, 50, 2) M.avanzar(0.4)
 	for i = 1, 4 do
 		e.energia = 1000
 		M.remoto(a, "Usar", f, i, a.Character.HumanoidRootPart.Position + v3(0, 0, -12)) M.avanzar(1.2)
-		if (e.recargas[f .. i] or 0) > 0 then usos += 1 end
 	end
 end
-revisar("Los 56 ataques se pueden lanzar", usos == 56, usos)
+revisar("Los 56 ataques se pueden lanzar", cuenta(a) == 56, cuenta(a))
 
 M.remoto(a, "Probar", "reliquia", "Hielo", 8, 10, 2) M.avanzar(0.3)
 revisar("Respeta los niveles de su paso: en el 8, con nivel 10, abre 2 y no despierta nada", p().abiertos.Hielo == 2 and table.concat(p().reworks.Hielo) == "0000" and atr(a, "RelHielo") == 10)

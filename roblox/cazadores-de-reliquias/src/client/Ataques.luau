@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
@@ -174,8 +175,11 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 	l.Color, l.Range, l.Brightness = f.color, 14 + tam, 3
 	l.Parent = base
 	local forma = suyo and suyo.proyectil
+	local dibujo: Poderes.Vuelo = { mueve = function() end, acaba = function() end }
 	Vfx.talla = if deEnemigo then 0.55 else 1 -- viene hacia ti: del tamaño del de un jugador taparía la pantalla
-	local dibujo = if forma then forma(base, tam, rework, f.color, f.color2, combo) else bola(base, tam, f.color, f.color2)
+	Firme.hacer(function()
+		dibujo = if forma then forma(base, tam, rework, f.color, f.color2, combo) else bola(base, tam, f.color, f.color2)
+	end)
 	Vfx.talla = 1
 	vuelos[id] = { cuerpo = base, va = Relieve.despega(pos), dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, suyo = dibujo }
 end
@@ -194,18 +198,20 @@ function Ataques.terminar(id: number)
 	end
 end
 
+local function volar(v: Vuelo, dt: number)
+	local avance = v.velocidad * dt
+	v.queda -= avance
+	v.giro += dt * 14
+	local pos = Relieve.vuela(v.va, v.dir, avance)
+	local cf = CFrame.lookAt(pos, pos + v.dir)
+	v.cuerpo.CFrame = cf
+	v.suyo.mueve(cf, v.giro, avance)
+end
 function Ataques.iniciar()
 	RunService.PreRender:Connect(function(dt)
 		for id, v in vuelos do
-			local avance = v.velocidad * dt
-			v.queda -= avance
-			v.giro += dt * 14
-			local pos = Relieve.vuela(v.va, v.dir, avance)
-			local cf = CFrame.lookAt(pos, pos + v.dir)
-			v.cuerpo.CFrame = cf
-			v.suyo.mueve(cf, v.giro, avance)
-			if v.queda <= 0 then
-				Ataques.terminar(id)
+			if not Firme.hacer(volar, v, dt) or v.queda <= 0 then
+				Firme.hacer(Ataques.terminar, id)
 			end
 		end
 	end)

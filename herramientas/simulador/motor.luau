@@ -6,6 +6,8 @@ local relojReal = os.clock
 local T = 0 -- tiempo simulado
 M.errores = {}
 M.avisos = {}
+local porJugador = {} -- tablas del simulador con un renglón por jugador: se borra cuando se va
+local function deCadaQuien() local t = {} table.insert(porJugador, t) return t end
 local SALTO = "↑" -- cómo se dibuja aquí el botón de saltar, que es de Roblox y no del juego
 M.SALTO = SALTO
 
@@ -313,12 +315,14 @@ local function tipoDe(x)
 	local mt = type(x) == "table" and getmetatable(x)
 	return if mt and mt.__type then mt.__type else type(x)
 end
+M.tipoDe = tipoDe
 
 -- ===== Hilos: cada uno pertenece al servidor o a un cliente =====
 -- Las pruebas corren como "prueba": actúan como el servidor, pero ven también lo que crea cada cliente.
 local lado: any = "prueba"
 local function deCliente() return type(lado) == "table" end
 local ladoDe = setmetatable({}, { __mode = "k" })
+local nacioDe = setmetatable({}, { __mode = "k" }) -- la función de un task.delay que todavía no empieza
 local cola = {}
 M.lado = function() return lado end
 
@@ -374,7 +378,7 @@ function task.defer(f, ...) table.insert(diferidos, { lado = lado, f = f, args =
 function task.delay(s, f, ...)
 	if type(f) ~= "function" then error("task.delay necesita una función") end
 	local co = coroutine.create(f)
-	ladoDe[co] = lado
+	ladoDe[co], nacioDe[co] = lado, f
 	programar(T + (s or 0), co, ...)
 	return co
 end
@@ -392,6 +396,26 @@ function task.cancel(co)
 	end
 end
 M.task = task
+-- Quién está esperando su turno (task.wait y task.delay): { { de = lado, donde = "Archivo:renglón" } }. Para ver si algo se queda dando vueltas.
+local AQUI = debug.info(1, "s")
+function M.esperan()
+	local r = {}
+	for _, q in cola do
+		for _, x in q do
+			local donde = nil
+			for nivel = 0, 6 do
+				local de, renglon = debug.info(x.co, nivel, "sl")
+				if de and renglon and renglon > 0 and de ~= AQUI then donde = `{de}:{renglon}` break end
+			end
+			if not donde and nacioDe[x.co] then
+				local de, renglon = debug.info(nacioDe[x.co], "sl")
+				donde = `{de}:{renglon}`
+			end
+			table.insert(r, { de = ladoDe[x.co], donde = donde or "?" })
+		end
+	end
+	return r
+end
 
 -- ===== Señales =====
 local Senal = { __type = "RBXScriptSignal" }
@@ -870,6 +894,13 @@ function I:SetAttribute(k, v)
 	if self.d.atrSen[k] then self.d.atrSen[k]:Fire() end
 	if self.d.sen.AttributeChanged then self.d.sen.AttributeChanged:Fire(k) end
 end
+function M.oyentes(x) -- todas las conexiones vivas de una instancia
+	local r = {}
+	for _, de in { x.d.sen, x.d.propSen, x.d.atrSen } do
+		for cual, s in de do for _, con in s.c do table.insert(r, { de = con.lado, f = con.f, cual = cual }) end end
+	end
+	return r
+end
 function I:GetAttributeChangedSignal(k) self.d.atrSen[k] = self.d.atrSen[k] or senal() return self.d.atrSen[k] end
 function I:GetPropertyChangedSignal(k) self.d.propSen[k] = self.d.propSen[k] or senal() return self.d.propSen[k] end
 -- Herramientas (Tool): equipar una guarda las demás en la mochila, como en Roblox.
@@ -934,7 +965,7 @@ local function viaja(x, camino)
 	if type(x) ~= "table" then return x end
 	if getmetatable(x) ~= nil then
 		local d = rawget(x, "d") -- sólo los objetos del juego lo tienen
-		return if d and d.clase and not x:IsDescendantOf(M.juego) then nil else x
+		return if type(d) == "table" and d.clase and not x:IsDescendantOf(M.juego) then nil else x
 	end
 	local r, n = {}, #x
 	for i = 1, n do r[i] = viaja(x[i], camino) end
@@ -1013,7 +1044,7 @@ met.DataModel = {
 }
 -- La portada (ReplicatedFirst) corre antes que lo demás. M.cargando = true: el juego todavía no termina de llegar; M.llego() avisa que ya.
 function M.llego() M.cargando = false senalDe(game.d, "Loaded"):Fire() end
-M.sinRoblox = {} -- quién ya quitó la pantalla de carga de Roblox
+M.sinRoblox = deCadaQuien() -- quién ya quitó la pantalla de carga de Roblox
 met.ReplicatedFirst = { RemoveDefaultLoadingScreen = function() M.sinRoblox[lado] = T end }
 game.d.p.JobId = "servidor-1"
 -- De quién es el juego: en las pruebas nadie tiene ese número, salvo quien entre con M.entrar(nombre, M.DUENO).
@@ -1099,7 +1130,7 @@ met.HttpService = { GenerateGUID = function() return "guid" .. math.random(1e9) 
 	return r
 end }
 servicio("StarterGui")
-M.coreGui = {} -- qué partes de la pantalla de Roblox tiene prendidas cada quien
+M.coreGui = deCadaQuien() -- qué partes de la pantalla de Roblox tiene prendidas cada quien
 met.StarterGui = { SetCoreGuiEnabled = function(_, que, si)
 	M.coreGui[lado] = M.coreGui[lado] or {}
 	M.coreGui[lado][que.Name] = si
@@ -1181,7 +1212,13 @@ met.CollectionService = {
 		return oyenMarca[marca]
 	end,
 }
-servicio("Stats").MemoryTrackingEnabled = true
+do
+	local cuentas = servicio("Stats")
+	cuentas.MemoryTrackingEnabled = true
+	for _, n in { "InstanceCount", "SceneDrawcallCount", "SceneTriangleCount", "ShadowsDrawcallCount", "ShadowsTriangleCount", "UI2DDrawcallCount", "RenderGPUFrameTime", "RenderCPUFrameTime" } do
+		cuentas.d.p[n] = 0
+	end
+end
 met.Stats = { GetTotalMemoryUsageMb = function() return 900 end, GetMemoryUsageMbForTag = function(_, que) return 4 * #que.Name end }
 servicio("LogService")
 M.dicho = {} -- lo que ya salió en la consola antes de que alguien escuchara
@@ -1689,13 +1726,13 @@ end, LoadCharacterWithAvatarRulesAsync = function(j, reglas)
 end }
 
 -- Los ajustes de Roblox de cada quien (UserGameSettings).
-local ajustes = {}
+local ajustes = deCadaQuien()
 function M.ajustesDe(j)
 	ajustes[j] = ajustes[j] or { RotationType = Enum.RotationType.MovementRelative }
 	return ajustes[j]
 end
 local moduloDe = setmetatable({}, { __mode = "k" })
-local cargados = {}
+local cargados = deCadaQuien()
 local function entorno(script)
 	local env = {
 		game = game, workspace = workspace, script = script, task = task, Enum = Enum, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Content = M.Content,
@@ -1709,7 +1746,10 @@ local function entorno(script)
 		typeof = tipoDe, warn = function(...)
 			local t = {}
 			for _, x in { ... } do table.insert(t, tostring(x)) end
-			table.insert(M.avisos, table.concat(t, " "))
+			local dicho = table.concat(t, " ")
+			table.insert(M.avisos, dicho)
+			-- lo que el juego aguantó sin detenerse sigue siendo una falla: aquí sí cuenta
+			if string.sub(dicho, 1, 7) == "[Firme]" and #M.errores < 12 then table.insert(M.errores, dicho) end
 		end, print = function() end,
 		os = { clock = function() return T end, time = function() return math.floor(M.HORA0 + T) end, date = os.date },
 		tostring = tostring, require = nil,
@@ -1810,10 +1850,31 @@ function M.salir(j)
 		for i = #x.c, 1, -1 do if x.c[i].lado == j then table.remove(x.c, i) end end
 	end
 	for i = #pasosRender, 1, -1 do if pasosRender[i].lado == j then table.remove(pasosRender, i) end end
-	for _, r in servicios.ReplicatedStorage:FindFirstChild("Remotos"):GetChildren() do
-		local x = senalDe(r.d, "OnClientEvent")
-		for i = #x.c, 1, -1 do if x.c[i].lado == j then table.remove(x.c, i) end end
+	-- y su aparato se apaga: lo que él tenía dibujado, cambiado o escuchando no sigue en el mundo
+	local function calla(s) for i = #s.c, 1, -1 do if s.c[i].lado == j then table.remove(s.c, i) end end end
+	local function limpia(x)
+		local d = x.d
+		if d.loc then d.loc[j] = nil end
+		for _, de in { d.sen, d.propSen, d.atrSen } do for _, s in de do calla(s) end end
+		for i = #d.hijos, 1, -1 do
+			local h = d.hijos[i]
+			if h.d.lado == j then
+				h.d.padre = nil
+				table.remove(d.hijos, i)
+			else
+				limpia(h)
+			end
+		end
 	end
+	limpia(game)
+	for _, s in servicios do if s.d.padre ~= game then limpia(s) end end
+	for _, s in oyenMarca do calla(s) end
+	for i = #M.guardados, 1, -1 do if M.guardados[i].j == j then table.remove(M.guardados, i) end end
+	for _, lista in { M.emisores, M.trails, letreros } do
+		for i = #lista, 1, -1 do if lista[i].d.lado == j then table.remove(lista, i) end end
+	end
+	for _, s in cambiaron do calla(s) end
+	for _, t in porJugador do t[j] = nil end
 end
 -- Oprime un control por su nombre (el botón de la pantalla o la tecla que tenga). false = estaba apagado.
 function M.pulsar(j, nombre)
@@ -1915,8 +1976,8 @@ end
 -- A cada quien le toca el más cercano de los encendidos a su alcance (uno por tecla) y se cumple al mantenerlo apretado lo que pide.
 servicio("ProximityPromptService")
 servicios.ProximityPromptService.d.p.Enabled = true
-M.enfrente = {} -- jugador → el letrero que le toca
-local apretado = {} -- jugador → { p, hasta, ya }
+M.enfrente = deCadaQuien() -- jugador → el letrero que le toca
+local apretado = deCadaQuien() -- jugador → { p, hasta, ya }
 local DEL_SERVICIO = { Triggered = "PromptTriggered", TriggerEnded = "PromptTriggerEnded" }
 local function decir(j, p, que, ...) -- lo oyen su aparato y, lo que cuenta, también el servidor
 	for _, q in { { p, que }, { servicios.ProximityPromptService, DEL_SERVICIO[que] or que, p } } do
@@ -2084,7 +2145,7 @@ function M.remoto(j, nombre, ...) -- como un tramposo: manda lo que quiera
 end
 function M.tiempo() return T end
 function M.jugadores() return servicios.Players.d.hijos end
-M.camaraDe = {} -- [jugador] = función(raíz) → CFrame, para poner su cámara donde haga falta
+M.camaraDe = deCadaQuien() -- [jugador] = función(raíz) → CFrame, para poner su cámara donde haga falta
 -- Zoom de cada quien en j.d.zoom (13 = normal, 0.5 = primera persona, donde Roblox no le dibuja su propio cuerpo).
 local function escondido(j, c, si)
 	if j.d.escondido == (if si then c else nil) then return end
@@ -2851,7 +2912,7 @@ function M.foto(opciones)
 		nubes = nubes, tableros = tableros, azulejos = azulejos, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
 end
 -- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.
-local sobre = {} -- jugador → el botón de letrero que tiene debajo del ratón
+local sobre = deCadaQuien() -- jugador → el botón de letrero que tiene debajo del ratón
 function M.mueveRaton(j, x, y)
 	M.raton = v2(x, y)
 	local b, antes = M.botonPegado(j, x, y), sobre[j]

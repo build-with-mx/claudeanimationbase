@@ -12,6 +12,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Afueras = require(Compartido:WaitForChild("Afueras"))
 local Aldea = require(Compartido:WaitForChild("Aldea"))
 local Config = require(Compartido:WaitForChild("Config"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
@@ -63,7 +64,7 @@ local piezas: { [string]: { Parte } } = {}
 local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
 local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
 local sinBano: { [string]: boolean } = {} -- las que ya traen los colores de su tierra (ver `tierraDe`)
-local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true } -- los juegos hechos para un solo lugar
+local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true, Alborada = true } -- los juegos hechos para un solo lugar
 local azar = Random.new(77)
 
 local function alistar(kit: Model)
@@ -177,7 +178,7 @@ local function gastar(fila: Fila, hasta: number)
 	while fila.va <= #fila and os.clock() < hasta do
 		local hacer = fila[fila.va]
 		fila.va += 1
-		hacer()
+		Firme.hacer(hacer)
 	end
 	if fila.va > #fila and fila.va > 1 then
 		table.clear(fila)
@@ -1195,13 +1196,10 @@ function Paisaje.iniciar()
 	RunService.Heartbeat:Connect(function(dt)
 		Terreno.despejar(dondeEstas(), dt)
 	end)
-	task.spawn(function()
-		while true do
-			local pos = dondeEstas()
-			if pos then
-				ventilar(pos)
-			end
-			task.wait(0.1)
+	Firme.cada(0.1, function()
+		local pos = dondeEstas()
+		if pos then
+			ventilar(pos)
 		end
 	end)
 	task.spawn(vigilar)
@@ -1219,17 +1217,14 @@ function Paisaje.iniciar()
 			end
 			task.wait(0.2)
 		end
-		task.spawn(function()
-			while true do
-				local pos = dondeEstas()
-				if pos then
-					acercarse(pos)
-				end
-				task.wait(0.4)
+		Firme.cada(0.4, function()
+			local pos = dondeEstas()
+			if pos then
+				acercarse(pos)
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
+		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

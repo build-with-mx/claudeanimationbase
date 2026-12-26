@@ -49,7 +49,7 @@ return {
 	Aviso = evento("Aviso"), -- texto, tipo, grupo
 	Efecto = evento("Efecto"), -- tipo, datos (para dibujar)
 	Impulso = evento("Impulso"), -- velocidad, duración: mueve a tu propio personaje
-	NoSalio = evento("NoSalio"), -- lo que el servidor no aceptó ("Fuego2", "PasoVeloz"): su botón no debe quedarse en recarga
+	NoSalio = evento("NoSalio"), -- lo que el servidor no aceptó ("Basico", "Fuego2", "PasoVeloz"): su botón no debe quedarse en recarga
 	Inventario = evento("Inventario"), -- reliquias (familia -> en qué paso va) y equipo de jefes (lista)
 	Botin = evento("Botin"), -- clave, repetida, origen
 	Escondida = evento("Escondida"), -- "faltan" | "inicio" | "soltar", arma

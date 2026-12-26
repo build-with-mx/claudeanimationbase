@@ -9,7 +9,9 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
-local Imagenes = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Imagenes"))
+local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
+local Firme = require(Compartido:WaitForChild("Firme"))
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 
 local Dibujo = {}
 local azar = Random.new()
@@ -384,8 +386,7 @@ local function mover()
 	for i = #movimientos, 1, -1 do
 		local m = movimientos[i]
 		local avance = math.min(1, (ahora - m.inicio) / m.t)
-		m.f(avance)
-		if avance >= 1 then
+		if not Firme.hacer(m.f, avance) or avance >= 1 then -- uno que falla se acaba: los demás siguen
 			table.remove(movimientos, i)
 		end
 	end

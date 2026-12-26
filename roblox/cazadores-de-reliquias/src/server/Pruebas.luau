@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
@@ -391,13 +392,10 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 			j:SetAttribute("Prueba", e.partida.prueba)
 		end
 	end)
-	task.spawn(function()
-		while true do
-			task.wait(0.5)
-			for j, e in Jugadores.todos() do
-				if j:GetAttribute("Inmortal") == true then
-					e.entidad.invulnerable = math.max(e.entidad.invulnerable, os.clock() + 2)
-				end
+	Firme.cada(0.5, function()
+		for j, e in Jugadores.todos() do
+			if j:GetAttribute("Inmortal") == true then
+				e.entidad.invulnerable = math.max(e.entidad.invulnerable, os.clock() + 2)
 			end
 		end
 	end)

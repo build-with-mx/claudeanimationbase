@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Formas = require(Compartido:WaitForChild("Formas"))
 local Combate = require(script.Parent.Combate)
 local Jugadores = require(script.Parent.Jugadores)
@@ -233,9 +234,15 @@ end
 
 -- ===== Lo que dura varios cuadros ===== : una onda que corre, un rayo que barre. Termina cuando la función contesta false.
 local vivos: { (number) -> boolean } = {}
+local sigue = false
+local function seguir(f: (number) -> boolean, dt: number)
+	sigue = f(dt)
+end
 RunService.Heartbeat:Connect(function(dt)
 	for i = #vivos, 1, -1 do
-		if not vivos[i](math.min(dt, 0.2)) then
+		sigue = false -- si falla, se acaba
+		Firme.hacer(seguir, vivos[i], math.min(dt, 0.2))
+		if not sigue then
 			table.remove(vivos, i)
 		end
 	end

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Firme = require(Compartido:WaitForChild("Firme"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Combate = require(script.Parent.Combate)
@@ -538,6 +539,23 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 	end
 end
 
+-- Lo que hace uno en ese instante.
+local function vivir(m: Enemigo, paso: number, ahora: number)
+	pensar(m, paso, ahora)
+	if not m.info.jefe then
+		separar(m)
+		local suelo = Relieve.piso(m.pos.X, m.pos.Z) -- sube y baja las lomas
+		m.pos = Vector3.new(m.pos.X, m.pos.Y + math.clamp(suelo - m.pos.Y, -paso * SUBE, paso * SUBE), m.pos.Z)
+	end
+	local t = (ahora - m.vuelo) / VUELO
+	local alto = if t < 1 then 4 * ALTURA_VUELO * t * (1 - t) else 0
+	local centro = m.pos + Vector3.new(0, m.info.altura / 2 + alto, 0)
+	local cf = CFrame.lookAt(centro, centro + m.mira)
+	if m.raiz.CFrame ~= cf then
+		m.raiz.CFrame = cf
+	end
+end
+
 function Enemigos.iniciar(mapa: Mapa.Datos)
 	for _, p in mapa.carpeta:GetChildren() do
 		local de = p:GetAttribute("Suya")
@@ -575,19 +593,7 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 				activo = activo or (p - m.pos).Magnitude < 170
 			end
 			if activo and m.vivo then
-				pensar(m, paso, ahora)
-				if not m.info.jefe then
-					separar(m)
-					local suelo = Relieve.piso(m.pos.X, m.pos.Z) -- sube y baja las lomas
-					m.pos = Vector3.new(m.pos.X, m.pos.Y + math.clamp(suelo - m.pos.Y, -paso * SUBE, paso * SUBE), m.pos.Z)
-				end
-				local t = (ahora - m.vuelo) / VUELO
-				local alto = if t < 1 then 4 * ALTURA_VUELO * t * (1 - t) else 0
-				local centro = m.pos + Vector3.new(0, m.info.altura / 2 + alto, 0)
-				local cf = CFrame.lookAt(centro, centro + m.mira)
-				if m.raiz.CFrame ~= cf then
-					m.raiz.CFrame = cf
-				end
+				Firme.hacer(vivir, m, paso, ahora)
 			end
 		end
 	end)

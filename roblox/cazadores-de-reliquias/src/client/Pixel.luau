@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Estampas = require(script.Parent:WaitForChild("Estampas"))
+local Firme = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Firme"))
 local Formas = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Formas"))
 local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
 local azar = Dibujo.azar
@@ -206,13 +207,22 @@ local vivos: { Paso } = {}
 function Pixel.animar(paso: Paso)
 	table.insert(vivos, paso)
 end
+local sigue = false
+local function dar(paso: Paso, dt: number, partes: { BasePart }, cfs: { CFrame })
+	sigue = paso(dt, partes, cfs)
+end
 local function latir(dt: number)
 	if #vivos == 0 then
 		return
 	end
 	local partes: { BasePart }, cfs: { CFrame } = {}, {}
 	for i = #vivos, 1, -1 do
-		if not vivos[i](dt, partes, cfs) then
+		local n = #partes
+		if not Firme.hacer(dar, vivos[i], dt, partes, cfs) then
+			sigue = false -- uno que falla se acaba: los demás siguen
+			Firme.recortar(n, partes, cfs)
+		end
+		if not sigue then
 			vivos[i] = vivos[#vivos]
 			vivos[#vivos] = nil
 		end
