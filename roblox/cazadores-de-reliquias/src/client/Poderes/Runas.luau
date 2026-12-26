@@ -5,6 +5,7 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
@@ -13,10 +14,11 @@ local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local ORO, BRASA, CLARO = Color3.fromRGB(226, 124, 22), Color3.fromRGB(204, 84, 16), Color3.fromRGB(255, 232, 132)
 local TIERRA = Color3.fromRGB(196, 170, 128)
 local TARDE = Color3.fromRGB(255, 214, 140)
+local NOCHE = Color3.fromRGB(168, 150, 216) -- fría: la piedra dorada resalta
 local ROCAS = { "Roca1", "Roca2", "Roca3" }
 local BRILLO = 1.12
 
-local E = Estampas.de("Runas", { luz = ORO, vivo = CLARO, hondo = BRASA, sube = 3, derecho = true, brillo = BRILLO })
+local E = Estampas.de("Runas", { luz = ORO, vivo = CLARO, hondo = BRASA, sube = 3, brillo = BRILLO, revienta = "Guardian" })
 
 -- Hacia la derecha de quien mira la pantalla.
 local function derecha(dir: Vector3): Vector3
@@ -67,13 +69,16 @@ local function impacto(s: Vector3, r: number, fuerza: number)
 	sacudir(fuerza, s)
 end
 
-local Runas = {}
-Runas.usa = { dibujos = Estampas.dibujos("Runas", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Haz", "Puno", "Coloso") }
+
+local Runas = { duerme = "JefePiedra" }
+Runas.usa = { kits = { "PoderColoso" }, dibujos = Estampas.dibujos("Runas", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Haz", "Puno", "Coloso") }
+table.insert(Runas.usa.dibujos, "EstGuardianEstalla")
 Runas.ataques = {
-	-- Fragmento rúnico: un marco de luz se abre frente a la mano y de ahí sale la piedra tallada
+	-- Fragmento rúnico: un barrido de bloques, cada golpe del combo de otro lado, y de ahí sale girando la piedra tallada
 	function(d: Vfx.Datos)
-		local p = d.pos + d.dir * 10 + ARRIBA * 2.5
-		E.golpe(p, 4.5 + d.rework, 0.3, -1) -- chico y delante de la mano: la cabeza queda libre
+		local p = d.pos + d.dir * 6 + ARRIBA * 2.5
+		E.gesto(d, 6.4, 0.34)
+		marcos(p + d.dir * 3, 1 + d.rework, 4, 0.35)
 		E.bocanadas(p + d.dir, d.dir, 2 + d.rework, 22, 30, 2.2, 0.45)
 		Vfx.chispas(p, d.dir, 4 + d.rework * 2, 44, 30, d.color2, d.color)
 		sonido("rocas", d.pos, 1.7, 0.5)
@@ -91,6 +96,8 @@ Runas.ataques = {
 		local n = 5 + math.min(1, d.rework)
 		local giro = azar:NextNumber(0, 6)
 		monolitos(s, r * 0.9, n, 12 + d.rework, 1.05, giro, giro + math.pi * 2 * (n - 1) / n, 0.012)
+		E.muralla(s + d.dir * 5, d.dir, r * 2.1, 19 + d.rework * 2, 6, 0.9) -- al fondo: el círculo ocupa la pantalla, no sólo su columna
+		E.golpe(s + d.dir * 8 + ARRIBA * 9, r * 2.6, 0.6, -3)
 		haz(s + ARRIBA * (24 + d.rework * 2), s + ARRIBA * 0.5, 0.75)
 		E.onda(s, r * 1.3, 0.55)
 		E.huella(s, r * 0.9, 2)
@@ -125,21 +132,83 @@ Runas.ataques = {
 			E.onda(fin, r * 1.25, 0.5)
 			local a = math.atan2(d.dir.Z, d.dir.X)
 			monolitos(fin, r * 1.5 + 3, 2 + d.rework, 10, 0.8, a - 1.25, a + 1.25, 0.04)
+			E.muralla(donde + d.dir * 6, d.dir, r * 2.2, 17 + d.rework * 2, 5, 0.8) -- la roca levanta el piso detrás del puño
+			E.golpe(donde + d.dir * 9 + ARRIBA * 7, r * 3, 0.55, -3)
 			sonido("derrumbe", fin, 1.3, 0.6)
 		end)
 	end,
-	-- Despertar del coloso: revienta el piso enfrente, un puño cae a la izquierda, otro a la derecha, y su núcleo dispara el haz
+	-- Despertar del coloso: cae la noche y el Guardián de piedra sale del piso enfrente, de cara a quien lo llamó; alza los puños y da tres
+	-- martillazos que sacuden todo alrededor. Con el Rework II sale agrietado y al rojo. (Si su cuerpo no ha llegado: el dibujo de antes.)
 	function(d: Vfx.Datos)
 		local r = d.radio
 		local pie = Vfx.suelo(d.pos)
 		local der = derecha(d.dir)
 		local cada = 0.4
-		Cine.oscurecer(pie, TARDE, 2.4)
+		local alto = 33 + d.rework * 1.5
+		local sitio = pie + d.dir * 35 -- sus puños alcanzan 21: caen enfrente de quien lo llamó, no encima
+		local sale = 0.28
+		local coloso = Espiritu.llama("JefePiedra", {
+			alto = alto, dura = 2.25, color = ORO, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = sale,
+			gestos = { { 0.02, "golpe", 0.38, { entre = cada } } },
+			arde = function(t: number): number
+				return if t < sale then 1 else 0.7 - (t - sale) / 0.25
+			end,
+			donde = function(t: number): CFrame -- brota del piso
+				local f = math.min(1, t / sale)
+				local p = sitio - ARRIBA * alto * 0.45 * (1 - f) ^ 2
+				return CFrame.lookAt(p, p - d.dir)
+			end,
+		})
+		Cine.oscurecer(pie, if coloso then NOCHE else TARDE, 2.6)
 		E.aura(d, 11, 0.5)
 		E.sello(pie, 3, r * 0.6, 2.3, -0.5)
 		sonido("retumbo", pie, 0.7, 1.2)
 		sonido("magia", pie, 0.7, 0.6)
 		sacudir(0.3, pie)
+		if coloso then
+			local golpea = pie + d.dir * 12 -- donde caen sus puños
+			E.pasillo(pie + d.dir * 4, sitio, 0.5, 11 + d.rework * 2, 2.2)
+			pedrada(sitio, 9, 8)
+			E.huella(sitio, 11, 2.6)
+			sonido("derrumbe", sitio, 0.7, 1.2)
+			sonido("leon", sitio, 0.6, 0.8)
+			task.wait(cada - 0.02)
+			for golpe = 1, 3 do
+				local c = Vfx.suelo(Vfx.centroDe(d))
+				local fuerte = golpe == 3
+				impacto(golpea - der * 5, r * 0.24, 0.6 + golpe * 0.15)
+				E.huella(golpea + der * 5, r * 0.22, 0.7)
+				pedrada(golpea + der * 5, r * 0.2, 3)
+				E.onda(c, r * (0.95 + golpe * 0.1), 0.55) -- hasta aquí empuja
+				Vfx.piso("FxAro", c, 4, r * 1.05, 0.4, d.color, { brillo = 2, alto = 0.5 })
+				local a = math.atan2(d.dir.Z, d.dir.X)
+				if not fuerte then -- monolitos a los lados, cada vez más lejos
+					for x = -1, 1, 2 do
+						E.columna(golpea + der * x * (9 + golpe * 5) + d.dir * (golpe * 3 - 2), 8 + golpe * 3 + d.rework, 1)
+					end
+					task.wait(cada)
+				else -- el último revienta detrás de él y levanta la muralla
+					Cine.fogonazo(NOCHE, 0.2)
+					E.estalla(sitio + d.dir * 9, r * 0.5, d.color, d.color2, 1.1)
+					E.muralla(sitio, d.dir, 20, 22, 5, 1.5)
+					monolitos(c, r * 0.9, 2, 12 + d.rework, 0.95, a - 1.8, a - 1.1, 0.03)
+					monolitos(c, r * 0.9, 2, 12 + d.rework, 0.95, a + 1.1, a + 1.8, 0.03)
+					pedrada(golpea, r * 0.5, 10)
+					Vfx.alumbra(golpea + ARRIBA * 8, 56, CLARO, 5, 1.2)
+					sonido("explosion", c, 0.7, 1)
+					sacudir(1.2, c)
+				end
+			end
+			if d.rework >= 2 then -- el haz baja del cielo sobre la grieta
+				task.wait(0.3)
+				haz(golpea + ARRIBA * 26, golpea + ARRIBA * 0.5, 0.7)
+				E.onda(Vfx.suelo(Vfx.centroDe(d)), r * 1.2, 0.55)
+				sacudir(0.6, golpea)
+			end
+			task.wait(0.4)
+			E.quedan(golpea, r * 0.4, 4, 1)
+			return
+		end
 		local enfrente = pie + d.dir * r * 0.5
 		local lugar, mide = Vfx.encuadra(enfrente + ARRIBA * 0.4, r * 1.5 * (1 + d.rework * 0.06), 3)
 		mide *= 1.08
@@ -186,19 +255,17 @@ Runas.ataques = {
 	end,
 }
 
--- Puñetazo de roca: el puño de piedra sale disparado del brazo y revienta enfrente; cada golpe, de otro lado
+-- Puñetazo de roca: el puño de piedra entra de gancho por fuera, con su barrido de bloques, y revienta enfrente; cada golpe, de otro lado
 function Runas.cerca(d: Vfx.Datos)
 	local lado = Vfx.otroLado(d)
 	task.wait(0.06)
 	local c = Vfx.centroDe(d)
 	local costado = V(-d.dir.Z, 0, d.dir.X) * lado
 	local r = d.alcance * 0.9
-	local fin = c + d.dir * r + costado * 0.6 + ARRIBA * 0.6
-	if d.combo % 2 == 0 then -- un golpe sí y otro no barre con bloques
-		E.tajo(d, lado, r, 12, 0.42)
-	end
-	puno(c + d.dir * 2.5 + costado * 1.6 + ARRIBA * 0.6, fin, 7.5 + d.rework * 0.6, 0.08, function()
-		E.golpe(fin + d.dir * 2 + ARRIBA, 7 + d.rework + (if d.combo % 2 == 0 then 1.5 else 0), 0.4, -1)
+	local fin = c + d.dir * r + ARRIBA * 1.2
+	E.tajo(d, lado, r, 12, 0.36)
+	puno(c + d.dir * 3 + costado * 7.5 + ARRIBA * 2.5, fin, 9 + d.rework * 0.6, 0.12, function()
+		E.golpe(fin + d.dir * 2 + ARRIBA, 10 + d.rework, 0.42, -1)
 		if d.combo % 2 == 1 then
 			E.bocanadas(fin, d.dir + ARRIBA * 0.4, 2 + math.min(d.rework, 1), 20, 40, 2.6, 0.5)
 		end
@@ -208,13 +275,11 @@ function Runas.cerca(d: Vfx.Datos)
 	sonido("rocas", d.pos, 1.5, 0.4)
 end
 
--- Cuarto golpe seguido: de cerca, un puño enorme cae del cielo; de lejos, el bloque revienta frente a la mano
+-- Cuarto golpe seguido: de cerca, un puño enorme cae del cielo; de lejos, la piedra sale más grande (ver explosion)
 function Runas.cierre(d: Vfx.Datos)
 	local c = Vfx.centroDe(d)
 	if d.alcance > 30 then
-		local p = c + d.dir * 8 + ARRIBA * 4
-		E.golpe(p, 10, 0.5, -1)
-		E.bocanadas(p, d.dir, 4, 30, 50, 2.8, 0.6)
+		E.bocanadas(c + d.dir * 6 + ARRIBA * 3, d.dir, 4, 30, 50, 2.8, 0.6)
 		return
 	end
 	local s = Vfx.suelo(c + d.dir * math.min(d.alcance * 0.8, 12))
@@ -227,13 +292,26 @@ function Runas.cierre(d: Vfx.Datos)
 	end)
 end
 
--- La piedra tallada vuela entre dos marcos de luz que giran
-function Runas.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
-	local k = 0.62 + tam * 0.115 + rework * 0.07
-	local quita = E.vuela(p, 5.4 * k, 30 + tam * 2)
-	Vfx.cola(p, "FxCintaEnergia", 3 * k, c1, c2, 0.26)
-	Vfx.prende(p, CFrame.new(), "FxCuadritos", { cada = 18 + rework * 8, color = BRASA, color2 = c2, tam = { 1.1, 0.8, 0 }, vida = { 0.4, 0.8 }, vel = { 2, 9 }, abre = 180, cae = 14, brillo = 2.1, suma = 0.6 })
-	return { mueve = function() end, acaba = quita }
+-- La piedra tallada vuela dando tumbos entre dos marcos de luz; el dibujo la envuelve (y la suple si su pieza no ha llegado)
+function Runas.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3, combo: number?)
+	local k = (0.62 + tam * 0.115 + rework * 0.07) * (if combo == 4 then 1.35 else 1)
+	local g, lleva, suelta = Estampas.guia(p, combo or 1)
+	E.sale(combo)
+	local quita = E.vuela(g, 8.5 * k, 30 + tam * 2)
+	local piedra = Vfx.cuerpo("PiedraRuna", c2)
+	local talla = 5 * k / math.max(1, Vfx.mide("PiedraRuna").Magnitude)
+	Vfx.cola(g, "FxCintaEnergia", 4 * k, c1, c2, 0.3)
+	Vfx.prende(g, CFrame.new(), "FxCuadritos", { cada = 18 + rework * 8, color = BRASA, color2 = c2, tam = { 1.1, 0.8, 0 }, vida = { 0.4, 0.8 }, vel = { 2, 9 }, abre = 180, cae = 14, brillo = 2.1, suma = 0.6 })
+	return {
+		mueve = function(aqui: CFrame, giro: number, avance: number)
+			Vfx.llevar(piedra, lleva(aqui, avance) * CFrame.Angles(-giro * 1.6, giro * 0.5, 0), Vector3.one * talla)
+		end,
+		acaba = function()
+			quita()
+			suelta()
+			Vfx.quita(piedra)
+		end,
+	}
 end
 
 function Runas.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3)
@@ -248,7 +326,8 @@ function Runas.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color
 		sacudir(0.6, pos)
 		return
 	end
-	E.golpe(pos, 9 + radio, 0.5, 1)
+	local k = E.fuerte()
+	E.golpe(pos, (11.5 + radio) * k, 0.55, 1)
 	E.bocanadas(pos, ARRIBA, 3, 24, 90, 2.4, 0.55)
 	Vfx.chispas(pos, ARRIBA, 7, 54, 90, c2, c1)
 	if pos.Y - s.Y < 7 then
@@ -260,11 +339,22 @@ function Runas.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color
 end
 
 -- Remate: los dos puños aplastan al vencido, uno tras otro, y el coloso asoma detrás a rematarlo con su haz
-function Runas.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Runas.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	local der = derecha(dir)
 	E.sello(s, 2, 14, 2.2, 0.6)
 	sonido("retumbo", p, 0.8, 1.2)
+	if ya then -- el Guardián acaba de salir en el ataque: sólo el golpe final
+		task.wait(0.2)
+		impacto(s, 6, 1)
+		E.estalla(s, 9, c1, c2)
+		local a = math.atan2(dir.Z, dir.X)
+		monolitos(s, 11, 4, 12, 0.9, a - 1.8, a + 1.8, 0.04)
+		pedrada(s, 10, 8)
+		sonido("explosion", s, 0.8, 1)
+		sonido("derrumbe", s, 1, 0.9)
+		return
+	end
 	local lugar, mide = Vfx.encuadra(s + dir * 5 + ARRIBA * 0.4, 32, 3)
 	mide *= 1.08
 	Vfx.dibujo("EstRunasColoso", lugar, mide, 1.9, { pie = true, z = 0, ritmo = 1, brillo = BRILLO })

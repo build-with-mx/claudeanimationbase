@@ -5,6 +5,7 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
@@ -12,6 +13,8 @@ local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local VIOLETA, HONDO, LILA = Color3.fromRGB(96, 26, 168), Color3.fromRGB(98, 18, 92), Color3.fromRGB(243, 184, 255)
 local NOCHE = Color3.fromRGB(196, 150, 255)
+local PARDA = Color3.fromRGB(228, 206, 184) -- noche tibia: contra una violeta el Segador se pierde
+local A = CFrame.Angles
 local BRILLO = 1.12
 
 local E = Estampas.de("Guadana", { luz = VIOLETA, vivo = LILA, hondo = HONDO, sube = 9, derecho = true, brillo = BRILLO })
@@ -61,7 +64,7 @@ local function herida(s: Vector3, r: number, fuerza: number, z: number?)
 end
 
 local Guadana = {}
-Guadana.usa = { dibujos = Estampas.dibujos("Guadana", "Tajo", "Tajo2", "Estalla", "Brota", "Aura", "Bola", "Queda", "Onda", "Sello", "Huella", "Bocanada", "Segadora", "Luna") }
+Guadana.usa = { kits = { "Armas", "PoderSegador" }, dibujos = Estampas.dibujos("Guadana", "Tajo", "Tajo2", "Estalla", "Brota", "Aura", "Bola", "Queda", "Onda", "Sello", "Huella", "Bocanada", "Segadora", "Luna") }
 Guadana.ataques = {
 	-- Siega: de un lado, del otro, de arriba abajo; el cuarto golpe lo agranda el cierre
 	function(d: Vfx.Datos)
@@ -125,16 +128,128 @@ Guadana.ataques = {
 		sonido("viento", d.pos, 1.5, 0.6)
 		task.wait(0.25)
 		local c = Vfx.centroDe(d)
-		siega(d, 1, 9.5, 22, 0.36)
+		siega(d, 1, 15, 22, 0.4) -- el tajo que la suelta, de lado a lado de la pantalla
+		E.onda(Vfx.suelo(c), 12, 0.4)
 		almas(c + d.dir * 6 + ARRIBA * 2, d.dir + ARRIBA * 0.4, 3 + d.rework, 26, 2.6)
 		Vfx.chispas(c + d.dir * 4, d.dir, 6 + d.rework * 2, 50, 30, d.color2, d.color)
 		sonido("filo", d.pos, 0.75, 1.2)
 		sacudir(0.35, d.pos)
 	end,
-	-- Luna negra: se hace de noche, sale la luna, la segadora abre los brazos y su tajo cae de arriba abajo donde apuntas
+	-- Luna negra: se hace de noche, sale la luna y delante de ella el Segador, que echa atrás una guadaña del tamaño de una torre y siega
+	-- de lado a lado todo lo que hay donde apuntas. Con el Rework II la regresa. (Sin su cuerpo: la segadora dibujada y su tajo.)
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local der = derecha(d.dir)
+		local golpe = 0.95
+		local alto = 33 + d.rework * 1.5
+		local k = alto / 24
+		local largo = 34 + d.rework
+		local lado = if azar:NextNumber() < 0.5 then 1 else -1
+		local doble = d.rework >= 2
+		local dura = if doble then 2.3 else 2.0
+		local costado = V(-d.dir.Z, 0, d.dir.X)
+		-- El Segador se planta a un costado, detrás de lo que va a segar y de frente a quien lo llamó; la guadaña gira en su hombro por un
+		-- plano que da la cara a la cámara: sale de lo alto de su lado, pasa por encima de todo y muerde el piso del otro.
+		local hombroEn = s + costado * lado * 17 + d.dir * 7 + ARRIBA * 14 * k
+		local frente = CFrame.lookAt(Vector3.zero, -d.dir)
+		local base = frente + (Vfx.suelo(hombroEn) - frente.RightVector * 6 * k)
+		local function angulo(t: number): number -- grados: 0 = al cielo, 90 = tendida hacia el otro lado
+			if t < golpe - 0.55 then -- sale con ella tendida hacia afuera: entera a la vista
+				return -78
+			elseif t < golpe - 0.2 then -- la baja y se echa atrás, despacio: pesa
+				local f = (t - (golpe - 0.55)) / 0.35
+				return -78 - 26 * (1 - (1 - f) ^ 2)
+			elseif t < golpe then -- el latigazo: por encima de todo
+				local f = (t - (golpe - 0.2)) / 0.2
+				return -104 + 221 * f * f
+			end
+			local f = math.min(1, (t - golpe) / 0.35) -- muerde, rebota y queda clavada
+			local clavada = 117 - 7 * math.sin(f * math.pi) * (1 - f)
+			if doble and t > golpe + 0.4 then -- la arranca y la regresa
+				local g = math.min(1, (t - golpe - 0.4) / 0.24)
+				local h = math.min(1, math.max(0, t - golpe - 0.64) / 0.3)
+				return clavada + (-96 - clavada) * g * g + 12 * math.sin(h * math.pi * 0.5)
+			end
+			return clavada
+		end
+		local function hombro(t: number): (CFrame, Vector3, Vector3)
+			local r = math.rad(angulo(t))
+			local va = ARRIBA * math.cos(r) - costado * lado * math.sin(r)
+			local filo = -ARRIBA * math.sin(r) - costado * lado * math.cos(r) -- hacia donde siega
+			local sale = 1 - (1 - math.clamp(t / 0.3, 0, 1)) ^ 3
+			return CFrame.lookAlong(hombroEn - ARRIBA * alto * (1 - sale), va, -d.dir), va, filo
+		end
+		-- la medida de la pieza cuenta sus luces, que salen mucho más que el asta: pedida tal cual llega de menos de la mitad
+		local hoja = Espiritu.arma("Guadana", largo * 2.2, d.rework > 0, {
+			dura = dura, color = VIOLETA, claro = LILA, crece = 0.3,
+			arde = function(t: number): number
+				return if t < 0.3 then 1 elseif t < golpe - 0.14 then 0.55 elseif t < golpe + 0.1 then 0.9 else math.max(0.3, 0.9 - (t - golpe - 0.1) / 0.4) -- nunca del todo oscura: de noche se perdería
+			end,
+			donde = function(t: number): CFrame
+				local h, va, filo = hombro(t)
+				local regresa = doble and t > golpe + 0.4 and t < golpe + 0.66 -- el filo por delante, vaya o venga
+				return CFrame.lookAlong(h.Position + va * 8 * k, va, if regresa then filo else -filo)
+			end,
+		})
+		if hoja then
+			local cuerpo, brazo = Vfx.cuerpo("Segador", d.color2), Vfx.cuerpo("SegadorBrazo", d.color2)
+			local nace = os.clock()
+			durante(dura, function(f)
+				if f >= 1 then
+					Vfx.quita(cuerpo)
+					Vfx.quita(brazo)
+					return
+				end
+				local t = os.clock() - nace
+				local sale = 1 - (1 - math.clamp(t / 0.3, 0, 1)) ^ 3
+				local talla = Vector3.one * k * math.clamp((dura - t) / 0.15, 0.02, 1)
+				-- el cuerpo se va con el golpe: un poco hacia donde siega
+				local carga = math.rad(math.clamp(angulo(t), -104, 117) * 0.06 * lado)
+				Vfx.colocar(cuerpo, base * CFrame.new(0, -alto * (1 - sale), 0) * A(0, 0, carga), talla)
+				Vfx.colocar(brazo, (hombro(t)), talla)
+			end)
+			local pecho = base.Position + ARRIBA * alto * 0.56
+			local _ = der
+			Cine.oscurecer(s, PARDA, 2.5)
+			E.aura(d, 10, 0.5)
+			E.sello(s, 2, r, 2.1, -0.6)
+			Vfx.dibujo("EstGuadanaLuna", pecho + d.dir * 9, alto * 1.45, dura, { veces = 9, z = -3, brillo = BRILLO, crece = { 0.3, 1, 1, 1, 1, 1, 1, 0.8 }, alfa = { 0.5, 0, 0, 0, 0, 0, 0, 0.5 } })
+			Vfx.alumbra(pecho - d.dir * 8, 60, LILA, 5, dura)
+			sonido("magia", s, 0.6, 0.8)
+			sonido("latido", s, 0.8, 1)
+			task.delay(0.35, aspira, d, r, 4 + d.rework * 2, 0.4)
+			task.wait(golpe - 0.1)
+			sonido("tajo", s, 0.5, 1.4)
+			task.wait(0.1)
+			Cine.fogonazo(PARDA, 0.18)
+			-- la estela de la siega a ras del piso, y lo que deja
+			Vfx.dibujo("EstGuadanaTajo", s + ARRIBA * largo * 0.45, largo * 2.3, 0.45, { z = -2, giro = 20 * lado, espejo = lado < 0, brillo = BRILLO })
+			local muerde = s - costado * lado * 21
+			herida(muerde + d.dir * 7, r * 0.5, 1, -3) -- detrás de la hoja clavada
+			E.onda(s, r * 1.2, 0.5)
+			E.huella(s, r * 0.8, 2.2)
+			almas(s + ARRIBA * 2, ARRIBA, 5 + d.rework, 30, 3)
+			sonido("chillido", s, 0.8, 0.6)
+			Vfx.alumbra(s + ARRIBA * 6, 50, LILA, 4, 0.8)
+			E.muralla(s + d.dir * 16, d.dir, 22, 20, 6 + d.rework, 1.4)
+			for i = -1, 1, 2 do
+				E.brote(s + der * i * r * 0.9 - d.dir * 2, 11 + d.rework, 0.8, 0.45)
+			end
+			if doble then
+				task.wait(0.52)
+				Vfx.dibujo("EstGuadanaTajo", s + ARRIBA * largo * 0.45, largo * 2.3, 0.4, { z = -2, giro = -20 * lado, espejo = lado > 0, brillo = BRILLO })
+				herida(s, r * 0.5, 0.8)
+				E.onda(s, r * 1.3, 0.5)
+				sonido("filo", s, 0.9, 1)
+				sonido("tajo", s, 0.6, 1.2)
+				sacudir(0.8, s)
+			end
+			task.wait(0.4)
+			E.quedan(s, r * 0.7, 4, 1.1)
+			task.wait(dura - golpe - 0.4 - (if doble then 0.52 else 0) - 0.05)
+			almas(pecho, ARRIBA, 6, 26, 4) -- se deshace en almas
+			return
+		end
 		Cine.oscurecer(s, NOCHE, 2.3)
 		E.aura(d, 10, 0.5)
 		E.sello(s, 2, r, 2.1, -0.6)
@@ -236,12 +351,16 @@ function Guadana.explosion(pos: Vector3, radio: number, grande: boolean, c1: Col
 end
 
 -- Remate: la segadora sale detrás del vencido, abre los brazos y su tajo cae de arriba abajo
-function Guadana.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Guadana.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 3, 12, 1.7, 1)
 	sonido("latido", p, 1, 1)
-	local _, alta = E.figura("Segadora", s + dir * 5 + derecha(dir) * 3.5, 30, 1.5, { z = -1, ritmo = 1 })
-	task.wait(0.62)
+	local alta = 30
+	if not ya then -- si el Segador acaba de salir, sólo el tajo
+		local _, mide = E.figura("Segadora", s + dir * 5 + derecha(dir) * 3.5, 30, 1.5, { z = -1, ritmo = 1 })
+		alta = mide
+	end
+	task.wait(if ya then 0.2 else 0.62)
 	corte(s - derecha(dir) * 1.5, math.min(alta * 0.9, 22), -16, 0.5, 0)
 	sonido("tajo", p, 0.6, 1.2)
 	task.wait(0.07)

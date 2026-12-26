@@ -5,13 +5,14 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local ORO, BRASA, CLARO, LUMBRE = Color3.fromRGB(255, 186, 60), Color3.fromRGB(228, 74, 24), Color3.fromRGB(255, 235, 164), Color3.fromRGB(214, 92, 16)
-local TARDE = Color3.fromRGB(236, 206, 182)
+local NOCHE = Color3.fromRGB(168, 150, 216) -- fría: el oro del tajo resalta
 local TIERRA = Vfx.TIERRA
 local ROCAS = { "Roca1", "Roca2", "Roca3" }
 
@@ -36,7 +37,7 @@ local function piedras(s: Vector3, n: number, radio: number)
 end
 
 local Espada = {}
-Espada.usa = { dibujos = Estampas.dibujos("Espada", "Estalla", "Brota", "Aura", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Corte", "Cruz", "Proa", "Gigante") }
+Espada.usa = { kits = { "Armas" }, dibujos = Estampas.dibujos("Espada", "Estalla", "Brota", "Aura", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Corte", "Cruz", "Proa", "Gigante") }
 Espada.ataques = {
 	-- Tajo: de un lado, del otro y de arriba abajo
 	function(d: Vfx.Datos)
@@ -161,25 +162,63 @@ Espada.ataques = {
 		sonido("filo", fin, 0.7)
 		sacudir(0.45, fin)
 	end,
-	-- Luna cortante: junta luz en la hoja y suelta un corte enorme que sale volando
+	-- Luna cortante: cae la noche, una espada del tamaño de un templo da el tajo de lado a lado por encima de quien ataca, y de ese tajo
+	-- sale volando la luna. Con el Rework II otra la cruza al revés.
 	function(d: Vfx.Datos)
 		local s = Vfx.suelo(d.pos)
-		Cine.oscurecer(s, TARDE, 1.3)
+		local costado = V(-d.dir.Z, 0, d.dir.X)
+		local lado = if azar:NextNumber() < 0.5 then 1 else -1
+		local largo = 37 + d.rework * 2
+		Cine.oscurecer(s, NOCHE, 2)
 		E.aura(d, 11, 0.45)
 		E.sello(s, 10, 6, 0.9, 2.4)
+		E.pasillo(d.pos + d.dir * 8, d.pos + d.dir * 44, 0.5, 9 + d.rework * 2, 1.6)
 		for i = 1, 7 do -- luz que se junta
 			local fuera = azar:NextUnitVector() * V(1, 0.6, 1)
 			Vfx.raya("FxRaya", d.pos + fuera * 9, d.pos + fuera * 1.5 + ARRIBA * 2, 1.1, d.color, 0.1, { entra = 0.14 + i * 0.01, w0 = 0.2 })
 		end
 		sonido("succion", d.pos, 1.6, 0.6)
+		-- El puño que la blande queda arriba y a un costado, un poco adelante; la hoja barre un plano de frente a la cámara.
+		-- `a` en grados: 0 = punta al cielo, 90 = tendida hacia el otro lado, más = clavándose allá.
+		local function blande(de: number, tarda: number, dura: number, lejos: number): boolean -- `tarda`: cuándo pasa por enfrente
+			local puno = s + d.dir * lejos + costado * de * largo * 0.42 + ARRIBA * largo * 0.5
+			local function puesta(a: number, sube: number?): CFrame
+				local r, k = math.rad(a), sube or 0
+				local va = ARRIBA * math.cos(r) - costado * de * math.sin(r)
+				local filo = -ARRIBA * math.sin(r) - costado * de * math.cos(r) -- hacia donde corta
+				return CFrame.lookAlong(puno + (ARRIBA * 26 + costado * de * 9) * k, va, -filo)
+			end
+			local carga = tarda * 0.5
+			return Espiritu.arma("Espada", largo, d.rework > 0, {
+				dura = dura, color = LUMBRE, claro = CLARO, crece = carga,
+				arde = function(t: number): number
+					return if t < tarda then 1 else math.max(0, 0.9 - (t - tarda) / 0.3)
+				end,
+				donde = function(t: number): CFrame
+					if t < carga then -- se echa atrás
+						return puesta(-18 - 26 * math.sin(t / carga * math.pi / 2))
+					elseif t < tarda then -- el latigazo
+						local f = (t - carga) / (tarda - carga)
+						return puesta(-44 + 152 * f * f)
+					end
+					local f, k = math.min(1, (t - tarda) / 0.14), math.clamp((t - tarda - 0.12) / 0.22, 0, 1) -- se clava y…
+					return puesta(108 + 22 * math.sin(f * math.pi / 2) - 62 * k * k, k * k) -- …se levanta: que se vea dónde pega la luna
+				end,
+			})
+		end
+		local si = blande(lado, 0.24, 0.62, 13)
 		task.wait(0.19)
 		local c = Vfx.centroDe(d)
-		E.tajo(d, 1, 11.5, 58, 0.5)
-		if d.rework > 0 then
-			E.tajo(d, -1, 11, 52, 0.44)
+		if si then -- el rastro del tajo, enorme, por encima
+			corte(c + d.dir * 14 + ARRIBA * largo * 0.34, largo * 1.25, lado * 28, 0.5, 2)
+		else
+			E.tajo(d, 1, 11.5, 58, 0.5)
+			if d.rework > 0 then
+				E.tajo(d, -1, 11, 52, 0.44)
+			end
 		end
-		local costado = V(-d.dir.Z, 0, d.dir.X)
 		local p = c + d.dir * 9
+		Cine.fogonazo(NOCHE, 0.12)
 		Vfx.halo(p + ARRIBA * 1.5, 18, LUMBRE, 0.3, 1.1) -- sin estallido enfrente: lo que se tiene que ver es la luna
 		E.huella(Vfx.suelo(p), 6.5, 1.5)
 		E.onda(Vfx.suelo(c), 13, 0.45)
@@ -191,7 +230,27 @@ Espada.ataques = {
 		Vfx.chispas(p, d.dir, 12, 80, 36, d.color, d.color2)
 		sonido("filo", d.pos, 0.7, 1.4)
 		sonido("golpazo", d.pos, 1.2, 0.8)
-		sacudir(0.5, d.pos)
+		sacudir(0.6, d.pos)
+		-- donde se clava la punta
+		local clava = Vfx.suelo(c + d.dir * 13 - costado * lado * largo * 0.45)
+		task.wait(0.12)
+		if si then
+			E.huella(clava, 7, 2)
+			piedras(clava, 5, 5)
+			E.columna(clava + d.dir * 6, 12 + d.rework * 2, 1)
+			sacudir(0.5, clava)
+		end
+		if d.rework > 1 and si and blande(-lado, 0.3, 0.85, 17) then -- la segunda, cruzada
+			task.wait(0.3)
+			local otra = Vfx.suelo(c + d.dir * 17 + costado * lado * largo * 0.45)
+			corte(c + d.dir * 18 + ARRIBA * largo * 0.34, largo * 1.25, -lado * 28, 0.5, 2)
+			E.huella(otra, 7, 2)
+			piedras(otra, 5, 5)
+			E.columna(otra + d.dir * 6, 14, 1)
+			sonido("filo", otra, 0.6, 1.2)
+			sonido("golpazo", otra, 1, 0.9)
+			sacudir(0.6, otra)
+		end
 	end,
 }
 
@@ -220,18 +279,26 @@ end
 
 function Espada.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3)
 	local s = Vfx.suelo(pos)
-	cruz(pos + ARRIBA * radio * 0.4, radio * 3.3, 0.8, 1)
+	cruz(pos + ARRIBA * radio * 0.4, radio * (if grande then 4 else 3.3), 0.8, 1)
 	E.huella(s, radio * 1.1, 1.8)
 	E.onda(s, radio * 1.9, 0.5)
 	E.bocanadas(pos, ARRIBA, 5, 34, 80, 3.4, 0.7)
 	E.brasas(s + ARRIBA, radio * 1.4, 10, 1.2, c2)
 	piedras(pos, 4, radio)
 	Vfx.chispas(pos, ARRIBA, 12, 70, 80, c1, c2)
-	if grande then
-		local giro = azar:NextNumber(0, 6)
-		for i = 1, 4 do
-			local a = giro + i / 4 * math.pi * 2
-			task.delay(i * 0.02, E.columna, s + V(math.cos(a), 0, math.sin(a)) * radio * 1.1, 10.5, 0.8)
+	if grande then -- la luna abre la herida y ahí mismo cae la espada gigante, la que se acababa de levantar
+		local cam = workspace.CurrentCamera
+		local der = (if cam then cam.CFrame.RightVector else V(1, 0, 0)) * (if azar:NextNumber() < 0.5 then 1 else -1)
+		task.wait(0.1)
+		Vfx.clava("Espada", s, 5.4, (der - ARRIBA * 0.01).Unit, { grueso = 1.5, hondo = 0.1, ladeo = 0.3, queda = 0.75, alto = 64, color = LUMBRE, velo = ORO, claro = 0.72, alLlegar = function()
+			E.golpe(s + ARRIBA * radio * 2, radio * 6, 0.85, -7)
+			E.onda(s, radio * 2.6, 0.5)
+			Vfx.alumbra(s + ARRIBA * 8, 44, CLARO, 4, 0.8)
+			sonido("golpazo", s, 0.75, 1.2)
+			sacudir(0.7, s)
+		end })
+		for i = -1, 1, 2 do
+			E.columna(s + der * i * radio * 1.5, 10.5, 0.9)
 		end
 	end
 	sonido("golpazo", pos, 1, 1)
@@ -275,7 +342,7 @@ function Espada.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, 
 end
 
 -- Remate: el corte en X lo suspende, brotan hojas a los lados y del cielo cae la espada gigante
-function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	local cam = workspace.CurrentCamera
 	local der = if cam then cam.CFrame.RightVector else V(-dir.Z, 0, dir.X)
@@ -291,8 +358,24 @@ function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 		end)
 	end
 	task.wait(0.32)
-	local lugar, mide = E.figura("Gigante", s + dir, 33, 1.9, { z = 2.5, ritmo = 0.85 })
-	task.wait(0.17)
+	local lugar, mide = s + dir, 33
+	local cae = 0.17
+	-- la espada de verdad cae de punta; si no puede (o acaba de salir en la luna), su dibujo o sólo el golpe
+	local si = not ya and Espiritu.arma("Espada", 36, true, {
+		dura = 1.7, color = LUMBRE, claro = CLARO,
+		arde = function(t: number): number
+			return if t < cae then 1 else math.max(0, 0.8 - (t - cae) / 0.3)
+		end,
+		donde = function(t: number): CFrame
+			local f = math.min(1, t / cae)
+			local rebota = if t > cae then 1.6 * math.sin(math.min(1, (t - cae) / 0.35) * math.pi) * (1 - math.min(1, (t - cae) / 0.35)) else 0
+			return CFrame.lookAlong(s + dir + ARRIBA * (36 * 0.7 + 60 * (1 - f * f) + rebota), -ARRIBA, der) -- de plano a la cámara
+		end,
+	})
+	if not si and not ya then
+		lugar, mide = E.figura("Gigante", s + dir, 33, 1.9, { z = 2.5, ritmo = 0.85 })
+	end
+	task.wait(cae)
 	Cine.fogonazo(CLARO, 0.12)
 	E.golpe(lugar + ARRIBA * mide * 0.36, mide * 1.35, 0.8, -4)
 	E.onda(s, 20, 0.6)

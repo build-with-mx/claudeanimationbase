@@ -5,6 +5,7 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
@@ -12,6 +13,7 @@ local V = Vector3.new
 local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local CLARO, ROSA, LUMBRE = Color3.fromRGB(255, 240, 200), Color3.fromRGB(255, 130, 98), Color3.fromRGB(222, 92, 70)
 local TARDE = Color3.fromRGB(240, 204, 190)
+local NOCHE = Color3.fromRGB(168, 150, 216) -- fría: su oro y su blanco resaltan
 
 local E = Estampas.de("Alba", { luz = LUMBRE, vivo = CLARO, hondo = ROSA, sube = -3, brillo = 1 })
 
@@ -31,7 +33,7 @@ local function plumas(p: Vector3, dir: Vector3, n: number, fuerza: number, abre:
 	E.bocanadas(p, dir, n, fuerza, abre, 3, 1.1)
 end
 
-local Alba = {}
+local Alba = { duerme = "JefeAlba" }
 Alba.usa = { dibujos = Estampas.dibujos("Alba", "Estalla", "Brota", "Aura", "Tajo", "Onda", "Sello", "Huella", "Bocanada", "Sol", "Alada", "Haz", "Amanece") }
 Alba.ataques = {
 	-- Filo del alba: un tajo que es un ala; al final de cada uno, un sol chiquito y plumas
@@ -116,12 +118,83 @@ Alba.ataques = {
 		sonido("angel", s, 1, 0.7)
 		sacudir(0.55, s)
 	end,
-	-- Juicio del amanecer: el sol se abre en lo alto y su rayo barre el piso hasta el horizonte
+	-- Juicio del amanecer: cae la noche, la Espada Viviente baja enfrente con el sol a la espalda, echa la punta atrás y da el tajo de
+	-- arriba abajo; de donde pega sale el rayo que barre el piso hasta el horizonte. (Sin su cuerpo: el sol de antes dispara solo.)
 	function(d: Vfx.Datos)
 		local c0 = Vfx.centroDe(d)
 		local costado = CFrame.lookAt(c0, c0 + d.dir).RightVector
 		local r, largo = d.radio, d.alcance
 		local s = Vfx.suelo(c0)
+		local alto = 29 + d.rework
+		local lado = if azar:NextNumber() < 0.5 then 1 else -1
+		local sitio = s + d.dir * 29 -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
+		local mira = (-d.dir - costado * lado * 0.17).Unit
+		local baja = 0.35
+		local viva = Espiritu.llama("JefeAlba", {
+			alto = alto, dura = 2.4, color = LUMBRE, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = 0.25,
+			gestos = { { 0.1, "picada", 0.85, { clava = 1.1 } } }, -- sube, se queda un instante y cae de punta sobre la línea
+			sin = { "Cadena", "Vencida", "Brillo", "Roca", "Yelmo", "Hombrera", "Guante", "Capa" },
+			arde = function(t: number): number
+				return if t < baja then 1 else 0.8 - (t - baja) / 0.25
+			end,
+			donde = function(t: number): CFrame
+				-- su picada sube más de lo que cabe en la pantalla: mientras está arriba la bajo lo que le sobra, y cae completa
+				local sobra = math.clamp((t - 0.2) / 0.4, 0, 1) * (1 - math.clamp((t - 0.82) / 0.13, 0, 1))
+				local p = sitio + ARRIBA * (6 * (1 - math.min(1, t / baja)) ^ 2 - alto * 0.48 * sobra * sobra * (3 - 2 * sobra))
+				return CFrame.lookAt(p, p + mira)
+			end,
+		})
+		if viva then
+			local pega = sitio -- donde se clava
+			local detras = sitio + d.dir * 9 + ARRIBA * alto * 0.62
+			Cine.oscurecer(c0, NOCHE, 2.6)
+			E.sello(s, 2, 10, 2, 1.4)
+			sol(function()
+				return detras
+			end, alto * (1.5 + d.rework * 0.08), 2.2, -1)
+			alas(d, 13, 0.55) -- chicas y un instante: no le tapan la vista de la Espada
+			E.pasillo(s + d.dir * 6, s + d.dir * 30, 0.7, 8 + d.rework * 2, 1.7)
+			Vfx.alumbra(detras, 60, d.color, 5, 1.8)
+			sonido("ascenso", c0, 0.9)
+			sonido("succion", c0, 0.9, 0.7)
+			for i = 1, 3 do -- la luz se junta en su punta, allá arriba
+				task.delay(0.2 + i * 0.18, Vfx.junta, sitio + ARRIBA * 3, 15 - i, 7, if i % 2 == 0 then CLARO else d.color, 0.26)
+			end
+			task.wait(0.62)
+			Vfx.raya("FxCintaFilo", s + d.dir * 5 + ARRIBA, s + d.dir * largo + ARRIBA, 2.2, CLARO, 0.3, { entra = 0.14, brillo = 2.6 })
+			task.wait(0.31)
+			Cine.fogonazo(NOCHE, 0.12)
+			sonido("explosion", c0, 1.1, 1)
+			sonido("angel", c0, 0.8, 0.9)
+			sonido("filo", pega, 0.6, 1.4)
+			sacudir(1, c0)
+			E.onda(Vfx.suelo(pega), r * 1.6, 0.5)
+			E.estalla(sitio + d.dir * 9 + ARRIBA * 2, r * 1.7, d.color, d.color2, 1)
+			plumas(sitio + d.dir * 4 + ARRIBA * alto * 0.7, ARRIBA, 6, 34, 120)
+			local n = 5
+			for i = 1, n do -- el rayo corre toda la línea: de quien ataca al horizonte
+				local p = Vfx.suelo(c0 + d.dir * (9 + (largo - 11) * ((i - 1) / (n - 1)) ^ 1.25))
+				local k = if i % 2 == 0 then 1 else -1
+				if i > 2 then -- de su punta hacia el horizonte: por delante de ella sólo corre la luz del piso
+					Vfx.haz("EstAlbaHaz", pega + d.dir * 4 + ARRIBA * 1.5, p + ARRIBA * 1.5, if i == n then 0.85 else 0.36, { z = -1, ritmo = 0.75, brillo = 1 }, 0.16)
+				end
+				E.huella(p, r * 1.05, 1.9)
+				if i > 2 then
+					E.columna(p + costado * k * (r + 3), 12 + i * 0.8 + d.rework, 0.95)
+				end
+				Vfx.chispas(p, d.dir + ARRIBA * 0.7, 4, 70, 50, d.color, d.color2)
+				task.wait(0.055)
+			end
+			if d.rework > 1 then -- Rework II: el sol de su espalda dispara también
+				task.wait(0.2)
+				Vfx.haz("EstAlbaHaz", detras, Vfx.suelo(pega) + d.dir * 6 + ARRIBA * 1.5, 0.7, { z = -1, ritmo = 0.75, brillo = 1 }, 0.16)
+				E.golpe(pega + d.dir * 9 + ARRIBA * 3, r * 2.1, 0.55, -1)
+				sonido("explosion", pega, 1.3, 0.8)
+				sacudir(0.6, pega)
+			end
+			sonido("golpazo", c0, 0.9, 0.8)
+			return
+		end
 		local soles = { c0 + d.dir * 17 - costado * 13 + ARRIBA * 11 }
 		if d.rework > 1 then -- Rework II: dos soles, dos rayos que se cruzan
 			table.insert(soles, c0 + d.dir * 17 + costado * 13 + ARRIBA * 11)
@@ -196,14 +269,17 @@ function Alba.cierre(d: Vfx.Datos)
 end
 
 -- Remate: revienta un sol, cae la Hoja del Alba, abre las alas y amanece detrás de ella
-function Alba.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Alba.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 3, 13, 2.4, 0.8)
 	E.golpe(s + ARRIBA * 5, 17, 0.55, 1)
 	Vfx.junta(s + ARRIBA * 5, 15, 8, c1, 0.3)
 	sonido("ascenso", s, 1, 0.8)
 	task.wait(0.28)
-	local lugar, mide = E.figura("Alada", s + dir, 38, 2.1, { z = 2.5, ritmo = 0.85, cubre = 0.57 })
+	local lugar, mide = s + dir, 38
+	if not ya then -- si acaba de salir la de verdad, sólo el golpe
+		lugar, mide = E.figura("Alada", s + dir, 38, 2.1, { z = 2.5, ritmo = 0.85, cubre = 0.57 })
+	end
 	task.wait(0.18)
 	Cine.fogonazo(CLARO, 0.12)
 	E.golpe(lugar + ARRIBA * mide * 0.26, mide * 1.05, 0.8, -4)

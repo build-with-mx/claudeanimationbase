@@ -13,6 +13,7 @@ local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Ataques = require(script.Parent:WaitForChild("Ataques"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
@@ -61,7 +62,15 @@ end
 
 -- ===== Números de daño =====
 -- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte. `fuerte`: era el cuarto golpe seguido.
-function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: string?, aMi: boolean, abierto: boolean?, fuerte: boolean?)
+export type Dano = {
+	pos: Vector3, -- arriba de quien lo recibe
+	cantidad: number, ventaja: number, familia: string?,
+	abierto: boolean?, fuerte: boolean?, -- con la guardia abierta; el cuarto golpe del combo
+	radio: number?, -- lo que mide de ancho quien lo recibe
+	brasa: boolean?, -- no fue un golpe: sigue ardiendo
+}
+function Efectos.dano(d: Dano, aMi: boolean)
+	local pos, cantidad, ventaja, abierto, fuerte = d.pos, d.cantidad, d.ventaja, d.abierto, d.fuerte
 	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
 	local grande = ventaja > 1 or cantidad >= 40 or abierto == true or fuerte == true
@@ -77,7 +86,7 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 	t.TextScaled = true
 	t.Rotation = azar:NextNumber(-10, 10)
 	t.Text = tostring(math.floor(cantidad)) .. (if abierto then "!" else "") .. (if ventaja > 1 then " ▲" elseif ventaja < 1 then " ▼" else "")
-	local f = if familia then Habilidades.Familias[familia] else nil
+	local f = if d.familia then Habilidades.Familias[d.familia] else nil
 	t.TextColor3 = if aMi then Color3.fromRGB(255, 80, 70) elseif abierto then Color3.fromRGB(255, 214, 74) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
 	t.TextStrokeTransparency = 0.1
 	t.Parent = b
@@ -89,15 +98,25 @@ function Efectos.dano(pos: Vector3, cantidad: number, ventaja: number, familia: 
 		return
 	end
 	local donde = pos - ARRIBA * 2
+	-- el reventón de su familia sobre el cuerpo: más grande si el golpe es bueno o si el rival es un gigante
+	local radio, revento = d.radio or 2, false
+	if d.familia and not d.brasa then
+		local mide = (if fuerte then 14 elseif grande then 11 else 8.5) * (if aMi then 0.65 else math.clamp(radio / 2.6, 1, 1.5)) -- sobre ti, chico: que te sigas viendo
+		revento = Estampas.conecta(d.familia, pos - ARRIBA * (radio * 0.65 + 2), mide, if fuerte then 0.52 else 0.4, radio + 1)
+	end
 	if fuerte then -- estalla: reventón de púas, estrella y chispas por todos lados
-		Vfx.motas("FxEstallido", CFrame.new(donde), { n = 1, color = f.color, tam = { 6, 12 }, vida = { 0.26 }, alfa = { 0, 0, 0.3 }, giro = { 0, 360 }, brillo = 2.6, suma = 0.95, z = 1.5 })
+		if not revento then
+			Vfx.motas("FxEstallido", CFrame.new(donde), { n = 1, color = f.color, tam = { 6, 12 }, vida = { 0.26 }, alfa = { 0, 0, 0.3 }, giro = { 0, 360 }, brillo = 2.6, suma = 0.95, z = 1.5 })
+		end
 		Vfx.estrella(donde, 8, BLANCO, 0.2)
 		Vfx.chispas(donde, ARRIBA, 10, 54, 180, claro(f), f.color)
 		sonido("golpazo", pos, 1.45, 0.8)
 		return
 	end
-	-- la chispa del golpe: un corte de luz cruzado y unas chispas
-	Vfx.corte(donde, if grande then 7.5 else 5, azar:NextNumber(0, 180), f.color:Lerp(BLANCO, 0.25), 0.16)
+	-- la chispa del golpe: unas chispas y, si no hubo reventón, un corte de luz cruzado
+	if not revento then
+		Vfx.corte(donde, if grande then 7.5 else 5, azar:NextNumber(0, 180), f.color:Lerp(BLANCO, 0.25), 0.16)
+	end
 	Vfx.chispas(donde, ARRIBA, if grande then 6 else 3, if grande then 44 else 30, 180, claro(f), f.color)
 	if grande then
 		Vfx.estrella(donde, 5.5, claro(f), 0.16)

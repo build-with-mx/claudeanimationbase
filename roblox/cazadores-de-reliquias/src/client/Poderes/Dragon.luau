@@ -5,6 +5,7 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
@@ -12,7 +13,7 @@ local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLANCO = Color3.new(1, 1, 1)
 local JADE, HONDO, PALIDO = Color3.fromRGB(12, 128, 112), Color3.fromRGB(17, 84, 147), Color3.fromRGB(170, 255, 224)
-local NOCHE = Color3.fromRGB(180, 208, 212)
+local NOCHE = Color3.fromRGB(222, 176, 150) -- tibia: en una noche verde el dragón de jade se pierde
 local BRILLO = 1
 
 local E = Estampas.de("Dragon", { luz = JADE, vivo = PALIDO, hondo = HONDO, sube = 5, brillo = BRILLO })
@@ -55,7 +56,9 @@ local function mordida(p: Vector3, tam: number, alMorder: () -> ())
 	task.delay(0.14, alMorder)
 end
 
-local Dragon = {}
+local Dragon = { duerme = "JefeDragon" }
+-- Cuándo salió el último Dragón de verdad: lo que vuela entonces no lleva sus dragones dibujados (son para cuando él no puede).
+local salio = -9
 Dragon.usa = { dibujos = Estampas.dibujos("Dragon", "Tajo", "Tajo2", "Estalla", "Brota", "Aura", "Queda", "Onda", "Sello", "Huella", "Bocanada", "Cabeza", "Muerde", "Melena", "Bola") }
 table.insert(Dragon.usa.dibujos, "FxCuadritos")
 Dragon.ataques = {
@@ -101,7 +104,8 @@ Dragon.ataques = {
 		task.wait(0.1)
 		local q = Vfx.suelo(fin)
 		local p = q + d.dir * (d.radio * 0.6 + 10)
-		mordida(p + ARRIBA * 6.5, d.radio * 3 + d.rework * 2, function()
+		mordida(p + ARRIBA * 9, d.radio * 4.6 + d.rework * 2, function() -- fauces del ancho de media pantalla
+			E.muralla(p + d.dir * 7, d.dir, d.radio * 2.6, 16 + d.rework * 2, 5, 0.8)
 			E.onda(q, d.radio * 1.3, 0.5)
 			E.huella(p, d.radio * 0.7, 1.8)
 			nubes(p + ARRIBA * 2, d.dir + ARRIBA * 0.6, 4, 30, 3)
@@ -153,22 +157,59 @@ Dragon.ataques = {
 		task.wait(0.3)
 		nubes(Vfx.suelo(Vfx.centroDe(d)) + ARRIBA * 12, ARRIBA, 4, 20, 3.4)
 	end,
-	-- Dragón celeste: junta jade en la hoja y lo suelta con un zarpazo (el dragón es lo que vuela)
+	-- Dragón celeste: cae la noche, el Dragón de Jade sale del piso a un costado, se enrosca juntando luz y lanza la cabeza al frente en
+	-- el instante en que quien ataca da el zarpazo: de su rugido sale el dragón que vuela. (Sin su cuerpo: sólo el zarpazo y lo que vuela.)
 	function(d: Vfx.Datos)
-		Cine.oscurecer(Vfx.suelo(d.pos), NOCHE, 1.9) -- de noche el dragón se ve hasta donde llega
-		E.sello(Vfx.suelo(d.pos), 6, 3.5, 0.6, 2.6)
+		local s = Vfx.suelo(d.pos)
+		local costado = V(-d.dir.Z, 0, d.dir.X)
+		local lado = if azar:NextNumber() < 0.5 then 1 else -1
+		local alto = 32 + d.rework
+		local sitio = s + d.dir * 35 + costado * lado * 5 -- detrás del blanco, casi al centro
+		local mira = (-d.dir - costado * lado * 0.3).Unit -- de frente, apenas girado: el cuello viene a la cámara y las alas quedan detrás
+		local sale = 0.24
+		local vivo = Espiritu.llama("JefeDragon", {
+			alto = alto, dura = 2.3, color = JADE, claro = PALIDO, fase = if d.rework >= 2 then 2 else 1, crece = 0.2,
+			gestos = { { 0, "alerta", 0.6 }, { 0.05, "espiritu", 0.25 } }, -- despierta de golpe (sin llegar a su rugido de estatua) y lanza la cabeza: así avienta él a su espíritu
+			arde = function(t: number): number
+				return if t < sale then 1 else 0.75 - (t - sale) / 0.3
+			end,
+			donde = function(t: number): CFrame -- brota del piso
+				local p = sitio - ARRIBA * alto * 0.4 * (1 - math.min(1, t / sale)) ^ 2
+				return CFrame.lookAt(p, p + mira)
+			end,
+		})
+		if vivo then
+			salio = os.clock()
+		end
+		Cine.oscurecer(s, NOCHE, if vivo then 2.8 else 1.9) -- de noche el dragón se ve hasta donde llega
+		E.sello(s, 6, 3.5, 0.6, 2.6)
 		E.aura(d, 10, 0.42)
 		sonido("succion", d.pos, 1.5, 0.6)
+		if vivo then
+			E.huella(sitio, 10, 2.4)
+			nubes(sitio + ARRIBA * 2, ARRIBA, 4, 30, 3.4)
+			sonido("derrumbe", sitio, 0.9, 0.9)
+		end
 		task.wait(0.28)
 		local c = Vfx.centroDe(d)
 		local boca = c + d.dir * 9 + ARRIBA * 2.5
-		E.tajo(d, 1, 7, 44, 0.24)
-		E.golpe(boca, 7 + d.rework, 0.45, -1)
+		if not vivo then -- delante de su cabeza no se dibuja nada grande
+			E.tajo(d, 1, 7, 44, 0.24)
+			E.golpe(boca, 7 + d.rework, 0.45, -1)
+		end
 		nubes(c + d.dir * 5 + ARRIBA, d.dir, 3, 30, 2.6)
 		Vfx.chispas(boca, d.dir, 14, 80, 40, d.color2, d.color)
 		sonido("rugido", d.pos, 0.85, 1.5)
 		sonido("filo", d.pos, 0.7, 1)
-		sacudir(0.5, d.pos)
+		sacudir(if vivo then 0.9 else 0.5, d.pos)
+		if vivo then -- su soplido abre un pasillo de colmillos por donde vuela el otro
+			E.estalla(sitio + d.dir * 9 + ARRIBA * 3, 10 + d.rework, d.color, d.color2, 1) -- detrás de él
+			E.muralla(sitio + d.dir * 4, d.dir, 22, 20, 6 + d.rework, 1.5)
+			E.onda(Vfx.suelo(sitio - d.dir * 12), 14, 0.5)
+			E.pasillo(s + d.dir * 6, s + d.dir * 24, 0.4, 7 + d.rework * 2, 1.4)
+			Cine.fogonazo(NOCHE, 0.1)
+			sonido("rugido", sitio, 0.6, 1.6)
+		end
 	end,
 }
 
@@ -204,8 +245,9 @@ function Dragon.proyectil(p: BasePart, _tam: number, rework: number, c1: Color3,
 			return p.Position - dir * tam * 0.2 + lado * cruza + ARRIBA * tam * 0.22
 		end })
 	end
-	local quita = vuela(33 * k, false, 1.5)
-	local otra = if rework > 0 then vuela(28 * k, true, 0.5) else nil
+	local solo = os.clock() - salio > 0.8
+	local quita = if solo then vuela(33 * k, false, 1.5) else function() end
+	local otra = if rework > 0 and solo then vuela(28 * k, true, 0.5) else nil
 	Vfx.prende(p, CFrame.new(0, 3, -3), "EstDragonBocanada", { cada = 9 + rework * 2, color = BLANCO, area = V(13, 6, 2), tam = { 2.4 * k, 3.6 * k, 4 * k }, vida = { 0.45, 0.8 }, vel = { 1, 5 }, abre = 180, alfa = { 0 }, brillo = BRILLO, suma = 0, z = -1 })
 	Vfx.prende(p, CFrame.new(0, 2, 2), "FxCuadritos", { cada = 24, color = c2, color2 = c1, area = V(9, 5, 2), tam = { 0.9, 0.7, 0 }, vida = { 0.3, 0.6 }, vel = { 4, 14 }, abre = 180, brillo = 2, suma = 0.5 })
 	local desde = 0
@@ -256,7 +298,7 @@ function Dragon.explosion(pos: Vector3, radio: number, grande: boolean, c1: Colo
 end
 
 -- Remate: el dragón cae en picada y se clava en el piso sobre el vencido; detrás, su cabeza sale entre nubes y ruge
-function Dragon.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Dragon.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	local der = derecha(dir)
 	local de = s + ARRIBA * 44 - der * 26
@@ -264,9 +306,11 @@ function Dragon.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	local mide, llega = 34, 0.3
 	E.sello(s, 3, 12, 1.6, 1.4)
 	sonido("rugido", p, 1, 1.4)
-	dragon(mide, 0.62, baja, false, 0, function(f)
-		return de + baja * ((s - de).Magnitude * f * 0.62 / llega - mide * 0.45)
-	end)
+	if not ya then -- si acaba de salir el de verdad, sólo el golpe
+		dragon(mide, 0.62, baja, false, 0, function(f)
+			return de + baja * ((s - de).Magnitude * f * 0.62 / llega - mide * 0.45)
+		end)
+	end
 	task.wait(llega)
 	E.golpe(s + ARRIBA * 3, 16, 0.75, -3) -- por detrás del vencido: no tapa a quien remata
 	E.onda(s, 15, 0.55)
@@ -280,7 +324,9 @@ function Dragon.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	sonido("derrumbe", s, 1.2, 0.7)
 	sacudir(0.9, s)
 	task.wait(0.34)
-	E.figura("Cabeza", s + dir * 5, 32, 1.35, { z = -2, ritmo = 0.85 })
+	if not ya then
+		E.figura("Cabeza", s + dir * 5, 32, 1.35, { z = -2, ritmo = 0.85 })
+	end
 	task.wait(0.5)
 	sonido("rugido", p, 0.75, 1.5)
 	E.onda(s, 13, 0.5)

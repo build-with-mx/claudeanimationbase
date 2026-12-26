@@ -98,8 +98,9 @@ local function colores(familia: string, rareza: number): (Color3, Color3)
 end
 
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
--- entonces se dibuja un poco adelante, para que no le caiga encima y se vea.
-function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?)
+-- entonces se dibuja un poco adelante, para que no le caiga encima y se vea. `cual`: de qué ataque viene; después del más fuerte su
+-- figura ya salió, y no se vuelve a dibujar.
+function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?)
 	local suyo = Poderes.de(familia)
 	if suyo then
 		local c1, c2 = colores(familia, rareza)
@@ -107,7 +108,7 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		Cine.impacto(suelo, c1)
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
 		Vfx.piso("FxOndas", suelo, 2, Config.Reliquia.RadioRemate, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
-		suyo.remate(if sobre then suelo + dir * 8 else suelo, c1, c2, dir)
+		suyo.remate(if sobre then suelo + dir * 8 else suelo, c1, c2, dir, cual == 4)
 		sacudir(0.9, suelo)
 	end
 end
@@ -124,6 +125,9 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	local retraso = h.retraso or 0.1
 	if indice == 4 or (rework > 0 and indice > 1) then -- cámara de cine sólo para quien ataca
 		Cine.cargar(propio, color, retraso, indice == 4)
+		if indice == 4 then
+			Cine.enfoca(propio, (if h.forma == "area" then Vector3.new(punto.X, pos.Y, punto.Z) else pos + dir * 18) + ARRIBA * 9, retraso + 2 + (h.golpes or 1) * (h.intervalo or 0))
+		end
 		if indice == 4 and h.forma ~= "proyectil" and familia ~= "Cosmos" then
 			task.delay(h.retraso or 0, Cine.impacto, if h.forma == "area" then punto else pos, color)
 		end
@@ -157,7 +161,7 @@ local function bola(p: BasePart, tam: number, c1: Color3, c2: Color3): Poderes.V
 	return { mueve = function() end, acaba = function() end }
 end
 
-function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number, rework: number, combo: number)
+function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number, rework: number, combo: number, deEnemigo: boolean?)
 	local f, suyo = Habilidades.Familias[familia], Poderes.de(familia)
 	if not f then
 		return
@@ -168,10 +172,10 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 	l.Color, l.Range, l.Brightness = f.color, 14 + tam, 3
 	l.Parent = base
 	local forma = suyo and suyo.proyectil
-	vuelos[id] = {
-		cuerpo = base, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0,
-		suyo = if forma then forma(base, tam, rework, f.color, f.color2, combo) else bola(base, tam, f.color, f.color2),
-	}
+	Vfx.talla = if deEnemigo then 0.55 else 1 -- viene hacia ti: del tamaño del de un jugador taparía la pantalla
+	local dibujo = if forma then forma(base, tam, rework, f.color, f.color2, combo) else bola(base, tam, f.color, f.color2)
+	Vfx.talla = 1
+	vuelos[id] = { cuerpo = base, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, suyo = dibujo }
 end
 
 function Ataques.terminar(id: number)

@@ -5,12 +5,13 @@ local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA = Vector3.new(0, 1, 0)
 local HONDO, FRIO, NIEVE = Color3.fromRGB(38, 104, 220), Color3.fromRGB(96, 196, 255), Color3.fromRGB(226, 248, 255)
-local NOCHE = Color3.fromRGB(168, 192, 244)
+local NOCHE = Color3.fromRGB(170, 132, 150) -- rosa ceniza, cálida: contra una noche azul el hielo se pierde
 local AZUL = Color3.fromRGB(40, 112, 255)
 local PEDAZOS = { "Pedazo", "PedazoB" }
 
@@ -39,14 +40,15 @@ local function cae(fin: Vector3, de: Vector3, k: number, color: Color3)
 	})
 end
 
-local Hielo = {}
-Hielo.usa = { kits = { "Hielo" }, dibujos = Estampas.dibujos("Hielo", "Estalla", "Brota", "Aura", "Queda", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Ventisca", "Ciervo") }
+
+local Hielo = { duerme = "JefeLeviatan" }
+Hielo.usa = { kits = { "Hielo" }, dibujos = Estampas.dibujos("Hielo", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Ventisca", "Ciervo") }
 table.insert(Hielo.usa.dibujos, "FxCintaHielo")
 Hielo.ataques = {
 	-- Esquirla: el cristal cuaja en la mano y sale con un reventón chico
 	function(d: Vfx.Datos)
 		local p = d.pos + d.dir * 3
-		E.golpe(p, 7.5 + d.rework, 0.34)
+		E.gesto(d)
 		Vfx.halo(p, 8, AZUL, 0.22, 1.3)
 		Vfx.aro(p, d.dir, 2.8 + d.rework * 0.6, d.color, 0.24)
 		E.bocanadas(p + d.dir, d.dir, 2 + d.rework, 24, 34, 2.3, 0.5)
@@ -70,7 +72,7 @@ Hielo.ataques = {
 			local f = i / n
 			local zig = if i % 2 == 0 then 1 else -1 -- va y viene de lado a lado: así se ve entera desde atrás
 			local p = s + d.dir * d.alcance * (0.1 + 0.84 * f) + lado * zig * d.radio * (if i == n then 0 else 0.62)
-			local alto = (8 + 11 * f) * (1 + d.rework * 0.08)
+			local alto = (10 + 16 * f) * (1 + d.rework * 0.08)
 			E.columna(p, alto, 0.95 + f * 0.2)
 			if i % 2 == 0 then
 				E.huella(s + d.dir * d.alcance * (0.02 + 0.84 * f), d.radio * 1.7, 2)
@@ -88,10 +90,16 @@ Hielo.ataques = {
 		local fin = s + d.dir * d.alcance * 0.96
 		Vfx.halo(fin + ARRIBA * 8, 30, AZUL, 0.4, 1.3)
 		E.onda(fin, 11 * ancho, 0.5)
+		-- la ola remata: un carámbano enorme cae donde acaba y deja su racimo
+		cae(fin, (ARRIBA - d.dir * 0.35).Unit, 1.7 + d.rework * 0.15, d.color)
+		Vfx.brota("RacimoA", CFrame.new(fin) * A(0, azar:NextNumber(0, 6), 0), (1.3 + d.rework * 0.1) * ancho, { entra = 0.1, queda = 0.9, color = NIEVE, brillo = FRIO, pedazos = PEDAZOS })
+		E.muralla(fin, d.dir, 11, 21 + d.rework * 1.5, 5, 0.95, 0.16) -- y detrás se levanta un abanico de cristales
+		E.golpe(fin + ARRIBA * 9, 22 + d.rework * 2, 0.75, 3)
 		E.brasas(fin + ARRIBA * 4, 10, 12, 1.4)
+		Vfx.vuelan(PEDAZOS, fin + ARRIBA * 2, 6, 13, 1.2, 1, { cae = 70 })
+		sacudir(0.5, fin)
 		if d.rework >= 2 then
 			flor(fin, 0.5, 0.7)
-			E.golpe(fin + ARRIBA * 8, 24, 0.8, 4)
 		end
 	end,
 	-- Paso helado: patina dejando el piso congelado y una hilera de cristales, y revienta al llegar
@@ -127,49 +135,78 @@ Hielo.ataques = {
 		sonido("chasquido", q, 1.1, 0.8)
 		sacudir(0.35, q)
 	end,
-	-- Ventisca: el remolino de nieve se levanta y llueve carámbanos; con el último golpe se abre una flor de cristal gigante
+	-- Ventisca: el Leviatán rompe el piso helado, se arquea sobre el blanco y ruge la tormenta; con el último golpe muerde y se abre la flor
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local k = r / 18
 		local lado = V(-d.dir.Z, 0, d.dir.X)
-		Cine.oscurecer(s, NOCHE, 3)
+		Cine.oscurecer(s, NOCHE, 3.2)
 		E.aura(d, 11, 1)
 		E.sello(s, 2, r * 1.05, 2.9, 2)
+		E.camino(d.pos + d.dir * 3, s, 0.4, 6)
+		E.pasillo(d.pos + d.dir * 2, s, 0.5, 11 * k, 2.6)
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.25, 0.4, d.color, { brillo = 1.6, alto = 0.56, alfa = { 0.7, 0.1, 0.5 } }) -- el frío se junta al centro
-		Vfx.junta(s + ARRIBA * 6, r, 12, FRIO, 0.36)
 		sonido("viento", s, 0.9, 1.4)
-		sonido("magia", s, 1.4, 0.5)
+		sonido("rugido", s, 0.7, 0.9)
+		-- derecho y de frente, detrás del blanco: sale del piso con las aletas en abanico y con el último golpe se echa a morder
+		local alto = (26 + d.rework) * k
+		local sale, ultimo = 0.35, 0.4 + 5 * 0.4
+		local pie = s + d.dir * 6 * k
+		local sierpe = Espiritu.llama("JefeLeviatan", {
+			alto = alto, dura = ultimo + 0.9, color = AZUL, claro = NIEVE, fase = if d.rework >= 2 then 2 else 1,
+			gestos = { { 0, "alerta", sale }, { 1.15, "alerta", 0.3 }, { ultimo - 0.4, "mordida", 0.4 } },
+			arde = function(t: number): number -- nunca del todo apagado: le queda el filo celeste
+				return if t < sale then 0.85 else math.max(0.15, 1 - (t - sale) / 0.3)
+			end,
+			donde = function(t: number): CFrame
+				local f = math.clamp(t / sale, 0, 1)
+				return CFrame.lookAlong(pie - ARRIBA * alto * 0.8 * (1 - f) ^ 3, -d.dir)
+			end,
+		})
+		if sierpe then
+			Vfx.alumbra(s + ARRIBA * 14 - d.dir * 10, 46, NIEVE, 2, 3.2) -- de noche su cuerpo es oscuro: luz del lado de quien mira
+		end
 		task.wait(0.36)
-		E.golpe(s + ARRIBA * 6, r * 1.3, 0.5)
+		-- rompe el piso
+		E.golpe(s + ARRIBA * 6 + d.dir * 6 * k, r * 1.3, 0.5)
 		E.huella(s, r * 0.95, 2.7)
-		Vfx.dibujo("EstHieloVentisca", s, r * 2.15, 2.15, { pie = true, veces = 20, z = 2, crece = { 0.3, 0.92, 1, 1.02, 1.04, 1, 0.5 } })
-		Vfx.motas("FxCopo", CFrame.new(s + ARRIBA * 16), { cada = 34, dura = 2, color = FRIO, color2 = NIEVE, area = V(r * 1.8, 2, r * 1.8), tam = { 1.3, 1.2, 0.6 }, vida = { 0.8, 1.4 }, vel = { 0, 3 }, abre = 180, cae = 17, brillo = 2, giro = { 0, 360 }, gira = { -120, 120 } })
+		Vfx.vuelan(PEDAZOS, pie + ARRIBA * 2, 8, r * 1.1, 1.3 * k, 1, { cae = 70 })
+		if not sierpe then
+			Vfx.dibujo("EstHieloVentisca", s, r * 2.15, 2.15, { pie = true, veces = 20, z = 2, crece = { 0.3, 0.92, 1, 1.02, 1.04, 1, 0.5 } })
+		end
+		E.muralla(s, d.dir, r * 1.9, 26 * k, 6 + d.rework, 2.5)
+		Vfx.motas("FxCopo", CFrame.new(s + ARRIBA * 20 + d.dir * 6), { cada = 34 + d.rework * 8, dura = 2, color = FRIO, color2 = NIEVE, area = V(r * 2.6, 2, r * 2), tam = { 1.3, 1.2, 0.6 }, vida = { 0.8, 1.4 }, vel = { 0, 3 }, abre = 180, cae = 17, brillo = 2, giro = { 0, 360 }, gira = { -120, 120 } })
 		Vfx.alumbra(s + ARRIBA * 13, 52, NIEVE, 5, 2.6)
-		sacudir(0.7, s)
+		sonido("hielo", s, 0.9, 1.2)
+		sacudir(0.9, s)
 		for golpe = 1, 5 do
 			E.onda(s, r * (0.8 + golpe * 0.08), 0.5)
 			for i = 1, 2 + math.min(1, d.rework) do
-				local a, lejos = azar:NextNumber(0, 6.28), r * azar:NextNumber(0.4, 0.95)
+				-- caen a los lados y al fondo: enfrente taparían a la sierpe
+				local a = azar:NextNumber(-0.5, 3.64)
+				local lejos = r * azar:NextNumber(0.55, 0.98)
 				local de = (ARRIBA + lado * azar:NextNumber(-0.5, 0.5)).Unit
-				task.delay(i * 0.1, cae, s + V(math.cos(a) * lejos, 0, math.sin(a) * lejos), de, azar:NextNumber(0.9, 1.2), d.color)
+				task.delay(i * 0.1, cae, s + (lado * math.cos(a) + d.dir * math.sin(a)) * lejos, de, azar:NextNumber(0.9, 1.2), d.color)
 			end
 			sonido("viento", s, 1 + golpe * 0.06, 0.6)
+			Cine.oscurecer(s, NOCHE, 1.1) -- que no amanezca a media tormenta
 			task.wait(0.4)
 		end
-		-- el último golpe
+		-- el último golpe: la mordida
 		Cine.fogonazo(NOCHE, 0.2)
-		E.estalla(s, r * 0.95, d.color, NIEVE, 1.15)
+		E.estalla(if sierpe then s + d.dir * 20 * k else s, r * (if sierpe then 0.75 else 0.95), d.color, NIEVE, 1.15)
 		flor(s, k * 0.9, 0.75)
 		for i = 1, 6 + d.rework do
 			local a = i / (6 + d.rework) * math.pi * 2
 			task.delay(i * 0.03, E.columna, s + V(math.cos(a), 0, math.sin(a)) * r * 0.86, azar:NextNumber(12, 17) * k, 0.95)
 		end
 		sonido("hielo", s, 0.7, 1.8)
+		sonido("rugido", s, 1, 1)
 		sonido("choque", s, 1.4, 0.8)
 		sacudir(1.2, s)
 		if d.rework >= 2 then
 			E.onda(s, r * 1.8, 0.7)
-			E.golpe(s + ARRIBA * 15 * k, 26 * k, 0.9, 6)
+			E.golpe(s + ARRIBA * 15 * k + d.dir * 9 * k, 26 * k, 0.9, 6)
 		end
 	end,
 }
@@ -179,11 +216,16 @@ function Hielo.cerca(d: Vfx.Datos)
 	task.wait(0.08)
 	local c = Vfx.centroDe(d)
 	local fin = c + d.dir * d.alcance
-	Vfx.raya("FxCintaHielo", c + d.dir, fin, 3.6, d.color, 0.24, { entra = 0.05, brillo = 2.2, w0 = 0.2 })
-	Vfx.lanza("Daga", CFrame.lookAt(c + d.dir * 2, fin), CFrame.lookAt(fin - d.dir * 3, fin + d.dir), V(1.2, 1.2, 1.4) * (1 + d.rework * 0.12), 0.07, {
+	E.gesto(d)
+	Vfx.raya("FxCintaHielo", c + d.dir, fin, 4.6, d.color, 0.26, { entra = 0.05, brillo = 2.2, w0 = 0.2 })
+	Vfx.lanza("Daga", CFrame.lookAt(c + d.dir * 2, fin), CFrame.lookAt(fin - d.dir * 3, fin + d.dir), V(2, 2, 2.3) * (1 + d.rework * 0.12), 0.08, {
 		color = NIEVE, velo = NIEVE, claro = 0.3, sentido = Enum.EasingDirection.Out,
 		alLlegar = function()
-			E.golpe(fin - d.dir, 9 + d.rework * 1.2, 0.42)
+			E.golpe(fin - d.dir, 14 + d.rework * 1.2, 0.5)
+			if d.combo == 3 then -- el tercero clava y brota
+				E.columna(Vfx.suelo(fin), 9 + d.rework, 0.6)
+			end
+			E.huella(Vfx.suelo(fin), 4, 1.1)
 			Vfx.halo(fin, 12, AZUL, 0.26, 1.2)
 			E.bocanadas(fin, d.dir, 2 + d.rework, 22, 50, 2.6, 0.5)
 		end,
@@ -198,7 +240,8 @@ end
 function Hielo.cierre(d: Vfx.Datos)
 	local c, lado = Vfx.centroDe(d), V(-d.dir.Z, 0, d.dir.X)
 	local p = Vfx.suelo(c + d.dir * math.min(d.alcance * 0.7, 12))
-	E.golpe(p + ARRIBA * 4.5, 15 + d.rework * 1.5, 0.7, 1)
+	E.golpe(p + ARRIBA * 4.5, 18 + d.rework * 1.5, 0.7, 1)
+	Vfx.brota("RacimoB", CFrame.new(p) * A(0, azar:NextNumber(0, 6), 0), 0.55 + d.rework * 0.06, { entra = 0.1, queda = 0.5, calor = 0, sale = "rompe", desde = V(0.5, 0.1, 0.5) })
 	E.huella(p, 7, 1.7)
 	E.onda(p, 13, 0.5)
 	E.bocanadas(p + ARRIBA * 2, ARRIBA, 4, 26, 70, 3.6, 0.75)
@@ -224,34 +267,46 @@ function Hielo.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color
 		sacudir(0.6, pos)
 		return
 	end
-	Vfx.halo(pos, 11 + radio, AZUL, 0.28, 1.3)
-	E.golpe(pos, 8.5 + radio, 0.5, 1)
+	local m = E.fuerte()
+	Vfx.halo(pos, (11 + radio) * m, AZUL, 0.28, 1.3)
+	E.golpe(pos, (19 + radio) * m, 0.5, 1)
 	E.bocanadas(pos, ARRIBA, 3, 22, 90, 2.6, 0.6)
 	Vfx.chispas(pos, ARRIBA, 7, 44, 90, NIEVE, c1)
 	if pos.Y - s.Y < 7 then -- a los pies del golpeado brota un racimo
-		E.columna(s, 5.5 + radio * 0.6, 0.75)
-		E.onda(s, 6 + radio, 0.4)
+		E.columna(s, (5.5 + radio * 0.6) * m, 0.75)
+		E.onda(s, (6 + radio) * m, 0.4)
+		E.huella(s, (3 + radio * 0.6) * m, 1.1)
+	end
+	if m > 1 and pos.Y - s.Y < 7 then -- el cuarto deja su racimo esculpido
+		Vfx.brota("RacimoA", CFrame.new(s) * A(0, azar:NextNumber(0, 6), 0), 0.42 + radio * 0.05, { entra = 0.08, queda = 0.5, color = NIEVE, brillo = FRIO, pedazos = PEDAZOS })
 	end
 	sonido("chasquido", pos, 1.4, 0.7)
 end
 
-function Hielo.proyectil(p: BasePart, tam: number, rework: number, c1: Color3)
+function Hielo.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, _c2: Color3, combo: number?)
 	local k = 0.62 + tam * 0.115 + rework * 0.07
-	local quita = E.vuela(p, 8.5 * k, 26 + tam * 2, true)
+	local g, lleva, suelta = Estampas.guia(p, combo or 1)
+	E.sale(combo)
+	local quita = E.vuela(g, 14.5 * k, 26 + tam * 2, true)
+	local punta = Vfx.cuerpo("Carambano", NIEVE) -- el cristal de verdad va en la punta
 	local chicas = {}
 	for i = 1, rework do
 		chicas[i] = Vfx.cuerpo("Daga", NIEVE)
 	end
-	Vfx.cola(p, "FxCintaHielo", 3 * k, c1, HONDO, 0.3)
+	Vfx.cola(g, "FxCintaHielo", 4.5 * k, c1, HONDO, 0.34)
 	return {
-		mueve = function(cf: CFrame, giro: number)
+		mueve = function(aqui: CFrame, giro: number, avance: number)
+			local cf = lleva(aqui, avance)
+			Vfx.llevar(punta, cf * A(-math.pi / 2, giro * 1.5, 0), V(0.75, 0.75, 0.75) * k)
 			for i, x in chicas do
 				local a = giro * 0.8 + i / #chicas * math.pi * 2
-				Vfx.colocar(x, cf * CFrame.new(math.cos(a) * 3 * k, math.sin(a) * 3 * k, 1.6), V(0.6, 0.6, 0.6) * k)
+				Vfx.llevar(x, cf * CFrame.new(math.cos(a) * 3 * k, math.sin(a) * 3 * k, 1.6), V(0.6, 0.6, 0.6) * k)
 			end
 		end,
 		acaba = function()
 			quita()
+			suelta()
+			Vfx.quita(punta)
 			for _, x in chicas do
 				Vfx.quita(x)
 			end
@@ -260,14 +315,19 @@ function Hielo.proyectil(p: BasePart, tam: number, rework: number, c1: Color3)
 end
 
 -- Remate: del reventón sale el ciervo de escarcha, le crecen los cuernos, resopla y se hace pedazos
-function Hielo.remate(p: Vector3, c1: Color3, _: Color3, dir: Vector3)
+function Hielo.remate(p: Vector3, c1: Color3, _: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 2, 14, 2.3, 1.2)
 	E.estalla(s, 10, c1, NIEVE, 0.8)
 	sonido("hielo", p, 0.8, 1.6)
 	sonido("ascenso", p, 0.8, 0.6)
 	task.wait(0.14)
-	E.figura("Ciervo", s, 27, 1.95, { z = 2, ritmo = 0.8 })
+	if ya then -- la sierpe acaba de salir: cierra la flor de cristal, sin otra bestia
+		E.golpe(s + ARRIBA * 9, 26, 0.8, -3)
+		flor(s, 0.62, 1.5)
+	else
+		E.figura("Ciervo", s, 27, 1.95, { z = 2, ritmo = 0.8 })
+	end
 	local lado = V(-dir.Z, 0, dir.X)
 	for i, x in { -9, 9, -13, 13 } do -- cristales a los dos lados
 		task.delay(i * 0.05, E.columna, s + lado * x + dir * (i // 3 * 3), 12 - i, 1.4)

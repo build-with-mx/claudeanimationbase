@@ -6,6 +6,7 @@
 -- y luego los convierte en la postura. Así cualquier movimiento se mezcla con cualquier otro.
 -- Las medidas van desde el piso, justo debajo del jefe, y su frente es -Z. Cuándo pega lo decide el servidor: en las
 -- acciones el tiempo 0 es el golpe, lo de antes es negativo y se estira a lo que dure el aviso.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Marioneta = {}
@@ -53,6 +54,7 @@ export type Jefe = {
 	canal: Canales, desde: Canales, cambio: number, tarda: number,
 	gesto: Gesto?, otros: { Gesto }, -- lo que hace, y lo que todavía no acaba de lo anterior
 	fase: number, desdeFase: number, resortes: { [string]: Resorte }, propio: any, muerto: boolean,
+	callado: boolean?, -- sólo se mueve: ni ruidos ni efectos de pelea (ver Espiritu)
 }
 
 -- ===== Curvas ===== : de 0 a 1.
@@ -149,17 +151,40 @@ function Marioneta.empujar(j: Jefe, nombre: string, v: any)
 end
 
 -- ===== Armar =====
--- Lee el modelo que dejó listo el servidor (Plantillas).
+-- El cuerpo que trajo el servidor, si ya llegó completo.
+function Marioneta.plantilla(tipo: string): Model?
+	local carpeta = ReplicatedStorage:FindFirstChild("Cuerpos")
+	local m = if carpeta then carpeta:FindFirstChild(tipo) else nil
+	if not m or not m:IsA("Model") then
+		return nil
+	end
+	local cuantas = 0
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			cuantas += 1
+		end
+	end
+	return if cuantas == m:GetAttribute("Piezas") then m else nil
+end
+
+-- Lee el modelo que dejó listo el servidor (Plantillas). Con el atributo «Talla» sale más chico o más grande que en su pelea.
 function Marioneta.nuevo(tipo: string, guion: Guion, m: Model, alto: number, medido: number): Jefe
 	local sueltas: { Junta }, piezas: { Pieza } = {}, {}
 	local luces: { [string]: { BasePart } }, tonos: { [string]: Color3 } = {}, {}
 	local fases: { [number]: Model } = {}
+	local dicha = m:GetAttribute("Talla")
+	local talla = if type(dicha) == "number" then dicha else 1
 	for _, p in m:GetDescendants() do
 		local base = p:GetAttribute("Base")
 		if not p:IsA("BasePart") or typeof(base) ~= "CFrame" then
 			continue
 		end
 		local de, junta, padre, pivote, fase = p:GetAttribute("De"), p:GetAttribute("Junta"), p:GetAttribute("Padre"), p:GetAttribute("Pivote"), p:GetAttribute("Fase")
+		if talla ~= 1 then
+			base = base.Rotation + base.Position * talla
+			pivote = if typeof(pivote) == "Vector3" then pivote * talla else nil
+			p.Size *= talla
+		end
 		table.insert(piezas, { p = p, de = if type(de) == "string" then de else p.Name, base = base, tam = p.Size, talla = 1 })
 		if type(junta) == "string" and typeof(pivote) == "Vector3" then
 			local ida = CFrame.new(pivote)
@@ -283,7 +308,7 @@ end
 -- Lo que un golpe hace en momentos exactos.
 local function marcar(j: Jefe, g: Gesto)
 	local marcas = g.accion.marcas
-	if marcas then
+	if marcas and not j.callado then
 		local t = j.reloj - g.inicio - g.dur
 		while g.van < #marcas and t >= marcas[g.van + 1].t do
 			g.van += 1

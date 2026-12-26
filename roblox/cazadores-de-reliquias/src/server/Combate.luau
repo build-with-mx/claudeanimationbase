@@ -361,7 +361,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	end
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
-		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte,
+		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte, radio = b.radio,
 	})
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
@@ -441,7 +441,7 @@ local siguienteId = 0
 function Combate.proyectil(a: Entidad, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, radio: number, color: string, tamano: number, alChocar: (Vector3) -> (), rework: number?, cubo: string?, combo: number?)
 	siguienteId += 1
 	table.insert(proyectiles, { id = siguienteId, a = a, pos = pos, dir = dir, velocidad = velocidad, queda = alcance, radio = radio, alChocar = alChocar })
-	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework, cubo = cubo, combo = combo })
+	Combate.efecto("proyectil", pos, { id = siguienteId, pos = pos, dir = dir, velocidad = velocidad, alcance = alcance, familia = color, tamano = tamano, rework = rework, cubo = cubo, combo = combo, enemigo = if a.jugador then nil else true })
 end
 
 -- ¿Hay a quien pegarle de cerca, sin una pared en medio? Entonces el golpe básico de un poder usa su arma; si no, lanza el poder.
@@ -522,7 +522,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			return
 		end
 		task.wait(0.35)
-		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi })
+		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice })
 		task.wait(0.15)
 		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
@@ -642,7 +642,7 @@ function Combate.iniciar(mapa: Folder)
 				end
 				local function quemar(dano: number, de: Entidad?, con: string?)
 					b.golpeado = ahora
-					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", quien = b.jugador and b.jugador.UserId })
+					Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", brasa = true, quien = b.jugador and b.jugador.UserId })
 					b.quitarVida(dano, de, "Fuego", con)
 				end
 				if ahora < (b.cerrado or 0) then

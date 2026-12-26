@@ -21,6 +21,13 @@ export type Trato = {
 	brillo: number?, -- qué tan encendidos van sus dibujos (def 1.25); los de colores claros, 1: si no, se queman de blanco
 	revienta: string?, -- si su reventón es el de otra familia (el Guardián: todo lo de las runas, menos eso)
 }
+type Reventon = {
+	dibuja: (pos: Vector3, tam: number, t: number, z: number, cabe: number) -> (),
+	pos: Vector3, cuando: number, -- el último que trajo un ataque
+	pos2: Vector3, cuando2: number, -- el último sobre alguien golpeado
+}
+local reventones: { [string]: Reventon } = {}
+
 local Estampas = {}
 function Estampas.de(familia: string, trato: Trato)
 	local luz, hondo, sube, brillo = trato.luz, trato.hondo, trato.sube or 7, trato.brillo or 1.25
@@ -44,8 +51,14 @@ function Estampas.de(familia: string, trato: Trato)
 		Vfx.motas("FxCuadritos", CFrame.new(pos), { n = n, color = hondo, color2 = color or trato.vivo, area = V(radio, 1, radio), tam = { 1, 0.8, 0 }, vida = { t * 0.5, t }, vel = { 4, 16 }, abre = 35, sube = math.max(2, sube), freno = 0.6, brillo = 2.1, suma = 0.6, giro = { 0, 90 }, gira = { -120, 120 } })
 	end
 	-- El reventón solo, en el aire. `z`: qué tanto se viene hacia la cámara.
+	local function revienta(pos: Vector3, tam: number, t: number, z: number, cabe: number)
+		Vfx.dibujo(`Est{trato.revienta or familia}Estalla`, pos, tam, t, { z = z, cabe = cabe, giro = giro(), espejo = voltea(), brillo = brillo })
+	end
+	local mio: Reventon = { dibuja = revienta, pos = Vector3.zero, cuando = 0, pos2 = Vector3.zero, cuando2 = 0 }
+	reventones[familia] = mio
 	function E.golpe(pos: Vector3, tam: number, t: number, z: number?)
-		Vfx.dibujo(`Est{trato.revienta or familia}Estalla`, pos, tam, t, { z = z or 0.6, giro = giro(), espejo = voltea(), brillo = brillo })
+		mio.pos, mio.cuando = pos, os.clock()
+		revienta(pos, tam, t, z or 0.6, 1)
 	end
 	-- Lo que sale de golpe del piso. `parte`: qué tanto de la pantalla puede ocupar si queda cerca de la cámara.
 	function E.brote(pos: Vector3, alto: number, t: number, parte: number)
@@ -55,6 +68,52 @@ function Estampas.de(familia: string, trato: Trato)
 	end
 	function E.columna(pos: Vector3, alto: number, t: number)
 		E.brote(pos, alto, t, 0.55)
+	end
+	-- Un reguero de brotes que corre por el piso de `a` a `b` en `t` segundos, cada vez más altos.
+	function E.camino(a: Vector3, b: Vector3, t: number, alto: number)
+		local va = V(b.X - a.X, 0, b.Z - a.Z)
+		local n = math.clamp(math.floor(va.Magnitude / 4.5), 1, 9)
+		local costado = if va.Magnitude > 0.1 then V(-va.Z, 0, va.X).Unit else V(1, 0, 0)
+		for i = 1, n do
+			local f = i / (n + 1)
+			task.delay(f * t, function()
+				local s = Vfx.suelo(a + va * f + costado * (if i % 2 == 0 then 1.6 else -1.6))
+				Vfx.dibujo(`Est{familia}Brota`, s + ARRIBA * 0.3, alto * (0.55 + 0.45 * f), 0.75, { pie = true, cabe = 0.3, espejo = i % 2 == 0, brillo = brillo })
+				Vfx.piso(`Est{familia}Huella`, s, 2, 4.2, 1.6, BLANCO, { entra = 0.1, brillo = brillo, suma = 0, alfa = { 0, 0, 0, 0.3, 1 }, giro = i * 1.3, alto = 0.3 })
+			end)
+		end
+	end
+	-- El pasillo: dos hileras de brotes que corren por los lados desde quien ataca hasta `b`. Enmarcan la escena y dejan libre el centro,
+	-- que es donde está el blanco.
+	function E.pasillo(a: Vector3, b: Vector3, t: number, alto: number, dura: number)
+		local va = V(b.X - a.X, 0, b.Z - a.Z)
+		local largo = va.Magnitude
+		if largo < 8 then
+			return -- pegado a quien ataca no hay camino que marcar
+		end
+		local n = math.clamp(math.floor(largo / 7), 2, 4)
+		local dir = va.Unit
+		local costado = V(-dir.Z, 0, dir.X)
+		for i = 1, n do
+			local f = (i - 0.35) / n
+			task.delay(f * t, function()
+				for lado = -1, 1, 2 do
+					local s = Vfx.suelo(a + dir * (largo * f) + costado * lado * (10 + 7 * f + azar:NextNumber(-1, 1)))
+					E.brote(s, alto * (0.6 + 0.4 * f) * azar:NextNumber(0.9, 1.1), dura - f * t * 0.5, 0.4)
+				end
+			end)
+		end
+	end
+	-- La muralla de atrás: media rueda de brotes al fondo de `s`, más altos en medio. `dir`: hacia dónde ve quien ataca.
+	function E.muralla(s: Vector3, dir: Vector3, radio: number, alto: number, n: number, t: number, tarda: number?)
+		local base = math.atan2(dir.Z, dir.X)
+		for i = 1, n do
+			local k = (i - (n + 1) / 2) / ((n + 1) / 2)
+			task.delay(math.abs(k) * (tarda or 0.35), function()
+				local a = base + k * 1.75
+				E.brote(s + V(math.cos(a), 0, math.sin(a)) * radio, alto * (1 - math.abs(k) * 0.4) * azar:NextNumber(0.88, 1.12), t, 0.7)
+			end)
+		end
 	end
 	-- Lo que se queda vivo un rato, regado.
 	function E.quedan(s: Vector3, radio: number, n: number, t: number)
@@ -81,6 +140,27 @@ function Estampas.de(familia: string, trato: Trato)
 	-- `que`: otro dibujo de golpe que tenga la familia (Tajo2…).
 	function E.tajo(d: Vfx.Datos, lado: number, radio: number, ladeo: number, t: number, que: string?)
 		Vfx.dibujo(`Est{familia}{que or "Tajo"}`, Vfx.centroDe(d) + ARRIBA * radio * 0.24, radio * 2.8, t, { z = 2.4, giro = -ladeo * lado, espejo = lado > 0, brillo = brillo * 0.96 })
+	end
+	-- El gesto al soltar el golpe básico: la media luna de la familia, cada golpe del combo de otro lado (el tercero de arriba abajo, el cuarto
+	-- las dos). `radio` def 6.
+	function E.gesto(d: Vfx.Datos, radio: number?, t: number?)
+		local r, dura = (radio or 6) + d.rework * 0.4, t or 0.3
+		if d.combo == 4 then
+			E.tajo(d, 1, r + 0.5, 15, dura)
+			E.tajo(d, -1, r + 0.5, 15, dura)
+		else
+			E.tajo(d, Vfx.otroLado(d), r, if d.combo == 3 then 80 else 15, dura)
+		end
+	end
+	-- El cuarto golpe seguido pega más fuerte: se apunta cuando sale (`sale`) y se recuerda hasta que revienta (`fuerte`: cuántas veces más grande).
+	local cuarto = 0
+	function E.sale(combo: number?)
+		if combo == 4 then
+			cuarto = os.clock()
+		end
+	end
+	function E.fuerte(): number
+		return if os.clock() - cuarto < 1.6 then 1.4 else 1
 	end
 	-- Lo que envuelve a quien ataca mientras junta fuerza: va detrás de él.
 	function E.aura(d: Vfx.Datos, tam: number, t: number)
@@ -112,13 +192,57 @@ function Estampas.de(familia: string, trato: Trato)
 		return lugar, mide
 	end
 	-- Lo que vuela: el dibujo sigue a `p` y deja su cola de copos. Devuelve cómo quitarlo.
-	function E.vuela(p: BasePart, mide: number, cada: number, apunta: boolean?): () -> ()
+	function E.vuela(p: BasePart, tam: number, cada: number, apunta: boolean?): () -> ()
+		local mide = tam * Vfx.talla
 		Vfx.prende(p, CFrame.new(0, 0, mide * 0.2), `Est{familia}Estela`, { cada = cada, color = BLANCO, tam = { mide * 0.62, mide * 0.7, mide * 0.5 }, vida = { 0.2, 0.42 }, vel = { 0, 4 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = brillo * 1.04, suma = 0, z = -1 })
-		return Vfx.dibujo(`Est{familia}Bola`, p.Position, mide, 6, { veces = 20, z = 0.8, cabe = 0.5, brillo = brillo, cae = if apunta then p.CFrame.LookVector else nil, sigue = function()
+		return Vfx.dibujo(`Est{familia}Bola`, p.Position, mide, 6, { veces = 20, z = 0.8, cabe = 0.5 * Vfx.talla, brillo = brillo, cae = if apunta then p.CFrame.LookVector else nil, sigue = function()
 			return p.Position
 		end })
 	end
 	return E
+end
+-- Lo que se ve de un proyectil no va montado en el cuerpo que mueve el juego (iría escondido detrás de quien lo lanza): sale por fuera, a un
+-- lado o por arriba según el golpe del combo, hace su curva y se le junta a los pocos pasos. Devuelve la guía, cómo llevarla y cómo soltarla.
+function Estampas.guia(p: BasePart, combo: number): (BasePart, (cf: CFrame, avance: number) -> CFrame, () -> ())
+	local g = p:Clone()
+	g:ClearAllChildren()
+	g.Parent = p.Parent
+	local fuera = if combo == 3 then V(0, 1, 0) elseif combo % 2 == 1 then V(1, 0.3, 0) else V(-1, 0.3, 0)
+	local x = 0
+	return g, function(cf: CFrame, avance: number): CFrame
+		x += avance
+		local f = x / 5
+		local r = cf * CFrame.new(fuera * 4.4 * f * math.exp(1 - f))
+		g.CFrame = r
+		return r
+	end, function()
+		for _, e in g:GetDescendants() do
+			if e:IsA("ParticleEmitter") then
+				e.Enabled = false
+			end
+		end
+		task.delay(0.8, g.Destroy, g)
+	end
+end
+-- El reventón sobre quien recibe el golpe: así todo lo que conecta se ve. No sale si el ataque ya trajo el suyo ahí mismo, ni hay más de
+-- cinco a la vez. Devuelve false si no se pudo: quien llama pone entonces su chispa de siempre.
+local puestos = 0
+function Estampas.conecta(familia: string, pos: Vector3, tam: number, t: number, z: number): boolean
+	local x, ahora = reventones[familia], os.clock()
+	if not x then
+		return false
+	elseif (ahora - x.cuando < 0.2 and (x.pos - pos).Magnitude < 10) or (ahora - x.cuando2 < 0.12 and (x.pos2 - pos).Magnitude < 4) then
+		return true
+	elseif puestos >= 5 then
+		return false
+	end
+	puestos += 1
+	task.delay(t, function()
+		puestos -= 1
+	end)
+	x.pos2, x.cuando2 = pos, ahora
+	x.dibuja(pos, tam, t, z, 0.42)
+	return true
 end
 -- Los nombres de los dibujos de una familia, para pedirlos: dibujos("Fuego", "Estalla", "Tajo").
 function Estampas.dibujos(familia: string, ...: string): { string }

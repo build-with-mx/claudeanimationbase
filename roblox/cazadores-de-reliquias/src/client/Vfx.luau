@@ -88,14 +88,17 @@ end
 function Vfx.hay(nombre: string): boolean
 	return moldes[nombre] ~= nil
 end
--- Cuánto mide esa pieza a escala 1 (1×1×1 si todavía no llega).
-function Vfx.mide(nombre: string): Vector3
+-- Cuánto mide esa pieza a escala 1 (1×1×1 si todavía no llega) y dónde queda su centro.
+function Vfx.mide(nombre: string): (Vector3, Vector3)
 	local a, b = Vector3.one * 1e4, Vector3.one * -1e4
 	for _, x in moldes[nombre] or {} :: { Molde } do
 		a = a:Min(x.base - x.p.Size / 2)
 		b = b:Max(x.base + x.p.Size / 2)
 	end
-	return if b.X > a.X then b - a else Vector3.one
+	if b.X > a.X then
+		return b - a, (a + b) / 2
+	end
+	return Vector3.one, Vector3.zero
 end
 
 export type Trozo = { p: BasePart, tam: Vector3, base: Vector3, luz: boolean, tono: number? }
@@ -133,6 +136,13 @@ local function colocar(trozos: { Trozo }, cf: CFrame, k: Vector3)
 	end
 end
 Vfx.colocar = colocar
+Vfx.talla = 1 -- de qué tamaño nace lo que se arma ahora mismo: Ataques la baja mientras arma lo que avienta un enemigo
+-- Igual, para lo que va volando: al pasar junto a la cámara se achica, que no tape la pantalla.
+function Vfx.llevar(trozos: { Trozo }, cf: CFrame, k: Vector3)
+	local cam = workspace.CurrentCamera
+	local lejos = if cam then (cam.CFrame.Position - cf.Position).Magnitude else 99
+	colocar(trozos, cf, k * math.clamp((lejos - 4) / 11, 0.05, 1))
+end
 
 -- Forro de luz que cubre una pieza: recién nacida sale al rojo blanco y se enfría.
 local function forro(x: Trozo, color: Color3, claro: number): BasePart
@@ -151,6 +161,8 @@ end
 function Vfx.cuerpo(nombre: string, color: Color3?, tinte: Color3?, velo: Color3?, claro: number?): { Trozo }
 	local trozos = copiar(nombre, color, tinte)
 	for _, x in table.clone(trozos) do
+		x.tam *= Vfx.talla
+		x.base *= Vfx.talla
 		x.p.CFrame = CFrame.new(0, -60, 0)
 		if velo and not x.luz then
 			local q = forro(x, velo, claro or 0.3)
@@ -1267,7 +1279,8 @@ end
 -- Estela con dibujo que va dejando una pieza que se mueve. `suma` baja (0.1 a 0.3): se ve oscura, tapa en vez de alumbrar.
 function Vfx.cola(p: BasePart, que: string, ancho: number, color: Color3, color2: Color3, t: number, plana: boolean?, suma: number?)
 	local c = Instance.new("Trail")
-	local lado = if plana then V(ancho / 2, 0, 0) else V(0, ancho / 2, 0)
+	local medio = ancho * Vfx.talla / 2
+	local lado = if plana then V(medio, 0, 0) else V(0, medio, 0)
 	c.Attachment0, c.Attachment1 = ancla(CFrame.new(lado), p), ancla(CFrame.new(-lado), p)
 	c.Texture = Imagenes.de(que) or ""
 	c.TextureMode, c.TextureLength = Enum.TextureMode.Stretch, 1

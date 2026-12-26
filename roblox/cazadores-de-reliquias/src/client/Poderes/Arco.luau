@@ -11,6 +11,7 @@ local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local ORO, AMBAR, HONDO, BLANCO = Color3.fromRGB(255, 212, 74), Color3.fromRGB(168, 92, 8), Color3.fromRGB(17, 132, 148), Color3.new(1, 1, 1)
 local TARDE = Color3.fromRGB(214, 150, 96)
+local NOCHE = Color3.fromRGB(168, 150, 216) -- morada: el oro del arco resalta más que contra la tarde
 local BRILLO = 1
 local E = Estampas.de("Arco", { luz = AMBAR, vivo = ORO, hondo = HONDO, sube = 4, brillo = BRILLO })
 
@@ -28,10 +29,13 @@ end
 local function aro(p: Vector3, tam: number, t: number, cabe: number?)
 	Vfx.dibujo("EstArcoAro", p, tam, t, { z = 0.4, cabe = cabe or 0.4, brillo = BRILLO })
 end
--- El arco de luz gigante, tendido delante de quien dispara: tensado, suelta a los 0.15 s y se deshoja.
+-- El arco de luz gigante, tendido delante de quien dispara: tensado, suelta a los 0.15 s, salta hacia arriba (así no tapa a quien le pega) y
+-- se deshoja.
 local function arcoDeLuz(d: Vfx.Datos, ancho: number)
+	local nace = os.clock()
 	Vfx.dibujo("EstArcoLuz", d.pos, ancho, 0.8, { z = 0.3, cabe = 1.5, brillo = BRILLO, ritmo = 1, cae = -d.dir, sigue = function()
-		return boca(d, 3.5) + ARRIBA * 2.2
+		local f = math.clamp((os.clock() - nace - 0.16) / 0.14, 0, 1)
+		return boca(d, 3.5) + ARRIBA * (2.2 + ancho * 0.34 * f * (2 - f))
 	end })
 end
 -- Una flecha (o lo que diga `que`) que va de `de` a `a` en `t` segundos, con la punta por delante.
@@ -45,8 +49,9 @@ local function vuela(que: string, de: Vector3, a: Vector3, tam: number, t: numbe
 	end })
 end
 
+
 local Arco = {}
-Arco.usa = { dibujos = Estampas.dibujos("Arco", "Flecha", "Halcon", "Taladro", "Aro", "Estalla", "Brota", "Aura", "Alas", "Queda", "Bocanada", "Estela", "Onda", "Sello", "Huella", "Ave", "Luz", "Cae", "Ojo") }
+Arco.usa = { kits = { "PoderAlas", "PoderLuz" }, dibujos = Estampas.dibujos("Arco", "Flecha", "Halcon", "Taladro", "Aro", "Estalla", "Brota", "Aura", "Alas", "Queda", "Bocanada", "Estela", "Onda", "Sello", "Huella", "Ave", "Luz", "Cae", "Ojo") }
 table.insert(Arco.usa.dibujos, "FxCintaEnergia")
 table.insert(Arco.usa.dibujos, "FxCintaFilo")
 Arco.ataques = {
@@ -71,10 +76,18 @@ Arco.ataques = {
 		Vfx.raya("FxCintaFilo", de, a, 0.7, d.color2, 0.34, { entra = 0.2, brillo = 1.6, w0 = 0.6 })
 		Vfx.junta(de, 7, 7, d.color, 0.26)
 		sonido("succion", d.pos, 1.7, 0.7)
-		task.wait(0.3)
+		task.wait(0.15)
+		arcoDeLuz(d, 23 + d.rework) -- el arco grande se tensa y suelta justo cuando sale el taladro
+		task.wait(0.15)
 		local t = 0.22
-		aro(de + d.dir * 6 + ARRIBA * 1.5, 9 + d.rework, 0.4, 0.4)
-		vuela("EstArcoTaladro", de + d.dir * 4 + ARRIBA, a, 20 + d.rework * 2, t, 0.85)
+		aro(de + d.dir * 6 + ARRIBA * 1.5, 13 + d.rework, 0.45, 0.6)
+		vuela("EstArcoTaladro", de + d.dir * 4 + ARRIBA, a, 27 + d.rework * 2, t, 0.95)
+		-- el taladro de verdad va dentro de la luz, y al final queda clavada la flecha
+		local va = CFrame.lookAt(de + d.dir * 4 + ARRIBA, a + ARRIBA)
+		Vfx.lanza("Taladro", va, va + (a - de - d.dir * 4), 2 + d.rework * 0.15, t, { color = ORO, estilo = Enum.EasingStyle.Linear, queda = 0.05, alLlegar = function()
+			local clava = CFrame.lookAt(a + ARRIBA * 5 - d.dir * 4, Vfx.suelo(a))
+			Vfx.brota("FlechaRa", clava, 1.3, { entra = 0.05, queda = 0.7, color = ORO, desde = V(1, 1, 0.5) })
+		end })
 		Vfx.raya("FxCintaFilo", de, a, d.radio * 1.1, ORO, 0.34, { entra = 0.16, brillo = 2, w0 = 0.3 })
 		Vfx.raya("FxCintaFilo", de, a, d.radio * 0.4, BLANCO, 0.26, { entra = 0.16, brillo = 2.6, w0 = 0.3 })
 		sonido("propulsor", d.pos, 1.5, 0.8)
@@ -105,6 +118,15 @@ Arco.ataques = {
 	end,
 	-- Vuelo del halcón: salta con alas de oro (quien vuela va en medio), suelta plumas y al caer levanta una ráfaga
 	function(d: Vfx.Datos)
+		if Vfx.hay("HalconCuerpo") and d.largo > 4 then -- su halcón, de verdad, vuela encima de quien salta
+			local de, a = d.pos + d.dir * 5 + ARRIBA * 4, d.pos + d.dir * (d.largo + 6) + ARRIBA * 4 -- por delante: junto a la cámara la taparía
+			Vfx.ave("Halcon", 0.5, 2, function(f: number)
+				local aqui = de:Lerp(a, math.min(1, f * 1.25)) + ARRIBA * 3 * math.sin(f * math.pi)
+				local cam = workspace.CurrentCamera -- si la cámara le queda cerca (al saltar hacia ella), se achica: las alas no cruzan la pantalla
+				local cerca = if cam then math.clamp(((cam.CFrame.Position - aqui).Magnitude - 8) / 14, 0.05, 1) else 1
+				return CFrame.lookAt(aqui, aqui + d.dir + ARRIBA * (0.3 - f)), (0.58 + d.rework * 0.05) * cerca * math.clamp((0.62 - f) * 6, 0.05, 1) * math.min(1, 0.3 + f * 5)
+			end, { color = ORO })
+		end
 		local s, fin = Vfx.suelo(d.pos), Vfx.suelo(d.pos + d.dir * d.largo)
 		local lado = derecha(d.dir)
 		Vfx.polvo(d.pos, 6, 4)
@@ -141,9 +163,57 @@ Arco.ataques = {
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local lado = derecha(d.dir)
-		Cine.oscurecer(s, TARDE, 2.3)
 		E.sello(s, r * 0.3, r * 0.85, 2.2, 1)
 		sonido("ascenso", s, 1, 0.8)
+		-- el Halcón gigante: detrás del blanco, de frente a quien ataca desde el primer instante; cada golpe es un aletazo
+		local sale, final = 0.6 - 0.11, 0.6 - 0.11 + 5 * 0.22
+		local gigante = Vfx.hay("HalconCuerpo") and Vfx.hay("HalconAlaD") and Vfx.hay("FlechaRa")
+		local talla = 3.6 + d.rework * 0.2 -- unos 46 studs de punta a punta
+		local mano = s + d.dir * 10 + ARRIBA * 13
+		local parado = (-d.dir * 0.8 - ARRIBA * 0.6).Unit -- se cierne de cara a quien mira, con el lomo y las alas a la vista
+		local banda = if azar:NextNumber() < 0.5 then 1 else -1
+		local function posa(p: Vector3): CFrame
+			return CFrame.lookAlong(p, parado)
+		end
+		local function halcon(centro: Vector3, k: number, baja: boolean)
+			-- sale del piso ya con las alas abiertas
+			Vfx.ave("Halcon", sale, 1, function(f: number)
+				return posa(centro - ARRIBA * 16 * (1 - f) ^ 3), k * (0.35 + 0.65 * f)
+			end, { color = ORO, velo = ORO, claro = 0.45, acaba = function()
+				-- seis aletazos, uno por golpe
+				Vfx.ave("Halcon", final - sale + 0.12, 6, function(f: number)
+					return posa(centro + ARRIBA * 1.2 * math.sin(f * 6 * math.pi * 2)), k
+				end, { color = ORO, acaba = function()
+					if not baja then
+						Vfx.ave("Halcon", 0.5, 2, function(f: number)
+							return posa(centro + ARRIBA * 30 * f * f), k * (1 - f * 0.6)
+						end, { color = ORO, velo = ORO, claro = 0.5 })
+						return
+					end
+					-- se deja caer sobre el blanco y sale junto a la cámara, por un lado
+					local fuera = d.pos - d.dir * 16 + lado * banda * 15 + ARRIBA * 14
+					local function camino(f: number): Vector3
+						return if f < 0.3 then centro:Lerp(s + ARRIBA * 4, (f / 0.3) ^ 2) else (s + ARRIBA * 4):Lerp(fuera, (f - 0.3) / 0.7)
+					end
+					Vfx.ave("Halcon", 0.85, 3, function(f: number)
+						local aqui = camino(f)
+						return CFrame.lookAt(aqui, camino(f + 0.04)), k * math.clamp((1 - f) * 5, 0.05, 1) * (1 - f * 0.4)
+					end, { color = ORO })
+				end })
+			end })
+		end
+		Cine.oscurecer(s, if gigante then NOCHE else TARDE, 2.3)
+		if gigante then
+			E.pasillo(d.pos + d.dir * 2, s, 0.5, 11, 2)
+			halcon(mano, talla, true)
+			if d.rework >= 2 then -- despierto: otro más chico a cada lado
+				for x = -1, 1, 2 do
+					halcon(mano + lado * x * 34 + d.dir * 6 + ARRIBA * 2, talla * 0.45, false)
+				end
+			end
+			Vfx.halo(mano, 40, ORO, sale, 1.2)
+			sonido("chillido", s, 0.8, 1)
+		end
 		-- el ojo: ancho, pegado a la orilla de arriba de la pantalla
 		local fondo = s
 		local cam = workspace.CurrentCamera
@@ -152,7 +222,11 @@ Arco.ataques = {
 		local mide = math.clamp(tope / 0.55, 14, 38) + d.rework * 1.5
 		local centro = fondo + ARRIBA * math.max(tope - mide * 0.28, mide * 0.32)
 		local iris = centro - ARRIBA * mide * 0.03
-		Vfx.dibujo("EstArcoOjo", centro, mide, 2.35, { z = -2, cabe = 2, brillo = BRILLO, ritmo = 1 })
+		if gigante then
+			iris = mano
+		else
+			Vfx.dibujo("EstArcoOjo", centro, mide, 2.35, { z = -2, cabe = 2, brillo = BRILLO, ritmo = 1 })
+		end
 		Vfx.alumbra(iris, 60, ORO, 3, 2.2)
 		task.wait(0.6 - 0.11)
 		for i = 1, 6 do
@@ -160,6 +234,16 @@ Arco.ataques = {
 			local k = if i % 2 == 0 then 1 else -1
 			local donde = if ultimo then s else s + lado * k * r * (0.3 + 0.12 * i) + d.dir * r * (0.5 - 0.22 * i)
 			Vfx.haz("EstArcoCae", iris, donde + ARRIBA, 0.56, { z = 1, ritmo = 1, brillo = BRILLO }, 0.16)
+			if gigante then -- del ala que baja salen flechas de verdad y se clavan
+				local ala = mano + lado * k * talla * 4.6 + ARRIBA * 2
+				for n = 1, if ultimo then 3 else 2 + math.min(1, d.rework) do
+					local fin = donde + lado * (n - 2) * (if ultimo then 5 else 3.5) + d.dir * (n % 2) * 3
+					local cf = CFrame.lookAt(ala, fin)
+					Vfx.lanza("FlechaRa", cf, cf + (fin - ala) - cf.LookVector * 4, 1.35 + (if ultimo then 0.25 else 0), 0.11, { color = ORO, estilo = Enum.EasingStyle.Linear, queda = 0.45 })
+				end
+				Vfx.halo(ala, 20, ORO, 0.18, 1.3)
+				sonido("soplo", ala, 1.2, 0.5)
+			end
 			if ultimo or d.rework > 0 then -- la última, el triple de ancha; despierta, todas dobles
 				local n = if ultimo then 1 else 0
 				for j = -n, 1, 2 do
@@ -174,6 +258,10 @@ Arco.ataques = {
 				end
 				Vfx.chispas(donde + ARRIBA, ARRIBA, 5, 40, 60, d.color2, d.color)
 				sonido("filo", donde, 1.5 + i * 0.05, 0.5)
+				if ultimo and gigante then
+					E.muralla(s, d.dir, r * 1.9, 22, 5 + d.rework, 1.3)
+					sonido("chillido", s, 1, 1)
+				end
 				if ultimo then
 					E.golpe(s + ARRIBA * 3, r * 0.9, 0.5)
 					E.quedan(s, r * 0.7, 3 + d.rework * 2, 1.2)
@@ -202,11 +290,15 @@ end
 
 -- La flecha se ve por detrás: nada atrás que la tape, sólo un hilo de luz
 function Arco.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3, combo: number)
-	local k = (0.8 + tam * 0.08) * (1 + rework * 0.1)
+	local k = (0.8 + tam * 0.08) * (1 + rework * 0.1) * 1.35
+	E.sale(combo)
+	-- la flecha sale por fuera (a un lado o por arriba, según el golpe) y se junta con su camino a los pocos pasos
+	local fuera = if combo == 3 then V(0, 1, 0) elseif combo == 4 then V(0, 0, 0) elseif combo % 2 == 1 then V(1, 0.3, 0) else V(-1, 0.3, 0)
+	local desvio, andado = V(0, 0, 0), 0
 	local dir, lado = p.CFrame.LookVector, p.CFrame.RightVector
 	local function una(que: string, mide: number, aparte: number): () -> ()
 		return Vfx.dibujo(que, p.Position, mide, 6, { veces = 20, z = 1, cabe = 0.85, brillo = BRILLO, cae = dir, sigue = function()
-			return p.Position + dir * mide * 0.4 + lado * aparte + ARRIBA * 1.6 -- adelantada: nace delante de quien dispara, no encima
+			return p.Position + dir * mide * 0.4 + lado * aparte + ARRIBA * 1.6 + desvio -- adelantada: nace delante de quien dispara, no encima
 		end })
 	end
 	local quitar: { () -> () } = {}
@@ -223,6 +315,9 @@ function Arco.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2
 	return {
 		mueve = function(cf: CFrame, _giro: number, avance: number)
 			desde += avance
+			andado += avance
+			local f = andado / 5
+			desvio = cf:VectorToWorldSpace(fuera) * 4.4 * f * math.exp(1 - f)
 			if desde > (if rework > 0 or combo == 4 then 14 else 28) then -- destellos que deja a los lados
 				desde = 0
 				local q = cf.Position + cf.RightVector * (if azar:NextNumber() < 0.5 then 2.6 else -2.6)
@@ -239,13 +334,17 @@ end
 
 function Arco.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3)
 	local s = Vfx.suelo(pos)
-	E.golpe(pos, if grande then 15 else 6.5 + radio, 0.42)
+	local m = if grande then 1 else E.fuerte()
+	E.golpe(pos, if grande then 15 else (15 + radio) * m, 0.5)
+	if m > 1 and pos.Y - s.Y < 7 then -- el cuarto deja la flecha clavada
+		Vfx.brota("FlechaRa", CFrame.lookAt(pos + ARRIBA * 5, s), 1.1, { entra = 0.05, queda = 0.5, calor = 0, color = c2, desde = V(1, 1, 0.5) })
+	end
 	Vfx.chispas(pos, ARRIBA, 6, 44, 100, c2, c1)
 	if grande then
 		E.bocanadas(pos, ARRIBA, 4, 26, 180, 2.8, 0.7)
 	end
 	if pos.Y - s.Y < 7 then
-		E.huella(s, if grande then 5 else 2.6 + radio * 0.4, 1.3)
+		E.huella(s, if grande then 5 else (3 + radio * 0.6) * m, 1.3)
 		if grande then
 			E.onda(s, 9, 0.4)
 		end
@@ -255,12 +354,24 @@ function Arco.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3
 end
 
 -- Remate: el halcón de oro cae en picada y abre las alas sobre el vencido
-function Arco.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Arco.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	local lado = derecha(dir)
 	sonido("chillido", s, 0.9, 1)
 	E.sello(s, 3, 7.5, 1.6, 1)
-	local lugar, alto = E.figura("Ave", s, 26, 1.7, { z = 0, ritmo = 1, cubre = 0.72 })
+	local lugar, alto = s, 22
+	if not ya then
+		lugar, alto = E.figura("Ave", s, 26, 1.7, { z = 0, ritmo = 1, cubre = 0.72 })
+	else -- el halcón acaba de pasar: cierra su lluvia de flechas, de bulto, clavadas en rueda
+		local base = math.atan2(dir.Z, dir.X)
+		for i = 1, 5 do
+			local a = base + (i - 3) * 0.75
+			local fuera = V(math.cos(a), 0, math.sin(a))
+			task.delay(math.abs(i - 3) * 0.05, function()
+				Vfx.clava("FlechaRa", s + fuera * 9, 2.1, (fuera + dir * 0.4).Unit, { color = ORO, velo = ORO, claro = 0.6, grueso = 1.25, hondo = 0.15, ladeo = 0.3, queda = 0.9, alto = 40 })
+			end)
+		end
+	end
 	task.wait(0.27)
 	-- abre las alas: el sol revienta detrás de él
 	E.golpe(lugar + ARRIBA * alto * 0.55, alto * 0.9, 0.6, -3)

@@ -43,6 +43,31 @@ for paso, rareza in { 1, 5, 8 } do -- por rareza y rework (0, I y II), para que 
 		end
 	end
 end
+-- lo que avienta un enemigo es más chico que lo tuyo, y lo esculpido se achica al pasar junto a la cámara: nada tapa la pantalla
+local mide, lejos, cerquita, talla = {}, 0, 0, 0
+M.lanzarEn(j, function()
+	local Vfx, Ataques = M.modulo("Players/Ana/PlayerScripts/Vfx"), M.modulo("Players/Ana/PlayerScripts/Ataques")
+	local dibujo, aqui = Vfx.dibujo, j.Character.HumanoidRootPart.Position
+	Vfx.dibujo = function(que, pos, tam, ...)
+		if string.find(que, "Bola$") then table.insert(mide, tam) end
+		return dibujo(que, pos, tam, ...)
+	end
+	for i, f in { "Maldicion", "Hielo", "Fuego" } do -- los tres que avientan los enemigos chicos
+		Ataques.proyectil(-i, f, aqui, v3(0, 0, -1), 60, 30, 3, 0, 1)
+		Ataques.proyectil(-i - 10, f, aqui, v3(0, 0, -1), 60, 30, 3, 0, 1, true)
+	end
+	Vfx.dibujo, talla = dibujo, Vfx.talla
+	local camara = j.d.camara.CFrame.Position
+	local pieza = Vfx.cuerpo("EscarabajoOro")
+	Vfx.llevar(pieza, M.CFrame.new(camara + v3(0, 0, -40)), v3(1, 1, 1))
+	lejos = pieza[1].p.Size.X
+	Vfx.llevar(pieza, M.CFrame.new(camara + v3(0, 0, -3)), v3(1, 1, 1))
+	cerquita = pieza[1].p.Size.X
+	Vfx.quita(pieza)
+end)
+revisar("Lo que avienta un enemigo se ve más chico que lo tuyo", #mide == 6 and mide[2] < mide[1] * 0.7 and mide[4] < mide[3] * 0.7 and mide[6] < mide[5] * 0.7 and talla == 1, `{#mide} dibujos, talla {talla}`)
+revisar("Lo que pasa junto a la cámara se achica", cerquita < lejos * 0.2, `{cerquita} contra {lejos}`)
+M.avanzar(3)
 -- cada sonido que se pide por su nombre existe (uno mal escrito no falla: sólo no se oye)
 local sonidos, mudos = fuente("StarterPlayer/StarterPlayerScripts/Dibujo") or fuente("StarterPlayer/StarterPlayerScripts/Cliente/Dibujo"), {}
 local function revisarSonidos(n)

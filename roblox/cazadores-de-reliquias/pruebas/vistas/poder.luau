@@ -1,10 +1,10 @@
 -- Un ataque cuadro a cuadro, como lo ve quien juega. Para retocar una familia sin esperar a las demás:
---   simular.py … poder --vista --dato familia=Hielo --dato cual=2,4 [--dato rework=1] [--dato cam=atras|sigue|lado|arriba|lejos|alta] [--dato punto=30 (a qué distancia apunta)] [--dato t=0.1,0.3,0.6]
+--   simular.py … poder --vista --dato familia=Hielo --dato cual=2,4 [--dato rework=1] [--dato cam=atras|sigue|lado|arriba|lejos|alta] [--dato punto=30 (a qué distancia apunta)] [--dato blanco=Momia (un enemigo quieto ahí, para ver qué pasa al pegar)] [--dato t=0.1,0.3,0.6]
 -- `cual`: 1 a 4 = sus ataques · combo = los cuatro golpes seguidos · cerca = el golpe de cerca de un poder · remate = el final del Rework II.
 local D = M.datos
 local familia, rework = D.familia or "Hielo", tonumber(D.rework) or 0
 local ancho = tonumber(D.ancho) or 480
-vestir()
+vestir("JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", D.blanco)
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -26,16 +26,25 @@ local CAMARAS = {
 	alta = { X - 22, 17, Z + 9, X + 18, 5, Z - 1 },
 }
 local APUNTA = tonumber(D.punto) or 60
+if D.blanco then
+	local info = M.modulo("ReplicatedStorage/Compartido/Config").Enemigos[D.blanco]
+	info.velocidad, info.alerta = 0, 0
+	for _, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do
+		if m.tipo == D.blanco then
+			local p = v3(X + APUNTA, m.pos.Y, Z)
+			M.lanzarEn("servidor", function() m.casa, m.pos, m.vida, m.vidaMax = p, p, 1e9, 1e9 end)
+			break
+		end
+	end
+end
 if (D.cam or "atras") == "sigue" then -- la cámara del juego va donde la foto: así se aclara lo que estorba
-	M.camaraDe[j] = function(r) return M.CFrame.lookAt(v3(r.Position.X - 14, 11, r.Position.Z + 2), v3(r.Position.X + 4, 4.5, r.Position.Z)) end
+	M.camaraDe[j] = function(r)
+		local p = r.Position + r:VectorToWorldSpace(hum(j).CameraOffset)
+		return M.CFrame.lookAt(v3(p.X - 14, 11 + p.Y - r.Position.Y, p.Z + 2), v3(p.X + 4, 4.5 + p.Y - r.Position.Y, p.Z))
+	end
 end
 local function foto(nombre)
-	local cam = CAMARAS[D.cam or "atras"]
-	if D.cam == "sigue" then -- como en el juego: detrás de quien pega, a donde vaya
-		local p = raiz(j).Position
-		cam = { p.X - 14, 11, p.Z + 2, p.X + 4, 4.5, p.Z }
-	end
-	M.foto({ nombre = nombre, de = j, cam = cam, fijo = D.fijo })
+	M.foto({ nombre = nombre, de = j, cam = CAMARAS[D.cam or "atras"], fijo = D.fijo }) -- «sigue»: la del juego, con sus giros y su acercamiento
 end
 for _, cual in string.split(D.cual or "1,2,3,4", ",") do
 	M.grabando = false

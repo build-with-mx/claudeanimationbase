@@ -11,12 +11,13 @@ local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local ORO, VIOLETA, HONDO = Color3.fromRGB(255, 226, 160), Color3.fromRGB(125, 90, 235), Color3.fromRGB(96, 56, 226)
+local REAL = Color3.fromRGB(255, 186, 52) -- la mayor de la Lluvia: oro encendido contra la noche violeta
 local TARDE = Color3.fromRGB(196, 184, 240) -- a qué se tiñe el día en la Lluvia
 
 local E = Estampas.de("Lanza", { luz = HONDO, vivo = ORO, hondo = VIOLETA, sube = 6, brillo = 1 })
 
 local Lanza = {}
-Lanza.usa = { dibujos = Estampas.dibujos("Lanza", "Estalla", "Brota", "Tajo", "Punzada", "Alza", "Lluvia", "Aura", "Onda", "Sello", "Huella", "Bocanada", "Gigante") }
+Lanza.usa = { kits = { "Armas" }, dibujos = Estampas.dibujos("Lanza", "Estalla", "Brota", "Tajo", "Punzada", "Alza", "Lluvia", "Aura", "Onda", "Sello", "Huella", "Bocanada", "Gigante") }
 
 local function alLado(dir: Vector3): Vector3
 	return V(-dir.Z, 0, dir.X)
@@ -69,8 +70,8 @@ Lanza.ataques = {
 		local largo = d.alcance * (1 + d.rework * 0.05)
 		local punta = c + d.dir * largo + ARRIBA
 		if paso == 1 then
-			punzada(c, d.dir, 5, 14 + d.rework * 0.8, 0.44, mano * 6)
-			task.delay(0.06, pica, punta, d.dir, 8 + d.rework, d.color, d.color2)
+			punzada(c, d.dir, 5, 18 + d.rework, 0.44, mano * 6)
+			task.delay(0.06, pica, punta, d.dir, 11 + d.rework, d.color, d.color2)
 			sonido("filo", d.pos, 1.4 + azar:NextNumber(0, 0.15), 0.8)
 		elseif paso == 2 then -- de lado a lado, con la punta
 			E.tajo(d, mano, d.alcance * 0.5, 10, 0.36)
@@ -80,7 +81,7 @@ Lanza.ataques = {
 		else -- mil puntas: a un lado, al otro, y la de en medio
 			for i, k in { -1, 1, 0 } do
 				local dir = (d.dir + lado * k * 0.42).Unit
-				punzada(c + lado * k * 3.4, dir, if k == 0 then 5 else 6.5, (if k == 0 then 14 else 10.5) + d.rework * 0.8, 0.4, k * 24)
+				punzada(c + lado * k * 3.4, dir, if k == 0 then 5 else 6.5, (if k == 0 then 18 else 13) + d.rework, 0.4, k * 24)
 				task.delay(0.06, pica, c + dir * largo + ARRIBA, dir, 6.5 + d.rework, d.color, d.color2)
 				sonido("filo", d.pos, 1.2 + i * 0.12, 0.7)
 				task.wait(0.06)
@@ -146,42 +147,64 @@ Lanza.ataques = {
 		sacudir(0.6, s)
 		cerca(s, d.radio * 1.15, if d.rework > 1 then 9 else 7, 11 + d.rework * 0.6, 1.1, 0.025)
 	end,
-	-- Lluvia de lanzas: tandas que caen en diagonal y, al final, la gigante, que levanta una corona al clavarse
+	-- Lluvia de lanzas: una lanza gigante por golpe. Las cuatro primeras caen alrededor del blanco, cada una de su lado, y se quedan
+	-- clavadas y encendidas como una corona; con el último golpe revientan en luz y cae en medio la mayor, la despierta.
 	function(d: Vfx.Datos)
 		local r, s = d.radio, Vfx.suelo(d.punto)
 		local ancho = alLado(d.dir)
-		Cine.oscurecer(s, TARDE, 2.3)
+		local primero, cada, cae = 0.5, 0.25, 0.13
+		local ultimo = primero + cada * 4
+		Cine.oscurecer(s, TARDE, 2.7)
 		sonido("ascenso", s, 1.2)
 		E.aura(d, 10, 0.6)
 		E.sello(s, r * 0.3, r, 2.4, 0.7)
 		Vfx.alumbra(s + ARRIBA * 13, 56, d.color, 4, 2.1)
-		task.wait(0.38)
-		local tandas = if d.rework > 0 then 5 else 4
-		for tanda = 1, tandas do
-			local k = if tanda % 2 == 0 then 1 else -1
-			local p = s + ancho * k * r * 0.2 + d.dir * (tanda - (tandas + 1) / 2) * r * 0.3
-			Vfx.dibujo("EstLanzaLluvia", p, 30 + d.rework, 1.5 - tanda * 0.12, { pie = true, z = 0.4, brillo = 1, espejo = k > 0, cabe = 0.9 })
-			task.delay(0.12, function()
-				pica(p + ancho * k * 4 + ARRIBA * 1.5, ARRIBA, 7, d.color, d.color2)
-				E.onda(s, r * (0.6 + tanda * 0.1), 0.4)
-				sacudir(0.2, s)
-			end)
-			sonido("filo", s, 0.9 + tanda * 0.1, 0.9)
-			task.wait(if tanda < tandas then 1 / tandas else 0.3)
+		-- de cerca a lejos y alternando de lado: las de atrás no quedan tapadas por las de adelante
+		local corona = { { -0.95, -0.25 }, { 0.95, -0.2 }, { -0.6, 0.5 }, { 0.6, 0.55 } }
+		local clavadas: { Vector3 } = {}
+		task.wait(primero - cae)
+		for n = 1, 4 do
+			local p = s + ancho * corona[n][1] * r + d.dir * corona[n][2] * r
+			local fuera = (p - s).Unit
+			clavadas[n] = p
+			Vfx.clava("Lanza", p, 3 + d.rework * 0.12, fuera, {
+				grueso = 2.5, hondo = 0.03, ladeo = 0.32, queda = ultimo - (primero + (n - 1) * cada) + 0.05, alto = 46,
+				color = d.color2, velo = ORO, claro = 0.5,
+				alLlegar = function()
+					Vfx.chispas(p + ARRIBA, ARRIBA, 8, 60, 60, d.color, d.color2)
+					E.huella(p, r * 0.4, 1.6)
+					E.onda(s, r * (0.6 + n * 0.1), 0.4)
+					sonido("golpazo", p, 1.15 - n * 0.06, 0.7)
+					sacudir(0.3 + n * 0.06, p)
+				end,
+			})
+			sonido("filo", s, 0.9 + n * 0.1, 0.9)
+			task.wait(cada)
 		end
-		local dura = 1.7
-		local lugar, mide = E.figura("Gigante", s, r * 2.9 + d.rework * 2, dura, { z = 1.5, cubre = 0.8 })
-		task.wait(dura * 0.18)
-		E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.8, 0.7, -3)
+		-- la mayor, recostada hacia un lado: que se le vea la hoja y no sólo el asta
+		Vfx.clava("Lanza", s, 4 + d.rework * 0.12, (ancho * 0.9 - d.dir * 0.45).Unit, {
+			grueso = 2.8, hondo = 0.03, ladeo = 0.22, queda = 1.1, alto = 64, color = d.color2, velo = REAL, claro = 0.6,
+		})
+		task.wait(cae)
+		Cine.fogonazo(TARDE, 0.14)
+		for n, p in clavadas do -- las cuatro revientan en luz
+			Vfx.halo(p + ARRIBA * 8, 16, if n % 2 == 0 then d.color else ORO, 0.35, 1.3)
+			Vfx.chispas(p + ARRIBA * 6, ARRIBA, 8, 70, 60, d.color, d.color2)
+			E.brasas(p + ARRIBA * 4, 5, 5, 1.2)
+		end
+		E.estalla(s + d.dir * 13 - ancho * 5 + ARRIBA * 3, r * 1.1, d.color, d.color2, 1.1) -- detrás de ella y del lado al que no se recuesta
+		E.muralla(s + d.dir * 14, d.dir, r * 1.6, 22, 6 + d.rework, 1.5)
 		E.huella(s, r, 2.6)
 		E.onda(s, r * 1.5, 0.6)
 		Vfx.piso("FxAro", s, 3, r * 1.4, 0.5, d.color, { brillo = 1.8, alto = 0.56 })
-		Vfx.chispas(s + ARRIBA, ARRIBA, 18, 84, 66, d.color, d.color2)
-		E.brasas(s + ARRIBA * 3, r, 16, 1.6)
 		sonido("golpazo", s, 0.8, 1.2)
 		sonido("filo", s, 0.7, 1)
-		sacudir(0.8, s)
-		cerca(s, r * 0.9, 7, 11 + d.rework, 1.2, 0.025)
+		sacudir(0.9, s)
+		if d.rework >= 2 then -- Rework II: del piso brota la falange alrededor
+			task.wait(0.2)
+			cerca(s, r * 0.9, 7, 12, 1.1, 0.025)
+			E.onda(s, r * 1.6, 0.5)
+		end
 	end,
 }
 
@@ -212,15 +235,18 @@ function Lanza.cierre(d: Vfx.Datos)
 end
 
 -- Remate: la cerca se cierra alrededor y, en medio, la gigante
-function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 2, 12, 2, -1)
 	sonido("ascenso", s, 1.1, 0.6)
 	task.spawn(cerca, s, 10.5, 7, 12, 1.9, 0.03)
 	task.wait(0.24)
 	local dura = 1.6
-	local lugar, mide = E.figura("Gigante", s, 32, dura, { z = 1, cubre = 0.8 })
-	task.wait(dura * 0.18)
+	local lugar, mide = s, 32
+	if not ya then -- si la lluvia acaba de caer, sólo el golpe; si no, cae una lanza de verdad, gruesa, y queda clavada
+		Vfx.clava("Lanza", s, 3.6, (alLado(dir) * 0.9 - dir * 0.3).Unit, { grueso = 2.6, hondo = 0.03, ladeo = 0.24, queda = 1.1, alto = 60, color = c2, velo = VIOLETA, claro = 0.6 })
+	end
+	task.wait(if ya then dura * 0.18 else 0.13)
 	E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.85, 0.8, -3)
 	E.huella(s, 11, 2.5)
 	E.onda(s, 16, 0.6)

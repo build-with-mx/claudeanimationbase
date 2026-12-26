@@ -5,13 +5,14 @@ local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLANCO, ORO, LILA = Color3.new(1, 1, 1), Color3.fromRGB(255, 222, 84), Color3.fromRGB(150, 140, 255)
 local VIOLETA, HONDO = Color3.fromRGB(84, 58, 235), Color3.fromRGB(64, 40, 190)
-local NOCHE = Color3.fromRGB(186, 180, 236)
+local NOCHE = Color3.fromRGB(190, 150, 140) -- parda: el violeta del rayo resalta
 
 local E = Estampas.de("Rayo", { luz = VIOLETA, vivo = ORO, hondo = LILA, sube = 3, brillo = 1 })
 
@@ -48,14 +49,30 @@ local function cae(s: Vector3, alto: number, k: number, t: number, z: number?, s
 	sonido("trueno", s, 1.25 - k * 0.2 + azar:NextNumber(0, 0.15), 0.5 + k * 0.4)
 end
 
-local Rayo = {}
-Rayo.usa = { kits = { "PoderRayo" }, dibujos = Estampas.dibujos("Rayo", "Estalla", "Cae", "Brota", "Aura", "Queda", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Nube", "Leon") }
+-- ¿Queda a menos de 16 studs de la cámara, o entre ella y quien ataca (en `yo`)?
+local function pegado(p: Vector3, yo: Vector3): boolean
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return false
+	end
+	local ojo = cam.CFrame.Position
+	local a, b = (p - ojo) * V(1, 0, 1), (yo - ojo) * V(1, 0, 1)
+	if a.Magnitude < 16 then
+		return true
+	end
+	local f = if b.Magnitude > 0.1 then a:Dot(b) / b:Dot(b) else 2
+	return f > 0 and f < 1 and (a - b * f).Magnitude < 7
+end
+
+
+local Rayo = { duerme = "JefeAutomata" }
+Rayo.usa = { kits = { "PoderRayo" }, dibujos = Estampas.dibujos("Rayo", "Estalla", "Cae", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Nube", "Leon") }
 table.insert(Rayo.usa.dibujos, "FxCintaRayo")
 Rayo.ataques = {
 	-- Chispa: truena en la mano y sale la bola de plasma
 	function(d: Vfx.Datos)
 		local p = d.pos + d.dir * 3
-		E.golpe(p, 8 + d.rework, 0.32)
+		E.gesto(d)
 		Vfx.halo(p, 9, VIOLETA, 0.22, 1.4)
 		Vfx.aro(p, d.dir, 2.6 + d.rework * 0.6, d.color, 0.22)
 		E.bocanadas(p + d.dir, d.dir, 1 + d.rework, 22, 30, 2.2, 0.4)
@@ -71,11 +88,14 @@ Rayo.ataques = {
 		E.sello(s, 2, r * 1.05, 1.6, 1.4)
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.34, d.color, { brillo = 1.6, alto = 0.56, alfa = { 0.7, 0.1, 0.5 } })
 		nube(s + ARRIBA * (techo(s) - 2.5), 36 * k, 1.25, -2)
+		-- la nube de verdad, delante de la pintada, y de ella baja el rayo esculpido
+		Vfx.brota("NubeTrueno", CFrame.new(s + ARRIBA * (techo(s) - 5)), 1.15 * k, { entra = 0.2, queda = 0.85, calor = 0.2, color = LILA, desde = V(0.3, 0.3, 0.3) })
 		E.quedan(s, r, 3, 0.4)
 		Vfx.junta(s + ARRIBA * 10, r, 8, LILA, 0.3)
 		sonido("zumbido", s, 0.8, 0.7)
 		task.wait(0.35)
 		cae(s, 40, k * 1.2, 0.7, 6, true)
+		Vfx.brota("RayoA", CFrame.new(s) * CFrame.Angles(0, azar:NextNumber(0, 6), 0), (techo(s) - 4) / 30.5, { entra = 0.05, queda = 0.38, calor = 0, color = ORO, desde = V(1, 1, 1) })
 		E.estalla(s, r * 1.1, d.color, ORO, 0.8)
 		Vfx.alumbra(s + ARRIBA * 8, 40, LILA, 4, 0.5)
 		sonido("explosion", s, 1.5, 0.6)
@@ -84,6 +104,7 @@ Rayo.ataques = {
 			local a = azar:NextNumber(0, 6) + i * 3.1
 			task.delay(0.12 + i * 0.12, function()
 				cae(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8, 26, k * 0.62, 0.5)
+				Vfx.brota("RayoB", CFrame.new(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8), 0.6 * k, { entra = 0.05, queda = 0.25, calor = 0, color = LILA })
 			end)
 		end
 		task.wait(0.3)
@@ -140,20 +161,60 @@ Rayo.ataques = {
 		end
 		Vfx.junta(s + ARRIBA * 6, r, 12, LILA, 0.36)
 		Vfx.alumbra(s + ARRIBA * 14, 56, NOCHE, 4, 2.5)
+		-- el Autómata cae enfrente, de cara a quien lo llamó, y baja los rayos con los puños
+		local alto = 23 + d.rework -- más alto se le sale la cabeza de la pantalla
+		local pie = s + d.dir * 27
+		local llega = 0.4
+		E.pasillo(d.pos + d.dir * 3, pie - d.dir * 4, 0.4, 13, 2.3)
+		local automata = Espiritu.llama("JefeAutomata", {
+			alto = alto, dura = 2.75, color = VIOLETA, claro = ORO, fase = if d.rework >= 2 then 2 else 1,
+			gestos = { { 0, "alerta", llega }, { 0.45, "puno", 0.3 }, { 0.8, "azote", 0.3 }, { 1.15, "puno", 0.3 }, { 1.45, "descarga", 0.35 } },
+			arde = function(t: number): number
+				return if t < llega then 0.85 else 1 - (t - llega) / 0.3
+			end,
+			donde = function(t: number): CFrame
+				local f = math.clamp(t / llega, 0, 1)
+				local p = pie + ARRIBA * 40 * (1 - f * f)
+				return CFrame.lookAlong(p, -d.dir)
+			end,
+		})
+		local function puno(i: number): Vector3
+			return pie + ARRIBA * alto * 0.62 + lado * (if i % 2 == 0 then 7 else -7) - d.dir * 3
+		end
 		task.wait(0.4)
+		if automata then -- cae de pie: el piso truena
+			E.huella(pie, 12, 2.4)
+			E.onda(pie, 15, 0.45)
+			sonido("golpazo", pie, 0.8, 1.2)
+			sacudir(0.9, pie)
+		end
 		local a0 = math.atan2(d.dir.Z, d.dir.X)
-		local donde = { 0.75, -0.75, 1.7, -1.7 } -- a los lados y adelante: nunca entre la cámara y quien la llama
+		local donde = { 0.95, -0.95, 1.3, -1.3 } -- a los lados y adelante: nunca entre la cámara y quien la llama
 		local primero = azar:NextInteger(1, 4)
 		for golpe = 1, 4 do
 			local a = a0 + donde[(golpe + primero) % 4 + 1] + azar:NextNumber(-0.2, 0.2)
-			local p = s + V(math.cos(a), 0, math.sin(a)) * r * 0.62
-			cae(p, 32, 0.95, 0.55)
-			E.golpe(p + ARRIBA * 4, 15, 0.5)
-			E.quedan(p, 5, 2, 0.9)
+			local p = s + V(math.cos(a), 0, math.sin(a)) * r * 0.8
+			local encima = pegado(p, s)
+			if encima then -- junto a la cámara un rayo taparía todo: sólo su marca en el piso
+				E.huella(p, 6, 1.2)
+			else
+				cae(p, 27, 0.95, 0.55)
+				E.golpe(p + ARRIBA * 4, 15, 0.5)
+				E.quedan(p, 5, 2, 0.9)
+			end
+			if automata then -- el rayo sale de su puño
+				quebrada(puno(golpe), p + ARRIBA * 2, 5, d.color2, 0.3, 0.06, 3)
+				Vfx.halo(puno(golpe), 16, LILA, 0.25, 1.5)
+			end
 			for i = 1, d.rework do -- despierta: más rayos menores
 				local b = a0 + donde[(golpe + primero + i) % 4 + 1] * 0.6 + azar:NextNumber(-0.2, 0.2)
 				task.delay(0.12 * i, function()
-					cae(s + V(math.cos(b), 0, math.sin(b)) * r * 0.9, 26, 0.55, 0.45)
+					local q = s + V(math.cos(b), 0, math.sin(b)) * r * 0.9
+					if pegado(q, s) then
+						E.huella(q, 4.5, 1)
+					else
+						cae(q, 26, 0.55, 0.45)
+					end
 				end)
 			end
 			E.onda(s, r * (0.8 + golpe * 0.06), 0.45)
@@ -161,9 +222,15 @@ Rayo.ataques = {
 			task.wait(0.35)
 		end
 		-- el mayor
-		local frente = s + d.dir * 9 -- delante de quien la llama, para no taparlo
+		local frente = if automata then pie + d.dir * 10 else s + d.dir * 9 -- detrás del Autómata; sin él, delante de quien la llama
 		Cine.fogonazo(NOCHE, 0.18)
 		cae(frente, 46, 1.6, 0.85, 0.5, true)
+		if automata then
+			for i = 1, 2 do
+				quebrada(puno(i), frente + ARRIBA * 30, 7, d.color2, 0.45, 0.05, 4)
+			end
+			E.muralla(pie, d.dir, r * 1.5, 26, 4 + d.rework, 1.2)
+		end
 		E.estalla(frente, r * 0.72, d.color, ORO, 0.95)
 		for i = 1, 6 + d.rework do -- corona de rayos en la orilla
 			local a = a0 + (i / (6 + d.rework) - 0.58) * 4.4
@@ -181,11 +248,16 @@ function Rayo.cerca(d: Vfx.Datos)
 	task.wait(0.05)
 	local c = Vfx.centroDe(d)
 	local fin = c + d.dir * d.alcance
-	local k = 1 + d.rework * 0.12
-	Vfx.lanza("Centella", CFrame.lookAt(c + d.dir * 2, fin), CFrame.lookAt(fin - d.dir * 3, fin + d.dir), V(1.2, 1.2, 1.7) * k, 0.06, {
+	local k = (1 + d.rework * 0.12) * 1.6
+	E.gesto(d)
+	Vfx.lanza("Centella", CFrame.lookAt(c + d.dir * 2, fin), CFrame.lookAt(fin - d.dir * 3, fin + d.dir), V(1.2, 1.2, 1.7) * k, 0.07, {
 		color = LILA, sentido = Enum.EasingDirection.Out, queda = 0.05,
 		alLlegar = function()
-			E.golpe(fin - d.dir, 12 + d.rework * 1.2, 0.4)
+			E.golpe(fin - d.dir, 15 + d.rework * 1.2, 0.5)
+			if d.combo == 3 then -- el tercero llama su rayo
+				E.columna(Vfx.suelo(fin), 10 + d.rework, 0.5)
+			end
+			E.huella(Vfx.suelo(fin), 4, 1.1)
 			Vfx.halo(fin, 13, VIOLETA, 0.24, 1.3)
 			E.bocanadas(fin, d.dir, 1 + d.rework, 20, 50, 2.4, 0.4)
 			Vfx.chispas(fin, d.dir, 6 + d.rework * 2, 50, 50, ORO, LILA)
@@ -203,7 +275,9 @@ function Rayo.cierre(d: Vfx.Datos)
 	local lado = V(-d.dir.Z, 0, d.dir.X)
 	local p = Vfx.suelo(Vfx.centroDe(d) + d.dir * math.min(d.alcance * 0.75, 12))
 	cae(p, 27 + d.rework * 2, 1 + d.rework * 0.1, 0.6)
-	E.golpe(p + ARRIBA * 4.5, 16 + d.rework * 1.5, 0.6, 1)
+	Vfx.brota("RayoB", CFrame.new(p) * CFrame.Angles(0, azar:NextNumber(0, 6), 0), 0.5 + d.rework * 0.05, { entra = 0.05, queda = 0.3, calor = 0, sale = "apaga", color = d.color })
+	E.huella(p, 7, 1.5)
+	E.golpe(p + ARRIBA * 4.5, 18 + d.rework * 1.5, 0.6, 1)
 	E.bocanadas(p + ARRIBA * 2, ARRIBA, 4, 26, 70, 3.4, 0.7)
 	sacudir(0.4, p)
 	task.wait(0.06)
@@ -221,31 +295,45 @@ function Rayo.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3
 		sacudir(0.6, pos)
 		return
 	end
-	Vfx.halo(pos, 11 + radio, VIOLETA, 0.26, 1.4)
-	E.golpe(pos, 9 + radio, 0.46, 1)
+	local m = E.fuerte()
+	Vfx.halo(pos, (11 + radio) * m, VIOLETA, 0.26, 1.4)
+	E.golpe(pos, (19 + radio) * m, 0.5, 1)
 	E.bocanadas(pos, ARRIBA, 2, 22, 90, 2.4, 0.5)
 	Vfx.chispas(pos, ARRIBA, 7, 50, 90, ORO, LILA)
 	if pos.Y - s.Y < 7 then -- a los pies del golpeado salta una corona de rayos
-		E.columna(s, 6.5 + radio * 0.6, 0.55)
-		E.onda(s, 6 + radio, 0.36)
+		E.columna(s, (6.5 + radio * 0.6) * m, 0.55)
+		E.onda(s, (6 + radio) * m, 0.36)
+		E.huella(s, (3 + radio * 0.6) * m, 1.1)
+	end
+	if m > 1 and pos.Y - s.Y < 7 then -- el cuarto baja un rayo esculpido
+		Vfx.brota("RayoA", CFrame.new(s) * CFrame.Angles(0, azar:NextNumber(0, 6), 0), 0.26 + radio * 0.03, { entra = 0.05, queda = 0.2, calor = 0, color = ORO })
 	end
 	sonido("chasquido", pos, 1.6, 0.6)
 	sonido("zumbido", pos, 1.9, 0.4)
 end
 
-function Rayo.proyectil(p: BasePart, tam: number, rework: number, c1: Color3)
+function Rayo.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, _c2: Color3, combo: number?)
 	local k = 0.68 + tam * 0.115 + rework * 0.07
-	local quita = E.vuela(p, 9.5 * k, 26 + tam * 2, true)
-	Vfx.cola(p, "FxCintaRayo", 3.6 * k, c1, HONDO, 0.24)
-	Vfx.cola(p, "FxCintaRayo", 1.6 * k, BLANCO, ORO, 0.16)
+	local g, lleva, suelta = Estampas.guia(p, combo or 1)
+	E.sale(combo)
+	local quita = E.vuela(g, 16 * k, 26 + tam * 2, true)
+	Vfx.cola(g, "FxCintaRayo", 5 * k, c1, HONDO, 0.28)
+	Vfx.cola(g, "FxCintaRayo", 2.2 * k, BLANCO, ORO, 0.18)
+	local centella = Vfx.cuerpo("Centella", ORO) -- la centella de verdad va dentro de la bola
 	return {
-		mueve = function() end,
-		acaba = quita,
+		mueve = function(aqui: CFrame, giro: number, avance: number)
+			Vfx.llevar(centella, lleva(aqui, avance) * CFrame.Angles(0, 0, giro * 2), V(2.1, 2.1, 2.1) * k)
+		end,
+		acaba = function()
+			quita()
+			suelta()
+			Vfx.quita(centella)
+		end,
 	}
 end
 
 -- Remate: tres rayos seguidos, cada uno mayor; del último sale el león del trueno y ruge
-function Rayo.remate(p: Vector3, c1: Color3, _: Color3, dir: Vector3)
+function Rayo.remate(p: Vector3, c1: Color3, _: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	local lado = V(-dir.Z, 0, dir.X)
 	E.sello(s, 2, 14, 2.7, -1.4)
@@ -264,7 +352,14 @@ function Rayo.remate(p: Vector3, c1: Color3, _: Color3, dir: Vector3)
 	sonido("explosion", s, 0.8, 1.3)
 	sacudir(0.8, s)
 	task.wait(0.1)
-	E.figura("Leon", s, 27, 1.9, { z = 2, ritmo = 0.85 })
+	if ya then -- el Autómata acaba de salir: cierra un haz de rayos de bulto, sin otra bestia
+		E.golpe(s + ARRIBA * 9, 26, 0.8, -3)
+		for i = 0, 2 do
+			Vfx.brota(if i == 1 then "RayoB" else "RayoA", CFrame.new(s + lado * (i - 1) * 5) * CFrame.Angles(0, i * 2.1, (i - 1) * -0.2), 1.05, { entra = 0.05, queda = 0.7 - i * 0.1, calor = 0, sale = "apaga", color = c1 })
+		end
+	else
+		E.figura("Leon", s, 27, 1.9, { z = 2, ritmo = 0.85 })
+	end
 	Vfx.alumbra(s + ARRIBA * 9, 40, LILA, 4, 1.4)
 	task.wait(0.42)
 	sonido("leon", s, 0.85, 1.6)

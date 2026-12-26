@@ -1,4 +1,4 @@
-# Estampas del cosmos: la supernova (cruz de luz, aro y nubes de nebulosa), el géiser de nebulosa, el tajo de noche estrellada, los anillos,
+# Estampas del cosmos: la supernova (destello de siete puntas y nubes de nebulosa), el géiser de nebulosa, el tajo de noche estrellada, los anillos,
 # la ventana al espacio, y sus figuras: la galaxia en espiral, el agujero negro con su disco y el planeta de los anillos.
 import numpy as np
 from estampas_base import *
@@ -54,15 +54,15 @@ def nebulosa(L, h, tonos=(5, 4, 3, 2, 1, 0), cortes=(0.0, 0.16, 0.34, 0.52, 0.7,
         L.pon(h > c, tono, K)
 
 
-@estampa("EstCosmosEstalla", amplia=2, nota="la supernova: destello de cuatro puntas, nubes de nebulosa y un anillo inclinado que se abre; centrada")
+@estampa("EstCosmosEstalla", amplia=2, nota="la supernova: destello de siete puntas disparejas y nubes de nebulosa, sin aro; centrada")
 def _(L, i, t):
     x0, y0 = 0.0, L.n * 0.5
     if i <= 1:
         g = (15, 23)[i]
-        estrella(L, x0, y0, g + 9, g * 0.3, 4, 0.0, 3, K)
-        estrella(L, x0, y0, g * 0.8, g * 0.3, 4, np.pi / 4, 4, K)
+        estrella(L, x0, y0, g + 9, g * 0.26, 7, 0.3, 3, K, 0.38)
+        estrella(L, x0, y0, g * 0.8, g * 0.26, 7, 0.3 + np.pi / 7, 4, K, 0.3)
         disco(L, x0, y0, g * 0.6, 2, K)
-        estrella(L, x0, y0, g + 5, g * 0.19, 4, 0.0, 0, K)
+        estrella(L, x0, y0, g + 5, g * 0.17, 7, 0.3, 0, K, 0.38)
         disco(L, x0, y0, g * 0.44, 0, K)
         L.contorno(K, 5)
         return
@@ -79,7 +79,6 @@ def _(L, i, t):
     def anillo(donde):
         for e, tono in ((ancho + 1.6, 4), (ancho, 2), (ancho * 0.62, 1), (ancho * 0.26, 0)):
             L.pon((np.abs(d - aro) < e) & roto & donde, tono, K)
-    anillo(v >= 0)
     for b in sorted(bocanadas(3, 24, 21, 7.8), key=lambda b: b["z"]):  # nubes de nebulosa: azul adentro, magenta afuera
         q = np.clip((k - b["nace"] * 0.5) / b["vive"], 0, 1)
         if q >= 1:
@@ -89,12 +88,11 @@ def _(L, i, t):
         bola(L, x0 + b["x"] * sale * (0.92 + 0.3 * q), y0 + b["y"] * sale * (0.92 + 0.3 * q), w, 2.0 + lejos * 2.3 + q * 1.4, K, volumen=1.25, hueco=suave(0.5, 1, q) * 0.98)
     if k < 0.66:  # el destello
         q = (1 - k / 0.66) ** 0.8
-        estrella(L, x0, y0, 32 * min(1, sale + 0.2), 5.4 * q, 4, 0.0, 2, K)
-        estrella(L, x0, y0, 17 * sale, 4.6 * q, 4, np.pi / 4, 2, K)
-        estrella(L, x0, y0, 30 * min(1, sale + 0.2), 3.2 * q, 4, 0.0, 0, K)
+        estrella(L, x0, y0, 32 * min(1, sale + 0.2), 4.6 * q, 7, 0.3, 2, K, 0.38)
+        estrella(L, x0, y0, 17 * sale, 4.0 * q, 7, 0.3 + np.pi / 7, 2, K, 0.3)
+        estrella(L, x0, y0, 30 * min(1, sale + 0.2), 2.8 * q, 7, 0.3, 0, K, 0.38)
         disco(L, x0, y0, 9.5 * q, 1, K)
         disco(L, x0, y0, 6.5 * q, 0, K)
-    anillo(v < 0)
     L.limpia()
     L.contorno(K)
     g = np.random.RandomState(5)
@@ -184,23 +182,32 @@ def _(L, i, t):
     titilan(L, t, 4, 8, lambda g: (g.uniform(-19, 19), g.uniform(8, 44)), 2.4)
 
 
-@estampa("EstCosmosBola", modo="ciclo", n=48, amplia=2, nota="la estrella que vuela: cruz de luz que late, con su órbita")
+@estampa("EstCosmosBola", modo="ciclo", n=48, amplia=2, nota="la estrella que vuela: siete puntas disparejas que laten, con su órbita rota y ladeada")
 def _(L, i, t):
     y0 = L.n / 2
     late = 1 + 0.12 * np.sin(4 * np.pi * t)
-    estrella(L, 0, y0, 21 * late, 5.4, 4, 0.0, 4, K)
-    estrella(L, 0, y0, 13, 4.6, 4, np.pi / 4 + np.pi / 2 * t, 4, K)
-    disco(L, 0, y0, 9.5, 3, K)
-    estrella(L, 0, y0, 18 * late, 3.6, 4, 0.0, 2, K)
-    estrella(L, 0, y0, 10.5, 3.0, 4, np.pi / 4 + np.pi / 2 * t, 2, K)
-    disco(L, 0, y0, 7.2, 1, K)
-    estrella(L, 0, y0, 14 * late, 1.8, 4, 0.0, 0, K)
-    disco(L, -0.6, y0 + 0.6, 5.0, 0, K)
+    mece = 0.5 + 0.1 * np.sin(2 * np.pi * t)
+
+    def orbita(delante):  # pedazos de un aro ladeado: los de atrás se pintan antes que la estrella
+        for k in range(72):
+            q = 2 * np.pi * k / 72
+            if ((k / 24 + t) % 1) > 0.56 or (np.sin(q) < 0) != delante:
+                continue
+            x, y = 19 * np.cos(q), 5.2 * np.sin(q)
+            cuadro(L, x * 0.9 - y * 0.42, y0 + y * 0.9 + x * 0.42, 1.7 if delante else 1.2, 1 if delante else 3, K)
+
+    orbita(False)
+    estrella(L, 0, y0, 21 * late, 5.0, 7, mece, 4, K, 0.42)
+    estrella(L, 0, y0, 12.5, 4.4, 5, 0.3 + 2 * np.pi / 5 * t, 4, K)
+    disco(L, 0, y0, 8.6, 3, K)
+    estrella(L, 0, y0, 18 * late, 3.3, 7, mece, 2, K, 0.42)
+    estrella(L, 0, y0, 10, 2.8, 5, 0.3 + 2 * np.pi / 5 * t, 2, K)
+    disco(L, 0, y0, 6.6, 1, K)
+    estrella(L, 0, y0, 14 * late, 1.7, 7, mece, 0, K, 0.42)
+    disco(L, -0.6, y0 + 0.6, 4.6, 0, K)
     L.limpia()
     L.contorno(K)
-    for j in range(3):  # tres estrellitas en órbita
-        q = 2 * np.pi * (t + j / 3)
-        lucero(L, 17 * np.cos(q), y0 + 6 * np.sin(q) + 5 * np.cos(q), 1.8 if np.sin(q) < 0 else 0.5, 5 if j == 1 else 1)
+    orbita(True)
 
 
 @estampa("EstCosmosQueda", modo="ciclo", n=24, amplia=4, nota="una estrella que se queda flotando y titila")

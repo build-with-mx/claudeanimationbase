@@ -71,7 +71,10 @@ end
 local function luzDe(c: Config.Clima): { [string]: any }
 	return { ClockTime = c.hora, Brightness = c.brillo, Ambient = c.techado, OutdoorAmbient = c.afuera }
 end
-local normal = luzDe(Config.Climas.Ruinas)
+local function aireDe(c: Config.Clima): { [string]: any }
+	return { Color = c.aire, Decay = c.lejania, Density = c.densidad, Haze = c.bruma }
+end
+local normal, normalAire = luzDe(Config.Climas.Ruinas), aireDe(Config.Climas.Ruinas)
 local oscuro = false
 
 -- Cielos pintados. Cada uno se arma una vez; el que toca se cuelga de Lighting.
@@ -136,13 +139,13 @@ function Cine.clima(c: Config.Clima, t: number)
 	if s and t == 0 then
 		colgar(s)
 	end
-	normal = luzDe(c)
+	normal, normalAire = luzDe(c), aireDe(c)
 	if not oscuro then
 		animar(Lighting, t, normal)
-	end
-	local aire = Lighting:FindFirstChildOfClass("Atmosphere")
-	if aire then
-		animar(aire, t, { Color = c.aire, Decay = c.lejania, Density = c.densidad, Haze = c.bruma })
+		local aire = Lighting:FindFirstChildOfClass("Atmosphere")
+		if aire then
+			animar(aire, t, normalAire)
+		end
 	end
 	if s and cambia and t > 0 then -- el cielo cambia detrás de un parpadeo oscuro
 		animar(tono, 0.25, { TintColor = PENUMBRA })
@@ -169,11 +172,18 @@ function Cine.oscurecer(pos: Vector3, color: Color3, dura: number)
 	local sombra = color:Lerp(NEGRO, 0.28) -- oscuro, pero se sigue viendo a los rivales y los avisos
 	animar(Lighting, 0.25, { ClockTime = 23.9, Brightness = 1.4, Ambient = sombra, OutdoorAmbient = sombra })
 	poner(ambiente, 0, 0.1, 0.12, color:Lerp(BLANCO, 0.6), 0.25)
+	local aire = Lighting:FindFirstChildOfClass("Atmosphere")
+	if aire then -- lo lejano se pierde en la penumbra: el ataque se queda solo en escena
+		animar(aire, 0.25, { Color = color:Lerp(NEGRO, 0.7), Decay = color:Lerp(NEGRO, 0.85), Density = math.max(normalAire.Density, 0.42), Haze = 3 })
+	end
 	task.delay(dura, function()
 		if turno == turnoAmbiente then
 			oscuro = false
 			animar(Lighting, 0.6, normal)
 			poner(ambiente, 0, 0, 0, BLANCO, 0.5)
+			if aire then
+				animar(aire, 0.6, normalAire)
+			end
 		end
 	end)
 end
@@ -288,6 +298,47 @@ function Cine.tiron(grados: number)
 	if math.abs(grados) > math.abs(zoom) then
 		zoom = grados
 	end
+end
+
+-- ===== Mirada =====
+-- En su ataque más fuerte, la cámara de quien ataca voltea un poco hacia donde cae, para que se vea entero, y luego regresa sola.
+-- La cámara de Roblox lee cada cuadro hacia dónde estaba viendo: por eso el giro se quita antes de que ella se mueva y se vuelve a
+-- poner después; si no, se iría sumando.
+local miraA: Vector3?, miraHasta = nil, 0
+local miraX, miraY = 0, 0
+local derecha: CFrame? = nil
+function Cine.enfoca(propio: boolean, punto: Vector3, dura: number)
+	if propio and destellos() then
+		miraA, miraHasta = punto, os.clock() + dura
+	end
+end
+local function enderezar()
+	local cam = workspace.CurrentCamera
+	if derecha and cam and cam.CameraType ~= Enum.CameraType.Scriptable then
+		cam.CFrame = derecha
+	end
+	derecha = nil
+end
+local function voltear(cam: Camera, dt: number)
+	local x, y = 0, 0
+	if miraA and os.clock() < miraHasta then
+		local l = cam.CFrame:PointToObjectSpace(miraA)
+		if l.Z < -4 then
+			x = math.clamp(math.atan2(l.Y, -l.Z) * 0.8, -0.14, 0.27)
+			y = math.clamp(math.atan2(-l.X, -l.Z) * 0.6, -0.2, 0.2)
+		end
+	else
+		miraA = nil
+	end
+	local f = 1 - math.exp(-(if miraA then 7 else 4.5) * dt)
+	miraX += (x - miraX) * f
+	miraY += (y - miraY) * f
+	if math.abs(miraX) + math.abs(miraY) < 0.002 then
+		miraX, miraY = 0, 0
+		return
+	end
+	derecha = cam.CFrame
+	cam.CFrame *= CFrame.Angles(miraX, miraY, 0)
 end
 
 -- ===== Cámara dirigida =====
@@ -556,7 +607,11 @@ function Cine.iniciar()
 			end
 			cam.FieldOfView = 70 + zoom
 		end
+		if not f then
+			voltear(cam, dt)
+		end
 	end)
+	RunService:BindToRenderStep("CineAntes", Enum.RenderPriority.Camera.Value - 1, enderezar)
 end
 
 return Cine

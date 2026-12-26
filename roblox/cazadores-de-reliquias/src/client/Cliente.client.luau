@@ -31,6 +31,7 @@ local Jade = require(script.Parent:WaitForChild("Jade"))
 local Divino = require(script.Parent:WaitForChild("Divino"))
 local Mar = require(script.Parent:WaitForChild("Mar"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
+local Espiritu = require(script.Parent:WaitForChild("Espiritu"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
@@ -905,7 +906,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Pixel.proyectil(d.id, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.cubo)
 			return
 		end
-		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0, d.combo or 1)
+		Efectos.proyectil(d.id, d.familia, d.pos, d.dir, d.velocidad, d.alcance, d.tamano, d.rework or 0, d.combo or 1, d.enemigo)
 	end,
 	fin = function(d)
 		if not Pixel.terminar(d.id) then
@@ -920,7 +921,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		testigo.conecto += if aMi then 0 else 1
 		conecto += if aMi then 0 else 1
 		remato = remato or (not aMi and d.fuerte == true)
-		Efectos.dano(d.pos, d.cantidad, d.ventaja, d.familia, aMi, d.abierto, d.fuerte)
+		Efectos.dano(d, aMi)
 		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
 		local herido = personajeDe(d.quien)
 		if herido then
@@ -931,7 +932,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 	end,
 	remate = function(d)
-		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre)
+		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual)
 	end,
 	despertar = function(d)
 		local quien = personajeDe(d.quien)
@@ -1536,6 +1537,7 @@ RunService:BindToRenderStep("Testigo", Enum.RenderPriority.Last.Value, function(
 	mide.cuadros, mide.largo, mide.desde = 0, 0, ahora
 end)
 task.spawn(function()
+	local figuras = ""
 	while true do
 		task.wait(20)
 		local lista = {}
@@ -1548,6 +1550,11 @@ task.spawn(function()
 		if #lista > 0 then
 			table.sort(lista)
 			warn(`[Testigo] cuadros por segundo: {table.concat(lista, " · ")}`)
+		end
+		local van = Espiritu.cuenta() -- los jefes y las armas gigantes del ataque 4
+		if van ~= figuras then
+			figuras = van
+			warn(`[Testigo] figuras gigantes: {van}`)
 		end
 	end
 end)

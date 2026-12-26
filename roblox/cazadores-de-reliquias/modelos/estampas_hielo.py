@@ -390,3 +390,35 @@ def _(L, i, t):
                 estrella(L, x, y, 1.5 + 5 * np.sin(k / 0.42 * np.pi), 1.9, 4, 0, 0, E)
     if t > 0.1:
         brasas(L, t, 14, 26, 46, E, 0, 46, cae=14, desde=0.12)
+
+
+@estampa("EstHieloTajo", amplia=2, nota="el tajo de escarcha: media luna de cristales tallados, filo blanco por dentro y picos de hielo por fuera; visto por la espalda")
+def _(L, i, t):
+    def diente(atras, t):
+        return ((atras * 6 + t * 0.9) % 1)
+
+    def orilla(atras, t):
+        return (1 - np.abs(diente(atras, t) - 0.5) * 2) ** 1.5
+
+    M = medialuna(L, t, orilla, 0.56)
+    si, d, s = M["si"], M["d"], M["s"]
+    cara = diente(M["u"] + 0.16 * np.clip(np.hypot(L.X / 22.5, (L.Y - 24) / 17.5) - 1, 0, 1), t) < 0.5  # cada pico, con su cara clara y su cara honda
+    L.pon(si, 4, E)
+    L.pon(si & cara, 3, E)
+    L.pon(si & (d < 0.55), 3, E)
+    L.pon(si & (d < 0.55) & cara, 2, E)
+    L.pon(si & (d < 0.3), 2, E)
+    L.pon(si & (d < 0.2), 1, E)
+    L.pon(si & (d < 0.1) & (s > 0.3), 0, E)
+    if 1 <= i <= 4:
+        x, y = M["punta"](M["cabeza"], 0.93)
+        estrella(L, x, y, (9, 12, 10, 6)[i - 1], 2.4, 4, 0.0, 0, E)
+    L.limpia()
+    L.contorno(E)
+    g = np.random.RandomState(31)
+    for j in range(10):  # copos que se le desprenden
+        nace = g.uniform(0.05, 0.5)
+        k = (t - nace) / 0.45
+        if 0 <= k < 1:
+            x, y = M["punta"](g.uniform(0.1, 0.95), 1.02 + 0.3 * k + 0.1 * g.uniform())
+            copo(L, x, y + 3 * k, 3.4 * (1 - 0.5 * k), j + k * 2, 1)

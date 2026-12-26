@@ -2,7 +2,7 @@
 --   simular.py … peso [--dato familia=Hielo] [--dato lista=1 (enseña todos)]
 -- PARTES: familia=Espada | familia=Lanza | familia=Martillo | familia=Alba | familia=Arco | familia=Guadana | familia=Dragon | familia=Fuego | familia=Hielo | familia=Rayo | familia=Runas | familia=Maldicion | familia=Sombra | familia=Cosmos
 local D = M.datos
-vestir()
+vestir("JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon") -- salen como espíritus en el ataque más fuerte
 M.iniciar(FUENTES)
 M.avanzar(1)
 local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
@@ -62,7 +62,7 @@ local function enCalma()
 	end
 end
 local filas, quedan = {}, {}
-local function mide(nombre, dispara, dura)
+local function mide(nombre, dispara, dura, grande)
 	local maxP, maxC, maxM, maxE, maxD = 0, 0, 0, 0, 0
 	dispara()
 	for _ = 1, math.ceil(dura * 12) do
@@ -74,7 +74,7 @@ local function mide(nombre, dispara, dura)
 	local p, c, m, _, quienes, dib = cuenta()
 	if D.lista then print(nombre, "en calma", m0, "al final", m, table.concat(quienes, " ")) end
 	if p > p0 + 1 or c > c0 + 1 or m > m0 + 14 or dib > 0 then table.insert(quedan, `{nombre} ({p - p0} piezas, {c - c0} cintas, {m - m0} motas, {dib} dibujos)`) end
-	table.insert(filas, { nombre = nombre, p = maxP, c = maxC, m = maxM, e = maxE, d = maxD })
+	table.insert(filas, { nombre = nombre, p = maxP, c = maxC, m = maxM, e = maxE, d = maxD, grande = grande == true })
 end
 for _, familia in if D.familia then string.split(D.familia, ",") else Hab.Orden do
 	local f = Hab.Familias[familia]
@@ -87,29 +87,34 @@ for _, familia in if D.familia then string.split(D.familia, ",") else Hab.Orden 
 			teletransportar(j, X, Z)
 			mirar(j, v3(X + 34, 3, Z))
 			M.avanzar(0.4)
-			mide(`{familia} {i} rework {rework}`, function() atacar(j, i, f.tipo) end, (h.retraso or 0) + (h.golpes or 1) * (h.intervalo or 0) + (if h.velocidad then h.alcance * 1.2 / h.velocidad else 0) + 1.6) -- lo que vuela revienta hasta el final
+			mide(`{familia} {i} rework {rework}`, function() atacar(j, i, f.tipo) end, (h.retraso or 0) + (h.golpes or 1) * (h.intervalo or 0) + (if h.velocidad then h.alcance * 1.2 / h.velocidad else 0) + (if i == 4 then 2.6 else 1.6), i == 4) -- lo que vuela revienta hasta el final; el espíritu se queda un rato
 		end
 		if rework == 2 then
 			mide(`{familia} remate`, function()
 				M.lanzarEn(j, function()
 					M.modulo("Players/Ana/PlayerScripts/Efectos").remate(familia, 5, raiz(j).Position + v3(14, 0, 0), v3(1, 0, 0))
 				end)
-			end, 2)
+			end, 2, true)
 		end
 	end
 end
-local function peor(campo, tope)
-	table.sort(filas, function(a, b) return a[campo] > b[campo] end)
+local function peor(campo, tope, grande)
+	local suyas = {}
+	for _, x in filas do if x.grande == grande then table.insert(suyas, x) end end
+	table.sort(suyas, function(a, b) return a[campo] > b[campo] end)
 	local lista = {}
-	for k = 1, math.min(3, #filas) do table.insert(lista, `{filas[k].nombre} {filas[k][campo]}`) end
-	return filas[1][campo] <= tope, table.concat(lista, " · ")
+	for k = 1, math.min(3, #suyas) do table.insert(lista, `{suyas[k].nombre} {suyas[k][campo]}`) end
+	return suyas[1][campo] <= tope, table.concat(lista, " · ")
 end
 if D.lista then
 	for _, x in filas do revisar(string.format("%-24s %3d piezas %3d cintas %4d motas %2d emisores %2d dibujos", x.nombre, x.p, x.c, x.m, x.e, x.d), true) end
 end
-for _, x in { { "p", 110, "piezas" }, { "c", 90, "cintas" }, { "m", 330, "motas" }, { "e", 50, "emisores" }, { "d", 26, "dibujos" } } do
-	local bien, lista = peor(x[1], x[2])
+-- El más fuerte y el remate traen a un jefe entero o un arma gigante: sale uno cada muchos segundos, y puede pesar más.
+for _, x in { { "p", 110, "piezas", 260 }, { "c", 90, "cintas", 90 }, { "m", 330, "motas", 330 }, { "e", 50, "emisores", 50 }, { "d", 26, "dibujos", 34 } } do
+	local bien, lista = peor(x[1], x[2], false)
 	revisar(`Ningún ataque pasa de {x[2]} {x[3]} a la vez`, bien, lista)
+	bien, lista = peor(x[1], x[4], true)
+	revisar(`…ni el más fuerte de {x[4]}`, bien, lista)
 end
 revisar("Pasados unos segundos no queda nada vivo", #quedan == 0, table.concat(quedan, " · "))
 fin()

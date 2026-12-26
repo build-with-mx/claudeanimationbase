@@ -99,6 +99,11 @@ local function fallo(tipo: string, m: Modelo)
 	end)
 end
 
+-- El paquete de texturas de un modelo, para pedirlo antes de usarlo.
+function Pieles.paquete(tipo: string): string?
+	local m = modelos[tipo]
+	return if m then m.paquete else nil
+end
 -- Los modelos cuyas piezas andan ahora con su imagen suelta.
 function Pieles.sueltas(): { string }
 	local r = {}

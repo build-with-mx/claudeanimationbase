@@ -5,6 +5,7 @@ local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
 local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
 local V, A = Vector3.new, CFrame.Angles
@@ -12,11 +13,12 @@ local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local ROJO, CLARO = Color3.fromRGB(214, 44, 12), Color3.fromRGB(255, 246, 200)
 local NARANJA = Color3.fromRGB(255, 120, 30)
 local OCASO = Color3.fromRGB(255, 150, 110)
+local NOCHE = Color3.fromRGB(168, 150, 216) -- morada: el fuego resalta más que contra un cielo rojo
 local PEDAZOS = { "MeteoroPedazo" }
 
 local E = Estampas.de("Fuego", { luz = NARANJA, vivo = Color3.fromRGB(255, 210, 90), hondo = ROJO })
 
-local Fuego = {}
+local Fuego = { duerme = "JefeFenix" }
 Fuego.usa = { kits = { "PoderFuego" }, dibujos = Estampas.dibujos("Fuego", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Cometa", "Sello", "Huella", "Bocanada", "Estela", "Fenix") }
 Fuego.ataques = {
 	-- Brasa: la bola se enciende en la mano
@@ -89,32 +91,56 @@ Fuego.ataques = {
 			sonido("soplo", s, 0.9, 0.8)
 		end
 	end,
-	-- Meteoro: el cielo enrojece, la roca cruza el cielo en diagonal con su cola de lumbre y revienta en un hongo de fuego
+	-- Meteoro: cae la noche, el Fénix cruza el cielo en picada como una bola de fuego y revienta; del incendio renace con las alas abiertas
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local k = r / 16
-		Cine.oscurecer(s, OCASO, 2.5)
+		Cine.oscurecer(s, NOCHE, 3)
 		E.aura(d, 11, 1)
 		E.sello(s, 2, r, 1.15, 1.6)
-		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.9, d.color2, { brillo = 1.6, alto = 0.56, alfa = { 0.8, 0.3, 0.1, 0.6 } })
+		E.camino(d.pos + d.dir * 3, s, 0.85, 7)
+		E.pasillo(d.pos + d.dir * 2, s, 0.8, 15 * k, 1.9)
 		sonido("rugido", s, 0.8, 0.9)
 		sonido("ascenso", s, 0.7, 0.5)
 		-- entra por un lado, a la vista de quien lo lanzó: de frente al cielo quedaría fuera de la pantalla
 		local lado = V(-d.dir.Z, 0, d.dir.X) * (if azar:NextNumber() < 0.5 then 1 else -1)
-		local cielo = s + ARRIBA * 27 + d.dir * 14 + lado * 42
+		local cielo = s + ARRIBA * 30 + d.dir * 12 + lado * 40
 		task.wait(0.2)
 		Vfx.halo(cielo, 50, NARANJA, 0.5, 1.6)
 		E.golpe(cielo, 24, 0.6) -- rompe el cielo
+		sonido("chillido", cielo, 0.8, 0.9)
 		local cae, baja = 0.75, (s - cielo).Unit
-		local estela = Vfx.motas("EstFuegoEstela", CFrame.new(cielo), { cada = 46, dura = cae, color = BLANCO, tam = { 9 * k, 10 * k, 7 * k }, vida = { 0.35, 0.6 }, vel = { 1, 8 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.35, suma = 0 })
+		local alto = (31 + d.rework * 2) * k
+		local pecho = (-ARRIBA + baja * baja:Dot(ARRIBA)).Unit
+		local function va(f: number): Vector3 -- agarra vuelo
+			return cielo:Lerp(s + ARRIBA * 5 * k, f * (0.45 + 0.55 * f))
+		end
+		local ave = Espiritu.llama("JefeFenix", {
+			alto = alto, dura = cae + 2, color = NARANJA, claro = CLARO, fase = if d.rework >= 2 then 2 else 1,
+			gestos = { { 0, "alerta", 0.3 }, { cae + 0.1, "vendaval", 0.6 } },
+			arde = function(t: number): number -- cae hecho una brasa; ya de pie se le ven las plumas
+				return if t < cae then 0.8 else 1 - (t - cae - 0.15) / 0.35
+			end,
+			donde = function(t: number): CFrame
+				if t < cae then -- de cabeza
+					return CFrame.lookAlong(va(t / cae) - baja * alto * 0.5, pecho, baja)
+				end
+				local f = math.clamp((t - cae - 0.05) / 0.4, 0, 1) -- de frente a quien lo llamó
+				local pie = s - d.dir * 5 * k + ARRIBA * (-alto + (alto + 2) * (1 - (1 - f) ^ 3))
+				return CFrame.lookAt(pie, pie - d.dir)
+			end,
+		})
+		local estela = Vfx.motas("EstFuegoEstela", CFrame.new(cielo), { cada = 46, dura = cae, color = BLANCO, tam = { 9 * k, 11 * k, 7 * k }, vida = { 0.35, 0.6 }, vel = { 1, 8 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.35, suma = 0 })
 		local humo = Vfx.motas("EstFuegoBocanada", CFrame.new(cielo), { cada = 22, dura = cae, color = BLANCO, tam = { 9 * k, 12 * k, 13 * k }, vida = { 0.8, 1.2 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.2, suma = 0, z = -4 })
 		local aqui, tramo = cielo, 0
-		Vfx.dibujo("EstFuegoCometa", cielo, 34 * k, cae, { cae = baja, veces = 22, z = 3, crece = { 0.55, 0.8, 1 }, sigue = function()
-			return aqui - baja * 9 * k -- la roca va en la punta del dibujo
-		end })
+		if not ave then
+			Vfx.dibujo("EstFuegoCometa", cielo, 34 * k, cae, { cae = baja, veces = 22, z = 3, crece = { 0.55, 0.8, 1 }, sigue = function()
+				return aqui - baja * 9 * k -- la roca va en la punta del dibujo
+			end })
+		end
 		durante(cae, function(f)
-			aqui = cielo:Lerp(s + ARRIBA * 5 * k, f * (0.45 + 0.55 * f)) -- agarra vuelo
-			estela.CFrame, humo.CFrame = CFrame.new(aqui - baja * 14 * k), CFrame.new(aqui - baja * 20 * k)
+			aqui = va(f)
+			estela.CFrame, humo.CFrame = CFrame.new(aqui - baja * 16 * k), CFrame.new(aqui - baja * 24 * k)
 			if f * cae >= tramo and f < 1 then
 				tramo += 0.07
 				Vfx.halo(aqui, 30 * k, NARANJA, 0.2, 1.2)
@@ -124,7 +150,7 @@ Fuego.ataques = {
 			local a = i / (d.rework * 2) * math.pi * 2 + 0.6
 			local fin = s + V(math.cos(a), 0, math.sin(a)) * r * 0.8
 			task.delay(0.12 + i * 0.09, function()
-				Vfx.raya("FxCintaLlama", fin - baja * 30, fin, 5, d.color2, 0.3, { entra = 0.1, brillo = 2.2, w0 = 0.3, color2 = ROJO })
+				Vfx.raya("FxCintaLlama", fin - baja * 30, fin, 5, d.color2, 0.3, { entra = 0.1, brillo = 2.2, w0 = 0.3, color2 = d.color })
 				Vfx.lanza("MeteoroPedazo", CFrame.new(fin - baja * 30), CFrame.new(fin + ARRIBA), 2.2, 0.11, {
 					estilo = Enum.EasingStyle.Linear,
 					alLlegar = function()
@@ -136,28 +162,27 @@ Fuego.ataques = {
 			end)
 		end
 		task.wait(cae)
-		-- el golpe
+		-- el golpe: el reventón queda detrás del ave, y el incendio al fondo
 		Cine.fogonazo(OCASO, 0.22)
-		E.estalla(s, r, d.color, d.color2, 1.25)
+		E.estalla(if ave then s + d.dir * 9 * k else s, r, d.color, d.color2, 1.25)
 		Vfx.vuelan(PEDAZOS, s + ARRIBA * 2, 9, r * 1.4, 1.7 * k, 1, { cae = 70 })
 		Vfx.alumbra(s + ARRIBA * 10, 60, CLARO, 5, 1.9)
 		sonido("explosion", s, 0.7, 1.8)
 		sonido("derrumbe", s, 1, 0.9)
 		sacudir(1.3, s)
-		E.quedan(s, r, 6, 2)
-		local n, a0 = 6 + d.rework, azar:NextNumber(0, 6)
-		for i = 1, n do -- alrededor brotan columnas, una tras otra
-			task.wait(0.045)
-			local a = a0 + i / n * math.pi * 2
-			E.columna(s + V(math.cos(a), 0, math.sin(a)) * r * 0.86, azar:NextNumber(15, 21) * k, 0.9)
-		end
+		E.quedan(s, r, 5 - d.rework, 2.2) -- despierto trae más piedras: menos lumbre suelta y pesa lo mismo
+		E.huella(s - d.dir * 4, r * 1.35, 3)
+		E.muralla(s, d.dir, r * 1.9, 30 * k, 8, 1.8)
+		Vfx.motas("FxCuadritos", CFrame.new(s + ARRIBA * 6 - d.dir * 12), { cada = 30, dura = 2, color = ROJO, color2 = d.color2, area = V(70, 16, 60), tam = { 0.5, 0.9, 0 }, vida = { 0.9, 1.8 }, vel = { 2, 9 }, abre = 60, sube = 6, brillo = 2.1, suma = 0.7 }) -- el aire se llena de brasas
+		task.wait(0.62)
+		-- abre las alas: la onda de fuego se abre
+		sonido("chillido", s, 1, 1)
 		sonido("rugido", s, 1.2, 0.8)
-		if d.rework >= 2 then -- la onda de fuego se abre
-			E.onda(s, r * 1.8, 0.7)
-			E.golpe(s + ARRIBA * 16 * k, 26 * k, 0.9, 6)
-		end
-		task.wait(0.6)
-		E.brasas(s + ARRIBA * 3, r * 1.4, 14, 1.5, d.color2)
+		E.onda(s, r * (1.5 + 0.2 * d.rework), 0.7)
+		Vfx.halo(s + ARRIBA * 11 * k, 46 * k, NARANJA, 0.5, 1.2)
+		Vfx.motas("FxPluma", CFrame.new(s + ARRIBA * 12 * k - d.dir * 4), { n = 16 + d.rework * 4, color = NARANJA, color2 = d.color2, area = V(14, 8, 14) * k, tam = { 1.8, 2.8, 2.2 }, vida = { 1, 1.9 }, vel = { 6, 22 }, abre = 180, freno = 2.4, cae = 5, giro = { 0, 360 }, gira = { -160, 160 }, brillo = 1.9, suma = 0.5 })
+		sacudir(0.6, s)
+		E.brasas(s + ARRIBA * 3, r * 1.6, 22, 1.8, d.color2)
 	end,
 }
 
@@ -235,7 +260,7 @@ function Fuego.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c
 		mueve = function(cf: CFrame, giro: number)
 			for i, x in chicas do
 				local a = giro * 0.9 + i / #chicas * math.pi * 2
-				Vfx.colocar(x, cf * CFrame.new(math.cos(a) * 3.4 * k, math.sin(a) * 3.4 * k, 1.5) * A(giro, giro * 0.7, 0), Vector3.one * 0.6 * k)
+				Vfx.llevar(x, cf * CFrame.new(math.cos(a) * 3.4 * k, math.sin(a) * 3.4 * k, 1.5) * A(giro, giro * 0.7, 0), Vector3.one * 0.6 * k)
 			end
 		end,
 		acaba = function()
@@ -248,11 +273,23 @@ function Fuego.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c
 end
 
 -- Remate: el fénix nace del reventón, sube aleteando entre las columnas y se deshace en lumbre
-function Fuego.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Fuego.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 2, 14, 2.1, 1.2)
 	E.estalla(s, 11, c1, c2)
 	sonido("rugido", p, 1.1, 1)
+	if ya then -- el Fénix acaba de salir: aquí sólo revienta el piso en una vuelta de columnas
+		for i = 1, 7 do
+			local a = i / 7 * math.pi * 2
+			task.delay(i * 0.05, E.columna, s + V(math.cos(a), 0, math.sin(a)) * 12, 18, 0.9)
+		end
+		task.wait(0.4)
+		E.golpe(s + ARRIBA * 10, 34, 0.8, -3)
+		E.onda(s, 18, 0.6)
+		E.brasas(s + ARRIBA * 4, 12, 20, 1.6, c2)
+		sonido("explosion", p, 1.2, 0.9)
+		return
+	end
 	sonido("chillido", p, 0.9, 0.8)
 	task.wait(0.16)
 	for i = 1, 5 do

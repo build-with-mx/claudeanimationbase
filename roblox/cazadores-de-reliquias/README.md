@@ -117,6 +117,20 @@ Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por 
 
 Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con su figura propia. El cuarto golpe seguido, el ataque 4 y el remate del Rework II son los más vistosos, y despertar una reliquia agrega cosas a sus cuatro ataques.
 
+**Con el ataque 4 sale alguien de verdad**, esculpido y del tamaño de un jefe, detrás de donde pegas y de frente a ti: oscurece, aparece hecho de luz, golpe y reventón. La cámara se voltea un poco hacia allá (se apaga con «Destellos», en Ajustes). Si el aparato va a tropezones salen menos figuras gigantes, y el ataque se dibuja con sus estampas.
+
+**Cada golpe que conecta revienta con el dibujo de su familia**, más grande si fue fuerte o si el que lo recibe es un jefe. Lo que avientan los enemigos se dibuja más chico que lo tuyo (`Vfx.talla`) y lo esculpido se achica al pasar junto a la cámara (`Vfx.llevar`): nada tapa la pantalla.
+
+| Arma | Quién sale | Poder | Quién sale |
+|---|---|---|---|
+| ⚔️ Luna cortante | Una espada como torre da el tajo, sube y cae de punta | 🔥 Meteoro | El Fénix baja con la bola de fuego |
+| 🔱 Lluvia de lanzas | Cuatro lanzas gigantes en corona y, en medio, la de oro | ❄️ Ventisca | El Leviatán se alza entre el hielo |
+| 🔨 Juicio del Titán | El martillo del titán | ⚡ Tormenta | El Autómata descarga sus rayos |
+| 🌅 Juicio del amanecer | La Espada Viviente, con el sol a su espalda | 🗿 Despertar del coloso | El Guardián da tres martillazos |
+| 🏹 Lluvia de Ra | El halcón gigante dispara desde el aire | 💀 Juicio del faraón | El Faraón Maldito |
+| 🌘 Luna negra | El Segador, con una guadaña más grande que él | 🌑 Eclipse | El Señor de la Guerra |
+| 🐉 Dragón celeste | El Dragón de Jade lanza su espíritu | 🌌 Agujero negro | El hoyo se lo traga todo y revienta |
+
 | Familia | Su figura | En los ataques |
 |---|---|---|
 | ⚔️ Espada | La espada gigante | Tajos de oro con cola de brasa; el cuarto son dos cortes en X que rajan el piso. Corte giratorio con aro de filos, Estocada con corona de hojas, Luna cortante. Remate: la espada cae y se clava |
@@ -406,6 +420,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
 | `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, estampas de pie o tendidas, cintas de luz, sellos, partículas |
+| `src/client/Espiritu.luau` | Los jefes y las armas gigantes que salen con el ataque 4: usan los modelos y movimientos de los jefes de verdad. Máximo tres a la vez en tu pantalla; si su modelo no ha llegado, el ataque se dibuja con estampas |
 | `src/client/Estampas.luau` | Lo que comparten las estampas de una familia: golpe, brote, tajo, aura, huella, sello, onda y su figura. Las pinta `modelos/estampas.py` |
 | `src/client/Pixel.luau`, `Mar.luau`, `Jade.luau`, `Divino.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen; `Mar` es el agua del Leviatán: olas, chorros, géiseres y el remolino; `Jade`, el fuego, los cristales y los espíritus del Dragón; `Divino`, la luz y la sombra del Dios |
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |

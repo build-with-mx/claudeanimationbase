@@ -124,10 +124,19 @@ local function gastar(n: number)
 	gastoEn = ahora
 end
 Dibujo.gastar = gastar
+-- Lo que tarda cada cuadro en este aparato, suavizado: 0.016 = va sobrado; 0.05 = va a tropezones. Un tirón suelto casi no cuenta.
+local tarda = 1 / 60
+RunService.PreRender:Connect(function(dt)
+	local d = math.min(dt, 0.1)
+	tarda += (d - tarda) * d * 0.8
+end)
+function Dibujo.tarda(): number
+	return tarda
+end
 -- De `n` adornos, cuántos caben ahora mismo (al menos 1).
 local function cupo(n: number): number
 	gastar(0)
-	return math.max(1, math.floor(n * math.clamp(1.3 - gasto / 420, 0.12, 1) + 0.5))
+	return math.max(1, math.floor(n * math.clamp(1.3 - gasto / 420, 0.12, 1) * (if Dibujo.tarda() > 1 / 26 then 0.6 else 1) + 0.5))
 end
 Dibujo.cupo = cupo
 

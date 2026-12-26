@@ -6,12 +6,14 @@ local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA = Vector3.new(0, 1, 0)
 local LILA, VIOLETA, HONDO = Color3.fromRGB(215, 156, 255), Color3.fromRGB(163, 75, 255), Color3.fromRGB(62, 11, 152)
 local PENUMBRA = Color3.fromRGB(190, 150, 255)
+local OCRE = Color3.fromRGB(206, 176, 136) -- la noche del eclipse grande: contra una morada la sombra se pierde
 
 local E = Estampas.de("Sombra", { luz = VIOLETA, vivo = LILA, hondo = HONDO, sube = 5 })
 
@@ -53,14 +55,15 @@ local function eclipse(pie: Vector3, alto: number, tam: number, sube: number, mi
 	return fin
 end
 
-local Sombra = {}
+
+local Sombra = { duerme = "JefeGuerra" }
 Sombra.usa = { kits = { "PoderSombra" }, dibujos = Estampas.dibujos("Sombra", "Estalla", "Brota", "Aura", "Queda", "Tajo", "Onda", "Bola", "Sello", "Huella", "Bocanada", "Estela", "Sol", "Ojo", "Manos") }
 table.insert(Sombra.usa.dibujos :: { string }, "FxCintaSombra")
 Sombra.ataques = {
 	-- Esfera umbría: un zarpazo corto y el orbe sale de la mano
 	function(d: Vfx.Datos)
 		local p = d.pos + d.dir * 3
-		E.tajo(d, Vfx.otroLado(d), 6 + d.rework * 0.7, 15, 0.36)
+		E.gesto(d)
 		Vfx.halo(p, 8, VIOLETA, 0.22, 1.2)
 		E.bocanadas(p + d.dir * 2, d.dir, 3 + d.rework, 24, 34, 2.4, 0.5)
 		Vfx.chispas(p, d.dir, 5 + d.rework * 2, 44, 30, LILA, d.color2)
@@ -78,6 +81,8 @@ Sombra.ataques = {
 		task.wait(0.2)
 		p = Vfx.centroDe(d) + d.dir * 3.4 + ARRIBA * 0.5
 		E.golpe(p, 14 + d.rework * 1.5, 0.55)
+		-- al soltarlo, del piso brota la flor de sombra a sus pies
+		Vfx.brota("FlorSombraB", CFrame.new(Vfx.suelo(d.pos)) * A(0, azar:NextNumber(0, 6), 0), 0.55 + d.rework * 0.06, { entra = 0.1, queda = 0.5, calor = 0, sale = "hunde", color = d.color })
 		Vfx.aro(p, d.dir, 5, LILA, 0.32)
 		Vfx.aro(p + d.dir * 3, d.dir, 3.4, d.color, 0.28)
 		E.bocanadas(p, d.dir, 5, 32, 40, 3.8, 0.6)
@@ -141,7 +146,7 @@ Sombra.ataques = {
 	-- Eclipse: se apaga el día, el sol negro sale enfrente, abre el ojo y todo el círculo revienta en espinas
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.pos), d.radio
-		Cine.oscurecer(s, PENUMBRA, 2.6)
+		Cine.oscurecer(s, OCRE, 2.6)
 		E.aura(d, 11, 0.9)
 		E.sello(s, 2, r * 0.95, 2.3, -1.6)
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.78, LILA, { brillo = 1.5, alto = 0.56, alfa = { 0.8, 0.3, 0.1, 0.6 } })
@@ -150,7 +155,23 @@ Sombra.ataques = {
 		local pie = s + d.dir * r * 0.82
 		Vfx.junta(pie + ARRIBA * 8, r * 0.9, 8, LILA, 0.7)
 		Vfx.alumbra(s + ARRIBA * 12, 56, PENUMBRA, 4, 2.3)
-		local cielo = eclipse(pie, 8.5, r * 1.3, 0.8, 1.75)
+		-- el Señor de la Guerra se planta enfrente, bajo el sol negro, y barre el círculo con el mandoble
+		local alto = 32 + d.rework * 2
+		local planta = s + d.dir * 21
+		local llega = 0.35
+		E.pasillo(d.pos + d.dir * 3, planta - d.dir * 3, 0.4, 13, 2)
+		local guerra = Espiritu.llama("JefeGuerra", {
+			alto = alto, dura = 2.3, color = HONDO, claro = VIOLETA, fase = if d.rework >= 2 then 2 else 1,
+			gestos = { { 0, "alerta", llega }, { 0.35, "circulo", 0.45 }, { 1.25, "pisoton", 0.4 } },
+			arde = function(t: number): number
+				return if t < llega then 0.85 else math.max(0.12, 1 - (t - llega) / 0.3)
+			end,
+			donde = function(t: number): CFrame
+				local f = math.clamp(t / llega, 0, 1)
+				return CFrame.lookAlong(planta - ARRIBA * alto * 0.7 * (1 - f) ^ 3, -d.dir)
+			end,
+		})
+		local cielo = if guerra then eclipse(s + d.dir * 32, 25, r * 1.9, 0.8, 1.75) else eclipse(pie, 8.5, r * 1.3, 0.8, 1.75)
 		-- el golpe
 		s = Vfx.suelo(Vfx.centroDe(d))
 		local giro = azar:NextNumber(0, 6)
@@ -171,11 +192,17 @@ Sombra.ataques = {
 		sonido("golpazo", s, 0.7, 0.9)
 		sacudir(1.1, s)
 		corona(s, r * 0.86, 9, 12 + d.rework * 1.5, 0.85, giro)
+		if guerra then
+			Cine.fogonazo(OCRE, 0.2)
+			E.muralla(planta, d.dir, r * 1.2, 26, 4 + d.rework, 1.3)
+		end
 		E.quedan(s, r, 5, 1.7)
 		if d.rework >= 2 then -- segunda corona por dentro, y las manos bajo el sol
 			task.wait(0.3)
 			E.onda(s, r * 1.1, 0.55)
-			Vfx.dibujo("EstSombraManos", Vfx.suelo(pie) + ARRIBA * 0.4, r * 1.1, 1.3, { pie = true, z = -2 })
+			if not guerra then
+				Vfx.dibujo("EstSombraManos", Vfx.suelo(pie) + ARRIBA * 0.4, r * 1.1, 1.3, { pie = true, z = -2 })
+			end
 			corona(s, r * 0.5, 5, 15, 0.75, -giro)
 			sonido("golpazo", s, 0.9, 0.7)
 		end
@@ -189,10 +216,14 @@ function Sombra.cerca(d: Vfx.Datos)
 	local lado = Vfx.otroLado(d)
 	task.wait(0.05)
 	local r, c = d.alcance * 0.9, Vfx.centroDe(d)
-	E.tajo(d, lado, r, if d.combo == 3 then 4 else 16, 0.46)
+	E.tajo(d, lado, r, if d.combo == 3 then 80 else 16, 0.46)
+	if d.combo == 4 then -- el cuarto, los dos lados
+		E.tajo(d, -lado, r, 16, 0.46)
+	end
 	local costado = V(-d.dir.Z, 0, d.dir.X)
 	task.wait(0.05)
-	E.golpe(c + d.dir * r * 0.95, 7.5 + d.rework, 0.4, -0.5)
+	E.golpe(c + d.dir * r * 0.95, 12 + d.rework, 0.5, -0.5)
+	E.huella(Vfx.suelo(c + d.dir * r * 0.95), 4, 1.1)
 	E.bocanadas(c + (d.dir + costado * lado * 0.5) * r * 0.9, d.dir + ARRIBA * 0.5, 2 + math.min(d.rework, 1), 12, 30, 2.8, 0.5)
 	Vfx.halo(c + d.dir * r * 0.9, 12, VIOLETA, 0.24, 1)
 	Vfx.chispas(c + d.dir * 6, d.dir - costado * lado * 0.7, 6 + d.rework * 2, 46, 30, LILA, d.color2)
@@ -217,6 +248,14 @@ function Sombra.cierre(d: Vfx.Datos)
 end
 
 function Sombra.explosion(pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3)
+	do -- lo esculpido que deja el golpe: una flor de sombra, o un tentáculo si fue chico
+		local piso = Vfx.suelo(pos)
+		if grande then
+			Vfx.brota("FlorSombraA", CFrame.new(piso) * A(0, azar:NextNumber(0, 6), 0), radio / 11, { entra = 0.12, queda = 0.8, calor = 0, sale = "hunde", color = c1 })
+		elseif E.fuerte() > 1 and pos.Y - piso.Y < 7 then
+			Vfx.brota(if azar:NextNumber() < 0.5 then "TentaculoA" else "TentaculoB", CFrame.new(piso) * A(0, azar:NextNumber(0, 6), 0), 0.45 + radio * 0.05, { entra = 0.1, queda = 0.5, calor = 0, sale = "hunde", color = c1 })
+		end
+	end
 	if grande then -- el vacío jala hacia dentro y revienta en una flor de espinas
 		local s = Vfx.suelo(pos)
 		Vfx.piso("FxOndas", s, radio * 1.4, radio * 0.2, 0.3, LILA, { brillo = 1.7, alto = 0.56, alfa = { 0.6, 0, 0.5 } })
@@ -229,41 +268,53 @@ function Sombra.explosion(pos: Vector3, radio: number, grande: boolean, c1: Colo
 		corona(s, radio * 0.7, 5, 11, 0.8, azar:NextNumber(0, 6))
 		return
 	end
-	Vfx.halo(pos, 12 + radio, VIOLETA, 0.3, 1.2)
-	E.golpe(pos, 9 + radio, 0.5, 1)
+	local m = E.fuerte()
+	Vfx.halo(pos, (12 + radio) * m, VIOLETA, 0.3, 1.2)
+	E.golpe(pos, (19 + radio) * m, 0.5, 1)
 	E.bocanadas(pos, ARRIBA, 3, 24, 90, 2.6, 0.55)
 	Vfx.chispas(pos, ARRIBA, 8, 50, 90, LILA, c2)
 	if pos.Y - Vfx.suelo(pos).Y < 7 then
-		E.onda(Vfx.suelo(pos), 7 + radio, 0.42)
-		E.huella(Vfx.suelo(pos), 3 + radio * 0.6, 1.1)
+		E.onda(Vfx.suelo(pos), (7 + radio) * m, 0.42)
+		E.huella(Vfx.suelo(pos), (3 + radio * 0.6) * m, 1.1)
 	end
 	sonido("soplo", pos, 0.7, 0.6)
 	sonido("golpe", pos, 0.8, 0.5)
 end
 
-function Sombra.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3)
+function Sombra.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3, combo: number?)
 	local k = 0.62 + tam * 0.135 + rework * 0.07
-	local quita = E.vuela(p, 8.5 * k, 28 + tam * 2)
-	Vfx.cola(p, "FxCintaSombra", 3.4 * k, c1, HONDO, 0.34, false, 0.3)
+	local g, lleva, suelta = Estampas.guia(p, combo or 1)
+	E.sale(combo)
+	local quita = E.vuela(g, 14.5 * k, 28 + tam * 2)
+	Vfx.cola(g, "FxCintaSombra", 5 * k, c1, HONDO, 0.34, false, 0.3)
 	if rework > 0 then
-		Vfx.cola(p, "FxCintaSombra", 5.4 * k, LILA, c1, 0.2, true)
+		Vfx.cola(g, "FxCintaSombra", 7 * k, LILA, c1, 0.2, true)
 	end
-	Vfx.prende(p, CFrame.new(), "FxCuadritos", { cada = 16 + rework * 8, color = HONDO, color2 = LILA, tam = { 0.9, 0.7, 0 }, vida = { 0.35, 0.7 }, vel = { 2, 8 }, abre = 180, sube = 4, brillo = 2.1, suma = 0.6 })
+	Vfx.prende(g, CFrame.new(), "FxCuadritos", { cada = 16 + rework * 8, color = HONDO, color2 = LILA, tam = { 0.9, 0.7, 0 }, vida = { 0.35, 0.7 }, vel = { 2, 8 }, abre = 180, sube = 4, brillo = 2.1, suma = 0.6 })
+	local orbe = Vfx.cuerpo("OrbeNegro", c1) -- el orbe de verdad va dentro de la llama negra
 	return {
-		mueve = function() end,
-		acaba = quita,
+		mueve = function(aqui: CFrame, giro: number, avance: number)
+			Vfx.llevar(orbe, lleva(aqui, avance) * A(giro * 0.7, giro, 0), Vector3.one * k * 1.45)
+		end,
+		acaba = function()
+			quita()
+			suelta()
+			Vfx.quita(orbe)
+		end,
 	}
 end
 
 -- Remate: dos manos de sombra salen del piso, se cierran sobre el vencido, y encima se abre el ojo
-function Sombra.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Sombra.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 2, 14, 2.3, -1.2)
 	E.onda(s, 15, 0.5)
 	E.bocanadas(s + ARRIBA * 2, ARRIBA, 5, 24, 80, 3.6, 0.8)
 	sonido("succion", p, 0.7, 1)
 	sonido("raspar", p, 0.7, 0.7)
-	Vfx.dibujo("EstSombraManos", s + ARRIBA * 0.4, 40, 1.5, { pie = true, z = 2, ritmo = 1 })
+	if not ya then
+		Vfx.dibujo("EstSombraManos", s + ARRIBA * 0.4, 40, 1.5, { pie = true, z = 2, ritmo = 1 })
+	end
 	task.wait(0.72) -- se cierran
 	Vfx.halo(s + ARRIBA * 6, 40, VIOLETA, 0.6, 1.3)
 	E.golpe(s + ARRIBA * 7, 22, 0.9, -3) -- por detrás del vencido: no tapa a quien remata
@@ -276,6 +327,11 @@ function Sombra.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 	sacudir(0.7, p)
 	task.spawn(corona, s, 9.5, 6, 13, 0.85, azar:NextNumber(0, 6))
 	task.wait(0.2)
+	if ya then -- el sol negro y su dueño acaban de salir: cierra la flor de espinas, de bulto
+		Vfx.brota("FlorSombraA", CFrame.new(s) * A(0, azar:NextNumber(0, 6), 0), 1.05, { entra = 0.15, queda = 1.1, calor = 0, sale = "hunde", color = c1 })
+		E.quedan(s, 11, 5, 1.6)
+		return
+	end
 	local cielo = eclipse(s + dir * 9, 9.5, 30, 0.3, 1.5)
 	E.quedan(s, 11, 5, 1.6)
 	task.wait(1.3)

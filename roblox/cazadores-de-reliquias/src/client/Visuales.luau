@@ -170,21 +170,6 @@ local function nombrar(desde: Vector3, cam: Camera)
 	end
 end
 
--- El modelo que trajo el servidor, si ya llegó completo.
-local function plantillaDe(tipo: string): Model?
-	local carpeta = ReplicatedStorage:FindFirstChild("Cuerpos")
-	local m = if carpeta then carpeta:FindFirstChild(tipo) else nil
-	if not m or not m:IsA("Model") then
-		return nil
-	end
-	local cuantas = 0
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") then
-			cuantas += 1
-		end
-	end
-	return if cuantas == m:GetAttribute("Piezas") then m else nil
-end
 -- El rastro que deja su arma al golpear: de la empuñadura a la punta.
 local function rastro(arma: BasePart, mano: Vector3, color: Color3): Trail
 	local tam, base = arma.Size, arma:GetAttribute("Base") :: CFrame
@@ -216,7 +201,7 @@ end
 -- Le pone cuerpo a un enemigo: el modelo que trajo el servidor o, mientras no llegue, el de bloques.
 local function armar(c: Cuerpo)
 	local info = Config.Enemigos[c.tipo]
-	local plantilla = plantillaDe(c.tipo)
+	local plantilla = Marioneta.plantilla(c.tipo)
 	local guion = if plantilla then Jefes.de(c.tipo) else nil
 	local mide = if plantilla then plantilla:GetAttribute("Mide") else nil
 	if plantilla and info.jefe then
@@ -287,12 +272,12 @@ end
 -- Llegó un modelo del servidor: se lo ponen los que ya andaban con cuerpo de bloques.
 local function estrenar(m: Instance)
 	for _ = 1, 40 do
-		if plantillaDe(m.Name) then
+		if Marioneta.plantilla(m.Name) then
 			break
 		end
 		task.wait(0.25) -- sus piezas pueden llegar después que él
 	end
-	local info, plantilla = Config.Enemigos[m.Name], plantillaDe(m.Name)
+	local info, plantilla = Config.Enemigos[m.Name], Marioneta.plantilla(m.Name)
 	if not info or not plantilla then
 		return -- un cofre, o no llegó completo
 	end

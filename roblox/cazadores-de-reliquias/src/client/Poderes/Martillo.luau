@@ -4,13 +4,14 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BRASA, ORO, ROJO = Color3.fromRGB(255, 96, 22), Color3.fromRGB(255, 196, 84), Color3.fromRGB(206, 52, 16)
-local TARDE = Color3.fromRGB(236, 176, 140)
+local NOCHE, CLARO = Color3.fromRGB(168, 156, 214), Color3.fromRGB(255, 232, 178)
 local TIERRA = Vfx.TIERRA
 local ROCAS = { "Roca1", "Roca2", "Roca3" }
 local BRILLO = 1.1
@@ -18,7 +19,7 @@ local BRILLO = 1.1
 local E = Estampas.de("Martillo", { luz = BRASA, vivo = ORO, hondo = ROJO, sube = 2, brillo = BRILLO })
 
 local Martillo = {}
-Martillo.usa = { kits = { "PoderRoca" }, dibujos = Estampas.dibujos("Martillo", "Estalla", "Brota", "Brota2", "Tajo", "Tajo2", "Aura", "Queda", "Onda", "Sello", "Huella", "Bocanada", "Titan") }
+Martillo.usa = { kits = { "PoderRoca", "Armas" }, dibujos = Estampas.dibujos("Martillo", "Estalla", "Brota", "Brota2", "Tajo", "Tajo2", "Aura", "Queda", "Onda", "Sello", "Huella", "Bocanada", "Titan") }
 
 local function alLado(dir: Vector3): Vector3
 	return V(-dir.Z, 0, dir.X)
@@ -135,46 +136,90 @@ Martillo.ataques = {
 			E.brote(s + ancho * (if i % 2 == 0 then 1 else -1) * (3.6 + k * 2.6) + d.dir * (1.5 - k * 2.4), 13 - k * 2.5 + d.rework, 0.9, 0.34)
 		end
 	end,
-	-- Juicio del Titán: el cielo se pone de tarde y cae su martillo, al rojo
+	-- Juicio del Titán: cae la noche, su martillo de verdad se levanta a un lado, del tamaño de un templo, y cae al rojo sobre el blanco
 	function(d: Vfx.Datos)
 		local r, s = d.radio, Vfx.suelo(d.punto)
-		Cine.oscurecer(s, TARDE, 2.1)
-		E.aura(d, 11, 0.6)
-		E.sello(s, r * 0.4, r * 0.95, 2.2, 0.6)
+		local k = r / 15
+		Cine.oscurecer(s, NOCHE, 3)
+		E.aura(d, 11, 0.8)
+		E.sello(s, r * 0.4, r * 0.95, 2.4, 0.6)
+		E.camino(d.pos + d.dir * 3, s, 0.8, 6)
+		E.pasillo(d.pos + d.dir * 2, s, 0.8, 12 * k, 1.9)
 		Vfx.piso("FxAro", s, r * 1.7, r * 0.5, 0.4, d.color, { entra = 0.5, brillo = 2.2, alfa = { 0.7, 0.2, 0.1, 1 }, alto = 0.56 })
-		Vfx.alumbra(s + ARRIBA * 14, 56, d.color, 5, 1.9)
 		E.brasas(s + ARRIBA, r, 10, 1.2)
 		sonido("retumbo", s, 0.8)
 		sonido("ascenso", s, 0.8, 0.7)
-		task.wait(0.5)
-		local dura = 2
-		local lugar, mide = titan(s, r * 2.6 + d.rework * 2, dura, 1.5)
-		task.wait(dura * 0.2)
-		local ancho = alLado(d.dir)
-		for _, k in { -1, 1 } do -- el reventón sale por los dos lados de la cabeza
-			E.golpe(lugar + ancho * k * mide * 0.46 + ARRIBA * mide * 0.1, mide * 0.42, 0.8, 2.5)
+		local costado = alLado(d.dir) * (if azar:NextNumber() < 0.5 then 1 else -1)
+		local largo = (37 + d.rework * 3) * k -- del puño a la cabeza
+		-- El titán no se ve: su puño está a un lado del blanco. `f`: 0 = en alto, 1 = clavado en el piso.
+		local function empuna(lado: Vector3, f: number): CFrame
+			local a = math.rad(112 - 116 * f)
+			local va = -lado * math.cos(a) + ARRIBA * math.sin(a)
+			local lomo = lado * math.sin(a) + ARRIBA * math.cos(a)
+			return CFrame.lookAlong(s + lado * largo * 0.96 + ARRIBA * largo * 0.13, va, lomo)
 		end
-		E.huella(s, r * 0.95, 2.5)
-		E.onda(s, r * 1.6, 0.65)
-		Vfx.piso("FxAro", s, 4, r * 1.7, 0.5, d.color, { brillo = 2.2, alto = 0.56 })
-		Vfx.halo(lugar + ARRIBA * mide * 0.2, mide * 1.6, BRASA, 0.5, 1.6)
-		cascajo(s, 10 + d.rework * 2, r * 0.8)
+		local function blande(lado: Vector3, tarda: number, dura: number): boolean -- `tarda`: cuándo pega
+			local sube, cae = tarda - 0.3, 0.3
+			return Espiritu.arma("Martillo", largo * 1.15, d.rework > 0, {
+				dura = dura, color = BRASA, claro = CLARO, crece = 0.3,
+				arde = function(t: number): number
+					return if t < tarda then 0.85 - 0.6 * math.min(1, t / tarda) else 1 - (t - tarda) / 0.25
+				end,
+				donde = function(t: number): CFrame
+					if t < sube then
+						return empuna(lado, 0.12 - 0.16 * math.sin(t / sube * math.pi / 2)) -- lo levanta un poco más
+					elseif t < tarda then
+						local f = (t - sube) / cae
+						return empuna(lado, -0.04 + 1.04 * f * f * f)
+					end
+					local f = math.min(1, (t - tarda) / 0.4)
+					return empuna(lado, 1 - 0.035 * math.sin(f * math.pi) * (1 - f)) -- rebota apenas
+				end,
+			})
+		end
+		task.wait(0.1)
+		local si = blande(costado, 0.8, 2.6)
+		Vfx.halo(s + costado * largo * 0.9 + ARRIBA * largo, 30 * k, BRASA, 0.7, 1.4)
+		sonido("golpazo", s, 1.5, 0.5)
+		if not si then
+			task.wait(0.4)
+			titan(s, r * 2.6 + d.rework * 2, 2, 1.5)
+			task.wait(0.4)
+		else
+			task.wait(0.8)
+		end
+		-- el golpe
+		local atras = s + d.dir * 7 * k -- lo que revienta queda detrás del martillo
+		Cine.fogonazo(NOCHE, 0.2)
+		E.estalla(atras, r, d.color, d.color2, 1.2)
+		E.huella(s, r * 1.1, 3)
+		E.onda(s, r * 1.7, 0.65)
+		Vfx.piso("FxAro", s, 4, r * 1.8, 0.5, d.color, { brillo = 2.2, alto = 0.56 })
+		cascajo(s, 12 + d.rework * 2, r)
 		Vfx.chispas(s + ARRIBA, ARRIBA, 20, 96, 66, d.color, d.color2)
-		E.brasas(s + ARRIBA * 3, r * 1.1, 20, 1.8)
+		E.brasas(s + ARRIBA * 3, r * 1.3, 20, 1.8)
 		sonido("golpazo", s, 0.6, 1.6)
 		sonido("derrumbe", s, 0.8, 1.2)
 		sonido("explosion", s, 0.8, 0.8)
-		sacudir(1.1, s)
-		corona(s, r * 0.86, 6 + d.rework, r * 0.8, 1.1, azar:NextNumber(0, 6), 0.3)
+		sacudir(1.2, s)
+		E.muralla(s, d.dir, r * 1.8, 25 * k, 8 + d.rework, 1.7)
 		for i = 1, 4 do
 			E.bocanadas(s + V(math.cos(i * 1.57), 0.2, math.sin(i * 1.57)) * r * 0.6, ARRIBA, 2, 20, 70, 4, 0.9)
 		end
-		task.wait(0.5)
-		E.quedan(s, r * 0.9, 4, 1.6)
-		if d.rework > 0 then -- despierta: el piso da otro tumbo
-			E.onda(s, r * 1.9, 0.6)
-			sacudir(0.5, s)
+		if d.rework > 0 then -- despierta: el piso da otro tumbo; con el Rework II cae también el de la otra mano
+			if d.rework > 1 and si and blande(-costado, 0.45, 1.8) then
+				task.wait(0.45)
+				E.golpe(s + ARRIBA * 8 * k, 26 * k, 0.8, -4)
+				cascajo(s, 10, r)
+				sonido("golpazo", s, 0.7, 1.4)
+				sacudir(1, s)
+			else
+				task.wait(0.4)
+				sacudir(0.5, s)
+			end
+			E.onda(s, r * 2, 0.6)
 		end
+		E.quedan(s, r * 0.9, 5, 1.8)
 	end,
 }
 
@@ -203,14 +248,18 @@ function Martillo.cierre(d: Vfx.Datos)
 end
 
 -- Remate: el martillo del titán cae sobre el que queda, y el piso se abre en corona
-function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
+function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 3, 13, 2, 0.8)
 	sonido("ascenso", s, 0.9, 0.6)
-	local dura = 1.7
-	local lugar, mide = titan(s, 30, dura, 1)
-	task.wait(dura * 0.2)
-	E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.9, 0.8, -3)
+	if ya then
+		E.golpe(s + ARRIBA * 9, 28, 0.8, -3)
+	else
+		local dura = 1.7
+		local lugar, mide = titan(s, 30, dura, 1)
+		task.wait(dura * 0.2)
+		E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.9, 0.8, -3)
+	end
 	E.huella(s, 11, 2.6)
 	E.onda(s, 16, 0.6)
 	Vfx.piso("FxAro", s, 3, 17, 0.5, c1, { brillo = 2.2, alto = 0.56 })
