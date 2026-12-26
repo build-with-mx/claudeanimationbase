@@ -18,8 +18,9 @@ import laminas
 AQUI = Path(__file__).resolve().parent
 HERRAMIENTAS = AQUI.parents[2] / ".herramientas"
 CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", "brujo"]
+VECINOS = ["herrera", "mercader", "guardiana", "maestra", "cartografo", "hortelana", "abuelo"]
 JEFES = ["guardian", "alba", "faraon", "automata", "guerra", "fenix", "leviatan", "dragon", "dios"]
-KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "atrio", "selva", "hitos", "rio", "armas"]
+KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "atrio", "selva", "hitos", "rio", "aldea", "armas"]
 PODERES = ["hielo", "golpe", "formas_a", "formas_b", "formas_c", "poder_mar", "poder_jade", "poder_divino", "escombros"]
 IMAGENES = ["cielos", "baldosas", "iconos", "efectos", "estampas", "interfaz", "mapa"]
 SIN_FOTOS = {"formas_a": ["nofotos"]}
@@ -35,7 +36,7 @@ def main() -> None:
     for carpeta in ("sal", "imagenes"):
         (AQUI / carpeta).mkdir(exist_ok=True)
     mal = 0
-    pide = sys.argv[1:] or CHICOS + JEFES + KITS + PODERES + IMAGENES
+    pide = sys.argv[1:] or CHICOS + VECINOS + JEFES + KITS + PODERES + IMAGENES
     for tanda in ([n for n in pide if n not in AL_FINAL], [n for n in pide if n in AL_FINAL]):
         with ThreadPoolExecutor(3) as grupo:
             for nombre, bien, texto in grupo.map(correr, tanda):

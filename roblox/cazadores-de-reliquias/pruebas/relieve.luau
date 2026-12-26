@@ -236,7 +236,7 @@ end
 revisar("El pasto crece sólo en el pasto (ni en puentes, ni senderos, ni agua)", pasto > 700 and malPuesto == 0, `{pasto} matas, {malPuesto} donde no va`)
 revisar("…y pegado a su suelo", flotando == 0, flotando)
 revisar("Cada escalón tiene su orilla", taludes > 900, taludes)
-revisar("Cabe en un celular", piezas < 5600, piezas)
+revisar("Cabe en un celular", piezas < 6800, piezas) -- todo el paisaje: la selva lleva unas 4400 y el refugio con sus afueras, 1600
 local s1, s2, s3
 M.lanzarEn(j, function() s1, s2, s3 = Vfx.suelo(v3(0, 9, 0)), Vfx.suelo(v3(0, 9, -300)), Vfx.suelo(v3(R.CASCADA.X - 6, 9, R.CASCADA.Z + 6)) end)
 revisar("Las marcas de los golpes van a la altura del suelo", math.abs(s1.Y) < 0.1 and math.abs(s2.Y - 3.6) < 0.1 and math.abs(s3.Y - R.AGUA) < 0.1, `{s1.Y}, {s2.Y}, {s3.Y}`)

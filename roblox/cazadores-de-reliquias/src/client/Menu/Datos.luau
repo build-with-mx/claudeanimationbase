@@ -9,6 +9,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Runas = require(Compartido:WaitForChild("Runas"))
+local Sitios = require(Compartido:WaitForChild("Sitios"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 
 local yo = Players.LocalPlayer
@@ -237,6 +238,26 @@ function Datos.runaPuestaEn(jefe: string): number -- en qué lugar la llevas (0 
 end
 function Datos.vencido(tipo: string): boolean
 	return num("Vencido" .. tipo) > 0
+end
+
+-- ¿Ya sabes que ese lugar existe?
+function Datos.conocido(s: Sitios.Sitio): boolean
+	return not s.secreto or (s.tipo ~= nil and Datos.vencido(s.tipo))
+end
+-- El lugar que más te conviene hoy: el siguiente jefe que te falta vencer, si ya tienes su nivel; si no, el campamento más fuerte que puedas.
+function Datos.conviene(): string
+	local nivel = num("Nivel")
+	local campo = Sitios.Todos[1].id
+	for _, s in Sitios.Todos do
+		if s.nivel > 0 and s.nivel <= nivel and not s.roja then
+			if s.clase == "campamento" then
+				campo = s.id
+			elseif s.clase == "jefe" and Datos.conocido(s) and s.tipo and not Datos.vencido(s.tipo) then
+				return s.id
+			end
+		end
+	end
+	return campo
 end
 
 return Datos

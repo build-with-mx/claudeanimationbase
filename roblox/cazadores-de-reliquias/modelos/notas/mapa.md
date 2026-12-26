@@ -35,8 +35,8 @@ Lo pinta `modelos/mapa.py [carpeta de salida]` (menos de 2 segundos) y estos mis
 | JefeFenix | (207, 48) | (207, 66) | (189, 39, 225, 57) |
 | JefeAutomata | (207, 158) | (207, 170) | (196, 148, 218, 168) |
 | JefeAlba | (207, 196) | (207, 208) | (199, 182, 215, 211) |
-| Altar | (114, 180) | (114, 170) | (110, 175, 119, 185) |
-| Forja | (132, 180) | (132, 169) | (126, 174, 138, 186) |
+| Altar | (114, 180) | (105, 180) | (110, 175, 119, 185) |
+| Forja | (132, 180) | (145, 178) | (126, 174, 138, 186) |
 | Coliseo | (120, 255) | (120, 257) | (97, 235, 143, 276) |
 | PuertaCima | (88, 91) | — | (82, 86, 94, 96) |
 | PuertaAbismo | (83, 152) | — | (77, 147, 90, 158) |
@@ -62,3 +62,15 @@ Lo pinta `modelos/mapa.py [carpeta de salida]` (menos de 2 segundos) y estos mis
 - Piezas (`mapa_piezas.json`, en pixeles de la imagen ya al doble): Alba, Altar, Aro1, Aro2, Aro3, Aro4, Coliseo, Forja, Jefe1A, Jefe1R, Jefe1V, Jefe2A, Jefe2R, Jefe2V, Liston, ListonRojo, Nivel1A, Nivel1R, Nivel1V, Nivel2A, Nivel2R, Nivel2V, Pregunta, Senal1, Senal2, Vencido, Yo0, Yo1, Yo2, Yo3, Yo4, Yo5, Yo6, Yo7.
 - Símbolos: no hay cruces ni «+» o «×» dentro de aros, cuadros o rombos (las gemas son bloques llenos con una esquina de brillo; la puerta de los sellos son aros concéntricos). Sólo el letrero `Coliseo` lleva dos espadas cruzadas.
 - No se dibujó ningún cofre, cueva ni cuarto secreto, y no hay nada llamativo en (73, 54), (26, 133) ni (73, 255).
+
+## La franja del refugio
+
+- El suelo de la franja (x 70–169, y 160–214) sale de las letras de `Aldea.Plano` y `Afueras.Plano` (`suelo_refugio`); árboles, peñascos,
+  plataneras, troje, carreta, empalizada y árboles secos, de `Afueras.Cosas`; las huertas, de `Afueras.Campos`; muñecos y dianas, de
+  `Aldea.Practica`. Lo demás (casas, toldos, estanque, fuente, pozo, tablero, fogata, coloso) va a mano en `refugio()`.
+- Todo eso se pinta al final con `refugio_despues`, recortado a la franja: nada se encima en los lugares de alrededor.
+- Las estelas están más separadas que de verdad (cada 4 pixeles en vez de 2.5, y a y 168–171 / 188–191) para que se lean sueltas y no
+  choquen con la puerta redonda. Colores en el orden de `Config.Sellos` (copiados en `COLOR_SELLO`).
+- Los letreros `Altar` y `Forja` van a los lados de su dibujo (`LETRERO`): arriba, como los demás, taparían el mercado y el patio de práctica.
+- Se mueve: humo de la forja y de la casa de paja, ventanas, chorro de la fuente, brillos del estanque y de las flores azules, la llama
+  de las huertas, un vecino en la calzada, la fogata y ascuas en la orilla quemada.

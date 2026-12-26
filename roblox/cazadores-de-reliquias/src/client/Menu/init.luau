@@ -577,8 +577,8 @@ local function mostrar(dato: any?)
 		GuiService.SelectedObject = botonDe[pestana]
 	end
 end
--- Sin decir cuál: la última que viste; con puntos por repartir, el Héroe (ahí se reparten).
-function Menu.abrir(a: string?)
+-- Sin decir cuál: la última que viste; con puntos por repartir, el Héroe (ahí se reparten). `cual`: qué enseñar ahí (en el Mapa, un lugar).
+function Menu.abrir(a: string?, cual: string?)
 	Reliquias.olvidar()
 	local dato: any? = nil
 	if a then
@@ -588,7 +588,7 @@ function Menu.abrir(a: string?)
 	elseif num("Puntos") > 0 then
 		pestana = "Heroe"
 	end
-	mostrar(dato)
+	mostrar(cual or dato)
 end
 -- Terminó la escena de la forja: si no te has ido, la ficha enseña cuánto subió el ataque.
 function Menu.gano()

@@ -51,6 +51,7 @@ export type Entidad = {
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
 	cerrado: number?, -- jefes: hasta cuándo no les entra nada (se cubren)…
 	alCerrado: ((a: Entidad) -> ())?, -- …y qué hacen si alguien les pega así
+	practica: boolean?, -- un muñeco del refugio: se le pega sin salir de ahí
 	alTocar: ((a: Entidad) -> ())?, -- no es alguien a quien lastimar, sino una cosa que responde al golpe (una campana)
 	cuerpo: { Vector3 }?, -- jefes muy largos: por dónde pasa su cuerpo, además de su posición (el cuello tendido hasta la cabeza)
 }
@@ -188,6 +189,9 @@ end
 
 -- Nadie pega a los enemigos desde donde ellos no pueden responder: el refugio, o la puerta de la arena de un jefe.
 local function desdeFuera(a: Entidad?, b: Entidad): boolean
+	if b.practica then
+		return false
+	end
 	local pa = if a and a.jugador and not b.jugador then a.posicion() else nil
 	return pa ~= nil and (Config.dentro(Config.Pueblo, pa) or (b.arena ~= nil and not Config.dentro(b.arena, pa))
 		or (b.cortina ~= nil and Config.alInterior(b.cortina, pa) < 0))

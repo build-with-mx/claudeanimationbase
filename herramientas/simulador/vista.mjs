@@ -139,6 +139,16 @@ const particulas=(s,grupos,cam,ojo,claridad)=>{const R=new T.Vector3(),U=new T.V
    for(const[x,y,u,v]of[[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){const px=x*w*co-y*h*se,py=x*w*se+y*h*co;pos.push(p.x+X.x*px+Y.x*py,p.y+X.y*px+Y.y*py,p.z+X.z*px+Y.z*py);I?uv.push((ox+u*ow)/I.width,1-(oy+(1-v)*oh)/I.height):uv.push((cx+u)/n,1-(cy+1-v)/n);col.push(...c,q[12])}
    idx.push(b,b+1,b+2,b,b+2,b+3)}
   malla4(s,pos,uv,col,idx,mat,orden++)}};
+// Lo escrito o pintado sobre una tabla (SurfaceGui): se dibuja aparte y se pega en su lugar, detrás de lo que tenga delante.
+const tablero=(s,q)=>{const k=2,e=document.createElement('canvas'),c=e.getContext('2d');e.width=q.w*k;e.height=q.h*k;c.scale(k,k);const rgba=v=>'rgba('+v.join(',')+')';
+ for(const i of q.lista.sort((a,b)=>(a.z||0)-(b.z||0))){c.save();if(i.clip){c.beginPath();c.rect(...i.clip);c.clip()}
+  if(i.lamina){const im=(pintadas[i.lamina]||{}).image;if(im){let[ox,oy,rw,rh]=i.casilla;if(!rw){rw=im.width;rh=im.height}c.imageSmoothingEnabled=!!i.suave;c.globalAlpha=i.opaco;c.drawImage(im,ox,oy,rw,rh,i.x,i.y,i.w,i.h)}c.restore();continue}
+  if(i.bg){c.fillStyle=rgba(i.bg);c.fillRect(i.x,i.y,i.w,i.h)}
+  if(i.tc&&i.t){usar(i.letra);const[z,l]=i.fija?[i.max,i.envuelve?renglones(i.t,i.w,i.max):i.t.split('\\n')]:escalar(i.t,i.w,i.h,Math.min(100,i.max));c.font=z*EM+'px '+(LETRAS[letra][0]);c.fillStyle=rgba(i.tc);c.textBaseline='middle';c.textAlign=i.izq?'left':i.der?'right':'center';
+   const y0=i.arriba?i.y:i.abajo?i.y+i.h-l.length*z:i.y+(i.h-l.length*z)/2;l.forEach((t,n)=>c.fillText(t,i.izq?i.x:i.der?i.x+i.w:i.x+i.w/2,y0+(n+.5)*z))}
+  c.restore()}
+ const t=new T.CanvasTexture(e);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const m=new T.Mesh(new T.PlaneGeometry(q.tam[0],q.tam[1]),q.sola?new T.MeshBasicMaterial({map:t,transparent:true}):new T.MeshStandardMaterial({map:t,transparent:true,roughness:.95}));if(q.sola)m.material.color.setScalar(q.brillo);
+ m.applyMatrix4(new T.Matrix4().makeBasis(...q.ejes.map(v=>new T.Vector3(...v))).setPosition(...q.c));m.renderOrder=3;s.add(m)};
 window.dibujar=f=>{
  const W=f.ancho,H=f.alto;r.setSize(W,H);
  const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);
@@ -184,6 +194,7 @@ window.dibujar=f=>{
  const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,f.plano?500:.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
  const deFrente=cam.getWorldDirection(new T.Vector3()),hondo=v=>{let d=0;for(const q of v.p)d+=(q[0]-ojo.x)*deFrente.x+(q[1]-ojo.y)*deFrente.y+(q[2]-ojo.z)*deFrente.z;return d/v.p.length-(v.z||0)};
  for(const[,v]of f.vigas.map(v=>[hondo(v),v]).sort((a,b)=>b[0]-a[0]))tira(s,v,ojo); // primero las de atrás, como Roblox
+ for(const q of f.tableros||[])tablero(s,q);
  particulas(s,f.nubes,cam,ojo,.25+.75*dia);
  componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
  sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro
@@ -238,7 +249,7 @@ const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
 const conMalla = [...new Set(cola.flatMap(([, , f]) => [...tiposDe(f.piezas), ...f.gui.flatMap((g) => (g.visor ? tiposDe(g.piezas) : []))]))];
-const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...f.vigas.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina)]))].filter(Boolean);
+const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...f.vigas.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina), ...(f.tableros || []).flatMap((q) => q.lista.map((g) => g.lamina))]))].filter(Boolean);
 const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage({ deviceScaleFactor: +process.env.ESCALA || 1 }); // ESCALA=2: el doble de nítida, para enseñarla

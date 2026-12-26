@@ -24,7 +24,7 @@ export type Titere = {
 	accion: Clip?, inicio: number, real: number?, ritmo: number, queda: boolean,
 	postura: { [string]: CFrame }, desde: { [string]: CFrame }, cambio: number, dura: number,
 	cuelgan: { [string]: Cuelga }, flotan: { [string]: Flota },
-	sacude: Vector3, sacudeV: Vector3, mira: Vector3?, cuello: Vector3, antes: CFrame?, inclina: Vector3,
+	sacude: Vector3, sacudeV: Vector3, mira: Vector3?, atiende: boolean, cuello: Vector3, antes: CFrame?, inclina: Vector3,
 }
 
 local NADA = CFrame.new()
@@ -82,7 +82,7 @@ function Titere.nuevo(juntas: { Junta }, piezas: { Pieza }, alto: number, andar:
 	local t: Titere = {
 		juntas = juntas, piezas = piezas, alto = alto, escala = cadera / 2, marcos = {}, andar = andar, fase = 0, anda = 0, reloj = 0,
 		accion = nil, inicio = 0, real = nil, ritmo = 1, queda = false, postura = {}, desde = {}, cambio = -1, dura = 0.1,
-		cuelgan = {}, flotan = {}, sacude = Vector3.zero, sacudeV = Vector3.zero, mira = nil, cuello = Vector3.zero, antes = nil, inclina = Vector3.zero,
+		cuelgan = {}, flotan = {}, sacude = Vector3.zero, sacudeV = Vector3.zero, mira = nil, atiende = false, cuello = Vector3.zero, antes = nil, inclina = Vector3.zero,
 	}
 	for _, j in juntas do
 		local cu, fl = j.cuelga, j.flota
@@ -318,7 +318,7 @@ function Titere.paso(t: Titere, suelo: CFrame, velocidad: number, dt: number, pa
 	-- la cabeza sigue a quien tiene enfrente
 	local quiereCuello = Vector3.zero
 	local mira = t.mira
-	if mira and not accion then
+	if mira and (not accion or t.atiende) then -- `atiende`: aunque esté haciendo algo (platicando)
 		local d = suelo:PointToObjectSpace(mira) - Vector3.new(0, t.alto * 0.88, 0)
 		local lado = math.atan2(-d.X, -d.Z)
 		if math.abs(lado) < 1.75 then

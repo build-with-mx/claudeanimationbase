@@ -6,6 +6,8 @@ vestir("JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "Je
 M.iniciar(FUENTES)
 M.avanzar(1)
 local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local vecinos = {}
+for _, v in M.modulo("ReplicatedStorage/Compartido/Aldea").Vecinos do vecinos[v.id] = true end
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local j = M.entrar("Ana")
 robot(j)
@@ -21,11 +23,16 @@ local function cuenta()
 	local piezas, cintas = 0, 0
 	for _, f in M.workspace:GetChildren() do
 		if f.Name == "Efectos" and f.d.lado == j then
-			for _, x in f:GetDescendants() do
-				if x:IsA("BasePart") then
-					if x.Transparency < 0.98 and x.Position.Y < 3000 and x.Position.Y > -40 then piezas += 1 end
-				elseif x.ClassName == "Beam" then
-					if math.max(x.Width0, x.Width1) > 0.02 then cintas += 1 end
+			for _, h in f:GetChildren() do
+				if vecinos[h.Name] then continue end -- la gente del refugio va en la misma carpeta y no es de ningún ataque
+				local todo = h:GetDescendants()
+				table.insert(todo, h)
+				for _, x in todo do
+					if x:IsA("BasePart") then
+						if x.Transparency < 0.98 and x.Position.Y < 3000 and x.Position.Y > -40 then piezas += 1 end
+					elseif x.ClassName == "Beam" then
+						if math.max(x.Width0, x.Width1) > 0.02 then cintas += 1 end
+					end
 				end
 			end
 		end

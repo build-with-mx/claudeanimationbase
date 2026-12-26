@@ -79,7 +79,7 @@ Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau
 
 | Zona | Dónde | Qué hay |
 |---|---|---|
-| 🏛️ Refugio | Centro | Zona segura: Cofre del Elegido, forja y altar de los poderes |
+| 🏛️ Refugio | Centro | Zona segura: un pueblo con vecinos, mercado, patio de práctica, Cofre del Elegido, forja y altar de los poderes. Alrededor, las huertas (este), el camino de las estelas (oeste) y la orilla quemada (sur) |
 | 🌿 Ruinas olvidadas | Norte: una selva con lomas, un río, un acueducto roto y una ceiba gigante | Doce campamentos, cofres comunes y raros |
 | 🗿 Templo hundido | Final de las ruinas | Guardián de Piedra (nivel 5) |
 | 💀 Tumba del Faraón | Oeste de las ruinas | Faraón Maldito (nivel 12) |
@@ -88,10 +88,30 @@ Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau
 | 🔥 El Nido de Ceniza | El cráter de un volcán, lejísimos: se llega tocando la Pluma Eterna, que arde sin apagarse junto a la entrada de la fortaleza (X 158, Z −310) | Fénix de Ceniza (nivel 25) |
 | 🌊 La Fosa del Abismo | El fondo del mar: se llega metiéndose a la bodega de un barco encallado en plena selva, entre el refugio y las ruinas (X −146, Z −102) | Leviatán del Abismo (nivel 30) |
 | 🐉 La Cima del Dragón Dormido | El patio de un templo en la punta de una montaña, por encima de las nubes: se llega tocando la campana dormida de un campanario que se comió la selva, al fondo de las ruinas (X −126, Z −350) | Dragón de Jade (nivel 36) |
-| ☀️ El Atrio del Cielo Olvidado | Una plaza que flota en el cielo. Se llega por la Puerta de los Ocho Sellos, en el pasto al oeste del refugio (X −150, Z 0): cada jefe que vences enciende su sello, y con los ocho encendidos la piedra rueda y se abre | El Dios Olvidado (nivel 45) |
+| ☀️ El Atrio del Cielo Olvidado | Una plaza que flota en el cielo. Se llega por la Puerta de los Ocho Sellos, al final del camino de las estelas, al oeste del refugio (X −150, Z 0): cada jefe que vences enciende su sello y su estela, y con los ocho encendidos la piedra rueda y se abre | El Dios Olvidado (nivel 45) |
 | ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
+
+### El refugio
+
+Lo primero que se ve al entrar: casas, mercado con toldos, estanque con capibaras, fuente, fogata, huerto y siete **vecinos** de pixel art, cada uno en su oficio.
+
+| Vecino | Dónde | Qué te da |
+|---|---|---|
+| La herrera | En la forja | Consejos de esencias y ataques que despiertan |
+| El mercader | En el puesto de pociones | La tienda («Comprar») |
+| La guardiana | Junto al altar | Consejos de poderes |
+| La maestra de armas | En la entrada del patio | La guía de pelea («Aprender») |
+| El cartógrafo | Junto al tablero del mapa | A dónde te conviene ir; el tablero abre el mapa («Ver mapa») |
+| La hortelana y el abuelo | En el huerto y en la fogata | Pistas del mundo |
+
+- Hablan **sólo cuando te acercas**, con un globo chico sobre su cabeza, y lo que dicen depende de tu partida: lo que te falta, el jefe que sigue, los puntos que no has usado (`src/client/Charlas.luau`).
+- **Patio de práctica** (noreste): tres muñecos y dos dianas a los que se les puede pegar con todo. Un tablero lleva la cuenta: daño, golpes, daño por segundo y tu mejor marca. No dan experiencia, monedas ni misiones: las reliquias sólo suben peleando de verdad.
+- **Las ocho estelas** (oeste): una por cada jefe que abre la puerta del último. Al leerla se abre el mapa en ese jefe, y de ahí «Guíame» te lleva. Se enciende cuando lo vences (cada quien ve las suyas).
+- El suelo de adentro está en `src/shared/Aldea.luau` y el de afuera en `src/shared/Afueras.luau` (una letra por cuadro de 4 studs). `src/server/EscenarioRefugio.luau` pone lo que choca; `src/client/Vecindario.luau`, el piso, el pasto, los animales, lo sembrado y las banderas; `src/client/Vecinos.luau` mueve a la gente.
+
+Lo prueba `pruebas/refugio.luau`.
 
 ### La selva
 
@@ -445,6 +465,10 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/Cortinas.luau`, `src/client/Cortina.luau` | La cortina de aura: cuándo se cierra y a quién deja pasar; cómo se ve |
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
+| `src/shared/Aldea.luau`, `Afueras.luau` | El plano del refugio y de lo que lo rodea, y dónde están sus vecinos, animales, muñecos, huertas y estelas |
+| `src/server/EscenarioRefugio.luau`, `Practica.luau` | Las casas, el mercado, las estelas y todo lo que choca en el refugio; los muñecos del patio y su cuenta |
+| `src/client/Vecinos.luau`, `Charlas.luau` | Los vecinos: sus oficios, cuándo voltean a verte y qué te dicen |
+| `src/client/Vecindario.luau`, `Practicas.luau` | El piso, el pasto, los animales y lo sembrado; cómo se mecen los muñecos y qué enseña su tablero |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas, viajes a los lugares lejanos y exclusivos |
 | `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo para quien hizo el juego) y su partida con todo al máximo |
 | `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan |
@@ -462,7 +486,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté. A quien hizo el juego le pide todas al entrar: Roblox tarda horas en preparar cada una la primera vez que la pide un tipo de aparato, así que después de publicar modelos nuevos conviene entrar un minuto desde un celular y desde una computadora |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Rastro.luau` | «Guíame»: busca el camino y pinta las flechas de luz del piso |
-| `src/client/Sellos.luau` | La Puerta de los Ocho Sellos: enciende el de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
+| `src/client/Sellos.luau` | La Puerta de los Ocho Sellos y sus estelas: enciende las de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
 | `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada; `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
 | `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |

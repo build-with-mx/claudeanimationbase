@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Afueras = require(Compartido:WaitForChild("Afueras"))
+local Aldea = require(Compartido:WaitForChild("Aldea"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
@@ -16,6 +18,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Selva = require(script.Parent:WaitForChild("Selva"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
+local Vecindario = require(script.Parent:WaitForChild("Vecindario"))
 
 local Paisaje = {}
 local V = Vector3.new
@@ -298,6 +301,9 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 	-- mas: qué número de sello es
 	PedestalSello = { con = "Pedestal", hacer = function(cf, mas, _, _, _)
 		Sellos.pedestal(poner, cf, mas.X)
+	end },
+	EmblemaEstela = { con = "Pedestal", hacer = function(cf, mas, _, _, _)
+		Sellos.estela(poner, cf, mas.X)
 	end },
 	DiscoSellos = { con = "DiscoSellos", hacer = function(cf, _, _, _, _)
 		Sellos.puerta(poner, cf)
@@ -747,11 +753,16 @@ local function brota(x: number, z: number, grietas: boolean?): boolean
 	if crece ~= nil then -- en la selva el suelo está en sus lomas: aquí sólo falta ver que nada le caiga encima
 		return crece and workspace:Raycast(V(x, 60, z), V(0, Relieve.piso(x, z) - 59.98, 0), rayo) == nil
 	end
-	local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
-	if not r or r.Instance.Name ~= "Suelo" then
-		return false
+	local letra = Aldea.letra(x, z)
+	if letra then -- en el refugio lo dice su plano
+		return (letra == "p" or grietas == true and letra == ".") and workspace:Raycast(V(x, 60, z), V(0, -59.9, 0), rayo) == nil
 	end
-	return r.Material == Enum.Material.Grass or (grietas == true and r.Material == Enum.Material.Sandstone)
+	local fuera = Aldea.letra(x, z, Afueras.Plano)
+	if fuera and fuera ~= " " then
+		return fuera == "p" and workspace:Raycast(V(x, 60, z), V(0, -59.9, 0), rayo) == nil
+	end
+	local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
+	return r ~= nil and r.Instance.Name == "Suelo" and r.Material == Enum.Material.Grass
 end
 local sueltas: { BasePart } = {} -- lo que se puede quitar sin que el lugar deje de ser el mismo (ver `aligerar`)
 local function planta(cual: string, x: number, z: number, tam: number)
@@ -764,10 +775,15 @@ local function pasto(): string
 	return PASTOS[azar:NextInteger(1, 3)]
 end
 
+-- En el refugio sólo a lo que lleva siglos ahí: los puestos y los postes los barren todos los días.
+local CON_MATAS: { [string]: boolean } = { ArbolA = true, ArbolB = true, ArbolC = true, Palmera = true, MuroA = true, MuroB = true, MuroC = true, Columna = true, Arco = true, Pozo = true, Guardian = true }
 local function sembrar(sitios: { Guia })
 	local cuanto = if UserInputService.TouchEnabled then 0.5 else 1
 	-- matas al pie de cada cosa: así parece que llevan siglos ahí
 	for _, g in sitios do
+		if not CON_MATAS[g.que] and Config.dentro(Config.Pueblo, g.cf.Position) then
+			continue
+		end
 		local p, radio = g.cf.Position, if g.que == "Risco" then 0 elseif g.que == "Arco" then 17 elseif g.que == "BrazoCaido" then 12 elseif string.find(g.que, "Muro") then 5 else 4.6
 		if p.Z > 100 or math.abs(p.X) > 215 or p.Z < -478 then
 			continue -- la zona roja y las arenas no son de pasto
@@ -854,8 +870,8 @@ local function escombrar(sitios: { Guia })
 		local x, z = g.cf.X + math.cos(a) * lejos, g.cf.Z + math.sin(a) * lejos
 		local giro = suerte:NextNumber(0, 6.28)
 		luego(function()
-			local cabe = Relieve.letra(x, z) ~= nil and brota(x, z)
-			if Relieve.letra(x, z) == nil then
+			local cabe = brota(x, z)
+			if Relieve.letra(x, z) == nil and Aldea.letra(x, z) == nil then
 				local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
 				cabe = r ~= nil and r.Instance.Name == "Suelo" and r.Material ~= Enum.Material.Sandstone
 			end
@@ -1081,7 +1097,7 @@ function Paisaje.recibir(nombre: string): Model?
 end
 
 -- Cuánto lleva vestido lo que se ve desde el refugio, de 0 a 1.
-local DEL_REFUGIO = { "Riscos", "Ruinas", "Plantas", "Selva" }
+local DEL_REFUGIO = { "Riscos", "Ruinas", "Plantas", "Selva", "Aldea" }
 local alistados: { [string]: boolean } = {}
 function Paisaje.vestido(): number
 	local n = 0
@@ -1098,6 +1114,8 @@ end
 function Paisaje.iniciar()
 	carpeta.Parent = workspace
 	Selva.iniciar()
+	Vecindario.suelo(carpeta)
+	Vecindario.iniciar()
 	RunService.Heartbeat:Connect(avanzar)
 	RunService.Heartbeat:Connect(mover)
 	task.spawn(vigilar)
@@ -1125,7 +1143,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
+		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then
@@ -1143,6 +1161,9 @@ function Paisaje.iniciar()
 					sembrar(sitios)
 				end
 				Selva.vestir(nombre, carpeta, poner, luego)
+				Vecindario.vestir(nombre, poner, planta, luego, function(p: BasePart)
+					ocultar(p)
+				end)
 				alistados[nombre] = true
 			end)
 		end

@@ -28,6 +28,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
+local Practicas = require(script.Parent:WaitForChild("Practicas"))
 local Rastro = require(script.Parent:WaitForChild("Rastro"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
@@ -40,6 +41,7 @@ local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
 local Carga = require(script.Parent:WaitForChild("Carga"))
+local Vecinos = require(script.Parent:WaitForChild("Vecinos"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -174,6 +176,15 @@ local function rivales(): { Rival }
 			if e:IsA("BasePart") and e:GetAttribute("Caida") == nil then
 				local cabeza = e:GetAttribute("Cabeza")
 				table.insert(lista, { pieza = e, medio = e.Size / 2, cabeza = if typeof(cabeza) == "Vector3" then cabeza else nil })
+			end
+		end
+	end
+	local patio = workspace:FindFirstChild("Practica")
+	local _, aqui = miCuerpo()
+	if patio and aqui and Config.dentro(Config.Pueblo, aqui.Position) then -- los muñecos: sólo si estás en el refugio
+		for _, m in patio:GetChildren() do
+			if m:IsA("BasePart") then
+				table.insert(lista, { pieza = m, medio = m.Size / 2 })
 			end
 		end
 	end
@@ -930,6 +941,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 		remato = remato or (not aMi and d.fuerte == true)
 		Efectos.dano(d, aMi)
 		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
+		if d.quien == nil then
+			Practicas.golpe(d.pos)
+		end
 		local herido = personajeDe(d.quien)
 		if herido then
 			Animaciones.tocar(herido, "Herido")
@@ -938,6 +952,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Efectos.sacudir(0.35)
 		end
 	end,
+	practica = Practicas.cuenta,
 	remate = function(d)
 		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual)
 	end,
@@ -1362,6 +1377,7 @@ Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Paisaje.iniciar()
+Vecinos.iniciar()
 Carga.iniciar(contexto)
 task.spawn(Divino.iniciar)
 task.delay(5, function()
@@ -1466,8 +1482,11 @@ local function encuadrar(conJefe: boolean)
 	end
 end
 
--- La forja y el altar del refugio abren su parte del menú.
-for lugar, q in { Forja = { "Forjar", "Mejoras" }, AltarPoderes = { "Vincular", "Poderes" } } :: { [string]: { string } } do
+-- La forja, el altar, el mostrador, el mapa grande y la maestra de armas abren su parte del menú.
+for lugar, q in {
+	Forja = { "Forjar", "Mejoras" }, AltarPoderes = { "Vincular", "Poderes" }, Mostrador = { "Comprar", "Tienda" }, TableroMapa = { "VerMapa", "Mapa" },
+	Vecino = { "Aprender", "Guia" },
+} :: { [string]: { string } } do
 	task.spawn(function()
 		local mapa = workspace:WaitForChild("Mapa")
 		local p: Instance? = nil
@@ -1489,6 +1508,29 @@ for lugar, q in { Forja = { "Forjar", "Mejoras" }, AltarPoderes = { "Vincular", 
 		end
 	end)
 end
+
+-- Las estelas del camino a la puerta de los sellos: cada una abre el mapa en su jefe. Su runa se ve en sombra hasta que lo vences.
+task.spawn(function()
+	local mapa, faltan = workspace:WaitForChild("Mapa"), #Config.Sellos
+	local puestas: { [Instance]: boolean } = {}
+	while faltan > 0 do
+		for _, x in mapa:GetChildren() do
+			local jefe, p = x:GetAttribute("DeJefe"), x:FindFirstChild("Leer")
+			if type(jefe) == "string" and p and p:IsA("ProximityPrompt") and not puestas[x] then
+				puestas[x] = true
+				faltan -= 1
+				p.PromptShown:Connect(function()
+					p:SetAttribute("Sombra", not Config.sello(yo, jefe))
+				end)
+				p.Triggered:Connect(function()
+					Efectos.sonido("boton")
+					Menu.abrir("Mapa", jefe)
+				end)
+			end
+		end
+		task.wait(0.5)
+	end
+end)
 
 -- El testigo habla dos veces: al rato de encontrarse con un enemigo y más tarde.
 task.spawn(function()

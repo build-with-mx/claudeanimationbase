@@ -530,7 +530,10 @@ local POR_CLASE = {
 		p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", ""
 		p.Style, p.KeyboardKeyCode, p.GamepadKeyCode, p.ClickablePrompt, p.RequiresLineOfSight = Enum.ProximityPromptStyle.Default, Enum.KeyCode.E, Enum.KeyCode.ButtonX, true, true
 	end,
-	SurfaceGui = function(p) p.Enabled, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.CanvasSize = true, 1, 1, true, v2(800, 600) end,
+	SurfaceGui = function(p)
+		p.Enabled, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.CanvasSize = true, 1, 1, true, v2(800, 600)
+		p.Face, p.SizingMode, p.PixelsPerStud, p.MaxDistance, p.AlwaysOnTop = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.FixedSize, 50, 1000, false
+	end,
 	BillboardGui = function(p) p.Enabled, p.StudsOffset, p.SizeOffset, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.Active, p.AlwaysOnTop = true, v3(), v2(0, 0), 1, 1, true, false, false end,
 	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.IsLoaded, p.Playing = 0.5, "", 1, 0, false, false, true, false end,
 	ParticleEmitter = function(p)
@@ -2274,12 +2277,13 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 		local fuera = clip and (x > clip[1] + clip[3] or x + w < clip[1] or y > clip[2] + clip[4] or y + h < clip[2])
 		if not fuera and w > 0.4 and h > 0.4 then
 			local fija = (g.d.clase == "TextLabel" or g.d.clase == "TextButton") and g.TextScaled == false
+			local van = g.d.p.MaxVisibleGraphemes or -1 -- lo que lleva escrito
 			local letra = g.d.p.FontFace and g.d.p.FontFace.Family or (g.d.p.Font and g.d.p.Font.Name) or ""
 			table.insert(lista, { fija = fija, max = if fija then g.TextSize * esc elseif tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
 				letra = if string.find(letra, "Arcade") or string.find(letra, "PressStart") then "arcade" elseif string.find(letra, "Oswald") then "oswald" else false, envuelve = g.TextWrapped,
 				der = g.d.p.TextXAlignment == Enum.TextXAlignment.Right, abajo = g.d.p.TextYAlignment == Enum.TextYAlignment.Bottom,
 				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
-				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
+				tc = if g.Text ~= "" and van ~= 0 and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
 				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = if g.TextStrokeTransparency < 0.98 then rgba(g.TextStrokeColor3, 1 - g.TextStrokeTransparency) else false, trazo = trazo,
 				grad = if gr then degradado(gr) else false, clip = clip or false })
@@ -2353,11 +2357,11 @@ local function pegados(j, vista, campo)
 	for _, x in j.PlayerGui:GetDescendants() do
 		local de = x.d.clase == "BillboardGui" and x.Enabled and x.d.p.Adornee
 		if de then
-			local l = vista:PointToObjectSpace(de.Position)
-			if l.Z < -0.5 then
+			local l = vista:PointToObjectSpace(de.Position + (x.d.p.StudsOffsetWorldSpace or v3())) + x.StudsOffset
+			if l.Z < -0.5 and -l.Z < (x.d.p.MaxDistance or 1e9) then
 				local k = vp.Y / 2 / math.tan(math.rad(campo) / 2) / -l.Z
 				local w, h = x.Size.X.Offset + x.Size.X.Scale * k, x.Size.Y.Offset + x.Size.Y.Scale * k
-				table.insert(r, { g = x, x = vp.X / 2 + l.X * k - w / 2, y = vp.Y / 2 - l.Y * k - h / 2, w = w, h = h })
+				table.insert(r, { g = x, x = vp.X / 2 + l.X * k + (x.SizeOffset.X - 0.5) * w, y = vp.Y / 2 - l.Y * k - (x.SizeOffset.Y + 0.5) * h, w = w, h = h })
 			end
 		end
 	end
@@ -2665,7 +2669,7 @@ function M.foto(opciones)
 			end
 		end
 	end
-	local piezas, luces, vigas, nubes, carteles = {}, {}, {}, {}, {}
+	local piezas, luces, vigas, nubes, carteles, tableros = {}, {}, {}, {}, {}, {}
 	-- `fijo`: el mapa se exporta una sola vez con ese nombre y las demás fotos lo reusan (para sacar video)
 	local fijas = if opciones.fijo then {} else nil
 	local yaFijo = opciones.fijo and M.fijos[opciones.fijo]
@@ -2754,6 +2758,15 @@ function M.foto(opciones)
 				table.insert(nubes, { dibujo = M.imagenes[foto.Image], casilla = { de.X, de.Y, mide.X, mide.Y }, ejes = { { r.X, r.Y, r.Z }, { u.X, u.Y, u.Z } }, n = 1, luz = 0, brillo = x.Brightness, influye = 0, z = 0, mira = "Tendida",
 					l = { { cf.X, cf.Y + 0.03, cf.Z, 0, 0, 0, p.Size.X, 0, 0, c.R, c.G, c.B, 1 - foto.ImageTransparency, 0 } } })
 			end
+		elseif clase == "SurfaceGui" and x.Name ~= "Estampa" and x.Enabled and x.Parent and x.Parent.d.clase == "Part" and (x.Face == Enum.NormalId.Front or x.Face == Enum.NormalId.Back) and x.SizingMode == Enum.SurfaceGuiSizingMode.PixelsPerStud then -- lo escrito o pintado sobre una tabla
+			local p, k = x.Parent, x.PixelsPerStud
+			local cf, w, h, lado = p.CFrame, p.Size.X * k, p.Size.Y * k, if x.Face == Enum.NormalId.Front then 1 else -1
+			local frente, derecha, lista = cf.LookVector * lado, cf.RightVector * -lado, {}
+			local c = cf.Position + frente * (p.Size.Z / 2 + 0.01)
+			if (ojo - c):Dot(frente) > 0 and (ojo - c).Magnitude < alcance then
+				medir(x, 0, 0, w, h, 1, lista)
+				table.insert(tableros, { w = w, h = h, tam = { p.Size.X, p.Size.Y }, c = { c.X, c.Y, c.Z }, ejes = { { derecha.X, derecha.Y, derecha.Z }, { cf.UpVector.X, cf.UpVector.Y, cf.UpVector.Z }, { frente.X, frente.Y, frente.Z } }, sola = x.LightInfluence < 0.5, brillo = x.Brightness, lista = lista })
+			end
 		elseif clase == "BillboardGui" and x.Name == "Estampa" and x.Enabled and x.Parent then -- un dibujo grande dentro del mundo (Vfx.dibujo)
 			local foto = x:FindFirstChildOfClass("ImageLabel")
 			local s, w, h = x.StudsOffset or v3(), x.Size.X.Scale, x.Size.Y.Scale
@@ -2772,7 +2785,7 @@ function M.foto(opciones)
 				local tam = x.Size
 				local w, h = tam.X.Offset + tam.X.Scale * k, tam.Y.Offset + tam.Y.Scale * k
 				local lista = {}
-				medir(x, vp.X / 2 + l.X * k - w / 2, vp.Y / 2 - l.Y * k - h / 2, w, h, 1, lista)
+				medir(x, vp.X / 2 + l.X * k + (x.SizeOffset.X - 0.5) * w, vp.Y / 2 - l.Y * k - (x.SizeOffset.Y + 0.5) * h, w, h, 1, lista)
 				table.insert(carteles, { z = l.Z, lista = lista })
 			end
 		end
@@ -2810,7 +2823,7 @@ function M.foto(opciones)
 		print("FOTO" .. json({ fijo = opciones.fijo, piezas = fijas }))
 	end
 	print("FOTO" .. json({ nombre = opciones.nombre or "x", usa = opciones.fijo, cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas,
-		nubes = nubes, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
+		nubes = nubes, tableros = tableros, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
 end
 -- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.
 local sobre = {} -- jugador → el botón de letrero que tiene debajo del ratón

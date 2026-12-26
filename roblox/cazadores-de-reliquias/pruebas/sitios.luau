@@ -155,6 +155,13 @@ end
 local function hayRastro() for _, x in efectos:GetChildren() do if x.Name == "Rastro" and x.d.lado == j then return true end end return false end
 local flecha = j.PlayerGui:FindFirstChild("Flecha", true)
 local function guia(id) M.lanzarEn(j, function() Rastro.guiar(id) end) M.avanzar(1) end
+local derecho = M.ruta
+M.ruta = function(a, b, como) -- del refugio se sale por la puerta del norte, no a través de los puestos
+	if not (math.abs(a.X) < 90 and a.Z > -80 and a.Z < 80 and b.Z < -90) then return derecho(a, b, como) end
+	local r = derecho(a, v3(0, 0, -86), como)
+	for i, p in derecho(v3(0, 0, -86), b, como) do if i > 1 then table.insert(r, p) end end
+	return r
+end
 e.partida.nivel = 13
 teletransportar(j, 0, 0) mirar(j, v3(0, 0, -100)) M.avanzar(0.5)
 abre() toca("Lugar_Saqueador2")
@@ -167,7 +174,7 @@ for _, f in flechas() do
 	local p = f.CFrame.Position
 	local piso = Relieve.tapa(p.X, p.Z)
 	if math.abs(p.Y - piso) > 1.3 then table.insert(altas, `{math.floor(p.X)},{math.floor(p.Z)}: {math.floor((p.Y - piso) * 10) / 10}`) end
-	local va = (Sitios.donde(Sitios.de("Saqueador2")) - p) * v3(1, 0, 1)
+	local va = ((if p.Z > -84 then v3(0, 0, -86) else Sitios.donde(Sitios.de("Saqueador2"))) - p) * v3(1, 0, 1)
 	if f.CFrame.LookVector:Dot(va.Unit) < 0.9 then table.insert(tuertas, "x") end
 end
 revisar("Las flechas van a ras del piso y apuntan hacia allá", #altas == 0 and #tuertas == 0, table.concat(altas, "; ") .. " " .. #tuertas)
@@ -177,7 +184,7 @@ revisar("…y corren hacia adelante", (flechas()[3].CFrame.Position - p0).Magnit
 -- caminando se van quedando atrás
 local antes = (flechas()[1].CFrame.Position - raiz(j).Position).Magnitude
 local r = robot(j)
-r.destino = v3(24, 0, -73)
+r.destino = v3(0, 0, -60)
 M.avanzar(3.5)
 r.destino = nil
 local d1 = (flechas()[1].CFrame.Position - raiz(j).Position).Magnitude

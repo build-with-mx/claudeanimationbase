@@ -47,27 +47,10 @@ end
 local function en(x: number, z: number): (number, number) -- de studs a puntos del mapa
 	return ANCHO / 2 + x / 2, 360 + z / 2
 end
-local function conocido(s: Sitios.Sitio): boolean
-	return not s.secreto or (s.tipo ~= nil and Datos.vencido(s.tipo))
-end
+local conocido = Datos.conocido
 local function letraDe(nivel: number): string -- de qué color va su placa
 	local de = nivel - num("Nivel")
 	return if de <= 0 then "V" elseif de <= 3 then "A" else "R"
-end
--- El lugar que más te conviene hoy: el siguiente jefe que te falta vencer, si ya tienes su nivel; si no, el campamento más fuerte que puedas.
-local function conviene(): string
-	local nivel = num("Nivel")
-	local campo = Sitios.Todos[1].id
-	for _, s in Sitios.Todos do
-		if s.nivel > 0 and s.nivel <= nivel and not s.roja then
-			if s.clase == "campamento" then
-				campo = s.id
-			elseif s.clase == "jefe" and conocido(s) and s.tipo and not Datos.vencido(s.tipo) then
-				return s.id
-			end
-		end
-	end
-	return campo
 end
 -- Dónde vas, en puntos del mapa, y hacia dónde ves (0: arriba, y sigue como el reloj).
 local function miLugar(): (number?, number?, number)
@@ -500,10 +483,7 @@ function Mapa.pintar(ctx: Kit.Ctx)
 	quedo = nil
 	local dato = ctx.dato
 	vista = if dato == "secretos" then "secretos" else "mundo" -- se llama Mapa: siempre abre en el mapa
-	if type(dato) == "string" and Sitios.de(dato) then
-		elegido = dato
-	end
-	elegido = Rastro.a() or elegido or conviene()
+	elegido = if type(dato) == "string" and Sitios.de(dato) then dato else Rastro.a() or elegido or Datos.conviene()
 	local anchoDer = math.clamp(math.floor(w - ANCHO - 18), 206, 320)
 	local anchoIzq = w - anchoDer - 2
 	local function elegir(id: string)

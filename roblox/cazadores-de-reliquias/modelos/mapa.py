@@ -1225,9 +1225,242 @@ IJIH
 HIHG''', {'H': hx('4cac40'), 'I': hx('98e058'), 'G': hx('2a7438')})
 
 
+# El pueblo del refugio y sus afueras salen de los planos del juego (un cuadro del plano = un pixel del mapa).
+def _plano(texto):
+    m = re.search(r'Plano = \{\s*x0 = (-?\d+), z0 = (-?\d+),\s*filas = \{(.*?)\n\t*\},?\s*\}', texto, re.S)
+    return re.findall(r'"([^"]*)"', m[3])
+
+
+_aldea, _afueras = lee('shared/Aldea.luau'), lee('shared/Afueras.luau')
+ALDEA = _plano(_aldea)          # empieza en el pixel (98, 160)
+AFUERAS = _plano(_afueras)      # empieza en el pixel (70, 160)
+AF_COSAS = [(n, 120 + float(x) / 4, 180 + float(z) / 4) for n, x, z in re.findall(r'\{ "(\w+)", (-?[\d.]+), (-?[\d.]+), -?[\d.]+, [\d.]+ \}', _afueras)]
+ESTELAS = [(120 + float(x) / 4, 180 + float(z) / 4) for x, z in
+           re.findall(r'\{ (-?[\d.]+), (-?[\d.]+) \}', re.search(r'Afueras\.Estelas = \{(.*?)\}\n', _afueras, re.S)[1])]
+CAMPOS = [(180 + float(z0) / 4, 180 + float(z1) / 4, q) for z0, z1, q in re.findall(r'z0 = (-?[\d.]+), x1 = -?[\d.]+, z1 = (-?[\d.]+), que = "(\w+)"', _afueras)]
+PRACTICA = [(q, 120 + float(x) / 4, 180 + float(z) / 4) for q, x, z in re.findall(r'que = "(\w+)", x = (-?[\d.]+), z = (-?[\d.]+), giro = -?[\d.]+, alto', _aldea)]
+ANIMALES = [(q, 120 + float(x) / 4, 180 + float(z) / 4) for q, x, z in re.findall(r'que = "(\w+)", x = (-?[\d.]+), z = (-?[\d.]+), giro = -?[\d.]+, talla', _aldea)]
+FRANJA = (70, 160, 170, 215)    # lo único que pinta el refugio: x de 70 a 169, y de 160 a 214
+COLOR_SELLO = [hx(c) for c in ('2bf0e0', 'ffe9a0', 'ffb629', 'ff8a1e', 'ff4a3a', 'ff6a14', '3fa8ff', '6bffb8')]     # Config.Sellos, en su orden
+_V = {'H': hx('4cac40'), 'I': hx('98e058'), 'G': hx('2a7438')}
+ARBOL_CHICO = spr("""
+.HIH.
+HIJIH
+HIIHG
+GHHGG
+..n..""", _V)
+PALMITA = spr("""
+I.H.I
+.IHI.
+H.n.G
+..n..
+..m..""", _V)
+CASA_PAJA = borde(spr("""
+..hih..
+.hijih.
+hiihihg
+ggggggg
+.BEBnC.
+.BBBnC."""))
+CASA_TORRE = borde(spr("""
+...T...
+..TUS..
+.TTSSR.
+TTUSSRR
+.vuuut.
+.vEEut.
+.vuuut.
+TTUSSRR
+.vuuut.
+.vunut.
+.vunut."""))
+CASA_AZUL = borde(spr("""
+.XNNNM.
+XNNNNML
+NMMMMLL
+XNNNNML
+NMMMMLL
+XNNNNML
+LLLLLLL
+.BEBnC.
+.BBBnC."""))
+TROJE = borde(spr("""
+..hih..
+.hijih.
+hiihihg
+.ggggg.
+.onnom.
+.onnom."""))
+ESTELA = spr("""
+cdb
+cZb
+cZb
+kkk""")
+COLOSO_CAIDO = borde(spr("""
+.IccddH..
+cdddddcb.
+cdkwwdcbb
+cdkwwdcba
+cddddccb.
+.cHbbbI.."""))
+COLOSO_MANO = borde(spr("""
+c.c.c
+cdccb
+.cbb."""))
+FUENTE = borde(spr("""
+.cdc.
+cwwwb
+cwwwb
+.bbb."""))
+POZO = borde(spr("""
+nnn
+cLb
+cbb"""))
+TABLERO = borde(spr("""
+BvB
+vBB
+n.n"""))
+MUNECO = borde(spr("""
+.i
+ih
+hg
+.n"""))
+DIANA = borde(spr("""
+ZZZ
+ZSZ
+ZZZ"""))
+CAPIBARA = spr("""
+.oo.
+ooon
+m..m""")
+_LL = {'Z': hx('fff4dc'), 'B': hx('e8d4a8'), 'C': hx('7a5a3c')}
+LLAMA_A = [spr(a_, _LL) for a_ in ("""
+Z..
+ZBB
+.BB
+.C.C""", """
+Z..
+ZBB
+.BB
+.CC.""", """
+Z..
+ZBB
+.BB
+.C.C""", """
+Z..
+ZBB
+.BB
+C..C""")]
+VECINO = [spr('a\nb\nb', {'a': hx('f0c090'), 'b': PAL[c_]}) for c_ in 'QTr']
+PALO = borde(spr("""
+op
+on
+om"""))
+CARRETA = borde(spr("""
+oppo
+nkok"""))
+PLATANO = spr("""
+IHI
+GHE
+.n.""", dict(_V, E=PAL['E'], n=PAL['n']))
+RCOSAS = []     # lo del refugio se pinta al final, y sólo dentro de su franja
+
+
+def letra_refugio(x, y):
+    """qué hay en el suelo de la franja: la letra del plano de la aldea o del de las afueras"""
+    if 98 <= x < 98 + len(ALDEA[0]) and 160 <= y < 160 + len(ALDEA):
+        return ALDEA[y - 160][x - 98]
+    f = AFUERAS[y - 160] if 0 <= y - 160 < len(AFUERAS) else ''
+    return f[x - 70] if 0 <= x - 70 < len(f) else ' '
+
+
+def suelo_refugio(L):
+    x0, y0, x1, y1 = FRANJA
+    V = {(x, y): letra_refugio(x, y) for x in range(x0 - 1, x1 + 1) for y in range(y0 - 1, y1 + 1)}
+    quemado = [(x, y) for (x, y), c in V.items() if c == 'q']
+    for y in range(y0, y1):
+        campo = next((i for i, (a, b, q) in enumerate(CAMPOS) if a - 0.5 <= y <= b + 0.5), 0)
+        for x in range(x0, x1):
+            ch = V[(x, y)]
+            if ch == ' ':
+                continue
+            ab, de, ar = V[(x, y + 1)], V[(x + 1, y)], V[(x, y - 1)]
+            if ch == 'p':
+                c = hx('6cc244')
+                if azar(x // 2, y, 7) > 0.93:
+                    c = hx('84d24c')
+                elif azar(x // 2, y, 8) > 0.965:
+                    c = hx('58ae3c')
+                if y >= 204:        # el pasto se seca hacia la frontera
+                    d = min([abs(x - a) + abs(y - b) for a, b in quemado if abs(x - a) < 4 and abs(y - b) < 4] or [9])
+                    if d <= 1:
+                        c = hx('8a7a3c')
+                    elif d <= 3:
+                        c = hx('86a83c') if (x + y) % 2 else hx('7c9838')
+            elif ch == '.':
+                c = hx('ecdcb0')
+                if (y - 160) % 4 == 3 or (x - 98 + ((y - 160) // 4) * 3) % 6 == 5:
+                    c = hx('d4c090')
+                elif azar(x // 3, y // 2, 41) > 0.9:
+                    c = hx('f8ecc8')
+                if ar == 'p':
+                    c = hx('fff6d8')
+                if ab == 'p' or de == 'p':
+                    c = hx('b09860')
+            elif ch == 'c':
+                c = hx('d8c08c')
+                if V[(x - 1, y)] not in 'c ' or de not in 'c ' or (ar not in 'c .' and ar != ' '):
+                    c = hx('a88c5c')
+                elif (x + 2 * y) % 5 == 0:
+                    c = hx('b8a070')
+                elif azar(x, y, 61) > 0.8:
+                    c = hx('f0deb0')
+            elif ch == 't':
+                c = TIERRA[2]
+                if ab == 'p':
+                    c = TIERRA[1]
+                elif azar(x // 2, y, 21) > 0.8:
+                    c = TIERRA[3]
+            elif ch == 'a':
+                c = ARENA[2]
+                if ab not in 'a' or de not in 'a':
+                    c = ARENA[0]
+                elif azar(x // 2, y, 22) > 0.85:
+                    c = ARENA[1]
+                elif azar(x // 2, y, 23) > 0.9:
+                    c = ARENA[3]
+            elif ch == 's':
+                que = CAMPOS[campo][2] if CAMPOS else ''
+                fila = y - int(round(CAMPOS[campo][0]))
+                if fila % 2 == 1:
+                    c = hx('5c3a22') if (x + fila) % 4 else hx('74502e')
+                else:
+                    a_, b_ = {'FlorA': ('ffc828', 'fff09a'), 'Junco': ('b07838', 'e0b070')}.get(que, ('3f7cf0', 'a8d4ff'))
+                    luz = (x + fila) % 3 == 0
+                    c = hx(b_) if luz else hx(a_)
+                    if luz and que == 'FlorB':
+                        ANIMA.append(('brillo_azul', x, y, (x * 3 + y) % 4))
+                if ab != 's':
+                    c = hx('3e2616')
+            else:   # quemado
+                c = QUEM[1]
+                if azar(x // 3, y // 2, 51) > 0.7:
+                    c = QUEM[0]
+                elif azar(x // 2, y, 52) > 0.9:
+                    c = QUEM[2]
+                if ar == 'p':
+                    c = hx('5a4a34')
+                if azar(x, y, 53) > 0.975 and y < 213:
+                    ANIMA.append(('ascua', x, y, int(azar(x, y, 54) * 4)))
+            L[y, x, :3] = c
+        for x in (70, 71):      # la sombra del acantilado
+            L[y, x, :3] = oscurece(L[y, x, :3], 0.78 if x == 70 else 0.9)
+
+
 def refugio(L, cosas):
     lug = D['lugares']
-    # el camino a la puerta de los sellos
+    suelo_refugio(L)
+    # lo de siempre, en su lugar: altar, forja, estatua y los dos arcos
     cosas.append((lug['altar'][1] + 5, ALTAR, lug['altar'][0] + 1, lug['altar'][1] + 5, 'cb', True, 'Altar'))
     cosas.append((lug['forja'][1] + 6, FORJA, lug['forja'][0], lug['forja'][1] + 6, 'cb', True, 'Forja'))
     ANIMA.append(('humo', lug['forja'][0], lug['forja'][1] - 7, 0))
@@ -1235,25 +1468,13 @@ def refugio(L, cosas):
     cosas.append((lug['estatua'][1] + 5, ESTATUA, lug['estatua'][0] - 3, lug['estatua'][1] + 5, 'cb', True))
     for n in ('arco_norte', 'arco_sur'):
         cosas.append((lug[n][1] + 3, ARCO, 120, lug[n][1] + 3, 'cb', True))
-    for (x, y) in ((104, 176), (136, 176), (106, 198), (134, 198)):
-        cosas.append((y, PEBETERO, x, y, 'cb', True))
-        ANIMA.append(('fuego', x, y - 5, (x + y) % 4))
-    for (x, y) in ((100, 164), (140, 164), (100, 199), (140, 199), (100, 182), (140, 182)):
+    # lo que asoma por arriba de la franja se queda como estaba (dos columnas de la ruina y un arbusto)
+    for (x, y) in ((100, 164), (140, 164)):
         cosas.append((y, PILAR, x, y, 'cb', True))
-    # donde apareces: un ruedo turquesa en el piso
-    cx, cy = lug['aparicion']
-    for dx, dy, c in ((-2, -1, 'r'), (-1, -2, 'r'), (0, -2, 'w'), (1, -2, 'r'), (2, -1, 'r'), (-3, 0, 'r'), (3, 0, 'r'),
-                      (-2, 1, 'q'), (-1, 2, 'q'), (0, 2, 'q'), (1, 2, 'q'), (2, 1, 'q'), (0, 0, 'w')):
-        punto(L, cx + dx, cy + dy, PAL[c])
-    # arbolitos, arbustos y flores alrededor
     pts = []
     for n in range(400):
         x = 72 + int(azar(n, 1, 111) * 96); y = 164 + int(azar(n, 2, 112) * 49)
-        if 96 < x < 144 and y < 203:
-            continue
-        if abs(x - 120) < 6:
-            continue
-        if x < 98 and 170 < y < 190:
+        if (96 < x < 144 and y < 203) or abs(x - 120) < 6 or (x < 98 and 170 < y < 190):
             continue
         if any(abs(x - a) < 8 and abs(y - b) < 7 for a, b in pts):
             continue
@@ -1261,14 +1482,119 @@ def refugio(L, cosas):
             continue
         pts.append((x, y))
     for i, (x, y) in enumerate(pts):
-        if i % 3 == 0:
+        if y < 163 and i % 3 == 0:
             cosas.append((y, ARBUSTO, x, y, 'cb', True))
-        elif i % 3 == 1:
+        elif y < 168 and i % 3 == 1:
             cosas.append((y, ARBOLITO if i % 2 else espejo(ARBOLITO), x, y, 'cb', True))
+    R = RCOSAS
+    ocupado = []
+    def pone(s, x, y, sombra=True, guarda=True):
+        """con la base en (x, y); nada se sale de la franja por arriba"""
+        y = max(y, FRANJA[1] + s.shape[0] - 1)
+        R.append((y, s, x, y, 'cb', sombra))
+        if guarda:
+            ocupado.append((x - s.shape[1] / 2 - 1, y - s.shape[0] - 1, x + s.shape[1] / 2 + 1, y + 1))
+    # donde apareces: un ruedo turquesa en el piso
+    cx, cy = lug['aparicion']
+    for dx, dy, c in ((-2, -1, 'r'), (-1, -2, 'r'), (0, -2, 'w'), (1, -2, 'r'), (2, -1, 'r'), (-3, 0, 'r'), (3, 0, 'r'),
+                      (-2, 1, 'q'), (-1, 2, 'q'), (0, 2, 'q'), (1, 2, 'q'), (2, 1, 'q'), (0, 0, 'w')):
+        punto(L, cx + dx, cy + dy, PAL[c])
+    # las tres casas: paja, torre de teja y la larga de teja azul
+    pone(CASA_PAJA, 100, 194); pone(CASA_TORRE, 108, 200); pone(CASA_AZUL, 139, 193)
+    ANIMA.append(('humito', 102, 186, 0))
+    for (x, y) in ((99, 192), (107, 194), (108, 194), (138, 191)):
+        ANIMA.append(('ventana', x, y, (x + y) % 4))
+    # el mercado: cuatro toldos rayados a los lados de la calzada norte, y sus guirnaldas
+    for (x, y, a_, b_) in ((115, 168, 'T', 'R'), (125, 168, 'N', 'M'), (115, 173, 'E', 'h'), (125, 173, 'I', 'G')):
+        pone(borde(spr('aZaZa\naZaZa\nbCbCb\nn...n', {'a': PAL[a_], 'b': PAL[b_]})), x, y)
+    for y in (166, 171):
+        for x, c in ((119, 'T'), (120, 'E'), (121, 'w')):
+            punto(L, x, y + (1 if x == 120 else 0), PAL[c])
+    # el estanque con sus capibaras
+    elipse(L, 106, 168.5, 5.7, 3.8, PAL['c']); elipse(L, 106, 169, 5.7, 3.6, PAL['a'])
+    elipse(L, 106, 168.5, 4.8, 2.9, AGUA[1]); elipse(L, 105.5, 168, 3.4, 1.6, AGUA[2])
+    punto(L, 109, 170, PAL['I']); punto(L, 110, 169, PAL['I']); punto(L, 109, 169, PAL['9'])
+    for i, (x, y) in enumerate(((104, 167), (107, 168), (103, 169), (106, 170))):
+        ANIMA.append(('brillo', x, y, i))
+    ocupado.append((99, 163, 112, 173))
+    pone(CAPIBARA, 109, 174, True, False); pone(espejo(CAPIBARA), 102, 174, True, False)
+    # la fuente, el pozo, el tablero del mapa y la fogata
+    pone(FUENTE, 131, 194)
+    ANIMA.append(('chorro', 131, 190, 0))
+    pone(POZO, 114, 200); pone(TABLERO, 129, 188)
+    pone(spr('n.n\nmnm'), 109, 189, False)
+    ANIMA.append(('fuego', 109, 188, 2))
+    # el patio de práctica: muñecos de paja ladeados y dianas
+    for i, (q, x, y) in enumerate(PRACTICA):
+        if q == 'Muneco':
+            pone(MUNECO if i % 2 else espejo(MUNECO), round(x), round(y) + 2)
         else:
-            c = (PAL['9'], PAL['E'], PAL['Z'], PAL['T'])[i % 4]
-            for dx, dy in ((0, 0), (3, 1), (-2, 2)):
-                punto(L, x + dx, y + dy, c); punto(L, x + dx, y + dy + 1, hx('4cac40'))
+            pone(DIANA, round(x) - 1, round(y) + 2)
+    # la avenida de las ocho estelas: de dos en dos desde el refugio, cada una con el color de su jefe
+    for i in range(len(ESTELAS)):
+        s = ESTELA.copy()
+        s[1:3, 1, :3] = COLOR_SELLO[i % 8]
+        pone(s, 97 - (i // 2) * 4, 171 if i % 2 == 0 else 191)     # más separadas que de verdad (2.5), para que se lean sueltas
+    ocupado += [(82, 166, 100, 173), (82, 186, 100, 193), (74, 171, 90, 188)]
+    # el coloso caído: la cabeza con su ojo turquesa y la mano
+    pone(COLOSO_CAIDO, 80, 201); pone(COLOSO_MANO, 90, 198)
+    # las huertas: cerca, platanar, troje, carreta, costales y la llama
+    for (a_, b_, q) in CAMPOS:
+        for y in range(int(a_), int(b_) + 2):
+            punto(L, 147, y, PAL['p'] if y % 2 else PAL['m'])
+        ocupado.append((145, a_ - 1, 158, b_ + 2))
+    ANIMA.append(('cuadros', 151, 199, LLAMA_A))
+    ocupado.append((147, 194, 155, 200))
+    ocupado.append((112, 182, 128, 198))    # la flecha del jugador
+    for (n, x, y) in AF_COSAS:
+        xi, yi = int(round(x)), int(round(y))
+        if not (FRANJA[0] <= xi < FRANJA[2] and FRANJA[1] <= yi < FRANJA[3]):
+            continue
+        if n == 'Platanera':
+            pone(PLATANO, xi, yi + 1, False)
+        elif n == 'CasaA':
+            pone(TROJE, xi, yi + 3)
+        elif n == 'Carreta':
+            pone(CARRETA, xi, yi + 1)
+        elif n == 'Costales':
+            pone(spr('BC\nBB'), xi + 1, yi + 2)
+        elif n == 'Empalizada':
+            pone(PALO, xi, yi + 1, True, False); pone(PALO, xi + 1, yi + 1, True, False)
+        elif n == 'CraneoBestia':
+            pone(spr('BBB\nkBk\n.C.'), xi, yi + 1, False)
+    for (n, x, y) in AF_COSAS:
+        xi, yi = int(round(x)), int(round(y))
+        if not (FRANJA[0] + 2 <= xi < FRANJA[2] - 2 and FRANJA[1] <= yi < FRANJA[3]):
+            continue
+        if n in ('ArbolSeco', 'ArbolMuerto'):
+            pone(ARBOL['ArbolSeco'], xi, min(yi + 1, 210), False)
+        elif n.startswith('Penasco'):
+            pone(ROCA_S[n], xi, yi + 1)
+        elif n.startswith('Arbol') or n == 'Palmera':
+            s = PALMITA if n == 'Palmera' else (ARBOLITO if n == 'ArbolA' else ARBOL_CHICO)
+            yb = yi + 2
+            if any(x0 < xi + 3 and xi - 3 < x1 and y0 < yb and yb - s.shape[0] < y1 for x0, y0, x1, y1 in ocupado):
+                continue
+            pone(s if xi % 2 else espejo(s), xi, yb)
+    # unos pocos árboles dentro del pueblo
+    for (x, y, s) in ((99, 168, PALMITA), (111, 164, ARBOL_CHICO), (142, 201, ARBOL_CHICO), (128, 201, ARBOL_CHICO), (103, 203, ARBOL_CHICO)):
+        pone(s, x, y)
+    # un vecino que va por la calzada
+    ANIMA.append(('vecino', 121, 177, 0))
+    # flores sueltas en el pasto
+    for n in range(90):
+        x = 72 + int(azar(n, 1, 311) * 96); y = 163 + int(azar(n, 2, 312) * 40)
+        if n % 3 == 0 and all(letra_refugio(x + dx, y + dy) == 'p' for dx in (-1, 0, 1) for dy in (0, 1)):
+            punto(L, x, y, (PAL['9'], PAL['E'], PAL['Z'], PAL['T'])[n % 4]); punto(L, x, y + 1, hx('4cac40'))
+
+
+def refugio_despues(L):
+    """pinta lo del refugio encima de todo, pero sólo dentro de su franja"""
+    x0, y0, x1, y1 = FRANJA
+    M = L.copy()
+    for c in sorted(RCOSAS, key=lambda c: c[0]):
+        pon(M, c[1], c[2], c[3], c[4], c[5])
+    L[y0:y1, x0:x1] = M[y0:y1, x0:x1]
 
 
 # ------------------------------------------------------------------ la zona roja
@@ -2222,6 +2548,27 @@ def anima(L, f, AGUA_M):
         elif que == 'pajaro':
             pon(L, (PAJARO2 if e else PAJARO)[f], x + (0, 1, 2, 1)[f], y - (0, 1, 0, 0)[f], 'cb')
             punto(L, x + 1 + (0, 1, 2, 1)[f], y + 5, oscurece(L[y + 5, x + 1 + (0, 1, 2, 1)[f], :3], 0.8))
+        elif que == 'brillo_azul':
+            if f == e:
+                punto(L, x, y, PAL['X'])
+        elif que == 'ascua':
+            punto(L, x, y, (LAVA[1], LAVA[2], LAVA[0], QUEM[2])[(f + e) % 4])
+        elif que == 'humito':
+            for i in range(2):
+                h = i * 4 + f
+                punto(L, x + (0, 1, 1, 0, 0, 1, 1, 2)[h], y - h, PAL['d'] if h < 5 else PAL['c'])
+                if h < 3:
+                    punto(L, x + (0, 1, 1)[h] + 1, y - h, PAL['c'])
+        elif que == 'ventana':
+            punto(L, x, y, (PAL['E'], PAL['Y'], PAL['E'], PAL['F'])[(f + e) % 4])
+        elif que == 'cuadros':
+            pon(L, e[f], x, y, 'cb')
+        elif que == 'chorro':
+            punto(L, x, y, hx('ffffff') if f % 2 == 0 else AGUA[3])
+            punto(L, x, y + 1, AGUA[3] if f % 2 == 0 else hx('ffffff'))
+            punto(L, x - 1 + 2 * (f % 2), y + 2, AGUA[3])
+        elif que == 'vecino':
+            pon(L, VECINO[e], x, y + (0, 1, 2, 1)[f], 'cb')
         elif que == 'brillo':
             if f == e:
                 punto(L, x, y, hx('ffffff'))
@@ -2601,6 +2948,7 @@ def pinta_base():
     refugio(L, cosas)
     zona_roja(L, cosas)
     pinta_cosas(L, cosas)
+    refugio_despues(L)
     agua_m &= (L[:, :, :3] == np.array(AGUA[1])).all(2)
     v_cima(L); v_abismo(L); v_atrio(L); v_nido(L); v_fundicion(L); v_pedestal(L)
     puntos_de_tinta(L)
@@ -2612,6 +2960,7 @@ def grande(a, k):
     return np.repeat(np.repeat(a, k, 0), k, 1)
 
 
+LETRERO = {'Altar': (105, 180), 'Forja': (145, 178)}    # a un lado de su dibujo: arriba taparían el mercado y el patio de práctica
 LISTON = {'Ruinas': (120, 8), 'Refugio': (120, 207), 'ZonaRoja': (120, 293)}
 AJUSTE = {'Brujo1': (165, 91), 'Centinela1': (141, 132), 'Centinela2': (90, 147)}     # placas de campamento que se mueven un poco para no tapar a su vecino
 
@@ -2633,7 +2982,7 @@ def lugares_json():
         out[k] = dict(centro=[(x0 + x1) // 2, (y0 + y1) // 2], placa=[px_, py_], caja=[x0, y0, x1, y1])
     for k in ('Altar', 'Forja', 'Coliseo'):
         x0, y0, x1, y1 = LUGARES[k]['caja']
-        out[k] = dict(centro=[(x0 + x1) // 2, (y0 + y1) // 2], placa=[(x0 + x1) // 2, y0 - (5 if k != 'Coliseo' else -22)], caja=[x0, y0, x1, y1])
+        out[k] = dict(centro=[(x0 + x1) // 2, (y0 + y1) // 2], placa=list(LETRERO.get(k, ((x0 + x1) // 2, y0 - (5 if k != 'Coliseo' else -22)))), caja=[x0, y0, x1, y1])
     nombres = dict(campanario='PuertaCima', barco='PuertaAbismo', puerta_sellos='PuertaAtrio', pluma_eterna='PuertaNido', elevador='PuertaFundicion')
     for a, b in nombres.items():
         x0, y0, x1, y1 = LUGARES[a]['caja']

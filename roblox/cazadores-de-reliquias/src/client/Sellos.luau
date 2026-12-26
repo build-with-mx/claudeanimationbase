@@ -1,7 +1,8 @@
 --!strict
 -- Los sellos del Dios Olvidado: el emblema de cada uno de los otros ocho jefes. En su puerta, al oeste del refugio, se enciende el del que
--- vayas venciendo, y con los ocho el disco rueda a un lado. En su plaza, los mismos emblemas están en ocho pedestales: se prende el del
--- jefe cuyo ataque él está recordando (efecto «sello»). Cada pantalla ve los suyos; quién cruza lo revisa el servidor (Viajes).
+-- vayas venciendo (y el de su estela, en el camino que lleva ahí), y con los ocho el disco rueda a un lado. En su plaza, los mismos emblemas
+-- están en ocho pedestales: se prende el del jefe cuyo ataque él está recordando (efecto «sello»). Cada pantalla ve los suyos; quién cruza lo
+-- revisa el servidor (Viajes).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,7 +13,7 @@ local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 
 type Poner = (nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, tinte: Color3?, sinSombra: boolean?) -> { BasePart }
-type Sello = { emblema: { BasePart }, aro: Part, foco: PointLight, brillo: number, encendido: boolean? }
+type Sello = { emblema: { BasePart }, aro: Part, foco: PointLight, brillo: number, apagado: Color3, encendido: boolean? }
 
 local Sellos = {}
 Sellos.alEncender = nil :: ((jefe: string, cuantos: number) -> ())? -- acabas de ganarte uno
@@ -23,21 +24,21 @@ local yo = Players.LocalPlayer
 local V, UNO = Vector3.new, Vector3.one
 local APAGADO, PRENDIDO = Color3.fromRGB(92, 96, 116), Color3.new(1, 1, 1)
 
--- Un emblema con su marco de luz. `sale`: qué tan al frente queda el marco, para que no se meta en la piedra.
-local function nuevo(poner: Poner, cf: CFrame, i: number, sale: number, brillo: number): Sello
-	local d = Config.Sellos[i]
-	local emblema = poner("Emblema" .. string.sub(d.jefe, 5), cf, UNO, nil, APAGADO, true)
+-- Un emblema con su marco de luz. `sale`: qué tan al frente queda el marco, para que no se meta en la piedra. `apagado`: su color mientras no brilla.
+local function nuevo(poner: Poner, cf: CFrame, i: number, sale: number, brillo: number, talla: number?, apagado: Color3?): Sello
+	local d, k, tinte = Config.Sellos[i], talla or 1, apagado or APAGADO
+	local emblema = poner("Emblema" .. string.sub(d.jefe, 5), cf, UNO * k, nil, tinte, true)
 	local aro = Instance.new("Part")
 	aro.Name = "AroSello"
 	aro.Anchored, aro.CanCollide, aro.CanQuery, aro.CanTouch, aro.CastShadow = true, false, false, false, false
 	aro.Material, aro.Color, aro.Transparency = Enum.Material.Neon, d.color, 1
-	aro.Size = V(5, 5, 0.1)
+	aro.Size = V(5 * k, 5 * k, 0.1)
 	aro.CFrame = cf * CFrame.new(0, 0, -sale)
 	local foco = Instance.new("PointLight")
 	foco.Color, foco.Range, foco.Brightness = d.color, 14, 0
 	foco.Parent = aro
 	aro.Parent = if emblema[1] then emblema[1].Parent else workspace
-	return { emblema = emblema, aro = aro, foco = foco, brillo = brillo, encendido = nil }
+	return { emblema = emblema, aro = aro, foco = foco, brillo = brillo, apagado = tinte, encendido = nil }
 end
 local function encender(s: Sello, si: boolean, t: number)
 	if s.encendido == si then
@@ -47,7 +48,7 @@ local function encender(s: Sello, si: boolean, t: number)
 	for _, p in s.emblema do
 		local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
 		if piel then
-			piel.Color = if si then PRENDIDO else APAGADO
+			piel.Color = if si then PRENDIDO else s.apagado
 		end
 	end
 	local claro, fuerza = if si then 0 else 1, if si then s.brillo else 0
@@ -95,6 +96,16 @@ function Sellos.apagar()
 	for jefe in pedestales do
 		Sellos.prender(jefe, 0)
 	end
+end
+
+-- ===== Las estelas del camino a la puerta ===== : cada una con el emblema de su jefe tallado en la piedra, que se queda prendido cuando lo vences.
+local TALLADO = Color3.fromRGB(158, 142, 116)
+local ESTELA = CFrame.new(0.25, -0.25, 0) * CFrame.Angles(math.rad(3), 0, math.rad(-5)) * CFrame.new(0, 10, -0.72) -- la losa está ladeada; su marco, hundido
+local estelas: { [number]: Sello } = {}
+function Sellos.estela(poner: Poner, cf: CFrame, i: number)
+	local s = nuevo(poner, cf * ESTELA, i, 0.24, 1.3, 0.78, TALLADO)
+	encender(s, Config.sello(yo, Config.Sellos[i].jefe), 0)
+	estelas[i] = s
 end
 
 -- ===== La puerta ===== : el disco rueda por su canal; todo lo que lleva encima gira con él.
@@ -162,6 +173,9 @@ local function revisar()
 		n += if suyo then 1 else 0
 		if suya then
 			encender(suya.sellos[i], suyo, if cuantos and cerca(suya.centro.Position) then 0.6 else 0)
+		end
+		if estelas[i] then
+			encender(estelas[i], suyo, 0.6)
 		end
 	end
 	for _, d in Config.Sellos do
