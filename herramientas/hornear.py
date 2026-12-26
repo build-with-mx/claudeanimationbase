@@ -94,7 +94,7 @@ local function trabajar()
 				end
 			end
 			for _, x in caja:GetDescendants() do
-				if x:IsA("MeshPart") and math.max(x.Size.X, x.Size.Z) > 150 then
+				if x:IsA("MeshPart") and math.max(x.Size.X, x.Size.Z) * d.crece > 150 then -- lo que mide ya en el juego
 					x.RenderFidelity = Enum.RenderFidelity.Precise -- visto de lejos, Roblox simplificaría un río y se saldría de su cauce; el juego no puede cambiarlo
 				end
 			end
@@ -122,6 +122,13 @@ while vivos > 0 do
 end
 return Http:JSONEncode(sale)
 """
+
+
+def cuanto_crecen(carpeta: Path) -> dict[str, float]:
+    """Las veces que el juego agranda cada juego de piezas (la tabla JUEGOS de Plantillas.luau)."""
+    f = carpeta / "src/server/Plantillas.luau"
+    t = re.search(r"\nlocal JUEGOS[^=]*= \{(.*?)\n\}", f.read_text("utf-8"), re.S) if f.exists() else None
+    return {n: float(v) for n, v in re.findall(r"(\w+) = ([\d.]+)", t.group(1))} if t else {}
 
 
 def lz4(d: bytes, mide: int) -> bytes:
@@ -190,9 +197,9 @@ def main() -> None:
         sys.exit(__doc__)
     juego, pide = Juego(sys.argv[1], None), sys.argv[2:]
     modelos = juego.d.get("modelos") or {}
-    nombre = juego.carpeta.name
+    nombre, crece = juego.carpeta.name, cuanto_crecen(juego.carpeta)
     faltan = [
-        {"tipo": t, "id": m["id"], "nombre": f"{nombre} · {t} (listo)"[:50]}
+        {"tipo": t, "id": m["id"], "nombre": f"{nombre} · {t} (listo)"[:50], "crece": crece.get(t, 1)}
         for t, m in sorted(modelos.items())
         if (t in pide if pide else (m.get("listo") or {}).get("de") != m["id"])
     ]
