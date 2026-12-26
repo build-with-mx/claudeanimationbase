@@ -326,7 +326,7 @@ function Espada.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, 
 			if desde > 7 then
 				desde = 0
 				local q = cf.Position + cf.RightVector * azar:NextNumber(-2, 2)
-				if q.Y < 7 then
+				if q.Y - Vfx.suelo(q).Y < 7 then
 					rajada(q, 4.6 * k, 1)
 					Vfx.vuelan(ROCAS, Vfx.suelo(q) + ARRIBA * 0.5, 2, 4.5, 0.42, 0.5, { tinte = TIERRA })
 				end

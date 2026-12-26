@@ -137,7 +137,7 @@ Arco.ataques = {
 		end })
 		for i = 1, 4 do -- plumas que va soltando, a los lados y por el piso
 			task.delay(i * 0.04, function()
-				local p = s + d.dir * (d.largo * i / 5) + lado * (if i % 2 == 0 then 5 else -5)
+				local p = Vfx.suelo(s + d.dir * (d.largo * i / 5) + lado * (if i % 2 == 0 then 5 else -5))
 				plumas(p + ARRIBA * 3, lado * (if i % 2 == 0 then 1 else -1) + ARRIBA, 1 + d.rework, 14, 2.6)
 			end)
 		end
@@ -232,12 +232,12 @@ Arco.ataques = {
 		for i = 1, 6 do
 			local ultimo = i == 6
 			local k = if i % 2 == 0 then 1 else -1
-			local donde = if ultimo then s else s + lado * k * r * (0.3 + 0.12 * i) + d.dir * r * (0.5 - 0.22 * i)
+			local donde = if ultimo then s else Vfx.suelo(s + lado * k * r * (0.3 + 0.12 * i) + d.dir * r * (0.5 - 0.22 * i))
 			Vfx.haz("EstArcoCae", iris, donde + ARRIBA, 0.56, { z = 1, ritmo = 1, brillo = BRILLO }, 0.16)
 			if gigante then -- del ala que baja salen flechas de verdad y se clavan
 				local ala = mano + lado * k * talla * 4.6 + ARRIBA * 2
 				for n = 1, if ultimo then 3 else 2 + math.min(1, d.rework) do
-					local fin = donde + lado * (n - 2) * (if ultimo then 5 else 3.5) + d.dir * (n % 2) * 3
+					local fin = Vfx.suelo(donde + lado * (n - 2) * (if ultimo then 5 else 3.5) + d.dir * (n % 2) * 3)
 					local cf = CFrame.lookAt(ala, fin)
 					Vfx.lanza("FlechaRa", cf, cf + (fin - ala) - cf.LookVector * 4, 1.35 + (if ultimo then 0.25 else 0), 0.11, { color = ORO, estilo = Enum.EasingStyle.Linear, queda = 0.45 })
 				end
@@ -368,7 +368,7 @@ function Arco.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boole
 			local a = base + (i - 3) * 0.75
 			local fuera = V(math.cos(a), 0, math.sin(a))
 			task.delay(math.abs(i - 3) * 0.05, function()
-				Vfx.clava("FlechaRa", s + fuera * 9, 2.1, (fuera + dir * 0.4).Unit, { color = ORO, velo = ORO, claro = 0.6, grueso = 1.25, hondo = 0.15, ladeo = 0.3, queda = 0.9, alto = 40 })
+				Vfx.clava("FlechaRa", Vfx.suelo(s + fuera * 9), 2.1, (fuera + dir * 0.4).Unit, { color = ORO, velo = ORO, claro = 0.6, grueso = 1.25, hondo = 0.15, ladeo = 0.3, queda = 0.9, alto = 40 })
 			end)
 		end
 	end

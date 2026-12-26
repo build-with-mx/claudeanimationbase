@@ -110,7 +110,7 @@ function Fluidez.andar(s: Andar, raiz: BasePart, alto: number, dt: number, peso:
 	if v.Y < -6 then
 		s.cae = math.min(s.cae, v.Y)
 	else
-		if s.cae < -20 and v.Y < 12 then -- tocó el piso (y no es que haya vuelto a saltar en el aire)
+		if s.cae < -36 and v.Y < 12 then -- tocó el piso (y no es que haya vuelto a saltar en el aire). Bajar un escalón de la selva no cuenta
 			s.vBaja += math.min(-s.cae * 0.19, 22) * (if rapidez > 8 then 0.55 else 1) * peso
 		end
 		s.cae = 0

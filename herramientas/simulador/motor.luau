@@ -446,7 +446,7 @@ function M.conMuesca() M.muesca, M.deRoblox = 48, 260 end
 M.Content = { none = setmetatable({}, { __type = "Content" }), fromUri = function(u) return setmetatable({ Uri = u }, { __type = "Content" }) end }
 local Inst = { __type = "Instance" }
 local PADRES = {
-	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject", ViewportFrame = "GuiObject", ImageButton = "GuiButton", WorldModel = "Model",
+	Part = "BasePart", MeshPart = "BasePart", TrussPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject", ViewportFrame = "GuiObject", ImageButton = "GuiButton", WorldModel = "Model",
 	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector", SurfaceGui = "LayerCollector",
 }
 -- Los valores de abajo son los que trae cada objeto recién creado con Instance.new, no los que pone Studio al insertarlo.
@@ -454,7 +454,7 @@ local PADRES = {
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
 	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
-	"Loaded", "Destroying", "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "MessageOut",
+	"Loaded", "Destroying", "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "WindowFocused", "MessageOut",
 	"PromptShown", "PromptHidden", "PromptButtonHoldBegan", "PromptButtonHoldEnded", "TriggerEnded", "PromptTriggered", "PromptTriggerEnded" } do
 	SENALES[s] = true
 end
@@ -520,7 +520,7 @@ local POR_CLASE = {
 	ChatWindowConfiguration = function(p) p.Enabled, p.VerticalAlignment, p.WidthScale, p.HeightScale = true, Enum.VerticalAlignment.Top, 1, 1 end,
 	Animator = function(p) p.EvaluationThrottled = false end,
 	Attachment = function(p) p.CFrame = CFrame.new() end,
-	MeshPart = function(p) p.TextureID, p.MeshId, p.TextureContent = "", "", M.Content.none end,
+	MeshPart = function(p) p.TextureID, p.MeshId, p.TextureContent, p.RenderFidelity = "", "", M.Content.none, M.Enum.RenderFidelity.Automatic end,
 	SpecialMesh = function(p) p.Scale, p.Offset, p.TextureId, p.MeshId = v3(1, 1, 1), v3(), "", "" end,
 	SurfaceAppearance = function(p) p.ResampleMode, p.Color, p.ColorMapContent = Enum.ResamplerMode.Default, BLANCO, M.Content.fromUri("rbxassetid://1") end,
 	IntValue = function(p) p.Value = 0 end,
@@ -531,7 +531,7 @@ local POR_CLASE = {
 	end,
 	SurfaceGui = function(p) p.Enabled, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.CanvasSize = true, 1, 1, true, v2(800, 600) end,
 	BillboardGui = function(p) p.Enabled, p.StudsOffset, p.SizeOffset, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.Active, p.AlwaysOnTop = true, v3(), v2(0, 0), 1, 1, true, false, false end,
-	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.IsLoaded = 0.5, "", 1, 0, false, false, true end,
+	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.IsLoaded, p.Playing = 0.5, "", 1, 0, false, false, true, false end,
 	ParticleEmitter = function(p)
 		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
 		p.Lifetime, p.Speed, p.LightEmission, p.LightInfluence, p.Drag, p.SpreadAngle, p.Rotation, p.RotSpeed = sec(5, 10), sec(5), 0, 1, 0, v2(0, 0), sec(0), sec(0)
@@ -907,9 +907,10 @@ end, Clear = function(e) M.nacidas[e] = nil end }
 M.sonidos, M.ultimosSonidos = 0, {}
 met.Sound = { Play = function(s)
 	M.sonidos += 1
+	s.d.p.Playing = true
 	table.insert(M.ultimosSonidos, { id = tonumber(string.match(s.SoundId, "%d+")), lado = lado, t = T, vol = s.Volume })
 	if #M.ultimosSonidos > 400 then table.remove(M.ultimosSonidos, 1) end
-end, Stop = function() end }
+end, Stop = function(s) s.d.p.Playing = false end }
 
 -- ===== Remotos =====
 -- Lo que viaja llega copiado: las tablas no se comparten, las funciones se pierden y un objeto que ya no está en el juego llega vacío.
@@ -1223,46 +1224,46 @@ met.DataStoreService = { GetDataStore = function(_, nombre)
 end }
 
 -- ===== Espacio: rayos contra cajas y esferas =====
-local rejilla, contados
+local rejillas = {}
 local CELDA = 40
-local function armarRejilla(raices)
-	rejilla = {}
-	contados = 0
-	for _, raiz in raices do
-		for _, p in raiz:GetDescendants() do
-			if p:IsA("BasePart") and p.d.p.CanQuery then
-				local c, s = p.d.p.CFrame, p.d.p.Size
-				local r = s.Magnitude / 2
-				local info = { p = p, inv = c:Inverse(), cf = c, m = s / 2 }
-				contados += 1
-				-- límites reales de la caja girada, vista desde arriba
-				local ex = math.abs(c.a) * s.X / 2 + math.abs(c.b) * s.Y / 2 + math.abs(c.c) * s.Z / 2
-				local ez = math.abs(c.g) * s.X / 2 + math.abs(c.h) * s.Y / 2 + math.abs(c.i) * s.Z / 2
-				for x = math.floor((c.x - ex) / CELDA), math.floor((c.x + ex) / CELDA) do
-					for z = math.floor((c.z - ez) / CELDA), math.floor((c.z + ez) / CELDA) do
-						local k = x * 10000 + z
-						rejilla[k] = rejilla[k] or {}
-						table.insert(rejilla[k], info)
-					end
+local function armarRejilla(raiz) -- una por cada carpeta que alguien pide revisar
+	local rejilla = {}
+	for _, p in raiz:GetDescendants() do
+		if p:IsA("BasePart") and p.d.p.CanQuery then
+			local c, s = p.d.p.CFrame, p.d.p.Size
+			local info = { p = p, inv = c:Inverse(), cf = c, m = s / 2, cuna = p.d.clase == "WedgePart" or p.d.p.Shape == Enum.PartType.Wedge }
+			-- límites reales de la caja girada, vista desde arriba
+			local ex = math.abs(c.a) * s.X / 2 + math.abs(c.b) * s.Y / 2 + math.abs(c.c) * s.Z / 2
+			local ez = math.abs(c.g) * s.X / 2 + math.abs(c.h) * s.Y / 2 + math.abs(c.i) * s.Z / 2
+			for x = math.floor((c.x - ex) / CELDA), math.floor((c.x + ex) / CELDA) do
+				for z = math.floor((c.z - ez) / CELDA), math.floor((c.z + ez) / CELDA) do
+					local k = x * 10000 + z
+					rejilla[k] = rejilla[k] or {}
+					table.insert(rejilla[k], info)
 				end
 			end
 		end
 	end
+	return rejilla
 end
-function M.mapaCambio() rejilla = nil end -- llamar si una prueba pone o quita paredes a media partida
+function M.mapaCambio() rejillas = {} end -- llamar si una prueba pone o quita paredes a media partida
 M.rayosLanzados = 0
 met.Workspace = {
 	GetServerTimeNow = function() return M.HORA0 + T end,
 	BulkMoveTo = function(_, ps, cs) for i, p in ps do if p.d.lado == nil and deCliente() then p.CFrame = cs[i] else p.d.p.CFrame = cs[i] end end end,
 	Raycast = function(_, o, d, params)
 		M.rayosLanzados += 1
-		if not rejilla then armarRejilla(params.FilterDescendantsInstances) end
+		local suyas = {}
+		for i, raiz in params.FilterDescendantsInstances do
+			rejillas[raiz] = rejillas[raiz] or armarRejilla(raiz)
+			suyas[i] = rejillas[raiz]
+		end
 		local mejor, quien, giro, cara = 1.0000001, nil, nil, nil
 		local visto = {}
 		local pasos = math.max(1, math.ceil(math.max(math.abs(d.X), math.abs(d.Z)) / (CELDA / 2)))
 		for s = 0, pasos do
 			local k = math.floor((o.X + d.X * s / pasos) / CELDA) * 10000 + math.floor((o.Z + d.Z * s / pasos) / CELDA)
-			for _, info in rejilla[k] or {} do
+			for _, rejilla in suyas do for _, info in rejilla[k] or {} do
 				if not visto[info] then
 					visto[info] = true
 					local lo, ld = info.inv * o, rotar(info.inv, d)
@@ -1278,12 +1279,23 @@ met.Workspace = {
 							t1 = math.min(t1, w)
 						end
 					end
+					if info.cuna then -- la rampa: baja por -Z y sube hasta +Z
+						local a, b = lo.Y / info.m.Y - lo.Z / info.m.Z, ld.Y / info.m.Y - ld.Z / info.m.Z
+						if math.abs(b) < 1e-9 then
+							if a > 0 then t0, t1 = 1, 0 end
+						elseif b < 0 then
+							if -a / b > t0 then t0, por = -a / b, "R" end
+						else
+							t1 = math.min(t1, -a / b)
+						end
+					end
 					if t0 <= t1 and t0 >= 0 and t0 < mejor then
-						local s = if ld[por] > 0 then -1 else 1
-						mejor, quien, giro, cara = t0, info.p, info.cf, v3(if por == "X" then s else 0, if por == "Y" then s else 0, if por == "Z" then s else 0)
+						local s = if por == "R" or ld[por] <= 0 then 1 else -1
+						mejor, quien, giro = t0, info.p, info.cf
+						cara = if por == "R" then v3(0, 1 / info.m.Y, -1 / info.m.Z).Unit else v3(if por == "X" then s else 0, if por == "Y" then s else 0, if por == "Z" then s else 0)
 					end
 				end
-			end
+			end end
 		end
 		return if quien then { Instance = quien, Position = o + d * mejor, Normal = rotar(giro, cara), Distance = d.Magnitude * mejor, Material = quien.Material } else nil
 	end,

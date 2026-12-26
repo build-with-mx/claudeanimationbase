@@ -69,7 +69,7 @@ function Carga.iniciar(teclas: InputContext)
 			table.insert(pantalla, id)
 		end
 	end
-	for _, tipo in { "Ruinas", "Riscos", "Plantas", "Armas" } do
+	for _, tipo in { "Ruinas", "Riscos", "Plantas", "Selva", "Armas" } do
 		local id = Pieles.paquete(tipo)
 		if id then
 			table.insert(pieles, id)

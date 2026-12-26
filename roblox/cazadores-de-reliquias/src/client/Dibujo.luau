@@ -56,6 +56,10 @@ local SONIDOS: { [string]: { id: number, vol: number, dura: number? } } = {
 	losa = { id = 9125876205, vol = 0.6 }, losas = { id = 9125878424, vol = 0.6, dura = 6 }, carillon = { id = 9116395089, vol = 0.5 },
 	encanto = { id = 9116394756, vol = 0.5 }, brillitos = { id = 9125635650, vol = 0.45, dura = 4 }, pedrusco = { id = 9118614718, vol = 0.6 },
 	hondo = { id = 9119661511, vol = 0.7, dura = 5 }, aplauso = { id = 9120487488, vol = 0.7 }, alreves = { id = 9120704346, vol = 0.55 },
+	-- la selva: caminar en el río y cinco pájaros
+	vado = { id = 9120609820, vol = 0.4, dura = 5 },
+	ave1 = { id = 9114892161, vol = 0.3, dura = 8 }, ave2 = { id = 9114892411, vol = 0.3, dura = 8 }, ave3 = { id = 9114892615, vol = 0.26, dura = 7 },
+	ave4 = { id = 9117236763, vol = 0.24, dura = 4 }, ave5 = { id = 9113844972, vol = 0.24, dura = 3 },
 }
 local function sonar(id: number, volumen: number, tono: number, dura: number, donde: Vector3?): Sound
 	local s = Instance.new("Sound")
@@ -104,6 +108,10 @@ function Dibujo.precargar(otros: { number })
 		pedir(pelea)
 		pedir(otros)
 	end)
+end
+-- Para uno que se queda sonando (lo cuida quien lo pide).
+function Dibujo.ruido(nombre: string): string
+	return "rbxassetid://" .. SONIDOS[nombre].id
 end
 function Dibujo.sonido(nombre: string, donde: Vector3?, tono: number?, volumen: number?)
 	local info = SONIDOS[nombre]

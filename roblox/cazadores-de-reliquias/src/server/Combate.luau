@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 
@@ -89,9 +90,51 @@ function Combate.anotar(b: Entidad, a: Entidad?, con: string?, vida: number)
 	end
 end
 
+-- Lo que cuenta como pared. Las lomas de la selva no: los golpes, los proyectiles y los enemigos las siguen (ver Relieve), y toda altura
+-- se compara como si el terreno fuera parejo: así se alcanza lo mismo cuesta arriba que en lo plano.
 local rayos = RaycastParams.new()
 rayos.FilterType = Enum.RaycastFilterType.Include
 Combate.rayos = rayos
+-- Lo que se pisa: el mapa y además las lomas.
+local pisos = RaycastParams.new()
+pisos.FilterType = Enum.RaycastFilterType.Include
+Combate.pisos = pisos
+local aplana = Relieve.aplana
+
+-- A cuánto está la primera pared yendo hacia `dir` pegado al terreno, y hacia dónde da su cara. nil: no hay ninguna.
+-- `golpe`: es para un golpe, así que lo bajito no cuenta (ver Relieve.choque).
+local TRAMO = 4
+local function pared(desde: Vector3, dir: Vector3, largo: number, golpe: boolean?): (number?, Vector3?)
+	local function busca(a: Vector3, b: Vector3): RaycastResult?
+		return if golpe then Relieve.choque(a, b - a, rayos) else workspace:Raycast(a, b - a, rayos)
+	end
+	local de, antes, piso = desde, desde, Relieve.piso(desde.X, desde.Z)
+	local alto = desde.Y - piso
+	local n = math.ceil(largo / TRAMO)
+	for i = 1, n do
+		local s = math.min(largo, i * TRAMO)
+		local x, z = desde.X + dir.X * s, desde.Z + dir.Z * s
+		local suyo = Relieve.piso(x, z)
+		local aqui = Vector3.new(x, alto + dir.Y * s + suyo, z)
+		if suyo == piso and i < n then -- sigue parejo: con un solo rayo basta
+			antes = aqui
+			continue
+		end
+		local choque = if suyo ~= piso and antes ~= de then busca(de, antes) else nil
+		if not choque then
+			de = if suyo ~= piso then antes else de
+			choque = busca(de, aqui)
+		end
+		if choque then
+			local va, plano = choque.Position - desde, Vector3.new(dir.X, 0, dir.Z)
+			local lejos = if plano.Magnitude > 0.05 then va:Dot(plano) / plano:Dot(plano) else va.Magnitude
+			return math.clamp(lejos, 0, largo), choque.Normal
+		end
+		de, antes, piso = aqui, aqui, suyo
+	end
+	return nil, nil
+end
+Combate.pared = pared
 
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
@@ -375,12 +418,12 @@ end
 
 -- Todas las entidades a las que `a` alcanza dentro de una forma.
 local function enCirculo(a: Entidad?, centro: Vector3, radio: number): { Entidad }
-	local lista = {}
+	local lista, alto = {}, aplana(centro).Y
 	for b in Combate.entidades do
 		local p = donde(b, centro)
 		if p and b ~= a then
 			local plano = Vector3.new(p.X - centro.X, 0, p.Z - centro.Z).Magnitude
-			if plano <= radio + b.radio and math.abs(p.Y - centro.Y) < 14 + b.radio then
+			if plano <= radio + b.radio and math.abs(aplana(p).Y - alto) < 14 + b.radio then
 				table.insert(lista, b)
 			end
 		end
@@ -390,14 +433,14 @@ end
 Combate.enCirculo = enCirculo
 
 local function enLinea(a: Entidad?, desde: Vector3, dir: Vector3, largo: number, ancho: number): { Entidad }
-	local lista = {}
+	local lista, base = {}, aplana(desde)
 	for b in Combate.entidades do
 		local p = donde(b, desde)
 		if p and b ~= a then
-			local rel = p - desde
+			local rel = aplana(p) - base
 			local t = math.clamp(rel:Dot(dir), 0, largo)
 			for _ = 1, if b.cuerpo then 3 else 0 do -- entre dos tramos: del punto más cercano de uno al del otro, y otra vez
-				rel = (donde(b, desde + dir * t) or p) - desde
+				rel = aplana(donde(b, desde + dir * t) or p) - base
 				t = math.clamp(rel:Dot(dir), 0, largo)
 			end
 			if (rel - dir * t).Magnitude <= ancho + b.radio then
@@ -426,8 +469,8 @@ end
 
 -- Hasta dónde se puede avanzar sin atravesar una pared.
 function Combate.despejado(desde: Vector3, dir: Vector3, largo: number): number
-	local choque = workspace:Raycast(desde, dir * largo, rayos)
-	return if choque then math.max(0, (choque.Position - desde).Magnitude - 2) else largo
+	local lejos = pared(desde, dir, largo)
+	return if lejos then math.max(0, lejos - 2) else largo
 end
 
 type Proyectil = {
@@ -448,8 +491,11 @@ end
 local function alAlcance(a: Entidad, desde: Vector3, dir: Vector3, alcance: number): boolean
 	for _, b in enCono(a, desde, dir, alcance) do
 		local p = donde(b, desde)
-		if p and Combate.puedeDanar(a, b) and not workspace:Raycast(desde, Vector3.new(p.X - desde.X, 0, p.Z - desde.Z), rayos) then
-			return true
+		if p and Combate.puedeDanar(a, b) then
+			local va = Vector3.new(p.X - desde.X, 0, p.Z - desde.Z)
+			if va.Magnitude < 0.1 or not pared(desde, va.Unit, va.Magnitude, true) then
+				return true
+			end
 		end
 	end
 	return false
@@ -557,7 +603,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			elseif h.forma == "proyectil" then
 				local grande = h.radio > 4
 				-- nace un poco adelante, pero nunca del otro lado de una pared
-				Combate.proyectil(a, aqui + direccion * math.min(3, Combate.despejado(aqui, direccion, 5)), direccion, h.velocidad or 80, h.alcance, 2, familia, radio, function(centro)
+				Combate.proyectil(a, Relieve.avanza(aqui, direccion * math.min(3, Combate.despejado(aqui, direccion, 5))), direccion, h.velocidad or 80, h.alcance, 2, familia, radio, function(centro)
 					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = radio, grande = grande, rework = rework })
 					repartir(enCirculo(a, centro, radio), centro)
 					remate(centro)
@@ -572,9 +618,9 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			local fin = if h.forma == "area" then punto
 				elseif h.forma == "circulo" then aqui
 				elseif tocado and tocadoEn then donde(tocado, tocadoEn) or tocadoEn
-				elseif h.forma == "embestida" then origen + direccion * largo
-				elseif h.forma == "linea" then aqui + direccion * h.alcance * 0.7
-				else aqui + direccion * 7
+				elseif h.forma == "embestida" then Relieve.avanza(origen, direccion * largo)
+				elseif h.forma == "linea" then Relieve.avanza(aqui, direccion * h.alcance * 0.7)
+				else Relieve.avanza(aqui, direccion * 7)
 			remate(fin, h.forma == "circulo")
 		end
 	end)
@@ -585,26 +631,26 @@ local function pasoProyectiles(dt: number)
 		local p = proyectiles[i]
 		local avance = math.min(p.velocidad * dt, p.queda)
 		local fin: Vector3? = nil
-		local pared = workspace:Raycast(p.pos, p.dir * avance, rayos)
-		if pared then
-			avance = (pared.Position - p.pos).Magnitude
-			fin = pared.Position
+		local choque = Relieve.choque(p.pos, Relieve.avanza(p.pos, p.dir * avance) - p.pos, rayos)
+		if choque then
+			avance = math.min(avance, (choque.Position - p.pos).Magnitude)
+			fin = choque.Position
 		end
 		-- el primero que toque
 		local mejor = math.huge
 		for _, b in enLinea(p.a, p.pos, p.dir, avance, p.radio) do
 			if Combate.puedeDanar(p.a, b) then
-				local pb = donde(b, p.pos) :: Vector3
-				local d = (pb - p.pos).Magnitude
+				local va = aplana(donde(b, p.pos) :: Vector3) - aplana(p.pos)
+				local d = va.Magnitude
 				if d < mejor then
 					mejor = d
-					fin = p.pos + p.dir * math.clamp((pb - p.pos):Dot(p.dir), 0, avance)
+					fin = Relieve.avanza(p.pos, p.dir * math.clamp(va:Dot(p.dir), 0, avance))
 				end
 			else
 				fallo(p.a, b)
 			end
 		end
-		p.pos += p.dir * avance
+		p.pos = Relieve.avanza(p.pos, p.dir * avance)
 		p.queda -= avance
 		if not fin and p.queda <= 0.01 then
 			fin = p.pos
@@ -617,8 +663,9 @@ local function pasoProyectiles(dt: number)
 	end
 end
 
-function Combate.iniciar(mapa: Folder)
+function Combate.iniciar(mapa: Folder, lomas: Folder)
 	rayos.FilterDescendantsInstances = { mapa }
+	pisos.FilterDescendantsInstances = { mapa, lomas }
 	Players.PlayerRemoving:Connect(function(j)
 		avisados[j] = nil
 	end)

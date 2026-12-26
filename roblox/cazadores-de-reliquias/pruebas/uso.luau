@@ -22,7 +22,14 @@ local premio = info.exp * Config.Reliquia.ExpPorVictoria
 -- con los botones de verdad
 teletransportar(a, 0, -100) M.avanzar(1.5)
 local x = enemigoCerca(raiz(a).Position)
-teletransportar(a, x.Position.X, x.Position.Z + 12) mirar(a, x.Position) M.avanzar(0.2)
+for i = 0, 11 do -- a 12 pasos de él, donde nada estorbe
+	local va = M.CFrame.Angles(0, i * math.pi / 6, 0):VectorToWorldSpace(v3(0, 0, 12))
+	if not Combate.pared(x.Position, va.Unit, 13, true) then
+		teletransportar(a, x.Position.X + va.X, x.Position.Z + va.Z)
+		break
+	end
+end
+mirar(a, x.Position) M.avanzar(0.2)
 local function quitada() local t = 0 for _, m in M.workspace.Enemigos:GetChildren() do t += m:GetAttribute("VidaMax") - m:GetAttribute("Vida") end return t end -- van en grupo: un tajo alcanza a varios
 local function barrita() -- color de la experiencia de lo que lleva en la mano
 	for _, t in a.PlayerGui.Reliquias:GetDescendants() do

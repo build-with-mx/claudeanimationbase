@@ -189,7 +189,7 @@ Martillo.ataques = {
 			task.wait(0.8)
 		end
 		-- el golpe
-		local atras = s + d.dir * 7 * k -- lo que revienta queda detrás del martillo
+		local atras = Vfx.suelo(s + d.dir * 7 * k) -- lo que revienta queda detrás del martillo
 		Cine.fogonazo(NOCHE, 0.2)
 		E.estalla(atras, r, d.color, d.color2, 1.2)
 		E.huella(s, r * 1.1, 3)

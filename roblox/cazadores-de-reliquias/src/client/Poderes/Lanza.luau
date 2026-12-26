@@ -164,8 +164,8 @@ Lanza.ataques = {
 		local clavadas: { Vector3 } = {}
 		task.wait(primero - cae)
 		for n = 1, 4 do
-			local p = s + ancho * corona[n][1] * r + d.dir * corona[n][2] * r
-			local fuera = (p - s).Unit
+			local de = ancho * corona[n][1] * r + d.dir * corona[n][2] * r
+			local p, fuera = Vfx.suelo(s + de), de.Unit
 			clavadas[n] = p
 			Vfx.clava("Lanza", p, 3 + d.rework * 0.12, fuera, {
 				grueso = 2.5, hondo = 0.03, ladeo = 0.32, queda = ultimo - (primero + (n - 1) * cada) + 0.05, alto = 46,

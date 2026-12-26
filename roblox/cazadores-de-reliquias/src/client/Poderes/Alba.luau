@@ -127,7 +127,7 @@ Alba.ataques = {
 		local s = Vfx.suelo(c0)
 		local alto = 29 + d.rework
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
-		local sitio = s + d.dir * 29 -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
+		local sitio = Vfx.suelo(s + d.dir * 29) -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
 		local mira = (-d.dir - costado * lado * 0.17).Unit
 		local baja = 0.35
 		local viva = Espiritu.llama("JefeAlba", {
@@ -161,7 +161,7 @@ Alba.ataques = {
 				task.delay(0.2 + i * 0.18, Vfx.junta, sitio + ARRIBA * 3, 15 - i, 7, if i % 2 == 0 then CLARO else d.color, 0.26)
 			end
 			task.wait(0.62)
-			Vfx.raya("FxCintaFilo", s + d.dir * 5 + ARRIBA, s + d.dir * largo + ARRIBA, 2.2, CLARO, 0.3, { entra = 0.14, brillo = 2.6 })
+			Vfx.raya("FxCintaFilo", s + d.dir * 5 + ARRIBA, Vfx.suelo(s + d.dir * largo) + ARRIBA, 2.2, CLARO, 0.3, { entra = 0.14, brillo = 2.6 })
 			task.wait(0.31)
 			Cine.fogonazo(NOCHE, 0.12)
 			sonido("explosion", c0, 1.1, 1)
@@ -215,7 +215,7 @@ Alba.ataques = {
 		end
 		task.wait(0.62)
 		-- la raya fina que avisa por dónde va a pasar
-		Vfx.raya("FxCintaFilo", s + d.dir * 5 + ARRIBA, s + d.dir * largo + ARRIBA, 2.2, CLARO, 0.3, { entra = 0.14, brillo = 2.6 })
+		Vfx.raya("FxCintaFilo", s + d.dir * 5 + ARRIBA, Vfx.suelo(s + d.dir * largo) + ARRIBA, 2.2, CLARO, 0.3, { entra = 0.14, brillo = 2.6 })
 		task.wait(0.31)
 		Cine.fogonazo(CLARO, 0.12)
 		sonido("explosion", c0, 1.1, 1)
@@ -253,7 +253,7 @@ function Alba.cierre(d: Vfx.Datos)
 	alas(d, 20 + d.rework * 2, 0.6)
 	E.tajo(d, 1, r * 0.9, 70, 0.46)
 	Vfx.halo(s + ARRIBA * 3, r * 2.4, LUMBRE, 0.5, 1.2)
-	Vfx.dibujo("EstAlbaAmanece", s + d.dir * 1.5, r * 2.5 + d.rework * 2, 0.95, { pie = true, z = 0.5, cabe = 1.35, brillo = 1 })
+	Vfx.dibujo("EstAlbaAmanece", Vfx.suelo(s + d.dir * 1.5), r * 2.5 + d.rework * 2, 0.95, { pie = true, z = 0.5, cabe = 1.35, brillo = 1 })
 	E.huella(s, 7, 1.6)
 	E.onda(s, 13, 0.45)
 	if d.rework > 0 then -- despierta: brota una hoja alada a cada lado

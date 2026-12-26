@@ -9,6 +9,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Datos = require(script.Parent.Datos)
@@ -755,7 +756,7 @@ end
 -- El cuerpo vencido se queda de pie en el suelo y quieto: cada cliente dibuja ahí su animación de muerte.
 local function detener(h: Humanoid, r: BasePart)
 	local alto = if h.RigType == Enum.HumanoidRigType.R6 then 3 else h.HipHeight + r.Size.Y / 2
-	local choque = workspace:Raycast(r.Position, Vector3.new(0, -80, 0), Combate.rayos)
+	local choque = workspace:Raycast(r.Position, Vector3.new(0, -80, 0), Combate.pisos)
 	local frente = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
 	frente = if frente.Magnitude > 0.05 then frente.Unit else Vector3.new(0, 0, -1)
 	local pos = if choque then choque.Position + Vector3.new(0, alto, 0) else r.Position
@@ -1190,7 +1191,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 	local punto = pos
 	if h.forma == "area" then
 		local lejos = Combate.despejado(pos, dir, math.min(hacia.Magnitude, h.alcance))
-		punto = pos + dir * lejos
+		punto = Relieve.avanza(pos, dir * lejos)
 	end
 	local atributo = if tipo == "arma" then p.atributos.Arma else p.atributos.Poder
 	local nivel = Config.nivelReliquia(p.experiencia[familia] or 0)
@@ -1242,23 +1243,23 @@ end
 -- El piso donde se puede aparecer yendo de `pos` hacia `punto`: a la vista, sin pasar paredes, con espacio para estar de pie.
 -- Si ahí no se puede, un poco antes.
 local function aterrizar(pos: Vector3, punto: Vector3): Vector3?
-	local va = punto - pos
+	local va = Relieve.aplana(punto) - Relieve.aplana(pos)
 	local lejos = math.min(va.Magnitude, Config.PasoVeloz.Alcance + 4) -- 4: con la conexión, aquí se le ve un instante atrás
 	if lejos < 3 then
 		return nil
 	end
 	local dir = va.Unit
 	local ojos = pos + Vector3.new(0, 1.5, 0)
-	local choque = workspace:Raycast(ojos, dir * lejos, Combate.rayos)
-	if choque and choque.Normal.Y < 0.6 then -- una pared: justo antes de ella
-		lejos = math.min(lejos, (choque.Position - ojos).Magnitude - 2.5)
+	local choque, cara = Combate.pared(ojos, dir, lejos)
+	if choque and cara and cara.Y < 0.6 then -- una pared: justo antes de ella
+		lejos = math.min(lejos, choque - 2.5)
 	end
 	for intento = 0, 3 do
-		local aqui = pos + dir * (lejos - intento * 4)
+		local aqui = Relieve.avanza(pos, dir * (lejos - intento * 4))
 		if lejos - intento * 4 < 3 then
 			return nil
 		end
-		local suelo = workspace:Raycast(aqui + Vector3.new(0, 4, 0), Vector3.new(0, -20, 0), Combate.rayos)
+		local suelo = workspace:Raycast(aqui + Vector3.new(0, 4, 0), Vector3.new(0, -20, 0), Combate.pisos)
 		if suelo and suelo.Normal.Y > 0.6 and suelo.Instance.CanCollide then
 			local pies = suelo.Position
 			local tapa = workspace:Raycast(ojos, pies + Vector3.new(0, 3, 0) - ojos, Combate.rayos)

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Combate = require(script.Parent.Combate)
 local Cortinas = require(script.Parent.Cortinas)
@@ -26,6 +27,7 @@ local azar = Random.new()
 local VUELO, ALTURA_VUELO = 0.7, 9 -- lo que tarda en caer y hasta dónde sube un enemigo que levantan
 local A_LA_VEZ = 2 -- de un campamento entero, cuántos te pueden atacar en el mismo instante: los demás te rodean y esperan
 local AIRE = 1.2 -- cuánto espacio se dejan entre ellos, contra lo que miden
+local SUBE = 18 -- studs por segundo que sube o baja al pisar una loma: un escalón de 2, en un décimo de segundo
 local TREPADO = 6.5 -- a quien está parado más arriba que esto ya no lo alcanzan con las manos…
 local TECHO = 14.5 -- …y un jefe, con nada
 local carpeta = Instance.new("Folder")
@@ -248,9 +250,9 @@ end
 
 -- Cuánto lleva alguien parado a más de `alto` sobre el piso del enemigo. De un salto no cuenta, pero brincar allá arriba no borra la cuenta.
 local function trepado(m: Enemigo, j: Player, pos: Vector3, alto: number, dt: number): number
-	if pos.Y - 3 <= m.casa.Y + alto then
+	if Relieve.aplana(pos).Y - 3 <= Relieve.aplana(m.casa).Y + alto then -- en una loma no está trepado: hasta ahí sí llegan
 		m.altos[j] = nil
-	elseif workspace:Raycast(pos, Vector3.new(0, -4.5, 0), Combate.rayos) then
+	elseif workspace:Raycast(pos, Vector3.new(0, -4.5, 0), Combate.pisos) then
 		m.altos[j] = (m.altos[j] or 0) + dt
 	end
 	return m.altos[j] or 0
@@ -347,6 +349,11 @@ local function leToca(m: Enemigo, ahora: number): boolean
 	return otros < A_LA_VEZ
 end
 
+-- Hacia dónde tirarle a quien está trepado: lo que vuela sigue el terreno, así que se apunta como si todo fuera parejo.
+local function haciaArriba(m: Enemigo, pos: Vector3): Vector3
+	return (Relieve.aplana(pos) - Relieve.aplana(m.pos) - Vector3.new(0, 3, 0)).Unit
+end
+
 local function atacarChico(m: Enemigo, pos: Vector3, ahora: number, arriba: boolean)
 	local info = m.info
 	m.golpes += 1
@@ -362,12 +369,12 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number, arriba: bool
 	if info.suelo and m.golpes % 2 == 0 and not arriba then
 		anunciar(m, "suelo", 1)
 		m.ocupado, m.ataca = ahora + 1.1, ahora + 1.1
-		golpeAvisado(m, Vector3.new(pos.X, 0, pos.Z), 7, 1, info.dano, "quemar")
+		golpeAvisado(m, Vector3.new(pos.X, Relieve.piso(pos.X, pos.Z), pos.Z), 7, 1, info.dano, "quemar")
 		return
 	end
 	anunciar(m, "orbes", 0.6)
 	m.ocupado, m.ataca = ahora + 0.7, ahora + 1
-	local dir = if arriba then (pos - m.pos - Vector3.new(0, 3, 0)).Unit else m.mira
+	local dir = if arriba then haciaArriba(m, pos) else m.mira
 	task.delay(0.6, function()
 		if m.vivo and os.clock() > m.entidad.aturdido then
 			for k = 1, orbes do
@@ -386,7 +393,7 @@ local function apedrear(m: Enemigo, j: Player, ahora: number)
 	task.delay(0.6, function()
 		local pos = Jugadores.posicion(j)
 		if pos and m.vivo and os.clock() > m.entidad.aturdido then
-			orbe(m, (pos - m.pos - Vector3.new(0, 3, 0)).Unit, 62, m.info.dano * 0.8, 70, "PIEDRA")
+			orbe(m, haciaArriba(m, pos), 62, m.info.dano * 0.8, 70, "PIEDRA")
 		end
 	end)
 end
@@ -541,7 +548,8 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 		end
 	end
 	for _, punto in mapa.enemigos do
-		crear(punto.tipo, punto.pos)
+		local p = punto.pos
+		crear(punto.tipo, if Config.Enemigos[punto.tipo].jefe then p else Vector3.new(p.X, Relieve.piso(p.X, p.Z), p.Z))
 	end
 	local acumulado = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -570,6 +578,8 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 				pensar(m, paso, ahora)
 				if not m.info.jefe then
 					separar(m)
+					local suelo = Relieve.piso(m.pos.X, m.pos.Z) -- sube y baja las lomas
+					m.pos = Vector3.new(m.pos.X, m.pos.Y + math.clamp(suelo - m.pos.Y, -paso * SUBE, paso * SUBE), m.pos.Z)
 				end
 				local t = (ahora - m.vuelo) / VUELO
 				local alto = if t < 1 then 4 * ALTURA_VUELO * t * (1 - t) else 0

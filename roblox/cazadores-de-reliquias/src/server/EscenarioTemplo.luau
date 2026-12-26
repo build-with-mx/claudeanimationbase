@@ -8,12 +8,12 @@ local Escenario = {}
 
 local rgb = Color3.fromRGB
 -- Piedra dorada y tibia donde se pelea; lo del fondo se va a azul para que el Guardián se recorte.
-local PIEDRA, CLARA, MURO, RISCO, HONDA = rgb(140, 142, 146), rgb(206, 184, 138), rgb(170, 146, 102), rgb(74, 92, 116), rgb(38, 46, 62)
+local PIEDRA, CLARA, MURO, RISCO, HONDA = rgb(140, 142, 146), rgb(206, 184, 138), rgb(214, 192, 146), rgb(74, 92, 116), rgb(38, 46, 62)
 local LOSA, AGUA, ESPUMA, CORTEZA = rgb(214, 186, 132), rgb(28, 142, 144), rgb(112, 200, 218), rgb(150, 122, 94)
 local MUSGO, HOJA, HOJA_CLARA, LOTO = rgb(104, 160, 66), rgb(48, 96, 58), rgb(92, 146, 74), rgb(255, 170, 210)
 local ORO, FUEGO, LUNA, HONDURA = rgb(255, 190, 74), rgb(255, 146, 54), rgb(176, 212, 255), rgb(64, 168, 255)
 local ROJO, VINO = rgb(255, 44, 30), rgb(150, 14, 34) -- furia; la del piso es más oscura para no confundirse con los avisos
-local PIZARRA, ADOQUIN, ROCA, MADERA = Enum.Material.Slate, Enum.Material.Cobblestone, Enum.Material.Rock, Enum.Material.Wood -- lo tallado, lo construido, los riscos y las raíces
+local PIZARRA, ROCA, MADERA = Enum.Material.Slate, Enum.Material.Rock, Enum.Material.Wood -- lo tallado, lo construido en grande (y los riscos) y las raíces
 local PASTO, NEON = Enum.Material.Grass, Enum.Material.Neon -- el pasto sirve de musgo y de hojas, como en los árboles de las ruinas
 
 local base, azar = CFrame.new(), Random.new(77)
@@ -157,7 +157,7 @@ local function losas(x0: number, x1: number, z0: number, z1: number)
 end
 
 local function piso()
-	pieza("Agua", Vector3.new(184, 3, 181.5), base * CFrame.new(0, -1.5, -9.25), AGUA, Enum.Material.Glass) -- a media altura entre el pasto y el camino
+	pieza("Agua", Vector3.new(184, 3, 180), base * CFrame.new(0, -1.5, -10), AGUA, Enum.Material.Glass) -- a media altura entre el pasto y el camino
 	losas(-11, 11, 26, 92) -- avenida: de la puerta a la plataforma…
 	losas(-11, 11, -78, -26) -- …y de ahí al rostro
 	for _, s in { -1, 1 } do
@@ -302,13 +302,13 @@ local function altar(cf: CFrame, s: number)
 	for i = 1, 4 do
 		pieza("Escalon", Vector3.new(29 - i * 0.6, i * 3.2, 3.6), cf * CFrame.new(0, i * 1.6, 3.6 - i * 3.4), tono(CLARA), PIZARRA)
 	end
-	bloques("Terraza", cf, s, { { 50, 13.4, 16, 0, 6.7, -19 }, { 51, 34, 6, 0, 17, -28.6 } }, MURO, ADOQUIN)
+	bloques("Terraza", cf, s, { { 50, 13.4, 16, 0, 6.7, -19 }, { 51, 34, 6, 0, 17, -28.6 } }, MURO, ROCA)
 	idolo(cf * CFrame.new(0, 13.4, -17), 1.15)
 	local roto = if s > 0 then 12 else 0 -- a la derecha el dintel se partió y perdió sus banderas
 	local marco = bloques("Pilar", cf, s, {
 		{ 58 - roto * 2.2, 5.6, 10, roto * -1.1, 48.6, -4 }, { 8, 46, 8, -20, 23, -4 }, { 8, 46 - roto, 8, 20, 23 - roto / 2, -4, 0, 0, roto * -0.25 },
 		if s > 0 then { 24, 5.6, 9, 31, 18, -5, 8, 12, 58 } else { 18, 6, 8, 0, 54, -4 },
-	}, CLARA, ADOQUIN)
+	}, CLARA, ROCA)
 	cuelga(marco[1], { { s * -0.66, 1.4, 8 }, { s * -0.56, 1, 12 } })
 	if s < 0 then
 		for _, x in { -20, 20 } do
@@ -316,14 +316,14 @@ local function altar(cf: CFrame, s: number)
 		end
 	end
 	-- terrazas que suben hacia afuera, del altar al fondo
-	local gradas = bloques("Terraza", cf, s, { { 30, 10.4, 14, -42, 5.2, -7.6, 0, -1, 0 }, { 26, 7.4, 14, -69, 3.7, -8.6, 0, 1.6, 0 }, { 34, 21, 12, -43, 10.5, -17.4, 0, 0.8, 0 }, { 24, 17, 12, -72, 8.5, -16.8 }, { 54, 34, 8, -53, 17, -27, 0, -0.6, 0 } }, MURO, ADOQUIN)
+	local gradas = bloques("Terraza", cf, s, { { 30, 10.4, 14, -42, 5.2, -7.6, 0, -1, 0 }, { 26, 7.4, 14, -69, 3.7, -8.6, 0, 1.6, 0 }, { 34, 21, 12, -43, 10.5, -17.4, 0, 0.8, 0 }, { 24, 17, 12, -72, 8.5, -16.8 }, { 54, 34, 8, -53, 17, -27, 0, -0.6, 0 } }, MURO, ROCA)
 	musgo(cf, s, { { 31, 1.1, 14.6, -42, 10.6, -7.4, 0, -1, 0 }, { 35, 1.1, 13, -44, 21.2, -17.2 } })
 	cuelga(gradas[1], { { s * 0.3, 1.6, 7 }, { s * -0.5, 1.2, 5 } })
 end
 
 -- Izquierda: pirámide escalonada con su templo encendido arriba.
 local function piramide(cf: CFrame, s: number)
-	bloques("Piramide", cf, s, { { 54, 12, 30, 53, 6, -16 }, { 43, 10, 23.5, 53, 17, -17.2 }, { 32, 10, 17, 53, 27, -18.4 }, { 22, 9, 11.6, 53, 36.5, -19.2 } }, MURO, ADOQUIN)
+	bloques("Piramide", cf, s, { { 54, 12, 30, 53, 6, -16 }, { 43, 10, 23.5, 53, 17, -17.2 }, { 32, 10, 17, 53, 27, -18.4 }, { 22, 9, 11.6, 53, 36.5, -19.2 } }, MURO, ROCA)
 	bloques("Piramide", cf, s, { { 13, 6, 5, 53, 3, 0.6 }, { 13, 5, 4, 53, 14.5, -5 }, { 12, 5, 4, 53, 24.5, -9.4 }, { 11, 4.5, 4, 53, 34.25, -13 }, { 14, 9, 7.6, 53, 45.5, -20 }, { 17, 2.4, 10, 53, 51.2, -20 }, { 10, 7, 2.6, 53, 55.9, -20.6 } }, CLARA, PIZARRA)
 	bloques("Piramide", cf, s, { { 6.4, 7.6, 0.6, 53, 44.8, -16.1 } }, HONDA, PIZARRA)
 	Obra.luz(runa(Vector3.new(3.6, 5.8, 0.6), cf * CFrame.new(s * 53, 43.9, -15.7)), ORO, 40, 1.8)
@@ -347,15 +347,24 @@ local function esquina(s: number)
 	Obra.nube(niebla, { color = rgb(104, 150, 170), tamano = 16, tamano2 = 26, vida = 10, rapidez = 2.4, porSegundo = 2, clara = 0.94, abre = 90 })
 end
 
+-- Un tramo tallado de la fachada: mira hacia afuera, hacia la selva. `filas`: los bloques que chocan, vistos desde la pieza.
+local function tallada(que: string, x: number, y: number, z: number, giro: number, filas: Filas)
+	local cf = base * CFrame.new(x, y, z) * CFrame.Angles(0, math.pi + math.rad(giro), 0)
+	Obra.traje(que, cf, Vector3.one, nil, function()
+		bloques("Pilon", cf, 1, filas, MURO, ROCA)
+	end)
+end
+
 -- Derecha: la cabeza de otro ídolo, caída y medio hundida en el estanque.
 local function caido(cf: CFrame)
-	bloques("Terraza", cf, 1, { { 27, 9, 14, 42, 4.5, -7.6, 0, 1, 0 }, { 56, 15, 14, 53, 7.5, -20 }, { 30, 27, 10, 70, 13.5, -26, 0, -2, 0 }, { 24, 20, 9, 38, 10, -27 } }, MURO, ADOQUIN)
+	bloques("Terraza", cf, 1, { { 27, 9, 14, 42, 4.5, -7.6, 0, 1, 0 }, { 56, 15, 14, 53, 7.5, -20 }, { 30, 27, 10, 70, 13.5, -26, 0, -2, 0 }, { 24, 20, 9, 38, 10, -27 } }, MURO, ROCA)
 	musgo(cf, 1, { { 28, 1.1, 14.6, 42, 9.2, -7.6, 0, 1, 0 } })
 	idolo(base * CFrame.new(84, 3, 66) * CFrame.Angles(0, math.rad(-128), 0) * CFrame.Angles(math.rad(-24), 0, math.rad(52)), 1.5)
 	raiz(5, 2, { { 96, 14, 40 }, { 86, 10, 46 }, { 82, 4, 50 }, { 79, -1, 46 } })
-	-- Un bloque caído entre la torre y las gradas: por ese hueco se llegaba al estanque desde las ruinas.
+	-- La cara de otra torre, caída entre ésta y las gradas: por ese hueco se llegaba al estanque desde las ruinas.
 	-- Los escombros de enfrente son bajos a propósito: más altos servirían de escalón.
-	bloques("Pilon", base, 1, { { 11, 18, 8, 91, 8, 83.4, 0, 9, -3 }, { 6, 3, 5, 95, 1, 89.6, 5, -14, 0 }, { 4, 2.6, 4, 87.6, 0.9, 91.4, 0, 28, 8 } }, MURO, ADOQUIN)
+	tallada("TemploCaido", 91, -0.1, 83.4, 9, { { 11, 18, 8, 0, 8, 0, 0, 0, 3 } })
+	bloques("Pilon", base, 1, { { 6, 3, 5, 95, 1, 89.6, 5, -14, 0 }, { 4, 2.6, 4, 87.6, 0.9, 91.4, 0, 28, 8 } }, MURO, ROCA)
 	limite(86, 80, 97, 80)
 end
 
@@ -370,13 +379,11 @@ end
 
 -- ===== Entrada =====
 local function muralla(s: number)
-	local muro = bloques("Pilon", base, s, {
-		{ 14, 14, 11, 19.6, 7, 86 }, { 9, 15 - s * 3, 10, 24, 21 - s, 85.6, 2, -5, 3 },
-		{ 24, 16, 10, 38, 8, 85.4, 0, -1, 0 }, { 24, 22, 9, 60, 11, 85, 0, 2, 0 }, { 17, 32 + s * 4, 11, 80, 16 + s * 2, 84 }, -- muro y torre de la esquina
-	}, MURO, ADOQUIN)
-	Obra.cuna("Pilon", Vector3.new(11, 8, 17), muro[5].CFrame * CFrame.new(0, 20 + s * 2, 0) * CFrame.Angles(0, math.rad(s * 90), 0), tono(MURO), ADOQUIN) -- punta rota
-	musgo(base, s, { { 23, 1.2, 11, 38, 16.2, 85.4, 0, -1, 0 }, { 25, 1.2, 10, 60, 22.2, 85, 0, 2, 0 } })
-	cuelga(muro[4], { { s * -0.5, 1.6, 9 }, { s * -0.36, 1.1, 14 } })
+	-- Cada tramo queda un poco más adentro o más afuera que el de junto: donde se enciman no parpadean.
+	tallada(if s < 0 then "TemploJamba" else "TemploJambaB", s * 20.6, -0.1, 86, 0, { { 16, 14.1, 11, 0, 7.05, 0 }, { 9, 15, 10, s * -3.5, 21.6, 0 } })
+	tallada("TemploMuroBajo", s * 38, -0.1, 85.4, 0, { { 25, 15.6, 9.6, 0, 7.8, 0 } })
+	tallada("TemploMuro", s * 60, -0.1, 84.7, 0, { { 25, 21.6, 8.6, 0, 10.8, 0 } })
+	tallada("TemploTorre", s * 80, if s < 0 then -7.9 else -0.1, 84, 0, { { 18, 8, 12, 0, 4, 0 }, { 17, 34, 11, 0, 25, 0 } }) -- la izquierda se hundió
 	Obra.brasero(base * CFrame.new(s * 16, 14, 86), FUEGO)
 end
 

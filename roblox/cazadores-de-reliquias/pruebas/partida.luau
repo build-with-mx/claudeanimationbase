@@ -71,9 +71,10 @@ repartir()
 revisar("Misión de atributos", mision() == "usar" or mision() == "cofres", mision())
 local function niveles() return `espada nivel {nivelDe("Espada")}, poder nivel {nivelDe(e.partida.poder)}` end
 revisar("Sube su poder a nivel 2 usándolo", pelear(normal, 240, function() return mision() ~= "usar" end) and nivelDe(e.partida.poder) >= 2, `{math.floor(M.tiempo())} s, {niveles()}`)
-for _, c in { { "comun1", -60, -122 }, { "comun2", 85, -157 } } do
+for _, c in { { "comun1", -70, -118 }, { "comun2", 85, -157 } } do -- el de adentro de la ceiba y el del claro
 	local llego = ir(c[2], c[3], 5, 90)
 	if not llego then teletransportar(j, c[2], c[3]) M.avanzar(2.5) end
+	r.destino = nil -- si no, se vuelve a alejar antes de que se abra
 	abrirCofre(j, c[1]) M.avanzar(0.5)
 end
 revisar("Abre 2 cofres", mision() == "ambos" or mision() == "jefe", mision())

@@ -57,9 +57,10 @@ local function apuntarA(p)
 end
 teletransportar(j, 0, -100) M.avanzar(1.2)
 local m = centinela()
-local sitio = m.pos
+local sitio = v3(0, m.pos.Y - tierra(m.pos.X, m.pos.Z), -130) -- en medio del camino, sin nada que lo tape
 teletransportar(j, sitio.X, sitio.Z + 20) mirar(j, sitio) M.avanzar(0.3)
-m.pos, m.objetivo = sitio, nil
+m.pos, m.casa, m.objetivo = sitio, sitio, nil
+M.avanzar(0.1)
 local estaba = m.raiz.Position
 local cabeza = apuntarA(estaba + v3(0, 2, 0))
 revisar("Apuntar con el ratón al cuerpo de un enemigo cae sobre él", cabeza ~= nil and plano(cabeza - estaba).Magnitude < 3, cabeza and `a {math.floor(plano(cabeza - estaba).Magnitude * 10) / 10}`)
@@ -78,9 +79,11 @@ M.avanzar(Hab.Familias.Fuego.habilidades[area].espera + 0.5)
 M.modulo("ServerScriptService/Juego/Cortinas").conoce(j, "JefePiedra") -- sin la escena de entrada
 teletransportar(j, 0, -540) mirar(j, v3(0, 3, -500))
 grande.pos, grande.ocupado = v3(0, grande.pos.Y, -550), M.tiempo() + 2
+M.camaraDe[j] = function(r) return M.CFrame.lookAt(r.Position - r.LookVector * 10 + v3(0, 6, 0), r.Position + v3(0, 2, 0)) end -- metida en su cuerpo
 M.avanzar(0.1)
 local alFrente = v3(5, 0.3, -520)
 local huida = apuntarA(alFrente)
+M.camaraDe[j] = nil
 revisar("Con un jefe pegado a la espalda apuntas a donde señala el ratón", huida ~= nil and plano(huida - alFrente).Magnitude < 4, huida and `a {math.floor(plano(huida - alFrente).Magnitude * 10) / 10}`)
 
 -- en primera persona la cámara también queda dentro de su cuerpo, pero lo tienes enfrente: cuenta él
@@ -136,7 +139,7 @@ m.vida, m.vidaMax = m.info.vida, m.info.vida
 darReliquia(j, "Fuego", 1)
 local muro
 for _, x in M.workspace.Mapa:GetChildren() do
-	if x.Name == "Muro" and x.Size.Y > 8 and Config.dentro(Config.Ruinas, x.Position) then
+	if x.Name == "Estela" and Config.dentro(Config.Ruinas, x.Position) then
 		local a, b = x.CFrame * M.CFrame.new(0, 0, 4), x.CFrame * M.CFrame.new(0, 0, -5)
 		if not pared(v3(a.X, 3.5, a.Z), (x.CFrame.LookVector * -1), 6) and not pared(v3(b.X, 3.5, b.Z), x.CFrame.LookVector, 4) then muro = x break end
 	end
@@ -146,6 +149,7 @@ if muro then
 	m = centinela()
 	teletransportar(j, aqui.X, aqui.Z)
 	m.pos, m.casa = v3(alla.X, m.pos.Y, alla.Z), v3(alla.X, m.pos.Y, alla.Z)
+	m.entidad.aturdido = M.tiempo() + 4 -- que no le dé la vuelta a la piedra
 	M.avanzar(0.2)
 	antes = m.vida
 	e.recargas, e.energia = {}, 200

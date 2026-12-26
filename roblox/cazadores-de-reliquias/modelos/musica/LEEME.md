@@ -8,6 +8,7 @@ FluidR3 GM, los dos con licencia MIT). No se usa ninguna melodía de otro juego.
 | `temas_mundo.py` | Refugio (ocarina), Ruinas, Roja |
 | `temas_jefes.py`, `temas_jefes2.py`, `temas_jefes3.py`, `temas_dios.py` | una por jefe: golpe de entrada, vuelta tranquila y parte furiosa |
 | `tonadas.py` | Victoria, Reliquia, Nivel, Caida |
+| `ambiente.py` | Cascada: el agua del acueducto, un ruido que da vueltas sin que se note la costura |
 
 1. Hace falta `apt-get install fluidsynth fluid-soundfont-gm ffmpeg` y Python con `numpy` y `pillow`.
 2. `python temas_mundo.py Refugio` compone una (cerca de un minuto); sin nombre, todas las de ese archivo. Quedan en `.herramientas/musica/sal`

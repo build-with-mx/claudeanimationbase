@@ -148,7 +148,7 @@ Fuego.ataques = {
 		end)
 		for i = 1, d.rework * 2 do -- despierta: piedras encendidas caen antes
 			local a = i / (d.rework * 2) * math.pi * 2 + 0.6
-			local fin = s + V(math.cos(a), 0, math.sin(a)) * r * 0.8
+			local fin = Vfx.suelo(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8)
 			task.delay(0.12 + i * 0.09, function()
 				Vfx.raya("FxCintaLlama", fin - baja * 30, fin, 5, d.color2, 0.3, { entra = 0.1, brillo = 2.2, w0 = 0.3, color2 = d.color })
 				Vfx.lanza("MeteoroPedazo", CFrame.new(fin - baja * 30), CFrame.new(fin + ARRIBA), 2.2, 0.11, {

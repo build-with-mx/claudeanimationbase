@@ -1,0 +1,15 @@
+-- Armado de Rio (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 59802e939f1d6c0a.
+local V = Vector3.new
+return {
+	alto = 33.2,
+	piezas = {
+		{ n = "Rio1", de = "Rio1", centro = V(0, -0.25, 0), junta = "Rio1", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Rio2", de = "Rio2", centro = V(0, -0.25, 0), junta = "Rio2", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Rio3", de = "Rio3", centro = V(0, -0.25, 0), junta = "Rio3", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Rio4", de = "Rio4", centro = V(0, -0.25, 0), junta = "Rio4", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Cascada1", de = "Cascada1", centro = V(-0.125, 16.6, 0), junta = "Cascada1", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Cascada2", de = "Cascada2", centro = V(-0.125, 16.6, 0), junta = "Cascada2", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Cascada3", de = "Cascada3", centro = V(-0.125, 16.6, 0), junta = "Cascada3", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Cascada4", de = "Cascada4", centro = V(-0.125, 16.6, 0), junta = "Cascada4", padre = "", pivote = V(0, 0, 0) },
+	},
+}

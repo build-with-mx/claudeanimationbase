@@ -9,6 +9,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
@@ -332,7 +333,8 @@ function ACCIONES.volver(e)
 end
 
 local function parado(x: number, z: number, hacia: Vector3): CFrame
-	return CFrame.lookAt(Vector3.new(x, 4, z), Vector3.new(hacia.X, 4, hacia.Z))
+	local y = 4 + Relieve.piso(x, z)
+	return CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(hacia.X, y, hacia.Z))
 end
 
 function Pruebas.iniciar(mapa: Mapa.Datos)

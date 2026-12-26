@@ -71,7 +71,8 @@ M.avanzar(3)
 -- cada sonido que se pide por su nombre existe (uno mal escrito no falla: sólo no se oye)
 local sonidos, mudos = fuente("StarterPlayer/StarterPlayerScripts/Dibujo") or fuente("StarterPlayer/StarterPlayerScripts/Cliente/Dibujo"), {}
 local function revisarSonidos(n)
-	for nombre in string.gmatch(n.fuente or "", "sonido%(%s*\"([%w]+)\"") do
+	for letra, sigue in string.gmatch(n.fuente or "", "sonido%(%s*\"([%w]+)\"(%s*%.*)") do
+		local nombre = if string.find(sigue, "..", 1, true) then letra .. "1" else letra -- "ave" .. número: al menos el primero
 		if not string.find(sonidos.fuente, "%f[%w]" .. nombre .. " = { id = ") and not table.find(mudos, nombre) then table.insert(mudos, nombre) end
 	end
 	for _, h in n.children or {} do revisarSonidos(h) end

@@ -379,7 +379,7 @@ function Pixel.cubos(pos: Vector3, cuantos: number, colores: Colores, fuerza: nu
 			end
 			x.v -= V(0, x.cae * dt, 0)
 			x.pos += x.v * dt
-			local suelo = x.tam * (if c then 0.36 else 0.5) + 0.1
+			local suelo = Vfx.suelo(x.pos).Y + x.tam * (if c then 0.36 else 0.5) + 0.1
 			if x.pos.Y < suelo and x.v.Y < 0 then
 				x.pos = V(x.pos.X, suelo, x.pos.Z)
 				x.v = V(x.v.X * 0.55, -x.v.Y * 0.42, x.v.Z * 0.55)
@@ -1562,11 +1562,11 @@ function Pixel.columna(pos: Vector3, lado: number, alto: number, colores: Colore
 	Vfx.raya(luzDe(colores).cinta, pos, arriba, lado * 2.2, colores[4], t, { entra = entra, queda = queda, veces = math.max(1, alto / (lado * 5)), corre = 2.2, brillo = 1.6, suma = 0.6 })
 	Vfx.raya("FxCintaEnergia", pos, arriba, lado * 1.35, colores[3], t * 0.9, { entra = entra, queda = queda, veces = math.max(1, alto / (lado * 6)), corre = 3, brillo = 2, suma = 0.8 })
 	Vfx.raya("FxCintaHaz", pos, arriba, lado * 0.7, colores[1], t * 0.8, { entra = entra, queda = queda, veces = math.max(1, alto / (lado * 4)), corre = 4, brillo = 3 })
-	local e = vestido[colores]
-	if e and pos.Y < 4 then
+	local e, abajo = vestido[colores], pos.Y - Vfx.suelo(pos).Y < 4
+	if e and abajo then
 		e.brote(pos, math.clamp(alto * 0.5, lado * 2.2, lado * 3.4), dura * 1.15, 0.6)
 	end
-	if lado > 3 and pos.Y < 4 then -- nace del piso: su marca y rachas que suben con ella
+	if lado > 3 and abajo then -- nace del piso: su marca y rachas que suben con ella
 		Pixel.cuadros(pos, lado * 1.3, colores, math.max(0.45, dura * 0.8))
 		Vfx.motas("FxRaya", CFrame.new(pos + ARRIBA), { n = 10 + math.floor(lado), color = colores[2], color2 = colores[1], area = V(lado * 1.6, 1, lado * 1.6), tam = { 2.6, 1.8, 0 }, vida = { 0.35, 0.8 }, vel = { 26, 64 }, abre = 4, mira = RUMBO, estira = { -1 }, brillo = 2.8, suma = 1 })
 	end
@@ -1598,7 +1598,7 @@ function Pixel.losas(centro: Vector3, medio: number, paso: number, alto: number,
 			local k = if c.suplente then V(lado, lado * 0.28, lado) else Vector3.one * escala(nombre, lado)
 			tallar(c, k)
 			table.insert(lista, {
-				c = c, k = k, pos = V(centro.X + (i + azar:NextNumber(-0.15, 0.15)) * paso, 0, centro.Z + (j + azar:NextNumber(-0.15, 0.15)) * paso), espera = (d - 1) * 0.045, sube = alto * azar:NextNumber(0.7, 1.15) * (1 - (d - 1) / (n + 1) * 0.5),
+				c = c, k = k, pos = Vfx.suelo(centro + V(i + azar:NextNumber(-0.15, 0.15), 0, j + azar:NextNumber(-0.15, 0.15)) * paso), espera = (d - 1) * 0.045, sube = alto * azar:NextNumber(0.7, 1.15) * (1 - (d - 1) / (n + 1) * 0.5),
 				inclina = V(j, 0, -i) / d * math.rad(azar:NextNumber(10, 26)), alto = lado * azar:NextNumber(0.06, 0.16), gira = azar:NextInteger(0, 3) * math.pi / 2 + azar:NextNumber(-0.2, 0.2),
 			})
 		end
@@ -1640,11 +1640,11 @@ end
 -- Golpe contra el piso: destello, marcas de luz, la corona de rachas que salta, losas que brincan y escombros por todos lados.
 function Pixel.impacto(pos: Vector3, tam: number, colores: Colores, piedra: Colores?)
 	local roca = piedra or luzDe(colores).roca
-	local pie = V(pos.X, PISO, pos.Z)
+	local pie = Vfx.suelo(pos) + V(0, PISO, 0)
 	local alto = pie + V(0, tam * 0.2, 0)
 	local suya = vestido[colores]
 	if suya then -- el reventón, el aro y la marca de su familia
-		suya.estalla(V(pos.X, 0, pos.Z), Vfx.cabe(pie, tam * 0.6, 0.24), colores[2], colores[1], 0.8) -- que se vea grande sin tapar a quien pelea
+		suya.estalla(Vfx.suelo(pos), Vfx.cabe(pie, tam * 0.6, 0.24), colores[2], colores[1], 0.8) -- que se vea grande sin tapar a quien pelea
 	else
 		Pixel.cuadros(pie, tam, colores, 0.62)
 		local e = Vfx.cabe(alto, tam * 1.05, 0.5)
@@ -1921,14 +1921,15 @@ function Pixel.trozos(lista: { Trozo }, vida: number, alCaer: ((Vector3, number)
 			local pos = x.cf.Position + x.v * dt
 			local ang = x.w.Magnitude
 			local giro = if ang > 0.01 then CFrame.fromAxisAngle(x.w / ang, ang * dt) * x.cf.Rotation else x.cf.Rotation
-			if pos.Y < x.medio and hunde == 0 then
-				pos = V(pos.X, x.medio, pos.Z)
+			local piso = Vfx.suelo(pos).Y
+			if pos.Y < piso + x.medio and hunde == 0 then
+				pos = V(pos.X, piso + x.medio, pos.Z)
 				if x.v.Y < -14 then
 					local n = (rebotes[x] or 0) + 1
 					rebotes[x] = n
 					local avisa = if n <= 2 then alCaer else nil
 					if avisa then
-						avisa(V(pos.X, PISO, pos.Z), x.medio / n)
+						avisa(V(pos.X, piso + PISO, pos.Z), x.medio / n)
 					end
 					x.v = V(x.v.X * 0.6, -x.v.Y * 0.3, x.v.Z * 0.6)
 					x.w *= 0.55
@@ -2017,7 +2018,7 @@ end
 -- Nube de polvo cuadriculado a ras de piso.
 function Pixel.polvo(pos: Vector3, cuantas: number, tam: number, fuerza: number, color: { Color3 }?)
 	local c = if color then color[math.min(2, #color)] else TIERRA
-	Vfx.motas("Polvo", CFrame.new(pos.X, PISO + tam * 0.35, pos.Z), { n = cuantas, color = c, area = V(tam, 0.2, tam), tam = { tam * 0.7, tam * 1.4, tam * 1.7 }, vida = { 0.45, 0.95 }, vel = { fuerza * 0.4, fuerza }, abre = 80, freno = 4, sube = 3, brillo = 1, suma = 0, alfa = { 0.15, 0.4, 1 }, giro = { 0, 360 } })
+	Vfx.motas("Polvo", CFrame.new(Vfx.suelo(pos) + V(0, PISO + tam * 0.35, 0)), { n = cuantas, color = c, area = V(tam, 0.2, tam), tam = { tam * 0.7, tam * 1.4, tam * 1.7 }, vida = { 0.45, 0.95 }, vel = { fuerza * 0.4, fuerza }, abre = 80, freno = 4, sube = 3, brillo = 1, suma = 0, alfa = { 0.15, 0.4, 1 }, giro = { 0, 360 } })
 end
 
 return Pixel

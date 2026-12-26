@@ -16,6 +16,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Visuales = require(script.Parent:WaitForChild("Visuales"))
@@ -128,13 +129,13 @@ end
 -- ===== Apuntar =====
 local rayos = RaycastParams.new()
 rayos.FilterType = Enum.RaycastFilterType.Include
-local function pared(desde: Vector3, trazo: Vector3): Vector3?
+local function pared(desde: Vector3, trazo: Vector3, golpe: boolean?): Vector3? -- `golpe`: lo bajito no estorba (ver Relieve.choque)
 	local mapa = workspace:FindFirstChild("Mapa")
 	if not mapa then
 		return nil
 	end
 	rayos.FilterDescendantsInstances = { mapa }
-	local choque = workspace:Raycast(desde, trazo, rayos)
+	local choque = if golpe then Relieve.choque(desde, trazo, rayos) else workspace:Raycast(desde, trazo, rayos)
 	return if choque then choque.Position else nil
 end
 -- Hacia dónde apunta el ratón y lo que se ve ahí. Las paredes invisibles no cuentan: con una a la espalda, la cámara queda
@@ -142,9 +143,9 @@ end
 local function bajoElRaton(cam: Camera): (Ray, Vector3?)
 	local m = UserInputService:GetMouseLocation()
 	local rayo = cam:ViewportPointToRay(m.X, m.Y)
-	local mapa, desde = workspace:FindFirstChild("Mapa"), rayo.Origin
+	local mapa, lomas, desde = workspace:FindFirstChild("Mapa"), workspace:FindFirstChild("Lomas"), rayo.Origin
 	if mapa then
-		rayos.FilterDescendantsInstances = { mapa }
+		rayos.FilterDescendantsInstances = { mapa, lomas or mapa }
 		for _ = 1, 8 do
 			local choque = workspace:Raycast(desde, rayo.Direction * 500, rayos)
 			if not choque then
@@ -227,7 +228,7 @@ local function rivalCercano(r: BasePart, alcance: number): Rival?
 				else alineado > 0.2 or d < 8 or suyo
 			if cuenta then
 				local nota = (d + 4) * (1.6 - alineado) * (if suyo and f and f.tocado then 0.05 elseif suyo then 0.6 else 1)
-				if nota < puntos and pared(pos, if x.cabeza then hacia else x.pieza.Position - pos) then
+				if nota < puntos and pared(pos, if x.cabeza then hacia else x.pieza.Position - pos, true) then
 					nota *= 3
 				end
 				if nota < puntos then
@@ -294,7 +295,7 @@ end
 local function alLado(pos: Vector3, dir: Vector3, alcance: number): boolean
 	for _, x in rivales() do
 		local hacia, d = rumbo(pos, x)
-		if d <= alcance and math.abs(x.pieza.Position.Y - pos.Y) < 14 + x.medio.X and (hacia.Magnitude < 4 + x.medio.X or hacia.Unit:Dot(dir) > 0.25) and not pared(pos, hacia) then
+		if d <= alcance and math.abs(Relieve.aplana(x.pieza.Position).Y - Relieve.aplana(pos).Y) < 14 + x.medio.X and (hacia.Magnitude < 4 + x.medio.X or hacia.Unit:Dot(dir) > 0.25) and not pared(pos, hacia, true) then
 			return true
 		end
 	end

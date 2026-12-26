@@ -1,6 +1,7 @@
 --!strict
 -- Campamentos de enemigos chicos. Van en grupo (así se sube de nivel sin andar buscándolos) y cada tipo tiene su propio rincón,
 -- que se reconoce de lejos: fogata, tumbas, sarcófagos, estandartes de guerra…
+local Relieve = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Relieve"))
 local Obra = require(script.Parent.Obra)
 local pieza, adorno, cilindro, bola, barra, luz, traje = Obra.pieza, Obra.adorno, Obra.cilindro, Obra.bola, Obra.barra, Obra.luz, Obra.traje
 
@@ -8,24 +9,25 @@ local Campamentos = {}
 Campamentos.RADIO = 30 -- lo que se deja libre de ruinas alrededor
 
 -- Entre más lejos del refugio, más fuertes. Al oeste, los del Faraón; al este, los del Señor de la Guerra.
+-- `giro`: hacia dónde da su frente. Los senderos entran por el frente o por los lados, y su espalda queda libre para lo grande.
 Campamentos.Lista = {
-	{ tipo = "Saqueador", x = -50, z = -174, cuantos = 4, giro = 30 },
-	{ tipo = "Saqueador", x = 48, z = -146, cuantos = 4, giro = -60 },
+	{ tipo = "Saqueador", x = -50, z = -174, cuantos = 4, giro = -170 },
+	{ tipo = "Saqueador", x = 48, z = -146, cuantos = 4, giro = -175 },
 	{ tipo = "Centinela", x = 56, z = -219, cuantos = 3, giro = 0 },
-	{ tipo = "Centinela", x = -114, z = -160, cuantos = 3, giro = 45 },
-	{ tipo = "Centinela", x = 127, z = -196, cuantos = 3, giro = -30 },
+	{ tipo = "Centinela", x = -114, z = -160, cuantos = 3, giro = -21 },
+	{ tipo = "Centinela", x = 127, z = -196, cuantos = 3, giro = 58 },
 	{ tipo = "Espiritu", x = -52, z = -324, cuantos = 3, giro = 20 },
 	{ tipo = "Espiritu", x = 50, z = -406, cuantos = 3, giro = -15 },
-	{ tipo = "Centinela", x = -48, z = -412, cuantos = 3, giro = 70 },
-	{ tipo = "Momia", x = -126, z = -306, cuantos = 4, giro = 90 },
-	{ tipo = "Chacal", x = -154, z = -416, cuantos = 3, giro = 60 },
-	{ tipo = "Esqueleto", x = 118, z = -314, cuantos = 4, giro = -90 },
-	{ tipo = "Brujo", x = 148, z = -376, cuantos = 3, giro = -60 },
+	{ tipo = "Centinela", x = -48, z = -412, cuantos = 3, giro = -31 },
+	{ tipo = "Momia", x = -126, z = -306, cuantos = 4, giro = -31 },
+	{ tipo = "Chacal", x = -154, z = -416, cuantos = 3, giro = -109 },
+	{ tipo = "Esqueleto", x = 118, z = -314, cuantos = 4, giro = -106 },
+	{ tipo = "Brujo", x = 148, z = -376, cuantos = 3, giro = 76 },
 	-- zona roja
-	{ tipo = "Saqueador", x = 82, z = 192, cuantos = 3, giro = 180 },
-	{ tipo = "Centinela", x = -84, z = 192, cuantos = 3, giro = 150 },
-	{ tipo = "Esqueleto", x = -116, z = 384, cuantos = 4, giro = 120 },
-	{ tipo = "Brujo", x = 116, z = 386, cuantos = 3, giro = -120 },
+	{ tipo = "Saqueador", x = 82, z = 192, cuantos = 3, giro = 32 },
+	{ tipo = "Centinela", x = -84, z = 192, cuantos = 3, giro = -58 },
+	{ tipo = "Esqueleto", x = -116, z = 384, cuantos = 4, giro = -54 },
+	{ tipo = "Brujo", x = 116, z = 386, cuantos = 3, giro = 53 },
 } :: { { tipo: string, x: number, z: number, cuantos: number, giro: number } }
 
 local MADERA, TELA, ROCA, LAJA, METAL, NEON = Enum.Material.Wood, Enum.Material.Fabric, Enum.Material.Rock, Enum.Material.Slate, Enum.Material.Metal, Enum.Material.Neon
@@ -40,8 +42,59 @@ local function rueda(c: CFrame, cuantas: number, radio: number, f: (CFrame, numb
 	end
 end
 
+-- ¿A cuánto pasa el sendero más cercano?
+local function alSendero(p: Vector3): number
+	local cerca = math.huge
+	for _, h in Relieve.Huellas do
+		local a = math.rad(h[3])
+		local dx, dz, vx, vz = p.X - h[1], p.Z - h[2], math.cos(a), -math.sin(a) -- cada huella mide 10 a lo largo
+		local t = math.clamp(dx * vx + dz * vz, -5, 5)
+		cerca = math.min(cerca, math.sqrt((dx - vx * t) ^ 2 + (dz - vz * t) ^ 2))
+	end
+	return cerca
+end
+-- Una orilla de piezas de cara hacia afuera, de `desde` a `hasta` (grados desde la espalda). Se abre sola por donde pasa un sendero.
+local function orilla(c: CFrame, radio: number, desde: number, hasta: number, paso: number, holgura: number, f: (CFrame, number) -> ())
+	local n = 0
+	for a = desde, hasta, paso do
+		local cf = c * gira(0, a, 0) * CFrame.new(0, 0, radio) * gira(0, 180, 0)
+		n += 1
+		if alSendero(cf.Position) > holgura then
+			f(cf, n)
+		end
+	end
+end
+local HUESO, PALO, BAMBU = Color3.fromRGB(206, 196, 172), Color3.fromRGB(86, 60, 42), Color3.fromRGB(196, 164, 74)
+-- Pieza de una sola cosa: su dibujo y el bloque que choca. `alto`, a qué altura va el centro del bloque.
+local function cosa(que: string, cf: CFrame, tam: Vector3, alto: number, color: Color3, material: Enum.Material, brilla: Color3?, talla: number?): Part
+	local k = talla or 1
+	local p: Part? = nil
+	traje(que, cf, UNO * k, brilla, function()
+		p = pieza(que, tam * k, cf * CFrame.new(0, alto * k, 0), color, material)
+	end)
+	return p :: Part
+end
+local function atalaya(c: CFrame, farol: Color3)
+	traje("Atalaya", c, UNO, farol, function()
+		for _, x in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				barra("Pata", c * Vector3.new(x * 5.25, -0.2, z * 5.25), c * Vector3.new(x * 3.75, 14, z * 3.75), 1, PALO, MADERA)
+			end
+		end
+		pieza("Tablas", Vector3.new(9, 0.5, 9), c * CFrame.new(0, 13.75, 0), PALO, Enum.Material.WoodPlanks)
+	end)
+	local escalera = Instance.new("TrussPart") -- por ésta sí se trepa
+	escalera.Name = "Escalera"
+	escalera.Anchored = true
+	escalera.Size = Vector3.new(2, 14, 2)
+	escalera.CFrame = c * CFrame.new(0, 7, -5.5)
+	escalera.Transparency = 1
+	escalera.CanQuery = false
+	Obra.poner(escalera)
+end
+
 local ADORNOS: { [string]: (CFrame) -> () } = {
-	Saqueador = function(c) -- fogata, carpa y cajas robadas
+	Saqueador = function(c) -- fogata, carpa y cajas robadas, detrás de una empalizada con su atalaya
 		local tronco, tela, fuego = Color3.fromRGB(96, 66, 44), Color3.fromRGB(150, 48, 44), Color3.fromRGB(255, 150, 60)
 		traje("Fogata", c, UNO * 1.15, nil, function()
 			rueda(c, 5, 2.4, function(cf, i)
@@ -55,7 +108,7 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 		local brasa = adorno(bola("Llama", 1.5, c * Vector3.new(0, 0.7, 0), fuego, NEON))
 		luz(brasa, fuego, 34, 1.8)
 		Obra.fuego(brasa, fuego, 6)
-		local carpa = c * CFrame.new(-1, 0, 9) * gira(0, 12, 0)
+		local carpa = c * CFrame.new(-0.5, 0, 12.5) * gira(0, 8, 0)
 		traje("Tienda", carpa, UNO * 1.12, nil, function()
 			for _, k in { -1, 1 } do
 				pieza("Carpa", Vector3.new(0.4, 8, 9), carpa * CFrame.new(k * 2.35, 3.1, 0) * gira(0, 0, k * 35), if k == 1 then tela else Obra.oscuro(tela, 0.16), TELA)
@@ -80,14 +133,31 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 				cilindro("Barril", 2.4, 3.3, b * CFrame.new(0, 1.65, 0), tronco, Enum.Material.WoodPlanks)
 			end)
 		end
-		local jaula = c * CFrame.new(-9.4, 0, 6) * gira(0, 34, 0)
+		local jaula = c * CFrame.new(-9.6, 0, 9) * gira(0, 34, 0)
 		traje("Jaula", jaula, UNO, nil, function()
 			pieza("Jaula", Vector3.new(3.8, 5.6, 3.8), jaula * CFrame.new(0, 2.8, 0), Obra.Color.PiedraOscura, METAL)
 		end)
+		orilla(c, 19.4, -73.5, 73.5, 24.5, 6.4, function(cf)
+			cosa("Empalizada", cf, Vector3.new(8, 8, 1.4), 4, PALO, MADERA)
+		end)
+		atalaya(c * CFrame.new(15.5, 0, -7.5) * gira(0, 60, 0), fuego)
+		cosa("Carreta", c * CFrame.new(-14.5, 0, -8) * gira(0, -50, 0), Vector3.new(8, 5, 4.6), 2.5, PALO, Enum.Material.WoodPlanks)
+		for _, k in { -1, 1 } do
+			cosa("Barricada", c * CFrame.new(k * 8.4, 0, -18) * gira(0, k * 16, 0), Vector3.new(8.4, 3.4, 2), 1.7, PALO, MADERA)
+		end
 	end,
-	Centinela = function(c) -- pedestales vacíos alrededor de una piedra con runas: de ahí bajaron las estatuas
+	Centinela = function(c) -- pedestales vacíos en una plaza redonda, alrededor de una piedra con runas: de ahí bajaron las estatuas
 		local runa = Color3.fromRGB(255, 190, 80)
-		Obra.aroSuelo(c.Position, 17, 0.4, 0.14, runa, Obra.Color.PiedraOscura, LAJA)
+		traje("PlazaRunas", c * CFrame.new(0, -0.1, 0), UNO, runa, function()
+			adorno(cilindro("Plaza", 31, 0.3, c, Obra.Color.Piedra, LAJA))
+		end)
+		orilla(c, 18.6, -78, 78, 52, 5, function(cf, i)
+			local alto = ({ 11, 6, 14, 8 })[i]
+			traje("Pilar", cf, Vector3.new(0.6, alto, 0), runa, function()
+				pieza("Columna", Vector3.new(4.4, 1.6, 4.4), cf * CFrame.new(0, 0.8, 0), Obra.Color.Piedra, LAJA)
+				cilindro("Columna", 3.4, alto - 1.6, cf * CFrame.new(0, alto / 2 + 0.8, 0), Obra.Color.Piedra, LAJA)
+			end)
+		end)
 		traje("Menhir", c * gira(0, 0, 4), UNO, runa, function()
 			pieza("Menhir", Vector3.new(3.4, 9, 2.2), c * CFrame.new(0, 4.3, 0) * gira(0, 0, 4), Obra.Color.Piedra, ROCA)
 			for _, k in { -1, 1 } do
@@ -106,7 +176,7 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 			end)
 		end)
 	end,
-	Espiritu = function(c) -- cementerio olvidado con velas azules
+	Espiritu = function(c) -- cementerio olvidado con velas azules, cercado con una reja vieja
 		local alma, losa = Color3.fromRGB(110, 196, 255), Color3.fromRGB(112, 114, 128)
 		rueda(c, 5, 6.5, function(cf, i)
 			local lapida = cf * gira(i % 3 * 7 - 7, 180 + i * 9, i % 2 * 12 - 6)
@@ -125,11 +195,36 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 		local llama = adorno(bola("Llama", 0.8, c * Vector3.new(0, 2.5, 0), alma, NEON))
 		luz(llama, alma, 32, 2)
 		Obra.fuego(llama, alma, 3)
-		Obra.nube(Obra.vacio("Niebla", Vector3.new(26, 1, 26), c * CFrame.new(0, 1, 0)), { color = Color3.fromRGB(150, 180, 220), tamano = 7, tamano2 = 10, vida = 7, rapidez = 0.6, porSegundo = 3, clara = 0.86 })
+		orilla(c, 18.8, -180, 154, 25.7, 6.4, function(cf)
+			cosa("Reja", cf, Vector3.new(8, 5.8, 1), 2.9, Color3.fromRGB(86, 88, 100), METAL)
+		end)
+		for _, k in { -1, 1 } do
+			local arbol = c * CFrame.new(k * 10.5, 0, 10) * gira(0, k * 70, 0)
+			traje("ArbolMuerto", arbol, UNO * (1 - k * 0.08), nil, function()
+				cilindro("Tronco", 2.8, 13, arbol * CFrame.new(0, 6.5, 0), Color3.fromRGB(150, 156, 172), MADERA)
+			end)
+			cosa("Urna", c * CFrame.new(k * 9.5, 0, -10.5) * gira(0, k * 30, 0), Vector3.new(3, 5, 3), 2.5, losa, LAJA, alma)
+		end
+		Obra.nube(Obra.vacio("Niebla", Vector3.new(30, 1, 30), c * CFrame.new(0, 1, 0)), { color = Color3.fromRGB(150, 180, 220), tamano = 7, tamano2 = 10, vida = 7, rapidez = 0.6, porSegundo = 3, clara = 0.86 })
 	end,
-	Momia = function(c) -- sarcófagos abiertos
+	Momia = function(c) -- sarcófagos abiertos, un toldo de mercader y dos esfinges
 		local azul, luzV, caliza = Color3.fromRGB(36, 62, 142), Color3.fromRGB(150, 255, 100), Color3.fromRGB(206, 182, 132)
-		adorno(cilindro("Arena", 25, 0.4, c * CFrame.new(0, -0.08, 0), Color3.fromRGB(214, 188, 134), Enum.Material.Sand))
+		local toldo = c * CFrame.new(0, 0, 15) * gira(0, -4, 0)
+		traje("Toldo", toldo, UNO, nil, function()
+			for _, x in { -1, 1 } do
+				for _, z in { -1, 1 } do
+					pieza("Poste", Vector3.new(0.6, 9, 0.6), toldo * CFrame.new(x * 6.75, 4.5, z * 5.25), BAMBU, MADERA)
+				end
+			end
+			adorno(pieza("Toldo", Vector3.new(15, 0.5, 12), toldo * CFrame.new(0, 8.7, 0), azul, TELA))
+		end)
+		for _, k in { -1, 1 } do
+			local esfinge = c * CFrame.new(k * 14, 0, 9) * gira(0, k * 12, 0)
+			traje("EsfingeChica", esfinge, UNO, luzV, function()
+				pieza("Esfinge", Vector3.new(5, 3.6, 12.6), esfinge * CFrame.new(0, 1.8, -0.4), caliza, Enum.Material.Sandstone)
+				pieza("Esfinge", Vector3.new(4.6, 4.6, 3.2), esfinge * CFrame.new(0, 5.9, -2.5), caliza, Enum.Material.Sandstone)
+			end)
+		end
 		for i, k in { -1, 1 } do
 			local s = c * CFrame.new(k * 4.4, 0, 1) * gira(0, k * 16, 0)
 			traje("Sarcofago", s, Vector3.new(0.88, 0.82, 0.86), luzV, function()
@@ -160,9 +255,15 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 		luz(farol, luzV, 30, 1.7)
 		Obra.fuego(farol, luzV, 4)
 	end,
-	Chacal = function(c) -- altar con obeliscos
+	Chacal = function(c) -- altar con obeliscos, y dos esfinges que cuidan la entrada
 		local oro, luzV, negra = Obra.Color.Oro, Color3.fromRGB(150, 255, 100), Color3.fromRGB(62, 56, 72)
-		adorno(cilindro("Arena", 25, 0.4, c * CFrame.new(0, -0.08, 0), Color3.fromRGB(214, 188, 134), Enum.Material.Sand))
+		for _, k in { -1, 1 } do
+			local esfinge = c * CFrame.new(k * 9.5, 0, -12.5)
+			traje("EsfingeChica", esfinge, UNO, luzV, function()
+				pieza("Esfinge", Vector3.new(5, 3.6, 12.6), esfinge * CFrame.new(0, 1.8, -0.4), negra, Enum.Material.Sandstone)
+				pieza("Esfinge", Vector3.new(4.6, 4.6, 3.2), esfinge * CFrame.new(0, 5.9, -2.5), negra, Enum.Material.Sandstone)
+			end)
+		end
 		traje("Basa", c, Vector3.new(0.72, 0.76, 0.62), luzV, function()
 			pieza("AltarChacal", Vector3.new(6, 1.2, 4.4), c * CFrame.new(0, 0.6, 0), negra, LAJA)
 			pieza("AltarChacal", Vector3.new(4.6, 1.8, 3.2), c * CFrame.new(0, 2, 0), negra, LAJA)
@@ -183,7 +284,7 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 			end)
 		end
 	end,
-	Esqueleto = function(c) -- estandarte, armas clavadas y restos de la última batalla
+	Esqueleto = function(c) -- estandarte y armas clavadas entre los huesos de una bestia gigante
 		local tela, brasa, hueso, hierro = Color3.fromRGB(122, 16, 22), Color3.fromRGB(255, 112, 36), Color3.fromRGB(214, 202, 176), Color3.fromRGB(82, 79, 90)
 		traje("Estandarte", c * CFrame.new(0, 0, 2.2), UNO * 1.08, brasa, function()
 			barra("Palo", c * Vector3.new(0, 0, 2), c * Vector3.new(0, 14, 2.4), 0.8, Color3.fromRGB(74, 50, 38), MADERA)
@@ -210,6 +311,22 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 				adorno(bola("Craneo", 1.5, p.Position, Obra.oscuro(hueso, i * 0.06), Enum.Material.SmoothPlastic))
 			end
 		end)
+		local costillas = c * CFrame.new(5.6, 0, 14.4) * gira(0, 90, 0) -- la bestia quedó tendida de lado a lado
+		traje("Costillar", costillas, UNO, nil, function()
+			for z = -6, 6, 3 do
+				for _, k in { -1, 1 } do
+					pieza("Costilla", Vector3.new(2.4, 6.4, 1.2), costillas * CFrame.new(k * (if math.abs(z) == 6 then 7.9 else 8.8), 3.2, z), HUESO, LAJA)
+				end
+			end
+		end)
+		local craneo = c * CFrame.new(-10.6, 0, 13.6) * gira(0, 78, 0)
+		traje("CraneoBestia", craneo, UNO, brasa, function()
+			pieza("CraneoBestia", Vector3.new(7.6, 7, 6.5), craneo * CFrame.new(0, 3.4, 4.3), HUESO, LAJA)
+			pieza("CraneoBestia", Vector3.new(4.5, 3.6, 8.5), craneo * CFrame.new(0, 1.7, -2.8), HUESO, LAJA)
+		end)
+		orilla(c, 18, -210, -150, 30, 5, function(cf)
+			cosa("Barricada", cf, Vector3.new(8.4, 3.4, 2), 1.7, PALO, MADERA)
+		end)
 		local fuego = c * CFrame.new(-5, 0, -2)
 		traje("Pebetero", fuego, UNO * 0.5, brasa, function()
 			cilindro("Tambo", 2.6, 2.8, fuego * CFrame.new(0, 1.4, 0), hierro, Enum.Material.CorrodedMetal)
@@ -218,7 +335,7 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 		luz(llama, brasa, 32, 1.8)
 		Obra.fuego(llama, brasa, 6)
 	end,
-	Brujo = function(c) -- caldero en un círculo de piedras
+	Brujo = function(c) -- caldero en un círculo de piedras, entre hongos más altos que una casa
 		local brasa, negra = Color3.fromRGB(255, 112, 36), Color3.fromRGB(58, 48, 54)
 		Obra.aroSuelo(c.Position, 20, 0.5, 0.14, brasa, Color3.fromRGB(74, 58, 60), LAJA)
 		traje("Caldero", c, UNO, brasa, function()
@@ -238,6 +355,20 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 				pieza("Totem", Vector3.new(0.8, 9, 0.8), t * CFrame.new(0, 4.5, 0), Color3.fromRGB(74, 50, 38), MADERA)
 			end)
 		end
+		local seta = Color3.fromRGB(214, 204, 220)
+		for _, k in { -1, 1 } do
+			local hongo = c * CFrame.new(k * 14.5, 0, 12.5 + k * 1.5) * gira(0, k * 40, 0)
+			traje("HongoGigante", hongo, UNO * (1.1 + k * 0.12), nil, function()
+				cilindro("Hongo", 3, 10, hongo * CFrame.new(0, 5, 0), seta, Enum.Material.SmoothPlastic)
+			end)
+		end
+		for i, d in { { -17.5, 1, 30, 1 }, { 18, 3.5, 150, 0.85 }, { 2.5, 17.5, 260, 1.15 } } do
+			local hongo = c * CFrame.new(d[1], 0, d[2]) * gira(0, d[3], 0)
+			traje("HongoMedio", hongo, UNO * d[4], nil, function()
+				adorno(cilindro("Hongo", 1.6, 4, hongo * CFrame.new(0, 2, 0), if i == 2 then Obra.oscuro(seta, 0.1) else seta, Enum.Material.SmoothPlastic))
+			end)
+		end
+		cosa("Alambique", c * CFrame.new(-5.5, 0, 15.5) * gira(0, 14, 0), Vector3.new(5.6, 4.4, 3), 2.2, PALO, MADERA, brasa)
 		rueda(c, 5, 9.4, function(cf, i)
 			local alto = 4.6 + i % 3 * 1.1
 			local p = cf * CFrame.new(0, alto / 2 - 0.3, 0) * gira(i % 2 * 9 - 4, i * 14, i % 3 * 6 - 6)
@@ -250,15 +381,16 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 	end,
 }
 
--- Los levanta todos y dice dónde nace cada enemigo.
+-- Los levanta todos y dice dónde nace cada enemigo: al frente y a los lados del centro, nunca donde está lo grande.
+local PUESTOS = { [3] = { 0, 100, -100 }, [4] = { 28, -28, 92, -92 } } :: { [number]: { number } } -- grados desde el frente
 function Campamentos.construir(): { { tipo: string, pos: Vector3 } }
 	local lista = {}
 	for _, d in Campamentos.Lista do
 		local c = CFrame.new(d.x, 0, d.z) * gira(0, d.giro, 0)
 		ADORNOS[d.tipo](c)
-		rueda(c, d.cuantos, 13, function(cf)
-			table.insert(lista, { tipo = d.tipo, pos = cf.Position })
-		end)
+		for _, a in PUESTOS[d.cuantos] do
+			table.insert(lista, { tipo = d.tipo, pos = c * gira(0, a, 0) * Vector3.new(0, 0, -13) })
+		end
 	end
 	return lista
 end

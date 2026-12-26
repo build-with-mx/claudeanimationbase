@@ -19,7 +19,7 @@ local E = Estampas.de("Cosmos", { luz = AZUL, vivo = CELESTE, hondo = MAGENTA, s
 -- Un punto a esa distancia de `s`, girado `a` radianes desde `dir`.
 local function alrededor(s: Vector3, dir: Vector3, a: number, lejos: number): Vector3
 	local lado = V(-dir.Z, 0, dir.X)
-	return s + (dir * math.cos(a) + lado * math.sin(a)) * lejos
+	return Vfx.suelo(s + (dir * math.cos(a) + lado * math.sin(a)) * lejos)
 end
 -- Corona de auroras alrededor de `s`: se levantan una tras otra.
 local function corona(s: Vector3, radio: number, n: number, alto: number, t: number, giro: number)
@@ -117,7 +117,7 @@ Cosmos.ataques = {
 		local n = 4 + d.rework
 		for i = 1, n do -- luceros que se quedan por donde pasó, a un lado y al otro
 			task.delay(i * 0.16 / n, function()
-				local p = s + d.dir * (d.largo * (i - 0.4) / n) + lado * (if i % 2 == 0 then 1 else -1) * r * 0.7
+				local p = Vfx.suelo(s + d.dir * (d.largo * (i - 0.4) / n) + lado * (if i % 2 == 0 then 1 else -1) * r * 0.7)
 				Vfx.dibujo("EstCosmosQueda", p + ARRIBA * azar:NextNumber(1, 3.5), 4 + d.rework * 0.5, 0.75, { cabe = 0.25, brillo = 1, crece = { 0.3, 1, 1, 0.9, 0.2 } })
 			end)
 		end

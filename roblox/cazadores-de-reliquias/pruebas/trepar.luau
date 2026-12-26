@@ -168,7 +168,7 @@ for _, caso in { { false, false }, { false, true }, { true, false } } do
 		if not x.info.jefe and (x.info.orbes ~= nil) == deLejos and x.vida > 0 and not repisa then
 			for _, p in altas do
 				local d = plano(p - x.casa).Magnitude
-				if d > 14 and d < 32 and not M.workspace:Raycast(x.casa + v3(0, 3, 0), p - x.casa - v3(0, 3, 0), C.rayos) then m, repisa = x, p break end
+				if d > 14 and d < 32 and (p - x.casa).Magnitude < x.info.alerta - 1 and not M.workspace:Raycast(x.casa + v3(0, 3, 0), p - x.casa - v3(0, 3, 0), C.rayos) then m, repisa = x, p break end
 			end
 		end
 	end

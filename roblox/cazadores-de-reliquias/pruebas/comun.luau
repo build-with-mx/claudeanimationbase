@@ -33,6 +33,12 @@ end
 -- Aprieta el botón de saltar como lo hacen los controles de Roblox (`Jump` prendido mientras está oprimido). Desde el piso sube y
 -- cae con la gravedad; en el aire, lo que pase depende del juego.
 local GRAVEDAD, AIRE, FIRME = 196.2, M.Enum.Material.Air, M.Enum.Material.Plastic
+-- Qué tan alto está el terreno ahí (las lomas de la selva).
+local relieve = nil
+local function tierra(x, z)
+	relieve = relieve or M.modulo("ReplicatedStorage/Compartido/Relieve")
+	return relieve.piso(x, z)
+end
 local function saltar(j)
 	local h, rz, r = hum(j), raiz(j), robots[j]
 	h.Jump, r.boton = true, 3
@@ -52,7 +58,7 @@ local function volar(r, rz, h, dt)
 	rz.AssemblyLinearVelocity = v3(v.X, sube, v.Z)
 	local y = rz.Position.Y + sube * dt
 	local piso = M.workspace:Raycast(rz.Position + v3(0, 1, 0), v3(0, -300, 0), { FilterDescendantsInstances = { M.workspace.Mapa } })
-	local pies = (if piso then piso.Position.Y else 0) + h.HipHeight + rz.Size.Y / 2
+	local pies = math.max(if piso then piso.Position.Y else 0, tierra(rz.Position.X, rz.Position.Z)) + h.HipHeight + rz.Size.Y / 2
 	if sube < 0 and y <= pies then
 		y, r.vuela, h.FloorMaterial = pies, nil, FIRME
 		rz.AssemblyLinearVelocity = v3()
@@ -65,6 +71,8 @@ table.insert(M.fisica, function(dt)
 		local rz, h = raiz(j), hum(j)
 		if rz and h and h.Health > 0 and rz.Position.X == rz.Position.X then
 			local antes = rz.Position
+			local suelo = tierra(antes.X, antes.Z)
+			local enPie = not r.vuela and math.abs(antes.Y - 3 - suelo) < 0.4 -- parado en el terreno (y no en un muro, donde lo puso una prueba)
 			volar(r, rz, h, dt)
 			local imp = rz:FindFirstChild("Impulso")
 			if imp then
@@ -94,6 +102,8 @@ table.insert(M.fisica, function(dt)
 					end
 				end
 			end
+			local sube = if enPie and not r.vuela then tierra(rz.Position.X, rz.Position.Z) - suelo else 0
+			if sube ~= 0 then rz.CFrame = rz.CFrame + v3(0, sube, 0) end -- los escalones de la selva se suben caminando
 			local v = plano(rz.Position - antes) / dt -- la velocidad que lleva: con ella se inclina el cuerpo y vuela la capa
 			rz.AssemblyLinearVelocity = v3(v.X, rz.AssemblyLinearVelocity.Y, v.Z)
 		end
@@ -102,7 +112,7 @@ end)
 local function robot(j) robots[j] = {} return robots[j] end
 -- La prueba mueve a la gente a propósito: se avisa a la protección contra teletransportes.
 local function teletransportar(j, x, z, aEscondidas)
-	raiz(j).CFrame = M.CFrame.new(x, 3, z)
+	raiz(j).CFrame = M.CFrame.new(x, 3 + tierra(x, z), z)
 	local e = M.modulo("ServerScriptService/Juego/Jugadores").estado(j)
 	e.ultimaPos = nil
 	if not aEscondidas then e.viajes += 1 end -- como si lo llevara el juego: así también sale de una arena cerrada
@@ -324,7 +334,7 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
+	for _, t in { "Plantas", "Selva", "Hitos", "Rio", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
 		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end

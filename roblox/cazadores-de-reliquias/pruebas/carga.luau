@@ -90,7 +90,7 @@ if PARTE == "atorada" then -- las piezas del mundo nunca terminan de llegar
 	empezar()
 	local cuerpos = M.servicios.ReplicatedStorage:FindFirstChild("Cuerpos") or M.crear("Folder")
 	cuerpos.Name = "Cuerpos"
-	for _, n in { "Riscos", "Ruinas", "Plantas" } do
+	for _, n in { "Riscos", "Ruinas", "Plantas", "Selva" } do
 		local m = M.crear("Model")
 		m.Name = n
 		m:SetAttribute("Piezas", 9)

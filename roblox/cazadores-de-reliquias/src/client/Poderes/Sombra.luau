@@ -20,7 +20,7 @@ local E = Estampas.de("Sombra", { luz = VIOLETA, vivo = LILA, hondo = HONDO, sub
 -- Un punto a esa distancia de `s`, girado `a` radianes desde `dir`.
 local function alrededor(s: Vector3, dir: Vector3, a: number, lejos: number): Vector3
 	local lado = V(-dir.Z, 0, dir.X)
-	return s + (dir * math.cos(a) + lado * math.sin(a)) * lejos
+	return Vfx.suelo(s + (dir * math.cos(a) + lado * math.sin(a)) * lejos)
 end
 -- Tentáculo esculpido que sale del piso y se hunde.
 local function tentaculo(p: Vector3, giro: number, k: number, queda: number, color: Color3, alto: boolean?)
@@ -112,7 +112,7 @@ Sombra.ataques = {
 		local n = 4 + d.rework
 		for i = 1, n do
 			task.delay(i * 0.16 / n, function()
-				local p = s + d.dir * (d.largo * (i - 0.3) / n)
+				local p = Vfx.suelo(s + d.dir * (d.largo * (i - 0.3) / n))
 				local k = if i % 2 == 0 then 1 else -1
 				E.huella(p, r * 0.62, 1.3)
 				espinas(p + lado * k * r * 0.95, 6 + d.rework + (i % 2) * 1.5, 0.5)
@@ -152,12 +152,12 @@ Sombra.ataques = {
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.78, LILA, { brillo = 1.5, alto = 0.56, alfa = { 0.8, 0.3, 0.1, 0.6 } })
 		sonido("succion", s, 0.6, 1)
 		sonido("latido", s, 0.7, 1)
-		local pie = s + d.dir * r * 0.82
+		local pie = Vfx.suelo(s + d.dir * r * 0.82)
 		Vfx.junta(pie + ARRIBA * 8, r * 0.9, 8, LILA, 0.7)
 		Vfx.alumbra(s + ARRIBA * 12, 56, PENUMBRA, 4, 2.3)
 		-- el Señor de la Guerra se planta enfrente, bajo el sol negro, y barre el círculo con el mandoble
 		local alto = 32 + d.rework * 2
-		local planta = s + d.dir * 21
+		local planta = Vfx.suelo(s + d.dir * 21)
 		local llega = 0.35
 		E.pasillo(d.pos + d.dir * 3, planta - d.dir * 3, 0.4, 13, 2)
 		local guerra = Espiritu.llama("JefeGuerra", {

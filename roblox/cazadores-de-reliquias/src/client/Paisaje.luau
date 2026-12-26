@@ -11,7 +11,10 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
+local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Selva = require(script.Parent:WaitForChild("Selva"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
 
 local Paisaje = {}
@@ -688,7 +691,9 @@ local function vestir()
 					animar(g, suyas)
 				end
 			else
-				animar(g, poner(g.que, g.cf, g.mas, g.luz or luz, tinte))
+				local puestas = poner(g.que, g.cf, g.mas, g.luz or luz, tinte)
+				animar(g, puestas)
+				Selva.copa(g.que, puestas)
 			end
 			for _, b in g.bloques do
 				ocultar(b)
@@ -738,14 +743,21 @@ local rayo = RaycastParams.new()
 rayo.FilterType = Enum.RaycastFilterType.Include
 -- ¿Ahí hay tierra a la vista? `grietas`: también entre las losas del refugio.
 local function brota(x: number, z: number, grietas: boolean?): boolean
+	local crece = Selva.pasto(x, z)
+	if crece ~= nil then -- en la selva el suelo está en sus lomas: aquí sólo falta ver que nada le caiga encima
+		return crece and workspace:Raycast(V(x, 60, z), V(0, Relieve.piso(x, z) - 59.98, 0), rayo) == nil
+	end
 	local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
 	if not r or r.Instance.Name ~= "Suelo" then
 		return false
 	end
 	return r.Material == Enum.Material.Grass or (grietas == true and r.Material == Enum.Material.Sandstone)
 end
+local sueltas: { BasePart } = {} -- lo que se puede quitar sin que el lugar deje de ser el mismo (ver `aligerar`)
 local function planta(cual: string, x: number, z: number, tam: number)
-	poner(cual, CFrame.new(x, -0.05, z) * CFrame.Angles(0, azar:NextNumber(0, 6.28), 0), UNO * tam, nil, nil, true)
+	for _, p in poner(cual, CFrame.new(x, Relieve.piso(x, z) - 0.05, z) * CFrame.Angles(0, azar:NextNumber(0, 6.28), 0), UNO * tam, nil, nil, true) do
+		table.insert(sueltas, p)
+	end
 end
 local PASTOS = { "PastoA", "PastoB", "PastoC" }
 local function pasto(): string
@@ -842,10 +854,14 @@ local function escombrar(sitios: { Guia })
 		local x, z = g.cf.X + math.cos(a) * lejos, g.cf.Z + math.sin(a) * lejos
 		local giro = suerte:NextNumber(0, 6.28)
 		luego(function()
-			local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
-			if r and r.Instance.Name == "Suelo" and r.Material ~= Enum.Material.Sandstone then
+			local cabe = Relieve.letra(x, z) ~= nil and brota(x, z)
+			if Relieve.letra(x, z) == nil then
+				local r = workspace:Raycast(V(x, 60, z), V(0, -61, 0), rayo)
+				cabe = r ~= nil and r.Instance.Name == "Suelo" and r.Material ~= Enum.Material.Sandstone
+			end
+			if cabe then
 				local luz, tinte = tierraDe(g.cf.Position)
-				poner(cual, CFrame.new(x, -hondo, z) * CFrame.Angles(0, giro, 0), UNO * tam, luz, tinte)
+				poner(cual, CFrame.new(x, Relieve.piso(x, z) - hondo, z) * CFrame.Angles(0, giro, 0), UNO * tam, luz, tinte)
 			end
 		end)
 	end
@@ -862,6 +878,11 @@ local function escombrar(sitios: { Guia })
 		end
 	end
 	local function farol(x: number, z: number, giro: number)
+		for _, p in Relieve.Puentes do
+			if math.abs(if p[3] == "x" then x - p[1] else z - p[2]) < 29 and math.abs(if p[3] == "x" then z - p[2] else x - p[1]) < 14 then
+				return -- los puentes traen su propio fuego
+			end
+		end
 		luego(function()
 			poner("Farol", CFrame.new(x, -0.1, z) * CFrame.Angles(0, giro, 0), UNO * 0.9)
 		end)
@@ -991,6 +1012,50 @@ function Paisaje.aire(clima: string, lugar: string?)
 	end
 end
 
+-- ===== Si el aparato no puede =====
+-- Un celular que lleva un buen rato a tropezones se queda con menos: primero la mitad del pasto suelto; si no bastó, todo ese pasto y
+-- la sombra de lo chico. Lo grande (árboles, ruinas, lomas) no se toca.
+local LENTO = 1 / 28 -- segundos por cuadro
+function Paisaje.aligerar(nivel: number)
+	local quedan = {}
+	for i, p in sueltas do
+		if nivel > 1 or i % 2 == 0 then
+			p:Destroy()
+		else
+			table.insert(quedan, p)
+		end
+		if i % 40 == 0 then
+			task.wait() -- de a poquito, que justo va lento
+		end
+	end
+	sueltas = quedan
+	if nivel > 1 then
+		for _, p in carpeta:GetDescendants() do
+			if p:IsA("BasePart") and p.CastShadow and p.Size.Magnitude < 16 then
+				p.CastShadow = false
+			end
+		end
+	end
+end
+local function vigilar()
+	local atento, malos = true, 0
+	UserInputService.WindowFocusReleased:Connect(function()
+		atento = false -- con la ventana atrás todo va despacio, y no es culpa del aparato
+	end)
+	UserInputService.WindowFocused:Connect(function()
+		atento, malos = true, 0
+	end)
+	for nivel = 1, 2 do
+		malos = 0
+		while malos < 5 do
+			task.wait(4)
+			malos = if atento and Paisaje.vestido() >= 1 and Dibujo.tarda() > LENTO then malos + 1 else 0
+		end
+		warn(`[Testigo] aparato lento ({math.round(1 / Dibujo.tarda())} cuadros): paisaje más ligero, nivel {nivel}`)
+		Paisaje.aligerar(nivel)
+	end
+end
+
 -- ===== Arranque =====
 -- Espera un juego de piezas completo. nil si esta copia del juego no lo trae.
 function Paisaje.recibir(nombre: string): Model?
@@ -1016,7 +1081,7 @@ function Paisaje.recibir(nombre: string): Model?
 end
 
 -- Cuánto lleva vestido lo que se ve desde el refugio, de 0 a 1.
-local DEL_REFUGIO = { "Riscos", "Ruinas", "Plantas" }
+local DEL_REFUGIO = { "Riscos", "Ruinas", "Plantas", "Selva" }
 local alistados: { [string]: boolean } = {}
 function Paisaje.vestido(): number
 	local n = 0
@@ -1032,8 +1097,10 @@ end
 
 function Paisaje.iniciar()
 	carpeta.Parent = workspace
+	Selva.iniciar()
 	RunService.Heartbeat:Connect(avanzar)
 	RunService.Heartbeat:Connect(mover)
+	task.spawn(vigilar)
 	task.spawn(function()
 		local mapa = workspace:WaitForChild("Mapa", 60)
 		if not mapa then
@@ -1058,7 +1125,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then
@@ -1075,6 +1142,7 @@ function Paisaje.iniciar()
 				elseif nombre == "Plantas" then
 					sembrar(sitios)
 				end
+				Selva.vestir(nombre, carpeta, poner, luego)
 				alistados[nombre] = true
 			end)
 		end

@@ -27,7 +27,7 @@ local function derecha(dir: Vector3): Vector3
 end
 -- Piedras sueltas que saltan y polvo.
 local function pedrada(s: Vector3, radio: number, n: number)
-	Vfx.vuelan(ROCAS, s + ARRIBA, n, radio, 0.3 + radio * 0.05, 0.7, { tinte = TIERRA })
+	Vfx.vuelan(ROCAS, Vfx.suelo(s) + ARRIBA, n, radio, 0.3 + radio * 0.05, 0.7, { tinte = TIERRA })
 	Vfx.polvo(s, 3 + n // 2, radio * 0.6, TIERRA)
 end
 -- Marcos de luz que se abren y se achican: el destello chico de las runas.
@@ -59,6 +59,7 @@ local function puno(desde: Vector3, fin: Vector3, tam: number, t: number, alLleg
 end
 -- Lo que deja un puño contra el piso.
 local function impacto(s: Vector3, r: number, fuerza: number)
+	s = Vfx.suelo(s)
 	E.golpe(s + ARRIBA * r * 0.5, r * 2.3, 0.6, 1)
 	E.onda(s, r * 1.4, 0.5)
 	E.huella(s, r * 0.9, 1.8)
@@ -125,7 +126,7 @@ Runas.ataques = {
 		E.bocanadas(d.pos, ARRIBA, 3, 20, 70, 2.6, 0.5)
 		sonido("soplo", d.pos, 0.9)
 		task.wait(0.07)
-		local donde = fin + d.dir * (r * 0.6 + 5)
+		local donde = Vfx.suelo(fin + d.dir * (r * 0.6 + 5))
 		local k = 1 + d.rework * 0.08
 		puno(donde + ARRIBA * 17 + lado * 9, donde + ARRIBA * 0.5, 12.5 * k, 0.13, function()
 			impacto(donde, r * 0.7, 0.7)
@@ -145,7 +146,7 @@ Runas.ataques = {
 		local der = derecha(d.dir)
 		local cada = 0.4
 		local alto = 33 + d.rework * 1.5
-		local sitio = pie + d.dir * 35 -- sus puños alcanzan 21: caen enfrente de quien lo llamó, no encima
+		local sitio = Vfx.suelo(pie + d.dir * 35) -- sus puños alcanzan 21: caen enfrente de quien lo llamó, no encima
 		local sale = 0.28
 		local coloso = Espiritu.llama("JefePiedra", {
 			alto = alto, dura = 2.25, color = ORO, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = sale,
@@ -166,7 +167,7 @@ Runas.ataques = {
 		sonido("magia", pie, 0.7, 0.6)
 		sacudir(0.3, pie)
 		if coloso then
-			local golpea = pie + d.dir * 12 -- donde caen sus puños
+			local golpea = Vfx.suelo(pie + d.dir * 12) -- donde caen sus puños
 			E.pasillo(pie + d.dir * 4, sitio, 0.5, 11 + d.rework * 2, 2.2)
 			pedrada(sitio, 9, 8)
 			E.huella(sitio, 11, 2.6)
@@ -209,7 +210,7 @@ Runas.ataques = {
 			E.quedan(golpea, r * 0.4, 4, 1)
 			return
 		end
-		local enfrente = pie + d.dir * r * 0.5
+		local enfrente = Vfx.suelo(pie + d.dir * r * 0.5)
 		local lugar, mide = Vfx.encuadra(enfrente + ARRIBA * 0.4, r * 1.5 * (1 + d.rework * 0.06), 3)
 		mide *= 1.08
 		Vfx.dibujo("EstRunasColoso", lugar, mide, 1.95, { pie = true, z = 0, ritmo = 1, brillo = BRILLO })

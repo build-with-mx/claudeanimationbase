@@ -11,6 +11,7 @@ local Debris = game:GetService("Debris")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
@@ -54,7 +55,7 @@ type Cuerpo = {
 	pidio: boolean?, -- ya se pidieron las formas y los dibujos de sus efectos
 	abierto: { h: Highlight, chispa: number }?, -- el jefe tiene la guardia abierta: contorno dorado y cuadritos que suben
 	velo: { h: Highlight, f: number }?, -- el jefe se cubre: queda a oscuras
-	piso: number, -- a qué altura va su centro cuando está parado
+	piso: number, medio: number, -- a qué altura está el suelo de su casa, y su centro sobre él
 }
 local yo = Players.LocalPlayer
 local cuerpos: { [Instance]: Cuerpo } = {}
@@ -299,7 +300,7 @@ local function agregarEnemigo(raiz: Instance)
 		raiz = raiz, tipo = tipo, modelo = Instance.new("Model"), huesos = {}, esqueleto = {} :: any, quieto = {}, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
 		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
 		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil, jefe = nil,
-		piso = (if type(suelo) == "number" then suelo else 0) + info.altura / 2,
+		piso = if type(suelo) == "number" then suelo else 0, medio = info.altura / 2,
 	}
 	armar(c)
 	cuerpos[raiz] = c
@@ -384,12 +385,13 @@ end
 local function balistica(gravedad: number): (Trozo, number) -> CFrame
 	return function(t: Trozo, s: number): CFrame
 		local pos = t.cf.Position + t.v * s - Vector3.new(0, gravedad * s * s / 2, 0)
-		local suelo = math.min(t.p.Size.X, t.p.Size.Y, t.p.Size.Z) / 2
+		local piso = Relieve.tapa(pos.X, pos.Z)
+		local suelo = piso + math.min(t.p.Size.X, t.p.Size.Y, t.p.Size.Z) / 2
 		local quieto = pos.Y < suelo
 		if quieto then
 			pos = Vector3.new(pos.X, suelo, pos.Z)
 		end
-		local g = t.giro * math.min(s, if quieto then math.sqrt(math.max(0, 2 * t.cf.Y / gravedad)) + 0.1 else s)
+		local g = t.giro * math.min(s, if quieto then math.sqrt(math.max(0, 2 * (t.cf.Y - piso) / gravedad)) + 0.1 else s)
 		return CFrame.new(pos) * CFrame.Angles(g.X, g.Y, g.Z) * t.cf.Rotation
 	end
 end
@@ -403,7 +405,7 @@ local function romper(c: Cuerpo, familia: string)
 	local estilo = ESTILO[familia] or "golpe"
 	local raiz, k = c.cf.Position, c.escala
 	local centro = raiz
-	local pie = Vector3.new(raiz.X, 0.3, raiz.Z)
+	local pie = Vector3.new(raiz.X, Relieve.tapa(raiz.X, raiz.Z) + 0.3, raiz.Z)
 	local jefe = c.barra == nil
 	local trozos: { Trozo } = {}
 	for i, h in c.huesos do
@@ -695,7 +697,9 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 		return
 	end
 	if actor then
-		Actores.paso(actor, c.cf, math.max(0, c.cf.Y - c.piso), velocidad, dt, partes, cfs)
+		local loma = Relieve.letra(c.cf.X, c.cf.Z) ~= nil -- en la selva el piso cambia: bajar un escalón no es ir volando
+		local arriba = c.cf.Y - c.medio - (if loma then Relieve.piso(c.cf.X, c.cf.Z) else c.piso)
+		Actores.paso(actor, c.cf, if loma and arriba < 2.4 then 0 else math.max(0, arriba), velocidad, dt, partes, cfs)
 		local estela = c.estela
 		if estela then
 			local corta = actor.reloj > actor.pega and actor.reloj < actor.hasta

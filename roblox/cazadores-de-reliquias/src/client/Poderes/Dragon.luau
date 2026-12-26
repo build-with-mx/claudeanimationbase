@@ -96,14 +96,14 @@ Dragon.ataques = {
 		local lado = derecha(d.dir)
 		for i = 1, n do -- los zarpazos del camino, a un lado y al otro
 			task.delay(0.03 + i / n * 0.12, function()
-				local p = s + d.dir * (d.largo * (i - 0.2) / n) + lado * (if i % 2 == 0 then 4.5 else -4.5)
+				local p = Vfx.suelo(s + d.dir * (d.largo * (i - 0.2) / n) + lado * (if i % 2 == 0 then 4.5 else -4.5))
 				E.huella(p, 3.4, 1.3)
 				nubes(p + ARRIBA * 1.5, lado * (if i % 2 == 0 then 1 else -1) + ARRIBA, 1, 10, 2.6)
 			end)
 		end
 		task.wait(0.1)
 		local q = Vfx.suelo(fin)
-		local p = q + d.dir * (d.radio * 0.6 + 10)
+		local p = Vfx.suelo(q + d.dir * (d.radio * 0.6 + 10))
 		mordida(p + ARRIBA * 9, d.radio * 4.6 + d.rework * 2, function() -- fauces del ancho de media pantalla
 			E.muralla(p + d.dir * 7, d.dir, d.radio * 2.6, 16 + d.rework * 2, 5, 0.8)
 			E.onda(q, d.radio * 1.3, 0.5)
@@ -164,7 +164,7 @@ Dragon.ataques = {
 		local costado = V(-d.dir.Z, 0, d.dir.X)
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
 		local alto = 32 + d.rework
-		local sitio = s + d.dir * 35 + costado * lado * 5 -- detrás del blanco, casi al centro
+		local sitio = Vfx.suelo(s + d.dir * 35 + costado * lado * 5) -- detrás del blanco, casi al centro
 		local mira = (-d.dir - costado * lado * 0.3).Unit -- de frente, apenas girado: el cuello viene a la cámara y las alas quedan detrás
 		local sale = 0.24
 		local vivo = Espiritu.llama("JefeDragon", {
@@ -258,7 +258,7 @@ function Dragon.proyectil(p: BasePart, _tam: number, rework: number, c1: Color3,
 			if desde > 9 then
 				desde = 0
 				local q = cf.Position + lado * azar:NextNumber(-4, 4)
-				if q.Y < 9 then
+				if q.Y - Vfx.suelo(q).Y < 9 then
 					E.huella(Vfx.suelo(q), 4 * k, 1.2)
 				end
 			end

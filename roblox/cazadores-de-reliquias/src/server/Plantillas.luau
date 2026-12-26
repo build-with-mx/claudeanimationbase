@@ -30,7 +30,7 @@ local CHICOS: { [string]: { cuerpo: number, arma: Arma? } } = {
 -- Juegos de piezas sueltas y cuánto crecen respecto a como se esculpieron: los riscos se hacen chicos para no gastar triángulos,
 -- las armas grandes para que tengan más detalle. Los últimos son las formas de los ataques (client/Vfx).
 local JUEGOS: { [string]: number } = {
-	Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Fundicion = 1, Nido = 1, Abismo = 1, Cima = 1, Atrio = 1, Armas = 0.5, Equipo = 0.5,
+	Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Selva = 1, Hitos = 2, Rio = 1, Fundicion = 1, Nido = 1, Abismo = 1, Cima = 1, Atrio = 1, Armas = 0.5, Equipo = 0.5,
 	Hielo = 1, Golpe = 1, Escombros = 1, PoderAlas = 1, PoderColoso = 1, PoderCosmos = 1, PoderDivino = 1, PoderDragon = 1, PoderFaraon = 1, PoderFenix = 1, PoderFuego = 1, PoderJade = 1, PoderLuz = 1, PoderMar = 1,
 	PoderRayo = 1, PoderRoca = 1, PoderSegador = 1, PoderSombra = 1,
 }

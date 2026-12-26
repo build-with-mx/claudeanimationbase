@@ -2,6 +2,7 @@
 -- Lo escribe herramientas/canciones.py; no se edita a mano. En qué segundos se repite cada canción propia (ver Canciones).
 return {
 	Caida = { dura = 3.935 }, -- 52642eb9e73e27fd
+	Cascada = { dura = 9 }, -- 68bd019397cda737
 	JefeAlba = { dura = 144.816, bucle = { 11.52, 72.96 }, furia = { entra = 74.112, bucle = { 83.576, 141.816 } } }, -- c5fa8069248ccd06
 	JefeAutomata = { dura = 132.585, bucle = { 10.8267, 66.5067 }, furia = { entra = 67.6114, bucle = { 76.4648, 129.5848 } } }, -- 19498627e47f8946
 	JefeDios = { dura = 148.177, bucle = { 10.92, 69.16 }, furia = { entra = 70.2975, bucle = { 78.6175, 145.1775 } } }, -- 9bb717da5f7548e1

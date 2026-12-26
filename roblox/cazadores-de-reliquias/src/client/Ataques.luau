@@ -9,6 +9,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
@@ -22,10 +23,10 @@ local ARRIBA = Vector3.new(0, 1, 0)
 local Ataques = {}
 
 -- ===== Avisos en el piso =====
--- Aquí va a caer algo: se llena desde el centro y termina justo en el golpe.
+-- Aquí va a caer algo: se llena desde el centro y termina justo en el golpe. Va a la altura de lo más alto que toque, para que se vea completo.
 function Ataques.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
 	local c = color or ROJO
-	local en = CFrame.new(pos.X, 0.42, pos.Z)
+	local en = CFrame.new(pos.X, Relieve.cima(pos.X, pos.Z, radio) + 0.42, pos.Z)
 	local fondo, mide = Vfx.plato(radio)
 	local crece = Vfx.plato(radio)
 	local k = radio / mide
@@ -46,8 +47,9 @@ function Ataques.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
 	end)
 end
 function Ataques.avisoLinea(pos: Vector3, dir: Vector3, largo: number, ancho: number, t: number)
-	local suelo = Vector3.new(pos.X, 0.42, pos.Z)
-	local cf = CFrame.lookAt(suelo + dir * largo / 2, suelo + dir * largo)
+	local medio = pos + dir * largo / 2
+	local centro = Vector3.new(medio.X, Relieve.cima(medio.X, medio.Z, largo / 2) + 0.42, medio.Z)
+	local cf = CFrame.lookAt(centro, centro + dir)
 	local p = parte(BLOQUE, Vector3.new(ancho, 0.15, largo), cf, ROJO, NEON, 0.8)
 	animar(p, t, { Transparency = 0.45 })
 	Debris:AddItem(p, t)
@@ -104,7 +106,7 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 	local suyo = Poderes.de(familia)
 	if suyo then
 		local c1, c2 = colores(familia, rareza)
-		local suelo = Vector3.new(pos.X, 0.6, pos.Z)
+		local suelo = Vfx.suelo(pos) + ARRIBA * 0.6
 		Cine.impacto(suelo, c1)
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
 		Vfx.piso("FxOndas", suelo, 2, Config.Reliquia.RadioRemate, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
@@ -135,7 +137,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	local fuerte = combo == Config.Combo.Golpes
 	local crece = if fuerte then Config.Combo.Area else 1
 	local d: Vfx.Datos = {
-		pos = pos, dir = dir, punto = Vector3.new(punto.X, 0.5, punto.Z), largo = largo, color = color, color2 = color2,
+		pos = pos, dir = dir, punto = Vfx.suelo(punto) + ARRIBA * 0.5, largo = largo, color = color, color2 = color2,
 		radio = h.radio * crece, alcance = if h.forma == "cono" then h.alcance * crece else h.alcance, quien = quien, rework = rework, combo = combo or 1,
 	}
 	if rework > 0 and indice > 1 then -- despierta: su sello bajo los pies
@@ -151,7 +153,7 @@ end
 
 -- ===== Proyectiles =====
 -- `cuerpo` es una pieza invisible con luz que viaja; lo que se ve lo mueve su familia.
-type Vuelo = { cuerpo: BasePart, dir: Vector3, velocidad: number, queda: number, giro: number, suyo: Poderes.Vuelo }
+type Vuelo = { cuerpo: BasePart, va: Relieve.Vuelo, dir: Vector3, velocidad: number, queda: number, giro: number, suyo: Poderes.Vuelo }
 local vuelos: { [number]: Vuelo } = {}
 
 -- Bola de luz, para lo que no tiene forma propia.
@@ -175,7 +177,7 @@ function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vecto
 	Vfx.talla = if deEnemigo then 0.55 else 1 -- viene hacia ti: del tamaño del de un jugador taparía la pantalla
 	local dibujo = if forma then forma(base, tam, rework, f.color, f.color2, combo) else bola(base, tam, f.color, f.color2)
 	Vfx.talla = 1
-	vuelos[id] = { cuerpo = base, dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, suyo = dibujo }
+	vuelos[id] = { cuerpo = base, va = Relieve.despega(pos), dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, suyo = dibujo }
 end
 
 function Ataques.terminar(id: number)
@@ -198,7 +200,7 @@ function Ataques.iniciar()
 			local avance = v.velocidad * dt
 			v.queda -= avance
 			v.giro += dt * 14
-			local pos = v.cuerpo.Position + v.dir * avance
+			local pos = Relieve.vuela(v.va, v.dir, avance)
 			local cf = CFrame.lookAt(pos, pos + v.dir)
 			v.cuerpo.CFrame = cf
 			v.suyo.mueve(cf, v.giro, avance)

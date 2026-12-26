@@ -71,14 +71,14 @@ Hielo.ataques = {
 		for i = 1, n do
 			local f = i / n
 			local zig = if i % 2 == 0 then 1 else -1 -- va y viene de lado a lado: así se ve entera desde atrás
-			local p = s + d.dir * d.alcance * (0.1 + 0.84 * f) + lado * zig * d.radio * (if i == n then 0 else 0.62)
+			local p = Vfx.suelo(s + d.dir * d.alcance * (0.1 + 0.84 * f) + lado * zig * d.radio * (if i == n then 0 else 0.62))
 			local alto = (10 + 16 * f) * (1 + d.rework * 0.08)
 			E.columna(p, alto, 0.95 + f * 0.2)
 			if i % 2 == 0 then
 				E.huella(s + d.dir * d.alcance * (0.02 + 0.84 * f), d.radio * 1.7, 2)
 				E.bocanadas(p + ARRIBA * 2, ARRIBA + d.dir, 3, 24, 60, 3 + f * 2, 0.8)
 				for _, k in { -1, 1 } do -- a los lados quedan racimos esculpidos
-					Vfx.brota(if i > 3 then "RacimoB" else "RacimoC", CFrame.new(s + d.dir * d.alcance * (0.84 * f) + lado * k * d.radio) * A(0, azar:NextNumber(0, 6), 0), (0.9 + f * 0.4 + d.rework * 0.1) * ancho, { queda = 0.8, color = NIEVE, brillo = FRIO, pedazos = PEDAZOS })
+					Vfx.brota(if i > 3 then "RacimoB" else "RacimoC", CFrame.new(Vfx.suelo(s + d.dir * d.alcance * (0.84 * f) + lado * k * d.radio)) * A(0, azar:NextNumber(0, 6), 0), (0.9 + f * 0.4 + d.rework * 0.1) * ancho, { queda = 0.8, color = NIEVE, brillo = FRIO, pedazos = PEDAZOS })
 				end
 			end
 			if d.rework > 0 and i % 2 == 1 then -- despierta: la ola se ensancha
@@ -87,7 +87,7 @@ Hielo.ataques = {
 			sonido("chasquido", p, 1.7 - i * 0.14, 0.5)
 			task.wait(0.028)
 		end
-		local fin = s + d.dir * d.alcance * 0.96
+		local fin = Vfx.suelo(s + d.dir * d.alcance * 0.96)
 		Vfx.halo(fin + ARRIBA * 8, 30, AZUL, 0.4, 1.3)
 		E.onda(fin, 11 * ancho, 0.5)
 		-- la ola remata: un carámbano enorme cae donde acaba y deja su racimo
@@ -114,7 +114,7 @@ Hielo.ataques = {
 		local n = 4
 		for i = 1, n do
 			task.delay(i * 0.04, function()
-				local p = s + d.dir * (d.largo * (i - 0.4) / n)
+				local p = Vfx.suelo(s + d.dir * (d.largo * (i - 0.4) / n))
 				E.huella(p, 6.5, 2.2)
 				E.bocanadas(p + ARRIBA, ARRIBA - d.dir * 0.4, 2, 14, 50, 3.2, 0.7)
 				for _, k in { -1, 1 } do
@@ -151,7 +151,7 @@ Hielo.ataques = {
 		-- derecho y de frente, detrás del blanco: sale del piso con las aletas en abanico y con el último golpe se echa a morder
 		local alto = (26 + d.rework) * k
 		local sale, ultimo = 0.35, 0.4 + 5 * 0.4
-		local pie = s + d.dir * 6 * k
+		local pie = Vfx.suelo(s + d.dir * 6 * k)
 		local sierpe = Espiritu.llama("JefeLeviatan", {
 			alto = alto, dura = ultimo + 0.9, color = AZUL, claro = NIEVE, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", sale }, { 1.15, "alerta", 0.3 }, { ultimo - 0.4, "mordida", 0.4 } },

@@ -29,6 +29,7 @@ Canciones.Todas = {
 	Reliquia = {}, -- …al sacar algo muy raro
 	Nivel = {},
 	Caida = {},
+	Cascada = {}, -- no es canción: el ruido del agua del acueducto, en su lugar (client/Selva)
 } :: { [string]: Cancion }
 for nombre, t in Partituras do
 	local c: Cancion = Canciones.Todas[nombre] or {}

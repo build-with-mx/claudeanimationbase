@@ -80,7 +80,7 @@ Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau
 | Zona | Dónde | Qué hay |
 |---|---|---|
 | 🏛️ Refugio | Centro | Zona segura: Cofre del Elegido, forja y altar de los poderes |
-| 🌿 Ruinas olvidadas | Norte | Centinelas, espíritus, cofres comunes y raros |
+| 🌿 Ruinas olvidadas | Norte: una selva con lomas, un río, un acueducto roto y una ceiba gigante | Doce campamentos, cofres comunes y raros |
 | 🗿 Templo hundido | Final de las ruinas | Guardián de Piedra (nivel 5) |
 | 💀 Tumba del Faraón | Oeste de las ruinas | Faraón Maldito (nivel 12) |
 | ⚙️ La Fundición Hundida | Bajo tierra: se baja en el elevador que está junto a un brazo de máquina medio enterrado, entre el refugio y las ruinas (X 142, Z −86) | Autómata en Ruinas (nivel 16) |
@@ -92,6 +92,17 @@ Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau
 | ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
+
+### La selva
+
+Las ruinas del norte tienen terreno de verdad: **lomas en escalones** que se suben caminando, un **río** que se cruza por dos puentes o a pie (te llega a las rodillas y salpica), una **cascada** que cae del acueducto roto, una pirámide con escalinata y una ceiba hueca. Cada campamento tiene su propio rincón: torres de vigía, cárcel, barricadas, un círculo de piedras, un jardín de momias, un pantano…
+
+- El terreno se decide en `modelos/relieve.py`, que lo escribe en `src/shared/RelieveDatos.luau`; `src/shared/Relieve.luau` le dice a los demás qué tan alto está el piso en cada punto. `src/server/EscenarioSelva.luau` pone lo que choca y `src/client/Selva.luau` lo que sólo se ve: orillas de pasto, plantas, el agua que corre, los pájaros.
+- **Las peleas siguen al terreno**: los golpes, los avisos en el piso y lo que se avienta suben y bajan con las lomas, los enemigos trepan los escalones y donde hay un campamento el piso es parejo.
+- Las copas de los árboles que quedan entre la cámara y tú se vuelven transparentes.
+- Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`); en pantallas táctiles, de entrada crece la mitad.
+
+Lo prueban `pruebas/relieve.luau`, `pruebas/paisaje.luau` y `pruebas/lugares.luau`.
 
 ### La música
 

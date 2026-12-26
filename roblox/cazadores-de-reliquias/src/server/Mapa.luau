@@ -6,6 +6,7 @@ local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Materiales = require(Compartido:WaitForChild("Materiales"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Obra = require(script.Parent.Obra)
 local Campamentos = require(script.Parent.Campamentos)
 local EscenarioAlba = require(script.Parent.EscenarioAlba)
@@ -14,6 +15,7 @@ local EscenarioNido = require(script.Parent.EscenarioNido)
 local EscenarioAbismo = require(script.Parent.EscenarioAbismo)
 local EscenarioCima = require(script.Parent.EscenarioCima)
 local EscenarioAtrio = require(script.Parent.EscenarioAtrio)
+local EscenarioSelva = require(script.Parent.EscenarioSelva)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
@@ -21,7 +23,8 @@ local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
 export type Cofre = { id: string, tipo: string, parte: BasePart }
 export type Puerta = { entra: BasePart, vuelta: CFrame, sale: BasePart, llegada: CFrame }
 export type Datos = {
-	carpeta: Folder, cofres: { Cofre }, enemigos: { { tipo: string, pos: Vector3 } },
+	carpeta: Folder, lomas: Folder, -- las paredes, y el piso de la selva
+	cofres: { Cofre }, enemigos: { { tipo: string, pos: Vector3 } },
 	altar: Vector3, escondidas: { [string]: BasePart },
 	guaridas: { [string]: EscenarioAlba.Guarida }, -- de cada arma escondida que hay que vencer: dónde se pelea
 	puertas: { [string]: Puerta }, -- por dónde se va y se regresa de los lugares apartados, por el clima de su zona
@@ -134,7 +137,7 @@ end
 local cofres: { Cofre } = {}
 local function cofre(id: string, tipo: string, x: number, z: number, piso: number?, mira: Vector3?)
 	local alto = 3.6
-	local pos = Vector3.new(x, (piso or 0) + alto / 2, z)
+	local pos = Vector3.new(x, (piso or Relieve.piso(x, z)) + alto / 2, z)
 	local meta = mira or Vector3.new(0, 0, if z < 0 then z + 40 else z - 40)
 	local parte = pieza(if tipo == "Elegido" then "CofreElegido" else "Cofre", Vector3.new(6, alto, 4), CFrame.lookAt(pos, Vector3.new(meta.X, pos.Y, meta.Z)), Config.Cofres[tipo].color, Enum.Material.Wood)
 	parte.Transparency = 1
@@ -404,14 +407,15 @@ local function primerCazador(base: CFrame)
 	luz(hoja, brillo, 26, 1.5)
 end
 
--- Restos de colosos: se ven de lejos y sirven para ubicarse. Van en los huecos que quedaron, sin mover nada de lo demás.
+-- Restos de colosos: se ven de lejos y sirven para ubicarse.
 local function colosos()
 	local L = Enum.Material.Limestone
 	for _, d in { -- cuál, dónde, y hacia dónde mira
-		{ "Cabeza", 38, -298, 0, -262 }, { "Mano", -62, -370, -8, -352 }, { "ArcoRoto", -122, -226, -122, -260 }, { "ArcoRoto", 98, -350, 60, -330 },
+		{ "Cabeza", 38, -298, 0, -262 }, { "Mano", -62, -372, -8, -352 }, { "ArcoRoto", -122, -226, -122, -260 }, { "ArcoRoto", 112, -356, 60, -330 },
 		{ "Cabeza", 142, 234, 70, 210 }, { "Mano", -146, 254, -70, 262 }, { "ArcoRoto", 2, 414, 0, 360 },
 	} :: { { any } } do
-		local cf = CFrame.lookAt(Vector3.new(d[2], 0, d[3]), Vector3.new(d[4], 0, d[5]))
+		local y = Relieve.piso(d[2], d[3]) -- el arco del río nace en su fondo
+		local cf = CFrame.lookAt(Vector3.new(d[2], y, d[3]), Vector3.new(d[4], y, d[5]))
 		local color = if d[3] > 100 then QUEMADA else ARENISCA
 		Obra.traje(d[1], cf, Vector3.one, nil, function()
 			if d[1] == "Cabeza" then
@@ -469,7 +473,13 @@ function Mapa.construir(): Datos
 	luces()
 
 	-- Suelos. Casi a la misma altura para que pelear sea limpio, pero con 0.05 entre uno y otro: si no, parpadean.
-	pieza("Suelo", Vector3.new(440, 4, 1160), CFrame.new(0, -2.05, -90), Color3.fromRGB(142, 138, 88), Enum.Material.Grass)
+	local pasto = Color3.fromRGB(120, 140, 80)
+	pieza("Suelo", Vector3.new(440, 4, 570), CFrame.new(0, -2.05, 205), pasto, Enum.Material.Grass)
+	for _, lado in { -1, 1 } do -- al pie de los acantilados
+		pieza("Suelo", Vector3.new(20, 4, 590), CFrame.new(lado * 210, -2.05, -375), pasto, Enum.Material.Grass)
+	end
+	pieza("Suelo", Vector3.new(400, 4, 10), CFrame.new(0, -2.05, -665), pasto, Enum.Material.Grass)
+	local lomas = EscenarioSelva.construir(f)
 	suelo(Config.Pueblo, ARENISCA, Enum.Material.Sandstone, 0)
 	suelo(Config.ZonaRoja, Materiales.lava(QUEMADA), Enum.Material.CrackedLava, 0)
 	pieza("Camino", Vector3.new(18, 4, 400), CFrame.new(0, -1.95, -280), ARENISCA, Enum.Material.Cobblestone)
@@ -565,8 +575,8 @@ function Mapa.construir(): Datos
 	end)
 
 	-- ===== Lo que no se debe tapar =====
-	local comunes = { { -60, -130 }, { 85, -165 }, { -140, -205 }, { 130, -250 }, { -45, -275 }, { 60, -345 }, { -150, -360 }, { 150, -420 } }
-	local raros = { { -170, -130 }, { 175, -330 }, { -100, -450 } }
+	local comunes = { { -81, -118 }, { 85, -165 }, { -144, -194 }, { 130, -250 }, { -45, -275 }, { 60, -345 }, { -150, -360 }, { 150, -420 } } -- el primero, en la cueva de la ceiba
+	local raros = { { -174, -130 }, { 175, -330 } } -- el tercero está en la punta de la pirámide
 	local enemigos = Campamentos.construir()
 	for _, tipo in Config.OrdenJefes do
 		local jefe = Config.Enemigos[tipo].jefe
@@ -581,19 +591,21 @@ function Mapa.construir(): Datos
 		end
 	end
 	for i, c in comunes do
-		cofre("comun" .. i, "Comun", c[1], c[2])
+		cofre("comun" .. i, "Comun", c[1], c[2], nil, if i == 1 then Vector3.new(0, 0, c[2]) else nil)
 	end
 	for i, c in raros do
 		cofre("raro" .. i, "Raro", c[1], c[2])
 	end
+	local cima = EscenarioSelva.PIRAMIDE.Position
+	cofre("raro3", "Raro", cima.X, cima.Z, 16, Vector3.new(0, 0, cima.Z))
 
-	-- ===== Ruinas y zona roja: piezas al azar (siempre iguales, semilla fija) =====
+	-- ===== Zona roja: piezas al azar (siempre iguales, semilla fija) =====
 	local function sembrar(cuantos: number, z0: number, z1: number, color: Color3, vivo: boolean)
 		local puestos, intentos = 0, 0
 		while puestos < cuantos and intentos < 600 do
 			intentos += 1
 			local p = Vector3.new(azar:NextNumber(-185, 185), 0, azar:NextNumber(z0, z1))
-			local libre = math.abs(p.X) > 22 and math.abs(p.Z + 260) > 24 and (p - COLISEO).Magnitude > RADIO_COLISEO + 34
+			local libre = math.abs(p.X) > 22 and (p - COLISEO).Magnitude > RADIO_COLISEO + 34
 			for _, q in libres do
 				libre = libre and (q - p).Magnitude > 22
 			end
@@ -620,8 +632,7 @@ function Mapa.construir(): Datos
 			end
 		end
 	end
-	sembrar(46, -470, -105, PIEDRA, true)
-	for z = -120, -460, -68 do
+	for _, z in { -120, -188, -256, -392, -460 } do -- las del puente las lleva él
 		antorcha(-13, z, Color3.fromRGB(255, 170, 70))
 		antorcha(13, z, Color3.fromRGB(255, 170, 70))
 	end
@@ -677,7 +688,7 @@ function Mapa.construir(): Datos
 	f:SetAttribute("Cofres", #cofres) -- para que cada cliente sepa cuándo ya le llegaron todos
 	f:SetAttribute("Trajes", Obra.trajes())
 	return {
-		carpeta = f, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba },
+		carpeta = f, lomas = lomas, cofres = cofres, enemigos = enemigos, altar = ALTAR, escondidas = escondidas, guaridas = { Alba = alba },
 		puertas = puertas,
 	}
 end

@@ -85,7 +85,7 @@ def ficha(tipo: str, d: dict, huella: str) -> str:
             t.append(f"flota = {{ eje = {v(c['eje'])}, gira = {num(c['gira'])}, sube = {num(c['sube'])}, fase = {num(c['fase'])} }}")
         filas.append("\t\t{ " + ", ".join(t) + " },")
     return (f"-- Armado de {tipo} (lo escribe herramientas/modelos.py: no se edita a mano). Modelo {huella}.\n"
-            "local V, C = Vector3.new, Color3.fromHex\n"
+            + ("local V, C = Vector3.new, Color3.fromHex\n" if any(p["luz"] for p in piezas) else "local V = Vector3.new\n") +
             f"return {{\n\talto = {num(alto)},\n\tpiezas = {{\n" + "\n".join(filas) + "\n\t},\n}\n")
 
 

@@ -7,7 +7,9 @@ local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
+local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 
@@ -44,8 +46,9 @@ end
 function Vfx.otroLado(d: Datos): number
 	return if d.combo % 2 == 1 then 1 else -1
 end
+-- El suelo que hay ahí, sea plano, loma o río.
 function Vfx.suelo(p: Vector3): Vector3
-	return V(p.X, 0, p.Z)
+	return V(p.X, Relieve.tapa(p.X, p.Z), p.Z)
 end
 -- Marco que apunta su lado de arriba hacia `dir`: así salen los emisores y quedan de frente los aros que lo rodean.
 function Vfx.hacia(p: Vector3, dir: Vector3): CFrame
@@ -392,7 +395,7 @@ function Vfx.vuelan(nombres: { string }, pos: Vector3, cuantos: number, radio: n
 		end
 		table.insert(lista, { trozos = trozos, v = dir * radio * azar:NextNumber(0.9, 1.9) / t, eje = azar:NextUnitVector(), rapido = azar:NextNumber(5, 14), k = k })
 	end
-	local g, piso = o.cae or 60, o.piso or 0.3
+	local g, piso = o.cae or 60, Vfx.suelo(pos).Y + (o.piso or 0.3)
 	durante(t, function(f)
 		local s = f * t
 		for _, x in lista do
@@ -698,7 +701,7 @@ function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Es
 		return nada
 	end
 	local p, crece = x.p, o.crece
-	local base = CFrame.new(pos.X, 0.5, pos.Z) * A(0, math.rad(o.giro or 0), 0)
+	local base = CFrame.new(Vfx.suelo(pos) + ARRIBA * 0.5) * A(0, math.rad(o.giro or 0), 0)
 	g.Brightness = o.brillo or 1.25
 	return pasar(x, id, info, t, { alfa = o.alfa, ritmo = o.ritmo, veces = o.veces, color = o.color, espejo = o.espejo }, function(f)
 		local k = radio * 2 * if crece then enCurva(crece, f) else 1
@@ -869,7 +872,7 @@ function Vfx.lamina(que: string, cf: CFrame, r0: number, r1: number, t: number, 
 end
 -- Lo mismo acostado sobre el piso (o a la altura `alto`: un sello en el cielo). `dir` = hacia dónde ve su lado de arriba.
 function Vfx.piso(que: string, pos: Vector3, r0: number, r1: number, t: number, color: Color3, op: Piso?, dir: Vector3?)
-	local centro = V(pos.X, op and op.alto or 0.5, pos.Z)
+	local centro = Vfx.suelo(pos) + ARRIBA * (op and op.alto or 0.5)
 	Vfx.lamina(que, if dir then CFrame.lookAt(centro, centro + dir) else CFrame.new(centro), r0, r1, t, color, op)
 end
 

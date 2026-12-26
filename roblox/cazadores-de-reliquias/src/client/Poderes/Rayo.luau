@@ -39,6 +39,7 @@ end
 -- El rayo: viene de más arriba de la pantalla, truena y deja su marca. `k` = qué tan grande es lo que hace abajo; `solo` = sin aro ni
 -- quemadura (cuando además revienta, los pone el reventón).
 local function cae(s: Vector3, alto: number, k: number, t: number, z: number?, solo: boolean?)
+	s = Vfx.suelo(s)
 	Vfx.halo(s + ARRIBA * 5 * k, 24 * k, VIOLETA, t * 0.7, 1.4)
 	Vfx.dibujo("EstRayoCae", s + ARRIBA * 0.3, alto, t, { pie = true, z = z or 0.5, espejo = azar:NextNumber() < 0.5, brillo = 1.1 })
 	if not solo then
@@ -104,7 +105,7 @@ Rayo.ataques = {
 			local a = azar:NextNumber(0, 6) + i * 3.1
 			task.delay(0.12 + i * 0.12, function()
 				cae(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8, 26, k * 0.62, 0.5)
-				Vfx.brota("RayoB", CFrame.new(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8), 0.6 * k, { entra = 0.05, queda = 0.25, calor = 0, color = LILA })
+				Vfx.brota("RayoB", CFrame.new(Vfx.suelo(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8)), 0.6 * k, { entra = 0.05, queda = 0.25, calor = 0, color = LILA })
 			end)
 		end
 		task.wait(0.3)
@@ -125,7 +126,7 @@ Rayo.ataques = {
 		local n = 5
 		for i = 1, n do
 			task.delay(i * 0.034, function()
-				local p = s + d.dir * (d.largo * (i - 0.1) / n)
+				local p = Vfx.suelo(s + d.dir * (d.largo * (i - 0.1) / n))
 				local zig = if i % 2 == 0 then 1 else -1
 				E.huella(p, 6, 2)
 				E.columna(p + lado * zig * azar:NextNumber(4.6, 6), 5.5 + i + d.rework, 0.55)
@@ -163,7 +164,7 @@ Rayo.ataques = {
 		Vfx.alumbra(s + ARRIBA * 14, 56, NOCHE, 4, 2.5)
 		-- el Autómata cae enfrente, de cara a quien lo llamó, y baja los rayos con los puños
 		local alto = 23 + d.rework -- más alto se le sale la cabeza de la pantalla
-		local pie = s + d.dir * 27
+		local pie = Vfx.suelo(s + d.dir * 27)
 		local llega = 0.4
 		E.pasillo(d.pos + d.dir * 3, pie - d.dir * 4, 0.4, 13, 2.3)
 		local automata = Espiritu.llama("JefeAutomata", {
@@ -193,7 +194,7 @@ Rayo.ataques = {
 		local primero = azar:NextInteger(1, 4)
 		for golpe = 1, 4 do
 			local a = a0 + donde[(golpe + primero) % 4 + 1] + azar:NextNumber(-0.2, 0.2)
-			local p = s + V(math.cos(a), 0, math.sin(a)) * r * 0.8
+			local p = Vfx.suelo(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8)
 			local encima = pegado(p, s)
 			if encima then -- junto a la cámara un rayo taparía todo: sólo su marca en el piso
 				E.huella(p, 6, 1.2)
@@ -209,7 +210,7 @@ Rayo.ataques = {
 			for i = 1, d.rework do -- despierta: más rayos menores
 				local b = a0 + donde[(golpe + primero + i) % 4 + 1] * 0.6 + azar:NextNumber(-0.2, 0.2)
 				task.delay(0.12 * i, function()
-					local q = s + V(math.cos(b), 0, math.sin(b)) * r * 0.9
+					local q = Vfx.suelo(s + V(math.cos(b), 0, math.sin(b)) * r * 0.9)
 					if pegado(q, s) then
 						E.huella(q, 4.5, 1)
 					else

@@ -401,7 +401,7 @@ rayos.FilterType = Enum.RaycastFilterType.Include
 local function toma(desde: Vector3, mira: Vector3): CFrame
 	local mapa = workspace:FindFirstChild("Mapa")
 	if mapa then
-		rayos.FilterDescendantsInstances = { mapa }
+		rayos.FilterDescendantsInstances = { mapa, workspace:FindFirstChild("Lomas") or mapa }
 		local choque = workspace:Raycast(mira, desde - mira, rayos)
 		if choque then
 			desde = choque.Position + (mira - choque.Position).Unit * 0.8

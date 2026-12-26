@@ -16,7 +16,7 @@ local Pruebas = require(script.Pruebas)
 
 Plantillas.iniciar() -- los cuerpos llegan mientras se levanta el mundo
 local mapa = Mapa.construir()
-Combate.iniciar(mapa.carpeta)
+Combate.iniciar(mapa.carpeta, mapa.lomas)
 Cofres.iniciar(mapa)
 Cortinas.iniciar()
 Enemigos.iniciar(mapa)

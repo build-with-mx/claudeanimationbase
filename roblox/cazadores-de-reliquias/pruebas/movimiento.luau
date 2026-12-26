@@ -191,16 +191,14 @@ M.avanzar(P.Espera)
 e.energia = 100
 M.remoto(j, "PasoVeloz", raiz(j).Position - d * 500) M.avanzar(0.3)
 revisar("Pedir algo lejísimos sólo llega hasta su alcance", plano(raiz(j).Position - aqui).Magnitude < P.Alcance + 5 and plano(raiz(j).Position - aqui).Magnitude > 20, string.format("%.1f studs", plano(raiz(j).Position - aqui).Magnitude))
--- contra una pared: la primera que haya a 10–15 pasos de un claro de las ruinas
+-- contra una pared: una de las piedras grabadas de la selva, a 12 pasos y con el camino libre
 local desde, hacia
-for x = -180, 180, 12 do
-	for z = -450, -120, 12 do
-		for a = 0, 315, 45 do
-			local q, w = v3(x, 4.5, z), v3(math.sin(math.rad(a)), 0, math.cos(math.rad(a)))
-			local c = not desde and M.workspace:Raycast(q, w * 15, C.rayos)
-			if c and c.Instance.Name == "Muro" and math.abs(c.Normal.Y) < 0.1 and c.Normal:Dot(w) < -0.8 and (c.Position - q).Magnitude > 10
-				and M.workspace:Raycast(q, v3(0, -6, 0), C.rayos).Instance.Name == "Suelo" then desde, hacia = q, w end
-		end
+for _, x in M.workspace.Mapa:GetChildren() do
+	for _, k in if x.Name == "Estela" and not desde then { 1, -1 } else {} do
+		local w = x.CFrame.LookVector * k
+		local q = v3(x.Position.X, 4.5, x.Position.Z) - w * (x.Size.Z / 2 + 12)
+		local c = M.workspace:Raycast(q, w * 15, C.rayos)
+		if c and c.Instance == x and tierra(q.X, q.Z) == 0 and tierra(q.X + w.X * 6, q.Z + w.Z * 6) == 0 then desde, hacia = q, w break end
 	end
 end
 if not desde then

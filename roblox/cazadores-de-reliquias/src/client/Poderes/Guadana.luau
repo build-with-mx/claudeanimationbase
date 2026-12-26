@@ -264,7 +264,7 @@ Guadana.ataques = {
 				local fase = azar:NextNumber(0, 6)
 				for i = 1, 3 + d.rework * 2 do -- almas que acuden a ella
 					local a = fase + i * 1.3
-					Vfx.dibujo("EstGuadanaQueda", s + V(math.cos(a), 0, math.sin(a)) * r * 0.8 + ARRIBA * 2, 4, 0.6, { veces = 16, sube = 9, brillo = BRILLO, crece = { 0.4, 1, 1, 0.5 } })
+					Vfx.dibujo("EstGuadanaQueda", Vfx.suelo(s + V(math.cos(a), 0, math.sin(a)) * r * 0.8) + ARRIBA * 2, 4, 0.6, { veces = 16, sube = 9, brillo = BRILLO, crece = { 0.4, 1, 1, 0.5 } })
 				end
 			end)
 		end

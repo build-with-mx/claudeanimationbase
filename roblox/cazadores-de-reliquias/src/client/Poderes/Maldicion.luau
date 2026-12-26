@@ -86,7 +86,7 @@ Maldicion.ataques = {
 		for i = 1, n do -- remolinos chicos que le dan la vuelta
 			tornado(s, alto * 0.44, dura, function()
 				local a = fase + i / n * math.pi * 2 + (os.clock() - desde) * 2.6
-				return s + V(math.cos(a), 0, math.sin(a)) * r * 0.78 + ARRIBA * 0.4
+				return Vfx.suelo(s + V(math.cos(a), 0, math.sin(a)) * r * 0.78) + ARRIBA * 0.4
 			end)
 		end
 		E.huella(s, r * 0.9, dura + 1)
@@ -99,7 +99,7 @@ Maldicion.ataques = {
 			local fuera = V(math.cos(a), 0, math.sin(a))
 			E.columna(s + fuera * r * 0.62, 11 + d.rework * 1.5, 0.8)
 			-- del otro lado sale una mano esculpida, con la palma hacia el centro
-			Vfx.brota("ManoMomia", CFrame.lookAt(s - fuera * r * 0.7, s), 0.95 + d.rework * 0.1, { entra = 0.12, queda = 0.6, calor = 0, sale = "hunde", color = d.color })
+			Vfx.brota("ManoMomia", CFrame.lookAlong(Vfx.suelo(s - fuera * r * 0.7), fuera), 0.95 + d.rework * 0.1, { entra = 0.12, queda = 0.6, calor = 0, sale = "hunde", color = d.color })
 			if d.rework >= 2 then
 				E.columna(s - fuera * r * 0.62, 11, 0.8)
 			end
@@ -129,13 +129,13 @@ Maldicion.ataques = {
 		local fin = Vfx.suelo(d.pos + d.dir * d.largo)
 		for i = 1, 3 do -- el camino queda maldito
 			task.delay(i * 0.05, function()
-				local p = s + d.dir * (d.largo * (i - 0.5) / 3)
+				local p = Vfx.suelo(s + d.dir * (d.largo * (i - 0.5) / 3))
 				E.huella(p, d.radio * 0.75, 1.3)
 				E.bocanadas(p + ARRIBA * 2, ARRIBA, 2, 10, 50, 3, 0.5)
 			end)
 		end
 		task.wait(0.2)
-		local q = fin + d.dir * 5
+		local q = Vfx.suelo(fin + d.dir * 5)
 		E.golpe(q + ARRIBA * 5, 14 + d.rework * 1.5, 0.6, -1)
 		E.onda(fin, d.radio * 1.6, 0.5)
 		E.huella(q, d.radio * 0.9, 1.6)
@@ -339,10 +339,10 @@ function Maldicion.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: 
 	task.wait(0.16)
 	local lado = derecha(dir)
 	for i, x in { -1, 1, -1.6, 1.6 } do -- las manos sujetan a los lados: la cara queda libre
-		local aqui = s + lado * x * 11 + dir * (if i > 2 then 9 else 2)
+		local aqui = Vfx.suelo(s + lado * x * 11 + dir * (if i > 2 then 9 else 2))
 		task.delay(i * 0.05, E.columna, aqui, 11, 1.25)
 		if i <= 2 then -- y dos de bulto, con la palma hacia el centro
-			Vfx.brota("ManoMomia", CFrame.lookAt(aqui, s), 1.25, { entra = 0.2, queda = 1.2, calor = 0, sale = "hunde", color = c1 })
+			Vfx.brota("ManoMomia", CFrame.lookAt(aqui, V(s.X, aqui.Y, s.Z)), 1.25, { entra = 0.2, queda = 1.2, calor = 0, sale = "hunde", color = c1 })
 		end
 	end
 	local atras, mide = Vfx.encuadra(s + dir * 3 + ARRIBA * 0.4, 32, 2)

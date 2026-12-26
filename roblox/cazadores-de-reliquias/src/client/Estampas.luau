@@ -121,7 +121,7 @@ function Estampas.de(familia: string, trato: Trato)
 		for i = 1, n do
 			local a, r = a0 + i / n * math.pi * 2, radio * azar:NextNumber(0.45, 0.95)
 			task.delay(azar:NextNumber(0, 0.25), function()
-				Vfx.dibujo(`Est{familia}Queda`, s + V(math.cos(a) * r, 0.4, math.sin(a) * r), azar:NextNumber(3.6, 6), t * azar:NextNumber(0.7, 1), { pie = true, crece = { 0.4, 1, 1, 0.9, 0.2 }, espejo = i % 2 == 0, brillo = brillo })
+				Vfx.dibujo(`Est{familia}Queda`, Vfx.suelo(s + V(math.cos(a) * r, 0, math.sin(a) * r)) + ARRIBA * 0.4, azar:NextNumber(3.6, 6), t * azar:NextNumber(0.7, 1), { pie = true, crece = { 0.4, 1, 1, 0.9, 0.2 }, espejo = i % 2 == 0, brillo = brillo })
 			end)
 		end
 	end
@@ -171,7 +171,7 @@ function Estampas.de(familia: string, trato: Trato)
 	-- El golpe grande en el piso: resplandor, reventón, aro, copos y la marca que deja.
 	function E.estalla(s: Vector3, radio: number, c1: Color3, c2: Color3, t: number?)
 		local dura = t or 0.95
-		local p = s + ARRIBA * radio * 0.68
+		local p = V(s.X, math.max(s.Y, Vfx.suelo(s).Y), s.Z) + ARRIBA * radio * 0.68
 		Vfx.halo(p, radio * 4.4, luz, dura * 0.7, 1.5)
 		E.golpe(p, radio * 2.45, dura, radio * 0.45)
 		E.huella(s, radio * 0.95, 2.6)
@@ -184,7 +184,7 @@ function Estampas.de(familia: string, trato: Trato)
 	function E.figura(sufijo: string, s: Vector3, alto: number, t: number, op: Vfx.Estampa?): (Vector3, number)
 		local o: Vfx.Estampa = if op then table.clone(op) else {}
 		local cubre = o.cubre or 1
-		local lugar, mide = Vfx.encuadra(s, alto * cubre)
+		local lugar, mide = Vfx.encuadra(Vfx.suelo(s), alto * cubre)
 		mide /= cubre
 		o.pie, o.brillo = true, o.brillo or brillo
 		Vfx.motas("FxHalo", CFrame.new(lugar + ARRIBA * mide * 0.5), { n = 1, color = luz, tam = { mide, mide * 1.9, mide * 1.7 }, vida = { t * 0.7 }, alfa = { 0.3, 0.45, 1 }, brillo = 1, suma = 1, z = -4 }) -- resplandor, por detrás

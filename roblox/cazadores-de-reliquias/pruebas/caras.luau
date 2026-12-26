@@ -130,7 +130,9 @@ local function partesDe(m)
 	for _, p in m:GetDescendants() do if p:IsA("BasePart") then table.insert(t, p) end end
 	return t
 end
-informe("En el mundo ninguna pieza parpadea contra otra", partesDe(M.workspace.Mapa), 0.035, 0.25)
+local mundo = partesDe(M.workspace.Mapa)
+for _, p in partesDe(M.workspace.Lomas) do table.insert(mundo, p) end -- con el terreno de la selva
+informe("En el mundo ninguna pieza parpadea contra otra", mundo, 0.035, 0.25)
 
 -- armas y poderes, con y sin despertar
 local j = M.entrar("Ana")

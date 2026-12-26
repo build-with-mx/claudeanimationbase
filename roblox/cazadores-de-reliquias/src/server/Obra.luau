@@ -68,6 +68,11 @@ function Obra.pieza(nombre: string, tam: Vector3, cf: CFrame, color: Color3, mat
 	return p
 end
 
+-- Algo que no es un bloque (una escalera de tubos, por ejemplo) va a la misma carpeta.
+function Obra.poner(p: BasePart)
+	p.Parent = carpeta
+end
+
 -- Sólo se ve: ni estorba, ni frena proyectiles, ni gasta física.
 function Obra.adorno(p: Part): Part
 	p.CanCollide = false
