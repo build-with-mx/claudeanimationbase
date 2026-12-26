@@ -24,6 +24,7 @@ Canciones.Todas = {
 	JefeFenix = { respaldo = 1838610029 }, -- Rise From The Ashes
 	JefeLeviatan = { respaldo = 1843013836 }, -- Leviathan
 	JefeDragon = { respaldo = 9047425720 }, -- The Invincible Castle
+	JefeDios = { respaldo = 9043171221 }, -- Battle Divine
 	Victoria = {}, -- tonadas cortas: al vencer a un jefe…
 	Reliquia = {}, -- …al sacar algo muy raro
 	Nivel = {},

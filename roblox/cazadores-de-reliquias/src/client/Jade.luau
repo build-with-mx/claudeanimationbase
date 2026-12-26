@@ -488,9 +488,7 @@ function Jade.fila(d: Pixel.Muro, que: string, cada: number, apuntan: boolean)
 		for _, f in apagan do
 			f()
 		end
-		for _, x in postes do
-			x.p:Destroy()
-		end
+		Pixel.arrancar(postes)
 	end
 	local id = apunta(function()
 		cortado = true
@@ -498,7 +496,7 @@ function Jade.fila(d: Pixel.Muro, que: string, cada: number, apuntan: boolean)
 	end)
 	Dibujo.sonido(if apuntan then "aleteo" else "tajo", d.pos, 0.9, 0.8)
 	local chispa = 0
-	Pixel.animar(function(dt)
+	Pixel.animar(function(dt, partes, cfs)
 		t += dt
 		if cortado or t >= dura then
 			enCamino[id] = nil
@@ -506,9 +504,7 @@ function Jade.fila(d: Pixel.Muro, que: string, cada: number, apuntan: boolean)
 			return false
 		end
 		avance = math.max(0, t - d.aviso) * d.vel
-		for _, x in postes do
-			x.p.CFrame = base * CFrame.new(x.x, d.alto / 2, -avance)
-		end
+		Pixel.plantar(postes, base, -avance, math.max(0, 1 - t / 0.35) ^ 2 * (d.alto + 3), partes, cfs)
 		chispa += dt
 		if chispa > 0.12 and t > d.aviso then
 			chispa = 0

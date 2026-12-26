@@ -996,6 +996,43 @@ local function reptil(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(1, 0.2, 0.4), codo = V(2, 2.1, 0.6), cadera = V(1.3, -1.1, -0.7), rodilla = V(1.3, -1.1, 2), mano = V(3.4, 2, 0.6) }, {}
 end
 
+-- Un dios sentado en el aire: máscara de mármol, disco de sol a la espalda, manto en escalones y seis manos sueltas.
+local function deidad(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
+	local h, pon = taller(m, s)
+	local marmol, sombra, oro, noche, luz, ojo = rgb(214, 206, 190), rgb(168, 158, 142), rgb(214, 160, 62), rgb(38, 46, 78), rgb(255, 242, 184), rgb(127, 232, 255)
+	for k = 0, 2 do -- el torso, una pirámide al revés; el manto, escalones que se abren
+		pon("torso", V(0, 0.9 - k * 0.7, 0), V(2.6 - k * 0.5, 0.7, 1.5 - k * 0.2), if k % 2 == 0 then marmol else sombra, LISO)
+		pon("torso", V(0, -1.5 - k * 0.8, 0.1), V(2.4 + k * 0.8, 0.72, 2.2 + k * 0.7), if k % 2 == 0 then marmol else sombra, LISO)
+		pon("torso", V(0, -1.5 - k * 0.8, -1.02 - k * 0.35), V(0.9, 0.74, 0.12), oro, METAL)
+	end
+	pon("torso", V(0, 0.4, -0.76), V(1, 1, 0.16), noche, LISO)
+	pon("torso", V(0, 0.4, -0.9), V(0.6, 0.6, 0.3), luz, NEON, DIAMANTE)
+	pon("cabeza", V(0, 2.2, -0.2), V(1.7, 1.8, 1.5), marmol, LISO)
+	pon("cabeza", V(0, 2.13, -1), V(1.5, 1.6, 0.16), sombra, LISO)
+	pon("cabeza", V(0, 3.24, -0.2), V(1.9, 0.4, 1.7), oro, METAL)
+	pon("cabeza", V(0, 3.6, -0.2), V(1.1, 0.4, 1), noche, LISO)
+	pon("cabeza", V(0, 1.5, -1.1), V(0.6, 0.14, 0.08), oro, METAL)
+	for k = 0, 3 do -- el disco: losas en rueda detrás de la cabeza
+		pon("torso", V(0, 2.1, 0.9 + k * 0.02), V(4.6, 1.5, 0.2), if k % 2 == 0 then marmol else oro, LISO, gira(0, 0, k * 45))
+	end
+	pon("torso", V(0, 2.1, 1.02), V(2.6, 2.6, 0.24), noche, LISO, gira(0, 0, 45))
+	for _, x in { -1, 1 } do
+		local L = if x == 1 then "D" else "I"
+		pon("cabeza", V(x * 0.36, 2.3, -1.1), V(0.42, 0.16, 0.08), ojo, NEON)
+		for i, y in { 2.6, 0.9, -0.6 } do -- las manos: tres de cada lado
+			local g = if i == 1 then "brazo" elseif i == 2 then "antebrazo" else "pierna"
+			local cx = x * (3.3 + (i % 2) * -0.5)
+			pon(g .. L, V(cx, y, -0.6), V(0.8, 0.9, 0.4), marmol, LISO)
+			pon(g .. L, V(cx, y - 0.66, -0.6), V(0.7, 0.3, 0.5), oro, METAL)
+			for k = -1, 1 do
+				pon(g .. L, V(cx + k * 0.26, y + 0.66, -0.6), V(0.2, 0.6 - math.abs(k) * 0.12, 0.24), marmol, LISO)
+			end
+			pon(g .. L, V(cx, y, -0.84), V(0.34, 0.34, 0.08), ojo, NEON)
+		end
+	end
+	return h, { hombro = V(3, 2.6, -0.6), codo = V(3.3, 0.9, -0.6), cadera = V(2.8, -0.6, -0.6), rodilla = V(2.8, -1.2, -0.6), mano = V(3.3, 0.9, -0.6) }, {}
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -1014,6 +1051,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return serpiente(m, s)
 	elseif tipo == "JefeDragon" then
 		return reptil(m, s)
+	elseif tipo == "JefeDios" then
+		return deidad(m, s)
 	elseif tipo == "Saqueador" then
 		return saqueador(m, s)
 	elseif tipo == "Momia" then

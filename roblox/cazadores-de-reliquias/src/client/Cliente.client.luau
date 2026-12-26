@@ -28,7 +28,9 @@ local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
 local Jade = require(script.Parent:WaitForChild("Jade"))
+local Divino = require(script.Parent:WaitForChild("Divino"))
 local Mar = require(script.Parent:WaitForChild("Mar"))
+local Sellos = require(script.Parent:WaitForChild("Sellos"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
@@ -863,7 +865,19 @@ local VIAJES: { [string]: { color: Color3, sonido: string, tono: number } } = {
 	Pluma = { color = Color3.fromRGB(255, 176, 96), sonido = "propulsor", tono = 0.7 },
 	Marea = { color = Color3.fromRGB(24, 92, 128), sonido = "zambullida", tono = 0.8 },
 	Campana = { color = Color3.fromRGB(214, 206, 255), sonido = "campana", tono = 0.55 },
+	Sellos = { color = Color3.fromRGB(255, 236, 190), sonido = "aparicion", tono = 1 },
 }
+-- Los sellos de la puerta del último jefe (al vencer a cada uno de los otros ocho).
+Sellos.alPrender = function(donde: Vector3, tono: string)
+	Pixel.cubos(donde, 10, Pixel.tono(tono), 14, 0.5, 0.7, { sube = 8 })
+end
+Sellos.alRodar = function(donde: Vector3)
+	Pixel.polvo(donde, 2, 2.4, 5)
+end
+Sellos.alEncender = function(_jefe: string, cuantos: number)
+	local todos = #Config.Sellos
+	Interfaz.avisar(if cuantos >= todos then "Encendiste los ocho sellos: se abrió la puerta al oeste del refugio" else `Se encendió un sello en la puerta al oeste del refugio ({cuantos} de {todos})`, "nivel", "sellos")
+end
 -- Lo que un jefe ya avisó y todavía no pega: si algo lo interrumpe (las campanas del Dragón), se borra.
 local pendientes: { [() -> ()]: number } = {}
 local function pendiente(quita: () -> (), dura: number)
@@ -875,6 +889,7 @@ local function pendiente(quita: () -> (), dura: number)
 	end
 	pendientes[quita] = ahora + dura
 end
+local avisosMirada = 0 -- cuántas veces ya le dijimos qué hacer con la máscara del Dios
 local RECIBIR: { [string]: (any) -> () } = {
 	habilidad = function(d)
 		local quien = personajeDe(d.quien)
@@ -995,7 +1010,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	-- los de los jefes de cuadritos
 	cuadro = function(d)
-		local quita = Pixel.aviso(d.pos, d.medio, d.dur, d.giro)
+		local quita = Pixel.aviso(d.pos, d.medio, d.dur, d.giro, if d.que == "bloque" or d.que == "estrella" then d.color else nil)
 		pendiente(function()
 			quita(nil)
 		end, d.dur)
@@ -1005,6 +1020,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Mar.geiser(d.pos, d.medio, d.dur, d.color)
 		elseif d.que == "columna" then
 			Jade.columna(d)
+		elseif d.que then
+			Divino.cuadro(d)
 		end
 	end,
 	onda = function(d)
@@ -1014,7 +1031,25 @@ local RECIBIR: { [string]: (any) -> () } = {
 		pendiente(Pixel.zona(d.forma, d.dur, d.tono), d.dur)
 		if d.tono == "ABISMO" and d.forma.tipo == "tablero" then
 			Mar.espinas(d.forma, d.dur)
+		elseif d.que then
+			Divino.zona(d)
 		end
+	end,
+	-- los del Dios Olvidado
+	rayo = function(d)
+		pendiente(Divino.rayo(d), d.aviso)
+	end,
+	aspas = Divino.aspas,
+	mirada = function(d)
+		Divino.mirada(d)
+		if avisosMirada < 3 then
+			avisosMirada += 1
+			Interfaz.anunciar({ titulo = "¡No lo mires!", icono = "JefeFaraon", sub = "Dale la espalda a la máscara, o escóndete", color = Color3.fromRGB(255, 224, 138), dura = 1.6, grupo = "mirada", urge = true })
+		end
+	end,
+	cura = Divino.cura,
+	sello = function(d)
+		Sellos.prender(d.jefe, d.dura)
 	end,
 	charco = function(d)
 		if d.tono == "MAREA" or d.tono == "ABISMO" then
@@ -1064,6 +1099,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 		table.clear(pendientes)
 		Jade.corta()
+		Divino.corta()
+		Sellos.apagar()
 	end,
 	-- Agua que jala hacia un punto, o viento que empuja hacia `dir`: cada quien mueve su propio cuerpo. Corriendo en contra se le gana; en
 	-- el aire puede la mitad.
@@ -1317,6 +1354,7 @@ Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Paisaje.iniciar()
+task.spawn(Divino.iniciar)
 task.delay(5, function()
 	local prueba = yo:GetAttribute("Prueba") -- sólo lo tiene quien hizo el juego (ver server/Pruebas)
 	if prueba and prueba ~= "no" and not Menu.abierto() then
@@ -1596,7 +1634,20 @@ Cortina.alLlegar = function(tipo: string)
 	end
 end
 
-local zonaActual = ""
+-- El clima de una zona. En algunas cambia a media pelea: cuando su jefe pone la marca «Noche» (server/Jefes/JefeDios).
+local function climaDe(z: Config.Zona): string
+	local furia = Config.Climas[z.clima].furia
+	local enemigos = if furia then workspace:FindFirstChild("Enemigos") else nil
+	for _, r in if enemigos then enemigos:GetChildren() else {} do
+		local info = Config.Enemigos[r.Name]
+		local jefe = if info then info.jefe else nil
+		if jefe and jefe.zona == z and r:GetAttribute("Noche") == true then
+			return furia or z.clima
+		end
+	end
+	return z.clima
+end
+local zonaActual, climaActual = "", ""
 local zonas = { Config.Pueblo, Config.ZonaRoja }
 table.move(Config.Arenas, 1, #Config.Arenas, 3, zonas)
 table.insert(zonas, Config.Ruinas)
@@ -1608,10 +1659,13 @@ while true do
 	if pos then
 		for _, z in zonas do
 			if Config.dentro(z, pos) then
+				local clima = climaDe(z)
+				if z.nombre ~= zonaActual or clima ~= climaActual then
+					Cine.clima(Config.Climas[clima], if zonaActual == "" or Cine.viajando() then 0 else 1.6)
+					Paisaje.aire(clima, z.clima)
+					climaActual = clima
+				end
 				if z.nombre ~= zonaActual then
-					local clima = Config.Climas[z.clima]
-					Cine.clima(clima, if zonaActual == "" or Cine.viajando() then 0 else 1.6)
-					Paisaje.aire(z.clima)
 					zonaActual = z.nombre
 					task.spawn(encuadrar, table.find(Config.Arenas, z) ~= nil)
 					Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)

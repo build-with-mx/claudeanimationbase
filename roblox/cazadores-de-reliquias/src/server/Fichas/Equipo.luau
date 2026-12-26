@@ -1,4 +1,4 @@
--- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 06e35816c33f874b.
+-- Armado de Equipo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 86c71650171fc071.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 5.3765,
@@ -7,8 +7,8 @@ return {
 		{ n = "CascoGuardian_luz", de = "CascoGuardian", centro = V(0, 1.0625, -0.1875), luz = C("#17F2D4") },
 		{ n = "CascoGuardian_luz2", de = "CascoGuardian", centro = V(0, 1.875, -2), luz = C("#FFD34A") },
 		{ n = "CascoFaraon", de = "CascoFaraon", centro = V(0, 0.0625, 0.0625), junta = "CascoFaraon", padre = "", pivote = V(0, 0, 0) },
-		{ n = "CascoGuerra_luz", de = "CascoGuerra", centro = V(0, 2.25, 0.3758), luz = C("#FF7624") },
-		{ n = "CascoGuerra", de = "CascoGuerra", centro = V(0, 1, 0.9375), junta = "CascoGuerra", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoGuerra_luz", de = "CascoGuerra", centro = V(0, 2.25, -0.8742), luz = C("#FF7624") },
+		{ n = "CascoGuerra", de = "CascoGuerra", centro = V(0, 1, -0.0625), junta = "CascoGuerra", padre = "", pivote = V(0, 0, 0) },
 		{ n = "HombreraGuardian", de = "HombreraGuardian", centro = V(0.375, 0.8125, 0), junta = "HombreraGuardian", padre = "", pivote = V(0, 0, 0) },
 		{ n = "HombreraGuardian_luz", de = "HombreraGuardian", centro = V(1.75, 1.25, 0), luz = C("#FFD34A") },
 		{ n = "HombreraGuardian_luz2", de = "HombreraGuardian", centro = V(0.8117, 0.625, 0), luz = C("#17F2D4") },
@@ -130,5 +130,22 @@ return {
 		{ n = "CapaDragon6", de = "CapaDragon6", centro = V(0, -1.25, 0), junta = "CapaDragon6", padre = "", pivote = V(0, 0, 0) },
 		{ n = "CapaDragon6_luz", de = "CapaDragon6", centro = V(0, -1.75, 0.1875), luz = C("#4DFFC0") },
 		{ n = "CapaDragon6_luz2", de = "CapaDragon6", centro = V(0, -1.75, 0.1875), luz = C("#D8FFF0") },
+		{ n = "CascoDios", de = "CascoDios", centro = V(0, 1.25, 0.1875), junta = "CascoDios", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CascoDios_luz", de = "CascoDios", centro = V(0, 1.25, 0.1883), luz = C("#FFF2B8") },
+		{ n = "HombreraDios", de = "HombreraDios", centro = V(0.5625, 1.625, 0), junta = "HombreraDios", padre = "", pivote = V(0, 0, 0) },
+		{ n = "HombreraDios_luz", de = "HombreraDios", centro = V(2.25, 0.125, 0), luz = C("#FFF2B8") },
+		{ n = "HombreraDios_luz2", de = "HombreraDios", centro = V(0.25, 3, 0), luz = C("#7FE8FF") },
+		{ n = "CapaDios1", de = "CapaDios1", centro = V(0, -0.8125, 0.125), junta = "CapaDios1", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaDios1_luz", de = "CapaDios1", centro = V(0, -0.75, 0.4375), luz = C("#FFF2B8") },
+		{ n = "CapaDios2", de = "CapaDios2", centro = V(0, -0.75, 0.125), junta = "CapaDios2", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaDios2_luz", de = "CapaDios2", centro = V(-0.6875, -1.375, 0.125), luz = C("#B26BFF") },
+		{ n = "CapaDios3", de = "CapaDios3", centro = V(0, -0.75, 0), junta = "CapaDios3", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaDios3_luz", de = "CapaDios3", centro = V(-0.6875, 0, 0.125), luz = C("#B26BFF") },
+		{ n = "CapaDios4", de = "CapaDios4", centro = V(0, -0.75, 0), junta = "CapaDios4", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaDios4_luz", de = "CapaDios4", centro = V(1.25, -0.8125, 0.1875), luz = C("#B26BFF") },
+		{ n = "CapaDios5", de = "CapaDios5", centro = V(0, -0.75, 0), junta = "CapaDios5", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaDios5_luz", de = "CapaDios5", centro = V(1.125, -1.0625, 0.1875), luz = C("#B26BFF") },
+		{ n = "CapaDios6", de = "CapaDios6", centro = V(0, -1.1875, 0), junta = "CapaDios6", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CapaDios6_luz", de = "CapaDios6", centro = V(0, -2.25, 0.125), luz = C("#FFF2B8") },
 	},
 }

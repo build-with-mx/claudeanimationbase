@@ -1948,5 +1948,35 @@ def sello_fenix():
     return _sello(t)
 
 
+@fx("FxSelloSol", "grande", familia="Alba", nota="el sello de la cortina del Dios: sol de once rayos escalonados y disparejos, máscara serena de ojos cerrados")
+def sello_sol():
+    X, Y, r, t = _s()
+    th = np.arctan2(Y, X)
+    n = 11
+    largos = (14.5, 9, 12.5, 8, 15, 10.5, 8.5, 13.5, 9.5, 12, 10)           # disparejos: ninguno igual a su vecino
+    for k in range(n):
+        a = -PI / 2 + k * 2 * PI / n                                         # uno apunta arriba
+        u = X * np.cos(a) + Y * np.sin(a)
+        v = np.abs(-X * np.sin(a) + Y * np.cos(a))
+        L = largos[k]
+        f = (u - 12.5) / L
+        ancho = np.where(f < 0.4, 3.0, np.where(f < 0.75, 2.0, 1.0))         # tres escalones
+        rayo = (u >= 12.5) & (f < 1) & (v < ancho)
+        _lleno(t, rayo, C, W)
+    pon(t, (r >= 28) & (r < 30), W)
+    cara = r < 11.6
+    t[dil(cara, True) & ~cara] = 0
+    _lleno(t, cara, M, W)
+    pon(t, (r >= 8.6) & (r < 9.4) & (Y < -4.5), C)                           # diadema
+    pon(t, rombo(X, Y, 0, -7, 1.6, 2.0), W)
+    for s in (-1, 1):                                                        # ojos cerrados: una raya que baja en las puntas
+        pon(t, caja(X, Y, s * 4.5 - 2.5, s * 4.5 + 2.5, -1.6, -0.6), W)
+        pon(t, caja(X, Y, s * 4.5 + s * 2.4 - 0.6, s * 4.5 + s * 2.4 + 0.6, -0.6, 0.6), W)
+    pon(t, caja(X, Y, -0.6, 0.6, -1.5, 3.4), C)                              # nariz
+    pon(t, caja(X, Y, -1.6, 1.6, 2.4, 3.4), C)
+    pon(t, caja(X, Y, -2.6, 2.6, 5.6, 6.6), W)                               # boca quieta
+    return _sello(t)
+
+
 nativo("FxCintaLlama", "FxCintaSombra", "FxCintaArena", "FxCintaAgua", "FxCintaMarea", "FxCintaEnergia", "FxGalaxia", "FxRayos", "FxArcos",
-       "FxSelloDragon", "FxSelloFenix")
+       "FxSelloDragon", "FxSelloFenix", "FxSelloSol")

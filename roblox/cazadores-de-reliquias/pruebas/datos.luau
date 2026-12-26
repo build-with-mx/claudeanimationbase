@@ -80,7 +80,8 @@ M.almacen.Reliquias_v1.User_33 = { datos = { version = 2, nivel = 40, mision = 1
 M.almacen.Reliquias_v1.User_34 = { datos = { version = 4, nivel = 29, mision = 14, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1, JefeFenix = 1 } } }
 M.almacen.Reliquias_v1.User_35 = { datos = { version = 5, nivel = 34, mision = 15, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1, JefeFenix = 1, JefeLeviatan = 1 } } }
 local h31, h32, h33 = M.entrar("Hugo", 31), M.entrar("Iris", 32), M.entrar("Juan", 33) M.avanzar(4)
-local h34, h35 = M.entrar("Kike", 34), M.entrar("Lola", 35) M.avanzar(1)
+M.almacen.Reliquias_v1.User_36 = { datos = { version = 6, nivel = 40, mision = 16, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1, JefeFenix = 1, JefeLeviatan = 1, JefeDragon = 1 } } }
+local h34, h35, h36 = M.entrar("Kike", 34), M.entrar("Lola", 35), M.entrar("Memo", 36) M.avanzar(1)
 revisar("Quien iba por el Señor de la Guerra recibe antes la del jefe nuevo", idMision(h31) == "automata", idMision(h31))
 revisar("Quien iba por el arma escondida también", idMision(h32) == "fenix", idMision(h32))
 revisar("Quien ya había terminado recibe la del primer jefe nuevo", idMision(h33) == "automata", idMision(h33))
@@ -98,11 +99,15 @@ M.lanzarEn("servidor", function() J.mision(h33, "leviatan") end) M.avanzar(0.3)
 revisar("…y otra", idMision(h33) == "dragon", idMision(h33))
 J.estado(h33).partida.vencidos.JefeDragon = 1
 M.lanzarEn("servidor", function() J.mision(h33, "dragon") end) M.avanzar(0.3)
+revisar("…y el último de todos", idMision(h33) == "dios", idMision(h33))
+J.estado(h33).partida.vencidos.JefeDios = 1
+M.lanzarEn("servidor", function() J.mision(h33, "dios") end) M.avanzar(0.3)
 revisar("Con todos vencidos se queda en la última", idMision(h33) == "fin", idMision(h33))
 -- y a quien ya iba por el arma escondida con seis jefes, le toca primero el séptimo
 revisar("Quien iba por el arma escondida cuando eran seis recibe la del séptimo", idMision(h34) == "leviatan", idMision(h34))
 revisar("…y cuando eran siete, la del octavo", idMision(h35) == "dragon", idMision(h35))
-for _, x in { h31, h32, h33, h34, h35 } do M.salir(x) end
+revisar("…y cuando eran ocho, la del noveno", idMision(h36) == "dios", idMision(h36))
+for _, x in { h31, h32, h33, h34, h35, h36 } do M.salir(x) end
 M.avanzar(3)
 
 -- los datos de Roblox están caídos

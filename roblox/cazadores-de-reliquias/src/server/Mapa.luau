@@ -13,6 +13,7 @@ local EscenarioFundicion = require(script.Parent.EscenarioFundicion)
 local EscenarioNido = require(script.Parent.EscenarioNido)
 local EscenarioAbismo = require(script.Parent.EscenarioAbismo)
 local EscenarioCima = require(script.Parent.EscenarioCima)
+local EscenarioAtrio = require(script.Parent.EscenarioAtrio)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
 local EscenarioGuerra = require(script.Parent.EscenarioGuerra)
@@ -568,7 +569,7 @@ function Mapa.construir(): Datos
 	for _, tipo in Config.OrdenJefes do
 		local jefe = Config.Enemigos[tipo].jefe
 		if jefe then
-			table.insert(enemigos, { tipo = tipo, pos = Vector3.new((jefe.zona.x0 + jefe.zona.x1) / 2, 0, (jefe.zona.z0 + jefe.zona.z1) / 2) })
+			table.insert(enemigos, { tipo = tipo, pos = jefe.casa or Vector3.new((jefe.zona.x0 + jefe.zona.x1) / 2, 0, (jefe.zona.z0 + jefe.zona.z1) / 2) })
 		end
 	end
 	local libres: { Vector3 } = {}
@@ -657,6 +658,8 @@ function Mapa.construir(): Datos
 	puerta(Config.Nido, EscenarioNido.construir(apartado(Config.Nido, 90)), EscenarioNido.entrada(CFrame.new(158, 0, -310) * CFrame.Angles(0, math.rad(110), 0)))
 	puerta(Config.Abismo, EscenarioAbismo.construir(apartado(Config.Abismo, -90)), EscenarioAbismo.entrada(CFrame.new(-146, 0, -102) * CFrame.Angles(0, math.rad(-80), 0)))
 	puerta(Config.Cima, EscenarioCima.construir(apartado(Config.Cima, 0)), EscenarioCima.entrada(CFrame.new(-126, 0, -350) * CFrame.Angles(0, math.rad(-110), 0)))
+	puerta(Config.Atrio, EscenarioAtrio.construir(apartado(Config.Atrio, 0)), EscenarioAtrio.entrada(CFrame.new(-150, 0, 0) * CFrame.Angles(0, math.rad(-90), 0))) -- de cara al refugio
+	pieza("Camino", Vector3.new(46, 4, 18), CFrame.new(-112, -1.93, 0), ARENISCA, Enum.Material.Cobblestone)
 	escondidas.Alba:SetAttribute("LlevaA", Config.Pedestal.clima)
 	for x = -190, 190, 20 do -- borde bien visible
 		if math.abs(x) > 12 then

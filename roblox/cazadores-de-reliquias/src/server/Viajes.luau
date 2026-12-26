@@ -1,7 +1,8 @@
 --!strict
 -- Viajes a los lugares que quedan lejísimos de todo: la torre de Alba (Escondidas), la Fundición Hundida, adonde se baja en
 -- elevador desde las ruinas, el Nido de Ceniza, adonde te sube una pluma que nunca se apagó, la Fosa del Abismo, por la bodega de
--- un barco encallado, y la Cima del Dragón, que contesta si tocas la campana dormida.
+-- un barco encallado, la Cima del Dragón, que contesta si tocas la campana dormida, y el Atrio del Cielo, detrás de la Puerta de los
+-- Ocho Sellos: ésa sólo se abre para quien ya venció a los otros ocho jefes.
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Combate = require(script.Parent.Combate)
@@ -39,6 +40,27 @@ function Viajes.llevar(e: Jugadores.Estado, a: CFrame, tarda: number)
 	end)
 end
 
+-- Qué le falta para que se le abra la puerta de los sellos. nil: ya los encendió todos.
+local function faltan(j: Player): string?
+	local lista = {}
+	for _, s in Config.Sellos do
+		if not Config.sello(j, s.jefe) then
+			table.insert(lista, Config.Enemigos[s.jefe].nombre)
+		end
+	end
+	local n = #lista
+	if n == 0 then
+		return nil
+	elseif n == #Config.Sellos then
+		return `La puerta está sellada: cada jefe que venzas enciende uno de sus {n} sellos`
+	elseif n == 1 then
+		return `Te falta un sello: vence a {lista[1]}`
+	elseif n == 2 then
+		return `Te faltan 2 sellos: {lista[1]} y {lista[2]}`
+	end
+	return `Te faltan {n} sellos. El que sigue: {lista[1]}`
+end
+
 -- Si de verdad está junto a esa puerta, aparece del otro lado. `por`: qué viaje es, para que su pantalla lo pinte.
 function Viajes.cruzar(j: Player, puerta: BasePart, a: CFrame, por: string)
 	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
@@ -54,16 +76,22 @@ Viajes.Cruces = {
 	Nido = { jefe = "JefeFenix", va = "Tocar", que = "La Pluma Eterna", regresa = "Volver", por = "Pluma" },
 	Abismo = { jefe = "JefeLeviatan", va = "Sumergirte", que = "El Barco Encallado", regresa = "Salir a flote", por = "Marea" },
 	Cima = { jefe = "JefeDragon", va = "Tocarla", que = "La Campana Dormida", regresa = "Bajar a la selva", por = "Campana" },
-} :: { [string]: { jefe: string, va: string, que: string, regresa: string, por: string } }
+	Atrio = { jefe = "JefeDios", va = "Cruzar", que = "La Puerta de los Ocho Sellos", regresa = "Volver", por = "Sellos", a = "El refugio", falta = faltan },
+} :: { [string]: { jefe: string, va: string, que: string, regresa: string, por: string, a: string?, falta: ((j: Player) -> string?)? } } -- `a`: adónde regresa; `falta`: qué le falta a alguien para poder ir
 
 function Viajes.iniciar(mapa: Mapa.Datos)
 	for clima, p in mapa.puertas do
 		local c = Viajes.Cruces[clima]
 		local jefe = Config.Enemigos[c.jefe].jefe
 		Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else 1})`, function(j)
-			Viajes.cruzar(j, p.entra, p.llegada, c.por)
+			local nada = if c.falta then c.falta(j) else nil
+			if nada then
+				Jugadores.aviso(j, nada, "mal", "sellos")
+			else
+				Viajes.cruzar(j, p.entra, p.llegada, c.por)
+			end
 		end)
-		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, "Las ruinas", function(j)
+		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, c.a or "Las ruinas", function(j)
 			Viajes.cruzar(j, p.sale, p.vuelta, c.por)
 		end))
 	end

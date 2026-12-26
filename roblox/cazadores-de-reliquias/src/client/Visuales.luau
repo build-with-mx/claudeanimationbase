@@ -574,8 +574,9 @@ end
 
 -- Final de un jefe: la luz se le escapa por las grietas, tiembla y revienta.
 local function finalDeJefe(c: Cuerpo, familia: string)
-	local elemento = Config.Enemigos[c.tipo].elemento or "Runas"
-	local suyo = Habilidades.Familias[elemento]
+	local info = Config.Enemigos[c.tipo]
+	local elemento = info.elemento or "Runas"
+	local suyo = { color = Habilidades.colorDe(info) or Habilidades.Familias.Runas.color, color2 = Habilidades.Familias[elemento].color2 }
 	Vfx.pide({ dibujos = { "FxSello" .. elemento } })
 	local k, inicio = c.escala, c.cf
 	local centro = inicio.Position
@@ -1145,6 +1146,10 @@ end
 local SOMBRA, ACERO = Color3.fromRGB(26, 18, 44), Color3.fromRGB(150, 160, 205)
 local function velo(c: Cuerpo, dt: number)
 	local si = c.jefe ~= nil and c.raiz:GetAttribute("Cerrado") == true
+	if si and c.jefe then -- su guion puede pedir que en cierta acción no se le tape
+		local sin, g = c.jefe.guion.sinVelo, c.jefe.gesto
+		si = not (sin and g and sin[g.nombre])
+	end
 	local v = c.velo
 	if si and not v then
 		local h = Instance.new("Highlight")
@@ -1249,6 +1254,7 @@ function Visuales.iniciar()
 		if cuadro % 15 == 0 then
 			nombrar(tu or ojo, cam)
 		end
+		local estampas: { [string]: string }? = nil -- los dibujos del jefe que esté cerca
 		for _, c in cuerpos do
 			local lejos = (c.raiz.Position - ojo).Magnitude
 			if lejos ~= lejos then
@@ -1272,10 +1278,12 @@ function Visuales.iniciar()
 				c.actor.t.mira = if tu and lejos < 60 then tu else nil -- voltea a verte
 			elseif c.jefe then
 				c.jefe.vista = if tu and lejos < 130 then tu else nil
+				estampas = if c.jefe.vista then c.jefe.guion.estampas else estampas
 				if not c.pidio and tu then -- alguien se acerca: que sus efectos estén listos para cuando empiece la pelea
 					c.pidio = true
 					Vfx.pide(Pixel.usa)
 					Vfx.pide(c.jefe.guion.usa or {})
+					Pixel.pideEstampas(c.jefe.guion.estampas)
 				end
 			end
 			if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
@@ -1317,6 +1325,7 @@ function Visuales.iniciar()
 				end
 			end
 		end
+		Pixel.viste(estampas)
 		if #partes > 0 then
 			workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end

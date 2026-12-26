@@ -112,6 +112,7 @@ task.delay(6, function()
 	local aparte = {}
 	for _, z in Config.Aparte do
 		aparte[z.clima] = true
+		aparte[Config.Climas[z.clima].furia or ""] = true
 	end
 	for nombre in Config.Climas do
 		if not aparte[nombre] then

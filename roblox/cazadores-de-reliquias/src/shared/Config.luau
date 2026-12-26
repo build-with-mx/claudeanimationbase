@@ -84,10 +84,12 @@ Config.Abismo = { nombre = "🌊 La Fosa del Abismo", x0 = -2082, x1 = -1918, z0
 -- El patio de un templo en la punta de una montaña, por encima de las nubes: se llega tocando la campana del campanario que se
 -- comió la selva (server/EscenarioCima).
 Config.Cima = { nombre = "🐉 La Cima del Dragón Dormido", x0 = 1918, x1 = 2082, z0 = -1802, z1 = -1598, clima = "Cima" } :: Zona
+-- Una plaza que flota en el cielo: se llega por la puerta del refugio que cierran los sellos de los otros ocho jefes (server/EscenarioAtrio).
+Config.Atrio = { nombre = "☀️ El Atrio del Cielo Olvidado", x0 = -2082, x1 = -1918, z0 = -1802, z1 = -1598, clima = "Atrio" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
-Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido, Config.Abismo, Config.Cima } -- donde hay un jefe
+Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido, Config.Abismo, Config.Cima, Config.Atrio } -- donde hay un jefe
 -- A éstas no se llega caminando. Cada pantalla las viste y trae su cielo hasta que te acercas a su entrada (client/Paisaje).
-Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo, Config.Cima }
+Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo, Config.Cima, Config.Atrio }
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -100,6 +102,7 @@ export type Clima = {
 	-- Cielo pintado (imágenes Cielo<nombre>_Ft…), cuánto se gira para que su luz quede del lado del sol, y qué astro se ve. Sin las
 	-- imágenes queda el cielo de Roblox.
 	cielo: string, giro: Vector3, astro: string?, tamAstro: number?,
+	furia: string?, -- a qué otro clima pasa cuando su jefe se transforma
 }
 Config.Climas = {
 	Ruinas = { -- tarde de oro: sol bajo, sombras azules largas
@@ -152,6 +155,16 @@ Config.Climas = {
 		aire = Color3.fromRGB(150, 146, 206), lejania = Color3.fromRGB(66, 58, 122), densidad = 0.24, bruma = 1, tinte = Color3.fromRGB(255, 250, 246),
 		cielo = "Cima", giro = Vector3.zero,
 	},
+	Atrio = { -- el Dios Olvidado: mediodía por encima de todo; su sol está pintado detrás del hueco redondo de su trono
+		musica = "JefeDios", hora = 13.5, brillo = 2.8, techado = Color3.fromRGB(112, 112, 128), afuera = Color3.fromRGB(140, 140, 160),
+		aire = Color3.fromRGB(244, 222, 184), lejania = Color3.fromRGB(120, 140, 190), densidad = 0.2, bruma = 0.5, tinte = Color3.fromRGB(255, 250, 240),
+		cielo = "Atrio", giro = Vector3.zero, furia = "Eclipse",
+	},
+	Eclipse = { -- y cuando se le parte la máscara, algo le tapa el sol: se hace de noche de golpe
+		musica = "JefeDios", hora = 21, brillo = 4, techado = Color3.fromRGB(128, 112, 176), afuera = Color3.fromRGB(160, 142, 214),
+		aire = Color3.fromRGB(120, 80, 190), lejania = Color3.fromRGB(34, 18, 84), densidad = 0.24, bruma = 1, tinte = Color3.fromRGB(246, 240, 255),
+		cielo = "Eclipse", giro = Vector3.zero,
+	},
 } :: { [string]: Clima }
 
 function Config.dentro(z: Zona, p: Vector3): boolean
@@ -190,9 +203,10 @@ export type InfoEnemigo = {
 	-- Cómo pelea un enemigo chico. De cerca: qué tan ancho pega, cuánto avisa antes y qué te deja. De lejos: cuántos orbes suelta
 	-- a la vez, y si además enciende el suelo bajo tus pies.
 	barrido: number?, tarda: number?, efecto: string?, orbes: number?, suelo: boolean?,
-	-- mira: hacia dónde queda su entrada · cubre: cómo se ve cuando no le entra nada · lema: lo que dice su letrero al entrar
-	-- cerca: a qué distancia deja de acercarse (12) · prisa: cuántas veces más rápido camina enfurecido
-	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, lema: string, cortina: Cortina }?,
+	-- mira: hacia dónde queda su entrada · cubre: lo que dice su barra cuando no le entra nada · lema: lo que dice su letrero al entrar
+	-- cerca: a qué distancia deja de acercarse (12) · prisa: cuántas veces más rápido camina enfurecido · casa: dónde espera, si no es en medio
+	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, casa: Vector3?, lema: string, cortina: Cortina }?,
+	color: Color3?, -- de qué color se ve lo suyo, si no es el de su elemento
 }
 Config.Enemigos = {
 	-- Ruinas: para empezar
@@ -238,7 +252,7 @@ Config.Enemigos = {
 	JefeAlba = {
 		nombre = "Alba, la Espada Viviente", vida = 3200, dano = 30, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 20, espera = 2.1, radio = 5, altura = 25, exp = 520, monedas = 290, reaparece = 135, elemento = "Alba",
-		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado", lema = "Una espada sin dueño",
+		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado: ¡no le pegues!", lema = "Una espada sin dueño",
 			cortina = { en = Vector3.new(-1940.8, 0, -560), adentro = Vector3.new(-1, 0, 0), ancho = 19, alto = 23, tarda = 1.2, tono = "ALBA", furia = "ORO", sello = "FxSelloAlba" },
 		},
 	},
@@ -284,8 +298,32 @@ Config.Enemigos = {
 			cortina = { en = Vector3.new(2000, 0, -1620.4), adentro = Vector3.new(0, 0, -1), ancho = 28, alto = 26, tarda = 1.2, tono = "JADE", furia = "DRAGON", sello = "FxSelloDragon" },
 		},
 	},
+	JefeDios = { -- flota sentado: su altura es la de su disco
+		nombre = "El Dios Olvidado", vida = 46500, dano = 155, velocidad = 9, alerta = 85, correa = 110,
+		alcance = 34, espera = 1.6, radio = 8.5, altura = 30.2, exp = 6000, monedas = 2800, reaparece = 240, elemento = "Cosmos", color = Color3.fromRGB(255, 214, 110),
+		jefe = { zona = Config.Atrio, mira = Vector3.new(0, 0, 1), tabla = "JefeDios", poder = "Espada", icono = "🌞", nivel = 45, mision = "dios", esencias = 12, cerca = 20, prisa = 1.3, casa = Vector3.new(-2000, 0, -1746), cubre = "El último recuerdo: ¡aguanta!", lema = "Nadie recuerda su nombre",
+			cortina = { en = Vector3.new(-2000, 0, -1625.5), adentro = Vector3.new(0, 0, -1), ancho = 14, alto = 18, tarda = 1.2, tono = "DIVINO", furia = "ECLIPSE", sello = "FxSelloSol" },
+		},
+	},
 } :: { [string]: InfoEnemigo }
-Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon" }
+Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios" }
+
+-- Los sellos que cierran la puerta del último: uno por cada otro jefe, en el orden de su disco. `tono`: de qué color brilla lo suyo (client/Pixel).
+Config.Sellos = {
+	{ jefe = "JefePiedra", color = Color3.fromRGB(43, 240, 224), tono = "TURQUESA" },
+	{ jefe = "JefeAlba", color = Color3.fromRGB(255, 233, 160), tono = "ALBA" },
+	{ jefe = "JefeFaraon", color = Color3.fromRGB(255, 182, 41), tono = "ARENA" },
+	{ jefe = "JefeAutomata", color = Color3.fromRGB(255, 138, 30), tono = "CELESTE" },
+	{ jefe = "JefeGuerra", color = Color3.fromRGB(255, 74, 58), tono = "SANGRE" },
+	{ jefe = "JefeFenix", color = Color3.fromRGB(255, 106, 20), tono = "LUMBRE" },
+	{ jefe = "JefeLeviatan", color = Color3.fromRGB(63, 168, 255), tono = "MAREA" },
+	{ jefe = "JefeDragon", color = Color3.fromRGB(107, 255, 184), tono = "JADE" },
+}
+-- ¿Este jugador ya encendió ése? Quien hizo el juego, mientras lo prueba, los ve todos encendidos.
+function Config.sello(j: Player, jefe: string): boolean
+	local vez, prueba = j:GetAttribute("Vencido" .. jefe), j:GetAttribute("Prueba")
+	return type(vez) == "number" and vez > 0 or prueba == "todo" or prueba == "libre"
+end
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -485,6 +523,7 @@ Config.Equipo = {
 	JefeFenix = { cabeza = "Diadema de Ceniza", hombros = "Hombreras de Plumas", espalda = "Alas de Ceniza" },
 	JefeLeviatan = { cabeza = "Yelmo del Abismo", hombros = "Hombreras de Coral", espalda = "Capa de las Mareas" },
 	JefeDragon = { cabeza = "Corona del Dragón", hombros = "Hombreras de Jade", espalda = "Lomo del Dragón" },
+	JefeDios = { cabeza = "Halo Olvidado", hombros = "Hombreras del Cielo", espalda = "Manto del Firmamento" },
 } :: { [string]: { [string]: string } }
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
 
@@ -558,10 +597,11 @@ Config.Misiones = {
 	{ id = "fenix", texto = "Nivel 25: toca la Pluma Eterna y derrota al Fénix de Ceniza", objetivo = "EntradaNido" },
 	{ id = "leviatan", texto = "Nivel 30: entra al barco encallado y derrota al Leviatán", objetivo = "EntradaAbismo" },
 	{ id = "dragon", texto = "Nivel 36: toca la campana dormida y derrota al Dragón de Jade", objetivo = "EntradaCima" },
+	{ id = "dios", texto = "Nivel 45: abre la Puerta de los Ocho Sellos y derrota al Dios Olvidado", objetivo = "EntradaAtrio" },
 	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Secretos)" },
 	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
 } :: { { id: string, texto: string, objetivo: string?, meta: number? } }
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
-Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo, EntradaCima = Config.Cima }
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo, EntradaCima = Config.Cima, EntradaAtrio = Config.Atrio }
 
 return Config

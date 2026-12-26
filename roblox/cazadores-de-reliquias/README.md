@@ -1,6 +1,6 @@
 # Cazadores de Reliquias
 
-Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y ocho jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
+Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y nueve jefes, y peleas entre jugadores (PvP), con armas y poderes que se consiguen, suben de nivel y despiertan.
 
 ## Cómo probarlo
 
@@ -16,7 +16,7 @@ Esta pestaña **sólo le sale a quien hizo el juego** (Roblox dice qué cuenta e
 En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, los 5 atributos llenos, las 14 armas y poderes en su forma final, al nivel 50 y con los 4 ataques despiertos (Rework II), todo el equipo, las runas al máximo y 20 de cada objeto. Se repone cada vez que entra. **Su partida normal espera guardada aparte** y nada de esta pestaña la cambia: con «Volver a mi partida» regresa a ella tal como estaba.
 
 1. **Un toque y a probar**: primero las armas y luego los poderes; eliges uno y sales con él en la mano (los poderes, sin pasar por el altar).
-2. **Viajes**: refugio, altar, ruinas, zona roja, los ocho jefes, las tres armas escondidas y las puertas de los lugares lejanos: el elevador, la Pluma Eterna, el barco encallado y el campanario.
+2. **Viajes**: refugio, altar, ruinas, zona roja, los nueve jefes, las tres armas escondidas y las puertas de los lugares lejanos: el elevador, la Pluma Eterna, el barco encallado, el campanario y la Puerta de los Ocho Sellos.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
 4. **Reliquia a la medida**: cualquiera de las 14 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
 5. **Runas**: subirlas de una en una o quitarlas.
@@ -81,6 +81,7 @@ Lo prueban `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.
 | 🔥 El Nido de Ceniza | El cráter de un volcán, lejísimos: se llega tocando la Pluma Eterna, que arde sin apagarse junto a la entrada de la fortaleza (X 158, Z −310) | Fénix de Ceniza (nivel 25) |
 | 🌊 La Fosa del Abismo | El fondo del mar: se llega metiéndose a la bodega de un barco encallado en plena selva, entre el refugio y las ruinas (X −146, Z −102) | Leviatán del Abismo (nivel 30) |
 | 🐉 La Cima del Dragón Dormido | El patio de un templo en la punta de una montaña, por encima de las nubes: se llega tocando la campana dormida de un campanario que se comió la selva, al fondo de las ruinas (X −126, Z −350) | Dragón de Jade (nivel 36) |
+| ☀️ El Atrio del Cielo Olvidado | Una plaza que flota en el cielo. Se llega por la Puerta de los Ocho Sellos, en el pasto al oeste del refugio (X −150, Z 0): cada jefe que vences enciende su sello, y con los ocho encendidos la piedra rueda y se abre | El Dios Olvidado (nivel 45) |
 | ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
@@ -258,8 +259,9 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 | 🔥 Fénix de Ceniza | El Nido de Ceniza | La boca de un volcán dormido, de noche: paredes de roca en prismas por donde escurre magma, plumas gigantes hechas piedra, un nido con huevos y un ave de oro en el piso. Las seis columnas bajas sirven para esconderse… hasta que renace y las tira |
 | 🌊 Leviatán del Abismo | La Fosa del Abismo | Un templo redondo hundido en el fondo del mar, dentro de una bolsa de aire: por los arcos rotos se ve el agua, de los muros caen cascadas y al fondo está el galeón que él estrelló. El piso es agua que llega al tobillo. Sus columnas altas detienen el chorro y las olas… hasta que se enfurece y saca los tentáculos por cuatro de ellas |
 | 🐉 Dragón de Jade | La Cima del Dragón Dormido | De noche sobre un mar de nubes: patio de losas verdes entre muros con tejas de jade, un pabellón en cada esquina, arces rojos, y al fondo una puerta redonda con la luna gigante detrás. Los pilares sirven para esconderse de su aliento; las cuatro campanas, para aturdirlo |
+| 🌞 El Dios Olvidado | El Atrio del Cielo Olvidado | Una plaza de piedra azul noche con juntas de oro, frente a un sol blanco: un trono con un hueco redondo por donde pasa la luz, los ocho pedestales con el emblema de cada jefe, y la cara y la mano caídas de una estatua suya. A media pelea el sol **se eclipsa** y todo se vuelve de noche |
 
-Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan con la guardia abierta** unos segundos después de sus golpes grandes: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso; al Fénix, cuando aterriza, después de su rueda de luz y mientras es huevo; al Leviatán, cuando se le clava la mordida o cae tendido fuera del agua; al Dragón, cuando acaba de soplar, cuando se le clava la maza de la cola y cuando cae del cielo. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
+Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan con la guardia abierta** unos segundos después de sus golpes grandes: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso; al Fénix, cuando aterriza, después de su rueda de luz y mientras es huevo; al Leviatán, cuando se le clava la mordida o cae tendido fuera del agua; al Dragón, cuando acaba de soplar, cuando se le clava la maza de la cola y cuando cae del cielo; al Dios, cuando su rueda se apaga, cuando se le pegan las manos al piso y cuando rompes su cristal. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
 
 | Jefe | Qué hace | Cuando baja de media vida |
 |---|---|---|
@@ -271,6 +273,9 @@ Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan c
 | 🔥 Fénix de Ceniza | Cruza la sala volando y deja un camino en llamas, lanza abanicos de plumas (las columnas bajas las detienen), hace llover brasas donde pisas y aletea ondas de fuego que se saltan. Si te le quedas a la espalda, te barre con la cola | Se consume y queda hecho huevo: hay 7 segundos para pegarle, y si lo rompes antes nace mareado. Renace con fuego celeste, tira las columnas y suma columnas de fuego y una rueda de cuatro rayos para saltar |
 | 🌊 Leviatán del Abismo | No camina: asoma el cuello, el lomo y la cola por donde quiere. Muerde donde estás, barre con la cola de ida y vuelta (se salta), dispara un chorro que deja el agua hirviendo (las columnas lo detienen), manda una ola que cruza la sala (se pasa por sus huecos o detrás de una columna) y se zambulle para cazarte con la aleta de fuera, como tiburón. Además **el templo hace agua**: bajo tus pies revientan géiseres | Rompe cuatro columnas y por ahí salen cuatro tentáculos que azotan por su cuenta. Muerde dos veces, el chorro barre la sala, brotan espinas por casillas y un remolino jala a todos hacia el centro |
 | 🐉 Dragón de Jade | Mide sesenta studs: importa por dónde lo rodeas. Zarpazos con las dos manos que sueltan un filo volando, filas de cristales que al rato truenan, un aliento que barre medio patio (te salvas bajo su barbilla o detrás de un pilar), la cola a ras del piso y luego la maza, y dos brincos encima de ti. Con su rugido caen los faroles que flotan en el cielo. **Si le pegas a una campana encendida, se corta lo que esté haciendo y queda aturdido** | Se le rompe la piel de estatua y se ilumina de violeta: su perla sale a cazarte (pégale a ella y se desploma), suelta dos dragones de luz trenzados, vuela y se deja caer sobre ti, y bate las alas con filas de plumas con huecos. Sus campanas, malditas, doblan solas |
+| 🌞 El Dios Olvidado | Nadie recuerda su nombre, pero él sí recuerda a los que venciste: **cada ataque es el recuerdo de uno de los ocho jefes.** Deja caer bloques como el Guardián (cuatro se quedan de pie y sirven para taparse), gira una rueda de cinco rayos con un hueco que hay que seguir, corta la plaza con espadas de luz, aplaude dos palmas gigantes y se le pegan al piso, manda las olas del Leviatán y abre los ojos del Faraón: **si lo estás viendo, te pega; voltéate**. Además siempre te vuela una flecha de luz. La regla es una sola: **lo dorado pega alto y te quitas; lo violeta va a ras del piso y lo saltas** | Eclipsa el sol, y cada golpe de luz trae su sombra: juzga media plaza y luego la otra, une estrellas con rayos, cruza dos medias lunas y siembra un cristal que lo cura si no lo rompes. **Casi vencido, los ocho pedestales te disparan uno por uno y al final los ocho a la vez**; quien aguanta lo encuentra vacío |
+
+**Sus golpes revientan con los mismos dibujos de la reliquia que sueltan**: los del Faraón, en calaveras encendidas y manos de momia; los del Fénix, en fuego, y en fuego azul cuando se enfurece; los del Autómata, en rayos y metal al rojo; los del Guardián, en cubos de piedra con sus signos. El Leviatán, el Dragón y el dios tienen los suyos.
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape.
 
@@ -290,8 +295,9 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 | Fénix de Ceniza | 25 | 12,000 | 76 | 14.6 barras | 136 s |
 | Leviatán del Abismo | 30 | 22,500 | 100 | 18.3 barras | 161 s |
 | Dragón de Jade | 36 | 35,000 | 134 | 21.5 barras | 183 s |
+| El Dios Olvidado | 45 | 46,500 | 155 | 24.4 barras | 211 s |
 
-(Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.) El plan de los que vienen está en `bocetos/LEEME.md`.
+(Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.)
 
 ### Lo que sueltan
 
@@ -321,10 +327,9 @@ Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si
 | Fénix de Ceniza | 🔥 Runa de Ceniza | 8% | 35% → 55% de revivir donde caíste (no contra jugadores; cada 5 minutos) y +8% → 16% de vida |
 | Leviatán del Abismo | 🌊 Runa del Abismo | 6% | recibes 10% → 18% menos daño y +10% → 20% de vida |
 | Dragón de Jade | 🐲 Runa del Dragón | 5% | +16% → 28% de daño con poderes y +8% → 16% con armas |
+| El Dios Olvidado | 🌞 Runa Divina | 4% | +12% → 24% de daño, +12% → 24% de vida y +10% → 22% de suerte |
 
-La del jefe que viene ya está escrita en `src/shared/Runas.luau`; no se enseña ni cae hasta que exista.
-
-El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 24 piezas y las de un mismo lugar dan lo mismo: se elige por gusto. Le quedan a cualquier personaje: cada pieza se mide con la cabeza, los hombros y la espalda de quien se la pone, y quien usa el cuerpo viejo de Roblox (R6) entra con uno moderno. `pruebas/tallas.luau` lo revisa en 12 cuerpos medidos en Roblox, desde los muy delgados hasta los de disfraz.
+El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 27 piezas y las de un mismo lugar dan lo mismo: se elige por gusto. Le quedan a cualquier personaje: cada pieza se mide con la cabeza, los hombros y la espalda de quien se la pone, y quien usa el cuerpo viejo de Roblox (R6) entra con uno moderno. `pruebas/tallas.luau` lo revisa en 12 cuerpos medidos en Roblox, desde los muy delgados hasta los de disfraz.
 
 ## PvP
 
@@ -364,7 +369,7 @@ Los cofres y las esencias nunca se venden por Robux.
    También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
 2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
 3. Para abrirlo a todos: otra vez **Archivo → Publicar**, **Continuar** y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance).
-4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay ocho jefes y una zona roja para todos).
+4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay nueve jefes y una zona roja para todos).
 
 Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
 
@@ -387,7 +392,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
 | `src/shared/Iconos.luau` | Los 140 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
-| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `EscenarioCima.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
+| `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `EscenarioCima.luau`, `EscenarioAtrio.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
 | `src/server/Tacticas.luau`, `src/server/Jefes/` | Cómo pelea cada jefe: qué ataques elige y cuándo pegan |
 | `src/server/Cortinas.luau`, `src/client/Cortina.luau` | La cortina de aura: cuándo se cierra y a quién deja pasar; cómo se ve |
@@ -402,12 +407,13 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
 | `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, estampas de pie o tendidas, cintas de luz, sellos, partículas |
 | `src/client/Estampas.luau` | Lo que comparten las estampas de una familia: golpe, brote, tajo, aura, huella, sello, onda y su figura. Las pinta `modelos/estampas.py` |
-| `src/client/Pixel.luau`, `Mar.luau`, `Jade.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen; `Mar` es el agua del Leviatán: olas, chorros, géiseres y el remolino; `Jade`, el fuego, los cristales y los espíritus del Dragón |
+| `src/client/Pixel.luau`, `Mar.luau`, `Jade.luau`, `Divino.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen; `Mar` es el agua del Leviatán: olas, chorros, géiseres y el remolino; `Jade`, el fuego, los cristales y los espíritus del Dragón; `Divino`, la luz y la sombra del Dios |
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |
 | `src/client/Musica.luau` | Toca las canciones: las mezcla al cambiar de lugar y salta a la parte furiosa sin que se note el corte |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
-| `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté |
+| `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté. A quien hizo el juego le pide todas al entrar: Roblox tarda horas en preparar cada una la primera vez que la pide un tipo de aparato, así que después de publicar modelos nuevos conviene entrar un minuto desde un celular y desde una computadora |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
+| `src/client/Sellos.luau` | La Puerta de los Ocho Sellos: enciende el de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego |
 | `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos` y un archivo por pestaña |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
@@ -440,7 +446,7 @@ python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/mu
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, y que desde el refugio se llega caminando a los 89 lugares del mapa.
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, y que desde el refugio se llega caminando a cada lugar del mapa.
 
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
 

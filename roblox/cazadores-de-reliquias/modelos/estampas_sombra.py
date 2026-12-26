@@ -72,15 +72,15 @@ def ojo(L, x, y, w, h, mira=(0.0, 0.0), iris=None):
     L.pon(orilla & (L.Y < y), 2, S)
 
 
-@estampa("EstSombraEstalla", amplia=2, nota="el vacío se traga la luz y revienta en espinas negras de orilla violeta, centrado")
+@estampa("EstSombraEstalla", amplia=2, nota="el vacío se traga la luz y revienta el eclipse: disco negro con su anillo, corona de lenguas violetas y el destello en una orilla; centrado")
 def _(L, i, t):
     x0, y0 = 0.0, L.n * 0.5
     r = np.hypot(L.X - x0, L.Y - y0)
     g = np.random.RandomState(7)
     if i == 0:  # todo se va hacia dentro
-        for j in range(14):
-            a = (j + g.uniform(-0.3, 0.3)) / 14 * 2 * np.pi
-            de = g.uniform(11, 17)
+        for j in range(11):
+            a = (j + g.uniform(-0.42, 0.42)) / 11 * 2 * np.pi
+            de = g.uniform(8, 20)
             e, u = espina(L, x0 + np.cos(a) * 30, y0 + np.sin(a) * 30, a + np.pi, 30 - de, g.uniform(2.2, 3.4), 0.0)
             L.pon(e, 3, S)
             e, u = espina(L, x0 + np.cos(a) * 27, y0 + np.sin(a) * 27, a + np.pi, 26 - de, 1.2, 0.0)
@@ -101,31 +101,28 @@ def _(L, i, t):
     sale = 1 - (1 - np.clip((k + 0.09) / 0.2, 0, 1)) ** 2.6
     q = suave(0.5, 1.0, k)  # se quiebra
     a = np.arctan2(L.Y - y0, L.X - x0)
-    if k < 0.62:  # la lumbre violeta que queda detrás: sobre ella se recorta lo negro
-        c = 1 - k / 0.62
-        borde = (15 + 9 * sale) * c ** 0.55 * (1 + 0.16 * np.sin(a * 9 + k * 14) + 0.1 * np.sin(a * 5 - k * 9))
-        L.pon(r < borde, 4, S)
-        L.pon(r < borde * 0.84, 3, S)
-        L.pon(r < borde * 0.66, 2, S)
-        L.contorno(S, 5)
-    m = np.zeros((L.n, L.n), bool)
-    for j in range(22):
-        grande = j < 12
-        a = (j + g.uniform(-0.28, 0.28)) / 12 * 2 * np.pi if grande else g.uniform(0, 2 * np.pi)
-        largo, ancho, curva = (g.uniform(22, 30), g.uniform(4.2, 6), g.uniform(-0.1, 0.1)) if grande else (g.uniform(11, 18), g.uniform(2.6, 3.6), g.uniform(-0.16, 0.16))
-        tarda = g.uniform(0, 0.05)
-        s = 1 - (1 - np.clip((k + 0.09 - tarda) / 0.2, 0, 1)) ** 2.6
-        fuera = largo * s * (1 + 0.3 * q)  # al final las puntas se sueltan y se van como dardos
-        e, u = espina(L, x0, y0 - 4 * q * q, a, fuera, ancho * (1 - 0.3 * q), curva, 5 + (fuera - 3) * q ** 0.8)
-        m |= e
-    m |= r < (10.5 + 1.6 * np.sin(a * 7 + k * 9)) * (1 - q) ** 0.6 * min(1, sale + 0.3)
-    tinta(L, m)
-    for j in range(22):  # chispas violetas que salen de entre las espinas
-        q, nace, lejos = g.uniform(0, 2 * np.pi), g.uniform(0.02, 0.3), g.uniform(17, 31)
+    for j in range(17):  # la corona: lenguas de luz violeta de largos muy distintos, que se mecen y se van
+        b = (j + g.uniform(-0.3, 0.3)) / 17 * 2 * np.pi
+        largo, ancho = g.uniform(17, 31) if j % 3 else g.uniform(26, 31.5), g.uniform(4.6, 7.2)
+        for gr, tono in ((1.0, 4), (0.74, 3), (0.48, 2), (0.24, 1)):
+            pico(L, x0, y0 + 3 * q * q, b + 0.1 * np.sin(k * 9 + j), 5 + (largo - 6) * q ** 0.9, max(6.0, largo * sale * (1 + 0.1 * q)), ancho * gr * (1 - 0.5 * q), min(5, tono + int(q * 1.5)), S, 1.5, j + k * 5)
+    L.contorno(S, 5)
+    R = 14.5 * min(1.0, sale + 0.25) * (1 - suave(0.42, 0.86, k)) ** 0.8  # el disco negro que tapa la luz: al final se cierra sobre sí mismo
+    if R > 1.2:
+        L.pon(r < R + 2.6, 2, S)
+        L.pon(r < R + 1.5, 0, S)  # el anillo de luz
+        tinta(L, r < R)
+    brilla = np.hypot(L.X - x0 - R * 0.66, L.Y - y0 - R * 0.72)  # el diamante: por ahí se asoma el sol
+    if k < 0.6:
+        c = 1 - k / 0.6
+        estrella(L, x0 + R * 0.66, y0 + R * 0.72, 5 + 8 * c, 1.6 + 1.2 * c, 6, 0.3, 1, S, 0.4)
+        L.pon(brilla < 1.6 + 3 * c, 0, S)
+    for j in range(24):  # chispas violetas que salen de la corona
+        b, nace, lejos = g.uniform(0, 2 * np.pi), g.uniform(0.02, 0.3), g.uniform(18, 31)
         c = (k - nace) / 0.6
         if 0 <= c < 1:
-            d = 11 + (lejos - 11) * (1 - (1 - c) ** 2.2)
-            cuadro(L, x0 + d * np.cos(q), y0 + d * np.sin(q) - 7 * c * c, 2.6 if c < 0.4 else 1.6 if c < 0.75 else 1.1, 0 if c < 0.25 else 1 if c < 0.55 else 2, S)
+            d = 13 + (lejos - 13) * (1 - (1 - c) ** 2.2)
+            cuadro(L, x0 + d * np.cos(b), y0 + d * np.sin(b) - 7 * c * c, 2.8 if c < 0.4 else 1.8 if c < 0.75 else 1.1, 0 if c < 0.25 else 1 if c < 0.55 else 2, S)
 
 
 @estampa("EstSombraBrota", amplia=2, nota="espinas de obsidiana que salen del piso; abajo del cuadro es el piso")

@@ -38,6 +38,8 @@ export type Guion = {
 	-- Movimientos de una sola parte del cuerpo (un tentáculo): (jefe, cuánto dura el aviso, lo demás que mandó el servidor). No
 	-- interrumpen lo que hace el resto; el guion los lleva por su cuenta.
 	aparte: { [string]: (Jefe, number, { [string]: any }) -> () }?,
+	estampas: { [string]: string }?, -- con qué familia de dibujos grandes revienta cada color suyo (Pixel.viste)
+	sinVelo: { [string]: boolean }?, -- acciones en las que, aunque esté cubierto, no se le pone el velo oscuro (hay algo que ver)
 	usa: { kits: { string }?, dibujos: { string }? }?, -- formas y dibujos de sus efectos (además de los que comparten todos): se piden al acercarse
 }
 export type Jefe = {

@@ -106,7 +106,7 @@ local ORDEN = { "Heroe", "Reliquias", "Jefes", "Secretos", "Tienda", "Guia", "Aj
 local DENTRO = {
 	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Casilla_obj_PocionVida" }, { "Casilla_obj_PiedraRegreso" }, { "Volver" } },
 	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
-	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
+	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
 	Tienda = { {}, { "Ver_Amuleto" } },
 }
 local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo y ningún botón queda encima de otro

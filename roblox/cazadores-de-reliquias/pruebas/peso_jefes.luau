@@ -1,14 +1,16 @@
 -- Cuánto pesan los ataques de los jefes para un celular: piezas, cintas y partículas vivas a la vez sin contar su cuerpo ni su sala, y
 -- que a los pocos segundos no quede nada.
 --   simular.py … peso_jefes [--dato tipo=JefePiedra] [--dato parte=calma|furia] [--dato solo=furia4] [--dato lista=1 (enseña todos)]
--- PARTES: tipo=JefePiedra | tipo=JefeAlba | tipo=JefeFaraon | tipo=JefeAutomata | tipo=JefeGuerra | tipo=JefeFenix | tipo=JefeLeviatan y parte=calma | tipo=JefeLeviatan y parte=furia | tipo=JefeDragon y parte=calma | tipo=JefeDragon y parte=furia
+-- PARTES: tipo=JefePiedra | tipo=JefeAlba | tipo=JefeFaraon | tipo=JefeAutomata | tipo=JefeGuerra | tipo=JefeFenix | tipo=JefeLeviatan y parte=calma | tipo=JefeLeviatan y parte=furia | tipo=JefeDragon y parte=calma | tipo=JefeDragon y parte=furia | tipo=JefeDios y parte=calma | tipo=JefeDios y parte=furia
 local D = M.datos
 local tipo = D.tipo or "JefePiedra"
 -- cuánto más hay que esperar a que termine lo que de verdad sigue pasando: el Fénix renacido pasa dos veces y su reguero arde 7 s;
--- la última ola del Leviatán todavía va cruzando la sala; los cristales del Dragón truenan a los 7 s y su perla caza 9
+-- la última ola del Leviatán todavía va cruzando la sala; los cristales del Dragón truenan a los 7 s y su perla caza 9; los bloques del
+-- Dios se quedan 13 s y su cristal madura en 9
 local TARDA = {
 	JefeFenix = { furia2 = 5.5 }, JefeLeviatan = { calma4 = 2.5, calma6 = 3, furia6 = 4 },
 	JefeDragon = { calma2 = 6, furia2 = 7, furia4 = 6 },
+	JefeDios = { calma1 = 8, calma6 = 3, furia4 = 4, furia6 = 8, furia7 = 3.5, furia10 = 3 },
 }
 vestir(tipo)
 M.iniciar(FUENTES)
@@ -28,6 +30,7 @@ local suyos = { calma = table.clone(Plan.calma), furia = table.clone(Plan.furia)
 for lista, ataques in suyos do
 	for i in ataques do Plan[lista][i] = function(a, _, ahora) a.ocupado = ahora + 0.2 end end
 end
+local alerta = Plan.alerta
 Plan.alerta = function() end
 local function sitio()
 	local p = base * v3(4, 0, 27)
@@ -82,11 +85,21 @@ local function enCalma(seg)
 	end
 end
 local filas, quedan = {}, {}
+local function saeta(sombra) -- al Dios siempre le vuela una cada 2.6 s, encima del ataque que sea
+	local a = J.posicion(j)
+	if not a then return end
+	local dir = v3(a.X - m.pos.X, 0, a.Z - m.pos.Z).Unit
+	M.lanzarEn("servidor", function()
+		M.modulo("ServerScriptService/Juego/Combate").efecto("rayo", m.pos, { pos = v3(m.pos.X, 0, m.pos.Z) + dir * 6, dir = dir, largo = 52, ancho = 7, aviso = 0.9, tono = if sombra then "ECLIPSE" else "DIVINO", que = "saeta", bajo = sombra })
+	end)
+end
 local function mide(nombre, dispara, dura)
 	local alto = { p = 0, c = 0, m = 0, e = 0, d = 0 }
 	M.lanzarEn("servidor", dispara)
-	for _ = 1, math.ceil(dura * 12) do
+	for k = 1, math.ceil(dura * 12) do
 		M.avanzar(1 / 12)
+		if tipo == "JefeDios" and (k == 12 or k == 43) then saeta(false) end
+		if tipo == "JefeDios" and m.fase == 2 and (k == 19 or k == 50) then saeta(true) end
 		local x = cuenta()
 		for k, v in x do alto[k] = math.max(alto[k], v - calma[k]) end
 	end
@@ -126,6 +139,10 @@ for _, lista in { "calma", "furia" } do
 			table.insert(quedan, `{lista} {i} ({q.p - calma.p} piezas, {q.c - calma.c} cintas, {q.m - calma.m} motas)`)
 		end
 	end
+end
+if tipo == "JefeDios" and D.parte ~= "calma" and not D.solo then -- casi vencido: los ocho sellos, uno por uno y luego todos
+	M.lanzarEn("servidor", function() m.ocupado, m.listo, m.vida = 0, 1e9, m.vidaMax * 0.1 alerta(m, M.tiempo()) end)
+	mide("último recuerdo", function() end, 16)
 end
 if D.lista then
 	for _, x in filas do revisar(string.format("%-16s %3d piezas %3d cintas %4d motas %2d emisores %2d dibujos", x.nombre, x.p, x.c, x.m, x.e, x.d), true) end

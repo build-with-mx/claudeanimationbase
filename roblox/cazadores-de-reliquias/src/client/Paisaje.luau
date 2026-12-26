@@ -12,6 +12,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
+local Sellos = require(script.Parent:WaitForChild("Sellos"))
 
 local Paisaje = {}
 local V = Vector3.new
@@ -95,10 +96,10 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 	return puestas
 end
 
--- Deja de verse pero sigue ahí. Los que chocan no se hacen transparentes: la cámara de Roblox los atravesaría.
-local function ocultar(p: BasePart)
+-- Deja de verse pero sigue ahí. Los que chocan (o van a chocar: `choca`) no se hacen transparentes: la cámara de Roblox los atravesaría.
+local function ocultar(p: BasePart, choca: boolean?)
 	p.CastShadow = false
-	if p.CanCollide then
+	if p.CanCollide or choca then
 		local nada = Instance.new("SpecialMesh")
 		nada.MeshType = Enum.MeshType.Brick
 		nada.Scale = Vector3.zero
@@ -107,6 +108,7 @@ local function ocultar(p: BasePart)
 		p.Transparency = 1
 	end
 end
+Paisaje.ocultar = ocultar
 
 -- ===== De a poquito =====
 local RATO = if UserInputService.TouchEnabled then 0.003 else 0.004 -- segundos por cuadro
@@ -148,7 +150,7 @@ local TIERRAS = {
 	alba = { tinte = Color3.fromRGB(255, 226, 212), luz = Color3.fromRGB(255, 143, 163) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
-	local t = if p.X > 1000 then nil elseif p.X < -1000 then (if p.Z < 0 then TIERRAS.alba else nil) elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
+	local t = if p.X > 1000 then nil elseif p.X < -1000 then (if p.Z < 0 and p.Z > -1000 then TIERRAS.alba else nil) elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
 	end
@@ -180,7 +182,8 @@ local function torre(cf: CFrame, ancho: number, alto: number, entera: boolean, l
 	poner(punta, cf * CFrame.new(0, alto - remate, 0) * vuelta(suerte), grueso, luz, tinte)
 end
 
-type Hacer = (cf: CFrame, mas: Vector3, luz: Color3?, suerte: Random) -> ()
+-- `suyas`: ahí deja las piezas que se tengan que mover o cambiar de color con su jefe (ver `animar`).
+type Hacer = (cf: CFrame, mas: Vector3, luz: Color3?, suerte: Random, suyas: { BasePart }) -> ()
 -- `con`: una pieza que tiene que haber llegado. Lo que no está aquí se cubre con la pieza de su mismo nombre.
 local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 	-- mas: alto del fuste, si está entera, y hacia dónde cayó el pedazo
@@ -247,6 +250,51 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 			poner(if suerte:NextNumber() < 0.5 then "MataB" else "Helecho", giro, UNO * (mas.X * 1.5 / 7.4))
 		end
 	end },
+	-- El piso del Atrio: losas de 16, el gran sello del sol en el centro y la cinta de mármol que lo parte en dos. mas: del centro a la orilla
+	PisoAtrio = { con = "LosaNoche", hacer = function(cf, mas, _, _, suyas)
+		local function losa(cual: string, x: number, y: number, z: number, giro: number, escala: Vector3?)
+			for _, p in poner(cual, cf * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(giro), 0), escala or UNO, nil, nil, true) do
+				table.insert(suyas, p)
+			end
+		end
+		local n = math.round(mas.X / 16)
+		for i = -n, n - 1 do
+			for j = -n, n - 1 do
+				if math.abs(i + 0.5) > 1 or math.abs(j + 0.5) > 1 then -- abajo del sello no se ve nada
+					local k = (i * 7 + j * 13) % 11
+					losa(if k == 4 or k == 9 then "LosaEstrella" elseif k == 0 then "LosaNocheRota" else "LosaNoche", i * 16 + 8, 0, j * 16 + 8, 90 * ((i + 2 * j) % 4))
+				end
+			end
+		end
+		losa("SelloSol", 0, 0.03, 0, 0)
+		for _, l in { -1, 1 } do
+			for _, z in { 32, 48, 64 } do
+				losa("Junta", 0, 0.06, l * z, 0)
+			end
+			losa("LosaNoche", l * 8, 0, mas.X + 8, 0) -- el descanso de afuera
+		end
+		losa("Junta", 0, 0.06, mas.X - 4, 0, V(1, 1, 0.5))
+	end },
+	-- Un mar de nubes de oro alrededor de la plaza, en cuatro vueltas que suben hacia el horizonte.
+	NubesAtrio = { con = "NubeOro", hacer = function(cf, _, _, _, suyas)
+		for _, d in { V(118, -30, 1), V(150, -24, 1.3), V(190, -16, 1.7), V(235, -6, 2.2) } do
+			local paso, k = math.floor(2100 / d.X * d.Z), 0
+			for a = 0, 359, paso do
+				local r = math.rad(a)
+				for _, p in poner("NubeOro", cf * CFrame.new(math.sin(r) * d.X, d.Y - k % 3 * 3, math.cos(r) * d.X) * CFrame.Angles(0, math.rad(k * 77 % 360), 0), UNO * d.Z, nil, nil, true) do
+					table.insert(suyas, p)
+				end
+				k += 1
+			end
+		end
+	end },
+	-- mas: qué número de sello es
+	PedestalSello = { con = "Pedestal", hacer = function(cf, mas, _, _, _)
+		Sellos.pedestal(poner, cf, mas.X)
+	end },
+	DiscoSellos = { con = "DiscoSellos", hacer = function(cf, _, _, _, _)
+		Sellos.puerta(poner, cf)
+	end },
 }
 
 -- ===== Lo que se cubre =====
@@ -306,6 +354,8 @@ export type Monton = { cf: CFrame, partes: { BasePart }, donde: Instance }
 local engranes: { [string]: { Engrane } } = {}
 local hervores: { [string]: { Hervor } } = {}
 local brillos: { [string]: { { p: BasePart, calma: Color3, furia: Color3 } } } = {} -- lo que brilla en las piezas marcadas con Obra.furia
+local BANOS = { NubesAtrio = Color3.fromRGB(150, 128, 236) } -- piezas que se pintan enteras cuando su jefe se enoja, y de qué color
+local banadas: { [string]: { { piel: SurfaceAppearance, color: Color3 } } } = {}
 local montones: { [string]: { Monton } } = {}
 type Agua = { p: BasePart, jefe: string, color: Color3, furia: Color3, y: number, olas: { { v: Beam, vel: number, desde: number } }, cortinas: { Beam }, sellos: { BasePart }, sube: number }
 local aguas: { [string]: Agua } = {}
@@ -376,6 +426,20 @@ local function animar(g: Guia, puestas: { BasePart })
 		end
 		for nombre, color in b:GetAttributes() do
 			local jefe = string.match(nombre, "^Furia_(.+)$")
+			local bano = BANOS[g.que]
+			if jefe and bano then
+				local lista = banadas[jefe] or {}
+				for _, p in puestas do
+					local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
+					if piel then
+						table.insert(lista, { piel = piel, color = bano })
+						if prisas[jefe] then
+							piel.Color = bano
+						end
+					end
+				end
+				banadas[jefe] = lista
+			end
 			if jefe and typeof(color) == "Color3" then
 				local lista = brillos[jefe] or {}
 				for _, p in luces do -- la más clara de sus luces lo sigue siendo
@@ -581,6 +645,9 @@ function Paisaje.furia(jefe: string, enojado: boolean)
 				b.p.Color = color
 			end
 		end
+		for _, b in banadas[jefe] or {} do
+			b.piel.Color = if enojado then b.color else Color3.new(1, 1, 1)
+		end
 	end
 end
 -- Quita o regresa los montones que ese jefe se lleva en su segunda fase. Devuelve dónde están, para que su animación los haga volar.
@@ -611,7 +678,11 @@ local function vestir()
 			local suerte = Random.new(math.floor(p.X * 7 + p.Z * 131) % 1000003) -- siempre igual para todos
 			local luz, tinte = tierraDe(p)
 			if traje then
-				traje.hacer(g.cf, g.mas, g.luz or luz, suerte)
+				local suyas = {}
+				traje.hacer(g.cf, g.mas, g.luz or luz, suerte, suyas)
+				if #suyas > 0 then
+					animar(g, suyas)
+				end
 			else
 				animar(g, poner(g.que, g.cf, g.mas, g.luz or luz, tinte))
 			end
@@ -634,8 +705,8 @@ end
 local function acercarse(p: Vector3)
 	for nombre, a in apartes do
 		local cerca = Config.dentro(a.zona, p)
-		for _, e in a.entradas do
-			cerca = cerca or (e - p).Magnitude < CERCA
+		for _, e in a.entradas do -- (la plaza del último sólo para quien ya tenga sus ocho sellos: su puerta está junto al refugio)
+			cerca = cerca or (e - p).Magnitude < CERCA and (nombre ~= "Atrio" or Sellos.abierta())
 		end
 		if cerca then
 			a.visto = os.clock()
@@ -647,6 +718,10 @@ local function acercarse(p: Vector3)
 					(if p:GetAttribute("Cae") then despenar elseif p:GetAttribute("Sello") then sellar else inundar)(p, a.f)
 				end
 				task.spawn(Cine.traer, nombre)
+				local otro = Config.Climas[nombre].furia
+				if otro then
+					task.spawn(Cine.traer, otro)
+				end
 			end
 		elseif a.f.Parent and os.clock() - a.visto > SE_GUARDA then
 			a.f.Parent = nil
@@ -848,11 +923,13 @@ local AIRE: { [string]: { Mota } } = {
 	Nido = { { dibujo = "Rombo", colores = { rgb(176, 168, 172), rgb(92, 86, 96) }, tam = 0.4, vida = 9, ritmo = 14, vel = 1, cae = V(0.5, -1.3, 0.3), luz = 0, gira = true }, BRASAS[1] }, -- ceniza que cae y brasas que suben
 	Abismo = { { dibujo = "Burbuja", colores = { rgb(214, 248, 255), rgb(120, 220, 255) }, tam = 0.45, vida = 7, ritmo = 9, vel = 0.8, cae = V(0.15, 0.7, 0.1), luz = 0.8 }, { dibujo = "Luciernaga", colores = { rgb(150, 226, 240) }, tam = 0.2, vida = 8, ritmo = 8, vel = 0.5, cae = V(0.1, -0.1, 0.05), luz = 0.5 } }, -- burbujas y nieve de mar
 	Cima = { { dibujo = "Hoja", colores = { rgb(236, 112, 62), rgb(255, 186, 88) }, tam = 0.9, vida = 9, ritmo = 1.6, vel = 1.6, cae = V(0.9, -1, 0.35), luz = 0 }, { dibujo = "Luciernaga", colores = { rgb(255, 226, 160), rgb(255, 179, 71) }, tam = 0.34, vida = 8, ritmo = 5, vel = 0.7, cae = V(0.1, 0.4, 0.1), luz = 1 } }, -- hojas de arce y pavesas de farol
+	Atrio = { { dibujo = "Rombo", colores = { rgb(255, 246, 210), rgb(255, 206, 104) }, tam = 0.34, vida = 8, ritmo = 9, vel = 0.9, cae = V(0.2, 0.55, 0.1), luz = 1 }, MOTAS[1] }, -- polvo de oro que sube
+	Eclipse = { { dibujo = "Rombo", colores = { rgb(238, 224, 255), rgb(178, 107, 255) }, tam = 0.42, vida = 8, ritmo = 12, vel = 1.1, cae = V(-0.2, 0.8, 0), luz = 1 }, { dibujo = "Luciernaga", colores = { rgb(199, 155, 255) }, tam = 0.3, vida = 7, ritmo = 6, vel = 0.7, cae = V(0.1, -0.2, 0.1), luz = 1 } }, -- estrellas que se sueltan
 }
 local nube: Part? = nil
--- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas.
-function Paisaje.aire(clima: string)
-	aqui = clima
+-- Cambia lo que flota alrededor de ti. `clima`: ver Config.Climas. `lugar`: el clima de su zona, si ahora tiene otro (un jefe lo cambió).
+function Paisaje.aire(clima: string, lugar: string?)
+	aqui = lugar or clima
 	local vieja = nube
 	if vieja then
 		for _, e in vieja:GetChildren() do
@@ -952,7 +1029,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido", "Abismo", "Cima" } do
+		for _, nombre in { "Riscos", "Ruinas", "Campamento", "Plantas", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

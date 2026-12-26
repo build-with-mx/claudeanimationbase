@@ -1,5 +1,5 @@
 -- La cortina de aura: cuándo se cierra la entrada de un jefe, quién la cruza, quién no puede salir y cuándo se abre. Y su canción.
--- PARTES: tipo=JefePiedra | tipo=JefeFaraon | tipo=JefeGuerra | tipo=JefeAlba | tipo=JefeAutomata | tipo=JefeFenix | tipo=JefeLeviatan | tipo=JefeDragon
+-- PARTES: tipo=JefePiedra | tipo=JefeFaraon | tipo=JefeGuerra | tipo=JefeAlba | tipo=JefeAutomata | tipo=JefeFenix | tipo=JefeLeviatan | tipo=JefeDragon | tipo=JefeDios
 local tipo = M.datos.tipo or "JefePiedra"
 vestir(tipo)
 M.ponerImagenes({ "FxCortina", "FxCortinaLengua", "FxCintaHaz", "FxCuadritos", "FxSombra", "FxHalo" })
@@ -49,7 +49,7 @@ local llegadas = {} -- las veces que le avisan a cada quien que quedó encerrado
 local function salidas() -- los letreros para irse de aquí
 	local r = {}
 	for _, x in M.workspace.Mapa:GetDescendants() do
-		if x:IsA("ProximityPrompt") and Config.dentro(zona, x.Parent.Position) and x.ObjectText == "Las ruinas" then table.insert(r, x) end
+		if x:IsA("ProximityPrompt") and Config.dentro(zona, x.Parent.Position) and (x.ObjectText == "Las ruinas" or x.ObjectText == "El refugio") then table.insert(r, x) end
 	end
 	return r
 end

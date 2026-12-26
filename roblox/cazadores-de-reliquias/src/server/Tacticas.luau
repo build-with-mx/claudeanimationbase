@@ -70,7 +70,8 @@ function Tacticas.buscar(m: Enemigo): (Player?, Vector3?)
 		end
 		m.objetivo = nil
 	end
-	local mejor, mejorPos, mejorDist = nil :: Player?, nil :: Vector3?, m.info.alerta
+	-- un jefe ve a cualquiera que esté en su arena, por lejos que quede
+	local mejor, mejorPos, mejorDist = nil :: Player?, nil :: Vector3?, if m.info.jefe then math.huge else m.info.alerta
 	for _, j in Players:GetPlayers() do
 		local p = valido(m, j)
 		if p and (p - m.pos).Magnitude < mejorDist then
@@ -86,6 +87,61 @@ function Tacticas.haciaJugador(m: Enemigo, pos: Vector3): Vector3
 	return if d.Magnitude > 0.1 then d.Unit else m.mira
 end
 local haciaJugador = Tacticas.haciaJugador
+
+-- ===== Cuentas de todos los jefes =====
+function Tacticas.girado(dir: Vector3, grados: number): Vector3 -- positivo, hacia su izquierda
+	return CFrame.Angles(0, math.rad(grados), 0) * dir
+end
+function Tacticas.derecha(dir: Vector3): Vector3
+	return Vector3.new(-dir.Z, 0, dir.X)
+end
+function Tacticas.enRaya(p: Vector3, paso: number?): Vector3 -- acomodado a los cuadritos del piso
+	local x = paso or 2
+	return Vector3.new(math.round(p.X / x) * x, 0, math.round(p.Z / x) * x)
+end
+function Tacticas.volado(): number -- 1 o -1
+	return if azar:NextNumber() < 0.5 then 1 else -1
+end
+-- Quiénes pelean en su arena.
+function Tacticas.presentes(m: Enemigo): { Combate.Entidad }
+	local lista: { Combate.Entidad } = {}
+	for b in Combate.entidades do
+		local j = b.jugador
+		if j and valido(m, j) then
+			table.insert(lista, b)
+		end
+	end
+	return lista
+end
+function Tacticas.alguien(m: Enemigo): Vector3?
+	local lista = Tacticas.presentes(m)
+	return if #lista > 0 then lista[azar:NextInteger(1, #lista)].posicion() else nil
+end
+-- Él se mueve solo hasta `a` en `seg` segundos.
+function Tacticas.irA(m: Enemigo, a: Vector3, seg: number)
+	local de, t = plano(m.pos), 0
+	Tacticas.mientras(m, function(dt)
+		t += dt
+		local f = math.clamp(t / seg, 0, 1)
+		local p = de:Lerp(plano(a), f * f * (3 - 2 * f))
+		m.pos = Vector3.new(p.X, m.casa.Y, p.Z)
+		return t < seg
+	end)
+end
+-- Voltea poco a poco hacia quien persigue, durante `seg` segundos.
+function Tacticas.voltear(m: Enemigo, seg: number)
+	local t = 0
+	Tacticas.mientras(m, function(dt)
+		t += dt
+		local _, p = Tacticas.buscar(m)
+		if p then
+			local a = haciaJugador(m, p)
+			local va = m.mira:Lerp(a, 1 - math.exp(-9 * dt))
+			m.mira = if va.Magnitude > 0.1 then va.Unit else Tacticas.derecha(a)
+		end
+		return t < seg
+	end)
+end
 
 -- Avanza sin atravesar paredes: si choca, resbala a un lado.
 function Tacticas.andar(m: Enemigo, dir: Vector3, distancia: number): boolean
@@ -208,6 +264,7 @@ local function tarda(b: Combate.Entidad): number
 	local j = b.jugador
 	return if j then math.clamp(j:GetNetworkPing(), 0, TARDE) else 0
 end
+Tacticas.tarda = tarda
 local GRUESO, ALTA = 1.6, 4.9 -- de una onda o un muro bajito: llegan a medio cuerpo, con un salto normal pasan por debajo
 -- `toca`: si ese lugar recibe el golpe.
 export type Mas = {
@@ -215,6 +272,7 @@ export type Mas = {
 	empuja: number?, -- con qué velocidad empuja o jala (55 o 50 si no se dice, durante 0.2 s)
 	direccion: Vector3?, -- hacia dónde, si no es desde el centro
 	tono: string?, -- color del aviso, por su nombre en Pixel; sin él, el rojo de siempre
+	que: string?, -- lo que aparece ahí al golpear, si tiene su propio dibujo
 }
 local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efecto: any, centro: Vector3?, mas: Mas?)
 	local pelea = m.pelea
@@ -239,19 +297,20 @@ local function enCuadro(p: Vector3, centro: Vector3, medio: number): boolean
 end
 
 -- Marca un cuadro en el piso y golpea ahí después de `aviso` segundos. `como.cae`: cae un bloque del cielo; `como.que`: lo que
--- aparece ahí al golpear, si tiene su propio dibujo.
-function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, brota: boolean?, color: string?, que: string? }?)
-	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color, que = como and como.que })
+-- aparece ahí al golpear, si tiene su propio dibujo; `como.bajo`: se salta.
+function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, brota: boolean?, color: string?, que: string?, bajo: boolean? }?)
+	local bajo = como ~= nil and como.bajo == true
+	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color, que = como and como.que, bajo = bajo })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
-			return enCuadro(p, centro, medio)
+			return enCuadro(p, centro, medio) and not (bajo and p.Y - centro.Y >= ALTA)
 		end, dano, efecto, centro)
 	end)
 end
 
 -- Marca en el piso una forma cualquiera (ver Formas) y golpea ahí después de `aviso` segundos.
 function Tacticas.zonaAvisada(m: Enemigo, f: Formas.Forma, aviso: number, dano: number, efecto: any, mas: Mas?)
-	Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = mas and mas.tono })
+	Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = mas and mas.tono, que = mas and mas.que })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
 			return Formas.dentro(f, p)
@@ -285,6 +344,7 @@ export type Muro = {
 	dano: number, efecto: any, empuja: number?,
 	luz: boolean?, -- es una ola de luz (el filo de un tajo), no un muro de bloques
 	mar: boolean?, -- es una ola de agua
+	recta: boolean?, -- la sala es cuadrada: la ola llega hasta los rincones
 	plumas: boolean?, -- es una fila de plumas de luz
 	salva: ((Vector3) -> boolean)?, -- si en ese lugar algo te tapa
 }
@@ -293,7 +353,7 @@ local function aLaVista(_: Vector3): boolean -- nada tapa a nadie
 end
 function Tacticas.muro(m: Enemigo, d: Muro)
 	local pos, dir = d.pos, d.dir
-	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar, plumas = d.plumas })
+	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar, recta = d.recta, plumas = d.plumas })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	local salta = if d.alto < 5 then ALTA else d.alto
@@ -349,6 +409,66 @@ function Tacticas.barrido(m: Enemigo, d: Barrido)
 					if suyoEn <= va + grueso and suyoEn >= va - dt / d.dura * d.angulo - grueso and not salva(p) then
 						tocados[b] = true
 						Combate.golpear(m.entidad, b, d.dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = d.efecto, duracion = 0.8, centro = pos })
+					end
+				end
+			end
+		end
+		return t < d.dura + TARDE
+	end)
+end
+
+-- Un rayo recto a ras del piso. Avisa con una franja lisa (dos o tres piezas, no cuadritos: para los que salen de a muchos y en
+-- cualquier dirección) y pega justo ahí. `bajo`: se salta.
+export type Banda = {
+	pos: Vector3, dir: Vector3, largo: number, ancho: number, aviso: number, tono: string, que: string?, -- `que`: cómo se ve al reventar
+	bajo: boolean?, dano: number, efecto: any, una: Tocados?,
+	salva: ((Vector3) -> boolean)?,
+}
+function Tacticas.banda(m: Enemigo, d: Banda)
+	local pos, dir = d.pos, d.dir
+	local salva: (Vector3) -> boolean = d.salva or aLaVista
+	Combate.efecto("rayo", pos, { pos = pos, dir = dir, largo = d.largo, ancho = d.ancho, aviso = d.aviso, tono = d.tono, que = d.que, bajo = d.bajo })
+	Tacticas.luego(m, d.aviso, function()
+		pegar(m, function(p)
+			local q = plano(p - pos)
+			local a = q:Dot(dir)
+			return a >= 0 and a <= d.largo and math.abs(q.Z * dir.X - q.X * dir.Z) <= d.ancho / 2 and p.Y - pos.Y < (if d.bajo then ALTA else 14) and not salva(p)
+		end, d.dano, d.efecto, pos, { una = d.una, direccion = dir })
+	end)
+end
+
+-- Rayos que giran alrededor de un punto como las aspas de un molino (ver Formas.aspa). Cada uno pega en sus `tramos`, { de, a } studs del
+-- centro, a quien no pase de `alto`; lo que haya en medio te tapa.
+export type Aspa = { a: number, vel: number, tramos: { { number } }, alto: number, tono: string }
+export type Aspas = { pos: Vector3, dir: Vector3, aspas: { Aspa }, aviso: number, dura: number, regreso: Formas.Regreso?, dano: number, efecto: any }
+local MEDIA, GRACIA = 1.9, 0.7 -- la mitad de su grueso; cuánto tardan en volver a pegarte
+function Tacticas.aspas(m: Enemigo, d: Aspas)
+	local pos = plano(d.pos)
+	Combate.efecto("aspas", pos, { pos = pos, dir = d.dir, aspas = d.aspas, aviso = d.aviso, dura = d.dura, regreso = d.regreso })
+	local t = -d.aviso
+	local listos: { [Combate.Entidad]: number } = {}
+	Tacticas.mientras(m, function(dt)
+		t += dt
+		for b in Combate.entidades do
+			local p, suyo = if b.jugador and t >= (listos[b] or 0) then b.posicion() else nil, t - tarda(b) -- cuándo va en su pantalla
+			if p and suyo > 0 and suyo <= d.dura then
+				local q = plano(p) - pos
+				local r = q.Magnitude
+				local regreso = d.regreso
+				local vuelve = regreso ~= nil and regreso.bajo == true and suyo > regreso.en
+				for _, x in d.aspas do
+					local va = Tacticas.girado(d.dir, Formas.aspa(x.a, x.vel, suyo, d.regreso))
+					local toca = false
+					if p.Y - m.casa.Y < (if vuelve then ALTA else x.alto) and q:Dot(va) > 0 and math.abs(q:Dot(Tacticas.derecha(va))) <= MEDIA + math.rad(math.abs(x.vel)) * r * dt / 2 then
+						for _, s in x.tramos do
+							toca = toca or (r >= s[1] and r <= s[2])
+						end
+					end
+					if toca and Combate.despejado(pos + Vector3.new(0, m.casa.Y + 3, 0), q.Unit, r) >= r then
+						if Combate.golpear(m.entidad, b, d.dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = d.efecto, duracion = 0.8, centro = pos }) > 0 then
+							listos[b] = t + GRACIA
+						end
+						break
 					end
 				end
 			end

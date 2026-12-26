@@ -127,6 +127,7 @@ revisar("El letrero de la piedra vacía te ofrece ir tras ella", letra == "Ir tr
 M.letrero(a, piedras.Alba) M.avanzar(1.5)
 revisar("Vuelves a su torre sin jalar otra vez", atr(a, "Jalando") == nil and Config.dentro(Config.Pedestal, raiz(a).Position) and limpia(a))
 -- alguien que no la ha despertado sigue teniendo que jalar, aunque a su lado haya quien ya la despertó
+ea.entidad.invulnerable = math.huge -- Ana espera en la torre: que Alba no la mate mientras tanto
 M.letrero(b, piedras.Alba) M.avanzar(0.6)
 revisar("Beto todavía tiene que sacarla", atr(b, "Jalando") == "Alba" and not Config.dentro(Config.Pedestal, raiz(b).Position), `{atr(b, "Jalando")}`)
 -- caer justo cuando despierta: revives en el refugio, no en su torre
@@ -135,6 +136,7 @@ eb.entidad.invulnerable = 0
 hum(b).Health = 0 M.avanzar(9)
 revisar("Si caes mientras despierta, revives en el refugio y sin la pantalla trabada", vivo(b) and Config.dentro(Config.Pueblo, raiz(b).Position) and limpia(b), tostring(raiz(b).Position))
 teletransportar(a, 0, 30) M.avanzar(1)
+ea.entidad.invulnerable = 0
 
 -- la escena de sacarla, con una que no está viva
 -- (el arco está dentro de la tumba: el Faraón duerme, y a Ana ya se lo presentaron)

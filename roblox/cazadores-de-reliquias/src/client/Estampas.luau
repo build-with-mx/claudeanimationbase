@@ -19,6 +19,7 @@ export type Trato = {
 	sube: number?, -- hacia dónde se van sus copos (def 7; menos de 0 = caen)
 	derecho: boolean?, -- su reventón tiene arriba y abajo: no se voltea
 	brillo: number?, -- qué tan encendidos van sus dibujos (def 1.25); los de colores claros, 1: si no, se queman de blanco
+	revienta: string?, -- si su reventón es el de otra familia (el Guardián: todo lo de las runas, menos eso)
 }
 local Estampas = {}
 function Estampas.de(familia: string, trato: Trato)
@@ -44,7 +45,7 @@ function Estampas.de(familia: string, trato: Trato)
 	end
 	-- El reventón solo, en el aire. `z`: qué tanto se viene hacia la cámara.
 	function E.golpe(pos: Vector3, tam: number, t: number, z: number?)
-		Vfx.dibujo(`Est{familia}Estalla`, pos, tam, t, { z = z or 0.6, giro = giro(), espejo = voltea(), brillo = brillo })
+		Vfx.dibujo(`Est{trato.revienta or familia}Estalla`, pos, tam, t, { z = z or 0.6, giro = giro(), espejo = voltea(), brillo = brillo })
 	end
 	-- Lo que sale de golpe del piso. `parte`: qué tanto de la pantalla puede ocupar si queda cerca de la cámara.
 	function E.brote(pos: Vector3, alto: number, t: number, parte: number)

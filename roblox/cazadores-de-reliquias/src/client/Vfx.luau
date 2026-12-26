@@ -291,6 +291,7 @@ export type Viaje = {
 	velo: Color3?, claro: number?, -- forro de luz que la acompaña: se ve como espectro
 	estilo: Enum.EasingStyle?, sentido: Enum.EasingDirection?,
 	queda: number?, -- cuánto se queda donde llegó
+	sale: number?, -- y cuánto tarda en apagarse (0: desaparece de golpe, porque algo la reemplaza)
 	alLlegar: (() -> ())?,
 }
 -- Lleva una pieza de un lugar a otro (una daga, un carámbano, una espada gigante) y avisa al llegar.
@@ -312,17 +313,24 @@ function Vfx.lanza(nombre: string, de: CFrame, a: CFrame, escala: Vector3 | numb
 		animar(x.p, t, va, o.estilo or QUAD, o.sentido or ENTRA)
 		table.insert(todas, x.p)
 	end
-	local queda = o.queda or 0
+	local queda, sale = o.queda or 0, o.sale or 0.3
+	local function borra()
+		for _, p in todas do
+			p:Destroy()
+		end
+	end
 	task.delay(t, function()
 		if o.alLlegar then
 			o.alLlegar()
 		end
-		for _, p in todas do
-			if queda > 0 then
-				Dibujo.luego(queda, p, 0.3)
-			else
-				p:Destroy()
+		if queda > 0 and sale > 0 then
+			for _, p in todas do
+				Dibujo.luego(queda, p, sale)
 			end
+		elseif queda > 0 then
+			task.delay(queda, borra)
+		else
+			borra()
 		end
 	end)
 end

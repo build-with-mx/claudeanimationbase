@@ -18,12 +18,12 @@ def chispazo(L, puntos, w, claro=False, base=1.0, punta=0.0):
     tira(L, puntos, [w * q * (0.72 if claro else 0.28) for q in f], 0, O)
 
 
-def rama(L, a, ang, largo, w, sem, hijos=0, claro=False, base=1.0, quiebres=2):
-    """Un rayo desde `a` hacia `ang` que termina en punta; `hijos` = ramas que le salen."""
+def rama(L, a, ang, largo, w, sem, hijos=0, claro=False, base=1.0, quiebres=2, lado=1):
+    """Un rayo desde `a` hacia `ang` que termina en punta; `hijos` = ramas que le salen; `lado` (1 o -1) = hacia dónde se dobla primero."""
     r = np.random.RandomState(sem)
     a = np.asarray(a, float)
     b = a + largo * np.array([np.cos(ang), np.sin(ang)])
-    p = quebrado(a, b, quiebres, largo * 0.13, sem + 1)
+    p = quebrado(a, b, quiebres, largo * 0.13 * lado, sem + 1)
     for h in range(hijos):
         q = p[1 + h % quiebres]
         s = ang + (1 if (h + sem) % 2 else -1) * r.uniform(0.5, 0.8)
@@ -32,34 +32,38 @@ def rama(L, a, ang, largo, w, sem, hijos=0, claro=False, base=1.0, quiebres=2):
     chispazo(L, p, w, claro, base)
 
 
-@estampa("EstRayoEstalla", amplia=2, nota="descarga: estrella de brazos quebrados que cambia de forma y se rompe en rayitos")
+@estampa("EstRayoEstalla", amplia=2, nota="descarga: once brazos quebrados de largos distintos, doblados unos a un lado y otros al otro (nunca todos igual), con ramas; cambia de camino y se rompe en rayitos")
 def _(L, i, t):
     x0, y0 = 0.0, L.n * 0.5
     if i <= 1:
-        return fogonazo(L, i, x0, y0, O, puntas=10)
+        return fogonazo(L, i, x0, y0, O, puntas=11)
     v = (i - 2) // 2  # cada dos cuadros los brazos cambian de camino
     muere = suave(0.42, 1.0, t)
-    for b in bocanadas(3, 11, 15, 6.6):  # nube de tormenta detrás: sin ella el rayo no contrasta
+    for b in bocanadas(3, 13, 15, 7.0):  # nube de tormenta detrás: sin ella el rayo no contrasta
         k = np.clip((t - b["nace"]) / 0.95, 0, 1)
         if 0 < k < 1:
-            bola(L, x0 + b["x"] * (0.5 + 0.9 * k), y0 + b["y"] * (0.5 + 0.9 * k), b["r"] * (0.6 + 0.6 * suave(0, 0.3, k)) * (1 - 0.55 * suave(0.55, 1, k)), 3.7 + 1.5 * k, E, hueco=suave(0.4, 1, k))
+            bola(L, x0 + b["x"] * (0.5 + 0.9 * k), y0 + b["y"] * (0.5 + 0.9 * k), b["r"] * (0.6 + 0.6 * suave(0, 0.3, k)) * (1 - 0.55 * suave(0.55, 1, k)), 3.3 + 1.8 * k, E, hueco=suave(0.4, 1, k))
     r = np.random.RandomState(40 + v)
-    n = 9
+    n, largos = 11, (31, 17, 25, 30, 15, 27, 20, 31, 16, 29, 22)
+    lados = (1, -1, -1, 1, 1, -1, 1, -1, -1, 1, -1)
     for j in range(n):
-        if j % 2 and r.uniform() < muere * 1.3:
+        chico = largos[j] < 21
+        if chico and r.uniform() < muere * 1.3:
             continue
-        a = j / n * 2 * np.pi + 0.35 + r.uniform(-0.13, 0.13)
-        l = (31.5 if j % 2 == 0 else 22) * r.uniform(0.88, 1.0)
+        a = j / n * 2 * np.pi + 0.35 + r.uniform(-0.12, 0.12)
+        l = largos[(j + v * 4) % n] * r.uniform(0.9, 1.03)
+        chico = l < 21
         de = 17 * muere
-        w = (6.2 if j % 2 == 0 else 4.6) * (1 - 0.72 * muere)
-        rama(L, (x0 + np.cos(a) * de, y0 + np.sin(a) * de), a, max(6, (l - de) * (1 - 0.25 * muere)), w, 100 + v * 20 + j, 0, claro=i <= 2, quiebres=3 if j % 2 == 0 else 2)
-    c = 1 - t / 0.5
+        w = (3.6 if chico else 4.9) * (1 - 0.7 * muere)
+        rama(L, (x0 + np.cos(a) * de, y0 + np.sin(a) * de), a, max(6, (l - de) * (1 - 0.25 * muere)), w, 100 + v * 20 + j, 0 if chico or muere > 0.5 else 1, claro=i <= 2,
+             quiebres=2 if chico else 3, lado=lados[(j + v) % n])
+    c = 1 - t / 0.55
     if c > 0:
         for g, tono, e in ((1.0, 2, O), (0.74, 0, O)):
-            disco(L, x0, y0, (4 + 7 * c) * g, tono, e)
+            disco(L, x0, y0, (5 + 8 * c) * g, tono, e)
     L.limpia()
     L.contorno(E)
-    brasas(L, t, 5, 20, 32, O, x0, y0, cae=8)
+    brasas(L, t, 5, 26, 32, O, x0, y0, cae=8)
 
 
 @estampa("EstRayoCae", n=128, amplia=1, nota="el rayo entero que cae del cielo: baja, truena, repite por otro camino y se parte; abajo del cuadro es el piso")
@@ -456,3 +460,28 @@ def _(L, i, t):
     L.limpia()
     L.contorno(E)
     brasas(L, t, 14, 26, 50, O, x0, y0, cae=8, desde=0.06)
+
+
+@estampa("EstRayoTajo", amplia=2, nota="el tajo del trueno: media luna de oro con filo blanco y orilla violeta de la que saltan rayos; visto por la espalda")
+def _(L, i, t):
+    def orilla(atras, t):
+        a = (np.abs(((atras * 8 + t * 1.6) % 1) - 0.5) * 2) ** 2.6
+        b = (np.abs(((atras * 3.1 - t * 0.7) % 1) - 0.5) * 2) ** 2
+        return np.clip(0.75 * a + 0.5 * b, 0, 1)
+
+    M = medialuna(L, t, orilla, 0.52)
+    si, d, s = M["si"], M["d"], M["s"]
+    g = np.random.RandomState(17 + i // 2)
+    if 0.04 < t < 0.75:  # rayos que le saltan hacia afuera
+        for j in range(5):
+            q = g.uniform(max(0.05, M["cabeza"] - 0.7), max(0.1, M["cabeza"] - 0.05))
+            x, y = M["punta"](q, 1.08)
+            rama(L, (x, y), np.arctan2(y - 24, x) + g.uniform(-0.5, 0.5), g.uniform(11, 18) * (1 - 0.5 * t), 1.5, 40 + j + i, hijos=1, claro=True)
+    L.pon(si, 3, E)
+    L.pon(si & (d < 0.72), 3, O)
+    L.pon(si & (d < 0.5), 2, O)
+    L.pon(si & (d < 0.3), 1, O)
+    L.pon(si & (d < 0.13) & (s > 0.25), 0, O)
+    if 1 <= i <= 4:
+        x, y = M["punta"](M["cabeza"], 0.93)
+        estrella(L, x, y, (9, 12, 10, 6)[i - 1], 2.4, 4, 0.0, 0, O)

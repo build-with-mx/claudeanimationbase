@@ -6,6 +6,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local LogService = game:GetService("LogService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Pieles = {}
@@ -110,6 +111,23 @@ function Pieles.sueltas(): { string }
 	return r
 end
 
+-- Roblox prepara cada paquete para cada clase de aparato la primera vez que uno lo pide, y tarda horas: por eso el primero en ver algo
+-- nuevo lo ve con su imagen suelta. Quien hizo el juego los pide todos al entrar, de uno en uno, y a los demás ya les tocan listos.
+local function adelantar()
+	task.wait(25)
+	if not Players.LocalPlayer:GetAttribute("Prueba") then
+		return
+	end
+	for _, m in modelos do
+		if ContentProvider:GetAssetFetchStatus(m.paquete) == Enum.AssetFetchStatus.None then
+			pcall(function()
+				ContentProvider:PreloadAsync({ m.paquete :: any })
+			end)
+			task.wait(0.5)
+		end
+	end
+end
+
 -- `lista` = la carpeta donde el servidor anota los paquetes. Un modelo falla si su paquete no llega o si Roblox avisa que no pudo ponérselo.
 function Pieles.iniciar(lista: Instance)
 	for tipo, paquete in lista:GetAttributes() do
@@ -127,6 +145,7 @@ function Pieles.iniciar(lista: Instance)
 			mirar(ContentProvider:GetAssetFetchStatus(paquete))
 		end
 	end
+	task.spawn(adelantar)
 	local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos", 60)
 	if not cuerpos then
 		return

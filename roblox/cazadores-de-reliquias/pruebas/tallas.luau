@@ -44,7 +44,6 @@ local function casco(j, jefe)
 	for _, x in t do
 		vistas += 1
 		local o = x.de.Position
-		if jefe == "JefeGuerra" then o += v3(0, 0, 0.625 * x.k.Z) end -- su modelo se corrige aparte
 		if COSTAL[j.Name] then
 			if x.k.X < 1 or x.k.X > 1.5 or (o - gorro).Magnitude > 0.2 then mal(j, jefe, `casco de {x.k.X} a {(o - gorro).Magnitude} de donde va un sombrero`) end
 			continue

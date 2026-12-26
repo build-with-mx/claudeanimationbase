@@ -43,7 +43,7 @@ revisar("En el paso 1 con nivel 20: 4 ataques, Rework I en todos y II en el prim
 
 -- viajes
 local lejos = {}
-for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "Alba", "Arco", "Guadana", "Elevador", "Pluma", "Marea", "Campana" } do
+for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios", "Alba", "Arco", "Guadana", "Elevador", "Pluma", "Marea", "Campana", "Sellos" } do
 	e.entidad.invulnerable = 1e9
 	M.remoto(a, "Probar", "ir", l) M.avanzar(0.2)
 	local pos = a.Character.HumanoidRootPart.Position
@@ -53,6 +53,7 @@ for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "J
 	if l == "Pluma" then bueno = (M.workspace.Mapa.SubidaNido.Position - pos).Magnitude < 20 end
 	if l == "Marea" then bueno = (M.workspace.Mapa.BajadaAbismo.Position - pos).Magnitude < 24 end
 	if l == "Campana" then bueno = (M.workspace.Mapa.CampanaDormida.Position - pos).Magnitude < 24 end
+	if l == "Sellos" then bueno = (M.workspace.Mapa.OchoSellos.Position - pos).Magnitude < 28 end
 	for _, x in M.workspace.Mapa:GetChildren() do
 		if x:GetAttribute("Escondida") == l then bueno = (x.Position - pos).Magnitude < Config.Jalar.Radio - 3 end
 	end
@@ -79,7 +80,7 @@ M.remoto(a, "Probar", "objetos") M.avanzar(0.2)
 revisar("Cinco objetos más de cada uno", p().consumibles.PocionVida == tenia + 5 and p().consumibles.PiedraRegreso >= 5, `{p().consumibles.PocionVida} pociones, tenía {tenia}`)
 M.remoto(a, "Probar", "equipo") M.avanzar(0.2)
 local piezas = 0 for _ in p().equipo do piezas += 1 end
-revisar("Las 24 piezas de equipo, ya puesto", piezas == 24 and p().puesto.espalda ~= "")
+revisar("Todas las piezas de equipo, ya puesto", piezas == 3 * #Config.OrdenJefes and p().puesto.espalda ~= "")
 M.remoto(a, "Probar", "reliquia", "Guadana", 6, 50, 0) M.avanzar(0.3)
 M.remoto(a, "Probar", "escondidas") M.avanzar(0.3)
 local listas = true

@@ -72,6 +72,11 @@ revisar("Si falla una y otra vez, se queda con la suelta y deja de insistir", se
 M.llega(son.Equipo, "Success") M.avanzar(1)
 revisar("Aunque el paquete vuelva a decir que llegó", select(2, como("Equipo")) == ya, dice("Equipo"))
 
+revisar("Nadie pide de más lo que no ha visto", (M.pedidos[son.Plantas] or 0) == 0, M.pedidos[son.Plantas])
+M.entrar("Bruno", M.DUENO)
+M.avanzar(34)
+revisar("Quien hizo el juego los pide todos al entrar, una vez, para que Roblox los vaya preparando", M.pedidos[son.Plantas] == 1 and M.pedidos[son.Equipo] == pedidas and not M.pedidos[son.Material_Grass], `{M.pedidos[son.Plantas]} · {M.pedidos[son.Equipo]} de {pedidas} · {M.pedidos[son.Material_Grass]}`)
+
 local dijo = false
 for _, x in M.avisos do dijo = dijo or string.find(x, "con su imagen suelta: 1 (Equipo)", 1, true) ~= nil end
 revisar("El testigo lo cuenta", dijo)

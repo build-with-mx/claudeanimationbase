@@ -533,7 +533,7 @@ function Mar.marea(d: Pixel.Muro)
 		})
 	end
 	Dibujo.sonido("oleaje", d.pos + d.dir * d.recorre * 0.3 + V(0, 4, 0), if alta then 0.85 else 1.15, if alta then 1 else 0.6)
-	local MITAD, REDONDA = d.recorre / 2, d.recorre / 2 + 9 -- la sala es redonda: en las orillas la ola se acaba contra el muro
+	local MITAD, REDONDA = d.recorre / 2, d.recorre / 2 + 9 -- si la sala es redonda, en las orillas la ola se acaba contra el muro
 	local t = -d.aviso
 	Pixel.animar(function(dt, partes, cfs)
 		t += dt
@@ -545,9 +545,7 @@ function Mar.marea(d: Pixel.Muro)
 					Pixel.dejar(x.c, partes, cfs)
 				end
 			end
-			for _, x in postes do
-				x.p:Destroy()
-			end
+			Pixel.arrancar(postes)
 			for _, x in frentes do
 				Pixel.cortar({ x.filo, x.estela })
 			end
@@ -563,7 +561,7 @@ function Mar.marea(d: Pixel.Muro)
 		local ahora = os.clock()
 		for _, lista in { olas, espuma } do
 			for _, x in lista do
-				local dentro = math.clamp((REDONDA - math.sqrt(x.x * x.x + (va - MITAD) ^ 2)) / 9, 0, 1)
+				local dentro = if d.recta then 1 else math.clamp((REDONDA - math.sqrt(x.x * x.x + (va - MITAD) ^ 2)) / 9, 0, 1)
 				local alto = queda * dentro
 				if alto < 0.04 then
 					Pixel.llevar(x.c, LEJOS, partes, cfs)
@@ -583,12 +581,9 @@ function Mar.marea(d: Pixel.Muro)
 				end
 			end
 		end
-		for _, x in postes do
-			table.insert(partes, x.p)
-			table.insert(cfs, base * CFrame.new(x.x, (d.alto + 1.5) * (queda - 0.5), -0.8 - va))
-		end
+		Pixel.plantar(postes, base, -0.8 - va, (1 - queda) * (d.alto + 3), partes, cfs)
 		local claro = NumberSequence.new(1 - queda)
-		local cuerda = math.sqrt(math.max(1, REDONDA ^ 2 - (va - MITAD) ^ 2)) - 4 -- cuánto mide aquí la sala, del centro a la orilla
+		local cuerda = if d.recta then d.ancho / 2 else math.sqrt(math.max(1, REDONDA ^ 2 - (va - MITAD) ^ 2)) - 4 -- cuánto mide aquí la sala, del centro a la orilla
 		for _, x in frentes do
 			local a, b = math.clamp(x.a, -cuerda, cuerda), math.clamp(x.b, -cuerda, cuerda)
 			local z = if alta then -3.6 else -2.4

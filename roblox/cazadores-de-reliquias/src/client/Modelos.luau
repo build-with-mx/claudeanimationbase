@@ -638,6 +638,7 @@ local bronce, filo, brasa, morado = rgb(104, 80, 54), rgb(166, 124, 68), rgb(255
 local cobre, laton, fierro, ambar = rgb(142, 78, 50), rgb(206, 156, 70), rgb(58, 58, 70), rgb(255, 182, 41)
 local pluma, fuego, llama = rgb(150, 34, 34), rgb(255, 106, 20), rgb(255, 211, 74)
 local jade, jadeClaro, laca = rgb(34, 104, 78), rgb(92, 168, 130), rgb(150, 54, 42)
+local marmol, solar, cielo = rgb(222, 214, 198), rgb(255, 242, 184), rgb(127, 232, 255)
 local marino, escama, coral, agua, espuma = rgb(18, 52, 70), rgb(34, 92, 112), rgb(196, 58, 52), rgb(43, 217, 255), rgb(214, 248, 255)
 
 -- Frente = -Z. Medidas para una cabeza de 1.2 de alto.
@@ -769,6 +770,17 @@ CASCOS.JefeLeviatan = function(pon: Pon) -- yelmo de bronce con aletas de vela y
 		pon(V(0.2, 0.72, 0.2), P(x * 0.5, 1.2, 0.1) * gira(22, 0, -x * 26), coral)
 	end
 end
+CASCOS.JefeDios = function(pon: Pon) -- un halo de losas de oro que flota tras la cabeza, y una diadema con la estrella
+	pon(V(1.42, 0.26, 1.46), P(0, 0.42, 0.02), marmol, METAL)
+	pon(V(1.5, 0.12, 1.52), P(0, 0.28, 0), dorado, METAL)
+	local estrella = pon(V(0.34, 0.34, 0.16), P(0, 0.56, -0.82) * ROMBO, solar)
+	chispas(estrella, solar, cielo, 0.3, 4, LLAMA)
+	for k = 0, 6 do -- el halo: siete losas, no cierran el círculo
+		local a = math.rad(k * 40 - 120)
+		pon(V(0.5, 0.62, 0.14), P(math.sin(a) * 1.35, 0.7 + math.cos(a) * 1.35, 0.95) * CFrame.Angles(0, 0, -a), if k % 2 == 0 then dorado else marmol, METAL)
+		pon(V(0.16, 0.2, 0.18), P(math.sin(a) * 1.35, 0.7 + math.cos(a) * 1.35, 0.95) * CFrame.Angles(0, 0, -a), solar)
+	end
+end
 CASCOS.JefeDragon = function(pon: Pon) -- corona de jade y oro con cuernos hacia atrás y la perla en la frente
 	pon(V(1.42, 0.6, 1.46), P(0, 0.52, 0.02), jade, METAL)
 	pon(V(1.1, 0.3, 1.16), P(0, 0.92, 0.06), jadeClaro, METAL)
@@ -844,6 +856,14 @@ HOMBRERAS.JefeLeviatan = function(pon: Pon, x: number) -- una concha de placas c
 		pon(V(0.18, 0.6 - math.abs(k) * 0.14, 0.18), P(x * 0.24, 1.06, k * 0.42) * gira(k * 18, 0, -x * 20), coral)
 	end
 	pon(V(0.6, 0.12, 0.08), P(x * 0.1, 0.6, -0.8), agua)
+end
+HOMBRERAS.JefeDios = function(pon: Pon, x: number) -- tres escalones de mármol y obsidiana con un sol
+	for k = 0, 2 do
+		pon(V(1.36 - k * 0.3, 0.26, 1.5 - k * 0.3), P(x * 0.12, 0.42 + k * 0.26, 0) * gira(0, 0, -x * 8), if k == 1 then noche else marmol, METAL)
+		pon(V(1.46 - k * 0.3, 0.08, 1.6 - k * 0.3), P(x * 0.12, 0.54 + k * 0.26, 0) * gira(0, 0, -x * 8), dorado, METAL)
+	end
+	pon(V(0.34, 0.34, 0.12), P(x * 0.14, 0.62, -0.78) * ROMBO, solar)
+	pon(V(0.1, 0.5, 0.5), P(x * 0.86, 0.36, 0) * gira(0, 0, -x * 8), cielo)
 end
 HOMBRERAS.JefeDragon = function(pon: Pon, x: number) -- tres hileras de escamas y una cabecita de león de oro
 	for k = 0, 2 do
@@ -1010,6 +1030,27 @@ CAPAS.JefeLeviatan = { -- una vela rasgada: cada hilera, más clara, con la oril
 	end,
 }
 
+CAPAS.JefeDios = { -- el firmamento: noche con estrellas y una franja de sol
+	tela = noche, orilla = dorado, material = TELA,
+	fila = function(pon: Pon, i: number, ancho: number, alto: number)
+		if i == 1 then
+			pon(V(ancho + 0.2, 0.26, 0.3), P(0, alto * 0.38, 0), marmol, METAL)
+			pon(V(0.4, 0.4, 0.12), P(0, alto * 0.38, 0.18) * ROMBO, solar)
+			return
+		end
+		pon(V(ancho, alto * 1.06, 0.08), P(0, 0, 0.045), noche:Lerp(morado, (i - 2) / 4), TELA)
+		pon(V(0.3, alto * 1.01, 0.1), P(0, 0, 0.07), dorado, TELA)
+		for k = 1, 2 do -- las estrellas, salteadas
+			local x = if (i + k) % 2 == 0 then 1 else -1
+			pon(V(0.12, 0.12, 0.06), P(x * ancho * (0.16 + k * 0.12), alto * (k * 0.3 - 0.45), 0.1) * ROMBO, if k == 1 then solar else cielo)
+		end
+		if i == 6 then
+			for k = -1, 1 do
+				pon(V(ancho * 0.26, alto * 0.5, 0.08), P(k * ancho * 0.34, -alto * 0.7, 0.03), if k == 0 then dorado else morado, TELA)
+			end
+		end
+	end,
+}
 CAPAS.JefeDragon = { -- el lomo del dragón hecho capa: escamas que se oscurecen, cresta de oro y dos puntas
 	tela = jade, orilla = laca, material = TELA,
 	fila = function(pon: Pon, i: number, ancho: number, alto: number)
@@ -1035,7 +1076,7 @@ local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 	return if p and p:IsA("BasePart") then p else nil
 end
 
-local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix", JefeLeviatan = "Leviatan", JefeDragon = "Dragon" } -- cómo se llaman sus piezas
+local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix", JefeLeviatan = "Leviatan", JefeDragon = "Dragon", JefeDios = "Dios" } -- cómo se llaman sus piezas
 -- El equipo se esculpió para el cuerpo de bloques, y hay avatares delgados, altos o encorvados (la cabeza por delante del pecho y los
 -- brazos pegados). A cada quien se le mide con los puntos donde Roblox cuelga los accesorios: ahí va la pieza, del tamaño de lo que cubre.
 local UNO = Vector3.one
@@ -1126,8 +1167,7 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local hombros = if derecho then 2 * lejosDelPecho(torso, derecho, 1) + derecho.Size.X else torso.Size.X * 2
 	if puesto == "cabeza" then
 		local k = talla(frente.tam.X / 1.2, frente.tam.Y / 1.2, frente.tam.Z / 1.2)
-		local corrido = if suyo == "Guerra" then V(0, 0, -0.625) else Vector3.zero -- el modelo del Yelmo del Eclipse quedó diez cubitos atrás
-		local lugar = CFrame.new(frente.centro + corrido * k)
+		local lugar = CFrame.new(frente.centro)
 		local m, pon = taller(cabeza, "Equipo", lugar, parejo(k))
 		if not esculpida(m, cabeza, lugar, "Casco" .. suyo, k) then
 			CASCOS[jefe](pon)

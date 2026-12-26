@@ -44,7 +44,7 @@ revisar("Ocho músicas distintas", n == 8, n)
 -- ===== Cada arena: se entra caminando, no se sale trepando y todos los rincones donde se pelea tienen piso =====
 local bajos = 0
 for _, p in mapa:GetDescendants() do if p:IsA("BasePart") then bajos += 1 end end
-revisar("El mundo entero cabe en un celular", bajos < 4100, `{bajos} piezas`)
+revisar("El mundo entero cabe en un celular", bajos < 4250, `{bajos} piezas`)
 local filtro = { FilterDescendantsInstances = { mapa } }
 for tipo, entrada in { JefePiedra = "EntradaTemplo", JefeFaraon = "EntradaTumba", JefeGuerra = "EntradaCampo" } do
 	local base, zona = BASES[tipo], Config.Enemigos[tipo].jefe.zona

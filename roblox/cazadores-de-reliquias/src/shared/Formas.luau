@@ -63,6 +63,16 @@ function Formas.sierpe(f: Forma, a: number): (number, number)
 	return onda * math.sin(x), onda * k * math.cos(x)
 end
 
+-- Hacia dónde apunta, a los `t` segundos, un aspa que empezó a `a` grados de su frente (positivo, a la izquierda) y gira `vel` por segundo.
+-- `regreso`: a los `en` segundos se para, `para` segundos, y sigue a `vel` veces lo que iba (negativo: de vuelta). `bajo`: ya vuelve a ras del piso.
+export type Regreso = { en: number, para: number, vel: number, bajo: boolean? }
+function Formas.aspa(a: number, vel: number, t: number, regreso: Regreso?): number
+	if not regreso or t <= regreso.en then
+		return a + vel * t
+	end
+	return a + vel * (regreso.en + regreso.vel * math.max(0, t - regreso.en - regreso.para))
+end
+
 -- ¿Este punto exacto? `a`: hacia el frente; `d`: hacia la derecha.
 local function toca(f: Forma, a: number, d: number): boolean
 	local t = f.tipo
@@ -169,7 +179,7 @@ function Formas.renglones(f: Forma, grupos: number): { Renglon }
 		return fila ~= nil and (fila[c] or 0) > 0
 	end
 	-- las casillas de un tablero se leen solas; y una tira angosta de cuadritos grandes sería toda orilla
-	local contorno = f.tipo ~= "tablero" and not (p >= 4 and f.tipo ~= "abanico" and f.tipo ~= "corona" and (f.ancho or 99) < p * 4)
+	local contorno = f.tipo ~= "tablero" and not (p >= 4 and f.tipo ~= "abanico" and f.tipo ~= "corona" and ((f.ancho or 99) < p * 4 or f.huecos ~= nil))
 	local orillas: { { boolean } } = {}
 	for q = 1, alto do
 		local fila = {}

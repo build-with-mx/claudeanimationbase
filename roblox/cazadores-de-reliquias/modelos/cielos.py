@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Cielos, astros y partículas de «Cazadores de Reliquias» (numpy + PIL, sin 3D).
 
-Uso:  python cielos.py [ruinas|selva|guerra|sangre|alba|fundicion|nido|abismo|cima|astros|particulas|agua|todo]
+Uso:  ../blender/venv/bin/python cielos.py [ruinas|selva|guerra|sangre|alba|fundicion|nido|abismo|cima|astros|particulas|agua|todo]
 
 Convención de caras (la oficial de Roblox, vista desde adentro): girando a la
 derecha Lf -> Bk -> Rt -> Ft -> Lf; Up se pega arriba de Lf sin girar; Dn abajo.
@@ -2625,6 +2625,206 @@ def cima():
 
 
 # ----------------------------------------------------------------------------
+# EL ATRIO DEL CIELO OLVIDADO: el mismo cielo de día (CieloAtrio) y en el eclipse (CieloEclipse). El juego cambia uno por otro a media pelea:
+# el astro va en el mismo lugar exacto y las nubes y las islas tienen la misma forma; sólo cambia la luz.
+# ----------------------------------------------------------------------------
+ASTRO_DIOS = (270.0, 13.0, 11.0)      # (azimut desde +X hacia +Z, altura del centro, radio): el centro de la cara Ft, detrás del trono
+BANDAS_DIOS = {
+    False: [(-90, "#F6E7BC"), (-6, "#F7E9C0"), (3, "#F4E6BE"), (7, "#E8E4C6"), (11, "#D6E2D2"), (16, "#BEDCDE"), (23, "#A4D2E6"), (31, "#8CC6EA"),
+            (41, "#78BAEA"), (53, "#66ACE6"), (66, "#589EDE"), (79, "#4C92D6")],
+    True: [(-90, "#6A3C6E"), (-6, "#66396E"), (3, "#5C356E"), (7, "#52316C"), (11, "#482C68"), (16, "#3E2762"), (23, "#34225A"), (31, "#2B1D52"),
+           (41, "#231848"), (53, "#1C133E"), (66, "#160F34"), (79, "#110B2B")]}
+NUBES_DIOS = {  # (base, alto de los lomos, cuántos en la vuelta) y, por luz: sombra, cuerpo, lomo, canto. De lejos a cerca
+    "forma": [(1.4, 1.6, 54), (-0.2, 2.4, 38), (-2.6, 3.2, 28), (-6.2, 4.4, 22), (-11.5, 5.8, 16), (-19.0, 7.8, 12), (-30.0, 10.0, 9)],
+    False: [("#E6D9B4", "#F2E8CA", "#FBF4DE", "#FFE9A0"), ("#E2D4AE", "#F0E6C8", "#FCF6E2", "#FFE28A"), ("#DCCDA8", "#EFE5C8", "#FDF8E6", "#FFDC78"),
+            ("#D6C6A4", "#EEE4CA", "#FEFAEA", "#FFD768"), ("#CFBFA2", "#ECE2CC", "#FFFCEE", "#FFD25C"), ("#C8B8A0", "#E8DECC", "#FFFDF2", "#FFCE52"),
+            ("#C0B09E", "#E2D8CA", "#FFFEF6", "#FFCA4A")],
+    True: [("#3A2A66", "#44326E", "#56407E", "#8A5AD8"), ("#33265E", "#3E2E6A", "#503C7A", "#9462E0"), ("#2C2258", "#372A64", "#4A3876", "#9C68E8"),
+           ("#261E52", "#30265E", "#433472", "#A46EF0"), ("#201A4A", "#2A2258", "#3C306C", "#AC74F6"), ("#1A1642", "#241E50", "#352B64", "#B26BFF"),
+           ("#15123A", "#1E1A48", "#2E265C", "#B26BFF")]}
+ISLAS_DIOS = [  # (azimut, altura de su piso, medio ancho, hondo, distancia 0–2, templete 0/1/2)
+    (8, 9.0, 2.2, 3.0, 0, 1), (31, 13.5, 1.8, 2.4, 0, 0), (58, 7.5, 2.4, 3.2, 0, 2), (83, 15.0, 1.6, 2.2, 0, 1), (127, 10.5, 2.2, 3.0, 0, 0), (152, 16.0, 1.8, 2.4, 0, 2),
+    (176, 8.0, 2.4, 3.2, 0, 1), (214, 14.0, 2.0, 2.6, 0, 2), (236, 9.5, 1.8, 2.4, 0, 0), (304, 10.5, 1.8, 2.4, 0, 1), (331, 15.5, 2.0, 2.6, 0, 2), (351, 6.5, 1.6, 2.2, 0, 0),
+    (20, 6.0, 4.0, 5.5, 1, 2), (69, 11.0, 3.6, 5.0, 1, 1), (107, 5.5, 4.2, 6.0, 1, 2), (163, 12.0, 3.8, 5.2, 1, 1), (198, 5.0, 4.0, 5.6, 1, 2), (242, 16.0, 3.2, 4.4, 1, 0),
+    (298, 16.5, 3.2, 4.4, 1, 0), (342, 9.0, 3.8, 5.2, 1, 1),
+    (44, 12.0, 6.5, 9.0, 2, 2), (93, 14.5, 5.5, 8.0, 2, 1), (140, 7.5, 7.0, 10.0, 2, 2), (186, 15.5, 5.5, 8.0, 2, 1), (226, 6.0, 6.5, 9.0, 2, 2), (316, 6.5, 6.5, 9.0, 2, 2)]
+MANO_DIOS = [(0, -3.2), (-2.0, -1.0), (2.0, -1.0), (-2.2, 1.6), (-0.8, 2.1), (0.8, 2.1), (2.2, 1.6), (-2.9, 4.2), (-0.9, 5.3), (0.9, 5.5), (2.7, 4.5), (3.9, 0.4)]
+MANO_LINEAS = [(0, 1), (0, 2), (1, 3), (2, 6), (3, 4), (4, 5), (5, 6), (3, 7), (4, 8), (5, 9), (6, 10), (2, 11)]
+
+
+def pinta_dios(L, sellos=True, noche=False):
+    rng = np.random.default_rng(909)
+    az, el, D = L.az % 360.0, L.el, L.D
+    aza, ela, ra = ASTRO_DIOS
+    astro_d = direccion(aza * G, ela * G)
+    anga = L.angulo_a(astro_d)
+    da = _dif(az, aza)
+    bandas_ = BANDAS_DIOS[noche]
+
+    # --- el aire: azul claro arriba y oro pálido al horizonte; de noche, violeta hondo y magenta apagado. Más claro alrededor del astro ---
+    L.rgb[:] = bandas(L, el - (11.0 if not noche else 8.0) * np.exp(-(anga / 40.0) ** 2), bandas_, ancho=0.9)
+    fondo_horiz = hx(bandas_[1][1])
+
+    if sellos and noche:
+        def peso(v):
+            g_ = math.degrees(math.acos(max(-1.0, min(1.0, float(v @ astro_d)))))
+            return 0.0 if g_ < ra * 1.9 else (0.3 if g_ < 46.0 else 1.0)                # pocas estrellas donde van las manos, para que se lean
+        blanca, lila, calida = [241, 236, 255, 1.0], [206, 180, 255, 0.9], [255, 236, 200, 0.9]
+        estrellas(L, rng, 560, np.array([[1.0]]), [[190, 170, 240, 0.5], [214, 200, 255, 0.7], lila, calida], peso, el_min=20.0)
+        estrellas(L, rng, 80, np.array([[1.0, 0.75], [0.75, 0.5]]), [blanca, lila, calida], peso, el_min=23.0)
+        estrellas(L, rng, 20, np.array([[0.35, 0.8, 0.35], [0.8, 1.0, 0.8], [0.35, 0.8, 0.35]]), [blanca, lila], peso, el_min=27.0)      # cuadro entero: nada de «+»
+        # lluvia de estrellas fugaces: rayitas cortas, todas cayendo hacia el mismo lado
+        for (a, e, n) in ((18, 44, 5), (52, 62, 4), (88, 38, 6), (121, 55, 5), (158, 42, 4), (196, 60, 5), (222, 36, 6), (318, 40, 6), (346, 58, 4), (300, 66, 4), (240, 70, 4), (70, 76, 4)):
+            for j in range(n):
+                _cuadritos(L, _dir_local(a, e, np.array([-j * 0.36]), np.array([j * 0.36])), hx("#F1ECFF") if j < 2 else hx("#B26BFF"), (1.0, 0.95, 0.7, 0.5, 0.32, 0.2)[j])
+        # seis manos de luz, en constelación, alrededor del eclipse: muy tenues, con los dedos hacia afuera
+        for k in range(6):
+            ang = (12.0 + k * 31.2) * G
+            cx_, cy_ = math.cos(ang) * 33.0, math.sin(ang) * 33.0
+            giro = ang - math.pi / 2
+            pts = [(cx_ + (x * math.cos(giro) - y * math.sin(giro)) * 1.8, cy_ + (x * math.sin(giro) + y * math.cos(giro)) * 1.8) for (x, y) in MANO_DIOS]
+            for (i, j) in MANO_LINEAS:
+                (x0, y0), (x1, y1) = pts[i], pts[j]
+                n = max(2, int(math.hypot(x1 - x0, y1 - y0) / 0.9))
+                t = np.arange(1, n) / n
+                _cuadritos(L, _dir_local(aza, ela, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t), hx("#A98CF0"), 0.45)
+            for n_, (x, y) in enumerate(pts):
+                _cuadritos(L, _dir_local(aza, ela, np.array([x]), np.array([y])), hx("#F1ECFF"), 0.85 if n_ >= 7 else 0.6)
+
+    # --- el astro: de día, sol blanco liso con dos anillos de luz en escalones; en el eclipse, disco negro con corona de fuego de puntas desiguales ---
+    xl, yl, okl = _local(L, aza, ela)
+    rr = np.hypot(xl, yl)
+    q = 1.4
+    xq2, yq2 = np.floor(xl / q) * q + q / 2, np.floor(yl / q) * q + q / 2
+    rq = np.hypot(xq2, yq2)
+    q1 = 0.7
+    xq, yq = np.floor(xl / q1) * q1 + q1 / 2, np.floor(yl / q1) * q1 + q1 / 2
+    if not noche:
+        for (r1, col, t) in ((ra * 2.3, "#FFF6D8", 0.16), (ra * 1.9, "#FFF8DC", 0.22), (ra * 1.5, "#FFFAE4", 0.3)):
+            m = okl & (rq < r1)
+            L.rgb[m] = mezcla(L.rgb[m], hx(col), t)
+        for (r0, r1) in ((ra * 1.72, ra * 1.86), (ra * 1.3, ra * 1.5)):                     # los dos anillos
+            m = okl & (rq >= r0) & (rq < r1)
+            L.rgb[m] = mezcla(L.rgb[m], hx("#FFFFF4"), 0.7)
+        L.rgb[okl & (rr < ra)] = hx("#FFFEF4")
+    else:
+        for (r1, col, t) in ((ra * 2.3, "#6A3CA8", 0.18), (ra * 1.9, "#7E48C4", 0.24), (ra * 1.5, "#9A5CE4", 0.3)):
+            m = okl & (rq < r1)
+            L.rgb[m] = mezcla(L.rgb[m], hx(col), t)
+        ang = np.arctan2(yq, xq)
+        sec = np.floor((ang / G + 180.0) / (360.0 / 26))
+        punta = ra * (1.14 + 0.62 * _h1(sec, 77) ** 1.6)                                    # cada lengua, de largo distinto
+        medio_ = np.abs((ang / G + 180.0) / (360.0 / 26) - sec - 0.5) * 2                    # 0 en el eje de la lengua, 1 en su orilla
+        largo = ra + (punta - ra) * (1 - medio_ ** 1.2)
+        rqq = np.hypot(xq, yq)
+        fuego = okl & (rqq < largo)
+        L.rgb[fuego] = hx("#B26BFF")
+        L.rgb[fuego & (rqq < ra + (largo - ra) * 0.55)] = hx("#D9B8FF")
+        L.rgb[fuego & (rqq < ra + (largo - ra) * 0.25 + 0.5)] = hx("#F1ECFF")
+        L.rgb[okl & (rr < ra)] = hx("#06030E")
+
+    # --- islas flotantes con templetes, en tres distancias; ninguna delante del astro ---
+    if not noche:
+        ROCA = [("#D9D3C6", "#B7B4BC", "#F4EEDC"), ("#CFC6B6", "#A39C9E", "#F6EFDA"), ("#C2B6A2", "#8C8280", "#F8F0D8")]      # (piso y templo, panza, canto)
+        ORO, SOMB, LUZT = hx("#F5BB2C"), hx("#8E8894"), None
+    else:
+        ROCA = [("#4A3A78", "#3A2C66", "#7A5CC0"), ("#3A2E68", "#2A2052", "#8A62D8"), ("#2A224E", "#1A1438", "#9C68EE")]
+        ORO, SOMB, LUZT = hx("#B8963F"), hx("#140F2C"), hx("#B26BFF")
+    for (a0, e0, w, h, k, templo) in ISLAS_DIOS:
+        if abs(_dif(np.array([a0]), aza)[0]) < ra + w + 8.0:
+            continue
+        cerca_de = (np.abs(_dif(az, a0)) < w + 1.0) & (el > e0 - h - 1.0) & (el < e0 + w * 1.8 + 1.0)
+        if not cerca_de.any():
+            continue
+        ii = np.nonzero(cerca_de)[0]
+        p = (0.35, 0.35, 0.7)[k]
+        x = _dif(az[ii], a0)
+        xs = np.floor(x / p) * p + p / 2
+        e_ = np.floor((el[ii] - e0) / p) * p + p / 2
+        piso, panza, canto = (hx(c) for c in ROCA[k])
+        velo = (0.5, 0.28, 0.08)[k]
+        piso, panza, canto = mezcla(piso, fondo_horiz, velo), mezcla(panza, fondo_horiz, velo), mezcla(canto, fondo_horiz, velo * 0.6)
+        col = L.rgb[ii].copy()
+        fx = np.abs(xs) / w
+        hondo_ = np.floor(h * np.clip(1 - fx, 0, 1) ** 0.75 * (0.75 + 0.25 * np.cos(xs * 2.2 / w * 3.0)) / p) * p      # panza en escalones, con dientes
+        roca = (fx < 1) & (e_ < 0) & (e_ > -hondo_)
+        col[roca] = panza
+        col[roca & (e_ > -p * 2.01)] = piso
+        col[roca & (e_ > -p * 1.01)] = canto
+        col[roca & (e_ < -hondo_ + p * 1.01) & (np.floor(xs / p) % 3 == 0)] = mezcla(panza, SOMB, 0.5)
+        if templo:
+            b = w * 0.62                                                                   # medio ancho del templete
+            alto_c = w * (0.75 if templo == 1 else 1.05)
+            grada = (np.abs(xs) < b + p) & (e_ > 0) & (e_ < p * 1.01)
+            cols = (np.abs(xs) < b) & (e_ > p) & (e_ < p + alto_c)
+            col[grada] = canto
+            col[cols] = mezcla(piso, SOMB, 0.55)                                           # el fondo, en sombra
+            col[cols & (np.floor((xs + b) / p) % 3 == 0)] = canto                            # columnas
+            dintel = (np.abs(xs) < b + p) & (e_ > p + alto_c) & (e_ < p + alto_c + p * 1.01)
+            col[dintel] = ORO
+            ee = e_ - (p + alto_c + p)
+            techo = (ee > 0) & (np.abs(xs) < b + p - np.floor(ee / p) * p * (1.0 if templo == 1 else 2.0))
+            col[techo] = piso
+            col[techo & (np.abs(xs) > b + p - np.floor(ee / p) * p * (1.0 if templo == 1 else 2.0) - p * 1.01)] = canto
+            if LUZT is not None:
+                col[cols & (np.abs(xs) < p * 1.01) & (e_ < p + alto_c * 0.6)] = LUZT       # una luz encendida adentro
+            else:
+                col[cols & (np.abs(xs) < p * 1.01) & (e_ < p + alto_c * 0.6)] = ORO
+        L.rgb[ii] = col
+
+    # --- el mar de nubes: capas de lomos en escalones que se pierden hacia abajo; el canto, de oro (o violeta) ---
+    for k, (base, alto, cuantos) in enumerate(NUBES_DIOS["forma"]):
+        sombra, cuerpo, lomo, canto = NUBES_DIOS[noche][k]
+        per = 360.0 / cuantos
+        fase = (k * 0.41 % 1.0) * per
+        i = np.floor((az + fase) / per)
+        t = (az + fase) / per - i
+        tam = 0.5 + 0.5 * _h1(i % cuantos, 60 + k)
+        paso = max(0.35, round(alto / 3.0 / 0.35) * 0.35 * 0.5)
+        tq = (np.floor(t * per / paso) * paso + paso / 2) / per
+        arco = np.sqrt(np.clip(1.0 - ((tq - 0.5) / 0.5) ** 2, 0, 1))
+        cima_ = base + np.floor(alto * tam * arco / paso) * paso
+        d = cima_ - el
+        dentro = d > 0
+        col = np.tile(hx(cuerpo), (len(el), 1))
+        col[d < paso * 3.01] = hx(lomo)
+        col[d < paso * 1.01] = hx(canto)
+        col[d > alto * 0.75 + 2 * paso] = hx(sombra)
+        toque = np.exp(-(da / 30.0) ** 2) * (0.55 if k < 4 else 0.3)                        # el astro aclara lo que tiene debajo
+        cl = d < paso * 3.01
+        col[cl] = mezcla(col[cl], hx("#FFFFF4") if not noche else hx("#D9B8FF"), toque[cl][:, None] * (1.0 if not noche else 0.5))
+        L.rgb[dentro] = col[dentro]
+    sube = np.maximum(-D[:, 1], 0.05)
+    X, Z = D[:, 0] / sube, D[:, 2] / sube
+    h3 = _h1(np.floor(X * 3.0) * 7919 + np.floor(Z * 3.0) * 104729, 33)
+    hondo = el < -38.0
+    c0, c1, c2 = (("#E2D8CA", "#CDBFAE", "#F2EADC") if not noche else ("#1E1A48", "#141034", "#2E265C"))
+    L.rgb[hondo] = mezcla(hx(c0), hx(c1), np.clip((-38.0 - el[hondo]) / 20.0, 0, 1)[:, None])
+    m = hondo & (h3 > 0.72)
+    L.rgb[m] = mezcla(L.rgb[m], hx(c2), 0.5)
+
+
+def _cielo_dios(nombre, noche):
+    L = Lienzo(CARAS[:5], N)
+    pinta_dios(L, True, noche)
+    Ld = Lienzo(["Dn"], 64)
+    pinta_dios(Ld, False, noche)
+    cubo = guardar_cielo(nombre, L, Ld)
+    informe_costuras(nombre, cubo)
+    a = ASTRO_DIOS[0]
+    vistas(nombre, cubo, (a, 14), (a, 52), extra=[((110, 16), None), ((30, 18), None), ((200, 20), None), ((335, 30), None)])
+
+
+def atrio():
+    _cielo_dios("Atrio", False)
+
+
+def eclipse_cielo():
+    """El cielo del eclipse (`CieloEclipse`). No se llama `eclipse` porque así se llama ya el astro de más abajo."""
+    _cielo_dios("Eclipse", True)
+
+
+# ----------------------------------------------------------------------------
 # ASTROS (fondo negro puro: Roblox los suma al cielo). 64x64 cuadritos x8 = 512.
 # ----------------------------------------------------------------------------
 def _malla(n=64):
@@ -3222,6 +3422,10 @@ if __name__ == "__main__":
         abismo()
     if todo or "cima" in que:
         cima()
+    if todo or "atrio" in que:
+        atrio()
+    if todo or "eclipse" in que:
+        eclipse_cielo()
     if todo or "astros" in que:
         astros()
     if "llama" in que:

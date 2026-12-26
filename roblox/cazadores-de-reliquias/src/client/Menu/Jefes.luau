@@ -59,7 +59,7 @@ local function sinEmoji(t: string): string
 end
 local function colorDe(tipo: string): Color3
 	local info = Config.Enemigos[tipo]
-	return if info and info.elemento then Habilidades.Familias[info.elemento].color else Kit.ORO
+	return if info then Habilidades.colorDe(info) or Kit.ORO else Kit.ORO
 end
 
 function Jefes.pintar(ctx: Kit.Ctx)

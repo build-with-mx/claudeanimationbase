@@ -103,8 +103,8 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 		celdas = {}
 		for _, lugar in {
 			{ "Refugio", "Refugio" }, { "Altar", "Altar" }, { "Ruinas", "Ruinas" }, { "Roja", "Zona roja" }, { "JefePiedra", "Guardián" },
-			{ "JefeAlba", "Alba viva" }, { "JefeFaraon", "Faraón" }, { "JefeAutomata", "Autómata" }, { "JefeGuerra", "Guerra" }, { "JefeFenix", "Fénix" }, { "JefeLeviatan", "Leviatán" }, { "JefeDragon", "Dragón" },
-			{ "Alba", "Hoja del Alba" }, { "Arco", "Arco de Ra" }, { "Guadana", "Guadaña" }, { "Elevador", "Elevador" }, { "Pluma", "Pluma Eterna" }, { "Marea", "Barco encallado" }, { "Campana", "Campanario" },
+			{ "JefeAlba", "Alba viva" }, { "JefeFaraon", "Faraón" }, { "JefeAutomata", "Autómata" }, { "JefeGuerra", "Guerra" }, { "JefeFenix", "Fénix" }, { "JefeLeviatan", "Leviatán" }, { "JefeDragon", "Dragón" }, { "JefeDios", "Dios" },
+			{ "Alba", "Hoja del Alba" }, { "Arco", "Arco de Ra" }, { "Guadana", "Guadaña" }, { "Elevador", "Elevador" }, { "Pluma", "Pluma Eterna" }, { "Marea", "Barco encallado" }, { "Campana", "Campanario" }, { "Sellos", "Ocho Sellos" },
 		} do
 			table.insert(celdas, { lugar[2], "Piedra", function()
 				pedir("ir", lugar[1])

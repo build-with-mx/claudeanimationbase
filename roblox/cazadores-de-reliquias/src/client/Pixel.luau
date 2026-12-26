@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Formas = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Formas"))
 local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
 local azar = Dibujo.azar
@@ -52,6 +53,9 @@ Pixel.ABISMO = { C("#E4D2FF"), C("#B48CFF"), C("#8A4CFF"), C("#3C1C9E") } :: Col
 -- La del Dragón: jade, y violeta cuando se le rompe la piel de estatua.
 Pixel.JADE = { C("#D8FFF0"), C("#4DFFC0"), C("#17C98E"), C("#0B6B55") } :: Colores
 Pixel.DRAGON = { C("#F0E0FF"), C("#CF9BFF"), C("#A94DFF"), C("#5B1BB8") } :: Colores
+Pixel.DIVINO = { C("#FFF6D6"), C("#FFE08A"), C("#FFB92E"), C("#B8741A") } :: Colores -- la luz del Dios Olvidado: pega alto
+Pixel.ECLIPSE = { C("#F1ECFF"), C("#C79BFF"), C("#8A3DFF"), C("#3A1289") } :: Colores -- su sombra: va a ras del piso
+Pixel.NOCHE = { C("#8C9CC4"), C("#5A6A96"), C("#34436E"), C("#1B2444") } :: Colores -- las losas de su plaza
 Pixel.LOSETA = { C("#A9C4B6"), C("#7D9A8C"), C("#5A7466"), C("#38493F") } :: Colores -- las losas de su patio
 Pixel.PIZARRA = { C("#7C9CA8"), C("#587884"), C("#3E5A68"), C("#263A46") } :: Colores -- las losas de su templo
 -- La brasa del corazón del Guardián: mismo fuego, pero sus marcas son cuadradas como él.
@@ -62,6 +66,7 @@ local TONOS: { [string]: Colores } = {
 	ESPECTRO = Pixel.ESPECTRO, SANGRE = Pixel.SANGRE, ARENA = Pixel.ARENA, HIELO = Pixel.HIELO, OBSIDIANA = Pixel.OBSIDIANA,
 	ALBA = Pixel.ALBA, VAPOR = Pixel.VAPOR, NUCLEO = Pixel.NUCLEO, LUMBRE = Pixel.LUMBRE, CELESTE = Pixel.CELESTE,
 	MAREA = Pixel.MAREA, ABISMO = Pixel.ABISMO, JADE = Pixel.JADE, DRAGON = Pixel.DRAGON,
+	DIVINO = Pixel.DIVINO, ECLIPSE = Pixel.ECLIPSE,
 }
 -- Los colores por su nombre, como los manda el servidor.
 function Pixel.tono(nombre: unknown): Colores
@@ -102,6 +107,8 @@ local LUCES: { [Colores]: Luz } = {
 	[Pixel.ABISMO] = { cinta = "FxCintaMarea", arde = "FxSalpica", roca = Pixel.PIZARRA, rojo = true },
 	[Pixel.JADE] = { cinta = "FxCintaEnergia", arde = "FxLlamarada", roca = Pixel.LOSETA, rojo = true },
 	[Pixel.DRAGON] = { cinta = "FxCintaEnergia", arde = "FxLlamarada", roca = Pixel.LOSETA, rojo = true },
+	[Pixel.DIVINO] = { cinta = "FxCintaHaz", arde = "FxLlamarada", roca = Pixel.NOCHE, cuadrado = true },
+	[Pixel.ECLIPSE] = { cinta = "FxCintaEnergia", arde = "FxAlma", roca = Pixel.NOCHE, cuadrado = true },
 }
 local LUZ: Luz = { cinta = "FxCintaEnergia", arde = "FxLlamarada", roca = Pixel.PIEDRA }
 local TIERRA = C("#CDB48C")
@@ -115,12 +122,77 @@ local ROCAS: { [Colores]: Roca } = {
 	[Pixel.BASALTO] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#8C848E") },
 	[Pixel.PIZARRA] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#8FB4C0") },
 	[Pixel.LOSETA] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#A8C0B4") },
+	[Pixel.NOCHE] = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = C("#A9B2D0") },
 	[Pixel.ORO] = { piezas = {}, polvo = TIERRA },
 }
 local ROCA: Roca = { piezas = { "Roca1", "Roca2", "Roca3" }, tinte = true, polvo = TIERRA }
 local function luzDe(colores: Colores): Luz
 	return LUCES[colores] or LUZ
 end
+-- ===== Los dibujos grandes de cada jefe =====
+-- Sus golpes revientan con los mismos dibujos del arma o el poder que puede soltar: lo que te lanza es lo que te puedes llevar. El guion
+-- de cada uno dice qué familia va con cada color (`estampas`) y aquí se la pone al acercarte. Sin familia, revienta como los enemigos chicos.
+type Familia = typeof(Estampas.de("", { luz = Color3.new(), vivo = Color3.new(), hondo = Color3.new() }))
+local TRATOS: { [string]: Estampas.Trato } = {
+	Runas = { luz = C("#E27C16"), vivo = C("#FFE884"), hondo = C("#CC5410"), sube = 3, derecho = true, brillo = 1.12, revienta = "Guardian" },
+	Alba = { luz = C("#DE5C46"), vivo = C("#FFF0C8"), hondo = C("#FF8262"), sube = -3, brillo = 1 },
+	Maldicion = { luz = C("#189638"), vivo = C("#E2FF96"), hondo = C("#0E4E36"), derecho = true, brillo = 1 },
+	Martillo = { luz = C("#FF6016"), vivo = C("#FFC454"), hondo = C("#CE3410"), sube = 2, brillo = 1.1 },
+	Guadana = { luz = C("#601AA8"), vivo = C("#F3B8FF"), hondo = C("#62125C"), sube = 9, derecho = true, brillo = 1.12 },
+	Arco = { luz = C("#A85C08"), vivo = C("#FFD44A"), hondo = C("#118494"), sube = 4, brillo = 1 },
+	Rayo = { luz = C("#543AEB"), vivo = C("#FFE15A"), hondo = C("#7466FF"), sube = 3, brillo = 1 },
+	Fuego = { luz = C("#FF781E"), vivo = C("#FFD25A"), hondo = C("#D62C0C"), brillo = 1.2 },
+	Celeste = { luz = C("#1450E0"), vivo = C("#9AF2FF"), hondo = C("#1A2496"), brillo = 1 },
+}
+local familias: { [string]: Familia } = {}
+local vestido: { [Colores]: Familia } = {}
+local nombres: { [Colores]: string } = {}
+local puesto: { [string]: string }? = nil
+function Pixel.viste(estampas: { [string]: string }?)
+	if estampas == puesto then
+		return
+	end
+	puesto = estampas
+	table.clear(vestido)
+	table.clear(nombres)
+	for tono, nombre in estampas or {} do
+		local trato = TRATOS[nombre]
+		if trato and not familias[nombre] then
+			familias[nombre] = Estampas.de(nombre, trato)
+		end
+		vestido[Pixel.tono(tono)] = familias[nombre]
+		nombres[Pixel.tono(tono)] = nombre
+	end
+end
+function Pixel.pideEstampas(estampas: { [string]: string }?)
+	local ya: { [string]: boolean } = {}
+	for _, nombre in estampas or {} do
+		if not ya[nombre] then
+			ya[nombre] = true
+			local trato = TRATOS[nombre]
+			Vfx.pide({ dibujos = Estampas.dibujos(nombre, "Brota", "Onda", "Huella", "Bocanada", "Queda") })
+			Vfx.pide({ dibujos = Estampas.dibujos(trato and trato.revienta or nombre, "Estalla") })
+		end
+	end
+end
+-- Las losas que pegaron escupen los dibujos de su familia: unos cuantos, repartidos, siempre dentro de lo que estaba encendido.
+type Losa = { x: number, z: number, ancho: number, fondo: number, orilla: boolean? }
+local function reparte(lista: { Losa }, cuantos: number, pon: (Vector3, number, number) -> ())
+	local buenas: { Losa } = {}
+	for _, r in lista do
+		if not r.orilla and math.min(r.ancho, r.fondo) >= 2.5 then
+			table.insert(buenas, r)
+		end
+	end
+	local n = math.min(cuantos, #buenas)
+	local desde = azar:NextInteger(0, math.max(0, #buenas - 1))
+	for i = 1, n do
+		local r = buenas[(desde + (i - 1) * #buenas // n) % #buenas + 1]
+		local cabe = V(math.max(0, r.ancho - 4), 0, math.max(0, r.fondo - 4)) / 2
+		pon(V(r.x + azar:NextNumber(-1, 1) * cabe.X, 0, r.z + azar:NextNumber(-1, 1) * cabe.Z), math.min(math.max(r.ancho, 4), math.max(r.fondo, 4)), i)
+	end
+end
+
 -- Lo que comparten los jefes: se pide al acercarse a uno, no al entrar al juego.
 Pixel.usa = {
 	kits = { "Escombros" },
@@ -530,15 +602,18 @@ function Pixel.cuadros(centro: Vector3, tam: number, colores: Colores, dura: num
 	end
 end
 
--- Aviso cuadrado: aquí va a pegar. Se llena desde el centro y termina justo en el golpe.
+-- Aviso cuadrado: aquí va a pegar. Se llena desde el centro y termina justo en el golpe. Es rojo, salvo que `tono` diga algo que sirva
+-- para librarlo (lo violeta del Dios Olvidado se salta).
 local ROJO, CLARO = Color3.fromRGB(255, 50, 40), Color3.fromRGB(255, 150, 120)
-function Pixel.aviso(centro: Vector3, medio: number, dura: number, giro: number?): (Vector3?) -> ()
+function Pixel.aviso(centro: Vector3, medio: number, dura: number, giro: number?, tono: string?): (Vector3?) -> ()
 	local base = CFrame.new(centro.X, PISO, centro.Z) * A(0, giro or 0, 0)
-	local fondo = Dibujo.parte(BLOQUE, V(medio * 2, 0.1, medio * 2), base, ROJO, NEON, 0.78)
-	local crece = Dibujo.parte(BLOQUE, V(1, 0.14, 1), base, ROJO, NEON, 0.5)
+	local c = if tono then Pixel.tono(tono) else nil
+	local lleno, orilla = if c then c[3] else ROJO, if c then c[1] else CLARO
+	local fondo = Dibujo.parte(BLOQUE, V(medio * 2, 0.1, medio * 2), base, lleno, NEON, if c then 0.6 else 0.78)
+	local crece = Dibujo.parte(BLOQUE, V(1, 0.14, 1), base, lleno, NEON, if c then 0.25 else 0.5)
 	local esquinas: { Part } = {}
 	for i = 1, 8 do -- ocho rayitas: cada esquina lleva dos
-		esquinas[i] = Dibujo.parte(BLOQUE, if i % 2 == 0 then V(medio * 0.5, 0.3, 0.45) else V(0.45, 0.3, medio * 0.5), base, CLARO, NEON, 0)
+		esquinas[i] = Dibujo.parte(BLOQUE, if i % 2 == 0 then V(medio * 0.5, 0.3, 0.45) else V(0.45, 0.3, medio * 0.5), base, orilla, NEON, 0)
 	end
 	local t, fin = 0, false
 	Pixel.animar(function(dt, partes, cfs)
@@ -700,7 +775,7 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 		sola = sola and not r.orilla
 	end
 	local llena = if sola and f.tipo ~= "tablero" then 0.32 else 0.5
-	local t, van, blanco, fin, ardio = 0, 0, false, false, false
+	local t, van, blanco, fin, ardio, brota = 0, 0, false, false, false, false
 	Pixel.animar(function(dt, partes, cfs)
 		t += dt
 		if t < dura and not fin then
@@ -729,8 +804,15 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 			end
 			return false
 		end
+		local suya = vestido[colores]
+		if suya and not brota and not fin then
+			brota = true
+			reparte(lista :: { Losa }, 7, function(donde, lado)
+				suya.brote(donde, math.clamp(lado * 1.6, 6, 11), 0.8, 0.32)
+			end)
+		end
 		if fuego then -- arde de golpe: llamas por toda la forma, y el piso se apaga
-			if not ardio then
+			if not ardio and not suya then
 				ardio = true
 				for _ = 1, math.min(9, 3 + #lista // 4) do
 					local r = lista[azar:NextInteger(1, #lista)]
@@ -854,6 +936,13 @@ function Pixel.charco(f: Formas.Forma, dura: number, tono: string?): () -> ()
 		return a.ancho * a.fondo > b.ancho * b.fondo
 	end)
 	local fuegos: { BasePart } = {}
+	local suyos: { () -> () } = {} -- y encima, lo que se queda vivo de su familia
+	local nombre = nombres[colores]
+	if nombre then
+		reparte(lista :: { Losa }, 4, function(donde, lado, i)
+			table.insert(suyos, Vfx.dibujo(`Est{nombre}Queda`, donde + V(0, 0.4, 0), math.clamp(lado * 0.9, 3.5, 6), dura, { pie = true, crece = { 0.2, 1, 1, 1, 1, 0.9, 0.2 }, espejo = i % 2 == 0, brillo = Vfx.brillos[nombre] }))
+		end)
+	end
 	for i = 1, math.min(8, #orden) do
 		local r = orden[i]
 		local lados = r.ancho * r.fondo
@@ -871,6 +960,9 @@ function Pixel.charco(f: Formas.Forma, dura: number, tono: string?): () -> ()
 			if fin then
 				for _, p in fuegos do
 					Vfx.calla(p)
+				end
+				for _, quita in suyos do
+					quita()
 				end
 			end
 			return false
@@ -899,9 +991,41 @@ end
 
 -- Un muro de arena que recorre la arena como una ola. Primero sale del piso donde está, para que veas por dónde se pasa: cada hueco
 -- va entre dos postes de luz. `d`: lo mismo que cuenta el servidor en Tacticas.muro.
-export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?, luz: boolean? }
--- Los tramos que quedan entre hueco y hueco, y los dos postes de luz de cada hueco: por ahí se pasa.
-export type Poste = { p: Part, x: number }
+export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?, luz: boolean?, recta: boolean? } -- `recta`: la sala es cuadrada y la ola llega a los rincones
+-- Los tramos que quedan entre hueco y hueco, y los dos faros de oro de cada hueco: por ahí se pasa. Cada faro va en escalones, como lo
+-- demás del templo: pie, asta encendida, remate y un rombo que flota.
+export type Poste = { x: number, alto: number, pie: Part, asta: Part, remate: Part, rombo: Part }
+local function faro(x: number, alto: number): Poste
+	return {
+		x = x, alto = alto,
+		pie = Dibujo.parte(BLOQUE, V(1.6, 0.7, 1.6), LEJOS, Pixel.ORO[4], LISO, 0),
+		asta = Dibujo.parte(BLOQUE, V(0.55, alto, 0.55), LEJOS, Pixel.ORO[2], NEON, 0),
+		remate = Dibujo.parte(BLOQUE, V(1.2, 0.45, 1.2), LEJOS, Pixel.ORO[4], LISO, 0),
+		rombo = Dibujo.parte(BLOQUE, V(0.85, 0.85, 0.85), LEJOS, Pixel.ORO[1], NEON, 0),
+	}
+end
+-- Los lleva a `z` de la ola, hundidos `baja` studs.
+function Pixel.plantar(postes: { Poste }, base: CFrame, z: number, baja: number, partes: { BasePart }, cfs: { CFrame })
+	local ahora = os.clock()
+	for _, x in postes do
+		local en = base * CFrame.new(x.x, -baja, z)
+		table.insert(partes, x.pie)
+		table.insert(cfs, en * CFrame.new(0, 0.35, 0))
+		table.insert(partes, x.asta)
+		table.insert(cfs, en * CFrame.new(0, x.alto / 2, 0))
+		table.insert(partes, x.remate)
+		table.insert(cfs, en * CFrame.new(0, x.alto, 0))
+		table.insert(partes, x.rombo)
+		table.insert(cfs, en * CFrame.new(0, x.alto + 1.2 + math.floor(math.sin(ahora * 5 + x.x) * 2 + 0.5) * 0.12, 0) * A(0, ahora * 3, 0) * A(0.6155, 0, math.pi / 4))
+	end
+end
+function Pixel.arrancar(postes: { Poste })
+	for _, x in postes do
+		for _, p in { x.pie, x.asta, x.remate, x.rombo } do
+			p:Destroy()
+		end
+	end
+end
 function Pixel.partir(d: Muro): ({ { number } }, { Poste })
 	local tramos: { { number } }, postes: { Poste } = {}, {}
 	local desde = -d.ancho / 2
@@ -915,7 +1039,7 @@ function Pixel.partir(d: Muro): ({ { number } }, { Poste })
 		end
 		desde = h[2]
 		for _, x in h do
-			table.insert(postes, { p = Dibujo.parte(BLOQUE, V(0.7, d.alto + 1.5, 0.7), LEJOS, Pixel.ORO[2], NEON, 0), x = x })
+			table.insert(postes, faro(x, d.alto + 0.6))
 		end
 	end
 	if d.ancho / 2 - desde > 0.5 then
@@ -967,9 +1091,7 @@ local function llamarada(d: Muro, colores: Colores, llamas: { string })
 			for _, x in lista do
 				dejar(x.c, partes, cfs)
 			end
-			for _, x in postes do
-				x.p:Destroy()
-			end
+			Pixel.arrancar(postes)
 			for _, x in frentes do
 				cortar({ x.filo, x.cortina, x.quemado })
 			end
@@ -989,10 +1111,7 @@ local function llamarada(d: Muro, colores: Colores, llamas: { string })
 			local baila = math.sin(paso * 13 + x.fase)
 			llevar(x.c, base * CFrame.new(x.x, x.y - x.alto * ((1 - sale) + hunde) + (baila - 1) * x.alto * 0.06, x.z - va) * A(-0.3 - 0.1 * baila, x.gira + math.sin(paso * 6 + x.fase) * 0.3, baila * 0.08), partes, cfs)
 		end
-		for _, x in postes do
-			table.insert(partes, x.p)
-			table.insert(cfs, base * CFrame.new(x.x, (d.alto + 1.5) / 2 - ((1 - sale) + hunde) * (d.alto + 2), -0.4 - va))
-		end
+		Pixel.plantar(postes, base, -0.4 - va, ((1 - sale) + hunde) * (d.alto + 3), partes, cfs)
 		local claro = math.clamp(math.max(1 - sale, hunde), 0, 1)
 		local alfa, tenue = NumberSequence.new(claro), NumberSequence.new(0.3 + 0.7 * claro)
 		for _, x in frentes do
@@ -1066,9 +1185,7 @@ function Pixel.muro(d: Muro)
 			for _, x in lista do
 				dejar(x.c, partes, cfs)
 			end
-			for _, x in postes do
-				x.p:Destroy()
-			end
+			Pixel.arrancar(postes)
 			for _, x in frentes do
 				cortar({ x.pie, x.cresta })
 			end
@@ -1087,10 +1204,7 @@ function Pixel.muro(d: Muro)
 			local onda = math.sin(t * 9 + x.i * 1.3)
 			llevar(x.c, base * CFrame.new(x.x, x.y - baja + (if avanza then onda * 0.35 else 0), 0.6 - va) * A((if avanza then onda * 0.07 else 0) - 0.04, x.gira, 0), partes, cfs)
 		end
-		for _, x in postes do
-			table.insert(partes, x.p)
-			table.insert(cfs, base * CFrame.new(x.x, (d.alto + 1.5) / 2 - baja, -0.4 - va))
-		end
+		Pixel.plantar(postes, base, -0.4 - va, baja * 1.4, partes, cfs)
 		local claro = NumberSequence.new(math.clamp(math.max(1 - sale, hunde), 0, 1))
 		for _, x in frentes do
 			x.pie.a.CFrame, x.pie.b.CFrame = base * CFrame.new(x.a, 1.5, -1.6 - va) * DE_PIE, base * CFrame.new(x.b, 1.5, -1.6 - va) * DE_PIE
@@ -1430,7 +1544,13 @@ function Pixel.destello(pos: Vector3, tam: number, colores: Colores, dura: numbe
 		Vfx.estrella(pos, tam * 1.7, colores[1], math.max(0.16, dura))
 		return
 	end
-	Vfx.fogonazo(pos, tam, colores[2], dura * 1.15)
+	local e = vestido[colores]
+	if e then
+		Vfx.halo(pos, tam * 2.6, colores[4], 0.4, 1.1)
+		e.golpe(pos, Vfx.cabe(pos, tam * 1.9, 0.7), 0.45 + math.min(0.35, tam * 0.012)) -- grande, pero que deje ver alrededor
+	else
+		Vfx.fogonazo(pos, tam, colores[2], dura * 1.15)
+	end
 	Vfx.chispas(pos, ARRIBA, 6 + math.floor(tam * 0.5), 14 + tam * 3, 180, colores[1], colores[3])
 end
 
@@ -1442,6 +1562,10 @@ function Pixel.columna(pos: Vector3, lado: number, alto: number, colores: Colore
 	Vfx.raya(luzDe(colores).cinta, pos, arriba, lado * 2.2, colores[4], t, { entra = entra, queda = queda, veces = math.max(1, alto / (lado * 5)), corre = 2.2, brillo = 1.6, suma = 0.6 })
 	Vfx.raya("FxCintaEnergia", pos, arriba, lado * 1.35, colores[3], t * 0.9, { entra = entra, queda = queda, veces = math.max(1, alto / (lado * 6)), corre = 3, brillo = 2, suma = 0.8 })
 	Vfx.raya("FxCintaHaz", pos, arriba, lado * 0.7, colores[1], t * 0.8, { entra = entra, queda = queda, veces = math.max(1, alto / (lado * 4)), corre = 4, brillo = 3 })
+	local e = vestido[colores]
+	if e and pos.Y < 4 then
+		e.brote(pos, math.clamp(alto * 0.5, lado * 2.2, lado * 3.4), dura * 1.15, 0.6)
+	end
 	if lado > 3 and pos.Y < 4 then -- nace del piso: su marca y rachas que suben con ella
 		Pixel.cuadros(pos, lado * 1.3, colores, math.max(0.45, dura * 0.8))
 		Vfx.motas("FxRaya", CFrame.new(pos + ARRIBA), { n = 10 + math.floor(lado), color = colores[2], color2 = colores[1], area = V(lado * 1.6, 1, lado * 1.6), tam = { 2.6, 1.8, 0 }, vida = { 0.35, 0.8 }, vel = { 26, 64 }, abre = 4, mira = RUMBO, estira = { -1 }, brillo = 2.8, suma = 1 })
@@ -1517,18 +1641,23 @@ end
 function Pixel.impacto(pos: Vector3, tam: number, colores: Colores, piedra: Colores?)
 	local roca = piedra or luzDe(colores).roca
 	local pie = V(pos.X, PISO, pos.Z)
-	Pixel.cuadros(pie, tam, colores, 0.62)
 	local alto = pie + V(0, tam * 0.2, 0)
-	local e = Vfx.cabe(alto, tam * 1.05, 0.5)
-	Vfx.motas("FxEstallido", CFrame.new(alto), { n = 1, color = colores[3], color2 = colores[2], tam = { e * 0.85, e * 1.4 }, vida = { 0.3 }, alfa = { 0, 0, 0.2 }, giro = { 0, 360 }, brillo = 2.6, suma = 0.9, z = 1.5 })
-	Vfx.estrella(alto, e * 1.1, colores[2], 0.26)
-	Vfx.halo(alto, e, colores[4], 0.32, 1)
+	local suya = vestido[colores]
+	if suya then -- el reventón, el aro y la marca de su familia
+		suya.estalla(V(pos.X, 0, pos.Z), Vfx.cabe(pie, tam * 0.6, 0.24), colores[2], colores[1], 0.8) -- que se vea grande sin tapar a quien pelea
+	else
+		Pixel.cuadros(pie, tam, colores, 0.62)
+		local e = Vfx.cabe(alto, tam * 1.05, 0.5)
+		Vfx.motas("FxEstallido", CFrame.new(alto), { n = 1, color = colores[3], color2 = colores[2], tam = { e * 0.85, e * 1.4 }, vida = { 0.3 }, alfa = { 0, 0, 0.2 }, giro = { 0, 360 }, brillo = 2.6, suma = 0.9, z = 1.5 })
+		Vfx.estrella(alto, e * 1.1, colores[2], 0.26)
+		Vfx.halo(alto, e, colores[4], 0.32, 1)
+	end
 	Dibujo.destello(alto + V(0, 2, 0), colores[3], tam * 2.6, 0.35, 0.4)
 	local g = Vfx.cabe(pie, tam * 2.3, 0.85) -- la corona de rachas, siempre de pie
-	Vfx.motas("FxGeiser", CFrame.new(pie + V(0, g * 0.42, 0)), { n = 1, color = colores[4], color2 = colores[2], tam = { g * 0.8, g, g * 1.06 }, vida = { 0.55 }, alfa = { 0, 0, 0.1, 0.5 }, mira = PARADA, brillo = 2.4, suma = 0.9, z = 1 })
+	Vfx.motas("FxGeiser", CFrame.new(pie + V(0, g * 0.42, 0)), { n = 1, color = colores[4], color2 = colores[2], tam = { g * 0.8, g, g * 1.06 }, vida = { 0.55 }, alfa = { 0, 0, 0.1, 0.5 }, mira = PARADA, brillo = 2.4, suma = 0.9, z = if suya then -3 else 1 })
 	Vfx.raya("FxCintaHaz", pie, pie + V(0, tam * 1.7, 0), tam * 0.42, colores[3], 0.22, { entra = 0.05, queda = 0.03, veces = 1.5, corre = 4, brillo = 2.4, suma = 0.9, color2 = colores[1] })
 	Pixel.losas(pie, tam * 0.78, tam * 0.27, tam * 0.2, roca, colores[3])
-	Pixel.cubos(pie + V(0, 0.8, 0), math.floor(tam * 1.5), colores, tam * 1.9, tam * 0.07, 0.75, { radio = tam * 0.2 })
+	Pixel.cubos(pie + V(0, 0.8, 0), math.floor(tam * (if suya then 0.8 else 1.5)), colores, tam * 1.9, tam * 0.07, 0.75, { radio = tam * 0.2 })
 	Pixel.cubos(pie + V(0, 0.8, 0), math.floor(tam * 0.75), roca, tam * 1.7, tam * 0.13, 1.2, { radio = tam * 0.3, material = LISO })
 	Vfx.chispas(pie + ARRIBA, ARRIBA, 6 + math.floor(tam * 0.7), tam * 5.5, 66, colores[2], colores[4])
 	Pixel.polvo(pie, 5 + math.floor(tam * 0.4), tam * 0.26, tam * 2.6, { (ROCAS[roca] or ROCA).polvo })
@@ -1640,7 +1769,12 @@ function Pixel.terminar(id: number): boolean
 	local v = vuelos[id]
 	vuelos[id] = nil
 	if v then
-		Vfx.fogonazo(v.pos, 6, v.colores[2], 0.22)
+		local e = vestido[v.colores]
+		if e then
+			e.golpe(v.pos, 9, 0.5)
+		else
+			Vfx.fogonazo(v.pos, 6, v.colores[2], 0.22)
+		end
 		Pixel.cubos(v.pos, 10, v.colores, 21, 0.6, 0.5)
 		Pixel.cubos(v.pos, 4, Pixel.TEMPLO, 17, 0.8, 0.7, { material = LISO })
 	end

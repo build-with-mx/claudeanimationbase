@@ -1771,6 +1771,7 @@ end
 
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 30,
+	estampas = { ORO = "Rayo", BRASA = "Martillo", PELIGRO = "Martillo" },
 	usa = { dibujos = { "FxSelloEngrane", "FxCintaRayo", "FxCintaLlama", "FxCintaHaz", "FxViento", "FxCuadritos" } },
 }
 return Guion

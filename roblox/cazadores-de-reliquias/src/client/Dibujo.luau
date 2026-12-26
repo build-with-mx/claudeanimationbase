@@ -52,6 +52,10 @@ local SONIDOS: { [string]: { id: number, vol: number, dura: number? } } = {
 	salpica = { id = 9117823374, vol = 0.45 },
 	campana = { id = 9113804175, vol = 0.7, dura = 9 }, gong = { id = 9125585534, vol = 0.6, dura = 7 }, aleteo = { id = 9113982479, vol = 0.6 },
 	dragon = { id = 9114628620, vol = 0.8 }, vidrio = { id = 9114615010, vol = 0.45 },
+	cielo = { id = 9114791478, vol = 0.6 }, aparicion = { id = 9114791705, vol = 0.6, dura = 7 }, campanada = { id = 9114352428, vol = 0.6, dura = 8 },
+	losa = { id = 9125876205, vol = 0.6 }, losas = { id = 9125878424, vol = 0.6, dura = 6 }, carillon = { id = 9116395089, vol = 0.5 },
+	encanto = { id = 9116394756, vol = 0.5 }, brillitos = { id = 9125635650, vol = 0.45, dura = 4 }, pedrusco = { id = 9118614718, vol = 0.6 },
+	hondo = { id = 9119661511, vol = 0.7, dura = 5 }, aplauso = { id = 9120487488, vol = 0.7 }, alreves = { id = 9120704346, vol = 0.55 },
 }
 local function sonar(id: number, volumen: number, tono: number, dura: number, donde: Vector3?): Sound
 	local s = Instance.new("Sound")

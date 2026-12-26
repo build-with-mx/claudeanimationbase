@@ -1,0 +1,13 @@
+-- El Atrio del Cielo Olvidado: como se llega, el trono, los pedestales de cada lado, la cara y la mano caídas, la salida, el cielo y la planta.
+escenario("JefeDios", function(toma)
+	toma("llegada", v3(3, 9, 62), v3(0, 14, -20))
+	toma("trono", v3(6, 9, -14), v3(0, 20, -76))
+	toma("pedestales", v3(24, 8, 6), v3(64, 6, -4))
+	toma("pedestalesfondo", v3(0, 9, -30), v3(-34, 7, -66))
+	toma("cara", v3(26, 9, -30), v3(54, 9, -52))
+	toma("mano", v3(-22, 8, -30), v3(-52, 9, -52))
+	toma("esquina", v3(38, 8, 38), v3(76, 16, 76))
+	toma("vuelta", v3(-10, 8, 34), v3(2, 8, 84))
+	toma("cielo", v3(0, 7, 34), v3(0, 48, -26))
+	toma("planta", v3(0, 134, 2), v3(0, 0, 0), 66)
+end)

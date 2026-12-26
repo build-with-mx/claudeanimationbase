@@ -1375,7 +1375,7 @@ def casco_faraon():
 
 def casco_guerra():
     """Yelmo de bronce del Dios de la Guerra: cresta, nasal, mejillas y dos cuernos que suben; brasa en la frente."""
-    L = Lz(60, 50, 40, (-30, -20, -20), 73)
+    L = Lz(60, 50, 60, (-30, -20, -30), 73)
     c, y0 = 30, 20
     K = L.caja(c - 13, y0 + 1, c - 13, c + 13, y0 + 12, c + 13, "bronce", -1)
     L.caja(c - 11, y0 + 12, c - 11, c + 11, y0 + 15, c + 11, "bronce", 0)
@@ -3219,6 +3219,294 @@ def capa_dragon(i):
     return L
 
 
+# ───────────── equipo del Dios Olvidado: mármol gris cálido + obsidiana azul negra + oro viejo; luz de sol, celeste en el sello ─────────────
+for _n, _m in {
+    "diosMarmol": Material(["#27232F", "#3E3842", "#575056", "#70686A", "#89807C", "#A0978C", "#B3AB9D", "#C5BEAE", "#D5CFBF", "#E4DFD1"], 6, 0.0, 0.9, 0.5, 1.0),
+    "diosObs": Material(["#05050A", "#0B0C16", "#141626", "#1F2238", "#2D3150", "#42476D", "#5F6690", "#8A92BC", "#C3CBEA"], 2, 0.06, 0.55, 0.4, 1.25),
+    "diosOro": Material(["#4A2405", "#7A4409", "#A8680F", "#CF8C15", "#E8A51C", "#F5BB2C", "#FFD147", "#FFE57C", "#FFF6C2"], 4, 0.16, 0.55, 0.45, 1.1),
+    "diosGrieta": Material(["#2A1160", "#4A1F96", "#6E35C8", "#9150EE", "#B26BFF", "#CC96FF", "#E6C8FF"], 4, 0.0, 0.5, 0.2, 1.0),
+    "diosLuz": Material(luz="#FFF2B8", derrame=1, fuerza=0.3),
+    "diosCel": Material(luz="#7FE8FF", derrame=1, fuerza=0.3),
+    "diosVio": Material(luz="#B26BFF", derrame=1, fuerza=0.3),
+}.items():
+    material(_n, _m)
+
+
+def sillares_dios(C, lado, alto=4, largo=7):
+    """Juntas de sillar pintadas en una cara de mármol: hiladas de `alto` con la junta corrida a media pieza, filo claro arriba de cada una."""
+    W, H = C.tam(lado)
+    v, u = np.mgrid[0:H, 0:W]
+    f = v // alto
+    b = (u + np.where(f % 2 == 0, 0, largo // 2)) % largo
+    tinta_fenix(C, lado, np.where(v % alto == alto - 1, -2.4, 0.0) + np.where(b == 0, -1.8, 0.0) + np.where((v % alto == 0) & (b > 0), 1.2, 0.0) + np.where((f * 3 + (u // largo)) % 4 == 0, -0.7, 0.3))
+
+
+def casco_dios():
+    """Corona del Dios Olvidado: casquete de mármol en sillares con aro de oro, corona en tres escalones (mármol, oro, mármol) con almenas de oro, la placa
+    del sol al frente (cuadro de luz con rayos de oro) y, flotando detrás de la cabeza, un disco solar de dos anillos (oro por fuera, luz por dentro) con
+    ocho picos escalonados. Carrilleras de obsidiana con filete de oro. La cara queda libre."""
+    L = Lz(64, 64, 60, (-32, -20, -30), 151)
+    c, cz, y0 = 32, 30, 20
+    K = L.caja(c - 13, y0 + 1, cz - 13, c + 13, y0 + 11, cz + 13, "diosMarmol", 0)
+    for lado in ("der", "izq", "atras"):
+        sillares_dios(K, lado, 5, 8)
+    A = L.caja(c - 14, y0 + 9, cz - 14, c + 14, y0 + 12, cz + 14, "diosOro", 0)            # aro de oro con greca de cuadros
+    for lado in ("der", "izq", "atras", "frente"):
+        W, H = A.tam(lado)
+        v, u = np.mgrid[0:H, 0:W]
+        pinta(A, lado, v == 0, mas=1.8)
+        pinta(A, lado, (u % 4 < 2) & (v == 1), mas=-3)
+        pinta(A, lado, v == 2, mas=-1.2)
+    T1 = L.caja(c - 12, y0 + 12, cz - 12, c + 12, y0 + 16, cz + 12, "diosMarmol", 1.0)      # corona en escalones
+    for lado in ("der", "izq", "atras", "frente"):
+        sillares_dios(T1, lado, 4, 6)
+    T2 = L.caja(c - 9, y0 + 16, cz - 9, c + 9, y0 + 19, cz + 9, "diosOro", 0.5)
+    for lado in ("der", "izq", "atras", "frente"):
+        W, H = T2.tam(lado)
+        v, u = np.mgrid[0:H, 0:W]
+        pinta(T2, lado, (u % 3 == 0), mas=-2.2)
+        pinta(T2, lado, v == 0, mas=1.6)
+    T3 = L.caja(c - 6, y0 + 19, cz - 6, c + 6, y0 + 21, cz + 6, "diosMarmol", 2.0)
+    W, H = T3.tam("arriba")
+    v, u = np.mgrid[0:H, 0:W]
+    pinta(T3, "arriba", (np.maximum(np.abs(u - W / 2 + 0.5), np.abs(v - H / 2 + 0.5)) < 3), "diosOro", 1.5)
+    pinta(T3, "arriba", (np.maximum(np.abs(u - W / 2 + 0.5), np.abs(v - H / 2 + 0.5)) < 1.5), "diosLuz")
+    for sx in (-1, 1):                                                                   # almenas de oro en las esquinas del primer escalón
+        for sz in (-1, 1):
+            x0 = c + 9 if sx > 0 else c - 12
+            z0 = cz + 9 if sz > 0 else cz - 12
+            L.caja(x0, y0 + 16, z0, x0 + 3, y0 + 20, z0 + 3, "diosOro", 2.0)
+    N = L.caja(c - 12, y0 - 8, cz + 10, c + 12, y0 + 1, cz + 13, "diosObs", 1)             # nuca de obsidiana con filete de oro abajo
+    W, H = N.tam("atras")
+    v, u = np.mgrid[0:H, 0:W]
+    pinta(N, "atras", v >= H - 2, "diosOro", 1)
+    pinta(N, "atras", (u % 6 == 0) & (v < H - 2), mas=-1.5)
+    pinta(N, "atras", (u % 6 == 1) & (v < H - 2), mas=1.5)
+    for s in (-1, 1):                                                                    # carrilleras de obsidiana con canto de oro
+        x0, x1 = (c + 10, c + 13) if s > 0 else (c - 13, c - 10)
+        Q = L.caja(x0, y0 - 8, cz - 9, x1, y0 + 1, cz + 4, "diosObs", 0.5)
+        lado = "der" if s > 0 else "izq"
+        M = Q.hoja(lado)
+        marco(M, 0, 0, 13, 9, 1)
+        pinta(Q, lado, M, "diosOro", 1)
+        M = Q.hoja(lado)
+        rombo(M, 6, 4, 2, 1)
+        pinta(Q, lado, M, "diosGrieta", 1)
+    L.caja(c - 10, y0 - 12, cz - 10, c + 10, y0 + 10, cz + 10, None)                     # la cabeza
+    L.caja(c - 9, y0 - 12, cz - 18, c + 9, y0 + 4, cz - 9, None)                         # la cara
+    F = L.caja(c - 13, y0 + 4, cz - 15, c + 13, y0 + 10, cz - 12, "diosMarmol", 0.5)      # frente de mármol con visera de oro
+    W, H = F.tam("frente")
+    v, u = np.mgrid[0:H, 0:W]
+    pinta(F, "frente", v >= H - 2, "diosOro", 0.5)
+    pinta(F, "frente", (v == H - 1) & (u % 3 == 0), mas=-2.5)
+    pinta(F, "frente", (v < H - 2) & (u % 7 == 0), mas=-1.8)
+    # la placa del sol: oro, alta, en escalón; cuadro de luz al centro y ocho rayos pintados
+    G = L.caja(c - 7, y0 + 8, cz - 18, c + 7, y0 + 24, cz - 15, "diosOro", 0.5)
+    L.caja(c - 5, y0 + 24, cz - 18, c + 5, y0 + 27, cz - 15, "diosOro", 1.5)
+    L.caja(c - 2, y0 + 27, cz - 18, c + 2, y0 + 30, cz - 15, "diosOro", 2.5)
+    W, H = G.tam("frente")
+    v, u = np.mgrid[0:H, 0:W]
+    du, dv = np.abs(u - W / 2 + 0.5), np.abs(v - H / 2 + 0.5)
+    pinta(G, "frente", (np.maximum(du, dv) > 6) | (du > 6), mas=1.6)
+    rayo = ((du < 1) | (dv < 1) | (np.abs(du - dv) < 1)) & (np.maximum(du, dv) < 6.5) & (np.maximum(du, dv) > 3)
+    pinta(G, "frente", rayo, mas=-3.5)
+    pinta(G, "frente", np.maximum(du, dv) < 3, "diosLuz")
+    pinta(G, "frente", (np.maximum(du, dv) < 3) & (np.maximum(du, dv) > 2), "diosOro", 3.0)
+    # el disco solar que flota detrás de la cabeza: dos anillos en escalones gordos y ocho picos
+    dz0, dz1 = cz + 18, cz + 21
+    cy = y0 + 10
+    x, y = np.mgrid[0:64, 0:64]
+    P = 3                                                                                # lado de cada escalón
+    qx, qy = (np.floor((x - c) / P) + 0.5) * P, (np.floor((y - cy) / P) + 0.5) * P
+    r = np.hypot(qx, qy)
+    fuera = (r >= 17.5) & (r < 22.5)
+    dentro = (r >= 9.5) & (r < 13.5)
+    for z in range(dz0, dz1):
+        L.m[:, :, z][fuera] = NUM["diosOro"]
+        L.t[:, :, z][fuera] = (np.where((np.floor((x - c) / P) + np.floor((y - cy) / P)) % 2 == 0, 1.2, -0.8))[fuera]
+        L.m[:, :, z][dentro] = NUM["diosMarmol"]
+        L.t[:, :, z][dentro] = 2.0
+    L.m[:, :, dz1 - 1][dentro] = NUM["diosLuz"]                                          # y por la cara de atrás (la que ve la cámara)
+    for k in range(8):                                                                   # picos: largos en los ejes, cortos en las diagonales
+        a = k * np.pi / 4
+        largo = 9 if k % 2 == 0 else 5
+        for j, (d, w) in enumerate(((22, 3), (25, 2), (28, 1)) if k % 2 == 0 else ((21, 3), (24, 1.5))):
+            px, py = c + np.cos(a) * d, cy + np.sin(a) * d
+            x0, y0_, x1, y1 = int(round(px - w)), int(round(py - w)), int(round(px + w)), int(round(py + w))
+            x0, y0_, x1, y1 = max(x0, 0), max(y0_, 0), min(x1, 64), min(y1, 64)
+            if x1 > x0 and y1 > y0_:
+                L.caja(x0, y0_, dz0, x1, y1, dz1, "diosOro", 1.5 + j)
+    for s in (-1, 1):                                                                    # dos tirantes de oro lo unen a la nuca (para que no parezca pegado)
+        x0, x1 = (c + 4, c + 6) if s > 0 else (c - 6, c - 4)
+        L.caja(x0, y0 + 4, cz + 13, x1, y0 + 6, dz0, "diosOro", -1)
+    return L
+
+
+def hombrera_dios():
+    """Hombrera del Dios: dos losas de mármol en escalón con canto de oro que caen sobre el brazo, zócalo de obsidiana arriba y, flotando encima, una mano
+    de piedra chiquita con la palma al frente (−Z) y su sello celeste encendido; debajo de ella, un rombo de oro que la sostiene sin tocarla."""
+    L = Lz(44, 42, 32, (-14, -10, -16), 152)
+    cx, y0, cz = 14, 10, 16
+    for k, (x0, x1, ya, yb, r, tono) in reversed(list(enumerate(((5, 15, 4, 13, 12, 0.8), (9, 18, -6, 6, 11, -0.4))))):
+        C = L.caja(cx + x0, y0 + ya, cz - r, cx + x1, y0 + yb, cz + r, "diosMarmol", tono)
+        for lado in ("der", "frente", "atras"):
+            sillares_dios(C, lado, 4, 7)
+            W, H = C.tam(lado)
+            v, u = np.mgrid[0:H, 0:W]
+            pinta(C, lado, v >= H - 2, "diosOro", 0.5)
+            pinta(C, lado, (v == H - 1) & (u % 3 == 0), mas=-2.5)
+        if k == 1:                                                                       # un cuadro de sol pintado en la losa de afuera
+            W, H = C.tam("der")
+            v, u = np.mgrid[0:H, 0:W]
+            d = np.maximum(np.abs(u - W / 2 + 0.5), np.abs(v - 4.5))
+            pinta(C, "der", (d < 4) & (d > 2.5), "diosOro", 1.5)
+            pinta(C, "der", d < 1.5, "diosLuz")
+    P = L.caja(cx - 9, y0 + 12, cz - 13, cx + 13, y0 + 15, cz + 13, "diosObs", 1)        # zócalo de obsidiana con canto de oro
+    for lado in ("der", "frente", "atras", "izq"):
+        W, H = P.tam(lado)
+        v, u = np.mgrid[0:H, 0:W]
+        pinta(P, lado, v == 0, "diosOro", 2)
+        pinta(P, lado, (u % 4 == 1) & (v == 1), mas=2.5)
+    W, H = P.tam("arriba")
+    v, u = np.mgrid[0:H, 0:W]
+    pinta(P, "arriba", (u < 2) | (u >= W - 2) | (v < 2) | (v >= H - 2), "diosOro", 1)
+    pinta(P, "arriba", ((u + v) % 5 == 0) & (u >= 2) & (u < W - 2) & (v >= 2) & (v < H - 2), "diosGrieta", 0)
+    L.caja(cx - 8, y0 - 10, cz - 8, cx + 9, y0 + 10, cz + 8, None)                     # el brazo
+    # rombo de oro que flota sobre el zócalo
+    for (a, ya, yb) in ((3, 16, 17), (2, 17, 18)):
+        L.caja(cx + 2 - a, y0 + ya, cz - a, cx + 2 + a, y0 + yb, cz + a, "diosOro", 2)
+    # la mano: muñeca, palma, cuatro dedos (el de en medio más alto) y pulgar hacia afuera
+    L.caja(cx - 1, y0 + 19, cz - 2, cx + 5, y0 + 21, cz + 2, "diosMarmol", -1.5)         # muñeca
+    PM = L.caja(cx - 3, y0 + 21, cz - 2, cx + 7, y0 + 27, cz + 2, "diosMarmol", 0.5)     # palma
+    for k, (xa, alto, tono) in enumerate(((-3, 3, 0.0), (0, 5, 1.0), (3, 4, 0.5), (5, 2, -0.5))):
+        L.caja(cx + xa, y0 + 27, cz - 2, cx + xa + 2, y0 + 27 + alto, cz + 2, "diosMarmol", tono + 1)
+    L.caja(cx + 7, y0 + 22, cz - 3, cx + 10, y0 + 25, cz + 1, "diosMarmol", 1.5)        # pulgar
+    L.caja(cx + 8, y0 + 25, cz - 3, cx + 10, y0 + 27, cz + 1, "diosMarmol", 2.0)
+    for z in (cz - 2, cz + 1):                                                           # el sello celeste: cuadro con marco de oro, en la palma (y por el dorso)
+        L.m[cx:cx + 4, y0 + 22:y0 + 26, z] = NUM["diosOro"]
+        L.t[cx:cx + 4, y0 + 22:y0 + 26, z] = 1.5
+        L.m[cx + 1:cx + 3, y0 + 23:y0 + 25, z] = NUM["diosCel"]
+    return L
+
+
+def capa_dios_dibujo():
+    """El manto de noche, en una hoja de 44 × 82: material (0 = hueco), tono y relieve. Arriba la barra y el broche del sol (disco de oro con el centro de
+    luz); obsidiana azul con grietas violetas que bajan como raíces (pintadas; sólo los nudos son luz), estrellitas de oro que se juntan hacia abajo,
+    orilla de mármol en escalones y, en la punta, tres colgantes de oro."""
+    W, H = 44, 82
+    m = np.zeros((H, W), np.uint8)
+    t = np.zeros((H, W), np.float32)
+    alto = np.zeros((H, W), np.int8)
+    v, u = np.mgrid[0:H, 0:W]
+    x = u - 21.5
+    ax = np.abs(x)
+    # silueta: hombros, se ensancha en dos escalones y luego se cierra en escalones gordos hasta la punta
+    medio = np.select([v < 10, v < 22, v < 52, v < 58, v < 64, v < 70], [16, 19, 21, 17, 13, 9], 5).astype(float)
+    forma = (ax < medio) & (v < 74)
+    colg = (v >= 74) & (v < 80) & ((ax < 1.5) | ((np.abs(ax - 4) < 1) & (v < 78)))            # tres colgantes
+    m[forma] = NUM["diosObs"]
+    g = np.random.RandomState(7)
+    t[forma] = (1.2 - 2.6 * (v / 81.0) + np.where((u // 4 + v // 5) % 2 == 0, 0.5, -0.4))[forma]
+
+    def pon(M, mat=None, tono=None, rel=None, mas=None, todo=False):
+        M = M & ((m > 0) | todo)
+        if mat is not None:
+            m[M] = NUM[mat]
+        if tono is not None:
+            t[M] = tono
+        if rel is not None:
+            alto[M] = rel
+        if mas is not None:
+            t[M] += mas
+
+    def corre(M, du, dv):
+        P = np.zeros((H + 8, W + 8), bool)
+        P[4:-4, 4:-4] = M
+        return P[4 - dv:4 - dv + H, 4 - du:4 - du + W]
+    # grietas como raíces: bajan del broche en zigzag de tramos rectos y se parten
+    raices = np.zeros((H, W), bool)
+    nudos = []
+    def raiz(uu, vv, largo, lado, hondo=0):
+        while largo > 0 and 0 <= vv < 72:
+            paso = int(g.randint(3, 7))
+            raices[vv:vv + paso, uu:uu + (2 if hondo == 0 else 1)] = True
+            vv += paso
+            largo -= paso
+            if g.rand() < 0.75:
+                d = int(g.randint(2, 5)) * lado * (1 if g.rand() < 0.75 else -1)
+                a, b = sorted((uu, uu + d))
+                raices[vv - 1:vv, max(a, 0):min(b + (2 if hondo == 0 else 1), W)] = True
+                uu = int(np.clip(uu + d, 2, W - 4))
+            if hondo < 1 and g.rand() < 0.35:
+                nudos.append((uu, vv))
+                raiz(uu, vv, largo * 0.45, -lado, hondo + 1)
+    for uu, lado, largo in ((21, 1, 56), (12, -1, 40), (30, 1, 44)):
+        raiz(uu, 11, largo, lado)
+    pon(raices, "diosGrieta", 0.5)
+    pon(corre(raices, 0, -1) & raices & (v % 3 == 0), mas=1.5)
+    for (uu, vv) in nudos[:6]:
+        pon((np.abs(u - uu - 0.5) < 1.5) & (np.abs(v - vv) < 1.5), "diosVio")
+    # estrellitas de oro: ralas arriba, juntas abajo
+    for _ in range(120):
+        vv = int(12 + 60 * g.rand() ** 0.45)
+        uu = int(g.randint(3, W - 4))
+        if m[vv, uu] == NUM["diosObs"]:
+            m[vv, uu], t[vv, uu] = NUM["diosOro"], 2.5
+            if g.rand() < 0.35 and vv > 40 and m[vv, uu + 1] == NUM["diosObs"]:
+                m[vv:vv + 2, uu:uu + 2], t[vv:vv + 2, uu:uu + 2] = NUM["diosOro"], 3.0
+    # orilla de mármol en escalones, con junta y filete de oro por dentro
+    dentro = corre(forma, 3, 0) & corre(forma, -3, 0) & corre(forma, 0, -3)
+    borde = forma & ~dentro & (v >= 3)
+    pon(borde, "diosMarmol", 0.8)
+    pon(borde & (v % 5 == 0), mas=-2.4)
+    pon(borde & (v % 5 == 1), mas=1.0)
+    filete = forma & dentro & ~(corre(dentro, 1, 0) & corre(dentro, -1, 0) & corre(dentro, 0, -1))
+    pon(filete, "diosOro", 0.5)
+    pon(filete & ((u + v) % 4 == 0), mas=-2.5)
+    # barra de los hombros y broche del sol
+    pon(v < 3, "diosOro", 0, 1, todo=True)
+    m[(v < 3) & (ax >= 16)] = 0
+    alto[(v < 3) & (ax >= 16)] = 0
+    pon((v == 1) & (u % 4 < 2) & (ax < 16), mas=-3)
+    pon((v == 0) & (ax < 16), mas=1.5)
+    dq = np.hypot(np.floor(x / 2) * 2 + 1, np.floor((v - 6) / 2) * 2 + 1)
+    pon(dq < 7.5, "diosOro", 0.5, 2, todo=True)
+    pon((dq < 7.5) & (dq > 5.2), mas=-2.2)
+    for k in range(8):                                                                    # rayos cortos alrededor
+        a = k * np.pi / 4
+        uu, vv = int(round(21.5 + np.cos(a) * 9.5 - 0.5)), int(round(6 + np.sin(a) * 9.5))
+        pon((np.abs(u - uu - 0.5) < 1.2) & (np.abs(v - vv) < 1.2) & (v >= 0), "diosOro", 2.0, 1, todo=True)
+    pon(dq < 3.2, "diosLuz", 0, 2)
+    # colgantes
+    m[colg] = NUM["diosOro"]
+    t[colg] = (1.0 + np.where(v % 2 == 0, 1.0, -1.0))[colg]
+    pon((ax < 1.5) & (v >= 77) & (v < 79), "diosLuz")
+    return m, t, alto
+
+
+def capa_dios(i):
+    """Tira i (1–6) del manto del Dios; mismas medidas y origen que `capa`."""
+    m, t, alto = capa_dios_dibujo()
+    cola = 8 if i == 6 else 0
+    L = Lz(46, 14 + cola, 6, (-23, -13 - cola, -1.5), 153 + i)
+    v0 = (i - 1) * 12
+    for dv in range(-1, 13 + cola):
+        v = v0 + dv
+        if not 0 <= v < 82:
+            continue
+        y = 13 + cola - (dv + 1)
+        for u in range(44):
+            if not m[v, u]:
+                continue
+            x = 1 + u
+            L.m[x, y, 0:3 + alto[v, u]] = m[v, u]
+            L.t[x, y, 0:3 + alto[v, u]] = t[v, u]
+            if MATERIALES[NOMBRES[m[v, u]]].luz:                              # la luz sólo en la cara del dibujo
+                L.m[x, y, 0:2 + alto[v, u]] = NUM["diosObs"]
+                L.t[x, y, 0:2 + alto[v, u]] = -2
+    return L
+
+
 EQUIPO = dict(CascoGuardian=(casco_guardian, 800), CascoFaraon=(casco_faraon, 800), CascoGuerra=(casco_guerra, 800), HombreraGuardian=(hombrera_guardian, 500), HombreraGuerra=(hombrera_guerra, 500),
               CollarFaraon=(collar_faraon, 700))
 for _c in ("Guardian", "Faraon", "Guerra"):
@@ -3239,6 +3527,9 @@ for _i in range(1, 7):
 EQUIPO.update(CascoDragon=(casco_dragon, 800), HombreraDragon=(hombrera_dragon, 500))
 for _i in range(1, 7):
     EQUIPO[f"CapaDragon{_i}"] = ((lambda i=_i: capa_dragon(i)), 160)
+EQUIPO.update(CascoDios=(casco_dios, 800), HombreraDios=(hombrera_dios, 500))
+for _i in range(1, 7):
+    EQUIPO[f"CapaDios{_i}"] = ((lambda i=_i: capa_dios(i)), 160)
 
 
 def hacer_equipo(carpeta="sal", solo=None, nombre="Equipo"):

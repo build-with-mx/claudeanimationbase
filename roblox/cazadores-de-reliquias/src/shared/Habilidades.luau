@@ -277,6 +277,12 @@ function Habilidades.relacion(familia: string): string
 	return `▲ {Habilidades.Familias[a].corto}   ▼ {Habilidades.Familias[b].corto}`
 end
 
+-- De qué color se ve lo de un enemigo: el suyo propio o, si no, el de su elemento.
+function Habilidades.colorDe(info: Config.InfoEnemigo): Color3?
+	local f = if info.elemento then Habilidades.Familias[info.elemento] else nil
+	return info.color or (if f then f.color else nil)
+end
+
 -- 1 = normal, >1 = ventaja, <1 = desventaja
 function Habilidades.ventaja(atacante: string, defensor: string?): number
 	local f = Habilidades.Familias[atacante]

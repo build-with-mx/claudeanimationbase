@@ -323,8 +323,8 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
-		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
+	for _, t in { "Plantas", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
+		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do
@@ -491,6 +491,7 @@ local BASES = {
 	JefeFenix = M.CFrame.new(2000, 0, 560) * M.CFrame.Angles(0, math.rad(90), 0),
 	JefeLeviatan = M.CFrame.new(-2000, 0, 560) * M.CFrame.Angles(0, math.rad(-90), 0),
 	JefeDragon = M.CFrame.new(2000, 0, -1700),
+	JefeDios = M.CFrame.new(-2000, 0, -1700),
 }
 local function escenario(tipo, extras)
 	vestir(tipo)
@@ -572,7 +573,7 @@ local function escenario(tipo, extras)
 		for x in C.entidades do if x.nombre == tipo then x.quitarVida(M.modulo("ReplicatedStorage/Compartido/Config").Enemigos[tipo].vida * 0.6) end end
 	end)
 	ir(0, 40, 0, 0)
-	M.avanzar(2)
+	M.avanzar(if tipo == "JefeDios" then 6 else 2) -- su eclipse tarda en cerrarse
 	sinJefe(function() toma("furia", v3(0, 9, atras + 14), v3(0, 16, -80)) end)
 	fin()
 end

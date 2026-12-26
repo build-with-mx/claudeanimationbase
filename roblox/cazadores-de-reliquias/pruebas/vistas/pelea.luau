@@ -1,7 +1,8 @@
 -- Lo que hace un jefe, cuadro a cuadro, como lo ve quien pelea con él. Para retocar sus efectos sin esperar a los demás:
 --   simular.py … pelea --vista --dato tipo=JefePiedra --dato que=calma1,furia2 [--dato cam=suya|frente|lado|alta|cerca] [--dato t=0.6,1.2,1.3 | --dato cada=0.15 --dato hasta=3] [--dato donde=4,26] [--dato ancho=480] [--dato sala=0]
--- `que`: calmaN y furiaN = sus ataques, en el orden de su plan · alerta · fase · muerte · quieto. `donde`: dónde se para quien juega (x, z; el jefe
--- está en 0,0 y mira hacia +z). `cam=suya` es la cámara del juego: a la espalda de quien pelea.
+-- `que`: calmaN y furiaN = sus ataques, en el orden de su plan · alerta · fase · muerte · quieto · ultimo (el Dios, casi vencido) · el nombre de un
+-- gesto suyo, a secas (`--dato dur=3`). `donde`: dónde se para quien juega (x, z; el jefe está en 0,0 y mira hacia +z). `cam=suya` es la cámara
+-- a la espalda de quien pelea; `cam=juego`, la misma tan lejos como se pone al entrar con un jefe.
 local D = M.datos
 local tipo = D.tipo or "JefePiedra"
 local ancho = tonumber(D.ancho) or 480
@@ -11,6 +12,7 @@ M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Config = M.modulo("ReplicatedStorage/Compartido/Config")
 local Plan = M.modulo("ServerScriptService/Juego/Jefes")[tipo]
+local Tacticas = M.modulo("ServerScriptService/Juego/Tacticas")
 local j = M.entrar("Ana")
 robot(j)
 M.avanzar(3)
@@ -34,7 +36,8 @@ local CAMARAS = {
 local function suya()
 	local p = base:PointToObjectSpace(raiz(j).Position)
 	local va = (v3(0, 0, 0) - v3(p.X, 0, p.Z)).Unit
-	return { v3(p.X, 0, p.Z) - va * 14 + v3(2, 10.5, 0), v3(p.X, 7, p.Z) + va * 14, 70 }
+	local atras = if D.cam == "juego" then 21 else 14
+	return { v3(p.X, 0, p.Z) - va * atras + v3(2, 3.5 + atras / 2, 0), v3(p.X, 7, p.Z) + va * 14, 70 }
 end
 if not CAMARAS[D.cam or "suya"] then -- la cámara del juego va donde la foto: así se aclara lo que estorba
 	M.camaraDe[j] = function() local c = suya() return M.CFrame.lookAt(base * c[1], base * c[2]) end
@@ -61,7 +64,8 @@ M.avanzar(3)
 for _, que in string.split(D.que or "calma1", ",") do
 	local lista, i = string.match(que, "^(%a+)(%d*)$")
 	servidor(function()
-		if lista == "furia" and m.fase ~= 2 then m.fase = 2 m.raiz:SetAttribute("Fase", 2) end
+		if (lista == "furia" or lista == "ultimo" or D.furia) and m.fase ~= 2 then m.fase = 2 m.raiz:SetAttribute("Fase", 2) end
+		if tipo == "JefeDios" and m.fase == 2 then m.raiz:SetAttribute("Noche", true) end
 		local p = base * v3(0, 0, 0)
 		m.pos, m.mira = v3(p.X, m.pos.Y, p.Z), base:VectorToWorldSpace(v3(0, 0, 1))
 		m.ocupado, m.carga, m.listo = 0, nil, 1e9
@@ -69,6 +73,7 @@ for _, que in string.split(D.que or "calma1", ",") do
 	sitio()
 	M.grabando = false
 	M.avanzar(1.6)
+	if lista == "ultimo" then servidor(function() alerta(m, M.tiempo()) m.listo = 1e9 end) M.avanzar(3) end
 	M.grabando = true
 	M.avanzar(0.4)
 	servidor(function()
@@ -80,8 +85,12 @@ for _, que in string.split(D.que or "calma1", ",") do
 		elseif lista == "muerte" then
 			m.entidad.invulnerable = 0
 			m.entidad.quitarVida(1e6, nil, D.con or "Espada")
-		elseif lista ~= "quieto" then
+		elseif lista == "ultimo" then
+			m.vida = m.vidaMax * 0.11
+		elseif suyos[lista] then
 			suyos[lista][tonumber(i)](m, J.posicion(j), M.tiempo(), lista == "furia")
+		elseif lista ~= "quieto" then
+			Tacticas.anunciar(m, lista, tonumber(D.dur) or 3, { dir = base:VectorToWorldSpace(v3(0, 0, 1)) })
 		end
 		m.listo = 1e9
 	end)

@@ -23,6 +23,7 @@ KITS = {
                            "GotaMarA": .45, "GotaMarB": .3, "GotaMarC": .3, "EspumaMarA": .25, "EspumaMarB": .25, "EspinaMarA": .4, "EspinaMarB": .4, "EspinaMarC": .5,
                            "AnilloMar": .4, "CoronaMarB": .5}),
     "PoderJade": dict(a_mano={n: (lambda n=n: __import__("poder_jade").PIEZAS[n]()) for n in ("CristalJadeA", "CristalJadeB", "CristalJadeC", "NubeFuegoA", "NubeFuegoB", "NubeFuegoC", "GarraOla", "OlaNube", "PerlaAura", "ColumnaPerla", "PlumaJade", "OndaCampana", "EspiralA", "EspiralB")}),
+    "PoderDivino": dict(a_mano={n: (lambda n=n: __import__("poder_divino").PIEZAS[n]()) for n in ("BloqueSello", "BloqueRoto", "RayoEngrane", "ColumnaSol", "CristalJadeDios", "ManoLuz", "PedazoMarmol")}),
 }
 
 

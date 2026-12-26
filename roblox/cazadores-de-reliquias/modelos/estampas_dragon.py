@@ -107,33 +107,56 @@ def _(L, i, t):
 
 
 # ---------------------------------------------------------------- el reventón
-@estampa("EstDragonEstalla", amplia=2, nota="el remolino de jade: disco de niebla honda de orilla rota, seis brazos gruesos que giran y gotas que saltan; centrado")
+@estampa("EstDragonEstalla", amplia=2, nota="el zarpazo que revienta: nube de jade con volumen, tres cortes de garra que la cruzan y escamas grandes que saltan girando; centrado")
 def _(L, i, t):
-    cy = L.n / 2
+    x0, cy = 0.0, L.n / 2
     if i < 2:
-        fogonazo(L, i, 0, cy, D, 1.0, 6)
+        fogonazo(L, i, 0, cy, D, 1.0, 7)
         return
-    r, a = np.hypot(L.X, L.Y - cy), np.arctan2(L.Y - cy, L.X)
-    R = 27 * (0.5 + 0.5 * suave(0.05, 0.4, t))
-    giro = -t * 5
-    orilla = R * (0.8 + 0.2 * ruido(a * 2.4 + 3, t * 3, 4)) + 2.5 * np.sin(a * 6 - giro * 6 + 0.2 * R)
-    vive = ruido(L.X * 0.16, L.Y * 0.16 - t * 5, 4) > suave(0.55, 1.02, t) * 1.05 - 0.03
-    m = (r < orilla) & vive
-    L.pon(m, 5, D)
-    L.pon(m & (r < orilla - 2.5), 4, D)
-    c = np.cos(6 * (a - giro) + 0.22 * r)
-    k = np.clip(r / np.maximum(orilla, 1), 0, 1)
-    brazo = m & (r > 3)
-    L.pon(brazo & (c > -0.1), 3, D)
-    L.pon(brazo & (c > 0.35) & (k < 0.92), 2, D)
-    L.pon(brazo & (c > 0.75) & (k < 0.8), 1, D)
-    ojo = 8.5 * (1 - suave(0.2, 0.8, t))
-    disco(L, 0, cy, ojo + 1.5, 2, D)
-    disco(L, 0, cy, ojo, 1, D)
-    disco(L, 0, cy, ojo * 0.55, 0, D)
-    escamas(L, t, 9, 16, 31, 0, cy, 3)
+    crece = 1 - (1 - np.clip((t - 0.04) / 0.4, 0, 1)) ** 2.8
+    for b in sorted(bocanadas(8, 26, 16.5, 8.2), key=lambda b: b["z"]):  # la nube: clara al nacer, azul honda al apagarse
+        k = np.clip((t - 0.05 - b["nace"]) / b["vive"], 0, 1)
+        if k >= 1:
+            continue
+        frio = k * 0.9 + np.hypot(b["x"], b["y"]) / 19 * 0.22
+        g = b["r"] * (0.62 + 0.55 * suave(0, 0.3, k)) * (1 - 0.5 * suave(0.55, 1, k))
+        bola(L, x0 + b["x"] * crece, cy + b["y"] * crece + b["sube"] * 0.6 * k * k, g, 1.7 + frio * 3.6, D, hueco=suave(0.5, 1.0, k) * 0.98)
+    r = np.random.RandomState(31)
+    for j in range(11):  # escamas de verdad: escudos con punta, filo claro y raya al centro
+        a, lejos, vive = (j + r.uniform(-0.3, 0.3)) / 11 * 2 * np.pi, r.uniform(23, 31), r.uniform(0.7, 0.95)
+        k = np.clip((t - 0.06) / vive, 0, 1)
+        if k >= 1:
+            continue
+        s = 1 - (1 - k) ** 2.2
+        x, y, e = x0 + np.cos(a) * lejos * s, cy + np.sin(a) * lejos * s + 3 * k - 7 * k * k, a + r.uniform(-2.2, 2.2) * k
+        m = r.uniform(4.6, 6.6) * (1 - 0.62 * suave(0.45, 1, k))
+        dx, dy = L.X - x, L.Y - y
+        u, w = (dx * np.cos(e) + dy * np.sin(e)) / m, np.abs(-dx * np.sin(e) + dy * np.cos(e)) / m
+        borde = np.where(u < 0.1, np.sqrt(np.clip(1 - ((u - 0.1) / 0.95) ** 2, 0, 1)) * 0.82, np.clip(1 - (u - 0.1) / 1.15, 0, 1) * 0.82)
+        si = (u > -0.85) & (u < 1.25) & (w < borde)
+        L.pon((u > -0.85 - 1.3 / m) & (u < 1.25 + 1.3 / m) & (w < borde + 1.2 / m), 6, D)
+        L.pon(si, 3, D)
+        L.pon(si & (w < borde * 0.62), 2, D)
+        L.pon(si & (u < -0.25), 4, D)
+        L.pon(si & (w < 0.16) & (u > -0.3), 1, D)
+    abre, quiebra = suave(0.02, 0.24, t), suave(0.46, 0.92, t)
+    if quiebra < 1:  # los tres cortes de la garra, en diagonal y algo curvos
+        q = 0.92  # hacia dónde van
+        u, w = (L.X - x0) * np.cos(q) + (L.Y - cy) * np.sin(q), -(L.X - x0) * np.sin(q) + (L.Y - cy) * np.cos(q)
+        for j, (sep, largo, gordo) in enumerate(((-11.5, 31, 3.9), (0.0, 38, 5.4), (11.5, 33, 4.1))):
+            largo = largo * (0.35 + 0.65 * abre)
+            z = np.clip(np.abs(u) / largo, 0, 1)
+            ancho = gordo * (1 - z ** 1.35) * (1 - 0.55 * quiebra)
+            fuera = np.abs(w - sep - 5.5 * (1 - z ** 2) + 3.4)
+            vive = ruido(L.X * 0.24, L.Y * 0.24 + j * 5, 6) > quiebra * 1.08 - 0.05
+            m = (np.abs(u) < largo) & vive & (ancho > 0.5)
+            L.pon(m & (fuera < ancho + 1.5), 6, D)
+            L.pon(m & (fuera < ancho), 2, D)
+            L.pon(m & (fuera < ancho * 0.74), 1, D)
+            L.pon(m & (fuera < ancho * 0.46), 0, D)
     L.limpia()
     L.contorno(D, 6)
+    brasas(L, t, 14, 16, 31, ORO, x0, cy, cae=5)
 
 
 @estampa("EstDragonMuerde", amplia=2, nota="la mordida: fauces de luz de jade (fila de colmillos arriba y abajo, encías azules con escamas) que se abren, se cierran de golpe y se quiebran; centrada")

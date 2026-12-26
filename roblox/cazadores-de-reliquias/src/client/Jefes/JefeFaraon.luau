@@ -463,7 +463,7 @@ acciones.gancho = {
 			local d = V(m.X, 0, m.Z).Unit
 			local lejos = tonumber(g.d.lejos) or 26
 			local p = enPiso(j.centro.Position + d * lejos)
-			Pixel.impacto(p, 7, HONDA, Pixel.ARENISCA)
+			Pixel.impacto(p, 7, Pixel.VENENO, Pixel.ARENISCA)
 			Pixel.polvo(p, 8, 1.6, 12)
 			local de = pecho(j)
 			Vfx.cinta("FxCintaArena", { de, (de + p) / 2 + ARRIBA * 7, p + ARRIBA }, 4.5, ARENA, 0.45, { entra = 0.1, brillo = 1.4, suma = 0.3, color2 = ORO })
@@ -491,7 +491,7 @@ acciones.gancho = {
 			if g.d.remata == true then
 				local m = j.centro.LookVector
 				local p = enPiso(j.centro.Position + V(m.X, 0, m.Z).Unit * 10)
-				Pixel.impacto(p, 10, HONDA, Pixel.ARENISCA)
+				Pixel.impacto(p, 10, Pixel.VENENO, Pixel.ARENISCA)
 				Pixel.polvo(p, 10, 2, 16)
 				llamas(p + ARRIBA, 8, 4.4)
 				almas(p + ARRIBA * 3, 4, 3.6, 16)
@@ -678,7 +678,7 @@ local function tronar(j: Jefe, g: Gesto)
 					return
 				end
 				local q = enPiso(p)
-				Pixel.columna(q, 5, 22, HONDA, 0.45)
+				Pixel.columna(q, 5, 22, Pixel.VENENO, 0.45)
 				Pixel.cubos(q, 4, Pixel.VENENO, 22, 0.6, 0.6)
 				Vfx.piso("FxSelloMaldicion", q, 1, 3.4, 0.9, LLAMA, { entra = 0.1, gira = 4, brillo = 1.2, alfa = { 0.1, 0, 0.3, 1 } })
 				if i % 2 == 1 then
@@ -1366,6 +1366,7 @@ end
 
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4,
+	estampas = { VENENO = "Maldicion", ARENA = "Arco", ORO = "Arco", PELIGRO = "Maldicion" },
 	usa = { kits = { "PoderFaraon" }, dibujos = { "FxCalavera", "FxEscarabajo", "FxArena", "FxLlamarada", "FxCintaArena", "FxCintaSombra", "FxSelloMaldicion" } },
 }
 return Guion

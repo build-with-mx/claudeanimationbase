@@ -882,6 +882,7 @@ end
 
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 5,
+	estampas = { ORO = "Runas", TURQUESA = "Runas", NUCLEO = "Runas", PELIGRO = "Runas" },
 	usa = { kits = { "PoderRoca" }, dibujos = { "FxRoca" } },
 }
 return Guion
