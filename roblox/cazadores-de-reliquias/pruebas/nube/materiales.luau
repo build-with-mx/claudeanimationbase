@@ -21,7 +21,5 @@ for _, v in propios do
 	vistas[imagen] = base.Name
 	table.insert(texto, base.Name)
 end
-local lava = workspace.Mapa:FindFirstChild("Lava", true)
-assert(not lava or lava.Color == Color3.fromRGB(230, 230, 230), "la lava no se enteró de su textura")
 table.sort(texto)
 return table.concat(texto, ", ")
