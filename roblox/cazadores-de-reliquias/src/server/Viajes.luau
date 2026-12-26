@@ -13,9 +13,11 @@ local Mapa = require(script.Parent.Mapa)
 local Viajes = {}
 Viajes.TARDA = 0.45 -- lo que tarda la pantalla en taparse
 
--- Una tecla sobre una pieza. En pantalla táctil es un botón, y también sirve con control.
-function Viajes.letrero(donde: BasePart, accion: string, que: string, f: (j: Player) -> ()): ProximityPrompt
+-- Una tecla sobre una pieza. En pantalla táctil es un botón, y también sirve con control. Lo dibuja el juego (Letreros, del cliente) con ese icono.
+function Viajes.letrero(donde: BasePart, accion: string, que: string, icono: string, f: (j: Player) -> ()): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt:SetAttribute("Icono", icono)
 	prompt.ActionText = accion
 	prompt.ObjectText = que
 	prompt.HoldDuration = 0.4
@@ -83,7 +85,7 @@ function Viajes.iniciar(mapa: Mapa.Datos)
 	for clima, p in mapa.puertas do
 		local c = Viajes.Cruces[clima]
 		local jefe = Config.Enemigos[c.jefe].jefe
-		Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else 1})`, function(j)
+		Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else 1})`, c.jefe, function(j)
 			local nada = if c.falta then c.falta(j) else nil
 			if nada then
 				Jugadores.aviso(j, nada, "mal", "sellos")
@@ -91,7 +93,7 @@ function Viajes.iniciar(mapa: Mapa.Datos)
 				Viajes.cruzar(j, p.entra, p.llegada, c.por)
 			end
 		end)
-		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, c.a or "Las ruinas", function(j)
+		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, c.a or "Las ruinas", "Secretos", function(j)
 			Viajes.cruzar(j, p.sale, p.vuelta, c.por)
 		end))
 	end

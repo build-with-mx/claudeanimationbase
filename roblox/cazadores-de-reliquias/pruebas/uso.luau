@@ -28,7 +28,7 @@ local function barrita() -- color de la experiencia de lo que lleva en la mano
 	for _, t in a.PlayerGui.Reliquias:GetDescendants() do
 		if t.ClassName == "TextLabel" and string.find(t.Text, "Fuego", 1, true) and string.find(t.Text, " Nv ", 1, true) then
 			for _, m in t.Parent:GetChildren() do
-				local r = m:IsA("Frame") and m.Size.Y.Offset == 5 and m:FindFirstChildOfClass("Frame")
+				local r = m:IsA("Frame") and m.Size.Y.Offset == 6 and m:FindFirstChildOfClass("Frame")
 				local c = r and r.BackgroundColor3
 				if c then return string.format("%.2f %.2f %.2f", c.R, c.G, c.B) end
 			end

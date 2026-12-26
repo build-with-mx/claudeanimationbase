@@ -5,13 +5,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local Cofres = {}
 local yo = Players.LocalPlayer
@@ -187,16 +187,8 @@ local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart
 	letrero.MaxDistance = 44
 	letrero.Adornee = peana
 	letrero.Parent = m
-	local letra = Instance.new("TextLabel")
-	letra.Size = UDim2.fromScale(1, 1)
-	letra.BackgroundTransparency = 1
-	letra.Font = Enum.Font.FredokaOne
-	letra.TextScaled = false
-	letra.TextSize = if UserInputService.TouchEnabled then 12 else 14
-	letra.TextStrokeTransparency = 0.4
-	letra.Text = Config.Cofres[tipo].nombre
+	local letra = Piezas.arcade(letrero, Config.Cofres[tipo].nombre, 8, UDim2.fromScale(1, 1), UDim2.new()) -- un pixel de la letra = un punto de la pantalla
 	letra.TextColor3 = e.brillo
-	letra.Parent = letrero
 	return letra
 end
 

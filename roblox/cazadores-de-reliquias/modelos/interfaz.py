@@ -1,5 +1,6 @@
 # Piezas de pixel art del menú y de la pantalla de juego: marcos de piedra, botones, tarjetas, pedestal…
 # Se corre:  python -I interfaz.py      -> imagenes/UiPiezas.png (lámina), UiMuro, UiPuerta, UiCanto (baldosas), UiPiezas_hoja.png (para verla)
+#                                          UiHud.png (medallones de la pantalla de juego: su orden está en src/client/Piezas.luau)
 #                                          y src/client/Menu/Lamina.luau (dónde está cada pieza: el juego la lee de ahí)
 # Cada pieza se pinta a 1 pixel = 1 cuadrito y se guarda al doble, igual que los iconos (así 1 pixel de la imagen = 1 punto de pantalla
 # con el menú a escala 1). Las piezas de 9 partes llevan su corte y 2 cuadritos de margen alrededor para que no se manchen entre sí.
@@ -603,6 +604,126 @@ def canto_puerta(w=10, n=32):
     return a
 
 
+# ------------------------------------------------------------------ la pantalla de juego: medallones y señales (lámina UiHud)
+# Cada dibujo va en una casilla de 32 x 32 cuadritos; en blancos lo que se tiñe. Los botones chicos llevan su propio dibujo: así el
+# cuadrito mide lo mismo que en los grandes.
+def bola(n, lado=32):
+    """máscara de un círculo de n cuadritos, en medio de la casilla"""
+    yy, xx = np.mgrid[0:lado, 0:lado] + 0.5 - lado / 2
+    return xx ** 2 + yy ** 2 <= (n / 2) ** 2
+
+
+def medallon(n):
+    """El plato de un botón: piedra pulida que se tiñe del color de la reliquia, con su contorno."""
+    a = lienzo(32, 32)
+    m = bola(n)
+    pinta(a, m, CONT)
+    d = encoger(m, 4)
+    yy, xx = np.mgrid[0:32, 0:32]
+    pinta(a, encoger(m, 3), hx('120c1e'))  # la rendija entre el aro y el plato
+    alto = (yy - (16 - n / 2)) / n
+    pinta(a, d, hx('b4b4be'))
+    pinta(a, d & (alto > 0.42), hx('9c9ca8'))
+    pinta(a, d & (alto > 0.37) & (alto <= 0.42) & ((xx + yy) % 2 == 0), hx('9c9ca8'))
+    pinta(a, d & (alto > 0.68), hx('84848f'))
+    pinta(a, d & (alto > 0.63) & (alto <= 0.68) & ((xx + yy) % 2 == 0), hx('84848f'))
+    borde = d & ~encoger(d)
+    pinta(a, borde & (yy < 15) & (xx < 20), hx('dcdce6'))
+    pinta(a, borde & (yy > 17) & (xx > 11), hx('6c6c78'))
+    return a
+
+
+def aro(n, clavos=0):
+    """El aro del botón, en blancos: se tiñe. `clavos`: cuántos remaches lleva arriba (uno por cada rework)."""
+    a = lienzo(32, 32)
+    m = encoger(bola(n))
+    dentro = bisel(a, m, 2, BLANCOS)
+    r = 16 - n / 2
+    for x in {0: [], 1: [15], 2: [9, 21]}[clavos]:
+        y = int(round(r + 1 + (0 if clavos == 1 else 2)))
+        rect(a, x - 2, y - 2, x + 4, y + 4, CONT)
+        for q in ((x - 2, y - 2), (x + 3, y - 2), (x - 2, y + 3), (x + 3, y + 3)):
+            px(a, q[0], q[1], NADA if not m[q[1], q[0]] else (*BLANCOS[2][:3], 255))
+        rect(a, x - 1, y - 1, x + 3, y + 3, BLANCOS[1])
+        rect(a, x - 1, y - 1, x + 2, y + 2, BLANCOS[2])
+    return a
+
+
+def telon(n):
+    """Todo el plato en blanco: es la sombra que sube mientras se recarga."""
+    a = lienzo(32, 32)
+    pinta(a, encoger(bola(n), 3), (255, 255, 255, 255))
+    return a
+
+
+def flecha():
+    """La flecha que apunta hacia abajo: a quién le pegas y a dónde ir."""
+    a = lienzo(32, 32)
+    filas = ['  ######  ', '  ######  ', '  ######  ', '##########', ' ######## ', '  ######  ', '   ####   ', '    ##    ']
+    f = np.array([[c == '#' for c in x] for x in filas])
+    m = np.zeros((32, 32), bool)
+    m[12:20, 11:21] = f
+    g = m.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+        g |= np.roll(np.roll(m, dy, 0), dx, 1)
+    pinta(a, g, CONT)
+    pinta(a, m, BLANCOS[2])
+    yy, xx = np.mgrid[0:32, 0:32]
+    pinta(a, m & (xx >= 17), BLANCOS[1])
+    pinta(a, m & ~np.roll(m, -1, 0) & (xx >= 16), BLANCOS[0])
+    return a
+
+
+def dedo():
+    """La mano que toca: sale en los letreros de «usar» cuando se juega con el dedo."""
+    a = lienzo(32, 32)
+    filas = ['   aa         ',
+             '   ab         ',
+             '   ab         ',
+             '   ab         ',
+             '   ab         ',
+             '   abaa       ',
+             '   abababaa   ',
+             'aa abababab   ',
+             'aabaabababab  ',
+             ' aabaaaaabab  ',
+             ' aaaaaaaaaab  ',
+             '  aaaaaaaaab  ',
+             '  aaaaaaaaab  ',
+             '   aaaaaaab   ',
+             '   baaaaaab   ',
+             '    bbbbbb    ']
+    tono = {'a': hx('fff0dc'), 'b': hx('d8a888')}
+    m = np.zeros((32, 32), bool)
+    for j, fila in enumerate(filas):
+        for i, c in enumerate(fila):
+            if c != ' ':
+                px(a, 9 + i, 8 + j, tono[c])
+                m[8 + j, 9 + i] = True
+    g = m.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+        g |= np.roll(np.roll(m, dy, 0), dx, 1)
+    pinta(a, g & ~m, CONT)
+    return a
+
+
+def hud():
+    """nombre -> dibujo, en el orden de la lámina (4 por fila). G = 30 cuadritos, C = 22."""
+    return {
+        'PlatoG': medallon(30), 'AroG': aro(30), 'AroG1': aro(30, 1), 'AroG2': aro(30, 2),
+        'TelonG': telon(30), 'PlatoC': medallon(22), 'AroC': aro(22), 'TelonC': telon(22),
+        'Flecha': flecha(), 'Dedo': dedo(),
+    }
+
+
+def lamina_hud():
+    hoja = lienzo(128, 128)
+    for i, a in enumerate(hud().values()):
+        y, x = i // 4 * 32, i % 4 * 32
+        hoja[y:y + 32, x:x + 32] = a
+    return hoja
+
+
 # ------------------------------------------------------------------ lámina
 # nombre -> (dibujo, corte) ; corte = (izq, arriba, der, abajo) en cuadritos, o None si no es de 9 partes
 def piezas():
@@ -705,6 +826,7 @@ if __name__ == '__main__':
     Image.fromarray(doble(hoja), 'RGBA').save(os.path.join(destino, 'UiPiezas.png'))
     for nombre, a in baldosas().items():
         Image.fromarray(doble(a), 'RGBA').save(os.path.join(destino, nombre + '.png'))
+    Image.fromarray(doble(lamina_hud()), 'RGBA').save(os.path.join(destino, 'UiHud.png'))
     # para verla: sobre gris, ampliada
     ver = Image.new('RGBA', (hoja.shape[1] * 4, hoja.shape[0] * 4), (70, 70, 84, 255))
     ver.alpha_composite(Image.fromarray(doble(hoja, 4), 'RGBA'))

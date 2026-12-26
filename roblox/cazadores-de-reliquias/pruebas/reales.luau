@@ -28,6 +28,8 @@ local function textos() -- todo lo que está escrito en la pantalla de juego
 	for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.d.clase == "TextLabel" then r[x.Text] = x end end
 	return r
 end
+-- Un anuncio va en dos renglones, el título y el detalle: ¿está escrito este trozo?
+local function dicho(t) for x in textos() do if string.find(x, t, 1, true) then return true end end return false end
 local function centinela() for _, m in Enemigos.lista() do if m.tipo == "Centinela" and m.vivo and m.vida == m.vidaMax then return m end end end
 local function golpe(m, dano, efecto, dur)
 	M.lanzarEn("servidor", function() Combate.golpear(e.entidad, m.entidad, dano, { familia = "Lanza", rareza = 1, fuerza = 1, efecto = efecto, duracion = dur }) end)
@@ -100,7 +102,7 @@ m = centinela()
 m.pos, m.casa = v3(0, m.pos.Y, -100), v3(0, m.pos.Y, -100) M.avanzar(0.1)
 local antes = m.vida
 golpe(m, 50) M.avanzar(1.1)
-revisar("Desde el refugio no se hace daño, y se explica por qué", m.vida == antes and textos()["Desde el refugio no puedes atacar: sal a pelear"] ~= nil)
+revisar("Desde el refugio no se hace daño, y se explica por qué", m.vida == antes and dicho("Desde el refugio no puedes atacar") and dicho("Sal a pelear"))
 teletransportar(j, 0, -90) M.avanzar(0.3)
 golpe(m, 5) M.avanzar(0.1)
 revisar("…afuera sí", m.vida < antes)
@@ -165,8 +167,8 @@ h.Health = h.MaxHealth / 2
 local lleno = h.MaxHealth
 local vistos = 0
 teletransportar(j, -40, 165) M.avanzar(0.4)
-local AVISO = "☠️ Aquí tus atributos, nivel y categoría cuentan la mitad: manda la habilidad"
-if textos()[AVISO] then vistos += 1 end
+local AVISO = "Aquí tus atributos, nivel y categoría cuentan la mitad"
+if dicho(AVISO) then vistos += 1 end
 revisar("En la zona roja la vida de los atributos cuenta la mitad y conservas la misma parte", lleno == 180 and h.MaxHealth == 140 and math.abs(h.Health - 70) < 1, `{lleno} → {h.MaxHealth}, vida {h.Health}`)
 e.partida.puntos = 5
 for _ = 1, 5 do M.remoto(j, "SubirAtributo", "Vida") M.avanzar(0.07) end
@@ -174,7 +176,7 @@ revisar("Ahí, subir Vida no cura de regalo", h.MaxHealth == 160 and math.abs(h.
 teletransportar(j, 0, 100) M.avanzar(5)
 revisar("Al salir la recuperas", h.MaxHealth == 220 and math.abs(h.Health - 123.75) < 1, `{h.Health} de {h.MaxHealth}`)
 teletransportar(j, -40, 165) M.avanzar(0.4)
-if textos()[AVISO] then vistos += 1 end
+if dicho(AVISO) then vistos += 1 end
 revisar("Se explica una sola vez", vistos == 1, vistos)
 e.entidad.golpeado = 0
 

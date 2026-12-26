@@ -189,7 +189,7 @@ function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso
 		if not m.vivo or os.clock() < m.entidad.aturdido then
 			return
 		end
-		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10 })
+		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10, golpe = m.info.golpe, de = m.pos, dir = m.mira })
 		for _, b in Combate.enCirculo(m.entidad, centro + Vector3.new(0, 3, 0), radio - 1) do
 			if primera(una, b) then
 				Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = centro })

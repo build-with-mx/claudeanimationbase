@@ -28,6 +28,7 @@ local Titere = require(script.Parent:WaitForChild("Titere"))
 local Actores = require(script.Parent:WaitForChild("Actores"))
 local Marioneta = require(script.Parent:WaitForChild("Marioneta"))
 local Jefes = require(script.Parent:WaitForChild("Jefes"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local Visuales = {}
 local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartType.Ball
@@ -69,11 +70,6 @@ local function efectos(): Instance
 	return workspace:FindFirstChild("Efectos") or workspace
 end
 
-local function redonda(p: Frame)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(1, 0)
-	c.Parent = p
-end
 -- El nombre sale en rojo si todavía es mucho para ti.
 local function tonoDeNivel(t: TextLabel, info: Config.InfoEnemigo)
 	local mio = yo:GetAttribute("Nivel")
@@ -81,7 +77,7 @@ local function tonoDeNivel(t: TextLabel, info: Config.InfoEnemigo)
 	t.TextColor3 = if mas >= 5 then Color3.fromRGB(255, 96, 80) elseif mas >= 3 then Color3.fromRGB(255, 190, 90) else Color3.new(1, 1, 1)
 end
 -- Letrero de un enemigo chico: nivel y nombre, en letra pequeña. La barra de vida sólo sale cuando ya está herido.
-local LETRA = if UserInputService.TouchEnabled then 11 else 13
+local LETRA = if UserInputService.TouchEnabled then 13 else 15
 local NOMBRE_LEJOS = 42 -- studs desde ti: más allá, sin letrero
 local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLabel)
 	local b = Instance.new("BillboardGui")
@@ -90,40 +86,18 @@ local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLa
 	b.MaxDistance = 75
 	b.Adornee = raiz
 	b.Parent = raiz
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.new(1, 0, 0, LETRA + 1)
-	t.BackgroundTransparency = 1
-	t.Text = `Nv {info.nivel}`
+	local t = Piezas.texto(b, `Nv {info.nivel}`, UDim2.new(1, 0, 0, LETRA + 1), UDim2.new())
 	t.Visible = false
-	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = false
 	t.TextSize = LETRA
-	t.TextStrokeTransparency = 0.4
-	t.Parent = b
 	tonoDeNivel(t, info)
-	local fondo = Instance.new("Frame")
-	fondo.AnchorPoint = Vector2.new(0.5, 0)
-	fondo.Position = UDim2.new(0.5, 0, 0, LETRA + 3)
-	fondo.Size = UDim2.fromOffset(LETRA * 4.4, 5)
-	fondo.BackgroundColor3 = Color3.fromRGB(24, 18, 24)
-	fondo.BorderSizePixel = 0
+	local fondo = Piezas.marco(b, UDim2.fromOffset(48, 5), UDim2.new(0.5, -24, 0, LETRA + 3), Piezas.HUECO)
 	fondo.Visible = false
-	fondo.Parent = b
-	redonda(fondo)
-	local borde = Instance.new("UIStroke")
-	borde.Color = Color3.fromRGB(12, 8, 14)
-	borde.Thickness = 1.5
+	local borde = Instance.new("UIStroke") -- un contorno de un cuadrito, sin redondear
+	borde.Color, borde.Thickness, borde.LineJoinMode = Piezas.TINTA, 1.5, Enum.LineJoinMode.Miter
 	borde.Parent = fondo
-	local barra = Instance.new("Frame")
-	barra.Size = UDim2.fromScale(1, 1)
-	barra.BackgroundColor3 = Color3.new(1, 1, 1)
-	barra.BorderSizePixel = 0
-	barra.Parent = fondo
-	redonda(barra)
-	local brillo = Instance.new("UIGradient")
-	brillo.Color = ColorSequence.new(Color3.fromRGB(255, 116, 88), Color3.fromRGB(206, 36, 50))
-	brillo.Rotation = 90
-	brillo.Parent = barra
+	local barra = Piezas.marco(fondo, UDim2.fromScale(1, 1), UDim2.new(), Color3.fromRGB(226, 44, 60))
+	Piezas.marco(barra, UDim2.new(1, 0, 0, 2), UDim2.new(), Color3.new(1, 1, 1), 0.6)
 	return barra, t
 end
 -- Pocos letreros y sin encimarse: de cada tipo sólo el más cercano dice su nombre, los demás su nivel, y el que caería sobre otro no sale.
@@ -153,7 +127,7 @@ local function nombrar(desde: Vector3, cam: Camera)
 		local p = cam.CFrame:PointToObjectSpace(c.raiz.Position + Vector3.new(0, info.altura / 2 + 1, 0))
 		local entero = not dicho[c.tipo]
 		local t = if entero then `Nv {info.nivel} · {info.nombre}` else `Nv {info.nivel}`
-		local x, y, medio = p.X / -p.Z * pantalla, p.Y / -p.Z * pantalla, (utf8.len(t) or 0) * LETRA * 0.24 + 3
+		local x, y, medio = p.X / -p.Z * pantalla, p.Y / -p.Z * pantalla, (utf8.len(t) or 0) * LETRA * 0.16 + 4
 		local cabe = p.Z < -1
 		for _, o in puestos do
 			if math.abs(o.x - x) < o.medio + medio and math.abs(o.y - y) < LETRA + 4 then
@@ -1046,6 +1020,8 @@ local function revisarPiedras()
 				prompt.Enabled = (ida or not mia) and yo:GetAttribute("Jalando") == nil
 				prompt.ActionText = if not ida then "Sacar" elseif mia then "Retarla otra vez" else "Ir tras ella"
 				prompt.ObjectText = if ida and info.guarda then Config.Enemigos[info.guarda].nombre else "¿Un arma olvidada?"
+				prompt:SetAttribute("Icono", if ida and info.guarda then info.guarda else id)
+				prompt:SetAttribute("Sombra", not ida)
 			end
 		end
 	end

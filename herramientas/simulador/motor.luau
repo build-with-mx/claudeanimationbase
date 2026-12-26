@@ -450,7 +450,8 @@ local PADRES = {
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
 	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
-	"InputBegan", "InputEnded", "InputChanged", "WindowFocusReleased", "MessageOut" } do
+	"InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "MessageOut",
+	"PromptShown", "PromptHidden", "PromptButtonHoldBegan", "PromptButtonHoldEnded", "TriggerEnded", "PromptTriggered", "PromptTriggerEnded" } do
 	SENALES[s] = true
 end
 local NIL = {} -- propiedades que pueden valer nil sin que sea un error
@@ -491,7 +492,7 @@ local POR_CLASE = {
 		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize, p.AbsolutePosition = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X - 2 * M.muesca, v.Y - 58), v2(M.muesca, 0)
 	end,
 	UIScale = function(p) p.Scale = 1 end,
-	UIStroke = function(p) p.Color, p.Thickness, p.Transparency, p.Enabled = c3(), 1, 0, true end,
+	UIStroke = function(p) p.Color, p.Thickness, p.Transparency, p.Enabled, p.ApplyStrokeMode, p.LineJoinMode = c3(), 1, 0, true, Enum.ApplyStrokeMode.Contextual, Enum.LineJoinMode.Round end,
 	UIGradient = function(p) p.Color, p.Transparency, p.Rotation, p.Enabled = sec(BLANCO), sec(0), 0, true end,
 	Beam = function(p)
 		p.CurveSize0, p.CurveSize1, p.Width0, p.Width1, p.Segments, p.LightEmission, p.LightInfluence, p.Brightness, p.ZOffset = 0, 0, 1, 1, 10, 0, 0, 1, 0
@@ -520,9 +521,12 @@ local POR_CLASE = {
 	SurfaceAppearance = function(p) p.ResampleMode, p.Color, p.ColorMapContent = Enum.ResamplerMode.Default, BLANCO, M.Content.fromUri("rbxassetid://1") end,
 	IntValue = function(p) p.Value = 0 end,
 	Light = function(p) p.Enabled, p.Brightness, p.Range, p.Color = true, 1, 8, BLANCO end,
-	ProximityPrompt = function(p) p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", "" end,
+	ProximityPrompt = function(p)
+		p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", ""
+		p.Style, p.KeyboardKeyCode, p.GamepadKeyCode, p.ClickablePrompt, p.RequiresLineOfSight = Enum.ProximityPromptStyle.Default, Enum.KeyCode.E, Enum.KeyCode.ButtonX, true, true
+	end,
 	SurfaceGui = function(p) p.Enabled, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.CanvasSize = true, 1, 1, true, v2(800, 600) end,
-	BillboardGui = function(p) p.Enabled, p.StudsOffset, p.SizeOffset, p.Brightness, p.LightInfluence, p.ClipsDescendants = true, v3(), v2(0, 0), 1, 1, true end,
+	BillboardGui = function(p) p.Enabled, p.StudsOffset, p.SizeOffset, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.Active, p.AlwaysOnTop = true, v3(), v2(0, 0), 1, 1, true, false, false end,
 	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.IsLoaded = 0.5, "", 1, 0, false, false, true end,
 	ParticleEmitter = function(p)
 		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
@@ -541,6 +545,7 @@ local POR_CLASE = {
 }
 M.instancias = 0
 M.trails, M.emisores = {}, {}
+local letreros = {} -- todos los ProximityPrompt
 local crear
 local function esA(clase, buscada)
 	if buscada == "Instance" then return true end
@@ -567,6 +572,7 @@ function crear(clase, nombre)
 	local x = setmetatable({ d = d }, Inst)
 	if clase == "Trail" then table.insert(M.trails, x) end
 	if clase == "ParticleEmitter" then table.insert(M.emisores, x) end
+	if clase == "ProximityPrompt" then table.insert(letreros, x) end
 	return x
 end
 -- Cuántos dibujos grandes (Vfx.dibujo y Vfx.tendida) tiene a la vista un jugador en este momento.
@@ -677,6 +683,7 @@ local FISICA = { CFrame = true, Position = true, AssemblyLinearVelocity = true }
 Inst.__newindex = function(self, k, v)
 	local d = rawget(self, "d")
 	if k == "Parent" then return ponerPadre(self, v) end
+	if k == "TextScaled" and v == true then self.TextWrapped = true end -- Roblox lo enciende solo
 	if type(v) == "number" and v ~= v then error("NaN en " .. d.p.Name .. "." .. k, 2) end
 	-- medido en un servidor real (0.751): esto sólo se puede escribir en el archivo del lugar, no desde el juego
 	if d.clase == "Lighting" and (k == "LightingStyle" or k == "PrioritizeLightingQuality") then error(`The current thread cannot write '{k}' (lacking capability PluginOrOpenCloud)`, 2) end
@@ -1789,6 +1796,7 @@ function M.dedo(j, x, y)
 	for _, q in M.foto({ gui = j, soloPantalla = true }) do
 		if (q.barra or q.t == SALTO) and x >= q.x and x <= q.x + q.w and y >= q.y and y <= q.y + q.h then procesado = true end
 	end
+	boton = boton or M.botonPegado(j, x, y)
 	procesado = procesado or boton ~= nil
 	M.lanzarEn(j, function()
 		if boton then senalDe(boton.d, "InputBegan"):Fire(d) end
@@ -1824,19 +1832,93 @@ function M.palanca(j)
 		g.Parent = j.PlayerGui
 	end)
 end
--- Usa el letrero de tecla de una pieza. Devuelve false si está apagado o lejos.
-function M.letrero(j, pieza)
-	local c = j.d.p.Character
+-- ===== Letreros de «usar» (ProximityPrompt) =====
+-- A cada quien le toca el más cercano de los encendidos a su alcance (uno por tecla) y se cumple al mantenerlo apretado lo que pide.
+servicio("ProximityPromptService")
+servicios.ProximityPromptService.d.p.Enabled = true
+M.enfrente = {} -- jugador → el letrero que le toca
+local apretado = {} -- jugador → { p, hasta, ya }
+local DEL_SERVICIO = { Triggered = "PromptTriggered", TriggerEnded = "PromptTriggerEnded" }
+local function decir(j, p, que, ...) -- lo oyen su aparato y, lo que cuenta, también el servidor
+	for _, q in { { p, que }, { servicios.ProximityPromptService, DEL_SERVICIO[que] or que, p } } do
+		local s = q[1].d.sen[q[2]]
+		for _, con in s and table.clone(s.c) or {} do
+			if con.Connected and (con.lado == j or (con.lado == "servidor" and DEL_SERVICIO[que])) then
+				if q[3] then avisar(con, p, ...) else avisar(con, ...) end
+			end
+		end
+	end
+end
+local function enSu(j, f)
 	local antes = lado
 	lado = j
-	local x = pieza:FindFirstChildOfClass("ProximityPrompt")
-	local si = x ~= nil and x.Enabled and c ~= nil and (c:GetPivot().Position - pieza.Position).Magnitude <= x.MaxActivationDistance + pieza.Size.Magnitude / 2
+	local r = f()
 	lado = antes
-	if not si then return false end
-	for _, con in table.clone(senalDe(x.d, "Triggered").c) do
-		if con.lado == j or con.lado == "servidor" then avisar(con, j) end
+	return r
+end
+local function pasoLetreros()
+	for _, j in Players.d.hijos do
+		local raiz = j.d.p.Character and hijoLlamado(j.d.p.Character.d, "HumanoidRootPart")
+		local antes, mejor, cerca = M.enfrente[j], nil, math.huge
+		enSu(j, function()
+			if not raiz or not servicios.ProximityPromptService.Enabled then return end
+			for _, p in letreros do
+				local de = p.d.padre
+				if de and de:IsA("BasePart") and p.Enabled then
+					local d = (de.Position - raiz.Position).Magnitude
+					if d <= p.MaxActivationDistance and d < cerca then mejor, cerca = p, d end
+				end
+			end
+		end)
+		local a = apretado[j]
+		if mejor ~= antes then
+			M.enfrente[j], apretado[j] = mejor, nil
+			if antes then decir(j, antes, "PromptHidden") end
+			if mejor then
+				local con = servicios.UserInputService.d.p.PreferredInput
+				decir(j, mejor, "PromptShown", if con == Enum.PreferredInput.Touch then Enum.ProximityPromptInputType.Touch elseif con == Enum.PreferredInput.Gamepad then Enum.ProximityPromptInputType.Gamepad else Enum.ProximityPromptInputType.Keyboard)
+			end
+		elseif a and not a.ya and T >= a.hasta then
+			a.ya = true
+			if a.p.HoldDuration > 0 then decir(j, a.p, "PromptButtonHoldEnded", j) end
+			decir(j, a.p, "Triggered", j)
+		end
 	end
+end
+met.ProximityPrompt = {
+	InputHoldBegin = function(p)
+		local j = lado
+		if M.enfrente[j] ~= p or apretado[j] then return end
+		apretado[j] = { p = p, hasta = T + p.HoldDuration }
+		if p.HoldDuration > 0 then decir(j, p, "PromptButtonHoldBegan", j) end
+	end,
+	InputHoldEnd = function(p)
+		local j = lado
+		local a = apretado[j]
+		if not a or a.p ~= p then return end
+		apretado[j] = nil
+		if a.ya then decir(j, p, "TriggerEnded", j) elseif p.HoldDuration > 0 then decir(j, p, "PromptButtonHoldEnded", j) end
+	end,
+}
+-- Mantiene apretada la tecla del letrero que tiene enfrente (T, o la cruceta hacia arriba). false = no tiene ninguno.
+function M.usar(j, segundos)
+	local p = M.enfrente[j]
+	if not p then return false end
+	lanzarEn(j, function() p:InputHoldBegin() end)
+	M.avanzar(segundos or p.HoldDuration + 0.1)
+	lanzarEn(j, function() p:InputHoldEnd() end)
 	return true
+end
+-- Usa el letrero de tecla de una pieza, sin esperar. Devuelve false si está apagado o lejos.
+function M.letrero(j, pieza)
+	local c = j.d.p.Character
+	local x = enSu(j, function()
+		local p = pieza:FindFirstChildOfClass("ProximityPrompt")
+		local si = p ~= nil and p.Enabled and servicios.ProximityPromptService.Enabled and c ~= nil and (c:GetPivot().Position - pieza.Position).Magnitude <= p.MaxActivationDistance + pieza.Size.Magnitude / 2
+		return if si then p else nil
+	end)
+	if x then decir(j, x, "Triggered", j) end
+	return x ~= nil
 end
 -- Toca un botón de la pantalla por su texto (sólo si se ve).
 -- El botón que dice eso; si ninguno, el que lleve adentro un letrero con exactamente ese texto.
@@ -2009,6 +2091,7 @@ function M.avanzar(segundos, hasta)
 		for _, x in table.clone(pasosRender) do lanzarEn(x.lado, x.f, PASO) end
 		senalDe(rs, "PreRender"):Fire(PASO)
 		vaciarDiferidos()
+		pasoLetreros()
 		if M.grabando then
 			M.seguirEstelas()
 			M.seguirParticulas(PASO)
@@ -2121,7 +2204,10 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 		x, y, w, h, esc = caja(g, px, py, pw, ph, esc)
 		local borde = nil
 		local cr, st = g:FindFirstChildOfClass("UICorner"), g:FindFirstChildOfClass("UIStroke")
-		if st and st.Transparency < 1 then borde = rgba(st.Color, st.Thickness * esc) end
+		local trazo = false -- en un texto, UIStroke va alrededor de la letra
+		if st and st.Transparency < 1 then
+			if g.d.clase == "TextLabel" and st.ApplyStrokeMode ~= Enum.ApplyStrokeMode.Border then trazo = { rgba(st.Color, 1 - st.Transparency), st.Thickness } else borde = rgba(st.Color, st.Thickness * esc) end
+		end
 		local pad, tz, gr = g:FindFirstChildOfClass("UIPadding"), g:FindFirstChildOfClass("UITextSizeConstraint"), g:FindFirstChildOfClass("UIGradient")
 		local fuera = clip and (x > clip[1] + clip[3] or x + w < clip[1] or y > clip[2] + clip[4] or y + h < clip[2])
 		if not fuera and w > 0.4 and h > 0.4 then
@@ -2133,7 +2219,7 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
 				tc = if g.Text ~= "" and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
-				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = 1 - g.TextStrokeTransparency,
+				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = if g.TextStrokeTransparency < 0.98 then rgba(g.TextStrokeColor3, 1 - g.TextStrokeTransparency) else false, trazo = trazo,
 				grad = if gr then degradado(gr) else false, clip = clip or false })
 		end
 		local lamina = g.d.clase == "ImageLabel" and M.imagenes[g.Image]
@@ -2147,7 +2233,7 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 					corte = if modo == "Slice" then { sc.Min.X, sc.Min.Y, sc.Max.X, sc.Max.Y, g.SliceScale * esc } else false,
 					mosaico = if modo == "Tile" then { g.TileSize.X.Scale * w + g.TileSize.X.Offset * esc, g.TileSize.Y.Scale * h + g.TileSize.Y.Offset * esc } else false,
 					tinte = if tinte.R < 0.995 or tinte.G < 0.995 or tinte.B < 0.995 then { math.floor(tinte.R * 255), math.floor(tinte.G * 255), math.floor(tinte.B * 255) } else false,
-					estira = modo == "Stretch", giro = g.Rotation })
+					estira = modo == "Stretch", giro = g.Rotation, grad = if gr then degradado(gr) else false })
 			end
 		elseif not fuera and g.d.clase == "ImageLabel" and g.Image ~= "" then -- el dibujo de un botón del mando
 			table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", t = string.match(g.Image, "xbox(%w+)") or "?", max = h * 0.5, bg = { 245, 245, 245, 1 }, tc = { 20, 20, 20, 1 }, r = w / 2, b = false, izq = false, p = 0.1, nombre = g.Name, z = g.ZIndex })
@@ -2197,10 +2283,29 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 	table.sort(hijos, function(a, b) return if a.z == b.z then a.i < b.i else a.z < b.z end)
 	for _, h in hijos do medir(h.h, px, py, pw, ph, esc, lista, clip) end
 end
--- Todo lo que hay en la pantalla de un jugador, de atrás hacia adelante, con la barra de objetos y el botón de saltar de Roblox.
-local function pantallaDe(j)
+-- Los carteles que van en PlayerGui pegados a algo del mundo (los letreros de «usar»): dónde caen en la ventana, con la cámara de ese jugador
+-- o con otra. Se dibujan encima del mundo y debajo de las pantallas.
+local function pegados(j, vista, campo)
+	local r, vp, cam = {}, camara.d.p.ViewportSize, j.d.camara
+	vista, campo = vista or cam.d.p.CFrame, campo or cam.d.p.FieldOfView
+	for _, x in j.PlayerGui:GetDescendants() do
+		local de = x.d.clase == "BillboardGui" and x.Enabled and x.d.p.Adornee
+		if de then
+			local l = vista:PointToObjectSpace(de.Position)
+			if l.Z < -0.5 then
+				local k = vp.Y / 2 / math.tan(math.rad(campo) / 2) / -l.Z
+				local w, h = x.Size.X.Offset + x.Size.X.Scale * k, x.Size.Y.Offset + x.Size.Y.Scale * k
+				table.insert(r, { g = x, x = vp.X / 2 + l.X * k - w / 2, y = vp.Y / 2 - l.Y * k - h / 2, w = w, h = h })
+			end
+		end
+	end
+	return r
+end
+local function pantallaDe(j, vista, campo)
 	local lista, vp = {}, camara.d.p.ViewportSize
 	local vez = 0
+	for _, q in pegados(j, vista, campo) do medir(q.g, q.x, q.y, q.w, q.h, 1, lista) end
+	for _, q in lista do q.pegado = true end
 	if servicios.UserInputService.d.p.PreferredInput == Enum.PreferredInput.Touch and servicios.GuiService.TouchControlsEnabled then
 		local s = math.min(vp.X, vp.Y) <= 500
 		local m = if s then 70 else 120
@@ -2253,6 +2358,22 @@ local function pantallaDe(j)
 		end
 	end
 	return lista
+end
+-- El botón de un letrero que queda en ese punto de la ventana (nil si ahí no hay).
+function M.botonPegado(j, x, y)
+	return enSu(j, function()
+		local hay = nil
+		local function baja(g, px, py, pw, ph, esc)
+			if g:IsA("GuiObject") then
+				if not g.Visible then return end
+				px, py, pw, ph, esc = caja(g, px, py, pw, ph, esc)
+				if g:IsA("GuiButton") and g.Active and x >= px and x <= px + pw and y >= py and y <= py + ph then hay = g end
+			end
+			for _, h in g:GetChildren() do if h:IsA("GuiObject") then baja(h, px, py, pw, ph, esc) end end
+		end
+		for _, q in pegados(j) do if q.g.Active then baja(q.g, q.x, q.y, q.w, q.h, 1) end end
+		return hay
+	end)
 end
 local function mundoDe(a) -- dónde está un ancla en el mundo
 	local de = a.d.padre
@@ -2597,7 +2718,7 @@ function M.foto(opciones)
 	local pantalla = {}
 	table.sort(carteles, function(a, b) return a.z < b.z end)
 	for _, c in carteles do for _, q in c.lista do table.insert(pantalla, q) end end
-	if opciones.gui then for _, q in pantallaDe(quien) do table.insert(pantalla, q) end end
+	if opciones.gui then for _, q in pantallaDe(quien, vista, campo) do table.insert(pantalla, q) end end
 	local filtros = {}
 	for _, x in servicios.Lighting:GetDescendants() do
 		if x.d.clase == "ColorCorrectionEffect" and x.Enabled then
@@ -2630,8 +2751,22 @@ function M.foto(opciones)
 		nubes = nubes, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
 end
 -- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.
+local sobre = {} -- jugador → el botón de letrero que tiene debajo del ratón
+function M.mueveRaton(j, x, y)
+	M.raton = v2(x, y)
+	local b, antes = M.botonPegado(j, x, y), sobre[j]
+	if b ~= antes then
+		sobre[j] = b
+		M.lanzarEn(j, function()
+			if antes and not antes.d.muerto then senalDe(antes.d, "MouseLeave"):Fire(x, y) end
+			if b then senalDe(b.d, "MouseEnter"):Fire(x, y) end
+		end)
+	end
+	return b
+end
 function M.clic(j, x, y)
-	M.raton, M.apretado = v2(x, y), true
+	M.mueveRaton(j, x, y)
+	M.apretado = true
 	task.delay(0.05, function() M.apretado = false end) -- nadie suelta el botón en el mismo instante
 	return M.tecla(j, "MouseLeftButton")
 end
@@ -2650,6 +2785,7 @@ function M.medirPantalla(j)
 	local vp = camara.d.p.ViewportSize
 	local cosas, choca, chico = {}, {}, 1e9
 	for _, q in M.foto({ gui = j, soloPantalla = true }) do
+		if q.pegado then continue end -- va con el mundo, debajo de los botones: donde se encimen, gana el botón
 		if q.roblox then
 			table.insert(cosas, q)
 		elseif q.clase ~= "TextButton" and (q.bg or q.tc) and not q.barra and q.t ~= SALTO and q.w * q.h < vp.X * vp.Y / 3 then

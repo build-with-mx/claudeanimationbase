@@ -64,9 +64,12 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 - La **misión** se lee completa unos segundos cuando cambia y luego se dobla en un pergamino junto a los botones de Roblox; se toca para volver a leerla.
 - La **poción de vida** sale sola de la bolsa, parpadeando, cuando te queda menos de la mitad.
 - Los **enemigos chicos** sólo llevan su nivel («Nv 8»); el nombre lo enseña el más cercano de cada tipo, y ninguno se encima con otro.
-- Los **anuncios** salen de uno en uno en el hueco de arriba.
+- Los **anuncios** salen de uno en uno en el hueco de arriba: primero qué pasó y abajo, en chico, el detalle. Dos de lo mismo se juntan en uno.
+- Los **letreros de «usar»** (altar, forja, puertas, armas escondidas) salen al acercarte y se quitan con el menú abierto y en las escenas.
 
-Lo prueban `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.luau` lo dibuja en el tamaño de un celular de verdad, con su muesca.
+Todo está dibujado en **pixel art**: botones, barras, recuadros, avisos, letreros y números de daño (con una flecha verde si tu elemento le gana al suyo y una gris si pierde). Sólo hay dos letras: la de pixeles para lo corto y una angosta para lo que hay que leer. Lo único que se queda como lo pone Roblox es la barra de objetos, el botón de saltar, el chat y la lista de jugadores.
+
+Lo prueban `pruebas/pantalla.luau`, `pruebas/letreros.luau`, `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.luau` lo dibuja en el tamaño de un celular de verdad, con su muesca.
 
 ## El mundo
 
@@ -120,6 +123,8 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 **Con el ataque 4 sale alguien de verdad**, esculpido y del tamaño de un jefe, detrás de donde pegas y de frente a ti: oscurece, aparece hecho de luz, golpe y reventón. La cámara se voltea un poco hacia allá (se apaga con «Destellos», en Ajustes). Si el aparato va a tropezones salen menos figuras gigantes, y el ataque se dibuja con sus estampas.
 
 **Cada golpe que conecta revienta con el dibujo de su familia**, más grande si fue fuerte o si el que lo recibe es un jefe. Lo que avientan los enemigos se dibuja más chico que lo tuyo (`Vfx.talla`) y lo esculpido se achica al pasar junto a la cámara (`Vfx.llevar`): nada tapa la pantalla.
+
+**Los enemigos chicos que pegan de cerca también tienen su dibujo**: el sablazo del saqueador, el puño del centinela, la mano vendada de la momia y el hacha en llamas del esqueleto. Aparece justo cuando duele (lo prueba `pruebas/chicos.luau`).
 
 | Arma | Quién sale | Poder | Quién sale |
 |---|---|---|---|
@@ -376,9 +381,9 @@ Los cofres y las esencias nunca se venden por Robux.
 
 1. En Studio: **Archivo → Publicar / File → Publish**. Ponle nombre, descripción, género, el icono y las portadas de la carpeta `imagenes/`:
    - `icono-del-juego.png` (512 × 512)
-   - `portada-guardian.png`, `portada-faraon.png`, `portada-guerra.png` y `portada-duelo.png` (1920 × 1080)
+   - `portada-guardian.png`, `portada-dragon.png`, `portada-leviatan.png` y `portada-poder.png` (1920 × 1080)
 
-   Están dibujadas con el simulador, que imita la luz de Roblox: cuando juegues en Studio puedes cambiarlas por capturas de verdad.
+   Están tomadas con el simulador, que imita la luz de Roblox (`pruebas/vistas/portada.luau`): cuando juegues en Studio puedes cambiarlas por capturas de verdad.
 
    También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
 2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
@@ -429,7 +434,8 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté. A quien hizo el juego le pide todas al entrar: Roblox tarda horas en preparar cada una la primera vez que la pide un tipo de aparato, así que después de publicar modelos nuevos conviene entrar un minuto desde un celular y desde una computadora |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Sellos.luau` | La Puerta de los Ocho Sellos: enciende el de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
-| `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego |
+| `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
+| `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |
 | `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos` y un archivo por pestaña |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
 | `modelos/` | El taller: los programas que esculpen y pintan jefes, enemigos, armas, ruinas, cielos, texturas e iconos, y los que componen la música ([cómo se usa](modelos/LEEME.md)) |

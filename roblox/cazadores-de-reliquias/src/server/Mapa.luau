@@ -143,10 +143,12 @@ local function cofre(id: string, tipo: string, x: number, z: number, piso: numbe
 	table.insert(cofres, { id = id, tipo = tipo, parte = parte } :: Cofre)
 end
 
--- Un letrero de tecla sobre una pieza (la forja, el altar).
-local function aviso(p: BasePart, nombre: string, accion: string, titulo: string)
+-- Un letrero de tecla sobre una pieza (la forja, el altar). Lo dibuja el juego: Letreros, del cliente.
+local function aviso(p: BasePart, nombre: string, accion: string, titulo: string, icono: string)
 	local x = Instance.new("ProximityPrompt")
 	x.Name = nombre
+	x.Style = Enum.ProximityPromptStyle.Custom
+	x:SetAttribute("Icono", icono)
 	x.ActionText = accion
 	x.ObjectText = titulo
 	x.MaxActivationDistance = 14
@@ -348,7 +350,7 @@ local function altarPoderes()
 	cilindro("AltarPoderes", 6.4, 0.7, CFrame.new(ALTAR + Vector3.new(0, 3.2, 0)), PIEDRA, Enum.Material.Marble)
 	local gema = adorno(pieza("GemaAltar", Vector3.new(1.7, 1.7, 1.7), CFrame.new(ALTAR + Vector3.new(0, 6, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(35)), magia, Enum.Material.Neon))
 	luz(gema, magia, 26, 2)
-	aviso(mesa, "Vincular", "Elegir poder", "Altar de poderes")
+	aviso(mesa, "Vincular", "Elegir poder", "Altar de poderes", "Altar")
 	local i = 0
 	for _, familia in Habilidades.Orden do
 		local f = Habilidades.Familias[familia]
@@ -555,7 +557,7 @@ function Mapa.construir(): Datos
 		luz(boca, Color3.fromRGB(255, 140, 50), 34, 2.4)
 		emblema(CFrame.new(55.2, 17.5, 0) * CFrame.Angles(0, math.rad(90), 0), 2.6, ORO) -- pegado a la chimenea
 	end)
-	aviso(yunque, "Forjar", "Mejorar", "Zona de mejoras")
+	aviso(yunque, "Forjar", "Mejorar", "Zona de mejoras", "Mejoras")
 	altarPoderes()
 	local estatua = CFrame.new(-47, 0, 0) * CFrame.Angles(0, math.rad(-90), 0)
 	Obra.traje("Guardian", estatua, Vector3.new(1.15, 0.9, 1.1), Color3.fromRGB(255, 215, 90), function()

@@ -518,16 +518,23 @@ function Cine.entrada(c: Config.Cortina, jefe: BasePart, alTerminar: () -> ())
 end
 
 -- ===== Letreros =====
-local function letrero(t: string, alto: number, x: number, y: number, ancho: number, izquierda: boolean?): TextLabel
-	local l = Piezas.texto(gui, t, UDim2.fromScale(ancho, alto), UDim2.fromScale(x, y), izquierda)
+local function letrero(t: string, alto: number, x: number, y: number, ancho: number, pixeles: boolean): TextLabel
+	local l = Piezas.texto(gui, t, UDim2.fromScale(ancho, alto), UDim2.fromScale(x, y), true)
 	l.ZIndex = 8
-	l.TextStrokeTransparency = 0.2
-	l.TextTransparency = 1
+	l.TextStrokeTransparency, l.TextTransparency = 0, 1
+	if pixeles then
+		l.Font = Enum.Font.Arcade
+		Piezas.contorno(l, math.max(1, alto * pantalla().Y * 0.05)).Transparency = 1
+	end
 	return l
 end
 local function quitar(g: GuiObject, t: number)
 	if g:IsA("TextLabel") then
 		animar(g, t, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		local orilla = g:FindFirstChildOfClass("UIStroke")
+		if orilla then
+			animar(orilla, t, { Transparency = 1 })
+		end
 	elseif g:IsA("ImageLabel") then
 		animar(g, t, { ImageTransparency = 1 })
 	else
@@ -550,10 +557,14 @@ function Cine.tarjeta(arriba: string, nombre: string, abajo: string, color: Colo
 		x += lado * p.Y / math.max(p.X, 1) + 0.012
 	end
 	for i, q in { { arriba, 0.042, 0.52, BLANCO }, { nombre, 0.125, 0.57, color }, { abajo, 0.055, 0.725, color:Lerp(BLANCO, 0.45) } } :: { { any } } do
-		local l = letrero(q[1], q[2], x - 0.1, q[3], 0.5, true)
+		local l = letrero(q[1], q[2], x - 0.1, q[3], 0.5, i < 3)
 		l.TextColor3 = q[4]
 		task.delay(i * 0.09, function()
 			animar(l, 0.45, { Position = UDim2.fromScale(x, q[3]), TextTransparency = 0 }, Enum.EasingStyle.Quint)
+			local orilla = l:FindFirstChildOfClass("UIStroke")
+			if orilla then
+				animar(orilla, 0.45, { Transparency = 0 }, Enum.EasingStyle.Quint)
+			end
 		end)
 		table.insert(cosas, l)
 	end

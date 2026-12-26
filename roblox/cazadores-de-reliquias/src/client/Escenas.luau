@@ -12,7 +12,6 @@ local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
-local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 
 local azar, parte, animar, sonido, durante, sacudir = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.sonido, Dibujo.durante, Dibujo.sacudir
@@ -454,7 +453,7 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 	sonido("golpazo", p, 1.2)
 	sacudir(0.8, p)
 	if propio then
-		Cine.tarjeta("PODER UNIDO", Piezas.mayusculas(f.corto), r.nombre, c1, 2.2, familia)
+		Cine.tarjeta("PODER UNIDO", f.corto, r.nombre, c1, 2.2, familia)
 	end
 end
 
@@ -552,7 +551,7 @@ function Escenas.huye(personaje: Model?, familia: string, piedra: BasePart, hoja
 	sonido("zumbido", ojo, 0.6, 1)
 	sacudir(0.4, ojo)
 	if propio then
-		Cine.tarjeta("LA ESPADA ESTÁ VIVA", Piezas.mayusculas(f.corto), "Véncela y será tuya", ROSA, H.Salta - H.Ojo + 0.3)
+		Cine.tarjeta("¡La espada está viva!", f.corto, "Véncela y será tuya", ROSA, H.Salta - H.Ojo + 0.3)
 	end
 	for i = 1, 3 do
 		Vfx.junta(ojo - frente * 0.8, 6, 5, if i % 2 == 0 then MIEL else ROSA, 0.4)
@@ -664,7 +663,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	hasta(T.Cerca)
 	if propio then
 		Cine.fogonazo(c1, 0.35)
-		Cine.tarjeta(if Config.Escondidas[familia].guarda then "LA VENCISTE: AHORA ES TUYA" else "ARMA ESCONDIDA", Piezas.mayusculas(f.nombre), `{r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6, familia)
+		Cine.tarjeta(if Config.Escondidas[familia].guarda then "LA VENCISTE: AHORA ES TUYA" else "ARMA ESCONDIDA", f.nombre, `{r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6, familia)
 		sonido("victoria", nil, 0.85)
 	end
 	local falta = T.Fin - 0.6 - (os.clock() - inicio)

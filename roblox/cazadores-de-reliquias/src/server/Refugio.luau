@@ -112,7 +112,7 @@ local function evolucionar(j: Player, familia: unknown)
 	Jugadores.rotular(e, familia)
 	if suya.final then
 		for _, otro in Players:GetPlayers() do
-			Jugadores.aviso(otro, `⭐ {if otro == j then "¡Tu" else j.DisplayName .. ":"} {f.corto} tomó su forma final: {f.forma}{if otro == j then "!" else ""}`, "nivel")
+			Jugadores.aviso(otro, if otro == j then `⭐ ¡{f.corto} tomó su forma final! {f.forma}` else `⭐ {j.DisplayName} · {f.corto} tomó su forma final: {f.forma}`, "nivel")
 		end
 	else
 		Jugadores.aviso(j, `💎 ¡{f.nombre} evolucionó! Ahora es {suya.nombre}`, "nivel")

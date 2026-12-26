@@ -12,7 +12,7 @@ robot(j)
 M.avanzar(3)
 local e = J.estado(j)
 local usos = contarUsos()
-revisar("La barra de energía trae sus números desde el principio", (function() local n = 0 for _, q in M.foto({ gui = j, soloPantalla = true }) do if string.find(q.t or "", "^%d+ / %d+$") then n += 1 end end return n >= 3 end)())
+revisar("La vida y la energía traen sus números desde el principio", (function() local n = 0 for _, q in M.foto({ gui = j, soloPantalla = true }) do if string.find(q.t or "", "^%d+ / %d+$") then n += 1 end end return n == 2 end)())
 local function pantalla() return M.foto({ gui = j, soloPantalla = true }) end
 local function seVe(t) for _, q in pantalla() do if string.find(q.t, t, 1, true) then return q end end return nil end
 local function menuAbierto() return j.PlayerGui.Menu.Enabled and j.PlayerGui.Menu:FindFirstChild("Raiz") ~= nil end

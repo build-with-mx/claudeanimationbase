@@ -9,12 +9,15 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Ataques = require(script.Parent:WaitForChild("Ataques"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Estampas = require(script.Parent:WaitForChild("Estampas"))
+local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
 local particulas, sonido, sacudir = Dibujo.particulas, Dibujo.sonido, Dibujo.sacudir
@@ -62,6 +65,32 @@ end
 
 -- ===== Números de daño =====
 -- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte. `fuerte`: era el cuarto golpe seguido.
+-- El número del daño, en letra de pixeles (`em` = lo que mide cada una): sale en blanco y más grande, y al instante se queda en su color. La
+-- flecha dice si tu elemento le gana al suyo.
+local function numero(pos: Vector3, texto: string, em: number, color: Color3, ventaja: number)
+	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
+	local b = Instance.new("BillboardGui")
+	b.Size = UDim2.fromOffset(em * (#texto + 4), em * 2)
+	b.AlwaysOnTop = true
+	b.Parent = ancla
+	local t = Piezas.arcade(b, texto, em * 1.5, UDim2.fromScale(1, 1), UDim2.new())
+	local orilla = Piezas.contorno(t, em / 8)
+	task.delay(0.07, function()
+		t.TextSize, t.TextColor3 = em * 1.75, color
+	end)
+	animar(b, 0.75, { StudsOffset = Vector3.new(0, 4, 0) })
+	animar(t, 0.75, { TextTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+	animar(orilla, 0.75, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+	if ventaja ~= 1 then
+		local sitio = Piezas.marco(b, UDim2.fromOffset(em, em), UDim2.new(0.5, em * (#texto / 2 + 0.15), 0.5, -em / 2))
+		local q = Piezas.flecha(sitio, if ventaja > 1 then Color3.fromRGB(120, 236, 96) else Color3.fromRGB(176, 178, 200))
+		q.Rotation = if ventaja > 1 then 180 else 0
+		if q:IsA("ImageLabel") then
+			animar(q, 0.75, { ImageTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+		end
+	end
+	Debris:AddItem(ancla, 0.8)
+end
 export type Dano = {
 	pos: Vector3, -- arriba de quien lo recibe
 	cantidad: number, ventaja: number, familia: string?,
@@ -71,29 +100,10 @@ export type Dano = {
 }
 function Efectos.dano(d: Dano, aMi: boolean)
 	local pos, cantidad, ventaja, abierto, fuerte = d.pos, d.cantidad, d.ventaja, d.abierto, d.fuerte
-	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
-	local b = Instance.new("BillboardGui")
 	local grande = ventaja > 1 or cantidad >= 40 or abierto == true or fuerte == true
-	b.Size = UDim2.fromOffset(if grande then 150 else 104, if grande then 60 else 42)
-	b.AlwaysOnTop = true
-	b.Parent = ancla
-	local t = Instance.new("TextLabel")
-	t.AnchorPoint = Vector2.new(0.5, 0.5)
-	t.Position = UDim2.fromScale(0.5, 0.5)
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.FredokaOne
-	t.TextScaled = true
-	t.Rotation = azar:NextNumber(-10, 10)
-	t.Text = tostring(math.floor(cantidad)) .. (if abierto then "!" else "") .. (if ventaja > 1 then " ▲" elseif ventaja < 1 then " ▼" else "")
 	local f = if d.familia then Habilidades.Familias[d.familia] else nil
-	t.TextColor3 = if aMi then Color3.fromRGB(255, 80, 70) elseif abierto then Color3.fromRGB(255, 214, 74) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
-	t.TextStrokeTransparency = 0.1
-	t.Parent = b
-	animar(t, 0.16, { Size = UDim2.fromScale(0.72, 0.72) }, Enum.EasingStyle.Back) -- cae de golpe y sube
-	animar(b, 0.75, { StudsOffset = Vector3.new(0, 4, 0) })
-	animar(t, 0.75, { TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-	Debris:AddItem(ancla, 0.8)
+	local color = if aMi then Color3.fromRGB(255, 84, 72) elseif abierto then Color3.fromRGB(255, 214, 74) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
+	numero(pos, tostring(math.floor(cantidad)) .. (if abierto then "!" else ""), if grande then 24 else 16, color, ventaja)
 	if not f or cantidad < 5 then
 		return
 	end
@@ -121,6 +131,39 @@ function Efectos.dano(d: Dano, aMi: boolean)
 	if grande then
 		Vfx.estrella(donde, 5.5, claro(f), 0.16)
 	end
+end
+
+-- ===== Los enemigos chicos =====
+-- Cada uno pega con su propio dibujo (`golpe` en Config.Enemigos), entre él y tú: detrás de ti, que te sigas viendo. El reventón de su
+-- elemento sale abajo y chico, para no tapar el golpe. Devuelve false si no hay dibujo: que reviente como siempre.
+local CHICOS = Estampas.de("Chicos", { luz = Color3.fromRGB(214, 84, 30), vivo = Color3.fromRGB(240, 120, 60), hondo = Color3.fromRGB(150, 30, 24), brillo = 1.15 })
+type Golpe = { tam: number, alto: number, z: number, t: number, luz: Color3, tono: number } -- z: cuánto se viene hacia la cámara
+local GOLPES: { [string]: Golpe } = {
+	Sable = { tam = 16, alto = 4.8, z = 3.2, t = 0.42, luz = Color3.fromRGB(214, 60, 22), tono = 1.25 },
+	Puno = { tam = 12, alto = 6.8, z = 2, t = 0.55, luz = Color3.fromRGB(230, 140, 30), tono = 0.75 },
+	Vendas = { tam = 14.5, alto = 5.8, z = 3, t = 0.6, luz = Color3.fromRGB(56, 180, 36), tono = 0.95 },
+	Hacha = { tam = 17, alto = 6, z = 3.2, t = 0.5, luz = Color3.fromRGB(230, 84, 14), tono = 0.85 },
+}
+function Efectos.golpeChico(cual: string, familia: string, de: Vector3, dir: Vector3, centro: Vector3): boolean
+	local g, cam = GOLPES[cual], workspace.CurrentCamera
+	if not (g and cam and Imagenes.de(`EstChicos{cual}`)) then
+		return false
+	end
+	local pos = de + dir * 2.6 + ARRIBA * g.alto
+	local suDerecha = dir:Cross(ARRIBA):Dot(cam.CFrame.RightVector) > 0 -- el arma va en su derecha: el dibujo sale de ese lado
+	Vfx.halo(pos, g.tam * 0.8, g.luz, g.t * 0.6, 0.7)
+	Vfx.dibujo(`EstChicos{cual}`, pos, g.tam, g.t, { z = g.z, cabe = 0.8, espejo = not suDerecha, brillo = 1.15 })
+	Vfx.alumbra(centro + ARRIBA, 20, g.luz, 3, 0.25)
+	if cual == "Sable" then -- sin elemento: arena y astillas
+		CHICOS.golpe(centro + ARRIBA * 2.4, 8, 0.45, -0.6)
+	else
+		Poderes.preparar(familia)
+		Estampas.conecta(familia, centro + ARRIBA * 1.6, 10.5, 0.45, -1)
+		Vfx.tendida(`Est{familia}Onda`, Vfx.suelo(centro), 7.5, 0.42, { brillo = Vfx.brillos[familia] })
+	end
+	Vfx.chispas(centro + ARRIBA, ARRIBA, 6, 38, 70, Color3.fromRGB(251, 224, 166), g.luz)
+	sonido("choque", centro, g.tono, 0.7)
+	return true
 end
 
 -- Un golpe que no entra: chispas doradas y sonido de metal.

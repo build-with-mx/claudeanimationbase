@@ -173,14 +173,14 @@ end
 function Escondidas.iniciar(datos: Mapa.Datos)
 	mapa = datos
 	for id, piedra in mapa.escondidas do
-		Viajes.letrero(piedra, "Sacar", "¿Un arma olvidada?", function(j)
+		Viajes.letrero(piedra, "Sacar", "¿Un arma olvidada?", id, function(j)
 			empezar(j, id, piedra)
-		end)
+		end):SetAttribute("Sombra", true) -- cuál es, se descubre al sacarla
 		local g, guarda = viva(id)
 		if g and guarda then
 			local p = piedra.Position - piedra.CFrame.LookVector * 8 -- de vuelta frente a su piedra
 			local vuelta = CFrame.lookAt(Vector3.new(p.X, 4, p.Z), Vector3.new(piedra.Position.X, 4, piedra.Position.Z))
-			Cortinas.salida(guarda, Viajes.letrero(g.salida, "Volver", "Las ruinas", function(j)
+			Cortinas.salida(guarda, Viajes.letrero(g.salida, "Volver", "Las ruinas", "Secretos", function(j)
 				Viajes.cruzar(j, g.salida, vuelta, id)
 			end))
 		end

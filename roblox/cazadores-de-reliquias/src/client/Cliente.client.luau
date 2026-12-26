@@ -20,6 +20,7 @@ local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Visuales = require(script.Parent:WaitForChild("Visuales"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
+local Letreros = require(script.Parent:WaitForChild("Letreros"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
@@ -35,7 +36,6 @@ local Espiritu = require(script.Parent:WaitForChild("Espiritu"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
-local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -591,7 +591,7 @@ local function pulsar(i: number)
 	end
 end
 local function golpear()
-	if escribiendo() or Menu.abierto() or GuiService.MenuIsOpen or (sobreBoton() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
+	if escribiendo() or Menu.abierto() or GuiService.MenuIsOpen or ((sobreBoton() or Letreros.encima()) and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
 		return
 	end
 	atacando = true
@@ -914,6 +914,9 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 	end,
 	explosion = function(d)
+		if d.golpe and Efectos.golpeChico(d.golpe, d.familia, d.de, d.dir, d.pos) then
+			return
+		end
 		Efectos.explosion(d.familia, d.pos, d.radio, d.grande)
 	end,
 	dano = function(d)
@@ -1222,7 +1225,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 				Interfaz.acciones.Visible = not Menu.abierto()
 			end)
 			task.delay(Cine.Puerta + 0.1, function()
-				Cine.tarjeta(`JEFE · NIVEL {jefe.nivel}`, Piezas.mayusculas(info.nombre), jefe.lema, Pixel.tono(jefe.cortina.tono)[2], Config.Cortina.Escena - Cine.Puerta + 0.5, d.tipo)
+				Cine.tarjeta(`JEFE · NIVEL {jefe.nivel}`, info.nombre, jefe.lema, Pixel.tono(jefe.cortina.tono)[2], Config.Cortina.Escena - Cine.Puerta + 0.5, d.tipo)
 			end)
 		end
 	end,

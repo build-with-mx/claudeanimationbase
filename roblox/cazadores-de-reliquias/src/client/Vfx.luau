@@ -1354,7 +1354,8 @@ export type Pedido = { kits: { string }?, dibujos: { string }? }
 local pedidos: { [string]: boolean } = {}
 local COMUNES: Pedido = {
 	kits = { "Golpe", "Armas" },
-	dibujos = { "FxBrillo", "FxHalo", "FxAro", "FxOndas", "FxGrietas", "FxRayos", "FxHumo", "FxEstallido", "FxCorte", "FxRaya", "FxViento", "FxCintaTajo", "FxCintaFilo", "FxCintaRoto", "FxCintaViento", "FxCintaEnergia" },
+	dibujos = { "FxBrillo", "FxHalo", "FxAro", "FxOndas", "FxGrietas", "FxRayos", "FxHumo", "FxEstallido", "FxCorte", "FxRaya", "FxViento", "FxCintaTajo", "FxCintaFilo", "FxCintaRoto", "FxCintaViento", "FxCintaEnergia",
+		"EstChicosSable", "EstChicosEstalla", "EstChicosPuno", "EstChicosVendas", "EstChicosHacha" }, -- lo de los enemigos chicos, que son lo primero que se pelea
 }
 local LAMINAS: { [string]: boolean } = { FxAro = true, FxOndas = true, FxGrietas = true, FxGalaxia = true, FxRayos = true, FxMarco = true }
 function Vfx.pide(que: Pedido)

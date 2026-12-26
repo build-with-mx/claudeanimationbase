@@ -203,6 +203,7 @@ export type InfoEnemigo = {
 	-- Cómo pelea un enemigo chico. De cerca: qué tan ancho pega, cuánto avisa antes y qué te deja. De lejos: cuántos orbes suelta
 	-- a la vez, y si además enciende el suelo bajo tus pies.
 	barrido: number?, tarda: number?, efecto: string?, orbes: number?, suelo: boolean?,
+	golpe: string?, -- con qué dibujo pega de cerca (EstChicos…)
 	-- mira: hacia dónde queda su entrada · cubre: lo que dice su barra cuando no le entra nada · lema: lo que dice su letrero al entrar
 	-- cerca: a qué distancia deja de acercarse (12) · prisa: cuántas veces más rápido camina enfurecido · casa: dónde espera, si no es en medio
 	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, casa: Vector3?, lema: string, cortina: Cortina }?,
@@ -212,11 +213,11 @@ Config.Enemigos = {
 	-- Ruinas: para empezar
 	Saqueador = {
 		nombre = "Saqueador", nivel = 1, vida = 48, dano = 6, velocidad = 15, alerta = 34, correa = 70,
-		alcance = 7.5, espera = 1.9, radio = 2.5, altura = 6, exp = 12, monedas = 5, reaparece = 12, barrido = 5, tarda = 0.6,
+		alcance = 7.5, espera = 1.9, radio = 2.5, altura = 6, exp = 12, monedas = 5, reaparece = 12, barrido = 5, tarda = 0.6, golpe = "Sable",
 	},
 	Centinela = {
 		nombre = "Centinela de piedra", nivel = 3, vida = 90, dano = 11, velocidad = 12, alerta = 40, correa = 80,
-		alcance = 8, espera = 1.9, radio = 2.8, altura = 6.8, exp = 24, monedas = 8, reaparece = 15, elemento = "Runas", barrido = 6, tarda = 0.6,
+		alcance = 8, espera = 1.9, radio = 2.8, altura = 6.8, exp = 24, monedas = 8, reaparece = 15, elemento = "Runas", barrido = 6, tarda = 0.6, golpe = "Puno",
 	},
 	Espiritu = {
 		nombre = "Espíritu errante", nivel = 5, vida = 66, dano = 9, velocidad = 14, alerta = 50, correa = 90,
@@ -225,7 +226,7 @@ Config.Enemigos = {
 	-- Camino a la tumba del Faraón
 	Momia = {
 		nombre = "Momia guardiana", nivel = 8, vida = 165, dano = 15, velocidad = 13, alerta = 42, correa = 80,
-		alcance = 8, espera = 1.9, radio = 2.6, altura = 6.6, exp = 58, monedas = 14, reaparece = 18, elemento = "Maldicion", barrido = 6, tarda = 0.6, efecto = "lento",
+		alcance = 8, espera = 1.9, radio = 2.6, altura = 6.6, exp = 58, monedas = 14, reaparece = 18, elemento = "Maldicion", barrido = 6, tarda = 0.6, golpe = "Vendas", efecto = "lento",
 	},
 	Chacal = {
 		nombre = "Sacerdote chacal", nivel = 10, vida = 125, dano = 11, velocidad = 14, alerta = 50, correa = 90,
@@ -234,7 +235,7 @@ Config.Enemigos = {
 	-- Camino a la fortaleza del Señor de la Guerra, y en la zona roja
 	Esqueleto = {
 		nombre = "Esqueleto de guerra", nivel = 15, vida = 290, dano = 21, velocidad = 14, alerta = 44, correa = 85,
-		alcance = 9, espera = 2.1, radio = 2.8, altura = 7, exp = 125, monedas = 24, reaparece = 20, elemento = "Fuego", barrido = 7, tarda = 0.7, efecto = "empujar",
+		alcance = 9, espera = 2.1, radio = 2.8, altura = 7, exp = 125, monedas = 24, reaparece = 20, elemento = "Fuego", barrido = 7, tarda = 0.7, golpe = "Hacha", efecto = "empujar",
 	},
 	Brujo = {
 		nombre = "Brujo de brasas", nivel = 17, vida = 210, dano = 17, velocidad = 14, alerta = 52, correa = 90,
