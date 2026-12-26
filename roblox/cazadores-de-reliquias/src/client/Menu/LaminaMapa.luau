@@ -51,10 +51,10 @@ return {
 		Chacal1 = { centro = { 81, 76 }, placa = { 94, 83 }, caja = { 75, 70, 88, 82 } },
 		Esqueleto1 = { centro = { 149, 102 }, placa = { 160, 107 }, caja = { 142, 98, 156, 106 } },
 		Brujo1 = { centro = { 156, 86 }, placa = { 165, 91 }, caja = { 150, 82, 163, 90 } },
-		Saqueador3 = { centro = { 141, 228 }, placa = { 150, 234 }, caja = { 134, 224, 148, 233 } },
-		Centinela5 = { centro = { 99, 228 }, placa = { 108, 234 }, caja = { 92, 224, 106, 233 } },
-		Esqueleto2 = { centro = { 91, 276 }, placa = { 104, 281 }, caja = { 84, 272, 98, 280 } },
-		Brujo2 = { centro = { 148, 276 }, placa = { 160, 281 }, caja = { 142, 272, 155, 280 } },
+		Saqueador3 = { centro = { 141, 228 }, placa = { 153, 227 }, caja = { 134, 224, 148, 233 } },
+		Centinela5 = { centro = { 99, 228 }, placa = { 87, 229 }, caja = { 92, 224, 106, 233 } },
+		Esqueleto2 = { centro = { 91, 276 }, placa = { 104, 278 }, caja = { 84, 272, 98, 280 } },
+		Brujo2 = { centro = { 148, 276 }, placa = { 160, 277 }, caja = { 142, 272, 155, 280 } },
 		JefePiedra = { centro = { 120, 37 }, placa = { 120, 53 }, caja = { 108, 30, 132, 45 } },
 		JefeFaraon = { centro = { 40, 108 }, placa = { 40, 127 }, caja = { 30, 100, 50, 117 } },
 		JefeGuerra = { centro = { 197, 109 }, placa = { 197, 127 }, caja = { 186, 102, 209, 117 } },
@@ -68,7 +68,7 @@ return {
 		Forja = { centro = { 132, 180 }, placa = { 145, 178 }, caja = { 126, 174, 138, 186 } },
 		Coliseo = { centro = { 120, 255 }, placa = { 120, 257 }, caja = { 97, 235, 143, 276 } },
 	} :: { [string]: { centro: { number }, placa: { number }, caja: { number } } },
-	Liston = { Ruinas = { 120, 8 }, Refugio = { 120, 207 }, ZonaRoja = { 120, 293 } } :: { [string]: { number } },
+	Liston = { Ruinas = { 120, 8 }, Refugio = { 120, 207 }, ZonaRoja = { 120, 303 } } :: { [string]: { number } },
 	-- Por dónde se entra a los lugares que quedan aparte.
 	Puertas = { Cima = { 88, 91 }, Abismo = { 83, 152 }, Atrio = { 82, 178 }, Nido = { 159, 101 }, Fundicion = { 156, 158 } } :: { [string]: { number } },
 }

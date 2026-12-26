@@ -199,6 +199,10 @@ def main() -> None:
     if not faltan:
         print("  todo está listo")
         return
+    fichas = juego.carpeta / "src/server/Fichas"
+    viejos = [f["tipo"] for f in faltan if (a := fichas / f"{f['tipo']}.luau").exists() and modelos[f["tipo"]]["huella"] not in a.read_text("utf-8")[:300]]
+    if viejos:
+        raise Falla(f"lo que hay en Roblox no es lo último de {', '.join(viejos)}: primero súbelo con modelos.py")
     mal = []
     for i in range(0, len(faltan), POR_TAREA):
         parte = faltan[i : i + POR_TAREA]

@@ -6,6 +6,7 @@
 -- uno sea por lo menos 10% más difícil que el anterior se comprueba con muchas más: `herramientas/simulador/medir_jefes.py`
 -- corre esta misma prueba con `solo` y `veces`. Va por tramos que se encadenan, para que quepan en el tiempo del simulador.
 -- PARTES: tramo=1-3 | tramo=3-5 | tramo=5-6 | tramo=6-7 | tramo=7-8 | tramo=8-99
+-- MINUTOS: 9
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")

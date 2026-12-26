@@ -1,14 +1,13 @@
 --!strict
 -- Escenario del Señor de la Guerra: el patio de su fortaleza, inundado de lava, bajo un eclipse.
 -- Se pelea sobre una costra de basalto partida; al fondo arde la ciudadela con el casco gigante del jefe.
-local Materiales = require(game:GetService("ReplicatedStorage").Compartido.Materiales)
 local Obra = require(script.Parent.Obra)
 local pieza, adorno, cilindro, bola, barra, cuna = Obra.pieza, Obra.adorno, Obra.cilindro, Obra.bola, Obra.barra, Obra.cuna
 local rgb, M, rad, V = Color3.fromRGB, Enum.Material, math.rad, Vector3.new
 local BASALTO = { rgb(106, 95, 110), rgb(88, 79, 95), rgb(122, 108, 118) } -- tres tonos: las placas no se ven iguales
 local MURO, NEGRO, HIERRO, ACERO = rgb(116, 98, 108), rgb(50, 40, 48), rgb(78, 66, 72), rgb(150, 140, 162)
 local BRONCE, HUESO, MADERA, CARBON = rgb(182, 130, 76), rgb(208, 190, 160), rgb(128, 90, 62), rgb(62, 48, 46)
-local LAVA, CALIENTE, COSTRA, BRASA = rgb(255, 104, 26), rgb(255, 184, 74), rgb(150, 58, 34), rgb(118, 42, 20)
+local LAVA, CALIENTE, CALOR, COSTRA, BRASA = rgb(255, 104, 26), rgb(255, 184, 74), rgb(255, 190, 62), rgb(150, 58, 34), rgb(118, 42, 20)
 local TELA, HILO, LUZ, FURIA = rgb(100, 48, 170), rgb(226, 166, 80), rgb(255, 138, 66), rgb(255, 238, 170) -- furioso, todo arde al rojo blanco
 
 -- Placas de la plataforma vistas desde arriba: altura, tono y sus esquinas (x, z). También dicen dónde quema la lava.
@@ -88,10 +87,7 @@ local function plataforma() -- cada mitad de placa queda 1.5 % más chica: entre
 	tiras("Grieta", BRASA, M.Neon, { { -27.6, 13.4, -12.2, 2.1, 1.5, 0.3 }, { -11.8, 2, -3.4, 1, 2.2, 0.3 }, { -2.7, 0.6, 5.9, -11.9, 1.9, 0.3 }, { 6.1, -12.1, 20.5, -22.9, 1.4, 0.3 } })
 end
 local function lago()
-	pieza("Lava", V(168, 4, 164), C(0, -2.14, -2), Materiales.lava(COSTRA), M.CrackedLava)
-	for i, c in { { 22, 44, 58 }, { 56, 4, 46 }, { 38, -44, 42 }, { -20, -50, 52 }, { -52, -14, 46 }, { -36, 36, 56 } } do -- charcos vivos que se juntan
-		furia(adorno(cilindro("LavaViva", c[3], 0.4, C(c[1], i % 2 * 0.04 - 0.3, c[2]), LAVA, M.Neon)))
-	end
+	Obra.mosaico(furia(pieza("Lava", V(168, 4, 164), C(0, -2.14, -2), CALOR, M.Neon)), "Lava")
 	for i = 1, 10 do -- esquirlas de roca negra que asoman de lo vivo
 		local a, r, alto = i / 11 * math.pi * 2 + azar:NextNumber(-0.12, 0.12), 72 + i % 3 * 3, azar:NextNumber(2.5, 6)
 		local cf = C(math.sin(a) * r, alto / 2 - 1.2, math.cos(a) * r, i * 67, azar:NextNumber(-15, 15), azar:NextNumber(-25, 25))
@@ -189,9 +185,10 @@ end
 local function caida(cf: CFrame, alto: number, ancho: number) -- lava que sale de una boca en el muro y cae `alto` hasta el lago, con vapor encendido
 	deco("Boca", V(ancho + 5, 11, 4), cf * CFrame.new(0, 1, 0), NEGRO, M.Slate)
 	furia(deco("Boca", V(ancho, 7, 0.6), cf * CFrame.new(0, 0, 2.1), CALIENTE, M.Neon))
-	Obra.caida("CaidaLava", cf * V(0, 0, 3), cf * V(0, -alto, 4), ancho, LAVA, 1, 0.5)
-	local poza = adorno(cilindro("LavaPoza", ancho * 2, 0.4, cf * CFrame.new(0, 0.02 - alto, 4), CALIENTE, M.Neon))
-	Obra.nube(poza, { color = CALIENTE, color2 = rgb(120, 80, 90), tamano = 3, tamano2 = 8, vida = 2.5, rapidez = 6, porSegundo = 5, clara = 0.6, brilla = 0.7, cae = 3 })
+	Obra.mosaico(furia(deco("CaidaLava", V(ancho, alto + 1, 0.4), cf * CFrame.new(0, (1 - alto) / 2, 3) * CFrame.Angles(0, math.pi, 0), CALOR, M.Neon)), "LavaCae") -- su cara de enfrente mira al patio
+	local pie = Obra.vacio("LavaPoza", V(ancho, 0.4, 3), cf * CFrame.new(0, 0.4 - alto, 4))
+	Obra.nube(pie, { dibujo = "FxCuadritos", color = CALOR, color2 = LAVA, tamano = 1, tamano2 = 0.3, vida = 0.8, rapidez = 13, porSegundo = 12, brilla = 1, cae = -34, abre = 40 })
+	Obra.nube(pie, { color = CALIENTE, color2 = rgb(120, 80, 90), tamano = 3, tamano2 = 8, vida = 2.5, rapidez = 6, porSegundo = 5, clara = 0.6, brilla = 0.7, cae = 3 })
 end
 local function ciudadela()
 	local cf = C(0, 0, -82)

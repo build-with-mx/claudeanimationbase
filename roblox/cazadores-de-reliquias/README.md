@@ -89,7 +89,7 @@ Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau
 | 🌊 La Fosa del Abismo | El fondo del mar: se llega metiéndose a la bodega de un barco encallado en plena selva, entre el refugio y las ruinas (X −146, Z −102) | Leviatán del Abismo (nivel 30) |
 | 🐉 La Cima del Dragón Dormido | El patio de un templo en la punta de una montaña, por encima de las nubes: se llega tocando la campana dormida de un campanario que se comió la selva, al fondo de las ruinas (X −126, Z −350) | Dragón de Jade (nivel 36) |
 | ☀️ El Atrio del Cielo Olvidado | Una plaza que flota en el cielo. Se llega por la Puerta de los Ocho Sellos, al final del camino de las estelas, al oeste del refugio (X −150, Z 0): cada jefe que vences enciende su sello y su estela, y con los ocho encendidos la piedra rueda y se abre | El Dios Olvidado (nivel 45) |
-| ☠️ Zona roja | Sur | PvP, con un coliseo en el centro, y cofres infernales |
+| ☠️ Zona roja | Sur: el campo de batalla de los gigantes, con un río de lava, dos fortines y un trono | PvP, con un coliseo en el centro, cuatro campamentos y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
 
@@ -123,6 +123,17 @@ Las ruinas del norte tienen terreno de verdad: **lomas en escalones** que se sub
 - Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`); en pantallas táctiles, de entrada crece la mitad.
 
 Lo prueban `pruebas/relieve.luau`, `pruebas/paisaje.luau` y `pruebas/lugares.luau`.
+
+### La zona roja
+
+Aquí pelearon unos gigantes y dejaron todo clavado: se entra por debajo de dos **colmillos**, y adentro hay una espada, una lanza, un hacha y una mano más altas que los árboles, un **yelmo** por el que se camina, un escudo que hace de refugio y, al fondo, el **trono**.
+
+- Un **río de lava** rodea el coliseo. Se cruza por dos puentes de piedra, por la espada que cayó de plano o brincando de costra en costra. También se puede atravesar corriendo, pero quema 6 % de tu vida por segundo (12 como mínimo): entre más vida, más duele, para que nadie viva ahí adentro.
+- Los **dos fortines** (rojo al oeste, azul al este) tienen torre, muralla y cofre infernal. Todo lugar tiene dos salidas o más, para que nadie quede encerrado, y nadie puede subirse a donde los demás no llegan.
+- El terreno se decide en `modelos/roja.py`, que lo escribe en `src/shared/RojaDatos.luau`. `src/server/EscenarioRoja.luau` pone lo que choca, `src/server/Lava.luau` lo que quema, `src/client/Roja.luau` lo que sólo se ve y `src/client/Mosaicos.luau` mueve la lava (cuatro dibujos que se turnan sobre una pieza que alumbra sola); la de la fortaleza del Señor de la Guerra es la misma, y así se mueven también el agua y las cascadas del templo.
+- En celulares y tabletas, lo chico (pasto, piedritas, orillas) sólo está puesto alrededor de ti; se guarda cuando te alejas y vuelve antes de que llegues.
+
+La prueban `pruebas/relieve.luau` (parte `roja`), `pruebas/pvp.luau` y `pruebas/lugares.luau`.
 
 ### La música
 
@@ -456,7 +467,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Sitios.luau` | Los lugares a los que se puede ir: jefes, campamentos, altar, forja y coliseo. Los leen el mapa del menú y «Guíame» |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |
-| `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
+| `src/shared/Imagenes.luau` | Sabe si están puestas las imágenes (cielos, fuego, humo, estampas) y con qué número |
 | `src/shared/Iconos.luau` | Los 140 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `EscenarioCima.luau`, `EscenarioAtrio.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
@@ -466,6 +477,9 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/shared/Aldea.luau`, `Afueras.luau` | El plano del refugio y de lo que lo rodea, y dónde están sus vecinos, animales, muñecos, huertas y estelas |
+| `src/shared/Relieve.luau`, `RelieveDatos.luau`, `RojaDatos.luau` | Qué tan alto está el piso en cada punto y qué tiene encima; el terreno de la selva y el de la zona roja |
+| `src/server/EscenarioSelva.luau`, `EscenarioRoja.luau`, `ChoquesGigantes.luau`, `Terreno.luau`, `Campamentos.luau` | Lo que choca en la selva y en la zona roja: piso, puentes, troncos, fortines, las armas gigantes (sus bloques salen de medir la pieza esculpida) y el rincón de cada campamento |
+| `src/client/Selva.luau`, `Roja.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua, la lava que se mueve y lo que se hace transparente cuando te tapa |
 | `src/server/EscenarioRefugio.luau`, `Practica.luau` | Las casas, el mercado, las estelas y todo lo que choca en el refugio; los muñecos del patio y su cuenta |
 | `src/client/Vecinos.luau`, `Charlas.luau` | Los vecinos: sus oficios, cuándo voltean a verte y qué te dicen |
 | `src/client/Vecindario.luau`, `Practicas.luau` | El piso, el pasto, los animales y lo sembrado; cómo se mecen los muñecos y qué enseña su tablero |
@@ -504,6 +518,7 @@ python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferi
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista        # imágenes aproximadas
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias peso peso_jefes balance   # qué tan pesado y qué tan fuerte es cada ataque
 python3 herramientas/simulador/medir_jefes.py roblox/cazadores-de-reliquias            # qué tan difícil es cada jefe
+python3 herramientas/permisos.py                                                       # baja de Roblox la lista de lo que un juego no puede cambiar; el simulador se niega igual
 python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias                  # genera el .rbxlx
 ```
 

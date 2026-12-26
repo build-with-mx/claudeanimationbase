@@ -446,7 +446,7 @@ function M.conMuesca() M.muesca, M.deRoblox = 48, 260 end
 M.Content = { none = setmetatable({}, { __type = "Content" }), fromUri = function(u) return setmetatable({ Uri = u }, { __type = "Content" }) end }
 local Inst = { __type = "Instance" }
 local PADRES = {
-	Part = "BasePart", MeshPart = "BasePart", TrussPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject", ViewportFrame = "GuiObject", ImageButton = "GuiButton", WorldModel = "Model",
+	Texture = "Decal", Part = "BasePart", MeshPart = "BasePart", TrussPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject", ViewportFrame = "GuiObject", ImageButton = "GuiButton", WorldModel = "Model",
 	GuiButton = "GuiObject", ScreenGui = "LayerCollector", BillboardGui = "LayerCollector", SurfaceGui = "LayerCollector",
 }
 -- Los valores de abajo son los que trae cada objeto recién creado con Instance.new, no los que pone Studio al insertarlo.
@@ -514,6 +514,7 @@ local POR_CLASE = {
 	Weld = function(p) p.Enabled, p.C0, p.C1 = true, CFrame.new(), CFrame.new() end,
 	Accessory = function(p) p.AccessoryType = Enum.AccessoryType.Hat end,
 	Decal = function(p) p.Transparency, p.Color3, p.LocalTransparencyModifier = 0, BLANCO, 0 end,
+	Texture = function(p) p.Texture, p.Face, p.StudsPerTileU, p.StudsPerTileV, p.OffsetStudsU, p.OffsetStudsV = "", Enum.NormalId.Front, 2, 2, 0, 0 end,
 	Camera = function(p) p.CFrame, p.Focus, p.FieldOfView, p.CameraType = CFrame.new(0, 20, 60), CFrame.new(), 70, Enum.CameraType.Custom end,
 	InputContext = function(p) p.Enabled, p.Priority, p.Sink = true, 1000, false end,
 	AnimationConstraint = function(p) p.Transform, p.IsKinematic, p.Enabled = CFrame.new(), true, true end,
@@ -689,18 +690,22 @@ end
 -- El cuerpo propio lo mueve su dueño y eso sí le llega a los demás.
 local FISICA = { CFrame = true, Position = true, AssemblyLinearVelocity = true }
 local NADA = {}
-local SOLO_EN_ARCHIVO = {
-	Lighting = { LightingStyle = true, PrioritizeLightingQuality = true },
-	MeshPart = { RenderFidelity = true, CollisionFidelity = true },
-	SurfaceAppearance = { ColorMapContent = true, EmissiveMaskContent = true, MetalnessMapContent = true, NormalMapContent = true, RoughnessMapContent = true },
-}
+-- Lo que Roblox no deja cambiar desde el juego, sólo desde el archivo del lugar (herramientas/permisos.py). Cada clase, con lo que hereda.
+local cerradas = setmetatable({}, { __index = function(t, clase)
+	local suyas, c = {}, PERMISOS[clase]
+	while c do
+		for k, permiso in c[2] do suyas[k] = permiso end
+		c = PERMISOS[c[1]]
+	end
+	t[clase] = suyas
+	return suyas
+end })
 Inst.__newindex = function(self, k, v)
 	local d = rawget(self, "d")
 	if k == "Parent" then return ponerPadre(self, v) end
 	if k == "TextScaled" and v == true then self.TextWrapped = true end -- Roblox lo enciende solo
 	if type(v) == "number" and v ~= v then error("NaN en " .. d.p.Name .. "." .. k, 2) end
-	-- visto en Roblox de verdad: esto sólo se puede escribir en el archivo del lugar, no desde el juego (la documentación no siempre lo dice)
-	if (SOLO_EN_ARCHIVO[d.clase] or NADA)[k] then error(`The current thread cannot write '{k}' (lacking capability PluginOrOpenCloud)`, 2) end
+	if cerradas[d.clase][k] then error(`The current thread cannot write '{k}' (lacking capability {cerradas[d.clase][k]})`, 2) end
 	if k == "Position" and d.p.CFrame then
 		k, v = "CFrame", self.CFrame.Rotation + v
 	elseif k == "WorldCFrame" or k == "WorldPosition" then
@@ -972,6 +977,7 @@ function M.mandar(self, j, ...)
 end
 M.guardados = {}
 M.clientes = {}
+M.nueva = function(clase) return crear(clase) end -- una instancia suelta, para probar el propio simulador
 M.mandados = {} -- efectos mandados en el cuadro actual
 M.efectos = {}
 function M.mandadosHasta() -- los que se mandaron desde la última vez que se preguntó
@@ -2677,7 +2683,7 @@ function M.foto(opciones)
 			end
 		end
 	end
-	local piezas, luces, vigas, nubes, carteles, tableros = {}, {}, {}, {}, {}, {}
+	local piezas, luces, vigas, nubes, carteles, tableros, azulejos = {}, {}, {}, {}, {}, {}, {}
 	-- `fijo`: el mapa se exporta una sola vez con ese nombre y las demás fotos lo reusan (para sacar video)
 	local fijas = if opciones.fijo then {} else nil
 	local yaFijo = opciones.fijo and M.fijos[opciones.fijo]
@@ -2709,6 +2715,17 @@ function M.foto(opciones)
 				local hecha = pieza(c, tam, color, material, transparente, forma, extra)
 				if not x.CastShadow then table.insert(hecha, 1) end
 				table.insert(if fijas and x:IsDescendantOf(workspace.Mapa) then fijas else piezas, hecha)
+			end
+		elseif clase == "Texture" and x.Transparency < 0.99 and x.Parent and M.imagenes[x.Texture] and (x.Face == Enum.NormalId.Top or x.Face == Enum.NormalId.Front) then -- un dibujo que se repite sobre una cara
+			local p, arriba = x.Parent, x.Face == Enum.NormalId.Top
+			local cf, tam = p.CFrame, p.Size
+			local n, u = if arriba then cf.UpVector else cf.LookVector, if arriba then cf.LookVector else cf.UpVector
+			local r, alto = cf.RightVector * (if arriba then 1 else -1), if arriba then tam.Z else tam.Y
+			local c = cf.Position + n * ((if arriba then tam.Y else tam.Z) / 2 + 0.02)
+			if (ojo - c):Dot(n) > 0 and (ojo - c).Magnitude - tam.Magnitude / 2 < alcance then
+				local t = x.Color3
+				table.insert(azulejos, { dibujo = M.imagenes[x.Texture], tam = { tam.X, alto }, mide = { x.StudsPerTileU, x.StudsPerTileV }, corre = { x.OffsetStudsU, x.OffsetStudsV }, c = { c.X, c.Y, c.Z },
+					ejes = { { r.X, r.Y, r.Z }, { u.X, u.Y, u.Z }, { n.X, n.Y, n.Z } }, tinte = { t.R, t.G, t.B }, opaco = 1 - x.Transparency })
 			end
 		elseif x:IsA("Light") and x.Enabled then
 			local de = x.Parent
@@ -2831,7 +2848,7 @@ function M.foto(opciones)
 		print("FOTO" .. json({ fijo = opciones.fijo, piezas = fijas }))
 	end
 	print("FOTO" .. json({ nombre = opciones.nombre or "x", usa = opciones.fijo, cam = { ojo.X, ojo.Y, ojo.Z, mira.X, mira.Y, mira.Z, up.X, up.Y, up.Z, campo }, piezas = piezas, luces = luces, vigas = vigas,
-		nubes = nubes, tableros = tableros, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
+		nubes = nubes, tableros = tableros, azulejos = azulejos, gui = pantalla, filtros = filtros, luz = luzMapa, ancho = vp.X, alto = vp.Y, plano = opciones.plano }))
 end
 -- Hace clic (o toca) en un punto de la pantalla, contando desde la esquina de arriba.
 local sobre = {} -- jugador → el botón de letrero que tiene debajo del ratón

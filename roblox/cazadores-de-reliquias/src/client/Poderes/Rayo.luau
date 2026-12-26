@@ -41,7 +41,7 @@ end
 local function cae(s: Vector3, alto: number, k: number, t: number, z: number?, solo: boolean?)
 	s = Vfx.suelo(s)
 	Vfx.halo(s + ARRIBA * 5 * k, 24 * k, VIOLETA, t * 0.7, 1.4)
-	Vfx.dibujo("EstRayoCae", s + ARRIBA * 0.3, alto, t, { pie = true, z = z or 0.5, espejo = azar:NextNumber() < 0.5, brillo = 1.1 })
+	Vfx.dibujo("EstRayoCae", s + ARRIBA * 0.3, alto, t, { pie = true, cabe = 1.4, z = z or 0.5, espejo = azar:NextNumber() < 0.5, brillo = 1.1 })
 	if not solo then
 		E.huella(s, 6.5 * k, 2.2)
 		E.onda(s, 9.5 * k, 0.45)
@@ -81,23 +81,40 @@ Rayo.ataques = {
 		sonido("zumbido", d.pos, 1.7, 0.5)
 		sonido("chasquido", d.pos, 1.9, 0.5)
 	end,
-	-- Relámpago: se cierra la nube sobre el blanco y el rayo cae del cielo
+	-- Relámpago: el trueno camina: dos rayos marcan el camino, uno de cada lado, y el mayor baja de la nube sobre el blanco
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local k = r / 8
 		E.aura(d, 10, 0.5)
 		E.sello(s, 2, r * 1.05, 1.6, 1.4)
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.34, d.color, { brillo = 1.6, alto = 0.56, alfa = { 0.7, 0.1, 0.5 } })
-		nube(s + ARRIBA * (techo(s) - 2.5), 36 * k, 1.25, -2)
+		nube(s + ARRIBA * (techo(s) - 1.5), 40 * k, 1.35, -2)
 		-- la nube de verdad, delante de la pintada, y de ella baja el rayo esculpido
-		Vfx.brota("NubeTrueno", CFrame.new(s + ARRIBA * (techo(s) - 5)), 1.15 * k, { entra = 0.2, queda = 0.85, calor = 0.2, color = LILA, desde = V(0.3, 0.3, 0.3) })
+		Vfx.brota("NubeTrueno", CFrame.new(s + ARRIBA * (techo(s) - 2.5)), 1.15 * k, { entra = 0.2, queda = 0.85, calor = 0.2, color = LILA, desde = V(0.3, 0.3, 0.3) })
 		E.quedan(s, r, 3, 0.4)
 		Vfx.junta(s + ARRIBA * 10, r, 8, LILA, 0.3)
 		sonido("zumbido", s, 0.8, 0.7)
+		local va = (s - d.pos) * V(1, 0, 1)
+		local banda = (if azar:NextNumber() < 0.5 then 8.5 else -8.5) * V(-d.dir.Z, 0, d.dir.X)
+		if va.Magnitude > 18 then -- con el blanco pegado no hay camino que andar
+			for i = 1, 2 do
+				task.delay(i * 0.14 - 0.12, function()
+					local p = Vfx.suelo(d.pos + va * (0.18 + i * 0.27) + banda * (if i == 1 then 1 else -1))
+					if not pegado(p, d.pos) then
+						cae(p, 34, 0.62 + i * 0.12, 0.5)
+						E.golpe(p + ARRIBA * 3, 9 + i * 2, 0.4)
+						sacudir(0.15 * i, p)
+					end
+				end)
+			end
+		end
 		task.wait(0.35)
-		cae(s, 40, k * 1.2, 0.7, 6, true)
-		Vfx.brota("RayoA", CFrame.new(s) * CFrame.Angles(0, azar:NextNumber(0, 6), 0), (techo(s) - 4) / 30.5, { entra = 0.05, queda = 0.38, calor = 0, color = ORO, desde = V(1, 1, 1) })
-		E.estalla(s, r * 1.1, d.color, ORO, 0.8)
+		cae(s, 44, k * 1.3, 0.8, 15, true) -- por delante de su nube, y se alcanza a ver antes de que reviente
+		Vfx.brota("RayoA", CFrame.new(s) * CFrame.Angles(0, azar:NextNumber(0, 6), 0), V(1.5, 1, 1.5) * ((techo(s) - 4) / 30.5), { entra = 0.05, queda = 0.38, calor = 0, color = ORO, desde = V(1, 1, 1) })
+		task.delay(0.1, function()
+			E.estalla(s, r * 1.15, d.color, ORO, 0.85)
+			E.muralla(s, d.dir, r * 2.3, 17 * k + d.rework * 1.5, 6, 0.85, 0.15) -- el piso le contesta con una corona de rayos
+		end)
 		Vfx.alumbra(s + ARRIBA * 8, 40, LILA, 4, 0.5)
 		sonido("explosion", s, 1.5, 0.6)
 		sacudir(0.6, s)

@@ -17,7 +17,17 @@ local e = J.estado(j)
 e.entidad.invulnerable = 1e9
 darReliquia(j, familia, if rework > 0 then 5 else 1, 30, rework)
 local f = Hab.Familias[familia]
-local X, Z = 118, 70
+local X, Z = 110, -48 -- un claro de verdad: 60 studs libres por delante
+-- el paisaje que quedó delante (copas, matas grandes) se quita: aquí se mira el ataque
+M.avanzar(6)
+M.lanzarEn(j, function()
+	local paisaje = M.workspace:FindFirstChild("Paisaje")
+	for _, p in if paisaje then paisaje:GetChildren() else {} do
+		if p:IsA("BasePart") and p.Size.Y > 2.6 and p.Position.X > X - 24 and p.Position.X < X + 78 and math.abs(p.Position.Z - Z) < 26 then
+			p:Destroy()
+		end
+	end
+end)
 local CAMARAS = {
 	lado = { X - 8, 9, Z + 21, X + 12, 4, Z - 2 },
 	arriba = { X + 4, 46, Z + 12, X + 14, 0, Z },

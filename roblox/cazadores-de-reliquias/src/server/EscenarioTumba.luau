@@ -218,6 +218,10 @@ local function chacales()
 	end
 end
 
+-- Escarabajo que carga el sol, en las puertas rojas. (Ahí no va un disco de metal: las juntas de las placas le pintan una cruz.)
+local ESCARABAJO = { { 0, 5.4, 1.5, 3, 3.2, 0.7, ORO }, { 0, 3.5, 1.5, 2, 0.8, 0.7, ORO }, { 0, 7.5, 1.5, 3.4, 1, 0.9, CARA }, { 0, 8.4, 1.5, 1.8, 0.8, 0.8, ORO }, { 0, 5.2, 1.6, 0.3, 3.4, 0.7, SOMBRA },
+	{ 2.4, 6.6, 1.45, 2, 0.5, 0.5, ORO, 32 }, { -2.4, 6.6, 1.45, 2, 0.5, 0.5, ORO, -32 }, { 2.4, 5.2, 1.45, 2, 0.5, 0.5, ORO }, { -2.4, 5.2, 1.45, 2, 0.5, 0.5, ORO },
+	{ 2.3, 3.8, 1.45, 2, 0.5, 0.5, ORO, -32 }, { -2.3, 3.8, 1.45, 2, 0.5, 0.5, ORO, 32 }, { 1.7, 9.2, 1.45, 0.5, 2, 0.5, ORO, 14 }, { -1.7, 9.2, 1.45, 0.5, 2, 0.5, ORO, -14 } }
 -- Puertas pintadas y sarcófagos de pie. Ninguna puerta estorba el paso: así la que está hueca no se delata.
 local function paredes()
 	for _, lado in { -1, 1 } do
@@ -226,7 +230,8 @@ local function paredes()
 			local cf, conSol = pared * CFrame.new(lado * z, 0, 0), i % 2 == 0
 			armar("Puerta", cf, { { 0, 8.2, 0.25, 13.4, 16.4, 0.9, ORO }, { 0, 7, 0.45, 10.6, 14, 1.1, if conSol then LAPIS else TERRACOTA }, { 0, 5.8, 0.7, 8.6, 11.6, 1.4, if conSol then TERRACOTA else LAPIS } })
 			if conSol then
-				tambor("Puerta", cf * CFrame.new(0, 7.4, 1.3) * DE_FRENTE, 4.2, 0.6, CARA)
+				armar("Escarabajo", cf, ESCARABAJO)
+				tambor("Escarabajo", cf * CFrame.new(0, 10, 1.5) * DE_FRENTE, 2, 0.6, BRASA)
 			end
 		end
 		for _, z in { 30, -39 } do

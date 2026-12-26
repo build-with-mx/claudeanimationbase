@@ -1,4 +1,4 @@
--- Armado de Campamento (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 77a2d8bd350de00a.
+-- Armado de Campamento (lo escribe herramientas/modelos.py: no se edita a mano). Modelo e244b3ac7d024d9f.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 23.0015,

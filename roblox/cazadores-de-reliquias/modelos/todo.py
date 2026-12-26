@@ -20,9 +20,9 @@ HERRAMIENTAS = AQUI.parents[2] / ".herramientas"
 CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", "brujo"]
 VECINOS = ["herrera", "mercader", "guardiana", "maestra", "cartografo", "hortelana", "abuelo"]
 JEFES = ["guardian", "alba", "faraon", "automata", "guerra", "fenix", "leviatan", "dragon", "dios"]
-KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "atrio", "selva", "hitos", "rio", "aldea", "armas"]
+KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "atrio", "selva", "hitos", "rio", "aldea", "batalla", "gigantes", "armas"]
 PODERES = ["hielo", "golpe", "formas_a", "formas_b", "formas_c", "poder_mar", "poder_jade", "poder_divino", "escombros"]
-IMAGENES = ["cielos", "baldosas", "iconos", "efectos", "estampas", "interfaz", "mapa"]
+IMAGENES = ["cielos", "baldosas", "iconos", "efectos", "estampas", "interfaz", "lava", "agua", "mapa"]
 SIN_FOTOS = {"formas_a": ["nofotos"]}
 AL_FINAL = {"efectos"}  # las caras de las cortinas de los jefes salen de la lámina de iconos
 

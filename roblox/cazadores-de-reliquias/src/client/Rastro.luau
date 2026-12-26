@@ -23,7 +23,7 @@ local Rastro = {}
 local TURQUESA = Color3.fromRGB(98, 232, 216)
 local FLECHAS, PASO, VELOZ, EMPIEZA = 10, 7, 10, 5 -- cuántas, cada cuántos studs, qué tan rápido corren y a cuánto de ti nace la primera
 local DESVIO = 14 -- si te sales del camino más que esto, se busca otro
-local COMO = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = false, Costs = { Rio = 6, Grass = 1.5 } } -- mejor por el camino y los puentes
+local COMO = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = false, Costs = { Rio = 6, Lava = 40, Grass = 1.5 } } -- mejor por el camino y los puentes
 local LADOS = { Vector3.zero, Vector3.new(0, 0, 6), Vector3.new(6, 0, 0), Vector3.new(-6, 0, 0), Vector3.new(0, 0, -6), Vector3.new(0, 0, 12), Vector3.new(0, 0, -12) }
 
 local meta: Sitios.Sitio? = nil

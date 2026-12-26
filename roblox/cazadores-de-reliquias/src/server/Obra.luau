@@ -331,6 +331,12 @@ function Obra.sello(p: BasePart, jefe: string, color: Color3, furia: Color3, dib
 	Obra.agua(p, jefe, color, furia)
 	p:SetAttribute("Sello", dibujo)
 end
+-- Lava o agua quieta: cada pantalla le pinta encima su dibujo, que se mueve (client/Mosaicos). `cual`: "Lava" y "Agua" se ven desde arriba;
+-- "LavaCae" y "AguaCae" son cortinas que bajan por el frente de la pieza (-Z).
+function Obra.mosaico(p: BasePart, cual: string)
+	p:SetAttribute("Mosaico", cual)
+	p:AddTag("Mosaico")
+end
 -- Ese jefe se la lleva en su segunda fase: Enemigos la quita y la regresa; lo que la viste lo maneja client/Paisaje.
 function Obra.suya(p: BasePart, jefe: string)
 	p:SetAttribute("Suya", jefe)

@@ -119,12 +119,13 @@ Arco.ataques = {
 	-- Vuelo del halcón: salta con alas de oro (quien vuela va en medio), suelta plumas y al caer levanta una ráfaga
 	function(d: Vfx.Datos)
 		if Vfx.hay("HalconCuerpo") and d.largo > 4 then -- su halcón, de verdad, vuela encima de quien salta
-			local de, a = d.pos + d.dir * 5 + ARRIBA * 4, d.pos + d.dir * (d.largo + 6) + ARRIBA * 4 -- por delante: junto a la cámara la taparía
-			Vfx.ave("Halcon", 0.5, 2, function(f: number)
-				local aqui = de:Lerp(a, math.min(1, f * 1.25)) + ARRIBA * 3 * math.sin(f * math.pi)
+			-- por delante y tantito arriba (junto a la cámara la taparía), subiendo casi derecho: así se le ve el lomo con las alas abiertas
+			local de, a = d.pos + d.dir * 15 + ARRIBA * 3, d.pos + d.dir * (d.largo + 17) + ARRIBA * 7
+			Vfx.ave("Halcon", 0.62, 2, function(f: number)
+				local aqui = de:Lerp(a, math.min(1, f * 1.6))
 				local cam = workspace.CurrentCamera -- si la cámara le queda cerca (al saltar hacia ella), se achica: las alas no cruzan la pantalla
 				local cerca = if cam then math.clamp(((cam.CFrame.Position - aqui).Magnitude - 8) / 14, 0.05, 1) else 1
-				return CFrame.lookAt(aqui, aqui + d.dir + ARRIBA * (0.3 - f)), (0.58 + d.rework * 0.05) * cerca * math.clamp((0.62 - f) * 6, 0.05, 1) * math.min(1, 0.3 + f * 5)
+				return CFrame.lookAt(aqui, aqui + d.dir + ARRIBA * (1.7 - f * 0.5)), (1.3 + d.rework * 0.08) * cerca * math.clamp((0.95 - f) * 6, 0.05, 1) * math.min(1, 0.3 + f * 5)
 			end, { color = ORO })
 		end
 		local s, fin = Vfx.suelo(d.pos), Vfx.suelo(d.pos + d.dir * d.largo)
@@ -132,7 +133,7 @@ Arco.ataques = {
 		Vfx.polvo(d.pos, 6, 4)
 		sonido("chillido", d.pos, 1.2, 0.7)
 		sonido("soplo", d.pos, 1.1)
-		Vfx.dibujo("EstArcoAlas", d.pos, 17 + d.rework * 1.5, 0.36, { veces = 24, z = 0.6, cabe = 0.95, brillo = BRILLO, crece = { 0.4, 1, 1, 1, 1, 0.7 }, sigue = function()
+		Vfx.dibujo("EstArcoAlas", d.pos, 13 + d.rework, 0.36, { veces = 24, z = 0.6, cabe = 0.95, brillo = BRILLO, crece = { 0.4, 1, 1, 1, 1, 0.7 }, sigue = function()
 			return Vfx.centroDe(d) + ARRIBA * 1.2
 		end })
 		for i = 1, 4 do -- plumas que va soltando, a los lados y por el piso
@@ -142,9 +143,13 @@ Arco.ataques = {
 			end)
 		end
 		task.wait(0.2)
-		-- la ráfaga al caer
-		E.onda(fin, d.radio * 1.5, 0.5)
-		E.huella(fin, d.radio * 0.7, 1.6)
+		-- la ráfaga al caer: revienta en plumas por delante, y las flechas de luz se levantan en abanico
+		E.onda(fin, d.radio * 1.7, 0.5)
+		E.huella(fin, d.radio * 0.9, 1.6)
+		Vfx.halo(fin + d.dir * 9 + ARRIBA * 5, 26, AMBAR, 0.35, 1.2)
+		E.golpe(fin + d.dir * 9 + ARRIBA * 6, 19 + d.rework * 1.5, 0.6, -1)
+		E.muralla(fin + d.dir * 3, d.dir, d.radio * 1.5, 12 + d.rework * 1.5, 5, 0.85, 0.2)
+		Vfx.chispas(fin + ARRIBA * 2, d.dir + ARRIBA, 8 + d.rework * 2, 60, 70, ORO, d.color2)
 		Vfx.polvo(fin, 8, d.radio)
 		for i = 0, 5 do
 			local a = i / 6 * math.pi * 2

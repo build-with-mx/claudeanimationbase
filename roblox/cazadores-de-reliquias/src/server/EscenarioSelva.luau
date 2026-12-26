@@ -5,6 +5,7 @@
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Obra = require(script.Parent.Obra)
+local Terreno = require(script.Parent.Terreno)
 
 local pieza, adorno, cilindro, cuna, traje = Obra.pieza, Obra.adorno, Obra.cilindro, Obra.cuna, Obra.traje
 local V = Vector3.new
@@ -18,58 +19,30 @@ local CORTEZA = Color3.fromRGB(92, 70, 50)
 local Selva = {}
 
 -- ===== El piso =====
--- Entre más alto, más claro: así cada escalón se distingue del de abajo.
-local BAJO, ALTO = Color3.fromRGB(120, 140, 80), Color3.fromRGB(176, 188, 108)
-local SUELOS: { [string]: { any } } = { -- lo que se tiende encima del pasto parejo
-	a = { Color3.fromRGB(236, 208, 148), Enum.Material.Ground },
-	t = { Color3.fromRGB(150, 116, 82), Enum.Material.Ground },
-	q = { Color3.fromRGB(98, 76, 70), Enum.Material.Ground },
-	l = { Color3.fromRGB(98, 98, 66), Enum.Material.Ground },
-	f = { Color3.fromRGB(112, 142, 126), PASTO },
-	p = { Color3.fromRGB(162, 152, 130), Enum.Material.Cobblestone },
+local TIERRA = Enum.Material.Ground
+local LOOK: Terreno.Look = {
+	bajo = Color3.fromRGB(120, 140, 80), alto = Color3.fromRGB(176, 188, 108), material = PASTO,
+	suelos = {
+		a = { color = Color3.fromRGB(236, 208, 148), material = TIERRA },
+		t = { color = Color3.fromRGB(150, 116, 82), material = TIERRA },
+		q = { color = Color3.fromRGB(98, 76, 70), material = TIERRA },
+		l = { color = Color3.fromRGB(98, 98, 66), material = TIERRA },
+		f = { color = Color3.fromRGB(112, 142, 126), material = PASTO },
+		p = { color = Color3.fromRGB(162, 152, 130), material = Enum.Material.Cobblestone },
+	},
 }
-local PISO = -0.05 -- el pasto parejo queda apenas debajo de los caminos: si no, parpadean
-local function terreno()
-	for _, c in Relieve.Cajas do
-		local letra, x, z, ancho, fondo = c[1] :: string, c[2] :: number, c[3] :: number, c[4] :: number, c[5] :: number
-		local suelo = SUELOS[letra]
-		if suelo then
-			-- apoyado justo encima: si bajara más, su orilla parpadearía contra la del pasto en la ribera
-			local p = adorno(pieza("Tapete", V(ancho, 0.05, fondo), CFrame.new(x, PISO + 0.025, z), suelo[1], suelo[2]))
-			p.CastShadow = false
-			continue
-		end
-		local n = tonumber(letra) or 0
-		local grueso = if n == 0 then 4 else Relieve.ESCALON
-		pieza(if n == 0 then "Suelo" else "Loma", V(ancho, grueso, fondo), CFrame.new(x, n * Relieve.ESCALON + PISO - grueso / 2, z), BAJO:Lerp(ALTO, n / 6), PASTO)
-	end
-	-- El fondo del río y su agua van de lado a lado, por debajo de todo: sólo asoman donde no hay tierra encima.
-	local ancho, largo = #Relieve.Filas[1] * Relieve.Lado, #Relieve.Filas * Relieve.Lado
-	local centro = V(Relieve.X0 + ancho / 2, 0, Relieve.Z0 + largo / 2)
-	local lecho = pieza("Lecho", V(ancho + 4, 2, largo + 4), CFrame.new(centro + V(0, Relieve.FONDO + PISO - 1, 0)), Color3.fromRGB(150, 132, 96), Enum.Material.Sand)
-	local vado = Instance.new("PathfindingModifier") -- «Guíame» prefiere los puentes (client/Rastro)
-	vado.Label = "Rio"
-	vado.Parent = lecho
-	local agua = adorno(pieza("Agua", V(ancho + 2, 0.2, largo + 2), CFrame.new(centro + V(0, Relieve.AGUA - 0.1, 0)), Color3.fromRGB(38, 138, 158), Enum.Material.SmoothPlastic))
-	agua.CastShadow = false
-end
 
--- ===== Los puentes ===== : jorobados, de piedra; el camino les pasa por encima (Relieve.PUENTE dice su forma).
-local function puente(x: number, z: number, eje: string)
-	local P = Relieve.PUENTE
-	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, if eje == "x" then math.pi / 2 else 0, 0)
-	local rampa = P.Largo - P.Medio
-	pieza("Puente", V(P.Ancho * 2, P.Alto + 2, P.Medio * 2), cf * CFrame.new(0, P.Alto / 2 - 1, 0), ARENISCA, Enum.Material.Cobblestone)
-	for _, k in { 0, 1 } do
-		cuna("Puente", V(P.Ancho * 2, P.Alto, rampa), cf * CFrame.Angles(0, k * math.pi, 0) * CFrame.new(0, P.Alto / 2, -P.Medio - rampa / 2), ARENISCA, Enum.Material.Cobblestone)
-	end
+-- ===== Los puentes ===== : jorobados, de piedra; el camino les pasa por encima.
+local function puente(p: Relieve.Puente)
+	local cf = Terreno.puente(p, { color = ARENISCA, material = Enum.Material.Cobblestone })
+	local rampa = p.largo - p.medio
 	for _, k in { -1, 1 } do
-		local lado = cf * CFrame.new(k * (P.Ancho + 1.8), 0, 0) * CFrame.Angles(0, -k * math.pi / 2, 0) -- su frente, hacia el agua
+		local lado = cf * CFrame.new(k * (p.ancho + 1.8), 0, 0) * CFrame.Angles(0, -k * math.pi / 2, 0) -- su frente, hacia el agua
 		traje("PuenteLado", lado, UNO, nil, function() -- trae sus propias luces: brasas arriba, ojos abajo
-			pieza("Pretil", V(P.Medio * 2, 8.2, 2.9), lado * CFrame.new(0, 2.1, 0.3), PIEDRA, CALIZA)
+			pieza("Pretil", V(p.medio * 2, 8.2, 2.9), lado * CFrame.new(0, 2.1, 0.3), PIEDRA, CALIZA)
 			for _, s in { -1, 1 } do
-				pieza("Pretil", V(rampa / 2, 7.2, 2.9), lado * CFrame.new(s * (P.Medio + rampa / 4), 1.6, 0.3), PIEDRA, CALIZA)
-				pieza("Pretil", V(rampa / 2, 5.7, 2.9), lado * CFrame.new(s * (P.Medio + rampa * 3 / 4), 0.85, 0.3), PIEDRA, CALIZA)
+				pieza("Pretil", V(rampa / 2, 7.2, 2.9), lado * CFrame.new(s * (p.medio + rampa / 4), 1.6, 0.3), PIEDRA, CALIZA)
+				pieza("Pretil", V(rampa / 2, 5.7, 2.9), lado * CFrame.new(s * (p.medio + rampa * 3 / 4), 0.85, 0.3), PIEDRA, CALIZA)
 			end
 		end)
 		local llama = Obra.vacio("Llama", UNO, lado * CFrame.new(k * 12, 10.6, 0))
@@ -167,53 +140,35 @@ local function restos()
 end
 
 -- ===== Árboles y rocas ===== : del árbol sólo choca el tronco.
-local TRONCOS: { [string]: { number } } = { -- diámetro y hasta dónde llega
-	ArbolA = { 3.4, 14 }, ArbolB = { 3, 22 }, ArbolC = { 2.4, 8 }, ArbolSeco = { 2.4, 14 }, Palmera = { 2, 14 },
-}
-local PENASCOS: { [string]: Vector3 } = { PenascoA = V(12, 9.6, 10.6), PenascoB = V(8.4, 6.2, 8) }
-local function sembrados()
-	for _, a in Relieve.Arboles do
-		local t = TRONCOS[a.que]
-		local cf = CFrame.new(a.x, Relieve.piso(a.x, a.z) + PISO, a.z) * CFrame.Angles(0, math.rad(a.giro), 0)
-		traje(a.que, cf, UNO * a.talla, FUEGO, function()
-			cilindro("Tronco", t[1] * a.talla, t[2] * a.talla, cf * CFrame.new(0, t[2] * a.talla / 2, 0), CORTEZA, MADERA)
-		end)
-	end
-	for _, r in Relieve.Rocas do
-		local tam = PENASCOS[r.que] * r.talla
-		local cf = CFrame.new(r.x, Relieve.piso(r.x, r.z) + PISO, r.z) * CFrame.Angles(0, math.rad(r.giro), 0)
-		traje(r.que, cf, UNO * r.talla, nil, function()
-			pieza("Roca", tam, cf * CFrame.new(0, tam.Y / 2 - 0.2, 0), PIEDRA_OSCURA, ROCA)
-		end)
-	end
-	for _, m in Relieve.Matas do
-		if m.que == "TroncoCaido" then
-			local cf = CFrame.new(m.x, Relieve.piso(m.x, m.z) + PISO, m.z) * CFrame.Angles(0, math.rad(m.giro), 0)
-			traje(m.que, cf, UNO * m.talla, nil, function()
-				pieza("TroncoCaido", V(14.7, 3.2, 3.2) * m.talla, cf * CFrame.new(-2.1 * m.talla, 1.6 * m.talla, 0), CORTEZA, MADERA)
-			end)
-		end
-	end
+local function arbol(ancho: number, alto: number): Terreno.Choca
+	return { nombre = "Tronco", tronco = { ancho, alto }, color = CORTEZA, material = MADERA, luz = FUEGO }
 end
+local function penasco(tam: Vector3): Terreno.Choca
+	return { nombre = "Roca", bloque = tam, color = PIEDRA_OSCURA, material = ROCA }
+end
+local CHOCAN: { [string]: Terreno.Choca } = {
+	ArbolA = arbol(3.4, 14), ArbolB = arbol(3, 22), ArbolC = arbol(2.4, 8), ArbolSeco = arbol(2.4, 14), Palmera = arbol(2, 14),
+	PenascoA = penasco(V(12, 9.6, 10.6)), PenascoB = penasco(V(8.4, 6.2, 8)),
+	TroncoCaido = { nombre = "TroncoCaido", bloque = V(14.7, 3.2, 3.2), en = V(-2.1, 1.6, 0), color = CORTEZA, material = MADERA },
+}
 
--- El piso va en su propia carpeta: lo que hay en el mapa es pared para los golpes, y las lomas no lo son (ver Combate.pared).
--- `mapa`: a donde siguen yendo las demás piezas.
-function Selva.construir(mapa: Folder): Folder
-	local lomas = Instance.new("Folder")
-	lomas.Name = "Lomas"
+-- `lomas`: la carpeta del piso. Lo que hay en el mapa es pared para los golpes, y las lomas no lo son (ver Combate.pared).
+-- `mapa`: a donde van las demás piezas.
+function Selva.construir(mapa: Folder, lomas: Folder)
 	Obra.en(lomas)
-	terreno()
+	Terreno.piso(Relieve.Selva, LOOK)
+	Terreno.hondo(Relieve.Selva, { color = Color3.fromRGB(150, 132, 96), material = Enum.Material.Sand }, "Rio", "Agua", { color = Color3.fromRGB(38, 138, 158), material = Enum.Material.SmoothPlastic })
 	Obra.en(mapa)
-	lomas.Parent = workspace
-	for _, p in Relieve.Puentes do
-		puente(p[1], p[2], p[3])
+	for _, p in Relieve.Selva.Puentes do
+		puente(p)
 	end
 	ceiba(Selva.CEIBA)
 	piramide(Selva.PIRAMIDE)
 	acueducto()
 	restos()
-	sembrados()
-	return lomas
+	for _, cosas in { Relieve.Selva.Arboles, Relieve.Selva.Rocas, Relieve.Selva.Matas } do
+		Terreno.sembrar(cosas, CHOCAN)
+	end
 end
 Selva.CEIBA = CFrame.new(-86, 0, -118) * CFrame.Angles(0, -math.pi / 2, 0) -- las dos miran hacia el camino
 Selva.PIRAMIDE = CFrame.new(-104, 0, -454) * CFrame.Angles(0, -math.pi / 2, 0)

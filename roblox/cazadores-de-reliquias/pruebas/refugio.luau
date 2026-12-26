@@ -458,7 +458,9 @@ if PARTE == nil or PARTE == "afueras" then
 	revisar("Aunque vayas siguiendo un rastro, la estela enseña a su jefe", nombre and nombre.Text == Sitios.de("JefeGuerra").nombre, nombre and nombre.Text)
 	cerrar()
 
-	-- lo sembrado y el pasto
+	-- lo sembrado y el pasto (en el celular, sólo se ve lo que tienes cerca)
+	teletransportar(j, 128, 10)
+	M.avanzar(3)
 	local cuenta, fueraDeSurco = {}, 0
 	for _, x in M.workspace.Paisaje:GetDescendants() do
 		if x:IsA("BasePart") then

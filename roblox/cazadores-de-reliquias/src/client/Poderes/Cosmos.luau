@@ -69,7 +69,8 @@ Cosmos.ataques = {
 		sonido("magia", d.pos, 1.5, 0.5)
 		sonido("soplo", d.pos, 1.3, 0.4)
 	end,
-	-- Anillos de Saturno: el planeta asoma enfrente y sus anillos se abren de golpe por el piso entre auroras
+	-- Anillos de Saturno: el planeta sube enfrente, enorme, sus anillos se abren de golpe por el piso y las auroras le hacen calle a los lados
+	-- (en medio lo esconderían, y junto a la cámara taparían todo)
 	function(d: Vfx.Datos)
 		local r = d.radio
 		local s = Vfx.suelo(d.pos)
@@ -79,26 +80,35 @@ Cosmos.ataques = {
 		sonido("succion", d.pos, 1.4, 0.5)
 		task.wait(0.25)
 		s = Vfx.suelo(Vfx.centroDe(d))
-		local giro = azar:NextNumber(0, 6)
 		anillos(s, r * 1.25)
-		flota("Planeta", s + d.dir * r * 0.72 + ARRIBA * 7.5, 17 + d.rework * 2, 1.1, { 0.25, 1.08, 1, 1, 1, 1, 0.95, 0.3 }, -1)
+		local tam = 29 + d.rework * 2
+		local lejos, techo = Vfx.encuadra(Vfx.suelo(s + d.dir * (r * 0.75 + 7)), 40, 0)
+		flota("Planeta", lejos + ARRIBA * math.max(tam * 0.24, techo - tam * 0.34), tam, 1.25, { 0.3, 1.1, 1, 1, 1, 1, 1, 0.95, 0.25 }, 3)
+		local function auroras(cerca: number, alto: number, n: number, t: number)
+			for i = 1, n do
+				for lado = -1, 1, 2 do
+					E.brote(alrededor(s, d.dir, lado * (0.62 + i * 0.36), cerca), alto * (1.12 - i * 0.1), t, 0.45)
+				end
+				task.wait(0.03)
+			end
+		end
 		Vfx.halo(s + ARRIBA * 3, r * 2.2, AZUL, 0.4, 1.1)
 		Vfx.piso("FxAro", s, r * 0.3, r * 1.12, 0.4, d.color, { brillo = 1.8, alto = 0.56 })
 		E.huella(s, r * 0.75, 2.2)
-		for _, a in { 0.95, -0.95 } do
-			E.golpe(alrededor(s, d.dir, a, r * 0.8) + ARRIBA * 4, 9 + d.rework, 0.55, -1)
+		for _, a in { 0.85, -0.85 } do
+			E.golpe(alrededor(s, d.dir, a, r * 0.95) + ARRIBA * 5, 12 + d.rework, 0.6, -1)
 		end
-		E.quedan(s, r, 4, 1.5)
+		E.quedan(s + d.dir * r * 0.4, r * 0.8, 3, 1.5)
 		E.brasas(s + ARRIBA, r * 1.5, 16, 1.4, d.color2)
 		Vfx.chispas(s + ARRIBA, ARRIBA, 12, 70, 80, CELESTE, d.color2)
 		sonido("explosion", s, 1.3, 0.9)
 		sonido("magia", s, 0.9, 0.8)
 		sacudir(0.5, s)
-		corona(s, r * 0.86, 6 + math.min(d.rework, 1), 11 + d.rework * 1.5, 0.8, giro)
+		auroras(r * 1.02, 18 + d.rework * 2, 3, 0.95)
 		if d.rework >= 2 then -- los anillos se abren otra vez
 			task.wait(0.3)
 			anillos(s, r * 1.15)
-			corona(s, r * 0.5, 4, 15, 0.7, -giro)
+			auroras(r * 1.4, 24, 1, 0.8)
 			sonido("magia", s, 1.2, 0.7)
 		end
 	end,

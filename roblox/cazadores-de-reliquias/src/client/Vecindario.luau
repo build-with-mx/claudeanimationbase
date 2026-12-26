@@ -12,7 +12,7 @@ local Aldea = require(Compartido:WaitForChild("Aldea"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Practicas = require(script.Parent:WaitForChild("Practicas"))
-local Selva = require(script.Parent:WaitForChild("Selva"))
+local Terreno = require(script.Parent:WaitForChild("Terreno"))
 
 local Vecindario = {}
 local V = Vector3.new
@@ -78,7 +78,7 @@ end
 
 -- Donde la losa se acaba y empieza el pasto, piedras sueltas rompen la línea.
 local RUMBOS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
-local function orillas(poner: Selva.Poner, luego: Selva.Luego)
+local function orillas(poner: Terreno.Poner, luego: Terreno.Luego)
 	for d, r in RUMBOS do
 		local dx, dz = r[1], r[2]
 		local porX = dx ~= 0
@@ -111,7 +111,7 @@ end
 
 -- ===== Pasto y flores ===== : en manchones, con flores de un solo color en cada uno; y trébol a la orilla de caminos y calzadas.
 local PASTOS = { "PastoA", "PastoB", "PastoC" }
-local function pasto(planta: Planta, luego: Selva.Luego, plano: Aldea.Plano, cuanto: number)
+local function pasto(planta: Planta, luego: Terreno.Luego, plano: Aldea.Plano, cuanto: number)
 	local azar = Random.new(1207)
 	for i = 0, #plano.filas - 1 do
 		for k = 0, #plano.filas[1] - 1 do
@@ -139,7 +139,7 @@ local function pasto(planta: Planta, luego: Selva.Luego, plano: Aldea.Plano, cua
 	end
 end
 -- Lo sembrado: en sus surcos, a pasos parejos.
-local function siembra(kit: string, planta: Planta, luego: Selva.Luego)
+local function siembra(kit: string, planta: Planta, luego: Terreno.Luego)
 	local azar = Random.new(77)
 	for _, c in Afueras.Campos do
 		if (c.que == "Junco") == (kit == "Selva") then
@@ -168,11 +168,11 @@ local MATAS = {
 	{ "MataB", 160, 80, 0.9 }, { "Helecho", 124, -58, 1 }, { "MataB", 134, 92, 0.9 }, { "Helecho", -168, -44, 1 }, { "MataB", 104, 82, 0.8 },
 } :: { { any } }
 local DE_PLANTAS: { [string]: boolean } = { MataB = true, Helecho = true } -- las demás vienen en el juego Selva
-local function matas(kit: string, poner: Selva.Poner, luego: Selva.Luego)
+local function matas(kit: string, poner: Terreno.Poner, luego: Terreno.Luego)
 	for i, m in MATAS do
 		if (DE_PLANTAS[m[1]] == true) == (kit == "Plantas") then
 			luego(function()
-				Selva.copa(m[1], poner(m[1], lugar(m[2], m[3], i * 77), UNO * m[4]))
+				Terreno.copa(m[1], poner(m[1], lugar(m[2], m[3], i * 77), UNO * m[4]))
 			end)
 		end
 	end
@@ -210,7 +210,7 @@ end
 local CABEZAS = { Capibara = { "CapibaraCabeza", V(0, 2.6, -1.25) }, Llama = { "LlamaCabeza", V(0, 6, -1.75) } } :: { [string]: { any } }
 local CRIAS = { { -49.5, -29.4, -100 } }
 local GUACAMAYAS = { { -18.5, 12, 23, -170 }, { 13.2, 14, -27, 160 }, { -13, 14, 66, 30 } } -- x, alto, z, giro
-local function animales(poner: Selva.Poner, luego: Selva.Luego)
+local function animales(poner: Terreno.Poner, luego: Terreno.Luego)
 	for _, a in Aldea.Animales do
 		local c = CABEZAS[a.que]
 		luego(function()
@@ -293,7 +293,7 @@ local function agua()
 end
 
 -- Pone lo que sale de ese juego de piezas.
-function Vecindario.vestir(kit: string, poner: Selva.Poner, planta: Planta, luego: Selva.Luego, ocultar: (BasePart) -> ())
+function Vecindario.vestir(kit: string, poner: Terreno.Poner, planta: Planta, luego: Terreno.Luego, ocultar: (BasePart) -> ())
 	if kit == "Plantas" then
 		local toca = UserInputService.TouchEnabled
 		matas(kit, poner, luego)

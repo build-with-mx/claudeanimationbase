@@ -334,14 +334,14 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Hitos", "Rio", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
+	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Hitos", "Rio", "Roja", "Gigantes", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
 		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do
 		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
 	end
-	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud", "Portada", "PortadaTitulo", "MapaMundo", "MapaMundoB", "UiMapa", "Rastro" } do table.insert(imagenes, n) end -- las pantallas
+	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud", "Portada", "PortadaTitulo", "MapaMundo", "MapaMundoB", "UiMapa", "Rastro", "Lava1", "Lava2", "Lava3", "Lava4", "LavaCae1", "LavaCae2", "LavaCae3", "LavaCae4", "Agua1", "Agua2", "Agua3", "Agua4", "AguaCae1", "AguaCae2", "AguaCae3", "AguaCae4" } do table.insert(imagenes, n) end -- las pantallas, la lava y el agua
 	for _, n in iconos() do table.insert(imagenes, n) end
 	table.move(M.EFECTOS or {}, 1, #(M.EFECTOS or {}), #imagenes + 1, imagenes)
 	M.ponerModelos(kits)

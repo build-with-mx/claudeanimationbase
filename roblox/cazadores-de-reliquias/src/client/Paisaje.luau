@@ -16,8 +16,11 @@ local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Mosaicos = require(script.Parent:WaitForChild("Mosaicos"))
+local Roja = require(script.Parent:WaitForChild("Roja"))
 local Selva = require(script.Parent:WaitForChild("Selva"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
+local Terreno = require(script.Parent:WaitForChild("Terreno"))
 local Vecindario = require(script.Parent:WaitForChild("Vecindario"))
 
 local Paisaje = {}
@@ -58,6 +61,8 @@ type Parte = { p: BasePart, base: Vector3, luz: boolean }
 local piezas: { [string]: { Parte } } = {}
 local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
 local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
+local sinBano: { [string]: boolean } = {} -- las que ya traen los colores de su tierra (ver `tierraDe`)
+local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true } -- los juegos hechos para la zona roja
 local azar = Random.new(77)
 
 local function alistar(kit: Model)
@@ -71,6 +76,7 @@ local function alistar(kit: Model)
 			local lista = piezas[nombre] or {}
 			table.insert(lista, { p = p, base = base.Position, luz = p.Material == Enum.Material.Neon })
 			piezas[nombre] = lista
+			sinBano[nombre] = PINTADOS[kit.Name]
 			local m, alto = mide[nombre] or Vector3.zero, base.Y + p.Size.Y / 2
 			mide[nombre] = V(math.max(m.X, p.Size.X), math.max(m.Y, alto), math.max(m.Z, p.Size.Z))
 			frente[nombre] = math.min(frente[nombre] or 0, base.Z - p.Size.Z / 2)
@@ -79,6 +85,43 @@ local function alistar(kit: Model)
 end
 
 -- Pone una pieza apoyada en `cf`. `luz`: color de sus símbolos encendidos; `tinte`: baño de color para su textura.
+-- ===== Lo chico, sólo por donde andas =====
+-- Entre matas y orillas hay miles. En las pantallas táctiles las que quedan lejos se guardan (desde ahí miden unos puntos) y vuelven antes de
+-- que llegues. Van por cuadros de terreno, y de a pocos por vez para que no se sienta. A cuántos studs se guarda cada cosa:
+local MATA, ORILLA = 130, 250
+local RALOS: { [string]: number } = {
+	PastoA = MATA, PastoB = MATA, PastoC = MATA, FlorA = MATA, FlorB = MATA, FlorC = MATA, Trebol = MATA, MataFlor = MATA, Nenufar = MATA, MataCeniza = MATA, FlorBrasa = MATA, Huesitos = MATA,
+	TaludA = ORILLA, TaludB = ORILLA, TaludC = ORILLA, TaludD = ORILLA, TaludRocaA = ORILLA, TaludRocaB = ORILLA, TaludRocaC = ORILLA, OrillaLosa = ORILLA, Laja = ORILLA, Huella = ORILLA,
+	CenizaA = ORILLA, CenizaB = ORILLA, CenizaC = ORILLA, CenizaD = ORILLA, PenaA = ORILLA, PenaB = ORILLA, PenaC = ORILLA, BrasaA = ORILLA, BrasaB = ORILLA, BrasaC = ORILLA,
+}
+local CUADRO = 64
+type Cuadro = { x: number, z: number, lejos: number, partes: { BasePart }, puesto: boolean }
+local cuadros: { [string]: Cuadro } = {}
+local function anotar(p: BasePart, lejos: number)
+	local x, z = p.Position.X // CUADRO, p.Position.Z // CUADRO
+	local clave = `{x},{z},{lejos}`
+	local c = cuadros[clave] or { x = (x + 0.5) * CUADRO, z = (z + 0.5) * CUADRO, lejos = lejos, partes = {}, puesto = true }
+	cuadros[clave] = c
+	table.insert(c.partes, p)
+	if not c.puesto then
+		p.Parent = nil
+	end
+end
+local function ventilar(desde: Vector3)
+	local cambios = 0
+	for _, c in cuadros do
+		local d = math.sqrt(math.max(0, math.abs(desde.X - c.x) - CUADRO / 2) ^ 2 + math.max(0, math.abs(desde.Z - c.z) - CUADRO / 2) ^ 2)
+		local va = d < (if c.puesto then c.lejos + 40 else c.lejos)
+		if va ~= c.puesto and (cambios < 4 or d < 60) then -- lo que tienes encima, ya
+			cambios += 1
+			c.puesto = va
+			for _, p in c.partes do
+				p.Parent = if va then carpeta else nil
+			end
+		end
+	end
+end
+
 local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, tinte: Color3?, sinSombra: boolean?): { BasePart }
 	local puestas = {}
 	local lugar = lugarDe(cf.Position)
@@ -98,6 +141,9 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 		end
 		p.Parent = donde
 		table.insert(puestas, p)
+		if RALOS[nombre] and donde == carpeta and UserInputService.TouchEnabled then
+			anotar(p, RALOS[nombre])
+		end
 	end
 	return puestas
 end
@@ -690,6 +736,9 @@ local function vestir()
 			local p = g.cf.Position
 			local suerte = Random.new(math.floor(p.X * 7 + p.Z * 131) % 1000003) -- siempre igual para todos
 			local luz, tinte = tierraDe(p)
+			if sinBano[g.que] then
+				luz, tinte = nil, nil
+			end
 			if traje then
 				local suyas = {}
 				traje.hacer(g.cf, g.mas, g.luz or luz, suerte, suyas)
@@ -699,7 +748,7 @@ local function vestir()
 			else
 				local puestas = poner(g.que, g.cf, g.mas, g.luz or luz, tinte)
 				animar(g, puestas)
-				Selva.copa(g.que, puestas)
+				Terreno.copa(g.que, puestas)
 			end
 			for _, b in g.bloques do
 				ocultar(b)
@@ -750,7 +799,7 @@ rayo.FilterType = Enum.RaycastFilterType.Include
 -- ¿Ahí hay tierra a la vista? `grietas`: también entre las losas del refugio.
 local function brota(x: number, z: number, grietas: boolean?): boolean
 	local crece = Selva.pasto(x, z)
-	if crece ~= nil then -- en la selva el suelo está en sus lomas: aquí sólo falta ver que nada le caiga encima
+	if crece ~= nil then -- en los terrenos el suelo está en sus lomas: aquí sólo falta ver que nada le caiga encima
 		return crece and workspace:Raycast(V(x, 60, z), V(0, Relieve.piso(x, z) - 59.98, 0), rayo) == nil
 	end
 	local letra = Aldea.letra(x, z)
@@ -894,8 +943,9 @@ local function escombrar(sitios: { Guia })
 		end
 	end
 	local function farol(x: number, z: number, giro: number)
-		for _, p in Relieve.Puentes do
-			if math.abs(if p[3] == "x" then x - p[1] else z - p[2]) < 29 and math.abs(if p[3] == "x" then z - p[2] else x - p[1]) < 14 then
+		for _, p in Relieve.Selva.Puentes do
+			local dx, dz = x - p.x, z - p.z
+			if math.abs(dx * p.sen + dz * p.cos) < 29 and math.abs(dx * p.cos - dz * p.sen) < 14 then
 				return -- los puentes traen su propio fuego
 			end
 		end
@@ -1033,18 +1083,33 @@ end
 -- la sombra de lo chico. Lo grande (árboles, ruinas, lomas) no se toca.
 local LENTO = 1 / 28 -- segundos por cuadro
 function Paisaje.aligerar(nivel: number)
-	local quedan = {}
+	local quedan, fuera = {}, {} :: { [BasePart]: boolean }
 	for i, p in sueltas do
 		if nivel > 1 or i % 2 == 0 then
-			p:Destroy()
+			fuera[p] = true
 		else
 			table.insert(quedan, p)
 		end
-		if i % 40 == 0 then
+	end
+	sueltas = quedan
+	for _, c in cuadros do -- primero se olvidan: que nadie quiera volver a colgarlas
+		local siguen = {}
+		for _, p in c.partes do
+			if not fuera[p] then
+				p.CastShadow = p.CastShadow and nivel < 2
+				table.insert(siguen, p)
+			end
+		end
+		c.partes = siguen
+	end
+	local van = 0
+	for p in fuera do
+		p:Destroy()
+		van += 1
+		if van % 40 == 0 then
 			task.wait() -- de a poquito, que justo va lento
 		end
 	end
-	sueltas = quedan
 	if nivel > 1 then
 		for _, p in carpeta:GetDescendants() do
 			if p:IsA("BasePart") and p.CastShadow and p.Size.Magnitude < 16 then
@@ -1114,10 +1179,24 @@ end
 function Paisaje.iniciar()
 	carpeta.Parent = workspace
 	Selva.iniciar()
+	Roja.iniciar()
+	Mosaicos.iniciar()
 	Vecindario.suelo(carpeta)
 	Vecindario.iniciar()
 	RunService.Heartbeat:Connect(avanzar)
 	RunService.Heartbeat:Connect(mover)
+	RunService.Heartbeat:Connect(function(dt)
+		Terreno.despejar(dondeEstas(), dt)
+	end)
+	task.spawn(function()
+		while true do
+			local pos = dondeEstas()
+			if pos then
+				ventilar(pos)
+			end
+			task.wait(0.1)
+		end
+	end)
 	task.spawn(vigilar)
 	task.spawn(function()
 		local mapa = workspace:WaitForChild("Mapa", 60)
@@ -1143,7 +1222,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
+		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then
@@ -1161,6 +1240,7 @@ function Paisaje.iniciar()
 					sembrar(sitios)
 				end
 				Selva.vestir(nombre, carpeta, poner, luego)
+				Roja.vestir(nombre, carpeta, poner, luego)
 				Vecindario.vestir(nombre, poner, planta, luego, function(p: BasePart)
 					ocultar(p)
 				end)

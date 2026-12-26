@@ -27,7 +27,7 @@ end
 -- ¿A cuánto pasa el sendero más cercano?
 local function alSendero(p: Vector3): number
 	local cerca = math.huge
-	for _, h in Relieve.Huellas do
+	for _, h in (if p.Z < 0 then Relieve.Selva else Relieve.Roja).Huellas do
 		local a = math.rad(h[3])
 		local dx, dz, vx, vz = p.X - h[1], p.Z - h[2], math.cos(a), -math.sin(a) -- cada huella mide 10 a lo largo
 		local t = math.clamp(dx * vx + dz * vz, -5, 5)

@@ -96,8 +96,8 @@ Runas.ataques = {
 		task.wait(0.46)
 		local n = 5 + math.min(1, d.rework)
 		local giro = azar:NextNumber(0, 6)
-		monolitos(s, r * 0.9, n, 12 + d.rework, 1.05, giro, giro + math.pi * 2 * (n - 1) / n, 0.012)
-		E.muralla(s + d.dir * 5, d.dir, r * 2.1, 19 + d.rework * 2, 6, 0.9) -- al fondo: el círculo ocupa la pantalla, no sólo su columna
+		monolitos(s, r * 1.05, n, 15 + d.rework, 1.15, giro, giro + math.pi * 2 * (n - 1) / n, 0.012)
+		E.muralla(s + d.dir * 4, d.dir, r * 2, 26 + d.rework * 2, 6, 1.1) -- al fondo: el círculo ocupa la pantalla, no sólo su columna
 		E.golpe(s + d.dir * 8 + ARRIBA * 9, r * 2.6, 0.6, -3)
 		haz(s + ARRIBA * (24 + d.rework * 2), s + ARRIBA * 0.5, 0.75)
 		E.onda(s, r * 1.3, 0.55)
@@ -125,15 +125,14 @@ Runas.ataques = {
 		E.onda(Vfx.suelo(d.pos), 7, 0.4)
 		E.bocanadas(d.pos, ARRIBA, 3, 20, 70, 2.6, 0.5)
 		sonido("soplo", d.pos, 0.9)
-		task.wait(0.07)
-		local donde = Vfx.suelo(fin + d.dir * (r * 0.6 + 5))
+		local donde = Vfx.suelo(fin + d.dir * (r * 0.6 + 7))
 		local k = 1 + d.rework * 0.08
-		puno(donde + ARRIBA * 17 + lado * 9, donde + ARRIBA * 0.5, 12.5 * k, 0.13, function()
-			impacto(donde, r * 0.7, 0.7)
+		puno(donde + ARRIBA * 20 + lado * 13 + d.dir * 6, donde + ARRIBA * 0.5, 19 * k, 0.2, function() -- va bajando mientras salta: se ve venir
+			impacto(donde, r * 0.95, 0.8)
 			E.onda(fin, r * 1.25, 0.5)
 			local a = math.atan2(d.dir.Z, d.dir.X)
-			monolitos(fin, r * 1.5 + 3, 2 + d.rework, 10, 0.8, a - 1.25, a + 1.25, 0.04)
-			E.muralla(donde + d.dir * 6, d.dir, r * 2.2, 17 + d.rework * 2, 5, 0.8) -- la roca levanta el piso detrás del puño
+			monolitos(fin, r * 1.5 + 4, 2 + d.rework, 14, 0.9, a - 1.25, a + 1.25, 0.04)
+			E.muralla(donde + d.dir * 6, d.dir, r * 2.2, 22 + d.rework * 2, 5, 0.95) -- la roca levanta el piso detrás del puño
 			E.golpe(donde + d.dir * 9 + ARRIBA * 7, r * 3, 0.55, -3)
 			sonido("derrumbe", fin, 1.3, 0.6)
 		end)

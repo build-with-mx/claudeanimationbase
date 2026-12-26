@@ -1,5 +1,9 @@
--- La selva con lomas: el piso está donde dicen los datos, nada importante quedó en una orilla ni en el agua, los golpes y los enemigos suben
--- y bajan con el terreno, y lo que se ve (orillas, pasto, río, copas) está en su lugar.
+-- PARTES: parte=selva | parte=roja
+-- Los dos terrenos con lomas (la selva y el campo de batalla de la zona roja): el piso está donde dicen los datos y nada importante quedó en
+-- una orilla ni en lo hondo. En la selva, además, los golpes y los enemigos suben y bajan con el terreno; en los dos, lo que se ve (orillas,
+-- pasto, río, lava, copas) está en su lugar.
+local ROJA = M.datos.parte == "roja"
+if not ROJA then M.servicios.UserInputService.PreferredInput = M.Enum.PreferredInput.KeyboardAndMouse end -- en la computadora está todo a la vista; en el celular, lo que tienes cerca
 vestir()
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -8,8 +12,8 @@ local R = M.modulo("ReplicatedStorage/Compartido/Relieve")
 local J, En = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ServerScriptService/Juego/Enemigos")
 local Campamentos = M.modulo("ServerScriptService/Juego/Campamentos")
 local mapa, lomas = M.workspace.Mapa, M.workspace.Lomas
-local X0, Z0, L = R.X0, R.Z0, R.Lado
-local NX, NZ = #R.Filas[1], #R.Filas
+local C = if ROJA then R.Roja else R.Selva
+local X0, Z0, L, NX, NZ = C.X0, C.Z0, C.Lado, C.NX, C.NZ
 
 -- ===== El piso =====
 local deLomas = { FilterDescendantsInstances = { lomas } }
@@ -20,13 +24,13 @@ for i = 0, NZ - 1, 3 do
 		local h = M.workspace:Raycast(v3(x, 40, z), v3(0, -60, 0), deLomas)
 		local toca = R.nivel(x, z) * 2
 		vistos += 1
-		-- el agua no choca: el rayo la atraviesa y llega al fondo
-		if not h or (math.abs(h.Position.Y - toca) > 0.12 and h.Instance.Name ~= "Agua") then
+		-- el agua y la lava no chocan: el rayo las atraviesa y llega al fondo
+		if not h or (math.abs(h.Position.Y - toca) > 0.12 and h.Instance.Name ~= "Agua" and h.Instance.Name ~= "Lava") then
 			table.insert(malos, `({x}, {z}) {h and h.Position.Y} y no {toca}`)
 		end
 	end
 end
-revisar("El piso está a la altura que dicen los datos", #malos == 0 and vistos > 1500, `{vistos} cuadros; {#malos} mal: {table.concat(malos, "; ", 1, math.min(4, #malos))}`)
+revisar("El piso está a la altura que dicen los datos", #malos == 0 and vistos > NX * NZ / 10, `{vistos} cuadros; {#malos} mal: {table.concat(malos, "; ", 1, math.min(4, #malos))}`)
 local altos, saltos = 0, 0
 for i = 1, NZ do
 	for k = 1, NX do
@@ -51,44 +55,200 @@ local function parejo(x, z, radio)
 	return true
 end
 for _, c in Campamentos.Lista do
-	if c.z < 0 then revisar(`Campamento de {c.tipo} ({c.x}, {c.z}): piso parejo y seco`, parejo(c.x, c.z, 19)) end
+	if R.en(c.x, c.z) == C then revisar(`Campamento de {c.tipo} ({c.x}, {c.z}): piso parejo y seco`, parejo(c.x, c.z, 19)) end
 end
 local cojos = {}
 for _, p in mapa:GetDescendants() do
-	if p:IsA("BasePart") and p:GetAttribute("CofreId") and R.letra(p.Position.X, p.Position.Z) and not parejo(p.Position.X, p.Position.Z, 4) then table.insert(cojos, p:GetAttribute("CofreId")) end
+	if p:IsA("BasePart") and p:GetAttribute("CofreId") and R.en(p.Position.X, p.Position.Z) == C and not parejo(p.Position.X, p.Position.Z, 4) then table.insert(cojos, p:GetAttribute("CofreId")) end
 end
-revisar("Ningún cofre quedó en el agua ni en una orilla", #cojos == 0, table.concat(cojos, " "))
+revisar("Ningún cofre quedó en lo hondo ni en una orilla", #cojos == 0, table.concat(cojos, " "))
 local ahogados = {}
 for _, m in En.lista() do
 	local x, z = m.casa.X, m.casa.Z
-	if not m.info.jefe and R.letra(x, z) and (R.nivel(x, z) < 0 or math.abs(m.casa.Y - R.piso(x, z)) > 0.6) then table.insert(ahogados, `{m.tipo} ({math.floor(x)}, {math.floor(z)})`) end
+	if not m.info.jefe and R.en(x, z) == C and (R.nivel(x, z) < 0 or math.abs(m.casa.Y - R.piso(x, z)) > 0.6) then table.insert(ahogados, `{m.tipo} ({math.floor(x)}, {math.floor(z)})`) end
 end
 revisar("Cada enemigo nace en su piso", #ahogados == 0, table.concat(ahogados, " "))
 local torcidas = {}
-for _, h in R.Huellas do
+for _, h in C.Huellas do
 	local g = math.rad(h[3])
 	local n = R.nivel(h[1], h[2])
 	for s = -3, 3, 3 do
 		if R.nivel(h[1] + math.cos(g) * s, h[2] - math.sin(g) * s) ~= n then table.insert(torcidas, `({h[1]}, {h[2]})`) break end
 	end
 end
-revisar("Los senderos no cuelgan de una orilla", #torcidas <= 6, `{#torcidas} de {#R.Huellas}: {table.concat(torcidas, " ", 1, math.min(#torcidas, 8))}`)
+revisar("Los senderos no cuelgan de una orilla", #torcidas <= 6, `{#torcidas} de {#C.Huellas}: {table.concat(torcidas, " ", 1, math.min(#torcidas, 8))}`)
 local volando = {}
-for _, lista in { R.Arboles, R.Rocas } do
+for _, lista in { C.Arboles, C.Rocas } do
 	for _, a in lista do
 		if not parejo(a.x, a.z, 1.4) then table.insert(volando, `{a.que} ({a.x}, {a.z})`) end
 	end
 end
 revisar("Árboles y rocas, con el pie en la tierra", #volando == 0, `{#volando}: {table.concat(volando, " ", 1, math.min(#volando, 6))}`)
-for _, p in R.Puentes do
-	local deMapa = { FilterDescendantsInstances = { mapa } }
+for _, p in C.Puentes do
+	local todo = { FilterDescendantsInstances = { mapa, lomas } }
 	local peor = 0
-	for s = -30, 30, 3 do
-		local x, z = p[1] + (if p[3] == "x" then s else 0), p[2] + (if p[3] == "z" then s else 0)
-		local h = M.workspace:Raycast(v3(x, 12, z), v3(0, -20, 0), deMapa)
+	local fin = if p.ancho < 6 then p.largo - 1 else p.largo + 5 -- la espada caída: sólo su hoja
+	for s = -fin, fin, 3 do
+		local x, z = p.x + p.sen * s, p.z + p.cos * s
+		local h = M.workspace:Raycast(v3(x, 12, z), v3(0, -20, 0), todo)
 		peor = math.max(peor, if h then math.abs(h.Position.Y - R.piso(x, z)) else 9)
 	end
-	revisar(`Puente ({p[1]}, {p[2]}): se camina a la altura de los datos`, peor < 0.35, string.format("hasta %.2f de diferencia", peor))
+	revisar(`Puente ({p.x}, {p.z}): se camina a la altura de los datos`, peor < 0.35, string.format("hasta %.2f de diferencia", peor))
+end
+
+-- ===== El campo de batalla =====
+if ROJA then
+	local todo = { FilterDescendantsInstances = { mapa, lomas } }
+	local function toca(x, z) -- la altura de lo primero que pisas ahí
+		local h = M.workspace:Raycast(v3(x, 14, z), v3(0, -30, 0), todo)
+		return if h then h.Position.Y else -99
+	end
+	for _, c in C.Costras do
+		local y = toca(c.x, c.z)
+		if math.abs(y) > 0.12 then revisar(`Costra ({c.x}, {c.z}): a ras de la orilla`, false, y) end
+	end
+	local j = M.entrar("Ana")
+	local r = robot(j)
+	M.avanzar(3)
+	local e = J.estado(j)
+	preparar(j, 40, { "Espada|3" }, 30, 0)
+	for _, m in En.lista() do m.entidad.aturdido = 1e9 end -- que nadie más estorbe
+	local function vida(x, z, y, t) -- qué parte de tu vida pierdes parado ahí
+		e.entidad.invulnerable = 0
+		teletransportar(j, x, z)
+		raiz(j).CFrame = M.CFrame.new(x, y, z)
+		hum(j).Health = hum(j).MaxHealth
+		M.avanzar(t)
+		local pierde = 1 - hum(j).Health / hum(j).MaxHealth
+		e.entidad.invulnerable = 1e9
+		teletransportar(j, 0, 0)
+		M.avanzar(2) -- que se apague
+		return pierde
+	end
+	-- un pedazo de lava sin costras, puentes ni nadie cerca
+	local hondo
+	for _, q in C.Cauce do
+		local solo = R.lava(q[1], q[2]) and math.abs(q[1]) > 40
+		for _, m in En.lista() do solo = solo and plano(m.pos - v3(q[1], 0, q[2])).Magnitude > 45 end
+		for a = 0, 7 do solo = solo and R.lava(q[1] + math.cos(a * math.pi / 4) * 3, q[2] + math.sin(a * math.pi / 4) * 3) end
+		if solo and not hondo then hondo = q end
+	end
+	revisar("Hay un tramo de lava sin nada encima", hondo ~= nil)
+	local quema = vida(hondo[1], hondo[2], R.FONDO + 3, 3)
+	revisar("La lava quema a quien la pisa: en tres segundos, de un décimo a un cuarto de su vida", quema > 0.1 and quema < 0.25, quema)
+	local enSuelo = R.piso(0, 240)
+	revisar("…y en tierra firme no", vida(0, 240, enSuelo + 3, 3) == 0, enSuelo)
+	local peorPuente = 0
+	for _, p in C.Puentes do peorPuente = math.max(peorPuente, vida(p.x, p.z, R.piso(p.x, p.z) + 3, 2)) end
+	revisar("…ni sobre los puentes", peorPuente == 0, peorPuente)
+	local peorCostra = 0
+	for i = 1, 4 do peorCostra = math.max(peorCostra, vida(C.Costras[i].x, C.Costras[i].z, 3, 1.5)) end
+	revisar("…ni en las costras que se brincan", peorCostra == 0, peorCostra)
+
+	-- el trono se sube caminando
+	teletransportar(j, 0, 428)
+	r.destino = v3(0, 0, 451)
+	M.avanzar(4)
+	r.destino = nil
+	revisar("Al trono se sube caminando", math.abs(raiz(j).Position.Y - 3 - 8) < 0.6, raiz(j).Position.Y - 3)
+	-- los fortines: por la puerta se entra
+	for _, lado in { -1, 1 } do
+		teletransportar(j, lado * 176.5, 398)
+		r.destino = v3(lado * 176.5, 0, 424)
+		M.avanzar(4)
+		r.destino = nil
+		local p = raiz(j).Position
+		revisar(`Al fortín {if lado < 0 then "rojo" else "azul"} se entra por su puerta`, p.Z > 418 and math.abs(p.Y - 3 - 4) < 0.6, `{p.X}, {p.Y - 3}, {p.Z}`)
+	end
+	-- el yelmo se cruza por dentro
+	teletransportar(j, 106, 300)
+	r.destino = v3(150, 0, 300)
+	M.avanzar(4.5)
+	r.destino = nil
+	revisar("El yelmo del gigante se cruza por dentro", raiz(j).Position.X > 144, raiz(j).Position.X)
+
+	-- lo que se ve
+	teletransportar(j, 0, 250)
+	M.avanzar(25)
+	local cuenta, orillas = {}, 0
+	local paisaje
+	M.lanzarEn(j, function() paisaje = M.workspace:FindFirstChild("Paisaje") end)
+	for _, p in paisaje:GetDescendants() do
+		if p:IsA("BasePart") then
+			cuenta[p.Name] = (cuenta[p.Name] or 0) + 1
+			if string.find(p.Name, "^Ceniza%u$") or string.find(p.Name, "^Pena%u$") or string.find(p.Name, "^Brasa%u$") then orillas += 1 end
+		end
+	end
+	revisar("Cada escalón de ceniza tiene su orilla", orillas > 330, orillas)
+	local faltan = {}
+	for _, que in { "PuertaRoja", "EspadaGigante", "LanzaGigante", "YelmoGigante", "EscudoGigante", "HachaGigante", "ManoGigante", "TronoGigante", "CaraVolcan", "PuenteNegro", "EspadaPuente", "FuerteTorre", "FuertePuerta", "FlechaA", "ArbolBrasa", "Fumarola", "MataCeniza" } do
+		if not cuenta[que] then table.insert(faltan, que) end
+	end
+	revisar("Están todas las piezas de los gigantes", #faltan == 0, table.concat(faltan, " "))
+	-- en el celular, lo chico sólo por donde andas
+	local function chicas(x, z, radio) -- cuántas matas de pasto se ven cerca de ahí, y cuántas en total
+		local ahi, todas, lejos = 0, 0, 0
+		for _, p in paisaje:GetChildren() do
+			if p:IsA("BasePart") and string.find(p.Name, "^Pasto") then
+				todas += 1
+				local d = plano(p.Position - v3(x, 0, z)).Magnitude
+				if d < radio then ahi += 1 end
+				lejos = math.max(lejos, d)
+			end
+		end
+		return ahi, todas, lejos
+	end
+	teletransportar(j, 0, -250)
+	M.avanzar(4)
+	local ahi, todas, lejos = chicas(0, -250, 100)
+	local function cuantas()
+		local n = 0
+		for _, p in paisaje:GetDescendants() do if p:IsA("BasePart") then n += 1 end end
+		return n
+	end
+	local piezas = cuantas()
+	revisar("En la selva ves el pasto que tienes cerca, y el de lejos se guarda", ahi > 120 and lejos < 280, `{ahi} cerca, {todas} en total, la más lejana a {lejos}`)
+	revisar("Cabe en un celular (selva)", piezas < 5600, piezas)
+	teletransportar(j, 0, 250)
+	M.avanzar(4)
+	local otra = chicas(0, -250, 100)
+	piezas = cuantas()
+	revisar("…y en la zona roja ya no cargas con él", otra == 0, otra)
+	revisar("Cabe en un celular (zona roja)", piezas < 5600, piezas)
+	teletransportar(j, 0, -250)
+	M.avanzar(4)
+	revisar("Al volver, ahí sigue", chicas(0, -250, 100) == ahi, ahi)
+	teletransportar(j, 0, 250)
+	M.avanzar(3)
+	-- la lava: siempre un cuadro a la vez, y los cuatro se turnan
+	local piso, salidos, juntos = lomas:FindFirstChild("Lava"), {}, 0
+	for _ = 1, 40 do
+		M.avanzar(1 / 30)
+		local n = 0
+		M.lanzarEn(j, function()
+			for _, t in piso:GetChildren() do
+				if t.ClassName == "Texture" and t.Transparency < 0.5 then n += 1 salidos[t.Name] = true end
+			end
+		end)
+		if n ~= 1 then juntos += 1 end
+	end
+	local cuantos = 0
+	for _ in salidos do cuantos += 1 end
+	revisar("La lava se mueve: un cuadro a la vez, los cuatro por turno", juntos == 0 and cuantos == 4, `{cuantos} cuadros; {juntos} veces encimados o sin dibujo`)
+	teletransportar(j, hondo[1] + 9, hondo[2])
+	M.avanzar(1.5)
+	local suena
+	M.lanzarEn(j, function()
+		local p = paisaje:FindFirstChild("Rumor")
+		suena = p and p:FindFirstChildOfClass("Sound").Playing
+	end)
+	revisar("Cerca de la lava se oye cómo borbotea", suena == true, suena)
+	teletransportar(j, 0, 0)
+	M.avanzar(1.5)
+	M.lanzarEn(j, function() suena = paisaje.Rumor:FindFirstChildOfClass("Sound").Playing end)
+	revisar("…y en el refugio no", suena == false, suena)
+	fin()
+	return
 end
 
 -- ===== Golpes y enemigos =====
@@ -210,13 +370,12 @@ local Selva, Vfx, Paisaje
 M.lanzarEn(j, function()
 	Selva, Vfx, Paisaje = M.modulo("Players/Ana/PlayerScripts/Selva"), M.modulo("Players/Ana/PlayerScripts/Vfx"), M.modulo("Players/Ana/PlayerScripts/Paisaje")
 end)
-local pasto, malPuesto, flotando, taludes, piezas = 0, 0, 0, 0, 0
+local pasto, malPuesto, flotando, taludes = 0, 0, 0, 0
 for _, p in paisaje:GetDescendants() do
 	if not p:IsA("BasePart") then continue end
-	piezas += 1
 	if string.find(p.Name, "^Pasto") or string.find(p.Name, "^Flor%u") or p.Name == "Trebol" then
 		local x, z = p.Position.X, p.Position.Z
-		if R.letra(x, z) then
+		if R.en(x, z) == C then
 			pasto += 1
 			local bien, toca = false, false -- la mata mide algo: se perdona la que asoma medio stud a la orilla
 			M.lanzarEn(j, function()
@@ -236,7 +395,6 @@ end
 revisar("El pasto crece sólo en el pasto (ni en puentes, ni senderos, ni agua)", pasto > 700 and malPuesto == 0, `{pasto} matas, {malPuesto} donde no va`)
 revisar("…y pegado a su suelo", flotando == 0, flotando)
 revisar("Cada escalón tiene su orilla", taludes > 900, taludes)
-revisar("Cabe en un celular", piezas < 6800, piezas) -- todo el paisaje: la selva lleva unas 4400 y el refugio con sus afueras, 1600
 local s1, s2, s3
 M.lanzarEn(j, function() s1, s2, s3 = Vfx.suelo(v3(0, 9, 0)), Vfx.suelo(v3(0, 9, -300)), Vfx.suelo(v3(R.CASCADA.X - 6, 9, R.CASCADA.Z + 6)) end)
 revisar("Las marcas de los golpes van a la altura del suelo", math.abs(s1.Y) < 0.1 and math.abs(s2.Y - 3.6) < 0.1 and math.abs(s3.Y - R.AGUA) < 0.1, `{s1.Y}, {s2.Y}, {s3.Y}`)
@@ -265,7 +423,7 @@ M.lanzarEn(j, function() tapada = lisa.Transparency end)
 revisar("El agua de repuesto se esconde", tapada == 1, tapada)
 
 -- caminar por el agua salpica y suena; en la orilla se acaba
-local agua = R.Cauce[math.floor(#R.Cauce / 2)]
+local agua = C.Cauce[math.floor(#C.Cauce / 2)]
 teletransportar(j, agua[1], agua[2])
 M.avanzar(0.3)
 revisar("Se camina por el fondo: el agua llega a las rodillas", R.agua(agua[1], agua[2]) and math.abs(raiz(j).Position.Y - 3 - R.FONDO) < 1.2, raiz(j).Position.Y)
@@ -273,7 +431,7 @@ local function vado()
 	local p = paisaje:FindFirstChild("Vado")
 	return p ~= nil and p:FindFirstChildOfClass("ParticleEmitter").Enabled, p ~= nil and p:FindFirstChildOfClass("Sound").Volume or 0
 end
-local sigue = R.Cauce[math.floor(#R.Cauce / 2) + 6]
+local sigue = C.Cauce[math.floor(#C.Cauce / 2) + 6]
 r.destino = v3(sigue[1], 0, sigue[2])
 M.avanzar(0.6)
 local moja, suena = vado()
@@ -288,7 +446,7 @@ revisar("…y en tierra ya no", not moja and suena == 0, suena)
 
 -- la copa que se atraviesa entre la cámara y tú se aclara, y luego vuelve
 local arbol, copa = nil, nil
-for _, a in R.Arboles do
+for _, a in C.Arboles do
 	if a.que == "ArbolA" and not arbol then
 		for _, p in paisaje:GetChildren() do
 			if p.Name == "ArbolA" and plano(p.Position - v3(a.x, 0, a.z)).Magnitude < 3 then arbol, copa = a, p end
@@ -320,12 +478,18 @@ local function cuenta()
 	end
 	return p, a
 end
+for _ = 1, 30 do -- que acabe de vestirse
+	local listo
+	M.lanzarEn(j, function() listo = Paisaje.vestido() >= 1 end)
+	if listo then break end
+	M.avanzar(2)
+end
 local p0, a0 = cuenta()
 M.lanzarEn(j, function() Paisaje.aligerar(1) end)
-M.avanzar(4)
+M.avanzar(10) -- de a poquito: en la computadora son miles
 local p1, a1 = cuenta()
 M.lanzarEn(j, function() Paisaje.aligerar(2) end)
-M.avanzar(4)
+M.avanzar(10) -- de a poquito: en la computadora son miles
 local p2, a2 = cuenta()
 revisar("Un aparato lento se queda con menos pasto, pero con todos sus árboles", p1 < p0 * 0.62 and p1 > p0 * 0.38 and p2 == 0 and a1 == a0 and a2 == a0, `pasto {p0}, {p1}, {p2}; árboles {a0}, {a2}`)
 fin()

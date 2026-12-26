@@ -9,7 +9,19 @@ for _, d in workspace.Mapa:GetDescendants() do
 end
 assert(piezas > 2000, `el mapa sólo tiene {piezas} piezas`)
 assert(sueltas == 0, `{sueltas} piezas del mapa se pueden caer`)
--- El terreno de la selva va aparte: lomas, río y tapetes de suelo
+-- El agua y la lava que se mueven: cuatro dibujos que se turnan
+local mosaicos = 0
+for _, p in workspace:GetDescendants() do
+	local cual = p:GetAttribute("Mosaico")
+	if cual then
+		mosaicos += 1
+		for i = 1, 4 do
+			assert(game:GetService("ReplicatedStorage").Imagenes:GetAttribute(cual .. i), `falta subir la imagen {cual}{i}`)
+		end
+	end
+end
+assert(mosaicos > 10, `sólo {mosaicos} piezas de agua o lava se mueven`)
+-- El terreno de la selva y de la zona roja va aparte: lomas, río y tapetes de suelo
 local tierra = 0
 for _, d in workspace:WaitForChild("Lomas", 5):GetDescendants() do
 	if d:IsA("BasePart") then

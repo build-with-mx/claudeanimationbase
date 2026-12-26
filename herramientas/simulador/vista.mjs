@@ -149,6 +149,12 @@ const tablero=(s,q)=>{const k=2,e=document.createElement('canvas'),c=e.getContex
   c.restore()}
  const t=new T.CanvasTexture(e);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const m=new T.Mesh(new T.PlaneGeometry(q.tam[0],q.tam[1]),q.sola?new T.MeshBasicMaterial({map:t,transparent:true}):new T.MeshStandardMaterial({map:t,transparent:true,roughness:.95}));if(q.sola)m.material.color.setScalar(q.brillo);
  m.applyMatrix4(new T.Matrix4().makeBasis(...q.ejes.map(v=>new T.Vector3(...v))).setPosition(...q.c));m.renderOrder=3;s.add(m)};
+// Un dibujo que se repite sobre la cara de una pieza (Texture): empieza en la esquina de arriba a la izquierda.
+const repetidos=new Map(),repetido=n=>{if(!repetidos.has(n)){const t=pintadas[n].clone();t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;repetidos.set(n,t)}return repetidos.get(n)};
+const azulejo=(s,q)=>{if(!pintadas[q.dibujo])return;const g=new T.PlaneGeometry(q.tam[0],q.tam[1]),x=q.corre[0]/q.mide[0],y=1-q.corre[1]/q.mide[1],u=q.tam[0]/q.mide[0],v=q.tam[1]/q.mide[1];
+ g.setAttribute('uv',new T.Float32BufferAttribute([x,y,x+u,y,x,y-v,x+u,y-v],2));
+ const m=new T.Mesh(g,new T.MeshStandardMaterial({map:repetido(q.dibujo),color:new T.Color().setRGB(...q.tinte,T.SRGBColorSpace),transparent:true,opacity:q.opaco,roughness:.95,depthWrite:false}));
+ m.applyMatrix4(new T.Matrix4().makeBasis(...q.ejes.map(e=>new T.Vector3(...e))).setPosition(...q.c));m.renderOrder=2;m.receiveShadow=true;m.propia=1;s.add(m)};
 window.dibujar=f=>{
  const W=f.ancho,H=f.alto;r.setSize(W,H);
  const col3=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace);
@@ -194,6 +200,7 @@ window.dibujar=f=>{
  const cam=new T.PerspectiveCamera(f.cam[9]||70,W/H,f.plano?500:.1,2000);cam.position.copy(ojo);if(f.cam.length>8)cam.up.set(f.cam[6],f.cam[7],f.cam[8]);cam.lookAt(f.cam[3],f.cam[4],f.cam[5]);cam.updateMatrixWorld();
  const deFrente=cam.getWorldDirection(new T.Vector3()),hondo=v=>{let d=0;for(const q of v.p)d+=(q[0]-ojo.x)*deFrente.x+(q[1]-ojo.y)*deFrente.y+(q[2]-ojo.z)*deFrente.z;return d/v.p.length-(v.z||0)};
  for(const[,v]of f.vigas.map(v=>[hondo(v),v]).sort((a,b)=>b[0]-a[0]))tira(s,v,ojo); // primero las de atrás, como Roblox
+ for(const q of f.azulejos||[])azulejo(s,q);
  for(const q of f.tableros||[])tablero(s,q);
  particulas(s,f.nubes,cam,ojo,.25+.75*dia);
  componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
@@ -249,7 +256,7 @@ const cola = escenas.map((n) => JSON.parse(readFileSync(join(dir, `${n}.json`), 
   .flatMap((fotos) => fotos.map((x) => [x[1], x])).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const tiposDe = (ps) => ps.map((p) => p[19]).filter((x) => x.startsWith('malla:')).map((x) => x.slice(6).split('/')[0]);
 const conMalla = [...new Set(cola.flatMap(([, , f]) => [...tiposDe(f.piezas), ...f.gui.flatMap((g) => (g.visor ? tiposDe(g.piezas) : []))]))];
-const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...f.vigas.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina), ...(f.tableros || []).flatMap((q) => q.lista.map((g) => g.lamina))]))].filter(Boolean);
+const cielos = [...new Set(cola.flatMap(([, , f]) => [...f.nubes.map((e) => e.dibujo), ...f.vigas.map((e) => e.dibujo), ...(f.luz.cielo ? [...Object.values(f.luz.cielo.caras), f.luz.cielo.astro] : []), ...f.gui.map((g) => g.lamina), ...(f.tableros || []).flatMap((q) => q.lista.map((g) => g.lamina)), ...(f.azulejos || []).map((q) => q.dibujo)]))].filter(Boolean);
 const baldosas = join(dir, '../baldosas/baldosas.json');
 await Promise.all([0, 1, 2, 3].map(async () => {
   const p = await nav.newPage({ deviceScaleFactor: +process.env.ESCALA || 1 }); // ESCALA=2: el doble de nítida, para enseñarla

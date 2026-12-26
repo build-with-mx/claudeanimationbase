@@ -120,7 +120,7 @@ Config.Climas = {
 		cielo = "Ruinas", giro = Vector3.new(0, 141, 0), astro = "Sol", tamAstro = 16,
 	},
 	Sangre = { -- zona roja: atardecer rojizo
-		musica = "Roja", hora = 18.2, brillo = 2.4, techado = Color3.fromRGB(142, 112, 124), afuera = Color3.fromRGB(184, 140, 154),
+		musica = "Roja", hora = 18.2, brillo = 2.8, techado = Color3.fromRGB(176, 146, 156), afuera = Color3.fromRGB(212, 174, 184), -- clara: aquí hay que ver venir al rival
 		aire = Color3.fromRGB(170, 92, 98), lejania = Color3.fromRGB(80, 30, 50), densidad = 0.32, bruma = 1.8, tinte = Color3.fromRGB(255, 240, 238),
 		cielo = "Sangre", giro = Vector3.new(0, 138, 0), astro = "Sol", tamAstro = 20,
 	},
@@ -383,7 +383,9 @@ Config.TopeDefensa = 0.4 -- lo más que le quitan al daño que recibes las runas
 Config.Renacer = { Espera = 300, Invulnerable = 2.5 } -- la runa de Ceniza
 
 -- La lava de la fortaleza: cuánto quita por segundo y desde qué altura ya no alcanza (para poder saltarla).
-Config.Lava = { Dano = 12, Altura = 4.6 }
+-- Vida que quita por segundo (en la zona roja, al menos esa parte de la tuya: si no, a un veterano no le importaría), y hasta qué altura está
+-- tu pecho si tienes los pies en ella: en la fortaleza, y sobre la de la zona roja.
+Config.Lava = { Dano = 12, Parte = 0.06, Altura = 4.6, Hondo = 2.7 }
 
 Config.Cofres = {
 	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10 },

@@ -7,7 +7,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Aldea = require(Compartido:WaitForChild("Aldea"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
-local Selva = require(script.Parent:WaitForChild("Selva"))
+local Terreno = require(script.Parent:WaitForChild("Terreno"))
 
 local Practicas = {}
 local V, UNO = Vector3.new, Vector3.one
@@ -18,7 +18,7 @@ local mecen: { Mece } = {}
 local function lugar(x: number, z: number, giro: number): CFrame
 	return CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(giro), 0)
 end
-function Practicas.vestir(poner: Selva.Poner, luego: Selva.Luego, ocultar: (BasePart) -> ())
+function Practicas.vestir(poner: Terreno.Poner, luego: Terreno.Luego, ocultar: (BasePart) -> ())
 	for _, q in Aldea.Practica do
 		luego(function()
 			local cf = lugar(q.x, q.z, q.giro)

@@ -11,9 +11,9 @@ local familias = {}
 for _, f in Hab.Orden do
 	if not M.datos.tipo or Hab.Familias[f].tipo == M.datos.tipo then table.insert(familias, f) end
 end
--- dos duelos a la vez, lejos uno del otro
+-- dos duelos a la vez en el coliseo, lejos uno del otro y de la lava (con tanta vida, tocarla les quitaría miles)
 local parejas = {}
-for i, lugar in { { -40, 165 }, { 30, 194 } } do
+for i, lugar in { { -45, 300 }, { 45, 300 } } do
 	local a, b = M.entrar(`Ana{i}`), M.entrar(`Beto{i}`)
 	robot(a) robot(b)
 	parejas[i] = { a = a, b = b, x = lugar[1], z = lugar[2] }

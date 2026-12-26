@@ -4,7 +4,6 @@
 local Lighting = game:GetService("Lighting")
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
-local Materiales = require(Compartido:WaitForChild("Materiales"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Obra = require(script.Parent.Obra)
 local Campamentos = require(script.Parent.Campamentos)
@@ -15,6 +14,7 @@ local EscenarioRefugio = require(script.Parent.EscenarioRefugio)
 local EscenarioAbismo = require(script.Parent.EscenarioAbismo)
 local EscenarioCima = require(script.Parent.EscenarioCima)
 local EscenarioAtrio = require(script.Parent.EscenarioAtrio)
+local EscenarioRoja = require(script.Parent.EscenarioRoja)
 local EscenarioSelva = require(script.Parent.EscenarioSelva)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
 local EscenarioTumba = require(script.Parent.EscenarioTumba)
@@ -35,7 +35,7 @@ local azar = Random.new(4207)
 
 local pieza, adorno, cilindro, luz, emblema, aroSuelo = Obra.pieza, Obra.adorno, Obra.cilindro, Obra.luz, Obra.emblema, Obra.aroSuelo
 local PIEDRA, PIEDRA_OSCURA, ARENISCA = Obra.Color.Piedra, Obra.Color.PiedraOscura, Obra.Color.Arenisca
-local MUSGO, ORO, QUEMADA = Obra.Color.Musgo, Obra.Color.Oro, Obra.Color.Quemada
+local MUSGO, ORO = Obra.Color.Musgo, Obra.Color.Oro
 
 local function columna(x: number, z: number, alto: number, color: Color3, entera: boolean)
 	-- trozo caído al lado
@@ -75,52 +75,6 @@ end
 
 local function suelo(z: Config.Zona, color: Color3, material: Enum.Material, y: number)
 	pieza("Suelo", Vector3.new(z.x1 - z.x0, 4, z.z1 - z.z0), CFrame.new((z.x0 + z.x1) / 2, y - 2, (z.z0 + z.z1) / 2), color, material)
-end
-
--- Muro roto: tramos de tres bloques, unos parejos y otros en escalera. Ninguno sirve para pegarle a todos desde arriba.
-local ESCALERA = { 9, 6.5, 4 }
-local function muro(x: number, z: number, largo: number, giro: number, color: Color3)
-	local base = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(giro), 0)
-	local n = math.floor(largo / 6)
-	local suerte = {}
-	for i = 1, n do
-		suerte[i] = azar:NextNumber()
-	end
-	local function bloque(i: number, alto: number)
-		pieza("Muro", Vector3.new(6, alto, 4), base * CFrame.new((i - n / 2) * 6 - 3, alto / 2, 0), color, Enum.Material.Cobblestone)
-	end
-	local i = 1
-	while i <= n do
-		if i + 2 <= n then
-			local parejo = suerte[i] < 0.5
-			local cf = base * CFrame.new((i + 1 - n / 2) * 6 - 3, 0, 0)
-			Obra.traje(if parejo then "MuroA" else "MuroB", cf, Vector3.one, nil, function()
-				for k = 0, 2 do
-					bloque(i + k, if parejo then 12 else ESCALERA[k + 1])
-				end
-			end)
-			i += 3
-		else
-			Obra.traje("MuroC", base * CFrame.new((i - n / 2) * 6 - 3, 0, 0), Vector3.one, nil, function()
-				bloque(i, 5.2)
-			end)
-			i += 1
-		end
-	end
-end
-
-local function arbol(x: number, z: number, vivo: boolean)
-	local alto = azar:NextNumber(14, 22)
-	Obra.traje("Arbol", CFrame.new(x, 0, z), Vector3.new(alto, if vivo then 1 else 0, 0), nil, function()
-		cilindro("Tronco", 3, alto, CFrame.new(x, alto / 2, z), Color3.fromRGB(92, 70, 50), Enum.Material.Wood)
-		if vivo then
-			for _ = 1, 3 do
-				local d = azar:NextNumber(10, 15)
-				local copa = adorno(pieza("Copa", Vector3.new(d, d, d), CFrame.new(x + azar:NextNumber(-4, 4), alto + azar:NextNumber(-1, 5), z + azar:NextNumber(-4, 4)), MUSGO, Enum.Material.Grass))
-				copa.Shape = Enum.PartType.Ball
-			end
-		end
-	end)
 end
 
 -- Pared de roca que cierra el mundo. `mira`: hacia donde está la gente.
@@ -201,13 +155,29 @@ local function secretos(camara: CFrame)
 	-- Arco de Ra: en la tumba, detrás de una puerta pintada que no es de piedra.
 	piedraSecreta("Arco", camara, Color3.fromRGB(112, 88, 58), ORO)
 
-	-- Guadaña del Olvido: la cripta sin nombre, al oeste de la zona roja.
+	-- Guadaña del Olvido: la cripta sin nombre, al oeste de la zona roja, entre columnas de basalto.
 	local luna = Color3.fromRGB(190, 90, 255)
-	local negra = Color3.fromRGB(46, 38, 54)
+	local negra, muro = Color3.fromRGB(46, 38, 54), Color3.fromRGB(104, 88, 124)
 	base = CFrame.new(-187, 0, 300) * CFrame.Angles(0, math.rad(90), 0)
-	cuarto(base, 22, 24, 15, negra)
-	pieza("TechoSecreto", Vector3.new(26, 2, 28), base * CFrame.new(0, 16, 0), negra, Enum.Material.Slate)
-	pieza("TechoSecreto", Vector3.new(14, 3, 30), base * CFrame.new(0, 18, 0), negra, Enum.Material.Slate)
+	cuarto(base, 22, 24, 15, muro)
+	pieza("TechoSecreto", Vector3.new(26, 2, 28), base * CFrame.new(0, 16, 0), muro, Enum.Material.Slate)
+	pieza("TechoSecreto", Vector3.new(14, 3, 30), base * CFrame.new(0, 18, 0), muro, Enum.Material.Slate)
+	for _, b in {
+		{ que = "BasaltoC", x = 16.4, y = 0, z = 10.6, giro = 6, talla = 1.12 },
+		{ que = "BasaltoC", x = -16.6, y = 0, z = 10, giro = 185, talla = 1.18 },
+		{ que = "BasaltoA", x = 15.6, y = 0, z = -4, giro = 96, talla = 1.1 },
+		{ que = "BasaltoA", x = -15.8, y = 0, z = -5, giro = 262, talla = 1.2 },
+		{ que = "BasaltoB", x = 9.6, y = 16.4, z = 8.4, giro = 20, talla = 1 },
+		{ que = "BasaltoB", x = -9.4, y = 16.4, z = 7.6, giro = 140, talla = 1.15 },
+		{ que = "BasaltoB", x = -9.8, y = 16.4, z = -7, giro = 230, talla = 0.9 },
+	} do
+		local cf = base * CFrame.new(b.x, b.y, b.z) * CFrame.Angles(0, math.rad(b.giro), 0)
+		local ancho = if b.que == "BasaltoC" then 12.2 elseif b.que == "BasaltoA" then 8.6 else 5.6
+		Obra.traje(b.que, cf, Vector3.one * b.talla, nil, function()
+			local alto = (if b.que == "BasaltoC" then 10.7 elseif b.que == "BasaltoA" then 7.3 else 5.1) * b.talla
+			pieza("Roca", Vector3.new(ancho * b.talla, alto, ancho * 0.76 * b.talla), cf * CFrame.new(0, alto / 2 - 0.17, 0), negra, Enum.Material.Rock)
+		end)
+	end
 	local disco = CFrame.new(0, 9.6, -10.6) * CFrame.Angles(math.rad(90), 0, 0)
 	adorno(cilindro("LunaNegra", 8, 0.4, base * disco, luna, Enum.Material.Neon))
 	adorno(cilindro("LunaNegra", 7, 0.4, base * disco * CFrame.new(0.5, 0.2, 0), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic))
@@ -219,6 +189,9 @@ local function secretos(camara: CFrame)
 		Obra.traje("Lapida", base * CFrame.new(k * 8.6, 0, 17) * CFrame.Angles(math.rad(k * 6), math.pi, math.rad(k * 5)), Vector3.one, luna, function()
 			pieza("Lapida", Vector3.new(3, 4.6, 1), base * CFrame.new(k * 8.6, 2.3, 17) * CFrame.Angles(math.rad(k * 6), 0, math.rad(k * 5)), PIEDRA_OSCURA, Enum.Material.Slate)
 		end)
+		local fatuo = Obra.vacio("FuegoFatuo", Vector3.one, base * CFrame.new(k * 5.6, 1.4 + k * 0.5, 15.4 + k * 0.8)) -- flotan junto a la puerta: la única seña de que ahí hay algo
+		Obra.fuego(fatuo, luna, 3.4)
+		luz(fatuo, luna, 16, 1.6)
 		local vela = adorno(cilindro("Vela", 0.7, 2, base * CFrame.new(k * 6.4, 1, 5), Color3.fromRGB(220, 210, 235), Enum.Material.SmoothPlastic))
 		local llama = adorno(pieza("Llama", Vector3.new(0.5, 0.9, 0.5), vela.CFrame + Vector3.new(0, 1.4, 0), luna, Enum.Material.Neon))
 		luz(llama, luna, 12, 1.4)
@@ -231,8 +204,9 @@ local COLISEO = Vector3.new(0, 0, 300)
 local RADIO_COLISEO = 62
 local function coliseo()
 	local brasa, brillo = Color3.fromRGB(255, 96, 40), Color3.fromRGB(255, 128, 48)
-	local losa, negra, tela = Color3.fromRGB(138, 112, 102), Color3.fromRGB(94, 76, 76), Color3.fromRGB(122, 16, 22)
+	local losa, negra, tela = Color3.fromRGB(176, 148, 134), Color3.fromRGB(130, 108, 110), Color3.fromRGB(122, 16, 22)
 	local centro = CFrame.new(COLISEO)
+	cilindro("Arena", 172, 1, CFrame.new(COLISEO - Vector3.new(0, 0.5, 0)), Color3.fromRGB(204, 160, 128), Enum.Material.Ground)
 	for i, d in { 124, 96, 56 } do -- círculos dibujados en el suelo, como un reloj de sol
 		aroSuelo(COLISEO, d, 0.8, 0.05 + (i - 1) * 0.09, brillo, if i == 2 then negra else losa, Enum.Material.Cobblestone)
 	end
@@ -332,20 +306,18 @@ local function colosos()
 	local L = Enum.Material.Limestone
 	for _, d in { -- cuál, dónde, y hacia dónde mira
 		{ "Cabeza", 38, -298, 0, -262 }, { "Mano", -62, -372, -8, -352 }, { "ArcoRoto", -122, -226, -122, -260 }, { "ArcoRoto", 112, -356, 60, -330 },
-		{ "Cabeza", 142, 234, 70, 210 }, { "Mano", -146, 254, -70, 262 }, { "ArcoRoto", 2, 414, 0, 360 },
 		{ "Cabeza", -156, 60, -90, 30 }, { "Mano", -132, 44, -90, 40 }, -- el que se cayó junto a la puerta de los sellos
 	} :: { { any } } do
 		local y = Relieve.piso(d[2], d[3]) -- el arco del río nace en su fondo
 		local cf = CFrame.lookAt(Vector3.new(d[2], y, d[3]), Vector3.new(d[4], y, d[5]))
-		local color = if d[3] > 100 then QUEMADA else ARENISCA
 		Obra.traje(d[1], cf, Vector3.one, nil, function()
 			if d[1] == "Cabeza" then
-				pieza("Coloso", Vector3.new(16.4, 18, 15.6), cf * CFrame.new(-0.8, 6, 0.9), color, L)
+				pieza("Coloso", Vector3.new(16.4, 18, 15.6), cf * CFrame.new(-0.8, 6, 0.9), ARENISCA, L)
 			elseif d[1] == "Mano" then
-				pieza("Coloso", Vector3.new(10.4, 14, 4.4), cf * CFrame.new(0.6, 5, 0), color, L)
+				pieza("Coloso", Vector3.new(10.4, 14, 4.4), cf * CFrame.new(0.6, 5, 0), ARENISCA, L)
 			else
-				pieza("Coloso", Vector3.new(6, 24, 7), cf * CFrame.new(-7, 12, -0.6), color, L)
-				pieza("Coloso", Vector3.new(6, 8, 7), cf * CFrame.new(7, 4, -0.6), color, L)
+				pieza("Coloso", Vector3.new(6, 24, 7), cf * CFrame.new(-7, 12, -0.6), ARENISCA, L)
+				pieza("Coloso", Vector3.new(6, 8, 7), cf * CFrame.new(7, 4, -0.6), ARENISCA, L)
 			end
 		end)
 	end
@@ -394,14 +366,20 @@ function Mapa.construir(): Datos
 
 	-- Suelos. Casi a la misma altura para que pelear sea limpio, pero con 0.05 entre uno y otro: si no, parpadean.
 	local pasto = Color3.fromRGB(120, 140, 80)
-	pieza("Suelo", Vector3.new(440, 4, 570), CFrame.new(0, -2.05, 205), pasto, Enum.Material.Grass)
+	local ceniza = Color3.fromRGB(122, 116, 140)
+	pieza("Suelo", Vector3.new(440, 4, 220), CFrame.new(0, -2.05, 30), pasto, Enum.Material.Grass)
 	for _, lado in { -1, 1 } do -- al pie de los acantilados
 		pieza("Suelo", Vector3.new(20, 4, 590), CFrame.new(lado * 210, -2.05, -375), pasto, Enum.Material.Grass)
+		pieza("Suelo", Vector3.new(20, 4, 350), CFrame.new(lado * 210, -2.05, 315), ceniza, Enum.Material.Ground)
 	end
+	pieza("Suelo", Vector3.new(400, 4, 30), CFrame.new(0, -2.05, 475), ceniza, Enum.Material.Ground)
 	pieza("Suelo", Vector3.new(400, 4, 10), CFrame.new(0, -2.05, -665), pasto, Enum.Material.Grass)
-	local lomas = EscenarioSelva.construir(f)
+	local lomas = Instance.new("Folder") -- el piso de los dos terrenos
+	lomas.Name = "Lomas"
+	EscenarioSelva.construir(f, lomas)
+	EscenarioRoja.construir(f, lomas)
+	lomas.Parent = workspace
 	suelo(Config.Pueblo, ARENISCA, Enum.Material.Sandstone, 0)
-	suelo(Config.ZonaRoja, Materiales.lava(QUEMADA), Enum.Material.CrackedLava, 0)
 	pieza("Camino", Vector3.new(18, 4, 400), CFrame.new(0, -1.95, -280), ARENISCA, Enum.Material.Cobblestone)
 	pieza("Camino", Vector3.new(18, 4, 61.6), CFrame.new(0, -1.95, 110), ARENISCA, Enum.Material.Cobblestone)
 	for _, lado in { -1, 1 } do -- caminos a la tumba y al campo de batalla
@@ -462,12 +440,6 @@ function Mapa.construir(): Datos
 			table.insert(enemigos, { tipo = tipo, pos = jefe.casa or Vector3.new((jefe.zona.x0 + jefe.zona.x1) / 2, 0, (jefe.zona.z0 + jefe.zona.z1) / 2) })
 		end
 	end
-	local libres: { Vector3 } = {}
-	for _, grupo in { comunes, raros } do
-		for _, c in grupo do
-			table.insert(libres, Vector3.new(c[1], 0, c[2]))
-		end
-	end
 	for i, c in comunes do
 		cofre("comun" .. i, "Comun", c[1], c[2], nil, if i == 1 then Vector3.new(0, 0, c[2]) else nil)
 	end
@@ -477,39 +449,6 @@ function Mapa.construir(): Datos
 	local cima = EscenarioSelva.PIRAMIDE.Position
 	cofre("raro3", "Raro", cima.X, cima.Z, 16, Vector3.new(0, 0, cima.Z))
 
-	-- ===== Zona roja: piezas al azar (siempre iguales, semilla fija) =====
-	local function sembrar(cuantos: number, z0: number, z1: number, color: Color3, vivo: boolean)
-		local puestos, intentos = 0, 0
-		while puestos < cuantos and intentos < 600 do
-			intentos += 1
-			local p = Vector3.new(azar:NextNumber(-185, 185), 0, azar:NextNumber(z0, z1))
-			local libre = math.abs(p.X) > 22 and (p - COLISEO).Magnitude > RADIO_COLISEO + 34
-			for _, q in libres do
-				libre = libre and (q - p).Magnitude > 22
-			end
-			for _, c in Campamentos.Lista do
-				libre = libre and (Vector3.new(c.x, 0, c.z) - p).Magnitude > Campamentos.RADIO
-			end
-			if libre then
-				puestos += 1
-				table.insert(libres, p)
-				local tipo = azar:NextInteger(1, 5)
-				if tipo <= 2 then
-					columna(p.X, p.Z, azar:NextNumber(8, 24), color, azar:NextNumber() < 0.4)
-				elseif tipo == 3 then
-					muro(p.X, p.Z, azar:NextNumber(18, 32), azar:NextInteger(0, 3) * 45, color)
-				elseif tipo == 4 then
-					arbol(p.X, p.Z, vivo)
-				else
-					local d = azar:NextNumber(6, 11)
-					local inclina, giro = azar:NextNumber(-0.3, 0.3), azar:NextNumber(0, 3)
-					Obra.traje("Roca", CFrame.new(p) * CFrame.Angles(0, giro, 0), Vector3.new(d, d * 0.7, d * 1.2), nil, function()
-						pieza("Roca", Vector3.new(d, d * 0.8, d * 1.2), CFrame.new(p.X, d * 0.3, p.Z) * CFrame.Angles(inclina, giro, 0), PIEDRA_OSCURA, Enum.Material.Rock)
-					end)
-				end
-			end
-		end
-	end
 	for _, z in { -120, -188, -256, -392, -460 } do -- las del puente las lleva él
 		antorcha(-13, z, Color3.fromRGB(255, 170, 70))
 		antorcha(13, z, Color3.fromRGB(255, 170, 70))
@@ -525,15 +464,10 @@ function Mapa.construir(): Datos
 	-- ===== Zona roja =====
 	local rojo = Color3.fromRGB(255, 50, 30)
 	coliseo()
-	for _, c in { { "infernal2", "Infernal", -165, 430 }, { "infernal3", "Infernal", 165, 430 }, { "raro4", "Raro", -160, 200 }, { "raro5", "Raro", 160, 200 } } :: { { any } } do
+	for _, c in { { "infernal2", "Infernal", -170, 434 }, { "infernal3", "Infernal", 170, 434 }, { "raro4", "Raro", -160, 200 }, { "raro5", "Raro", 160, 200 } } :: { { any } } do
 		cofre(c[1], c[2], c[3], c[4])
-		table.insert(libres, Vector3.new(c[3], 0, c[4]))
-	end
-	for _, p in { Vector3.new(-187, 0, 300), Vector3.new(-168, 0, 300) } do
-		table.insert(libres, p)
 	end
 	secretos(camara)
-	sembrar(28, 175, 445, QUEMADA, false)
 	colosos()
 	-- ===== Los lugares apartados y sus puertas =====
 	local puertas: { [string]: Puerta } = {}
@@ -552,10 +486,14 @@ function Mapa.construir(): Datos
 	puerta(Config.Atrio, EscenarioAtrio.construir(apartado(Config.Atrio, 0)), EscenarioAtrio.entrada(CFrame.new(-150, 0, 0) * CFrame.Angles(0, math.rad(-90), 0))) -- de cara al refugio
 	pieza("Camino", Vector3.new(46, 4, 18), CFrame.new(-112, -1.93, 0), ARENISCA, Enum.Material.Cobblestone)
 	escondidas.Alba:SetAttribute("LlevaA", Config.Pedestal.clima)
-	for x = -190, 190, 20 do -- borde bien visible
-		if math.abs(x) > 12 then
-			local poste = pieza("BordeRojo", Vector3.new(2, 9, 2), CFrame.new(x, 4.5, 140), rojo, Enum.Material.Neon)
-			poste.CanQuery = false
+	for x = -190, 190, 20 do -- borde bien visible: estandartes y lanzas clavadas; por en medio está la puerta
+		if math.abs(x) > 24 then
+			local tela = x % 40 == 10
+			local cf = CFrame.new(x, 0, 140) * CFrame.Angles(0, if tela then 0 else x, 0)
+			Obra.traje(if tela then "Estandarte" else "Estacas", cf, Vector3.one, if tela then rojo else nil, function()
+				local poste = pieza("BordeRojo", Vector3.new(1, 11, 1), cf * CFrame.new(0, 5.5, 0), rojo, Enum.Material.Neon)
+				poste.CanCollide, poste.CanQuery = tela, false
+			end)
 		end
 	end
 	local raya = adorno(pieza("BordeRojo", Vector3.new(400, 0.2, 2), CFrame.new(0, 0.1, 140), rojo, Enum.Material.Neon))

@@ -13,7 +13,9 @@ local ANCHO = 10000
 local function huecos(base, mitadX, mitadZ)
 	local nx, nz = math.floor(mitadX / CELDA), math.floor(mitadZ / CELDA)
 	local tramos = {}
-	for _, p in M.workspace.Mapa:GetDescendants() do
+	local piezas = M.workspace.Mapa:GetDescendants()
+	table.move(M.workspace.Lomas:GetDescendants(), 1, #M.workspace.Lomas:GetDescendants(), #piezas + 1, piezas) -- el terreno de la selva y de la zona roja
+	for _, p in piezas do
 		if p:IsA("BasePart") and p.CanCollide then
 			local cf = base:ToObjectSpace(p.CFrame)
 			local m = p.Size / 2
@@ -112,7 +114,7 @@ for _, x in lista do
 	local dentro = if math.abs(px) < 204 then pz > -664 and pz < 463 else math.abs(px) < 390 and pz > -344 and pz < -176
 	if not dentro then table.insert(fuera, x) end
 end
-revisar("Se puede recorrer todo el mapa", #lista > 60000, `{#lista} casillas, lo más alto a {math.floor(masAlto * 10) / 10}`)
+revisar("Se puede recorrer todo el mapa", #lista > 125000, `{#lista} casillas, lo más alto a {math.floor(masAlto * 10) / 10}`)
 revisar("Nadie se sale del mapa, ni con todos sus saltos", #fuera == 0, resumen(fuera))
 
 -- Donde un jefe no alcanza a quien se trepó: lo baja.

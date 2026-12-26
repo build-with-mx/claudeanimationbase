@@ -1,7 +1,7 @@
 # El mapa del mundo para el menú: 240 x 312 cuadritos, uno por cada 4 studs, en cuatro dibujos que se mueven; la lámina de sus piezas
 # sueltas (flecha del jugador, placas de nivel, listones…) y la flecha del rastro de «Guíame».
 #   python mapa.py [carpeta de salida]
-#   lee   src/shared/RelieveDatos.luau y Config.luau: si el terreno o un campamento cambian, el dibujo cambia con ellos
+#   lee   src/shared/RelieveDatos.luau, RojaDatos.luau y Config.luau: si el terreno o un campamento cambian, el dibujo cambia con ellos
 #   pinta imagenes/MapaMundo.png (cuadros 1 y 2), MapaMundoB.png (3 y 4), UiMapa.png y Rastro.png, todo guardado al doble o más
 #   y escribe src/client/Menu/LaminaMapa.luau (dónde quedó cada cosa) e imagenes/mapa.png (el del LEEME del juego)
 # Todo se pinta desde cero con numpy: el suelo sale de los datos y cada cosa (templos, jefes, campamentos) es un dibujito
@@ -26,12 +26,12 @@ def lee(ruta):
 
 def datos():
     """el mundo del juego, ya en cuadritos del dibujo (el norte es Z negativo)"""
-    t, config = lee('shared/RelieveDatos.luau'), lee('shared/Config.luau')
+    t, roja, config = lee('shared/RelieveDatos.luau'), lee('shared/RojaDatos.luau'), lee('shared/Config.luau')
     def px(x): return round(120 + float(x) / 4, 1)
     def py(z): return round(180 + float(z) / 4, 1)
     def p(x, z): return [px(x), py(z)]
     def r(x0, z0, x1, z1): return [px(x0), py(z0), px(x1), py(z1)]
-    def bloque(n): return re.search(n + r' = \{(.*?)\n\t\}', t, re.S)[1]
+    def bloque(n, de=t): return re.search(n + r' = \{(.*?)\n\t\}', de, re.S)[1]
     def lista(n): return [[q, px(x), py(z), float(k)] for q, x, z, k in re.findall(r'\{ "(\w+)", (-?[\d.]+), (-?[\d.]+), ([\d.]+)', bloque(n))]
     enemigos = config[config.index('Config.Enemigos'):]
     def nivel(tipo): return int(re.search(r'\n\t' + tipo + r' = \{.*?\bnivel = (\d+)', enemigos, re.S)[1])
@@ -42,13 +42,18 @@ def datos():
         senderos=[[px(a), py(b), float(g)] for a, b, g in re.findall(r'\{ (-?[\d.]+), (-?[\d.]+), (-?[\d.]+) \}', bloque('Huellas'))],
         rio=[p(a, b) for a, b in re.findall(r'\{ (-?[\d.]+), (-?[\d.]+) \}', bloque('Cauce'))],
         campamentos=[dict(tipo=a, x=px(b), y=py(d), nivel=nivel(a)) for a, b, d in re.findall(r'tipo = "(\w+)", x = (-?[\d.]+), z = (-?[\d.]+)', campos)],
+        roja=dict(filas=re.findall(r'"([^"]+)"', bloque('Filas', roja)),
+                  senderos=[p(a, b) for a, b in re.findall(r'\{ (-?[\d.]+), (-?[\d.]+), -?[\d.]+ \}', bloque('Huellas', roja))],
+                  **{k: [[q, px(x), py(z)] for q, x, z in re.findall(r'\{ "(\w+)", (-?[\d.]+), (-?[\d.]+)', bloque(n, roja))]
+                     for k, n in (('arboles', 'Arboles'), ('rocas', 'Rocas'), ('costras', 'Costras'), ('gigantes', 'Gigantes'))}),
         jefes={k: nivel(k) for k in PLACA_JEFE},
         caminos=[r(-9, -480, 9, -80), r(-226, -269, 226, -251), r(-9, 80, 9, 141), r(-135, -9, -90, 9)],
         lugares=dict(ceiba=p(-86, -118), piramide=p(-104, -454), acueducto=[p(188, -447), p(164, -447), p(140, -447), p(120, -447)], cascada=p(112.6, -447),
                      puente_norte=p(0, -300), puente_oeste=p(-88, -260), puerta_verde=p(0, -204), guardianes=[p(-24, -334), p(24, -334)],
                      brazo_caido=p(122, -116), elevador=p(142, -86), pluma_eterna=p(158, -310), barco=p(-146, -102), campanario=p(-126, -350),
                      puerta_sellos=p(-150, 0), altar=p(-28, 0), forja=p(50, 0), cofre_elegido=p(0, 5), estatua=p(-47, 0), arco_norte=p(0, -82),
-                     arco_sur=p(0, 82), aparicion=p(0, 40), coliseo=p(0, 300), colosos=[p(142, 234), p(-146, 254), p(2, 414)],
+                     arco_sur=p(0, 82), aparicion=p(0, 40), coliseo=p(0, 300), colosos=[p(34, 386)],  # su gemelo queda bajo la placa de los esqueletos
+                    
                      puerta_tumba=p(-214, -260), puerta_fortaleza=p(214, -260)),
         vinetas=dict(cima=[5, 34, 60, 88], abismo=[5, 138, 60, 174], atrio=[5, 178, 60, 214], nido=[180, 34, 235, 88], fundicion=[180, 138, 235, 174],
                      pedestal=[180, 178, 235, 214]),
@@ -273,7 +278,17 @@ for j, f in enumerate(FILAS):
         else:
             MAT[y, x] = ch
 MAT[160:215, 70:170] = 'r'      # pasto del refugio
-MAT[215:296, 70:170] = 'z'      # zona roja
+MAT[215:296, 70:170] = 'z'      # zona roja: ceniza por escalones; cada letra de RojaDatos, la suya
+for j, f in enumerate(D['roja']['filas']):
+    for i, ch in enumerate(f):
+        y, x = 215 + j, 70 + i
+        if ch.isdigit():
+            ALT[y, x] = int(ch)
+        elif ch in 'TUWY':      # las gradas del trono
+            MAT[y, x] = 'O'; ALT[y, x] = 'TUWY'.index(ch) + 1
+        else:
+            MAT[y, x] = {'~': '^', 'k': 'K', 'h': 'H', 'r': 'R', 'v': 'V', 'l': 'O', 'c': 'c', 'F': 'Y'}[ch]
+            ALT[y, x] = 2 if ch == 'F' else 0
 MAT[160:200, 98:143] = 'P'      # plaza
 MAT[14:297, 64:70] = 'C'; MAT[14:297, 170:177] = 'C'    # acantilados
 MAT[8:15, 64:177] = 'N'         # acantilado del norte (de frente)
@@ -292,7 +307,6 @@ QUEM = [hx(c) for c in ('2e2430', '4a3a3e', '66504c')]
 LODO = [hx(c) for c in ('3c2c40', '584460', '74607a')]
 LOSA = [hx(c) for c in ('8a8478', 'b4ae9c', 'd4ceb8', 'ece8d4')]
 ROCA = [hx(c) for c in ('2c2c48', '4a4c6c', '6c7090', '9498b0')]
-NEGRO = [hx(c) for c in ('1c1424', '2c2030', '40303c')]
 LAVA = [hx(c) for c in ('a82814', 'f0601c', 'ffc03c', 'fff6a0')]
 
 
@@ -376,11 +390,7 @@ def suelo(L):
     L[p & (azar(xx // 3, yy // 2, 41) > 0.9) & ((yy - 160) % 4 != 3), :3] = hx('f8ecc8')
     rect(L, 98, 160, 142, 160, hx('fff6d8')); rect(L, 98, 160, 98, 199, hx('fff6d8'))
     rect(L, 98, 199, 142, 199, hx('b09860')); rect(L, 142, 160, 142, 199, hx('b09860'))
-    # zona roja: suelo negro con grietas de lava
-    z = MAT == 'z'
-    L[z, :3] = NEGRO[1]
-    L[z & (azar(xx // 3, yy // 2, 51) > 0.8), :3] = NEGRO[0]
-    L[z & (azar(xx // 2, yy, 52) > 0.93), :3] = NEGRO[2]
+    suelo_rojo(L)
 
 
 def camino(L, x0, y0, x1, y1, vertical):
@@ -477,7 +487,7 @@ def acantilados(L):
     # sombra del acantilado oeste y del norte sobre la selva
     for y in range(15, 296):
         for x in (70, 71):
-            if MAT[y, x] in 'grz':
+            if MAT[y, x] in 'grzcOHRVY':
                 L[y, x, :3] = oscurece(L[y, x, :3], 0.78 if x == 70 else 0.9)
     for x in range(70, 170):
         if MAT[15, x] in 'g':
@@ -1597,53 +1607,283 @@ def refugio_despues(L):
     L[y0:y1, x0:x1] = M[y0:y1, x0:x1]
 
 
-# ------------------------------------------------------------------ la zona roja
+# ------------------------------------------------------------------ la zona roja: el campo de batalla de los gigantes
+CENIZA = [hx(c) for c in ('4a3f50', '554959', '605464', '6c6070', '796d7d', '867a8a', '94889a', '9e92a2')]
+CARA = [hx(c) for c in ('382c40', '2a2032', '1e1526')]      # los cortes de las lomas, que miran al sur
+COSTRA = [hx(c) for c in ('3a1c22', '5e2420', 'a83c1c')]
+SUELOS_ROJOS = {     # letra de RojaDatos: (letra de MAT, sombra, base, luz)
+    'c': ('c', hx('4c3e4a'), hx('81707a'), hx('9a8a92')),      # la calzada
+    'l': ('O', hx('4e4250'), hx('887a82'), hx('a69a9e')),      # losas viejas
+    'h': ('H', hx('6e5c58'), hx('a6927e'), hx('cdbb9e')),      # hueso molido
+    'r': ('R', hx('4e2228'), hx('85402f'), hx('a65a40')),      # tierra roja
+    'v': ('V', hx('2e1e48'), hx('54397a'), hx('7450a0')),      # veneno
+    'F': ('Y', hx('3e3038'), hx('6a5458'), hx('83696a')),      # el patio de un fortín
+}
+def suelo_rojo(L):
+    """la ceniza en escalones, los suelos de cada rincón y el río de lava, cuadrito por cuadrito de RojaDatos"""
+    yy, xx = np.mgrid[0:H, 0:W]
+    z = MAT == 'z'
+    for h in range(8):
+        L[z & (ALT == h), :3] = CENIZA[h]
+        L[z & (ALT == h) & (azar(xx // 2, yy, 52) > 0.95), :3] = CENIZA[min(7, h + 1)]
+        L[z & (ALT == h) & (azar(xx // 3, yy // 2, 51) > 0.93), :3] = CENIZA[h - 1] if h else hx('41374a')
+    for letra, (m_, osc, base, luz) in SUELOS_ROJOS.items():
+        m = MAT == m_
+        L[m, :3] = base
+        L[m & (azar(xx // 2, yy, 53) > 0.84), :3] = luz
+        L[m & (azar(xx // 2, yy, 54) > 0.88), :3] = osc
+        if m_ in 'cOY':     # losas: su junta
+            L[m & (yy % 3 == 2) & (azar(xx // 3, yy, 55) > 0.35), :3] = osc
+        else:               # se deshace en la orilla
+            fuera = m & (~np.roll(m, -1, 0) | ~np.roll(m, -1, 1))
+            L[fuera, :3] = osc
+    k = MAT == 'K'
+    L[k, :3] = COSTRA[1]
+    L[k & (azar(xx, yy, 56) > 0.72), :3] = COSTRA[2]
+    L[k & (azar(xx, yy, 57) > 0.72), :3] = COSTRA[0]
+    # la lava: oscura bajo la orilla del norte, encendida en la del sur
+    w = MAT == '^'
+    L[w, :3] = LAVA[1]
+    L[w & ~np.roll(w, 1, 0), :3] = LAVA[0]
+    L[w & ~np.roll(w, 1, 1) & np.roll(w, 1, 0), :3] = LAVA[0]
+    L[w & ~np.roll(w, -1, 0), :3] = LAVA[2]
+    # los escalones de ceniza: cara al sur, luz en la orilla de arriba y a la izquierda, sombra a la derecha
+    alto = lambda y, x: ALT[y, x] if 215 <= y < 295 and 70 <= x < 170 else 0
+    for y in range(215, 295):
+        for x in range(70, 170):
+            h = alto(y, x)
+            if not h:
+                continue
+            h2 = alto(y + 1, x) if y < 294 else h
+            if h > h2:
+                d = min(3, h - h2 + 1)
+                for i in range(1, d + 1):
+                    if y + i < 295 and MAT[y + i, x] not in '^ ' and alto(y + i, x) < h:
+                        L[y + i, x, :3] = CARA[0 if i == 1 else 1 if i < d else 2]
+                L[y, x, :3] = CENIZA[min(7, h + 2)] if MAT[y, x] == 'z' else SUELOS_ROJOS['F'][3]
+            if x < 169 and alto(y, x + 1) < h and MAT[y, x + 1] in 'zK':
+                L[y, x + 1, :3] = CARA[0]
+            if x > 70 and alto(y, x - 1) < h and MAT[y, x] == 'z':
+                L[y, x, :3] = CENIZA[min(7, h + 1)]
+    # senderos de losa sobre la ceniza
+    for (x, y) in D['roja']['senderos']:
+        xi, yi = int(round(x)), int(round(y))
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            X, Y = xi + dx, yi + dy
+            if 70 <= X < 170 and 215 <= Y < 295 and MAT[Y, X] == 'z' and ALT[Y, X] == 0:
+                L[Y, X, :3] = hx('8c7e88') if dy == 0 else hx('3e3344')
+    # costras que flotan
+    for (q, x, y) in D['roja']['costras']:
+        xi, yi = int(round(x)), int(round(y))
+        for dx, dy, c in ((0, 0, hx('6a4038')), (1, 0, hx('52302e')), (0, 1, hx('341c22')), (1, 1, hx('2a161c'))):
+            if MAT[yi + dy, xi + dx] == '^':
+                L[yi + dy, xi + dx, :3] = c
+    # los puentes de piedra: uno de norte a sur y otro de oriente a poniente
+    for (cx, cy, acostado) in ((120, 230.5, False), (90.5, 255, True)):
+        a0, a1 = (int(cy - 5), int(cy + 6)) if not acostado else (int(cx - 5), int(cx + 6))
+        b0 = int(cx - 3) if not acostado else int(cy - 2)
+        for a in range(a0, a1 + 1):
+            for b in range(6):
+                c = (PAL['f'], hx('9a8a92'), hx('b4a6aa'), hx('b4a6aa'), hx('9a8a92'), PAL['K'])[b]
+                if b in (0, 5) and (a - a0) % 4 == 1:
+                    c = PAL['c'] if b == 0 else PAL['e']
+                elif b not in (0, 5) and a % 3 == 0:
+                    c = hx('7a6a74')
+                L[(a, b0 + b) if not acostado else (b0 + b, a)][:3] = c
+            for b in (-1, 6):   # su contorno
+                L[(a, b0 + b) if not acostado else (b0 + b, a)][:3] = CONT
+
+
+FUERTE = '''
+c.c.c.....c.c.c
+fffff.c.c.fffff
+fcffeffffffcffe
+eSeeefeeefeeSee
+eSfeeeKKKeefSee
+eeeefKKKKKfeeee
+eKeeeKKKKKeeeKe
+KeeeeKKKKKeeeeK'''
+COLMILLOS = spr('''
+..BBB
+.BBC.
+BBC..
+BC...
+oh...
+fFe..
+eeK..''')
+COLMILLOS = borde(np.concatenate([COLMILLOS, np.zeros((7, 3, 4), np.uint8), espejo(COLMILLOS)], 1))
+G_ESPADA = borde(spr('''
+.hii....
+.iwgw...
+..nm....
+..Snh...
+i.hiihg.
+.ghhhg..
+..dcb...
+..dwcb..
+...dcb..
+...dwcb.
+.ffdcbe.
+ffeffeeK'''))
+G_LANZA = borde(spr('''
+......i.
+.....ihg
+..SSSno.
+.STThno.
+..SSTn..
+.STTSn..
+..S.hg..
+....no..
+...no...
+...nm...
+.ffnmfe.
+ffefeeeK'''))
+G_YELMO = borde(spr('''
+B.....TTTT....
+BB...TSSSTT...
+.BB.TSSRRSST..
+..BoihhooRSS.B
+..oohooioooSBB
+.ohoooihoooRB.
+.ihhhhihooohg.
+.hKKKKgihooog.
+.hKKKKgoihoog.
+.hKKKKgooihom.
+.oKKKKgmoomm..'''))
+G_ESCUDO = borde(spr('''
+...iihhg....
+..ihoooohh..
+.ihoooooo...
+.hoihhhioo.h
+ihokhhhkohgg
+ihhwkhkwhohg
+hhohhihhhohg
+.hohBkkBohg.
+.ghohhhhoog.
+..gghhhgg...
+....ggg.....'''))
+G_MANO = borde(spr('''
+.B.B.B...
+.c.c.c.B.
+.f.f.f.c.
+Bfffffff.
+cffwwwfe.
+.efwffe..
+..effee..
+.hihihi..
+feooeefK.'''))
+G_HACHA = borde(spr('''
+ih.........
+gnm........
+.Sno.......
+.SSno......
+.S..no...d.
+....hno.dc.
+.d...hihcb.
+dcb..chhg..
+dccbcwwchg.
+.dcccwccb..
+..dcccccb..
+.f.dcccb.f.
+ffeefeefeeK'''))
+G_TRONO = borde(spr(sim('''
+....i..i
+....ihii
+...hhiii
+...effhf
+...ewwfh
+...efBKB
+B.hhhhhh
+CBhfffff
+B.hfqqqq
+CBhfqffq
+.hhfqfqq
+.ihfqfff
+.hhfqqqq
+eefffffe
+ffffffff
+eKeeeeee''')))
+G_CARA = borde(spr('''
+.ffcf.fcf.
+ffffffffff
+ihhhhhhhhi
+fKFEfeEFKe
+ffffceffff
+feKKKKKKfe
+BeKFEEFKeB
+CeFEYYEFeC
+eeFEYYEFee
+eKFEYEEFKe'''))
+FLECHA = borde(spr('B.B\nBSB\nBSB\n.o.\n.o.\n.n.'), hx('2a2032'))
+FLECHA2 = borde(spr('.B.B.\nBSBB.\nBBSo.\n..oo.\n...n.\n...nn'), hx('2a2032'))
+QUEMADO = spr('''
+k...k
+.k.k.
+.kkF.
+..k..
+.Ek..
+..kk.''')
+BASALTO = {'BasaltoA': borde(spr('.f.\ncef\ncfe\neeK')), 'BasaltoB': borde(spr('f..\ncfe\neeK')), 'BasaltoC': borde(spr('..f..\n.fcef\nfcfec\nceffe\neeeeK'))}
+
+
+def espada_puente(L):
+    """la espada caída de plano sobre el río: el puño hacia el coliseo"""
+    a = math.radians(-25)
+    ux, uy = -math.sin(a), -math.cos(a)      # de la guarda a la punta
+    cx, cy = px_de(114), py_de(250)
+    tra = {}
+    for i in range(-60, 60):
+        t = i / 6.0
+        for j in range(-8, 9):
+            s_ = j / 6.0
+            x, y = int(round(cx + ux * t - uy * s_)), int(round(cy + uy * t + ux * s_))
+            if -8.4 <= t <= -6.2:
+                c = PAL['o'] if abs(s_) < 0.7 else None
+            elif -6.2 < t < -5.2:
+                c = PAL['i']
+            elif t >= -5.2 and t < 8.6:
+                c = (PAL['d'] if s_ < -0.3 else PAL['c'] if s_ < 0.5 else PAL['b']) if abs(s_) < (1.25 if t < 7.4 else 0.6) else None
+            elif t < -8.4 and t > -9.6:
+                c = PAL['h'] if abs(s_) < 1.2 else None
+            else:
+                c = None
+            if c is not None:
+                tra[(x, y)] = c
+    gx, gy = cx - ux * 5.7, cy - uy * 5.7
+    for j in range(-3, 4):
+        tra[(int(round(gx - uy * j)), int(round(gy + ux * j)))] = PAL['h'] if abs(j) < 3 else PAL['g']
+    for (x, y) in list(tra):
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, y + dy) not in tra:
+                punto(L, x + dx, y + dy, CONT)
+    for (x, y), c in tra.items():
+        punto(L, x, y, c)
+    for t in (-2.5, 0.5, 3.5):       # sus letras
+        punto(L, round(cx + ux * t), round(cy + uy * t), PAL['w'])
+
+
+def px_de(x): return 120 + x / 4.0
+def py_de(z): return 180 + z / 4.0
+
+
 COLOSO = borde(spr('''
-..HffffIf..
-.fccccccce.
-fcccccccfeK
-fkkkcfckkkK
-fFEkcfckEFK
-fcccfffcceK
-fccfeeefceK
-.fceKKKeeK.
-.feeeeeeeK.
-..KKKKKKK..'''))
-COLUMNA = borde(spr('''
-d.c
-cdb
-cdb
-ccb
-bba'''))
-HUESOS = spr('''
-BB....
-.BBB..
-...BB.''')
+..fff..
+.fcffe.
+.fKKKe.
+.eFKFK.
+.feKee.
+fffeeee
+fefeeKe
+ffeeeKe
+KeeeeKK'''))
+
+
 PILAR_ROJO = borde(spr('''
 eTe
 efK
 eSK
 efK
 eeK'''))
-
-
-def grietas(L):
-    """grietas de lava: caminitos quebrados sobre el suelo negro"""
-    pix = []
-    for n in range(26):
-        x = 73 + azar(n, 5, 121) * 94; y = 219 + azar(n, 6, 122) * 73
-        a = azar(n, 7, 123) * 6.28
-        for k in range(int(8 + azar(n, 8, 124) * 16)):
-            a += (azar(n, k, 125) - 0.5) * 1.5
-            x += math.cos(a); y += math.sin(a) * 0.8
-            xi, yi = int(round(x)), int(round(y))
-            if 71 <= xi <= 168 and 218 <= yi <= 293 and MAT[yi, xi] == 'z':
-                pix.append((xi, yi, n))
-    for (x, y, n) in pix:
-        L[y, x, :3] = LAVA[1] if azar(x, y, 126) > 0.3 else LAVA[2]
-        if y + 1 < 295 and (x, y + 1) not in [(p[0], p[1]) for p in pix]:
-            L[y + 1, x, :3] = hx('5a1c24')
-    ANIMA.append(('grietas', 0, 0, pix))
 
 
 def coliseo(L, cosas):
@@ -1693,26 +1933,39 @@ feK'''))
 
 
 def zona_roja(L, cosas):
-    grietas(L)
+    ANIMA.append(('magma', 70, 215, (169, 294)))
+    espada_puente(L)
     coliseo(L, cosas)
     for (x, y) in D['lugares']['colosos']:
-        cosas.append((y + 4, COLOSO, x, y + 4, 'cb', True))
-    n = 0
-    libres = [(c['x'], c['y']) for c in D['campamentos']] + [tuple(p) for p in D['lugares']['colosos']]
-    pts = []
-    for k in range(300):
-        x = 74 + int(azar(k, 1, 131) * 92); y = 224 + int(azar(k, 2, 132) * 68)
-        if ((x - 120) / 29.0) ** 2 + ((y - 257) / 24.0) ** 2 < 1:
+        cosas.append((y + 3, COLOSO, x, y + 3, 'cb', True))
+    # lo que dejaron los gigantes; cada dibujo pisa donde está en el juego
+    DIBUJO = dict(EspadaGigante=(G_ESPADA, 2, 3), LanzaGigante=(G_LANZA, -2, 3), YelmoGigante=(G_YELMO, 0, 4), EscudoGigante=(G_ESCUDO, 0, 4),
+                  HachaGigante=(G_HACHA, 0, 5), ManoGigante=(G_MANO, 0, 6), TronoGigante=(G_TRONO, 0, 2), CaraVolcan=(G_CARA, 0, 4))
+    ocupado = [(c['x'], c['y'], 11, 9) for c in D['campamentos']] + [(77, 288, 12, 10), (163, 288, 12, 10), (73, 255, 4, 6), (120, 230, 6, 8), (90, 255, 8, 4)]
+    for (q, x, y) in D['roja']['gigantes']:
+        ocupado.append((x, y - 3, 9, 9))
+        if q in DIBUJO:
+            s, dx, dy = DIBUJO[q]
+            cosas.append((y + dy, s, x + dx, y + dy, 'cb', q not in ('CaraVolcan', 'TronoGigante')))
+    # los dos fortines: el del poniente con pendones rojos, el del oriente azules
+    for (x, tela) in ((77, None), (163, {'S': PAL['N']})):
+        cosas.append((294, borde(spr(FUERTE, tela)), x, 294, 'cb', False))
+        for dx in (-5, 5):
+            ANIMA.append(('fuego', x + dx, 285, dx % 4))
+    # lo suelto: flechas del tamaño de un árbol, troncos quemados que aún arden y columnas de basalto
+    puesto = []
+    for (q, x, y) in D['roja']['arboles'] + D['roja']['rocas']:
+        if any(abs(x - a) < w_ and abs(y - b) < h_ for a, b, w_, h_ in ocupado) or any(abs(x - a) < 6 and abs(y - b) < 6 for a, b in puesto):
             continue
-        if any(abs(x - a) < 11 and abs(y - b) < 10 for a, b in libres) or any(abs(x - a) < 9 and abs(y - b) < 8 for a, b in pts):
+        if ((x - 120) / 26.0) ** 2 + ((y - 257) / 23.0) ** 2 < 1 or MAT[int(y), int(x)] not in 'zHRVO':
             continue
-        if abs(x - 73) < 4 and abs(y - 255) < 6:
+        puesto.append((x, y))
+        s = FLECHA if q == 'FlechaA' else FLECHA2 if q == 'FlechaB' else QUEMADO if q == 'ArbolBrasa' else BASALTO.get(q)
+        if s is None:
             continue
-        pts.append((x, y))
-        if len(pts) > 15:
-            break
-    for i, (x, y) in enumerate(pts):
-        cosas.append((y, COLUMNA if i % 2 else HUESOS, x, y, 'cb', i % 2 == 1))
+        cosas.append((y + 1, s, x, y + 1, 'cb', True))
+        if q == 'ArbolBrasa':
+            ANIMA.append(('brasa', round(x) + 1, round(y) - 2, 0))
     # la frontera: raya de brasas y pilares rojos encendidos
     rect(L, 70, 214, 169, 214, PAL['R']); rect(L, 70, 215, 169, 215, PAL['S']); rect(L, 70, 216, 169, 216, hx('3a1420'))
     for x in range(72, 169, 4):
@@ -1721,17 +1974,7 @@ def zona_roja(L, cosas):
     for x in (74, 85, 96, 107, 133, 144, 155, 166):
         cosas.append((217, PILAR_ROJO, x, 217, 'cb', True))
         ANIMA.append(('fuego', x, 210, x % 4))
-    porton = borde(spr('''
-eTe
-fFK
-fSK
-fFK
-fSK
-feK
-eeK'''))
-    for x in (115, 125):
-        cosas.append((218, porton, x, 218, 'cb', True))
-        ANIMA.append(('fuego', x, 209, x % 4))
+    cosas.append((221, COLMILLOS, 119.5, 221, 'cb', True))      # la entrada: dos colmillos con sus braseros
 
 
 # ------------------------------------------------------------------ los lugares apartados: estampas en el papel
@@ -2451,6 +2694,15 @@ def anima(L, f, AGUA_M):
             z[base & (v > 0.74)] = LAVA[3]
             z[base & (n < 0.30)] = LAVA[0]
             z[base & (n < 0.22)] = hx('5a1c24')
+        elif que == 'magma':        # el río de lava: más costra y menos blanco que la de la fundición
+            x1, y1 = e
+            n = manchas(x1 - x + 1, y1 - y + 1, 4, 61)
+            m = np.roll(n, f - 1, 1) * 0.35 + n * 0.65
+            z = L[y:y1 + 1, x:x1 + 1, :3]
+            base = (z == np.array(LAVA[1])).all(2)
+            z[base & (m > 0.62)] = LAVA[2]
+            z[base & (m > 0.80)] = LAVA[3]
+            z[base & (n < 0.26)] = LAVA[0]
         elif que == 'estandarte':
             if e == 0:
                 s = spr(('QVQ\nQiQ\nQVQ\nQiQ\nQVQ\nQVQ\nQ.Q', 'QVQ\nQiQ\nQVQ\nQiQ\nQVQ\n.QVQ\n.Q.Q', 'QVQ\nQiQ\nQVQ\nQiQ\nQVQ\nQVQ\nQ.Q',
@@ -2482,11 +2734,6 @@ def anima(L, f, AGUA_M):
         elif que == 'brasa':
             c = (PAL['F'], PAL['E'], PAL['Y'], PAL['E'])[f]
             punto(L, x, y, c); punto(L, x - 1, y + 1, (PAL['E'], PAL['F'], PAL['E'], PAL['Y'])[f])
-        elif que == 'grietas':
-            for (px_, py_, n) in e:
-                k = (int(azar(px_ // 2, py_ // 2, 221) * 4) + f) % 4
-                if tuple(L[py_, px_, :3]) in (tuple(LAVA[1]), tuple(LAVA[2])):
-                    L[py_, px_, :3] = (LAVA[1], LAVA[2], LAVA[3], LAVA[2])[k] if azar(px_, py_, 222) > 0.35 else (LAVA[0], LAVA[1], LAVA[2], LAVA[1])[k]
         elif que == 'coliseo':
             c = (PAL['T'], PAL['F'], PAL['E'], PAL['F'])[f]
             rect(L, x - 1, y - 1, x + 1, y, c); punto(L, x, y, (PAL['E'], PAL['Y'], PAL['Z'], PAL['Y'])[f])
@@ -2961,8 +3208,8 @@ def grande(a, k):
 
 
 LETRERO = {'Altar': (105, 180), 'Forja': (145, 178)}    # a un lado de su dibujo: arriba taparían el mercado y el patio de práctica
-LISTON = {'Ruinas': (120, 8), 'Refugio': (120, 207), 'ZonaRoja': (120, 293)}
-AJUSTE = {'Brujo1': (165, 91), 'Centinela1': (141, 132), 'Centinela2': (90, 147)}     # placas de campamento que se mueven un poco para no tapar a su vecino
+LISTON = {'Ruinas': (120, 8), 'Refugio': (120, 207), 'ZonaRoja': (120, 303)}
+AJUSTE = {'Brujo1': (165, 91), 'Centinela1': (141, 132), 'Centinela2': (90, 147), 'Centinela5': (87, 229), 'Saqueador3': (153, 227), 'Esqueleto2': (104, 278), 'Brujo2': (160, 277)}     # placas de campamento que se mueven un poco para no tapar a su vecino
 
 
 def lugares_json():

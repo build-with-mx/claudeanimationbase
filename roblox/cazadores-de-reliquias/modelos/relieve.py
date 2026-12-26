@@ -7,95 +7,21 @@ VEREDAS y los suelos en SUELOS; lo demás sale solo: caminos, campamentos, cofre
 Necesita numpy (y Pillow para el plano).
 """
 import sys
+from pathlib import Path
+
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import terreno as T  # noqa: E402
+
 X0, Z0, C, NX, NZ = -200, -660, 4, 100, 145
-X, Z = np.meshgrid(X0 + C * (np.arange(NX) + .5), Z0 + C * (np.arange(NZ) + .5))  # [renglón z, columna x]
+G = T.Cuadricula(X0, Z0, C, NX, NZ)
+X, Z, ruido, lejos, en, abrir, curva = G.X, G.Z, G.ruido, G.lejos, G.en, T.abrir, T.curva
 NORTE = -484  # de aquí al norte, a los lados del templo, casi nadie pasa: las lomas van en bloques grandes
 
 
-# ===== Herramientas =====
-def ruido(escala, semilla, x=X, z=Z):
-    r = np.random.default_rng(semilla)
-    g = r.random((int(NZ * C / escala) + 3, int(NX * C / escala) + 3))
-    a, b = (np.asarray(x) - X0) / escala, (np.asarray(z) - Z0) / escala
-    i, j = a.astype(int), b.astype(int)
-    u, v = a - i, b - j
-    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
-    return (g[j, i] * (1 - u) + g[j, i + 1] * u) * (1 - v) + (g[j + 1, i] * (1 - u) + g[j + 1, i + 1] * u) * v
-
-
-def al_tramo(ax, az, bx, bz, x=X, z=Z):
-    dx, dz = bx - ax, bz - az
-    t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
-    return np.hypot(x - ax - t * dx, z - az - t * dz)
-
-
 def a_la_linea(p, x=X, z=Z):
-    return np.minimum.reduce([al_tramo(*a, *b, x, z) for a, b in zip(p[:-1], p[1:])])
-
-
-def curva(p, pasos=10):
-    out = [p[0]]
-    for i in range(len(p) - 1):
-        a, b, c, d = p[max(0, i - 1)], p[i], p[i + 1], p[min(len(p) - 1, i + 2)]
-        for k in range(1, pasos + 1):
-            t = k / pasos
-            out.append(tuple(.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t
-                                   + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t ** 3) for e in range(2)))
-    return out
-
-
-def lejos(M):  # de cada cuadro al más cercano de M, en studs
-    f, c = np.nonzero(M)
-    J, I = np.meshgrid(np.arange(NX), np.arange(NZ))
-    out = np.full(M.shape, 1e9)
-    for k in range(0, len(f), 64):
-        out = np.minimum(out, np.sqrt((I[..., None] - f[k:k + 64]) ** 2 + (J[..., None] - c[k:k + 64]) ** 2).min(-1))
-    return out * C
-
-
-def corre(M, di, dj):
-    o = np.zeros_like(M)
-    a, b = M.shape
-    o[max(0, di):a + min(0, di), max(0, dj):b + min(0, dj)] = M[max(0, -di):a + min(0, -di), max(0, -dj):b + min(0, -dj)]
-    return o
-
-
-def abrir(M, ki, kj):  # quita lo que mida menos de ki×kj
-    P = np.pad(M, 3, mode="edge")
-    e, r = np.ones_like(P), np.zeros_like(P)
-    for i in range(ki):
-        for j in range(kj):
-            e &= corre(P, -i, -j)
-    for i in range(ki):
-        for j in range(kj):
-            r |= corre(e, i, j)
-    return r[3:-3, 3:-3]
-
-
-def mayor(M):  # el rectángulo más grande que cabe en M: (renglón, columna, alto, ancho)
-    alto, mejor = np.zeros(M.shape[1], int), (0, None)
-    for i in range(M.shape[0]):
-        alto = np.where(M[i], alto + 1, 0)
-        pila = []
-        for j in range(M.shape[1] + 1):
-            h, k = alto[j] if j < M.shape[1] else 0, j
-            while pila and pila[-1][1] >= h:
-                k, a = pila.pop()
-                if a * (j - k) > mejor[0]:
-                    mejor = (a * (j - k), (i - a + 1, k, a, j - k))
-            pila.append((k, h))
-    return mejor[1]
-
-
-def cajas(M):
-    M, out = M.copy(), []
-    while M.any():
-        i, j, h, w = mayor(M)
-        M[i:i + h, j:j + w] = False
-        out.append((i, j, h, w))
-    return out
+    return T.a_la_linea(p, x, z)
 
 
 # ===== Lo que ya está en el mapa (Campamentos.Lista, Mapa) =====
@@ -166,29 +92,15 @@ alt = np.maximum(alt, np.where(np.abs(X) > 100, np.clip(np.ceil((30 - fondo) / 5
 alt = np.where(agua, 0, np.minimum(alt, np.where(llano <= 0, 0, np.floor(llano / 3.4) + 1))).astype(int)
 
 
-# Las lomas van en bloques de 8 studs (2×2 cuadros): se ven macizas, como de cubos, y gastan la mitad de piezas.
-def en_bloques(M, cuantos):  # un bloque se llena si le tocan al menos `cuantos` de sus cuatro cuadros
-    return M[:NZ // 2 * 2].reshape(NZ // 2, 2, NX // 2, 2).sum((1, 3)) >= cuantos
-
-
-libre = en_bloques((llano > 0).astype(int), 4)  # bloques que no pisan nada parejo
-bloques, abajo = np.zeros(libre.shape, int), np.ones(libre.shape, bool)
-for n in range(1, 8):
-    m = en_bloques((alt >= n).astype(int), 3) & libre & abajo
-    m = abrir(m, 2, 2) if n == 1 else abrir(m, 1, 2) | abrir(m, 2, 1)
-    v = np.pad(m, 1, mode="edge").astype(int)  # un diente suelto se quita y un hueco de un bloque se llena
-    vecinos = v[:-2, 1:-1] + v[2:, 1:-1] + v[1:-1, :-2] + v[1:-1, 2:]
-    abajo = (m & (vecinos >= 2) | (vecinos >= 3)) & libre & abajo
-    bloques[abajo] = n
+libre = T.en_bloques((llano > 0).astype(int), 4)  # bloques que no pisan nada parejo
+bloques = T.escalones(alt, libre)
 alt = np.zeros(X.shape, int)
 alt[:NZ // 2 * 2] = np.kron(bloques, np.ones((2, 2), int))
 nn = (NORTE - Z0) // C
 g4 = alt[:nn].reshape(nn // 4, 4, NX // 4, 4).transpose(0, 2, 1, 3).reshape(nn // 4, NX // 4, 16)
 alt[:nn] = np.kron(np.minimum(np.sort(g4, -1)[..., 5], 6), np.ones((4, 4), int))
 alt[:NZ // 2 * 2] *= np.kron(libre, np.ones((2, 2), int))
-for _ in range(8):  # nunca más de dos escalones de golpe
-    v = np.pad(alt, 1, mode="edge")
-    alt = np.minimum(alt, np.minimum.reduce([v[:-2, 1:-1], v[2:, 1:-1], v[1:-1, :-2], v[1:-1, 2:]]) + 2)
+alt = T.suaviza(alt)
 
 # ===== Suelos =====: qué hay donde no es pasto. Centro, radio y letra: Arena, Tierra pisada, Quemado, Lodo, pasto Frío, Piedra
 SUELOS = [
@@ -210,35 +122,6 @@ nivel = np.where(agua, -1, alt)
 
 
 # ===== Lo que crece =====
-class Vivero:
-    """Va sembrando sin encimar: entre las de su capa respeta `radio`; a las de otras capas nada más no les pisa el pie."""
-
-    def __init__(self, semilla):
-        self.r, self.puestas = np.random.default_rng(semilla), []
-
-    def cabe(self, x, z, capa, radio, pie):
-        return all((x - a) ** 2 + (z - b) ** 2 >= (max(radio, r) if c == capa else pie + p + .8) ** 2 for a, b, c, r, p in self.puestas)
-
-    def parejo(self, x, z, r):  # el pie no queda a medio escalón
-        return len({en(nivel, x + a * r, z + b * r) for a in (-1, 0, 1) for b in (-1, 0, 1)}) == 1
-
-    def sembrar(self, capa, cuantos, tipos, radio, pie, vale, intentos=9000):
-        out, nombres, pesos = [], list(tipos), np.array(list(tipos.values()), float)
-        for _ in range(intentos):
-            if len(out) >= cuantos:
-                break
-            x, z = self.r.uniform(-194, 194), self.r.uniform(-640, -94)
-            if vale(x, z) and self.parejo(x, z, pie) and self.cabe(x, z, capa, radio, pie):
-                que = str(self.r.choice(nombres, p=pesos / pesos.sum()))
-                self.puestas.append((x, z, capa, radio, pie))
-                out.append((que, round(x, 1), round(z, 1), round(self.r.uniform(.86, 1.16), 2), int(self.r.integers(0, 360))))
-        return out
-
-
-def en(M, x, z):
-    return M[int(np.clip((z - Z0) // C, 0, NZ - 1)), int(np.clip((x - X0) // C, 0, NX - 1))].item()
-
-
 def fuera(x, z, campo, vereda=6, via=13, fijo=0):  # lejos de donde se pelea, se camina o hay algo construido
     return (abs(x) > via or z < -480) and abs(z + 260) > via and not (abs(x) < 106 and z < -466) \
         and all((x - a) ** 2 + (z - b) ** 2 > campo ** 2 for _, a, b in CAMPOS) \
@@ -255,7 +138,7 @@ def fuera(x, z, campo, vereda=6, via=13, fijo=0):  # lejos de donde se pelea, se
 
 espesura, humedo, seco, junco, d_agua, tierra = ruido(46, 51), ruido(60, 62), ruido(60, 61), ruido(24, 71), lejos(agua), lejos(~agua)
 es = lambda x, z, cs: en(letra, x, z) in cs
-v = Vivero(7)
+v = T.Vivero(G, nivel, (-194, 194, -640, -94), 7)
 arboles = v.sembrar("copa", 9, {"Palmera": 1}, 13, 1.5, lambda x, z: z > NORTE and es(x, z, "a") and fuera(x, z, 19, 5, 15, 2))
 arboles += v.sembrar("copa", 28, {"ArbolA": 5, "ArbolB": 4}, 18, 2, lambda x, z: z > NORTE and es(x, z, "0123456") and fuera(x, z, 25, 7, 15, 6) and (abs(x) < 30 or abs(z + 260) < 30))
 arboles += v.sembrar("copa", 46, {"ArbolA": 3, "ArbolB": 4, "ArbolC": 5}, 16, 2, lambda x, z: z > NORTE and es(x, z, "0123456t") and fuera(x, z, 25, 7, 15, 6) and en(espesura, x, z) > .4 and en(d_agua, x, z) > 7)
@@ -279,35 +162,16 @@ rocas = [r for r in rocas if all(np.hypot(r[1] - a, r[2] - b) > 28 for _, a, b i
 
 # ===== Escribir =====
 def huellas():
-    out = []
-    for p in VEREDAS:
-        c = curva(p, 24)
-        falta = 5.0
-        for (ax, az), (bx, bz) in zip(c[:-1], c[1:]):
-            largo = float(np.hypot(bx - ax, bz - az))
-            while largo and falta <= largo:
-                x, z = ax + (bx - ax) * falta / largo, az + (bz - az) * falta / largo
-                if not es(x, z, "p~") and all((x - a) ** 2 + (z - b) ** 2 > (17 if q == "Centinela" else 11) ** 2 for q, a, b in CAMPOS):
-                    out.append((round(x, 1), round(z, 1), int(round(np.degrees(np.arctan2(-(bz - az), bx - ax))))))
-                falta += 8.6
-            falta -= largo
-    return out
+    return T.huellas(VEREDAS, lambda x, z: not es(x, z, "p~") and all((x - a) ** 2 + (z - b) ** 2 > (17 if q == "Centinela" else 11) ** 2 for q, a, b in CAMPOS))
 
 
 def piezas():  # el pasto de abajo (todo menos el agua), cada escalón de las lomas y, encima del pasto, los otros suelos
-    return [(c, X0 + (j + w / 2) * C, Z0 + (i + h / 2) * C, w * C, h * C)
-            for c, m in [("0", ~agua)] + [(str(n), nivel >= n) for n in range(1, nivel.max() + 1)] + [(c, letra == c) for c in "atqlfp"] for i, j, h, w in cajas(m)]
-
-
-def lua(v):
-    return f'"{v}"' if isinstance(v, str) else f"{v:g}"
+    return [(c, *G.caja(*q))
+            for c, m in [("0", ~agua)] + [(str(n), nivel >= n) for n in range(1, nivel.max() + 1)] + [(c, letra == c) for c in "atqlfp"] for q in T.cajas(m)]
 
 
 def escribe(camino_datos):
-    def tabla(nombre, lista, por=8):
-        r = ["{ " + ", ".join(lua(x) for x in q) + " }" for q in lista]
-        return [f"\t{nombre} = {{"] + ["\t\t" + ", ".join(r[k:k + por]) + "," for k in range(0, len(r), por)] + ["\t} :: { { any } },"]
-
+    tabla = T.tabla
     L = ["--!strict", "-- Lo escribe `modelos/relieve.py`: no se cambia a mano. Lo lee `Relieve`.", "return {",
          f"\tX0 = {X0}, Z0 = {Z0}, Lado = {C},",
          "\t-- Un renglón por cada 4 studs de norte a sur. 0 a 7: pasto y cuántos escalones sube; ~ agua; a arena, t tierra pisada, q quemado, l lodo, f pasto frío, p piedra.",
@@ -315,7 +179,7 @@ def escribe(camino_datos):
     L += ["\t-- Las cajas del piso: letra (o escalón), centro x, z y medidas."] + tabla("Cajas", piezas(), 10)
     L += ["\t-- Qué, x, z, talla y giro."] + tabla("Arboles", arboles) + tabla("Rocas", rocas) + tabla("Matas", matas + agua_viva)
     L += ["\t-- Los senderos: x, z y hacia dónde van."] + tabla("Huellas", huellas(), 12)
-    L += ["\t-- Por dónde corre el río y dónde lo cruzan los caminos."] + tabla("Cauce", [(round(a, 1), round(b, 1)) for a, b in CAUCE[::3]], 12) + tabla("Puentes", PUENTES)
+    L += ["\t-- Por dónde corre el río y dónde lo cruzan los caminos: x, z, giro, alto, hasta dónde es plano, largo y ancho (del centro)."] + tabla("Cauce", [(round(a, 1), round(b, 1)) for a, b in CAUCE[::3]], 12) + tabla("Puentes", [(x, z, 90 if eje == "x" else 0, 3.6, 12, 25, 9) for x, z, eje in PUENTES])
     open(camino_datos, "w").write("\n".join(L + ["}", ""]))
 
 

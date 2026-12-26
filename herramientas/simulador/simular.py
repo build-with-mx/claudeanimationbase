@@ -11,6 +11,7 @@ Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehav
 algún día será lo normal, así que las pruebas deben pasar de las dos formas.
 Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py).
 Una prueba larga puede partirse sola: si su archivo trae `-- PARTES: familia=Hielo | familia=Fuego`, corre una vez por cada parte.
+Cada una tiene 5 minutos para terminar; la que necesite más lo dice con `-- MINUTOS: 9`.
 Con `--corto` sólo se escribe lo que falló; con `--todo`, todo lo que imprima la prueba. `--a-la-vez=2` usa menos núcleos.
 
 Necesita el `luau` que descarga herramientas/revisar.sh. No sustituye probar en Studio.
@@ -86,7 +87,8 @@ def main() -> None:
     proyecto = json.loads((juego / "default.project.json").read_text("utf-8"))
     arbol = desde_arbol(juego, proyecto["name"], proyecto["tree"], False)
     comun = juego / "pruebas/comun.luau"
-    motor = "local M = (function()\n" + (AQUI / "motor.luau").read_text("utf-8") + "\nend)()\n"
+    motor = "".join(
+        f"local {n} = (function()\n" + (AQUI / f).read_text("utf-8") + "\nend)()\n" for n, f in (("PERMISOS", "permisos.luau"), ("M", "motor.luau")))
     base = (
         ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() + cielos() if vista else "") + efectos() +
         "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
@@ -116,12 +118,14 @@ def main() -> None:
             p, nombre, suyos = tarea
             archivo = Path(tmp) / f"{tareas.index(tarea)}-{p.stem}.luau"
             suyos = ", ".join(f"[{json.dumps(k)}] = {json.dumps(v)}" for k, v in suyos.items())
-            archivo.write_text(motor + f"M.datos = {{ {suyos} }}\n" + base + "\n" + p.read_text("utf-8"), "utf-8")
+            prueba = p.read_text("utf-8")
+            archivo.write_text(motor + f"M.datos = {{ {suyos} }}\n" + base + "\n" + prueba, "utf-8")
+            minutos = int((re.search(r"^-- MINUTOS: (\d+)", prueba, re.M) or (0, 5))[1])
             inicio = time.time()
             try:
-                r = subprocess.run([LUAU, "-O2", str(archivo)], capture_output=True, text=True, timeout=300)
+                r = subprocess.run([LUAU, "-O2", str(archivo)], capture_output=True, text=True, timeout=60 * minutos)
             except subprocess.TimeoutExpired:
-                return nombre, False, "tardó más de 5 minutos"
+                return nombre, False, f"tardó más de {minutos} minutos"
             dura[nombre] = round(time.time() - inicio, 1)
             if vista:
                 fotos = [x[4:] for x in r.stdout.splitlines() if x.startswith("FOTO")]

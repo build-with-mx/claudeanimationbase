@@ -1,18 +1,29 @@
 --!strict
--- El relieve de la selva: qué tan alto está el piso en cada lugar. Con esto el servidor levanta las lomas y hace que golpes y enemigos las
--- sigan, y cada pantalla las viste y dibuja los efectos a la altura del suelo. Fuera de la selva todo es parejo: altura 0.
--- Los datos los escribe `modelos/relieve.py`.
-local Datos = require(script.Parent:WaitForChild("RelieveDatos")) :: any
-
+-- El relieve: qué tan alto está el piso en cada lugar. Con esto el servidor levanta las lomas y hace que golpes y enemigos las sigan, y cada
+-- pantalla las viste y dibuja los efectos a la altura del suelo. Hay dos terrenos: la selva, al norte, y el campo de batalla de la zona roja,
+-- al sur. Fuera de ellos todo es parejo: altura 0.
+-- Los datos los escriben `modelos/relieve.py` (RelieveDatos) y `modelos/roja.py` (RojaDatos).
 local Relieve = {}
 Relieve.ESCALON = 2 -- se sube caminando
-Relieve.AGUA = -0.9 -- la superficie del río…
-Relieve.FONDO = -2 -- …y su fondo: el agua llega a las rodillas
+Relieve.AGUA = -0.9 -- la superficie del río (o de la lava)…
+Relieve.FONDO = -2 -- …y su fondo: llega a las rodillas
 Relieve.CASCADA = Vector3.new(112.6, 31.5, -447) -- de donde cae el agua del acueducto roto
-Relieve.PUENTE = { Alto = 3.6, Medio = 12, Largo = 25, Ancho = 9 } -- jorobados. Del centro: hasta dónde es plano, dónde acaba y sus lados
-Relieve.X0, Relieve.Z0, Relieve.Lado = Datos.X0 :: number, Datos.Z0 :: number, Datos.Lado :: number
-Relieve.Filas = Datos.Filas :: { string }
+
 export type Cosa = { que: string, x: number, z: number, talla: number, giro: number } -- giro: en grados
+-- Un puente, visto desde su centro y a lo largo de su camino: qué tan alto va, hasta dónde es plano, dónde acaba y cuánto mide de cada lado.
+export type Puente = { x: number, z: number, giro: number, alto: number, medio: number, largo: number, ancho: number, cos: number, sen: number }
+export type Terreno = {
+	X0: number, Z0: number, X1: number, Z1: number, -- de dónde a dónde va
+	Lado: number, NX: number, NZ: number, -- sus cuadros
+	Filas: { string }, -- qué hay en cada uno
+	Cajas: { { any } }, -- letra (o escalón), centro x y z, ancho y fondo
+	Arboles: { Cosa }, Rocas: { Cosa }, Matas: { Cosa },
+	Huellas: { { number } }, -- las losas de los senderos: x, z y giro
+	Puentes: { Puente },
+	Costras: { Cosa }, -- las que flotan en la lava: ahí se pisa
+	Cauce: { { number } }, -- por dónde corre lo hondo: x y z
+	niveles: buffer, -- escalones de cada cuadro; -1 es agua (o lava)
+}
 local function cosas(lista: { { any } }): { Cosa }
 	local r: { Cosa } = {}
 	for i, d in lista do
@@ -20,63 +31,80 @@ local function cosas(lista: { { any } }): { Cosa }
 	end
 	return r
 end
-Relieve.Arboles = cosas(Datos.Arboles)
-Relieve.Rocas = cosas(Datos.Rocas)
-Relieve.Matas = cosas(Datos.Matas)
-Relieve.Cajas = Datos.Cajas :: { { any } } -- letra (o escalón), centro x y z, ancho y fondo
-Relieve.Huellas = Datos.Huellas :: { { number } }
-Relieve.Cauce = Datos.Cauce :: { { number } }
-Relieve.Puentes = Datos.Puentes :: { { any } }
-
-local X0, Z0, LADO = Relieve.X0, Relieve.Z0, Relieve.Lado
-local NX, NZ = #Relieve.Filas[1], #Relieve.Filas
-local niveles = buffer.create(NX * NZ) -- escalones de cada cuadro; -1 es agua
-for i, fila in Relieve.Filas do
-	for k = 1, NX do
-		local b = string.byte(fila, k)
-		buffer.writei8(niveles, (i - 1) * NX + k - 1, if b == 126 then -1 elseif b >= 48 and b <= 57 then b - 48 else 0)
+local function terreno(d: any): Terreno
+	local nx, nz = #d.Filas[1], #d.Filas
+	local niveles = buffer.create(nx * nz)
+	local letras: { [string]: number } = d.Alturas or {}
+	for i, fila in d.Filas :: { string } do
+		for k = 1, nx do
+			local b = string.byte(fila, k)
+			local n = if b == 126 then -1 elseif b >= 48 and b <= 57 then b - 48 else letras[string.char(b)] or 0
+			buffer.writei8(niveles, (i - 1) * nx + k - 1, n)
+		end
 	end
+	local puentes: { Puente } = {}
+	for i, p in d.Puentes :: { { number } } do
+		local g = math.rad(p[3])
+		puentes[i] = { x = p[1], z = p[2], giro = p[3], alto = p[4], medio = p[5], largo = p[6], ancho = p[7], cos = math.cos(g), sen = math.sin(g) }
+	end
+	return {
+		X0 = d.X0, Z0 = d.Z0, X1 = d.X0 + nx * d.Lado, Z1 = d.Z0 + nz * d.Lado, Lado = d.Lado, NX = nx, NZ = nz,
+		Filas = d.Filas, Cajas = d.Cajas, Arboles = cosas(d.Arboles), Rocas = cosas(d.Rocas), Matas = cosas(d.Matas),
+		Huellas = d.Huellas, Puentes = puentes, Costras = cosas(d.Costras or {}), Cauce = d.Cauce, niveles = niveles,
+	}
 end
+local SELVA = terreno(require(script.Parent:WaitForChild("RelieveDatos")))
+local ROJA = terreno(require(script.Parent:WaitForChild("RojaDatos")))
+Relieve.Selva, Relieve.Roja = SELVA, ROJA
 
 -- El centro del dibujo del río: el de sus cuadros de agua (igual lo calcula `modelos/rio.py`).
 do
-	local k0, k1, i0, i1 = NX, 0, NZ, 0
-	for i, fila in Relieve.Filas do
+	local k0, k1, i0, i1 = SELVA.NX, 0, SELVA.NZ, 0
+	for i, fila in SELVA.Filas do
 		local de = string.find(fila, "~", 1, true)
 		if de then
-			local hasta = NX + 1 - (string.find(string.reverse(fila), "~", 1, true) or 1)
+			local hasta = SELVA.NX + 1 - (string.find(string.reverse(fila), "~", 1, true) or 1)
 			k0, k1, i0, i1 = math.min(k0, de - 1), math.max(k1, hasta), math.min(i0, i - 1), math.max(i1, i)
 		end
 	end
-	Relieve.RIO = { x = X0 + (k0 + k1) / 2 * LADO, z = Z0 + (i0 + i1) / 2 * LADO }
+	Relieve.RIO = { x = SELVA.X0 + (k0 + k1) / 2 * SELVA.Lado, z = SELVA.Z0 + (i0 + i1) / 2 * SELVA.Lado }
 end
 
+-- En qué terreno cae ese lugar. nil: en ninguno.
+local function en(x: number, z: number): Terreno?
+	local t = if z < 0 then SELVA else ROJA
+	return if x >= t.X0 and x < t.X1 and z >= t.Z0 and z < t.Z1 then t else nil
+end
+Relieve.en = en
 local function nivel(x: number, z: number): number
-	local k, i = (x - X0) // LADO, (z - Z0) // LADO
-	if k >= 0 and k < NX and i >= 0 and i < NZ then
-		return buffer.readi8(niveles, i * NX + k)
-	end
-	return 0
+	local t = en(x, z)
+	return if t then buffer.readi8(t.niveles, (z - t.Z0) // t.Lado * t.NX + (x - t.X0) // t.Lado) else 0
 end
 Relieve.nivel = nivel
 
--- Qué hay en el suelo (ver Datos.Filas). nil: ahí no es la selva.
+-- Qué hay en el suelo (ver Filas en los datos). nil: ahí no hay terreno.
 function Relieve.letra(x: number, z: number): string?
-	local k, i = (x - X0) // LADO, (z - Z0) // LADO
-	if k >= 0 and k < NX and i >= 0 and i < NZ then
-		return string.sub(Relieve.Filas[i + 1], k + 1, k + 1)
+	local t = en(x, z)
+	if t then
+		local k = (x - t.X0) // t.Lado + 1
+		return string.sub(t.Filas[(z - t.Z0) // t.Lado + 1], k, k)
 	end
 	return nil
 end
 
--- Qué tan alto va el camino en ese puente. nil: ahí no hay puente.
-local P = Relieve.PUENTE
-local function puente(x: number, z: number): number?
-	for _, p in Relieve.Puentes do
-		local dx, dz = math.abs(x - p[1]), math.abs(z - p[2])
-		local va, lado = if p[3] == "x" then dx else dz, if p[3] == "x" then dz else dx
-		if va < P.Largo and lado <= P.Ancho then
-			return P.Alto * math.min(1, (P.Largo - va) / (P.Largo - P.Medio))
+-- Qué tan alto va el camino si ahí hay un puente (o una costra firme en la lava). nil: no hay.
+local COSTRA: { [string]: number } = { CostraA = 2.6, CostraB = 3.8 } -- hasta dónde se pisa, desde su centro
+local function puente(t: Terreno, x: number, z: number): number?
+	for _, p in t.Puentes do
+		local dx, dz = x - p.x, z - p.z
+		local va, lado = math.abs(dx * p.sen + dz * p.cos), math.abs(dx * p.cos - dz * p.sen)
+		if va < p.largo and lado <= p.ancho then
+			return p.alto * math.min(1, (p.largo - va) / (p.largo - p.medio))
+		end
+	end
+	for _, c in t.Costras do
+		if (x - c.x) ^ 2 + (z - c.z) ^ 2 < (COSTRA[c.que] * c.talla) ^ 2 then
+			return 0
 		end
 	end
 	return nil
@@ -84,14 +112,18 @@ end
 
 -- A qué altura pisas.
 local function piso(x: number, z: number): number
-	if x < X0 or x >= X0 + NX * LADO or z < Z0 or z >= Z0 + NZ * LADO then
-		return 0
-	end
-	return puente(x, z) or nivel(x, z) * 2
+	local t = en(x, z)
+	return if t then puente(t, x, z) or nivel(x, z) * 2 else 0
 end
 Relieve.piso = piso
+local function hundido(t: Terreno, x: number, z: number): boolean
+	return en(x, z) == t and nivel(x, z) < 0 and puente(t, x, z) == nil
+end
 function Relieve.agua(x: number, z: number): boolean
-	return nivel(x, z) < 0 and puente(x, z) == nil
+	return hundido(SELVA, x, z)
+end
+function Relieve.lava(x: number, z: number): boolean
+	return hundido(ROJA, x, z)
 end
 -- Lo que se ve del suelo: en el río, la superficie y no el fondo. A esa altura van las marcas de los golpes.
 function Relieve.tapa(x: number, z: number): number
@@ -100,8 +132,8 @@ end
 -- Lo más alto que hay a esa distancia: un aviso tendido ahí se ve completo, no lo tapa ningún escalón.
 function Relieve.cima(x: number, z: number, radio: number): number
 	local alto = Relieve.tapa(x, z)
-	if x + radio < X0 or x - radio >= X0 + NX * LADO or z + radio < Z0 or z - radio >= Z0 + NZ * LADO then
-		return alto
+	if z - radio >= SELVA.Z1 and z + radio < ROJA.Z0 or math.abs(x) - radio >= SELVA.X1 then
+		return alto -- lejos de los dos terrenos
 	end
 	for vuelta = 1, 2 do
 		for i = 0, 7 do

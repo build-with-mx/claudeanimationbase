@@ -14,8 +14,13 @@ end
 local n, cuenta = 400000, {}
 for _ = 1, n do local r = Botin.sortear("JefePiedra", math.random()) cuenta[r] = (cuenta[r] or 0) + 1 end
 local bien = cuenta[1] == nil
-for i = 2, 8 do bien = bien and math.abs((cuenta[i] or 0) / n * 100 - Botin.Tablas.JefePiedra[i]) < 0.25 end
-revisar("Lo que sale coincide con los porcentajes mostrados (400 mil sorteos)", bien)
+local salio = {}
+for i = 2, 8 do
+	local p, r = Botin.Tablas.JefePiedra[i] / 100, (cuenta[i] or 0) / n
+	bien = bien and math.abs(r - p) < 5 * math.sqrt(p * (1 - p) / n) -- cinco desviaciones: por pura suerte fallaría una vez en 250 mil
+	table.insert(salio, string.format("%.3f de %.3f", r * 100, p * 100))
+end
+revisar("Lo que sale coincide con los porcentajes mostrados (400 mil sorteos)", bien, table.concat(salio, " · "))
 revisar("Sorteo en los extremos", Botin.sortear("Infernal", 0) == 2 and Botin.sortear("Comun", 0.99999999) == 8)
 local total = 0
 for f, x in Hab.Familias do
@@ -97,7 +102,7 @@ for _, p in puntos do
 	end
 end
 revisar("Nada tapa apariciones, cofres ni enemigos", #mal == 0, table.concat(mal, "; "))
-revisar("Piezas del mapa razonables para celular", partes < 4700, partes)
+revisar("Piezas del mapa razonables para celular", partes < 5100, partes) -- con 4633, en un celular de verdad: 59 cuadros por segundo
 
 -- pantalla: entra un jugador y abre todas las pestañas
 local j = M.entrar("Ana")

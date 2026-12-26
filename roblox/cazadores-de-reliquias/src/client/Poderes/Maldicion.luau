@@ -68,7 +68,8 @@ Maldicion.ataques = {
 		sonido("soplo", d.pos, 1.5, 0.6)
 		sonido("huesos", d.pos, 1.5, 0.5)
 	end,
-	-- Plaga de arena: el sello se enciende, se levanta el tornado con sus escarabajos y en cada golpe una mano de momia sale a sujetar
+	-- Plaga de arena: el sello se enciende, se levanta el tornado con sus escarabajos y dos manos de momia, enormes, salen a los lados: con cada
+	-- golpe aprietan, y con el último aplastan
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local golpes, cada = 5, 0.3
@@ -81,13 +82,21 @@ Maldicion.ataques = {
 		task.wait(0.22)
 		local alto = 28 + d.rework * 1.5
 		tornado(s, alto, dura + 0.1, nil, 0.72)
-		E.muralla(s, d.dir, r * 1.15, 15 + d.rework, 5, dura + 0.4) -- la lumbre verde los encierra por detrás
-		local desde, n, fase = os.clock(), 2 + d.rework, azar:NextNumber(0, 6)
-		for i = 1, n do -- remolinos chicos que le dan la vuelta
-			tornado(s, alto * 0.44, dura, function()
-				local a = fase + i / n * math.pi * 2 + (os.clock() - desde) * 2.6
-				return Vfx.suelo(s + V(math.cos(a), 0, math.sin(a)) * r * 0.78) + ARRIBA * 0.4
-			end)
+		E.muralla(s + d.dir * 4, d.dir, r * 1.35, 21 + d.rework * 1.5, 5, dura + 0.4) -- la lumbre verde los encierra por detrás
+		local lado, vive = derecha(d.dir), cada * golpes + 0.3
+		for x = -1, 1, 2 do
+			local base = Vfx.suelo(s + lado * x * (r * 0.95 + 2) - d.dir * 3)
+			local mira = (lado * x * 0.3 - d.dir).Unit -- enseña la palma con los dedos abiertos, y se ladea hacia el centro para apretar
+			Vfx.mueve("ManoMomia", vive, function(f: number)
+				local t = f * vive
+				local sale = 1 - math.min(1, t / 0.18)
+				local aprieta = math.max(0, 1 - ((t - 0.08) % cada) / cada * 1.7) * (if t < 0.08 then 0 else 1)
+				local cierra = math.clamp((t - cada * (golpes - 1) - 0.12) / 0.14, 0, 1)
+				local p = base - lado * x * (aprieta * 1.6 + cierra * r * 0.5) - ARRIBA * (18 * sale * sale + math.max(0, f - 0.9) * 90)
+				return CFrame.new(p) * CFrame.fromAxisAngle(d.dir, -x * (0.1 + aprieta * 0.26 * (1 - cierra) + cierra * 0.16)) * CFrame.lookAlong(Vector3.zero, mira), 1.75 + d.rework * 0.12
+			end, { color = d.color })
+			E.columna(base, 13, 0.7) -- sale entre lumbre
+			arena(base, 5, 5)
 		end
 		E.huella(s, r * 0.9, dura + 1)
 		Vfx.vuelan({ "EscarabajoOro" }, s + ARRIBA * 3, 5 + d.rework * 2, r * 1.3, 1.1, 1.3, { color = d.color2, cae = 24 }) -- los escarabajos salen disparados
@@ -98,8 +107,6 @@ Maldicion.ataques = {
 			local a = giro + golpe * 2.4
 			local fuera = V(math.cos(a), 0, math.sin(a))
 			E.columna(s + fuera * r * 0.62, 11 + d.rework * 1.5, 0.8)
-			-- del otro lado sale una mano esculpida, con la palma hacia el centro
-			Vfx.brota("ManoMomia", CFrame.lookAlong(Vfx.suelo(s - fuera * r * 0.7), fuera), 0.95 + d.rework * 0.1, { entra = 0.12, queda = 0.6, calor = 0, sale = "hunde", color = d.color })
 			if d.rework >= 2 then
 				E.columna(s - fuera * r * 0.62, 11, 0.8)
 			end

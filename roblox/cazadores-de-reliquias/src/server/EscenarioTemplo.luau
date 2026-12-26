@@ -157,7 +157,8 @@ local function losas(x0: number, x1: number, z0: number, z1: number)
 end
 
 local function piso()
-	pieza("Agua", Vector3.new(184, 3, 180), base * CFrame.new(0, -1.5, -10), AGUA, Enum.Material.Glass) -- a media altura entre el pasto y el camino
+	local agua = pieza("Agua", Vector3.new(184, 3, 180), base * CFrame.new(0, -1.5, -10), AGUA, Enum.Material.SmoothPlastic) -- a media altura entre el pasto y el camino
+	Obra.mosaico(agua, "Agua")
 	losas(-11, 11, 26, 92) -- avenida: de la puerta a la plataforma…
 	losas(-11, 11, -78, -26) -- …y de ahí al rostro
 	for _, s in { -1, 1 } do
@@ -262,7 +263,10 @@ local function cascada(s: number)
 	local esquina = riscos(base, s, { { 22, 40 - s * 5, 14, 74, 20 - s * 2.5, -90, 0, -10, 0 }, { 24, 26, 14, 92, 13, -86, 0, -20, 0 } })
 	cuelga(esquina[1], { { s * 0.5, 1.8, 14 }, { s * -0.2, 1.3, 9 } })
 	for _, q in { { -2.4, alto + 1, 1, 21, 3.6, 8 }, { 6.6, alto - 1, 0.9, 21, 3.2, 3 }, { -4, 21.5, 6.5, 0, 8, 6.5 }, { 2.4, 21.5, 6.3, 0, 7.8, 5 }, { 7.4, 21.4, 6.2, 0, 7.2, 2.6 } } do
-		Obra.caida("Cascada", cf * Vector3.new(s * q[1], q[2], q[3]), cf * Vector3.new(s * q[1], q[4], q[5]), q[6], ESPUMA, 0.3, 2)
+		local a, b = cf * Vector3.new(s * q[1], q[2], q[3]), cf * Vector3.new(s * q[1], q[4], q[5])
+		local medio = a:Lerp(b, 0.5)
+		local cortina = pieza("Cascada", Vector3.new(q[6], (a - b).Magnitude, 0.5), CFrame.lookAt(medio, medio - cf.LookVector, a - b), ESPUMA, Enum.Material.SmoothPlastic)
+		Obra.mosaico(ligera(cortina), "AguaCae")
 	end
 	mata(s * 78, 39 - s * 5, -84, 15, 5)
 	mata(s * 66, 21, -80, 9, 4)

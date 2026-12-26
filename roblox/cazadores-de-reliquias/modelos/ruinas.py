@@ -1563,8 +1563,9 @@ def estandarte():
     r = L.r
     G = L.gemelo()
     L.cj(-9, 0, -6, 9, 4, 6), L.cj(-6, 4, -5, 6, 8, 5)  # piedras del pie
-    L.cj(-2, 0, -1, 2, 104, 3, "tronco")
-    L.cj(-3, 104, -2, 3, 108, 4, "oro"), L.cj(-1, 108, 0, 1, 112, 2, "oro")
+    L.cj(-2, 0, -1, 2, 101, 3, "tronco")
+    for y, w in ((99, 3), (101, 2), (102, 4), (104, 5), (106, 4), (108, 2), (110, 1)):  # punta de lanza: con un tope y una perilla parecía cruz
+        L.cj(-w, y, -1, w, min(y + 2, 112), 3, "oro")
     L.cj(-19, 94, -1, 19, 97, 2, "tronco")  # travesaño
     L.cj(-20, 93, -1, -18, 98, 2, "oro"), L.cj(18, 93, -1, 20, 98, 2, "oro")
     L.cj(-16, 40, -1, 16, 94, 1, "lona")  # tela
