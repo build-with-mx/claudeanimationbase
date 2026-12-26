@@ -16,6 +16,7 @@ Con `--corto` sólo se escribe lo que falló; con `--todo`, todo lo que imprima 
 Necesita el `luau` que descarga herramientas/revisar.sh. No sustituye probar en Studio.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -104,7 +105,10 @@ def main() -> None:
         tareas += [(p, p.stem + (f" ({', '.join(q.values())})" if q else ""), datos | q) for q in partes]
     # las más largas primero, para que las que van en paralelo terminen casi a la vez
     reloj = destino / f"duracion-{juego.name}.json"
-    dura = json.loads(reloj.read_text()) if reloj.exists() else {}
+    try:
+        dura = json.loads(reloj.read_text())
+    except (OSError, ValueError):  # no está, o justo la está escribiendo otra tanda
+        dura = {}
     tareas.sort(key=lambda x: -dura.get(x[1], 1e9))
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -137,7 +141,9 @@ def main() -> None:
                     lineas = [] if ok else [x for x in lineas if not x.startswith("ok ")]
                 print("\n".join([f"{'✅' if ok else '❌'} {nombre}", *("   " + (x if todo else x[:600]) for x in (lineas if todo else lineas[:90]))]), flush=True)
                 mal += not ok
-    reloj.write_text(json.dumps(dura))
+    aparte = reloj.with_suffix(f".{os.getpid()}")
+    aparte.write_text(json.dumps(dura))
+    aparte.replace(reloj)
     if vista and not mal:
         subprocess.run(["node", str(AQUI / "vista.mjs"), str(destino), *[p.stem for p in pruebas]], check=True)
     sys.exit(1 if mal else 0)

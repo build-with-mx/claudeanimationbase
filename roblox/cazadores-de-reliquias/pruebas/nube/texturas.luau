@@ -32,7 +32,7 @@ for tipo, paquete in ReplicatedStorage:WaitForChild("Texturas"):GetAttributes() 
 	assert(not vistos[paquete], `{tipo} y {vistos[paquete]} traen la misma textura: es la de relleno de Roblox`)
 	vistos[paquete] = tipo
 end
-local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos")
+local cuerpos, imagenes = ReplicatedStorage:WaitForChild("Cuerpos"), ReplicatedStorage:WaitForChild("Imagenes")
 for _, m in cuerpos:GetChildren() do
 	local piel = m:FindFirstChildWhichIsA("SurfaceAppearance", true)
 	if piel then
@@ -41,6 +41,12 @@ for _, m in cuerpos:GetChildren() do
 			table.insert(faltan, m.Name)
 		end
 		assert(piel:HasTag("Piel_" .. m.Name), `{m.Name}: su textura no dice de quién es (así la vuelve a pedir el celular si falla)`)
+		assert(imagenes:GetAttribute("Piel" .. m.Name), `{m.Name}: falta su imagen suelta, la que se ve mientras llega el paquete`)
+	end
+	for _, p in m:GetDescendants() do -- las piezas del tamaño de media zona (el río) no se simplifican de lejos; eso sólo se puede dejar puesto al prepararlas
+		if p:IsA("MeshPart") and math.max(p.Size.X, p.Size.Z) > 150 then
+			assert(p.RenderFidelity == Enum.RenderFidelity.Precise, `{m.Name}.{p.Name}: de lejos se va a deformar (hornear.py)`)
+		end
 	end
 end
 assert(#faltan == 0, "sin textura preparada: " .. table.concat(faltan, ", "))

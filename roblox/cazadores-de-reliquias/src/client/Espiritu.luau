@@ -10,7 +10,6 @@ local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Jefes = require(Cliente:WaitForChild("Jefes"))
 local Marioneta = require(Cliente:WaitForChild("Marioneta"))
 local Paisaje = require(Cliente:WaitForChild("Paisaje"))
-local Pieles = require(Cliente:WaitForChild("Pieles"))
 local Pixel = require(Cliente:WaitForChild("Pixel"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 
@@ -194,7 +193,7 @@ function Espiritu.pide(tipo: string)
 		local m = Paisaje.recibir(tipo)
 		if m then
 			pcall(function()
-				ContentProvider:PreloadAsync({ m, Pieles.paquete(tipo) } :: { any })
+				ContentProvider:PreloadAsync({ m })
 			end)
 		end
 	end)

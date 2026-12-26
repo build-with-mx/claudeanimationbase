@@ -174,9 +174,6 @@ local function correr(poner: Poner, que: string, cf: CFrame, ritmo: number): boo
 		end
 		for _, p in puestas do
 			p.Transparency = if i == 1 then 0 else 1
-			if p:IsA("MeshPart") then
-				p.RenderFidelity = Enum.RenderFidelity.Precise -- mide como media selva: visto de lejos, Roblox lo simplificaría y el agua se saldría de su cauce
-			end
 		end
 		cuadros[i] = puestas
 	end

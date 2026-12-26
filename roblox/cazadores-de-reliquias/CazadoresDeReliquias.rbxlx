@@ -24023,6 +24023,7 @@ local Pieles = require(script.Parent:WaitForChild("Pieles"))
 
 local Carga = {}
 local PESO: { [string]: number } = { cuerpo = 0.1, pantalla = 0.15, mundo = 0.5, pieles = 0.25 } -- suman 1
+local A_LA_VISTA = { "Ruinas", "Riscos", "Plantas", "Aldea", "Armas" } -- lo que rodea a quien va llegando
 
 function Carga.iniciar(teclas: InputContext)
 	local yo = Players.LocalPlayer
@@ -24072,26 +24073,20 @@ function Carga.iniciar(teclas: InputContext)
 			listo[que] = 1
 		end)
 	end
-	local pantalla, pieles = {}, {}
+	local pantalla = {}
 	for _, nombre in { "UiHud", "Iconos", "UiPiezas" } do
 		local id = Imagenes.de(nombre)
 		if id then
 			table.insert(pantalla, id)
 		end
 	end
-	for _, tipo in { "Ruinas", "Riscos", "Plantas", "Selva", "Armas" } do
-		local id = Pieles.paquete(tipo)
-		if id then
-			table.insert(pieles, id)
-		end
-	end
 	pedir("pantalla", pantalla)
-	pedir("pieles", pieles)
 	task.spawn(function()
 		while viva do
 			local c = yo.Character
 			listo.cuerpo = if c and c:FindFirstChild("HumanoidRootPart") then 1 else 0
 			listo.mundo = Paisaje.vestido()
+			listo.pieles = listo.mundo * Pieles.vestidas(A_LA_VISTA) -- Roblox pide cada textura al dibujar su primera pieza
 			local va = 0
 			for que, peso in PESO do
 				va += peso * listo[que]
@@ -31512,7 +31507,6 @@ local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Jefes = require(Cliente:WaitForChild("Jefes"))
 local Marioneta = require(Cliente:WaitForChild("Marioneta"))
 local Paisaje = require(Cliente:WaitForChild("Paisaje"))
-local Pieles = require(Cliente:WaitForChild("Pieles"))
 local Pixel = require(Cliente:WaitForChild("Pixel"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 
@@ -31696,7 +31690,7 @@ function Espiritu.pide(tipo: string)
 		local m = Paisaje.recibir(tipo)
 		if m then
 			pcall(function()
-				ContentProvider:PreloadAsync({ m, Pieles.paquete(tipo) } :: { any })
+				ContentProvider:PreloadAsync({ m })
 			end)
 		end
 	end)
@@ -57788,30 +57782,42 @@ end
 
 return Paisaje
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000B7"><Properties><string name="Name">Pieles</string><ProtectedString name="Source"><![CDATA[--!strict
--- La textura de cada modelo esculpido viaja en un paquete, y a veces no llega a la primera (Roblox tarda horas en repartir los nuevos).
--- La pieza que se dibujó sin él se queda lisa aunque el paquete llegue después: así salieron un casco, una capa y los arbustos en una
--- partida real. Aquí, cuando uno falla, sus piezas usan mientras tanto su imagen suelta (un poco menos nítida), el paquete se vuelve
--- a pedir, y en cuanto llega se les pone la buena.
+-- La textura de cada modelo esculpido viaja en un paquete que Roblox prepara para cada clase de aparato la primera vez que uno la dibuja, y
+-- tarda horas: quien estrena algo se queda sin ella, y la pieza que se dibujó sin él se queda lisa aunque el paquete llegue después (así
+-- salieron un casco, una capa y los arbustos en una partida real). Aquí, cuando uno falla, sus piezas usan mientras tanto su imagen suelta,
+-- y en cuanto llega se les pone la buena.
+-- Ojo: un paquete NO se pide con PreloadAsync. Lo dice la documentación y se vio en una partida real: cada uno que se pidió así se dio por
+-- perdido, aunque antes se viera bien. Sólo lo pide Roblox, al dibujar una pieza que lo lleve (por eso `asomar`).
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local LogService = game:GetService("LogService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
 
 local Pieles = {}
 
 local ESPERA = "PielEnEspera" -- la carpeta donde aguarda la textura buena de una pieza
 local VUELTAS = 3 -- si aun habiendo llegado vuelve a fallar tantas veces, se queda con la suelta
-type Modelo = { paquete: string, falta: boolean, vueltas: number, trabajando: boolean, pidiendo: boolean, oye: RBXScriptConnection? }
+local REINTENTOS = { 3, 90, 300 } -- cuánto se espera para volver a asomar una que falló
+type Modelo = { paquete: string, falta: boolean, vueltas: number, trabajando: boolean, insistiendo: boolean, oye: RBXScriptConnection? }
 local modelos: { [string]: Modelo } = {}
+local moldes: Instance? = nil
 
-local function soltar(piel: Instance)
+local function estado(m: Modelo): Enum.AssetFetchStatus
+	return ContentProvider:GetAssetFetchStatus(m.paquete)
+end
+
+-- La imagen suelta no se puede dibujar sin suavizar, así que se usa una agrandada (`Piel<Tipo>`, la sube herramientas/modelos.py): con los
+-- cuadritos más grandes que el difuminado, sigue viéndose como pixel art.
+local function soltar(piel: Instance, tipo: string)
 	local p = piel.Parent
 	if piel:IsA("SurfaceAppearance") and p and p:IsA("MeshPart") then
 		local f = Instance.new("Folder")
 		f.Name = ESPERA
 		f.Parent = p
-		p.TextureContent = piel.ColorMapContent
+		local nitida = Imagenes.de("Piel" .. tipo)
+		p.TextureContent = if nitida then Content.fromUri(nitida) else piel.ColorMapContent
 		piel.Parent = f
 	end
 end
@@ -57824,6 +57830,13 @@ local function regresar(piel: Instance)
 		f:Destroy()
 	end
 end
+local function vestir(piel: Instance, tipo: string, falta: boolean)
+	if falta then
+		soltar(piel, tipo)
+	else
+		regresar(piel)
+	end
+end
 
 -- Deja todas las piezas de ese modelo como tocan ahora, de a pocas por cuadro. Los moldes no se tocan: son del servidor.
 local function acomodar(tipo: string, m: Modelo)
@@ -57832,20 +57845,47 @@ local function acomodar(tipo: string, m: Modelo)
 	end
 	m.trabajando = true
 	task.spawn(function()
-		local como: boolean
+		local falta: boolean
 		repeat
-			como = m.falta
+			falta = m.falta
 			for i, x in CollectionService:GetTagged("Piel_" .. tipo) do
 				if not x:IsDescendantOf(ReplicatedStorage) then
-					(if como then soltar else regresar)(x)
+					vestir(x, tipo, falta)
 				end
 				if i % 60 == 0 then
 					task.wait()
 				end
 			end
-		until como == m.falta
+		until falta == m.falta
 		m.trabajando = false
 	end)
+end
+
+-- Dibuja un momento, enterrada bajo el refugio, una pieza de ese modelo con su textura buena, para que Roblox pida el paquete.
+local function asomar(tipo: string)
+	local molde = moldes and moldes:FindFirstChild(tipo)
+	local piel = molde and molde:FindFirstChildWhichIsA("SurfaceAppearance", true)
+	local p = piel and piel.Parent
+	if not piel or not p or not p:IsA("MeshPart") then
+		return
+	end
+	local muestra = p:Clone()
+	muestra:ClearAllChildren()
+	muestra.Name = "Muestra" .. tipo
+	muestra.Size = Vector3.one
+	muestra.CFrame = CFrame.new(0, -60, 0)
+	muestra.Anchored = true
+	muestra.CanCollide = false
+	muestra.CanTouch = false
+	muestra.CanQuery = false
+	muestra.CastShadow = false
+	muestra.Transparency = 0
+	local suya = piel:Clone()
+	suya:RemoveTag("Piel_" .. tipo) -- que nadie se la cambie por la suelta
+	suya.Parent = muestra
+	muestra.Parent = workspace
+	task.wait(3)
+	muestra:Destroy()
 end
 
 local function llego(tipo: string, m: Modelo)
@@ -57863,35 +57903,46 @@ local function fallo(tipo: string, m: Modelo)
 	if not m.oye then -- las que se pongan mientras tanto
 		m.oye = CollectionService:GetInstanceAddedSignal("Piel_" .. tipo):Connect(function(x)
 			task.defer(function()
-				(if m.falta then soltar else regresar)(x)
+				vestir(x, tipo, m.falta)
 			end)
 		end)
 	end
 	acomodar(tipo, m)
-	if m.vueltas > VUELTAS or m.pidiendo then
+	if m.vueltas > VUELTAS or m.insistiendo then
 		return
 	end
-	m.pidiendo = true
+	m.insistiendo = true
 	task.spawn(function()
-		local espera = 2
-		while m.falta do
+		for _, espera in REINTENTOS do
 			task.wait(espera)
-			espera = math.min(espera * 2, 60)
-			pcall(function()
-				ContentProvider:PreloadAsync({ m.paquete :: any })
-			end)
-			if ContentProvider:GetAssetFetchStatus(m.paquete) == Enum.AssetFetchStatus.Success then
+			if m.falta and estado(m) ~= Enum.AssetFetchStatus.Success then
+				asomar(tipo)
+			end
+			if m.falta and estado(m) == Enum.AssetFetchStatus.Success then
 				llego(tipo, m)
 			end
+			if not m.falta then
+				break
+			end
 		end
-		m.pidiendo = false
+		m.insistiendo = false
 	end)
 end
 
--- El paquete de texturas de un modelo, para pedirlo antes de usarlo.
-function Pieles.paquete(tipo: string): string?
-	local m = modelos[tipo]
-	return if m then m.paquete else nil
+-- De esos modelos, qué parte de los que ya se están dibujando tiene su textura (o ya se supo que hoy no llega).
+function Pieles.vestidas(tipos: { string }): number
+	local van, de = 0, 0
+	for _, tipo in tipos do
+		local m = modelos[tipo]
+		local va = if m then estado(m) else Enum.AssetFetchStatus.None
+		if va ~= Enum.AssetFetchStatus.None then
+			de += 1
+			if va ~= Enum.AssetFetchStatus.Loading then
+				van += 1
+			end
+		end
+	end
+	return if de == 0 then 1 else van / de
 end
 -- Los modelos cuyas piezas andan ahora con su imagen suelta.
 function Pieles.sueltas(): { string }
@@ -57905,19 +57956,16 @@ function Pieles.sueltas(): { string }
 	return r
 end
 
--- Roblox prepara cada paquete para cada clase de aparato la primera vez que uno lo pide, y tarda horas: por eso el primero en ver algo
--- nuevo lo ve con su imagen suelta. Quien hizo el juego los pide todos al entrar, de uno en uno, y a los demás ya les tocan listos.
+-- Quien hizo el juego asoma de a poco todo lo que todavía no ha visto: así Roblox lo va preparando y a los demás ya les toca listo.
 local function adelantar()
-	task.wait(25)
+	task.wait(45)
 	if not Players.LocalPlayer:GetAttribute("Prueba") then
 		return
 	end
-	for _, m in modelos do
-		if ContentProvider:GetAssetFetchStatus(m.paquete) == Enum.AssetFetchStatus.None then
-			pcall(function()
-				ContentProvider:PreloadAsync({ m.paquete :: any })
-			end)
-			task.wait(0.5)
+	for tipo, m in modelos do
+		if estado(m) == Enum.AssetFetchStatus.None then
+			task.spawn(asomar, tipo)
+			task.wait(2)
 		end
 	end
 end
@@ -57926,39 +57974,53 @@ end
 function Pieles.iniciar(lista: Instance)
 	for tipo, paquete in lista:GetAttributes() do
 		if type(paquete) == "string" and not string.find(tipo, "^Material_") then
-			local m: Modelo = { paquete = paquete, falta = false, vueltas = 0, trabajando = false, pidiendo = false, oye = nil }
+			local m: Modelo = { paquete = paquete, falta = false, vueltas = 0, trabajando = false, insistiendo = false, oye = nil }
 			modelos[tipo] = m
-			local function mirar(estado: Enum.AssetFetchStatus)
-				if estado == Enum.AssetFetchStatus.Failure or estado == Enum.AssetFetchStatus.TimedOut then
+			local function mirar(va: Enum.AssetFetchStatus)
+				if va == Enum.AssetFetchStatus.Failure or va == Enum.AssetFetchStatus.TimedOut then
 					fallo(tipo, m)
-				elseif estado == Enum.AssetFetchStatus.Success and m.vueltas <= VUELTAS then
+				elseif va == Enum.AssetFetchStatus.Success and m.vueltas <= VUELTAS then
 					llego(tipo, m)
 				end
 			end
 			ContentProvider:GetAssetFetchStatusChangedSignal(paquete):Connect(mirar)
-			mirar(ContentProvider:GetAssetFetchStatus(paquete))
+			mirar(estado(m))
 		end
 	end
-	task.spawn(adelantar)
 	local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos", 60)
 	if not cuerpos then
 		return
 	end
-	local moldes: Instance = cuerpos
+	moldes = cuerpos
+	task.spawn(adelantar)
 	-- «Failed to load Workspace.Fulano.Equipo.CascoDragon.SurfaceAppearance. PBR textures may not be visible in game.»
 	local function leer(aviso: string)
 		local camino = string.match(aviso, "^Failed to load (.+)%.SurfaceAppearance%. PBR")
 		if not camino then
 			return
 		end
-		local suyo = string.match(camino, "Cuerpo(%w+)%.") -- los cuerpos dicen de quién son; lo demás se busca por el nombre de la pieza
-		local pieza = string.match(camino, "([^%.]+)$") or ""
-		for tipo, m in modelos do
-			local molde = moldes:FindFirstChild(tipo)
-			if tipo == suyo or (not (suyo and modelos[suyo]) and molde and molde:FindFirstChild(pieza, true)) then
-				fallo(tipo, m)
+		local suyo, pieza = "", ""
+		for nombre in string.gmatch(camino, "[^%.]+") do -- los cuerpos dicen de quién son: «CuerpoMomia.Head», «Herrera.Head», «Equipo.CascoDragon»
+			local tipo = string.match(nombre, "^Cuerpo(%w+)$") or nombre
+			if modelos[tipo] then
+				suyo = tipo
+			end
+			pieza = nombre
+		end
+		if suyo == "" then -- lo demás se busca por el nombre de la pieza, si nada más uno la tiene
+			local cuantos = 0
+			for tipo in modelos do
+				local molde = cuerpos:FindFirstChild(tipo)
+				if molde and molde:FindFirstChild(pieza, true) then
+					cuantos += 1
+					suyo = tipo
+				end
+			end
+			if cuantos ~= 1 then
+				return
 			end
 		end
+		fallo(suyo, modelos[suyo])
 	end
 	LogService.MessageOut:Connect(leer)
 	for _, x in LogService:GetLogHistory() do
@@ -66177,9 +66239,6 @@ local function correr(poner: Poner, que: string, cf: CFrame, ritmo: number): boo
 		end
 		for _, p in puestas do
 			p.Transparency = if i == 1 then 0 else 1
-			if p:IsA("MeshPart") then
-				p.RenderFidelity = Enum.RenderFidelity.Precise -- mide como media selva: visto de lejos, Roblox lo simplificaría y el agua se saldría de su cauce
-			end
 		end
 		cuadros[i] = puestas
 	end

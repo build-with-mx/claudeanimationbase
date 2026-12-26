@@ -93,6 +93,11 @@ local function trabajar()
 					x.ResampleMode = Enum.ResamplerMode.Pixelated
 				end
 			end
+			for _, x in caja:GetDescendants() do
+				if x:IsA("MeshPart") and math.max(x.Size.X, x.Size.Z) > 150 then
+					x.RenderFidelity = Enum.RenderFidelity.Precise -- visto de lejos, Roblox simplificaría un río y se saldría de su cauce; el juego no puede cambiarlo
+				end
+			end
 			local id = publicar(caja, d.nombre)
 			local nuevo = insistir(function() return Insert:LoadAsset(id) end)
 			local l = pieles(nuevo)

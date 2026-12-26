@@ -483,7 +483,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |
 | `src/client/Musica.luau` | Toca las canciones: las mezcla al cambiar de lugar y salta a la parte furiosa sin que se note el corte |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
-| `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté. A quien hizo el juego le pide todas al entrar: Roblox tarda horas en preparar cada una la primera vez que la pide un tipo de aparato, así que después de publicar modelos nuevos conviene entrar un minuto desde un celular y desde una computadora |
+| `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone mientras tanto su imagen suelta (`Piel<Tipo>`, agrandada para que no salga borrosa). Roblox tarda horas en preparar cada textura la primera vez que un tipo de aparato la dibuja, así que quien hizo el juego asoma al entrar, enterrada, una pieza de cada modelo que no ha visto. Nunca se piden con `PreloadAsync`: no sabe de paquetes y los da por perdidos |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Rastro.luau` | «Guíame»: busca el camino y pinta las flechas de luz del piso |
 | `src/client/Sellos.luau` | La Puerta de los Ocho Sellos y sus estelas: enciende las de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
@@ -512,7 +512,7 @@ Y en Roblox de verdad, con la llave guardada en el entorno de Claude (la primera
 ```bash
 python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y prueba en un servidor real; si falla, regresa la última buena
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
-python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mallas [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
+python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mallas [Tipo …]    # sube modelos propios (.glb) con su imagen agrandada y escribe sus medidas
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias .herramientas/baldosas [Slate …]  # sube las texturas del mapa
 python3 herramientas/hornear.py roblox/cazadores-de-reliquias        # SIEMPRE después de subir modelos: sin esto, en los celulares salen lisos
 python3 herramientas/imagenes.py roblox/cazadores-de-reliquias .herramientas/imagenes [Llama …]  # sube cielos y partículas

@@ -6,17 +6,24 @@
 Por cada `<Tipo>.glb` + `<Tipo>.json`:
   1. lo sube a la cuenta dueña del juego, sólo si cambió desde la última vez (Roblox no deja corregir un .glb ya subido:
      cada cambio es un modelo nuevo, así que conviene subir cuando ya quedó);
-  2. escribe `src/server/Fichas/<Tipo>.luau`: qué pieza cuelga de cuál, dónde gira y en qué fase se ve.
+  2. sube también su imagen de color, agrandada sin suavizar: es la que se ve en un aparato mientras Roblox le prepara el paquete de
+     textura bueno (tarda horas la primera vez), y a su tamaño saldría borrosa. En el juego se llama `Piel<Tipo>`;
+  3. escribe `src/server/Fichas/<Tipo>.luau`: qué pieza cuelga de cuál, dónde gira y en qué fase se ve.
 
 Los números de los modelos se guardan en .herramientas/nube/<juego>.json, que no va a git; `nube.py publicar` se los pone
-al archivo que sube. Usa la misma llave que nube.py, con el permiso `assets` (leer y escribir).
+al archivo que sube. Usa la misma llave que nube.py, con el permiso `assets` (leer y escribir). Para las imágenes pide Pillow.
 """
 
 import hashlib
+import io
 import json
+import struct
 import subprocess
 import sys
+import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -24,6 +31,9 @@ from nube import BASE, PAUSA, Falla, Juego, exigir, pedir  # noqa: E402
 
 
 TIPOS = {"Model": "model/gltf-binary", "Image": "image/png", "Audio": "audio/ogg"}
+A_LA_VEZ = 3
+INTENTOS = 4
+LADO, VECES = 2048, 4  # la imagen agrandada: cuántas veces, sin pasar de ese lado
 
 
 def subir(juego: Juego, archivo: Path, nombre: str, clase: str = "Model") -> int:
@@ -51,6 +61,35 @@ def subir(juego: Juego, archivo: Path, nombre: str, clase: str = "Model") -> int
             print(f"  {nombre}: subido ({estado})")
             return int(p["assetId"])
     raise Falla(f"{archivo.name}: Roblox no terminó de procesarlo")
+
+
+def insistir(juego: Juego, archivo: Path, nombre: str, clase: str) -> int:
+    """Como `subir`, pero si Roblox pide ir más despacio espera y vuelve a intentar."""
+    for intento in range(1, INTENTOS + 1):
+        try:
+            return subir(juego, archivo, nombre, clase)
+        except Falla as e:
+            if intento == INTENTOS or " 429 " not in f"{e} ":
+                raise
+            time.sleep(15 * intento)
+    raise Falla("no se pudo")
+
+
+def agrandada(archivo: Path, destino: Path) -> Path:
+    """La imagen de color de un .glb, agrandada cuadrito por cuadrito."""
+    from PIL import Image
+
+    b = archivo.read_bytes()
+    n = struct.unpack("<I", b[12:16])[0]
+    d, datos = json.loads(b[20 : 20 + n]), b[28 + n :]
+    cual = d["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+    v = d["bufferViews"][d["images"][d["textures"][cual]["source"]]["bufferView"]]
+    desde = v.get("byteOffset", 0)
+    im = Image.open(io.BytesIO(datos[desde : desde + v["byteLength"]])).convert("RGB")
+    veces = max(1, min(VECES, LADO // max(im.size)))
+    sale = destino / f"Piel{archivo.stem}.png"
+    im.resize((im.width * veces, im.height * veces), Image.NEAREST).save(sale, optimize=True)
+    return sale
 
 
 def num(x: float) -> str:
@@ -94,7 +133,7 @@ def main() -> None:
         sys.exit(__doc__)
     juego, carpeta, tipos = Juego(sys.argv[1], None), Path(sys.argv[2]), sys.argv[3:]
     destino = juego.carpeta / "src/server/Fichas"
-    guardados = juego.d.setdefault("modelos", {})
+    guardados, sin_imagen = juego.d.setdefault("modelos", {}), []
     for archivo in sorted(carpeta.glob("*.glb")):
         tipo = archivo.stem
         if tipos and tipo not in tipos:
@@ -104,9 +143,28 @@ def main() -> None:
         (destino / f"{tipo}.luau").write_text(ficha(tipo, d, huella), "utf-8")
         if guardados.get(tipo, {}).get("huella") == huella:
             print(f"  {tipo}: ya está subido tal cual")
-            continue
-        guardados[tipo] = {"id": subir(juego, archivo, f"{juego.carpeta.name} · {tipo}"), "huella": huella}
-        juego.guardar()
+        else:
+            guardados[tipo] = {"id": subir(juego, archivo, f"{juego.carpeta.name} · {tipo}"), "huella": huella}
+            juego.guardar()
+        if "suelta" not in guardados[tipo]:
+            sin_imagen.append(archivo)
+    candado, mal = threading.Lock(), []
+
+    def imagen(archivo: Path) -> None:
+        with tempfile.TemporaryDirectory() as aparte:
+            try:
+                numero = insistir(juego, agrandada(archivo, Path(aparte)), f"{juego.carpeta.name} · Piel{archivo.stem}", "Image")
+            except Falla as e:
+                mal.append(f"{archivo.stem}: {e}")
+                return
+        with candado:
+            guardados[archivo.stem]["suelta"] = numero
+            juego.guardar()
+
+    with ThreadPoolExecutor(A_LA_VEZ) as grupo:
+        list(grupo.map(imagen, sin_imagen))
+    if mal:
+        raise Falla("no subió la imagen de:\n  " + "\n  ".join(mal))
 
 
 if __name__ == "__main__":

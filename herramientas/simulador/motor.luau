@@ -688,13 +688,19 @@ local function trapo(c)
 end
 -- El cuerpo propio lo mueve su dueño y eso sí le llega a los demás.
 local FISICA = { CFrame = true, Position = true, AssemblyLinearVelocity = true }
+local NADA = {}
+local SOLO_EN_ARCHIVO = {
+	Lighting = { LightingStyle = true, PrioritizeLightingQuality = true },
+	MeshPart = { RenderFidelity = true, CollisionFidelity = true },
+	SurfaceAppearance = { ColorMapContent = true, EmissiveMaskContent = true, MetalnessMapContent = true, NormalMapContent = true, RoughnessMapContent = true },
+}
 Inst.__newindex = function(self, k, v)
 	local d = rawget(self, "d")
 	if k == "Parent" then return ponerPadre(self, v) end
 	if k == "TextScaled" and v == true then self.TextWrapped = true end -- Roblox lo enciende solo
 	if type(v) == "number" and v ~= v then error("NaN en " .. d.p.Name .. "." .. k, 2) end
-	-- medido en un servidor real (0.751): esto sólo se puede escribir en el archivo del lugar, no desde el juego
-	if d.clase == "Lighting" and (k == "LightingStyle" or k == "PrioritizeLightingQuality") then error(`The current thread cannot write '{k}' (lacking capability PluginOrOpenCloud)`, 2) end
+	-- visto en Roblox de verdad: esto sólo se puede escribir en el archivo del lugar, no desde el juego (la documentación no siempre lo dice)
+	if (SOLO_EN_ARCHIVO[d.clase] or NADA)[k] then error(`The current thread cannot write '{k}' (lacking capability PluginOrOpenCloud)`, 2) end
 	if k == "Position" and d.p.CFrame then
 		k, v = "CFrame", self.CFrame.Rotation + v
 	elseif k == "WorldCFrame" or k == "WorldPosition" then
@@ -1157,6 +1163,8 @@ met.ContentProvider = {
 }
 servicio("CollectionService")
 met.CollectionService = {
+	AddTag = function(_, x, marca) x:AddTag(marca) end,
+	RemoveTag = function(_, x, marca) x:RemoveTag(marca) end,
 	GetTagged = function(_, marca)
 		local r = {}
 		for _, x in M.juego:GetDescendants() do if x:HasTag(marca) then table.insert(r, x) end end

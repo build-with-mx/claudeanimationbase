@@ -13,6 +13,7 @@ local Pieles = require(script.Parent:WaitForChild("Pieles"))
 
 local Carga = {}
 local PESO: { [string]: number } = { cuerpo = 0.1, pantalla = 0.15, mundo = 0.5, pieles = 0.25 } -- suman 1
+local A_LA_VISTA = { "Ruinas", "Riscos", "Plantas", "Aldea", "Armas" } -- lo que rodea a quien va llegando
 
 function Carga.iniciar(teclas: InputContext)
 	local yo = Players.LocalPlayer
@@ -62,26 +63,20 @@ function Carga.iniciar(teclas: InputContext)
 			listo[que] = 1
 		end)
 	end
-	local pantalla, pieles = {}, {}
+	local pantalla = {}
 	for _, nombre in { "UiHud", "Iconos", "UiPiezas" } do
 		local id = Imagenes.de(nombre)
 		if id then
 			table.insert(pantalla, id)
 		end
 	end
-	for _, tipo in { "Ruinas", "Riscos", "Plantas", "Selva", "Armas" } do
-		local id = Pieles.paquete(tipo)
-		if id then
-			table.insert(pieles, id)
-		end
-	end
 	pedir("pantalla", pantalla)
-	pedir("pieles", pieles)
 	task.spawn(function()
 		while viva do
 			local c = yo.Character
 			listo.cuerpo = if c and c:FindFirstChild("HumanoidRootPart") then 1 else 0
 			listo.mundo = Paisaje.vestido()
+			listo.pieles = listo.mundo * Pieles.vestidas(A_LA_VISTA) -- Roblox pide cada textura al dibujar su primera pieza
 			local va = 0
 			for que, peso in PESO do
 				va += peso * listo[que]

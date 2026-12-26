@@ -14,6 +14,8 @@ Ojo: ahí un script puede más que los del juego (p. ej. escribir Lighting.Light
 mismo se comprueba mirando su registro de errores, no repitiéndolo en la prueba.
 """
 
+import copy
+import fcntl
 import json
 import os
 import shutil
@@ -52,6 +54,20 @@ class Falla(Exception):
     pass
 
 
+def poner_cambios(en: dict, antes: dict, ahora: dict) -> None:
+    """Pone en `en` sólo lo que cambió de `antes` a `ahora`."""
+    for clave in antes.keys() - ahora.keys():
+        en.pop(clave, None)
+    for clave, nuevo in ahora.items():
+        viejo = antes.get(clave)
+        if clave in antes and viejo == nuevo:
+            continue
+        if isinstance(nuevo, dict) and isinstance(viejo, dict) and isinstance(en.get(clave), dict):
+            poner_cambios(en[clave], viejo, nuevo)
+        else:
+            en[clave] = copy.deepcopy(nuevo)
+
+
 def pedir(metodo: str, ruta: str, *extra: str, cuerpo: dict | None = None) -> tuple[int, dict]:
     datos = ["-H", "Content-Type: application/json", "--data-binary", json.dumps(cuerpo)] if cuerpo is not None else []
     r = subprocess.run(
@@ -79,6 +95,7 @@ class Juego:
         cajon.mkdir(parents=True, exist_ok=True)
         self.ficha, self.buena = cajon / f"{self.carpeta.name}.json", cajon / f"{self.carpeta.name}-buena.rbxlx"
         d = json.loads(self.ficha.read_text()) if self.ficha.exists() else {}
+        self.antes = copy.deepcopy(d)
         if lugar:
             if d and d["lugar"] != int(lugar):
                 raise Falla(f"este juego ya está ligado al lugar {d['lugar']}; borra {self.ficha} si de verdad cambió")
@@ -91,7 +108,15 @@ class Juego:
         self.sitio = f"/game-runtime/v1/universes/{d['universo']}/places/{d['lugar']}"
 
     def guardar(self) -> None:
-        self.ficha.write_text(json.dumps(self.d))
+        """Anota sólo lo que esta herramienta cambió: otra puede estar subiendo cosas a la vez, y pisarle lo suyo es perderlo."""
+        with open(self.ficha.with_suffix(".turno"), "w") as turno:
+            fcntl.flock(turno, fcntl.LOCK_EX)
+            anotado = json.loads(self.ficha.read_text()) if self.ficha.exists() else {}
+            poner_cambios(anotado, self.antes, self.d)
+            aparte = self.ficha.with_suffix(".nueva")
+            aparte.write_text(json.dumps(anotado, indent=1))
+            aparte.replace(self.ficha)
+        self.antes = copy.deepcopy(self.d)
 
     def materiales(self) -> str:
         """Los materiales hechos con las texturas subidas (herramientas/texturas.py) y la orden de usarlos en lugar de los de fábrica."""
@@ -128,8 +153,11 @@ class Juego:
                 raise Falla(f"el armado de {tipo} no es el del modelo que está subido: corre herramientas/modelos.py")
             if (m.get("listo") or {}).get("de") != m["id"]:  # sin esto sale sin texturas en los celulares
                 raise Falla(f"a {tipo} le falta preparar sus texturas: corre herramientas/hornear.py")
+            if "paquete" in m["listo"] and "suelta" not in m:  # la que se ve mientras Roblox le prepara el paquete a cada aparato
+                raise Falla(f"a {tipo} le falta su imagen suelta: corre herramientas/modelos.py")
             ids[tipo] = m["listo"]["id"]
         imagenes = {n: x["id"] for n, x in sorted((self.d.get("imagenes") or {}).items())}
+        imagenes |= {f"Piel{t}": self.d["modelos"][t]["suelta"] for t in ids if "suelta" in self.d["modelos"][t]}
         canciones = {n: x["id"] for n, x in sorted((self.d.get("canciones") or {}).items())}
         tiempos = self.carpeta / "src/shared/Partituras.luau"
         for n in canciones:  # sus vueltas están en el código: tienen que ser las de esa grabación

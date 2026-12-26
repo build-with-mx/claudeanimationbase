@@ -13,17 +13,14 @@ y el juego las pide con Compartido/Imagenes. Para dejar de usar una: `--quitar L
 import hashlib
 import sys
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from modelos import subir  # noqa: E402
+from modelos import A_LA_VEZ, insistir  # noqa: E402
 from nube import Falla, Juego  # noqa: E402
 
 CARAS = ("Ft", "Bk", "Lf", "Rt", "Up", "Dn")
-A_LA_VEZ = 3
-INTENTOS = 4
 
 
 def main() -> None:
@@ -52,15 +49,11 @@ def main() -> None:
         if guardadas.get(n, {}).get("huella") == huella:
             print(f"  {n}: ya está subida tal cual")
             return
-        for intento in range(1, INTENTOS + 1):
-            try:
-                numero = subir(juego, archivo, f"{juego.carpeta.name} · {n}", "Image")
-                break
-            except Falla as e:
-                if intento == INTENTOS or " 429 " not in f"{e} ":
-                    mal.append(f"{n}: {e}")
-                    return
-                time.sleep(15 * intento)  # Roblox pide ir más despacio
+        try:
+            numero = insistir(juego, archivo, f"{juego.carpeta.name} · {n}", "Image")
+        except Falla as e:
+            mal.append(f"{n}: {e}")
+            return
         with candado:
             guardadas[n] = {"id": numero, "huella": huella}
             juego.guardar()
