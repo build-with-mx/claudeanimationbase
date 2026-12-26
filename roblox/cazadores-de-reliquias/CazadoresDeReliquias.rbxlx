@@ -1480,6 +1480,10 @@ local ORDEN = {
 	"Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal",
 	-- menú
 	"Cofre", "Altar", "Tienda", "Secretos", "Guia", "Exclusivo", "Ajustes", "Mejoras", "Pelea", "Rework",
+	-- el equipo de cada jefe: su casco, sus hombreras y su capa
+	"CabezaPiedra", "HombrosPiedra", "EspaldaPiedra", "CabezaAlba", "HombrosAlba", "EspaldaAlba", "CabezaFaraon", "HombrosFaraon", "EspaldaFaraon",
+	"CabezaAutomata", "HombrosAutomata", "EspaldaAutomata", "CabezaGuerra", "HombrosGuerra", "EspaldaGuerra", "CabezaFenix", "HombrosFenix", "EspaldaFenix",
+	"CabezaLeviatan", "HombrosLeviatan", "EspaldaLeviatan", "CabezaDragon", "HombrosDragon", "EspaldaDragon", "CabezaDios", "HombrosDios", "EspaldaDios",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -1499,6 +1503,11 @@ function Iconos.runa(jefe: string): string
 	return "Runa" .. string.sub(jefe, 5)
 end
 
+-- Una pieza del equipo de un jefe: «Cabeza» de JefeAlba -> CabezaAlba.
+function Iconos.equipo(puesto: string, jefe: string): string
+	return puesto .. string.sub(jefe, 5)
+end
+
 -- La gema de una rareza, por su número (ver Botin.Rarezas).
 local GEMAS = { "Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal" }
 function Iconos.rareza(n: number): string
@@ -1516,6 +1525,7 @@ local EMOJIS: { { string } } = {
 }
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?
+	nombre = string.match(nombre, "^(Cabeza)%u") or string.match(nombre, "^(Espalda)%u") or nombre -- las de un jefe usan el de su lugar
 	for _, e in EMOJIS do
 		if e[2] == nombre then
 			return e[1]
@@ -1715,6 +1725,7 @@ return {
 	PasoVeloz = evento("PasoVeloz"), -- a dónde quiere aparecer (Vector3)
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- familia de un arma
+	Casillas = evento("Casillas"), -- true = su pantalla sólo enseña 3 casillas de la barra de Roblox
 	UsarObjeto = evento("UsarObjeto"), -- poción, amuleto… desde su propio botón (celular)
 	Vincular = evento("Vincular"), -- familia de un poder (sólo en el altar)
 	Mejorar = evento("Mejorar"), -- familia, 1-4: despierta (rework) ese ataque
@@ -5118,16 +5129,21 @@ local function pebetero(x: number, y: number, z: number, tamano: number, rango: 
 	cilindro("Pebetero", 6, 1.6, C(x, y + 0.6, z), BRONCE, M.CorrodedMetal)
 	incendio(base * V(x, y + 1.6, z), tamano, rango, 0)
 end
-local function pendon(cf: CFrame, ancho: number, alto: number) -- tela con el sol del jefe y dos jirones en punta; mira hacia +Z de `cf`
+local function pendon(cf: CFrame, ancho: number, alto: number) -- tela con las armas del jefe (el rombo y las flechas de su escudo) y dos jirones en punta; mira hacia +Z de `cf`
 	deco("Tela", V(ancho, alto, 0.4), cf, TELA, M.Fabric)
 	for _, lado in { -1, 1 } do
 		local largo = alto * (0.36 - lado * 0.12)
 		adorno(cuna("Tela", V(0.3, largo, ancho * 0.48), cf * CFrame.new(lado * ancho * 0.25, (alto + largo) / -2, 0) * CFrame.Angles(0, rad(lado * 90), math.pi), TELA:Lerp(NEGRO, 0.2), M.Fabric))
 	end
 	local e = cf * CFrame.new(0, alto * 0.14, 0)
-	disco("Emblema", ancho * 0.66, e * CFrame.new(0, 0, 0.1), HILO, M.Neon)
-	disco("Emblema", ancho * 0.42, e * CFrame.new(0, 0, 0.2), TELA, M.Fabric)
-	bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.12, ancho * 1.5, 0.3, 0, ancho * -0.24, 0.3 }, { ancho * 0.9, ancho * 0.12, 0.3, 0, 0, 0.36 } })
+	-- sin aros ni barras cruzadas: un aro con una cruz es un símbolo de odio y Roblox lo prohíbe, aunque aquí sólo fuera adorno
+	bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.42, ancho * 0.42, 0.3, 0, ancho * 0.34, 0.12, 45 } })
+	bloques("Emblema", e, TELA, M.Fabric, { { ancho * 0.26, ancho * 0.26, 0.3, 0, ancho * 0.34, 0.2, 45 } })
+	bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.11, ancho * 0.11, 0.3, 0, ancho * 0.34, 0.28, 45 } })
+	for i = 0, 2 do
+		local y = ancho * (-0.2 - i * 0.27)
+		bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.42, ancho * 0.12, 0.3, ancho * -0.145, y, 0.12, -40 }, { ancho * 0.42, ancho * 0.12, 0.3, ancho * 0.145, y, 0.18, 40 } })
+	end
 end
 local function craneo(cf: CFrame, d: number) -- de `d` de ancho; mira hacia +Z de `cf`
 	bloques("Craneo", cf, HUESO, M.Limestone, {
@@ -6382,7 +6398,7 @@ local function aceptar(j: Player, id: string, rareza: number)
 		local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
 		if e and pos and Config.dentro(jefe.zona, pos) then -- si ya se fue o cayó, no pasa nada: la tiene en su barra
 			escena(e, id, rareza, g.pedestal)
-			Mochila.empunar(j, id)
+			Jugadores.tomar(j, id)
 		end
 	end)
 end
@@ -6458,7 +6474,7 @@ local function lograr(j: Player, x: Intento)
 	end
 	escena(e, x.id, info.rareza, x.piedra)
 	Jugadores.darObjeto(j, x.id, info.rareza, "Arma escondida")
-	Mochila.empunar(j, x.id)
+	Jugadores.tomar(j, x.id)
 	Jugadores.mision(j, "secreta")
 end
 
@@ -12733,6 +12749,7 @@ export type Estado = {
 	energia: number,
 	modo: string, -- lo que lleva en la mano: "arma", "poder", "objeto" o "" (nada)
 	enMano: string, -- objeto en la mano
+	pocas: boolean, -- su barra sólo enseña 3 casillas (celular)
 	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
 	combo: { familia: string, van: number, hasta: number }, -- golpes seguidos: con qué, cuántos y hasta cuándo sigue la cadena
 	contra: number, -- hasta cuándo su siguiente golpe es directamente el remate (hizo una esquiva justa)
@@ -13500,11 +13517,17 @@ local function renacer(e: Estado, h: Humanoid, atacante: Combate.Entidad?): bool
 end
 
 -- Crea el personaje. Si Roblox falla, insiste: sin esto el jugador se quedaría mirando su cuerpo para siempre.
+-- Todos los movimientos del juego son para el cuerpo R15: a quien use el viejo (R6) Roblox le arma el suyo en R15.
+local EN_R15 = { AvatarRules = { AvatarBodyRules = { AvatarType = Enum.GameAvatarType.R15 } } }
 local function crearPersonaje(j: Player)
 	local antes, espera = j.Character, 1
 	while j.Parent and j.Character == antes do
 		local ok, err = pcall(function()
 			j:LoadCharacterAsync()
+			local h = if j.Character then j.Character:FindFirstChildOfClass("Humanoid") else nil
+			if h and h.RigType == Enum.HumanoidRigType.R6 then
+				j:LoadCharacterWithAvatarRulesAsync(EN_R15)
+			end
 		end)
 		if ok then
 			return
@@ -13637,7 +13660,7 @@ local function alEntrar(j: Player)
 		end,
 	})
 	e = {
-		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
+		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "", pocas = false,
 		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, viajes = 0, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
@@ -13701,6 +13724,24 @@ function Jugadores.activo(j: Player): Estado?
 	return nil
 end
 
+-- Peleando con otro jugador no se cambia de arma.
+local function puedeTomar(e: Estado, id: string): boolean
+	local p = e.partida
+	if id ~= p.arma and id ~= p.poder and os.clock() - e.entidad.peleando < Config.PvP.EnCombate then
+		Jugadores.aviso(e.jugador, "No puedes cambiar de arma peleando con otro jugador", "mal")
+		return false
+	end
+	return true
+end
+
+-- Empuña la reliquia que eligió en el menú (o que acaba de ganar): si es un arma, la casilla 1 de su barra pasa a ser esa.
+function Jugadores.tomar(j: Player, id: string)
+	local e = estados[j]
+	if e and not e.muerto and puedeTomar(e, id) then
+		Mochila.elegir(j, id)
+	end
+end
+
 -- Lo que lleva en la mano cambió (desde la barra de Roblox, un botón de ataque o el menú).
 local function alEmpunar(j: Player, id: string?)
 	local e = estados[j]
@@ -13717,14 +13758,16 @@ local function alEmpunar(j: Player, id: string?)
 		if not p.reliquias[id] then
 			return
 		end
-		if id ~= p.arma and id ~= p.poder and os.clock() - e.entidad.peleando < Config.PvP.EnCombate then
-			Jugadores.aviso(j, "No puedes cambiar de arma peleando con otro jugador", "mal")
+		if not puedeTomar(e, id) then
 			Mochila.empunar(j, p.arma)
 			return
 		end
 		e.modo = Habilidades.Familias[id].tipo
 		if e.modo == "arma" then
 			p.arma = id -- el poder no: sólo se cambia en el altar
+			if e.pocas then
+				Mochila.elegir(j, id) -- la tomó de la lista de Roblox: que también quede en la casilla 1
+			end
 		end
 	end
 	publicar(e)
@@ -14000,7 +14043,7 @@ local function equipar(j: Player, familia: unknown)
 		return
 	end
 	if Habilidades.Familias[familia].tipo == "arma" or familia == e.partida.poder then
-		Mochila.empunar(j, familia)
+		Jugadores.tomar(j, familia)
 	else
 		Jugadores.aviso(j, "Los poderes se cambian en el Altar del refugio", "mal")
 	end
@@ -14103,6 +14146,12 @@ function Jugadores.iniciar()
 	Combate.alEsquivar = esquivaJusta
 	Remotos.Cambiar.OnServerEvent:Connect(cambiar)
 	Remotos.Equipar.OnServerEvent:Connect(equipar)
+	Remotos.Casillas.OnServerEvent:Connect(function(j: Player, pocas: unknown)
+		local e = estados[j]
+		if e and type(pocas) == "boolean" and Jugadores.permitir(e, "Casillas", 0.2) then
+			e.pocas = pocas
+		end
+	end)
 	Remotos.UsarObjeto.OnServerEvent:Connect(function(j: Player, id: unknown)
 		local e = estados[j]
 		if e and type(id) == "string" and Config.Objetos[id] and Jugadores.permitir(e, "UsarObjeto", 0.2) then
@@ -14914,10 +14963,44 @@ local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 	end
 end
 
+local function esArma(id: string?): boolean
+	local f = if id then Habilidades.Familias[id] else nil
+	return f ~= nil and f.tipo == "arma"
+end
+
+-- La barra de Roblox no deja mover sus casillas, pero vuelve a leer el letrero y el dibujo de cada herramienta en cuanto cambian: para que
+-- dos armas cambien de casilla, se cambian el papel.
+local function cambiarPapeles(a: Tool, b: Tool)
+	local id, nombre, texto, dibujo = a:GetAttribute("Id"), a.Name, a.ToolTip, a.TextureId
+	a.Name, a.ToolTip, a.TextureId = b.Name, b.ToolTip, b.TextureId
+	a:SetAttribute("Id", b:GetAttribute("Id"))
+	b.Name, b.ToolTip, b.TextureId = nombre, texto, dibujo
+	b:SetAttribute("Id", id)
+end
+
+-- La herramienta de la casilla 1 lleva el atributo Primera; con `otra`, cualquier arma que no sea ella.
+local function armaDe(j: Player, otra: boolean?): Tool?
+	for _, lugar in { j.Character :: Instance?, j:FindFirstChildOfClass("Backpack") :: Instance? } do
+		if lugar then
+			for _, t in lugar:GetChildren() do
+				if t:IsA("Tool") and (t:GetAttribute("Primera") == true) ~= (otra == true) and esArma(idDe(t)) then
+					return t
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- Agrega la herramienta, cambia su letrero o la quita (cantidad 0).
 function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: number?)
 	local t = buscar(j, id)
 	if cantidad < 1 then
+		local otra = if t and t:GetAttribute("Primera") then armaDe(j, true) else nil
+		if t and otra then -- la casilla 1 no se queda vacía: se va la de otra arma
+			cambiarPapeles(t, otra)
+			t = otra
+		end
 		if t then
 			t:Destroy()
 		end
@@ -14947,13 +15030,18 @@ function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: numbe
 	nueva.Parent = bolsa
 end
 
--- Al aparecer: arma y poder activos en las casillas 1 y 2, luego objetos y luego las demás armas (lo más raro primero).
+-- Al aparecer: arma y poder activos en las casillas 1 y 2, luego objetos y luego las demás armas (lo más raro primero). La casilla 1 es
+-- siempre la del arma que elegiste (Mochila.elegir).
 -- Los poderes que no están unidos a ti no salen: se cambian en el altar.
 function Mochila.llenar(j: Player, arma: string, poder: string, reliquias: { [string]: number }, consumibles: { [string]: number }, estrellas: (string) -> number)
 	local function reliquia(familia: string)
 		Mochila.poner(j, familia, reliquias[familia] or 0, estrellas(familia))
 	end
 	reliquia(arma)
+	local primera = buscar(j, arma)
+	if primera then
+		primera:SetAttribute("Primera", true)
+	end
 	if poder ~= "" then
 		reliquia(poder)
 	end
@@ -14987,6 +15075,20 @@ function Mochila.empunar(j: Player, id: string)
 	if t and h and t.Parent ~= c then
 		h:EquipTool(t)
 	end
+end
+
+-- Empuña lo que elegiste y, si es un arma, la deja en la casilla 1. Un celular sólo enseña 3 casillas: sin esto, el arma recién elegida
+-- quedaba escondida y al volver de tu poder la casilla 1 te regresaba a la de antes.
+function Mochila.elegir(j: Player, id: string)
+	local t, primera = buscar(j, id), armaDe(j)
+	if t and primera and t ~= primera and esArma(id) then
+		cambiarPapeles(t, primera)
+		if primera.Parent == j.Character and Mochila.alEmpunar then -- ya la tenía en la mano: nadie más avisa que ahora es otra
+			Mochila.alEmpunar(j, id)
+			return
+		end
+	end
+	Mochila.empunar(j, id)
 end
 
 -- Guarda lo que lleve en la mano.
@@ -15296,17 +15398,16 @@ function Obra.cadena(a: Vector3, b: Vector3, cuelga: number)
 	end
 end
 
--- Emblema redondo con rayos.
+-- Emblema redondo con rayos: todos salen del aro hacia afuera. Nada cruza por dentro (un aro con una cruz es un símbolo de odio).
 function Obra.emblema(cf: CFrame, radio: number, color: Color3)
 	local adorno, pieza = Obra.adorno, Obra.pieza
 	for i = 0, 15 do
 		local a = i / 16 * math.pi * 2
 		local giro = cf * CFrame.Angles(0, 0, a)
 		adorno(pieza("Emblema", Vector3.new(radio * 0.41, 0.7, 0.7), giro * CFrame.new(0, radio, 0), color, Enum.Material.Neon))
-		if i % 4 == 0 then
-			adorno(pieza("Emblema", Vector3.new(0.7, radio * 2, 0.5), giro * CFrame.new(0, radio * 0.75, 0), color, Enum.Material.Neon))
-		elseif i % 2 == 0 then
-			adorno(pieza("Emblema", Vector3.new(0.5, radio * 0.5, 0.5), giro * CFrame.new(0, radio * 1.2, 0), color, Enum.Material.Neon))
+		if i % 2 == 0 then
+			local largo = radio * (if i % 4 == 0 then 0.75 else 0.5)
+			adorno(pieza("Emblema", Vector3.new(0.6, largo, 0.5), giro * CFrame.new(0, radio + largo / 2, 0), color, Enum.Material.Neon))
 		end
 	end
 	local centro = adorno(pieza("Emblema", Vector3.new(radio * 0.5, radio * 0.5, 0.9), cf * CFrame.Angles(0, 0, math.rad(45)), color, Enum.Material.Neon))
@@ -15697,6 +15798,7 @@ local function propio(tipo: string, id: number, alto: number?): Model?
 			local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
 			if piel then
 				piel.ResampleMode = Enum.ResamplerMode.Pixelated -- pixel art: cada cuadrito nítido, sin difuminar
+				piel:AddTag("Piel_" .. tipo) -- así cada aparato encuentra las suyas si su textura no llega (client/Pieles)
 			end
 		end
 		table.insert(piezas, {
@@ -15867,7 +15969,7 @@ local function empunar(e: Estado, id: string)
 	end
 	Jugadores.rotular(e, id)
 	Jugadores.publicar(e)
-	Mochila.empunar(e.jugador, id)
+	Jugadores.tomar(e.jugador, id)
 end
 
 -- La reliquia tal como la tendría alguien con ese nivel: abre y despierta sólo lo que su rareza permite.
@@ -16022,7 +16124,7 @@ function ACCIONES.escondidas(e)
 	Escondidas.dormir(e.jugador)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
-	Mochila.empunar(e.jugador, p.arma)
+	Jugadores.tomar(e.jugador, p.arma)
 	Jugadores.revisarMision(e.jugador)
 	Jugadores.aviso(e.jugador, "🗝️ Las 3 armas escondidas te esperan: viaja a cada una", "nivel")
 end
@@ -16971,7 +17073,7 @@ function Viajes.iniciar(mapa: Mapa.Datos)
 end
 
 return Viajes
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX000000AC"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool><float name="CameraMaxZoomDistance">70</float></Properties><Item class="StarterPlayerScripts" referent="RBX000000A9"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000068"><Properties><string name="Name">Actores</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX000000AD"><Properties><string name="Name">StarterPlayer</string><bool name="EnableMouseLockOption">false</bool><float name="CameraMaxZoomDistance">70</float></Properties><Item class="StarterPlayerScripts" referent="RBX000000AA"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000068"><Properties><string name="Name">Actores</string><ProtectedString name="Source"><![CDATA[--!strict
 -- El reparto: con qué se mueve cada enemigo que tiene cuerpo nuevo. El servidor anuncia («golpe», «orbes»,
 -- «alerta», «suelo») y en cuántos segundos cae; aquí se escoge con qué movimiento se ve.
 -- Los movimientos están hechos a mano como POSES (cadera, pecho, cabeza, manos con la dirección del arma y pies) y
@@ -20477,6 +20579,7 @@ local Jade = require(script.Parent:WaitForChild("Jade"))
 local Mar = require(script.Parent:WaitForChild("Mar"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
+local Pieles = require(script.Parent:WaitForChild("Pieles"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local yo = Players.LocalPlayer
@@ -21678,7 +21781,19 @@ Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
 	end
 end)
 Remotos.Aviso.OnClientEvent:Connect(Interfaz.avisar)
+-- En una pantalla táctil angosta la barra de Roblox sólo enseña 3 casillas y lo demás queda en una lista: el servidor necesita saberlo para
+-- que el arma que tomes de esa lista también quede en la casilla 1.
+local pocas = false
+local function contarCasillas()
+	local cam = workspace.CurrentCamera
+	local son = UserInputService.TouchEnabled and cam ~= nil and cam.ViewportSize.X < 1024
+	if son ~= pocas then
+		pocas = son
+		Remotos.Casillas:FireServer(son)
+	end
+end
 Remotos.Inventario.OnClientEvent:Connect(function(reliquias: { [string]: number }, piezas: { string })
+	contarCasillas() -- el primer aviso llega cuando el servidor ya te conoce
 	Mano.inventario(reliquias)
 	Menu.inventario(reliquias, piezas)
 	Visuales.inventario(reliquias)
@@ -21936,18 +22051,18 @@ task.spawn(function()
 	end
 end)
 
--- Y dice si a este aparato le llegaron las texturas del mapa y de los modelos (sólo en el juego publicado: ahí el servidor anota cuáles son).
--- Roblox tarda horas en terminar de preparar las recién subidas: las que fallan se vuelven a pedir cada minuto.
+-- Y dice si a este aparato le llegaron las texturas del mapa y de los modelos (sólo en el juego publicado: ahí el servidor anota cuáles
+-- son). Pieles vuelve a pedir las que fallan.
 task.spawn(function()
 	local lista = ReplicatedStorage:WaitForChild("Texturas", 60)
 	if not lista then
 		return
 	end
+	task.spawn(Pieles.iniciar, lista)
 	local dicho: { [string]: string } = {}
 	for vuelta = 1, 20 do
-		task.wait(if vuelta == 1 then 50 else 60)
-		local cuantas: { [string]: { string } } = { Failure = {}, Success = {} }
-		local otraVez: { any } = {}
+		task.wait(if vuelta == 1 then 20 else 60)
+		local cuantas: { [string]: { string } } = { Failure = {}, Success = {}, ["con su imagen suelta"] = Pieles.sueltas() }
 		for nombre, paquete in lista:GetAttributes() do
 			local e = "sin permiso"
 			pcall(function()
@@ -21955,9 +22070,6 @@ task.spawn(function()
 			end)
 			cuantas[e] = cuantas[e] or {}
 			table.insert(cuantas[e], nombre)
-			if e == "Failure" or e == "TimedOut" then
-				table.insert(otraVez, tostring(paquete))
-			end
 		end
 		for estado, cuales in cuantas do
 			table.sort(cuales)
@@ -21966,13 +22078,6 @@ task.spawn(function()
 				dicho[estado] = x
 				warn(`[Testigo] texturas {estado}: {x}`)
 			end
-		end
-		if #otraVez > 0 then
-			task.spawn(function()
-				pcall(function()
-					ContentProvider:PreloadAsync(otraVez)
-				end)
-			end)
 		end
 	end
 end)
@@ -26717,7 +26822,7 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 		if not info or not puesto or not jefe then
 			return
 		end
-		premio(info.nombre, info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
+		premio(Iconos.equipo(info.nombre, jefe), info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
 	end
 end
 
@@ -43624,7 +43729,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local info = Config.Enemigos[jefe]
 			local color = if info and info.elemento then Habilidades.Familias[info.elemento].color else nil
 			casilla(f, p, 16 + (i - 1) * 68, y0 + grande + 6, 64, {
-				icono = Config.InfoPuestos[p].nombre, modo = if jefe == "" then "apagado" else nil, color = if jefe == "" then nil else color or Kit.ORO,
+				icono = if info then Iconos.equipo(Config.InfoPuestos[p].nombre, jefe) else Config.InfoPuestos[p].nombre, modo = if jefe == "" then "apagado" else nil, color = if jefe == "" then nil else color or Kit.ORO,
 			}, function()
 				elegir(p)
 			end)
@@ -43848,7 +43953,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				local tengo, puesta = Datos.equipo[e .. "|" .. tipo] == true, txt("Puesto_" .. e) == tipo
 				local color = if info.elemento then Habilidades.Familias[info.elemento].color else Kit.ORO
 				table.insert(opciones, {
-					icono = ip.nombre, modo = if tengo then nil else "silueta", color = if tengo then color else nil, marca = puesta,
+					icono = Iconos.equipo(ip.nombre, tipo), modo = if tengo then nil else "silueta", color = if tengo then color else nil, marca = puesta,
 					nombre = Config.Equipo[tipo][e],
 					texto = if puesta then "Puesto · toca para quitar" elseif tengo then "Toca para ponértelo" else `La suelta: {info.nombre}`,
 					tocar = if tengo then function()
@@ -44076,7 +44181,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				for _, p in Config.Puestos do
 					local tengo = Datos.equipo[p .. "|" .. elegido] == true
 					Kit.pieza(lienzo, "Hueco", 0, y, ancho, 36)
-					Kit.icono(lienzo, Config.InfoPuestos[p].nombre, 4, y + 2, 32, if tengo then nil else "silueta")
+					Kit.icono(lienzo, Iconos.equipo(Config.InfoPuestos[p].nombre, elegido), 4, y + 2, 32, if tengo then nil else "silueta")
 					Kit.texto(lienzo, Config.Equipo[elegido][p], 42, y + 2, ancho - 80, 18, 16, if tengo then Kit.BLANCO else Kit.TENUE)
 					Kit.texto(lienzo, Config.InfoPuestos[p].texto, 42, y + 18, ancho - 80, 16, 13, Kit.TENUE)
 					Kit.pieza(lienzo, if tengo then "Palomita" else "Tache", ancho - 28, y + 9)
@@ -44370,21 +44475,22 @@ function Kit.gema(padre: Instance, rareza: number, x: number, y: number, lado: n
 end
 
 -- ===== Letra =====
--- Títulos y números: Press Start 2P. A 16 puntos cada pixel de la letra es un cuadrito de arte; no se usa más chica.
+-- Títulos y números: Press Start 2P, de 16 puntos por letra: así cada pixel suyo es un cuadrito de arte. Roblox le deja mucho aire (su
+-- renglón mide 1.75 letras y la letra queda más abajo del centro): para que salga de 16 hay que pedirla de 28 y subirla 9.
 local function alinear(l: TextLabel, donde: string?)
 	l.TextXAlignment = if donde == "der" then Enum.TextXAlignment.Right elseif donde == "centro" then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 end
-function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number, h: number, color: Color3?, donde: string?, grande: boolean?): TextLabel
+function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number, h: number, color: Color3?, donde: string?): TextLabel
 	local function hacer(dy: number, c: Color3, nombre: string): TextLabel
 		local l = Instance.new("TextLabel")
 		l.Name = nombre
 		l.BackgroundTransparency = 1
 		l.Font = Enum.Font.Arcade
-		l.TextSize = px(if grande then 32 else 16)
+		l.TextSize = px(28)
 		l.TextColor3 = c
 		l.Text = t
 		alinear(l, donde)
-		lugar(l, x, y + dy, w, h)
+		lugar(l, x, y + dy + (h - 16) / 2 - 9, w, 28)
 		l.Parent = padre
 		return l
 	end
@@ -45155,11 +45261,12 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		end
 		local y = 16 + altoVista + 4
 		Kit.texto(f, fam.nombre, 18, y, sw - 36, 24, 22, if rareza then fam.color else Kit.TENUE)
-		Kit.texto(f, if r then `{r.nombre} · +{math.floor(Config.danoNivel(nivel) * 100 + 0.5)}% de daño` else Datos.deDonde(e), 18, y + 23, sw - 36, 17, 15, if r then r.color else Kit.CLARO)
+		Kit.texto(f, if r then r.nombre .. (if r.dano > 1 then ` · +{math.floor((r.dano - 1) * 100 + 0.5)}% de daño` else "") else Datos.deDonde(e), 18, y + 23, sw - 36, 17, 15, if r then r.color else Kit.CLARO)
 		if rareza then
 			local lleva, pide = num("RelExp" .. e), num("RelPide" .. e)
 			Kit.barra(f, 18, y + 44, sw - 36, 10, fam.color, if pide > 0 then lleva / pide else 1)
-			Kit.texto(f, if pide > 0 then `{lleva} / {pide} para el nivel {nivel + 1}` else "Nivel máximo", 18, y + 55, sw - 36, 15, 13, Kit.TENUE)
+			local suma = math.floor(Config.danoNivel(nivel) * 100 + 0.5)
+			Kit.texto(f, (if pide > 0 then `{lleva} / {pide} para el nivel {nivel + 1}` else "Nivel máximo") .. (if suma > 0 then ` · su nivel suma +{suma}%` else ""), 18, y + 55, sw - 36, 15, 13, Kit.TENUE)
 		else
 			Kit.texto(f, relacion(e), 18, y + 44, sw - 36, 17, 14, Kit.TENUE)
 		end
@@ -45776,10 +45883,11 @@ function Modelos.alistar(kit: Model)
 end
 
 type Pegada = { p: BasePart, w: Weld, base: CFrame }
--- Pega a `base` la pieza `nombre` con su origen en `origen`, agrandada `k` veces. Devuelve la que lleva la textura y todas sus
--- partes (`base`: dónde va cada una respecto al origen). nil si esa pieza no ha llegado.
-local function esculpida(m: Model, base: BasePart, origen: CFrame, nombre: string, k: number, familia: Color3?, rareza: Color3?): (BasePart?, { Pegada })
+-- Pega a `base` la pieza `nombre` con su origen en `origen`, agrandada `k` veces (un número, o cuánto en cada lado). Devuelve la que
+-- lleva la textura y todas sus partes (`base`: dónde va cada una respecto al origen). nil si esa pieza no ha llegado.
+local function esculpida(m: Model, base: BasePart, origen: CFrame, nombre: string, veces: number | Vector3, familia: Color3?, rareza: Color3?): (BasePart?, { Pegada })
 	local principal: BasePart?, partes = nil, {}
+	local k = if type(veces) == "number" then Vector3.one * veces else veces
 	for _, x in esculpidas[nombre] or {} :: { Parte } do
 		local p = x.p:Clone()
 		p.Size = x.p.Size * k
@@ -46676,7 +46784,7 @@ CAPAS.JefeFenix = { -- dos alas plegadas: cada hilera, más encendida
 		end
 		for k = -2, 2 do
 			local c = if i == 2 then rgb(128, 26, 32) elseif i <= 4 then rgb(178, 44, 32) else rgb(238, 104, 34)
-			pon(V(ancho * 0.21, alto * 1.15, 0.09), P(k * ancho * 0.2, -alto * 0.12 - (k % 2) * 0.12, 0.05 + (k % 2) * 0.03) * gira(0, 0, k * 3), c, TELA)
+			pon(V(ancho * (0.2 + (i % 2) * 0.025), alto * 1.15, 0.09), P(k * ancho * 0.2, -alto * 0.12 - (k % 2) * 0.12, 0.05 + (k % 2) * 0.03) * gira(0, 0, k * 3), c, TELA)
 			if i == 6 then
 				pon(V(ancho * 0.13, alto * 0.4, 0.08), P(k * ancho * 0.2, -alto * 0.8 - (k % 2) * 0.12, 0.05) * gira(0, 0, k * 3), llama)
 			end
@@ -46734,6 +46842,81 @@ local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 end
 
 local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix", JefeLeviatan = "Leviatan", JefeDragon = "Dragon" } -- cómo se llaman sus piezas
+-- El equipo se esculpió para el cuerpo de bloques, y hay avatares delgados, altos o encorvados (la cabeza por delante del pecho y los
+-- brazos pegados). A cada quien se le mide con los puntos donde Roblox cuelga los accesorios: ahí va la pieza, del tamaño de lo que cubre.
+local UNO = Vector3.one
+local function punto(p: BasePart, nombre: string): Vector3?
+	local a = p:FindFirstChild(nombre)
+	return if a and a:IsA("Attachment") then a.Position else nil
+end
+local function entre(n: number, menos: number, mas: number): number
+	return math.max(menos, math.min(mas, n))
+end
+-- Cuánto estirar una pieza en cada lado sin que se deforme su dibujo: ninguno se aleja más de una cuarta parte de los otros.
+local function talla(x: number, y: number, z: number): Vector3
+	local parejo = (x * y * z) ^ (1 / 3)
+	local function lado(n: number): number
+		return entre(entre(n, parejo * 0.8, parejo * 1.25), 0.4, 1.8)
+	end
+	return V(lado(x), lado(y), lado(z))
+end
+local function parejo(k: Vector3): number
+	return (k.X + k.Y + k.Z) / 3
+end
+type Cabeza = { tam: Vector3, centro: Vector3 }
+local function medirCabeza(c: BasePart): Cabeza
+	local t = c.Size
+	if c:FindFirstChildWhichIsA("SpecialMesh") then -- la de R6: su bloque es más ancho que la cabeza que se ve
+		t = UNO * 1.2 * t.Y
+	end
+	local coronilla, cara, medio = punto(c, "HatAttachment"), punto(c, "FaceFrontAttachment"), punto(c, "FaceCenterAttachment")
+	if coronilla and (math.max(t.Y, t.Z) > t.X * 1.45 or t.Y / 2 - coronilla.Y > t.Y * 0.3) then
+		-- cabezas de disfraz (un pez, un tiranosaurio, una llama): el casco va donde les quedaría un sombrero, casi del tamaño normal
+		return { tam = UNO * entre(t.X, 1.2, 1.7), centro = coronilla + V(0, 0.1, 0) }
+	end
+	local centro = if coronilla then V(coronilla.X, coronilla.Y - t.Y / 2, coronilla.Z) else Vector3.zero
+	if cara and medio then -- la caja de una cabeza encorvada trae el cuello, que se va para atrás: aquí cuenta sólo de la cara a la nuca
+		local fondo = entre((medio.Z - cara.Z) * 2, t.X * 0.9, math.max(t.X * 0.9, t.Z))
+		t = V(t.X, t.Y, fondo)
+		centro = V(centro.X, centro.Y, cara.Z + fondo / 2)
+	end
+	return { tam = t, centro = centro }
+end
+-- A qué distancia del cuello queda, de lado, el medio de su brazo (con el brazo en reposo).
+local function lejosDelPecho(torso: BasePart, brazo: BasePart, lado: number): number
+	local nombre = if lado == 1 then "RightShoulderRigAttachment" else "LeftShoulderRigAttachment"
+	local a, b, cuello = punto(torso, nombre), punto(brazo, nombre), punto(torso, "NeckAttachment")
+	return if a and b then math.abs(a.X - b.X - (if cuello then cuello.X else 0)) else (torso.Size.X + brazo.Size.X) / 2
+end
+local function brazoDe(personaje: Model, lado: number): BasePart?
+	return miembro(personaje, if lado == 1 then "RightUpperArm" else "LeftUpperArm", if lado == 1 then "Right Arm" else "Left Arm")
+end
+
+-- Del piso a su cuello, con el cuerpo derecho: se suman sus partes por los puntos donde se unen.
+local function altoDelCuello(personaje: Model, torso: BasePart, cuello: Vector3): number
+	local humano, cadera = personaje:FindFirstChildOfClass("Humanoid"), miembro(personaje, "LowerTorso", "LowerTorso")
+	if not humano or not cadera then
+		return 3 + cuello.Y -- R6: dos de piernas y dos de pecho
+	end
+	local abajo, arriba = punto(cadera, "RootRigAttachment"), punto(cadera, "WaistRigAttachment")
+	local cintura = punto(torso, "WaistRigAttachment")
+	return humano.HipHeight - (if abajo then abajo.Y else -cadera.Size.Y / 2) + (if arriba then arriba.Y else cadera.Size.Y / 2)
+		- (if cintura then cintura.Y else -torso.Size.Y / 2) + cuello.Y
+end
+
+-- Cómo es su cuerpo, en un renglón. Si cambia (termina de cargar o se pone otro traje), hay que volver a medirle el equipo.
+function Modelos.cuerpo(personaje: Model): string
+	local s = ""
+	for _, nombre in { "Head", "UpperTorso", "Torso", "RightUpperArm", "LeftUpperArm" } do
+		local p = personaje:FindFirstChild(nombre)
+		if p and p:IsA("BasePart") then
+			local sombrero = punto(p, "HatAttachment")
+			s ..= string.format("%.1f %.1f %.1f %.1f|", p.Size.X, p.Size.Y, p.Size.Z, if sombrero then sombrero.Y else 0)
+		end
+	end
+	return s
+end
+
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")
@@ -46742,12 +46925,17 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 		return nil
 	end
 	local listo: Puesto = { modelos = {}, capa = nil }
-	local k = math.clamp(torso.Size.X / 2, 0.6, 1.8)
 	local suyo = ESCULPIDO[jefe] or ""
+	local frente = medirCabeza(cabeza)
+	local derecho = brazoDe(personaje, 1)
+	-- de la orilla de un hombro a la del otro
+	local hombros = if derecho then 2 * lejosDelPecho(torso, derecho, 1) + derecho.Size.X else torso.Size.X * 2
 	if puesto == "cabeza" then
-		local grande = math.clamp(cabeza.Size.Y / 1.2, 0.6, 1.8)
-		local m, pon = taller(cabeza, "Equipo", CFrame.new(), grande)
-		if not esculpida(m, cabeza, CFrame.new(), "Casco" .. suyo, grande) then
+		local k = talla(frente.tam.X / 1.2, frente.tam.Y / 1.2, frente.tam.Z / 1.2)
+		local corrido = if suyo == "Guerra" then V(0, 0, -0.625) else Vector3.zero -- el modelo del Yelmo del Eclipse quedó diez cubitos atrás
+		local lugar = CFrame.new(frente.centro + corrido * k)
+		local m, pon = taller(cabeza, "Equipo", lugar, parejo(k))
+		if not esculpida(m, cabeza, lugar, "Casco" .. suyo, k) then
 			CASCOS[jefe](pon)
 		end
 		table.insert(listo.modelos, m)
@@ -46755,19 +46943,29 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 		local fn = HOMBRERAS[jefe]
 		if fn then
 			for _, lado in { -1, 1 } do
-				local brazo = miembro(personaje, if lado == 1 then "RightUpperArm" else "LeftUpperArm", if lado == 1 then "Right Arm" else "Left Arm")
+				local brazo = brazoDe(personaje, lado)
 				if brazo then
-					local arriba = P(0, math.max(0, brazo.Size.Y / 2 - 0.58 * k), 0)
-					local m, pon = taller(brazo, "Equipo", arriba, k)
-					if not esculpida(m, brazo, if lado == 1 then arriba else arriba * gira(0, 180), "Hombrera" .. suyo, k) then
+					local k = entre((brazo.Size.X + brazo.Size.Z) / 2, 0.45, 1.8)
+					local arriba = punto(brazo, if lado == 1 then "RightShoulderAttachment" else "LeftShoulderAttachment") or V(0, brazo.Size.Y / 2, 0)
+					-- si el brazo está tan pegado que la hombrera taparía la cara, se hace a un lado
+					local afuera = math.max(0, frente.tam.X * 0.43 - (lejosDelPecho(torso, brazo, lado) + lado * arriba.X - 0.56 * k))
+					local lugar = P(arriba.X + lado * afuera, arriba.Y - 0.58 * k, arriba.Z)
+					local m, pon = taller(brazo, "Equipo", lugar, k)
+					if not esculpida(m, brazo, if lado == 1 then lugar else lugar * gira(0, 180), "Hombrera" .. suyo, k) then
 						fn(pon, lado)
 					end
 					table.insert(listo.modelos, m)
 				end
 			end
-		else
-			local m, pon = taller(torso, "Equipo", CFrame.new(), k)
-			if not esculpida(m, torso, CFrame.new(), "Collar" .. suyo, k) then
+		else -- un collar: de hombro a hombro, con su orilla de arriba en el cuello
+			local grueso = if derecho then (torso.Size.Z + derecho.Size.Z) / 2 else torso.Size.Z
+			local ancho = hombros / 4
+			local k = talla(ancho, (ancho + grueso) / 2, grueso)
+			local cuello = punto(torso, "NeckAttachment") or V(0, torso.Size.Y / 2, 0)
+			local a, b = punto(torso, "RightCollarAttachment"), punto(torso, "LeftCollarAttachment")
+			local lugar = P(cuello.X, cuello.Y - 0.8 * k.Y, if a and b then (a.Z + b.Z) / 2 else 0)
+			local m, pon = taller(torso, "Equipo", lugar, parejo(k))
+			if not esculpida(m, torso, lugar, "Collar" .. suyo, k) then
 				collar(pon)
 			end
 			table.insert(listo.modelos, m)
@@ -46775,11 +46973,21 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	else
 		local info = CAPAS[jefe]
 		local alto = 0.72
-		local capa: Capa = { base = P(0, torso.Size.Y / 2 - 0.08, torso.Size.Z / 2 + 0.1 * k), alto = alto * k, filas = {} }
+		-- tan larga como para llegarle a los tobillos y tan ancha como el pecho (o casi como los hombros, si es muy delgado)
+		local cuello = punto(torso, "NeckAttachment") or V(0, torso.Size.Y / 2, 0)
+		local punta = alto * 1.08 -- lo que baja su última fila
+		for _, x in esculpidas[`Capa{suyo}{FILAS}`] or {} :: { Parte } do
+			punta = math.max(punta, x.p.Size.Y / 2 - x.base.Position.Y)
+		end
+		local largo = (altoDelCuello(personaje, torso, cuello) - 0.4) / (alto * (FILAS - 1) + punta)
+		local k = entre(math.min(math.max(torso.Size.X / 2, math.min(hombros * 0.47, 0.7)), largo / 0.75), 0.6, 1.8)
+		largo = entre(largo, k * 0.75, k * 1.2)
+		local atras = punto(torso, "BodyBackAttachment")
+		local capa: Capa = { base = P(cuello.X, math.min(cuello.Y, torso.Size.Y / 2) - 0.08, (if atras then atras.Z else torso.Size.Z / 2) + 0.1 * k), alto = alto * largo, filas = {} }
 		local m, pegar = taller(torso, "Equipo", CFrame.new(), k)
 		for i = 1, FILAS do
 			local fila = {}
-			local _, partes = esculpida(m, torso, CFrame.new(), `Capa{suyo}{i}`, k)
+			local _, partes = esculpida(m, torso, CFrame.new(), `Capa{suyo}{i}`, V(k, largo, k))
 			for _, x in partes do
 				table.insert(fila, { w = x.w, cf = x.base })
 			end
@@ -47961,7 +48169,163 @@ function Paisaje.iniciar()
 end
 
 return Paisaje
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000095"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000095"><Properties><string name="Name">Pieles</string><ProtectedString name="Source"><![CDATA[--!strict
+-- La textura de cada modelo esculpido viaja en un paquete, y a veces no llega a la primera (Roblox tarda horas en repartir los nuevos).
+-- La pieza que se dibujó sin él se queda lisa aunque el paquete llegue después: así salieron un casco, una capa y los arbustos en una
+-- partida real. Aquí, cuando uno falla, sus piezas usan mientras tanto su imagen suelta (un poco menos nítida), el paquete se vuelve
+-- a pedir, y en cuanto llega se les pone la buena.
+local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
+local LogService = game:GetService("LogService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Pieles = {}
+
+local ESPERA = "PielEnEspera" -- la carpeta donde aguarda la textura buena de una pieza
+local VUELTAS = 3 -- si aun habiendo llegado vuelve a fallar tantas veces, se queda con la suelta
+type Modelo = { paquete: string, falta: boolean, vueltas: number, trabajando: boolean, pidiendo: boolean, oye: RBXScriptConnection? }
+local modelos: { [string]: Modelo } = {}
+
+local function soltar(piel: Instance)
+	local p = piel.Parent
+	if piel:IsA("SurfaceAppearance") and p and p:IsA("MeshPart") then
+		local f = Instance.new("Folder")
+		f.Name = ESPERA
+		f.Parent = p
+		p.TextureContent = piel.ColorMapContent
+		piel.Parent = f
+	end
+end
+local function regresar(piel: Instance)
+	local f = piel.Parent
+	local p = if f and f.Name == ESPERA then f.Parent else nil
+	if f and p and p:IsA("MeshPart") then
+		piel.Parent = p
+		p.TextureContent = Content.none
+		f:Destroy()
+	end
+end
+
+-- Deja todas las piezas de ese modelo como tocan ahora, de a pocas por cuadro. Los moldes no se tocan: son del servidor.
+local function acomodar(tipo: string, m: Modelo)
+	if m.trabajando then
+		return -- al terminar vuelve a mirar cómo tocan
+	end
+	m.trabajando = true
+	task.spawn(function()
+		local como: boolean
+		repeat
+			como = m.falta
+			for i, x in CollectionService:GetTagged("Piel_" .. tipo) do
+				if not x:IsDescendantOf(ReplicatedStorage) then
+					(if como then soltar else regresar)(x)
+				end
+				if i % 60 == 0 then
+					task.wait()
+				end
+			end
+		until como == m.falta
+		m.trabajando = false
+	end)
+end
+
+local function llego(tipo: string, m: Modelo)
+	if m.falta then
+		m.falta = false
+		acomodar(tipo, m)
+	end
+end
+local function fallo(tipo: string, m: Modelo)
+	if m.falta then
+		return
+	end
+	m.falta = true
+	m.vueltas += 1
+	if not m.oye then -- las que se pongan mientras tanto
+		m.oye = CollectionService:GetInstanceAddedSignal("Piel_" .. tipo):Connect(function(x)
+			task.defer(function()
+				(if m.falta then soltar else regresar)(x)
+			end)
+		end)
+	end
+	acomodar(tipo, m)
+	if m.vueltas > VUELTAS or m.pidiendo then
+		return
+	end
+	m.pidiendo = true
+	task.spawn(function()
+		local espera = 2
+		while m.falta do
+			task.wait(espera)
+			espera = math.min(espera * 2, 60)
+			pcall(function()
+				ContentProvider:PreloadAsync({ m.paquete :: any })
+			end)
+			if ContentProvider:GetAssetFetchStatus(m.paquete) == Enum.AssetFetchStatus.Success then
+				llego(tipo, m)
+			end
+		end
+		m.pidiendo = false
+	end)
+end
+
+-- Los modelos cuyas piezas andan ahora con su imagen suelta.
+function Pieles.sueltas(): { string }
+	local r = {}
+	for tipo, m in modelos do
+		if m.falta then
+			table.insert(r, tipo)
+		end
+	end
+	table.sort(r)
+	return r
+end
+
+-- `lista` = la carpeta donde el servidor anota los paquetes. Un modelo falla si su paquete no llega o si Roblox avisa que no pudo ponérselo.
+function Pieles.iniciar(lista: Instance)
+	for tipo, paquete in lista:GetAttributes() do
+		if type(paquete) == "string" and not string.find(tipo, "^Material_") then
+			local m: Modelo = { paquete = paquete, falta = false, vueltas = 0, trabajando = false, pidiendo = false, oye = nil }
+			modelos[tipo] = m
+			local function mirar(estado: Enum.AssetFetchStatus)
+				if estado == Enum.AssetFetchStatus.Failure or estado == Enum.AssetFetchStatus.TimedOut then
+					fallo(tipo, m)
+				elseif estado == Enum.AssetFetchStatus.Success and m.vueltas <= VUELTAS then
+					llego(tipo, m)
+				end
+			end
+			ContentProvider:GetAssetFetchStatusChangedSignal(paquete):Connect(mirar)
+			mirar(ContentProvider:GetAssetFetchStatus(paquete))
+		end
+	end
+	local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos", 60)
+	if not cuerpos then
+		return
+	end
+	local moldes: Instance = cuerpos
+	-- «Failed to load Workspace.Fulano.Equipo.CascoDragon.SurfaceAppearance. PBR textures may not be visible in game.»
+	local function leer(aviso: string)
+		local camino = string.match(aviso, "^Failed to load (.+)%.SurfaceAppearance%. PBR")
+		if not camino then
+			return
+		end
+		local suyo = string.match(camino, "Cuerpo(%w+)%.") -- los cuerpos dicen de quién son; lo demás se busca por el nombre de la pieza
+		local pieza = string.match(camino, "([^%.]+)$") or ""
+		for tipo, m in modelos do
+			local molde = moldes:FindFirstChild(tipo)
+			if tipo == suyo or (not (suyo and modelos[suyo]) and molde and molde:FindFirstChild(pieza, true)) then
+				fallo(tipo, m)
+			end
+		end
+	end
+	LogService.MessageOut:Connect(leer)
+	for _, x in LogService:GetLogHistory() do
+		leer(x.message)
+	end
+end
+
+return Pieles
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000096"><Properties><string name="Name">Piezas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Piezas de la pantalla (marcos, textos y botones) que comparten la interfaz, el menú y las escenas.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -48131,7 +48495,7 @@ function Piezas.barra(padre: Instance, tam: UDim2, pos: UDim2, color: Color3, f:
 end
 
 return Piezas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000096"><Properties><string name="Name">Pixel</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000097"><Properties><string name="Name">Pixel</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Efectos de los jefes: ondas que corren por el piso, escombros esculpidos que brincan y rebotan, rayos de varias capas, losas que se
 -- levantan, muros de arena y pedazos de cuerpo que caen. Lo sólido son piezas propias (juego Escombros) que se reutilizan; la luz,
 -- dibujos propios que se tiñen (imágenes Fx…). Un solo reloj lo mueve todo junto. Aquí no hay reglas del juego: lo que hace daño (la
@@ -50020,7 +50384,7 @@ function Pixel.polvo(pos: Vector3, cuantas: number, tam: number, fuerza: number,
 end
 
 return Pixel
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A5"><Properties><string name="Name">Poderes</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A6"><Properties><string name="Name">Poderes</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cómo se ve cada familia de ataques: un módulo por familia, con sus cuatro ataques, su golpe de cerca (los poderes), lo que vuela, cómo
 -- revienta y su remate del Rework II. Quién ataca, con qué fuerza y cuándo lo arma Ataques.
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
@@ -50058,7 +50422,7 @@ function Poderes.preparar(familia: string)
 end
 
 return Poderes
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000097"><Properties><string name="Name">Alba</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX00000098"><Properties><string name="Name">Alba</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Alba: tajos que son alas y sueltan plumas, el vuelo de luz que deja hojas aladas detrás, el sol que sale del piso, el rayo del
 -- amanecer y, de remate, la Hoja del Alba que abre las alas con el sol a la espalda.
 local Cliente = script.Parent.Parent
@@ -50282,7 +50646,7 @@ function Alba.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Alba
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000098"><Properties><string name="Name">Arco</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000099"><Properties><string name="Name">Arco</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Arco de Ra: flechas de luz de oro con plumas turquesa, alas de halcón, el disco del sol que abre su ojo y el halcón de oro.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
@@ -50560,7 +50924,7 @@ function Arco.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Arco
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000099"><Properties><string name="Name">Cosmos</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009A"><Properties><string name="Name">Cosmos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Cosmos: la estrella que vuela, los anillos de Saturno que se abren con su planeta, el salto de estrella fugaz y la galaxia que se
 -- hunde en un agujero negro, lo jala todo y revienta en supernova.
 local Cliente = script.Parent.Parent
@@ -50845,7 +51209,7 @@ function Cosmos.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Cosmos
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009A"><Properties><string name="Name">Dragon</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009B"><Properties><string name="Name">Dragon</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Dragón: manda la hoja. Zarpazos de tres garras de jade, el rasguño de arriba abajo, las fauces que se cierran,
 -- el dragón que sube enroscado entre nubes y el que sale entero de la espada; donde revienta, su cabeza ruge.
 local Cliente = script.Parent.Parent
@@ -51137,7 +51501,7 @@ function Dragon.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Dragon
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009B"><Properties><string name="Name">Espada</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009C"><Properties><string name="Name">Espada</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Espada: tajos limpios de oro y brasa que terminan en X, el giro que barre el piso y hace brotar hojas, la estocada que se vuelve luz y
 -- después parte el aire de lado a lado, la luna que va rajando la tierra y la espada gigante que cae sobre el vencido.
 local Cliente = script.Parent.Parent
@@ -51446,7 +51810,7 @@ function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Espada
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009C"><Properties><string name="Name">Fuego</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009D"><Properties><string name="Name">Fuego</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Fuego: bolas con cola de llamas, flores de lumbre que revientan el piso, el anillo que se abre y el meteoro que cae del cielo rojo.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
@@ -51731,7 +52095,7 @@ function Fuego.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Fuego
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009D"><Properties><string name="Name">Guadana</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009E"><Properties><string name="Name">Guadana</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Guadaña: manda la hoja. Siegas anchísimas de filo blanco y lomo negro que sueltan almas, el corte de arriba abajo,
 -- la cosecha que las aspira, la media luna que vuela girando y la segadora que sale bajo la luna negra.
 local Cliente = script.Parent.Parent
@@ -51986,7 +52350,7 @@ function Guadana.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Guadana
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009E"><Properties><string name="Name">Hielo</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009F"><Properties><string name="Name">Hielo</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Hielo: cometas de cristal, olas que revientan el piso, la ventisca que acaba en flor y el ciervo de escarcha.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
@@ -52270,7 +52634,7 @@ function Hielo.remate(p: Vector3, c1: Color3, _: Color3, dir: Vector3)
 end
 
 return Hielo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000009F"><Properties><string name="Name">Lanza</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A0"><Properties><string name="Name">Lanza</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Lanza: una falange de luz. La estocada es una punta con dos alas que se abren hacia ti; del piso brotan lanzas con su banderín, en cerca y en
 -- corona; del cielo caen en lluvia y, al final, la gigante.
 local Cliente = script.Parent.Parent
@@ -52509,7 +52873,7 @@ function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Lanza
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A0"><Properties><string name="Name">Maldicion</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A1"><Properties><string name="Name">Maldicion</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Maldición: la llamarada verde que grita, el tornado de arena con escarabajos, las manos de momia, la máscara del faraón que juzga
 -- y la calavera gigante que se ríe sobre el vencido.
 local Cliente = script.Parent.Parent
@@ -52824,7 +53188,7 @@ function Maldicion.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Maldicion
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A1"><Properties><string name="Name">Martillo</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A2"><Properties><string name="Name">Martillo</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Martillo: pesa. Cada golpe raja el piso y saca roca con la brasa por dentro; el último es el martillo del titán, al rojo, que cae del cielo.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
@@ -53054,7 +53418,7 @@ function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Martillo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A2"><Properties><string name="Name">Rayo</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A3"><Properties><string name="Name">Rayo</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Rayo: bolas de plasma, el relámpago que baja de su nube, el paso hecho rayo, la tormenta y el león del trueno.
 local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
@@ -53339,7 +53703,7 @@ function Rayo.remate(p: Vector3, c1: Color3, _: Color3, dir: Vector3)
 end
 
 return Rayo
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A3"><Properties><string name="Name">Runas</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A4"><Properties><string name="Name">Runas</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Runas: todo cuadrado. La piedra tallada que vuela entre marcos de luz, los monolitos que se encienden, el haz dorado,
 -- los puños de piedra que caen y el coloso que revienta el piso con el núcleo encendido.
 local Cliente = script.Parent.Parent
@@ -53631,7 +53995,7 @@ function Runas.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Runas
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A4"><Properties><string name="Name">Sombra</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A5"><Properties><string name="Name">Sombra</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Sombra: el orbe negro de aro violeta, el vacío que se traga la luz y revienta en espinas de obsidiana, el paso por la propia sombra
 -- y el eclipse: sale el sol negro, abre el ojo y el piso se llena de espinas.
 local Cliente = script.Parent.Parent
@@ -53917,7 +54281,7 @@ function Sombra.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3)
 end
 
 return Sombra
-]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX000000A6"><Properties><string name="Name">Titere</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX000000A7"><Properties><string name="Name">Titere</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Títere: un cuerpo de piezas sueltas (mallas de Blender o personajes de Roblox) movido con animaciones completas.
 -- Vive sólo en la pantalla de cada quien. Cuándo pega lo decide el servidor: aquí la preparación se estira hasta ese
 -- momento y el golpe sale a su velocidad natural. Las medidas van desde el piso, justo debajo del cuerpo; el frente es -Z.
@@ -54321,7 +54685,7 @@ function Titere.punto(t: Titere, hijo: string, p: Vector3): Vector3
 end
 
 return Titere
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A7"><Properties><string name="Name">Vfx</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A8"><Properties><string name="Name">Vfx</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Efectos grandes de los ataques, por capas: aviso en el piso, destello, la forma esculpida que brota blanca de calor y toma su color,
 -- lo que queda vivo un momento (cintas, estrellas, humo) y al final se rompe en pedazos. Aquí están las piezas para armarlos; cada
 -- familia las combina en Poderes/<Familia>. Lo sólido son modelos propios (juegos Hielo, Golpe…); las luces, dibujos propios que se
@@ -54461,6 +54825,9 @@ Vfx.colocar = colocar
 local function forro(x: Trozo, color: Color3, claro: number): BasePart
 	local q = x.p:Clone()
 	q:ClearAllChildren()
+	if q:IsA("MeshPart") then
+		q.TextureContent = Content.none -- por si la pieza andaba con su imagen suelta (Pieles)
+	end
 	q.Material, q.Color, q.Transparency = NEON, color, claro
 	q.Size, q.CFrame = x.p.Size * 1.04, x.p.CFrame
 	return q
@@ -55702,7 +56069,7 @@ function Vfx.iniciar()
 end
 
 return Vfx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A8"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A9"><Properties><string name="Name">Visuales</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Enemigos (se animan y se rompen en cada cliente), lo que cada jugador lleva en la mano o puesto, y las armas escondidas
 -- clavadas en su piedra. El cuerpo de un enemigo es el modelo que trajo el servidor (Plantillas) movido por Actores
 -- (o por Marioneta, los jefes que ya tienen su guion);
@@ -56524,8 +56891,8 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 end
 
 -- ===== Lo que lleva cada jugador: en la mano y puesto =====
-type EnMano = { modelo: Model?, firma: string, version: number, satelites: { Modelos.Satelite }, tool: Instance? }
-type Vestido = { firma: string, version: number, puesto: Modelos.Puesto }
+type EnMano = { modelo: Model?, firma: string, version: number, satelites: { Modelos.Satelite }, tool: Instance?, id: string }
+type Vestido = { firma: string, version: number, cuerpo: string, puesto: Modelos.Puesto }
 local enMano: { [Model]: EnMano } = {}
 local vestidos: { [Model]: { [string]: Vestido } } = {}
 
@@ -56605,7 +56972,7 @@ local function revisarMano(j: Player, personaje: Model)
 	local firma = texto .. "/" .. despierta
 	local viejo = enMano[personaje]
 	if viejo and viejo.firma == firma and viejo.version == Modelos.version and (viejo.modelo == nil or viejo.modelo.Parent == personaje) then
-		viejo.tool = tool
+		viejo.tool, viejo.id = tool, id
 		return
 	end
 	if viejo and viejo.modelo then
@@ -56615,7 +56982,7 @@ local function revisarMano(j: Player, personaje: Model)
 	if modelo then
 		modelo.Parent = personaje
 	end
-	enMano[personaje] = { modelo = modelo, firma = firma, version = Modelos.version, satelites = satelites, tool = tool }
+	enMano[personaje] = { modelo = modelo, firma = firma, version = Modelos.version, satelites = satelites, tool = tool, id = id }
 	if viejo and viejo.firma == firma then
 		return -- es la misma: sólo le llegó su modelo
 	end
@@ -56669,11 +57036,12 @@ local function revisarEquipo(j: Player, personaje: Model)
 		suyo = {}
 		vestidos[personaje] = suyo
 	end
+	local cuerpo = Modelos.cuerpo(personaje)
 	for _, puesto in Config.Puestos do
 		local jefe = j:GetAttribute("Puesto_" .. puesto)
 		local firma = if type(jefe) == "string" then jefe else ""
 		local viejo = suyo[puesto]
-		if viejo and (viejo.firma ~= firma or viejo.version ~= Modelos.version) then
+		if viejo and (viejo.firma ~= firma or viejo.version ~= Modelos.version or viejo.cuerpo ~= cuerpo) then
 			for _, m in viejo.puesto.modelos do
 				m:Destroy()
 			end
@@ -56685,7 +57053,7 @@ local function revisarEquipo(j: Player, personaje: Model)
 			if not viejo then
 				local nuevo = Modelos.equipo(personaje, puesto, firma)
 				if nuevo then
-					suyo[puesto] = { firma = firma, version = Modelos.version, puesto = nuevo }
+					suyo[puesto] = { firma = firma, version = Modelos.version, cuerpo = cuerpo, puesto = nuevo }
 				end
 			end
 			tapar(personaje, puesto, true) -- los accesorios pueden cargar después
@@ -57026,8 +57394,11 @@ function Visuales.iniciar()
 		for _, j in Players:GetPlayers() do -- en cuanto alguien saca otra cosa de la barra, se ve
 			local personaje = j.Character
 			local x = if personaje then enMano[personaje] else nil
-			if personaje and x and x.tool ~= personaje:FindFirstChildOfClass("Tool") then
-				revisarMano(j, personaje)
+			if personaje and x then
+				local tool = personaje:FindFirstChildOfClass("Tool")
+				if x.tool ~= tool or (tool and x.id ~= tool:GetAttribute("Id")) then -- la misma casilla puede pasar a ser otra arma
+					revisarMano(j, personaje)
+				end
 			end
 		end
 		for _, x in enMano do -- cristales de los reworks girando
@@ -57075,6 +57446,6 @@ function Visuales.iniciar()
 end
 
 return Visuales
-]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX000000AB"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX000000AA"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
+]]></ProtectedString></Properties></Item></Item><Item class="StarterCharacterScripts" referent="RBX000000AC"><Properties><string name="Name">StarterCharacterScripts</string></Properties><Item class="Script" referent="RBX000000AB"><Properties><string name="Name">Health</string><ProtectedString name="Source"><![CDATA[-- Reemplaza al script "Health" de Roblox, que cura solo.
 -- Aquí la vida la recupera el servidor cuando llevas un rato sin pelear (server/Jugadores.luau).
 ]]></ProtectedString></Properties></Item></Item></Item></roblox>

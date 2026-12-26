@@ -115,16 +115,21 @@ local function pebetero(x: number, y: number, z: number, tamano: number, rango: 
 	cilindro("Pebetero", 6, 1.6, C(x, y + 0.6, z), BRONCE, M.CorrodedMetal)
 	incendio(base * V(x, y + 1.6, z), tamano, rango, 0)
 end
-local function pendon(cf: CFrame, ancho: number, alto: number) -- tela con el sol del jefe y dos jirones en punta; mira hacia +Z de `cf`
+local function pendon(cf: CFrame, ancho: number, alto: number) -- tela con las armas del jefe (el rombo y las flechas de su escudo) y dos jirones en punta; mira hacia +Z de `cf`
 	deco("Tela", V(ancho, alto, 0.4), cf, TELA, M.Fabric)
 	for _, lado in { -1, 1 } do
 		local largo = alto * (0.36 - lado * 0.12)
 		adorno(cuna("Tela", V(0.3, largo, ancho * 0.48), cf * CFrame.new(lado * ancho * 0.25, (alto + largo) / -2, 0) * CFrame.Angles(0, rad(lado * 90), math.pi), TELA:Lerp(NEGRO, 0.2), M.Fabric))
 	end
 	local e = cf * CFrame.new(0, alto * 0.14, 0)
-	disco("Emblema", ancho * 0.66, e * CFrame.new(0, 0, 0.1), HILO, M.Neon)
-	disco("Emblema", ancho * 0.42, e * CFrame.new(0, 0, 0.2), TELA, M.Fabric)
-	bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.12, ancho * 1.5, 0.3, 0, ancho * -0.24, 0.3 }, { ancho * 0.9, ancho * 0.12, 0.3, 0, 0, 0.36 } })
+	-- sin aros ni barras cruzadas: un aro con una cruz es un símbolo de odio y Roblox lo prohíbe, aunque aquí sólo fuera adorno
+	bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.42, ancho * 0.42, 0.3, 0, ancho * 0.34, 0.12, 45 } })
+	bloques("Emblema", e, TELA, M.Fabric, { { ancho * 0.26, ancho * 0.26, 0.3, 0, ancho * 0.34, 0.2, 45 } })
+	bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.11, ancho * 0.11, 0.3, 0, ancho * 0.34, 0.28, 45 } })
+	for i = 0, 2 do
+		local y = ancho * (-0.2 - i * 0.27)
+		bloques("Emblema", e, HILO, M.Neon, { { ancho * 0.42, ancho * 0.12, 0.3, ancho * -0.145, y, 0.12, -40 }, { ancho * 0.42, ancho * 0.12, 0.3, ancho * 0.145, y, 0.18, 40 } })
+	end
 end
 local function craneo(cf: CFrame, d: number) -- de `d` de ancho; mira hacia +Z de `cf`
 	bloques("Craneo", cf, HUESO, M.Limestone, {

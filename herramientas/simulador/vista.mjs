@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const [dir, ...escenas] = process.argv.slice(2);
 
-const pagina = `<!doctype html><meta charset=utf8><style>@font-face{font-family:Fredoka;src:url(/fuente.woff2)}@font-face{font-family:Arcade;src:url(/arcade.woff2)}@font-face{font-family:Oswald;src:url(/oswald.woff2)}body{margin:0;overflow:hidden;background:#000}#g{position:absolute;inset:0;font-family:Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif}
+const pagina = `<!doctype html><meta charset=utf8><style>@font-face{font-family:Fredoka;src:url(/fuente.woff2)}@font-face{font-family:Arcade;src:url(/arcade.woff2);ascent-override:154.7%;descent-override:20.3%;line-gap-override:0%}@font-face{font-family:Oswald;src:url(/oswald.woff2)}body{margin:0;overflow:hidden;background:#000}#g{position:absolute;inset:0;font-family:Fredoka,"Noto Color Emoji","DejaVu Sans",sans-serif}
 #g div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:pre;overflow:hidden;text-shadow:0 0 2px #000}canvas{display:block}</style>
 <div id=c></div><div id=g></div>
 <script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js","x/":"/node_modules/three/examples/jsm/"}}</script>
@@ -28,8 +28,9 @@ r.shadowMap.enabled=true;r.toneMapping=T.ACESFilmicToneMapping;
 let sem=1;const az=()=>(sem=sem*48271%2147483647)/2147483647;
 // Texto como TextScaled de Roblox: la letra más grande que quepa, partiendo en renglones (TextSize = alto del renglón).
 // Igual que él, si una palabra no cabe a lo ancho la parte (y se avisa).
-// Cada letra con lo que mide su renglón: en Roblox TextSize es el alto del renglón, no el de la letra (Press Start 2P: iguales; Oswald: renglón de 1.48).
-const LETRAS={'':['Fredoka',.826],arcade:['Arcade',1],oswald:['Oswald',.675]};let letra='',EM=.826;const usar=l=>{letra=l||'';EM=LETRAS[letra][1]};
+// Cada letra con lo que mide su renglón: en Roblox TextSize es el alto del renglón, no el de la letra (medido en un celular: el de Oswald es
+// de 1.48 letras y el de Press Start 2P, de 1.75, con la letra un poco abajo del centro).
+const LETRAS={'':['Fredoka',.826],arcade:['Arcade',.5714],oswald:['Oswald',.675]};let letra='',EM=.826;const usar=l=>{letra=l||'';EM=LETRAS[letra][1]};
 const regla=document.createElement('canvas').getContext('2d'),anchos=new Map();
 const ancho=p=>{const k=letra+'|'+p;if(!anchos.has(k)){regla.font='100px '+LETRAS[letra][0]+',"Noto Color Emoji","DejaVu Sans",sans-serif';anchos.set(k,regla.measureText(p).width/100*EM)}return anchos.get(k)};
 let partio=''; // la última palabra que hubo que partir
@@ -214,7 +215,7 @@ const srv = createServer((q, a) => {
     if (!existsSync(f)) { a.statusCode = 404; return a.end(); }
     a.setHeader('content-type', 'font/woff2'); return a.end(readFileSync(f));
   }
-  const otra = { '/arcade.woff2': 'press-start-2p/package/files/press-start-2p-latin-400-normal.woff2', '/oswald.woff2': 'oswald/package/files/oswald-latin-500-normal.woff2' }[q.url];
+  const otra = { '/arcade.woff2': 'press-start-2p/package/files/press-start-2p-latin-400-normal.woff2', '/oswald.woff2': 'oswald/package/files/oswald-latin-400-normal.woff2' }[q.url];
   if (otra) { // las del menú (Press Start 2P y Oswald, licencia OFL): npm pack @fontsource/press-start-2p y @fontsource/oswald, desempacados en .herramientas/fuente/<nombre>
     const f = join(dir, '../fuente', otra);
     if (!existsSync(f)) { a.statusCode = 404; return a.end(); }

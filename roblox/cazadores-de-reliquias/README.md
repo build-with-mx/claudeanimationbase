@@ -55,7 +55,7 @@ Todo se ajusta en `Config` (`Combo`, `Esquivar`, `SaltoAire`, `PasoVeloz`). Lo p
 
 La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo). En celular y con mando se apunta solo al rival más conveniente (el que esté cerca y hacia donde miras tú o la cámara; una flecha lo señala); si tocas a uno, el golpe va para él. Con la **mirada fija** tu personaje ve siempre hacia donde apunta la cámara, camines hacia donde camines, y los ataques salen hacia el centro de la pantalla. En celular se juega con la pantalla acostada.
 
-En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox sólo enseña 3 casillas; las demás cosas siguen en su inventario. Por eso ahí los objetos van en una bolsa, un solo botón chico, y las armas se equipan también desde el menú. Si aprietas Shift 5 veces seguidas, Windows abre una ventana suya: para eso está la G.
+En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox sólo enseña 3 casillas; las demás cosas siguen en su inventario. Por eso ahí los objetos van en una bolsa, un solo botón chico, y las armas se equipan también desde el menú: la que elijas pasa a la casilla 1 y ahí se queda, para ir y venir entre ella y tu poder. En PC cada tecla conserva su arma (lo prueba `pruebas/casillas.luau`). Si aprietas Shift 5 veces seguidas, Windows abre una ventana suya: para eso está la G.
 
 El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre quedan encima: por eso el juego deja libres esos lugares y los esconde mientras el menú está abierto.
 
@@ -292,7 +292,7 @@ Cada jefe tiene la suya y sólo él la suelta. Puesta, mejora a tu personaje; si
 
 La del jefe que viene ya está escrita en `src/shared/Runas.luau`; no se enseña ni cae hasta que exista.
 
-El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 24 piezas y las de un mismo lugar dan lo mismo: se elige por gusto.
+El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombreras y collares (+10 energía) y capas (+0.8 velocidad). Son 24 piezas y las de un mismo lugar dan lo mismo: se elige por gusto. Le quedan a cualquier personaje: cada pieza se mide con la cabeza, los hombros y la espalda de quien se la pone, y quien usa el cuerpo viejo de Roblox (R6) entra con uno moderno. `pruebas/tallas.luau` lo revisa en 12 cuerpos medidos en Roblox, desde los muy delgados hasta los de disfraz.
 
 ## PvP
 
@@ -353,7 +353,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |
 | `src/shared/Materiales.luau`, `Imagenes.luau` | Saben si están puestas las texturas del mapa y las imágenes (cielos, fuego, humo) |
-| `src/shared/Iconos.luau` | Los 113 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
+| `src/shared/Iconos.luau` | Los 140 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `EscenarioCima.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
@@ -374,6 +374,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |
 | `src/client/Musica.luau` | Toca las canciones: las mezcla al cambiar de lugar y salta a la parte furiosa sin que se note el corte |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
+| `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone su imagen suelta y la vuelve a pedir hasta que esté |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego |
 | `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos` y un archivo por pestaña |
@@ -400,7 +401,7 @@ python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y p
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
 python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mallas [Tipo …]    # sube modelos propios (.glb) y escribe sus medidas
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias .herramientas/baldosas [Slate …]  # sube las texturas del mapa
-python3 herramientas/hornear.py roblox/cazadores-de-reliquias        # SIEMPRE después de los dos de arriba: sin esto, en los celulares todo sale liso
+python3 herramientas/hornear.py roblox/cazadores-de-reliquias        # SIEMPRE después de subir modelos: sin esto, en los celulares salen lisos
 python3 herramientas/imagenes.py roblox/cazadores-de-reliquias .herramientas/imagenes [Llama …]  # sube cielos y partículas
 python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/musica/sal [Refugio …]  # sube la música y apunta sus tiempos
 ```

@@ -820,8 +820,8 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 end
 
 -- ===== Lo que lleva cada jugador: en la mano y puesto =====
-type EnMano = { modelo: Model?, firma: string, version: number, satelites: { Modelos.Satelite }, tool: Instance? }
-type Vestido = { firma: string, version: number, puesto: Modelos.Puesto }
+type EnMano = { modelo: Model?, firma: string, version: number, satelites: { Modelos.Satelite }, tool: Instance?, id: string }
+type Vestido = { firma: string, version: number, cuerpo: string, puesto: Modelos.Puesto }
 local enMano: { [Model]: EnMano } = {}
 local vestidos: { [Model]: { [string]: Vestido } } = {}
 
@@ -901,7 +901,7 @@ local function revisarMano(j: Player, personaje: Model)
 	local firma = texto .. "/" .. despierta
 	local viejo = enMano[personaje]
 	if viejo and viejo.firma == firma and viejo.version == Modelos.version and (viejo.modelo == nil or viejo.modelo.Parent == personaje) then
-		viejo.tool = tool
+		viejo.tool, viejo.id = tool, id
 		return
 	end
 	if viejo and viejo.modelo then
@@ -911,7 +911,7 @@ local function revisarMano(j: Player, personaje: Model)
 	if modelo then
 		modelo.Parent = personaje
 	end
-	enMano[personaje] = { modelo = modelo, firma = firma, version = Modelos.version, satelites = satelites, tool = tool }
+	enMano[personaje] = { modelo = modelo, firma = firma, version = Modelos.version, satelites = satelites, tool = tool, id = id }
 	if viejo and viejo.firma == firma then
 		return -- es la misma: sólo le llegó su modelo
 	end
@@ -965,11 +965,12 @@ local function revisarEquipo(j: Player, personaje: Model)
 		suyo = {}
 		vestidos[personaje] = suyo
 	end
+	local cuerpo = Modelos.cuerpo(personaje)
 	for _, puesto in Config.Puestos do
 		local jefe = j:GetAttribute("Puesto_" .. puesto)
 		local firma = if type(jefe) == "string" then jefe else ""
 		local viejo = suyo[puesto]
-		if viejo and (viejo.firma ~= firma or viejo.version ~= Modelos.version) then
+		if viejo and (viejo.firma ~= firma or viejo.version ~= Modelos.version or viejo.cuerpo ~= cuerpo) then
 			for _, m in viejo.puesto.modelos do
 				m:Destroy()
 			end
@@ -981,7 +982,7 @@ local function revisarEquipo(j: Player, personaje: Model)
 			if not viejo then
 				local nuevo = Modelos.equipo(personaje, puesto, firma)
 				if nuevo then
-					suyo[puesto] = { firma = firma, version = Modelos.version, puesto = nuevo }
+					suyo[puesto] = { firma = firma, version = Modelos.version, cuerpo = cuerpo, puesto = nuevo }
 				end
 			end
 			tapar(personaje, puesto, true) -- los accesorios pueden cargar después
@@ -1322,8 +1323,11 @@ function Visuales.iniciar()
 		for _, j in Players:GetPlayers() do -- en cuanto alguien saca otra cosa de la barra, se ve
 			local personaje = j.Character
 			local x = if personaje then enMano[personaje] else nil
-			if personaje and x and x.tool ~= personaje:FindFirstChildOfClass("Tool") then
-				revisarMano(j, personaje)
+			if personaje and x then
+				local tool = personaje:FindFirstChildOfClass("Tool")
+				if x.tool ~= tool or (tool and x.id ~= tool:GetAttribute("Id")) then -- la misma casilla puede pasar a ser otra arma
+					revisarMano(j, personaje)
+				end
 			end
 		end
 		for _, x in enMano do -- cristales de los reworks girando

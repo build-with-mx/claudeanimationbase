@@ -228,11 +228,12 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		end
 		local y = 16 + altoVista + 4
 		Kit.texto(f, fam.nombre, 18, y, sw - 36, 24, 22, if rareza then fam.color else Kit.TENUE)
-		Kit.texto(f, if r then `{r.nombre} · +{math.floor(Config.danoNivel(nivel) * 100 + 0.5)}% de daño` else Datos.deDonde(e), 18, y + 23, sw - 36, 17, 15, if r then r.color else Kit.CLARO)
+		Kit.texto(f, if r then r.nombre .. (if r.dano > 1 then ` · +{math.floor((r.dano - 1) * 100 + 0.5)}% de daño` else "") else Datos.deDonde(e), 18, y + 23, sw - 36, 17, 15, if r then r.color else Kit.CLARO)
 		if rareza then
 			local lleva, pide = num("RelExp" .. e), num("RelPide" .. e)
 			Kit.barra(f, 18, y + 44, sw - 36, 10, fam.color, if pide > 0 then lleva / pide else 1)
-			Kit.texto(f, if pide > 0 then `{lleva} / {pide} para el nivel {nivel + 1}` else "Nivel máximo", 18, y + 55, sw - 36, 15, 13, Kit.TENUE)
+			local suma = math.floor(Config.danoNivel(nivel) * 100 + 0.5)
+			Kit.texto(f, (if pide > 0 then `{lleva} / {pide} para el nivel {nivel + 1}` else "Nivel máximo") .. (if suma > 0 then ` · su nivel suma +{suma}%` else ""), 18, y + 55, sw - 36, 15, 13, Kit.TENUE)
 		else
 			Kit.texto(f, relacion(e), 18, y + 44, sw - 36, 17, 14, Kit.TENUE)
 		end

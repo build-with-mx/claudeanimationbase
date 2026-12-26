@@ -268,21 +268,22 @@ function Kit.gema(padre: Instance, rareza: number, x: number, y: number, lado: n
 end
 
 -- ===== Letra =====
--- Títulos y números: Press Start 2P. A 16 puntos cada pixel de la letra es un cuadrito de arte; no se usa más chica.
+-- Títulos y números: Press Start 2P, de 16 puntos por letra: así cada pixel suyo es un cuadrito de arte. Roblox le deja mucho aire (su
+-- renglón mide 1.75 letras y la letra queda más abajo del centro): para que salga de 16 hay que pedirla de 28 y subirla 9.
 local function alinear(l: TextLabel, donde: string?)
 	l.TextXAlignment = if donde == "der" then Enum.TextXAlignment.Right elseif donde == "centro" then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 end
-function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number, h: number, color: Color3?, donde: string?, grande: boolean?): TextLabel
+function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number, h: number, color: Color3?, donde: string?): TextLabel
 	local function hacer(dy: number, c: Color3, nombre: string): TextLabel
 		local l = Instance.new("TextLabel")
 		l.Name = nombre
 		l.BackgroundTransparency = 1
 		l.Font = Enum.Font.Arcade
-		l.TextSize = px(if grande then 32 else 16)
+		l.TextSize = px(28)
 		l.TextColor3 = c
 		l.Text = t
 		alinear(l, donde)
-		lugar(l, x, y + dy, w, h)
+		lugar(l, x, y + dy + (h - 16) / 2 - 9, w, 28)
 		l.Parent = padre
 		return l
 	end

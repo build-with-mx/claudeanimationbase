@@ -1,4 +1,4 @@
-# Lámina de iconos de pixel art (113 iconos de 32x32) para la pantalla del juego.
+# Lámina de iconos de pixel art (140 iconos de 32x32) para la pantalla del juego.
 # Se corre:  python -I iconos.py          -> imagenes/Iconos.png, Iconos_hoja.png, Iconos_botones.png
 #            python -I iconos.py a b      -> además imagenes/Iconos_zona.png con las celdas a..b ampliadas
 import json, math, os, sys
@@ -1846,6 +1846,412 @@ def sello(L, x, y, filas, ley, esp=False):
                 v = ley[ch]
                 L.px([(x + i, y + j)], v[0], v[1]) if isinstance(v, tuple) and isinstance(v[0], str) else L.px([(x + i, y + j)], v)
 
+# ================================================================== EQUIPO DE LOS JEFES
+# Cada pieza con su silueta: la cabeza de frente, el par de hombreras, la espalda extendida vista por detrás.
+EQ = {
+    'noche':  ['0e1030', '1c2252', '2e3878', '5a68b0'],
+    'coral':  ['7a1f2c', 'c8404a', 'f07a70', 'ffc0b0'],
+    'mar':    ['123e52', '1f6c80', '3aa0ac', '8adce0'],
+    'aleta':  ['2a7a84', '5cc0c0', 'a0e8e0', 'e0fff8'],
+    'lava':   ['6e1418', 'c22c1c', 'f0701e', 'ffd050'],
+    'musgo':  ['2a5a20', '4e9a2c', '8ed040', 'd8f890'],
+    'manto':  ['12301e', '1f5230', '2f7a40', '58a858'],
+    'vino':   ['160c24', '2a1840', '40285c', '5c3c80'],
+    'durazno': ['c86a4a', 'f09a5c', 'ffc070', 'ffe8b0'],
+    'vacio':  ['0a0812', '14101e', '1e182c', '2c2440'],
+}
+MAT.update({'eq_' + k: v for k, v in EQ.items()})
+EQ = {k: 'eq_' + k for k in EQ}
+
+def par(m):
+    return m | espejo(m)
+
+def tejas(m, alto=4, ancho=6):
+    """rayas de escamas o ladrillos dentro de la máscara (para sombrear)"""
+    return m & ((YY % alto == 0) | ((XX + (YY // alto) * (ancho // 2)) % ancho == 0))
+
+# ---------------------------------------------------------------- Piedra
+@icono('CabezaPiedra')       # casco de sillares con musgo y glifos turquesa
+def _(L):
+    c = rect(4, 8, 27, 27) | rect(12, 3, 19, 8)
+    cara = rect(11, 17, 20, 27)
+    L.p(c & ~cara, 'arenisca', 'b')
+    L.p(rect(4, 15, 27, 15) & ~cara, 'arenisca', 0)
+    L.p(rect(4, 8, 11, 9) | rect(20, 8, 27, 9) | rect(13, 3, 16, 3) | rect(24, 10, 27, 11), EQ['musgo'], 2)
+    L.p(rect(8, 10, 9, 10) | rect(22, 9, 23, 9), EQ['musgo'], 1)
+    for x in (5, 22):
+        L.p(rect(x, 18, x + 4, 24), 'turq', 2)
+        L.p(rect(x + 1, 19, x + 3, 23), 'arenisca', 0)
+        L.px([(x + 2, 21)], 'turq', 3)
+    L.p(rect(14, 5, 17, 13), 'turq', 2)
+    L.p(rect(15, 6, 16, 8), 'arenisca', 0)
+    L.px([(15, 11), (16, 11)], 'turq', 3)
+
+@icono('HombrosPiedra')      # dos bloques de roca con musgo y un glifo
+def _(L):
+    b = rect(2, 8, 13, 19) | rect(2, 19, 8, 25)
+    L.p(par(b), 'arenisca', 'b')
+    L.p(par(rect(2, 8, 13, 9) | rect(9, 10, 12, 10)), EQ['musgo'], 2)
+    L.p(par(rect(3, 10, 5, 10)), EQ['musgo'], 1)
+    L.p(par(rect(5, 12, 10, 17)), 'turq', 2)
+    L.p(par(rect(6, 13, 9, 16)), 'arenisca', 0)
+    L.p(par(rect(7, 14, 8, 15)), 'turq', 3)
+    L.p(par(rect(3, 21, 5, 23)), 'turq', 1)
+    L.oscuro(par(rect(2, 19, 8, 19)))
+
+@icono('EspaldaPiedra')      # manto verde con el glifo cuadrado
+def _(L):
+    m = poli((7, 3), (24, 3), (27, 26), (24, 29), (21, 26), (18, 29), (15.5, 26), (13, 29), (10, 26), (7, 29), (4, 26))
+    L.p(m, EQ['manto'], 'b')
+    L.p(m & (YY >= 20) & ((XX + YY) % 4 == 0), EQ['musgo'], 1)
+    L.p(rect(6, 3, 25, 5), 'arenisca', 'b', cont=True)
+    L.p(rect(9, 8, 22, 19), 'oro', 1)
+    L.p(rect(10, 9, 21, 18), 'turq', 2)
+    L.p(rect(12, 11, 19, 16), EQ['manto'], 0)
+    L.p(rect(14, 13, 17, 14) | rect(17, 12, 17, 14), 'turq', 3)
+    L.p(rect(12, 21, 19, 22), 'turq', 2)
+    L.px([(15, 24), (16, 24)], 'turq', 3)
+
+# ---------------------------------------------------------------- Alba
+@icono('CabezaAlba')         # yelmo blanco con rayos de oro a los lados
+def _(L):
+    for s in (0, 1):
+        r = poli((8, 13), (2, 3), (6, 4), (11, 10)) | poli((9, 10), (8, 2), (11, 3), (13, 9)) | poli((6, 16), (2, 10), (4, 9), (9, 14))
+        L.p(espejo(r) if s else r, 'oro', 'b')
+    c = (elip(15.5, 16, 9.5, 9) & (YY <= 20)) | rect(6, 20, 25, 23) | rect(6, 23, 10, 28) | rect(21, 23, 25, 28)
+    L.p(c, 'marfil', 'b', cont=True)
+    L.p(rect(8, 11, 23, 11) | rect(7, 15, 24, 15), 'marfil', 0)
+    L.p(rect(5, 19, 26, 21), 'oro', 'b', cont=True)
+    L.p(poli((15.5, 9), (19, 14), (15.5, 19), (12, 14)), 'oro', 'b', cont=True)
+    L.p(rect(14, 12, 17, 16), 'rosa', 2)
+    L.px([(14, 12)], '#ffffff')
+
+@icono('HombrosAlba')        # placas blancas en escalera con su rayo
+def _(L):
+    p = rect(8, 12, 14, 16) | rect(5, 15, 12, 19) | rect(2, 18, 10, 23)
+    L.p(par(poli((9, 12), (5, 3), (8, 4), (12, 11))), 'oro', 'b')
+    L.p(par(p), 'marfil', 'b')
+    L.p(par(rect(8, 16, 12, 16) | rect(5, 19, 10, 19) | rect(2, 23, 10, 24)), 'oro', 2)
+    L.p(par(rect(8, 10, 13, 15)), 'oro', 'b', cont=True)
+    L.p(par(rect(10, 12, 11, 13)), 'rosa', 2)
+
+@icono('EspaldaAlba')        # capa de noche estrellada que se deshace en cuadros
+def _(L):
+    m = rect(7, 3, 24, 22)
+    L.p(m, 'oro', 2)
+    L.p(rect(8, 4, 23, 21), EQ['noche'], 1)
+    L.p(rect(8, 4, 23, 4) | rect(8, 4, 8, 21), EQ['noche'], 2)
+    L.px([(10, 7), (21, 8), (11, 17), (20, 18), (19, 6), (10, 12)], 'oro', 3)
+    L.p(poli((15.5, 7), (21, 13), (15.5, 19), (10, 13)), 'oro', 1)
+    L.p(poli((15.5, 9), (19, 13), (15.5, 17), (12, 13)), EQ['noche'], 0)
+    L.p(rect(14, 11, 17, 15), EQ['durazno'], 2)
+    L.p(rect(13, 2, 18, 5), 'rosa', 2, cont=True)
+    for i, x in enumerate(range(7, 25, 3)):
+        L.p(rect(x, 22, x + 1, 23), 'rosa' if i % 2 else EQ['durazno'], 2)
+    for x, y, c in ((9, 25, 0), (14, 25, 1), (19, 25, 0), (23, 26, 1), (12, 28, 1), (17, 28, 0)):
+        L.p(rect(x, y, x + 1, y + 1), 'rosa' if c else EQ['durazno'], 2)
+
+# ---------------------------------------------------------------- Faraon
+@icono('CabezaFaraon')       # tocado de franjas azul y oro
+def _(L):
+    m = poli((9, 5), (22, 5), (27, 15), (28, 28), (21, 28), (21, 15), (10, 15), (10, 28), (3, 28), (4, 15))
+    L.p(m, 'azulrey', 'b')
+    L.p(m & (YY % 4 == 1), 'oro', 2)
+    L.p(m & (YY % 4 == 1) & (XX > 22), 'oro', 1)
+    L.p(rect(10, 13, 21, 15), 'oro', 'b', cont=True)
+    L.p(rect(14, 2, 17, 10), 'oro', 'b', cont=True)
+    L.p(rect(13, 2, 18, 4), 'oro', 'b', cont=True)
+    L.p(rect(15, 6, 16, 8), 'rojo', 2)
+
+@icono('HombrosFaraon')      # collar ancho de cuentas con su joya
+def _(L):
+    fuera = elip(15.5, 7, 14, 17) & (YY >= 7)
+    dentro = elip(15.5, 6, 7.5, 9)
+    d = np.hypot((XX - 15.5) / 14, (YY - 7) / 17)
+    m = fuera & ~dentro
+    L.p(m, 'oro', 'b')
+    L.p(m & (d > 0.66) & (d <= 0.8), 'azulrey', 2)
+    L.p(m & (d > 0.8) & (d <= 0.9), 'turq', 2)
+    L.p(m & (d > 0.66) & (d <= 0.9) & (XX % 4 == 0), 'oro', 1)
+    L.p(m & (d > 0.9) & (XX % 3 == 0), 'rojo', 2)
+    L.p(rect(12, 20, 19, 28), 'oro', 'b', cont=True)
+    L.p(rect(14, 22, 17, 26), 'verde', 2)
+    L.px([(14, 22)], 'verde', 3)
+
+@icono('EspaldaFaraon')      # capa azul que se abre, con escarabajo de oro
+def _(L):
+    m = poli((10, 3), (21, 3), (27, 27), (4, 27))
+    L.p(m, 'azulrey', 'b')
+    L.p(m & ((XX == 12) | (XX == 19)), 'oro', 2)
+    L.p(m & ~ero(ero(m)) & (YY > 5) & (YY < 25), 'oro', 2)
+    L.p(rect(9, 2, 22, 4), 'oro', 'b', cont=True)
+    L.p(rect(14, 6, 17, 7), 'rojo', 2)
+    L.p(elip(15.5, 12.5, 3.6, 3), 'oro', 'o', cont=True)
+    L.p(rect(15, 12, 16, 13), 'verde', 3)
+    for y in (18, 21):
+        L.p(rect(13, y, 14, y + 1) | rect(17, y, 18, y + 1), 'oro', 2)
+    L.p(rect(4, 25, 27, 26), 'turq', 2)
+    L.p(rect(4, 27, 27, 28) & (XX % 2 == 0), 'oro', 2)
+    L.p(rect(4, 27, 27, 28) & (XX % 2 == 1), 'oro', 0)
+
+# ---------------------------------------------------------------- Automata
+@icono('CabezaAutomata')     # caldera de cobre con chimenea, antena y visor
+def _(L):
+    L.lin([(23, 9), (23, 5), (26, 5), (26, 3)], 'hierro', 2)
+    L.px([(26, 2)], 'Fuego', 1)
+    L.p(rect(12, 2, 19, 4) | rect(13, 4, 18, 8), 'bronce', 'b')
+    c = (elip(15.5, 15, 11, 8) & (YY <= 15)) | rect(5, 15, 26, 26)
+    L.p(c, 'bronce', 'b', cont=True)
+    L.p(c & (YY <= 13) & ((XX * 3 + YY * 5) % 7 < 3), 'cobre', 1)
+    L.p(rect(4, 13, 27, 14), 'oro', 2)
+    L.p(rect(5, 17, 26, 22), 'hierro', 'b', cont=True)
+    L.p(rect(8, 17, 13, 22), 'Fuego', 2)
+    L.p(rect(9, 18, 12, 21), 'Fuego', 3)
+    L.p(rect(18, 19, 19, 20) | rect(22, 19, 23, 20), 'turq', 3)
+    L.px([(6, 24), (10, 24), (21, 24), (25, 24)], 'oro', 3)
+    L.borra(rect(12, 25, 19, 27))
+
+@icono('HombrosAutomata')    # cajas de cobre con chimenea y engrane
+def _(L):
+    L.p(par(rect(8, 5, 12, 6) | rect(9, 6, 11, 10)), 'bronce', 'b')
+    L.p(par(rect(4, 10, 14, 22)), 'bronce', 'b')
+    L.p(par(rect(4, 10, 14, 11)), 'oro', 2)
+    L.p(par(rect(7, 13, 12, 14)), 'Fuego', 2)
+    L.p(par(rect(10, 17, 14, 22)), 'hierro', 1)
+    L.p(par(rect(11, 18, 11, 18) | rect(13, 18, 13, 18) | rect(11, 21, 11, 21) | rect(13, 21, 13, 21)), 'oro', 3)
+    g = engranaje(5.5, 19.5, 5, 3.4, 8, 1.3)
+    L.p(par(g), 'oro', 'b', cont=True)
+    L.p(par(elip(5.5, 19.5, 1.2)), 'bronce', 0)
+
+@icono('EspaldaAutomata')    # capa de placas remachadas con un engrane grande
+def _(L):
+    m = rect(8, 3, 23, 8) | rect(6, 8, 25, 18) | rect(5, 18, 26, 25) | rect(8, 25, 11, 29) | rect(20, 25, 23, 29)
+    L.p(m, 'bronce', 'b')
+    L.p(m & tejas(m, 5, 8), 'bronce', 0)
+    L.p(m & ((XX // 4 + YY // 5) % 3 == 0) & ~tejas(m, 5, 8), 'hierro', 1)
+    L.p(m & ((XX * 5 + YY * 3) % 11 == 0), 'cobre', 1)
+    L.p(rect(8, 3, 23, 4), 'hierro', 2)
+    g = engranaje(15.5, 13.5, 8, 6, 8, 1.8)
+    L.p(g, 'oro', 'b', cont=True)
+    L.p(elip(15.5, 13.5, 4), 'hierro', 0)
+    L.p(rect(14, 12, 17, 15), 'Fuego', 2)
+    L.px([(14, 12)], 'Fuego', 3)
+    L.p(rect(9, 27, 10, 28) | rect(21, 27, 22, 28) | rect(13, 21, 18, 22), 'Fuego', 2)
+
+# ---------------------------------------------------------------- Guerra
+@icono('CabezaGuerra')       # yelmo oscuro de cuernos blancos y cresta roja
+def _(L):
+    cu = trazo(suave([(8, 14), (4, 12), (3, 7), (5, 2)]), 4.4, 1.2)
+    for s in (0, 1):
+        L.p(espejo(cu) if s else cu, 'hueso', 'b')
+    L.px([(5, 2), (5, 3), (26, 2), (26, 3)], 'Fuego', 1)
+    L.p(rect(11, 2, 20, 6), 'rojo', 'b')
+    c = (elip(15.5, 15, 9, 9) & (YY <= 15)) | rect(7, 15, 24, 28)
+    visor = rect(10, 16, 21, 19) | rect(14, 19, 17, 28)
+    L.p(c & ~rect(12, 24, 19, 28), 'madera', 'b', cont=True)
+    L.p(visor, EQ['vacio'], 1)
+    L.p(rect(6, 12, 25, 13) | rect(15, 7, 16, 12), 'oro', 2)
+    L.p(rect(9, 15, 22, 15) | rect(9, 15, 9, 20) | rect(22, 15, 22, 20) | rect(13, 20, 13, 23) | rect(18, 20, 18, 23), 'oro', 1)
+    L.px([(11, 17), (12, 17), (19, 17), (20, 17)], 'Fuego', 1)
+
+@icono('HombrosGuerra')      # placas en escalera con púa de hueso
+def _(L):
+    L.p(par(trazo([(10, 11), (9, 7), (10, 3)], 3.4, 1.2)), 'hueso', 'b')
+    L.px([(10, 2), (10, 3), (21, 2), (21, 3)], 'Fuego', 1)
+    p = poli((14, 11), (7, 11), (2, 20), (2, 25), (10, 25), (14, 18))
+    L.p(par(p), 'madera', 'b')
+    L.p(par(p & ((XX + YY * 2) % 6 == 0) & (XX < 9)), 'oro', 1)
+    L.p(par(p & ~ero(p) & (YY >= 19)), 'oro', 2)
+    L.p(par(rect(9, 13, 13, 17)), 'oro', 'b', cont=True)
+    L.p(par(rect(10, 14, 12, 16)), 'Fuego', 1)
+    L.p(par(rect(11, 14, 11, 14)), 'Fuego', 3)
+
+@icono('EspaldaGuerra')      # estandarte oscuro con el eclipse
+def _(L):
+    m = poli((8, 3), (23, 3), (25, 29), (20, 25), (15.5, 29), (11, 25), (6, 29))
+    L.p(m, EQ['vino'], 'b')
+    L.p(m & ~ero(m) & (YY < 24), 'madera', 2)
+    L.p(rect(7, 2, 24, 4), 'madera', 'b', cont=True)
+    L.px([(9, 3), (13, 3), (18, 3), (22, 3)], 'oro', 3)
+    L.p(elip(15.5, 12.5, 5.6), 'Fuego', 1)
+    L.p(elip(15.5, 12.5, 4.2), EQ['vacio'], 0)
+    L.p(aro(15.5, 12.5, 4.2, 4.2, 1) & (XX + YY < 27), EQ['vino'], 3)
+    L.p(rect(13, 21, 18, 21), 'madera', 2)
+    L.p(poli((14, 23), (17, 23), (15.5, 27)), 'Fuego', 1)
+    L.px([(15, 6), (16, 6)], 'oro', 2)
+
+# ---------------------------------------------------------------- Fenix
+@icono('CabezaFenix')        # diadema de oro con penacho de llamas
+def _(L):
+    for x0, x1, yp, g in ((15.5, 4, 8, 4), (15.5, 27, 8, 4), (15.5, 9, 4, 4.4), (15.5, 22, 4, 4.4), (15.5, 15.5, 2, 5)):
+        f = trazo([(x0, 19), ((x0 + x1) / 2, (19 + yp) / 2 + 1), (x1, yp)], g, 1)
+        L.p(f, EQ['lava'], 1, cont=True)
+        L.p(trazo([(x0, 19), ((x0 + x1) / 2, (19 + yp) / 2 + 1), (x1, yp)], g, 1, ini=0.45), EQ['lava'], 2)
+        L.p(trazo([(x0, 19), ((x0 + x1) / 2, (19 + yp) / 2 + 1), (x1, yp)], g * 0.6, 1, ini=0.75), EQ['lava'], 3)
+    b = (elip(15.5, 20, 12, 7) & ~elip(15.5, 16, 12, 6.5)) | rect(4, 19, 7, 24) | rect(24, 19, 27, 24)
+    L.p(b, 'oro', 'b', cont=True)
+    g = poli((15.5, 16), (20, 21), (15.5, 29), (11, 21))
+    L.p(g, 'oro', 'b', cont=True)
+    L.p(poli((15.5, 19), (18, 21.5), (15.5, 25), (13, 21.5)), 'Fuego', 1)
+    L.px([(15, 21), (16, 21)], 'Fuego', 3)
+
+@icono('HombrosFenix')       # placa de oro con plumas de brasa que cuelgan
+def _(L):
+    for i, (x, y1) in enumerate(((3, 27), (6, 29), (9, 27), (12, 24))):
+        f = poli((x - 1.5, 14), (x + 1.5, 14), (x + 1.5, y1 - 3), (x, y1), (x - 1.5, y1 - 3))
+        L.p(par(f), EQ['lava'], 1, cont=True)
+        L.p(par(f & (YY >= y1 - 6)), EQ['lava'], 2)
+        L.p(par(f & (YY >= y1 - 2)), EQ['lava'], 3)
+    L.p(par(rect(2, 7, 14, 15)), 'oro', 'b', cont=True)
+    L.p(par(rect(5, 9, 11, 13)), 'oro', 0)
+    L.p(par(rect(6, 10, 10, 12)), 'oro', 2)
+    L.p(par(rect(8, 11, 10, 11)), 'oro', 0)
+    L.p(par(rect(2, 5, 9, 7)), 'oro', 'b', cont=True)
+
+@icono('EspaldaFenix')       # alas abiertas de plumas encendidas
+def _(L):
+    ala = poli((14, 9), (9, 3), (3, 4), (2, 10), (2, 17), (4, 22), (6, 18), (8, 26), (10, 20), (12, 29), (14, 21))
+    L.p(par(ala), EQ['lava'], 1)
+    L.p(par(ala & (YY >= 12 + (XX % 4))), EQ['lava'], 2)
+    L.p(par(ala & (YY >= 19 + (XX % 4))), EQ['lava'], 3)
+    L.p(par(ala & (YY < 8 + XX * 0.2) & (XX < 12)), EQ['lava'], 0)
+    L.oscuro(par(rect(5, 9, 5, 16) | rect(9, 9, 9, 18) | rect(13, 11, 13, 19)))
+    L.p(rect(12, 5, 19, 12), 'oro', 'b', cont=True)
+    L.p(rect(14, 7, 17, 10), 'Fuego', 1)
+    L.px([(14, 7), (15, 7)], 'Fuego', 3)
+    L.p(poli((14, 12), (17, 12), (15.5, 18)), 'oro', 'b', cont=True)
+
+# ---------------------------------------------------------------- Leviatan
+@icono('CabezaLeviatan')     # yelmo de escamas con aletas y coral
+def _(L):
+    L.p(trazo([(11, 9), (10, 5), (11, 2)], 2.4, 1.6) | trazo([(10, 6), (7, 4)], 1.8) | trazo([(18, 9), (19, 5)], 2.2, 1.6) | trazo([(19, 7), (22, 4)], 1.6), EQ['coral'], 'b')
+    al = poli((9, 16), (2, 6), (2, 12), (4, 14), (2, 18), (8, 20))
+    L.p(par(al), EQ['aleta'], 'b')
+    L.lin([(8, 17), (3, 8)], 'hueso', 2)
+    L.lin([(23, 17), (28, 8)], 'hueso', 2)
+    c = (elip(15.5, 16, 8.5, 8) & (YY <= 16)) | rect(7, 16, 24, 28)
+    L.p(c & ~rect(12, 22, 19, 28), EQ['mar'], 'b', cont=True)
+    L.p(c & tejas(c, 3, 4) & ~rect(12, 22, 19, 28) & (YY > 10), EQ['mar'], 0)
+    L.p(rect(8, 17, 23, 21) | rect(13, 21, 18, 22), 'oro', 'b', cont=True)
+    L.px([(11, 19), (20, 19)], EQ['vacio'], 0)
+    L.p(rect(13, 9, 18, 14), 'oro', 'b', cont=True)
+    L.p(rect(14, 10, 17, 13), 'turq', 2)
+    L.px([(15, 11), (16, 12)], 'turq', 3)
+
+@icono('HombrosLeviatan')    # placa de oro sobre escamas, con rama de coral
+def _(L):
+    L.p(par(trazo([(8, 9), (8, 5), (6, 2)], 2.2, 1.4) | trazo([(8, 6), (11, 3)], 1.6)), EQ['coral'], 'b')
+    e = rect(2, 14, 12, 26) | rect(12, 14, 14, 20)
+    L.p(par(e), EQ['mar'], 'b')
+    L.p(par(e & tejas(e, 3, 4) & (YY > 15)), EQ['mar'], 0)
+    L.p(par(rect(2, 26, 12, 26) & (XX % 2 == 0)), 'turq', 3)
+    L.p(par(rect(3, 9, 14, 15)), 'oro', 'b', cont=True)
+    L.p(par(rect(6, 11, 11, 13)), 'oro', 0)
+    L.p(par(rect(7, 12, 9, 12)), 'oro', 3)
+
+@icono('EspaldaLeviatan')    # capa de mareas que acaba en tiras largas
+def _(L):
+    m = rect(8, 3, 23, 16)
+    for x0, x1, y1 in ((5, 7, 26), (9, 11, 29), (13, 14, 23), (16, 18, 28), (20, 22, 24), (24, 26, 29)):
+        m |= rect(x0, 12, x1, y1)
+    m |= poli((8, 5), (23, 5), (26, 16), (5, 16))
+    L.p(m, EQ['mar'], 'b')
+    L.p(m & (XX % 4 == 0) & (YY > 6), EQ['mar'], 0)
+    L.p(m & ~ero(m) & (YY > 14), 'hueso', 1)
+    L.p(rect(8, 2, 23, 4), 'oro', 'b', cont=True)
+    L.p(rect(13, 2, 18, 6), 'turq', 2, cont=True)
+    L.px([(14, 3), (17, 5)], 'turq', 3)
+    L.p(rect(10, 8, 21, 16), 'arenisca', 1, cont=True)
+    L.p(aro(15.5, 12, 4, 3.6, 1.3), EQ['coral'], 1)
+    L.px([(6, 25), (10, 28), (17, 27), (25, 28), (21, 23)], 'turq', 3)
+
+# ---------------------------------------------------------------- Dragon
+@icono('CabezaDragon')       # corona de jade con astas de oro
+def _(L):
+    asta = trazo([(12, 12), (9, 7), (9, 2)], 2.6, 1.4) | trazo([(9, 7), (5, 5), (4, 2)], 2, 1.2) | trazo([(10, 9), (13, 5)], 1.8, 1.2)
+    L.p(par(asta), 'oro', 'b')
+    c = (elip(15.5, 17, 10, 8) & (YY <= 17)) | rect(5, 17, 26, 27)
+    L.p(c & ~rect(11, 22, 20, 28), 'jade', 'b', cont=True)
+    L.p(c & tejas(c, 3, 5) & ~rect(11, 22, 20, 28) & (YY > 11), 'jadeosc', 1)
+    L.p(rect(5, 19, 26, 21), 'oro', 'b', cont=True)
+    L.p(poli((15.5, 8), (21, 13), (19, 21), (12, 21), (10, 13)), 'oro', 'b', cont=True)
+    L.p(rect(13, 12, 18, 17), 'jade', 2)
+    L.p(rect(14, 13, 17, 16), 'jade', 3)
+    L.px([(15, 14), (16, 15)], EQ['vacio'], 0)
+    L.p(rect(3, 21, 4, 26) | rect(27, 21, 28, 26), 'rojo', 1)
+
+@icono('HombrosDragon')      # cúpulas de oro sobre escamas de jade con borla roja
+def _(L):
+    e = rect(2, 15, 13, 25)
+    L.p(par(e), 'jade', 'b')
+    L.p(par(e & tejas(e, 3, 4) & (YY > 16)), 'jadeosc', 1)
+    L.p(par(rect(2, 14, 14, 15)), 'rojo', 1)
+    d = elip(8.5, 13, 6.5, 8) & (YY <= 13)
+    L.p(par(d), 'oro', 'o', cont=True)
+    L.p(par(rect(7, 8, 10, 11)), 'jade', 3)
+    L.p(par(rect(8, 9, 9, 10)), EQ['vacio'], 0)
+    L.p(par(rect(2, 22, 3, 29)), 'rojo', 'b', cont=True)
+    L.p(par(rect(2, 21, 3, 22)), 'oro', 2)
+
+@icono('EspaldaDragon')      # lomo de escamas con espinazo de oro y dos colas
+def _(L):
+    m = poli((8, 3), (23, 3), (26, 20), (24, 27), (21, 29), (18, 22), (15.5, 20), (13, 22), (10, 29), (7, 27), (5, 20))
+    L.p(m, 'rojo', 1)
+    j = ero(m)
+    L.p(j, 'jade', 'b')
+    L.p(j & tejas(j, 3, 5), 'jadeosc', 1)
+    L.p(rect(9, 2, 22, 5), 'oro', 'b', cont=True)
+    L.p(rect(14, 3, 17, 5), 'jade', 3)
+    for y in (8, 12, 16):
+        L.p(poli((13, y), (18, y), (15.5, y + 3)), 'oro', 'b', cont=True)
+    L.px([(10, 28), (21, 28)], 'marfil', 3)
+
+# ---------------------------------------------------------------- Dios
+@icono('CabezaDios')         # aro de sol detrás de un casco de mármol
+def _(L):
+    oro4 = ['a8641a', 'f0a82c', 'ffd860', 'fff6c0']
+    h = aro(15.5, 12.5, 11.5, 11.5, 2.6)
+    for a in (90, 141, 39, 192, -12):
+        ca, sa = math.cos(math.radians(a)), -math.sin(math.radians(a))
+        h |= poli((15.5 + ca * 14.5, 12.5 + sa * 14.5), (15.5 + ca * 10 - sa * 2.6, 12.5 + sa * 10 + ca * 2.6), (15.5 + ca * 10 + sa * 2.6, 12.5 + sa * 10 - ca * 2.6))
+    L.p(h, oro4, 'b')
+    c = rect(8, 13, 23, 28)
+    L.p(c & ~rect(12, 23, 19, 28), 'marfil', 'b', cont=True)
+    L.p(c & tejas(c, 4, 8) & (YY < 23), 'marfil', 0)
+    L.p(rect(7, 20, 24, 22), oro4, 'b', cont=True)
+    L.p(poli((15.5, 9), (20, 13), (20, 20), (11, 20), (11, 13)), oro4, 'b', cont=True)
+    L.p(rect(14, 13, 17, 17), oro4, 3)
+    L.px([(15, 14), (16, 14), (15, 15), (16, 15)], '#ffffff')
+
+@icono('HombrosDios')        # sillares de mármol con una mano abierta encima
+def _(L):
+    mano = rect(6, 6, 10, 11) | rect(6, 3, 6, 6) | rect(8, 2, 8, 6) | rect(10, 3, 10, 6) | rect(4, 7, 5, 9) | rect(7, 11, 9, 13)
+    L.p(par(mano), 'marfil', 'b')
+    L.p(par(rect(8, 8, 8, 9)), 'turq', 3)
+    b = rect(2, 14, 14, 23) | rect(2, 23, 9, 26)
+    L.p(par(b), 'marfil', 'b')
+    L.p(par(b & tejas(b, 4, 6) & (YY > 15)), 'marfil', 0)
+    L.p(par(rect(2, 13, 14, 14)), EQ['noche'], 1)
+    L.p(par(rect(2, 22, 14, 23)), 'oro', 2)
+    L.p(par(rect(5, 17, 8, 20)), 'oro', 'b', cont=True)
+    L.p(par(rect(6, 18, 7, 19)), 'oro', 3)
+
+@icono('EspaldaDios')        # manto del firmamento: hoja negra con sol, grieta violeta y polvo de oro
+def _(L):
+    m = poli((9, 3), (22, 3), (26, 10), (26, 18), (21, 25), (17, 27), (17, 29), (14, 29), (14, 27), (10, 25), (5, 18), (5, 10))
+    L.p(m, 'marfil', 'b')
+    d = ero(ero(m))
+    L.p(dil(d) & m, 'oro', 1)
+    L.p(d, EQ['vacio'], 1)
+    L.lin([(18, 9), (17, 12), (20, 14), (18, 17), (20, 20), (18, 23)], 'morado', 2)
+    L.lin([(17, 12), (14, 14), (15, 17)], 'morado', 2)
+    L.px([(19, 11), (19, 16), (19, 22)], 'morado', 3)
+    L.px([(10, 16), (12, 18), (9, 19), (13, 21), (11, 22), (15, 22), (12, 24), (14, 19), (8, 14)], 'oro', 2)
+    s = elip(15.5, 6, 3.6) | rect(10, 5, 21, 7)
+    L.p(s, 'oro', 'b', cont=True)
+    L.p(elip(15.5, 6, 2), 'oro', 3)
+    L.p(rect(14, 27, 17, 29), 'oro', 'b', cont=True)
+
 # --- fin ---
 # ================================================================== láminas
 def pinta_icono(nombre):
@@ -1881,7 +2287,7 @@ def principal():
     falta = [it['nombre'] for it in lista if it['nombre'] not in ICONOS]
 
     # la lámina
-    lam = Image.new('RGBA', (12 * N, 10 * N), (0, 0, 0, 0))
+    lam = Image.new('RGBA', (12 * N, 12 * N), (0, 0, 0, 0))
     for it in lista:
         n = it['celda']
         lam.paste(Image.fromarray(arte[it['nombre']]), ((n % 12) * N, (n // 12) * N))
@@ -1891,7 +2297,7 @@ def principal():
 
     # hoja de revisión x4 con nombres
     Z, PIE = 4, 14
-    hoja = Image.new('RGBA', (12 * N * Z, 10 * (N * Z + PIE)), hx('232838') + (255,))
+    hoja = Image.new('RGBA', (12 * N * Z, 12 * (N * Z + PIE)), hx('232838') + (255,))
     d = ImageDraw.Draw(hoja)
     for it in lista:
         n = it['celda']
@@ -1935,6 +2341,27 @@ def principal():
             zona.alpha_composite(boton(arte[it['nombre']], col, col2), (x + 4, y + N * Z2 + 17))
             zona.alpha_composite(Image.fromarray(arte[it['nombre']]), (x + 80, y + N * Z2 + 30))
         zona.convert('RGB').save(os.path.join(sal, 'Iconos_zona.png'))
+    # el equipo de los jefes: a tamaño de menú (64), a la mitad (32) y en silueta, sobre el café del menú
+    eq = [it for it in lista if it['grupo'] == 'equipo_jefe']
+    if eq:
+        CAFE = hx('3a2a22')
+        cw = 72
+        filas = [eq[i::3] for i in range(3)]          # cabezas, hombros, espaldas
+        he = Image.new('RGBA', (9 * cw * 2 + 8, 3 * 150 + 8), CAFE + (255,))
+        d = ImageDraw.Draw(he)
+        for r, fila in enumerate(filas):
+            for k, it in enumerate(fila):
+                g = Image.fromarray(arte[it['nombre']])
+                x, y = 8 + k * cw * 2, 8 + r * 150
+                he.alpha_composite(g.resize((64, 64), Image.NEAREST), (x, y))
+                he.alpha_composite(g, (x + 72, y))
+                sil = np.array(g).copy(); sil[..., :3] = (14, 10, 12)
+                sg = Image.fromarray(sil)
+                he.alpha_composite(sg.resize((64, 64), Image.NEAREST), (x, y + 70))
+                he.alpha_composite(sg, (x + 72, y + 70))
+                d.text((x, y + 136), it['nombre'], fill=(230, 215, 190, 255), font=fuente)
+        he = he.resize((he.width * 2, he.height * 2), Image.NEAREST)
+        he.convert('RGB').save(os.path.join(sal, 'Iconos_equipo.jpg'), quality=95)
     print('iconos pintados:', len(lista) - len(falta), 'de', len(lista), '| faltan:', falta)
 
 if __name__ == '__main__':

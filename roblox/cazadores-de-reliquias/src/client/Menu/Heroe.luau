@@ -139,7 +139,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local info = Config.Enemigos[jefe]
 			local color = if info and info.elemento then Habilidades.Familias[info.elemento].color else nil
 			casilla(f, p, 16 + (i - 1) * 68, y0 + grande + 6, 64, {
-				icono = Config.InfoPuestos[p].nombre, modo = if jefe == "" then "apagado" else nil, color = if jefe == "" then nil else color or Kit.ORO,
+				icono = if info then Iconos.equipo(Config.InfoPuestos[p].nombre, jefe) else Config.InfoPuestos[p].nombre, modo = if jefe == "" then "apagado" else nil, color = if jefe == "" then nil else color or Kit.ORO,
 			}, function()
 				elegir(p)
 			end)
@@ -363,7 +363,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				local tengo, puesta = Datos.equipo[e .. "|" .. tipo] == true, txt("Puesto_" .. e) == tipo
 				local color = if info.elemento then Habilidades.Familias[info.elemento].color else Kit.ORO
 				table.insert(opciones, {
-					icono = ip.nombre, modo = if tengo then nil else "silueta", color = if tengo then color else nil, marca = puesta,
+					icono = Iconos.equipo(ip.nombre, tipo), modo = if tengo then nil else "silueta", color = if tengo then color else nil, marca = puesta,
 					nombre = Config.Equipo[tipo][e],
 					texto = if puesta then "Puesto · toca para quitar" elseif tengo then "Toca para ponértelo" else `La suelta: {info.nombre}`,
 					tocar = if tengo then function()

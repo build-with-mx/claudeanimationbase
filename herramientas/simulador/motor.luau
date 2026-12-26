@@ -439,6 +439,7 @@ end
 M.muesca, M.deRoblox = 0, 164
 function M.conMuesca() M.muesca, M.deRoblox = 48, 260 end
 -- ===== Instancias =====
+M.Content = { none = setmetatable({}, { __type = "Content" }), fromUri = function(u) return setmetatable({ Uri = u }, { __type = "Content" }) end }
 local Inst = { __type = "Instance" }
 local PADRES = {
 	Part = "BasePart", MeshPart = "BasePart", SpawnLocation = "BasePart", Terrain = "BasePart", PointLight = "Light", SpotLight = "Light", TextLabel = "GuiObject", ImageLabel = "GuiObject", TextButton = "GuiButton", Frame = "GuiObject", ScrollingFrame = "GuiObject", ViewportFrame = "GuiObject", ImageButton = "GuiButton", WorldModel = "Model",
@@ -449,7 +450,7 @@ local PADRES = {
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
 	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
-	"InputBegan", "InputEnded", "InputChanged", "WindowFocusReleased" } do
+	"InputBegan", "InputEnded", "InputChanged", "WindowFocusReleased", "MessageOut" } do
 	SENALES[s] = true
 end
 local NIL = {} -- propiedades que pueden valer nil sin que sea un error
@@ -514,9 +515,9 @@ local POR_CLASE = {
 	ChatWindowConfiguration = function(p) p.Enabled, p.VerticalAlignment, p.WidthScale, p.HeightScale = true, Enum.VerticalAlignment.Top, 1, 1 end,
 	Animator = function(p) p.EvaluationThrottled = false end,
 	Attachment = function(p) p.CFrame = CFrame.new() end,
-	MeshPart = function(p) p.TextureID, p.MeshId = "", "" end,
+	MeshPart = function(p) p.TextureID, p.MeshId, p.TextureContent = "", "", M.Content.none end,
 	SpecialMesh = function(p) p.Scale, p.Offset, p.TextureId, p.MeshId = v3(1, 1, 1), v3(), "", "" end,
-	SurfaceAppearance = function(p) p.ResampleMode, p.Color = Enum.ResamplerMode.Default, BLANCO end,
+	SurfaceAppearance = function(p) p.ResampleMode, p.Color, p.ColorMapContent = Enum.ResamplerMode.Default, BLANCO, M.Content.fromUri("rbxassetid://1") end,
 	IntValue = function(p) p.Value = 0 end,
 	Light = function(p) p.Enabled, p.Brightness, p.Range, p.Color = true, 1, 8, BLANCO end,
 	ProximityPrompt = function(p) p.Enabled, p.HoldDuration, p.MaxActivationDistance, p.ActionText, p.ObjectText = true, 0, 10, "Interact", "" end,
@@ -589,6 +590,7 @@ function M.orillas(g, vp)
 	if b == Enum.ScreenInsets.TopbarSafeInsets then return M.muesca + M.deRoblox, -58, vp.X - 2 * M.muesca - M.deRoblox, 58 end -- a la derecha de los botones de Roblox
 	return M.muesca, 0, vp.X - 2 * M.muesca, vp.Y - 58
 end
+local oyenMarca = {} -- etiqueta → a quién avisar cuando algo con ella entra al juego (CollectionService)
 local function visible(h)
 	local d = h.d
 	if lado == "prueba" then return true end
@@ -646,6 +648,20 @@ local function ponerPadre(self, nuevo)
 		table.insert(nuevo.d.hijos, self)
 		local x = nuevo.d.sen.ChildAdded
 		if x then if d.lado then x:FireAqui(self) else x:Fire(self) end end
+		if next(oyenMarca) and not viejo then
+			local arriba = nuevo
+			while arriba.d.padre do arriba = arriba.d.padre end
+			if arriba == M.juego then
+				local function baja(y)
+					for marca in y.d.marcas or {} do
+						local s = oyenMarca[marca]
+						if s then if y.d.lado then s:FireAqui(y) else s:Fire(y) end end
+					end
+					for _, h in y.d.hijos do baja(h) end
+				end
+				baja(self)
+			end
+		end
 	end
 end
 -- Con BreakJointsOnDeath = false, Roblox suelta las articulaciones de quien muere (cae como un trapo) hasta que alguien las devuelva.
@@ -754,6 +770,7 @@ function I:Clone()
 		for k, v in de.d.p do x.d.p[k] = v end
 		for k, v in de.d.loc and de.d.loc[lado] or {} do x.d.p[k] = v end -- lo que este cliente le cambió también es suyo
 		for k, v in de.d.atr do x.d.atr[k] = v end
+		x.d.marcas = de.d.marcas and table.clone(de.d.marcas)
 		for _, h in de:GetChildren() do copiar(h).Parent = x end
 		return x
 	end
@@ -775,6 +792,9 @@ function I:WaitForChild(n, limite)
 		task.wait(0.03)
 	end
 end
+function I:AddTag(m) self.d.marcas = self.d.marcas or {} self.d.marcas[m] = true end
+function I:HasTag(m) return self.d.marcas ~= nil and self.d.marcas[m] == true end
+function I:RemoveTag(m) if self.d.marcas then self.d.marcas[m] = nil end end
 function I:IsDescendantOf(o)
 	local p = self.d.padre
 	while p do if p == o then return true end p = p.d.padre end
@@ -1084,10 +1104,49 @@ met.UserInputService = {
 M.precargados = 0
 servicio("ContentProvider")
 M.llegaron = {} -- contenido → "Success", "Failure"…
+local cambiaron = {}
+-- Le llega (o le falla) un contenido a todos los aparatos.
+function M.llega(id, estado)
+	M.llegaron[id] = estado
+	if cambiaron[id] then cambiaron[id]:Fire(Enum.AssetFetchStatus[estado]) end
+end
+M.pedidos = {} -- cuántas veces se pidió cada contenido suelto
 met.ContentProvider = {
-	PreloadAsync = function(_, lista) M.precargados += #lista task.wait(0.5) end,
+	PreloadAsync = function(_, lista)
+		M.precargados += #lista
+		task.wait(0.5)
+		for _, x in lista do
+			if type(x) == "string" then
+				M.pedidos[x] = (M.pedidos[x] or 0) + 1
+				if M.alPedir then M.alPedir(x, M.pedidos[x]) end
+			end
+		end
+	end,
 	GetAssetFetchStatus = function(_, id) return Enum.AssetFetchStatus[M.llegaron[id] or "None"] end,
+	GetAssetFetchStatusChangedSignal = function(_, id)
+		cambiaron[id] = cambiaron[id] or senal()
+		return cambiaron[id]
+	end,
 }
+servicio("CollectionService")
+met.CollectionService = {
+	GetTagged = function(_, marca)
+		local r = {}
+		for _, x in M.juego:GetDescendants() do if x:HasTag(marca) then table.insert(r, x) end end
+		return r
+	end,
+	GetInstanceAddedSignal = function(_, marca)
+		oyenMarca[marca] = oyenMarca[marca] or senal()
+		return oyenMarca[marca]
+	end,
+}
+servicio("LogService")
+M.dicho = {} -- lo que ya salió en la consola antes de que alguien escuchara
+met.LogService = { GetLogHistory = function() return table.clone(M.dicho) end }
+-- Roblox escribe algo en la consola de un jugador.
+function M.consola(j, texto)
+	M.lanzarEn(j, function() servicios.LogService.MessageOut:FireAqui(texto, Enum.MessageType.MessageError) end)
+end
 crear("ChatWindowConfiguration").Parent = servicio("TextChatService")
 crear("ChatInputBarConfiguration").Parent = servicios.TextChatService
 met.Camera = { ViewportPointToRay = function(s, x, y)
@@ -1224,6 +1283,120 @@ for _, l in { { "Right", 1 }, { "Left", -1 } } do
 		{ n .. "Ankle", n .. "Foot", n .. "LowerLeg", v3(0, -0.547, 0), v3(0, 0.102, 0), v3(1, 0.3, 1) },
 	} do table.insert(HUESOS, h) end
 end
+-- Otros cuerpos además del de bloques, medidos en Roblox: M.cuerpo[nombre] = uno de M.cuerpos (antes de que entre).
+-- `de` / `aqui`: el punto donde se une, visto desde la pieza de la que cuelga y desde ella; `cuelga`: donde Roblox pone los accesorios.
+M.cuerpo = {}
+local CUERPOS = {
+	clasico = { cadera = 2.19, raiz = v3(2, 2, 1),
+		LowerTorso = { tam = v3(1.99, 0.4, 1), de = v3(0, -1, 0), aqui = v3(0, -0.2, 0) },
+		UpperTorso = { tam = v3(1.94, 1.7, 1), de = v3(0, 0.2, 0), aqui = v3(0, -0.85, 0), cuelga = { NeckAttachment = v3(0, 0.85, 0), BodyBackAttachment = v3(0, -0.21, 0.5), RightCollarAttachment = v3(0.97, 0.85, 0), LeftCollarAttachment = v3(-0.97, 0.85, 0) } },
+		Head = { tam = v3(1.16, 1.18, 1.16), de = v3(0, 0.85, 0), aqui = v3(0, -0.58, 0), cuelga = { HatAttachment = v3(0, 0.59, 0), FaceFrontAttachment = v3(0, 0, -0.58), FaceCenterAttachment = v3(0, -0.09, 0) } },
+		RightUpperArm = { tam = v3(1, 1.24, 1), de = v3(0.97, 0.6, 0), aqui = v3(-0.5, 0.42, 0), cuelga = { RightShoulderAttachment = v3(0, 0.62, 0) } },
+		RightLowerArm = { tam = v3(1, 1.12, 1), de = v3(0, -0.35, 0), aqui = v3(0, 0.28, 0) },
+		RightHand = { tam = v3(0.98, 0.32, 1.03), de = v3(0, -0.53, 0), aqui = v3(0, 0.13, 0) },
+		RightUpperLeg = { tam = v3(0.99, 1.36, 0.97), de = v3(0.5, -0.2, 0), aqui = v3(0, 0.47, 0) },
+		RightLowerLeg = { tam = v3(0.99, 1.3, 0.97), de = v3(0, -0.45, 0), aqui = v3(0, 0.41, 0) },
+		RightFoot = { tam = v3(1.01, 0.31, 1), de = v3(0, -0.6, 0), aqui = v3(0, 0.11, 0) },
+		LeftUpperArm = { tam = v3(1, 1.24, 1), de = v3(-0.97, 0.6, 0), aqui = v3(0.5, 0.42, 0), cuelga = { LeftShoulderAttachment = v3(0, 0.62, 0) } },
+		LeftLowerArm = { tam = v3(1, 1.12, 1), de = v3(0, -0.35, 0), aqui = v3(0, 0.28, 0) },
+		LeftHand = { tam = v3(0.98, 0.32, 1.03), de = v3(0, -0.53, 0), aqui = v3(0, 0.13, 0) },
+		LeftUpperLeg = { tam = v3(0.99, 1.36, 0.97), de = v3(-0.5, -0.2, 0), aqui = v3(0, 0.47, 0) },
+		LeftLowerLeg = { tam = v3(0.99, 1.3, 0.97), de = v3(0, -0.45, 0), aqui = v3(0, 0.41, 0) },
+		LeftFoot = { tam = v3(1.01, 0.31, 1), de = v3(0, -0.6, 0), aqui = v3(0, 0.11, 0) },
+	},
+	alto = { cadera = 3.10, raiz = v3(2, 2.1, 1),
+		LowerTorso = { tam = v3(2.07, 0.55, 1.14), de = v3(0, -1.05, 0), aqui = v3(0, -0.28, 0) },
+		UpperTorso = { tam = v3(2.07, 2.2, 1.14), de = v3(0, 0.28, 0), aqui = v3(0, -1.1, 0), cuelga = { NeckAttachment = v3(0, 1.1, 0), BodyBackAttachment = v3(0, -0.28, 0.57), RightCollarAttachment = v3(1.03, 1.1, 0), LeftCollarAttachment = v3(-1.03, 1.1, 0) } },
+		Head = { tam = v3(1.13, 1.13, 1.13), de = v3(0, 1.1, 0), aqui = v3(0, -0.55, 0), cuelga = { HatAttachment = v3(0, 0.56, 0), FaceFrontAttachment = v3(0, 0, -0.56), FaceCenterAttachment = v3(0, -0.09, 0) } },
+		RightUpperArm = { tam = v3(1.13, 1.65, 1.13), de = v3(1.03, 0.77, 0), aqui = v3(-0.56, 0.56, 0), cuelga = { RightShoulderAttachment = v3(0, 0.82, 0) } },
+		RightLowerArm = { tam = v3(1.13, 1.48, 1.13), de = v3(0, -0.47, 0), aqui = v3(0, 0.36, 0) },
+		RightHand = { tam = v3(1.07, 0.37, 1.23), de = v3(0, -0.71, 0), aqui = v3(0, 0.15, 0) },
+		RightUpperLeg = { tam = v3(1.02, 1.92, 1.02), de = v3(0.52, -0.28, 0), aqui = v3(0, 0.67, 0) },
+		RightLowerLeg = { tam = v3(1.02, 1.89, 1.02), de = v3(0, -0.63, 0), aqui = v3(0, 0.6, 0) },
+		RightFoot = { tam = v3(1.08, 0.4, 1.13), de = v3(0, -0.86, 0), aqui = v3(0, 0.14, 0) },
+		LeftUpperArm = { tam = v3(1.13, 1.65, 1.13), de = v3(-1.03, 0.77, 0), aqui = v3(0.56, 0.56, 0), cuelga = { LeftShoulderAttachment = v3(0, 0.82, 0) } },
+		LeftLowerArm = { tam = v3(1.13, 1.48, 1.13), de = v3(0, -0.47, 0), aqui = v3(0, 0.36, 0) },
+		LeftHand = { tam = v3(1.07, 0.37, 1.23), de = v3(0, -0.71, 0), aqui = v3(0, 0.15, 0) },
+		LeftUpperLeg = { tam = v3(1.02, 1.92, 1.02), de = v3(-0.52, -0.28, 0), aqui = v3(0, 0.67, 0) },
+		LeftLowerLeg = { tam = v3(1.02, 1.89, 1.02), de = v3(0, -0.63, 0), aqui = v3(0, 0.6, 0) },
+		LeftFoot = { tam = v3(1.08, 0.4, 1.13), de = v3(0, -0.86, 0), aqui = v3(0, 0.14, 0) },
+	},
+	delgado = { cadera = 2.77, raiz = v3(1.4, 2.1, 0.85),
+		LowerTorso = { tam = v3(1.38, 0.42, 0.86), de = v3(0, -1.05, 0), aqui = v3(0, -0.21, 0) },
+		UpperTorso = { tam = v3(1.27, 2.02, 0.86), de = v3(0, 0.21, 0), aqui = v3(0, -1.01, 0), cuelga = { NeckAttachment = v3(0, 1.01, 0), BodyBackAttachment = v3(0, -0.25, 0.43), RightCollarAttachment = v3(0.63, 1.01, 0), LeftCollarAttachment = v3(-0.63, 1.01, 0) } },
+		Head = { tam = v3(1.02, 1.08, 1.02), de = v3(0, 1.01, 0), aqui = v3(0, -0.52, 0), cuelga = { HatAttachment = v3(0, 0.54, 0), FaceFrontAttachment = v3(0, 0, -0.51), FaceCenterAttachment = v3(0, -0.08, 0) } },
+		RightUpperArm = { tam = v3(0.7, 1.48, 0.85), de = v3(0.63, 0.71, 0), aqui = v3(-0.35, 0.5, 0), cuelga = { RightShoulderAttachment = v3(0, 0.74, 0) } },
+		RightLowerArm = { tam = v3(0.7, 1.33, 0.85), de = v3(0, -0.42, 0), aqui = v3(0, 0.33, 0) },
+		RightHand = { tam = v3(0.66, 0.37, 0.93), de = v3(0, -0.64, 0), aqui = v3(0, 0.15, 0) },
+		RightUpperLeg = { tam = v3(0.68, 1.79, 0.77), de = v3(0.34, -0.21, 0), aqui = v3(0, 0.62, 0) },
+		RightLowerLeg = { tam = v3(0.68, 1.63, 0.77), de = v3(0, -0.59, 0), aqui = v3(0, 0.52, 0) },
+		RightFoot = { tam = v3(0.72, 0.36, 0.85), de = v3(0, -0.75, 0), aqui = v3(0, 0.12, 0) },
+		LeftUpperArm = { tam = v3(0.7, 1.48, 0.85), de = v3(-0.63, 0.71, 0), aqui = v3(0.35, 0.5, 0), cuelga = { LeftShoulderAttachment = v3(0, 0.74, 0) } },
+		LeftLowerArm = { tam = v3(0.7, 1.33, 0.85), de = v3(0, -0.42, 0), aqui = v3(0, 0.33, 0) },
+		LeftHand = { tam = v3(0.66, 0.37, 0.93), de = v3(0, -0.64, 0), aqui = v3(0, 0.15, 0) },
+		LeftUpperLeg = { tam = v3(0.68, 1.79, 0.77), de = v3(-0.34, -0.21, 0), aqui = v3(0, 0.62, 0) },
+		LeftLowerLeg = { tam = v3(0.68, 1.63, 0.77), de = v3(0, -0.59, 0), aqui = v3(0, 0.52, 0) },
+		LeftFoot = { tam = v3(0.72, 0.36, 0.85), de = v3(0, -0.75, 0), aqui = v3(0, 0.12, 0) },
+	},
+	encorvado = { cadera = 2.33, raiz = v3(1.4, 1.8, 0.85),
+		LowerTorso = { tam = v3(0.76, 1.19, 0.94), de = v3(0, -0.79, 0), aqui = v3(0.01, -0.16, 0.01) },
+		UpperTorso = { tam = v3(0.73, 1.98, 1.11), de = v3(0.01, 0.26, -0.02), aqui = v3(0, -0.72, 0.02), cuelga = { NeckAttachment = v3(-0.01, 0.76, -0.09), BodyBackAttachment = v3(-0.03, 0.3, 0.53), RightCollarAttachment = v3(0.26, 0.78, 0.12), LeftCollarAttachment = v3(-0.26, 0.77, 0.11) } },
+		Head = { tam = v3(0.76, 0.94, 0.82), de = v3(0, 0.78, -0.03), aqui = v3(0, -0.11, 0.38), cuelga = { HatAttachment = v3(0, 0.43, -0.1), FaceFrontAttachment = v3(0, -0.24, -0.4), FaceCenterAttachment = v3(0, -0.21, -0.1) } },
+		RightUpperArm = { tam = v3(0.48, 0.91, 0.56), de = v3(0.3, 0.52, 0.24), aqui = v3(-0.16, 0.26, -0.05), cuelga = { RightShoulderAttachment = v3(0.01, 0.26, -0.01) } },
+		RightLowerArm = { tam = v3(0.24, 1, 0.29), de = v3(0.16, -0.42, 0.21), aqui = v3(-0.03, 0.46, 0.07) },
+		RightHand = { tam = v3(0.23, 0.67, 0.38), de = v3(0.06, -0.34, -0.03), aqui = v3(0.06, 0.35, 0.1) },
+		RightUpperLeg = { tam = v3(0.35, 1.33, 0.56), de = v3(0.24, -0.27, 0.05), aqui = v3(0.02, 0.16, -0.05) },
+		RightLowerLeg = { tam = v3(0.2, 1.68, 0.34), de = v3(0.02, -0.72, -0.05), aqui = v3(0.01, 0.44, -0.05) },
+		RightFoot = { tam = v3(0.3, 0.34, 0.77), de = v3(0, -0.7, 0.03), aqui = v3(-0.06, 0.13, 0.21) },
+		LeftUpperArm = { tam = v3(0.48, 0.91, 0.56), de = v3(-0.3, 0.53, 0.24), aqui = v3(0.16, 0.27, -0.04), cuelga = { LeftShoulderAttachment = v3(-0.01, 0.27, -0.02) } },
+		LeftLowerArm = { tam = v3(0.24, 1, 0.29), de = v3(-0.16, -0.43, 0.21), aqui = v3(0.03, 0.45, 0.07) },
+		LeftHand = { tam = v3(0.23, 0.67, 0.38), de = v3(-0.06, -0.34, -0.03), aqui = v3(-0.07, 0.35, 0.1) },
+		LeftUpperLeg = { tam = v3(0.34, 0.86, 0.44), de = v3(-0.22, -0.27, 0.06), aqui = v3(-0.01, 0.45, 0.01) },
+		LeftLowerLeg = { tam = v3(0.2, 1.65, 0.36), de = v3(-0.02, -0.42, 0), aqui = v3(-0.01, 0.66, -0.06) },
+		LeftFoot = { tam = v3(0.3, 0.34, 0.77), de = v3(0.01, -0.52, 0.03), aqui = v3(0.06, 0.12, 0.21) },
+	},
+}
+local function variante(de, cambios) -- el mismo cuerpo con unas partes distintas
+	local c = table.clone(CUERPOS[de])
+	for n, x in cambios do c[n] = x end
+	return c
+end
+local function cabeza(tam, cuello, sombrero, frente, medio)
+	return { Head = { tam = tam, de = v3(0, 0.8, 0), aqui = cuello, cuelga = { HatAttachment = sombrero, FaceFrontAttachment = frente, FaceCenterAttachment = medio } } }
+end
+CUERPOS.concuello = variante("clasico", cabeza(v3(1.24, 1.65, 1.35), v3(0, -0.66, 0.12), v3(0, 0.75, -0.02), v3(0, -0.07, -0.65), v3(0, 0.06, 0.12)))
+CUERPOS.cabezon = variante("clasico", cabeza(v3(1.82, 1.88, 1.82), v3(0, -0.84, 0.21), v3(0, 0.92, 0.05), v3(0, -0.12, -0.86), v3(0, 0.03, 0.02)))
+CUERPOS.sincabeza = variante("clasico", cabeza(v3(1, 1, 1), v3(0, -0.5, 0), v3(0, 0.6, 0), v3(0, 0, -0.6), v3(0, 0, 0)))
+CUERPOS.pez = variante("clasico", cabeza(v3(1.86, 3.48, 4.2), v3(0, -1.14, -0.76), v3(0, 0.73, -0.2), v3(0, 0.42, -1.93), v3(0, -0.44, -0.4)))
+CUERPOS.tirano = variante("clasico", cabeza(v3(1.61, 2.38, 3.22), v3(0, -0.73, 0.55), v3(0, 1.16, -0.1), v3(0, 0.77, -1.35), v3(0, -0.73, 0.55)))
+CUERPOS.llama = variante("clasico", cabeza(v3(2.34, 2.52, 1.5), v3(0, -0.44, 0.25), v3(0, 0.27, -0.05), v3(0, -0.67, -0.64), v3(0, -0.36, 0.16)))
+local LISA = { HatAttachment = v3(0, 0.6, 0), FaceFrontAttachment = v3(0, 0, -0.6), FaceCenterAttachment = v3(0, -0.09, 0) }
+CUERPOS.mago = variante("clasico", { -- el pecho trae una hombrera de más de un lado: su centro no es el del cuerpo
+	LowerTorso = { tam = v3(2.17, 0.8, 1.55), de = v3(0, -1, 0), aqui = v3(0, -0.42, 0.13) },
+	UpperTorso = { tam = v3(2.85, 2.51, 1.36), de = v3(0, -0.03, 0.13), aqui = v3(0.24, -1.37, 0.03), cuelga = { NeckAttachment = v3(0.24, 0.23, 0.03), BodyBackAttachment = v3(0.24, -0.77, 0.53), RightCollarAttachment = v3(1.24, 0.23, 0.03), LeftCollarAttachment = v3(-0.76, 0.23, 0.03) } },
+	Head = { tam = v3(1.2, 1.2, 1.2), de = v3(0.24, 0.23, 0.03), aqui = v3(0, -0.59, 0), cuelga = LISA },
+	RightUpperArm = { tam = v3(0.91, 1.34, 0.92), de = v3(1.24, 0, 0.03), aqui = v3(-0.36, 0.46, -0.01), cuelga = { RightShoulderAttachment = v3(0.14, 0.65, -0.01) } },
+	RightLowerArm = { tam = v3(1.31, 0.94, 0.78), de = v3(0.14, -0.27, -0.01), aqui = v3(-0.25, 0.55, 0.01) },
+	RightHand = { tam = v3(0.88, 1.1, 0.78), de = v3(-0.25, -0.21, 0.01), aqui = v3(0.04, 0.34, 0.09) },
+	LeftUpperArm = { tam = v3(0.91, 1.34, 0.92), de = v3(-0.76, 0, 0.03), aqui = v3(0.36, 0.46, -0.01), cuelga = { LeftShoulderAttachment = v3(-0.14, 0.65, -0.01) } },
+	LeftLowerArm = { tam = v3(1.31, 0.94, 0.78), de = v3(-0.14, -0.27, -0.01), aqui = v3(0.25, 0.55, 0.01) },
+	LeftHand = { tam = v3(0.88, 1.1, 0.78), de = v3(0.25, -0.21, 0.01), aqui = v3(-0.04, 0.34, 0.09) },
+})
+CUERPOS.gigante = variante("clasico", {
+	LowerTorso = { tam = v3(0.35, 0.53, 0.48), de = v3(0, -1, 0), aqui = v3(0, 0.25, -0.32) },
+	UpperTorso = { tam = v3(2.6, 5.03, 2.41), de = v3(0, 0.65, -0.32), aqui = v3(0, -0.29, -0.18), cuelga = { NeckAttachment = v3(0, 1.31, -0.18), BodyBackAttachment = v3(0, 0.76, 0.44), RightCollarAttachment = v3(0.73, 1.68, -0.18), LeftCollarAttachment = v3(-0.73, 1.68, -0.18) } },
+	Head = { tam = v3(1.2, 1.2, 1.2), de = v3(0, 1.31, -0.18), aqui = v3(0, -0.59, 0), cuelga = LISA },
+	RightUpperArm = { tam = v3(1.23, 2.62, 1.26), de = v3(0.92, 1.07, -0.18), aqui = v3(-0.42, -0.37, -0.01), cuelga = { RightShoulderAttachment = v3(-0.4, -0.01, -0.01) } },
+	RightLowerArm = { tam = v3(1.03, 0.97, 1.04), de = v3(0.16, -1.15, -0.01), aqui = v3(-0.1, 0.18, 0.02) },
+	RightHand = { tam = v3(0.93, 1.51, 0.89), de = v3(-0.02, -0.37, -0.04), aqui = v3(0.06, 0.41, 0.02) },
+	LeftUpperArm = { tam = v3(1.23, 2.62, 1.26), de = v3(-0.92, 1.07, -0.18), aqui = v3(0.42, -0.37, -0.01), cuelga = { LeftShoulderAttachment = v3(0.4, -0.01, -0.01) } },
+	LeftLowerArm = { tam = v3(1.03, 0.97, 1.04), de = v3(-0.16, -1.15, -0.01), aqui = v3(0.1, 0.18, 0.02) },
+	LeftHand = { tam = v3(0.93, 1.51, 0.89), de = v3(0.02, -0.37, -0.04), aqui = v3(-0.06, 0.41, 0.02) },
+})
+M.cuerpos = {}
+for n in CUERPOS do table.insert(M.cuerpos, n) end
+table.sort(M.cuerpos)
+M.r6 = {} -- [nombre] = true: usa el cuerpo viejo de Roblox (sólo se imita su letrero)
 local PIEL, PANTALON, ZAPATO = c3(0.93, 0.76, 0.6), c3(0.2, 0.22, 0.35), c3(0.14, 0.14, 0.18)
 M.colorDe = {} -- color de camisa por nombre
 M.piernas = {} -- largo de sus piernas por nombre (1 = normal)
@@ -1232,17 +1405,31 @@ local function vestir(c, nombre)
 	local partes = { HumanoidRootPart = c:FindFirstChild("HumanoidRootPart") }
 	local rig = {}
 	local f = M.piernas[nombre] or 1
+	local otro = CUERPOS[M.cuerpo[nombre]]
+	if otro and partes.HumanoidRootPart then partes.HumanoidRootPart.Size = otro.raiz end
 	for _, h in HUESOS do
 		local p = crear("MeshPart", h[2])
 		local n = h[2]
 		local suya, cuelga = string.find(n, "Leg") or string.find(n, "Foot"), string.find(h[3], "Leg")
 		p.Size = if suya then h[6] * v3(1, f, 1) else h[6]
+		local suyo = otro and otro[n]
+		if suyo then
+			p.Size = suyo.tam
+			local function punto(de, nombre, donde)
+				local x = crear("Attachment", nombre)
+				x.CFrame = CFrame.new(donde)
+				x.Parent = de
+			end
+			for nombre, donde in suyo.cuelga or {} do punto(p, nombre, donde) end
+			punto(p, h[1] .. "RigAttachment", suyo.aqui)
+			punto(partes[h[3]], h[1] .. "RigAttachment", suyo.de)
+		end
 		p.Color = if n == "Head" or string.find(n, "Hand") or string.find(n, "LowerArm") then PIEL elseif string.find(n, "Foot") then ZAPATO elseif string.find(n, "Leg") or n == "LowerTorso" then PANTALON else camisa
 		local a = crear("AnimationConstraint", h[1])
 		a.Parent = p
 		p.Parent = c
 		partes[n] = p
-		table.insert(rig, { junta = a, pieza = p, de = partes[h[3]], c0 = CFrame.new(if cuelga then h[4] * v3(1, f, 1) else h[4]), c1 = CFrame.new(if suya then h[5] * v3(1, -f, 1) else -h[5]) })
+		table.insert(rig, if suyo then { junta = a, pieza = p, de = partes[h[3]], c0 = CFrame.new(suyo.de), c1 = CFrame.new(-suyo.aqui) } else { junta = a, pieza = p, de = partes[h[3]], c0 = CFrame.new(if cuelga then h[4] * v3(1, f, 1) else h[4]), c1 = CFrame.new(if suya then h[5] * v3(1, -f, 1) else -h[5]) })
 	end
 	crear("Decal", "face").Parent = partes.Head
 	local gorra = crear("Accessory", "Gorra") -- para comprobar que el casco la tapa
@@ -1336,6 +1523,18 @@ function M.ponerImagenes(nombres)
 	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
 	nota.Parent = servicios.ServerStorage
 end
+-- Como si nube.py hubiera anotado los paquetes de textura de estos modelos. Devuelve el de cada uno. Llamar antes de M.iniciar.
+function M.ponerTexturas(nombres)
+	local numeros, son = {}, {}
+	for i, n in nombres do
+		table.insert(numeros, `"{n}":{600000 + i}`)
+		son[n] = `rbxassetid://{600000 + i}`
+	end
+	local nota = crear("StringValue", "Texturas")
+	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
+	nota.Parent = servicios.ServerStorage
+	return son
+end
 -- Como si ya estuvieran subidas estas canciones propias. Llamar antes de M.iniciar.
 function M.ponerCanciones(nombres)
 	local numeros = {}
@@ -1373,10 +1572,7 @@ local function poseBase(c)
 end
 M.fallosPersonaje = 0 -- cuántas veces falla crear un personaje
 M.expulsados = {} -- [UserId] = mensaje que vio al salir
-met.Player = { GetNetworkPing = function() return M.ping end, Kick = function(j, mensaje)
-	M.expulsados[j.UserId] = mensaje
-	task.delay(0.05, function() M.salir(j) end)
-end, LoadCharacterAsync = function(j)
+local function aparecer(j, r15)
 	if M.fallosPersonaje > 0 then M.fallosPersonaje -= 1 error("Roblox no pudo crear el personaje (a propósito)") end
 	local viejo = j.d.p.Character
 	if viejo then viejo:Destroy() end
@@ -1387,7 +1583,9 @@ end, LoadCharacterAsync = function(j)
 	raiz.Parent = c
 	vestir(c, j.d.p.Name)
 	local h = crear("Humanoid")
-	h.HipHeight = 2 * (M.piernas[j.d.p.Name] or 1)
+	local otro = CUERPOS[M.cuerpo[j.d.p.Name]]
+	h.HipHeight = if otro then otro.cadera else 2 * (M.piernas[j.d.p.Name] or 1)
+	if M.r6[j.d.p.Name] and not r15 then h.RigType = Enum.HumanoidRigType.R6 end
 	h.Parent = c
 	crear("Animator").Parent = h
 	local bolsa = j:FindFirstChildOfClass("Backpack") -- Roblox entrega una mochila nueva en cada aparición
@@ -1397,6 +1595,15 @@ end, LoadCharacterAsync = function(j)
 	posar(c, j)
 	senalDe(j.d, "CharacterAdded"):Fire(c) -- se avisa antes de meter el personaje al mundo
 	c.Parent = workspace
+end
+met.Player = { GetNetworkPing = function() return M.ping end, Kick = function(j, mensaje)
+	M.expulsados[j.UserId] = mensaje
+	task.delay(0.05, function() M.salir(j) end)
+end, LoadCharacterAsync = function(j)
+	aparecer(j, false)
+end, LoadCharacterWithAvatarRulesAsync = function(j, reglas)
+	assert(reglas.AvatarRules.AvatarBodyRules.AvatarType == Enum.GameAvatarType.R15, "sólo se imita el pedir R15")
+	aparecer(j, true)
 end }
 
 -- Los ajustes de Roblox de cada quien (UserGameSettings).
@@ -1409,7 +1616,7 @@ local moduloDe = setmetatable({}, { __mode = "k" })
 local cargados = {}
 local function entorno(script)
 	local env = {
-		game = game, workspace = workspace, script = script, task = task, Enum = Enum, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3,
+		game = game, workspace = workspace, script = script, task = task, Enum = Enum, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Content = M.Content,
 		Vector2 = { new = v2, zero = v2(0, 0) }, UDim = { new = ud }, UDim2 = UDim2, Random = { new = azarNuevo },
 		Instance = { new = function(c) return crear(c) end },
 		RaycastParams = { new = function() return {} end }, ColorSequenceKeypoint = datos("ColorSequenceKeypoint"),
@@ -1680,15 +1887,30 @@ function M.barra(j)
 	end
 	return lista
 end
-function M.tocarBarra(j, texto)
-	for _, t in M.barra(j) do
-		if string.find(t.Name, texto, 1, true) then
-			local h = j.Character:FindFirstChildOfClass("Humanoid")
-			lanzarEn("servidor", function() if t.Parent == j.Character then h:UnequipTools() else h:EquipTool(t) end end)
-			return t
-		end
+-- Las casillas como las reparte Roblox: una herramienta nueva toma la primera vacía y la conserva hasta que deja de existir.
+function M.casillas(j)
+	local c, hay, nuevas = j.d.casillas or {}, {}, {}
+	j.d.casillas = c
+	for _, t in M.barra(j) do hay[t] = true end
+	for n, t in c do if hay[t] then hay[t] = nil else c[n] = nil end end
+	for t in hay do table.insert(nuevas, t) end
+	table.sort(nuevas, function(a, b) return a.d.casilla < b.d.casilla end)
+	for _, t in nuevas do
+		local n = 1
+		while c[n] do n += 1 end
+		c[n] = t
 	end
-	return nil
+	return c
+end
+-- `cual`: parte del nombre de la herramienta, o el número de la casilla que toca.
+function M.tocarBarra(j, cual)
+	local t = if type(cual) == "number" then M.casillas(j)[cual] else nil
+	for _, x in if type(cual) == "string" then M.barra(j) else {} do t = t or if string.find(x.Name, cual, 1, true) then x else nil end
+	if t then
+		local h = j.Character:FindFirstChildOfClass("Humanoid")
+		lanzarEn("servidor", function() if t.Parent == j.Character then h:UnequipTools() else h:EquipTool(t) end end)
+	end
+	return t
 end
 function M.usarHerramienta(j) -- clic o toque con una herramienta en la mano
 	local t = j.Character:FindFirstChildOfClass("Tool")
@@ -1772,7 +1994,10 @@ function M.avanzar(segundos, hasta)
 			end
 		end
 		pasoAnimaciones()
-		for _, j in Players.d.hijos do if j.d.p.Character then poseBase(j.d.p.Character) end end
+		for _, j in Players.d.hijos do
+			M.casillas(j)
+			if j.d.p.Character then poseBase(j.d.p.Character) end
+		end
 		local rs = servicios.RunService.d
 		senalDe(rs, "PreSimulation"):Fire(PASO)
 		vaciarDiferidos()
@@ -2016,9 +2241,9 @@ local function pantallaDe(j)
 			table.insert(lista, { x = M.muesca + q[1], y = 12, w = q[2], h = 44, t = "", max = 14, bg = { 246, 246, 248, 1 }, tc = { 20, 20, 20, 1 }, r = 22, b = false, izq = false, p = 0.2, roblox = true })
 		end
 	end
-	local todas = if ve.Backpack == false then {} else M.barra(j)
-	table.sort(todas, function(a, b) return (a.d.casilla or 0) < (b.d.casilla or 0) end)
-	local n = math.min(#todas, if vp.X >= 1024 or not servicios.UserInputService.TouchEnabled then 10 else 3) -- así de pocas enseña Roblox en una pantalla táctil angosta
+	local todas, casillas = {}, if ve.Backpack == false then {} else M.casillas(j)
+	for n = 1, if vp.X >= 1024 or not servicios.UserInputService.TouchEnabled then 10 else 3 do table.insert(todas, casillas[n]) end -- así de pocas enseña Roblox en una pantalla táctil angosta
+	local n = #todas
 	for i = 1, n do
 		local t = todas[i]
 		local mano, dibujo = t.Parent == j.Character, M.imagenes[t.TextureId]

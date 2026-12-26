@@ -861,7 +861,7 @@ function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 		if not info or not puesto or not jefe then
 			return
 		end
-		premio(info.nombre, info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
+		premio(Iconos.equipo(info.nombre, jefe), info.icono, Config.Equipo[jefe][puesto], `Equipo de {origen} · {info.texto}`, Color3.fromRGB(255, 170, 60), true)
 	end
 end
 

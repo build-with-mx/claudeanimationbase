@@ -186,7 +186,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				for _, p in Config.Puestos do
 					local tengo = Datos.equipo[p .. "|" .. elegido] == true
 					Kit.pieza(lienzo, "Hueco", 0, y, ancho, 36)
-					Kit.icono(lienzo, Config.InfoPuestos[p].nombre, 4, y + 2, 32, if tengo then nil else "silueta")
+					Kit.icono(lienzo, Iconos.equipo(Config.InfoPuestos[p].nombre, elegido), 4, y + 2, 32, if tengo then nil else "silueta")
 					Kit.texto(lienzo, Config.Equipo[elegido][p], 42, y + 2, ancho - 80, 18, 16, if tengo then Kit.BLANCO else Kit.TENUE)
 					Kit.texto(lienzo, Config.InfoPuestos[p].texto, 42, y + 18, ancho - 80, 16, 13, Kit.TENUE)
 					Kit.pieza(lienzo, if tengo then "Palomita" else "Tache", ancho - 28, y + 9)

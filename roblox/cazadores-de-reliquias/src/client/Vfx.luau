@@ -138,6 +138,9 @@ Vfx.colocar = colocar
 local function forro(x: Trozo, color: Color3, claro: number): BasePart
 	local q = x.p:Clone()
 	q:ClearAllChildren()
+	if q:IsA("MeshPart") then
+		q.TextureContent = Content.none -- por si la pieza andaba con su imagen suelta (Pieles)
+	end
 	q.Material, q.Color, q.Transparency = NEON, color, claro
 	q.Size, q.CFrame = x.p.Size * 1.04, x.p.CFrame
 	return q

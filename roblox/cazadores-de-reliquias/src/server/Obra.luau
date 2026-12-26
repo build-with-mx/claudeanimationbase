@@ -276,17 +276,16 @@ function Obra.cadena(a: Vector3, b: Vector3, cuelga: number)
 	end
 end
 
--- Emblema redondo con rayos.
+-- Emblema redondo con rayos: todos salen del aro hacia afuera. Nada cruza por dentro (un aro con una cruz es un símbolo de odio).
 function Obra.emblema(cf: CFrame, radio: number, color: Color3)
 	local adorno, pieza = Obra.adorno, Obra.pieza
 	for i = 0, 15 do
 		local a = i / 16 * math.pi * 2
 		local giro = cf * CFrame.Angles(0, 0, a)
 		adorno(pieza("Emblema", Vector3.new(radio * 0.41, 0.7, 0.7), giro * CFrame.new(0, radio, 0), color, Enum.Material.Neon))
-		if i % 4 == 0 then
-			adorno(pieza("Emblema", Vector3.new(0.7, radio * 2, 0.5), giro * CFrame.new(0, radio * 0.75, 0), color, Enum.Material.Neon))
-		elseif i % 2 == 0 then
-			adorno(pieza("Emblema", Vector3.new(0.5, radio * 0.5, 0.5), giro * CFrame.new(0, radio * 1.2, 0), color, Enum.Material.Neon))
+		if i % 2 == 0 then
+			local largo = radio * (if i % 4 == 0 then 0.75 else 0.5)
+			adorno(pieza("Emblema", Vector3.new(0.6, largo, 0.5), giro * CFrame.new(0, radio + largo / 2, 0), color, Enum.Material.Neon))
 		end
 	end
 	local centro = adorno(pieza("Emblema", Vector3.new(radio * 0.5, radio * 0.5, 0.9), cf * CFrame.Angles(0, 0, math.rad(45)), color, Enum.Material.Neon))

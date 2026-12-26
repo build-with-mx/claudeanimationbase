@@ -6,7 +6,7 @@ local propios = MaterialService:GetChildren()
 if #propios == 0 then
 	return "sin texturas propias"
 end
-local texto = {}
+local texto, vistas = {}, {}
 for _, v in propios do
 	assert(v:IsA("MaterialVariant"), `{v.Name} no es un material`)
 	local base = v.BaseMaterial
@@ -17,6 +17,8 @@ for _, v in propios do
 	local guardado = buffer.tostring(SerializationService:SerializeInstancesAsync({ v }))
 	local imagen = string.match(guardado, "ColorMapContent.-(rbxassetid://%d+)")
 	assert(imagen, `{base.Name}: se quedó sin imagen`)
+	assert(not vistas[imagen], `{base.Name} y {vistas[imagen]} traen el mismo dibujo`)
+	vistas[imagen] = base.Name
 	table.insert(texto, base.Name)
 end
 local lava = workspace.Mapa:FindFirstChild("Lava", true)

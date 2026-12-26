@@ -233,6 +233,7 @@ local function propio(tipo: string, id: number, alto: number?): Model?
 			local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
 			if piel then
 				piel.ResampleMode = Enum.ResamplerMode.Pixelated -- pixel art: cada cuadrito nítido, sin difuminar
+				piel:AddTag("Piel_" .. tipo) -- así cada aparato encuentra las suyas si su textura no llega (client/Pieles)
 			end
 		end
 		table.insert(piezas, {

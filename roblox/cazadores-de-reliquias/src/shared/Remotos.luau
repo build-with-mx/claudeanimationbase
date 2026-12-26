@@ -32,6 +32,7 @@ return {
 	PasoVeloz = evento("PasoVeloz"), -- a dónde quiere aparecer (Vector3)
 	Cambiar = evento("Cambiar"), -- arma <-> poder
 	Equipar = evento("Equipar"), -- familia de un arma
+	Casillas = evento("Casillas"), -- true = su pantalla sólo enseña 3 casillas de la barra de Roblox
 	UsarObjeto = evento("UsarObjeto"), -- poción, amuleto… desde su propio botón (celular)
 	Vincular = evento("Vincular"), -- familia de un poder (sólo en el altar)
 	Mejorar = evento("Mejorar"), -- familia, 1-4: despierta (rework) ese ataque

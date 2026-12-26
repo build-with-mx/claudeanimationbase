@@ -50,10 +50,44 @@ local function rotular(t: Tool, id: string, cantidad: number, estrellas: number)
 	end
 end
 
+local function esArma(id: string?): boolean
+	local f = if id then Habilidades.Familias[id] else nil
+	return f ~= nil and f.tipo == "arma"
+end
+
+-- La barra de Roblox no deja mover sus casillas, pero vuelve a leer el letrero y el dibujo de cada herramienta en cuanto cambian: para que
+-- dos armas cambien de casilla, se cambian el papel.
+local function cambiarPapeles(a: Tool, b: Tool)
+	local id, nombre, texto, dibujo = a:GetAttribute("Id"), a.Name, a.ToolTip, a.TextureId
+	a.Name, a.ToolTip, a.TextureId = b.Name, b.ToolTip, b.TextureId
+	a:SetAttribute("Id", b:GetAttribute("Id"))
+	b.Name, b.ToolTip, b.TextureId = nombre, texto, dibujo
+	b:SetAttribute("Id", id)
+end
+
+-- La herramienta de la casilla 1 lleva el atributo Primera; con `otra`, cualquier arma que no sea ella.
+local function armaDe(j: Player, otra: boolean?): Tool?
+	for _, lugar in { j.Character :: Instance?, j:FindFirstChildOfClass("Backpack") :: Instance? } do
+		if lugar then
+			for _, t in lugar:GetChildren() do
+				if t:IsA("Tool") and (t:GetAttribute("Primera") == true) ~= (otra == true) and esArma(idDe(t)) then
+					return t
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- Agrega la herramienta, cambia su letrero o la quita (cantidad 0).
 function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: number?)
 	local t = buscar(j, id)
 	if cantidad < 1 then
+		local otra = if t and t:GetAttribute("Primera") then armaDe(j, true) else nil
+		if t and otra then -- la casilla 1 no se queda vacía: se va la de otra arma
+			cambiarPapeles(t, otra)
+			t = otra
+		end
 		if t then
 			t:Destroy()
 		end
@@ -83,13 +117,18 @@ function Mochila.poner(j: Player, id: string, cantidad: number, estrellas: numbe
 	nueva.Parent = bolsa
 end
 
--- Al aparecer: arma y poder activos en las casillas 1 y 2, luego objetos y luego las demás armas (lo más raro primero).
+-- Al aparecer: arma y poder activos en las casillas 1 y 2, luego objetos y luego las demás armas (lo más raro primero). La casilla 1 es
+-- siempre la del arma que elegiste (Mochila.elegir).
 -- Los poderes que no están unidos a ti no salen: se cambian en el altar.
 function Mochila.llenar(j: Player, arma: string, poder: string, reliquias: { [string]: number }, consumibles: { [string]: number }, estrellas: (string) -> number)
 	local function reliquia(familia: string)
 		Mochila.poner(j, familia, reliquias[familia] or 0, estrellas(familia))
 	end
 	reliquia(arma)
+	local primera = buscar(j, arma)
+	if primera then
+		primera:SetAttribute("Primera", true)
+	end
 	if poder ~= "" then
 		reliquia(poder)
 	end
@@ -123,6 +162,20 @@ function Mochila.empunar(j: Player, id: string)
 	if t and h and t.Parent ~= c then
 		h:EquipTool(t)
 	end
+end
+
+-- Empuña lo que elegiste y, si es un arma, la deja en la casilla 1. Un celular sólo enseña 3 casillas: sin esto, el arma recién elegida
+-- quedaba escondida y al volver de tu poder la casilla 1 te regresaba a la de antes.
+function Mochila.elegir(j: Player, id: string)
+	local t, primera = buscar(j, id), armaDe(j)
+	if t and primera and t ~= primera and esArma(id) then
+		cambiarPapeles(t, primera)
+		if primera.Parent == j.Character and Mochila.alEmpunar then -- ya la tenía en la mano: nadie más avisa que ahora es otra
+			Mochila.alEmpunar(j, id)
+			return
+		end
+	end
+	Mochila.empunar(j, id)
 end
 
 -- Guarda lo que lleve en la mano.

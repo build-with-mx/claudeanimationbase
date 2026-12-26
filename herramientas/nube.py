@@ -104,10 +104,8 @@ class Juego:
                 f'<ContentId name="ColorMap"><url>rbxassetid://{t["color"]["id"]}</url></ContentId>'
                 f'<token name="MaterialPattern">0</token><float name="StudsPerTile">{t["studs"]}</float>'
             )
-            # lo que de verdad leen los celulares: sin esto el piso sale liso
-            if (t.get("paquete") or {}).get("de") != [t["color"]["id"], (t.get("brilla") or {}).get("id")]:
-                raise Falla(f"el material {material} no tiene preparada su textura: corre herramientas/hornear.py")
-            props += f'<Content name="TexturePackContent"><uri>rbxassetid://{t["paquete"]["id"]}</uri></Content>'
+            # Sin TexturePackContent a propósito: el celular dibuja bien la imagen suelta (visto en una partida real), y un paquete
+            # equivocado la tapa. Entre las versiones 44 y 47 todos llevaron uno con el tablero rosa y verde de Roblox.
             if t.get("brilla"):
                 props += f'<Content name="EmissiveMaskContent"><uri>rbxassetid://{t["brilla"]["id"]}</uri></Content><float name="EmissiveStrength">2.2</float>'
             variantes += f'<Item class="MaterialVariant" referent="RBXTEXTURA{i}"><Properties>{props}</Properties></Item>'
@@ -141,8 +139,10 @@ class Juego:
         if not ids and not imagenes and not canciones and not nota:
             return archivo
         nota += '<Item class="ServerStorage" referent="RBXPROPIO"><Properties><string name="Name">ServerStorage</string></Properties>'
-        paquetes = {m: x["paquete"]["id"] for m, x in sorted((self.d.get("texturas") or {}).items())}
-        paquetes |= {t: self.d["modelos"][t]["listo"]["paquete"] for t in ids if "paquete" in self.d["modelos"][t]["listo"]}
+        paquetes = {t: self.d["modelos"][t]["listo"]["paquete"] for t in ids if "paquete" in self.d["modelos"][t]["listo"]}
+        if len(set(paquetes.values())) < len(paquetes):  # dos modelos nunca comparten dibujo: sería la imagen de relleno de Roblox
+            raise Falla("hay modelos con el mismo paquete de textura: vuelve a correr herramientas/hornear.py con ellos")
+        paquetes |= {f"Material_{m}": x["color"]["id"] for m, x in sorted((self.d.get("texturas") or {}).items())}
         for nombre, d in (("Modelos", ids), ("Imagenes", imagenes), ("Canciones", canciones), ("Texturas", paquetes)):  # los lee src/server/Plantillas
             nota += (
                 f'<Item class="StringValue" referent="RBXPROPIO{nombre.upper()}"><Properties><string name="Name">{nombre}</string>'

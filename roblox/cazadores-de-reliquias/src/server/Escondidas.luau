@@ -66,7 +66,7 @@ local function aceptar(j: Player, id: string, rareza: number)
 		local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
 		if e and pos and Config.dentro(jefe.zona, pos) then -- si ya se fue o cayó, no pasa nada: la tiene en su barra
 			escena(e, id, rareza, g.pedestal)
-			Mochila.empunar(j, id)
+			Jugadores.tomar(j, id)
 		end
 	end)
 end
@@ -142,7 +142,7 @@ local function lograr(j: Player, x: Intento)
 	end
 	escena(e, x.id, info.rareza, x.piedra)
 	Jugadores.darObjeto(j, x.id, info.rareza, "Arma escondida")
-	Mochila.empunar(j, x.id)
+	Jugadores.tomar(j, x.id)
 	Jugadores.mision(j, "secreta")
 end
 

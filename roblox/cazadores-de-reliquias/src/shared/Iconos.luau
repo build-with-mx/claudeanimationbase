@@ -29,6 +29,10 @@ local ORDEN = {
 	"Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal",
 	-- menú
 	"Cofre", "Altar", "Tienda", "Secretos", "Guia", "Exclusivo", "Ajustes", "Mejoras", "Pelea", "Rework",
+	-- el equipo de cada jefe: su casco, sus hombreras y su capa
+	"CabezaPiedra", "HombrosPiedra", "EspaldaPiedra", "CabezaAlba", "HombrosAlba", "EspaldaAlba", "CabezaFaraon", "HombrosFaraon", "EspaldaFaraon",
+	"CabezaAutomata", "HombrosAutomata", "EspaldaAutomata", "CabezaGuerra", "HombrosGuerra", "EspaldaGuerra", "CabezaFenix", "HombrosFenix", "EspaldaFenix",
+	"CabezaLeviatan", "HombrosLeviatan", "EspaldaLeviatan", "CabezaDragon", "HombrosDragon", "EspaldaDragon", "CabezaDios", "HombrosDios", "EspaldaDios",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -48,6 +52,11 @@ function Iconos.runa(jefe: string): string
 	return "Runa" .. string.sub(jefe, 5)
 end
 
+-- Una pieza del equipo de un jefe: «Cabeza» de JefeAlba -> CabezaAlba.
+function Iconos.equipo(puesto: string, jefe: string): string
+	return puesto .. string.sub(jefe, 5)
+end
+
 -- La gema de una rareza, por su número (ver Botin.Rarezas).
 local GEMAS = { "Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal" }
 function Iconos.rareza(n: number): string
@@ -65,6 +74,7 @@ local EMOJIS: { { string } } = {
 }
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?
+	nombre = string.match(nombre, "^(Cabeza)%u") or string.match(nombre, "^(Espalda)%u") or nombre -- las de un jefe usan el de su lugar
 	for _, e in EMOJIS do
 		if e[2] == nombre then
 			return e[1]

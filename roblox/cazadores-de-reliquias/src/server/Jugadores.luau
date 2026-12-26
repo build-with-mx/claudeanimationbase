@@ -23,6 +23,7 @@ export type Estado = {
 	energia: number,
 	modo: string, -- lo que lleva en la mano: "arma", "poder", "objeto" o "" (nada)
 	enMano: string, -- objeto en la mano
+	pocas: boolean, -- su barra sólo enseña 3 casillas (celular)
 	recargas: { [string]: number }, -- "Espada2" -> os.clock() en que vuelve a estar lista
 	combo: { familia: string, van: number, hasta: number }, -- golpes seguidos: con qué, cuántos y hasta cuándo sigue la cadena
 	contra: number, -- hasta cuándo su siguiente golpe es directamente el remate (hizo una esquiva justa)
@@ -790,11 +791,17 @@ local function renacer(e: Estado, h: Humanoid, atacante: Combate.Entidad?): bool
 end
 
 -- Crea el personaje. Si Roblox falla, insiste: sin esto el jugador se quedaría mirando su cuerpo para siempre.
+-- Todos los movimientos del juego son para el cuerpo R15: a quien use el viejo (R6) Roblox le arma el suyo en R15.
+local EN_R15 = { AvatarRules = { AvatarBodyRules = { AvatarType = Enum.GameAvatarType.R15 } } }
 local function crearPersonaje(j: Player)
 	local antes, espera = j.Character, 1
 	while j.Parent and j.Character == antes do
 		local ok, err = pcall(function()
 			j:LoadCharacterAsync()
+			local h = if j.Character then j.Character:FindFirstChildOfClass("Humanoid") else nil
+			if h and h.RigType == Enum.HumanoidRigType.R6 then
+				j:LoadCharacterWithAvatarRulesAsync(EN_R15)
+			end
 		end)
 		if ok then
 			return
@@ -927,7 +934,7 @@ local function alEntrar(j: Player)
 		end,
 	})
 	e = {
-		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "",
+		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "", pocas = false,
 		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, viajes = 0, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
@@ -991,6 +998,24 @@ function Jugadores.activo(j: Player): Estado?
 	return nil
 end
 
+-- Peleando con otro jugador no se cambia de arma.
+local function puedeTomar(e: Estado, id: string): boolean
+	local p = e.partida
+	if id ~= p.arma and id ~= p.poder and os.clock() - e.entidad.peleando < Config.PvP.EnCombate then
+		Jugadores.aviso(e.jugador, "No puedes cambiar de arma peleando con otro jugador", "mal")
+		return false
+	end
+	return true
+end
+
+-- Empuña la reliquia que eligió en el menú (o que acaba de ganar): si es un arma, la casilla 1 de su barra pasa a ser esa.
+function Jugadores.tomar(j: Player, id: string)
+	local e = estados[j]
+	if e and not e.muerto and puedeTomar(e, id) then
+		Mochila.elegir(j, id)
+	end
+end
+
 -- Lo que lleva en la mano cambió (desde la barra de Roblox, un botón de ataque o el menú).
 local function alEmpunar(j: Player, id: string?)
 	local e = estados[j]
@@ -1007,14 +1032,16 @@ local function alEmpunar(j: Player, id: string?)
 		if not p.reliquias[id] then
 			return
 		end
-		if id ~= p.arma and id ~= p.poder and os.clock() - e.entidad.peleando < Config.PvP.EnCombate then
-			Jugadores.aviso(j, "No puedes cambiar de arma peleando con otro jugador", "mal")
+		if not puedeTomar(e, id) then
 			Mochila.empunar(j, p.arma)
 			return
 		end
 		e.modo = Habilidades.Familias[id].tipo
 		if e.modo == "arma" then
 			p.arma = id -- el poder no: sólo se cambia en el altar
+			if e.pocas then
+				Mochila.elegir(j, id) -- la tomó de la lista de Roblox: que también quede en la casilla 1
+			end
 		end
 	end
 	publicar(e)
@@ -1290,7 +1317,7 @@ local function equipar(j: Player, familia: unknown)
 		return
 	end
 	if Habilidades.Familias[familia].tipo == "arma" or familia == e.partida.poder then
-		Mochila.empunar(j, familia)
+		Jugadores.tomar(j, familia)
 	else
 		Jugadores.aviso(j, "Los poderes se cambian en el Altar del refugio", "mal")
 	end
@@ -1393,6 +1420,12 @@ function Jugadores.iniciar()
 	Combate.alEsquivar = esquivaJusta
 	Remotos.Cambiar.OnServerEvent:Connect(cambiar)
 	Remotos.Equipar.OnServerEvent:Connect(equipar)
+	Remotos.Casillas.OnServerEvent:Connect(function(j: Player, pocas: unknown)
+		local e = estados[j]
+		if e and type(pocas) == "boolean" and Jugadores.permitir(e, "Casillas", 0.2) then
+			e.pocas = pocas
+		end
+	end)
 	Remotos.UsarObjeto.OnServerEvent:Connect(function(j: Player, id: unknown)
 		local e = estados[j]
 		if e and type(id) == "string" and Config.Objetos[id] and Jugadores.permitir(e, "UsarObjeto", 0.2) then

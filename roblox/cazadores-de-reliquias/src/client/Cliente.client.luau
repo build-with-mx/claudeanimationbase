@@ -31,6 +31,7 @@ local Jade = require(script.Parent:WaitForChild("Jade"))
 local Mar = require(script.Parent:WaitForChild("Mar"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
+local Pieles = require(script.Parent:WaitForChild("Pieles"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local yo = Players.LocalPlayer
@@ -1232,7 +1233,19 @@ Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
 	end
 end)
 Remotos.Aviso.OnClientEvent:Connect(Interfaz.avisar)
+-- En una pantalla táctil angosta la barra de Roblox sólo enseña 3 casillas y lo demás queda en una lista: el servidor necesita saberlo para
+-- que el arma que tomes de esa lista también quede en la casilla 1.
+local pocas = false
+local function contarCasillas()
+	local cam = workspace.CurrentCamera
+	local son = UserInputService.TouchEnabled and cam ~= nil and cam.ViewportSize.X < 1024
+	if son ~= pocas then
+		pocas = son
+		Remotos.Casillas:FireServer(son)
+	end
+end
 Remotos.Inventario.OnClientEvent:Connect(function(reliquias: { [string]: number }, piezas: { string })
+	contarCasillas() -- el primer aviso llega cuando el servidor ya te conoce
 	Mano.inventario(reliquias)
 	Menu.inventario(reliquias, piezas)
 	Visuales.inventario(reliquias)
@@ -1490,18 +1503,18 @@ task.spawn(function()
 	end
 end)
 
--- Y dice si a este aparato le llegaron las texturas del mapa y de los modelos (sólo en el juego publicado: ahí el servidor anota cuáles son).
--- Roblox tarda horas en terminar de preparar las recién subidas: las que fallan se vuelven a pedir cada minuto.
+-- Y dice si a este aparato le llegaron las texturas del mapa y de los modelos (sólo en el juego publicado: ahí el servidor anota cuáles
+-- son). Pieles vuelve a pedir las que fallan.
 task.spawn(function()
 	local lista = ReplicatedStorage:WaitForChild("Texturas", 60)
 	if not lista then
 		return
 	end
+	task.spawn(Pieles.iniciar, lista)
 	local dicho: { [string]: string } = {}
 	for vuelta = 1, 20 do
-		task.wait(if vuelta == 1 then 50 else 60)
-		local cuantas: { [string]: { string } } = { Failure = {}, Success = {} }
-		local otraVez: { any } = {}
+		task.wait(if vuelta == 1 then 20 else 60)
+		local cuantas: { [string]: { string } } = { Failure = {}, Success = {}, ["con su imagen suelta"] = Pieles.sueltas() }
 		for nombre, paquete in lista:GetAttributes() do
 			local e = "sin permiso"
 			pcall(function()
@@ -1509,9 +1522,6 @@ task.spawn(function()
 			end)
 			cuantas[e] = cuantas[e] or {}
 			table.insert(cuantas[e], nombre)
-			if e == "Failure" or e == "TimedOut" then
-				table.insert(otraVez, tostring(paquete))
-			end
 		end
 		for estado, cuales in cuantas do
 			table.sort(cuales)
@@ -1520,13 +1530,6 @@ task.spawn(function()
 				dicho[estado] = x
 				warn(`[Testigo] texturas {estado}: {x}`)
 			end
-		end
-		if #otraVez > 0 then
-			task.spawn(function()
-				pcall(function()
-					ContentProvider:PreloadAsync(otraVez)
-				end)
-			end)
 		end
 	end
 end)

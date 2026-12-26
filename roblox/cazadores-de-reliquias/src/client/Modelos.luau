@@ -71,10 +71,11 @@ function Modelos.alistar(kit: Model)
 end
 
 type Pegada = { p: BasePart, w: Weld, base: CFrame }
--- Pega a `base` la pieza `nombre` con su origen en `origen`, agrandada `k` veces. Devuelve la que lleva la textura y todas sus
--- partes (`base`: dónde va cada una respecto al origen). nil si esa pieza no ha llegado.
-local function esculpida(m: Model, base: BasePart, origen: CFrame, nombre: string, k: number, familia: Color3?, rareza: Color3?): (BasePart?, { Pegada })
+-- Pega a `base` la pieza `nombre` con su origen en `origen`, agrandada `k` veces (un número, o cuánto en cada lado). Devuelve la que
+-- lleva la textura y todas sus partes (`base`: dónde va cada una respecto al origen). nil si esa pieza no ha llegado.
+local function esculpida(m: Model, base: BasePart, origen: CFrame, nombre: string, veces: number | Vector3, familia: Color3?, rareza: Color3?): (BasePart?, { Pegada })
 	local principal: BasePart?, partes = nil, {}
+	local k = if type(veces) == "number" then Vector3.one * veces else veces
 	for _, x in esculpidas[nombre] or {} :: { Parte } do
 		local p = x.p:Clone()
 		p.Size = x.p.Size * k
@@ -971,7 +972,7 @@ CAPAS.JefeFenix = { -- dos alas plegadas: cada hilera, más encendida
 		end
 		for k = -2, 2 do
 			local c = if i == 2 then rgb(128, 26, 32) elseif i <= 4 then rgb(178, 44, 32) else rgb(238, 104, 34)
-			pon(V(ancho * 0.21, alto * 1.15, 0.09), P(k * ancho * 0.2, -alto * 0.12 - (k % 2) * 0.12, 0.05 + (k % 2) * 0.03) * gira(0, 0, k * 3), c, TELA)
+			pon(V(ancho * (0.2 + (i % 2) * 0.025), alto * 1.15, 0.09), P(k * ancho * 0.2, -alto * 0.12 - (k % 2) * 0.12, 0.05 + (k % 2) * 0.03) * gira(0, 0, k * 3), c, TELA)
 			if i == 6 then
 				pon(V(ancho * 0.13, alto * 0.4, 0.08), P(k * ancho * 0.2, -alto * 0.8 - (k % 2) * 0.12, 0.05) * gira(0, 0, k * 3), llama)
 			end
@@ -1029,6 +1030,81 @@ local function miembro(personaje: Model, r15: string, r6: string): BasePart?
 end
 
 local ESCULPIDO: { [string]: string } = { JefePiedra = "Guardian", JefeFaraon = "Faraon", JefeGuerra = "Guerra", JefeAlba = "Alba", JefeAutomata = "Automata", JefeFenix = "Fenix", JefeLeviatan = "Leviatan", JefeDragon = "Dragon" } -- cómo se llaman sus piezas
+-- El equipo se esculpió para el cuerpo de bloques, y hay avatares delgados, altos o encorvados (la cabeza por delante del pecho y los
+-- brazos pegados). A cada quien se le mide con los puntos donde Roblox cuelga los accesorios: ahí va la pieza, del tamaño de lo que cubre.
+local UNO = Vector3.one
+local function punto(p: BasePart, nombre: string): Vector3?
+	local a = p:FindFirstChild(nombre)
+	return if a and a:IsA("Attachment") then a.Position else nil
+end
+local function entre(n: number, menos: number, mas: number): number
+	return math.max(menos, math.min(mas, n))
+end
+-- Cuánto estirar una pieza en cada lado sin que se deforme su dibujo: ninguno se aleja más de una cuarta parte de los otros.
+local function talla(x: number, y: number, z: number): Vector3
+	local parejo = (x * y * z) ^ (1 / 3)
+	local function lado(n: number): number
+		return entre(entre(n, parejo * 0.8, parejo * 1.25), 0.4, 1.8)
+	end
+	return V(lado(x), lado(y), lado(z))
+end
+local function parejo(k: Vector3): number
+	return (k.X + k.Y + k.Z) / 3
+end
+type Cabeza = { tam: Vector3, centro: Vector3 }
+local function medirCabeza(c: BasePart): Cabeza
+	local t = c.Size
+	if c:FindFirstChildWhichIsA("SpecialMesh") then -- la de R6: su bloque es más ancho que la cabeza que se ve
+		t = UNO * 1.2 * t.Y
+	end
+	local coronilla, cara, medio = punto(c, "HatAttachment"), punto(c, "FaceFrontAttachment"), punto(c, "FaceCenterAttachment")
+	if coronilla and (math.max(t.Y, t.Z) > t.X * 1.45 or t.Y / 2 - coronilla.Y > t.Y * 0.3) then
+		-- cabezas de disfraz (un pez, un tiranosaurio, una llama): el casco va donde les quedaría un sombrero, casi del tamaño normal
+		return { tam = UNO * entre(t.X, 1.2, 1.7), centro = coronilla + V(0, 0.1, 0) }
+	end
+	local centro = if coronilla then V(coronilla.X, coronilla.Y - t.Y / 2, coronilla.Z) else Vector3.zero
+	if cara and medio then -- la caja de una cabeza encorvada trae el cuello, que se va para atrás: aquí cuenta sólo de la cara a la nuca
+		local fondo = entre((medio.Z - cara.Z) * 2, t.X * 0.9, math.max(t.X * 0.9, t.Z))
+		t = V(t.X, t.Y, fondo)
+		centro = V(centro.X, centro.Y, cara.Z + fondo / 2)
+	end
+	return { tam = t, centro = centro }
+end
+-- A qué distancia del cuello queda, de lado, el medio de su brazo (con el brazo en reposo).
+local function lejosDelPecho(torso: BasePart, brazo: BasePart, lado: number): number
+	local nombre = if lado == 1 then "RightShoulderRigAttachment" else "LeftShoulderRigAttachment"
+	local a, b, cuello = punto(torso, nombre), punto(brazo, nombre), punto(torso, "NeckAttachment")
+	return if a and b then math.abs(a.X - b.X - (if cuello then cuello.X else 0)) else (torso.Size.X + brazo.Size.X) / 2
+end
+local function brazoDe(personaje: Model, lado: number): BasePart?
+	return miembro(personaje, if lado == 1 then "RightUpperArm" else "LeftUpperArm", if lado == 1 then "Right Arm" else "Left Arm")
+end
+
+-- Del piso a su cuello, con el cuerpo derecho: se suman sus partes por los puntos donde se unen.
+local function altoDelCuello(personaje: Model, torso: BasePart, cuello: Vector3): number
+	local humano, cadera = personaje:FindFirstChildOfClass("Humanoid"), miembro(personaje, "LowerTorso", "LowerTorso")
+	if not humano or not cadera then
+		return 3 + cuello.Y -- R6: dos de piernas y dos de pecho
+	end
+	local abajo, arriba = punto(cadera, "RootRigAttachment"), punto(cadera, "WaistRigAttachment")
+	local cintura = punto(torso, "WaistRigAttachment")
+	return humano.HipHeight - (if abajo then abajo.Y else -cadera.Size.Y / 2) + (if arriba then arriba.Y else cadera.Size.Y / 2)
+		- (if cintura then cintura.Y else -torso.Size.Y / 2) + cuello.Y
+end
+
+-- Cómo es su cuerpo, en un renglón. Si cambia (termina de cargar o se pone otro traje), hay que volver a medirle el equipo.
+function Modelos.cuerpo(personaje: Model): string
+	local s = ""
+	for _, nombre in { "Head", "UpperTorso", "Torso", "RightUpperArm", "LeftUpperArm" } do
+		local p = personaje:FindFirstChild(nombre)
+		if p and p:IsA("BasePart") then
+			local sombrero = punto(p, "HatAttachment")
+			s ..= string.format("%.1f %.1f %.1f %.1f|", p.Size.X, p.Size.Y, p.Size.Z, if sombrero then sombrero.Y else 0)
+		end
+	end
+	return s
+end
+
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")
@@ -1037,12 +1113,17 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 		return nil
 	end
 	local listo: Puesto = { modelos = {}, capa = nil }
-	local k = math.clamp(torso.Size.X / 2, 0.6, 1.8)
 	local suyo = ESCULPIDO[jefe] or ""
+	local frente = medirCabeza(cabeza)
+	local derecho = brazoDe(personaje, 1)
+	-- de la orilla de un hombro a la del otro
+	local hombros = if derecho then 2 * lejosDelPecho(torso, derecho, 1) + derecho.Size.X else torso.Size.X * 2
 	if puesto == "cabeza" then
-		local grande = math.clamp(cabeza.Size.Y / 1.2, 0.6, 1.8)
-		local m, pon = taller(cabeza, "Equipo", CFrame.new(), grande)
-		if not esculpida(m, cabeza, CFrame.new(), "Casco" .. suyo, grande) then
+		local k = talla(frente.tam.X / 1.2, frente.tam.Y / 1.2, frente.tam.Z / 1.2)
+		local corrido = if suyo == "Guerra" then V(0, 0, -0.625) else Vector3.zero -- el modelo del Yelmo del Eclipse quedó diez cubitos atrás
+		local lugar = CFrame.new(frente.centro + corrido * k)
+		local m, pon = taller(cabeza, "Equipo", lugar, parejo(k))
+		if not esculpida(m, cabeza, lugar, "Casco" .. suyo, k) then
 			CASCOS[jefe](pon)
 		end
 		table.insert(listo.modelos, m)
@@ -1050,19 +1131,29 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 		local fn = HOMBRERAS[jefe]
 		if fn then
 			for _, lado in { -1, 1 } do
-				local brazo = miembro(personaje, if lado == 1 then "RightUpperArm" else "LeftUpperArm", if lado == 1 then "Right Arm" else "Left Arm")
+				local brazo = brazoDe(personaje, lado)
 				if brazo then
-					local arriba = P(0, math.max(0, brazo.Size.Y / 2 - 0.58 * k), 0)
-					local m, pon = taller(brazo, "Equipo", arriba, k)
-					if not esculpida(m, brazo, if lado == 1 then arriba else arriba * gira(0, 180), "Hombrera" .. suyo, k) then
+					local k = entre((brazo.Size.X + brazo.Size.Z) / 2, 0.45, 1.8)
+					local arriba = punto(brazo, if lado == 1 then "RightShoulderAttachment" else "LeftShoulderAttachment") or V(0, brazo.Size.Y / 2, 0)
+					-- si el brazo está tan pegado que la hombrera taparía la cara, se hace a un lado
+					local afuera = math.max(0, frente.tam.X * 0.43 - (lejosDelPecho(torso, brazo, lado) + lado * arriba.X - 0.56 * k))
+					local lugar = P(arriba.X + lado * afuera, arriba.Y - 0.58 * k, arriba.Z)
+					local m, pon = taller(brazo, "Equipo", lugar, k)
+					if not esculpida(m, brazo, if lado == 1 then lugar else lugar * gira(0, 180), "Hombrera" .. suyo, k) then
 						fn(pon, lado)
 					end
 					table.insert(listo.modelos, m)
 				end
 			end
-		else
-			local m, pon = taller(torso, "Equipo", CFrame.new(), k)
-			if not esculpida(m, torso, CFrame.new(), "Collar" .. suyo, k) then
+		else -- un collar: de hombro a hombro, con su orilla de arriba en el cuello
+			local grueso = if derecho then (torso.Size.Z + derecho.Size.Z) / 2 else torso.Size.Z
+			local ancho = hombros / 4
+			local k = talla(ancho, (ancho + grueso) / 2, grueso)
+			local cuello = punto(torso, "NeckAttachment") or V(0, torso.Size.Y / 2, 0)
+			local a, b = punto(torso, "RightCollarAttachment"), punto(torso, "LeftCollarAttachment")
+			local lugar = P(cuello.X, cuello.Y - 0.8 * k.Y, if a and b then (a.Z + b.Z) / 2 else 0)
+			local m, pon = taller(torso, "Equipo", lugar, parejo(k))
+			if not esculpida(m, torso, lugar, "Collar" .. suyo, k) then
 				collar(pon)
 			end
 			table.insert(listo.modelos, m)
@@ -1070,11 +1161,21 @@ function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	else
 		local info = CAPAS[jefe]
 		local alto = 0.72
-		local capa: Capa = { base = P(0, torso.Size.Y / 2 - 0.08, torso.Size.Z / 2 + 0.1 * k), alto = alto * k, filas = {} }
+		-- tan larga como para llegarle a los tobillos y tan ancha como el pecho (o casi como los hombros, si es muy delgado)
+		local cuello = punto(torso, "NeckAttachment") or V(0, torso.Size.Y / 2, 0)
+		local punta = alto * 1.08 -- lo que baja su última fila
+		for _, x in esculpidas[`Capa{suyo}{FILAS}`] or {} :: { Parte } do
+			punta = math.max(punta, x.p.Size.Y / 2 - x.base.Position.Y)
+		end
+		local largo = (altoDelCuello(personaje, torso, cuello) - 0.4) / (alto * (FILAS - 1) + punta)
+		local k = entre(math.min(math.max(torso.Size.X / 2, math.min(hombros * 0.47, 0.7)), largo / 0.75), 0.6, 1.8)
+		largo = entre(largo, k * 0.75, k * 1.2)
+		local atras = punto(torso, "BodyBackAttachment")
+		local capa: Capa = { base = P(cuello.X, math.min(cuello.Y, torso.Size.Y / 2) - 0.08, (if atras then atras.Z else torso.Size.Z / 2) + 0.1 * k), alto = alto * largo, filas = {} }
 		local m, pegar = taller(torso, "Equipo", CFrame.new(), k)
 		for i = 1, FILAS do
 			local fila = {}
-			local _, partes = esculpida(m, torso, CFrame.new(), `Capa{suyo}{i}`, k)
+			local _, partes = esculpida(m, torso, CFrame.new(), `Capa{suyo}{i}`, V(k, largo, k))
 			for _, x in partes do
 				table.insert(fila, { w = x.w, cf = x.base })
 			end

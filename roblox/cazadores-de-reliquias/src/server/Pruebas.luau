@@ -95,7 +95,7 @@ local function empunar(e: Estado, id: string)
 	end
 	Jugadores.rotular(e, id)
 	Jugadores.publicar(e)
-	Mochila.empunar(e.jugador, id)
+	Jugadores.tomar(e.jugador, id)
 end
 
 -- La reliquia tal como la tendría alguien con ese nivel: abre y despierta sólo lo que su rareza permite.
@@ -250,7 +250,7 @@ function ACCIONES.escondidas(e)
 	Escondidas.dormir(e.jugador)
 	Jugadores.publicar(e)
 	Jugadores.mandarInventario(e)
-	Mochila.empunar(e.jugador, p.arma)
+	Jugadores.tomar(e.jugador, p.arma)
 	Jugadores.revisarMision(e.jugador)
 	Jugadores.aviso(e.jugador, "🗝️ Las 3 armas escondidas te esperan: viaja a cada una", "nivel")
 end

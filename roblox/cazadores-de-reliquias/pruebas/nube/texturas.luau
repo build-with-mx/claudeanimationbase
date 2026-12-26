@@ -1,5 +1,6 @@
--- Cada modelo y cada material trae su paquete de textura ya preparado (herramientas/hornear.py). Sin él se ven bien en Studio,
--- pero en los celulares salen lisos, sin su pixel art, con el aviso «PBR textures may not be visible in game».
+-- Cada modelo trae su paquete de textura ya preparado (herramientas/hornear.py). Sin él se ven bien en Studio, pero en los celulares
+-- salen lisos, sin su pixel art, con el aviso «PBR textures may not be visible in game». Los materiales del mapa no llevan: su imagen
+-- suelta se ve bien, y un paquete equivocado la tapa (así salió un piso de cuadros rosas y verdes).
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SerializationService = game:GetService("SerializationService")
@@ -22,10 +23,14 @@ end
 
 local faltan, modelos, materiales = {}, 0, 0
 for _, v in MaterialService:GetChildren() do
-	materiales += 1
-	if not preparada(v) then
-		table.insert(faltan, "material " .. v.BaseMaterial.Name)
+	if preparada(v) then
+		materiales += 1
 	end
+end
+local vistos = {}
+for tipo, paquete in ReplicatedStorage:WaitForChild("Texturas"):GetAttributes() do
+	assert(not vistos[paquete], `{tipo} y {vistos[paquete]} traen la misma textura: es la de relleno de Roblox`)
+	vistos[paquete] = tipo
 end
 local cuerpos = ReplicatedStorage:WaitForChild("Cuerpos")
 for _, m in cuerpos:GetChildren() do
@@ -35,7 +40,8 @@ for _, m in cuerpos:GetChildren() do
 		if not preparada(piel) then
 			table.insert(faltan, m.Name)
 		end
+		assert(piel:HasTag("Piel_" .. m.Name), `{m.Name}: su textura no dice de quién es (así la vuelve a pedir el celular si falla)`)
 	end
 end
 assert(#faltan == 0, "sin textura preparada: " .. table.concat(faltan, ", "))
-return `{modelos} modelos y {materiales} materiales con su textura preparada`
+return `{modelos} modelos con su textura preparada; Roblox preparó por su cuenta {materiales} materiales`
