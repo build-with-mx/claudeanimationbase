@@ -220,7 +220,9 @@ local function vuelta(suerte: Random): CFrame
 end
 
 -- La misma roca en cada tierra, con sus símbolos: arenisca en la del Faraón, basalto en la fortaleza, quemada en la zona roja y clara
--- en la torre de Alba, que queda aparte. Los demás lugares apartados están hechos a su medida: no llevan baño.
+-- en la torre de Alba, que queda aparte. Los demás lugares apartados están hechos a su medida: no llevan baño, salvo dos donde el jefe
+-- tiene los mismos tonos que sus muros y se perdía en ellos: la Fosa del Abismo, más azul y oscura, y la Fundición, más fría.
+local HONDO_DEL_MAR, HOLLIN = Color3.fromRGB(182, 197, 222), Color3.fromRGB(172, 176, 204)
 local TIERRAS = {
 	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
 	basalto = { tinte = Color3.fromRGB(148, 122, 150), luz = Color3.fromRGB(255, 86, 40) },
@@ -228,6 +230,11 @@ local TIERRAS = {
 	alba = { tinte = Color3.fromRGB(255, 226, 212), luz = Color3.fromRGB(255, 143, 163) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
+	if p.X < -1000 and p.Z > 0 then
+		return nil, HONDO_DEL_MAR
+	elseif p.X > 1000 and p.Z < 0 and p.Z > -1000 then
+		return nil, HOLLIN
+	end
 	local t = if p.X > 1000 then nil elseif p.X < -1000 then (if p.Z < 0 and p.Z > -1000 then TIERRAS.alba else nil) elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
@@ -594,7 +601,7 @@ local function inundar(p: BasePart, f: Instance)
 				v.TextureMode, v.TextureLength, v.TextureSpeed = Enum.TextureMode.Wrap, OLA, 0
 				v.FaceCamera, v.Segments = false, 1
 				v.Color = ColorSequence.new(color)
-				v.Transparency = NumberSequence.new(if capa == 1 then 0.55 else 0.72)
+				v.Transparency = NumberSequence.new(if capa == 1 then 0.7 else 0.84) -- más encendidas se comen la pelea
 				v.LightEmission, v.LightInfluence, v.Brightness = 0.8, 0.2, 1
 				v.Parent = ancla
 				table.insert(a.olas, { v = v, vel = if capa == 1 then 0.05 else -0.035, desde = medio / OLA })

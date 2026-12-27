@@ -57,6 +57,7 @@ type Cuerpo = {
 	pidio: boolean?, -- ya se pidieron las formas y los dibujos de sus efectos
 	abierto: { h: Highlight, chispa: number }?, -- el jefe tiene la guardia abierta: contorno dorado y cuadritos que suben
 	velo: { h: Highlight, f: number }?, -- el jefe se cubre: queda a oscuras
+	farol: { a: Attachment, l: PointLight }?, -- la luz que siempre le da de frente al jefe
 	piso: number, medio: number, -- a qué altura está el suelo de su casa, y su centro sobre él
 }
 local yo = Players.LocalPlayer
@@ -1171,6 +1172,34 @@ local function guardia(c: Cuerpo, ahora: number, dt: number)
 	end
 end
 
+-- A cada jefe le da de frente una luz suya, siempre entre él y tu cámara: en varias salas tiene los mismos tonos que los muros y se
+-- perdía en ellos. Alcanza para él y no para lo que tiene detrás. Cubierto casi no se le prende.
+local FRENTE, CALIDA = 11, Color3.fromRGB(255, 236, 212)
+local function alumbrar(c: Cuerpo, ojo: Vector3)
+	local info = Config.Enemigos[c.tipo]
+	local f = c.farol
+	if not f then
+		local a, l = Instance.new("Attachment"), Instance.new("PointLight")
+		l.Color, l.Range, l.Brightness, l.Shadows = CALIDA, math.min(info.altura + 10, 48), 0, false
+		l.Parent = a
+		a.Parent = c.raiz
+		f = { a = a, l = l }
+		c.farol = f
+	end
+	if f then
+		local va = V(ojo.X - c.cf.X, 0, ojo.Z - c.cf.Z)
+		local p = c.cf.Position + (if va.Magnitude > 1 then va.Unit else Vector3.zAxis) * (info.radio + FRENTE) + V(0, info.altura * 0.12, 0)
+		local suyo = c.raiz.CFrame:PointToObjectSpace(p)
+		if (suyo - f.a.Position).Magnitude > 1.5 then -- moverla cuesta: sólo cuando se nota
+			f.a.Position = suyo
+		end
+		local cuanto = if c.raiz:GetAttribute("Cerrado") == true then 0.3 else 2
+		if f.l.Brightness ~= cuanto then
+			f.l.Brightness = cuanto
+		end
+	end
+end
+
 -- Lo que cada quien lleva puesto. Hay cuerpos muy raros: a quien falle tres veces seguidas se le deja como está, y los demás se visten igual.
 local tropiezos: { [Model]: number } = {}
 local function vestir(j: Player, personaje: Model)
@@ -1268,6 +1297,7 @@ function Visuales.iniciar()
 		if c.jefe then
 			guardia(c, ahora, dt)
 			velo(c, dt)
+			alumbrar(c, ojo)
 		end
 		if c.destello > 0 then
 			local encendido = ahora < c.destello

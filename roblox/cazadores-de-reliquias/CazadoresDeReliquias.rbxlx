@@ -7323,7 +7323,7 @@ local function aire()
 		rayo:SetAttribute("Clima", "Fundicion")
 		for _, v in rayo:GetChildren() do
 			if v:IsA("Beam") then
-				v.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.9), NumberSequenceKeypoint.new(1, 0.97) })
+				v.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.94), NumberSequenceKeypoint.new(1, 0.98) })
 				v.Segments = 10
 			end
 		end
@@ -11416,7 +11416,7 @@ return {
 		{ n = "HuevoNucleo", de = "HuevoNucleo", centro = V(0, 5.75, 0), junta = "HuevoNucleo", padre = "HuevoAbajo", pivote = V(0, 5.75, 0), luz = C("#FFFFFF"), fase = 3 },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000053"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 364dc54722a21565.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000053"><Properties><string name="Name">JefeGuerra</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 50a36e3f8e54b0b3.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 33.5872,
@@ -11503,8 +11503,8 @@ return {
 		{ n = "FantasmaAnteI_luz", de = "FantasmaAnteI", centro = V(-13.4219, 25.4156, 3.9628), luz = C("#DDB8FF"), fase = 2 },
 		{ n = "FantasmaEspadaI", de = "FantasmaEspadaI", centro = V(-6.4828, 34.6031, 0.3426), junta = "FantasmaEspadaI", padre = "FantasmaAnteI", pivote = V(-13.7074, 27.2475, 0.4541), luz = C("#9A4DFF"), fase = 2 },
 		{ n = "FantasmaEspadaI_luz", de = "FantasmaEspadaI", centro = V(-7.9618, 33.0764, 0.3642), luz = C("#DDB8FF"), fase = 2 },
-		{ n = "Pico", de = "Pico", centro = V(-0.0625, 5.125, 0.1875), junta = "Pico", padre = "", pivote = V(0, 0, 0) },
-		{ n = "Pico_luz", de = "Pico", centro = V(-0.0625, 1.6875, 0.5), luz = C("#FF4A14") },
+		{ n = "Pico", de = "Pico", centro = V(0, 5.4375, 0.1875), junta = "Pico", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Pico_luz", de = "Pico", centro = V(0, 3.375, 0.1875), luz = C("#FF4A14") },
 	},
 }
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000054"><Properties><string name="Name">JefeLeviatan</string><ProtectedString name="Source"><![CDATA[-- Armado de JefeLeviatan (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 2b10fe6930b1a1bc.
@@ -12000,15 +12000,21 @@ return {
 		{ n = "EscarabajoOro_luz", de = "EscarabajoOro", centro = V(0, 0.1667, 0.1667), luz = C("#6CFFB0") },
 	},
 }
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000061"><Properties><string name="Name">PoderFenix</string><ProtectedString name="Source"><![CDATA[-- Armado de PoderFenix (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 1735096c4d792b41.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000061"><Properties><string name="Name">PoderFenix</string><ProtectedString name="Source"><![CDATA[-- Armado de PoderFenix (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 893bb3df3f6f194b.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 21.7545,
 	piezas = {
-		{ n = "PlumaBrasa", de = "PlumaBrasa", centro = V(0, 0.25, 0.25), junta = "PlumaBrasa", padre = "", pivote = V(0, 0, 0) },
-		{ n = "PlumaBrasa_luz", de = "PlumaBrasa", centro = V(0.256, -0, 0.25), luz = C("#FFF2A8") },
-		{ n = "PlumaCeleste", de = "PlumaCeleste", centro = V(0, 0.25, 0.25), junta = "PlumaCeleste", padre = "", pivote = V(0, 0, 0) },
-		{ n = "PlumaCeleste_luz", de = "PlumaCeleste", centro = V(0.256, -0, 0.25), luz = C("#E8FBFF") },
+		{ n = "PlumaBrasa", de = "PlumaBrasa", centro = V(0.15, -0.15, -0.75), junta = "PlumaBrasa", padre = "", pivote = V(0, 0, 0) },
+		{ n = "PlumaBrasa_luz", de = "PlumaBrasa", centro = V(0, 0.15, -0.6), luz = C("#7F7F80") },
+		{ n = "PlumaBrasa_luz2", de = "PlumaBrasa", centro = V(0, 0.45, -0.15), luz = C("#404041") },
+		{ n = "PlumaBrasa_luz3", de = "PlumaBrasa", centro = V(0, 0.15, 3.9), luz = C("#BEBEBF") },
+		{ n = "PlumaBrasa_luz4", de = "PlumaBrasa", centro = V(0.15, -0.3, -3), luz = C("#7F7F80") },
+		{ n = "PlumaCeleste", de = "PlumaCeleste", centro = V(0.15, -0.15, -0.75), junta = "PlumaCeleste", padre = "", pivote = V(0, 0, 0) },
+		{ n = "PlumaCeleste_luz", de = "PlumaCeleste", centro = V(0, 0.15, -0.6), luz = C("#7F7F80") },
+		{ n = "PlumaCeleste_luz2", de = "PlumaCeleste", centro = V(0, 0.45, -0.15), luz = C("#404041") },
+		{ n = "PlumaCeleste_luz3", de = "PlumaCeleste", centro = V(0, 0.15, 3.9), luz = C("#BEBEBF") },
+		{ n = "PlumaCeleste_luz4", de = "PlumaCeleste", centro = V(0.15, -0.3, -3), luz = C("#7F7F80") },
 		{ n = "AlaCelesteD", de = "AlaCelesteD", centro = V(9.75, 9.75, 1.875), junta = "AlaCelesteD", padre = "", pivote = V(0, 0, 0) },
 		{ n = "AlaCelesteD_luz", de = "AlaCelesteD", centro = V(10.3125, 10.491, 1.5), luz = C("#E8FBFF") },
 		{ n = "AlaCelesteI", de = "AlaCelesteI", centro = V(-9.75, 9.75, 1.875), junta = "AlaCelesteI", padre = "", pivote = V(0, 0, 0) },
@@ -12031,6 +12037,9 @@ return {
 		{ n = "AscuaCeleste_luz", de = "AscuaCeleste", centro = V(0.25, 2.869, 0.25), luz = C("#E8FBFF") },
 		{ n = "MontonCeniza", de = "MontonCeniza", centro = V(0.25, 0, 0.5), junta = "MontonCeniza", padre = "", pivote = V(0, 0, 0) },
 		{ n = "MontonCeniza_luz", de = "MontonCeniza", centro = V(0.131, 0.25, 0.875), luz = C("#FF8A2E") },
+		{ n = "FaroPaso", de = "FaroPaso", centro = V(0, 9.5, 0), junta = "FaroPaso", padre = "", pivote = V(0, 0, 0) },
+		{ n = "FaroPaso_luz", de = "FaroPaso", centro = V(0, 8.75, 0), luz = C("#BEBEBF") },
+		{ n = "FaroPaso_luz2", de = "FaroPaso", centro = V(0, 15.75, 0), luz = C("#FEFEFF") },
 	},
 }
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000062"><Properties><string name="Name">PoderFuego</string><ProtectedString name="Source"><![CDATA[-- Armado de PoderFuego (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 9761eb95bc98a4fd.
@@ -28271,6 +28280,7 @@ type Tela = {
 	colores: Pixel.Colores, estado: string, desde: number, -- "umbral", "cierra", "cerrada", "cae", "rompe"
 	claro: number, puesto: number, -- qué tanto se ve a través (0 a 1), y el último que se aplicó
 	ojo: Vector3, -- dónde estaba la cámara en el cuadro anterior
+	tapada: boolean, -- si en el cuadro anterior la cámara miraba a través de ella
 	antes: number, toca: number, -- de qué lado estabas en el cuadro anterior; hasta cuándo no suena otro golpecito
 }
 local tela: Tela? = nil
@@ -28429,7 +28439,7 @@ local function armar(tipo: string, c: Config.Cortina): Tela
 	return {
 		tipo = tipo, c = c, mueble = mueble, puerta = puerta, tiras = tiras, pared = pared, luz = luz, emisores = emisores,
 		sello = sello, selloCinta = selloCinta, fondo = fondo, fondoCinta = fondoCinta, cara = cara, caraCinta = caraCinta, medida = medida,
-		colores = Pixel.ORO, estado = "umbral", desde = -100, claro = 0, puesto = -1, ojo = Vector3.zero, antes = 0, toca = 0,
+		colores = Pixel.ORO, estado = "umbral", desde = -100, claro = 0, puesto = -1, ojo = Vector3.zero, tapada = false, antes = 0, toca = 0,
 	}
 end
 
@@ -28546,10 +28556,15 @@ local function dibujar(t: Tela, ahora: number, camara: Vector3, tapa: boolean)
 	local w = t.medida * estampa
 	t.caraCinta.Width0, t.caraCinta.Width1 = w, w
 	t.luz.Brightness = if t.estado == "umbral" then 0.25 else (1.5 + 0.25 * math.sin(ahora * 5)) * (1 - 0.7 * t.claro)
+	local empieza = tapa and not t.tapada
+	t.tapada = tapa
 	for i, x in t.emisores do
 		local llama = i % 2 == 0
-		local si = if t.estado == "cerrada" or (t.estado == "cierra" and (not llama or s > 0.45)) then (if llama and tapa then 0.25 else 1) elseif t.estado == "umbral" and not llama then 0.3 else 0
+		local si = if t.estado == "cerrada" or (t.estado == "cierra" and (not llama or s > 0.45)) then (if not tapa then 1 elseif llama then 0 else 0.3) elseif t.estado == "umbral" and not llama then 0.3 else 0
 		x.e.Rate = x.cada * si
+		if llama and empieza then -- las llamas que ya iban subiendo quedarían pegadas a la cámara, tapando la pelea
+			x.e:Clear()
+		end
 		if llama then
 			x.base.CFrame = x.base.CFrame - V(0, x.base.Position.Y - c.en.Y - c.alto * 0.74, 0)
 		end
@@ -29757,7 +29772,8 @@ return Cuerpos
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000098"><Properties><string name="Name">Despeje</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Que nada te tape la pelea. Lo que queda entre la cámara y tú, o entre la cámara y el rival al que le vas a pegar, se vuelve casi
 -- transparente hasta que deja de estorbar: hojas, troncos, postes, columnas, lápidas. Para la cámara de Roblox lo delgado tampoco
--- existe: con un poste a la espalda se queda donde está en vez de pegarse de golpe a tu cabeza. Los muros sí la detienen, como siempre.
+-- existe: con un poste a la espalda se queda donde está en vez de pegarse de golpe a tu cabeza. Los muros sí la detienen, como siempre;
+-- las columnas gruesas también, y sólo se aclaran cuando las tiene pegadas.
 -- Es sólo dibujo de esta pantalla: los golpes y los choques siguen siendo los del servidor.
 local Despeje = {}
 local V = Vector3.new
@@ -29774,9 +29790,14 @@ local VELO_HOJAS, VELO_DURO = 0.82, 0.78 -- qué tan transparente se vuelve
 local TAMBIEN: { [string]: boolean } = { Atalaya = true, Toldo = true, Pabellon = true, Tendedero = true }
 -- Lo que rodea a los campamentos: se aclara aunque sea ancho, que ahí es donde más se pelea.
 local ENTERAS: { [string]: boolean } = { Reja = true, Empalizada = true, Tienda = true, EsfingeChica = true, Carreta = true }
+-- Las columnas gruesas de las salas de los jefes y las rocas sueltas: detienen a la cámara, pero pegadas a ella taparían media pantalla.
+local GRUESAS: { [string]: boolean } = {
+	Pilar = true, PilarG = true, PilarGB = true, PilarTumba = true, Columna = true, PenascoA = true, PenascoB = true, BasaltoA = true, BasaltoB = true, BasaltoC = true,
+}
 
 type Caja = { cf: CFrame, medio: Vector3 }
-type Estorbo = { partes: { BasePart }, velos: number, velo: number, centro: Vector3, radio: number, medio: number, cajas: { Caja }? }
+-- `gruesa`: detiene a la cámara; sólo se aclara si la tiene pegada.
+type Estorbo = { partes: { BasePart }, velos: number, velo: number, centro: Vector3, radio: number, medio: number, cajas: { Caja }?, gruesa: boolean? }
 local estorbos: { Estorbo } = {}
 local deQuien: { [BasePart]: { Estorbo } } = {} -- un árbol cuenta dos veces: por su copa y por su tronco
 local function apuntar(x: Estorbo)
@@ -29827,6 +29848,7 @@ end
 function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }): { [BasePart]: boolean }
 	local pasan: { [BasePart]: boolean } = {}
 	local delgados: { BasePart }, todos = {}, true
+	local gruesos: { BasePart } = {}
 	for _, b in bloques do
 		if b.CanCollide then
 			local t = abarca(b.CFrame, b.Size)
@@ -29836,10 +29858,18 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 				table.insert(delgados, b)
 			else
 				todos = false
+				table.insert(gruesos, b)
 			end
 		end
 	end
-	if #delgados == 0 or #partes == 0 or not (todos or TAMBIEN[que]) then
+	local gruesa = not (todos or TAMBIEN[que])
+	if gruesa then
+		if not GRUESAS[que] then
+			return pasan
+		end
+		table.move(gruesos, 1, #gruesos, #delgados + 1, delgados)
+	end
+	if #delgados == 0 or #partes == 0 then
 		return pasan
 	end
 	local centro, cajas: { Caja } = Vector3.zero, {}
@@ -29850,7 +29880,9 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 		end
 	end
 	for _, b in delgados do
-		pasan[b] = true
+		if not gruesa then
+			pasan[b] = true
+		end
 		centro += b.Position / #delgados
 		table.insert(cajas, { cf = b.CFrame, medio = b.Size / 2 })
 	end
@@ -29858,7 +29890,7 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 	for _, b in delgados do
 		radio = math.max(radio, (b.Position - centro).Magnitude + b.Size.Magnitude / 2)
 	end
-	apuntar({ partes = partes, velos = VELO_DURO, velo = 0, cajas = cajas, centro = centro, radio = radio, medio = radio })
+	apuntar({ partes = partes, velos = VELO_DURO, velo = 0, cajas = cajas, centro = centro, radio = radio, medio = radio, gruesa = gruesa })
 	return pasan
 end
 
@@ -29938,7 +29970,7 @@ function Despeje.mirar(yo: Vector3?, dt: number)
 	for _, x in estorbos do
 		local meta = 0
 		local lejos = x.centro - ojo
-		if math.abs(lejos.X) < x.radio + alcance and math.abs(lejos.Z) < x.radio + alcance and (tapa(x, ojo, va, largo) or encima(x, ojo) or (otro and tapa(x, ojo, otro, otroLargo))) then
+		if math.abs(lejos.X) < x.radio + alcance and math.abs(lejos.Z) < x.radio + alcance and (encima(x, ojo) or not x.gruesa and (tapa(x, ojo, va, largo) or (otro and tapa(x, ojo, otro, otroLargo)))) then
 			meta = x.velos
 		end
 		if x.velo ~= meta then
@@ -30358,6 +30390,11 @@ end
 -- del piso son los que salvan.
 local CERCA = 9
 local turno = 0
+local tuyo: Vector3? = nil
+-- Dónde está tu cuerpo, si tu cámara lo ve desde fuera.
+function Dibujo.tuCuerpo(): Vector3?
+	return tuyo
+end
 -- ¿La caja de `p` corta la línea de tu cámara a ti? Si estás adentro no cuenta: un cráter a tu alrededor no te tapa.
 local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
 	if math.abs(b.X) < m.X and math.abs(b.Y) < m.Y and math.abs(b.Z) < m.Z then
@@ -30388,9 +30425,13 @@ local function despejar()
 		return
 	end
 	local ojo = cam.CFrame.Position
+	if ojo ~= ojo then
+		return -- con una posición imposible no hay nada que medir
+	end
 	local yo = Players.LocalPlayer and Players.LocalPlayer.Character
 	local raiz = yo and yo:FindFirstChild("HumanoidRootPart")
 	local tu = if raiz and raiz:IsA("BasePart") and (raiz.Position - ojo).Magnitude > 4 then raiz.Position else nil
+	tuyo = tu
 	for _, p in carpeta:GetChildren() do
 		if not p:IsA("BasePart") then
 			continue
@@ -30418,7 +30459,7 @@ function Dibujo.iniciar()
 	-- después de la cámara de Roblox, para que el temblor no se pierda
 	RunService:BindToRenderStep("Temblor", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		local cam = workspace.CurrentCamera
-		if temblor > 0.01 and cam then
+		if temblor > 0.01 and cam and cam.CFrame.Position == cam.CFrame.Position then
 			local x, y = azar:NextNumber(-1, 1) * temblor * 0.6, azar:NextNumber(-1, 1) * temblor * 0.6
 			cam.CFrame *= CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.rad(x * 1.2))
 			temblor *= math.max(0, 1 - 7 * dt)
@@ -30444,7 +30485,7 @@ local Paisaje = require(script.Parent.Paisaje)
 local Divino = {}
 -- "PoderMar" y las cintas de ola son para las olas de su llanto (las dibuja Mar.marea).
 Divino.usa = {
-	kits = { "PoderDivino", "Golpe", "PoderMar" },
+	kits = { "PoderDivino", "Golpe", "PoderMar", "PoderFenix" },
 	dibujos = { "FxCintaHaz", "FxCintaEnergia", "FxLlamarada", "FxCuadritos", "FxHalo", "FxBrillo", "FxRaya", "FxHumo", "FxAro", "FxMarco", "FxCintaOla", "FxCintaMarea", "FxViento", "Humo" },
 } :: Vfx.Pedido
 -- Sus estampas: en luz, en sombra y (las que se tiñen con el color de otro jefe) en gris.
@@ -31777,7 +31818,7 @@ function Efectos.estado(pos: Vector3, efecto: string, dur: number)
 		end)
 	elseif efecto == "elevar" then -- un remolino de viento que lo sube
 		local pies = pos - ARRIBA * 2.6
-		Vfx.espiral(pies, 1.6, 3.2, 9, 2, 2.6, BLANCO, Color3.fromRGB(170, 205, 235), 0.4, { entra = 0.35 })
+		Vfx.espiral(pies, 2.2, 4, 9, 2, 2, Color3.fromRGB(112, 176, 236), Color3.fromRGB(58, 92, 170), 0.4, { entra = 0.35 })
 		Vfx.rachas(pies + ARRIBA, ARRIBA, 3, 4, 26, 16, BLANCO)
 		tendido("FxAro", pies, 1, 5, 0.34, BLANCO, { brillo = 1.6 })
 		Vfx.polvo(pos, 5, 3)
@@ -31861,7 +31902,7 @@ function Efectos.despertar(familia: string, pos: Vector3, tono: Color3?)
 		end
 	end)
 	Vfx.espiral(pies, 3, 6.5, 13, 3, 2.4, f.color, c2, 0.5, { entra = 0.6 })
-	Vfx.espiral(pies, 4.5, 8, 10, 2, 3.4, BLANCO, f.color, 0.4, { entra = 0.6 })
+	Vfx.espiral(pies, 4.5, 8, 10, 2, 3.4, c2, f.color, 0.4, { entra = 0.6 })
 	task.wait(0.75)
 	Ataques.remate(familia, 1, pos, Vector3.new(0, 0, -1))
 	columna(pies, 2.6, 90, f.color, c2, 1.1)
@@ -34582,7 +34623,7 @@ local Paisaje = require(script.Parent.Paisaje)
 
 local Jade = {}
 Jade.usa = {
-	kits = { "PoderJade", "Golpe" },
+	kits = { "PoderJade", "Golpe", "PoderFenix" },
 	dibujos = { "FxCintaEnergia", "FxLlamarada", "FxCuadritos", "FxOndas", "FxHalo", "FxBrillo", "FxRaya", "FxHumo", "FxAro" },
 } :: Vfx.Pedido
 -- Sus estampas, en jade y en violeta.
@@ -34854,16 +34895,24 @@ end
 -- Cristales que brotan en fila: uno cada 6 studs, el frente corre a `vel` cuando acaba el `aviso`. Se quedan `queda` segundos, o hasta
 -- que llegue su «rompe».
 export type Cristales = { id: number, pos: Vector3, dir: Vector3, largo: number, vel: number, aviso: number, queda: number, tono: string }
-type Fila = { t: number, fin: number, rompe: number?, trozos: { { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, salio: boolean? } } }
+type Cristal = { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, mide: number, hondo: number?, salio: boolean? } -- `hondo`: cuánto está bajo el piso
+type Fila = { t: number, fin: number, rompe: number?, dur: number, trozos: { Cristal } }
+-- Brotan enteros; ya clavados se hunden hasta quedar bajitos, que no te tapen ni a ti ni al Dragón, y al irse a tronar vuelven a crecer.
+local ENTERO, BAJITO, SE_HUNDE = 0.7, 0.36, 0.5
 local filas: { [number]: Fila } = {}
 function Jade.cristales(d: Cristales)
 	local colores = Pixel.tono(d.tono)
 	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
-	local fila: Fila = { t = 0, fin = d.aviso + d.largo / d.vel + d.queda + 0.8, trozos = {} }
+	local fila: Fila = { t = 0, fin = d.aviso + d.largo / d.vel + d.queda + 0.8, dur = 0, trozos = {} }
+	local jade = colores[2]:Lerp(colores[1], 0.3) -- la textura es casi blanca: con esto se ve de jade y no de yeso
 	for i = 0, math.floor(d.largo / 10) - 1 do -- uno cada 10: son piezas de verdad y hay varias filas a la vez
 		local a = 5 + i * 10
-		local x = Vfx.cuerpo(if i % 3 == 0 then "CristalJadeB" elseif i % 3 == 1 then "CristalJadeA" else "CristalJadeC", colores[2], colores[1])
-		table.insert(fila.trozos, { x = x, cf = base * CFrame.new(Dibujo.azar:NextNumber(-1, 1), 0, -a) * A(0, Dibujo.azar:NextNumber(-0.4, 0.4), 0), nace = d.aviso + a / d.vel, k = Dibujo.azar:NextNumber(0.8, 1) })
+		local nombre = if i % 3 == 0 then "CristalJadeB" elseif i % 3 == 1 then "CristalJadeA" else "CristalJadeC"
+		local k = Dibujo.azar:NextNumber(0.8, 1)
+		table.insert(fila.trozos, {
+			x = Vfx.cuerpo(nombre, colores[2], jade), k = k, mide = Vfx.mide(nombre).Y * k, nace = d.aviso + a / d.vel,
+			cf = base * CFrame.new(Dibujo.azar:NextNumber(-1, 1), 0, -a) * A(0, Dibujo.azar:NextNumber(-0.4, 0.4), 0),
+		})
 	end
 	filas[d.id] = fila
 	Pixel.animar(function(dt)
@@ -34885,16 +34934,32 @@ function Jade.cristales(d: Cristales)
 			filas[d.id] = nil
 			return false
 		end
+		local crece = if rompe then math.clamp(1 - (rompe - fila.t) / math.max(fila.dur, 0.01) * 1.5, 0, 1) else 0 -- en el primer tercio avisa bajito
 		for i, c in fila.trozos do
-			local f = math.clamp((fila.t - c.nace) / 0.12, 0, 1)
+			local q = fila.t - c.nace
+			local f = math.clamp(q / 0.12, 0, 1)
 			if f > 0 and not c.salio then -- al reventar el piso, su salpicón de losas
 				c.salio = true
 				if i % 2 == 1 then
 					Vfx.dibujo(est("Pisa", d.tono), c.cf.Position + ARRIBA * 0.3, 11, 0.45, { pie = true, z = 1.5, brillo = 1, cabe = 0.4, espejo = i % 4 == 1 })
 				end
 			end
-			local tiembla = if rompe then math.sin(fila.t * 60) * 0.12 else 0
-			Vfx.colocar(c.x, if f <= 0 then CFrame.new(0, 4000, 0) else c.cf * CFrame.new(tiembla, 0, 0), V(c.k, math.max(0.02, c.k * f), c.k))
+			-- se mete al piso en vez de aplastarse: así sus cuadritos no se deforman
+			local asoma = f * (1 - (1 - BAJITO) * math.clamp((q - ENTERO) / SE_HUNDE, 0, 1) ^ 2)
+			asoma += (1 - asoma) * crece
+			local hondo = if f <= 0 then -4000 else math.floor((1 - asoma) * c.mide * 8 + 0.5) / 8
+			if hondo ~= c.hondo or rompe then -- quieto no cuesta
+				c.hondo = hondo
+				Vfx.colocar(c.x, c.cf * CFrame.new(if rompe then math.sin(fila.t * 60 + i) * 0.16 else 0, -hondo, 0), V(c.k, c.k, c.k))
+			end
+			if rompe then -- parpadea cada vez más claro
+				local claro = math.floor(fila.t * 14) % 2 == 0
+				for _, p in c.x do
+					if p.luz then
+						p.p.Color = if claro then colores[1] else colores[2]
+					end
+				end
+			end
 		end
 		return true
 	end)
@@ -34903,7 +34968,7 @@ end
 function Jade.rompe(d: { id: number, dur: number })
 	local fila = filas[d.id]
 	if fila then
-		fila.rompe = fila.t + d.dur
+		fila.rompe, fila.dur = fila.t + d.dur, d.dur
 	end
 end
 
@@ -43747,7 +43812,7 @@ end
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4,
 	estampas = { VENENO = "Maldicion", ARENA = "Arco", ORO = "Arco", PELIGRO = "Maldicion" },
-	usa = { kits = { "PoderFaraon" }, dibujos = { "FxCalavera", "FxEscarabajo", "FxArena", "FxLlamarada", "FxCintaArena", "FxCintaSombra", "FxSelloMaldicion" } },
+	usa = { kits = { "PoderFaraon", "PoderFenix" }, dibujos = { "FxCalavera", "FxEscarabajo", "FxArena", "FxLlamarada", "FxCintaArena", "FxCintaSombra", "FxSelloMaldicion" } },
 }
 return Guion
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX000000A7"><Properties><string name="Name">JefeFenix</string><ProtectedString name="Source"><![CDATA[--!strict
@@ -44084,7 +44149,7 @@ local function flechas(lee: () -> (Vector3?, Vector3?), ancho: number, largo: nu
 	end
 	local rios = { (Vfx.banda("FxCintaLlama", ancho / 2, largo, f.vivo, f.hondo, 2.4, 1.6, 0.3)), (Vfx.banda("FxCintaLlama", ancho / 2, largo, f.vivo, f.hondo, 2.4, 1.6, 0.3, true)) }
 	local orillas = { Dibujo.parte(BLOQUE, V(0.34, 0.2, largo), LEJOS, f.luz[2], NEON, 0), Dibujo.parte(BLOQUE, V(0.34, 0.2, largo), LEJOS, f.luz[2], NEON, 0) }
-	local k = ancho * 0.085
+	local k = ancho * 0.058
 	local t = 0
 	Pixel.animar(function(dt, partes, cfs)
 		t += dt
@@ -44120,16 +44185,18 @@ local function flechas(lee: () -> (Vector3?, Vector3?), ancho: number, largo: nu
 	end)
 end
 -- Las plumas que lanza: salen de la punta del ala, vuelan por su carril girando como taladro y con el fuego detrás, y se clavan al
--- final (o en la columna que las detuvo); ahí tiemblan, arden y se deshacen en brasas.
+-- final paradas como dardos (o en la columna que las detuvo); ahí tiemblan, se les va el rojo vivo y se deshacen en brasas. Las que
+-- caen junto a la cámara van más chicas, que no tapen.
 type Cuchilla = { de: Vector3, a: Vector3, dir: Vector3, largo: number, choca: boolean, giro: number }
 local function cuchillas(lista: { Cuchilla }, rapidez: number, f: Fuego)
-	local K = 1.2
+	local K, LARGA, ENTRA = 1.2, 9.6, 1.3 -- qué tan grandes; cuánto mide la pieza y cuánto se mete la punta
 	local piezas: { { Vfx.Trozo } } = {}
 	for i in lista do
-		piezas[i] = Vfx.cuerpo(f.pluma, f.claro, nil, f.vivo, 0.62)
+		piezas[i] = Vfx.cuerpo(f.pluma, f.luz[2], nil, f.vivo, 0.62)
 		Vfx.cola(piezas[i][1].p, "FxCintaLlama", 3, f.claro, f.hondo, 0.2)
 	end
 	local t, clavo: { boolean } = 0, {}
+	local cam = workspace.CurrentCamera
 	Pixel.animar(function(dt)
 		t += dt
 		local quedan = false
@@ -44160,10 +44227,14 @@ local function cuchillas(lista: { Cuchilla }, rapidez: number, f: Fuego)
 						sonar("acero", fin, 1.5 + i * 0.05, 0.4)
 					end
 				end
-				local hunde = if x.choca then V(0, 3.6, 0) else V(0, 1.5, 0)
-				local hacia = if x.choca then x.dir else (x.dir - V(0, 0.75, 0)).Unit
-				cf = CFrame.lookAlong(x.a + x.dir * (x.largo - 1.8) + hunde, hacia) * CFrame.Angles(vibra(q, 0.22, 4, 40), vibra(q, 0.15, 4, 33), x.giro)
-				tam *= 1 - math.clamp((q - 1.2) / 0.3, 0, 1) -- se consume
+				local hacia = if x.choca then x.dir else (x.dir - V(0, 1.8, 0)).Unit
+				cf = CFrame.lookAlong(fin + (if x.choca then V(0, 3.6, 0) else CERO) - hacia * (LARGA * K / 2 - ENTRA), hacia) * CFrame.Angles(vibra(q, 0.22, 4, 40), vibra(q, 0.15, 4, 33), math.sin(x.giro * 3) * 0.4)
+				tam *= (1 - math.clamp((q - 1.2) / 0.3, 0, 1)) * (if cam then math.clamp(((cam.CFrame.Position - cf.Position).Magnitude - 5) / 24, 0.15, 1) else 1) -- se consume
+				for _, y in z do -- la capa al rojo vivo se enfría
+					if y.luz and not y.tono then
+						y.p.Transparency = 0.62 + 0.38 * math.clamp(q / 0.4, 0, 1)
+					end
+				end
 				quedan = true
 			else
 				if z[1].p.Parent then
@@ -44172,7 +44243,7 @@ local function cuchillas(lista: { Cuchilla }, rapidez: number, f: Fuego)
 				end
 				continue
 			end
-			Vfx.colocar(z, cf, V(tam, tam, tam))
+			Vfx.llevar(z, cf, V(tam, tam, tam))
 		end
 		return quedan
 	end)
@@ -45803,7 +45874,7 @@ local function partirHalo(j: Jefe)
 	for i = 1, 12 do
 		local a = rad(i * 30 + e.halo)
 		local fuera = centro.Rotation * V(math.sin(a), math.cos(a), 0)
-		local k = if i % 2 == 0 then 0.95 else 0.65
+		local k = if i % 2 == 0 then 0.66 else 0.46
 		local cf = CFrame.lookAlong(centro.Position + fuera * (5.5 * j.k), fuera, centro.LookVector)
 		local partes: { BasePart }, rel: { CFrame } = {}, {}
 		for n, x in Vfx.cuerpo(CELESTE.pluma, CELESTE.claro, nil, CELESTE.vivo, 0.45) do
@@ -46047,7 +46118,7 @@ local function final(j: Jefe, _: string)
 	sonar("rocas", centro, 0.9, 0.7)
 	local monton = Vfx.cuerpo("MontonCeniza", ROJO.vivo)
 	local pluma = Vfx.cuerpo(ROJO.pluma, ROJO.claro)
-	local PLUMON = 1.35 -- cuánto crece: es la más larga de sus alas
+	local PLUMON = 1 -- cuánto crece: es la más larga de sus alas
 	local clavada = CFrame.new(centro) * CFrame.Angles(0, rad(40), 0)
 	local t, clavo, chispa = 0, false, 0
 	local DURA = 7
@@ -46063,7 +46134,7 @@ local function final(j: Jefe, _: string)
 		Vfx.colocar(monton, CFrame.new(centro - V(0, 0.3 + hunde, 0)), V(0.5 + 0.5 * crece, math.max(0.02, crece), 0.5 + 0.5 * crece))
 		-- la pluma: cae meciéndose y se clava de punta en lo alto del montón
 		local cae = tramo(t, 0.5, 1.7)
-		local alto = 6.4 + 18 * (1 - Curva.suave(cae)) + (if cae >= 1 then -0.5 * math.exp(-(t - 1.7) * 12) else 0)
+		local alto = 6.8 + 18 * (1 - Curva.suave(cae)) + (if cae >= 1 then -0.5 * math.exp(-(t - 1.7) * 12) else 0)
 		local mece = (1 - cae) * math.sin(t * 4.4)
 		if t < 0.5 then
 			Vfx.colocar(pluma, LEJOS, Vector3.one)
@@ -48529,12 +48600,12 @@ local function reposo(j: Jefe, C: Canales, dt: number)
 	local b = t * (if dos then 2.5 else 1.75)
 
 	-- a quién mira: la cabeza llega primero; el cuello, después y menos
-	local giro, baja = 0, -14
+	local giro, baja = 0, -6
 	local vista = j.vista
 	if vista then
 		local q = j.suelo:PointToObjectSpace(vista)
 		giro = clamp(math.deg(math.atan2(q.X, -q.Z)), -55, 55)
-		baja = -clamp(math.deg(math.atan2(22 * k - q.Y, math.max(V(q.X, 0, q.Z).Magnitude - 10 * k, 4))) * 0.5, 4, 24)
+		baja = -clamp(math.deg(math.atan2(16 * k - q.Y, math.max(V(q.X, 0, q.Z).Magnitude - 10 * k, 4))) * 0.2, 0, 10) -- poco: si se agacha más, sólo se le ve la frente
 	end
 	local ve: Vector3 = Marioneta.resorte(j, "ve", V(baja, giro, 0), if dos then 2.6 else 1.7, 0.62, dt)
 	local tuerceCuello: number = Marioneta.resorte(j, "veCuello", giro * 0.45, 0.7, 0.8, dt)
@@ -48549,8 +48620,9 @@ local function reposo(j: Jefe, C: Canales, dt: number)
 	-- enfurecido da sacudidas
 	local sacude = if dos then vibra(t % 2.3, 1, 7, 34) else 0
 
-	local alto = (if dos then 20.6 else 22.2) + math.sin(b) * 0.7 + sacude * 0.5
-	local atras0 = (if dos then -2.5 else 1.4) + math.sin(b * 0.5 + 1) * 0.9
+	-- agachado y echado hacia ti, como cobra: más alto, a quien pelea de cerca la cabeza se le sale de la pantalla
+	local alto = (if dos then 15.2 else 16.2) + math.sin(b) * 0.7 + sacude * 0.5
+	local atras0 = (if dos then -4.5 else -2.4) + math.sin(b * 0.5 + 1) * 0.9
 	local nuca: Vector3 = pie + (rumbo * -atras0 + der * (math.sin(b * 0.62) * 1.3 + sacude * 1.4) + ARRIBA * alto) * k
 	nuca = Marioneta.resorte(j, "nuca", nuca, 1.5, 0.62, dt)
 	local mira = girada(frente, ve.Y)
@@ -50404,6 +50476,7 @@ acciones.orbes = {
 			Pixel.cuadros(pie(j, 0, 0), 24, Pixel.TURQUESA, 0.55)
 			Pixel.cubos(p, 18, Pixel.TURQUESA, 26, 0.6, 0.55, { cae = 20 })
 			sonar("choque", p, 0.7, 1.1)
+			sonar("rocas", p, 1.15, 0.7)
 			Dibujo.sacudir(0.5, p)
 		end },
 	},
@@ -51101,7 +51174,7 @@ local Cine = require(script.Parent.Cine)
 
 local Mar = {}
 Mar.usa = {
-	kits = { "PoderMar", "Golpe" },
+	kits = { "PoderMar", "Golpe", "PoderFenix" },
 	dibujos = { "FxCintaMarea", "FxSelloAbismo", "FxSerpiente", "FxSombra", "FxSalpica", "FxGeiser", "FxOndas", "FxCintaOla", "FxHalo", "FxHumo", "FxCuadritos", "FxRaya", "FxBrillo", "Burbuja" },
 } :: Vfx.Pedido
 export type Charca = { poner: (pos: Vector3, abre: number) -> (), quitar: () -> () }
@@ -58506,7 +58579,9 @@ local function vuelta(suerte: Random): CFrame
 end
 
 -- La misma roca en cada tierra, con sus símbolos: arenisca en la del Faraón, basalto en la fortaleza, quemada en la zona roja y clara
--- en la torre de Alba, que queda aparte. Los demás lugares apartados están hechos a su medida: no llevan baño.
+-- en la torre de Alba, que queda aparte. Los demás lugares apartados están hechos a su medida: no llevan baño, salvo dos donde el jefe
+-- tiene los mismos tonos que sus muros y se perdía en ellos: la Fosa del Abismo, más azul y oscura, y la Fundición, más fría.
+local HONDO_DEL_MAR, HOLLIN = Color3.fromRGB(182, 197, 222), Color3.fromRGB(172, 176, 204)
 local TIERRAS = {
 	arenisca = { tinte = Color3.fromRGB(255, 214, 158), luz = Color3.fromRGB(255, 206, 92) },
 	basalto = { tinte = Color3.fromRGB(148, 122, 150), luz = Color3.fromRGB(255, 86, 40) },
@@ -58514,6 +58589,11 @@ local TIERRAS = {
 	alba = { tinte = Color3.fromRGB(255, 226, 212), luz = Color3.fromRGB(255, 143, 163) },
 }
 local function tierraDe(p: Vector3): (Color3?, Color3?)
+	if p.X < -1000 and p.Z > 0 then
+		return nil, HONDO_DEL_MAR
+	elseif p.X > 1000 and p.Z < 0 and p.Z > -1000 then
+		return nil, HOLLIN
+	end
 	local t = if p.X > 1000 then nil elseif p.X < -1000 then (if p.Z < 0 and p.Z > -1000 then TIERRAS.alba else nil) elseif p.X < -220 then TIERRAS.arenisca elseif p.X > 220 then TIERRAS.basalto elseif p.Z > 80 then TIERRAS.quemada else nil
 	if t then
 		return t.luz, t.tinte
@@ -58880,7 +58960,7 @@ local function inundar(p: BasePart, f: Instance)
 				v.TextureMode, v.TextureLength, v.TextureSpeed = Enum.TextureMode.Wrap, OLA, 0
 				v.FaceCamera, v.Segments = false, 1
 				v.Color = ColorSequence.new(color)
-				v.Transparency = NumberSequence.new(if capa == 1 then 0.55 else 0.72)
+				v.Transparency = NumberSequence.new(if capa == 1 then 0.7 else 0.84) -- más encendidas se comen la pelea
 				v.LightEmission, v.LightInfluence, v.Brightness = 0.8, 0.2, 1
 				v.Parent = ancla
 				table.insert(a.olas, { v = v, vel = if capa == 1 then 0.05 else -0.035, desde = medio / OLA })
@@ -61223,38 +61303,35 @@ end
 -- Un muro de arena que recorre la arena como una ola. Primero sale del piso donde está, para que veas por dónde se pasa: cada hueco
 -- va entre dos postes de luz. `d`: lo mismo que cuenta el servidor en Tacticas.muro.
 export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?, luz: boolean?, recta: boolean? } -- `recta`: la sala es cuadrada y la ola llega a los rincones
--- Los tramos que quedan entre hueco y hueco, y los dos faros de oro de cada hueco: por ahí se pasa. Cada faro va en escalones, como lo
--- demás del templo: pie, asta encendida, remate y un rombo que flota.
-export type Poste = { x: number, alto: number, pie: Part, asta: Part, remate: Part, rombo: Part }
+-- Los tramos que quedan entre hueco y hueco, y los dos faros de oro de cada hueco: por ahí se pasa. Cada faro es una pieza esculpida
+-- (asta con vetas de luz y una linterna arriba); lo que le sobra de asta se queda bajo el piso.
+export type Poste = { x: number, alto: number, c: { Vfx.Trozo }, cerca: boolean }
+local CAPITEL = 13.7 -- a qué altura de la pieza se abre la linterna: esa parte asoma encima de la ola
 local function faro(x: number, alto: number): Poste
-	return {
-		x = x, alto = alto,
-		pie = Dibujo.parte(BLOQUE, V(1.6, 0.7, 1.6), LEJOS, Pixel.ORO[4], LISO, 0),
-		asta = Dibujo.parte(BLOQUE, V(0.55, alto, 0.55), LEJOS, Pixel.ORO[2], NEON, 0),
-		remate = Dibujo.parte(BLOQUE, V(1.2, 0.45, 1.2), LEJOS, Pixel.ORO[4], LISO, 0),
-		rombo = Dibujo.parte(BLOQUE, V(0.85, 0.85, 0.85), LEJOS, Pixel.ORO[1], NEON, 0),
-	}
+	return { x = x, alto = alto, c = Vfx.cuerpo("FaroPaso", Pixel.ORO[2]), cerca = false }
 end
 -- Los lleva a `z` de la ola, hundidos `baja` studs.
 function Pixel.plantar(postes: { Poste }, base: CFrame, z: number, baja: number, partes: { BasePart }, cfs: { CFrame })
-	local ahora = os.clock()
+	local cam = workspace.CurrentCamera
+	local ojo = if cam then cam.CFrame.Position else LEJOS.Position
 	for _, x in postes do
-		local en = base * CFrame.new(x.x, -baja, z)
-		table.insert(partes, x.pie)
-		table.insert(cfs, en * CFrame.new(0, 0.35, 0))
-		table.insert(partes, x.asta)
-		table.insert(cfs, en * CFrame.new(0, x.alto / 2, 0))
-		table.insert(partes, x.remate)
-		table.insert(cfs, en * CFrame.new(0, x.alto, 0))
-		table.insert(partes, x.rombo)
-		table.insert(cfs, en * CFrame.new(0, x.alto + 1.2 + math.floor(math.sin(ahora * 5 + x.x) * 2 + 0.5) * 0.12, 0) * A(0, ahora * 3, 0) * A(0.6155, 0, math.pi / 4))
+		local en = base * CFrame.new(x.x, math.min(0, x.alto - CAPITEL) - baja, z)
+		local cerca = V(en.X - ojo.X, 0, en.Z - ojo.Z).Magnitude < 9 -- al pasar junto a la cámara deja ver
+		if cerca ~= x.cerca then
+			x.cerca = cerca
+			for _, y in x.c do
+				y.p.Transparency = if cerca then 0.75 else 0
+			end
+		end
+		for _, y in x.c do
+			table.insert(partes, y.p)
+			table.insert(cfs, en * CFrame.new(y.base))
+		end
 	end
 end
 function Pixel.arrancar(postes: { Poste })
 	for _, x in postes do
-		for _, p in { x.pie, x.asta, x.remate, x.rombo } do
-			p:Destroy()
-		end
+		Vfx.quita(x.c)
 	end
 end
 function Pixel.partir(d: Muro): ({ { number } }, { Poste })
@@ -61947,25 +62024,35 @@ function Pixel.caer(pos: Vector3, medio: number, dura: number, tono: unknown)
 	end)
 end
 
--- ===== Orbes de piedra con símbolo que vuelan ===== : el servidor dice cuándo chocan; mientras, cada pantalla los mueve sola.
-type Vuelo = { trozos: { Vfx.Trozo }, pos: Vector3, dir: Vector3, vel: number, queda: number, giro: number, colores: Colores, suelta: number }
+-- ===== Dados de piedra con símbolos que ruedan por el piso ===== : el servidor dice cuándo chocan; mientras, cada pantalla los mueve
+-- sola. Se ven del ancho de lo que pega (3.5 del centro a ti: su medio lado más el tuyo). En cada cara que cae queda un cuadro encendido.
+type Pisada = { p: Part, t: number, paso: number }
+type Vuelo = { trozos: { Vfx.Trozo }, losas: { Pisada }, pos: Vector3, dir: Vector3, vel: number, queda: number, anda: number, cara: number, colores: Colores }
+local LADO_DADO, HUELLA = 1.7, { 0.1, 0.4, 0.66, 0.84 } -- cuánto mide por cada `tam`; qué tan apagado va quedando el cuadro
+local PIEDRA_NEGRA = Color3.fromRGB(134, 140, 220) -- sobre su textura café queda pizarra oscura: así se distinguen del piso claro
 local vuelos: { [number]: Vuelo } = {}
 local enVuelo = 0
 function Pixel.proyectil(id: number, pos: Vector3, dir: Vector3, vel: number, alcance: number, tam: number, tono: unknown)
 	local colores = Pixel.tono(tono)
-	local k = Vector3.one * escala("OrbeTemplo", tam * 1.15)
-	local trozos: { Vfx.Trozo } = if Vfx.hay("OrbeTemplo") then Vfx.cuerpo("OrbeTemplo", colores[2])
+	local L = tam * LADO_DADO
+	local k = Vector3.one * escala("OrbeTemplo", L)
+	local trozos: { Vfx.Trozo } = if Vfx.hay("OrbeTemplo") then Vfx.cuerpo("OrbeTemplo", colores[3], PIEDRA_NEGRA)
 		else { { p = Dibujo.parte(BLOQUE, Vector3.one, CFrame.new(pos), Pixel.TEMPLO[3], LISO), tam = Vector3.one, base = Vector3.zero, luz = false } }
 	Vfx.colocar(trozos, CFrame.new(pos), k)
-	Vfx.cola(trozos[1].p, "FxCintaEnergia", tam * 1.7, colores[2], colores[4], 0.3)
 	local tarda = (alcance + 10) / vel
-	local halo = if enVuelo > 8 then nil else Vfx.motas("FxHalo", CFrame.new(pos), { cada = 9, dura = tarda, color = colores[3], tam = { tam * 2.6, tam * 3.2 }, vida = { 0.2 }, alfa = { 0.35, 0.85 }, pega = true, brillo = 1.5, suma = 1 })
+	local halo = if enVuelo > 8 then nil else Vfx.motas("FxHalo", CFrame.new(pos), { cada = 9, dura = tarda, color = colores[3], tam = { L * 1.7, L * 2 }, vida = { 0.2 }, alfa = { 0.35, 0.85 }, pega = true, brillo = 1.6, suma = 1 })
 	enVuelo += 1
-	local rastro = Vfx.motas("FxCuadritos", CFrame.new(pos), { cada = 16, dura = tarda, color = colores[3], color2 = colores[1], area = Vector3.one * tam * 0.6, tam = { 1.4, 1.1, 0.3 }, vida = { 0.3, 0.55 }, vel = { 1, 5 }, abre = 180, cae = 9, giro = { 0, 360 }, brillo = 2.4, suma = 0.95 })
-	local v: Vuelo = { trozos = trozos, pos = pos, dir = dir, vel = vel, queda = alcance + 10, giro = azar:NextNumber(0, 6), colores = colores, suelta = 0 }
+	local rastro = Vfx.motas("FxCuadritos", CFrame.new(pos), { cada = 14, dura = tarda, color = colores[3], color2 = colores[1], area = V(L * 0.8, 0.4, L * 0.8), tam = { 1.5, 1.2, 0.3 }, vida = { 0.3, 0.55 }, vel = { 5, 14 }, abre = 40, cae = 40, giro = { 0, 360 }, brillo = 2.4, suma = 0.9 })
+	local losas: { Pisada } = {}
+	for i = 1, if Dibujo.tarda() > 1 / 26 then 2 else 4 do
+		losas[i] = { p = Dibujo.parte(BLOQUE, V(L * 0.92, 0.1, L * 0.92), LEJOS, colores[if i % 2 == 0 then 3 else 4], NEON, 1), t = 0, paso = #HUELLA + 1 }
+	end
+	local v: Vuelo = { trozos = trozos, losas = losas, pos = pos, dir = dir, vel = vel, queda = alcance + 10, anda = azar:NextNumber(0, L), cara = 0, colores = colores }
 	vuelos[id] = v
+	local va = true
 	Pixel.animar(function(dt, partes, cfs)
-		if vuelos[id] ~= v or v.queda <= 0 then
+		if va and (vuelos[id] ~= v or v.queda <= 0) then
+			va = false
 			Vfx.quita(trozos)
 			enVuelo -= 1
 			if halo then
@@ -61975,22 +62062,52 @@ function Pixel.proyectil(id: number, pos: Vector3, dir: Vector3, vel: number, al
 			if vuelos[id] == v then
 				vuelos[id] = nil
 			end
+		end
+		local quedan = va
+		for _, x in losas do -- se apagan a saltitos, no de corrido
+			if x.paso <= #HUELLA then
+				x.t += dt
+				quedan = true
+				local paso = math.floor(x.t / 0.13) + 1
+				if paso ~= x.paso then
+					x.paso = paso
+					x.p.Transparency = HUELLA[paso] or 1
+				end
+			end
+		end
+		if not quedan then
+			for _, x in losas do
+				x.p:Destroy()
+			end
 			return false
 		end
-		v.pos += v.dir * v.vel * dt
-		v.queda -= v.vel * dt
-		v.giro += dt * 7
-		local lugar = CFrame.new(v.pos + V(0, math.sin(v.giro * 0.9) * 0.3, 0))
-		local cf = lugar * A(v.giro, v.giro * 0.7, 0)
-		for _, z in trozos do
-			table.insert(partes, z.p)
-			table.insert(cfs, cf * CFrame.new(z.base * k))
-		end
-		table.insert(partes, rastro)
-		table.insert(cfs, lugar)
-		if halo then
-			table.insert(partes, halo)
-			table.insert(cfs, lugar)
+		if va then
+			v.pos += v.dir * v.vel * dt
+			v.queda -= v.vel * dt
+			v.anda += v.vel * dt
+			local piso = CFrame.lookAlong(V(v.pos.X, PISO - 0.2, v.pos.Z), v.dir)
+			local cara = v.anda // L
+			if cara ~= v.cara then -- cayó otra cara
+				v.cara = cara
+				local x = losas[cara % #losas + 1]
+				x.t, x.paso = 0, 1
+				x.p.Transparency = HUELLA[1]
+				table.insert(partes, x.p)
+				table.insert(cfs, piso)
+			end
+			local f = v.anda / L % 1 * math.pi / 2 -- rueda sobre su filo: sube al pararse de esquina y cae plano
+			local lugar = piso * CFrame.new(0, (math.cos(f) + math.sin(f)) * L / 2, 0)
+			local cf = lugar * A(-f - cara % 4 * math.pi / 2, 0, 0)
+			for _, z in trozos do
+				table.insert(partes, z.p)
+				table.insert(cfs, cf * CFrame.new(z.base * k))
+			end
+			table.insert(partes, rastro)
+			table.insert(cfs, piso)
+			if halo then
+				table.insert(partes, halo)
+				table.insert(cfs, lugar)
+			end
 		end
 		return true
 	end)
@@ -62002,12 +62119,12 @@ function Pixel.terminar(id: number): boolean
 	if v then
 		local e = vestido[v.colores]
 		if e then
-			e.golpe(v.pos, 9, 0.5)
+			e.golpe(v.pos, 12, 0.5)
 		else
-			Vfx.fogonazo(v.pos, 6, v.colores[2], 0.22)
+			Vfx.fogonazo(v.pos, 7, v.colores[2], 0.22)
 		end
-		Pixel.cubos(v.pos, 10, v.colores, 21, 0.6, 0.5)
-		Pixel.cubos(v.pos, 4, Pixel.TEMPLO, 17, 0.8, 0.7, { material = LISO })
+		Pixel.cubos(v.pos, 10, v.colores, 24, 0.7, 0.5)
+		Pixel.cubos(v.pos, 5, Pixel.TEMPLO, 20, 1.1, 0.7, { material = LISO })
 	end
 	return v ~= nil
 end
@@ -70530,7 +70647,24 @@ local function pasar(x: Letrero, id: string, info: { lado: number, ciclo: boolea
 	end)
 	return quita
 end
--- `tam` = lo que mide el cuadro entero. Encima de la cámara no se dibuja y cerca de ella se achica: nunca tapa la pantalla.
+-- ¿Ese dibujo (de lado `k`, con su centro en `c`) está delante de tu cuerpo? Lo que te estalla encima no cuenta: sólo lo que se
+-- atraviesa de camino.
+local DELANTE = 4 -- studs más cerca de la cámara que tú
+local function teTapa(ojo: CFrame, c: Vector3, k: number, pie: boolean?): boolean
+	local tu = Dibujo.tuCuerpo()
+	if not tu then
+		return false
+	end
+	local e, q = ojo:PointToObjectSpace(c), ojo:PointToObjectSpace(tu)
+	if not (e.Z < -0.5 and e.Z > q.Z + DELANTE) then
+		return false
+	end
+	local f = e.Z / q.Z -- tú, visto a la distancia a la que está él
+	return math.abs(q.X * f - e.X) < k * 0.42 and math.abs(q.Y * f - e.Y - (if pie then k / 2 else 0)) < k * 0.46
+end
+local CLARO = 0.7 -- lo que se atraviesa se vuelve así de transparente
+-- `tam` = lo que mide el cuadro entero. Encima de la cámara no se dibuja, cerca de ella se achica y entre ella y tú se aclara: nunca
+-- tapa la pantalla ni te esconde.
 function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estampa?): () -> ()
 	local o: Estampa = op or {}
 	local id, info = Imagenes.de(que), Imagenes.estampa(que)
@@ -70551,6 +70685,7 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 	g.Size = UDim2.fromScale(w, w)
 	local crece, sigue, lleva, sube, z, parte_ = o.crece, o.sigue, o.lleva, o.sube or 0, o.z or 1, o.cabe or 1
 	local puesto = w
+	local claro, antes = -1, 0 -- cuánto se aclaró ya, y en qué momento
 	return pasar(x, id, info, t, o, function(f)
 		local k = if crece then w * enCurva(crece, f) else w
 		local aqui, cae = if sigue then sigue() else pos + ARRIBA * sube * f * t, o.cae
@@ -70568,6 +70703,12 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 			if cae then
 				local v = ojo:VectorToObjectSpace(cae)
 				l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
+			end
+			local meta, paso = if teTapa(ojo, aqui, k, o.pie) then CLARO else 0, (f - antes) * t * 6
+			claro = if claro < 0 then meta else claro + math.clamp(meta - claro, -paso, paso)
+			antes = f
+			if claro > 0 then
+				l.ImageTransparency = 1 - (1 - l.ImageTransparency) * (1 - claro)
 			end
 		end
 		if math.abs(k - puesto) > 0.02 then
@@ -71352,6 +71493,7 @@ type Cuerpo = {
 	pidio: boolean?, -- ya se pidieron las formas y los dibujos de sus efectos
 	abierto: { h: Highlight, chispa: number }?, -- el jefe tiene la guardia abierta: contorno dorado y cuadritos que suben
 	velo: { h: Highlight, f: number }?, -- el jefe se cubre: queda a oscuras
+	farol: { a: Attachment, l: PointLight }?, -- la luz que siempre le da de frente al jefe
 	piso: number, medio: number, -- a qué altura está el suelo de su casa, y su centro sobre él
 }
 local yo = Players.LocalPlayer
@@ -72466,6 +72608,34 @@ local function guardia(c: Cuerpo, ahora: number, dt: number)
 	end
 end
 
+-- A cada jefe le da de frente una luz suya, siempre entre él y tu cámara: en varias salas tiene los mismos tonos que los muros y se
+-- perdía en ellos. Alcanza para él y no para lo que tiene detrás. Cubierto casi no se le prende.
+local FRENTE, CALIDA = 11, Color3.fromRGB(255, 236, 212)
+local function alumbrar(c: Cuerpo, ojo: Vector3)
+	local info = Config.Enemigos[c.tipo]
+	local f = c.farol
+	if not f then
+		local a, l = Instance.new("Attachment"), Instance.new("PointLight")
+		l.Color, l.Range, l.Brightness, l.Shadows = CALIDA, math.min(info.altura + 10, 48), 0, false
+		l.Parent = a
+		a.Parent = c.raiz
+		f = { a = a, l = l }
+		c.farol = f
+	end
+	if f then
+		local va = V(ojo.X - c.cf.X, 0, ojo.Z - c.cf.Z)
+		local p = c.cf.Position + (if va.Magnitude > 1 then va.Unit else Vector3.zAxis) * (info.radio + FRENTE) + V(0, info.altura * 0.12, 0)
+		local suyo = c.raiz.CFrame:PointToObjectSpace(p)
+		if (suyo - f.a.Position).Magnitude > 1.5 then -- moverla cuesta: sólo cuando se nota
+			f.a.Position = suyo
+		end
+		local cuanto = if c.raiz:GetAttribute("Cerrado") == true then 0.3 else 2
+		if f.l.Brightness ~= cuanto then
+			f.l.Brightness = cuanto
+		end
+	end
+end
+
 -- Lo que cada quien lleva puesto. Hay cuerpos muy raros: a quien falle tres veces seguidas se le deja como está, y los demás se visten igual.
 local tropiezos: { [Model]: number } = {}
 local function vestir(j: Player, personaje: Model)
@@ -72563,6 +72733,7 @@ function Visuales.iniciar()
 		if c.jefe then
 			guardia(c, ahora, dt)
 			velo(c, dt)
+			alumbrar(c, ojo)
 		end
 		if c.destello > 0 then
 			local encendido = ahora < c.destello

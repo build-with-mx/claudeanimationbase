@@ -11,7 +11,7 @@ local Paisaje = require(script.Parent.Paisaje)
 
 local Jade = {}
 Jade.usa = {
-	kits = { "PoderJade", "Golpe" },
+	kits = { "PoderJade", "Golpe", "PoderFenix" },
 	dibujos = { "FxCintaEnergia", "FxLlamarada", "FxCuadritos", "FxOndas", "FxHalo", "FxBrillo", "FxRaya", "FxHumo", "FxAro" },
 } :: Vfx.Pedido
 -- Sus estampas, en jade y en violeta.
@@ -283,16 +283,24 @@ end
 -- Cristales que brotan en fila: uno cada 6 studs, el frente corre a `vel` cuando acaba el `aviso`. Se quedan `queda` segundos, o hasta
 -- que llegue su «rompe».
 export type Cristales = { id: number, pos: Vector3, dir: Vector3, largo: number, vel: number, aviso: number, queda: number, tono: string }
-type Fila = { t: number, fin: number, rompe: number?, trozos: { { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, salio: boolean? } } }
+type Cristal = { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, mide: number, hondo: number?, salio: boolean? } -- `hondo`: cuánto está bajo el piso
+type Fila = { t: number, fin: number, rompe: number?, dur: number, trozos: { Cristal } }
+-- Brotan enteros; ya clavados se hunden hasta quedar bajitos, que no te tapen ni a ti ni al Dragón, y al irse a tronar vuelven a crecer.
+local ENTERO, BAJITO, SE_HUNDE = 0.7, 0.36, 0.5
 local filas: { [number]: Fila } = {}
 function Jade.cristales(d: Cristales)
 	local colores = Pixel.tono(d.tono)
 	local base = CFrame.lookAlong(V(d.pos.X, 0, d.pos.Z), d.dir)
-	local fila: Fila = { t = 0, fin = d.aviso + d.largo / d.vel + d.queda + 0.8, trozos = {} }
+	local fila: Fila = { t = 0, fin = d.aviso + d.largo / d.vel + d.queda + 0.8, dur = 0, trozos = {} }
+	local jade = colores[2]:Lerp(colores[1], 0.3) -- la textura es casi blanca: con esto se ve de jade y no de yeso
 	for i = 0, math.floor(d.largo / 10) - 1 do -- uno cada 10: son piezas de verdad y hay varias filas a la vez
 		local a = 5 + i * 10
-		local x = Vfx.cuerpo(if i % 3 == 0 then "CristalJadeB" elseif i % 3 == 1 then "CristalJadeA" else "CristalJadeC", colores[2], colores[1])
-		table.insert(fila.trozos, { x = x, cf = base * CFrame.new(Dibujo.azar:NextNumber(-1, 1), 0, -a) * A(0, Dibujo.azar:NextNumber(-0.4, 0.4), 0), nace = d.aviso + a / d.vel, k = Dibujo.azar:NextNumber(0.8, 1) })
+		local nombre = if i % 3 == 0 then "CristalJadeB" elseif i % 3 == 1 then "CristalJadeA" else "CristalJadeC"
+		local k = Dibujo.azar:NextNumber(0.8, 1)
+		table.insert(fila.trozos, {
+			x = Vfx.cuerpo(nombre, colores[2], jade), k = k, mide = Vfx.mide(nombre).Y * k, nace = d.aviso + a / d.vel,
+			cf = base * CFrame.new(Dibujo.azar:NextNumber(-1, 1), 0, -a) * A(0, Dibujo.azar:NextNumber(-0.4, 0.4), 0),
+		})
 	end
 	filas[d.id] = fila
 	Pixel.animar(function(dt)
@@ -314,16 +322,32 @@ function Jade.cristales(d: Cristales)
 			filas[d.id] = nil
 			return false
 		end
+		local crece = if rompe then math.clamp(1 - (rompe - fila.t) / math.max(fila.dur, 0.01) * 1.5, 0, 1) else 0 -- en el primer tercio avisa bajito
 		for i, c in fila.trozos do
-			local f = math.clamp((fila.t - c.nace) / 0.12, 0, 1)
+			local q = fila.t - c.nace
+			local f = math.clamp(q / 0.12, 0, 1)
 			if f > 0 and not c.salio then -- al reventar el piso, su salpicón de losas
 				c.salio = true
 				if i % 2 == 1 then
 					Vfx.dibujo(est("Pisa", d.tono), c.cf.Position + ARRIBA * 0.3, 11, 0.45, { pie = true, z = 1.5, brillo = 1, cabe = 0.4, espejo = i % 4 == 1 })
 				end
 			end
-			local tiembla = if rompe then math.sin(fila.t * 60) * 0.12 else 0
-			Vfx.colocar(c.x, if f <= 0 then CFrame.new(0, 4000, 0) else c.cf * CFrame.new(tiembla, 0, 0), V(c.k, math.max(0.02, c.k * f), c.k))
+			-- se mete al piso en vez de aplastarse: así sus cuadritos no se deforman
+			local asoma = f * (1 - (1 - BAJITO) * math.clamp((q - ENTERO) / SE_HUNDE, 0, 1) ^ 2)
+			asoma += (1 - asoma) * crece
+			local hondo = if f <= 0 then -4000 else math.floor((1 - asoma) * c.mide * 8 + 0.5) / 8
+			if hondo ~= c.hondo or rompe then -- quieto no cuesta
+				c.hondo = hondo
+				Vfx.colocar(c.x, c.cf * CFrame.new(if rompe then math.sin(fila.t * 60 + i) * 0.16 else 0, -hondo, 0), V(c.k, c.k, c.k))
+			end
+			if rompe then -- parpadea cada vez más claro
+				local claro = math.floor(fila.t * 14) % 2 == 0
+				for _, p in c.x do
+					if p.luz then
+						p.p.Color = if claro then colores[1] else colores[2]
+					end
+				end
+			end
 		end
 		return true
 	end)
@@ -332,7 +356,7 @@ end
 function Jade.rompe(d: { id: number, dur: number })
 	local fila = filas[d.id]
 	if fila then
-		fila.rompe = fila.t + d.dur
+		fila.rompe, fila.dur = fila.t + d.dur, d.dur
 	end
 end
 

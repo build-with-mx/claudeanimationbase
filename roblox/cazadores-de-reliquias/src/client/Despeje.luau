@@ -1,7 +1,8 @@
 --!strict
 -- Que nada te tape la pelea. Lo que queda entre la cámara y tú, o entre la cámara y el rival al que le vas a pegar, se vuelve casi
 -- transparente hasta que deja de estorbar: hojas, troncos, postes, columnas, lápidas. Para la cámara de Roblox lo delgado tampoco
--- existe: con un poste a la espalda se queda donde está en vez de pegarse de golpe a tu cabeza. Los muros sí la detienen, como siempre.
+-- existe: con un poste a la espalda se queda donde está en vez de pegarse de golpe a tu cabeza. Los muros sí la detienen, como siempre;
+-- las columnas gruesas también, y sólo se aclaran cuando las tiene pegadas.
 -- Es sólo dibujo de esta pantalla: los golpes y los choques siguen siendo los del servidor.
 local Despeje = {}
 local V = Vector3.new
@@ -18,9 +19,14 @@ local VELO_HOJAS, VELO_DURO = 0.82, 0.78 -- qué tan transparente se vuelve
 local TAMBIEN: { [string]: boolean } = { Atalaya = true, Toldo = true, Pabellon = true, Tendedero = true }
 -- Lo que rodea a los campamentos: se aclara aunque sea ancho, que ahí es donde más se pelea.
 local ENTERAS: { [string]: boolean } = { Reja = true, Empalizada = true, Tienda = true, EsfingeChica = true, Carreta = true }
+-- Las columnas gruesas de las salas de los jefes y las rocas sueltas: detienen a la cámara, pero pegadas a ella taparían media pantalla.
+local GRUESAS: { [string]: boolean } = {
+	Pilar = true, PilarG = true, PilarGB = true, PilarTumba = true, Columna = true, PenascoA = true, PenascoB = true, BasaltoA = true, BasaltoB = true, BasaltoC = true,
+}
 
 type Caja = { cf: CFrame, medio: Vector3 }
-type Estorbo = { partes: { BasePart }, velos: number, velo: number, centro: Vector3, radio: number, medio: number, cajas: { Caja }? }
+-- `gruesa`: detiene a la cámara; sólo se aclara si la tiene pegada.
+type Estorbo = { partes: { BasePart }, velos: number, velo: number, centro: Vector3, radio: number, medio: number, cajas: { Caja }?, gruesa: boolean? }
 local estorbos: { Estorbo } = {}
 local deQuien: { [BasePart]: { Estorbo } } = {} -- un árbol cuenta dos veces: por su copa y por su tronco
 local function apuntar(x: Estorbo)
@@ -71,6 +77,7 @@ end
 function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }): { [BasePart]: boolean }
 	local pasan: { [BasePart]: boolean } = {}
 	local delgados: { BasePart }, todos = {}, true
+	local gruesos: { BasePart } = {}
 	for _, b in bloques do
 		if b.CanCollide then
 			local t = abarca(b.CFrame, b.Size)
@@ -80,10 +87,18 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 				table.insert(delgados, b)
 			else
 				todos = false
+				table.insert(gruesos, b)
 			end
 		end
 	end
-	if #delgados == 0 or #partes == 0 or not (todos or TAMBIEN[que]) then
+	local gruesa = not (todos or TAMBIEN[que])
+	if gruesa then
+		if not GRUESAS[que] then
+			return pasan
+		end
+		table.move(gruesos, 1, #gruesos, #delgados + 1, delgados)
+	end
+	if #delgados == 0 or #partes == 0 then
 		return pasan
 	end
 	local centro, cajas: { Caja } = Vector3.zero, {}
@@ -94,7 +109,9 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 		end
 	end
 	for _, b in delgados do
-		pasan[b] = true
+		if not gruesa then
+			pasan[b] = true
+		end
 		centro += b.Position / #delgados
 		table.insert(cajas, { cf = b.CFrame, medio = b.Size / 2 })
 	end
@@ -102,7 +119,7 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 	for _, b in delgados do
 		radio = math.max(radio, (b.Position - centro).Magnitude + b.Size.Magnitude / 2)
 	end
-	apuntar({ partes = partes, velos = VELO_DURO, velo = 0, cajas = cajas, centro = centro, radio = radio, medio = radio })
+	apuntar({ partes = partes, velos = VELO_DURO, velo = 0, cajas = cajas, centro = centro, radio = radio, medio = radio, gruesa = gruesa })
 	return pasan
 end
 
@@ -182,7 +199,7 @@ function Despeje.mirar(yo: Vector3?, dt: number)
 	for _, x in estorbos do
 		local meta = 0
 		local lejos = x.centro - ojo
-		if math.abs(lejos.X) < x.radio + alcance and math.abs(lejos.Z) < x.radio + alcance and (tapa(x, ojo, va, largo) or encima(x, ojo) or (otro and tapa(x, ojo, otro, otroLargo))) then
+		if math.abs(lejos.X) < x.radio + alcance and math.abs(lejos.Z) < x.radio + alcance and (encima(x, ojo) or not x.gruesa and (tapa(x, ojo, va, largo) or (otro and tapa(x, ojo, otro, otroLargo)))) then
 			meta = x.velos
 		end
 		if x.velo ~= meta then

@@ -1002,38 +1002,35 @@ end
 -- Un muro de arena que recorre la arena como una ola. Primero sale del piso donde está, para que veas por dónde se pasa: cada hueco
 -- va entre dos postes de luz. `d`: lo mismo que cuenta el servidor en Tacticas.muro.
 export type Muro = { pos: Vector3, dir: Vector3, ancho: number, huecos: { { number } }, recorre: number, vel: number, alto: number, aviso: number, tono: string?, luz: boolean?, recta: boolean? } -- `recta`: la sala es cuadrada y la ola llega a los rincones
--- Los tramos que quedan entre hueco y hueco, y los dos faros de oro de cada hueco: por ahí se pasa. Cada faro va en escalones, como lo
--- demás del templo: pie, asta encendida, remate y un rombo que flota.
-export type Poste = { x: number, alto: number, pie: Part, asta: Part, remate: Part, rombo: Part }
+-- Los tramos que quedan entre hueco y hueco, y los dos faros de oro de cada hueco: por ahí se pasa. Cada faro es una pieza esculpida
+-- (asta con vetas de luz y una linterna arriba); lo que le sobra de asta se queda bajo el piso.
+export type Poste = { x: number, alto: number, c: { Vfx.Trozo }, cerca: boolean }
+local CAPITEL = 13.7 -- a qué altura de la pieza se abre la linterna: esa parte asoma encima de la ola
 local function faro(x: number, alto: number): Poste
-	return {
-		x = x, alto = alto,
-		pie = Dibujo.parte(BLOQUE, V(1.6, 0.7, 1.6), LEJOS, Pixel.ORO[4], LISO, 0),
-		asta = Dibujo.parte(BLOQUE, V(0.55, alto, 0.55), LEJOS, Pixel.ORO[2], NEON, 0),
-		remate = Dibujo.parte(BLOQUE, V(1.2, 0.45, 1.2), LEJOS, Pixel.ORO[4], LISO, 0),
-		rombo = Dibujo.parte(BLOQUE, V(0.85, 0.85, 0.85), LEJOS, Pixel.ORO[1], NEON, 0),
-	}
+	return { x = x, alto = alto, c = Vfx.cuerpo("FaroPaso", Pixel.ORO[2]), cerca = false }
 end
 -- Los lleva a `z` de la ola, hundidos `baja` studs.
 function Pixel.plantar(postes: { Poste }, base: CFrame, z: number, baja: number, partes: { BasePart }, cfs: { CFrame })
-	local ahora = os.clock()
+	local cam = workspace.CurrentCamera
+	local ojo = if cam then cam.CFrame.Position else LEJOS.Position
 	for _, x in postes do
-		local en = base * CFrame.new(x.x, -baja, z)
-		table.insert(partes, x.pie)
-		table.insert(cfs, en * CFrame.new(0, 0.35, 0))
-		table.insert(partes, x.asta)
-		table.insert(cfs, en * CFrame.new(0, x.alto / 2, 0))
-		table.insert(partes, x.remate)
-		table.insert(cfs, en * CFrame.new(0, x.alto, 0))
-		table.insert(partes, x.rombo)
-		table.insert(cfs, en * CFrame.new(0, x.alto + 1.2 + math.floor(math.sin(ahora * 5 + x.x) * 2 + 0.5) * 0.12, 0) * A(0, ahora * 3, 0) * A(0.6155, 0, math.pi / 4))
+		local en = base * CFrame.new(x.x, math.min(0, x.alto - CAPITEL) - baja, z)
+		local cerca = V(en.X - ojo.X, 0, en.Z - ojo.Z).Magnitude < 9 -- al pasar junto a la cámara deja ver
+		if cerca ~= x.cerca then
+			x.cerca = cerca
+			for _, y in x.c do
+				y.p.Transparency = if cerca then 0.75 else 0
+			end
+		end
+		for _, y in x.c do
+			table.insert(partes, y.p)
+			table.insert(cfs, en * CFrame.new(y.base))
+		end
 	end
 end
 function Pixel.arrancar(postes: { Poste })
 	for _, x in postes do
-		for _, p in { x.pie, x.asta, x.remate, x.rombo } do
-			p:Destroy()
-		end
+		Vfx.quita(x.c)
 	end
 end
 function Pixel.partir(d: Muro): ({ { number } }, { Poste })
@@ -1726,25 +1723,35 @@ function Pixel.caer(pos: Vector3, medio: number, dura: number, tono: unknown)
 	end)
 end
 
--- ===== Orbes de piedra con símbolo que vuelan ===== : el servidor dice cuándo chocan; mientras, cada pantalla los mueve sola.
-type Vuelo = { trozos: { Vfx.Trozo }, pos: Vector3, dir: Vector3, vel: number, queda: number, giro: number, colores: Colores, suelta: number }
+-- ===== Dados de piedra con símbolos que ruedan por el piso ===== : el servidor dice cuándo chocan; mientras, cada pantalla los mueve
+-- sola. Se ven del ancho de lo que pega (3.5 del centro a ti: su medio lado más el tuyo). En cada cara que cae queda un cuadro encendido.
+type Pisada = { p: Part, t: number, paso: number }
+type Vuelo = { trozos: { Vfx.Trozo }, losas: { Pisada }, pos: Vector3, dir: Vector3, vel: number, queda: number, anda: number, cara: number, colores: Colores }
+local LADO_DADO, HUELLA = 1.7, { 0.1, 0.4, 0.66, 0.84 } -- cuánto mide por cada `tam`; qué tan apagado va quedando el cuadro
+local PIEDRA_NEGRA = Color3.fromRGB(134, 140, 220) -- sobre su textura café queda pizarra oscura: así se distinguen del piso claro
 local vuelos: { [number]: Vuelo } = {}
 local enVuelo = 0
 function Pixel.proyectil(id: number, pos: Vector3, dir: Vector3, vel: number, alcance: number, tam: number, tono: unknown)
 	local colores = Pixel.tono(tono)
-	local k = Vector3.one * escala("OrbeTemplo", tam * 1.15)
-	local trozos: { Vfx.Trozo } = if Vfx.hay("OrbeTemplo") then Vfx.cuerpo("OrbeTemplo", colores[2])
+	local L = tam * LADO_DADO
+	local k = Vector3.one * escala("OrbeTemplo", L)
+	local trozos: { Vfx.Trozo } = if Vfx.hay("OrbeTemplo") then Vfx.cuerpo("OrbeTemplo", colores[3], PIEDRA_NEGRA)
 		else { { p = Dibujo.parte(BLOQUE, Vector3.one, CFrame.new(pos), Pixel.TEMPLO[3], LISO), tam = Vector3.one, base = Vector3.zero, luz = false } }
 	Vfx.colocar(trozos, CFrame.new(pos), k)
-	Vfx.cola(trozos[1].p, "FxCintaEnergia", tam * 1.7, colores[2], colores[4], 0.3)
 	local tarda = (alcance + 10) / vel
-	local halo = if enVuelo > 8 then nil else Vfx.motas("FxHalo", CFrame.new(pos), { cada = 9, dura = tarda, color = colores[3], tam = { tam * 2.6, tam * 3.2 }, vida = { 0.2 }, alfa = { 0.35, 0.85 }, pega = true, brillo = 1.5, suma = 1 })
+	local halo = if enVuelo > 8 then nil else Vfx.motas("FxHalo", CFrame.new(pos), { cada = 9, dura = tarda, color = colores[3], tam = { L * 1.7, L * 2 }, vida = { 0.2 }, alfa = { 0.35, 0.85 }, pega = true, brillo = 1.6, suma = 1 })
 	enVuelo += 1
-	local rastro = Vfx.motas("FxCuadritos", CFrame.new(pos), { cada = 16, dura = tarda, color = colores[3], color2 = colores[1], area = Vector3.one * tam * 0.6, tam = { 1.4, 1.1, 0.3 }, vida = { 0.3, 0.55 }, vel = { 1, 5 }, abre = 180, cae = 9, giro = { 0, 360 }, brillo = 2.4, suma = 0.95 })
-	local v: Vuelo = { trozos = trozos, pos = pos, dir = dir, vel = vel, queda = alcance + 10, giro = azar:NextNumber(0, 6), colores = colores, suelta = 0 }
+	local rastro = Vfx.motas("FxCuadritos", CFrame.new(pos), { cada = 14, dura = tarda, color = colores[3], color2 = colores[1], area = V(L * 0.8, 0.4, L * 0.8), tam = { 1.5, 1.2, 0.3 }, vida = { 0.3, 0.55 }, vel = { 5, 14 }, abre = 40, cae = 40, giro = { 0, 360 }, brillo = 2.4, suma = 0.9 })
+	local losas: { Pisada } = {}
+	for i = 1, if Dibujo.tarda() > 1 / 26 then 2 else 4 do
+		losas[i] = { p = Dibujo.parte(BLOQUE, V(L * 0.92, 0.1, L * 0.92), LEJOS, colores[if i % 2 == 0 then 3 else 4], NEON, 1), t = 0, paso = #HUELLA + 1 }
+	end
+	local v: Vuelo = { trozos = trozos, losas = losas, pos = pos, dir = dir, vel = vel, queda = alcance + 10, anda = azar:NextNumber(0, L), cara = 0, colores = colores }
 	vuelos[id] = v
+	local va = true
 	Pixel.animar(function(dt, partes, cfs)
-		if vuelos[id] ~= v or v.queda <= 0 then
+		if va and (vuelos[id] ~= v or v.queda <= 0) then
+			va = false
 			Vfx.quita(trozos)
 			enVuelo -= 1
 			if halo then
@@ -1754,22 +1761,52 @@ function Pixel.proyectil(id: number, pos: Vector3, dir: Vector3, vel: number, al
 			if vuelos[id] == v then
 				vuelos[id] = nil
 			end
+		end
+		local quedan = va
+		for _, x in losas do -- se apagan a saltitos, no de corrido
+			if x.paso <= #HUELLA then
+				x.t += dt
+				quedan = true
+				local paso = math.floor(x.t / 0.13) + 1
+				if paso ~= x.paso then
+					x.paso = paso
+					x.p.Transparency = HUELLA[paso] or 1
+				end
+			end
+		end
+		if not quedan then
+			for _, x in losas do
+				x.p:Destroy()
+			end
 			return false
 		end
-		v.pos += v.dir * v.vel * dt
-		v.queda -= v.vel * dt
-		v.giro += dt * 7
-		local lugar = CFrame.new(v.pos + V(0, math.sin(v.giro * 0.9) * 0.3, 0))
-		local cf = lugar * A(v.giro, v.giro * 0.7, 0)
-		for _, z in trozos do
-			table.insert(partes, z.p)
-			table.insert(cfs, cf * CFrame.new(z.base * k))
-		end
-		table.insert(partes, rastro)
-		table.insert(cfs, lugar)
-		if halo then
-			table.insert(partes, halo)
-			table.insert(cfs, lugar)
+		if va then
+			v.pos += v.dir * v.vel * dt
+			v.queda -= v.vel * dt
+			v.anda += v.vel * dt
+			local piso = CFrame.lookAlong(V(v.pos.X, PISO - 0.2, v.pos.Z), v.dir)
+			local cara = v.anda // L
+			if cara ~= v.cara then -- cayó otra cara
+				v.cara = cara
+				local x = losas[cara % #losas + 1]
+				x.t, x.paso = 0, 1
+				x.p.Transparency = HUELLA[1]
+				table.insert(partes, x.p)
+				table.insert(cfs, piso)
+			end
+			local f = v.anda / L % 1 * math.pi / 2 -- rueda sobre su filo: sube al pararse de esquina y cae plano
+			local lugar = piso * CFrame.new(0, (math.cos(f) + math.sin(f)) * L / 2, 0)
+			local cf = lugar * A(-f - cara % 4 * math.pi / 2, 0, 0)
+			for _, z in trozos do
+				table.insert(partes, z.p)
+				table.insert(cfs, cf * CFrame.new(z.base * k))
+			end
+			table.insert(partes, rastro)
+			table.insert(cfs, piso)
+			if halo then
+				table.insert(partes, halo)
+				table.insert(cfs, lugar)
+			end
 		end
 		return true
 	end)
@@ -1781,12 +1818,12 @@ function Pixel.terminar(id: number): boolean
 	if v then
 		local e = vestido[v.colores]
 		if e then
-			e.golpe(v.pos, 9, 0.5)
+			e.golpe(v.pos, 12, 0.5)
 		else
-			Vfx.fogonazo(v.pos, 6, v.colores[2], 0.22)
+			Vfx.fogonazo(v.pos, 7, v.colores[2], 0.22)
 		end
-		Pixel.cubos(v.pos, 10, v.colores, 21, 0.6, 0.5)
-		Pixel.cubos(v.pos, 4, Pixel.TEMPLO, 17, 0.8, 0.7, { material = LISO })
+		Pixel.cubos(v.pos, 10, v.colores, 24, 0.7, 0.5)
+		Pixel.cubos(v.pos, 5, Pixel.TEMPLO, 20, 1.1, 0.7, { material = LISO })
 	end
 	return v ~= nil
 end

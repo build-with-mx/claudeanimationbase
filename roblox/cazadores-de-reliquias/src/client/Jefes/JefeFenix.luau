@@ -332,7 +332,7 @@ local function flechas(lee: () -> (Vector3?, Vector3?), ancho: number, largo: nu
 	end
 	local rios = { (Vfx.banda("FxCintaLlama", ancho / 2, largo, f.vivo, f.hondo, 2.4, 1.6, 0.3)), (Vfx.banda("FxCintaLlama", ancho / 2, largo, f.vivo, f.hondo, 2.4, 1.6, 0.3, true)) }
 	local orillas = { Dibujo.parte(BLOQUE, V(0.34, 0.2, largo), LEJOS, f.luz[2], NEON, 0), Dibujo.parte(BLOQUE, V(0.34, 0.2, largo), LEJOS, f.luz[2], NEON, 0) }
-	local k = ancho * 0.085
+	local k = ancho * 0.058
 	local t = 0
 	Pixel.animar(function(dt, partes, cfs)
 		t += dt
@@ -368,16 +368,18 @@ local function flechas(lee: () -> (Vector3?, Vector3?), ancho: number, largo: nu
 	end)
 end
 -- Las plumas que lanza: salen de la punta del ala, vuelan por su carril girando como taladro y con el fuego detrás, y se clavan al
--- final (o en la columna que las detuvo); ahí tiemblan, arden y se deshacen en brasas.
+-- final paradas como dardos (o en la columna que las detuvo); ahí tiemblan, se les va el rojo vivo y se deshacen en brasas. Las que
+-- caen junto a la cámara van más chicas, que no tapen.
 type Cuchilla = { de: Vector3, a: Vector3, dir: Vector3, largo: number, choca: boolean, giro: number }
 local function cuchillas(lista: { Cuchilla }, rapidez: number, f: Fuego)
-	local K = 1.2
+	local K, LARGA, ENTRA = 1.2, 9.6, 1.3 -- qué tan grandes; cuánto mide la pieza y cuánto se mete la punta
 	local piezas: { { Vfx.Trozo } } = {}
 	for i in lista do
-		piezas[i] = Vfx.cuerpo(f.pluma, f.claro, nil, f.vivo, 0.62)
+		piezas[i] = Vfx.cuerpo(f.pluma, f.luz[2], nil, f.vivo, 0.62)
 		Vfx.cola(piezas[i][1].p, "FxCintaLlama", 3, f.claro, f.hondo, 0.2)
 	end
 	local t, clavo: { boolean } = 0, {}
+	local cam = workspace.CurrentCamera
 	Pixel.animar(function(dt)
 		t += dt
 		local quedan = false
@@ -408,10 +410,14 @@ local function cuchillas(lista: { Cuchilla }, rapidez: number, f: Fuego)
 						sonar("acero", fin, 1.5 + i * 0.05, 0.4)
 					end
 				end
-				local hunde = if x.choca then V(0, 3.6, 0) else V(0, 1.5, 0)
-				local hacia = if x.choca then x.dir else (x.dir - V(0, 0.75, 0)).Unit
-				cf = CFrame.lookAlong(x.a + x.dir * (x.largo - 1.8) + hunde, hacia) * CFrame.Angles(vibra(q, 0.22, 4, 40), vibra(q, 0.15, 4, 33), x.giro)
-				tam *= 1 - math.clamp((q - 1.2) / 0.3, 0, 1) -- se consume
+				local hacia = if x.choca then x.dir else (x.dir - V(0, 1.8, 0)).Unit
+				cf = CFrame.lookAlong(fin + (if x.choca then V(0, 3.6, 0) else CERO) - hacia * (LARGA * K / 2 - ENTRA), hacia) * CFrame.Angles(vibra(q, 0.22, 4, 40), vibra(q, 0.15, 4, 33), math.sin(x.giro * 3) * 0.4)
+				tam *= (1 - math.clamp((q - 1.2) / 0.3, 0, 1)) * (if cam then math.clamp(((cam.CFrame.Position - cf.Position).Magnitude - 5) / 24, 0.15, 1) else 1) -- se consume
+				for _, y in z do -- la capa al rojo vivo se enfría
+					if y.luz and not y.tono then
+						y.p.Transparency = 0.62 + 0.38 * math.clamp(q / 0.4, 0, 1)
+					end
+				end
 				quedan = true
 			else
 				if z[1].p.Parent then
@@ -420,7 +426,7 @@ local function cuchillas(lista: { Cuchilla }, rapidez: number, f: Fuego)
 				end
 				continue
 			end
-			Vfx.colocar(z, cf, V(tam, tam, tam))
+			Vfx.llevar(z, cf, V(tam, tam, tam))
 		end
 		return quedan
 	end)
@@ -2051,7 +2057,7 @@ local function partirHalo(j: Jefe)
 	for i = 1, 12 do
 		local a = rad(i * 30 + e.halo)
 		local fuera = centro.Rotation * V(math.sin(a), math.cos(a), 0)
-		local k = if i % 2 == 0 then 0.95 else 0.65
+		local k = if i % 2 == 0 then 0.66 else 0.46
 		local cf = CFrame.lookAlong(centro.Position + fuera * (5.5 * j.k), fuera, centro.LookVector)
 		local partes: { BasePart }, rel: { CFrame } = {}, {}
 		for n, x in Vfx.cuerpo(CELESTE.pluma, CELESTE.claro, nil, CELESTE.vivo, 0.45) do
@@ -2295,7 +2301,7 @@ local function final(j: Jefe, _: string)
 	sonar("rocas", centro, 0.9, 0.7)
 	local monton = Vfx.cuerpo("MontonCeniza", ROJO.vivo)
 	local pluma = Vfx.cuerpo(ROJO.pluma, ROJO.claro)
-	local PLUMON = 1.35 -- cuánto crece: es la más larga de sus alas
+	local PLUMON = 1 -- cuánto crece: es la más larga de sus alas
 	local clavada = CFrame.new(centro) * CFrame.Angles(0, rad(40), 0)
 	local t, clavo, chispa = 0, false, 0
 	local DURA = 7
@@ -2311,7 +2317,7 @@ local function final(j: Jefe, _: string)
 		Vfx.colocar(monton, CFrame.new(centro - V(0, 0.3 + hunde, 0)), V(0.5 + 0.5 * crece, math.max(0.02, crece), 0.5 + 0.5 * crece))
 		-- la pluma: cae meciéndose y se clava de punta en lo alto del montón
 		local cae = tramo(t, 0.5, 1.7)
-		local alto = 6.4 + 18 * (1 - Curva.suave(cae)) + (if cae >= 1 then -0.5 * math.exp(-(t - 1.7) * 12) else 0)
+		local alto = 6.8 + 18 * (1 - Curva.suave(cae)) + (if cae >= 1 then -0.5 * math.exp(-(t - 1.7) * 12) else 0)
 		local mece = (1 - cae) * math.sin(t * 4.4)
 		if t < 0.5 then
 			Vfx.colocar(pluma, LEJOS, Vector3.one)

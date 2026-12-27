@@ -1,4 +1,4 @@
--- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 364dc54722a21565.
+-- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 50a36e3f8e54b0b3.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 33.5872,
@@ -85,7 +85,7 @@ return {
 		{ n = "FantasmaAnteI_luz", de = "FantasmaAnteI", centro = V(-13.4219, 25.4156, 3.9628), luz = C("#DDB8FF"), fase = 2 },
 		{ n = "FantasmaEspadaI", de = "FantasmaEspadaI", centro = V(-6.4828, 34.6031, 0.3426), junta = "FantasmaEspadaI", padre = "FantasmaAnteI", pivote = V(-13.7074, 27.2475, 0.4541), luz = C("#9A4DFF"), fase = 2 },
 		{ n = "FantasmaEspadaI_luz", de = "FantasmaEspadaI", centro = V(-7.9618, 33.0764, 0.3642), luz = C("#DDB8FF"), fase = 2 },
-		{ n = "Pico", de = "Pico", centro = V(-0.0625, 5.125, 0.1875), junta = "Pico", padre = "", pivote = V(0, 0, 0) },
-		{ n = "Pico_luz", de = "Pico", centro = V(-0.0625, 1.6875, 0.5), luz = C("#FF4A14") },
+		{ n = "Pico", de = "Pico", centro = V(0, 5.4375, 0.1875), junta = "Pico", padre = "", pivote = V(0, 0, 0) },
+		{ n = "Pico_luz", de = "Pico", centro = V(0, 3.375, 0.1875), luz = C("#FF4A14") },
 	},
 }

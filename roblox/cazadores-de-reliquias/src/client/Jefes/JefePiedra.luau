@@ -510,6 +510,7 @@ acciones.orbes = {
 			Pixel.cuadros(pie(j, 0, 0), 24, Pixel.TURQUESA, 0.55)
 			Pixel.cubos(p, 18, Pixel.TURQUESA, 26, 0.6, 0.55, { cae = 20 })
 			sonar("choque", p, 0.7, 1.1)
+			sonar("rocas", p, 1.15, 0.7)
 			Dibujo.sacudir(0.5, p)
 		end },
 	},

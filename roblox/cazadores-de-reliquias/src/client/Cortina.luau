@@ -35,6 +35,7 @@ type Tela = {
 	colores: Pixel.Colores, estado: string, desde: number, -- "umbral", "cierra", "cerrada", "cae", "rompe"
 	claro: number, puesto: number, -- qué tanto se ve a través (0 a 1), y el último que se aplicó
 	ojo: Vector3, -- dónde estaba la cámara en el cuadro anterior
+	tapada: boolean, -- si en el cuadro anterior la cámara miraba a través de ella
 	antes: number, toca: number, -- de qué lado estabas en el cuadro anterior; hasta cuándo no suena otro golpecito
 }
 local tela: Tela? = nil
@@ -193,7 +194,7 @@ local function armar(tipo: string, c: Config.Cortina): Tela
 	return {
 		tipo = tipo, c = c, mueble = mueble, puerta = puerta, tiras = tiras, pared = pared, luz = luz, emisores = emisores,
 		sello = sello, selloCinta = selloCinta, fondo = fondo, fondoCinta = fondoCinta, cara = cara, caraCinta = caraCinta, medida = medida,
-		colores = Pixel.ORO, estado = "umbral", desde = -100, claro = 0, puesto = -1, ojo = Vector3.zero, antes = 0, toca = 0,
+		colores = Pixel.ORO, estado = "umbral", desde = -100, claro = 0, puesto = -1, ojo = Vector3.zero, tapada = false, antes = 0, toca = 0,
 	}
 end
 
@@ -310,10 +311,15 @@ local function dibujar(t: Tela, ahora: number, camara: Vector3, tapa: boolean)
 	local w = t.medida * estampa
 	t.caraCinta.Width0, t.caraCinta.Width1 = w, w
 	t.luz.Brightness = if t.estado == "umbral" then 0.25 else (1.5 + 0.25 * math.sin(ahora * 5)) * (1 - 0.7 * t.claro)
+	local empieza = tapa and not t.tapada
+	t.tapada = tapa
 	for i, x in t.emisores do
 		local llama = i % 2 == 0
-		local si = if t.estado == "cerrada" or (t.estado == "cierra" and (not llama or s > 0.45)) then (if llama and tapa then 0.25 else 1) elseif t.estado == "umbral" and not llama then 0.3 else 0
+		local si = if t.estado == "cerrada" or (t.estado == "cierra" and (not llama or s > 0.45)) then (if not tapa then 1 elseif llama then 0 else 0.3) elseif t.estado == "umbral" and not llama then 0.3 else 0
 		x.e.Rate = x.cada * si
+		if llama and empieza then -- las llamas que ya iban subiendo quedarían pegadas a la cámara, tapando la pelea
+			x.e:Clear()
+		end
 		if llama then
 			x.base.CFrame = x.base.CFrame - V(0, x.base.Position.Y - c.en.Y - c.alto * 0.74, 0)
 		end

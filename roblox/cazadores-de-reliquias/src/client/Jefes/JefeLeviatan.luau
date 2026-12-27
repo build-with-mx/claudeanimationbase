@@ -541,12 +541,12 @@ local function reposo(j: Jefe, C: Canales, dt: number)
 	local b = t * (if dos then 2.5 else 1.75)
 
 	-- a quién mira: la cabeza llega primero; el cuello, después y menos
-	local giro, baja = 0, -14
+	local giro, baja = 0, -6
 	local vista = j.vista
 	if vista then
 		local q = j.suelo:PointToObjectSpace(vista)
 		giro = clamp(math.deg(math.atan2(q.X, -q.Z)), -55, 55)
-		baja = -clamp(math.deg(math.atan2(22 * k - q.Y, math.max(V(q.X, 0, q.Z).Magnitude - 10 * k, 4))) * 0.5, 4, 24)
+		baja = -clamp(math.deg(math.atan2(16 * k - q.Y, math.max(V(q.X, 0, q.Z).Magnitude - 10 * k, 4))) * 0.2, 0, 10) -- poco: si se agacha más, sólo se le ve la frente
 	end
 	local ve: Vector3 = Marioneta.resorte(j, "ve", V(baja, giro, 0), if dos then 2.6 else 1.7, 0.62, dt)
 	local tuerceCuello: number = Marioneta.resorte(j, "veCuello", giro * 0.45, 0.7, 0.8, dt)
@@ -561,8 +561,9 @@ local function reposo(j: Jefe, C: Canales, dt: number)
 	-- enfurecido da sacudidas
 	local sacude = if dos then vibra(t % 2.3, 1, 7, 34) else 0
 
-	local alto = (if dos then 20.6 else 22.2) + math.sin(b) * 0.7 + sacude * 0.5
-	local atras0 = (if dos then -2.5 else 1.4) + math.sin(b * 0.5 + 1) * 0.9
+	-- agachado y echado hacia ti, como cobra: más alto, a quien pelea de cerca la cabeza se le sale de la pantalla
+	local alto = (if dos then 15.2 else 16.2) + math.sin(b) * 0.7 + sacude * 0.5
+	local atras0 = (if dos then -4.5 else -2.4) + math.sin(b * 0.5 + 1) * 0.9
 	local nuca: Vector3 = pie + (rumbo * -atras0 + der * (math.sin(b * 0.62) * 1.3 + sacude * 1.4) + ARRIBA * alto) * k
 	nuca = Marioneta.resorte(j, "nuca", nuca, 1.5, 0.62, dt)
 	local mira = girada(frente, ve.Y)

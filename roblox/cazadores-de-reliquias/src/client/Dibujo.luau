@@ -407,6 +407,11 @@ end
 -- del piso son los que salvan.
 local CERCA = 9
 local turno = 0
+local tuyo: Vector3? = nil
+-- Dónde está tu cuerpo, si tu cámara lo ve desde fuera.
+function Dibujo.tuCuerpo(): Vector3?
+	return tuyo
+end
 -- ¿La caja de `p` corta la línea de tu cámara a ti? Si estás adentro no cuenta: un cráter a tu alrededor no te tapa.
 local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
 	if math.abs(b.X) < m.X and math.abs(b.Y) < m.Y and math.abs(b.Z) < m.Z then
@@ -437,9 +442,13 @@ local function despejar()
 		return
 	end
 	local ojo = cam.CFrame.Position
+	if ojo ~= ojo then
+		return -- con una posición imposible no hay nada que medir
+	end
 	local yo = Players.LocalPlayer and Players.LocalPlayer.Character
 	local raiz = yo and yo:FindFirstChild("HumanoidRootPart")
 	local tu = if raiz and raiz:IsA("BasePart") and (raiz.Position - ojo).Magnitude > 4 then raiz.Position else nil
+	tuyo = tu
 	for _, p in carpeta:GetChildren() do
 		if not p:IsA("BasePart") then
 			continue
@@ -467,7 +476,7 @@ function Dibujo.iniciar()
 	-- después de la cámara de Roblox, para que el temblor no se pierda
 	RunService:BindToRenderStep("Temblor", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		local cam = workspace.CurrentCamera
-		if temblor > 0.01 and cam then
+		if temblor > 0.01 and cam and cam.CFrame.Position == cam.CFrame.Position then
 			local x, y = azar:NextNumber(-1, 1) * temblor * 0.6, azar:NextNumber(-1, 1) * temblor * 0.6
 			cam.CFrame *= CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.rad(x * 1.2))
 			temblor *= math.max(0, 1 - 7 * dt)

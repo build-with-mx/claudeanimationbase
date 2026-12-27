@@ -12,7 +12,7 @@ local Cine = require(script.Parent.Cine)
 
 local Mar = {}
 Mar.usa = {
-	kits = { "PoderMar", "Golpe" },
+	kits = { "PoderMar", "Golpe", "PoderFenix" },
 	dibujos = { "FxCintaMarea", "FxSelloAbismo", "FxSerpiente", "FxSombra", "FxSalpica", "FxGeiser", "FxOndas", "FxCintaOla", "FxHalo", "FxHumo", "FxCuadritos", "FxRaya", "FxBrillo", "Burbuja" },
 } :: Vfx.Pedido
 export type Charca = { poner: (pos: Vector3, abre: number) -> (), quitar: () -> () }

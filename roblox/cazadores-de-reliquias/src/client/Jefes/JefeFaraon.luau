@@ -1367,6 +1367,6 @@ end
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4,
 	estampas = { VENENO = "Maldicion", ARENA = "Arco", ORO = "Arco", PELIGRO = "Maldicion" },
-	usa = { kits = { "PoderFaraon" }, dibujos = { "FxCalavera", "FxEscarabajo", "FxArena", "FxLlamarada", "FxCintaArena", "FxCintaSombra", "FxSelloMaldicion" } },
+	usa = { kits = { "PoderFaraon", "PoderFenix" }, dibujos = { "FxCalavera", "FxEscarabajo", "FxArena", "FxLlamarada", "FxCintaArena", "FxCintaSombra", "FxSelloMaldicion" } },
 }
 return Guion

@@ -15,7 +15,7 @@ local Paisaje = require(script.Parent.Paisaje)
 local Divino = {}
 -- "PoderMar" y las cintas de ola son para las olas de su llanto (las dibuja Mar.marea).
 Divino.usa = {
-	kits = { "PoderDivino", "Golpe", "PoderMar" },
+	kits = { "PoderDivino", "Golpe", "PoderMar", "PoderFenix" },
 	dibujos = { "FxCintaHaz", "FxCintaEnergia", "FxLlamarada", "FxCuadritos", "FxHalo", "FxBrillo", "FxRaya", "FxHumo", "FxAro", "FxMarco", "FxCintaOla", "FxCintaMarea", "FxViento", "Humo" },
 } :: Vfx.Pedido
 -- Sus estampas: en luz, en sombra y (las que se tiñen con el color de otro jefe) en gris.

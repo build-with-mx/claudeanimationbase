@@ -193,7 +193,7 @@ function Efectos.estado(pos: Vector3, efecto: string, dur: number)
 		end)
 	elseif efecto == "elevar" then -- un remolino de viento que lo sube
 		local pies = pos - ARRIBA * 2.6
-		Vfx.espiral(pies, 1.6, 3.2, 9, 2, 2.6, BLANCO, Color3.fromRGB(170, 205, 235), 0.4, { entra = 0.35 })
+		Vfx.espiral(pies, 2.2, 4, 9, 2, 2, Color3.fromRGB(112, 176, 236), Color3.fromRGB(58, 92, 170), 0.4, { entra = 0.35 })
 		Vfx.rachas(pies + ARRIBA, ARRIBA, 3, 4, 26, 16, BLANCO)
 		tendido("FxAro", pies, 1, 5, 0.34, BLANCO, { brillo = 1.6 })
 		Vfx.polvo(pos, 5, 3)
@@ -277,7 +277,7 @@ function Efectos.despertar(familia: string, pos: Vector3, tono: Color3?)
 		end
 	end)
 	Vfx.espiral(pies, 3, 6.5, 13, 3, 2.4, f.color, c2, 0.5, { entra = 0.6 })
-	Vfx.espiral(pies, 4.5, 8, 10, 2, 3.4, BLANCO, f.color, 0.4, { entra = 0.6 })
+	Vfx.espiral(pies, 4.5, 8, 10, 2, 3.4, c2, f.color, 0.4, { entra = 0.6 })
 	task.wait(0.75)
 	Ataques.remate(familia, 1, pos, Vector3.new(0, 0, -1))
 	columna(pies, 2.6, 90, f.color, c2, 1.1)

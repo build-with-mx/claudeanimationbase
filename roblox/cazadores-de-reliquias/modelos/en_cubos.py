@@ -18,7 +18,7 @@ KITS = {
     "PoderFuego": dict(cubo={"FlorFuegoB": .6}),
     "PoderRoca": dict(cubo={"FlorRoca": 1, "OlaRoca4": .9}, sueltos=3),
     "PoderSombra": dict(sueltos=5),
-    "PoderFenix": dict(cubo={"FlorCelesteB": .6}),
+    "PoderFenix": dict(cubo={"FlorCelesteB": .6}, a_mano={"PlumaBrasa": lambda: a_mano.pluma(a_mano.PLUMA_FUEGO), "PlumaCeleste": lambda: a_mano.pluma(a_mano.PLUMA_CIELO), "FaroPaso": a_mano.faro}),
     "PoderMar": dict(cubo={"*": .75, "OlaBajaA": .5, "OlaBajaB": .5, "EstelaMar": .5, "ChorroMar": .5, "ChorroMarPunta": .5, "RemolinoMar": 1, "RemolinoMarB": .5,
                            "GotaMarA": .45, "GotaMarB": .3, "GotaMarC": .3, "EspumaMarA": .25, "EspumaMarB": .25, "EspinaMarA": .4, "EspinaMarB": .4, "EspinaMarC": .5,
                            "AnilloMar": .4, "CoronaMarB": .5}),

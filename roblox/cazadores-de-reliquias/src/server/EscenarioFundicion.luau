@@ -223,7 +223,7 @@ local function aire()
 		rayo:SetAttribute("Clima", "Fundicion")
 		for _, v in rayo:GetChildren() do
 			if v:IsA("Beam") then
-				v.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.9), NumberSequenceKeypoint.new(1, 0.97) })
+				v.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.94), NumberSequenceKeypoint.new(1, 0.98) })
 				v.Segments = 10
 			end
 		end

@@ -644,7 +644,24 @@ local function pasar(x: Letrero, id: string, info: { lado: number, ciclo: boolea
 	end)
 	return quita
 end
--- `tam` = lo que mide el cuadro entero. Encima de la cámara no se dibuja y cerca de ella se achica: nunca tapa la pantalla.
+-- ¿Ese dibujo (de lado `k`, con su centro en `c`) está delante de tu cuerpo? Lo que te estalla encima no cuenta: sólo lo que se
+-- atraviesa de camino.
+local DELANTE = 4 -- studs más cerca de la cámara que tú
+local function teTapa(ojo: CFrame, c: Vector3, k: number, pie: boolean?): boolean
+	local tu = Dibujo.tuCuerpo()
+	if not tu then
+		return false
+	end
+	local e, q = ojo:PointToObjectSpace(c), ojo:PointToObjectSpace(tu)
+	if not (e.Z < -0.5 and e.Z > q.Z + DELANTE) then
+		return false
+	end
+	local f = e.Z / q.Z -- tú, visto a la distancia a la que está él
+	return math.abs(q.X * f - e.X) < k * 0.42 and math.abs(q.Y * f - e.Y - (if pie then k / 2 else 0)) < k * 0.46
+end
+local CLARO = 0.7 -- lo que se atraviesa se vuelve así de transparente
+-- `tam` = lo que mide el cuadro entero. Encima de la cámara no se dibuja, cerca de ella se achica y entre ella y tú se aclara: nunca
+-- tapa la pantalla ni te esconde.
 function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estampa?): () -> ()
 	local o: Estampa = op or {}
 	local id, info = Imagenes.de(que), Imagenes.estampa(que)
@@ -665,6 +682,7 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 	g.Size = UDim2.fromScale(w, w)
 	local crece, sigue, lleva, sube, z, parte_ = o.crece, o.sigue, o.lleva, o.sube or 0, o.z or 1, o.cabe or 1
 	local puesto = w
+	local claro, antes = -1, 0 -- cuánto se aclaró ya, y en qué momento
 	return pasar(x, id, info, t, o, function(f)
 		local k = if crece then w * enCurva(crece, f) else w
 		local aqui, cae = if sigue then sigue() else pos + ARRIBA * sube * f * t, o.cae
@@ -682,6 +700,12 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 			if cae then
 				local v = ojo:VectorToObjectSpace(cae)
 				l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
+			end
+			local meta, paso = if teTapa(ojo, aqui, k, o.pie) then CLARO else 0, (f - antes) * t * 6
+			claro = if claro < 0 then meta else claro + math.clamp(meta - claro, -paso, paso)
+			antes = f
+			if claro > 0 then
+				l.ImageTransparency = 1 - (1 - l.ImageTransparency) * (1 - claro)
 			end
 		end
 		if math.abs(k - puesto) > 0.02 then

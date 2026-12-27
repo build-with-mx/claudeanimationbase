@@ -514,8 +514,9 @@ def marco():
     pon(q, D == 20, W)                                   # el marco grande: corazón blanco a 20/25.6 = 0.78
     pon(q, (D == 19) | (D == 21), C)
     pon(q, (D == 14) & (d >= 3), C)                      # segundo marco, cortado en los ejes
-    pon(q, (X + np.abs(Y - 14) <= 1) | (Y + np.abs(X - 14) <= 1), W)       # rombo en cada corte
-    pon(q, (D == 8) & (d >= 4), C)                       # tercero: sólo esquinas
+    pon(q, ((X <= 1) & (np.abs(Y - 14) <= 1)) | ((Y <= 1) & (np.abs(X - 14) <= 1)), W)       # cuadrito en cada corte (un rombo tan chico sale cruz)
+    pon(q, (X // 2 + Y // 2 == 5), C)                     # tercero: un rombo en escalones
+    pon(q, (X // 2 + Y // 2 == 4), M)
     pon(q, (np.maximum(np.abs(X - 17), np.abs(Y - 17)) == 1), C)           # greca de la esquina
     pon(q, (X <= 1) & (Y <= 1), W)                       # punto del centro
     q[23, 5] = q[5, 23] = q[24, 13] = q[13, 24] = q[23, 23] = M            # cuadritos sueltos
@@ -1299,7 +1300,7 @@ def remolino():
     X, Y = ejes(32)
     ts = []
     for k in range(16):
-        dist, w, r = _espiral(X, Y, 3, 1.25, -(2 * PI / 3) * k / 16.0, 2.0, 14.0, 2.6, 0.9)
+        dist, w, r = _espiral(X, Y, 7, 1.25, -(2 * PI / 7) * k / 16.0, 2.0, 14.0, 1.5, 0.7)      # siete brazos: con pocos parece otra cosa
         t = lienzo(32)
         den = (r >= 2) & (r < 14.2)
         pon(t, den & (dist < w), C)

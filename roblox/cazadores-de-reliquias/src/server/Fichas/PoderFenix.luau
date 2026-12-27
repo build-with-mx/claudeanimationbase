@@ -1,12 +1,18 @@
--- Armado de PoderFenix (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 1735096c4d792b41.
+-- Armado de PoderFenix (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 893bb3df3f6f194b.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 21.7545,
 	piezas = {
-		{ n = "PlumaBrasa", de = "PlumaBrasa", centro = V(0, 0.25, 0.25), junta = "PlumaBrasa", padre = "", pivote = V(0, 0, 0) },
-		{ n = "PlumaBrasa_luz", de = "PlumaBrasa", centro = V(0.256, -0, 0.25), luz = C("#FFF2A8") },
-		{ n = "PlumaCeleste", de = "PlumaCeleste", centro = V(0, 0.25, 0.25), junta = "PlumaCeleste", padre = "", pivote = V(0, 0, 0) },
-		{ n = "PlumaCeleste_luz", de = "PlumaCeleste", centro = V(0.256, -0, 0.25), luz = C("#E8FBFF") },
+		{ n = "PlumaBrasa", de = "PlumaBrasa", centro = V(0.15, -0.15, -0.75), junta = "PlumaBrasa", padre = "", pivote = V(0, 0, 0) },
+		{ n = "PlumaBrasa_luz", de = "PlumaBrasa", centro = V(0, 0.15, -0.6), luz = C("#7F7F80") },
+		{ n = "PlumaBrasa_luz2", de = "PlumaBrasa", centro = V(0, 0.45, -0.15), luz = C("#404041") },
+		{ n = "PlumaBrasa_luz3", de = "PlumaBrasa", centro = V(0, 0.15, 3.9), luz = C("#BEBEBF") },
+		{ n = "PlumaBrasa_luz4", de = "PlumaBrasa", centro = V(0.15, -0.3, -3), luz = C("#7F7F80") },
+		{ n = "PlumaCeleste", de = "PlumaCeleste", centro = V(0.15, -0.15, -0.75), junta = "PlumaCeleste", padre = "", pivote = V(0, 0, 0) },
+		{ n = "PlumaCeleste_luz", de = "PlumaCeleste", centro = V(0, 0.15, -0.6), luz = C("#7F7F80") },
+		{ n = "PlumaCeleste_luz2", de = "PlumaCeleste", centro = V(0, 0.45, -0.15), luz = C("#404041") },
+		{ n = "PlumaCeleste_luz3", de = "PlumaCeleste", centro = V(0, 0.15, 3.9), luz = C("#BEBEBF") },
+		{ n = "PlumaCeleste_luz4", de = "PlumaCeleste", centro = V(0.15, -0.3, -3), luz = C("#7F7F80") },
 		{ n = "AlaCelesteD", de = "AlaCelesteD", centro = V(9.75, 9.75, 1.875), junta = "AlaCelesteD", padre = "", pivote = V(0, 0, 0) },
 		{ n = "AlaCelesteD_luz", de = "AlaCelesteD", centro = V(10.3125, 10.491, 1.5), luz = C("#E8FBFF") },
 		{ n = "AlaCelesteI", de = "AlaCelesteI", centro = V(-9.75, 9.75, 1.875), junta = "AlaCelesteI", padre = "", pivote = V(0, 0, 0) },
@@ -29,5 +35,8 @@ return {
 		{ n = "AscuaCeleste_luz", de = "AscuaCeleste", centro = V(0.25, 2.869, 0.25), luz = C("#E8FBFF") },
 		{ n = "MontonCeniza", de = "MontonCeniza", centro = V(0.25, 0, 0.5), junta = "MontonCeniza", padre = "", pivote = V(0, 0, 0) },
 		{ n = "MontonCeniza_luz", de = "MontonCeniza", centro = V(0.131, 0.25, 0.875), luz = C("#FF8A2E") },
+		{ n = "FaroPaso", de = "FaroPaso", centro = V(0, 9.5, 0), junta = "FaroPaso", padre = "", pivote = V(0, 0, 0) },
+		{ n = "FaroPaso_luz", de = "FaroPaso", centro = V(0, 8.75, 0), luz = C("#BEBEBF") },
+		{ n = "FaroPaso_luz2", de = "FaroPaso", centro = V(0, 15.75, 0), luz = C("#FEFEFF") },
 	},
 }

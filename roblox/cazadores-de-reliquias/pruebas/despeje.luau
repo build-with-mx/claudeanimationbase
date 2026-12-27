@@ -218,6 +218,74 @@ do
 	M.lanzarEn(j, function() arbol:Destroy() end)
 end
 
+-- ===== Una columna gruesa: detiene a la cámara, y sólo se aclara si la tiene pegada =====
+do
+	teletransportar(j, 0, 20)
+	local dibujo
+	M.lanzarEn(j, function()
+		local D = M.modulo("Players/Ana/PlayerScripts/Despeje")
+		local function par(que)
+			local a, b = M.crear("Part"), M.crear("Part")
+			for _, p in { a, b } do p.Anchored, p.Size, p.CFrame = true, v3(9, 30, 9), M.CFrame.new(40, 15, 20) end
+			a.CanCollide = false
+			a.Parent = paisaje
+			return a, D.solido(que, { b }, { a })[b]
+		end
+		local pasa
+		dibujo, pasa = par("Pilar")
+		revisar("Una columna gruesa sí detiene a la cámara", pasa ~= true)
+		local otro, suya = par("CasaB")
+		revisar("…y una casa también", suya ~= true)
+		otro.Name = "CasaDePrueba"
+	end)
+	local casa = nil
+	for _, x in paisaje:GetChildren() do if x.Name == "CasaDePrueba" then casa = x end end
+	local function camaraEn(x, z, mx, mz)
+		M.camaraDe[j] = function() return M.CFrame.lookAt(v3(x, 8, z), v3(mx, 6, mz)) end
+		M.avanzar(1.2)
+		return velo(dibujo)
+	end
+	revisar("Pegada a la cámara, la columna se aclara", camaraEn(46, 20, 46, 0) > 0.6, velo(dibujo))
+	revisar("…pero la casa no", velo(casa) == 0, velo(casa))
+	revisar("…y a ocho pasos se ve completa, aunque esté en medio", camaraEn(52.5, 20, 0, 20) == 0, velo(dibujo))
+	M.camaraDe[j] = nil
+	M.lanzarEn(j, function() dibujo:Destroy() casa:Destroy() end)
+end
+
+-- ===== Un dibujo que arde entre tu cámara y tú no te esconde =====
+do
+	parar(v3(0, 0, 20), v3(0, 0, -1))
+	local Vfx, estampa
+	M.lanzarEn(j, function() Vfx = M.modulo("Players/Ana/PlayerScripts/Vfx") end)
+	local ojo, yo = camara(), raiz(j).Position
+	local function ponla(donde, op)
+		M.lanzarEn(j, function() Vfx.dibujo("EstJadeVArde", donde, 9, 2, op) end)
+		M.avanzar(0.6)
+		local n, claro = 0, nil
+		visto(function()
+			for _, g in M.workspace.Motas:GetDescendants() do
+				if g:IsA("BillboardGui") and g.Name == "Estampa" and g.Enabled and (g.Parent.Position - donde).Magnitude < 4 then
+					n += 1
+					claro = g:FindFirstChildOfClass("ImageLabel").ImageTransparency
+				end
+			end
+		end)
+		return n, claro
+	end
+	local medio = ojo + (yo - ojo) * 0.5
+	local n, claro = ponla(medio, nil)
+	revisar("Lo que arde entre tu cámara y tú se aclara", n > 0 and claro > 0.6, `{n}: {claro}`)
+	M.avanzar(2)
+	n, claro = ponla(yo + v3(0, 0, -9), nil)
+	revisar("…enfrente de ti se ve completo", n > 0 and claro < 0.05, `{n}: {claro}`)
+	M.avanzar(2)
+	n, claro = ponla(medio + v3(9, 0, 0), nil)
+	revisar("…y a un lado también", n > 0 and claro < 0.05, `{n}: {claro}`)
+	M.avanzar(2)
+	n, claro = ponla(yo + v3(0, 0, 1), nil)
+	revisar("…y lo que te estalla encima también", n > 0 and claro < 0.05, `{n}: {claro}`)
+end
+
 -- ===== Girar algo sobre sí mismo no lo hace más ancho =====
 -- (así se quedaban sin aclarar uno de cada tres árboles grandes y el campanario de la selva)
 do

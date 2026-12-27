@@ -11,6 +11,8 @@ PI, TAU = np.pi, 2 * np.pi
 ORO = ("#5A2C06", "#8A4A0A", "#B8700F", "#DE9A1C", "#F6C63E", "#FFE680", "#FFF8D8")
 VIOLETA = ("#2A0E6E", "#44189E", "#6428C8", "#8A44E8", "#AE70F8", "#CFA4FF", "#EAD6FF", "#FFFFFF")
 TURQUESA = ("#0A5E68", "#10868C", "#1CB0AE", "#40D2C8", "#7EEBDD", "#D8FFF6")
+PLUMA_FUEGO = ("#2C0710", "#5A0E18", "#93161D", "#C82A1C", "#EC5A1E", "#FF9426", "#FFC83E", "#FFF0A0")
+PLUMA_CIELO = ("#0C1C5C", "#153A9C", "#1E62D0", "#2F92F0", "#5CC0FA", "#98E2FF", "#D2F6FF", "#FFFFFF")
 
 
 def gris(v):
@@ -528,6 +530,77 @@ def torbellino(R=9.0, r0=2.6, alto=17.0, cubo=0.75):
                 t = 5.0 if u < 0.12 else 3.8 - u * 2.6 + (0.6 if (y + i // 5) % 4 == 0 else 0)
                 if cel not in M.c or M.c[cel][0] < t:
                     M.c[cel] = (t, POLVO)
+    return [M]
+
+
+def pluma(tonos, semilla=5):
+    """Pluma de batalla (3.3 × 1 × 9.6), la que avienta el Fénix: vuela y se clava con la punta (−Z). Barbas en diagonal que barren hacia la punta, un lado
+    más angosto que el otro, tres muescas donde se le abren; el cañón y el filo de la punta van en luz."""
+    M = Monton(0.3, 1, (-1, 0, 0))
+    ancho = (0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 3, 2, 1)      # el lado gordo, de la punta a donde nacen las barbas
+    flaco = (0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1)
+    largo, n = 32, len(tonos) - 1
+    muescas = {(1, 15), (1, 22), (-1, 18)}                                                    # (lado, por dónde se abre)
+    r = _azar(largo * 12, semilla)
+    for k in range(largo):
+        z = k - largo // 2
+        cae = 1 if k < 5 else 0                                                              # la punta, un pelo agachada
+        for lado, borde in ((1, ancho), (-1, flaco)):
+            w = borde[k] if k < len(borde) else 0
+            for u in range(1, w + 1):
+                if u >= 2 and any(lado == a and k + u == b for a, b in muescas):
+                    continue
+                f = k / len(borde)
+                t = 6.4 - 5.0 * f ** 0.85 - (1.1 if (k + u) % 3 == 0 else 0) + (0.9 if u == w else 0) - (0.5 if u == 1 else 0) + (r[(k * 12 + u) % len(r)] - 0.5) * 0.5
+                y = -(u // 2) - cae
+                c = (lado * u, y, z)
+                M.piel([c], float(np.clip(t, 0, n)), tonos)
+                if u == w and k < 11:
+                    M.raya([c], 0.5)                                                         # el filo, encendido
+        M.luz([(0, -cae, z)], 0.5 if k < 26 else 0.75)
+        if 4 < k < 28:
+            M.luz([(0, 1, z)], 0.5 if k % 5 else 0.25)                                        # el lomo del cañón, con sus nudos
+    return [M]
+
+
+BRONCE = ("#1C110F", "#33201A", "#4E3322", "#6E4A2C", "#96693A", "#C69850")
+
+
+def faro():
+    """Faro de los huecos (3.5 × 18 × 3.5): el que marca por dónde se pasa entre ola y ola. Asta de bronce con vetas de luz, anillos de oro y arriba una
+    linterna de cuatro columnitas con su lumbre y techo en escalones. Nace en y = 0; lo que sobra de asta se queda bajo el piso."""
+    M = Monton(0.5, 1, (-1, 0, -1))
+    alto = 26
+    for y in range(alto):
+        anillo = y % 8 in (6, 7)
+        for x in range(-2, 3):
+            for z in range(-2, 3):
+                orilla, dentro = max(abs(x), abs(z)), abs(x) + abs(z)
+                if anillo and orilla == 2 and dentro < 4 and y % 8 == 7:
+                    M.piel([(x, y, z)], 4.6 if z == -2 or x == -2 else 3.2, ORO)
+                elif orilla <= 1:
+                    if dentro == 1 and not anillo and y % 8 not in (0, 5):
+                        M.luz([(x, y, z)], 0.75)
+                    else:
+                        M.piel([(x, y, z)], (3.6 if dentro == 2 else 2.6) - (y % 8 == 0) * 1.4 if not anillo else 4.4, BRONCE if not anillo else ORO)
+    y0 = alto
+    for h, medio, t in ((0, 1, 3.0), (1, 2, 4.2), (2, 3, 5.0)):                                 # el capitel se abre en escalones
+        for x in range(-medio, medio + 1):
+            for z in range(-medio, medio + 1):
+                M.piel([(x, y0 + h, z)], t - (0.9 if (x + z) % 2 else 0), ORO)
+    y1 = y0 + 3
+    for h in range(5):                                                                        # la linterna
+        for x in range(-2, 3):
+            for z in range(-2, 3):
+                if abs(x) == 2 and abs(z) == 2:
+                    M.piel([(x, y1 + h, z)], 4.8 if h in (0, 4) else 3.4, ORO)
+                elif max(abs(x), abs(z)) <= 1:
+                    M.luz([(x, y1 + h, z)], 1.0 if 0 < h < 4 and abs(x) + abs(z) < 2 else 0.75)
+    y2 = y1 + 5
+    for h, medio, t in ((0, 3, 5.2), (1, 2, 4.4), (2, 1, 3.6), (3, 0, 5.8)):                       # el techo
+        for x in range(-medio, medio + 1):
+            for z in range(-medio, medio + 1):
+                M.piel([(x, y2 + h, z)], t - (1.0 if max(abs(x), abs(z)) < medio else 0) + (0.5 if x == -medio else 0), ORO)
     return [M]
 
 

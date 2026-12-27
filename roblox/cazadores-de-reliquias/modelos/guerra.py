@@ -883,21 +883,34 @@ def fantasma_espada():
 
 # ───────────── efecto: picos de obsidiana ─────────────
 def pico():
-    L = Lz(-30, 0, -30, 30, 88, 30, semilla=97)
+    """Astillas de vidrio volcánico: cristales inclinados de punta sesgada, con grietas al rojo que les suben desde el piso. (Escalonadas
+    hacia la punta parecían pinitos.)"""
+    L = Lz(-32, 0, -32, 32, 90, 32, semilla=97)
     x, y, z = L.gr()
-    yy = np.floor(y / 6) * 6
-    for (cx, cz, h, r0, lx, lz) in ((0, 0, 82, 13, 0.05, -0.04), (-13, 8, 48, 9, -0.2, 0.1), (13, -8, 40, 8, 0.22, -0.14), (4, 15, 30, 7, 0.0, 0.3), (-6, -14, 24, 6, -0.1, -0.3)):
-        r = r0 * (1 - yy / h) + 1
-        L.forma((np.maximum(np.abs(x - cx - lx * yy), np.abs(z - cz - lz * yy)) < r) & (y < h), "obsidiana")
+    X, Y, W = np.broadcast_arrays(*(np.floor(v / 3) * 3 + 1 for v in (x, y, z)))     # cubitos de 3 celdas
+    vena = np.zeros(L.m.shape, bool)
+    # centro, alto, medio ancho, cuánto se inclina y hacia dónde baja el corte de su punta
+    for n, (cx, cz, h, r, lx, lz, px, pz) in enumerate(((0, 0, 86, 10, 0.08, -0.06, 1, 0.3), (-14, 7, 56, 8, -0.26, 0.12, -1, 0.3), (14, -7, 46, 7.5, 0.28, -0.16, 0.3, -1),
+                                                        (4, 16, 34, 7, 0.08, 0.34, 0.4, 1), (-8, -15, 29, 6.5, -0.16, -0.36, -0.6, -0.8))):
+        u, w = X - cx - lx * Y, W - cz - lz * Y
+        a = r * (1 - 0.22 * Y / h)
+        corte = h - 1.9 * np.maximum(0, u * px + w * pz + r * 0.75)
+        T = (np.abs(u) < a) & (np.abs(w) < a) & (np.abs(u) + np.abs(w) < a * 1.6) & (Y < corte)
+        L.forma(T, "obsidiana")
+        cara = np.where(np.abs(u) > np.abs(w), np.sign(u) * 1.0, np.sign(w) * 1.0)
+        L.t[T] = np.where(cara[T] > 0, 0.6, -0.8) + 1.4 * (Y[T] / h) - 0.6
+        L.t[T & (corte - Y < 5)] = 2.6                                # el corte pulido y su filo, claros
+        L.t[T & (np.abs(u) + np.abs(w) > a * 1.6 - 3.2) & (corte - Y >= 5)] += 1.4      # aristas
+        zig = np.round(1.2 * np.sin(Y * 0.17 + n * 1.7))              # una grieta de un cubito, en zigzag, por cada cara
+        U, Q = np.round(u / 3), np.round(w / 3)
+        sube = Y < h * (0.62 if n == 0 else 0.4)
+        vena |= T & sube & (np.where(np.abs(u) > np.abs(w), Q, U) == zig)
+        if n == 0:                                                    # la grande se abre en una rama
+            vena |= T & (Y > h * 0.2) & (Y < h * 0.36) & (np.where(np.abs(u) > np.abs(w), Q, U) == zig + np.round((Y - h * 0.2) * 0.22))
     s = L.m > 0
-    L.t[s & (y < 12)] = -2
-    r = np.random.default_rng(3)
-    vena = s & (r.random(L.m.shape[0])[:, None, None] < 0.25) & (r.random(L.m.shape[2])[None, None, :] < 0.5) & (y < 6 + 22 * r.random(L.m.shape[0])[:, None, None])
     borde = s & ~(correr(s, 0, 1) & correr(s, 0, -1) & correr(s, 2, 1) & correr(s, 2, -1))
+    L.m[s & (y < 3) & ~vena] = NUM["brasaRoca"]
     L.m[vena & borde] = NUM["ascua"]
-    L.m[s & (y < 4) & ~(vena & borde)] = NUM["brasaRoca"]
-    C = L.ref(-14, 0, -14, 14, 82, 14)
-    destello(C, "frente", 4, 20, 14), destello(C, "der", 6, 34, 12), destello(C, "izq", 8, 26, 12)
     return L, (0, 0, 0)
 
 
