@@ -144,8 +144,8 @@ Runas.ataques = {
 		local pie = Vfx.suelo(d.pos)
 		local der = derecha(d.dir)
 		local cada = 0.4
-		local alto = 33 + d.rework * 1.5
-		local sitio = Vfx.suelo(pie + d.dir * 35) -- sus puños alcanzan 21: caen enfrente de quien lo llamó, no encima
+		local alto = 29 + d.rework -- con los puños en alto mide casi el doble: más grande se le cortaba la cara
+		local sitio = Vfx.suelo(pie + d.dir * 34) -- sus puños alcanzan 18: caen enfrente de quien lo llamó, no encima
 		local sale = 0.28
 		local coloso = Espiritu.llama("JefePiedra", {
 			alto = alto, dura = 2.25, color = ORO, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = sale,

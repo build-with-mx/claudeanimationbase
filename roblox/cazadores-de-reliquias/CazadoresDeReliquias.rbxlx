@@ -1007,12 +1007,20 @@ Config.PvP = {
 	RepetirVictima = 180, -- vencer otra vez al mismo jugador antes de esto no da premio
 	EnCombate = 10, -- sin golpes este tiempo, la pelea terminó. Si antes sales del juego, cuenta como derrota
 	Exp = 60,
-	-- Para que ninguna reliquia le gane a todas: lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Sale de
-	-- cientos de duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
+	-- Para que ninguna reliquia le gane a todas: lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta), hasta el paso 4
+	-- y en su forma final; en medio va cambiando poco a poco. No es lo mismo porque el don entero no vale igual en una pelea de diez
+	-- segundos: con el Manantial todo se usa casi el doble, y lo último que prende la Brasa ya no alcanza a quemar. Sale de cientos de
+	-- duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
 	Parejo = {
-		Arco = 1.2, Guadana = 1.12, Fuego = 1.08, Maldicion = 1.05, Alba = 0.96, Hielo = 0.92, Lanza = 0.92, Rayo = 0.92, Martillo = 0.88,
-	} :: { [string]: number },
+		Espada = { 1, 0.99 }, Lanza = { 0.92, 0.88 }, Martillo = { 0.88, 0.82 }, Alba = { 0.96, 1.01 }, Arco = { 1.2, 1.4 }, Guadana = { 1.12, 1.41 },
+		Dragon = { 1, 0.83 }, Fuego = { 1.08, 1.24 }, Hielo = { 0.92, 0.82 }, Rayo = { 0.92, 0.92 }, Runas = { 1, 1.1 },
+		Maldicion = { 1.05, 0.88 }, Sombra = { 1, 1.07 }, Cosmos = { 1, 0.91 },
+	} :: { [string]: { number } },
 }
+function Config.parejo(familia: string, paso: number): number
+	local x = Config.PvP.Parejo[familia]
+	return if x then x[1] + (x[2] - x[1]) * math.clamp((paso - 4) / 5, 0, 1) else 1
+end
 
 -- Zonas (rectángulos vistos desde arriba)
 export type Zona = { nombre: string, x0: number, x1: number, z0: number, z1: number, clima: string }
@@ -4575,7 +4583,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
 		ventaja = 1 + (ventaja - 1) * Config.PvP.PesoVentaja
-		parejo = Config.PvP.Dano * (if familia then Config.PvP.Parejo[familia] or 1 else 1)
+		parejo = Config.PvP.Dano * (if familia then Config.parejo(familia, golpe.rareza) else 1)
 	end
 	local dano = base * multiplica * fuerza * ventaja * parejo
 	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
@@ -4788,7 +4796,10 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			return
 		end
 		task.wait(0.35)
-		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice })
+		-- quien embiste ya pasó de largo y tiene al vencido a la espalda: ahí revienta, y su figura sale enfrente, donde la ve
+		local yo = if h.forma == "embestida" then a.posicion() else nil
+		local frente = if yo then Relieve.avanza(yo, direccion * math.min(9, Combate.despejado(yo, direccion, 9))) else nil
+		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice, frente = frente })
 		task.wait(0.15)
 		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
@@ -23621,6 +23632,7 @@ type Cuerpo = {
 	desde: { [string]: CFrame }, -- postura en la que estaba al empezar la animación actual (para mezclar)
 	extra: { [string]: CFrame }, base: { [string]: CFrame }, puesto: { [string]: CFrame },
 	guardia: { [string]: CFrame },
+	pesa: number, -- qué tanto se mece al caminar el brazo que carga: 1 = como siempre
 	combo: number, -- en qué golpe seguido va
 	alto: number, -- estatura del avatar (1 = normal)
 	giro: { [string]: Vector3 }, sube: Vector3, -- con qué giro viene cada articulación, y el cuerpo entero (ver Fluidez)
@@ -24188,7 +24200,7 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 	Espada = { RightShoulder = g(14, 0, 12), RightElbow = g(40), RightWrist = g(-26), LeftShoulder = g(-6, 0, -8), LeftElbow = g(22), Waist = g(0, -8) },
 	Alba = { RightShoulder = g(-14, 0, 16), RightElbow = g(18), RightWrist = g(-52), LeftElbow = g(14), Waist = g(2, -6) },
 	Lanza = { RightShoulder = g(20, 0, 14), RightElbow = g(66), LeftElbow = g(14), Waist = g(0, -6) },
-	Martillo = { RightShoulder = g(34, 0, 6), RightElbow = g(112), LeftShoulder = g(4, 0, -8), LeftElbow = g(20), Waist = g(0, 8) },
+	Martillo = { RightShoulder = g(-10, -26, 12), RightElbow = g(36), RightWrist = g(-20), LeftShoulder = g(8, 0, -10), LeftElbow = g(28), Waist = g(-4, -8), Neck = g(3, 6) }, -- bajo y a un lado: al hombro tapaba la pelea
 	Guadana = { RightShoulder = g(8, 0, 14), RightElbow = g(80), LeftElbow = g(12), Waist = g(0, -6), Neck = g(-4, 4) },
 	Arco = { RightShoulder = g(16, 0, 14), RightElbow = g(32), RightWrist = g(36), LeftElbow = g(20) },
 	Dragon = { RightShoulder = g(-26, 0, 20), RightElbow = g(8), RightWrist = g(-60), LeftShoulder = g(16, 0, 6), LeftElbow = g(46), Waist = g(-6, -14), Neck = g(2, 10) },
@@ -24201,6 +24213,10 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 	Sombra = { RightShoulder = g(12, 0, 30), RightElbow = g(46), RightWrist = g(-70), LeftShoulder = g(12, 0, -20), LeftElbow = g(78), Waist = g(-14, -12), Neck = g(12, 10) },
 	Cosmos = { RightShoulder = g(8, 0, 20), RightElbow = g(36), RightWrist = g(-40), LeftShoulder = g(28, 0, -8), LeftElbow = g(66), Waist = g(0, -10), Neck = g(2, 8) },
 }
+
+-- Lo pesado y lo largo casi no se mece al correr.
+local PESA: { [string]: number } = { Martillo = 0.25, Guadana = 0.5, Lanza = 0.5 }
+local CARGA: { [string]: boolean } = { RightShoulder = true, RightElbow = true, RightWrist = true }
 
 local cuerpos: { [Model]: Cuerpo } = {}
 
@@ -24234,7 +24250,7 @@ local function preparar(personaje: Model): Cuerpo
 	end
 	local c: Cuerpo = {
 		juntas = {}, revisar = 0, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
-		guardia = {}, combo = 1, alto = estatura(personaje),
+		guardia = {}, pesa = 1, combo = 1, alto = estatura(personaje),
 		giro = {}, sube = Vector3.zero, andar = Fluidez.nuevo(), pelea = -math.huge, lejos = false,
 	}
 	buscarJuntas(personaje, c)
@@ -24343,6 +24359,7 @@ function Animaciones.guardia(personaje: Model, familia: string?, esPoder: boolea
 		return
 	end
 	c.guardia = (if familia then GUARDIAS[familia] else nil) or {}
+	c.pesa = (if familia then PESA[familia] else nil) or 1
 	if not c.activa then
 		if familia then
 			empezar(c, POSES[if esPoder then "Convocar" else "Desenvainar"], 0, 0, false, false)
@@ -24440,7 +24457,7 @@ local function mover(c: Cuerpo, raiz: BasePart?, ahora: number, dt: number, paso
 			local puesto = c.puesto[nombre]
 			local base = if puesto and actual:FuzzyEq(puesto, 1e-4) then c.base[nombre] else actual
 			c.base[nombre] = base
-			local nuevo = extra * base
+			local nuevo = extra * (if c.pesa < 1 and CARGA[nombre] then NADA:Lerp(base, c.pesa) else base)
 			c.puesto[nombre] = nuevo
 			junta.Transform = nuevo
 		else
@@ -24587,8 +24604,8 @@ end
 
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
 -- entonces se dibuja un poco adelante, para que no le caiga encima y se vea. `cual`: de qué ataque viene; después del más fuerte su
--- figura ya salió, y no se vuelve a dibujar.
-function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?)
+-- figura ya salió, y no se vuelve a dibujar. `frente`: una embestida dejó atrás a quien venció; ése revienta y la figura sale aquí.
+function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?, frente: Vector3?)
 	local suyo = Poderes.de(familia)
 	if suyo then
 		local c1, c2 = colores(familia, rareza)
@@ -24596,7 +24613,10 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		Cine.impacto(suelo, c1)
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
 		Vfx.piso("FxOndas", suelo, 2, Config.Reliquia.RadioRemate, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
-		suyo.remate(if sobre then suelo + dir * 8 else suelo, c1, c2, dir, cual == 4)
+		if frente then
+			task.spawn(Ataques.explosion, familia, pos, 7, false)
+		end
+		suyo.remate(if frente then Vfx.suelo(frente) + ARRIBA * 0.6 elseif sobre then suelo + dir * 8 else suelo, c1, c2, dir, cual == 4)
 		sacudir(0.9, suelo)
 	end
 end
@@ -25432,17 +25452,18 @@ end
 
 -- ===== Zoom =====
 local zoom, zoomMeta = 0, 0
--- Sólo para quien ataca: la cámara se acerca mientras carga y se abre de golpe al soltar.
+local ABIERTA = 13 -- grados de más mientras hay un gigante en pantalla (ver Cine.enfoca): si no, se le corta la cabeza
+-- Sólo para quien ataca: la cámara se acerca mientras carga (menos en el más fuerte: ahí se abre) y al soltar da un tirón hacia atrás.
 function Cine.cargar(propio: boolean, color: Color3, retraso: number, fuerte: boolean)
 	if not propio then
 		return
 	end
-	if retraso > 0.3 then
-		zoomMeta = if fuerte then -9 else -4
+	if retraso > 0.3 and not fuerte then
+		zoomMeta = -4
 	end
 	task.delay(retraso, function()
 		zoomMeta = 0
-		zoom = if fuerte then 11 else 5
+		zoom = math.max(zoom, if fuerte then ABIERTA + 5 else 5)
 		if fuerte then
 			Cine.lineas(color, 0.35)
 		end
@@ -25457,7 +25478,7 @@ function Cine.tiron(grados: number)
 end
 
 -- ===== Mirada =====
--- En su ataque más fuerte, la cámara de quien ataca voltea un poco hacia donde cae, para que se vea entero, y luego regresa sola.
+-- En su ataque más fuerte, la cámara de quien ataca voltea un poco hacia donde cae y se abre, para que se vea entero, y luego regresa sola.
 -- La cámara de Roblox lee cada cuadro hacia dónde estaba viendo: por eso el giro se quita antes de que ella se mueva y se vuelve a
 -- poner después; si no, se iría sumando.
 local miraA: Vector3?, miraHasta = nil, 0
@@ -25767,9 +25788,10 @@ function Cine.iniciar()
 					p.LocalTransparencyModifier = 0
 				end
 			end
-		elseif zoom ~= 0 or zoomMeta ~= 0 then
-			zoom += (zoomMeta - zoom) * (1 - math.exp(-9 * dt))
-			if zoomMeta == 0 and math.abs(zoom) < 0.05 then
+		elseif zoom ~= 0 or zoomMeta ~= 0 or miraA then
+			local meta = if miraA and os.clock() < miraHasta then ABIERTA else zoomMeta
+			zoom += (meta - zoom) * (1 - math.exp(-(if zoom > meta then 5 else 9) * dt)) -- se abre rápido y se cierra despacio
+			if meta == 0 and math.abs(zoom) < 0.05 then
 				zoom = 0
 			end
 			cam.FieldOfView = 70 + zoom
@@ -26813,7 +26835,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	practica = Practicas.cuenta,
 	remate = function(d)
-		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual)
+		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual, d.frente)
 	end,
 	despertar = function(d)
 		local quien = personajeDe(d.quien)
@@ -32830,12 +32852,13 @@ type Cuadro = (number, { BasePart }, { CFrame }) -> boolean
 
 -- ===== Lo que tienen todos =====
 -- La orilla y el baño de luz de su color, y un farol del lado de quien mira: el cielo se oscurece en estos ataques y a él se le tiene
--- que ver.
+-- que ver. Hasta recién encendido se le notan los cuadritos: si fuera pura luz, un gigante se vería como una mancha recortada.
+local BRASA = 0.34
 local function vestir(m: Model, op: Op, tam: number): (number, CFrame, { BasePart }, { CFrame }) -> ()
 	local luz = Instance.new("Highlight")
 	luz.DepthMode = Enum.HighlightDepthMode.Occluded
 	luz.FillColor, luz.OutlineColor = op.claro, op.claro
-	luz.FillTransparency, luz.OutlineTransparency = 0, 0
+	luz.FillTransparency, luz.OutlineTransparency = BRASA, 0
 	luz.Parent = m
 	local tono = op.color:Lerp(op.claro, 0.4)
 	local farol = Instance.new("PointLight")
@@ -32846,7 +32869,7 @@ local function vestir(m: Model, op: Op, tam: number): (number, CFrame, { BasePar
 	local crece = op.crece or 0
 	return function(t, centro, partes, cfs)
 		local nace = if op.arde then 1 - math.clamp(op.arde(t), 0, 1) else math.clamp((t - crece * 0.6 - 0.06) / 0.3, 0, 1)
-		luz.FillTransparency, luz.FillColor = 0.7 * nace, op.claro:Lerp(tono, math.max(nace, 0.35))
+		luz.FillTransparency, luz.FillColor = BRASA + (0.75 - BRASA) * nace, op.claro:Lerp(tono, math.max(nace, 0.35))
 		local camara = workspace.CurrentCamera
 		local hacia = if camara then camara.CFrame.Position - centro.Position else V(0, 1, 0)
 		table.insert(partes, lampara)
@@ -62400,7 +62423,7 @@ Alba.ataques = {
 		local costado = CFrame.lookAt(c0, c0 + d.dir).RightVector
 		local r, largo = d.radio, d.alcance
 		local s = Vfx.suelo(c0)
-		local alto = 29 + d.rework
+		local alto = 34 + d.rework * 1.5
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
 		local sitio = Vfx.suelo(s + d.dir * 29) -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
 		local mira = (-d.dir - costado * lado * 0.17).Unit
@@ -62605,9 +62628,18 @@ local function aro(p: Vector3, tam: number, t: number, cabe: number?)
 	Vfx.dibujo("EstArcoAro", p, tam, t, { z = 0.4, cabe = cabe or 0.4, brillo = BRILLO })
 end
 -- El arco de luz gigante, tendido delante de quien dispara: tensado, suelta a los 0.15 s, salta hacia arriba (así no tapa a quien le pega) y
--- se deshoja.
-local function arcoDeLuz(d: Vfx.Datos, ancho: number)
+-- se deshoja. `abre`: en vez de saltar se abre hacia los lados y se apaga: la orilla de la pantalla nunca lo corta.
+local function arcoDeLuz(d: Vfx.Datos, ancho: number, abre: boolean?)
 	local nace = os.clock()
+	if abre then
+		Vfx.dibujo("EstArcoLuz", d.pos, ancho, 0.62, {
+			z = 0.3, cabe = 2.4, brillo = BRILLO, ritmo = 1, cae = -d.dir, crece = { 1, 1, 1, 1.12, 1.4, 1.65, 1.8 }, alfa = { 0, 0, 0, 0.25, 0.6, 0.85, 1 },
+			sigue = function()
+				return boca(d, 3.5) + ARRIBA * 2.2
+			end,
+		})
+		return
+	end
 	Vfx.dibujo("EstArcoLuz", d.pos, ancho, 0.8, { z = 0.3, cabe = 1.5, brillo = BRILLO, ritmo = 1, cae = -d.dir, sigue = function()
 		local f = math.clamp((os.clock() - nace - 0.16) / 0.14, 0, 1)
 		return boca(d, 3.5) + ARRIBA * (2.2 + ancho * 0.34 * f * (2 - f))
@@ -62643,19 +62675,21 @@ Arco.ataques = {
 		sonido("soplo", d.pos, 1.8, 0.7)
 		sonido("filo", d.pos, 1.8 + d.combo * 0.06, 0.4)
 	end,
-	-- Flecha perforante: se tensa, una raya avisa y pasa un taladro de luz que deja aros por todo el camino
+	-- Flecha perforante: se tensa, una raya avisa y pasa un taladro de luz que abre un túnel de aros hasta su blanco; ahí revienta el sol, y
+	-- ella sigue de largo
 	function(d: Vfx.Datos)
 		local largo = if d.largo > 1 then d.largo else d.alcance
 		local de, a = boca(d, 2.5), boca(d, 0) + d.dir * largo
+		local hasta = math.clamp((d.punto - de):Dot(d.dir), 9, math.max(9, largo - 2)) -- a qué distancia está a quien le apunta
+		local blanco = de + d.dir * hasta
 		E.aura(d, 8.5, 0.5)
 		Vfx.raya("FxCintaFilo", de, a, 0.7, d.color2, 0.34, { entra = 0.2, brillo = 1.6, w0 = 0.6 })
 		Vfx.junta(de, 7, 7, d.color, 0.26)
 		sonido("succion", d.pos, 1.7, 0.7)
 		task.wait(0.15)
-		arcoDeLuz(d, 23 + d.rework) -- el arco grande se tensa y suelta justo cuando sale el taladro
+		arcoDeLuz(d, 23 + d.rework, true) -- el arco grande se tensa y suelta justo cuando sale el taladro
 		task.wait(0.15)
-		local t = 0.22
-		aro(de + d.dir * 6 + ARRIBA * 1.5, 13 + d.rework, 0.45, 0.6)
+		local t = 0.3
 		vuela("EstArcoTaladro", de + d.dir * 4 + ARRIBA, a, 27 + d.rework * 2, t, 0.95)
 		-- el taladro de verdad va dentro de la luz, y al final queda clavada la flecha
 		local va = CFrame.lookAt(de + d.dir * 4 + ARRIBA, a + ARRIBA)
@@ -62679,11 +62713,24 @@ Arco.ataques = {
 					plumas(q - lado * k * 2, -lado * k + ARRIBA * 0.7, 1, 22, 2.4)
 				end
 				E.huella(Vfx.suelo(q) + lado * k * 1.5, d.radio * 0.8, 1.2)
-				if i == n // 2 then -- un solo aro más, a medio camino
-					aro(q, d.radio * 2.8 + d.rework, 0.5, 0.5)
-				end
 			end)
 		end
+		for i = 1, 3 do -- el túnel: aros cada vez más grandes hasta el blanco
+			task.delay(t * hasta / largo * i / 3, aro, de + d.dir * hasta * i / 3 + ARRIBA, 8 + i * 4 + d.rework, 0.4 + i * 0.05, 0.8)
+		end
+		task.delay(t * hasta / largo, function() -- le da
+			local s = Vfx.suelo(blanco)
+			Vfx.halo(blanco + ARRIBA * 2, 26, AMBAR, 0.35, 1.3)
+			E.golpe(blanco + ARRIBA * 3, 19 + d.rework * 1.5, 0.6, -2)
+			E.onda(s, 11 + d.rework, 0.45)
+			E.huella(s, 7 + d.rework * 0.5, 1.8)
+			for i = -1, 1, 2 do
+				E.brote(s + lado * i * 7 + d.dir * 2, 10 + d.rework, 0.9, 0.5)
+				plumas(blanco + ARRIBA * 2, lado * i + ARRIBA, 2 + d.rework, 26, 3)
+			end
+			sonido("explosion", blanco, 1.5, 0.6)
+			sacudir(0.35, blanco)
+		end)
 		task.delay(t, function()
 			Vfx.chispas(a, d.dir, 10, 60, 50, d.color2, d.color)
 			if d.rework > 1 then
@@ -63514,8 +63561,8 @@ Dragon.ataques = {
 		local s = Vfx.suelo(d.pos)
 		local costado = V(-d.dir.Z, 0, d.dir.X)
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
-		local alto = 32 + d.rework
-		local sitio = Vfx.suelo(s + d.dir * 35 + costado * lado * 5) -- detrás del blanco, casi al centro
+		local alto = 38 + d.rework * 1.5
+		local sitio = Vfx.suelo(s + d.dir * 36 + costado * lado * 5) -- detrás del blanco, casi al centro
 		local mira = (-d.dir - costado * lado * 0.3).Unit -- de frente, apenas girado: el cuello viene a la cámara y las alas quedan detrás
 		local sale = 0.24
 		local vivo = Espiritu.llama("JefeDragon", {
@@ -64047,18 +64094,19 @@ function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boo
 		end)
 	end
 	task.wait(0.32)
-	local lugar, mide = s + dir, 33
+	local lugar, mide = Vfx.encuadra(s + dir, 33) -- que se vea hasta la empuñadura
 	local cae = 0.17
-	-- la espada de verdad cae de punta; si no puede (o acaba de salir en la luna), su dibujo o sólo el golpe
-	local si = not ya and Espiritu.arma("Espada", 36, true, {
-		dura = 1.7, color = LUMBRE, claro = CLARO,
+	local filo = (der * 0.24 - ARRIBA).Unit
+	-- la espada de verdad cae de punta y queda recostada; si no puede (o acaba de salir en la luna), su dibujo o sólo el golpe
+	local si = not ya and Espiritu.arma("Espada", mide * 1.12, false, {
+		dura = 1.7, color = LUMBRE, claro = ORO, grueso = 1.6,
 		arde = function(t: number): number
 			return if t < cae then 1 else math.max(0, 0.8 - (t - cae) / 0.3)
 		end,
 		donde = function(t: number): CFrame
 			local f = math.min(1, t / cae)
 			local rebota = if t > cae then 1.6 * math.sin(math.min(1, (t - cae) / 0.35) * math.pi) * (1 - math.min(1, (t - cae) / 0.35)) else 0
-			return CFrame.lookAlong(s + dir + ARRIBA * (36 * 0.7 + 60 * (1 - f * f) + rebota), -ARRIBA, der) -- de plano a la cámara
+			return CFrame.lookAlong(lugar - filo * (mide * 0.8 + 60 * (1 - f * f) + rebota), filo, der) -- de plano a la cámara
 		end,
 	})
 	if not si and not ya then
@@ -65126,6 +65174,7 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
@@ -65268,8 +65317,8 @@ Lanza.ataques = {
 		sacudir(0.6, s)
 		cerca(s, d.radio * 1.15, if d.rework > 1 then 9 else 7, 11 + d.rework * 0.6, 1.1, 0.025)
 	end,
-	-- Lluvia de lanzas: una lanza gigante por golpe. Las cuatro primeras caen alrededor del blanco, cada una de su lado, y se quedan
-	-- clavadas y encendidas como una corona; con el último golpe revientan en luz y cae en medio la mayor, la despierta.
+	-- Lluvia de lanzas: una lanza gigante por golpe. Las cuatro primeras, de luz violeta, caen alrededor del blanco, cada una de su lado, y se
+	-- quedan clavadas como una corona; con el último golpe revientan y cae en medio la mayor, la despierta, de oro.
 	function(d: Vfx.Datos)
 		local r, s = d.radio, Vfx.suelo(d.punto)
 		local ancho = alLado(d.dir)
@@ -65289,9 +65338,10 @@ Lanza.ataques = {
 			local p, fuera = Vfx.suelo(s + de), de.Unit
 			clavadas[n] = p
 			Vfx.clava("Lanza", p, 3 + d.rework * 0.12, fuera, {
-				grueso = 2.5, hondo = 0.03, ladeo = 0.32, queda = ultimo - (primero + (n - 1) * cada) + 0.05, alto = 46,
-				color = d.color2, velo = ORO, claro = 0.5,
+				grueso = 2.2, hondo = 0.03, ladeo = 0.32, queda = ultimo - (primero + (n - 1) * cada) + 0.05, alto = 46,
+				color = d.color2, velo = HONDO, claro = 0.45,
 				alLlegar = function()
+					E.golpe(p + ARRIBA * 6, 24 + d.rework * 2, 0.5, 3)
 					Vfx.chispas(p + ARRIBA, ARRIBA, 8, 60, 60, d.color, d.color2)
 					E.huella(p, r * 0.4, 1.6)
 					E.onda(s, r * (0.6 + n * 0.1), 0.4)
@@ -65313,7 +65363,7 @@ Lanza.ataques = {
 			Vfx.chispas(p + ARRIBA * 6, ARRIBA, 8, 70, 60, d.color, d.color2)
 			E.brasas(p + ARRIBA * 4, 5, 5, 1.2)
 		end
-		E.estalla(s + d.dir * 13 - ancho * 5 + ARRIBA * 3, r * 1.1, d.color, d.color2, 1.1) -- detrás de ella y del lado al que no se recuesta
+		E.estalla(s + d.dir * 13 - ancho * 5 + ARRIBA * 3, r * 1.35, d.color, d.color2, 1.1) -- detrás de ella y del lado al que no se recuesta
 		E.muralla(s + d.dir * 14, d.dir, r * 1.6, 22, 6 + d.rework, 1.5)
 		E.huella(s, r, 2.6)
 		E.onda(s, r * 1.5, 0.6)
@@ -65355,7 +65405,7 @@ function Lanza.cierre(d: Vfx.Datos)
 	end
 end
 
--- Remate: la cerca se cierra alrededor y, en medio, la gigante
+-- Remate: la cerca se cierra alrededor y, en medio, brota la gigante con la punta al cielo
 function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 2, 12, 2, -1)
@@ -65363,9 +65413,25 @@ function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: bool
 	task.spawn(cerca, s, 10.5, 7, 12, 1.9, 0.03)
 	task.wait(0.24)
 	local dura = 1.6
-	local lugar, mide = s, 32
-	if not ya then -- si la lluvia acaba de caer, sólo el golpe; si no, cae una lanza de verdad, gruesa, y queda clavada
-		Vfx.clava("Lanza", s, 3.6, (alLado(dir) * 0.9 - dir * 0.3).Unit, { grueso = 2.6, hondo = 0.03, ladeo = 0.24, queda = 1.1, alto = 60, color = c2, velo = VIOLETA, claro = 0.6 })
+	local lugar, mide = Vfx.encuadra(s, 32) -- que se le vea la punta
+	if not ya then -- si la lluvia acaba de caer, sólo el golpe; si no, sale una lanza de verdad, gruesa
+		local _, derecha = mirada()
+		local va, brota = (ARRIBA - derecha * 0.2).Unit, 0.13 -- recostada hacia el lado contrario del arma de quien ataca: no se enciman
+		local largo = mide / 0.62 -- lo demás queda bajo tierra
+		local si = Espiritu.arma("Lanza", largo, false, {
+			dura = dura, color = HONDO, claro = REAL, grueso = 2.7,
+			arde = function(t: number): number
+				return if t < brota then 1 else math.max(0, 0.8 - (t - brota) / 0.3)
+			end,
+			donde = function(t: number): CFrame
+				local f = math.min(1, t / brota)
+				local pasa = if t > brota then 1.8 * math.sin(math.min(1, (t - brota) / 0.3) * math.pi) else 0 -- se pasa tantito y regresa
+				return CFrame.lookAlong(lugar - derecha * 1.5 + va * (mide - largo * 0.66 - (mide + 5) * (1 - f) + pasa), va, derecha) -- de plano a la cámara
+			end,
+		})
+		if not si then
+			lugar, mide = E.figura("Gigante", s, 32, dura, { z = 2 })
+		end
 	end
 	task.wait(if ya then dura * 0.18 else 0.13)
 	E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.85, 0.8, -3)
@@ -65558,7 +65624,7 @@ Maldicion.ataques = {
 		sonido("retumbo", s, 0.8, 1)
 		local atras, alto = Vfx.encuadra(s + d.dir * r * 0.55 + ARRIBA * 0.4, r * 2.1 * (1 + d.rework * 0.05))
 		-- el Faraón sale de la arena detrás del blanco y azota el piso con las dos manos
-		local talla = 39 + d.rework * 2 -- es un busto: de menos se ve chico, y un poco enterrado se le ve la corona completa
+		local talla = 35 + d.rework * 1.5 -- es un busto: de menos se ve chico, y un poco enterrado se le ve la corona completa
 		local sale = 0.4
 		E.pasillo(d.pos + d.dir * 2, s, 0.6, 13, 1.9)
 		local faraon = Espiritu.llama("JefeFaraon", {
@@ -65774,7 +65840,8 @@ local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BRASA, ORO, ROJO = Color3.fromRGB(255, 96, 22), Color3.fromRGB(255, 196, 84), Color3.fromRGB(206, 52, 16)
-local NOCHE, CLARO = Color3.fromRGB(168, 156, 214), Color3.fromRGB(255, 232, 178)
+local NOCHE = Color3.fromRGB(168, 156, 214)
+local VIVO = Color3.fromRGB(255, 150, 44) -- el martillo gigante, al rojo vivo: con luz clara su piedra parecía madera
 local TIERRA = Vfx.TIERRA
 local ROCAS = { "Roca1", "Roca2", "Roca3" }
 local BRILLO = 1.1
@@ -65803,6 +65870,34 @@ local function titan(s: Vector3, alto: number, t: number, z: number): (Vector3, 
 	Vfx.halo(lugar + ARRIBA * mide * 0.3, mide * 1.5, BRASA, t * 0.6, 1.2)
 	Vfx.dibujo("EstMartilloTitan", lugar, mide, t, { pie = true, z = z, brillo = BRILLO })
 	return lugar, mide
+end
+-- El de verdad, al rojo vivo, que alguien invisible deja caer en `s`: su puño queda hacia `costado`, en alto y un poco al fondo, para que se
+-- le vean el mango y dos caras de la cabeza (de perfil y acostado parecía una caja). `largo` = del puño a la cabeza; `tarda` = cuándo pega.
+local QUEDA = math.rad(26) -- lo que sube el mango, ya clavado
+local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number, despierta: boolean, tarda: number, dura: number): boolean
+	local lado = (costado + dir * 0.5).Unit
+	local puno = s + (lado * (0.2 + 0.74 * math.cos(QUEDA)) + ARRIBA * (0.17 + 0.74 * math.sin(QUEDA))) * largo -- del puño a la cabeza hay 0.74
+	local function empuna(f: number): CFrame -- 0 = en alto, 1 = clavado en el piso
+		local a = math.rad(116) - (QUEDA + math.rad(116)) * f
+		return CFrame.lookAlong(puno, ARRIBA * math.sin(a) - lado * math.cos(a), lado * math.sin(a) + ARRIBA * math.cos(a))
+	end
+	local sube, baja = tarda - 0.3, 0.3
+	return Espiritu.arma("Martillo", largo * 1.15, despierta, {
+		dura = dura, color = ROJO, claro = VIVO, crece = math.min(0.3, tarda * 0.6),
+		arde = function(t: number): number -- al rojo vivo todo el tiempo; al pegar, un fogonazo
+			return if t < tarda then 0.85 - 0.35 * math.min(1, t / tarda) else math.max(0.5, 1 - (t - tarda) / 0.4)
+		end,
+		donde = function(t: number): CFrame
+			if t < sube then
+				return empuna(0.12 - 0.16 * math.sin(t / sube * math.pi / 2)) -- lo levanta un poco más
+			elseif t < tarda then
+				local f = (t - sube) / baja
+				return empuna(-0.04 + 1.04 * f * f * f)
+			end
+			local f = math.min(1, (t - tarda) / 0.4)
+			return empuna(1 - 0.035 * math.sin(f * math.pi) * (1 - f)) -- rebota apenas
+		end,
+	})
 end
 -- Corona de picos de roca: salen uno tras otro, alternando el racimo alto y el bajo.
 local function corona(s: Vector3, radio: number, n: number, alto: number, t: number, giro: number, parte: number)
@@ -65914,34 +66009,8 @@ Martillo.ataques = {
 		sonido("ascenso", s, 0.8, 0.7)
 		local costado = alLado(d.dir) * (if azar:NextNumber() < 0.5 then 1 else -1)
 		local largo = (37 + d.rework * 3) * k -- del puño a la cabeza
-		-- El titán no se ve: su puño está a un lado del blanco. `f`: 0 = en alto, 1 = clavado en el piso.
-		local function empuna(lado: Vector3, f: number): CFrame
-			local a = math.rad(112 - 116 * f)
-			local va = -lado * math.cos(a) + ARRIBA * math.sin(a)
-			local lomo = lado * math.sin(a) + ARRIBA * math.cos(a)
-			return CFrame.lookAlong(s + lado * largo * 0.96 + ARRIBA * largo * 0.13, va, lomo)
-		end
-		local function blande(lado: Vector3, tarda: number, dura: number): boolean -- `tarda`: cuándo pega
-			local sube, cae = tarda - 0.3, 0.3
-			return Espiritu.arma("Martillo", largo * 1.15, d.rework > 0, {
-				dura = dura, color = BRASA, claro = CLARO, crece = 0.3,
-				arde = function(t: number): number
-					return if t < tarda then 0.85 - 0.6 * math.min(1, t / tarda) else 1 - (t - tarda) / 0.25
-				end,
-				donde = function(t: number): CFrame
-					if t < sube then
-						return empuna(lado, 0.12 - 0.16 * math.sin(t / sube * math.pi / 2)) -- lo levanta un poco más
-					elseif t < tarda then
-						local f = (t - sube) / cae
-						return empuna(lado, -0.04 + 1.04 * f * f * f)
-					end
-					local f = math.min(1, (t - tarda) / 0.4)
-					return empuna(lado, 1 - 0.035 * math.sin(f * math.pi) * (1 - f)) -- rebota apenas
-				end,
-			})
-		end
 		task.wait(0.1)
-		local si = blande(costado, 0.8, 2.6)
+		local si = blande(s, d.dir, costado, largo, d.rework > 0, 0.8, 2.6)
 		Vfx.halo(s + costado * largo * 0.9 + ARRIBA * largo, 30 * k, BRASA, 0.7, 1.4)
 		sonido("golpazo", s, 1.5, 0.5)
 		if not si then
@@ -65970,7 +66039,7 @@ Martillo.ataques = {
 			E.bocanadas(s + V(math.cos(i * 1.57), 0.2, math.sin(i * 1.57)) * r * 0.6, ARRIBA, 2, 20, 70, 4, 0.9)
 		end
 		if d.rework > 0 then -- despierta: el piso da otro tumbo; con el Rework II cae también el de la otra mano
-			if d.rework > 1 and si and blande(-costado, 0.45, 1.8) then
+			if d.rework > 1 and si and blande(s, d.dir, -costado, largo, true, 0.45, 1.8) then
 				task.wait(0.45)
 				E.golpe(s + ARRIBA * 8 * k, 26 * k, 0.8, -4)
 				cascajo(s, 10, r)
@@ -66018,10 +66087,12 @@ function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: b
 	if ya then
 		E.golpe(s + ARRIBA * 9, 28, 0.8, -3)
 	else
-		local dura = 1.7
-		local lugar, mide = titan(s, 30, dura, 1)
-		task.wait(dura * 0.2)
-		E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.9, 0.8, -3)
+		local lugar, mide = Vfx.encuadra(s, 30) -- tan grande como quepa en la pantalla, con el mango del lado contrario al arma de quien ataca
+		if not blande(s, dir, -alLado(dir), mide * 1.3, false, 0.34, 1.7) then
+			lugar, mide = titan(s, 30, 1.7, 1)
+		end
+		task.wait(0.34)
+		E.golpe(lugar + dir * 4 + ARRIBA * mide * 0.3, mide, 0.8, -3)
 	end
 	E.huella(s, 11, 2.6)
 	E.onda(s, 16, 0.6)
@@ -66202,7 +66273,7 @@ Rayo.ataques = {
 		cae(q + d.dir * 4, 30, d.radio / 6, 0.55)
 		E.golpe(q + ARRIBA * 4, 15 + d.rework * 2, 0.6, -0.5)
 		E.bocanadas(q + ARRIBA * 2, ARRIBA, 4, 26, 80, 3.6, 0.7)
-		E.quedan(q, d.radio * 1.2, 4 + d.rework, 1)
+		E.quedan(q, d.radio * 1.2, 4, 1)
 		sacudir(0.4, q)
 	end,
 	-- Tormenta: anochece, el frente de nubes se cierra y descarga cuatro veces alrededor; el último rayo, enorme, al centro
@@ -66584,8 +66655,8 @@ Runas.ataques = {
 		local pie = Vfx.suelo(d.pos)
 		local der = derecha(d.dir)
 		local cada = 0.4
-		local alto = 33 + d.rework * 1.5
-		local sitio = Vfx.suelo(pie + d.dir * 35) -- sus puños alcanzan 21: caen enfrente de quien lo llamó, no encima
+		local alto = 29 + d.rework -- con los puños en alto mide casi el doble: más grande se le cortaba la cara
+		local sitio = Vfx.suelo(pie + d.dir * 34) -- sus puños alcanzan 18: caen enfrente de quien lo llamó, no encima
 		local sale = 0.28
 		local coloso = Espiritu.llama("JefePiedra", {
 			alto = alto, dura = 2.25, color = ORO, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = sale,
@@ -66978,8 +67049,8 @@ Sombra.ataques = {
 		Vfx.junta(pie + ARRIBA * 8, r * 0.9, 8, LILA, 0.7)
 		Vfx.alumbra(s + ARRIBA * 12, 56, PENUMBRA, 4, 2.3)
 		-- el Señor de la Guerra se planta enfrente, bajo el sol negro, y barre el círculo con el mandoble
-		local alto = 32 + d.rework * 2
-		local planta = Vfx.suelo(s + d.dir * 21)
+		local alto = 29 + d.rework * 1.5
+		local planta = Vfx.suelo(s + d.dir * 22)
 		local llega = 0.35
 		E.pasillo(d.pos + d.dir * 3, planta - d.dir * 3, 0.4, 13, 2)
 		local guerra = Espiritu.llama("JefeGuerra", {

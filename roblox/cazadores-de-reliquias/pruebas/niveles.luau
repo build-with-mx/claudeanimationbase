@@ -147,13 +147,27 @@ revisar("Rework I pega 15% más; Rework II, 30% y un remate", n1 > n0 and math.a
 local h = Hab.Familias.Martillo.habilidades[2]
 local borde = h.radio + 1 + h.radio * 0.05 -- fuera del ataque normal, dentro del Rework I
 revisar("Con rework el área crece 10%", pegar("Martillo", 2, 0, borde) == 0 and pegar("Martillo", 2, 1, borde) > 0)
-local sin = {}
+local sin, atras, pasan = {}, {}, 0
+local visto
+M.lanzarEn(j, function() M.servicios.ReplicatedStorage.Remotos.Efecto.OnClientEvent:Connect(function(que, d) if que == "remate" then visto = d end end) end)
 for _, f in Hab.Orden do for i = 2, 4 do
 	local d = Hab.Familias[f].habilidades[i]
 	local lejos = if d.forma == "circulo" then 6 elseif d.forma == "cono" then 6 else math.min(20, d.alcance)
+	visto = nil
 	local _, g = pegar(f, i, 2, lejos)
 	if g < (d.golpes or 1) + 1 then table.insert(sin, `{f}{i}:{g}`) end
+	-- quien embiste pasa de largo: el vencido revienta donde está (atrás) y la figura sale frente a quien atacó, donde la ve
+	local yo, ahi, frente = raiz(j).Position.Z, base.Z - lejos, visto and visto.frente
+	if d.forma == "embestida" then
+		pasan += 1
+		if not (frente and yo < ahi and math.abs(visto.pos.Z - ahi) < 3 and frente.Z < yo - 3 and frente.Z > yo - 12) then
+			table.insert(atras, `{f}{i}: terminó a {math.floor(ahi - yo)} del vencido y su figura, a {if frente then math.floor(yo - frente.Z) else "?"}`)
+		end
+	elseif not visto or frente then
+		table.insert(atras, `{f}{i} no embiste`)
+	end
 end end
 revisar("Los 42 ataques especiales rematan con Rework II", #sin == 0, table.concat(sin, " "))
+revisar("Quien embiste ve su remate enfrente, aunque el vencido quede atrás", #atras == 0 and pasan == 11, `{pasan} embisten. {table.concat(atras, " · ")}`)
 Combate.quitar(blanco)
 fin()

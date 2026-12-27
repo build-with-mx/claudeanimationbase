@@ -358,18 +358,19 @@ function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boo
 		end)
 	end
 	task.wait(0.32)
-	local lugar, mide = s + dir, 33
+	local lugar, mide = Vfx.encuadra(s + dir, 33) -- que se vea hasta la empuñadura
 	local cae = 0.17
-	-- la espada de verdad cae de punta; si no puede (o acaba de salir en la luna), su dibujo o sólo el golpe
-	local si = not ya and Espiritu.arma("Espada", 36, true, {
-		dura = 1.7, color = LUMBRE, claro = CLARO,
+	local filo = (der * 0.24 - ARRIBA).Unit
+	-- la espada de verdad cae de punta y queda recostada; si no puede (o acaba de salir en la luna), su dibujo o sólo el golpe
+	local si = not ya and Espiritu.arma("Espada", mide * 1.12, false, {
+		dura = 1.7, color = LUMBRE, claro = ORO, grueso = 1.6,
 		arde = function(t: number): number
 			return if t < cae then 1 else math.max(0, 0.8 - (t - cae) / 0.3)
 		end,
 		donde = function(t: number): CFrame
 			local f = math.min(1, t / cae)
 			local rebota = if t > cae then 1.6 * math.sin(math.min(1, (t - cae) / 0.35) * math.pi) * (1 - math.min(1, (t - cae) / 0.35)) else 0
-			return CFrame.lookAlong(s + dir + ARRIBA * (36 * 0.7 + 60 * (1 - f * f) + rebota), -ARRIBA, der) -- de plano a la cámara
+			return CFrame.lookAlong(lugar - filo * (mide * 0.8 + 60 * (1 - f * f) + rebota), filo, der) -- de plano a la cámara
 		end,
 	})
 	if not si and not ya then

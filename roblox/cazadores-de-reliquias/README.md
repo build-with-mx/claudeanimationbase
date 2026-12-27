@@ -169,9 +169,11 @@ Lo pinta `modelos/mapa.py` con los datos del propio juego: si el terreno o un ca
 
 Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con su figura propia. El cuarto golpe seguido, el ataque 4 y el remate del Rework II son los más vistosos, y despertar una reliquia agrega cosas a sus cuatro ataques.
 
-**Con el ataque 4 sale alguien de verdad**, esculpido y del tamaño de un jefe, detrás de donde pegas y de frente a ti: oscurece, aparece hecho de luz, golpe y reventón. La cámara se voltea un poco hacia allá (se apaga con «Destellos», en Ajustes). Si el aparato va a tropezones salen menos figuras gigantes, y el ataque se dibuja con sus estampas.
+**Con el ataque 4 sale alguien de verdad**, esculpido y del tamaño de un jefe, detrás de donde pegas y de frente a ti: oscurece, aparece hecho de luz, golpe y reventón. La cámara se voltea un poco hacia allá y abre la vista para que quepa entero (se apaga con «Destellos», en Ajustes). Si el aparato va a tropezones salen menos figuras gigantes, y el ataque se dibuja con sus estampas.
 
 **Cada golpe que conecta revienta con el dibujo de su familia**, más grande si fue fuerte o si el que lo recibe es un jefe. Lo que avientan los enemigos se dibuja más chico que lo tuyo (`Vfx.talla`) y lo esculpido se achica al pasar junto a la cámara (`Vfx.llevar`): nada tapa la pantalla.
+
+**Quien embiste pasa de largo.** Por eso, cuando el Rework II remata una embestida, el vencido revienta donde quedó (a tu espalda) y la figura del remate sale frente a ti, donde sí la ves (`frente` en `Combate.ejecutar`).
 
 **Los enemigos chicos que pegan de cerca también tienen su dibujo**: el sablazo del saqueador, el puño del centinela, la mano vendada de la momia y el hacha en llamas del esqueleto. Aparece justo cuando duele (lo prueba `pruebas/chicos.luau`).
 
@@ -188,8 +190,8 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | Familia | Su figura | En los ataques |
 |---|---|---|
 | ⚔️ Espada | La espada gigante | Tajos de oro con cola de brasa; el cuarto son dos cortes en X que rajan el piso. Corte giratorio con aro de filos, Estocada con corona de hojas, Luna cortante. Remate: la espada cae y se clava |
-| 🔱 Lanza | La falange de luz | Puntas de oro y violeta; el Barrido y la Lluvia hacen brotar cercas y coronas de lanzas con banderines. Remate: la cerca se cierra y cae la lanza gigante |
-| 🔨 Martillo | El martillo del titán | Rompe el piso en losas con lava entre las grietas. Remate: el martillo del cielo |
+| 🔱 Lanza | La falange de luz | Puntas de oro y violeta; el Barrido y la Lluvia hacen brotar cercas y coronas de lanzas con banderines. Remate: la cerca se cierra y la lanza gigante brota del piso |
+| 🔨 Martillo | El martillo del titán | Rompe el piso en losas con lava entre las grietas. Remate: el martillo del titán, al rojo vivo |
 | 🌅 Alba | La Hoja alada | Tajos que son alas; un sol tallado en oro cuyo rayo barre el piso (con Rework II, dos soles). Remate: la Hoja del Alba con las alas abiertas |
 | 🏹 Arco de Ra | El arco gigante y el Ojo de Ra | En cada tiro se tensa un arco de luz; el cuarto lanza un halcón. En la Lluvia, el Ojo de Ra dispara desde el cielo. Remate: el halcón cae en picada |
 | 🌘 Guadaña | La segadora | Medias lunas violetas con calaveras y almas; en Luna negra aparece la segadora delante de la luna. Remate: siega de lado a lado |
@@ -411,7 +413,7 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 
 ## PvP
 
-- Ninguna reliquia le gana a todas: `Config.PvP.Parejo` corrige un poco lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Los números salen de cientos de duelos entre robots (`medir_duelos.py`).
+- Ninguna reliquia le gana a todas: `Config.PvP.Parejo` corrige un poco lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Son dos números por reliquia, hasta Legendario y en su forma final, porque los dones y el Rework II no le ayudan igual a todas; en medio cambia poco a poco (`Config.parejo`). Salen de cientos de duelos entre robots (`medir_duelos.py`): cada una gana de 40 a 60 de cada 100, tanto a nivel 30 como con todo al máximo.
 - Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).

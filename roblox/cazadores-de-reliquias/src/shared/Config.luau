@@ -64,12 +64,20 @@ Config.PvP = {
 	RepetirVictima = 180, -- vencer otra vez al mismo jugador antes de esto no da premio
 	EnCombate = 10, -- sin golpes este tiempo, la pelea terminó. Si antes sales del juego, cuenta como derrota
 	Exp = 60,
-	-- Para que ninguna reliquia le gane a todas: lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Sale de
-	-- cientos de duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
+	-- Para que ninguna reliquia le gane a todas: lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta), hasta el paso 4
+	-- y en su forma final; en medio va cambiando poco a poco. No es lo mismo porque el don entero no vale igual en una pelea de diez
+	-- segundos: con el Manantial todo se usa casi el doble, y lo último que prende la Brasa ya no alcanza a quemar. Sale de cientos de
+	-- duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
 	Parejo = {
-		Arco = 1.2, Guadana = 1.12, Fuego = 1.08, Maldicion = 1.05, Alba = 0.96, Hielo = 0.92, Lanza = 0.92, Rayo = 0.92, Martillo = 0.88,
-	} :: { [string]: number },
+		Espada = { 1, 0.99 }, Lanza = { 0.92, 0.88 }, Martillo = { 0.88, 0.82 }, Alba = { 0.96, 1.01 }, Arco = { 1.2, 1.4 }, Guadana = { 1.12, 1.41 },
+		Dragon = { 1, 0.83 }, Fuego = { 1.08, 1.24 }, Hielo = { 0.92, 0.82 }, Rayo = { 0.92, 0.92 }, Runas = { 1, 1.1 },
+		Maldicion = { 1.05, 0.88 }, Sombra = { 1, 1.07 }, Cosmos = { 1, 0.91 },
+	} :: { [string]: { number } },
 }
+function Config.parejo(familia: string, paso: number): number
+	local x = Config.PvP.Parejo[familia]
+	return if x then x[1] + (x[2] - x[1]) * math.clamp((paso - 4) / 5, 0, 1) else 1
+end
 
 -- Zonas (rectángulos vistos desde arriba)
 export type Zona = { nombre: string, x0: number, x1: number, z0: number, z1: number, clima: string }

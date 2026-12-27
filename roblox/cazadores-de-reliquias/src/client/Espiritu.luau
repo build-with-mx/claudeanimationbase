@@ -71,12 +71,13 @@ type Cuadro = (number, { BasePart }, { CFrame }) -> boolean
 
 -- ===== Lo que tienen todos =====
 -- La orilla y el baño de luz de su color, y un farol del lado de quien mira: el cielo se oscurece en estos ataques y a él se le tiene
--- que ver.
+-- que ver. Hasta recién encendido se le notan los cuadritos: si fuera pura luz, un gigante se vería como una mancha recortada.
+local BRASA = 0.34
 local function vestir(m: Model, op: Op, tam: number): (number, CFrame, { BasePart }, { CFrame }) -> ()
 	local luz = Instance.new("Highlight")
 	luz.DepthMode = Enum.HighlightDepthMode.Occluded
 	luz.FillColor, luz.OutlineColor = op.claro, op.claro
-	luz.FillTransparency, luz.OutlineTransparency = 0, 0
+	luz.FillTransparency, luz.OutlineTransparency = BRASA, 0
 	luz.Parent = m
 	local tono = op.color:Lerp(op.claro, 0.4)
 	local farol = Instance.new("PointLight")
@@ -87,7 +88,7 @@ local function vestir(m: Model, op: Op, tam: number): (number, CFrame, { BasePar
 	local crece = op.crece or 0
 	return function(t, centro, partes, cfs)
 		local nace = if op.arde then 1 - math.clamp(op.arde(t), 0, 1) else math.clamp((t - crece * 0.6 - 0.06) / 0.3, 0, 1)
-		luz.FillTransparency, luz.FillColor = 0.7 * nace, op.claro:Lerp(tono, math.max(nace, 0.35))
+		luz.FillTransparency, luz.FillColor = BRASA + (0.75 - BRASA) * nace, op.claro:Lerp(tono, math.max(nace, 0.35))
 		local camara = workspace.CurrentCamera
 		local hacia = if camara then camara.CFrame.Position - centro.Position else V(0, 1, 0)
 		table.insert(partes, lampara)

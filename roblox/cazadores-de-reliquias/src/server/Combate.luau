@@ -362,7 +362,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
 		ventaja = 1 + (ventaja - 1) * Config.PvP.PesoVentaja
-		parejo = Config.PvP.Dano * (if familia then Config.PvP.Parejo[familia] or 1 else 1)
+		parejo = Config.PvP.Dano * (if familia then Config.parejo(familia, golpe.rareza) else 1)
 	end
 	local dano = base * multiplica * fuerza * ventaja * parejo
 	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
@@ -575,7 +575,10 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			return
 		end
 		task.wait(0.35)
-		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice })
+		-- quien embiste ya pasó de largo y tiene al vencido a la espalda: ahí revienta, y su figura sale enfrente, donde la ve
+		local yo = if h.forma == "embestida" then a.posicion() else nil
+		local frente = if yo then Relieve.avanza(yo, direccion * math.min(9, Combate.despejado(yo, direccion, 9))) else nil
+		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice, frente = frente })
 		task.wait(0.15)
 		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do

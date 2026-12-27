@@ -5,6 +5,7 @@ local Cliente = script.Parent.Parent
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
+local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
 local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
@@ -147,8 +148,8 @@ Lanza.ataques = {
 		sacudir(0.6, s)
 		cerca(s, d.radio * 1.15, if d.rework > 1 then 9 else 7, 11 + d.rework * 0.6, 1.1, 0.025)
 	end,
-	-- Lluvia de lanzas: una lanza gigante por golpe. Las cuatro primeras caen alrededor del blanco, cada una de su lado, y se quedan
-	-- clavadas y encendidas como una corona; con el último golpe revientan en luz y cae en medio la mayor, la despierta.
+	-- Lluvia de lanzas: una lanza gigante por golpe. Las cuatro primeras, de luz violeta, caen alrededor del blanco, cada una de su lado, y se
+	-- quedan clavadas como una corona; con el último golpe revientan y cae en medio la mayor, la despierta, de oro.
 	function(d: Vfx.Datos)
 		local r, s = d.radio, Vfx.suelo(d.punto)
 		local ancho = alLado(d.dir)
@@ -168,9 +169,10 @@ Lanza.ataques = {
 			local p, fuera = Vfx.suelo(s + de), de.Unit
 			clavadas[n] = p
 			Vfx.clava("Lanza", p, 3 + d.rework * 0.12, fuera, {
-				grueso = 2.5, hondo = 0.03, ladeo = 0.32, queda = ultimo - (primero + (n - 1) * cada) + 0.05, alto = 46,
-				color = d.color2, velo = ORO, claro = 0.5,
+				grueso = 2.2, hondo = 0.03, ladeo = 0.32, queda = ultimo - (primero + (n - 1) * cada) + 0.05, alto = 46,
+				color = d.color2, velo = HONDO, claro = 0.45,
 				alLlegar = function()
+					E.golpe(p + ARRIBA * 6, 24 + d.rework * 2, 0.5, 3)
 					Vfx.chispas(p + ARRIBA, ARRIBA, 8, 60, 60, d.color, d.color2)
 					E.huella(p, r * 0.4, 1.6)
 					E.onda(s, r * (0.6 + n * 0.1), 0.4)
@@ -192,7 +194,7 @@ Lanza.ataques = {
 			Vfx.chispas(p + ARRIBA * 6, ARRIBA, 8, 70, 60, d.color, d.color2)
 			E.brasas(p + ARRIBA * 4, 5, 5, 1.2)
 		end
-		E.estalla(s + d.dir * 13 - ancho * 5 + ARRIBA * 3, r * 1.1, d.color, d.color2, 1.1) -- detrás de ella y del lado al que no se recuesta
+		E.estalla(s + d.dir * 13 - ancho * 5 + ARRIBA * 3, r * 1.35, d.color, d.color2, 1.1) -- detrás de ella y del lado al que no se recuesta
 		E.muralla(s + d.dir * 14, d.dir, r * 1.6, 22, 6 + d.rework, 1.5)
 		E.huella(s, r, 2.6)
 		E.onda(s, r * 1.5, 0.6)
@@ -234,7 +236,7 @@ function Lanza.cierre(d: Vfx.Datos)
 	end
 end
 
--- Remate: la cerca se cierra alrededor y, en medio, la gigante
+-- Remate: la cerca se cierra alrededor y, en medio, brota la gigante con la punta al cielo
 function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 2, 12, 2, -1)
@@ -242,9 +244,25 @@ function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: bool
 	task.spawn(cerca, s, 10.5, 7, 12, 1.9, 0.03)
 	task.wait(0.24)
 	local dura = 1.6
-	local lugar, mide = s, 32
-	if not ya then -- si la lluvia acaba de caer, sólo el golpe; si no, cae una lanza de verdad, gruesa, y queda clavada
-		Vfx.clava("Lanza", s, 3.6, (alLado(dir) * 0.9 - dir * 0.3).Unit, { grueso = 2.6, hondo = 0.03, ladeo = 0.24, queda = 1.1, alto = 60, color = c2, velo = VIOLETA, claro = 0.6 })
+	local lugar, mide = Vfx.encuadra(s, 32) -- que se le vea la punta
+	if not ya then -- si la lluvia acaba de caer, sólo el golpe; si no, sale una lanza de verdad, gruesa
+		local _, derecha = mirada()
+		local va, brota = (ARRIBA - derecha * 0.2).Unit, 0.13 -- recostada hacia el lado contrario del arma de quien ataca: no se enciman
+		local largo = mide / 0.62 -- lo demás queda bajo tierra
+		local si = Espiritu.arma("Lanza", largo, false, {
+			dura = dura, color = HONDO, claro = REAL, grueso = 2.7,
+			arde = function(t: number): number
+				return if t < brota then 1 else math.max(0, 0.8 - (t - brota) / 0.3)
+			end,
+			donde = function(t: number): CFrame
+				local f = math.min(1, t / brota)
+				local pasa = if t > brota then 1.8 * math.sin(math.min(1, (t - brota) / 0.3) * math.pi) else 0 -- se pasa tantito y regresa
+				return CFrame.lookAlong(lugar - derecha * 1.5 + va * (mide - largo * 0.66 - (mide + 5) * (1 - f) + pasa), va, derecha) -- de plano a la cámara
+			end,
+		})
+		if not si then
+			lugar, mide = E.figura("Gigante", s, 32, dura, { z = 2 })
+		end
 	end
 	task.wait(if ya then dura * 0.18 else 0.13)
 	E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.85, 0.8, -3)

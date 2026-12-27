@@ -172,7 +172,7 @@ Maldicion.ataques = {
 		sonido("retumbo", s, 0.8, 1)
 		local atras, alto = Vfx.encuadra(s + d.dir * r * 0.55 + ARRIBA * 0.4, r * 2.1 * (1 + d.rework * 0.05))
 		-- el Faraón sale de la arena detrás del blanco y azota el piso con las dos manos
-		local talla = 39 + d.rework * 2 -- es un busto: de menos se ve chico, y un poco enterrado se le ve la corona completa
+		local talla = 35 + d.rework * 1.5 -- es un busto: de menos se ve chico, y un poco enterrado se le ve la corona completa
 		local sale = 0.4
 		E.pasillo(d.pos + d.dir * 2, s, 0.6, 13, 1.9)
 		local faraon = Espiritu.llama("JefeFaraon", {

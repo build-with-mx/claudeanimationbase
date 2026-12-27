@@ -102,8 +102,8 @@ end
 
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
 -- entonces se dibuja un poco adelante, para que no le caiga encima y se vea. `cual`: de qué ataque viene; después del más fuerte su
--- figura ya salió, y no se vuelve a dibujar.
-function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?)
+-- figura ya salió, y no se vuelve a dibujar. `frente`: una embestida dejó atrás a quien venció; ése revienta y la figura sale aquí.
+function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?, frente: Vector3?)
 	local suyo = Poderes.de(familia)
 	if suyo then
 		local c1, c2 = colores(familia, rareza)
@@ -111,7 +111,10 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		Cine.impacto(suelo, c1)
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
 		Vfx.piso("FxOndas", suelo, 2, Config.Reliquia.RadioRemate, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
-		suyo.remate(if sobre then suelo + dir * 8 else suelo, c1, c2, dir, cual == 4)
+		if frente then
+			task.spawn(Ataques.explosion, familia, pos, 7, false)
+		end
+		suyo.remate(if frente then Vfx.suelo(frente) + ARRIBA * 0.6 elseif sobre then suelo + dir * 8 else suelo, c1, c2, dir, cual == 4)
 		sacudir(0.9, suelo)
 	end
 end

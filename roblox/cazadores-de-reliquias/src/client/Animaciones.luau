@@ -19,6 +19,7 @@ type Cuerpo = {
 	desde: { [string]: CFrame }, -- postura en la que estaba al empezar la animación actual (para mezclar)
 	extra: { [string]: CFrame }, base: { [string]: CFrame }, puesto: { [string]: CFrame },
 	guardia: { [string]: CFrame },
+	pesa: number, -- qué tanto se mece al caminar el brazo que carga: 1 = como siempre
 	combo: number, -- en qué golpe seguido va
 	alto: number, -- estatura del avatar (1 = normal)
 	giro: { [string]: Vector3 }, sube: Vector3, -- con qué giro viene cada articulación, y el cuerpo entero (ver Fluidez)
@@ -586,7 +587,7 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 	Espada = { RightShoulder = g(14, 0, 12), RightElbow = g(40), RightWrist = g(-26), LeftShoulder = g(-6, 0, -8), LeftElbow = g(22), Waist = g(0, -8) },
 	Alba = { RightShoulder = g(-14, 0, 16), RightElbow = g(18), RightWrist = g(-52), LeftElbow = g(14), Waist = g(2, -6) },
 	Lanza = { RightShoulder = g(20, 0, 14), RightElbow = g(66), LeftElbow = g(14), Waist = g(0, -6) },
-	Martillo = { RightShoulder = g(34, 0, 6), RightElbow = g(112), LeftShoulder = g(4, 0, -8), LeftElbow = g(20), Waist = g(0, 8) },
+	Martillo = { RightShoulder = g(-10, -26, 12), RightElbow = g(36), RightWrist = g(-20), LeftShoulder = g(8, 0, -10), LeftElbow = g(28), Waist = g(-4, -8), Neck = g(3, 6) }, -- bajo y a un lado: al hombro tapaba la pelea
 	Guadana = { RightShoulder = g(8, 0, 14), RightElbow = g(80), LeftElbow = g(12), Waist = g(0, -6), Neck = g(-4, 4) },
 	Arco = { RightShoulder = g(16, 0, 14), RightElbow = g(32), RightWrist = g(36), LeftElbow = g(20) },
 	Dragon = { RightShoulder = g(-26, 0, 20), RightElbow = g(8), RightWrist = g(-60), LeftShoulder = g(16, 0, 6), LeftElbow = g(46), Waist = g(-6, -14), Neck = g(2, 10) },
@@ -599,6 +600,10 @@ local GUARDIAS: { [string]: { [string]: CFrame } } = {
 	Sombra = { RightShoulder = g(12, 0, 30), RightElbow = g(46), RightWrist = g(-70), LeftShoulder = g(12, 0, -20), LeftElbow = g(78), Waist = g(-14, -12), Neck = g(12, 10) },
 	Cosmos = { RightShoulder = g(8, 0, 20), RightElbow = g(36), RightWrist = g(-40), LeftShoulder = g(28, 0, -8), LeftElbow = g(66), Waist = g(0, -10), Neck = g(2, 8) },
 }
+
+-- Lo pesado y lo largo casi no se mece al correr.
+local PESA: { [string]: number } = { Martillo = 0.25, Guadana = 0.5, Lanza = 0.5 }
+local CARGA: { [string]: boolean } = { RightShoulder = true, RightElbow = true, RightWrist = true }
 
 local cuerpos: { [Model]: Cuerpo } = {}
 
@@ -632,7 +637,7 @@ local function preparar(personaje: Model): Cuerpo
 	end
 	local c: Cuerpo = {
 		juntas = {}, revisar = 0, activa = nil, muerto = false, desde = {}, extra = {}, base = {}, puesto = {},
-		guardia = {}, combo = 1, alto = estatura(personaje),
+		guardia = {}, pesa = 1, combo = 1, alto = estatura(personaje),
 		giro = {}, sube = Vector3.zero, andar = Fluidez.nuevo(), pelea = -math.huge, lejos = false,
 	}
 	buscarJuntas(personaje, c)
@@ -741,6 +746,7 @@ function Animaciones.guardia(personaje: Model, familia: string?, esPoder: boolea
 		return
 	end
 	c.guardia = (if familia then GUARDIAS[familia] else nil) or {}
+	c.pesa = (if familia then PESA[familia] else nil) or 1
 	if not c.activa then
 		if familia then
 			empezar(c, POSES[if esPoder then "Convocar" else "Desenvainar"], 0, 0, false, false)
@@ -838,7 +844,7 @@ local function mover(c: Cuerpo, raiz: BasePart?, ahora: number, dt: number, paso
 			local puesto = c.puesto[nombre]
 			local base = if puesto and actual:FuzzyEq(puesto, 1e-4) then c.base[nombre] else actual
 			c.base[nombre] = base
-			local nuevo = extra * base
+			local nuevo = extra * (if c.pesa < 1 and CARGA[nombre] then NADA:Lerp(base, c.pesa) else base)
 			c.puesto[nombre] = nuevo
 			junta.Transform = nuevo
 		else

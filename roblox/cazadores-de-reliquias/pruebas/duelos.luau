@@ -198,8 +198,18 @@ local function duelo(vez)
 	return if b.cayo then 1 else 2, dura, hum(gano.j).Health / hum(gano.j).MaxHealth
 end
 
-for _, x in PAREJAS do
+-- Que no quede nada de la pelea anterior: con un golpe reciente, o todavía ardiendo, el juego no deja cambiar de arma.
+local function separa()
+	teletransportar(a.j, CENTRO.X + 34, CENTRO.Z)
+	teletransportar(b.j, CENTRO.X - 34, CENTRO.Z)
+	M.avanzar(3)
+	for _, y in { a, b } do y.e.entidad.arde = 0 end
+	M.avanzar(0.6)
+end
+
+for k, x in PAREJAS do
 	local uno, dos = table.unpack(string.split(x, "-"))
+	if k > 1 then separa() end
 	trae(a, uno) trae(b, dos)
 	M.avanzar(1)
 	local terminaron, segundos = 0, 0

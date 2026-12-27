@@ -160,7 +160,7 @@ Rayo.ataques = {
 		cae(q + d.dir * 4, 30, d.radio / 6, 0.55)
 		E.golpe(q + ARRIBA * 4, 15 + d.rework * 2, 0.6, -0.5)
 		E.bocanadas(q + ARRIBA * 2, ARRIBA, 4, 26, 80, 3.6, 0.7)
-		E.quedan(q, d.radio * 1.2, 4 + d.rework, 1)
+		E.quedan(q, d.radio * 1.2, 4, 1)
 		sacudir(0.4, q)
 	end,
 	-- Tormenta: anochece, el frente de nubes se cierra y descarga cuatro veces alrededor; el último rayo, enorme, al centro

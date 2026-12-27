@@ -276,17 +276,18 @@ end
 
 -- ===== Zoom =====
 local zoom, zoomMeta = 0, 0
--- Sólo para quien ataca: la cámara se acerca mientras carga y se abre de golpe al soltar.
+local ABIERTA = 13 -- grados de más mientras hay un gigante en pantalla (ver Cine.enfoca): si no, se le corta la cabeza
+-- Sólo para quien ataca: la cámara se acerca mientras carga (menos en el más fuerte: ahí se abre) y al soltar da un tirón hacia atrás.
 function Cine.cargar(propio: boolean, color: Color3, retraso: number, fuerte: boolean)
 	if not propio then
 		return
 	end
-	if retraso > 0.3 then
-		zoomMeta = if fuerte then -9 else -4
+	if retraso > 0.3 and not fuerte then
+		zoomMeta = -4
 	end
 	task.delay(retraso, function()
 		zoomMeta = 0
-		zoom = if fuerte then 11 else 5
+		zoom = math.max(zoom, if fuerte then ABIERTA + 5 else 5)
 		if fuerte then
 			Cine.lineas(color, 0.35)
 		end
@@ -301,7 +302,7 @@ function Cine.tiron(grados: number)
 end
 
 -- ===== Mirada =====
--- En su ataque más fuerte, la cámara de quien ataca voltea un poco hacia donde cae, para que se vea entero, y luego regresa sola.
+-- En su ataque más fuerte, la cámara de quien ataca voltea un poco hacia donde cae y se abre, para que se vea entero, y luego regresa sola.
 -- La cámara de Roblox lee cada cuadro hacia dónde estaba viendo: por eso el giro se quita antes de que ella se mueva y se vuelve a
 -- poner después; si no, se iría sumando.
 local miraA: Vector3?, miraHasta = nil, 0
@@ -611,9 +612,10 @@ function Cine.iniciar()
 					p.LocalTransparencyModifier = 0
 				end
 			end
-		elseif zoom ~= 0 or zoomMeta ~= 0 then
-			zoom += (zoomMeta - zoom) * (1 - math.exp(-9 * dt))
-			if zoomMeta == 0 and math.abs(zoom) < 0.05 then
+		elseif zoom ~= 0 or zoomMeta ~= 0 or miraA then
+			local meta = if miraA and os.clock() < miraHasta then ABIERTA else zoomMeta
+			zoom += (meta - zoom) * (1 - math.exp(-(if zoom > meta then 5 else 9) * dt)) -- se abre rápido y se cierra despacio
+			if meta == 0 and math.abs(zoom) < 0.05 then
 				zoom = 0
 			end
 			cam.FieldOfView = 70 + zoom

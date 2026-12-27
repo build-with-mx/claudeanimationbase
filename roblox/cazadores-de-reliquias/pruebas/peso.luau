@@ -102,6 +102,15 @@ for _, familia in if D.familia then string.split(D.familia, ",") else Hab.Orden 
 					M.modulo("Players/Ana/PlayerScripts/Efectos").remate(familia, 5, raiz(j).Position + v3(14, 0, 0), v3(1, 0, 0))
 				end)
 			end, 2, true)
+			if f.habilidades[2].forma == "embestida" or f.habilidades[3].forma == "embestida" then -- pasó de largo: el vencido revienta atrás y la figura sale enfrente
+				M.avanzar(0.5)
+				mide(`{familia} remate tras embestir`, function()
+					M.lanzarEn(j, function()
+						local yo = raiz(j).Position
+						M.modulo("Players/Ana/PlayerScripts/Efectos").remate(familia, 5, yo - v3(20, 0, 0), v3(1, 0, 0), nil, 3, yo + v3(9, 0, 0))
+					end)
+				end, 2, true)
+			end
 		end
 	end
 end

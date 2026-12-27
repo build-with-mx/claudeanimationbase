@@ -60,10 +60,19 @@ local function dano(arma, elemento)
 		return r
 	end)()
 end
-local Parejo, Familias = M.modulo("ReplicatedStorage/Compartido/Config").PvP.Parejo, M.modulo("ReplicatedStorage/Compartido/Habilidades").Familias
+local ConfigP, Familias = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Habilidades").Familias
+local Parejo = ConfigP.PvP.Parejo
 local bien, trae = true, Parejo.Fuego
-for familia, x in Parejo do bien = bien and Familias[familia] ~= nil and x >= 0.85 and x <= 1.25 end
-revisar("Lo que empareja a las reliquias es poquito y todas existen", bien)
+for familia, x in Parejo do
+	bien = bien and Familias[familia] ~= nil and #x == 2 and math.min(x[1], x[2]) >= 0.8 and math.max(x[1], x[2]) <= 1.45
+	bien = bien and ConfigP.parejo(familia, 1) == x[1] and ConfigP.parejo(familia, 4) == x[1] and math.abs(ConfigP.parejo(familia, 9) - x[2]) < 1e-9
+	for paso = 5, 9 do -- va de uno a otro sin brincos: subir de categoría nunca te deja pegando menos
+		local antes, luego = ConfigP.parejo(familia, paso - 1) * (1 + (M.modulo("ReplicatedStorage/Compartido/Botin").de(familia, paso - 1).dano - 1) * ConfigP.PvP.PesoRareza),
+			ConfigP.parejo(familia, paso) * (1 + (M.modulo("ReplicatedStorage/Compartido/Botin").de(familia, paso).dano - 1) * ConfigP.PvP.PesoRareza)
+		bien = bien and luego > antes
+	end
+end
+revisar("Lo que empareja a las reliquias es poquito, todas existen y subir de categoría siempre pega más", bien)
 Parejo.Fuego = nil -- los números de abajo, sin ese ajuste
 local n, v, d = dano("Fuego", "Fuego"), dano("Fuego", "Hielo"), dano("Fuego", "Sombra")
 revisar("Fuego: contra fuego / hielo / sombra (entre jugadores la ventaja cuenta la mitad)", n == 20 and v == 23 and d == 18, `{n} / {v} / {d}`)
@@ -84,7 +93,7 @@ local function alEnemigo(tipo)
 end
 revisar("…y contra un enemigo de hielo cuenta completa", alEnemigo("Espiritu") == 52, alEnemigo("Espiritu"))
 local sinAjuste = alEnemigo()
-Parejo.Fuego = 1.2
+Parejo.Fuego = { 1.2, 1 }
 revisar("Lo que empareja a las reliquias cuenta entre jugadores…", dano("Fuego", "Fuego") == 24, dano("Fuego", "Fuego"))
 revisar("…y contra los enemigos no", sinAjuste and alEnemigo() == sinAjuste, sinAjuste)
 Parejo.Fuego = trae

@@ -11,7 +11,8 @@ local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BRASA, ORO, ROJO = Color3.fromRGB(255, 96, 22), Color3.fromRGB(255, 196, 84), Color3.fromRGB(206, 52, 16)
-local NOCHE, CLARO = Color3.fromRGB(168, 156, 214), Color3.fromRGB(255, 232, 178)
+local NOCHE = Color3.fromRGB(168, 156, 214)
+local VIVO = Color3.fromRGB(255, 150, 44) -- el martillo gigante, al rojo vivo: con luz clara su piedra parecía madera
 local TIERRA = Vfx.TIERRA
 local ROCAS = { "Roca1", "Roca2", "Roca3" }
 local BRILLO = 1.1
@@ -40,6 +41,34 @@ local function titan(s: Vector3, alto: number, t: number, z: number): (Vector3, 
 	Vfx.halo(lugar + ARRIBA * mide * 0.3, mide * 1.5, BRASA, t * 0.6, 1.2)
 	Vfx.dibujo("EstMartilloTitan", lugar, mide, t, { pie = true, z = z, brillo = BRILLO })
 	return lugar, mide
+end
+-- El de verdad, al rojo vivo, que alguien invisible deja caer en `s`: su puño queda hacia `costado`, en alto y un poco al fondo, para que se
+-- le vean el mango y dos caras de la cabeza (de perfil y acostado parecía una caja). `largo` = del puño a la cabeza; `tarda` = cuándo pega.
+local QUEDA = math.rad(26) -- lo que sube el mango, ya clavado
+local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number, despierta: boolean, tarda: number, dura: number): boolean
+	local lado = (costado + dir * 0.5).Unit
+	local puno = s + (lado * (0.2 + 0.74 * math.cos(QUEDA)) + ARRIBA * (0.17 + 0.74 * math.sin(QUEDA))) * largo -- del puño a la cabeza hay 0.74
+	local function empuna(f: number): CFrame -- 0 = en alto, 1 = clavado en el piso
+		local a = math.rad(116) - (QUEDA + math.rad(116)) * f
+		return CFrame.lookAlong(puno, ARRIBA * math.sin(a) - lado * math.cos(a), lado * math.sin(a) + ARRIBA * math.cos(a))
+	end
+	local sube, baja = tarda - 0.3, 0.3
+	return Espiritu.arma("Martillo", largo * 1.15, despierta, {
+		dura = dura, color = ROJO, claro = VIVO, crece = math.min(0.3, tarda * 0.6),
+		arde = function(t: number): number -- al rojo vivo todo el tiempo; al pegar, un fogonazo
+			return if t < tarda then 0.85 - 0.35 * math.min(1, t / tarda) else math.max(0.5, 1 - (t - tarda) / 0.4)
+		end,
+		donde = function(t: number): CFrame
+			if t < sube then
+				return empuna(0.12 - 0.16 * math.sin(t / sube * math.pi / 2)) -- lo levanta un poco más
+			elseif t < tarda then
+				local f = (t - sube) / baja
+				return empuna(-0.04 + 1.04 * f * f * f)
+			end
+			local f = math.min(1, (t - tarda) / 0.4)
+			return empuna(1 - 0.035 * math.sin(f * math.pi) * (1 - f)) -- rebota apenas
+		end,
+	})
 end
 -- Corona de picos de roca: salen uno tras otro, alternando el racimo alto y el bajo.
 local function corona(s: Vector3, radio: number, n: number, alto: number, t: number, giro: number, parte: number)
@@ -151,34 +180,8 @@ Martillo.ataques = {
 		sonido("ascenso", s, 0.8, 0.7)
 		local costado = alLado(d.dir) * (if azar:NextNumber() < 0.5 then 1 else -1)
 		local largo = (37 + d.rework * 3) * k -- del puño a la cabeza
-		-- El titán no se ve: su puño está a un lado del blanco. `f`: 0 = en alto, 1 = clavado en el piso.
-		local function empuna(lado: Vector3, f: number): CFrame
-			local a = math.rad(112 - 116 * f)
-			local va = -lado * math.cos(a) + ARRIBA * math.sin(a)
-			local lomo = lado * math.sin(a) + ARRIBA * math.cos(a)
-			return CFrame.lookAlong(s + lado * largo * 0.96 + ARRIBA * largo * 0.13, va, lomo)
-		end
-		local function blande(lado: Vector3, tarda: number, dura: number): boolean -- `tarda`: cuándo pega
-			local sube, cae = tarda - 0.3, 0.3
-			return Espiritu.arma("Martillo", largo * 1.15, d.rework > 0, {
-				dura = dura, color = BRASA, claro = CLARO, crece = 0.3,
-				arde = function(t: number): number
-					return if t < tarda then 0.85 - 0.6 * math.min(1, t / tarda) else 1 - (t - tarda) / 0.25
-				end,
-				donde = function(t: number): CFrame
-					if t < sube then
-						return empuna(lado, 0.12 - 0.16 * math.sin(t / sube * math.pi / 2)) -- lo levanta un poco más
-					elseif t < tarda then
-						local f = (t - sube) / cae
-						return empuna(lado, -0.04 + 1.04 * f * f * f)
-					end
-					local f = math.min(1, (t - tarda) / 0.4)
-					return empuna(lado, 1 - 0.035 * math.sin(f * math.pi) * (1 - f)) -- rebota apenas
-				end,
-			})
-		end
 		task.wait(0.1)
-		local si = blande(costado, 0.8, 2.6)
+		local si = blande(s, d.dir, costado, largo, d.rework > 0, 0.8, 2.6)
 		Vfx.halo(s + costado * largo * 0.9 + ARRIBA * largo, 30 * k, BRASA, 0.7, 1.4)
 		sonido("golpazo", s, 1.5, 0.5)
 		if not si then
@@ -207,7 +210,7 @@ Martillo.ataques = {
 			E.bocanadas(s + V(math.cos(i * 1.57), 0.2, math.sin(i * 1.57)) * r * 0.6, ARRIBA, 2, 20, 70, 4, 0.9)
 		end
 		if d.rework > 0 then -- despierta: el piso da otro tumbo; con el Rework II cae también el de la otra mano
-			if d.rework > 1 and si and blande(-costado, 0.45, 1.8) then
+			if d.rework > 1 and si and blande(s, d.dir, -costado, largo, true, 0.45, 1.8) then
 				task.wait(0.45)
 				E.golpe(s + ARRIBA * 8 * k, 26 * k, 0.8, -4)
 				cascajo(s, 10, r)
@@ -255,10 +258,12 @@ function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: b
 	if ya then
 		E.golpe(s + ARRIBA * 9, 28, 0.8, -3)
 	else
-		local dura = 1.7
-		local lugar, mide = titan(s, 30, dura, 1)
-		task.wait(dura * 0.2)
-		E.golpe(lugar + ARRIBA * mide * 0.2, mide * 0.9, 0.8, -3)
+		local lugar, mide = Vfx.encuadra(s, 30) -- tan grande como quepa en la pantalla, con el mango del lado contrario al arma de quien ataca
+		if not blande(s, dir, -alLado(dir), mide * 1.3, false, 0.34, 1.7) then
+			lugar, mide = titan(s, 30, 1.7, 1)
+		end
+		task.wait(0.34)
+		E.golpe(lugar + dir * 4 + ARRIBA * mide * 0.3, mide, 0.8, -3)
 	end
 	E.huella(s, 11, 2.6)
 	E.onda(s, 16, 0.6)

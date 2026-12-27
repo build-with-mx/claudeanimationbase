@@ -156,8 +156,8 @@ Sombra.ataques = {
 		Vfx.junta(pie + ARRIBA * 8, r * 0.9, 8, LILA, 0.7)
 		Vfx.alumbra(s + ARRIBA * 12, 56, PENUMBRA, 4, 2.3)
 		-- el Señor de la Guerra se planta enfrente, bajo el sol negro, y barre el círculo con el mandoble
-		local alto = 32 + d.rework * 2
-		local planta = Vfx.suelo(s + d.dir * 21)
+		local alto = 29 + d.rework * 1.5
+		local planta = Vfx.suelo(s + d.dir * 22)
 		local llega = 0.35
 		E.pasillo(d.pos + d.dir * 3, planta - d.dir * 3, 0.4, 13, 2)
 		local guerra = Espiritu.llama("JefeGuerra", {

@@ -12,11 +12,11 @@ local J = M.modulo("ServerScriptService/Juego/Jugadores")
 for _, x in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do x.alerta = 0 end -- que nadie se meta
 local X, Z = 118, 70 -- un prado sin nadie cerca
 
--- Las familias que llaman a alguien
+-- Las familias que llaman a alguien con el ataque 4 (la Lanza clava sus gigantes con Vfx.clava: a su espíritu lo guarda para el remate)
 local suyas = {}
 for _, familia in Hab.Orden do
 	local texto = fuente("StarterPlayer/StarterPlayerScripts/Poderes/" .. familia).fuente
-	if texto:find("Espiritu%.[la]") and (not D.familia or table.find(string.split(D.familia, ","), familia)) then table.insert(suyas, familia) end
+	if familia ~= "Lanza" and texto:find("Espiritu%.[la]") and (not D.familia or table.find(string.split(D.familia, ","), familia)) then table.insert(suyas, familia) end
 end
 revisar("Hay reliquias con espíritu", #suyas > 0, table.concat(suyas, " "))
 

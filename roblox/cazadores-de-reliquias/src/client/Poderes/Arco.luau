@@ -30,9 +30,18 @@ local function aro(p: Vector3, tam: number, t: number, cabe: number?)
 	Vfx.dibujo("EstArcoAro", p, tam, t, { z = 0.4, cabe = cabe or 0.4, brillo = BRILLO })
 end
 -- El arco de luz gigante, tendido delante de quien dispara: tensado, suelta a los 0.15 s, salta hacia arriba (así no tapa a quien le pega) y
--- se deshoja.
-local function arcoDeLuz(d: Vfx.Datos, ancho: number)
+-- se deshoja. `abre`: en vez de saltar se abre hacia los lados y se apaga: la orilla de la pantalla nunca lo corta.
+local function arcoDeLuz(d: Vfx.Datos, ancho: number, abre: boolean?)
 	local nace = os.clock()
+	if abre then
+		Vfx.dibujo("EstArcoLuz", d.pos, ancho, 0.62, {
+			z = 0.3, cabe = 2.4, brillo = BRILLO, ritmo = 1, cae = -d.dir, crece = { 1, 1, 1, 1.12, 1.4, 1.65, 1.8 }, alfa = { 0, 0, 0, 0.25, 0.6, 0.85, 1 },
+			sigue = function()
+				return boca(d, 3.5) + ARRIBA * 2.2
+			end,
+		})
+		return
+	end
 	Vfx.dibujo("EstArcoLuz", d.pos, ancho, 0.8, { z = 0.3, cabe = 1.5, brillo = BRILLO, ritmo = 1, cae = -d.dir, sigue = function()
 		local f = math.clamp((os.clock() - nace - 0.16) / 0.14, 0, 1)
 		return boca(d, 3.5) + ARRIBA * (2.2 + ancho * 0.34 * f * (2 - f))
@@ -68,19 +77,21 @@ Arco.ataques = {
 		sonido("soplo", d.pos, 1.8, 0.7)
 		sonido("filo", d.pos, 1.8 + d.combo * 0.06, 0.4)
 	end,
-	-- Flecha perforante: se tensa, una raya avisa y pasa un taladro de luz que deja aros por todo el camino
+	-- Flecha perforante: se tensa, una raya avisa y pasa un taladro de luz que abre un túnel de aros hasta su blanco; ahí revienta el sol, y
+	-- ella sigue de largo
 	function(d: Vfx.Datos)
 		local largo = if d.largo > 1 then d.largo else d.alcance
 		local de, a = boca(d, 2.5), boca(d, 0) + d.dir * largo
+		local hasta = math.clamp((d.punto - de):Dot(d.dir), 9, math.max(9, largo - 2)) -- a qué distancia está a quien le apunta
+		local blanco = de + d.dir * hasta
 		E.aura(d, 8.5, 0.5)
 		Vfx.raya("FxCintaFilo", de, a, 0.7, d.color2, 0.34, { entra = 0.2, brillo = 1.6, w0 = 0.6 })
 		Vfx.junta(de, 7, 7, d.color, 0.26)
 		sonido("succion", d.pos, 1.7, 0.7)
 		task.wait(0.15)
-		arcoDeLuz(d, 23 + d.rework) -- el arco grande se tensa y suelta justo cuando sale el taladro
+		arcoDeLuz(d, 23 + d.rework, true) -- el arco grande se tensa y suelta justo cuando sale el taladro
 		task.wait(0.15)
-		local t = 0.22
-		aro(de + d.dir * 6 + ARRIBA * 1.5, 13 + d.rework, 0.45, 0.6)
+		local t = 0.3
 		vuela("EstArcoTaladro", de + d.dir * 4 + ARRIBA, a, 27 + d.rework * 2, t, 0.95)
 		-- el taladro de verdad va dentro de la luz, y al final queda clavada la flecha
 		local va = CFrame.lookAt(de + d.dir * 4 + ARRIBA, a + ARRIBA)
@@ -104,11 +115,24 @@ Arco.ataques = {
 					plumas(q - lado * k * 2, -lado * k + ARRIBA * 0.7, 1, 22, 2.4)
 				end
 				E.huella(Vfx.suelo(q) + lado * k * 1.5, d.radio * 0.8, 1.2)
-				if i == n // 2 then -- un solo aro más, a medio camino
-					aro(q, d.radio * 2.8 + d.rework, 0.5, 0.5)
-				end
 			end)
 		end
+		for i = 1, 3 do -- el túnel: aros cada vez más grandes hasta el blanco
+			task.delay(t * hasta / largo * i / 3, aro, de + d.dir * hasta * i / 3 + ARRIBA, 8 + i * 4 + d.rework, 0.4 + i * 0.05, 0.8)
+		end
+		task.delay(t * hasta / largo, function() -- le da
+			local s = Vfx.suelo(blanco)
+			Vfx.halo(blanco + ARRIBA * 2, 26, AMBAR, 0.35, 1.3)
+			E.golpe(blanco + ARRIBA * 3, 19 + d.rework * 1.5, 0.6, -2)
+			E.onda(s, 11 + d.rework, 0.45)
+			E.huella(s, 7 + d.rework * 0.5, 1.8)
+			for i = -1, 1, 2 do
+				E.brote(s + lado * i * 7 + d.dir * 2, 10 + d.rework, 0.9, 0.5)
+				plumas(blanco + ARRIBA * 2, lado * i + ARRIBA, 2 + d.rework, 26, 3)
+			end
+			sonido("explosion", blanco, 1.5, 0.6)
+			sacudir(0.35, blanco)
+		end)
 		task.delay(t, function()
 			Vfx.chispas(a, d.dir, 10, 60, 50, d.color2, d.color)
 			if d.rework > 1 then

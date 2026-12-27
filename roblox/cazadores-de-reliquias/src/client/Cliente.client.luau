@@ -1029,7 +1029,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	practica = Practicas.cuenta,
 	remate = function(d)
-		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual)
+		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual, d.frente)
 	end,
 	despertar = function(d)
 		local quien = personajeDe(d.quien)
