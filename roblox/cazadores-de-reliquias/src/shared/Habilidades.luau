@@ -96,7 +96,7 @@ Habilidades.Familias = {
 		tope = 7, forma = "Ojo de Ra",
 		fuerteContra = "Alba", debilContra = "Guadana",
 		habilidades = {
-			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 11, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 145, texto = "La única arma que pega de lejos" },
+			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 11, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 180, texto = "La única arma que pega de lejos" },
 			{ nombre = "Flecha perforante", icono = "🎯", forma = "linea", dano = 25, energia = 22, espera = 8, alcance = 80, radio = 3.5, pose = "Disparar", retraso = 0.32, efecto = "lento", duracion = 1.2, texto = "Atraviesa a todos los que estén en fila" },
 			{ nombre = "Vuelo del halcón", icono = "🦅", forma = "embestida", dano = 20, energia = 18, espera = 7, alcance = 34, radio = 7, pose = "Salto", efecto = "empujar", texto = "Saltas con alas de oro y apartas a los rivales" },
 			{ nombre = "Lluvia de Ra", icono = "☀️", forma = "area", dano = 8, energia = 38, espera = 14, alcance = 75, radio = 15, pose = "Alzar", retraso = 0.6, golpes = 6, intervalo = 0.22, efecto = "quemar", duracion = 2, texto = "El sol dispara sus flechas donde apuntas" },
@@ -281,6 +281,12 @@ end
 function Habilidades.colorDe(info: Config.InfoEnemigo): Color3?
 	local f = if info.elemento then Habilidades.Familias[info.elemento] else nil
 	return info.color or (if f then f.color else nil)
+end
+
+-- Qué tan cerca de alguien tiene que pasar lo que vuela para reventar: lo chico, a lo que mide su chispazo; lo grande (una luna, un dragón
+-- entero), a la mitad de lo que mide su explosión. En la pantalla se ve todavía más ancho: si te lo dibujan encima, te da.
+function Habilidades.roza(h: Habilidad): number
+	return if h.radio > 4 then h.radio * 0.5 else h.radio
 end
 
 -- 1 = normal, >1 = ventaja, <1 = desventaja

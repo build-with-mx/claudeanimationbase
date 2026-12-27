@@ -54,7 +54,7 @@ Hay **un solo grupo de botones**: el de lo que llevas en la mano, sea arma o pod
 
 Todo se ajusta en `Config` (`Combo`, `Esquivar`, `SaltoAire`, `PasoVeloz`). Lo prueban `pruebas/movimiento.luau` y `pruebas/trepar.luau`.
 
-La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo). En celular y con mando se apunta solo al rival más conveniente (el que esté cerca y hacia donde miras tú o la cámara; una flecha lo señala); si tocas a uno, el golpe va para él. Con la **mirada fija** tu personaje ve siempre hacia donde apunta la cámara, camines hacia donde camines, y los ataques salen hacia el centro de la pantalla. En celular se juega con la pantalla acostada.
+La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo). En celular y con mando se apunta solo al rival más conveniente (el que esté cerca y hacia donde miras tú o la cámara; una flecha lo señala); si tocas a uno, el golpe va para él. Lo que se lanza de lejos se adelanta solo: va adonde el rival **va a estar**, no a donde estaba (cuenta lo que tarda en salir, lo que tarda en llegar y el retraso de la conexión); quien cambia de rumbo o esquiva, se salva. Con la **mirada fija** tu personaje ve siempre hacia donde apunta la cámara, camines hacia donde camines, y los ataques salen hacia el centro de la pantalla. En celular se juega con la pantalla acostada.
 
 En pantallas angostas (menos de 1024 px, como los celulares) la barra de Roblox sólo enseña 3 casillas; las demás cosas siguen en su inventario. Por eso ahí los objetos van en una bolsa, un solo botón chico, y las armas se equipan también desde el menú: la que elijas pasa a la casilla 1 y ahí se queda, para ir y venir entre ella y tu poder. En PC cada tecla conserva su arma (lo prueba `pruebas/casillas.luau`). Si aprietas Shift 5 veces seguidas, Windows abre una ventana suya: para eso está la G.
 
@@ -132,7 +132,7 @@ Aquí pelearon unos gigantes y dejaron todo clavado: se entra por debajo de dos 
 - Un **río de lava** rodea el coliseo. Se cruza por dos puentes de piedra, por la espada que cayó de plano o brincando de costra en costra. También se puede atravesar corriendo, pero quema 6 % de tu vida por segundo (12 como mínimo): entre más vida, más duele, para que nadie viva ahí adentro.
 - Los **dos fortines** (rojo al oeste, azul al este) tienen torre, muralla y cofre infernal. Todo lugar tiene dos salidas o más, para que nadie quede encerrado, y nadie puede subirse a donde los demás no llegan.
 - El terreno se decide en `modelos/roja.py`, que lo escribe en `src/shared/RojaDatos.luau`. `src/server/EscenarioRoja.luau` pone lo que choca, `src/server/Lava.luau` lo que quema, `src/client/Roja.luau` lo que sólo se ve y `src/client/Mosaicos.luau` mueve la lava (cuatro dibujos que se turnan sobre una pieza que alumbra sola); la de la fortaleza del Señor de la Guerra es la misma, y así se mueven también el agua y las cascadas del templo.
-- En celulares y tabletas, lo chico (pasto, piedritas, orillas) sólo está puesto alrededor de ti; se guarda cuando te alejas y vuelve antes de que llegues.
+- En celulares y tabletas, lo chico (pasto, piedritas, orillas) sólo está puesto alrededor de ti; se guarda cuando te alejas y vuelve antes de que llegues. Las **sombras**, igual: las hace lo que tienes cerca (lo altísimo, desde más lejos), porque en un celular de verdad costaban tanto como dibujar todo lo demás.
 
 La prueban `pruebas/relieve.luau` (parte `roja`), `pruebas/pvp.luau` y `pruebas/lugares.luau`.
 
@@ -202,7 +202,7 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | 🌑 Eclipse | El sol negro con ojo | Espinas, tentáculos y el eclipse que abre su ojo. Remate: dos manos de sombra |
 | 🌌 Cosmos | La galaxia | Noche estrellada, Saturno y una galaxia que se vuelve agujero negro y luego supernova |
 
-Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%): espada > lanza > martillo > espada; alba > guadaña > arco > alba; fuego > hielo > guardián > rayo > faraón > eclipse > fuego. Los de pase no tienen ventajas ni debilidades.
+Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%; entre jugadores, la mitad: se nota, pero no decide la pelea): espada > lanza > martillo > espada; alba > guadaña > arco > alba; fuego > hielo > guardián > rayo > faraón > eclipse > fuego. Los de pase no tienen ventajas ni debilidades.
 
 ### Cada una con su tope: categorías por tipo y formas finales
 
@@ -411,6 +411,7 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 
 ## PvP
 
+- Ninguna reliquia le gana a todas: `Config.PvP.Parejo` corrige un poco lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Los números salen de cientos de duelos entre robots (`medir_duelos.py`).
 - Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
@@ -547,6 +548,8 @@ Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asisten
 
 - **Trampas**: el servidor no le cree nada al aparato de nadie. Revisa cada petición (que sea lo que dice ser, que no traiga números imposibles, que esté en el lugar correcto, que alcance el dinero y que no venga antes de tiempo). Quien ponga su cuerpo en una posición imposible, para que nadie le pegue, cae y reaparece en el refugio. Lo prueba `pruebas/trampas.luau`: miles de peticiones mal hechas, compras desde lejos y ráfagas de ataques.
 - **Pegar sin estar ahí**: un golpe sólo cuenta si llevas medio segundo cerca de donde pegas; aparecer junto a alguien, golpear y regresar no sirve. Tampoco se cobra el premio de un jefe sin pelear de verdad, ni dos veces a la misma víctima. Lo prueba `pruebas/huecos.luau`, junto con las campanas del Dragón y los dedos y el gatillo que se estorbaban.
+- **Puntería**: a quien corre derecho a 30 studs le atinan la flecha, la brasa y la piedra; a quien esquiva, no. Lo grande que vuela (bola de fuego, media luna, orbe, dragón) revienta si pasa junto a alguien, no sólo si le da con el centro. Lo prueba `pruebas/punteria.luau`.
+- **Conexión lenta**: cada quien ve los golpes un instante tarde, y lo que hace llega otro instante tarde al servidor. Por eso a cada jugador se le revisa cuando ya llegó lo que hizo al verlo: si en tu pantalla ya te habías salido del círculo, te salvaste, sea de un jefe o de un enemigo chico. Lo prueban `pruebas/guardian.luau` y `pruebas/chicos.luau`. Con `--dato ping=0.15` cualquier prueba corre como por internet: los mensajes tardan y cada pantalla ve a los demás donde estaban hace un momento.
 - **Compras**: nada se cobra dos veces por un toque de más, ni se cobra por algo que no cambia nada. Lo prueba `pruebas/compras.luau`.
 - **Fallas**: si algo se descompone con un jugador, un enemigo, un proyectil o un efecto, los demás siguen como si nada (`src/shared/Firme.luau`). Lo prueba `pruebas/firme.luau`, que los rompe a propósito.
 - **Horas prendido**: `pruebas/aguante.luau` repite lo mismo muchas veces, con gente que entra y sale, y cuenta lo que queda vivo: un servidor viejo no debe juntar basura.

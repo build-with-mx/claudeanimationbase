@@ -357,12 +357,14 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	if familia then
 		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
 	end
-	local fuerza, multiplica = golpe.fuerza, if suya then suya.dano else 1
+	local fuerza, multiplica, parejo = golpe.fuerza, if suya then suya.dano else 1, 1
 	if entreJugadores then
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
+		ventaja = 1 + (ventaja - 1) * Config.PvP.PesoVentaja
+		parejo = Config.PvP.Dano * (if familia then Config.PvP.Parejo[familia] or 1 else 1)
 	end
-	local dano = base * multiplica * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
+	local dano = base * multiplica * fuerza * ventaja * parejo
 	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
 	local abierto = ahora < (b.abierto or 0)
 	dano *= if abierto then Config.Jefe.Abierto else 1
@@ -391,7 +393,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		-- la de tus ataques crece con tu fuerza y dura lo que diga cada uno (y su rework); la de los enemigos, 3 segundos
 		local mia = a ~= nil and a.jugador ~= nil
 		b.arde = math.max(b.arde, ahora + (if mia and golpe.duracion then golpe.duracion else 3))
-		b.ardeDano = 4 * (if mia then multiplica * fuerza else 1) * (if entreJugadores then Config.PvP.Dano else 1)
+		b.ardeDano = 4 * (if mia then multiplica * fuerza else 1) * parejo
 		b.ardeDe, b.ardeCon = a, familia
 	end
 	if a and don and familia and don.quema > 0 then
@@ -615,7 +617,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			elseif h.forma == "proyectil" then
 				local grande = h.radio > 4
 				-- nace un poco adelante, pero nunca del otro lado de una pared
-				Combate.proyectil(a, Relieve.avanza(aqui, direccion * math.min(3, Combate.despejado(aqui, direccion, 5))), direccion, h.velocidad or 80, h.alcance, 2, familia, radio, function(centro)
+				Combate.proyectil(a, Relieve.avanza(aqui, direccion * math.min(3, Combate.despejado(aqui, direccion, 5))), direccion, h.velocidad or 80, h.alcance, Habilidades.roza(h), familia, radio, function(centro)
 					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = radio, grande = grande, rework = rework })
 					repartir(enCirculo(a, centro, radio), centro)
 					remate(centro)

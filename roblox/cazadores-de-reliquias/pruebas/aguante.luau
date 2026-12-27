@@ -103,6 +103,7 @@ local function enTodos(j, familias)
 end
 local visitas = 0
 local idos = setmetatable({}, { __mode = "k" }) -- quien se fue: si algo del juego lo sigue guardando, aquí se queda
+local cuerpos = setmetatable({}, { __mode = "k" }) -- y su cuerpo
 local tandas = {}
 function tandas.ataques()
 	ea.entidad.invulnerable = 1e9
@@ -137,6 +138,7 @@ function tandas.gente()
 	-- una vuelta por el mapa y un cofre
 	for _, p in { { 0, 20 }, { 0, -120 }, { 150, -200 }, { -150, -400 }, { 0, -500 }, { 110, -48 } } do llevar(ana, p[1], p[2]) M.avanzar(2) end
 	abrirCofre(ana, "comun1") M.avanzar(3)
+	cuerpos[v.Character] = v.Name
 	M.salir(v)
 	robots[v], idos[v] = nil, v.Name
 end
@@ -215,6 +217,11 @@ local function quienLoTiene(v)
 	return if #t == 0 then "?" else table.concat(t, " ")
 end
 for v, n in idos do table.insert(quedan, `{n} (lo tiene: {quienLoTiene(v)})`) end
-if parte == "gente" then revisar("Nadie se queda guardado después de irse", #quedan == 0, table.concat(quedan, ", ")) end
+if parte == "gente" then
+	revisar("Nadie se queda guardado después de irse", #quedan == 0, table.concat(quedan, ", "))
+	local n = 0
+	for _ in cuerpos do n += 1 end
+	revisar("Ni sus cuerpos (el del último, a lo mucho)", n <= 1, n)
+end
 revisar(`Nada se acumula después de {VUELTAS} vueltas ({parte})`, #crece == 0 and #M.errores == 0, `{#crece} cosas crecen`)
 fin()

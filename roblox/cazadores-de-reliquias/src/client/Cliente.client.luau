@@ -283,6 +283,49 @@ local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: 
 	return mejor
 end
 
+-- Hacia dónde va cada uno, visto desde esta pantalla. Se mide con dónde estuvo en los últimos 0.3 segundos: a los enemigos los mueve el
+-- servidor a brinquitos, y de un cuadro al siguiente parecería que se paran y corren.
+type Marcha = { va: Vector3, huellas: { { pos: Vector3, cuando: number } } }
+local marchas: { [BasePart]: Marcha } = {}
+local CORRE, BRINCA = 28, 55 -- más rápido que lo primero nadie corre; más que lo segundo es una esquivada: a ésa no se le sigue
+local SUAVIZA = 0.07 -- lo que Roblox se tarda en enseñarte dónde anda otro, además de la conexión
+local function mirarMarchas()
+	local ahora, siguen = os.clock(), {} :: { [BasePart]: Marcha }
+	for _, x in rivales() do
+		local pos = Vector3.new(x.pieza.Position.X, 0, x.pieza.Position.Z)
+		local m: Marcha = marchas[x.pieza] or { va = Vector3.zero, huellas = {} }
+		local h = m.huellas
+		local ultima = h[#h]
+		if ultima and (pos - ultima.pos).Magnitude > BRINCA * math.max(ahora - ultima.cuando, 0.01) then
+			table.clear(h)
+		end
+		table.insert(h, { pos = pos, cuando = ahora })
+		if #h > 4 then
+			table.remove(h, 1)
+		end
+		local va = (pos - h[1].pos) / math.max(ahora - h[1].cuando, 0.01)
+		m.va = if va == va then va else Vector3.zero -- quien manda una posición imposible no echa a perder tu puntería
+		siguen[x.pieza] = m
+	end
+	marchas = siguen
+end
+-- A dónde apuntarle con este ataque. Lo que tarda en avisarle al servidor, en salir y en llegar, el rival lo sigue caminando: se apunta
+-- adonde va, como quien lanza una pelota. Si cambia de rumbo o esquiva, falla. Lo que cubre el ancho del ataque no hace falta adelantarlo.
+local function adonde(pos: Vector3, x: Rival, h: Habilidades.Habilidad): Vector3
+	local centro, p = centroDe(pos, x), marchas[x.pieza]
+	if not p or not (h.forma == "proyectil" or h.forma == "area" or h.forma == "linea") or p.va.Magnitude < 1 then
+		return centro
+	end
+	local vuela, corre = h.forma == "proyectil", math.min(p.va.Magnitude, CORRE)
+	local cubre = (if vuela then Habilidades.roza(h) else h.radio) * 0.6 + x.medio.X * 0.5
+	local va, llega, aviso = p.va.Unit, centro, math.clamp(yo:GetNetworkPing(), 0, 0.25) + SUAVIZA
+	for _ = 1, 2 do -- al adelantarse cambia la distancia, y con ella lo que tarda
+		local tarda = aviso + (h.retraso or 0) + (if vuela then (llega - pos).Magnitude / (h.velocidad or 80) else 0)
+		llega = centro + va * math.max(0, corre * tarda - cubre) * Config.Golpe.Adelanta
+	end
+	return llega
+end
+
 -- Hasta dónde busca rival cada ataque (los de alcance 0 salen alrededor de ti: se voltea hacia el que esté cerca).
 local function golpeBasico(familia: string, rareza: number): Habilidades.Habilidad -- el golpe de tocar la pantalla, con su don y su rework
 	return Botin.con(familia, Habilidades.Familias[familia].habilidades[1], rareza, Interfaz.rework(familia, 1))
@@ -290,13 +333,18 @@ end
 local function busca(h: Habilidades.Habilidad): number
 	return math.max(h.alcance, 16) + Config.Golpe.Paso
 end
-local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): Vector3
+-- `cerca`: el golpe que da un poder con su arma si lo tienes al lado; ése va directo.
+local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3, cerca: Habilidades.Habilidad?): Vector3
 	local cam = workspace.CurrentCamera
+	local function a(x: Rival): Vector3
+		local _, d = rumbo(r.Position, x)
+		return adonde(r.Position, x, if cerca and d <= cerca.alcance + 1 then cerca else h)
+	end
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
 		local rayo, suelo = bajoElRaton(cam)
 		-- sobre el cuerpo de un rival cuenta él, no el suelo que hay detrás
 		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500, 1)
-		return if rival then centroDe(r.Position, rival) else suelo or r.Position + rayo.Direction * 60
+		return if rival then a(rival) else suelo or r.Position + rayo.Direction * 60
 	end
 	-- celular y mando
 	local rival = rivalCercano(r, busca(h))
@@ -304,7 +352,7 @@ local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): 
 		local antes = blanco
 		local tocado = antes ~= nil and antes.pieza == rival.pieza and antes.tocado
 		blanco = { pieza = rival.pieza, hasta = os.clock() + (if tocado then 2.5 else 1.5), tocado = tocado }
-		return centroDe(r.Position, rival)
+		return a(rival)
 	end
 	-- Sin nadie a quien darle: los golpes, hacia donde ve tu personaje; las embestidas, hacia donde caminas; lo que se lanza, hacia
 	-- donde ve la cámara (caminando de lado, tu personaje mira a otra parte).
@@ -373,7 +421,8 @@ local function usar(i: number)
 		recargas[reloj(familia, i)] = { fin = ahora + 0.4, total = 0.4 }
 		return
 	end
-	local punto = apuntar(r, h, cuerpo.MoveDirection)
+	local cerca = if i == 1 and f.cerca then Botin.con(familia, f.cerca, rareza, rework) else nil
+	local punto = apuntar(r, h, cuerpo.MoveDirection, cerca)
 	local espera = h.espera * Botin.de(familia, rareza).espera
 	local C, paso = Config.Combo, nil :: number?
 	if i == 1 then
@@ -393,7 +442,6 @@ local function usar(i: number)
 	local area = if paso == C.Golpes then C.Area else 1
 	local freno = 0 -- si le va a dar a alguien, el arma se queda clavada un instante: se siente el golpe
 	if i == 1 then
-		local cerca = if f.cerca then Botin.con(familia, f.cerca, rareza, rework) else nil
 		if cerca and alLado(r.Position, mirar, cerca.alcance * area + 1) then
 			h = cerca -- con alguien al lado, el poder pega con su arma
 		elseif tipo == "arma" and h.forma ~= "proyectil" then
@@ -1432,6 +1480,10 @@ local function marcar()
 		return
 	end
 	revisarMarca = ahora + 0.1
+	if blanco and ahora > blanco.hasta then
+		blanco = nil -- que no se quede guardado el cuerpo de quien ya se fue
+	end
+	mirarMarchas()
 	local _, r = miCuerpo()
 	local _, familia, rareza = Mano.enUso(yo)
 	local libre = r ~= nil and familia ~= nil and not Menu.abierto() and not Cine.dirigiendo() and tirando == nil and Interfaz.enMano() ~= "objeto"

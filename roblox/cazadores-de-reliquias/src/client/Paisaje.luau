@@ -96,17 +96,27 @@ local RALOS: { [string]: number } = {
 	TaludA = ORILLA, TaludB = ORILLA, TaludC = ORILLA, TaludD = ORILLA, TaludRocaA = ORILLA, TaludRocaB = ORILLA, TaludRocaC = ORILLA, OrillaLosa = ORILLA, Laja = ORILLA, Huella = ORILLA,
 	CenizaA = ORILLA, CenizaB = ORILLA, CenizaC = ORILLA, CenizaD = ORILLA, PenaA = ORILLA, PenaB = ORILLA, PenaC = ORILLA, BrasaA = ORILLA, BrasaB = ORILLA, BrasaC = ORILLA,
 }
-local CUADRO = 64
-type Cuadro = { x: number, z: number, lejos: number, partes: { BasePart }, puesto: boolean }
+-- Las sombras, igual: en un celular de verdad dibujarlas cuesta tanto como dibujar todo lo demás, y de lejos el piso se ve de canto y no se
+-- notan. Hace sombra lo que tienes cerca; lo muy alto (acantilados, torres, espadas gigantes), desde más lejos.
+local SOMBRA, SOMBRA_ALTA, ALTISIMO = 120, 220, 36
+local CUADRO, DE_A = 64, 160 -- lo que mide cada cuadro; cuántas piezas cambian por vez
+type Cuadro = { x: number, z: number, lejos: number, sombra: boolean, partes: { BasePart }, puesto: boolean }
 local cuadros: { [string]: Cuadro } = {}
-local function anotar(p: BasePart, lejos: number)
+local function mostrar(c: Cuadro, p: BasePart)
+	if c.sombra then
+		p.CastShadow = c.puesto
+	else
+		p.Parent = if c.puesto then carpeta else nil
+	end
+end
+local function anotar(p: BasePart, lejos: number, sombra: boolean)
 	local x, z = p.Position.X // CUADRO, p.Position.Z // CUADRO
-	local clave = `{x},{z},{lejos}`
-	local c = cuadros[clave] or { x = (x + 0.5) * CUADRO, z = (z + 0.5) * CUADRO, lejos = lejos, partes = {}, puesto = true }
+	local clave = `{x},{z},{lejos},{sombra}`
+	local c = cuadros[clave] or { x = (x + 0.5) * CUADRO, z = (z + 0.5) * CUADRO, lejos = lejos, sombra = sombra, partes = {}, puesto = true }
 	cuadros[clave] = c
 	table.insert(c.partes, p)
 	if not c.puesto then
-		p.Parent = nil
+		mostrar(c, p)
 	end
 end
 local function ventilar(desde: Vector3)
@@ -114,11 +124,11 @@ local function ventilar(desde: Vector3)
 	for _, c in cuadros do
 		local d = math.sqrt(math.max(0, math.abs(desde.X - c.x) - CUADRO / 2) ^ 2 + math.max(0, math.abs(desde.Z - c.z) - CUADRO / 2) ^ 2)
 		local va = d < (if c.puesto then c.lejos + 40 else c.lejos)
-		if va ~= c.puesto and (cambios < 4 or d < 60) then -- lo que tienes encima, ya
-			cambios += 1
+		if va ~= c.puesto and (cambios < DE_A or d < 60) then -- lo que tienes encima, ya
+			cambios += #c.partes
 			c.puesto = va
 			for _, p in c.partes do
-				p.Parent = if va then carpeta else nil
+				mostrar(c, p)
 			end
 		end
 	end
@@ -147,8 +157,13 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 		if recientes then
 			table.insert(recientes, p)
 		end
-		if RALOS[nombre] and donde == carpeta and UserInputService.TouchEnabled then
-			anotar(p, RALOS[nombre])
+		if donde == carpeta and UserInputService.TouchEnabled then
+			if RALOS[nombre] then
+				anotar(p, RALOS[nombre], false)
+			end
+			if p.CastShadow then
+				anotar(p, if p.Size.Y > ALTISIMO then SOMBRA_ALTA else SOMBRA, true)
+			end
 		end
 	end
 	return puestas
@@ -1099,6 +1114,7 @@ end
 -- Un celular que lleva un buen rato a tropezones se queda con menos: primero la mitad del pasto suelto; si no bastó, todo ese pasto y
 -- la sombra de lo chico. Lo grande (árboles, ruinas, lomas) no se toca.
 local LENTO = 1 / 28 -- segundos por cuadro
+local CHICO = 16 -- studs, de punta a punta
 function Paisaje.aligerar(nivel: number)
 	local quedan, fuera = {}, {} :: { [BasePart]: boolean }
 	for i, p in sueltas do
@@ -1109,11 +1125,11 @@ function Paisaje.aligerar(nivel: number)
 		end
 	end
 	sueltas = quedan
-	for _, c in cuadros do -- primero se olvidan: que nadie quiera volver a colgarlas
+	for _, c in cuadros do -- primero se olvidan: que nadie quiera volver a colgarlas, ni a darles sombra
 		local siguen = {}
 		for _, p in c.partes do
-			if not fuera[p] then
-				p.CastShadow = p.CastShadow and nivel < 2
+			if not (fuera[p] or c.sombra and nivel > 1 and p.Size.Magnitude < CHICO) then
+				p.CastShadow = p.CastShadow and (nivel < 2 or p.Size.Magnitude >= CHICO)
 				table.insert(siguen, p)
 			end
 		end
@@ -1129,7 +1145,7 @@ function Paisaje.aligerar(nivel: number)
 	end
 	if nivel > 1 then
 		for _, p in carpeta:GetDescendants() do
-			if p:IsA("BasePart") and p.CastShadow and p.Size.Magnitude < 16 then
+			if p:IsA("BasePart") and p.CastShadow and p.Size.Magnitude < CHICO then
 				p.CastShadow = false
 			end
 		end

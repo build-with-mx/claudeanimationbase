@@ -60,12 +60,34 @@ local function dano(arma, elemento)
 		return r
 	end)()
 end
+local Parejo, Familias = M.modulo("ReplicatedStorage/Compartido/Config").PvP.Parejo, M.modulo("ReplicatedStorage/Compartido/Habilidades").Familias
+local bien, trae = true, Parejo.Fuego
+for familia, x in Parejo do bien = bien and Familias[familia] ~= nil and x >= 0.85 and x <= 1.25 end
+revisar("Lo que empareja a las reliquias es poquito y todas existen", bien)
+Parejo.Fuego = nil -- los números de abajo, sin ese ajuste
 local n, v, d = dano("Fuego", "Fuego"), dano("Fuego", "Hielo"), dano("Fuego", "Sombra")
-revisar("Fuego: contra fuego / hielo / sombra", n == 20 and v == 26 and d == 15, `{n} / {v} / {d}`)
+revisar("Fuego: contra fuego / hielo / sombra (entre jugadores la ventaja cuenta la mitad)", n == 20 and v == 23 and d == 18, `{n} / {v} / {d}`)
 hum(b).Health = 100
 local rara
 M.lanzarEn("servidor", function() rara = Combate.golpear(ea.entidad, eb.entidad, 40, { familia = "Fuego", rareza = 8, fuerza = 1 }) end)
 revisar("Entre jugadores lo que agrega la rareza cuenta la mitad", rara == math.floor(d * 1.45 + 0.5), `infernal {rara}, común {d}`)
+local function alEnemigo(tipo)
+	local r
+	for _, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do
+		if m.tipo == (tipo or "Centinela") and m.vida > 0 then
+			m.vida, m.vidaMax = 1e6, 1e6
+			M.lanzarEn("servidor", function() r = Combate.golpear(ea.entidad, m.entidad, 40, { familia = "Fuego", rareza = 1, fuerza = 1 }) end)
+			break
+		end
+	end
+	return r
+end
+revisar("…y contra un enemigo de hielo cuenta completa", alEnemigo("Espiritu") == 52, alEnemigo("Espiritu"))
+local sinAjuste = alEnemigo()
+Parejo.Fuego = 1.2
+revisar("Lo que empareja a las reliquias cuenta entre jugadores…", dano("Fuego", "Fuego") == 24, dano("Fuego", "Fuego"))
+revisar("…y contra los enemigos no", sinAjuste and alEnemigo() == sinAjuste, sinAjuste)
+Parejo.Fuego = trae
 
 -- aturdir en cadena no se puede
 M.avanzar(4)
@@ -124,11 +146,11 @@ revisar("Sin puntos no sube atributos", ea.partida.atributos.Vida == 0 and ea.pa
 ea.partida.monedas = 9999
 M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)
 revisar("No compra fuera del refugio", ea.partida.monedas == 9999)
-local bien, cofre = raiz(a).CFrame, nil
+local deVuelta, cofre = raiz(a).CFrame, nil
 for _, c in M.workspace.Mapa:GetChildren() do if c:GetAttribute("CofreId") == "raro3" then cofre = c end end
 raiz(a).CFrame = cofre.CFrame * M.CFrame.new(0, 0, -4.6) M.avanzar(0.4) -- con trampas: de golpe, sin que el servidor lo haya movido
 revisar("Quien se teletransporta con trampas no alcanza a llevarse el cofre", ea.partida.cofres.raro3 == nil)
-raiz(a).CFrame = bien M.avanzar(0.1)
+raiz(a).CFrame = deVuelta M.avanzar(0.1)
 teletransportar(a, 0, 20) M.avanzar(1.2) teletransportar(a, 0, 20) M.avanzar(1.2)
 M.avanzar(3)
 M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)

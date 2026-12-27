@@ -6,7 +6,9 @@ M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
-for _, x in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do x.alerta = 0 end -- que nadie se meta en el duelo
+local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+for _, x in Config.Enemigos do x.alerta = 0 end -- que nadie se meta en el duelo
+table.clear(Config.PvP.Parejo) -- eso es sólo entre jugadores y sale de pelear en movimiento (`duelos`); aquí, lo que vale cada una contra todos
 local familias = {}
 for _, f in Hab.Orden do
 	if not M.datos.tipo or Hab.Familias[f].tipo == M.datos.tipo then table.insert(familias, f) end

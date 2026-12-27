@@ -37,6 +37,7 @@ local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartTyp
 -- Enemigos chicos, en studs desde la cámara: más allá de LEJOS no se dibujan, y más allá de MEDIO pierden los detalles finos y se
 -- mueven uno de cada 3 cuadros. Son decenas: así el celular sólo carga con los que tienes enfrente.
 local LEJOS, MEDIO, JEFE_LEJOS = 150, 65, 260
+local BULTO = if UserInputService.TouchEnabled then 3.4 else 1.6 -- studs cúbicos: la sombra de una mano o de un adorno no se nota, y cuesta igual que la del pecho
 
 type Hueso = Cuerpos.Hueso
 type Esqueleto = Cuerpos.Esqueleto
@@ -206,6 +207,8 @@ local function armar(c: Cuerpo)
 			c.modelo, c.actor, c.huesos, c.detalles = m, actor, {}, nil
 			for i, z in piezas do
 				c.huesos[i] = { p = z.p, base = z.base, grupo = z.de, fase = 0 }
+				local q = z.p.Size
+				z.p.CastShadow = z.p.CastShadow and (q.X * q.Y * q.Z > BULTO or string.find(z.p.Name, "Leg") ~= nil)
 			end
 			local arma = m:FindFirstChild("Arma")
 			local mano = m:FindFirstChild("RightHand")

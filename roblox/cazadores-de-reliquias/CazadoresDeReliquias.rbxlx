@@ -989,7 +989,8 @@ Config.PasoVeloz = { Nivel = 6, Costo = 10, Espera = 15, Alcance = 46, SinAtacar
 
 -- Golpe básico con un arma: si el rival queda un poco fuera de alcance, das un paso hacia él (hasta `Paso` studs, en `Tiempo`
 -- segundos). Un poder no: ese, de lejos, se lanza. `Gracia`: lo que el servidor perdona de más, porque te ve un instante atrás.
-Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2 }
+-- `Adelanta`: qué tanto se adelanta lo que lanzas al que va corriendo (0 = le apunta a donde está; 1 = adonde va a estar).
+Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2, Adelanta = 1 }
 -- Golpes seguidos: los tres primeros frenan un poco al rival y el cuarto remata: pega más, llega más lejos y lo avienta. Después
 -- descansas un momento, así que en total pega lo mismo que sin combo: lo que cambia es el ritmo.
 -- `Olvida`: segundos sin golpear para volver a empezar (el servidor espera un poco más, por la conexión).
@@ -999,12 +1000,18 @@ Config.PvP = {
 	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
 	PesoAtributos = 0.5, -- los atributos cuentan la mitad: manda la habilidad
 	PesoRareza = 0.5, -- y lo que agrega la rareza, también
+	PesoVentaja = 0.5, -- y las debilidades: con todo su peso, entre dos que juegan igual la fuerte ganaba 9 de cada 10
 	InmunidadControl = 3, -- tras un aturdimiento no te pueden aturdir otra vez durante este tiempo
 	PierdeMonedas = 0.15,
 	TopeMonedas = 500,
 	RepetirVictima = 180, -- vencer otra vez al mismo jugador antes de esto no da premio
 	EnCombate = 10, -- sin golpes este tiempo, la pelea terminó. Si antes sales del juego, cuenta como derrota
 	Exp = 60,
+	-- Para que ninguna reliquia le gane a todas: lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Sale de
+	-- cientos de duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
+	Parejo = {
+		Arco = 1.2, Guadana = 1.12, Fuego = 1.08, Maldicion = 1.05, Alba = 0.96, Hielo = 0.92, Lanza = 0.92, Rayo = 0.92, Martillo = 0.88,
+	} :: { [string]: number },
 }
 
 -- Zonas (rectángulos vistos desde arriba)
@@ -1955,7 +1962,7 @@ Habilidades.Familias = {
 		tope = 7, forma = "Ojo de Ra",
 		fuerteContra = "Alba", debilContra = "Guadana",
 		habilidades = {
-			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 11, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 145, texto = "La única arma que pega de lejos" },
+			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 11, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 180, texto = "La única arma que pega de lejos" },
 			{ nombre = "Flecha perforante", icono = "🎯", forma = "linea", dano = 25, energia = 22, espera = 8, alcance = 80, radio = 3.5, pose = "Disparar", retraso = 0.32, efecto = "lento", duracion = 1.2, texto = "Atraviesa a todos los que estén en fila" },
 			{ nombre = "Vuelo del halcón", icono = "🦅", forma = "embestida", dano = 20, energia = 18, espera = 7, alcance = 34, radio = 7, pose = "Salto", efecto = "empujar", texto = "Saltas con alas de oro y apartas a los rivales" },
 			{ nombre = "Lluvia de Ra", icono = "☀️", forma = "area", dano = 8, energia = 38, espera = 14, alcance = 75, radio = 15, pose = "Alzar", retraso = 0.6, golpes = 6, intervalo = 0.22, efecto = "quemar", duracion = 2, texto = "El sol dispara sus flechas donde apuntas" },
@@ -2140,6 +2147,12 @@ end
 function Habilidades.colorDe(info: Config.InfoEnemigo): Color3?
 	local f = if info.elemento then Habilidades.Familias[info.elemento] else nil
 	return info.color or (if f then f.color else nil)
+end
+
+-- Qué tan cerca de alguien tiene que pasar lo que vuela para reventar: lo chico, a lo que mide su chispazo; lo grande (una luna, un dragón
+-- entero), a la mitad de lo que mide su explosión. En la pantalla se ve todavía más ancho: si te lo dibujan encima, te da.
+function Habilidades.roza(h: Habilidad): number
+	return if h.radio > 4 then h.radio * 0.5 else h.radio
 end
 
 -- 1 = normal, >1 = ventaja, <1 = desventaja
@@ -2609,7 +2622,7 @@ return {
 	Refugio = { dura = 111.8, bucle = { 10.88, 108.8 } }, -- 51715202f753f902
 	Reliquia = { dura = 3.8 }, -- 9e6d823b9443434b
 	Roja = { dura = 75.16, bucle = { 8.8, 72.16 } }, -- 17336cef826a2774
-	Ruinas = { dura = 99.48, bucle = { 10.72, 96.48 } }, -- 734061103b949524
+	Ruinas = { dura = 99.48, bucle = { 10.72, 96.48 } }, -- 4e05a2b0888d17bb
 	Victoria = { dura = 7.909 }, -- 9c4941eae4d94092
 } :: { [string]: any }
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">Relieve</string><ProtectedString name="Source"><![CDATA[--!strict
@@ -4557,12 +4570,14 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	if familia then
 		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
 	end
-	local fuerza, multiplica = golpe.fuerza, if suya then suya.dano else 1
+	local fuerza, multiplica, parejo = golpe.fuerza, if suya then suya.dano else 1, 1
 	if entreJugadores then
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza
+		ventaja = 1 + (ventaja - 1) * Config.PvP.PesoVentaja
+		parejo = Config.PvP.Dano * (if familia then Config.PvP.Parejo[familia] or 1 else 1)
 	end
-	local dano = base * multiplica * fuerza * ventaja * (if entreJugadores then Config.PvP.Dano else 1)
+	local dano = base * multiplica * fuerza * ventaja * parejo
 	dano *= leLlega(b, if ahora < b.escudo then AMULETO else 0)
 	local abierto = ahora < (b.abierto or 0)
 	dano *= if abierto then Config.Jefe.Abierto else 1
@@ -4591,7 +4606,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		-- la de tus ataques crece con tu fuerza y dura lo que diga cada uno (y su rework); la de los enemigos, 3 segundos
 		local mia = a ~= nil and a.jugador ~= nil
 		b.arde = math.max(b.arde, ahora + (if mia and golpe.duracion then golpe.duracion else 3))
-		b.ardeDano = 4 * (if mia then multiplica * fuerza else 1) * (if entreJugadores then Config.PvP.Dano else 1)
+		b.ardeDano = 4 * (if mia then multiplica * fuerza else 1) * parejo
 		b.ardeDe, b.ardeCon = a, familia
 	end
 	if a and don and familia and don.quema > 0 then
@@ -4815,7 +4830,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			elseif h.forma == "proyectil" then
 				local grande = h.radio > 4
 				-- nace un poco adelante, pero nunca del otro lado de una pared
-				Combate.proyectil(a, Relieve.avanza(aqui, direccion * math.min(3, Combate.despejado(aqui, direccion, 5))), direccion, h.velocidad or 80, h.alcance, 2, familia, radio, function(centro)
+				Combate.proyectil(a, Relieve.avanza(aqui, direccion * math.min(3, Combate.despejado(aqui, direccion, 5))), direccion, h.velocidad or 80, h.alcance, Habilidades.roza(h), familia, radio, function(centro)
 					Combate.efecto("explosion", centro, { pos = centro, familia = familia, radio = radio, grande = grande, rework = rework })
 					repartir(enCirculo(a, centro, radio), centro)
 					remate(centro)
@@ -21175,6 +21190,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Formas = require(Compartido:WaitForChild("Formas"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Combate = require(script.Parent.Combate)
 local Jugadores = require(script.Parent.Jugadores)
 
@@ -21336,8 +21352,7 @@ function Tacticas.anunciar(m: Enemigo, gesto: string, segundos: number, datos: {
 end
 local anunciar = Tacticas.anunciar
 
--- Marca un círculo en el suelo y golpea ahí después de `aviso` segundos.
--- `una`: si varias marcas salen juntas, comparten esta lista y a cada quien sólo le pega una, aunque se encimen.
+-- Si varias marcas salen juntas comparten esta lista, y a cada quien sólo le pega una aunque se encimen.
 type Tocados = { [Combate.Entidad]: boolean }
 local function primera(una: Tocados?, b: Combate.Entidad): boolean
 	if not una then
@@ -21347,21 +21362,6 @@ local function primera(una: Tocados?, b: Combate.Entidad): boolean
 	end
 	una[b] = true
 	return true
-end
-
-function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any, una: Tocados?)
-	Combate.efecto("aviso", centro, { pos = centro, radio = radio, dur = aviso })
-	task.delay(aviso, function()
-		if not m.vivo or os.clock() < m.entidad.aturdido then
-			return
-		end
-		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10, golpe = m.info.golpe, de = m.pos, dir = m.mira })
-		for _, b in Combate.enCirculo(m.entidad, centro + Vector3.new(0, 3, 0), radio - 1) do
-			if primera(una, b) then
-				Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = centro })
-			end
-		end
-	end)
 end
 
 -- `cubo`: si es de los que vuelan como cubo con símbolo, su color.
@@ -21463,6 +21463,21 @@ local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efect
 	end
 end
 Tacticas.pegar = pegar
+
+-- Los enemigos chicos: marca un círculo en el suelo y golpea ahí después de `aviso` segundos.
+function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any)
+	Combate.efecto("aviso", centro, { pos = centro, radio = radio, dur = aviso })
+	task.delay(aviso, function()
+		if not m.vivo or os.clock() < m.entidad.aturdido then
+			return
+		end
+		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10, golpe = m.info.golpe, de = m.pos, dir = m.mira })
+		local alto = Relieve.aplana(centro).Y
+		pegar(m, function(p)
+			return plano(p - centro).Magnitude <= radio + 1 and math.abs(Relieve.aplana(p).Y - alto) < 17
+		end, dano, efecto, centro)
+	end)
+end
 
 local function enCuadro(p: Vector3, centro: Vector3, medio: number): boolean
 	return math.abs(p.X - centro.X) <= medio and math.abs(p.Z - centro.Z) <= medio and p.Y - centro.Y < 14
@@ -26052,6 +26067,49 @@ local function rivalSenalado(pos: Vector3, origen: Vector3, dir: Vector3, tope: 
 	return mejor
 end
 
+-- Hacia dónde va cada uno, visto desde esta pantalla. Se mide con dónde estuvo en los últimos 0.3 segundos: a los enemigos los mueve el
+-- servidor a brinquitos, y de un cuadro al siguiente parecería que se paran y corren.
+type Marcha = { va: Vector3, huellas: { { pos: Vector3, cuando: number } } }
+local marchas: { [BasePart]: Marcha } = {}
+local CORRE, BRINCA = 28, 55 -- más rápido que lo primero nadie corre; más que lo segundo es una esquivada: a ésa no se le sigue
+local SUAVIZA = 0.07 -- lo que Roblox se tarda en enseñarte dónde anda otro, además de la conexión
+local function mirarMarchas()
+	local ahora, siguen = os.clock(), {} :: { [BasePart]: Marcha }
+	for _, x in rivales() do
+		local pos = Vector3.new(x.pieza.Position.X, 0, x.pieza.Position.Z)
+		local m: Marcha = marchas[x.pieza] or { va = Vector3.zero, huellas = {} }
+		local h = m.huellas
+		local ultima = h[#h]
+		if ultima and (pos - ultima.pos).Magnitude > BRINCA * math.max(ahora - ultima.cuando, 0.01) then
+			table.clear(h)
+		end
+		table.insert(h, { pos = pos, cuando = ahora })
+		if #h > 4 then
+			table.remove(h, 1)
+		end
+		local va = (pos - h[1].pos) / math.max(ahora - h[1].cuando, 0.01)
+		m.va = if va == va then va else Vector3.zero -- quien manda una posición imposible no echa a perder tu puntería
+		siguen[x.pieza] = m
+	end
+	marchas = siguen
+end
+-- A dónde apuntarle con este ataque. Lo que tarda en avisarle al servidor, en salir y en llegar, el rival lo sigue caminando: se apunta
+-- adonde va, como quien lanza una pelota. Si cambia de rumbo o esquiva, falla. Lo que cubre el ancho del ataque no hace falta adelantarlo.
+local function adonde(pos: Vector3, x: Rival, h: Habilidades.Habilidad): Vector3
+	local centro, p = centroDe(pos, x), marchas[x.pieza]
+	if not p or not (h.forma == "proyectil" or h.forma == "area" or h.forma == "linea") or p.va.Magnitude < 1 then
+		return centro
+	end
+	local vuela, corre = h.forma == "proyectil", math.min(p.va.Magnitude, CORRE)
+	local cubre = (if vuela then Habilidades.roza(h) else h.radio) * 0.6 + x.medio.X * 0.5
+	local va, llega, aviso = p.va.Unit, centro, math.clamp(yo:GetNetworkPing(), 0, 0.25) + SUAVIZA
+	for _ = 1, 2 do -- al adelantarse cambia la distancia, y con ella lo que tarda
+		local tarda = aviso + (h.retraso or 0) + (if vuela then (llega - pos).Magnitude / (h.velocidad or 80) else 0)
+		llega = centro + va * math.max(0, corre * tarda - cubre) * Config.Golpe.Adelanta
+	end
+	return llega
+end
+
 -- Hasta dónde busca rival cada ataque (los de alcance 0 salen alrededor de ti: se voltea hacia el que esté cerca).
 local function golpeBasico(familia: string, rareza: number): Habilidades.Habilidad -- el golpe de tocar la pantalla, con su don y su rework
 	return Botin.con(familia, Habilidades.Familias[familia].habilidades[1], rareza, Interfaz.rework(familia, 1))
@@ -26059,13 +26117,18 @@ end
 local function busca(h: Habilidades.Habilidad): number
 	return math.max(h.alcance, 16) + Config.Golpe.Paso
 end
-local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): Vector3
+-- `cerca`: el golpe que da un poder con su arma si lo tienes al lado; ése va directo.
+local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3, cerca: Habilidades.Habilidad?): Vector3
 	local cam = workspace.CurrentCamera
+	local function a(x: Rival): Vector3
+		local _, d = rumbo(r.Position, x)
+		return adonde(r.Position, x, if cerca and d <= cerca.alcance + 1 then cerca else h)
+	end
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and cam then
 		local rayo, suelo = bajoElRaton(cam)
 		-- sobre el cuerpo de un rival cuenta él, no el suelo que hay detrás
 		local rival = rivalSenalado(r.Position, rayo.Origin, rayo.Direction, if suelo then (suelo - rayo.Origin).Magnitude else 500, 1)
-		return if rival then centroDe(r.Position, rival) else suelo or r.Position + rayo.Direction * 60
+		return if rival then a(rival) else suelo or r.Position + rayo.Direction * 60
 	end
 	-- celular y mando
 	local rival = rivalCercano(r, busca(h))
@@ -26073,7 +26136,7 @@ local function apuntar(r: BasePart, h: Habilidades.Habilidad, camina: Vector3): 
 		local antes = blanco
 		local tocado = antes ~= nil and antes.pieza == rival.pieza and antes.tocado
 		blanco = { pieza = rival.pieza, hasta = os.clock() + (if tocado then 2.5 else 1.5), tocado = tocado }
-		return centroDe(r.Position, rival)
+		return a(rival)
 	end
 	-- Sin nadie a quien darle: los golpes, hacia donde ve tu personaje; las embestidas, hacia donde caminas; lo que se lanza, hacia
 	-- donde ve la cámara (caminando de lado, tu personaje mira a otra parte).
@@ -26142,7 +26205,8 @@ local function usar(i: number)
 		recargas[reloj(familia, i)] = { fin = ahora + 0.4, total = 0.4 }
 		return
 	end
-	local punto = apuntar(r, h, cuerpo.MoveDirection)
+	local cerca = if i == 1 and f.cerca then Botin.con(familia, f.cerca, rareza, rework) else nil
+	local punto = apuntar(r, h, cuerpo.MoveDirection, cerca)
 	local espera = h.espera * Botin.de(familia, rareza).espera
 	local C, paso = Config.Combo, nil :: number?
 	if i == 1 then
@@ -26162,7 +26226,6 @@ local function usar(i: number)
 	local area = if paso == C.Golpes then C.Area else 1
 	local freno = 0 -- si le va a dar a alguien, el arma se queda clavada un instante: se siente el golpe
 	if i == 1 then
-		local cerca = if f.cerca then Botin.con(familia, f.cerca, rareza, rework) else nil
 		if cerca and alLado(r.Position, mirar, cerca.alcance * area + 1) then
 			h = cerca -- con alguien al lado, el poder pega con su arma
 		elseif tipo == "arma" and h.forma ~= "proyectil" then
@@ -27201,6 +27264,10 @@ local function marcar()
 		return
 	end
 	revisarMarca = ahora + 0.1
+	if blanco and ahora > blanco.hasta then
+		blanco = nil -- que no se quede guardado el cuerpo de quien ya se fue
+	end
+	mirarMarchas()
 	local _, r = miCuerpo()
 	local _, familia, rareza = Mano.enUso(yo)
 	local libre = r ~= nil and familia ~= nil and not Menu.abierto() and not Cine.dirigiendo() and tirando == nil and Interfaz.enMano() ~= "objeto"
@@ -58292,17 +58359,27 @@ local RALOS: { [string]: number } = {
 	TaludA = ORILLA, TaludB = ORILLA, TaludC = ORILLA, TaludD = ORILLA, TaludRocaA = ORILLA, TaludRocaB = ORILLA, TaludRocaC = ORILLA, OrillaLosa = ORILLA, Laja = ORILLA, Huella = ORILLA,
 	CenizaA = ORILLA, CenizaB = ORILLA, CenizaC = ORILLA, CenizaD = ORILLA, PenaA = ORILLA, PenaB = ORILLA, PenaC = ORILLA, BrasaA = ORILLA, BrasaB = ORILLA, BrasaC = ORILLA,
 }
-local CUADRO = 64
-type Cuadro = { x: number, z: number, lejos: number, partes: { BasePart }, puesto: boolean }
+-- Las sombras, igual: en un celular de verdad dibujarlas cuesta tanto como dibujar todo lo demás, y de lejos el piso se ve de canto y no se
+-- notan. Hace sombra lo que tienes cerca; lo muy alto (acantilados, torres, espadas gigantes), desde más lejos.
+local SOMBRA, SOMBRA_ALTA, ALTISIMO = 120, 220, 36
+local CUADRO, DE_A = 64, 160 -- lo que mide cada cuadro; cuántas piezas cambian por vez
+type Cuadro = { x: number, z: number, lejos: number, sombra: boolean, partes: { BasePart }, puesto: boolean }
 local cuadros: { [string]: Cuadro } = {}
-local function anotar(p: BasePart, lejos: number)
+local function mostrar(c: Cuadro, p: BasePart)
+	if c.sombra then
+		p.CastShadow = c.puesto
+	else
+		p.Parent = if c.puesto then carpeta else nil
+	end
+end
+local function anotar(p: BasePart, lejos: number, sombra: boolean)
 	local x, z = p.Position.X // CUADRO, p.Position.Z // CUADRO
-	local clave = `{x},{z},{lejos}`
-	local c = cuadros[clave] or { x = (x + 0.5) * CUADRO, z = (z + 0.5) * CUADRO, lejos = lejos, partes = {}, puesto = true }
+	local clave = `{x},{z},{lejos},{sombra}`
+	local c = cuadros[clave] or { x = (x + 0.5) * CUADRO, z = (z + 0.5) * CUADRO, lejos = lejos, sombra = sombra, partes = {}, puesto = true }
 	cuadros[clave] = c
 	table.insert(c.partes, p)
 	if not c.puesto then
-		p.Parent = nil
+		mostrar(c, p)
 	end
 end
 local function ventilar(desde: Vector3)
@@ -58310,11 +58387,11 @@ local function ventilar(desde: Vector3)
 	for _, c in cuadros do
 		local d = math.sqrt(math.max(0, math.abs(desde.X - c.x) - CUADRO / 2) ^ 2 + math.max(0, math.abs(desde.Z - c.z) - CUADRO / 2) ^ 2)
 		local va = d < (if c.puesto then c.lejos + 40 else c.lejos)
-		if va ~= c.puesto and (cambios < 4 or d < 60) then -- lo que tienes encima, ya
-			cambios += 1
+		if va ~= c.puesto and (cambios < DE_A or d < 60) then -- lo que tienes encima, ya
+			cambios += #c.partes
 			c.puesto = va
 			for _, p in c.partes do
-				p.Parent = if va then carpeta else nil
+				mostrar(c, p)
 			end
 		end
 	end
@@ -58343,8 +58420,13 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 		if recientes then
 			table.insert(recientes, p)
 		end
-		if RALOS[nombre] and donde == carpeta and UserInputService.TouchEnabled then
-			anotar(p, RALOS[nombre])
+		if donde == carpeta and UserInputService.TouchEnabled then
+			if RALOS[nombre] then
+				anotar(p, RALOS[nombre], false)
+			end
+			if p.CastShadow then
+				anotar(p, if p.Size.Y > ALTISIMO then SOMBRA_ALTA else SOMBRA, true)
+			end
 		end
 	end
 	return puestas
@@ -59295,6 +59377,7 @@ end
 -- Un celular que lleva un buen rato a tropezones se queda con menos: primero la mitad del pasto suelto; si no bastó, todo ese pasto y
 -- la sombra de lo chico. Lo grande (árboles, ruinas, lomas) no se toca.
 local LENTO = 1 / 28 -- segundos por cuadro
+local CHICO = 16 -- studs, de punta a punta
 function Paisaje.aligerar(nivel: number)
 	local quedan, fuera = {}, {} :: { [BasePart]: boolean }
 	for i, p in sueltas do
@@ -59305,11 +59388,11 @@ function Paisaje.aligerar(nivel: number)
 		end
 	end
 	sueltas = quedan
-	for _, c in cuadros do -- primero se olvidan: que nadie quiera volver a colgarlas
+	for _, c in cuadros do -- primero se olvidan: que nadie quiera volver a colgarlas, ni a darles sombra
 		local siguen = {}
 		for _, p in c.partes do
-			if not fuera[p] then
-				p.CastShadow = p.CastShadow and nivel < 2
+			if not (fuera[p] or c.sombra and nivel > 1 and p.Size.Magnitude < CHICO) then
+				p.CastShadow = p.CastShadow and (nivel < 2 or p.Size.Magnitude >= CHICO)
 				table.insert(siguen, p)
 			end
 		end
@@ -59325,7 +59408,7 @@ function Paisaje.aligerar(nivel: number)
 	end
 	if nivel > 1 then
 		for _, p in carpeta:GetDescendants() do
-			if p:IsA("BasePart") and p.CastShadow and p.Size.Magnitude < 16 then
+			if p:IsA("BasePart") and p.CastShadow and p.Size.Magnitude < CHICO then
 				p.CastShadow = false
 			end
 		end
@@ -71178,6 +71261,7 @@ local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartTyp
 -- Enemigos chicos, en studs desde la cámara: más allá de LEJOS no se dibujan, y más allá de MEDIO pierden los detalles finos y se
 -- mueven uno de cada 3 cuadros. Son decenas: así el celular sólo carga con los que tienes enfrente.
 local LEJOS, MEDIO, JEFE_LEJOS = 150, 65, 260
+local BULTO = if UserInputService.TouchEnabled then 3.4 else 1.6 -- studs cúbicos: la sombra de una mano o de un adorno no se nota, y cuesta igual que la del pecho
 
 type Hueso = Cuerpos.Hueso
 type Esqueleto = Cuerpos.Esqueleto
@@ -71347,6 +71431,8 @@ local function armar(c: Cuerpo)
 			c.modelo, c.actor, c.huesos, c.detalles = m, actor, {}, nil
 			for i, z in piezas do
 				c.huesos[i] = { p = z.p, base = z.base, grupo = z.de, fase = 0 }
+				local q = z.p.Size
+				z.p.CastShadow = z.p.CastShadow and (q.X * q.Y * q.Z > BULTO or string.find(z.p.Name, "Leg") ~= nil)
 			end
 			local arma = m:FindFirstChild("Arma")
 			local mano = m:FindFirstChild("RightHand")

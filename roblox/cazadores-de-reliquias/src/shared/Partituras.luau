@@ -16,6 +16,6 @@ return {
 	Refugio = { dura = 111.8, bucle = { 10.88, 108.8 } }, -- 51715202f753f902
 	Reliquia = { dura = 3.8 }, -- 9e6d823b9443434b
 	Roja = { dura = 75.16, bucle = { 8.8, 72.16 } }, -- 17336cef826a2774
-	Ruinas = { dura = 99.48, bucle = { 10.72, 96.48 } }, -- 734061103b949524
+	Ruinas = { dura = 99.48, bucle = { 10.72, 96.48 } }, -- 4e05a2b0888d17bb
 	Victoria = { dura = 7.909 }, -- 9c4941eae4d94092
 } :: { [string]: any }

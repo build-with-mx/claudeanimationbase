@@ -9,7 +9,8 @@ Con `--vista` ejecuta las escenas de `pruebas/vistas/` y las dibuja en 3D (ver v
 haya en .herramientas/mallas (`<Tipo>.glb` y `<Tipo>.json`).
 Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehavior = Deferred): Roblox avisa que
 algún día será lo normal, así que las pruebas deben pasar de las dos formas.
-Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py).
+Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py). `--dato ping=0.15` hace que cualquier prueba corra
+como por internet: los mensajes tardan y cada pantalla ve a los demás donde estaban hace un momento.
 Una prueba larga puede partirse sola: si su archivo trae `-- PARTES: familia=Hielo | familia=Fuego`, corre una vez por cada parte.
 Cada una tiene 5 minutos para terminar; la que necesite más lo dice con `-- MINUTOS: 9`.
 Con `--corto` sólo se escribe lo que falló; con `--todo`, todo lo que imprima la prueba. `--a-la-vez=2` usa menos núcleos.

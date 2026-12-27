@@ -45,7 +45,9 @@ revisar("…y dice qué salió", nombre and gui:FindFirstChild("SeguirPremio", t
 M.tocarNombre(a, "SeguirPremio") M.avanzar(0.4)
 revisar("SEGUIR regresa a la tienda", escena() == nil and gui:FindFirstChild("Comprar_CofreComun", true) ~= nil and gui.Raiz.Pagina.Visible)
 -- cada caso, y dos juntos: el segundo espera su turno
-p.reliquias.Lanza, p.reliquias.Fuego = nil, 2 publica()
+for f in p.reliquias do if f ~= "Espada" then p.reliquias[f] = nil end end -- el primer cofre dio algo al azar (y si fue un poder, se lo puso)
+p.poder, p.reliquias.Fuego = "", 2
+publica()
 trae("Lanza", 3) trae("Fuego", 4) M.avanzar(0.3)
 revisar("Con el dedo se adelanta", M.tocarNombre(a, "AbrirYa") ~= nil)
 M.avanzar(0.3)

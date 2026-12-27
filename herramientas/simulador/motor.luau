@@ -641,6 +641,29 @@ local function hijoLlamado(d, nombre)
 end
 local met = {}
 local NADA = {} -- "atributo borrado" en lo que cambió un cliente
+-- ===== La red =====
+-- Con internet de verdad nadie ve lo mismo al mismo tiempo. Con `M.red = true`, todo mensaje tarda medio `M.ping` en llegar y los cuerpos se ven
+-- donde estaban hace un rato: a una persona la mueve su propio aparato (el servidor la ve con medio ping de atraso; los demás, con uno entero y lo
+-- que Roblox tarda en suavizarla) y a un enemigo lo mueve el servidor.
+M.red, M.suaviza = false, 0.07
+local rastros = {} -- [datos de la pieza] = { de = quién la mueve, lista = { { cuando, CFrame } } }
+local function atraso(de)
+	if lado == "prueba" or lado == de then return 0 end
+	return if lado == "servidor" then M.ping / 2 elseif de == "servidor" then M.ping / 2 + M.suaviza else M.ping + M.suaviza
+end
+local function seVe(d) -- dónde ve esa pieza quien pregunta; nil = donde está
+	local r = rastros[d]
+	local cuando = if r then T - atraso(r.de) else T
+	if cuando >= T then return nil end
+	local l = r.lista
+	for i = #l, 1, -1 do
+		if l[i][1] <= cuando then
+			local sigue = l[i + 1]
+			return if sigue then l[i][2]:Lerp(sigue[2], (cuando - l[i][1]) / (sigue[1] - l[i][1])) else nil
+		end
+	end
+	return if l[1] then l[1][2] else nil
+end
 local function senalDe(d, k)
 	d.sen[k] = d.sen[k] or senal()
 	return d.sen[k]
@@ -653,6 +676,10 @@ Inst.__index = function(self, k)
 	if f then return f end
 	local suyo = d.loc and d.loc[lado]
 	if suyo and suyo[k] ~= nil then return suyo[k] end
+	if M.red and rastros[d] and (k == "CFrame" or k == "Position") then
+		local cf = seVe(d)
+		if cf then return if k == "CFrame" then cf else cf.Position end
+	end
 	if d.p[k] ~= nil then return d.p[k] end
 	if k == "Position" and d.p.CFrame then return self.CFrame.Position end
 	if k == "TouchEnabled" then return d.p.PreferredInput == Enum.PreferredInput.Touch end -- una prueba puede fijarlo aparte (celular con mando)
@@ -750,6 +777,7 @@ Inst.__newindex = function(self, k, v)
 	if d.loc then -- lo que manda el servidor pisa lo que cada cliente hubiera cambiado
 		for _, mio in d.loc do mio[k] = nil end
 	end
+	if k == "CFrame" and rastros[d] and lado == "servidor" and rastros[d].de ~= "servidor" then table.clear(rastros[d].lista) end -- lo llevó a otro lado
 	if d.clase == "Humanoid" and k == "Health" then
 		if d.p.Health <= 0 then return end
 		v = math.clamp(v, 0, d.p.MaxHealth)
@@ -981,14 +1009,29 @@ local function viajan(nombre, ...)
 	for i = 1, a.n do a[i] = viaja(a[i], nombre) end
 	return table.unpack(a, 1, a.n)
 end
+local function llegaTarde(f) -- medio ping después
+	local co = coroutine.create(f)
+	ladoDe[co] = "servidor"
+	programar(T + M.ping / 2, co)
+end
 met.RemoteEvent = {
 	FireServer = function(self, ...)
 		assert(deCliente(), "FireServer desde el servidor")
+		if M.red then
+			local de, args = lado, table.pack(viajan(self.d.p.Name, ...))
+			llegaTarde(function() if M.clientes[de] then senalDe(self.d, "OnServerEvent"):Fire(de, table.unpack(args, 1, args.n)) end end)
+			return
+		end
 		senalDe(self.d, "OnServerEvent"):Fire(lado, viajan(self.d.p.Name, ...))
 	end,
 	FireClient = function(self, j, ...)
 		assert(not deCliente(), "FireClient desde un cliente")
 		if not M.clientes[j] then return end
+		if M.red then
+			local args = table.pack(viajan(self.d.p.Name, ...))
+			llegaTarde(function() if M.clientes[j] then M.mandar(self, j, table.unpack(args, 1, args.n)) end end)
+			return
+		end
 		M.mandar(self, j, viajan(self.d.p.Name, ...))
 	end,
 }
@@ -1797,6 +1840,8 @@ end
 M.HORA0 = 1.8e9
 M.fisica = {} -- funciones (dt) que mueven a los robots
 function M.iniciar(fuentes)
+	local ping = tonumber(M.datos and M.datos.ping) or 0
+	if ping > 0 then M.red, M.ping = true, ping end
 	for _, h in fuentes.children do poner(h, game) end
 	for _, x in servicios.ServerScriptService:GetDescendants() do
 		if x.d.clase == "Script" then ejecutar(x, "servidor") end
@@ -1839,7 +1884,7 @@ end
 function M.salir(j)
 	lanzarEn("servidor", function() senalDe(Players.d, "PlayerRemoving"):Fire(j) end)
 	M.clientes[j] = nil
-	if j.d.p.Character then j.d.p.Character:Destroy() end
+	local cuerpo = j.d.p.Character
 	j.Parent = nil
 	-- sus hilos y conexiones dejan de existir
 	for _, q in cola do
@@ -1868,6 +1913,7 @@ function M.salir(j)
 	end
 	limpia(game)
 	for _, s in servicios do if s.d.padre ~= game then limpia(s) end end
+	if cuerpo then cuerpo:Destroy() end -- ya sin lo que su propia pantalla le había cambiado
 	for _, s in oyenMarca do calla(s) end
 	for i = #M.guardados, 1, -1 do if M.guardados[i].j == j then table.remove(M.guardados, i) end end
 	for _, lista in { M.emisores, M.trails, letreros } do
@@ -2201,6 +2247,22 @@ end
 M.rastros = {} -- por dónde pasó cada estela (Trail), sólo al grabar
 M.nacidas = {} -- las partículas vivas de cada emisor
 M.peorPaso = 0
+function M.anotarRastros()
+	local estan = {}
+	local function anota(p, de)
+		local r = rastros[p.d] or { de = de, lista = {} }
+		table.insert(r.lista, { T, p.d.p.CFrame })
+		while r.lista[2] and T - r.lista[2][1] > 0.6 do table.remove(r.lista, 1) end
+		estan[p.d] = r
+	end
+	for _, j in Players.d.hijos do
+		local p = j.d.p.Character and j.d.p.Character:FindFirstChild("HumanoidRootPart")
+		if p then anota(p, j) end
+	end
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	for _, p in if enemigos then enemigos.d.hijos else {} do if p.d.p.CFrame then anota(p, "servidor") end end
+	rastros = estan
+end
 function M.avanzar(segundos, hasta)
 	local fin = T + segundos
 	while T < fin do
@@ -2231,6 +2293,7 @@ function M.avanzar(segundos, hasta)
 		senalDe(rs, "PreSimulation"):Fire(PASO)
 		vaciarDiferidos()
 		for _, f in table.clone(M.fisica) do f(PASO) end
+		if M.red then M.anotarRastros() end
 		for _, j in Players.d.hijos do if j.d.p.Character then posar(j.d.p.Character, M.vista or j) end end
 		senalDe(rs, "Heartbeat"):Fire(PASO)
 		vaciarDiferidos()

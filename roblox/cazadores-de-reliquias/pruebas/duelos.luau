@@ -2,6 +2,7 @@
 -- Aquí van unos cuantos, para comprobar que la pelea entre personas funciona de principio a fin. Quién le gana a quién se mide con
 -- muchos más: `herramientas/simulador/medir_duelos.py` corre esta misma prueba con `parejas`, `veces`, `categoria` y `semilla`. Con `nivel2`,
 -- `categoria2`, `rework2` y `reliquia2` el segundo es distinto del primero: así se mide qué puede hacer alguien nuevo contra un veterano.
+-- Con `ping` (en segundos, ida y vuelta) pelean como por internet: cada uno ve al otro donde estaba hace un momento.
 -- MINUTOS: 9
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -57,6 +58,35 @@ C.ejecutar = function(ent, familia, i, ...)
 	end
 	return ejecutar(ent, familia, i, ...)
 end
+-- Cuántas veces usa cada ataque, cuántas le atina y cuánto quita. «1c» es el golpe de cerca de un poder; «r», los remates.
+local cuenta = {} -- [familia][ataque] = { veces, atinó, quitó }
+local function anota(familia, cual, k, n)
+	cuenta[familia] = cuenta[familia] or {}
+	local x = cuenta[familia][cual] or { 0, 0, 0 }
+	cuenta[familia][cual] = x
+	x[k] += n
+end
+local efecto, golpear = C.efecto, C.golpear
+C.efecto = function(tipo, donde, datos)
+	if tipo == "habilidad" and datos.quien then anota(datos.familia, if datos.cerca then "1c" else tostring(datos.indice), 1, 1) end
+	return efecto(tipo, donde, datos)
+end
+local atino = {} -- [golpe] = ya se contó
+C.golpear = function(ent, aQuien, base, golpe)
+	local quito = golpear(ent, aQuien, base, golpe)
+	for _, y in { a, b } do
+		if quito > 0 and y.e and y.e.entidad == ent then
+			local basico = golpe.fuerte or golpe.frena -- los golpes seguidos: el cuarto pega más
+			local cual = (if basico then y.basicos else y.cuales)[string.format("%.3f", if golpe.fuerte then base / Config.Combo.Dano else base)] or "r"
+			anota(y.familia, cual, 3, quito)
+			if cual ~= "r" and not atino[golpe] then
+				atino[golpe] = true
+				anota(y.familia, cual, 2, 1)
+			end
+		end
+	end
+	return quito
+end
 
 local function trae(y, familia)
 	y.familia = familia
@@ -66,6 +96,11 @@ local function trae(y, familia)
 	y.e.partida.abiertos[familia] = y.abre
 	y.h, y.deLejos = {}, Hab.Familias[familia].tipo == "poder" or familia == "Arco"
 	for i, h in Hab.Familias[familia].habilidades do y.h[i] = Botin.con(familia, h, y.es.categoria, y.es.rework) end
+	y.cuales, y.basicos = {}, {} -- [lo que quita antes de todo] = qué ataque es
+	for i = 4, 2, -1 do y.cuales[string.format("%.3f", y.h[i].dano)] = tostring(i) end
+	local cerca = Hab.Familias[familia].cerca
+	y.basicos[string.format("%.3f", y.h[1].dano)] = "1"
+	if cerca then y.basicos[string.format("%.3f", Botin.con(familia, cerca, y.es.categoria, y.es.rework).dano)] = "1c" end
 	atacar(y.j, 1, Hab.Familias[familia].tipo) -- la saca
 end
 local function lista(y, i, t)
@@ -176,6 +211,11 @@ for _, x in PAREJAS do
 	end
 	if not MIDE then
 		revisar(`{uno} contra {dos}: alguien gana, ni de un golpe ni en un siglo`, terminaron == VECES and segundos > 5, string.format("%.0f s", segundos))
+	end
+end
+if MIDE then
+	for familia, suyos in cuenta do
+		for cual, x in suyos do print(string.format("ATAQUE %s %s %d %d %.0f", familia, cual, x[1], x[2], x[3])) end
 	end
 end
 if not MIDE then

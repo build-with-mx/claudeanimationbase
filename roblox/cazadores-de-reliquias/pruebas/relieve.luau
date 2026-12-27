@@ -206,7 +206,22 @@ if ROJA then
 		for _, p in paisaje:GetDescendants() do if p:IsA("BasePart") then n += 1 end end
 		return n
 	end
+	local function sombras(x, z) -- árboles de cerca que hacen sombra y que no; y lo más lejano que todavía la hace (sin contar lo altísimo)
+		local si, no, lejos = 0, 0, 0
+		for _, p in paisaje:GetChildren() do
+			if p:IsA("BasePart") then
+				local d = plano(p.Position - v3(x, 0, z)).Magnitude
+				if d < 100 and string.find(p.Name, "^Arbol%u$") then
+					if p.CastShadow then si += 1 else no += 1 end
+				end
+				if p.CastShadow and p.Size.Y < 36 then lejos = math.max(lejos, d) end
+			end
+		end
+		return si, no, lejos
+	end
+	local si, no, hasta = sombras(0, -250)
 	local piezas = cuantas()
+	revisar("En el celular hace sombra lo que tienes cerca y nada más", si > 8 and no == 0 and hasta < 255, `{si} árboles con y {no} sin; la más lejana a {hasta}`)
 	revisar("En la selva ves el pasto que tienes cerca, y el de lejos se guarda", ahi > 120 and lejos < 280, `{ahi} cerca, {todas} en total, la más lejana a {lejos}`)
 	revisar("Cabe en un celular (selva)", piezas < 5600, piezas)
 	teletransportar(j, 0, 250)
@@ -214,10 +229,16 @@ if ROJA then
 	local otra = chicas(0, -250, 100)
 	piezas = cuantas()
 	revisar("…y en la zona roja ya no cargas con él", otra == 0, otra)
+	local quedan, _, llega = sombras(0, -250)
+	revisar("…ni con las sombras de la selva", quedan == 0, quedan)
+	_, _, llega = sombras(0, 250)
+	revisar("…y ahí también hace sombra sólo lo de cerca", llega > 60 and llega < 255, llega)
 	revisar("Cabe en un celular (zona roja)", piezas < 5600, piezas)
 	teletransportar(j, 0, -250)
 	M.avanzar(4)
 	revisar("Al volver, ahí sigue", chicas(0, -250, 100) == ahi, ahi)
+	local vuelven, faltanles = sombras(0, -250)
+	revisar("…con sus sombras", vuelven == si and faltanles == 0, `{vuelven} de {si}`)
 	teletransportar(j, 0, 250)
 	M.avanzar(3)
 	-- la lava: siempre un cuadro a la vez, y los cuatro se turnan
@@ -491,5 +512,17 @@ local p1, a1 = cuenta()
 M.lanzarEn(j, function() Paisaje.aligerar(2) end)
 M.avanzar(10) -- de a poquito: en la computadora son miles
 local p2, a2 = cuenta()
+local function menudas()
+	local n = 0
+	for _, x in paisaje:GetDescendants() do if x:IsA("BasePart") and x.CastShadow and x.Size.Magnitude < 16 then n += 1 end end
+	return n
+end
+local antes = menudas()
+if ROJA then -- irse y volver no se las devuelve
+	teletransportar(j, 0, -250) M.avanzar(4)
+	antes = math.max(antes, menudas())
+	teletransportar(j, 0, 250) M.avanzar(4)
+end
+revisar("…y sin las sombras de lo chico", math.max(antes, menudas()) == 0, `{antes} {menudas()}`)
 revisar("Un aparato lento se queda con menos pasto, pero con todos sus árboles", p1 < p0 * 0.62 and p1 > p0 * 0.38 and p2 == 0 and a1 == a0 and a2 == a0, `pasto {p0}, {p1}, {p2}; árboles {a0}, {a2}`)
 fin()

@@ -10,6 +10,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Formas = require(Compartido:WaitForChild("Formas"))
+local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Combate = require(script.Parent.Combate)
 local Jugadores = require(script.Parent.Jugadores)
 
@@ -171,8 +172,7 @@ function Tacticas.anunciar(m: Enemigo, gesto: string, segundos: number, datos: {
 end
 local anunciar = Tacticas.anunciar
 
--- Marca un círculo en el suelo y golpea ahí después de `aviso` segundos.
--- `una`: si varias marcas salen juntas, comparten esta lista y a cada quien sólo le pega una, aunque se encimen.
+-- Si varias marcas salen juntas comparten esta lista, y a cada quien sólo le pega una aunque se encimen.
 type Tocados = { [Combate.Entidad]: boolean }
 local function primera(una: Tocados?, b: Combate.Entidad): boolean
 	if not una then
@@ -182,21 +182,6 @@ local function primera(una: Tocados?, b: Combate.Entidad): boolean
 	end
 	una[b] = true
 	return true
-end
-
-function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any, una: Tocados?)
-	Combate.efecto("aviso", centro, { pos = centro, radio = radio, dur = aviso })
-	task.delay(aviso, function()
-		if not m.vivo or os.clock() < m.entidad.aturdido then
-			return
-		end
-		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10, golpe = m.info.golpe, de = m.pos, dir = m.mira })
-		for _, b in Combate.enCirculo(m.entidad, centro + Vector3.new(0, 3, 0), radio - 1) do
-			if primera(una, b) then
-				Combate.golpear(m.entidad, b, dano, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = centro })
-			end
-		end
-	end)
 end
 
 -- `cubo`: si es de los que vuelan como cubo con símbolo, su color.
@@ -298,6 +283,21 @@ local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efect
 	end
 end
 Tacticas.pegar = pegar
+
+-- Los enemigos chicos: marca un círculo en el suelo y golpea ahí después de `aviso` segundos.
+function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any)
+	Combate.efecto("aviso", centro, { pos = centro, radio = radio, dur = aviso })
+	task.delay(aviso, function()
+		if not m.vivo or os.clock() < m.entidad.aturdido then
+			return
+		end
+		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10, golpe = m.info.golpe, de = m.pos, dir = m.mira })
+		local alto = Relieve.aplana(centro).Y
+		pegar(m, function(p)
+			return plano(p - centro).Magnitude <= radio + 1 and math.abs(Relieve.aplana(p).Y - alto) < 17
+		end, dano, efecto, centro)
+	end)
+end
 
 local function enCuadro(p: Vector3, centro: Vector3, medio: number): boolean
 	return math.abs(p.X - centro.X) <= medio and math.abs(p.Z - centro.Z) <= medio and p.Y - centro.Y < 14

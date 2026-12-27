@@ -46,7 +46,8 @@ Config.PasoVeloz = { Nivel = 6, Costo = 10, Espera = 15, Alcance = 46, SinAtacar
 
 -- Golpe básico con un arma: si el rival queda un poco fuera de alcance, das un paso hacia él (hasta `Paso` studs, en `Tiempo`
 -- segundos). Un poder no: ese, de lejos, se lanza. `Gracia`: lo que el servidor perdona de más, porque te ve un instante atrás.
-Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2 }
+-- `Adelanta`: qué tanto se adelanta lo que lanzas al que va corriendo (0 = le apunta a donde está; 1 = adonde va a estar).
+Config.Golpe = { Paso = 6, Tiempo = 0.12, Gracia = 2, Adelanta = 1 }
 -- Golpes seguidos: los tres primeros frenan un poco al rival y el cuarto remata: pega más, llega más lejos y lo avienta. Después
 -- descansas un momento, así que en total pega lo mismo que sin combo: lo que cambia es el ritmo.
 -- `Olvida`: segundos sin golpear para volver a empezar (el servidor espera un poco más, por la conexión).
@@ -56,12 +57,18 @@ Config.PvP = {
 	Dano = 0.5, -- todo el daño entre jugadores se reduce para que las peleas duren
 	PesoAtributos = 0.5, -- los atributos cuentan la mitad: manda la habilidad
 	PesoRareza = 0.5, -- y lo que agrega la rareza, también
+	PesoVentaja = 0.5, -- y las debilidades: con todo su peso, entre dos que juegan igual la fuerte ganaba 9 de cada 10
 	InmunidadControl = 3, -- tras un aturdimiento no te pueden aturdir otra vez durante este tiempo
 	PierdeMonedas = 0.15,
 	TopeMonedas = 500,
 	RepetirVictima = 180, -- vencer otra vez al mismo jugador antes de esto no da premio
 	EnCombate = 10, -- sin golpes este tiempo, la pelea terminó. Si antes sales del juego, cuenta como derrota
 	Exp = 60,
+	-- Para que ninguna reliquia le gane a todas: lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Sale de
+	-- cientos de duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
+	Parejo = {
+		Arco = 1.2, Guadana = 1.12, Fuego = 1.08, Maldicion = 1.05, Alba = 0.96, Hielo = 0.92, Lanza = 0.92, Rayo = 0.92, Martillo = 0.88,
+	} :: { [string]: number },
 }
 
 -- Zonas (rectángulos vistos desde arriba)
