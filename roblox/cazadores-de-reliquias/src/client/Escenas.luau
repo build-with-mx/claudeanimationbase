@@ -393,7 +393,7 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 		Animaciones.tocar(personaje, "Ritual")
 	end
 	Cine.cargar(propio, c1, 1.25, true)
-	Cine.oscurecer(gema, c1:Lerp(BLANCO, 0.45), 1.6)
+	Cine.oscurecer(gema, c1:Lerp(BLANCO, 0.45), 1.6, not propio)
 	Vfx.pide({ dibujos = { "FxSello" .. familia } })
 	Poderes.preparar(familia)
 	local poder = Poderes.de(familia)
@@ -611,7 +611,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	end
 	-- el cielo se oscurece
 	hasta(T.Espalda)
-	Cine.oscurecer(cima, c1:Lerp(Color3.fromRGB(110, 110, 160), 0.7), T.Cerca - T.Espalda)
+	Cine.oscurecer(cima, c1:Lerp(Color3.fromRGB(110, 110, 160), 0.7), T.Cerca - T.Espalda, not propio)
 	sonido("viento", cima, 0.8, 1.4)
 	sonido("retumbo", cima, 0.7)
 	Vfx.alumbra(cima + ARRIBA * 9, 34, c1, 3, T.Rayo - T.Espalda + 0.3) -- la hoja alumbra a quien la sostiene
@@ -632,7 +632,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 		return CFrame.new(punta) * A(0, giro, 0), V(ancho, 2.6, ancho)
 	end, { color = c1 })
 	Vfx.raya("FxCintaRayo", punta + ARRIBA * 80, punta, 9, c1, 0.6, { entra = 0.04, veces = 3, brillo = 2.4, color2 = c2 })
-	Cine.impacto(cima, c1)
+	Cine.impacto(cima, c1, { ajena = not propio, radio = 14 })
 	Vfx.pilar(cima, 2.6, 120, c1, c2, 1)
 	Vfx.estrella(punta, 22, BLANCO, 0.4)
 	Vfx.halo(punta, 26, c1, 0.9, 1.3)

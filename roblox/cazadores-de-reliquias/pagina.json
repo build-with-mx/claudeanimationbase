@@ -1,0 +1,35 @@
+{
+  "nombre": "Cazadores de Reliquias [BETA]",
+  "descripcion": [
+    "Explora ruinas antiguas, consigue reliquias y conviértete en el cazador más temido.",
+    "",
+    "⚔️ Armas y poderes con 4 ataques cada uno, que se abren y mejoran mientras los usas.",
+    "🗿 9 jefes gigantes: cada uno con su escenario, su canción y premios que sólo él suelta.",
+    "🔴 Zona roja: ahí peleas contra otros cazadores. En el resto del mapa ningún jugador te puede pegar.",
+    "💎 Cofres, runas, equipo y armas escondidas esperando a alguien digno.",
+    "🗺️ Un mapa que te guía a donde quieras ir.",
+    "",
+    "📱 Para celular, tablet y computadora.",
+    "",
+    "🔧 Estamos en BETA: el juego se actualiza seguido y tu progreso se guarda solo."
+  ],
+  "icono": "imagenes/icono-del-juego.png",
+  "portadas": [
+    {
+      "imagen": "imagenes/portada-duelo.png",
+      "dice": "Dos cazadores pelean por un cofre; detrás, el Fénix y el Leviatán que invocan"
+    },
+    {
+      "imagen": "imagenes/portada-guardian.png",
+      "dice": "Un cazador frente al Guardián de Piedra en su templo"
+    },
+    {
+      "imagen": "imagenes/portada-dragon.png",
+      "dice": "Un cazador frente al Dragón de Jade, de noche"
+    },
+    {
+      "imagen": "imagenes/portada-leviatan.png",
+      "dice": "Un cazador frente al Leviatán en su templo hundido"
+    }
+  ]
+}

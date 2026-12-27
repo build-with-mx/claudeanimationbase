@@ -31,6 +31,28 @@ local function lejos(pos: Vector3): number
 	local cam = workspace.CurrentCamera
 	return if cam then (cam.CFrame.Position - pos).Magnitude else math.huge
 end
+-- Lo que hacen los demás cambia el mundo, no tu pantalla: el blanco y negro y el pantallazo de un ataque ajeno sólo te llegan si te da, más
+-- suaves y muy de vez en cuando; su noche, si es aquí al lado. Con ocho peleando junto a ti, si no, no verías ni tu vida.
+export type DeOtro = { ajena: boolean?, radio: number, vale: number? } -- radio: hasta dónde pega; vale: Dibujo.cuanto
+local ORILLA, NOCHE_CAE = 5, 60 -- studs
+local function deMi(pos: Vector3): number
+	local c = yo.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	return if r and r:IsA("BasePart") then (r.Position - pos).Magnitude else lejos(pos)
+end
+local function meDa(g: DeOtro, pos: Vector3): boolean
+	return deMi(pos) <= g.radio + ORILLA
+end
+-- De un ataque que barre una línea, el punto que te pasa más cerca.
+function Cine.masCerca(desde: Vector3, hasta: Vector3): Vector3
+	local c = yo.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	local va = hasta - desde
+	if not (r and r:IsA("BasePart")) or va.Magnitude < 0.1 then
+		return desde
+	end
+	return desde + va * math.clamp((r.Position - desde):Dot(va) / va:Dot(va), 0, 1)
+end
 
 -- ===== Color de la pantalla =====
 local function filtro(nombre: string): ColorCorrectionEffect
@@ -48,11 +70,12 @@ local function poner(c: ColorCorrectionEffect, brillo: number, contraste: number
 	end
 end
 
--- «Cuadro de impacto»: dos cuadros en alto contraste cuando algo pega muy fuerte cerca. Nunca más de dos por segundo.
-local ultimo = -1
-function Cine.impacto(pos: Vector3, color: Color3)
-	local distancia = lejos(pos)
-	if not destellos() or distancia > 75 or os.clock() - ultimo < 0.5 then
+-- «Cuadro de impacto»: dos cuadros en alto contraste cuando algo pega muy fuerte cerca. Nunca más de dos por segundo; los de otro
+-- (`de`), sólo si te da y cada dos segundos.
+local ultimo = -10
+function Cine.impacto(pos: Vector3, color: Color3, de: DeOtro?)
+	local distancia, ajena = lejos(pos), de ~= nil and de.ajena
+	if not destellos() or distancia > 75 or os.clock() - ultimo < (if ajena then 2 else 0.5) or (de and ajena and not meDa(de, pos)) then
 		return
 	end
 	ultimo = os.clock()
@@ -160,10 +183,15 @@ function Cine.clima(c: Config.Clima, t: number)
 	end
 end
 
--- Se hace de noche mientras dura un ataque grande: se apaga el sol, no las luces, así los rayos y el fuego resaltan.
-local turnoAmbiente = 0
-function Cine.oscurecer(pos: Vector3, color: Color3, dura: number)
-	if lejos(pos) > 130 then
+-- Se hace de noche mientras dura un ataque grande: se apaga el sol, no las luces, así los rayos y el fuego resaltan. La de un ataque de
+-- otro no interrumpe la que ya hay ni llega dos veces seguidas: si no, amanecería y anochecería sin parar.
+local turnoAmbiente, amanecio = 0, -10
+function Cine.oscurecer(pos: Vector3, color: Color3, dura: number, ajena: boolean?)
+	if ajena then
+		if oscuro or os.clock() - amanecio < 4 or deMi(pos) > NOCHE_CAE then
+			return
+		end
+	elseif lejos(pos) > 130 then
 		return
 	end
 	oscuro = true
@@ -178,7 +206,7 @@ function Cine.oscurecer(pos: Vector3, color: Color3, dura: number)
 	end
 	task.delay(dura, function()
 		if turno == turnoAmbiente then
-			oscuro = false
+			oscuro, amanecio = false, os.clock()
 			animar(Lighting, 0.6, normal)
 			poner(ambiente, 0, 0, 0, BLANCO, 0.5)
 			if aire then
@@ -190,14 +218,18 @@ end
 
 local velo = Piezas.marco(gui, UDim2.fromScale(1, 1), UDim2.new(), BLANCO, 1)
 velo.ZIndex = 9
--- Pantallazo de color que se apaga solo.
+-- Pantallazo de color que se apaga solo. El de un ataque de otro (`de`, que cae en `donde`) apenas se nota. Nunca más de tres por
+-- segundo: hay gente a la que le hace daño que la pantalla parpadee.
 local viajando = false
-function Cine.fogonazo(color: Color3, t: number)
-	if viajando then
+local ultimoVelo = -10
+function Cine.fogonazo(color: Color3, t: number, de: DeOtro?, donde: Vector3?)
+	local pasaron, ajena = os.clock() - ultimoVelo, de ~= nil and de.ajena
+	if viajando or pasaron < 0.34 or (de and ajena and (pasaron < 1.5 or not donde or not meDa(de, donde))) then
 		return
 	end
+	ultimoVelo = os.clock()
 	velo.BackgroundColor3 = color
-	velo.BackgroundTransparency = if destellos() then 0 else 0.65
+	velo.BackgroundTransparency = 1 - (if destellos() then 1 else 0.35) * (if ajena then 0.35 else 1)
 	animar(velo, t, { BackgroundTransparency = 1 })
 end
 

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Sube un juego a Roblox, lo prueba en un servidor de verdad y lee qué pasó cuando alguien jugó.
 
-    python3 herramientas/nube.py publicar roblox/<juego>            # construye, sube y prueba; si falla, regresa la última buena
+    python3 herramientas/nube.py publicar roblox/<juego>            # construye, guarda sin publicar, prueba y, si todo sale bien, publica
+    python3 herramientas/nube.py ensayar  roblox/<juego>            # lo mismo, pero se detiene antes de publicar
+    python3 herramientas/nube.py regresar roblox/<juego>            # vuelve a publicar la que estaba antes de la última
     python3 herramientas/nube.py probar   roblox/<juego> [a.luau]   # corre las pruebas de nube (o un script tuyo) en lo publicado
     python3 herramientas/nube.py partidas roblox/<juego>            # cada partida: aparato, cuadros por segundo, memoria y errores
+
+Al publicar, los servidores que se quedaron en la versión anterior avisan a quien esté jugando y se reinician 5 minutos después
+(`--aviso <minutos>` lo cambia; 0 = no reiniciarlos).
 
 La primera vez añade `--lugar <número>` (el del enlace del juego); se recuerda en .herramientas/nube/, que no va a git.
 La llave de Roblox no pasa por aquí: el entorno de Claude la añade a lo que se pide a apis.roblox.com. Necesita `universe`
@@ -94,6 +99,7 @@ class Juego:
         cajon = RAIZ / ".herramientas/nube"
         cajon.mkdir(parents=True, exist_ok=True)
         self.ficha, self.buena = cajon / f"{self.carpeta.name}.json", cajon / f"{self.carpeta.name}-buena.rbxlx"
+        self.anterior = cajon / f"{self.carpeta.name}-anterior.rbxlx"  # la que estaba publicada antes que ésa
         d = json.loads(self.ficha.read_text()) if self.ficha.exists() else {}
         self.antes = copy.deepcopy(d)
         if lugar:
@@ -187,9 +193,10 @@ class Juego:
         print(f"Canciones propias: {', '.join(canciones) or 'ninguna'}")
         return copia
 
-    def subir(self, archivo: Path) -> int:
+    def subir(self, archivo: Path, publicada: bool) -> int:
+        """Sin publicar, la versión queda guardada en Roblox pero nadie entra a ella. Contesta su número."""
         lugar = self.d["lugar"]
-        pet = json.dumps({"assetId": lugar, "assetType": "Place", "published": True})
+        pet = json.dumps({"assetId": lugar, "assetType": "Place", "published": publicada})
         partes = ("--form-string", "request=" + pet, "--form", f"fileContent=@{archivo};type=application/xml")
         op = exigir("subir", pedir("PATCH", f"/assets/v1/assets/{lugar}", *partes))["operationId"]
         for _ in range(50):
@@ -198,16 +205,35 @@ class Juego:
             if codigo == 200 and d.get("done"):
                 if "error" in d:
                     raise Falla(f"Roblox rechazó el archivo: {d['error'].get('message')} ({d['error'].get('code')})")
-                self.d["version"] = int(d["response"]["revisionId"])
-                self.guardar()
-                return self.d["version"]
+                version = int(d["response"]["revisionId"])
+                if publicada:
+                    self.d["version"] = version
+                    self.guardar()
+                return version
         raise Falla("Roblox no terminó de procesar la subida; mira la versión publicada antes de reintentar")
 
-    def probar(self, scripts: list[Path], segundos: int = 90) -> list[str]:
-        """Enciende un servidor con la versión publicada, corre los scripts y lo apaga. Devuelve lo que salió mal."""
-        if "version" not in self.d:
+    def publicar(self, archivo: Path, aviso: int) -> None:
+        print(f"Publicada la versión {self.subir(archivo, True)}: https://www.roblox.com/games/{self.d['lugar']}")
+        if self.buena.exists():
+            self.buena.replace(self.anterior)
+        shutil.copy(archivo, self.buena)
+        if aviso:
+            # Sólo los que se quedaron en una versión anterior. El juego les avisa a los que estén adentro (src/server/Actualiza.luau).
+            codigo, d = pedir(
+                "POST", f"/cloud/v2/universes/{self.d['universo']}:restartServers",
+                cuerpo={"closeAllVersions": False, "bleedOffServers": True, "bleedOffDurationMinutes": aviso},
+            )
+            if codigo == 200:
+                print(f"Los servidores con la versión anterior avisan y se reinician en {aviso} min.")
+            else:
+                print(f"OJO  los servidores viejos no se van a reiniciar solos: Roblox contestó {codigo} {json.dumps(d, ensure_ascii=False)[:300]}")
+
+    def probar(self, scripts: list[Path], version: int | None = None, segundos: int = 90) -> list[str]:
+        """Enciende un servidor con esa versión (o la publicada), corre los scripts y lo apaga. Devuelve lo que salió mal."""
+        version = version or self.d.get("version")
+        if not version:
             raise Falla("todavía no se ha publicado nada con esta herramienta")
-        ruta = exigir("encender un servidor", pedir("POST", f"{self.sitio}/versions/{self.d['version']}/game-servers", cuerpo={"serverType": "TEAM_TEST"}))["path"]
+        ruta = exigir("encender un servidor", pedir("POST", f"{self.sitio}/versions/{version}/game-servers", cuerpo={"serverType": "TEAM_TEST"}))["path"]
         servidor = f"{self.sitio}/game-servers/{ruta.split('/')[-1]}"
         try:
             for _ in range(40):
@@ -277,35 +303,48 @@ class Juego:
 
 def main() -> None:
     args = sys.argv[1:]
-    lugar = None
-    if "--lugar" in args:
-        i = args.index("--lugar")
-        lugar = args[i + 1]
+
+    def opcion(nombre: str) -> str | None:
+        if nombre not in args:
+            return None
+        i = args.index(nombre)
+        valor = args[i + 1]
         del args[i : i + 2]
-    if len(args) < 2 or args[0] not in ("publicar", "probar", "partidas"):
+        return valor
+
+    lugar, aviso = opcion("--lugar"), int(opcion("--aviso") or 5)
+    if len(args) < 2 or args[0] not in ("publicar", "ensayar", "regresar", "probar", "partidas"):
         sys.exit(__doc__)
     juego = Juego(args[1], lugar)
-    suyas = [Path(a) for a in args[2:]] or sorted(juego.carpeta.glob("pruebas/nube/*.luau"))
     if args[0] == "partidas":
         return juego.partidas()
-    if args[0] == "publicar":
+    if args[0] == "regresar":
+        if not juego.anterior.exists():
+            raise Falla("no tengo guardada la versión anterior a la última")
+        aparte = juego.anterior.with_suffix(".otra")
+        shutil.copy(juego.anterior, aparte)
+        juego.publicar(aparte, aviso)
+        return aparte.unlink()
+    suyas = [Path(a) for a in args[2:]] or sorted(juego.carpeta.glob("pruebas/nube/*.luau"))
+    version = None
+    if args[0] in ("publicar", "ensayar"):
         subprocess.run([sys.executable, str(RAIZ / "herramientas/construir_lugar.py"), str(juego.carpeta)], check=True)
         nombre = json.loads((juego.carpeta / "default.project.json").read_text("utf-8"))["name"]
         archivo = juego.con_modelos(juego.carpeta / f"{nombre}.rbxlx")
-        print(f"Publicada la versión {juego.subir(archivo)}; la pruebo en un servidor de Roblox…")
+        version = juego.subir(archivo, False)
+        print(f"Guardada como versión {version}, sin publicar; la pruebo en un servidor de Roblox…")
     try:
-        mal = juego.probar(suyas)
+        mal = juego.probar(suyas, version)
     except Falla as e:
         mal = [str(e)]
-    if not mal:
-        if args[0] == "publicar":
-            shutil.copy(archivo, juego.buena)
-        print(f"Todo bien en la versión {juego.d['version']}: https://www.roblox.com/games/{juego.d['lugar']}")
-        return
-    print("\n".join("MAL  " + m for m in mal))
-    if args[0] == "publicar" and juego.buena.exists():
-        print(f"Regresé la última versión buena (ahora es la {juego.subir(juego.buena)}).")
-    sys.exit(1)
+    if mal:
+        print("\n".join("MAL  " + m for m in mal))
+        if version:
+            print(f"No la publiqué: todos siguen en la versión {juego.d.get('version')}.")
+        sys.exit(1)
+    print(f"Todo bien en la versión {version or juego.d['version']}")
+    if args[0] == "publicar":
+        juego.publicar(archivo, aviso)
 
 
 if __name__ == "__main__":

@@ -1011,12 +1011,16 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Efectos.explosion(d.familia, d.pos, d.radio, d.grande)
 	end,
 	dano = function(d)
-		local aMi = d.quien == yo.UserId
-		testigo.conecto += if aMi then 0 else 1
-		conecto += if aMi then 0 else 1
-		remato = remato or (not aMi and d.fuerte == true)
-		Efectos.dano(d, aMi)
-		Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
+		local aMi, mio = d.quien == yo.UserId, d.de == yo.UserId
+		testigo.conecto += if mio then 1 else 0
+		conecto += if mio then 1 else 0
+		remato = remato or (mio and d.fuerte == true)
+		Efectos.dano(d, aMi, not aMi and not mio)
+		if aMi or mio then
+			Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
+		else
+			Efectos.sonidoGolpe("golpe", d.pos, 1.1)
+		end
 		if d.quien == nil then
 			Practicas.golpe(d.pos)
 		end
@@ -1027,7 +1031,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		if aMi then
 			Efectos.sacudir(0.35)
 			local agresor = personajeDe(d.de)
-			if agresor then
+			if agresor and not d.brasa then
 				Interfaz.lePego(agresor)
 			end
 		end
@@ -1045,7 +1049,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Menu.cerrar() -- que se vea cómo despierta…
 			task.delay(3.4, Menu.gano) -- …y luego cuánto subió
 		end
-		Efectos.despertar(d.familia, d.pos)
+		Efectos.despertar(d.familia, d.pos, nil, d.quien ~= yo.UserId)
 	end,
 	evoluciona = function(d)
 		local quien, final = personajeDe(d.quien), d.rareza >= Botin.FINAL
@@ -1056,7 +1060,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Menu.cerrar()
 			task.delay(if final then 5.4 else 3.4, Menu.gano)
 		end
-		Efectos.evoluciona(d.familia, d.rareza, d.pos)
+		Efectos.evoluciona(d.familia, d.rareza, d.pos, d.quien ~= yo.UserId)
 	end,
 	objeto = function(d)
 		local quien = personajeDe(d.quien)

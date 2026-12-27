@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
+local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe, Dibujo.durante
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local ORO, BRASA, CLARO, LUMBRE = Color3.fromRGB(255, 186, 60), Color3.fromRGB(228, 74, 24), Color3.fromRGB(255, 235, 164), Color3.fromRGB(214, 92, 16)
@@ -144,7 +144,7 @@ Espada.ataques = {
 		quita()
 		local s = Vfx.suelo(fin)
 		local p = fin + d.dir * 7 + ARRIBA * 2.4
-		Cine.fogonazo(CLARO, 0.1)
+		Cine.fogonazo(CLARO, 0.1, d, s)
 		Vfx.dibujo("EstEspadaCorte", p, 46, 0.66, { giro = azar:NextNumber(-7, 7), brillo = 1, z = 0.4, cabe = 2.4 }) -- de orilla a orilla de la pantalla
 		E.golpe(p, 13 + d.rework * 1.5, 0.55, -1)
 		E.huella(s + d.dir * 3, d.radio * 1.2, 1.8)
@@ -172,7 +172,7 @@ Espada.ataques = {
 		local fondo = foro.dir
 		largo *= foro.k
 		local costado = V(-fondo.Z, 0, fondo.X)
-		Cine.oscurecer(s, NOCHE, 2)
+		Cine.oscurecer(s, NOCHE, 2, d.ajena)
 		E.aura(d, 11, 0.45)
 		E.sello(s, 10, 6, 0.9, 2.4)
 		E.pasillo(d.pos + d.dir * 8, d.pos + d.dir * 44, 0.5, 9 + d.rework * 2, 1.6)
@@ -193,7 +193,7 @@ Espada.ataques = {
 			end
 			local carga = tarda * 0.5
 			return Espiritu.arma("Espada", largo, d.rework > 0, {
-				dura = dura, color = LUMBRE, claro = CLARO, crece = carga,
+				vale = d.vale, dura = dura, color = LUMBRE, claro = CLARO, crece = carga,
 				arde = function(t: number): number
 					return if t < tarda then 1 else math.max(0, 0.9 - (t - tarda) / 0.3)
 				end,
@@ -221,7 +221,7 @@ Espada.ataques = {
 			end
 		end
 		local p = c + d.dir * 9
-		Cine.fogonazo(NOCHE, 0.12)
+		Cine.fogonazo(NOCHE, 0.12, d, s)
 		Vfx.halo(p + ARRIBA * 1.5, 18, LUMBRE, 0.3, 1.1) -- sin estallido enfrente: lo que se tiene que ver es la luna
 		E.huella(Vfx.suelo(p), 6.5, 1.5)
 		E.onda(Vfx.suelo(c), 13, 0.45)
@@ -345,7 +345,7 @@ function Espada.proyectil(p: BasePart, tam: number, rework: number, c1: Color3, 
 end
 
 -- Remate: el corte en X lo suspende, brotan hojas a los lados y del cielo cae la espada gigante
-function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
+function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?, de: Cine.DeOtro?)
 	local s = Vfx.suelo(p)
 	local cam = workspace.CurrentCamera
 	local der = if cam then cam.CFrame.RightVector else V(-dir.Z, 0, dir.X)
@@ -366,7 +366,7 @@ function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boo
 	local filo = (der * 0.24 - ARRIBA).Unit
 	-- la espada de verdad cae de punta y queda recostada; si no puede (o acaba de salir en la luna), su dibujo o sólo el golpe
 	local si = not ya and Espiritu.arma("Espada", mide * 1.12, false, {
-		dura = 1.7, color = LUMBRE, claro = ORO, grueso = 1.6,
+		vale = if de then de.vale else nil, dura = 1.7, color = LUMBRE, claro = ORO, grueso = 1.6,
 		arde = function(t: number): number
 			return if t < cae then 1 else math.max(0, 0.8 - (t - cae) / 0.3)
 		end,
@@ -380,7 +380,7 @@ function Espada.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boo
 		lugar, mide = E.figura("Gigante", s + dir, 33, 1.9, { z = 2.5, ritmo = 0.85 })
 	end
 	task.wait(cae)
-	Cine.fogonazo(CLARO, 0.12)
+	Cine.fogonazo(CLARO, 0.12, de, p)
 	E.golpe(lugar + ARRIBA * mide * 0.36, mide * 1.35, 0.8, -4)
 	E.onda(s, 20, 0.6)
 	E.huella(s, 10.5, 2.1)

@@ -29,6 +29,7 @@ local yo = Players.LocalPlayer
 
 local Efectos = {}
 Efectos.sonido, Efectos.sacudir, Efectos.particulas = sonido, Dibujo.sacudir, particulas
+Efectos.sonidoGolpe = Dibujo.sonidoGolpe
 Efectos.aviso, Efectos.avisoLinea, Efectos.explosion = Ataques.aviso, Ataques.avisoLinea, Ataques.explosion
 Efectos.habilidad, Efectos.proyectil, Efectos.terminar, Efectos.remate = Ataques.habilidad, Ataques.proyectil, Ataques.terminar, Ataques.remate
 
@@ -67,7 +68,7 @@ end
 -- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte. `fuerte`: era el cuarto golpe seguido.
 -- El número del daño, en letra de pixeles (`em` = lo que mide cada una): sale en blanco y más grande, y al instante se queda en su color. La
 -- flecha dice si ese golpe entró más fuerte (arriba) o más flojo por quién le gana a quién: verde si te conviene, roja si no.
-local function numero(pos: Vector3, texto: string, em: number, color: Color3, ventaja: number, aMi: boolean)
+local function numero(pos: Vector3, texto: string, em: number, color: Color3, ventaja: number, aMi: boolean, palido: number?)
 	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.fromOffset(em * (#texto + 4), em * 2)
@@ -75,6 +76,7 @@ local function numero(pos: Vector3, texto: string, em: number, color: Color3, ve
 	b.Parent = ancla
 	local t = Piezas.arcade(b, texto, em * 1.5, UDim2.fromScale(1, 1), UDim2.new())
 	local orilla = Piezas.contorno(t, em / 8)
+	t.TextTransparency, orilla.Transparency = palido or 0, palido or 0
 	task.delay(0.07, function()
 		t.TextSize, t.TextColor3 = em * 1.75, color
 	end)
@@ -98,12 +100,17 @@ export type Dano = {
 	radio: number?, -- lo que mide de ancho quien lo recibe
 	brasa: boolean?, -- no fue un golpe: sigue ardiendo
 }
-function Efectos.dano(d: Dano, aMi: boolean)
+-- `ajeno`: ni lo diste tú ni te lo dieron. El número sale chiquito y pálido, y sin más: los tuyos son los que cuentan.
+function Efectos.dano(d: Dano, aMi: boolean, ajeno: boolean?)
 	local pos, cantidad, ventaja, abierto, fuerte = d.pos, d.cantidad, d.ventaja, d.abierto, d.fuerte
 	local grande = ventaja > 1 or cantidad >= 40 or abierto == true or fuerte == true
 	local f = if d.familia then Habilidades.Familias[d.familia] else nil
 	local color = if aMi then Color3.fromRGB(255, 84, 72) elseif abierto then Color3.fromRGB(255, 214, 74) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
-	numero(pos, tostring(math.floor(cantidad)) .. (if abierto then "!" else ""), if grande then 24 else 16, color, ventaja, aMi)
+	if ajeno then
+		numero(pos, tostring(math.floor(cantidad)), 9, color, 1, aMi, 0.35)
+	else
+		numero(pos, tostring(math.floor(cantidad)) .. (if abierto then "!" else ""), if grande then 24 else 16, color, ventaja, aMi)
+	end
 	if not f or cantidad < 5 then
 		return
 	end
@@ -111,7 +118,8 @@ function Efectos.dano(d: Dano, aMi: boolean)
 	-- el reventón de su familia sobre el cuerpo: más grande si el golpe es bueno o si el rival es un gigante
 	local radio, revento = d.radio or 2, false
 	if d.familia and not d.brasa then
-		local mide = (if fuerte then 14 elseif grande then 11 else 8.5) * (if aMi then 0.65 else math.clamp(radio / 2.6, 1, 1.5)) -- sobre ti, chico: que te sigas viendo
+		-- sobre ti, chico: que te sigas viendo. Los de otros, un poco más chicos que los tuyos
+		local mide = (if fuerte then 14 elseif grande then 11 else 8.5) * (if aMi then 0.65 else math.clamp(radio / 2.6, 1, 1.5) * (if ajeno then 0.75 else 1))
 		revento = Estampas.conecta(d.familia, pos - ARRIBA * (radio * 0.65 + 2), mide, if fuerte then 0.52 else 0.4, radio + 1)
 	end
 	if fuerte then -- estalla: reventón de púas, estrella y chispas por todos lados
@@ -120,7 +128,7 @@ function Efectos.dano(d: Dano, aMi: boolean)
 		end
 		Vfx.estrella(donde, 8, BLANCO, 0.2)
 		Vfx.chispas(donde, ARRIBA, 10, 54, 180, claro(f), f.color)
-		sonido("golpazo", pos, 1.45, 0.8)
+		Dibujo.sonidoGolpe("golpazo", pos, 1.45, 0.8)
 		return
 	end
 	-- la chispa del golpe: unas chispas y, si no hubo reventón, un corte de luz cruzado
@@ -249,7 +257,8 @@ function Efectos.reliquia(familia: string, pos: Vector3, nuevo: boolean, callado
 end
 -- Un ataque despierta en la forja (rework): el sello de la familia, piedras que flotan, un tornado de cintas, su remate y la columna;
 -- después queda brillando un momento. `tono`: el color de la categoría a la que sube, si está evolucionando.
-function Efectos.despertar(familia: string, pos: Vector3, tono: Color3?)
+-- `ajena`: le pasa a otro.
+function Efectos.despertar(familia: string, pos: Vector3, tono: Color3?, ajena: boolean?)
 	local f = Habilidades.Familias[familia]
 	local c2 = tono or claro(f)
 	local pies = pos - ARRIBA * 2.7
@@ -279,7 +288,7 @@ function Efectos.despertar(familia: string, pos: Vector3, tono: Color3?)
 	Vfx.espiral(pies, 3, 6.5, 13, 3, 2.4, f.color, c2, 0.5, { entra = 0.6 })
 	Vfx.espiral(pies, 4.5, 8, 10, 2, 3.4, c2, f.color, 0.4, { entra = 0.6 })
 	task.wait(0.75)
-	Ataques.remate(familia, 1, pos, Vector3.new(0, 0, -1))
+	Ataques.remate(familia, 1, pos, Vector3.new(0, 0, -1), nil, nil, nil, nil, ajena)
 	columna(pies, 2.6, 90, f.color, c2, 1.1)
 	tendido("FxAro", pies + ARRIBA * 0.2, 3, 17, 0.5, c2, { brillo = 2.2 })
 	Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, pies + ARRIBA * 4, 7, 12, 0.7, 0.8, { tinte = Vfx.TIERRA })
@@ -360,20 +369,20 @@ local FINALES: { [number]: (Vector3, Color3, Color3, string) -> () } = {
 }
 -- Una reliquia sube de categoría en la forja: la misma escena, con el color de la que alcanza. En su forma final se hace de noche y,
 -- cuando termina el despertar, brota lo de su tipo.
-function Efectos.evoluciona(familia: string, paso: number, pos: Vector3)
+function Efectos.evoluciona(familia: string, paso: number, pos: Vector3, ajena: boolean?)
 	local f, suya = Habilidades.Familias[familia], Botin.de(familia, paso)
 	if not suya.final then
-		Efectos.despertar(familia, pos, suya.color)
+		Efectos.despertar(familia, pos, suya.color, ajena)
 		return
 	end
 	Vfx.pide({ dibujos = { `Est{familia}Brota`, if f.tope == 8 then "EstFuegoQueda" else "FxPluma", if f.tope == 8 then "EstFuegoBrota" else "FxSelloSol", "FxGrietas", "FxSalpica", "FxCuadritos", "FxEstrellitas" } })
 	local noche = f.color:Lerp(BLANCO, 0.5):Lerp(Color3.new(), 0.12)
-	Cine.oscurecer(pos, noche, 4)
-	task.spawn(Efectos.despertar, familia, pos, suya.color)
+	Cine.oscurecer(pos, noche, if ajena then 5 else 4, ajena)
+	task.spawn(Efectos.despertar, familia, pos, suya.color, ajena)
 	task.wait(2.05)
-	Cine.oscurecer(pos, noche, 2.9) -- el remate del despertar trae su propia noche y al terminar la quita: sigue la de esta escena
+	Cine.oscurecer(pos, noche, 2.9, ajena) -- el remate del despertar trae su propia noche y al terminar la quita: sigue la de esta escena
 	local pies = pos - ARRIBA * 2.7
-	Cine.impacto(pos, suya.color)
+	Cine.impacto(pos, suya.color, { ajena = ajena, radio = 14 })
 	Vfx.halo(pos + ARRIBA * 2, 16, suya.color, 0.5, 1.3)
 	Vfx.alumbra(pos + ARRIBA * 4, 55, suya.color, 5, 2.4)
 	FINALES[f.tope](pies, f.color, suya.color, familia)

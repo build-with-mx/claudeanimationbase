@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local VERDE, HONDO, PALIDO = Color3.fromRGB(24, 150, 56), Color3.fromRGB(14, 78, 54), Color3.fromRGB(226, 255, 150)
@@ -167,7 +167,7 @@ Maldicion.ataques = {
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local golpe = 0.9
-		Cine.oscurecer(s, NOCHE, 2.4)
+		Cine.oscurecer(s, NOCHE, 2.4, d.ajena)
 		E.aura(d, 11, 0.6)
 		E.sello(s, 2, r, 2.2, 1.4)
 		arena(s, 6, r * 0.6)
@@ -181,7 +181,7 @@ Maldicion.ataques = {
 		local sale = 0.4
 		E.pasillo(d.pos + d.dir * 2, s, 0.6, 13, 1.9)
 		local faraon = Espiritu.llama("JefeFaraon", {
-			alto = talla, dura = 2.2, color = VERDE, claro = PALIDO, fase = if d.rework >= 2 then 2 else 1,
+			vale = d.vale, alto = talla, dura = 2.2, color = VERDE, claro = PALIDO, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", sale }, { golpe - 0.45, "sellos", 0.45 } },
 			arde = function(t: number): number
 				return if t < sale then 0.85 else math.max(if d.rework >= 2 then 0.25 else 0, 1 - (t - sale) / 0.3) -- la máscara negra no se pierde en la noche
@@ -213,7 +213,7 @@ Maldicion.ataques = {
 			haz(o, s + der * (i * 2 - 3) * r * 0.3 + ARRIBA * 0.5, 0.55)
 		end
 		task.wait(0.05)
-		Cine.fogonazo(NOCHE, 0.2)
+		Cine.fogonazo(NOCHE, 0.2, d, s)
 		E.estalla(s, r * (if faraon then 0.7 else 0.85), d.color, d.color2, 1.15) -- a sus pies: la cara queda libre
 		if faraon then
 			E.muralla(if foro.ajeno then foro.pie else s, fondo, r * 2.2, 26 * foro.k, 3 + d.rework, 1.3)

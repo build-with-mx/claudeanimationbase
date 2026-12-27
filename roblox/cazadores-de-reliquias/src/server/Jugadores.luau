@@ -911,7 +911,7 @@ local function alEntrar(j: Player)
 	if estados[j] then
 		return
 	end
-	local partida, puedeGuardar = Datos.cargar(j.UserId, function()
+	local partida, puedeGuardar, atrasado = Datos.cargar(j.UserId, function()
 		return j.Parent ~= nil
 	end)
 	if not j.Parent then
@@ -925,7 +925,11 @@ local function alEntrar(j: Player)
 	Datos.abrir(j.UserId)
 	if not puedeGuardar and not RunService:IsStudio() then
 		-- Dejarlo jugar en blanco sería peor: perdería todo lo que haga. En Studio sí se puede, para probar sin publicar.
-		j:Kick("No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.")
+		j:Kick(
+			if atrasado
+				then "Este servidor todavía tiene la versión anterior del juego. Tu partida está a salvo: vuelve a entrar para ir a uno nuevo."
+				else "No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar."
+		)
 		return
 	end
 	if Jugadores.alAbrir then

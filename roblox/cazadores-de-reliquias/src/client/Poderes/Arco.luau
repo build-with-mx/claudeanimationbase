@@ -6,7 +6,7 @@ local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
+local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe, Dibujo.durante
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local ORO, AMBAR, HONDO, BLANCO = Color3.fromRGB(255, 212, 74), Color3.fromRGB(168, 92, 8), Color3.fromRGB(17, 132, 148), Color3.new(1, 1, 1)
@@ -234,7 +234,7 @@ Arco.ataques = {
 				end })
 			end })
 		end
-		Cine.oscurecer(s, if gigante then NOCHE else TARDE, 2.3)
+		Cine.oscurecer(s, if gigante then NOCHE else TARDE, 2.3, d.ajena)
 		if gigante then
 			E.pasillo(d.pos + d.dir * 2, s, 0.5, 11, 2)
 			halcon(mano, talla, true)

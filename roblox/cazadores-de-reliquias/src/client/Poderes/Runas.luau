@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
+local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe, Dibujo.durante
 local V = Vector3.new
 local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local ORO, BRASA, CLARO = Color3.fromRGB(226, 124, 22), Color3.fromRGB(204, 84, 16), Color3.fromRGB(255, 232, 132)
@@ -150,7 +150,7 @@ Runas.ataques = {
 		local der = derecha(fondo)
 		local sale = 0.28
 		local coloso = Espiritu.llama("JefePiedra", {
-			alto = alto, dura = 2.25, color = ORO, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = sale,
+			vale = d.vale, alto = alto, dura = 2.25, color = ORO, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = sale,
 			gestos = { { 0.02, "golpe", 0.38, { entre = cada } } },
 			arde = function(t: number): number
 				return if t < sale then 1 else 0.7 - (t - sale) / 0.25
@@ -161,7 +161,7 @@ Runas.ataques = {
 				return CFrame.lookAt(p, p - fondo)
 			end,
 		})
-		Cine.oscurecer(pie, if coloso then NOCHE else TARDE, 2.6)
+		Cine.oscurecer(pie, if coloso then NOCHE else TARDE, 2.6, d.ajena)
 		E.aura(d, 11, 0.5)
 		E.sello(pie, 3, r * 0.95, 2.3, -0.5) -- del tamaño de lo que pega: quien lo ve sabe hasta dónde correr
 		sonido("retumbo", pie, 0.7, 1.2)
@@ -190,7 +190,7 @@ Runas.ataques = {
 					end
 					task.wait(cada)
 				else -- el último revienta detrás de él y levanta la muralla
-					Cine.fogonazo(NOCHE, 0.2)
+					Cine.fogonazo(NOCHE, 0.2, d, c)
 					E.estalla(sitio + fondo * 9, r * 0.5, d.color, d.color2, 1.1)
 					E.muralla(sitio, fondo, 20, 22, 5, 1.5)
 					monolitos(c, r * 0.9, 2, 12 + d.rework, 0.95, a - 1.8, a - 1.1, 0.03)
@@ -238,7 +238,7 @@ Runas.ataques = {
 		haz(lugar + ARRIBA * mide * 0.3, blanco + ARRIBA * 0.5, 0.6)
 		sonido("leon", lugar, 0.6, 0.8)
 		task.wait(0.06)
-		Cine.fogonazo(TARDE, 0.2)
+		Cine.fogonazo(TARDE, 0.2, d, c)
 		E.estalla(blanco, r * 0.42, d.color, d.color2, 1.1)
 		E.onda(c, r * 1.15, 0.6)
 		local a = math.atan2(d.dir.Z, d.dir.X)

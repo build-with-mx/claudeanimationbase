@@ -478,7 +478,7 @@ local PADRES = {
 local SENALES = {}
 for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
 	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
-	"Loaded", "Destroying", "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "WindowFocused", "MessageOut",
+	"Loaded", "ServerRestartScheduled", "Destroying", "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "WindowFocused", "MessageOut",
 	"PromptShown", "PromptHidden", "PromptButtonHoldBegan", "PromptButtonHoldEnded", "TriggerEnded", "PromptTriggered", "PromptTriggerEnded" } do
 	SENALES[s] = true
 end
@@ -1087,14 +1087,15 @@ M.texturas = {}
 met.MaterialService = { GetMaterialVariant = function(_, material, nombre) return if nombre == "Pixel" and M.texturas[material.Name] then {} else nil end }
 met.DataModel = {
 	GetService = function(_, n) return servicios[n] or error("Servicio sin imitar: " .. n) end,
-	BindToClose = function(_, f) M.alCerrar = f end,
+	BindToClose = function(_, f) M.alCerrar = f end, -- (M.avisarReinicio: que se publicó otra versión y este servidor se va a reiniciar)
 	IsLoaded = function() return not M.cargando end,
 }
 -- La portada (ReplicatedFirst) corre antes que lo demás. M.cargando = true: el juego todavía no termina de llegar; M.llego() avisa que ya.
+function M.avisarReinicio(segundos, porque) senalDe(game.d, "ServerRestartScheduled"):Fire({ UnixTimestamp = math.floor(M.HORA0 + T + segundos) }, porque or Enum.CloseReason.DeveloperUpdate, {}) end
 function M.llego() M.cargando = false senalDe(game.d, "Loaded"):Fire() end
 M.sinRoblox = deCadaQuien() -- quién ya quitó la pantalla de carga de Roblox
 met.ReplicatedFirst = { RemoveDefaultLoadingScreen = function() M.sinRoblox[lado] = T end }
-game.d.p.JobId = "servidor-1"
+game.d.p.JobId, game.d.p.PlaceVersion = "servidor-1", 100
 -- De quién es el juego: en las pruebas nadie tiene ese número, salvo quien entre con M.entrar(nombre, M.DUENO).
 M.DUENO = 777001
 game.d.p.CreatorType, game.d.p.CreatorId = Enum.CreatorType.User, M.DUENO

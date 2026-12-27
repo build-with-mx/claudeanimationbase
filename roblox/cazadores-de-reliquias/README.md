@@ -417,6 +417,7 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 - Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
 - **Quien recibe también ve la pelea**: cada pantalla acomoda los ataques de los demás a su manera. El sello del piso, las grietas y lo que revienta salen donde de verdad pegan; el jefe o el arma gigante del ataque más fuerte (y el del remate) sale detrás de quien ataca, de frente a ti, nunca encima de tu cámara (`Vfx.foro`). Lo que revienta sobre tu cuerpo ocupa cuando mucho media pantalla, y un rival que te queda pegado a la cámara, o entre ella y tú, se ve transparente. Si otro jugador te pega desde fuera de tu vista, una **flecha roja** dice por un momento de dónde vino. Lo prueba `pruebas/victima.luau`.
+- **Con muchos peleando**, lo que hacen los demás cambia el mundo, no tu pantalla. El blanco y negro y el destello de un ataque ajeno sólo te llegan si te da, más suaves y nunca más de tres destellos por segundo (hay a quien le hacen daño); la noche, si es a tu lado; y la cámara casi no tiembla con golpes ajenos. Los dibujos, los gigantes y los sonidos que caben a la vez se reparten por lo que te importa (`Dibujo.cuanto`): primero tu ataque, luego lo que te cae y lo de jefes y enemigos, y al final lo que se hacen otros entre ellos. El gigante de una pelea ajena que te queda cerca se vuelve medio transparente, y sus números de daño salen chicos y pálidos. Prueba: `pruebas/multitud.luau`.
 - **Placas**: sobre cada jugador se lee su nivel y su nombre y, si está herido, cuánta vida le queda (`src/client/Rivales.luau`, prueba `pruebas/rivales.luau`). En la zona roja, una flechita verde dice que lo que traes en la mano le gana a lo suyo, y una roja, que pierde; quien te lleva tres niveles o más sale en anaranjado, y cinco o más en rojo. Un muro la tapa: nadie delata a quien se esconde.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
 - **Sonido de victoria**: 16 a elegir en el menú → Ajustes (el engrane). Para agregar otro basta una línea en `Config.Memes` con el número del sonido. Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
@@ -425,6 +426,8 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 
 - Se guarda solo cada minuto y medio, al salir y cuando el servidor se apaga.
 - La partida de cada persona la abre un servidor a la vez. Si no se puede abrir (está en otro servidor o los datos de Roblox fallan), el juego le pide volver en unos minutos en vez de dejarla jugar en blanco y perder lo que haga.
+- **Actualizar con gente adentro**: los servidores que se quedaron en la versión anterior avisan arriba en la pantalla cuánto falta (al publicar, al minuto y a los 15 segundos), guardan a todos y Roblox los lleva juntos a uno nuevo. Mientras eso pasa, un servidor viejo no abre una partida que ya guardó uno nuevo, porque la recortaría: le pide a esa persona volver a entrar (`src/server/Actualiza.luau`, `Datos.luau`; lo prueban `pruebas/actualiza.luau` y `pruebas/datos.luau`).
+- El número de versión sale en Menú → Ajustes: pídeselo a quien te reporte un error.
 
 ## Exclusivos con Robux
 
@@ -443,16 +446,13 @@ Los cofres y las esencias nunca se venden por Robux.
 
 ## Publicarlo
 
-1. En Studio: **Archivo → Publicar / File → Publish**. Ponle nombre, descripción, género, el icono y las portadas de la carpeta `imagenes/`:
-   - `icono-del-juego.png` (512 × 512)
-   - `portada-guardian.png`, `portada-dragon.png`, `portada-leviatan.png` y `portada-poder.png` (1920 × 1080)
+**La página.** Su nombre, descripción, icono (512 × 512) y portadas (1920 × 1080) están en `pagina.json` y en la carpeta `imagenes/`. Se ponen de una vez con `python3 herramientas/pagina.py cambiar roblox/cazadores-de-reliquias`, o a mano en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella. Las imágenes están tomadas con el simulador, que imita la luz de Roblox (`pruebas/vistas/portada.luau`): cuando quieras puedes cambiarlas por capturas de verdad.
 
-   Están tomadas con el simulador, que imita la luz de Roblox (`pruebas/vistas/portada.luau`): cuando juegues en Studio puedes cambiarlas por capturas de verdad.
+**Quién entra.** Recién publicado sólo lo ves tú. Se abre por pasos:
 
-   También se cambian después en [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Configuraciones / Configurations** → **Lugares / Places** → el lugar de la estrella → **Icono / Icon** y **Miniaturas / Thumbnails**.
-2. Recién publicado sólo lo ves tú. Desde **Archivo → Invitar probadores / Invite early testers** puedes invitar gratis hasta a 10 amistades de edad parecida.
-3. Para abrirlo a todos: otra vez **Archivo → Publicar**, **Continuar** y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance).
-4. Tamaño del servidor: en la misma página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay nueve jefes y una zona roja para todos).
+1. **Beta cerrada, con amistades.** En Studio, con el juego abierto: **Archivo → Invitar probadores / File → Invite early testers**. Hasta 10 personas de edad parecida, gratis; si no has comprobado tu edad, Roblox te la pide ahí mismo.
+2. **Beta abierta.** Otra vez en Studio: **Archivo → Publicar / File → Publish**, **Continuar**, y contesta la pregunta sobre contenido restringido (este juego no tiene: ni sangre realista, ni alcohol, ni apuestas con dinero, ni romance). Quién entra también se cambia en create.roblox.com → el juego → **Publish settings → Manage Audience**.
+3. Antes de abrirla, el tamaño del servidor: en la página del lugar → **Acceso / Access** → **Maximum Visitor Count**. Recomendado: 12 a 16 personas (hay nueve jefes y una zona roja para todos).
 
 Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
 
@@ -483,6 +483,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/Cortinas.luau`, `src/client/Cortina.luau` | La cortina de aura: cuándo se cierra y a quién deja pasar; cómo se ve |
 | `src/server/Plantillas.luau`, `src/server/Fichas/` | Trae los cuerpos de pixel art de Roblox y sus medidas |
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
+| `src/server/Actualiza.luau` | Avisa cuánto falta para que el servidor se reinicie porque salió una versión nueva, y dice cuál es ésta |
 | `src/shared/Aldea.luau`, `Afueras.luau` | El plano del refugio y de lo que lo rodea, y dónde están sus vecinos, animales, muñecos, huertas y estelas |
 | `src/shared/Relieve.luau`, `RelieveDatos.luau`, `RojaDatos.luau` | Qué tan alto está el piso en cada punto y qué tiene encima; el terreno de la selva y el de la zona roja |
 | `src/server/EscenarioSelva.luau`, `EscenarioRoja.luau`, `ChoquesGigantes.luau`, `Terreno.luau`, `Campamentos.luau` | Lo que choca en la selva y en la zona roja: piso, puentes, troncos, fortines, las armas gigantes (sus bloques salen de medir la pieza esculpida) y el rincón de cada campamento |
@@ -509,7 +510,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Rastro.luau` | «Guíame»: busca el camino y pinta las flechas de luz del piso |
 | `src/client/Sellos.luau` | La Puerta de los Ocho Sellos y sus estelas: enciende las de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
-| `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada; `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
+| `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada (ahí está la placa «BETA» del título: se quita cuando deje de serlo); `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
 | `src/client/Rivales.luau` | La placa sobre los demás jugadores: nivel, nombre, vida y la flechita de quién le gana a quién |
 | `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |
@@ -536,7 +537,9 @@ python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias           
 Y en Roblox de verdad, con la llave guardada en el entorno de Claude (la primera vez añade `--lugar <número del enlace>`):
 
 ```bash
-python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # sube y prueba en un servidor real; si falla, regresa la última buena
+python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # la guarda sin publicar, la prueba en un servidor real y sólo si pasa la publica; los servidores viejos avisan y se reinician 5 minutos después
+python3 herramientas/nube.py regresar roblox/cazadores-de-reliquias   # vuelve a publicar la versión que estaba antes de la última
+python3 herramientas/pagina.py ver|cambiar roblox/cazadores-de-reliquias   # nombre, descripción, icono y portadas (pagina.json)
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
 python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mallas [Tipo …]    # sube modelos propios (.glb) con su imagen agrandada y escribe sus medidas
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias .herramientas/baldosas [Slate …]  # sube las texturas del mapa

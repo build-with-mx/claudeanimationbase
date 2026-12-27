@@ -133,7 +133,13 @@ if not D.parte or D.parte == "armas" then
 end
 
 if not D.parte or D.parte == "juntos" then
-	-- Cinco personas a la vez, dos veces seguidas: nunca más de tres en la misma pantalla, y la segunda vez vuelven a salir
+	-- Cinco personas a la vez, dos veces seguidas: nunca más de tres enteros en la misma pantalla (si ya no cabe, el que menos importa se
+	-- deshace y le deja su lugar al otro), y la segunda vez vuelven a salir
+	local function enteros(j)
+		local n = 0
+		for _, m in espiritus(j) do if m:FindFirstChildOfClass("Highlight") then n += 1 end end
+		return n
+	end
 	local gente = {}
 	for i, n in { "Ana", "Beto", "Caro", "Dani", "Eva" } do
 		gente[i] = M.entrar(n)
@@ -148,7 +154,7 @@ if not D.parte or D.parte == "juntos" then
 		for i, j in gente do atacar(j, 4, Hab.Familias[suya(i)].tipo) end
 		for _ = 1, 60 do
 			M.avanzar(0.1)
-			maximo = math.max(maximo, #espiritus(gente[1]))
+			maximo = math.max(maximo, enteros(gente[1]))
 		end
 		for _, j in gente do if next(J.estado(j).recargas) ~= nil then usaron += 1 end end
 		revisar(`Vuelta {vuelta}: cinco a la vez, y en la pantalla de Ana salen entre 1 y {TOPE}`, usaron == 5 and maximo >= 1 and maximo <= TOPE, `{maximo} (atacaron {usaron})`)
@@ -164,7 +170,7 @@ if not D.parte or D.parte == "juntos" then
 		for i, j in gente do atacar(j, 4, Hab.Familias[suyas[(i + 2) % #suyas + 1]].tipo) end
 		for _ = 1, 40 do
 			M.avanzar(0.1)
-			maximo, dibujos = math.max(maximo, #espiritus(gente[1])), math.max(dibujos, M.dibujos(gente[1]))
+			maximo, dibujos = math.max(maximo, enteros(gente[1])), math.max(dibujos, M.dibujos(gente[1]))
 		end
 		revisar(`A {cuadros} cuadros por segundo salen {tope}`, maximo == tope and dibujos > 5, `{maximo}, {dibujos} dibujos`)
 	end

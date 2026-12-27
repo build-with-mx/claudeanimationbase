@@ -27,6 +27,7 @@ export type Datos = {
 	pos: Vector3, dir: Vector3, punto: Vector3, largo: number, color: Color3, color2: Color3, radio: number, alcance: number,
 	quien: Model?, rework: number, combo: number,
 	ajena: boolean?, -- lo lanzó otro
+	vale: number?, -- cuánto te importa (Dibujo.cuanto): 2, es tuyo; 1, te cae a ti; 0, es de otros
 }
 -- Dónde está ahora quien ataca (para seguirlo mientras duran los golpes).
 export type DeQuien = { pos: Vector3, dir: Vector3, quien: Model?, ajena: boolean? }
@@ -59,10 +60,20 @@ function Vfx.hacia(p: Vector3, dir: Vector3): CFrame
 	end
 	return CFrame.lookAt(p, p + dir) * A(-math.pi / 2, 0, 0)
 end
--- De lejos se dibuja menos: 1 = a un lado, 0.3 = apenas se alcanza a ver.
+-- De lejos se dibuja menos: 1 = a un lado, 0.3 = apenas se alcanza a ver. Y con muchos peleando a la vez, cada quien suelta menos (los
+-- demás, no tanto tú): la pantalla ya está llena, y lo que se gana es que el celular no se trabe.
+local MUCHOS, DEMASIADOS = 90, 260 -- emisores soltando algo al mismo tiempo (un ataque solo no pasa de 50; el de un jefe, de 75)
+local sueltan, contados = 0, 0
+local contar: () -> number
 local function detalle(p: Vector3): number
+	local ahora = os.clock()
+	if ahora - contados > 0.1 then
+		contados = ahora
+		sueltan = contar()
+	end
 	local cam = workspace.CurrentCamera
-	return if cam then math.clamp(1.35 - (cam.CFrame.Position - p).Magnitude / 200, 0.3, 1) else 1
+	local lejos = if cam then math.clamp(1.35 - (cam.CFrame.Position - p).Magnitude / 200, 0.3, 1) else 1
+	return lejos * math.clamp(1 - (sueltan - MUCHOS) / (DEMASIADOS - MUCHOS) * 0.6, 0.4 + 0.22 * Dibujo.cuanto(p), 1)
 end
 
 -- ===== Formas esculpidas =====
@@ -431,6 +442,15 @@ export type Motas = {
 }
 type Emisor = { p: Part, e: ParticleEmitter, libre: number }
 local pozo: { [string]: { Emisor } } = {}
+function contar(): number
+	local n, ahora = 0, os.clock()
+	for _, lista in pozo do
+		for _, x in lista do
+			n += if x.libre > ahora then 1 else 0
+		end
+	end
+	return n
+end
 local deposito = Instance.new("Folder")
 deposito.Name = "Motas"
 deposito.Parent = workspace
@@ -568,18 +588,31 @@ export type Estampa = {
 	gira: number?, -- las tendidas: radianes que da mientras dura
 	cubre: number?, -- las figuras: qué parte del alto de su cuadro ocupa lo pintado (def 1); lo demás puede salirse de la pantalla
 }
-type Letrero = { p: Part, g: LayerCollector, l: ImageLabel, libre: boolean, turno: number }
+type Letrero = { p: Part, g: LayerCollector, l: ImageLabel, libre: boolean, turno: number, va: number, vale: number } -- va: 0 empieza, 1 acaba; vale: Dibujo.cuanto
 local letreros: { [string]: { Letrero } } = { DePie = {}, Tendida = {} }
-local ESTAMPAS = { DePie = 40, Tendida = 14 } -- a la vez; las que no caben no se dibujan
-local function letrero(modo: string): Letrero?
-	local lista = letreros[modo]
+local ESTAMPAS = { DePie = 40, Tendida = 14 } -- a la vez
+-- Un letrero para dibujar `que` en `pos`. Con muchos peleando no alcanzan para todos: si ya no hay, lo deja uno que te importe menos, y si
+-- son iguales, el que está por acabar.
+local CASI = 0.55 -- a esta parte de su vida ya casi no se nota que se quite
+local function letrero(modo: string, que: string, pos: Vector3): Letrero?
+	local lista, vale = letreros[modo], Dibujo.cuanto(pos, que)
+	local menos: Letrero? = nil
+	local gana = CASI
 	for _, x in lista do
 		if x.libre then
+			x.vale, x.va = vale, 0
 			return x
+		end
+		local v = x.va + vale - x.vale
+		if x.vale <= vale and v > gana then
+			menos, gana = x, v
 		end
 	end
 	if #lista >= ESTAMPAS[modo] then
-		return nil
+		if menos then
+			menos.vale, menos.va = vale, 0
+		end
+		return menos
 	end
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, false, false, false, false, 1
@@ -602,7 +635,7 @@ local function letrero(modo: string): Letrero?
 	l.Parent = g
 	g.Parent = p
 	p.Parent = deposito
-	local x: Letrero = { p = p, g = g :: LayerCollector, l = l, libre = true, turno = 0 }
+	local x: Letrero = { p = p, g = g :: LayerCollector, l = l, libre = true, turno = 0, va = 0, vale = vale }
 	table.insert(lista, x)
 	return x
 end
@@ -635,6 +668,7 @@ local function pasar(x: Letrero, id: string, info: { lado: number, ciclo: boolea
 			quita()
 			return
 		end
+		x.va = f
 		local n = if info.ciclo then (empieza + math.floor(f * t * veces)) % 16 else math.floor(f ^ ritmo * 16)
 		if n ~= antes then
 			antes = n
@@ -672,7 +706,7 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 	if not (id and info) or lejos < 6 then
 		return nada
 	end
-	local x = letrero("DePie")
+	local x = letrero("DePie", que, pos)
 	local g = x and x.g
 	if not (x and g and g:IsA("BillboardGui")) then
 		return nada
@@ -721,7 +755,7 @@ end
 function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Estampa?): () -> ()
 	local o: Estampa = op or {}
 	local id, info = Imagenes.de(que), Imagenes.estampa(que)
-	local x = if id and info then letrero("Tendida") else nil
+	local x = if id and info then letrero("Tendida", que, pos) else nil
 	local g = x and x.g
 	if not (id and info and x and g and g:IsA("SurfaceGui")) then
 		return nada

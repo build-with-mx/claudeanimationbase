@@ -16,7 +16,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 
-local parte, animar, sonido, sacudir = Dibujo.parte, Dibujo.animar, Dibujo.sonido, Dibujo.sacudir
+local parte, animar, sonido, sacudir = Dibujo.parte, Dibujo.animar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local BLOQUE, NEON = Enum.PartType.Block, Enum.Material.Neon
 local BLANCO, ROJO = Color3.new(1, 1, 1), Color3.fromRGB(255, 50, 40)
 local ARRIBA = Vector3.new(0, 1, 0)
@@ -109,15 +109,17 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 	if suyo then
 		local c1, c2 = colores(familia, rareza)
 		local suelo = Vfx.suelo(pos) + ARRIBA * 0.6
-		Cine.impacto(suelo, c1)
+		local alcanza = Config.Reliquia.RadioRemate
+		local de: Cine.DeOtro = { ajena = ajena, radio = alcanza, vale = if not ajena then 2 elseif Dibujo.ajeno(suelo, suelo, 2.5, 26, familia, suelo, alcanza) then 1 else 0 }
+		Cine.impacto(suelo, c1, de)
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
-		Vfx.piso("FxOndas", suelo, 2, Config.Reliquia.RadioRemate, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
+		Vfx.piso("FxOndas", suelo, 2, alcanza, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
 		local aqui = if frente then Vfx.suelo(frente) + ARRIBA * 0.6 elseif sobre then suelo + dir * 8 else suelo
 		local foro = Vfx.foro({ pos = pos, dir = dir, quien = quien, ajena = ajena }, aqui, 30, 10)
 		if frente or foro.ajeno then
 			task.spawn(Ataques.explosion, familia, pos, 7, false)
 		end
-		suyo.remate(if foro.ajeno then foro.pie + ARRIBA * 0.6 else aqui, c1, c2, foro.dir, cual == 4)
+		suyo.remate(if foro.ajeno then foro.pie + ARRIBA * 0.6 else aqui, c1, c2, foro.dir, cual == 4, de)
 		sacudir(0.9, suelo)
 	end
 end
@@ -138,16 +140,25 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 			Cine.enfoca(propio, (if h.forma == "area" then Vector3.new(punto.X, pos.Y, punto.Z) else pos + dir * 18) + ARRIBA * 9, retraso + 2 + (h.golpes or 1) * (h.intervalo or 0))
 		end
 		if indice == 4 and h.forma ~= "proyectil" and familia ~= "Cosmos" then
-			task.delay(h.retraso or 0, Cine.impacto, if h.forma == "area" then punto else pos, color)
+			task.delay(retraso, function()
+				Cine.impacto(if h.forma == "area" then punto elseif h.forma == "linea" then Cine.masCerca(pos, pos + dir * h.alcance) else pos, color, { ajena = not propio, radio = h.radio })
+			end)
 		end
 	end
 	local fuerte = combo == Config.Combo.Golpes
 	local crece = if fuerte then Config.Combo.Area else 1
+	local llega = if h.forma == "circulo" then pos elseif h.forma == "area" then punto else pos + dir * h.alcance
 	local d: Vfx.Datos = {
 		pos = pos, dir = dir, punto = Vfx.suelo(punto) + ARRIBA * 0.5, largo = largo, color = color, color2 = color2,
 		radio = h.radio * crece, alcance = if h.forma == "cono" then h.alcance * crece else h.alcance, quien = quien, rework = rework, combo = combo or 1,
-		ajena = not propio,
+		ajena = not propio, vale = 2,
 	}
+	local dura, ancho = retraso + (h.golpes or 1) * (h.intervalo or 0) + 2.5, if indice == 4 then 42 else 26 -- el más fuerte levanta su muralla atrás
+	if propio then
+		Dibujo.mio(pos, llega, dura, ancho, familia)
+	else
+		d.vale = if Dibujo.ajeno(pos, llega, dura, ancho, familia, if h.forma == "area" then punto else pos, h.radio) then 1 else 0
+	end
 	if rework > 0 and indice > 1 then -- despierta: su sello bajo los pies
 		Vfx.despierta(d, "FxSello" .. familia, h.forma ~= "embestida")
 	elseif rareza >= 5 and indice > 1 then

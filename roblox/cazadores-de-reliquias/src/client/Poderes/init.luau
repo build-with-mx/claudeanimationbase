@@ -3,6 +3,7 @@
 -- revienta y su remate del Rework II. Quién ataca, con qué fuerza y cuándo lo arma Ataques.
 local Espiritu = require(script.Parent:WaitForChild("Espiritu"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Cine = require(script.Parent:WaitForChild("Cine"))
 
 -- Lo que hace un proyectil mientras viaja. `giro` crece con el tiempo; `avance` = studs de este cuadro.
 export type Vuelo = { mueve: (cf: CFrame, giro: number, avance: number) -> (), acaba: () -> () }
@@ -14,7 +15,7 @@ export type Poder = {
 	cierre: (Vfx.Datos) -> (), -- lo que se suma en el cuarto golpe seguido
 	proyectil: ((p: BasePart, tam: number, rework: number, c1: Color3, c2: Color3, combo: number) -> Vuelo)?, -- combo: qué golpe seguido es
 	explosion: ((pos: Vector3, radio: number, grande: boolean, c1: Color3, c2: Color3) -> ())?,
-	remate: (p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?) -> (), -- ya: su figura acaba de salir (Rework II del más fuerte)
+	remate: (p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?, de: Cine.DeOtro?) -> (), -- ya: su figura acaba de salir (Rework II del más fuerte); de: quién lo lanzó
 }
 
 local todos: { [string]: Poder } = {}

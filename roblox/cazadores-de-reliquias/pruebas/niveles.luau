@@ -57,7 +57,9 @@ for _, meta in { 2, 5, 9 } do
 	M.avanzar(0.4)
 	table.insert(niveles, `{atr(j, "RelEspada")}`)
 	local cual = ({ [2] = 2, [5] = 3, [9] = 4 })[meta]
-	revisar(`Nivel {meta}: se abre el ataque {cual} y avisa`, atr(j, "RelEspada") == meta and avisoCon(Hab.Familias.Espada.habilidades[cual].nombre))
+	local seLlama = Hab.Familias.Espada.habilidades[cual].nombre
+	local avisa = M.avanzar(6, function() return avisoCon(seLlama) end) -- los anuncios salen uno por uno: puede ir otro adelante
+	revisar(`Nivel {meta}: se abre el ataque {cual} y avisa`, atr(j, "RelEspada") == meta and avisa)
 	e.energia = 100
 	local antes = usos(j)
 	atacar(j, cual) M.avanzar(1.2)

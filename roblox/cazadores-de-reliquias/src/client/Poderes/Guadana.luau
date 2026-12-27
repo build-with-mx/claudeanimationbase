@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
+local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe, Dibujo.durante
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local VIOLETA, HONDO, LILA = Color3.fromRGB(96, 26, 168), Color3.fromRGB(98, 18, 92), Color3.fromRGB(243, 184, 255)
@@ -184,7 +184,7 @@ Guadana.ataques = {
 		end
 		-- la medida de la pieza cuenta sus luces, que salen mucho más que el asta: pedida tal cual llega de menos de la mitad
 		local hoja = Espiritu.arma("Guadana", largo * 2.2, d.rework > 0, {
-			dura = dura, color = VIOLETA, claro = LILA, crece = 0.3,
+			vale = d.vale, dura = dura, color = VIOLETA, claro = LILA, crece = 0.3,
 			arde = function(t: number): number
 				return if t < 0.3 then 1 elseif t < golpe - 0.14 then 0.55 elseif t < golpe + 0.1 then 0.9 else math.max(0.3, 0.9 - (t - golpe - 0.1) / 0.4) -- nunca del todo oscura: de noche se perdería
 			end,
@@ -213,7 +213,7 @@ Guadana.ataques = {
 			end)
 			local pecho = base.Position + ARRIBA * alto * 0.56
 			local _ = der
-			Cine.oscurecer(s, PARDA, 2.5)
+			Cine.oscurecer(s, PARDA, 2.5, d.ajena)
 			E.aura(d, 10, 0.5)
 			E.sello(s, 2, r, 2.1, -0.6)
 			Vfx.dibujo("EstGuadanaLuna", pecho + fondo * 9, alto * 1.45, dura, { veces = 9, z = -3, brillo = BRILLO, crece = { 0.3, 1, 1, 1, 1, 1, 1, 0.8 }, alfa = { 0.5, 0, 0, 0, 0, 0, 0, 0.5 } })
@@ -224,7 +224,7 @@ Guadana.ataques = {
 			task.wait(golpe - 0.1)
 			sonido("tajo", s, 0.5, 1.4)
 			task.wait(0.1)
-			Cine.fogonazo(PARDA, 0.18)
+			Cine.fogonazo(PARDA, 0.18, d, s)
 			-- la estela de la siega a ras del piso, y lo que deja
 			Vfx.dibujo("EstGuadanaTajo", centro + ARRIBA * largo * 0.45, largo * 2.3, 0.45, { z = -2, giro = 20 * lado, espejo = lado < 0, brillo = BRILLO })
 			local muerde = centro - costado * lado * 21 * foro.k
@@ -256,7 +256,7 @@ Guadana.ataques = {
 			almas(pecho, ARRIBA, 6, 26, 4) -- se deshace en almas
 			return
 		end
-		Cine.oscurecer(s, NOCHE, 2.3)
+		Cine.oscurecer(s, NOCHE, 2.3, d.ajena)
 		E.aura(d, 10, 0.5)
 		E.sello(s, 2, r, 2.1, -0.6)
 		sonido("magia", s, 0.6, 0.8)
@@ -279,7 +279,7 @@ Guadana.ataques = {
 		corte(s - der * r * 0.15, math.min(alta * 0.95, r * 1.5), 14, 0.5, 1.5)
 		sonido("tajo", s, 0.6, 1.2)
 		task.wait(0.06)
-		Cine.fogonazo(NOCHE, 0.18)
+		Cine.fogonazo(NOCHE, 0.18, d, s)
 		herida(s, r * 0.62, 1)
 		sonido("chillido", s, 0.8, 0.6)
 		Vfx.alumbra(s + ARRIBA * 6, 50, LILA, 4, 0.8)

@@ -18,25 +18,35 @@ local NEON = Enum.Material.Neon
 local azar = Dibujo.azar
 local LEJOS = CFrame.new(0, -400, 0)
 local TOPE = 3 -- a la vez en una pantalla: en una pelea de muchos, los demás salen dibujados
-local acaban: { number } = {} -- cuándo se va cada uno de los que hay
 local cuenta: { [string]: number } = {} -- para el testigo: cuántos salieron y por qué no salieron los demás
 local function anota(que: string)
 	cuenta[que] = (cuenta[que] or 0) + 1
 end
-local function caben(): boolean
+type Vivo = { op: { dura: number }, hasta: number, vale: number }
+local vivos: { Vivo } = {}
+-- ¿Hay lugar para uno que te importa `vale`? Si no, le deja el suyo uno que te importe menos: el tuyo sale siempre.
+local function caben(vale: number): boolean
 	local ahora = os.clock()
-	for i = #acaban, 1, -1 do
-		if ahora >= acaban[i] then
-			table.remove(acaban, i)
+	local menos: Vivo? = nil
+	for i = #vivos, 1, -1 do
+		local x = vivos[i]
+		if ahora >= x.hasta then
+			table.remove(vivos, i)
+		elseif x.vale < vale and (not menos or x.vale < menos.vale or (x.vale == menos.vale and x.hasta < menos.hasta)) then
+			menos = x
 		end
 	end
 	local tarda = Dibujo.tarda() -- a un aparato que ya va a tropezones no se le carga más
 	local tope = if tarda > 1 / 18 then 0 elseif tarda > 1 / 26 then 1 else TOPE
-	if #acaban >= tope then
-		anota(if tope < TOPE then "lento" else "muchos")
-		return false
+	if #vivos < tope then
+		return true
+	elseif menos and tope > 0 then
+		menos.op.dura = 0 -- se deshace en este momento
+		table.remove(vivos, table.find(vivos, menos))
+		return true
 	end
-	return true
+	anota(if tope < TOPE then "lento" else "muchos")
+	return false
 end
 
 local Espiritu = {}
@@ -56,6 +66,7 @@ export type Op = {
 	color: Color3, claro: Color3,
 	arde: ((number) -> number)?, -- qué tanto es pura luz en cada momento, de 0 a 1 (si no, nace encendido y se le va asentando)
 	crece: number?, -- en cuánto alcanza su tamaño (si no, sale ya completo)
+	vale: number?, -- cuánto te importa (Dibujo.cuanto): con muchos peleando no caben todos
 }
 export type OpJefe = Op & {
 	alto: number, -- cuánto mide, de los pies a la cabeza
@@ -73,7 +84,11 @@ type Cuadro = (number, { BasePart }, { CFrame }) -> boolean
 -- La orilla y el baño de luz de su color, y un farol del lado de quien mira: el cielo se oscurece en estos ataques y a él se le tiene
 -- que ver. Hasta recién encendido se le notan los cuadritos: si fuera pura luz, un gigante se vería como una mancha recortada.
 local BRASA = 0.34
-local function vestir(m: Model, op: Op, tam: number): (number, CFrame, { BasePart }, { CFrame }) -> ()
+-- El de una pelea ajena que te queda cerca llenaría tu pantalla, o taparía a tu rival, sin tener que ver contigo: a menos de dos veces su
+-- tamaño se va volviendo fantasma.
+local FANTASMA = 0.72
+local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePart }, { CFrame }) -> (), () -> number)
+	local velo = 0
 	local luz = Instance.new("Highlight")
 	luz.DepthMode = Enum.HighlightDepthMode.Occluded
 	luz.FillColor, luz.OutlineColor = op.claro, op.claro
@@ -93,10 +108,14 @@ local function vestir(m: Model, op: Op, tam: number): (number, CFrame, { BasePar
 		-- con la cámara metida en él, su baño de luz pintaría la pantalla entera: se va quitando
 		local pegado = math.clamp((tam * 0.75 - hacia.Magnitude) / (tam * 0.25), 0, 1)
 		local cubre = BRASA + (0.75 - BRASA) * nace
+		velo = if op.vale == 0 then FANTASMA * math.clamp((2 - hacia.Magnitude / tam) / 0.7, 0, 1) else 0
+		pegado = math.max(pegado, velo)
 		luz.FillTransparency, luz.FillColor = cubre + (1 - cubre) * pegado, op.claro:Lerp(tono, math.max(nace, 0.35))
 		luz.OutlineTransparency = pegado
 		table.insert(partes, lampara)
 		table.insert(cfs, CFrame.new(centro.Position + V(0, tam * 0.15, 0) + hacia.Unit * math.min(tam * 0.8, hacia.Magnitude * 0.6)))
+	end, function(): number
+		return velo
 	end
 end
 
@@ -198,13 +217,13 @@ end
 
 -- Lo lleva cuadro a cuadro hasta que se deshace. `mueve` contesta dónde quedó su centro (nada = tropezó y se va).
 local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, romper: ({ BasePart }, Vector3, number, Op) -> Cuadro, mueve: (number, number, { BasePart }, { CFrame }) -> CFrame?)
-	table.insert(acaban, os.clock() + op.dura + 0.8)
-	local alumbra = vestir(m, op, tam)
+	table.insert(vivos, { op = op, hasta = os.clock() + op.dura + 0.8, vale = op.vale or 0 })
+	local alumbra, velo = vestir(m, op, tam)
 	local t = 0
 	local rompe: Cuadro? = nil
 	m.Name = "Espiritu"
 	m.Parent = Dibujo.carpeta
-	Dibujo.gigante(m, piezas())
+	Dibujo.gigante(m, piezas(), velo)
 	Pixel.animar(function(dt, partes, cfs)
 		local sigue: boolean
 		if rompe then
@@ -252,7 +271,7 @@ end
 -- Hace salir a un jefe. Contesta `false` si no se puede (todavía no llega su cuerpo, o ya hay muchos): que quien llama lo dibuje de
 -- otro modo.
 function Espiritu.llama(tipo: string, op: OpJefe): boolean
-	if not caben() then
+	if not caben(op.vale or 0) then
 		return false
 	end
 	local plantilla = Marioneta.plantilla(tipo)
@@ -342,7 +361,7 @@ end
 -- ===== Las armas =====
 -- El arma de esa familia, gigante: mide `largo` de punta a punta. `despierta` = con sus adornos de Rework.
 function Espiritu.arma(familia: string, largo: number, despierta: boolean, op: OpArma): boolean
-	if not caben() then
+	if not caben(op.vale or 0) then
 		return false
 	elseif not Vfx.hay(familia) then
 		anota("sin cuerpo")

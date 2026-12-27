@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA = Vector3.new(0, 1, 0)
 local LILA, VIOLETA, HONDO = Color3.fromRGB(215, 156, 255), Color3.fromRGB(163, 75, 255), Color3.fromRGB(62, 11, 152)
@@ -146,7 +146,7 @@ Sombra.ataques = {
 	-- Eclipse: se apaga el día, el sol negro sale enfrente, abre el ojo y todo el círculo revienta en espinas
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.pos), d.radio
-		Cine.oscurecer(s, OCRE, 2.6)
+		Cine.oscurecer(s, OCRE, 2.6, d.ajena)
 		E.aura(d, 11, 0.9)
 		E.sello(s, 2, r * 0.95, 2.3, -1.6)
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.78, LILA, { brillo = 1.5, alto = 0.56, alfa = { 0.8, 0.3, 0.1, 0.6 } })
@@ -163,7 +163,7 @@ Sombra.ataques = {
 		local llega = 0.35
 		E.pasillo(d.pos + d.dir * 3, s + d.dir * 19, 0.4, 13, 2)
 		local guerra = Espiritu.llama("JefeGuerra", {
-			alto = alto, dura = 2.3, color = HONDO, claro = VIOLETA, fase = if d.rework >= 2 then 2 else 1,
+			vale = d.vale, alto = alto, dura = 2.3, color = HONDO, claro = VIOLETA, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", llega }, { 0.35, "circulo", 0.45 }, { 1.25, "pisoton", 0.4 } },
 			arde = function(t: number): number
 				return if t < llega then 0.85 else math.max(0.12, 1 - (t - llega) / 0.3)
@@ -195,7 +195,7 @@ Sombra.ataques = {
 		sacudir(1.1, s)
 		corona(s, r * 0.86, 9, 12 + d.rework * 1.5, 0.85, giro)
 		if guerra then
-			Cine.fogonazo(OCRE, 0.2)
+			Cine.fogonazo(OCRE, 0.2, d, s)
 			E.muralla(planta, fondo, r * 1.2, 26 * foro.k, 4 + d.rework, 1.3)
 		end
 		E.quedan(s, r, 5, 1.7)

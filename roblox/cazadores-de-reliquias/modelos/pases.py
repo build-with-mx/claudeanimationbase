@@ -184,7 +184,7 @@ if __name__ == "__main__":
         a = np.clip(hacer(dibujos), 0, 255).astype(np.uint8)
         Image.fromarray(a).resize((512, 512), Image.NEAREST).save(salida / f"{nombre}.png", optimize=True)
         print(nombre)
-    for escena in ("guardian", "dragon", "leviatan", "poder"):
+    for escena in ("duelo", "guardian", "dragon", "leviatan"):
         for f in sorted(fotos.glob(f"*-{escena}.png"))[-1:]:
             im = Image.open(f).convert("RGB")
             if im.size != (1920, 1080):
@@ -192,6 +192,10 @@ if __name__ == "__main__":
             im.save(salida / f"portada-{escena}.png", optimize=True)
             print("portada", escena)
     for f in sorted(fotos.glob("*-icono.png"))[-1:]:
-        im = Image.open(f).convert("RGB")  # 1024 x 1024: el cubo casi llena el cuadro
-        im.crop((130, 10, 970, 850)).resize((512, 512), Image.LANCZOS).save(salida / "icono-del-juego.png", optimize=True)
+        im = Image.open(f).convert("RGB").crop((0, 0, 950, 950))  # de 1024 x 1024: el cubo casi llena el cuadro
+        a = np.asarray(im, float)
+        y, x = np.mgrid[-1:1:950j, -1:1:950j]
+        fuera = np.clip((np.maximum(abs(x), abs(y) * 0.96) - 0.72) / 0.28, 0, 1)[..., None]  # la orilla se apaga: chiquito, el cubo se recorta mejor
+        im = Image.fromarray((a * (1 - 0.62 * fuera)).astype(np.uint8))
+        im.resize((512, 512), Image.LANCZOS).save(salida / "icono-del-juego.png", optimize=True)
         print("icono")

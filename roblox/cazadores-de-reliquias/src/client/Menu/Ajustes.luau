@@ -45,6 +45,10 @@ function Ajustes.pintar(ctx: Kit.Ctx)
 		end
 		Kit.pieza(f, "Linea", 18, 78, ancho, 10)
 		Kit.texto(f, "Sonido de victoria contra otro jugador", 18, 90, ancho, 20, 18, Kit.ORO)
+		local version = workspace:GetAttribute("Version") -- para que quien reporte un error diga en cuál lo vio
+		if type(version) == "number" and version > 0 then
+			Kit.texto(f, `Versión {version}`, 18, 90, ancho, 20, 15, Kit.TENUE, "der").Name = "Version"
+		end
 		local elegido = Datos.txt("AjusteMeme")
 		local lista = { { id = "sorpresa", nombre = "Sorpresa" } }
 		for _, m in Config.Memes do

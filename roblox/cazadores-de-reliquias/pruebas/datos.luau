@@ -60,6 +60,19 @@ M.expulsados[8] = nil
 b = M.entrar("Beto", 8) M.avanzar(5)
 revisar("Si aquel servidor se cayó, a los 4 minutos ya se puede abrir", vivo(b) and M.expulsados[8] == nil and J.estado(b).partida.monedas == 50 and atr(b, "Guardado") == true)
 M.salir(b) M.avanzar(3)
+-- lo guardó un servidor con una versión más nueva del juego: éste, que se quedó atrás, no lo abre ni lo recorta
+local mio = M.juego.PlaceVersion
+revisar("Cada partida dice qué versión del juego la guardó", M.almacen.Reliquias_v1.User_8.version == mio, M.almacen.Reliquias_v1.User_8.version)
+M.almacen.Reliquias_v1.User_18 = { datos = { monedas = 60, nivel = 9, algoNuevo = 3 }, version = mio + 1 }
+local v = M.entrar("Vera", 18) M.avanzar(5)
+local suyo = M.almacen.Reliquias_v1.User_18
+revisar("Un servidor que se quedó en la versión anterior no abre una partida de la nueva: le pide volver a entrar", M.expulsados[18] ~= nil and string.find(M.expulsados[18], "versión anterior") ~= nil and v.Parent == nil, M.expulsados[18])
+revisar("…y no le toca nada", suyo.datos.monedas == 60 and suyo.datos.algoNuevo == 3 and suyo.candado == nil and suyo.version == mio + 1)
+suyo.version = mio - 1
+M.expulsados[18] = nil
+v = M.entrar("Vera", 18) M.avanzar(5)
+revisar("Lo guardado con una versión anterior se abre como siempre", vivo(v) and J.estado(v).partida.monedas == 60 and M.expulsados[18] == nil)
+M.salir(v) M.avanzar(3)
 -- irse mientras la partida todavía se abre
 M.almacen.Reliquias_v1.User_20 = { datos = { monedas = 70 } }
 local g = M.entrar("Gil", 20) M.avanzar(0.05) M.salir(g) M.avanzar(4)

@@ -7,7 +7,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA = Vector3.new(0, 1, 0)
 local HONDO, FRIO, NIEVE = Color3.fromRGB(38, 104, 220), Color3.fromRGB(96, 196, 255), Color3.fromRGB(226, 248, 255)
@@ -139,7 +139,7 @@ Hielo.ataques = {
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local k = r / 18
-		Cine.oscurecer(s, NOCHE, 3.2)
+		Cine.oscurecer(s, NOCHE, 3.2, d.ajena)
 		E.aura(d, 11, 1)
 		E.sello(s, 2, r * 1.05, 2.9, 2)
 		E.camino(d.pos + d.dir * 3, s, 0.4, 6)
@@ -155,7 +155,7 @@ Hielo.ataques = {
 		local lado = V(-fondo.Z, 0, fondo.X)
 		alto *= foro.k
 		local sierpe = Espiritu.llama("JefeLeviatan", {
-			alto = alto, dura = ultimo + 0.9, color = AZUL, claro = NIEVE, fase = if d.rework >= 2 then 2 else 1,
+			vale = d.vale, alto = alto, dura = ultimo + 0.9, color = AZUL, claro = NIEVE, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", sale }, { 1.15, "alerta", 0.3 }, { ultimo - 0.4, "mordida", 0.4 } },
 			arde = function(t: number): number -- nunca del todo apagado: le queda el filo celeste
 				return if t < sale then 0.85 else math.max(0.15, 1 - (t - sale) / 0.3)
@@ -191,11 +191,11 @@ Hielo.ataques = {
 				task.delay(i * 0.1, cae, s + (lado * math.cos(a) + fondo * math.sin(a)) * lejos, de, azar:NextNumber(0.9, 1.2), d.color)
 			end
 			sonido("viento", s, 1 + golpe * 0.06, 0.6)
-			Cine.oscurecer(s, NOCHE, 1.1) -- que no amanezca a media tormenta
+			Cine.oscurecer(s, NOCHE, 1.1, d.ajena) -- que no amanezca a media tormenta
 			task.wait(0.4)
 		end
 		-- el último golpe: la mordida
-		Cine.fogonazo(NOCHE, 0.2)
+		Cine.fogonazo(NOCHE, 0.2, d, s)
 		E.estalla(if sierpe then pie + fondo * 14 * k else s, r * (if sierpe then 0.75 else 0.95), d.color, NIEVE, 1.15)
 		flor(s, k * (if foro.ajeno then 0.42 else 0.9), 0.75) -- a quien la recibe lo encierra; más grande se tragaría su cámara
 		for i = 1, 6 + d.rework do

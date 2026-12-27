@@ -1,13 +1,13 @@
--- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=guardian | dragon | leviatan | poder | icono | carga.
+-- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | icono | carga.
 -- Se toman al doble (ESCALA=2) y modelos/pases.py las deja en imagenes/ a su medida.
 local ESCENAS = {
-	guardian = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 4.2, 36 }, cam = { 12, 4, 47 }, mira = { -18, 7.5, 0 }, campo = 50, reliquia = "Espada", equipo = "JefeAlba" },
+	guardian = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 4.2, 36 }, cam = { 12, 4, 47 }, mira = { -16, 10, 0 }, campo = 54, reliquia = "Espada", equipo = "JefeAlba" },
 	dragon = { jefe = "JefeDragon", que = "fase", t = 0.74, donde = { 6, 31 }, cam = { 12, 2.6, 42.5 }, mira = { -6, 16.5, 0 }, campo = 60, reliquia = "Espada", equipo = "JefeAlba" },
 	leviatan = { jefe = "JefeLeviatan", que = "fase", t = 0.7, donde = { 5, 33 }, cam = { 12, 3, 45 }, mira = { -6, 13, 0 }, campo = 58, reliquia = "Fuego", equipo = "JefeFaraon" },
-	icono = { jefe = "JefePiedra", que = "furia1", t = 0.42, donde = { 26, 44 }, cam = { -10, 6, 41 }, mira = { 0, 16.5, 0 }, campo = 40, reliquia = "Espada", equipo = "JefeAlba", ancho = 512, alto = 512 },
+	icono = { jefe = "JefePiedra", que = "furia1", t = 0.42, donde = { 26, 44 }, cam = { -9, 4.5, 33 }, mira = { 0.6, 17, 0 }, campo = 41, reliquia = "Espada", equipo = "JefeAlba", ancho = 512, alto = 512 },
 	-- el fondo de la pantalla de carga: el cazador más a la derecha, para que a la izquierda quepa el título
 	carga = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 5.2, 35.3 }, cam = { 12, 4, 47 }, mira = { -23.2, 7.5, 0 }, campo = 50, reliquia = "Espada", equipo = "JefeAlba", ancho = 1024, alto = 576 },
-	poder = { jefe = "JefeFenix", reliquia = "Hielo", equipo = "JefeDragon", t = 1.7, campo = 62 }, -- en la zona roja: el Hielo llama al Leviatán
+	duelo = { jefe = "JefeFenix", reliquia = "Hielo", equipo = "JefeDragon", campo = 66 }, -- en el coliseo: dos cazadores y, atrás de cada uno, el gigante de su poder
 }
 local nombre = M.datos.escena or "guardian"
 local E = ESCENAS[nombre]
@@ -39,21 +39,57 @@ local function cazador(quien, reliquia, equipo)
 end
 local j = cazador("Ana", E.reliquia, E.equipo)
 M.workspace.CurrentCamera.ViewportSize = { X = E.ancho or 960, Y = E.alto or 540 }
-local function foto(a, b)
-	M.foto({ nombre = nombre, de = j, campo = E.campo, lejos = 420, cam = { a.X, a.Y, a.Z, b.X, b.Y, b.Z } })
+local function foto(a, b, de)
+	for _, x in M.workspace:GetDescendants() do -- sin letreros sobre las cabezas
+		if x:IsA("BillboardGui") and x.Name ~= "Estampa" then M.lanzarEn(de or j, function() x.Enabled = false end) end
+	end
+	M.foto({ nombre = nombre, de = de or j, campo = E.campo, lejos = 420, cam = { a.X, a.Y, a.Z, b.X, b.Y, b.Z } })
 end
 
-if nombre == "poder" then
-	local b = cazador("Beto", "Fuego", "JefeFenix")
-	teletransportar(j, 2, 342) teletransportar(b, -1, 314)
-	mirar(j, v3(-1, 3, 314)) mirar(b, v3(2, 3, 342))
+if nombre == "duelo" then
+	local X, Z = 0, 288
+	local b, c = cazador("Beto", "Fuego", "JefeFenix"), M.entrar("Caro") -- Caro sólo mira: la foto es lo que ve
+	robot(c)
 	M.avanzar(3)
-	for _, x in { j, b } do local e = J.estado(x) e.energia, e.recargas = 200, {} end
-	mirar(j, v3(-1, 3, 314)) mirar(b, v3(2, 3, 342))
+	local ojo, mira = v3(X, 1.6, Z - 16), v3(X, 10, Z)
+	M.camaraDe[c] = function() return M.CFrame.lookAt(ojo, mira) end
+	teletransportar(j, X - 5.4, Z) teletransportar(b, X + 5.4, Z) teletransportar(c, X + 34, Z - 12)
+	mirar(j, v3(X + 9, 3, Z)) mirar(b, v3(X - 9, 3, Z))
+	M.avanzar(4)
+	mirar(j, v3(X + 9, 3, Z)) mirar(b, v3(X - 9, 3, Z))
+	M.avanzar(0.3)
+	for _, quien in { j, b, c } do
+		M.lanzarEn(quien, function()
+			for _, x in M.workspace:GetDescendants() do
+				if x:IsA("BasePart") and x.Name == "Garra" then x.LocalTransparencyModifier, x.Transparency = 1, 1 end -- las garras del coliseo quedarían enfrente
+			end
+			for _, x in { j, b } do -- sin chispitas sueltas de lo que traen puesto
+				for _, y in x.Character:GetDescendants() do if y:IsA("ParticleEmitter") then y.Enabled = false y:Clear() end end
+			end
+		end)
+	end
 	M.grabando = true
-	atacar(j, 4, "poder") atacar(b, 1, "poder")
-	M.avanzar(E.t)
-	foto(v3(-6, 3.2, 352), v3(6, 11, 312))
+	local function gigante(tipo, x, y, color, claro, gestos)
+		assert(M.modulo("Players/Caro/PlayerScripts/Espiritu").llama(tipo, {
+			vale = 2, alto = 36, dura = 9, color = M.Color3.fromRGB(table.unpack(color)), claro = M.Color3.fromRGB(table.unpack(claro)), fase = 1, gestos = gestos,
+			arde = function() return 0.12 end,
+			donde = function() return M.CFrame.lookAt(v3(x, y, Z + 20), v3(if x < X then X - 4 else X + 4, y, Z - 6)) end,
+		}), tipo)
+	end
+	M.lanzarEn(c, function()
+		gigante("JefeLeviatan", X - 20, 0, { 40, 130, 255 }, { 214, 244, 255 }, { { 0, "alerta", 0.3 } })
+		gigante("JefeFenix", X + 20, 6, { 255, 120, 20 }, { 255, 236, 170 }, { { 0, "alerta", 0.3 }, { 0.75, "vendaval", 0.6 } })
+	end)
+	M.avanzar(0.7)
+	for _, quien in { j, b, c } do -- sólo el movimiento; en los tres aparatos, que la foto toma a cada quien como lo ve el suyo
+		M.lanzarEn(quien, function()
+			local A = M.modulo(`Players/{quien.Name}/PlayerScripts/Animaciones`)
+			A.tocar(j.Character, "PunzadaFuerte", true, 0.7)
+			A.tocar(b.Character, "TajoFuerte", true, 0.7)
+		end)
+	end
+	M.avanzar(0.48)
+	foto(ojo, mira, c)
 else
 	local base, m = BASES[E.jefe], nil
 	local Plan, Tacticas = M.modulo("ServerScriptService/Juego/Jefes")[E.jefe], M.modulo("ServerScriptService/Juego/Tacticas")

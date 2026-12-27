@@ -7,7 +7,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BRASA, ORO, ROJO = Color3.fromRGB(255, 96, 22), Color3.fromRGB(255, 196, 84), Color3.fromRGB(206, 52, 16)
@@ -46,7 +46,7 @@ end
 -- le vean el mango y dos caras de la cabeza (de perfil y acostado parecía una caja). `largo` = del puño a la cabeza; `tarda` = cuándo pega.
 -- Contesta si pudo salir, y con qué romperlo antes de tiempo.
 local QUEDA = math.rad(26) -- lo que sube el mango, ya clavado
-local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number, despierta: boolean, tarda: number, dura: number): (boolean, () -> ())
+local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number, despierta: boolean, tarda: number, dura: number, vale: number?): (boolean, () -> ())
 	local lado = (costado + dir * 0.5).Unit
 	local puno = s + (lado * (0.2 + 0.74 * math.cos(QUEDA)) + ARRIBA * (0.17 + 0.74 * math.sin(QUEDA))) * largo -- del puño a la cabeza hay 0.74
 	local function empuna(f: number): CFrame -- 0 = en alto, 1 = clavado en el piso
@@ -55,7 +55,7 @@ local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number,
 	end
 	local sube, baja = tarda - 0.3, 0.3
 	local op: Espiritu.OpArma = {
-		dura = dura, color = ROJO, claro = VIVO, crece = math.min(0.3, tarda * 0.6),
+		vale = vale, dura = dura, color = ROJO, claro = VIVO, crece = math.min(0.3, tarda * 0.6),
 		arde = function(t: number): number -- al rojo vivo todo el tiempo; al pegar, un fogonazo
 			return if t < tarda then 0.85 - 0.35 * math.min(1, t / tarda) else math.max(0.5, 1 - (t - tarda) / 0.4)
 		end,
@@ -173,7 +173,7 @@ Martillo.ataques = {
 	function(d: Vfx.Datos)
 		local r, s = d.radio, Vfx.suelo(d.punto)
 		local k = r / 15
-		Cine.oscurecer(s, NOCHE, 3)
+		Cine.oscurecer(s, NOCHE, 3, d.ajena)
 		E.aura(d, 11, 0.8)
 		E.sello(s, r * 0.4, r * 0.95, 2.4, 0.6)
 		E.camino(d.pos + d.dir * 3, s, 0.8, 6)
@@ -188,7 +188,7 @@ Martillo.ataques = {
 		largo *= foro.k
 		local costado = alLado(fondo) * (if azar:NextNumber() < 0.5 then 1 else -1)
 		task.wait(0.1)
-		local si, romper = blande(yunque, fondo, costado, largo, d.rework > 0, 0.8, 2.6)
+		local si, romper = blande(yunque, fondo, costado, largo, d.rework > 0, 0.8, 2.6, d.vale)
 		Vfx.halo(yunque + costado * largo * 0.9 + ARRIBA * largo, 30 * k * foro.k, BRASA, 0.7, 1.4)
 		sonido("golpazo", s, 1.5, 0.5)
 		if not si then
@@ -200,7 +200,7 @@ Martillo.ataques = {
 		end
 		-- el golpe
 		local atras = Vfx.suelo(yunque + fondo * 7 * k) -- lo que revienta queda detrás del martillo
-		Cine.fogonazo(NOCHE, 0.2)
+		Cine.fogonazo(NOCHE, 0.2, d, s)
 		if foro.ajeno then -- el martillo se vio caer junto a quien ataca: su reventón allá, y el que pega, en su lugar
 			E.golpe(atras + ARRIBA * 8 * k, 26 * k * foro.k, 0.8, -4)
 			atras = Vfx.suelo(s + fondo * 4)
@@ -221,7 +221,7 @@ Martillo.ataques = {
 			E.bocanadas(s + V(math.cos(i * 1.57), 0.2, math.sin(i * 1.57)) * r * 0.6, ARRIBA, 2, 20, 70, 4, 0.9)
 		end
 		if d.rework > 0 then -- despierta: el piso da otro tumbo; con el Rework II cae el de la otra mano y revienta al primero
-			if d.rework > 1 and si and blande(yunque, fondo, -costado, largo, true, 0.45, 1.8) then
+			if d.rework > 1 and si and blande(yunque, fondo, -costado, largo, true, 0.45, 1.8, d.vale) then
 				task.wait(0.45)
 				romper() -- los dos clavados, uno contra otro, parecían una casita
 				E.golpe(yunque + ARRIBA * 8 * k * foro.k, 26 * k * foro.k, 0.8, -4)
@@ -263,7 +263,7 @@ function Martillo.cierre(d: Vfx.Datos)
 end
 
 -- Remate: el martillo del titán cae sobre el que queda, y el piso se abre en corona
-function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
+function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?, de: Cine.DeOtro?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 3, 13, 2, 0.8)
 	sonido("ascenso", s, 0.9, 0.6)
@@ -271,7 +271,7 @@ function Martillo.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: b
 		E.golpe(s + ARRIBA * 9, 28, 0.8, -3)
 	else
 		local lugar, mide = Vfx.encuadra(s, 30) -- tan grande como quepa en la pantalla, con el mango del lado contrario al arma de quien ataca
-		if not blande(s, dir, -alLado(dir), mide * 1.3, false, 0.34, 1.7) then
+		if not blande(s, dir, -alLado(dir), mide * 1.3, false, 0.34, 1.7, if de then de.vale else nil) then
 			lugar, mide = titan(s, 30, 1.7, 1)
 		end
 		task.wait(0.34)

@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLANCO = Color3.new(1, 1, 1)
@@ -169,7 +169,7 @@ Dragon.ataques = {
 		local mira = (-fondo - V(-fondo.Z, 0, fondo.X) * lado * 0.3).Unit -- de frente, apenas girado: el cuello viene a la cámara y las alas quedan detrás
 		local sale = 0.24
 		local vivo = Espiritu.llama("JefeDragon", {
-			alto = alto, dura = 2.3, color = JADE, claro = PALIDO, fase = if d.rework >= 2 then 2 else 1, crece = 0.2,
+			vale = d.vale, alto = alto, dura = 2.3, color = JADE, claro = PALIDO, fase = if d.rework >= 2 then 2 else 1, crece = 0.2,
 			gestos = { { 0, "alerta", 0.6 }, { 0.05, "espiritu", 0.25 } }, -- despierta de golpe (sin llegar a su rugido de estatua) y lanza la cabeza: así avienta él a su espíritu
 			arde = function(t: number): number
 				return if t < sale then 1 else 0.75 - (t - sale) / 0.3
@@ -182,7 +182,7 @@ Dragon.ataques = {
 		if vivo then
 			salio = os.clock()
 		end
-		Cine.oscurecer(s, NOCHE, if vivo then 2.8 else 1.9) -- de noche el dragón se ve hasta donde llega
+		Cine.oscurecer(s, NOCHE, if vivo then 2.8 else 1.9, d.ajena) -- de noche el dragón se ve hasta donde llega
 		E.sello(s, 6, 3.5, 0.6, 2.6)
 		E.aura(d, 10, 0.42)
 		sonido("succion", d.pos, 1.5, 0.6)
@@ -208,7 +208,7 @@ Dragon.ataques = {
 			E.muralla(sitio + fondo * 4, fondo, 22, 20, 6 + d.rework, 1.5)
 			E.onda(Vfx.suelo(sitio - fondo * 12), 14, 0.5)
 			E.pasillo(s + d.dir * 6, s + d.dir * 24, 0.4, 7 + d.rework * 2, 1.4)
-			Cine.fogonazo(NOCHE, 0.1)
+			Cine.fogonazo(NOCHE, 0.1, d, s)
 			sonido("rugido", sitio, 0.6, 1.6)
 		end
 	end,

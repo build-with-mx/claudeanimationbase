@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local ORO, VIOLETA, HONDO = Color3.fromRGB(255, 226, 160), Color3.fromRGB(125, 90, 235), Color3.fromRGB(96, 56, 226)
@@ -157,7 +157,7 @@ Lanza.ataques = {
 		local ancho = alLado(fondo)
 		local primero, cada, cae = 0.5, 0.25, 0.13
 		local ultimo = primero + cada * 4
-		Cine.oscurecer(s, TARDE, 2.7)
+		Cine.oscurecer(s, TARDE, 2.7, d.ajena)
 		sonido("ascenso", s, 1.2)
 		E.aura(d, 10, 0.6)
 		E.sello(s, r * 0.3, r, 2.4, 0.7)
@@ -190,7 +190,7 @@ Lanza.ataques = {
 			grueso = 2.8, hondo = 0.03, ladeo = 0.22, queda = 1.1, alto = 64, color = d.color2, velo = REAL, claro = 0.6,
 		})
 		task.wait(cae)
-		Cine.fogonazo(TARDE, 0.14)
+		Cine.fogonazo(TARDE, 0.14, d, s)
 		for n, p in clavadas do -- las cuatro revientan en luz
 			Vfx.halo(p + ARRIBA * 8, 16, if n % 2 == 0 then d.color else ORO, 0.35, 1.3)
 			Vfx.chispas(p + ARRIBA * 6, ARRIBA, 8, 70, 60, d.color, d.color2)
@@ -239,7 +239,7 @@ function Lanza.cierre(d: Vfx.Datos)
 end
 
 -- Remate: la cerca se cierra alrededor y, en medio, brota la gigante con la punta al cielo
-function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
+function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?, de: Cine.DeOtro?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 2, 12, 2, -1)
 	sonido("ascenso", s, 1.1, 0.6)
@@ -252,7 +252,7 @@ function Lanza.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: bool
 		local va, brota = (ARRIBA - derecha * 0.2).Unit, 0.13 -- recostada hacia el lado contrario del arma de quien ataca: no se enciman
 		local largo = mide / 0.62 -- lo demás queda bajo tierra
 		local si = Espiritu.arma("Lanza", largo, false, {
-			dura = dura, color = HONDO, claro = REAL, grueso = 2.7,
+			vale = if de then de.vale else nil, dura = dura, color = HONDO, claro = REAL, grueso = 2.7,
 			arde = function(t: number): number
 				return if t < brota then 1 else math.max(0, 0.8 - (t - brota) / 0.3)
 			end,

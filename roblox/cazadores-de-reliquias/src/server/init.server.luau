@@ -14,6 +14,7 @@ local Lava = require(script.Lava)
 local Pases = require(script.Pases)
 local Practica = require(script.Practica)
 local Pruebas = require(script.Pruebas)
+local Actualiza = require(script.Actualiza)
 
 Plantillas.iniciar() -- los cuerpos llegan mientras se levanta el mundo
 local mapa = Mapa.construir()
@@ -29,4 +30,5 @@ Lava.iniciar()
 Pases.iniciar()
 Pruebas.iniciar(mapa) -- sólo le sirven a quien hizo el juego
 Jugadores.iniciar()
+Actualiza.iniciar()
 print("[Reliquias] Mundo listo")

@@ -8,7 +8,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V = Vector3.new
 local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local CLARO, ROSA, LUMBRE = Color3.fromRGB(255, 240, 200), Color3.fromRGB(255, 130, 98), Color3.fromRGB(222, 92, 70)
@@ -99,7 +99,7 @@ Alba.ataques = {
 		sonido("ascenso", d.pos, 1.3, 0.8)
 		task.wait(0.28)
 		s = Vfx.suelo(Vfx.centroDe(d))
-		Cine.fogonazo(CLARO, 0.1)
+		Cine.fogonazo(CLARO, 0.1, d, s)
 		E.onda(s, r * 1.3, 0.6)
 		E.huella(s, r * 0.9, 2)
 		local n = 6 + d.rework
@@ -133,7 +133,7 @@ Alba.ataques = {
 		local mira = (-fondo - V(-fondo.Z, 0, fondo.X) * lado * 0.17).Unit
 		local baja = 0.35
 		local viva = Espiritu.llama("JefeAlba", {
-			alto = alto, dura = 2.4, color = LUMBRE, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = 0.25,
+			vale = d.vale, alto = alto, dura = 2.4, color = LUMBRE, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = 0.25,
 			gestos = { { 0.1, "picada", 0.85, { clava = 1.1 } } }, -- sube, se queda un instante y cae de punta sobre la línea
 			sin = { "Cadena", "Vencida", "Brillo", "Roca", "Yelmo", "Hombrera", "Guante", "Capa" },
 			arde = function(t: number): number
@@ -149,7 +149,7 @@ Alba.ataques = {
 		if viva then
 			local pega = sitio -- donde se clava
 			local detras = sitio + fondo * 9 + ARRIBA * alto * 0.62
-			Cine.oscurecer(c0, NOCHE, 2.6)
+			Cine.oscurecer(c0, NOCHE, 2.6, d.ajena)
 			E.sello(s, 2, 10, 2, 1.4)
 			sol(function()
 				return detras
@@ -165,7 +165,7 @@ Alba.ataques = {
 			task.wait(0.62)
 			Vfx.raya("FxCintaFilo", s + d.dir * 5 + ARRIBA, Vfx.suelo(s + d.dir * largo) + ARRIBA, 2.2, CLARO, 0.3, { entra = 0.14, brillo = 2.6 })
 			task.wait(0.31)
-			Cine.fogonazo(NOCHE, 0.12)
+			Cine.fogonazo(NOCHE, 0.12, d, Cine.masCerca(s, s + d.dir * largo))
 			sonido("explosion", c0, 1.1, 1)
 			sonido("angel", c0, 0.8, 0.9)
 			sonido("filo", pega, 0.6, 1.4)
@@ -202,7 +202,7 @@ Alba.ataques = {
 		if d.rework > 1 then -- Rework II: dos soles, dos rayos que se cruzan
 			table.insert(soles, c0 + d.dir * 17 + costado * 13 + ARRIBA * 11)
 		end
-		Cine.oscurecer(c0, TARDE, 2.3)
+		Cine.oscurecer(c0, TARDE, 2.3, d.ajena)
 		E.sello(s, 2, 10, 2, 1.4)
 		for _, centro in soles do
 			sol(function()
@@ -220,7 +220,7 @@ Alba.ataques = {
 		-- la raya fina que avisa por dónde va a pasar
 		Vfx.raya("FxCintaFilo", s + d.dir * 5 + ARRIBA, Vfx.suelo(s + d.dir * largo) + ARRIBA, 2.2, CLARO, 0.3, { entra = 0.14, brillo = 2.6 })
 		task.wait(0.31)
-		Cine.fogonazo(CLARO, 0.12)
+		Cine.fogonazo(CLARO, 0.12, d, Cine.masCerca(s, s + d.dir * largo))
 		sonido("explosion", c0, 1.1, 1)
 		sonido("angel", c0, 0.8, 0.9)
 		sacudir(0.9, c0)
@@ -272,7 +272,7 @@ function Alba.cierre(d: Vfx.Datos)
 end
 
 -- Remate: revienta un sol, cae la Hoja del Alba, abre las alas y amanece detrás de ella
-function Alba.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?)
+function Alba.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boolean?, de: Cine.DeOtro?)
 	local s = Vfx.suelo(p)
 	E.sello(s, 3, 13, 2.4, 0.8)
 	E.golpe(s + ARRIBA * 5, 17, 0.55, 1)
@@ -284,7 +284,7 @@ function Alba.remate(p: Vector3, c1: Color3, c2: Color3, dir: Vector3, ya: boole
 		lugar, mide = E.figura("Alada", s + dir, 38, 2.1, { z = 2.5, ritmo = 0.85, cubre = 0.57 })
 	end
 	task.wait(0.18)
-	Cine.fogonazo(CLARO, 0.12)
+	Cine.fogonazo(CLARO, 0.12, de, p)
 	E.golpe(lugar + ARRIBA * mide * 0.26, mide * 1.05, 0.8, -4)
 	E.onda(s, 20, 0.6)
 	E.huella(s, 11, 2.2)

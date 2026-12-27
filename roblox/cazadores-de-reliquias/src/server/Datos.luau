@@ -48,6 +48,9 @@ export type Partida = {
 
 local CANDADO_VENCE = 4 * 60 -- se renueva en cada guardado automático (90 s): si pasa esto, aquel servidor se cayó
 local SERVIDOR = if RunService:IsStudio() then "studio-" .. HttpService:GenerateGUID(false) else game.JobId
+-- Con cada versión que se publica, Roblox le sube a este número. Mientras un servidor viejo termina de cerrar, no debe abrir lo que ya
+-- guardó uno nuevo: no conocería todo lo que trae y al guardarlo lo recortaría.
+local VERSION = if RunService:IsStudio() then 0 else game.PlaceVersion
 
 local almacen: DataStore? = nil
 do
@@ -243,11 +246,12 @@ end
 
 local enFila: { [number]: number } = {} -- escrituras sin terminar de cada jugador
 
--- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco).
-function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boolean)
+-- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco). Lo tercero: si fue porque este
+-- servidor es de una versión anterior a la que la guardó.
+function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boolean, boolean)
 	local store = almacen
 	if not store then
-		return Datos.nueva(), false
+		return Datos.nueva(), false, false
 	end
 	-- Si salió y volvió enseguida a este mismo servidor, su último guardado puede seguir en la fila.
 	while (enFila[userId] or 0) > 0 do
@@ -255,21 +259,25 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 	end
 	local intentos = if RunService:IsStudio() then 1 else 5
 	for intento = 1, intentos do
-		local ocupada = false
+		local ocupada, atrasado = false, false
 		local ok, resultado = pcall(function()
 			return (store :: any):UpdateAsync(clave(userId), function(viejo: any)
 				local registro = if type(viejo) == "table" then viejo else {}
 				local c = registro.candado
 				ocupada = type(c) == "table" and c.servidor ~= SERVIDOR and type(c.hora) == "number" and os.time() - c.hora < CANDADO_VENCE
-				if ocupada then
+				atrasado = type(registro.version) == "number" and registro.version > VERSION and VERSION > 0
+				if ocupada or atrasado then
 					return nil
 				end
 				registro.candado = { servidor = SERVIDOR, hora = os.time() }
 				return registro, duenos(userId)
 			end)
 		end)
+		if ok and atrasado then
+			return Datos.nueva(), false, true
+		end
 		if ok and not ocupada then
-			return Datos.normalizar(if type(resultado) == "table" then (resultado :: any).datos else nil), true
+			return Datos.normalizar(if type(resultado) == "table" then (resultado :: any).datos else nil), true, false
 		end
 		if not ok then
 			warn("[Datos] No se pudo cargar:", resultado)
@@ -281,7 +289,7 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 			break -- se fue mientras esperaba: si ya volvió, su nueva entrada carga por su cuenta
 		end
 	end
-	return Datos.nueva(), false
+	return Datos.nueva(), false, false
 end
 
 local turno: { [number]: thread | boolean } = {}
@@ -316,7 +324,7 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 				if type(c) == "table" and c.servidor ~= SERVIDOR then
 					return nil -- otro servidor tiene la partida: no la pisamos
 				end
-				registro.datos = partida
+				registro.datos, registro.version = partida, VERSION
 				registro.candado = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
 				return registro, duenos(userId)
 			end)

@@ -7,7 +7,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
-local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir, Dibujo.durante
+local azar, sonido, sacudir, durante = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe, Dibujo.durante
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local ROJO, CLARO = Color3.fromRGB(214, 44, 12), Color3.fromRGB(255, 246, 200)
@@ -95,7 +95,7 @@ Fuego.ataques = {
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local k = r / 16
-		Cine.oscurecer(s, NOCHE, 3)
+		Cine.oscurecer(s, NOCHE, 3, d.ajena)
 		E.aura(d, 11, 1)
 		E.sello(s, 2, r, 1.15, 1.6)
 		E.camino(d.pos + d.dir * 3, s, 0.85, 7)
@@ -119,7 +119,7 @@ Fuego.ataques = {
 			return cielo:Lerp(s + ARRIBA * 5 * k, f * (0.45 + 0.55 * f))
 		end
 		local ave = Espiritu.llama("JefeFenix", {
-			alto = alto, dura = cae + 2, color = NARANJA, claro = CLARO, fase = if d.rework >= 2 then 2 else 1,
+			vale = d.vale, alto = alto, dura = cae + 2, color = NARANJA, claro = CLARO, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", 0.3 }, { cae + 0.1, "vendaval", 0.6 } },
 			arde = function(t: number): number -- cae hecho una brasa; ya de pie se le ven las plumas
 				return if t < cae then 0.8 else 1 - (t - cae - 0.15) / 0.35
@@ -166,7 +166,7 @@ Fuego.ataques = {
 		end
 		task.wait(cae)
 		-- el golpe: el reventón queda detrás del ave, y el incendio al fondo
-		Cine.fogonazo(OCASO, 0.22)
+		Cine.fogonazo(OCASO, 0.22, d, s)
 		E.estalla(if foro.ajeno then s + fondo * 4 elseif ave then s + d.dir * 9 * k else s, r, d.color, d.color2, 1.25)
 		Vfx.vuelan(PEDAZOS, s + ARRIBA * 2, 9, r * 1.4, 1.7 * k, 1, { cae = 70 })
 		Vfx.alumbra(s + ARRIBA * 10, 60, CLARO, 5, 1.9)

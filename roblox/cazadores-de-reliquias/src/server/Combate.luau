@@ -412,7 +412,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
 		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte, radio = b.radio,
-		de = if entreJugadores and a and a.jugador then a.jugador.UserId else nil,
+		de = if a and a.jugador then a.jugador.UserId else nil,
 	})
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
@@ -695,7 +695,7 @@ local function arder(b: Entidad)
 	end
 	local function quemar(dano: number, de: Entidad?, con: string?)
 		b.golpeado = ahora
-		Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", brasa = true, quien = b.jugador and b.jugador.UserId })
+		Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", brasa = true, quien = b.jugador and b.jugador.UserId, de = de and de.jugador and de.jugador.UserId })
 		b.quitarVida(dano, de, "Fuego", con)
 	end
 	if ahora < (b.cerrado or 0) then

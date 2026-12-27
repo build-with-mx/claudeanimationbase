@@ -181,6 +181,15 @@ if PARTE == "medidas" then
 			local s = cajas[orden[i + 1]]
 			if s and c.y + c.h > s.y + 1 then table.insert(mal, `{n} pisa {orden[i + 1]}`) end
 		end
+		-- la placa «BETA» va en el aire que trae abajo el dibujo del título (su último 12%), encima de la barra y con la palabra adentro
+		local beta = g.Beta
+		local bw, bh = beta.Size.X.Offset, beta.Size.Y.Offset
+		local arriba, abajo = beta.Position.Y.Offset - bh / 2, beta.Position.Y.Offset + bh / 2
+		local dice = beta:FindFirstChildWhichIsA("TextLabel", true)
+		if not beta.Visible or not dice or dice.Text ~= "BETA" then table.insert(mal, "no dice BETA") end
+		if arriba < cajas.Titulo.y + cajas.Titulo.h * 0.88 - 1 then table.insert(mal, "BETA pisa el título") end
+		if abajo > cajas.Barra.y then table.insert(mal, "BETA pisa la barra") end
+		if dice and (dice.TextSize * 0.5714 * 4 > bw - 8 or dice.TextSize * 0.62 > bh - 4 or dice.TextSize < 14) then table.insert(mal, `BETA de {dice.TextSize} en {bw}×{bh}`) end
 		if cajas.Titulo.x + cajas.Titulo.w > w * 0.53 then table.insert(mal, "el título llega hasta el cazador") end
 		revisar(`{w}×{h}: todo cabe en su columna sin pisarse`, #mal == 0, table.concat(mal, ", "))
 	end

@@ -101,6 +101,14 @@ else
 	titulo = enLetras()
 end
 
+-- «BETA», en una placa de jade bajo el título: la última palabra del nombre (cuando el juego deje de estarlo, se quita y ya)
+local beta = marco(g, TINTA, 7)
+beta.Name, beta.AnchorPoint = "Beta", Vector2.new(0.5, 0.5)
+local jade = marco(beta, TURQUESA, 1)
+local brillo, sombra = marco(jade, Color3.fromRGB(206, 255, 240), 2), marco(jade, Color3.fromRGB(24, 140, 134), 2)
+local dice = letra("BETA", Enum.Font.Arcade, TINTA, 3)
+dice.TextStrokeTransparency, dice.Size, dice.Parent = 1, UDim2.fromScale(1, 1), jade
+
 -- la barra: contorno, filo de oro, hueco y lo que lleva
 local barra = marco(g, TINTA, 6)
 barra.Name = "Barra"
@@ -134,6 +142,13 @@ local function acomodar()
 	local cx, cy = W * 0.27, H * 0.36
 	titulo.Name, titulo.AnchorPoint = "Titulo", Vector2.new(0.5, 0.5)
 	titulo.Size, titulo.Position = UDim2.fromOffset(ancho, ancho * 0.43), UDim2.fromOffset(cx, cy)
+	local em = math.max(8, 12 * s)
+	local w, h = math.round(em * 7 / p) * p, math.round(em * 2.7 / p) * p
+	beta.Size, beta.Position = UDim2.fromOffset(w, h), UDim2.fromOffset(cx, cy + ancho * 0.215 - p) -- el dibujo del título trae aire abajo: ahí cabe
+	jade.Size, jade.Position = UDim2.fromOffset(w - 2 * p, h - 2 * p), UDim2.fromOffset(p, p)
+	brillo.Size = UDim2.new(1, 0, 0, p)
+	sombra.Size, sombra.Position = UDim2.new(1, 0, 0, p), UDim2.new(0, 0, 1, -p)
+	dice.TextSize = em * 2
 	local bw, bh = math.round(ancho * 0.84 / p) * p, 8 * p
 	local by = cy + ancho * 0.215 + 11 * p
 	barra.Size, barra.Position = UDim2.fromOffset(bw, bh), UDim2.fromOffset(cx, by)
@@ -142,7 +157,6 @@ local function acomodar()
 	hueco.Size, hueco.Position = UDim2.fromOffset(dentro, bh - 4 * p), UDim2.fromOffset(2 * p, 2 * p)
 	claro.Size = UDim2.new(1, 0, 0, p)
 	bajo.Size, bajo.Position = UDim2.new(1, 0, 0, p), UDim2.new(0, 0, 1, -p)
-	local em = math.max(8, 12 * s)
 	estado.TextSize = em * 1.75
 	estado.Size, estado.Position = UDim2.fromOffset(ancho * 1.1, em * 2), UDim2.fromOffset(cx, by + 11 * p)
 	consejo.TextSize = math.max(15, 23 * s)
@@ -272,7 +286,7 @@ local function abrir()
 		}):Play()
 	end
 	fondo:Destroy()
-	for _, x in { barra, estado, consejo } :: { GuiObject } do
+	for _, x in { barra, estado, consejo, beta } :: { GuiObject } do
 		x.Visible = false
 	end
 	for _, b in brasas do

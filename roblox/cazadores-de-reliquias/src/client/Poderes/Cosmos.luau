@@ -7,7 +7,7 @@ local Vfx = require(Cliente:WaitForChild("Vfx"))
 local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V, A = Vector3.new, CFrame.Angles
 local ARRIBA, BLANCO = Vector3.new(0, 1, 0), Color3.new(1, 1, 1)
 local AZUL, CELESTE, VIOLETA, MAGENTA = Color3.fromRGB(50, 100, 255), Color3.fromRGB(116, 228, 255), Color3.fromRGB(123, 77, 255), Color3.fromRGB(190, 56, 220)
@@ -167,7 +167,7 @@ Cosmos.ataques = {
 		local foro = Vfx.foro(d, s, 26, 14)
 		local fondo = foro.dir
 		local centro = foro.pie + ARRIBA * (if hondo then 11 else 7.5)
-		Cine.oscurecer(s, if hondo then OCASO else CLARO, 3.1)
+		Cine.oscurecer(s, if hondo then OCASO else CLARO, 3.1, d.ajena)
 		E.aura(d, 10, 0.5)
 		E.sello(s, 2, r, 2.2, 1.4)
 		E.pasillo(d.pos + d.dir * 2, s, 0.6, 13, 2.6)
@@ -238,7 +238,7 @@ Cosmos.ataques = {
 		end
 		task.wait(0.1)
 		-- la supernova
-		Cine.fogonazo(CLARO, 0.2)
+		Cine.fogonazo(CLARO, 0.2, d, s)
 		E.estalla(s, r * 0.8, d.color, d.color2, 1.15)
 		anillos(s, r * 1.5)
 		Vfx.alumbra(s + ARRIBA * 10, 60, CLARO, 5, 1.2)

@@ -7,7 +7,7 @@ local Cine = require(Cliente:WaitForChild("Cine"))
 local Estampas = require(Cliente:WaitForChild("Estampas"))
 local Espiritu = require(Cliente:WaitForChild("Espiritu"))
 
-local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonido, Dibujo.sacudir
+local azar, sonido, sacudir = Dibujo.azar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local V = Vector3.new
 local ARRIBA = Vector3.new(0, 1, 0)
 local BLANCO, ORO, LILA = Color3.new(1, 1, 1), Color3.fromRGB(255, 222, 84), Color3.fromRGB(150, 140, 255)
@@ -172,7 +172,7 @@ Rayo.ataques = {
 		local pie, fondo = foro.pie, foro.dir
 		alto *= foro.k
 		local lado = V(-fondo.Z, 0, fondo.X)
-		Cine.oscurecer(s, NOCHE, 2.9)
+		Cine.oscurecer(s, NOCHE, 2.9, d.ajena)
 		E.aura(d, 11.5, 0.75)
 		E.sello(s, 2, r * 1.05, 2.8, -2)
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.25, 0.4, d.color, { brillo = 1.6, alto = 0.56, alfa = { 0.7, 0.1, 0.5 } })
@@ -187,7 +187,7 @@ Rayo.ataques = {
 		local llega = 0.4
 		E.pasillo(d.pos + d.dir * 3, s + d.dir * 23, 0.4, 13, 2.3)
 		local automata = Espiritu.llama("JefeAutomata", {
-			alto = alto, dura = 2.75, color = VIOLETA, claro = ORO, fase = if d.rework >= 2 then 2 else 1,
+			vale = d.vale, alto = alto, dura = 2.75, color = VIOLETA, claro = ORO, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", llega }, { 0.45, "puno", 0.3 }, { 0.8, "azote", 0.3 }, { 1.15, "puno", 0.3 }, { 1.45, "descarga", 0.35 } },
 			arde = function(t: number): number
 				return if t < llega then 0.85 else 1 - (t - llega) / 0.3
@@ -243,7 +243,7 @@ Rayo.ataques = {
 		end
 		-- el mayor
 		local frente = if automata then pie + fondo * 10 else s + fondo * 9 -- detrás del Autómata; sin él, delante de quien la llama
-		Cine.fogonazo(NOCHE, 0.18)
+		Cine.fogonazo(NOCHE, 0.18, d, s)
 		cae(frente, 46, 1.6, 0.85, 0.5, true)
 		if automata then
 			for i = 1, 2 do

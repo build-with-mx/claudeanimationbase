@@ -36,13 +36,15 @@ INTENTOS = 4
 LADO, VECES = 2048, 4  # la imagen agrandada: cuántas veces, sin pasar de ese lado
 
 
-def subir(juego: Juego, archivo: Path, nombre: str, clase: str = "Model") -> int:
-    """Sube un .glb (`Model`), un .png (`Image`) o un .ogg (`Audio`) y devuelve su número."""
+def subir(juego: Juego, archivo: Path, nombre: str, clase: str = "Model", abierta: bool = False) -> int:
+    """Sube un .glb (`Model`), un .png (`Image`) o un .ogg (`Audio`) y devuelve su número. Abierta: la piden las imágenes de la página del juego."""
     dueno = exigir("buscar al dueño", pedir("GET", f"/cloud/v2/universes/{juego.d['universo']}")).get("user") or ""
     if not dueno:
         raise Falla("el juego no es de una persona: falta decir a qué grupo suben los modelos")
     pet = {"assetType": clase, "displayName": nombre[:50], "description": "Pieza del juego",
            "creationContext": {"creator": {"userId": dueno.split("/")[-1]}}}
+    if abierta:
+        pet["creationContext"]["assetPrivacy"] = "OpenUse"
     r = subprocess.run(["curl", "-sS", "-m", "180", "-w", "\n%{http_code}", "-X", "POST", f"{BASE}/assets/v1/assets",
                         "--form-string", "request=" + json.dumps(pet), "-F", f"fileContent=@{archivo};type={TIPOS[clase]}"],
                        capture_output=True, text=True)
@@ -63,11 +65,11 @@ def subir(juego: Juego, archivo: Path, nombre: str, clase: str = "Model") -> int
     raise Falla(f"{archivo.name}: Roblox no terminó de procesarlo")
 
 
-def insistir(juego: Juego, archivo: Path, nombre: str, clase: str) -> int:
+def insistir(juego: Juego, archivo: Path, nombre: str, clase: str, abierta: bool = False) -> int:
     """Como `subir`, pero si Roblox pide ir más despacio espera y vuelve a intentar."""
     for intento in range(1, INTENTOS + 1):
         try:
-            return subir(juego, archivo, nombre, clase)
+            return subir(juego, archivo, nombre, clase, abierta)
         except Falla as e:
             if intento == INTENTOS or " 429 " not in f"{e} ":
                 raise

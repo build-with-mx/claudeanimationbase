@@ -401,6 +401,16 @@ function Dibujo.sacudir(fuerza: number, donde: Vector3?)
 	end
 	temblor = math.min(1.6, math.max(temblor, fuerza))
 end
+-- El de un ataque de jugador: entero si es tuyo o te cae encima. Los de los demás apenas se sienten, y sólo de cerca: si no, al lado de
+-- una pelea la cámara no dejaría de vibrar.
+function Dibujo.sacudirGolpe(fuerza: number, donde: Vector3)
+	local tu, cam = Dibujo.tuCuerpo(), workspace.CurrentCamera
+	if Dibujo.cuanto(donde) == 2 or (tu and (tu - donde).Magnitude < 14) then
+		Dibujo.sacudir(fuerza, donde)
+	elseif cam then
+		Dibujo.sacudir(fuerza * 0.4 * math.clamp(1 - (cam.CFrame.Position - donde).Magnitude / 70, 0, 1))
+	end
+end
 
 -- ===== Que nada te tape la pantalla =====
 -- Lo grande que estalla encima de tu cámara, o que se mete entre ella y tú, se vuelve casi transparente. Lo delgado no: los avisos
@@ -411,6 +421,85 @@ local tuyo: Vector3? = nil
 -- Dónde está tu cuerpo, si tu cámara lo ve desde fuera.
 function Dibujo.tuCuerpo(): Vector3?
 	return tuyo
+end
+-- ===== Qué te importa =====
+-- Con muchos peleando no caben todos los dibujos ni todos los sonidos: primero lo tuyo; luego lo que te cae, los jefes y los enemigos; y al
+-- final lo que se hacen otros jugadores entre ellos.
+-- Por dónde pasa un ataque, cuánto se abre a los lados y al fondo, hasta cuándo dura y cómo se llaman sus dibujos («EstHielo»).
+type Zona = { de: Vector3, va: Vector3, ancho: number, hasta: number, se: string, cae: boolean } -- cae: te da a ti
+local mias: { Zona } = {}
+local ajenas: { Zona } = {}
+local ENCIMA = 12 -- studs de tu cuerpo
+local function aparta(de: Vector3, va: Vector3, p: Vector3): number -- studs de `p` a la línea que sale de `de`
+	local largo = va.Magnitude
+	local f = if largo > 0.1 then math.clamp((p - de):Dot(va) / (largo * largo), 0, 1) else 0
+	return (de + va * f - p).Magnitude
+end
+local function apunta(lista: { Zona }, de: Vector3, a: Vector3, dura: number, ancho: number, familia: string): Zona
+	local ahora = os.clock()
+	for i = #lista, 1, -1 do
+		if ahora > lista[i].hasta then
+			table.remove(lista, i)
+		end
+	end
+	local z: Zona = { de = de, va = a - de, ancho = ancho, hasta = ahora + dura, se = "Est" .. familia, cae = false }
+	table.insert(lista, z)
+	return z
+end
+function Dibujo.mio(de: Vector3, a: Vector3, dura: number, ancho: number, familia: string)
+	apunta(mias, de, a, dura, ancho, familia)
+end
+-- Un ataque de otro jugador. Pega de `desde` a `a`, hasta `radio` studs a los lados. Contesta si te cae.
+function Dibujo.ajeno(de: Vector3, a: Vector3, dura: number, ancho: number, familia: string, desde: Vector3, radio: number): boolean
+	local z = apunta(ajenas, de, a, dura, ancho, familia)
+	z.cae = tuyo ~= nil and aparta(desde, a - desde, tuyo) < radio + 8
+	return z.cae
+end
+-- Cuánto te importa lo que pasa en `p`: 2, es de tu ataque; 1, te cae a ti o no es de un jugador; 0, es de otros jugadores. `que`: el
+-- nombre del dibujo, si es uno.
+function Dibujo.cuanto(p: Vector3, que: string?): number
+	local ahora = os.clock()
+	local function suya(z: Zona): boolean
+		return ahora <= z.hasta and (not que or string.sub(que, 1, #z.se) == z.se) and aparta(z.de, z.va, p) < z.ancho
+	end
+	for _, z in mias do
+		if suya(z) then
+			return 2
+		end
+	end
+	local vale = 1
+	if not tuyo or (tuyo - p).Magnitude > ENCIMA then
+		for _, z in ajenas do
+			if suya(z) then
+				if z.cae then
+					return 1
+				end
+				vale = 0
+			end
+		end
+	end
+	return vale
+end
+-- Los sonidos de los ataques de jugadores: los tuyos suenan siempre; de los demás, los que quepan, y más quedito entre más haya (con ocho
+-- peleando eran doscientos a la vez y no se oía ni el golpe propio).
+type Bolsa = { tope: number, llena: number, queda: number, cuando: number } -- cuántos juntos, y cuántos por segundo
+local bolsas: { [number]: Bolsa } = { [0] = { tope = 8, llena = 14, queda = 8, cuando = 0 }, [1] = { tope = 14, llena = 28, queda = 14, cuando = 0 } }
+local sonaron: { [string]: number } = {}
+function Dibujo.sonidoGolpe(nombre: string, donde: Vector3?, tono: number?, volumen: number?)
+	local b = if donde then bolsas[Dibujo.cuanto(donde)] else nil
+	local fuerza = volumen or 1
+	if b then
+		local ahora = os.clock()
+		b.queda = math.min(b.tope, b.queda + (ahora - b.cuando) * b.llena)
+		b.cuando = ahora
+		if b.queda < 1 or ahora - (sonaron[nombre] or 0) < 0.08 then
+			return
+		end
+		fuerza *= 0.55 + 0.45 * b.queda / b.tope
+		b.queda -= 1
+		sonaron[nombre] = ahora
+	end
+	Dibujo.sonido(nombre, donde, tono, fuerza)
 end
 -- ¿La caja de `p` corta la línea de tu cámara a ti? Si estás adentro no cuenta: un cráter a tu alrededor no te tapa.
 local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
@@ -436,12 +525,13 @@ local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
 	return true
 end
 -- Los gigantes viven cada uno en su modelo: aquí se apuntan sus piezas, para que también se aclaren.
-local gigantes: { { m: Instance, piezas: { BasePart } } } = {}
-function Dibujo.gigante(m: Instance, piezas: { BasePart })
-	table.insert(gigantes, { m = m, piezas = piezas })
+-- `velo` contesta qué tan transparente va entero, aunque no te tape.
+local gigantes: { { m: Instance, piezas: { BasePart }, velo: () -> number } } = {}
+function Dibujo.gigante(m: Instance, piezas: { BasePart }, velo: () -> number)
+	table.insert(gigantes, { m = m, piezas = piezas, velo = velo })
 end
--- `tu`: dónde estás, si se te ve desde fuera.
-local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?)
+-- `tu`: dónde estás, si se te ve desde fuera. `velo`: lo menos que se aclara.
+local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
 	local m = p.Size / 2
 	local delgado, largo = math.min(m.X, m.Y, m.Z), math.max(m.X, m.Y, m.Z)
 	local claro = 0
@@ -452,6 +542,7 @@ local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?)
 			claro = 0.75
 		end
 	end
+	claro = math.max(claro, velo)
 	local va = p.LocalTransparencyModifier
 	if va ~= claro then -- lo que nace encima de ti, de golpe: a medias alcanzaría a cegarte
 		p.LocalTransparencyModifier = if math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
@@ -521,7 +612,7 @@ local function despejar()
 	tuyo = tu
 	for _, p in carpeta:GetChildren() do
 		if p:IsA("BasePart") then
-			aclara(p, ojo, tu)
+			aclara(p, ojo, tu, 0)
 		end
 	end
 	for i = #gigantes, 1, -1 do
@@ -530,8 +621,9 @@ local function despejar()
 			table.remove(gigantes, i)
 			continue
 		end
+		local velo = g.velo()
 		for _, p in g.piezas do
-			aclara(p, ojo, tu)
+			aclara(p, ojo, tu, velo)
 		end
 	end
 	losDemas(ojo, tu)
