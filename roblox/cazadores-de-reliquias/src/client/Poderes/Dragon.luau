@@ -161,11 +161,12 @@ Dragon.ataques = {
 	-- el instante en que quien ataca da el zarpazo: de su rugido sale el dragón que vuela. (Sin su cuerpo: sólo el zarpazo y lo que vuela.)
 	function(d: Vfx.Datos)
 		local s = Vfx.suelo(d.pos)
-		local costado = V(-d.dir.Z, 0, d.dir.X)
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
 		local alto = 38 + d.rework * 1.5
-		local sitio = Vfx.suelo(s + d.dir * 36 + costado * lado * 5) -- detrás del blanco, casi al centro
-		local mira = (-d.dir - costado * lado * 0.3).Unit -- de frente, apenas girado: el cuello viene a la cámara y las alas quedan detrás
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 36 + V(-d.dir.Z, 0, d.dir.X) * lado * 5), alto, 18) -- detrás del blanco, casi al centro
+		local sitio, fondo = foro.pie, foro.dir
+		alto *= foro.k
+		local mira = (-fondo - V(-fondo.Z, 0, fondo.X) * lado * 0.3).Unit -- de frente, apenas girado: el cuello viene a la cámara y las alas quedan detrás
 		local sale = 0.24
 		local vivo = Espiritu.llama("JefeDragon", {
 			alto = alto, dura = 2.3, color = JADE, claro = PALIDO, fase = if d.rework >= 2 then 2 else 1, crece = 0.2,
@@ -203,9 +204,9 @@ Dragon.ataques = {
 		sonido("filo", d.pos, 0.7, 1)
 		sacudir(if vivo then 0.9 else 0.5, d.pos)
 		if vivo then -- su soplido abre un pasillo de colmillos por donde vuela el otro
-			E.estalla(sitio + d.dir * 9 + ARRIBA * 3, 10 + d.rework, d.color, d.color2, 1) -- detrás de él
-			E.muralla(sitio + d.dir * 4, d.dir, 22, 20, 6 + d.rework, 1.5)
-			E.onda(Vfx.suelo(sitio - d.dir * 12), 14, 0.5)
+			E.estalla(sitio + fondo * 9 + ARRIBA * 3, 10 + d.rework, d.color, d.color2, 1) -- detrás de él
+			E.muralla(sitio + fondo * 4, fondo, 22, 20, 6 + d.rework, 1.5)
+			E.onda(Vfx.suelo(sitio - fondo * 12), 14, 0.5)
 			E.pasillo(s + d.dir * 6, s + d.dir * 24, 0.4, 7 + d.rework * 2, 1.4)
 			Cine.fogonazo(NOCHE, 0.1)
 			sonido("rugido", sitio, 0.6, 1.6)

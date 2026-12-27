@@ -72,7 +72,7 @@ Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título
 - Los **anuncios** salen de uno en uno en el hueco de arriba: primero qué pasó y abajo, en chico, el detalle. Dos de lo mismo se juntan en uno.
 - Los **letreros de «usar»** (altar, forja, puertas, armas escondidas) salen al acercarte y se quitan con el menú abierto y en las escenas.
 
-Todo está dibujado en **pixel art**: botones, barras, recuadros, avisos, letreros y números de daño (con una flecha verde si tu elemento le gana al suyo y una gris si pierde). Sólo hay dos letras: la de pixeles para lo corto y una angosta para lo que hay que leer. Lo único que se queda como lo pone Roblox es la barra de objetos, el botón de saltar, el chat y la lista de jugadores.
+Todo está dibujado en **pixel art**: botones, barras, recuadros, avisos, letreros y números de daño (con una flechita: arriba si el golpe entró más fuerte y abajo si entró más flojo por quién le gana a quién; verde si eso te conviene, roja si no). Sólo hay dos letras: la de pixeles para lo corto y una angosta para lo que hay que leer. Lo único que se queda como lo pone Roblox es la barra de objetos, el botón de saltar, el chat y la lista de jugadores.
 
 Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau`, `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.luau` lo dibuja en el tamaño de un celular de verdad, con su muesca.
 
@@ -416,6 +416,8 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 - Ninguna reliquia le gana a todas: `Config.PvP.Parejo` corrige un poco lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Son dos números por reliquia, hasta Legendario y en su forma final, porque los dones y el Rework II no le ayudan igual a todas; en medio cambia poco a poco (`Config.parejo`). Salen de cientos de duelos entre robots (`medir_duelos.py`): cada una gana de 40 a 60 de cada 100, tanto a nivel 30 como con todo al máximo.
 - Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
+- **Quien recibe también ve la pelea**: cada pantalla acomoda los ataques de los demás a su manera. El sello del piso, las grietas y lo que revienta salen donde de verdad pegan; el jefe o el arma gigante del ataque más fuerte (y el del remate) sale detrás de quien ataca, de frente a ti, nunca encima de tu cámara (`Vfx.foro`). Lo que revienta sobre tu cuerpo ocupa cuando mucho media pantalla, y un rival que te queda pegado a la cámara, o entre ella y tú, se ve transparente. Si otro jugador te pega desde fuera de tu vista, una **flecha roja** dice por un momento de dónde vino. Lo prueba `pruebas/victima.luau`.
+- **Placas**: sobre cada jugador se lee su nivel y su nombre y, si está herido, cuánta vida le queda (`src/client/Rivales.luau`, prueba `pruebas/rivales.luau`). En la zona roja, una flechita verde dice que lo que traes en la mano le gana a lo suyo, y una roja, que pierde; quien te lleva tres niveles o más sale en anaranjado, y cinco o más en rojo. Un muro la tapa: nadie delata a quien se esconde.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
 - **Sonido de victoria**: 16 a elegir en el menú → Ajustes (el engrane). Para agregar otro basta una línea en `Config.Memes` con el número del sonido. Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
 
@@ -497,7 +499,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
 | `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, estampas de pie o tendidas, cintas de luz, sellos, partículas |
-| `src/client/Espiritu.luau` | Los jefes y las armas gigantes que salen con el ataque 4: usan los modelos y movimientos de los jefes de verdad. Máximo tres a la vez en tu pantalla; si su modelo no ha llegado, el ataque se dibuja con estampas |
+| `src/client/Espiritu.luau` | Los jefes y las armas gigantes que salen con el ataque 4: usan los modelos y movimientos de los jefes de verdad. Al terminar, los jefes se deshacen en pedazos de luz y las armas se rompen en cubos. Máximo tres a la vez en tu pantalla; si su modelo no ha llegado, el ataque se dibuja con estampas |
 | `src/client/Estampas.luau` | Lo que comparten las estampas de una familia: golpe, brote, tajo, aura, huella, sello, onda y su figura. Las pinta `modelos/estampas.py` |
 | `src/client/Pixel.luau`, `Mar.luau`, `Jade.luau`, `Divino.luau` | Efectos de los jefes: ondas, columnas de luz, rayos y trozos que se rompen; `Mar` es el agua del Leviatán: olas, chorros, géiseres y el remolino; `Jade`, el fuego, los cristales y los espíritus del Dragón; `Divino`, la luz y la sombra del Dios |
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |
@@ -509,6 +511,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Sellos.luau` | La Puerta de los Ocho Sellos y sus estelas: enciende las de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
 | `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada; `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
+| `src/client/Rivales.luau` | La placa sobre los demás jugadores: nivel, nombre, vida y la flechita de quién le gana a quién |
 | `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |
 | `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos`, `Premio` (el cofre comprado que se abre) y un archivo por pestaña |
 | `src/client/Cliente.client.luau` | Controles y apuntado |

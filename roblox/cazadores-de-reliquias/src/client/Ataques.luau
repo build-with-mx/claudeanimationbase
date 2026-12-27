@@ -103,7 +103,8 @@ end
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
 -- entonces se dibuja un poco adelante, para que no le caiga encima y se vea. `cual`: de qué ataque viene; después del más fuerte su
 -- figura ya salió, y no se vuelve a dibujar. `frente`: una embestida dejó atrás a quien venció; ése revienta y la figura sale aquí.
-function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?, frente: Vector3?)
+-- `ajena`: lo lanzó otro (`quien`). En la pantalla de quien lo recibe, el que revienta es él y la figura sale detrás de quien ataca.
+function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?, frente: Vector3?, quien: Model?, ajena: boolean?)
 	local suyo = Poderes.de(familia)
 	if suyo then
 		local c1, c2 = colores(familia, rareza)
@@ -111,10 +112,12 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		Cine.impacto(suelo, c1)
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
 		Vfx.piso("FxOndas", suelo, 2, Config.Reliquia.RadioRemate, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
-		if frente then
+		local aqui = if frente then Vfx.suelo(frente) + ARRIBA * 0.6 elseif sobre then suelo + dir * 8 else suelo
+		local foro = Vfx.foro({ pos = pos, dir = dir, quien = quien, ajena = ajena }, aqui, 30, 10)
+		if frente or foro.ajeno then
 			task.spawn(Ataques.explosion, familia, pos, 7, false)
 		end
-		suyo.remate(if frente then Vfx.suelo(frente) + ARRIBA * 0.6 elseif sobre then suelo + dir * 8 else suelo, c1, c2, dir, cual == 4)
+		suyo.remate(if foro.ajeno then foro.pie + ARRIBA * 0.6 else aqui, c1, c2, foro.dir, cual == 4)
 		sacudir(0.9, suelo)
 	end
 end
@@ -143,6 +146,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	local d: Vfx.Datos = {
 		pos = pos, dir = dir, punto = Vfx.suelo(punto) + ARRIBA * 0.5, largo = largo, color = color, color2 = color2,
 		radio = h.radio * crece, alcance = if h.forma == "cono" then h.alcance * crece else h.alcance, quien = quien, rework = rework, combo = combo or 1,
+		ajena = not propio,
 	}
 	if rework > 0 and indice > 1 then -- despierta: su sello bajo los pies
 		Vfx.despierta(d, "FxSello" .. familia, h.forma ~= "embestida")

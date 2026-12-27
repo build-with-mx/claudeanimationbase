@@ -152,7 +152,9 @@ Lanza.ataques = {
 	-- quedan clavadas como una corona; con el último golpe revientan y cae en medio la mayor, la despierta, de oro.
 	function(d: Vfx.Datos)
 		local r, s = d.radio, Vfx.suelo(d.punto)
-		local ancho = alLado(d.dir)
+		local foro = Vfx.foro(d, s, 40, 9) -- donde se clava la mayor
+		local fondo = foro.dir
+		local ancho = alLado(fondo)
 		local primero, cada, cae = 0.5, 0.25, 0.13
 		local ultimo = primero + cada * 4
 		Cine.oscurecer(s, TARDE, 2.7)
@@ -165,7 +167,7 @@ Lanza.ataques = {
 		local clavadas: { Vector3 } = {}
 		task.wait(primero - cae)
 		for n = 1, 4 do
-			local de = ancho * corona[n][1] * r + d.dir * corona[n][2] * r
+			local de = ancho * corona[n][1] * r + fondo * corona[n][2] * r
 			local p, fuera = Vfx.suelo(s + de), de.Unit
 			clavadas[n] = p
 			Vfx.clava("Lanza", p, 3 + d.rework * 0.12, fuera, {
@@ -184,7 +186,7 @@ Lanza.ataques = {
 			task.wait(cada)
 		end
 		-- la mayor, recostada hacia un lado: que se le vea la hoja y no sólo el asta
-		Vfx.clava("Lanza", s, 4 + d.rework * 0.12, (ancho * 0.9 - d.dir * 0.45).Unit, {
+		Vfx.clava("Lanza", foro.pie, (4 + d.rework * 0.12) * foro.k, (ancho * 0.9 - fondo * 0.45).Unit, {
 			grueso = 2.8, hondo = 0.03, ladeo = 0.22, queda = 1.1, alto = 64, color = d.color2, velo = REAL, claro = 0.6,
 		})
 		task.wait(cae)
@@ -194,8 +196,8 @@ Lanza.ataques = {
 			Vfx.chispas(p + ARRIBA * 6, ARRIBA, 8, 70, 60, d.color, d.color2)
 			E.brasas(p + ARRIBA * 4, 5, 5, 1.2)
 		end
-		E.estalla(s + d.dir * 13 - ancho * 5 + ARRIBA * 3, r * 1.35, d.color, d.color2, 1.1) -- detrás de ella y del lado al que no se recuesta
-		E.muralla(s + d.dir * 14, d.dir, r * 1.6, 22, 6 + d.rework, 1.5)
+		E.estalla(if foro.ajeno then s + fondo * 4 else s + d.dir * 13 - ancho * 5 + ARRIBA * 3, r * 1.35, d.color, d.color2, 1.1) -- detrás de ella y del lado al que no se recuesta
+		E.muralla(foro.pie + fondo * (if foro.ajeno then 5 else 14), fondo, r * 1.6, 22, 6 + d.rework, 1.5)
 		E.huella(s, r, 2.6)
 		E.onda(s, r * 1.5, 0.6)
 		Vfx.piso("FxAro", s, 3, r * 1.4, 0.5, d.color, { brillo = 1.8, alto = 0.56 })

@@ -191,15 +191,17 @@ Arco.ataques = {
 	-- Lluvia de Ra: se hace tarde y el Ojo de Ra se abre contra el cielo, encima de la zona; de su iris cae una flecha por golpe
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
-		local lado = derecha(d.dir)
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 10), 26, 14)
+		local fondo = foro.dir
+		local lado = derecha(fondo)
 		E.sello(s, r * 0.3, r * 0.85, 2.2, 1)
 		sonido("ascenso", s, 1, 0.8)
 		-- el Halcón gigante: detrás del blanco, de frente a quien ataca desde el primer instante; cada golpe es un aletazo
 		local sale, final = 0.6 - 0.11, 0.6 - 0.11 + 5 * 0.22
 		local gigante = Vfx.hay("HalconCuerpo") and Vfx.hay("HalconAlaD") and Vfx.hay("FlechaRa")
-		local talla = 3.6 + d.rework * 0.2 -- unos 46 studs de punta a punta
-		local mano = s + d.dir * 10 + ARRIBA * 13
-		local parado = (-d.dir * 0.8 - ARRIBA * 0.6).Unit -- se cierne de cara a quien mira, con el lomo y las alas a la vista
+		local talla = (3.6 + d.rework * 0.2) * foro.k -- unos 46 studs de punta a punta
+		local mano = foro.pie + ARRIBA * 13 * foro.k
+		local parado = (-fondo * 0.8 - ARRIBA * 0.6).Unit -- se cierne de cara a quien mira, con el lomo y las alas a la vista
 		local banda = if azar:NextNumber() < 0.5 then 1 else -1
 		local function posa(p: Vector3): CFrame
 			return CFrame.lookAlong(p, parado)
@@ -219,10 +221,11 @@ Arco.ataques = {
 						end, { color = ORO, velo = ORO, claro = 0.5 })
 						return
 					end
-					-- se deja caer sobre el blanco y sale junto a la cámara, por un lado
-					local fuera = d.pos - d.dir * 16 + lado * banda * 15 + ARRIBA * 14
+					-- se deja caer sobre el blanco y sale junto a la cámara, por un lado; a quien lo recibe le pasa por encima de la cabeza
+					local fuera = if foro.ajeno then s - fondo * 18 + ARRIBA * 36 else d.pos - fondo * 16 + lado * banda * 15 + ARRIBA * 14
+					local bajo = s + ARRIBA * (if foro.ajeno then 18 else 4)
 					local function camino(f: number): Vector3
-						return if f < 0.3 then centro:Lerp(s + ARRIBA * 4, (f / 0.3) ^ 2) else (s + ARRIBA * 4):Lerp(fuera, (f - 0.3) / 0.7)
+						return if f < 0.3 then centro:Lerp(bajo, (f / 0.3) ^ 2) else bajo:Lerp(fuera, (f - 0.3) / 0.7)
 					end
 					Vfx.ave("Halcon", 0.85, 3, function(f: number)
 						local aqui = camino(f)
@@ -237,19 +240,18 @@ Arco.ataques = {
 			halcon(mano, talla, true)
 			if d.rework >= 2 then -- despierto: otro más chico a cada lado
 				for x = -1, 1, 2 do
-					halcon(mano + lado * x * 34 + d.dir * 6 + ARRIBA * 2, talla * 0.45, false)
+					halcon(mano + lado * x * 34 * foro.k + fondo * 6 + ARRIBA * 2, talla * 0.45, false)
 				end
 			end
 			Vfx.halo(mano, 40, ORO, sale, 1.2)
 			sonido("chillido", s, 0.8, 1)
 		end
 		-- el ojo: ancho, pegado a la orilla de arriba de la pantalla
-		local fondo = s
 		local cam = workspace.CurrentCamera
-		local lejos = if cam then (V(fondo.X, 0, fondo.Z) - V(cam.CFrame.X, 0, cam.CFrame.Z)).Magnitude else 30
+		local lejos = if cam then (V(s.X, 0, s.Z) - V(cam.CFrame.X, 0, cam.CFrame.Z)).Magnitude else 30
 		local tope = 8.5 + 0.27 * lejos
 		local mide = math.clamp(tope / 0.55, 14, 38) + d.rework * 1.5
-		local centro = fondo + ARRIBA * math.max(tope - mide * 0.28, mide * 0.32)
+		local centro = s + ARRIBA * math.max(tope - mide * 0.28, mide * 0.32)
 		local iris = centro - ARRIBA * mide * 0.03
 		if gigante then
 			iris = mano
@@ -288,7 +290,7 @@ Arco.ataques = {
 				Vfx.chispas(donde + ARRIBA, ARRIBA, 5, 40, 60, d.color2, d.color)
 				sonido("filo", donde, 1.5 + i * 0.05, 0.5)
 				if ultimo and gigante then
-					E.muralla(s, d.dir, r * 1.9, 22, 5 + d.rework, 1.3)
+					E.muralla(if foro.ajeno then foro.pie else s, fondo, r * 1.9, 22, 5 + d.rework, 1.3)
 					sonido("chillido", s, 1, 1)
 				end
 				if ultimo then

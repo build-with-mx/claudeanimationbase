@@ -498,6 +498,7 @@ local POR_CLASE = {
 		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
 		p.UseJumpPower, p.BreakJointsOnDeath, p.HipHeight, p.RigType, p.CameraOffset = true, true, 2, Enum.HumanoidRigType.R15, v3()
 		p.Jump, p.Sit, p.FloorMaterial = false, false, Enum.Material.Plastic -- quien salta en una prueba lo mueve comun.luau
+		p.DisplayDistanceType, p.HealthDisplayType = Enum.HumanoidDisplayDistanceType.Viewer, Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 	end,
 	GuiObject = function(p)
 		p.Active, p.Selectable, p.ClipsDescendants, p.TextWrapped, p.TextSize, p.RichText, p.TextScaled = false, false, false, false, 14, false, false
@@ -686,6 +687,10 @@ Inst.__index = function(self, k)
 	if d.clase == "Attachment" and (k == "WorldPosition" or k == "WorldCFrame") then
 		local w = if d.padre and d.padre.d.clase ~= "Terrain" then d.padre.CFrame * d.p.CFrame else d.p.CFrame
 		return if k == "WorldCFrame" then w else w.Position
+	end
+	if k == "TextBounds" and (d.clase == "TextLabel" or d.clase == "TextButton" or d.clase == "TextBox") then -- lo que mide lo escrito, a ojo
+		local l = d.p.TextSize or 14
+		return v2((utf8.len(d.p.Text) or #d.p.Text) * l * (if d.p.Font == Enum.Font.Arcade then 0.5714 else 0.25), l)
 	end
 	if SENALES[k] then return senalDe(d, k) end
 	f = met.Instance[k]

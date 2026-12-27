@@ -412,6 +412,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
 		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte, radio = b.radio,
+		de = if entreJugadores and a and a.jugador then a.jugador.UserId else nil,
 	})
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
@@ -578,7 +579,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		-- quien embiste ya pasó de largo y tiene al vencido a la espalda: ahí revienta, y su figura sale enfrente, donde la ve
 		local yo = if h.forma == "embestida" then a.posicion() else nil
 		local frente = if yo then Relieve.avanza(yo, direccion * math.min(9, Combate.despejado(yo, direccion, 9))) else nil
-		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice, frente = frente })
+		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice, frente = frente, quien = a.jugador and a.jugador.UserId })
 		task.wait(0.15)
 		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do

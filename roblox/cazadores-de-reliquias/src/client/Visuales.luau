@@ -74,11 +74,9 @@ local function efectos(): Instance
 	return workspace:FindFirstChild("Efectos") or workspace
 end
 
--- El nombre sale en rojo si todavía es mucho para ti.
 local function tonoDeNivel(t: TextLabel, info: Config.InfoEnemigo)
 	local mio = yo:GetAttribute("Nivel")
-	local mas = (info.nivel or 1) - (if type(mio) == "number" then mio else 1)
-	t.TextColor3 = if mas >= 5 then Color3.fromRGB(255, 96, 80) elseif mas >= 3 then Color3.fromRGB(255, 190, 90) else Color3.new(1, 1, 1)
+	t.TextColor3 = Piezas.tonoDeNivel((info.nivel or 1) - (if type(mio) == "number" then mio else 1))
 end
 -- Letrero de un enemigo chico: nivel y nombre, en letra pequeña. La barra de vida sólo sale cuando ya está herido.
 local LETRA = if UserInputService.TouchEnabled then 13 else 15

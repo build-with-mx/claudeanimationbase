@@ -77,10 +77,10 @@ if M.datos.parte ~= "aparatos" then
 	revisar("Dos avisos de lo mismo se leen juntos", ambos)
 
 	-- números de daño: letra de pixeles con contorno, más grandes si pegan fuerte, y una flecha si tu elemento le gana al suyo
-	local function numero(cantidad, ventaja)
+	local function numero(cantidad, ventaja, aMi)
 		local antes = {}
 		for _, x in M.workspace:GetDescendants() do if x.ClassName == "BillboardGui" then antes[x] = true end end
-		M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Efectos").dano({ pos = raiz(j).Position + v3(0, 6, -8), cantidad = cantidad, ventaja = ventaja, familia = "Fuego" }, false) end)
+		M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Efectos").dano({ pos = raiz(j).Position + v3(0, 6, -8), cantidad = cantidad, ventaja = ventaja, familia = "Fuego" }, aMi == true) end)
 		M.avanzar(0.12)
 		for _, x in M.workspace:GetDescendants() do
 			local l = x.ClassName == "BillboardGui" and not antes[x] and x:FindFirstChildOfClass("TextLabel")
@@ -93,6 +93,11 @@ if M.datos.parte ~= "aparatos" then
 	local _, _, f3 = numero(9, 0.77)
 	revisar("El daño sale en letra de pixeles, con contorno, y más grande si pega fuerte", b ~= nil and b2 ~= nil and l.Font.Name == "Arcade" and l:FindFirstChildOfClass("UIStroke") ~= nil and l2.TextSize > l.TextSize, b and b2 and `{l.TextSize} y {l2.TextSize}`)
 	revisar("…con flecha hacia arriba si tu elemento le gana, hacia abajo si pierde y sin flecha si da igual", f == nil and f2 ~= nil and f2:GetChildren()[1].Rotation == 180 and f3 ~= nil and f3:GetChildren()[1].Rotation == 0)
+	-- verde es siempre «te conviene» y roja «no te conviene», también cuando el golpe es para ti (igual que en las placas)
+	local _, _, f4 = numero(17, 1.3, true)
+	local _, _, f5 = numero(8, 0.77, true)
+	local function verde(f) local i = f and f:GetChildren()[1] local c = i and (if i.ClassName == "ImageLabel" then i.ImageColor3 else i:GetChildren()[1].BackgroundColor3) return c and c.G > c.R end
+	revisar("…verde si te conviene y roja si no, también en los golpes que recibes", verde(f2) == true and verde(f3) == false and verde(f4) == false and verde(f5) == true, `{verde(f2)} {verde(f3)} {verde(f4)} {verde(f5)}`)
 	M.avanzar(1)
 	revisar("Los números se van solos", not b:IsDescendantOf(M.workspace) and not b2:IsDescendantOf(M.workspace))
 

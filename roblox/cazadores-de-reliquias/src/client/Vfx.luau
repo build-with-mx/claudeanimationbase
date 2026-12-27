@@ -26,9 +26,11 @@ Vfx.TIERRA = Color3.fromRGB(214, 196, 172) -- baño de las piedras sueltas (se e
 export type Datos = {
 	pos: Vector3, dir: Vector3, punto: Vector3, largo: number, color: Color3, color2: Color3, radio: number, alcance: number,
 	quien: Model?, rework: number, combo: number,
+	ajena: boolean?, -- lo lanzó otro
 }
 -- Dónde está ahora quien ataca (para seguirlo mientras duran los golpes).
-function Vfx.centroDe(d: Datos): Vector3
+export type DeQuien = { pos: Vector3, dir: Vector3, quien: Model?, ajena: boolean? }
+function Vfx.centroDe(d: DeQuien): Vector3
 	local q = d.quien
 	local r = q and q:FindFirstChild("HumanoidRootPart")
 	return if r and r:IsA("BasePart") then r.Position else d.pos
@@ -401,7 +403,7 @@ function Vfx.vuelan(nombres: { string }, pos: Vector3, cuantos: number, radio: n
 		for _, x in lista do
 			local p = pos + x.v * s + ARRIBA * (g * t * 0.32 * s - g * s * s / 2)
 			local quieto = p.Y < piso
-			colocar(x.trozos, CFrame.new(if quieto then V(p.X, piso, p.Z) else p) * CFrame.fromAxisAngle(x.eje, x.rapido * s), Vector3.one * x.k * math.min(1, (1 - f) * 4))
+			Vfx.llevar(x.trozos, CFrame.new(if quieto then V(p.X, piso, p.Z) else p) * CFrame.fromAxisAngle(x.eje, x.rapido * s), Vector3.one * x.k * math.min(1, (1 - f) * 4))
 			if f >= 1 then
 				for _, y in x.trozos do
 					y.p:Destroy()
@@ -787,6 +789,52 @@ function Vfx.encuadra(pos: Vector3, alto: number, max: number?): (Vector3, numbe
 	return pos + plano.Unit * k, math.clamp(altura + (d + k) * sube, alto * 0.45, alto)
 end
 
+-- ===== El foro: dónde se planta lo gigante =====
+-- Los gigantes de los ataques más fuertes se acomodan para la cámara de quien los lanza: detrás del blanco y de cara a él. A quien recibe
+-- el golpe le quedarían encima de su propia cámara, a ciegas. Para él, y para quien los tenga mal puestos, salen detrás de quien ataca,
+-- de frente y tan grandes como quepan en su pantalla: así ve quién es y qué trae. Lo que pega (el sello, las grietas, el reventón) no se
+-- mueve nunca de su lugar.
+export type Foro = {
+	pie: Vector3, -- dónde se planta
+	dir: Vector3, -- hacia el fondo de la escena: el gigante mira al revés
+	k: number, -- qué tan grande va (1 = como lo pide el ataque)
+	ajeno: boolean, -- se movió, para quien está mirando
+}
+local PLANO = V(1, 0, 1)
+local muros = RaycastParams.new()
+muros.FilterType = Enum.RaycastFilterType.Include
+-- `pie` y `alto`: dónde lo pone el ataque y cuánto mide. `detras`: a cuántos studs de quien ataca sale para los demás (def 12).
+function Vfx.foro(d: DeQuien, pie: Vector3, alto: number, detras: number?): Foro
+	local suyo: Foro = { pie = pie, dir = d.dir, k = 1, ajeno = false }
+	local cam = workspace.CurrentCamera
+	if not d.ajena or not cam then
+		return suyo
+	end
+	local ojo, mira = cam.CFrame.Position, cam.CFrame.LookVector * PLANO
+	local va = (pie - ojo) * PLANO
+	if va.Magnitude > alto * 0.95 and mira.Magnitude > 0.01 and va.Unit:Dot(mira.Unit) > 0.4 then
+		return suyo -- desde aquí se ve entero, y en su lugar
+	end
+	local c = Vfx.centroDe(d)
+	local u = (c - ojo) * PLANO
+	if u ~= u then
+		return suyo -- un tramposo en una posición imposible
+	end
+	local fondo = math.max(detras or 12, 26 - u.Magnitude) -- si lo tienes encima, más allá: pegado a la cámara taparía todo
+	u = if u.Magnitude > 1 then u.Unit else -d.dir
+	local mapa = workspace:FindFirstChild("Mapa")
+	if mapa then -- con un muro a la espalda, se queda de este lado
+		muros.FilterDescendantsInstances = { mapa }
+		local topa = workspace:Raycast(c + ARRIBA * 4, u * (fondo + 5), muros)
+		if topa then
+			fondo = math.clamp(topa.Distance - 5, 3, fondo)
+		end
+	end
+	local lugar = Vfx.suelo(c + u * fondo)
+	local _, mide = Vfx.encuadra(lugar, alto, 0)
+	return { pie = lugar, dir = u, k = mide / alto, ajeno = true }
+end
+
 -- ===== Luces de un solo dibujo =====
 -- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de la distancia a la que está.
 local function cabe(pos: Vector3, tam: number, parte: number): number
@@ -804,6 +852,11 @@ function Vfx.estrella(pos: Vector3, grande: number, color: Color3, t: number, gi
 end
 -- Luz que se queda prendida un rato (lo esculpido se ve aunque se haga de noche).
 function Vfx.alumbra(pos: Vector3, rango: number, color: Color3, brillo: number, t: number)
+	-- la luz larga de un ataque fuerte, pegada a tu cabeza, te dejaba en blanco el cuerpo y el arma: que alumbre desde más arriba
+	local tu = Dibujo.tuCuerpo()
+	if tu and t > 0.7 and (pos - tu).Magnitude < 16 then
+		pos, brillo = Vector3.new(pos.X, math.max(pos.Y, tu.Y + 18), pos.Z), brillo * 0.7
+	end
 	local p = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos), color, NEON, 1)
 	local l = Instance.new("PointLight")
 	l.Color, l.Range, l.Brightness, l.Shadows = color, rango, 0, false
@@ -839,13 +892,27 @@ end
 function Vfx.corte(p: Vector3, tam: number, giro: number, color: Color3, t: number)
 	Vfx.motas("FxCorte", CFrame.new(p), { n = 1, color = color, tam = { tam, tam * 1.12 }, vida = { t }, alfa = { 0, 0, 0.3 }, giro = { giro }, brillo = 3.2, suma = 1, z = 1.6 })
 end
+-- Lo que miden las nubes que nacen junto a la cámara: ninguna pasa de una parte de su distancia, que con tres ya no se ve la pelea.
+function Vfx.apenas(pos: Vector3, tam: { number }, parte: number): { number }
+	local cam = workspace.CurrentCamera
+	local lejos = if cam then (cam.CFrame.Position - pos).Magnitude else 99
+	if lejos > 18 then
+		return tam
+	end
+	local k = math.min(1, math.max(0.7, lejos * parte) / math.max(0.01, table.unpack(tam)))
+	local otro = table.create(#tam, 0)
+	for i, x in tam do
+		otro[i] = x * k
+	end
+	return otro
+end
 -- Polvo del piso que se abre y se asienta.
 function Vfx.polvo(p: Vector3, n: number, radio: number, color: Color3?)
-	Vfx.motas("Humo", CFrame.new(Vfx.suelo(p) + ARRIBA), { n = math.max(2, math.floor(n * 0.75)), color = color or Vfx.TIERRA, area = V(radio, 0.5, radio), tam = { radio * 0.35, radio * 0.6, radio * 0.7 }, vida = { 0.4, 0.8 }, vel = { radio, radio * 2.2 }, abre = 80, freno = 3.5, sube = 3, brillo = 1, suma = 0, alfa = { 0, 0.05, 0.3 } })
+	Vfx.motas("Humo", CFrame.new(Vfx.suelo(p) + ARRIBA), { n = math.max(2, math.floor(n * 0.75)), color = color or Vfx.TIERRA, area = V(radio, 0.5, radio), tam = Vfx.apenas(p, { radio * 0.35, radio * 0.6, radio * 0.7 }, 0.2), vida = { 0.4, 0.8 }, vel = { radio, radio * 2.2 }, abre = 80, freno = 3.5, sube = 3, brillo = 1, suma = 0, alfa = { 0, 0.05, 0.3 } })
 end
 -- Humo de color que se enrosca y se deshace. `suma` cerca de 0 = espeso, cerca de 1 = pura luz.
 function Vfx.vaho(pos: Vector3, radio: number, n: number, t: number, color: Color3, color2: Color3, suma: number?, brillo: number?)
-	Vfx.motas("FxHumo", CFrame.new(pos), { n = n, color = color, color2 = color2, area = V(radio, radio * 0.25, radio), tam = { radio * 0.55, radio, radio * 1.15 }, vida = { t * 0.6, t }, vel = { radio * 0.2, radio * 0.9 }, abre = 90, freno = 2.4, sube = 4, brillo = brillo or 1.3, suma = suma or 0.55, alfa = { 0.1, 0.25, 1 }, giro = { 0, 360 }, gira = { -40, 40 } })
+	Vfx.motas("FxHumo", CFrame.new(pos), { n = n, color = color, color2 = color2, area = V(radio, radio * 0.25, radio), tam = Vfx.apenas(pos, { radio * 0.55, radio, radio * 1.15 }, 0.3), vida = { t * 0.6, t }, vel = { radio * 0.2, radio * 0.9 }, abre = 90, freno = 2.4, sube = 4, brillo = brillo or 1.3, suma = suma or 0.55, alfa = { 0.1, 0.25, 1 }, giro = { 0, 360 }, gira = { -40, 40 } })
 end
 -- Estallido de rayos rectos desde un punto.
 function Vfx.rayos(p: Vector3, r0: number, r1: number, color: Color3, t: number)
@@ -1372,7 +1439,7 @@ function Vfx.crater(pos: Vector3, radio: number, color: Color3, tierra: Color3, 
 	Vfx.brota(if grande then "Crater" else "CraterChico", CFrame.new(s) * A(0, azar:NextNumber(0, 6), 0), radio / (if grande then 7.6 else 3.8), { entra = 0.1, queda = queda or 0.9, calor = 0, sale = "hunde", tinte = tierra, desde = V(0.5, 0.1, 0.5) })
 	Vfx.piso("FxGrietas", s, radio * 0.6, radio * 1.5, (queda or 0.9) + 0.4, color, { entra = 0.12, brillo = 2.6, alfa = { 0, 0, 0.35, 1 }, giro = azar:NextNumber(0, 6) })
 	Vfx.vuelan({ "Roca1", "Roca2", "Roca3" }, s + ARRIBA, math.floor(radio * 0.9 + 1), radio * 1.3, 0.35 + radio * 0.07, 0.75, { tinte = tierra })
-	Vfx.motas("Humo", CFrame.new(s + ARRIBA), { n = 6 + math.floor(radio * 0.6), color = tierra, area = V(radio, 1, radio), tam = { radio * 0.3, radio * 0.55, radio * 0.65 }, vida = { 0.5, 0.95 }, vel = { radio * 0.9, radio * 2 }, abre = 75, freno = 3, sube = 3, brillo = 1, suma = 0, alfa = { 0, 0.05, 0.3 } })
+	Vfx.motas("Humo", CFrame.new(s + ARRIBA), { n = 6 + math.floor(radio * 0.6), color = tierra, area = V(radio, 1, radio), tam = Vfx.apenas(s, { radio * 0.3, radio * 0.55, radio * 0.65 }, 0.2), vida = { 0.5, 0.95 }, vel = { radio * 0.9, radio * 2 }, abre = 75, freno = 3, sube = 3, brillo = 1, suma = 0, alfa = { 0, 0.05, 0.3 } })
 end
 
 -- ===== Encendido =====

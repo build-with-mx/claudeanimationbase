@@ -66,8 +66,8 @@ end
 -- ===== Números de daño =====
 -- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte. `fuerte`: era el cuarto golpe seguido.
 -- El número del daño, en letra de pixeles (`em` = lo que mide cada una): sale en blanco y más grande, y al instante se queda en su color. La
--- flecha dice si tu elemento le gana al suyo.
-local function numero(pos: Vector3, texto: string, em: number, color: Color3, ventaja: number)
+-- flecha dice si ese golpe entró más fuerte (arriba) o más flojo por quién le gana a quién: verde si te conviene, roja si no.
+local function numero(pos: Vector3, texto: string, em: number, color: Color3, ventaja: number, aMi: boolean)
 	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.fromOffset(em * (#texto + 4), em * 2)
@@ -83,7 +83,7 @@ local function numero(pos: Vector3, texto: string, em: number, color: Color3, ve
 	animar(orilla, 0.75, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 	if ventaja ~= 1 then
 		local sitio = Piezas.marco(b, UDim2.fromOffset(em, em), UDim2.new(0.5, em * (#texto / 2 + 0.15), 0.5, -em / 2))
-		local q = Piezas.flecha(sitio, if ventaja > 1 then Color3.fromRGB(120, 236, 96) else Color3.fromRGB(176, 178, 200))
+		local q = Piezas.flecha(sitio, if (ventaja > 1) ~= aMi then Piezas.GANA else Piezas.PIERDE)
 		q.Rotation = if ventaja > 1 then 180 else 0
 		if q:IsA("ImageLabel") then
 			animar(q, 0.75, { ImageTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
@@ -103,7 +103,7 @@ function Efectos.dano(d: Dano, aMi: boolean)
 	local grande = ventaja > 1 or cantidad >= 40 or abierto == true or fuerte == true
 	local f = if d.familia then Habilidades.Familias[d.familia] else nil
 	local color = if aMi then Color3.fromRGB(255, 84, 72) elseif abierto then Color3.fromRGB(255, 214, 74) elseif f then f.color:Lerp(BLANCO, 0.3) else BLANCO
-	numero(pos, tostring(math.floor(cantidad)) .. (if abierto then "!" else ""), if grande then 24 else 16, color, ventaja)
+	numero(pos, tostring(math.floor(cantidad)) .. (if abierto then "!" else ""), if grande then 24 else 16, color, ventaja, aMi)
 	if not f or cantidad < 5 then
 		return
 	end

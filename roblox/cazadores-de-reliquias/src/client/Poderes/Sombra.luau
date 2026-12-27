@@ -152,14 +152,16 @@ Sombra.ataques = {
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.2, 0.78, LILA, { brillo = 1.5, alto = 0.56, alfa = { 0.8, 0.3, 0.1, 0.6 } })
 		sonido("succion", s, 0.6, 1)
 		sonido("latido", s, 0.7, 1)
-		local pie = Vfx.suelo(s + d.dir * r * 0.82)
-		Vfx.junta(pie + ARRIBA * 8, r * 0.9, 8, LILA, 0.7)
-		Vfx.alumbra(s + ARRIBA * 12, 56, PENUMBRA, 4, 2.3)
 		-- el Señor de la Guerra se planta enfrente, bajo el sol negro, y barre el círculo con el mandoble
 		local alto = 29 + d.rework * 1.5
-		local planta = Vfx.suelo(s + d.dir * 22)
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 22), alto)
+		local planta, fondo = foro.pie, foro.dir
+		alto *= foro.k
+		local pie = if foro.ajeno then planta else Vfx.suelo(s + d.dir * r * 0.82)
+		Vfx.junta(pie + ARRIBA * 8, r * 0.9, 8, LILA, 0.7)
+		Vfx.alumbra(s + ARRIBA * 12, 56, PENUMBRA, 4, 2.3)
 		local llega = 0.35
-		E.pasillo(d.pos + d.dir * 3, planta - d.dir * 3, 0.4, 13, 2)
+		E.pasillo(d.pos + d.dir * 3, s + d.dir * 19, 0.4, 13, 2)
 		local guerra = Espiritu.llama("JefeGuerra", {
 			alto = alto, dura = 2.3, color = HONDO, claro = VIOLETA, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", llega }, { 0.35, "circulo", 0.45 }, { 1.25, "pisoton", 0.4 } },
@@ -168,10 +170,10 @@ Sombra.ataques = {
 			end,
 			donde = function(t: number): CFrame
 				local f = math.clamp(t / llega, 0, 1)
-				return CFrame.lookAlong(planta - ARRIBA * alto * 0.7 * (1 - f) ^ 3, -d.dir)
+				return CFrame.lookAlong(planta - ARRIBA * alto * 0.7 * (1 - f) ^ 3, -fondo)
 			end,
 		})
-		local cielo = if guerra then eclipse(s + d.dir * 32, 25, r * 1.9, 0.8, 1.75) else eclipse(pie, 8.5, r * 1.3, 0.8, 1.75)
+		local cielo = if guerra then eclipse(planta + fondo * 10, 25 * foro.k, r * 1.9 * foro.k, 0.8, 1.75) else eclipse(pie, 8.5, r * 1.3, 0.8, 1.75)
 		-- el golpe
 		s = Vfx.suelo(Vfx.centroDe(d))
 		local giro = azar:NextNumber(0, 6)
@@ -194,7 +196,7 @@ Sombra.ataques = {
 		corona(s, r * 0.86, 9, 12 + d.rework * 1.5, 0.85, giro)
 		if guerra then
 			Cine.fogonazo(OCRE, 0.2)
-			E.muralla(planta, d.dir, r * 1.2, 26, 4 + d.rework, 1.3)
+			E.muralla(planta, fondo, r * 1.2, 26 * foro.k, 4 + d.rework, 1.3)
 		end
 		E.quedan(s, r, 5, 1.7)
 		if d.rework >= 2 then -- segunda corona por dentro, y las manos bajo el sol

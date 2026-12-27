@@ -103,14 +103,17 @@ Fuego.ataques = {
 		sonido("rugido", s, 0.8, 0.9)
 		sonido("ascenso", s, 0.7, 0.5)
 		-- entra por un lado, a la vista de quien lo lanzó: de frente al cielo quedaría fuera de la pantalla
-		local lado = V(-d.dir.Z, 0, d.dir.X) * (if azar:NextNumber() < 0.5 then 1 else -1)
-		local cielo = s + ARRIBA * 30 + d.dir * 12 + lado * 40
+		local alto = (31 + d.rework * 2) * k
+		local foro = Vfx.foro(d, Vfx.suelo(s - d.dir * 5 * k), alto) -- donde renace
+		local fondo = foro.dir
+		alto *= foro.k
+		local lado = V(-fondo.Z, 0, fondo.X) * (if azar:NextNumber() < 0.5 then 1 else -1)
+		local cielo = s + ARRIBA * 30 + fondo * 12 + lado * 40
 		task.wait(0.2)
 		Vfx.halo(cielo, 50, NARANJA, 0.5, 1.6)
 		E.golpe(cielo, 24, 0.6) -- rompe el cielo
 		sonido("chillido", cielo, 0.8, 0.9)
 		local cae, baja = 0.75, (s - cielo).Unit
-		local alto = (31 + d.rework * 2) * k
 		local pecho = (-ARRIBA + baja * baja:Dot(ARRIBA)).Unit
 		local function va(f: number): Vector3 -- agarra vuelo
 			return cielo:Lerp(s + ARRIBA * 5 * k, f * (0.45 + 0.55 * f))
@@ -126,8 +129,8 @@ Fuego.ataques = {
 					return CFrame.lookAlong(va(t / cae) - baja * alto * 0.5, pecho, baja)
 				end
 				local f = math.clamp((t - cae - 0.05) / 0.4, 0, 1) -- de frente a quien lo llamó
-				local pie = s - d.dir * 5 * k + ARRIBA * (-alto + (alto + 2) * (1 - (1 - f) ^ 3))
-				return CFrame.lookAt(pie, pie - d.dir)
+				local pie = foro.pie + ARRIBA * (-alto + (alto + 2) * (1 - (1 - f) ^ 3))
+				return CFrame.lookAt(pie, pie - fondo)
 			end,
 		})
 		local estela = Vfx.motas("EstFuegoEstela", CFrame.new(cielo), { cada = 46, dura = cae, color = BLANCO, tam = { 9 * k, 11 * k, 7 * k }, vida = { 0.35, 0.6 }, vel = { 1, 8 }, abre = 180, giro = { 0, 360 }, alfa = { 0 }, brillo = 1.35, suma = 0 })
@@ -164,7 +167,7 @@ Fuego.ataques = {
 		task.wait(cae)
 		-- el golpe: el reventón queda detrás del ave, y el incendio al fondo
 		Cine.fogonazo(OCASO, 0.22)
-		E.estalla(if ave then s + d.dir * 9 * k else s, r, d.color, d.color2, 1.25)
+		E.estalla(if foro.ajeno then s + fondo * 4 elseif ave then s + d.dir * 9 * k else s, r, d.color, d.color2, 1.25)
 		Vfx.vuelan(PEDAZOS, s + ARRIBA * 2, 9, r * 1.4, 1.7 * k, 1, { cae = 70 })
 		Vfx.alumbra(s + ARRIBA * 10, 60, CLARO, 5, 1.9)
 		sonido("explosion", s, 0.7, 1.8)
@@ -172,15 +175,15 @@ Fuego.ataques = {
 		sacudir(1.3, s)
 		E.quedan(s, r, 5 - d.rework, 2.2) -- despierto trae más piedras: menos lumbre suelta y pesa lo mismo
 		E.huella(s - d.dir * 4, r * 1.35, 3)
-		E.muralla(s, d.dir, r * 1.9, 30 * k, 8, 1.8)
+		E.muralla(foro.pie + fondo * 5 * k, fondo, r * 1.9, 30 * k * foro.k, 8, 1.8)
 		Vfx.motas("FxCuadritos", CFrame.new(s + ARRIBA * 6 - d.dir * 12), { cada = 30, dura = 2, color = ROJO, color2 = d.color2, area = V(70, 16, 60), tam = { 0.5, 0.9, 0 }, vida = { 0.9, 1.8 }, vel = { 2, 9 }, abre = 60, sube = 6, brillo = 2.1, suma = 0.7 }) -- el aire se llena de brasas
 		task.wait(0.62)
 		-- abre las alas: la onda de fuego se abre
 		sonido("chillido", s, 1, 1)
 		sonido("rugido", s, 1.2, 0.8)
 		E.onda(s, r * (1.5 + 0.2 * d.rework), 0.7)
-		Vfx.halo(s + ARRIBA * 11 * k, 46 * k, NARANJA, 0.5, 1.2)
-		Vfx.motas("FxPluma", CFrame.new(s + ARRIBA * 12 * k - d.dir * 4), { n = 16 + d.rework * 4, color = NARANJA, color2 = d.color2, area = V(14, 8, 14) * k, tam = { 1.8, 2.8, 2.2 }, vida = { 1, 1.9 }, vel = { 6, 22 }, abre = 180, freno = 2.4, cae = 5, giro = { 0, 360 }, gira = { -160, 160 }, brillo = 1.9, suma = 0.5 })
+		Vfx.halo(foro.pie + fondo * 5 * k + ARRIBA * 11 * k * foro.k, 46 * k * foro.k, NARANJA, 0.5, 1.2)
+		Vfx.motas("FxPluma", CFrame.new(foro.pie + ARRIBA * 12 * k * foro.k + fondo), { n = 16 + d.rework * 4, color = NARANJA, color2 = d.color2, area = V(14, 8, 14) * k, tam = { 1.8, 2.8, 2.2 }, vida = { 1, 1.9 }, vel = { 6, 22 }, abre = 180, freno = 2.4, cae = 5, giro = { 0, 360 }, gira = { -160, 160 }, brillo = 1.9, suma = 0.5 })
 		sacudir(0.6, s)
 		E.brasas(s + ARRIBA * 3, r * 1.6, 22, 1.8, d.color2)
 	end,

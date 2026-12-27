@@ -44,8 +44,9 @@ local function titan(s: Vector3, alto: number, t: number, z: number): (Vector3, 
 end
 -- El de verdad, al rojo vivo, que alguien invisible deja caer en `s`: su puño queda hacia `costado`, en alto y un poco al fondo, para que se
 -- le vean el mango y dos caras de la cabeza (de perfil y acostado parecía una caja). `largo` = del puño a la cabeza; `tarda` = cuándo pega.
+-- Contesta si pudo salir, y con qué romperlo antes de tiempo.
 local QUEDA = math.rad(26) -- lo que sube el mango, ya clavado
-local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number, despierta: boolean, tarda: number, dura: number): boolean
+local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number, despierta: boolean, tarda: number, dura: number): (boolean, () -> ())
 	local lado = (costado + dir * 0.5).Unit
 	local puno = s + (lado * (0.2 + 0.74 * math.cos(QUEDA)) + ARRIBA * (0.17 + 0.74 * math.sin(QUEDA))) * largo -- del puño a la cabeza hay 0.74
 	local function empuna(f: number): CFrame -- 0 = en alto, 1 = clavado en el piso
@@ -53,7 +54,7 @@ local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number,
 		return CFrame.lookAlong(puno, ARRIBA * math.sin(a) - lado * math.cos(a), lado * math.sin(a) + ARRIBA * math.cos(a))
 	end
 	local sube, baja = tarda - 0.3, 0.3
-	return Espiritu.arma("Martillo", largo * 1.15, despierta, {
+	local op: Espiritu.OpArma = {
 		dura = dura, color = ROJO, claro = VIVO, crece = math.min(0.3, tarda * 0.6),
 		arde = function(t: number): number -- al rojo vivo todo el tiempo; al pegar, un fogonazo
 			return if t < tarda then 0.85 - 0.35 * math.min(1, t / tarda) else math.max(0.5, 1 - (t - tarda) / 0.4)
@@ -68,7 +69,10 @@ local function blande(s: Vector3, dir: Vector3, costado: Vector3, largo: number,
 			local f = math.min(1, (t - tarda) / 0.4)
 			return empuna(1 - 0.035 * math.sin(f * math.pi) * (1 - f)) -- rebota apenas
 		end,
-	})
+	}
+	return Espiritu.arma("Martillo", largo * 1.15, despierta, op), function()
+		op.dura = 0
+	end
 end
 -- Corona de picos de roca: salen uno tras otro, alternando el racimo alto y el bajo.
 local function corona(s: Vector3, radio: number, n: number, alto: number, t: number, giro: number, parte: number)
@@ -178,22 +182,29 @@ Martillo.ataques = {
 		E.brasas(s + ARRIBA, r, 10, 1.2)
 		sonido("retumbo", s, 0.8)
 		sonido("ascenso", s, 0.8, 0.7)
-		local costado = alLado(d.dir) * (if azar:NextNumber() < 0.5 then 1 else -1)
 		local largo = (37 + d.rework * 3) * k -- del puño a la cabeza
+		local foro = Vfx.foro(d, s, largo)
+		local yunque, fondo = foro.pie, foro.dir -- donde se ve caer
+		largo *= foro.k
+		local costado = alLado(fondo) * (if azar:NextNumber() < 0.5 then 1 else -1)
 		task.wait(0.1)
-		local si = blande(s, d.dir, costado, largo, d.rework > 0, 0.8, 2.6)
-		Vfx.halo(s + costado * largo * 0.9 + ARRIBA * largo, 30 * k, BRASA, 0.7, 1.4)
+		local si, romper = blande(yunque, fondo, costado, largo, d.rework > 0, 0.8, 2.6)
+		Vfx.halo(yunque + costado * largo * 0.9 + ARRIBA * largo, 30 * k * foro.k, BRASA, 0.7, 1.4)
 		sonido("golpazo", s, 1.5, 0.5)
 		if not si then
 			task.wait(0.4)
-			titan(s, r * 2.6 + d.rework * 2, 2, 1.5)
+			titan(yunque, (r * 2.6 + d.rework * 2) * foro.k, 2, 1.5)
 			task.wait(0.4)
 		else
 			task.wait(0.8)
 		end
 		-- el golpe
-		local atras = Vfx.suelo(s + d.dir * 7 * k) -- lo que revienta queda detrás del martillo
+		local atras = Vfx.suelo(yunque + fondo * 7 * k) -- lo que revienta queda detrás del martillo
 		Cine.fogonazo(NOCHE, 0.2)
+		if foro.ajeno then -- el martillo se vio caer junto a quien ataca: su reventón allá, y el que pega, en su lugar
+			E.golpe(atras + ARRIBA * 8 * k, 26 * k * foro.k, 0.8, -4)
+			atras = Vfx.suelo(s + fondo * 4)
+		end
 		E.estalla(atras, r, d.color, d.color2, 1.2)
 		E.huella(s, r * 1.1, 3)
 		E.onda(s, r * 1.7, 0.65)
@@ -205,14 +216,15 @@ Martillo.ataques = {
 		sonido("derrumbe", s, 0.8, 1.2)
 		sonido("explosion", s, 0.8, 0.8)
 		sacudir(1.2, s)
-		E.muralla(s, d.dir, r * 1.8, 25 * k, 8 + d.rework, 1.7)
+		E.muralla(yunque, fondo, r * 1.8, 25 * k * foro.k, 8 + d.rework, 1.7)
 		for i = 1, 4 do
 			E.bocanadas(s + V(math.cos(i * 1.57), 0.2, math.sin(i * 1.57)) * r * 0.6, ARRIBA, 2, 20, 70, 4, 0.9)
 		end
-		if d.rework > 0 then -- despierta: el piso da otro tumbo; con el Rework II cae también el de la otra mano
-			if d.rework > 1 and si and blande(s, d.dir, -costado, largo, true, 0.45, 1.8) then
+		if d.rework > 0 then -- despierta: el piso da otro tumbo; con el Rework II cae el de la otra mano y revienta al primero
+			if d.rework > 1 and si and blande(yunque, fondo, -costado, largo, true, 0.45, 1.8) then
 				task.wait(0.45)
-				E.golpe(s + ARRIBA * 8 * k, 26 * k, 0.8, -4)
+				romper() -- los dos clavados, uno contra otro, parecían una casita
+				E.golpe(yunque + ARRIBA * 8 * k * foro.k, 26 * k * foro.k, 0.8, -4)
 				cascajo(s, 10, r)
 				sonido("golpazo", s, 0.7, 1.4)
 				sacudir(1, s)

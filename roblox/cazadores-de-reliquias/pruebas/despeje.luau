@@ -18,7 +18,7 @@ M.lanzarEn("servidor", function()
 		m.entidad.aturdido = 1e9
 		if not m.info.jefe then
 			guardados[m] = true
-			m.pos, m.casa = v3(0, m.pos.Y - R.piso(m.pos.X, m.pos.Z), 60), v3(0, 0, 60)
+			m.pos, m.casa = v3(-190, m.pos.Y - R.piso(m.pos.X, m.pos.Z), 440), v3(-190, 0, 440) -- donde nadie los dibuja: cincuenta juntos cuestan
 			m.raiz.CFrame = M.CFrame.new(m.pos)
 		end
 	end

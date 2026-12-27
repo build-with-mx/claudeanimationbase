@@ -142,16 +142,19 @@ Guadana.ataques = {
 		local der = derecha(d.dir)
 		local golpe = 0.95
 		local alto = 33 + d.rework * 1.5
+		local foro = Vfx.foro(d, s, alto, 14) -- el centro de la siega
+		local centro, fondo = foro.pie, foro.dir
+		alto *= foro.k
 		local k = alto / 24
-		local largo = 34 + d.rework
+		local largo = (34 + d.rework) * foro.k
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
 		local doble = d.rework >= 2
 		local dura = if doble then 2.3 else 2.0
-		local costado = V(-d.dir.Z, 0, d.dir.X)
+		local costado = V(-fondo.Z, 0, fondo.X)
 		-- El Segador se planta a un costado, detrás de lo que va a segar y de frente a quien lo llamó; la guadaña gira en su hombro por un
 		-- plano que da la cara a la cámara: sale de lo alto de su lado, pasa por encima de todo y muerde el piso del otro.
-		local hombroEn = s + costado * lado * 17 + d.dir * 7 + ARRIBA * 14 * k
-		local frente = CFrame.lookAt(Vector3.zero, -d.dir)
+		local hombroEn = centro + costado * lado * 17 * foro.k + fondo * 7 + ARRIBA * 14 * k
+		local frente = CFrame.lookAt(Vector3.zero, -fondo)
 		local base = frente + (Vfx.suelo(hombroEn) - frente.RightVector * 6 * k)
 		local function angulo(t: number): number -- grados: 0 = al cielo, 90 = tendida hacia el otro lado
 			if t < golpe - 0.55 then -- sale con ella tendida hacia afuera: entera a la vista
@@ -177,7 +180,7 @@ Guadana.ataques = {
 			local va = ARRIBA * math.cos(r) - costado * lado * math.sin(r)
 			local filo = -ARRIBA * math.sin(r) - costado * lado * math.cos(r) -- hacia donde siega
 			local sale = 1 - (1 - math.clamp(t / 0.3, 0, 1)) ^ 3
-			return CFrame.lookAlong(hombroEn - ARRIBA * alto * (1 - sale), va, -d.dir), va, filo
+			return CFrame.lookAlong(hombroEn - ARRIBA * alto * (1 - sale), va, -fondo), va, filo
 		end
 		-- la medida de la pieza cuenta sus luces, que salen mucho más que el asta: pedida tal cual llega de menos de la mitad
 		local hoja = Espiritu.arma("Guadana", largo * 2.2, d.rework > 0, {
@@ -213,8 +216,8 @@ Guadana.ataques = {
 			Cine.oscurecer(s, PARDA, 2.5)
 			E.aura(d, 10, 0.5)
 			E.sello(s, 2, r, 2.1, -0.6)
-			Vfx.dibujo("EstGuadanaLuna", pecho + d.dir * 9, alto * 1.45, dura, { veces = 9, z = -3, brillo = BRILLO, crece = { 0.3, 1, 1, 1, 1, 1, 1, 0.8 }, alfa = { 0.5, 0, 0, 0, 0, 0, 0, 0.5 } })
-			Vfx.alumbra(pecho - d.dir * 8, 60, LILA, 5, dura)
+			Vfx.dibujo("EstGuadanaLuna", pecho + fondo * 9, alto * 1.45, dura, { veces = 9, z = -3, brillo = BRILLO, crece = { 0.3, 1, 1, 1, 1, 1, 1, 0.8 }, alfa = { 0.5, 0, 0, 0, 0, 0, 0, 0.5 } })
+			Vfx.alumbra(pecho - fondo * 8, 60, LILA, 5, dura)
 			sonido("magia", s, 0.6, 0.8)
 			sonido("latido", s, 0.8, 1)
 			task.delay(0.35, aspira, d, r, 4 + d.rework * 2, 0.4)
@@ -223,21 +226,24 @@ Guadana.ataques = {
 			task.wait(0.1)
 			Cine.fogonazo(PARDA, 0.18)
 			-- la estela de la siega a ras del piso, y lo que deja
-			Vfx.dibujo("EstGuadanaTajo", s + ARRIBA * largo * 0.45, largo * 2.3, 0.45, { z = -2, giro = 20 * lado, espejo = lado < 0, brillo = BRILLO })
-			local muerde = s - costado * lado * 21
-			herida(muerde + d.dir * 7, r * 0.5, 1, -3) -- detrás de la hoja clavada
+			Vfx.dibujo("EstGuadanaTajo", centro + ARRIBA * largo * 0.45, largo * 2.3, 0.45, { z = -2, giro = 20 * lado, espejo = lado < 0, brillo = BRILLO })
+			local muerde = centro - costado * lado * 21 * foro.k
+			herida(muerde + fondo * 7, r * 0.5, 1, -3) -- detrás de la hoja clavada
+			if foro.ajeno then -- la siega se vio allá, junto a quien ataca: aquí, donde pega, se abre la herida
+				E.golpe(s + ARRIBA * r * 0.25, r * 1.2, 0.5)
+			end
 			E.onda(s, r * 1.2, 0.5)
 			E.huella(s, r * 0.8, 2.2)
 			almas(s + ARRIBA * 2, ARRIBA, 5 + d.rework, 30, 3)
 			sonido("chillido", s, 0.8, 0.6)
 			Vfx.alumbra(s + ARRIBA * 6, 50, LILA, 4, 0.8)
-			E.muralla(s + d.dir * 16, d.dir, 22, 20, 6 + d.rework, 1.4)
+			E.muralla(centro + fondo * 16 * foro.k, fondo, 22, 20, 6 + d.rework, 1.4)
 			for i = -1, 1, 2 do
 				E.brote(s + der * i * r * 0.9 - d.dir * 2, 11 + d.rework, 0.8, 0.45)
 			end
 			if doble then
 				task.wait(0.52)
-				Vfx.dibujo("EstGuadanaTajo", s + ARRIBA * largo * 0.45, largo * 2.3, 0.4, { z = -2, giro = -20 * lado, espejo = lado > 0, brillo = BRILLO })
+				Vfx.dibujo("EstGuadanaTajo", centro + ARRIBA * largo * 0.45, largo * 2.3, 0.4, { z = -2, giro = -20 * lado, espejo = lado > 0, brillo = BRILLO })
 				herida(s, r * 0.5, 0.8)
 				E.onda(s, r * 1.3, 0.5)
 				sonido("filo", s, 0.9, 1)

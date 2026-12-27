@@ -88,9 +88,13 @@ local function vestir(m: Model, op: Op, tam: number): (number, CFrame, { BasePar
 	local crece = op.crece or 0
 	return function(t, centro, partes, cfs)
 		local nace = if op.arde then 1 - math.clamp(op.arde(t), 0, 1) else math.clamp((t - crece * 0.6 - 0.06) / 0.3, 0, 1)
-		luz.FillTransparency, luz.FillColor = BRASA + (0.75 - BRASA) * nace, op.claro:Lerp(tono, math.max(nace, 0.35))
 		local camara = workspace.CurrentCamera
 		local hacia = if camara then camara.CFrame.Position - centro.Position else V(0, 1, 0)
+		-- con la cámara metida en él, su baño de luz pintaría la pantalla entera: se va quitando
+		local pegado = math.clamp((tam * 0.75 - hacia.Magnitude) / (tam * 0.25), 0, 1)
+		local cubre = BRASA + (0.75 - BRASA) * nace
+		luz.FillTransparency, luz.FillColor = cubre + (1 - cubre) * pegado, op.claro:Lerp(tono, math.max(nace, 0.35))
+		luz.OutlineTransparency = pegado
 		table.insert(partes, lampara)
 		table.insert(cfs, CFrame.new(centro.Position + V(0, tam * 0.15, 0) + hacia.Unit * math.min(tam * 0.8, hacia.Magnitude * 0.6)))
 	end
@@ -148,14 +152,59 @@ local function deshacer(piezas: { BasePart }, corazon: Vector3, tam: number, op:
 	end
 end
 
+-- Un arma es una sola pieza: hecha luz sería una silueta lisa que se achica. Da un destello y se rompe en cubos a todo su largo, con más
+-- en la punta, donde va lo ancho (las armas van a lo largo de Z, con la punta hacia −Z).
+local DESTELLO = 0.07
+local REPARTO = { { z = -0.42, n = 12 }, { z = -0.28, n = 12 }, { z = -0.1, n = 8 }, { z = 0.12, n = 5 }, { z = 0.36, n = 4 } }
+local function quebrar(piezas: { BasePart }, _: Vector3, tam: number, op: Op): Cuadro
+	local cf = LEJOS
+	local largo = 0
+	local ancho = 0
+	for _, p in piezas do
+		if p.Transparency >= 1 or not p:IsDescendantOf(workspace) then
+			continue
+		end
+		if p.Size.Z > largo then
+			cf = p.CFrame
+			largo = p.Size.Z
+			ancho = math.min(p.Size.X, p.Size.Y)
+		end
+		for _, x in p:GetChildren() do
+			if x:IsA("SurfaceAppearance") then
+				x:Destroy()
+			end
+		end
+		if p:IsA("MeshPart") then
+			p.TextureContent = Content.none
+		end
+		p.Material, p.Color = NEON, op.claro
+	end
+	local t = 0
+	return function(dt)
+		t += dt
+		if t < DESTELLO then
+			return true
+		end
+		if largo > 0 then
+			local colores = { op.claro, op.claro:Lerp(op.color, 0.5), op.color, op.color:Lerp(Color3.new(), 0.45) }
+			for _, r in REPARTO do
+				Pixel.cubos((cf * CFrame.new(0, 0, largo * r.z)).Position, r.n, colores, tam * 0.5, tam * 0.056, 0.85, { radio = ancho * 0.5, cae = 60 })
+			end
+			Vfx.halo(cf.Position, tam * 1.2, op.color, 0.35, 1.2)
+		end
+		return false
+	end
+end
+
 -- Lo lleva cuadro a cuadro hasta que se deshace. `mueve` contesta dónde quedó su centro (nada = tropezó y se va).
-local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, mueve: (number, number, { BasePart }, { CFrame }) -> CFrame?)
+local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, romper: ({ BasePart }, Vector3, number, Op) -> Cuadro, mueve: (number, number, { BasePart }, { CFrame }) -> CFrame?)
 	table.insert(acaban, os.clock() + op.dura + 0.8)
 	local alumbra = vestir(m, op, tam)
 	local t = 0
 	local rompe: Cuadro? = nil
 	m.Name = "Espiritu"
 	m.Parent = Dibujo.carpeta
+	Dibujo.gigante(m, piezas())
 	Pixel.animar(function(dt, partes, cfs)
 		local sigue: boolean
 		if rompe then
@@ -171,7 +220,7 @@ local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, 
 					if luz then
 						luz:Destroy()
 					end
-					rompe = deshacer(piezas(), centro.Position, tam, op)
+					rompe = romper(piezas(), centro.Position, tam, op)
 				end
 			end
 		end
@@ -257,7 +306,7 @@ function Espiritu.llama(tipo: string, op: OpJefe): boolean
 			end
 		end
 		return r
-	end, op.alto, op, function(t, dt, partes, cfs)
+	end, op.alto, op, deshacer, function(t, dt, partes, cfs)
 		while op.gestos[van] and t >= op.gestos[van][1] do
 			local g = op.gestos[van]
 			van += 1
@@ -318,7 +367,7 @@ function Espiritu.arma(familia: string, largo: number, despierta: boolean, op: O
 			r[i] = x.p
 		end
 		return r
-	end, largo, op, function(t, _, partes, cfs)
+	end, largo, op, quebrar, function(t, _, partes, cfs)
 		local k = talla * (if t < crece then 0.2 + 0.8 * Marioneta.Curva.pasa(t / crece) else 1)
 		local cf = op.donde(t)
 		for _, x in trozos do

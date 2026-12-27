@@ -35,8 +35,8 @@ local function manos(s: Vector3, radio: number, n: number, alto: number, t: numb
 	end
 end
 -- El tornado de arena, de pie en `s` (o donde diga `sigue`).
-local function tornado(s: Vector3, alto: number, t: number, sigue: (() -> Vector3)?, cabe: number?)
-	Vfx.dibujo("EstMaldicionTornado", s + ARRIBA * 0.4, alto, t, { pie = true, veces = 16, cabe = cabe or 0.45, sigue = sigue, espejo = azar:NextNumber() < 0.5, brillo = BRILLO, crece = { 0.2, 0.85, 1, 1.04, 1, 1.04, 1, 1.04, 1, 0.9, 0.45 } })
+local function tornado(s: Vector3, alto: number, t: number, sigue: (() -> Vector3)?, cabe: number?, velo: number?)
+	Vfx.dibujo("EstMaldicionTornado", s + ARRIBA * 0.4, alto, t, { pie = true, veces = 16, cabe = cabe or 0.45, sigue = sigue, espejo = azar:NextNumber() < 0.5, brillo = BRILLO, crece = { 0.2, 0.85, 1, 1.04, 1, 1.04, 1, 1.04, 1, 0.9, 0.45 }, alfa = if velo then { velo, velo, velo } else nil })
 end
 -- La mirada: un haz de lumbre de `de` a `a` que revienta donde llega.
 local function haz(de: Vector3, a: Vector3, t: number)
@@ -81,19 +81,22 @@ Maldicion.ataques = {
 		sonido("magia", s, 0.8, 0.5)
 		task.wait(0.22)
 		local alto = 28 + d.rework * 1.5
-		tornado(s, alto, dura + 0.1, nil, 0.72)
-		E.muralla(s + d.dir * 4, d.dir, r * 1.35, 21 + d.rework * 1.5, 5, dura + 0.4) -- la lumbre verde los encierra por detrás
+		-- quien la recibe tiene la cámara pegada al círculo: las manos le salen del otro lado y más chicas, y a través del tornado ve a su rival
+		local foro = Vfx.foro(d, s, 20)
+		local fondo, suya = foro.dir, foro.ajeno
+		tornado(s, alto, dura + 0.1, nil, if suya then 0.6 else 0.72, if suya then 0.5 else nil)
+		E.muralla(if suya then foro.pie else s + d.dir * 4, fondo, r * 1.35, 21 + d.rework * 1.5, 5, dura + 0.4) -- la lumbre verde los encierra por detrás
 		local lado, vive = derecha(d.dir), cada * golpes + 0.3
 		for x = -1, 1, 2 do
-			local base = Vfx.suelo(s + lado * x * (r * 0.95 + 2) - d.dir * 3)
-			local mira = (lado * x * 0.3 - d.dir).Unit -- enseña la palma con los dedos abiertos, y se ladea hacia el centro para apretar
+			local base = Vfx.suelo(s + lado * x * (r * 0.95 + 2) + fondo * (if suya then 8 else -3))
+			local mira = (lado * x * 0.3 - fondo).Unit -- enseña la palma con los dedos abiertos, y se ladea hacia el centro para apretar
 			Vfx.mueve("ManoMomia", vive, function(f: number)
 				local t = f * vive
 				local sale = 1 - math.min(1, t / 0.18)
 				local aprieta = math.max(0, 1 - ((t - 0.08) % cada) / cada * 1.7) * (if t < 0.08 then 0 else 1)
 				local cierra = math.clamp((t - cada * (golpes - 1) - 0.12) / 0.14, 0, 1)
 				local p = base - lado * x * (aprieta * 1.6 + cierra * r * 0.5) - ARRIBA * (18 * sale * sale + math.max(0, f - 0.9) * 90)
-				return CFrame.new(p) * CFrame.fromAxisAngle(d.dir, -x * (0.1 + aprieta * 0.26 * (1 - cierra) + cierra * 0.16)) * CFrame.lookAlong(Vector3.zero, mira), 1.75 + d.rework * 0.12
+				return CFrame.new(p) * CFrame.fromAxisAngle(fondo, -x * (0.1 + aprieta * 0.26 * (1 - cierra) + cierra * 0.16)) * CFrame.lookAlong(Vector3.zero, mira), if suya then 1.05 else 1.75 + d.rework * 0.12
 			end, { color = d.color })
 			E.columna(base, 13, 0.7) -- sale entre lumbre
 			arena(base, 5, 5)
@@ -170,9 +173,11 @@ Maldicion.ataques = {
 		arena(s, 6, r * 0.6)
 		sonido("magia", s, 0.6, 0.8)
 		sonido("retumbo", s, 0.8, 1)
-		local atras, alto = Vfx.encuadra(s + d.dir * r * 0.55 + ARRIBA * 0.4, r * 2.1 * (1 + d.rework * 0.05))
 		-- el Faraón sale de la arena detrás del blanco y azota el piso con las dos manos
-		local talla = 35 + d.rework * 1.5 -- es un busto: de menos se ve chico, y un poco enterrado se le ve la corona completa
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * r * 0.55), 35 + d.rework * 1.5, 14)
+		local fondo = foro.dir
+		local atras, alto = Vfx.encuadra((if foro.ajeno then foro.pie else s + d.dir * r * 0.55) + ARRIBA * 0.4, r * 2.1 * (1 + d.rework * 0.05), if foro.ajeno then 0 else nil)
+		local talla = (35 + d.rework * 1.5) * foro.k -- es un busto: de menos se ve chico, y un poco enterrado se le ve la corona completa
 		local sale = 0.4
 		E.pasillo(d.pos + d.dir * 2, s, 0.6, 13, 1.9)
 		local faraon = Espiritu.llama("JefeFaraon", {
@@ -183,7 +188,7 @@ Maldicion.ataques = {
 			end,
 			donde = function(t: number): CFrame
 				local f = math.clamp(t / sale, 0, 1)
-				return CFrame.lookAlong(atras - ARRIBA * talla * (0.1 + 0.8 * (1 - f) ^ 3), -d.dir)
+				return CFrame.lookAlong(atras - ARRIBA * talla * (0.1 + 0.8 * (1 - f) ^ 3), -fondo)
 			end,
 		})
 		if faraon then
@@ -196,7 +201,7 @@ Maldicion.ataques = {
 		manos(s, r * 0.86, 4 + math.min(2, d.rework), 11, 1.15, azar:NextNumber(0, 6), 0.035)
 		sonido("huesos", s, 0.7, 1)
 		task.wait(0.3)
-		local der = derecha(d.dir)
+		local der = derecha(fondo)
 		local cara = atras + ARRIBA * alto * (if faraon then 0.53 else 0.63)
 		local ojos = { cara - der * alto * 0.078, cara + der * alto * 0.078 }
 		for _, o in ojos do -- se le prenden los ojos
@@ -211,14 +216,14 @@ Maldicion.ataques = {
 		Cine.fogonazo(NOCHE, 0.2)
 		E.estalla(s, r * (if faraon then 0.7 else 0.85), d.color, d.color2, 1.15) -- a sus pies: la cara queda libre
 		if faraon then
-			E.muralla(s, d.dir, r * 2.2, 26, 3 + d.rework, 1.3)
+			E.muralla(if foro.ajeno then foro.pie else s, fondo, r * 2.2, 26 * foro.k, 3 + d.rework, 1.3)
 			E.onda(s, r * 1.3, 0.5)
 		end
 		E.quedan(s, r * 0.9, 5, 1.6)
 		Vfx.alumbra(s + ARRIBA * 8, 56, PALIDO, 5, 1.6)
 		arena(s, 8, r * 0.8)
 		for i = 1, if faraon then 3 else 3 + d.rework do -- las manos atrapan lo que quedó dentro, sin tapar la cara
-			local a = math.atan2(d.dir.Z, d.dir.X) + ((i - 1) / (2 + d.rework) * 2 - 1) * 1.7
+			local a = math.atan2(fondo.Z, fondo.X) + ((i - 1) / (2 + d.rework) * 2 - 1) * 1.7
 			task.delay(i * 0.05, E.columna, s + V(math.cos(a), 0, math.sin(a)) * r * 0.8, 12.5, 0.95)
 		end
 		sonido("explosion", s, 0.8, 1)

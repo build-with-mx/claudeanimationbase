@@ -166,24 +166,26 @@ Rayo.ataques = {
 	-- Tormenta: anochece, el frente de nubes se cierra y descarga cuatro veces alrededor; el último rayo, enorme, al centro
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.pos), d.radio
-		local lado = V(-d.dir.Z, 0, d.dir.X)
+		-- el Autómata cae enfrente, de cara a quien lo llamó, y baja los rayos con los puños
+		local alto = 23 + d.rework -- más alto se le sale la cabeza de la pantalla
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 27), alto)
+		local pie, fondo = foro.pie, foro.dir
+		alto *= foro.k
+		local lado = V(-fondo.Z, 0, fondo.X)
 		Cine.oscurecer(s, NOCHE, 2.9)
 		E.aura(d, 11.5, 0.75)
 		E.sello(s, 2, r * 1.05, 2.8, -2)
 		Vfx.piso("FxOndas", s, r * 1.1, r * 0.25, 0.4, d.color, { brillo = 1.6, alto = 0.56, alfa = { 0.7, 0.1, 0.5 } })
 		sonido("viento", s, 0.8, 1.2)
 		sonido("zumbido", s, 0.7, 0.8)
-		local arriba = techo(s + d.dir * r) - 2.5
+		local arriba = techo(s + fondo * r) - 2.5
 		for i, x in { 0, -1, 1 } do -- el frente de tormenta, al fondo: encima de quien la llama no se vería
-			task.delay((i - 1) * 0.07, nube, s + d.dir * (r * (1.05 - math.abs(x) * 0.12)) + lado * x * r + ARRIBA * (arriba - math.abs(x)), 36 - math.abs(x) * 5, 2.5, -2)
+			task.delay((i - 1) * 0.07, nube, s + fondo * (r * (1.05 - math.abs(x) * 0.12)) + lado * x * r + ARRIBA * (arriba - math.abs(x)), 36 - math.abs(x) * 5, 2.5, -2)
 		end
 		Vfx.junta(s + ARRIBA * 6, r, 12, LILA, 0.36)
 		Vfx.alumbra(s + ARRIBA * 14, 56, NOCHE, 4, 2.5)
-		-- el Autómata cae enfrente, de cara a quien lo llamó, y baja los rayos con los puños
-		local alto = 23 + d.rework -- más alto se le sale la cabeza de la pantalla
-		local pie = Vfx.suelo(s + d.dir * 27)
 		local llega = 0.4
-		E.pasillo(d.pos + d.dir * 3, pie - d.dir * 4, 0.4, 13, 2.3)
+		E.pasillo(d.pos + d.dir * 3, s + d.dir * 23, 0.4, 13, 2.3)
 		local automata = Espiritu.llama("JefeAutomata", {
 			alto = alto, dura = 2.75, color = VIOLETA, claro = ORO, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", llega }, { 0.45, "puno", 0.3 }, { 0.8, "azote", 0.3 }, { 1.15, "puno", 0.3 }, { 1.45, "descarga", 0.35 } },
@@ -193,11 +195,11 @@ Rayo.ataques = {
 			donde = function(t: number): CFrame
 				local f = math.clamp(t / llega, 0, 1)
 				local p = pie + ARRIBA * 40 * (1 - f * f)
-				return CFrame.lookAlong(p, -d.dir)
+				return CFrame.lookAlong(p, -fondo)
 			end,
 		})
 		local function puno(i: number): Vector3
-			return pie + ARRIBA * alto * 0.62 + lado * (if i % 2 == 0 then 7 else -7) - d.dir * 3
+			return pie + ARRIBA * alto * 0.62 + lado * (if i % 2 == 0 then 7 else -7) * foro.k - fondo * 3
 		end
 		task.wait(0.4)
 		if automata then -- cae de pie: el piso truena
@@ -206,7 +208,7 @@ Rayo.ataques = {
 			sonido("golpazo", pie, 0.8, 1.2)
 			sacudir(0.9, pie)
 		end
-		local a0 = math.atan2(d.dir.Z, d.dir.X)
+		local a0 = math.atan2(fondo.Z, fondo.X)
 		local donde = { 0.95, -0.95, 1.3, -1.3 } -- a los lados y adelante: nunca entre la cámara y quien la llama
 		local primero = azar:NextInteger(1, 4)
 		for golpe = 1, 4 do
@@ -240,14 +242,14 @@ Rayo.ataques = {
 			task.wait(0.35)
 		end
 		-- el mayor
-		local frente = if automata then pie + d.dir * 10 else s + d.dir * 9 -- detrás del Autómata; sin él, delante de quien la llama
+		local frente = if automata then pie + fondo * 10 else s + fondo * 9 -- detrás del Autómata; sin él, delante de quien la llama
 		Cine.fogonazo(NOCHE, 0.18)
 		cae(frente, 46, 1.6, 0.85, 0.5, true)
 		if automata then
 			for i = 1, 2 do
 				quebrada(puno(i), frente + ARRIBA * 30, 7, d.color2, 0.45, 0.05, 4)
 			end
-			E.muralla(pie, d.dir, r * 1.5, 26, 5, 1.2)
+			E.muralla(pie, fondo, r * 1.5, 26, 5, 1.2)
 		end
 		E.estalla(frente, r * 0.72, d.color, ORO, 0.95)
 		for i = 1, 6 do -- corona de rayos en la orilla

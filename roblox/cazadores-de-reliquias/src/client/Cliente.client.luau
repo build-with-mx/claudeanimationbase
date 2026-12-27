@@ -32,6 +32,7 @@ local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Practicas = require(script.Parent:WaitForChild("Practicas"))
 local Rastro = require(script.Parent:WaitForChild("Rastro"))
+local Rivales = require(script.Parent:WaitForChild("Rivales"))
 local Cofres = require(script.Parent:WaitForChild("Cofres"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
 local Jade = require(script.Parent:WaitForChild("Jade"))
@@ -1025,11 +1026,15 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 		if aMi then
 			Efectos.sacudir(0.35)
+			local agresor = personajeDe(d.de)
+			if agresor then
+				Interfaz.lePego(agresor)
+			end
 		end
 	end,
 	practica = Practicas.cuenta,
 	remate = function(d)
-		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual, d.frente)
+		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual, d.frente, personajeDe(d.quien), d.quien ~= yo.UserId)
 	end,
 	despertar = function(d)
 		local quien = personajeDe(d.quien)
@@ -1459,6 +1464,7 @@ Efectos.iniciar()
 Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
+Rivales.iniciar()
 Paisaje.iniciar()
 Vecinos.iniciar()
 Carga.iniciar(contexto)
@@ -1515,6 +1521,7 @@ RunService.PreRender:Connect(function()
 		UserInputService.MouseIconEnabled = flecha
 	end
 	Interfaz.pistaDeGolpe(ensena)
+	Interfaz.deDonde()
 	if (atacando or enFila) and (Menu.abierto() or escribiendo()) then
 		yaNoGolpea() -- el chat se traga el aviso de que soltaste la tecla
 		enFila = nil

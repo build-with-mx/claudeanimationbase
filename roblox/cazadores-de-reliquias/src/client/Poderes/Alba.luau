@@ -127,8 +127,10 @@ Alba.ataques = {
 		local s = Vfx.suelo(c0)
 		local alto = 34 + d.rework * 1.5
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
-		local sitio = Vfx.suelo(s + d.dir * 29) -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
-		local mira = (-d.dir - costado * lado * 0.17).Unit
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 29), alto, 10) -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
+		local sitio, fondo = foro.pie, foro.dir
+		alto *= foro.k
+		local mira = (-fondo - V(-fondo.Z, 0, fondo.X) * lado * 0.17).Unit
 		local baja = 0.35
 		local viva = Espiritu.llama("JefeAlba", {
 			alto = alto, dura = 2.4, color = LUMBRE, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = 0.25,
@@ -146,7 +148,7 @@ Alba.ataques = {
 		})
 		if viva then
 			local pega = sitio -- donde se clava
-			local detras = sitio + d.dir * 9 + ARRIBA * alto * 0.62
+			local detras = sitio + fondo * 9 + ARRIBA * alto * 0.62
 			Cine.oscurecer(c0, NOCHE, 2.6)
 			E.sello(s, 2, 10, 2, 1.4)
 			sol(function()
@@ -169,14 +171,15 @@ Alba.ataques = {
 			sonido("filo", pega, 0.6, 1.4)
 			sacudir(1, c0)
 			E.onda(Vfx.suelo(pega), r * 1.6, 0.5)
-			E.estalla(sitio + d.dir * 9 + ARRIBA * 2, r * 1.7, d.color, d.color2, 1)
-			plumas(sitio + d.dir * 4 + ARRIBA * alto * 0.7, ARRIBA, 6, 34, 120)
+			E.estalla(sitio + fondo * 9 + ARRIBA * 2, r * 1.7, d.color, d.color2, 1)
+			plumas(sitio + fondo * 4 + ARRIBA * alto * 0.7, ARRIBA, 6, 34, 120)
+			local nace = if foro.ajeno then Vfx.suelo(c0 + d.dir * 5) else pega + d.dir * 4 -- el rayo: de su punta, o de los pies de quien ataca si ella quedó atrás
 			local n = 5
 			for i = 1, n do -- el rayo corre toda la línea: de quien ataca al horizonte
 				local p = Vfx.suelo(c0 + d.dir * (9 + (largo - 11) * ((i - 1) / (n - 1)) ^ 1.25))
 				local k = if i % 2 == 0 then 1 else -1
 				if i > 2 then -- de su punta hacia el horizonte: por delante de ella sólo corre la luz del piso
-					Vfx.haz("EstAlbaHaz", pega + d.dir * 4 + ARRIBA * 1.5, p + ARRIBA * 1.5, if i == n then 0.85 else 0.36, { z = -1, ritmo = 0.75, brillo = 1 }, 0.16)
+					Vfx.haz("EstAlbaHaz", nace + ARRIBA * 1.5, p + ARRIBA * 1.5, if i == n then 0.85 else 0.36, { z = -1, ritmo = 0.75, brillo = 1 }, 0.16)
 				end
 				E.huella(p, r * 1.05, 1.9)
 				if i > 2 then
@@ -187,8 +190,8 @@ Alba.ataques = {
 			end
 			if d.rework > 1 then -- Rework II: el sol de su espalda dispara también
 				task.wait(0.2)
-				Vfx.haz("EstAlbaHaz", detras, Vfx.suelo(pega) + d.dir * 6 + ARRIBA * 1.5, 0.7, { z = -1, ritmo = 0.75, brillo = 1 }, 0.16)
-				E.golpe(pega + d.dir * 9 + ARRIBA * 3, r * 2.1, 0.55, -1)
+				Vfx.haz("EstAlbaHaz", detras, Vfx.suelo(pega) + (if foro.ajeno then d.dir * 30 else d.dir * 6) + ARRIBA * 1.5, 0.7, { z = -1, ritmo = 0.75, brillo = 1 }, 0.16)
+				E.golpe(pega + fondo * 9 + ARRIBA * 3, r * 2.1, 0.55, -1)
 				sonido("explosion", pega, 1.3, 0.8)
 				sacudir(0.6, pega)
 			end

@@ -164,7 +164,9 @@ Cosmos.ataques = {
 		local golpes, cada = 5, 0.32
 		local abre, gira = 0.75, golpes * cada + 0.1
 		local hondo = Vfx.hay("AgujeroNegro") and Vfx.hay("PlanetaA")
-		local centro = s + ARRIBA * (if hondo then 11 else 7.5)
+		local foro = Vfx.foro(d, s, 26, 14)
+		local fondo = foro.dir
+		local centro = foro.pie + ARRIBA * (if hondo then 11 else 7.5)
 		Cine.oscurecer(s, if hondo then OCASO else CLARO, 3.1)
 		E.aura(d, 10, 0.5)
 		E.sello(s, 2, r, 2.2, 1.4)
@@ -177,8 +179,8 @@ Cosmos.ataques = {
 		if hondo then
 			-- ladeado hacia quien lo abre: de canto sería una raya
 			local total = abre + gira
-			local k = (2.4 + d.rework * 0.12) * r / 17
-			local plano = CFrame.lookAlong(centro, d.dir) * A(math.rad(-34), 0, math.rad(8))
+			local k = (2.4 + d.rework * 0.12) * r / 17 * foro.k
+			local plano = CFrame.lookAlong(centro, fondo) * A(math.rad(-34), 0, math.rad(8))
 			Vfx.mueve("AgujeroNegro", total + 0.12, function(f: number)
 				local t = f * (total + 0.12)
 				local crece = if t < abre then 0.1 + 0.9 * (t / abre) ^ 2 elseif t > total then math.max(0.05, 1 - (t - total) / 0.12) else 1 + 0.04 * math.sin(t * 19)
@@ -189,7 +191,7 @@ Cosmos.ataques = {
 				local function va(f: number): (CFrame, number)
 					local g = f * f
 					local a = fase + f * 5.2 + g * 4
-					local radio = lejos * (1 - g) + 2
+					local radio = lejos * foro.k * (1 - g) + 2
 					local p = plano * CFrame.new(math.cos(a) * radio, 0.6, math.sin(a) * radio)
 					return CFrame.new(p.Position) * A(0.3, f * 6, 0.2), talla * math.min(1, f * 6) * (1 - g * g * 0.8)
 				end
@@ -246,7 +248,7 @@ Cosmos.ataques = {
 		E.quedan(s, r, 4, 1.5)
 		if hondo then
 			E.golpe(centro, r * 2.2, 0.6, 3)
-			E.muralla(s, d.dir, r * 1.8, 26, 4 + d.rework, 1.4)
+			E.muralla(foro.pie, fondo, r * 1.8, 26 * foro.k, 4 + d.rework, 1.4)
 			Vfx.vuelan({ "EstrellaC" }, centro, 6 + d.rework * 2, r * 1.6, 1.3, 0.9, { cae = 30 })
 		end
 		if d.rework >= 2 then -- de la supernova nace otra galaxia

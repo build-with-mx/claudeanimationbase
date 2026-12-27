@@ -28,6 +28,19 @@ type Reventon = {
 }
 local reventones: { [string]: Reventon } = {}
 
+-- Lo que revienta sobre tu propio cuerpo queda junto a tu cámara: ahí ocupa cuando mucho media pantalla, y menos si está más cerca de ella
+-- que tú. (Lo que lanzas cae más lejos: igual que siempre.)
+local function desahogo(pos: Vector3): number
+	local tu, cam = Dibujo.tuCuerpo(), workspace.CurrentCamera
+	if not tu or not cam then
+		return 1
+	end
+	local ojo = cam.CFrame.Position
+	local encima = math.max(0.52, 0.52 + (V(pos.X - tu.X, 0, pos.Z - tu.Z).Magnitude - 5) * 0.035)
+	local cerca = (pos - ojo).Magnitude / math.max(1, (tu - ojo).Magnitude) -- 1 = tan lejos de la cámara como tú
+	return math.clamp(math.min(encima, 0.36 + (cerca - 0.6) * 1.6), 0.36, 1)
+end
+
 local Estampas = {}
 function Estampas.de(familia: string, trato: Trato)
 	local luz, hondo, sube, brillo = trato.luz, trato.hondo, trato.sube or 7, trato.brillo or 1.25
@@ -41,7 +54,12 @@ function Estampas.de(familia: string, trato: Trato)
 	local E = {}
 	-- Copos que salen soplados, se hinchan y se apagan solos. `z`: menos de 0 = pasan por detrás de los dibujos.
 	local function copos(pos: Vector3, dir: Vector3, n: number, fuerza: number, abre: number, tam: number, t: number, z: number)
-		Vfx.motas(`Est{familia}Bocanada`, Vfx.hacia(pos, dir), { n = n, color = BLANCO, tam = { tam * 0.75, tam, tam * 1.1 }, vida = { t * 0.65, t }, vel = { fuerza * 0.35, fuerza }, abre = abre, freno = 3.2, sube = sube, giro = { -30, 30 }, alfa = { 0 }, brillo = brillo * 1.04, suma = 0, z = z })
+		local cam = workspace.CurrentCamera
+		if cam and (pos - cam.CFrame.Position).Magnitude < 18 then -- uno que viniera hacia tu cámara llenaría la pantalla: salen para el otro lado
+			local va = dir + cam.CFrame.LookVector * V(1.2, 0, 1.2)
+			dir, abre = if va.Magnitude > 0.1 then va.Unit else ARRIBA, math.min(abre, 50)
+		end
+		Vfx.motas(`Est{familia}Bocanada`, Vfx.hacia(pos, dir), { n = n, color = BLANCO, tam = Vfx.apenas(pos, { tam * 0.75, tam, tam * 1.1 }, 0.2), vida = { t * 0.65, t }, vel = { fuerza * 0.35, fuerza }, abre = abre, freno = 3.2, sube = sube, giro = { -30, 30 }, alfa = { 0 }, brillo = brillo * 1.04, suma = 0, z = z })
 	end
 	function E.bocanadas(pos: Vector3, dir: Vector3, n: number, fuerza: number, abre: number, tam: number, t: number)
 		copos(pos, dir, n, fuerza, abre, tam, t, 0)
@@ -58,7 +76,7 @@ function Estampas.de(familia: string, trato: Trato)
 	reventones[familia] = mio
 	function E.golpe(pos: Vector3, tam: number, t: number, z: number?)
 		mio.pos, mio.cuando = pos, os.clock()
-		revienta(pos, tam, t, z or 0.6, 1)
+		revienta(pos, tam, t, z or 0.6, desahogo(pos))
 	end
 	-- Lo que sale de golpe del piso. `parte`: qué tanto de la pantalla puede ocupar si queda cerca de la cámara.
 	function E.brote(pos: Vector3, alto: number, t: number, parte: number)

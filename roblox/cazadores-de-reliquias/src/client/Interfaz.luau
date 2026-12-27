@@ -833,9 +833,52 @@ function Interfaz.marcar(rival: BasePart?, color: Color3?)
 	marca.Enabled = gui.Enabled and rival ~= nil
 	if rival then
 		marca.Adornee = rival
-		marca.StudsOffsetWorldSpace = Vector3.new(0, rival.Size.Y / 2 + 2.8, 0) -- encima de su nombre y su vida
+		-- encima de su nombre y su vida (la placa de otro jugador va pegada a su cabeza, y la flecha sobre la placa)
+		local persona = rival.Name == "HumanoidRootPart"
+		marca.StudsOffsetWorldSpace = Vector3.new(0, rival.Size.Y / 2 + (if persona then 2.2 else 2.8), 0)
+		marca.SizeOffset = if persona then Vector2.new(0, 1.45) else Vector2.zero
 		Piezas.pintarFlecha(marcaFlecha, color or BLANCO)
 	end
+end
+
+-- Otro jugador te pegó desde fuera de tu pantalla: por un momento, una flecha roja hacia donde está. En cuanto lo ves, se quita.
+local golpeDe = marco(lienzo, UDim2.fromOffset(64, 64), UDim2.fromScale(0.5, 0.5))
+golpeDe.Name = "GolpeDe"
+golpeDe.AnchorPoint = Vector2.new(0.5, 0.5)
+golpeDe.Visible = false
+golpeDe.ZIndex = 6 -- por encima de la placa y de los letreros
+local punta = Piezas.flecha(golpeDe, Color3.fromRGB(255, 84, 72))
+local DURA_FLECHA = 1.2
+local agresor: Model? = nil
+local agresorHasta = 0
+function Interfaz.lePego(quien: Model)
+	agresor, agresorHasta = quien, os.clock() + DURA_FLECHA
+end
+function Interfaz.deDonde() -- cada cuadro
+	if os.clock() >= agresorHasta then
+		agresor = nil -- ya pasó: que no se quede guardado el cuerpo de quien se fue
+	end
+	local r = if agresor then agresor:FindFirstChild("HumanoidRootPart") else nil
+	local cam = workspace.CurrentCamera
+	if not (r and r:IsA("BasePart") and cam) then
+		golpeDe.Visible = false
+		return
+	end
+	local p = cam.CFrame:PointToObjectSpace(r.Position)
+	local alto = math.tan(math.rad(cam.FieldOfView / 2))
+	local ancho = alto * cam.ViewportSize.X / math.max(1, cam.ViewportSize.Y)
+	local loVes = p.Z < -1 and math.abs(p.X) < -p.Z * ancho and math.abs(p.Y) < -p.Z * alto
+	if loVes or p ~= p then
+		golpeDe.Visible = false
+		return
+	end
+	local a = math.atan2(p.X, -p.Z) -- 0 = al frente; crece hacia la derecha
+	-- alrededor de tu personaje (que se ve un poco abajo del centro), sin llegar a la barra
+	golpeDe.Position = UDim2.fromScale(0.5 + math.sin(a) * 0.17, 0.53 - math.cos(a) * 0.13)
+	local lado = 64 + 40 * math.clamp((agresorHasta - os.clock() - DURA_FLECHA + 0.15) / 0.15, 0, 1) -- entra de golpe
+	golpeDe.Size = UDim2.fromOffset(lado, lado)
+	punta.Rotation = math.deg(a) + 180 -- el dibujo apunta hacia abajo
+	golpeDe.Visible = true
 end
 
 -- El letrero sale con el primer enemigo cerca y se va cuando ya lo entendiste.

@@ -142,10 +142,12 @@ Runas.ataques = {
 	function(d: Vfx.Datos)
 		local r = d.radio
 		local pie = Vfx.suelo(d.pos)
-		local der = derecha(d.dir)
 		local cada = 0.4
 		local alto = 29 + d.rework -- con los puños en alto mide casi el doble: más grande se le cortaba la cara
-		local sitio = Vfx.suelo(pie + d.dir * 34) -- sus puños alcanzan 18: caen enfrente de quien lo llamó, no encima
+		local foro = Vfx.foro(d, Vfx.suelo(pie + d.dir * 34), alto, 16) -- sus puños alcanzan 18: caen enfrente de quien lo llamó, no encima
+		local sitio, fondo = foro.pie, foro.dir
+		alto *= foro.k
+		local der = derecha(fondo)
 		local sale = 0.28
 		local coloso = Espiritu.llama("JefePiedra", {
 			alto = alto, dura = 2.25, color = ORO, claro = CLARO, fase = if d.rework >= 2 then 2 else 1, crece = sale,
@@ -156,18 +158,18 @@ Runas.ataques = {
 			donde = function(t: number): CFrame -- brota del piso
 				local f = math.min(1, t / sale)
 				local p = sitio - ARRIBA * alto * 0.45 * (1 - f) ^ 2
-				return CFrame.lookAt(p, p - d.dir)
+				return CFrame.lookAt(p, p - fondo)
 			end,
 		})
 		Cine.oscurecer(pie, if coloso then NOCHE else TARDE, 2.6)
 		E.aura(d, 11, 0.5)
-		E.sello(pie, 3, r * 0.6, 2.3, -0.5)
+		E.sello(pie, 3, r * 0.95, 2.3, -0.5) -- del tamaño de lo que pega: quien lo ve sabe hasta dónde correr
 		sonido("retumbo", pie, 0.7, 1.2)
 		sonido("magia", pie, 0.7, 0.6)
 		sacudir(0.3, pie)
 		if coloso then
-			local golpea = Vfx.suelo(pie + d.dir * 12) -- donde caen sus puños
-			E.pasillo(pie + d.dir * 4, sitio, 0.5, 11 + d.rework * 2, 2.2)
+			local golpea = Vfx.suelo(sitio - fondo * 22 * foro.k) -- donde caen sus puños
+			E.pasillo(pie + d.dir * 4, pie + d.dir * 34, 0.5, 11 + d.rework * 2, 2.2)
 			pedrada(sitio, 9, 8)
 			E.huella(sitio, 11, 2.6)
 			sonido("derrumbe", sitio, 0.7, 1.2)
@@ -181,16 +183,16 @@ Runas.ataques = {
 				pedrada(golpea + der * 5, r * 0.2, 3)
 				E.onda(c, r * (0.95 + golpe * 0.1), 0.55) -- hasta aquí empuja
 				Vfx.piso("FxAro", c, 4, r * 1.05, 0.4, d.color, { brillo = 2, alto = 0.5 })
-				local a = math.atan2(d.dir.Z, d.dir.X)
+				local a = math.atan2(fondo.Z, fondo.X)
 				if not fuerte then -- monolitos a los lados, cada vez más lejos
 					for x = -1, 1, 2 do
-						E.columna(golpea + der * x * (9 + golpe * 5) + d.dir * (golpe * 3 - 2), 8 + golpe * 3 + d.rework, 1)
+						E.columna(golpea + der * x * (9 + golpe * 5) + fondo * (golpe * 3 - 2), 8 + golpe * 3 + d.rework, 1)
 					end
 					task.wait(cada)
 				else -- el último revienta detrás de él y levanta la muralla
 					Cine.fogonazo(NOCHE, 0.2)
-					E.estalla(sitio + d.dir * 9, r * 0.5, d.color, d.color2, 1.1)
-					E.muralla(sitio, d.dir, 20, 22, 5, 1.5)
+					E.estalla(sitio + fondo * 9, r * 0.5, d.color, d.color2, 1.1)
+					E.muralla(sitio, fondo, 20, 22, 5, 1.5)
 					monolitos(c, r * 0.9, 2, 12 + d.rework, 0.95, a - 1.8, a - 1.1, 0.03)
 					monolitos(c, r * 0.9, 2, 12 + d.rework, 0.95, a + 1.1, a + 1.8, 0.03)
 					pedrada(golpea, r * 0.5, 10)

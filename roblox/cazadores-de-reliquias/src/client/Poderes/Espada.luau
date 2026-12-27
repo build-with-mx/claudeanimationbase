@@ -166,9 +166,12 @@ Espada.ataques = {
 	-- sale volando la luna. Con el Rework II otra la cruza al revés.
 	function(d: Vfx.Datos)
 		local s = Vfx.suelo(d.pos)
-		local costado = V(-d.dir.Z, 0, d.dir.X)
 		local lado = if azar:NextNumber() < 0.5 then 1 else -1
 		local largo = 37 + d.rework * 2
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 13), largo * 1.1, 8) -- el plano que barre la hoja
+		local fondo = foro.dir
+		largo *= foro.k
+		local costado = V(-fondo.Z, 0, fondo.X)
 		Cine.oscurecer(s, NOCHE, 2)
 		E.aura(d, 11, 0.45)
 		E.sello(s, 10, 6, 0.9, 2.4)
@@ -181,7 +184,7 @@ Espada.ataques = {
 		-- El puño que la blande queda arriba y a un costado, un poco adelante; la hoja barre un plano de frente a la cámara.
 		-- `a` en grados: 0 = punta al cielo, 90 = tendida hacia el otro lado, más = clavándose allá.
 		local function blande(de: number, tarda: number, dura: number, lejos: number): boolean -- `tarda`: cuándo pasa por enfrente
-			local puno = s + d.dir * lejos + costado * de * largo * 0.42 + ARRIBA * largo * 0.5
+			local puno = foro.pie + fondo * lejos + costado * de * largo * 0.42 + ARRIBA * largo * 0.5
 			local function puesta(a: number, sube: number?): CFrame
 				local r, k = math.rad(a), sube or 0
 				local va = ARRIBA * math.cos(r) - costado * de * math.sin(r)
@@ -206,11 +209,11 @@ Espada.ataques = {
 				end,
 			})
 		end
-		local si = blande(lado, 0.24, 0.62, 13)
+		local si = blande(lado, 0.24, 0.62, 0)
 		task.wait(0.19)
 		local c = Vfx.centroDe(d)
 		if si then -- el rastro del tajo, enorme, por encima
-			corte(c + d.dir * 14 + ARRIBA * largo * 0.34, largo * 1.25, lado * 28, 0.5, 2)
+			corte(foro.pie + fondo + ARRIBA * (3 + largo * 0.34), largo * 1.25, lado * 28, 0.5, 2)
 		else
 			E.tajo(d, 1, 11.5, 58, 0.5)
 			if d.rework > 0 then
@@ -232,21 +235,21 @@ Espada.ataques = {
 		sonido("golpazo", d.pos, 1.2, 0.8)
 		sacudir(0.6, d.pos)
 		-- donde se clava la punta
-		local clava = Vfx.suelo(c + d.dir * 13 - costado * lado * largo * 0.45)
+		local clava = Vfx.suelo(foro.pie - costado * lado * largo * 0.45)
 		task.wait(0.12)
 		if si then
 			E.huella(clava, 7, 2)
 			piedras(clava, 5, 5)
-			E.columna(clava + d.dir * 6, 12 + d.rework * 2, 1)
+			E.columna(clava + fondo * 6, 12 + d.rework * 2, 1)
 			sacudir(0.5, clava)
 		end
-		if d.rework > 1 and si and blande(-lado, 0.3, 0.85, 17) then -- la segunda, cruzada
+		if d.rework > 1 and si and blande(-lado, 0.3, 0.85, 4) then -- la segunda, cruzada
 			task.wait(0.3)
-			local otra = Vfx.suelo(c + d.dir * 17 + costado * lado * largo * 0.45)
-			corte(c + d.dir * 18 + ARRIBA * largo * 0.34, largo * 1.25, -lado * 28, 0.5, 2)
+			local otra = Vfx.suelo(foro.pie + fondo * 4 + costado * lado * largo * 0.45)
+			corte(foro.pie + fondo * 5 + ARRIBA * (3 + largo * 0.34), largo * 1.25, -lado * 28, 0.5, 2)
 			E.huella(otra, 7, 2)
 			piedras(otra, 5, 5)
-			E.columna(otra + d.dir * 6, 14, 1)
+			E.columna(otra + fondo * 6, 14, 1)
 			sonido("filo", otra, 0.6, 1.2)
 			sonido("golpazo", otra, 1, 0.9)
 			sacudir(0.6, otra)

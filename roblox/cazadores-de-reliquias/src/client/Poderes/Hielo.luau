@@ -139,7 +139,6 @@ Hielo.ataques = {
 	function(d: Vfx.Datos)
 		local s, r = Vfx.suelo(d.punto), d.radio
 		local k = r / 18
-		local lado = V(-d.dir.Z, 0, d.dir.X)
 		Cine.oscurecer(s, NOCHE, 3.2)
 		E.aura(d, 11, 1)
 		E.sello(s, 2, r * 1.05, 2.9, 2)
@@ -151,7 +150,10 @@ Hielo.ataques = {
 		-- derecho y de frente, detrás del blanco: sale del piso con las aletas en abanico y con el último golpe se echa a morder
 		local alto = (26 + d.rework) * k
 		local sale, ultimo = 0.35, 0.4 + 5 * 0.4
-		local pie = Vfx.suelo(s + d.dir * 6 * k)
+		local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 6 * k), alto)
+		local pie, fondo = foro.pie, foro.dir
+		local lado = V(-fondo.Z, 0, fondo.X)
+		alto *= foro.k
 		local sierpe = Espiritu.llama("JefeLeviatan", {
 			alto = alto, dura = ultimo + 0.9, color = AZUL, claro = NIEVE, fase = if d.rework >= 2 then 2 else 1,
 			gestos = { { 0, "alerta", sale }, { 1.15, "alerta", 0.3 }, { ultimo - 0.4, "mordida", 0.4 } },
@@ -160,22 +162,22 @@ Hielo.ataques = {
 			end,
 			donde = function(t: number): CFrame
 				local f = math.clamp(t / sale, 0, 1)
-				return CFrame.lookAlong(pie - ARRIBA * alto * 0.8 * (1 - f) ^ 3, -d.dir)
+				return CFrame.lookAlong(pie - ARRIBA * alto * 0.8 * (1 - f) ^ 3, -fondo)
 			end,
 		})
 		if sierpe then
-			Vfx.alumbra(s + ARRIBA * 14 - d.dir * 10, 46, NIEVE, 2, 3.2) -- de noche su cuerpo es oscuro: luz del lado de quien mira
+			Vfx.alumbra(pie + ARRIBA * 14 - fondo * (10 + 6 * k), 46, NIEVE, 2, 3.2) -- de noche su cuerpo es oscuro: luz del lado de quien mira
 		end
 		task.wait(0.36)
 		-- rompe el piso
-		E.golpe(s + ARRIBA * 6 + d.dir * 6 * k, r * 1.3, 0.5)
+		E.golpe(pie + ARRIBA * 6, r * 1.3 * foro.k, 0.5)
 		E.huella(s, r * 0.95, 2.7)
 		Vfx.vuelan(PEDAZOS, pie + ARRIBA * 2, 8, r * 1.1, 1.3 * k, 1, { cae = 70 })
 		if not sierpe then
 			Vfx.dibujo("EstHieloVentisca", s, r * 2.15, 2.15, { pie = true, veces = 20, z = 2, crece = { 0.3, 0.92, 1, 1.02, 1.04, 1, 0.5 } })
 		end
-		E.muralla(s, d.dir, r * 1.9, 26 * k, 6 + d.rework, 2.5)
-		Vfx.motas("FxCopo", CFrame.new(s + ARRIBA * 20 + d.dir * 6), { cada = 34 + d.rework * 8, dura = 2, color = FRIO, color2 = NIEVE, area = V(r * 2.6, 2, r * 2), tam = { 1.3, 1.2, 0.6 }, vida = { 0.8, 1.4 }, vel = { 0, 3 }, abre = 180, cae = 17, brillo = 2, giro = { 0, 360 }, gira = { -120, 120 } })
+		E.muralla(pie - fondo * 6 * k, fondo, r * 1.9, 26 * k * foro.k, 6 + d.rework, 2.5)
+		Vfx.motas("FxCopo", CFrame.new(s + ARRIBA * 20 + fondo * 6), { cada = 34 + d.rework * 8, dura = 2, color = FRIO, color2 = NIEVE, area = V(r * 2.6, 2, r * 2), tam = { 1.3, 1.2, 0.6 }, vida = { 0.8, 1.4 }, vel = { 0, 3 }, abre = 180, cae = 17, brillo = 2, giro = { 0, 360 }, gira = { -120, 120 } })
 		Vfx.alumbra(s + ARRIBA * 13, 52, NIEVE, 5, 2.6)
 		sonido("hielo", s, 0.9, 1.2)
 		sacudir(0.9, s)
@@ -186,7 +188,7 @@ Hielo.ataques = {
 				local a = azar:NextNumber(-0.5, 3.64)
 				local lejos = r * azar:NextNumber(0.55, 0.98)
 				local de = (ARRIBA + lado * azar:NextNumber(-0.5, 0.5)).Unit
-				task.delay(i * 0.1, cae, s + (lado * math.cos(a) + d.dir * math.sin(a)) * lejos, de, azar:NextNumber(0.9, 1.2), d.color)
+				task.delay(i * 0.1, cae, s + (lado * math.cos(a) + fondo * math.sin(a)) * lejos, de, azar:NextNumber(0.9, 1.2), d.color)
 			end
 			sonido("viento", s, 1 + golpe * 0.06, 0.6)
 			Cine.oscurecer(s, NOCHE, 1.1) -- que no amanezca a media tormenta
@@ -194,8 +196,8 @@ Hielo.ataques = {
 		end
 		-- el último golpe: la mordida
 		Cine.fogonazo(NOCHE, 0.2)
-		E.estalla(if sierpe then s + d.dir * 20 * k else s, r * (if sierpe then 0.75 else 0.95), d.color, NIEVE, 1.15)
-		flor(s, k * 0.9, 0.75)
+		E.estalla(if sierpe then pie + fondo * 14 * k else s, r * (if sierpe then 0.75 else 0.95), d.color, NIEVE, 1.15)
+		flor(s, k * (if foro.ajeno then 0.42 else 0.9), 0.75) -- a quien la recibe lo encierra; más grande se tragaría su cámara
 		for i = 1, 6 + d.rework do
 			local a = i / (6 + d.rework) * math.pi * 2
 			task.delay(i * 0.03, E.columna, s + V(math.cos(a), 0, math.sin(a)) * r * 0.86, azar:NextNumber(12, 17) * k, 0.95)
@@ -206,7 +208,7 @@ Hielo.ataques = {
 		sacudir(1.2, s)
 		if d.rework >= 2 then
 			E.onda(s, r * 1.8, 0.7)
-			E.golpe(s + ARRIBA * 15 * k + d.dir * 9 * k, 26 * k, 0.9, 6)
+			E.golpe(pie + ARRIBA * 15 * k * foro.k + fondo * 3 * k, 26 * k * foro.k, 0.9, 6)
 		end
 	end,
 }

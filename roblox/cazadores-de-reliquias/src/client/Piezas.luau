@@ -24,6 +24,8 @@ Piezas.CLARO = Color3.fromRGB(200, 204, 214)
 Piezas.VERDE = Color3.fromRGB(60, 156, 62)
 Piezas.ROJO = Color3.fromRGB(194, 38, 58)
 Piezas.MADERA = Color3.fromRGB(132, 82, 46)
+Piezas.GANA = Color3.fromRGB(120, 236, 96) -- las flechitas de quién le gana a quién: verde, bueno para ti; roja, malo
+Piezas.PIERDE = Color3.fromRGB(255, 120, 96)
 -- Un cuadrito mide P medidas del lienzo de la interfaz: en el celular, dos puntos de pantalla.
 local P = 3
 Piezas.P = P
@@ -58,6 +60,10 @@ function Piezas.marco(padre: Instance, tam: UDim2, pos: UDim2, color: Color3?, t
 	f.BorderSizePixel = 0
 	f.Parent = padre
 	return f
+end
+-- De qué color sale el nivel de un rival: en rojo si todavía es mucho para ti. `mas`: cuántos niveles te lleva.
+function Piezas.tonoDeNivel(mas: number): Color3
+	return if mas >= 5 then Color3.fromRGB(255, 118, 102) elseif mas >= 3 then Color3.fromRGB(255, 190, 90) else Piezas.BLANCO
 end
 -- ===== Letras =====
 -- Renglones y explicaciones: Oswald, la misma del menú. Crece hasta llenar su caja (`tope` la detiene).

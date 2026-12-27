@@ -435,6 +435,76 @@ local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
 	end
 	return true
 end
+-- Los gigantes viven cada uno en su modelo: aquí se apuntan sus piezas, para que también se aclaren.
+local gigantes: { { m: Instance, piezas: { BasePart } } } = {}
+function Dibujo.gigante(m: Instance, piezas: { BasePart })
+	table.insert(gigantes, { m = m, piezas = piezas })
+end
+-- `tu`: dónde estás, si se te ve desde fuera.
+local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?)
+	local m = p.Size / 2
+	local delgado, largo = math.min(m.X, m.Y, m.Z), math.max(m.X, m.Y, m.Z)
+	local claro = 0
+	if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
+		local l = p.CFrame:PointToObjectSpace(ojo)
+		claro = math.clamp(1 - math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z) / CERCA, 0, 1) * 0.92
+		if tu and claro < 0.75 and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
+			claro = 0.75
+		end
+	end
+	local va = p.LocalTransparencyModifier
+	if va ~= claro then -- lo que nace encima de ti, de golpe: a medias alcanzaría a cegarte
+		p.LocalTransparencyModifier = if math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
+	end
+end
+
+-- Los demás jugadores. Al embestirte, el rival acaba a tu espalda, junto a tu cámara: él o el arma que trae te taparían media pantalla.
+-- Mientras esté ahí se le ve a través; nunca del todo, que se sepa que está.
+local PEGADO, DE_PASO, VELO = 7, 2.6, 0.78
+local velados: { [Model]: number } = {}
+local function velar(c: Model, ojo: Vector3, tu: Vector3?, claro: number): number
+	local r = c:FindFirstChild("HumanoidRootPart")
+	if not r or not r:IsA("BasePart") then
+		return 0
+	end
+	local meta, aqui = 0, r.Position
+	if tu and aqui == aqui then -- (una posición imposible no es igual ni a sí misma)
+		local cerca = Vector3.new(aqui.X, math.clamp(ojo.Y, aqui.Y - 3, aqui.Y + 2.5), aqui.Z) -- lo más cercano de su cuerpo a tu cámara
+		meta = VELO * math.clamp((PEGADO + 2 - (cerca - ojo).Magnitude) / 2, 0, 1)
+		local va = (tu - ojo) * Vector3.new(1, 0, 1)
+		local largo = va.Magnitude
+		local avance = (aqui - ojo):Dot(va) / math.max(1, largo)
+		if avance > 0 and avance < largo - 1.5 and ((aqui - ojo) * Vector3.new(1, 0, 1) - va / math.max(1, largo) * avance).Magnitude < DE_PASO then
+			meta = VELO -- en medio de los dos
+		end
+	end
+	return if math.abs(meta - claro) < 0.04 then meta else claro + (meta - claro) * 0.4
+end
+local function losDemas(ojo: Vector3, tu: Vector3?)
+	for _, j in Players:GetPlayers() do
+		local c = j.Character
+		if not c or j == Players.LocalPlayer then
+			continue
+		end
+		local antes = velados[c] or 0
+		local claro = velar(c, ojo, tu, antes)
+		if claro == 0 and antes == 0 then
+			continue
+		end
+		velados[c] = claro
+		for _, p in c:GetDescendants() do
+			if p:IsA("BasePart") or p:IsA("Decal") then
+				p.LocalTransparencyModifier = claro
+			end
+		end
+	end
+	for c, claro in velados do
+		if claro == 0 or not c.Parent then
+			velados[c] = nil
+		end
+	end
+end
+
 local function despejar()
 	turno = (turno + 1) % 3 -- veinte veces por segundo sobran
 	local cam = workspace.CurrentCamera
@@ -450,24 +520,21 @@ local function despejar()
 	local tu = if raiz and raiz:IsA("BasePart") and (raiz.Position - ojo).Magnitude > 4 then raiz.Position else nil
 	tuyo = tu
 	for _, p in carpeta:GetChildren() do
-		if not p:IsA("BasePart") then
-			continue
-		end
-		local m = p.Size / 2
-		local delgado, largo = math.min(m.X, m.Y, m.Z), math.max(m.X, m.Y, m.Z)
-		local claro = 0
-		if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
-			local l = p.CFrame:PointToObjectSpace(ojo)
-			claro = math.clamp(1 - math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z) / CERCA, 0, 1) * 0.92
-			if tu and claro < 0.75 and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
-				claro = 0.75
-			end
-		end
-		local va = p.LocalTransparencyModifier
-		if va ~= claro then
-			p.LocalTransparencyModifier = if math.abs(claro - va) < 0.06 then claro else va + (claro - va) * 0.5
+		if p:IsA("BasePart") then
+			aclara(p, ojo, tu)
 		end
 	end
+	for i = #gigantes, 1, -1 do
+		local g = gigantes[i]
+		if not g.m.Parent then
+			table.remove(gigantes, i)
+			continue
+		end
+		for _, p in g.piezas do
+			aclara(p, ojo, tu)
+		end
+	end
+	losDemas(ojo, tu)
 end
 
 function Dibujo.iniciar()

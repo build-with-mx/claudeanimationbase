@@ -1,7 +1,7 @@
 -- Los espíritus: el jefe o el arma gigante que sale con el ataque más fuerte. Que salgan, que no estorben (ni chocan, ni tapan el dedo o la
 -- cámara), que nunca haya más de tres a la vez, que al terminar no quede nada, y que sin su cuerpo el ataque se vea de todos modos.
 --   simular.py … espiritus [--dato familia=Hielo,Rayo]
--- PARTES: parte=solos | parte=juntos
+-- PARTES: parte=solos | parte=armas | parte=juntos
 local D = M.datos
 local TOPE = 3
 vestir("JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon")
@@ -46,7 +46,7 @@ local function listo(j, familia, rework, x, z)
 	mirar(j, v3(x + 34, 3, z))
 end
 
-if D.parte ~= "juntos" then
+if not D.parte or D.parte == "solos" then
 	local ana, beto = M.entrar("Ana"), M.entrar("Beto")
 	robot(ana) robot(beto)
 	M.avanzar(4)
@@ -99,7 +99,40 @@ if D.parte ~= "juntos" then
 	revisar("Sin su cuerpo el ataque se ve de todos modos", #sin == 0, table.concat(sin, " · "))
 end
 
-if D.parte ~= "solos" then
+-- Un arma gigante es una sola pieza: hecha luz es una silueta lisa. Al terminar da un destello y se rompe en cubos a todo su largo.
+if not D.parte or D.parte == "armas" then
+	local j = M.entrar("Ana")
+	robot(j)
+	M.avanzar(4)
+	local lisas, juntas, sinCubos = {}, 0, {}
+	for _, familia in { "Martillo", "Espada", "Guadana" } do
+		listo(j, familia, 2, X, Z)
+		M.avanzar(2.5)
+		atacar(j, 4, Hab.Familias[familia].tipo)
+		local lisa, seguido, cubos, antes = 0, 0, 0, 0
+		for _ = 1, 150 do
+			M.avanzar(1 / 30)
+			local hay, asi = espiritus(j), false
+			for _, m in hay do
+				for _, p in m:GetChildren() do
+					if p:IsA("MeshPart") and not string.find(p.Name, "_luz") and p.Material.Name == "Neon" and p.Transparency < 1 then asi = true end
+				end
+			end
+			seguido = if asi then seguido + 1 else 0
+			lisa = math.max(lisa, seguido)
+			if familia == "Martillo" and #hay > 1 then juntas += 1 end
+			if #hay < antes then cubos = math.max(cubos, piezas(j)) end -- se acaba de romper uno: vuelan sus cubos
+			antes = #hay
+		end
+		if lisa == 0 or lisa > 4 then table.insert(lisas, `{familia}: {lisa} cuadros`) end
+		if cubos < 6 then table.insert(sinCubos, `{familia}: {cubos}`) end
+	end
+	revisar("Un arma gigante sólo da un destello antes de romperse", #lisas == 0, table.concat(lisas, " · "))
+	revisar("…y se rompe en cubos", #sinCubos == 0, table.concat(sinCubos, " · "))
+	revisar("El segundo martillo revienta al primero: no se quedan los dos clavados", juntas > 0 and juntas < 25, `{juntas} cuadros juntos`)
+end
+
+if not D.parte or D.parte == "juntos" then
 	-- Cinco personas a la vez, dos veces seguidas: nunca más de tres en la misma pantalla, y la segunda vez vuelven a salir
 	local gente = {}
 	for i, n in { "Ana", "Beto", "Caro", "Dani", "Eva" } do
