@@ -40,8 +40,9 @@ export type Estado = {
 	ultimaPos: Vector3?,
 	sospechas: number,
 	margen: number, -- cuánto se puede mover de golpe sin que sea trampa: se rellena con el tiempo
+	huellas: { { hora: number, pos: Vector3 } }, -- por dónde anduvo en el último medio segundo (ver `estaAhi`)
+	pisa: number, -- desde cuándo se vuelven a apuntar
 	viajes: number, -- cuántas veces lo ha movido el juego (así se sabe si alguien salió de una arena cerrada con permiso)
-	victimas: { [number]: number },
 	muerto: boolean,
 	enRoja: boolean, -- otros jugadores pueden pegarle: está en la zona roja, o en su orilla sin haber terminado de pelear
 	avisoOrilla: number,
@@ -102,6 +103,7 @@ function Jugadores.posicion(j: Player): Vector3?
 end
 
 local MARGEN = 200 -- lo más que alguien se puede mover de golpe (ver `vigilar`)
+local ATRASO = 0.4 -- lo que tarda su aparato en enterarse de que el juego lo movió
 -- Único modo permitido de mover a alguien lejos de golpe. Por la conexión, su aparato puede seguir mandando un momento la
 -- posición de antes: como la buena ya quedó anotada, `vigilar` no lo regresa.
 function Jugadores.llevar(e: Estado, cf: CFrame)
@@ -110,6 +112,8 @@ function Jugadores.llevar(e: Estado, cf: CFrame)
 		e.ultimaPos = cf.Position
 		e.sospechas = 0
 		e.margen = 0 -- si no, la posición atrasada se daría por buena y la de verdad parecería trampa
+		table.clear(e.huellas)
+		e.pisa = os.clock() + ATRASO
 		e.viajes += 1
 		c:PivotTo(cf)
 	end
@@ -548,7 +552,9 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	if (rareza >= 5 or f.origen == "escondida") and not repetida then
 		local suya = Botin.de(familia, rareza)
 		for _, otro in Players:GetPlayers() do
-			Jugadores.aviso(otro, `{suya.icono} {j.DisplayName} consiguió {f.nombre} ({suya.nombre})`, "nivel")
+			if otro ~= j then -- a quien la consiguió ya se lo dice su tarjeta
+				Jugadores.aviso(otro, `{suya.icono} {j.DisplayName} consiguió {f.nombre} ({suya.nombre})`, "nivel")
+			end
 		end
 	end
 end
@@ -639,7 +645,7 @@ function Jugadores.darRuna(j: Player, jefe: string)
 	local de = Config.Enemigos[jefe]
 	Remotos.Botin:FireClient(j, `runa|{jefe}|{nivel}`, false, if de then de.nombre else "")
 	if estrena then
-		Jugadores.aviso(j, "Póntela en el menú → Equipo", "nivel")
+		Jugadores.aviso(j, "Póntela en el menú → Héroe", "nivel")
 	end
 	if nivel == 1 then
 		for _, otro in Players:GetPlayers() do
@@ -726,6 +732,8 @@ function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: b
 end
 
 -- ===== PvP =====
+-- Quien vence dos veces seguidas a la misma persona sólo cobra una. Se guarda por cuenta y no en su partida: salir y volver a entrar no lo borra.
+local cobradas: { [number]: { [number]: number } } = {}
 local function derrotaPvP(e: Estado)
 	local agresor = e.agresor
 	e.agresor = nil
@@ -745,11 +753,18 @@ local function derrotaPvP(e: Estado)
 	if r and r:IsA("BasePart") then -- el sonido de victoria lo elige quien vence
 		Combate.efecto("victoria", r.Position, { quien = agresor.UserId, victima = id, nombre = e.jugador.DisplayName, pos = r.Position, meme = Jugadores.memeDe(g) })
 	end
-	if os.clock() - (g.victimas[id] or -1e9) < Config.PvP.RepetirVictima then
+	local suyas: { [number]: number } = {}
+	for quien, cuando in cobradas[agresor.UserId] or {} do
+		if os.clock() - cuando < Config.PvP.RepetirVictima then
+			suyas[quien] = cuando
+		end
+	end
+	cobradas[agresor.UserId] = suyas
+	if suyas[id] then
 		Jugadores.aviso(agresor, `⚔️ Venciste a {e.jugador.DisplayName} · fue hace poco: sin premio`, "nivel", "victoria")
 		return
 	end
-	g.victimas[id] = os.clock()
+	suyas[id] = os.clock()
 	local botin = math.min(Config.PvP.TopeMonedas, math.floor(e.partida.monedas * Config.PvP.PierdeMonedas))
 	e.partida.monedas -= botin
 	publicar(e)
@@ -845,6 +860,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	end
 	e.muerto = false
 	e.ultimaPos = nil
+	table.clear(e.huellas)
 	e.agresor = nil
 	e.ultimoGolpe = nil
 	e.quieto = 0
@@ -956,7 +972,7 @@ local function alEntrar(j: Player)
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "", pocas = false,
 		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
-		ultimaPos = nil, sospechas = 0, margen = MARGEN, viajes = 0, victimas = {}, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
+		ultimaPos = nil, sospechas = 0, margen = MARGEN, huellas = {}, pisa = 0, viajes = 0, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
@@ -1117,6 +1133,33 @@ local function usarObjeto(j: Player, id: string)
 	end
 end
 
+-- Cuánto se movió desde que se revisó dónde estaba (cada segundo: `vigilar`).
+local BRINCO = 60 -- en un segundo, corriendo, esquivando y embistiendo, nadie pasa de aquí
+local function brinco(e: Estado, pos: Vector3): number
+	local antes = e.ultimaPos
+	return if antes then Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude else 0
+end
+-- ¿De verdad está ahí? Un aparato con trampas puede poner su cuerpo junto a alguien, pegar y regresarlo a donde nadie lo alcanza antes de que
+-- toque revisar. Por eso no pega quien hace medio segundo estaba lejísimos (embistiendo, esquivando y corriendo no se pasa de 65), y además
+-- cada ataque cuenta: un salto grande gasta el margen, y sin margen no pega.
+local RECUERDA, LEJISIMOS = 0.5, 75
+local function estaAhi(e: Estado, pos: Vector3): boolean
+	local ahora = os.clock()
+	for _, x in e.huellas do
+		if ahora - x.hora <= RECUERDA and Vector3.new(pos.X - x.pos.X, 0, pos.Z - x.pos.Z).Magnitude > LEJISIMOS then
+			return false
+		end
+	end
+	local salto = brinco(e, pos)
+	if salto > math.max(BRINCO, e.margen) then
+		return false
+	end
+	if salto > BRINCO then
+		e.margen -= salto
+		e.ultimaPos = pos
+	end
+	return true
+end
 -- Un ataque puede llegar un poquito antes de tiempo si la conexión tiembla. Se acepta, pero lo adelantado se descuenta
 -- del siguiente: nadie ataca más rápido por eso.
 local TEMBLOR = 0.15
@@ -1151,7 +1194,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 		return
 	end
 	local pos = Jugadores.posicion(j)
-	if not pos or not Jugadores.activo(j) then
+	if not pos or not Jugadores.activo(j) or not estaAhi(e, pos) then
 		noSalio()
 		return
 	end
@@ -1286,11 +1329,6 @@ local function aterrizar(pos: Vector3, punto: Vector3): Vector3?
 	end
 	return nil
 end
--- Cuánto se movió desde que se revisó dónde estaba.
-local function brinco(e: Estado, pos: Vector3): number
-	local antes = e.ultimaPos
-	return if antes then Vector3.new(pos.X - antes.X, 0, pos.Z - antes.Z).Magnitude else 0
-end
 local function pasoVeloz(j: Player, punto: unknown)
 	local e, pos, h = estados[j], Jugadores.posicion(j), humanoide(j)
 	local P = Config.PasoVeloz
@@ -1299,7 +1337,7 @@ local function pasoVeloz(j: Player, punto: unknown)
 	end
 	local ahora = os.clock()
 	local puede = ahora >= math.max(e.ultima.PasoVeloz or 0, e.quieto, e.entidad.aturdido) and e.energia >= P.Costo
-		and brinco(e, pos) <= math.max(60, e.margen) -- si no, un teletransporte con trampas pasaría por bueno
+		and estaAhi(e, pos) -- si no, un teletransporte con trampas pasaría por bueno
 	local topar = Jugadores.topar
 	local pies = if puede then aterrizar(pos, if topar then topar(j, pos, punto) else punto) else nil
 	if not pies then
@@ -1351,6 +1389,12 @@ local function ticRapido(e: Estado, dt: number)
 		return
 	end
 	local ahora, ent, p = os.clock(), e.entidad, e.partida
+	if ahora >= e.pisa then
+		table.insert(e.huellas, { hora = ahora, pos = pos })
+	end
+	while e.huellas[1] and ahora - e.huellas[1].hora > RECUERDA do
+		table.remove(e.huellas, 1)
+	end
 	local roja = Combate.expuesto(ent, pos)
 	if roja and ahora > e.avisoOrilla and not Config.dentro(Config.ZonaRoja, pos) then
 		e.avisoOrilla = ahora + 20

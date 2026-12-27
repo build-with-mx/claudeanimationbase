@@ -115,7 +115,10 @@ local function teletransportar(j, x, z, aEscondidas)
 	raiz(j).CFrame = M.CFrame.new(x, 3 + tierra(x, z), z)
 	local e = M.modulo("ServerScriptService/Juego/Jugadores").estado(j)
 	e.ultimaPos = nil
-	if not aEscondidas then e.viajes += 1 end -- como si lo llevara el juego: así también sale de una arena cerrada
+	if not aEscondidas then -- como si lo llevara el juego: así también sale de una arena cerrada, y no se toma por un salto con trampa
+		e.viajes += 1
+		if e.huellas then table.clear(e.huellas) end
+	end
 end
 -- Abre la entrada de un jefe, como si su pelea hubiera terminado (si queda alguien adentro, al rato se vuelve a cerrar).
 local function abrirCortina(tipo)

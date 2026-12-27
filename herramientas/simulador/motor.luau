@@ -2152,16 +2152,23 @@ local function escondido(j, c, si)
 	j.d.escondido = if si then c else nil
 	lanzarEn(j, function() for _, x in c:GetDescendants() do if x:IsA("BasePart") or x:IsA("Decal") then x.LocalTransparencyModifier = if si then 1 else 0 end end end)
 end
--- Como la de Roblox: si algo sólido y opaco queda entre la cabeza y la cámara, se acerca hasta librarlo (lo invisible no la detiene).
-local function librar(cabeza, pos)
+-- Como la de Roblox: si algo sólido y opaco queda entre la cabeza y la cámara, se acerca hasta librarlo (lo invisible no la detiene, y
+-- cuenta lo que cada aparato le haya cambiado al mapa).
+local function visto(j, d, k)
+	local suyo = d.loc and d.loc[j]
+	if suyo and suyo[k] ~= nil then return suyo[k] end
+	return d.p[k]
+end
+local function librar(j, cabeza, pos)
 	local mapa = hijoLlamado(workspace.d, "Mapa")
 	if not mapa then return pos end
 	local va, desde, habia = (pos - cabeza).Unit, cabeza, M.rayosLanzados
-	for _ = 1, 6 do
+	for _ = 1, 24 do
 		local h = met.Workspace.Raycast(nil, desde, pos - desde, { FilterDescendantsInstances = { mapa } })
 		M.rayosLanzados = habia
 		if not h then return pos end
-		if h.Instance.Transparency < 0.25 and h.Instance.CanCollide then return h.Position - va * 0.5 end
+		local x = h.Instance.d
+		if 1 - (1 - visto(j, x, "Transparency")) * (1 - (visto(j, x, "LocalTransparencyModifier") or 0)) < 0.25 and visto(j, x, "CanCollide") then return h.Position - va * 0.5 end
 		desde = h.Position + va * 0.05
 	end
 	return pos
@@ -2184,7 +2191,7 @@ local function camaras()
 			if j.d.zoom < 1 then
 				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(mira, mira + r.LookVector), CFrame.new(mira + r.LookVector * 0.5)
 			else
-				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(librar(mira, r.Position - r.LookVector * j.d.zoom + v3(0, 6, 0)), mira), CFrame.new(mira)
+				cam.d.p.CFrame, cam.d.p.Focus = CFrame.lookAt(librar(j, mira, r.Position - r.LookVector * j.d.zoom + v3(0, 6, 0)), mira), CFrame.new(mira)
 			end
 			if f then cam.d.p.CFrame = f(r) end
 			if persona then escondido(j, c, j.d.zoom < 1) end

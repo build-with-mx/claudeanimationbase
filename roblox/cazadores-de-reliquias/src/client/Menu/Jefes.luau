@@ -54,9 +54,6 @@ function Jefes.ayuda(): { string }
 	return lineas
 end
 
-local function sinEmoji(t: string): string
-	return (string.gsub(t, "^[\128-\255%s]+", ""))
-end
 local function colorDe(tipo: string): Color3
 	local info = Config.Enemigos[tipo]
 	return if info then Habilidades.colorDe(info) or Kit.ORO else Kit.ORO
@@ -141,8 +138,13 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			Kit.arcade(c, valor, ancho - #valor * 16 - 8, 10, #valor * 16, 16, color or Kit.ORO_CLARO, "der")
 			y += 39
 		end
-		local function tabla(nombreTabla: string)
+		-- `minimo`: la categoría de la que no baja (lo que saldría menos cuenta como esa).
+		local function tabla(nombreTabla: string, minimo: number?)
 			local lista = Botin.conSuerte(nombreTabla, suerte)
+			for i = 1, (minimo or 1) - 1 do
+				lista[minimo :: number] += lista[i]
+				lista[i] = 0
+			end
 			local col = ancho / 4
 			local tam = math.clamp(math.floor((col - 31) / 2.9), 12, 16) -- que «0.005%» quepa en un renglón
 			for i, p in lista do
@@ -159,7 +161,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			local vencido = Datos.vencido(elegido)
 			Kit.icono(lienzo, elegido, 0, y, 64, if vencido then nil else "silueta")
 			Kit.texto(lienzo, info.nombre, 70, y + 2, ancho - 72, 24, 21, colorDe(elegido))
-			Kit.texto(lienzo, `Nivel {jefe.nivel} · {sinEmoji(jefe.zona.nombre)}`, 70, y + 26, ancho - 72, 18, 15, Kit.CLARO)
+			Kit.texto(lienzo, `Nivel {jefe.nivel} · {Kit.sinEmoji(jefe.zona.nombre)}`, 70, y + 26, ancho - 72, 18, 15, Kit.CLARO)
 			Kit.pieza(lienzo, if vencido then "Palomita" else "Tache", 70, y + 46)
 			Kit.texto(lienzo, if vencido then "Ya lo venciste" else "Aún no lo vences", 98, y + 46, ancho - 100, 18, 15, if vencido then Kit.VERDE else Kit.TENUE)
 			y += 68
@@ -189,7 +191,13 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			fila("Esencia", "Esencias seguras", tostring(jefe.esencias), Kit.MORADO)
 			Kit.texto(lienzo, `+{Config.Jefe.EsenciasDelMejor} esencia si eres el mejor de la ronda. También monedas y experiencia.`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
 			y += 36
-			titulo(if Config.Escondidas[jefe.poder] then "Categoría de ella y de la reliquia" elseif fam.tipo == "arma" then "Categoría de su arma y de la reliquia" else "Categoría de su poder y de la reliquia")
+			local secreta = Config.Escondidas[jefe.poder]
+			if secreta and not Datos.reliquias[jefe.poder] then -- la primera vez llega con la categoría de un arma escondida, o mejor
+				titulo(`Categoría de ella (la primera vez, mínimo {Botin.Rarezas[secreta.rareza].nombre})`)
+				tabla(jefe.tabla, secreta.rareza)
+				y += 6
+			end
+			titulo(if secreta and not Datos.reliquias[jefe.poder] then "Categoría de la reliquia" elseif secreta then "Categoría de ella y de la reliquia" elseif fam.tipo == "arma" then "Categoría de su arma y de la reliquia" else "Categoría de su poder y de la reliquia")
 			tabla(jefe.tabla)
 			if fam.tope < #Botin.Rarezas then
 				Kit.texto(lienzo, `{fam.corto} llega a {Botin.Rarezas[fam.tope].nombre}: si sale algo más alto, son pasos de más (+1, +2…).`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)

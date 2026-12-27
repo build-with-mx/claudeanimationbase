@@ -1,4 +1,4 @@
--- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 12abbe24e44f5df4.
+-- Armado de JefeGuerra (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 364dc54722a21565.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 33.5872,
@@ -49,7 +49,7 @@ return {
 		{ n = "Fuego4", de = "Fuego4", centro = V(16.239, 27.4834, -8.0663), junta = "Fuego4", padre = "Filo4", pivote = V(15.946, 26.2844, -8.0733), luz = C("#FF4A14"), fase = 2 },
 		{ n = "Fuego4_luz", de = "Fuego4", centro = V(15.8205, 25.5459, -8.0364), luz = C("#FFB02E"), fase = 2 },
 		{ n = "Filo5", de = "Filo5", centro = V(16.7691, 31.3793, -8.3349), junta = "Filo5", padre = "Filo4", pivote = V(16.5737, 29.9769, -8.2579) },
-		{ n = "Filo5_luz", de = "Filo5", centro = V(16.7621, 30.8896, -8.3034), luz = C("#FF4A14") },
+		{ n = "Filo5_luz", de = "Filo5", centro = V(16.8132, 30.9105, -8.3034), luz = C("#FF4A14") },
 		{ n = "Fuego5", de = "Fuego5", centro = V(16.8748, 30.6901, -8.2355), junta = "Fuego5", padre = "Filo5", pivote = V(16.5737, 29.9769, -8.2579), luz = C("#FF4A14"), fase = 2 },
 		{ n = "Fuego5_luz", de = "Fuego5", centro = V(16.4482, 29.2384, -8.221), luz = C("#FFB02E"), fase = 2 },
 		{ n = "Escudo", de = "Escudo", centro = V(-11.4476, 7.7666, -8.6305), junta = "Escudo", padre = "ManoI", pivote = V(-10.6009, 8.5166, -6.6148), fase = 1 },

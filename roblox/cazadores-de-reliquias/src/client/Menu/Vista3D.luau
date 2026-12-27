@@ -1,7 +1,8 @@
 --!strict
--- Vistas en 3D dentro del menú: tu personaje con lo que lleva puesto, o un arma sola. Son copias quietas dentro de un ViewportFrame:
--- se hacen al abrir, se destruyen al cerrar y nunca hay más de una a la vez. Lo único que se mueve es la cámara.
+-- Vistas en 3D dentro del menú: tu personaje con lo que lleva puesto, un arma sola o el cofre que se abre. Son copias quietas dentro de un
+-- ViewportFrame: se hacen al abrir y se destruyen al cerrar. Lo único que se mueve es la cámara (y la tapa del cofre).
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Kit = require(script.Parent:WaitForChild("Kit"))
@@ -228,6 +229,43 @@ function Vista3D.reliquia(l: Kit.Limpia, padre: Instance, x: number, y: number, 
 		return nil
 	end
 	return montar(l, padre, x, y, w, h, caja, centro, lejos, lejos * 0.08, 180)
+end
+
+-- Un cofre visto de frente. Devuelve cómo acomodarlo en cada cuadro: cuánto tiembla (0 a 1) y cuánto va abierta su tapa (1 = toda).
+-- La luz que se le escapa es de `color`. nil si su modelo todavía no llega completo.
+function Vista3D.cofre(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, tipo: string, color: Color3): ((tiembla: number, abierta: number, ahora: number) -> ())?
+	local carpeta = ReplicatedStorage:FindFirstChild("Cuerpos")
+	local molde = if carpeta then carpeta:FindFirstChild("Cofre" .. tipo) else nil
+	if not molde or molde:GetAttribute("Piezas") ~= #molde:GetChildren() then
+		return nil
+	end
+	local m = Instance.new("Model")
+	local piezas: { { p: BasePart, base: CFrame, tapa: boolean } } = {}
+	local bisagra = Vector3.zero
+	for _, original in molde:GetChildren() do
+		local base, de = original:GetAttribute("Base"), original:GetAttribute("De")
+		if original:IsA("BasePart") and typeof(base) == "CFrame" and de ~= "Luciernagas" then
+			local p = original:Clone()
+			p.Anchored = true
+			if p.Material == Enum.Material.Neon then
+				p.Color = color
+			end
+			p.Parent = m
+			table.insert(piezas, { p = p, base = base, tapa = de == "Tapa" })
+			local pivote = original:GetAttribute("Pivote")
+			if de == "Tapa" and typeof(pivote) == "Vector3" then
+				bisagra = pivote
+			end
+		end
+	end
+	montar(l, padre, x, y, w, h, m, Vector3.new(0, 2.8, 0.4), 16.4, 3.4, 180)
+	return function(tiembla: number, abierta: number, ahora: number)
+		local cf = CFrame.new(0, math.abs(math.sin(ahora * 31)) * 0.3 * tiembla, 0) * CFrame.Angles(0, 0, math.sin(ahora * 43) * 0.07 * tiembla)
+		local gira = CFrame.new(bisagra) * CFrame.Angles(math.rad(106 * abierta), 0, 0) * CFrame.new(-bisagra)
+		for _, x in piezas do
+			x.p.CFrame = if x.tapa then cf * gira * x.base else cf * x.base
+		end
+	end
 end
 
 return Vista3D

@@ -94,8 +94,11 @@ local function trabajar()
 				end
 			end
 			for _, x in caja:GetDescendants() do
-				if x:IsA("MeshPart") and math.max(x.Size.X, x.Size.Z) * d.crece > 150 then -- lo que mide ya en el juego
-					x.RenderFidelity = Enum.RenderFidelity.Precise -- visto de lejos, Roblox simplificaría un río y se saldría de su cauce; el juego no puede cambiarlo
+				if x:IsA("MeshPart") then
+					x.CollisionFidelity = Enum.CollisionFidelity.Box -- con lo esculpido nadie choca (chocan sus bloques): si no, guarda en memoria su forma completa
+					if math.max(x.Size.X, x.Size.Z) * d.crece > 150 then -- lo que mide ya en el juego
+						x.RenderFidelity = Enum.RenderFidelity.Precise -- visto de lejos, Roblox simplificaría un río y se saldría de su cauce; el juego no puede cambiarlo
+					end
 				end
 			end
 			local id = publicar(caja, d.nombre)

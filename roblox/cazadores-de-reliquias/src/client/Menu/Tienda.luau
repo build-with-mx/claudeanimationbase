@@ -17,6 +17,7 @@ local yo = Players.LocalPlayer
 local Tienda = {}
 local precios: { [string]: string } = {} -- lo que cuesta cada exclusivo, ya preguntado a Roblox
 local vista: string? = nil -- el objeto del que se lee la descripción
+local pidio = 0 -- cuándo pidió un cofre: hasta que llega, otro toque no compra dos
 
 function Tienda.ayuda(): { string }
 	return {
@@ -77,6 +78,12 @@ function Tienda.pintar(ctx: Kit.Ctx)
 			Kit.texto(ver, x.nombre, 0, 60, paso - 4, 18, 16, if vista == x.id then Kit.ORO else Kit.BLANCO, "centro")
 			local puede = num("Monedas") >= x.precio
 			local b = Kit.boton(f, if puede then "Verde" else "Apagado", cx + (paso - math.min(paso - 8, 130)) / 2, cy + alto - 48, math.min(paso - 8, 130), 46, function()
+				if x.id == "CofreComun" then
+					if os.clock() - pidio < 1.2 then
+						return
+					end
+					pidio = os.clock()
+				end
 				Remotos.Comprar:FireServer(x.id)
 			end)
 			b.Name = "Comprar_" .. x.id

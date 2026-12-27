@@ -581,14 +581,21 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 		end
 	end
 
+	-- Un aparato con trampas puede empezar el ataque escondido y poner su cuerpo junto a alguien justo cuando pega. Entre el principio y cada
+	-- golpe nadie se mueve más que esto (corriendo, esquivando y con su paso veloz).
+	local empezo = os.clock()
+	local function sigueAhi(aqui: Vector3): boolean
+		local va = aqui - (origen :: Vector3)
+		return not a.jugador or Vector3.new(va.X, 0, va.Z).Magnitude <= 50 + 60 * (os.clock() - empezo)
+	end
 	task.spawn(function()
 		if retraso > 0 then
 			task.wait(retraso)
 		end
 		for i = 1, h.golpes or 1 do
 			local aqui = a.posicion()
-			if not aqui then
-				return -- murió antes de terminar
+			if not aqui or not sigueAhi(aqui) then
+				return -- murió o se lo llevaron a otro lado antes de terminar
 			end
 			if h.forma == "cono" then
 				repartir(enCono(a, aqui, direccion, h.alcance * area + gracia), aqui)
@@ -619,7 +626,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			end
 		end
 		local aqui = a.posicion()
-		if aqui and h.forma ~= "proyectil" then
+		if aqui and sigueAhi(aqui) and h.forma ~= "proyectil" then
 			local fin = if h.forma == "area" then punto
 				elseif h.forma == "circulo" then aqui
 				elseif tocado and tocadoEn then donde(tocado, tocadoEn) or tocadoEn

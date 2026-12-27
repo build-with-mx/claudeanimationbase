@@ -352,9 +352,13 @@ function Kit.texto(padre: Instance, t: string, x: number, y: number, w: number, 
 	l.Parent = padre
 	return l
 end
--- Los nombres del juego empiezan con un emoji («🗿 Templo hundido»): aquí van sin él, que el dibujo ya lo dice.
+-- Los nombres del juego y los avisos empiezan con un emoji («🗿 Templo hundido»): aquí van sin él, que el dibujo ya lo dice. Un «¡» se queda.
 function Kit.sinEmoji(t: string): string
-	return (string.gsub(t, "^[\128-\255%s]+", ""))
+	local quito = 0
+	repeat
+		t, quito = string.gsub(t, "^%s*[\226-\244][\128-\191]+%s*", "")
+	until quito == 0
+	return t
 end
 -- Cuántos renglones ocupa un texto de Oswald en ese ancho (a ojo: una letra mide 0.3 del renglón).
 function Kit.renglones(t: string, ancho: number, tam: number): number
@@ -585,8 +589,8 @@ function Kit.destello(g: GuiObject, color: Color3?)
 	end)
 	t:Play()
 end
-function Kit.sonido(nombre: string, tono: number?)
-	Dibujo.sonido(nombre, nil, tono)
+function Kit.sonido(nombre: string, tono: number?, volumen: number?)
+	Dibujo.sonido(nombre, nil, tono, volumen)
 end
 
 -- Con mando: elige esto si no hay nada elegido (o si lo elegido ya no existe).

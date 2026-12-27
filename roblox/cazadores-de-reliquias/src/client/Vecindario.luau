@@ -10,6 +10,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Afueras = require(Compartido:WaitForChild("Afueras"))
 local Aldea = require(Compartido:WaitForChild("Aldea"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Practicas = require(script.Parent:WaitForChild("Practicas"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
@@ -172,7 +173,7 @@ local function matas(kit: string, poner: Terreno.Poner, luego: Terreno.Luego)
 	for i, m in MATAS do
 		if (DE_PLANTAS[m[1]] == true) == (kit == "Plantas") then
 			luego(function()
-				Terreno.copa(m[1], poner(m[1], lugar(m[2], m[3], i * 77), UNO * m[4]))
+				Despeje.hojas(m[1], poner(m[1], lugar(m[2], m[3], i * 77), UNO * m[4]))
 			end)
 		end
 	end

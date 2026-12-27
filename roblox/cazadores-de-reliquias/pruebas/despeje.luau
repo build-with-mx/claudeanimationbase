@@ -1,0 +1,257 @@
+-- MINUTOS: 4
+-- Que nada te tape la pelea (client/Despeje): lo delgado y las hojas se aclaran cuando quedan en medio o pegados a la cámara, un poste a tu
+-- espalda ya no te pega la cámara a la cabeza, y un muro sigue siendo un muro. Nada de eso cambia los choques.
+vestir()
+M.iniciar(FUENTES)
+M.avanzar(1)
+M.sinPortada = true
+local R = M.modulo("ReplicatedStorage/Compartido/Relieve")
+local En = M.modulo("ServerScriptService/Juego/Enemigos")
+local mapa, lomas = M.workspace.Mapa, M.workspace.Lomas
+local j = M.entrar("Ana")
+robot(j)
+M.avanzar(3)
+preparar(j, 10, { "Espada|3", "Hielo|3" }, 10, 0)
+local guardados = {} -- los enemigos, lejos: aquí sólo cuenta lo que tapa
+M.lanzarEn("servidor", function()
+	for _, m in En.lista() do
+		m.entidad.aturdido = 1e9
+		if not m.info.jefe then
+			guardados[m] = true
+			m.pos, m.casa = v3(0, m.pos.Y - R.piso(m.pos.X, m.pos.Z), 60), v3(0, 0, 60)
+			m.raiz.CFrame = M.CFrame.new(m.pos)
+		end
+	end
+end)
+teletransportar(j, 0, -120)
+M.avanzar(12) -- que se vista todo
+local paisaje = nil
+for _, f in M.workspace:GetChildren() do if f.Name == "Paisaje" and f.d.lado == j then paisaje = f end end
+local function visto(f) local r M.lanzarEn(j, function() r = f() end) return r end
+local function velo(p) return visto(function() return p.LocalTransparencyModifier end) end
+local function camara() return visto(function() return M.workspace.CurrentCamera.CFrame.Position end) end
+local todo = { FilterDescendantsInstances = { mapa, lomas } }
+
+-- Todo lo que hay en esa línea, en orden.
+local function enMedio(a, b)
+	local lista, va = {}, (b - a).Unit
+	for _ = 1, 8 do
+		local h = M.workspace:Raycast(a, b - a, todo)
+		if not h then break end
+		if h.Instance.CanCollide then table.insert(lista, h.Instance) end
+		a = h.Position + va * 0.05
+		if (b - a):Dot(va) <= 0 then break end
+	end
+	return lista
+end
+local function libre(x, z, y) -- cabe alguien ahí, y a esa altura
+	return R.piso(x, z) == y and not M.workspace:Raycast(v3(x, y + 25, z), v3(0, -24.5, 0), todo)
+end
+-- Dónde pararse, de espaldas a `p`, para que lo único que quede entre tú y tu cámara sea él (o algo de lo mismo).
+local function deEspaldas(p, lejos)
+	local x, z = p.Position.X, p.Position.Z
+	local y = R.piso(x, z)
+	for a = 0, 11 do
+		local d = v3(math.cos(a * math.pi / 6), 0, math.sin(a * math.pi / 6))
+		local yo = v3(x, y, z) + d * lejos
+		if libre(yo.X, yo.Z, y) then
+			local suelo = yo + v3(0, 3, 0)
+			local hay = enMedio(suelo + v3(0, 2, 0), suelo - d * 13 + v3(0, 6, 0))
+			local solo = #hay > 0
+			for _, q in hay do solo = solo and q:GetAttribute("Cubre") == p:GetAttribute("Cubre") end
+			if solo then return yo, d end
+		end
+	end
+	return nil, nil
+end
+-- Qué tan transparente está lo que se ve en el lugar de ese bloque. `que`: cómo se llama su pieza (sin nombre: cualquiera que esté ahí mismo).
+local function velos(que, p)
+	local menos, mas, n = 1, 0, 0
+	for _, x in paisaje:GetChildren() do
+		if x:IsA("BasePart") and (x.Name == que or not que) and not string.find(x.Name, "^Pasto") and plano(x.Position - p.Position).Magnitude < (if que then 5 else 1.2) then
+			local v = velo(x)
+			menos, mas, n = math.min(menos, v), math.max(mas, v), n + 1
+		end
+	end
+	return mas, menos, n
+end
+local function lider(p) -- de qué traje es ese bloque
+	local g = p:GetAttribute("Cubre")
+	for _, q in mapa:GetChildren() do if q:IsA("BasePart") and q:GetAttribute("Cubre") == g and q:GetAttribute("Traje") then return q:GetAttribute("Traje") end end
+	return nil
+end
+local function parar(yo, mira)
+	teletransportar(j, yo.X, yo.Z)
+	raiz(j).CFrame = M.CFrame.lookAlong(raiz(j).Position, mira)
+	M.avanzar(1.2)
+end
+
+-- ===== Un tronco, una columna, un poste y una lápida a tu espalda =====
+for _, caso in { { "Tronco", "Arbol" }, { "Columna", "" }, { "Empalizada", "" }, { "Antorcha", "" } } do
+	local yo, d, bloque, pieza
+	for _, p in mapa:GetChildren() do
+		if not yo and p:IsA("BasePart") and p.Name == caso[1] and math.abs(p.Position.X) < 200 and p.Position.Z < -90 and p.Position.Z > -470 then
+			local que = lider(p)
+			if que and string.find(que, "^" .. caso[2]) then
+				yo, d = deEspaldas(p, 5)
+				bloque, pieza = p, que
+			end
+		end
+	end
+	if not yo then revisar(`Hay dónde probar: {caso[1]}`, false) continue end
+	parar(yo, d)
+	if caso[1] == "Columna" then pieza = nil end -- se arma con varias
+	local lejos = (camara() - raiz(j).Position).Magnitude
+	revisar(`{caso[1]} a tu espalda: la cámara se queda en su lugar`, lejos > 12, string.format("a %.1f studs", lejos))
+	local mas, _, n = velos(pieza, bloque)
+	revisar("…y se aclara", n > 0 and mas > 0.6, `{mas}, {n} piezas`)
+	revisar("…pero sigue chocando", bloque.CanCollide and visto(function() return bloque.CanCollide end) and bloque.Transparency == 0)
+	parar(yo, -d)
+	mas, _, n = velos(pieza, bloque)
+	revisar("…y si lo tienes enfrente se ve completo", n > 0 and mas == 0, `{mas}, {n} piezas`)
+end
+
+-- ===== Un muro sí la acerca, y no se aclara =====
+do
+	local yo, d, bloque
+	for _, p in mapa:GetChildren() do
+		if not yo and p:IsA("BasePart") and p.CanCollide and p.Size.Y > 8 and lider(p) == "MuroA" then
+			yo, d = deEspaldas(p, 6)
+			bloque = p
+		end
+	end
+	if yo then
+		parar(yo, d)
+		local lejos = (camara() - raiz(j).Position).Magnitude
+		revisar("Un muro a tu espalda sí acerca la cámara", lejos < 9, string.format("a %.1f studs", lejos))
+		local mas, _, n = velos("MuroA", bloque)
+		revisar("…y no se vuelve transparente", n > 0 and mas == 0, `{mas}, {n} piezas`)
+	else
+		revisar("Hay dónde probar un muro", false)
+	end
+end
+
+-- ===== Una planta entre la cámara y el enemigo al que le vas a pegar =====
+do
+	local planta, el, yo
+	for _, m in R.Selva.Matas do
+		if m.que == "HojaGigante" and not planta then
+			local y = R.piso(m.x, m.z)
+			for a = 0, 7 do
+				local d = v3(math.cos(a * math.pi / 4), 0, math.sin(a * math.pi / 4))
+				local uno, otro = v3(m.x, y, m.z) + d * 5, v3(m.x, y, m.z) - d * 4 + d:Cross(v3(0, 1, 0)) * 5
+				if y >= 0 and libre(uno.X, uno.Z, y) and libre(otro.X, otro.Z, y) then planta, el, yo = m, uno, otro break end
+			end
+		end
+	end
+	local dibujo = nil
+	for _, x in paisaje:GetChildren() do
+		if x.Name == "HojaGigante" and plano(x.Position - v3(planta.x, 0, planta.z)).Magnitude < 2 then dibujo = x end
+	end
+	local m = nil
+	for _, x in En.lista() do if x.tipo == "Saqueador" then m = m or x end end
+	local antes = { m.pos, m.casa }
+	local function pon(p)
+		M.lanzarEn("servidor", function()
+			m.pos, m.casa, m.objetivo = v3(p.X, m.pos.Y - R.piso(m.pos.X, m.pos.Z) + p.Y, p.Z), p, nil
+			m.raiz.CFrame = M.CFrame.new(m.pos)
+		end)
+	end
+	parar(yo, plano(el - yo).Unit)
+	M.camaraDe[j] = function() -- del otro lado de la planta, mirando al enemigo
+		local a = v3(el.X, el.Y + 3, el.Z)
+		return M.CFrame.lookAt(a + (dibujo.Position - a).Unit * 12, a)
+	end
+	pon(el)
+	M.avanzar(1.2)
+	revisar("Una planta que te tapa al enemigo se aclara", dibujo ~= nil and velo(dibujo) > 0.6, dibujo and velo(dibujo))
+	M.lanzarEn("servidor", function() m.pos, m.casa = antes[1], antes[2] m.raiz.CFrame = M.CFrame.new(m.pos) end)
+	M.avanzar(3.5)
+	revisar("…y si no hay enemigo, no hace falta", velo(dibujo) == 0, velo(dibujo))
+	-- con ratón no hay flecha, pero también cuenta
+	M.camaraDe[j] = nil
+end
+
+-- ===== Lo que la cámara tiene pegado, aunque no esté en medio =====
+do
+	local tronco, dibujo
+	for _, p in mapa:GetChildren() do
+		if p:IsA("BasePart") and p.Name == "Tronco" and not tronco and lider(p) == "ArbolB" then tronco = p end
+	end
+	for _, x in paisaje:GetChildren() do if x.Name == "ArbolB" and plano(x.Position - tronco.Position).Magnitude < 4 then dibujo = x end end
+	local t = tronco.Position
+	local yo = v3(t.X + 14, R.piso(t.X + 14, t.Z + 4.5), t.Z + 4.5)
+	teletransportar(j, yo.X, yo.Z)
+	M.camaraDe[j] = function(c) return M.CFrame.lookAt(v3(t.X, R.piso(t.X, t.Z) + 7, t.Z + 4.5), v3(c.Position.X, R.piso(t.X, t.Z) + 7, t.Z + 4.5)) end
+	M.avanzar(1.2)
+	revisar("Un tronco a tres pasos de la cámara se aclara", velo(dibujo) > 0.6, velo(dibujo))
+	M.camaraDe[j] = function(c) return M.CFrame.lookAt(v3(t.X, R.piso(t.X, t.Z) + 7, t.Z + 12), v3(c.Position.X, R.piso(t.X, t.Z) + 7, t.Z + 12)) end
+	M.avanzar(1.2)
+	revisar("…y a doce, no", velo(dibujo) == 0, velo(dibujo))
+	M.camaraDe[j] = nil
+end
+
+-- ===== Un árbol cuenta dos veces: por su copa y por su tronco =====
+do
+	teletransportar(j, 0, 20)
+	local arbol
+	M.lanzarEn(j, function() -- uno de prueba, con su tamaño de verdad
+		arbol = M.crear("Part")
+		arbol.Anchored, arbol.CanCollide, arbol.Size, arbol.CFrame = true, false, v3(12, 27, 13), M.CFrame.new(40, 13.5, 20)
+		arbol.Parent = paisaje
+		local tronco = M.crear("Part")
+		tronco.Anchored, tronco.Size, tronco.CFrame = true, v3(2.7, 20, 2.7), M.CFrame.new(40, 10, 20)
+		local D = M.modulo("Players/Ana/PlayerScripts/Despeje")
+		D.hojas("ArbolB", { arbol })
+		revisar("La cámara pasa por alto su tronco", D.solido("ArbolB", { tronco }, { arbol })[tronco] == true)
+	end)
+	local function camaraEn(alto)
+		M.camaraDe[j] = function() return M.CFrame.lookAt(v3(40, alto, 25), v3(40, alto - 2, 0)) end
+		M.avanzar(1.2)
+		return velo(arbol)
+	end
+	revisar("Con la cámara entre sus hojas se aclara", camaraEn(15) > 0.8, velo(arbol))
+	local v = camaraEn(7)
+	revisar("…y al bajar, cuando ya sólo estorba el tronco, sigue aclarado", v > 0.7 and v < 0.8, v)
+	revisar("…y al alejarse vuelve", camaraEn(60) == 0, velo(arbol))
+	M.camaraDe[j] = nil
+	M.lanzarEn(j, function() arbol:Destroy() end)
+end
+
+-- ===== Girar algo sobre sí mismo no lo hace más ancho =====
+-- (así se quedaban sin aclarar uno de cada tres árboles grandes y el campanario de la selva)
+do
+	M.lanzarEn(j, function()
+		local D = M.modulo("Players/Ana/PlayerScripts/Despeje")
+		local function prueba(tamDibujo, tamPoste, giro)
+			local cf = M.CFrame.new(40, 13.5, 20) * giro
+			local dibujo, poste = M.crear("Part"), M.crear("Part")
+			dibujo.Anchored, dibujo.CanCollide, dibujo.Size, dibujo.CFrame = true, false, tamDibujo, cf
+			poste.Anchored, poste.Size, poste.CFrame = true, tamPoste, cf
+			local pasa = D.solido("Prueba", { poste }, { dibujo })[poste] == true
+			dibujo:Destroy()
+			poste:Destroy()
+			return pasa
+		end
+		local A = M.CFrame.Angles
+		for _, g in { 0, 45, 110, 200 } do
+			revisar(`Un árbol grande girado {g}° se aclara igual`, prueba(v3(23, 27, 24), v3(2.7, 20, 2.7), A(0, math.rad(g), 0)))
+			revisar(`…y una columna de 7 de lado girada {g}°`, prueba(v3(7, 16, 7), v3(6.8, 16, 6.8), A(0, math.rad(g), 0)))
+			revisar(`…y un muro de 20 girado {g}° sigue siendo un muro`, not prueba(v3(20, 12, 4), v3(20, 12, 4), A(0, math.rad(g), 0)))
+		end
+		revisar("Algo acostado cuenta por lo que ocupa, no por su alto", not prueba(v3(6, 20, 6), v3(6, 20, 6), A(math.rad(90), 0, 0)))
+	end)
+end
+
+-- ===== En el refugio y en la selva casi nada se aclara sin razón =====
+for _, l in { { 0, 20, "la plaza" }, { 48, -146, "un campamento" }, { 0, 300, "el coliseo" } } do
+	teletransportar(j, l[1], l[2])
+	M.avanzar(1.5)
+	local n = visto(function()
+		local n = 0
+		for _, x in paisaje:GetDescendants() do if x:IsA("BasePart") and x.LocalTransparencyModifier > 0 then n += 1 end end
+		return n
+	end)
+	revisar(`Sin razón no se aclara nada ({l[3]})`, n <= 12, `{n} piezas`)
+end
+fin()

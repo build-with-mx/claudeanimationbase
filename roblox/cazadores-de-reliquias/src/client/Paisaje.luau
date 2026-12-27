@@ -16,13 +16,13 @@ local Firme = require(Compartido:WaitForChild("Firme"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
+local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Mosaicos = require(script.Parent:WaitForChild("Mosaicos"))
 local Roja = require(script.Parent:WaitForChild("Roja"))
 local Salas = require(script.Parent:WaitForChild("Salas"))
 local Selva = require(script.Parent:WaitForChild("Selva"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
-local Terreno = require(script.Parent:WaitForChild("Terreno"))
 local Vecindario = require(script.Parent:WaitForChild("Vecindario"))
 
 local Paisaje = {}
@@ -124,6 +124,7 @@ local function ventilar(desde: Vector3)
 	end
 end
 
+local recientes: { BasePart }? = nil -- lo que va poniendo el traje de turno
 local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, tinte: Color3?, sinSombra: boolean?): { BasePart }
 	local puestas = {}
 	local lugar = lugarDe(cf.Position)
@@ -143,6 +144,9 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 		end
 		p.Parent = donde
 		table.insert(puestas, p)
+		if recientes then
+			table.insert(recientes, p)
+		end
 		if RALOS[nombre] and donde == carpeta and UserInputService.TouchEnabled then
 			anotar(p, RALOS[nombre])
 		end
@@ -151,9 +155,10 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 end
 
 -- Deja de verse pero sigue ahí. Los que chocan (o van a chocar: `choca`) no se hacen transparentes: la cámara de Roblox los atravesaría.
-local function ocultar(p: BasePart, choca: boolean?)
+-- Con lo delgado (`pasa`) es justo lo que se busca (ver Despeje).
+local function ocultar(p: BasePart, choca: boolean?, pasa: boolean?)
 	p.CastShadow = false
-	if p.CanCollide or choca then
+	if (p.CanCollide or choca) and not pasa then
 		local nada = Instance.new("SpecialMesh")
 		nada.MeshType = Enum.MeshType.Brick
 		nada.Scale = Vector3.zero
@@ -747,19 +752,23 @@ local function vestir()
 			if sinBano[g.que] then
 				luz, tinte = nil, nil
 			end
+			local puestas: { BasePart } = {}
 			if traje then
 				local suyas = {}
+				recientes = puestas
 				traje.hacer(g.cf, g.mas, g.luz or luz, suerte, suyas)
+				recientes = nil
 				if #suyas > 0 then
 					animar(g, suyas)
 				end
 			else
-				local puestas = poner(g.que, g.cf, g.mas, g.luz or luz, tinte)
+				puestas = poner(g.que, g.cf, g.mas, g.luz or luz, tinte)
 				animar(g, puestas)
-				Terreno.copa(g.que, puestas)
+				Despeje.hojas(g.que, puestas)
 			end
+			local pasan = Despeje.solido(g.que, g.bloques, puestas)
 			for _, b in g.bloques do
-				ocultar(b)
+				ocultar(b, nil, pasan[b])
 			end
 		end)
 	end
@@ -1194,7 +1203,7 @@ function Paisaje.iniciar()
 	RunService.Heartbeat:Connect(avanzar)
 	RunService.Heartbeat:Connect(mover)
 	RunService.Heartbeat:Connect(function(dt)
-		Terreno.despejar(dondeEstas(), dt)
+		Despeje.mirar(dondeEstas(), dt)
 	end)
 	Firme.cada(0.1, function()
 		local pos = dondeEstas()

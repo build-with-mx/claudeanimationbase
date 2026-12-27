@@ -1,4 +1,4 @@
--- Armado de Hitos (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 5c77eaa71083d17d.
+-- Armado de Hitos (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 6f49878c1ae808cf.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 34.003,

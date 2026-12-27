@@ -264,7 +264,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	local dormia = next(m.vistos) == nil
 	if Cortinas.vigilar(m, dt) then -- se acaba de cerrar su entrada: ahora sí empieza la pelea
 		m.ocupado = math.max(m.ocupado, ahora + Config.Cortina.Alerta + 0.3)
-		m.despierta = if dormia then ahora + Config.Cortina.Alerta else nil
+		m.despierta = if dormia or m.despierta then ahora + Config.Cortina.Alerta else nil -- si el primero cayó antes de despertarlo, le toca al que sigue
 	end
 	local cerrada = Cortinas.cerrada(m.tipo)
 	for _, j in Players:GetPlayers() do
@@ -290,10 +290,10 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 			end
 		end
 	end
-	if m.despierta and ahora >= m.despierta then
+	if m.despierta and ahora >= m.despierta and hay and cerrada then
 		m.despierta = nil
 		local alerta = Jefes[m.tipo].alerta
-		if hay and alerta then
+		if alerta then
 			alerta(m, ahora)
 		end
 	end
@@ -321,7 +321,8 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		end
 	end
 	m.recupera = recupera
-	if m.vacio > Config.Jefe.ReinicioSinJugadores and (m.vida < m.vidaMax or next(m.vistos)) then
+	-- También si ya se curó solo: quien le pegó una vez y se fue no puede cobrar cuando otros lo venzan más tarde.
+	if m.vacio > Config.Jefe.ReinicioSinJugadores and (m.vida < m.vidaMax or next(m.vistos) or next(m.entidad.usos)) then
 		m.vistos, m.entidad.usos, m.turno, m.carga, m.ocupado, m.despierta = {}, {}, 0, nil, 0, nil
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
@@ -569,6 +570,14 @@ function Enemigos.iniciar(mapa: Mapa.Datos)
 		local p = punto.pos
 		crear(punto.tipo, if Config.Enemigos[punto.tipo].jefe then p else Vector3.new(p.X, Relieve.piso(p.X, p.Z), p.Z))
 	end
+	Players.PlayerRemoving:Connect(function(j: Player) -- de quien se va no se acuerda nadie
+		for _, m in lista do
+			m.altos[j], m.entidad.usos[j] = nil, nil
+			if m.objetivo == j then
+				m.objetivo = nil
+			end
+		end
+	end)
 	local acumulado = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acumulado += dt

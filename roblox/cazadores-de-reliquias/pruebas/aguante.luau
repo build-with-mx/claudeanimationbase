@@ -193,8 +193,28 @@ for i, x in crece do if i <= 40 then print(`   crece: +{x.n} en {VUELTAS - 2} vu
 local quedan = {}
 table.clear(M.ultimosSonidos) -- el simulador apunta quién oyó cada sonido
 collectgarbage("collect")
-for _, n in idos do table.insert(quedan, n) end
--- (al último lo puede tener apuntado todavía el enemigo al que le pegó: se le olvida en cuanto alguien pasa por ahí)
-if parte == "gente" then revisar("Quien se va no se queda guardado", #quedan <= 1, table.concat(quedan, ", ")) end
+-- si alguien se quedó guardado, dice quién lo tiene
+local function quienLoTiene(v)
+	local t = {}
+	local function mira(de, x)
+		if x.usos[v] then table.insert(t, de .. ".usos") end
+		if x.ardeDe and x.ardeDe.jugador == v then table.insert(t, de .. ".ardeDe") end
+		for a in x.brasas do if a.jugador == v then table.insert(t, de .. ".brasas") end end
+	end
+	for _, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do
+		if m.objetivo == v then table.insert(t, m.tipo .. ".objetivo") end
+		if m.altos[v] ~= nil then table.insert(t, m.tipo .. ".altos") end
+		if m.vistos[v] ~= nil then table.insert(t, m.tipo .. ".vistos") end
+		for a in m.cargados do if a.jugador == v then table.insert(t, m.tipo .. ".cargados") end end
+		mira(m.tipo, m.entidad)
+	end
+	for j, e in J.todos() do
+		if e.agresor == v then table.insert(t, j.Name .. ".agresor") end
+		mira(j.Name, e.entidad)
+	end
+	return if #t == 0 then "?" else table.concat(t, " ")
+end
+for v, n in idos do table.insert(quedan, `{n} (lo tiene: {quienLoTiene(v)})`) end
+if parte == "gente" then revisar("Nadie se queda guardado después de irse", #quedan == 0, table.concat(quedan, ", ")) end
 revisar(`Nada se acumula después de {VUELTAS} vueltas ({parte})`, #crece == 0 and #M.errores == 0, `{#crece} cosas crecen`)
 fin()

@@ -120,7 +120,7 @@ Las ruinas del norte tienen terreno de verdad: **lomas en escalones** que se sub
 
 - El terreno se decide en `modelos/relieve.py`, que lo escribe en `src/shared/RelieveDatos.luau`; `src/shared/Relieve.luau` le dice a los demás qué tan alto está el piso en cada punto. `src/server/EscenarioSelva.luau` pone lo que choca y `src/client/Selva.luau` lo que sólo se ve: orillas de pasto, plantas, el agua que corre, los pájaros.
 - **Las peleas siguen al terreno**: los golpes, los avisos en el piso y lo que se avienta suben y bajan con las lomas, los enemigos trepan los escalones y donde hay un campamento el piso es parejo.
-- Las copas de los árboles que quedan entre la cámara y tú se vuelven transparentes.
+- Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene.
 - Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`); en pantallas táctiles, de entrada crece la mitad.
 
 Lo prueban `pruebas/relieve.luau`, `pruebas/paisaje.luau` y `pruebas/lugares.luau`.
@@ -267,7 +267,7 @@ Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes
 | **Reliquias** | Dividida en dos secciones que nunca se mezclan: **ARMAS** y **PODERES**, con un botón grande cada una. Cada tarjeta abre su ficha: sus 4 ataques con el «antes » después» de despertarlos, su gema (el camino de sus 9 pasos, su don y su forma final) y un solo botón: Equipar, Unir (en el altar), Despertar o Evolucionar (en la forja) |
 | **Jefes** | El álbum: cada jefe con su nivel, su runa, lo que suelta **con tu probabilidad de hoy** y su equipo; la última tarjeta son las tablas de los cofres |
 | **Mapa** | Dos mitades: **MUNDO**, el mundo pintado, con dónde estás, qué jefe vive en cada lugar y de qué nivel es cada sitio (verde, a tu medida; amarillo, te va a costar; rojo, peligroso), la ficha del que toques y su botón «GUÍAME»; y **SECRETOS**, las pistas de las armas escondidas y lo que piden. En el mapa no salen los cofres ni los lugares secretos |
-| **Tienda** | Objetos por monedas y los exclusivos |
+| **Tienda** | Objetos por monedas y los exclusivos. El cofre que compras se abre ahí mismo: tiembla, se abre y sale tu reliquia con su categoría (un toque lo adelanta). No ofrece «otro» a propósito |
 
 Los textos largos de ayuda salen con el botón «?» de cada pestaña. El código está en `src/client/Menu/` (un archivo por pestaña; `Kit.luau` son las piezas:
 losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py` (el del mapa, `modelos/mapa.py`). La forja abre la sección de Armas en la tuya y el altar la de Poderes en el tuyo.
@@ -481,7 +481,8 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Aldea.luau`, `Afueras.luau` | El plano del refugio y de lo que lo rodea, y dónde están sus vecinos, animales, muñecos, huertas y estelas |
 | `src/shared/Relieve.luau`, `RelieveDatos.luau`, `RojaDatos.luau` | Qué tan alto está el piso en cada punto y qué tiene encima; el terreno de la selva y el de la zona roja |
 | `src/server/EscenarioSelva.luau`, `EscenarioRoja.luau`, `ChoquesGigantes.luau`, `Terreno.luau`, `Campamentos.luau` | Lo que choca en la selva y en la zona roja: piso, puentes, troncos, fortines, las armas gigantes (sus bloques salen de medir la pieza esculpida) y el rincón de cada campamento |
-| `src/client/Selva.luau`, `Roja.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua, la lava que se mueve y lo que se hace transparente cuando te tapa |
+| `src/client/Selva.luau`, `Roja.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua y la lava que se mueve |
+| `src/client/Despeje.luau` | Lo que se hace casi transparente cuando te tapa (en todo el mapa), y qué bloques delgados no detienen a la cámara. Lo prueba `pruebas/despeje.luau` |
 | `src/server/EscenarioRefugio.luau`, `Practica.luau` | Las casas, el mercado, las estelas y todo lo que choca en el refugio; los muñecos del patio y su cuenta |
 | `src/client/Vecinos.luau`, `Charlas.luau` | Los vecinos: sus oficios, cuándo voltean a verte y qué te dicen |
 | `src/client/Vecindario.luau`, `Practicas.luau` | El piso, el pasto, los animales y lo sembrado; cómo se mecen los muñecos y qué enseña su tablero |
@@ -506,7 +507,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada; `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
 | `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |
-| `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos` y un archivo por pestaña |
+| `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos`, `Premio` (el cofre comprado que se abre) y un archivo por pestaña |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
 | `modelos/` | El taller: los programas que esculpen y pintan jefes, enemigos, armas, ruinas, cielos, texturas e iconos, y los que componen la música ([cómo se usa](modelos/LEEME.md)) |
 
@@ -520,6 +521,8 @@ python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferi
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista        # imágenes aproximadas
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias peso peso_jefes balance   # qué tan pesado y qué tan fuerte es cada ataque
 python3 herramientas/simulador/medir_jefes.py roblox/cazadores-de-reliquias            # qué tan difícil es cada jefe
+python3 herramientas/simulador/medir_duelos.py roblox/cazadores-de-reliquias           # torneo: si alguna arma o poder le gana a todos
+python3 herramientas/simulador/medir_duelos.py roblox/cazadores-de-reliquias 2 nivel=50 categoria=7 nivel2=10 categoria2=2 reliquia2=10 rework2=0   # un nuevo contra un veterano
 python3 herramientas/permisos.py                                                       # baja de Roblox la lista de lo que un juego no puede cambiar; el simulador se niega igual
 python3 herramientas/construir_lugar.py roblox/cazadores-de-reliquias                  # genera el .rbxlx
 ```
@@ -543,6 +546,8 @@ Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asisten
 ### A prueba de trampas y de fallas
 
 - **Trampas**: el servidor no le cree nada al aparato de nadie. Revisa cada petición (que sea lo que dice ser, que no traiga números imposibles, que esté en el lugar correcto, que alcance el dinero y que no venga antes de tiempo). Quien ponga su cuerpo en una posición imposible, para que nadie le pegue, cae y reaparece en el refugio. Lo prueba `pruebas/trampas.luau`: miles de peticiones mal hechas, compras desde lejos y ráfagas de ataques.
+- **Pegar sin estar ahí**: un golpe sólo cuenta si llevas medio segundo cerca de donde pegas; aparecer junto a alguien, golpear y regresar no sirve. Tampoco se cobra el premio de un jefe sin pelear de verdad, ni dos veces a la misma víctima. Lo prueba `pruebas/huecos.luau`, junto con las campanas del Dragón y los dedos y el gatillo que se estorbaban.
+- **Compras**: nada se cobra dos veces por un toque de más, ni se cobra por algo que no cambia nada. Lo prueba `pruebas/compras.luau`.
 - **Fallas**: si algo se descompone con un jugador, un enemigo, un proyectil o un efecto, los demás siguen como si nada (`src/shared/Firme.luau`). Lo prueba `pruebas/firme.luau`, que los rompe a propósito.
 - **Horas prendido**: `pruebas/aguante.luau` repite lo mismo muchas veces, con gente que entra y sale, y cuenta lo que queda vivo: un servidor viejo no debe juntar basura.
 

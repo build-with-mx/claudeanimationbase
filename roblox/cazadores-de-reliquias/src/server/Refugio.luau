@@ -38,7 +38,8 @@ local function subirAtributo(j: Player, nombre: unknown)
 end
 
 -- Zona de mejoras: despierta (rework) el ataque `que`, de 1 a 4. El nivel que pide sólo se gana usando la reliquia.
-local function mejorar(j: Player, familia: unknown, que: unknown)
+-- `visto`: el rework que tenía en su pantalla al tocar el botón. Con la conexión lenta, un segundo toque no compra también el que sigue.
+local function mejorar(j: Player, familia: unknown, que: unknown, visto: unknown)
 	local e = Jugadores.activo(j)
 	local pos = Jugadores.posicion(j)
 	if not e or not pos or type(familia) ~= "string" or type(que) ~= "number" or not Jugadores.permitir(e, "Mejorar", 0.25) then
@@ -55,7 +56,7 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 	local h = f.habilidades[que]
 	local rework = p.reworks[familia][que]
 	local r = Config.Reliquia.Rework[rework + 1]
-	if not r then
+	if not r or (visto ~= nil and visto ~= rework) then
 		return
 	end
 	local pide = Config.nivelQuePide(p.reliquias[familia], que, rework + 1)
@@ -77,7 +78,8 @@ local function mejorar(j: Player, familia: unknown, que: unknown)
 end
 
 -- La forja también sube de categoría a una reliquia entera, un paso cada vez. En el último toma su forma final.
-local function evolucionar(j: Player, familia: unknown)
+-- `visto`: el paso que tenía en su pantalla, como en `mejorar`.
+local function evolucionar(j: Player, familia: unknown, visto: unknown)
 	local e = Jugadores.activo(j)
 	local pos = Jugadores.posicion(j)
 	if not e or not pos or type(familia) ~= "string" or not Jugadores.permitir(e, "Mejorar", 0.25) then
@@ -86,7 +88,7 @@ local function evolucionar(j: Player, familia: unknown)
 	local f, p = Habilidades.Familias[familia], e.partida
 	local paso = if f then p.reliquias[familia] else nil
 	local pide = if paso then Botin.siguiente(familia, paso) else nil
-	if not paso or not pide then
+	if not paso or not pide or (visto ~= nil and visto ~= paso) then
 		return
 	end
 	if not Config.dentro(Config.Pueblo, pos) then
@@ -137,6 +139,10 @@ local function comprar(j: Player, que: unknown)
 	local p = e.partida
 	if objeto and (p.consumibles[que :: string] or 0) >= Config.TopeObjetos then
 		Jugadores.aviso(j, "Ya no te caben más", "mal")
+		return
+	end
+	if que == "ReiniciarPuntos" and p.puntos >= (p.nivel - 1) * Config.PuntosPorNivel then
+		Jugadores.aviso(j, "Todavía no has repartido puntos", "mal")
 		return
 	end
 	local precio = if objeto then objeto.precio elseif que == "CofreComun" then Config.Tienda.CofreComun else Config.Tienda.ReiniciarPuntos
@@ -215,7 +221,7 @@ local function ponerse(j: Player, puesto: unknown, jefe: unknown)
 	Jugadores.publicar(e)
 end
 
--- Runas de jefe: pone la de `jefe` en ese lugar ("" lo deja vacío). No puede quedar la misma en dos.
+-- Runas de jefe: pone la de `jefe` en ese lugar ("" lo deja vacío). No puede quedar la misma en dos: si estaba en otro, cambian de sitio.
 local function ponerRuna(j: Player, ranura: unknown, jefe: unknown)
 	local e = Jugadores.estado(j)
 	if not e or type(ranura) ~= "number" or type(jefe) ~= "string" or not Jugadores.permitir(e, "Runa", 0.15) then
@@ -225,13 +231,16 @@ local function ponerRuna(j: Player, ranura: unknown, jefe: unknown)
 	if not math.isfinite(ranura) or ranura % 1 ~= 0 or ranura < 1 or ranura > Runas.lugares(p.nivel) then
 		return
 	end
-	local ya = table.find(p.ranuras, jefe)
-	if p.ranuras[ranura] == jefe or (jefe ~= "" and (not p.runas[jefe] or ya)) then
+	local ya = if jefe ~= "" then table.find(p.ranuras, jefe) else nil
+	if p.ranuras[ranura] == jefe or (jefe ~= "" and not p.runas[jefe]) then
 		return
 	end
 	if os.clock() - e.entidad.peleando < Config.PvP.EnCombate then -- como las armas
 		Jugadores.aviso(j, "No puedes cambiar de runa peleando con otro jugador", "mal")
 		return
+	end
+	if ya then
+		p.ranuras[ya] = p.ranuras[ranura]
 	end
 	p.ranuras[ranura] = jefe
 	Jugadores.cambiaronRunas(e)

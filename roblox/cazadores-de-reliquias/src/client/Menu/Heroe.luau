@@ -189,7 +189,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 			local glifos: { ImageLabel } = {}
 			for i, g in { { 14, 44 }, { aw - 34, 70 }, { 16, 118 }, { aw - 36, 26 } } do
 				if aw >= 130 then
-					local p = Kit.pieza(nicho, "Glifo" .. i, g[1], g[2], nil, nil, Kit.TURQUESA)
+					local p = Kit.pieza(nicho, "Glifo" .. ({ 1, 2, 3, 6 })[i], g[1], g[2], nil, nil, Kit.TURQUESA)
 					table.insert(glifos, p)
 				end
 			end
@@ -325,16 +325,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 							nombre = if nivel > 0 then Runas.titulo(jefe, nivel) else runa.nombre,
 							texto = if nivel == 0 then `La suelta: {Config.Enemigos[jefe].nombre}` elseif donde == i then "Puesta · toca para quitarla" elseif donde > 0 then `En el lugar {donde} · {Runas.texto(jefe, nivel)}` else Runas.texto(jefe, nivel),
 							tocar = if nivel == 0 then nil else function()
-								if donde == i then
-									Remotos.Runa:FireServer(i, "") -- la quitas
-								elseif donde > 0 then -- no puede estar en dos lugares: primero sale del otro
-									Remotos.Runa:FireServer(donde, "")
-									task.delay(0.25, function()
-										Remotos.Runa:FireServer(i, jefe)
-									end)
-								else
-									Remotos.Runa:FireServer(i, jefe)
-								end
+								Remotos.Runa:FireServer(i, if donde == i then "" else jefe) -- la quitas, o viene aquí (si estaba en otro lugar, cambian)
 							end,
 						})
 					end

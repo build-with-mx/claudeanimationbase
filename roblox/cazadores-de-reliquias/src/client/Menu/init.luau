@@ -11,12 +11,14 @@ local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Kit = require(script:WaitForChild("Kit"))
 local Datos = require(script:WaitForChild("Datos"))
 local Vista3D = require(script:WaitForChild("Vista3D"))
 local Reliquias = require(script:WaitForChild("Reliquias"))
+local Premio = require(script:WaitForChild("Premio"))
 local num = Datos.num
 
 local yo = Players.LocalPlayer
@@ -84,6 +86,9 @@ local plano = { x = 0, y = 0, w = 812, h = 317, cx = 164, cy = 0, cw = 648 } -- 
 local botonDe: { [string]: TextButton } = {}
 local alCambiar: { () -> () } = {} -- lo de la cabecera que se pone al día con cada atributo
 local ayuda: Frame? = nil
+local premio: { marco: Frame, l: Kit.Limpia, lo: Premio.Lo, sigue: () -> () }? = nil -- el cofre que se está abriendo
+local porAbrir: { Premio.Lo } = {} -- y los que esperan
+local previas: { [string]: number } = {} -- las reliquias que tenías antes del último cambio
 local aviso: Frame? = nil
 local numeroAviso = 0
 
@@ -176,18 +181,45 @@ local function pedirRefresco()
 	end)
 end
 
+-- Algo ocupa el lugar de la página (la ayuda, un cofre que se abre): mientras tanto ella y la placa de su título se esconden, así nada de
+-- abajo se toca ni se elige con la cruceta.
+local function apartar(si: boolean)
+	local p = pagina
+	if p then
+		p.marco.Visible = not si
+	end
+	local placa = raiz and raiz:FindFirstChild("Titulo")
+	if placa and placa:IsA("GuiObject") then
+		placa.Visible = not si
+	end
+end
 local function cerrarAyuda()
 	if ayuda then
 		ayuda:Destroy()
 		ayuda = nil
-		local p = pagina
-		if p then
-			p.marco.Visible = true
-		end
-		local placa = raiz and raiz:FindFirstChild("Titulo")
-		if placa and placa:IsA("GuiObject") then
-			placa.Visible = true
-		end
+		apartar(false)
+	end
+end
+local function quitarPremio()
+	local x = premio
+	if x then
+		premio = nil
+		x.l.tirar()
+		x.marco:Destroy()
+		apartar(false)
+	end
+end
+-- Se fue sin ver qué salió (cerró el menú o cambió de pestaña): sale la tarjeta de siempre, al cerrar el menú.
+local function soltarPremios()
+	local faltan = porAbrir
+	porAbrir = {}
+	if premio and not premio.lo.visto then
+		table.insert(faltan, 1, premio.lo)
+	end
+	quitarPremio()
+	for _, lo in faltan do
+		Interfaz.botin(lo.clave, lo.repetida, "Cofre comprado")
+		lo.alAbrir()
 	end
 end
 local ir: (a: string, dato: any?) -> ()
@@ -197,6 +229,7 @@ local function abrirPagina(dato: any?)
 		return
 	end
 	cerrarAyuda()
+	soltarPremios()
 	local vieja = pagina
 	if vieja then
 		vieja.l.tirar()
@@ -269,25 +302,17 @@ end
 -- La ayuda de la pestaña: lo que antes eran párrafos fijos ahora sale con el botón «?».
 local function abrirAyuda()
 	local r = raiz
-	if ayuda or not r then
+	if ayuda or premio or not r then
 		cerrarAyuda()
 		return
 	end
 	local lineas = PESTANAS[pestana].ayuda()
-	-- Ocupa el lugar de la página (que se esconde mientras tanto: así nada de abajo se toca ni se elige con la cruceta).
 	local w, h = plano.w - 66, plano.h
 	local f = Kit.caja(r, plano.x + 66, plano.y, w, h)
 	f.Name = "Ayuda"
 	f.ZIndex = 30
 	ayuda = f
-	local p = pagina
-	if p then
-		p.marco.Visible = false
-	end
-	local placa = r:FindFirstChild("Titulo") -- la placa del título quedaría a medias bajo el papel
-	if placa and placa:IsA("GuiObject") then
-		placa.Visible = false
-	end
+	apartar(true)
 	Kit.pieza(f, "Pergamino", 0, 0, w, h)
 	local alto = 14
 	for _, t in lineas do
@@ -297,7 +322,7 @@ local function abrirAyuda()
 	local y = 0
 	for _, t in lineas do
 		local n = Kit.renglones(t, w - 66, 18)
-		Kit.pieza(lista, "Glifo4", 0, y + 1, 18, 18, Kit.CAFE)
+		Kit.pieza(lista, "Glifo3", 0, y + 1, 18, 18, Kit.CAFE)
 		Kit.texto(lista, t, 24, y, w - 66, n * 20, 18, Kit.CAFE, nil, true)
 		y += n * 20 + 7
 	end
@@ -314,6 +339,35 @@ local function abrirAyuda()
 	end
 end
 
+-- El siguiente cofre comprado, en el lugar de la página.
+local function abrirPremio()
+	local r, lo = raiz, table.remove(porAbrir, 1)
+	if not r or not lo then
+		return
+	end
+	cerrarAyuda()
+	quitarPremio()
+	local w, h = plano.w - 66, plano.h
+	local marco = Kit.caja(r, plano.x + 66, plano.y, w, h)
+	marco.Name = "Premio"
+	marco.ZIndex = 30
+	local l = Kit.limpia()
+	apartar(true)
+	local sigue = Premio.pintar(l, marco, w, h, lo, function(familia)
+		quitarPremio()
+		ir("Reliquias", familia)
+	end, function()
+		quitarPremio()
+		if porAbrir[1] then
+			abrirPremio()
+		elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			local otra = r:FindFirstChild("Comprar_CofreComun", true)
+			GuiService.SelectedObject = if otra and otra:IsA("GuiObject") then otra else botonDe[pestana]
+		end
+	end)
+	premio = { marco = marco, l = l, lo = lo, sigue = sigue }
+end
+
 -- Un aviso corto del servidor («Te faltan monedas», «Poder unido»): sale abajo, sobre el menú.
 local COLOR_AVISO: { [string]: Color3 } = { bien = Kit.VERDE, mal = Kit.ROJO, nivel = Kit.ORO }
 local function avisar(t: string, tipo: string): boolean
@@ -324,6 +378,7 @@ local function avisar(t: string, tipo: string): boolean
 	if aviso then
 		aviso:Destroy()
 	end
+	t = Kit.sinEmoji(t)
 	numeroAviso += 1
 	local este = numeroAviso
 	local w = math.min(plano.w - 100, 40 + (utf8.len(t) or #t) * 8.4)
@@ -440,6 +495,7 @@ local function abrirPuertas(r: Frame)
 	end
 end
 local function armar(dato: any?)
+	soltarPremios()
 	local viejo = raiz
 	if viejo then
 		local p = pagina
@@ -479,6 +535,7 @@ function Menu.cerrar()
 		return
 	end
 	abierto = false
+	soltarPremios()
 	local p = pagina
 	if p then
 		p.l.tirar()
@@ -601,6 +658,8 @@ end
 function Menu.alternar()
 	if abierto and ayuda then
 		cerrarAyuda() -- con mando, B cierra primero la ayuda
+	elseif abierto and premio then
+		premio.sigue()
 	elseif abierto then
 		Menu.cerrar()
 	else
@@ -608,12 +667,25 @@ function Menu.alternar()
 	end
 end
 function Menu.inventario(nuevas: { [string]: number }, piezas: { string })
+	previas = Datos.reliquias
 	Datos.reliquias = nuevas
 	table.clear(Datos.equipo)
 	for _, id in piezas do
 		Datos.equipo[id] = true
 	end
 	pedirRefresco()
+end
+-- Lo que salió de un cofre comprado: si el menú está abierto, el cofre se abre aquí mismo (y dice que sí). `alAbrir`: cuando ya se ve.
+function Menu.premio(clave: string, repetida: boolean, alAbrir: () -> ()): boolean
+	local familia = Botin.leer(clave)
+	if not abierto or not raiz or not familia then
+		return false
+	end
+	table.insert(porAbrir, { clave = clave, repetida = repetida, antes = previas[familia], alAbrir = alAbrir, visto = false })
+	if not premio then
+		abrirPremio()
+	end
+	return true
 end
 
 return Menu

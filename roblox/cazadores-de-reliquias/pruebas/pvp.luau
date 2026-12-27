@@ -137,7 +137,8 @@ revisar("En el refugio sí compra", ea.partida.monedas == 9749 or ea.partida.mon
 -- después de una derrota empiezas limpio, y lo que ya terminó no se cobra
 local Config = M.modulo("ReplicatedStorage/Compartido/Config")
 local function golpe(de, para, dano) M.lanzarEn("servidor", function() Combate.golpear(de.entidad, para.entidad, dano, { familia = "Espada", rareza = 1, fuerza = 1 }) end) end
-local function solos() eb.victimas, ea.victimas = {}, {} eb.partida.monedas, ea.partida.monedas = 1000, 1000 eb.partida.victorias, ea.partida.victorias = 0, 0 end
+Config.PvP.RepetirVictima = 0 -- aquí cada victoria cuenta como la primera
+local function solos() eb.partida.monedas, ea.partida.monedas = 1000, 1000 eb.partida.victorias, ea.partida.victorias = 0, 0 end
 M.avanzar(11) juntar(-40, 165) solos()
 golpe(eb, ea, 10) golpe(ea, eb, 5000) M.avanzar(1) -- se pegan los dos; gana Ana
 local cobro = ea.partida.monedas

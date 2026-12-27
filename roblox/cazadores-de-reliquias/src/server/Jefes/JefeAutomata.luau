@@ -383,7 +383,7 @@ end
 
 -- ===== Imán de chatarra ===== : alza la garra abierta y jala a todos hacia él mientras le llega chatarra volando. A quien
 -- lo tapa una columna no lo jala. Termina con el garrazo, y la garra se le atora.
-local ALZA_GARRA, JALA, TIRON, CADA = 1.2, 2.2, 15, 0.25
+local ALZA_GARRA, JALA, TIRON, CADA = 1.2, 2.2, 15, 0.5 -- entre tirón y tirón se puede caminar (y dos muy juntos contarían como uno)
 local function iman(m: Enemigo, pos: Vector3, ahora: number)
 	encara(m, pos, 40)
 	anunciar(m, "iman", ALZA_GARRA, { jala = JALA })

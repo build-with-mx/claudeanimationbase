@@ -26,6 +26,7 @@ local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Letreros = require(script.Parent:WaitForChild("Letreros"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
+local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
@@ -599,6 +600,7 @@ local function alTocar(b: GuiButton, fn: () -> ())
 end
 
 local atacando = false -- mientras se mantiene el golpe básico
+local sostienen: { [any]: boolean } = {} -- quiénes lo mantienen: el clic, el gatillo o cada dedo quieto. Soltar uno no suelta a los demás
 -- Si aprietas un ataque un instante antes de que se pueda, sale en cuanto se puede: ese toque no se pierde.
 local enFila: { i: number, cuando: number }? = nil
 local function pulsar(i: number)
@@ -617,19 +619,34 @@ local function pulsar(i: number)
 		usar(i)
 	end
 end
-local function golpear()
+local function golpear(con: any)
 	if escribiendo() or Menu.abierto() or GuiService.MenuIsOpen or ((sobreBoton() or Letreros.encima()) and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) then
 		return
 	end
+	sostienen[con] = true
 	atacando = true
 	pulsar(1)
 end
-local function dejarDeGolpear()
+local function dejarDeGolpear(con: any)
+	sostienen[con] = nil
+	atacando = next(sostienen) ~= nil
+end
+local function yaNoGolpea()
+	table.clear(sostienen)
 	atacando = false
 end
-basico.Pressed:Connect(golpear)
-basico.Released:Connect(dejarDeGolpear)
-UserInputService.WindowFocusReleased:Connect(dejarDeGolpear) -- si cambias de ventana sin soltar el botón
+type Toque = { desde: Vector3, hora: number, palanca: boolean, movio: boolean, repite: boolean }
+local toques: { [InputObject]: Toque } = {}
+basico.Pressed:Connect(function()
+	golpear(basico)
+end)
+basico.Released:Connect(function()
+	dejarDeGolpear(basico)
+end)
+UserInputService.WindowFocusReleased:Connect(function() -- si cambias de ventana sin soltar el botón o levantar el dedo
+	table.clear(toques)
+	yaNoGolpea()
+end)
 for k, a in ataques do
 	local function atacar()
 		if not escribiendo() and not Menu.abierto() then
@@ -646,8 +663,6 @@ end
 -- Si tocas a un rival, el golpe va para él; si no, para el más conveniente.
 -- La esquina de abajo a la izquierda es la palanca para caminar: ahí sólo cuentan los toques cortos.
 local TOQUE_LARGO, TOQUE_MUEVE = 0.2, 14 -- segundos para que empiece a repetir, y píxeles con los que ya es arrastrar
-type Toque = { desde: Vector3, hora: number, palanca: boolean, movio: boolean, repite: boolean }
-local toques: { [InputObject]: Toque } = {}
 local function enPalanca(p: Vector3): boolean
 	local g = (yo:WaitForChild("PlayerGui") :: Instance):FindFirstChild("TouchGui")
 	local m = if g then g:FindFirstChild("DynamicThumbstickFrame", true) else nil
@@ -675,7 +690,7 @@ local function seguirToques()
 		if not t.movio and not t.palanca and not t.repite and os.clock() - t.hora >= TOQUE_LARGO then
 			t.repite = true
 			tocarRival(t.desde)
-			golpear()
+			golpear(x)
 		end
 	end
 end
@@ -692,12 +707,12 @@ UserInputService.InputEnded:Connect(function(x, procesado)
 	seguirToques()
 	toques[x] = nil
 	if t.repite then
-		dejarDeGolpear()
+		dejarDeGolpear(x)
 	elseif not t.movio and not procesado and os.clock() - t.hora < 0.45 then
 		testigo.toques += 1
 		tocarRival(t.desde)
-		golpear()
-		dejarDeGolpear()
+		golpear(x)
+		dejarDeGolpear(x)
 	end
 end)
 cambio.Pressed:Connect(function()
@@ -707,7 +722,7 @@ cambio.Pressed:Connect(function()
 	end
 end)
 local function rodar()
-	if not escribiendo() then
+	if not escribiendo() and not Menu.abierto() then
 		Interfaz.apretar(0)
 		esquivar()
 	end
@@ -812,7 +827,7 @@ local function empezarJalon(id: string)
 	local agarre = Visuales.agarre(piedra)
 	subirse(piedra)
 	tirando = { id = id, piedra = piedra, agarre = agarre, color = Habilidades.Familias[id].color }
-	atacando = false
+	yaNoGolpea()
 	jalar.Enabled = true
 	pantallaLimpia(true)
 	Interfaz.acciones.Visible = false
@@ -840,12 +855,12 @@ UserInputService.InputBegan:Connect(function(x, procesado)
 	if tirando and (x.KeyCode == K.ButtonR2 or (x.UserInputType == Enum.UserInputType.Touch and not procesado)) then
 		darJalon()
 	elseif x.KeyCode == K.ButtonR2 then
-		golpear()
+		golpear(K.ButtonR2)
 	end
 end)
 UserInputService.InputEnded:Connect(function(x)
 	if x.KeyCode == K.ButtonR2 then
-		dejarDeGolpear()
+		dejarDeGolpear(K.ButtonR2)
 	end
 end)
 local function rendir()
@@ -1189,6 +1204,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 	sacar = function(d)
 		local propio = d.quien == yo.UserId
 		if propio then
+			Menu.cerrar() -- si lo abrió al vencerla, taparía toda la escena
 			terminarJalon()
 			Visuales.quitarPiedra(d.familia)
 			pantallaLimpia(true)
@@ -1335,11 +1351,17 @@ Remotos.Inventario.OnClientEvent:Connect(function(reliquias: { [string]: number 
 	Visuales.inventario(reliquias)
 end)
 Remotos.Botin.OnClientEvent:Connect(function(clave: string, repetida: boolean, origen: string)
-	Interfaz.botin(clave, repetida, origen)
 	local familia, rareza = Botin.leer(clave)
-	if string.find(clave, "^runa|") or (familia and rareza >= 4 and not repetida) then
-		Musica.tonada("Reliquia")
+	local function celebra()
+		if string.find(clave, "^runa|") or (familia and rareza >= 4 and not repetida) then
+			Musica.tonada("Reliquia")
+		end
 	end
+	if origen == "Cofre comprado" and Menu.premio(clave, repetida, celebra) then
+		return -- con el menú abierto, el cofre se abre ahí
+	end
+	Interfaz.botin(clave, repetida, origen)
+	celebra()
 end)
 Remotos.Ronda.OnClientEvent:Connect(Interfaz.ronda)
 Remotos.Impulso.OnClientEvent:Connect(impulso)
@@ -1414,8 +1436,12 @@ local function marcar()
 	local _, familia, rareza = Mano.enUso(yo)
 	local libre = r ~= nil and familia ~= nil and not Menu.abierto() and not Cine.dirigiendo() and tirando == nil and Interfaz.enMano() ~= "objeto"
 	local rival: Rival? = nil
-	if r and familia and libre and UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then
+	if r and familia and libre then
 		rival = rivalCercano(r, golpeBasico(familia, rareza).alcance + Config.Golpe.Paso)
+	end
+	Despeje.rival(if rival then rival.pieza else nil) -- que no te lo tape una planta
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		rival = nil
 	end
 	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
 	ensena = nil
@@ -1438,7 +1464,8 @@ RunService.PreRender:Connect(function()
 	end
 	Interfaz.pistaDeGolpe(ensena)
 	if (atacando or enFila) and (Menu.abierto() or escribiendo()) then
-		atacando, enFila = false, nil -- el chat se traga el aviso de que soltaste la tecla
+		yaNoGolpea() -- el chat se traga el aviso de que soltaste la tecla
+		enFila = nil
 	end
 	local q = enFila
 	if q then
@@ -1471,6 +1498,12 @@ local encuadres = 0
 local function encuadrar(conJefe: boolean)
 	encuadres += 1
 	local este = encuadres
+	while Cine.dirigiendo() do -- a media escena la cámara no está donde tú la dejaste
+		task.wait()
+		if este ~= encuadres then
+			return
+		end
+	end
 	local cam = workspace.CurrentCamera
 	local d = if cam then (cam.CFrame.Position - cam.Focus.Position).Magnitude else 0
 	local antes = antesDelJefe

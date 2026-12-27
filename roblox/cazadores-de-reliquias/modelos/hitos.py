@@ -1091,7 +1091,7 @@ def templo_muro():
     P.tono(P.rect(-36, 14, 36, 42) & (P.d == L.cz - 15) & P.mats(*PIEDRA), -1.1)
     for i, cx in enumerate((-28, -14, 0, 14, 28)):
         ojos = P.rect(cx - 2, 32, cx - 1, 34) | P.rect(cx + 1, 32, cx + 2, 34)
-        nucleo = P.rect(cx - 1, 25, cx + 1, 29) | P.rect(cx - 2, 26, cx + 2, 28)
+        nucleo = P.rect(cx - 2, 25, cx + 2, 29)
         if i == 2:
             P.luz(G, ojos | nucleo, mat=OROL, surco=0)
         else:

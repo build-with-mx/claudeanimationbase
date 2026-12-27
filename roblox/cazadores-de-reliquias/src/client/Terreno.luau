@@ -1,7 +1,7 @@
 --!strict
--- Lo que viste a los dos terrenos de Compartido/Relieve (la selva y la zona roja): la orilla de cada escalón, las plantas, las losas de los
--- senderos y las copas que se hacen a un lado. Los bloques que chocan los levanta el servidor (server/Terreno); cada terreno dice aquí con
--- qué piezas se viste (Selva y Roja). Paisaje les presta sus manos: `poner` una pieza y dejar algo para `luego`.
+-- Lo que viste a los dos terrenos de Compartido/Relieve (la selva y la zona roja): la orilla de cada escalón, las plantas y las losas de
+-- los senderos. Los bloques que chocan los levanta el servidor (server/Terreno); cada terreno dice aquí con qué piezas se viste (Selva y
+-- Roja). Paisaje les presta sus manos: `poner` una pieza y dejar algo para `luego`.
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
@@ -132,51 +132,6 @@ function Terreno.senderos(t: Relieve.Terreno, que: string, poner: Poner, luego: 
 		luego(function()
 			poner(que, CFrame.new(h[1], Relieve.piso(h[1], h[2]) - 0.1, h[2]) * CFrame.Angles(0, math.rad(h[3]), 0), UNO, nil, nil, true)
 		end)
-	end
-end
-
--- ===== Copas que no estorban =====
--- Si las hojas quedan entre la cámara y tú, se vuelven casi transparentes hasta que dejan de taparte.
-local FOLLAJE: { [string]: number } = { ArbolA = 0.42, ArbolB = 0.45, ArbolC = 0.35, Palmera = 0.6, Platanera = 0.3, Bambu = 0, MataB = 0, ArbolBrasa = 0.4 } -- desde qué parte de su alto
-type Copa = { p: BasePart, centro: Vector3, radio: number, medio: number, velo: number }
-local copas: { Copa } = {}
-function Terreno.copa(que: string, partes: { BasePart })
-	local desde = FOLLAJE[que]
-	for _, p in if desde then partes else {} do
-		local alto = p.Size.Y
-		table.insert(copas, { p = p, centro = p.Position + V(0, alto * (desde :: number) / 2, 0), radio = math.max(p.Size.X, p.Size.Z) / 2, medio = alto * (1 - (desde :: number)) / 2, velo = 0 })
-	end
-end
-local mirado = 0
--- `r`: tu cuerpo.
-function Terreno.despejar(yo: Vector3?, dt: number)
-	mirado += dt
-	if mirado < 0.08 then
-		return
-	end
-	local paso = math.min(1, mirado * 7)
-	mirado = 0
-	local cam = workspace.CurrentCamera
-	if not cam or not yo then
-		return
-	end
-	local ojo = cam.CFrame.Position
-	local va = yo + V(0, 1.5, 0) - ojo
-	local largo = math.max(0.01, va:Dot(va))
-	for _, x in copas do
-		local meta = 0
-		local lejos = x.centro - ojo
-		if math.abs(lejos.X) < x.radio + 26 and math.abs(lejos.Z) < x.radio + 26 then
-			-- el punto de la línea cámara–tú que más se le acerca
-			local p = ojo + va * math.clamp(lejos:Dot(va) / largo, 0, 1) - x.centro
-			if math.abs(p.Y) < x.medio + 1.5 and p.X * p.X + p.Z * p.Z < (x.radio * 0.95) ^ 2 then
-				meta = 0.82
-			end
-		end
-		if x.velo ~= meta then
-			x.velo = if math.abs(x.velo - meta) < 0.03 then meta else x.velo + (meta - x.velo) * paso
-			x.p.LocalTransparencyModifier = x.velo
-		end
 	end
 end
 

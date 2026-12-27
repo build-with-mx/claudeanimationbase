@@ -1397,7 +1397,7 @@ def _(L):
     L.p(casco & elip(12, 10, 7, 5), 'arenisca', 2)
     L.p(poli((7, 16), (14, 17), (14, 20), (8, 20)) | poli((24, 16), (17, 17), (17, 20), (23, 20)), 'negro', 0)
     L.p(rect(3, 12, 28, 14), 'oro', 'b', cont=True)
-    L.p(rect(14, 2, 17, 24), 'oro', 'b', cont=True)
+    L.p(rect(14, 2, 17, 11), 'oro', 'b', cont=True)        # la cresta acaba en la banda: si bajara por la nariz dibujaría una cruz
     L.p(poli((15.5, 5), (18.5, 8.5), (15.5, 12), (12.5, 8.5)), 'turq', 2, cont=True)
     L.px([(15, 8), (15, 7)], '#ffffff')
     L.p(rect(6, 5, 10, 6) | rect(21, 6, 24, 7), 'verde', 2, cont=True)
@@ -1434,7 +1434,6 @@ def _(L):
     L.p(rect(10, 10, 20, 20), 'turq', 0)
     L.p(greca_m(12, 12, 1), 'turq', 2)
     L.p(aro(15, 15, 6.5, 6.5, 1) | rect(10, 10, 20, 10) | rect(10, 20, 20, 20) | rect(10, 10, 10, 20) | rect(20, 10, 20, 20), 'turq', 2)
-    L.p(rect(13, 23, 17, 24) | rect(15, 22, 15, 25), 'turq', 2)
 
 # ================================================================== JEFES
 @icono('JefePiedra')         # cubo guardián con núcleo dorado
@@ -1644,10 +1643,30 @@ def _(L):
 
 @icono('RunaFaraon')         # escarabajo
 def _(L):
-    s = elip(15.5, 17, 4.6, 5.6) | elip(15.5, 10.5, 2.8, 2.2) | rect(14, 7, 17, 8)
-    for y, dx in ((13, 4), (17, 5), (21, 4)):
-        s |= trazo([(11.5, y), (11.5 - dx, y - 1 + (y - 17) * 0.5)], 1.5) | trazo([(19.5, y), (19.5 + dx, y - 1 + (y - 17) * 0.5)], 1.5)
-    s &= ~rect(15, 14, 16, 22) & ~rect(11, 13, 20, 13)
+    # visto desde arriba: cabeza, tórax, las dos alas cerradas y seis patas
+    dib = """
+.#..............#.
+.##....####....##.
+..##.########.##..
+...#.########.#...
+......######......
+..##.########.##..
+.##.##########.##.
+....##########....
+..................
+.##.####..####.##.
+..#.####..####.#..
+...#####..#####...
+...#####..#####...
+...#####..#####...
+..#.####..####.#..
+.##..###..###..##.
+.#....##..##....#.
+..................""".split()
+    s = vacio()
+    for j, fila in enumerate(dib):
+        for i, q in enumerate(fila):
+            s[7 + j, 7 + i] = q == '#'
     loseta(L, s, ['2a6a1e', '6cc83c', 'b4f478', 'f0ffc8'])
 
 @icono('RunaAutomata')       # engranaje
@@ -1791,8 +1810,10 @@ def _(L):
     L.p(rect(4, 3, 26, 26), 'rojo', 'b', cont=True)
     L.p(rect(4, 3, 7, 26), 'rojo', 0)
     L.p(rect(4, 5, 7, 6) | rect(4, 22, 7, 23), 'oro', 2)
-    L.p(aro(16.5, 14, 6, 6, 1.6), 'oro', 2)
-    L.p(estrella(16.5, 14, 4, 1.4), 'oro', 3)
+    L.p(poli((16.5, 7), (22.5, 14), (16.5, 21), (10.5, 14)), 'oro', 'b', cont=True)      # una gema en la pasta (ni aros con rayos ni cruces)
+    L.p(poli((16.5, 10), (20, 14), (16.5, 18), (13, 14)), 'turq', 2)
+    L.p(poli((16.5, 10), (20, 14), (16.5, 14)), 'turq', 3)
+    L.p(poli((13, 14), (16.5, 14), (16.5, 18)), 'turq', 1)
     for x, y in ((10, 5), (24, 5), (10, 24), (24, 24)):
         L.px([(x, y)], 'oro', 2)
 

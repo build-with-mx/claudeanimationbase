@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Canciones = require(Compartido:WaitForChild("Canciones"))
+local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
 
@@ -62,7 +63,7 @@ local function plantas(kit: string, poner: Poner, luego: Luego)
 		luego(function()
 			local y = if m.que == "Nenufar" then Relieve.AGUA + 0.05 elseif m.que == "PiedraRio" then Relieve.AGUA - 0.9 else Relieve.piso(m.x, m.z) + PISO
 			local alta = m.que == "Platanera" or m.que == "Bambu" -- sólo las altas hacen sombra
-			Terreno.copa(m.que, poner(m.que, CFrame.new(m.x, y, m.z) * CFrame.Angles(0, math.rad(m.giro), 0), UNO * m.talla, nil, nil, not alta))
+			Despeje.hojas(m.que, poner(m.que, CFrame.new(m.x, y, m.z) * CFrame.Angles(0, math.rad(m.giro), 0), UNO * m.talla, nil, nil, not alta))
 		end)
 	end
 end

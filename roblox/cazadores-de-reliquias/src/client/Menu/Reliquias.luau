@@ -440,7 +440,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				local falta = Datos.faltaParaEvolucionar(e)
 				local b = Kit.boton(f, if falta then "Apagado" else "Oro", 16, by, sw - 32, 50, function()
 					desde = rareza
-					Remotos.Evolucionar:FireServer(e)
+					Remotos.Evolucionar:FireServer(e, rareza)
 				end)
 				b.Name = "Principal"
 				Kit.rotulo(b, if rareza + 1 == Botin.FINAL then "FORMA FINAL" else "EVOLUCIONAR", if falta then Kit.CLARO else Kit.TINTA)
@@ -470,7 +470,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				local falta = Datos.faltaParaDespertar(e, i)
 				local b = Kit.boton(f, if falta then "Apagado" else "Oro", 16, by, sw - 32, 50, function()
 					desde = rework
-					Remotos.Mejorar:FireServer(e, i)
+					Remotos.Mejorar:FireServer(e, i, rework)
 				end)
 				b.Name = "Principal"
 				Kit.rotulo(b, "DESPERTAR", if falta then Kit.CLARO else Kit.TINTA)

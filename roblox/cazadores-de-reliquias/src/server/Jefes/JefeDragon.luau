@@ -589,6 +589,13 @@ local function dormir(c: Campana, segundos: number)
 		end
 	end)
 end
+local function despertarlas()
+	sordo = 0
+	for _, c in campanas do
+		c.duerme = 0
+		c.p:SetAttribute("Dormida", nil)
+	end
+end
 local function tocar(c: Campana, a: Entidad)
 	local ahora = os.clock()
 	if ahora - c.sono < 0.6 then
@@ -608,7 +615,11 @@ local function tocar(c: Campana, a: Entidad)
 	end
 	local el: Enemigo = m
 	luego(el, LLEGA, function()
-		tumbar(el, ATURDE, "aturdido")
+		if os.clock() < el.entidad.invulnerable then -- justo empezó a transformarse: no la oye (y no se gasta)
+			despertarlas()
+		else
+			tumbar(el, ATURDE, "aturdido")
+		end
 	end)
 end
 local function buscarCampanas(m: Enemigo)
@@ -821,11 +832,8 @@ local Plan: Tacticas.Plan = {
 		limpiar(m)
 		m.raiz:SetAttribute("Despierto", nil)
 		m.entidad.cuerpo = nil
-		sordo = 0
-		for _, c in campanas do
-			c.duerme = 0
-			c.p:SetAttribute("Dormida", nil)
-		end
+		suyo = nil -- dormido no las oye
+		despertarlas()
 	end,
 }
 return Plan
