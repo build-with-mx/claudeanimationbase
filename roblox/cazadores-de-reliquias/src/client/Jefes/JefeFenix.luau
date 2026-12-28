@@ -2345,6 +2345,10 @@ end
 
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 5, sinCuerpo = { [3] = true },
+	empezada = function(j: Jefe)
+		local e: Suyo = j.propio
+		e.despierto = true
+	end,
 	estampas = { LUMBRE = "Fuego", CELESTE = "Celeste", PELIGRO = "Fuego" },
 	usa = { kits = { "PoderFenix", "PoderFuego", "PoderAlas" }, dibujos = { "FxSelloFenix", "FxLlamarada", "FxPluma", "FxCintaLlama", "FxCintaHaz", "FxCuadritos", "FxCintaOla" } },
 }

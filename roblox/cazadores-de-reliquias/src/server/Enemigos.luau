@@ -63,10 +63,14 @@ local function repartir(m: Enemigo, nivelJefe: number)
 			dano += vida
 		end
 		local e = Jugadores.estado(j)
-		if j.Parent and e and dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio then
+		if not j.Parent or not e then
+			continue
+		elseif dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio then
 			local sobrado = e.partida.nivel > nivelJefe + Config.Jefe.NivelDeMas
 			table.insert(peleadores, { jugador = j, usos = usos, dano = dano, sobrado = sobrado })
 			total += dano
+		else -- que sepa por qué no le tocó nada
+			Jugadores.aviso(j, `Sin premio esta vez · Hay que quitarle al jefe al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida`, "nivel")
 		end
 	end
 	table.sort(peleadores, function(a: Peleador, b: Peleador)
@@ -148,6 +152,7 @@ local function morir(m: Enemigo, familia: string?)
 	end
 	local espera = { casa = m.casa }
 	jefesPorVolver[m.tipo] = espera
+	carpeta:SetAttribute("Vuelve_" .. m.tipo, workspace:GetServerTimeNow() + m.info.reaparece) -- para decirle a quien llegue cuánto falta
 	task.delay(m.info.reaparece, function()
 		if jefesPorVolver[m.tipo] == espera then -- si lo despertaron antes y volvió a caer, la que cuenta es la espera nueva
 			Enemigos.despertar(m.tipo)
@@ -228,6 +233,9 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	} :: Enemigo
 	raiz.CFrame = CFrame.lookAlong(casa + Vector3.new(0, info.altura / 2, 0), m.mira)
 	raiz.Parent = carpeta
+	if info.jefe then
+		carpeta:SetAttribute("Vuelve_" .. tipo, nil)
+	end
 	table.insert(lista, m)
 	return m
 end
@@ -261,7 +269,8 @@ local function trepado(m: Enemigo, j: Player, pos: Vector3, alto: number, dt: nu
 end
 
 local function vigilarArena(m: Enemigo, dt: number, ahora: number)
-	local hay, peleadores = false, 0
+	local hay, suma, mayor = false, 0, 0
+	local pide = if m.info.jefe then m.info.jefe.nivel else 1
 	local dormia = next(m.vistos) == nil
 	local cerro, estrena = Cortinas.vigilar(m, dt)
 	if cerro then -- se acaba de cerrar su entrada: ahora sí empieza la pelea
@@ -282,7 +291,12 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 				end
 			end
 			hay = true
-			peleadores += if m.entidad.usos[j] then 1 else 0
+			local pelea = if m.entidad.usos[j] then Jugadores.estado(j) else nil
+			if pelea then -- cuánto pesa cada quien que ya le pegó: 1 con el nivel que pide el jefe, y menos mientras más le falte
+				local peso = math.min(1, pelea.partida.nivel / pide)
+				suma += peso
+				mayor = math.max(mayor, peso)
+			end
 			if cerrada and not m.vistos[j] then
 				m.vistos[j] = true
 				local jefe = m.info.jefe
@@ -299,12 +313,14 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		if alerta then
 			alerta(m, ahora)
 		end
+		m.raiz:SetAttribute("Despierto", true) -- quien llegue a media pelea ya no lo encuentra dormido
 		m.ocupado += m.respiro or 0
 		m.respiro = 0
 	end
-	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida; si se va, la pierde. La fracción que le queda no cambia.
+	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida según su nivel: venir a ayudar nunca le estorba a quien ayudas.
+	-- Si se va, la pierde. La fracción que le queda no cambia.
 	if hay then
-		local vidaMax = math.floor(m.info.vida * (1 + math.max(0, peleadores - 1) * Config.Jefe.VidaPorJugadorExtra) + 0.5)
+		local vidaMax = math.floor(m.info.vida * (1 + (suma - mayor) * Config.Jefe.VidaPorJugadorExtra) + 0.5)
 		if vidaMax ~= m.vidaMax then
 			m.vida *= vidaMax / m.vidaMax
 			m.vidaMax = vidaMax
@@ -332,6 +348,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
 		m.raiz:SetAttribute("Fase", 1)
+		m.raiz:SetAttribute("Despierto", nil)
 		acomodar(m.tipo, true)
 		m.vidaMax = m.info.vida
 		m.vida = m.vidaMax

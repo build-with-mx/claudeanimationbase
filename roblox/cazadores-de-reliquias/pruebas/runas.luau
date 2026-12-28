@@ -162,8 +162,13 @@ alaArena(todos, "JefePiedra")
 for _, j in todos do quitar(j, "JefePiedra", 1) end
 M.avanzar(1)
 local vida = M.workspace.Enemigos.JefePiedra:GetAttribute("VidaMax")
-local esperada = math.floor(Config.Enemigos.JefePiedra.vida * (1 + Config.Jefe.VidaPorJugadorExtra * 3) + 0.5)
-revisar("Con cuatro peleando el jefe aguanta más", vida == esperada and vida > Config.Enemigos.JefePiedra.vida * 2, `{vida}, y debían ser {esperada}`)
+local suma, mayor = 0, 0 -- cada quien cuenta según su nivel; el que más, es para quien están hechos los números del jefe
+for _, j in todos do
+	local peso = math.min(1, J.estado(j).partida.nivel / Config.Enemigos.JefePiedra.jefe.nivel)
+	suma, mayor = suma + peso, math.max(mayor, peso)
+end
+local esperada = math.floor(Config.Enemigos.JefePiedra.vida * (1 + Config.Jefe.VidaPorJugadorExtra * (suma - mayor)) + 0.5)
+revisar("Con cuatro peleando el jefe aguanta más", vida == esperada and vida > Config.Enemigos.JefePiedra.vida, `{vida}, y debían ser {esperada}`)
 local monedasDani, objetosAntes = J.estado(dani).partida.monedas, {}
 for _, j in todos do objetosAntes[j] = objetos(j) end
 quitar(beto, "JefePiedra", math.floor(vida * 0.3))

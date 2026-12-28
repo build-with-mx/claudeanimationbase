@@ -86,7 +86,7 @@ function Viajes.iniciar(mapa: Mapa.Datos)
 			else
 				Viajes.cruzar(j, p.entra, p.llegada, c.por)
 			end
-		end)
+		end):SetAttribute("Jefe", c.jefe) -- si está vencido, el letrero dice cuánto falta para que regrese
 		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, c.a or "Las ruinas", "Secretos", function(j)
 			Viajes.cruzar(j, p.sale, p.vuelta, c.por)
 		end))

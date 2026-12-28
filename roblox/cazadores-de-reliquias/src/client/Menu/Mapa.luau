@@ -12,6 +12,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
+local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 local Rastro = require(script.Parent.Parent:WaitForChild("Rastro"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
@@ -364,7 +365,16 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		elseif jefe then Kit.sinEmoji(jefe.zona.nombre)
 		elseif info then `{s.cuantos} de estos: {string.lower(info.nombre)}`
 		elseif s.roja then "Zona roja" else "En el refugio"
-	Kit.texto(f, lema, 12, 32, dentro, 17, 15, Kit.TENUE, "centro")
+	local debajo = Kit.texto(f, lema, 12, 32, dentro, 17, 15, Kit.TENUE, "centro")
+	if jefe and s.tipo and sabido then -- si alguien lo acaba de vencer, en vez del nombre del lugar va cuánto le falta para regresar
+		local tipo = s.tipo
+		debajo.Name = "Vuelve"
+		l.cada(function()
+			local falta = Interfaz.vuelve(tipo)
+			debajo.Text = if falta then `Vuelve en {Interfaz.reloj(falta)}` else lema
+			debajo.TextColor3 = if falta then Kit.ORO_CLARO else Kit.TENUE
+		end)
+	end
 
 	-- la postal: ese pedazo del mapa, al doble
 	local q = LaminaMapa.Lugares[s.id]

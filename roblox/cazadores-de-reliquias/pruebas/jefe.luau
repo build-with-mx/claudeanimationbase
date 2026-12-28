@@ -31,6 +31,11 @@ revisar("Quien sólo entra a mirar no lo hace más fuerte", jefe():GetAttribute(
 golpear(uno, 5) golpear(equipo[2], VIDA / 2) M.avanzar(0.3)
 local parte = jefe():GetAttribute("Vida") / jefe():GetAttribute("VidaMax")
 revisar("Con dos peleando tiene más vida, y le queda la misma parte", DE_DOS > VIDA * 1.5 and jefe():GetAttribute("VidaMax") == DE_DOS and parte < 0.6 and parte > 0.4, `{jefe():GetAttribute("Vida")} de {jefe():GetAttribute("VidaMax")}`)
+local suyo = J.estado(equipo[2]).partida
+suyo.nivel = 1 M.avanzar(0.2)
+local conNuevo = jefe():GetAttribute("VidaMax")
+suyo.nivel = 8 M.avanzar(0.2)
+revisar("Un amigo al que le falta nivel le suma mucho menos", conNuevo == math.floor(VIDA * (1 + Config.Jefe.VidaPorJugadorExtra / Config.Enemigos.JefePiedra.jefe.nivel) + 0.5) and jefe():GetAttribute("VidaMax") == DE_DOS, `{conNuevo} en vez de {DE_DOS}`)
 teletransportar(equipo[2], 0, 20) M.avanzar(0.6)
 local quedo = jefe():GetAttribute("Vida") / jefe():GetAttribute("VidaMax")
 revisar("Si uno se va, pierde esa vida extra", jefe():GetAttribute("VidaMax") == VIDA and math.abs(quedo - parte) < 0.05, `{jefe():GetAttribute("Vida")} de {jefe():GetAttribute("VidaMax")}`)
@@ -82,4 +87,18 @@ local vuelto = jefe():GetAttribute("Vida")
 revisar("Si nadie vuelve a su arena, se va recuperando", vuelto > herido + VIDA * 0.09 and vuelto < VIDA, `{herido} → {vuelto}`)
 M.avanzar(23)
 revisar("Si todos se van, vuelve a empezar con su vida normal", herido < DE_DOS and jefe():GetAttribute("Vida") == VIDA and jefe():GetAttribute("VidaMax") == VIDA, `{herido} → {jefe():GetAttribute("Vida")}`)
+-- quien casi no le pegó no se lleva nada, y se entera de por qué
+local dichos = { {}, {} }
+for i, j in equipo do
+	M.lanzarEn(j, function() M.servicios.ReplicatedStorage.Remotos.Aviso.OnClientEvent:Connect(function(t) table.insert(dichos[i], t) end) end)
+	teletransportar(j, i * 8 - 12, -500)
+end
+M.avanzar(3)
+for i, j in equipo do teletransportar(j, i * 8 - 12, -500) end
+M.avanzar(0.3)
+local tenia = e.partida.vencidos.JefePiedra
+golpear(uno, 5) golpear(equipo[2], 1e6) M.avanzar(1)
+local dice = { false, false }
+for i, l in dichos do for _, t in l do dice[i] = dice[i] or string.find(t, "Sin premio esta vez", 1, true) ~= nil end end
+revisar("A quien casi no le pegó se le dice por qué no le tocó premio", jefe() == nil and dice[1] and not dice[2] and e.partida.vencidos.JefePiedra == tenia, table.concat(dichos[1], " | "))
 fin()

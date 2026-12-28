@@ -1673,6 +1673,10 @@ end
 
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4.5,
+	empezada = function(j: Jefe)
+		local e: Suyo = j.propio
+		e.despierta = true
+	end,
 	estampas = { ALBA = "Alba", ORO = "Alba", PELIGRO = "Alba" },
 	usa = { kits = { "PoderLuz", "Escombros" }, dibujos = { "FxPluma", "FxSelloAlba" } },
 }

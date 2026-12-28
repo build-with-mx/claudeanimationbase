@@ -1770,7 +1770,7 @@ local function final(j: Jefe, _: string)
 end
 
 local Guion: Marioneta.Guion = {
-	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 30,
+	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 30, empezada = despertar,
 	estampas = { ORO = "Rayo", BRASA = "Martillo", PELIGRO = "Martillo" },
 	usa = { dibujos = { "FxSelloEngrane", "FxCintaRayo", "FxCintaLlama", "FxCintaHaz", "FxViento", "FxCuadritos" } },
 }

@@ -76,7 +76,11 @@ local function crear(p: ProximityPrompt, donde: Instance, entrada: Enum.Proximit
 	local ancho = 0
 	local function pintar()
 		local a, c = p.ActionText, p.ObjectText
-		local icono, sombra = p:GetAttribute("Icono"), p:GetAttribute("Sombra") == true
+		local icono, sombra, jefe = p:GetAttribute("Icono"), p:GetAttribute("Sombra") == true, p:GetAttribute("Jefe")
+		local falta = if type(jefe) == "string" then Interfaz.vuelve(jefe) else nil
+		if falta then -- venció hace poco: su sala está vacía
+			c = `Vuelve en {Interfaz.reloj(falta)}`
+		end
 		accion.Text, cosa.Text = a, c
 		Piezas.cambiar(dibujo, if type(icono) == "string" then icono else "Secretos", "✋")
 		claro.Visible = sombra
@@ -96,6 +100,13 @@ local function crear(p: ProximityPrompt, donde: Instance, entrada: Enum.Proximit
 	local conexiones: { RBXScriptConnection } = {
 		p.Changed:Connect(pintar), p.AttributeChanged:Connect(pintar),
 	}
+	if p:GetAttribute("Jefe") then
+		task.spawn(function() -- el reloj corre mientras se vea
+			while task.wait(0.5) and conexiones[1].Connected do
+				pintar()
+			end
+		end)
+	end
 	local va: Tween? = nil
 	local function llenar(f: number, t: number)
 		if va then

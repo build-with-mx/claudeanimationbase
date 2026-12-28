@@ -35,6 +35,7 @@ export type Guion = {
 	fase: (Jefe, number) -> (), -- ya cambió de fase: qué piezas se ven
 	final: (Jefe, string) -> (), -- se desarma; después de esto nadie más lo mueve
 	gira: number?, -- qué tan rápido voltea (veces por segundo)
+	empezada: ((Jefe) -> ())?, -- quien mira llegó con la pelea empezada: ya no está dormido (nadie va a ver cómo despierta)
 	sinCuerpo: { [number]: boolean }?, -- fases en que su cuerpo no se ve, sólo las piezas de ésa (el huevo del Fénix)
 	-- Movimientos de una sola parte del cuerpo (un tentáculo): (jefe, cuánto dura el aviso, lo demás que mandó el servidor). No
 	-- interrumpen lo que hace el resto; el guion los lleva por su cuenta.

@@ -360,10 +360,13 @@ function Kit.titulo(padre: Instance, t: string, x: number, y: number, w: number,
 	t = Kit.mayusculas(t)
 	local n = utf8.len(t) or #t
 	local x0, k = x + (w - n * 16) / 2, 0
+	local suyo = color or Kit.BLANCO
 	for _, c in utf8.codes(t) do
 		if LISAS[utf8.char(c)] then
-			for _, q in { { 8, -5, Kit.TINTA, 2 }, { 5, -2, Kit.TINTA, 2 }, { 8, -5, color or Kit.BLANCO, 0 }, { 5, -2, color or Kit.BLANCO, 0 } } :: { { any } } do
-				Kit.liso(padre, x0 + k * 16 + q[1], y + q[2] + q[4], 4, 3, q[3]).ZIndex = if q[4] == 0 then 3 else 2
+			for _, q in { { 8, -5, 2 }, { 6, -3, 2 }, { 8, -5, 0 }, { 6, -3, 0 } } do -- dos cuadritos en escalera, y abajo su sombra
+				if q[3] == 0 or suyo ~= Kit.TINTA then -- en letra oscura la sombra lo pegaría a la letra
+					Kit.liso(padre, x0 + k * 16 + q[1], y + q[2] + q[3], 4, 2, if q[3] == 0 then suyo else Kit.TINTA).ZIndex = if q[3] == 0 then 3 else 2
+				end
 			end
 		end
 		k += 1

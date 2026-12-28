@@ -1,9 +1,12 @@
 -- ¿Le puede ganar una persona a un jefe con el nivel que pide? `escalera` compara a los jefes entre sí con un robot que no esquiva; éste pelea
 -- como la gente: da vueltas, falla golpes, tarda en reaccionar, sólo se quita de una parte de lo que ve pintado y toma pociones cuando va mal.
 -- Está ajustado a dos peleas reales que quedaron en el registro (una tableta contra el Guardián y un teléfono contra el Dios Olvidado).
--- Una vida por intento: al caer, la puerta se abre y el jefe se cura, como le pasa a quien juega solo.
---   casos=JefePiedra-5+JefeAlba-8 (jefe y nivel)  estilo=lejos|cerca (con el poder o con el arma)  veces=4  esquiva=.75  pociones=5
+-- Una vida por intento: al caer, la puerta se abre y el jefe se cura, como le pasa a quien juega solo. Con `gente=2|3` pelean juntos: el que cae
+-- regresa a los `regresa` segundos (reaparece en el refugio y camina), y se pierde cuando no queda nadie adentro.
+--   casos=JefePiedra-5+JefeAlba-8 (jefe y nivel)  estilo=lejos|cerca|mixto (con el poder, con el arma o la mitad y la mitad)  veces=4
+--   gente=1  regresa=35  esquiva=.75  pociones=5  nuevos=5 (los amigos del primero son de ese nivel)
 --   ritmo=.75  falla=.2  por=1 (de dónde salió el daño)  maximo=1 (con todo al máximo)  cambia=JefePiedra:1700:18 (probar otra vida y daño)
+-- PARTES: casos=JefePiedra-5 | casos=JefeFaraon-12,gente=2,veces=2
 -- MINUTOS: 9
 M.iniciar(FUENTES)
 local Config, Formas = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Formas")
@@ -21,7 +24,8 @@ local Habilidades, Runas = M.modulo("ReplicatedStorage/Compartido/Habilidades"),
 for _, x in Config.Enemigos do if x.jefe then x.reaparece = 4 else x.alerta = 0 end end
 local RITMO, FALLA, ESQUIVA = tonumber(M.datos.ritmo) or 0.75, tonumber(M.datos.falla) or 0.2, tonumber(M.datos.esquiva) or 0.75
 local POCIONES, VECES, CADA = tonumber(M.datos.pociones) or 5, tonumber(M.datos.veces) or 2, tonumber(M.datos.fuertes) or 8
-local ESTILOS = if M.datos.estilo then { M.datos.estilo } else { "lejos", "cerca" }
+local GENTE, REGRESA, NUEVOS = tonumber(M.datos.gente) or 1, tonumber(M.datos.regresa) or 35, tonumber(M.datos.nuevos)
+local ESTILOS = if M.datos.estilo then { M.datos.estilo } elseif GENTE > 1 then { "mixto" } else { "lejos", "cerca" }
 local s = (tonumber(M.datos.semilla) or 1) * 7919 % 53125
 local function azar() s = (s * 171 + 11213) % 53125 return s / 53125 end
 
@@ -111,30 +115,118 @@ local function falta(x, p, ahora)
 	return if a > 0 and plano(q - d.dir * a).Magnitude < 4.5 and a < d.alcance - va then a / d.velocidad else nil
 end
 
-local j = M.entrar("Ana")
-local r = robot(j)
-M.avanzar(3)
-local e = J.estado(j)
-local por = {}
-local quita = e.entidad.quitarVida
-e.entidad.quitarVida = function(n, de, familia, con)
-	local p = raiz(j) and raiz(j).Position
-	if n > 0 and n < 1e5 and p then
-		local ahora, mejor, cual = M.tiempo(), 0.35, "sin aviso"
-		for _, x in peligros do
-			local f = falta(x, p, ahora)
-			if f and x.clase == "rojo" and ahora > x.hasta - x.sigue - 0.15 then f = 0 end
-			if f and math.abs(f) < mejor then mejor, cual = math.abs(f), x.clase .. (if x.visto == false then " (no quiso)" elseif x.visto == nil then " (ni lo vio)" else "") end
+-- ===== Quién pelea =====
+local por, todos = {}, {}
+for i = 1, GENTE do
+	local j = M.entrar(({ "Ana", "Beto", "Caro", "Dani" })[i])
+	local p = { j = j, r = robot(j) }
+	M.avanzar(3)
+	p.e = J.estado(j)
+	table.insert(todos, p)
+	local quita = p.e.entidad.quitarVida
+	p.e.entidad.quitarVida = function(n, de, familia, con)
+		local aqui = raiz(j) and raiz(j).Position
+		if n > 0 and n < 1e5 and aqui then
+			local ahora, mejor, cual = M.tiempo(), 0.35, "sin aviso"
+			for _, x in peligros do
+				local f, sabe = falta(x, aqui, ahora), p.sabe and p.sabe[x]
+				if f and x.clase == "rojo" and ahora > x.hasta - x.sigue - 0.15 then f = 0 end
+				if f and math.abs(f) < mejor then mejor, cual = math.abs(f), x.clase .. (if not sabe then " (ni lo vio)" elseif not sabe.visto then " (no quiso)" else "") end
+			end
+			local que = gesto .. "/" .. cual
+			por[que] = por[que] or { que, 0, 0 }
+			por[que][2] += n por[que][3] += 1
 		end
-		local que = gesto .. "/" .. cual
-		por[que] = por[que] or { que, 0, 0 }
-		por[que][2] += n por[que][3] += 1
+		return quita(n, de, familia, con)
 	end
-	return quita(n, de, familia, con)
 end
 
--- Pelea `VECES` y contesta cuántas ganó, cuánto le quedaba en promedio al jefe (0 a 1) y las listas para contarlo.
-local function pelea(tipo, n, LEJOS)
+-- Un momento de uno de ellos: mira lo que viene, se quita o da vueltas, bebe o pega.
+local function decide(p, b, tipo, z)
+	local j, r, e, LEJOS = p.j, p.r, p.e, p.lejos
+	local pos, ahora = raiz(j).Position, M.tiempo()
+	-- lo que viene: se da cuenta de casi todo, pero sólo a veces reacciona bien
+	local urge, urgeEn = nil, 1e9
+	for _, x in peligros do
+		local f = falta(x, pos, ahora)
+		if f then
+			local sabe = p.sabe[x]
+			if not sabe or (x.clase == "charco" and ahora > sabe.otra) then
+				sabe = {
+					visto = azar() < (if x.clase == "charco" then 0.5 + ESQUIVA / 2 else ESQUIVA),
+					-- lo que sale del golpe (la onda, el barrido) ya lo está esperando; lo demás lo tiene que ver
+					reacciona = ahora + (if x.clase == "rojo" or x.clase == "charco" or x.clase == "tiro" then 0.25 + azar() * 0.2 else azar() * 0.1),
+					otra = ahora + 0.7,
+				}
+				p.sabe[x] = sabe
+			end
+			if sabe.visto and ahora >= sabe.reacciona and f < urgeEn then urge, urgeEn = x, f end
+		end
+	end
+	local function corre(dir) -- la esquiva, hacia allá
+		hum(j).MoveDirection = dir
+		M.pulsar(j, "Esquivar")
+		r.destino, r.cerca, p.sale, p.cansado = pos + dir * 17, 2, ahora + 0.45, ahora + 0.75
+	end
+	if urge then
+		local x, puede = urge, ahora >= p.cansado -- la esquiva descansa; saltar y caminar, no
+		if x.bajo or x.clase == "onda" or x.clase == "barrido" or x.clase == "tiro" or (x.clase == "muro" and x.d.alto < 5) or (x.clase == "aspas" and (x.alto or 9) < 5) then
+			if urgeEn < 0.24 and not hum(j).Jump then saltar(j) end
+		elseif x.clase == "muro" and #x.d.huecos > 0 then -- por el hueco más cercano
+			local q = plano(pos - x.d.pos)
+			local derecha, cerca = q.Z * x.d.dir.X - q.X * x.d.dir.Z, nil
+			for _, h in x.d.huecos do
+				local c = (h[1] + h[2]) / 2 - derecha
+				if not cerca or math.abs(c) < math.abs(cerca) then cerca = c end
+			end
+			local lado = v3(-x.d.dir.Z, 0, x.d.dir.X) * math.sign(cerca)
+			if math.abs(cerca) > 9 and puede then corre(lado) else r.destino, r.cerca, p.sale = pos + lado * math.abs(cerca), 1, ahora + 0.15 end
+		elseif x.clase == "persigue" then -- para donde no está
+			r.destino, r.cerca, p.sale = pos + plano(pos - x.raiz:GetAttribute("Punto")).Unit * 14, 1, ahora + 0.2
+		elseif x.clase == "rojo" or x.clase == "charco" then
+			local mejor, puntos = nil, -1e9
+			for k = 0, 7 do -- por donde quede fuera de lo pintado
+				local g = k * math.pi / 4
+				local dir = v3(math.cos(g), 0, math.sin(g))
+				local q, bien = pos + dir * 15, 0
+				for _, y in peligros do if falta(y, q, ahora) then bien -= 1 end end
+				if not Config.dentro(z, pos + dir * 20) then bien -= 5 end
+				if bien > puntos then mejor, puntos = dir, bien end
+			end
+			if puede then corre(mejor) end
+		elseif urgeEn < 0.2 and puede then
+			corre(plano(pos - b.Position).Unit)
+		end
+	end
+	if ahora >= p.sale then -- da vueltas alrededor del jefe: nadie pelea parado
+		if ahora >= p.cambia then
+			p.cambia, p.quieto = ahora + 0.6 + azar() * 0.9, azar() < 0.2
+			if azar() < 0.25 then p.rumbo = -p.rumbo end
+		end
+		local de = plano(pos - b.Position)
+		local ang, R = math.atan2(de.Z, de.X) + p.rumbo * 0.5, if LEJOS then 34 else Config.Enemigos[tipo].radio + 6
+		local meta = b.Position + v3(math.cos(ang) * R, 0, math.sin(ang) * R)
+		if not Config.dentro(z, meta) then p.rumbo = -p.rumbo end
+		local paso, espera = pos + plano(meta - pos).Unit * 5, p.quieto
+		for _, x in peligros do -- no se mete caminando a lo que ya vio
+			local sabe = p.sabe[x]
+			if sabe and sabe.visto and (x.clase == "rojo" or x.clase == "charco") and falta(x, paso, ahora) and not falta(x, pos, ahora) then espera = true end
+		end
+		if espera then r.destino, r.cerca = pos, 1 else r.destino, r.cerca = meta, 2 end
+	end
+	if hum(j).Health < hum(j).MaxHealth * 0.4 and (e.partida.consumibles.PocionVida or 0) > 0 and ahora > p.bebe then
+		p.bebe = ahora + 3
+		M.tocarBarra(j, "Poción de vida") M.avanzar(0.07) M.usarHerramienta(j)
+	elseif plano(b.Position - pos).Magnitude < (if LEJOS then 60 else 32) and ahora >= p.pega then
+		p.pega, p.golpe = ahora + RITMO * (0.7 + azar() * 0.6), p.golpe + 1
+		local hacia = b.Position - pos
+		mirar(j, if azar() < FALLA then pos + v3(-hacia.Z, 0, hacia.X) else b.Position)
+		atacar(j, if p.golpe % CADA == 2 then 2 elseif p.golpe % CADA == math.floor(CADA / 2) + 2 then 3 elseif p.golpe % (CADA * 3) == 4 then 4 else 1, if LEJOS then "poder" else "arma")
+	end
+end
+
+-- Pelean `VECES` y contesta cuántas ganaron, cuánto le quedaba en promedio al jefe (0 a 1) y las listas para contarlo.
+local function pelea(tipo, n, estilo)
 	local z = Config.Enemigos[tipo].jefe.zona
 	local cx, cz = (z.x0 + z.x1) / 2, (z.z0 + z.z1) / 2
 	local suyo = Config.Enemigos[tipo].elemento
@@ -143,118 +235,69 @@ local function pelea(tipo, n, LEJOS)
 		return lista[1]
 	end
 	local arma, poder = M.datos.arma or neutral({ "Espada", "Martillo", "Lanza" }), M.datos.poder or neutral({ "Fuego", "Rayo", "Hielo", "Cosmos" })
-	-- lo que trae alguien de ese nivel: categoría, piezas de equipo y runas
-	local rareza = if n < 8 then 1 elseif n < 12 then 2 elseif n < 18 then 3 elseif n < 24 then 4 elseif n < 34 then 5 elseif n < 42 then 6 else 7
-	local piezas = if n < 12 then 0 elseif n < 16 then 1 elseif n < 20 then 2 else 3
-	local runas = { if n >= 12 then "JefePiedra" else "", if n >= 20 then "JefeAutomata" else "", if n >= 30 then "JefeGuerra" else "" }
-	for k in e.partida.atributos do e.partida.atributos[k] = 0 end
-	if M.datos.maximo then
-		preparar(j, 50, { arma .. "|9", poder .. "|9" }, 50, 2)
-		for k in e.partida.atributos do e.partida.atributos[k] = Config.TopeAtributo end
-		rareza, piezas, runas = 9, 3, { "JefeDios", "JefeDragon", "JefeLeviatan" }
-	else
-		preparar(j, n, { arma .. "|" .. rareza, poder .. "|" .. rareza }, math.min(50, n + 2), if n >= 24 then 2 elseif n >= 14 then 1 else 0)
+	for i, p in todos do
+		p.lejos = if estilo == "mixto" then i % 2 == 1 else estilo ~= "cerca"
+		p.maximo = M.datos.maximo ~= nil and (i == 1 or not NUEVOS)
+		local k = if i > 1 and NUEVOS then NUEVOS else n
+		-- lo que trae alguien de ese nivel: categoría, piezas de equipo y runas
+		p.nivel, p.rareza = k, if k < 8 then 1 elseif k < 12 then 2 elseif k < 18 then 3 elseif k < 24 then 4 elseif k < 34 then 5 elseif k < 42 then 6 else 7
+		p.piezas = if k < 12 then 0 elseif k < 16 then 1 elseif k < 20 then 2 else 3
+		p.runas = { if k >= 12 then "JefePiedra" else "", if k >= 20 then "JefeAutomata" else "", if k >= 30 then "JefeGuerra" else "" }
+		local atributos = p.e.partida.atributos
+		for x in atributos do atributos[x] = 0 end
+		if p.maximo then
+			preparar(p.j, 50, { arma .. "|9", poder .. "|9" }, 50, 2)
+			for x in atributos do atributos[x] = Config.TopeAtributo end
+			p.rareza, p.piezas, p.runas = 9, 3, { "JefeDios", "JefeDragon", "JefeLeviatan" }
+		else
+			preparar(p.j, k, { arma .. "|" .. p.rareza, poder .. "|" .. p.rareza }, math.min(50, k + 2), if k >= 24 then 2 elseif k >= 14 then 1 else 0)
+		end
 	end
 	local function jefe() return M.workspace.Enemigos:FindFirstChild(tipo) end
-	local gana, suma, quedo, duro = 0, 0, {}, {}
+	local function llega(p, i)
+		teletransportar(p.j, cx + (i - (GENTE + 1) / 2) * 9, cz + 27)
+		p.pega, p.golpe, p.bebe, p.cambia, p.rumbo, p.quieto = 0, 0, 0, 0, if azar() < 0.5 then 1 else -1, false
+		p.sale, p.cansado, p.sabe, p.vuelve = 0, 0, {}, nil -- hasta cuándo va saliendo, y cuándo puede volver a esquivar
+	end
+	local gana, suma, quedo, duro, caidas = 0, 0, {}, {}, 0
 	for vez = 1, VECES do
-		while not jefe() or not vivo(j) do M.avanzar(1) end
-		table.clear(e.partida.equipo) table.clear(e.partida.runas) -- lo que soltó la pelea anterior no cuenta
-		for i, puesto in Config.Puestos do
-			e.partida.puesto[puesto] = if i <= piezas then "JefePiedra" else ""
-			if i <= piezas then e.partida.equipo[puesto .. "|JefePiedra"] = true end
+		local function listos() for _, p in todos do if not vivo(p.j) then return false end end return jefe() ~= nil end
+		while not listos() do M.avanzar(1) end
+		for _, p in todos do
+			local partida = p.e.partida
+			table.clear(partida.equipo) table.clear(partida.runas) -- lo que soltó la pelea anterior no cuenta
+			for i, puesto in Config.Puestos do
+				partida.puesto[puesto] = if i <= p.piezas then "JefePiedra" else ""
+				if i <= p.piezas then partida.equipo[puesto .. "|JefePiedra"] = true end
+			end
+			for i, x in p.runas do
+				partida.ranuras[i] = x
+				if x ~= "" then partida.runas[x] = if p.maximo then Runas.Maximo else 1 end
+			end
+			if not p.maximo then partida.nivel, partida.exp = p.nivel, 0 end
+			partida.consumibles.PocionVida = POCIONES
+			M.lanzarEn("servidor", function() J.ajustarVida(p.e) J.publicar(p.e) end)
 		end
-		for i, x in runas do
-			e.partida.ranuras[i] = x
-			if x ~= "" then e.partida.runas[x] = if M.datos.maximo then Runas.Maximo else 1 end
-		end
-		if not M.datos.maximo then e.partida.nivel, e.partida.exp = n, 0 end
-		e.partida.consumibles.PocionVida = POCIONES
-		M.lanzarEn("servidor", function() J.ajustarVida(e) J.publicar(e) end)
 		for _, m in Enemigos.lista() do if m.tipo == tipo then m.vida = m.vidaMax end end
-		teletransportar(j, cx + (vez % 3 - 1) * 9, cz + 27) M.avanzar(1.6)
-		hum(j).Health = hum(j).MaxHealth
+		for i, p in todos do llega(p, if GENTE == 1 then vez % 3 else i) end
+		M.avanzar(1.6)
+		for _, p in todos do hum(p.j).Health = hum(p.j).MaxHealth end
 		table.clear(peligros)
-		local ini, pega, golpe, bebe = M.tiempo(), 0, 0, 0
-		local ultima, cambia, rumbo, quieto = 1, 0, if azar() < 0.5 then 1 else -1, false
-		local sale, cansado = 0, 0 -- hasta cuándo va saliendo, y cuándo puede volver a esquivar
-		while jefe() and vivo(j) and M.tiempo() - ini < 400 and #M.errores == 0 do
-			local b = jefe()
-			local pos, ahora = raiz(j).Position, M.tiempo()
+		local ini, ultima, adentro = M.tiempo(), 1, GENTE
+		while jefe() and adentro > 0 and M.tiempo() - ini < 400 and #M.errores == 0 do
+			local b, ahora = jefe(), M.tiempo()
 			ultima = b:GetAttribute("Vida") / b:GetAttribute("VidaMax")
 			for i = #peligros, 1, -1 do if peligros[i].hasta < ahora - 0.2 then table.remove(peligros, i) end end
-			-- lo que viene: se da cuenta de casi todo, pero sólo a veces reacciona bien
-			local urge, urgeEn = nil, 1e9
-			for _, x in peligros do
-				local f = falta(x, pos, ahora)
-				if f then
-					if x.visto == nil or (x.clase == "charco" and ahora > (x.otra or 0)) then
-						x.visto = azar() < (if x.clase == "charco" then 0.5 + ESQUIVA / 2 else ESQUIVA)
-						-- lo que sale del golpe (la onda, el barrido) ya lo está esperando; lo demás lo tiene que ver
-						x.reacciona = ahora + (if x.clase == "rojo" or x.clase == "charco" or x.clase == "tiro" then 0.25 + azar() * 0.2 else azar() * 0.1)
-						x.otra = ahora + 0.7
-					end
-					if x.visto and ahora >= x.reacciona and f < urgeEn then urge, urgeEn = x, f end
+			adentro = 0
+			for i, p in todos do
+				if not vivo(p.j) then
+					if not p.vuelve then p.vuelve, caidas, p.r.destino = ahora + REGRESA, caidas + 1, nil end
+				elseif p.vuelve and ahora < p.vuelve then -- viene de regreso
+				elseif p.vuelve then llega(p, i) adentro += 1
+				else
+					adentro += 1
+					if jefe() then decide(p, b, tipo, z) end
 				end
-			end
-			local function corre(dir) -- la esquiva, hacia allá
-				hum(j).MoveDirection = dir
-				M.pulsar(j, "Esquivar")
-				r.destino, r.cerca, sale, cansado = pos + dir * 17, 2, ahora + 0.45, ahora + 0.75
-			end
-			if urge then
-				local x, puede = urge, ahora >= cansado -- la esquiva descansa; saltar y caminar, no
-				if x.bajo or x.clase == "onda" or x.clase == "barrido" or x.clase == "tiro" or (x.clase == "muro" and x.d.alto < 5) or (x.clase == "aspas" and (x.alto or 9) < 5) then
-					if urgeEn < 0.24 and not hum(j).Jump then saltar(j) end
-				elseif x.clase == "muro" and #x.d.huecos > 0 then -- por el hueco más cercano
-					local q = plano(pos - x.d.pos)
-					local derecha, cerca = q.Z * x.d.dir.X - q.X * x.d.dir.Z, nil
-					for _, h in x.d.huecos do
-						local c = (h[1] + h[2]) / 2 - derecha
-						if not cerca or math.abs(c) < math.abs(cerca) then cerca = c end
-					end
-					local lado = v3(-x.d.dir.Z, 0, x.d.dir.X) * math.sign(cerca)
-					if math.abs(cerca) > 9 and puede then corre(lado) else r.destino, r.cerca, sale = pos + lado * math.abs(cerca), 1, ahora + 0.15 end
-				elseif x.clase == "persigue" then -- para donde no está
-					r.destino, r.cerca, sale = pos + plano(pos - x.raiz:GetAttribute("Punto")).Unit * 14, 1, ahora + 0.2
-				elseif x.clase == "rojo" or x.clase == "charco" then
-					local mejor, puntos = nil, -1e9
-					for k = 0, 7 do -- por donde quede fuera de lo pintado
-						local g = k * math.pi / 4
-						local dir = v3(math.cos(g), 0, math.sin(g))
-						local p, bien = pos + dir * 15, 0
-						for _, y in peligros do if falta(y, p, ahora) then bien -= 1 end end
-						if not Config.dentro(z, pos + dir * 20) then bien -= 5 end
-						if bien > puntos then mejor, puntos = dir, bien end
-					end
-					if puede then corre(mejor) end
-				elseif urgeEn < 0.2 and puede then
-					corre(plano(pos - b.Position).Unit)
-				end
-			end
-			if ahora >= sale then -- da vueltas alrededor del jefe: nadie pelea parado
-				if ahora >= cambia then
-					cambia, quieto = ahora + 0.6 + azar() * 0.9, azar() < 0.2
-					if azar() < 0.25 then rumbo = -rumbo end
-				end
-				local de = plano(pos - b.Position)
-				local ang, R = math.atan2(de.Z, de.X) + rumbo * 0.5, if LEJOS then 34 else Config.Enemigos[tipo].radio + 6
-				local meta = b.Position + v3(math.cos(ang) * R, 0, math.sin(ang) * R)
-				if not Config.dentro(z, meta) then rumbo = -rumbo end
-				local paso, espera = pos + plano(meta - pos).Unit * 5, quieto
-				for _, x in peligros do -- no se mete caminando a lo que ya vio
-					if x.visto and (x.clase == "rojo" or x.clase == "charco") and falta(x, paso, ahora) and not falta(x, pos, ahora) then espera = true end
-				end
-				if espera then r.destino, r.cerca = pos, 1 else r.destino, r.cerca = meta, 2 end
-			end
-			if hum(j).Health < hum(j).MaxHealth * 0.4 and (e.partida.consumibles.PocionVida or 0) > 0 and ahora > bebe then
-				bebe = ahora + 3
-				M.tocarBarra(j, "Poción de vida") M.avanzar(0.07) M.usarHerramienta(j)
-			elseif plano(b.Position - pos).Magnitude < (if LEJOS then 60 else 32) and ahora >= pega then
-				pega, golpe = ahora + RITMO * (0.7 + azar() * 0.6), golpe + 1
-				local hacia = b.Position - pos
-				mirar(j, if azar() < FALLA then pos + v3(-hacia.Z, 0, hacia.X) else b.Position)
-				atacar(j, if golpe % CADA == 2 then 2 elseif golpe % CADA == math.floor(CADA / 2) + 2 then 3 elseif golpe % (CADA * 3) == 4 then 4 else 1, if LEJOS then "poder" else "arma")
 			end
 			M.avanzar(0.1)
 		end
@@ -262,7 +305,9 @@ local function pelea(tipo, n, LEJOS)
 		gana += if queda == 0 then 1 else 0
 		suma += queda
 		table.insert(quedo, math.floor(queda * 100)) table.insert(duro, math.floor(M.tiempo() - ini))
-		if vivo(j) and jefe() then M.lanzarEn("servidor", function() e.entidad.quitarVida(1e6, nil, "") end) end
+		if jefe() then
+			for _, p in todos do if vivo(p.j) then M.lanzarEn("servidor", function() p.e.entidad.quitarVida(1e6, nil, "") end) end end
+		end
 		M.avanzar(7)
 	end
 	local lista = {}
@@ -273,8 +318,10 @@ local function pelea(tipo, n, LEJOS)
 		print(`   DAÑO {tipo}: {table.concat(lista, " · ")}`)
 	end
 	table.clear(por)
-	print(string.format("   CASO %s nivel %d %s%s (vida %d, %d pociones, esquiva %.0f%%): gana %d de %d | al jefe le quedaba (%%): %s | segundos: %s", tipo, n, if LEJOS then "lejos con " .. poder else "cerca con " .. arma, rareza,
-		if hum(j) then hum(j).MaxHealth else 0, POCIONES, ESQUIVA * 100, gana, VECES, table.concat(quedo, " "), table.concat(duro, " ")))
+	local suya = todos[1].j
+	print(string.format("   CASO %s nivel %d %s%s (vida %d, %d pociones, esquiva %.0f%%): gana %d de %d | al jefe le quedaba (%%): %s | segundos: %s%s", tipo, n,
+		if estilo == "mixto" then `{GENTE} juntos{if NUEVOS then ` (los demás de nivel {NUEVOS})` else ""}, con {poder} y {arma} ` elseif estilo == "cerca" then "cerca con " .. arma else "lejos con " .. poder, todos[1].rareza,
+		if hum(suya) then hum(suya).MaxHealth else 0, POCIONES, ESQUIVA * 100, gana, VECES, table.concat(quedo, " "), table.concat(duro, " "), if GENTE > 1 then ` | caídas: {caidas}` else ""))
 	return gana, suma / VECES
 end
 
@@ -282,11 +329,15 @@ for _, caso in string.split(M.datos.casos or "JefePiedra-5", "+") do
 	local partes = string.split(caso, "-")
 	local gana, queda = 0, 0
 	for _, estilo in ESTILOS do
-		local g, q = pelea(partes[1], tonumber(partes[2]), estilo ~= "cerca")
+		local g, q = pelea(partes[1], tonumber(partes[2]), estilo)
 		gana, queda = gana + g, queda + q / #ESTILOS
 	end
 	local info = Config.Enemigos[partes[1]]
 	local primero = partes[1] == Config.OrdenJefes[1]
+	if GENTE > 1 then
+		revisar(`{GENTE} amigos de nivel {partes[2]} le ganan {Config.alJefe(partes[1])}`, gana >= 1, `gana {gana} de {VECES * #ESTILOS}; en promedio le quedaba {math.floor(queda * 100)} %`)
+		continue
+	end
 	-- al primero le gana casi siempre; a los demás les hace daño de verdad aunque caiga (en un muro no pasa de 10 o 15%)
 	revisar(if primero then "Una persona del nivel que pide le gana al primer jefe" else `{info.nombre} no es un muro para alguien de nivel {partes[2]}`,
 		if primero then gana >= VECES * #ESTILOS / 2 and queda < 0.25 else queda < 0.85, `gana {gana} de {VECES * #ESTILOS}; en promedio le quedaba {math.floor(queda * 100)} %`)

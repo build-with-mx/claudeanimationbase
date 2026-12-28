@@ -198,26 +198,45 @@ if parte == nil or parte == "botones" then
 end
 
 if parte == nil or parte == "aparatos" then
-	-- la barra del jefe va en medio: no toca la vida ni el menú, ni se sale, en ningún aparato
+	-- la barra del jefe va hasta arriba, en el hueco que dejan los botones de Roblox: más abajo le taparía la cara al jefe. La misión le deja
+	-- el lugar y los anuncios pasan un momento debajo, sin tocarla a ella ni a la vida o el menú, en ningún aparato
 	for _, x in { { "celular", 896, 414, "Touch" }, { "celularmuesca", 896, 414, "Touch", true }, { "celularchico", 667, 375, "Touch" }, { "tablet", 1180, 820, "Touch" }, { "tabletcuadrada", 1024, 768, "Touch" },
 		{ "PC", 1366, 768, "KeyboardAndMouse" }, { "PCchico", 1024, 600, "KeyboardAndMouse" }, { "monitor", 1920, 1080, "KeyboardAndMouse" }, { "consola", 1920, 1080, "Gamepad" } } do
 		if x[5] then M.conMuesca() else M.muesca, M.deRoblox = 0, 0 end
 		local k = entrar(x[1], x[2], x[3], x[4])
-		M.lanzarEn(k, function() interfaz(k).jefe("JefeAlba", 27850, 29000) end) -- el nombre más largo
-		local menu, texto, vida
-		for _, q in M.foto({ gui = k, soloPantalla = true }) do
-			if q.nombre == "Menu" and q.clase == "TextButton" then menu = q end
-			if string.find(q.t or "", "27850", 1, true) then texto = q end
-			if string.find(q.t or "", "^100 / 100") then vida = vida or q end
-		end
 		local s = k.PlayerGui.Reliquias:FindFirstChildWhichIsA("UIScale", true).Scale
-		local izquierda = texto and texto.x - 60 * s -- donde empieza la cara del jefe
-		local bien = texto and vida and izquierda > vida.x + 230 * s and texto.x + texto.w < x[2] - 30
-		if bien and menu and texto.y < menu.y + menu.h and texto.y + texto.h > menu.y then bien = izquierda > menu.x + menu.w end
-		revisar(`La barra del jefe tiene su lugar en {x[1]}`, bien == true, texto and `empieza en {math.floor(izquierda)}, el menú acaba en {menu and math.floor(menu.x + menu.w)}`)
+		local function mira(conJefe, dicho)
+			local r = {}
+			M.lanzarEn(k, function() -- el juego la quita al siguiente momento, porque aquí no hay jefe
+				interfaz(k).jefe(if conJefe then "JefeAlba" else nil, 27850, 29000) -- el nombre más largo
+			end)
+			for _, q in M.foto({ gui = k, soloPantalla = true }) do
+				if q.nombre == "Menu" and q.clase == "TextButton" then r.menu = q
+				elseif q.nombre == "Mision" and q.clase == "TextButton" then r.mision = q
+				elseif string.find(q.t or "", "27850", 1, true) then r.jefe = { x = q.x - 60 * s, y = q.y + q.h / 2 - 27 * s, w = q.w + 66 * s, h = 54 * s } -- con su cara
+				elseif string.find(q.t or "", "^100 / 100") then r.vida = r.vida or { x = q.x, y = q.y, w = 232 * s, h = q.h }
+				elseif dicho and q.t == dicho then r.anuncio = { x = x[2] / 2 - 210 * s, y = q.y, w = 420 * s, h = q.h } end
+			end
+			return r
+		end
+		local function toca(a, b) return a and b and a.x < b.x + b.w - 1 and b.x < a.x + a.w - 1 and a.y < b.y + b.h - 1 and b.y < a.y + a.h - 1 end
+		M.avanzar(4)
+		local v = mira(true)
+		local jefe = v.jefe
+		revisar(`La barra del jefe va hasta arriba en {x[1]}`, jefe ~= nil and jefe.y >= 0 and jefe.y + 43 * s <= 60 and jefe.x >= M.muesca + M.deRoblox and jefe.x + jefe.w <= x[2] - M.muesca
+			and not toca(jefe, v.vida) and not toca(jefe, v.menu) and v.mision == nil,
+			jefe and `de {math.floor(jefe.x)} a {math.floor(jefe.x + jefe.w)} de {x[2]}, abajo {math.floor(jefe.y + jefe.h)}; misión {if v.mision then "encima" else "guardada"}`)
+		M.lanzarEn(k, function() interfaz(k).avisar("Las mejoras se hacen en la forja", "nivel") end)
+		M.avanzar(0.5)
+		v = mira(true, "Las mejoras se hacen en la forja")
+		revisar(`…y el anuncio pasa debajo sin tocar nada en {x[1]}`, v.anuncio ~= nil and v.jefe ~= nil and v.anuncio.y >= v.jefe.y + 43 * s and not toca(v.anuncio, v.vida) and not toca(v.anuncio, v.menu), v.anuncio and
+			`anuncio desde {math.floor(v.anuncio.y)}, la barra acaba en {v.jefe and math.floor(v.jefe.y + 43 * s)}`)
 		local letra
 		for _, y in k.PlayerGui.Reliquias:GetDescendants() do if y.ClassName == "TextLabel" and string.find(y.Text, "27850", 1, true) then letra = y end end
 		if letra.Font.Name ~= "Arcade" then revisar(`…y su nombre se lee en pixeles en {x[1]}`, false, letra.Font.Name) end
+		M.avanzar(4)
+		v = mira(false)
+		if not v.mision or v.jefe then revisar(`…y al acabar regresa la misión en {x[1]}`, false) end
 		M.salir(k)
 	end
 end

@@ -2075,7 +2075,7 @@ local function mirarAlrededor()
 				break
 			end
 		end
-		local jefe: Instance? = nil
+		local jefe: Instance?, ausente: string? = nil, nil
 		local enemigos = workspace:FindFirstChild("Enemigos")
 		for _, tipo in Config.OrdenJefes do
 			local info = Config.Enemigos[tipo].jefe
@@ -2085,14 +2085,19 @@ local function mirarAlrededor()
 			local enojado = type(vida) == "number" and type(entera) == "number" and vida < entera * 0.5
 			Lugares.furia(tipo, enojado)
 			Paisaje.furia(tipo, enojado)
-			if info and suyo and Config.dentro(info.zona, pos) then
-				jefe = suyo
+			if info and Config.dentro(info.zona, pos) then
+				if suyo then
+					jefe = suyo
+				else
+					ausente = tipo
+				end
 			end
 		end
 		if jefe then
 			Interfaz.jefe(jefe.Name, (jefe:GetAttribute("Vida") :: number?) or 0, (jefe:GetAttribute("VidaMax") :: number?) or 1, jefe:GetAttribute("Abierto") == true, jefe:GetAttribute("Cerrado") == true)
-		else
-			Interfaz.jefe(nil, 0, 1)
+		else -- su sala vacía: se dice cuánto falta para que regrese
+			local falta = if ausente then Interfaz.vuelve(ausente) else nil
+			Interfaz.jefe(if falta then ausente else nil, 0, 1, false, false, falta)
 		end
 	end
 end

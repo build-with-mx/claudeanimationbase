@@ -38,6 +38,7 @@ local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartTyp
 -- Enemigos chicos, en studs desde la cámara: más allá de LEJOS no se dibujan, y más allá de MEDIO pierden los detalles finos y se
 -- mueven uno de cada 3 cuadros. Son decenas: así el celular sólo carga con los que tienes enfrente.
 local LEJOS, MEDIO, JEFE_LEJOS = 150, 65, 260
+local DESPERTAR = 3 -- segundos: lo que tarda un jefe en despertar, a la vista de quien ya está ahí
 local BULTO = if UserInputService.TouchEnabled then 3.4 else 1.6 -- studs cúbicos: la sombra de una mano o de un adorno no se nota, y cuesta igual que la del pecho
 
 type Hueso = Cuerpos.Hueso
@@ -194,6 +195,9 @@ local function armar(c: Cuerpo)
 				local fase = c.raiz:GetAttribute("Fase")
 				if type(fase) == "number" and fase > 1 then -- llegó con la pelea empezada
 					Marioneta.fase(j, fase)
+				end
+				if guion.empezada and c.raiz:GetAttribute("Despierto") then
+					guion.empezada(j)
 				end
 			else
 				m:Destroy()
@@ -352,6 +356,23 @@ local function agregarEnemigo(raiz: Instance)
 			Marioneta.soltar(j, 0.4)
 			Marioneta.fase(j, fase)
 		end
+	end)
+	-- Cada quien lo ve despertar con su primer gesto. A quien andaba lejos no le llega: se le avisa después, para que no lo encuentre dormido.
+	raiz:GetAttributeChangedSignal("Despierto"):Connect(function()
+		local despierto = raiz:GetAttribute("Despierto") == true
+		task.delay(if despierto then DESPERTAR else 0, function()
+			local j = c.jefe
+			local empezada = if j then j.guion.empezada else nil
+			if not j or not empezada or cuerpos[raiz] ~= c or (raiz:GetAttribute("Despierto") == true) ~= despierto then
+				return
+			end
+			if despierto then
+				empezada(j)
+			elseif raiz:GetAttribute("Fase") == 1 then -- se quedó solo: vuelve a dormirse
+				Marioneta.soltar(j, 0.4)
+				Marioneta.fase(j, 1)
+			end
+		end)
 	end)
 end
 

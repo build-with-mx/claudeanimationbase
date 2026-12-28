@@ -399,7 +399,7 @@ function Config.elJefe(jefe: string): string -- «el Guardián de Piedra», «Al
 end
 
 Config.Jefe = {
-	VidaPorJugadorExtra = 0.8, -- los números de cada jefe son para quien va solo; con amigos aguanta más y dura parecido
+	VidaPorJugadorExtra = 0.8, -- los números de cada jefe son para quien va solo; con un amigo de su nivel aguanta más y dura parecido (si le falta nivel, suma menos)
 	DanoMinimoParaPremio = 0.03, -- hay que quitarle al menos 3% de su vida
 	ProbabilidadPropia = 10, -- % de que suelte su propio poder
 	SuertePorIntento = 5, -- % que sube cada vez que no sale

@@ -66,6 +66,7 @@ local CONSEJOS = {
 	"En la zona roja hay otros cazadores: ahí sí se pelea entre jugadores.",
 	"Hay tres armas clavadas en las ruinas, esperando a alguien digno.",
 	"Cada jefe guarda una runa que nadie más suelta.",
+	"A los jefes puedes ir con amigos: cada quien se lleva lo suyo.",
 	"El juego está en beta: si algo falla, dilo en ese momento en menú → Ajustes.",
 }
 
@@ -1561,7 +1562,7 @@ function Config.elJefe(jefe: string): string -- «el Guardián de Piedra», «Al
 end
 
 Config.Jefe = {
-	VidaPorJugadorExtra = 0.8, -- los números de cada jefe son para quien va solo; con amigos aguanta más y dura parecido
+	VidaPorJugadorExtra = 0.8, -- los números de cada jefe son para quien va solo; con un amigo de su nivel aguanta más y dura parecido (si le falta nivel, suma menos)
 	DanoMinimoParaPremio = 0.03, -- hay que quitarle al menos 3% de su vida
 	ProbabilidadPropia = 10, -- % de que suelte su propio poder
 	SuertePorIntento = 5, -- % que sube cada vez que no sale
@@ -6381,10 +6382,14 @@ local function repartir(m: Enemigo, nivelJefe: number)
 			dano += vida
 		end
 		local e = Jugadores.estado(j)
-		if j.Parent and e and dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio then
+		if not j.Parent or not e then
+			continue
+		elseif dano >= m.vidaMax * Config.Jefe.DanoMinimoParaPremio then
 			local sobrado = e.partida.nivel > nivelJefe + Config.Jefe.NivelDeMas
 			table.insert(peleadores, { jugador = j, usos = usos, dano = dano, sobrado = sobrado })
 			total += dano
+		else -- que sepa por qué no le tocó nada
+			Jugadores.aviso(j, `Sin premio esta vez · Hay que quitarle al jefe al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida`, "nivel")
 		end
 	end
 	table.sort(peleadores, function(a: Peleador, b: Peleador)
@@ -6466,6 +6471,7 @@ local function morir(m: Enemigo, familia: string?)
 	end
 	local espera = { casa = m.casa }
 	jefesPorVolver[m.tipo] = espera
+	carpeta:SetAttribute("Vuelve_" .. m.tipo, workspace:GetServerTimeNow() + m.info.reaparece) -- para decirle a quien llegue cuánto falta
 	task.delay(m.info.reaparece, function()
 		if jefesPorVolver[m.tipo] == espera then -- si lo despertaron antes y volvió a caer, la que cuenta es la espera nueva
 			Enemigos.despertar(m.tipo)
@@ -6546,6 +6552,9 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	} :: Enemigo
 	raiz.CFrame = CFrame.lookAlong(casa + Vector3.new(0, info.altura / 2, 0), m.mira)
 	raiz.Parent = carpeta
+	if info.jefe then
+		carpeta:SetAttribute("Vuelve_" .. tipo, nil)
+	end
 	table.insert(lista, m)
 	return m
 end
@@ -6579,7 +6588,8 @@ local function trepado(m: Enemigo, j: Player, pos: Vector3, alto: number, dt: nu
 end
 
 local function vigilarArena(m: Enemigo, dt: number, ahora: number)
-	local hay, peleadores = false, 0
+	local hay, suma, mayor = false, 0, 0
+	local pide = if m.info.jefe then m.info.jefe.nivel else 1
 	local dormia = next(m.vistos) == nil
 	local cerro, estrena = Cortinas.vigilar(m, dt)
 	if cerro then -- se acaba de cerrar su entrada: ahora sí empieza la pelea
@@ -6600,7 +6610,12 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 				end
 			end
 			hay = true
-			peleadores += if m.entidad.usos[j] then 1 else 0
+			local pelea = if m.entidad.usos[j] then Jugadores.estado(j) else nil
+			if pelea then -- cuánto pesa cada quien que ya le pegó: 1 con el nivel que pide el jefe, y menos mientras más le falte
+				local peso = math.min(1, pelea.partida.nivel / pide)
+				suma += peso
+				mayor = math.max(mayor, peso)
+			end
 			if cerrada and not m.vistos[j] then
 				m.vistos[j] = true
 				local jefe = m.info.jefe
@@ -6617,12 +6632,14 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		if alerta then
 			alerta(m, ahora)
 		end
+		m.raiz:SetAttribute("Despierto", true) -- quien llegue a media pelea ya no lo encuentra dormido
 		m.ocupado += m.respiro or 0
 		m.respiro = 0
 	end
-	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida; si se va, la pierde. La fracción que le queda no cambia.
+	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida según su nivel: venir a ayudar nunca le estorba a quien ayudas.
+	-- Si se va, la pierde. La fracción que le queda no cambia.
 	if hay then
-		local vidaMax = math.floor(m.info.vida * (1 + math.max(0, peleadores - 1) * Config.Jefe.VidaPorJugadorExtra) + 0.5)
+		local vidaMax = math.floor(m.info.vida * (1 + (suma - mayor) * Config.Jefe.VidaPorJugadorExtra) + 0.5)
 		if vidaMax ~= m.vidaMax then
 			m.vida *= vidaMax / m.vidaMax
 			m.vidaMax = vidaMax
@@ -6650,6 +6667,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
 		m.raiz:SetAttribute("Fase", 1)
+		m.raiz:SetAttribute("Despierto", nil)
 		acomodar(m.tipo, true)
 		m.vidaMax = m.info.vida
 		m.vida = m.vidaMax
@@ -22930,7 +22948,7 @@ function Viajes.iniciar(mapa: Mapa.Datos)
 			else
 				Viajes.cruzar(j, p.entra, p.llegada, c.por)
 			end
-		end)
+		end):SetAttribute("Jefe", c.jefe) -- si está vencido, el letrero dice cuánto falta para que regrese
 		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, c.a or "Las ruinas", "Secretos", function(j)
 			Viajes.cruzar(j, p.sale, p.vuelta, c.por)
 		end))
@@ -29138,7 +29156,7 @@ local function mirarAlrededor()
 				break
 			end
 		end
-		local jefe: Instance? = nil
+		local jefe: Instance?, ausente: string? = nil, nil
 		local enemigos = workspace:FindFirstChild("Enemigos")
 		for _, tipo in Config.OrdenJefes do
 			local info = Config.Enemigos[tipo].jefe
@@ -29148,14 +29166,19 @@ local function mirarAlrededor()
 			local enojado = type(vida) == "number" and type(entera) == "number" and vida < entera * 0.5
 			Lugares.furia(tipo, enojado)
 			Paisaje.furia(tipo, enojado)
-			if info and suyo and Config.dentro(info.zona, pos) then
-				jefe = suyo
+			if info and Config.dentro(info.zona, pos) then
+				if suyo then
+					jefe = suyo
+				else
+					ausente = tipo
+				end
 			end
 		end
 		if jefe then
 			Interfaz.jefe(jefe.Name, (jefe:GetAttribute("Vida") :: number?) or 0, (jefe:GetAttribute("VidaMax") :: number?) or 1, jefe:GetAttribute("Abierto") == true, jefe:GetAttribute("Cerrado") == true)
-		else
-			Interfaz.jefe(nil, 0, 1)
+		else -- su sala vacía: se dice cuánto falta para que regrese
+			local falta = if ausente then Interfaz.vuelve(ausente) else nil
+			Interfaz.jefe(if falta then ausente else nil, 0, 1, false, false, falta)
 		end
 	end
 end
@@ -36008,7 +36031,9 @@ local cartelTope = Piezas.tope(cartelTxt, 26)
 local cartelLetra = 26 -- el renglón más alto que puede llevar, en medidas del lienzo
 local cartelSub = texto(cartel, "", UDim2.new(1, -20, 0.38, -2), UDim2.new(0, 10, 0.6, -2))
 local cartelDibujo = Piezas.dibujo(cartel, "Nivel", "", UDim2.new(0, 44, 0.84, 0), UDim2.new(0, 8, 0.08, 0))
-local tiraY, cartelX = 10, 0 -- dónde quedan los anuncios (ver `acomodar`)
+local tira = { -- dónde quedan los anuncios y la barra del jefe (ver `acomodar`)
+	x = 0, y = 10, conJefe = 10, cabeJefe = false, hayJefe = false, arriba = UDim2.new(), abajo = UDim2.new(),
+}
 local puesto = { x = 0, y = 10, alto = 40, letra = 20, tope = 440, medio = true, guarda = false } -- dónde queda la misión, en medidas del lienzo
 local MISION_DURA, MISION_NOVATO = 7, 3 -- segundos a la vista; hasta qué nivel se queda siempre
 local misionHasta, misionAbierta = 0, true
@@ -36043,6 +36068,15 @@ mision.Activated:Connect(function()
 		verMision(if misionAbierta then 0 else MISION_DURA)
 	end
 end)
+
+-- Contra un jefe ese lugar es de su barra (más abajo le taparía la cara): la misión espera y los anuncios pasan justo debajo.
+local function repartir(baja: number) -- baja: desde qué tan arriba entra el anuncio
+	local suyo = tira.hayJefe and tira.cabeJefe
+	local y = if suyo then tira.conJefe else tira.y
+	mision.Visible = not cartel.Visible and not suyo
+	cartel.Position = UDim2.fromOffset(tira.x, if GuiService.ReducedMotionEnabled then y else y - baja)
+	TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(tira.x, y) }):Play()
+end
 
 export type Anuncio = {
 	titulo: string, sub: string?, color: Color3, dura: number,
@@ -36097,9 +36131,8 @@ local function pasar()
 			continue
 		end
 		Firme.hacer(pintarAnuncio, a) -- si uno no se puede pintar, los que siguen sí
-		mision.Visible, cartel.Visible = false, true
-		cartel.Position = UDim2.fromOffset(cartelX, if GuiService.ReducedMotionEnabled then tiraY else tiraY - 16)
-		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(cartelX, tiraY) }):Play()
+		cartel.Visible = true
+		repartir(16)
 		while gui.Enabled do
 			local sigue = fila[1]
 			if os.clock() - desde >= (if not sigue then dura elseif sigue.urge then math.min(dura, 0.9) else dura * 0.6) then
@@ -36113,7 +36146,8 @@ local function pasar()
 		end
 		visto = nil
 	end
-	mision.Visible, cartel.Visible = true, false
+	cartel.Visible = false
+	repartir(0)
 	pasando = false
 end
 gui:GetPropertyChangedSignal("Enabled"):Connect(function()
@@ -36231,10 +36265,40 @@ local jefeFilo = Piezas.orilla(jefe, -1, 0, ORO, 0, 1)
 local jefeTxt = texto(jefe, "", UDim2.new(), UDim2.new())
 local jefeDibujo = Piezas.dibujo(jefe, "JefePiedra", "", UDim2.fromOffset(54, 54), UDim2.new(0, -10, 0.5, -28)) -- se sale un poco de la barra
 jefe.Visible = false
+-- Cuántos segundos faltan para que regrese un jefe vencido. nil: está en su lugar.
+function Interfaz.vuelve(tipo: string): number?
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	local hora = if enemigos then enemigos:GetAttribute("Vuelve_" .. tipo) else nil
+	local falta = if type(hora) == "number" then hora - workspace:GetServerTimeNow() else 0
+	return if falta > 0 then falta else nil
+end
+function Interfaz.reloj(segundos: number): string
+	local s = math.ceil(segundos)
+	return string.format("%d:%02d", s // 60, s % 60)
+end
 -- `abierto`: tiene la guardia abierta; la barra lo dice y se pone dorada mientras dure. `cerrado`: se cubre y no le entra nada.
-function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?, cerrado: boolean?)
+-- `vuelve`: está vencido y le faltan esos segundos; la barra se va llenando y no ocupa el lugar de la misión.
+function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?, cerrado: boolean?, vuelve: number?)
 	local info = if tipo then Config.Enemigos[tipo] else nil
+	local pelea = info ~= nil and not vuelve
 	jefe.Visible = info ~= nil
+	jefe.Position = if pelea then tira.arriba else tira.abajo
+	if tira.hayJefe ~= pelea then
+		tira.hayJefe = pelea
+		repartir(0)
+	end
+	if info and vuelve then
+		for _, f in jefeFilo do
+			f.BackgroundColor3 = Piezas.GRIS
+		end
+		jefeBarra.color(Piezas.PANEL)
+		jefeBarra.pon(1 - vuelve / info.reaparece)
+		Piezas.cambiar(jefeDibujo, tipo :: string, "")
+		Piezas.tenue(jefeDibujo, 0.45)
+		Piezas.renglon(jefeTxt, `Vuelve en {Interfaz.reloj(vuelve)}`, UDim2.new(1, -62, 1, -10), UDim2.fromOffset(50, 5), jefe.Size.X.Offset - 62, 16 / escala.Scale, escala.Scale)
+		return
+	end
+	Piezas.tenue(jefeDibujo, 0)
 	if info and info.jefe then
 		local color = Habilidades.colorDe(info) or ORO
 		local filo = if cerrado then COLORES.mal elseif abierto then ORO else color
@@ -36529,11 +36593,9 @@ local function acomodar()
 	end
 	local renglon = p.Y + t.Y / 2 + (if t.Y >= 50 then 5 else 0) -- a la altura de los botones de Roblox
 	local medio = if cabeArriba then math.clamp(gui.AbsoluteSize.X / 2, desdeX + ancho / 2, hastaX - ancho / 2) else gui.AbsoluteSize.X / 2
-	tiraY = if cabeArriba then (renglon - grueso / 2) / s else 10
+	tira.x, tira.y = medio / s, if cabeArriba then (renglon - grueso / 2) / s else 10
 	cartelLetra = (if celular then 18.7 elseif tactil then 21 else 28) / s
 	cartel.Size = UDim2.fromOffset(ancho / s, grueso / s)
-	cartelX = medio / s
-	cartel.Position = UDim2.fromOffset(cartelX, tiraY)
 	puesto.guarda = tactil
 	puesto.alto = (if celular then 36 elseif tactil then 42 else math.min(36 * s, 44)) / s
 	puesto.letra = (if celular then 17 elseif tactil then 19 else 18 * math.max(s, 1)) / s
@@ -36545,10 +36607,24 @@ local function acomodar()
 	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo. En tablet, abajo está el chat: va junto, pero sin letras.
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
 	local corto = not cabe and modo == "tactil" and not esCelular()
-	-- La barra del jefe va en medio y no toca lo de la izquierda (la vida, y el menú si va junto); 24: su dibujo se sale tantito.
-	local izquierda = if cabe then 286 + (if celular then 150 else 120) + 10 elseif corto then 286 + 48 + 10 else 282
-	local largoJefe = math.clamp(gui.AbsoluteSize.X / s - 2 * (izquierda + 24), 240, centro - 20)
-	jefe.Size, jefe.Position = UDim2.fromOffset(largoJefe, 33), UDim2.new(0.5, 6, 0, if cabeArriba then 10 else tiraY + grueso / s + 10)
+	-- La barra del jefe va hasta arriba, entre los botones de Roblox. Si ahí no cabe, abajo de los anuncios y sin tocar lo de la izquierda
+	-- (la vida, y el menú si va junto). Su dibujo se sale 10 por un lado y mide 54 de alto.
+	tira.cabeJefe = cabeArriba
+	if cabeArriba then
+		local largo, y = math.min((hastaX - desdeX) / s - 14, centro - 20), math.max(renglon, p.Y + 28 * s) / s
+		local x = math.clamp(gui.AbsoluteSize.X / 2 / s + 6, desdeX / s + 12 + largo / 2, hastaX / s - largo / 2)
+		jefe.Size = UDim2.fromOffset(largo, 33)
+		tira.arriba, tira.abajo = UDim2.fromOffset(x, y - 16), UDim2.new(0.5, 6, 0, 10)
+		tira.conJefe = math.max(10, y + 32)
+	else
+		local izquierda = if cabe then 286 + (if celular then 150 else 120) + 10 elseif corto then 286 + 48 + 10 else 282
+		local largo = math.clamp(gui.AbsoluteSize.X / s - 2 * (izquierda + 24), 240, centro - 20)
+		jefe.Size = UDim2.fromOffset(largo, 33)
+		tira.arriba = UDim2.new(0.5, 6, 0, tira.y + grueso / s + 10)
+		tira.abajo = tira.arriba
+	end
+	jefe.Position = if tira.hayJefe then tira.arriba else tira.abajo
+	repartir(0)
 	local alto = if corto then 48 elseif esCelular() then 66 else 44 -- en celular todo se achica: más grande, para el dedo
 	menuTxt.Visible = not corto
 	menuDibujo.Size = UDim2.fromScale(if corto then 0.9 else 0.36, 0.9)
@@ -39536,6 +39612,10 @@ end
 
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 4.5,
+	empezada = function(j: Jefe)
+		local e: Suyo = j.propio
+		e.despierta = true
+	end,
 	estampas = { ALBA = "Alba", ORO = "Alba", PELIGRO = "Alba" },
 	usa = { kits = { "PoderLuz", "Escombros" }, dibujos = { "FxPluma", "FxSelloAlba" } },
 }
@@ -41312,7 +41392,7 @@ local function final(j: Jefe, _: string)
 end
 
 local Guion: Marioneta.Guion = {
-	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 30,
+	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 30, empezada = despertar,
 	estampas = { ORO = "Rayo", BRASA = "Martillo", PELIGRO = "Martillo" },
 	usa = { dibujos = { "FxSelloEngrane", "FxCintaRayo", "FxCintaLlama", "FxCintaHaz", "FxViento", "FxCuadritos" } },
 }
@@ -48692,6 +48772,10 @@ end
 
 local Guion: Marioneta.Guion = {
 	nuevo = nuevo, reposo = reposo, armar = armar, acciones = acciones, fase = fase, final = final, gira = 5, sinCuerpo = { [3] = true },
+	empezada = function(j: Jefe)
+		local e: Suyo = j.propio
+		e.despierto = true
+	end,
 	estampas = { LUMBRE = "Fuego", CELESTE = "Celeste", PELIGRO = "Fuego" },
 	usa = { kits = { "PoderFenix", "PoderFuego", "PoderAlas" }, dibujos = { "FxSelloFenix", "FxLlamarada", "FxPluma", "FxCintaLlama", "FxCintaHaz", "FxCuadritos", "FxCintaOla" } },
 }
@@ -53552,7 +53636,11 @@ local function crear(p: ProximityPrompt, donde: Instance, entrada: Enum.Proximit
 	local ancho = 0
 	local function pintar()
 		local a, c = p.ActionText, p.ObjectText
-		local icono, sombra = p:GetAttribute("Icono"), p:GetAttribute("Sombra") == true
+		local icono, sombra, jefe = p:GetAttribute("Icono"), p:GetAttribute("Sombra") == true, p:GetAttribute("Jefe")
+		local falta = if type(jefe) == "string" then Interfaz.vuelve(jefe) else nil
+		if falta then -- venció hace poco: su sala está vacía
+			c = `Vuelve en {Interfaz.reloj(falta)}`
+		end
 		accion.Text, cosa.Text = a, c
 		Piezas.cambiar(dibujo, if type(icono) == "string" then icono else "Secretos", "✋")
 		claro.Visible = sombra
@@ -53572,6 +53660,13 @@ local function crear(p: ProximityPrompt, donde: Instance, entrada: Enum.Proximit
 	local conexiones: { RBXScriptConnection } = {
 		p.Changed:Connect(pintar), p.AttributeChanged:Connect(pintar),
 	}
+	if p:GetAttribute("Jefe") then
+		task.spawn(function() -- el reloj corre mientras se vea
+			while task.wait(0.5) and conexiones[1].Connected do
+				pintar()
+			end
+		end)
+	end
 	local va: Tween? = nil
 	local function llenar(f: number, t: number)
 		if va then
@@ -54550,6 +54645,7 @@ export type Guion = {
 	fase: (Jefe, number) -> (), -- ya cambió de fase: qué piezas se ven
 	final: (Jefe, string) -> (), -- se desarma; después de esto nadie más lo mueve
 	gira: number?, -- qué tan rápido voltea (veces por segundo)
+	empezada: ((Jefe) -> ())?, -- quien mira llegó con la pelea empezada: ya no está dormido (nadie va a ver cómo despierta)
 	sinCuerpo: { [number]: boolean }?, -- fases en que su cuerpo no se ve, sólo las piezas de ésa (el huevo del Fénix)
 	-- Movimientos de una sola parte del cuerpo (un tentáculo): (jefe, cuánto dura el aviso, lo demás que mandó el servidor). No
 	-- interrumpen lo que hace el resto; el guion los lleva por su cuenta.
@@ -56595,6 +56691,7 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
+local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
 local num, pct = Datos.num, Datos.pct
@@ -56623,6 +56720,7 @@ function Jefes.ayuda(): { string }
 		"Los % son los que te tocan hoy peleando solo.",
 		`Entre varios, cada quien sortea lo suyo y pesa su daño: el mejor de la ronda tiene suerte ×{g.Mejor}; los demás, de ×{g.Piso} a ×{g.Techo}.`,
 		`Hay que quitarle al jefe al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida.`,
+		`Con cada amigo que pelea, el jefe aguanta {Config.Jefe.VidaPorJugadorExtra * 100}% más si tiene el nivel que pide, y menos mientras más le falte.`,
 		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
 		`Cada vez que un jefe no suelta su poder, esa probabilidad sube {Config.Jefe.SuertePorIntento}%. La de su runa sube lo que dice su ficha.`,
@@ -56700,7 +56798,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			end
 		end
 		return table.concat(t, "|")
-	end, function(f, _, sw, sh)
+	end, function(f, l, sw, sh)
 		Kit.pieza(f, "Losa", 0, 0, sw, sh)
 		local ancho = sw - 36
 		local suerte = Datos.suerte()
@@ -56750,6 +56848,12 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			Kit.texto(lienzo, `Nivel {jefe.nivel} · {Kit.sinEmoji(jefe.zona.nombre)}`, 70, y + 26, ancho - 72, 18, 15, Kit.CLARO)
 			Kit.pieza(lienzo, if vencido then "Palomita" else "Tache", 70, y + 46)
 			Kit.texto(lienzo, if vencido then "Ya lo venciste" else "Aún no lo vences", 98, y + 46, ancho - 100, 18, 15, if vencido then Kit.VERDE else Kit.TENUE)
+			local vuelve = Kit.texto(lienzo, "", 98, y + 46, ancho - 100, 18, 15, Kit.ORO_CLARO, "der") -- si alguien lo acaba de vencer
+			vuelve.Name = "Vuelve"
+			l.cada(function()
+				local falta = Interfaz.vuelve(elegido)
+				vuelve.Text = if falta then `Vuelve en {Interfaz.reloj(falta)}` else ""
+			end)
 			y += 68
 			local function trucos()
 				titulo("Cómo se le gana")
@@ -57195,10 +57299,13 @@ function Kit.titulo(padre: Instance, t: string, x: number, y: number, w: number,
 	t = Kit.mayusculas(t)
 	local n = utf8.len(t) or #t
 	local x0, k = x + (w - n * 16) / 2, 0
+	local suyo = color or Kit.BLANCO
 	for _, c in utf8.codes(t) do
 		if LISAS[utf8.char(c)] then
-			for _, q in { { 8, -5, Kit.TINTA, 2 }, { 5, -2, Kit.TINTA, 2 }, { 8, -5, color or Kit.BLANCO, 0 }, { 5, -2, color or Kit.BLANCO, 0 } } :: { { any } } do
-				Kit.liso(padre, x0 + k * 16 + q[1], y + q[2] + q[4], 4, 3, q[3]).ZIndex = if q[4] == 0 then 3 else 2
+			for _, q in { { 8, -5, 2 }, { 6, -3, 2 }, { 8, -5, 0 }, { 6, -3, 0 } } do -- dos cuadritos en escalera, y abajo su sombra
+				if q[3] == 0 or suyo ~= Kit.TINTA then -- en letra oscura la sombra lo pegaría a la letra
+					Kit.liso(padre, x0 + k * 16 + q[1], y + q[2] + q[3], 4, 2, if q[3] == 0 then suyo else Kit.TINTA).ZIndex = if q[3] == 0 then 3 else 2
+				end
 			end
 		end
 		k += 1
@@ -57625,6 +57732,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
+local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 local Rastro = require(script.Parent.Parent:WaitForChild("Rastro"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
@@ -57977,7 +58085,16 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		elseif jefe then Kit.sinEmoji(jefe.zona.nombre)
 		elseif info then `{s.cuantos} de estos: {string.lower(info.nombre)}`
 		elseif s.roja then "Zona roja" else "En el refugio"
-	Kit.texto(f, lema, 12, 32, dentro, 17, 15, Kit.TENUE, "centro")
+	local debajo = Kit.texto(f, lema, 12, 32, dentro, 17, 15, Kit.TENUE, "centro")
+	if jefe and s.tipo and sabido then -- si alguien lo acaba de vencer, en vez del nombre del lugar va cuánto le falta para regresar
+		local tipo = s.tipo
+		debajo.Name = "Vuelve"
+		l.cada(function()
+			local falta = Interfaz.vuelve(tipo)
+			debajo.Text = if falta then `Vuelve en {Interfaz.reloj(falta)}` else lema
+			debajo.TextColor3 = if falta then Kit.ORO_CLARO else Kit.TENUE
+		end)
+	end
 
 	-- la postal: ese pedazo del mapa, al doble
 	local q = LaminaMapa.Lugares[s.id]
@@ -75587,6 +75704,7 @@ local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartTyp
 -- Enemigos chicos, en studs desde la cámara: más allá de LEJOS no se dibujan, y más allá de MEDIO pierden los detalles finos y se
 -- mueven uno de cada 3 cuadros. Son decenas: así el celular sólo carga con los que tienes enfrente.
 local LEJOS, MEDIO, JEFE_LEJOS = 150, 65, 260
+local DESPERTAR = 3 -- segundos: lo que tarda un jefe en despertar, a la vista de quien ya está ahí
 local BULTO = if UserInputService.TouchEnabled then 3.4 else 1.6 -- studs cúbicos: la sombra de una mano o de un adorno no se nota, y cuesta igual que la del pecho
 
 type Hueso = Cuerpos.Hueso
@@ -75743,6 +75861,9 @@ local function armar(c: Cuerpo)
 				local fase = c.raiz:GetAttribute("Fase")
 				if type(fase) == "number" and fase > 1 then -- llegó con la pelea empezada
 					Marioneta.fase(j, fase)
+				end
+				if guion.empezada and c.raiz:GetAttribute("Despierto") then
+					guion.empezada(j)
 				end
 			else
 				m:Destroy()
@@ -75901,6 +76022,23 @@ local function agregarEnemigo(raiz: Instance)
 			Marioneta.soltar(j, 0.4)
 			Marioneta.fase(j, fase)
 		end
+	end)
+	-- Cada quien lo ve despertar con su primer gesto. A quien andaba lejos no le llega: se le avisa después, para que no lo encuentre dormido.
+	raiz:GetAttributeChangedSignal("Despierto"):Connect(function()
+		local despierto = raiz:GetAttribute("Despierto") == true
+		task.delay(if despierto then DESPERTAR else 0, function()
+			local j = c.jefe
+			local empezada = if j then j.guion.empezada else nil
+			if not j or not empezada or cuerpos[raiz] ~= c or (raiz:GetAttribute("Despierto") == true) ~= despierto then
+				return
+			end
+			if despierto then
+				empezada(j)
+			elseif raiz:GetAttribute("Fase") == 1 then -- se quedó solo: vuelve a dormirse
+				Marioneta.soltar(j, 0.4)
+				Marioneta.fase(j, 1)
+			end
+		end)
 	end)
 end
 

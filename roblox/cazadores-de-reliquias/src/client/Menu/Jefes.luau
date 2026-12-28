@@ -9,6 +9,7 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
+local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
 local num, pct = Datos.num, Datos.pct
@@ -37,6 +38,7 @@ function Jefes.ayuda(): { string }
 		"Los % son los que te tocan hoy peleando solo.",
 		`Entre varios, cada quien sortea lo suyo y pesa su daño: el mejor de la ronda tiene suerte ×{g.Mejor}; los demás, de ×{g.Piso} a ×{g.Techo}.`,
 		`Hay que quitarle al jefe al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida.`,
+		`Con cada amigo que pelea, el jefe aguanta {Config.Jefe.VidaPorJugadorExtra * 100}% más si tiene el nivel que pide, y menos mientras más le falte.`,
 		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
 		`Cada vez que un jefe no suelta su poder, esa probabilidad sube {Config.Jefe.SuertePorIntento}%. La de su runa sube lo que dice su ficha.`,
@@ -114,7 +116,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			end
 		end
 		return table.concat(t, "|")
-	end, function(f, _, sw, sh)
+	end, function(f, l, sw, sh)
 		Kit.pieza(f, "Losa", 0, 0, sw, sh)
 		local ancho = sw - 36
 		local suerte = Datos.suerte()
@@ -164,6 +166,12 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			Kit.texto(lienzo, `Nivel {jefe.nivel} · {Kit.sinEmoji(jefe.zona.nombre)}`, 70, y + 26, ancho - 72, 18, 15, Kit.CLARO)
 			Kit.pieza(lienzo, if vencido then "Palomita" else "Tache", 70, y + 46)
 			Kit.texto(lienzo, if vencido then "Ya lo venciste" else "Aún no lo vences", 98, y + 46, ancho - 100, 18, 15, if vencido then Kit.VERDE else Kit.TENUE)
+			local vuelve = Kit.texto(lienzo, "", 98, y + 46, ancho - 100, 18, 15, Kit.ORO_CLARO, "der") -- si alguien lo acaba de vencer
+			vuelve.Name = "Vuelve"
+			l.cada(function()
+				local falta = Interfaz.vuelve(elegido)
+				vuelve.Text = if falta then `Vuelve en {Interfaz.reloj(falta)}` else ""
+			end)
 			y += 68
 			local function trucos()
 				titulo("Cómo se le gana")

@@ -95,7 +95,9 @@ local cartelTope = Piezas.tope(cartelTxt, 26)
 local cartelLetra = 26 -- el renglón más alto que puede llevar, en medidas del lienzo
 local cartelSub = texto(cartel, "", UDim2.new(1, -20, 0.38, -2), UDim2.new(0, 10, 0.6, -2))
 local cartelDibujo = Piezas.dibujo(cartel, "Nivel", "", UDim2.new(0, 44, 0.84, 0), UDim2.new(0, 8, 0.08, 0))
-local tiraY, cartelX = 10, 0 -- dónde quedan los anuncios (ver `acomodar`)
+local tira = { -- dónde quedan los anuncios y la barra del jefe (ver `acomodar`)
+	x = 0, y = 10, conJefe = 10, cabeJefe = false, hayJefe = false, arriba = UDim2.new(), abajo = UDim2.new(),
+}
 local puesto = { x = 0, y = 10, alto = 40, letra = 20, tope = 440, medio = true, guarda = false } -- dónde queda la misión, en medidas del lienzo
 local MISION_DURA, MISION_NOVATO = 7, 3 -- segundos a la vista; hasta qué nivel se queda siempre
 local misionHasta, misionAbierta = 0, true
@@ -130,6 +132,15 @@ mision.Activated:Connect(function()
 		verMision(if misionAbierta then 0 else MISION_DURA)
 	end
 end)
+
+-- Contra un jefe ese lugar es de su barra (más abajo le taparía la cara): la misión espera y los anuncios pasan justo debajo.
+local function repartir(baja: number) -- baja: desde qué tan arriba entra el anuncio
+	local suyo = tira.hayJefe and tira.cabeJefe
+	local y = if suyo then tira.conJefe else tira.y
+	mision.Visible = not cartel.Visible and not suyo
+	cartel.Position = UDim2.fromOffset(tira.x, if GuiService.ReducedMotionEnabled then y else y - baja)
+	TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(tira.x, y) }):Play()
+end
 
 export type Anuncio = {
 	titulo: string, sub: string?, color: Color3, dura: number,
@@ -184,9 +195,8 @@ local function pasar()
 			continue
 		end
 		Firme.hacer(pintarAnuncio, a) -- si uno no se puede pintar, los que siguen sí
-		mision.Visible, cartel.Visible = false, true
-		cartel.Position = UDim2.fromOffset(cartelX, if GuiService.ReducedMotionEnabled then tiraY else tiraY - 16)
-		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(cartelX, tiraY) }):Play()
+		cartel.Visible = true
+		repartir(16)
 		while gui.Enabled do
 			local sigue = fila[1]
 			if os.clock() - desde >= (if not sigue then dura elseif sigue.urge then math.min(dura, 0.9) else dura * 0.6) then
@@ -200,7 +210,8 @@ local function pasar()
 		end
 		visto = nil
 	end
-	mision.Visible, cartel.Visible = true, false
+	cartel.Visible = false
+	repartir(0)
 	pasando = false
 end
 gui:GetPropertyChangedSignal("Enabled"):Connect(function()
@@ -318,10 +329,40 @@ local jefeFilo = Piezas.orilla(jefe, -1, 0, ORO, 0, 1)
 local jefeTxt = texto(jefe, "", UDim2.new(), UDim2.new())
 local jefeDibujo = Piezas.dibujo(jefe, "JefePiedra", "", UDim2.fromOffset(54, 54), UDim2.new(0, -10, 0.5, -28)) -- se sale un poco de la barra
 jefe.Visible = false
+-- Cuántos segundos faltan para que regrese un jefe vencido. nil: está en su lugar.
+function Interfaz.vuelve(tipo: string): number?
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	local hora = if enemigos then enemigos:GetAttribute("Vuelve_" .. tipo) else nil
+	local falta = if type(hora) == "number" then hora - workspace:GetServerTimeNow() else 0
+	return if falta > 0 then falta else nil
+end
+function Interfaz.reloj(segundos: number): string
+	local s = math.ceil(segundos)
+	return string.format("%d:%02d", s // 60, s % 60)
+end
 -- `abierto`: tiene la guardia abierta; la barra lo dice y se pone dorada mientras dure. `cerrado`: se cubre y no le entra nada.
-function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?, cerrado: boolean?)
+-- `vuelve`: está vencido y le faltan esos segundos; la barra se va llenando y no ocupa el lugar de la misión.
+function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?, cerrado: boolean?, vuelve: number?)
 	local info = if tipo then Config.Enemigos[tipo] else nil
+	local pelea = info ~= nil and not vuelve
 	jefe.Visible = info ~= nil
+	jefe.Position = if pelea then tira.arriba else tira.abajo
+	if tira.hayJefe ~= pelea then
+		tira.hayJefe = pelea
+		repartir(0)
+	end
+	if info and vuelve then
+		for _, f in jefeFilo do
+			f.BackgroundColor3 = Piezas.GRIS
+		end
+		jefeBarra.color(Piezas.PANEL)
+		jefeBarra.pon(1 - vuelve / info.reaparece)
+		Piezas.cambiar(jefeDibujo, tipo :: string, "")
+		Piezas.tenue(jefeDibujo, 0.45)
+		Piezas.renglon(jefeTxt, `Vuelve en {Interfaz.reloj(vuelve)}`, UDim2.new(1, -62, 1, -10), UDim2.fromOffset(50, 5), jefe.Size.X.Offset - 62, 16 / escala.Scale, escala.Scale)
+		return
+	end
+	Piezas.tenue(jefeDibujo, 0)
 	if info and info.jefe then
 		local color = Habilidades.colorDe(info) or ORO
 		local filo = if cerrado then COLORES.mal elseif abierto then ORO else color
@@ -616,11 +657,9 @@ local function acomodar()
 	end
 	local renglon = p.Y + t.Y / 2 + (if t.Y >= 50 then 5 else 0) -- a la altura de los botones de Roblox
 	local medio = if cabeArriba then math.clamp(gui.AbsoluteSize.X / 2, desdeX + ancho / 2, hastaX - ancho / 2) else gui.AbsoluteSize.X / 2
-	tiraY = if cabeArriba then (renglon - grueso / 2) / s else 10
+	tira.x, tira.y = medio / s, if cabeArriba then (renglon - grueso / 2) / s else 10
 	cartelLetra = (if celular then 18.7 elseif tactil then 21 else 28) / s
 	cartel.Size = UDim2.fromOffset(ancho / s, grueso / s)
-	cartelX = medio / s
-	cartel.Position = UDim2.fromOffset(cartelX, tiraY)
 	puesto.guarda = tactil
 	puesto.alto = (if celular then 36 elseif tactil then 42 else math.min(36 * s, 44)) / s
 	puesto.letra = (if celular then 17 elseif tactil then 19 else 18 * math.max(s, 1)) / s
@@ -632,10 +671,24 @@ local function acomodar()
 	-- El menú va junto a la vida si cabe sin tapar la misión; si no, debajo. En tablet, abajo está el chat: va junto, pero sin letras.
 	local cabe = gui.AbsoluteSize.X / escala.Scale >= 1270
 	local corto = not cabe and modo == "tactil" and not esCelular()
-	-- La barra del jefe va en medio y no toca lo de la izquierda (la vida, y el menú si va junto); 24: su dibujo se sale tantito.
-	local izquierda = if cabe then 286 + (if celular then 150 else 120) + 10 elseif corto then 286 + 48 + 10 else 282
-	local largoJefe = math.clamp(gui.AbsoluteSize.X / s - 2 * (izquierda + 24), 240, centro - 20)
-	jefe.Size, jefe.Position = UDim2.fromOffset(largoJefe, 33), UDim2.new(0.5, 6, 0, if cabeArriba then 10 else tiraY + grueso / s + 10)
+	-- La barra del jefe va hasta arriba, entre los botones de Roblox. Si ahí no cabe, abajo de los anuncios y sin tocar lo de la izquierda
+	-- (la vida, y el menú si va junto). Su dibujo se sale 10 por un lado y mide 54 de alto.
+	tira.cabeJefe = cabeArriba
+	if cabeArriba then
+		local largo, y = math.min((hastaX - desdeX) / s - 14, centro - 20), math.max(renglon, p.Y + 28 * s) / s
+		local x = math.clamp(gui.AbsoluteSize.X / 2 / s + 6, desdeX / s + 12 + largo / 2, hastaX / s - largo / 2)
+		jefe.Size = UDim2.fromOffset(largo, 33)
+		tira.arriba, tira.abajo = UDim2.fromOffset(x, y - 16), UDim2.new(0.5, 6, 0, 10)
+		tira.conJefe = math.max(10, y + 32)
+	else
+		local izquierda = if cabe then 286 + (if celular then 150 else 120) + 10 elseif corto then 286 + 48 + 10 else 282
+		local largo = math.clamp(gui.AbsoluteSize.X / s - 2 * (izquierda + 24), 240, centro - 20)
+		jefe.Size = UDim2.fromOffset(largo, 33)
+		tira.arriba = UDim2.new(0.5, 6, 0, tira.y + grueso / s + 10)
+		tira.abajo = tira.arriba
+	end
+	jefe.Position = if tira.hayJefe then tira.arriba else tira.abajo
+	repartir(0)
 	local alto = if corto then 48 elseif esCelular() then 66 else 44 -- en celular todo se achica: más grande, para el dedo
 	menuTxt.Visible = not corto
 	menuDibujo.Size = UDim2.fromScale(if corto then 0.9 else 0.36, 0.9)
