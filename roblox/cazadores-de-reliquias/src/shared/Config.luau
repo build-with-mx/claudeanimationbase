@@ -372,6 +372,18 @@ function Config.sello(j: Player, jefe: string): boolean
 	local vez, prueba = j:GetAttribute("Vencido" .. jefe), j:GetAttribute("Prueba")
 	return type(vez) == "number" and vez > 0 or prueba == "todo" or prueba == "libre"
 end
+-- Cómo se le gana a cada uno: sale al caer ante él y en su ficha del menú. Un renglón cada truco, y que sea verdad (ver server/Jefes).
+Config.TrucosJefe = {
+	JefePiedra = { "Cuando su puño se detenga en el aire, sal del cuadro y salta la onda.", "Con el ojo abierto, su rayo te persigue: no te quedes quieto." },
+	JefeAlba = { "Con el ojo cerrado devuelve los golpes: espera a que lo abra.", "Cuando se queda clavada en el piso no puede cubrirse: pégale ahí." },
+	JefeFaraon = { "Su muro de arena siempre trae huecos: cruza por ahí.", "Cuando abre las costillas se le ve el corazón: ése es el momento." },
+	JefeAutomata = { "Las columnas de su sala detienen los engranes y el rayo: cúbrete.", "Gira despacio: rodéalo, y pégale cuando su puño se quede clavado." },
+	JefeGuerra = { "Ponte detrás de sus picos: si embiste y choca con uno, queda abierto.", "Lo que su espada dibuja en el piso es por donde va a pegar." },
+	JefeFenix = { "Cuando aterriza se queda sin aire: pégale ahí.", "Las columnas bajas detienen sus plumas.", "Si se vuelve huevo, pégale: roto a tiempo, renace mareado." },
+	JefeLeviatan = { "Cada vez que clava la cabeza queda tendido: pégale en todo el cuello.", "Enfurecido le salen tentáculos: no pelees junto a ellos." },
+	JefeDragon = { "Pégale a una campana encendida: corta su ataque y lo aturde.", "Su perla es su punto débil: pégale mientras ande suelta.", "Justo debajo de su barbilla no quema el aliento." },
+	JefeDios = { "Lo dorado pega alto: quítate. Lo violeta va por el piso: sáltalo.", "El pedestal encendido dice de qué jefe es el ataque que viene.", "Enfurecido, su sombra repite cada golpe un momento después." },
+} :: { [string]: { string } }
 -- Para decir «vence al Guardián de Piedra», «vence a Alba, la Espada Viviente», «vence al Dios Olvidado».
 function Config.alJefe(jefe: string): string
 	local nombre = Config.Enemigos[jefe].nombre

@@ -4,11 +4,12 @@
     python3 herramientas/tienda.py ver   roblox/<juego>             # qué hay a la venta en Roblox y a qué precio
     python3 herramientas/tienda.py crear roblox/<juego>             # crea lo que falte y pone al día nombres, textos y dibujos
     python3 herramientas/tienda.py crear roblox/<juego> --precios   # además regresa los precios a los del juego
+    python3 herramientas/tienda.py porpais roblox/<juego>           # prende el precio según el país en lo que no lo tenga (sólo si el dueño lo pide)
 
 La lista la escribe el propio juego (src/shared/Ventas.luau, con la prueba `robux`), y los dibujos son <juego>/imagenes/ventas/<clave>.png.
 Se puede repetir sin miedo: lo que ya existe no se crea otra vez, y si le cambiaste el precio en create.roblox.com o lo sacaste de la venta, así
-se queda. Todo se crea sólo para venderse dentro del juego. El precio por país (más barato donde el dinero rinde menos) se pide, pero Roblox no lo activa
-hasta que el dueño lo acepta una vez en create.roblox.com → Monetización → Managed Pricing; `ver` dice si ya está.
+se queda. Todo se crea sólo para venderse dentro del juego. El precio según el país (más barato donde el dinero rinde menos) se pide al crear, pero Roblox no
+lo activa hasta que el dueño lo acepta una vez en create.roblox.com → Monetización → Managed Pricing; `ver` dice qué lo tiene y `porpais` lo pide otra vez.
 
 El número que Roblox le da a cada cosa se guarda en .herramientas/nube/<juego>.json, que no va a git; `nube.py publicar` se lo pone al juego.
 La llave necesita `developer-product` y `game-pass` (read, write).
@@ -95,6 +96,23 @@ def precio(d: dict) -> int | None:
     return (d.get("priceInformation") or {}).get("defaultPriceInRobux")
 
 
+def segun_pais(d: dict) -> bool:
+    return bool(d.get("isManagedPricingEnabled") or (d.get("priceInformation") or {}).get("enabledFeatures"))
+
+
+def por_pais(juego: Juego) -> None:
+    mios, con = {x["id"] for x in (juego.d.get("ventas") or {}).values()}, 0
+    for a in (Lista(juego.d["universo"], False), Lista(juego.d["universo"], True)):
+        a.leer()
+        for numero in [n for n, d in a.hay.items() if n in mios and not segun_pais(d)]:
+            codigo, r = insistir("PATCH", f"{a.ruta}/{numero}", *formulario({"isRegionalPricingEnabled": "true"}))
+            if codigo not in (200, 204):
+                raise Falla(f"precio según el país en «{a.hay[numero]['name']}»: Roblox contestó {codigo} {json.dumps(r, ensure_ascii=False)[:400]}")
+        a.leer()
+        con += sum(1 for n, d in a.hay.items() if n in mios and segun_pais(d))
+    print(f"Con precio según el país: {con} de {len(mios)}." + ("" if con == len(mios) else " Lo demás hay que prenderlo a mano: create.roblox.com → el juego → Monetización."))
+
+
 def crear(juego: Juego, precios: bool) -> None:
     cosas, anotado = lista(juego), juego.d.setdefault("ventas", {})
     aparte = {True: Lista(juego.d["universo"], True), False: Lista(juego.d["universo"], False)}
@@ -158,7 +176,7 @@ def ver(juego: Juego) -> None:
         notas = [n for n, si in (
             ("NO ESTÁ A LA VENTA", not d["isForSale"]), (f"en el juego dice {x['robux']}", precio(d) != x["robux"]), ("también se vende fuera del juego", d.get("storePageEnabled")),
             ("con otro nombre o texto", d["name"] != x["nombre"] or d["description"] != x["texto"]),
-            ("más barato en algunos países", d.get("isManagedPricingEnabled") or (d.get("priceInformation") or {}).get("enabledFeatures")),
+            ("con precio según el país", segun_pais(d)),
         ) if si]
         print(f"  {precio(d) or '-':>5} Robux  {'pase' if x['pase'] else 'producto'}  {d['name']}" + (f"  ({'; '.join(notas)})" if notas else ""))
     if faltan:
@@ -170,10 +188,10 @@ def ver(juego: Juego) -> None:
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a != "--precios"]
-    if len(args) != 2 or args[0] not in ("ver", "crear"):
+    if len(args) != 2 or args[0] not in ("ver", "crear", "porpais"):
         sys.exit(__doc__)
     try:
         j = Juego(args[1], None)
-        ver(j) if args[0] == "ver" else crear(j, "--precios" in sys.argv)
+        ver(j) if args[0] == "ver" else por_pais(j) if args[0] == "porpais" else crear(j, "--precios" in sys.argv)
     except Falla as e:
         sys.exit(f"MAL  {e}")

@@ -69,12 +69,12 @@ local function precio(ctx: Kit.Ctx, clave: string): string
 	end
 	return precios[clave]
 end
--- Quien hizo el juego y lo prueba con todo al máximo ya lo tiene todo: aquí se le dice cuánto les cuesta a los demás. nil: no está probando, o
--- Roblox todavía no contesta.
+-- Quien hizo el juego y lo prueba con todo al máximo ya lo tiene todo: aquí se le dice a cuánto se vende en su país (en otros puede costar
+-- distinto: así lo cobra Roblox si el dueño lo activa). nil: no está probando, o Roblox todavía no contesta.
 local function probando(): boolean
 	return yo:GetAttribute("Prueba") == "todo"
 end
-local function aLosDemas(ctx: Kit.Ctx, clave: string): string?
+local function enTuPais(ctx: Kit.Ctx, clave: string): string?
 	local t = if probando() then precio(ctx, clave) else ""
 	return if string.find(t, " Robux", 1, true) then t else nil
 end
@@ -262,8 +262,8 @@ local function pintarPiezas(ctx: Kit.Ctx, f: Frame, sw: number, sh: number)
 		eran[clave] = suya
 	end
 	if vencido then
-		local cuesta = aLosDemas(ctx, Ventas.pieza(Config.Puestos[1], jefe))
-		Kit.texto(f, if cuesta then `Ya son tuyas por estar probando. Se venden a {cuesta}.` else `Son las mismas que él suelta ({Config.ProbabilidadEquipo} de cada 100 victorias).`,
+		local cuesta = enTuPais(ctx, Ventas.pieza(Config.Puestos[1], jefe))
+		Kit.texto(f, if cuesta then `Ya son tuyas por estar probando. En tu país: {cuesta}.` else `Son las mismas que él suelta ({Config.ProbabilidadEquipo} de cada 100 victorias).`,
 			0, sh - pie, sw, 18, 15, if cuesta then Kit.ORO else Kit.CLARO, "centro")
 	else
 		local b = Kit.boton(f, "Piedra", 0, sh - pie + 2, sw, 48, function()
@@ -313,8 +313,8 @@ local function pintarExclusivos(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, sw: numbe
 			vender(ctx, c, clave, x, alto - 10 - 46, dentro).Name = "Pase_" .. familia
 		end
 	end
-	local cuesta = aLosDemas(ctx, Ventas.pase(Config.OrdenPases[1]))
-	Kit.texto(f, if cuesta then `Ya son tuyos por estar probando. Los demás los compran una sola vez, a {cuesta} cada uno.`
+	local cuesta = enTuPais(ctx, Ventas.pase(Config.OrdenPases[1]))
+	Kit.texto(f, if cuesta then `Ya son tuyos por estar probando. En tu país cuestan {cuesta} cada uno, una sola vez.`
 		else "No son más fuertes: igualan tu mejor categoría y empiezan en nivel 1. Se compran una vez y son para siempre.",
 		ORILLA, sh - ORILLA - pie + 4, sw - 2 * ORILLA, 19, 15, if cuesta then Kit.ORO else Kit.CLARO, "centro")
 end

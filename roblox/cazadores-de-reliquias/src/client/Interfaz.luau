@@ -135,6 +135,7 @@ export type Anuncio = {
 	grupo: string?, -- uno nuevo del mismo grupo cambia al anterior en vez de formarse detrás
 	urge: boolean?, -- pasa al frente de la fila
 	fugaz: boolean?, -- un «no se puede»: el siguiente le quita el lugar
+	claro: boolean?, -- lo de abajo es para leerse con calma: en blanco, no del color del aviso
 	caduca: number?, alSalir: (() -> ())?,
 }
 local COLORES: { [string]: Color3 } = { bien = Color3.fromRGB(110, 215, 130), mal = Color3.fromRGB(255, 95, 85), nivel = Color3.fromRGB(255, 205, 80) }
@@ -164,7 +165,7 @@ local function pintarAnuncio(a: Anuncio)
 		cartel.Size.X.Offset - x - 12, if frase then 0 else cartelLetra / 1.75, escala.Scale)
 	cartelSub.Text, cartelSub.Size, cartelSub.Position = sub, UDim2.new(1, -x - 12, 0.42, 0), UDim2.new(0, x, 0.49, 0)
 	cartelPanel.filo(a.color)
-	cartelSub.TextColor3 = a.color:Lerp(BLANCO, 0.25)
+	cartelSub.TextColor3 = a.color:Lerp(BLANCO, if a.claro then 0.85 else 0.25)
 	if a.alSalir then
 		a.alSalir()
 	end
@@ -214,6 +215,7 @@ local function juntar(a: Anuncio, antes: Anuncio)
 	else
 		a.sub = a.sub or antes.sub
 	end
+	a.claro = a.claro or antes.claro
 end
 function Interfaz.anunciar(a: Anuncio)
 	local ahora = visto
@@ -566,6 +568,19 @@ local function saltar(): (number, number, number)
 	end
 	return 110, 150, 120
 end
+-- ¿Un botón redondo de radio `r` toca lo que hay abajo en medio? La barra de Roblox con tres casillas (95 px a cada lado y 65 de alto) y,
+-- encima, la placa de lo que llevas. Se mide desde la esquina de abajo a la derecha, en píxeles.
+local PLACA_ABAJO = 72
+local function estorba(x: number, y: number, r: number): boolean
+	local medio, k = gui.AbsoluteSize.X / 2, escala.Scale * placaEscala.Scale
+	for _, q in { { medio - 95, 0, 65 }, { medio - placa.Size.X.Offset / 2 * k, PLACA_ABAJO, PLACA_ABAJO + placa.Size.Y.Offset * k } } do
+		local dx, dy = math.max(q[1] - x, 0), math.max(q[2] - y, y - q[3], 0)
+		if dx * dx + dy * dy < (r + 1) ^ 2 then
+			return true
+		end
+	end
+	return false
+end
 local letras = { "", "", "" } -- la tecla de cada habilidad (vacío si hay dibujo del mando o es táctil)
 local saltoX, saltoY, revisarSalto = 0, 0, 0
 local function acomodar()
@@ -613,7 +628,7 @@ local function acomodar()
 	acomodarChat(gui.AbsoluteSize.Y - 190 * escala.Scale)
 
 	-- Los botones se miden en píxeles de verdad: el dedo mide lo mismo en cualquier pantalla.
-	local lado = if celular then 60 elseif tactil then 78 else 64 * s
+	local lado = if celular then (if gui.AbsoluteSize.X < 600 then 52 else 60) elseif tactil then 78 else 64 * s
 	local todas = { esquiva, habilidades[1], habilidades[2], habilidades[3] }
 	local arriba = 0 -- hasta dónde llegan
 	local function poner(g: GuiObject, x: number, y: number) -- desde la esquina de abajo a la derecha
@@ -642,7 +657,7 @@ local function acomodar()
 	placa.Size = UDim2.fromOffset(if tactil then 284 else 390, 39)
 	placaTxt.Size = UDim2.new(1, if tactil then -84 else -190, 0, 22)
 	if tactil then -- pegada a la barra de Roblox, que es donde se escoge
-		placa.AnchorPoint, placa.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -72 / s)
+		placa.AnchorPoint, placa.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -PLACA_ABAJO / s)
 	else
 		placa.AnchorPoint = Vector2.new(1, 1)
 		poner(placa, 16 * s, arriba + 11 * s)
@@ -667,10 +682,20 @@ local function acomodar()
 			x += chico + 8
 		end
 		poner(fija.boton, x, y)
-		-- El paso veloz, junto a la esquiva: el mismo pulgar llega a los dos.
+		-- El paso veloz, junto a la esquiva: el mismo pulgar llega a los dos. En un celular angosto ahí ya está la barra de Roblox (que se
+		-- queda con el toque) o la placa de lo que llevas: entonces va por fuera del arco, entre la esquiva y el primer ataque o más arriba.
 		local sx, sy, salto = saltar()
-		local radio = math.max(salto / 2 + 8 + lado / 2, (lado + 6) / (2 * math.sin(math.rad(17.7))))
-		poner(veloz.boton, sx + radio + lado / 2 + 7 + chico / 2, sy - 6)
+		local medioPaso = math.rad(17.7)
+		local radio = math.max(salto / 2 + 8 + lado / 2, (lado + 6) / (2 * math.sin(medioPaso)))
+		local lejos = radio * math.cos(medioPaso) + math.sqrt(((lado + chico) / 2 + 5) ^ 2 - (radio * math.sin(medioPaso)) ^ 2)
+		local vx, vy = sx + radio + lado / 2 + 7 + chico / 2, sy - 6
+		for _, grados in { 189.7, 225.1 } do
+			if not estorba(vx, vy, chico / 2) then
+				break
+			end
+			vx, vy = sx - math.cos(math.rad(grados)) * lejos, sy - math.sin(math.rad(grados)) * lejos
+		end
+		poner(veloz.boton, vx, vy)
 	else
 		poner(fija.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s), 78 + lado * 0.4)
 		poner(veloz.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s) + chico + 9 * s, 78 + lado * 0.4)
@@ -708,6 +733,7 @@ function Interfaz.rework(familia: string, i: number): number
 end
 
 local cargada: string? = nil -- la reliquia que enseñan los botones
+local brilla: Ranura? = nil -- el botón que la pista está enseñando (ver Interfaz.pistaDeGolpe)
 local aprendio, llevaba = 0, 0 -- cuándo ganó experiencia por última vez y cuánta tenía
 function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: number } })
 	local ahora, e = os.clock(), num("Energia")
@@ -759,7 +785,8 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		placaTxt.Text, placaCambio.Text = `{objeto.nombre} x{num("Obj_" .. txt("EnMano"))}`, ""
 		placaPanel.filo(objeto.color)
 	end
-	if familia ~= cargada then -- sacó otra cosa: se carga su juego de habilidades
+	local misma = familia == cargada
+	if not misma then -- sacó otra cosa: se carga su juego de habilidades
 		cargada = familia
 		for i, r in habilidades do
 			latir(r, 0.35, 0.24, (i - 1) * 0.045)
@@ -793,7 +820,11 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		if familia and not cerrada then
 			s, parte = falta(familia .. k)
 		end
+		local esperaba = r.falta > 0
 		enfriar(r, parte)
+		if misma and esperaba and r.falta == 0 and h and not cerrada and e >= h.energia then
+			latir(r, 1.3, 0.34, 0) -- ya se puede usar otra vez: el botón brinca
+		end
 		r.tiempo.Text = if s > 0.6 then tostring(math.ceil(s)) else ""
 		if h and not cerrada then
 			Piezas.cambiar(r.icono, `{familia}{k}`, h.icono)
@@ -804,7 +835,8 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		rotular(r, if cerrada and f and rareza > 0 then `Nv {Config.nivelQuePide(rareza, k, 0)}` else letras[i])
 		r.mando.Visible = not cerrada
 		r.medalla.plato(if f and not cerrada then f.color2:Lerp(f.color, 0.3):Lerp(FONDO, 0.45) else PANEL, if cerrada then 0.35 else 0.05)
-		r.medalla.aro(if cerrada or not f then GRIS elseif rework > 0 then BLANCO:Lerp(f.color, 0.55) else f.color, rework)
+		local luz = if r == brilla then 0.5 + 0.5 * math.sin(ahora * 7) else 0
+		r.medalla.aro((if cerrada or not f then GRIS elseif rework > 0 then BLANCO:Lerp(f.color, 0.55) else f.color):Lerp(BLANCO, luz), rework)
 	end
 	local _, parte = falta("Esquivar")
 	enfriar(esquiva, parte)
@@ -889,12 +921,30 @@ Piezas.panel(pista, FONDO, 0.35, ORO)
 local pistaTxt = texto(pista, "", UDim2.new(1, -24, 1, -10), UDim2.fromOffset(12, 5))
 local pistaEscala = Instance.new("UIScale")
 pistaEscala.Parent = pista
-function Interfaz.pistaDeGolpe(cual: string?) -- "golpe" o "combo"
+local mano: ImageLabel? = nil -- señala el botón del ataque fuerte que nunca se ha usado
+function Interfaz.pistaDeGolpe(cual: string?) -- "golpe", "combo", o el ataque fuerte que falta aprender: "2", "3" o "4"
 	pista.Visible = cual ~= nil
+	local i = tonumber(cual)
+	local r = if i then habilidades[i - 1] else nil
+	brilla = r
+	if mano then
+		mano.Visible = r ~= nil and aparato() == "tactil"
+	end
+	if r and aparato() == "tactil" then
+		local m = mano or Piezas.dedo(acciones, UDim2.new(), UDim2.new())
+		if m then
+			mano = m
+			local lado = r.boton.Size.X.Offset
+			m.ZIndex = 6
+			m.Size = UDim2.fromOffset(lado * 0.7, lado * 0.9)
+			m.Position = r.boton.Position + UDim2.fromOffset(-lado * 0.12, lado * (0.2 + 0.08 * math.sin(os.clock() * 7)))
+		end
+	end
 	if cual then
 		local modo = aparato()
 		pistaEscala.Scale = (if esCelular() then 1.1 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
 		pistaTxt.Text = if cual == "combo" then "Pega 4 veces seguidas: el último remata"
+			elseif i then (if modo == "pc" then `Tecla {TECLAS.pc[i - 1]}: ataque fuerte` else `{if modo == "mando" then "Aprieta" else "Toca"} el botón que brilla: ataque fuerte`)
 			elseif modo == "tactil" then "Toca la pantalla para golpear"
 			elseif modo == "mando" then "Aprieta R2 para golpear"
 			else "Haz clic para golpear"

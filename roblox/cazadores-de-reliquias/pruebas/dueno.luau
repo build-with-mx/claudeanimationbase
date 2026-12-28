@@ -89,7 +89,7 @@ M.remoto(a, "Probar", "inmortal") M.avanzar(0.7)
 M.remoto(a, "Probar", "ir", "JefePiedra") M.avanzar(6)
 local dentro = Config.dentro(Config.Templo, raiz(a).Position)
 abrir() M.avanzar(0.3)
--- La tienda: como ya lo tiene todo, le dice cuánto les cuesta a los demás
+-- La tienda: como ya lo tiene todo, le dice a cuánto se vende en su país
 local numeros = M.servicios.ReplicatedStorage.Ventas
 local CADA = { Pase_Dragon = 701, Pase_Cosmos = 702, Equipo_cabeza_JefePiedra = 601, Equipo_cabeza_JefeDios = 602 }
 M.precios = { [701] = 299, [702] = 299, [601] = 39, [602] = 79 }
@@ -100,11 +100,11 @@ local function lee(t)
 end
 abrir() M.tocarNombre(a, "Tienda") M.avanzar(0.4)
 M.tocarNombre(a, "Seccion_equipo") M.avanzar(0.3) M.tocarNombre(a, "Jefe_JefeDios") M.avanzar(0.6)
-local delDios = lee("Ya son tuyas por estar probando. Se venden a 79 Robux.")
+local delDios = lee("Ya son tuyas por estar probando. En tu país: 79 Robux.")
 M.tocarNombre(a, "Jefe_JefePiedra") M.avanzar(0.6)
-revisar("Probando con todo, la tienda le dice cuánto les cuesta a los demás el equipo de cada jefe", delDios and lee("Se venden a 39 Robux."))
+revisar("Probando con todo, la tienda le dice a cuánto se vende el equipo de cada jefe", delDios and lee("En tu país: 39 Robux."))
 M.tocarNombre(a, "Seccion_exclusivos") M.avanzar(0.6)
-revisar("…y los exclusivos", lee("una sola vez, a 299 Robux cada uno"))
+revisar("…y los exclusivos", lee("En tu país cuestan 299 Robux cada uno, una sola vez."))
 M.lanzarEn("servidor", function() for clave in CADA do numeros:SetAttribute(clave, nil) end end)
 M.precios = {}
 abrir() M.avanzar(0.4)

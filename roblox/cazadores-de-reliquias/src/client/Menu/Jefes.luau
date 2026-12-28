@@ -1,6 +1,6 @@
 --!strict
 -- Pestaña Jefes: un álbum. Cada jefe con su retrato (en sombra si no lo has vencido), su nivel y dónde está; su runa con tu nivel y la
--- probabilidad de hoy; lo que suelta, con las probabilidades a la vista. La última tarjeta son los cofres.
+-- probabilidad de hoy; cómo se le gana; lo que suelta, con las probabilidades a la vista. La última tarjeta son los cofres.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -165,6 +165,18 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			Kit.pieza(lienzo, if vencido then "Palomita" else "Tache", 70, y + 46)
 			Kit.texto(lienzo, if vencido then "Ya lo venciste" else "Aún no lo vences", 98, y + 46, ancho - 100, 18, 15, if vencido then Kit.VERDE else Kit.TENUE)
 			y += 68
+			local function trucos()
+				titulo("Cómo se le gana")
+				for _, t in Config.TrucosJefe[elegido] do
+					local alto = if (utf8.len(t) or 0) * 4.4 > ancho - 20 then 38 else 20 -- cabe en un renglón, o en dos
+					Kit.liso(lienzo, 4, y + 7, 6, 6, colorDe(elegido)).Name = "Truco"
+					Kit.texto(lienzo, t, 18, y, ancho - 20, alto, 15, Kit.CLARO, nil, true)
+					y += alto + 3
+				end
+			end
+			if not vencido then
+				trucos()
+			end
 			if runa then
 				titulo("Su runa")
 				local c = Kit.caja(lienzo, 0, y, ancho, 62)
@@ -214,6 +226,9 @@ function Jefes.pintar(ctx: Kit.Ctx)
 					Kit.pieza(lienzo, if tengo then "Palomita" else "Tache", ancho - 28, y + 9)
 					y += 39
 				end
+			end
+			if vencido then -- ya sabe ganarle: va al final
+				trucos()
 			end
 		else
 			Kit.icono(lienzo, "Cofre", 0, y, 64)

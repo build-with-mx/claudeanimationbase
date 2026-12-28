@@ -45,11 +45,13 @@ function Practicas.vestir(poner: Terreno.Poner, luego: Terreno.Luego, ocultar: (
 	end
 end
 
--- Alguien le pegó a algo ahí: si es un muñeco, se va hacia atrás y regresa.
-function Practicas.golpe(p: Vector3)
+-- Alguien le pegó a algo ahí: si es un muñeco, se va hacia atrás y regresa. Contesta si lo era.
+function Practicas.golpe(p: Vector3): boolean
+	local era = false
 	for _, m in mecen do
 		local d = m.centro - p
 		if d.X * d.X + d.Z * d.Z < 9 then
+			era = true
 			local c = Players.LocalPlayer.Character
 			local r = c and c:FindFirstChild("HumanoidRootPart")
 			local de = if r and r:IsA("BasePart") then m.centro - r.Position else V(0, 0, 1)
@@ -62,6 +64,7 @@ function Practicas.golpe(p: Vector3)
 			end
 		end
 	end
+	return era
 end
 local function mecer(dt: number)
 	local paso = math.min(dt, 0.04)

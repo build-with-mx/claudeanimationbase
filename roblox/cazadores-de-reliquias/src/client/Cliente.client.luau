@@ -46,6 +46,7 @@ local Pieles = require(script.Parent:WaitForChild("Pieles"))
 local Carga = require(script.Parent:WaitForChild("Carga"))
 local Vecinos = require(script.Parent:WaitForChild("Vecinos"))
 local Reporte = require(script.Parent:WaitForChild("Reporte"))
+local Consejero = require(script.Parent:WaitForChild("Consejero"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -73,6 +74,7 @@ local function anotarPaso(que: string)
 end
 local conecto = 0 -- golpes que ya le diste a alguien: con 3 deja de salir el letrero que enseña a golpear
 local remato = false -- ya le salió el cuarto golpe seguido: deja de salir el letrero que lo enseña
+local fuertes, ultimoFuerte = 0, -1e9 -- ataques fuertes que ya sacó (con 3 deja de salir la pista que los enseña), y cuándo fue el último
 -- Golpes seguidos: con qué, cuántos lleva y hasta cuándo sigue la cadena. El servidor lleva su propia cuenta con las mismas reglas.
 local cadena = { familia = "", van = 0, hasta = 0 }
 local contra = 0 -- hizo una esquiva justa: hasta entonces, su siguiente golpe es directamente el cuarto
@@ -476,6 +478,11 @@ local function usar(i: number)
 	end
 	Animaciones.tocar(c, h.pose, rework > 0, h.retraso, paso, freno) -- la animación propia empieza ya, sin esperar al servidor
 	Remotos.Usar:FireServer(familia, i, punto, paso)
+	if i > 1 then
+		fuertes += 1
+		ultimoFuerte = ahora
+		Consejero.anota("fuerte")
+	end
 	testigo.ataques += 1
 	pesar(familia .. i, true)
 	mide.que, mide.hasta = familia .. i, ahora + 1.8
@@ -514,6 +521,7 @@ local function esquivar()
 	Animaciones.tocar(c, como)
 	Efectos.esquivar(r.Position, c)
 	Cine.tiron(8)
+	Consejero.anota("esquiva")
 	Remotos.Esquivar:FireServer(como)
 end
 
@@ -587,6 +595,7 @@ local function pasoVeloz()
 	recargas.PasoVeloz = { fin = ahora + P.Espera, total = P.Espera }
 	ritmo = math.max(ritmo, ahora + P.SinAtacar)
 	sinImpulso(r) -- si no, la esquiva te pasaría de largo
+	Consejero.anota("esquiva")
 	Remotos.PasoVeloz:FireServer(punto)
 end
 
@@ -839,6 +848,15 @@ mandoB.Pressed:Connect(function()
 	end
 end)
 
+local pociones = Interfaz.num("Obj_PocionVida")
+yo:GetAttributeChangedSignal("Obj_PocionVida"):Connect(function()
+	local n = Interfaz.num("Obj_PocionVida")
+	if n < pociones then
+		Consejero.anota("bebida")
+	end
+	pociones = n
+end)
+
 -- Botones propios de los objetos (cuando la barra de Roblox sólo enseña 3 casillas).
 for id, b in Interfaz.objetos do
 	b.Activated:Connect(function()
@@ -967,7 +985,40 @@ local function personajeDe(id: unknown): Model?
 	local j = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
 	return if j then j.Character else nil
 end
-local vencidoPor: string? = nil -- quién me venció (llega justo después de caer)
+local vencidoPor: Player? = nil -- quién me venció (llega justo después de caer)
+-- Cómo fue la pelea en que caíste, para que Consejero diga qué faltó.
+local function comoFue(): Consejero.Pelea
+	local dura, fuertes, esquivas, bebidas = Consejero.pelea()
+	local tipo, familia = Mano.enUso(yo)
+	local suyo: number?, jefe: string?, elemento: string? = nil, nil, nil
+	if vencidoPor then
+		local _, suya = Mano.enUso(vencidoPor)
+		local n = vencidoPor:GetAttribute("Nivel")
+		suyo, elemento = if type(n) == "number" then n else nil, suya
+	else
+		local c, enemigos = yo.Character, workspace:FindFirstChild("Enemigos")
+		local pos, cerca = if c then c:GetPivot().Position else Vector3.zero, 60
+		for _, e in if enemigos then enemigos:GetChildren() else {} do
+			local info = Config.Enemigos[e.Name]
+			local d = if info and e:IsA("BasePart") then (e.Position - pos).Magnitude - info.radio else 1e9
+			if info and info.jefe and Cortina.adentro(e.Name) then
+				d = -1 -- encerrado con un jefe, fue él
+			end
+			if d < cerca then
+				cerca, suyo, jefe, elemento = d, if info.jefe then info.jefe.nivel else info.nivel, if info.jefe then e.Name else nil, info.elemento
+			end
+		end
+	end
+	local otra = Botin.leer(Interfaz.txt(if tipo == "arma" then "Poder" else "Arma"))
+	local pierde = familia ~= nil and Habilidades.ventaja(familia, elemento) < 1
+	return {
+		nivel = Interfaz.num("Nivel"), suyo = suyo, jugador = vencidoPor ~= nil, jefe = jefe,
+		dura = dura, fuertes = fuertes, esquivas = esquivas, bebidas = bebidas,
+		abiertos = if familia then math.max(0, Interfaz.num("Abre" .. familia) - 1) else 0, pociones = Interfaz.num("Obj_PocionVida"), puntos = Interfaz.num("Puntos"),
+		pierde = if familia and pierde then Habilidades.Familias[familia].corto else nil,
+		mejor = if otra and Habilidades.ventaja(otra, elemento) >= 1 then Habilidades.Familias[otra].corto else nil,
+	}
+end
 
 -- Cómo se ve cada viaje a un lugar apartado (ver server/Viajes).
 local VIAJES: { [string]: { color: Color3, sonido: string, tono: number } } = {
@@ -1033,15 +1084,16 @@ local RECIBIR: { [string]: (any) -> () } = {
 		local aMi, mio = d.quien == yo.UserId, d.de == yo.UserId
 		testigo.conecto += if mio then 1 else 0
 		conecto += if mio then 1 else 0
+		local muneco = d.quien == nil and Practicas.golpe(d.pos)
+		if (aMi or mio) and not muneco then
+			Consejero.anota("dano")
+		end
 		remato = remato or (mio and d.fuerte == true)
 		Efectos.dano(d, aMi, not aMi and not mio)
 		if aMi or mio then
 			Efectos.sonido("golpe", d.pos, if aMi then 0.8 else 1.1)
 		else
 			Efectos.sonidoGolpe("golpe", d.pos, 1.1)
-		end
-		if d.quien == nil then
-			Practicas.golpe(d.pos)
 		end
 		local herido = personajeDe(d.quien)
 		if herido then
@@ -1368,13 +1420,14 @@ local RECIBIR: { [string]: (any) -> () } = {
 			end
 			vencidoPor = nil
 			testigo.caidas += 1
-			porDonde("cayó")
 			Cine.derrota()
 			Musica.tonada("Caida")
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
+				local cual, consejo = Consejero.elige(comoFue())
+				porDonde(`cayó ({if cual == "" then "sin consejo" else cual})`)
 				Interfaz.anunciar({
-					titulo = if vencidoPor then `Te venció {vencidoPor}` else "Caíste", icono = "Pelea", sub = "Vuelves al refugio en un momento…",
-					color = Color3.fromRGB(255, 95, 85), dura = 3, grupo = "derrota", urge = true,
+					titulo = if vencidoPor then `Te venció {vencidoPor.DisplayName}` else "Caíste", icono = "Pelea", sub = consejo or "Vuelves al refugio en un momento…",
+					color = Color3.fromRGB(255, 95, 85), dura = if consejo then 4.4 else 3, grupo = "derrota", urge = true, claro = consejo ~= nil,
 				})
 			end)
 		end
@@ -1385,8 +1438,10 @@ local RECIBIR: { [string]: (any) -> () } = {
 	victoria = function(d)
 		local icono, meme = Escenas.meme(d.meme)
 		if d.victima == yo.UserId then
-			local j = Players:GetPlayerByUserId(d.quien)
-			vencidoPor = if j then j.DisplayName else nil
+			vencidoPor = Players:GetPlayerByUserId(d.quien)
+			task.delay(1, function() -- para entonces ya se dijo; si esa persona se va, aquí no se queda guardada
+				vencidoPor = nil
+			end)
 		end
 		Efectos.meme(d.meme, d.pos)
 		Escenas.victoria(d.pos, icono)
@@ -1505,6 +1560,21 @@ end)
 -- un letrero te dice cómo se golpea.
 local revisarMarca, ensena = 0, nil :: string?
 local ensenoCombo = 0 -- segundos que lleva puesto el letrero del combo
+-- Ya abrió un ataque fuerte y en plena pelea lo tiene listo sin tocarlo: cuál es ("2", "3" o "4"). Sólo al empezar el juego.
+local NOVATO, OLVIDADO = 14, 5 -- hasta qué nivel se enseña, y cuántos segundos sin sacar ninguno
+local function fuerteOlvidado(familia: string, rareza: number): string?
+	local ahora, energia = os.clock(), Interfaz.num("Energia")
+	if fuertes >= 3 or Interfaz.num("Nivel") > NOVATO or ahora < ultimoFuerte + OLVIDADO then
+		return nil
+	end
+	for i = 2, math.min(4, Interfaz.num("Abre" .. familia)) do
+		local rec = recargas[familia .. i]
+		if (not rec or ahora > rec.fin) and energia >= Botin.con(familia, Habilidades.Familias[familia].habilidades[i], rareza, Interfaz.rework(familia, i)).energia then
+			return tostring(i)
+		end
+	end
+	return nil
+end
 local function marcar()
 	local ahora = os.clock()
 	if ahora < revisarMarca then
@@ -1528,10 +1598,11 @@ local function marcar()
 	end
 	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
 	ensena = nil
-	if r and libre and (conecto < 3 or (not remato and ensenoCombo < 14)) then
+	local fuerte = if libre and familia and conecto >= 3 then fuerteOlvidado(familia, rareza) else nil
+	if r and libre and (conecto < 3 or fuerte or (not remato and ensenoCombo < 14)) then
 		for _, x in rivales() do
 			if select(2, rumbo(r.Position, x)) < 28 then
-				ensena = if conecto < 3 then "golpe" else "combo"
+				ensena = if conecto < 3 then "golpe" elseif fuerte then fuerte else "combo"
 			end
 		end
 		ensenoCombo += if ensena == "combo" then 0.1 else 0

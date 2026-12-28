@@ -1,5 +1,5 @@
 -- La pantalla de juego en pixel art: letras, recuadros, avisos, barra del jefe, números de daño y nombres de los enemigos.
--- PARTES: parte=piezas | parte=aparatos
+-- PARTES: parte=piezas | parte=aparatos | parte=botones,cuales=1-7 | parte=botones,cuales=8-13
 vestir("JefePiedra", table.unpack(CHICOS))
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -16,7 +16,8 @@ local function entrar(nombre, w, h, entrada)
 end
 local function interfaz(j) return M.modulo(`Players/{j.Name}/PlayerScripts/Interfaz`) end
 
-if M.datos.parte ~= "aparatos" then
+local parte = M.datos.parte
+if parte == nil or parte == "piezas" then
 	local j = entrar("Ana", 896, 414, "Touch")
 	local gui = j.PlayerGui.Reliquias
 
@@ -115,7 +116,52 @@ if M.datos.parte ~= "aparatos" then
 	revisar("Los nombres de los enemigos siguen chicos", letreros > 0 and #grandes == 0, `{letreros} letreros; {table.concat(grandes, ", ")}`)
 end
 
-if M.datos.parte ~= "piezas" then
+if parte == nil or parte == "botones" then
+	-- los botones redondos no se enciman entre ellos, ni con la barra de Roblox (que se queda con el toque), ni con la placa, ni se salen
+	local desde, hasta = string.match(M.datos.cuales or "1-99", "(%d+)-(%d+)")
+	for i, x in { { 896, 414, true }, { 844, 390, true }, { 812, 375, true }, { 896, 414 }, { 800, 360 }, { 740, 360 }, { 720, 360 }, { 667, 375 }, { 640, 360 }, { 568, 320 }, { 960, 600 }, { 1024, 768 }, { 1180, 820 } } do
+		if i < tonumber(desde) or i > tonumber(hasta) then continue end
+		if x[3] then M.conMuesca() else M.muesca, M.deRoblox = 0, 0 end
+		local k = entrar(`T{x[1]}x{x[2]}{if x[3] then "m" else ""}`, x[1], x[2], "Touch")
+		preparar(k, 40, { "Espada|5", "Hielo|5" }, 30, 0)
+		J.estado(k).partida.consumibles.PocionVida = 3
+		M.lanzarEn("servidor", function() J.publicar(J.estado(k)) end)
+		M.tocarBarra(k, "Espada") M.avanzar(1)
+		local todos, mal, nombres, placa = {}, {}, {}, nil
+		M.lanzarEn(k, function()
+			local b = interfaz(k).botones
+			for n, g in { ataque2 = b.habilidades[1], ataque3 = b.habilidades[2], ataque4 = b.habilidades[3], esquivar = b.esquivar, fijar = b.fijar, paso = b.paso } do
+				g.Name = "Boton_" .. n -- para reconocerlos en lo dibujado
+			end
+		end)
+		for _, q in M.foto({ gui = k, soloPantalla = true }) do
+			local n = if q.nombre == "Bolsa" then "bolsa" else string.match(q.nombre or "", "^Boton_(%w+)")
+			if n and not nombres[n] then
+				nombres[n] = true
+				table.insert(todos, { n = n, x = q.x + q.w / 2, y = q.y + q.h / 2, r = q.w / 2 })
+			end
+			if string.find(q.t or "", " Nv %d+$") then placa = q end
+		end
+		for n, p in todos do
+			local dx, dy = math.max(p.x - (x[1] / 2 + 95), 0), math.max((x[2] - 65) - p.y, 0)
+			if dx * dx + dy * dy < p.r * p.r then table.insert(mal, p.n .. " con la barra") end
+			if placa then -- el letrero mide 200 de los 284 de la placa: le sobran 40 a la derecha
+				dx, dy = math.max(p.x - (placa.x + placa.w * 1.2), 0), math.max(placa.y - p.y, p.y - placa.y - placa.h, 0)
+				if dx * dx + dy * dy < p.r * p.r then table.insert(mal, p.n .. " con la placa") end
+			end
+			if p.x + p.r > x[1] or p.y + p.r > x[2] or p.y - p.r < 0 then table.insert(mal, p.n .. " se sale") end
+			if p.r * 2 < 40 then table.insert(mal, `{p.n} mide {math.floor(p.r * 2)}`) end
+			for m = n + 1, #todos do
+				local q = todos[m]
+				if (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 < (p.r + q.r - 0.5) ^ 2 then table.insert(mal, p.n .. " con " .. q.n) end
+			end
+		end
+		revisar(`Los botones tienen su lugar en {x[1]}×{x[2]}{if x[3] then " con muesca" else ""}`, #todos == (if x[1] < 1024 then 7 else 6) and #mal == 0, `{#todos} botones; {placa and "con placa" or "sin placa"}; {table.concat(mal, ", ")}`)
+		M.salir(k)
+	end
+end
+
+if parte == nil or parte == "aparatos" then
 	-- la barra del jefe va en medio: no toca la vida ni el menú, ni se sale, en ningún aparato
 	for _, x in { { "celular", 896, 414, "Touch" }, { "celularmuesca", 896, 414, "Touch", true }, { "celularchico", 667, 375, "Touch" }, { "tablet", 1180, 820, "Touch" }, { "tabletcuadrada", 1024, 768, "Touch" },
 		{ "PC", 1366, 768, "KeyboardAndMouse" }, { "PCchico", 1024, 600, "KeyboardAndMouse" }, { "monitor", 1920, 1080, "KeyboardAndMouse" }, { "consola", 1920, 1080, "Gamepad" } } do
