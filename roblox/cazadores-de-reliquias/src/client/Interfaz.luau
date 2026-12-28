@@ -108,7 +108,7 @@ local function doblarMision(tarda: number)
 	mision.AnchorPoint = Vector2.new(if puesto.medio then 0.5 else 0, 0)
 	mision.Position = UDim2.fromOffset(puesto.x, puesto.y)
 	local tam = UDim2.fromOffset(if misionAbierta then puesto.alto + ancho + 12 else puesto.alto, puesto.alto)
-	if tarda > 0 then
+	if tarda > 0 and not GuiService.ReducedMotionEnabled then
 		TweenService:Create(mision, TweenInfo.new(tarda, Enum.EasingStyle.Quint), { Size = tam }):Play()
 	else
 		mision.Size = tam
@@ -183,7 +183,7 @@ local function pasar()
 		end
 		Firme.hacer(pintarAnuncio, a) -- si uno no se puede pintar, los que siguen sí
 		mision.Visible, cartel.Visible = false, true
-		cartel.Position = UDim2.fromOffset(cartelX, tiraY - 16)
+		cartel.Position = UDim2.fromOffset(cartelX, if GuiService.ReducedMotionEnabled then tiraY else tiraY - 16)
 		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(cartelX, tiraY) }):Play()
 		while gui.Enabled do
 			local sigue = fila[1]
@@ -211,7 +211,7 @@ local function pelado(t: string): string -- sin su emoji
 end
 local function juntar(a: Anuncio, antes: Anuncio)
 	if a.sub and antes.sub and a.sub ~= antes.sub and pelado(a.titulo) == pelado(antes.titulo) then
-		a.sub = `{a.sub} · {antes.sub}`
+		a.sub, a.icono = `{a.sub} · {antes.sub}`, a.icono or antes.icono
 	else
 		a.sub = a.sub or antes.sub
 	end
@@ -277,7 +277,7 @@ function Interfaz.avisar(t: string, tipo: string, grupo: string?)
 end
 -- Al entrar a un lugar: con la cara de su jefe, o el mapa si no hay peligro. Lo de la zona roja no espera a nadie: es lo que hay que saber.
 function Interfaz.zona(z: Config.Zona, peligro: boolean)
-	local icono = if peligro then "Pelea" else "Secretos"
+	local icono = if peligro then "Pelea" elseif z == Config.Pueblo then "Refugio" else "Secretos"
 	local titulo, sub = partir(z.nombre)
 	if Iconos.lamina() then
 		titulo = string.match(titulo, "^%S+%s+(.+)$") or titulo -- sin su emoji
@@ -402,6 +402,9 @@ local function enfriar(r: Ranura, falta: number)
 	end
 end
 local function latir(r: Ranura, desde: number, t: number, espera: number)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
 	r.pulso.Scale = desde
 	TweenService:Create(r.pulso, TweenInfo.new(t, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, espera), { Scale = 1 }):Play()
 end

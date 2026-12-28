@@ -4,6 +4,7 @@
 -- Sonidos: subidos por las cuentas oficiales de Roblox, APM y Pro Sound Effects, públicos para cualquier juego.
 local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -33,6 +34,10 @@ Dibujo.HUMO, Dibujo.LLAMA, Dibujo.CHISPA, Dibujo.OSCURO = HUMO, LLAMA, CHISPA, O
 -- «Destellos fuertes» apagado en Ajustes = sin luces rápidas ni pantallazos.
 function Dibujo.destellos(): boolean
 	return Players.LocalPlayer:GetAttribute("AjusteDestellos") ~= false
+end
+-- «Reducir movimiento» en los ajustes de Roblox: la cámara no tiembla ni se abre ni voltea sola, y en la pantalla nada se desliza.
+function Dibujo.quieta(): boolean
+	return GuiService.ReducedMotionEnabled
 end
 
 -- ===== Sonido =====
@@ -401,6 +406,9 @@ end
 -- ===== Temblor de cámara =====
 local temblor = 0
 function Dibujo.sacudir(fuerza: number, donde: Vector3?)
+	if Dibujo.quieta() then
+		return
+	end
 	local cam = workspace.CurrentCamera
 	if donde and cam then
 		fuerza *= math.clamp(1 - (cam.CFrame.Position - donde).Magnitude / 130, 0, 1)

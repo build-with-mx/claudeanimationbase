@@ -60,4 +60,25 @@ pedir("Fuego") M.avanzar(2)
 e.partida.experiencia.Cosmos = 5 -- ya lo usó
 e.partida.proximoCambio, e.partida.monedas = 0, 100
 revisar("…después cuesta como los demás", pedir("Cosmos") == "Fuego|2" and e.partida.monedas == 100)
+
+-- La ceremonia va del color de la reliquia, y en su segundo color cuando ya está despierta: así la ve también quien está cerca.
+local H = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+local function orbe(quien, color)
+	local claro, visto = color:Lerp(M.Color3.new(1, 1, 1), 0.5), false
+	for _ = 1, 24 do
+		M.avanzar(0.05)
+		for _, x in dibujado(quien) do
+			if x:IsA("BasePart") and x.Shape == M.Enum.PartType.Ball and (math.abs(x.Color.R - claro.R) + math.abs(x.Color.G - claro.G) + math.abs(x.Color.B - claro.B)) < 0.02 then visto = true end
+		end
+	end
+	return visto
+end
+for _, caso in { { "Hielo", { 0, 0, 0, 0 }, 0, "de su color de siempre" }, { "Rayo", { 2, 2, 2, 2 }, 2, "en su segundo color" } } do
+	local familia, reworks, rework, como = table.unpack(caso)
+	e.partida.reworks[familia], e.partida.proximoCambio, e.partida.monedas = reworks, 0, 1000
+	M.avanzar(3)
+	M.remoto(j, "Vincular", familia)
+	local salio = orbe(b, (H.colores(familia, rework)))
+	revisar(`{familia}: la ceremonia va {como}`, salio and string.find(atr(j, "Poder"), familia) ~= nil, atr(j, "Poder"))
+end
 fin()

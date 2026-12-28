@@ -35,6 +35,11 @@ local ORDEN = {
 	"CabezaLeviatan", "HombrosLeviatan", "EspaldaLeviatan", "CabezaDragon", "HombrosDragon", "EspaldaDragon", "CabezaDios", "HombrosDios", "EspaldaDios",
 	-- los paquetes de monedas de la tienda
 	"Monedas1", "Monedas2", "Monedas3",
+	-- los sonidos de victoria (Config.Memes)
+	"MemeBocina", "MemeKazoo", "MemeRisas", "MemeAbucheo", "MemeResbalon", "MemeBoing", "MemeCabra", "MemePatito", "MemeVillano",
+	"MemeCaja", "MemeGong", "MemeDisco", "MemePastelazo", "MemeTren", "MemeCerdito", "MemeCorneta", "MemeSorpresa",
+	-- avisos
+	"Espera", "Campana", "Refugio",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -59,6 +64,11 @@ function Iconos.equipo(puesto: string, jefe: string): string
 	return puesto .. string.sub(jefe, 5)
 end
 
+-- El dibujo de un sonido de victoria: «cabra» -> MemeCabra.
+function Iconos.meme(id: string): string
+	return "Meme" .. string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
+end
+
 -- La gema de una categoría, por su número (ver Botin.Rarezas).
 local GEMAS = { "Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal" }
 function Iconos.rareza(n: number): string
@@ -73,12 +83,16 @@ local EMOJIS: { { string } } = {
 	{ "🔮", "Altar" }, { "☠️", "Pelea" }, { "🧪", "PocionVida" }, { "🔋", "PocionEnergia" }, { "🛡️", "Amuleto" }, { "🌀", "PiedraRegreso" }, { "🎯", "Mision" }, { "🏆", "Exclusivo" },
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
 	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" }, { "💎", "Mejoras" },
+	{ "⚙️", "RunaAutomata" }, { "🌊", "RunaLeviatan" }, { "🐲", "RunaDragon" }, { "🌞", "RunaDios" }, { "🎭", "JefeDios" }, { "🔔", "Campana" }, { "🏠", "Refugio" },
+	{ "🏛️", "Refugio" }, { "⏳", "Espera" }, { "🔄", "PiedraRegreso" }, { "☀️", "JefeDios" }, { "🌿", "Secretos" },
 }
 -- Y los que nunca empiezan un texto.
 local OTROS: { [string]: string } = {
 	Vida = "❤️", Velocidad = "👟", Energia = "⚡", Hombros = "🎽", Tienda = "💰", Guia = "📖", Ajustes = "⚙️", Divino = "🌟", Infernal = "🔥",
-	JefeAlba = "🌅", JefeFaraon = "⚱️", JefeAutomata = "🤖", JefeFenix = "🐦", JefeLeviatan = "🌊", JefeDragon = "🐉", JefeDios = "🌞",
-	RunaAlba = "🌅", RunaAutomata = "🤖", RunaGuerra = "👹", RunaFenix = "🐦", RunaLeviatan = "🌊", RunaDragon = "🐉", RunaDios = "🌞",
+	JefeAlba = "🌅", JefeFaraon = "⚱️", JefeAutomata = "🤖", JefeFenix = "🐦", JefeLeviatan = "🌊", JefeDragon = "🐉",
+	RunaAlba = "🌅", RunaGuerra = "👹", RunaFenix = "🐦",
+	MemeBocina = "📢", MemeKazoo = "🎺", MemeRisas = "😂", MemeAbucheo = "👎", MemeResbalon = "🍌", MemeBoing = "🌀", MemeCabra = "🐐", MemePatito = "🦆", MemeVillano = "😈",
+	MemeCaja = "💰", MemeGong = "🛎️", MemeDisco = "💿", MemePastelazo = "🎂", MemeTren = "🚂", MemeCerdito = "🐷", MemeCorneta = "🥳", MemeSorpresa = "🎁",
 }
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?

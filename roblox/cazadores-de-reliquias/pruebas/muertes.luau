@@ -18,12 +18,12 @@ local function memes(lado, desde) -- qué memes oyó cada quien
 	end
 	return r
 end
-local function caer(familia)
+local function caer(familia, rework)
 	teletransportar(a, -40, 165) teletransportar(b, -40, 158) teletransportar(c, -52, 160)
 	M.avanzar(2.3)
 	eb.entidad.invulnerable, ea.entidad.invulnerable = 0, 1e9
 	local t = M.tiempo()
-	M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 9000, { familia = familia, rareza = 1, fuerza = 1 }) end)
+	M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 9000, { familia = familia, rareza = 1, fuerza = 1, rework = rework }) end)
 	return t
 end
 -- Para `j`, el cuerpo sigue obedeciendo a sus articulaciones: Roblox las suelta al morir (trapo) y hay que devolverlas.
@@ -81,6 +81,40 @@ end
 revisar("Las 14 muertes: el cuerpo se queda en el suelo y reaparece", #mal == 0, table.concat(mal, " "))
 revisar("El cuerpo desaparece al final de cada una", #invisibles == 0, table.concat(invisibles, " "))
 revisar("Letreros y el sonido que eligió quien venció, para todos", #detalles == 0, table.concat(detalles, "; "))
+
+-- El que cae, jugador o enemigo, lo hace del color del golpe que lo venció: con Rework II, el segundo de esa reliquia. Lo ve igual quien sólo mira.
+local pintado = {}
+M.lanzarEn(c, function()
+	local Vfx = M.modulo("Players/Caro/PlayerScripts/Vfx")
+	for _, nombre in { "corte", "tajo" } do
+		local era = Vfx[nombre]
+		Vfx[nombre] = function(...)
+			for i = 1, select("#", ...) do
+				local x = select(i, ...)
+				if M.tipoDe(x) == "Color3" then pintado[string.format("%.2f %.2f %.2f", x.R, x.G, x.B)] = true end
+			end
+			return era(...)
+		end
+	end
+end)
+local function sale(color) return pintado[string.format("%.2f %.2f %.2f", color.R, color.G, color.B)] == true end
+local Enemigos = M.modulo("ServerScriptService/Juego/Enemigos")
+local rotos = {}
+for _, rework in { 0, 1, 2 } do
+	local suyo, otro = Hab.colores("Espada", 0), Hab.colores("Espada", 2)
+	if rework == 2 then suyo, otro = otro, suyo end
+	pintado = {}
+	caer("Espada", rework) M.avanzar(0.5)
+	if not sale(suyo) or sale(otro) then table.insert(rotos, `jugador con rework {rework}`) end
+	M.avanzar(6.5)
+	local presa for _, m in Enemigos.lista() do if m.tipo == "Saqueador" and m.vivo then presa = m break end end
+	teletransportar(a, presa.pos.X + 6, presa.pos.Z) teletransportar(c, presa.pos.X + 14, presa.pos.Z + 6) M.avanzar(1.5)
+	pintado = {}
+	M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, presa.entidad, 9000, { familia = "Espada", rareza = 1, fuerza = 1, rework = rework }) end)
+	M.avanzar(0.6)
+	if presa.vivo or not sale(suyo) or sale(otro) then table.insert(rotos, `enemigo con rework {rework}`) end
+end
+revisar("Cae del color del golpe que lo venció (con Rework II, el segundo de la reliquia)", #rotos == 0, table.concat(rotos, "; "))
 
 -- ajustes
 M.remoto(c, "Ajustar", "oirMemes", false) M.avanzar(0.3)

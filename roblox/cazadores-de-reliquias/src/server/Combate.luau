@@ -44,6 +44,7 @@ export type Entidad = {
 	porCurar: number, porCurarDesde: number, -- lo que todavía le deja curarse el don Divino
 	usos: { [Player]: { [string]: number } }, -- vida que le ha quitado cada jugador con cada reliquia
 	golpeado: number, -- último golpe recibido
+	despierto: string?, -- …y de qué reliquia, si ese ataque ya va en su segundo color: así cae también
 	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
@@ -415,6 +416,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte, radio = b.radio,
 		de = if a and a.jugador then a.jugador.UserId else nil, rework = golpe.rework,
 	})
+	b.despierto = if (golpe.rework or 0) >= Habilidades.CAMBIA then familia else nil
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
 end

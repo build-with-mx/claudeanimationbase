@@ -124,7 +124,7 @@ local function morir(m: Enemigo, familia: string?)
 	if i then
 		table.remove(lista, i)
 	end
-	m.raiz:SetAttribute("Caida", familia or "Espada")
+	m.raiz:SetAttribute("Caida", if familia and familia == m.entidad.despierto then familia .. "+" else familia or "Espada") -- con "+", en el segundo color de la reliquia
 	task.delay(0.5, m.raiz.Destroy, m.raiz) -- da tiempo a que todos vean cómo cayó
 	local jefe = m.info.jefe
 	if jefe then

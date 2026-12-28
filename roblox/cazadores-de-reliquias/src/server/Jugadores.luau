@@ -830,7 +830,8 @@ local function caer(e: Estado, personaje: Model, h: Humanoid)
 	local r = personaje:FindFirstChild("HumanoidRootPart")
 	if r and r:IsA("BasePart") and deVerdad(r.Position) then
 		detener(h, r)
-		Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position })
+		local rework = if e.ultimoGolpe and e.ultimoGolpe == e.entidad.despierto then Habilidades.CAMBIA else 0
+		Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position, rework = rework })
 	end
 	firme(personaje)
 	task.delay(0.1, firme, personaje) -- por si Roblox suelta el cuerpo después de avisar
@@ -894,7 +895,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	e.ultimoGolpe = nil
 	e.quieto = 0
 	local ent = e.entidad
-	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando = 0, 0, 0, -100, -100
+	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando, ent.despierto = 0, 0, 0, -100, -100, nil
 	ent.usos = {}
 	table.clear(ent.brasas)
 	ent.invulnerable = os.clock() + 2

@@ -404,8 +404,9 @@ local ESTILO: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "golpe", Fuego = "ceniza", Hielo = "hielo", Rayo = "rayo",
 	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos",
 }
-local function romper(c: Cuerpo, familia: string)
-	local f = Habilidades.Familias[familia]
+local function romper(c: Cuerpo, familia: string, rework: number)
+	local c1, c2 = Habilidades.colores(familia, rework)
+	local f = { color = c1, color2 = c2 }
 	local estilo = ESTILO[familia] or "golpe"
 	local raiz, k = c.cf.Position, c.escala
 	local centro = raiz
@@ -538,7 +539,7 @@ local function romper(c: Cuerpo, familia: string)
 end
 
 -- Final de un jefe: la luz se le escapa por las grietas, tiembla y revienta.
-local function finalDeJefe(c: Cuerpo, familia: string)
+local function finalDeJefe(c: Cuerpo, familia: string, rework: number)
 	local info = Config.Enemigos[c.tipo]
 	local elemento = info.elemento or "Runas"
 	local suyo = { color = Habilidades.colorDe(info) or Habilidades.Familias.Runas.color, color2 = Habilidades.Familias[elemento].color2 }
@@ -578,7 +579,7 @@ local function finalDeJefe(c: Cuerpo, familia: string)
 	end)
 	task.wait(1.3)
 	Cine.impacto(centro, suyo.color)
-	romper(c, familia)
+	romper(c, familia, rework)
 	Vfx.piso("FxSello" .. elemento, pie, 2 * k, 9 * k, 1.6, suyo.color, { entra = 0.3, gira = 2, brillo = 1.8 })
 	Vfx.halo(centro, 12 * k, suyo.color, 0.8, 1.3)
 	Vfx.aro(centro, Vector3.yAxis, 5 * k, suyo.color2, 0.6)
@@ -595,7 +596,8 @@ local function finalDeJefe(c: Cuerpo, familia: string)
 	Dibujo.sonido("victoria", nil, 0.9)
 end
 
-function derrumbar(c: Cuerpo, familia: unknown)
+-- `como`: la familia del golpe que lo venció, con "+" si iba en su segundo color.
+function derrumbar(c: Cuerpo, como: unknown)
 	if cuerpos[c.raiz] ~= c then
 		return
 	end
@@ -614,16 +616,18 @@ function derrumbar(c: Cuerpo, familia: unknown)
 	for _, h in c.huesos do
 		h.p.LocalTransparencyModifier = 0 -- su final se ve completo
 	end
-	local con = if type(familia) == "string" and Habilidades.Familias[familia] then familia else "Espada"
+	local familia, mas = string.match(if type(como) == "string" then como else "", "^(%a+)(%+?)$")
+	local con = if familia and Habilidades.Familias[familia] then familia else "Espada"
+	local rework = if mas == "+" then Habilidades.CAMBIA else 0
 	local jefe = c.jefe
 	if c.oculto or (c.raiz.Position - (workspace.CurrentCamera :: Camera).CFrame.Position).Magnitude > 260 then
 		c.modelo:Destroy() -- nadie lo ve
 	elseif jefe then
 		Marioneta.morir(jefe, con, 2.7)
 	elseif Config.Enemigos[c.tipo].jefe then
-		task.spawn(finalDeJefe, c, con)
+		task.spawn(finalDeJefe, c, con, rework)
 	else
-		romper(c, con)
+		romper(c, con, rework)
 	end
 end
 

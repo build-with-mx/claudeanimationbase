@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Efectos = require(script.Parent.Parent:WaitForChild("Efectos"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
@@ -77,7 +78,7 @@ function Ajustes.pintar(ctx: Kit.Ctx)
 		local elegido = Datos.txt("AjusteMeme")
 		local lista = { { id = "sorpresa", nombre = "Sorpresa" } }
 		for _, m in Config.Memes do
-			table.insert(lista, { id = m.id, nombre = Kit.sinEmoji(m.nombre) })
+			table.insert(lista, { id = m.id, nombre = m.nombre })
 		end
 		local columnas = if ancho >= 600 then 4 else 3
 		local col = (ancho - 8) / columnas
@@ -98,7 +99,8 @@ function Ajustes.pintar(ctx: Kit.Ctx)
 				Efectos.meme(m.id)
 				Remotos.Ajustar:FireServer("meme", m.id)
 			end)
-			Kit.rotuloChico(b, m.nombre, 17)
+			Kit.icono(b, Iconos.meme(m.id), 8, 4, 32)
+			Kit.texto(b, m.nombre, 46, 11, col - 6 - 46 - 4, 17, 17, Kit.BLANCO)
 		end
 	end)
 end

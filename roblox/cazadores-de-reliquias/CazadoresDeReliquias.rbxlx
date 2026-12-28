@@ -1765,22 +1765,22 @@ Config.Pases = { Dragon = true, Cosmos = true } :: { [string]: boolean }
 -- Sonido que se oye cuando vences a otro jugador (lo elige cada quien). Todos son de Pro Sound Effects,
 -- con licencia para cualquier juego de Roblox. Para agregar uno tuyo basta otra línea con su id.
 Config.Memes = {
-	{ id = "bocina", nombre = "📢 Bocina", sonido = 9114402205, tono = 1 },
-	{ id = "kazoo", nombre = "🎺 Fanfarria de kazoo", sonido = 9114898840, tono = 1 },
-	{ id = "risas", nombre = "😂 Risas del público", sonido = 9114011832, tono = 1 },
-	{ id = "abucheo", nombre = "👎 Público decepcionado", sonido = 9114010280, tono = 1.25 },
-	{ id = "resbalon", nombre = "🍌 Resbalón", sonido = 9119198473, tono = 1 },
-	{ id = "boing", nombre = "🌀 Boing", sonido = 9113854528, tono = 1 },
-	{ id = "cabra", nombre = "🐐 Cabra", sonido = 9113443288, tono = 1 },
-	{ id = "patito", nombre = "🦆 Patito de hule", sonido = 9118742154, tono = 1 },
-	{ id = "villano", nombre = "😈 Risa de villano", sonido = 9116239130, tono = 1 },
-	{ id = "caja", nombre = "💰 Caja registradora", sonido = 9113728049, tono = 1 },
-	{ id = "gong", nombre = "🛎️ Gong", sonido = 9125585526, tono = 1 },
-	{ id = "disco", nombre = "💿 Disco rayado", sonido = 9118086936, tono = 1 },
-	{ id = "pastelazo", nombre = "🎂 Pastelazo", sonido = 9113663566, tono = 1 },
-	{ id = "tren", nombre = "🚂 Tren", sonido = 9120249534, tono = 1.1 },
-	{ id = "cerdito", nombre = "🐷 Cerdito", sonido = 9117369876, tono = 1.1 },
-	{ id = "corneta", nombre = "🥳 Corneta de fiesta", sonido = 9117240781, tono = 1 },
+	{ id = "bocina", nombre = "Bocina", sonido = 9114402205, tono = 1 },
+	{ id = "kazoo", nombre = "Fanfarria de kazoo", sonido = 9114898840, tono = 1 },
+	{ id = "risas", nombre = "Risas del público", sonido = 9114011832, tono = 1 },
+	{ id = "abucheo", nombre = "Público decepcionado", sonido = 9114010280, tono = 1.25 },
+	{ id = "resbalon", nombre = "Resbalón", sonido = 9119198473, tono = 1 },
+	{ id = "boing", nombre = "Boing", sonido = 9113854528, tono = 1 },
+	{ id = "cabra", nombre = "Cabra", sonido = 9113443288, tono = 1 },
+	{ id = "patito", nombre = "Patito de hule", sonido = 9118742154, tono = 1 },
+	{ id = "villano", nombre = "Risa de villano", sonido = 9116239130, tono = 1 },
+	{ id = "caja", nombre = "Caja registradora", sonido = 9113728049, tono = 1 },
+	{ id = "gong", nombre = "Gong", sonido = 9125585526, tono = 1 },
+	{ id = "disco", nombre = "Disco rayado", sonido = 9118086936, tono = 1 },
+	{ id = "pastelazo", nombre = "Pastelazo", sonido = 9113663566, tono = 1 },
+	{ id = "tren", nombre = "Tren", sonido = 9120249534, tono = 1.1 },
+	{ id = "cerdito", nombre = "Cerdito", sonido = 9117369876, tono = 1.1 },
+	{ id = "corneta", nombre = "Corneta de fiesta", sonido = 9117240781, tono = 1 },
 } :: { { id: string, nombre: string, sonido: number, tono: number } }
 function Config.meme(id: unknown): { id: string, nombre: string, sonido: number, tono: number }?
 	for _, m in Config.Memes do
@@ -2408,16 +2408,6 @@ function Habilidades.loNuevo(familia: string, i: number, rework: number): string
 	return `va entero en «{color}» y remata {if i == 1 then "en el cuarto golpe seguido" else "al final"}`
 end
 
--- Texto corto de ventajas para los menús.
-function Habilidades.relacion(familia: string): string
-	local f = Habilidades.Familias[familia]
-	local a, b = f.fuerteContra, f.debilContra
-	if not a or not b then
-		return "⚖️ equilibrada"
-	end
-	return `▲ {Habilidades.Familias[a].corto}   ▼ {Habilidades.Familias[b].corto}`
-end
-
 -- De qué color se ve lo de un enemigo: el suyo propio o, si no, el de su elemento.
 function Habilidades.colorDe(info: Config.InfoEnemigo): Color3?
 	local f = if info.elemento then Habilidades.Familias[info.elemento] else nil
@@ -2699,6 +2689,11 @@ local ORDEN = {
 	"CabezaLeviatan", "HombrosLeviatan", "EspaldaLeviatan", "CabezaDragon", "HombrosDragon", "EspaldaDragon", "CabezaDios", "HombrosDios", "EspaldaDios",
 	-- los paquetes de monedas de la tienda
 	"Monedas1", "Monedas2", "Monedas3",
+	-- los sonidos de victoria (Config.Memes)
+	"MemeBocina", "MemeKazoo", "MemeRisas", "MemeAbucheo", "MemeResbalon", "MemeBoing", "MemeCabra", "MemePatito", "MemeVillano",
+	"MemeCaja", "MemeGong", "MemeDisco", "MemePastelazo", "MemeTren", "MemeCerdito", "MemeCorneta", "MemeSorpresa",
+	-- avisos
+	"Espera", "Campana", "Refugio",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -2723,6 +2718,11 @@ function Iconos.equipo(puesto: string, jefe: string): string
 	return puesto .. string.sub(jefe, 5)
 end
 
+-- El dibujo de un sonido de victoria: «cabra» -> MemeCabra.
+function Iconos.meme(id: string): string
+	return "Meme" .. string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2)
+end
+
 -- La gema de una categoría, por su número (ver Botin.Rarezas).
 local GEMAS = { "Comun", "Raro", "Epico", "Legendario", "Mitico", "Secreto", "Divino", "Infernal" }
 function Iconos.rareza(n: number): string
@@ -2737,12 +2737,16 @@ local EMOJIS: { { string } } = {
 	{ "🔮", "Altar" }, { "☠️", "Pelea" }, { "🧪", "PocionVida" }, { "🔋", "PocionEnergia" }, { "🛡️", "Amuleto" }, { "🌀", "PiedraRegreso" }, { "🎯", "Mision" }, { "🏆", "Exclusivo" },
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
 	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" }, { "💎", "Mejoras" },
+	{ "⚙️", "RunaAutomata" }, { "🌊", "RunaLeviatan" }, { "🐲", "RunaDragon" }, { "🌞", "RunaDios" }, { "🎭", "JefeDios" }, { "🔔", "Campana" }, { "🏠", "Refugio" },
+	{ "🏛️", "Refugio" }, { "⏳", "Espera" }, { "🔄", "PiedraRegreso" }, { "☀️", "JefeDios" }, { "🌿", "Secretos" },
 }
 -- Y los que nunca empiezan un texto.
 local OTROS: { [string]: string } = {
 	Vida = "❤️", Velocidad = "👟", Energia = "⚡", Hombros = "🎽", Tienda = "💰", Guia = "📖", Ajustes = "⚙️", Divino = "🌟", Infernal = "🔥",
-	JefeAlba = "🌅", JefeFaraon = "⚱️", JefeAutomata = "🤖", JefeFenix = "🐦", JefeLeviatan = "🌊", JefeDragon = "🐉", JefeDios = "🌞",
-	RunaAlba = "🌅", RunaAutomata = "🤖", RunaGuerra = "👹", RunaFenix = "🐦", RunaLeviatan = "🌊", RunaDragon = "🐉", RunaDios = "🌞",
+	JefeAlba = "🌅", JefeFaraon = "⚱️", JefeAutomata = "🤖", JefeFenix = "🐦", JefeLeviatan = "🌊", JefeDragon = "🐉",
+	RunaAlba = "🌅", RunaGuerra = "👹", RunaFenix = "🐦",
+	MemeBocina = "📢", MemeKazoo = "🎺", MemeRisas = "😂", MemeAbucheo = "👎", MemeResbalon = "🍌", MemeBoing = "🌀", MemeCabra = "🐐", MemePatito = "🦆", MemeVillano = "😈",
+	MemeCaja = "💰", MemeGong = "🛎️", MemeDisco = "💿", MemePastelazo = "🎂", MemeTren = "🚂", MemeCerdito = "🐷", MemeCorneta = "🥳", MemeSorpresa = "🎁",
 }
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?
@@ -4733,6 +4737,7 @@ export type Entidad = {
 	porCurar: number, porCurarDesde: number, -- lo que todavía le deja curarse el don Divino
 	usos: { [Player]: { [string]: number } }, -- vida que le ha quitado cada jugador con cada reliquia
 	golpeado: number, -- último golpe recibido
+	despierto: string?, -- …y de qué reliquia, si ese ataque ya va en su segundo color: así cae también
 	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
@@ -5104,6 +5109,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte, radio = b.radio,
 		de = if a and a.jugador then a.jugador.UserId else nil, rework = golpe.rework,
 	})
+	b.despierto = if (golpe.rework or 0) >= Habilidades.CAMBIA then familia else nil
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
 end
@@ -6265,7 +6271,7 @@ local function morir(m: Enemigo, familia: string?)
 	if i then
 		table.remove(lista, i)
 	end
-	m.raiz:SetAttribute("Caida", familia or "Espada")
+	m.raiz:SetAttribute("Caida", if familia and familia == m.entidad.despierto then familia .. "+" else familia or "Espada") -- con "+", en el segundo color de la reliquia
 	task.delay(0.5, m.raiz.Destroy, m.raiz) -- da tiempo a que todos vean cómo cayó
 	local jefe = m.info.jefe
 	if jefe then
@@ -18808,7 +18814,8 @@ local function caer(e: Estado, personaje: Model, h: Humanoid)
 	local r = personaje:FindFirstChild("HumanoidRootPart")
 	if r and r:IsA("BasePart") and deVerdad(r.Position) then
 		detener(h, r)
-		Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position })
+		local rework = if e.ultimoGolpe and e.ultimoGolpe == e.entidad.despierto then Habilidades.CAMBIA else 0
+		Combate.efecto("caida", r.Position, { quien = e.jugador.UserId, familia = e.ultimoGolpe, pos = r.Position, rework = rework })
 	end
 	firme(personaje)
 	task.delay(0.1, firme, personaje) -- por si Roblox suelta el cuerpo después de avisar
@@ -18872,7 +18879,7 @@ local function alAparecer(e: Estado, personaje: Model)
 	e.ultimoGolpe = nil
 	e.quieto = 0
 	local ent = e.entidad
-	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando = 0, 0, 0, -100, -100
+	ent.arde, ent.lento, ent.aturdido, ent.golpeado, ent.peleando, ent.despierto = 0, 0, 0, -100, -100, nil
 	ent.usos = {}
 	table.clear(ent.brasas)
 	ent.invulnerable = os.clock() + 2
@@ -21832,7 +21839,7 @@ local function vincular(j: Player, familia: unknown)
 	Mochila.empunar(j, familia)
 	e.quieto = os.clock() + 1.6 -- lo que dura el ritual
 	Jugadores.aviso(j, `🔮 {f.nombre} ahora vive en ti`, "nivel")
-	Combate.efecto("vincular", pos, { quien = j.UserId, familia = familia, rareza = p.reliquias[familia], pos = altar })
+	Combate.efecto("vincular", pos, { quien = j.UserId, familia = familia, rareza = p.reliquias[familia], pos = altar, despierta = Config.despertar(table.concat(p.reworks[familia])) })
 end
 
 -- Capas, cascos y hombreras de jefe: jefe = "" se lo quita.
@@ -26181,7 +26188,7 @@ local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Encargos = require(script.Parent:WaitForChild("Encargos"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
-local animar, azar, destellos = Dibujo.animar, Dibujo.azar, Dibujo.destellos
+local animar, azar, destellos, quieta = Dibujo.animar, Dibujo.azar, Dibujo.destellos, Dibujo.quieta
 local BLANCO, NEGRO = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local PENUMBRA = Color3.fromRGB(44, 44, 58)
 local ARRIBA = Vector3.new(0, 1, 0)
@@ -26464,7 +26471,7 @@ for i = 1, 26 do
 end
 local lineasHasta, lineasCambio, lineasColor = 0, 0, BLANCO
 function Cine.lineas(color: Color3, dura: number)
-	if destellos() then
+	if destellos() and not quieta() then
 		lineasColor = color
 		lineasHasta = math.max(lineasHasta, os.clock() + dura)
 	end
@@ -26500,7 +26507,7 @@ local zoom, zoomMeta = 0, 0
 local ABIERTA = 13 -- grados de más mientras hay un gigante en pantalla (ver Cine.enfoca): si no, se le corta la cabeza
 -- Sólo para quien ataca: la cámara se acerca mientras carga (menos en el más fuerte: ahí se abre) y al soltar da un tirón hacia atrás.
 function Cine.cargar(propio: boolean, color: Color3, retraso: number, fuerte: boolean)
-	if not propio then
+	if not propio or quieta() then
 		return
 	end
 	if retraso > 0.3 and not fuerte then
@@ -26517,7 +26524,7 @@ end
 
 -- Un tirón corto que se acomoda solo: positivo abre la vista (rapidez), negativo la acerca (un golpe que pesa).
 function Cine.tiron(grados: number)
-	if math.abs(grados) > math.abs(zoom) then
+	if math.abs(grados) > math.abs(zoom) and not quieta() then
 		zoom = grados
 	end
 end
@@ -26530,7 +26537,7 @@ local miraA: Vector3?, miraHasta = nil, 0
 local miraX, miraY = 0, 0
 local derecha: CFrame? = nil
 function Cine.enfoca(propio: boolean, punto: Vector3, dura: number)
-	if propio and destellos() then
+	if propio and destellos() and not quieta() then
 		miraA, miraHasta = punto, os.clock() + dura
 	end
 end
@@ -26804,7 +26811,7 @@ end
 -- Al morir, el mundo se queda sin color hasta que vuelves a aparecer.
 function Cine.derrota()
 	poner(luto, -0.05, 0.15, -0.85, Color3.fromRGB(225, 225, 240), 0.8)
-	zoomMeta = -10
+	zoomMeta = if quieta() then 0 else -10
 end
 function Cine.revivir()
 	TweenService:Create(luto, TweenInfo.new(0.5), { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = BLANCO }):Play()
@@ -28204,7 +28211,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		if d.quien == yo.UserId then
 			Menu.cerrar()
 		end
-		Escenas.vincular(personajeDe(d.quien), d.familia, d.rareza, d.pos, d.quien == yo.UserId)
+		Escenas.vincular(personajeDe(d.quien), d.familia, d.rareza, d.pos, d.quien == yo.UserId, d.despierta)
 	end,
 	sacar = function(d)
 		local propio = d.quien == yo.UserId
@@ -28312,7 +28319,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			end)
 		end
 		if quien then
-			Escenas.caida(quien, d.familia, d.pos)
+			Escenas.caida(quien, d.familia, d.pos, d.rework)
 		end
 	end,
 	victoria = function(d)
@@ -28327,7 +28334,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Escenas.victoria(d.pos, icono)
 		if d.quien == yo.UserId then
 			-- chiquito y arriba: nada detiene ni tapa la siguiente pelea
-			Interfaz.anunciar({ titulo = `⚔️ Venciste a {d.nombre}`, sub = meme, color = Color3.fromRGB(255, 205, 80), dura = 2.6, grupo = "victoria", urge = true })
+			Interfaz.anunciar({ titulo = `Venciste a {d.nombre}`, icono = icono, sub = meme, color = Color3.fromRGB(255, 205, 80), dura = 2.6, grupo = "victoria", urge = true })
 		end
 	end,
 	nivel = function(d)
@@ -28476,7 +28483,11 @@ local function marcar()
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
 		rival = nil
 	end
-	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
+	local suyo: Color3? = nil
+	if rival and familia then
+		suyo = Habilidades.colores(familia, Config.despertar(yo:GetAttribute("Rework" .. familia)))
+	end
+	Interfaz.marcar(if rival then rival.pieza else nil, suyo)
 	ensena = nil
 	local fuerte = if libre and familia and conecto >= 3 then fuerteOlvidado(familia, rareza) else nil
 	if r and libre and (conecto < 3 or fuerte or (not remato and ensenoCombo < 14)) then
@@ -28980,7 +28991,7 @@ type Cofre = {
 	id: string, tipo: string, base: CFrame, modelo: Model, tapa: { Pieza }, bisagra: Vector3, -- lo que gira al abrirse
 	tesoro: { BasePart }, luces: { BasePart }, finas: { BasePart }, -- se quitan cuando no hacen falta
 	brillos: { { p: BasePart, color: Color3 } }, flotan: { Flotante }, -- sólo en los propios
-	letra: TextLabel, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
+	letra: TextLabel, reloj: GuiObject, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
 }
 type Donde = "caja" | "fina" | "tapa" | "tesoro" | "luz"
 type Pon = (donde: Donde, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
@@ -29093,7 +29104,7 @@ local function mostrar(c: Cofre, piezas: { BasePart }, si: boolean)
 end
 
 -- Lo que tienen todos: la luz que dice «está lleno» y su letrero. `alto`: hasta dónde llega el cofre.
-local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart, alto: number, pon: Pon): TextLabel
+local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart, alto: number, pon: Pon): (TextLabel, GuiObject)
 	local e = ESTILOS[tipo]
 	local l = Instance.new("PointLight")
 	l.Color = e.brillo
@@ -29125,7 +29136,9 @@ local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart
 	letrero.Parent = m
 	local letra = Piezas.arcade(letrero, Config.Cofres[tipo].nombre, 8, UDim2.fromScale(1, 1), UDim2.new()) -- un pixel de la letra = un punto de la pantalla
 	letra.TextColor3 = e.brillo
-	return letra
+	local reloj = Piezas.dibujo(letrero, "Espera", "⏳", UDim2.fromOffset(16, 16), UDim2.new(0.5, -38, 0.5, -8)) -- junto a lo que falta para que se llene
+	reloj.Visible = false
+	return letra, reloj
 end
 
 -- El modelo de pixel art de ese cofre, si ya llegó completo a esta pantalla.
@@ -29141,7 +29154,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	m.Name = "CofreDibujado"
 	local c: Cofre = {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = {}, bisagra = BISAGRA, tesoro = {}, luces = {}, finas = {}, brillos = {}, flotan = {},
-		letra = nil :: any, lleno = true, listo = false, simple = false, propio = true,
+		letra = nil :: any, reloj = nil :: any, lleno = true, listo = false, simple = false, propio = true,
 	}
 	local alto, peana = 0, nil :: BasePart?
 	for _, original in plantilla:GetChildren() do
@@ -29186,7 +29199,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	end
 	-- la luz del tesoro se escapa por la rendija de la tapa
 	local rendija = pon("luz", V(0, c.bisagra.Y, 0), V(ANCHO - 0.7, 0.08, FONDO - 0.5), e.brillo)
-	c.letra = vestir(m, tipo, rendija, peana or rendija, alto, pon)
+	c.letra, c.reloj = vestir(m, tipo, rendija, peana or rendija, alto, pon)
 	return c
 end
 
@@ -29308,10 +29321,10 @@ local function armar(id: string, tipo: string, base: CFrame): Cofre
 
 	-- está lleno: rendija encendida, luz y chispitas
 	local rendija = pon("luz", V(0, BORDE - 0.01, -0.02), V(W - 0.62, 0.09, D - 0.3), e.brillo, NEON)
-	local letra = vestir(m, tipo, rendija, peana, if tipo == "Elegido" then 6.4 else 4.8, pon)
+	local letra, reloj = vestir(m, tipo, rendija, peana, if tipo == "Elegido" then 6.4 else 4.8, pon)
 	return {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = tapa, bisagra = BISAGRA, tesoro = tesoro, luces = luces, finas = finas,
-		brillos = {}, flotan = {}, letra = letra, lleno = true, listo = false, simple = false, propio = false,
+		brillos = {}, flotan = {}, letra = letra, reloj = reloj, lleno = true, listo = false, simple = false, propio = false,
 	}
 end
 
@@ -29432,7 +29445,8 @@ function Cofres.revisar()
 		end
 		if cerca then
 			local info = Config.Cofres[c.tipo]
-			c.letra.Text = if lleno then info.nombre elseif c.tipo == "Elegido" then "" else string.format("⏳ %d:%02d", resta // 60, resta % 60)
+			c.letra.Text = if lleno then info.nombre elseif c.tipo == "Elegido" then "" else string.format("%d:%02d", resta // 60, resta % 60)
+			c.reloj.Visible = not lleno and c.tipo ~= "Elegido"
 			c.letra.TextColor3 = if lleno then ESTILOS[c.tipo].brillo else Color3.fromRGB(200, 200, 214)
 		end
 	end
@@ -31280,6 +31294,7 @@ return Despeje
 -- Sonidos: subidos por las cuentas oficiales de Roblox, APM y Pro Sound Effects, públicos para cualquier juego.
 local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -31309,6 +31324,10 @@ Dibujo.HUMO, Dibujo.LLAMA, Dibujo.CHISPA, Dibujo.OSCURO = HUMO, LLAMA, CHISPA, O
 -- «Destellos fuertes» apagado en Ajustes = sin luces rápidas ni pantallazos.
 function Dibujo.destellos(): boolean
 	return Players.LocalPlayer:GetAttribute("AjusteDestellos") ~= false
+end
+-- «Reducir movimiento» en los ajustes de Roblox: la cámara no tiembla ni se abre ni voltea sola, y en la pantalla nada se desliza.
+function Dibujo.quieta(): boolean
+	return GuiService.ReducedMotionEnabled
 end
 
 -- ===== Sonido =====
@@ -31677,6 +31696,9 @@ end
 -- ===== Temblor de cámara =====
 local temblor = 0
 function Dibujo.sacudir(fuerza: number, donde: Vector3?)
+	if Dibujo.quieta() then
+		return
+	end
 	local cam = workspace.CurrentCamera
 	if donde and cam then
 		fuerza *= math.clamp(1 - (cam.CFrame.Position - donde).Magnitude / 130, 0, 1)
@@ -33952,7 +33974,9 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
@@ -34279,55 +34303,57 @@ local CUAL: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "piedra", Maldicion = "piedra", Fuego = "ceniza",
 	Hielo = "hielo", Rayo = "rayo", Sombra = "sombra", Guadana = "sombra", Alba = "luz", Arco = "luz", Cosmos = "cosmos",
 }
-function Escenas.caida(personaje: Model, familia: string?, pos: Vector3)
+-- Del color del golpe que lo venció: con `rework` de los que cambian de color, el segundo de esa reliquia.
+function Escenas.caida(personaje: Model, familia: string?, pos: Vector3, rework: number?)
 	local r = personaje:FindFirstChild("HumanoidRootPart")
 	local con = if familia and Habilidades.Familias[familia] then familia else "Espada"
-	local f, m = Habilidades.Familias[con], MUERTES[CUAL[con]]
+	local c1, c2 = Habilidades.colores(con, rework)
+	local m = MUERTES[CUAL[con]]
 	local base = if r and r:IsA("BasePart") then r.CFrame else CFrame.new(pos)
 	local h = personaje:FindFirstChildOfClass("Humanoid")
 	local alPiso = if h and r and r:IsA("BasePart") and h.RigType == Enum.HumanoidRigType.R15 then h.HipHeight + r.Size.Y / 2 else 3
 	Animaciones.morir(personaje, m.pose)
-	Poderes.preparar(con)
+	Poderes.preparar(con, rework)
 	m.f({
 		personaje = personaje, centro = base.Position, pie = base.Position - ARRIBA * (alPiso - 0.2), base = base, familia = con,
-		c1 = f.color, c2 = f.color2,
+		c1 = c1, c2 = c2,
 	})
 end
 
 -- Confeti y el icono del meme saltando donde cayó el rival.
 function Escenas.victoria(pos: Vector3, icono: string)
 	for i = 0, 5 do -- confeti de seis colores
-		Vfx.motas("FxPetalo", CFrame.new(pos + ARRIBA), { n = 5, color = Color3.fromHSV(i / 6, 0.75, 1), tam = { 0.9, 0.9, 0.7 }, vida = { 1.3, 1.9 }, vel = { 16, 30 }, abre = 38, cae = 34, freno = 1.4, alfa = { 0, 0, 0.3, 1 }, giro = { 0, 360 }, gira = { -400, 400 }, brillo = 1.6, suma = 0.3 })
+		Vfx.motas("FxCuadritos", CFrame.new(pos + ARRIBA * 2), { n = 7, color = Color3.fromHSV(i / 6, 0.8, 1), tam = { 2.6, 2.6, 2 }, vida = { 1.2, 1.8 }, vel = { 14, 27 }, abre = 48, cae = 26, freno = 1.5, alfa = { 0, 0, 0.1, 1 }, brillo = 1.6 })
 	end
 	Vfx.piso("FxAro", pos, 1, 9, 0.4, Color3.fromRGB(255, 226, 120), { brillo = 1.8 })
-	local eje = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos + ARRIBA * 5.5), BLANCO, NEON, 1)
+	local eje = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos + ARRIBA * 4.5), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.fromScale(0.5, 0.5)
 	b.AlwaysOnTop = true
 	b.Parent = eje
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Text = icono
-	t.TextColor3 = BLANCO
-	t.TextScaled = true
-	t.Parent = b
-	animar(b, 0.5, { Size = UDim2.fromScale(6, 6), StudsOffset = Vector3.new(0, 4, 0) }, Enum.EasingStyle.Elastic)
+	local t = Piezas.dibujo(b, icono, Iconos.emoji(icono) or "", UDim2.fromScale(1, 1), UDim2.new())
+	if t:IsA("ImageLabel") then
+		t.ResampleMode = Enum.ResamplerMode.Pixelated -- de cerca, sus cuadritos
+	end
+	animar(b, 0.5, { Size = UDim2.fromScale(5, 5), StudsOffset = Vector3.new(0, 2.2, 0) }, Enum.EasingStyle.Elastic)
 	for i = 1, 6 do
 		task.delay(0.4 + i * 0.12, function()
 			animar(t, 0.12, { Rotation = if i % 2 == 0 then 14 else -14 })
 		end)
 	end
 	task.delay(1.7, function()
-		animar(t, 0.4, { TextTransparency = 1 })
+		animar(t, 0.4, if t:IsA("ImageLabel") then { ImageTransparency = 1 } else { TextTransparency = 1 } :: { [string]: any })
 	end)
 	Debris:AddItem(eje, 2.2)
 end
 
 -- ===== Altar: el poder se une a ti =====
-function Escenas.vincular(personaje: Model?, familia: string, rareza: number, altar: Vector3, propio: boolean)
+-- Con la reliquia despierta (2 = casi todos sus ataques en Rework II), la ceremonia va en su segundo color.
+function Escenas.vincular(personaje: Model?, familia: string, rareza: number, altar: Vector3, propio: boolean, despierta: number?)
 	local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
-	local c1, c2 = f.color, if r.gema >= 5 then r.color else f.color2
+	local visto = if despierta == 2 then Habilidades.CAMBIA else 0
+	local c1, suyo = Habilidades.colores(familia, visto)
+	local c2 = if r.gema >= 5 then r.color else suyo
 	local gema = altar + ARRIBA * 6
 	local cuerpo = if personaje then personaje:FindFirstChild("HumanoidRootPart") else nil
 	local function pecho(): Vector3
@@ -34339,8 +34365,8 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 	Cine.cargar(propio, c1, 1.25, true)
 	Cine.oscurecer(gema, c1:Lerp(BLANCO, 0.45), 1.6, not propio)
 	Vfx.pide({ dibujos = { "FxSello" .. familia } })
-	Poderes.preparar(familia)
-	local poder = Poderes.de(familia)
+	Poderes.preparar(familia, visto)
+	local poder = Poderes.de(familia, visto)
 	local mota = "FxBrillo" -- el dibujo propio de la familia, si tiene
 	for _, nombre in (if poder and poder.usa.dibujos then poder.usa.dibujos else {}) :: { string } do
 		if string.sub(nombre, 1, 7) ~= "FxCinta" then
@@ -34620,13 +34646,13 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	end
 end
 
--- Nombre del meme para el letrero de victoria.
+-- El dibujo y el nombre del sonido de victoria, para el letrero.
 function Escenas.meme(id: unknown): (string, string)
 	local m = Config.meme(id)
 	if m then
-		return string.match(m.nombre, "^(%S+)") or "🏆", m.nombre
+		return Iconos.meme(m.id), m.nombre
 	end
-	return "🏆", ""
+	return "Exclusivo", ""
 end
 
 return Escenas
@@ -35600,7 +35626,7 @@ local function doblarMision(tarda: number)
 	mision.AnchorPoint = Vector2.new(if puesto.medio then 0.5 else 0, 0)
 	mision.Position = UDim2.fromOffset(puesto.x, puesto.y)
 	local tam = UDim2.fromOffset(if misionAbierta then puesto.alto + ancho + 12 else puesto.alto, puesto.alto)
-	if tarda > 0 then
+	if tarda > 0 and not GuiService.ReducedMotionEnabled then
 		TweenService:Create(mision, TweenInfo.new(tarda, Enum.EasingStyle.Quint), { Size = tam }):Play()
 	else
 		mision.Size = tam
@@ -35675,7 +35701,7 @@ local function pasar()
 		end
 		Firme.hacer(pintarAnuncio, a) -- si uno no se puede pintar, los que siguen sí
 		mision.Visible, cartel.Visible = false, true
-		cartel.Position = UDim2.fromOffset(cartelX, tiraY - 16)
+		cartel.Position = UDim2.fromOffset(cartelX, if GuiService.ReducedMotionEnabled then tiraY else tiraY - 16)
 		TweenService:Create(cartel, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(cartelX, tiraY) }):Play()
 		while gui.Enabled do
 			local sigue = fila[1]
@@ -35703,7 +35729,7 @@ local function pelado(t: string): string -- sin su emoji
 end
 local function juntar(a: Anuncio, antes: Anuncio)
 	if a.sub and antes.sub and a.sub ~= antes.sub and pelado(a.titulo) == pelado(antes.titulo) then
-		a.sub = `{a.sub} · {antes.sub}`
+		a.sub, a.icono = `{a.sub} · {antes.sub}`, a.icono or antes.icono
 	else
 		a.sub = a.sub or antes.sub
 	end
@@ -35769,7 +35795,7 @@ function Interfaz.avisar(t: string, tipo: string, grupo: string?)
 end
 -- Al entrar a un lugar: con la cara de su jefe, o el mapa si no hay peligro. Lo de la zona roja no espera a nadie: es lo que hay que saber.
 function Interfaz.zona(z: Config.Zona, peligro: boolean)
-	local icono = if peligro then "Pelea" else "Secretos"
+	local icono = if peligro then "Pelea" elseif z == Config.Pueblo then "Refugio" else "Secretos"
 	local titulo, sub = partir(z.nombre)
 	if Iconos.lamina() then
 		titulo = string.match(titulo, "^%S+%s+(.+)$") or titulo -- sin su emoji
@@ -35894,6 +35920,9 @@ local function enfriar(r: Ranura, falta: number)
 	end
 end
 local function latir(r: Ranura, desde: number, t: number, espera: number)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
 	r.pulso.Scale = desde
 	TweenService:Create(r.pulso, TweenInfo.new(t, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, espera), { Scale = 1 }):Play()
 end
@@ -54994,6 +55023,9 @@ local function armarRiel(r: Frame)
 end
 -- Dos losas de piedra que se abren: tapan un instante y se van. No estorban el toque.
 local function abrirPuertas(r: Frame)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
 	local v = gui.AbsoluteSize
 	local mitad, alto = v.X / Kit.E / 2, v.Y / Kit.E
 	for lado = -1, 1, 2 do
@@ -55211,6 +55243,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
+local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Efectos = require(script.Parent.Parent:WaitForChild("Efectos"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
@@ -55283,7 +55316,7 @@ function Ajustes.pintar(ctx: Kit.Ctx)
 		local elegido = Datos.txt("AjusteMeme")
 		local lista = { { id = "sorpresa", nombre = "Sorpresa" } }
 		for _, m in Config.Memes do
-			table.insert(lista, { id = m.id, nombre = Kit.sinEmoji(m.nombre) })
+			table.insert(lista, { id = m.id, nombre = m.nombre })
 		end
 		local columnas = if ancho >= 600 then 4 else 3
 		local col = (ancho - 8) / columnas
@@ -55304,7 +55337,8 @@ function Ajustes.pintar(ctx: Kit.Ctx)
 				Efectos.meme(m.id)
 				Remotos.Ajustar:FireServer("meme", m.id)
 			end)
-			Kit.rotuloChico(b, m.nombre, 17)
+			Kit.icono(b, Iconos.meme(m.id), 8, 4, 32)
+			Kit.texto(b, m.nombre, 46, 11, col - 6 - 46 - 4, 17, 17, Kit.BLANCO)
 		end
 	end)
 end
@@ -56975,6 +57009,9 @@ end
 -- ===== Movimiento =====
 -- Entra subiendo un poco, cada una un instante después de la anterior. No estorba: se puede tocar desde el primer momento.
 function Kit.cascada(g: GuiObject, i: number)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
 	local meta = g.Position
 	g.Position = meta + UDim2.fromOffset(0, px(10))
 	task.delay(math.min(i, 14) * 0.018, function()
@@ -75472,8 +75509,9 @@ local ESTILO: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "golpe", Fuego = "ceniza", Hielo = "hielo", Rayo = "rayo",
 	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos",
 }
-local function romper(c: Cuerpo, familia: string)
-	local f = Habilidades.Familias[familia]
+local function romper(c: Cuerpo, familia: string, rework: number)
+	local c1, c2 = Habilidades.colores(familia, rework)
+	local f = { color = c1, color2 = c2 }
 	local estilo = ESTILO[familia] or "golpe"
 	local raiz, k = c.cf.Position, c.escala
 	local centro = raiz
@@ -75606,7 +75644,7 @@ local function romper(c: Cuerpo, familia: string)
 end
 
 -- Final de un jefe: la luz se le escapa por las grietas, tiembla y revienta.
-local function finalDeJefe(c: Cuerpo, familia: string)
+local function finalDeJefe(c: Cuerpo, familia: string, rework: number)
 	local info = Config.Enemigos[c.tipo]
 	local elemento = info.elemento or "Runas"
 	local suyo = { color = Habilidades.colorDe(info) or Habilidades.Familias.Runas.color, color2 = Habilidades.Familias[elemento].color2 }
@@ -75646,7 +75684,7 @@ local function finalDeJefe(c: Cuerpo, familia: string)
 	end)
 	task.wait(1.3)
 	Cine.impacto(centro, suyo.color)
-	romper(c, familia)
+	romper(c, familia, rework)
 	Vfx.piso("FxSello" .. elemento, pie, 2 * k, 9 * k, 1.6, suyo.color, { entra = 0.3, gira = 2, brillo = 1.8 })
 	Vfx.halo(centro, 12 * k, suyo.color, 0.8, 1.3)
 	Vfx.aro(centro, Vector3.yAxis, 5 * k, suyo.color2, 0.6)
@@ -75663,7 +75701,8 @@ local function finalDeJefe(c: Cuerpo, familia: string)
 	Dibujo.sonido("victoria", nil, 0.9)
 end
 
-function derrumbar(c: Cuerpo, familia: unknown)
+-- `como`: la familia del golpe que lo venció, con "+" si iba en su segundo color.
+function derrumbar(c: Cuerpo, como: unknown)
 	if cuerpos[c.raiz] ~= c then
 		return
 	end
@@ -75682,16 +75721,18 @@ function derrumbar(c: Cuerpo, familia: unknown)
 	for _, h in c.huesos do
 		h.p.LocalTransparencyModifier = 0 -- su final se ve completo
 	end
-	local con = if type(familia) == "string" and Habilidades.Familias[familia] then familia else "Espada"
+	local familia, mas = string.match(if type(como) == "string" then como else "", "^(%a+)(%+?)$")
+	local con = if familia and Habilidades.Familias[familia] then familia else "Espada"
+	local rework = if mas == "+" then Habilidades.CAMBIA else 0
 	local jefe = c.jefe
 	if c.oculto or (c.raiz.Position - (workspace.CurrentCamera :: Camera).CFrame.Position).Magnitude > 260 then
 		c.modelo:Destroy() -- nadie lo ve
 	elseif jefe then
 		Marioneta.morir(jefe, con, 2.7)
 	elseif Config.Enemigos[c.tipo].jefe then
-		task.spawn(finalDeJefe, c, con)
+		task.spawn(finalDeJefe, c, con, rework)
 	else
-		romper(c, con)
+		romper(c, con, rework)
 	end
 end
 

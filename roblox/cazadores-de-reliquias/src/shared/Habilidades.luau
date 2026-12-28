@@ -300,16 +300,6 @@ function Habilidades.loNuevo(familia: string, i: number, rework: number): string
 	return `va entero en «{color}» y remata {if i == 1 then "en el cuarto golpe seguido" else "al final"}`
 end
 
--- Texto corto de ventajas para los menús.
-function Habilidades.relacion(familia: string): string
-	local f = Habilidades.Familias[familia]
-	local a, b = f.fuerteContra, f.debilContra
-	if not a or not b then
-		return "⚖️ equilibrada"
-	end
-	return `▲ {Habilidades.Familias[a].corto}   ▼ {Habilidades.Familias[b].corto}`
-end
-
 -- De qué color se ve lo de un enemigo: el suyo propio o, si no, el de su elemento.
 function Habilidades.colorDe(info: Config.InfoEnemigo): Color3?
 	local f = if info.elemento then Habilidades.Familias[info.elemento] else nil

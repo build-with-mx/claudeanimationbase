@@ -208,7 +208,7 @@ local function vincular(j: Player, familia: unknown)
 	Mochila.empunar(j, familia)
 	e.quieto = os.clock() + 1.6 -- lo que dura el ritual
 	Jugadores.aviso(j, `🔮 {f.nombre} ahora vive en ti`, "nivel")
-	Combate.efecto("vincular", pos, { quien = j.UserId, familia = familia, rareza = p.reliquias[familia], pos = altar })
+	Combate.efecto("vincular", pos, { quien = j.UserId, familia = familia, rareza = p.reliquias[familia], pos = altar, despierta = Config.despertar(table.concat(p.reworks[familia])) })
 end
 
 -- Capas, cascos y hombreras de jefe: jefe = "" se lo quita.

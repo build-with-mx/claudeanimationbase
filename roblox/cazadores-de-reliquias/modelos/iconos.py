@@ -1,4 +1,4 @@
-# Lámina de iconos de pixel art (140 iconos de 32x32) para la pantalla del juego.
+# Lámina de iconos de pixel art (32x32) para la pantalla del juego: doce por renglón, en el orden de datos/iconos_lista.json.
 # Se corre:  python -I iconos.py          -> imagenes/Iconos.png, Iconos_hoja.png, Iconos_botones.png
 #            python -I iconos.py a b      -> además imagenes/Iconos_zona.png con las celdas a..b ampliadas
 import json, math, os, sys
@@ -2353,6 +2353,309 @@ def _(L):
     L.p(elip(15.5, 6, 2), 'oro', 3)
     L.p(rect(14, 27, 17, 29), 'oro', 'b', cont=True)
 
+# ================================================================== SONIDOS DE VICTORIA (Config.Memes)
+CONT_M = ['1d1426'] * 4      # el contorno, como si fuera un material
+
+def rayas(L, pts, col='oro', t=3):
+    """rayitas de sonido o de velocidad: [(x0, y0, x1, y1), ...]"""
+    for x0, y0, x1, y1 in pts:
+        L.lin([(x0, y0), (x1, y1)], col, t)
+
+@icono('MemeBocina')         # megáfono rojo que grita
+def _(L):
+    L.p(poli((4, 14), (8, 13), (8, 20), (4, 19)), 'hierro', 'b')
+    cono = poli((8, 13), (20, 5), (20, 28), (8, 20))
+    L.p(cono, 'rojo', 'b', cont=True)
+    L.p(cono & poli((8, 14), (20, 7), (20, 11), (8, 16)), 'rojo', 3)
+    L.p(cono & rect(13, 0, 15, 31), 'marfil', 2)
+    L.p(elip(20.5, 16.5, 2.6, 11.6), 'marfil', 'b', cont=True)
+    L.p(elip(20.5, 16.5, 1.1, 8.6), 'rojo', 0)
+    L.p(poli((8, 20), (12, 22), (12, 27), (8, 27)), 'hierro', 'b', cont=True)
+    rayas(L, [(25, 8, 28, 5), (26, 16, 29, 16), (25, 25, 28, 28)])
+
+@icono('MemeKazoo')          # trompeta de oro con su banderín
+def _(L):
+    L.p(rect(2, 11, 4, 16), 'oro', 'b')
+    L.p(rect(4, 12, 20, 15), 'oro', 'b', cont=True)
+    L.p(poli((18, 12), (24, 10), (28, 5), (29, 5), (29, 22), (28, 22), (24, 17), (18, 15)), 'oro', 'b', cont=True)
+    L.p(rect(28, 6, 29, 21), 'oro', 3)
+    for x in (9, 12, 15):                                                # los pistones
+        L.p(rect(x, 8, x + 1, 12), 'acero', 2, cont=True)
+        L.p(rect(x, 7, x + 1, 8), 'oro', 3)
+    tela = poli((6, 16), (18, 16), (18, 27), (15, 24.5), (12, 27), (9, 24.5), (6, 27))
+    L.p(tela, 'morado', 'b', cont=True)
+    L.p(rect(6, 16, 18, 17), 'oro', 1)
+    L.p(estrella(12, 21, 3.4, 1.5, n=5), 'oro', 3)
+
+@icono('MemeRisas')          # máscara de comedia, llorando de risa
+def _(L):
+    cara = poli((4, 4), (27, 4), (28, 9), (27, 19), (22, 26), (15.5, 29), (9, 26), (4, 19), (3, 9))
+    L.p(cara, 'oro', 'b')
+    L.p(cara & elip(11, 9, 8, 4), 'oro', 2)
+    for x in (6, 18):                                                    # ojos apretados de risa
+        L.lin([(x, 12), (x + 3.5, 9), (x + 7, 12)], CONT)
+        L.lin([(x, 13), (x + 3.5, 10), (x + 7, 13)], CONT)
+    boca = poli((8, 16), (23, 16), (21, 22), (15.5, 25), (10, 22))
+    L.p(boca, 'negro', 0, cont=True)
+    L.p(boca & rect(0, 16, 31, 17), 'marfil', 3)
+    L.p(boca & elip(15.5, 25, 4.4, 3), 'rojo', 1)
+    for x in (3, 27):                                                    # lágrimas
+        L.p(poli((x, 13), (x + 1.4, 16), (x + 0.7, 18.4), (x - 0.7, 18.4), (x - 1.4, 16)), 'azul', 2, cont=True)
+
+@icono('MemeAbucheo')        # máscara de tragedia con un tomatazo
+def _(L):
+    cara = poli((4, 4), (27, 4), (28, 9), (27, 19), (22, 26), (15.5, 29), (9, 26), (4, 19), (3, 9))
+    L.p(cara, 'azulrey', 'b')
+    L.p(cara & elip(11, 9, 8, 4), 'azulrey', 2)
+    for x, y in ((7, 12), (18, 12)):
+        L.p(elip(x + 3, y + 1, 2.6, 2.4), 'negro', 0)
+        L.px([(x + 2, y)], '#ffffff')
+    L.lin([(6, 10), (12, 7)], CONT); L.lin([(25, 10), (19, 7)], CONT)
+    boca = poli((9, 25), (10, 21), (15.5, 18.5), (21, 21), (22, 25), (15.5, 22))
+    L.p(boca, 'negro', 0, cont=True)
+    t = elip(22.5, 6.5, 5.6, 4.6) | poli((17, 8), (20, 8), (19, 14), (18, 14)) | poli((23, 9), (26, 9), (25.5, 17), (24, 17)) | rect(28, 11, 29, 12) | rect(14, 4, 15, 5)
+    L.p(t, 'rojo', 'o', cont=True, c=(22.5, 7, 6))
+    L.px([(20, 4), (21, 4), (20, 5)], 'rojo', 3)
+    L.px([(23, 7), (25, 5), (24, 9)], 'arena', 2)
+
+@icono('MemeResbalon')       # cáscara de plátano en el piso
+def _(L):
+    ama = ['a86a12', 'f0b020', 'ffdc4c', 'fff6b0']
+    L.p(poli((14, 5), (18, 5), (19, 13), (13, 13)), ama, 'b')            # la punta
+    L.p(rect(14, 2, 17, 5), 'madera', 1, cont=True)
+    L.p(trazo(suave([(14, 12), (7, 15), (3.5, 24)]), 5, 2.2), ama, 'b', cont=True)
+    L.p(trazo(suave([(18, 12), (25, 15), (28, 24)]), 5, 2.2), ama, 'b', cont=True)
+    L.p(trazo(suave([(16, 12), (15, 19), (17, 27)]), 5.4, 2.4), ama, 'b', cont=True)
+    L.lin(suave([(16, 14), (15, 19), (16, 25)]), 'marfil', 2)
+    L.p(trazo(suave([(12.5, 13), (8, 16), (6, 21)]), 1), 'marfil', 2)
+    L.p(trazo(suave([(20, 13), (24, 16), (26, 21)]), 1), 'marfil', 2)
+    for x, y in ((3, 25), (28, 25), (17, 28)):
+        L.px([(x, y)], 'madera', 0)
+    rayas(L, [(4, 6, 7, 9), (24, 9, 27, 6)], 'gris', 2)
+
+@icono('MemeBoing')          # caja de sorpresa: una estrella con cara salta en su resorte
+def _(L):
+    for k, y in enumerate((20, 17, 14, 11)):
+        dx = (0, 1, 0, -1)[k]
+        L.p(aro(15.5 + dx, y, 6.2, 2.7, 1.5), 'acero', 'b', cont=k > 0)
+    L.p(estrella(15.5, 7, 6.4, 2.9, n=5), 'oro', 'b', cont=True)
+    L.px([(14, 6), (14, 7), (17, 6), (17, 7)], CONT)                     # carita
+    L.p(rect(6, 21, 25, 29), 'rojo', 'b', cont=True)
+    for x in (7, 13, 19):
+        L.p(poli((x, 28), (x + 2.5, 24), (x + 5, 28)), 'oro', 1)
+    L.p(rect(5, 20, 26, 22), 'oro', 'b', cont=True)
+    rayas(L, [(4, 13, 6, 15), (4, 7, 7, 8), (27, 13, 25, 15), (27, 7, 24, 8)], 'gris', 2)
+
+@icono('MemeCabra')          # cabra de perfil, gritando
+def _(L):
+    L.p(poli((3, 29), (15, 29), (17, 18), (9, 12), (5, 17)), 'marfil', 'b')              # el cuello
+    L.p(poli((8, 29), (13, 29), (15, 22), (12, 22)), 'marfil', 1)
+    L.p(poli((14, 17), (25, 22), (25, 25), (20, 26), (13, 23)), 'marfil', 'b', cont=True)   # la quijada
+    L.p(poli((17, 14), (27, 16), (25, 22), (16, 19)), 'negro', 0, cont=True)             # la boca
+    L.p(poli((18, 18), (25, 20), (24, 22), (18, 20)), 'rosa', 1)
+    L.p(elip(15, 12, 7, 6) | poli((16, 7), (24, 9), (28, 12), (28, 16), (24, 17), (15, 16)), 'marfil', 'o', cont=True, c=(17, 12, 9))
+    L.p(rect(23, 16, 26, 17), 'marfil', 3)                                               # los dientes
+    L.p(rect(26, 11, 28, 13), 'rosa', 1); L.px([(26, 14)], CONT)
+    L.p(trazo(suave([(14, 7), (10, 3), (5, 4), (3, 9)]), 4.2, 1.8), 'madera', 'b', cont=True)   # el cuerno, con sus anillos
+    L.px([(12, 4), (12, 5), (9, 3), (9, 4), (6, 4), (6, 5)], 'madera', 0)
+    L.p(poli((11, 11), (4, 13), (4, 16), (7, 17), (11, 14)), 'arenisca', 'b', cont=True)  # la oreja
+    L.p(rect(6, 14, 8, 15), 'rosa', 1)
+    L.p(rect(16, 9, 20, 12), 'arena', 3, cont=True)                                      # ojo de cabra: la pupila va acostada
+    L.p(rect(17, 10, 19, 11), CONT_M, 0)
+    L.p(poli((17, 26), (22, 26), (19, 30)), 'arenisca', 'b', cont=True)                  # la barba
+
+@icono('MemePatito')         # patito de hule
+def _(L):
+    ama = ['b8720e', 'f4b01c', 'ffde48', 'fff8b8']
+    cuerpo = elip(14, 21.5, 11, 6.8) | poli((3, 15), (2, 13), (8, 18), (6, 22))
+    L.p(cuerpo, ama, 'o', c=(14, 21, 11))
+    L.p(elip(19, 10.5, 7.2, 7), ama, 'o', cont=True, c=(19, 10, 7))
+    L.p(elip(12.5, 21, 5.4, 3.2), ama, 1, cont=True)
+    L.p(elip(12, 20, 4, 1.6), ama, 2)
+    L.p(poli((24, 10), (29, 11), (29, 13), (24, 14.5)), 'rojo', 2, cont=True)
+    L.p(rect(25, 12, 29, 12), 'rojo', 1)
+    L.p(rect(20, 7, 22, 10), CONT_M, 0); L.px([(20, 7), (21, 7), (20, 8)], '#ffffff')
+    L.lin([(2, 28), (6, 27), (10, 28), (15, 27), (20, 28), (25, 27), (29, 28)], 'azul', 3)
+    L.p(aro(5, 7, 2.6, 2.6, 1), 'azul', 3)
+    L.px([(26, 3), (27, 3)], 'azul', 3)
+
+@icono('MemeVillano')        # diablillo que se ríe
+def _(L):
+    for f in (lambda m: m, espejo):
+        L.p(f(poli((6, 11), (3, 3), (11, 7))), 'rojo', 'b')
+        L.p(f(poli((4, 14), (1.5, 11), (2, 18), (5, 19))), 'morado', 1, cont=True)
+    cara = elip(15.5, 17, 12, 11.4)
+    L.p(cara, 'morado', 'o', c=(15.5, 16, 12))
+    for f in (lambda m: m, espejo):
+        L.p(f(poli((7, 12), (14, 15), (13, 18), (9, 18))), 'arena', 3, cont=True)
+        L.p(f(rect(11, 15, 12, 17)), CONT_M, 0)
+        L.lin([(6, 10), (14, 14)] if f(rect(0, 0, 3, 3))[0, 0] else [(25, 10), (17, 14)], CONT)
+    boca = poli((6, 20), (25, 20), (22, 25), (15.5, 27), (9, 25))
+    L.p(boca, 'negro', 0, cont=True)
+    L.p(boca & (rect(0, 20, 31, 21) | rect(0, 25, 31, 27)), 'marfil', 3)
+    for x in (9, 12, 15, 18, 21):
+        L.px([(x, 20), (x, 21)], CONT)
+
+@icono('MemeCaja')           # caja registradora: ¡ka-chin!
+def _(L):
+    L.p(rect(8, 3, 23, 9), 'bronce', 'b')
+    L.p(rect(10, 4, 21, 7), 'verde', 0, cont=True)
+    L.p(rect(12, 5, 13, 6) | rect(15, 5, 16, 6) | rect(18, 5, 19, 6), 'verde', 3)
+    cuerpo = poli((6, 10), (25, 10), (28, 21), (3, 21))
+    L.p(cuerpo, 'bronce', 'b', cont=True)
+    for y, x0, d in ((12, 8, 4), (15, 7, 5), (18, 6, 5)):                # teclas
+        for k in range(4):
+            x = x0 + k * d
+            L.p(rect(x, y, x + 1, y + 1), 'turq' if k == 3 else 'rojo' if y == 18 else 'marfil', 2, cont=True)
+    L.p(rect(27, 7, 28, 13), 'acero', 2, cont=True)                      # la palanca
+    L.p(rect(26, 4, 29, 7), 'rojo', 'b', cont=True)
+    L.p(rect(2, 22, 29, 29), 'madera', 'b', cont=True)                   # el cajón abierto
+    L.p(rect(4, 23, 27, 25), 'negro', 0)
+    for x in (6, 11, 16, 21):
+        L.p(rect(x, 23, x + 3, 25), 'oro', 2); L.p(rect(x, 23, x + 3, 23), 'oro', 3)
+    L.p(rect(13, 27, 18, 28), 'oro', 1)
+    rayas(L, [(3, 4, 5, 6), (2, 9, 4, 9)])
+
+@icono('MemeGong')           # gong de oro con su mazo
+def _(L):
+    L.p(rect(3, 3, 5, 29) | rect(26, 3, 28, 29), 'madera', 'b')
+    L.p(rect(2, 3, 29, 6), 'rojo', 'b', cont=True)
+    L.p(rect(2, 27, 8, 29) | rect(23, 27, 29, 29), 'madera', 'b', cont=True)
+    L.lin([(11, 7), (12, 10)], 'marfil', 1); L.lin([(20, 7), (19, 10)], 'marfil', 1)
+    L.p(elip(15.5, 17.5, 9.4), 'oro', 'o', cont=True)
+    L.p(aro(15.5, 17.5, 7, 7, 1), 'oro', 0)
+    L.p(elip(15.5, 17.5, 3), 'oro', 3, cont=False)
+    L.p(trazo([(28, 27), (20, 20)], 1.8), 'madera', 2, cont=True)
+    L.p(elip(20, 20, 3), 'rojo', 'o', cont=True)
+
+@icono('MemeDisco')          # disco rayado
+def _(L):
+    L.p(elip(14.5, 17, 12.4), 'negro', 2)
+    for r in (10.8, 8.8, 6.8):
+        L.p(aro(14.5, 17, r, r, 1), 'negro', 0)
+    for tajo in (poli((14.5, 17), (3, 9), (8, 3)), poli((14.5, 17), (26, 25), (21, 31))):   # el brillo de los surcos
+        L.p(elip(14.5, 17, 12.4) & tajo & ~aro(14.5, 17, 10.8, 10.8, 1) & ~aro(14.5, 17, 8.8, 8.8, 1), 'hoja_luna', 1)
+    L.p(elip(14.5, 17, 4.6), 'rojo', 'b', cont=True)
+    L.p(rect(14, 16, 15, 17), 'negro', 0)
+    L.lin([(23, 7), (20, 10), (23, 12), (20, 15)], 'turq', 2)            # el rayón
+    L.p(rect(26, 3, 29, 6), 'acero', 'b', cont=True)                     # el brazo
+    L.p(trazo([(27.5, 7), (27.5, 15), (22, 21)], 1.8), 'acero', 2, cont=True)
+    L.p(rect(19, 20, 22, 23), 'oro', 'b', cont=True)
+
+@icono('MemePastelazo')      # pastel de crema que vuela
+def _(L):
+    base = poli((4, 19), (27, 19), (24, 27), (7, 27))
+    L.p(base, 'arena', 'b')
+    for x in range(7, 26, 4):
+        L.p(rect(x, 20, x, 26), 'arena', 0)
+    crema = elip(15.5, 17, 13, 4) | elip(9, 13.5, 5, 4) | elip(21, 13.5, 5.4, 4.2) | elip(15, 10, 5.4, 4.4) | rect(4, 18, 6, 22) | rect(13, 18, 15, 23) | rect(23, 18, 24, 21)
+    L.p(crema, 'marfil', 'o', cont=True, c=(15, 13, 11))
+    L.p(elip(15, 5.4, 3), 'rojo', 'o', cont=True)
+    L.lin([(16, 3), (18, 2)], 'verde', 1)
+    for x, y, c in ((8, 13, 'rosa'), (12, 10, 'turq'), (19, 11, 'oro'), (23, 14, 'rosa'), (15, 15, 'morado'), (10, 17, 'oro'), (20, 17, 'turq')):
+        L.px([(x, y), (x + 1, y)], c, 1)
+    L.p(rect(2, 9, 3, 10) | rect(28, 7, 29, 8) | rect(27, 11, 27, 11), 'marfil', 3)
+
+@icono('MemeTren')           # locomotora de vapor
+def _(L):
+    L.p(elip(8, 4.6, 5, 2.4) | elip(14, 3.6, 3, 1.8), 'gris', 'o')       # el humo
+    L.p(rect(5, 8, 9, 14), 'hierro', 'b', cont=True)                     # chimenea
+    L.p(rect(4, 8, 10, 9), 'oro', 2, cont=True)
+    L.p(rect(3, 13, 20, 22), 'rojo', 'b', cont=True)                     # caldera
+    L.p(rect(3, 15, 20, 15), 'rojo', 3)
+    L.p(rect(8, 13, 8, 22) | rect(14, 13, 14, 22), 'oro', 1)
+    L.p(elip(13.5, 12, 2.4, 2.4) & rect(0, 0, 31, 12), 'oro', 2, cont=True)
+    L.p(rect(19, 8, 28, 22), 'azulrey', 'b', cont=True)                  # cabina
+    L.p(rect(18, 6, 29, 8), 'oro', 'b', cont=True)
+    L.p(rect(21, 11, 26, 15), 'arena', 3, cont=True)
+    L.p(rect(2, 21, 29, 23), 'hierro', 'b', cont=True)
+    L.p(rect(2, 16, 3, 18), 'arena', 3, cont=True)                       # el farol
+    L.p(poli((2, 24), (2, 29), (5, 29), (5, 24)), 'oro', 1, cont=True)   # el quitapiedras
+    for x0, x1 in ((7, 11), (14, 18), (22, 28)):                         # ruedas
+        y0 = 29 - (x1 - x0)
+        L.p(elip((x0 + x1) / 2, (y0 + 29) / 2, (x1 - x0) / 2 + 0.45), 'hierro', 'b', cont=True)
+        m = (x1 - x0) // 2 - 1
+        L.p(rect(x0 + 1 + (m > 1), y0 + 1 + (m > 1), x1 - 1 - (m > 1), 28 - (m > 1)), 'oro', 'b')
+
+@icono('MemeCerdito')        # cerdito
+def _(L):
+    for f in (lambda m: m, espejo):
+        L.p(f(poli((4, 3), (12, 7), (6, 14))), 'rosa', 'b')
+        L.p(f(poli((6, 6), (10, 8), (7, 11))), 'rosa', 0)
+    L.p(elip(15.5, 17, 12.4, 11.4), 'rosa', 'o', cont=True, c=(15.5, 16, 12))
+    for x in (8, 21):                                                    # ojitos redondos
+        L.p(rect(x, 12, x + 2, 15), CONT_M, 0); L.px([(x, 12)], '#ffffff')
+    L.p(elip(15.5, 20, 6.2, 4.4), 'rosa', 3, cont=True)
+    L.p(rect(12, 18, 13, 21) | rect(18, 18, 19, 21), 'rosa', 0)
+    L.p(rect(5, 18, 7, 19) | rect(24, 18, 26, 19), 'rojo', 2)
+    L.lin([(12, 26), (14, 27), (17, 27), (19, 26)], 'rosa', 0)
+
+@icono('MemeCorneta')        # cono de fiesta que revienta en confeti
+def _(L):
+    cono = poli((3, 29), (12, 12), (20, 20))
+    L.p(cono, 'morado', 'b')
+    for a, b in (((7, 21), (11, 25)), ((9.5, 16.5), (15.5, 22.5))):
+        L.p(cono & trazo([a, b], 2.4), 'oro', 2)
+    L.p(elip(16, 16, 6, 2.6, ang=-45), 'oro', 'b', cont=True)
+    L.p(elip(16, 16, 4.2, 1.2, ang=-45), 'negro', 1)
+    L.p(trazo(suave([(17, 13), (15, 9), (18, 6), (16, 3)]), 1.6), 'turq', 2, cont=True)
+    L.p(trazo(suave([(19, 15), (23, 17), (26, 14), (29, 16)]), 1.6), 'rosa', 1, cont=True)
+    L.p(trazo([(18, 14), (22, 10)], 1.6), 'oro', 3, cont=True)
+    for x, y, c, t in ((22, 4, 'rojo', 2), (26, 8, 'verde', 2), (20, 8, 'azul', 2), (28, 4, 'oro', 2), (10, 6, 'rosa', 1), (25, 21, 'morado', 2), (28, 24, 'turq', 1), (24, 27, 'oro', 2), (12, 3, 'oro', 3)):
+        L.p(rect(x, y, x + 1, y + 1), c, t, cont=True)
+
+@icono('MemeSorpresa')       # regalo con una pregunta: sale uno al azar
+def _(L):
+    L.p(rect(5, 13, 26, 29), 'morado', 'b')
+    L.p(rect(3, 9, 28, 14), 'morado', 2, cont=True)
+    L.p(rect(3, 9, 28, 9), 'morado', 3); L.p(rect(3, 14, 28, 14), 'morado', 0)
+    for f in (lambda m: m, espejo):                                      # el moño
+        L.p(f(aro(10.5, 5.6, 5, 3.4, 1.9, ang=-18)), 'oro', 'b', cont=True)
+    L.p(rect(14, 4, 17, 9), 'oro', 'b', cont=True)
+    q = trazo(arco(15.5, 19.5, 3.6, 3, 190, -70), 2) | rect(15, 22, 16, 24)
+    L.p(q | rect(15, 26, 16, 27), 'oro', 3, cont=True)
+
+# ================================================================== PARA LOS AVISOS
+@icono('Espera')             # reloj de arena
+def _(L):
+    vidrio = poli((9, 6), (22, 6), (22, 9), (17, 15), (17, 16), (22, 22), (22, 25), (9, 25), (9, 22), (14, 16), (14, 15), (9, 9))
+    L.p(vidrio, 'hoja_luna', 3)
+    L.p(vidrio & (rect(9, 6, 10, 25) | rect(0, 0, 0, 0)), 'gris', 3)
+    L.p(poli((11, 9), (20, 9), (16, 14), (15, 14)), 'arena', 2)
+    L.p(rect(15, 14, 16, 21), 'arena', 2)
+    L.p(poli((10, 25), (21, 25), (21, 23), (16, 19), (15, 19), (10, 23)), 'arena', 'b')
+    for y in (3, 25):
+        L.p(rect(6, y, 25, y + 3), 'oro', 'b', cont=True)
+    for x in (6, 24):
+        L.p(rect(x, 7, x + 1, 24), 'madera', 'b', cont=True)
+
+@icono('Campana')            # campana de bronce que suena
+def _(L):
+    L.p(aro(15.5, 5, 3.4, 3, 1.4), 'oro', 'b')
+    cuerpo = poli((13, 6), (18, 6), (21, 10), (22, 19), (25, 23), (6, 23), (9, 19), (10, 10))
+    L.p(cuerpo, 'bronce', 'b', cont=True)
+    L.p(cuerpo & rect(11, 8, 13, 21), 'bronce', 3)
+    L.p(cuerpo & rect(0, 12, 31, 13), 'jade', 1)
+    L.p(rect(5, 22, 26, 24), 'oro', 'b', cont=True)
+    L.p(rect(14, 25, 17, 28), 'hierro', 'b', cont=True)
+    for k in (-1, 1):                                                    # el sonido
+        L.lin([(15.5 + k * 9.5, 9), (15.5 + k * 11.5, 13), (15.5 + k * 11, 17)], 'oro', 3)
+
+@icono('Refugio')            # casa de piedra con la luz prendida
+def _(L):
+    L.p(rect(7, 14, 24, 28), 'arenisca', 'b')
+    m = rect(8, 16, 23, 27)
+    L.p(m & ((YY % 4 == 0) | ((XX + 3 * (YY // 4 % 2)) % 6 == 0)), 'arenisca', 1)
+    L.p(rect(21, 4, 24, 12), 'piedra', 'b', cont=True)                   # la chimenea
+    techo = poli((15.5, 3), (29, 15), (2, 15))
+    L.p(techo, 'rojo', 'b', cont=True)
+    L.p(techo & (YY % 4 == 1), 'rojo', 0)
+    L.p(rect(2, 14, 29, 16), 'madera', 'b', cont=True)
+    L.p(rect(10, 20, 14, 28), 'madera', 'b', cont=True)                  # la puerta
+    L.px([(13, 24)], 'oro', 3)
+    L.p(rect(18, 19, 21, 23), 'arena', 3, cont=True)                     # la ventana
+    L.p(rect(2, 28, 29, 29), 'verde', 'b', cont=True)
+
 # --- fin ---
 # ================================================================== láminas
 def pinta_icono(nombre):
@@ -2388,7 +2691,8 @@ def principal():
     falta = [it['nombre'] for it in lista if it['nombre'] not in ICONOS]
 
     # la lámina
-    lam = Image.new('RGBA', (12 * N, 12 * N), (0, 0, 0, 0))
+    filas = max(it['celda'] for it in lista) // 12 + 1
+    lam = Image.new('RGBA', (12 * N, filas * N), (0, 0, 0, 0))
     for it in lista:
         n = it['celda']
         lam.paste(Image.fromarray(arte[it['nombre']]), ((n % 12) * N, (n // 12) * N))
@@ -2398,7 +2702,7 @@ def principal():
 
     # hoja de revisión x4 con nombres
     Z, PIE = 4, 14
-    hoja = Image.new('RGBA', (12 * N * Z, 12 * (N * Z + PIE)), hx('232838') + (255,))
+    hoja = Image.new('RGBA', (12 * N * Z, filas * (N * Z + PIE)), hx('232838') + (255,))
     d = ImageDraw.Draw(hoja)
     for it in lista:
         n = it['celda']

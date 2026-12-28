@@ -8,7 +8,9 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
@@ -335,55 +337,57 @@ local CUAL: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "piedra", Maldicion = "piedra", Fuego = "ceniza",
 	Hielo = "hielo", Rayo = "rayo", Sombra = "sombra", Guadana = "sombra", Alba = "luz", Arco = "luz", Cosmos = "cosmos",
 }
-function Escenas.caida(personaje: Model, familia: string?, pos: Vector3)
+-- Del color del golpe que lo venció: con `rework` de los que cambian de color, el segundo de esa reliquia.
+function Escenas.caida(personaje: Model, familia: string?, pos: Vector3, rework: number?)
 	local r = personaje:FindFirstChild("HumanoidRootPart")
 	local con = if familia and Habilidades.Familias[familia] then familia else "Espada"
-	local f, m = Habilidades.Familias[con], MUERTES[CUAL[con]]
+	local c1, c2 = Habilidades.colores(con, rework)
+	local m = MUERTES[CUAL[con]]
 	local base = if r and r:IsA("BasePart") then r.CFrame else CFrame.new(pos)
 	local h = personaje:FindFirstChildOfClass("Humanoid")
 	local alPiso = if h and r and r:IsA("BasePart") and h.RigType == Enum.HumanoidRigType.R15 then h.HipHeight + r.Size.Y / 2 else 3
 	Animaciones.morir(personaje, m.pose)
-	Poderes.preparar(con)
+	Poderes.preparar(con, rework)
 	m.f({
 		personaje = personaje, centro = base.Position, pie = base.Position - ARRIBA * (alPiso - 0.2), base = base, familia = con,
-		c1 = f.color, c2 = f.color2,
+		c1 = c1, c2 = c2,
 	})
 end
 
 -- Confeti y el icono del meme saltando donde cayó el rival.
 function Escenas.victoria(pos: Vector3, icono: string)
 	for i = 0, 5 do -- confeti de seis colores
-		Vfx.motas("FxPetalo", CFrame.new(pos + ARRIBA), { n = 5, color = Color3.fromHSV(i / 6, 0.75, 1), tam = { 0.9, 0.9, 0.7 }, vida = { 1.3, 1.9 }, vel = { 16, 30 }, abre = 38, cae = 34, freno = 1.4, alfa = { 0, 0, 0.3, 1 }, giro = { 0, 360 }, gira = { -400, 400 }, brillo = 1.6, suma = 0.3 })
+		Vfx.motas("FxCuadritos", CFrame.new(pos + ARRIBA * 2), { n = 7, color = Color3.fromHSV(i / 6, 0.8, 1), tam = { 2.6, 2.6, 2 }, vida = { 1.2, 1.8 }, vel = { 14, 27 }, abre = 48, cae = 26, freno = 1.5, alfa = { 0, 0, 0.1, 1 }, brillo = 1.6 })
 	end
 	Vfx.piso("FxAro", pos, 1, 9, 0.4, Color3.fromRGB(255, 226, 120), { brillo = 1.8 })
-	local eje = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos + ARRIBA * 5.5), BLANCO, NEON, 1)
+	local eje = parte(BOLA, Vector3.one * 0.2, CFrame.new(pos + ARRIBA * 4.5), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.fromScale(0.5, 0.5)
 	b.AlwaysOnTop = true
 	b.Parent = eje
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Text = icono
-	t.TextColor3 = BLANCO
-	t.TextScaled = true
-	t.Parent = b
-	animar(b, 0.5, { Size = UDim2.fromScale(6, 6), StudsOffset = Vector3.new(0, 4, 0) }, Enum.EasingStyle.Elastic)
+	local t = Piezas.dibujo(b, icono, Iconos.emoji(icono) or "", UDim2.fromScale(1, 1), UDim2.new())
+	if t:IsA("ImageLabel") then
+		t.ResampleMode = Enum.ResamplerMode.Pixelated -- de cerca, sus cuadritos
+	end
+	animar(b, 0.5, { Size = UDim2.fromScale(5, 5), StudsOffset = Vector3.new(0, 2.2, 0) }, Enum.EasingStyle.Elastic)
 	for i = 1, 6 do
 		task.delay(0.4 + i * 0.12, function()
 			animar(t, 0.12, { Rotation = if i % 2 == 0 then 14 else -14 })
 		end)
 	end
 	task.delay(1.7, function()
-		animar(t, 0.4, { TextTransparency = 1 })
+		animar(t, 0.4, if t:IsA("ImageLabel") then { ImageTransparency = 1 } else { TextTransparency = 1 } :: { [string]: any })
 	end)
 	Debris:AddItem(eje, 2.2)
 end
 
 -- ===== Altar: el poder se une a ti =====
-function Escenas.vincular(personaje: Model?, familia: string, rareza: number, altar: Vector3, propio: boolean)
+-- Con la reliquia despierta (2 = casi todos sus ataques en Rework II), la ceremonia va en su segundo color.
+function Escenas.vincular(personaje: Model?, familia: string, rareza: number, altar: Vector3, propio: boolean, despierta: number?)
 	local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
-	local c1, c2 = f.color, if r.gema >= 5 then r.color else f.color2
+	local visto = if despierta == 2 then Habilidades.CAMBIA else 0
+	local c1, suyo = Habilidades.colores(familia, visto)
+	local c2 = if r.gema >= 5 then r.color else suyo
 	local gema = altar + ARRIBA * 6
 	local cuerpo = if personaje then personaje:FindFirstChild("HumanoidRootPart") else nil
 	local function pecho(): Vector3
@@ -395,8 +399,8 @@ function Escenas.vincular(personaje: Model?, familia: string, rareza: number, al
 	Cine.cargar(propio, c1, 1.25, true)
 	Cine.oscurecer(gema, c1:Lerp(BLANCO, 0.45), 1.6, not propio)
 	Vfx.pide({ dibujos = { "FxSello" .. familia } })
-	Poderes.preparar(familia)
-	local poder = Poderes.de(familia)
+	Poderes.preparar(familia, visto)
+	local poder = Poderes.de(familia, visto)
 	local mota = "FxBrillo" -- el dibujo propio de la familia, si tiene
 	for _, nombre in (if poder and poder.usa.dibujos then poder.usa.dibujos else {}) :: { string } do
 		if string.sub(nombre, 1, 7) ~= "FxCinta" then
@@ -676,13 +680,13 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	end
 end
 
--- Nombre del meme para el letrero de victoria.
+-- El dibujo y el nombre del sonido de victoria, para el letrero.
 function Escenas.meme(id: unknown): (string, string)
 	local m = Config.meme(id)
 	if m then
-		return string.match(m.nombre, "^(%S+)") or "🏆", m.nombre
+		return Iconos.meme(m.id), m.nombre
 	end
-	return "🏆", ""
+	return "Exclusivo", ""
 end
 
 return Escenas

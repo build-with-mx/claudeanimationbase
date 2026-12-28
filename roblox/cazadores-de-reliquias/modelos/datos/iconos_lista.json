@@ -856,5 +856,125 @@
   "nombre": "Monedas3",
   "grupo": "tienda",
   "que": "Un tesoro con su copa (paquete grande)"
+ },
+ {
+  "celda": 143,
+  "nombre": "MemeBocina",
+  "grupo": "meme",
+  "que": "Megáfono que grita"
+ },
+ {
+  "celda": 144,
+  "nombre": "MemeKazoo",
+  "grupo": "meme",
+  "que": "Trompeta de fanfarria con su banderín"
+ },
+ {
+  "celda": 145,
+  "nombre": "MemeRisas",
+  "grupo": "meme",
+  "que": "Máscara de comedia llorando de risa"
+ },
+ {
+  "celda": 146,
+  "nombre": "MemeAbucheo",
+  "grupo": "meme",
+  "que": "Máscara de tragedia con un tomatazo"
+ },
+ {
+  "celda": 147,
+  "nombre": "MemeResbalon",
+  "grupo": "meme",
+  "que": "Cáscara de plátano"
+ },
+ {
+  "celda": 148,
+  "nombre": "MemeBoing",
+  "grupo": "meme",
+  "que": "Estrella que salta de su caja con resorte"
+ },
+ {
+  "celda": 149,
+  "nombre": "MemeCabra",
+  "grupo": "meme",
+  "que": "Cabra de perfil, gritando"
+ },
+ {
+  "celda": 150,
+  "nombre": "MemePatito",
+  "grupo": "meme",
+  "que": "Patito de hule"
+ },
+ {
+  "celda": 151,
+  "nombre": "MemeVillano",
+  "grupo": "meme",
+  "que": "Diablillo que se ríe"
+ },
+ {
+  "celda": 152,
+  "nombre": "MemeCaja",
+  "grupo": "meme",
+  "que": "Caja registradora"
+ },
+ {
+  "celda": 153,
+  "nombre": "MemeGong",
+  "grupo": "meme",
+  "que": "Gong con su mazo"
+ },
+ {
+  "celda": 154,
+  "nombre": "MemeDisco",
+  "grupo": "meme",
+  "que": "Disco rayado"
+ },
+ {
+  "celda": 155,
+  "nombre": "MemePastelazo",
+  "grupo": "meme",
+  "que": "Pastel de crema"
+ },
+ {
+  "celda": 156,
+  "nombre": "MemeTren",
+  "grupo": "meme",
+  "que": "Locomotora de vapor"
+ },
+ {
+  "celda": 157,
+  "nombre": "MemeCerdito",
+  "grupo": "meme",
+  "que": "Cerdito"
+ },
+ {
+  "celda": 158,
+  "nombre": "MemeCorneta",
+  "grupo": "meme",
+  "que": "Cono de fiesta con confeti"
+ },
+ {
+  "celda": 159,
+  "nombre": "MemeSorpresa",
+  "grupo": "meme",
+  "que": "Regalo con una pregunta: sale uno al azar"
+ },
+ {
+  "celda": 160,
+  "nombre": "Espera",
+  "grupo": "aviso",
+  "que": "Reloj de arena: un cofre que se vuelve a llenar"
+ },
+ {
+  "celda": 161,
+  "nombre": "Campana",
+  "grupo": "aviso",
+  "que": "Las campanas del Dragón"
+ },
+ {
+  "celda": 162,
+  "nombre": "Refugio",
+  "grupo": "aviso",
+  "que": "Casa con la luz prendida"
  }
 ]

@@ -537,7 +537,7 @@ local POR_CLASE = {
 		p.Lifetime, p.Enabled, p.Color, p.Transparency, p.WidthScale, p.LightEmission, p.FaceCamera = 2, true, sec(BLANCO), sec(0.5), sec(1), 0, false
 		p.Texture, p.TextureLength, p.TextureMode, p.Brightness, p.LightInfluence, p.MinLength, p.MaxLength = "", 1, Enum.TextureMode.Stretch, 1, 0, 0.1, 0
 	end,
-	GuiService = function(p) p.TouchControlsEnabled, p.MenuIsOpen = true, false end,
+	GuiService = function(p) p.TouchControlsEnabled, p.MenuIsOpen, p.ReducedMotionEnabled = true, false, false end,
 	Highlight = function(p) p.Enabled, p.FillColor, p.FillTransparency, p.OutlineColor, p.OutlineTransparency, p.DepthMode = true, c3(1, 0, 0), 0.5, BLANCO, 0, Enum.HighlightDepthMode.AlwaysOnTop end,
 	ColorCorrectionEffect = function(p) p.Enabled, p.Brightness, p.Contrast, p.Saturation, p.TintColor = true, 0, 0, 0, BLANCO end,
 	Weld = function(p) p.Enabled, p.C0, p.C1 = true, CFrame.new(), CFrame.new() end,

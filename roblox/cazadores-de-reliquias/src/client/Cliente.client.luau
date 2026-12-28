@@ -1352,7 +1352,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		if d.quien == yo.UserId then
 			Menu.cerrar()
 		end
-		Escenas.vincular(personajeDe(d.quien), d.familia, d.rareza, d.pos, d.quien == yo.UserId)
+		Escenas.vincular(personajeDe(d.quien), d.familia, d.rareza, d.pos, d.quien == yo.UserId, d.despierta)
 	end,
 	sacar = function(d)
 		local propio = d.quien == yo.UserId
@@ -1460,7 +1460,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			end)
 		end
 		if quien then
-			Escenas.caida(quien, d.familia, d.pos)
+			Escenas.caida(quien, d.familia, d.pos, d.rework)
 		end
 	end,
 	victoria = function(d)
@@ -1475,7 +1475,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Escenas.victoria(d.pos, icono)
 		if d.quien == yo.UserId then
 			-- chiquito y arriba: nada detiene ni tapa la siguiente pelea
-			Interfaz.anunciar({ titulo = `⚔️ Venciste a {d.nombre}`, sub = meme, color = Color3.fromRGB(255, 205, 80), dura = 2.6, grupo = "victoria", urge = true })
+			Interfaz.anunciar({ titulo = `Venciste a {d.nombre}`, icono = icono, sub = meme, color = Color3.fromRGB(255, 205, 80), dura = 2.6, grupo = "victoria", urge = true })
 		end
 	end,
 	nivel = function(d)
@@ -1624,7 +1624,11 @@ local function marcar()
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
 		rival = nil
 	end
-	Interfaz.marcar(if rival then rival.pieza else nil, if familia then Habilidades.Familias[familia].color else nil)
+	local suyo: Color3? = nil
+	if rival and familia then
+		suyo = Habilidades.colores(familia, Config.despertar(yo:GetAttribute("Rework" .. familia)))
+	end
+	Interfaz.marcar(if rival then rival.pieza else nil, suyo)
 	ensena = nil
 	local fuerte = if libre and familia and conecto >= 3 then fuerteOlvidado(familia, rareza) else nil
 	if r and libre and (conecto < 3 or fuerte or (not remato and ensenoCombo < 14)) then

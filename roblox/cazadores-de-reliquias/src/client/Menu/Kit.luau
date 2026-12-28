@@ -605,6 +605,9 @@ end
 -- ===== Movimiento =====
 -- Entra subiendo un poco, cada una un instante después de la anterior. No estorba: se puede tocar desde el primer momento.
 function Kit.cascada(g: GuiObject, i: number)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
 	local meta = g.Position
 	g.Position = meta + UDim2.fromOffset(0, px(10))
 	task.delay(math.min(i, 14) * 0.018, function()

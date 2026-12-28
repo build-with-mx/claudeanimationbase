@@ -96,6 +96,9 @@ def main() -> None:
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)
     if len(args) > 1:
+        faltan = [x for x in args[1:] if x not in {p.stem for p in pruebas}]
+        if faltan:  # si no, una prueba mal escrita pasaría por buena
+            sys.exit(f"No hay ninguna prueba que se llame: {', '.join(faltan)}")
         pruebas = [p for p in pruebas if p.stem in args[1:]]
     destino = RAIZ / ".herramientas/vista"
     destino.mkdir(parents=True, exist_ok=True)

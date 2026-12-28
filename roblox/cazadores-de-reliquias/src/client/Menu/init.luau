@@ -479,6 +479,9 @@ local function armarRiel(r: Frame)
 end
 -- Dos losas de piedra que se abren: tapan un instante y se van. No estorban el toque.
 local function abrirPuertas(r: Frame)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
 	local v = gui.AbsoluteSize
 	local mitad, alto = v.X / Kit.E / 2, v.Y / Kit.E
 	for lado = -1, 1, 2 do

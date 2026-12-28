@@ -44,7 +44,7 @@ type Cofre = {
 	id: string, tipo: string, base: CFrame, modelo: Model, tapa: { Pieza }, bisagra: Vector3, -- lo que gira al abrirse
 	tesoro: { BasePart }, luces: { BasePart }, finas: { BasePart }, -- se quitan cuando no hacen falta
 	brillos: { { p: BasePart, color: Color3 } }, flotan: { Flotante }, -- sólo en los propios
-	letra: TextLabel, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
+	letra: TextLabel, reloj: GuiObject, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
 }
 type Donde = "caja" | "fina" | "tapa" | "tesoro" | "luz"
 type Pon = (donde: Donde, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
@@ -157,7 +157,7 @@ local function mostrar(c: Cofre, piezas: { BasePart }, si: boolean)
 end
 
 -- Lo que tienen todos: la luz que dice «está lleno» y su letrero. `alto`: hasta dónde llega el cofre.
-local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart, alto: number, pon: Pon): TextLabel
+local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart, alto: number, pon: Pon): (TextLabel, GuiObject)
 	local e = ESTILOS[tipo]
 	local l = Instance.new("PointLight")
 	l.Color = e.brillo
@@ -189,7 +189,9 @@ local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart
 	letrero.Parent = m
 	local letra = Piezas.arcade(letrero, Config.Cofres[tipo].nombre, 8, UDim2.fromScale(1, 1), UDim2.new()) -- un pixel de la letra = un punto de la pantalla
 	letra.TextColor3 = e.brillo
-	return letra
+	local reloj = Piezas.dibujo(letrero, "Espera", "⏳", UDim2.fromOffset(16, 16), UDim2.new(0.5, -38, 0.5, -8)) -- junto a lo que falta para que se llene
+	reloj.Visible = false
+	return letra, reloj
 end
 
 -- El modelo de pixel art de ese cofre, si ya llegó completo a esta pantalla.
@@ -205,7 +207,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	m.Name = "CofreDibujado"
 	local c: Cofre = {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = {}, bisagra = BISAGRA, tesoro = {}, luces = {}, finas = {}, brillos = {}, flotan = {},
-		letra = nil :: any, lleno = true, listo = false, simple = false, propio = true,
+		letra = nil :: any, reloj = nil :: any, lleno = true, listo = false, simple = false, propio = true,
 	}
 	local alto, peana = 0, nil :: BasePart?
 	for _, original in plantilla:GetChildren() do
@@ -250,7 +252,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	end
 	-- la luz del tesoro se escapa por la rendija de la tapa
 	local rendija = pon("luz", V(0, c.bisagra.Y, 0), V(ANCHO - 0.7, 0.08, FONDO - 0.5), e.brillo)
-	c.letra = vestir(m, tipo, rendija, peana or rendija, alto, pon)
+	c.letra, c.reloj = vestir(m, tipo, rendija, peana or rendija, alto, pon)
 	return c
 end
 
@@ -372,10 +374,10 @@ local function armar(id: string, tipo: string, base: CFrame): Cofre
 
 	-- está lleno: rendija encendida, luz y chispitas
 	local rendija = pon("luz", V(0, BORDE - 0.01, -0.02), V(W - 0.62, 0.09, D - 0.3), e.brillo, NEON)
-	local letra = vestir(m, tipo, rendija, peana, if tipo == "Elegido" then 6.4 else 4.8, pon)
+	local letra, reloj = vestir(m, tipo, rendija, peana, if tipo == "Elegido" then 6.4 else 4.8, pon)
 	return {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = tapa, bisagra = BISAGRA, tesoro = tesoro, luces = luces, finas = finas,
-		brillos = {}, flotan = {}, letra = letra, lleno = true, listo = false, simple = false, propio = false,
+		brillos = {}, flotan = {}, letra = letra, reloj = reloj, lleno = true, listo = false, simple = false, propio = false,
 	}
 end
 
@@ -496,7 +498,8 @@ function Cofres.revisar()
 		end
 		if cerca then
 			local info = Config.Cofres[c.tipo]
-			c.letra.Text = if lleno then info.nombre elseif c.tipo == "Elegido" then "" else string.format("⏳ %d:%02d", resta // 60, resta % 60)
+			c.letra.Text = if lleno then info.nombre elseif c.tipo == "Elegido" then "" else string.format("%d:%02d", resta // 60, resta % 60)
+			c.reloj.Visible = not lleno and c.tipo ~= "Elegido"
 			c.letra.TextColor3 = if lleno then ESTILOS[c.tipo].brillo else Color3.fromRGB(200, 200, 214)
 		end
 	end

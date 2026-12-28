@@ -13,7 +13,7 @@ local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Encargos = require(script.Parent:WaitForChild("Encargos"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
-local animar, azar, destellos = Dibujo.animar, Dibujo.azar, Dibujo.destellos
+local animar, azar, destellos, quieta = Dibujo.animar, Dibujo.azar, Dibujo.destellos, Dibujo.quieta
 local BLANCO, NEGRO = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local PENUMBRA = Color3.fromRGB(44, 44, 58)
 local ARRIBA = Vector3.new(0, 1, 0)
@@ -296,7 +296,7 @@ for i = 1, 26 do
 end
 local lineasHasta, lineasCambio, lineasColor = 0, 0, BLANCO
 function Cine.lineas(color: Color3, dura: number)
-	if destellos() then
+	if destellos() and not quieta() then
 		lineasColor = color
 		lineasHasta = math.max(lineasHasta, os.clock() + dura)
 	end
@@ -332,7 +332,7 @@ local zoom, zoomMeta = 0, 0
 local ABIERTA = 13 -- grados de más mientras hay un gigante en pantalla (ver Cine.enfoca): si no, se le corta la cabeza
 -- Sólo para quien ataca: la cámara se acerca mientras carga (menos en el más fuerte: ahí se abre) y al soltar da un tirón hacia atrás.
 function Cine.cargar(propio: boolean, color: Color3, retraso: number, fuerte: boolean)
-	if not propio then
+	if not propio or quieta() then
 		return
 	end
 	if retraso > 0.3 and not fuerte then
@@ -349,7 +349,7 @@ end
 
 -- Un tirón corto que se acomoda solo: positivo abre la vista (rapidez), negativo la acerca (un golpe que pesa).
 function Cine.tiron(grados: number)
-	if math.abs(grados) > math.abs(zoom) then
+	if math.abs(grados) > math.abs(zoom) and not quieta() then
 		zoom = grados
 	end
 end
@@ -362,7 +362,7 @@ local miraA: Vector3?, miraHasta = nil, 0
 local miraX, miraY = 0, 0
 local derecha: CFrame? = nil
 function Cine.enfoca(propio: boolean, punto: Vector3, dura: number)
-	if propio and destellos() then
+	if propio and destellos() and not quieta() then
 		miraA, miraHasta = punto, os.clock() + dura
 	end
 end
@@ -636,7 +636,7 @@ end
 -- Al morir, el mundo se queda sin color hasta que vuelves a aparecer.
 function Cine.derrota()
 	poner(luto, -0.05, 0.15, -0.85, Color3.fromRGB(225, 225, 240), 0.8)
-	zoomMeta = -10
+	zoomMeta = if quieta() then 0 else -10
 end
 function Cine.revivir()
 	TweenService:Create(luto, TweenInfo.new(0.5), { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = BLANCO }):Play()
