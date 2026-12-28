@@ -35,6 +35,14 @@ local function golpe(m, dano, efecto, dur)
 	M.lanzarEn("servidor", function() Combate.golpear(e.entidad, m.entidad, dano, { familia = "Lanza", rareza = 1, fuerza = 1, efecto = efecto, duracion = dur }) end)
 end
 revisar("Los sonidos se bajan al entrar, no en el primer golpe", M.precargados > 30, M.precargados)
+do -- con el puro número Roblox contesta «Asset type does not match requested type» y no baja nada (visto en su registro, 28 de diciembre)
+	local Canciones, mal, bien = M.modulo("ReplicatedStorage/Compartido/Canciones"), {}, 0
+	for nombre in Canciones.Todas do
+		local como = M.pedidoComo[(Canciones.de(nombre))]
+		if como == "texto" then table.insert(mal, nombre) elseif como == "Sound" then bien += 1 end
+	end
+	revisar("Las canciones se piden con una bocina: con el puro número Roblox no las baja", #mal == 0 and bien >= 3, `{table.concat(mal, ", ")} | bien: {bien}`)
+end
 local listos = M.servicios.SoundService:FindFirstChild("SonidosListos")
 revisar("…y se quedan listos toda la partida", listos ~= nil and #listos:GetChildren() > 30, listos and #listos:GetChildren())
 

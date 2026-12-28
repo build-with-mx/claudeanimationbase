@@ -10,7 +10,6 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
-local Datos = require(script.Parent.Datos)
 local Jugadores = require(script.Parent.Jugadores)
 local Mapa = require(script.Parent.Mapa)
 local Mochila = require(script.Parent.Mochila)
@@ -141,11 +140,17 @@ local function comprar(j: Player, que: unknown)
 		Jugadores.aviso(j, "Ya no te caben más", "mal")
 		return
 	end
-	if que == "ReiniciarPuntos" and p.puntos >= (p.nivel - 1) * Config.PuntosPorNivel then
-		Jugadores.aviso(j, "Todavía no has repartido puntos", "mal")
-		return
+	if que == "ReiniciarPuntos" then
+		if not Jugadores.repartio(p) then
+			Jugadores.aviso(j, "Todavía no has repartido puntos", "mal")
+			return
+		elseif p.reinicios > 0 then -- tiene uno que ya pagó con Robux: ése se usa primero
+			p.reinicios -= 1
+			Jugadores.reiniciarAtributos(e)
+			return
+		end
 	end
-	local precio = if objeto then objeto.precio elseif que == "CofreComun" then Config.Tienda.CofreComun else Config.Tienda.ReiniciarPuntos
+	local precio = if objeto then objeto.precio elseif que == "CofreComun" then Config.Tienda.CofreComun else Config.precioReinicio(p.nivel)
 	-- Lo que sale al azar no se paga con monedas compradas: sería venderlo por Robux.
 	local alAzar = que == "CofreComun"
 	if p.monedas < precio then
@@ -162,11 +167,7 @@ local function comprar(j: Player, que: unknown)
 	elseif que == "CofreComun" then
 		Jugadores.sortear(j, "Comun", "Cofre comprado")
 	else
-		p.atributos = Datos.sinPuntos()
-		p.puntos = (p.nivel - 1) * Config.PuntosPorNivel
-		Jugadores.ajustarVida(e)
-		Jugadores.publicar(e)
-		Jugadores.aviso(j, "Puntos devueltos: repártelos de nuevo", "bien")
+		Jugadores.reiniciarAtributos(e)
 	end
 end
 

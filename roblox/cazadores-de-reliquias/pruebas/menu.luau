@@ -1,8 +1,8 @@
 -- El menú nuevo de punta a punta: cada pestaña y cada botón, con dedo, ratón y mando, en celular, tablet y PC.
 -- PARTES: letra=0 | letra=4 | letra=9
 M.studio = true
-M.ponerVentas({ Monedas1 = 501, Monedas2 = 502, Monedas3 = 503, Equipo_hombros_JefePiedra = 601, Equipo_cabeza_JefeFaraon = 602, Pase_Dragon = 701, Pase_Cosmos = 702 })
-M.precios = { [501] = 49, [502] = 149, [503] = false, [601] = 39, [602] = 59, [701] = 299, [702] = 299 } -- por el 503 Roblox no contesta
+M.ponerVentas({ Monedas1 = 501, Monedas2 = 502, Monedas3 = 503, Reinicio = 504, Equipo_hombros_JefePiedra = 601, Equipo_cabeza_JefeFaraon = 602, Pase_Dragon = 701, Pase_Cosmos = 702 })
+M.precios = { [501] = 49, [502] = 149, [503] = false, [504] = 75, [601] = 39, [602] = 59, [701] = 299, [702] = 299 } -- por el 503 Roblox no contesta
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -111,7 +111,7 @@ local DENTRO = {
 	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
 	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
-	Tienda = { {}, { "Seccion_monedas" }, { "Seccion_equipo" }, { "Jefe_JefeDios" }, { "Seccion_exclusivos" }, { "Seccion_objetos" } },
+	Tienda = { {}, { "Seccion_objetos", "Comprar_ReiniciarPuntos" }, { "Reinicio_volver" }, { "Seccion_monedas" }, { "Seccion_equipo" }, { "Jefe_JefeDios" }, { "Seccion_exclusivos" }, { "Seccion_objetos" } },
 }
 local cortados = {}
 local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo y ningún botón queda encima de otro
@@ -230,9 +230,8 @@ local scripts = 0
 for _, x in vista:GetDescendants() do if x:IsA("LuaSourceContainer") or x:IsA("ParticleEmitter") or x:IsA("Sound") then scripts += 1 end end
 revisar("…la copia no trae programas, sonidos ni chispas", scripts == 0, scripts)
 local function mira() return vista.CurrentCamera.CFrame.LookVector end
-local m0 = mira()
-M.avanzar(1)
-local quieto = m0:Dot(mira())
+local m0, quieto = mira(), 1
+for _ = 1, 6 do M.avanzar(0.5) quieto = math.min(quieto, m0:Dot(mira())) end -- (en la punta del vaivén casi no se mueve)
 revisar("Respira y se mece despacio (la cámara nunca está quieta)", quieto < 0.99999 and quieto > 0.9, quieto)
 local centro
 for _, q in M.foto({ gui = j, soloPantalla = true }) do if q.nombre == "Girar" then centro = q end end
@@ -390,7 +389,46 @@ M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(1.2)
 tenia = p.consumibles.PocionVida or 0
 toca("Comprar_PocionVida") M.avanzar(0.4)
 revisar("Sin monedas no compra y el menú dice por qué", (p.consumibles.PocionVida or 0) == tenia and p.monedas == 3 and gui.Raiz:FindFirstChild("Aviso") ~= nil)
-p.monedas = 2640
+-- reiniciar atributos: primero abre su hoja
+local function pon(nivel, monedas, vida) -- lo deja así
+	p.nivel, p.exp, p.monedas, p.compradas = nivel, 0, monedas, 0
+	for _, n in Config.Atributos do p.atributos[n] = 0 end
+	p.atributos.Vida, p.puntos = vida, (nivel - 1) * Config.PuntosPorNivel - vida
+	M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.4)
+end
+local nivelDe, mejoras = p.nivel, table.clone(p.atributos)
+pon(20, 1900, 30)
+revisar("Reiniciar dice lo que cuesta a tu nivel", dice("2000") ~= nil)
+toca("Comprar_ReiniciarPuntos") M.avanzar(0.3)
+revisar("Tocarlo no cobra: abre su hoja, con los puntos que te devuelve y las dos formas de pagarlo", p.monedas == 1900 and p.atributos.Vida == 30 and dice("+30") ~= nil and boton("Reinicio_monedas") ~= nil and boton("Reinicio_robux") ~= nil and dice("75 Robux") ~= nil)
+revisar("…y si no te alcanza, cuánto te falta", dice("Te faltan 100 monedas") ~= nil)
+toca("Reinicio_monedas") M.avanzar(0.4)
+revisar("…sin cobrarte", p.monedas == 1900 and p.atributos.Vida == 30)
+M.compras = {}
+toca("Reinicio_robux") M.avanzar(0.3)
+revisar("El de Robux abre la ventana de Roblox", #M.compras == 1 and M.compras[1].producto == 504)
+M.terminarCompra(j, 504, false) M.avanzar(0.4)
+toca("Reinicio_volver") M.avanzar(0.3)
+revisar("Volver regresa a los objetos", boton("Comprar_PocionVida") ~= nil and boton("Reinicio_monedas") == nil)
+pon(20, 2100, 30)
+toca("Comprar_ReiniciarPuntos") M.avanzar(0.3)
+toca("Reinicio_monedas") M.avanzar(0.6)
+revisar("Con monedas suficientes te los devuelve y te lleva a repartirlos", p.monedas == 100 and p.atributos.Vida == 0 and p.puntos == 57 and titulo() == "HÉROE" and boton("MasVida") ~= nil, `{p.monedas} {p.puntos} {titulo()}`)
+-- dejar el dedo en el + reparte uno tras otro
+local mas
+for _, q in M.foto({ gui = j, soloPantalla = true }) do if q.nombre == "MasPoder" then mas = q end end
+local dedo = M.dedo(j, mas.x + mas.w / 2, mas.y + mas.h / 2)
+M.avanzar(1.5)
+dedo.soltar() M.avanzar(0.3)
+local van = p.atributos.Poder
+revisar("Dejar apretado el + sigue sumando", van >= 8, van)
+M.avanzar(1)
+revisar("…y al levantar el dedo se detiene", p.atributos.Poder == van, `{van} → {p.atributos.Poder}`)
+toca("MasPoder") M.avanzar(1)
+revisar("Un toque suma uno", p.atributos.Poder == van + 1, p.atributos.Poder - van)
+pon(nivelDe, 2640, 0)
+for n, v in mejoras do p.atributos[n] = v p.puntos -= v end
+toca("Tienda")
 M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.3)
 -- monedas con Robux
 toca("Seccion_monedas") M.avanzar(0.3)

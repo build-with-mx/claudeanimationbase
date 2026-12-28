@@ -976,5 +976,11 @@
   "nombre": "Refugio",
   "grupo": "aviso",
   "que": "Casa con la luz prendida"
+ },
+ {
+  "celda": 163,
+  "nombre": "Reinicio",
+  "grupo": "aviso",
+  "que": "Reiniciar atributos: una flecha redonda con la estrella de los niveles"
  }
 ]

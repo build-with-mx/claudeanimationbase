@@ -2656,6 +2656,18 @@ def _(L):
     L.p(rect(18, 19, 21, 23), 'arena', 3, cont=True)                     # la ventana
     L.p(rect(2, 28, 29, 29), 'verde', 'b', cont=True)
 
+@icono('Reinicio')           # tus puntos dan la vuelta y regresan: una flecha redonda con la estrella de los niveles
+def _(L):
+    vuelta = trazo(arco(15.5, 16.5, 11, 11, 118, -196), 4.6)
+    L.p(vuelta, 'turq', 'b', cont=True)
+    L.p(poli((3.5, 3.5), (15.5, 2.5), (12, 13.5)), 'turq', 'b', cont=True)   # la punta
+    L.px([(6, 5), (7, 5), (8, 5), (9, 4)], 'turq', 3)
+    oro4 = ['c8862a', 'ffc83c', 'fff0a0', 'ffffff']
+    e = estrella(15.5, 17.5, 7.2, 3.3, n=5)
+    L.p(e, oro4, 'b', cont=True)
+    L.p(e & ero(e), oro4, 1)
+    L.px([(15, 14), (14, 16)], '#fff0a0')
+
 # --- fin ---
 # ================================================================== láminas
 def pinta_icono(nombre):

@@ -49,6 +49,7 @@ export type Estado = {
 	avisoOrilla: number,
 	sabeRoja: boolean, -- ya se le explicó cómo se pelea ahí
 	renace: number, -- os.clock() desde el que la runa de Ceniza vuelve a levantarte
+	quiereReinicio: number?, -- os.clock() en que pidió pagar con Robux el reinicio de sus atributos (ver Compras)
 }
 
 local Jugadores = {}
@@ -212,6 +213,7 @@ local function publicar(e: Estado)
 	j:SetAttribute("Puntos", p.puntos)
 	j:SetAttribute("Monedas", p.monedas)
 	j:SetAttribute("Compradas", p.compradas)
+	j:SetAttribute("Reinicios", p.reinicios)
 	j:SetAttribute("Arma", clave(p, p.arma))
 	j:SetAttribute("Poder", clave(p, p.poder))
 	j:SetAttribute("CambioPoder", p.proximoCambio)
@@ -354,6 +356,20 @@ function Jugadores.ganarMonedas(j: Player, cantidad: number)
 	end
 end
 
+-- ¿Tiene algún punto de atributo repartido?
+function Jugadores.repartio(p: Datos.Partida): boolean
+	return p.puntos < Datos.puntosEnTotal(p)
+end
+-- Le devuelve todos para que los reparta otra vez. Cobrar le toca a quien lo llame.
+function Jugadores.reiniciarAtributos(e: Estado)
+	local p = e.partida
+	p.atributos = Datos.sinPuntos()
+	p.puntos = Datos.puntosEnTotal(p)
+	Jugadores.ajustarVida(e)
+	publicar(e)
+	Jugadores.aviso(e.jugador, `¡Listo! Tienes {p.puntos} puntos para repartir otra vez`, "bien")
+end
+
 -- El nivel más alto entre tus armas (o entre tus poderes).
 local function mejorNivel(p: Datos.Partida, tipo: string): number
 	local mejor = 1
@@ -368,7 +384,7 @@ end
 -- Misiones que quizá ya cumpliste antes de que te tocaran.
 local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
 	punto = function(p) -- ya repartió alguno
-		return p.puntos < (p.nivel - 1) * Config.PuntosPorNivel
+		return Jugadores.repartio(p)
 	end,
 	usar = function(p)
 		return mejorNivel(p, "poder") >= 2

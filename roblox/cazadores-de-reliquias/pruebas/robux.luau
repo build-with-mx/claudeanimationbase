@@ -1,5 +1,5 @@
--- Monedas y piezas de jefe con Robux: se entrega una sola vez pase lo que pase, sólo lo que se puede comprar, y nada al azar se paga con Robux.
-local Ventas0 = { Monedas1 = 501, Monedas2 = 502, Monedas3 = 503, Equipo_cabeza_JefePiedra = 601, Equipo_hombros_JefePiedra = 602, Equipo_espalda_JefeDios = 603, Pase_Dragon = 501 }
+-- Monedas, piezas de jefe y reiniciar atributos con Robux: se entrega una sola vez pase lo que pase, sólo lo que se puede comprar, y nada al azar se paga con Robux.
+local Ventas0 = { Monedas1 = 501, Monedas2 = 502, Monedas3 = 503, Reinicio = 504, Equipo_cabeza_JefePiedra = 601, Equipo_hombros_JefePiedra = 602, Equipo_espalda_JefeDios = 603, Pase_Dragon = 501 }
 M.ponerVentas(Ventas0) -- (un pase puede llevar el mismo número que un producto: son listas aparte)
 table.insert(M.recibos, { PurchaseId = "temprano", PlayerId = 31, ProductId = 501, CurrencySpent = 49 }) -- quedó abierto en otro servidor
 local paso = false
@@ -38,8 +38,8 @@ for _, clave in Ventas.Orden do
 	if vistos[v.nombre] or #v.nombre < 3 or #v.nombre > 50 or #v.texto > 1000 or #v.texto < 20 or v.robux < 1 or v.robux % 1 ~= 0 or string.find(v.texto, "nil") or (v.jefe and not string.find(v.texto, if v.jefe == "JefeAlba" then "vencer a Alba, la" else "vencer al [^E]")) then table.insert(malas, clave) end
 	vistos[v.nombre] = true
 end
-revisar("Lo que se vende: 3 paquetes de monedas, 27 piezas de jefe y los exclusivos, cada uno con su nombre, su texto y su precio",
-	#Ventas.Orden == 3 + #Config.OrdenJefes * #Config.Puestos + #Config.OrdenPases and #malas == 0, table.concat(malas, ", "))
+revisar("Lo que se vende: 3 paquetes de monedas, reiniciar atributos, 27 piezas de jefe y los exclusivos, cada uno con su nombre, su texto y su precio",
+	#Ventas.Orden == 3 + 1 + #Config.OrdenJefes * #Config.Puestos + #Config.OrdenPases and #malas == 0, table.concat(malas, ", "))
 local rinde, mejor = 0, true
 for _, clave in Ventas.Monedas do
 	local v = Ventas.Todas[clave]
@@ -114,6 +114,50 @@ revisar("Pagó una que ya era suya (se la soltó el jefe mientras tanto): se le 
 M.cobrar(a, 603) M.avanzar(1)
 revisar("Pagó la de un jefe que no ha vencido: se le entrega igual", p.equipo["espalda|JefeDios"] == true)
 
+-- ===== Reiniciar atributos =====
+M.compras = {}
+p.nivel, p.puntos = 10, 9 * Config.PuntosPorNivel
+for _, n in Config.Atributos do p.atributos[n] = 0 end
+local function reparte(n) p.atributos.Vida, p.puntos = n, 9 * Config.PuntosPorNivel - n M.lanzarEn("servidor", function() J.ajustarVida(e) J.publicar(e) end) M.avanzar(0.2) end
+local function hoja() return p.atributos.Vida, p.puntos, p.reinicios end
+reparte(0) dijo("")
+pide("Reinicio")
+revisar("Sin puntos repartidos no se vende el reinicio", #M.compras == 0 and dijo("Todavía no has repartido puntos"))
+reparte(20)
+local vidaCon = hum(a).MaxHealth
+teletransportar(a, 0, -120) M.avanzar(1)
+pide("Reinicio")
+revisar("Fuera del refugio tampoco", #M.compras == 0 and dijo("dentro del refugio"))
+teletransportar(a, 0, 30) M.avanzar(1)
+antes = p.monedas
+pide("Reinicio")
+revisar("En el refugio abre la ventana de Roblox, y todavía no pasa nada", #M.compras == 1 and M.compras[1].producto == 504 and p.atributos.Vida == 20)
+M.cobrar(a, 504) M.avanzar(1)
+revisar("Al pagar se te devuelven los puntos en ese momento, sin cobrar monedas", p.atributos.Vida == 0 and p.puntos == 27 and p.reinicios == 0 and p.monedas == antes and atr(a, "Puntos") == 27 and dijo("27 puntos"), `{p.atributos.Vida} {p.puntos} {p.reinicios}`)
+revisar("…baja la vida que daban", hum(a).MaxHealth == vidaCon - 20 * Config.Jugador.VidaPorPunto, `{vidaCon} → {hum(a).MaxHealth}`)
+revisar("…y queda guardado, con su recibo", #M.recibos == 0 and guardada().atributos.Vida == 0 and guardada().reinicios == 0)
+reparte(12)
+pide("Reinicio")
+teletransportar(a, 0, -120) M.avanzar(1) -- se salió con la ventana abierta
+M.cobrar(a, 504) M.avanzar(1)
+revisar("Si al pagar ya andaba afuera, se le guarda: nadie pierde de repente sus puntos", p.atributos.Vida == 12 and p.reinicios == 1 and guardada().reinicios == 1 and atr(a, "Reinicios") == 1 and #M.recibos == 0 and dijo("úsalo cuando quieras"))
+M.compras = {}
+teletransportar(a, 0, 30) M.avanzar(1)
+pide("Reinicio")
+revisar("Con uno pagado no se le vuelve a cobrar", #M.compras == 0 and p.reinicios == 1 and dijo("Ya tienes un reinicio pagado"))
+antes = p.monedas
+M.remoto(a, "Comprar", "ReiniciarPuntos") M.avanzar(0.4)
+revisar("…y al usarlo no cuesta monedas", p.atributos.Vida == 0 and p.puntos == 27 and p.reinicios == 0 and p.monedas == antes)
+M.remoto(a, "Comprar", "ReiniciarPuntos") M.avanzar(0.4)
+revisar("Sin puntos repartidos no se gasta nada", p.monedas == antes)
+M.cobrar(a, 504) M.avanzar(1)
+revisar("Un pago que llega sin haberlo pedido aquí (de otro día) se guarda", p.reinicios == 1 and p.puntos == 27)
+M.dobles = true
+M.cobrar(a, 504) M.avanzar(1)
+M.dobles = false
+revisar("El mismo recibo dos veces a la vez cuenta una", p.reinicios == 2 and #M.recibos == 0, p.reinicios)
+p.reinicios = 0
+
 -- ===== Datos falsos =====
 M.compras = {}
 antes = p.monedas
@@ -170,10 +214,10 @@ M.cobrar(a, 501) M.avanzar(1)
 M.salir(a) M.avanzar(3)
 revisar("Se recuerdan los últimos 100 recibos", #guardada().compras == 100 and guardada().compras[99] == "viejo130")
 -- lo guardado con basura
-M.almacen.Reliquias_v1.User_21 = { datos = { monedas = 50, compradas = 900, compras = { 5, {}, "bueno", string.rep("x", 900) } } }
+M.almacen.Reliquias_v1.User_21 = { datos = { monedas = 50, compradas = 900, compras = { 5, {}, "bueno", string.rep("x", 900) }, reinicios = -3 } }
 local b = M.entrar("Beto", 21) robot(b) M.avanzar(4)
 local pb = J.estado(b).partida
-revisar("Lo guardado se revisa: nunca más compradas que monedas, ni recibos que no son texto", pb.monedas == 50 and pb.compradas == 50 and #pb.compras == 1 and pb.compras[1] == "bueno")
+revisar("Lo guardado se revisa: nunca más compradas que monedas, ni recibos que no son texto", pb.monedas == 50 and pb.compradas == 50 and #pb.compras == 1 and pb.compras[1] == "bueno" and pb.reinicios == 0)
 
 -- ===== En la zona roja =====
 local c = M.entrar("Caro", 22) robot(c) M.avanzar(4)
@@ -221,6 +265,11 @@ revisar("(entra con todo al máximo)", ed.partida.prueba == "todo" and ed.partid
 local suyas = ed.partida.monedas
 M.cobrar(d, 501) M.avanzar(1)
 revisar("Lo que compra mientras prueba le espera en su partida normal", ed.partida.monedas == suyas and ed.partida.antes.monedas == 1500 and #M.recibos == 0 and dijo("partida normal"))
+local tenia = ed.partida.puntos
+teletransportar(d, 0, 30) M.avanzar(1)
+M.remoto(d, "ComprarProducto", "Reinicio") M.avanzar(0.3)
+M.cobrar(d, 504) M.avanzar(1)
+revisar("…también un reinicio: no toca los atributos de prueba", ed.partida.puntos == tenia and ed.partida.reinicios == 0 and ed.partida.antes.reinicios == 1)
 M.remoto(d, "Probar", "volver") M.avanzar(2)
-revisar("…y ahí está al volver", ed.partida.monedas == 1500 and ed.partida.compradas == 1500 and ed.partida.prueba == "no")
+revisar("…y ahí está al volver", ed.partida.monedas == 1500 and ed.partida.compradas == 1500 and ed.partida.prueba == "no" and ed.partida.reinicios == 1)
 fin()

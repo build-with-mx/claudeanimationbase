@@ -2,6 +2,7 @@
 -- Lo que se vende con Robux, en un solo lugar: lo leen el juego y herramientas/tienda.py, que lo da de alta en Roblox.
 --   monedas  las veces que quieras. Se cuentan aparte de las ganadas jugando: no pagan cofres al azar ni se pierden en la zona roja.
 --   equipo   las piezas de un jefe que ya venciste: las mismas que él suelta.
+--   reinicio volver a repartir tus puntos de atributo. También se paga con monedas: con Robux es sólo para quien prefiera guardarlas.
 --   pase     un arma o un poder exclusivo: una sola vez y para siempre.
 -- Lo que no se vende: cofres, runas, esencias, niveles, ni las armas y los poderes que se ganan jugando.
 -- `robux` es el precio con que se da de alta. En la pantalla sale el que diga Roblox, que quien hizo el juego puede cambiar sin publicar y puede variar según el país.
@@ -13,7 +14,7 @@ local Habilidades = require(script.Parent:WaitForChild("Habilidades"))
 
 export type Venta = {
 	clave: string,
-	clase: string, -- "monedas", "equipo" o "pase"
+	clase: string, -- "monedas", "equipo", "reinicio" o "pase"
 	nombre: string,
 	texto: string, -- lo que se lee en la ventana de compra de Roblox
 	robux: number,
@@ -49,6 +50,10 @@ for i, x in { { 1500, 49 }, { 5000, 149 }, { 12000, 299 } } do
 		texto = "Para la forja, el altar y los objetos de la tienda. No sirven para comprar cofres al azar, y si te derrotan no las pierdes.",
 	})
 end
+anadir({
+	clave = "Reinicio", clase = "reinicio", nombre = "Reiniciar atributos", robux = 75,
+	texto = "Te devuelve todos tus puntos de atributo para que los repartas otra vez. No pierdes niveles, reliquias ni nada más. También se puede pagar con monedas ganadas jugando.",
+})
 for i, jefe in Config.OrdenJefes do -- por la escalera de los jefes: de tres en tres sube el precio
 	for _, puesto in Config.Puestos do
 		local info = Config.InfoPuestos[puesto]

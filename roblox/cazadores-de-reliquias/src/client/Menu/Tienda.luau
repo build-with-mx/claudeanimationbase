@@ -1,6 +1,7 @@
 --!strict
 -- Pestaña Tienda, en cuatro partes: los objetos, que se pagan con monedas, y lo que se compra con Robux: monedas, el equipo de un jefe que ya
--- venciste (se ve puesto en tu personaje) y los exclusivos. Qué se vende está en Ventas; el precio que se enseña es el que diga Roblox.
+-- venciste (se ve puesto en tu personaje) y los exclusivos. Reiniciar tus atributos está con los objetos y se paga de las dos formas: por ser caro,
+-- primero abre su hoja. Qué se vende está en Ventas; el precio que se enseña es el que diga Roblox.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +28,7 @@ local PARTES = {
 }
 local parte = "objetos" -- la que se está viendo
 local jefe = "" -- de quién es el equipo que se está viendo
+local reinicia = false -- ¿está abierta la hoja de reiniciar atributos?
 local pidio = 0 -- cuándo pidió un cofre: hasta que llega, otro toque no compra dos
 local arriba = 36 -- desde dónde se pinta: debajo de los botones de las cuatro partes
 local ORILLA = 14 -- lo que se deja a los lados y abajo para no pisar el marco
@@ -34,6 +36,7 @@ local ORILLA = 14 -- lo que se deja a los lados y abajo para no pisar el marco
 function Tienda.ayuda(): { string }
 	return {
 		`OBJETOS se paga con monedas y sólo funciona dentro del refugio. Llevas hasta {Config.TopeObjetos} de cada uno.`,
+		`Reiniciar atributos te devuelve tus puntos para repartirlos otra vez. Cuesta {Config.Tienda.ReiniciarPorNivel} monedas por cada nivel que tengas, o se paga con Robux.`,
 		"Cofre común: una reliquia al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando.",
 		"MONEDAS, EQUIPO y EXCLUSIVOS se compran con Robux. Nada de eso hace falta para avanzar: todo el juego se puede ganar jugando.",
 		"Las monedas compradas sirven para la forja, el altar y los objetos. Se gastan antes que las ganadas, y si te derrotan en la zona roja no las pierdes.",
@@ -104,8 +107,18 @@ local function cosas(): { Cosa }
 		table.insert(lista, { id = id, dibujo = id, nombre = o.nombre, texto = o.texto, precio = o.precio })
 	end
 	table.insert(lista, { id = "CofreComun", dibujo = "Cofre", nombre = "Cofre común", texto = "Una reliquia al azar. Sus probabilidades están en Jefes, tarjeta Cofres", precio = Config.Tienda.CofreComun })
-	table.insert(lista, { id = "ReiniciarPuntos", dibujo = "Nivel", nombre = "Reiniciar atributos", texto = "Te devuelve todos los puntos para repartirlos otra vez", precio = Config.Tienda.ReiniciarPuntos })
+	table.insert(lista, {
+		id = "ReiniciarPuntos", dibujo = "Reinicio", nombre = "Reiniciar atributos", texto = "Te devuelve todos tus puntos para repartirlos otra vez",
+		precio = Config.precioReinicio(num("Nivel")),
+	})
 	return lista
+end
+local function repartidos(): number -- puntos de atributo que ya usaste
+	local n = 0
+	for _, a in Config.Atributos do
+		n += num("Atr" .. a)
+	end
+	return n
 end
 local function alcanza(x: Cosa): boolean -- lo que sale al azar sólo se paga con monedas ganadas jugando
 	return num("Monedas") - (if x.id == "CofreComun" then num("Compradas") else 0) >= x.precio
@@ -130,8 +143,13 @@ local function pintarObjetos(ctx: Kit.Ctx, f: Frame, sw: number, sh: number)
 		y += renglones * 18 + 5
 		Kit.texto(f, x.texto, cx + 4, y, paso - 8, abajo - y - 3, tam, Kit.CLARO, "centro", true)
 		local ancho, puede = math.min(paso - 6, 124), alcanza(x) and not fuera
-		local b = Kit.boton(f, if puede then "Verde" else "Apagado", cx + (paso - ancho) / 2, abajo, ancho, 46, function()
-			if x.id == "CofreComun" then
+		local hoja = x.id == "ReiniciarPuntos" -- no cobra al tocarlo: abre su hoja, donde también se puede pagar con Robux
+		local b = Kit.boton(f, if puede then "Verde" elseif hoja and not fuera then "Piedra" else "Apagado", cx + (paso - ancho) / 2, abajo, ancho, 46, function()
+			if hoja then
+				reinicia = true
+				ctx.refrescar()
+				return
+			elseif x.id == "CofreComun" then
 				if os.clock() - pidio < 1.2 then
 					return
 				end
@@ -140,11 +158,83 @@ local function pintarObjetos(ctx: Kit.Ctx, f: Frame, sw: number, sh: number)
 			Remotos.Comprar:FireServer(x.id)
 		end)
 		b.Name = "Comprar_" .. x.id
-		Kit.precio(b, 0, 12, ancho, x.precio, nil, if puede then Kit.BLANCO else Kit.CLARO)
+		if hoja and num("Reinicios") > 0 then
+			Kit.rotuloChico(b, "Ya pagado", 17)
+		else
+			Kit.precio(b, 0, 12, ancho, x.precio, nil, if puede then Kit.BLANCO else Kit.CLARO)
+		end
 		Kit.cascada(b, i)
 	end
 	if fuera then
 		Kit.texto(f, "Estás lejos: los objetos sólo se compran dentro del refugio.", ORILLA, sh - ORILLA - 20, sw - 2 * ORILLA, 18, 15, Kit.ORO, "centro")
+	end
+end
+
+-- La hoja de reiniciar atributos: qué se te devuelve y las dos formas de pagarlo.
+local function pintarReinicio(ctx: Kit.Ctx, f: Frame, sw: number, sh: number)
+	local alto, izq = sh - arriba - ORILLA, math.clamp(math.floor(sw * 0.27), 150, 200)
+	local usados, fuera = repartidos(), lejos()
+	local g = Kit.caja(f, ORILLA, arriba, izq, alto - 54)
+	Kit.pieza(g, "Hueco", 0, 0, izq, alto - 54)
+	local luz = Kit.pieza(g, "Halo", izq / 2 - 72, (alto - 54) / 2 - 90, 144, 144, Kit.ORO)
+	luz.ImageTransparency = 0.5
+	Kit.icono(g, "Reinicio", (izq - 96) / 2, (alto - 54) / 2 - 66, 96)
+	Kit.arcade(g, "+" .. usados, 0, alto - 54 - 48, izq, 16, Kit.ORO, "centro")
+	Kit.texto(g, if usados == 1 then "punto de vuelta" else "puntos de vuelta", 0, alto - 54 - 26, izq, 18, 15, Kit.CLARO, "centro")
+	local volver = Kit.boton(f, "Piedra", ORILLA, sh - ORILLA - 48, izq, 46, function()
+		reinicia = false
+		ctx.refrescar()
+	end)
+	volver.Name = "Reinicio_volver"
+	Kit.rotuloChico(volver, "Volver", 18)
+
+	local x, w = ORILLA + izq + 14, sw - 2 * ORILLA - izq - 14
+	Kit.texto(f, "Reiniciar atributos", x, arriba, w, 26, 24, Kit.ORO)
+	Kit.texto(f, "Se te devuelven todos los puntos que repartiste, para que los pongas donde quieras. No pierdes niveles, reliquias ni nada más.", x, arriba + 30, w, 58, 16, Kit.CLARO, nil, true)
+	-- cómo los tienes ahora
+	local y, paso = arriba + 92, w / #Config.Atributos
+	local cabe = sh - ORILLA - 48 - 24 - y >= 40
+	if cabe then
+		for i, a in Config.Atributos do
+			local cx = x + (i - 1) * paso
+			Kit.pieza(f, "Hueco", cx, y, paso - 4, 40)
+			Kit.icono(f, if a == "Arma" then "Fuerza" else a, cx + 2, y + 4, 32)
+			Kit.arcade(f, tostring(num("Atr" .. a)), cx + 34, y + 12, paso - 4 - 34, 16, Kit.BLANCO, "centro")
+		end
+	end
+	-- cómo se paga
+	local cuesta, yb = Config.precioReinicio(num("Nivel")), sh - ORILLA - 48
+	local mitad = (w - 8) / 2
+	local nota, color = `Con monedas: {Config.Tienda.ReiniciarPorNivel} por cada nivel que tienes.`, Kit.CLARO
+	if fuera then
+		nota, color = "Estás lejos: sólo se reinician dentro del refugio.", Kit.ORO
+	elseif usados == 0 then
+		nota, color = "Todavía no has repartido puntos: no hay nada que devolver.", Kit.ORO
+	elseif num("Reinicios") > 0 then
+		nota, color = "Este ya lo pagaste: úsalo cuando quieras.", Kit.ORO
+	elseif num("Monedas") < cuesta then
+		nota, color = `Te faltan {Ventas.miles(cuesta - num("Monedas"))} monedas ({Config.Tienda.ReiniciarPorNivel} por cada nivel que tienes).`, Kit.ORO
+	end
+	Kit.texto(f, nota, x, yb - 24, w, 19, 15, color, "centro")
+	local function pagar()
+		Remotos.Comprar:FireServer("ReiniciarPuntos")
+	end
+	if num("Reinicios") > 0 then
+		local b = Kit.boton(f, if fuera or usados == 0 then "Apagado" else "Oro", x, yb, w, 46, if fuera or usados == 0 then nil else pagar)
+		b.Name = "Reinicio_usar"
+		Kit.rotuloChico(b, "Reiniciar ahora", 19, if fuera or usados == 0 then nil else Kit.TINTA)
+		return
+	end
+	local puede = not fuera and usados > 0
+	local con = Kit.boton(f, if puede and num("Monedas") >= cuesta then "Verde" else "Apagado", x, yb, mitad, 46, if puede and num("Monedas") >= cuesta then pagar else nil)
+	con.Name = "Reinicio_monedas"
+	Kit.precio(con, 0, 12, mitad, cuesta, nil, if puede and num("Monedas") >= cuesta then Kit.BLANCO else Kit.CLARO)
+	if puede then
+		vender(ctx, f, "Reinicio", x + mitad + 8, yb, mitad).Name = "Reinicio_robux"
+	else
+		local b = Kit.boton(f, "Apagado", x + mitad + 8, yb, mitad, 46)
+		b.Name = "Reinicio_robux"
+		Kit.rotuloChico(b, precio(ctx, "Reinicio"), 19)
 	end
 end
 
@@ -333,12 +423,18 @@ function Tienda.pintar(ctx: Kit.Ctx)
 		end
 	end
 	elegirJefe()
+	reinicia = false
+	local tenia = 0 -- los puntos que había repartidos cuando se pintó su hoja
 
 	-- La piedra del fondo y, encima, lo de cada parte: sólo se repinta cuando cambia algo de lo que enseña.
 	ctx.seccion(0, 0, w, h, function()
 		local t = { parte, tostring(probando()) }
 		if parte == "objetos" then
 			table.insert(t, tostring(lejos()))
+			table.insert(t, `{reinicia}{num("Nivel")}/{num("Reinicios")}`)
+			if reinicia then
+				table.insert(t, `{repartidos()}/{num("Monedas")}{precios.Reinicio}`)
+			end
 			for _, x in cosas() do
 				table.insert(t, tostring(alcanza(x)))
 			end
@@ -355,7 +451,17 @@ function Tienda.pintar(ctx: Kit.Ctx)
 		return table.concat(t, "|")
 	end, function(f, l, sw, sh)
 		Kit.pieza(f, "Losa", 0, 0, sw, sh)
-		if parte == "objetos" then
+		if parte == "objetos" and reinicia then
+			local hay = repartidos()
+			if tenia > 0 and hay == 0 then -- ya te los devolvieron: a repartirlos
+				reinicia = false
+				task.defer(ctx.ir, "Heroe")
+				return
+			end
+			tenia = hay
+			pintarReinicio(ctx, f, sw, sh)
+		elseif parte == "objetos" then
+			tenia = 0
 			pintarObjetos(ctx, f, sw, sh)
 		elseif parte == "monedas" then
 			pintarMonedas(ctx, f, sw, sh)
@@ -422,8 +528,8 @@ function Tienda.pintar(ctx: Kit.Ctx)
 		for _, p in PARTES do
 			local si, largo = p.clave == parte, #p.nombre * 16
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, largo + hueco, 44, function()
-				if parte ~= p.clave then
-					parte = p.clave
+				if parte ~= p.clave or reinicia then
+					parte, reinicia = p.clave, false
 					ctx.refrescar()
 				end
 			end)

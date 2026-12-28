@@ -146,13 +146,16 @@ function Musica.tonada(nombre: string): boolean
 	end)
 	return true
 end
--- La va bajando para que arranque a tiempo.
+-- La va bajando para que arranque a tiempo. Se pide con una bocina: con el puro número Roblox cree que es una imagen, no la reconoce y no la baja.
 local function bajar(nombre: string)
 	local id = Canciones.de(nombre)
 	if id then
+		local s = Instance.new("Sound")
+		s.SoundId = id
 		pcall(function()
-			ContentProvider:PreloadAsync({ id })
+			ContentProvider:PreloadAsync({ s })
 		end)
+		s:Destroy() -- ya quedó guardada en el aparato
 	end
 end
 function Musica.alistar(nombre: string)

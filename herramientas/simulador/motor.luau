@@ -1339,6 +1339,7 @@ function M.llega(id, estado)
 	if cambiaron[id] then cambiaron[id]:Fire(Enum.AssetFetchStatus[estado]) end
 end
 M.pedidos = {} -- cuántas veces se pidió cada contenido suelto
+M.pedidoComo = {} -- con qué se pidió por adelantado: "texto" (el puro número: Roblox sólo reconoce así las imágenes) o la clase del objeto
 -- Internet lento: M.internet = { juntos = 8, tarda = function(id) return segundos end } (nil en `tarda`: no llega). Cada contenido baja una
 -- vez, en el orden en que se pidió: por PreloadAsync o por dibujarse. Sin esto todo está ya en el aparato. M.cuando[id]: a qué hora llegó.
 M.internet, M.cuando, M.pidieron = nil, {}, {}
@@ -1427,6 +1428,9 @@ end
 met.ContentProvider = {
 	PreloadAsync = function(_, lista, cada)
 		M.precargados += #lista
+		for _, x in lista do
+			if type(x) == "string" then M.pedidoComo[x] = "texto" elseif x.d.clase == "Sound" then M.pedidoComo[x.d.p.SoundId] = "Sound" end
+		end
 		if M.internet then
 			local ids, vistos = {}, {}
 			local function junta(id)

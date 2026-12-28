@@ -28,7 +28,7 @@ local function dice(t) -- ¿se lee en la pantalla?
 end
 local function escena() return gui:FindFirstChild("Premio", true) end
 local function trae(familia, rareza) M.lanzarEn("servidor", function() J.darObjeto(a, familia, rareza, "Cofre comprado") end) end
-local COFRE, REINICIAR = Config.Tienda.CofreComun, Config.Tienda.ReiniciarPuntos
+local COFRE, REINICIAR = Config.Tienda.CofreComun, Config.precioReinicio(5)
 
 -- ===== 1. El cofre =====
 p.monedas = 3000 publica()
@@ -85,6 +85,7 @@ revisar("…y luego cierra, sin dejar nada", gui:FindFirstChild("Raiz") == nil a
 M.avanzar(8)
 
 -- ===== 2. Reiniciar los atributos =====
+revisar("Reiniciar cuesta más mientras más has crecido, y quien va empezando sí puede", Config.precioReinicio(1) == 100 and Config.precioReinicio(10) == 1000 and Config.precioReinicio(Config.NivelMaximo) == 5000)
 p.nivel, p.monedas, p.puntos = 5, 1000, 4 * Config.PuntosPorNivel
 for _, n in Config.Atributos do p.atributos[n] = 0 end
 publica()
@@ -94,6 +95,10 @@ M.remoto(a, "SubirAtributo", Config.Atributos[1]) M.avanzar(0.3)
 revisar("(repartió uno)", p.puntos == 4 * Config.PuntosPorNivel - 1)
 M.remoto(a, "Comprar", "ReiniciarPuntos") M.avanzar(0.3)
 revisar("Con puntos repartidos cobra y los devuelve", p.monedas == 1000 - REINICIAR and p.puntos == 4 * Config.PuntosPorNivel and p.atributos[Config.Atributos[1]] == 0, `{p.monedas}, {p.puntos}`)
+p.monedas = REINICIAR - 1
+M.remoto(a, "SubirAtributo", Config.Atributos[2]) M.avanzar(0.3)
+M.remoto(a, "Comprar", "ReiniciarPuntos") M.avanzar(0.3)
+revisar("Si te falta una moneda no se hace", p.monedas == REINICIAR - 1 and p.atributos[Config.Atributos[2]] == 1, `{p.monedas}`)
 
 -- ===== 3. La forja: un segundo toque atrasado no compra el paso que sigue =====
 p.monedas, p.esencias, p.reliquias.Espada, p.experiencia.Espada = 1e5, 100, 1, 1e5

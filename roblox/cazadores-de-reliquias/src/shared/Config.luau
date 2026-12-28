@@ -650,7 +650,11 @@ Config.TopeObjetos = 20 -- de cada uno
 Config.EsperaObjeto = 6 -- segundos entre un objeto y otro
 Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
-Config.Tienda = { CofreComun = 250, ReiniciarPuntos = 100 }
+Config.Tienda = { CofreComun = 250, ReiniciarPorNivel = 100 }
+-- Repartir otra vez tus puntos de atributo: más caro mientras más has crecido, y al alcance de quien va empezando y se equivocó.
+function Config.precioReinicio(nivel: number): number
+	return Config.Tienda.ReiniciarPorNivel * nivel
+end
 
 -- [poder], [golpe] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
 Config.Misiones = {

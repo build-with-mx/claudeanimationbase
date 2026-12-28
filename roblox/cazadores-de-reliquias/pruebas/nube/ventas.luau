@@ -11,5 +11,5 @@ for clave, id in lista:GetAttributes() do
 	vistos[cual] = clave
 	total += 1
 end
-assert(total >= 32, `sólo {total} cosas tienen número: corre herramientas/tienda.py crear`)
+assert(total >= 33, `sólo {total} cosas tienen número: corre herramientas/tienda.py crear`)
 return `{total} cosas a la venta, cada una con su número`

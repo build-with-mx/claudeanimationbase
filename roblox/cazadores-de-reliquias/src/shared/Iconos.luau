@@ -39,7 +39,7 @@ local ORDEN = {
 	"MemeBocina", "MemeKazoo", "MemeRisas", "MemeAbucheo", "MemeResbalon", "MemeBoing", "MemeCabra", "MemePatito", "MemeVillano",
 	"MemeCaja", "MemeGong", "MemeDisco", "MemePastelazo", "MemeTren", "MemeCerdito", "MemeCorneta", "MemeSorpresa",
 	-- avisos
-	"Espera", "Campana", "Refugio",
+	"Espera", "Campana", "Refugio", "Reinicio",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do

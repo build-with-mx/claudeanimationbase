@@ -91,6 +91,25 @@ function Heroe.pintar(ctx: Kit.Ctx)
 	elegida = nil -- al volver a la pestaña se ven los atributos, no la casilla que dejaste abierta
 	local anchoDer = math.clamp(math.floor(w * 0.38), 240, 300)
 	local anchoIzq = w - anchoDer - 2
+	local sono = 0 -- cuándo sonó el último punto
+	local aqui = true
+	ctx.l.al(function()
+		aqui = false
+	end)
+	-- Mientras no levantes el dedo se reparte un punto tras otro. La hoja se vuelve a pintar con cada uno, así que se mira el dedo y no el botón.
+	local function seguir(nombre: string, dedo: InputObject)
+		local suelto = false
+		local oye = UserInputService.InputEnded:Connect(function(i)
+			suelto = suelto or i == dedo or (i.UserInputType == dedo.UserInputType and i.UserInputType == Enum.UserInputType.MouseButton1)
+		end)
+		task.wait(0.4)
+		while aqui and not suelto and dedo.UserInputState ~= Enum.UserInputState.End and dedo.UserInputState ~= Enum.UserInputState.Cancel
+			and num("Puntos") > 0 and num("Atr" .. nombre) < Config.TopeAtributo do
+			Remotos.SubirAtributo:FireServer(nombre)
+			task.wait(0.08)
+		end
+		oye:Disconnect()
+	end
 	local function elegir(id: string?)
 		elegida = if elegida == id then nil else id
 		ctx.refrescar()
@@ -246,9 +265,13 @@ function Heroe.pintar(ctx: Kit.Ctx)
 		if not e then
 			-- Atributos
 			local puntos = num("Puntos")
+			if puntos >= 6 then
+				Kit.texto(f, "Deja apretado el + para ir más rápido", 20, 6, sw - 40, 15, 13, Kit.TENUE)
+			end
 			Kit.arcade(f, "PUNTOS", 20, 22, 110, 16, Kit.CLARO)
 			Kit.arcade(f, tostring(puntos), sw - 120, 22, 100, 16, if puntos > 0 then Kit.ORO else Kit.TENUE, "der")
 			local alto = math.min(58, math.floor((sh - 46 - 16) / #Config.Atributos))
+			local primera = next(vistos) == nil -- los botones sólo entran bailando al llegar, no con cada punto
 			for i, nombre in Config.Atributos do
 				local info = Config.InfoAtributos[nombre]
 				local y = 46 + (i - 1) * alto
@@ -256,7 +279,10 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				local fondo = Kit.pieza(f, "Hueco", 14, y, sw - 28, alto - 4)
 				if vistos[nombre] and valor > vistos[nombre] then -- acaba de subir
 					Kit.destello(fondo, Kit.VERDE)
-					Kit.sonido("ascenso", 1.5)
+					if os.clock() - sono > 0.18 then
+						sono = os.clock()
+						Kit.sonido("ascenso", 1.5)
+					end
 				end
 				vistos[nombre] = valor
 				Kit.icono(f, if nombre == "Arma" then "Fuerza" else nombre, 18, y + (alto - 4 - 32) / 2, 32)
@@ -270,10 +296,19 @@ function Heroe.pintar(ctx: Kit.Ctx)
 					Remotos.SubirAtributo:FireServer(nombre)
 				end, 1.2)
 				b.Name = "Mas" .. nombre
+				if puede then -- dejarlo apretado sigue sumando: con muchos puntos, de uno en uno cansa
+					b.InputBegan:Connect(function(i)
+						if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+							seguir(nombre, i)
+						end
+					end)
+				end
 				b.Text = "+" -- no se ve: lo tapa su dibujo (para lectores de pantalla y las pruebas)
 				b.TextTransparency = 1
 				Kit.pieza(b, "Mas", 16, 10).ImageTransparency = if puede then 0 else 0.5
-				Kit.cascada(b, i)
+				if primera then
+					Kit.cascada(b, i)
+				end
 			end
 			return
 		end

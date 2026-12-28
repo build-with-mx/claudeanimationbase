@@ -23,6 +23,7 @@ export type Partida = {
 	monedas: number,
 	compradas: number, -- de esas monedas, cuántas compró con Robux: no pagan cofres al azar ni se pierden en la zona roja
 	compras: { string }, -- los últimos recibos ya entregados (ver Compras)
+	reinicios: number, -- reinicios de atributos pagados con Robux que todavía no usa
 	reliquias: { [string]: number }, -- familia -> en qué paso va (1 a 9: ver Botin)
 	finales: { [string]: boolean }, -- exclusivos que ya tomaron su forma final (su paso no se guarda: sale de lo mejor que tengas)
 	arma: string, -- familia que usas
@@ -76,6 +77,11 @@ function Datos.sinPuntos(): { [string]: number }
 	return a
 end
 
+-- Los puntos de atributo que le tocan, repartidos o no: los que da su nivel (probando con todo, los que hacen falta para llenarlo).
+function Datos.puntosEnTotal(p: Partida): number
+	return if p.prueba == "todo" then #Config.Atributos * Config.TopeAtributo else (p.nivel - 1) * Config.PuntosPorNivel
+end
+
 function Datos.nueva(): Partida
 	local reworks: { [string]: { number } } = {}
 	for _, familia in Habilidades.Orden do
@@ -84,7 +90,7 @@ function Datos.nueva(): Partida
 	return {
 		version = 7, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
-		monedas = 0, compradas = 0, compras = {}, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
+		monedas = 0, compradas = 0, compras = {}, reinicios = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
@@ -111,6 +117,7 @@ function Datos.normalizar(crudo: any): Partida
 	p.exp = entero(crudo.exp, 0, 0, 1e9)
 	p.monedas = entero(crudo.monedas, 0, 0, Datos.TOPE_MONEDAS)
 	p.compradas = entero(crudo.compradas, 0, 0, p.monedas)
+	p.reinicios = entero(crudo.reinicios, 0, 0, 1000)
 	if type(crudo.compras) == "table" then
 		for i = math.max(1, #crudo.compras - Datos.RECIBOS + 1), #crudo.compras do
 			local id = crudo.compras[i]
@@ -215,8 +222,7 @@ function Datos.normalizar(crudo: any): Partida
 	if Datos.probando(p) and type(crudo.antes) == "table" then
 		p.antes = Datos.copia(crudo.antes)
 	end
-	-- los puntos libres se calculan: nunca hay más de los que da tu nivel (probando, los que hacen falta para llenar todo)
-	local total = if p.prueba == "todo" then #Config.Atributos * Config.TopeAtributo else (p.nivel - 1) * Config.PuntosPorNivel
+	local total = Datos.puntosEnTotal(p) -- los libres se calculan: nunca hay más de los que da tu nivel
 	if gastados > total then
 		p.atributos = Datos.sinPuntos()
 		gastados = 0

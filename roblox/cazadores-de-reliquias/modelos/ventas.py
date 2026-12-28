@@ -89,6 +89,7 @@ if __name__ == "__main__":
 
     for i in (1, 2, 3):
         guardar(encima(fondo(ORO, 20 + i, 6 + 3 * i), icono(f"Monedas{i}")), VECES, salida / f"Monedas{i}.png")
+    guardar(encima(fondo(ORO, 31, 9), icono("Reinicio")), VECES, salida / "Reinicio.png")
     for i, (jefe, color) in enumerate(JEFES.items()):
         for j, (puesto, dice) in enumerate(PUESTOS.items()):
             guardar(encima(fondo(color, 40 + i * 3 + j), icono(dice + jefe)), VECES, salida / f"Equipo_{puesto}_Jefe{jefe}.png")
