@@ -570,6 +570,43 @@ function Vfx.prende(base: BasePart, lugar: CFrame, que: string, m: Motas)
 	end
 end
 
+-- ===== Avisos =====
+-- Dónde hay ahora mismo un aviso en el piso: ahí va a pegar un enemigo. Los dibujos grandes que un jugador tiende ahí (los que llevan
+-- `cede`: sellos, huellas y ondas) se aclaran mientras dura. Ni tu propio ataque te puede tapar de dónde quitarte.
+export type Aviso = { pos: Vector3, alcance: number, dir: Vector3?, largo: number, desde: number, hasta: number }
+local avisos: { Aviso } = {}
+local ACLARA, SE_APARTA, REGRESA = 0.85, 0.1, 0.15 -- cuánto se aclaran, y en cuántos segundos
+-- `alcance`: hasta dónde llega desde `pos`. Si es una franja, sale de `pos` hacia `dir`, mide `largo` y `alcance` es la mitad de su ancho.
+-- Para moverlo o quitarlo antes de tiempo se le cambian `pos` y `hasta`.
+function Vfx.avisa(pos: Vector3, alcance: number, dura: number, dir: Vector3?, largo: number?): Aviso
+	local ahora = os.clock()
+	for i = #avisos, 1, -1 do
+		if avisos[i].hasta + REGRESA < ahora then
+			table.remove(avisos, i)
+		end
+	end
+	local a: Aviso = { pos = pos, alcance = alcance, dir = if dir and dir.Magnitude > 0.01 then dir.Unit else nil, largo = largo or 0, desde = ahora, hasta = ahora + dura }
+	table.insert(avisos, a)
+	return a
+end
+-- Qué tan transparente queda, si le toca aclararse, algo de ese radio tendido ahí que iba a `alfa`.
+function Vfx.cede(pos: Vector3, radio: number, alfa: number): number
+	local ahora, mas = os.clock(), 0
+	for _, a in avisos do
+		local queda = a.hasta + REGRESA - ahora
+		if queda > 0 then
+			local v = V(pos.X - a.pos.X, 0, pos.Z - a.pos.Z)
+			if a.dir then
+				v -= a.dir * math.clamp(v:Dot(a.dir), 0, a.largo)
+			end
+			if v.Magnitude < radio + a.alcance then
+				mas = math.max(mas, math.min(1, (ahora - a.desde) / SE_APARTA, queda / REGRESA))
+			end
+		end
+	end
+	return alfa + (1 - alfa) * ACLARA * mas
+end
+
 -- ===== Estampas =====
 -- Dibujos grandes de pixel art a todo color (imágenes Est…, con su contorno): miran a la cámara y TAPAN lo de atrás, así que se leen igual
 -- sobre el pasto de día que de noche. Van en letreros y no en partículas porque ahí cada cuadrito sale nítido, el ritmo lo decide el
@@ -581,6 +618,7 @@ export type Estampa = {
 	giro: number?, espejo: boolean?, -- grados (positivo = como el reloj) y volteada de lado
 	brillo: number?, sube: number?, -- studs por segundo hacia arriba
 	ritmo: number?, -- las que pasan una vez: menos de 1 = arrancan rápido y se quedan más al final
+	salta: number?, -- … y desde qué cuadro empiezan (una onda ya abierta, sin el fogonazo de en medio)
 	veces: number?, -- las que dan vueltas: cuadros por segundo
 	sigue: (() -> Vector3)?, -- dónde está ahora aquello a lo que va pegada
 	cabe: number?, -- lo más que puede medir, en veces su distancia a la cámara
@@ -589,6 +627,7 @@ export type Estampa = {
 	lleva: (() -> (Vector3, number, Vector3))?, -- lo que cambia en cada cuadro: su centro, cuánto mide y hacia dónde va
 	gira: number?, -- las tendidas: radianes que da mientras dura
 	cubre: number?, -- las figuras: qué parte del alto de su cuadro ocupa lo pintado (def 1); lo demás puede salirse de la pantalla
+	cede: boolean?, -- las tendidas: se aclara donde haya un aviso
 }
 type Letrero = { p: Part, g: LayerCollector, l: ImageLabel, libre: boolean, turno: number, va: number, vale: number } -- va: 0 empieza, 1 acaba; vale: Dibujo.cuanto
 local letreros: { [string]: { Letrero } } = { DePie = {}, Tendida = {} }
@@ -655,7 +694,7 @@ local function pasar(x: Letrero, id: string, info: { lado: number, ciclo: boolea
 	x.libre = false
 	l.Image, l.ImageColor3, l.Rotation = id, o.color or BLANCO, o.giro or 0
 	l.ImageRectSize = Vector2.new(if o.espejo then -lado else lado, lado)
-	local alfa, ritmo, veces = o.alfa, o.ritmo or 0.85, o.veces or 14
+	local alfa, ritmo, veces, salta = o.alfa, o.ritmo or 0.85, o.veces or 14, o.salta or 0
 	local antes, empieza = -1, azar:NextInteger(0, 15)
 	local function quita()
 		if x.turno == turno and not x.libre then
@@ -671,7 +710,7 @@ local function pasar(x: Letrero, id: string, info: { lado: number, ciclo: boolea
 			return
 		end
 		x.va = f
-		local n = if info.ciclo then (empieza + math.floor(f * t * veces)) % 16 else math.floor(f ^ ritmo * 16)
+		local n = if info.ciclo then (empieza + math.floor(f * t * veces)) % 16 else salta + math.floor(f ^ ritmo * (16 - salta))
 		if n ~= antes then
 			antes = n
 			l.ImageRectOffset = Vector2.new((n % 4 + if o.espejo then 1 else 0) * lado, n // 4 * lado)
@@ -698,6 +737,13 @@ local function teTapa(ojo: CFrame, c: Vector3, k: number, pie: boolean?): boolea
 	return math.abs(q.X * f - e.X) < k * 0.42 and math.abs(q.Y * f - e.Y - (if pie then k / 2 else 0)) < k * 0.46
 end
 local CLARO = 0.7 -- lo que se atraviesa se vuelve así de transparente
+-- A menos de estos studs de la cámara no se dibuja nada, salvo lo que sale de tu propio cuerpo: con la espalda en un muro la cámara se te
+-- pega, y sin esto tu golpe se quedaría sin dibujo (sale más chico).
+local JUNTO = 6
+local function estorba(que: string, pos: Vector3, lejos: number): boolean
+	local tu = if lejos < JUNTO then Dibujo.tuCuerpo() else nil
+	return lejos < JUNTO and not (tu and (tu - pos).Magnitude < 4 and Dibujo.cuanto(pos, que) == 2)
+end
 -- `tam` = lo que mide el cuadro entero. Encima de la cámara no se dibuja, cerca de ella se achica y entre ella y tú se aclara: nunca
 -- tapa la pantalla ni te esconde.
 function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estampa?): () -> ()
@@ -705,7 +751,7 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 	local id, info = Imagenes.de(que), Imagenes.estampa(que)
 	local cam = workspace.CurrentCamera
 	local lejos = if cam then (cam.CFrame.Position - pos).Magnitude else 100
-	if not (id and info) or lejos < 6 then
+	if not (id and info) or estorba(que, pos, lejos) then
 		return nada
 	end
 	local x = letrero("DePie", que, pos)
@@ -733,7 +779,7 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 			local ojo = cam.CFrame
 			local entre_ = ojo.Position - aqui
 			local cuanto = entre_.Magnitude
-			k = math.min(k, cuanto * parte_) -- si la cámara se le acerca (al correr, al embestir), se achica
+			k = math.min(k, cuanto * parte_ * math.clamp((cuanto - 1) / (JUNTO - 1), 0.1, 1)) -- si la cámara se le acerca (al correr, al embestir), se achica
 			aqui += entre_ * (math.min(z, cuanto * 0.5) / math.max(cuanto, 0.1))
 			if cae then
 				local v = ojo:VectorToObjectSpace(cae)
@@ -765,10 +811,13 @@ function Vfx.tendida(que: string, pos: Vector3, radio: number, t: number, op: Es
 	local p, crece = x.p, o.crece
 	local base = CFrame.new(Vfx.suelo(pos) + ARRIBA * 0.5) * A(0, math.rad(o.giro or 0), 0)
 	g.Brightness = o.brillo or 1.25
-	return pasar(x, id, info, t, { alfa = o.alfa, ritmo = o.ritmo, veces = o.veces, color = o.color, espejo = o.espejo }, function(f)
+	return pasar(x, id, info, t, { alfa = o.alfa, ritmo = o.ritmo, salta = o.salta, veces = o.veces, color = o.color, espejo = o.espejo }, function(f)
 		local k = radio * 2 * if crece then enCurva(crece, f) else 1
 		p.Size = V(k, 0.05, k)
 		p.CFrame = base * A(0, (o.gira or 0) * f, 0)
+		if o.cede then
+			x.l.ImageTransparency = Vfx.cede(base.Position, k / 2, x.l.ImageTransparency)
+		end
 	end)
 end
 
@@ -962,7 +1011,7 @@ function Vfx.junta(p: Vector3, radio: number, n: number, color: Color3, t: numbe
 	end
 end
 
-export type Piso = { gira: number?, entra: number?, brillo: number?, suma: number?, alfa: { number }?, alto: number?, giro: number? }
+export type Piso = { gira: number?, entra: number?, brillo: number?, suma: number?, alfa: { number }?, alto: number?, giro: number?, cede: boolean? } -- cede: ver Estampa
 local ACUESTA = A(0, -math.pi / 2, 0) * A(math.pi / 2, 0, 0) -- la cinta corre hacia atrás y su ancho va de lado a lado
 -- Dibujo grande tendido en el plano XZ de `cf` (sellos, ondas, grietas). Crece de r0 a r1 y se apaga según `alfa`.
 function Vfx.lamina(que: string, cf: CFrame, r0: number, r1: number, t: number, color: Color3, op: Piso?)
@@ -993,7 +1042,8 @@ function Vfx.lamina(que: string, cf: CFrame, r0: number, r1: number, t: number, 
 	durante(t, function(f)
 		local i = f * (#alfa - 1)
 		local n = math.min(math.floor(i), #alfa - 2)
-		v.Transparency = NumberSequence.new(alfa[n + 1] + (alfa[n + 2] - alfa[n + 1]) * (i - n))
+		local va = alfa[n + 1] + (alfa[n + 2] - alfa[n + 1]) * (i - n)
+		v.Transparency = NumberSequence.new(if o.cede then Vfx.cede(base.Position, r1, va) else va)
 	end)
 	Debris:AddItem(p, t + 0.05)
 end
@@ -1451,19 +1501,18 @@ end
 
 -- Una reliquia despierta: antes de cada ataque especial aparece el sello de su familia y la rodean cintas de luz.
 Vfx.brillos = {} :: { [string]: number } -- qué tan encendidos van los dibujos de cada familia (lo apunta Estampas)
-function Vfx.despierta(d: Datos, sello: string, quieto: boolean)
+-- `sello`: su dibujo a todo color, y qué tan encendido va; `otro`: el de un solo color, por si aquél no está.
+function Vfx.despierta(d: Datos, sello: string, brillo: number, otro: string, c1: Color3, c2: Color3, quieto: boolean)
 	local pie = Vfx.suelo(d.pos)
-	local familia = string.sub(sello, 8)
-	local propio = `Est{familia}Sello` -- el de a todo color, si esa familia ya lo tiene
-	if Imagenes.de(propio) then
-		Vfx.piso(propio, pie, 2, 7 + d.rework * 1.8, 0.75, BLANCO, { entra = 0.2, gira = -1.2, brillo = Vfx.brillos[familia] or 1.25, suma = 0, alto = 0.4 })
+	if Imagenes.de(sello) then
+		Vfx.piso(sello, pie, 2, 7 + d.rework * 1.8, 0.75, BLANCO, { entra = 0.2, gira = -1.2, brillo = brillo, suma = 0, alto = 0.4, cede = true })
 	else
-		Vfx.piso(sello, pie, 2, 6 + d.rework * 1.6, 0.75, d.color, { entra = 0.2, gira = -1.2, brillo = 1.9, alto = 0.6 })
+		Vfx.piso(otro, pie, 2, 6 + d.rework * 1.6, 0.75, c1, { entra = 0.2, gira = -1.2, brillo = 1.9, alto = 0.6 })
 	end
-	Vfx.halo(d.pos, 9 + d.rework * 2, d.color2, 0.3, 1.1)
-	Vfx.orbitas(pie + ARRIBA * 0.6, 1 + d.rework, 4 + d.rework, 9, 0.5, d.color, d.color2)
+	Vfx.halo(d.pos, 9 + d.rework * 2, c1, 0.3, 1.1)
+	Vfx.orbitas(pie + ARRIBA * 0.6, 1 + d.rework, 4 + d.rework, 9, 0.5, c1, c2)
 	if quieto then
-		Vfx.motas("FxRaya", CFrame.new(pie), { n = 5 + d.rework * 4, color = d.color2, color2 = d.color, area = V(9, 0.5, 9), tam = { 1.6, 2.2, 0 }, vida = { 0.3, 0.6 }, vel = { 14, 34 }, abre = 3, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -1 }, brillo = 2.6, suma = 1 })
+		Vfx.motas("FxRaya", CFrame.new(pie), { n = 5 + d.rework * 4, color = c2, color2 = c1, area = V(9, 0.5, 9), tam = { 1.6, 2.2, 0 }, vida = { 0.3, 0.6 }, vel = { 14, 34 }, abre = 3, mira = Enum.ParticleOrientation.VelocityParallel, estira = { -1 }, brillo = 2.6, suma = 1 })
 	end
 end
 
@@ -1482,6 +1531,7 @@ end
 -- Cada familia pide sus dibujos y sus formas cuando alguien la saca (no todas de golpe: un celular no necesita catorce).
 export type Pedido = { kits: { string }?, dibujos: { string }? }
 local pedidos: { [string]: boolean } = {}
+local llegaron: { [string]: boolean } = {}
 local COMUNES: Pedido = {
 	kits = { "Golpe", "Armas" },
 	dibujos = { "FxBrillo", "FxHalo", "FxAro", "FxOndas", "FxGrietas", "FxRayos", "FxHumo", "FxEstallido", "FxCorte", "FxRaya", "FxViento", "FxCintaTajo", "FxCintaFilo", "FxCintaRoto", "FxCintaViento", "FxCintaEnergia",
@@ -1506,9 +1556,11 @@ function Vfx.pide(que: Pedido)
 		end
 	end
 	local faltan: { Instance } = {}
+	local nuevos: { string } = {}
 	for _, nombre in que.dibujos or {} :: { string } do
 		if not pedidos[nombre] then
 			pedidos[nombre] = true
+			table.insert(nuevos, nombre)
 			if string.sub(nombre, 1, 7) == "FxCinta" or string.sub(nombre, 1, 7) == "FxSello" or string.sub(nombre, -6) == "Huella" or string.sub(nombre, -5) == "Sello" or LAMINAS[nombre] then -- va en cintas y láminas
 				local x = Instance.new("Beam")
 				x.Texture = Imagenes.de(nombre) or ""
@@ -1525,11 +1577,27 @@ function Vfx.pide(que: Pedido)
 	end
 	if #faltan > 0 then
 		Encargos.pide(Encargos.PELEA, function()
+			local malas: { [string]: boolean } = {}
 			pcall(function()
-				ContentProvider:PreloadAsync(faltan)
+				ContentProvider:PreloadAsync(faltan, function(id: string, estado: Enum.AssetFetchStatus)
+					malas[id] = estado ~= Enum.AssetFetchStatus.Success or nil
+				end)
 			end)
+			for _, nombre in nuevos do
+				local id = Imagenes.de(nombre)
+				llegaron[nombre] = id ~= nil and not malas[id] or nil
+				if id and malas[id] then -- no bajó: dentro de un rato se puede volver a pedir
+					task.delay(30, function()
+						pedidos[nombre] = nil
+					end)
+				end
+			end
 		end)
 	end
+end
+-- ¿Ya está ese dibujo en el aparato? (Sólo de los que se pidieron aquí.)
+function Vfx.llego(nombre: string): boolean
+	return llegaron[nombre] == true
 end
 function Vfx.iniciar()
 	Vfx.pide(COMUNES)

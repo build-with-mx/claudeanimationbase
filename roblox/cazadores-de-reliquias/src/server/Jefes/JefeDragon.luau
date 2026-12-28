@@ -686,7 +686,7 @@ end
 -- ===== Los faroles ===== : su rugido descuelga los que flotan en el cielo; caen donde haya alguien, también entre ataque y ataque.
 local CAEN, BAJA, FAROL = 2, 1.15, 4.5
 local function faroles(m: Enemigo)
-	local t = 0
+	local t = -(m.respiro or 0)
 	mientras(m, function(dt)
 		t += if tregua(m) then 0 else dt
 		if t >= CAEN then

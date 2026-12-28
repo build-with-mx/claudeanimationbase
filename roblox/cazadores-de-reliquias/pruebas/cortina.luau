@@ -69,7 +69,15 @@ else
 end
 local antes = jefe().Position
 local va = 0
+local avisa = nil -- cuándo le anuncian el primer ataque
+M.lanzarEn(ana, function()
+	M.servicios.ReplicatedStorage.Remotos.Efecto.OnClientEvent:Connect(function(que)
+		if table.find({ "cuadro", "zona", "aviso", "onda", "rayo", "proyectil" }, que) then avisa = avisa or M.tiempo() end
+	end)
+end)
 while not cerrada() and va < 6 do M.avanzar(1 / 30 - 1e-4) va += 1 / 30 end
+local cerro = M.tiempo()
+avisa = nil
 print(string.format("   se cerró a los %.1f s, con ella %.1f adentro", va, d(ana)))
 revisar("Al entrar se cierra", cerrada() and Cortinas.con(ana) == tipo and va < 5)
 revisar("…y el jefe no se movió mientras estaba abierta", (jefe().Position - antes).Magnitude < 1)
@@ -83,6 +91,8 @@ M.avanzar(1.5)
 revisar("…y queda bien adentro", d(ana) > 11, string.format("%.1f", d(ana)))
 M.avanzar(1.3)
 revisar("Su pared ya la detiene", tela(ana) ~= nil and tela(ana).Pared.CanCollide)
+M.avanzar(0.6)
+revisar("Al terminar la escena le da un respiro antes de atacar", not avisa or avisa - cerro > Config.Cortina.Escena + 0.9, avisa and string.format("avisa a los %.2f s", avisa - cerro) or "todavía no")
 revisar("…y la de Beto, que está lejos, ni existe", tela(beto) == nil)
 
 -- ===== Nadie se sale =====

@@ -299,12 +299,13 @@ end
 
 local enums = {}
 M.itemsDe = { DeveloperMemoryTag = { "Instances", "LuaHeap", "GraphicsMeshParts", "GraphicsTexture", "Sounds", "Gui" } }
+local TURNOS = { First = 0, Input = 100, Camera = 200, Character = 300, Last = 2000 } -- los de RunService:BindToRenderStep
 local Enum = setmetatable({}, { __index = function(_, tipo)
 	enums[tipo] = enums[tipo] or setmetatable({}, { __index = function(t, k)
 		if k == "GetEnumItems" then -- sólo de los que el juego recorre
 			return function() local r = {} for _, n in (M.itemsDe[tipo] or {}) do table.insert(r, enums[tipo][n]) end return r end
 		end
-		local item = setmetatable({ Name = k, Value = 200, EnumType = tipo }, { __type = "EnumItem", __tostring = function() return "Enum." .. tipo .. "." .. k end })
+		local item = setmetatable({ Name = k, Value = if tipo == "RenderPriority" then TURNOS[k] else 200, EnumType = tipo }, { __type = "EnumItem", __tostring = function() return "Enum." .. tipo .. "." .. k end })
 		rawset(t, k, item)
 		return item
 	end })
@@ -333,7 +334,10 @@ local function correr(co, ...)
 	lado = antes
 	if not ok then
 		local texto = tostring(err) .. "\n" .. debug.traceback(co)
-		if #M.errores < 12 then table.insert(M.errores, texto) end
+		if #M.errores < 12 then
+			table.insert(M.errores, texto)
+			print(`ERROR DEL JUEGO a los {T} s: {string.gsub(texto, "\n", " « ")}`) -- simular.py lo enseña si la prueba se cae
+		end
 	end
 end
 local function lanzarEn(l, f, ...)
@@ -2527,8 +2531,16 @@ function M.avanzar(segundos, hasta)
 		for _, j in Players.d.hijos do if j.d.p.Character then posar(j.d.p.Character, M.vista or j) end end
 		senalDe(rs, "Heartbeat"):Fire(PASO)
 		vaciarDiferidos()
-		camaras()
-		for _, x in table.clone(pasosRender) do lanzarEn(x.lado, x.f, PASO) end
+		-- cada quien en su turno, como en Roblox: lo que pidió ir antes de la cámara, la cámara, y lo demás
+		local suTurno, ya = Enum.RenderPriority.Camera.Value, false
+		for _, x in table.clone(pasosRender) do
+			if not ya and x.prioridad > suTurno then
+				ya = true
+				camaras()
+			end
+			lanzarEn(x.lado, x.f, PASO)
+		end
+		if not ya then camaras() end
 		senalDe(rs, "PreRender"):Fire(PASO)
 		vaciarDiferidos()
 		pasoLetreros()

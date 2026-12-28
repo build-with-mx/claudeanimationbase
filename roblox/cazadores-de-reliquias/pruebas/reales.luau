@@ -169,18 +169,27 @@ teletransportar(j, 0, 100) M.avanzar(0.3)
 e.entidad.golpeado = M.tiempo() + 30 -- que no se cure mientras se mide
 h.Health = h.MaxHealth / 2
 local lleno = h.MaxHealth
-local vistos = 0
+local vistos, AVISO = 0, "Aquí tus atributos, nivel y categoría cuentan la mitad"
+M.lanzarEn(j, function()
+	M.servicios.ReplicatedStorage.Remotos.Aviso.OnClientEvent:Connect(function(t) if string.find(t, AVISO, 1, true) then vistos += 1 end end)
+end)
+M.lanzarEn("servidor", function() for i = 1, 3 do J.aviso(j, `Cosa {i}`, "bien") end end)
+M.avanzar(0.1)
 teletransportar(j, -40, 165) M.avanzar(0.4)
-local AVISO = "Aquí tus atributos, nivel y categoría cuentan la mitad"
-if dicho(AVISO) then vistos += 1 end
+local entro, primero, luego = M.tiempo() - 0.4, nil, nil
 revisar("En la zona roja la vida de los atributos cuenta la mitad y conservas la misma parte", lleno == 180 and h.MaxHealth == 140 and math.abs(h.Health - 70) < 1, `{lleno} → {h.MaxHealth}, vida {h.Health}`)
+for _ = 1, 60 do
+	primero = primero or (dicho("ZONA ROJA") and dicho("Otros jugadores pueden atacarte") and M.tiempo() - entro) or nil
+	luego = luego or (dicho(AVISO) and M.tiempo() - entro) or nil
+	M.avanzar(0.1)
+end
+revisar("Al entrar, antes que nada dice que otros te pueden atacar, aunque haya anuncios formados; luego, cómo se pelea ahí", primero ~= nil and luego ~= nil and primero < 1.6 and luego > primero + 0.8, `{primero} → {luego}`)
 e.partida.puntos = 5
 for _ = 1, 5 do M.remoto(j, "SubirAtributo", "Vida") M.avanzar(0.07) end
 revisar("Ahí, subir Vida no cura de regalo", h.MaxHealth == 160 and math.abs(h.Health - 90) < 1, `{h.Health} de {h.MaxHealth}`)
 teletransportar(j, 0, 100) M.avanzar(5)
 revisar("Al salir la recuperas", h.MaxHealth == 220 and math.abs(h.Health - 123.75) < 1, `{h.Health} de {h.MaxHealth}`)
-teletransportar(j, -40, 165) M.avanzar(0.4)
-if dicho(AVISO) then vistos += 1 end
+teletransportar(j, -40, 165) M.avanzar(4)
 revisar("Se explica una sola vez", vistos == 1, vistos)
 e.entidad.golpeado = 0
 

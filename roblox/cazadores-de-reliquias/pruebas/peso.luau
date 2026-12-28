@@ -1,4 +1,5 @@
--- Cuánto pesa cada ataque para un celular: piezas, cintas, partículas y dibujos grandes vivos al mismo tiempo, y que a los pocos segundos no quede nada.
+-- Cuánto pesa cada ataque para un celular, sin rework y con los dos: piezas, cintas, partículas y dibujos grandes vivos al mismo tiempo, y que a los
+-- pocos segundos no quede nada. De paso, que cada rework salga con sus colores.
 --   simular.py … peso [--dato familia=Hielo] [--dato lista=1 (enseña todos)]
 -- PARTES: familia=Espada | familia=Lanza | familia=Martillo | familia=Alba | familia=Arco | familia=Guadana | familia=Dragon | familia=Fuego | familia=Hielo | familia=Rayo | familia=Runas | familia=Maldicion | familia=Sombra | familia=Cosmos
 local D = M.datos
@@ -57,6 +58,28 @@ local function cuenta()
 	end
 	return piezas, cintas, motas, emisores, quienes, M.dibujos(j)
 end
+-- Qué dibujos de esa familia salen: cuántos distintos de los de siempre y cuántos de su segundo color (EstFuego2Estalla).
+local vistos = {}
+local function mira()
+	for _, f in M.workspace:GetChildren() do
+		if f.Name == "Motas" and f.d.lado == j then
+			for _, p in f:GetChildren() do
+				local g = p:FindFirstChild("Estampa")
+				local l = g and g.Enabled and g:FindFirstChildOfClass("ImageLabel")
+				if l then vistos[M.imagenes[l.Image] or "sin imagen"] = true end
+			end
+		end
+	end
+end
+local colores = {}
+local function revisaColores(nombre, familia, rework)
+	local uno, dos = 0, 0
+	for n in vistos do
+		if string.find(n, `^Est{familia}2%u`) then dos += 1 elseif string.find(n, `^Est{familia}%u`) or familia == "Runas" and n == "EstGuardianEstalla" then uno += 1 end
+	end
+	local bien = if rework == 0 then uno > 0 and dos == 0 elseif rework == 1 then uno > 0 and dos > 0 else dos > 0 and dos >= uno
+	if not bien or vistos["sin imagen"] then table.insert(colores, `{nombre}: {uno} de siempre, {dos} del segundo{if vistos["sin imagen"] then ", uno sin imagen" else ""}`) end
+end
 -- Lo que ya había antes de atacar: el brillo de la reliquia en la mano y del relicario. Lo más que llega a haber en segundo y medio.
 local p0, c0, m0, e0 = 0, 0, 0, 0
 local function enCalma()
@@ -71,10 +94,12 @@ end
 local filas, quedan = {}, {}
 local function mide(nombre, dispara, dura, grande)
 	local maxP, maxC, maxM, maxE, maxD = 0, 0, 0, 0, 0
+	vistos = {}
 	dispara()
 	for _ = 1, math.ceil(dura * 12) do
 		M.avanzar(1 / 12)
 		local p, c, m, em, _, dib = cuenta()
+		mira()
 		maxP, maxC, maxM, maxE, maxD = math.max(maxP, p - p0), math.max(maxC, c - c0), math.max(maxM, m - m0), math.max(maxE, em - e0), math.max(maxD, dib)
 	end
 	M.avanzar(1.7)
@@ -85,7 +110,7 @@ local function mide(nombre, dispara, dura, grande)
 end
 for _, familia in if D.familia then string.split(D.familia, ",") else Hab.Orden do
 	local f = Hab.Familias[familia]
-	for _, rework in { 0, 2 } do
+	for _, rework in { 0, 1, 2 } do
 		darReliquia(j, familia, if rework > 0 then 5 else 1, 30, rework)
 		enCalma()
 		for i = 1, 4 do
@@ -95,6 +120,7 @@ for _, familia in if D.familia then string.split(D.familia, ",") else Hab.Orden 
 			mirar(j, v3(X + 34, 3, Z))
 			M.avanzar(0.4)
 			mide(`{familia} {i} rework {rework}`, function() atacar(j, i, f.tipo) end, (h.retraso or 0) + (h.golpes or 1) * (h.intervalo or 0) + (if h.velocidad then h.alcance * 1.2 / h.velocidad else 0) + (if i == 4 then 2.6 else 1.6), i == 4) -- lo que vuela revienta hasta el final; el espíritu se queda un rato
+			revisaColores(`{familia} {i} rework {rework}`, familia, rework)
 		end
 		if rework == 2 then
 			mide(`{familia} remate`, function()
@@ -132,5 +158,6 @@ for _, x in { { "p", 110, "piezas", 260 }, { "c", 90, "cintas", 90 }, { "m", 330
 	bien, lista = peor(x[1], x[4], true)
 	revisar(`…ni el más fuerte de {x[4]}`, bien, lista)
 end
+revisar("Cada rework se nota: el I suma su segundo color y el II va entero en él", #colores == 0, table.concat(colores, " · "))
 revisar("Pasados unos segundos no queda nada vivo", #quedan == 0, table.concat(quedan, " · "))
 fin()

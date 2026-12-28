@@ -21,7 +21,7 @@ En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, lo
 4. **Reliquia a la medida**: cualquiera de las 14 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
 5. **Runas**: subirlas de una en una o quitarlas.
 
-Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`); se leen con `nube.py partidas`.
+Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`), y cómo le fue con él: con cuánta vida lo dejó al caer y cuánto duró la pelea si le ganó; se leen con `nube.py partidas`.
 
 > Antes de abrir el juego al público: «Volver a mi partida» (con todo al máximo las peleas entre jugadores no serían justas) y quitar los `[Testigo]` de `Cliente.client.luau`.
 
@@ -77,7 +77,7 @@ Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título
 - La **poción de vida** sale sola de la bolsa, parpadeando, cuando te queda menos de la mitad.
 - Los **enemigos chicos** sólo llevan su nivel («Nv 8»); el nombre lo enseña el más cercano de cada tipo, y ninguno se encima con otro.
 - Los **anuncios** salen de uno en uno en el hueco de arriba: primero qué pasó y abajo, en chico, el detalle. Dos de lo mismo se juntan en uno.
-- **Ayudas para quien empieza**: con el primer enemigo cerca, un letrero enseña a golpear y luego el golpe seguido; si ya abriste un ataque fuerte y no lo usas, una mano señala su botón (hasta que lo sacas tres veces). El botón de un ataque **brinca** cuando ya se puede usar otra vez. Y al caer, debajo de «Caíste» sale **lo que más te habría ayudado** en esa pelea: pociones que traías y no tomaste, ataques fuertes que no sacaste, esquivas, niveles o qué reliquia sirve más contra ese rival. Ante un jefe se turna con **cómo se le gana** (`Config.TrucosJefe`, que también sale en su ficha: menú → Jefes) (`src/client/Consejero.luau`; lo prueba `pruebas/consejos.luau`).
+- **Ayudas para quien empieza**: con el primer enemigo cerca, un letrero enseña a golpear y luego el golpe seguido; si ya abriste un ataque fuerte y no lo usas, una mano señala su botón (hasta que lo sacas tres veces). El botón de un ataque **brinca** cuando ya se puede usar otra vez. Y al caer, debajo de «Caíste» sale **lo que más te habría ayudado** en esa pelea: pociones que traías y no tomaste, ataques fuertes que no sacaste, esquivas, niveles o qué reliquia sirve más contra ese rival. Ante un jefe se turna con **cómo se le gana** (`Config.TrucosJefe`, que también sale en su ficha: menú → Jefes), y si le quedaba un cuarto de su vida o menos, en vez de «Caíste» dice «¡Casi! Le quedaba 12 %» (`src/client/Consejero.luau`; lo prueba `pruebas/consejos.luau`).
 - Los **letreros de «usar»** (altar, forja, puertas, armas escondidas) salen al acercarte y se quitan con el menú abierto y en las escenas.
 
 Todo está dibujado en **pixel art**: botones, barras, recuadros, avisos, letreros y números de daño (con una flechita: arriba si el golpe entró más fuerte y abajo si entró más flojo por quién le gana a quién; verde si eso te conviene, roja si no). Sólo hay dos letras: la de pixeles para lo corto y una angosta para lo que hay que leer. Lo único que se queda como lo pone Roblox es la barra de objetos, el botón de saltar, el chat y la lista de jugadores.
@@ -128,7 +128,7 @@ Las ruinas del norte tienen terreno de verdad: **lomas en escalones** que se sub
 
 - El terreno se decide en `modelos/relieve.py`, que lo escribe en `src/shared/RelieveDatos.luau`; `src/shared/Relieve.luau` le dice a los demás qué tan alto está el piso en cada punto. `src/server/EscenarioSelva.luau` pone lo que choca y `src/client/Selva.luau` lo que sólo se ve: orillas de pasto, plantas, el agua que corre, los pájaros.
 - **Las peleas siguen al terreno**: los golpes, los avisos en el piso y lo que se avienta suben y bajan con las lomas, los enemigos trepan los escalones y donde hay un campamento el piso es parejo.
-- Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. También los ataques: una llamarada que se atraviesa se aclara y sigues viendo a tu personaje. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene.
+- Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. También los ataques: una llamarada que se atraviesa se aclara y sigues viendo a tu personaje. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene. Con la espalda en un muro la cámara se te pega: ahí tu golpe sale más chico, pero nunca sin dibujo.
 - Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`); en pantallas táctiles, de entrada crece la mitad.
 
 Lo prueban `pruebas/relieve.luau`, `pruebas/paisaje.luau` y `pruebas/lugares.luau`.
@@ -175,7 +175,23 @@ Lo pinta `modelos/mapa.py` con los datos del propio juego: si el terreno o un ca
 
 ### Cómo se ve cada una
 
-Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con su figura propia. El cuarto golpe seguido, el ataque 4 y el remate del Rework II son los más vistosos, y despertar una reliquia agrega cosas a sus cuatro ataques.
+Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con su figura propia. El cuarto golpe seguido, el ataque 4 y el remate del Rework II son los más vistosos.
+
+**Cada rework se nota a simple vista, porque cada reliquia tiene un segundo color.** Con el Rework I el ataque es el mismo, pero lo que sale en fila va uno de cada color y se le suman piezas nuevas (`src/client/Ecos.luau`). Con el Rework II va entero en el segundo color, lo que se le suma va en el de siempre y al final remata. La forma nunca cambia, para que el rival sepa qué viene, y nada se dibuja más allá de donde de verdad pega. Si el segundo color no ha bajado todavía, sale el de siempre. Lo revisan `pruebas/peso.luau` (los 56 ataques, con cada rework) y `pruebas/colores.luau`.
+
+**También cambian el cuerpo y el sonido.** Despierto, cada ataque tiene su propia pose, más grande y en el aire (las que acaban en `+` en `src/client/Animaciones.luau`), y a los fuertes se les suma un sonido propio de la reliquia (`VOCES` en `Ecos.luau`). Con el Rework II, además, **tu personaje remata con el mismo gesto que su figura gigante**: levanta la espada y la baja junto con la gigante, llama al rayo con el brazo en alto, guarda la katana justo cuando cae el dragón, cierra las manos con las de sombra… Son catorce, uno por reliquia (`Remate<Familia>`; en `REMATE` está a los cuántos segundos pega cada uno). Si ya empezaste otra cosa manda lo que pediste, y si vas corriendo (o echas a correr a medio gesto) sólo se mueve de la cintura para arriba. Lo prueba `pruebas/gestos.luau`.
+
+**Tu propio ataque nunca tapa el aviso de un enemigo.** Los sellos, las huellas y las ondas que un jugador tiende en el piso se aclaran mientras un aviso les queda encima, y luego vuelven (`avisa` y `cede`, en `src/client/Vfx.luau`). Lo que tienden los jefes no cambia. Lo prueba `pruebas/avisos.luau` con los 56 ataques.
+
+| Arma | Su segundo color | Poder | Su segundo color |
+|---|---|---|---|
+| ⚔️ Espada | Zafiro | 🔥 Fuego | Fuego azul |
+| 🔱 Lanza | Rubí | ❄️ Hielo | Aurora |
+| 🔨 Martillo | Amatista | ⚡ Rayo | Rayo rojo |
+| 🌅 Alba | Cielo abierto | 🗿 Runas | Turquesa |
+| 🏹 Arco de Ra | Luna llena | 💀 Maldición | Llama púrpura |
+| 🌙 Guadaña | Fuego de almas | 🌑 Eclipse | Corona de sol |
+| 🐉 Katana | Dragón de oro | 🌌 Cosmos | Supernova |
 
 **Con el ataque 4 sale alguien de verdad**, esculpido y del tamaño de un jefe, detrás de donde pegas y de frente a ti: oscurece, aparece hecho de luz, golpe y reventón. La cámara se voltea un poco hacia allá y abre la vista para que quepa entero (se apaga con «Destellos», en Ajustes). Si el aparato va a tropezones salen menos figuras gigantes, y el ataque se dibuja con sus estampas.
 
@@ -300,8 +316,8 @@ Eliges un lugar en el mapa y en el piso aparecen flechas de luz que corren hacia
 
   | | Daño | Área | Alcance (y velocidad de lo que vuela) | Duración de su efecto | Recarga | Energía | Además |
   |---|---|---|---|---|---|---|---|
-  | Rework I | +15% | +10% | +8% | +15% | −8% | −10% | animación y efectos nuevos |
-  | Rework II | +30% | +20% | +15% | +30% | −15% | −20% | un remate propio de cada reliquia (en el golpe básico, el cuarto golpe seguido) |
+  | Rework I | +15% | +10% | +8% | +15% | −8% | −10% | se le suma su segundo color y piezas nuevas |
+  | Rework II | +30% | +20% | +15% | +30% | −15% | −20% | va entero en su segundo color, con un remate propio de cada reliquia (en el golpe básico, el cuarto golpe seguido) |
 
   El daño del rework multiplica también lo que ya traes por tus puntos y por el nivel de la reliquia. En la zona roja, contra otro jugador, todo ese daño extra cuenta la mitad.
 
@@ -324,7 +340,7 @@ No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar r
 ### La cortina de aura
 
 Al entrar con un jefe, la puerta **se cierra detrás de ti con una cortina de su color**, con su cara encendida, y empieza su canción. La primera vez de cada visita al
-juego la cámara te lo presenta con su nombre. Las reglas:
+juego la cámara te lo presenta con su nombre, y él espera un segundo más antes de atacar. Las reglas:
 
 - Se cierra cuando alguien ya entró de verdad (8 studs), le pegó al jefe o se quedó en la puerta más de un segundo y medio.
 - **Quien venga a ayudar puede entrar; de adentro nadie sale** hasta vencerlo, caer o usar la Piedra de Regreso. Si el equipo entero cae, se abre a los 3 segundos.
@@ -509,7 +525,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau` | Forja, altar, tienda, cofres, armas escondidas y viajes a los lugares lejanos |
 | `src/shared/Ventas.luau`, `src/server/Compras.luau`, `src/server/Pases.luau` | Lo que se vende con Robux, sus recibos y los exclusivos |
 | `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo para quien hizo el juego) y su partida con todo al máximo |
-| `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan |
+| `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan. También el gesto con el que cada reliquia remata en el Rework II |
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |

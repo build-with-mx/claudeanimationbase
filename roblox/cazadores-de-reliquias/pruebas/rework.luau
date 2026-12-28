@@ -153,6 +153,12 @@ revisar("…y todo lo demás que sube", letras("Área") and letras("+10%") and l
 revisar("El botón principal dice Despertar y enseña lo que cuesta", letras("250") and M.tocar(j, "DESPERTAR") ~= nil)
 M.avanzar(0.6)
 revisar("Despertarlo cobra y cierra el menú para verlo", atr(j, "ReworkEspada") == "1000" and e.partida.esencias == 0 and e.partida.monedas == 750 and not j.PlayerGui.Menu.Enabled and not boton("Volver"), `{atr(j, "ReworkEspada")} {e.partida.monedas}`)
+local function hayLetreros() -- los de «usar»
+	local si = false
+	M.lanzarEn(j, function() si = M.servicios.ProximityPromptService.Enabled end)
+	return si
+end
+revisar("…sin el letrero de la forja encima", not hayLetreros())
 M.avanzar(4)
 revisar("Al terminar la escena, la ficha enseña cuánto subió", letras("¡Despertó!") and letras(dano(0)) and letras(dano(1)))
 revisar("…y lo que daría el siguiente", M.tocar(j, "Ver lo que da el Rework II") ~= nil)
@@ -170,4 +176,5 @@ M.tocarNombre(j, "Ataque2") M.avanzar(0.3)
 M.tocar(j, "DESPERTAR") M.avanzar(1)
 teletransportar(j, 0, -100) M.avanzar(5)
 revisar("Si ya te fuiste no se abre el menú encima", atr(j, "ReworkEspada") == "1100" and not letras("¡Despertó!"), atr(j, "ReworkEspada"))
+revisar("…y vuelven los letreros de «usar»", hayLetreros())
 fin()

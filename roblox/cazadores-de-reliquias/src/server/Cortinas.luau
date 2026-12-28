@@ -79,15 +79,15 @@ local function meter(x: Estado, j: Player)
 	end
 end
 
--- Los que ya no pueden salir. `nuevo`: lo encierran justo ahora que se cierra (no llegó tarde a ayudar).
-local function encerrar(x: Estado, j: Player, d: number, nuevo: boolean)
+-- Los que ya no pueden salir. `nuevo`: lo encierran justo ahora que se cierra (no llegó tarde a ayudar). Regresa si se le presenta al jefe.
+local function encerrar(x: Estado, j: Player, d: number, nuevo: boolean): boolean
 	local e = Jugadores.estado(j)
 	if not e then
-		return
+		return false
 	end
 	x.presos[j] = { viajes = e.viajes, fuera = 0 }
 	if not nuevo then
-		return
+		return false
 	end
 	local ahora = os.clock()
 	e.entidad.invulnerable = math.max(e.entidad.invulnerable, ahora + C.Cuida)
@@ -102,6 +102,7 @@ local function encerrar(x: Estado, j: Player, d: number, nuevo: boolean)
 		e.entidad.mover(x.c.adentro * 44, 0.22)
 	end
 	Remotos.Efecto:FireClient(j, "entrada", { tipo = x.jefe, escena = escena })
+	return escena
 end
 
 -- Quien se salga sin que el juego lo haya movido (una conexión muy mala, o trampas) regresa adentro.
@@ -137,8 +138,8 @@ local function cuidar(x: Estado, dt: number)
 	end
 end
 
--- Cada tic, por jefe. Regresa true en el instante en que se cierra.
-function Cortinas.vigilar(m: Tacticas.Enemigo, dt: number): boolean
+-- Cada tic, por jefe. Regresa true en el instante en que se cierra, y si alguno lo está viendo por primera vez.
+function Cortinas.vigilar(m: Tacticas.Enemigo, dt: number): (boolean, boolean)
 	local x = estados[m.tipo]
 	if x.cerrada then
 		cuidar(x, dt)
@@ -147,7 +148,7 @@ function Cortinas.vigilar(m: Tacticas.Enemigo, dt: number): boolean
 			Cortinas.abrir(m.tipo)
 			m.raiz:SetAttribute("Cortina", nil)
 		end
-		return false
+		return false, false
 	end
 	local adentro: { [Player]: number } = {}
 	local ya = false
@@ -161,14 +162,15 @@ function Cortinas.vigilar(m: Tacticas.Enemigo, dt: number): boolean
 	end
 	x.espera = if next(adentro) then x.espera + dt else 0
 	if not next(adentro) or x.espera < x.c.tarda or not (ya or x.espera >= C.Duda) then
-		return false
+		return false, false
 	end
 	poner(x, true)
+	local estrena = false
 	for j, d in adentro do
-		encerrar(x, j, d, true)
+		estrena = encerrar(x, j, d, true) or estrena
 	end
 	m.raiz:SetAttribute("Cortina", true)
-	return true
+	return true, estrena
 end
 
 -- Nadie la cruza hacia afuera con el paso veloz: hasta dónde llega yendo de `desde` a `hasta`.

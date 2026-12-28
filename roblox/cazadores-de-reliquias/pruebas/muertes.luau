@@ -9,6 +9,7 @@ local a, b, c = M.entrar("Ana"), M.entrar("Beto"), M.entrar("Caro")
 robot(a) robot(b) robot(c)
 M.avanzar(4)
 local ea, eb = J.estado(a), J.estado(b)
+J.estado(c).entidad.invulnerable = 1e9 -- Caro sólo mira: hay un campamento a un lado, y si la vencen justo al llevarla no tiene cuerpo
 local function letrero(j, t) for _, x in j.PlayerGui.Reliquias:GetDescendants() do if x.ClassName == "TextLabel" and string.find(x.Text, t, 1, true) then return true end end return false end
 local function memes(lado, desde) -- qué memes oyó cada quien
 	local r = {}
@@ -34,6 +35,23 @@ local function firme(cuerpo, j)
 	end
 	return true
 end
+-- Aunque sea su primera vez en la zona roja y esté leyendo la explicación, «Venciste a…» sale en menos de un segundo y con su premio.
+eb.partida.monedas = 400
+teletransportar(a, -40, 165) teletransportar(b, -40, 158) teletransportar(c, -52, 160)
+for _ = 1, 80 do M.avanzar(0.05) if letrero(a, "Aquí tus atributos") then break end end
+revisar("Al entrar a la zona roja se explica qué cambia", letrero(a, "Aquí tus atributos"))
+M.avanzar(0.1)
+eb.entidad.invulnerable, ea.entidad.invulnerable = 0, 1e9
+local primera = M.tiempo()
+M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, eb.entidad, 9000, { familia = "Espada", rareza = 1, fuerza = 1 }) end)
+local salio, premio = nil, false
+for _ = 1, 40 do
+	M.avanzar(0.05)
+	if not salio and letrero(a, "Venciste a Beto") then salio = M.tiempo() - primera end
+	premio = premio or letrero(a, "+60 monedas")
+end
+revisar("«Venciste a…» no espera a que termine lo que se estaba leyendo", salio ~= nil and salio < 1.2 and premio, `{salio} {premio}`)
+M.avanzar(6)
 local mal, invisibles, detalles = {}, {}, {}
 for n, f in Hab.Orden do
 	M.lanzarEn(a, function() end)

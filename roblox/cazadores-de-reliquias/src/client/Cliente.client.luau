@@ -108,6 +108,21 @@ local function cambioMision()
 end
 yo:GetAttributeChangedSignal("Mision"):Connect(cambioMision)
 cambioMision()
+-- …y cómo le va con cada jefe: con cuánta vida lo dejó al caer (ver `caida`) y cómo le ganó. Con eso se ajusta qué tan difícil es cada uno.
+local function comoPeleo(): string
+	local dura, sacados, esquivas, bebidas = Consejero.pelea()
+	return `{math.floor(dura)} s de pelea, {sacados} fuertes, {esquivas} esquivas, {bebidas} pociones`
+end
+for _, jefe in Config.OrdenJefes do
+	local antes = Interfaz.num("Vencido" .. jefe)
+	yo:GetAttributeChangedSignal("Vencido" .. jefe):Connect(function()
+		local van = Interfaz.num("Vencido" .. jefe)
+		if van == antes + 1 and Consejero.pelea() > 0 then -- (sin pelea: entró o salió del modo de prueba)
+			porDonde(`venció a {jefe} ({comoPeleo()})`)
+		end
+		antes = van
+	end)
+end
 
 -- ===== Mover el propio personaje (esquivas, embestidas y empujones) =====
 local function sinImpulso(r: BasePart) -- corta el empujón que traiga
@@ -991,6 +1006,7 @@ local function comoFue(): Consejero.Pelea
 	local dura, fuertes, esquivas, bebidas = Consejero.pelea()
 	local tipo, familia = Mano.enUso(yo)
 	local suyo: number?, jefe: string?, elemento: string? = nil, nil, nil
+	local queda: number? = nil
 	if vencidoPor then
 		local _, suya = Mano.enUso(vencidoPor)
 		local n = vencidoPor:GetAttribute("Nivel")
@@ -1006,13 +1022,15 @@ local function comoFue(): Consejero.Pelea
 			end
 			if d < cerca then
 				cerca, suyo, jefe, elemento = d, if info.jefe then info.jefe.nivel else info.nivel, if info.jefe then e.Name else nil, info.elemento
+				local vida, llena = e:GetAttribute("Vida"), e:GetAttribute("VidaMax")
+				queda = if info.jefe and type(vida) == "number" and type(llena) == "number" and llena > 0 then math.clamp(vida / llena, 0, 1) else nil
 			end
 		end
 	end
 	local otra = Botin.leer(Interfaz.txt(if tipo == "arma" then "Poder" else "Arma"))
 	local pierde = familia ~= nil and Habilidades.ventaja(familia, elemento) < 1
 	return {
-		nivel = Interfaz.num("Nivel"), suyo = suyo, jugador = vencidoPor ~= nil, jefe = jefe,
+		nivel = Interfaz.num("Nivel"), suyo = suyo, jugador = vencidoPor ~= nil, jefe = jefe, queda = queda,
 		dura = dura, fuertes = fuertes, esquivas = esquivas, bebidas = bebidas,
 		abiertos = if familia then math.max(0, Interfaz.num("Abre" .. familia) - 1) else 0, pociones = Interfaz.num("Obj_PocionVida"), puntos = Interfaz.num("Puntos"),
 		pierde = if familia and pierde then Habilidades.Familias[familia].corto else nil,
@@ -1078,7 +1096,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		if d.golpe and Efectos.golpeChico(d.golpe, d.familia, d.de, d.dir, d.pos) then
 			return
 		end
-		Efectos.explosion(d.familia, d.pos, d.radio, d.grande)
+		Efectos.explosion(d.familia, d.pos, d.radio, d.grande, d.rework)
 	end,
 	dano = function(d)
 		local aMi, mio = d.quien == yo.UserId, d.de == yo.UserId
@@ -1109,7 +1127,11 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	practica = Practicas.cuenta,
 	remate = function(d)
-		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual, d.frente, personajeDe(d.quien), d.quien ~= yo.UserId)
+		local quien = personajeDe(d.quien)
+		if quien then
+			Animaciones.remate(quien, d.familia, d.cual == 4)
+		end
+		Efectos.remate(d.familia, d.rareza, d.pos, d.dir, d.sobre, d.cual, d.frente, quien, d.quien ~= yo.UserId, Habilidades.CAMBIA)
 	end,
 	despertar = function(d)
 		local quien = personajeDe(d.quien)
@@ -1117,10 +1139,11 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Animaciones.tocar(quien, "Alzar", true)
 		end
 		if d.quien == yo.UserId then
+			Letreros.callar(3.4)
 			Menu.cerrar() -- que se vea cómo despierta…
 			task.delay(3.4, Menu.gano) -- …y luego cuánto subió
 		end
-		Efectos.despertar(d.familia, d.pos, nil, d.quien ~= yo.UserId)
+		Efectos.despertar(d.familia, d.pos, nil, d.quien ~= yo.UserId, d.rework)
 	end,
 	evoluciona = function(d)
 		local quien, final = personajeDe(d.quien), d.rareza >= Botin.FINAL
@@ -1128,10 +1151,12 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Animaciones.tocar(quien, "Alzar", true)
 		end
 		if d.quien == yo.UserId then
+			local dura = if final then 5.4 else 3.4
+			Letreros.callar(dura)
 			Menu.cerrar()
-			task.delay(if final then 5.4 else 3.4, Menu.gano)
+			task.delay(dura, Menu.gano)
 		end
-		Efectos.evoluciona(d.familia, d.rareza, d.pos, d.quien ~= yo.UserId)
+		Efectos.evoluciona(d.familia, d.rareza, d.pos, d.quien ~= yo.UserId, d.despierta)
 	end,
 	objeto = function(d)
 		local quien = personajeDe(d.quien)
@@ -1423,10 +1448,13 @@ local RECIBIR: { [string]: (any) -> () } = {
 			Cine.derrota()
 			Musica.tonada("Caida")
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
-				local cual, consejo = Consejero.elige(comoFue())
-				porDonde(`cayó ({if cual == "" then "sin consejo" else cual})`)
+				local p = comoFue()
+				local cual, consejo = Consejero.elige(p)
+				local queda = if p.jefe and p.queda then math.max(1, math.ceil(p.queda * 100)) else 100
+				porDonde(`cayó ({if cual == "" then "sin consejo" else cual}; {if p.jefe then p.jefe .. " al " .. queda .. "%" else "sin jefe"}; {comoPeleo()})`)
 				Interfaz.anunciar({
-					titulo = if vencidoPor then `Te venció {vencidoPor.DisplayName}` else "Caíste", icono = "Pelea", sub = consejo or "Vuelves al refugio en un momento…",
+					titulo = if vencidoPor then `Te venció {vencidoPor.DisplayName}` elseif queda <= 25 then `¡Casi! Le quedaba {queda} %` else "Caíste",
+					icono = "Pelea", sub = consejo or "Vuelves al refugio en un momento…",
 					color = Color3.fromRGB(255, 95, 85), dura = if consejo then 4.4 else 3, grupo = "derrota", urge = true, claro = consejo ~= nil,
 				})
 			end)

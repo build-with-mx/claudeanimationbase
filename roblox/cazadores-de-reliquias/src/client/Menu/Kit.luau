@@ -274,6 +274,34 @@ function Kit.icono(padre: Instance, nombre: string, x: number, y: number, lado: 
 	i.Parent = padre
 	return i
 end
+-- El dibujo animado de un ataque (EstFuegoEstalla…): revienta, se queda un poco en lo mejor, se va y vuelve a empezar. `tarda`: segundos
+-- después que los demás. Si todavía no llega, nada.
+function Kit.estampa(l: Limpia, padre: Instance, nombre: string, x: number, y: number, lado: number, tarda: number?): ImageLabel?
+	local id, info = Imagenes.de(nombre), Imagenes.estampa(nombre)
+	if not id or not info then
+		return nil
+	end
+	local i = Instance.new("ImageLabel")
+	i.Name = nombre
+	i.BackgroundTransparency = 1
+	lugar(i, x, y, lado, lado)
+	i.Image, i.ImageRectSize = id, Vector2.new(info.lado, info.lado)
+	i.ResampleMode = if lado * Kit.E >= info.lado / 2 then Enum.ResamplerMode.Pixelated else Enum.ResamplerMode.Default
+	local nace, antes = os.clock() + (tarda or 0), -1
+	i.Visible = false
+	l.cada(function()
+		local t = (os.clock() - nace) % 1.9 / 1.3
+		-- los cuadros del medio, los que mejor se ven, duran casi el triple
+		local n = if os.clock() < nace or t >= 1 then 16 else math.floor(16 * math.clamp(t + 0.1 * (math.sin((t + 0.1) * 2 * math.pi) - 0.59), 0, 0.999))
+		if n ~= antes then
+			antes = n
+			i.Visible = n < 16
+			i.ImageRectOffset = Vector2.new(n % 4, n // 4 % 4) * info.lado
+		end
+	end)
+	i.Parent = padre
+	return i
+end
 function Kit.gema(padre: Instance, rareza: number, x: number, y: number, lado: number, modo: string?): GuiObject
 	return Kit.icono(padre, Iconos.rareza(rareza), x, y, lado, modo)
 end

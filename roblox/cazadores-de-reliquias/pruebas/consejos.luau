@@ -94,6 +94,28 @@ pelea(14)
 revisar("Traía pociones y no las tomó: se lo recuerda", not vivo(a) and letrero(a, "Traías 2 pociones de vida"))
 M.avanzar(9)
 
+-- ===== A un pelo de ganarle a un jefe: «¡Casi!». Y en el registro queda cómo le fue con él =====
+local function apuntado(t) for _, x in M.avisos do if string.find(x, t, 1, true) then return x end end return nil end
+local function conElJefe() -- entra con el Guardián y le pega un par de veces
+	abrirCortina("JefePiedra")
+	teletransportar(a, 0, -545) M.avanzar(6)
+	for _, x in jefe.lista() do if x.tipo == "JefePiedra" then guardian = x end end
+	ea.entidad.invulnerable = 1e9
+	for _ = 1, 3 do M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, guardian.entidad, 20, { familia = "Espada", rareza = 1, fuerza = 1 }) end) M.avanzar(1.5) end
+end
+conElJefe()
+M.lanzarEn("servidor", function() guardian.vida = guardian.vidaMax * 0.118 guardian.raiz:SetAttribute("Vida", guardian.vida) end)
+ea.entidad.invulnerable = 0
+matar(guardian.entidad, ea) M.avanzar(0.6)
+revisar("Si al jefe le quedaba poco, se lo dice", not vivo(a) and letrero(a, "¡Casi! Le quedaba 12 %"))
+revisar("…y el registro guarda con cuánta vida lo dejó", apuntado("JefePiedra al 12%") ~= nil, apuntado("JefePiedra al "))
+M.avanzar(9)
+conElJefe()
+M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, guardian.entidad, 1e6, { familia = "Espada", rareza = 1, fuerza = 1 }) end)
+M.avanzar(2)
+revisar("Y al vencerlo, cuánto duró la pelea", apuntado("venció a JefePiedra (") ~= nil, apuntado("venció a"))
+M.avanzar(4)
+
 -- ===== El botón brinca cuando el ataque ya está listo =====
 local boton
 M.lanzarEn(a, function() boton = M.modulo("Players/Ana/PlayerScripts/Interfaz").botones.habilidades[1] end)

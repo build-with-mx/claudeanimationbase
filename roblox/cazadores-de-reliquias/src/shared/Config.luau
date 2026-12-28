@@ -210,6 +210,7 @@ Config.Cortina = {
 	Alerta = 0.9, -- luego despierta el jefe
 	Cuida = 2.6, -- a quien se le acaba de cerrar no le pasa nada durante esto
 	Escena = 2.5, Mete = 1.15, -- la primera vez con cada jefe, la cámara enseña la puerta y luego a él
+	Respiro = 1, -- …y él tarda esto de más en atacar: que alcances a ver dónde estás
 	Sola = 3, -- se abre si no queda nadie vivo adentro
 	Fuga = 0.6, -- a quien aparece del otro lado se le regresa después de esto
 }
@@ -451,8 +452,8 @@ Config.Reliquia = {
 	-- Con cada rework suben TODOS los atributos de ese ataque (0.15 = +15%): pega más, abarca más, llega más lejos, su efecto dura más,
 	-- vuelve antes y gasta menos. Quien aplica las cuentas es `Habilidades.con` (y `Config.fuerza` para el daño).
 	Rework = {
-		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.15, area = 0.1, alcance = 0.08, efecto = 0.15, recarga = 0.08, energia = 0.1, texto = "animación y efectos nuevos" },
-		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.3, area = 0.2, alcance = 0.15, efecto = 0.3, recarga = 0.15, energia = 0.2, texto = "un remate al final (el básico, en el cuarto golpe seguido)" },
+		{ nombre = "Rework I", esencias = 1, monedas = 250, dano = 0.15, area = 0.1, alcance = 0.08, efecto = 0.15, recarga = 0.08, energia = 0.1 },
+		{ nombre = "Rework II", esencias = 3, monedas = 800, dano = 0.3, area = 0.2, alcance = 0.15, efecto = 0.3, recarga = 0.15, energia = 0.2 },
 	},
 	Remate = 0.3, -- fracción del daño que hace el golpe final del Rework II
 	RadioRemate = 11,

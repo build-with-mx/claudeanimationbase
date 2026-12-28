@@ -20,6 +20,12 @@ local function cuantos() -- sin contar cuerpos de enemigos ni piezas guardadas
 	end
 	return n, guardadas
 end
+-- ¿Se te ve el cuerpo? De espaldas a un muro la cámara se te mete en la nuca, y ahí no se dibuja nada.
+local function seTeVe()
+	local si = false
+	M.lanzarEn(j, function() si = M.modulo("Players/Ana/PlayerScripts/Dibujo").tuCuerpo() ~= nil end)
+	return si
+end
 local maximo, sinDibujo, malEquipado = 0, {}, {}
 for paso, rareza in { 1, 5, 8 } do -- por rareza y rework (0, I y II), para que las recargas largas ya hayan terminado
 	for _, f in Hab.Orden do
@@ -32,17 +38,55 @@ for paso, rareza in { 1, 5, 8 } do -- por rareza y rework (0, I y II), para que 
 			e.partida.atributos.Energia = 50
 			e.entidad.invulnerable = 1e9
 			M.avanzar(0.3)
-			local antes, van, seVio = M.instancias, usos(j), false
+			if not seTeVe() then -- con las embestidas va a dar a cualquier rincón
+				teletransportar(j, 0, -130)
+				M.avanzar(0.5)
+			end
+			local antes, van, seVio, donde = M.instancias, usos(j), false, raiz(j).Position
 			atacar(j, i)
 			for _ = 1, 10 do
 				M.avanzar(0.25)
 				maximo = math.max(maximo, cuantos())
 				seVio = seVio or M.dibujos(j) > 0 -- los dibujos grandes se vuelven a usar: no crean piezas
 			end
-			if not (seVio or M.instancias - antes >= 3) or usos(j) ~= van + 1 then table.insert(sinDibujo, `{clave}/{i}`) end
+			if not (seVio or M.instancias - antes >= 3) or usos(j) ~= van + 1 then table.insert(sinDibujo, `{clave}/{i} ({if usos(j) ~= van + 1 then "no se usó" else "no se vio"}, en {donde})`) end
 		end
 	end
 end
+-- con la espalda en un muro la cámara se te pega: tu golpe sale más chico, no desaparece
+local function golpe(x, z, grados) -- cuánto mide lo más grande que se dibuja junto a ti, cuánto llena la pantalla, y a cuánto está la cámara
+	local a, mide, llena = math.rad(grados), 0, 0
+	teletransportar(j, x, z)
+	M.avanzar(0.4)
+	mirar(j, raiz(j).Position + v3(math.cos(a) * 20, 0, math.sin(a) * 20))
+	M.avanzar(0.8)
+	e.energia = 200
+	local cam = (j.d.camara.CFrame.Position - raiz(j).Position).Magnitude
+	atacar(j, 1)
+	for _ = 1, 4 do
+		M.avanzar(0.1)
+		for _, m in M.workspace:GetChildren() do
+			for _, p in if m.Name == "Motas" and m.d.lado == j then m:GetChildren() else {} do
+				local g = p:FindFirstChild("Estampa")
+				if g and g.ClassName == "BillboardGui" and g.Enabled and (p.Position - raiz(j).Position).Magnitude < 6 then
+					mide = math.max(mide, g.Size.X.Scale)
+					llena = math.max(llena, g.Size.X.Scale / (j.d.camara.CFrame.Position - p.Position).Magnitude)
+				end
+			end
+		end
+	end
+	M.avanzar(0.8)
+	return mide, llena, cam
+end
+local pegado, cerca, libre = {}, 0, 0
+for _, f in Hab.Orden do
+	darReliquia(j, f, 5, 30, 1)
+	local mide, llena, cam = golpe(197.5, -40, 180) -- contra el risco del refugio, donde no hay a quién apuntarle
+	cerca = math.max(cerca, cam)
+	if not (mide > 1 and llena < 1.6) then table.insert(pegado, `{f} mide {math.round(mide * 10) / 10} y llena {math.round(llena * 10) / 10}`) end
+end
+libre = golpe(150, -40, 180)
+revisar("Con la espalda en un muro tu golpe básico se dibuja y no te tapa la pantalla", cerca > 4 and cerca < 6 and #pegado == 0 and libre > 8, `cámara a {math.round(cerca * 10) / 10}, en campo abierto mide {math.round(libre)}; mal: {table.concat(pegado, ", ")}`)
 -- lo que avienta un enemigo es más chico que lo tuyo, y lo esculpido se achica al pasar junto a la cámara: nada tapa la pantalla
 local mide, lejos, cerquita, talla = {}, 0, 0, 0
 M.lanzarEn(j, function()

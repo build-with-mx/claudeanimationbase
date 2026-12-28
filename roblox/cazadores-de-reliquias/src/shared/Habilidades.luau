@@ -19,6 +19,7 @@ export type Habilidad = {
 }
 export type Familia = {
 	nombre: string, corto: string, icono: string, tipo: "arma" | "poder", color: Color3, color2: Color3,
+	despierta: { nombre: string, color: Color3, color2: Color3 }, -- cómo se vuelve con el Rework II (ver Habilidades.colores)
 	fuerteContra: string?, debilContra: string?, -- sin ninguno = equilibrada
 	origen: ("jefe" | "escondida" | "pase")?, -- nil = sale en cofres y jefes
 	tope: number, forma: string, -- su tipo: hasta qué categoría llega (4 a 8, ver Botin) y cómo se llama su forma final
@@ -44,6 +45,7 @@ Habilidades.Familias = {
 	Espada = {
 		nombre = "Espada del Guardián", corto = "Espada", icono = "🗡️", tipo = "arma",
 		color = Color3.fromRGB(255, 214, 130), color2 = Color3.fromRGB(255, 110, 30),
+		despierta = { nombre = "Zafiro", color = Color3.fromRGB(120, 196, 255), color2 = Color3.fromRGB(36, 104, 255) },
 		tope = 4, forma = "Filo del Primer Rey",
 		fuerteContra = "Lanza", debilContra = "Martillo",
 		habilidades = {
@@ -56,6 +58,7 @@ Habilidades.Familias = {
 	Lanza = {
 		nombre = "Lanza del Cazador", corto = "Lanza", icono = "🔱", tipo = "arma",
 		color = Color3.fromRGB(255, 226, 160), color2 = Color3.fromRGB(125, 90, 235),
+		despierta = { nombre = "Rubí", color = Color3.fromRGB(255, 112, 126), color2 = Color3.fromRGB(255, 206, 96) },
 		tope = 4, forma = "Colmillo del Gran Cazador",
 		fuerteContra = "Martillo", debilContra = "Espada",
 		habilidades = {
@@ -68,6 +71,7 @@ Habilidades.Familias = {
 	Martillo = {
 		nombre = "Martillo del Titán", corto = "Martillo", icono = "🔨", tipo = "arma",
 		color = Color3.fromRGB(255, 180, 80), color2 = Color3.fromRGB(235, 90, 20),
+		despierta = { nombre = "Amatista", color = Color3.fromRGB(192, 124, 255), color2 = Color3.fromRGB(118, 48, 236) },
 		tope = 5, forma = "Puño del Titán",
 		fuerteContra = "Espada", debilContra = "Lanza",
 		habilidades = {
@@ -81,6 +85,7 @@ Habilidades.Familias = {
 	Alba = {
 		nombre = "Hoja del Alba", corto = "Alba", icono = "🌅", tipo = "arma", origen = "escondida",
 		color = Color3.fromRGB(255, 234, 165), color2 = Color3.fromRGB(255, 180, 50),
+		despierta = { nombre = "Cielo abierto", color = Color3.fromRGB(176, 220, 255), color2 = Color3.fromRGB(255, 206, 96) },
 		tope = 7, forma = "Amanecer Eterno",
 		fuerteContra = "Guadana", debilContra = "Arco",
 		habilidades = {
@@ -93,11 +98,12 @@ Habilidades.Familias = {
 	Arco = {
 		nombre = "Arco de Ra", corto = "Arco", icono = "🏹", tipo = "arma", origen = "escondida",
 		color = Color3.fromRGB(255, 205, 80), color2 = Color3.fromRGB(60, 200, 215),
+		despierta = { nombre = "Luna llena", color = Color3.fromRGB(206, 220, 255), color2 = Color3.fromRGB(158, 98, 255) },
 		tope = 7, forma = "Ojo de Ra",
 		fuerteContra = "Alba", debilContra = "Guadana",
 		habilidades = {
 			{ nombre = "Flecha de luz", icono = "🏹", forma = "proyectil", dano = 11, energia = 0, espera = 0.56, alcance = 85, radio = 2.5, pose = "Disparar", retraso = 0.16, velocidad = 180, texto = "La única arma que pega de lejos" },
-			{ nombre = "Flecha perforante", icono = "🎯", forma = "linea", dano = 25, energia = 22, espera = 8, alcance = 80, radio = 3.5, pose = "Disparar", retraso = 0.32, efecto = "lento", duracion = 1.2, texto = "Atraviesa a todos los que estén en fila" },
+			{ nombre = "Flecha perforante", icono = "🎯", forma = "linea", dano = 25, energia = 22, espera = 8, alcance = 80, radio = 3.5, pose = "Perforar", retraso = 0.32, efecto = "lento", duracion = 1.2, texto = "Atraviesa a todos los que estén en fila" },
 			{ nombre = "Vuelo del halcón", icono = "🦅", forma = "embestida", dano = 20, energia = 18, espera = 7, alcance = 34, radio = 7, pose = "Salto", efecto = "empujar", texto = "Saltas con alas de oro y apartas a los rivales" },
 			{ nombre = "Lluvia de Ra", icono = "☀️", forma = "area", dano = 8, energia = 38, espera = 14, alcance = 75, radio = 15, pose = "Alzar", retraso = 0.6, golpes = 6, intervalo = 0.22, efecto = "quemar", duracion = 2, texto = "El sol dispara sus flechas donde apuntas" },
 		},
@@ -105,6 +111,7 @@ Habilidades.Familias = {
 	Guadana = {
 		nombre = "Guadaña del Olvido", corto = "Guadaña", icono = "🌘", tipo = "arma", origen = "escondida",
 		color = Color3.fromRGB(190, 90, 255), color2 = Color3.fromRGB(255, 70, 150),
+		despierta = { nombre = "Fuego de almas", color = Color3.fromRGB(64, 206, 244), color2 = Color3.fromRGB(130, 250, 240) },
 		tope = 8, forma = "Última Cosecha",
 		fuerteContra = "Arco", debilContra = "Alba",
 		habilidades = {
@@ -118,6 +125,7 @@ Habilidades.Familias = {
 	Dragon = {
 		nombre = "Katana del Dragón", corto = "Dragón", icono = "🐉", tipo = "arma", origen = "pase",
 		color = Color3.fromRGB(35, 225, 170), color2 = Color3.fromRGB(40, 130, 255),
+		despierta = { nombre = "Dragón de oro", color = Color3.fromRGB(255, 186, 56), color2 = Color3.fromRGB(240, 76, 30) },
 		tope = 6, forma = "Garra del Dragón Celeste",
 		habilidades = {
 			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 9, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
@@ -130,6 +138,7 @@ Habilidades.Familias = {
 	Fuego = {
 		nombre = "Reliquia de Fuego", corto = "Fuego", icono = "🔥", tipo = "poder",
 		color = Color3.fromRGB(255, 130, 30), color2 = Color3.fromRGB(255, 220, 80),
+		despierta = { nombre = "Fuego azul", color = Color3.fromRGB(60, 150, 255), color2 = Color3.fromRGB(160, 236, 255) },
 		tope = 8, forma = "Sol Enterrado",
 		fuerteContra = "Hielo", debilContra = "Sombra",
 		habilidades = {
@@ -144,6 +153,7 @@ Habilidades.Familias = {
 	Hielo = {
 		nombre = "Reliquia de Hielo", corto = "Hielo", icono = "❄️", tipo = "poder",
 		color = Color3.fromRGB(140, 225, 255), color2 = Color3.fromRGB(240, 252, 255),
+		despierta = { nombre = "Aurora", color = Color3.fromRGB(240, 146, 248), color2 = Color3.fromRGB(206, 250, 255) },
 		tope = 5, forma = "Invierno sin Fin",
 		fuerteContra = "Runas", debilContra = "Fuego",
 		habilidades = {
@@ -158,6 +168,7 @@ Habilidades.Familias = {
 	Rayo = {
 		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder",
 		color = Color3.fromRGB(125, 125, 255), color2 = Color3.fromRGB(255, 215, 120),
+		despierta = { nombre = "Rayo rojo", color = Color3.fromRGB(255, 84, 98), color2 = Color3.fromRGB(255, 214, 196) },
 		tope = 7, forma = "Juicio del Cielo",
 		fuerteContra = "Maldicion", debilContra = "Runas",
 		habilidades = {
@@ -172,6 +183,7 @@ Habilidades.Familias = {
 	Runas = {
 		nombre = "Reliquia del Guardián", corto = "Runas", icono = "🔶", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(255, 190, 70), color2 = Color3.fromRGB(255, 120, 30),
+		despierta = { nombre = "Turquesa", color = Color3.fromRGB(64, 232, 212), color2 = Color3.fromRGB(20, 166, 172) },
 		tope = 5, forma = "Corazón del Coloso",
 		fuerteContra = "Rayo", debilContra = "Hielo",
 		habilidades = {
@@ -186,6 +198,7 @@ Habilidades.Familias = {
 	Maldicion = {
 		nombre = "Reliquia del Faraón", corto = "Maldición", icono = "💀", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 235, 90), color2 = Color3.fromRGB(255, 210, 90),
+		despierta = { nombre = "Llama púrpura", color = Color3.fromRGB(178, 92, 255), color2 = Color3.fromRGB(255, 210, 90) },
 		tope = 6, forma = "Ira de las Arenas",
 		fuerteContra = "Sombra", debilContra = "Rayo",
 		habilidades = {
@@ -200,6 +213,7 @@ Habilidades.Familias = {
 	Sombra = {
 		nombre = "Reliquia del Eclipse", corto = "Eclipse", icono = "🌑", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(150, 60, 255), color2 = Color3.fromRGB(40, 10, 70),
+		despierta = { nombre = "Corona de sol", color = Color3.fromRGB(255, 156, 44), color2 = Color3.fromRGB(84, 26, 8) },
 		tope = 8, forma = "Eclipse Total",
 		fuerteContra = "Fuego", debilContra = "Maldicion",
 		habilidades = {
@@ -215,6 +229,7 @@ Habilidades.Familias = {
 	Cosmos = {
 		nombre = "Reliquia del Cosmos", corto = "Cosmos", icono = "🌌", tipo = "poder", origen = "pase",
 		color = Color3.fromRGB(90, 220, 255), color2 = Color3.fromRGB(255, 90, 220),
+		despierta = { nombre = "Supernova", color = Color3.fromRGB(255, 120, 92), color2 = Color3.fromRGB(255, 220, 120) },
 		tope = 6, forma = "Corazón de Galaxia",
 		habilidades = {
 			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
@@ -265,6 +280,24 @@ function Habilidades.con(h: Habilidad, rework: number, don: Don?): Habilidad
 		estos[rework] = x
 	end
 	return x
+end
+
+-- Desde qué rework un ataque entero se ve con el segundo color de su familia. Con el Rework I sólo lo lleva lo que se le suma.
+Habilidades.CAMBIA = 2
+function Habilidades.colores(familia: string, rework: number?): (Color3, Color3)
+	local f = Habilidades.Familias[familia]
+	if rework and rework >= Habilidades.CAMBIA then
+		return f.despierta.color, f.despierta.color2
+	end
+	return f.color, f.color2
+end
+-- Lo que se le nota al ataque `i` cuando despierta, para contarlo.
+function Habilidades.loNuevo(familia: string, i: number, rework: number): string
+	local color = Habilidades.Familias[familia].despierta.nombre
+	if rework < Habilidades.CAMBIA then
+		return `se le suma su segundo color, «{color}»`
+	end
+	return `va entero en «{color}» y remata {if i == 1 then "en el cuarto golpe seguido" else "al final"}`
 end
 
 -- Texto corto de ventajas para los menús.

@@ -75,6 +75,40 @@ local function estrellas(padre: Instance, x: number, y: number, cuantas: number)
 	end
 end
 
+-- Con qué revienta la reliquia de siempre y con qué en su segundo color. Las runas revientan como el Guardián.
+local function estallidos(e: string): { string }
+	return { if e == "Runas" then "EstGuardianEstalla" else `Est{e}Estalla`, `Est{e}2Estalla` }
+end
+-- Los tres pasos de un ataque, uno junto al otro y animados: normal, con los dos colores y todo en el segundo. Con marco, el que ya tienes.
+local PASOS = 66 -- lo menos que miden de alto
+local function pasosDeRework(l: Kit.Limpia, padre: Instance, e: string, rework: number, x: number, y: number, w: number, h: number)
+	local ancho = math.floor((w - 12) / 3)
+	local suyo, otro = table.unpack(estallidos(e))
+	for k, nombre in { "Normal", "Rework I", "Rework II" } do
+		local c = Kit.caja(padre, x + (k - 1) * (ancho + 6), y, ancho, h)
+		c.Name = "Paso" .. (k - 1)
+		Kit.pieza(c, "Hueco", 0, 0, ancho, h)
+		local lado = math.min(h - 20, ancho - 16)
+		local function revienta(que: string, tam: number, aparte: number, tarda: number?)
+			Kit.estampa(l, c, que, (ancho - tam) / 2 + aparte, 2 + (lado - tam) / 2, tam, tarda)
+		end
+		if k == 1 then
+			revienta(suyo, lado * 0.85, 0)
+		elseif k == 2 then
+			local aparte = math.min(lado * 0.42, (ancho - lado) / 2 - 4)
+			revienta(suyo, lado, -aparte)
+			revienta(otro, lado, aparte, 0.12)
+		else -- entero en el segundo y, por dentro, el de siempre
+			revienta(otro, lado, 0)
+			revienta(suyo, lado * 0.45, 0, 0.2)
+		end
+		if k - 1 == rework then
+			Kit.pieza(c, "TarjetaFilo", 0, 0, ancho, h, if rework > 0 then Habilidades.Familias[e].despierta.color else Kit.CLARO)
+		end
+		Kit.texto(c, nombre, 0, h - 20, ancho, 16, 14, if k - 1 == rework then Kit.BLANCO else Kit.TENUE, "centro")
+	end
+end
+
 -- La hoja de su camino: los 9 pasos, lo que gana con el siguiente, su don y lo que pide la forja.
 local function hojaEvolucion(ctx: Kit.Ctx, padre: Instance, e: string, sw: number, alto: number)
 	local fam, paso, nivel = Habilidades.Familias[e], Datos.reliquias[e], num("Rel" .. e)
@@ -233,7 +267,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			volver.Name = "Volver"
 			Kit.pieza(volver, "Volver", 13, 9)
 			Kit.icono(f, if i == 1 then e else e .. i, 72, 6, 64)
-			Kit.texto(f, hab.nombre, 140, 14, sw - 160 - rework * 18, 24, 22, fam.color)
+			Kit.texto(f, hab.nombre, 140, 14, sw - 160 - rework * 18, 24, 22, (Habilidades.colores(e, rework)))
 			estrellas(f, math.min(sw - 20 - rework * 18, 146 + (utf8.len(hab.nombre) or 10) * 9.5), 16, rework)
 			local arriba = Kit.texto(f, if listo then `¡Despertó! Así subió con el {paso.nombre}` elseif sig and paso then `Con el {paso.nombre} sube todo` elseif paso then "Despierto al máximo: así subió" else "",
 				140, 40, sw - 156, 18, 16, if listo then GANA else Kit.TENUE)
@@ -246,7 +280,9 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			local columnas = if sw >= 400 then 2 else 1
 			local ancho = (sw - 32 - (columnas - 1) * 6) / columnas
 			local filas = math.ceil(#antes / columnas)
-			local alto = math.min(50, math.floor((sh - 70 - 16 - 40) / filas))
+			-- los renglones se encogen un poco si así caben abajo los tres pasos del rework; si ni así, se queda sin ellos
+			local conPasos = math.floor((sh - 72 - 2 - 24 - PASOS - 12) / filas)
+			local alto = math.min(50, if paso and conPasos >= 44 then conPasos else math.floor((sh - 70 - 16 - 40) / filas))
 			for k, q in antes do
 				local z = luego[k]
 				local x, y = 16 + ((k - 1) % columnas) * (ancho + 6), 72 + ((k - 1) // columnas) * alto
@@ -269,7 +305,15 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			if paso then
 				local y = 72 + filas * alto + 2
 				Kit.pieza(f, "Estrella", 18, y + 1)
-				Kit.texto(f, `Además: {paso.texto}.`, 40, y, sw - 58, 34, 16, Kit.ORO, nil, true)
+				local queda = sh - y - 24 - 12
+				local caben = queda >= PASOS
+				local lado = if caben then 0 else math.clamp(sh - y - 12, 30, 64)
+				if caben then
+					pasosDeRework(l, f, e, rework, 16, y + 24, sw - 32, math.min(queda, 104))
+				else
+					Kit.estampa(l, f, estallidos(e)[2], sw - 14 - lado, y, lado)
+				end
+				Kit.texto(f, `Además {Habilidades.loNuevo(e, i, b)}.`, 40, y, sw - 58 - lado, if caben then 20 else 40, 16, Kit.ORO, nil, not caben)
 			end
 			return
 		end
@@ -378,6 +422,8 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			Kit.pieza(b, "Hueco", 0, 0, ancho, 52)
 			if puede then
 				Kit.pieza(b, "TarjetaFilo", 0, 0, ancho, 52, Kit.ORO)
+			elseif abierto and rework > 0 then
+				Kit.pieza(b, "TarjetaFilo", 0, 0, ancho, 52, fam.despierta.color)
 			end
 			Kit.icono(b, if i == 1 then e else e .. i, (ancho - 32) / 2, 2, 32, if abierto then nil else "apagado")
 			if not abierto then

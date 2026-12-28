@@ -14,7 +14,9 @@ local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
+local Ecos = require(script.Parent:WaitForChild("Ecos"))
 
 local parte, animar, sonido, sacudir = Dibujo.parte, Dibujo.animar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local BLOQUE, NEON = Enum.PartType.Block, Enum.Material.Neon
@@ -38,6 +40,7 @@ function Ataques.aviso(pos: Vector3, radio: number, t: number, color: Color3?)
 		x.p.Color, x.p.Transparency = c, 0.5
 	end
 	Vfx.colocar(fondo, en, Vector3.new(k, 0.3, k))
+	Vfx.avisa(pos, radio, t)
 	Dibujo.durante(t, function(f)
 		if f >= 1 then
 			Vfx.quita(fondo)
@@ -54,6 +57,7 @@ function Ataques.avisoLinea(pos: Vector3, dir: Vector3, largo: number, ancho: nu
 	local p = parte(BLOQUE, Vector3.new(ancho, 0.15, largo), cf, ROJO, NEON, 0.8)
 	animar(p, t, { Transparency = 0.45 })
 	Debris:AddItem(p, t)
+	Vfx.avisa(pos, ancho / 2, t, dir, largo)
 end
 
 -- ===== Lo que revienta =====
@@ -76,13 +80,15 @@ local function golpazo(pos: Vector3, radio: number, grande: boolean, c1: Color3,
 		sacudir(0.5, pos)
 	end
 end
-function Ataques.explosion(familia: string?, pos: Vector3, radio: number, grande: boolean)
-	local f = if familia then Habilidades.Familias[familia] else nil
-	local c1, c2 = if f then f.color else BLANCO, if f then f.color2 else BLANCO
-	local suyo = if familia then Poderes.de(familia) else nil
+function Ataques.explosion(familia: string?, pos: Vector3, radio: number, grande: boolean, rework: number?)
+	local c1, c2 = BLANCO, BLANCO
+	if familia and Habilidades.Familias[familia] then
+		c1, c2 = Habilidades.colores(familia, rework)
+	end
+	local suyo = if familia then Poderes.de(familia, rework) else nil
 	local revienta = suyo and suyo.explosion
 	if familia then
-		Poderes.preparar(familia)
+		Poderes.preparar(familia, rework)
 	end
 	Vfx.alumbra(pos + ARRIBA, radio * 3 + 8, c1, 4, 0.3)
 	if revienta then
@@ -90,24 +96,27 @@ function Ataques.explosion(familia: string?, pos: Vector3, radio: number, grande
 	else
 		golpazo(pos, radio, grande, c1, c2)
 	end
+	if suyo and familia and rework and rework > 0 then
+		Ecos.revienta(Estampas.eco(familia, rework >= Habilidades.CAMBIA), pos, radio, grande, rework)
+	end
 end
 
 -- ===== Los ataques =====
-local function colores(familia: string, rareza: number): (Color3, Color3)
-	local f = Habilidades.Familias[familia]
+local function colores(familia: string, rareza: number, rework: number?): (Color3, Color3)
+	local c1, c2 = Habilidades.colores(familia, rework)
 	-- de Mítico para arriba, su categoría cambia el color del efecto
 	local suya = Botin.de(familia, rareza)
-	return f.color, if suya.gema >= 5 then suya.color else f.color2
+	return c1, if suya.gema >= 5 then suya.color else c2
 end
 
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
 -- entonces se dibuja un poco adelante, para que no le caiga encima y se vea. `cual`: de qué ataque viene; después del más fuerte su
 -- figura ya salió, y no se vuelve a dibujar. `frente`: una embestida dejó atrás a quien venció; ése revienta y la figura sale aquí.
 -- `ajena`: lo lanzó otro (`quien`). En la pantalla de quien lo recibe, el que revienta es él y la figura sale detrás de quien ataca.
-function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?, frente: Vector3?, quien: Model?, ajena: boolean?)
-	local suyo = Poderes.de(familia)
+function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?, frente: Vector3?, quien: Model?, ajena: boolean?, rework: number?)
+	local suyo = Poderes.de(familia, rework)
 	if suyo then
-		local c1, c2 = colores(familia, rareza)
+		local c1, c2 = colores(familia, rareza, rework)
 		local suelo = Vfx.suelo(pos) + ARRIBA * 0.6
 		local alcanza = Config.Reliquia.RadioRemate
 		local de: Cine.DeOtro = { ajena = ajena, radio = alcanza, vale = if not ajena then 2 elseif Dibujo.ajeno(suelo, suelo, 2.5, 26, familia, suelo, alcanza) then 1 else 0 }
@@ -117,7 +126,9 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		local aqui = if frente then Vfx.suelo(frente) + ARRIBA * 0.6 elseif sobre then suelo + dir * 8 else suelo
 		local foro = Vfx.foro({ pos = pos, dir = dir, quien = quien, ajena = ajena }, aqui, 30, 10)
 		if frente or foro.ajeno then
-			task.spawn(Ataques.explosion, familia, pos, 7, false)
+			task.spawn(function()
+				Ataques.explosion(familia, pos, 7, false, rework)
+			end)
 		end
 		suyo.remate(if foro.ajeno then foro.pie + ARRIBA * 0.6 else aqui, c1, c2, foro.dir, cual == 4, de)
 		sacudir(0.9, suelo)
@@ -126,13 +137,14 @@ end
 
 -- `cerca`: es el golpe básico de un poder con su arma. `combo`: qué golpe seguido es (1 a 4).
 function Ataques.habilidad(familia: string, indice: number, rareza: number, pos: Vector3, dir: Vector3, punto: Vector3, largo: number, quien: Model?, rework: number, propio: boolean, cerca: boolean?, combo: number?)
-	local f, suyo = Habilidades.Familias[familia], Poderes.de(familia)
+	local f, suyo = Habilidades.Familias[familia], Poderes.de(familia, rework)
 	local fn = if suyo then (if cerca then suyo.cerca else suyo.ataques[indice]) else nil
 	if not f or not suyo or not fn then
 		return
 	end
+	Poderes.preparar(familia, rework)
 	local h = Botin.con(familia, if cerca and f.cerca then f.cerca else f.habilidades[indice], rareza, rework)
-	local color, color2 = colores(familia, rareza)
+	local color, color2 = colores(familia, rareza, rework)
 	local retraso = h.retraso or 0.1
 	if indice == 4 or (rework > 0 and indice > 1) then -- cámara de cine sólo para quien ataca
 		Cine.cargar(propio, color, retraso, indice == 4)
@@ -160,11 +172,17 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 		d.vale = if Dibujo.ajeno(pos, llega, dura, ancho, familia, if h.forma == "area" then punto else pos, h.radio) then 1 else 0
 	end
 	if rework > 0 and indice > 1 then -- despierta: su sello bajo los pies
-		Vfx.despierta(d, "FxSello" .. familia, h.forma ~= "embestida")
+		local suma = Estampas.eco(familia, rework >= Habilidades.CAMBIA)
+		Vfx.despierta(d, suma.nombre("Sello"), suma.brillo, "FxSello" .. familia, suma.luz, suma.vivo, h.forma ~= "embestida")
 	elseif rareza >= 5 and indice > 1 then
 		Vfx.piso("FxAro", pos, 1.5, 9, 0.45, color2, { brillo = 1.6 })
 	end
 	task.spawn(fn, d)
+	if rework > 0 then
+		task.spawn(function()
+			Ecos.ataque(Estampas.eco(familia, rework >= Habilidades.CAMBIA), familia, h, d, indice == 1)
+		end)
+	end
 	if fuerte then
 		task.delay(math.max(0, retraso - 0.03), suyo.cierre, d)
 	end
@@ -183,20 +201,24 @@ local function bola(p: BasePart, tam: number, c1: Color3, c2: Color3): Poderes.V
 end
 
 function Ataques.proyectil(id: number, familia: string, pos: Vector3, dir: Vector3, velocidad: number, alcance: number, tam: number, rework: number, combo: number, deEnemigo: boolean?)
-	local f, suyo = Habilidades.Familias[familia], Poderes.de(familia)
-	if not f then
+	local suyo = Poderes.de(familia, rework)
+	if not Habilidades.Familias[familia] then
 		return
 	end
-	Poderes.preparar(familia)
-	local base = parte(BLOQUE, Vector3.one * 0.2, CFrame.lookAt(pos, pos + dir), f.color, NEON, 1)
+	Poderes.preparar(familia, rework)
+	local c1, c2 = Habilidades.colores(familia, rework)
+	local base = parte(BLOQUE, Vector3.one * 0.2, CFrame.lookAt(pos, pos + dir), c1, NEON, 1)
 	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness = f.color, 14 + tam, 3
+	l.Color, l.Range, l.Brightness = c1, 14 + tam, 3
 	l.Parent = base
 	local forma = suyo and suyo.proyectil
 	local dibujo: Poderes.Vuelo = { mueve = function() end, acaba = function() end }
 	Vfx.talla = if deEnemigo then 0.55 else 1 -- viene hacia ti: del tamaño del de un jugador taparía la pantalla
 	Firme.hacer(function()
-		dibujo = if forma then forma(base, tam, rework, f.color, f.color2, combo) else bola(base, tam, f.color, f.color2)
+		dibujo = if forma then forma(base, tam, rework, c1, c2, combo) else bola(base, tam, c1, c2)
+		if suyo and rework > 0 then
+			dibujo = Ecos.vuela(Estampas.eco(familia, rework >= Habilidades.CAMBIA), familia, dibujo, base, tam, rework)
+		end
 	end)
 	Vfx.talla = 1
 	vuelos[id] = { cuerpo = base, va = Relieve.despega(pos), dir = dir, velocidad = velocidad, queda = alcance + 10, giro = 0, suyo = dibujo }

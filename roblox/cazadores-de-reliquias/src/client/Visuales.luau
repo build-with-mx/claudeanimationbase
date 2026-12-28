@@ -885,20 +885,26 @@ local function revisarMano(j: Player, personaje: Model)
 	end
 	local f = if familia then Habilidades.Familias[familia] else nil
 	if familia then
-		Poderes.preparar(familia)
+		-- los dibujos de su segundo color, sólo si anda cerca; si no, cuando ataque por aquí (ver Ataques): así un servidor lleno no pesa más
+		local cerca = j == yo or (mano.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < JEFE_LEJOS
+		Poderes.preparar(familia, if cerca then despierta else 0)
 	end
-	aura(personaje, if f and despierta >= 2 then f.color else nil)
+	local c1, c2 = Color3.new(1, 1, 1), Color3.new(1, 1, 1)
+	if familia then
+		c1, c2 = Habilidades.colores(familia, despierta)
+	end
+	aura(personaje, if f and despierta >= 2 then c1 else nil)
 	Animaciones.guardia(personaje, familia, f ~= nil and f.tipo == "poder")
 	if f and viejo then -- sacarla: destello y sonido
-		Vfx.estrella(mano.Position, 2.6, f.color, 0.22, 45)
+		Vfx.estrella(mano.Position, 2.6, c1, 0.22, 45)
 		if f.tipo == "arma" then
 			Dibujo.sonido("acero", mano.Position, 1.15, 0.7)
 		else
 			if modelo then
 				formar(modelo, mano, 0.35)
 			end
-			Vfx.chispas(mano.Position, Vector3.yAxis, 6, 16, 180, f.color2, f.color)
-			Vfx.junta(mano.Position, 5, 6, f.color, 0.25)
+			Vfx.chispas(mano.Position, Vector3.yAxis, 6, 16, 180, c2, c1)
+			Vfx.junta(mano.Position, 5, 6, c1, 0.25)
 			Dibujo.sonido("magia", mano.Position, 1.6, 0.45)
 		end
 	end

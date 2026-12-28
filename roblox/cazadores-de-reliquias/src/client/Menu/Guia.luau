@@ -109,6 +109,7 @@ function Guia.pintar(ctx: Kit.Ctx)
 		end
 		y += 6
 		parrafo(nil, "Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra.")
+		parrafo("Rework", "Despertar un ataque en la forja (Rework) le sube todo y le da el segundo color de su reliquia: con el Rework I se le suma al golpe; con el Rework II va entero en él y remata.")
 		parrafo(nil, `Desde el paso {Botin.DESPIERTA} recargan más rápido y despierta la mitad de su don. En la forma final, el don entero y +{math.floor((Botin.de("Espada", Botin.FINAL).dano - 1) * 100 + 0.5)}% de daño.`)
 		parrafo(nil, "En la zona roja, categoría, nivel y atributos suman la mitad: manda la habilidad.")
 		titulo("Todo lo que existe")

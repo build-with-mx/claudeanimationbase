@@ -69,6 +69,7 @@ export type Golpe = {
 	empuja: number?, -- con qué velocidad empuja o jala, si no es la de siempre (dura 0.2 s)
 	frena: number?, -- segundos que deja más lento, además de su efecto (golpes seguidos)
 	fuerte: boolean?, -- es el cuarto golpe seguido: se dibuja más grande
+	rework: number?, -- el del ataque: de qué color revienta sobre quien lo recibe
 }
 
 local Combate = {}
@@ -412,7 +413,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
 		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte, radio = b.radio,
-		de = if a and a.jugador then a.jugador.UserId else nil,
+		de = if a and a.jugador then a.jugador.UserId else nil, rework = golpe.rework,
 	})
 	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
 	return dano
@@ -536,6 +537,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	local dano = h.dano * (if fuerte then C.Dano else 1)
 	local golpe: Golpe = {
 		familia = familia, rareza = rareza, fuerza = fuerza, efecto = h.efecto, duracion = h.duracion, roba = h.roba, direccion = direccion,
+		rework = if rework > 0 then rework else nil,
 	}
 	if fuerte then
 		golpe.fuerte = true

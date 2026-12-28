@@ -74,4 +74,18 @@ function Letra.quepa(l: TextLabel, w: number, h: number)
 	l:GetPropertyChangedSignal("Text"):Connect(ajustar)
 end
 
+-- Lo que mide de ancho su texto a ese tamaño. En `dos` renglones, partido por donde quedan más parejos: con un ancho cualquiera, la última
+-- palabra se queda sola abajo y la caja sale más grande de lo que hace falta.
+function Letra.ancho(l: TextLabel, tam: number, dos: boolean): number
+	local puntos = math.max(math.ceil(tam - Letra.mas()), 1)
+	local function mide(t: string): number
+		return TextService:GetTextSize(t, puntos, l.Font, Vector2.new(GRANDE, GRANDE)).X
+	end
+	local palabras, ancho = string.split(l.Text, " "), mide(l.Text)
+	for i = 1, if dos then #palabras - 1 else 0 do
+		ancho = math.min(ancho, math.max(mide(table.concat(palabras, " ", 1, i)), mide(table.concat(palabras, " ", i + 1))))
+	end
+	return ancho
+end
+
 return Letra

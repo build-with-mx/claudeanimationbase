@@ -17,6 +17,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
+local Letra = require(script.Parent:WaitForChild("Letra"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
 
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
@@ -97,9 +98,8 @@ local puesto = { x = 0, y = 10, alto = 40, letra = 20, tope = 440, medio = true,
 local MISION_DURA, MISION_NOVATO = 7, 3 -- segundos a la vista; hasta qué nivel se queda siempre
 local misionHasta, misionAbierta = 0, true
 local function doblarMision(tarda: number)
-	local largo = utf8.len(misionTxt.Text) or 0
-	local texto1 = largo * puesto.letra * 0.34 -- lo que mide en un renglón
-	local ancho = math.min(puesto.tope - puesto.alto - 12, if puesto.guarda and largo > 26 then texto1 * 0.6 else texto1) -- en celular, dos renglones cortos
+	local dos = puesto.guarda and (utf8.len(misionTxt.Text) or 0) > 26 -- en celular, dos renglones cortos
+	local ancho = math.min(puesto.tope - puesto.alto - 12, Letra.ancho(misionTxt, puesto.letra, dos) * 1.03 + 2)
 	misionAbierta = not puesto.guarda or os.clock() < misionHasta or num("Nivel") < MISION_NOVATO
 	local lado = puesto.alto * 0.72
 	misionDibujo.Size, misionDibujo.Position = UDim2.fromOffset(lado, lado), UDim2.fromOffset((puesto.alto - lado) / 2, (puesto.alto - lado) / 2)
@@ -216,6 +216,7 @@ local function juntar(a: Anuncio, antes: Anuncio)
 		a.sub = a.sub or antes.sub
 	end
 	a.claro = a.claro or antes.claro
+	a.urge = a.urge or antes.urge -- lo urgente no pierde su lugar porque le llegue su «+60 monedas»
 end
 function Interfaz.anunciar(a: Anuncio)
 	local ahora = visto
@@ -244,6 +245,21 @@ function Interfaz.anunciar(a: Anuncio)
 	table.insert(fila, if a.urge then 1 else #fila + 1, a)
 	task.spawn(pasar)
 end
+-- «¡Nivel 17! 7 puntos por repartir», «Venciste a Beto · +120 monedas», «Refugio (zona segura)»: lo primero es el título y lo demás va abajo.
+local function partir(t: string): (string, string?)
+	local parte: number, sigue: number = #t, #t
+	for _, q in { { " · ", 0 }, { "! ", 1 }, { ": ", 0 }, { " (", 0 } } :: { { any } } do
+		local a, b = string.find(t, q[1], 1, true)
+		if a and b and a < parte then
+			parte, sigue = a - 1 + q[2], b + 1
+		end
+	end
+	if sigue >= #t then
+		return t, nil
+	end
+	local detalle = string.gsub(string.sub(t, sigue), "^([^(]*)%)$", "%1") -- lo que iba entre paréntesis
+	return string.sub(t, 1, parte), string.upper(string.sub(detalle, 1, 1)) .. string.sub(detalle, 2)
+end
 -- Un texto del servidor. Los «no se puede» pasan primero, duran poco y tarde ya no se entienden.
 Interfaz.desvio = nil :: ((t: string, tipo: string) -> boolean)? -- con el menú abierto, él enseña los avisos cortos
 function Interfaz.avisar(t: string, tipo: string, grupo: string?)
@@ -253,23 +269,16 @@ function Interfaz.avisar(t: string, tipo: string, grupo: string?)
 	end
 	local mal = tipo == "mal"
 	local largo = (utf8.len(t) or 0) > 46
-	-- «¡Nivel 17! 7 puntos por repartir», «Venciste a Beto · +120 monedas»: lo primero es el título y lo demás va abajo
-	local parte: number, sigue: number = #t, #t
-	for _, q in { { " · ", 0 }, { "! ", 1 }, { ": ", 0 }, { " (", 0 } } :: { { any } } do
-		local a, b = string.find(t, q[1], 1, true)
-		if a and b and a < parte then
-			parte, sigue = a - 1 + q[2], b + 1
-		end
-	end
-	local detalle = string.gsub(string.sub(t, sigue), "^([^(]*)%)$", "%1") -- lo que iba entre paréntesis
+	local titulo, sub = partir(t)
 	Interfaz.anunciar({
-		titulo = string.sub(t, 1, parte), sub = if sigue < #t then string.upper(string.sub(detalle, 1, 1)) .. string.sub(detalle, 2) else nil, color = COLORES[tipo] or COLORES.bien, dura = if mal then 1.6 elseif largo then 3 else 2.1,
+		titulo = titulo, sub = sub, color = COLORES[tipo] or COLORES.bien, dura = if mal then 1.6 elseif largo then 3 else 2.1,
 		grupo = grupo, urge = mal, fugaz = mal, caduca = if mal then os.clock() + 2 else nil,
 	})
 end
--- Al entrar a un lugar: con la cara de su jefe, o el mapa si no hay peligro.
+-- Al entrar a un lugar: con la cara de su jefe, o el mapa si no hay peligro. Lo de la zona roja no espera a nadie: es lo que hay que saber.
 function Interfaz.zona(z: Config.Zona, peligro: boolean)
-	local icono, titulo = if peligro then "Pelea" else "Secretos", z.nombre
+	local icono = if peligro then "Pelea" else "Secretos"
+	local titulo, sub = partir(z.nombre)
 	if Iconos.lamina() then
 		titulo = string.match(titulo, "^%S+%s+(.+)$") or titulo -- sin su emoji
 	end
@@ -279,7 +288,10 @@ function Interfaz.zona(z: Config.Zona, peligro: boolean)
 			icono = tipo
 		end
 	end
-	Interfaz.anunciar({ titulo = titulo, icono = icono, color = if peligro then COLORES.mal else ORO, dura = 1.7, grupo = "zona", caduca = os.clock() + 5 })
+	Interfaz.anunciar({
+		titulo = titulo, sub = sub, icono = icono, color = if peligro then COLORES.mal else ORO, dura = if sub then 2.4 else 1.7,
+		grupo = "zona", caduca = os.clock() + 5, urge = z == Config.ZonaRoja, claro = true,
+	})
 end
 
 -- Sin energía no hay letrero: parpadea su barra.
@@ -834,9 +846,14 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		Piezas.tenue(r.icono, if h == nil or cerrada or e < h.energia then 0.55 else 0)
 		rotular(r, if cerrada and f and rareza > 0 then `Nv {Config.nivelQuePide(rareza, k, 0)}` else letras[i])
 		r.mando.Visible = not cerrada
-		r.medalla.plato(if f and not cerrada then f.color2:Lerp(f.color, 0.3):Lerp(FONDO, 0.45) else PANEL, if cerrada then 0.35 else 0.05)
+		-- despierto se le nota en el botón: con el Rework I, el aro en su segundo color; con el II, el botón entero
+		local c1, c2 = GRIS, GRIS
+		if familia then
+			c1, c2 = Habilidades.colores(familia, rework)
+		end
+		r.medalla.plato(if f and not cerrada then c2:Lerp(c1, 0.3):Lerp(FONDO, 0.45) else PANEL, if cerrada then 0.35 else 0.05)
 		local luz = if r == brilla then 0.5 + 0.5 * math.sin(ahora * 7) else 0
-		r.medalla.aro((if cerrada or not f then GRIS elseif rework > 0 then BLANCO:Lerp(f.color, 0.55) else f.color):Lerp(BLANCO, luz), rework)
+		r.medalla.aro((if cerrada or not f then GRIS elseif rework > 0 then f.despierta.color else f.color):Lerp(BLANCO, luz), rework)
 	end
 	local _, parte = falta("Esquivar")
 	enfriar(esquiva, parte)

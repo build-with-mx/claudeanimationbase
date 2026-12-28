@@ -478,6 +478,9 @@ M.lanzarEn(gus, function()
 	M.servicios.ReplicatedStorage.Remotos.Botin.OnClientEvent:Connect(function(clave)
 		if string.find(clave, "^runa|") then tarjetas += 1 end
 	end)
+	M.servicios.ReplicatedStorage.Remotos.Aviso.OnClientEvent:Connect(function(t)
+		if string.find(t, "consiguió", 1, true) then table.insert(oidos, "a sí mismo: " .. t) end
+	end)
 end)
 local niveles = {}
 for _ = 1, 6 do
@@ -489,7 +492,7 @@ visto = leer({ gus }, 10, function(v)
 end)
 revisar("Repetida sube un nivel, de I a V, y ahí se queda", table.concat(niveles) == "123455" and tarjetas == 5, table.concat(niveles))
 revisar("Sale su tarjeta grande", visto[gus]["🪨 Runa de Roca I"] and contiene(visto[gus], "+10% de vida"))
-revisar("A todos se les avisa sólo la primera vez", #oidos == 1 and oidos[1] == "🪨 Beto consiguió la Runa de Roca", table.concat(oidos, " / "))
+revisar("A los demás se les avisa, y sólo la primera vez", #oidos == 1 and oidos[1] == "🪨 Beto consiguió la Runa de Roca", table.concat(oidos, " / "))
 M.salir(eva)
 revisar("En V ya no entra al sorteo", Botin.tiradas("JefePiedra", 2, 0, 50, 5, false).runa == 0)
 enServidor(function() for _ = 1, 30 do J.premioJefe(gus, "JefePiedra") end end)

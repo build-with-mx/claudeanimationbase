@@ -132,6 +132,11 @@ def main() -> None:
                 fotos = [x[4:] for x in r.stdout.splitlines() if x.startswith("FOTO")]
                 (destino / f"{p.stem}.json").write_text("[" + ",\n".join(fotos) + "]", "utf-8")
                 r.stdout = "\n".join(x for x in r.stdout.splitlines() if not x.startswith("FOTO")) + f"\n{len(fotos)} cuadros"
+            # los errores del juego sólo se enseñan si la prueba se cayó antes de contarlos
+            errores = [x for x in r.stdout.splitlines() if x.startswith("ERROR DEL JUEGO")]
+            r.stdout = "\n".join(x for x in r.stdout.splitlines() if not x.startswith("ERROR DEL JUEGO")) + "\n"
+            if r.returncode or "LISTO" not in r.stdout:
+                r.stderr += "\n".join(errores[:5])
             return nombre, r.returncode == 0 and "FALLA" not in r.stdout and "LISTO" in r.stdout, r.stdout + r.stderr
 
         mal = 0

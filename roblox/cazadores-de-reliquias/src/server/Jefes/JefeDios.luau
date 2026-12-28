@@ -559,7 +559,7 @@ local function saeta(m: Enemigo, color: string)
 	end
 end
 local function saetas(m: Enemigo)
-	local t = 0
+	local t = -(m.respiro or 0)
 	mientras(m, function(dt)
 		t += if tregua(m) then 0 else dt
 		if t >= CADA_SAETA then

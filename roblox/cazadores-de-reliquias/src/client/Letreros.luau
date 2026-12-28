@@ -187,10 +187,17 @@ ProximityPromptService.PromptHidden:Connect(function(p)
 	end
 end)
 -- Con el menú abierto o en una escena no hay letreros: se esconden con el resto de la pantalla de juego.
+local callados = 0 -- hasta cuándo
 local function seguir()
-	ProximityPromptService.Enabled = Interfaz.gui.Enabled
+	ProximityPromptService.Enabled = Interfaz.gui.Enabled and os.clock() >= callados
 end
 Interfaz.gui:GetPropertyChangedSignal("Enabled"):Connect(seguir)
 seguir()
+-- Por un rato, ninguno: en la forja, que se vea cómo despierta tu reliquia.
+function Letreros.callar(segundos: number)
+	callados = os.clock() + segundos
+	seguir()
+	task.delay(segundos + 0.05, seguir)
+end
 
 return Letreros

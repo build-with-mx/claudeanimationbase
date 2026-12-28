@@ -42,6 +42,31 @@ if parte == nil or parte == "piezas" then
 	end
 	revisar("Cada botón de ataque lleva su medallón pintado", medallones >= 4 and #sinPintar == 0, `{medallones} botones; {table.concat(sinPintar, ", ")}`)
 
+	-- la misión, en dos renglones parejos y sin que le sobre caja: así tapa lo menos posible
+	local placa = gui:FindFirstChild("Mision", true)
+	local letrero = placa:FindFirstChildOfClass("TextLabel")
+	local disparejas, masAncha = {}, 0
+	local e = J.estado(j)
+	local antes = e.partida.mision
+	for i, m in M.modulo("ReplicatedStorage/Compartido/Config").Misiones do
+		e.partida.mision, e.partida.avance = i, 0
+		M.lanzarEn("servidor", function() J.publicar(e) end)
+		M.avanzar(0.4)
+		local tam, ancho = letrero:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize, letrero.Size.X.Offset
+		local renglones = { "" }
+		for _, q in string.split(letrero.Text, " ") do
+			local va = renglones[#renglones] .. (if renglones[#renglones] == "" then "" else " ") .. q
+			if M.ancho(va, M.Enum.Font.Oswald, tam) <= ancho then renglones[#renglones] = va else table.insert(renglones, q) end
+		end
+		local menos, mas = math.huge, 0
+		for _, q in renglones do menos, mas = math.min(menos, M.ancho(q, M.Enum.Font.Oswald, tam)), math.max(mas, M.ancho(q, M.Enum.Font.Oswald, tam)) end
+		masAncha = math.max(masAncha, placa.Size.X.Offset)
+		if #renglones > 2 or menos < mas * 0.5 or ancho > mas * 1.12 + 6 then table.insert(disparejas, `{m.id}: {table.concat(renglones, " / ")}`) end
+	end
+	revisar("La misión queda en dos renglones parejos y su placa no es más grande de lo que hace falta", #disparejas == 0 and letrero.Text ~= "", `la más ancha mide {math.round(masAncha)} de 1100; {table.concat(disparejas, "; ")}`)
+	e.partida.mision = antes
+	M.lanzarEn("servidor", function() J.publicar(e) end)
+
 	-- avisos: lo primero es el título y el detalle va abajo; el título en pixeles y las frases en la de leer
 	local function cartel(t, tipo, grupo)
 		M.avanzar(4)

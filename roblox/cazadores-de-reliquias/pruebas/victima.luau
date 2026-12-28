@@ -133,7 +133,7 @@ if D.parte ~= "gigantes" then
 	for n, j in { Ana = ana, Beto = beto } do
 		M.lanzarEn(j, function()
 			local P = M.modulo(`Players/{n}/PlayerScripts/Poderes`)
-			local x = P.de("Espada")
+			local x = P.de("Espada", 2) -- el de su segundo color, que es el que sale
 			local suyo = x.remate
 			x.remate = function(p, c1, c2, dir, ya)
 				vio[n] = p

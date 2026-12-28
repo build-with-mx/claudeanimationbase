@@ -9,6 +9,7 @@ local Consejero = {}
 export type Pelea = {
 	nivel: number, suyo: number?, -- tu nivel y el de quien te venció (nil: no se sabe quién fue)
 	jugador: boolean, jefe: string?, -- si fue otro jugador, o qué jefe (con ninguno de los dos, un enemigo chico)
+	queda: number?, -- cuánto le quedaba al jefe de su vida (0 a 1)
 	dura: number, fuertes: number, esquivas: number, bebidas: number, -- cuántos segundos duró y qué hiciste en ella
 	abiertos: number, pociones: number, puntos: number, -- ataques fuertes que ya abriste, pociones de vida que traías y puntos sin repartir
 	pierde: string?, mejor: string?, -- la reliquia con que pegabas, si la suya le gana, y la otra que traías, si a ésa no

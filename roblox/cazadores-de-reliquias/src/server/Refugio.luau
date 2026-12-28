@@ -72,8 +72,8 @@ local function mejorar(j: Player, familia: unknown, que: unknown, visto: unknown
 	p.reworks[familia][que] = rework + 1
 	Jugadores.publicar(e)
 	Jugadores.rotular(e, familia)
-	Jugadores.aviso(j, `🌟 ¡{h.nombre} despertó! {r.nombre}: subieron todos sus atributos`, "nivel")
-	Combate.efecto("despertar", pos, { quien = j.UserId, pos = pos, familia = familia })
+	Jugadores.aviso(j, `🌟 ¡{h.nombre} despertó! {r.nombre}: sube todo y {if rework + 1 < Habilidades.CAMBIA then "se le suma" else "va entero en"} «{Habilidades.Familias[familia].despierta.nombre}»`, "nivel")
+	Combate.efecto("despertar", pos, { quien = j.UserId, pos = pos, familia = familia, rework = rework + 1 })
 	Jugadores.mision(j, "rework")
 end
 
@@ -119,7 +119,7 @@ local function evolucionar(j: Player, familia: unknown, visto: unknown)
 	else
 		Jugadores.aviso(j, `💎 ¡{f.nombre} evolucionó! Ahora es {suya.nombre}`, "nivel")
 	end
-	Combate.efecto("evoluciona", pos, { quien = j.UserId, pos = pos, familia = familia, rareza = paso + 1 })
+	Combate.efecto("evoluciona", pos, { quien = j.UserId, pos = pos, familia = familia, rareza = paso + 1, despierta = Config.despertar(table.concat(p.reworks[familia])) })
 end
 
 local function comprar(j: Player, que: unknown)

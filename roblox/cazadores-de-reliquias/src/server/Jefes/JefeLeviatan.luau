@@ -368,7 +368,7 @@ end
 -- Con él tendido se calma: ese rato es el premio.
 local EMPUJA, HIERVE, GEISER = 2, 1.1, 5 -- cada cuánto; cuánto hierve antes; medio lado
 local function haceAgua(m: Enemigo)
-	local t = 0
+	local t = -(m.respiro or 0)
 	mientras(m, function(dt)
 		t += if (m.entidad.abierto or 0) > os.clock() or (m.entidad.invulnerable or 0) > os.clock() then 0 else dt
 		if t >= EMPUJA then

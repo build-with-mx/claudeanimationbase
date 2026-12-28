@@ -548,19 +548,19 @@ end
 -- Lo que flota sobre la palma izquierda: la reliquia del poder. Devuelve los cristales que giran a su alrededor (con rework).
 local PALMA = P(0, -0.55, -1.05)
 local function orbe(m: Model, palma: BasePart, familia: string, brillo: Color3, despierta: number): { Satelite }
-	local f = Habilidades.Familias[familia]
+	local c1, c2 = Habilidades.colores(familia, despierta)
 	local t = 0.68 + despierta * 0.14
 	local _, pon = taller(palma, "EnMano", PALMA, 1, m)
 	local satelites: { Satelite } = {}
-	local gema, partes = esculpida(m, palma, PALMA, "Gema" .. familia, 0.84 + despierta * 0.12, f.color, brillo)
+	local gema, partes = esculpida(m, palma, PALMA, "Gema" .. familia, 0.84 + despierta * 0.12, c1, brillo)
 	for _, x in partes do
 		table.insert(satelites, { w = x.w, radio = 0, fase = 0, centro = PALMA, base = x.base })
 	end
-	local bola: BasePart = gema or (PODERES[familia] or poderNormal)(pon, f.color, f.color2, t)
+	local bola: BasePart = gema or (PODERES[familia] or poderNormal)(pon, c1, c2, t)
 	local llama = familia == "Fuego" or familia == "Maldicion"
-	chispas(bola, f.color, f.color2, if llama then 0.8 else 0.5, 10 + despierta * 5, if llama then LLAMA else nil)
+	chispas(bola, c1, c2, if llama then 0.8 else 0.5, 10 + despierta * 5, if llama then LLAMA else nil)
 	for i = 1, despierta * 3 do
-		local _, w = pon(V(0.2, 0.2, 0.2) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then f.color else brillo)
+		local _, w = pon(V(0.2, 0.2, 0.2) * (1 + despierta * 0.2), P(0, 0, 0), if i % 2 == 0 then c1 else brillo)
 		table.insert(satelites, { w = w, radio = 0.95 + despierta * 0.2, fase = i / (despierta * 3) * math.pi * 2, centro = PALMA })
 	end
 	return satelites
@@ -573,21 +573,22 @@ local AURAS: { [number]: string } = { [4] = "FxEstrellitas", [5] = "FxCuadritos"
 function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite })
 	local f = Habilidades.Familias[familia]
 	local r = Botin.de(familia, rareza)
-	local brillo = if rareza >= 2 then r.color else f.color2
+	local c1, c2 = Habilidades.colores(familia, despierta)
+	local brillo = if rareza >= 2 then r.color else c2
 	local m, pon = taller(base, "EnMano", origen, 1)
 	local crece = 1 + math.max(0, despierta - 1) * 0.08
-	local hecha = esculpida(m, base, origen, familia, crece, f.color, brillo)
+	local hecha = esculpida(m, base, origen, familia, crece, c1, brillo)
 	if hecha and despierta >= 1 then -- alas, púas y runas que le salen al despertar
-		esculpida(m, base, origen, familia .. "Despierta", crece, f.color, brillo)
+		esculpida(m, base, origen, familia .. "Despierta", crece, c1, brillo)
 	end
-	local punta: BasePart = hecha or (ARMAS[familia] or CONJUROS[familia])(pon, f.color, f.color2, brillo, despierta)
+	local punta: BasePart = hecha or (ARMAS[familia] or CONJUROS[familia])(pon, c1, c2, brillo, despierta)
 	local satelites = if f.tipo == "poder" and palma then orbe(m, palma, familia, brillo, despierta) else {}
 	if f.tipo == "poder" then -- es energía: siempre suelta algo
 		local llama = familia == "Fuego" or familia == "Maldicion"
-		chispas(punta, f.color, f.color2, if llama then 0.9 else 0.45, if llama then 14 else 9, if llama then LLAMA else nil)
+		chispas(punta, c1, c2, if llama then 0.9 else 0.45, if llama then 14 else 9, if llama then LLAMA else nil)
 	end
 	if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
-		chispas(punta, f.color, brillo, 1.5, 26, LLAMA)
+		chispas(punta, c1, brillo, 1.5, 26, LLAMA)
 	end
 	if rareza >= 4 then -- desde Legendario, aura del color de su categoría: crece con cada paso
 		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if r.gema == 8 then LLAMA else nil)
@@ -596,7 +597,7 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 		chispas(punta, r.color, Color3.new(1, 1, 1), 1.1, 9, AURAS[f.tope])
 	end
 	if rareza >= 4 or despierta >= 1 then
-		luzEnPunta(punta, if despierta >= 1 then f.color else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)
+		luzEnPunta(punta, if despierta >= 1 then c1 else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)
 	end
 	return m, satelites
 end

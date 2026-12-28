@@ -262,8 +262,10 @@ end
 local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	local hay, peleadores = false, 0
 	local dormia = next(m.vistos) == nil
-	if Cortinas.vigilar(m, dt) then -- se acaba de cerrar su entrada: ahora sí empieza la pelea
+	local cerro, estrena = Cortinas.vigilar(m, dt)
+	if cerro then -- se acaba de cerrar su entrada: ahora sí empieza la pelea
 		m.ocupado = math.max(m.ocupado, ahora + Config.Cortina.Alerta + 0.3)
+		m.respiro = if estrena then Config.Cortina.Respiro else 0
 		m.despierta = if dormia or m.despierta then ahora + Config.Cortina.Alerta else nil -- si el primero cayó antes de despertarlo, le toca al que sigue
 	end
 	local cerrada = Cortinas.cerrada(m.tipo)
@@ -296,6 +298,8 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		if alerta then
 			alerta(m, ahora)
 		end
+		m.ocupado += m.respiro or 0
+		m.respiro = 0
 	end
 	-- Cada persona más que pelea (ya le pegó y sigue aquí) le da vida; si se va, la pierde. La fracción que le queda no cambia.
 	if hay then

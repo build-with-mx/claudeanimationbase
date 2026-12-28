@@ -85,8 +85,9 @@ local TIRAS: { [string]: Enum.ParticleFlipbookMode } = { Llama = CICLO, LlamaTin
 	FxRoca = CICLO, FxGlifos = CICLO, FxCuadritos = CICLO, FxGeiser = UNA,
 }
 -- Las estampas `Est<Familia><Qué>` son a todo color: se pintan en grande y tapan lo de atrás (client/Vfx, `Vfx.dibujo`).
+-- Las del segundo color (EstFuego2Estalla) son la misma hoja vuelta a pintar: miden igual que la de siempre.
 function Imagenes.estampa(nombre: string): { lado: number, ciclo: boolean }?
-	return Hojas[nombre]
+	return Hojas[nombre] or Hojas[(string.gsub(nombre, "^(Est%a+)2(%u)", "%1%2"))]
 end
 local function copo(nombre: string): boolean -- las que se sueltan de a muchas
 	return string.sub(nombre, 1, 3) == "Est" and (string.match(nombre, "Bocanada$") or string.match(nombre, "Estela$")) ~= nil

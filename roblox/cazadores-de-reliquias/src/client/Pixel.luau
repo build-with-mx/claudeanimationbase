@@ -619,6 +619,7 @@ function Pixel.aviso(centro: Vector3, medio: number, dura: number, giro: number?
 	local base = CFrame.new(centro.X, PISO, centro.Z) * A(0, giro or 0, 0)
 	local c = if tono then Pixel.tono(tono) else nil
 	local lleno, orilla = if c then c[3] else ROJO, if c then c[1] else CLARO
+	local avisa = Vfx.avisa(centro, medio * 1.2, dura)
 	local fondo = Dibujo.parte(BLOQUE, V(medio * 2, 0.1, medio * 2), base, lleno, NEON, if c then 0.6 else 0.78)
 	local crece = Dibujo.parte(BLOQUE, V(1, 0.14, 1), base, lleno, NEON, if c then 0.25 else 0.5)
 	local esquinas: { Part } = {}
@@ -654,8 +655,10 @@ function Pixel.aviso(centro: Vector3, medio: number, dura: number, giro: number?
 	return function(otro: Vector3?) -- moverlo (sigue a alguien) o quitarlo
 		if otro then
 			base = CFrame.new(otro.X, PISO, otro.Z) * A(0, giro or 0, 0)
+			avisa.pos = otro
 		else
 			fin = true
+			avisa.hasta = 0
 		end
 	end
 end
@@ -757,7 +760,7 @@ local function reguero(f: Formas.Forma, dura: number, colores: Colores): () -> (
 		fin = true
 	end
 end
-function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
+local function zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 	local colores = if tono then Pixel.tono(tono) else Pixel.PELIGRO
 	local fuego = luzDe(colores).llamas ~= nil
 	if fuego and f.tipo == "carril" and not f.huecos then
@@ -855,6 +858,16 @@ function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
 	end)
 	return function()
 		fin = true
+	end
+end
+function Pixel.zona(f: Formas.Forma, dura: number, tono: string?): () -> ()
+	local franja = f.tipo == "carril" or f.tipo == "sierpe"
+	local alcance = if franja then (f.ancho or 8) / 2 + (if f.tipo == "sierpe" then f.onda or 12 else 0) else Formas.alcance(f)
+	local avisa = Vfx.avisa(f.pos, alcance, dura, if franja then f.dir or V(0, 0, -1) else nil, f.largo or 20)
+	local quita = zona(f, dura, tono)
+	return function()
+		avisa.hasta = 0
+		quita()
 	end
 end
 

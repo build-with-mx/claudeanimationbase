@@ -671,7 +671,9 @@ function Jugadores.darRuna(j: Player, jefe: string)
 	end
 	if nivel == 1 then
 		for _, otro in Players:GetPlayers() do
-			Jugadores.aviso(otro, `{info.icono} {j.DisplayName} consiguió la {info.nombre}`, "nivel")
+			if otro ~= j then -- a quien la consiguió ya se lo dice su tarjeta
+				Jugadores.aviso(otro, `{info.icono} {j.DisplayName} consiguió la {info.nombre}`, "nivel")
+			end
 		end
 	end
 end
@@ -1439,7 +1441,13 @@ local function ticRapido(e: Estado, dt: number)
 		publicar(e)
 		if roja and not e.sabeRoja then
 			e.sabeRoja = true
-			Jugadores.aviso(e.jugador, "☠️ Aquí tus atributos, nivel y categoría cuentan la mitad: manda la habilidad", "nivel")
+			task.delay(2.2, function() -- primero, que lea dónde se metió
+				if e.enRoja then
+					Jugadores.aviso(e.jugador, "☠️ Aquí tus atributos, nivel y categoría cuentan la mitad: manda la habilidad", "nivel")
+				else
+					e.sabeRoja = false -- ya se había salido: la próxima
+				end
+			end)
 		end
 	end
 	local quieto = ahora < ent.aturdido or ahora < e.quieto
