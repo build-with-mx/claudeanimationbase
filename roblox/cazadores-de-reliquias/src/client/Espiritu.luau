@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Cliente = script.Parent
 local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
+local Encargos = require(Cliente:WaitForChild("Encargos"))
 local Jefes = require(Cliente:WaitForChild("Jefes"))
 local Marioneta = require(Cliente:WaitForChild("Marioneta"))
 local Paisaje = require(Cliente:WaitForChild("Paisaje"))
@@ -261,8 +262,10 @@ function Espiritu.pide(tipo: string)
 	task.spawn(function()
 		local m = Paisaje.recibir(tipo)
 		if m then
-			pcall(function()
-				ContentProvider:PreloadAsync({ m })
+			Encargos.pide(Encargos.MUSICA, function() -- pesa mucho y sólo sale en el ataque más fuerte
+				pcall(function()
+					ContentProvider:PreloadAsync({ m })
+				end)
 			end)
 		end
 	end)

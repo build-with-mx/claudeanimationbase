@@ -101,7 +101,7 @@ local function orillas(poner: Terreno.Poner, luego: Terreno.Luego)
 						local ladeo = CFrame.new(0, -0.28 - n % 3 * 0.02, -1.9) -- la espalda, recta, contra la losa
 						luego(function()
 							poner("OrillaLosa", cf * ladeo, V(ancho / 8 * (if n % 2 == 0 then 1 else 0.98), 1, 1), nil, nil, true)
-						end)
+						end, cf.X, cf.Z)
 						de, queda, n = de + ancho, queda - ancho, n + 1
 					end
 				end
@@ -134,7 +134,7 @@ local function pasto(planta: Planta, luego: Terreno.Luego, plano: Aldea.Plano, c
 				cual = if junto and suerte < 0.45 then "Trebol" elseif flor and suerte < 0.6 then flor elseif suerte > 0.965 then "MataA" else cual
 				luego(function()
 					planta(cual, x, z, tam)
-				end)
+				end, x, z)
 			end
 		end
 	end
@@ -150,7 +150,7 @@ local function siembra(kit: string, planta: Planta, luego: Terreno.Luego)
 					local dx, dz, tam = azar:NextNumber(-0.4, 0.4), azar:NextNumber(-0.25, 0.25), azar:NextNumber(0.85, 1.15)
 					luego(function()
 						planta(c.que, x + dx, z + dz, tam)
-					end)
+					end, x, z)
 				end
 			end
 		end
@@ -174,7 +174,7 @@ local function matas(kit: string, poner: Terreno.Poner, luego: Terreno.Luego)
 		if (DE_PLANTAS[m[1]] == true) == (kit == "Plantas") then
 			luego(function()
 				Despeje.hojas(m[1], poner(m[1], lugar(m[2], m[3], i * 77), UNO * m[4]))
-			end)
+			end, m[2], m[3])
 		end
 	end
 end
@@ -217,19 +217,19 @@ local function animales(poner: Terreno.Poner, luego: Terreno.Luego)
 		luego(function()
 			local cf = lugar(a.x, a.z, a.giro) * CFrame.new(c[2] * a.talla)
 			vive(poner(c[1], cf, UNO * a.talla, nil, nil, true), cf, curiosa)
-		end)
+		end, a.x, a.z)
 	end
 	for _, c in CRIAS do
 		luego(function()
 			local cf = lugar(c[1], c[2], c[3])
 			vive(poner("CapibaraBebe", cf, UNO), cf, corre)
-		end)
+		end, c[1], c[2])
 	end
 	for _, g in GUACAMAYAS do
 		luego(function()
 			local cf = lugar(g[1], g[3], g[4]) + V(0, g[2], 0)
 			vive(poner("Guacamaya", cf, UNO * 0.8, nil, nil, true), cf, brinca)
-		end)
+		end, g[1], g[3])
 	end
 end
 local function mover()
@@ -308,12 +308,12 @@ function Vecindario.vestir(kit: string, poner: Terreno.Poner, planta: Planta, lu
 		for _, z in { -27, -45, -63, 66 } do
 			luego(function()
 				poner("Guirnalda", CFrame.new(0, 0, z), UNO, nil, nil, true)
-			end)
+			end, 0, z)
 		end
 		animales(poner, luego)
 		Practicas.vestir(poner, luego, ocultar)
 		orillas(poner, luego)
-		luego(mapa)
+		luego(mapa, Aldea.TableroMapa.x, Aldea.TableroMapa.z)
 	end
 end
 function Vecindario.iniciar()

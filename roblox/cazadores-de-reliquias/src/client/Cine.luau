@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
 local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Encargos = require(script.Parent:WaitForChild("Encargos"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local animar, azar, destellos = Dibujo.animar, Dibujo.azar, Dibujo.destellos
 local BLANCO, NEGRO = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
@@ -127,14 +128,21 @@ local function cieloDe(c: Config.Clima): Sky?
 	return s
 end
 -- Va bajando el cielo de un clima, para que no salga en negro al llegar.
+local traidos: { [Sky]: boolean } = {}
+local function bajar(s: Sky)
+	pcall(function()
+		ContentProvider:PreloadAsync({ s })
+	end)
+	traidos[s] = true
+end
 function Cine.traer(clima: string)
 	local s = cieloDe(Config.Climas[clima])
-	if s then
-		pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+	if s and not traidos[s] then
+		bajar(s)
 	end
 end
--- Los del mapa se piden desde el principio, sin prisa. Los de lugares apartados, hasta que te acercas a su entrada (Paisaje).
-task.delay(6, function()
+-- Los del mapa se piden al último, de uno en uno. Los de lugares apartados, hasta que te acercas a su entrada (Paisaje).
+local function traerLosDelMapa()
 	local aparte = {}
 	for _, z in Config.Aparte do
 		aparte[z.clima] = true
@@ -142,10 +150,12 @@ task.delay(6, function()
 	end
 	for nombre in Config.Climas do
 		if not aparte[nombre] then
-			Cine.traer(nombre)
+			Encargos.pide(Encargos.LEJOS, function()
+				Cine.traer(nombre)
+			end)
 		end
 	end
-end)
+end
 local function colgar(s: Sky)
 	for _, x in Lighting:GetChildren() do
 		if x:IsA("Sky") and x ~= s then
@@ -170,16 +180,27 @@ function Cine.clima(c: Config.Clima, t: number)
 			animar(aire, t, normalAire)
 		end
 	end
-	if s and cambia and t > 0 then -- el cielo cambia detrás de un parpadeo oscuro
+	local function parpadear() -- el cielo cambia detrás de un parpadeo oscuro
 		animar(tono, 0.25, { TintColor = PENUMBRA })
 		task.delay(0.25, function()
-			if puesto == s then
+			if s and puesto == s then
 				colgar(s)
 				animar(tono, t, { TintColor = c.tinte })
 			end
 		end)
-	else
-		animar(tono, t, { TintColor = c.tinte })
+	end
+	if s and cambia and t > 0 and traidos[s] then
+		parpadear()
+		return
+	end
+	animar(tono, t, { TintColor = c.tinte })
+	if s and cambia and t > 0 then -- todavía no baja: sigue el de antes, que es mejor que uno negro
+		task.spawn(function()
+			bajar(s)
+			if puesto == s then
+				parpadear()
+			end
+		end)
 	end
 end
 
@@ -624,6 +645,7 @@ function Cine.revivir()
 end
 
 function Cine.iniciar()
+	traerLosDelMapa()
 	-- después de la cámara normal de Roblox y antes del temblor
 	RunService:BindToRenderStep("Cine", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		moverLineas(os.clock())

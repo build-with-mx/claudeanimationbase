@@ -62,7 +62,14 @@ El chat, la lista de jugadores y la barra de objetos los pone Roblox y siempre q
 
 ### Al entrar
 
-Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título, una barra que avanza con lo que ya llegó y un consejo que va cambiando. Se abre sola, como una reja de piedra, en cuanto el refugio está vestido. Si algo tarda, a los 5 segundos avisa que ya se puede entrar con un toque; a los 18 entra solo, y nunca dura más de un minuto. Mientras se ve, los toques y las teclas no hacen nada en el juego.
+Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título, una barra que avanza con lo que ya llegó y un consejo que va cambiando. Se abre sola, como una reja de piedra, en cuanto el refugio está vestido. Mientras se ve, los toques y las teclas no hacen nada en el juego.
+
+**La primera vez en un aparato** hay que bajar todos los dibujos, y puede tardar un minuto o más. Por eso:
+
+- Lo primero que se ve no depende de internet: la misma escena en cuadros grandes y el título en letras. El dibujo de verdad toma su lugar cuando llega.
+- Se pide en orden: la portada y los botones, luego el refugio de adentro hacia afuera, después los golpes y los sonidos, y al final la música y lo que está lejos.
+- No se abre a medias: espera a que estén los botones y lo que te rodea. Si algo se atora, a los 12 segundos ya se puede entrar con un toque (a los 30, si lo que falta son los botones), a los 45 entra solo y al minuto y medio se quita pase lo que pase.
+- Si aun así falta algo, nada se ve descompuesto: cada pieza del mundo sale de su color, sin su textura; los botones, en círculos lisos con su dibujito, y el menú, con recuadros de colores. Conforme llega, cada cosa toma su lugar.
 
 ### Una pantalla que no estorba
 
@@ -506,11 +513,13 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/client/Dibujo.luau`, `Cine.luau`, `Escenas.luau`, `Efectos.luau` | Lo básico de dibujo y sonido, cámara, luz de cada lugar, escenas y muertes |
 | `src/client/Musica.luau` | Toca las canciones: las mezcla al cambiar de lugar y salta a la parte furiosa sin que se note el corte |
 | `src/client/Paisaje.luau` | Viste el mapa con los modelos de pixel art y pone lo que flota en el aire |
-| `src/client/Pieles.luau` | Si la textura de un modelo no llega, le pone mientras tanto su imagen suelta (`Piel<Tipo>`, agrandada para que no salga borrosa). Roblox tarda horas en preparar cada textura la primera vez que un tipo de aparato la dibuja, así que quien hizo el juego asoma al entrar, enterrada, una pieza de cada modelo que no ha visto. Nunca se piden con `PreloadAsync`: no sabe de paquetes y los da por perdidos |
+| `src/client/Encargos.luau` | La fila de lo que hay que bajar: primero lo de pelear, luego los sonidos, la música y lo que está lejos. No empieza hasta que se abre la portada, para no estorbarle al mundo |
+| `src/client/Letra.luau` | El tamaño de las letras. En los ajustes de Roblox cada quien las puede agrandar, y se le suman a todo texto quepa o no: aquí la letra de pixeles se queda como es y las frases crecen hasta donde quepan |
+| `src/client/Pieles.luau` | Si la textura de un modelo no llega en 5 segundos, le pone mientras tanto su imagen suelta (`Piel<Tipo>`, agrandada para que no salga borrosa). Roblox tarda horas en preparar cada textura la primera vez que un tipo de aparato la dibuja, así que quien hizo el juego asoma al entrar, enterrada, una pieza de cada modelo que no ha visto. Nunca se piden con `PreloadAsync`: no sabe de paquetes y los da por perdidos |
 | `src/client/Lugares.luau` | El escenario cambia cuando el jefe se enfurece |
 | `src/client/Rastro.luau` | «Guíame»: busca el camino y pinta las flechas de luz del piso |
 | `src/client/Sellos.luau` | La Puerta de los Ocho Sellos y sus estelas: enciende las de cada jefe que has vencido y rueda la piedra (cada quien ve la suya) |
-| `src/primero/Portada.client.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada (ahí está la placa «BETA» del título: se quita cuando deje de serlo); `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
+| `src/primero/Portada.client.luau`, `Boceto.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada (ahí está la placa «BETA» del título: se quita cuando deje de serlo); `Boceto` es la escena en cuadros grandes que se ve mientras baja el dibujo (la escribe `modelos/boceto.py`); `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
 | `src/client/Rivales.luau` | La placa sobre los demás jugadores: nivel, nombre, vida y la flechita de quién le gana a quién |
 | `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |
@@ -558,6 +567,8 @@ Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asisten
 - **Pegar sin estar ahí**: un golpe sólo cuenta si llevas medio segundo cerca de donde pegas; aparecer junto a alguien, golpear y regresar no sirve. Tampoco se cobra el premio de un jefe sin pelear de verdad, ni dos veces a la misma víctima. Lo prueba `pruebas/huecos.luau`, junto con las campanas del Dragón y los dedos y el gatillo que se estorbaban.
 - **Puntería**: a quien corre derecho a 30 studs le atinan la flecha, la brasa y la piedra; a quien esquiva, no. Lo grande que vuela (bola de fuego, media luna, orbe, dragón) revienta si pasa junto a alguien, no sólo si le da con el centro. Lo prueba `pruebas/punteria.luau`.
 - **Conexión lenta**: cada quien ve los golpes un instante tarde, y lo que hace llega otro instante tarde al servidor. Por eso a cada jugador se le revisa cuando ya llegó lo que hizo al verlo: si en tu pantalla ya te habías salido del círculo, te salvaste, sea de un jefe o de un enemigo chico. Lo prueban `pruebas/guardian.luau` y `pruebas/chicos.luau`. Con `--dato ping=0.15` cualquier prueba corre como por internet: los mensajes tardan y cada pantalla ve a los demás donde estaban hace un momento.
+- **Internet lento**: `M.internet` hace que en el simulador cada dibujo, textura, pieza y sonido tarde lo que se le diga, y las fotos enseñan sólo lo que ya bajó. Así se repite lo que se ve al entrar por primera vez en un aparato. Lo prueba `pruebas/carga.luau`.
+- **Letras agrandadas**: con `--dato letra=4` cualquier prueba o foto corre como en el aparato de quien agrandó las letras en Roblox. `pruebas/menu.luau` revisa, en seis tamaños de pantalla y tres de letra, que ningún texto salga cortado.
 - **Compras**: nada se cobra dos veces por un toque de más, ni se cobra por algo que no cambia nada. Lo prueba `pruebas/compras.luau`.
 - **Fallas**: si algo se descompone con un jugador, un enemigo, un proyectil o un efecto, los demás siguen como si nada (`src/shared/Firme.luau`). Lo prueba `pruebas/firme.luau`, que los rompe a propósito.
 - **Horas prendido**: `pruebas/aguante.luau` repite lo mismo muchas veces, con gente que entra y sale, y cuenta lo que queda vivo: un servidor viejo no debe juntar basura.

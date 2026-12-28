@@ -11,7 +11,7 @@ local Terreno = {}
 local V = Vector3.new
 local UNO = Vector3.one
 export type Poner = (nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, tinte: Color3?, sinSombra: boolean?) -> { BasePart }
-export type Luego = (() -> ()) -> ()
+export type Luego = (f: () -> (), x: number, z: number) -> () -- `x`, `z`: en qué parte del mapa va
 
 local SUBE = Relieve.ESCALON
 Terreno.PISO = -0.05 -- la cara de arriba del piso parejo (ver server/Terreno)
@@ -122,7 +122,7 @@ function Terreno.orillas(t: Relieve.Terreno, con: Orillas, poner: Poner, luego: 
 				poner(if ancho < 8 then chica else grandes[n % #grandes + 1], x.pie * CFrame.new(va + w / 2, 0, 0), V(estira, alto, 1), nil, nil, true)
 				va, n, queda = va + w, n + 1, queda - ancho
 			end
-		end)
+		end, x.pie.X, x.pie.Z)
 	end
 end
 
@@ -131,7 +131,7 @@ function Terreno.senderos(t: Relieve.Terreno, que: string, poner: Poner, luego: 
 	for _, h in t.Huellas do
 		luego(function()
 			poner(que, CFrame.new(h[1], Relieve.piso(h[1], h[2]) - 0.1, h[2]) * CFrame.Angles(0, math.rad(h[3]), 0), UNO, nil, nil, true)
-		end)
+		end, h[1], h[2])
 	end
 end
 

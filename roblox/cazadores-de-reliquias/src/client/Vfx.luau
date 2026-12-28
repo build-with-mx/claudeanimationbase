@@ -11,6 +11,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Encargos = require(script.Parent:WaitForChild("Encargos"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 
 local azar, parte, animar, ancla, cupo, durante = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.ancla, Dibujo.cupo, Dibujo.durante
@@ -96,7 +97,8 @@ function Vfx.alistar(kit: Instance)
 		local de, base = x:GetAttribute("De"), x:GetAttribute("Base")
 		if x:IsA("BasePart") and type(de) == "string" and typeof(base) == "CFrame" then
 			local lista = moldes[de] or {}
-			table.insert(lista, { p = x, base = base.Position, luz = x.Material == NEON, tono = tonoDe(x.Color) })
+			local luz = x.Material == NEON
+			table.insert(lista, { p = x, base = base.Position, luz = luz, tono = if luz then tonoDe(x.Color) else nil })
 			moldes[de] = lista
 		end
 	end
@@ -1494,8 +1496,10 @@ function Vfx.pide(que: Pedido)
 				local kit = Paisaje.recibir(nombre)
 				if kit then
 					Vfx.alistar(kit)
-					pcall(function()
-						ContentProvider:PreloadAsync({ kit })
+					Encargos.pide(Encargos.PELEA, function()
+						pcall(function()
+							ContentProvider:PreloadAsync({ kit })
+						end)
 					end)
 				end
 			end)
@@ -1520,7 +1524,7 @@ function Vfx.pide(que: Pedido)
 		end
 	end
 	if #faltan > 0 then
-		task.spawn(function()
+		Encargos.pide(Encargos.PELEA, function()
 			pcall(function()
 				ContentProvider:PreloadAsync(faltan)
 			end)

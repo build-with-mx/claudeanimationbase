@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Aldea = require(Compartido:WaitForChild("Aldea"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Letra = require(script.Parent:WaitForChild("Letra"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
 
@@ -40,7 +41,7 @@ function Practicas.vestir(poner: Terreno.Poner, luego: Terreno.Luego, ocultar: (
 			if #partes > 0 and b and b:IsA("BasePart") then
 				ocultar(b)
 			end
-		end)
+		end, q.x, q.z)
 	end
 end
 
@@ -87,7 +88,8 @@ local function miles(n: number): string -- 12345 → 12,345
 end
 local function numero(l: TextLabel, t: string, ancho: number, tope: number, y: number)
 	local em = math.min(tope, ancho / math.max(1, #t))
-	l.Text, l.TextSize = t, em * 1.75
+	l.Text = t
+	Letra.fija(l, em * 1.75)
 	l.Position = UDim2.fromOffset(0, y - em * 0.11)
 end
 local function escribir(segundo: number, fuerte: number, total: number)
@@ -96,7 +98,7 @@ local function escribir(segundo: number, fuerte: number, total: number)
 		return
 	end
 	mejor = math.max(mejor, segundo)
-	numero(g, miles(segundo), ANCHO - 40, 64, 92)
+	numero(g, miles(segundo), ANCHO - 40, 57, 92)
 	u.Text = "de daño por segundo"
 	for i, t in { `Golpe más fuerte: {miles(fuerte)}`, `En total: {miles(total)}`, `Tu mejor marca: {miles(mejor)}` } do
 		renglones[i].Text = t
@@ -114,17 +116,18 @@ local function tablero(donde: Instance)
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 50
 	gui.LightInfluence, gui.MaxDistance = 1, 120
-	local function tinta(l: TextLabel, tam: number): TextLabel
-		l.TextScaled, l.TextWrapped, l.TextSize = false, true, tam
+	local function tinta(l: TextLabel, tam: number, parte: boolean?): TextLabel
+		l.TextScaled, l.TextWrapped = false, parte == true
+		Letra.fija(l, tam)
 		l.TextColor3, l.TextStrokeTransparency = Piezas.TINTA, 1
 		return l
 	end
 	local rotulo = tinta(Piezas.arcade(gui, "Tu fuerza", 35, UDim2.fromOffset(ANCHO, 56), UDim2.fromOffset(0, 16)), 61)
 	rotulo.TextColor3 = Color3.fromRGB(150, 52, 40)
 	Piezas.marco(gui, UDim2.fromOffset(ANCHO - 60, 6), UDim2.fromOffset(30, 82), Piezas.TINTA)
-	local g = tinta(Piezas.arcade(gui, "", 64, UDim2.fromOffset(ANCHO, 140), UDim2.fromOffset(0, 92)), 112)
+	local g = tinta(Piezas.arcade(gui, "", 64, UDim2.fromOffset(ANCHO, 140), UDim2.fromOffset(0, 92)), 100) -- 100 es lo más que deja Roblox
 	g.Name = "Segundo"
-	local u = tinta(Piezas.texto(gui, "Pégale a un muñeco y aquí sale cuánto daño haces", UDim2.fromOffset(ANCHO - 40, 110), UDim2.fromOffset(20, 206)), 54)
+	local u = tinta(Piezas.texto(gui, "Pégale a un muñeco y aquí sale cuánto daño haces", UDim2.fromOffset(ANCHO - 40, 110), UDim2.fromOffset(20, 206)), 54, true)
 	u.Name = "Unidad"
 	for i = 1, 3 do
 		renglones[i] = tinta(Piezas.texto(gui, "", UDim2.fromOffset(ANCHO - 30, 50), UDim2.fromOffset(15, 322 + (i - 1) * 50)), 44)

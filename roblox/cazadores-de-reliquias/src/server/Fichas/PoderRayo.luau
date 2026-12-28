@@ -10,7 +10,7 @@ return {
 		{ n = "Centella", de = "Centella", centro = V(-0.42, -0, 0.21), junta = "Centella", padre = "", pivote = V(0, 0, 0), luz = C("#FEFEFF") },
 		{ n = "Centella_luz", de = "Centella", centro = V(-0.42, 0, 0.21), luz = C("#7F7F80") },
 		{ n = "Centella_luz2", de = "Centella", centro = V(-0.42, 0, 0.21), luz = C("#383839") },
-		{ n = "NubeTrueno", de = "NubeTrueno", centro = V(0, 0, -0.375), junta = "NubeTrueno", padre = "", pivote = V(0, 0, 0) },
+		{ n = "NubeTrueno", de = "NubeTrueno", centro = V(0, 0, -0.375), junta = "NubeTrueno", padre = "", pivote = V(0, 0, 0), tono = C("#554B91") },
 		{ n = "NubeTrueno_luz", de = "NubeTrueno", centro = V(1.3035, -2.4465, -0.384), luz = C("#E8E4FF") },
 	},
 }

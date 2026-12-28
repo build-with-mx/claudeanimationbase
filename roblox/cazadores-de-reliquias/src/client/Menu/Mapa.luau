@@ -114,6 +114,8 @@ local function pintura(l: Kit.Limpia, padre: Instance, px: number, py: number, w
 	local marco = Kit.caja(padre, px, py, w, h)
 	marco.Name = "Pintura"
 	marco.ClipsDescendants = true
+	local nota = Kit.texto(marco, "El mapa se está bajando…", 0, h / 2 - 12, w, 24, 20, Kit.PAPEL, "centro") -- la primera vez, con internet lento
+	nota.Name = "Bajando"
 	local hojas: { ImageLabel } = {}
 	for i, nombre in HOJAS do
 		local id = Imagenes.de(nombre)
@@ -137,8 +139,9 @@ local function pintura(l: Kit.Limpia, padre: Instance, px: number, py: number, w
 			va = n
 			local i = n // 2 + 1
 			hojas[i].ImageRectOffset = Vector2.new(x + n % 2 * ANCHO, y)
-			hojas[1].Visible, hojas[2].Visible = i == 1, i == 2
+			hojas[2].Visible = i == 2 -- encima de la otra: si todavía no baja, se sigue viendo ésa
 		end
+		nota.Visible = hojas[1].Image ~= "" and not hojas[1].IsLoaded
 	end)
 	return marco
 end

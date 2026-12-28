@@ -1,0 +1,26 @@
+--!strict
+-- El boceto de la portada, hecho con marcos de color. Lo escribe modelos/boceto.py: no se edita a mano.
+-- Cada renglón es una tira de arriba abajo: su color de fondo y luego sus rectángulos, de cuatro letras cada uno: x·9 + ancho, y, alto y
+-- color. Una letra es un número, contando desde «#» y brincándose de la «[» a la «]».
+return {
+	ancho = 128, alto = 72, tira = 8,
+	tonos = { "0B0A20", "110F2C", "19173C", "232050", "312C68", "F6ECC6", "DCC896", "3E3878", "BFC4F2", "282458", "17143A", "0D0B24", "2E4A74", "1B3A34", "2C5E3E", "4C8A3C", "7DBB4E", "2A2130", "3C2F3A", "4C3C42", "5F4B4A", "7A604F", "4A3526", "6E5136", "96714A", "BE9560", "E0BE86", "A8621A", "E89A22", "FFD24A", "FFF3B4", "0A6F70", "14B8A8", "4DF0DC", "14143A", "20225C", "7E86A4", "B8C0D6", "F0F3FA", "3A241C" },
+	tiras = {
+		".+&$0$'*00'$1R',0f'%00(&0f)Y-.+&0@+$1@,&0%.$16.+0%/*0Q0'0Z0%1Z2%0?a%1Ha-0fb)0?c%0$d-0.d$0Rd'0/e$1/f(0Sh$1Si%0-k&0:k$1fk&0:l%0",
+		"5$#&.3#$0-$$09$$1Z$&0f$$0.%$.A%%0f%)#$&&0.&(#B''#$)%#(+-$S+$$S,$#S-+$+5*%$<%%3<%-%>+&9>5-Z>3/f>(&fC.,%F('%K&,$N%,-N%-^N%-+P$4+R$4$T%43U$4?V$4QX%4(Y$4^Y$46Z$4Q`%4(a$4^a$4fb$4Hc$4$d'00g%0Sg$4$h$1%i(07i$1Hi(07j'0Qj'0^j$0^k$1^l%0",
+		"5%#%06#+#?#&#I#$0^#$1K$*#%%)#?&$C?''#$+$$-+%#;+-$$,$#%-)$$3%$-3$+-4$$+5+%%=$%9=%&^=$%%>(&^>$&6?'&C?',&C.,?C0-KC$,ID/-^D$,ZE.-fE,/%N%,6N%-fN%-+P$4+R$4$S$4?T%4&U$4KU$46W$4+Y$4Z^$46_$4+a$4+g$4%j$0$k$1-k&0$l%09l%0",
+		"5$#$1.#$0@#,#S#&#&$)#Q&$C^&*#Q'(#%*$#6*$(%+*$6+$#9,+$^-*$$2$(-2&$$3%$74$$K4'%'5)%H86,S8',';3,R<%Bf<2,R>0,%K&,;K($$N%--N%,+P$4+R$46S$4ZT%4)U$4fU$4$V$4?X%4&Y$4KY$46Z$4+a$4fd$4He$4-f%4$g$4;g$4fi$4Qj$46k$4$l$4",
+		"5+#+#&+$#B+$$f+%#$,$#-,-$:,$#$-*$;-+$$4$%$5$$85$$Q5$(^5)%)6%%$86,18&%0;3,Q;%%Z;$Cf;$(^<$%S=$&S>$%S?4,%K($8K(,+P$4+R$4HS$4+U$4QV$4$W$4+Y$4f^$4H_$4-`%4$a$4;a$4Qb$46c$4+g$4-h$4",
+		"5+#+#(+$#S+)$(,,$Q1$+^1&$Q2%$S4%-%5+%75&%H5$$H6*%S6$/Q7)%^7%-68$C?8*%69)%Z9'%f9:-$=$&-=%%J=)&$>$%$?4,/?'&0C0,RC'&RG*,QN%,ZN%-+P$4+R$4ZS$4-T%4$U$4;U$4ZW$46X%4%Y$4CY$4?Z$4+a$4+g$4",
+		"5+#,#$,+$-,$+7,+$K,$#--*$K-*$+4%-+6$/$7<-.7(0@7%-Q7+0Z7+%f7&0?98/H9(%f:(%.<7-H>+&R?*&f?$'f@$&fA$?fB'&KF('HK&,SK('@N%-+P$4+R$4HT%4ST$6'U$4SU$46V$4+Y$4f_$4H`%4'a$4Sa$4Zd$4Qe$4?f%4&g$4Kg$4fl$4Qm$4",
+		"5'#*#K#&#I&$#^&%*H'$#Q''*H((*Z($*f(/(Z).(&*%#?*-*Q+,(%,$#6,+*%-*$H-)(H3$*+4%-+6$/$7&007<-R7%-f7$(f8%*Q95/Z9$*$:(%^:&%^=*&$?*&ZD$'fD&&ZE&&$F$'$G$&fG''$H)'ZH&'SK$ISL&H$N%-SO$?)P$4^P)F)R$4$S$41S%6$T$6)U$4^V&JHW$4QW%6-X%48X$6$Y$47Y$4KY$>?Z$4-^$4+a$46b$4$c$4+g$4Hh$4fh$4?i$46j$4$k$4",
+		"(+#$#%$$#;$%*%%%*6&$*$'$*',%)..$)A4$)$8&*.9%*C:%*%;%%6;$*:<%%f<$@$=,&-=$%f=$?.>&&B>$%f>%<B?'&f@)A-A'?6A%&7C(?JC%I-E$&JE'H%F('fF&H7H&'KI$?KJ&H'K$I'L&HKM%E'O$?HO2FSO'E$P)F-P2?7P1ERS$EfS$@QT$EZT$@fT$EQU$@ZU$EfU$@$V&JQV+EZV$@fV$EZW*EfW$@fX)E$Y$>$Z'5$a$4;a$?$b(5-b%A6b$E?b%AHb$EQb%AZb$Efb%A6c&JHc&JZc&J-d&5?d%JQd%Jfd&5:f$>%g%4:g$Jfg%4:h$4+i(5",
+		"(+#$#%$%*;$$#7%%*K%$#-&$*I&%*^&$#?'$*Z''*f'$#Q($*f((*.*$)61')%2&)?2&)f3(*Z5'*Q7&*?8$@H8%*f8'%/9%*Z9&%$:$*I:$%);$2$<$@3<$=+=$;%>%;:>$Df>&;6?'DA?$;Z?'D%@)@?@%;H@$DQ@%;HA$;fA'?AB$D8C%IRC(?6E'H@E'GfE$:%F&HfF('QH&'ZH$'(I$?ZI$@&J&H@J&GZJ$'SK$ISL&H'M(EHM%EHO2FSO$?RP1EfP3?$R$@/R$E$S$E-S$@7S$E$T$@-T$E6T$@?T$E$U$A-U$@6U$E?U$@$V$@-V$E6V$@?V+E$W$E-W$@6W*E$X$@-X)E$Y(E*a$?%b$E6b%A?b$EHb%AQb$EZb%A%c'5?c&JQc&Jfc$46d%JHd%JZd%Jfd&6:f$>%g%4:g$Jfg%4:h$4+i(5",
+		"#$*/*H+%2S+$3-,+*S,$28-*$Q-(?Z-%2f-$3f.$2^/$?Z0$?f0*;Z1);Q2(<.4+%?4$$H4-%?5,%$6)%Q7$=^7$9Q8-<^8+;%<$@6<%%$=+;-=$?->):7>)&H>&&Z@%;f@$<HA$AfA$;HB(&QB$=^B$9QC(<ZC);fC%;-D$?6D&&?D$'%E$@?E%&fE$:%F('fF';8G''QH$?RI%@fJ$?'K$IHK$'RK$?fK%I'L&HJL'JfM$>fN%''O$?(P%FSP$4SQ$7+R$>(S%7QS$7ZS$4fS%7QT%4ZT$7(U$4^U$4)V&6^V$6ZW$6fW$4ZX$4fX$7+Y$?+Z'7+a$4$b$43b(6$c'6+g$4&h$4Ah(5Zh&5fh&4&i(5Zk%4fk&6@m$5Qm$4Zm$6",
+		";+#+#%+$38+%2R+$$f+$#$,&2-,$2S,$=--$??-&2$/+D./$DK/$Df0)D61(DA1$D?2$:Q2%DH3$DB5$D+7$909$DS9$:-:$DH:%D-;$@7;$D7=$D0?$D$@$<-@%DH@%D7A$D+B$9fC&A$D)DZD%A8E$DQE%I6F%DHF&AZF$IfF$@?G%AQG$AZG$@fG(D6H%IQH$@-I&A?I$IHI$@QI$D$J%A6J$A?J$@6K$@BK$D$L$I-L$@$M$@.M$>?M$:HM$DSM$:%N%?;N%'*P$4fP$=(Q$7RQ$8fQ'<$R$C2R$>*S%7*U$4fU$:$V$43V$7&W%7AW$@^W$=@X$?'Y$?&Z'7?Z&<?`%?&a$4Ha$?$b(6.b$6Ab$@^b$:3c$43d&6+g$4+h)6",
+		";+#(#'(&#H($DS(&#H)%#$+$#1+$2^+$#+,$=$--9R.%DH/%Df/%D?0'DZ0$:61%DR1%Df2$<H3%Df3%DR4%D$7$A37$9$8,9-8->;8$>69+?C9$??:)@K:$@K;'AK?$@C@$?$A'A;A$>3B$9RD%D$E$@?E$:HE%DfE%D$F+9?F'D6G%DRG%DHH$<HI%DfI%DRJ%D3M$:+N%'+P$=7R%DRR%D+U$:+V$C+W$=CY$D?Z'DR^$DK`$D+b$:+c$4(d&6Qd'4^d&7(g$4^g$4+h)6",
+		";+#+#$+$$.+%2C+$3$,$=C,$2?-D9R-%2Q/*D^/$D$0'Df0$:-1%Df1&D^5$D&7$9K7$9&8$>%9$?69,>f9&D$:)@-:*?f?&D$@$?%A$>&B$9KB$9QE*D^E$D$F'D-G%DfG&DZK$DfK$C&M$:KM$:+N%'$P$=-P$D8P$=SP$4HQ(:SQ$7%R%DSR$>SS%7'U$:SU$4'V$CKV$8)W$=^W$@fX$?$Y(Dfa$?)b$:^b$@+c$4&d&7?d-4Hd-BRd&Bfd$Cfe%B&g$4Sg$C&h)6Sh&BQk&B^k$C^l%B",
+		";+#+#$+$3.+%2A+$3Z+,2f+%2$,$2A,$27-$?H-'2Q-$2f-$$?.$?Q.$3f.$9'/$DQ/%2f/%:$0$:&1$D?1$<H1)Df1&262'D$3$D^4&:%5$D*7$9f78:Z8-:&9$D?9$:6:%D%;$D%=$D&?$D6@%D%A$D*B$9ZC(:HD+D&E$D?E$:6F'D$G$DZH(?%I$DQI'?'K$D8L$?fL$9$M$:2M$>fM&'*N%'+P$4(Q$7SQ$6+R$>'S%7HS$4SS$7HT$7QT%4^T$7(U$4^U$4%V$86V$4CV$7$W$@.W%8?W$4KW$7$X%??X$8HX$4SX$73Y$?$Z&:3Z'7$`%?3a$?$b$@3b$B&c$4Cc$B$d$C.d$D@d$CSd'B(e%B$g$C/g'BHg$B$h&BIh$C^h$DKi%B%k$D8k$CSk&B(l$B$m$B0m$C",
+		"9'#+#K#%#H%$'S%'#H&)#Q)&#Z)$'f)&#Z*%#&+&$?+$#C,%$K.*$$/$CH5$+S5$$H6$'S6'%H7&%3:$2/;$@K;$=.<$?C<%;-=$?6=*;->(<?>*;H>(DS>$DS?$;Q@%;^@$D^A$;SB$D-C%?KC%;6D$?/E$@KE$:KF%&KH(''M&'HM$@SM&'HN%'+P$4+Q$6+R$>)S%7ZS$4fS$6^T$7+U$4*V&7fV$4fW%7+Y$>)Z'7ZZ$4fZ$6Z^&7f^$4f_%7+a$?+b&B%e$C8e$DRe$Cfe,B*f%B$h$D/h$CJh&B%i(B7i%B:k$C:l%B",
+	},
+}

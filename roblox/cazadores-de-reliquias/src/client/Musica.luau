@@ -8,6 +8,7 @@ local SoundService = game:GetService("SoundService")
 
 local Canciones = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Canciones"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Encargos = require(script.Parent:WaitForChild("Encargos"))
 local animar = Dibujo.animar
 local yo = Players.LocalPlayer
 
@@ -23,7 +24,7 @@ end
 local suena, otra, tonada = bocina("Musica"), bocina("Musica2"), bocina("Tonada")
 local actual, propia, furiosa = "", false, false
 local tonadaActual, tonadaHasta = "", 0
-local ESPERA = 8 -- segundos que se le dan a una canción para bajar
+local ESPERA, PACIENCIA = 8, 60 -- segundos que se le dan a una canción para bajar; y si ya viene en camino (la primera vez, con internet lento)
 
 local function volumen(): number
 	if yo:GetAttribute("AjusteMusica") == false then
@@ -77,11 +78,17 @@ function Musica.poner(nombre: string, golpe: boolean?)
 			animar(s, 1.2, { Volume = volumen() })
 		end
 		if mia and c.respaldo then -- si la propia no baja (sin internet un rato, o Roblox todavía la está revisando), que no haya silencio
-			task.delay(ESPERA, function()
-				if suena == s and actual == nombre and not s.IsLoaded then
-					Canciones.olvidar(nombre)
-					actual = ""
-					Musica.poner(nombre)
+			task.spawn(function()
+				local desde = os.clock()
+				while suena == s and actual == nombre and not s.IsLoaded do
+					local viene = ContentProvider:GetAssetFetchStatus(id) == Enum.AssetFetchStatus.Loading
+					if os.clock() - desde > (if viene then PACIENCIA else ESPERA) then
+						Canciones.olvidar(nombre)
+						actual = ""
+						Musica.poner(nombre)
+						return
+					end
+					task.wait(1)
 				end
 			end)
 		end
@@ -140,19 +147,26 @@ function Musica.tonada(nombre: string): boolean
 	return true
 end
 -- La va bajando para que arranque a tiempo.
-function Musica.alistar(nombre: string)
+local function bajar(nombre: string)
 	local id = Canciones.de(nombre)
 	if id then
-		task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { id })
+		pcall(function()
+			ContentProvider:PreloadAsync({ id })
+		end)
 	end
+end
+function Musica.alistar(nombre: string)
+	task.spawn(bajar, nombre)
 end
 
 function Musica.iniciar()
 	yo:GetAttributeChangedSignal("AjusteMusica"):Connect(function()
 		animar(suena, 0.3, { Volume = volumen() })
 	end)
-	for _, nombre in { "Refugio", "Ruinas", "Roja", "Victoria", "Reliquia", "Nivel", "Caida" } do
-		Musica.alistar(nombre)
+	for _, nombre in { "Nivel", "Reliquia", "Ruinas", "Roja", "Caida", "Victoria" } do -- la del refugio se pide sola, al sonar
+		Encargos.pide(Encargos.MUSICA, function()
+			bajar(nombre)
+		end)
 	end
 end
 

@@ -1,24 +1,55 @@
 --!strict
 -- Cuánto falta para poder entrar. Mientras se ve la portada (src/primero/Portada) la pantalla y las teclas de pelea esperan, el mundo se viste
--- con prisa y aquí se cuenta lo que ya llegó: tu personaje, la pantalla, y las ruinas, riscos y plantas del refugio. Lo demás sigue llegando
--- mientras juegas.
-local ContentProvider = game:GetService("ContentProvider")
+-- con prisa y aquí se cuenta lo que ya llegó: tu personaje, las láminas de los botones y lo que rodea a quien va llegando, vestido y ya bajado.
+-- Lo demás espera su turno (Encargos) y sigue llegando mientras juegas.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
 local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Encargos = require(script.Parent:WaitForChild("Encargos"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
+local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local Carga = {}
-local PESO: { [string]: number } = { cuerpo = 0.1, pantalla = 0.15, mundo = 0.5, pieles = 0.25 } -- suman 1
-local A_LA_VISTA = { "Ruinas", "Riscos", "Plantas", "Aldea", "Armas" } -- lo que rodea a quien va llegando
+local PESO: { [string]: number } = { cuerpo = 0.08, pantalla = 0.17, mundo = 0.35, dibujos = 0.4 } -- suman 1
+local CASI = 0.96 -- con esta parte ya bajada no se nota lo que falta
+local RAPIDO = 4 -- segundos: si todo está guardado en el aparato, se entra con el mapa entero ya vestido
+
+-- Lo que se escribe en la consola se quita antes de abrir al público.
+local function porque(t: { [string]: number }): string
+	local dice = {}
+	for que, va in t do
+		table.insert(dice, `{que} {math.floor(va * 100)}%`)
+	end
+	table.sort(dice)
+	return table.concat(dice, ", ")
+end
+local function cuenta(): string
+	local pedidas, faltan = Paisaje.descargas()
+	return `del mundo faltan {faltan} de {pedidas}, vestido {math.floor(Paisaje.vestido() * 100)}%, en fila {Encargos.quedan()}, Roblox {ContentProvider.RequestQueueSize}, prestadas {#Pieles.sueltas()}`
+end
+local function seguir(entro: number) -- cómo sigue llegando lo demás
+	for _, a in { 10, 20, 40, 60, 90, 120, 180, 240 } do
+		while os.clock() - entro < a do
+			task.wait(1)
+			local _, faltan = Paisaje.descargas()
+			if faltan == 0 and Paisaje.vestido() >= 1 and Encargos.quedan() == 0 then
+				warn(`[Testigo] ya bajó todo: {math.round(os.clock() - entro)} s ({cuenta()})`)
+				return
+			end
+		end
+		warn(`[Testigo] sigue bajando: {a} s ({cuenta()})`)
+	end
+end
 
 function Carga.iniciar(teclas: InputContext)
 	local yo = Players.LocalPlayer
 	local portada = yo:WaitForChild("PlayerGui"):FindFirstChild("Carga")
 	if not portada then
+		Encargos.abrir()
 		return -- ya se fue
 	end
 	Interfaz.ocultar("carga", true)
@@ -26,20 +57,30 @@ function Carga.iniciar(teclas: InputContext)
 	Paisaje.prisa(true)
 	teclas.Enabled = false
 	local viva, entro = true, os.clock()
-	local listo: { [string]: number } = { cuerpo = 0, pantalla = 0, mundo = 0, pieles = 0 }
+	local listo: { [string]: number } = { cuerpo = 0, pantalla = 0, mundo = 0, dibujos = 0 }
 	local function abrir()
 		if viva then
 			viva = false
-			local dice = {}
-			for que, va in listo do
-				table.insert(dice, `{que} {math.floor(va * 100)}%`)
+			local llegaron = {}
+			for nombre, cuando in portada:GetAttributes() do
+				if string.sub(nombre, 1, 6) == "Llego_" then
+					table.insert(llegaron, `{string.sub(nombre, 7)} {cuando}`)
+				end
 			end
-			table.sort(dice)
-			warn(`[Testigo] portada: {string.format("%.1f", os.clock() - entro)} s ({table.concat(dice, ", ")})`) -- se quita antes de abrir al público
+			table.sort(llegaron)
+			warn(`[Testigo] portada: {string.format("%.1f", os.clock() - entro)} s ({porque(listo)}); imágenes: {table.concat(llegaron, ", ")}; {cuenta()}`)
+			for _, nombre in { "UiHud", "UiPiezas", "Iconos" } do
+				if Imagenes.de(nombre) and portada:GetAttribute("Llego_" .. nombre) == nil then
+					Imagenes.esperar(nombre)
+				end
+			end
+			Piezas.mientras()
 			Paisaje.prisa(false)
+			Encargos.abrir()
 			teclas.Enabled = true
 			Interfaz.ocultar("carga", false)
 			Interfaz.despejar("carga", false)
+			task.spawn(seguir, entro)
 		end
 	end
 	portada:GetAttributeChangedSignal("Abre"):Connect(function()
@@ -48,40 +89,23 @@ function Carga.iniciar(teclas: InputContext)
 	end)
 	portada.Destroying:Connect(abrir)
 
-	-- Pide una lista y cuenta cada cosa que llega (o que no se pudo: por una imagen no se queda nadie afuera).
-	local function pedir(que: string, lista: { string })
-		local van = 0
-		task.spawn(function()
-			if #lista > 0 then
-				pcall(function()
-					ContentProvider:PreloadAsync(lista :: { any }, function()
-						van += 1
-						listo[que] = math.min(1, van / #lista)
-					end)
-				end)
-			end
-			listo[que] = 1
-		end)
-	end
-	local pantalla = {}
-	for _, nombre in { "UiHud", "Iconos", "UiPiezas" } do
-		local id = Imagenes.de(nombre)
-		if id then
-			table.insert(pantalla, id)
-		end
-	end
-	pedir("pantalla", pantalla)
 	task.spawn(function()
 		while viva do
 			local c = yo.Character
 			listo.cuerpo = if c and c:FindFirstChild("HumanoidRootPart") then 1 else 0
-			listo.mundo = Paisaje.vestido()
-			listo.pieles = listo.mundo * Pieles.vestidas(A_LA_VISTA) -- Roblox pide cada textura al dibujar su primera pieza
-			local va = 0
+			local laminas = portada:GetAttribute("Pantalla")
+			listo.pantalla = if type(laminas) == "number" then laminas else 1
+			local puesto, bajo = Paisaje.cerca()
+			listo.mundo, listo.dibujos = puesto, math.min(1, bajo / CASI)
+			local va, falta = 0, false
 			for que, peso in PESO do
 				va += peso * listo[que]
+				falta = falta or listo[que] < 1
 			end
-			yo:SetAttribute("Carga", if va > 0.999 then 1 else va)
+			if not falta then
+				Encargos.abrir()
+			end
+			yo:SetAttribute("Carga", if not falta and (Paisaje.vestido() >= 1 or os.clock() - entro > RAPIDO) then 1 else math.min(va, 0.97))
 			task.wait(0.1)
 		end
 	end)

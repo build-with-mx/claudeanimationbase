@@ -231,6 +231,7 @@ local function propio(tipo: string, id: number, alto: number?): Model?
 			end
 			p.Material, p.Color, p.CastShadow = Enum.Material.Neon, z.luz, false
 		else
+			p.Color = z.tono or p.Color -- así se ve mientras baja su textura
 			local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
 			if piel then
 				piel.ResampleMode = Enum.ResamplerMode.Pixelated -- pixel art: cada cuadrito nítido, sin difuminar

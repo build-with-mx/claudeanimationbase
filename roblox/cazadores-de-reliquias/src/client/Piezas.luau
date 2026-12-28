@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Letra = require(script.Parent:WaitForChild("Letra"))
 local Lamina = require(script.Parent:WaitForChild("Menu"):WaitForChild("Lamina"))
 local yo = Players.LocalPlayer
 ReplicatedStorage:WaitForChild("Imagenes") -- el servidor las anota antes que nada, aunque no haya ninguna
@@ -89,7 +90,7 @@ function Piezas.arcade(padre: Instance, t: string, em: number, tam: UDim2, pos: 
 	local l = Piezas.texto(padre, t, tam, pos - UDim2.fromOffset(0, em * 0.11))
 	l.Font = Enum.Font.Arcade
 	l.TextScaled, l.TextWrapped = false, false
-	l.TextSize = em * 1.75
+	Letra.fija(l, em * 1.75)
 	l.TextStrokeTransparency = 0
 	l.TextXAlignment = if donde == "izq" then Enum.TextXAlignment.Left elseif donde == "der" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
 	return l
@@ -131,7 +132,12 @@ function Piezas.renglon(l: TextLabel, t: string, tam: UDim2, pos: UDim2, ancho: 
 	l.TextScaled = not pixeles
 	l.TextWrapped = not pixeles -- un pelo más ancha que su caja no se parte en dos
 	if pixeles then
-		l.TextSize = cabe * 1.75
+		Letra.fija(l, cabe * 1.75)
+	else
+		local suyo = l:FindFirstChild("Fija") -- el que le puso la de pixeles; si trae otro, es de quien lo hizo
+		if suyo and suyo:IsA("UITextSizeConstraint") then
+			suyo.MaxTextSize = 100
+		end
 	end
 end
 -- Un icono de pixel art (ver Compartido/Iconos); sin la lámina, su emoji. Se cambia con `cambiar` y se atenúa con `tenue`.
@@ -147,6 +153,7 @@ function Piezas.dibujo(padre: Instance, nombre: string, emoji: string, tam: UDim
 	i.Image = lamina
 	i.ImageRectSize = Iconos.Lado
 	i.ImageRectOffset = Iconos.lugar(nombre) or Vector2.zero
+	i:SetAttribute("Emoji", emoji) -- ver `mientras`
 	-- En celular cada punto son varios pixeles y se ve nítido; en un monitor saldrían unos cuadritos más anchos que otros.
 	i.ResampleMode = if UserInputService.TouchEnabled then Enum.ResamplerMode.Pixelated else Enum.ResamplerMode.Default
 	i.Parent = padre
@@ -155,6 +162,7 @@ end
 function Piezas.cambiar(d: GuiObject, nombre: string, emoji: string)
 	if d:IsA("ImageLabel") then
 		d.ImageRectOffset = Iconos.lugar(nombre) or Vector2.zero
+		d:SetAttribute("Emoji", emoji)
 	elseif d:IsA("TextLabel") then
 		d.Text = emoji
 	end
@@ -349,6 +357,60 @@ function Piezas.signo(padre: Instance, bien: boolean, tam: UDim2, pos: UDim2): G
 	i.Parent = padre
 	return i
 end
+-- ===== Si las láminas tardan =====
+-- Con internet muy lento se entra antes de que bajen (ver client/Carga). Lo que ya estaba puesto se ayuda mientras con un círculo liso, su emoji
+-- o una letra, y se los quita en cuanto llegan.
+function Piezas.mientras()
+	local puestos: { GuiObject } = {}
+	for _, i in yo:WaitForChild("PlayerGui"):GetDescendants() do
+		if not i:IsA("ImageLabel") then
+			continue
+		end
+		local f: GuiObject? = nil
+		if i.Image == Imagenes.de("UiHud") and Imagenes.tarda("UiHud") then
+			if string.sub(i.Name, 1, 5) == "Plato" then
+				local plato = Piezas.marco(i, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05), i.ImageColor3, i.ImageTransparency)
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(0.5, 0)
+				c.Parent = plato
+				i:GetPropertyChangedSignal("ImageColor3"):Connect(function()
+					plato.BackgroundColor3 = i.ImageColor3
+				end)
+				i:GetPropertyChangedSignal("ImageTransparency"):Connect(function()
+					plato.BackgroundTransparency = i.ImageTransparency
+				end)
+				f = plato
+			elseif i.Name == "Flecha" then
+				local l = Piezas.texto(i, "▼", UDim2.fromScale(1, 1), UDim2.new())
+				l.TextColor3 = i.ImageColor3
+				f = l
+			end
+		elseif i.Image == Imagenes.de("Iconos") and Imagenes.tarda("Iconos") then
+			local emoji = i:GetAttribute("Emoji")
+			if type(emoji) == "string" then
+				local l = Piezas.texto(i, emoji, UDim2.fromScale(1, 1), UDim2.new())
+				l.TextTransparency = i.ImageTransparency
+				i:GetAttributeChangedSignal("Emoji"):Connect(function()
+					l.Text = tostring(i:GetAttribute("Emoji"))
+				end)
+				f = l
+			end
+		end
+		if f then
+			f.Name = "Mientras"
+			table.insert(puestos, f)
+		end
+	end
+	task.spawn(function()
+		while Imagenes.tarda("UiHud") or Imagenes.tarda("Iconos") do
+			task.wait(0.3)
+		end
+		for _, f in puestos do
+			f:Destroy()
+		end
+	end)
+end
+
 export type Medallon = {
 	chico: () -> (), -- de 22 cuadritos de ancho, en vez de 30
 	plato: (color: Color3, transp: number) -> (),

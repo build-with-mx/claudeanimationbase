@@ -14,6 +14,7 @@ local Biblioteca = require(script.Parent:WaitForChild("Biblioteca"))
 local Charlas = require(script.Parent:WaitForChild("Charlas"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
+local Letra = require(script.Parent:WaitForChild("Letra"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Titere = require(script.Parent:WaitForChild("Titere"))
@@ -130,7 +131,8 @@ end
 local function abrir(raiz: BasePart, arriba: number, nombre: string, t: string): Globo
 	local s = Interfaz.escala.Scale
 	local dedo = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local tam, chica = if dedo then 14 / s else 18, if dedo then 8 / s else 9 -- con el dedo mide lo mismo en cualquier pantalla
+	local mas = math.min(4, Letra.mas()) -- quien agrandó las letras en Roblox también las quiere aquí
+	local tam, chica = if dedo then (14 + mas) / s else 18 + mas, if dedo then 8 / s else 9 -- con el dedo mide lo mismo en cualquier pantalla
 	local mide, n = medir(t, tam, if dedo then 236 / s else 310)
 	local placa = (utf8.len(nombre) or 0) * chica + 5 * P
 	local ancho = math.ceil(math.max(mide, placa + 4 * P) / P + 8) * P
@@ -163,7 +165,8 @@ local function abrir(raiz: BasePart, arriba: number, nombre: string, t: string):
 	local l = Piezas.texto(caja, t, UDim2.new(1, -6 * P, 1, -5 * P - chica * 0.6), UDim2.fromOffset(3 * P, 2 * P + chica * 0.6), true)
 	l.Name = "Dice"
 	l.ZIndex = 3
-	l.TextScaled, l.TextWrapped, l.TextSize = false, true, tam
+	l.TextScaled, l.TextWrapped = false, true
+	Letra.fija(l, tam)
 	l.TextColor3, l.TextStrokeTransparency = Piezas.TINTA, 1
 	l.MaxVisibleGraphemes = 0
 	local donde = pantalla or Piezas.pantalla("Vecinos", 0, Enum.ScreenInsets.CoreUISafeInsets)
@@ -378,6 +381,7 @@ local function llegar(v: Vecino)
 	if not kit then
 		return -- se queda el bloque del servidor
 	end
+	Paisaje.aguarda(15) -- primero sus casas
 	local m = kit:Clone()
 	local juntas, piezas = Titere.leer(m)
 	local t = Titere.nuevo(juntas, piezas, v.alto, { quieto = movimiento(v.oficio.quieto), camina = clip("caminar") })

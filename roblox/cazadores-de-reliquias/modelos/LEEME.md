@@ -18,7 +18,7 @@ internet: cada archivo de Python arma su pieza cubito por cubito (8 cubitos = 1 
 | El terreno de la zona roja | `roja` decide dónde hay lomas, lava, puentes y fortines, y qué se queda clavado en cada lugar; lo escribe en `src/shared/RojaDatos.luau`. `lava` pinta la lava en cuatro cuadros, y `agua`, el agua quieta y las cascadas del templo |
 | Las afueras del refugio | `afueras` decide de qué es el suelo alrededor del refugio (senderos, huertas, orilla quemada) y qué hay encima, y lo escribe en `src/shared/Afueras.luau`. El plano de adentro, `src/shared/Aldea.luau`, se corrige a mano: una letra por cuadro de 4 studs |
 | El mapa del menú | `mapa` pinta el mundo con los datos del juego (`RelieveDatos.luau`, `RojaDatos.luau`, `Aldea.luau`, `Afueras.luau` y `Config.luau`), sus piezas sueltas y la flecha de «Guíame», y escribe `src/client/Menu/LaminaMapa.luau`. Si cambian `relieve`, `roja`, el refugio o sus afueras, o un campamento se muda, hay que volver a correrlo |
-| Pantalla de carga | `portada` dibuja el título letra por letra y convierte en pixeles la foto `escena=carga` de `pruebas/vistas/portada.luau` |
+| Pantalla de carga | `portada` dibuja el título letra por letra y convierte en pixeles la foto `escena=carga` de `pruebas/vistas/portada.luau`. `boceto` pinta la misma escena en 128 × 72 cuadros y la escribe en `src/primero/Boceto.luau`, para que se vea sin haber bajado nada |
 | Icono, portadas y pases | `pases` arma las dos imágenes de los pases con los dibujos del juego y deja a su medida las fotos de `pruebas/vistas/portada.luau`; van en `imagenes/` |
 | Música | [`musica/`](musica/LEEME.md): las canciones, escritas nota por nota |
 

@@ -5,19 +5,22 @@
 -- y en cuanto llega se les pone la buena.
 -- Ojo: un paquete NO se pide con PreloadAsync. Lo dice la documentación y se vio en una partida real: cada uno que se pidió así se dio por
 -- perdido, aunque antes se viera bien. Sólo lo pide Roblox, al dibujar una pieza que lo lleve (por eso `asomar`).
+-- Y también se usa la suelta cuando un paquete lleva rato bajando: la primera vez que entró una tableta tardaron más de un minuto.
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local LogService = game:GetService("LogService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
+local Encargos = require(script.Parent:WaitForChild("Encargos"))
 
 local Pieles = {}
 
 local ESPERA = "PielEnEspera" -- la carpeta donde aguarda la textura buena de una pieza
 local VUELTAS = 3 -- si aun habiendo llegado vuelve a fallar tantas veces, se queda con la suelta
 local REINTENTOS = { 3, 90, 300 } -- cuánto se espera para volver a asomar una que falló
-type Modelo = { paquete: string, falta: boolean, vueltas: number, trabajando: boolean, insistiendo: boolean, oye: RBXScriptConnection? }
+local PACIENCIA, PRESTADAS = 5, 10 -- segundos bajando antes de usar la suelta; y cuántas a la vez, que la agrandada ocupa memoria
+type Modelo = { paquete: string, falta: boolean, prestada: boolean, vueltas: number, trabajando: boolean, insistiendo: boolean, oye: RBXScriptConnection? }
 local modelos: { [string]: Modelo } = {}
 local moldes: Instance? = nil
 
@@ -78,8 +81,9 @@ local function acomodar(tipo: string, m: Modelo)
 	end)
 end
 
--- Dibuja un momento, enterrada bajo el refugio, una pieza de ese modelo con su textura buena, para que Roblox pida el paquete.
-local function asomar(tipo: string)
+-- Dibuja un momento, enterrada bajo el refugio, una pieza de ese modelo con su textura buena, para que Roblox pida el paquete. `mientras`: que
+-- siga ahí hasta que eso deje de cumplirse.
+local function asomar(tipo: string, mientras: (() -> boolean)?)
 	local molde = moldes and moldes:FindFirstChild(tipo)
 	local piel = molde and molde:FindFirstChildWhichIsA("SurfaceAppearance", true)
 	local p = piel and piel.Parent
@@ -102,21 +106,33 @@ local function asomar(tipo: string)
 	suya.Parent = muestra
 	muestra.Parent = workspace
 	task.wait(3)
+	if mientras then
+		for _ = 1, 200 do
+			if not mientras() then
+				break
+			end
+			task.wait(1)
+		end
+	end
 	muestra:Destroy()
 end
 
+local prestadas = 0
+local function devolver(m: Modelo)
+	if m.prestada then
+		m.prestada = false
+		prestadas -= 1
+	end
+end
 local function llego(tipo: string, m: Modelo)
+	devolver(m)
 	if m.falta then
 		m.falta = false
 		acomodar(tipo, m)
 	end
 end
-local function fallo(tipo: string, m: Modelo)
-	if m.falta then
-		return
-	end
+local function usarSuelta(tipo: string, m: Modelo)
 	m.falta = true
-	m.vueltas += 1
 	if not m.oye then -- las que se pongan mientras tanto
 		m.oye = CollectionService:GetInstanceAddedSignal("Piel_" .. tipo):Connect(function(x)
 			task.defer(function()
@@ -125,6 +141,41 @@ local function fallo(tipo: string, m: Modelo)
 		end)
 	end
 	acomodar(tipo, m)
+end
+-- Lleva rato bajando: que sus piezas usen mientras la suelta, que pesa mucho menos. Una pieza enterrada se queda con la buena, para que Roblox no
+-- deje de bajarla.
+local function prestar(tipo: string, m: Modelo)
+	local nitida = Imagenes.de("Piel" .. tipo)
+	local function tarda(): boolean
+		return not m.falta and estado(m) == Enum.AssetFetchStatus.Loading
+	end
+	while nitida and tarda() and prestadas >= PRESTADAS do
+		task.wait(2)
+	end
+	if not nitida or not tarda() then
+		return
+	end
+	m.prestada = true
+	prestadas += 1
+	pcall(function()
+		ContentProvider:PreloadAsync({ nitida })
+	end)
+	if not tarda() then
+		devolver(m)
+		return
+	end
+	task.spawn(asomar, tipo, function(): boolean
+		return m.prestada
+	end)
+	usarSuelta(tipo, m)
+end
+local function fallo(tipo: string, m: Modelo)
+	if m.falta and not m.prestada then
+		return
+	end
+	devolver(m)
+	m.vueltas += 1
+	usarSuelta(tipo, m)
 	if m.vueltas > VUELTAS or m.insistiendo then
 		return
 	end
@@ -146,20 +197,14 @@ local function fallo(tipo: string, m: Modelo)
 	end)
 end
 
--- De esos modelos, qué parte de los que ya se están dibujando tiene su textura (o ya se supo que hoy no llega).
-function Pieles.vestidas(tipos: { string }): number
-	local van, de = 0, 0
-	for _, tipo in tipos do
-		local m = modelos[tipo]
-		local va = if m then estado(m) else Enum.AssetFetchStatus.None
-		if va ~= Enum.AssetFetchStatus.None then
-			de += 1
-			if va ~= Enum.AssetFetchStatus.Loading then
-				van += 1
-			end
+-- ¿Las piezas con ese paquete ya se ven con textura, aunque sea la suelta?
+function Pieles.vestida(paquete: string): boolean
+	for _, m in modelos do
+		if m.paquete == paquete then
+			return m.falta or estado(m) == Enum.AssetFetchStatus.Success
 		end
 	end
-	return if de == 0 then 1 else van / de
+	return false
 end
 -- Los modelos cuyas piezas andan ahora con su imagen suelta.
 function Pieles.sueltas(): { string }
@@ -173,15 +218,31 @@ function Pieles.sueltas(): { string }
 	return r
 end
 
--- Quien hizo el juego asoma de a poco todo lo que todavía no ha visto: así Roblox lo va preparando y a los demás ya les toca listo.
+-- Quien hizo el juego asoma de a poco todo lo que todavía no ha visto: así Roblox lo va preparando y a los demás ya les toca listo. Hasta que
+-- haya bajado lo suyo, y sin amontonar.
 local function adelantar()
 	task.wait(45)
 	if not Players.LocalPlayer:GetAttribute("Prueba") then
 		return
 	end
+	local function ocupado(): boolean
+		local van = 0
+		for _, m in modelos do
+			van += if estado(m) == Enum.AssetFetchStatus.Loading then 1 else 0
+		end
+		return van > 2 or Encargos.quedan() > 0
+	end
 	for tipo, m in modelos do
+		for _ = 1, 60 do
+			if not ocupado() then
+				break
+			end
+			task.wait(2)
+		end
 		if estado(m) == Enum.AssetFetchStatus.None then
-			task.spawn(asomar, tipo)
+			task.spawn(function()
+				asomar(tipo)
+			end)
 			task.wait(2)
 		end
 	end
@@ -191,13 +252,15 @@ end
 function Pieles.iniciar(lista: Instance)
 	for tipo, paquete in lista:GetAttributes() do
 		if type(paquete) == "string" and not string.find(tipo, "^Material_") then
-			local m: Modelo = { paquete = paquete, falta = false, vueltas = 0, trabajando = false, insistiendo = false, oye = nil }
+			local m: Modelo = { paquete = paquete, falta = false, prestada = false, vueltas = 0, trabajando = false, insistiendo = false, oye = nil }
 			modelos[tipo] = m
 			local function mirar(va: Enum.AssetFetchStatus)
 				if va == Enum.AssetFetchStatus.Failure or va == Enum.AssetFetchStatus.TimedOut then
 					fallo(tipo, m)
 				elseif va == Enum.AssetFetchStatus.Success and m.vueltas <= VUELTAS then
 					llego(tipo, m)
+				elseif va == Enum.AssetFetchStatus.Loading then
+					task.delay(PACIENCIA, prestar, tipo, m)
 				end
 			end
 			ContentProvider:GetAssetFetchStatusChangedSignal(paquete):Connect(mirar)

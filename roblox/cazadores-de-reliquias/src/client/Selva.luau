@@ -64,7 +64,7 @@ local function plantas(kit: string, poner: Poner, luego: Luego)
 			local y = if m.que == "Nenufar" then Relieve.AGUA + 0.05 elseif m.que == "PiedraRio" then Relieve.AGUA - 0.9 else Relieve.piso(m.x, m.z) + PISO
 			local alta = m.que == "Platanera" or m.que == "Bambu" -- sólo las altas hacen sombra
 			Despeje.hojas(m.que, poner(m.que, CFrame.new(m.x, y, m.z) * CFrame.Angles(0, math.rad(m.giro), 0), UNO * m.talla, nil, nil, not alta))
-		end)
+		end, m.x, m.z)
 	end
 end
 
@@ -176,7 +176,7 @@ function Selva.vestir(kit: string, donde: Instance, poner: Poner, luego: Luego)
 	if kit == "Rio" then
 		luego(function()
 			rio(poner)
-		end)
+		end, Relieve.RIO.x, Relieve.RIO.z)
 	elseif kit == "Selva" then
 		Terreno.orillas(TIERRA, ORILLAS, poner, luego)
 		Terreno.senderos(TIERRA, "Huella", poner, luego)

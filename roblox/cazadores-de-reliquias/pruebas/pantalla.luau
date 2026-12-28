@@ -101,7 +101,7 @@ if M.datos.parte ~= "aparatos" then
 	M.avanzar(1)
 	revisar("Los números se van solos", not b:IsDescendantOf(M.workspace) and not b2:IsDescendantOf(M.workspace))
 
-	-- los nombres de los enemigos, chicos (al usuario le estorbaban)
+	-- los nombres de los enemigos, chicos (al usuario le estorbaban); a quien agrandó las letras en Roblox le crecen un poco, no de más
 	teletransportar(j, 0, -100) M.avanzar(1.5)
 	local g = enemigoCerca(raiz(j).Position)
 	teletransportar(j, g.Position.X, g.Position.Z + 16) mirar(j, g.Position) M.avanzar(1)
@@ -109,7 +109,7 @@ if M.datos.parte ~= "aparatos" then
 	for _, x in M.workspace:GetDescendants() do
 		if x.ClassName == "TextLabel" and string.find(x.Text, "^Nv %d") and x.Parent.ClassName == "BillboardGui" then
 			letreros += 1
-			if x.TextSize > 13 or x.Font.Name ~= "Oswald" then table.insert(grandes, `{x.Text} {x.TextSize}`) end
+			if M.tamano(x) > 13 + math.min(4, M.letra) or x.Font.Name ~= "Oswald" then table.insert(grandes, `{x.Text} {x.TextSize}`) end
 		end
 	end
 	revisar("Los nombres de los enemigos siguen chicos", letreros > 0 and #grandes == 0, `{letreros} letreros; {table.concat(grandes, ", ")}`)

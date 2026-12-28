@@ -16,6 +16,12 @@ local Practica = require(script.Practica)
 local Pruebas = require(script.Pruebas)
 local Actualiza = require(script.Actualiza)
 
+-- Esta versión no vende nada, pero alguien puede traer abierta la compra de una más nueva. Si nadie atiende sus recibos, Roblox los da por
+-- entregados y se pierde lo que pagó: aquí se le contesta que todavía no, y se los pasa a la siguiente.
+;(game:GetService("MarketplaceService") :: any).ProcessReceipt = function()
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
 Plantillas.iniciar() -- los cuerpos llegan mientras se levanta el mundo
 local mapa = Mapa.construir()
 Combate.iniciar(mapa.carpeta, mapa.lomas)

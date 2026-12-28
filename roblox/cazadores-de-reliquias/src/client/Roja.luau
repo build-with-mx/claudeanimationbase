@@ -134,17 +134,17 @@ function Roja.vestir(kit: string, donde: Instance, poner: Terreno.Poner, luego: 
 		if SUELTAS[m.que] then
 			luego(function()
 				poner(m.que, CFrame.new(m.x, Relieve.piso(m.x, m.z) + Terreno.PISO, m.z) * CFrame.Angles(0, math.rad(m.giro), 0), Vector3.one * m.talla, nil, nil, true)
-			end)
+			end, m.x, m.z)
 		end
 	end
 	for _, m in TIERRA.Rocas do
 		if m.que == "Fumarola" then
 			luego(function()
 				humear(CFrame.new(m.x, Relieve.piso(m.x, m.z) + Terreno.PISO, m.z), m.talla)
-			end)
+			end, m.x, m.z)
 		end
 	end
-	luego(empezar)
+	luego(empezar, 0, TIERRA.Z0)
 end
 function Roja.iniciar()
 	RunService.Heartbeat:Connect(function(dt)

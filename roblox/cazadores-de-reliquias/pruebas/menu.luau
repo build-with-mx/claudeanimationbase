@@ -1,4 +1,5 @@
 -- El menú nuevo de punta a punta: cada pestaña y cada botón, con dedo, ratón y mando, en celular, tablet y PC.
+-- PARTES: letra=0 | letra=4 | letra=9
 M.studio = true
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -110,6 +111,7 @@ local DENTRO = {
 	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
 	Tienda = { {}, { "Ver_Amuleto" } },
 }
+local cortados = {}
 local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo y ningún botón queda encima de otro
 	local vp = cam.ViewportSize
 	local mal, chico, botones = {}, 1e9, {}
@@ -129,7 +131,43 @@ local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo
 		end
 		if q.clase == "TextLabel" and q.t ~= "" and not q.clip and (q.x + q.w < 0 or q.x > vp.X or q.y + q.h < 0 or q.y > vp.Y) then table.insert(mal, `{donde}: letrero fuera «{q.t}»`) end
 	end
+	for _, l in gui:GetDescendants() do -- lo escrito cabe en su lugar (como el «+1.5% de daño con…» de la tableta, el 28 de diciembre)
+		if l.ClassName == "TextLabel" and l.Font == M.Enum.Font.Oswald and not l.TextScaled and l.Text ~= "" then
+			local tam = M.tamano(l) -- con lo que el jugador haya agrandado las letras
+			local w, h, largo = l.Size.X.Offset, l.Size.Y.Offset, M.ancho(l.Text, l.Font, tam)
+			if l.TextWrapped then
+				local pide = M.servicios.TextService:GetTextSize(l.Text, tam - M.letra, l.Font, M.v2(w, 1e5)).Y
+				if pide > h then cortados[l.Text] = `{donde}: «{l.Text}» pide {pide} de alto y tiene {math.floor(h)}` end
+			elseif largo > w + 0.5 then
+				cortados[l.Text] = `{donde}: «{l.Text}» mide {math.floor(largo)} de {math.floor(w)}`
+			end
+		end
+	end
 	return mal, chico
+end
+local function sinCortar(donde)
+	local l = {}
+	for _, x in cortados do table.insert(l, x) end
+	table.sort(l)
+	cortados = {}
+	if M.datos.lista then for _, x in l do print("CORTADO", donde, x) end end
+	revisar(`{donde}: ningún texto sale cortado`, #l == 0, `{#l}: {table.concat(l, "; ", 1, math.min(#l, 5))}`)
+end
+-- Con las letras agrandadas, ningún texto de tamaño fijo se queda sin su tope: ni en el menú, ni en la pantalla, ni en los letreros del mundo.
+local function sueltos()
+	local l = {}
+	local function mirar(raiz)
+		for _, x in raiz:GetDescendants() do
+			if (x.ClassName == "TextLabel" or x.ClassName == "TextButton") and not x.TextScaled and x.TextTransparency < 1 and x.Text ~= "" and (x.d.lado == j or raiz == j.PlayerGui) and not x:FindFirstChildOfClass("UITextSizeConstraint") then
+				l[x.Text] = `{x.Name}: «{x.Text}»`
+			end
+		end
+	end
+	mirar(j.PlayerGui)
+	mirar(M.workspace)
+	local r = {}
+	for _, x in l do table.insert(r, x) end
+	return r
 end
 local function recorrer(minimo)
 	local mal, chico, vistas, visitadas = {}, 1e9, 0, 0
@@ -163,6 +201,11 @@ end
 local mal, chico, vistas, visitadas = recorrer(44)
 revisar("Celular: las 8 pestañas abren, con su nombre y su ayuda «?»", visitadas == 8 and #fallas == 0, `{visitadas} pestañas; {table.concat(fallas, ", ")}`)
 revisar("Celular: nada se sale, nada se encima y ningún botón mide menos de 44 puntos", #mal == 0, if #mal == 0 then `el más chico, {math.floor(chico)}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
+sinCortar("Celular")
+if M.letra > 0 then
+	local l = sueltos()
+	revisar("Quien agrandó las letras en Roblox no deforma nada: todos los textos tienen su tope", #l == 0, `{#l}: {table.concat(l, "; ", 1, math.min(#l, 6))}`)
+end
 revisar("En el celular nunca hay más de una vista 3D a la vez", vistas == 1, vistas)
 local sinTexto = {}
 for _, g in gui:GetDescendants() do
@@ -432,6 +475,7 @@ for _, x in { { "Tablet", 1180, 820, "Touch", 44 }, { "PC", 1280, 720, "Keyboard
 	menu()
 	mal, chico, vistas, visitadas = recorrer(x[5])
 	revisar(`{x[1]}: todo abre, nada se sale ni se encima y los botones miden al menos {x[5]}`, abierto() and visitadas == 8 and #mal == 0 and #fallas == 0, if #mal == 0 then `el más chico, {math.floor(chico)}; {table.concat(fallas, ", ")}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
+	sinCortar(x[1])
 	local entero = true
 	for _, g in gui:GetDescendants() do -- los pixeles del arte, enteros: la escala va en pasos
 		if g.ClassName == "ImageLabel" and g.ScaleType == M.Enum.ScaleType.Slice and (g.SliceScale * 2) % 1 ~= 0 then entero = false end

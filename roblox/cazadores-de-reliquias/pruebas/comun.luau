@@ -1,4 +1,5 @@
 -- Ayudas para las pruebas: robots que caminan y pelean con los mismos botones que una persona.
+M.letra = tonumber(M.datos.letra) or 0 -- cuánto agrandó las letras el jugador en los ajustes de Roblox
 local v3 = M.v3
 local function revisar(nombre, ok, detalle)
 	print((if ok then "ok     " else "FALLA  ") .. nombre .. (if detalle ~= nil then "  →  " .. tostring(detalle) else ""))
@@ -349,6 +350,27 @@ local function vestir(...)
 	table.move(M.EFECTOS or {}, 1, #(M.EFECTOS or {}), #imagenes + 1, imagenes)
 	M.ponerModelos(kits)
 	M.ponerImagenes(imagenes)
+end
+-- Lo mismo, pero en un aparato que nunca ha entrado: con sus paquetes de textura y sus imágenes sueltas, para que todo tenga que bajar. Regresa de
+-- qué modelo es cada paquete. Ya encendido el servidor: M.internet = internet({ … }), con los segundos que tarda cada cosa (-1: no llega).
+local function vestirNuevo()
+	vestir()
+	local tipos, deQuien, mas = {}, {}, {}
+	for _, h in fuente("ServerScriptService/Juego/Fichas").children do table.insert(tipos, h.name) end
+	for tipo, id in M.ponerTexturas(tipos) do deQuien[id] = tipo end
+	for i, tipo in tipos do
+		table.insert(mas, `"Piel{tipo}":{750000 + i}`)
+		M.imagenes[`rbxassetid://{750000 + i}`] = "Piel" .. tipo
+	end
+	local nota = M.servicios.ServerStorage:FindFirstChild("Imagenes")
+	nota.Value = string.sub(nota.Value, 1, -2) .. "," .. table.concat(mas, ",") .. "}"
+	return deQuien
+end
+local function internet(deQuien, d)
+	return { juntos = d.juntos or 200, tarda = function(id)
+		local t = if deQuien[id] then d.paquete or 90 elseif M.imagenes[id] then d.imagen or 25 elseif string.sub(id, 1, 6) == "malla:" then d.malla or 6 else d.sonido or 6
+		return if t < 0 then nil else t
+	end }
 end
 -- Para las vistas: `j` usa cada ataque de esas familias y se toman fotos en momentos clave.
 -- `pedidos`: { { familia, ataque, rework } }. La cámara se pone de lado y un poco atrás.

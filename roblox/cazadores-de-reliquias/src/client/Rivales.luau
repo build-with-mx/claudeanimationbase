@@ -7,10 +7,11 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Letra = require(script.Parent:WaitForChild("Letra"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local yo = Players.LocalPlayer
-local LETRA = if UserInputService.TouchEnabled then 13 else 15
+local LETRA = (if UserInputService.TouchEnabled then 13 else 15) + math.min(4, math.round(Letra.mas())) -- quien las agrandó en Roblox, también aquí
 local LEJOS = 90 -- studs
 
 type Placa = { cuerpo: Model, cartel: BillboardGui, letra: TextLabel, fondo: Frame, barra: Frame, lado: Frame, punta: GuiObject }
@@ -31,7 +32,7 @@ local function hacer(cuerpo: Model, cabeza: BasePart, h: Humanoid): Placa
 	g.Adornee = cabeza
 	local letra = Piezas.texto(g, "", UDim2.new(1, 0, 0, LETRA + 1), UDim2.new())
 	letra.TextScaled = false
-	letra.TextSize = LETRA
+	Letra.fija(letra, LETRA)
 	Piezas.contorno(letra, 1.5) -- en la zona roja, un nombre rojo sin orilla se pierde contra el cielo
 	local fondo = Piezas.marco(g, UDim2.fromOffset(48, 5), UDim2.new(0.5, -24, 0, LETRA + 3), Piezas.HUECO)
 	fondo.Visible = false

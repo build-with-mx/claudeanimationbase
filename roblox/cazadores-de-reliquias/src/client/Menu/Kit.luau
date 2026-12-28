@@ -15,6 +15,7 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent.Parent:WaitForChild("Dibujo"))
+local Letra = require(script.Parent.Parent:WaitForChild("Letra"))
 local Lamina = require(script.Parent:WaitForChild("Lamina"))
 
 local yo = Players.LocalPlayer
@@ -170,7 +171,7 @@ function Kit.liso(padre: Instance, x: number, y: number, w: number, h: number, c
 end
 
 local function lamina(): string?
-	return Imagenes.de("UiPiezas")
+	return if Imagenes.tarda("UiPiezas") then nil else Imagenes.de("UiPiezas")
 end
 -- Le pone a una imagen la pieza `nombre` de la lámina. Las de 9 partes se estiran sólo de en medio.
 local function vestir(i: ImageLabel, nombre: string)
@@ -196,6 +197,7 @@ local function vestir(i: ImageLabel, nombre: string)
 	end
 end
 Kit.vestir = vestir
+local SIGNOS: { [string]: string } = { Equis = "X", Tache = "X", Duda = "?", Mas = "+", Sigue = ">", Volver = "<" } -- sin lámina, su letra
 -- Una pieza de la lámina. Sin ancho ni alto, a su tamaño natural.
 function Kit.pieza(padre: Instance, nombre: string, x: number, y: number, w: number?, h: number?, tinte: Color3?): ImageLabel
 	local q = Lamina[nombre]
@@ -210,6 +212,14 @@ function Kit.pieza(padre: Instance, nombre: string, x: number, y: number, w: num
 		if i.Image == "" then
 			i.BackgroundColor3 = tinte
 		end
+	end
+	if SIGNOS[nombre] and i.Image == "" then
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Font, l.Text, l.TextColor3 = Enum.Font.Arcade, SIGNOS[nombre], tinte or Kit.BLANCO
+		Letra.fija(l, px(28))
+		l.Size, l.Position = UDim2.fromScale(1, 1), UDim2.fromOffset(0, -px(2))
+		l.Parent = i
 	end
 	i.Parent = padre
 	return i
@@ -292,7 +302,7 @@ function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number,
 		l.Name = nombre
 		l.BackgroundTransparency = 1
 		l.Font = Enum.Font.Arcade
-		l.TextSize = px(28)
+		Letra.fija(l, px(28))
 		l.TextColor3 = c
 		l.Text = t
 		alinear(l, donde)
@@ -349,6 +359,7 @@ function Kit.texto(padre: Instance, t: string, x: number, y: number, w: number, 
 	end
 	alinear(l, donde)
 	lugar(l, x, y, w, h)
+	Letra.quepa(l, px(w), px(h))
 	l.Parent = padre
 	return l
 end

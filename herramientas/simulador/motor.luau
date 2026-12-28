@@ -561,7 +561,7 @@ local POR_CLASE = {
 		p.Face, p.SizingMode, p.PixelsPerStud, p.MaxDistance, p.AlwaysOnTop = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.FixedSize, 50, 1000, false
 	end,
 	BillboardGui = function(p) p.Enabled, p.StudsOffset, p.SizeOffset, p.Brightness, p.LightInfluence, p.ClipsDescendants, p.Active, p.AlwaysOnTop = true, v3(), v2(0, 0), 1, 1, true, false, false end,
-	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.IsLoaded, p.Playing = 0.5, "", 1, 0, false, false, true, false end,
+	Sound = function(p) p.Volume, p.SoundId, p.PlaybackSpeed, p.TimePosition, p.Looped, p.PlaybackRegionsEnabled, p.Playing = 0.5, "", 1, 0, false, false, false end,
 	ParticleEmitter = function(p)
 		p.Enabled, p.Rate, p.Texture, p.Color, p.Size, p.Transparency, p.Acceleration = true, 20, "", sec(BLANCO), sec(1), sec(0), v3()
 		p.Lifetime, p.Speed, p.LightEmission, p.LightInfluence, p.Drag, p.SpreadAngle, p.Rotation, p.RotSpeed = sec(5, 10), sec(5), 0, 1, 0, v2(0, 0), sec(0), sec(0)
@@ -640,6 +640,38 @@ local function hijoLlamado(d, nombre)
 	for _, h in d.hijos do if h.d.p.Name == nombre and visible(h) then return h end end
 	return nil
 end
+-- Lo que mide un texto. Oswald: el ancho de cada letra en milésimas (Oswald 400, licencia OFL), con un em de 0.675 del TextSize. La de pixeles mide
+-- siempre lo mismo. Comprobado contra la foto de una tableta de verdad (28-dic), que traía las letras agrandadas unos 4 puntos: M.letra.
+M.letra = 0 -- lo que el jugador agranda las letras en los ajustes de Roblox: se le suma a todo lo que no sea TextScaled, hasta donde lo deje su tope
+local OSWALD = {}
+for ancho, letras in {
+	[127] = "'", [176] = "·", [187] = ",", [188] = ".", [197] = ":", [208] = "!¡", [215] = ";", [224] = "í", [229] = " il", [230] = "j", [239] = "|",
+	[248] = "IÍ", [260] = ")", [266] = "\"", [278] = "`", [287] = "f", [298] = "(", [300] = "{", [301] = "J", [303] = "-", [308] = "t", [310] = "]",
+	[321] = "r}", [340] = "[", [344] = "_", [347] = "z", [369] = "/\\", [373] = "<>", [374] = "s", [378] = "1", [383] = "×", [385] = "v", [386] = "7",
+	[389] = "x", [391] = "F", [392] = "y", [397] = "L", [398] = "*", [407] = "EÉ", [409] = "aá", [411] = "c", [413] = "T", [415] = "+=", [417] = "Z",
+	[421] = "eé", [425] = "oó", [429] = "k", [439] = "nñ", [440] = "uúü", [441] = "g", [442] = "d", [443] = "^q", [445] = "h", [446] = "p", [447] = "b~",
+	[453] = "°", [455] = "«", [473] = "S", [476] = "5", [477] = "3", [478] = "2", [480] = "P¿", [481] = "Y»", [482] = "X", [483] = "4?", [486] = "#",
+	[491] = "$", [492] = "AÁ", [495] = "K", [499] = "8", [502] = "9", [503] = "6", [505] = "V", [515] = "C", [517] = "0", [519] = "R", [524] = "B",
+	[527] = "D", [528] = "NÑ", [535] = "G", [539] = "OÓ", [541] = "Q", [543] = "UÚÜ", [553] = "…", [559] = "–", [561] = "H", [588] = "w", [606] = "&",
+	[660] = "M", [680] = "m", [729] = "W", [891] = "%", [904] = "@", [1030] = "—",
+} do
+	for _, c in utf8.codes(letras) do OSWALD[c] = ancho end
+end
+function M.ancho(t, letra, tam)
+	if letra == Enum.Font.Arcade then return (utf8.len(t) or #t) * tam * 0.5714 end
+	local n = 0
+	for _, c in utf8.codes(t) do n += OSWALD[c] or 700 end
+	return n / 1000 * 0.675 * tam
+end
+function M.tamano(l) -- el tamaño con que sale de verdad un texto
+	local tam = math.min(l.TextSize, 100)
+	if M.letra > 0 and not l.TextScaled then
+		tam += M.letra
+		local tope = l:FindFirstChildOfClass("UITextSizeConstraint")
+		if tope then tam = math.min(tam, tope.MaxTextSize) end
+	end
+	return tam
+end
 local met = {}
 local NADA = {} -- "atributo borrado" en lo que cambió un cliente
 -- ===== La red =====
@@ -688,9 +720,20 @@ Inst.__index = function(self, k)
 		local w = if d.padre and d.padre.d.clase ~= "Terrain" then d.padre.CFrame * d.p.CFrame else d.p.CFrame
 		return if k == "WorldCFrame" then w else w.Position
 	end
+	if k == "IsLoaded" and (d.clase == "ImageLabel" or d.clase == "ImageButton") then
+		local va = M.llegaron[d.p.Image]
+		return d.p.Image ~= "" and (va == "Success" or va == nil and not M.internet)
+	end
+	if k == "IsLoaded" and d.clase == "Sound" then return not M.internet or d.p.SoundId == "" or M.llegaron[d.p.SoundId] == "Success" end
+	if k == "RequestQueueSize" and d.clase == "ContentProvider" then
+		local n = 0
+		for _, va in M.llegaron do n += if va == "Loading" then 1 else 0 end
+		return n
+	end
+	if k == "PreferredTextSize" and d.clase == "GuiService" then return if M.letra > 0 then Enum.PreferredTextSize.Large else Enum.PreferredTextSize.Medium end
 	if k == "TextBounds" and (d.clase == "TextLabel" or d.clase == "TextButton" or d.clase == "TextBox") then -- lo que mide lo escrito, a ojo
-		local l = d.p.TextSize or 14
-		return v2((utf8.len(d.p.Text) or #d.p.Text) * l * (if d.p.Font == Enum.Font.Arcade then 0.5714 else 0.25), l)
+		local l = M.tamano(self)
+		return v2(M.ancho(d.p.Text, d.p.Font, l), l)
 	end
 	if SENALES[k] then return senalDe(d, k) end
 	f = met.Instance[k]
@@ -719,6 +762,7 @@ local function ponerPadre(self, nuevo)
 		table.insert(nuevo.d.hijos, self)
 		local x = nuevo.d.sen.ChildAdded
 		if x then if d.lado then x:FireAqui(self) else x:Fire(self) end end
+		if M.internet then M.seDibuja(self) end
 		if next(oyenMarca) and not viejo then
 			local arriba = nuevo
 			while arriba.d.padre do arriba = arriba.d.padre end
@@ -817,6 +861,7 @@ Inst.__newindex = function(self, k, v)
 		if d.propSen[k] then
 			if d.lado then d.propSen[k]:FireAqui() else d.propSen[k]:Fire() end
 		end
+		if k == "Image" and M.internet then M.seDibuja(self) end
 	end
 end
 Inst.__tostring = function(self) return self.d.p.Name end
@@ -875,7 +920,11 @@ function I:WaitForChild(n, limite)
 		task.wait(0.03)
 	end
 end
-function I:AddTag(m) self.d.marcas = self.d.marcas or {} self.d.marcas[m] = true end
+function I:AddTag(m)
+	self.d.marcas = self.d.marcas or {}
+	self.d.marcas[m] = true
+	if self.d.clase == "SurfaceAppearance" and string.sub(m, 1, 5) == "Piel_" then self.d.p.DeQuien = string.sub(m, 6) end -- para saber qué paquete pide (ver «Internet lento»)
+end
 function I:HasTag(m) return self.d.marcas ~= nil and self.d.marcas[m] == true end
 function I:RemoveTag(m) if self.d.marcas then self.d.marcas[m] = nil end end
 function I:IsDescendantOf(o)
@@ -985,6 +1034,7 @@ met.ParticleEmitter = { Emit = function(e, n)
 end, Clear = function(e) M.nacidas[e] = nil end }
 M.sonidos, M.ultimosSonidos = 0, {}
 met.Sound = { Play = function(s)
+	if M.internet then M.bajar(s.SoundId) end
 	M.sonidos += 1
 	s.d.p.Playing = true
 	table.insert(M.ultimosSonidos, { id = tonumber(string.match(s.SoundId, "%d+")), lado = lado, t = T, vol = s.Volume })
@@ -1207,6 +1257,22 @@ function M.terminarCompra(j, pase, comprado) -- lo que pasa cuando el jugador ac
 	senalDe(servicios.MarketplaceService.d, "PromptGamePassPurchaseFinished"):Fire(j, pase, comprado)
 end
 met.GuiService = { GetGuiInset = function() return v2(0, 58) end }
+servicio("TextService")
+met.TextService = { GetTextSize = function(_, t, tam, letra, caja) -- ya con lo que pidió el jugador
+	assert(type(t) == "string" and type(tam) == "number", "Unable to cast value to Object")
+	tam = math.min(tam, 100) + M.letra
+	local mas, n, lleva = 0, 1, ""
+	for palabra in string.gmatch(t, "%S+") do
+		local junto = if lleva == "" then palabra else lleva .. " " .. palabra
+		if lleva ~= "" and M.ancho(junto, letra, tam) > caja.X then
+			n += 1
+			junto = palabra
+		end
+		lleva = junto
+		mas = math.max(mas, M.ancho(lleva, letra, tam))
+	end
+	return v2(math.ceil(mas), math.ceil(n * tam))
+end }
 servicio("UserInputService")
 servicios.UserInputService.d.p.PreferredInput = Enum.PreferredInput.Touch
 servicios.UserInputService.d.p.MouseBehavior, servicios.UserInputService.d.p.MouseIconEnabled = Enum.MouseBehavior.Default, true
@@ -1226,9 +1292,121 @@ function M.llega(id, estado)
 	if cambiaron[id] then cambiaron[id]:Fire(Enum.AssetFetchStatus[estado]) end
 end
 M.pedidos = {} -- cuántas veces se pidió cada contenido suelto
+-- Internet lento: M.internet = { juntos = 8, tarda = function(id) return segundos end } (nil en `tarda`: no llega). Cada contenido baja una
+-- vez, en el orden en que se pidió: por PreloadAsync o por dibujarse. Sin esto todo está ya en el aparato. M.cuando[id]: a qué hora llegó.
+M.internet, M.cuando, M.pidieron = nil, {}, {}
+local enCamino, bajandoYa = {}, 0
+local CARAS_CIELO = { "SkyboxFt", "SkyboxBk", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SkyboxDn" }
+local function atender()
+	while M.internet and bajandoYa < M.internet.juntos and #enCamino > 0 do
+		local id = table.remove(enCamino, 1)
+		local tarda = M.internet.tarda(id)
+		if tarda then
+			bajandoYa += 1
+			lanzarEn("servidor", function()
+				task.wait(tarda)
+				bajandoYa -= 1
+				M.cuando[id] = T
+				M.llega(id, "Success")
+				atender()
+			end)
+		end
+	end
+end
+local function bajar(id)
+	if type(id) == "string" and id ~= "" and M.llegaron[id] == nil then
+		M.pidieron[id] = T
+		M.llega(id, "Loading")
+		table.insert(enCamino, id)
+		atender()
+	end
+end
+-- Los contenidos que trae un objeto. `deTextura`: también el paquete de su SurfaceAppearance, que PreloadAsync no sabe pedir.
+local function contenidos(x, deTextura)
+	local d, r = x.d, {}
+	local p = d.p
+	if d.clase == "MeshPart" then
+		r[1] = p.MeshId
+	elseif d.clase == "SurfaceAppearance" then
+		local lista = deTextura and p.DeQuien and servicios.ReplicatedStorage:FindFirstChild("Texturas")
+		r[1] = lista and lista:GetAttribute(p.DeQuien) or nil
+	elseif d.clase == "ImageLabel" or d.clase == "ImageButton" then
+		r[1] = p.Image
+	elseif d.clase == "Decal" or d.clase == "Texture" or d.clase == "Beam" or d.clase == "Trail" or d.clase == "ParticleEmitter" then
+		r[1] = p.Texture
+	elseif d.clase == "Sound" and not deTextura then
+		r[1] = p.SoundId
+	elseif d.clase == "Sky" then
+		for _, c in CARAS_CIELO do table.insert(r, p[c]) end
+	end
+	return r
+end
+-- Algo quedó a la vista de un aparato: Roblox pide lo que le falte.
+local function seDibuja(x)
+	for _, id in contenidos(x, true) do bajar(id) end
+	for _, h in x.d.hijos do seDibuja(h) end
+end
+M.seDibuja = function(x)
+	local arriba = x
+	while arriba.d.padre do
+		arriba = arriba.d.padre
+		if arriba.d.clase == "Workspace" or arriba.d.clase == "Lighting" or arriba.d.clase == "PlayerGui" then
+			seDibuja(x)
+			return
+		end
+	end
+end
+M.bajar = bajar
+-- Cómo se ve una pieza: su color y si va lisa (nil: todavía no se ve). Con textura propia su color no se nota: sólo el baño de la textura. Con
+-- internet lento, la forma que no ha bajado no se ve, y sin su textura la pieza se queda lisa, de su propio color.
+local function falta(id) return M.internet ~= nil and type(id) == "string" and id ~= "" and M.llegaron[id] ~= "Success" end
+M.falta = falta
+function M.aspecto(x)
+	local color = x.Color
+	if x.d.clase ~= "MeshPart" then return color, false end
+	if falta(x.d.p.MeshId) then return nil, false end
+	if x.Material.Name == "Neon" then return color, false end
+	local piel, espera = x:FindFirstChildOfClass("SurfaceAppearance"), x:FindFirstChild("PielEnEspera")
+	if piel then
+		local lista = servicios.ReplicatedStorage:FindFirstChild("Texturas")
+		if falta(lista and piel.d.p.DeQuien and lista:GetAttribute(piel.d.p.DeQuien)) then return color, true end
+		return piel.Color, false
+	elseif espera then -- con su imagen suelta (client/Pieles)
+		if falta(x.d.p.TextureContent.Uri) then return color, true end
+		return BLANCO, false
+	end
+	return color, false
+end
 met.ContentProvider = {
 	PreloadAsync = function(_, lista, cada)
 		M.precargados += #lista
+		if M.internet then
+			local ids, vistos = {}, {}
+			local function junta(id)
+				if type(id) == "string" and id ~= "" and not vistos[id] then
+					vistos[id] = true
+					table.insert(ids, id)
+					bajar(id)
+				end
+			end
+			local function mira(x)
+				for _, id in contenidos(x, false) do junta(id) end
+				for _, h in x.d.hijos do mira(h) end
+			end
+			for _, x in lista do
+				if type(x) == "string" then
+					M.pedidos[x] = (M.pedidos[x] or 0) + 1
+					junta(x)
+				else
+					mira(x)
+				end
+			end
+			for _, id in ids do
+				while M.llegaron[id] == "Loading" do task.wait(0.05) end
+				if cada then cada(id, Enum.AssetFetchStatus[M.llegaron[id] or "Success"]) end
+			end
+			return
+		end
 		task.wait(0.5)
 		for _, x in lista do
 			if type(x) == "string" then
@@ -1241,7 +1419,9 @@ met.ContentProvider = {
 			end
 		end
 	end,
-	GetAssetFetchStatus = function(_, id) return Enum.AssetFetchStatus[M.llegaron[id] or "None"] end,
+	GetAssetFetchStatus = function(_, id)
+		return Enum.AssetFetchStatus[M.llegaron[id] or if not M.internet and string.sub(id, 1, 6) == "malla:" then "Success" else "None"]
+	end,
 	GetAssetFetchStatusChangedSignal = function(_, id)
 		cambiaron[id] = cambiaron[id] or senal()
 		return cambiaron[id]
@@ -1667,7 +1847,7 @@ function M.ponerModelos(tipos)
 				local t = tam[pieza]
 				local caja, p = crear("Model", pieza .. "_Node"), crear("MeshPart", pieza)
 				p.Size = if t then v3(t[1], t[2], t[3]) else v3(2, 2, 2)
-				if t then p.d.p.MeshId = "malla:" .. tipo .. "/" .. pieza end -- directo: un juego encendido no puede escribirla (ver permisos.luau)
+				p.d.p.MeshId = "malla:" .. tipo .. "/" .. pieza -- directo: un juego encendido no puede escribirla (ver permisos.luau)
 				p.Material = Enum.Material.Plastic
 				crear("SurfaceAppearance").Parent = p
 				p.Parent = caja
@@ -2413,6 +2593,14 @@ local function degradado(gr) -- { giro, { lugar, opacidad }, … }
 	end
 	return r
 end
+local function tenidas(gr) -- los colores de un UIGradient, para las letras: { giro, { lugar, r, g, b }, … }
+	local r = { gr.Rotation }
+	for i = 0, 6 do
+		local c = enSecuencia(gr.Color, i / 6)
+		table.insert(r, { i / 6, math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255) })
+	end
+	return r
+end
 local function medir(g, px, py, pw, ph, esc, lista, clip)
 	if g:IsA("GuiObject") then
 		if g.Visible == false then return end
@@ -2430,18 +2618,18 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 			local fija = (g.d.clase == "TextLabel" or g.d.clase == "TextButton") and g.TextScaled == false
 			local van = g.d.p.MaxVisibleGraphemes or -1 -- lo que lleva escrito
 			local letra = g.d.p.FontFace and g.d.p.FontFace.Family or (g.d.p.Font and g.d.p.Font.Name) or ""
-			table.insert(lista, { fija = fija, max = if fija then g.TextSize * esc elseif tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
+			table.insert(lista, { fija = fija, max = if fija then M.tamano(g) * esc elseif tz then tz.MaxTextSize * esc else 999, x = x, y = y, w = w, h = h, clase = g.d.clase, t = g.Text,
 				letra = if string.find(letra, "Arcade") or string.find(letra, "PressStart") then "arcade" elseif string.find(letra, "Oswald") then "oswald" else false, envuelve = g.TextWrapped,
 				der = g.d.p.TextXAlignment == Enum.TextXAlignment.Right, abajo = g.d.p.TextYAlignment == Enum.TextYAlignment.Bottom,
 				bg = if g.BackgroundTransparency < 0.995 then rgba(g.BackgroundColor3, 1 - g.BackgroundTransparency) else false,
 				tc = if g.Text ~= "" and van ~= 0 and g.TextTransparency < 0.995 then rgba(g.TextColor3, 1 - g.TextTransparency) else false,
 				r = if cr then cr.CornerRadius.Offset * esc + cr.CornerRadius.Scale * math.min(w, h) else 0, b = borde or false, izq = g.d.p.TextXAlignment == Enum.TextXAlignment.Left, arriba = g.d.p.TextYAlignment == Enum.TextYAlignment.Top,
 				p = if pad then pad.PaddingTop.Scale else 0, pl = if pad then pad.PaddingLeft.Scale else 0, nombre = g.Name, z = g.ZIndex, giro = g.Rotation, sombra = if g.TextStrokeTransparency < 0.98 then rgba(g.TextStrokeColor3, 1 - g.TextStrokeTransparency) else false, trazo = trazo,
-				grad = if gr then degradado(gr) else false, clip = clip or false })
+				grad = if gr then degradado(gr) else false, tinta = if gr and g.d.clase == "TextLabel" then tenidas(gr) else false, clip = clip or false })
 		end
 		local lamina = g.d.clase == "ImageLabel" and M.imagenes[g.Image]
 		if lamina then -- una casilla de una lámina propia
-			if not fuera then
+			if not fuera and not M.falta(g.Image) then
 				local de, mide = g.ImageRectOffset, g.ImageRectSize
 				local tinte, modo, sc = g.ImageColor3, g.ScaleType.Name, g.SliceCenter
 				table.insert(lista, { x = x, y = y, w = w, h = h, clase = "ImageLabel", lamina = lamina, casilla = { de.X, de.Y, mide.X, mide.Y }, suave = g.ResampleMode ~= Enum.ResamplerMode.Pixelated,
@@ -2466,10 +2654,10 @@ local function medir(g, px, py, pw, ph, esc, lista, clip)
 					if s:IsA("BasePart") and s.Transparency < 0.99 then
 						local molde = s:FindFirstChildOfClass("SpecialMesh")
 						if not (molde and molde.Scale.Magnitude == 0) then
-							local piel = s:FindFirstChildOfClass("SurfaceAppearance")
+							local color, lisa = M.aspecto(s)
 							local forma = if s.d.clase ~= "MeshPart" then s.Shape.Name elseif string.sub(s.d.p.MeshId or "", 1, 6) == "malla:" then s.d.p.MeshId else "Block"
 							local cara = s:FindFirstChildOfClass("Decal")
-							table.insert(piezas, pieza(s.CFrame, s.Size, if piel and s.Material.Name ~= "Neon" then piel.Color else s.Color, s.Material.Name, s.Transparency, forma, if cara and cara.Transparency < 0.5 then "cara" else ""))
+							if color then table.insert(piezas, pieza(s.CFrame, s.Size, color, s.Material.Name, s.Transparency, forma, if lisa then "lisa" elseif cara and cara.Transparency < 0.5 then "cara" else "")) end
 						end
 					end
 				end
@@ -2840,20 +3028,22 @@ function M.foto(opciones)
 				local extra = if fuego then "fuego" else ""
 				local cara = x:FindFirstChildOfClass("Decal")
 				if cara and cara.Transparency < 0.5 then extra = "cara" end
-				local color, material, t = x.Color, x.Material.Name, tinte[x]
-				local piel = x:FindFirstChildOfClass("SurfaceAppearance")
-				if piel and material ~= "Neon" then color = piel.Color end -- con textura propia, su color no se ve: sólo el baño de la textura
-				if t then
+				local color, lisa = M.aspecto(x)
+				local material, t = x.Material.Name, tinte[x]
+				if lisa then extra = "lisa" end
+				if color and t then
 					color = color:Lerp(t[1], t[2])
 					if t[2] > 0.7 then material = "Realce" end
 					if t[3] then extra = t[3] end
 				end
 				local forma = if clase ~= "MeshPart" then x.Shape.Name elseif string.sub(x.d.p.MeshId or "", 1, 6) == "malla:" then x.d.p.MeshId else "Block"
-				local hecha = pieza(c, tam, color, material, transparente, forma, extra)
-				if not x.CastShadow then table.insert(hecha, 1) end
-				table.insert(if fijas and x:IsDescendantOf(workspace.Mapa) then fijas else piezas, hecha)
+				if color then
+					local hecha = pieza(c, tam, color, material, transparente, forma, extra)
+					if not x.CastShadow then table.insert(hecha, 1) end
+					table.insert(if fijas and x:IsDescendantOf(workspace.Mapa) then fijas else piezas, hecha)
+				end
 			end
-		elseif clase == "Texture" and x.Transparency < 0.99 and x.Parent and M.imagenes[x.Texture] and (x.Face == Enum.NormalId.Top or x.Face == Enum.NormalId.Front) then -- un dibujo que se repite sobre una cara
+		elseif clase == "Texture" and x.Transparency < 0.99 and x.Parent and M.imagenes[x.Texture] and not M.falta(x.Texture) and (x.Face == Enum.NormalId.Top or x.Face == Enum.NormalId.Front) then -- un dibujo que se repite sobre una cara
 			local p, arriba = x.Parent, x.Face == Enum.NormalId.Top
 			local cf, tam = p.CFrame, p.Size
 			local n, u = if arriba then cf.UpVector else cf.LookVector, if arriba then cf.LookVector else cf.UpVector
@@ -2971,7 +3161,7 @@ function M.foto(opciones)
 		luzMapa.aire = { c = { c.R, c.G, c.B }, l = { d.R, d.G, d.B }, d = aire.Density, z = aire.Haze }
 	end
 	local s = L:FindFirstChildOfClass("Sky")
-	if s and M.imagenes[s.SkyboxFt] then
+	if s and M.imagenes[s.SkyboxFt] and not M.falta(s.SkyboxFt) then
 		local caras = {}
 		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do caras[q] = M.imagenes[s["Skybox" .. q]] end
 		local noche = L.ClockTime < 6 or L.ClockTime > 18

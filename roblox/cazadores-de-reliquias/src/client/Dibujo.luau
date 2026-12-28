@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Encargos = require(script.Parent:WaitForChild("Encargos"))
 
 local Dibujo = {}
 local azar = Random.new()
@@ -85,8 +86,9 @@ local function sonar(id: number, volumen: number, tono: number, dura: number, do
 	return s
 end
 Dibujo.sonar = sonar
--- Roblox baja cada sonido la primera vez que se usa, y entonces llega tarde. Se piden todos al entrar, sin detener nada,
--- y se quedan guardados sin sonar: si nadie usa un sonido, Roblox lo olvida y la siguiente vez llegaría tarde otra vez.
+-- Roblox baja cada sonido la primera vez que se usa, y entonces llega tarde. Se piden todos en cuanto ya bajó lo que se ve al entrar, y se
+-- quedan guardados sin sonar: si nadie usa un sonido, Roblox lo olvida y la siguiente vez llegaría tarde otra vez.
+local BASICOS = { "tajo", "golpe", "choque", "chasquido", "soplo", "filo", "muerte", "recoger", "boton" } -- con lo que empieza todo el mundo
 function Dibujo.precargar(otros: { number })
 	local listos = Instance.new("Folder")
 	listos.Name = "SonidosListos"
@@ -103,14 +105,18 @@ function Dibujo.precargar(otros: { number })
 			ContentProvider:PreloadAsync(lista)
 		end)
 	end
-	local pelea = {}
-	for _, info in SONIDOS do
-		table.insert(pelea, info.id)
+	local primero, pelea = {}, {}
+	for nombre, info in SONIDOS do
+		table.insert(if table.find(BASICOS, nombre) then primero else pelea, info.id)
 	end
-	task.spawn(function()
-		pedir(pelea)
-		pedir(otros)
+	Encargos.pide(Encargos.PELEA, function()
+		pedir(primero)
 	end)
+	for _, lista in { pelea, otros } do
+		Encargos.pide(Encargos.SONIDOS, function()
+			pedir(lista)
+		end)
+	end
 end
 -- Para uno que se queda sonando (lo cuida quien lo pide).
 function Dibujo.ruido(nombre: string): string

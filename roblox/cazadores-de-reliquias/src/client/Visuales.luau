@@ -28,6 +28,7 @@ local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cuerpos = require(script.Parent:WaitForChild("Cuerpos"))
 local Titere = require(script.Parent:WaitForChild("Titere"))
 local Actores = require(script.Parent:WaitForChild("Actores"))
+local Letra = require(script.Parent:WaitForChild("Letra"))
 local Marioneta = require(script.Parent:WaitForChild("Marioneta"))
 local Jefes = require(script.Parent:WaitForChild("Jefes"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
@@ -79,7 +80,7 @@ local function tonoDeNivel(t: TextLabel, info: Config.InfoEnemigo)
 	t.TextColor3 = Piezas.tonoDeNivel((info.nivel or 1) - (if type(mio) == "number" then mio else 1))
 end
 -- Letrero de un enemigo chico: nivel y nombre, en letra pequeña. La barra de vida sólo sale cuando ya está herido.
-local LETRA = if UserInputService.TouchEnabled then 13 else 15
+local LETRA = (if UserInputService.TouchEnabled then 13 else 15) + math.min(4, math.round(Letra.mas())) -- quien las agrandó en Roblox, también aquí
 local NOMBRE_LEJOS = 42 -- studs desde ti: más allá, sin letrero
 local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLabel)
 	local b = Instance.new("BillboardGui")
@@ -91,7 +92,7 @@ local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLa
 	local t = Piezas.texto(b, `Nv {info.nivel}`, UDim2.new(1, 0, 0, LETRA + 1), UDim2.new())
 	t.Visible = false
 	t.TextScaled = false
-	t.TextSize = LETRA
+	Letra.fija(t, LETRA)
 	tonoDeNivel(t, info)
 	local fondo = Piezas.marco(b, UDim2.fromOffset(48, 5), UDim2.new(0.5, -24, 0, LETRA + 3), Piezas.HUECO)
 	fondo.Visible = false

@@ -1,6 +1,7 @@
 --!strict
 -- Imágenes propias de pixel art (cielos, fuego, humo…), por su nombre. Los números no están en el código: se ponen al publicar
 -- (herramientas/imagenes.py) y el servidor los anota al encender. La que falte devuelve nil y quien la pidió usa algo de fábrica.
+local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Hojas = require(script.Parent:WaitForChild("Hojas"))
@@ -19,9 +20,9 @@ function Imagenes.anotar(ids: { [string]: unknown })
 	end
 	f.Parent = ReplicatedStorage
 	nota = f
-	local primero = Instance.new("Folder") -- las de la portada viajan antes que nadie (src/primero/Portada)
+	local primero = Instance.new("Folder") -- las de la portada y las láminas de la pantalla viajan antes que nadie (src/primero/Portada)
 	primero.Name = "Imagenes"
-	for _, nombre in { "Portada", "PortadaTitulo" } do
+	for _, nombre in { "Portada", "PortadaTitulo", "UiHud", "UiPiezas", "Iconos" } do
 		primero:SetAttribute(nombre, f:GetAttribute(nombre))
 	end
 	primero.Parent = ReplicatedFirst
@@ -32,6 +33,34 @@ function Imagenes.de(nombre: string): string?
 	nota = f
 	local id = f and f:GetAttribute(nombre)
 	return if type(id) == "string" then id else nil
+end
+
+-- ===== Las que tardan =====
+-- Con internet lento se puede entrar antes de que bajen las láminas de los botones y del menú. Mientras, quien las usa pregunta aquí y dibuja con
+-- colores lisos y letras.
+local tarde: { [string]: boolean } = {}
+function Imagenes.tarda(nombre: string): boolean
+	return tarde[nombre] == true
+end
+function Imagenes.esperar(nombre: string)
+	local id = Imagenes.de(nombre)
+	if not id or tarde[nombre] then
+		return
+	end
+	tarde[nombre] = true
+	local g = Instance.new("ScreenGui") -- Roblox sólo baja lo que se está dibujando: un punto en la esquina
+	g.Name, g.DisplayOrder, g.ResetOnSpawn = "Espera", -10, false
+	local l = Instance.new("ImageLabel")
+	l.BackgroundTransparency, l.Size, l.Image = 1, UDim2.fromOffset(1, 1), id
+	l.Parent = g
+	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	task.spawn(function()
+		while not l.IsLoaded do
+			task.wait(0.25)
+		end
+		tarde[nombre] = nil
+		g:Destroy()
+	end)
 end
 
 -- Los nombres de todas las que empiezan así.

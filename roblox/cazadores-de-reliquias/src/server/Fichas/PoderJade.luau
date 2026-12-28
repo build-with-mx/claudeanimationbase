@@ -3,11 +3,11 @@ local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 26.006,
 	piezas = {
-		{ n = "CristalJadeA", de = "CristalJadeA", centro = V(0, 3.5, 0.25), junta = "CristalJadeA", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CristalJadeA", de = "CristalJadeA", centro = V(0, 3.5, 0.25), junta = "CristalJadeA", padre = "", pivote = V(0, 0, 0), tono = C("#CBD5D0") },
 		{ n = "CristalJadeA_luz", de = "CristalJadeA", centro = V(-0.75, 2.75, -0.256), luz = C("#BEBEBF") },
-		{ n = "CristalJadeB", de = "CristalJadeB", centro = V(0, 5.5, 0.25), junta = "CristalJadeB", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CristalJadeB", de = "CristalJadeB", centro = V(0, 5.5, 0.25), junta = "CristalJadeB", padre = "", pivote = V(0, 0, 0), tono = C("#C5D0CA") },
 		{ n = "CristalJadeB_luz", de = "CristalJadeB", centro = V(-1, 4.5, -0.256), luz = C("#BEBEBF") },
-		{ n = "CristalJadeC", de = "CristalJadeC", centro = V(0, 7.5, 0.25), junta = "CristalJadeC", padre = "", pivote = V(0, 0, 0) },
+		{ n = "CristalJadeC", de = "CristalJadeC", centro = V(0, 7.5, 0.25), junta = "CristalJadeC", padre = "", pivote = V(0, 0, 0), tono = C("#C0CCC6") },
 		{ n = "CristalJadeC_luz", de = "CristalJadeC", centro = V(-1.006, 6.244, -0.256), luz = C("#BEBEBF") },
 		{ n = "NubeFuegoA", de = "NubeFuegoA", centro = V(0.525, 2.275, -0.525), junta = "NubeFuegoA", padre = "", pivote = V(0, 0, 0), luz = C("#7F7F80") },
 		{ n = "NubeFuegoA_luz", de = "NubeFuegoA", centro = V(0, 2.1, 0), luz = C("#FEFEFF") },
@@ -21,7 +21,7 @@ return {
 		{ n = "GarraOla", de = "GarraOla", centro = V(0, 4.5, -0.25), junta = "GarraOla", padre = "", pivote = V(0, 0, 0), luz = C("#FEFEFF") },
 		{ n = "GarraOla_luz", de = "GarraOla", centro = V(0, 4.25, 0), luz = C("#7F7F80") },
 		{ n = "GarraOla_luz2", de = "GarraOla", centro = V(0, 4.25, 0.25), luz = C("#404041") },
-		{ n = "OlaNube", de = "OlaNube", centro = V(0, 3.5, 0), junta = "OlaNube", padre = "", pivote = V(0, 0, 0) },
+		{ n = "OlaNube", de = "OlaNube", centro = V(0, 3.5, 0), junta = "OlaNube", padre = "", pivote = V(0, 0, 0), tono = C("#BFCAC9") },
 		{ n = "OlaNube_luz", de = "OlaNube", centro = V(0, 3.5, -0.506), luz = C("#FEFEFF") },
 		{ n = "PerlaAura", de = "PerlaAura", centro = V(0, 0.25, 0), junta = "PerlaAura", padre = "", pivote = V(0, 0, 0), luz = C("#7F7F80") },
 		{ n = "PerlaAura_luz", de = "PerlaAura", centro = V(0, -2, 0), luz = C("#404041") },

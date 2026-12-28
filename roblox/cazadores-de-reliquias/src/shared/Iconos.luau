@@ -41,7 +41,7 @@ end
 
 local Iconos = { Lado = Vector2.new(LADO, LADO), Orden = ORDEN }
 function Iconos.lamina(): string?
-	return Imagenes.de("Iconos")
+	return if Imagenes.tarda("Iconos") then nil else Imagenes.de("Iconos")
 end
 function Iconos.lugar(nombre: string): Vector2?
 	return LUGAR[nombre]
@@ -72,15 +72,21 @@ local EMOJIS: { { string } } = {
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
 	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" }, { "💎", "Mejoras" },
 }
+-- Y los que nunca empiezan un texto.
+local OTROS: { [string]: string } = {
+	Vida = "❤️", Velocidad = "👟", Energia = "⚡", Hombros = "🎽", Tienda = "💰", Guia = "📖", Ajustes = "⚙️", Divino = "🌟", Infernal = "🔥",
+	JefeAlba = "🌅", JefeFaraon = "⚱️", JefeAutomata = "🤖", JefeFenix = "🐦", JefeLeviatan = "🌊", JefeDragon = "🐉", JefeDios = "🌞",
+	RunaAlba = "🌅", RunaAutomata = "🤖", RunaGuerra = "👹", RunaFenix = "🐦", RunaLeviatan = "🌊", RunaDragon = "🐉", RunaDios = "🌞",
+}
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?
-	nombre = string.match(nombre, "^(Cabeza)%u") or string.match(nombre, "^(Espalda)%u") or nombre -- las de un jefe usan el de su lugar
+	nombre = string.match(nombre, "^(Cabeza)%u") or string.match(nombre, "^(Hombros)%u") or string.match(nombre, "^(Espalda)%u") or nombre -- las de un jefe usan el de su lugar
 	for _, e in EMOJIS do
 		if e[2] == nombre then
 			return e[1]
 		end
 	end
-	return nil
+	return OTROS[nombre]
 end
 -- El dibujo con que empieza un texto y lo que queda sin su emoji.
 function Iconos.leer(t: string): (string?, string)

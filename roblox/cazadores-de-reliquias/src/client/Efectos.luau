@@ -17,6 +17,7 @@ local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
+local Letra = require(script.Parent:WaitForChild("Letra"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
@@ -78,7 +79,8 @@ local function numero(pos: Vector3, texto: string, em: number, color: Color3, ve
 	local orilla = Piezas.contorno(t, em / 8)
 	t.TextTransparency, orilla.Transparency = palido or 0, palido or 0
 	task.delay(0.07, function()
-		t.TextSize, t.TextColor3 = em * 1.75, color
+		t.TextColor3 = color
+		Letra.fija(t, em * 1.75)
 	end)
 	animar(b, 0.75, { StudsOffset = Vector3.new(0, 4, 0) })
 	animar(t, 0.75, { TextTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)

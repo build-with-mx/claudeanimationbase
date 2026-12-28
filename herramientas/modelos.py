@@ -8,7 +8,8 @@ Por cada `<Tipo>.glb` + `<Tipo>.json`:
      cada cambio es un modelo nuevo, así que conviene subir cuando ya quedó);
   2. sube también su imagen de color, agrandada sin suavizar: es la que se ve en un aparato mientras Roblox le prepara el paquete de
      textura bueno (tarda horas la primera vez), y a su tamaño saldría borrosa. En el juego se llama `Piel<Tipo>`;
-  3. escribe `src/server/Fichas/<Tipo>.luau`: qué pieza cuelga de cuál, dónde gira y en qué fase se ve.
+  3. escribe `src/server/Fichas/<Tipo>.luau`: qué pieza cuelga de cuál, dónde gira, en qué fase se ve y su color promedio, que es con el que se
+     ve mientras baja su textura.
 
 Los números de los modelos se guardan en .herramientas/nube/<juego>.json, que no va a git; `nube.py publicar` se los pone
 al archivo que sube. Usa la misma llave que nube.py, con el permiso `assets` (leer y escribir). Para las imágenes pide Pillow.
@@ -17,6 +18,7 @@ al archivo que sube. Usa la misma llave que nube.py, con el permiso `assets` (le
 import hashlib
 import io
 import json
+import math
 import struct
 import subprocess
 import sys
@@ -77,8 +79,8 @@ def insistir(juego: Juego, archivo: Path, nombre: str, clase: str, abierta: bool
     raise Falla("no se pudo")
 
 
-def agrandada(archivo: Path, destino: Path) -> Path:
-    """La imagen de color de un .glb, agrandada cuadrito por cuadrito."""
+def abrir(archivo: Path):
+    """Un .glb: su descripción, sus datos y su imagen de color."""
     from PIL import Image
 
     b = archivo.read_bytes()
@@ -87,7 +89,53 @@ def agrandada(archivo: Path, destino: Path) -> Path:
     cual = d["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
     v = d["bufferViews"][d["images"][d["textures"][cual]["source"]]["bufferView"]]
     desde = v.get("byteOffset", 0)
-    im = Image.open(io.BytesIO(datos[desde : desde + v["byteLength"]])).convert("RGB")
+    return d, datos, Image.open(io.BytesIO(datos[desde : desde + v["byteLength"]])).convert("RGB")
+
+
+def tonos(archivo: Path) -> dict:
+    """El color promedio de la textura de cada pieza, cara por cara según su tamaño."""
+    d, datos, im = abrir(archivo)
+    pixeles, ancho, alto = im.load(), im.width, im.height
+
+    def leer(cual: int) -> list:
+        a = d["accessors"][cual]
+        v = d["bufferViews"][a["bufferView"]]
+        letra, mide = {5126: ("f", 4), 5125: ("I", 4), 5123: ("H", 2)}[a["componentType"]]
+        van = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[a["type"]]
+        assert v.get("byteStride", mide * van) == mide * van
+        desde = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+        todo = struct.unpack_from(f"<{a['count'] * van}{letra}", datos, desde)
+        return todo if van == 1 else [todo[i : i + van] for i in range(0, len(todo), van)]
+
+    sale = {}
+    for m in d["meshes"]:
+        suma, pesa = [0.0, 0.0, 0.0], 0.0
+        for z in m["primitives"]:
+            if z.get("material") != 0:  # las luces ya traen su color
+                continue
+            puntos, uv, orden = (leer(x) for x in (z["attributes"]["POSITION"], z["attributes"]["TEXCOORD_0"], z["indices"]))
+            for i in range(0, len(orden), 3):
+                a, b, c = orden[i : i + 3]
+                p, q, r = puntos[a], puntos[b], puntos[c]
+                x0, x1, x2 = q[0] - p[0], q[1] - p[1], q[2] - p[2]
+                y0, y1, y2 = r[0] - p[0], r[1] - p[1], r[2] - p[2]
+                w = math.sqrt((x1 * y2 - x2 * y1) ** 2 + (x2 * y0 - x0 * y2) ** 2 + (x0 * y1 - x1 * y0) ** 2)
+                for s, t in ((1 / 3, 1 / 3), (0.15, 0.7), (0.7, 0.15), (0.15, 0.15)):
+                    u = [uv[a][k] * (1 - s - t) + uv[b][k] * s + uv[c][k] * t for k in range(2)]
+                    color = pixeles[min(ancho - 1, max(0, int(u[0] * ancho))), min(alto - 1, max(0, int(u[1] * alto)))]
+                    for k in range(3):
+                        suma[k] += w * color[k] ** 2  # al cuadrado: se promedia la luz, no el número
+                    pesa += w
+        if pesa > 0:
+            sale[m["name"]] = "".join(f"{round(math.sqrt(x / pesa)):02X}" for x in suma)
+    return sale
+
+
+def agrandada(archivo: Path, destino: Path) -> Path:
+    """La imagen de color de un .glb, agrandada cuadrito por cuadrito."""
+    from PIL import Image
+
+    im = abrir(archivo)[2]
     veces = max(1, min(VECES, LADO // max(im.size)))
     sale = destino / f"Piel{archivo.stem}.png"
     im.resize((im.width * veces, im.height * veces), Image.NEAREST).save(sale, optimize=True)
@@ -98,7 +146,7 @@ def num(x: float) -> str:
     return f"{x:.4f}".rstrip("0").rstrip(".") or "0"
 
 
-def ficha(tipo: str, d: dict, huella: str) -> str:
+def ficha(tipo: str, d: dict, huella: str, colores: dict) -> str:
     """El armado como módulo de Luau. Medidas en studs, desde el piso, con el frente en -Z. La huella dice de cuál .glb es."""
     v = lambda p: f"V({', '.join(num(x) for x in p)})"
     piezas = d["piezas"]
@@ -116,6 +164,8 @@ def ficha(tipo: str, d: dict, huella: str) -> str:
             t += [f'junta = "{p["nombre"]}"', f'padre = "{p["padre"]}"', f"pivote = {v(p['articulacion'])}"]
         if p["luz"]:
             t.append(f'luz = C("{p["color"]}")')
+        elif p["nombre"] in colores:
+            t.append(f'tono = C("#{colores[p["nombre"]]}")')
         if p.get("fase"):
             t.append(f"fase = {p['fase']}")
         if p["junta"] and p.get("cuelga"):
@@ -126,7 +176,7 @@ def ficha(tipo: str, d: dict, huella: str) -> str:
             t.append(f"flota = {{ eje = {v(c['eje'])}, gira = {num(c['gira'])}, sube = {num(c['sube'])}, fase = {num(c['fase'])} }}")
         filas.append("\t\t{ " + ", ".join(t) + " },")
     return (f"-- Armado de {tipo} (lo escribe herramientas/modelos.py: no se edita a mano). Modelo {huella}.\n"
-            + ("local V, C = Vector3.new, Color3.fromHex\n" if any(p["luz"] for p in piezas) else "local V = Vector3.new\n") +
+            + ("local V, C = Vector3.new, Color3.fromHex\n" if any(p["luz"] or p["nombre"] in colores for p in piezas) else "local V = Vector3.new\n") +
             f"return {{\n\talto = {num(alto)},\n\tpiezas = {{\n" + "\n".join(filas) + "\n\t},\n}\n")
 
 
@@ -142,7 +192,7 @@ def main() -> None:
             continue
         d = json.loads(archivo.with_suffix(".json").read_text("utf-8"))
         huella = hashlib.sha256(archivo.read_bytes()).hexdigest()[:16]
-        (destino / f"{tipo}.luau").write_text(ficha(tipo, d, huella), "utf-8")
+        (destino / f"{tipo}.luau").write_text(ficha(tipo, d, huella, tonos(archivo)), "utf-8")
         if guardados.get(tipo, {}).get("huella") == huella:
             print(f"  {tipo}: ya está subido tal cual")
         else:

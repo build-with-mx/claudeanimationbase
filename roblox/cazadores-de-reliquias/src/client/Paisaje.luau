@@ -3,6 +3,8 @@
 -- pantalla, se cubren con columnas, árboles, riscos y tiendas de verdad, se siembra el pasto y se cuelgan las islas del cielo.
 -- Es sólo dibujo: los que chocan siguen siendo los bloques, así que las reglas son iguales para todos. Si un juego de piezas no
 -- llega, esa parte del mundo se queda con sus bloques.
+-- Se viste de cerca a lejos, y lo de lejos hasta que lo de cerca terminó de bajar (ver «De a poquito»).
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +21,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Mosaicos = require(script.Parent:WaitForChild("Mosaicos"))
+local Pieles = require(script.Parent:WaitForChild("Pieles"))
 local Roja = require(script.Parent:WaitForChild("Roja"))
 local Salas = require(script.Parent:WaitForChild("Salas"))
 local Selva = require(script.Parent:WaitForChild("Selva"))
@@ -58,8 +61,50 @@ local function lugarDe(p: Vector3): string?
 	return cual
 end
 
+local function dondeEstas(): Vector3?
+	local c = Players.LocalPlayer.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if r and r:IsA("BasePart") and r.Position == r.Position then -- un tramposo puede llegar a no tener lugar
+		return r.Position
+	end
+	return nil
+end
+
+-- ===== Lo que está bajando =====
+-- La forma de cada pieza y la textura de cada juego de piezas bajan de internet la primera vez que se dibujan. Aquí se lleva la cuenta de lo que
+-- ya se pidió y todavía no llega.
+local bajando: { [string]: number } = {} -- cada contenido, y cuándo se pidió
+local faltan, pedidos = 0, 0
+local conocidos: { [string]: boolean } = {}
+local function pedir(id: string)
+	if id ~= "" and not conocidos[id] then
+		conocidos[id] = true
+		bajando[id] = os.clock()
+		faltan += 1
+		pedidos += 1
+	end
+end
+local texturas: Instance? = nil
+local function texturaDe(kit: string): string -- "" si no se sabe (sólo el juego publicado las tiene anotadas)
+	local f = texturas or ReplicatedStorage:FindFirstChild("Texturas")
+	texturas = f
+	local id = f and f:GetAttribute(kit)
+	return if type(id) == "string" then id else ""
+end
+-- ¿Ya se acabó de bajar (o se supo que no va a llegar)?
+local function acabo(id: string, desde: number): boolean
+	local bien, va = pcall(ContentProvider.GetAssetFetchStatus, ContentProvider, id)
+	local pasan = os.clock() - desde
+	if not bien then
+		return true
+	elseif va == Enum.AssetFetchStatus.None then
+		return pasan > 1.5 -- nadie la pidió: no se ve desde aquí
+	end
+	return va ~= Enum.AssetFetchStatus.Loading or pasan > 90
+end
+
 -- ===== Piezas =====
-type Parte = { p: BasePart, base: Vector3, luz: boolean }
+type Parte = { p: BasePart, base: Vector3, luz: boolean, forma: string, kit: string, vista: boolean }
 local piezas: { [string]: { Parte } } = {}
 local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
 local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
@@ -76,7 +121,10 @@ local function alistar(kit: Model)
 				p:SetAttribute(atributo, nil)
 			end
 			local lista = piezas[nombre] or {}
-			table.insert(lista, { p = p, base = base.Position, luz = p.Material == Enum.Material.Neon })
+			table.insert(lista, {
+				p = p, base = base.Position, luz = p.Material == Enum.Material.Neon,
+				forma = if p:IsA("MeshPart") then p.MeshId else "", kit = kit.Name, vista = false,
+			})
 			piezas[nombre] = lista
 			sinBano[nombre] = PINTADOS[kit.Name]
 			local m, alto = mide[nombre] or Vector3.zero, base.Y + p.Size.Y / 2
@@ -140,6 +188,13 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 	local lugar = lugarDe(cf.Position)
 	local donde = if lugar then apartes[lugar].f else carpeta
 	for _, x in piezas[nombre] or {} do
+		if not x.vista then
+			x.vista = true
+			pedir(x.forma)
+			if not x.luz then
+				pedir(texturaDe(x.kit))
+			end
+		end
 		local p = x.p:Clone()
 		p.Size = x.p.Size * escala
 		p.CFrame = cf * CFrame.new(x.base * escala)
@@ -150,6 +205,7 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 			local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
 			if piel and tinte then
 				piel.Color = tinte
+				p.Color = Color3.new(p.Color.R * tinte.R, p.Color.G * tinte.G, p.Color.B * tinte.B) -- el que se ve mientras baja la textura
 			end
 		end
 		p.Parent = donde
@@ -185,33 +241,122 @@ end
 Paisaje.ocultar = ocultar
 
 -- ===== De a poquito =====
+-- Cada encargo dice en qué lugar del mapa va, y siempre se atiende el cuadro de terreno que te queda más cerca. Además sólo se viste hasta cierta
+-- distancia, que va creciendo conforme termina de bajar lo que ya se puso: en un aparato que entra por primera vez, pedir de golpe las piezas
+-- de todo el mapa hacía que las de tu alrededor llegaran al último. Donde todo está ya guardado, el mundo entero se viste de corrido.
 local RATO = if UserInputService.TouchEnabled then 0.003 else 0.004 -- segundos por cuadro
 local prisa = 1
 function Paisaje.prisa(si: boolean) -- detrás de la portada nadie ve los tropezones
 	prisa = if si then 5 else 1
 end
 type Fila = { [number]: () -> (), va: number }
-local pendientes: Fila = { va = 1 }
+type Lote = { x: number, z: number, fila: Fila }
+local LLEGADA = Vector3.new(0, 0, 40) -- donde aparece todo el mundo
+local PRIMERO, ANILLO = 150, 64 -- studs: hasta dónde se viste antes que nada, y cuánto crece cada vez
+local POCOS = 8 -- crece cuando quedan tan pocas cosas bajando…
+local ESPERA_CERCA, ESPERA = 10, 4 -- …o a los tantos segundos, aunque falten: lo de alrededor tiene más
+local lotes: { [string]: Lote } = {}
+local pendientes, hechos = 0, 0 -- encargos del mapa
+local alcance = PRIMERO
+local parado: number? = nil -- desde cuándo no hay nada que vestir ahí adentro
+local desde = LLEGADA -- el último lugar en que te vio
 local urgentes: Fila = { va = 1 } -- lo del lugar apartado al que vas
 local aqui = "" -- el clima en que estás
-local function gastar(fila: Fila, hasta: number)
+local function gastar(fila: Fila, hasta: number): number
+	local n = 0
 	while fila.va <= #fila and os.clock() < hasta do
 		local hacer = fila[fila.va]
 		fila.va += 1
+		n += 1
 		Firme.hacer(hacer)
 	end
 	if fila.va > #fila and fila.va > 1 then
 		table.clear(fila)
 		fila.va = 1
 	end
+	return n
 end
+local function lejania(l: Lote): number -- de ti a la orilla de ese cuadro
+	return math.sqrt(math.max(0, math.abs(desde.X - l.x) - CUADRO / 2) ^ 2 + math.max(0, math.abs(desde.Z - l.z) - CUADRO / 2) ^ 2)
+end
+local listos: () -> boolean -- ¿ya están las piezas con que se viste el refugio?
 local function avanzar()
 	local inicio = os.clock()
 	gastar(urgentes, inicio + (if apartes[aqui] then RATO * 3 else RATO)) -- si ya estás ahí, que no lo veas a medio vestir
-	gastar(pendientes, inicio + RATO * prisa)
+	desde = dondeEstas() or desde
+	local hasta = inicio + RATO * prisa
+	while pendientes > 0 and os.clock() < hasta do
+		local cual, cerca = "", math.huge
+		for clave, l in lotes do
+			local d = lejania(l)
+			if d < cerca then
+				cual, cerca = clave, d
+			end
+		end
+		if cerca > alcance then -- lo de aquí ya está: ¿se puede ir más lejos?
+			local quieto = parado or os.clock()
+			parado = quieto
+			if not listos() or faltan > POCOS and os.clock() - quieto < (if alcance > PRIMERO then ESPERA else ESPERA_CERCA) then
+				return
+			end
+			alcance, parado = math.max(alcance + ANILLO, cerca), nil
+		end
+		local l = lotes[cual]
+		local n = gastar(l.fila, hasta)
+		pendientes -= n
+		hechos += n
+		if #l.fila == 0 then
+			lotes[cual] = nil
+		end
+	end
 end
-local function luego(f: () -> ())
-	table.insert(pendientes, f)
+-- `x`, `z`: en qué parte del mapa va.
+local function luego(f: () -> (), x: number, z: number)
+	local k, i = x // CUADRO, z // CUADRO
+	local clave = `{k},{i}`
+	local l = lotes[clave]
+	if not l then
+		l = { x = (k + 0.5) * CUADRO, z = (i + 0.5) * CUADRO, fila = { va = 1 } :: Fila }
+		lotes[clave] = l
+	end
+	table.insert(l.fila, f)
+	pendientes += 1
+end
+
+-- Un bloque del servidor no se esconde hasta que bajó lo que lo cubre: con internet lento quedaría un hueco en su lugar.
+type PorTapar = { partes: { BasePart }, tapar: () -> () }
+local porTapar: { PorTapar } = {}
+local function bajaron(partes: { BasePart }): boolean
+	for _, p in partes do
+		if p:IsA("MeshPart") and bajando[p.MeshId] then
+			return false
+		end
+	end
+	return true
+end
+local function cubrir(partes: { BasePart }, tapar: () -> ())
+	if faltan == 0 or bajaron(partes) then
+		tapar()
+	else
+		table.insert(porTapar, { partes = partes, tapar = tapar })
+	end
+end
+local function revisar()
+	for id, cuando in bajando do
+		if acabo(id, cuando) then
+			bajando[id] = nil
+			faltan -= 1
+		end
+	end
+	local siguen: { PorTapar } = {}
+	for _, x in porTapar do
+		if faltan == 0 or bajaron(x.partes) then
+			Firme.hacer(x.tapar)
+		else
+			table.insert(siguen, x)
+		end
+	end
+	porTapar = siguen
 end
 
 -- ===== Trajes que se arman con varias piezas =====
@@ -760,14 +905,14 @@ end
 
 -- Cubre todo lo que ya se pueda con las piezas que han llegado.
 local function vestir()
-	local faltan: { Guia } = {}
+	local quedan: { Guia } = {}
 	for _, g in guias do
 		local traje, lugar = TRAJES[g.que], lugarDe(g.cf.Position)
 		if not piezas[if traje then traje.con else g.que] or lugar and not apartes[lugar].pedido then
-			table.insert(faltan, g)
+			table.insert(quedan, g)
 			continue
 		end
-		table.insert(if lugar then urgentes else pendientes, function()
+		local function hacer()
 			local p = g.cf.Position
 			local suerte = Random.new(math.floor(p.X * 7 + p.Z * 131) % 1000003) -- siempre igual para todos
 			local luz, tinte = tierraDe(p)
@@ -789,20 +934,19 @@ local function vestir()
 				Despeje.hojas(g.que, puestas)
 			end
 			local pasan = Despeje.solido(g.que, g.bloques, puestas)
-			for _, b in g.bloques do
-				ocultar(b, nil, pasan[b])
-			end
-		end)
+			cubrir(puestas, function()
+				for _, b in g.bloques do
+					ocultar(b, nil, pasan[b])
+				end
+			end)
+		end
+		if lugar then
+			table.insert(urgentes, hacer)
+		else
+			luego(hacer, g.cf.X, g.cf.Z)
+		end
 	end
-	guias = faltan
-end
-local function dondeEstas(): Vector3?
-	local c = Players.LocalPlayer.Character
-	local r = c and c:FindFirstChild("HumanoidRootPart")
-	if r and r:IsA("BasePart") and r.Position == r.Position then -- un tramposo puede llegar a no tener lugar
-		return r.Position
-	end
-	return nil
+	guias = quedan
 end
 -- Cuelga lo que vas a ver y guarda lo que dejaste atrás.
 local function acercarse(p: Vector3)
@@ -884,7 +1028,7 @@ local function sembrar(sitios: { Guia })
 						local s = azar:NextNumber()
 						planta(if s < 0.3 then "MataB" elseif s < 0.6 then "MataA" elseif s < 0.7 then "Helecho" else pasto(), q.X, q.Z, azar:NextNumber(0.9, 1.35))
 					end
-				end)
+				end, q.X, q.Z)
 			end
 		else
 			for _ = 1, math.round(5 * cuanto) do
@@ -895,7 +1039,7 @@ local function sembrar(sitios: { Guia })
 						local helecho = azar:NextNumber() < 0.07
 						planta(if helecho then "Helecho" else pasto(), x, z, azar:NextNumber(0.75, 1.15) * (if helecho then 0.6 else 1))
 					end
-				end)
+				end, x, z)
 			end
 			if g.que == "Arbol" and azar:NextNumber() < 0.6 then
 				local a = azar:NextNumber(0, 6.28)
@@ -904,7 +1048,7 @@ local function sembrar(sitios: { Guia })
 					if brota(x, z) then
 						planta(if azar:NextNumber() < 0.55 then "Hongo" elseif azar:NextNumber() < 0.5 then "Raiz" else "Tocon", x, z, azar:NextNumber(0.85, 1.1))
 					end
-				end)
+				end, x, z)
 			end
 		end
 	end
@@ -916,7 +1060,7 @@ local function sembrar(sitios: { Guia })
 				if azar:NextNumber() < 0.75 and brota(x, dz) then
 					planta("Trebol", x, dz, azar:NextNumber(0.8, 1.2))
 				end
-			end)
+			end, x, dz)
 		end
 		for x = -194, 194, 9 do
 			local z, dx = -260 + lado * azar:NextNumber(9.5, 11.5), x + azar:NextNumber(-3, 3)
@@ -924,7 +1068,7 @@ local function sembrar(sitios: { Guia })
 				if azar:NextNumber() < 0.7 and brota(dx, z) then
 					planta("Trebol", dx, z, azar:NextNumber(0.8, 1.2))
 				end
-			end)
+			end, dx, z)
 		end
 	end
 	-- manchones en el campo: unos de puro pasto, otros de flores de un solo color
@@ -943,7 +1087,7 @@ local function sembrar(sitios: { Guia })
 						local cual = if flor and i % 2 == 0 then flor elseif i == 1 and denso > 0.72 then "MataA" else pasto()
 						planta(cual, x, z, azar:NextNumber(0.7, 1.15))
 					end
-				end)
+				end, x, z)
 			end
 		end
 	end
@@ -967,7 +1111,7 @@ local function escombrar(sitios: { Guia })
 				local luz, tinte = tierraDe(g.cf.Position)
 				poner(cual, CFrame.new(x, Relieve.piso(x, z) - hondo, z) * CFrame.Angles(0, giro, 0), UNO * tam, luz, tinte)
 			end
-		end)
+		end, x, z)
 	end
 	for _, g in sitios do
 		local muro = string.find(g.que, "Muro") ~= nil
@@ -990,7 +1134,7 @@ local function escombrar(sitios: { Guia })
 		end
 		luego(function()
 			poner("Farol", CFrame.new(x, -0.1, z) * CFrame.Angles(0, giro, 0), UNO * 0.9)
-		end)
+		end, x, z)
 	end
 	for lado = -1, 1, 2 do
 		for z = -154, -426, -68 do -- a media distancia entre antorcha y antorcha
@@ -1032,7 +1176,9 @@ end
 -- Torres de roca en las esquinas del mundo.
 local function esquinas()
 	for i, p in { V(-212, 0, -672), V(212, 0, -672), V(-212, 0, 470), V(212, 0, 470) } do
-		poner("RiscoAlto", CFrame.lookAt(p, V(0, 0, p.Z / 2)) * CFrame.new(0, 0, 8), V(1.15, 0.95 + i % 2 * 0.12, 1.15), tierraDe(p))
+		luego(function()
+			poner("RiscoAlto", CFrame.lookAt(p, V(0, 0, p.Z / 2)) * CFrame.new(0, 0, 8), V(1.15, 0.95 + i % 2 * 0.12, 1.15), tierraDe(p))
+		end, p.X, p.Z)
 	end
 end
 
@@ -1201,19 +1347,77 @@ function Paisaje.recibir(nombre: string): Model?
 	return m
 end
 
--- Cuánto lleva vestido lo que se ve desde el refugio, de 0 a 1.
 local DEL_REFUGIO = { "Riscos", "Ruinas", "Plantas", "Selva", "Aldea" }
 local alistados: { [string]: boolean } = {}
-function Paisaje.vestido(): number
+local function cuantosListos(): number -- de 0 a 1
 	local n = 0
 	for _, nombre in DEL_REFUGIO do
 		if alistados[nombre] then
 			n += 1
 		end
 	end
-	local cola = #pendientes
-	local va = n / #DEL_REFUGIO * 0.5
-	return if n == #DEL_REFUGIO then va + 0.5 * (if cola == 0 then 1 else math.min(0.98, (pendientes.va - 1) / cola)) else va
+	return n / #DEL_REFUGIO
+end
+function listos(): boolean
+	return cuantosListos() == 1
+end
+-- Cuánto lleva vestido el mapa entero, de 0 a 1.
+function Paisaje.vestido(): number
+	local n = cuantosListos()
+	return n * 0.5 + (if n < 1 then 0 elseif pendientes == 0 then 0.5 else 0.5 * math.min(0.98, hechos / (hechos + pendientes)))
+end
+-- Lo que se ve al entrar: cuánto lleva vestido y, de lo que eso necesita, cuánto ha bajado. Los dos de 0 a 1.
+local deCerca: { string }? = nil -- lo que faltaba por bajar cuando se puso la última pieza de alrededor
+local masCerca = 1
+function Paisaje.cerca(): (number, number)
+	local n = cuantosListos()
+	if deCerca == nil then
+		local quedan = 0
+		for _, l in lotes do
+			if lejania(l) <= PRIMERO then
+				quedan += #l.fila - l.fila.va + 1
+			end
+		end
+		masCerca = math.max(masCerca, quedan)
+		if n < 1 or quedan > 0 then
+			return n * 0.5 + 0.5 * n * (1 - quedan / masCerca), 0
+		end
+		local lista: { string } = {}
+		for id in bajando do
+			table.insert(lista, id)
+		end
+		local f = ReplicatedStorage:FindFirstChild("Texturas")
+		for nombre, id in if f then f:GetAttributes() else {} do -- los pisos y muros llevan la de su material
+			if type(id) == "string" and string.find(nombre, "^Material_") and not acabo(id, os.clock() - 2) then
+				pedir(id)
+				table.insert(lista, id)
+			end
+		end
+		deCerca = lista
+	end
+	local lista = deCerca :: { string }
+	local van = 0
+	for _, id in lista do
+		if not bajando[id] or Pieles.vestida(id) then
+			van += 1
+		end
+	end
+	return 1, if #lista == 0 then 1 else van / #lista
+end
+-- Para los testigos: cuántas cosas se han pedido para vestir el mundo y cuántas siguen bajando.
+function Paisaje.descargas(): (number, number)
+	return pedidos, faltan
+end
+-- Espera a que lo de alrededor esté puesto y casi todo haya bajado, o a que pasen tantos segundos.
+function Paisaje.aguarda(tope: number)
+	local entro = os.clock()
+	while os.clock() - entro < tope do
+		local puesto, bajo = Paisaje.cerca()
+		if puesto >= 1 and bajo > 0.9 then
+			return
+		end
+		task.wait(0.25)
+	end
 end
 
 function Paisaje.iniciar()
@@ -1233,6 +1437,7 @@ function Paisaje.iniciar()
 		if pos then
 			ventilar(pos)
 		end
+		revisar()
 	end)
 	task.spawn(vigilar)
 	task.spawn(function()
@@ -1266,8 +1471,8 @@ function Paisaje.iniciar()
 				alistar(kit)
 				vestir()
 				if nombre == "Riscos" then
-					luego(esquinas)
-					luego(colgarIslas)
+					esquinas()
+					luego(colgarIslas, 0, -PRIMERO - ANILLO) -- cuelgan muy lejos: en cuanto esté lo de aquí
 				elseif nombre == "Ruinas" then
 					escombrar(sitios)
 				elseif nombre == "Plantas" then

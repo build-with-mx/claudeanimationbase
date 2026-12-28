@@ -5,10 +5,10 @@
 local D = M.datos
 local tipo = D.tipo or "JefePiedra"
 -- cuánto más hay que esperar a que termine lo que de verdad sigue pasando: el Fénix renacido pasa dos veces y su reguero arde 7 s;
--- la última ola del Leviatán todavía va cruzando la sala; los cristales del Dragón truenan a los 7 s y su perla caza 9; los bloques del
+-- la última ola del Leviatán todavía va cruzando la sala, y su salpicadura al salir se apaga a los 8 s; los cristales del Dragón truenan a los 7 s y su perla caza 9; los bloques del
 -- Dios se quedan 13 s y su cristal madura en 9
 local TARDA = {
-	JefeFenix = { furia2 = 5.5 }, JefeLeviatan = { calma4 = 2.5, calma6 = 3, furia6 = 4 },
+	JefeFenix = { furia2 = 5.5 }, JefeLeviatan = { calma4 = 2.5, calma6 = 3, furia6 = 4, furia8 = 1 },
 	JefeDragon = { calma2 = 6, furia2 = 7, furia4 = 6 },
 	JefeDios = { calma1 = 8, calma6 = 3, furia4 = 4, furia6 = 8, furia7 = 3.5, furia10 = 3 },
 }

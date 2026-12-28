@@ -82,12 +82,14 @@ local a, b = boton("MapaMundo"), boton("MapaMundoB")
 local cuadros = {}
 for _ = 1, 60 do
 	M.avanzar(1 / 30)
-	if a.Visible == b.Visible then cuadros.mal = true end
-	cuadros[(if a.Visible then "a" else "b") .. (if a.Visible then a else b).ImageRectOffset.X] = true
+	local arriba = if b.Visible then b else a -- la segunda hoja va encima de la primera
+	if not a.Visible then cuadros.mal = true end
+	cuadros[(if arriba == a then "a" else "b") .. arriba.ImageRectOffset.X] = true
 end
 local van = 0
 for k in cuadros do van += 1 end
 revisar("El mapa se mueve: cuatro cuadros, uno a la vez", van == 4 and not cuadros.mal, van)
+revisar("Ya bajado, no dice que se está bajando", boton("Bajando") ~= nil and not boton("Bajando").Visible)
 
 -- la ficha de cada uno
 local sinFicha = {}
