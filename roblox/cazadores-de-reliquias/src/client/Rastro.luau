@@ -132,6 +132,7 @@ local function estorba(): boolean
 	end
 	return false
 end
+Rastro.estorba = estorba
 local oculto = false
 local function transparentar(f: Flecha, alfa: number)
 	alfa = math.floor(alfa * 12 + 0.5) / 12

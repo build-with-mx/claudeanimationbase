@@ -253,8 +253,8 @@ local function publicar(e: Estado)
 	end
 	local m = Config.Misiones[p.mision]
 	local avance = if m.meta then " (" .. p.avance .. "/" .. m.meta .. ")" else ""
+	j:SetAttribute("Encargo", m.id) -- con esto y tu nivel, tu pantalla dice qué te conviene y pone la flecha (shared/Rumbo)
 	j:SetAttribute("Mision", m.texto .. avance)
-	j:SetAttribute("Objetivo", m.objetivo or "")
 	local marcador = j:FindFirstChild("leaderstats")
 	if marcador then
 		(marcador:FindFirstChild("Nivel") :: IntValue).Value = p.nivel;
@@ -781,6 +781,11 @@ local function derrotaPvP(e: Estado)
 	local r = if c then c:FindFirstChild("HumanoidRootPart") else nil
 	if r and r:IsA("BasePart") then -- el sonido de victoria lo elige quien vence
 		Combate.efecto("victoria", r.Position, { quien = agresor.UserId, victima = id, nombre = e.jugador.DisplayName, pos = r.Position, meme = Jugadores.memeDe(g) })
+	end
+	if Datos.probando(e.partida) or Datos.probando(g.partida) then -- quien hizo el juego está probando: ni sus monedas ni su nivel son de verdad
+		Jugadores.aviso(agresor, `⚔️ Venciste a {e.jugador.DisplayName} · pelea de prueba: no cuenta`, "nivel", "victoria")
+		Jugadores.aviso(e.jugador, `💀 Te venció {agresor.DisplayName} · pelea de prueba: no pierdes nada`, "mal", "derrota")
+		return
 	end
 	local suyas: { [number]: number } = {}
 	for quien, cuando in cobradas[agresor.UserId] or {} do

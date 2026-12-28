@@ -12,7 +12,7 @@ algún día será lo normal, así que las pruebas deben pasar de las dos formas.
 Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py). `--dato ping=0.15` hace que cualquier prueba corra
 como por internet: los mensajes tardan y cada pantalla ve a los demás donde estaban hace un momento.
 Una prueba larga puede partirse sola: si su archivo trae `-- PARTES: familia=Hielo | familia=Fuego`, corre una vez por cada parte.
-Cada una tiene 5 minutos para terminar; la que necesite más lo dice con `-- MINUTOS: 9`.
+Cada una tiene 8 minutos para terminar (con la máquina ocupada tardan el triple); la que necesite más lo dice con `-- MINUTOS: 9`.
 Con `--corto` sólo se escribe lo que falló; con `--todo`, todo lo que imprima la prueba. `--a-la-vez=2` usa menos núcleos.
 
 Necesita el `luau` que descarga herramientas/revisar.sh. No sustituye probar en Studio.
@@ -124,7 +124,7 @@ def main() -> None:
             suyos = ", ".join(f"[{json.dumps(k)}] = {json.dumps(v)}" for k, v in suyos.items())
             prueba = p.read_text("utf-8")
             archivo.write_text(motor + f"M.datos = {{ {suyos} }}\n" + base + "\n" + prueba, "utf-8")
-            minutos = int((re.search(r"^-- MINUTOS: (\d+)", prueba, re.M) or (0, 5))[1])
+            minutos = int((re.search(r"^-- MINUTOS: (\d+)", prueba, re.M) or (0, 8))[1])
             inicio = time.time()
             try:
                 r = subprocess.run([LUAU, "-O2", str(archivo)], capture_output=True, text=True, timeout=60 * minutos)

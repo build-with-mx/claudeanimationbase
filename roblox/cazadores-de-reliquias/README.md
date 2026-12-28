@@ -21,7 +21,7 @@ En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, lo
 4. **Reliquia a la medida**: cualquiera de las 14 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
 5. **Runas**: subirlas de una en una o quitarlas.
 
-Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`), y cómo le fue con él: con cuánta vida lo dejó al caer y cuánto duró la pelea si le ganó; se leen con `nube.py partidas`.
+Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`), y cómo le fue con él: con cuánta vida lo dejó al caer, cuánto duró la pelea y cuántos golpes dio con el arma y cuántos con el poder; se leen con `nube.py partidas`.
 
 > Antes de abrir el juego al público: «Volver a mi partida» (con todo al máximo las peleas entre jugadores no serían justas) y quitar los `[Testigo]` de `Cliente.client.luau`.
 
@@ -77,7 +77,7 @@ Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título
 - La **poción de vida** sale sola de la bolsa, parpadeando, cuando te queda menos de la mitad.
 - Los **enemigos chicos** sólo llevan su nivel («Nv 8»); el nombre lo enseña el más cercano de cada tipo, y ninguno se encima con otro.
 - Los **anuncios** salen de uno en uno en el hueco de arriba: primero qué pasó y abajo, en chico, el detalle. Dos de lo mismo se juntan en uno.
-- **Ayudas para quien empieza**: con el primer enemigo cerca, un letrero enseña a golpear y luego el golpe seguido; si ya abriste un ataque fuerte y no lo usas, una mano señala su botón (hasta que lo sacas tres veces). El botón de un ataque **brinca** cuando ya se puede usar otra vez. Y al caer, debajo de «Caíste» sale **lo que más te habría ayudado** en esa pelea: pociones que traías y no tomaste, ataques fuertes que no sacaste, esquivas, niveles o qué reliquia sirve más contra ese rival. Ante un jefe se turna con **cómo se le gana** (`Config.TrucosJefe`, que también sale en su ficha: menú → Jefes), y si le quedaba un cuarto de su vida o menos, en vez de «Caíste» dice «¡Casi! Le quedaba 12 %» (`src/client/Consejero.luau`; lo prueba `pruebas/consejos.luau`).
+- **Ayudas para quien empieza**: con el primer enemigo cerca, un letrero enseña a golpear y luego el golpe seguido; si ya abriste un ataque fuerte y no lo usas, una mano señala su botón (hasta que lo sacas tres veces). El botón de un ataque **brinca** cuando ya se puede usar otra vez. Y al caer, debajo de «Caíste» sale **lo que más te habría ayudado** en esa pelea: pociones que traías y no tomaste (o, con un jefe, para cuántas te alcanza si no llevabas), ataques fuertes que no sacaste, esquivas, niveles o qué reliquia sirve más contra ese rival. Ante un jefe se turna con **cómo se le gana** (`Config.TrucosJefe`, que también sale en su ficha: menú → Jefes), y si le quedaba un cuarto de su vida o menos, en vez de «Caíste» dice «¡Casi! Le quedaba 12 %» (`src/client/Consejero.luau`; lo prueba `pruebas/consejos.luau`).
 - Los **letreros de «usar»** (altar, forja, puertas, armas escondidas) salen al acercarte y se quitan con el menú abierto y en las escenas.
 - **A tu manera**: respeta el tamaño de letra que elijas en los ajustes de Roblox y también «Reducir movimiento»: con él, la cámara no tiembla ni se abre ni voltea sola, y el menú aparece sin deslizarse (`pruebas/quieta.luau`). En los ajustes del juego se apagan los destellos fuertes.
 
@@ -128,8 +128,9 @@ Lo prueba `pruebas/refugio.luau`.
 Las ruinas del norte tienen terreno de verdad: **lomas en escalones** que se suben caminando, un **río** que se cruza por dos puentes o a pie (te llega a las rodillas y salpica), una **cascada** que cae del acueducto roto, una pirámide con escalinata y una ceiba hueca. Cada campamento tiene su propio rincón: torres de vigía, cárcel, barricadas, un círculo de piedras, un jardín de momias, un pantano…
 
 - El terreno se decide en `modelos/relieve.py`, que lo escribe en `src/shared/RelieveDatos.luau`; `src/shared/Relieve.luau` le dice a los demás qué tan alto está el piso en cada punto. `src/server/EscenarioSelva.luau` pone lo que choca y `src/client/Selva.luau` lo que sólo se ve: orillas de pasto, plantas, el agua que corre, los pájaros.
+- **Los campamentos**: de todo el grupo te atacan cuando mucho dos a la vez, y entre una tanda y otra hay hueco para pegarles. Si no les has pegado te siguen poco (`correa`), así que salirte del campamento te salva y los de junto no se meten; si les pegaste de lejos, te persiguen mucho más. Lo que pegan se midió con robots que juegan como en un celular (`pruebas/campamentos.luau`): alguien de su nivel que esquiva la mitad de los golpes casi no cae.
 - **Las peleas siguen al terreno**: los golpes, los avisos en el piso y lo que se avienta suben y bajan con las lomas, los enemigos trepan los escalones y donde hay un campamento el piso es parejo.
-- Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. También los ataques: una llamarada que se atraviesa se aclara y sigues viendo a tu personaje. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene. Con la espalda en un muro la cámara se te pega: ahí tu golpe sale más chico, pero nunca sin dibujo.
+- Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. También los ataques: una llamarada que se atraviesa se aclara y sigues viendo a tu personaje. Y las antorchas: si la cámara pasa pegada a una, su llama se aclara en vez de llenarte la pantalla. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene. Con la espalda en un muro la cámara se te pega: ahí tu golpe sale más chico, pero nunca sin dibujo.
 - Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`); en pantallas táctiles, de entrada crece la mitad.
 
 Lo prueban `pruebas/relieve.luau`, `pruebas/paisaje.luau` y `pruebas/lugares.luau`.
@@ -310,6 +311,15 @@ Eliges un lugar en el mapa y en el piso aparecen flechas de luz que corren hacia
 - El Pedestal del Alba sale como un dibujo a tinta con un «?» hasta que lo encuentres.
 - Los lugares están en `src/shared/Sitios.luau`; dónde va cada uno en el dibujo, en `src/client/Menu/LaminaMapa.luau` (lo escribe `modelos/mapa.py`). La prueba `sitios` revisa que coincidan con el mundo.
 
+### La misión y la flecha dorada
+
+Dicen siempre algo que **ya puedes hacer con tu nivel** (lo decide `src/shared/Rumbo.luau`; prueba `rumbo`). El mapa del menú recomienda lo mismo.
+
+- Si el jefe que sigue te queda grande: qué cazar, hasta qué nivel y cuánto llevas («Caza espíritus hasta el nivel 12 para retar al Faraón Maldito (7/12)»), y la flecha te lleva al campamento más cercano de los más fuertes que aguantas. Cuando los campamentos ya te quedan chicos (tres niveles o más), te manda a vencer otra vez a un jefe que ya venciste y que esté en su arena.
+- Para el primer Rework dice qué te falta: nivel de tu reliquia, esencia o monedas; y con todo listo, la forja.
+- Con el nivel que pide el jefe, la misión de siempre y la flecha a su puerta. Si de todos modos llegas a la puerta sin nivel, el aviso lo dice con números antes de que se cierre: «Es de nivel 12 y vas en 7».
+- Si estás en un lugar de los que quedan aparte, la flecha primero te lleva a la salida. Encerrado con un jefe no sale.
+
 ### Zona de mejoras (menú → Héroe y Reliquias)
 
 - **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
@@ -369,6 +379,8 @@ Cada jefe tiene su propio escenario, con otra forma, otro suelo, otra luz y otra
 
 Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan con la guardia abierta** unos segundos después de sus golpes grandes: ahí reciben la mitad más de daño. Al Autómata le pasa cuando el puño o la garra se le quedan clavados en el piso; al Fénix, cuando aterriza, después de su rueda de luz y mientras es huevo; al Leviatán, cuando se le clava la mordida o cae tendido fuera del agua; al Dragón, cuando acaba de soplar, cuando se le clava la maza de la cola y cuando cae del cielo; al Dios, cuando su rueda se apaga, cuando se le pegan las manos al piso y cuando rompes su cristal. Con Alba también hay que saber cuándo no pegar: si cierra el ojo se queda a oscuras, no le entra nada y te devuelve el golpe.
 
+Cuando uno de sus golpes suelta una **onda por el piso**, la onda primero se levanta en la orilla del golpe y un instante después corre (0.3 segundos, `NACE` en `src/server/Tacticas.luau`): quien se acaba de quitar del cuadro alcanza a verla y a brincarla.
+
 | Jefe | Qué hace | Cuando baja de media vida |
 |---|---|---|
 | 🗿 Guardián de Piedra | Puños que flotan sobre ti y caen, tres martillazos con onda para saltar, anillo de orbes, y se hace bola y rueda | Se arrodilla y abre su ojo: rayo que persigue, lluvia de bloques y un estallido en ocho direcciones que va y vuelve |
@@ -385,7 +397,7 @@ Cada uno avisa todo lo que va a hacer. Del segundo en adelante, todos **quedan c
 
 El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape. A cada jefe le da siempre una luz de frente, del lado de tu cámara, para que no se pierda entre los muros de su propia sala.
 
-Tienen 60% más de vida por cada persona extra que esté peleando dentro (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo).
+La vida y el daño de cada jefe son para quien va solo; por cada persona extra que esté peleando dentro tiene 80% más de vida, y así dura parecido (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo).
 
 ### Cada uno más difícil que el anterior
 
@@ -393,17 +405,19 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 2,200 | 26 | 5.7 barras | 62 s |
-| Alba, la Espada Viviente | 8 | 3,200 | 30 | 6.8 barras | 77 s |
-| Faraón Maldito | 12 | 4,400 | 40 | 9.8 barras | 84 s |
-| Autómata en Ruinas | 16 | 7,000 | 52 | 11.0 barras | 93 s |
-| Señor de la Guerra | 20 | 9,200 | 60 | 12.4 barras | 115 s |
-| Fénix de Ceniza | 25 | 12,000 | 76 | 14.6 barras | 136 s |
-| Leviatán del Abismo | 30 | 22,500 | 100 | 18.3 barras | 161 s |
-| Dragón de Jade | 36 | 35,000 | 134 | 21.5 barras | 183 s |
-| El Dios Olvidado | 45 | 46,500 | 155 | 24.4 barras | 211 s |
+| Guardián de Piedra | 5 | 1,700 | 18 | 3.0 barras | 51 s |
+| Alba, la Espada Viviente | 8 | 2,500 | 21 | 4.2 barras | 63 s |
+| Faraón Maldito | 12 | 3,400 | 26 | 5.7 barras | 71 s |
+| Autómata en Ruinas | 16 | 5,500 | 36 | 6.6 barras | 75 s |
+| Señor de la Guerra | 20 | 7,200 | 43 | 7.6 barras | 92 s |
+| Fénix de Ceniza | 25 | 9,300 | 53 | 8.7 barras | 102 s |
+| Leviatán del Abismo | 30 | 15,000 | 86 | 10.1 barras | 107 s |
+| Dragón de Jade | 36 | 25,000 | 100 | 11.7 barras | 127 s |
+| El Dios Olvidado | 45 | 34,000 | 125 | 13.6 barras | 156 s |
 
-(Promedio de 18 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.)
+(Promedio de 12 a 24 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.)
+
+**Que no sea un muro.** `escalera` compara a los jefes entre sí, pero no dice si una persona les gana. Eso lo mide `pruebas/persona.luau` con otro robot, que pelea como la gente en un celular: da vueltas alrededor del jefe, falla uno de cada cinco golpes, tarda en reaccionar, se quita de tres de cada cuatro cosas que ve venir, toma sus cinco pociones cuando va mal y tiene una sola vida por intento. Está ajustado a dos peleas reales del registro. Con el nivel que piden, a los dos primeros les gana; a los de en medio, casi siempre de lejos y pocas veces de cerca; el Leviatán, el Dragón y el Dios casi siempre le ganan a él: piden más nivel, runas, pociones o amistades (con todo al máximo, al Dios sí le gana). Sirve para probar otra vida u otro daño antes de cambiarlos: `--dato cambia=JefeAlba:2500:21`.
 
 ### Lo que sueltan
 
@@ -442,6 +456,7 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 - Ninguna reliquia le gana a todas: `Config.PvP.Parejo` corrige un poco lo que pega cada una entre jugadores (contra enemigos y jefes no cuenta). Son dos números por reliquia, hasta Legendario y en su forma final, porque los dones y el Rework II no le ayudan igual a todas; en medio cambia poco a poco (`Config.parejo`). Salen de cientos de duelos entre robots (`medir_duelos.py`): cada una gana de 40 a 60 de cada 100, tanto a nivel 30 como con todo al máximo.
 - Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
+- Quien hizo el juego y está **probando con todo al máximo** puede pelear, pero esa pelea no mueve monedas, experiencia ni victorias de nadie: a los dos les sale «pelea de prueba».
 - **Quien recibe también ve la pelea**: cada pantalla acomoda los ataques de los demás a su manera. El sello del piso, las grietas y lo que revienta salen donde de verdad pegan; el jefe o el arma gigante del ataque más fuerte (y el del remate) sale detrás de quien ataca, de frente a ti, nunca encima de tu cámara (`Vfx.foro`). Lo que revienta sobre tu cuerpo ocupa cuando mucho media pantalla, y un rival que te queda pegado a la cámara, o entre ella y tú, se ve transparente. Si otro jugador te pega desde fuera de tu vista, una **flecha roja** dice por un momento de dónde vino. Lo prueba `pruebas/victima.luau`.
 - **Con muchos peleando**, lo que hacen los demás cambia el mundo, no tu pantalla. El blanco y negro y el destello de un ataque ajeno sólo te llegan si te da, más suaves y nunca más de tres destellos por segundo (hay a quien le hacen daño); la noche, si es a tu lado; y la cámara casi no tiembla con golpes ajenos. Los dibujos, los gigantes y los sonidos que caben a la vez se reparten por lo que te importa (`Dibujo.cuanto`): primero tu ataque, luego lo que te cae y lo de jefes y enemigos, y al final lo que se hacen otros entre ellos. El gigante de una pelea ajena que te queda cerca se vuelve medio transparente, y sus números de daño salen chicos y pálidos. Prueba: `pruebas/multitud.luau`.
 - **Placas**: sobre cada jugador se lee su nivel y su nombre y, si está herido, cuánta vida le queda (`src/client/Rivales.luau`, prueba `pruebas/rivales.luau`). En la zona roja, una flechita verde dice que lo que traes en la mano le gana a lo suyo, y una roja, que pierde; quien te lleva tres niveles o más sale en anaranjado, y cinco o más en rojo. Un muro la tapa: nadie delata a quien se esconde.
@@ -451,6 +466,7 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 ## Guardado
 
 - Se guarda solo cada minuto y medio, al salir y cuando el servidor se apaga.
+- Lo último, al salir, se intenta guardar hasta diez veces (unos 40 segundos) aunque los datos de Roblox estén fallando, y al terminar queda libre para el siguiente servidor. Si mientras tanto otro servidor ya abrió esa partida, lo viejo no se escribe encima.
 - La partida de cada persona la abre un servidor a la vez. Si no se puede abrir (está en otro servidor o los datos de Roblox fallan), el juego le pide volver en unos minutos en vez de dejarla jugar en blanco y perder lo que haga.
 - **Actualizar con gente adentro**: los servidores que se quedaron en la versión anterior avisan arriba en la pantalla cuánto falta (al publicar, al minuto y a los 15 segundos), guardan a todos y Roblox los lleva juntos a uno nuevo. Mientras eso pasa, un servidor viejo no abre una partida que ya guardó uno nuevo, porque la recortaría: le pide a esa persona volver a entrar (`src/server/Actualiza.luau`, `Datos.luau`; lo prueban `pruebas/actualiza.luau` y `pruebas/datos.luau`).
 - El número de versión sale en Menú → Ajustes: pídeselo a quien te reporte un error.
@@ -503,6 +519,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Botin.luau` | Rarezas y porcentajes (los mismos que ve el jugador) |
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Sitios.luau` | Los lugares a los que se puede ir: jefes, campamentos, altar, forja y coliseo. Los leen el mapa del menú y «Guíame» |
+| `src/shared/Rumbo.luau` | Qué te conviene hacer con tu nivel: el texto de la misión y a dónde va la flecha dorada |
 | `src/shared/Firme.luau` | Lo que se repite sin parar pasa por aquí: si algo falla con un jugador, un enemigo o un efecto, se anota en la consola (`[Firme]`) y todo lo demás sigue |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |

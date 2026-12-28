@@ -235,97 +235,100 @@ export type InfoEnemigo = {
 	color: Color3?, -- de qué color se ve lo suyo, si no es el de su elemento
 }
 Config.Enemigos = {
+	-- Los campamentos: a alguien de su nivel que esquiva la mitad de los golpes casi no lo tumban, y quien no esquiva ninguno tiene tiempo de
+	-- darse cuenta (`pruebas/campamentos.luau` lo mide con robots que juegan como en un celular). `correa`: hasta dónde te siguen si no les has
+	-- pegado; corta, para que los del campamento de junto no se metan a tu pelea.
 	-- Ruinas: para empezar
 	Saqueador = {
-		nombre = "Saqueador", nivel = 1, vida = 48, dano = 6, velocidad = 15, alerta = 34, correa = 70,
+		nombre = "Saqueador", nivel = 1, vida = 48, dano = 5, velocidad = 15, alerta = 34, correa = 43,
 		alcance = 7.5, espera = 1.9, radio = 2.5, altura = 6, exp = 12, monedas = 5, reaparece = 12, barrido = 5, tarda = 0.6, golpe = "Sable",
 	},
 	Centinela = {
-		nombre = "Centinela de piedra", nivel = 3, vida = 90, dano = 11, velocidad = 12, alerta = 40, correa = 80,
+		nombre = "Centinela de piedra", nivel = 3, vida = 90, dano = 8, velocidad = 12, alerta = 40, correa = 48,
 		alcance = 8, espera = 1.9, radio = 2.8, altura = 6.8, exp = 24, monedas = 8, reaparece = 15, elemento = "Runas", barrido = 6, tarda = 0.6, golpe = "Puno",
 	},
 	Espiritu = {
-		nombre = "Espíritu errante", nivel = 5, vida = 66, dano = 9, velocidad = 14, alerta = 50, correa = 90,
+		nombre = "Espíritu errante", nivel = 5, vida = 66, dano = 7, velocidad = 14, alerta = 50, correa = 54,
 		alcance = 38, espera = 2.6, radio = 2.5, altura = 6.4, exp = 28, monedas = 9, reaparece = 15, elemento = "Hielo", orbes = 1,
 	},
 	-- Camino a la tumba del Faraón
 	Momia = {
-		nombre = "Momia guardiana", nivel = 8, vida = 165, dano = 15, velocidad = 13, alerta = 42, correa = 80,
+		nombre = "Momia guardiana", nivel = 8, vida = 165, dano = 9, velocidad = 13, alerta = 42, correa = 56,
 		alcance = 8, espera = 1.9, radio = 2.6, altura = 6.6, exp = 58, monedas = 14, reaparece = 18, elemento = "Maldicion", barrido = 6, tarda = 0.6, golpe = "Vendas", efecto = "lento",
 	},
 	Chacal = {
-		nombre = "Sacerdote chacal", nivel = 10, vida = 125, dano = 11, velocidad = 14, alerta = 50, correa = 90,
+		nombre = "Sacerdote chacal", nivel = 10, vida = 125, dano = 6, velocidad = 14, alerta = 50, correa = 60,
 		alcance = 38, espera = 2.8, radio = 2.6, altura = 7, exp = 72, monedas = 16, reaparece = 20, elemento = "Maldicion", orbes = 3,
 	},
 	-- Camino a la fortaleza del Señor de la Guerra, y en la zona roja
 	Esqueleto = {
-		nombre = "Esqueleto de guerra", nivel = 15, vida = 290, dano = 21, velocidad = 14, alerta = 44, correa = 85,
+		nombre = "Esqueleto de guerra", nivel = 15, vida = 290, dano = 11, velocidad = 14, alerta = 44, correa = 48,
 		alcance = 9, espera = 2.1, radio = 2.8, altura = 7, exp = 125, monedas = 24, reaparece = 20, elemento = "Fuego", barrido = 7, tarda = 0.7, golpe = "Hacha", efecto = "empujar",
 	},
 	Brujo = {
-		nombre = "Brujo de brasas", nivel = 17, vida = 210, dano = 17, velocidad = 14, alerta = 52, correa = 90,
+		nombre = "Brujo de brasas", nivel = 17, vida = 210, dano = 9, velocidad = 14, alerta = 52, correa = 48,
 		alcance = 38, espera = 2.8, radio = 2.6, altura = 7, exp = 145, monedas = 27, reaparece = 22, elemento = "Fuego", orbes = 1, suelo = true,
 	},
 	-- Los jefes van en escalera: cada uno es más difícil que el anterior PARA alguien de su nivel recomendado (que también creció).
 	-- pruebas/escalera.luau lo mide con un robot. Al agregar uno, va en su lugar de OrdenJefes y se ajusta hasta que pase.
 	JefePiedra = {
-		nombre = "Guardián de Piedra", vida = 2200, dano = 26, velocidad = 11, alerta = 85, correa = 110,
+		nombre = "Guardián de Piedra", vida = 1700, dano = 18, velocidad = 11, alerta = 85, correa = 110,
 		alcance = 16, espera = 2.2, radio = 8, altura = 24, exp = 350, monedas = 200, reaparece = 120, elemento = "Runas",
 		jefe = { zona = Config.Templo, mira = Vector3.new(0, 0, 1), tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2, lema = "Nadie ha cruzado su templo",
 			cortina = { en = Vector3.new(0, 0, -480.2), adentro = Vector3.new(0, 0, -1), ancho = 26, alto = 27, tarda = 0, tono = "ORO", furia = "BRASA", sello = "FxSelloRunas" },
 		},
 	},
 	JefeAlba = {
-		nombre = "Alba, la Espada Viviente", vida = 3200, dano = 30, velocidad = 14, alerta = 85, correa = 110,
+		nombre = "Alba, la Espada Viviente", vida = 2500, dano = 21, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 20, espera = 2.1, radio = 5, altura = 25, exp = 520, monedas = 290, reaparece = 135, elemento = "Alba",
 		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado: ¡no le pegues!", lema = "Una espada sin dueño",
 			cortina = { en = Vector3.new(-1940.8, 0, -560), adentro = Vector3.new(-1, 0, 0), ancho = 19, alto = 23, tarda = 1.2, tono = "ALBA", furia = "ORO", sello = "FxSelloAlba" },
 		},
 	},
 	JefeFaraon = {
-		nombre = "Faraón Maldito", vida = 4400, dano = 40, velocidad = 12, alerta = 85, correa = 110,
+		nombre = "Faraón Maldito", vida = 3400, dano = 26, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4, lema = "Mil años sin dormir",
 			cortina = { en = Vector3.new(-225.8, 0, -260), adentro = Vector3.new(-1, 0, 0), ancho = 24.6, alto = 20, tarda = 0, tono = "VENENO", furia = "VENENO", sello = "FxSelloMaldicion" },
 		},
 	},
 	JefeAutomata = {
-		nombre = "Autómata en Ruinas", vida = 7000, dano = 52, velocidad = 8, alerta = 85, correa = 110,
+		nombre = "Autómata en Ruinas", vida = 5500, dano = 36, velocidad = 8, alerta = 85, correa = 110,
 		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
 		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5, lema = "Aún cumple su última orden",
 			cortina = { en = Vector3.new(1950, 0, -560), adentro = Vector3.new(1, 0, 0), ancho = 24, alto = 24, radio = 12.6, tarda = 1.2, tono = "CELESTE", furia = "BRASA", sello = "FxSelloEngrane" },
 		},
 	},
 	JefeGuerra = {
-		nombre = "Señor de la Guerra", vida = 9200, dano = 60, velocidad = 10, alerta = 85, correa = 110,
+		nombre = "Señor de la Guerra", vida = 7200, dano = 43, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6, lema = "El último de su ejército",
 			cortina = { en = Vector3.new(226.1, 0, -260), adentro = Vector3.new(1, 0, 0), ancho = 38.6, alto = 34, tarda = 0, tono = "SANGRE", furia = "ESPECTRO", sello = "FxSelloGuerra" },
 		},
 	},
 	JefeFenix = {
-		nombre = "Fénix de Ceniza", vida = 12000, dano = 76, velocidad = 16, alerta = 85, correa = 110,
+		nombre = "Fénix de Ceniza", vida = 9300, dano = 53, velocidad = 16, alerta = 85, correa = 110,
 		alcance = 24, espera = 1.8, radio = 6, altura = 24.3, exp = 2150, monedas = 1100, reaparece = 195, elemento = "Fuego",
 		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7, lema = "Morir es sólo el principio",
 			cortina = { en = Vector3.new(2060, 0, 560), adentro = Vector3.new(-1, 0, 0), ancho = 16, alto = 24, radio = 8.4, tarda = 1.2, tono = "LUMBRE", furia = "CELESTE", sello = "FxSelloFenix" },
 		},
 	},
 	JefeLeviatan = { -- su altura es la de sus aletas; mira desde 26
-		nombre = "Leviatán del Abismo", vida = 22500, dano = 100, velocidad = 9, alerta = 85, correa = 110,
+		nombre = "Leviatán del Abismo", vida = 15000, dano = 86, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.7, radio = 7, altura = 38.8, exp = 3000, monedas = 1500, reaparece = 210, elemento = "Hielo",
 		jefe = { zona = Config.Abismo, mira = Vector3.new(-1, 0, 0), tabla = "JefeLeviatan", poder = "Hielo", icono = "🌊", nivel = 30, mision = "leviatan", esencias = 8, lema = "Lo que el mar escondió",
 			cortina = { en = Vector3.new(-2066, 0, 560), adentro = Vector3.new(1, 0, 0), ancho = 16, alto = 26, radio = 8.4, tarda = 1.2, tono = "MAREA", furia = "ABISMO", sello = "FxSelloAbismo" },
 		},
 	},
 	JefeDragon = { -- su altura es la de sus cuernos; mira desde 27
-		nombre = "Dragón de Jade", vida = 35000, dano = 134, velocidad = 10, alerta = 85, correa = 110,
+		nombre = "Dragón de Jade", vida = 25000, dano = 100, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 30, espera = 1.6, radio = 8, altura = 39.6, exp = 4200, monedas = 2000, reaparece = 225, elemento = "Dragon",
 		jefe = { zona = Config.Cima, mira = Vector3.new(0, 0, 1), tabla = "JefeDragon", poder = "Lanza", icono = "🐉", nivel = 36, mision = "dragon", esencias = 9, cerca = 19, prisa = 1.3, lema = "Tú lo despertaste",
 			cortina = { en = Vector3.new(2000, 0, -1620.4), adentro = Vector3.new(0, 0, -1), ancho = 28, alto = 26, tarda = 1.2, tono = "JADE", furia = "DRAGON", sello = "FxSelloDragon" },
 		},
 	},
 	JefeDios = { -- flota sentado: su altura es la de su disco
-		nombre = "El Dios Olvidado", vida = 46500, dano = 155, velocidad = 9, alerta = 85, correa = 110,
+		nombre = "El Dios Olvidado", vida = 34000, dano = 125, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.6, radio = 8.5, altura = 30.2, exp = 6000, monedas = 2800, reaparece = 240, elemento = "Cosmos", color = Color3.fromRGB(255, 214, 110),
 		jefe = { zona = Config.Atrio, mira = Vector3.new(0, 0, 1), tabla = "JefeDios", poder = "Espada", icono = "🌞", nivel = 45, mision = "dios", esencias = 12, cerca = 20, prisa = 1.3, casa = Vector3.new(-2000, 0, -1746), cubre = "El último recuerdo: ¡aguanta!", lema = "Nadie recuerda su nombre",
 			cortina = { en = Vector3.new(-2000, 0, -1625.5), adentro = Vector3.new(0, 0, -1), ancho = 14, alto = 18, tarda = 1.2, tono = "DIVINO", furia = "ECLIPSE", sello = "FxSelloSol" },
@@ -390,9 +393,13 @@ function Config.alJefe(jefe: string): string
 	local nombre = Config.Enemigos[jefe].nombre
 	return if jefe == "JefeAlba" then "a " .. nombre else "al " .. string.gsub(nombre, "^El ", "")
 end
+function Config.elJefe(jefe: string): string -- «el Guardián de Piedra», «Alba, la Espada Viviente»
+	local nombre = Config.Enemigos[jefe].nombre
+	return if jefe == "JefeAlba" then nombre else "el " .. string.gsub(nombre, "^El ", "")
+end
 
 Config.Jefe = {
-	VidaPorJugadorExtra = 0.6,
+	VidaPorJugadorExtra = 0.8, -- los números de cada jefe son para quien va solo; con amigos aguanta más y dura parecido
 	DanoMinimoParaPremio = 0.03, -- hay que quitarle al menos 3% de su vida
 	ProbabilidadPropia = 10, -- % de que suelte su propio poder
 	SuertePorIntento = 5, -- % que sube cada vez que no sale

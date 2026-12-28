@@ -111,7 +111,8 @@ cambioMision()
 -- …y cómo le va con cada jefe: con cuánta vida lo dejó al caer (ver `caida`) y cómo le ganó. Con eso se ajusta qué tan difícil es cada uno.
 local function comoPeleo(): string
 	local dura, sacados, esquivas, bebidas = Consejero.pelea()
-	return `{math.floor(dura)} s de pelea, {sacados} fuertes, {esquivas} esquivas, {bebidas} pociones`
+	local arma, poder = Consejero.ataques()
+	return `{math.floor(dura)} s de pelea, {arma} con {Interfaz.txt("Arma")} y {poder} con {Interfaz.txt("Poder")}, {sacados} fuertes, {esquivas} esquivas, {bebidas} pociones`
 end
 for _, jefe in Config.OrdenJefes do
 	local antes = Interfaz.num("Vencido" .. jefe)
@@ -493,6 +494,7 @@ local function usar(i: number)
 	end
 	Animaciones.tocar(c, h.pose, rework > 0, h.retraso, paso, freno) -- la animación propia empieza ya, sin esperar al servidor
 	Remotos.Usar:FireServer(familia, i, punto, paso)
+	Consejero.anota(tipo)
 	if i > 1 then
 		fuertes += 1
 		ultimoFuerte = ahora
@@ -1033,6 +1035,7 @@ local function comoFue(): Consejero.Pelea
 		nivel = Interfaz.num("Nivel"), suyo = suyo, jugador = vencidoPor ~= nil, jefe = jefe, queda = queda,
 		dura = dura, fuertes = fuertes, esquivas = esquivas, bebidas = bebidas,
 		abiertos = if familia then math.max(0, Interfaz.num("Abre" .. familia) - 1) else 0, pociones = Interfaz.num("Obj_PocionVida"), puntos = Interfaz.num("Puntos"),
+		alcanza = math.clamp(Interfaz.num("Monedas") // Config.Objetos.PocionVida.precio, 0, Config.TopeObjetos),
 		pierde = if familia and pierde then Habilidades.Familias[familia].corto else nil,
 		mejor = if otra and Habilidades.ventaja(otra, elemento) >= 1 then Habilidades.Familias[otra].corto else nil,
 	}
@@ -1228,7 +1231,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 	end,
 	onda = function(d)
-		Pixel.onda(d.pos, d.desde, d.hasta, d.vel, Pixel.tono(d.color), d.giro)
+		Pixel.onda(d.pos, d.desde, d.hasta, d.vel, Pixel.tono(d.color), d.giro, d.nace)
 	end,
 	zona = function(d)
 		pendiente(Pixel.zona(d.forma, d.dur, d.tono), d.dur)
@@ -1972,8 +1975,9 @@ Cortina.alLlegar = function(tipo: string)
 	local info = Config.Enemigos[tipo]
 	local jefe = info.jefe
 	if jefe then
-		local bajo = Interfaz.num("Nivel") < jefe.nivel
-		avisarCortina(tipo, 150, if bajo then `{info.nombre}: nivel {jefe.nivel}. Si entras, la puerta se cierra detrás de ti` else "Si entras, la puerta se cierra hasta que alguien gane", if bajo then "mal" else "nivel")
+		local nivel = Interfaz.num("Nivel")
+		local bajo = nivel < jefe.nivel
+		avisarCortina(tipo, 150, if bajo then `{info.nombre}: es de nivel {jefe.nivel} y vas en {nivel}. Si entras, la puerta se cierra` else "Si entras, la puerta se cierra hasta que alguien gane", if bajo then "mal" else "nivel")
 	end
 end
 
@@ -2039,7 +2043,8 @@ end
 local function mirarAlrededor()
 	local _, r = miCuerpo()
 	local pos = if r then r.Position else nil
-	Interfaz.flecha(pos, Rastro.revisar(pos))
+	local guia = Rastro.revisar(pos)
+	Interfaz.flecha(if Rastro.estorba() then nil else pos, guia) -- encerrado con un jefe, ninguna flecha
 	Cofres.revisar()
 	if pos then
 		for _, z in zonas do

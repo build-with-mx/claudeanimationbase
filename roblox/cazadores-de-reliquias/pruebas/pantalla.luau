@@ -45,13 +45,22 @@ if parte == nil or parte == "piezas" then
 	-- la misión, en dos renglones parejos y sin que le sobre caja: así tapa lo menos posible
 	local placa = gui:FindFirstChild("Mision", true)
 	local letrero = placa:FindFirstChildOfClass("TextLabel")
-	local disparejas, masAncha = {}, 0
+	local disparejas, masAncha, dichas = {}, 0, {}
 	local e = J.estado(j)
-	local antes = e.partida.mision
-	for i, m in M.modulo("ReplicatedStorage/Compartido/Config").Misiones do
+	local antes, nivel, vencidos, traia = e.partida.mision, e.partida.nivel, e.partida.vencidos, e.partida.monedas
+	local Misiones = M.modulo("ReplicatedStorage/Compartido/Config").Misiones
+	e.partida.vencidos, e.partida.monedas = {}, 180
+	for n = 1, #Misiones * 2 do -- cada una dos veces: con poco nivel dice qué cazar para llegar, y con el que pide, la de siempre
+		local i, alto = (n - 1) // 2 + 1, n % 2 == 0
+		local m = Misiones[i]
+		local jefe = nil
+		for t, x in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do if x.jefe and x.jefe.mision == m.id then jefe = { t, x.jefe.nivel } end end
 		e.partida.mision, e.partida.avance = i, 0
+		e.partida.nivel = if jefe then (if alto then jefe[2] else jefe[2] - 1) else (if alto then 10 else 1)
 		M.lanzarEn("servidor", function() J.publicar(e) end)
 		M.avanzar(0.4)
+		if alto and jefe then e.partida.vencidos[jefe[1]] = 1 end
+		dichas[letrero.Text] = true
 		local tam, ancho = letrero:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize, letrero.Size.X.Offset
 		local renglones = { "" }
 		for _, q in string.split(letrero.Text, " ") do
@@ -63,8 +72,10 @@ if parte == nil or parte == "piezas" then
 		masAncha = math.max(masAncha, placa.Size.X.Offset)
 		if #renglones > 2 or menos < mas * 0.5 or ancho > mas * 1.12 + 6 then table.insert(disparejas, `{m.id}: {table.concat(renglones, " / ")}`) end
 	end
-	revisar("La misión queda en dos renglones parejos y su placa no es más grande de lo que hace falta", #disparejas == 0 and letrero.Text ~= "", `la más ancha mide {math.round(masAncha)} de 1100; {table.concat(disparejas, "; ")}`)
-	e.partida.mision = antes
+	local cuantas = 0
+	for _ in dichas do cuantas += 1 end
+	revisar("La misión queda en dos renglones parejos y su placa no es más grande de lo que hace falta", #disparejas == 0 and cuantas > #Misiones, `{cuantas} textos, la más ancha mide {math.round(masAncha)} de 1100; {table.concat(disparejas, "; ")}`)
+	e.partida.mision, e.partida.nivel, e.partida.vencidos, e.partida.monedas = antes, nivel, vencidos, traia
 	M.lanzarEn("servidor", function() J.publicar(e) end)
 
 	-- avisos: lo primero es el título y el detalle va abajo; el título en pixeles y las frases en la de leer

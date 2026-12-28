@@ -86,6 +86,8 @@ revisar("Al caer le pega a quien se quedó y no a quien está fuera", cuantos(un
 -- ===== la onda =====
 sanos() sitio(uno, 0, 25) sitio(dos, 25, 0)
 servidor(function() Tacticas.ondaCuadrada(m, C, 8, 40, 34, 10) end)
+M.avanzar(0.24)
+revisar("La onda se levanta en la orilla del golpe antes de correr: alcanzas a verla", #golpes == 0, #golpes)
 M.avanzar(0.42)
 raiz(dos).CFrame = raiz(dos).CFrame + v3(0, 3.4, 0) -- brinca justo antes de que llegue
 M.avanzar(0.2)

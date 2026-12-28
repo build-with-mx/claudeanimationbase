@@ -15,7 +15,7 @@ local salio, largos, dichos, turnos = {}, {}, {}, ""
 M.lanzarEn(a, function()
 	local C = M.modulo("Players/Ana/PlayerScripts/Consejero")
 	local function con(cambios)
-		local p = { nivel = 5, suyo = 5, jugador = false, dura = 40, fuertes = 10, esquivas = 10, bebidas = 1, abiertos = 2, pociones = 0, puntos = 0 }
+		local p = { nivel = 5, suyo = 5, jugador = false, dura = 40, fuertes = 10, esquivas = 10, bebidas = 1, abiertos = 2, pociones = 0, puntos = 0, alcanza = 0 }
 		for k, v in cambios do p[k] = v or nil end
 		local cual, dice = C.elige(p)
 		if dice then table.insert(dichos, dice) if utf8.len(dice) > 74 then table.insert(largos, dice) end end
@@ -35,18 +35,21 @@ M.lanzarEn(a, function()
 	table.insert(salio, con({ fuertes = 1, pociones = 1, bebidas = 0 })) -- otra vez igual: ahora le dice lo otro
 	table.insert(salio, con({ fuertes = 0, abiertos = 0 })) -- todavía no abre ninguno
 	table.insert(salio, con({ suyo = false })) -- no se sabe quién fue
+	table.insert(salio, con({ bebidas = 0, jefe = "JefeAlba" })) -- sin pociones y sin monedas: no le dice que compre (le toca un truco del jefe)
+	table.insert(salio, con({ bebidas = 0, alcanza = 20, jefe = "JefeAlba" }))
+	table.insert(salio, con({ bebidas = 0, alcanza = 20 })) -- con un enemigo chico no hacen falta
 	table.insert(salio, con({ suyo = 15 }))
 	local de = Config.TrucosJefe.JefeGuerra -- con un jefe se turnan: lo que faltó, un truco suyo, lo que faltó, el otro truco
 	local van = {}
 	for _ = 1, 5 do
-		local _, dice = C.elige({ nivel = 20, suyo = 20, jefe = "JefeGuerra", jugador = false, dura = 40, fuertes = 0, esquivas = 9, bebidas = 1, abiertos = 2, pociones = 0, puntos = 0 })
+		local _, dice = C.elige({ nivel = 20, suyo = 20, jefe = "JefeGuerra", jugador = false, dura = 40, fuertes = 0, esquivas = 9, bebidas = 1, abiertos = 2, pociones = 0, puntos = 0, alcanza = 9 })
 		table.insert(van, tostring(table.find(de, dice) or 0))
 	end
 	turnos = table.concat(van, ",")
 end)
-local bien = { "", "nivel", "pociones", "fuertes", "esquivas", "elemento", "puntos", "nivel", "esquivas", "", "pociones", "fuertes", "", "", "nivel" }
+local bien = { "", "nivel", "pociones", "fuertes", "esquivas", "elemento", "puntos", "nivel", "esquivas", "", "pociones", "fuertes", "", "", "truco", "comprar", "", "nivel" }
 revisar("Dice lo que más ayuda, sin repetirse", table.concat(salio, ",") == table.concat(bien, ","), table.concat(salio, ","))
-revisar("Son renglones cortos", #dichos == 11 and #largos == 0, table.concat(largos, " / "))
+revisar("Son renglones cortos", #dichos == 13 and #largos == 0, table.concat(largos, " / "))
 revisar("Ante un jefe se turna lo que faltó con cómo se le gana", turnos == "1,0,2,0,1", turnos)
 local cojos = {}
 for _, x in Config.OrdenJefes do
@@ -114,6 +117,8 @@ conElJefe()
 M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, guardian.entidad, 1e6, { familia = "Espada", rareza = 1, fuerza = 1 }) end)
 M.avanzar(2)
 revisar("Y al vencerlo, cuánto duró la pelea", apuntado("venció a JefePiedra (") ~= nil, apuntado("venció a"))
+local con = apuntado("sin jefe; ") -- la pelea de las pociones: catorce golpes de espada, y uno con ella para empezar
+revisar("…y con qué se peleó: cuántos golpes con el arma y cuántos con el poder", con ~= nil and tonumber(string.match(con, "(%d+) con Espada|3 y 0 con ")) == 14, con)
 M.avanzar(4)
 
 -- ===== El botón brinca cuando el ataque ya está listo =====

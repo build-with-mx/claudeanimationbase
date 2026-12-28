@@ -171,4 +171,21 @@ a = M.entrar("Duena", M.DUENO) robot(a) M.avanzar(4) e = J.estado(a)
 revisar("…y no se recorre otra vez cada que entra", idMision(p().antes) == "secreta", idMision(p().antes))
 M.remoto(a, "Probar", "volver") M.avanzar(4)
 revisar("Al volver a ella le toca primero el jefe nuevo", p().prueba == "no" and p().nivel == 34 and idMision(p()) == "dragon", idMision(p()))
+-- En la zona roja, una pelea contra quien está probando no mueve nada: ni sus monedas ni su nivel son de verdad.
+M.remoto(a, "Probar", "todo") M.avanzar(4)
+local b = M.entrar("Beto", 77) robot(b) M.avanzar(4)
+local eb = J.estado(b)
+local dichos = {}
+M.lanzarEn(b, function() M.servicios.ReplicatedStorage.Remotos.Aviso.OnClientEvent:Connect(function(t) table.insert(dichos, t) end) end)
+local function dijo(t) for _, d in dichos do if string.find(d, t, 1, true) then return true end end return false end
+eb.partida.monedas = 4000
+local function juntos() teletransportar(b, 60, 240) teletransportar(a, 60, 246) M.avanzar(1) eb.entidad.invulnerable, e.entidad.invulnerable = 0, 0 end
+juntos()
+local bolsa, exp, gana = p().monedas, eb.partida.exp, eb.partida.victorias
+M.lanzarEn("servidor", function() eb.entidad.quitarVida(1e6, e.entidad, "Espada") end) M.avanzar(1)
+revisar("Si te vence quien está probando, no pierdes monedas", p().prueba == "todo" and not vivo(b) and eb.partida.monedas == 4000 and p().monedas == bolsa and dijo("pelea de prueba: no pierdes nada"), `{eb.partida.monedas} y {p().monedas - bolsa}`)
+M.avanzar(12)
+juntos()
+M.lanzarEn("servidor", function() e.entidad.quitarVida(1e7, eb.entidad, "Espada") end) M.avanzar(1)
+revisar("…y si lo vences, tampoco ganas de las suyas", not vivo(a) and eb.partida.monedas == 4000 and eb.partida.exp == exp and eb.partida.victorias == gana and p().monedas == bolsa and dijo("pelea de prueba: no cuenta"), `{eb.partida.monedas}, {eb.partida.victorias} victorias`)
 fin()

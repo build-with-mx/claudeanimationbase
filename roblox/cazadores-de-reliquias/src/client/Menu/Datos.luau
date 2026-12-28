@@ -2,12 +2,12 @@
 -- Lo que el menú sabe del jugador y las cuentas que comparten varias pestañas (las mismas que hace el servidor).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Rumbo = require(Compartido:WaitForChild("Rumbo"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
@@ -35,17 +35,9 @@ function Datos.corto(n: number): string -- 14.30 -> "14.3", 6.00 -> "6"
 	return (string.gsub(string.format(if n < 1 then "%.2f" else "%.1f", n), "%.?0+$", ""))
 end
 
--- La misión de ahora, con el botón de tu aparato en vez de [poder], [golpe] o [menu] (las mismas pistas que el letrero de la pantalla de juego).
-local PISTAS: { [string]: { [string]: string } } = {
-	pc = { poder = "(tecla 2 o F)", golpe = "haz clic para golpear", menu = "(tecla M)" },
-	tactil = { poder = "(tócalo en la barra de abajo)", golpe = "toca la pantalla para golpear", menu = "(botón Menú)" },
-	mando = { poder = "(L1/R1)", golpe = "aprieta R2 para golpear", menu = "(cruceta abajo)" },
-}
+-- La misión de ahora: lo mismo que dice el letrero de la pantalla de juego.
 function Datos.mision(): string
-	local p = UserInputService.PreferredInput
-	local pistas = PISTAS[if p == Enum.PreferredInput.Touch then "tactil" elseif p == Enum.PreferredInput.Gamepad then "mando" else "pc"]
-	local t = string.gsub(Datos.txt("Mision"), "%[(%a+)%]", pistas)
-	return (string.gsub(t, "^[\128-\255%s]+", "")) -- sin el emoji del principio: aquí lleva su dibujo
+	return (string.gsub(Interfaz.encargo(), "^[\128-\255%s]+", "")) -- sin el emoji del principio: aquí lleva su dibujo
 end
 -- Cuántos llevas de ese objeto.
 function Datos.objetos(id: string): number
@@ -244,20 +236,9 @@ end
 function Datos.conocido(s: Sitios.Sitio): boolean
 	return not s.secreto or (s.tipo ~= nil and Datos.vencido(s.tipo))
 end
--- El lugar que más te conviene hoy: el siguiente jefe que te falta vencer, si ya tienes su nivel; si no, el campamento más fuerte que puedas.
+-- El lugar que más te conviene hoy (con las mismas cuentas que la misión y su flecha).
 function Datos.conviene(): string
-	local nivel = num("Nivel")
-	local campo = Sitios.Todos[1].id
-	for _, s in Sitios.Todos do
-		if s.nivel > 0 and s.nivel <= nivel and not s.roja then
-			if s.clase == "campamento" then
-				campo = s.id
-			elseif s.clase == "jefe" and Datos.conocido(s) and s.tipo and not Datos.vencido(s.tipo) then
-				return s.id
-			end
-		end
-	end
-	return campo
+	return Rumbo.conviene(Interfaz.quien(), Datos.conocido)
 end
 
 return Datos

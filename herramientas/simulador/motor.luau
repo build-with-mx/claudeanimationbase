@@ -2981,7 +2981,7 @@ end
 local REJILLA = { Grid2x2 = 2, Grid4x4 = 4, Grid8x8 = 8 }
 -- Cómo se ven ahora las partículas de un emisor.
 local function particulasDe(e, ojo, alcance)
-	local q = e.d.p
+	local q, velo = e.d.p, e.Transparency -- (qué tan transparente, en la pantalla de quien mira)
 	local marco = emiteDesde(e)
 	if not marco or (marco.Position - ojo).Magnitude > alcance then return nil end
 	local vivas = M.nacidas[e]
@@ -3017,7 +3017,7 @@ local function particulasDe(e, ojo, alcance)
 			local paso = ed * b.fps + (if q.FlipbookStartRandom then b.c * total else 0)
 			cuadro = if modo == "OneShot" then math.min(total - 1, math.floor(f * total)) elseif modo == "Random" then math.floor(b.c * 1000 + paso) * 7 % total else math.floor(paso) % total
 		end
-		local tr = math.clamp(conSobre(q.Transparency, f, b.e), 0, 1)
+		local tr = math.clamp(conSobre(velo, f, b.e), 0, 1)
 		if tr < 0.995 then
 			table.insert(lista, { p.X, p.Y, p.Z, v.X, v.Y, v.Z, math.max(0, conSobre(q.Size, f, b.e)), conSobre(q.Squash, f, b.e), b.r + b.rs * ed, c.R, c.G, c.B, 1 - tr, cuadro })
 		end

@@ -27,6 +27,7 @@ local lista: { Enemigo } = {}
 local azar = Random.new()
 local VUELO, ALTURA_VUELO = 0.7, 9 -- lo que tarda en caer y hasta dónde sube un enemigo que levantan
 local A_LA_VEZ = 2 -- de un campamento entero, cuántos te pueden atacar en el mismo instante: los demás te rodean y esperan
+local TANDA = 1.6 -- segundos que dura ese instante: el hueco para pegarles entre un golpe y otro
 local AIRE = 1.2 -- cuánto espacio se dejan entre ellos, contra lo que miden
 local SUBE = 18 -- studs por segundo que sube o baja al pisar una loma: un escalón de 2, en un décimo de segundo
 local TREPADO = 6.5 -- a quien está parado más arriba que esto ya no lo alcanzan con las manos…
@@ -369,17 +370,17 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number, arriba: bool
 		local tarda, ancho = info.tarda or 0.6, info.barrido or 6
 		anunciar(m, "golpe", tarda)
 		golpeAvisado(m, m.pos + m.mira * (ancho - 1), ancho, tarda, info.dano, info.efecto)
-		m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + tarda + 0.5
+		m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + TANDA
 		return
 	end
 	if info.suelo and m.golpes % 2 == 0 and not arriba then
 		anunciar(m, "suelo", 1)
-		m.ocupado, m.ataca = ahora + 1.1, ahora + 1.1
+		m.ocupado, m.ataca = ahora + 1.1, ahora + TANDA
 		golpeAvisado(m, Vector3.new(pos.X, Relieve.piso(pos.X, pos.Z), pos.Z), 7, 1, info.dano, "quemar")
 		return
 	end
 	anunciar(m, "orbes", 0.6)
-	m.ocupado, m.ataca = ahora + 0.7, ahora + 1
+	m.ocupado, m.ataca = ahora + 0.7, ahora + TANDA
 	local dir = if arriba then haciaArriba(m, pos) else m.mira
 	task.delay(0.6, function()
 		if m.vivo and os.clock() > m.entidad.aturdido then

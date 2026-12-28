@@ -4,6 +4,7 @@
 -- existe: con un poste a la espalda se queda donde está en vez de pegarse de golpe a tu cabeza. Los muros sí la detienen, como siempre;
 -- las columnas gruesas también, y sólo se aclaran cuando las tiene pegadas.
 -- Es sólo dibujo de esta pantalla: los golpes y los choques siguen siendo los del servidor.
+local CollectionService = game:GetService("CollectionService")
 local Despeje = {}
 local V = Vector3.new
 
@@ -172,6 +173,38 @@ function Despeje.rival(p: BasePart?)
 	rival = p
 end
 
+-- Las llamas de antorchas y braseros siempre te dan la cara: con la cámara a un paso, una sola llena media pantalla. La que ocupe casi la
+-- mitad del alto de tu vista se empieza a aclarar, y a un paso ya casi no se ve.
+type Llama = { lado: number, velo: number }
+local llamas: { [ParticleEmitter]: Llama } = {}
+local LLENA, TODA, VELO_LLAMA = 0.45, 0.8, 0.985
+local function llama(e: Instance)
+	if e:IsA("ParticleEmitter") then
+		local lado = e:GetAttribute("Lado")
+		llamas[e] = { lado = if type(lado) == "number" then lado else 6, velo = 0 }
+	end
+end
+CollectionService:GetInstanceAddedSignal("Llama"):Connect(llama)
+for _, e in CollectionService:GetTagged("Llama") do
+	llama(e)
+end
+local function mirarLlamas(ojo: Vector3, campo: number, paso: number)
+	local alto = 2 * math.tan(math.rad(campo / 2)) -- lo que cabe a lo alto, a un stud de la cámara
+	for e, x in llamas do
+		local base = e.Parent
+		if not base then
+			llamas[e] = nil -- se apagó para siempre
+		elseif base:IsA("Attachment") then
+			local ocupa = x.lado / (alto * math.max(0.5, (base.WorldPosition - ojo).Magnitude))
+			local meta = math.clamp((ocupa - LLENA) / (TODA - LLENA), 0, 1) * VELO_LLAMA
+			if x.velo ~= meta then
+				x.velo = if math.abs(x.velo - meta) < 0.03 then meta else x.velo + (meta - x.velo) * paso
+				e.Transparency = NumberSequence.new(x.velo)
+			end
+		end
+	end
+end
+
 local mirado = 0
 -- `yo`: dónde está tu cuerpo.
 function Despeje.mirar(yo: Vector3?, dt: number)
@@ -186,6 +219,7 @@ function Despeje.mirar(yo: Vector3?, dt: number)
 		return
 	end
 	local ojo = cam.CFrame.Position
+	mirarLlamas(ojo, cam.FieldOfView, paso)
 	local va = yo + V(0, 1.5, 0) - ojo
 	local largo = math.max(0.01, va:Dot(va))
 	local otro: Vector3? = nil

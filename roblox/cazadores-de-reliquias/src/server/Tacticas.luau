@@ -519,10 +519,14 @@ function Tacticas.descubrir(m: Enemigo)
 	m.raiz:SetAttribute("Cerrado", nil)
 end
 
--- Onda cuadrada que corre por el piso desde un golpe: se salta. A cada quien le pega una vez.
+-- Onda cuadrada que corre por el piso desde un golpe: se salta. A cada quien le pega una vez. La que sale de un golpe primero se levanta
+-- `NACE` segundos en su orilla: a quien apenas se quitó del cuadro le llegaría en una décima, sin tiempo de verla. Las que nacen casi en un
+-- punto (un latido, una campana: menos de `DE_GOLPE` studs) ya dan tiempo de sobra.
+local NACE, DE_GOLPE = 0.3, 5
 function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta: number, vel: number, dano: number, color: string?)
-	Combate.efecto("onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color })
-	local t = 0
+	local nace = if desde >= DE_GOLPE then NACE else 0
+	Combate.efecto("onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color, nace = nace })
+	local t = -nace
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	Tacticas.mientras(m, function(dt)
 		t += dt

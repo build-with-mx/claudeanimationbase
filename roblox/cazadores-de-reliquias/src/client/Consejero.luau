@@ -1,6 +1,6 @@
 --!strict
 -- «Qué te faltó»: al caer, debajo de «Caíste» sale lo que más te habría ayudado en esa pelea, según lo que de verdad hiciste: pociones que traías
--- y no tomaste, ataques fuertes que casi no sacaste, esquivas, niveles… Ante un jefe se turna con cómo se le gana (Config.TrucosJefe). Sólo
+-- y no tomaste (o que te alcanzaban y no llevabas), ataques fuertes que casi no sacaste, esquivas, niveles… Ante un jefe se turna con cómo se le gana (Config.TrucosJefe). Sólo
 -- mira lo que pasa en tu aparato; Cliente le va contando.
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
 
@@ -12,17 +12,18 @@ export type Pelea = {
 	queda: number?, -- cuánto le quedaba al jefe de su vida (0 a 1)
 	dura: number, fuertes: number, esquivas: number, bebidas: number, -- cuántos segundos duró y qué hiciste en ella
 	abiertos: number, pociones: number, puntos: number, -- ataques fuertes que ya abriste, pociones de vida que traías y puntos sin repartir
+	alcanza: number, -- para cuántas pociones de vida te alcanzan tus monedas
 	pierde: string?, mejor: string?, -- la reliquia con que pegabas, si la suya le gana, y la otra que traías, si a ésa no
 }
 
 local CALMA = 10 -- segundos sin pegar ni que te peguen: lo que siga ya es otra pelea
 local CORTA = 8 -- en una pelea más corta no dio tiempo de esquivar ni de sacar nada
 local desde, ultimo = 0, -CALMA
-local cuenta: { [string]: number } = { fuerte = 0, esquiva = 0, bebida = 0 }
+local cuenta: { [string]: number } = { fuerte = 0, esquiva = 0, bebida = 0, arma = 0, poder = 0 }
 local dicho = "" -- el último consejo: si hay otro que dar, no se repite
 local tocan: { [string]: number } = {} -- cuál truco de cada jefe sigue
 
--- `que`: "dano" (pegaste o te pegaron), "fuerte" (ataque 2, 3 o 4), "esquiva" o "bebida".
+-- `que`: "dano" (pegaste o te pegaron), "arma" o "poder" (cada ataque, según con qué), "fuerte" (ataque 2, 3 o 4), "esquiva" o "bebida".
 function Consejero.anota(que: string)
 	local ahora = os.clock()
 	if que == "dano" then
@@ -41,6 +42,9 @@ function Consejero.pelea(): (number, number, number, number) -- cuánto duró, y
 	local dura = if os.clock() - ultimo > CALMA then 0 else ultimo - desde -- lo que te tiró no fue una pelea (la lava…)
 	return dura, cuenta.fuerte, cuenta.esquiva, cuenta.bebida
 end
+function Consejero.ataques(): (number, number) -- cuántos con el arma y cuántos con el poder
+	return cuenta.arma, cuenta.poder
+end
 
 -- El primero que venga al caso, del que más ayuda al que menos. Contesta cuál es y qué dice.
 function Consejero.elige(p: Pelea): (string, string?)
@@ -53,6 +57,8 @@ function Consejero.elige(p: Pelea): (string, string?)
 	end
 	if p.pociones > 0 and p.bebidas == 0 and p.dura >= CORTA then
 		table.insert(lista, { "pociones", if p.pociones == 1 then "Traías una poción de vida. Tómala a media pelea." else `Traías {p.pociones} pociones de vida. Tómalas a media pelea.` })
+	elseif p.jefe and p.pociones == 0 and p.bebidas == 0 and p.alcanza > 0 and p.dura >= CORTA then -- contra un jefe, llevarlas casi duplica lo que aguantas
+		table.insert(lista, { "comprar", if p.alcanza == 1 then "No traías pociones de vida. Te alcanza para una: menú → Tienda." else `No traías pociones de vida. Te alcanza para {p.alcanza}: menú → Tienda.` })
 	end
 	if p.abiertos > 0 and p.dura >= CORTA and p.fuertes < p.dura / 9 then
 		table.insert(lista, { "fuertes", "Casi no usaste tus ataques fuertes. Sácalos en cuanto estén listos." })

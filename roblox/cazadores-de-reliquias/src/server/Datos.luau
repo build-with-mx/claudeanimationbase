@@ -283,6 +283,7 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 					return nil
 				end
 				registro.candado = { servidor = SERVIDOR, hora = os.time() }
+				registro.ultimo = SERVIDOR -- quién la abrió por última vez: se queda anotado aunque ya haya soltado el candado
 				return registro, duenos(userId)
 			end)
 		end)
@@ -305,6 +306,7 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 	return Datos.nueva(), false, false
 end
 
+local INTENTOS, AL_SALIR = 2, 10 -- cuántas veces se intenta guardar: lo de siempre se repite pronto solo; lo último, ya no
 local turno: { [number]: thread | boolean } = {}
 local cerrados: { [number]: boolean } = {}
 local pendientes = 0
@@ -329,15 +331,16 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 	end
 	turno[userId] = true
 	local exito = false
-	for intento = 1, if soltar then 4 else 2 do
+	-- La fila no respeta quién llegó primero: si mientras esperaba ya se guardó la de salida, ésta no se escribe (volvería a poner el candado).
+	for intento = 1, if soltar then AL_SALIR elseif cerrados[userId] then 0 else INTENTOS do
 		local ajena = false
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(clave(userId), function(viejo: any)
 				local registro = if type(viejo) == "table" then viejo else {}
 				local c = registro.candado
-				ajena = type(c) == "table" and c.servidor ~= SERVIDOR
+				ajena = type(c) == "table" and c.servidor ~= SERVIDOR or registro.ultimo ~= nil and registro.ultimo ~= SERVIDOR
 				if ajena then
-					return nil -- otro servidor tiene la partida: no la pisamos
+					return nil -- otro servidor tiene la partida, o ya la abrió, la jugó y la soltó mientras aquí se insistía: no la pisamos
 				end
 				registro.datos, registro.version = partida, VERSION
 				registro.candado = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
@@ -349,7 +352,7 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 			break
 		end
 		warn("[Datos] No se pudo guardar:", err)
-		task.wait(intento)
+		task.wait(math.min(intento, 6))
 	end
 	turno[userId] = nil
 	pendientes -= 1

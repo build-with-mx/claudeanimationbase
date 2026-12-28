@@ -114,6 +114,7 @@ revisar("El puño pega donde revienta, a los 1.1 s", g ~= nil and math.abs(g.t -
 revisar("Se queda clavado con la guardia abierta y la cadena tendida", abierto() and pieza("Eslabon3") ~= nil)
 local clavado = pieza("PunoD").Position
 revisar("El puño está clavado lejos de él, cerca del blanco", plano(clavado - P(28, 6)).Magnitude < 8, f1(plano(clavado - P(28, 6)).Magnitude))
+hasta(t0, 2.2) -- ya pasó la onda de donde reventó
 nadie() sanos() sitio(uno, 18, 8)
 hasta(t0, 2.95)
 revisar("Al recogerlo arrastra por la franja: pega poco", cuantos(uno) == 1 and primero(uno).dano < DANO * 0.7, cuantos(uno))

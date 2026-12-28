@@ -107,7 +107,7 @@ hasta(1)
 revisar("Mordida: hasta que cae no pega", #golpes == 0, #golpes)
 hasta(2)
 revisar("Mordida: muerde a quien se quedó, al acabar el aviso", cuantos(uno, X.mordida, 1.05, 1.25) == 1, seg(primero(uno, X.mordida)))
-revisar("Mordida: a un lado sólo te llega la onda, si no la saltas", cuantos(dos, X.mordida) == 0 and cuantos(dos, X.onda, 1.2, 1.5) == 1, seg(primero(dos, X.onda)))
+revisar("Mordida: a un lado sólo te llega la onda, si no la saltas", cuantos(dos, X.mordida) == 0 and cuantos(dos, X.onda, 1.5, 1.8) == 1, seg(primero(dos, X.onda)))
 revisar("Mordida: la cabeza queda clavada ahí, con la guardia abierta", abierto() and cabeza() ~= nil and plano(cabeza() - en(30, 0)).Magnitude < 2)
 revisar("Mordida: se le puede pegar en la cabeza y en el cuello, no sólo en la base", leLlega(30, 0, 4) and leLlega(18, 3, 4) and not leLlega(30, 18, 4) and not leLlega(-14, 0, 4))
 local antesV = m.vida

@@ -530,14 +530,16 @@ local function medir(m: Marco, base: CFrame, medio: number, partes: { BasePart }
 	end
 end
 
--- Onda cuadrada que corre por el piso: hay que saltarla. Crece igual que la cuenta del servidor (medio lado = desde + vel·t).
+-- Onda cuadrada que corre por el piso: hay que saltarla. Crece igual que la cuenta del servidor (medio lado = desde + vel·t); antes, durante
+-- `nace` segundos, se levanta del piso en la orilla del golpe.
 -- El filo claro va justo donde pega; encima se levanta una cortina de luz y detrás queda el piso encendido.
-function Pixel.onda(centro: Vector3, desde: number, hasta: number, vel: number, colores: Colores, giro: number?)
+function Pixel.onda(centro: Vector3, desde: number, hasta: number, vel: number, colores: Colores, giro: number?, nace: number?)
 	local base = CFrame.new(centro.X, PISO, centro.Z) * A(0, giro or 0, 0)
 	local fuego = luzDe(colores).llamas ~= nil -- la de quien es de lumbre: una cortina de llamas en vez de una de luz
 	local ALTO, COLA = if fuego then 5.4 else 3.2, 7
 	local filo, borde = marco(colores[1], 0.35, if fuego then 0.8 else 1.3), marco(colores[4], 0.95, if fuego then 0.5 else 0.8)
-	local dura = math.max(0.05, (hasta - desde) / vel)
+	local sale = nace or 0 -- lo que tarda en levantarse del piso antes de echarse a correr
+	local dura = sale + math.max(0.05, (hasta - desde) / vel)
 	local cortinas: { Tira }, colas: { Tira }, chispas: { BasePart } = {}, {}, {}
 	for i = 1, 4 do
 		cortinas[i] = if fuego then tira("FxCintaLlama", ALTO, colores[3], colores[3], 2.1, 0.8, { largo = 17, corre = if i % 2 == 0 then 0.9 else -0.9, z = 0.2 }) else tira("FxCintaOla", ALTO, colores[3], colores[3], 1.9, 0.6, { largo = 11, corre = if i % 2 == 0 then 0.7 else -0.7, z = 0.2 })
@@ -550,7 +552,7 @@ function Pixel.onda(centro: Vector3, desde: number, hasta: number, vel: number, 
 	local t, salto, apaga = 0, 0, 0
 	Pixel.animar(function(dt, partes, cfs)
 		t += dt
-		local r = math.min(desde + vel * t, hasta)
+		local r = math.min(desde + vel * math.max(0, t - sale), hasta)
 		if r >= hasta then
 			apaga += dt / 0.22
 			if apaga >= 1 then
@@ -571,7 +573,7 @@ function Pixel.onda(centro: Vector3, desde: number, hasta: number, vel: number, 
 		end
 		medir(filo, base, r, partes, cfs)
 		medir(borde, base, math.max(0.3, r - 0.65), partes, cfs)
-		local w, h = math.min(COLA, r * 0.9), ALTO * math.min(1, 0.5 + t * 4)
+		local w, h = math.min(COLA, r * 0.9), ALTO * (if t < sale then 0.1 + 0.4 * t / sale else math.min(1, 0.5 + (t - sale) * 4))
 		for i = 1, 4 do
 			local lado = base * A(0, i * math.pi / 2, 0)
 			local x, y = cortinas[i], colas[i]
@@ -966,7 +968,7 @@ function Pixel.charco(f: Formas.Forma, dura: number, tono: string?): () -> ()
 			table.insert(suyos, Vfx.dibujo(`Est{nombre}Queda`, donde + V(0, 0.4, 0), math.clamp(lado * 0.9, 3.5, 6), dura, { pie = true, crece = { 0.2, 1, 1, 1, 1, 0.9, 0.2 }, espejo = i % 2 == 0, brillo = Vfx.brillos[nombre] }))
 		end)
 	end
-	for i = 1, math.min(8, #orden) do
+	for i = 1, math.min(6, #orden) do -- (el Faraón deja once seguidos: con más, un celular lo resiente)
 		local r = orden[i]
 		local lados = r.ancho * r.fondo
 		fuegos[i] = arde(luzDe(colores).arde, colores, CFrame.new(r.x, PISO + 1.2, r.z), V(r.ancho * 0.9, 0.3, r.fondo * 0.9), math.clamp(lados * 0.4, 2.5, 13), dura)

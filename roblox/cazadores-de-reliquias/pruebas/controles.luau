@@ -201,7 +201,9 @@ M.lanzarEn("servidor", function() J.publicar(e) end)
 teletransportar(j, 0, 0) M.avanzar(0.6)
 local fuera = flecha()
 teletransportar(j, 0, -150) M.avanzar(0.6)
-revisar("La flecha señala la entrada y se apaga al llegar a la zona", fuera == true and flecha() == false, `{fuera} {flecha()}`)
+local adentro = flecha()
+teletransportar(j, -60, -160) M.avanzar(0.6)
+revisar("La flecha te lleva a la entrada, de ahí a los saqueadores, y se apaga al llegar con ellos", fuera == true and adentro == true and flecha() == false, `{fuera} {adentro} {flecha()}`)
 
 -- misión de repartir un punto cuando ya no quedan
 for i, m in Config.Misiones do if m.id == "punto" then e.partida.mision = i - 1 e.partida.avance = 0 end end

@@ -54,10 +54,10 @@ local function guardar(e: Estado): boolean
 		return RunService:IsStudio() -- en Studio sin permiso de guardar, la compra (de mentira) dura lo que la prueba
 	end
 	for intento = 1, INTENTOS do
-		if Datos.guardar(e.jugador.UserId, e.partida, false) then
+		if Jugadores.estado(e.jugador) ~= e then
+			return false -- se fue: su última guardada ya la lleva, y el recibo se cierra cuando vuelva
+		elseif Datos.guardar(e.jugador.UserId, e.partida, false) then
 			return true
-		elseif Jugadores.estado(e.jugador) ~= e then
-			return false -- se fue: su última guardada ya la lleva y el recibo se cierra cuando vuelva
 		end
 		task.wait(intento * 2)
 	end

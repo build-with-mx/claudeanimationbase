@@ -15,7 +15,9 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
+local Rumbo = require(Compartido:WaitForChild("Rumbo"))
 local Runas = require(Compartido:WaitForChild("Runas"))
+local Sitios = require(Compartido:WaitForChild("Sitios"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
@@ -1085,6 +1087,50 @@ function Interfaz.requisitos(id: string)
 	end)
 end
 
+-- ===== Lo que te conviene ===== La placa de misión y la flecha dorada dicen lo mismo (lo decide shared/Rumbo).
+local miPunto: Vector3? = nil -- dónde estás: se entera cuatro veces por segundo, por la flecha
+local function vencio(tipo: string): boolean
+	return num("Vencido" .. tipo) > 0
+end
+local function vive(tipo: string): boolean
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	local r = if enemigos then enemigos:FindFirstChild(tipo) else nil
+	return r ~= nil and not r:GetAttribute("Caida")
+end
+local function mejorNivel(tipo: string): number
+	local n = 0
+	for _, familia in Habilidades.Orden do
+		n = if Habilidades.Familias[familia].tipo == tipo then math.max(n, num("Rel" .. familia)) else n
+	end
+	return n
+end
+function Interfaz.quien(): Rumbo.Yo
+	local trae = {}
+	for _, tipo in { "arma", "poder" } do
+		local familia, rareza = equipada(tipo)
+		if familia then
+			table.insert(trae, { familia = familia, rareza = rareza, nivel = num("Rel" .. familia) })
+		end
+	end
+	return { mision = txt("Encargo"), nivel = num("Nivel"), monedas = num("Monedas"), esencias = num("Esencias"), trae = trae, mejor = mejorNivel, vencio = vencio, vive = vive }
+end
+-- La misión de ahora, dicha según tu nivel y con el botón de tu aparato.
+function Interfaz.encargo(): string
+	return (string.gsub(Rumbo.paso(Interfaz.quien(), miPunto).texto or txt("Mision"), "%[(%a+)%]", PISTAS[aparato()]))
+end
+local function ponerMision()
+	local m = Interfaz.encargo()
+	if m ~= misionTxt.Text then
+		local otra = string.gsub(m, "%d+/%d+", "") ~= string.gsub(misionTxt.Text, "%d+/%d+", "") -- sólo avanzar en la misma no la vuelve a sacar
+		misionTxt.Text = m
+		if otra then
+			verMision(MISION_DURA)
+		else
+			doblarMision(0)
+		end
+	end
+end
+
 -- ===== Flecha de misión ===== (o, si pediste que te guíen a un lugar, la suya: turquesa)
 local flecha = Instance.new("BillboardGui")
 flecha.Name = "Flecha"
@@ -1101,7 +1147,23 @@ estaca.Name = "Estaca"
 estaca.Anchored, estaca.CanCollide, estaca.CanQuery, estaca.CanTouch, estaca.Transparency, estaca.CastShadow = true, false, false, false, 1, false
 estaca.Size = Vector3.one
 local flechaTxt = arcade(flecha, "", 10, UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.64))
+-- Dónde queda eso, a qué distancia ya llegaste, y si ya estás ahí.
+local function destino(va: string, pos: Vector3): (Vector3?, number, boolean)
+	local s, mapa = Sitios.de(va), workspace:FindFirstChild("Mapa")
+	local zona: Config.Zona? = if s then s.zona else (Config.ZonaDeEntrada :: { [string]: Config.Zona? })[va]
+	if zona and Config.dentro(zona, pos) then
+		return nil, 0, true
+	end
+	local aparte = Sitios.aparte(pos)
+	local p = if mapa then mapa:FindFirstChild(if aparte then "Salida" .. aparte.clima else va) else nil -- de los que quedan aparte, primero hay que salir
+	if p and p:IsA("BasePart") then
+		return p.Position, 14, false
+	end
+	return if s and not aparte then Sitios.donde(s) else nil, if s and s.punto then s.cerca else 14, false
+end
 function Interfaz.flecha(miPos: Vector3?, guia: Vector3?)
+	miPunto = miPos or miPunto
+	ponerMision()
 	if guia then
 		local lejos = if miPos then (guia - miPos).Magnitude else 0
 		estaca.Position = guia
@@ -1112,19 +1174,21 @@ function Interfaz.flecha(miPos: Vector3?, guia: Vector3?)
 		Piezas.pintarFlecha(flechaDibujo, GUIA)
 		return
 	end
-	estaca.Parent = nil
 	Piezas.pintarFlecha(flechaDibujo, ORO)
-	local nombre = txt("Objetivo")
-	local mapa = workspace:FindFirstChild("Mapa")
-	local o = if nombre ~= "" and mapa then mapa:FindFirstChild(nombre) else nil
-	local zonaMeta = (Config.ZonaDeEntrada :: { [string]: Config.Zona? })[nombre]
-	local llego = zonaMeta ~= nil and miPos ~= nil and Config.dentro(zonaMeta, miPos)
-	if gui.Enabled and o and o:IsA("BasePart") and miPos and not llego and (o.Position - miPos).Magnitude > 14 then
-		flecha.Adornee = o
-		flecha.Enabled = true
-		flechaTxt.Text = math.floor((o.Position - miPos).Magnitude) .. " m"
+	local va = if miPos then Rumbo.paso(Interfaz.quien(), miPos).va else nil
+	local a: Vector3?, cerca = nil, 14
+	if va and miPos then
+		a, cerca = destino(va, miPos)
+	end
+	local lejos = if a and miPos then (a - miPos).Magnitude else 0
+	flecha.Enabled = gui.Enabled and a ~= nil and lejos > cerca
+	if a and flecha.Enabled then
+		estaca.Position = a
+		estaca.Parent = workspace
+		flecha.Adornee = estaca
+		flechaTxt.Text = math.floor(lejos) .. " m"
 	else
-		flecha.Enabled = false
+		estaca.Parent = nil
 	end
 end
 
@@ -1132,16 +1196,7 @@ end
 local function refrescar()
 	tituloNivel.Text = "Nivel " .. num("Nivel")
 	monedas.Text = tostring(num("Monedas"))
-	local m = string.gsub(txt("Mision"), "%[(%a+)%]", PISTAS[aparato()])
-	if m ~= misionTxt.Text then
-		local otra = string.gsub(m, "%d+/%d+", "") ~= string.gsub(misionTxt.Text, "%d+/%d+", "") -- sólo avanzar en la misma no la vuelve a sacar
-		misionTxt.Text = m
-		if otra then
-			verMision(MISION_DURA)
-		else
-			doblarMision(0)
-		end
-	end
+	ponerMision()
 	local sube = num("ExpSubir")
 	exp.pon(if sube > 0 then num("Exp") / sube else 1)
 	puntito.Visible = num("Puntos") > 0

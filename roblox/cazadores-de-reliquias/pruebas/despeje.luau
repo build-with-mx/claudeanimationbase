@@ -311,6 +311,41 @@ do
 	end)
 end
 
+-- ===== Una llama pegada a la cámara no llena la pantalla =====
+do
+	local cerca, lejos, solo = nil, nil, 0 -- la antorcha del camino más cercana, y otra a la que nadie se arrima
+	M.camaraDe[j] = nil
+	for _, e in mapa:GetDescendants() do
+		if e.ClassName == "ParticleEmitter" and e:HasTag("Llama") then
+			solo += 1
+			local p = e.Parent.WorldPosition
+			if math.abs(p.X) < 14 and p.Z < -100 and p.Z > -400 then
+				if not cerca then cerca = e elseif (p - cerca.Parent.WorldPosition).Magnitude > 60 then lejos = e end
+			end
+		end
+	end
+	revisar("Hay llamas en el camino", cerca ~= nil and lejos ~= nil and solo > 20, solo)
+	local p = cerca.Parent.WorldPosition
+	local function velada(e) return visto(function() return e.Transparency[1] end) end
+	teletransportar(j, p.X, p.Z + 13) M.avanzar(1)
+	local lado = cerca:GetAttribute("Lado")
+	local function mide(parte) -- la cámara, a donde la llama ocupa esa parte del alto de la pantalla
+		local d = lado / (parte * 2 * math.tan(math.rad(35)))
+		M.camaraDe[j] = function() return M.CFrame.lookAt(p + v3(d, 0, 0.1), p) end
+		M.avanzar(1.2)
+		return velada(cerca), velada(lejos)
+	end
+	local a, b = mide(1)
+	revisar("Con la cámara pegada, la llama casi no se ve; las demás siguen igual", a > 0.9 and b == 0, `{a} y {b}`)
+	a = mide(0.62)
+	revisar("…un poco más lejos se ve a medias", a > 0.3 and a < 0.7, a)
+	a = mide(0.4)
+	revisar("…y si no estorba, arde como siempre", a == 0, a)
+	revisar("Sólo cambia en su pantalla", cerca.Transparency[1] == 0, cerca.Transparency[1])
+	M.camaraDe[j] = nil
+	M.avanzar(0.5)
+end
+
 -- ===== En el refugio y en la selva casi nada se aclara sin razón =====
 for _, l in { { 0, 20, "la plaza" }, { 48, -146, "un campamento" }, { 0, 300, "el coliseo" } } do
 	teletransportar(j, l[1], l[2])

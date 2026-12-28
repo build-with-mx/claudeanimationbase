@@ -163,6 +163,8 @@ function Obra.fuego(p: Part, color: Color3, tamano: number)
 			baja = p.Size.Y * 0.4
 		end
 		base.CFrame *= CFrame.new(0, lado * Imagenes.ALTO_FUEGO - baja, 0)
+		e:SetAttribute("Lado", lado)
+		e:AddTag("Llama") -- cada pantalla la aclara si le queda pegada a la cámara (client/Despeje)
 		e.Parent = base
 		return
 	end

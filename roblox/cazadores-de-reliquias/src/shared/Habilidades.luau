@@ -284,6 +284,11 @@ end
 
 -- Desde qué rework un ataque entero se ve con el segundo color de su familia. Con el Rework I sólo lo lleva lo que se le suma.
 Habilidades.CAMBIA = 2
+-- Cómo se le habla a alguien de una reliquia suya: «tu Espada», «tus Runas».
+local TU: { [string]: string } = { Alba = "tu Hoja del Alba", Dragon = "tu Katana del Dragón", Runas = "tus Runas" }
+function Habilidades.tu(familia: string): string
+	return TU[familia] or "tu " .. Habilidades.Familias[familia].corto
+end
 function Habilidades.colores(familia: string, rework: number?): (Color3, Color3)
 	local f = Habilidades.Familias[familia]
 	if rework and rework >= Habilidades.CAMBIA then

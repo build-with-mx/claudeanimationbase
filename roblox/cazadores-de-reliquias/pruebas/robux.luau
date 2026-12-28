@@ -140,9 +140,9 @@ a = M.entrar("Ana", 7) robot(a) M.avanzar(6)
 e = J.estado(a) p = e.partida
 revisar("Al volver se cierra el recibo sin entregarlo otra vez", #M.recibos == 0 and p.monedas == antes + 12000 and p.compradas <= p.monedas, `{#M.recibos} {p.monedas - antes}`)
 -- el servidor se cae sin guardar: la compra no se pierde
-M.fallosDatos = 100
+M.fallosDatos = 1000
 M.cobrar(a, 501) M.avanzar(1)
-M.salir(a) M.avanzar(30)
+M.salir(a) M.avanzar(60) -- (lo último se intenta guardar unos 45 segundos)
 M.fallosDatos = 0
 M.almacen.Reliquias_v1.User_7.candado = nil
 revisar("(se cayó sin guardar)", guardada().monedas == antes + 12000 and #M.recibos == 1)
@@ -195,6 +195,24 @@ local function llenoYVence(quien, suya): number
 end
 revisar("A quien compra con Robux, lo que ya no le cabe le entra como comprado", llenoYVence(b, pb) > 0 and pb.monedas >= pb.compradas, `{pb.compradas} de {pb.monedas}`)
 revisar("…y a quien nunca ha comprado, como ganado", llenoYVence(c, pc) == 0 and pc.monedas > 0, `{pc.compradas} de {pc.monedas}`)
+
+-- ===== El recibo que seguía esperando =====
+-- Los datos de Roblox fallan, el recibo espera para volver a intentarlo, y mientras tanto el jugador sale y vuelve a este mismo servidor.
+local x = M.entrar("Xime", 44) M.avanzar(4)
+M.fallosDatos = 1000
+M.cobrar(x, 501) M.avanzar(26)
+M.fallosDatos = 0
+M.salir(x) M.avanzar(1)
+table.clear(M.recibos)
+local y = M.entrar("Xime", 44) M.avanzar(2)
+local py = J.estado(y).partida
+local traia = py.monedas
+py.monedas, py.nivel = 5000, 9
+M.lanzarEn("servidor", function() M.modulo("ServerScriptService/Juego/Datos").guardar(44, py, false) end) M.avanzar(0.5)
+M.avanzar(12)
+local suya = M.almacen.Reliquias_v1.User_44.datos
+revisar("Un recibo que se quedó esperando no regresa la partida a como estaba", traia == 1500 and suya.monedas == 5000 and suya.nivel == 9, `volvió con {traia}; guardado: {suya.monedas} monedas, nivel {suya.nivel}`)
+M.salir(y) M.avanzar(2)
 
 -- ===== Quien hizo el juego, probando con todo al máximo =====
 local d = M.entrar("Duna", M.DUENO) robot(d) oye(d) M.avanzar(4)
