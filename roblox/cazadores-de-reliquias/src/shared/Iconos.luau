@@ -33,6 +33,8 @@ local ORDEN = {
 	"CabezaPiedra", "HombrosPiedra", "EspaldaPiedra", "CabezaAlba", "HombrosAlba", "EspaldaAlba", "CabezaFaraon", "HombrosFaraon", "EspaldaFaraon",
 	"CabezaAutomata", "HombrosAutomata", "EspaldaAutomata", "CabezaGuerra", "HombrosGuerra", "EspaldaGuerra", "CabezaFenix", "HombrosFenix", "EspaldaFenix",
 	"CabezaLeviatan", "HombrosLeviatan", "EspaldaLeviatan", "CabezaDragon", "HombrosDragon", "EspaldaDragon", "CabezaDios", "HombrosDios", "EspaldaDios",
+	-- los paquetes de monedas de la tienda
+	"Monedas1", "Monedas2", "Monedas3",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -80,7 +82,7 @@ local OTROS: { [string]: string } = {
 }
 -- El emoji de un dibujo, para cuando la lámina no ha llegado.
 function Iconos.emoji(nombre: string): string?
-	nombre = string.match(nombre, "^(Cabeza)%u") or string.match(nombre, "^(Hombros)%u") or string.match(nombre, "^(Espalda)%u") or nombre -- las de un jefe usan el de su lugar
+	nombre = string.match(nombre, "^(Cabeza)%u") or string.match(nombre, "^(Hombros)%u") or string.match(nombre, "^(Espalda)%u") or string.match(nombre, "^(Monedas)%d") or nombre -- las de un jefe usan el de su lugar
 	for _, e in EMOJIS do
 		if e[2] == nombre then
 			return e[1]

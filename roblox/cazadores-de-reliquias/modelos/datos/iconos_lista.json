@@ -838,5 +838,23 @@
   "nombre": "EspaldaDios",
   "grupo": "equipo_jefe",
   "que": "Manto del Firmamento"
+ },
+ {
+  "celda": 140,
+  "nombre": "Monedas1",
+  "grupo": "tienda",
+  "que": "Unas cuantas monedas (paquete chico)"
+ },
+ {
+  "celda": 141,
+  "nombre": "Monedas2",
+  "grupo": "tienda",
+  "que": "Un ánfora que se vacía (paquete mediano)"
+ },
+ {
+  "celda": 142,
+  "nombre": "Monedas3",
+  "grupo": "tienda",
+  "que": "Un tesoro con su copa (paquete grande)"
  }
 ]

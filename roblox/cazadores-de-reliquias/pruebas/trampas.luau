@@ -98,7 +98,7 @@ if parte == "basura" then
 	local BUENAS = {
 		Usar = { "Espada", 1, aqui, 1 }, Esquivar = { "Esquivar" }, Saltar = {}, PasoVeloz = { aqui }, Cambiar = {}, Equipar = { "Espada" }, Casillas = { true },
 		UsarObjeto = { "PocionVida" }, Vincular = { "Fuego" }, Mejorar = { "Espada", 1 }, Evolucionar = { "Espada" }, SubirAtributo = { "Vida" }, Comprar = { "PocionVida" },
-		ComprarPase = { "Dragon" }, Ponerse = { "cabeza", "JefePiedra" }, Ajustar = { "Musica", true }, Jalar = { true }, Runa = { 1, "JefePiedra" }, Probar = { "monedas", 5 },
+		ComprarPase = { "Dragon" }, ComprarProducto = { "Monedas1" }, Ponerse = { "cabeza", "JefePiedra" }, Ajustar = { "Musica", true }, Jalar = { true }, Runa = { 1, "JefePiedra" }, Probar = { "monedas", 5 },
 	}
 	local faltan = {}
 	for _, canal in CANALES do if not BUENAS[canal] then table.insert(faltan, canal) end end
@@ -205,8 +205,9 @@ elseif parte == "lejos" then
 	antes = cuenta(ea)
 	for _, x in { "todo", "nivel", "monedas", "objetos", "equipo", "reliquia", "runa", "cofres", "jefes", "volver", "cero" } do M.remoto(a, "Probar", x, 50, 50) M.avanzar(0.15) end
 	for id in Config.Pases do M.remoto(a, "ComprarPase", id) M.avanzar(1.1) end
+	for _, id in { "Monedas1", "Monedas3", "Equipo_cabeza_JefePiedra", "Equipo_espalda_JefeDios", "Pase_Dragon" } do M.remoto(a, "ComprarProducto", id) M.avanzar(1.1) end
 	cambio = distinto(antes, cuenta(ea))
-	revisar("Las ayudas del dueño y los pases no son para cualquiera", cambio == "" and atr(a, "Prueba") ~= "todo", cambio)
+	revisar("Las ayudas del dueño y lo que se vende con Robux no son para cualquiera", cambio == "" and atr(a, "Prueba") ~= "todo", cambio)
 	-- los letreros, apretados desde el otro lado del mapa
 	local aqui = raiz(a).Position
 	antes = cuenta(ea)

@@ -21,6 +21,7 @@ mismo se comprueba mirando su registro de errores, no repitiéndolo en la prueba
 
 import copy
 import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -148,6 +149,26 @@ class Juego:
             f"{ordenes}</Properties>{variantes}</Item>"
         )
 
+    def cambio(self, imagen: str, huella: str) -> bool:
+        """¿El dibujo que hay en .herramientas/imagenes ya no es el que se subió?"""
+        archivo = RAIZ / f".herramientas/imagenes/{imagen}.png"
+        return archivo.exists() and hashlib.sha256(archivo.read_bytes()).hexdigest()[:16] != huella
+
+    def revisar_ventas(self, ventas: dict) -> None:
+        """Roblox conoce cada cosa que el juego cree que vende. Si no, su ventana de compra no se abriría."""
+        from tienda import Lista  # tienda.py también usa éste
+
+        for pases in (False, True):
+            lista = Lista(self.d["universo"], pases)
+            try:
+                lista.leer()
+            except Falla as e:
+                print(f"OJO  no pude revisar lo que se vende: {e}")
+                return
+            perdidas = [c for c, numero in ventas.items() if c.startswith("Pase_") == pases and numero not in lista.hay]
+            if perdidas:
+                raise Falla(f"Roblox no conoce {', '.join(perdidas)}: corre herramientas/tienda.py crear")
+
     def con_modelos(self, archivo: Path) -> Path:
         """Una copia del juego con sus modelos, texturas e imágenes propios. Esos números dicen de quién es la cuenta: no van a git."""
         ids = {}
@@ -177,7 +198,10 @@ class Juego:
         if len(set(paquetes.values())) < len(paquetes):  # dos modelos nunca comparten dibujo: sería la imagen de relleno de Roblox
             raise Falla("hay modelos con el mismo paquete de textura: vuelve a correr herramientas/hornear.py con ellos")
         paquetes |= {f"Material_{m}": x["color"]["id"] for m, x in sorted((self.d.get("texturas") or {}).items())}
-        for nombre, d in (("Modelos", ids), ("Imagenes", imagenes), ("Canciones", canciones), ("Texturas", paquetes)):  # los lee src/server/Plantillas
+        ventas = {clave: x["id"] for clave, x in sorted((self.d.get("ventas") or {}).items())}  # lo que se vende con Robux (herramientas/tienda.py)
+        if ventas:
+            self.revisar_ventas(ventas)
+        for nombre, d in (("Modelos", ids), ("Imagenes", imagenes), ("Canciones", canciones), ("Texturas", paquetes), ("Ventas", ventas)):  # los lee src/server/Plantillas
             nota += (
                 f'<Item class="StringValue" referent="RBXPROPIO{nombre.upper()}"><Properties><string name="Name">{nombre}</string>'
                 f'<string name="Value">{escape(json.dumps(d))}</string></Properties></Item>'
@@ -190,7 +214,11 @@ class Juego:
         copia.write_text(texto[: -len("</roblox>")] + nota + "</roblox>", "utf-8")
         print(f"Modelos propios: {', '.join(ids) or 'ninguno'}")
         print(f"Imágenes propias: {', '.join(imagenes) or 'ninguna'}")
+        distintas = [n for n, x in (self.d.get("imagenes") or {}).items() if self.cambio(n, x["huella"])]
+        if distintas:
+            print(f"OJO  estas imágenes cambiaron aquí y en Roblox sigue la anterior (herramientas/imagenes.py las sube): {', '.join(distintas)}")
         print(f"Canciones propias: {', '.join(canciones) or 'ninguna'}")
+        print(f"A la venta con Robux: {len(ventas) or 'nada'}")
         return copia
 
     def subir(self, archivo: Path, publicada: bool) -> int:
@@ -283,18 +311,22 @@ class Juego:
             self.registro("el servidor", f"/server-management/v1/universes/{u}/places/{lugar}/versions/{v}/game-servers/{job}/logs", "gameServerLogs")
 
     def registro(self, quien: str, ruta: str, clave: str) -> None:
-        cuenta, pagina = Counter(), ""
+        cuenta, reportes, pagina = Counter(), [], ""
         for _ in range(5):
             codigo, d = pedir("GET", f"{ruta}?MaxPageSize=100" + (f"&PageToken={pagina}" if pagina else ""))
             if codigo != 200:
                 print(f"  {quien}: no se pudo leer el registro ({codigo} {json.dumps(d)[:200]})")
                 return
             for x in d.get(clave) or []:
-                if (x.get("severity") or 0) >= 2:  # 2 aviso, 3 error
+                if (x.get("message") or "").startswith("[Reporte "):  # lo que avisó quien jugaba (menú → Ajustes → Avisar de una falla)
+                    reportes.append(x["message"])
+                elif (x.get("severity") or 0) >= 2:  # 2 aviso, 3 error
                     cuenta[("ERROR" if x["severity"] >= 3 else "aviso", (x.get("message") or "")[:400], (x.get("stackTrace") or "")[:300])] += 1
             pagina = d.get("nextPageToken")
             if not pagina:
                 break
+        for mensaje in reversed(reportes):  # Roblox da primero lo más nuevo
+            print(f"  {mensaje}")
         if not cuenta:
             print(f"  {quien}: sin errores ni avisos")
         for (tipo, mensaje, pila), n in cuenta.most_common(25):

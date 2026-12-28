@@ -11,6 +11,8 @@ local Habilidades = require(game:GetService("ReplicatedStorage"):WaitForChild("C
 local Runas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Runas"))
 
 local Datos = {}
+Datos.TOPE_MONEDAS = 1e9
+Datos.RECIBOS = 100 -- cuántas de sus últimas compras con Robux se recuerdan
 
 export type Partida = {
 	version: number,
@@ -19,6 +21,8 @@ export type Partida = {
 	puntos: number,
 	atributos: { [string]: number },
 	monedas: number,
+	compradas: number, -- de esas monedas, cuántas compró con Robux: no pagan cofres al azar ni se pierden en la zona roja
+	compras: { string }, -- los últimos recibos ya entregados (ver Compras)
 	reliquias: { [string]: number }, -- familia -> en qué paso va (1 a 9: ver Botin)
 	finales: { [string]: boolean }, -- exclusivos que ya tomaron su forma final (su paso no se guarda: sale de lo mejor que tengas)
 	arma: string, -- familia que usas
@@ -80,7 +84,7 @@ function Datos.nueva(): Partida
 	return {
 		version = 7, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
-		monedas = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
+		monedas = 0, compradas = 0, compras = {}, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
@@ -105,7 +109,16 @@ function Datos.normalizar(crudo: any): Partida
 	end
 	p.nivel = entero(crudo.nivel, 1, 1, Config.NivelMaximo)
 	p.exp = entero(crudo.exp, 0, 0, 1e9)
-	p.monedas = entero(crudo.monedas, 0, 0, 1e9)
+	p.monedas = entero(crudo.monedas, 0, 0, Datos.TOPE_MONEDAS)
+	p.compradas = entero(crudo.compradas, 0, 0, p.monedas)
+	if type(crudo.compras) == "table" then
+		for i = math.max(1, #crudo.compras - Datos.RECIBOS + 1), #crudo.compras do
+			local id = crudo.compras[i]
+			if type(id) == "string" and #id <= 200 then
+				table.insert(p.compras, id)
+			end
+		end
+	end
 	if type(crudo.intentos) == "table" then
 		for _, jefe in Config.OrdenJefes do
 			p.intentos[jefe] = entero(crudo.intentos[jefe], 0, 0, 1000)
@@ -300,7 +313,7 @@ function Datos.abrir(userId: number)
 	cerrados[userId] = nil
 end
 
--- soltar = true al salir: guarda y libera el candado para el siguiente servidor.
+-- soltar = true al salir: guarda y libera el candado para el siguiente servidor. Contesta si de verdad quedó escrita.
 function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boolean
 	local store = almacen
 	if not store or cerrados[userId] then
@@ -317,11 +330,13 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 	turno[userId] = true
 	local exito = false
 	for intento = 1, if soltar then 4 else 2 do
+		local ajena = false
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(clave(userId), function(viejo: any)
 				local registro = if type(viejo) == "table" then viejo else {}
 				local c = registro.candado
-				if type(c) == "table" and c.servidor ~= SERVIDOR then
+				ajena = type(c) == "table" and c.servidor ~= SERVIDOR
+				if ajena then
 					return nil -- otro servidor tiene la partida: no la pisamos
 				end
 				registro.datos, registro.version = partida, VERSION
@@ -330,7 +345,7 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 			end)
 		end)
 		if ok then
-			exito = true
+			exito = not ajena
 			break
 		end
 		warn("[Datos] No se pudo guardar:", err)

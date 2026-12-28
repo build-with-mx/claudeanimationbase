@@ -905,14 +905,9 @@ local function revisarMano(j: Player, personaje: Model)
 end
 
 -- El equipo tapa los accesorios del mismo lugar para que no se encimen; al quitarlo vuelven.
-local TAPA: { [string]: { Enum.AccessoryType } } = {
-	cabeza = { Enum.AccessoryType.Hat, Enum.AccessoryType.Hair },
-	hombros = { Enum.AccessoryType.Shoulder, Enum.AccessoryType.Neck },
-	espalda = { Enum.AccessoryType.Back },
-}
 local function tapar(personaje: Model, puesto: string, si: boolean)
 	for _, a in personaje:GetChildren() do
-		if a:IsA("Accessory") and table.find(TAPA[puesto], a.AccessoryType) then
+		if a:IsA("Accessory") and table.find(Modelos.TAPA[puesto], a.AccessoryType) then
 			local p = a:FindFirstChild("Handle")
 			if p and p:IsA("BasePart") then
 				local antes = p:GetAttribute("AntesDelEquipo")

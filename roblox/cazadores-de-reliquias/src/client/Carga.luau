@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContentProvider = game:GetService("ContentProvider")
+local Stats = game:GetService("Stats")
 local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Encargos = require(script.Parent:WaitForChild("Encargos"))
@@ -27,9 +28,19 @@ local function porque(t: { [string]: number }): string
 	table.sort(dice)
 	return table.concat(dice, ", ")
 end
-local function cuenta(): string
+function Carga.cuenta(): string
 	local pedidas, faltan = Paisaje.descargas()
-	return `del mundo faltan {faltan} de {pedidas}, vestido {math.floor(Paisaje.vestido() * 100)}%, en fila {Encargos.quedan()}, Roblox {ContentProvider.RequestQueueSize}, prestadas {#Pieles.sueltas()}`
+	return `{math.round(Stats:GetTotalMemoryUsageMb())} MB, del mundo faltan {faltan} de {pedidas}, vestido {math.floor(Paisaje.vestido() * 100)}%, en fila {Encargos.quedan()}, Roblox {ContentProvider.RequestQueueSize}, prestadas {#Pieles.sueltas()}`
+end
+local GRUPOS = { "lo de pelear", "los sonidos", "las canciones", "los cielos" } -- en el orden de los turnos de Encargos
+local function pesar(entro: number) -- cuánta memoria lleva el aparato conforme llega cada cosa: así se sabe cuál le pesa
+	local veces = { 0, 0, 0, 0 }
+	Encargos.alLlegar = function(turno: number)
+		veces[turno] += 1
+		if veces[turno] <= 3 then
+			warn(`[Testigo] llegaron {GRUPOS[turno]}: {math.round(Stats:GetTotalMemoryUsageMb())} MB a los {math.round(os.clock() - entro)} s`)
+		end
+	end
 end
 local function seguir(entro: number) -- cómo sigue llegando lo demás
 	for _, a in { 10, 20, 40, 60, 90, 120, 180, 240 } do
@@ -37,11 +48,11 @@ local function seguir(entro: number) -- cómo sigue llegando lo demás
 			task.wait(1)
 			local _, faltan = Paisaje.descargas()
 			if faltan == 0 and Paisaje.vestido() >= 1 and Encargos.quedan() == 0 then
-				warn(`[Testigo] ya bajó todo: {math.round(os.clock() - entro)} s ({cuenta()})`)
+				warn(`[Testigo] ya bajó todo: {math.round(os.clock() - entro)} s ({Carga.cuenta()})`)
 				return
 			end
 		end
-		warn(`[Testigo] sigue bajando: {a} s ({cuenta()})`)
+		warn(`[Testigo] sigue bajando: {a} s ({Carga.cuenta()})`)
 	end
 end
 
@@ -57,6 +68,7 @@ function Carga.iniciar(teclas: InputContext)
 	Paisaje.prisa(true)
 	teclas.Enabled = false
 	local viva, entro = true, os.clock()
+	pesar(entro)
 	local listo: { [string]: number } = { cuerpo = 0, pantalla = 0, mundo = 0, dibujos = 0 }
 	local function abrir()
 		if viva then
@@ -68,7 +80,7 @@ function Carga.iniciar(teclas: InputContext)
 				end
 			end
 			table.sort(llegaron)
-			warn(`[Testigo] portada: {string.format("%.1f", os.clock() - entro)} s ({porque(listo)}); imágenes: {table.concat(llegaron, ", ")}; {cuenta()}`)
+			warn(`[Testigo] portada: {string.format("%.1f", os.clock() - entro)} s ({porque(listo)}); imágenes: {table.concat(llegaron, ", ")}; {Carga.cuenta()}`)
 			for _, nombre in { "UiHud", "UiPiezas", "Iconos" } do
 				if Imagenes.de(nombre) and portada:GetAttribute("Llego_" .. nombre) == nil then
 					Imagenes.esperar(nombre)

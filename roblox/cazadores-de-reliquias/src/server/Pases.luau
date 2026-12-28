@@ -9,10 +9,12 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Ventas = require(Compartido:WaitForChild("Ventas"))
 local Datos = require(script.Parent.Datos)
 local Jugadores = require(script.Parent.Jugadores)
 
 local Pases = {}
+local PACIENCIA = 3 -- veces sin respuesta antes de avisarle a quien acaba de pagar
 
 local function entregar(j: Player, familia: string, suyo: boolean)
 	local e = Jugadores.estado(j)
@@ -29,31 +31,43 @@ local function entregar(j: Player, familia: string, suyo: boolean)
 	Jugadores.mandarInventario(e) -- si el pase ya no es suyo, que el menú tampoco lo enseñe
 end
 
--- Pregunta a Roblox. Si no contesta se respeta lo que ya había en la partida guardada.
-local function comprobar(j: Player, familia: string)
+-- Pregunta a Roblox. Mientras no conteste se respeta lo que ya había en la partida guardada, y se sigue preguntando.
+local function comprobar(j: Player, familia: string, compro: boolean?)
 	local e = Jugadores.estado(j)
-	if e and Datos.probando(e.partida) then -- quien hizo el juego prueba también los exclusivos (los que se haya dado)
+	if not e then
+		return
+	end
+	if Datos.probando(e.partida) then -- quien hizo el juego prueba también los exclusivos (los que se haya dado)
 		if e.partida.reliquias[familia] then
 			entregar(j, familia, true)
 		end
 		return
 	end
-	local id = Config.Pases[familia].id
+	local id = Ventas.id(Ventas.pase(familia))
 	if id == 0 then
 		if not RunService:IsStudio() then
 			entregar(j, familia, false)
 		end
 		return
 	end
-	for intento = 1, 3 do
+	local esta = (e.preguntas[familia] or 0) + 1
+	e.preguntas[familia] = esta
+	local intento = 0
+	while true do
 		local ok, suyo = pcall(function()
 			return MarketplaceService:UserOwnsGamePassAsync(j.UserId, id)
 		end)
-		if ok then
+		if Jugadores.estado(j) ~= e or e.preguntas[familia] ~= esta then -- se fue, o ya se preguntó de nuevo
+			return
+		elseif ok then
 			entregar(j, familia, suyo == true)
 			return
 		end
-		task.wait(intento * 2)
+		intento += 1
+		if compro and intento == PACIENCIA then
+			Jugadores.aviso(j, `Roblox tarda en confirmar tu compra: {Habilidades.Familias[familia].nombre} te llega en cuanto conteste`, "bien")
+		end
+		task.wait(math.min(intento * 2, 30))
 	end
 end
 
@@ -62,10 +76,11 @@ local function comprar(j: Player, familia: unknown)
 	if not e or type(familia) ~= "string" or not Config.Pases[familia] or not Jugadores.permitir(e, "ComprarPase", 1) then
 		return
 	end
+	local id = Ventas.id(Ventas.pase(familia))
 	if e.pases[familia] then
 		Jugadores.aviso(j, `Ya tienes {Habilidades.Familias[familia].nombre}`, "bien")
-	elseif Config.Pases[familia].id ~= 0 then
-		MarketplaceService:PromptGamePassPurchase(j, Config.Pases[familia].id)
+	elseif id ~= 0 then
+		MarketplaceService:PromptGamePassPurchase(j, id)
 	elseif RunService:IsStudio() then
 		entregar(j, familia, true) -- mientras el pase no exista, en Studio se prueba gratis
 	else
@@ -76,7 +91,9 @@ end
 -- Se llama cuando la partida del jugador ya está cargada.
 function Pases.revisar(j: Player)
 	for _, familia in Config.OrdenPases do
-		task.spawn(comprobar, j, familia)
+		task.spawn(function()
+			comprobar(j, familia)
+		end)
 	end
 end
 
@@ -86,8 +103,8 @@ function Pases.iniciar()
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(j, id, comprado)
 		if comprado and j:IsDescendantOf(Players) then
 			for _, familia in Config.OrdenPases do
-				if Config.Pases[familia].id == id then
-					comprobar(j :: Player, familia) -- no se confía en el aviso: se vuelve a preguntar
+				if Ventas.id(Ventas.pase(familia)) == id then
+					comprobar(j :: Player, familia, true) -- no se confía en el aviso: se vuelve a preguntar
 				end
 			end
 		end

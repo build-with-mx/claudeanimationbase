@@ -1,6 +1,8 @@
 -- El menú nuevo de punta a punta: cada pestaña y cada botón, con dedo, ratón y mando, en celular, tablet y PC.
 -- PARTES: letra=0 | letra=4 | letra=9
 M.studio = true
+M.ponerVentas({ Monedas1 = 501, Monedas2 = 502, Monedas3 = 503, Equipo_hombros_JefePiedra = 601, Equipo_cabeza_JefeFaraon = 602, Pase_Dragon = 701, Pase_Cosmos = 702 })
+M.precios = { [501] = 49, [502] = 149, [503] = false, [601] = 39, [602] = 59, [701] = 299, [702] = 299 } -- por el 503 Roblox no contesta
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -109,7 +111,7 @@ local DENTRO = {
 	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
 	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
-	Tienda = { {}, { "Ver_Amuleto" } },
+	Tienda = { {}, { "Seccion_monedas" }, { "Seccion_equipo" }, { "Jefe_JefeDios" }, { "Seccion_exclusivos" }, { "Seccion_objetos" } },
 }
 local cortados = {}
 local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo y ningún botón queda encima de otro
@@ -375,9 +377,9 @@ revisar("Secretos: las 3 armas escondidas con su pista y lo que piden", pistas =
 
 -- ===== Tienda =====
 toca("Tienda")
-revisar("Tienda: cada objeto con su precio, el cofre y reiniciar atributos", cuenta("TextButton", "Comprar_") == #Config.OrdenObjetos + 2 and dice(tostring(Config.Objetos.PocionVida.precio)) ~= nil and dice(tostring(Config.Tienda.CofreComun)) ~= nil)
-toca("Ver_PocionVida")
-revisar("Tocar un objeto dice qué hace", dice(Config.Objetos.PocionVida.texto) ~= nil)
+local dicen = 0
+for _, id in Config.OrdenObjetos do if dice(Config.Objetos[id].nombre) and dice(Config.Objetos[id].texto) then dicen += 1 end end
+revisar("Tienda: cada objeto con lo que hace y su precio, el cofre y reiniciar atributos", cuenta("TextButton", "Comprar_") == #Config.OrdenObjetos + 2 and dicen == #Config.OrdenObjetos and dice(tostring(Config.Objetos.PocionVida.precio)) ~= nil and dice(tostring(Config.Tienda.CofreComun)) ~= nil)
 monedas = p.monedas
 local tenia = p.consumibles.PocionVida or 0
 toca("Comprar_PocionVida") M.avanzar(1.2)
@@ -390,7 +392,51 @@ toca("Comprar_PocionVida") M.avanzar(0.4)
 revisar("Sin monedas no compra y el menú dice por qué", (p.consumibles.PocionVida or 0) == tenia and p.monedas == 3 and gui.Raiz:FindFirstChild("Aviso") ~= nil)
 p.monedas = 2640
 M.lanzarEn("servidor", function() J.publicar(e) end) M.avanzar(0.3)
-revisar("Exclusivos: los dos, con su botón y la leyenda honesta", boton("Pase_Dragon") and boton("Pase_Cosmos") and dice("No son más fuertes") ~= nil and dice("EXCLUSIVOS") ~= nil)
+-- monedas con Robux
+toca("Seccion_monedas") M.avanzar(0.3)
+revisar("Monedas: los tres paquetes, con el precio que dice Roblox", cuenta("TextButton", "Comprar_Monedas") == 3 and dice("1,500") ~= nil and dice("5,000") ~= nil and dice("12,000") ~= nil and dice("49 Robux") ~= nil and dice("149 Robux") ~= nil)
+revisar("…si Roblox no lo dice, se puede ver en su ventana", dice("Ver precio") ~= nil)
+revisar("…y antes de comprar se lee para qué no sirven", dice("Los cofres al azar sólo se pagan con monedas ganadas jugando") ~= nil)
+M.compras = {}
+toca("Comprar_Monedas2")
+revisar("Tocar un paquete abre la ventana de Roblox", #M.compras == 1 and M.compras[1].producto == 502)
+M.cobrar(j, 502) M.avanzar(1.5)
+revisar("Al pagar llegan, arriba se cuentan y dice cuántas son compradas", p.monedas == 7640 and enCabecera("7640") and dice("Te quedan 5,000 compradas") ~= nil, p.monedas)
+-- el equipo de un jefe
+local cuerpo = j.Character
+local function puestos(m) local n = 0 for _, x in m:GetChildren() do if x.Name == "Equipo" then n += 1 end end return n end
+local puestosAntes = puestos(cuerpo)
+toca("Seccion_equipo", "Jefe_JefePiedra") M.avanzar(0.3)
+local probador = gui:FindFirstChildWhichIsA("ViewportFrame", true)
+local copia = probador and probador:FindFirstChildWhichIsA("Humanoid", true).Parent
+revisar("Equipo: te ves con el conjunto entero puesto, sin nada en la mano", copia ~= nil and puestos(copia) == 4 and copia:FindFirstChild("EnMano") == nil, copia and puestos(copia))
+revisar("…sin cambiar lo que traes puesto de verdad", puestos(cuerpo) == puestosAntes and p.puesto.cabeza == "")
+revisar("De un jefe vencido se vende sólo lo que te falta", cuenta("TextButton", "Comprar_Equipo_") == 1 and boton("Comprar_Equipo_hombros_JefePiedra") and dice("39 Robux") ~= nil and dice("Ya es tuya") ~= nil)
+M.compras = {}
+toca("Comprar_Equipo_hombros_JefePiedra")
+revisar("…abre la ventana de Roblox", #M.compras == 1 and M.compras[1].producto == 601)
+M.cobrar(j, 601) M.avanzar(1)
+revisar("…y al pagar ya es tuya, sin volver a armar tu copia", cuenta("TextButton", "Comprar_Equipo_") == 0 and p.equipo["hombros|JefePiedra"] == true and gui:FindFirstChildWhichIsA("ViewportFrame", true) == probador)
+toca("Jefe_JefeDios")
+revisar("El de un jefe sin vencer se ve, pero no se vende", cuenta("TextButton", "Comprar_Equipo_") == 0 and boton("VerJefe") and dice(Config.Equipo.JefeDios.cabeza) ~= nil)
+toca("VerJefe")
+revisar("…y su botón te lleva a la página de ese jefe", titulo() == "JEFES" and dice(Config.Enemigos.JefeDios.nombre) ~= nil)
+-- exclusivos
+toca("Tienda", "Seccion_exclusivos") M.avanzar(0.3)
+revisar("Exclusivos: los dos, con su precio y la leyenda honesta", boton("Pase_Dragon") and boton("Pase_Cosmos") and dice("299 Robux") ~= nil and dice("No son más fuertes") ~= nil and dice("EXCLUSIVOS") ~= nil)
+M.compras = {}
+toca("Pase_Cosmos")
+revisar("…y su botón abre la ventana de Roblox", #M.compras == 1 and M.compras[1].pase == 702)
+M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Menu").abrir("Tienda") end) M.avanzar(0.3)
+revisar("El mercader abre siempre en los objetos", cuenta("TextButton", "Comprar_") == #Config.OrdenObjetos + 2)
+M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Menu").abrir("Exclusivos") end) M.avanzar(0.3)
+revisar("…y quien pide los exclusivos llega a ellos", boton("Pase_Dragon") ~= nil)
+-- lejos del refugio
+teletransportar(j, 0, -120) M.avanzar(1)
+toca("Seccion_objetos")
+revisar("Lejos del refugio lo dice antes de que toques", dice("dentro del refugio") ~= nil)
+teletransportar(j, 40, 0) M.avanzar(1)
+toca("Heroe", "Tienda", "Seccion_exclusivos")
 toca("Ver_Dragon")
 revisar("Tocar un exclusivo enseña sus ataques en Reliquias, sin regalarlo", titulo() == "RELIQUIAS" and dice(Hab.Familias.Dragon.nombre) ~= nil and dice("NO LA TIENES") ~= nil and p.reliquias.Dragon == nil)
 
@@ -409,6 +455,17 @@ toca("Ajuste_musica") M.avanzar(0.3)
 revisar("Ajustes: los interruptores cambian y regresan", musica ~= apagada and atr(j, "AjusteMusica") == musica and boton("Ajuste_destellos") and boton("Ajuste_oirMemes"), `{musica} → {apagada}`)
 toca("Meme_" .. Config.Memes[2].id) M.avanzar(0.3)
 revisar("…y se elige el sonido de victoria", atr(j, "AjusteMeme") == Config.Memes[2].id and cuenta("TextButton", "Meme_") == #Config.Memes + 1, atr(j, "AjusteMeme"))
+toca("AvisarFalla") M.avanzar(0.3)
+revisar("Avisar de una falla pregunta qué pasó", cuenta("TextButton", "Falla_") == 7 and dice("¿Qué falló?") ~= nil and dice("Me atoré") ~= nil and not boton("AvisarFalla"), cuenta("TextButton", "Falla_"))
+local avisosAntes = #M.avisos
+toca("Falla_2") M.avanzar(0.3)
+local anotado = table.concat(M.avisos, "\n", avisosAntes + 1)
+local completo = true
+for _, x in { "[Reporte 1] Se traba", "misión «", "trae Espada|", "en la mano ", "cerca: ", "acaba de pasar: ", "pantalla ", " MB, del mundo faltan" } do completo = completo and string.find(anotado, x, 1, true) ~= nil end
+revisar("…y queda anotado qué estaba pasando, sin el nombre de nadie", completo and not string.find(anotado, "Ana", 1, true) and not string.find(anotado, "no se pudo", 1, true), anotado)
+revisar("…se agradece y la página vuelve", gui.Raiz:FindFirstChild("Aviso") ~= nil and dice("Quedó anotado") ~= nil and boton("AvisarFalla"))
+toca("AvisarFalla", "Falla_no") M.avanzar(0.3)
+revisar("…y si se arrepiente, no anota nada", boton("AvisarFalla") and #M.avisos == avisosAntes + 6, #M.avisos - avisosAntes)
 toca("Pruebas")
 monedas = p.monedas
 toca("+5000 monedas y +20 esencias") M.avanzar(0.4)

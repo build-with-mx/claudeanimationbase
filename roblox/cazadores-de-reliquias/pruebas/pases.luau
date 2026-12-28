@@ -13,7 +13,10 @@ revisar("En Studio se puede probar gratis", atr(z, "PaseDragon") == true and J.e
 M.studio = false
 M.salir(z) M.avanzar(1)
 
-Config.Pases.Dragon.id, Config.Pases.Cosmos.id = 111, 222
+M.lanzarEn("servidor", function() -- ya existen en Roblox
+	local numeros = M.servicios.ReplicatedStorage.Ventas
+	numeros:SetAttribute("Pase_Dragon", 111) numeros:SetAttribute("Pase_Cosmos", 222)
+end)
 M.pases[7] = { [111] = true }
 local a = M.entrar("Ana", 7) robot(a) M.avanzar(3)
 local e = J.estado(a)
@@ -39,6 +42,21 @@ e.partida.experiencia.Dragon = Config.expHasta(6)
 M.remoto(a, "Equipar", "Dragon") M.avanzar(0.4)
 revisar("Se equipa como cualquier arma", atr(a, "Arma") == "Dragon|5")
 M.salir(a) M.avanzar(2)
+-- Roblox no contesta justo después de cobrar: se sigue preguntando y, si tarda, se le dice
+local b = M.entrar("Beto", 8) robot(b) M.avanzar(3)
+local dicho = {}
+M.lanzarEn(b, function()
+	M.modulo("ReplicatedStorage/Compartido/Remotos").Aviso.OnClientEvent:Connect(function(t) table.insert(dicho, t) end)
+end)
+M.avanzar(0.2) M.remoto(b, "ComprarPase", "Dragon") M.avanzar(0.3)
+M.pasesCaidos = 5
+M.terminarCompra(b, 111, true) M.avanzar(14)
+local avisado = false
+for _, t in dicho do avisado = avisado or string.find(t, "tarda en confirmar", 1, true) ~= nil end
+revisar("Si Roblox tarda en confirmar el pago, se le avisa", avisado and J.estado(b).partida.reliquias.Dragon == nil, #dicho)
+M.avanzar(30)
+revisar("…y le llega en cuanto contesta, sin volver a entrar", J.estado(b).partida.reliquias.Dragon ~= nil and atr(b, "PaseDragon") == true)
+M.salir(b) M.avanzar(2)
 -- Roblox no contesta: se respeta lo guardado
 M.pasesCaidos = 100
 a = M.entrar("Ana", 7) robot(a) M.avanzar(20)

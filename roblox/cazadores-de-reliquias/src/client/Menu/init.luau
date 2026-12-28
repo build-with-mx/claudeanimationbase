@@ -82,7 +82,7 @@ local sesion: Kit.Limpia? = nil -- lo que dura mientras está abierto
 type Seccion = { marco: Frame, w: number, h: number, firma: () -> string, pintar: (Frame, Kit.Limpia, number, number) -> (), ultima: string, l: Kit.Limpia }
 local pagina: { l: Kit.Limpia, marco: Frame, secciones: { Seccion } }? = nil
 local raiz: Frame? = nil
-local plano = { x = 0, y = 0, w = 812, h = 317, cx = 164, cy = 0, cw = 648 } -- dónde va cada cosa, en puntos (lo calcula `medir`)
+local plano = { x = 0, y = 0, w = 812, h = 317, cx = 164, cy = 0, cw = 648, hueco = 0 } -- dónde va cada cosa, en puntos (lo calcula `medir`)
 local botonDe: { [string]: TextButton } = {}
 local alCambiar: { () -> () } = {} -- lo de la cabecera que se pone al día con cada atributo
 local ayuda: Frame? = nil
@@ -116,13 +116,13 @@ local function medir()
 		local libre = (v.Y - arriba) / e
 		local baja = math.floor(math.clamp(libre - ALTO_MIN, 0, ASOMA))
 		plano.x, plano.y, plano.w, plano.h = 0, arriba / e + baja, v.X / e, libre - baja
-		plano.cx, plano.cy, plano.cw = hx / e, (arriba - CABECERA * e) / e, hw / e
+		plano.cx, plano.cy, plano.cw, plano.hueco = hx / e, (arriba - CABECERA * e) / e, hw / e, baja
 	else
 		local w = math.min(v.X / e - 8, ANCHO_MAX)
 		local h = math.min((v.Y - arriba) / e - CABECERA - 8, ALTO_MAX)
 		plano.w, plano.h = w, h
 		plano.x, plano.y = (v.X / e - w) / 2, arriba / e + ((v.Y - arriba) / e - CABECERA - h) / 2 + CABECERA
-		plano.cx, plano.cy, plano.cw = plano.x, plano.y - CABECERA, w
+		plano.cx, plano.cy, plano.cw, plano.hueco = plano.x, plano.y - CABECERA, w, 0
 	end
 end
 
@@ -259,7 +259,7 @@ local function abrirPagina(dato: any?)
 		end
 	end)
 	local ctx: Kit.Ctx = {
-		padre = marco, w = w, h = h, l = l, dato = dato, ir = ir, cerrar = Menu.cerrar, refrescar = refrescar,
+		padre = marco, w = w, h = h, sube = math.min(12, plano.hueco + 2), l = l, dato = dato, ir = ir, cerrar = Menu.cerrar, refrescar = refrescar,
 		seccion = function(x, y, sw, sh, firma, pintar)
 			local f = Kit.caja(marco, x, y, sw, sh)
 			local s: Seccion = { marco = f, w = sw, h = sh, firma = firma, pintar = pintar, ultima = "", l = Kit.limpia() }
@@ -272,7 +272,7 @@ local function abrirPagina(dato: any?)
 	if pestana ~= "Mapa" then -- musgo colgando de la orilla de piedra (el mapa es de papel)
 		Kit.pieza(marco, "Musgo", w - 84, 3).ZIndex = 4
 	end
-	-- El nombre de la pestaña, en una placa montada sobre la orilla (Reliquias y Mapa ponen ahí los botones de sus dos mitades).
+	-- El nombre de la pestaña, en una placa montada sobre la orilla (Reliquias, Mapa y Tienda ponen ahí los botones de sus partes).
 	local nombre = TITULOS[pestana]
 	local ancho = (utf8.len(nombre) or #nombre) * 16 + 26
 	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho, 32)
@@ -282,7 +282,7 @@ local function abrirPagina(dato: any?)
 	placa.Name = "Titulo"
 	placa:SetAttribute("Texto", nombre) -- la letra va sin acento (la tilde se pinta aparte): aquí queda el nombre entero
 	placa.ZIndex = 5
-	if pestana ~= "Reliquias" and pestana ~= "Mapa" then
+	if pestana ~= "Reliquias" and pestana ~= "Mapa" and pestana ~= "Tienda" then
 		Kit.pieza(placa, "LosaLisa", 0, 0, ancho, 32)
 		Kit.titulo(placa, nombre, 0, 10, ancho, Kit.ORO)
 	end
@@ -569,7 +569,7 @@ end
 local function esToque(x: InputObject): boolean
 	return x.UserInputType == Enum.UserInputType.MouseButton1 or x.UserInputType == Enum.UserInputType.Touch
 end
-local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Exp = true, ExpSubir = true, Mision = true, Prueba = true }
+local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Compradas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Exp = true, ExpSubir = true, Mision = true, Prueba = true }
 local INICIOS = { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal", "Runa_", "Ranura", "Faltas", "Intentos", "Rel", "Abre", "Infernales", "Obj_" }
 local function mostrar(dato: any?)
 	if abierto then
@@ -641,7 +641,7 @@ function Menu.abrir(a: string?, cual: string?)
 	if a then
 		pestana = if PESTANAS[ANTES[a] or a] then ANTES[a] or a else pestana
 		-- La forja abre tu arma con sus ataques; el altar, tus poderes; el botín de antes, los cofres.
-		dato = if a == "Mejoras" then "arma" elseif a == "Poderes" then "poder" elseif a == "Probabilidades" or a == "Botín" then "Cofres" elseif a == "Exclusivos" then "Exclusivos" elseif a == "Secretos" then "secretos" else nil
+		dato = if a == "Mejoras" then "arma" elseif a == "Poderes" then "poder" elseif a == "Probabilidades" or a == "Botín" then "Cofres" elseif a == "Exclusivos" then "Exclusivos" elseif a == "Tienda" then "objetos" elseif a == "Secretos" then "secretos" else nil
 	elseif num("Puntos") > 0 then
 		pestana = "Heroe"
 	end

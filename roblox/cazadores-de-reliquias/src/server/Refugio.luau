@@ -67,7 +67,7 @@ local function mejorar(j: Player, familia: unknown, que: unknown, visto: unknown
 		Jugadores.aviso(j, `Necesitas {r.monedas} monedas y {r.esencias} esencias (las sueltan los jefes)`, "mal")
 		return
 	end
-	p.monedas -= r.monedas
+	Jugadores.gastar(p, r.monedas)
 	p.esencias -= r.esencias
 	p.reworks[familia][que] = rework + 1
 	Jugadores.publicar(e)
@@ -101,7 +101,7 @@ local function evolucionar(j: Player, familia: unknown, visto: unknown)
 		Jugadores.aviso(j, `Necesitas {pide.monedas} monedas y {pide.esencias} esencias (las sueltan los jefes)`, "mal")
 		return
 	end
-	p.monedas -= pide.monedas
+	Jugadores.gastar(p, pide.monedas)
 	p.esencias -= pide.esencias
 	local suya = Botin.de(familia, paso + 1)
 	p.reliquias[familia] = paso + 1
@@ -146,11 +146,16 @@ local function comprar(j: Player, que: unknown)
 		return
 	end
 	local precio = if objeto then objeto.precio elseif que == "CofreComun" then Config.Tienda.CofreComun else Config.Tienda.ReiniciarPuntos
+	-- Lo que sale al azar no se paga con monedas compradas: sería venderlo por Robux.
+	local alAzar = que == "CofreComun"
 	if p.monedas < precio then
 		Jugadores.aviso(j, "Te faltan monedas", "mal")
 		return
+	elseif alAzar and Jugadores.ganadas(p) < precio then
+		Jugadores.aviso(j, `Los cofres sólo se pagan con monedas ganadas jugando: llevas {Jugadores.ganadas(p)}`, "mal")
+		return
 	end
-	p.monedas -= precio
+	Jugadores.gastar(p, precio, alAzar)
 	if objeto then
 		Jugadores.publicar(e)
 		Jugadores.darConsumible(j, que :: string, 1)
@@ -191,7 +196,7 @@ local function vincular(j: Player, familia: unknown)
 			Jugadores.aviso(j, `Cambiar de poder cuesta {Config.Altar.Monedas} monedas`, "mal")
 			return
 		end
-		p.monedas -= Config.Altar.Monedas
+		Jugadores.gastar(p, Config.Altar.Monedas)
 	end
 	if p.poder ~= "" then
 		p.proximoCambio = if p.prueba == "todo" then 0 else os.time() + Config.Altar.Espera

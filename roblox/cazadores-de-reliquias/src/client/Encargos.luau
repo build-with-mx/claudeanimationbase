@@ -11,6 +11,8 @@ local PACIENCIA = 60 -- segundos: si nadie abre la puerta, se abre sola
 
 local filas: { { () -> () } } = { {}, {}, {}, {} }
 local abierta, bajando = false, 0
+local faltan = { 0, 0, 0, 0 } -- de cada turno, cuántos no han terminado de llegar
+Encargos.alLlegar = function(_turno: number) end -- se llama cuando a un turno ya no le falta nada (lo usa el testigo)
 
 local function seguir()
 	while abierta and bajando < JUNTOS do
@@ -27,11 +29,8 @@ local function seguir()
 		local pedir = f
 		bajando += 1
 		task.spawn(function()
-			local bien, falla = pcall(pedir)
+			pedir()
 			bajando -= 1
-			if not bien then
-				warn(`[Encargos] {falla}`)
-			end
 			seguir()
 		end)
 	end
@@ -39,10 +38,21 @@ end
 
 -- `f` pide algo y no regresa hasta que baja.
 function Encargos.pide(turno: number, f: () -> ())
+	faltan[turno] += 1
+	local function pedir()
+		local bien, falla = pcall(f)
+		faltan[turno] -= 1
+		if faltan[turno] == 0 then
+			Encargos.alLlegar(turno)
+		end
+		if not bien then
+			warn(`[Encargos] {falla}`)
+		end
+	end
 	if abierta and turno == Encargos.PELEA then
-		task.spawn(f)
+		task.spawn(pedir)
 	else
-		table.insert(filas[turno], f)
+		table.insert(filas[turno], pedir)
 		seguir()
 	end
 end

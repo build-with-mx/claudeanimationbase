@@ -1234,8 +1234,9 @@ met.StarterGui = { SetCoreGuiEnabled = function(_, que, si)
 	M.coreGui[lado] = M.coreGui[lado] or {}
 	M.coreGui[lado][que.Name] = si
 end }
--- Pases de juego de mentira: M.pases[userId][idDelPase] = true. M.pasesCaidos = cuántas consultas fallan.
-M.pases, M.pasesCaidos, M.compras = {}, 0, {}
+-- Lo que se vende con Robux, de mentira. Pases: M.pases[userId][idDelPase] = true; M.pasesCaidos = cuántas consultas fallan. M.compras = las
+-- ventanas de compra que se abrieron. M.precios[id] = lo que cuesta algo (199 si no se dice; false = Roblox no contesta).
+M.pases, M.pasesCaidos, M.compras, M.precios = {}, 0, {}, {}
 servicio("MarketplaceService")
 met.MarketplaceService = {
 	UserOwnsGamePassAsync = function(_, quien, pase)
@@ -1244,11 +1245,53 @@ met.MarketplaceService = {
 		return M.pases[quien] ~= nil and M.pases[quien][pase] == true
 	end,
 	PromptGamePassPurchase = function(_, j, pase) table.insert(M.compras, { j = j, pase = pase }) end,
-	GetProductInfoAsync = function(_, pase)
+	PromptProductPurchase = function(_, j, id)
+		table.insert(M.compras, { j = j, producto = id })
+		M.pasarRecibos(j) -- al abrirse la ventana, Roblox vuelve a pasar los recibos que quedaron sin cerrar
+	end,
+	GetProductInfoAsync = function(_, id, tipo)
 		task.wait(0.1)
-		return { Name = "Pase " .. pase, PriceInRobux = 199, IsForSale = true }
+		assert(M.precios[id] ~= false, "HTTP 429 (a propósito)")
+		return { Name = tipo.Name .. " " .. id, PriceInRobux = M.precios[id] or 199, IsForSale = true }
 	end,
 }
+-- Recibos de lo que se compra varias veces. M.cobrar(j, id, robux) = el jugador aceptó la ventana: Roblox le cobra y le pasa el recibo al juego
+-- (ProcessReceipt). Los que no se contestan con PurchaseGranted se quedan en M.recibos y vuelven a pasar con otra compra o al entrar otra vez.
+-- M.sinRegistrar = a cuántas respuestas buenas no les hace caso (también pasa de verdad). M.dobles = true: cada recibo pasa dos veces a la vez.
+-- Si el juego todavía no puso ProcessReceipt, Roblox da el recibo por entregado y ya no vuelve: queda en M.perdidos.
+M.recibos, M.sinRegistrar, M.dobles, M.perdidos = {}, 0, false, {}
+local folio = 0
+function M.pasarRecibos(j)
+	local f = rawget(servicios.MarketplaceService, "d").p.ProcessReceipt
+	for _, r in table.clone(M.recibos) do
+		if r.PlayerId == j.UserId and not f then
+			table.insert(M.perdidos, table.remove(M.recibos, table.find(M.recibos, r)))
+		elseif r.PlayerId == j.UserId then
+			for _ = 1, if M.dobles then 2 else 1 do
+				M.lanzarEn("servidor", function()
+					if f(table.clone(r)).Name ~= "PurchaseGranted" then return end
+					local i = table.find(M.recibos, r)
+					if M.sinRegistrar > 0 then M.sinRegistrar -= 1 elseif i then table.remove(M.recibos, i) end
+				end)
+			end
+		end
+	end
+end
+function M.cobrar(j, id, robux)
+	folio += 1
+	local r = { PurchaseId = "recibo-" .. folio, PlayerId = j.UserId, ProductId = id, CurrencySpent = robux or M.precios[id] or 199, PlaceIdWherePurchased = 1 }
+	table.insert(M.recibos, r)
+	M.pasarRecibos(j)
+	return r.PurchaseId
+end
+-- Los números que Roblox le dio a lo que se vende, como los pone herramientas/nube.py. Llamar antes de M.iniciar: M.ponerVentas({ Monedas1 = 501, … }).
+function M.ponerVentas(ids)
+	local numeros = {}
+	for clave, id in ids do table.insert(numeros, `"{clave}":{id}`) end
+	local nota = crear("StringValue", "Ventas")
+	nota.Value = "{" .. table.concat(numeros, ",") .. "}"
+	nota.Parent = servicios.ServerStorage
+end
 function M.terminarCompra(j, pase, comprado) -- lo que pasa cuando el jugador acepta o cierra la ventana de Roblox
 	if comprado then
 		M.pases[j.UserId] = M.pases[j.UserId] or {}
@@ -2065,6 +2108,7 @@ function M.entrar(nombre, userId)
 	end
 	lanzarEn("servidor", function() senalDe(Players.d, "PlayerAdded"):Fire(j) end)
 	for _, x in ps:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
+	M.pasarRecibos(j)
 	return j
 end
 function M.salir(j)

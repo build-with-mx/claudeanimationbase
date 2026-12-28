@@ -47,7 +47,7 @@ local function faltan(j: Player): string?
 	local lista = {}
 	for _, s in Config.Sellos do
 		if not Config.sello(j, s.jefe) then
-			table.insert(lista, Config.Enemigos[s.jefe].nombre)
+			table.insert(lista, s.jefe)
 		end
 	end
 	local n = #lista
@@ -56,11 +56,11 @@ local function faltan(j: Player): string?
 	elseif n == #Config.Sellos then
 		return `La puerta está sellada: cada jefe que venzas enciende uno de sus {n} sellos`
 	elseif n == 1 then
-		return `Te falta un sello: vence a {lista[1]}`
+		return `Te falta un sello: vence {Config.alJefe(lista[1])}`
 	elseif n == 2 then
-		return `Te faltan 2 sellos: {lista[1]} y {lista[2]}`
+		return `Te faltan 2 sellos: {Config.Enemigos[lista[1]].nombre} y {Config.Enemigos[lista[2]].nombre}`
 	end
-	return `Te faltan {n} sellos. El que sigue: {lista[1]}`
+	return `Te faltan {n} sellos. El que sigue: {Config.Enemigos[lista[1]].nombre}`
 end
 
 -- Si de verdad está junto a esa puerta, aparece del otro lado. `por`: qué viaje es, para que su pantalla lo pinte.

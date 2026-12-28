@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Modelos = require(script.Parent.Parent:WaitForChild("Modelos"))
 
@@ -33,7 +34,8 @@ local function limpiar(m: Instance)
 end
 
 -- El marco, su mundo y una cámara que da vueltas alrededor de `centro` a esa distancia. El dedo, el ratón o la palanca derecha la giran.
-local function montar(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, modelo: Instance, centro: Vector3, lejos: number, alto: number, frente: number): Vista
+-- `vuelta`: grados por segundo que gira sola; sin él, sólo se mece.
+local function montar(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, modelo: Instance, centro: Vector3, lejos: number, alto: number, frente: number, vuelta: number?): Vista
 	local v = Instance.new("ViewportFrame")
 	v.Name = "Vista"
 	v.BackgroundTransparency = 1
@@ -52,8 +54,9 @@ local function montar(l: Kit.Limpia, padre: Instance, x: number, y: number, w: n
 	Vista3D.copias += 1
 
 	local giro, meta = 0, 0 -- lo que la giró el jugador (grados); se acerca suave
+	local nace = os.clock()
 	local function apuntar(ahora: number)
-		local a = math.rad(frente + giro + math.sin(ahora * 0.6) * 9) -- se mece despacio
+		local a = math.rad(frente + giro + (if vuelta then (ahora - nace) * vuelta else math.sin(ahora * 0.6) * 9)) -- se mece despacio
 		local sube = math.sin(ahora * 1.7) * 0.035 -- y respira
 		local ojo = centro + Vector3.new(math.sin(a) * lejos, alto + sube, math.cos(a) * lejos)
 		cam.CFrame = CFrame.lookAt(ojo, centro + Vector3.new(0, sube, 0))
@@ -144,9 +147,35 @@ local function suelas(c: Instance): number?
 	return y
 end
 
--- Tu personaje como está ahora mismo: con su arma en la mano y su equipo. nil si todavía no hay personaje.
+-- Le pone a la copia de tu personaje el equipo completo de un jefe en lugar del suyo (y nada en la mano), para ver cómo le queda.
+local function probar(copia: Model, jefe: string)
+	for _, x in copia:GetChildren() do
+		if x.Name == "Equipo" or x.Name == "EnMano" or x:IsA("Tool") then
+			x:Destroy()
+		end
+	end
+	for _, puesto in Config.Puestos do
+		for _, x in copia:GetChildren() do
+			local p = if x:IsA("Accessory") and table.find(Modelos.TAPA[puesto], x.AccessoryType) then x:FindFirstChild("Handle") else nil
+			if p and p:IsA("BasePart") then
+				p.Transparency = 1
+			end
+		end
+		local suyo = Modelos.equipo(copia, puesto, jefe)
+		for _, m in if suyo then suyo.modelos else {} do
+			for _, w in m:GetDescendants() do -- fuera del mundo las uniones no acomodan nada: cada parte va a su lugar a mano
+				if w:IsA("Weld") and w.Part0 and w.Part1 then
+					w.Part1.CFrame = w.Part0.CFrame * w.C0
+				end
+			end
+		end
+	end
+end
+
+-- Tu personaje como está ahora mismo: con su arma en la mano y su equipo. Con `jefe`, probándose el de ese jefe: da vueltas para que se vea
+-- también la capa. nil si todavía no hay personaje.
 -- `pies`: a cuántos puntos de la orilla de abajo quedan sus suelas (ahí va el pedestal).
-function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, pies: number): Vista?
+function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, pies: number, jefe: string?): Vista?
 	local c = yo.Character
 	local raiz = c and c:FindFirstChild("HumanoidRootPart")
 	if not c or not raiz or not raiz:IsA("BasePart") then
@@ -158,6 +187,9 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 	c.Archivable = antes
 	if not copia then
 		return nil
+	end
+	if jefe then
+		probar(copia, jefe)
 	end
 	limpiar(copia)
 	-- se mide el cuerpo con su equipo (lo que queda junto a su centro), sin lo que lleva en la mano
@@ -173,14 +205,15 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 		end
 	end
 	medir(copia)
-	local centro, lejos = encuadre(cuerpo, w, h, 1.15)
+	local centro, lejos = encuadre(cuerpo, w, h, if jefe then 1 else 1.15)
 	if not centro then
 		copia:Destroy()
 		return nil
 	end
-	-- De frente: la cámara empieza delante de él, un poco de lado.
-	local mira = raiz.CFrame.LookVector
-	local frente = math.deg(math.atan2(mira.X, mira.Z)) + 38 -- de tres cuartos
+	-- De frente: la cámara empieza delante de él, un poco de lado. Para probarse algo cuenta hacia dónde da su pecho: en guardia va de lado.
+	local pecho = if jefe then copia:FindFirstChild("UpperTorso") or copia:FindFirstChild("Torso") else nil
+	local mira = (if pecho and pecho:IsA("BasePart") then pecho else raiz).CFrame.LookVector
+	local frente = math.deg(math.atan2(mira.X, mira.Z)) + (if jefe then 20 else 38) -- de tres cuartos
 	-- lo que lleva en la mano también cabe a lo ancho, sin que por un arma enorme se vea chiquito: se mide cuánto se sale visto desde ahí
 	local a = math.rad(frente)
 	local lado = Vector3.new(math.cos(a), 0, -math.sin(a))
@@ -204,16 +237,17 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 		local k = baja * math.sqrt(lejos * lejos + alto * alto) / (math.cos(inclina) - baja * math.sin(inclina))
 		centro = Vector3.new(centro.X, suelo + k, centro.Z)
 	end
-	return montar(l, padre, x, y, w, h, copia, centro, lejos, alto, frente)
+	return montar(l, padre, x, y, w, h, copia, centro, lejos, alto, frente, if jefe then 28 else nil)
 end
 
--- Un arma (o lo que forma un poder) sola, flotando. nil si su modelo todavía no llega: quien llama enseña su icono.
-function Vista3D.reliquia(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, familia: string, rareza: number, despierta: number): Vista?
+-- Un arma (o lo que forma un poder) sola, flotando. nil si su modelo todavía no llega: quien llama enseña su icono. `inclina`: cuántos
+-- grados se ladea.
+function Vista3D.reliquia(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, familia: string, rareza: number, despierta: number, inclina: number?): Vista?
 	local base = Instance.new("Part")
 	base.Name = "Base"
 	base.Anchored, base.Transparency = true, 1
 	base.Size = Vector3.one * 0.2
-	base.CFrame = CFrame.Angles(0, 0, math.rad(20)) * CFrame.Angles(0, math.rad(90), 0) -- de perfil (el filo va a lo largo de Z), con la punta un poco hacia arriba
+	base.CFrame = CFrame.Angles(0, 0, math.rad(inclina or 20)) * CFrame.Angles(0, math.rad(90), 0) -- de perfil: el filo va a lo largo de Z
 	local ok, m = pcall(Modelos.reliquia, base, CFrame.new(), familia, rareza, despierta, nil)
 	if not ok or not m then
 		base:Destroy()

@@ -13,6 +13,7 @@ local Aldea = require(ReplicatedStorage.Compartido.Aldea)
 local Config = require(ReplicatedStorage.Compartido.Config)
 local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
 local Canciones = require(ReplicatedStorage.Compartido.Canciones)
+local Ventas = require(ReplicatedStorage.Compartido.Ventas)
 local Fichas = require(script.Parent.Fichas)
 
 local Plantillas = {}
@@ -258,6 +259,7 @@ end
 function Plantillas.iniciar()
 	Imagenes.anotar(numeros("Imagenes"))
 	Canciones.anotar(numeros("Canciones"))
+	Ventas.anotar(numeros("Ventas"))
 	local texturas = Instance.new("Folder") -- las del mapa y los modelos: el testigo de cada aparato avisa si le llegaron
 	texturas.Name = "Texturas"
 	for material, id in numeros("Texturas") do

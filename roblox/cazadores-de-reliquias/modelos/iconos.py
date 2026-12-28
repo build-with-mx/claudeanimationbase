@@ -1356,6 +1356,78 @@ def _(L):
     L.p(mueve(g, 1, 1), 'oro', 0)
     L.p(g, 'oro', 3)
 
+# los tres paquetes de monedas de la tienda: unas cuantas, una vasija llena y un tesoro con corona
+def moneda(L, cx, cy, r):
+    """de frente, con su canto y un cuadrito en medio (centro entero y radio en .5: así sale redonda)"""
+    m = elip(cx, cy, r)
+    L.p(m, 'oro', 1, cont=True)
+    L.p(m & ~mueve(m, -1, -1), 'oro', 0)
+    L.p(m & ~mueve(m, 1, 1), 'oro', 3)
+    d = elip(cx, cy, r - 2)
+    L.p(d, 'oro', 2)
+    L.p(d & ~mueve(d, 1, 1), 'oro', 0)
+    L.p(rect(cx - 1, cy - 1, cx + 1, cy + 1), 'oro', 3)
+    L.p(rect(cx, cy, cx + 1, cy + 1), 'oro', 1)
+
+def acostada(L, x, y, w=9):
+    """una moneda acostada, vista un poco desde arriba: (x, y) es su esquina de arriba a la izquierda"""
+    L.p(rect(x + 1, y, x + w - 2, y + 3) | rect(x, y + 1, x + w - 1, y + 2), 'oro', 1, cont=True)
+    L.p(rect(x + 1, y, x + w - 2, y) | rect(x, y + 1, x + w - 1, y + 1), 'oro', 2)
+    L.p(rect(x + 2, y, x + w // 2, y), 'oro', 3)
+    L.p(rect(x + 1, y + 3, x + w - 2, y + 3), 'oro', 0)
+
+def gemita(L, x, y, mat):
+    """gema tallada de 7 x 6"""
+    m = poli((x + 1, y), (x + 5, y), (x + 6, y + 2), (x + 3, y + 5), (x, y + 2))
+    L.p(m, mat, 1, cont=True)
+    L.p(m & rect(x, y, x + 2, y + 2), mat, 2)
+    L.p(m & rect(x + 5, y + 1, x + 6, y + 5), mat, 0)
+    L.px([(x + 2, y + 1)], mat, 3)
+
+@icono('Monedas1')
+def _(L):
+    for k in range(3):
+        acostada(L, 3, 24 - 4 * k, 11)
+    for k in range(4):
+        acostada(L, 13 + k % 2, 21 - 4 * k, 11)
+    acostada(L, 10, 25, 11)
+    moneda(L, 22, 21, 6.5)
+
+@icono('Monedas2')
+def _(L):
+    for x, y in ((12, 2), (8, 5), (15, 5), (12, 7)):                     # lo que asoma
+        acostada(L, x, y, 9)
+    cuerpo = elip(15.5, 20.5, 12.6, 8.4) & rect(0, 13, 31, 27) | rect(10, 26, 21, 28)
+    L.p(rect(10, 11, 21, 15), 'cobre', 1, cont=True)                     # el cuello
+    L.p(cuerpo, 'cobre', 1, cont=True)
+    L.p(cuerpo & ~mueve(cuerpo, 2, 1), 'cobre', 2)
+    L.p(cuerpo & ~mueve(cuerpo, -3, -1), 'cobre', 0)
+    L.p(rect(8, 9, 23, 11), 'cobre', 'b', cont=True)                     # la boca
+    L.p(rect(9, 9, 16, 9), 'cobre', 3)
+    franja = cuerpo & rect(0, 18, 31, 22)
+    L.p(franja, 'bronce', 1)
+    L.p(cuerpo & (rect(0, 18, 31, 18) | rect(0, 22, 31, 22)), 'bronce', 0)
+    for x in range(4, 28, 4):                                            # escalones
+        L.p((rect(x, 20, x + 1, 21) | rect(x + 1, 19, x + 2, 20)) & franja, 'bronce', 3)
+    L.p(rect(8, 15, 11, 16), 'cobre', 3)
+    moneda(L, 25, 25, 4.5)
+    acostada(L, 2, 25, 8)
+
+@icono('Monedas3')
+def _(L):
+    corona = poli((9, 11), (8, 4), (12, 7.5), (15.5, 2), (19, 7.5), (23, 4), (22, 11))
+    L.p(corona, 'oro', 'b')
+    L.p(rect(9, 9, 22, 11), 'oro', 1, cont=True)
+    L.p(rect(9, 9, 22, 9), 'oro', 3)
+    L.p(rect(14, 9, 17, 10), 'rojo', 1); L.px([(14, 9), (15, 9)], 'rojo', 3)
+    L.px([(11, 10), (20, 10)], 'turq', 2)
+    for y, xs in ((12, (7, 15)), (15, (4, 11, 18)), (18, (3, 9, 16, 20)), (21, (2, 8, 14, 21)), (25, (2, 9, 13, 21))):
+        for x in xs:
+            acostada(L, x, y, 9)
+    gemita(L, 5, 17, 'rojo')
+    moneda(L, 21, 21, 6.5)
+    gemita(L, 9, 23, 'turq')
+
 @icono('Esencia')            # gema alargada de jefe
 def _(L):
     m = poli((15.5, 2), (22, 9), (22, 22), (15.5, 29), (9, 22), (9, 9))

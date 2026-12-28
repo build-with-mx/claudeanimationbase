@@ -1152,6 +1152,13 @@ function Modelos.cuerpo(personaje: Model): string
 	return s
 end
 
+-- Los accesorios del avatar que se esconden bajo cada pieza, para que no se encimen.
+Modelos.TAPA = {
+	cabeza = { Enum.AccessoryType.Hat, Enum.AccessoryType.Hair },
+	hombros = { Enum.AccessoryType.Shoulder, Enum.AccessoryType.Neck },
+	espalda = { Enum.AccessoryType.Back },
+} :: { [string]: { Enum.AccessoryType } }
+
 -- Pone una pieza de equipo en el personaje. nil si todavía no tiene cuerpo.
 function Modelos.equipo(personaje: Model, puesto: string, jefe: string): Puesto?
 	local torso = miembro(personaje, "UpperTorso", "Torso")

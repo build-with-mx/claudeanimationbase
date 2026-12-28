@@ -36,6 +36,7 @@ export type Estado = {
 	quieto: number, -- hasta cuándo no puede moverse ni atacar (ritual del altar, arma escondida)
 	sueltos: { [string]: number }, -- experiencia de reliquia que aún no llega a un punto entero
 	pases: { [string]: boolean }, -- exclusivos que sí compró
+	preguntas: { [string]: number }, -- cuántas veces se ha preguntado por cada uno (ver Pases)
 	avisadas: { [string]: boolean }, -- armas escondidas que ya sabe que puede sacar
 	ultimaPos: Vector3?,
 	sospechas: number,
@@ -210,6 +211,7 @@ local function publicar(e: Estado)
 	j:SetAttribute("ExpSubir", if p.nivel < Config.NivelMaximo then Config.expParaSubir(p.nivel) else 0)
 	j:SetAttribute("Puntos", p.puntos)
 	j:SetAttribute("Monedas", p.monedas)
+	j:SetAttribute("Compradas", p.compradas)
 	j:SetAttribute("Arma", clave(p, p.arma))
 	j:SetAttribute("Poder", clave(p, p.poder))
 	j:SetAttribute("CambioPoder", p.proximoCambio)
@@ -327,6 +329,22 @@ function Jugadores.darMonedas(j: Player, cantidad: number)
 		e.partida.monedas = math.max(0, e.partida.monedas + cantidad)
 		publicar(e)
 	end
+end
+-- Las monedas compradas con Robux van junto con las demás, pero se cuentan (`compradas`, nunca más que `monedas`): lo que sale al azar sólo se
+-- paga con las ganadas, y en la zona roja sólo se pierden de ésas. En todo lo demás se gastan primero las compradas.
+function Jugadores.ganadas(p: Datos.Partida): number
+	return p.monedas - p.compradas
+end
+function Jugadores.gastar(p: Datos.Partida, cuanto: number, deLasGanadas: boolean?)
+	p.monedas -= cuanto
+	if not deLasGanadas then
+		p.compradas = math.max(0, p.compradas - cuanto)
+	end
+end
+function Jugadores.abonar(p: Datos.Partida, cuanto: number) -- las que acaba de comprar
+	local cabe = math.min(cuanto, Datos.TOPE_MONEDAS - p.monedas)
+	p.monedas += cabe
+	p.compradas += cabe
 end
 -- Las de enemigos, jefes y cofres: ahí cuenta tu runa (no en las de vender ni en las de otro jugador).
 function Jugadores.ganarMonedas(j: Player, cantidad: number)
@@ -559,7 +577,15 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	end
 end
 
--- Equipo de jefe: una pieza al azar de las que todavía no tienes. Si el puesto está vacío, te la pones.
+-- Una pieza de equipo es suya. Si no lleva nada en ese lugar, se la pone.
+function Jugadores.ponerPieza(p: Datos.Partida, puesto: string, jefe: string)
+	p.equipo[puesto .. "|" .. jefe] = true
+	if p.puesto[puesto] == "" then
+		p.puesto[puesto] = jefe
+	end
+end
+
+-- Equipo de jefe: una pieza al azar de las que todavía no tienes.
 function Jugadores.darEquipo(j: Player, jefe: string)
 	local e = estados[j]
 	if not e then
@@ -576,15 +602,11 @@ function Jugadores.darEquipo(j: Player, jefe: string)
 		return
 	end
 	local puesto = faltan[azar:NextInteger(1, #faltan)]
-	local id = puesto .. "|" .. jefe
-	p.equipo[id] = true
-	if p.puesto[puesto] == "" then
-		p.puesto[puesto] = jefe
-		Jugadores.ajustarVida(e)
-	end
+	Jugadores.ponerPieza(p, puesto, jefe)
+	Jugadores.ajustarVida(e)
 	publicar(e)
 	mandarInventario(e)
-	Remotos.Botin:FireClient(j, id, false, Config.Enemigos[jefe].nombre)
+	Remotos.Botin:FireClient(j, puesto .. "|" .. jefe, false, Config.Enemigos[jefe].nombre)
 end
 
 local function ponerObjetos(e: Estado, id: string, cuantos: number)
@@ -663,7 +685,8 @@ local function leFaltaEquipo(p: Datos.Partida, jefe: string): boolean
 	return false
 end
 
--- Un objeto al azar de los que todavía le caben. Con todos al tope, el precio de uno en monedas: nunca manos vacías.
+-- Un objeto al azar de los que todavía le caben. Con todos al tope, el precio de uno en monedas: nunca manos vacías. A quien compra con Robux
+-- le entran como compradas: si no, llenando los bolsillos con ésas sacaría monedas para los cofres al azar.
 local function darObjetoAlAzar(j: Player, p: Datos.Partida)
 	local caben = {}
 	for _, id in Config.OrdenObjetos do
@@ -675,7 +698,11 @@ local function darObjetoAlAzar(j: Player, p: Datos.Partida)
 		Jugadores.darConsumible(j, caben[azar:NextInteger(1, #caben)], 1)
 	else
 		local precio = Config.Objetos[Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)]].precio
-		p.monedas += precio
+		if #p.compras > 0 then
+			Jugadores.abonar(p, precio)
+		else
+			p.monedas += precio
+		end
 		Jugadores.aviso(j, `🎒 Ya no te caben objetos: +{precio} monedas`)
 	end
 end
@@ -765,8 +792,8 @@ local function derrotaPvP(e: Estado)
 		return
 	end
 	suyas[id] = os.clock()
-	local botin = math.min(Config.PvP.TopeMonedas, math.floor(e.partida.monedas * Config.PvP.PierdeMonedas))
-	e.partida.monedas -= botin
+	local botin = math.min(Config.PvP.TopeMonedas, math.floor(Jugadores.ganadas(e.partida) * Config.PvP.PierdeMonedas))
+	Jugadores.gastar(e.partida, botin, true)
 	publicar(e)
 	g.partida.victorias += 1
 	g.partida.monedas += botin
@@ -975,7 +1002,7 @@ local function alEntrar(j: Player)
 	})
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "", pocas = false,
-		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, avisadas = {},
+		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, preguntas = {}, avisadas = {},
 		ultimaPos = nil, sospechas = 0, margen = MARGEN, huellas = {}, pisa = 0, viajes = 0, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
 	} :: Estado

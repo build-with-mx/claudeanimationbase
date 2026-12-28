@@ -1,9 +1,10 @@
-"""Las imagenes publicas del juego: el icono, las portadas y las de los dos pases.
+"""Las imagenes publicas del juego: el icono, las portadas y los dibujos de los dos exclusivos.
 
-    python pases.py <carpeta de los dibujos> <carpeta de las fotos> <salida>
+    python pases.py <carpeta de las fotos> <salida>
 
-- Los pases (512 x 512) se arman aqui con los dibujos del propio juego, en un lienzo de 64 x 64 puntos ampliado x8.
 - El icono y las portadas son fotos de la vista pruebas/vistas/portada.luau, tomadas con ESCALA=2; aqui solo se dejan a su medida.
+- Los dos exclusivos se arman con los dibujos del propio juego, en un lienzo de 64 x 64 puntos. Los guarda ventas.py, junto con lo demas que se
+  vende con Robux.
 """
 import sys
 from pathlib import Path
@@ -81,22 +82,6 @@ def pega(L, im, cx, cy, tenue=1.0, tinte=None):
                 L[y0 + j, x0 + i] = c
 
 
-def borde(L, claro, hondo):
-    """Marco de metal de tres puntos, con remaches en las esquinas."""
-    m = np.minimum.reduce([X, Y, N - 1 - X, N - 1 - Y])
-    L[m == 0] = TINTA
-    L[m == 1] = claro
-    L[m == 2] = TINTA
-    L[m == 3] = np.array(hondo)
-    for cx in (2, N - 3):
-        for cy in (2, N - 3):
-            d = np.maximum(np.abs(X - cx), np.abs(Y - cy))
-            L[d <= 3] = TINTA
-            L[d <= 2] = claro
-            L[d <= 1] = np.array(claro) * .62
-            L[d <= 0] = TINTA
-
-
 def silueta(m):
     g = m.copy()
     g[1:] |= m[:-1]; g[:-1] |= m[1:]; g[:, 1:] |= m[:, :-1]; g[:, :-1] |= m[:, 1:]
@@ -161,7 +146,6 @@ def katana_del_dragon(carpeta):
     katana(L, (7, 53), (59, 33), 7.0)
     colmillo = (dientes.min(axis=2) > 200) & (Y > 29) & (Y < 41)
     L[colmillo] = dientes[colmillo]
-    borde(L, (248, 203, 74), (24, 120, 104))
     return L
 
 
@@ -174,16 +158,11 @@ def poder_del_cosmos(carpeta):
         x, y = rng.integers(5, N - 5, 2)
         L[y, x] = [(255, 255, 255), (150, 200, 255), (236, 150, 255)][rng.integers(0, 3)]
     pega(L, solo_lo_grande(cuadro(carpeta, "EstCosmosPlaneta", 0)), 32, 31)
-    borde(L, (248, 203, 74), (110, 52, 196))
     return L
 
 
 if __name__ == "__main__":
-    dibujos, fotos, salida = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
-    for nombre, hacer in (("pase-katana-del-dragon", katana_del_dragon), ("pase-poder-del-cosmos", poder_del_cosmos)):
-        a = np.clip(hacer(dibujos), 0, 255).astype(np.uint8)
-        Image.fromarray(a).resize((512, 512), Image.NEAREST).save(salida / f"{nombre}.png", optimize=True)
-        print(nombre)
+    fotos, salida = Path(sys.argv[1]), Path(sys.argv[2])
     for escena in ("duelo", "guardian", "dragon", "leviatan"):
         for f in sorted(fotos.glob(f"*-{escena}.png"))[-1:]:
             im = Image.open(f).convert("RGB")

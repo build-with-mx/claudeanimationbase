@@ -45,6 +45,7 @@ local Musica = require(script.Parent:WaitForChild("Musica"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
 local Carga = require(script.Parent:WaitForChild("Carga"))
 local Vecinos = require(script.Parent:WaitForChild("Vecinos"))
+local Reporte = require(script.Parent:WaitForChild("Reporte"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -53,7 +54,7 @@ local function reloj(familia: string, i: number): string -- el golpe básico lle
 end
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
-local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999 }
+local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999, empezo = os.clock(), caidas = 0, mision = "" }
 -- …y cuánto le pesa a este aparato cada ataque y cada pelea con un jefe: los menos cuadros por segundo que hubo y el cuadro más largo.
 local peso: { [string]: { veces: number, menos: number, largo: number } } = {}
 local mide = { que = "", hasta = 0, cuadros = 0, largo = 0, desde = os.clock() }
@@ -87,6 +88,24 @@ local function miCuerpo(): (Model?, BasePart?, Humanoid?)
 	end
 	return nil, nil, nil
 end
+-- El testigo también dice por dónde va: cuánto tardó en llegar a cada misión, con qué nivel, y dónde cae. Así se ve dónde se atora quien empieza.
+local function porDonde(que: string)
+	local c = yo.Character
+	local p = if c then c:GetPivot().Position else Vector3.zero
+	warn(
+		`[Testigo] {que} a los {math.floor(os.clock() - testigo.empezo)} s: nivel {Interfaz.num("Nivel")}, {testigo.caidas} caídas, `
+			.. `en ({math.floor(p.X)}, {math.floor(p.Z)}), misión «{testigo.mision}»`
+	)
+end
+local function cambioMision()
+	local m = string.gsub(Interfaz.txt("Mision"), " %(%d+/%d+%)$", "") -- sin la cuenta de cuántos lleva
+	if m ~= "" and m ~= testigo.mision then
+		testigo.mision = m
+		porDonde("misión nueva")
+	end
+end
+yo:GetAttributeChangedSignal("Mision"):Connect(cambioMision)
+cambioMision()
 
 -- ===== Mover el propio personaje (esquivas, embestidas y empujones) =====
 local function sinImpulso(r: BasePart) -- corta el empujón que traiga
@@ -1348,6 +1367,8 @@ local RECIBIR: { [string]: (any) -> () } = {
 				end
 			end
 			vencidoPor = nil
+			testigo.caidas += 1
+			porDonde("cayó")
 			Cine.derrota()
 			Musica.tonada("Caida")
 			task.delay(0.12, function() -- si fue otro jugador, su nombre llega enseguida
@@ -1842,7 +1863,7 @@ local function avisarCortina(clave: string, cada: number, texto: string, tipo: s
 	end
 end
 Cortina.alTopar = function(tipo: string)
-	avisarCortina("topar", 5, `La cortina no te deja salir: ¡vence a {Config.Enemigos[tipo].nombre}!`, "mal")
+	avisarCortina("topar", 5, `La cortina no te deja salir: ¡vence {Config.alJefe(tipo)}!`, "mal")
 end
 Cortina.alLlegar = function(tipo: string)
 	local info = Config.Enemigos[tipo]
@@ -1870,6 +1891,48 @@ local zonaActual, climaActual = "", ""
 local zonas = { Config.Pueblo, Config.ZonaRoja }
 table.move(Config.Arenas, 1, #Config.Arenas, 3, zonas)
 table.insert(zonas, Config.Ruinas)
+
+-- Lo que se anota cuando alguien avisa de una falla (menú → Ajustes): dónde está, qué trae, quién anda cerca, qué acaba de pasar y cómo va su
+-- aparato. De los demás jugadores, sólo a qué distancia están.
+function Reporte.contexto(): { string }
+	local c, cam = yo.Character, workspace.CurrentCamera
+	local h = if c then c:FindFirstChildOfClass("Humanoid") else nil
+	local pos = if c then c:GetPivot().Position else Vector3.zero
+	local function punto(p: Vector3): string
+		return `({math.floor(p.X)}, {math.floor(p.Y)}, {math.floor(p.Z)})`
+	end
+	local cerca: { string } = {}
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	for _, e in if enemigos then enemigos:GetChildren() else {} do
+		local d = if e:IsA("BasePart") then (e.Position - pos).Magnitude else 1e9
+		if d < 90 and #cerca < 10 then
+			table.insert(cerca, `{e.Name} a {math.floor(d)} con {e:GetAttribute("Vida")} de {e:GetAttribute("VidaMax")}`)
+		end
+	end
+	for _, j in Players:GetPlayers() do
+		local suyo = j.Character
+		local d = if j ~= yo and suyo then (suyo:GetPivot().Position - pos).Magnitude else 1e9
+		if d < 90 and #cerca < 16 then
+			table.insert(cerca, `un jugador a {math.floor(d)}`)
+		end
+	end
+	local antes: { string } = {}
+	for _, x in pasos do
+		table.insert(antes, `{x.que} hace {string.format("%.1f", os.clock() - x.cuando)}`)
+	end
+	local v = if cam then cam.ViewportSize else Vector2.zero
+	return {
+		`a los {math.floor(os.clock() - testigo.empezo)} s en {zonaActual} ({climaActual}) {punto(pos)}, cámara {if cam then punto(cam.CFrame.Position) else "?"}, nivel {Interfaz.num("Nivel")}, `
+			.. `{testigo.caidas} caídas, misión «{testigo.mision}», prueba «{Interfaz.txt("Prueba")}»`,
+		`trae {Interfaz.txt("Arma")} y {Interfaz.txt("Poder")}, en la mano {Interfaz.enMano()}, vida {if h then math.floor(h.Health) else "?"} de {if h then math.floor(h.MaxHealth) else "?"}, `
+			.. `energía {math.floor(Interfaz.num("Energia"))}, camina {if h then math.floor(h.WalkSpeed) else "?"}, escena {Cine.dirigiendo()}`,
+		`cerca: {if #cerca == 0 then "nadie" else table.concat(cerca, ", ")}`,
+		`acaba de pasar: {if #antes == 0 then "nada" else table.concat(antes, " · ")}`,
+		`{UserInputService.PreferredInput.Name}, pantalla {math.floor(v.X)}x{math.floor(v.Y)}, letra {GuiService.PreferredTextSize.Name}, {math.round(mide.cuadros / math.max(os.clock() - mide.desde, 0.02))} cuadros, `
+			.. `{Stats.SceneDrawcallCount} dibujos, {Stats.InstanceCount} cosas, {Carga.cuenta()}`,
+	}
+end
+
 local function mirarAlrededor()
 	local _, r = miCuerpo()
 	local pos = if r then r.Position else nil

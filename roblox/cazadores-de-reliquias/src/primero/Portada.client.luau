@@ -40,6 +40,7 @@ local CONSEJOS = {
 	"En la zona roja hay otros cazadores: ahí sí se pelea entre jugadores.",
 	"Hay tres armas clavadas en las ruinas, esperando a alguien digno.",
 	"Cada jefe guarda una runa que nadie más suelta.",
+	"El juego está en beta: si algo falla, dilo en ese momento en menú → Ajustes.",
 }
 
 local yo = Players.LocalPlayer

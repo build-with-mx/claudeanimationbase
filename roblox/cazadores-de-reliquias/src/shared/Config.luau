@@ -372,6 +372,11 @@ function Config.sello(j: Player, jefe: string): boolean
 	local vez, prueba = j:GetAttribute("Vencido" .. jefe), j:GetAttribute("Prueba")
 	return type(vez) == "number" and vez > 0 or prueba == "todo" or prueba == "libre"
 end
+-- Para decir «vence al Guardián de Piedra», «vence a Alba, la Espada Viviente», «vence al Dios Olvidado».
+function Config.alJefe(jefe: string): string
+	local nombre = Config.Enemigos[jefe].nombre
+	return if jefe == "JefeAlba" then "a " .. nombre else "al " .. string.gsub(nombre, "^El ", "")
+end
 
 Config.Jefe = {
 	VidaPorJugadorExtra = 0.6,
@@ -578,12 +583,9 @@ Config.Equipo = {
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
 
 -- Exclusivos con Robux (pases de juego). No son más fuertes: su rareza iguala a tu mejor arma (o tu mejor poder)
--- ganada jugando y empiezan en nivel 1. El id se copia del Creator Dashboard; con 0 sale «Próximamente».
+-- ganada jugando y empiezan en nivel 1. Lo que cuestan, junto con lo demás que se vende, está en Ventas.
 Config.OrdenPases = { "Dragon", "Cosmos" }
-Config.Pases = {
-	Dragon = { id = 0 },
-	Cosmos = { id = 0 },
-} :: { [string]: { id: number } }
+Config.Pases = { Dragon = true, Cosmos = true } :: { [string]: boolean }
 
 -- Sonido que se oye cuando vences a otro jugador (lo elige cada quien). Todos son de Pro Sound Effects,
 -- con licencia para cualquier juego de Roblox. Para agregar uno tuyo basta otra línea con su id.

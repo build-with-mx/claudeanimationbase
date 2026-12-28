@@ -84,4 +84,15 @@ revisar("El cofre no se abre dos veces seguidas", e.partida.monedas == antes)
 revisar("Usando los dos llegan a nivel 4", pelear(normal, 600, function() return mision() == "jefe" end), `{math.floor(M.tiempo() / 60)} min, {niveles()}`)
 pelear(normal, 1500, function() if e.partida.puntos > 0 then repartir() end return e.partida.nivel >= 7 end)
 revisar("Llega a nivel 7", e.partida.nivel >= 7, `{math.floor(M.tiempo() / 60)} min, {muertes} muertes, {e.partida.monedas} monedas, {niveles()}`)
+-- El testigo de la beta: una línea por misión y otra por caída, sin el nombre de nadie
+local nuevas, repetida, cayo, vistas = 0, false, 0, {}
+for _, x in M.avisos do
+	if string.find(x, "[Testigo] misión nueva", 1, true) then
+		nuevas += 1
+		repetida = repetida or vistas[string.match(x, "«.*»")] ~= nil
+		vistas[string.match(x, "«.*»")] = true
+	elseif string.find(x, "[Testigo] cayó", 1, true) then cayo += 1 end
+	if string.find(x, "Robo", 1, true) then repetida = true end
+end
+revisar("El registro dice por dónde va: una línea por misión y una por caída", nuevas == e.partida.mision and not repetida and cayo == muertes, `{nuevas} de {e.partida.mision} misiones, {cayo} de {muertes} caídas`)
 fin()

@@ -507,7 +507,7 @@ local function pantallas(ancho, alto, entrada)
 		{ "heroe" }, { "heroe-arma", "Casilla_arma" }, { "heroe-equipo", "Casilla_cabeza" }, { "heroe-runa", "Casilla_runa1" },
 		{ "reliquias", "Reliquias" }, { "reliquias-ataque", "Ataque2" }, { "reliquias-poder", "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "reliquias-falta", "Seccion_arma", "Tarjeta_Martillo" },
 		{ "jefes", "Jefes" }, { "jefes-otro", "Tarjeta_JefeFaraon" }, { "jefes-cofres", "Tarjeta_Cofres" },
-		{ "mapa", "Mapa" }, { "mapa-jefe", "Lugar_JefeFaraon" }, { "secretos", "Seccion_secretos" }, { "tienda", "Tienda" }, { "tienda-objeto", "Ver_Amuleto" }, { "guia", "Guia" }, { "ajustes", "Ajustes" }, { "ayuda", "Heroe", "Ayuda" },
+		{ "mapa", "Mapa" }, { "mapa-jefe", "Lugar_JefeFaraon" }, { "secretos", "Seccion_secretos" }, { "tienda", "Tienda" }, { "tienda-monedas", "Seccion_monedas" }, { "tienda-equipo", "Seccion_equipo" }, { "tienda-exclusivos", "Seccion_exclusivos" }, { "guia", "Guia" }, { "ajustes", "Ajustes" }, { "ayuda", "Heroe", "Ayuda" },
 	} do
 		for i = 2, #paso do
 			if not M.tocarNombre(j, paso[i]) then print("FALLA  no hay botón " .. paso[i]) end

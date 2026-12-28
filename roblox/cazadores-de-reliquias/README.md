@@ -276,7 +276,7 @@ Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes
 | **Reliquias** | Dividida en dos secciones que nunca se mezclan: **ARMAS** y **PODERES**, con un botón grande cada una. Cada tarjeta abre su ficha: sus 4 ataques con el «antes » después» de despertarlos, su gema (el camino de sus 9 pasos, su don y su forma final) y un solo botón: Equipar, Unir (en el altar), Despertar o Evolucionar (en la forja) |
 | **Jefes** | El álbum: cada jefe con su nivel, su runa, lo que suelta **con tu probabilidad de hoy** y su equipo; la última tarjeta son las tablas de los cofres |
 | **Mapa** | Dos mitades: **MUNDO**, el mundo pintado, con dónde estás, qué jefe vive en cada lugar y de qué nivel es cada sitio (verde, a tu medida; amarillo, te va a costar; rojo, peligroso), la ficha del que toques y su botón «GUÍAME»; y **SECRETOS**, las pistas de las armas escondidas y lo que piden. En el mapa no salen los cofres ni los lugares secretos |
-| **Tienda** | Objetos por monedas y los exclusivos. El cofre que compras se abre ahí mismo: tiembla, se abre y sale tu reliquia con su categoría (un toque lo adelanta). No ofrece «otro» a propósito |
+| **Tienda** | Cuatro partes: **OBJETOS** (se pagan con monedas, dentro del refugio), y lo que se compra con Robux: **MONEDAS**, **EQUIPO** (te ves con el conjunto de cada jefe puesto antes de decidir) y **EXCLUSIVOS**. El cofre que compras se abre ahí mismo: tiembla, se abre y sale tu reliquia con su categoría (un toque lo adelanta). No ofrece «otro» a propósito |
 
 Los textos largos de ayuda salen con el botón «?» de cada pestaña. El código está en `src/client/Menu/` (un archivo por pestaña; `Kit.luau` son las piezas:
 losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py` (el del mapa, `modelos/mapa.py`). La forja abre la sección de Armas en la tuya y el altar la de Poderes en el tuyo.
@@ -435,21 +435,27 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 - La partida de cada persona la abre un servidor a la vez. Si no se puede abrir (está en otro servidor o los datos de Roblox fallan), el juego le pide volver en unos minutos en vez de dejarla jugar en blanco y perder lo que haga.
 - **Actualizar con gente adentro**: los servidores que se quedaron en la versión anterior avisan arriba en la pantalla cuánto falta (al publicar, al minuto y a los 15 segundos), guardan a todos y Roblox los lleva juntos a uno nuevo. Mientras eso pasa, un servidor viejo no abre una partida que ya guardó uno nuevo, porque la recortaría: le pide a esa persona volver a entrar (`src/server/Actualiza.luau`, `Datos.luau`; lo prueban `pruebas/actualiza.luau` y `pruebas/datos.luau`).
 - El número de versión sale en Menú → Ajustes: pídeselo a quien te reporte un error.
+- **Avisar de una falla** (Menú → Ajustes, mientras dure la beta): con un toque queda anotado en el registro de Roblox qué estaba pasando en ese aparato —dónde estaba, qué traía, quién andaba cerca, lo último que pasó, memoria y cuadros por segundo—, sin el nombre de nadie. `nube.py partidas` lo enseña primero. Lo junta `Reporte.contexto`, en `src/client/Cliente.client.luau`.
 
-## Exclusivos con Robux
+## Lo que se vende con Robux
 
-La Katana del Dragón y el poder del Cosmos se venden como **pases**: se pagan una vez y son para siempre. No dan ventaja: van en el paso de tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y piden los mismos niveles que las demás. En Studio se pueden probar gratis. Mientras no tengan número, en el juego publicado dicen «Próximamente».
+Nada de esto hace falta para avanzar ni da ventaja sobre otra persona. Está en el menú → Tienda, y la lista completa, con sus textos y precios, en `src/shared/Ventas.luau`:
 
-Para venderlos:
+| Qué | Precio | Cómo funciona |
+|---|---|---|
+| **Monedas**: 1,500, 5,000 o 12,000 | 49, 149 y 299 Robux | Para la forja, el altar y los objetos. Se cuentan aparte de las ganadas jugando: se gastan primero, no pagan cofres al azar y no se pierden en la zona roja. No compran el camino de nadie: las mejoras piden además nivel de la reliquia (sólo usándola) y esencias (sólo de jefes) |
+| **Equipo de un jefe**: 27 piezas | 39 (Guardián, Alba, Faraón), 59 (Autómata, Guerra, Fénix) y 79 (Leviatán, Dragón, Dios) | Sólo de los jefes que ya venciste y sólo lo que te falte. Son las mismas piezas que él suelta, y todas las de un mismo lugar dan lo mismo |
+| **Exclusivos**: Katana del Dragón y Reliquia del Cosmos | 299 Robux cada uno | Son pases: se pagan una vez y son para siempre. Van en la categoría de tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y piden los mismos niveles que las demás |
 
-1. Publica el juego en Roblox.
-2. Entra a [create.roblox.com](https://create.roblox.com/dashboard/creations), elige el juego → **Monetización** → **Pases** → **Crear pase**. Haz dos, con las imágenes de la carpeta `imagenes/`; el precio lo eliges tú:
-   - `pase-katana-del-dragon.png` — **Katana del Dragón**: «Arma exclusiva con 4 ataques propios. No da ventaja: empieza en nivel 1 y sube junto con tu mejor arma ganada jugando.»
-   - `pase-poder-del-cosmos.png` — **Poder del Cosmos**: «Poder exclusivo con 4 ataques propios. No da ventaja: empieza en nivel 1 y sube junto con tu mejor poder ganado jugando.»
-3. En la lista de pases, toca **⋯** sobre cada uno → **Copy Asset ID / Copiar ID del recurso**.
-4. Escribe los dos números en `Config.Pases` (`src/shared/Config.luau`) y vuelve a generar el `.rbxlx`.
+**Nunca se vende**: cofres, runas, esencias, niveles, armas escondidas ni las armas y poderes de los jefes. Los cofres al azar sólo se pagan con monedas ganadas jugando: así nada que salga al azar cuesta Robux.
 
-Los cofres y las esencias nunca se venden por Robux.
+**Darlo de alta en Roblox.** `python3 herramientas/tienda.py crear roblox/cazadores-de-reliquias` crea lo que falte, con los dibujos de `imagenes/ventas/`, y después `nube.py publicar` le pone sus números al juego. Se puede repetir: nunca crea dos veces lo mismo. Mientras algo no tenga número, en el juego publicado dice «Próximamente» y en Studio se prueba gratis.
+
+**Cambiar un precio** no necesita publicar: [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Monetización / Monetization** → **Productos / Developer Products** o **Pases / Passes**. El juego enseña siempre el que diga Roblox. Lo que saques de la venta dice «No disponible». El precio según el país (más barato donde el dinero rinde menos, nunca más caro) está apagado; se activa en **Monetización → Managed Pricing**, y el juego ya lo enseñaría bien.
+
+**Cobrar y entregar** (`src/server/Compras.luau`, prueba `pruebas/robux.luau`): Roblox le pasa un recibo al servidor; se entrega, se guarda la partida con el número del recibo y sólo entonces se le contesta que sí. Si algo falla en medio (se cae el servidor, no se puede guardar, la persona se sale), el recibo sigue abierto y se entrega la próxima vez, sin dar ni cobrar dos veces. Si alguien paga una pieza que consiguió mientras tanto, recibe monedas por lo que gastó. Los pases no traen recibo: se le pregunta a Roblox si son de esa persona, y si no contesta se sigue preguntando (`src/server/Pases.luau`).
+
+**Ojo**: las compras cobran Robux de verdad también en la beta. En Studio se simulan.
 
 ## Publicarlo
 
@@ -499,7 +505,8 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/server/EscenarioRefugio.luau`, `Practica.luau` | Las casas, el mercado, las estelas y todo lo que choca en el refugio; los muñecos del patio y su cuenta |
 | `src/client/Vecinos.luau`, `Charlas.luau` | Los vecinos: sus oficios, cuándo voltean a verte y qué te dicen |
 | `src/client/Vecindario.luau`, `Practicas.luau` | El piso, el pasto, los animales y lo sembrado; cómo se mecen los muñecos y qué enseña su tablero |
-| `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau`, `Pases.luau` | Forja, altar, tienda, cofres, armas escondidas, viajes a los lugares lejanos y exclusivos |
+| `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau` | Forja, altar, tienda, cofres, armas escondidas y viajes a los lugares lejanos |
+| `src/shared/Ventas.luau`, `src/server/Compras.luau`, `src/server/Pases.luau` | Lo que se vende con Robux, sus recibos y los exclusivos |
 | `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo para quien hizo el juego) y su partida con todo al máximo |
 | `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan |
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
@@ -549,6 +556,7 @@ Y en Roblox de verdad, con la llave guardada en el entorno de Claude (la primera
 python3 herramientas/nube.py publicar roblox/cazadores-de-reliquias   # la guarda sin publicar, la prueba en un servidor real y sólo si pasa la publica; los servidores viejos avisan y se reinician 5 minutos después
 python3 herramientas/nube.py regresar roblox/cazadores-de-reliquias   # vuelve a publicar la versión que estaba antes de la última
 python3 herramientas/pagina.py ver|cambiar roblox/cazadores-de-reliquias   # nombre, descripción, icono y portadas (pagina.json)
+python3 herramientas/tienda.py ver|crear roblox/cazadores-de-reliquias     # lo que se vende con Robux (src/shared/Ventas.luau)
 python3 herramientas/nube.py partidas roblox/cazadores-de-reliquias   # errores, cuadros por segundo y memoria de cada partida
 python3 herramientas/modelos.py roblox/cazadores-de-reliquias .herramientas/mallas [Tipo …]    # sube modelos propios (.glb) con su imagen agrandada y escribe sus medidas
 python3 herramientas/texturas.py roblox/cazadores-de-reliquias .herramientas/baldosas [Slate …]  # sube las texturas del mapa
@@ -559,7 +567,7 @@ python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/mu
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, y que desde el refugio se llega caminando a cada lugar del mapa.
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, que todo lo que se vende con Robux existe en Roblox, y que desde el refugio se llega caminando a cada lugar del mapa.
 
 ### A prueba de trampas y de fallas
 
@@ -573,6 +581,6 @@ Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asisten
 - **Fallas**: si algo se descompone con un jugador, un enemigo, un proyectil o un efecto, los demás siguen como si nada (`src/shared/Firme.luau`). Lo prueba `pruebas/firme.luau`, que los rompe a propósito.
 - **Horas prendido**: `pruebas/aguante.luau` repite lo mismo muchas veces, con gente que entra y sale, y cuenta lo que queda vivo: un servidor viejo no debe juntar basura.
 
-El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compra de pases y rendimiento).
+El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compras con Robux y rendimiento).
 
 Música: propia, tocada con FluidSynth y los sonidos de FluidR3 GM (los dos con licencia MIT). Sonidos, y las canciones que suplen a una que no haya cargado: subidos por las cuentas oficiales de Roblox, APM Music y Pro Sound Effects, gratuitos dentro de Roblox.

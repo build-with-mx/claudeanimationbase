@@ -145,6 +145,7 @@ end
 export type Ctx = {
 	padre: Frame, -- dónde pinta
 	w: number, h: number, -- lo que mide, en puntos de diseño
+	sube: number, -- lo que puede asomarse un botón sobre la orilla de arriba sin encimarse a los de la cabecera
 	l: Limpia, -- se tira al cambiar de pestaña o cerrar
 	dato: any?, -- con qué la abrieron (por ejemplo, qué reliquia enseñar)
 	ir: (pestana: string, dato: any?) -> (),
@@ -296,21 +297,23 @@ end
 local function alinear(l: TextLabel, donde: string?)
 	l.TextXAlignment = if donde == "der" then Enum.TextXAlignment.Right elseif donde == "centro" then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 end
-function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number, h: number, color: Color3?, donde: string?): TextLabel
+-- `lado`: puntos por letra, si no son 16 (24 también sale nítida).
+function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number, h: number, color: Color3?, donde: string?, lado: number?): TextLabel
+	local z = lado or 16
 	local function hacer(dy: number, c: Color3, nombre: string): TextLabel
 		local l = Instance.new("TextLabel")
 		l.Name = nombre
 		l.BackgroundTransparency = 1
 		l.Font = Enum.Font.Arcade
-		Letra.fija(l, px(28))
+		Letra.fija(l, px(z * 1.75))
 		l.TextColor3 = c
 		l.Text = t
 		alinear(l, donde)
-		lugar(l, x, y + dy + (h - 16) / 2 - 9, w, 28)
+		lugar(l, x, y + dy + (h - z) / 2 - z * 9 / 16, w, z * 1.75)
 		l.Parent = padre
 		return l
 	end
-	local sombra = hacer(2, Kit.TINTA, "Sombra")
+	local sombra = hacer(z / 8, Kit.TINTA, "Sombra")
 	local l = hacer(0, color or Kit.BLANCO, "Letra")
 	l:GetPropertyChangedSignal("Text"):Connect(function() -- la sombra dice lo mismo
 		sombra.Text = l.Text

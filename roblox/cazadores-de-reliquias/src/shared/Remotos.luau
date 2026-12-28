@@ -39,7 +39,8 @@ return {
 	Evolucionar = evento("Evolucionar"), -- familia: la sube un paso en la forja
 	SubirAtributo = evento("SubirAtributo"), -- nombre
 	Comprar = evento("Comprar"), -- "CofreComun" | "ReiniciarPuntos" | nombre de un objeto
-	ComprarPase = evento("ComprarPase"), -- familia exclusiva
+	ComprarPase = evento("ComprarPase"), -- familia exclusiva (con Robux, una vez)
+	ComprarProducto = evento("ComprarProducto"), -- monedas o una pieza de jefe con Robux: su clave en Ventas
 	Ponerse = evento("Ponerse"), -- puesto, jefe ("" = quitárselo)
 	Ajustar = evento("Ajustar"), -- ajuste, valor
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
