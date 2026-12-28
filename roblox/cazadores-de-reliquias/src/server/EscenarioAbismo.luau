@@ -111,6 +111,8 @@ local function pared()
 	for _, a in { 60, 120, 240, 300 } do -- el mar se mete por las juntas rotas
 		local cf = aro(a, MURO) * CFrame.new(-4, 0, -6.2)
 		Obra.traje("Cascada", cf, UNO, nil, function()
+			pieza("Roca", V(9.4, 3.2, 4.6), cf * CFrame.new(0, 1.6, -2.4), PIZARRA, M.Slate) -- al pie, y la que lleva el agua encima
+			pieza("Roca", V(7, 40, 2.6), cf * CFrame.new(0, 20, -1), PIZARRA, M.Slate)
 			local p = adorno(pieza("Cascada", V(8, 42, 2), cf * CFrame.new(0, 21, 1), AGUA, M.Neon))
 			p.CastShadow = false
 			lumbre(p, V(0, -12, -5), AGUA, 40, 1.8)
@@ -169,7 +171,12 @@ local function hundido()
 		end)
 	end
 	for _, d in { { 88, 63, 80 }, { 271, 62, 100 } } do
-		cosa("CostillasMar", d[1], d[2], d[3], V(17, 15, 6), HUESO, M.Limestone)
+		local p = aro(d[1], d[2]) * CFrame.Angles(0, rad(d[3]), 0)
+		Obra.traje("CostillasMar", p, UNO, nil, function() -- sólo chocan sus puntas: por en medio se pasa corriendo
+			for _, c in { { -7.3, 3.2 }, { -8.4, -0.2 }, { -9.3, -3.5 }, { 7.7, 3.2 }, { 8.8, -0.2 }, { 9.3, -3.5 } } do
+				pieza("CostillasMar", V(1.4, 11, 1.4), p * CFrame.new(c[1], 5.5, c[2]), HUESO, M.Limestone)
+			end
+		end)
 	end
 	for _, d in { { 46, 68, 20 }, { 131, 66, 120 }, { 226, 67, 200 }, { 317, 68, 310 }, { 153, 72, 60 } } do
 		cosa("CoralRojo", d[1], d[2], d[3], V(7, 9, 6), CORAL, M.Slate)

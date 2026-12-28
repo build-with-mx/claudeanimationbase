@@ -33,6 +33,7 @@ python todo.py                 # arma todo y lo deja en .herramientas/ (sin nomb
 python fotos_fenix.py          # retratos, en sal/
 python mueve.py Saqueador      # el enemigo caminando y atacando
 python choques.py              # ¿se choca donde se ve la piedra? (compara los bloques del servidor con lo esculpido)
+python hundidos.py Campo       # camina por una sala y dice dónde tu cuerpo se mete en lo que se ve, o choca con nada
 python estampas.py EstFuego     # las estampas de una familia, en imagenes/ (con --hoja salida.jpg, sólo la hoja para revisarlas)
 python despierta.py <carpeta de imágenes> Fuego   # las mismas, en el segundo color (con --hoja salida.jpg, sólo para compararlas)
 python estampas.py --medidas ../../..   # escribe src/shared/Hojas.luau: el juego lo necesita si una estampa es nueva o cambió de tamaño
@@ -49,7 +50,7 @@ Desde la raíz del repositorio, lo que cambió se sube a Roblox con `herramienta
 - **Todo en pixel art, también los efectos**: un cubito o un pixel de un efecto mide de 0.3 a 0.5 studs en el juego. Más fino se ve como una
   línea lisa desde la cámara del jugador. La luz va en cuatro tonos parejos (1, 0.75, 0.5, 0.25), cada uno en su malla: el juego los pinta.
 - **En el `.glb` todo está girado media vuelta** respecto a como sale en el juego: ahí (x, z) son (−x, −z). La ficha `.json` ya viene derecha
-  (el frente mira a −Z). Al poner bloques para chocar, mide con la ficha y pasa `choques.py`.
+  (el frente mira a −Z). Al poner bloques para chocar, mide con la ficha y pasa `choques.py` y `hundidos.py`.
 - Lo que brilla va en mallas aparte (`<pieza>_luz`): Roblox no recibe la luz de la textura.
 - Una sola textura por modelo. Jefes: hasta 55,000 triángulos y 90 mallas; enemigos chicos, 9,000 y 28.
 - Un cielo tiene seis caras vistas desde adentro; girando a la derecha se pasa por Lf → Bk → Rt → Ft, y Up queda sobre Lf.

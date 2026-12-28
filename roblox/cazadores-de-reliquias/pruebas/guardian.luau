@@ -71,6 +71,42 @@ end
 M.avanzar(0.6)
 local si, no = claras()
 revisar("Si su puño queda pegado a tu cámara se aclara él, no todo el cuerpo", lejos == 0 and si > 0 and no > si, `{lejos}; {si} claras y {no} no`)
+do -- lo que se atraviesa entre la cámara y tú se aclara solo; y el blanco de los golpes no puede llenarte la pantalla
+	local puno = cuerpo:FindFirstChild("PalmaD", true)
+	local function velo(p) local v M.lanzarEn(uno, function() v = p.LocalTransparencyModifier end) return v end
+	local estaba = raiz(uno).CFrame
+	local medio = m.raiz.Position
+	local fuera = plano(puno.Position - medio).Unit
+	-- tú, del otro lado del puño, y la cámara enfrente: el resto del cuerpo queda a un lado
+	local cruza = fuera:Cross(v3(0, 1, 0))
+	local tu = puno.Position + cruza * 12
+	teletransportar(uno, tu.X, tu.Z, true)
+	M.camaraDe[uno] = function(r) return M.CFrame.lookAt(puno.Position + (puno.Position - r.Position).Unit * 15, r.Position) end
+	M.avanzar(1)
+	si, no = claras()
+	revisar("Si su puño se atraviesa entre la cámara y tú se aclara él solo", velo(puno) > 0.6 and no > si, `{velo(puno)}; {si} claras y {no} no`)
+	local function blanco() -- qué tan sólido lo pinta un golpe
+		M.avanzar(0.6)
+		M.lanzarEn("servidor", function() m.entidad.quitarVida(3, nil, "Espada") end)
+		local h, va = nil, 0
+		while not h and va < 0.3 do
+			M.avanzar(1 / 60)
+			va += 1 / 60
+			h = cuerpo:FindFirstChildOfClass("Highlight")
+		end
+		return h and 1 - h.FillTransparency
+	end
+	M.camaraDe[uno] = function(r) return M.CFrame.lookAt(medio + (medio - r.Position).Unit * 26 + v3(0, 4, 0), r.Position) end
+	M.avanzar(1)
+	si, no = claras()
+	local tapado = blanco()
+	revisar("Con él entre la cámara y tú, el blanco de un golpe sólo le pinta la orilla", si > no and tapado ~= nil and tapado < 0.05, `{tapado}; {si} claras y {no} no`)
+	M.camaraDe[uno] = function(r) return M.CFrame.lookAt(r.Position + (r.Position - medio).Unit * 14 + v3(0, 6, 0), medio) end
+	M.avanzar(1)
+	local enfrente = blanco()
+	revisar("…y enfrente de ti se ve completo", enfrente ~= nil and enfrente > 0.8, tostring(enfrente))
+	raiz(uno).CFrame = estaba
+end
 M.camaraDe[uno] = nil
 M.avanzar(0.6)
 revisar("…y al alejarse vuelve a verse", claras() == 0, claras())

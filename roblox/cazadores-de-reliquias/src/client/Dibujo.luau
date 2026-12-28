@@ -551,7 +551,8 @@ local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
 	local claro = 0
 	if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
 		local l = p.CFrame:PointToObjectSpace(ojo)
-		claro = math.clamp(1 - math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z) / CERCA, 0, 1) * 0.92
+		local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
+		claro = if separa < 0 then 1 else math.clamp(1 - separa / CERCA, 0, 1) * 0.92 -- con la cámara adentro, sus caras teñían toda la pantalla
 		if tu and claro < 0.75 and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
 			claro = 0.75
 		end
@@ -559,7 +560,7 @@ local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
 	claro = math.max(claro, velo)
 	local va = p.LocalTransparencyModifier
 	if va ~= claro then -- lo que nace encima de ti, de golpe: a medias alcanzaría a cegarte
-		p.LocalTransparencyModifier = if math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
+		p.LocalTransparencyModifier = if claro == 1 or math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
 	end
 end
 

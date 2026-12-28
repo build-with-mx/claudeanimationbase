@@ -47,6 +47,7 @@ type Cuerpo = {
 	raiz: BasePart, tipo: string, modelo: Model, huesos: { Hueso }, esqueleto: Esqueleto, quieto: Pose, cf: CFrame, paso: number,
 	barra: Frame?, gesto: string, gestoInicio: number, gestoDur: number, escala: number, destello: number,
 	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
+	mas: number, -- y qué tan clara va su pieza más aclarada
 	pausa: number, -- hasta cuándo no vuelve a ponerse blanco por un golpe
 	turno: number, atrasado: number, -- los que están lejos se mueven uno de cada 4 cuadros
 	oculto: boolean, -- tan lejos que ni se dibuja
@@ -302,7 +303,7 @@ local function agregarEnemigo(raiz: Instance)
 	local suelo = raiz:GetAttribute("Piso")
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = Instance.new("Model"), huesos = {}, esqueleto = {} :: any, quieto = {}, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
+		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, mas = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
 		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil, jefe = nil,
 		piso = if type(suelo) == "number" then suelo else 0, medio = info.altura / 2,
 	}
@@ -1092,9 +1093,16 @@ local function teTapa(c: Cuerpo, ojo: Vector3, tu: Vector3): boolean
 	local alto = ojo.Y + (tu.Y - ojo.Y) * t / largo
 	return (rel - hacia / largo * t).Magnitude < info.radio and alto < centro.Y + info.altura / 2 + 1
 end
--- Y aunque él no te tape, una pieza suya que pasa pegada a la cámara (una espada o un puño que vuela) sí: esa se aclara sola.
+-- Y aunque él no te tape, una pieza suya sí puede: la que pasa pegada a la cámara (una espada o un puño que vuela) y la que se te pone
+-- enfrente (su escudo, una pata). Ésas se aclaran solas.
 local PEGADA = 7
-local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: boolean)
+local MIEMBRO = Vector3.one * 0.4
+local function cruza(l: Vector3, va: Vector3, m: Vector3): boolean -- todo visto desde la pieza: el ojo, lo que falta hasta ti y su medio tamaño
+	local a, b = (-m - l) / va, (m - l) / va
+	local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
+	return entra < 0.97 and entra <= math.min(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) and entra > 0
+end
+local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: boolean, tu: Vector3?)
 	local meta = if si then 0.8 else 0
 	if c.claro == meta and not (toca and c.jefe) then
 		return
@@ -1103,17 +1111,31 @@ local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: b
 	if math.abs(meta - c.claro) < 0.02 then
 		c.claro = meta
 	end
+	local mas = c.claro
+	local va = if tu and (tu - ojo).Magnitude > 2 then tu + Vector3.new(0.01, 1, 0.01) - ojo else nil
 	for _, h in c.huesos do
 		local p, claro = h.p, c.claro
 		if c.jefe then
 			local m, l = p.Size / 2, p.CFrame:PointToObjectSpace(ojo)
 			local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
 			claro = math.max(claro, 0.95 * math.clamp(1 - separa / PEGADA, 0, 1))
+			local era = h.cruza or 0
+			local f = if va and claro < 0.8 and cruza(l, p.CFrame:VectorToObjectSpace(va), m + MIEMBRO) then 0.8 else 0
+			f = if math.abs(f - era) < 0.05 then f else era + (f - era) * 0.45 -- (se mira uno de cada tres cuadros)
+			h.cruza = f
+			claro = math.max(claro, f)
 		end
+		mas = math.max(mas, claro)
 		if p.LocalTransparencyModifier ~= claro then
 			p.LocalTransparencyModifier = claro
 		end
 	end
+	c.mas = mas
+end
+-- Lo que lo pinta de un color (el blanco de un golpe, lo oscuro de cuando se cubre, el dorado) Roblox lo dibuja entero aunque él esté casi
+-- transparente: con el jefe entre la cámara y tú, cada golpe tuyo llenaba la pantalla de blanco. Cuánto de ese color queda, de 0 a 1.
+local function lleno(c: Cuerpo): number
+	return math.clamp(1 - c.mas * 3, 0, 1)
 end
 
 -- Cuando se cubre y no le entra nada (Alba con el ojo cerrado) se queda a oscuras: se nota de lejos que no hay que pegarle.
@@ -1137,7 +1159,7 @@ local function velo(c: Cuerpo, dt: number)
 	if v then
 		v.f = math.clamp(v.f + (if si then dt / 0.25 else -dt / 0.12), 0, 1)
 		local f = math.floor(v.f * 4 + 0.5) / 4 -- a saltos, como todo lo de cuadritos
-		v.h.FillTransparency, v.h.OutlineTransparency = 1 - f * 0.6, 1 - f * 0.9
+		v.h.FillTransparency, v.h.OutlineTransparency = 1 - f * 0.6 * lleno(c), 1 - f * 0.9
 		v.h.Enabled = c.brillo == nil
 		if v.f <= 0 and not si then
 			v.h:Destroy()
@@ -1163,7 +1185,7 @@ local function guardia(c: Cuerpo, ahora: number, dt: number)
 		c.abierto = nil
 	elseif a then
 		local paso = math.floor(ahora * 6) % 3 -- a saltos, como todo lo de cuadritos
-		a.h.FillTransparency = 0.7 + paso * 0.1
+		a.h.FillTransparency = 1 - (0.3 - paso * 0.1) * lleno(c)
 		a.h.Enabled = c.brillo == nil -- el blanco del golpe manda
 		a.chispa += dt
 		if a.chispa > 0.09 then
@@ -1296,7 +1318,7 @@ function Visuales.iniciar()
 		if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
 			Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
 			c.atrasado = 0
-			aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt, ojo, cuadro % 3 == 0)
+			aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt, ojo, cuadro % 3 == 0, tu)
 		end
 		if c.jefe then
 			guardia(c, ahora, dt)
@@ -1308,8 +1330,9 @@ function Visuales.iniciar()
 			if c.actor or c.jefe then -- lleva dibujo encima: el blanco va por fuera, con borde negro
 				if encendido and not c.brillo then
 					local b = Instance.new("Highlight")
-					b.FillColor, b.OutlineColor = blanco, Color3.new(0, 0, 0)
-					b.FillTransparency = 0.1
+					local queda = lleno(c)
+					b.FillColor, b.OutlineColor = blanco, if queda < 0.5 then blanco else Color3.new(0, 0, 0)
+					b.FillTransparency = 1 - 0.9 * queda
 					b.DepthMode = Enum.HighlightDepthMode.Occluded
 					b.Parent = c.modelo
 					c.brillo = b

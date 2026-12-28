@@ -6249,13 +6249,15 @@ local INTENTOS, AL_SALIR = 2, 10 -- cuántas veces se intenta guardar: lo de sie
 local turno: { [number]: thread | boolean } = {}
 local cerrados: { [number]: boolean } = {}
 local pendientes = 0
+local cerrando = false
 
 function Datos.abrir(userId: number)
 	cerrados[userId] = nil
 end
 
 -- soltar = true al salir: guarda y libera el candado para el siguiente servidor. Contesta si de verdad quedó escrita.
-function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boolean
+-- Sin partida, sólo suelta el candado: lo guardado no se toca.
+function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): boolean
 	local store = almacen
 	if not store or cerrados[userId] then
 		return false
@@ -6271,7 +6273,8 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 	turno[userId] = true
 	local exito = false
 	-- La fila no respeta quién llegó primero: si mientras esperaba ya se guardó la de salida, ésta no se escribe (volvería a poner el candado).
-	for intento = 1, if soltar then AL_SALIR elseif cerrados[userId] then 0 else INTENTOS do
+	local veces = if soltar then AL_SALIR elseif cerrados[userId] then 0 else INTENTOS
+	for intento = 1, veces do
 		local ajena = false
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(clave(userId), function(viejo: any)
@@ -6281,7 +6284,9 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 				if ajena then
 					return nil -- otro servidor tiene la partida, o ya la abrió, la jugó y la soltó mientras aquí se insistía: no la pisamos
 				end
-				registro.datos, registro.version = partida, VERSION
+				if partida then
+					registro.datos, registro.version = partida, VERSION
+				end
 				registro.candado = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
 				return registro, duenos(userId)
 			end)
@@ -6291,7 +6296,9 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 			break
 		end
 		warn("[Datos] No se pudo guardar:", err)
-		task.wait(math.min(intento, 6))
+		if intento < veces then
+			task.wait(math.min(intento, if cerrando then 3 else 6)) -- apagándose quedan menos de 30 s: se insiste más seguido
+		end
 	end
 	turno[userId] = nil
 	pendientes -= 1
@@ -6299,8 +6306,9 @@ function Datos.guardar(userId: number, partida: Partida, soltar: boolean): boole
 	return exito
 end
 
--- Al apagarse el servidor: espera a que terminen todas las escrituras.
+-- Al apagarse el servidor: espera a que terminen todas las escrituras. (Roblox lo apaga a los 30 s, haya terminado o no.)
 function Datos.esperarPendientes(segundos: number)
+	cerrando = true
 	local limite = os.clock() + segundos
 	while pendientes > 0 and os.clock() < limite do
 		task.wait(0.1)
@@ -7037,6 +7045,8 @@ local function pared()
 	for _, a in { 60, 120, 240, 300 } do -- el mar se mete por las juntas rotas
 		local cf = aro(a, MURO) * CFrame.new(-4, 0, -6.2)
 		Obra.traje("Cascada", cf, UNO, nil, function()
+			pieza("Roca", V(9.4, 3.2, 4.6), cf * CFrame.new(0, 1.6, -2.4), PIZARRA, M.Slate) -- al pie, y la que lleva el agua encima
+			pieza("Roca", V(7, 40, 2.6), cf * CFrame.new(0, 20, -1), PIZARRA, M.Slate)
 			local p = adorno(pieza("Cascada", V(8, 42, 2), cf * CFrame.new(0, 21, 1), AGUA, M.Neon))
 			p.CastShadow = false
 			lumbre(p, V(0, -12, -5), AGUA, 40, 1.8)
@@ -7095,7 +7105,12 @@ local function hundido()
 		end)
 	end
 	for _, d in { { 88, 63, 80 }, { 271, 62, 100 } } do
-		cosa("CostillasMar", d[1], d[2], d[3], V(17, 15, 6), HUESO, M.Limestone)
+		local p = aro(d[1], d[2]) * CFrame.Angles(0, rad(d[3]), 0)
+		Obra.traje("CostillasMar", p, UNO, nil, function() -- sólo chocan sus puntas: por en medio se pasa corriendo
+			for _, c in { { -7.3, 3.2 }, { -8.4, -0.2 }, { -9.3, -3.5 }, { 7.7, 3.2 }, { 8.8, -0.2 }, { 9.3, -3.5 } } do
+				pieza("CostillasMar", V(1.4, 11, 1.4), p * CFrame.new(c[1], 5.5, c[2]), HUESO, M.Limestone)
+			end
+		end)
 	end
 	for _, d in { { 46, 68, 20 }, { 131, 66, 120 }, { 226, 67, 200 }, { 317, 68, 310 }, { 153, 72, 60 } } do
 		cosa("CoralRojo", d[1], d[2], d[3], V(7, 9, 6), CORAL, M.Slate)
@@ -7318,6 +7333,7 @@ local function puerta(): BasePart
 	local luz = adorno(pieza("Umbral", V(16.6, 21, 0.4), cf * CFrame.new(0, 10.5, 0), NARANJA, M.Neon))
 	luz.Transparency = 0.45
 	luz.CastShadow = false
+	Obra.muro(luz) -- llegas de espaldas a ella: con la cámara atrás, su brillo lavaba toda la pantalla
 	Obra.luz(luz, NARANJA, 30, 1.4)
 	return vacio("SalidaAlba", V(14, 8, 3), cf * CFrame.new(0, 4, -3))
 end
@@ -7490,7 +7506,7 @@ local function bultos()
 	local cara = C(52, 0, -50, 140)
 	Obra.traje("CaraCaida", cara, UNO, nil, function()
 		local p = pieza("Cara", V(26, 18, 14), cara * CFrame.new(0, 9, 3), MARMOL, M.Marble)
-		pieza("Cara", V(20, 5, 4), cara * CFrame.new(0, 2.5, -6), MARMOL, M.Marble)
+		pieza("Cara", V(15.6, 16, 2.6), cara * CFrame.new(-4.2, 8, -5.2), MARMOL, M.Marble) -- la mitad que sale más
 		luz(p, V(0, 0, -11), 22, 0.9)
 	end)
 	local mano = C(-50, 0, -50, 200)
@@ -7805,7 +7821,7 @@ local function jardin()
 	local function cosa(que: string, x: number, z: number, giro: number, tam: Vector3, color: Color3, material: Enum.Material, copa: Vector3?)
 		local cf = C(x, 0, z, giro)
 		Obra.traje(que, cf, UNO, nil, function()
-			local p = pieza(que, tam, cf * CFrame.new(0, tam.Y / 2, 0), color, material)
+			local p = pieza(que, tam, cf * CFrame.new(if que == "EstandarteJade" then -2.15 else 0, tam.Y / 2, 0), color, material) -- (su poste va a un lado de la tela)
 			if copa then
 				adorno(pieza("Copa", V(copa.X, copa.Y, copa.X), cf * CFrame.new(0, copa.Z, 0), HOJA, M.Grass))
 			elseif que == "FarolPiedra" then
@@ -8025,7 +8041,7 @@ local function muros()
 			engrane("EngraneMayor", cf * CFrame.new(0, 23, -0.6), 24, 3, sentido * 11)
 			local tubo = aro(i * 30 + sentido * 15, 65.2)
 			Obra.traje("TuboF", tubo, UNO, nil, function()
-				adorno(Obra.cilindro("Tubo", 2.6, 26, tubo * CFrame.new(0, 13, 0), COBRE, M.CorrodedMetal))
+				Obra.cilindro("Tubo", 2.6, 26, tubo * CFrame.new(0, 13, 0), COBRE, M.CorrodedMetal)
 			end)
 		end
 		local limite = vacio("Limite", V(38, 46, 3), aro(i * 30, 68, 69)) -- nadie se asoma por arriba
@@ -8100,12 +8116,12 @@ end
 -- ===== La chatarra ===== : cuando baja de media vida la jala toda y se arma un brazo con ella (Enemigos la quita y la regresa).
 local function chatarra()
 	for _, d in {
-		{ "MontonA", 62, 56 }, { "MontonA", 118, 56 }, { "MontonA", 242, 56 }, { "MontonA", 298, 56 },
-		{ "MontonB", 24, 56 }, { "MontonB", -24, 56 }, { "MontonB", 90, 59 }, { "MontonB", 270, 59 },
+		{ "ChatarraA", 62, 56 }, { "ChatarraA", 118, 56 }, { "ChatarraA", 242, 56 }, { "ChatarraA", 298, 56 },
+		{ "ChatarraB", 24, 56 }, { "ChatarraB", -24, 56 }, { "ChatarraB", 90, 59 }, { "ChatarraB", 270, 59 },
 	} :: { { any } } do
 		local cf = aro(d[2], d[3]) * CFrame.Angles(0, rad(azar:NextNumber(-25, 25)), 0)
 		Obra.traje(d[1], cf, UNO, nil, function()
-			local tam = if d[1] == "MontonA" then { V(17, 4.4, 11.6), V(13, 7.6, 9.6) } else { V(11, 3.2, 8), V(6.4, 5.6, 7.4) }
+			local tam = if d[1] == "ChatarraA" then { V(18.4, 4.4, 12.2), V(13, 7.6, 9.6) } else { V(11, 3.2, 8), V(6.4, 5.6, 7.4) }
 			for i, t in tam do
 				Obra.suya(pieza("Chatarra", t, cf * CFrame.new(if i == 2 then -0.6 else 0, t.Y / 2, 0), COBRE, M.CorrodedMetal), JEFE)
 			end
@@ -8339,12 +8355,12 @@ local function murallas() -- cortinas con cornisa, almenas y una ventana encendi
 	for k, m in { { -51, -80, 0, 60, 62 }, { 43, -80, 0, 42, 62 }, { -50, 79.4, 180, 62, 48 }, { 50, 79.4, 180, 62, 58 }, { -81, 62, 90, 34, 42 }, { -81, -27, 90, 110, 46 }, { 81, 20, -90, 118, 46 }, { 81, -69, -90, 26, 54 } } do
 		local cf, ancho, alto = C(m[1], 0, m[2], m[3]), m[4], m[5]
 		Obra.traje("MurallaGuerra", cf, V(ancho, alto, k), nil, function()
-			deco("Muralla", V(ancho, alto + 2, 2), cf * CFrame.new(0, alto / 2 - 1, 0), MURO, M.Cobblestone)
-			deco("Muralla", V(ancho + 1, 3, 3.6), cf * CFrame.new(0, alto - 2, 0), NEGRO, M.Slate)
-			furia(deco("Ventana", V(2, 5, 0.6), cf * CFrame.new(ancho * 0.18, alto * 0.76, 1), LAVA, M.Neon))
+			pieza("Muralla", V(ancho, alto + 2, 5), cf * CFrame.new(0, alto / 2 - 1, 1.3), MURO, M.Cobblestone)
+			deco("Muralla", V(ancho + 1, 3, 6.6), cf * CFrame.new(0, alto - 2, 1.3), NEGRO, M.Slate)
+			furia(deco("Ventana", V(2, 5, 0.6), cf * CFrame.new(ancho * 0.18, alto * 0.76, 3.8), LAVA, M.Neon))
 			local n = math.round(ancho / 20)
 			for i = 1, n do
-				deco("Almena", V(8, 4, 3), cf * CFrame.new((i - (n + 1) / 2) * ancho / n, alto + 1.5, 0), MURO, M.Cobblestone)
+				deco("Almena", V(8, 4, 3), cf * CFrame.new((i - (n + 1) / 2) * ancho / n, alto + 1.5, 1.3), MURO, M.Cobblestone)
 			end
 		end)
 	end
@@ -8365,7 +8381,7 @@ local FONDO = -85.5 -- donde apoya la espalda
 local function ciudadela()
 	viste("Ciudadela", C(0, 0, FONDO), 1, function()
 		local cf = C(0, 0, FONDO)
-		deco("Torreon", V(43, 80, 10), cf * CFrame.new(0, 39, 5), MURO, M.Cobblestone)
+		pieza("Torreon", V(43, 80, 10), cf * CFrame.new(0, 39, 5), MURO, M.Cobblestone)
 		deco("Torreon", V(50, 6, 14), cf * CFrame.new(0, 80, 5), NEGRO, M.Slate)
 		bloques("Almena", cf, MURO, M.Cobblestone, { { 6, 6.5, 3, -21, 86, 10 }, { 6, 6.5, 3, -7, 86, 10 }, { 6, 3, 3, 7, 84.4, 10 }, { 6, 6.5, 3, 21, 86, 10 } })
 		deco("Porton", V(19, 24, 1.4), cf * CFrame.new(0, 11, 10.4), MADERA, M.WoodPlanks)
@@ -10013,7 +10029,11 @@ local function muros()
 		caja("Muro", lado * 12, lado * 61.8, 0, 46, 79, 82.1, PARDA)
 		caja("Muro", lado * 58, lado * 61.9, 44.1, 58, -80.6, -43, PARDA)
 		caja("Arquitrabe", lado * 29, lado * 35, 38, 43.9, -43.6, 79, PARDA)
+		-- los relieves, las pilastras y las puertas salen de la pared: sin esto, quien se le pega queda metido en ellos
+		cerca(if lado < 0 then -58 else 56.6, if lado < 0 then -56.6 else 58, -53, 79)
+		cerca(if lado < 0 then -58 else 12, if lado < 0 then -12 else 58, 77.6, 79)
 	end
+	cerca(56.6, 58, -61.4, -53) -- del otro lado está el hueco del cuarto secreto
 	Obra.traje("FrenteTumba", base, UNO, nil, function()
 		armar("Friso", base * CFrame.new(0, 0, 79), { { 0, 33, 0, 115.6, 4, 1.2, LAPIS }, { 0, 30.4, 0, 115.6, 1.2, 1.8, ORO } })
 	end)
@@ -10141,6 +10161,9 @@ local function tesoro()
 			armar("Vaso", cf, { { -2.4, 2.4, 0.4, 2.8, 4.8, 2.8, CARA }, { 0.6, 2.4, 0, 2.8, 4.8, 2.8, TERRACOTA }, { 3.4, 2.4, 0.4, 2.8, 4.8, 2.8, TURQUESA } })
 		end)
 	end
+	cerca(-58, -53.2, -31.6, -23.8)
+	cerca(44.6, 52.4, 73.8, 79)
+	cerca(49, 58, -7, 1.2) -- el cofre
 end
 -- Arena que se cuela por el techo y se amontona.
 local function arena()
@@ -19098,10 +19121,11 @@ local function alEntrar(j: Player)
 		return j.Parent ~= nil
 	end)
 	if not j.Parent then
-		-- Se fue mientras cargaba: se suelta su partida, salvo que ya haya vuelto a entrar aquí mismo (la está usando).
+		-- Se fue mientras cargaba: se suelta su partida, salvo que ya haya vuelto a entrar aquí mismo (la está usando). Lo que se cargó no se
+		-- escribe: si esta carga tardó tanto que entre tanto volvió, jugó y se fue, sería regresarlo a su partida vieja.
 		if puedeGuardar and not Players:GetPlayerByUserId(j.UserId) then
 			Datos.abrir(j.UserId)
-			Datos.guardar(j.UserId, partida, true)
+			Datos.guardar(j.UserId, nil, true)
 		end
 		return
 	end
@@ -19729,7 +19753,7 @@ function Jugadores.iniciar()
 				task.spawn(Datos.guardar, j.UserId, e.partida, true)
 			end
 		end
-		Datos.esperarPendientes(25)
+		Datos.esperarPendientes(28)
 	end)
 end
 
@@ -19854,7 +19878,7 @@ end
 local function arco(nombre: string, base: CFrame, ancho: number, color: Color3)
 	Obra.traje("Arco", base, Vector3.new(ancho / 22, 1.2, 1.25), nil, function()
 		for _, lado in { -1, 1 } do
-			pieza("Pilar", Vector3.new(9, 30, 9), base * CFrame.new(lado * (ancho / 2 + 4.5), 15, 0), color, Enum.Material.Limestone)
+			pieza("Pilar", Vector3.new(9, 30, 11), base * CFrame.new(lado * (ancho / 2 + 4.5), 15, 0), color, Enum.Material.Limestone)
 		end
 		pieza("Dintel", Vector3.new(ancho + 24, 6, 11), base * CFrame.new(0, 33, 0), color, Enum.Material.Slate)
 	end)
@@ -20853,6 +20877,11 @@ end
 -- Ese jefe se la lleva en su segunda fase: Enemigos la quita y la regresa; lo que la viste lo maneja client/Paisaje.
 function Obra.suya(p: BasePart, jefe: string)
 	p:SetAttribute("Suya", jefe)
+end
+
+-- Algo suelto que sólo se mira desde la sala, hacia donde apunta su frente: con la cámara del otro lado deja de dibujarse (client/Despeje).
+function Obra.muro(p: BasePart)
+	p:AddTag("Muro")
 end
 
 -- Marca invisible hacia donde apunta la flecha de la misión.
@@ -28714,12 +28743,21 @@ RunService.PreRender:Connect(function()
 	end
 end)
 
--- Un jefe mide como cuatro personas: al entrar a su lugar la cámara se aleja sola y al salir vuelve a como estaba.
--- Cada quien la puede acercar o alejar cuando quiera.
-local PARA_JEFE = 22
+-- Un jefe mide como cuatro personas (y hay gigantes de siete): al entrar a su lugar la cámara se aleja sola, lo que pida su tamaño, y al
+-- salir vuelve a como estaba. Cada quien la puede acercar o alejar cuando quiera.
+local function paraVerlo(zona: Config.Zona): number? -- desde dónde se ve bien al jefe de ese lugar. nil: ahí no hay
+	for _, tipo in Config.OrdenJefes do
+		local info = Config.Enemigos[tipo]
+		if info.jefe and info.jefe.zona == zona then
+			return math.clamp(22 + (info.altura - 25) * 0.6, 22, 30)
+		end
+	end
+	return nil
+end
 local antesDelJefe: number? = nil
+local puesta = 0 -- a dónde se alejó sola la última vez
 local encuadres = 0
-local function encuadrar(conJefe: boolean)
+local function encuadrar(cuanto: number?)
 	encuadres += 1
 	local este = encuadres
 	while Cine.dirigiendo() do -- a media escena la cámara no está donde tú la dejaste
@@ -28731,15 +28769,15 @@ local function encuadrar(conJefe: boolean)
 	local cam = workspace.CurrentCamera
 	local d = if cam then (cam.CFrame.Position - cam.Focus.Position).Magnitude else 0
 	local antes = antesDelJefe
-	if conJefe and d > 2 and d < PARA_JEFE - 1 then -- en primera persona no se toca
-		antesDelJefe = math.clamp(antes or d, 10, PARA_JEFE)
+	if cuanto and d > 2 and d < cuanto - 1 then -- en primera persona no se toca
+		antesDelJefe, puesta = math.clamp(antes or d, 10, cuanto), cuanto
 		yo.CameraMaxZoomDistance = LEJOS.Max
-		yo.CameraMinZoomDistance = PARA_JEFE
+		yo.CameraMinZoomDistance = cuanto
 		task.wait(0.2)
 		yo.CameraMinZoomDistance = LEJOS.Min
-	elseif not conJefe and antes then
+	elseif not cuanto and antes then
 		antesDelJefe = nil
-		if d > antes and d < PARA_JEFE + 3 then -- si la movió a mano, así se queda
+		if d > antes and d < puesta + 3 then -- si la movió a mano, así se queda
 			for k = 1, 10 do -- poco a poco: de golpe marea
 				if este ~= encuadres then
 					return -- volvió a entrar
@@ -29093,7 +29131,7 @@ local function mirarAlrededor()
 				if z.nombre ~= zonaActual then
 					zonaActual = z.nombre
 					pesarLugar(z.clima)
-					task.spawn(encuadrar, table.find(Config.Arenas, z) ~= nil)
+					task.spawn(encuadrar, paraVerlo(z))
 					Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)
 				end
 				sonar(z)
@@ -30017,8 +30055,8 @@ end
 
 local function dibujar(t: Tela, ahora: number, camara: Vector3, tapa: boolean)
 	local c, s = t.c, ahora - t.desde
-	-- desde atrás de la tela no se vería la pelea: se hace casi transparente
-	local meta = if t.estado == "umbral" then 0.35 elseif tapa then 0.9 else 0
+	-- desde atrás de la tela no se vería la pelea: sólo quedan sus rayos (hasta casi transparente, la del Fénix pintaba de naranja media pantalla)
+	local meta = if t.estado == "umbral" then 0.35 elseif tapa then 1 else 0
 	local corte = (camara - t.ojo).Magnitude > 10 -- la cámara brincó a otro lado: sin transición
 	t.ojo = camara
 	if t.estado == "rompe" then
@@ -30115,6 +30153,19 @@ function Cortina.adentro(tipo: string): boolean
 	return Config.dentro(jefe.zona, r.Position) and Config.alInterior(jefe.cortina, r.Position) > -1
 end
 
+-- ¿La cámara te mira a través de ella? De una puerta, basta con que esté del otro lado. La redonda, que rodea por donde llegaste, tiene muro
+-- atrás: con la cámara lejos queda en medio aunque no la toque.
+local function enMedio(c: Config.Cortina, ojo: Vector3, pos: Vector3): boolean
+	if Config.alInterior(c, pos) <= 0 then
+		return false
+	elseif not c.radio or Config.alInterior(c, ojo) < 3.6 then
+		return Config.alInterior(c, ojo) < 3.6
+	end
+	local de, va = V(ojo.X - c.en.X, 0, ojo.Z - c.en.Z), V(pos.X - ojo.X, 0, pos.Z - ojo.Z)
+	local k = -de:Dot(va) / math.max(0.01, va:Dot(va))
+	return k > 0 and k < 1 and (de + va * k).Magnitude < c.radio * 1.16 + 3.6 -- (su sello es un poco más ancho que ella)
+end
+
 local function estrenar(tipo: string, c: Config.Cortina, cerrada: boolean): Tela
 	local t = armar(tipo, c)
 	tela = t
@@ -30183,8 +30234,7 @@ local function mover()
 	tocar(t, vivo, cerrada, ahora)
 	local personaje = yo.Character
 	local r = personaje and personaje:FindFirstChild("HumanoidRootPart")
-	local adentro = r ~= nil and r:IsA("BasePart") and Config.alInterior(t.c, r.Position) > 0
-	dibujar(t, ahora, ojo, adentro and Config.alInterior(t.c, ojo) < 3.6)
+	dibujar(t, ahora, ojo, r ~= nil and r:IsA("BasePart") and enMedio(t.c, ojo, r.Position))
 end
 
 function Cortina.iniciar()
@@ -30200,7 +30250,7 @@ local Cuerpos = {}
 local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
 
 -- `color`: el suyo, mientras parpadea en blanco. `fino`: un detalle que de lejos no se nota.
-export type Hueso = { p: BasePart, base: CFrame, grupo: string, pivote: Vector3?, fase: number, color: Color3?, fino: boolean? }
+export type Hueso = { p: BasePart, base: CFrame, grupo: string, pivote: Vector3?, fase: number, color: Color3?, fino: boolean?, cruza: number? }
 -- Articulaciones del lado derecho (el izquierdo es el espejo). `flota`: no tiene piernas ni camina.
 export type Esqueleto = { hombro: Vector3, codo: Vector3, cadera: Vector3, rodilla: Vector3, mano: Vector3, flota: boolean? }
 export type Pose = { [string]: number } -- grados: hD/hI hombros, cD/cI codos, zD/zI abrir brazos, tX/tY torso, m muñeca; alza en studs
@@ -31266,7 +31316,7 @@ return Cuerpos
 -- Que nada te tape la pelea. Lo que queda entre la cámara y tú, o entre la cámara y el rival al que le vas a pegar, se vuelve casi
 -- transparente hasta que deja de estorbar: hojas, troncos, postes, columnas, lápidas. Para la cámara de Roblox lo delgado tampoco
 -- existe: con un poste a la espalda se queda donde está en vez de pegarse de golpe a tu cabeza. Los muros sí la detienen, como siempre;
--- las columnas gruesas también, y sólo se aclaran cuando las tiene pegadas.
+-- las columnas gruesas también, y sólo se aclaran cuando las tiene pegadas. En las salas de los jefes nada la detiene (ver SUELTOS y MUROS).
 -- Es sólo dibujo de esta pantalla: los golpes y los choques siguen siendo los del servidor.
 local CollectionService = game:GetService("CollectionService")
 local Despeje = {}
@@ -31289,9 +31339,38 @@ local GRUESAS: { [string]: boolean } = {
 	Pilar = true, PilarG = true, PilarGB = true, PilarTumba = true, Columna = true, PenascoA = true, PenascoB = true, BasaltoA = true, BasaltoB = true, BasaltoC = true,
 }
 
+-- ===== Las salas de los jefes =====
+-- Ahí la cámara va lejos de ti y la pelea te arrincona: si cada columna y cada muro la detuvieran, brincaría a tu nuca a cada rato (en la
+-- Fundición, el Nido y la Fosa pasaba en una de cada cinco miradas). Así que lo atraviesa todo.
+-- Lo suelto se aclara si queda en medio o pegado a ella, choque o no:
+local SUELTOS: { [string]: boolean } = {
+	ColumnaAlba = true, ColumnaRotaAlba = true, OfrendaAlbaA = true, OfrendaAlbaB = true, OfrendaAlbaC = true, CaballeroAlbaA = true, CaballeroAlbaB = true, -- Alba
+	EspadonAlbaA = true, EspadonAlbaB = true, EspadonAlbaC = true, EspadonAlbaD = true, EspadonAlbaE = true,
+	PilarTumba = true, AnubisT = true, AtaudT = true, CofreT = true, VasosT = true, TapaFaraon = true, MontonA = true, MontonB = true, -- el Faraón
+	ColumnaF = true, ColumnaRota = true, ChatarraA = true, ChatarraB = true, Crisol = true, Gancho = true, JaulaF = true, -- el Autómata
+	ArmasF = true, ParapetoF = true, Catapulta = true, TorreAsedio = true, Arcos = true, EstandarteF = true, EspadaGigante = true, -- el Señor de la Guerra
+	ColumnaN = true, ColumnaNRota = true, NidoGrande = true, PlumaPetrea = true, MontonCeniza = true, HuevoFosil = true, PlumaEterna = true, -- el Fénix
+	ColumnaMar = true, ColumnaMarRota = true, AnclaMar = true, CostillasMar = true, CoralRojo = true, CoralAbanico = true, FarolMar = true, TesoroMar = true, GaleonRoto = true, -- el Leviatán
+	PilarDragon = true, PilarDragonRoto = true, LeonRoto = true, CampanaMarco = true, FarolPiedra = true, Pabellon = true, -- el Dragón
+	ColumnaCielo = true, ColumnaCieloRota = true, EsquinaCielo = true, CaraCaida = true, ManoCaida = true, ArcoRegreso = true, Pedestal = true, BraseroCielo = true, -- el Dios Olvidado
+}
+local DE_CONJUNTO: { [string]: boolean } = { TapaFaraon = true, AtaudT = true } -- las que pone una sala armada con muchas piezas: cada una cuenta por su lado
+-- Los muros, y lo que cuelga de ellos, sólo tienen cara hacia la sala (su -Z): en cuanto la cámara les queda detrás dejan de dibujarse. El
+-- número: a cuántos studs del centro de la pieza está esa cara; lo que sale más allá es relieve.
+local CARA = 3.5
+local MUROS: { [string]: number } = {
+	MuroAlbaA = CARA, MuroAlbaB = CARA, AlaAlbaA = CARA, AlaAlbaB = CARA, PuertaAlba = 5.2, Umbral = CARA,
+	ParedTumba = CARA, -- (la Tumba es un cuarto cerrado: sus muros sí detienen a la cámara, y sus relieves nunca se quitan)
+	ParedA = CARA, ParedB = CARA, TuboF = CARA, EngraneMayor = CARA, EngraneMedio = CARA,
+	TorreGuerra = CARA, MurallaGuerra = CARA, MurallaF = CARA, MurallaFB = CARA, TorreF = CARA, TorreFTramo = CARA, Ciudadela = -1.5, BocaLava = CARA, CaidaLava = CARA, Pendon = CARA,
+	CraterA = CARA, CraterB = CARA, Colada = CARA, MuroMarA = CARA, MuroMarB = CARA, Cascada = CARA, MuroJadeA = CARA, MuroJadeB = CARA, PuertaLuna = CARA, EstandarteJade = CARA,
+	BarandalCielo = CARA, BarandalRoto = CARA, Trono = CARA,
+}
+
 type Caja = { cf: CFrame, medio: Vector3 }
--- `gruesa`: detiene a la cámara; sólo se aclara si la tiene pegada.
-type Estorbo = { partes: { BasePart }, velos: number, velo: number, centro: Vector3, radio: number, medio: number, cajas: { Caja }?, gruesa: boolean? }
+-- `gruesa`: detiene a la cámara; sólo se aclara si la tiene pegada. `ancho`: lo que más mide de lado, que es lo que puede llegar a tapar.
+-- `suelto`: es de una sala de jefe, y la cámara se le puede meter adentro.
+type Estorbo = { partes: { BasePart }, velos: number, velo: number, centro: Vector3, radio: number, medio: number, ancho: number, cajas: { Caja }?, gruesa: boolean?, suelto: boolean? }
 local estorbos: { Estorbo } = {}
 local deQuien: { [BasePart]: { Estorbo } } = {} -- un árbol cuenta dos veces: por su copa y por su tronco
 local function apuntar(x: Estorbo)
@@ -31302,14 +31381,15 @@ local function apuntar(x: Estorbo)
 		deQuien[p] = suyos
 	end
 end
--- Cada pieza queda como diga el que más la aclara: que la copa ya no estorbe no quita que el tronco siga estorbando.
+-- Cada pieza queda como diga el que más la aclara: que la copa ya no estorbe no quita que el tronco siga estorbando. Lo encendido se apaga
+-- todavía más: el símbolo de una columna ya aclarada seguía brillando encima de ti.
 local function pintar(x: Estorbo)
 	for _, p in x.partes do
 		local velo = 0
 		for _, y in deQuien[p] do
 			velo = math.max(velo, y.velo)
 		end
-		p.LocalTransparencyModifier = velo
+		p.LocalTransparencyModifier = if p.Material == Enum.Material.Neon then velo * (1.9 - 0.9 * velo) else velo
 	end
 end
 
@@ -31333,8 +31413,34 @@ function Despeje.hojas(que: string, partes: { BasePart })
 	local alto = p.Size.Y
 	apuntar({
 		partes = partes, velos = VELO_HOJAS, velo = 0, cajas = nil,
-		centro = p.Position + V(0, alto * desde / 2, 0), radio = math.max(p.Size.X, p.Size.Z) / 2, medio = alto * (1 - desde) / 2,
+		centro = p.Position + V(0, alto * desde / 2, 0), radio = math.max(p.Size.X, p.Size.Z) / 2, medio = alto * (1 - desde) / 2, ancho = 0,
 	})
+end
+
+-- Una pieza que se acaba de poner. Si es un muro de las salas, desde dónde se le ve la cara.
+type Muro = { partes: { BasePart }, cara: Vector3, adentro: Vector3, velo: number, dibujado: boolean }
+local muros: { Muro } = {}
+function Despeje.pieza(que: string, partes: { BasePart })
+	local p, sale = partes[1], MUROS[que]
+	if not p then
+		return
+	elseif DE_CONJUNTO[que] then
+		Despeje.solido(que, {}, partes)
+	elseif sale then
+		local adentro = p.CFrame.LookVector
+		local hasta = -1e9
+		for _, q in partes do
+			hasta = math.max(hasta, (q.Position - p.Position):Dot(adentro) + q.Size.Z / 2)
+		end
+		table.insert(muros, { partes = partes, cara = p.Position + adentro * math.min(hasta, sale), adentro = adentro, velo = 0, dibujado = false })
+	end
+end
+-- Las cascadas de lava de la fortaleza las pone el servidor, y su dibujo va aparte (ver Mosaicos).
+local function cascada(p: Instance)
+	if p.Name == "CaidaLava" and p:IsA("BasePart") then
+		Despeje.pieza(p.Name, { p })
+		muros[#muros].dibujado = true
+	end
 end
 
 -- Algo del mapa que ya se vistió: `bloques` son los que chocan (y que ya no se ven) y `partes` lo que se ve en su lugar. Devuelve los
@@ -31343,16 +31449,29 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 	local pasan: { [BasePart]: boolean } = {}
 	local delgados: { BasePart }, todos = {}, true
 	local gruesos: { BasePart } = {}
+	local suelto = SUELTOS[que]
 	for _, b in bloques do
 		if b.CanCollide then
 			local t = abarca(b.CFrame, b.Size)
-			if t.Y < ALTO then
+			if MUROS[que] then
+				pasan[b] = true
+			elseif t.Y < ALTO then
 				continue -- una base o un escalón no estorban
-			elseif (ENTERAS[que] or t.X <= ANCHO and t.Z <= ANCHO) and not b:FindFirstChildWhichIsA("Decal") then
+			elseif (suelto or ENTERAS[que] or t.X <= ANCHO and t.Z <= ANCHO) and not b:FindFirstChildWhichIsA("Decal") then
 				table.insert(delgados, b)
 			else
 				todos = false
 				table.insert(gruesos, b)
+			end
+		end
+	end
+	if MUROS[que] then
+		return pasan
+	end
+	if suelto and #delgados == 0 then -- se atraviesa: cuenta lo que se ve
+		for _, p in partes do
+			if abarca(p.CFrame, p.Size).Y >= ALTO then
+				table.insert(delgados, p)
 			end
 		end
 	end
@@ -31369,7 +31488,7 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 	local centro, cajas: { Caja } = Vector3.zero, {}
 	for _, p in partes do
 		local t = abarca(p.CFrame, p.Size)
-		if math.max(t.X, t.Z) > GRANDE then
+		if math.max(t.X, t.Z) > GRANDE and not suelto then
 			return pasan
 		end
 	end
@@ -31380,11 +31499,19 @@ function Despeje.solido(que: string, bloques: { BasePart }, partes: { BasePart }
 		centro += b.Position / #delgados
 		table.insert(cajas, { cf = b.CFrame, medio = b.Size / 2 })
 	end
-	local radio = 0
+	local radio, ancho = 0, 0
 	for _, b in delgados do
+		local t = abarca(b.CFrame, b.Size)
 		radio = math.max(radio, (b.Position - centro).Magnitude + b.Size.Magnitude / 2)
+		ancho = math.max(ancho, t.X, t.Z)
 	end
-	apuntar({ partes = partes, velos = VELO_DURO, velo = 0, cajas = cajas, centro = centro, radio = radio, medio = radio, gruesa = gruesa })
+	if suelto then -- una espada clavada o el marco de una campana chocan mucho menos de lo que se ven
+		for _, p in partes do
+			local t = abarca(p.CFrame, p.Size)
+			ancho = math.max(ancho, t.X, t.Z)
+		end
+	end
+	apuntar({ partes = partes, velos = VELO_DURO, velo = 0, cajas = cajas, centro = centro, radio = radio, medio = radio, ancho = ancho, gruesa = gruesa, suelto = suelto })
 	return pasan
 end
 
@@ -31412,23 +31539,38 @@ local function tapa(x: Estorbo, ojo: Vector3, va: Vector3, largo: number): boole
 	end
 	return false
 end
--- ¿Lo tiene la cámara pegado? Un poste a tres pasos ocupa media pantalla aunque no esté en medio.
-local PEGADO = 4.5
-local function encima(x: Estorbo, ojo: Vector3): boolean
+-- ¿Lo tiene la cámara pegado? Un poste a tres pasos ocupa media pantalla aunque no esté en medio, y una columna gruesa, a diez. Así que cuenta
+-- desde vez y media lo que mide de ancho, sin pasar de `tope`: lo que ya te queda más cerca a ti que a ella no se toca.
+local PEGADO, DE_ANCHO, DE_LEJOS, MAXIMO = 4.5, 1.5, 0.55, 16
+local function encima(x: Estorbo, ojo: Vector3, tope: number): boolean
 	local lejos = x.centro - ojo
 	if not x.cajas then
-		return math.abs(lejos.Y) < x.medio + 1 and lejos.X * lejos.X + lejos.Z * lejos.Z < (x.radio * 0.8 + 1.5) ^ 2
+		local aire = 1 + (tope - PEGADO) / 2
+		return math.abs(lejos.Y) < x.medio + aire and lejos.X * lejos.X + lejos.Z * lejos.Z < (x.radio * 0.8 + 0.5 + aire) ^ 2
 	end
-	if lejos:Dot(lejos) > (x.radio + PEGADO) ^ 2 then
+	local cerca = math.clamp(x.ancho * DE_ANCHO, PEGADO, tope)
+	if lejos:Dot(lejos) > (x.radio + cerca) ^ 2 then
 		return false
 	end
 	for _, c in x.cajas do
 		local va = c.cf * c.cf:PointToObjectSpace(ojo):Max(-c.medio):Min(c.medio) - ojo -- a lo más cercano de la caja
-		if va:Dot(va) < PEGADO * PEGADO then
+		if va:Dot(va) < cerca * cerca then
 			return true
 		end
 	end
 	return false
+end
+
+-- ¿Se le está metiendo la cámara? 1: ya está adentro; 0: le falta más de un paso. Vista por dentro es una reja de color que pinta toda la
+-- pantalla (la Pluma Eterna, al llegar con el Fénix).
+local PASO = 2.5
+local function metida(x: Estorbo, ojo: Vector3): number
+	local mas = 0
+	for _, p in x.partes do
+		local o, medio = p.CFrame:PointToObjectSpace(ojo), p.Size / 2
+		mas = math.max(mas, math.clamp(1 - math.max(math.abs(o.X) - medio.X, math.abs(o.Y) - medio.Y, math.abs(o.Z) - medio.Z) / PASO, 0, 1))
+	end
+	return mas
 end
 
 -- A quién le vas a pegar (la flecha del celular, o el enemigo más a la mano en PC). nil: a nadie.
@@ -31452,6 +31594,19 @@ CollectionService:GetInstanceAddedSignal("Llama"):Connect(llama)
 for _, e in CollectionService:GetTagged("Llama") do
 	llama(e)
 end
+CollectionService:GetInstanceAddedSignal("Mosaico"):Connect(cascada)
+for _, p in CollectionService:GetTagged("Mosaico") do
+	cascada(p)
+end
+local function suelta(p: Instance) -- (ver Obra.muro)
+	if p:IsA("BasePart") then
+		Despeje.pieza(p.Name, { p })
+	end
+end
+CollectionService:GetInstanceAddedSignal("Muro"):Connect(suelta)
+for _, p in CollectionService:GetTagged("Muro") do
+	suelta(p)
+end
 local function mirarLlamas(ojo: Vector3, campo: number, paso: number)
 	local alto = 2 * math.tan(math.rad(campo / 2)) -- lo que cabe a lo alto, a un stud de la cámara
 	for e, x in llamas do
@@ -31469,6 +31624,7 @@ local function mirarLlamas(ojo: Vector3, campo: number, paso: number)
 	end
 end
 
+local SALA, EN_FILA = 150, -3 -- hasta dónde cuentan los muros (lo que mide una sala), y quien se mete en el hueco entre dos sigue dentro
 local mirado = 0
 -- `yo`: dónde está tu cuerpo.
 function Despeje.mirar(yo: Vector3?, dt: number)
@@ -31494,15 +31650,33 @@ function Despeje.mirar(yo: Vector3?, dt: number)
 		otroLargo = math.max(0.01, w:Dot(w))
 	end
 	local alcance = math.sqrt(math.max(largo, otroLargo)) + 3
+	local cerca = math.clamp(math.sqrt(largo) * DE_LEJOS, PEGADO, MAXIMO)
 	for _, x in estorbos do
 		local meta = 0
 		local lejos = x.centro - ojo
-		if math.abs(lejos.X) < x.radio + alcance and math.abs(lejos.Z) < x.radio + alcance and (encima(x, ojo) or not x.gruesa and (tapa(x, ojo, va, largo) or (otro and tapa(x, ojo, otro, otroLargo)))) then
-			meta = x.velos
+		if math.abs(lejos.X) < x.radio + alcance and math.abs(lejos.Z) < x.radio + alcance and (encima(x, ojo, cerca) or not x.gruesa and (tapa(x, ojo, va, largo) or (otro and tapa(x, ojo, otro, otroLargo)))) then
+			meta = if x.suelto then x.velos + (1 - x.velos) * metida(x, ojo) else x.velos
 		end
 		if x.velo ~= meta then
 			x.velo = if math.abs(x.velo - meta) < 0.03 then meta else x.velo + (meta - x.velo) * paso
 			pintar(x)
+		end
+	end
+	for _, x in muros do
+		local va2 = yo - x.cara
+		local meta = if math.abs(va2.X) < SALA and math.abs(va2.Z) < SALA and va2:Dot(x.adentro) > EN_FILA and (ojo - x.cara):Dot(x.adentro) < 0.6 then 1 else 0
+		if x.velo ~= meta then
+			x.velo = if math.abs(x.velo - meta) < 0.05 then meta else x.velo + (meta - x.velo) * math.min(1, paso * 1.6)
+			for _, p in x.partes do
+				p.LocalTransparencyModifier = x.velo
+				if x.dibujado then
+					for _, t in p:GetChildren() do
+						if t:IsA("Decal") then
+							t.LocalTransparencyModifier = x.velo
+						end
+					end
+				end
+			end
 		end
 	end
 end
@@ -32061,7 +32235,8 @@ local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
 	local claro = 0
 	if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
 		local l = p.CFrame:PointToObjectSpace(ojo)
-		claro = math.clamp(1 - math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z) / CERCA, 0, 1) * 0.92
+		local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
+		claro = if separa < 0 then 1 else math.clamp(1 - separa / CERCA, 0, 1) * 0.92 -- con la cámara adentro, sus caras teñían toda la pantalla
 		if tu and claro < 0.75 and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
 			claro = 0.75
 		end
@@ -32069,7 +32244,7 @@ local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
 	claro = math.max(claro, velo)
 	local va = p.LocalTransparencyModifier
 	if va ~= claro then -- lo que nace encima de ti, de golpe: a medias alcanzaría a cegarte
-		p.LocalTransparencyModifier = if math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
+		p.LocalTransparencyModifier = if claro == 1 or math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
 	end
 end
 
@@ -61406,16 +61581,25 @@ local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
 local sinBano: { [string]: boolean } = {} -- las que ya traen los colores de su tierra (ver `tierraDe`)
 local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true, Alborada = true } -- los juegos hechos para un solo lugar
 local azar = Random.new(77)
+-- Aquí cada pieza se busca por su nombre. La Tumba y la Fundición hicieron, cada una, sus «montones»: con el mismo nombre salían los dos
+-- encimados, el oro del Faraón sobre la chatarra del Autómata. `repetidas`: los nombres que traen dos juegos distintos (debe estar vacía).
+local APODO: { [string]: { [string]: string } } = { Fundicion = { MontonA = "ChatarraA", MontonB = "ChatarraB" } }
+Paisaje.repetidas = {} :: { string }
 
 local function alistar(kit: Model)
+	local apodos = APODO[kit.Name] or {}
 	for _, x in kit:GetChildren() do
-		local nombre, base = x:GetAttribute("De"), x:GetAttribute("Base")
-		if x:IsA("BasePart") and type(nombre) == "string" and typeof(base) == "CFrame" then
+		local de, base = x:GetAttribute("De"), x:GetAttribute("Base")
+		if x:IsA("BasePart") and type(de) == "string" and typeof(base) == "CFrame" then
+			local nombre = apodos[de] or de
 			local p = x:Clone()
 			for atributo in p:GetAttributes() do
 				p:SetAttribute(atributo, nil)
 			end
 			local lista = piezas[nombre] or {}
+			if lista[1] and lista[1].kit ~= kit.Name then
+				table.insert(Paisaje.repetidas, nombre)
+			end
 			table.insert(lista, {
 				p = p, base = base.Position, luz = p.Material == Enum.Material.Neon,
 				forma = if p:IsA("MeshPart") then p.MeshId else "", kit = kit.Name, vista = false,
@@ -61517,6 +61701,7 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 			end
 		end
 	end
+	Despeje.pieza(nombre, puestas)
 	return puestas
 end
 
@@ -75411,6 +75596,7 @@ type Cuerpo = {
 	raiz: BasePart, tipo: string, modelo: Model, huesos: { Hueso }, esqueleto: Esqueleto, quieto: Pose, cf: CFrame, paso: number,
 	barra: Frame?, gesto: string, gestoInicio: number, gestoDur: number, escala: number, destello: number,
 	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
+	mas: number, -- y qué tan clara va su pieza más aclarada
 	pausa: number, -- hasta cuándo no vuelve a ponerse blanco por un golpe
 	turno: number, atrasado: number, -- los que están lejos se mueven uno de cada 4 cuadros
 	oculto: boolean, -- tan lejos que ni se dibuja
@@ -75666,7 +75852,7 @@ local function agregarEnemigo(raiz: Instance)
 	local suelo = raiz:GetAttribute("Piso")
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = Instance.new("Model"), huesos = {}, esqueleto = {} :: any, quieto = {}, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
+		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, mas = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
 		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil, jefe = nil,
 		piso = if type(suelo) == "number" then suelo else 0, medio = info.altura / 2,
 	}
@@ -76456,9 +76642,16 @@ local function teTapa(c: Cuerpo, ojo: Vector3, tu: Vector3): boolean
 	local alto = ojo.Y + (tu.Y - ojo.Y) * t / largo
 	return (rel - hacia / largo * t).Magnitude < info.radio and alto < centro.Y + info.altura / 2 + 1
 end
--- Y aunque él no te tape, una pieza suya que pasa pegada a la cámara (una espada o un puño que vuela) sí: esa se aclara sola.
+-- Y aunque él no te tape, una pieza suya sí puede: la que pasa pegada a la cámara (una espada o un puño que vuela) y la que se te pone
+-- enfrente (su escudo, una pata). Ésas se aclaran solas.
 local PEGADA = 7
-local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: boolean)
+local MIEMBRO = Vector3.one * 0.4
+local function cruza(l: Vector3, va: Vector3, m: Vector3): boolean -- todo visto desde la pieza: el ojo, lo que falta hasta ti y su medio tamaño
+	local a, b = (-m - l) / va, (m - l) / va
+	local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
+	return entra < 0.97 and entra <= math.min(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) and entra > 0
+end
+local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: boolean, tu: Vector3?)
 	local meta = if si then 0.8 else 0
 	if c.claro == meta and not (toca and c.jefe) then
 		return
@@ -76467,17 +76660,31 @@ local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: b
 	if math.abs(meta - c.claro) < 0.02 then
 		c.claro = meta
 	end
+	local mas = c.claro
+	local va = if tu and (tu - ojo).Magnitude > 2 then tu + Vector3.new(0.01, 1, 0.01) - ojo else nil
 	for _, h in c.huesos do
 		local p, claro = h.p, c.claro
 		if c.jefe then
 			local m, l = p.Size / 2, p.CFrame:PointToObjectSpace(ojo)
 			local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
 			claro = math.max(claro, 0.95 * math.clamp(1 - separa / PEGADA, 0, 1))
+			local era = h.cruza or 0
+			local f = if va and claro < 0.8 and cruza(l, p.CFrame:VectorToObjectSpace(va), m + MIEMBRO) then 0.8 else 0
+			f = if math.abs(f - era) < 0.05 then f else era + (f - era) * 0.45 -- (se mira uno de cada tres cuadros)
+			h.cruza = f
+			claro = math.max(claro, f)
 		end
+		mas = math.max(mas, claro)
 		if p.LocalTransparencyModifier ~= claro then
 			p.LocalTransparencyModifier = claro
 		end
 	end
+	c.mas = mas
+end
+-- Lo que lo pinta de un color (el blanco de un golpe, lo oscuro de cuando se cubre, el dorado) Roblox lo dibuja entero aunque él esté casi
+-- transparente: con el jefe entre la cámara y tú, cada golpe tuyo llenaba la pantalla de blanco. Cuánto de ese color queda, de 0 a 1.
+local function lleno(c: Cuerpo): number
+	return math.clamp(1 - c.mas * 3, 0, 1)
 end
 
 -- Cuando se cubre y no le entra nada (Alba con el ojo cerrado) se queda a oscuras: se nota de lejos que no hay que pegarle.
@@ -76501,7 +76708,7 @@ local function velo(c: Cuerpo, dt: number)
 	if v then
 		v.f = math.clamp(v.f + (if si then dt / 0.25 else -dt / 0.12), 0, 1)
 		local f = math.floor(v.f * 4 + 0.5) / 4 -- a saltos, como todo lo de cuadritos
-		v.h.FillTransparency, v.h.OutlineTransparency = 1 - f * 0.6, 1 - f * 0.9
+		v.h.FillTransparency, v.h.OutlineTransparency = 1 - f * 0.6 * lleno(c), 1 - f * 0.9
 		v.h.Enabled = c.brillo == nil
 		if v.f <= 0 and not si then
 			v.h:Destroy()
@@ -76527,7 +76734,7 @@ local function guardia(c: Cuerpo, ahora: number, dt: number)
 		c.abierto = nil
 	elseif a then
 		local paso = math.floor(ahora * 6) % 3 -- a saltos, como todo lo de cuadritos
-		a.h.FillTransparency = 0.7 + paso * 0.1
+		a.h.FillTransparency = 1 - (0.3 - paso * 0.1) * lleno(c)
 		a.h.Enabled = c.brillo == nil -- el blanco del golpe manda
 		a.chispa += dt
 		if a.chispa > 0.09 then
@@ -76660,7 +76867,7 @@ function Visuales.iniciar()
 		if (cuadro + c.turno) % (if c.simple then 3 elseif lejos > 150 then 4 else 1) == 0 then -- lo que casi no se ve se mueve a saltos
 			Visuales.poseEnemigo(c, ahora, c.atrasado, partes, cfs)
 			c.atrasado = 0
-			aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt, ojo, cuadro % 3 == 0)
+			aclarar(c, tu ~= nil and teTapa(c, ojo, tu), dt, ojo, cuadro % 3 == 0, tu)
 		end
 		if c.jefe then
 			guardia(c, ahora, dt)
@@ -76672,8 +76879,9 @@ function Visuales.iniciar()
 			if c.actor or c.jefe then -- lleva dibujo encima: el blanco va por fuera, con borde negro
 				if encendido and not c.brillo then
 					local b = Instance.new("Highlight")
-					b.FillColor, b.OutlineColor = blanco, Color3.new(0, 0, 0)
-					b.FillTransparency = 0.1
+					local queda = lleno(c)
+					b.FillColor, b.OutlineColor = blanco, if queda < 0.5 then blanco else Color3.new(0, 0, 0)
+					b.FillTransparency = 1 - 0.9 * queda
 					b.DepthMode = Enum.HighlightDepthMode.Occluded
 					b.Parent = c.modelo
 					c.brillo = b

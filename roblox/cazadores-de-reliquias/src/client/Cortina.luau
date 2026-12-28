@@ -279,8 +279,8 @@ end
 
 local function dibujar(t: Tela, ahora: number, camara: Vector3, tapa: boolean)
 	local c, s = t.c, ahora - t.desde
-	-- desde atrás de la tela no se vería la pelea: se hace casi transparente
-	local meta = if t.estado == "umbral" then 0.35 elseif tapa then 0.9 else 0
+	-- desde atrás de la tela no se vería la pelea: sólo quedan sus rayos (hasta casi transparente, la del Fénix pintaba de naranja media pantalla)
+	local meta = if t.estado == "umbral" then 0.35 elseif tapa then 1 else 0
 	local corte = (camara - t.ojo).Magnitude > 10 -- la cámara brincó a otro lado: sin transición
 	t.ojo = camara
 	if t.estado == "rompe" then
@@ -377,6 +377,19 @@ function Cortina.adentro(tipo: string): boolean
 	return Config.dentro(jefe.zona, r.Position) and Config.alInterior(jefe.cortina, r.Position) > -1
 end
 
+-- ¿La cámara te mira a través de ella? De una puerta, basta con que esté del otro lado. La redonda, que rodea por donde llegaste, tiene muro
+-- atrás: con la cámara lejos queda en medio aunque no la toque.
+local function enMedio(c: Config.Cortina, ojo: Vector3, pos: Vector3): boolean
+	if Config.alInterior(c, pos) <= 0 then
+		return false
+	elseif not c.radio or Config.alInterior(c, ojo) < 3.6 then
+		return Config.alInterior(c, ojo) < 3.6
+	end
+	local de, va = V(ojo.X - c.en.X, 0, ojo.Z - c.en.Z), V(pos.X - ojo.X, 0, pos.Z - ojo.Z)
+	local k = -de:Dot(va) / math.max(0.01, va:Dot(va))
+	return k > 0 and k < 1 and (de + va * k).Magnitude < c.radio * 1.16 + 3.6 -- (su sello es un poco más ancho que ella)
+end
+
 local function estrenar(tipo: string, c: Config.Cortina, cerrada: boolean): Tela
 	local t = armar(tipo, c)
 	tela = t
@@ -445,8 +458,7 @@ local function mover()
 	tocar(t, vivo, cerrada, ahora)
 	local personaje = yo.Character
 	local r = personaje and personaje:FindFirstChild("HumanoidRootPart")
-	local adentro = r ~= nil and r:IsA("BasePart") and Config.alInterior(t.c, r.Position) > 0
-	dibujar(t, ahora, ojo, adentro and Config.alInterior(t.c, ojo) < 3.6)
+	dibujar(t, ahora, ojo, r ~= nil and r:IsA("BasePart") and enMedio(t.c, ojo, r.Position))
 end
 
 function Cortina.iniciar()

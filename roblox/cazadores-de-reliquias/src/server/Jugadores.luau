@@ -950,10 +950,11 @@ local function alEntrar(j: Player)
 		return j.Parent ~= nil
 	end)
 	if not j.Parent then
-		-- Se fue mientras cargaba: se suelta su partida, salvo que ya haya vuelto a entrar aquí mismo (la está usando).
+		-- Se fue mientras cargaba: se suelta su partida, salvo que ya haya vuelto a entrar aquí mismo (la está usando). Lo que se cargó no se
+		-- escribe: si esta carga tardó tanto que entre tanto volvió, jugó y se fue, sería regresarlo a su partida vieja.
 		if puedeGuardar and not Players:GetPlayerByUserId(j.UserId) then
 			Datos.abrir(j.UserId)
-			Datos.guardar(j.UserId, partida, true)
+			Datos.guardar(j.UserId, nil, true)
 		end
 		return
 	end
@@ -1581,7 +1582,7 @@ function Jugadores.iniciar()
 				task.spawn(Datos.guardar, j.UserId, e.partida, true)
 			end
 		end
-		Datos.esperarPendientes(25)
+		Datos.esperarPendientes(28)
 	end)
 end
 

@@ -92,7 +92,11 @@ local function muros()
 		caja("Muro", lado * 12, lado * 61.8, 0, 46, 79, 82.1, PARDA)
 		caja("Muro", lado * 58, lado * 61.9, 44.1, 58, -80.6, -43, PARDA)
 		caja("Arquitrabe", lado * 29, lado * 35, 38, 43.9, -43.6, 79, PARDA)
+		-- los relieves, las pilastras y las puertas salen de la pared: sin esto, quien se le pega queda metido en ellos
+		cerca(if lado < 0 then -58 else 56.6, if lado < 0 then -56.6 else 58, -53, 79)
+		cerca(if lado < 0 then -58 else 12, if lado < 0 then -12 else 58, 77.6, 79)
 	end
+	cerca(56.6, 58, -61.4, -53) -- del otro lado está el hueco del cuarto secreto
 	Obra.traje("FrenteTumba", base, UNO, nil, function()
 		armar("Friso", base * CFrame.new(0, 0, 79), { { 0, 33, 0, 115.6, 4, 1.2, LAPIS }, { 0, 30.4, 0, 115.6, 1.2, 1.8, ORO } })
 	end)
@@ -220,6 +224,9 @@ local function tesoro()
 			armar("Vaso", cf, { { -2.4, 2.4, 0.4, 2.8, 4.8, 2.8, CARA }, { 0.6, 2.4, 0, 2.8, 4.8, 2.8, TERRACOTA }, { 3.4, 2.4, 0.4, 2.8, 4.8, 2.8, TURQUESA } })
 		end)
 	end
+	cerca(-58, -53.2, -31.6, -23.8)
+	cerca(44.6, 52.4, 73.8, 79)
+	cerca(49, 58, -7, 1.2) -- el cofre
 end
 -- Arena que se cuela por el techo y se amontona.
 local function arena()

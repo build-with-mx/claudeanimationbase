@@ -2,6 +2,8 @@
 -- Que nada te tape la pelea (client/Despeje): lo delgado y las hojas se aclaran cuando quedan en medio o pegados a la cámara, un poste a tu
 -- espalda ya no te pega la cámara a la cabeza, y un muro sigue siendo un muro. Nada de eso cambia los choques.
 vestir()
+local fd = fuente("StarterPlayer/StarterPlayerScripts/Despeje") -- para ver desde aquí qué se aclara junto
+fd.fuente = fd.fuente:gsub("local function apuntar%(x: Estorbo%)", "Despeje.lista = estorbos\n%0", 1)
 M.iniciar(FUENTES)
 M.avanzar(1)
 M.sinPortada = true
@@ -25,6 +27,8 @@ M.lanzarEn("servidor", function()
 end)
 teletransportar(j, 0, -120)
 M.avanzar(12) -- que se vista todo
+local Despeje
+M.lanzarEn(j, function() Despeje = M.modulo("Players/Ana/PlayerScripts/Despeje") end)
 local paisaje = nil
 for _, f in M.workspace:GetChildren() do if f.Name == "Paisaje" and f.d.lado == j then paisaje = f end end
 local function visto(f) local r M.lanzarEn(j, function() r = f() end) return r end
@@ -193,27 +197,29 @@ end
 
 -- ===== Un árbol cuenta dos veces: por su copa y por su tronco =====
 do
-	teletransportar(j, 0, 20)
+	teletransportar(j, 0, 8)
 	local arbol
 	M.lanzarEn(j, function() -- uno de prueba, con su tamaño de verdad
 		arbol = M.crear("Part")
-		arbol.Anchored, arbol.CanCollide, arbol.Size, arbol.CFrame = true, false, v3(12, 27, 13), M.CFrame.new(40, 13.5, 20)
+		arbol.Anchored, arbol.CanCollide, arbol.Size, arbol.CFrame = true, false, v3(12, 27, 13), M.CFrame.new(0, 13.5, 16)
 		arbol.Parent = paisaje
 		local tronco = M.crear("Part")
-		tronco.Anchored, tronco.Size, tronco.CFrame = true, v3(2.7, 20, 2.7), M.CFrame.new(40, 10, 20)
+		tronco.Anchored, tronco.Size, tronco.CFrame = true, v3(2.7, 20, 2.7), M.CFrame.new(0, 10, 16)
 		local D = M.modulo("Players/Ana/PlayerScripts/Despeje")
 		D.hojas("ArbolB", { arbol })
 		revisar("La cámara pasa por alto su tronco", D.solido("ArbolB", { tronco }, { arbol })[tronco] == true)
 	end)
 	local function camaraEn(alto)
-		M.camaraDe[j] = function() return M.CFrame.lookAt(v3(40, alto, 25), v3(40, alto - 2, 0)) end
+		M.camaraDe[j] = function() return M.CFrame.lookAt(v3(0, alto, 21), v3(0, alto - 2, 0)) end
 		M.avanzar(1.2)
 		return velo(arbol)
 	end
 	revisar("Con la cámara entre sus hojas se aclara", camaraEn(15) > 0.8, velo(arbol))
 	local v = camaraEn(7)
 	revisar("…y al bajar, cuando ya sólo estorba el tronco, sigue aclarado", v > 0.7 and v < 0.8, v)
-	revisar("…y al alejarse vuelve", camaraEn(60) == 0, velo(arbol))
+	M.camaraDe[j] = function() return M.CFrame.lookAt(v3(-22, 8, 16), v3(-22, 6, 0)) end
+	M.avanzar(1.2)
+	revisar("…y al alejarse vuelve", velo(arbol) == 0, velo(arbol))
 	M.camaraDe[j] = nil
 	M.lanzarEn(j, function() arbol:Destroy() end)
 end
@@ -247,9 +253,101 @@ do
 	end
 	revisar("Pegada a la cámara, la columna se aclara", camaraEn(46, 20, 46, 0) > 0.6, velo(dibujo))
 	revisar("…pero la casa no", velo(casa) == 0, velo(casa))
-	revisar("…y a ocho pasos se ve completa, aunque esté en medio", camaraEn(52.5, 20, 0, 20) == 0, velo(dibujo))
+	teletransportar(j, 34, 20)
+	revisar("…y a quince pasos se ve completa, aunque esté en medio", camaraEn(60, 20, 0, 20) == 0, velo(dibujo))
+	-- con la cámara lejos de ti, como con los jefes, lo que le pasa a un lado se aclara desde antes
+	teletransportar(j, 54.5, -2)
+	revisar("Con la cámara alejada, lo que le queda a diez pasos también se aclara", camaraEn(54.5, 20, 54.5, 0) > 0.6, velo(dibujo))
+	revisar("…pero la casa no, ni lo que le queda a catorce", velo(casa) == 0 and camaraEn(58.5, 20, 58.5, 0) == 0, `{velo(casa)} y {velo(dibujo)}`)
 	M.camaraDe[j] = nil
 	M.lanzarEn(j, function() dibujo:Destroy() casa:Destroy() end)
+end
+
+-- ===== En las salas de los jefes nada detiene a la cámara: lo suelto se aclara y el muro que le queda delante desaparece =====
+do
+	M.camaraDe[j] = nil
+	M.modulo("ServerScriptService/Juego/Jugadores").estado(j).entidad.invulnerable = 1e9
+	local function busca(que, x0, x1, z0, z1, cual)
+		local lista = {}
+		for _, p in mapa:GetChildren() do
+			local q = p:IsA("BasePart") and p.CanCollide and p.Size.Y > 8 and p.Position or nil
+			if q and q.X > x0 and q.X < x1 and q.Z > z0 and q.Z < z1 and lider(p) == que then table.insert(lista, p) end
+		end
+		return lista[cual or 1]
+	end
+	local function piezasDe(que, p) -- lo que se ve en el lugar de ese bloque, con su nombre
+		local l = {}
+		for _, x in paisaje:GetDescendants() do
+			if x:IsA("BasePart") and x.Name == que and plano(x.Position - p.Position).Magnitude < 9 then table.insert(l, x) end
+		end
+		return l
+	end
+	teletransportar(j, 1985, -560)
+	M.avanzar(6)
+	local col = busca("ColumnaF", 1930, 2070, -630, -490)
+	if col then
+		local d = plano(v3(2000, 0, -560) - col.Position).Unit
+		parar(plano(col.Position) + d * 7, d)
+		local lejos = (camara() - raiz(j).Position).Magnitude
+		revisar("Con un jefe, una columna a tu espalda no acerca la cámara", lejos > 20, string.format("a %.1f studs", lejos))
+		local suyas = piezasDe("ColumnaF", col)
+		revisar("…y se aclara", #suyas > 0 and velo(suyas[1]) > 0.6, `{#suyas} piezas, {suyas[1] and velo(suyas[1])}`)
+		revisar("…pero sigue chocando", col.CanCollide and col.Transparency == 0)
+		if suyas[1] then
+			local adentro = suyas[1].Position
+			M.camaraDe[j] = function(r) return M.CFrame.lookAt(adentro, r.Position) end
+			M.avanzar(1.2)
+			revisar("Si la cámara se le mete adentro, ni se dibuja", velo(suyas[1]) == 1, velo(suyas[1]))
+			M.camaraDe[j] = function(r) return M.CFrame.lookAt(adentro - d * 9 + v3(0, 3, 0), r.Position) end
+			M.avanzar(1.2)
+			revisar("…y desde atrás se ve apenas", velo(suyas[1]) > 0.6 and velo(suyas[1]) < 0.9, velo(suyas[1]))
+			M.camaraDe[j] = nil
+		end
+	else
+		revisar("Hay dónde probar una columna de la Fundición", false, tostring(col))
+	end
+	for _, caso in { { "ParedA", 1930, 2070, -630, -490, 1985, -560 }, { "CraterA", 1926, 2074, 486, 634, 2020, 560 }, { "MuroMarA", -2082, -1918, 478, 642, -2030, 560 } } do
+		teletransportar(j, caso[6], caso[7])
+		M.avanzar(6)
+		local muro = busca(caso[1], caso[2], caso[3], caso[4], caso[5], 3)
+		if not muro then revisar(`Hay dónde probar {caso[1]}`, false) continue end
+		local suya
+		for _, x in paisaje:GetDescendants() do
+			if x:IsA("BasePart") and x.Name == caso[1] and (not suya or plano(x.Position - muro.Position).Magnitude < plano(suya.Position - muro.Position).Magnitude) then suya = x end
+		end
+		local adentro = plano(suya.CFrame.LookVector).Unit
+		local p = plano(suya.Position) + adentro * 9
+		parar(p, adentro)
+		local lejos = (camara() - raiz(j).Position).Magnitude
+		revisar(`{caso[1]} a tu espalda tampoco la acerca`, lejos > 20, string.format("a %.1f studs", lejos))
+		revisar("…y deja de dibujarse", velo(suya) == 1, velo(suya))
+		revisar("…pero sigue chocando", muro.CanCollide and muro.Transparency == 0)
+		parar(p + adentro * 6, -adentro)
+		revisar("…y al voltear, ahí está", velo(suya) == 0, velo(suya))
+	end
+	teletransportar(j, 0, -120)
+	M.avanzar(2)
+end
+
+-- ===== Nada se aclara junto con algo que está lejos, y cada pieza tiene su propio nombre =====
+do
+	local peor, cual = 0, "nada"
+	for _, x in Despeje.lista do
+		local veces, base = {}, string.gsub(x.partes[1].Name, "_luz%d*$", "")
+		for _, p in x.partes do veces[p.Name] = (veces[p.Name] or 0) + 1 end
+		for _, p in if x.cajas then x.partes else {} do
+			if veces[p.Name] == 1 and string.gsub(p.Name, "_luz%d*$", "") == base then continue end -- una sola pieza, por grande que sea
+			local cerca = 1e9
+			for _, c in x.cajas do
+				local q = c.cf:PointToObjectSpace(p.Position)
+				cerca = math.min(cerca, v3(math.max(0, math.abs(q.X) - c.medio.X), math.max(0, math.abs(q.Y) - c.medio.Y), math.max(0, math.abs(q.Z) - c.medio.Z)).Magnitude)
+			end
+			if cerca > peor then peor, cual = cerca, p.Name end
+		end
+	end
+	revisar("Lo que se aclara junto está junto (un sarcófago no se lleva toda la pared)", #Despeje.lista > 500 and peor < 14, string.format("%d cosas; %s, a %.1f studs", #Despeje.lista, cual, peor))
+	local dobles = visto(function() return M.modulo("Players/Ana/PlayerScripts/Paisaje").repetidas end)
+	revisar("Ninguna pieza del mapa se llama igual que otra (saldrían encimadas)", #dobles == 0, table.concat(dobles, ", "))
 end
 
 -- ===== Un dibujo que arde entre tu cámara y tú no te esconde =====
@@ -284,6 +382,22 @@ do
 	M.avanzar(2)
 	n, claro = ponla(yo + v3(0, 0, 1), nil)
 	revisar("…y lo que te estalla encima también", n > 0 and claro < 0.05, `{n}: {claro}`)
+end
+
+-- ===== Un cristal gigante con la cámara adentro no tiñe la pantalla =====
+do
+	local cristal
+	M.lanzarEn(j, function()
+		local D = M.modulo("Players/Ana/PlayerScripts/Dibujo")
+		cristal = D.parte(M.Enum.PartType.Block, v3(17, 20, 18), M.CFrame.new(camara()), M.Color3.new(1, 1, 1), M.Enum.Material.Neon, 0)
+		cristal.Parent = D.carpeta
+	end)
+	M.avanzar(0.2)
+	revisar("Lo que nace alrededor de la cámara no se dibuja", velo(cristal) == 1, velo(cristal))
+	M.lanzarEn(j, function() cristal.CFrame = M.CFrame.new(camara() + v3(0, 0, 13)) end)
+	M.avanzar(0.5)
+	revisar("…y a cuatro pasos se ve a medias", velo(cristal) > 0.2 and velo(cristal) < 0.8, velo(cristal))
+	M.lanzarEn(j, function() cristal:Destroy() end)
 end
 
 -- ===== Girar algo sobre sí mismo no lo hace más ancho =====

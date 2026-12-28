@@ -93,7 +93,28 @@ M.avanzar(1.3)
 revisar("Su pared ya la detiene", tela(ana) ~= nil and tela(ana).Pared.CanCollide)
 M.avanzar(0.6)
 revisar("Al terminar la escena le da un respiro antes de atacar", not avisa or avisa - cerro > Config.Cortina.Escena + 0.9, avisa and string.format("avisa a los %.2f s", avisa - cerro) or "todavía no")
+local pide = math.clamp(22 + (info.altura - 25) * 0.6, 22, 30) -- de los normales a los gigantes
+revisar("La cámara se aleja lo que pide su tamaño", math.abs(ana.d.zoom - pide) < 0.1, `{ana.d.zoom}, pide {pide}`)
 revisar("…y la de Beto, que está lejos, ni existe", tela(beto) == nil)
+do -- la cámara lejos: la tela no puede quedar entre ella y tú
+	local function clara() -- lo menos transparente que se ve de ella
+		local menos = 1
+		for _, x in tela(ana):GetDescendants() do
+			local t = x.ClassName == "Beam" and x.Enabled ~= false and x.Transparency[1]
+			for _, k in if type(t) == "table" then t elseif t then { { 0, t } } else {} do menos = math.min(menos, k[2]) end
+		end
+		return menos
+	end
+	local lejos = 2 * (c.radio or 0) + 11
+	M.camaraDe[ana] = function(r) return M.CFrame.lookAt(punto(-lejos) + v3(0, 9, 0), r.Position + v3(0, 2, 0)) end
+	M.avanzar(1)
+	revisar("Con la cámara del otro lado, la tela se hace casi transparente", clara() > 0.5, string.format("%.2f", clara()))
+	M.camaraDe[ana] = function(r) return M.CFrame.lookAt(r.Position + c.adentro * 16 + v3(0, 9, 0), r.Position + v3(0, 2, 0)) end
+	M.avanzar(1)
+	revisar("…y mirándola desde adentro se ve entera", clara() < 0.3, string.format("%.2f", clara()))
+	M.camaraDe[ana] = nil
+	M.avanzar(0.5)
+end
 
 -- ===== Nadie se sale =====
 e.entidad.invulnerable = 1e9

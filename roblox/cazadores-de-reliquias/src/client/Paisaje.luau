@@ -111,16 +111,25 @@ local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
 local sinBano: { [string]: boolean } = {} -- las que ya traen los colores de su tierra (ver `tierraDe`)
 local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true, Alborada = true } -- los juegos hechos para un solo lugar
 local azar = Random.new(77)
+-- Aquí cada pieza se busca por su nombre. La Tumba y la Fundición hicieron, cada una, sus «montones»: con el mismo nombre salían los dos
+-- encimados, el oro del Faraón sobre la chatarra del Autómata. `repetidas`: los nombres que traen dos juegos distintos (debe estar vacía).
+local APODO: { [string]: { [string]: string } } = { Fundicion = { MontonA = "ChatarraA", MontonB = "ChatarraB" } }
+Paisaje.repetidas = {} :: { string }
 
 local function alistar(kit: Model)
+	local apodos = APODO[kit.Name] or {}
 	for _, x in kit:GetChildren() do
-		local nombre, base = x:GetAttribute("De"), x:GetAttribute("Base")
-		if x:IsA("BasePart") and type(nombre) == "string" and typeof(base) == "CFrame" then
+		local de, base = x:GetAttribute("De"), x:GetAttribute("Base")
+		if x:IsA("BasePart") and type(de) == "string" and typeof(base) == "CFrame" then
+			local nombre = apodos[de] or de
 			local p = x:Clone()
 			for atributo in p:GetAttributes() do
 				p:SetAttribute(atributo, nil)
 			end
 			local lista = piezas[nombre] or {}
+			if lista[1] and lista[1].kit ~= kit.Name then
+				table.insert(Paisaje.repetidas, nombre)
+			end
 			table.insert(lista, {
 				p = p, base = base.Position, luz = p.Material == Enum.Material.Neon,
 				forma = if p:IsA("MeshPart") then p.MeshId else "", kit = kit.Name, vista = false,
@@ -222,6 +231,7 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 			end
 		end
 	end
+	Despeje.pieza(nombre, puestas)
 	return puestas
 end
 

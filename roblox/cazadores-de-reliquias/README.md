@@ -130,7 +130,7 @@ Las ruinas del norte tienen terreno de verdad: **lomas en escalones** que se sub
 - El terreno se decide en `modelos/relieve.py`, que lo escribe en `src/shared/RelieveDatos.luau`; `src/shared/Relieve.luau` le dice a los demás qué tan alto está el piso en cada punto. `src/server/EscenarioSelva.luau` pone lo que choca y `src/client/Selva.luau` lo que sólo se ve: orillas de pasto, plantas, el agua que corre, los pájaros.
 - **Los campamentos**: de todo el grupo te atacan cuando mucho dos a la vez, y entre una tanda y otra hay hueco para pegarles. Si no les has pegado te siguen poco (`correa`), así que salirte del campamento te salva y los de junto no se meten; si les pegaste de lejos, te persiguen mucho más. Lo que pegan se midió con robots que juegan como en un celular (`pruebas/campamentos.luau`): alguien de su nivel que esquiva la mitad de los golpes casi no cae.
 - **Las peleas siguen al terreno**: los golpes, los avisos en el piso y lo que se avienta suben y bajan con las lomas, los enemigos trepan los escalones y donde hay un campamento el piso es parejo.
-- Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. También los ataques: una llamarada que se atraviesa se aclara y sigues viendo a tu personaje. Y las antorchas: si la cámara pasa pegada a una, su llama se aclara en vez de llenarte la pantalla. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene. Con la espalda en un muro la cámara se te pega: ahí tu golpe sale más chico, pero nunca sin dibujo.
+- Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. También los ataques: una llamarada que se atraviesa se aclara y sigues viendo a tu personaje. Y las antorchas: si la cámara pasa pegada a una, su llama se aclara en vez de llenarte la pantalla. El jefe igual: si queda entre la cámara y tú se aclara entero, y si es sólo una pieza (su escudo, una pata), ella sola; el blanco de tus golpes le pinta entonces nada más la orilla. Lo que tenga a la cámara adentro no se dibuja. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene. Con la espalda en un muro la cámara se te pega: ahí tu golpe sale más chico, pero nunca sin dibujo. **En las salas de los jefes nada la detiene** (la pelea te arrincona, y brincaba a tu nuca a cada rato): las columnas, los montones y lo que cuelga se aclaran, y el muro que le queda delante deja de dibujarse mientras tanto. Sólo la Tumba, que es un cuarto cerrado, conserva sus muros.
 - Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`); en pantallas táctiles, de entrada crece la mitad.
 
 Lo prueban `pruebas/relieve.luau`, `pruebas/paisaje.luau` y `pruebas/lugares.luau`.
@@ -357,6 +357,7 @@ juego la cámara te lo presenta con su nombre, y él espera un segundo más ante
 - Se cierra cuando alguien ya entró de verdad (8 studs), le pegó al jefe o se quedó en la puerta más de un segundo y medio.
 - **Quien venga a ayudar puede entrar; de adentro nadie sale** hasta vencerlo, caer o usar la Piedra de Regreso. Si el equipo entero cae, se abre a los 3 segundos.
 - Desde afuera no se le puede pegar.
+- Si queda entre la cámara y tú, la tela se hace invisible y sólo quedan sus rayos en el piso: se ve la pelea desde el primer momento.
 - Cuando el jefe se enfurece, la cortina cambia al color de su furia; cuando lo vences, se rompe en pedazos.
 
 Los tiempos están en `Config.Cortina` y la puerta de cada jefe, en su `jefe.cortina`.
@@ -395,7 +396,7 @@ Cuando uno de sus golpes suelta una **onda por el piso**, la onda primero se lev
 
 **Sus golpes revientan con los mismos dibujos de la reliquia que sueltan**: los del Faraón, en calaveras encendidas y manos de momia; los del Fénix, en fuego, y en fuego azul cuando se enfurece; los del Autómata, en rayos y metal al rojo; los del Guardián, en cubos de piedra con sus signos. El Leviatán, el Dragón y el dios tienen los suyos.
 
-El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape. A cada jefe le da siempre una luz de frente, del lado de tu cámara, para que no se pierda entre los muros de su propia sala.
+El escenario reacciona: cuando el jefe baja de media vida, sus luces y sellos cambian de color y brillan más. En la fortaleza la lava quema (se puede cruzar de un salto los tramos cortos). Si un jefe embiste contra una pared, se estrella y queda aturdido un momento. Al entrar a su escenario la cámara se aleja sola para que el jefe quepa entero: 22 studs, y hasta 30 con los más altos, el Leviatán y el Dragón (después la puedes mover como quieras). Cuando un enemigo grande se pone entre la cámara y tu personaje, se vuelve casi transparente para que no te tape. A cada jefe le da siempre una luz de frente, del lado de tu cámara, para que no se pierda entre los muros de su propia sala.
 
 La vida y el daño de cada jefe son para quien va solo; por cada persona extra que esté peleando dentro tiene 80% más de vida, y así dura parecido (quien sólo mira no cuenta). Sólo reciben daño de quien está dentro de su arena; si se queda vacía más de 4 segundos empiezan a recuperarse (5% de su vida por segundo).
 
@@ -511,6 +512,27 @@ Lo que cuesta y lo que no, según las reglas de Roblox de diciembre de 2026:
 
 Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es para llegar a menores de 16.
 
+**El cuestionario completo.** Para la beta abierta basta la primera pregunta (contenido restringido: **No**). El resto sólo hace falta para llegar a menores de 16: create.roblox.com → el juego → **Publish settings → Content ratings → Get a rating**. Lo contesta la persona dueña de la cuenta; esto es lo que hay en el juego:
+
+| Pregunta | Respuesta | Por qué |
+|---|---|---|
+| ¿Qué tipo de app es? | Juego | |
+| Violencia | Sí. Contra personajes humanos y contra monstruos; mundo de fantasía; estilo animado; reacción no realista; directa (con golpes); «seguido y de lejos» y «a veces y de cerca» | Hay pelea entre jugadores y bandidos con forma de persona, además de momias, golems y dragones. Quien cae se deshace en cubos. Lo de lejos y de cerca es lo que Roblox pide contestar con su cámara normal |
+| Sangre, heridas, mutilación | No | |
+| Miedo | Elementos que asustan: sí, seguido. Elementos de horror: no | Momias, esqueletos y espectros de fantasía y música de tensión; sin sustos de golpe ni cuerpos lastimados |
+| Romance, desnudos, citas | No | |
+| Apuestas | No | Los cofres al azar no son apuestas y sólo se pagan con monedas ganadas jugando |
+| Groserías | No | |
+| Alcohol, tabaco, drogas | No | Las pociones de vida y energía no cuentan (lo dice la guía de Roblox) |
+| Humor de baño | No | Los sonidos de victoria son bocinas, animales y risas |
+| Compras digitales | Sí, con Robux. ¿Al azar o que mejoren la suerte? No. ¿Premios en dinero real o NFT? No | Ver «Lo que se vende con Robux» |
+| ¿La gente se comunica? ¿Se puede bloquear, reportar? ¿Hay moderación? | Sí a las cuatro | Es el chat de Roblox, con sus herramientas |
+| ¿Sólo con amistades invitadas? | No, mientras no se activen los servidores privados | |
+| Ubicación real, símbolos de odio, terrorismo, delitos reales | No | |
+| Preguntas de Roblox: lugar para convivir, dibujo libre, tema polémico, contenido de otros juegos, inteligencia artificial, compartir fotos o videos, contenido que carga sin fin | No a todas | |
+
+Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé suerte), hay que volver a contestarlo.
+
 ## Archivos
 
 | Archivo | Qué hace |
@@ -537,7 +559,7 @@ Hacer, probar y publicar el juego no necesita ningún pago; esa cuota sólo es p
 | `src/shared/Relieve.luau`, `RelieveDatos.luau`, `RojaDatos.luau` | Qué tan alto está el piso en cada punto y qué tiene encima; el terreno de la selva y el de la zona roja |
 | `src/server/EscenarioSelva.luau`, `EscenarioRoja.luau`, `ChoquesGigantes.luau`, `Terreno.luau`, `Campamentos.luau` | Lo que choca en la selva y en la zona roja: piso, puentes, troncos, fortines, las armas gigantes (sus bloques salen de medir la pieza esculpida) y el rincón de cada campamento |
 | `src/client/Selva.luau`, `Roja.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua y la lava que se mueve |
-| `src/client/Despeje.luau` | Lo que se hace casi transparente cuando te tapa (en todo el mapa), y qué bloques delgados no detienen a la cámara; las columnas gruesas sí la detienen y se aclaran si las tiene pegadas. Lo prueba `pruebas/despeje.luau` |
+| `src/client/Despeje.luau` | Lo que se hace casi transparente cuando te tapa (en todo el mapa), y qué bloques delgados no detienen a la cámara; las columnas gruesas sí la detienen y se aclaran si las tiene pegadas. En las salas de los jefes la dejan pasar todas: lo suelto está en `SUELTOS` (y no se dibuja si la cámara se le metió adentro) y los muros en `MUROS` (una pieza nueva de una sala se apunta ahí; un bloque sin vestir, con `Obra.muro`). Lo prueba `pruebas/despeje.luau` |
 | `src/server/EscenarioRefugio.luau`, `Practica.luau` | Las casas, el mercado, las estelas y todo lo que choca en el refugio; los muñecos del patio y su cuenta |
 | `src/client/Vecinos.luau`, `Charlas.luau` | Los vecinos: sus oficios, cuándo voltean a verte y qué te dicen |
 | `src/client/Vecindario.luau`, `Practicas.luau` | El piso, el pasto, los animales y lo sembrado; cómo se mecen los muñecos y qué enseña su tablero |
@@ -615,6 +637,7 @@ Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asisten
 - **Letras agrandadas**: con `--dato letra=4` cualquier prueba o foto corre como en el aparato de quien agrandó las letras en Roblox. `pruebas/menu.luau` revisa, en seis tamaños de pantalla y tres de letra, que ningún texto salga cortado.
 - **Compras**: nada se cobra dos veces por un toque de más, ni se cobra por algo que no cambia nada. Lo prueba `pruebas/compras.luau`.
 - **Fallas**: si algo se descompone con un jugador, un enemigo, un proyectil o un efecto, los demás siguen como si nada (`src/shared/Firme.luau`). Lo prueba `pruebas/firme.luau`, que los rompe a propósito.
+- **Pantallas atoradas**: `pruebas/mono.luau` es un robot que hace lo que sea: toca botones al azar, golpea, viaja, cae, compra, gira el aparato, se sale y vuelve a entrar, solo o con otros. A cada rato se calma y se revisa que siga viendo la pantalla, que la cámara haya regresado, que pueda caminar y golpear. Con `--dato semilla=7 --dato minutos=20 --dato gente=3` corre otra partida distinta y más larga.
 - **Horas prendido**: `pruebas/aguante.luau` repite lo mismo muchas veces, con gente que entra y sale, y cuenta lo que queda vivo: un servidor viejo no debe juntar basura.
 
 El simulador es una imitación: no sustituye probar en Studio y en un celular (aspecto real, sonido, sensación, red, guardado real, compras con Robux y rendimiento).

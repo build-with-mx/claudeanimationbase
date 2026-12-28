@@ -1680,12 +1680,21 @@ RunService.PreRender:Connect(function()
 	end
 end)
 
--- Un jefe mide como cuatro personas: al entrar a su lugar la cámara se aleja sola y al salir vuelve a como estaba.
--- Cada quien la puede acercar o alejar cuando quiera.
-local PARA_JEFE = 22
+-- Un jefe mide como cuatro personas (y hay gigantes de siete): al entrar a su lugar la cámara se aleja sola, lo que pida su tamaño, y al
+-- salir vuelve a como estaba. Cada quien la puede acercar o alejar cuando quiera.
+local function paraVerlo(zona: Config.Zona): number? -- desde dónde se ve bien al jefe de ese lugar. nil: ahí no hay
+	for _, tipo in Config.OrdenJefes do
+		local info = Config.Enemigos[tipo]
+		if info.jefe and info.jefe.zona == zona then
+			return math.clamp(22 + (info.altura - 25) * 0.6, 22, 30)
+		end
+	end
+	return nil
+end
 local antesDelJefe: number? = nil
+local puesta = 0 -- a dónde se alejó sola la última vez
 local encuadres = 0
-local function encuadrar(conJefe: boolean)
+local function encuadrar(cuanto: number?)
 	encuadres += 1
 	local este = encuadres
 	while Cine.dirigiendo() do -- a media escena la cámara no está donde tú la dejaste
@@ -1697,15 +1706,15 @@ local function encuadrar(conJefe: boolean)
 	local cam = workspace.CurrentCamera
 	local d = if cam then (cam.CFrame.Position - cam.Focus.Position).Magnitude else 0
 	local antes = antesDelJefe
-	if conJefe and d > 2 and d < PARA_JEFE - 1 then -- en primera persona no se toca
-		antesDelJefe = math.clamp(antes or d, 10, PARA_JEFE)
+	if cuanto and d > 2 and d < cuanto - 1 then -- en primera persona no se toca
+		antesDelJefe, puesta = math.clamp(antes or d, 10, cuanto), cuanto
 		yo.CameraMaxZoomDistance = LEJOS.Max
-		yo.CameraMinZoomDistance = PARA_JEFE
+		yo.CameraMinZoomDistance = cuanto
 		task.wait(0.2)
 		yo.CameraMinZoomDistance = LEJOS.Min
-	elseif not conJefe and antes then
+	elseif not cuanto and antes then
 		antesDelJefe = nil
-		if d > antes and d < PARA_JEFE + 3 then -- si la movió a mano, así se queda
+		if d > antes and d < puesta + 3 then -- si la movió a mano, así se queda
 			for k = 1, 10 do -- poco a poco: de golpe marea
 				if este ~= encuadres then
 					return -- volvió a entrar
@@ -2059,7 +2068,7 @@ local function mirarAlrededor()
 				if z.nombre ~= zonaActual then
 					zonaActual = z.nombre
 					pesarLugar(z.clima)
-					task.spawn(encuadrar, table.find(Config.Arenas, z) ~= nil)
+					task.spawn(encuadrar, paraVerlo(z))
 					Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)
 				end
 				sonar(z)

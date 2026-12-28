@@ -170,6 +170,17 @@ if not parte or parte == "caidas" then
 	revisar("…y al volver abre lo más nuevo", J.estado(n) ~= nil and J.estado(n).partida.monedas == 9000)
 	M.salir(n) M.avanzar(3)
 
+	-- la carga de la primera entrada contesta tardísimo: cuando ya volvió, jugó y se fue
+	M.almacen.Reliquias_v1.User_122 = { datos = { version = 7, monedas = 70 } }
+	M.tardaRespuesta = 20
+	local o = M.entrar("Olga", 122) M.avanzar(1) M.salir(o) M.avanzar(0.5)
+	o = M.entrar("Olga", 122) M.avanzar(6)
+	revisar("Si la primera carga se atora, la segunda entrada juega con su partida", J.estado(o) ~= nil and J.estado(o).partida.monedas == 70)
+	J.estado(o).partida.monedas = 500
+	M.salir(o) M.avanzar(20)
+	local suya3 = M.almacen.Reliquias_v1.User_122
+	revisar("…y lo que contesta tarde no la regresa a la partida vieja", suya3.datos.monedas == 500 and suya3.candado == nil, suya3.datos.monedas)
+
 	-- los datos de Roblox están caídos
 	M.fallosDatos = 1000
 	local f = M.entrar("Fede", 12) M.avanzar(60)
@@ -179,7 +190,8 @@ if not parte or parte == "caidas" then
 	-- apagado con varios jugadores
 	local c, d = M.entrar("Caro", 9), M.entrar("Dani", 10) M.avanzar(3)
 	J.estado(c).partida.monedas, J.estado(d).partida.monedas = 11, 22
+	M.datosCaidos = M.tiempo() + 24
 	revisar("El servidor cierra bien", M.cerrar())
-	revisar("Al apagarse guarda a todos", M.almacen.Reliquias_v1.User_9.datos.monedas == 11 and M.almacen.Reliquias_v1.User_10.datos.monedas == 22 and M.almacen.Reliquias_v1.User_9.candado == nil)
+	revisar("Al apagarse guarda a todos, aunque los datos de Roblox tarden 24 s en regresar", M.almacen.Reliquias_v1.User_9.datos.monedas == 11 and M.almacen.Reliquias_v1.User_10.datos.monedas == 22 and M.almacen.Reliquias_v1.User_9.candado == nil)
 end
 fin()

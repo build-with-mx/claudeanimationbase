@@ -150,7 +150,7 @@ local function bultos()
 	local cara = C(52, 0, -50, 140)
 	Obra.traje("CaraCaida", cara, UNO, nil, function()
 		local p = pieza("Cara", V(26, 18, 14), cara * CFrame.new(0, 9, 3), MARMOL, M.Marble)
-		pieza("Cara", V(20, 5, 4), cara * CFrame.new(0, 2.5, -6), MARMOL, M.Marble)
+		pieza("Cara", V(15.6, 16, 2.6), cara * CFrame.new(-4.2, 8, -5.2), MARMOL, M.Marble) -- la mitad que sale más
 		luz(p, V(0, 0, -11), 22, 0.9)
 	end)
 	local mano = C(-50, 0, -50, 200)

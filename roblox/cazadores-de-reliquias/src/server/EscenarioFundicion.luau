@@ -111,7 +111,7 @@ local function muros()
 			engrane("EngraneMayor", cf * CFrame.new(0, 23, -0.6), 24, 3, sentido * 11)
 			local tubo = aro(i * 30 + sentido * 15, 65.2)
 			Obra.traje("TuboF", tubo, UNO, nil, function()
-				adorno(Obra.cilindro("Tubo", 2.6, 26, tubo * CFrame.new(0, 13, 0), COBRE, M.CorrodedMetal))
+				Obra.cilindro("Tubo", 2.6, 26, tubo * CFrame.new(0, 13, 0), COBRE, M.CorrodedMetal)
 			end)
 		end
 		local limite = vacio("Limite", V(38, 46, 3), aro(i * 30, 68, 69)) -- nadie se asoma por arriba
@@ -186,12 +186,12 @@ end
 -- ===== La chatarra ===== : cuando baja de media vida la jala toda y se arma un brazo con ella (Enemigos la quita y la regresa).
 local function chatarra()
 	for _, d in {
-		{ "MontonA", 62, 56 }, { "MontonA", 118, 56 }, { "MontonA", 242, 56 }, { "MontonA", 298, 56 },
-		{ "MontonB", 24, 56 }, { "MontonB", -24, 56 }, { "MontonB", 90, 59 }, { "MontonB", 270, 59 },
+		{ "ChatarraA", 62, 56 }, { "ChatarraA", 118, 56 }, { "ChatarraA", 242, 56 }, { "ChatarraA", 298, 56 },
+		{ "ChatarraB", 24, 56 }, { "ChatarraB", -24, 56 }, { "ChatarraB", 90, 59 }, { "ChatarraB", 270, 59 },
 	} :: { { any } } do
 		local cf = aro(d[2], d[3]) * CFrame.Angles(0, rad(azar:NextNumber(-25, 25)), 0)
 		Obra.traje(d[1], cf, UNO, nil, function()
-			local tam = if d[1] == "MontonA" then { V(17, 4.4, 11.6), V(13, 7.6, 9.6) } else { V(11, 3.2, 8), V(6.4, 5.6, 7.4) }
+			local tam = if d[1] == "ChatarraA" then { V(18.4, 4.4, 12.2), V(13, 7.6, 9.6) } else { V(11, 3.2, 8), V(6.4, 5.6, 7.4) }
 			for i, t in tam do
 				Obra.suya(pieza("Chatarra", t, cf * CFrame.new(if i == 2 then -0.6 else 0, t.Y / 2, 0), COBRE, M.CorrodedMetal), JEFE)
 			end

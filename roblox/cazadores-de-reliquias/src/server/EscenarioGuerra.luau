@@ -160,12 +160,12 @@ local function murallas() -- cortinas con cornisa, almenas y una ventana encendi
 	for k, m in { { -51, -80, 0, 60, 62 }, { 43, -80, 0, 42, 62 }, { -50, 79.4, 180, 62, 48 }, { 50, 79.4, 180, 62, 58 }, { -81, 62, 90, 34, 42 }, { -81, -27, 90, 110, 46 }, { 81, 20, -90, 118, 46 }, { 81, -69, -90, 26, 54 } } do
 		local cf, ancho, alto = C(m[1], 0, m[2], m[3]), m[4], m[5]
 		Obra.traje("MurallaGuerra", cf, V(ancho, alto, k), nil, function()
-			deco("Muralla", V(ancho, alto + 2, 2), cf * CFrame.new(0, alto / 2 - 1, 0), MURO, M.Cobblestone)
-			deco("Muralla", V(ancho + 1, 3, 3.6), cf * CFrame.new(0, alto - 2, 0), NEGRO, M.Slate)
-			furia(deco("Ventana", V(2, 5, 0.6), cf * CFrame.new(ancho * 0.18, alto * 0.76, 1), LAVA, M.Neon))
+			pieza("Muralla", V(ancho, alto + 2, 5), cf * CFrame.new(0, alto / 2 - 1, 1.3), MURO, M.Cobblestone)
+			deco("Muralla", V(ancho + 1, 3, 6.6), cf * CFrame.new(0, alto - 2, 1.3), NEGRO, M.Slate)
+			furia(deco("Ventana", V(2, 5, 0.6), cf * CFrame.new(ancho * 0.18, alto * 0.76, 3.8), LAVA, M.Neon))
 			local n = math.round(ancho / 20)
 			for i = 1, n do
-				deco("Almena", V(8, 4, 3), cf * CFrame.new((i - (n + 1) / 2) * ancho / n, alto + 1.5, 0), MURO, M.Cobblestone)
+				deco("Almena", V(8, 4, 3), cf * CFrame.new((i - (n + 1) / 2) * ancho / n, alto + 1.5, 1.3), MURO, M.Cobblestone)
 			end
 		end)
 	end
@@ -186,7 +186,7 @@ local FONDO = -85.5 -- donde apoya la espalda
 local function ciudadela()
 	viste("Ciudadela", C(0, 0, FONDO), 1, function()
 		local cf = C(0, 0, FONDO)
-		deco("Torreon", V(43, 80, 10), cf * CFrame.new(0, 39, 5), MURO, M.Cobblestone)
+		pieza("Torreon", V(43, 80, 10), cf * CFrame.new(0, 39, 5), MURO, M.Cobblestone)
 		deco("Torreon", V(50, 6, 14), cf * CFrame.new(0, 80, 5), NEGRO, M.Slate)
 		bloques("Almena", cf, MURO, M.Cobblestone, { { 6, 6.5, 3, -21, 86, 10 }, { 6, 6.5, 3, -7, 86, 10 }, { 6, 3, 3, 7, 84.4, 10 }, { 6, 6.5, 3, 21, 86, 10 } })
 		deco("Porton", V(19, 24, 1.4), cf * CFrame.new(0, 11, 10.4), MADERA, M.WoodPlanks)

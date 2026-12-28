@@ -12,6 +12,9 @@ local TARDA = {
 	JefeDragon = { calma2 = 6, furia2 = 7, furia4 = 6 },
 	JefeDios = { calma1 = 8, calma6 = 3, furia4 = 4, furia6 = 8, furia7 = 3.5, furia10 = 3 },
 }
+-- Lo que se permite de más: el vendaval del Dragón son cuatro filas de plumas con los huecos al azar, de 5 a 9 plumas cada una según dónde caigan
+-- (el juego nunca enseña más de 54 dibujos a la vez: `ESTAMPAS`, en Vfx).
+local DE_MAS = { JefeDragon = { ["furia 9"] = { d = 4 } } }
 vestir(tipo)
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -149,9 +152,10 @@ if D.lista then
 end
 for _, x in { { "p", 300, "piezas" }, { "c", 110, "cintas" }, { "m", 420, "motas" }, { "e", 75, "emisores" }, { "d", 34, "dibujos" } } do
 	table.sort(filas, function(a, b) return a[x[1]] > b[x[1]] end)
-	local lista = {}
+	local lista, bien = {}, true
+	for _, f in filas do bien = bien and f[x[1]] <= x[2] + (((DE_MAS[tipo] or {})[f.nombre] or {})[x[1]] or 0) end
 	for k = 1, math.min(3, #filas) do table.insert(lista, `{filas[k].nombre}: {filas[k][x[1]]}`) end
-	revisar(`{tipo}: ningún ataque pasa de {x[2]} {x[3]} a la vez`, filas[1][x[1]] <= x[2], table.concat(lista, " · "))
+	revisar(`{tipo}: ningún ataque pasa de {x[2]} {x[3]} a la vez`, bien, table.concat(lista, " · "))
 end
 revisar(`{tipo}: pasados unos segundos no queda nada vivo`, #quedan == 0, table.concat(quedan, " · "))
 fin()

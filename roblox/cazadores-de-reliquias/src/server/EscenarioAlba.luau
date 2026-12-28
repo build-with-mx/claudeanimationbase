@@ -135,6 +135,7 @@ local function puerta(): BasePart
 	local luz = adorno(pieza("Umbral", V(16.6, 21, 0.4), cf * CFrame.new(0, 10.5, 0), NARANJA, M.Neon))
 	luz.Transparency = 0.45
 	luz.CastShadow = false
+	Obra.muro(luz) -- llegas de espaldas a ella: con la cámara atrás, su brillo lavaba toda la pantalla
 	Obra.luz(luz, NARANJA, 30, 1.4)
 	return vacio("SalidaAlba", V(14, 8, 3), cf * CFrame.new(0, 4, -3))
 end

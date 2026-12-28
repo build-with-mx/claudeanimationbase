@@ -19,7 +19,7 @@ local function quieto() suyo().entidad.aturdido = 1e9 end
 
 -- ===== El templo =====
 local filtro = { FilterDescendantsInstances = { mapa } }
-local ESTORBAN = { Columna = true, AnclaMar = true, FarolMar = true, TesoroMar = true, CoralRojo = true, CoralAbanico = true, CostillasMar = true, Escombro = true, Casco = true, Bodega = true } -- a propósito
+local ESTORBAN = { Columna = true, AnclaMar = true, FarolMar = true, TesoroMar = true, CoralRojo = true, CoralAbanico = true, CostillasMar = true, Escombro = true, Casco = true, Bodega = true, Roca = true } -- a propósito
 local malos, alto, tapados = 0, 0, {}
 for x = -69.7, 71, 5.3 do -- sin caer justo en las juntas de las losas
 	for z = -69.7, 71, 5.3 do

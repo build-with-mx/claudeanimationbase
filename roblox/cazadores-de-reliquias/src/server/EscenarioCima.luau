@@ -206,7 +206,7 @@ local function jardin()
 	local function cosa(que: string, x: number, z: number, giro: number, tam: Vector3, color: Color3, material: Enum.Material, copa: Vector3?)
 		local cf = C(x, 0, z, giro)
 		Obra.traje(que, cf, UNO, nil, function()
-			local p = pieza(que, tam, cf * CFrame.new(0, tam.Y / 2, 0), color, material)
+			local p = pieza(que, tam, cf * CFrame.new(if que == "EstandarteJade" then -2.15 else 0, tam.Y / 2, 0), color, material) -- (su poste va a un lado de la tela)
 			if copa then
 				adorno(pieza("Copa", V(copa.X, copa.Y, copa.X), cf * CFrame.new(0, copa.Z, 0), HOJA, M.Grass))
 			elseif que == "FarolPiedra" then

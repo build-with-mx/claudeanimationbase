@@ -65,7 +65,7 @@ end
 local function arco(nombre: string, base: CFrame, ancho: number, color: Color3)
 	Obra.traje("Arco", base, Vector3.new(ancho / 22, 1.2, 1.25), nil, function()
 		for _, lado in { -1, 1 } do
-			pieza("Pilar", Vector3.new(9, 30, 9), base * CFrame.new(lado * (ancho / 2 + 4.5), 15, 0), color, Enum.Material.Limestone)
+			pieza("Pilar", Vector3.new(9, 30, 11), base * CFrame.new(lado * (ancho / 2 + 4.5), 15, 0), color, Enum.Material.Limestone)
 		end
 		pieza("Dintel", Vector3.new(ancho + 24, 6, 11), base * CFrame.new(0, 33, 0), color, Enum.Material.Slate)
 	end)

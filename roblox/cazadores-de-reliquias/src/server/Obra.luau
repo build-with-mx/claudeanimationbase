@@ -344,6 +344,11 @@ function Obra.suya(p: BasePart, jefe: string)
 	p:SetAttribute("Suya", jefe)
 end
 
+-- Algo suelto que sólo se mira desde la sala, hacia donde apunta su frente: con la cámara del otro lado deja de dibujarse (client/Despeje).
+function Obra.muro(p: BasePart)
+	p:AddTag("Muro")
+end
+
 -- Marca invisible hacia donde apunta la flecha de la misión.
 function Obra.marca(nombre: string, cf: CFrame)
 	Obra.vacio(nombre, Vector3.new(20, 1, 4), cf)
