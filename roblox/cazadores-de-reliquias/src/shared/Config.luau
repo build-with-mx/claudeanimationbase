@@ -438,7 +438,7 @@ Config.Jefe = {
 	ReinicioSinJugadores = 20,
 	EsperaCura = 4, -- sin nadie en su arena durante este tiempo empieza a recuperarse: salir a curarse no da ventaja
 	CuraPorSegundo = 0.05, -- fracción de su vida máxima
-	ProbabilidadReliquia = 70, -- % de una reliquia normal si no salió su poder
+	ProbabilidadReliquia = 35, -- % de una reliquia normal si no salió su poder
 	ProbabilidadObjeto = 40, -- % de un objeto además de lo demás (si no salió nada más, es seguro)
 	TopePremios = 2, -- nunca suelta todo: de runa, poder, equipo y reliquia, a lo más estos
 	TopeProbabilidad = 95, -- ni con toda la suerte del mundo algo es seguro
@@ -459,12 +459,16 @@ Config.Renacer = { Espera = 300, Invulnerable = 2.5 } -- la runa de Ceniza
 -- tu pecho si tienes los pies en ella: en la fortaleza, y sobre la de la zona roja.
 Config.Lava = { Dano = 12, Parte = 0.06, Altura = 4.6, Hondo = 2.7 }
 
+-- `reliquia`: cada cuántas veces (en %) trae una. Si no trae, deja el doble de monedas y la probabilidad del siguiente sube `SubeCofre`, hasta que
+-- salga una y vuelva a empezar (la misma regla que el poder de un jefe). Con eso, de cada 100 traen: unos 22 comunes, 41 raros y 76 infernales.
 Config.Cofres = {
-	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10 },
-	Raro = { nombre = "Cofre raro", espera = 480, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30 },
-	Infernal = { nombre = "Cofre infernal", espera = 900, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70 },
-	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0 },
-} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number } }
+	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10, reliquia = 10 },
+	Raro = { nombre = "Cofre raro", espera = 480, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30, reliquia = 35 },
+	Infernal = { nombre = "Cofre infernal", espera = 900, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 75 },
+	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0, reliquia = 100 },
+} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number } }
+Config.SubeCofre = 5
+Config.PrimerCofre = 18 -- quien empieza llega como si ya llevara tantos cofres vacíos: el primero que abre en su vida trae reliquia segura
 
 export type Evolucion = { nivel: number, esencias: number, monedas: number }
 -- Nivel de cada arma y cada poder: sube SÓLO al usarlo (nada de monedas ni por llevarlo puesto).
@@ -682,7 +686,7 @@ Config.TopeObjetos = 20 -- de cada uno
 Config.EsperaObjeto = 6 -- segundos entre un objeto y otro
 Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
-Config.Tienda = { CofreComun = 250, ReiniciarPorNivel = 100 }
+Config.Tienda = { CofreComun = 1000, ReiniciarPorNivel = 100 }
 -- Repartir otra vez tus puntos de atributo: más caro mientras más has crecido, y al alcance de quien va empezando y se equivocó.
 function Config.precioReinicio(nivel: number): number
 	return Config.Tienda.ReiniciarPorNivel * nivel

@@ -372,8 +372,9 @@ M.lanzarEn(eva, function()
 		if repetida and rareza > 0 then vendido += Botin.Rarezas[rareza].venta end
 	end)
 end)
+J.estado(eva).partida.secos = 100 -- que traiga reliquia: sin ella (o repetida) paga el doble
 local porCofre = ganadas(function() abrirCofre(eva, "comun1") end) - vendido
-revisar("…y de los cofres", porCofre == math.floor(Config.Cofres.Comun.monedas * 1.65 + 0.5), porCofre)
+revisar("…y de los cofres", porCofre == math.floor(Config.Cofres.Comun.monedas * (if vendido > 0 then 2 else 1) * 1.65 + 0.5), porCofre)
 M.lanzarEn("servidor", function() J.darObjeto(eva, "Lanza", 1, "prueba") end)
 local porVenta = ganadas(function() enServidor(function() J.darObjeto(eva, "Lanza", 1, "prueba") end) end)
 revisar("…pero no de lo que vendes por repetido", porVenta == Botin.Rarezas[1].venta, porVenta)

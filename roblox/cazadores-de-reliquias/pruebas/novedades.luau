@@ -44,9 +44,18 @@ if parte == "una" then
 		if ve(a, "Nota") then cuando = i break end
 	end
 	revisar("A quien ya había jugado le sale al entrar, ya sin la portada", cuando ~= nil and a.PlayerGui:FindFirstChild("Carga") == nil, cuando)
-	local cuantas = 0
-	for _, x in ve(a, "Nota"):GetChildren() do if x.Name == "Novedad" then cuantas += 1 end end
-	revisar("…con lo nuevo de la última actualización", cuantas == math.min(4, #Lista[#Lista]), cuantas)
+	local cuantas, primera, tandas = 0, nil, 0
+	for _, x in ve(a, "Nota"):GetChildren() do
+		if x.Name == "Novedad" then
+			cuantas += 1
+			if not primera or x.d.p.Position.Y.Offset < primera.d.p.Position.Y.Offset then primera = x end
+		end
+	end
+	for _, x in Lista do tandas += #x end
+	revisar("…con lo que no ha visto, cuatro renglones cuando mucho", cuantas == math.min(4, tandas), cuantas)
+	local arriba = false
+	if primera then for _, x in primera:GetDescendants() do if x:IsA("TextLabel") and x.Text == Lista[#Lista][1].titulo then arriba = true end end end
+	revisar("…y hasta arriba, lo de la última actualización", arriba)
 	revisar("…y mientras la lee se guarda la pantalla de juego", a.PlayerGui.Reliquias.Enabled == false)
 	M.tecla(a, "Space") M.avanzar(0.1)
 	revisar("Quien iba saltando no la cierra sin querer", ve(a, "Nota") ~= nil)
@@ -123,6 +132,8 @@ else
 	local a = entra("Ana", 82)
 	M.avanzar(12, function() return ve(a, "Nota") ~= nil end)
 	local cam = M.workspace.CurrentCamera
+	local faltan = 0 -- no ha visto ninguna tanda: le tocan los renglones de todas, cuatro cuando mucho
+	for _, tanda in Lista do faltan += #tanda end
 	for _, x in { { "celular", 896, 414, "Touch" }, { "celular chico", 640, 320, "Touch" }, { "celular viejo", 568, 320, "Touch" }, { "tablet", 1180, 820, "Touch" }, { "tablet cuadrada", 1024, 768, "Touch" },
 		{ "PC", 1366, 768, "KeyboardAndMouse" }, { "PC chico", 1024, 600, "KeyboardAndMouse" }, { "monitor", 1920, 1080, "KeyboardAndMouse" }, { "consola", 1920, 1080, "Gamepad" } } do
 		UIS.PreferredInput = M.Enum.PreferredInput[x[4]]
@@ -139,7 +150,7 @@ else
 		end
 		if not boton then table.insert(mal, "no está el botón")
 		elseif math.min(boton.w, boton.h) < (if x[4] == "Touch" then 44 else 30) then table.insert(mal, `el botón mide {math.floor(boton.w)}×{math.floor(boton.h)}`) end
-		if textos ~= 1 + 2 * math.min(4, #Lista[#Lista]) then table.insert(mal, textos .. " textos") end
+		if textos ~= 1 + 2 * math.min(4, faltan) then table.insert(mal, textos .. " textos") end
 		for _, l in a.PlayerGui.Novedades:GetDescendants() do
 			if l.ClassName == "TextLabel" and l.Font == M.Enum.Font.Oswald then
 				local tam, ancho = M.tamano(l), l.Size.X.Offset

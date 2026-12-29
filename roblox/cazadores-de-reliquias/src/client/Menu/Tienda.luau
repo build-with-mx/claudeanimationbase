@@ -38,7 +38,7 @@ function Tienda.ayuda(): { string }
 	return {
 		`OBJETOS se paga con monedas y sólo funciona dentro del refugio. Llevas hasta {Config.TopeObjetos} de cada uno.`,
 		`Reiniciar atributos te devuelve tus puntos para repartirlos otra vez. Cuesta {Config.Tienda.ReiniciarPorNivel} monedas por cada nivel que tengas, o se paga con Robux.`,
-		"Cofre común: una reliquia al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando.",
+		"Cofre común: una reliquia segura, al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando.",
 		"MONEDAS, EQUIPO y EXCLUSIVOS se compran con Robux. Nada de eso hace falta para avanzar: todo el juego se puede ganar jugando.",
 		"Las monedas compradas sirven para la forja, el altar y los objetos. Se gastan antes que las ganadas, y si te derrotan en la zona roja no las pierdes.",
 		"El equipo de un jefe se abre cuando ya lo venciste. Es el mismo que él suelta: todas las piezas del mismo lugar dan lo mismo.",
@@ -107,7 +107,7 @@ local function cosas(): { Cosa }
 		local o = Config.Objetos[id]
 		table.insert(lista, { id = id, dibujo = id, nombre = o.nombre, texto = o.texto, precio = o.precio })
 	end
-	table.insert(lista, { id = "CofreComun", dibujo = "Cofre", nombre = "Cofre común", texto = "Una reliquia al azar. Sus probabilidades están en Jefes, tarjeta Cofres", precio = Config.Tienda.CofreComun })
+	table.insert(lista, { id = "CofreComun", dibujo = "Cofre", nombre = "Cofre común", texto = "Una reliquia segura, al azar. Sus probabilidades están en Jefes, tarjeta Cofres", precio = Config.Tienda.CofreComun })
 	table.insert(lista, {
 		id = "ReiniciarPuntos", dibujo = "Reinicio", nombre = "Reiniciar atributos", texto = "Te devuelve todos tus puntos para repartirlos otra vez",
 		precio = Config.precioReinicio(num("Nivel")),

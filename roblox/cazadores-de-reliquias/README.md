@@ -199,7 +199,7 @@ Lo pinta `modelos/mapa.py` con los datos del propio juego: si el terreno o un ca
 | | De cofres y jefes | De un jefe | Escondidas | Con pase |
 |---|---|---|---|---|
 | **Armas** | Espada, Lanza, Martillo | | Hoja del Alba, Arco de Ra, Guadaña del Olvido | Katana del Dragón |
-| **Poderes** | Fuego, Hielo, Rayo | Guardián, Faraón, Eclipse | | Cosmos |
+| **Poderes** | Fuego, Hielo | Guardián, Faraón, Rayo, Eclipse | | Cosmos |
 
 ### Cómo se ve cada una
 
@@ -289,6 +289,19 @@ El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco
 - Los cofres y los jefes nunca sueltan una reliquia por encima de su tope, ni una forma final: esa sólo se forja.
 - Los exclusivos suben solos, junto con la mejor arma (o poder) que tengas ganada jugando. Su forma final se paga aparte y cuesta lo mismo que el camino entero de las demás.
 - Los números están en `Config.Reliquia.Evolucion`, `Botin.Rarezas` y `Botin.Tipos`; el tope y el nombre final de cada una, en `Habilidades`.
+
+**Qué tan seguido sale una.** Los cofres del mapa no siempre traen reliquia. Cada cofre seguido sin ella sube 5% la probabilidad del siguiente (es una sola cuenta para todos los cofres) y regresa a cero cuando sale una:
+
+| Cofre | Empieza en | A la larga |
+|---|---|---|
+| Común | 10% | 22 de cada 100 |
+| Raro | 35% | 41 de cada 100 |
+| Infernal | 75% | 76 de cada 100 |
+
+- El primer cofre del mapa de tu vida siempre trae una que no tienes. Cuando un cofre no trae nada nuevo, paga el doble de monedas.
+- Siempre traen una: el dorado (Fuego o Hielo), el de la Tienda (1,000 monedas ganadas jugando) y el que regala el cazador cada cinco encargos.
+- Los jefes: 35% de una al azar y, aparte, la suya (10%, más 5% por cada victoria sin que salga). El Rayo sólo lo suelta el Autómata en Ruinas.
+- Tu probabilidad de hoy está en el menú (Jefes → Cofres). Los números: `Config.Cofres`, `Config.SubeCofre`, `Config.PrimerCofre`, `Config.Jefe` y `Botin.Tablas`; `pruebas/tesoro.luau` abre miles de cofres con el servidor de verdad para comprobarlos.
 
 **Cuando sale de un cofre se ve.** La reliquia sube del cofre, se queda de perfil frente a ti con la luz de su categoría por detrás y se va contigo; si ya la tenías, se deshace en monedas (`Efectos.tesoro`; lo revisa `pruebas/tesoro.luau`).
 

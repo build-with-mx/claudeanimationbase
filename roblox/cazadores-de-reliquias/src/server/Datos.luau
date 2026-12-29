@@ -34,6 +34,7 @@ export type Partida = {
 	intentos: { [string]: number }, -- victorias seguidas sobre cada jefe sin sacar su poder
 	vencidos: { [string]: number }, -- victorias totales sobre cada jefe
 	infernales: number, -- cofres infernales abiertos
+	secos: number, -- cofres del mapa seguidos sin que le salga una reliquia
 	consumibles: { [string]: number },
 	experiencia: { [string]: number }, -- familia -> experiencia total de la reliquia
 	abiertos: { [string]: number }, -- familia -> cuántos de sus 4 ataques ya se abrieron (nunca se vuelven a cerrar)
@@ -101,7 +102,7 @@ function Datos.nueva(): Partida
 		version = 8, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, compradas = 0, compras = {}, reinicios = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
-		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
+		intentos = {}, vencidos = {}, infernales = 0, secos = Config.PrimerCofre, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true, idioma = "" },
@@ -175,6 +176,13 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 			p.reworks[familia][i] = r
 		end
 	end
+	local lleva = 0
+	for _ in p.reliquias do
+		lleva += 1
+	end
+	-- Quien ya jugaba cuando todos los cofres traían reliquia empieza desde cero; quien apenas lleva la espada y su primer poder conserva el
+	-- primer cofre seguro.
+	p.secos = entero(crudo.secos, if lleva > 2 then 0 else Config.PrimerCofre, 0, 100)
 	for _, familia in Config.OrdenPases do
 		p.finales[familia] = if tabla("finales")[familia] == true then true else nil
 	end

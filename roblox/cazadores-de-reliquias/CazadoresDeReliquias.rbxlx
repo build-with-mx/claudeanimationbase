@@ -1116,6 +1116,12 @@ Botin.Tablas = {
 	JefeDios = { 0, 0, 25, 42, 20, 9.5, 2.2, 1.3 },
 } :: { [string]: { number } }
 
+-- Qué tan probable es (en %) que un cofre del mapa traiga una reliquia. `secos`: cuántos lleva abiertos sin que le salga una; cada uno suma
+-- siempre lo mismo (la suerte de las runas sólo multiplica lo que trae el cofre), y así el aviso y el menú dicen la verdad a todos.
+function Botin.trae(tipo: string, secos: number, suerte: number): number
+	return math.min(100, Config.Cofres[tipo].reliquia * suerte + secos * Config.SubeCofre)
+end
+
 local PRIMERA_ALTA = 4 -- Legendario: de aquí para arriba ayuda la suerte
 
 -- Los porcentajes de una tabla con tu suerte: las altas se multiplican y lo que ganan (o pierden) sale de las de abajo,
@@ -1766,7 +1772,7 @@ Config.Jefe = {
 	ReinicioSinJugadores = 20,
 	EsperaCura = 4, -- sin nadie en su arena durante este tiempo empieza a recuperarse: salir a curarse no da ventaja
 	CuraPorSegundo = 0.05, -- fracción de su vida máxima
-	ProbabilidadReliquia = 70, -- % de una reliquia normal si no salió su poder
+	ProbabilidadReliquia = 35, -- % de una reliquia normal si no salió su poder
 	ProbabilidadObjeto = 40, -- % de un objeto además de lo demás (si no salió nada más, es seguro)
 	TopePremios = 2, -- nunca suelta todo: de runa, poder, equipo y reliquia, a lo más estos
 	TopeProbabilidad = 95, -- ni con toda la suerte del mundo algo es seguro
@@ -1787,12 +1793,16 @@ Config.Renacer = { Espera = 300, Invulnerable = 2.5 } -- la runa de Ceniza
 -- tu pecho si tienes los pies en ella: en la fortaleza, y sobre la de la zona roja.
 Config.Lava = { Dano = 12, Parte = 0.06, Altura = 4.6, Hondo = 2.7 }
 
+-- `reliquia`: cada cuántas veces (en %) trae una. Si no trae, deja el doble de monedas y la probabilidad del siguiente sube `SubeCofre`, hasta que
+-- salga una y vuelva a empezar (la misma regla que el poder de un jefe). Con eso, de cada 100 traen: unos 22 comunes, 41 raros y 76 infernales.
 Config.Cofres = {
-	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10 },
-	Raro = { nombre = "Cofre raro", espera = 480, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30 },
-	Infernal = { nombre = "Cofre infernal", espera = 900, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70 },
-	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0 },
-} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number } }
+	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10, reliquia = 10 },
+	Raro = { nombre = "Cofre raro", espera = 480, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30, reliquia = 35 },
+	Infernal = { nombre = "Cofre infernal", espera = 900, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 75 },
+	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0, reliquia = 100 },
+} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number } }
+Config.SubeCofre = 5
+Config.PrimerCofre = 18 -- quien empieza llega como si ya llevara tantos cofres vacíos: el primero que abre en su vida trae reliquia segura
 
 export type Evolucion = { nivel: number, esencias: number, monedas: number }
 -- Nivel de cada arma y cada poder: sube SÓLO al usarlo (nada de monedas ni por llevarlo puesto).
@@ -2010,7 +2020,7 @@ Config.TopeObjetos = 20 -- de cada uno
 Config.EsperaObjeto = 6 -- segundos entre un objeto y otro
 Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
-Config.Tienda = { CofreComun = 250, ReiniciarPorNivel = 100 }
+Config.Tienda = { CofreComun = 1000, ReiniciarPorNivel = 100 }
 -- Repartir otra vez tus puntos de atributo: más caro mientras más has crecido, y al alcance de quien va empezando y se equivocó.
 function Config.precioReinicio(nivel: number): number
 	return Config.Tienda.ReiniciarPorNivel * nivel
@@ -2504,7 +2514,7 @@ Habilidades.Familias = {
 		cerca = { nombre = "Punzada helada", icono = "❄️", forma = "linea", dano = 10, energia = 0, espera = 0.45, alcance = 14, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Punzadas de cristal" },
 	},
 	Rayo = {
-		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder",
+		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(125, 125, 255), color2 = Color3.fromRGB(255, 215, 120),
 		despierta = { nombre = "Rayo rojo", color = Color3.fromRGB(255, 84, 98), color2 = Color3.fromRGB(255, 214, 196) },
 		tope = 7, forma = "Juicio del Cielo",
@@ -3174,6 +3184,10 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Secretos", titulo = "Tus amigos, en el mapa", texto = "Mira por dónde andan y toca GUÍAME: las flechas del piso te llevan con ellos." },
 		{ icono = "Encargos", titulo = "El viejo cazador", texto = "En la plaza del refugio te da misiones y encargos, te paga y te enseña a hacer rework." },
 		{ icono = "Ajustes", titulo = "En español, inglés y portugués", texto = "El juego sale en el idioma de tu Roblox. Si quieres otro, cámbialo en Ajustes." },
+	},
+	{ -- reliquias más difíciles
+		{ icono = "Cofre", titulo = "Las reliquias valen más", texto = "Ya no todos los cofres traen una. Si no trae, te da más monedas y más suerte para el siguiente." },
+		{ icono = "Rayo", titulo = "El Rayo tiene dueño", texto = "Ahora sólo lo suelta el Autómata en Ruinas. Si ya lo tenías, sigue siendo tuyo." },
 	},
 }
 
@@ -5207,6 +5221,7 @@ return Choques
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
@@ -5245,8 +5260,19 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 	else
 		p.cofres[cofre.id] = ahora + info.espera
 		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
-		Jugadores.ganarMonedas(j, info.monedas)
-		salio = Jugadores.sortear(j, cofre.tipo, info.nombre)
+		local suerte = Jugadores.suerte(j)
+		local trae = Botin.trae(cofre.tipo, p.secos, suerte)
+		if azar:NextNumber() * 100 < trae then
+			p.secos = 0
+			salio = Jugadores.sortear(j, cofre.tipo, info.nombre, suerte, trae >= 100) -- la que ya era segura, que además sea nueva
+		else
+			p.secos += 1
+		end
+		-- sin nada nuevo que estrenar, el doble de monedas
+		local monedas = Jugadores.ganarMonedas(j, if salio and not salio.repetida then info.monedas else info.monedas * 2)
+		if not salio then
+			Jugadores.aviso(j, `🪙 +{monedas} monedas · Sin reliquia esta vez: +{Config.SubeCofre}% para el próximo cofre`, "bien", "cofre")
+		end
 		Jugadores.darExp(j, info.exp)
 		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
 		if cofre.tipo == "Infernal" then
@@ -6475,6 +6501,7 @@ export type Partida = {
 	intentos: { [string]: number }, -- victorias seguidas sobre cada jefe sin sacar su poder
 	vencidos: { [string]: number }, -- victorias totales sobre cada jefe
 	infernales: number, -- cofres infernales abiertos
+	secos: number, -- cofres del mapa seguidos sin que le salga una reliquia
 	consumibles: { [string]: number },
 	experiencia: { [string]: number }, -- familia -> experiencia total de la reliquia
 	abiertos: { [string]: number }, -- familia -> cuántos de sus 4 ataques ya se abrieron (nunca se vuelven a cerrar)
@@ -6542,7 +6569,7 @@ function Datos.nueva(): Partida
 		version = 8, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, compradas = 0, compras = {}, reinicios = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
-		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
+		intentos = {}, vencidos = {}, infernales = 0, secos = Config.PrimerCofre, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true, idioma = "" },
@@ -6616,6 +6643,13 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 			p.reworks[familia][i] = r
 		end
 	end
+	local lleva = 0
+	for _ in p.reliquias do
+		lleva += 1
+	end
+	-- Quien ya jugaba cuando todos los cofres traían reliquia empieza desde cero; quien apenas lleva la espada y su primer poder conserva el
+	-- primer cofre seguro.
+	p.secos = entero(crudo.secos, if lleva > 2 then 0 else Config.PrimerCofre, 0, 100)
 	for _, familia in Config.OrdenPases do
 		p.finales[familia] = if tabla("finales")[familia] == true then true else nil
 	end
@@ -19303,6 +19337,7 @@ local function publicar(e: Estado)
 	end
 	j:SetAttribute("SuerteRunas", runa(e, "suerte"))
 	j:SetAttribute("Infernales", p.infernales)
+	j:SetAttribute("Secos", p.secos)
 	for _, puesto in Config.Puestos do
 		j:SetAttribute("Puesto_" .. puesto, p.puesto[puesto])
 	end
@@ -19421,11 +19456,11 @@ function Jugadores.abonar(p: Datos.Partida, cuanto: number) -- las que acaba de 
 	p.compradas += cabe
 end
 -- Las de enemigos, jefes y cofres: ahí cuenta tu runa (no en las de vender ni en las de otro jugador).
-function Jugadores.ganarMonedas(j: Player, cantidad: number)
+function Jugadores.ganarMonedas(j: Player, cantidad: number): number
 	local e = estados[j]
-	if e then
-		Jugadores.darMonedas(j, math.floor(cantidad * (1 + runa(e, "monedas")) + 0.5))
-	end
+	local son = math.floor(cantidad * (1 + (if e then runa(e, "monedas") else 0)) + 0.5)
+	Jugadores.darMonedas(j, son)
+	return son
 end
 
 -- ¿Tiene algún punto de atributo repartido?
@@ -19796,10 +19831,20 @@ function Jugadores.suerte(j: Player, merito: number?): number
 	return (merito or 1) * (1 + (if e then runa(e, "suerte") else 0))
 end
 
--- Objeto al azar de una tabla de probabilidades (cofres y jefes).
-function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?): Salio?
+-- Reliquia al azar de una tabla de probabilidades (cofres y jefes). `estrena`: de las que no tiene, mientras le falte alguna.
+function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?, estrena: boolean?): Salio?
+	local e = estados[j]
 	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
 	local opciones = Botin.salen(rareza) -- primero la categoría; luego cuál, entre las que llegan a ella
+	if estrena and e then
+		local nuevas = {}
+		for _, familia in opciones do
+			if not e.partida.reliquias[familia] then
+				table.insert(nuevas, familia)
+			end
+		end
+		opciones = if #nuevas > 0 then nuevas else opciones
+	end
 	return Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end
 
@@ -27965,7 +28010,7 @@ local TODAS: { [string]: { Renglon } } = {
 			return if num("Monedas") >= Config.Objetos.PocionVida.precio and Datos.objetos("PocionVida") == 0
 				then `¿Vas a salir sin pociones? La de vida cuesta {Config.Objetos.PocionVida.precio} monedas.` else nil
 		end,
-		fijo(`El cofre común cuesta {Config.Tienda.CofreComun} monedas. No prometo nada: las probabilidades están escritas.`),
+		fijo(`El cofre que vendo cuesta {Config.Tienda.CofreComun} monedas y siempre trae una reliquia. Cuál te toca, eso ya es suerte.`),
 		fijo("La piedra de regreso te trae al refugio en 3 segundos. La inventó alguien con mucho miedo."),
 		fijo("El amuleto te ahorra casi un tercio del daño por diez segundos. Guárdalo para cuando el jefe se enoje."),
 		fijo("Dicen que los saqueadores revenden mis pociones. Gánales: a veces se les cae una."),
@@ -39019,7 +39064,7 @@ local Ingles: { [string]: string } = {
 	["Las esencias las sueltan los jefes. Tráeme una y verás de qué está hecho ese filo."] = "Bosses drop essences. Bring me one and you'll see what that blade is made of.",
 	["¿El ruido? Es música. Cuando dejo de martillar, el refugio se preocupa."] = "The noise? That's music. When I stop hammering, the whole refuge starts to worry.",
 	["¿Vas a salir sin pociones? La de vida cuesta {1} monedas."] = "Heading out without potions? A health potion costs {1} coins.",
-	["El cofre común cuesta {1} monedas. No prometo nada: las probabilidades están escritas."] = "The common chest costs {1} coins. No promises: the odds are written right there.",
+	["El cofre que vendo cuesta {1} monedas y siempre trae una reliquia. Cuál te toca, eso ya es suerte."] = "The chest I sell costs {1} coins and always has a relic. Which one you get, that's up to luck.",
 	["La piedra de regreso te trae al refugio en 3 segundos. La inventó alguien con mucho miedo."] = "The return stone brings you back to the refuge in 3 seconds. Someone very scared invented it.",
 	["El amuleto te ahorra casi un tercio del daño por diez segundos. Guárdalo para cuando el jefe se enoje."] = "The amulet blocks almost a third of the damage for ten seconds. Keep it for when the boss gets angry.",
 	["Dicen que los saqueadores revenden mis pociones. Gánales: a veces se les cae una."] = "They say the raiders resell my potions. Beat them: sometimes they drop one.",
@@ -39258,7 +39303,12 @@ local Ingles: { [string]: string } = {
 	["Categoría de su arma y de la reliquia"] = "Tier for its weapon and for the relic",
 	["Categoría de su poder y de la reliquia"] = "Tier for its power and for the relic",
 	["{1} llega a {2}: si sale algo más alto, son pasos de más (+1, +2…)."] = "{1} reaches {2}: if you roll higher, those are extra steps (+1, +2…).",
-	["Qué categoría sale en cada uno"] = "Which tier each one gives",
+	["Lo que trae cada uno (tu % de hoy)"] = "What each one holds (your odds today)",
+	["Con cada cofre del mapa sin reliquia, la probabilidad del siguiente sube {1}%."] = "Each map chest without a relic raises the odds of the next one by {1}%.",
+	["Y su categoría:"] = "And its tier:",
+	["El cofre de la Tienda y el que regala el cazador siempre traen una."] = "The Shop chest and the one the hunter gives you always have one.",
+	["Un cofre del mapa no siempre trae reliquia. Si no trae, te deja el doble de monedas y la probabilidad del siguiente sube {1}%. Si ya era segura, será una que no tengas."] = "A map chest doesn't always have a relic. If it doesn't, it gives you double coins and the odds of the next one go up {1}%. If it was already guaranteed, it'll be one you don't have.",
+	["+{1} monedas · Sin reliquia esta vez: +{2}% para el próximo cofre"] = "+{1} coins · No relic this time: +{2}% for the next chest",
 	["Cofre común"] = "Common chest",
 	["Cofre raro"] = "Rare chest",
 	["Cofre infernal"] = "Infernal chest",
@@ -39348,7 +39398,7 @@ local Ingles: { [string]: string } = {
 	-- client/Menu/Tienda
 	["OBJETOS se paga con monedas y sólo funciona dentro del refugio. Llevas hasta {1} de cada uno."] = "ITEMS are bought with coins, only inside the refuge. You can carry up to {1} of each.",
 	["Reiniciar atributos te devuelve tus puntos para repartirlos otra vez. Cuesta {1} monedas por cada nivel que tengas, o se paga con Robux."] = "Resetting attributes gives your points back so you can spend them again. It costs {1} coins for each level you have, or you can pay with Robux.",
-	["Cofre común: una reliquia al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando."] = "Common chest: a random relic. Its odds are in Bosses, on the Chests card. It can only be bought with coins earned by playing.",
+	["Cofre común: una reliquia segura, al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando."] = "Common chest: a guaranteed relic, at random. Its odds are in Bosses, on the Chests card. It can only be bought with coins earned by playing.",
 	["MONEDAS, EQUIPO y EXCLUSIVOS se compran con Robux. Nada de eso hace falta para avanzar: todo el juego se puede ganar jugando."] = "COINS, GEAR and EXCLUSIVES are bought with Robux. You don't need any of it to move forward: you can beat the whole game just by playing.",
 	["Las monedas compradas sirven para la forja, el altar y los objetos. Se gastan antes que las ganadas, y si te derrotan en la zona roja no las pierdes."] = "Bought coins work for the forge, the altar and items. They're spent before the ones you earned, and you don't lose them if you're defeated in the Red Zone.",
 	["El equipo de un jefe se abre cuando ya lo venciste. Es el mismo que él suelta: todas las piezas del mismo lugar dan lo mismo."] = "A boss's gear unlocks once you've defeated that boss. It's the same gear it drops: all the pieces for the same slot give the same stats.",
@@ -39358,7 +39408,7 @@ local Ingles: { [string]: string } = {
 	["Los cofres, las runas, las esencias y los niveles nunca se venden por Robux."] = "Chests, runes, essences and levels are never sold for Robux.",
 	["Próximamente"] = "Coming soon",
 	["Ver precio"] = "See price",
-	["Una reliquia al azar. Sus probabilidades están en Jefes, tarjeta Cofres"] = "A random relic. Its odds are in Bosses, on the Chests card",
+	["Una reliquia segura, al azar. Sus probabilidades están en Jefes, tarjeta Cofres"] = "A guaranteed relic, at random. Its odds are in Bosses, on the Chests card",
 	["Reiniciar atributos"] = "Reset attributes",
 	["Te devuelve todos tus puntos para repartirlos otra vez"] = "Gives you back all your points to spend again",
 	["Estás lejos: los objetos sólo se compran dentro del refugio."] = "You're far away: items can only be bought inside the refuge.",
@@ -40268,7 +40318,7 @@ local Ingles: { [string]: string } = {
 	["REFUGIO"] = "REFUGE",
 	["ZONA ROJA"] = "RED ZONE",
 	["ZONA SEGURA"] = "SAFE ZONE",
-	["SEGURA"] = "100%",
+	["SEGURA"] = "100%", -- que sale siempre
 	["COFRE COMÚN"] = "COMMON CHEST",
 	["CAZADORES"] = "HUNTERS",
 	-- La hoja de pruebas (sólo la ve quien hizo el juego)
@@ -40364,6 +40414,10 @@ local Ingles: { [string]: string } = {
 	["Victorias"] = "Wins",
 	["Idioma"] = "Language",
 	["El juego sale en el idioma de tu Roblox. Si quieres otro, escógelo abajo a la derecha."] = "The game uses your Roblox language. Want another one? Pick it at the bottom right.",
+	["Las reliquias valen más"] = "Relics are worth more",
+	["Ya no todos los cofres traen una. Si no trae, te da más monedas y más suerte para el siguiente."] = "Not every chest has one now. If it doesn't, you get more coins and better luck next time.",
+	["El Rayo tiene dueño"] = "Lightning has an owner",
+	["Ahora sólo lo suelta el Autómata en Ruinas. Si ya lo tenías, sigue siendo tuyo."] = "Now only the Ruined Automaton drops it. If you already had it, it's still yours.",
 	["El sonido de victoria se oye cuando vences a otro jugador. Toca uno para escucharlo y elegirlo."] = "The victory sound plays when you defeat another player. Tap one to hear it and pick it.",
 	-- Sueltos
 	["Nv{#1}"] = "Lv{1}",
@@ -60447,7 +60501,7 @@ end
 local function esToque(x: InputObject): boolean
 	return x.UserInputType == Enum.UserInputType.MouseButton1 or x.UserInputType == Enum.UserInputType.Touch
 end
-local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Compradas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Exp = true, ExpSubir = true, Mision = true, Prueba = true, Encargo = true, MisionLista = true, MisionVa = true, Trabajo = true, TrabajoVa = true, Hechos = true }
+local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Compradas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Secos = true, Exp = true, ExpSubir = true, Mision = true, Prueba = true, Encargo = true, MisionLista = true, MisionVa = true, Trabajo = true, TrabajoVa = true, Hechos = true }
 local INICIOS = { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal", "Runa_", "Ranura", "Faltas", "Intentos", "Rel", "Abre", "Infernales", "Obj_" }
 local function mostrar(dato: any?)
 	if abierto then
@@ -61779,6 +61833,7 @@ function Jefes.ayuda(): { string }
 		`Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {table.concat(salen, " · ")}.`,
 		"El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2.",
 		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
+		`Un cofre del mapa no siempre trae reliquia. Si no trae, te deja el doble de monedas y la probabilidad del siguiente sube {Config.SubeCofre}%. Si ya era segura, será una que no tengas.`,
 		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
@@ -61842,7 +61897,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 
 	-- ===== La ficha =====
 	ctx.seccion(anchoIzq + 2, 0, anchoDer, h, function()
-		local t = { elegido, tostring(Datos.suerte()) }
+		local t = { elegido, tostring(Datos.suerte()), tostring(num("Secos")) }
 		if Config.Enemigos[elegido] then
 			table.insert(t, tostring(num("Runa_" .. elegido)) .. "." .. num("Faltas" .. elegido) .. "." .. num("Intentos" .. elegido) .. "." .. tostring(Datos.vencido(elegido)) .. "." .. tostring(Datos.porGanar(elegido)) .. "." .. Datos.runaPuestaEn(elegido))
 			for _, p in Config.Puestos do
@@ -61975,12 +62030,20 @@ function Jefes.pintar(ctx: Kit.Ctx)
 		else
 			Kit.icono(lienzo, "Cofre", 0, y, 64)
 			Kit.texto(lienzo, "Cofres", 70, y + 6, ancho - 72, 24, 21, Kit.ORO)
-			Kit.texto(lienzo, "Qué categoría sale en cada uno", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
+			Kit.texto(lienzo, "Lo que trae cada uno (tu % de hoy)", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
 			y += 68
-			for _, c in { { "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" } } do
-				titulo(c[2])
-				tabla(c[1])
+			Kit.texto(lienzo, `Con cada cofre del mapa sin reliquia, la probabilidad del siguiente sube {Config.SubeCofre}%.`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
+			y += 36
+			for _, tipo in { "Comun", "Raro", "Infernal" } do
+				local trae = Botin.trae(tipo, num("Secos"), suerte)
+				titulo(Config.Cofres[tipo].nombre)
+				fila("Cofre", "Una reliquia", if trae >= 100 then "SEGURA" else pct(trae))
+				Kit.texto(lienzo, "Y su categoría:", 2, y, ancho, 17, 14, Kit.TENUE)
+				y += 19
+				tabla(tipo)
 			end
+			Kit.texto(lienzo, "El cofre de la Tienda y el que regala el cazador siempre traen una.", 2, y + 4, ancho, 34, 14, Kit.TENUE, nil, true)
+			y += 36
 			Kit.texto(lienzo, "Los cofres se ganan jugando: nunca se venden por Robux.", 2, y + 4, ancho, 34, 14, Kit.TENUE, nil, true)
 			y += 40
 		end
@@ -65016,7 +65079,7 @@ function Tienda.ayuda(): { string }
 	return {
 		`OBJETOS se paga con monedas y sólo funciona dentro del refugio. Llevas hasta {Config.TopeObjetos} de cada uno.`,
 		`Reiniciar atributos te devuelve tus puntos para repartirlos otra vez. Cuesta {Config.Tienda.ReiniciarPorNivel} monedas por cada nivel que tengas, o se paga con Robux.`,
-		"Cofre común: una reliquia al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando.",
+		"Cofre común: una reliquia segura, al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando.",
 		"MONEDAS, EQUIPO y EXCLUSIVOS se compran con Robux. Nada de eso hace falta para avanzar: todo el juego se puede ganar jugando.",
 		"Las monedas compradas sirven para la forja, el altar y los objetos. Se gastan antes que las ganadas, y si te derrotan en la zona roja no las pierdes.",
 		"El equipo de un jefe se abre cuando ya lo venciste. Es el mismo que él suelta: todas las piezas del mismo lugar dan lo mismo.",
@@ -65085,7 +65148,7 @@ local function cosas(): { Cosa }
 		local o = Config.Objetos[id]
 		table.insert(lista, { id = id, dibujo = id, nombre = o.nombre, texto = o.texto, precio = o.precio })
 	end
-	table.insert(lista, { id = "CofreComun", dibujo = "Cofre", nombre = "Cofre común", texto = "Una reliquia al azar. Sus probabilidades están en Jefes, tarjeta Cofres", precio = Config.Tienda.CofreComun })
+	table.insert(lista, { id = "CofreComun", dibujo = "Cofre", nombre = "Cofre común", texto = "Una reliquia segura, al azar. Sus probabilidades están en Jefes, tarjeta Cofres", precio = Config.Tienda.CofreComun })
 	table.insert(lista, {
 		id = "ReiniciarPuntos", dibujo = "Reinicio", nombre = "Reiniciar atributos", texto = "Te devuelve todos tus puntos para repartirlos otra vez",
 		precio = Config.precioReinicio(num("Nivel")),
@@ -77277,7 +77340,7 @@ local Portugues: { [string]: string } = {
 	["Las esencias las sueltan los jefes. Tráeme una y verás de qué está hecho ese filo."] = "Os chefes soltam essências. Traga uma e você vai ver do que essa lâmina é feita.",
 	["¿El ruido? Es música. Cuando dejo de martillar, el refugio se preocupa."] = "O barulho? É música. Quando paro de martelar, o refúgio fica preocupado.",
 	["¿Vas a salir sin pociones? La de vida cuesta {1} monedas."] = "Vai sair sem poções? A de vida custa {1} moedas.",
-	["El cofre común cuesta {1} monedas. No prometo nada: las probabilidades están escritas."] = "O baú comum custa {1} moedas. Não prometo nada: as chances estão escritas ali.",
+	["El cofre que vendo cuesta {1} monedas y siempre trae una reliquia. Cuál te toca, eso ya es suerte."] = "O baú que vendo custa {1} moedas e sempre traz uma relíquia. Qual vai ser, aí já é sorte.",
 	["La piedra de regreso te trae al refugio en 3 segundos. La inventó alguien con mucho miedo."] = "A pedra de retorno traz você ao refúgio em 3 segundos. Foi inventada por alguém com muito medo.",
 	["El amuleto te ahorra casi un tercio del daño por diez segundos. Guárdalo para cuando el jefe se enoje."] = "O amuleto bloqueia quase um terço do dano por dez segundos. Guarde para quando o chefe ficar bravo.",
 	["Dicen que los saqueadores revenden mis pociones. Gánales: a veces se les cae una."] = "Dizem que os saqueadores revendem minhas poções. Ganhe deles: às vezes cai uma.",
@@ -77516,7 +77579,12 @@ local Portugues: { [string]: string } = {
 	["Categoría de su arma y de la reliquia"] = "Categoria da arma dele e da relíquia",
 	["Categoría de su poder y de la reliquia"] = "Categoria do poder dele e da relíquia",
 	["{1} llega a {2}: si sale algo más alto, son pasos de más (+1, +2…)."] = "{1} chega a {2}: se sair algo mais alto, são passos a mais (+1, +2…).",
-	["Qué categoría sale en cada uno"] = "Que categoria sai em cada um",
+	["Lo que trae cada uno (tu % de hoy)"] = "O que cada um traz (suas chances de hoje)",
+	["Con cada cofre del mapa sin reliquia, la probabilidad del siguiente sube {1}%."] = "A cada baú do mapa sem relíquia, a chance do próximo sobe {1}%.",
+	["Y su categoría:"] = "E a categoria dela:",
+	["El cofre de la Tienda y el que regala el cazador siempre traen una."] = "O baú da Loja e o que o caçador dá sempre trazem uma.",
+	["Un cofre del mapa no siempre trae reliquia. Si no trae, te deja el doble de monedas y la probabilidad del siguiente sube {1}%. Si ya era segura, será una que no tengas."] = "Um baú do mapa nem sempre traz relíquia. Se não trouxer, deixa o dobro de moedas e a chance do próximo sobe {1}%. Se já era garantida, será uma que você não tem.",
+	["+{1} monedas · Sin reliquia esta vez: +{2}% para el próximo cofre"] = "+{1} moedas · Sem relíquia desta vez: +{2}% para o próximo baú",
 	["Cofre común"] = "Baú comum",
 	["Cofre raro"] = "Baú raro",
 	["Cofre infernal"] = "Baú infernal",
@@ -77606,7 +77674,7 @@ local Portugues: { [string]: string } = {
 	-- client/Menu/Tienda
 	["OBJETOS se paga con monedas y sólo funciona dentro del refugio. Llevas hasta {1} de cada uno."] = "ITENS: são comprados com moedas, só dentro do refúgio. Você leva até {1} de cada.",
 	["Reiniciar atributos te devuelve tus puntos para repartirlos otra vez. Cuesta {1} monedas por cada nivel que tengas, o se paga con Robux."] = "Reiniciar atributos devolve seus pontos para distribuir de novo. Custa {1} moedas por cada nível que você tiver, ou você paga com Robux.",
-	["Cofre común: una reliquia al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando."] = "Baú comum: uma relíquia aleatória. As chances estão em Chefes, no cartão Baús. Só dá para pagar com moedas ganhas jogando.",
+	["Cofre común: una reliquia segura, al azar. Sus probabilidades están en Jefes, en la tarjeta Cofres. Sólo se paga con monedas ganadas jugando."] = "Baú comum: uma relíquia garantida, aleatória. As chances estão em Chefes, no cartão Baús. Só dá para pagar com moedas ganhas jogando.",
 	["MONEDAS, EQUIPO y EXCLUSIVOS se compran con Robux. Nada de eso hace falta para avanzar: todo el juego se puede ganar jugando."] = "MOEDAS, ARMADURA e EXCLUSIVOS são comprados com Robux. Nada disso é necessário para avançar: dá para ganhar o jogo todo jogando.",
 	["Las monedas compradas sirven para la forja, el altar y los objetos. Se gastan antes que las ganadas, y si te derrotan en la zona roja no las pierdes."] = "As moedas compradas servem para a forja, o altar e os itens. São gastas antes das ganhas, e se você cair na Zona Vermelha não as perde.",
 	["El equipo de un jefe se abre cuando ya lo venciste. Es el mismo que él suelta: todas las piezas del mismo lugar dan lo mismo."] = "O equipamento de um chefe se abre quando você já o venceu. É o mesmo que ele solta: todas as peças do mesmo espaço dão o mesmo bônus.",
@@ -77616,7 +77684,7 @@ local Portugues: { [string]: string } = {
 	["Los cofres, las runas, las esencias y los niveles nunca se venden por Robux."] = "Os baús, as runas, as essências e os níveis nunca são vendidos por Robux.",
 	["Próximamente"] = "Em breve",
 	["Ver precio"] = "Ver preço",
-	["Una reliquia al azar. Sus probabilidades están en Jefes, tarjeta Cofres"] = "Uma relíquia aleatória. As chances estão em Chefes, cartão Baús",
+	["Una reliquia segura, al azar. Sus probabilidades están en Jefes, tarjeta Cofres"] = "Uma relíquia garantida, aleatória. As chances estão em Chefes, cartão Baús",
 	["Reiniciar atributos"] = "Reiniciar atributos",
 	["Te devuelve todos tus puntos para repartirlos otra vez"] = "Devolve todos os seus pontos para distribuir de novo",
 	["Estás lejos: los objetos sólo se compran dentro del refugio."] = "Você está longe: os itens só se compram dentro do refúgio.",
@@ -78622,6 +78690,10 @@ local Portugues: { [string]: string } = {
 	["Victorias"] = "Vitórias",
 	["Idioma"] = "Idioma",
 	["El juego sale en el idioma de tu Roblox. Si quieres otro, escógelo abajo a la derecha."] = "O jogo aparece no idioma do seu Roblox. Se quiser outro, escolha embaixo à direita.",
+	["Las reliquias valen más"] = "As relíquias valem mais",
+	["Ya no todos los cofres traen una. Si no trae, te da más monedas y más suerte para el siguiente."] = "Nem todo baú traz uma agora. Se não trouxer, dá mais moedas e mais sorte para o próximo.",
+	["El Rayo tiene dueño"] = "O Raio tem dono",
+	["Ahora sólo lo suelta el Autómata en Ruinas. Si ya lo tenías, sigue siendo tuyo."] = "Agora só o Autômato em Ruínas solta esse poder. Se você já tinha, continua sendo seu.",
 	["El sonido de victoria se oye cuando vences a otro jugador. Toca uno para escucharlo y elegirlo."] = "O som de vitória toca quando você vence outro jogador. Toque em um para ouvir e escolher.",
 	-- Sueltos
 	["Nv{#1}"] = "Nv{1}",

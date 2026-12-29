@@ -52,7 +52,7 @@ local TODAS: { [string]: { Renglon } } = {
 			return if num("Monedas") >= Config.Objetos.PocionVida.precio and Datos.objetos("PocionVida") == 0
 				then `¿Vas a salir sin pociones? La de vida cuesta {Config.Objetos.PocionVida.precio} monedas.` else nil
 		end,
-		fijo(`El cofre común cuesta {Config.Tienda.CofreComun} monedas. No prometo nada: las probabilidades están escritas.`),
+		fijo(`El cofre que vendo cuesta {Config.Tienda.CofreComun} monedas y siempre trae una reliquia. Cuál te toca, eso ya es suerte.`),
 		fijo("La piedra de regreso te trae al refugio en 3 segundos. La inventó alguien con mucho miedo."),
 		fijo("El amuleto te ahorra casi un tercio del daño por diez segundos. Guárdalo para cuando el jefe se enoje."),
 		fijo("Dicen que los saqueadores revenden mis pociones. Gánales: a veces se les cae una."),

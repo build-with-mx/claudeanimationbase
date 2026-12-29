@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
@@ -41,8 +42,19 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 	else
 		p.cofres[cofre.id] = ahora + info.espera
 		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
-		Jugadores.ganarMonedas(j, info.monedas)
-		salio = Jugadores.sortear(j, cofre.tipo, info.nombre)
+		local suerte = Jugadores.suerte(j)
+		local trae = Botin.trae(cofre.tipo, p.secos, suerte)
+		if azar:NextNumber() * 100 < trae then
+			p.secos = 0
+			salio = Jugadores.sortear(j, cofre.tipo, info.nombre, suerte, trae >= 100) -- la que ya era segura, que además sea nueva
+		else
+			p.secos += 1
+		end
+		-- sin nada nuevo que estrenar, el doble de monedas
+		local monedas = Jugadores.ganarMonedas(j, if salio and not salio.repetida then info.monedas else info.monedas * 2)
+		if not salio then
+			Jugadores.aviso(j, `🪙 +{monedas} monedas · Sin reliquia esta vez: +{Config.SubeCofre}% para el próximo cofre`, "bien", "cofre")
+		end
 		Jugadores.darExp(j, info.exp)
 		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
 		if cofre.tipo == "Infernal" then

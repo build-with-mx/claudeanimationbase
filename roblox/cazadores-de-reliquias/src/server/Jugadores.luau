@@ -252,6 +252,7 @@ local function publicar(e: Estado)
 	end
 	j:SetAttribute("SuerteRunas", runa(e, "suerte"))
 	j:SetAttribute("Infernales", p.infernales)
+	j:SetAttribute("Secos", p.secos)
 	for _, puesto in Config.Puestos do
 		j:SetAttribute("Puesto_" .. puesto, p.puesto[puesto])
 	end
@@ -370,11 +371,11 @@ function Jugadores.abonar(p: Datos.Partida, cuanto: number) -- las que acaba de 
 	p.compradas += cabe
 end
 -- Las de enemigos, jefes y cofres: ahí cuenta tu runa (no en las de vender ni en las de otro jugador).
-function Jugadores.ganarMonedas(j: Player, cantidad: number)
+function Jugadores.ganarMonedas(j: Player, cantidad: number): number
 	local e = estados[j]
-	if e then
-		Jugadores.darMonedas(j, math.floor(cantidad * (1 + runa(e, "monedas")) + 0.5))
-	end
+	local son = math.floor(cantidad * (1 + (if e then runa(e, "monedas") else 0)) + 0.5)
+	Jugadores.darMonedas(j, son)
+	return son
 end
 
 -- ¿Tiene algún punto de atributo repartido?
@@ -745,10 +746,20 @@ function Jugadores.suerte(j: Player, merito: number?): number
 	return (merito or 1) * (1 + (if e then runa(e, "suerte") else 0))
 end
 
--- Objeto al azar de una tabla de probabilidades (cofres y jefes).
-function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?): Salio?
+-- Reliquia al azar de una tabla de probabilidades (cofres y jefes). `estrena`: de las que no tiene, mientras le falte alguna.
+function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?, estrena: boolean?): Salio?
+	local e = estados[j]
 	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
 	local opciones = Botin.salen(rareza) -- primero la categoría; luego cuál, entre las que llegan a ella
+	if estrena and e then
+		local nuevas = {}
+		for _, familia in opciones do
+			if not e.partida.reliquias[familia] then
+				table.insert(nuevas, familia)
+			end
+		end
+		opciones = if #nuevas > 0 then nuevas else opciones
+	end
 	return Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end
 

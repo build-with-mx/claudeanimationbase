@@ -172,6 +172,12 @@ Botin.Tablas = {
 	JefeDios = { 0, 0, 25, 42, 20, 9.5, 2.2, 1.3 },
 } :: { [string]: { number } }
 
+-- Qué tan probable es (en %) que un cofre del mapa traiga una reliquia. `secos`: cuántos lleva abiertos sin que le salga una; cada uno suma
+-- siempre lo mismo (la suerte de las runas sólo multiplica lo que trae el cofre), y así el aviso y el menú dicen la verdad a todos.
+function Botin.trae(tipo: string, secos: number, suerte: number): number
+	return math.min(100, Config.Cofres[tipo].reliquia * suerte + secos * Config.SubeCofre)
+end
+
 local PRIMERA_ALTA = 4 -- Legendario: de aquí para arriba ayuda la suerte
 
 -- Los porcentajes de una tabla con tu suerte: las altas se multiplican y lo que ganan (o pierden) sale de las de abajo,

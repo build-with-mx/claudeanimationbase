@@ -46,6 +46,7 @@ function Jefes.ayuda(): { string }
 		`Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {table.concat(salen, " · ")}.`,
 		"El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2.",
 		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
+		`Un cofre del mapa no siempre trae reliquia. Si no trae, te deja el doble de monedas y la probabilidad del siguiente sube {Config.SubeCofre}%. Si ya era segura, será una que no tengas.`,
 		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
@@ -109,7 +110,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 
 	-- ===== La ficha =====
 	ctx.seccion(anchoIzq + 2, 0, anchoDer, h, function()
-		local t = { elegido, tostring(Datos.suerte()) }
+		local t = { elegido, tostring(Datos.suerte()), tostring(num("Secos")) }
 		if Config.Enemigos[elegido] then
 			table.insert(t, tostring(num("Runa_" .. elegido)) .. "." .. num("Faltas" .. elegido) .. "." .. num("Intentos" .. elegido) .. "." .. tostring(Datos.vencido(elegido)) .. "." .. tostring(Datos.porGanar(elegido)) .. "." .. Datos.runaPuestaEn(elegido))
 			for _, p in Config.Puestos do
@@ -242,12 +243,20 @@ function Jefes.pintar(ctx: Kit.Ctx)
 		else
 			Kit.icono(lienzo, "Cofre", 0, y, 64)
 			Kit.texto(lienzo, "Cofres", 70, y + 6, ancho - 72, 24, 21, Kit.ORO)
-			Kit.texto(lienzo, "Qué categoría sale en cada uno", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
+			Kit.texto(lienzo, "Lo que trae cada uno (tu % de hoy)", 70, y + 30, ancho - 72, 18, 15, Kit.CLARO)
 			y += 68
-			for _, c in { { "Comun", "Cofre común" }, { "Raro", "Cofre raro" }, { "Infernal", "Cofre infernal" } } do
-				titulo(c[2])
-				tabla(c[1])
+			Kit.texto(lienzo, `Con cada cofre del mapa sin reliquia, la probabilidad del siguiente sube {Config.SubeCofre}%.`, 2, y, ancho, 34, 14, Kit.TENUE, nil, true)
+			y += 36
+			for _, tipo in { "Comun", "Raro", "Infernal" } do
+				local trae = Botin.trae(tipo, num("Secos"), suerte)
+				titulo(Config.Cofres[tipo].nombre)
+				fila("Cofre", "Una reliquia", if trae >= 100 then "SEGURA" else pct(trae))
+				Kit.texto(lienzo, "Y su categoría:", 2, y, ancho, 17, 14, Kit.TENUE)
+				y += 19
+				tabla(tipo)
 			end
+			Kit.texto(lienzo, "El cofre de la Tienda y el que regala el cazador siempre traen una.", 2, y + 4, ancho, 34, 14, Kit.TENUE, nil, true)
+			y += 36
 			Kit.texto(lienzo, "Los cofres se ganan jugando: nunca se venden por Robux.", 2, y + 4, ancho, 34, 14, Kit.TENUE, nil, true)
 			y += 40
 		end

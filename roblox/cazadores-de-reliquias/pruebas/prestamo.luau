@@ -115,6 +115,7 @@ if parte == "reglas" then
 	presta(d, b, 25)
 	revisar("Mientras prueba con todo al máximo también presta", p(b).nivel == 25 and p(d).prueba == "todo" and p(d).nivel == 50)
 elseif parte == "pelea" then
+	for _, x in Config.Enemigos do x.alerta = 0 end -- los del campamento de al lado, que no se metan
 	local d = dueno("todo")
 	local a, b, c = entra("Ana", 71, SUYA), entra("Beto", 72), entra("Cata", 73)
 	M.avanzar(6)

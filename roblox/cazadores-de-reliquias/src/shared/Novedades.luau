@@ -11,6 +11,10 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Encargos", titulo = "El viejo cazador", texto = "En la plaza del refugio te da misiones y encargos, te paga y te enseña a hacer rework." },
 		{ icono = "Ajustes", titulo = "En español, inglés y portugués", texto = "El juego sale en el idioma de tu Roblox. Si quieres otro, cámbialo en Ajustes." },
 	},
+	{ -- reliquias más difíciles
+		{ icono = "Cofre", titulo = "Las reliquias valen más", texto = "Ya no todos los cofres traen una. Si no trae, te da más monedas y más suerte para el siguiente." },
+		{ icono = "Rayo", titulo = "El Rayo tiene dueño", texto = "Ahora sólo lo suelta el Autómata en Ruinas. Si ya lo tenías, sigue siendo tuyo." },
+	},
 }
 
 return Novedades

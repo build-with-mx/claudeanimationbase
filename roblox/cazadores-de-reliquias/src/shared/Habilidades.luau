@@ -166,7 +166,7 @@ Habilidades.Familias = {
 		cerca = { nombre = "Punzada helada", icono = "❄️", forma = "linea", dano = 10, energia = 0, espera = 0.45, alcance = 14, radio = 3, pose = "Punzada", retraso = 0.12, texto = "Punzadas de cristal" },
 	},
 	Rayo = {
-		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder",
+		nombre = "Reliquia de Rayo", corto = "Rayo", icono = "⚡", tipo = "poder", origen = "jefe",
 		color = Color3.fromRGB(125, 125, 255), color2 = Color3.fromRGB(255, 215, 120),
 		despierta = { nombre = "Rayo rojo", color = Color3.fromRGB(255, 84, 98), color2 = Color3.fromRGB(255, 214, 196) },
 		tope = 7, forma = "Juicio del Cielo",

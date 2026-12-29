@@ -164,7 +164,8 @@ raiz(a).CFrame = deVuelta M.avanzar(0.1)
 teletransportar(a, 0, 20) M.avanzar(1.2) teletransportar(a, 0, 20) M.avanzar(1.2)
 M.avanzar(3)
 M.remoto(a, "Comprar", "CofreComun") M.avanzar(0.1)
-revisar("En el refugio sí compra", ea.partida.monedas == 9749 or ea.partida.monedas == 9759, ea.partida.monedas)
+local gasto, cuesta = 9999 - ea.partida.monedas, M.modulo("ReplicatedStorage/Compartido/Config").Tienda.CofreComun
+revisar("En el refugio sí compra", gasto == cuesta or gasto == cuesta - 10, `{gasto} de {cuesta}`) -- si le tocó repetida, se le vendió
 
 -- después de una derrota empiezas limpio, y lo que ya terminó no se cobra
 local Config = M.modulo("ReplicatedStorage/Compartido/Config")
