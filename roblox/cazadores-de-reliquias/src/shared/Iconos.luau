@@ -40,6 +40,10 @@ local ORDEN = {
 	"MemeCaja", "MemeGong", "MemeDisco", "MemePastelazo", "MemeTren", "MemeCerdito", "MemeCorneta", "MemeSorpresa",
 	-- avisos
 	"Espera", "Campana", "Refugio", "Reinicio",
+	-- los enemigos chicos, y lo del cazador: te llama, hay premio que cobrar y sus encargos
+	"Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "Llamado", "Cumplida", "Encargos",
+	-- jugar con otros, y lo nuevo de cada versión
+	"Amigos", "Novedades",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -85,12 +89,14 @@ local EMOJIS: { { string } } = {
 	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" }, { "💎", "Mejoras" },
 	{ "⚙️", "RunaAutomata" }, { "🌊", "RunaLeviatan" }, { "🐲", "RunaDragon" }, { "🌞", "RunaDios" }, { "🎭", "JefeDios" }, { "🔔", "Campana" }, { "🏠", "Refugio" },
 	{ "🏛️", "Refugio" }, { "⏳", "Espera" }, { "🔄", "PiedraRegreso" }, { "☀️", "JefeDios" }, { "🌿", "Secretos" },
+	{ "📜", "Encargos" }, { "❗", "Llamado" }, { "✅", "Cumplida" }, { "👥", "Amigos" }, { "📣", "Novedades" },
 }
 -- Y los que nunca empiezan un texto.
 local OTROS: { [string]: string } = {
 	Vida = "❤️", Velocidad = "👟", Energia = "⚡", Hombros = "🎽", Tienda = "💰", Guia = "📖", Ajustes = "⚙️", Divino = "🌟", Infernal = "🔥",
 	JefeAlba = "🌅", JefeFaraon = "⚱️", JefeAutomata = "🤖", JefeFenix = "🐦", JefeLeviatan = "🌊", JefeDragon = "🐉",
 	RunaAlba = "🌅", RunaGuerra = "👹", RunaFenix = "🐦",
+	Saqueador = "🤠", Centinela = "🗿", Espiritu = "👻", Momia = "🤕", Chacal = "🐺", Esqueleto = "💀", Brujo = "🧙",
 	MemeBocina = "📢", MemeKazoo = "🎺", MemeRisas = "😂", MemeAbucheo = "👎", MemeResbalon = "🍌", MemeBoing = "🌀", MemeCabra = "🐐", MemePatito = "🦆", MemeVillano = "😈",
 	MemeCaja = "💰", MemeGong = "🛎️", MemeDisco = "💿", MemePastelazo = "🎂", MemeTren = "🚂", MemeCerdito = "🐷", MemeCorneta = "🥳", MemeSorpresa = "🎁",
 }

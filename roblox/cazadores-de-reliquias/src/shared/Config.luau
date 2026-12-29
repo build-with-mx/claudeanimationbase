@@ -656,27 +656,48 @@ function Config.precioReinicio(nivel: number): number
 	return Config.Tienda.ReiniciarPorNivel * nivel
 end
 
+-- El viejo cazador, en la plaza del refugio: da las misiones, entrega sus premios y, desde que vences al primer jefe, encargos (ver Trabajos).
+Config.Cazador = { Vecino = "Cazador", Alcance = 20 } -- quién es en Aldea.Vecinos; desde qué tan lejos se le cobra
+-- Con quién se abren y en qué misión; cada cuántos regala un cofre, y de cuáles.
+Config.Encargos = { Abre = "JefePiedra", Mision = "jefe", Sellos = 5, Cofre = "Raro" }
+
+export type Mision = {
+	id: string, nombre: string, texto: string, icono: string,
+	objetivo: string?, meta: number?, -- a dónde va la flecha; cuántas veces
+	exp: number, monedas: number, objetos: { [string]: number }?, -- lo que paga. Nunca experiencia de armas ni poderes: ésa sólo se gana usándolos
+	regresa: boolean?, -- su premio lo entrega el cazador: al cumplirla hay que volver con él
+}
 -- [poder], [golpe] y [menu]: cada quien lee la tecla o el botón de su aparato (PISTAS, en Interfaz).
 Config.Misiones = {
-	{ id = "cofre", texto = "Toca el cofre dorado del Elegido: guarda tu primer poder", objetivo = "CofreElegido" },
-	{ id = "cambiar", texto = "Saca tu PODER [poder] y [golpe]" },
-	{ id = "cazar", texto = "Vence a 3 enemigos en las ruinas", objetivo = "EntradaRuinas", meta = 3 },
-	{ id = "punto", texto = "Abre el menú [menu] y reparte un punto de atributo" },
-	{ id = "usar", texto = "Sube tu PODER a nivel 2: armas y poderes sólo suben si los usas" },
-	{ id = "cofres", texto = "Abre 2 cofres escondidos en las ruinas", meta = 2 },
-	{ id = "ambos", texto = "Usa tu arma y tu poder hasta que los dos sean nivel 4: así abren ataques" },
-	{ id = "jefe", texto = "Nivel 5: derrota al Guardián de Piedra en su templo", objetivo = "EntradaTemplo" },
-	{ id = "rework", texto = "Usa mucho tu arma o tu poder y despierta un ataque (Rework) en la forja", objetivo = "Forja" },
-	{ id = "faraon", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", objetivo = "EntradaTumba" },
-	{ id = "automata", texto = "Nivel 16: baja a la Fundición Hundida y derrota al Autómata", objetivo = "EntradaFundicion" },
-	{ id = "guerra", texto = "Nivel 20: derrota al Señor de la Guerra", objetivo = "EntradaCampo" },
-	{ id = "fenix", texto = "Nivel 25: toca la Pluma Eterna y derrota al Fénix de Ceniza", objetivo = "EntradaNido" },
-	{ id = "leviatan", texto = "Nivel 30: entra al barco encallado y derrota al Leviatán", objetivo = "EntradaAbismo" },
-	{ id = "dragon", texto = "Nivel 36: toca la campana dormida y derrota al Dragón de Jade", objetivo = "EntradaCima" },
-	{ id = "dios", texto = "Nivel 45: abre la Puerta de los Ocho Sellos y derrota al Dios Olvidado", objetivo = "EntradaAtrio" },
-	{ id = "secreta", texto = "Encuentra un arma escondida (menú → Mapa → Secretos)" },
-	{ id = "fin", texto = "Caza reliquias mejores… o entra a la zona roja" },
-} :: { { id: string, texto: string, objetivo: string?, meta: number? } }
+	{ id = "hablar", nombre = "El viejo cazador", texto = "Habla con el viejo cazador", icono = "Llamado", objetivo = "Cazador", exp = 0, monedas = 0 },
+	{ id = "cofre", nombre = "Tu primer poder", texto = "Toca el cofre dorado del Elegido: guarda tu primer poder", icono = "Cofre", objetivo = "CofreElegido", exp = 40, monedas = 25 },
+	{ id = "cambiar", nombre = "Suelta tu poder", texto = "Saca tu PODER [poder] y [golpe]", icono = "Poder", exp = 40, monedas = 25 },
+	{ id = "cazar", nombre = "Primera cacería", texto = "Vence a 3 enemigos en las ruinas", icono = "Saqueador", objetivo = "EntradaRuinas", meta = 3, exp = 50, monedas = 30, regresa = true },
+	{ id = "punto", nombre = "Más fuerte", texto = "Abre el menú [menu] y reparte un punto de atributo", icono = "Fuerza", exp = 30, monedas = 20 },
+	{ id = "usar", nombre = "Golpes con poder", texto = "Pega 8 veces con tu PODER [poder]: sólo sube si lo usas", icono = "Altar", meta = 8, exp = 40, monedas = 30 },
+	{ id = "cofres", nombre = "Cofres escondidos", texto = "Abre 2 cofres escondidos en las ruinas", icono = "Secretos", meta = 2, exp = 60, monedas = 50 },
+	{ id = "subir", nombre = "Nivel 4", texto = "Sube tu arma o tu poder a nivel 4: así abren más ataques", icono = "Mejoras", exp = 80, monedas = 60, objetos = { PocionVida = 3 }, regresa = true },
+	{ id = "jefe", nombre = "El primer jefe", texto = "Nivel 5: derrota al Guardián de Piedra en su templo", icono = "JefePiedra", objetivo = "EntradaTemplo", exp = 200, monedas = 150, regresa = true },
+	{ id = "evolucionar", nombre = "La primera mejora", texto = "Evoluciona tu arma o tu poder en la forja", icono = "Mejoras", objetivo = "Forja", exp = 100, monedas = 100 },
+	{ id = "rework", nombre = "Tu primer rework", texto = "Usa mucho tu arma o tu poder y haz el rework de un ataque en la forja", icono = "Rework", objetivo = "Forja", exp = 250, monedas = 250, regresa = true },
+	{ id = "faraon", nombre = "La tumba del Faraón", texto = "Nivel 12: derrota al Faraón Maldito en su tumba", icono = "JefeFaraon", objetivo = "EntradaTumba", exp = 300, monedas = 200, regresa = true },
+	{ id = "automata", nombre = "La Fundición Hundida", texto = "Nivel 16: baja a la Fundición Hundida y derrota al Autómata", icono = "JefeAutomata", objetivo = "EntradaFundicion", exp = 450, monedas = 300, regresa = true },
+	{ id = "guerra", nombre = "La fortaleza", texto = "Nivel 20: derrota al Señor de la Guerra", icono = "JefeGuerra", objetivo = "EntradaCampo", exp = 600, monedas = 400, regresa = true },
+	{ id = "fenix", nombre = "El Nido de Ceniza", texto = "Nivel 25: toca la Pluma Eterna y derrota al Fénix de Ceniza", icono = "JefeFenix", objetivo = "EntradaNido", exp = 850, monedas = 550, regresa = true },
+	{ id = "leviatan", nombre = "La Fosa del Abismo", texto = "Nivel 30: entra al barco encallado y derrota al Leviatán", icono = "JefeLeviatan", objetivo = "EntradaAbismo", exp = 1200, monedas = 750, regresa = true },
+	{ id = "dragon", nombre = "La campana dormida", texto = "Nivel 36: toca la campana dormida y derrota al Dragón de Jade", icono = "JefeDragon", objetivo = "EntradaCima", exp = 1700, monedas = 1000, regresa = true },
+	{ id = "dios", nombre = "Los ocho sellos", texto = "Nivel 45: abre la Puerta de los Ocho Sellos y derrota al Dios Olvidado", icono = "JefeDios", objetivo = "EntradaAtrio", exp = 2400, monedas = 1400, regresa = true },
+	{ id = "secreta", nombre = "Un arma escondida", texto = "Encuentra un arma escondida (menú → Mapa → Secretos)", icono = "Secretos", exp = 500, monedas = 400, regresa = true },
+	{ id = "fin", nombre = "Leyenda viva", texto = "Caza reliquias mejores, toma un encargo… o entra a la zona roja", icono = "Exclusivo", exp = 0, monedas = 0 },
+} :: { Mision }
+function Config.mision(id: string): Mision?
+	for _, m in Config.Misiones do
+		if m.id == id then
+			return m
+		end
+	end
+	return nil
+end
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
 Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo, EntradaCima = Config.Cima, EntradaAtrio = Config.Atrio }
 

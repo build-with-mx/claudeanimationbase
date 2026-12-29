@@ -36,6 +36,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 		Jugadores.darObjeto(j, poderes[azar:NextInteger(1, #poderes)], 1, info.nombre)
 		Jugadores.darConsumible(j, "PocionVida", 3)
 		Jugadores.mision(j, "cofre")
+		Jugadores.revisarMision(j) -- quien llegó aquí sin haber hablado con el cazador
 	else
 		p.cofres[cofre.id] = ahora + info.espera
 		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
@@ -51,6 +52,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 			Jugadores.darEsencias(j, 1)
 		end
 		Jugadores.mision(j, "cofres")
+		Jugadores.hizo(j, "cofre")
 	end
 	Combate.efecto("cofre", cofre.parte.Position, { pos = cofre.parte.Position, tipo = cofre.tipo })
 end

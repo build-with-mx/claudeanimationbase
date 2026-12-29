@@ -72,7 +72,7 @@ if PARTE == nil or PARTE == "vecinos" then
 		if not cuerpo(v.id) then table.insert(faltan, v.id) end
 		if not escondido(bloque(v.id)) then table.insert(tapados, v.id) end
 	end
-	revisar("Los siete vecinos tienen cuerpo y el bloque que cuida su lugar no se ve", #Aldea.Vecinos == 7 and #faltan == 0 and #tapados == 0, `sin cuerpo: {table.concat(faltan, " ")}; se ve: {table.concat(tapados, " ")}`)
+	revisar("Los ocho vecinos tienen cuerpo y el bloque que cuida su lugar no se ve", #Aldea.Vecinos == 8 and #faltan == 0 and #tapados == 0, `sin cuerpo: {table.concat(faltan, " ")}; se ve: {table.concat(tapados, " ")}`)
 
 	local mueve = {}
 	for _, v in Aldea.Vecinos do mueve[v.id] = { cuerpo(v.id).Head.Position, cuerpo(v.id).RightHand.Position, 0 } end
@@ -107,7 +107,10 @@ if PARTE == nil or PARTE == "vecinos" then
 	revisar("La herrera golpea justo encima de su yunque", donde ~= nil and math.abs(bajo - tapa) < 0.7 and alto - bajo > 3 and math.abs(donde.X - 46) < 1.8 and math.abs(donde.Z) < 1.2,
 		donde and `cae en {math.floor(donde.X * 10) / 10}, {math.floor(bajo * 10) / 10}, {math.floor(donde.Z * 10) / 10}; el yunque llega a {math.floor(tapa * 10) / 10}`)
 
-	-- te hablan
+	-- te hablan (con el cazador ya platicado: si tiene algo pendiente contigo no suelta globo, abre su plática; ver misiones)
+	local suya = M.modulo("ServerScriptService/Juego/Jugadores").estado(j)
+	suya.partida.mision = mision("cazar")
+	M.lanzarEn("servidor", function() M.modulo("ServerScriptService/Juego/Jugadores").publicar(suya) end) M.avanzar(28) -- ya te había llamado a gritos: que descanse
 	revisar("De lejos nadie te habla", #globos() == 0)
 	local callados, largos, cruzados, mal = {}, {}, 0, {}
 	for _, v in Aldea.Vecinos do
@@ -196,7 +199,7 @@ if PARTE == nil or PARTE == "vecinos" then
 			local h = M.modulo("Players/Ana/PlayerScripts/Charlas").Todas.Herrera
 			local a, b = h[1](), h[2]()
 			if a and string.find(a, "1 punto sin") then si += 1 end
-			if b and string.find(b, "despertar") then si += 1 end
+			if b and string.find(b, "rework") then si += 1 end
 		end)
 		M.avanzar(0.1)
 		return si == 2
@@ -227,7 +230,7 @@ if PARTE == nil or PARTE == "vecinos" then
 	teletransportar(j, 0, 30) M.avanzar(1)
 	quedan = 0
 	for _, v in Aldea.Vecinos do if cuerpo(v.id) then quedan += 1 end end
-	revisar("…y al volver ahí siguen", quedan == 7, quedan)
+	revisar("…y al volver ahí siguen", quedan == #Aldea.Vecinos, quedan)
 end
 
 if PARTE == nil or PARTE == "patio" then

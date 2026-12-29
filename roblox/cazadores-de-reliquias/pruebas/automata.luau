@@ -164,7 +164,7 @@ revisar("Mientras cae su cuerpo sigue en pantalla", cuerpoDe(ana, "JefeAutomata"
 M.avanzar(9)
 revisar("…y después no queda nada suyo", cuerpoDe(ana, "JefeAutomata") == nil)
 for _, j in { ana, beto } do
-	revisar("Premio para " .. j.Name, J.estado(j).partida.mision > mision("automata"))
+	revisar("Premio para " .. j.Name, cumplio(j, "automata"))
 end
 local quejas = 0
 for _, a in M.avisos do if string.find(tostring(a), "[jefe]", 1, true) then quejas += 1 end end

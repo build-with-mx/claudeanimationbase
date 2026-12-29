@@ -3296,7 +3296,7 @@ def encimadas(lug):
     return mal
 
 
-def rastro():
+def rastro(tonos=('e2fff8', '62e8d8', '2ababe', '127a96')):
     """la flecha que corre por el piso: 16 x 16 cuadritos, a x16 para que Roblox no la emborrone"""
     n = 16
     M = np.zeros((n, n), bool)
@@ -3312,7 +3312,7 @@ def rastro():
     a[orilla, 3] = 255
     for x in range(n):
         for i, y in enumerate(np.where(M[:, x])[0]):
-            a[y, x, :3] = hx('e2fff8' if i == 0 and x < 8 else '62e8d8' if i <= 2 else '2ababe' if i <= 4 else '127a96')
+            a[y, x, :3] = hx(tonos[0 if i == 0 and x < 8 else 1 if i <= 2 else 2 if i <= 4 else 3])
     return grande(a, 16)
 
 
@@ -3348,7 +3348,8 @@ if __name__ == '__main__':
     P = piezas()
     S, pos = lamina(P)
     guarda('UiMapa', grande(S, 2))
-    guarda('Rastro', rastro())
+    guarda('Rastro', rastro())  # turquesa: al lugar que elegiste en el mapa
+    guarda('RastroOro', rastro(('fff8ce', 'f8cb4a', 'de9226', '96541c')))  # dorada: a lo que toca en tu misión
     lug = lugares_json()
     escribe_lamina(pos, lug)
     Image.fromarray(grande(hoja_entera(cuadros[0], P, lug), 4)).save(os.path.join(JUEGO, 'imagenes', 'mapa.png'), optimize=True)

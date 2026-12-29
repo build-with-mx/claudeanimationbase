@@ -41,9 +41,9 @@ local TODAS: { [string]: { Renglon } } = {
 			return if n > 0 then `Traes {n} {if n == 1 then "punto" else "puntos"} sin repartir. Abre el menú, entra a Héroe y ponte más fuerte.` else nil
 		end,
 		function()
-			return if porDespertar() then "¡Uno de tus ataques está listo para despertar! Acércate a mi yunque y lo dejamos como nuevo." else nil
+			return if porDespertar() then "¡Uno de tus ataques ya puede tener su rework! Acércate a mi yunque y lo dejamos como nuevo." else nil
 		end,
-		fijo("Armas y poderes suben solos con el uso. Yo despierto sus ataques: para eso quiero esencias."),
+		fijo("Armas y poderes suben solos con el uso. Yo hago el rework de sus ataques: para eso quiero esencias."),
 		fijo("Las esencias las sueltan los jefes. Tráeme una y verás de qué está hecho ese filo."),
 		fijo("¿El ruido? Es música. Cuando dejo de martillar, el refugio se preocupa."),
 	},
@@ -87,6 +87,15 @@ local TODAS: { [string]: { Renglon } } = {
 		fijo("El maíz crece chueco desde que despertó el dragón. Sabe igual."),
 		fijo("Al este están las huertas grandes. Las flores azules brillan solitas; las doradas nomás presumen."),
 		fijo("Le hablo a las calabazas todas las mañanas. Un día de éstos me contestan."),
+	},
+	Cazador = {
+		function()
+			return if Datos.vencido(Config.Encargos.Abre) and Datos.txt("Trabajo") == "" then "Tengo encargos en mi tablero. Háblame y escoge uno: pagan bien." else nil
+		end,
+		fijo("¿No sabes por dónde seguir? En el menú, en Misiones, aprieta GUÍAME y sigue el rastro dorado."),
+		fijo("Cuatro golpes seguidos, y el último pega más fuerte. Cuéntalos."),
+		fijo("Con los jefes no hay prisa: sal de la marca roja y pega después."),
+		fijo("Empecé con una espada vieja, igual que tú. Es ésta misma."),
 	},
 	Abuelo = {
 		pista("Alba"),

@@ -2668,6 +2668,307 @@ def _(L):
     L.p(e & ero(e), oro4, 1)
     L.px([(15, 14), (14, 16)], '#fff0a0')
 
+# --- misiones: las cabezas de los enemigos chicos y los avisos del cazador ---
+@icono('Saqueador')          # saqueador de tumbas: sombrero café rojizo, ojos amarillos en la sombra y paliacate rojo
+def _(L):
+    som = ['4a1c16', '8a3620', 'b85230', 'e08a58']
+    pal = ['7a1a14', 'c03020', 'ec5a3c', 'ffa070']
+    ama = ['c88a10', 'ffc820', 'fff07a', 'ffffff']
+    L.p(poli((2, 29), (4, 26), (27, 26), (29, 29)), 'cuero', 'b')                  # los hombros
+    L.p(rect(5, 12, 26, 26), som, 'b', cont=True)                                 # la capucha
+    L.p(rect(7, 14, 24, 20), 'negro', 0)                                          # la sombra del ala
+    ojo = poli((8, 15), (14, 17.5), (14, 19), (8, 19))
+    L.p(ojo | espejo(ojo), ama, 1)
+    L.p(rect(9, 17, 11, 18) | rect(20, 17, 22, 18), ama, 2)
+    L.p(rect(12, 18, 13, 19) | rect(18, 18, 19, 19), CONT_M, 0)                   # las pupilas
+    banda = poli((6, 21), (25, 21), (26, 25), (20, 29), (11, 29), (5, 25))        # el paliacate
+    L.p(banda, pal, 'b', cont=True)
+    L.p(rect(12, 19, 19, 21), pal, 2, cont=True)                                  # el bulto de la nariz
+    L.p(rect(12, 19, 19, 19), pal, 3)
+    L.lin([(8, 24), (12, 26), (15, 28)], pal[0]); L.lin([(23, 24), (19, 26), (17, 28)], pal[0])
+    L.px([(7, 22), (8, 22), (9, 22), (10, 22)], pal[3])
+    copa = poli((10, 3), (17, 2), (21, 4), (22, 10), (9, 10), (9, 5))             # el sombrero
+    L.p(copa, som, 'b', cont=True)
+    L.p(rect(9, 8, 22, 9), 'negro', 2); L.p(rect(14, 8, 17, 9), 'oro', 2)
+    L.px([(11, 4), (12, 4), (11, 5)], som[3])
+    ala = poli((2, 12), (6, 10), (25, 10), (29, 12), (29, 13), (2, 13))
+    L.p(ala, som, 'b', cont=True)
+    L.p(rect(4, 11, 20, 11), som, 3)
+
+@icono('Centinela')          # centinela de piedra: bloque de arenisca con musgo, cresta de oro y un solo ojo turquesa
+def _(L):
+    L.p(poli((2, 29), (5, 27), (26, 27), (29, 29)), 'arenisca', 'b')              # los hombros
+    L.p(rect(9, 4, 18, 6), 'oro', 'b')                                            # la cresta
+    L.p(rect(11, 2, 16, 4), 'marfil', 'b', cont=True)
+    cab = rect(4, 7, 27, 27)
+    L.p(cab, 'arenisca', 'b', cont=True)
+    L.p(rect(5, 8, 26, 8), 'arenisca', 3)
+    L.px([(7, 11), (8, 12), (21, 13), (6, 20), (25, 22), (9, 10), (9, 25)], 'arenisca', 0)   # picaduras
+    L.p(rect(12, 7, 15, 14), 'oro', 'b', cont=True)                               # la tira de la frente
+    L.p(rect(3, 14, 28, 16), 'arenisca', 'b', cont=True)                          # la ceja
+    L.p(rect(4, 14, 27, 14), 'arenisca', 3)
+    L.p(rect(7, 17, 24, 22), 'negro', 0)                                          # la rendija
+    L.p(rect(13, 17, 18, 22), 'turq', 1)
+    L.p(rect(13, 17, 17, 21), 'turq', 2)
+    L.p(rect(14, 18, 15, 19), 'turq', 3)
+    L.p(rect(10, 19, 11, 20) | rect(20, 19, 21, 20), 'turq', 0)                   # el resplandor
+    L.p(rect(7, 24, 24, 27), 'arenisca', 2, cont=True)                            # la rejilla de abajo
+    for x in (10, 14, 17, 21):
+        L.p(rect(x, 24, x, 27), CONT_M, 0)
+    mus = poli((19, 5), (24, 4), (28, 6), (29, 10), (27, 13), (26, 9), (23, 12), (22, 8), (19, 8))   # el musgo
+    L.p(mus, 'verde', 'b', cont=True)
+    L.p(rect(21, 5, 23, 5) | rect(25, 6, 26, 6), 'verde', 3)
+    L.p(rect(3, 9, 4, 12), 'verde', 2, cont=True)
+
+@icono('Espiritu')           # espíritu de las ruinas: yelmo gris pálido con cresta, ojos azul hielo y llamas azules
+def _(L):
+    fan = ['4a5674', '8a98b4', 'c6d0e0', 'ffffff']
+    fue = ['2a78d0', '4cc0ff', '9ce4ff', 'ffffff']
+    for pts, g in (([(22, 12), (25, 7), (24, 2)], 5), ([(26, 14), (29, 10), (28, 6)], 3.4), ([(7, 12), (4, 8), (5, 4)], 3.6)):   # las llamas
+        L.p(trazo(suave(pts), g, 1), fue, 1)
+        L.p(trazo(suave(pts), g * 0.45, 0.6, fin=0.7), fue, 2)
+    L.p(poli((2, 29), (5, 25), (26, 25), (29, 29)), fan, 'b')                     # los hombros
+    L.p(rect(3, 25, 28, 26), 'marfil', 1, cont=True)
+    yel = poli((12, 3), (19, 3), (23, 6), (25, 10), (25, 19), (6, 19), (6, 10), (8, 6))
+    L.p(yel, fan, 'b', cont=True)
+    for y in (6, 9):
+        L.p(yel & ero(yel) & rect(0, y, 31, y), fan, 0)                           # las láminas del yelmo
+    L.p(rect(14, 2, 17, 11), 'marfil', 'b', cont=True)                            # la cresta
+    L.p(rect(14, 2, 17, 11) & (YY % 3 == 1), 'oro', 1)
+    L.p(rect(8, 12, 23, 18), 'negro', 0)                                          # la visera
+    ojo = poli((10, 13), (14, 15), (14, 17), (11, 17), (10, 15))
+    L.p(ojo | espejo(ojo), fue, 1)
+    L.px([(10, 13), (10, 14), (11, 14), (21, 13), (21, 14), (20, 14)], '#ffffff')
+    L.px([(12, 17), (13, 17), (18, 17), (19, 17)], fue[2])
+    boz = poli((7, 19), (24, 19), (24, 23), (21, 26), (10, 26), (7, 23))          # el bozal
+    L.p(boz, fan, 'b', cont=True)
+    L.p(rect(13, 19, 18, 23), fan, 2, cont=True)
+    L.p(rect(13, 19, 18, 19), fan, 3)
+    L.px([(9, 21), (10, 21), (21, 21), (22, 21), (9, 23), (22, 23)], fan[0])
+    L.chispa([(20, 2), (29, 3), (3, 2)], fue[2])
+
+@icono('Momia')              # momia: media máscara de oro y azul, y del otro lado vendas con un ojo verde y dientes
+def _(L):
+    ver = ['0a6a1c', '22d83c', '8cff7a', 'ffffff']
+    L.p(poli((2, 29), (5, 26), (26, 26), (29, 29)), 'venda', 'b')                 # los hombros
+    L.p(rect(2, 27, 12, 29), 'oro', 'b', cont=True)
+    cab = poli((6, 5), (25, 5), (27, 8), (27, 24), (24, 27), (7, 27), (4, 24), (4, 8))
+    L.p(cab, 'venda', 'b', cont=True)
+    L.p(cab & ero(cab) & (XX >= 15) & ((YY % 4 == 0) | ((YY % 4 == 2) & (XX % 7 == 3))), 'venda', 0)   # las vendas
+    L.p(rect(20, 3, 23, 5), 'venda', 'b', cont=True)                              # el nudo
+    mas = poli((6, 5), (17, 5), (16, 9), (18, 12), (15, 16), (16, 20), (13, 23), (13, 27), (7, 27), (4, 24), (4, 8))   # la máscara rota
+    L.p(mas, 'oro', 'b', cont=True)
+    L.p(mas & ero(mas) & rect(0, 5, 31, 10) & (XX % 4 < 2), 'azulrey', 2)          # el tocado a rayas
+    L.p(mas & ero(mas) & rect(4, 11, 6, 24) & (YY % 4 < 2), 'azulrey', 2)
+    L.p(rect(8, 2, 11, 5), 'oro', 'b', cont=True); L.px([(9, 3), (10, 3)], 'azulrey', 2)
+    L.oscuro(rect(6, 11, 16, 11) & mas)
+    L.p(rect(7, 13, 13, 17), 'azulrey', 1)                                        # el ojo pintado
+    L.p(rect(8, 14, 12, 16), 'negro', 0)
+    L.p(rect(9, 14, 11, 16), ver, 1); L.px([(9, 14), (10, 14)], ver[2])
+    L.p(rect(8, 23, 11, 23), 'oro', 0)                                            # la boca de la máscara
+    L.px([(10, 20), (11, 20)], 'oro', 0)
+    L.p(elip(21.5, 14.5, 4.6, 4.2), 'negro', 0)                                   # la cuenca
+    L.p(rect(20, 13, 23, 16), ver, 1)
+    L.p(rect(20, 13, 22, 15), ver, 2); L.px([(20, 13)], '#ffffff')
+    L.px([(19, 14), (19, 15), (24, 14), (24, 15), (21, 12), (22, 17)], ver[0])
+    L.p(rect(15, 20, 26, 24), 'negro', 0)                                         # la boca con dientes
+    for x in (16, 19, 22):
+        L.p(rect(x, 20, x + 1, 21), 'marfil', 3)
+    for x in (17, 20, 23):
+        L.p(rect(x, 23, x + 1, 24), 'marfil', 2)
+
+@icono('Chacal')             # guardián chacal: cabeza negra de orejas largas con oro, ojos verdes y colmillos
+def _(L):
+    neg = ['1a1a2a', '383c56', '5a6080', '8890b0']
+    ver = ['0a6a1c', '22d83c', '8cff7a', 'ffffff']
+    L.p(poli((2, 29), (4, 27), (27, 27), (29, 29)), 'oro', 'b')                   # el collar
+    L.p(rect(3, 28, 28, 28) & (XX % 4 < 2), 'azulrey', 2)
+    ore = poli((5, 15), (3, 5), (5, 2), (7, 2), (13, 13))
+    den = poli((7, 12), (5, 6), (6, 5), (10, 12))
+    for m, d in ((ore, den), (espejo(ore), espejo(den))):
+        L.p(m, neg, 'b', cont=True)
+        L.p(d, 'oro', 1); L.p(d & (XX % 31 < 7) & ero(d), 'oro', 2)
+    cab = poli((6, 12), (25, 12), (27, 16), (26, 22), (21, 26), (10, 26), (5, 22), (4, 16))
+    L.p(cab, neg, 'b', cont=True)
+    L.p(cab & ero(cab) & rect(0, 15, 31, 16), neg, 2)
+    L.p(rect(5, 12, 26, 14), 'oro', 'b', cont=True)                               # la diadema
+    L.p(rect(6, 13, 25, 13) & (XX % 4 >= 2), 'azulrey', 2)
+    L.p(rect(13, 10, 18, 14), 'oro', 'b', cont=True)
+    L.p(rect(15, 11, 16, 13), 'rojo', 2)
+    ojo = poli((6, 16), (13, 18), (13, 20), (8, 20), (6, 18))
+    L.oscuro(dil(ojo | espejo(ojo)) & cab)
+    L.p(ojo | espejo(ojo), ver, 1)
+    L.p(rect(8, 17, 10, 18) | rect(21, 17, 23, 18), ver, 2)
+    L.px([(8, 17), (23, 17)], '#ffffff')
+    L.p(rect(11, 19, 12, 20) | rect(19, 19, 20, 20), ver, 0)
+    hoc = poli((12, 19), (19, 19), (21, 23), (20, 28), (11, 28), (10, 23))        # el hocico
+    L.p(hoc, neg, 'b', cont=True)
+    L.p(rect(13, 20, 18, 20), neg, 3)
+    L.p(rect(14, 22, 17, 23), CONT_M, 0); L.px([(14, 22)], neg[3])                # la nariz
+    L.p(rect(11, 26, 20, 26), CONT_M, 0)
+    L.p(rect(12, 26, 13, 28) | rect(18, 26, 19, 28), 'marfil', 3, cont=True)      # los colmillos
+
+@icono('Esqueleto')          # esqueleto guerrero: cabeza cuadrada de hueso con casco, penacho rojo, ojos naranjas y dientotes
+def _(L):
+    nar = ['c83c14', 'ff7a1e', 'ffd250', 'ffffff']
+    for k in (0, 1):                                                              # las hojas de la espalda
+        h = poli((2, 22), (2, 8), (3, 4), (5, 12), (5, 22))
+        h = espejo(h) if k else h
+        L.p(h, 'hierro', 'b')
+        L.p(h & rect(0, 13, 31, 20) & (XX % 31 >= 3), nar, 1)
+        L.p(h & rect(0, 15, 31, 17) & (XX % 31 >= 3), nar, 2)
+    L.p(poli((3, 29), (6, 27), (25, 27), (28, 29)), 'hueso', 'b')
+    L.p(rect(12, 3, 19, 6) | rect(13, 2, 18, 3), 'rojo', 'b')                         # el penacho
+    L.px([(14, 3), (15, 3)], 'rojo', 3)
+    cab = rect(5, 9, 26, 21)
+    L.p(cab, 'hueso', 'b', cont=True)
+    L.p(rect(7, 20, 24, 28), 'hueso', 'b', cont=True)                             # la quijada
+    L.p(rect(5, 6, 26, 10), 'hierro', 'b', cont=True)                             # el casco
+    L.p(rect(5, 8, 26, 9), 'oro', 2)
+    L.oscuro(rect(5, 11, 26, 11))
+    L.p(rect(13, 5, 18, 10), 'oro', 'b', cont=True)
+    L.p(rect(7, 12, 13, 17) | rect(18, 12, 24, 17), 'negro', 0)                   # los ojos
+    L.p(rect(9, 13, 12, 16) | rect(19, 13, 22, 16), nar, 1)
+    L.p(rect(9, 13, 11, 15) | rect(19, 13, 21, 15), nar, 2)
+    L.px([(9, 13), (19, 13)], '#ffffff')
+    L.p(rect(15, 17, 16, 18), 'hueso', 0)                                         # la nariz, un cuadrito
+    L.p(rect(8, 20, 23, 27), 'marfil', 2)                                         # los dientotes
+    L.p(rect(8, 20, 23, 20), 'marfil', 3)
+    L.p(rect(8, 23, 23, 24), CONT_M, 0)
+    for x in (11, 15, 16, 20):
+        L.p(rect(x, 20, x, 27), CONT_M, 0)
+    L.p(rect(12, 25, 14, 27), 'oro', 2)                                           # su diente de oro
+
+@icono('Brujo')              # brujo: capucha morada con corona de hierro y una cara de brasa con ojos y boca encendidos
+def _(L):
+    mor = ['2a1c4a', '4a3478', '6e52a4', '9c84d0']
+    bra = ['a03410', 'f0701a', 'ffb030', 'fff0a0']
+    L.p(poli((2, 29), (5, 25), (26, 25), (29, 29)), mor, 'b')                     # los hombros
+    L.p(rect(11, 2, 20, 9), mor, 'b')                                             # la punta del gorro
+    L.p(rect(12, 4, 19, 4) | rect(12, 7, 19, 7), mor, 0)
+    cap = poli((5, 11), (26, 11), (27, 24), (23, 27), (8, 27), (4, 24))
+    L.p(cap, mor, 'b', cont=True)
+    L.p(poli((8, 13), (23, 13), (24, 23), (21, 26), (10, 26), (7, 23)), 'negro', 0)
+    car = poli((10, 14), (21, 14), (23, 17), (23, 22), (20, 25), (11, 25), (8, 22), (8, 17))
+    L.p(car, bra, 1)
+    L.p(car & ero(car) & rect(0, 0, 31, 18), bra, 1)
+    L.p(car & ~ero(car) & (YY > 19), bra, 0)
+    ojo = poli((9, 15), (14, 17.5), (14, 19), (10, 19), (9, 17))
+    L.p(ojo | espejo(ojo), bra, 3)
+    L.px([(12, 19), (13, 19), (18, 19), (19, 19)], CONT)
+    L.p(rect(10, 21, 21, 23), CONT_M, 0)                                          # la boca de dientes de sierra
+    L.px([(11, 21), (13, 21), (15, 21), (16, 21), (18, 21), (20, 21), (12, 23), (14, 23), (17, 23), (19, 23)], bra[1])
+    L.p(rect(11, 22, 20, 22), bra, 3)
+    cor = rect(3, 9, 28, 12)                                                      # la corona de hierro
+    L.p(cor, 'hierro', 'b', cont=True)
+    for x in (3, 9, 21, 27):
+        L.p(rect(x, 7, x + 1, 9), 'hierro', 'b', cont=True)
+    L.p(rect(14, 8, 17, 12), bra, 2, cont=True); L.px([(14, 8), (15, 8)], bra[3])
+    L.chispa([(4, 4), (27, 3), (24, 6)], bra[2])
+
+@icono('Llamado')            # signo de admiración dorado y gordo: alguien tiene una misión para ti
+def _(L):
+    oro4 = ['c8862a', 'ffc83c', 'fff0a0', 'ffffff']
+    can = ['6a3414', '9a5a1a', 'c8862a', 'ffc83c']
+    palo = poli((11, 2), (20, 2), (21, 3), (21, 6), (19, 19), (12, 19), (10, 6), (10, 3))
+    bola = rect(12, 22, 19, 28) | rect(11, 23, 20, 27)
+    L.p(mueve(palo, 2, 1) | mueve(bola, 2, 1), can, 1)                            # el canto
+    L.p(palo, oro4, 'b', cont=True)
+    L.p(palo & ero(palo), oro4, 1)
+    L.p(rect(12, 5, 13, 14), oro4, 2); L.p(rect(12, 5, 13, 7), oro4, 3)
+    L.p(bola, oro4, 'b', cont=True)
+    L.p(bola & ero(bola), oro4, 1)
+    L.p(rect(13, 24, 14, 25), oro4, 3)
+    L.chispa([(5, 6), (6, 6), (5, 7), (6, 7), (26, 12), (27, 12), (26, 13), (27, 13), (6, 22), (25, 24), (4, 14), (27, 4)], oro4[2])
+
+@icono('Cumplida')           # pergamino con su sello y una palomita verde grande: misión lista para cobrar
+def _(L):
+    L.p(rect(5, 6, 22, 26), 'papel', 'b')
+    L.p(rect(6, 8, 21, 8), 'papel', 0)
+    for y, x1 in ((11, 19), (14, 17), (17, 19)):
+        L.p(rect(8, y, x1, y), 'cuero', 1)
+    for y in (3, 25):                                                             # los rollos
+        L.p(rect(3, y, 24, y + 3), 'papel', 'b', cont=True)
+        L.p(rect(4, y, 23, y), 'papel', 3)
+        L.px([(3, y + 1), (3, y + 2), (24, y + 1), (24, y + 2)], 'cuero', 1)
+    L.p(rect(7, 19, 12, 24) & ~rect(7, 19, 7, 19) & ~rect(12, 19, 12, 19) & ~rect(7, 24, 7, 24) & ~rect(12, 24, 12, 24), 'rojo', 'b', cont=True)   # el sello
+    L.p(rect(9, 21, 10, 22), 'rojo', 0)
+    pal = trazo([(13, 16), (18, 22), (27, 7)], 4.6)                               # la palomita
+    vd = ['14702a', '2cc040', '7af060', 'e0ffb0']
+    L.p(pal, vd, 'b', cont=True)
+    L.p(pal & ero(pal), vd, 1)
+    L.px([(25, 8), (26, 7), (24, 10), (13, 16)], vd[3])
+
+@icono('Encargos')           # tablero de madera con tres papeles clavados
+def _(L):
+    L.p(rect(6, 23, 8, 29) | rect(23, 23, 25, 29), 'madera', 'b')                 # las patas
+    L.p(rect(2, 4, 29, 24), 'madera', 'b', cont=True)                             # el marco
+    L.p(rect(4, 6, 27, 22), 'cuero', 1)                                           # el fondo
+    L.p(rect(4, 6, 27, 6), 'cuero', 0)
+    L.p(rect(4, 14, 27, 14) & (XX % 6 != 0), 'cuero', 0)
+    def papel(x0, y0, x1, y1, mat, pin):
+        L.p(rect(x0, y0, x1, y1), mat, 2, cont=True)
+        L.p(rect(x0, y1, x1, y1), mat, 1)
+        for y in range(y0 + 3, y1 - 1, 2):
+            L.p(rect(x0 + 1, y, x1 - 1 - (y % 4 == 0), y), 'cuero', 2)
+        cx = (x0 + x1) // 2
+        L.p(rect(cx, y0 - 1, cx + 1, y0), pin, 2, cont=True)
+    papel(5, 8, 11, 17, 'papel', 'rojo')
+    papel(14, 7, 20, 14, 'marfil', 'azul')
+    papel(18, 13, 25, 21, 'papel', 'rojo')
+    L.px([(2, 4), (29, 4), (2, 24), (29, 24)], 'madera', 0)
+    L.p(rect(3, 4, 28, 4), 'madera', 3)
+
+# --- amigos y novedades ---
+@icono('Amigos')             # dos cazadores hombro con hombro: atrás capucha turquesa, adelante la capucha verde del héroe
+def _(L):
+    p1 = ['5a2a2a', '8a4a32', 'b06a42', 'd08a58']
+    p2 = ['8a4a32', 'c8824e', 'eab07a', 'ffd8a8']
+    L.p(poli((2, 29), (2, 24), (5, 21), (15, 21), (18, 24), (18, 29)), 'turq', 'b')            # el de atrás
+    cap = elip(9.5, 12, 7.6, 8.4) | poli((6, 5), (10, 2), (13, 5))
+    L.p(cap, 'turq', 'b', cont=True)
+    L.px([(6, 7), (7, 6), (8, 5)], 'turq', 3)
+    car = elip(9.5, 13.5, 4.8, 4.9)
+    L.oscuro(dil(car) & cap)
+    L.p(car, p1, 2); L.p(car & (YY <= 10), p1, 1); L.p(car & (XX >= 14), p1, 1)
+    L.p(rect(7, 12, 7, 14) | rect(11, 12, 11, 14), CONT_M, 0)
+    L.px([(7, 16), (8, 17), (9, 17), (10, 17), (11, 16)], p1[0])
+    hom = poli((10, 29), (10, 26), (13, 23), (27, 23), (29, 26), (29, 29))                      # el de adelante
+    L.p(hom, 'verde', 'b', cont=True)
+    cap = elip(20.5, 15, 8.6, 9.2) | poli((17, 7), (21, 4), (24, 7))
+    L.p(cap, 'verde', 'b', cont=True)
+    L.px([(15, 10), (16, 9), (17, 8), (14, 12)], 'verde', 3)
+    L.p(cap & rect(26, 12, 29, 22), 'verde', 0)
+    car = elip(20.5, 16.5, 5.8, 5.6)
+    L.oscuro(dil(car) & cap)
+    L.p(car, p2, 2); L.p(car & (YY <= 12), p2, 1); L.p(car & (XX >= 25), p2, 1)
+    L.p(rect(17, 15, 18, 17) | rect(23, 15, 24, 17), CONT_M, 0)
+    L.px([(17, 15), (23, 15)], '#ffffff')
+    L.px([(18, 19), (19, 20), (20, 20), (21, 20), (22, 20), (23, 19)], p2[0])
+    L.px([(16, 18), (25, 18)], 'rosa', 2)
+    L.p(rect(19, 24, 22, 26), 'oro', 'b', cont=True)                                            # el broche
+
+@icono('Novedades')          # cuerno de caza de latón con correa de cuero y tres rayitas de sonido
+def _(L):
+    lat = ['8f4a1c', 'd98f27', 'f8cb4a', 'fff4b0']
+    L.p(trazo(suave([(7, 22), (8, 28), (14, 29), (19, 26), (20, 22)]), 1.6), 'cuero', 2)          # la correa
+    cur = suave([(3, 16), (5, 21), (11, 23), (17, 20), (21, 13)], 10)
+    cu = trazo(cur, 2.2, 9.5)
+    L.p(cu, lat, 'b', cont=True)
+    L.p(cu & ero(cu), lat, 1)
+    L.p(trazo(suave([(5, 19), (7, 21), (12, 21.5), (16, 18), (18, 13)], 10), 1, 2.2, ini=0.3), lat, 3)   # el brillo
+    L.p(trazo(suave([(8, 24), (13, 25), (19, 22), (23, 16)], 10), 1, 1.6), lat, 0)               # la sombra de abajo
+    for f in (0.34, 0.66):                                                                       # los anillos donde se amarra la correa
+        i = int(f * (len(cur) - 1)); a, b = cur[i], cur[i + 1]
+        dx, dy = b[0] - a[0], b[1] - a[1]; n = math.hypot(dx, dy); g = 2.2 + 7.3 * f + 1
+        an = trazo([(a[0] - dy / n * g / 2, a[1] + dx / n * g / 2), (a[0] + dy / n * g / 2, a[1] - dx / n * g / 2)], 1.6)
+        L.p(an, 'cuero', 1)
+    L.p(rect(2, 14, 4, 16), lat, 'b', cont=True)                                                 # la boquilla
+    boca = elip(22.5, 11.5, 6.6, 3.4, -32)
+    L.p(boca, lat, 'b', cont=True)
+    L.p(elip(22.5, 11.5, 4.8, 1.9, -32), 'negro', 1)
+    L.lin([(20, 5), (19, 3)], lat[3]); L.lin([(25, 5), (28, 2)], lat[3]); L.lin([(28, 9), (30, 8)], lat[3])   # el sonido
+
 # --- fin ---
 # ================================================================== láminas
 def pinta_icono(nombre):

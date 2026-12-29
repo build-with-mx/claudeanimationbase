@@ -23,10 +23,12 @@ local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Visuales = require(script.Parent:WaitForChild("Visuales"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
+local Invita = require(script.Parent:WaitForChild("Invita"))
 local Letreros = require(script.Parent:WaitForChild("Letreros"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Despeje = require(script.Parent:WaitForChild("Despeje"))
+local Empuje = require(script.Parent:WaitForChild("Empuje"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
@@ -45,6 +47,10 @@ local Musica = require(script.Parent:WaitForChild("Musica"))
 local Pieles = require(script.Parent:WaitForChild("Pieles"))
 local Carga = require(script.Parent:WaitForChild("Carga"))
 local Vecinos = require(script.Parent:WaitForChild("Vecinos"))
+local Cazador = require(script.Parent:WaitForChild("Cazador"))
+local Dialogo = require(script.Parent:WaitForChild("Dialogo"))
+local Leccion = require(script.Parent:WaitForChild("Leccion"))
+local Senal = require(script.Parent:WaitForChild("Senal"))
 local Reporte = require(script.Parent:WaitForChild("Reporte"))
 local Consejero = require(script.Parent:WaitForChild("Consejero"))
 
@@ -126,38 +132,11 @@ for _, jefe in Config.OrdenJefes do
 end
 
 -- ===== Mover el propio personaje (esquivas, embestidas y empujones) =====
-local function sinImpulso(r: BasePart) -- corta el empujón que traiga
-	local viejo = r:FindFirstChild("Impulso")
-	if viejo then
-		viejo:Destroy()
-	end
-end
 local function impulso(velocidad: Vector3, duracion: number)
-	local _, r = miCuerpo()
-	if not r then
-		return
+	local c, r = miCuerpo()
+	if c and r then
+		Empuje.da(c, r, velocidad, duracion)
 	end
-	local a = r:FindFirstChild("ImpulsoAnclaje")
-	if not (a and a:IsA("Attachment")) then
-		local nuevo = Instance.new("Attachment")
-		nuevo.Name = "ImpulsoAnclaje"
-		nuevo.Parent = r
-		a = nuevo
-	end
-	sinImpulso(r)
-	local v = Instance.new("LinearVelocity")
-	v.Name = "Impulso"
-	v.Attachment0 = a :: Attachment
-	v.RelativeTo = Enum.ActuatorRelativeTo.World
-	v.MaxForce = 1e6
-	v.VectorVelocity = velocidad
-	v.Parent = r
-	task.delay(duracion, function()
-		if v.Parent then
-			v:Destroy()
-			r.AssemblyLinearVelocity = Vector3.new(velocidad.X * 0.12, math.min(r.AssemblyLinearVelocity.Y, 20), velocidad.Z * 0.12)
-		end
-	end)
 end
 
 -- ===== Fijar la mirada =====
@@ -430,7 +409,7 @@ end
 -- 1 es el golpe básico; 2, 3 y 4 son las habilidades de lo que llevas en la mano, sea arma o poder.
 local function usar(i: number)
 	local ahora = os.clock()
-	if ahora < ritmo or (i == 1 and Interfaz.enMano() == "objeto") then
+	if ahora < ritmo or Dialogo.abierto() or (i == 1 and Interfaz.enMano() == "objeto") then
 		return -- con un objeto en la mano, el toque lo usa (lo hace la barra de Roblox)
 	end
 	local c, r, cuerpo = miCuerpo()
@@ -555,7 +534,7 @@ local function saltarEnAire(c: Model, r: BasePart, h: Humanoid)
 		return
 	end
 	aire.van += 1
-	sinImpulso(r) -- saltar corta la esquiva
+	Empuje.corta() -- saltar corta la esquiva
 	local va, v = h.MoveDirection * h.WalkSpeed, r.AssemblyLinearVelocity
 	if va.Magnitude < 0.1 then
 		va = v
@@ -611,7 +590,7 @@ local function pasoVeloz()
 	end
 	recargas.PasoVeloz = { fin = ahora + P.Espera, total = P.Espera }
 	ritmo = math.max(ritmo, ahora + P.SinAtacar)
-	sinImpulso(r) -- si no, la esquiva te pasaría de largo
+	Empuje.corta() -- si no, la esquiva te pasaría de largo
 	Consejero.anota("esquiva")
 	Remotos.PasoVeloz:FireServer(punto)
 end
@@ -847,7 +826,16 @@ alTocar(B.fijar, alternarMirada)
 local function alternarMenu()
 	if not escribiendo() and not Cine.dirigiendo() then
 		Efectos.sonido("boton")
+		anotarPaso("menú")
+		Dialogo.cerrar()
 		Menu.alternar()
+	end
+end
+Interfaz.alTocarMision = function()
+	if not Cine.dirigiendo() then
+		Efectos.sonido("boton")
+		anotarPaso("misiones")
+		Menu.abrir("Misiones")
 	end
 end
 menu.Pressed:Connect(alternarMenu)
@@ -1572,12 +1560,16 @@ if yo.Character then
 end
 
 Efectos.iniciar()
+Empuje.iniciar()
 Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Rivales.iniciar()
 Paisaje.iniciar()
 Vecinos.iniciar()
+Cazador.iniciar()
+Senal.iniciar()
+Invita.iniciar(Menu.revisar)
 Carga.iniciar(contexto)
 task.spawn(Divino.iniciar)
 task.delay(5, function()
@@ -1647,7 +1639,7 @@ end
 RunService.PreRender:Connect(function()
 	seguirToques()
 	marcar()
-	local flecha = not fijo or Menu.abierto() -- con la mirada fija el ratón está en el centro: estorba a la mira
+	local flecha = not fijo or Menu.abierto() or Dialogo.abierto() -- con la mirada fija el ratón está en el centro: estorba a la mira
 	if UserInputService.MouseIconEnabled ~= flecha then
 		UserInputService.MouseIconEnabled = flecha
 	end
@@ -1748,7 +1740,12 @@ for lugar, q in {
 		if p and p:IsA("ProximityPrompt") then
 			p.Triggered:Connect(function()
 				Efectos.sonido("boton")
-				Menu.abrir(q[2])
+				anotarPaso("menú")
+				if lugar == "Forja" then
+					Leccion.forja() -- la primera vez explica; después, el menú y ya
+				else
+					Menu.abrir(q[2])
+				end
 			end)
 		end
 	end)

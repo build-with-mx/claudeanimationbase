@@ -24,6 +24,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -92,6 +93,12 @@ def exigir(que: str, respuesta: tuple[int, dict]) -> dict:
     if codigo not in (200, 201):
         raise Falla(f"{que}: Roblox contestó {codigo} {json.dumps(d, ensure_ascii=False)[:400]}")
     return d
+
+
+def con_incluidos(script: Path) -> str:
+    """El texto de una prueba. Donde diga --[[incluye src/…]] va ese programa del juego: en la nube no se pueden cargar, sólo copiar."""
+    juego = script.resolve().parents[2]
+    return re.sub(r"--\[\[incluye (\S+)\]\]", lambda m: (juego / m[1]).read_text("utf-8"), script.read_text("utf-8"))
 
 
 class Juego:
@@ -272,7 +279,7 @@ class Juego:
             else:
                 raise Falla(f"el servidor no terminó de encender: {codigo} {d}")
             mal = []
-            for nombre, texto in [("registro", REGISTRO)] + [(s.stem, s.read_text("utf-8")) for s in scripts]:
+            for nombre, texto in [("registro", REGISTRO)] + [(s.stem, con_incluidos(s)) for s in scripts]:
                 tarea = exigir(nombre, pedir("POST", servidor + "/tasks", cuerpo={"script": texto, "timeoutSeconds": segundos}))["path"].split("/")[-1]
                 fin = time.time() + segundos + 30
                 while time.time() < fin:

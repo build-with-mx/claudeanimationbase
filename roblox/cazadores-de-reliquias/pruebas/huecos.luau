@@ -11,6 +11,7 @@ local Cort = M.modulo("ServerScriptService/Juego/Cortinas")
 local a, b = M.entrar("Ana", 1), M.entrar("Beto", 2)
 M.avanzar(3)
 local ea, eb = J.estado(a), J.estado(b)
+ea.partida.mision, eb.partida.mision = mision("fin"), mision("fin") -- que ninguna misión les pague en medio de las cuentas
 local function enemigo(tipo) for x in C.entidades do if x.nombre == tipo then return x end end return nil end
 local function pega(e, a_quien, cuanto) M.lanzarEn("servidor", function() C.golpear(e.entidad, a_quien, cuanto, { familia = "Espada", rareza = 1, fuerza = 1 }) end) end
 local function ir(j, p) teletransportar(j, p.X, p.Z) end

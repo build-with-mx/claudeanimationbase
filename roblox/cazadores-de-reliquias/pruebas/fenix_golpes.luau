@@ -275,8 +275,10 @@ hasta(6.4)
 arriba(dos, false)
 revisar("El huevo se defiende: cada latido suelta una onda que le pega a quien no la salta", cuantos(uno, 0.4) >= 2 and math.abs(primero(uno, 0.4) - 4.67) < 0.25, `{cuantos(uno, 0.4)} ondas, la primera a los {seg(primero(uno, 0.4))}`)
 revisar("…y saltando no te toca", cuantos(dos, 0.4) == 0, cuantos(dos, 0.4))
-sitio(dos, 40, 6) -- Beto se aleja; Ana se queda junto al huevo
+sitio(dos, 40, 6) -- Beto se aleja
 sanos()
+hasta(10.2)
+sitio(uno, 14, 0) -- las ondas la empujaron: Ana regresa junto al huevo
 hasta(11.3)
 revisar("A los 7 s rompe el cascarón: quien estaba cerca recibe el renacer, y sale volando", jefe():GetAttribute("Fase") == 2 and cuantos(uno, 1.2, 11, 11.3) == 1 and cuantos(dos, 1.2) == 0, `fase {jefe():GetAttribute("Fase")}, Ana a los {seg(primero(uno, 1.2))}`)
 for _, j in equipo do J.estado(j).entidad.invulnerable = 1e9 end -- lo que siga haciendo por su cuenta no cuenta aquí

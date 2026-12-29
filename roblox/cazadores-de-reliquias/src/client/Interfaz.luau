@@ -127,9 +127,13 @@ local function verMision(t: number)
 		end
 	end)
 end
+Interfaz.alTocarMision = nil :: (() -> ())? -- abre la hoja de MISIONES
 mision.Activated:Connect(function()
-	if puesto.guarda then
-		verMision(if misionAbierta then 0 else MISION_DURA)
+	local abre = Interfaz.alTocarMision
+	if misionAbierta and abre then
+		abre()
+	elseif puesto.guarda then -- guardada: primero se asoma
+		verMision(MISION_DURA)
 	end
 end)
 
@@ -476,6 +480,7 @@ function Interfaz.fijado(si: boolean)
 end
 Interfaz.fijado(false)
 -- Qué llevas y cuánto ha aprendido.
+Interfaz.senalan = false -- la mano que enseña a sacar el poder (Senal) señala la barra desde donde va esta placa
 local placa = marco(acciones, UDim2.fromOffset(284, 39), UDim2.new())
 local placaPanel = Piezas.panel(placa, FONDO, 0.15, GRIS)
 local placaTxt = arcade(placa, "", LETRA, UDim2.new(1, -84, 0, 22), UDim2.fromOffset(44, 6))
@@ -848,7 +853,7 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	local tipo, familia, rareza = Mano.enUso(yo)
 	local f = if familia then Habilidades.Familias[familia] else nil
 	local objeto = Config.Objetos[txt("EnMano")] -- una poción en la mano: cuántas quedan (la barra de Roblox sólo enseña su dibujo)
-	placa.Visible = (f ~= nil and rareza > 0) or objeto ~= nil
+	placa.Visible = ((f ~= nil and rareza > 0) or objeto ~= nil) and not Interfaz.senalan
 	placaGema.Visible, placaFondo.Visible = objeto == nil, objeto == nil
 	if objeto then
 		Piezas.cambiar(placaDibujo, txt("EnMano"), objeto.icono)
@@ -1165,14 +1170,27 @@ function Interfaz.quien(): Rumbo.Yo
 			table.insert(trae, { familia = familia, rareza = rareza, nivel = num("Rel" .. familia) })
 		end
 	end
-	return { mision = txt("Encargo"), nivel = num("Nivel"), monedas = num("Monedas"), esencias = num("Esencias"), trae = trae, mejor = mejorNivel, vencio = vencio, vive = vive }
+	return { mision = txt("Encargo"), lista = yo:GetAttribute("MisionLista") == true, trabajo = txt("Trabajo"), trabajoVa = num("TrabajoVa"), nivel = num("Nivel"), monedas = num("Monedas"), esencias = num("Esencias"), trae = trae, mejor = mejorNivel, vencio = vencio, vive = vive }
 end
--- La misión de ahora, dicha según tu nivel y con el botón de tu aparato.
+-- Cambia [poder], [golpe] y [menu] por la tecla o el botón de tu aparato.
+function Interfaz.pista(t: string): string
+	return (string.gsub(t, "%[(%a+)%]", PISTAS[aparato()]))
+end
+-- Lo que toca ahora (cobrar, tu encargo o la misión), dicho según tu nivel.
 function Interfaz.encargo(): string
-	return (string.gsub(Rumbo.paso(Interfaz.quien(), miPunto).texto or txt("Mision"), "%[(%a+)%]", PISTAS[aparato()]))
+	return Interfaz.pista(Rumbo.paso(Interfaz.quien(), miPunto).texto or txt("Mision"))
 end
+-- El dibujo de lo que toca: el «!» del cazador, un premio que espera, un encargo o la misión de siempre.
+local function dibujoDeMision(): string
+	return if yo:GetAttribute("MisionLista") == true then "Cumplida" elseif txt("Trabajo") ~= "" then "Encargos" elseif txt("Encargo") == "hablar" then "Llamado" else "Mision"
+end
+local dibujada = "Mision"
 local function ponerMision()
-	local m = Interfaz.encargo()
+	local m, d = Interfaz.encargo(), dibujoDeMision()
+	if d ~= dibujada then
+		dibujada = d
+		Piezas.cambiar(misionDibujo, d, Iconos.emoji(d) or "🎯")
+	end
 	if m ~= misionTxt.Text then
 		local otra = string.gsub(m, "%d+/%d+", "") ~= string.gsub(misionTxt.Text, "%d+/%d+", "") -- sólo avanzar en la misma no la vuelve a sacar
 		misionTxt.Text = m
@@ -1214,6 +1232,15 @@ local function destino(va: string, pos: Vector3): (Vector3?, number, boolean)
 	end
 	return if s and not aparte then Sitios.donde(s) else nil, if s and s.punto then s.cerca else 14, false
 end
+-- A dónde lleva lo que toca ahora, desde qué tan cerca ya llegaste (nil: a ningún lado, o ya estás ahí) y qué lugar es.
+function Interfaz.meta(miPos: Vector3): (Vector3?, number, string?)
+	local va = Rumbo.paso(Interfaz.quien(), miPos).va
+	if not va then
+		return nil, 14, nil
+	end
+	local a, cerca = destino(va, miPos)
+	return a, if va == "Cazador" then Sitios.Cazador.cerca else cerca, va
+end
 function Interfaz.flecha(miPos: Vector3?, guia: Vector3?)
 	miPunto = miPos or miPunto
 	ponerMision()
@@ -1228,10 +1255,12 @@ function Interfaz.flecha(miPos: Vector3?, guia: Vector3?)
 		return
 	end
 	Piezas.pintarFlecha(flechaDibujo, ORO)
-	local va = if miPos then Rumbo.paso(Interfaz.quien(), miPos).va else nil
 	local a: Vector3?, cerca = nil, 14
-	if va and miPos then
-		a, cerca = destino(va, miPos)
+	if miPos then
+		local va: string? = nil
+		a, cerca, va = Interfaz.meta(miPos)
+		cerca = if va == "Cazador" then 60 else cerca -- de cerca ya se ve lo que flota sobre él
+		flecha.StudsOffset = Vector3.new(0, if va == "CofreElegido" then 12 else 7, 0) -- arriba del letrero del cofre
 	end
 	local lejos = if a and miPos then (a - miPos).Magnitude else 0
 	flecha.Enabled = gui.Enabled and a ~= nil and lejos > cerca

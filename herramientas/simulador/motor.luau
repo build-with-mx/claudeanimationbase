@@ -480,7 +480,7 @@ local PADRES = {
 -- Los valores de abajo son los que trae cada objeto recién creado con Instance.new, no los que pone Studio al insertarlo.
 -- Comparados con la lista medida de rbx-dom (rbx_dom_lua/src/database.json) y el «Full-API-Dump» oficial, versión 0.751.
 local SENALES = {}
-for _, s in { "ChildAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
+for _, s in { "ChildAdded", "DescendantAdded", "ChildRemoved", "AttributeChanged", "Died", "HealthChanged", "CharacterAdded", "CharacterRemoving", "PlayerAdded", "PlayerRemoving",
 	"OnServerEvent", "OnClientEvent", "PromptGamePassPurchaseFinished", "Equipped", "Unequipped", "Pressed", "Released", "Activated", "Triggered", "Heartbeat", "PreSimulation", "PreRender", "Ended", "Completed", "Changed", "Touched",
 	"Loaded", "ServerRestartScheduled", "Destroying", "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "WindowFocusReleased", "WindowFocused", "MessageOut",
 	"PromptShown", "PromptHidden", "PromptButtonHoldBegan", "PromptButtonHoldEnded", "TriggerEnded", "PromptTriggered", "PromptTriggerEnded" } do
@@ -496,7 +496,7 @@ local POR_CLASE = {
 		p.CFrame, p.Size, p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.AssemblyLinearVelocity = CFrame.new(), v3(4, 1.2, 2), 0, false, true, true, v3()
 		p.Shape, p.Color, p.Material = Enum.PartType.Block, c3(0.64, 0.64, 0.65), Enum.Material.Plastic
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Studs, Enum.SurfaceType.Inlet
-		p.LocalTransparencyModifier, p.CastShadow, p.CanTouch, p.Massless = 0, true, true, false
+		p.LocalTransparencyModifier, p.CastShadow, p.CanTouch, p.Massless, p.CollisionGroup = 0, true, true, false, "Default"
 	end,
 	Humanoid = function(p)
 		p.Health, p.MaxHealth, p.WalkSpeed, p.JumpHeight, p.AutoRotate, p.MoveDirection = 100, 100, 16, 7.2, true, v3()
@@ -701,7 +701,9 @@ local function seVe(d) -- dónde ve esa pieza quien pregunta; nil = donde está
 	end
 	return if l[1] then l[1][2] else nil
 end
+local oyenNietos = false -- ¿alguien escucha DescendantAdded?
 local function senalDe(d, k)
+	if k == "DescendantAdded" then oyenNietos = true end
 	d.sen[k] = d.sen[k] or senal()
 	return d.sen[k]
 end
@@ -766,6 +768,18 @@ local function ponerPadre(self, nuevo)
 		table.insert(nuevo.d.hijos, self)
 		local x = nuevo.d.sen.ChildAdded
 		if x then if d.lado then x:FireAqui(self) else x:Fire(self) end end
+		local arriba = if oyenNietos then nuevo else nil
+		while arriba do
+			local s = arriba.d.sen.DescendantAdded
+			if s then
+				local function avisa(y)
+					if y.d.lado then s:FireAqui(y) else s:Fire(y) end
+					for _, h in y.d.hijos do avisa(h) end
+				end
+				avisa(self)
+			end
+			arriba = arriba.d.padre
+		end
 		if M.internet then M.seDibuja(self) end
 		if next(oyenMarca) and not viejo then
 			local arriba = nuevo
@@ -990,7 +1004,19 @@ end
 function I:GetAttributeChangedSignal(k) self.d.atrSen[k] = self.d.atrSen[k] or senal() return self.d.atrSen[k] end
 function I:GetPropertyChangedSignal(k) self.d.propSen[k] = self.d.propSen[k] or senal() return self.d.propSen[k] end
 -- Herramientas (Tool): equipar una guarda las demás en la mochila, como en Roblox.
+met.PhysicsService = {
+	RegisterCollisionGroup = function(_, n) M.grupos[n] = M.grupos[n] or {} end,
+	IsCollisionGroupRegistered = function(_, n) return M.grupos[n] ~= nil end,
+	CollisionGroupSetCollidable = function(_, a, b, si)
+		assert(M.grupos[a] and M.grupos[b], "ese grupo de choque no existe")
+		M.grupos[a][b], M.grupos[b][a] = si, si
+	end,
+	CollisionGroupsAreCollidable = function(_, a, b) return (M.grupos[a] or {})[b] ~= false end,
+}
+M.grupos = { Default = {} } -- grupos de choque: con quién no choca cada uno
 met.Humanoid = {
+	SetStateEnabled = function(h, estado, si) h.d.estados = h.d.estados or {} h.d.estados[estado.Name] = si end,
+	GetStateEnabled = function(h, estado) return (h.d.estados or {})[estado.Name] ~= false end,
 	UnequipTools = function(h)
 		local c = h.Parent
 		local j = c and servicios.Players:FindFirstChild(c.Name)
@@ -1304,6 +1330,24 @@ function M.terminarCompra(j, pase, comprado) -- lo que pasa cuando el jugador ac
 	senalDe(servicios.MarketplaceService.d, "PromptGamePassPurchaseFinished"):Fire(j, pase, comprado)
 end
 met.GuiService = { GetGuiInset = function() return v2(0, 58) end }
+-- Invitar amigos. M.invitan[userId] = true (puede), false (no puede) o "falla" (Roblox no contesta); M.invitan.todos = lo de los demás (sin
+-- decir nada, no pueden). M.invitaciones =
+-- las ventanas que se abrieron. M.llegadas[userId] = lo que Roblox dice de cómo llegó alguien (Player:GetJoinData).
+M.invitan, M.invitaciones, M.llegadas = {}, {}, {}
+servicio("SocialService")
+met.SocialService = {
+	CanSendGameInviteAsync = function(_, j)
+		task.wait(0.2)
+		local si = M.invitan[j.UserId]
+		if si == nil then si = M.invitan.todos end
+		assert(si ~= "falla", "HTTP 500 (a propósito)")
+		return si == true
+	end,
+	PromptGameInvite = function(_, j, como)
+		assert(j and j.ClassName == "Player" and (como == nil or como.ClassName == "ExperienceInviteOptions"), "PromptGameInvite: argumentos")
+		table.insert(M.invitaciones, { j = j, dice = como and como.PromptMessage })
+	end,
+}
 servicio("TextService")
 met.TextService = { GetTextSize = function(_, t, tam, letra, caja) -- ya con lo que pidió el jugador
 	assert(type(t) == "string" and type(tam) == "number", "Unable to cast value to Object")
@@ -1571,7 +1615,7 @@ local CELDA = 40
 local function armarRejilla(raiz) -- una por cada carpeta que alguien pide revisar
 	local rejilla = {}
 	for _, p in raiz:GetDescendants() do
-		if p:IsA("BasePart") and p.d.p.CanQuery then
+		if p:IsA("BasePart") and (p.d.p.CanQuery or p.d.p.Name == "Pared") then -- (la pared de una cortina se prende y se apaga)
 			local c, s = p.d.p.CFrame, p.d.p.Size
 			local info = { p = p, inv = c:Inverse(), cf = c, m = s / 2, cuna = p.d.clase == "WedgePart" or p.d.p.Shape == Enum.PartType.Wedge }
 			-- límites reales de la caja girada, vista desde arriba
@@ -1603,6 +1647,7 @@ function M.ruta(a, b)
 	return t
 end
 servicio("PathfindingService")
+servicio("PhysicsService")
 met.PathfindingService = { CreatePath = function(_, como)
 	local c, puntos = { Status = Enum.PathStatus.NoPath }, {}
 	function c.ComputeAsync(_, a, b)
@@ -1624,7 +1669,14 @@ met.Workspace = {
 	Raycast = function(_, o, d, params)
 		M.rayosLanzados += 1
 		local suyas = {}
-		for i, raiz in params.FilterDescendantsInstances do
+		local raices = params.FilterDescendantsInstances
+		if params.FilterType == Enum.RaycastFilterType.Exclude then -- todo menos eso: aquí, lo que no se mueve
+			raices = {}
+			for _, x in workspace.d.hijos do
+				if (x.d.p.Name == "Mapa" or x.d.p.Name == "Lomas" or x.d.p.Name == "Practica" or x.d.p.Name == "Cortina") and visible(x) then table.insert(raices, x) end
+			end
+		end
+		for i, raiz in raices do
 			rejillas[raiz] = rejillas[raiz] or armarRejilla(raiz)
 			suyas[i] = rejillas[raiz]
 		end
@@ -1634,7 +1686,7 @@ met.Workspace = {
 		for s = 0, pasos do
 			local k = math.floor((o.X + d.X * s / pasos) / CELDA) * 10000 + math.floor((o.Z + d.Z * s / pasos) / CELDA)
 			for _, rejilla in suyas do for _, info in rejilla[k] or {} do
-				if not visto[info] and not (params.RespectCanCollide and not info.p.d.p.CanCollide) then
+				if not visto[info] and info.p.d.p.CanQuery and not (params.RespectCanCollide and not info.p.d.p.CanCollide) then
 					visto[info] = true
 					local lo, ld = info.inv * o, rotar(info.inv, d)
 					local t0, t1, por = -math.huge, math.huge, "Y"
@@ -2002,7 +2054,7 @@ local function aparecer(j, r15)
 	senalDe(j.d, "CharacterAdded"):Fire(c) -- se avisa antes de meter el personaje al mundo
 	c.Parent = workspace
 end
-met.Player = { GetNetworkPing = function() return M.ping end, Kick = function(j, mensaje)
+met.Player = { GetJoinData = function(j) return M.llegadas[j.UserId] or {} end, GetNetworkPing = function() return M.ping end, Kick = function(j, mensaje)
 	M.expulsados[j.UserId] = mensaje
 	task.delay(0.05, function() M.salir(j) end)
 end, LoadCharacterAsync = function(j)

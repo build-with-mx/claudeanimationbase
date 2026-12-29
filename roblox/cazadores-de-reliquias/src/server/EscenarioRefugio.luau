@@ -415,6 +415,9 @@ function EscenarioRefugio.construir(m: Manos)
 			aviso(p, "Aprender", "Cómo se pelea", v.nombre, "Guia")
 		elseif v.id == "Abuelo" or v.id == "Hortelana" then
 			aviso(p, "Platicar", "Platicar", v.nombre, "Mision")
+		elseif v.id == Config.Cazador.Vecino then
+			aviso(p, "Misiones", "Hablar", v.nombre, "Llamado")
+			invisible("Cazador", Vector3.one, CFrame.new(v.x, 2, v.z), false) -- a donde señala la flecha
 		end
 	end
 end

@@ -50,9 +50,10 @@ Hay **un solo grupo de botones**: el de lo que llevas en la mano, sea arma o pod
 - **Esquiva justa**: si un golpe te pasa justo al empezar a esquivar, tu siguiente golpe es el remate.
 - **Saltos en el aire**: cada uno gasta 10 de energía. Se recuperan al pisar.
 - **Paso veloz**: apareces hasta 46 pasos adelante (en celular, junto al rival señalado). No atraviesa paredes y descansa 15 segundos.
+- **Las embestidas no te sacan volando**: van a 200 studs por segundo y a esa rapidez la física de Roblox convierte cualquier escalón en un vuelo dando vueltas. Por eso el camino se mide antes de salir (hasta dónde hay paso, a qué altura va el suelo y si cabes donde terminas) y mientras dura tu cuerpo no choca con nada (`src/client/Empuje.luau`). Lo mismo con esquivas y empujones. Y entre jugadores nunca se choca: nadie puede empujar a otro.
 - **Pegar desde lo alto no se vale**: a quien se queda trepado, los enemigos chicos le tiran hasta allá (piedras o su disparo) y los jefes lo bajan al centro de su arena. Brincar allá arriba no lo evita.
 
-Todo se ajusta en `Config` (`Combo`, `Esquivar`, `SaltoAire`, `PasoVeloz`). Lo prueban `pruebas/movimiento.luau` y `pruebas/trepar.luau`.
+Todo se ajusta en `Config` (`Combo`, `Esquivar`, `SaltoAire`, `PasoVeloz`). Lo prueban `pruebas/movimiento.luau`, `pruebas/embestida.luau` y `pruebas/trepar.luau`.
 
 La barra de abajo es la normal de Roblox: ahí van las armas, el poder unido a ti y los objetos (pociones, amuleto, piedra de regreso). En PC se apunta con el ratón (basta tocar el cuerpo del enemigo). En celular y con mando se apunta solo al rival más conveniente (el que esté cerca y hacia donde miras tú o la cámara; una flecha lo señala); si tocas a uno, el golpe va para él. Lo que se lanza de lejos se adelanta solo: va adonde el rival **va a estar**, no a donde estaba (cuenta lo que tarda en salir, lo que tarda en llegar y el retraso de la conexión); quien cambia de rumbo o esquiva, se salva. Con la **mirada fija** tu personaje ve siempre hacia donde apunta la cámara, camines hacia donde camines, y los ataques salen hacia el centro de la pantalla. En celular se juega con la pantalla acostada.
 
@@ -68,6 +69,7 @@ Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título
 
 - Lo primero que se ve no depende de internet: la misma escena en cuadros grandes y el título en letras. El dibujo de verdad toma su lugar cuando llega.
 - Se pide en orden: la portada y los botones, luego el refugio de adentro hacia afuera, después los golpes y los sonidos, y al final la música y lo que está lejos.
+- Detrás de la portada se trabaja sin miedo a trabarse: más de la mitad de cada cuadro es para vestir el mundo, así un celular lento avanza lo mismo por segundo que uno rápido.
 - No se abre a medias: espera a que estén los botones y lo que te rodea. Si algo se atora, a los 12 segundos ya se puede entrar con un toque (a los 30, si lo que falta son los botones), a los 45 entra solo y al minuto y medio se quita pase lo que pase.
 - Si aun así falta algo, nada se ve descompuesto: cada pieza del mundo sale de su color, sin su textura; los botones, en círculos lisos con su dibujito, y el menú, con recuadros de colores. Conforme llega, cada cosa toma su lugar.
 
@@ -107,17 +109,19 @@ Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efec
 
 ### El refugio
 
-Lo primero que se ve al entrar: casas, mercado con toldos, estanque con capibaras, fuente, fogata, huerto y siete **vecinos** de pixel art, cada uno en su oficio.
+Lo primero que se ve al entrar: casas, mercado con toldos, estanque con capibaras, fuente, fogata, huerto y ocho **vecinos** de pixel art, cada uno en su oficio.
 
 | Vecino | Dónde | Qué te da |
 |---|---|---|
-| La herrera | En la forja | Consejos de esencias y ataques que despiertan |
+| **El viejo cazador** | En la plaza, junto a donde apareces | Las misiones, su premio y los encargos (abajo) |
+| La herrera | En la forja | Te enseña la primera mejora y el primer rework; después, consejos de esencias |
 | El mercader | En el puesto de pociones | La tienda («Comprar») |
 | La guardiana | Junto al altar | Consejos de poderes |
 | La maestra de armas | En la entrada del patio | La guía de pelea («Aprender») |
 | El cartógrafo | Junto al tablero del mapa | A dónde te conviene ir; el tablero abre el mapa («Ver mapa») |
 | La hortelana y el abuelo | En el huerto y en la fogata | Pistas del mundo |
 
+- **El viejo cazador** es lo primero que se ve: te llama a gritos, trae un «!» dorado encima y te habla sin que toques nada la primera vez. Platica en un cuadro grande con su retrato (se pasa con un toque, T, E, Enter o A); mientras tanto se esconde la pantalla de juego. Si te alejas, se acaba.
 - Hablan **sólo cuando te acercas**, con un globo chico sobre su cabeza, y lo que dicen depende de tu partida: lo que te falta, el jefe que sigue, los puntos que no has usado (`src/client/Charlas.luau`).
 - **Patio de práctica** (noreste): tres muñecos y dos dianas a los que se les puede pegar con todo. Un tablero lleva la cuenta: daño, golpes, daño por segundo y tu mejor marca. No dan experiencia, monedas ni misiones: las reliquias sólo suben peleando de verdad.
 - **Las ocho estelas** (oeste): una por cada jefe que abre la puerta del último. Al leerla se abre el mapa en ese jefe, y de ahí «Guíame» te lleva. Se enciende cuando lo vences (cada quien ve las suyas).
@@ -290,12 +294,13 @@ Cada nivel da +1% de daño. El primer ataque siempre está abierto; los demás p
 
 ### El menú
 
-Ocupa toda la pantalla, con marco de ruina en pixel art. Cinco pestañas grandes a la izquierda y tres chicas arriba (Guía, Ajustes y, sólo para quien hizo el juego, Pruebas):
+Ocupa toda la pantalla, con marco de ruina en pixel art. Seis pestañas grandes a la izquierda y tres chicas arriba (Guía, Ajustes y, sólo para quien hizo el juego, Pruebas):
 
 | Pestaña | Qué tiene |
 |---|---|
+| **Misiones** | Dos mitades: **CAMINO**, la misión de ahora (qué pide, cuánto llevas, qué paga y «GUÍAME») con la lista de lo que ya hiciste y lo que sigue, y el botón **INVITAR AMIGOS**; y **ENCARGOS**, los tres que te ofrece el cazador o el que traes. Un punto rojo avisa que hay premio esperándote |
 | **Héroe** | Tu personaje en 3D (se gira con el dedo, el ratón o la palanca derecha), lo que llevas puesto (arma, poder, 3 de equipo y 3 runas: tocas una casilla y eliges), los objetos que llevas (pociones, amuleto, piedra: tocas uno, lees qué hace y lo usas), la misión de ahora completa y los atributos con su «+» |
-| **Reliquias** | Dividida en dos secciones que nunca se mezclan: **ARMAS** y **PODERES**, con un botón grande cada una. Cada tarjeta abre su ficha: sus 4 ataques con el «antes » después» de despertarlos, su gema (el camino de sus 9 pasos, su don y su forma final) y un solo botón: Equipar, Unir (en el altar), Despertar o Evolucionar (en la forja) |
+| **Reliquias** | Dividida en dos secciones que nunca se mezclan: **ARMAS** y **PODERES**, con un botón grande cada una. Cada tarjeta abre su ficha: sus 4 ataques con el «antes » después» de despertarlos, su gema (el camino de sus 9 pasos, su don y su forma final) y sus botones: Equipar (o Unir, en el altar), Evolucionar y **REWORK**, que enseña con palomitas lo que pide y, si estás lejos, te lleva a la forja |
 | **Jefes** | El álbum: cada jefe con su nivel, su runa, lo que suelta **con tu probabilidad de hoy** y su equipo; la última tarjeta son las tablas de los cofres |
 | **Mapa** | Dos mitades: **MUNDO**, el mundo pintado, con dónde estás, qué jefe vive en cada lugar y de qué nivel es cada sitio (verde, a tu medida; amarillo, te va a costar; rojo, peligroso), la ficha del que toques y su botón «GUÍAME»; y **SECRETOS**, las pistas de las armas escondidas y lo que piden. En el mapa no salen los cofres ni los lugares secretos |
 | **Tienda** | Cuatro partes: **OBJETOS** (se pagan con monedas, dentro del refugio), y lo que se compra con Robux: **MONEDAS**, **EQUIPO** (te ves con el conjunto de cada jefe puesto antes de decidir) y **EXCLUSIVOS**. El cofre que compras se abre ahí mismo: tiembla, se abre y sale tu reliquia con su categoría (un toque lo adelanta). No ofrece «otro» a propósito. **Reiniciar atributos** no cobra al tocarlo: abre su hoja, con los puntos que te devuelve y las dos formas de pagarlo |
@@ -313,12 +318,28 @@ Eliges un lugar en el mapa y en el piso aparecen flechas de luz que corren hacia
 - El Pedestal del Alba sale como un dibujo a tinta con un «?» hasta que lo encuentres.
 - Los lugares están en `src/shared/Sitios.luau`; dónde va cada uno en el dibujo, en `src/client/Menu/LaminaMapa.luau` (lo escribe `modelos/mapa.py`). La prueba `sitios` revisa que coincidan con el mundo.
 
+### Las misiones del viejo cazador
+
+Veinte, de «El viejo cazador» a «Leyenda viva»: las primeras nueve enseñan a jugar una cosa a la vez (hablar, abrir tu primer poder, cambiar de arma a poder, cazar, repartir un punto, pegar con el poder, encontrar cofres, subir una reliquia, vencer al primer jefe), luego la primera mejora y el primer rework, y después un jefe tras otro.
+
+- Unas se pagan solas; las que dicen **«regresa»** se cobran con él. Hasta el primer jefe, unas flechas doradas en el piso te llevan de una a otra.
+- **Ninguna deja atorado a nadie**: las lecciones se dan por hechas si ya juegas como si las supieras (por ejemplo, con nivel 4 ya no te pide tu primera cacería).
+- **La forja enseña el rework**: la primera vez la Herrera explica qué es y qué te falta, con palomitas y taches, y un dedo señala dónde tocar hasta que queda hecho.
+- **Encargos**: al vencer al Guardián se abren. Tres a escoger (cazar a los de tu nivel, pegar con tu poder, abrir cofres, esquivar a tiempo o la revancha con un jefe); se pagan solos al cumplirlos y ya hay otros tres. Cada cinco, un cofre raro gratis. Pagan más o menos la mitad de lo que ya da hacer eso: ayudan, no reemplazan jugar.
+- Nada de esto da nivel de reliquia: armas y poderes sólo suben usándolos.
+- Las listas y premios están en `Config.Misiones`; los encargos se calculan en `src/shared/Trabajos.luau`; lo que se dice, en `src/client/Relatos.luau`. El servidor decide y paga (`src/server/Misiones.luau`): el aparato sólo platica. Lo prueba `pruebas/misiones.luau`.
+
+### Invitar amigos
+
+«INVITAR AMIGOS» (menú → Misiones, y con el cazador antes del primer jefe) abre la ventana de Roblox, donde cada quien escoge a quién mandarle el aviso. Sale sólo si Roblox dice que esa cuenta puede invitar (los controles de los papás pueden apagarlo) y no se regala nada por invitar. Cuando el invitado llega a la misma partida, se les avisa a los dos (`src/client/Invita.luau`, `src/server/Llegadas.luau`, prueba `invita`).
+
 ### La misión y la flecha dorada
 
 Dicen siempre algo que **ya puedes hacer con tu nivel** (lo decide `src/shared/Rumbo.luau`; prueba `rumbo`). El mapa del menú recomienda lo mismo.
 
 - Si el jefe que sigue te queda grande: qué cazar, hasta qué nivel y cuánto llevas («Caza espíritus hasta el nivel 12 para retar al Faraón Maldito (7/12)»), y la flecha te lleva al campamento más cercano de los más fuertes que aguantas. Cuando los campamentos ya te quedan chicos (tres niveles o más), te manda a vencer otra vez a un jefe que ya venciste y que esté en su arena.
-- Para el primer Rework dice qué te falta: nivel de tu reliquia, esencia o monedas; y con todo listo, la forja.
+- Para la primera mejora y el primer rework dice qué te falta: nivel de tu reliquia, esencia o monedas; y con todo listo, la forja.
+- Con un premio esperándote, primero el viejo cazador; con un encargo a medias, el encargo.
 - Con el nivel que pide el jefe, la misión de siempre y la flecha a su puerta. Si de todos modos llegas a la puerta sin nivel, el aviso lo dice con números antes de que se cierre: «Es de nivel 12 y vas en 7».
 - Si estás en un lugar de los que quedan aparte, la flecha primero te lleva a la salida. Encerrado con un jefe no sale.
 
@@ -326,7 +347,7 @@ Dicen siempre algo que **ya puedes hacer con tu nivel** (lo decide `src/shared/R
 
 - **Atributos**: vida, arma, poder, velocidad y energía. Tres puntos por cada nivel del jugador.
 - **Nivel de cada arma y poder**: ahí se ve cuánto llevas, cuánto falta y el daño que da. Sólo sube usándolos.
-- **Rework**: despierta un ataque a la vez, con esencias de jefe y monedas, y le suben **todos** sus atributos. Toca un ataque en Mejoras y verás cada número, antes y después:
+- **Rework**: rehace un ataque a la vez, con esencias de jefe y monedas, y le suben **todos** sus atributos. Toca un ataque en Mejoras y verás cada número, antes y después:
 
   | | Daño | Área | Alcance (y velocidad de lo que vuela) | Duración de su efecto | Recarga | Energía | Además |
   |---|---|---|---|---|---|---|---|
@@ -547,11 +568,12 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/shared/Runas.luau` | Las runas de jefe: qué dan y qué tan difícil es que caigan |
 | `src/shared/Sitios.luau` | Los lugares a los que se puede ir: jefes, campamentos, altar, forja y coliseo. Los leen el mapa del menú y «Guíame» |
 | `src/shared/Rumbo.luau` | Qué te conviene hacer con tu nivel: el texto de la misión y a dónde va la flecha dorada |
+| `src/shared/Trabajos.luau` | Los encargos del viejo cazador: cuáles tres te tocan, cuánto piden y cuánto pagan |
 | `src/shared/Firme.luau` | Lo que se repite sin parar pasa por aquí: si algo falla con un jugador, un enemigo o un efecto, se anota en la consola (`[Firme]`) y todo lo demás sigue |
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |
 | `src/shared/Imagenes.luau` | Sabe si están puestas las imágenes (cielos, fuego, humo, estampas) y con qué número |
-| `src/shared/Iconos.luau` | Los 163 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
+| `src/shared/Iconos.luau` | Los 176 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `EscenarioCima.luau`, `EscenarioAtrio.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
@@ -564,9 +586,14 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/shared/Relieve.luau`, `RelieveDatos.luau`, `RojaDatos.luau` | Qué tan alto está el piso en cada punto y qué tiene encima; el terreno de la selva y el de la zona roja |
 | `src/server/EscenarioSelva.luau`, `EscenarioRoja.luau`, `ChoquesGigantes.luau`, `Terreno.luau`, `Campamentos.luau` | Lo que choca en la selva y en la zona roja: piso, puentes, troncos, fortines, las armas gigantes (sus bloques salen de medir la pieza esculpida) y el rincón de cada campamento |
 | `src/client/Selva.luau`, `Roja.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua y la lava que se mueve |
+| `src/client/Empuje.luau` | Lo que mueve a tu personaje de golpe (embestidas, esquivas, empujones): mide el camino, lo lleva por ahí sin chocar y lo suelta donde cabe |
 | `src/client/Despeje.luau` | Lo que se hace casi transparente cuando te tapa (en todo el mapa), y qué bloques delgados no detienen a la cámara; las columnas gruesas sí la detienen y se aclaran si las tiene pegadas. En las salas de los jefes la dejan pasar todas: lo suelto está en `SUELTOS` (y no se dibuja si la cámara se le metió adentro) y los muros en `MUROS` (una pieza nueva de una sala se apunta ahí; un bloque sin vestir, con `Obra.muro`). Lo prueba `pruebas/despeje.luau` |
 | `src/server/EscenarioRefugio.luau`, `Practica.luau` | Las casas, el mercado, las estelas y todo lo que choca en el refugio; los muñecos del patio y su cuenta |
+| `src/server/Misiones.luau`, `Llegadas.luau` | Hablar con el viejo cazador, tomar y dejar encargos y cobrarlos; el aviso de quien llega invitado |
 | `src/client/Vecinos.luau`, `Charlas.luau` | Los vecinos: sus oficios, cuándo voltean a verte y qué te dicen |
+| `src/client/Dialogo.luau`, `Cazador.luau`, `Leccion.luau`, `Relatos.luau` | El cuadro grande donde te hablan; cuándo habla el viejo cazador; la lección de la forja; y todo lo que dicen |
+| `src/client/Senal.luau` | El dedo que señala dónde tocar en las misiones que enseñan (la barra, el menú, la forja) |
+| `src/client/Invita.luau` | «Invitar amigos» |
 | `src/client/Vecindario.luau`, `Practicas.luau` | El piso, el pasto, los animales y lo sembrado; cómo se mecen los muñecos y qué enseña su tablero |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau` | Forja, altar, tienda, cofres, armas escondidas y viajes a los lugares lejanos |
 | `src/shared/Ventas.luau`, `src/server/Compras.luau`, `src/server/Pases.luau` | Lo que se vende con Robux, sus recibos y los exclusivos |
@@ -630,7 +657,7 @@ python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/mu
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, que todo lo que se vende con Robux existe en Roblox, y que desde el refugio se llega caminando a cada lugar del mapa.
+`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, que todo lo que se vende con Robux existe en Roblox, que desde el refugio se llega caminando a cada lugar del mapa, y que cuerpos de verdad pueden embestir por las ruinas sin tropezarse. (En la nube no se pueden cargar los programas del juego: donde una prueba dice `--[[incluye src/…]]`, `nube.py` copia ahí ese programa.)
 
 ### A prueba de trampas y de fallas
 

@@ -255,9 +255,12 @@ Paisaje.ocultar = ocultar
 -- distancia, que va creciendo conforme termina de bajar lo que ya se puso: en un aparato que entra por primera vez, pedir de golpe las piezas
 -- de todo el mapa hacía que las de tu alrededor llegaran al último. Donde todo está ya guardado, el mundo entero se viste de corrido.
 local RATO = if UserInputService.TouchEnabled then 0.003 else 0.004 -- segundos por cuadro
-local prisa = 1
-function Paisaje.prisa(si: boolean) -- detrás de la portada nadie ve los tropezones
-	prisa = if si then 5 else 1
+-- Detrás de la portada nadie ve los tropezones: ahí se le dedica más. Un aparato lento da pocos cuadros por segundo y con un tiempo fijo casi
+-- no avanzaba (el primer Android que entró seguía en la portada a los 34 segundos): se le da una parte de lo que ya dura cada cuadro.
+local CON_PRISA, PARTE, LO_MAS = RATO * 5, 0.6, 0.06
+local prisa = false
+function Paisaje.prisa(si: boolean)
+	prisa = si
 end
 type Fila = { [number]: () -> (), va: number }
 type Lote = { x: number, z: number, fila: Fila }
@@ -290,11 +293,11 @@ local function lejania(l: Lote): number -- de ti a la orilla de ese cuadro
 	return math.sqrt(math.max(0, math.abs(desde.X - l.x) - CUADRO / 2) ^ 2 + math.max(0, math.abs(desde.Z - l.z) - CUADRO / 2) ^ 2)
 end
 local listos: () -> boolean -- ¿ya están las piezas con que se viste el refugio?
-local function avanzar()
+local function avanzar(dt: number)
 	local inicio = os.clock()
 	gastar(urgentes, inicio + (if apartes[aqui] then RATO * 3 else RATO)) -- si ya estás ahí, que no lo veas a medio vestir
 	desde = dondeEstas() or desde
-	local hasta = inicio + RATO * prisa
+	local hasta = inicio + (if prisa then math.clamp(dt * PARTE, CON_PRISA, LO_MAS) else RATO)
 	while pendientes > 0 and os.clock() < hasta do
 		local cual, cerca = "", math.huge
 		for clave, l in lotes do

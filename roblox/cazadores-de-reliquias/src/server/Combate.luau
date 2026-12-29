@@ -78,7 +78,7 @@ Combate.entidades = {} :: { [Entidad]: boolean }
 -- La reliquia gana experiencia con el daño que hace (lo conecta Jugadores).
 Combate.alDanar = nil :: ((j: Player, familia: string, vida: number) -> ())?
 -- Alguien se quitó justo antes de que le dieran (lo conecta Jugadores).
-Combate.alEsquivar = nil :: ((j: Player) -> ())?
+Combate.alEsquivar = nil :: ((j: Player, de: Entidad) -> ())?
 
 -- `a` le quita esa vida a `b` con una reliquia. Se llama justo antes de restarla: puede ser el golpe que lo vence.
 function Combate.anotar(b: Entidad, a: Entidad?, con: string?, vida: number)
@@ -251,7 +251,7 @@ local function fallo(a: Entidad?, b: Entidad)
 	if a and j and os.clock() < b.justa and rodando(a, b) and seVale(a, b) then
 		b.justa = 0
 		if Combate.alEsquivar then
-			Combate.alEsquivar(j)
+			Combate.alEsquivar(j, a)
 		end
 	end
 	explicar(a, b)

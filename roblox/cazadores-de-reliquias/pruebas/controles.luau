@@ -208,7 +208,7 @@ revisar("La flecha te lleva a la entrada, de ahí a los saqueadores, y se apaga 
 -- misión de repartir un punto cuando ya no quedan
 for i, m in Config.Misiones do if m.id == "punto" then e.partida.mision = i - 1 e.partida.avance = 0 end end
 e.partida.nivel, e.partida.puntos = 2, 0
-M.lanzarEn("servidor", function() for _ = 1, 3 do J.mision(j, "cazar") end end)
+M.lanzarEn("servidor", function() for _ = 1, 3 do J.mision(j, "cazar") end J.cobrarMision(e) end)
 M.avanzar(0.3)
 local va = Config.Misiones[e.partida.mision].id
 revisar("Si ya repartiste tus puntos, esa misión se da por cumplida", va ~= "punto" and va ~= "cazar", va)

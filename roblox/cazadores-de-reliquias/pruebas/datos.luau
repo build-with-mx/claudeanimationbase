@@ -12,6 +12,7 @@ if not parte or parte == "vueltas" then
 	M.avanzar(3)
 	local e = J.estado(a)
 	M.lanzarEn("servidor", function() J.darExp(a, 500) J.darMonedas(a, 321) J.darObjeto(a, "Rayo", 5, "prueba") J.darConsumible(a, "Amuleto", 2) J.darEsencias(a, 3) end)
+	e.partida.mision = mision("fin") -- que al volver no le paguen misiones que ya traía hechas
 	e.partida.reworks.Rayo, e.partida.experiencia.Rayo = { 1, 1, 0, 0 }, Config.expHasta(12) + 3
 	e.partida.abiertos.Rayo = 4 -- los abrió cuando era común; ahora es mítico y a nivel 12 sólo le tocarían 3
 	e.partida.equipo["espalda|JefeGuerra"], e.partida.puesto.espalda = true, "JefeGuerra"
@@ -93,6 +94,10 @@ end
 if not parte or parte == "misiones" then
 	-- partidas de cuando había menos jefes: ninguno se queda atrás, y al vencerlo cada quien sigue donde iba
 	local function idMision(j) return Config.Misiones[J.estado(j).partida.mision].id end
+	local function vence(j, tipo, id) -- lo vence y va con el viejo cazador por su premio
+		J.estado(j).partida.vencidos[tipo] = 1
+		M.lanzarEn("servidor", function() J.mision(j, id) while J.cobrarMision(J.estado(j)) do end end) M.avanzar(0.3) -- de una sentada le paga todo lo que ya traía hecho
+	end
 	M.almacen.Reliquias_v1.User_31 = { datos = { version = 2, nivel = 20, mision = 11, vencidos = { JefePiedra = 1, JefeFaraon = 1 } } }
 	M.almacen.Reliquias_v1.User_32 = { datos = { version = 3, nivel = 24, mision = 13, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1 } } }
 	M.almacen.Reliquias_v1.User_33 = { datos = { version = 2, nivel = 40, mision = 13, reliquias = { Espada = 3, Arco = 5 }, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1 } } }
@@ -104,23 +109,17 @@ if not parte or parte == "misiones" then
 	revisar("Quien iba por el Señor de la Guerra recibe antes la del jefe nuevo", idMision(h31) == "automata", idMision(h31))
 	revisar("Quien iba por el arma escondida también", idMision(h32) == "fenix", idMision(h32))
 	revisar("Quien ya había terminado recibe la del primer jefe nuevo", idMision(h33) == "automata", idMision(h33))
-	J.estado(h31).partida.vencidos.JefeAutomata = 1
-	M.lanzarEn("servidor", function() J.mision(h31, "automata") end) M.avanzar(0.3)
+	vence(h31, "JefeAutomata", "automata")
 	revisar("…y al vencerlo sigue donde iba", idMision(h31) == "guerra", idMision(h31))
-	J.estado(h33).partida.vencidos.JefeAutomata = 1
-	M.lanzarEn("servidor", function() J.mision(h33, "automata") end) M.avanzar(0.3)
+	vence(h33, "JefeAutomata", "automata")
 	revisar("…y al vencerlo pasa directo al siguiente que le falta", idMision(h33) == "fenix", idMision(h33))
-	J.estado(h33).partida.vencidos.JefeFenix = 1
-	M.lanzarEn("servidor", function() J.mision(h33, "fenix") end) M.avanzar(0.3)
+	vence(h33, "JefeFenix", "fenix")
 	revisar("…y otra vez con el que se agregó después", idMision(h33) == "leviatan", idMision(h33))
-	J.estado(h33).partida.vencidos.JefeLeviatan = 1
-	M.lanzarEn("servidor", function() J.mision(h33, "leviatan") end) M.avanzar(0.3)
+	vence(h33, "JefeLeviatan", "leviatan")
 	revisar("…y otra", idMision(h33) == "dragon", idMision(h33))
-	J.estado(h33).partida.vencidos.JefeDragon = 1
-	M.lanzarEn("servidor", function() J.mision(h33, "dragon") end) M.avanzar(0.3)
+	vence(h33, "JefeDragon", "dragon")
 	revisar("…y el último de todos", idMision(h33) == "dios", idMision(h33))
-	J.estado(h33).partida.vencidos.JefeDios = 1
-	M.lanzarEn("servidor", function() J.mision(h33, "dios") end) M.avanzar(0.3)
+	vence(h33, "JefeDios", "dios")
 	revisar("Con todos vencidos se queda en la última", idMision(h33) == "fin", idMision(h33))
 	-- y a quien ya iba por el arma escondida con seis jefes, le toca primero el séptimo
 	revisar("Quien iba por el arma escondida cuando eran seis recibe la del séptimo", idMision(h34) == "leviatan", idMision(h34))

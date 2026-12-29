@@ -12,6 +12,7 @@ Cada uno: `<nombre>.py` (sin argumentos exporta; `vistas` = hoja de 4 lados; `fo
 | Cartografo | 6.2 | 17 | 2548 | 256×128 | turquesa (broche de la solapa) | crema con rojo |
 | Hortelana | 5.6 | 17 | 2592 | 256×128 | turquesa (broche del tirante) | amarillo con verde |
 | Abuelo | 5.4 | 17 | 2684 | 256×128 | turquesa (broche del poncho) | granate |
+| Cazador | 6.3 | 20 | 3006 | 256×256 | turquesa (broche del gremio) | capa jade con orilla de oro, barba de plata (notas en `cazador.md`) |
 
 El alto es a la coronilla; sombreros, chongo y borla se pasan hasta 1 stud.
 

@@ -326,13 +326,19 @@ local function dibujar(t: Tela, ahora: number, camara: Vector3, tapa: boolean)
 	end
 end
 
+-- Prende o apaga la pared. También para los rayos: con ellos se mide hasta dónde llega una embestida (ver Empuje).
+local function cierra(t: Tela, si: boolean)
+	if t.pared.CanCollide ~= si then
+		t.pared.CanCollide, t.pared.CanQuery = si, si
+	end
+end
 -- La pared, los golpecitos contra ella y el aviso al llegar.
 local function tocar(t: Tela, vivo: boolean, cerrada: boolean, ahora: number)
 	local personaje = yo.Character
 	local r = personaje and personaje:FindFirstChild("HumanoidRootPart")
 	local h = personaje and personaje:FindFirstChildOfClass("Humanoid")
 	if not (r and r:IsA("BasePart") and h) then
-		t.pared.CanCollide = false
+		cierra(t, false)
 		return
 	end
 	local c, pos = t.c, r.Position
@@ -340,9 +346,9 @@ local function tocar(t: Tela, vivo: boolean, cerrada: boolean, ahora: number)
 	local d = Config.alInterior(c, pos)
 	local enZona = info ~= nil and Config.dentro(info.zona, pos)
 	if not cerrada or d < -1 or not enZona or h.Health <= 0 then
-		t.pared.CanCollide = false
+		cierra(t, false)
 	elseif d > 1.7 then
-		t.pared.CanCollide = true
+		cierra(t, true)
 	end
 	if cerrada and t.antes < 0 and d >= 0 and d < 12 then
 		onda(t, pos, 8)

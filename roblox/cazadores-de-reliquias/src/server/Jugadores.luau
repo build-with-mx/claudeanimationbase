@@ -1,6 +1,7 @@
 --!strict
 -- Estado de cada jugador: nivel, atributos, inventario, energía, misiones y PvP.
 -- El cliente ve su información por atributos del Player; aquí se decide todo.
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -55,6 +56,7 @@ export type Estado = {
 local Jugadores = {}
 Jugadores.alAbrir = nil :: ((j: Player, partida: Datos.Partida) -> Datos.Partida)? -- lo conecta Pruebas: la partida recién abierta, antes de usarla
 Jugadores.alCargar = nil :: ((j: Player) -> ())? -- lo conecta Pases
+Jugadores.alHacer = nil :: ((e: Estado, que: string, tipo: string?, usos: { [string]: number }?) -> ())? -- lo conecta Misiones
 Jugadores.topar = nil :: ((j: Player, desde: Vector3, hasta: Vector3) -> Vector3)? -- lo conecta Cortinas: hasta dónde puede llegar
 local estados: { [Player]: Estado } = {}
 local azar = Random.new()
@@ -205,6 +207,14 @@ local function publicarReliquia(e: Estado, familia: string)
 	j:SetAttribute("Rework" .. familia, cifras(p, familia))
 end
 
+local DE_JEFE: { [string]: string } = {} -- la misión de cada jefe -> cuál es (se llena más abajo)
+-- La misión de ahora ya está hecha y sólo falta ir por su premio con el cazador.
+local function lista(p: Datos.Partida): boolean
+	local m = Config.Misiones[p.mision]
+	return m.regresa == true and p.avance >= (m.meta or 1)
+end
+Jugadores.lista = lista
+
 local function publicar(e: Estado)
 	local p, j = e.partida, e.jugador
 	j:SetAttribute("Nivel", p.nivel)
@@ -253,10 +263,15 @@ local function publicar(e: Estado)
 	for _, a in Config.Atributos do
 		j:SetAttribute("Atr" .. a, p.atributos[a])
 	end
-	local m = Config.Misiones[p.mision]
+	local m, hecha = Config.Misiones[p.mision], lista(p)
 	local avance = if m.meta then " (" .. p.avance .. "/" .. m.meta .. ")" else ""
 	j:SetAttribute("Encargo", m.id) -- con esto y tu nivel, tu pantalla dice qué te conviene y pone la flecha (shared/Rumbo)
-	j:SetAttribute("Mision", m.texto .. avance)
+	j:SetAttribute("MisionVa", p.avance)
+	j:SetAttribute("MisionLista", hecha)
+	j:SetAttribute("Mision", if hecha then "Regresa con el viejo cazador por tu premio" else m.texto .. avance)
+	j:SetAttribute("TrabajoVa", p.trabajoVa)
+	j:SetAttribute("Trabajo", p.trabajo)
+	j:SetAttribute("Hechos", p.hechos)
 	local marcador = j:FindFirstChild("leaderstats")
 	if marcador then
 		(marcador:FindFirstChild("Nivel") :: IntValue).Value = p.nivel;
@@ -300,6 +315,7 @@ function Jugadores.darExp(j: Player, cantidad: number)
 		return
 	end
 	local p = e.partida
+	local antes = p.nivel
 	p.exp += cantidad
 	local subio = false
 	while p.nivel < Config.NivelMaximo and p.exp >= Config.expParaSubir(p.nivel) do
@@ -317,6 +333,11 @@ function Jugadores.darExp(j: Player, cantidad: number)
 			h.Health = h.MaxHealth
 		end
 		Jugadores.aviso(j, `⭐ ¡Nivel {p.nivel}! {p.puntos} puntos por repartir en el menú`, "nivel", "nivel")
+		local reta = DE_JEFE[Config.Misiones[p.mision].id] -- el jefe de tu misión ya no te queda grande
+		local jefe = if reta then Config.Enemigos[reta].jefe else nil
+		if reta and jefe and antes < jefe.nivel and p.nivel >= jefe.nivel then
+			Jugadores.aviso(j, `🎯 ¡Ya puedes retar {Config.alJefe(reta)}! · Sigue la flecha dorada`, "nivel", "mision")
+		end
 		local pos = Jugadores.posicion(j)
 		if pos then
 			Combate.efecto("nivel", pos, { quien = j.UserId, pos = pos })
@@ -382,15 +403,41 @@ local function mejorNivel(p: Datos.Partida, tipo: string): number
 end
 
 -- Misiones que quizá ya cumpliste antes de que te tocaran.
+local function traePoder(p: Datos.Partida): boolean
+	return p.poder ~= ""
+end
 local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
+	hablar = traePoder, -- pasó de largo y fue derecho al cofre dorado: no se le pide regresar
+	cofre = traePoder,
+	cambiar = function(p) -- ya le pegó a alguien con uno
+		return mejorNivel(p, "poder") >= 2 or (p.experiencia[p.poder] or 0) > 0
+	end,
+	cazar = function(p)
+		return p.nivel >= 4
+	end,
 	punto = function(p) -- ya repartió alguno
 		return Jugadores.repartio(p)
 	end,
+	-- Las lecciones no detienen a nadie: quien ya creció por su cuenta (sólo con su arma, por ejemplo) sigue adelante.
 	usar = function(p)
-		return mejorNivel(p, "poder") >= 2
+		return mejorNivel(p, "poder") >= 2 or p.nivel >= 5
 	end,
-	ambos = function(p)
-		return mejorNivel(p, "arma") >= 4 and mejorNivel(p, "poder") >= 4
+	cofres = function(p)
+		return p.nivel >= 6
+	end,
+	subir = function(p)
+		return math.max(mejorNivel(p, "arma"), mejorNivel(p, "poder")) >= 4
+	end,
+	evolucionar = function(p)
+		if p.evoluciones > 0 then
+			return true
+		end
+		for familia, paso in p.reliquias do
+			if Botin.siguiente(familia, paso) then
+				return false
+			end
+		end
+		return next(p.reliquias) ~= nil -- todo lo que trae ya llegó a su tope
 	end,
 	rework = function(p)
 		for familia in p.reworks do
@@ -410,10 +457,9 @@ local CUMPLIDA: { [string]: (p: Datos.Partida) -> boolean } = {
 	end,
 }
 -- La de un jefe se cumple venciéndolo (la de Alba no es suya: vale cualquier arma escondida).
-local DE_JEFE: { [string]: boolean } = {}
 for tipo, info in Config.Enemigos do
 	if info.jefe and not CUMPLIDA[info.jefe.mision] then
-		DE_JEFE[info.jefe.mision] = true
+		DE_JEFE[info.jefe.mision] = tipo
 		CUMPLIDA[info.jefe.mision] = function(p)
 			return (p.vencidos[tipo] or 0) > 0
 		end
@@ -457,7 +503,7 @@ function Jugadores.darExpReliquia(j: Player, familia: string, cantidad: number)
 			local pide = Config.nivelQuePide(rareza, i, hecho + 1)
 			if pide > antes and pide <= nivel then
 				nuevo = true
-				Jugadores.aviso(j, `🌟 {f.corto} nivel {nivel}: {f.habilidades[i].nombre} ya puede despertar ({r.nombre}) en la forja`, "nivel")
+				Jugadores.aviso(j, `🌟 {f.corto} nivel {nivel}: {f.habilidades[i].nombre} ya puede tener su {r.nombre} en la forja`, "nivel")
 			end
 		end
 	end
@@ -488,43 +534,76 @@ function Jugadores.expVictoria(j: Player, cantidad: number, usos: { [string]: nu
 	end
 end
 
-function Jugadores.mision(j: Player, id: string)
+-- Paga la misión de ahora y pasa a la que sigue. `callado`: el premio ya lo enseña el cazador al entregarlo.
+local function premiar(e: Estado, callado: boolean)
+	local p, j = e.partida, e.jugador
+	local m = Config.Misiones[p.mision]
+	p.mision = math.min(p.mision + 1, #Config.Misiones)
+	p.avance = 0
+	p.monedas = math.min(Datos.TOPE_MONEDAS, p.monedas + m.monedas)
+	if m.exp > 0 and not callado then
+		Jugadores.aviso(j, `🎯 ¡Misión cumplida! · +{m.exp} de experiencia y +{m.monedas} monedas`, "bien")
+	end
+	for id, n in m.objetos or {} do
+		Jugadores.darConsumible(j, id, n)
+	end
+	Jugadores.darExp(j, m.exp) -- también publica
+	Jugadores.revisarMision(j)
+end
+
+-- Hizo una vez (o `veces`) lo que pide esa misión. Si es la suya y ya la completó, se cobra sola o queda lista para ir con el cazador.
+function Jugadores.mision(j: Player, id: string, veces: number?)
 	local e = estados[j]
 	local m = e and Config.Misiones[e.partida.mision]
-	if not e or not m or m.id ~= id or id == "fin" then
+	if not e or not m or m.id ~= id or id == "fin" or lista(e.partida) then
 		return
 	end
-	local p = e.partida
-	p.avance += 1
-	if p.avance >= (m.meta or 1) then
-		p.mision += 1
-		p.avance = 0
-		Jugadores.aviso(j, "🎯 ¡Misión cumplida! +40 exp, +25 monedas", "bien")
-		p.monedas += 25
-		Jugadores.darExp(j, 40)
-		Jugadores.revisarMision(j)
-	else
+	local p, meta = e.partida, m.meta or 1
+	p.avance = math.min(meta, p.avance + (veces or 1))
+	if p.avance < meta then
 		publicar(e)
+	elseif m.regresa then
+		publicar(e)
+		Jugadores.aviso(j, "🎯 ¡Misión cumplida! · Regresa con el viejo cazador por tu premio", "nivel", "mision")
+	else
+		premiar(e, false)
 	end
+end
+-- El cazador le entrega el premio de la misión que ya hizo. Dónde está parado lo revisa quien llama (ver Misiones).
+function Jugadores.cobrarMision(e: Estado): boolean
+	if not lista(e.partida) then
+		return false
+	end
+	premiar(e, true)
+	return true
 end
 -- ¿Lo que pide la misión de ahora ya está hecho?
 function Jugadores.revisarMision(j: Player)
 	local e = estados[j]
-	local m = e and Config.Misiones[e.partida.mision]
-	if e and m then -- ningún jefe se queda atrás: si se agregó después de que pasaste por ahí, regresas a su misión
-		for i, x in Config.Misiones do
-			if i >= e.partida.mision then
-				break
-			elseif DE_JEFE[x.id] and not CUMPLIDA[x.id](e.partida) then
-				e.partida.mision, e.partida.avance = i, 0
-				publicar(e)
-				return
-			end
+	if not e then
+		return
+	end
+	local p = e.partida
+	for i, x in Config.Misiones do -- ningún jefe se queda atrás: si se agregó después de que pasaste por ahí, regresas a su misión
+		if i >= p.mision then
+			break
+		elseif DE_JEFE[x.id] and not CUMPLIDA[x.id](p) then
+			p.mision, p.avance = i, 0
+			publicar(e)
+			return
 		end
 	end
-	local ya = m and CUMPLIDA[m.id]
-	if e and m and ya and ya(e.partida) then
-		Jugadores.mision(j, m.id)
+	local m = Config.Misiones[p.mision]
+	local ya = CUMPLIDA[m.id]
+	if ya and not lista(p) and ya(p) then
+		Jugadores.mision(j, m.id, m.meta)
+	end
+end
+-- Algo que puede contar para el encargo que tomó: "vence" (a quién, y con qué le pegó), "cofre" o "esquiva".
+function Jugadores.hizo(j: Player, que: string, tipo: string?, usos: { [string]: number }?)
+	local e, f = estados[j], Jugadores.alHacer
+	if e and f then
+		f(e, que, tipo, usos)
 	end
 end
 
@@ -901,7 +980,25 @@ local function crearPersonaje(j: Player)
 end
 Jugadores.crearPersonaje = crearPersonaje
 
+-- Entre jugadores no se choca: a la rapidez de una embestida el que recibía el topetón salía volando, y nadie debe poder empujar a otro fuera
+-- del refugio. Con el mapa y las puertas sí.
+local GENTE = "Jugadores"
+PhysicsService:RegisterCollisionGroup(GENTE)
+PhysicsService:CollisionGroupSetCollidable(GENTE, GENTE, false)
+local function sinTopetones(personaje: Model)
+	local function marca(x: Instance)
+		if x:IsA("BasePart") then
+			x.CollisionGroup = GENTE
+		end
+	end
+	for _, x in personaje:GetDescendants() do
+		marca(x)
+	end
+	personaje.DescendantAdded:Connect(marca) -- el avatar termina de vestirse después
+end
+
 local function alAparecer(e: Estado, personaje: Model)
+	sinTopetones(personaje)
 	local h = personaje:WaitForChild("Humanoid", 10)
 	if not (h and h:IsA("Humanoid")) then
 		if estados[e.jugador] == e and e.jugador.Character == personaje then
@@ -1337,9 +1434,12 @@ local function esquivar(j: Player, como: unknown)
 	end
 end
 -- Se quitó justo a tiempo: la esquiva sale gratis y el siguiente golpe es el remate.
-local function esquivaJusta(j: Player)
+local function esquivaJusta(j: Player, de: Combate.Entidad)
 	local e, pos = Jugadores.activo(j), Jugadores.posicion(j)
 	if e and pos then
+		if not de.jugador then
+			Jugadores.hizo(j, "esquiva")
+		end
 		e.energia = math.min(energiaMaxima(e), e.energia + Config.Esquivar.Costo)
 		e.contra = os.clock() + 2 + Config.Combo.Gracia
 		Combate.efecto("justa", pos, { quien = j.UserId, pos = pos })
@@ -1549,6 +1649,9 @@ function Jugadores.iniciar()
 	Mochila.alActivar = usarObjeto
 	Combate.alDanar = function(j: Player, familia: string, vida: number)
 		Jugadores.darExpReliquia(j, familia, vida * Config.Reliquia.ExpPorDano)
+		if Habilidades.Familias[familia].tipo == "poder" then
+			Jugadores.mision(j, "usar")
+		end
 	end
 	Players.PlayerAdded:Connect(alEntrar)
 	Players.PlayerRemoving:Connect(alSalir)

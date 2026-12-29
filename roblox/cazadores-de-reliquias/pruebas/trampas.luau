@@ -96,6 +96,7 @@ if parte == "basura" then
 	-- Un ejemplo de cada petición como la manda el juego. Se le cambia un dato a la vez: así la basura llega hasta el fondo.
 	local aqui = v3(-160, 3, 90)
 	local BUENAS = {
+		Mision = { "hablar" },
 		Usar = { "Espada", 1, aqui, 1 }, Esquivar = { "Esquivar" }, Saltar = {}, PasoVeloz = { aqui }, Cambiar = {}, Equipar = { "Espada" }, Casillas = { true },
 		UsarObjeto = { "PocionVida" }, Vincular = { "Fuego" }, Mejorar = { "Espada", 1 }, Evolucionar = { "Espada" }, SubirAtributo = { "Vida" }, Comprar = { "PocionVida" },
 		ComprarPase = { "Dragon" }, ComprarProducto = { "Monedas1" }, Ponerse = { "cabeza", "JefePiedra" }, Ajustar = { "Musica", true }, Jalar = { true }, Runa = { 1, "JefePiedra" }, Probar = { "monedas", 5 },

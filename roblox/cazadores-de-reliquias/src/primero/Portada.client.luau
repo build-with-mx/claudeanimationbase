@@ -405,6 +405,7 @@ local function esperar()
 			end
 		end
 		if sePuede() then
+			g:SetAttribute("Toca", true) -- para el testigo de client/Carga
 			dice = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Toca para entrar" else "Pulsa para entrar"
 			estado.TextTransparency = if ahora % 1 < 0.7 then 0 else 0.6
 		end

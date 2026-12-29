@@ -104,6 +104,7 @@ local function evolucionar(j: Player, familia: unknown, visto: unknown)
 	p.esencias -= pide.esencias
 	local suya = Botin.de(familia, paso + 1)
 	p.reliquias[familia] = paso + 1
+	p.evoluciones += 1
 	if f.origen == "pase" then -- su único paso propio es el último
 		p.finales[familia] = true
 	end
@@ -119,6 +120,7 @@ local function evolucionar(j: Player, familia: unknown, visto: unknown)
 		Jugadores.aviso(j, `💎 ¡{f.nombre} evolucionó! Ahora es {suya.nombre}`, "nivel")
 	end
 	Combate.efecto("evoluciona", pos, { quien = j.UserId, pos = pos, familia = familia, rareza = paso + 1, despierta = Config.despertar(table.concat(p.reworks[familia])) })
+	Jugadores.mision(j, "evolucionar")
 end
 
 local function comprar(j: Player, que: unknown)

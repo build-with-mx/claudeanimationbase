@@ -16,6 +16,7 @@ local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Config, Ventas = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Ventas")
 local a = M.entrar("Ana", 7) robot(a) M.avanzar(3)
 local e = J.estado(a)
+e.partida.mision = mision("fin") -- que ninguna misión le pague en medio de las cuentas
 local p = e.partida
 local function pide(clave) M.avanzar(1.05) M.remoto(a, "ComprarProducto", clave) M.avanzar(0.3) end
 local function guardada() return M.almacen.Reliquias_v1.User_7.datos end

@@ -982,5 +982,77 @@
   "nombre": "Reinicio",
   "grupo": "aviso",
   "que": "Reiniciar atributos: una flecha redonda con la estrella de los niveles"
+ },
+ {
+  "celda": 164,
+  "nombre": "Saqueador",
+  "grupo": "chico",
+  "que": "Saqueador de tumbas: sombrero café rojizo, ojos amarillos y paliacate rojo"
+ },
+ {
+  "celda": 165,
+  "nombre": "Centinela",
+  "grupo": "chico",
+  "que": "Centinela de piedra: bloque de arenisca con musgo, cresta de oro y un ojo turquesa"
+ },
+ {
+  "celda": 166,
+  "nombre": "Espiritu",
+  "grupo": "chico",
+  "que": "Espíritu de las ruinas: yelmo gris pálido con cresta, ojos de hielo y llamas azules"
+ },
+ {
+  "celda": 167,
+  "nombre": "Momia",
+  "grupo": "chico",
+  "que": "Momia: media máscara de oro y azul, vendas, ojo verde y dientes"
+ },
+ {
+  "celda": 168,
+  "nombre": "Chacal",
+  "grupo": "chico",
+  "que": "Guardián chacal: cabeza negra de orejas largas con oro, ojos verdes y colmillos"
+ },
+ {
+  "celda": 169,
+  "nombre": "Esqueleto",
+  "grupo": "chico",
+  "que": "Esqueleto guerrero: cabeza cuadrada de hueso con casco, penacho rojo y ojos naranjas"
+ },
+ {
+  "celda": 170,
+  "nombre": "Brujo",
+  "grupo": "chico",
+  "que": "Brujo: capucha morada con corona de hierro y cara de brasa encendida"
+ },
+ {
+  "celda": 171,
+  "nombre": "Llamado",
+  "grupo": "aviso",
+  "que": "Alguien tiene una misión para ti: signo de admiración dorado"
+ },
+ {
+  "celda": 172,
+  "nombre": "Cumplida",
+  "grupo": "aviso",
+  "que": "Misión lista para cobrar: pergamino con sello y palomita verde"
+ },
+ {
+  "celda": 173,
+  "nombre": "Encargos",
+  "grupo": "aviso",
+  "que": "Tablero de encargos: madera con tres papeles clavados"
+ },
+ {
+  "celda": 174,
+  "nombre": "Amigos",
+  "grupo": "boton",
+  "que": "Invitar amigos: dos cazadores hombro con hombro, capucha turquesa atrás y verde adelante"
+ },
+ {
+  "celda": 175,
+  "nombre": "Novedades",
+  "grupo": "aviso",
+  "que": "Qué hay de nuevo: cuerno de caza de latón con correa y tres rayitas de sonido"
  }
 ]

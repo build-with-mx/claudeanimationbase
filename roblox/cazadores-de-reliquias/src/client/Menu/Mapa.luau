@@ -341,7 +341,7 @@ local function pintarMundo(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 end
 
 -- ===== La ficha =====
-local DICE: { [string]: string } = { Altar = "Aquí cambias tu poder por otro de los que ya tienes.", Forja = "Aquí despiertas tus ataques y subes de categoría tus armas y poderes.", Coliseo = "Aquí se pelea contra otros jugadores: el que cae suelta monedas." }
+local DICE: { [string]: string } = { Altar = "Aquí cambias tu poder por otro de los que ya tienes.", Forja = "Aquí haces los reworks y subes de categoría tus armas y poderes.", Coliseo = "Aquí se pelea contra otros jugadores: el que cae suelta monedas." }
 local function cuesta(nivel: number): (string, Color3)
 	local de = nivel - num("Nivel")
 	if de <= -8 then

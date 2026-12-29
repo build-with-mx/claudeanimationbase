@@ -8,6 +8,7 @@ local a, b = M.entrar("Ana"), M.entrar("Beto")
 robot(a) robot(b)
 M.avanzar(4)
 local ea, eb = J.estado(a), J.estado(b)
+ea.partida.mision, eb.partida.mision = mision("fin"), mision("fin") -- que ninguna misión les pague en medio de las cuentas
 local function juntar(x, z)
 	teletransportar(a, x, z) teletransportar(b, x, z - 6)
 	M.avanzar(2.2)

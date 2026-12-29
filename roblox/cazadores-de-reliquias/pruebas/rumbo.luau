@@ -69,13 +69,33 @@ local a, ha = dice({ mision = "rework", nivel = 6, trae = { reliquia("Espada", 1
 local b, hb = dice({ mision = "rework", nivel = 6, trae = { reliquia("Espada", 1, pide), reliquia("Fuego", 1, 3) }, vencio = { JefePiedra = true } })
 local c, hc = dice({ mision = "rework", nivel = 6, trae = { reliquia("Espada", 1, pide) }, esencias = 1, monedas = 180, vencio = { JefePiedra = true } })
 local d, hd = dice({ mision = "rework", nivel = 6, trae = { reliquia("Runas", 1, pide) }, esencias = 1, monedas = 250, vencio = { JefePiedra = true } })
-revisar("Despertar un ataque: primero el nivel de tu reliquia…", a == `Usa tu Espada hasta su nivel {pide} y podrás despertar un ataque (5/{pide})` and ha == "Espiritu1", `{a} → {ha}`)
-revisar("…luego la esencia, que la suelta un jefe…", b == "Consigue una esencia para despertar tu Espada: vence otra vez al Guardián de Piedra" and hb == "JefePiedra", `{b} → {hb}`)
-revisar("…las monedas…", c == "Junta 250 monedas para despertar un ataque de tu Espada en la forja (180/250)" and hc == "Espiritu1", `{c} → {hc}`)
-revisar("…y hasta entonces, la forja", d == "Despierta un ataque de tus Runas (Rework) en la forja del refugio" and hd == "Forja", `{d} → {hd}`)
-t = dice({ mision = "ambos", nivel = 4, mejor = { arma = 3, poder = 2 } })
-local solo = dice({ mision = "ambos", nivel = 4, mejor = { arma = 4, poder = 2 } })
-revisar("Dice cuál de los dos te falta subir", t == "Sube tu arma (3/4) y tu poder (2/4) a nivel 4 usándolos: así abren ataques" and solo == "Sube tu poder a nivel 4 usándolo: así abre más ataques (2/4)", `{t} | {solo}`)
+revisar("Despertar un ataque: primero el nivel de tu reliquia…", a == `Usa tu Espada hasta su nivel {pide} y podrás hacerle un rework (5/{pide})` and ha == "Espiritu1", `{a} → {ha}`)
+revisar("…luego la esencia, que la suelta un jefe…", b == "Consigue una esencia para el rework de tu Espada: vence otra vez al Guardián de Piedra" and hb == "JefePiedra", `{b} → {hb}`)
+revisar("…las monedas…", c == "Junta 250 monedas para el rework de tu Espada en la forja (180/250)" and hc == "Espiritu1", `{c} → {hc}`)
+revisar("…y hasta entonces, la forja", d == "Haz el rework de un ataque de tus Runas en la forja del refugio" and hd == "Forja", `{d} → {hd}`)
+t = dice({ mision = "subir", nivel = 4, mejor = { arma = 3, poder = 2 } })
+revisar("Subir: vale el que lleves más alto, el arma o el poder", t == "Sube tu arma o tu poder a nivel 4: así abren más ataques (3/4)", t)
+local ev, hev = dice({ mision = "evolucionar", nivel = 6, trae = { reliquia("Espada", 1, 3), reliquia("Hielo", 1, 2) }, esencias = 1, monedas = 100, vencio = { JefePiedra = true } })
+revisar("La primera mejora: a la forja, con la reliquia que ya puede", ev == "Evoluciona tu Espada en la forja del refugio: sube de categoría" and hev == "Forja", `{ev} → {hev}`)
+ev = dice({ mision = "evolucionar", nivel = 30, trae = { reliquia("Espada", 3, 30), reliquia("Fuego", 1, 5) }, esencias = 1, monedas = 150, vencio = { JefePiedra = true } })
+revisar("…de las dos, la que ya se puede, aunque la otra tenga más nivel", ev == "Evoluciona tu Fuego en la forja del refugio: sube de categoría", ev)
+ev = dice({ mision = "evolucionar", nivel = 30, trae = { reliquia("Espada", 6, 34), reliquia("Fuego", 1, 9) }, esencias = 0, monedas = 5000, vencio = { JefePiedra = true } })
+revisar("…y si ninguna, la que está más cerca", string.find(ev, "tu Fuego", 1, true) ~= nil, ev)
+-- el premio pendiente y los encargos van antes que la misión
+local lista = yo({ mision = "faraon", nivel = 12, vencio = { JefePiedra = true } })
+lista.lista = true
+revisar("Con un premio esperando, la flecha lleva con el viejo cazador", Rumbo.paso(lista, nil).va == "Cazador")
+local function encargo(id, va, pos)
+	local q = yo({ mision = "faraon", nivel = 12, vencio = { JefePiedra = true } })
+	q.trabajo, q.trabajoVa = id, va
+	local p = Rumbo.paso(q, pos)
+	return p.texto or "", p.va
+end
+local e1, h1 = encargo("caza|Momia|8", 3)
+local e2, h2 = encargo("jefe|JefePiedra|1", 0)
+local e3, h3 = encargo("cofres|Momia|3", 1)
+local _, h4 = encargo("cofres|Momia|3", 1, M.v3(0, 0, -200))
+revisar("Un encargo dice qué pide, cuánto llevas y a dónde ir", e1 == "Encargo: vence a 8 momias (3/8)" and Sitios.de(h1).tipo == "Momia" and e2 == "Encargo: vence otra vez al Guardián de Piedra" and h2 == "JefePiedra" and e3 == "Encargo: abre 3 cofres de las ruinas (1/3)" and h3 == "EntradaRuinas" and h4 == nil, `{e1} → {h1} | {e2} → {h2} | {e3} → {h3}, {h4}`)
 local todos = {}
 for _, x in Config.OrdenJefes do todos[x] = x ~= "JefeAlba" and x ~= "JefeDios" end
 t, va = dice({ mision = "dios", nivel = 46, vencio = todos })

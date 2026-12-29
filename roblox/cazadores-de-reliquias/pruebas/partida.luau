@@ -9,6 +9,7 @@ M.avanzar(3)
 local e = J.estado(j)
 local muertes, antesVivo = 0, true
 local function mision() return Config.Misiones[e.partida.mision].id end
+local function lista() return atr(j, "MisionLista") == true end
 local function nivelDe(f) return atr(j, "Rel" .. f) end
 local function ir(x, z, cerca, limite)
 	r.destino, r.cerca = v3(x, 3, z), cerca or 4
@@ -46,6 +47,12 @@ local function pelear(filtro, segundos, hasta)
 	return hasta()
 end
 
+local function conEl() -- camina hasta el viejo cazador, cobra y oye la que sigue
+	if not ir(-6, 27, 3, 120) then teletransportar(j, -6, 27) M.avanzar(1) end
+	return conElCazador(j)
+end
+local dijo = conEl()
+revisar("El viejo cazador lo recibe y le da su primera misión", mision() == "cofre" and #dijo >= 2, `{#dijo} renglones; {mision()}`)
 ir(0, 12, 3)
 abrirCofre(j, "elegido") M.avanzar(0.5)
 revisar("El primer cofre da un poder y avanza la misión", atr(j, "Poder") ~= "" and mision() == "cambiar", `{atr(j, "Poder")} a los {math.floor(M.tiempo())} s`)
@@ -57,7 +64,7 @@ M.pulsar(j, "Cambiar") M.avanzar(0.4)
 revisar("F vuelve al arma", atr(j, "Modo") == "arma")
 ir(0, -95, 5)
 local normal = function(x) return string.sub(x.Name, 1, 4) ~= "Jefe" and x.Position.Z < 0 end
-revisar("Vence a 3 enemigos", pelear(normal, 240, function() return mision() ~= "cazar" end), `{math.floor(M.tiempo())} s, {muertes} muertes, nivel {e.partida.nivel}`)
+revisar("Vence a 3 enemigos", pelear(normal, 240, function() return mision() ~= "cazar" or lista() end), `{math.floor(M.tiempo())} s, {muertes} muertes, nivel {e.partida.nivel}`)
 revisar("Sube de nivel y puede repartir puntos", e.partida.puntos > 0, e.partida.puntos)
 local function repartir()
 	local i = 0
@@ -67,32 +74,42 @@ local function repartir()
 		M.avanzar(0.1)
 	end
 end
+conEl()
+revisar("Vuelve por su premio y le toca repartir su punto", mision() == "punto", mision())
 repartir()
 revisar("Misión de atributos", mision() == "usar" or mision() == "cofres", mision())
 local function niveles() return `espada nivel {nivelDe("Espada")}, poder nivel {nivelDe(e.partida.poder)}` end
-revisar("Sube su poder a nivel 2 usándolo", pelear(normal, 240, function() return mision() ~= "usar" end) and nivelDe(e.partida.poder) >= 2, `{math.floor(M.tiempo())} s, {niveles()}`)
+revisar("Pega con su poder las veces que le piden", pelear(normal, 240, function() return mision() ~= "usar" end), `{math.floor(M.tiempo())} s, {niveles()}`)
 for _, c in { { "comun1", -70, -118 }, { "comun2", 85, -157 } } do -- el de adentro de la ceiba y el del claro
 	local llego = ir(c[2], c[3], 5, 90)
 	if not llego then teletransportar(j, c[2], c[3]) M.avanzar(2.5) end
 	r.destino = nil -- si no, se vuelve a alejar antes de que se abra
 	abrirCofre(j, c[1]) M.avanzar(0.5)
 end
-revisar("Abre 2 cofres", mision() == "ambos" or mision() == "jefe", mision())
+revisar("Abre 2 cofres", mision() == "subir" or mision() == "jefe", mision())
 local antes = e.partida.monedas
 abrirCofre(j, "comun2") M.avanzar(0.3)
 revisar("El cofre no se abre dos veces seguidas", e.partida.monedas == antes)
-revisar("Usando los dos llegan a nivel 4", pelear(normal, 600, function() return mision() == "jefe" end), `{math.floor(M.tiempo() / 60)} min, {niveles()}`)
+revisar("Usándolos, uno llega a nivel 4", pelear(normal, 600, function() return mision() ~= "subir" or lista() end), `{math.floor(M.tiempo() / 60)} min, {niveles()}`)
+local traia = e.partida.consumibles.PocionVida or 0
+conEl()
+revisar("Vuelve otra vez: le da 3 pociones y lo manda con el primer jefe", mision() == "jefe" and (e.partida.consumibles.PocionVida or 0) == math.min(20, traia + 3), `{mision()}, {traia} → {e.partida.consumibles.PocionVida}`)
 pelear(normal, 1500, function() if e.partida.puntos > 0 then repartir() end return e.partida.nivel >= 7 end)
 revisar("Llega a nivel 7", e.partida.nivel >= 7, `{math.floor(M.tiempo() / 60)} min, {muertes} muertes, {e.partida.monedas} monedas, {niveles()}`)
 -- El testigo de la beta: una línea por misión y otra por caída, sin el nombre de nadie
-local nuevas, repetida, cayo, vistas = 0, false, 0, {}
+local nuevas, premios, repetida, cayo, vistas = 0, 0, false, 0, {}
 for _, x in M.avisos do
 	if string.find(x, "[Testigo] misión nueva", 1, true) then
-		nuevas += 1
-		repetida = repetida or vistas[string.match(x, "«.*»")] ~= nil
-		vistas[string.match(x, "«.*»")] = true
+		local cual = string.match(x, "«.*»")
+		if string.find(cual, "Regresa con", 1, true) then -- ya la hizo y le falta cobrarla
+			premios += 1
+		else
+			nuevas += 1
+			repetida = repetida or vistas[cual] ~= nil
+			vistas[cual] = true
+		end
 	elseif string.find(x, "[Testigo] cayó", 1, true) then cayo += 1 end
 	if string.find(x, "Robo", 1, true) then repetida = true end
 end
-revisar("El registro dice por dónde va: una línea por misión y una por caída", nuevas == e.partida.mision and not repetida and cayo == muertes, `{nuevas} de {e.partida.mision} misiones, {cayo} de {muertes} caídas`)
+revisar("El registro dice por dónde va: una línea por misión y una por caída", nuevas == e.partida.mision and premios == 2 and not repetida and cayo == muertes, `{nuevas} de {e.partida.mision} misiones, {premios} premios, {cayo} de {muertes} caídas`)
 fin()

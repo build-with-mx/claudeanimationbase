@@ -315,14 +315,50 @@ local function mision(id)
 	for i, m in M.modulo("ReplicatedStorage/Compartido/Config").Misiones do if m.id == id then return i end end
 	error("No existe la misión " .. id)
 end
--- Lo que cada cliente tiene dibujado ahora mismo (sin cuerpos de enemigos ni las armas clavadas en su piedra).
+-- ¿Está platicando en el cuadro grande (con el viejo cazador o la Herrera)?
+local function charla(j)
+	local g = j.PlayerGui:FindFirstChild("Charla")
+	return g ~= nil and g.Enabled
+end
+-- Lee todo lo que le dicen y aprieta el botón principal de cada página, como quien juega. Devuelve las páginas que leyó; con `hasta`, se
+-- detiene en la que tiene ese botón.
+local function platicar(j, hasta)
+	local leyo = {}
+	for _ = 1, 60 do
+		if not charla(j) then break end
+		local g = j.PlayerGui.Charla
+		local l, b = g:FindFirstChild("Dice", true), nil
+		for _, n in { "Recibir", "Voy", "Forjar" } do b = b or g:FindFirstChild(n, true) end
+		if l and l.Text ~= "" and leyo[#leyo] ~= l.Text then table.insert(leyo, l.Text) end
+		if b and b.Name == hasta then break end
+		M.tocarNombre(j, if b then b.Name else "Seguir")
+		M.avanzar(0.25)
+	end
+	return leyo
+end
+-- Va con el viejo cazador, platica y vuelve a lo suyo.
+local function conElCazador(j, hasta)
+	teletransportar(j, -7.5, 29) M.avanzar(0.6)
+	if not charla(j) then
+		for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Vecino") == "Cazador" then M.letrero(j, x) end end
+		M.avanzar(0.3)
+	end
+	return platicar(j, hasta)
+end
+-- ¿Ya hizo lo que pide esa misión? (la cobró, o le falta ir con el viejo cazador por su premio)
+local function cumplio(j, id)
+	local p = M.modulo("ServerScriptService/Juego/Jugadores").estado(j).partida
+	return p.mision > mision(id) or (p.mision == mision(id) and atr(j, "MisionLista") == true)
+end
+-- Lo que cada cliente tiene dibujado ahora mismo (sin cuerpos de enemigos, ni las armas clavadas en su piedra, ni el rastro del piso que lleva
+-- a la misión).
 local function dibujado(j)
 	local lista = {}
 	for _, f in M.workspace:GetChildren() do
 		if f.Name == "Efectos" and f.d.lado == j then
 			for _, x in f:GetChildren() do
 				local guardada = x:IsA("BasePart") and x.Position.Y > 3000 -- los cubos y placas que se reutilizan esperan allá arriba
-				if x.ClassName ~= "Model" and not guardada and not x:FindFirstChildOfClass("Model") then table.insert(lista, x) end
+				if x.ClassName ~= "Model" and x.Name ~= "Rastro" and not guardada and not x:FindFirstChildOfClass("Model") then table.insert(lista, x) end
 			end
 		end
 	end
@@ -338,14 +374,14 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
+	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Cazador", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
 		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do
 		for _, q in { "Ft", "Bk", "Lf", "Rt", "Up", "Dn" } do table.insert(imagenes, `Cielo{c}_{q}`) end
 	end
-	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud", "Portada", "PortadaTitulo", "MapaMundo", "MapaMundoB", "UiMapa", "Rastro", "Lava1", "Lava2", "Lava3", "Lava4", "LavaCae1", "LavaCae2", "LavaCae3", "LavaCae4", "Agua1", "Agua2", "Agua3", "Agua4", "AguaCae1", "AguaCae2", "AguaCae3", "AguaCae4" } do table.insert(imagenes, n) end -- las pantallas, la lava y el agua
+	for _, n in { "UiPiezas", "UiMuro", "UiPuerta", "UiCanto", "UiHud", "Portada", "PortadaTitulo", "MapaMundo", "MapaMundoB", "UiMapa", "Retratos", "Rastro", "RastroOro", "Lava1", "Lava2", "Lava3", "Lava4", "LavaCae1", "LavaCae2", "LavaCae3", "LavaCae4", "Agua1", "Agua2", "Agua3", "Agua4", "AguaCae1", "AguaCae2", "AguaCae3", "AguaCae4" } do table.insert(imagenes, n) end -- las pantallas, la lava y el agua
 	for _, n in iconos() do table.insert(imagenes, n) end
 	table.move(M.EFECTOS or {}, 1, #(M.EFECTOS or {}), #imagenes + 1, imagenes)
 	M.ponerModelos(kits)

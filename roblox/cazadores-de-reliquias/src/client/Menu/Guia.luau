@@ -47,8 +47,10 @@ function Guia.pintar(ctx: Kit.Ctx)
 			y += math.max(n * 18, if icono then 30 else 0) + 7
 		end
 		titulo("A dónde ir")
+		parrafo("Mision", "¿No sabes qué sigue? Habla con el viejo cazador, en la plaza del refugio: te da misiones y te paga al terminarlas. En el menú, en Misiones, GUÍAME te lleva.")
 		parrafo("Secretos", "En Mapa está el mundo entero, con el nivel de cada lugar. Toca uno y luego GUÍAME: sigue las flechas de luz del piso.")
 		parrafo("Pelea", "Para practicar, el patio del refugio: pégale a los muñecos y el tablero te dice cuánto daño haces por segundo. No dan experiencia.")
+		parrafo("Amigos", "¿Quieres jugar con alguien más? En el menú, en Misiones, INVITAR AMIGOS abre la ventana de Roblox para mandarle el aviso.")
 		titulo("Cómo se pelea")
 		parrafo("Fuerza", "Toca la pantalla (clic en PC, R2 con mando) para dar tu golpe básico; déjala presionada para seguir golpeando.")
 		parrafo("Poder", "Los 3 botones son las habilidades de lo que llevas en la mano, arma o poder. Tócalo en la barra de abajo para sacarlo (F en PC, L1/R1 con mando).")
@@ -87,7 +89,7 @@ function Guia.pintar(ctx: Kit.Ctx)
 			end
 		end
 		y += 6
-		parrafo(nil, "Entre más alto el paso, más fuerte pega… y más niveles pide para abrir y despertar sus ataques:")
+		parrafo(nil, "Entre más alto el paso, más fuerte pega… y más niveles pide para abrir sus ataques y hacerles rework:")
 		local anchos = { 0.22, 0.11, 0.12, 0.12, 0.12, 0.155, 0.155 }
 		local function fila(celdas: { string }, color: Color3?, rareza: number?)
 			if rareza then
@@ -109,7 +111,8 @@ function Guia.pintar(ctx: Kit.Ctx)
 		end
 		y += 6
 		parrafo(nil, "Armas y poderes sólo suben de nivel si los usas (+1% de daño por nivel). El primer ataque siempre está abierto y lo que ya abriste no se cierra.")
-		parrafo("Rework", "Despertar un ataque en la forja (Rework) le sube todo y le da el segundo color de su reliquia: con el Rework I se le suma al golpe; con el Rework II va entero en él y remata.")
+		parrafo("Rework", "El rework se hace en la forja del refugio, un ataque a la vez. Pide tres cosas: que tu reliquia llegue a cierto nivel (sube usándola), esencias (las sueltan los jefes) y monedas.")
+		parrafo(nil, "Le sube todo a ese ataque y le da el segundo color de su reliquia: con el Rework I se le suma al golpe; con el Rework II va entero en él y remata.")
 		parrafo(nil, `Desde el paso {Botin.DESPIERTA} recargan más rápido y despierta la mitad de su don. En la forma final, el don entero y +{math.floor((Botin.de("Espada", Botin.FINAL).dano - 1) * 100 + 0.5)}% de daño.`)
 		parrafo(nil, "En la zona roja, categoría, nivel y atributos suman la mitad: manda la habilidad.")
 		titulo("Todo lo que existe")

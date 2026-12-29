@@ -1,9 +1,9 @@
 --!strict
 -- Pestaña Reliquias, dividida en dos: ARMAS y PODERES (juntas confundían). Cada sección enseña sólo lo suyo: tarjetas con el marco de
 -- su categoría (las que faltan, en silueta).
--- A la derecha, la ficha de la elegida: vista grande, nivel, sus 4 ataques, su gema y UN botón principal (equipar, unir en el altar,
--- despertar o evolucionar). Tocar un ataque abre su hoja: qué tan fuerte es hoy y cuánto sube cada atributo al despertarlo
--- (antes » después). Tocar la gema abre su camino: las 9 categorías por las que pasa, su don y su forma final.
+-- A la derecha, la ficha de la elegida: vista grande, nivel, sus 4 ataques, su gema y abajo el botón principal (equipar, unir en el altar,
+-- evolucionar) y el de REWORK. Tocar un ataque (o REWORK) abre su hoja: qué tan fuerte es hoy, cuánto sube cada atributo al despertarlo
+-- (antes » después) y qué pide. Tocar la gema abre su camino: las 9 categorías por las que pasa, su don y su forma final.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +12,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Rastro = require(script.Parent.Parent:WaitForChild("Rastro"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
 local Vista3D = require(script.Parent:WaitForChild("Vista3D"))
@@ -27,6 +28,11 @@ local desde: number? = nil -- el rework (o el paso) que tenía al apretar el bot
 local eraActual = "" -- la ficha pintada la última vez y si era la que llevabas
 local GANA = Color3.fromRGB(140, 240, 150)
 
+Reliquias.EVOLUCION = EVOLUCION
+-- Qué reliquia se está viendo y con cuál de sus hojas abierta (lo pregunta el dedo que enseña a usar la forja: Senal).
+function Reliquias.viendo(): (string?, number?)
+	return elegida, ataque
+end
 function Reliquias.olvidar()
 	ataque, desde, eraActual = nil, nil, ""
 end
@@ -54,7 +60,7 @@ function Reliquias.ayuda(): { string }
 		"Toca un ataque para ver qué tan fuerte es.",
 		"Toca la gema para ver su camino: sube de categoría con suerte (si te sale una mejor) o en la forja del refugio, con esencias y monedas.",
 		"Cada reliquia tiene su tope según su tipo. Después sigue subiendo como +1, +2… hasta su forma final: todas terminan igual de fuertes, cada una con su propio don.",
-		"Despertar (rework): en la forja del refugio despiertas UN ataque a la vez y le suben TODOS sus atributos.",
+		"REWORK: en la forja del refugio, UN ataque a la vez. Le suben TODOS sus atributos y gana un segundo color. Cada ataque tiene dos reworks.",
 		`El poder se une a ti: sólo se cambia en el Altar del refugio. Cuesta {Config.Altar.Monedas} monedas y después el altar descansa {Config.Altar.Espera / 60} min.`,
 		"Cada poder conserva su nivel aunque lo cambies.",
 		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel.",
@@ -106,6 +112,63 @@ local function pasosDeRework(l: Kit.Limpia, padre: Instance, e: string, rework: 
 			Kit.pieza(c, "TarjetaFilo", 0, 0, ancho, h, if rework > 0 then Habilidades.Familias[e].despierta.color else Kit.CLARO)
 		end
 		Kit.texto(c, nombre, 0, h - 20, ancho, 16, 14, if k - 1 == rework then Kit.BLANCO else Kit.TENUE, "centro")
+	end
+end
+
+-- El ataque al que le toca rework: uno que ya se pueda o, si ninguno, el que pide menos nivel.
+local function porDespertar(e: string, rareza: number): number
+	local mejor, menos = 1, math.huge
+	for i = 1, #Habilidades.Familias[e].habilidades do
+		local rework = Datos.rework(e, i)
+		if Config.Reliquia.Rework[rework + 1] then
+			if Datos.faltaParaDespertar(e, i) == nil then
+				return i
+			end
+			local pide = Config.nivelQuePide(rareza, i, rework + 1)
+			if pide < menos then
+				mejor, menos = i, pide
+			end
+		end
+	end
+	return mejor
+end
+-- Lo que pide el siguiente rework de un ataque, con palomita en lo que ya traes. Ocupa el lugar de la vista grande.
+local function loQuePide(f: Instance, x: number, y: number, w: number, h: number, e: string, i: number, rareza: number)
+	local rework = Datos.rework(e, i)
+	local sig = Config.Reliquia.Rework[rework + 1]
+	local c = Kit.caja(f, x, y, w, h)
+	c.Name = "Pide"
+	Kit.pieza(c, "Hueco", 0, 0, w, h)
+	local nivel, pide = num("Rel" .. e), Config.nivelQuePide(rareza, i, rework + 1)
+	local arriba = math.clamp(h - 54, 4, 84) -- lo que sobra encima de las tres cosas
+	if arriba >= 72 then
+		Kit.icono(c, if i == 1 then e else e .. i, 10, (arriba - 64) / 2 + 2, 64)
+		Kit.texto(c, Habilidades.Familias[e].habilidades[i].nombre, 82, arriba / 2 - 22, w - 90, 24, 20, Kit.BLANCO)
+		Kit.texto(c, `{sig.nombre} pide:`, 82, arriba / 2 + 4, w - 90, 20, 17, Kit.ORO)
+	elseif arriba >= 20 then
+		Kit.texto(c, `{sig.nombre} pide:`, 8, arriba / 2 - 9, w - 16, 20, 17, Kit.ORO, "centro")
+	end
+	local w3 = w / 3
+	for k, q in {
+		{ icono = e, texto = `Nivel {pide}`, ya = nivel >= pide },
+		{ icono = "Esencia", texto = `{math.min(num("Esencias"), sig.esencias)} de {sig.esencias}`, ya = num("Esencias") >= sig.esencias },
+		{ icono = "Monedas", texto = `{math.min(num("Monedas"), sig.monedas)} de {sig.monedas}`, ya = num("Monedas") >= sig.monedas },
+	} do
+		local x3, y3 = (k - 1) * w3, h - 54
+		Kit.icono(c, q.icono, x3 + w3 / 2 - 29, y3, 32)
+		Kit.pieza(c, if q.ya then "Palomita" else "Tache", x3 + w3 / 2 + 7, y3 + 6)
+		Kit.texto(c, q.texto, x3, y3 + 32, w3, 18, 15, if q.ya then GANA else Kit.CLARO, "centro")
+	end
+end
+-- Un rótulo de letra cuadrada que se achica si el botón es angosto.
+local function rotulo(b: TextButton, t: string, ancho: number, color: Color3)
+	local letras = utf8.len(t) or #t
+	if letras * 16 + 10 <= ancho then
+		Kit.rotulo(b, t, color)
+	elseif letras * 12 + 8 <= ancho then
+		Kit.arcade(b, t, 0, 14, ancho, 16, color, "centro", 12)
+	else
+		Kit.rotuloChico(b, t, 20, color)
 	end
 end
 
@@ -355,7 +418,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 	ctx.seccion(anchoIzq + 2, 0, anchoDer, h, function()
 		local e = elegida or ""
 		local a = Datos.accion(e)
-		local t = { firmaDe(e), tostring(ataque or 0), tostring(desde or -1), a.texto, tostring(a.monedas or 0) }
+		local t = { firmaDe(e), tostring(ataque or 0), tostring(desde or -1), a.texto, tostring(a.monedas or 0), tostring(Datos.enRefugio()) }
 		local i = ataque
 		if i and i ~= EVOLUCION then
 			table.insert(t, Datos.faltaParaDespertar(e, i) or "ya")
@@ -377,19 +440,26 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		local nivel = num("Rel" .. e)
 		-- la vista grande
 		local altoVista = math.max(56, 80 + sh - 317)
-		Kit.pieza(f, "Hueco", 16, 16, sw - 32, altoVista)
-		local luz = Kit.pieza(f, "Halo", sw / 2 - 48, 16 + altoVista / 2 - 48, nil, nil, if r then r.color else Kit.APAGADO)
-		luz.ImageTransparency = 0.4
+		-- con un ataque abierto, ahí va lo que pide su rework (salvo que lo acabes de hacer o ya esté al máximo)
+		local suRework = if rareza and ataque and ataque ~= EVOLUCION then Datos.rework(e, ataque) else nil
+		local pidiendo = suRework ~= nil and Config.Reliquia.Rework[suRework + 1] ~= nil and not (desde ~= nil and suRework > desde)
+		if not pidiendo then
+			Kit.pieza(f, "Hueco", 16, 16, sw - 32, altoVista)
+			local luz = Kit.pieza(f, "Halo", sw / 2 - 48, 16 + altoVista / 2 - 48, nil, nil, if r then r.color else Kit.APAGADO)
+			luz.ImageTransparency = 0.4
+		elseif rareza and ataque then
+			loQuePide(f, 16, 16, sw - 32, altoVista, e, ataque, rareza)
+		end
 		if eraActual == e .. "0" and Datos.esActual(e) then -- la acabas de equipar o de unir
 			Kit.destello(f, fam.color)
 			Kit.sonido(if fam.tipo == "arma" then "acero" else "magia")
 		end
 		eraActual = e .. (if Datos.esActual(e) then "1" else "0")
-		local vista = if rareza and fam.tipo == "arma" then Vista3D.reliquia(l, f, 18, 18, sw - 36, altoVista - 4, e, rareza, Config.despertar(yo:GetAttribute("Rework" .. e))) else nil
-		if not vista then
+		local vista = if rareza and fam.tipo == "arma" and not pidiendo then Vista3D.reliquia(l, f, 18, 18, sw - 36, altoVista - 4, e, rareza, Config.despertar(yo:GetAttribute("Rework" .. e))) else nil
+		if not vista and not pidiendo then
 			Kit.icono(f, e, sw / 2 - 32, 16 + altoVista / 2 - 32, 64, if rareza then nil else "silueta")
 		end
-		if rareza then
+		if rareza and not pidiendo then
 			Kit.categoria(f, e, rareza, 20, 18, 32)
 			Kit.arcade(f, `Nv {nivel}`, sw - 124, 24, 100, 16, Kit.ORO_CLARO, "der")
 		end
@@ -469,6 +539,15 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		local function nota(t: string, color: Color3?)
 			Kit.texto(f, t, 18, by - 21, sw - 36, 18, 15, color or Kit.TENUE, "centro")
 		end
+		local function irALaForja() -- ya traes todo, pero se hace en el refugio
+			local b = Kit.boton(f, "Turq", 16, by, sw - 32, 50, function()
+				Rastro.guiar("Forja")
+				ctx.cerrar()
+			end)
+			b.Name = "Principal"
+			Kit.rotulo(b, "IR A LA FORJA")
+			nota("¡Ya traes todo! Se hace en la forja del refugio", Kit.ORO)
+		end
 		if rareza and i == EVOLUCION then
 			local pide = Botin.siguiente(e, rareza)
 			if desde ~= nil and rareza > desde and rareza < Botin.FINAL then
@@ -484,6 +563,10 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				Kit.rotuloChico(b, if rareza >= Botin.FINAL then "Ya está en su forma final" else "Sube sola", 20, Kit.ORO)
 			else
 				local falta = Datos.faltaParaEvolucionar(e)
+				if falta == nil and not Datos.enRefugio() then
+					irALaForja()
+					return
+				end
 				local b = Kit.boton(f, if falta then "Apagado" else "Oro", 16, by, sw - 32, 50, function()
 					desde = rareza
 					Remotos.Evolucionar:FireServer(e, rareza)
@@ -514,12 +597,16 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				Kit.rotuloChico(b, "Despierto al máximo", 20, Kit.ORO)
 			else
 				local falta = Datos.faltaParaDespertar(e, i)
+				if falta == nil and not Datos.enRefugio() then
+					irALaForja()
+					return
+				end
 				local b = Kit.boton(f, if falta then "Apagado" else "Oro", 16, by, sw - 32, 50, function()
 					desde = rework
 					Remotos.Mejorar:FireServer(e, i, rework)
 				end)
 				b.Name = "Principal"
-				Kit.rotulo(b, "DESPERTAR", if falta then Kit.CLARO else Kit.TINTA)
+				Kit.rotulo(b, "HACER REWORK", if falta then Kit.CLARO else Kit.TINTA)
 				if falta then
 					nota(falta, Kit.ROJO)
 				else
@@ -529,7 +616,9 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			end
 		else
 			local a = Datos.accion(e)
-			local b = Kit.boton(f, a.estilo, 16, by, sw - 32, 50, if a.sirve then function()
+			local aparte = if rareza then 118 + 6 else 0 -- lo que ocupa el de REWORK
+			local wb = sw - 32 - aparte
+			local b = Kit.boton(f, a.estilo, 16, by, wb, 50, if a.sirve then function()
 				if fam.tipo == "arma" then
 					Remotos.Equipar:FireServer(e)
 				else
@@ -537,7 +626,17 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 				end
 			end else nil)
 			b.Name = "Principal"
-			Kit.rotulo(b, a.texto, if a.estilo == "Oro" then Kit.TINTA else Kit.BLANCO)
+			rotulo(b, a.texto, wb, if a.estilo == "Oro" then Kit.TINTA else Kit.BLANCO)
+			if rareza then
+				local cual = porDespertar(e, rareza)
+				local puede = Datos.rework(e, cual) < #Config.Reliquia.Rework and Datos.faltaParaDespertar(e, cual) == nil
+				local w = Kit.boton(f, if puede then "Oro" else "Piedra", sw - 16 - 118, by, 118, 50, function()
+					ataque, desde = cual, nil
+					ctx.refrescar()
+				end)
+				w.Name = "Rework"
+				Kit.rotulo(w, "REWORK", if puede then Kit.TINTA else Kit.BLANCO)
+			end
 			if a.monedas then
 				Kit.texto(f, "Cuesta:", 18, by - 22, 60, 18, 16, Kit.TENUE)
 				Kit.precio(f, 70, by - 21, sw - 88, a.monedas, nil, Kit.ORO)

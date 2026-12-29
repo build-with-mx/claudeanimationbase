@@ -16,7 +16,7 @@ local function guardada(x) return x:IsA("BasePart") and x.Position.Y > 3900 end 
 local function cuantos() -- sin contar cuerpos de enemigos ni piezas guardadas
 	local n, guardadas = 0, 0
 	for _, x in dibujos:GetChildren() do
-		if guardada(x) then guardadas += 1 elseif x.ClassName ~= "Model" then n += 1 end
+		if guardada(x) then guardadas += 1 elseif x.ClassName ~= "Model" and x.Name ~= "Rastro" then n += 1 end -- (las flechas del piso, hacia la misión, sí se quedan)
 	end
 	return n, guardadas
 end
@@ -129,7 +129,7 @@ teletransportar(j, 0, 20) -- lejos de los espíritus, que siguen disparando
 M.avanzar(6)
 local queda = ""
 for _, x in dibujos:GetChildren() do
-	if x.ClassName ~= "Model" and not guardada(x) then queda ..= ` {x.ClassName}/{x.Material.Name}/{x.Transparency}/{x.Size}/hijos {#x:GetChildren()}` end
+	if x.ClassName ~= "Model" and x.Name ~= "Rastro" and not guardada(x) then queda ..= ` {x.ClassName}/{x.Material.Name}/{x.Transparency}/{x.Size}/hijos {#x:GetChildren()}` end
 end
 local sueltas, guardadas = cuantos()
 revisar("Los efectos se borran solos", sueltas == 0, `{sueltas}{queda}`)

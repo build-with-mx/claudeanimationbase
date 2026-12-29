@@ -45,6 +45,7 @@ return {
 	Ajustar = evento("Ajustar"), -- ajuste, valor
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
 	Runa = evento("Runa"), -- lugar (1 a 3), jefe de la runa ("" = dejarlo vacío)
+	Mision = evento("Mision"), -- "hablar" con el cazador (y cobrar) | "tomar", cuál de sus tres encargos | "dejar" el que llevas
 	Probar = evento("Probar"), -- ayudas para probar (acción, datos…). El servidor sólo le hace caso a quien hizo el juego: ver server/Pruebas
 	-- servidor -> cliente
 	Aviso = evento("Aviso"), -- texto, tipo, grupo

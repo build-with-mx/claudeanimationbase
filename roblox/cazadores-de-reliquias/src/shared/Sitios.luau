@@ -61,8 +61,13 @@ table.sort(todos, function(a: Sitio, b: Sitio): boolean
 	return if x ~= y then x < y else puesto[a.id] < puesto[b.id]
 end)
 Sitios.Todos = todos
+-- El viejo cazador: la flecha y el rastro saben llevarte con él, pero no es un lugar del mapa pintado.
+Sitios.Cazador = { id = "Cazador", clase = "servicio", nombre = "El viejo cazador", nivel = 0, marca = "Cazador", cerca = 9, roja = false, secreto = false } :: Sitio
 
 function Sitios.de(id: string): Sitio?
+	if id == Sitios.Cazador.id then
+		return Sitios.Cazador
+	end
 	for _, s in todos do
 		if s.id == id then
 			return s

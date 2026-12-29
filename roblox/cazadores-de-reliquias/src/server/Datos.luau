@@ -9,6 +9,7 @@ local Botin = require(game:GetService("ReplicatedStorage"):WaitForChild("Compart
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
 local Habilidades = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Habilidades"))
 local Runas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Runas"))
+local Trabajos = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Trabajos"))
 
 local Datos = {}
 Datos.TOPE_MONEDAS = 1e9
@@ -45,7 +46,11 @@ export type Partida = {
 	ajustes: { meme: string, musica: boolean, destellos: boolean, oirMemes: boolean },
 	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
 	mision: number,
-	avance: number,
+	avance: number, -- cuánto lleva de ella. Completa, si su premio lo da el cazador, se queda así hasta que vaya por él
+	evoluciones: number, -- cuántas veces ha subido de categoría una reliquia en la forja
+	trabajo: string, -- el encargo que tomó, con su clave de Trabajos ("" = ninguno), y cuánto lleva
+	trabajoVa: number,
+	hechos: number, -- encargos cumplidos
 	victorias: number,
 	prueba: string, -- "" = partida normal · "todo" = probando con todo al máximo · "libre" = probando con las ayudas · "no" = ya volvió a la suya
 	antes: Partida?, -- mientras prueba, su partida normal espera aquí sin que nada la toque
@@ -88,14 +93,14 @@ function Datos.nueva(): Partida
 		reworks[familia] = { 0, 0, 0, 0 }
 	end
 	return {
-		version = 7, nivel = 1, exp = 0, puntos = 0,
+		version = 8, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, compradas = 0, compras = {}, reinicios = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true },
-		cofres = {}, mision = 1, avance = 0, victorias = 0,
+		cofres = {}, mision = 1, avance = 0, evoluciones = 0, trabajo = "", trabajoVa = 0, hechos = 0, victorias = 0,
 		prueba = "", antes = nil,
 	}
 end
@@ -108,7 +113,7 @@ local function entero(v: any, defecto: number, minimo: number, maximo: number): 
 end
 
 -- Convierte lo guardado en una partida válida, aunque le falten campos o tenga basura.
-function Datos.normalizar(crudo: any): Partida
+function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	local p = Datos.nueva()
 	if type(crudo) ~= "table" then
 		return p
@@ -200,13 +205,25 @@ function Datos.normalizar(crudo: any): Partida
 	p.ajustes.destellos = ajustes.destellos ~= false
 	p.ajustes.oirMemes = ajustes.oirMemes ~= false
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
-	-- Misiones que se metieron en medio después: ésa y las que siguen se recorren un lugar. { desde qué versión, en qué lugar }
-	for _, x in { { 3, 11 }, { 4, 13 }, { 5, 14 }, { 6, 15 }, { 7, 16 } } do -- el Autómata, el Fénix, el Leviatán, el Dragón, el Dios
+	-- Desde la versión 85 se guarda cuál es por su nombre. En las partidas de antes sólo venía su lugar en la lista, y las misiones que se
+	-- metieron después recorren ésa y las que siguen. { desde qué versión, en qué lugar }
+	local suya = if type(enQueMision) == "string" then Config.mision(enQueMision) else nil
+	local lugar = if suya then table.find(Config.Misiones, suya) else nil
+	if lugar then
+		p.mision = lugar
+	end
+	for _, x in if lugar then {} else { { 3, 11 }, { 4, 13 }, { 5, 14 }, { 6, 15 }, { 7, 16 }, { 8, 1 }, { 8, 10 } } do -- el Autómata, el Fénix, el Leviatán, el Dragón, el Dios, hablar con el cazador, evolucionar
 		if entero(crudo.version, 1, 1, 1e6) < x[1] and p.mision >= x[2] then
 			p.mision = math.min(p.mision + 1, #Config.Misiones)
 		end
 	end
-	p.avance = entero(crudo.avance, 0, 0, 1000)
+	p.avance = entero(crudo.avance, 0, 0, Config.Misiones[p.mision].meta or 1)
+	p.evoluciones = entero(crudo.evoluciones, 0, 0, 1e6)
+	p.hechos = entero(crudo.hechos, 0, 0, 1e6)
+	local trabajo = Trabajos.leer(crudo.trabajo)
+	if trabajo then
+		p.trabajo, p.trabajoVa = trabajo.id, entero(crudo.trabajoVa, 0, 0, trabajo.meta - 1)
+	end
 	p.victorias = entero(crudo.victorias, 0, 0, 1e9)
 	local gastados = 0
 	if type(crudo.atributos) == "table" then
@@ -249,7 +266,7 @@ function Datos.probando(p: Partida): boolean
 end
 -- Una copia aparte, como partida normal.
 function Datos.copia(p: any): Partida
-	local c = Datos.normalizar(p)
+	local c = Datos.normalizar(p, nil)
 	c.prueba, c.antes = "", nil
 	return c
 end
@@ -297,7 +314,8 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 			return Datos.nueva(), false, true
 		end
 		if ok and not ocupada then
-			return Datos.normalizar(if type(resultado) == "table" then (resultado :: any).datos else nil), true, false
+			local registro: any = if type(resultado) == "table" then resultado else {}
+			return Datos.normalizar(registro.datos, registro.mision), true, false
 		end
 		if not ok then
 			warn("[Datos] No se pudo cargar:", resultado)
@@ -353,6 +371,7 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 				end
 				if partida then
 					registro.datos, registro.version = partida, VERSION
+					registro.mision = Config.Misiones[partida.mision].id
 				end
 				registro.candado = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
 				return registro, duenos(userId)

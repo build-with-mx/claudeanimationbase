@@ -1,6 +1,7 @@
 --!strict
 -- «Guíame»: un rastro de flechas de luz que corre por el piso, siguiendo los caminos y los puentes, hasta el lugar que elegiste en el mapa
 -- del menú; allá, una columna de luz, y encima la flecha turquesa con lo que falta (Interfaz). Se acaba al llegar.
+-- También puede llevarte por tus misiones (`Rastro.seguir`): va en dorado, como su flecha, y cambia solo de lugar cuando cambia la misión.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,13 +21,14 @@ local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local yo = Players.LocalPlayer
 local Rastro = {}
 
-local TURQUESA = Color3.fromRGB(98, 232, 216)
+local TURQUESA, ORO = Color3.fromRGB(98, 232, 216), Color3.fromRGB(248, 203, 74)
 local FLECHAS, PASO, VELOZ, EMPIEZA = 10, 7, 10, 5 -- cuántas, cada cuántos studs, qué tan rápido corren y a cuánto de ti nace la primera
 local DESVIO = 14 -- si te sales del camino más que esto, se busca otro
 local COMO = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanClimb = false, Costs = { Rio = 6, Lava = 40, Grass = 1.5 } } -- mejor por el camino y los puentes
 local LADOS = { Vector3.zero, Vector3.new(0, 0, 6), Vector3.new(6, 0, 0), Vector3.new(-6, 0, 0), Vector3.new(0, 0, -6), Vector3.new(0, 0, 12), Vector3.new(0, 0, -12) }
 
 local meta: Sitios.Sitio? = nil
+Rastro.sigue = false -- ¿te va llevando por tus misiones?
 local puntos: { Vector3 } = {} -- el camino, a ras del suelo…
 local largos: { number } = {} -- …y cuánto se ha andado hasta cada punto
 local hacia: Vector3? = nil -- a dónde lleva ese camino
@@ -181,10 +183,16 @@ local function mover()
 		transparentar(f, 1 - math.clamp(math.min(punta + 0.35, (FLECHAS - punta) / 3), 0, 1))
 	end
 end
-local function encender()
+local dorado = false -- de qué color están
+local function encender(oro: boolean)
+	if oro ~= dorado then
+		apagar()
+		dorado = oro
+	end
 	if #flechas == 0 then
+		local dibujo = if oro then "RastroOro" else "Rastro"
 		for k = 1, FLECHAS do
-			local pieza, cinta = Vfx.disco("Rastro", 2.8, if Imagenes.de("Rastro") then Color3.new(1, 1, 1) else TURQUESA, 1, 0)
+			local pieza, cinta = Vfx.disco(dibujo, 2.8, if Imagenes.de(dibujo) then Color3.new(1, 1, 1) elseif oro then ORO else TURQUESA, 1, 0)
 			pieza.Name = "Rastro"
 			cinta.Transparency = NumberSequence.new(1)
 			flechas[k] = { pieza = pieza, cinta = cinta, alfa = 1 }
@@ -229,7 +237,7 @@ function Rastro.guiar(id: string?)
 	buscando, listo = false, 0
 	puntos, largos, hacia = {}, {}, nil
 	if s then
-		encender()
+		encender(false)
 	else
 		apagar()
 	end
@@ -247,13 +255,45 @@ local function destino(s: Sitios.Sitio, pos: Vector3): Vector3?
 	end
 	return Sitios.donde(s)
 end
+-- Que el camino pintado lleve ahí: se busca otro si cambió el lugar o si te saliste.
+local function mantener(pos: Vector3, a: Vector3)
+	local otro = hacia == nil or plano(hacia, a) > 3
+	if not buscando and (otro or os.clock() > listo) then
+		local _, lejos = voy(pos)
+		if otro or lejos > DESVIO then
+			buscar(pos, a)
+		end
+	end
+end
+function Rastro.seguir(si: boolean)
+	Rastro.sigue = si
+	if not si and not meta then
+		Rastro.guiar(nil)
+	end
+end
+-- En dorado, a lo que toca en tu misión. Cerca de ahí se apaga, y vuelve a salir si te alejas.
+local function porLaMision(pos: Vector3?)
+	local a: Vector3?, cerca = nil, 0
+	if Rastro.sigue and pos and not oculto then
+		a, cerca = Interfaz.meta(pos)
+	end
+	if a and pos and plano(pos, a) > cerca + (if #flechas > 0 then 0 else 8) then
+		encender(true)
+		mantener(pos, a)
+	elseif #flechas > 0 then
+		Rastro.guiar(nil)
+	end
+end
+local MUNDO = 4000 -- más allá no hay nada: buscar camino desde ahí (un tramposo, quien se cae del mundo) atoraría el aparato
 -- Lo llama el juego cuatro veces por segundo. Devuelve dónde va la flecha de encima.
-function Rastro.revisar(pos: Vector3?): Vector3?
+function Rastro.revisar(donde: Vector3?): Vector3?
+	local pos = if donde and math.abs(donde.X) < MUNDO and math.abs(donde.Y) < MUNDO and math.abs(donde.Z) < MUNDO then donde else nil
 	local s = meta
+	oculto = estorba()
 	if not s then
+		porLaMision(pos)
 		return nil
 	end
-	oculto = estorba()
 	if not pos then
 		return nil
 	end
@@ -275,13 +315,7 @@ function Rastro.revisar(pos: Vector3?): Vector3?
 		return nil
 	end
 	plantar(a)
-	local otro = hacia == nil or plano(hacia, a) > 3
-	if not buscando and (otro or os.clock() > listo) then
-		local _, lejos = voy(pos)
-		if otro or lejos > DESVIO then
-			buscar(pos, a)
-		end
-	end
+	mantener(pos, a)
 	return if oculto then nil else a
 end
 

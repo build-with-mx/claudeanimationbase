@@ -1,6 +1,7 @@
 --!strict
--- Los vecinos del refugio: siete personas con su oficio. El servidor sólo pone dónde está parada cada una (una pieza que choca, con su letrero);
+-- Los vecinos del refugio: ocho personas con su oficio. El servidor sólo pone dónde está parada cada una (una pieza que choca, con su letrero);
 -- aquí se le pone cuerpo, trabaja, te sigue con la mirada y, si te quedas cerca, te dice algo (qué: Charlas). Habla una a la vez.
+-- El viejo cazador y la Herrera, además, platican en el cuadro grande (Dialogo): eso lo llevan Cazador y Leccion.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,8 +29,8 @@ local ATIENDE, OYE, SUELTA = 16, 9.5, 15 -- desde dónde te mira, desde dónde t
 local CALLA = 25 -- segundos que deja pasar antes de volver a hablarte por su cuenta
 
 -- `quieto`: lo que hace siempre. `gesto`: lo que hace de vez en cuando, por `dura` segundos, dejando pasar `cada`. `sube`: a qué altura
--- quedan sus pies, si se para en algo.
-type Oficio = { quieto: string, habla: string, gesto: string?, dura: number, cada: { number }, sube: number? }
+-- quedan sus pies, si se para en algo. `ve`: desde qué tan lejos te sigue con la mirada, si no es lo normal.
+type Oficio = { quieto: string, habla: string, gesto: string?, dura: number, cada: { number }, sube: number?, ve: number? }
 local OFICIOS: { [string]: Oficio } = {
 	Herrera = { quieto = "reposo", habla = "platicar", gesto = "martillar", dura = 5.7, cada = { 2.5, 4 }, sube = 1 },
 	Mercader = { quieto = "reposo", habla = "platicar", gesto = "llamar", dura = 2.5, cada = { 7, 13 }, sube = 0.9 },
@@ -38,12 +39,17 @@ local OFICIOS: { [string]: Oficio } = {
 	Cartografo = { quieto = "reposo", habla = "platicar", gesto = "platicar", dura = 2.9, cada = { 5, 10 } },
 	Hortelana = { quieto = "regar", habla = "platicar", gesto = nil, dura = 0, cada = { 0, 0 } },
 	Abuelo = { quieto = "calientito", habla = "sentadoPlatica", gesto = "sentadoPlatica", dura = 2.9, cada = { 10, 18 } },
+	Cazador = { quieto = "reposo", habla = "platicar", gesto = "asentir", dura = 2.4, cada = { 8, 14 }, ve = 34 },
 }
 type Vecino = {
 	id: string, nombre: string, suelo: CFrame, alto: number, oficio: Oficio, raiz: BasePart?, modelo: Model?, t: Titere.Titere?,
 	debe: number, cambia: number, trabaja: boolean, golpes: number, calla: number, agua: ParticleEmitter?, arma: BasePart?,
 }
 local vecinos: { Vecino } = {}
+-- Quien tiene más que decir que su globo. Devuelve true si se encargó. `solo`: habló por su cuenta, porque te paraste junto; si no, tocaste
+-- su letrero.
+Vecinos.alHablar = {} :: { [string]: (solo: boolean) -> boolean }
+local ocupado: Vecino? = nil -- con quién platicas en el cuadro grande
 
 local function clip(nombre: string): Biblioteca.Clip
 	local c = Biblioteca.obtener(nombre)
@@ -188,6 +194,7 @@ end
 
 -- ===== Hablar =====
 local hablando: Vecino?, globo: Globo?, hasta = nil, nil, 0
+local alcanza = SUELTA -- a qué distancia se calla el globo de ahora
 local junto: Vecino?, cuanto = nil, 0 -- a quién tienes enfrente y desde hace cuánto
 local function callar()
 	local v = hablando
@@ -206,25 +213,86 @@ local function callar()
 		hablando = nil
 	end
 end
-local function decir(v: Vecino)
+local function soltar(v: Vecino, que: string, gesto: string, lejos: number)
 	local t, raiz = v.t, v.raiz
 	if not raiz or not Interfaz.gui.Enabled then
 		return
 	end
-	local que = Charlas.siguiente(v.id)
-	if not que then
-		return
-	end
 	callar()
-	hablando = v
+	hablando, alcanza = v, lejos
 	v.trabaja = false
 	if t then
 		t.atiende = true
-		Titere.hacer(t, movimiento(v.oficio.habla), nil, 0.3)
+		Titere.hacer(t, movimiento(gesto), nil, 0.3)
 	end
 	local g = abrir(raiz, v.alto + 1.2 - raiz.Size.Y / 2, v.nombre, que)
 	globo = g
 	hasta = os.clock() + 2.6 + g.cuantas * 0.052
+end
+local function decir(v: Vecino, solo: boolean)
+	if not v.raiz or not Interfaz.gui.Enabled then
+		return
+	end
+	local suyo = Vecinos.alHablar[v.id]
+	if suyo and suyo(solo) then
+		v.calla = os.clock() + CALLA
+		return
+	end
+	local que = Charlas.siguiente(v.id)
+	if que then
+		soltar(v, que, v.oficio.habla, SUELTA)
+	end
+end
+local function de(id: string): Vecino?
+	for _, v in vecinos do
+		if v.id == id then
+			return v
+		end
+	end
+	return nil
+end
+-- El bloque donde está parado (nil: todavía no llega esa parte del mapa) y lo que mide de alto.
+function Vecinos.donde(id: string): (BasePart?, number)
+	local v = de(id)
+	if v then
+		return v.raiz, v.alto
+	end
+	return nil, 0
+end
+-- De quién es el globo que se ve ahora.
+function Vecinos.quien(): string?
+	return if hablando then hablando.id else nil
+end
+-- Te llama de lejos, haciendo señas.
+function Vecinos.llamar(id: string, que: string)
+	local v = de(id)
+	if v and not hablando and not ocupado then
+		soltar(v, que, "llamar", 60)
+	end
+end
+-- Platica en el cuadro grande: te atiende y mueve las manos, sin globo. nil: ya terminó.
+function Vecinos.platicar(id: string?)
+	local antes = ocupado
+	if antes then
+		local t = antes.t
+		if t then
+			t.atiende = false
+			Titere.soltar(t, 0.35)
+			antes.cambia = t.reloj + azar:NextNumber(1, 2)
+		end
+		antes.calla = os.clock() + CALLA
+	end
+	local v = if id then de(id) else nil
+	ocupado = v
+	if v then
+		callar()
+		v.trabaja = false
+		local t = v.t
+		if t then
+			t.atiende = true
+			Titere.hacer(t, movimiento(v.oficio.habla), nil, 0.3)
+		end
+	end
 end
 local function atender(dt: number)
 	local r, v = miRaiz(), hablando
@@ -233,7 +301,7 @@ local function atender(dt: number)
 		if g then
 			g.letras.MaxVisibleGraphemes = math.floor((os.clock() - g.desde) * 48)
 		end
-		if not Interfaz.gui.Enabled or os.clock() > hasta or not r or (r.Position - v.suelo.Position).Magnitude > SUELTA then
+		if not Interfaz.gui.Enabled or os.clock() > hasta or not r or (r.Position - v.suelo.Position).Magnitude > alcanza then
 			callar()
 		end
 		return
@@ -251,7 +319,7 @@ local function atender(dt: number)
 	cuanto = if cerca and cerca == junto then cuanto + dt else 0
 	junto = cerca
 	if cerca and cuanto > 0.45 and os.clock() > cerca.calla then
-		decir(cerca)
+		decir(cerca, true)
 	end
 end
 
@@ -285,7 +353,7 @@ end
 local function trabajar(v: Vecino, t: Titere.Titere, d: number)
 	local o = v.oficio
 	local gesto = o.gesto
-	if hablando == v or not gesto then
+	if hablando == v or ocupado == v or not gesto then
 		return
 	end
 	if v.trabaja and t.reloj > v.cambia then
@@ -335,7 +403,7 @@ local function vivir(v: Vecino, dt: number, cam: CFrame, r: BasePart?, partes: {
 		return -- de lejos, o a tu espalda, se mueve menos veces
 	end
 	trabajar(v, t, d)
-	t.mira = if r and (r.Position - v.suelo.Position).Magnitude < ATIENDE then r.Position + V(0, 1.5, 0) else nil
+	t.mira = if r and (r.Position - v.suelo.Position).Magnitude < (v.oficio.ve or ATIENDE) then r.Position + V(0, 1.5, 0) else nil
 	Titere.paso(t, v.suelo, 0, v.debe, partes, cfs)
 	v.debe = 0
 	regar(v)
@@ -428,7 +496,7 @@ function Vecinos.iniciar()
 			local letrero = p:FindFirstChildOfClass("ProximityPrompt")
 			if letrero then
 				letrero.Triggered:Connect(function()
-					decir(v)
+					decir(v, false)
 				end)
 			end
 		end)

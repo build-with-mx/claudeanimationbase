@@ -116,7 +116,16 @@ Aldea.Vecinos = {
 	{ id = "Cartografo", nombre = "El cartógrafo", x = 25.6, z = 28.6, giro = 142, alto = 6.2 }, -- junto al mapa grande
 	{ id = "Hortelana", nombre = "La hortelana", x = -78, z = 12.4, giro = 180, alto = 5.6 },
 	{ id = "Abuelo", nombre = "El abuelo", x = -51, z = 42, giro = -90, alto = 5.4, sentado = 1.9 }, -- en el tronco de la fogata
+	{ id = "Cazador", nombre = "El viejo cazador", x = -8.5, z = 23, giro = 207, alto = 6.3 }, -- junto al camino, a la izquierda de donde apareces: da las misiones
 } :: { Vecino }
+function Aldea.de(id: string): Vecino?
+	for _, v in Aldea.Vecinos do
+		if v.id == id then
+			return v
+		end
+	end
+	return nil
+end
 
 -- ===== El patio de práctica =====
 -- A lo que está aquí se le puede pegar sin salir del refugio (server/Practica). `alto`: a qué altura queda su centro.

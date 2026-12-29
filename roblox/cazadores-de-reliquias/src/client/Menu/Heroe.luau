@@ -265,16 +265,17 @@ function Heroe.pintar(ctx: Kit.Ctx)
 		if not e then
 			-- Atributos
 			local puntos = num("Puntos")
-			if puntos >= 6 then
-				Kit.texto(f, "Deja apretado el + para ir más rápido", 20, 6, sw - 40, 15, 13, Kit.TENUE)
+			local baja = if puntos >= 6 then 8 else 0 -- lo que le hace lugar al consejo de arriba
+			if baja > 0 then
+				Kit.texto(f, "Deja apretado el + para ir más rápido", 20, 13, sw - 40, 15, 13, Kit.TENUE)
 			end
-			Kit.arcade(f, "PUNTOS", 20, 22, 110, 16, Kit.CLARO)
-			Kit.arcade(f, tostring(puntos), sw - 120, 22, 100, 16, if puntos > 0 then Kit.ORO else Kit.TENUE, "der")
-			local alto = math.min(58, math.floor((sh - 46 - 16) / #Config.Atributos))
+			Kit.arcade(f, "PUNTOS", 20, 22 + baja, 110, 16, Kit.CLARO)
+			Kit.arcade(f, tostring(puntos), sw - 120, 22 + baja, 100, 16, if puntos > 0 then Kit.ORO else Kit.TENUE, "der")
+			local alto = math.min(58, math.floor((sh - 46 - baja - 16) / #Config.Atributos))
 			local primera = next(vistos) == nil -- los botones sólo entran bailando al llegar, no con cada punto
 			for i, nombre in Config.Atributos do
 				local info = Config.InfoAtributos[nombre]
-				local y = 46 + (i - 1) * alto
+				local y = 46 + baja + (i - 1) * alto
 				local valor = num("Atr" .. nombre)
 				local fondo = Kit.pieza(f, "Hueco", 14, y, sw - 28, alto - 4)
 				if vistos[nombre] and valor > vistos[nombre] then -- acaba de subir
@@ -292,7 +293,8 @@ function Heroe.pintar(ctx: Kit.Ctx)
 				Kit.texto(f, corto, 56, y + (alto - 4) / 2 + 1, sw - 28 - 56 - 60, 17, 14, Kit.TENUE)
 				Kit.arcade(f, tostring(valor), sw - 14 - 58 - 70, y + (alto - 4) / 2 - 17, 64, 16, Kit.ORO_CLARO, "der")
 				local puede = puntos > 0 and valor < Config.TopeAtributo
-				local b = Kit.boton(f, if puede then "Verde" else "Apagado", sw - 14 - 56, y + (alto - 4 - 46) / 2, 54, 46, function()
+				local grueso = math.min(46, alto) -- (que no pise al de junto)
+				local b = Kit.boton(f, if puede then "Verde" else "Apagado", sw - 14 - 56, y + (alto - 4 - grueso) / 2, 54, grueso, function()
 					Remotos.SubirAtributo:FireServer(nombre)
 				end, 1.2)
 				b.Name = "Mas" .. nombre
@@ -340,7 +342,7 @@ function Heroe.pintar(ctx: Kit.Ctx)
 					end,
 				})
 			end
-			table.insert(opciones, { icono = "Fuerza", nombre = "Ver todas", texto = "Niveles, ataques y despertar", marca = false, tocar = function()
+			table.insert(opciones, { icono = "Fuerza", nombre = "Ver todas", texto = "Niveles, ataques y rework", marca = false, tocar = function()
 				ctx.ir("Reliquias", e)
 			end })
 		elseif string.sub(e, 1, 4) == "runa" then

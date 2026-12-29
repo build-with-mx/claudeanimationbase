@@ -17,6 +17,7 @@ local function aparato(w, h, modo)
 	M.avanzar(0.5)
 end
 aparato(812, 375, "Touch")
+M.invitan.todos = true
 local j = M.entrar("Ana") robot(j) M.avanzar(3)
 local e = J.estado(j)
 local p = e.partida
@@ -103,10 +104,11 @@ local aviso = gui.Raiz:FindFirstChild("Aviso")
 revisar("Un «no se puede» sale sobre el menú; los anuncios largos esperan", aviso ~= nil and dice("Te faltan monedas") ~= nil)
 
 -- ===== las pestañas =====
-local nombres = { Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
-local ORDEN = { "Heroe", "Reliquias", "Jefes", "Mapa", "Tienda", "Guia", "Ajustes", "Pruebas" }
+local nombres = { Misiones = "MISIONES", Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
+local ORDEN = { "Misiones", "Heroe", "Reliquias", "Jefes", "Mapa", "Tienda", "Guia", "Ajustes", "Pruebas" }
 -- Lo que se abre dentro de cada pestaña al tocar: se mide todo.
 local DENTRO = {
+	Misiones = { {}, { "Seccion_encargos" }, { "Seccion_camino" } },
 	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Casilla_obj_PocionVida" }, { "Casilla_obj_PiedraRegreso" }, { "Volver" } },
 	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
@@ -201,7 +203,7 @@ local function recorrer(minimo)
 	return mal, chico, vistas, visitadas
 end
 local mal, chico, vistas, visitadas = recorrer(44)
-revisar("Celular: las 8 pestañas abren, con su nombre y su ayuda «?»", visitadas == 8 and #fallas == 0, `{visitadas} pestañas; {table.concat(fallas, ", ")}`)
+revisar("Celular: las 9 pestañas abren, con su nombre y su ayuda «?»", visitadas == 9 and #fallas == 0, `{visitadas} pestañas; {table.concat(fallas, ", ")}`)
 revisar("Celular: nada se sale, nada se encima y ningún botón mide menos de 44 puntos", #mal == 0, if #mal == 0 then `el más chico, {math.floor(chico)}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
 sinCortar("Celular")
 if M.letra > 0 then
@@ -327,7 +329,11 @@ revisar("La que no tienes: en silueta, dice de dónde sale y no hay nada que apr
 toca("Tarjeta_Espada", "Ataque2")
 local hab = Hab.Familias.Espada.habilidades[2]
 revisar("Tocar un ataque abre su hoja: antes » después de cada atributo", dice(hab.nombre) ~= nil and dice("Daño") ~= nil and dice("Recarga") ~= nil and dice("Energía") ~= nil and cuenta("ImageLabel", "Sigue") >= 3 and boton("Volver") ~= nil and dice("ESPADA") ~= nil and boton("Seccion_arma") == nil)
-revisar("…y el botón principal pasa a ser Despertar, con lo que cuesta o lo que falta", dice("DESPERTAR") ~= nil and (dice("Pide nivel") ~= nil or dice(tostring(Config.Reliquia.Rework[2].monedas)) ~= nil))
+revisar("…y el botón principal pasa a ser HACER REWORK, con lo que cuesta o lo que falta", dice("HACER REWORK") ~= nil and (dice("Pide nivel") ~= nil or dice(tostring(Config.Reliquia.Rework[2].monedas)) ~= nil))
+local pide = boton("Pide")
+local marcas = 0
+if pide then for _, x in pide:GetDescendants() do if x.ClassName == "ImageLabel" and (x.Name == "Palomita" or x.Name == "Tache") then marcas += 1 end end end
+revisar("…y arriba, las tres cosas que pide, con palomita o tache", pide ~= nil and marcas == 3, marcas)
 toca("Volver")
 revisar("Volver regresa a las tarjetas", boton("Tarjeta_Espada") ~= nil and boton("Volver") == nil and boton("Seccion_poder") ~= nil)
 toca("Evolucion")
@@ -569,7 +575,7 @@ for _, x in { { "Tablet", 1180, 820, "Touch", 44 }, { "PC", 1280, 720, "Keyboard
 	fallas = {}
 	menu()
 	mal, chico, vistas, visitadas = recorrer(x[5])
-	revisar(`{x[1]}: todo abre, nada se sale ni se encima y los botones miden al menos {x[5]}`, abierto() and visitadas == 8 and #mal == 0 and #fallas == 0, if #mal == 0 then `el más chico, {math.floor(chico)}; {table.concat(fallas, ", ")}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
+	revisar(`{x[1]}: todo abre, nada se sale ni se encima y los botones miden al menos {x[5]}`, abierto() and visitadas == #ORDEN and #mal == 0 and #fallas == 0, if #mal == 0 then `el más chico, {math.floor(chico)}; {table.concat(fallas, ", ")}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
 	sinCortar(x[1])
 	local entero = true
 	for _, g in gui:GetDescendants() do -- los pixeles del arte, enteros: la escala va en pasos

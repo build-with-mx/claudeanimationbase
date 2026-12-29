@@ -168,6 +168,11 @@ end
 function Datos.rework(familia: string, i: number): number
 	return Config.reworkDe(yo:GetAttribute("Rework" .. familia), i)
 end
+-- La forja sólo sirve estando en el refugio.
+function Datos.enRefugio(): boolean
+	local c = yo.Character
+	return c ~= nil and Config.dentro(Config.Pueblo, c:GetPivot().Position)
+end
 -- Por qué todavía no se puede despertar ese ataque (nil = ya se puede).
 function Datos.faltaParaDespertar(familia: string, i: number): string?
 	local f, rareza = Habilidades.Familias[familia], Datos.reliquias[familia]

@@ -89,10 +89,10 @@ for _, id in Config.OrdenEscondidas do
 end
 revisar("Armas escondidas: cumple todo y vuelven a su piedra", listas and p().arma == "Espada" and string.find(enMano(), "Espada") ~= nil)
 -- la misión no se queda pidiendo algo que ya está hecho
-p().mision, p().avance = mision("ambos"), 0
+p().mision, p().avance = mision("subir"), 0
 M.remoto(a, "Probar", "reliquia", "Lanza", 1, 9, 0) M.avanzar(0.3)
 M.remoto(a, "Probar", "reliquia", "Fuego", 1, 9, 0) M.avanzar(0.3)
-revisar("Las ayudas también cumplen la misión que toca", p().mision > mision("ambos"), Config.Misiones[p().mision].id)
+revisar("Las ayudas también cumplen la misión que toca", cumplio(a, "subir"), Config.Misiones[p().mision].id)
 M.remoto(a, "Probar", "ir", "Alba") M.avanzar(0.4)
 for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") == "Alba" then M.letrero(a, x) end end
 M.avanzar(0.6)

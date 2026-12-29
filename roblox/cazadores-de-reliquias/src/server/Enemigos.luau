@@ -98,6 +98,7 @@ local function repartir(m: Enemigo, nivelJefe: number)
 		end
 		pagar(m, j, x.usos)
 		Jugadores.premioJefe(j, m.tipo, merito, x == mejor)
+		Jugadores.hizo(j, "vence", m.tipo, x.usos)
 	end
 end
 
@@ -140,6 +141,7 @@ local function morir(m: Enemigo, familia: string?)
 			if j.Parent then
 				pagar(m, j, usos)
 				Jugadores.mision(j, "cazar")
+				Jugadores.hizo(j, "vence", m.tipo, usos)
 				if azar:NextNumber() < Config.CaeObjeto then
 					Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], 1)
 				end

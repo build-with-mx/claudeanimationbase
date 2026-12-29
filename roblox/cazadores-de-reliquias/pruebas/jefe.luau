@@ -52,7 +52,7 @@ for _, j in equipo do
 	local e = J.estado(j)
 	local propio = e.partida.reliquias.Runas ~= nil
 	esencias += e.partida.esencias
-	revisar("Premio para " .. j.Name, e.partida.mision > mision("jefe") and e.partida.monedas >= 200 and (e.partida.esencias == 2 or e.partida.esencias == 3) and e.partida.vencidos.JefePiedra == 1 and (propio or e.partida.intentos.JefePiedra == 1), `poder del jefe: {propio}, {e.partida.esencias} esencias`)
+	revisar("Premio para " .. j.Name, cumplio(j, "jefe") and e.partida.monedas >= 200 and (e.partida.esencias == 2 or e.partida.esencias == 3) and e.partida.vencidos.JefePiedra == 1 and (propio or e.partida.intentos.JefePiedra == 1), `poder del jefe: {propio}, {e.partida.esencias} esencias`)
 end
 revisar("El mejor de la ronda recibe una esencia más", esencias == 5, esencias)
 -- suerte acumulada

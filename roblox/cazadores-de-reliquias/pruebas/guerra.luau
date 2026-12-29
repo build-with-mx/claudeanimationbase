@@ -38,7 +38,7 @@ for _, j in equipo do
 	local e = J.estado(j)
 	esencias += e.partida.esencias
 	local propio = e.partida.reliquias.Sombra ~= nil
-	revisar("Premio para " .. j.Name, e.partida.mision > mision("guerra") and (e.partida.esencias == da or e.partida.esencias == da + 1) and (propio or e.partida.intentos.JefeGuerra == 1), `poder del jefe: {propio}`)
+	revisar("Premio para " .. j.Name, cumplio(j, "guerra") and (e.partida.esencias == da or e.partida.esencias == da + 1) and (propio or e.partida.intentos.JefeGuerra == 1), `poder del jefe: {propio}`)
 end
 revisar("El mejor de la ronda recibe una esencia más", esencias == 2 * da + 1, esencias)
 M.salir(equipo[2])

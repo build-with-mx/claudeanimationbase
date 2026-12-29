@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContentProvider = game:GetService("ContentProvider")
+local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
@@ -95,6 +96,24 @@ function Carga.iniciar(teclas: InputContext)
 			task.spawn(seguir, entro)
 		end
 	end
+	task.spawn(function() -- si sigue puesta, qué es lo que falta: en un aparato lento hay quien se va sin haber entrado
+		local cuadros, antes = 0, entro
+		local cuenta = RunService.Heartbeat:Connect(function()
+			cuadros += 1
+		end)
+		for _, a in { 8, 16, 25, 35, 50, 70 } do
+			while viva and os.clock() - entro < a do
+				task.wait(0.5)
+			end
+			if not viva then
+				break
+			end
+			local ahora = os.clock()
+			warn(`[Testigo] sigue la portada: {a} s ({porque(listo)}; {math.round(cuadros / (ahora - antes))} cuadros por segundo; {if portada:GetAttribute("Toca") then "ya se puede tocar" else "todavía no se puede tocar"}; {Carga.cuenta()})`)
+			cuadros, antes = 0, ahora
+		end
+		cuenta:Disconnect()
+	end)
 	portada:GetAttributeChangedSignal("Abre"):Connect(function()
 		Dibujo.sonido("losa", nil, 0.8)
 		abrir()
