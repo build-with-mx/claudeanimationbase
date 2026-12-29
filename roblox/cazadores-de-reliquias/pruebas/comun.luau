@@ -148,7 +148,10 @@ end
 -- Con `--dato idioma=en` todos juegan en inglés. Al terminar se revisa cada texto que se pintó: si trae una palabra que no está en el inglés del
 -- juego (ni es el nombre de alguien), es que se quedó en español.
 if M.datos.idioma == "en" then
-	M.textos = {}
+	M.textos = setmetatable({}, { __newindex = function(t, k, v) -- quien escoge «Español» en Ajustes lo ve en español: ése no cuenta
+		local j = M.lado()
+		if not (type(j) == "table" and j:GetAttribute("AjusteIdioma") == "es") then rawset(t, k, v) end
+	end })
 	local sabe = {}
 	local function palabras(t, f)
 		t = string.gsub(string.lower(t), "[\194\196-\244][\128-\191]+", " ") -- fuera guiones, comillas y emojis

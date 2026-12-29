@@ -140,11 +140,11 @@ else
 	local ana = entra("Ana", "en-us", 41)
 	M.avanzar(3)
 	local function de(n) return M.modulo("ReplicatedStorage/Compartido/" .. n) end
-	local malos, cuantos = {}, 0
+	local malos, cuantos, letreros = {}, 0, 0
 	M.lanzarEn(ana, function()
 		local function suyo(n) return M.modulo("Players/Ana/PlayerScripts/" .. n) end
 		local Config, Habilidades, Botin, Runas, Trabajos, Rumbo = de("Config"), de("Habilidades"), de("Botin"), de("Runas"), de("Trabajos"), de("Rumbo")
-		local Idioma, Interfaz, Relatos = suyo("Idioma"), suyo("Interfaz"), suyo("Relatos")
+		local Idioma, Interfaz, Relatos, Datos = suyo("Idioma"), suyo("Interfaz"), suyo("Relatos"), suyo("Menu/Datos")
 		local hechos = {}
 		local function ve(t)
 			if type(t) ~= "string" or hechos[t] then return end
@@ -195,9 +195,17 @@ else
 			end
 		end
 		for _, t in ofertas do ve(`Encargo: {string.lower(string.sub(t.texto, 1, 1))}{string.sub(t.texto, 2)} (2/{t.meta})`) end
+		-- palabras sueltas: lo que dice cada letrero del mapa, lo que hace cada ataque y de dónde salió cada premio
+		for _, x in M.workspace:GetDescendants() do
+			if x.ClassName == "ProximityPrompt" then letreros += 1 ve(x.ActionText) ve(x.ObjectText) end
+		end
+		for familia in Habilidades.Familias do
+			for i = 1, 4 do for rw = 0, 2 do for _, q in Datos.ataque(familia, i, rw) do ve(q.nombre) end end end
+		end
+		for _, t in { "Exclusivo", "Arma escondida", "Cofre comprado", "Cofre del cazador" } do ve(t) end
 	end)
 	table.sort(malos)
-	revisar("Todo lo que se arma jugando tiene su inglés completo: misiones, encargos, runas, dones y formas finales", #malos == 0 and cuantos > 400, `{cuantos} textos`)
+	revisar("Todo lo que se arma jugando tiene su inglés completo: misiones, encargos, runas, dones, formas finales, ataques y letreros", #malos == 0 and cuantos > 400 and letreros >= 25, `{cuantos} textos, {letreros} letreros`)
 	for i, x in malos do if i <= 60 then print("  sin inglés: " .. x) end end
 	-- lo cortito: casi nada de lo que no trae dos letras juntas se traduce
 	local cortos = {}
