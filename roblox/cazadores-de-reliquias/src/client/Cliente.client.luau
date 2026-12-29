@@ -1478,7 +1478,11 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	cofre = function(d)
 		Cofres.revisar() -- si lo abriste tú, la tapa salta al mismo tiempo que el brillo
-		Efectos.cofre(d.pos, d.tipo)
+		Efectos.cofre(d.pos, d.tipo, d.sale ~= nil)
+		if d.sale then
+			local quien = Players:GetPlayerByUserId(d.quien)
+			Efectos.tesoro(d.pos, d.tipo, d.sale, d.repetida, if quien then quien.Character else nil, d.quien == yo.UserId)
+		end
 	end,
 }
 Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)

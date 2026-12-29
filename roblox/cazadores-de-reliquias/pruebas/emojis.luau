@@ -122,7 +122,7 @@ limpio("Ni en la pantalla de juego, ni en los avisos, ni al cambiar de zona", 10
 teletransportar(j, 85, -150)
 M.avanzar(1)
 M.lanzarEn("servidor", function() j:SetAttribute("Cofre_comun2", M.HORA0 + math.floor(M.tiempo()) + 300) end)
-M.avanzar(1)
+M.avanzar(3.2) -- primero lo que salió; luego, cuánto falta
 local reloj, espera
 for _, x in M.workspace:GetDescendants() do
 	if x.Name == "CofreDibujado" and x.d.lado == j then

@@ -639,16 +639,23 @@ function Jugadores.ajustarPases(e: Estado)
 end
 
 -- Una reliquia nueva (o la misma en un paso más alto: la tuya sube y conserva nivel y ataques). Si ya la tenías igual o mejor, se vende.
-function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string)
+-- Devuelve qué salió y si ya la tenía, para la escena del cofre.
+export type Salio = { clave: string, repetida: boolean }
+function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string): Salio?
 	local e = estados[j]
 	if not e then
-		return
+		return nil
 	end
 	local p, f = e.partida, Habilidades.Familias[familia]
 	local repetida = rareza <= (p.reliquias[familia] or 0)
 	if repetida then
 		p.monedas += Botin.de(familia, rareza).venta
 	else
+		local lleva = 0
+		for _ in p.reliquias do
+			lleva += 1
+		end
+		warn(`[Testigo] reliquia {familia}|{rareza} de {origen}: nivel {p.nivel}, tenía {lleva}, antes {p.reliquias[familia] or 0}`)
 		p.reliquias[familia] = rareza
 		if p.poder == "" and f.tipo == "poder" then
 			p.poder = familia -- el primero se une solo
@@ -659,7 +666,8 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	publicar(e)
 	mandarInventario(e)
 	-- Un exclusivo llega ya con la rareza de lo mejor que tienes: que la tarjeta diga esa.
-	Remotos.Botin:FireClient(j, Botin.clave(familia, if repetida then rareza else p.reliquias[familia] or rareza), repetida, origen)
+	local salio: Salio = { clave = Botin.clave(familia, if repetida then rareza else p.reliquias[familia] or rareza), repetida = repetida }
+	Remotos.Botin:FireClient(j, salio.clave, repetida, origen)
 	if (rareza >= 5 or f.origen == "escondida") and not repetida then
 		local suya = Botin.de(familia, rareza)
 		for _, otro in Players:GetPlayers() do
@@ -668,6 +676,7 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 			end
 		end
 	end
+	return salio
 end
 
 -- Una pieza de equipo es suya. Si no lleva nada en ese lugar, se la pone.
@@ -735,10 +744,10 @@ function Jugadores.suerte(j: Player, merito: number?): number
 end
 
 -- Objeto al azar de una tabla de probabilidades (cofres y jefes).
-function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?)
+function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?): Salio?
 	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
 	local opciones = Botin.salen(rareza) -- primero la categoría; luego cuál, entre las que llegan a ella
-	Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
+	return Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end
 
 -- La runa de un jefe: la primera vez en I; repetida, la tuya sube un nivel (hasta V).

@@ -23,6 +23,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 	if ahora < listo or (cofre.tipo == "Elegido" and listo > 0) then
 		return -- vacío: se ve abierto y con lo que le falta
 	end
+	local salio: Jugadores.Salio? = nil -- la reliquia que traía
 	if cofre.tipo == "Elegido" then
 		p.cofres[cofre.id] = 1
 		j:SetAttribute("Cofre_" .. cofre.id, 1)
@@ -33,7 +34,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 				table.insert(poderes, id)
 			end
 		end
-		Jugadores.darObjeto(j, poderes[azar:NextInteger(1, #poderes)], 1, info.nombre)
+		salio = Jugadores.darObjeto(j, poderes[azar:NextInteger(1, #poderes)], 1, info.nombre)
 		Jugadores.darConsumible(j, "PocionVida", 3)
 		Jugadores.mision(j, "cofre")
 		Jugadores.revisarMision(j) -- quien llegó aquí sin haber hablado con el cazador
@@ -41,7 +42,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 		p.cofres[cofre.id] = ahora + info.espera
 		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
 		Jugadores.ganarMonedas(j, info.monedas)
-		Jugadores.sortear(j, cofre.tipo, info.nombre)
+		salio = Jugadores.sortear(j, cofre.tipo, info.nombre)
 		Jugadores.darExp(j, info.exp)
 		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
 		if cofre.tipo == "Infernal" then
@@ -54,7 +55,9 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 		Jugadores.mision(j, "cofres")
 		Jugadores.hizo(j, "cofre")
 	end
-	Combate.efecto("cofre", cofre.parte.Position, { pos = cofre.parte.Position, tipo = cofre.tipo })
+	Combate.efecto("cofre", cofre.parte.Position, {
+		pos = cofre.parte.Position, tipo = cofre.tipo, quien = j.UserId, sale = if salio then salio.clave else nil, repetida = salio ~= nil and salio.repetida,
+	})
 end
 
 -- Se abren con sólo llegar: ni letrero ni botón que estorbe en el celular.

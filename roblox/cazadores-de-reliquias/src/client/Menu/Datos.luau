@@ -76,13 +76,13 @@ end
 
 -- De dónde sale una reliquia que no tienes.
 function Datos.deDonde(familia: string): string
-	for _, tipo in Config.OrdenJefes do
+	local origen = Habilidades.Familias[familia].origen
+	for _, tipo in if origen == "jefe" then Config.OrdenJefes else {} do
 		local jefe = Config.Enemigos[tipo].jefe
 		if jefe and jefe.poder == familia then
 			return `Sólo lo suelta: {Config.Enemigos[tipo].nombre}`
 		end
 	end
-	local origen = Habilidades.Familias[familia].origen
 	return if origen == "pase" then "Exclusivo: está en la Tienda" elseif origen == "escondida" then "Arma escondida: mira Mapa → Secretos" else "Sale en cofres y jefes"
 end
 

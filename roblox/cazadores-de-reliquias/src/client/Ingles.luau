@@ -1264,7 +1264,7 @@ local Ingles: { [string]: string } = {
 	["REFUGIO"] = "REFUGE",
 	["ZONA ROJA"] = "RED ZONE",
 	["ZONA SEGURA"] = "SAFE ZONE",
-	["SEGURA"] = "SAFE",
+	["SEGURA"] = "100%",
 	["COFRE COMÚN"] = "COMMON CHEST",
 	["CAZADORES"] = "HUNTERS",
 	-- La hoja de pruebas (sólo la ve quien hizo el juego)

@@ -18,6 +18,7 @@ local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
+local Modelos = require(script.Parent:WaitForChild("Modelos"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
@@ -424,14 +425,15 @@ function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)
 end
 
 local LUZ_COFRE = { Comun = Color3.fromRGB(255, 206, 110), Raro = Color3.fromRGB(96, 196, 255), Infernal = Color3.fromRGB(255, 88, 30), Elegido = Color3.fromRGB(255, 226, 130) }
-function Efectos.cofre(pos: Vector3, tipo: string)
+-- `trae`: viene saliendo una reliquia (Efectos.tesoro), y es ella la que brilla.
+function Efectos.cofre(pos: Vector3, tipo: string, trae: boolean)
 	local color = LUZ_COFRE[tipo]
 	local centro = pos + ARRIBA * 2
-	columna(pos, 1.8, 30, color, BLANCO, 1)
-	Vfx.estrella(centro, 8, color, 0.36)
-	Vfx.rayos(centro, 2, 8, color, 0.34)
 	tendido("FxAro", pos + ARRIBA * 0.3, 1, 8, 0.45, color, { brillo = 2 })
-	Vfx.chispas(centro, ARRIBA, 12, 52, 60, BLANCO, color)
+	if not trae then
+		Vfx.estrella(centro, 6, color, 0.36)
+		Vfx.chispas(centro, ARRIBA, 12, 52, 60, BLANCO, color)
+	end
 	Vfx.motas("FxBrillo", CFrame.new(centro), { n = 12, color = color, color2 = BLANCO, tam = { 1.3, 1, 0 }, vida = { 0.7, 1.2 }, vel = { 12, 26 }, abre = 50, cae = 30, gira = { -120, 120 }, brillo = 2.6, suma = 1 })
 	sonido("chasquido", pos, 0.7)
 	sonido("recoger", pos, 0.8)
@@ -440,6 +442,98 @@ function Efectos.cofre(pos: Vector3, tipo: string)
 	elseif tipo == "Elegido" then
 		sonido("angel", pos, 1.1, 0.7)
 	end
+end
+
+-- La reliquia que traía el cofre: se levanta de él dando una vuelta, se queda de perfil hacia tu cámara con la luz de su categoría por detrás y
+-- se va con quien lo abrió (`a`). La que ya tenía se deshace en monedas. Tu primer poder (el del cofre dorado) sale con su propio color.
+local LEJOS_TESORO = 90 -- studs: la de otro, más allá no se dibuja
+local LARGO = 8 -- studs: lo que mide la reliquia a la vista (bajo un techo, lo que quepa)
+-- A qué altura sobre el cofre hay techo (una gruta, un arco): hasta 14 studs.
+local function techo(pos: Vector3): number
+	local mapa = workspace:FindFirstChild("Mapa")
+	if not mapa then
+		return 14
+	end
+	local filtro = RaycastParams.new()
+	filtro.FilterType = Enum.RaycastFilterType.Include
+	filtro.FilterDescendantsInstances = { mapa }
+	local r = workspace:Raycast(pos + ARRIBA * 3, ARRIBA * 11, filtro)
+	return if r then r.Position.Y - pos.Y else 14
+end
+local ESPERA, SUBE, LUCE, VUELA = 0.18, 0.55, 1.15, 0.36 -- segundos: lo que tarda la tapa, en subir, a la vista y en irse
+function Efectos.tesoro(pos: Vector3, tipo: string, clave: string, repetida: boolean, a: Model?, propio: boolean)
+	local familia, rareza = Botin.leer(clave)
+	local cam = workspace.CurrentCamera
+	if not familia or not cam or (not propio and (cam.CFrame.Position - pos).Magnitude > LEJOS_TESORO) then
+		return
+	end
+	local primero = tipo == "Elegido"
+	local color = if primero then Habilidades.colores(familia) else Botin.de(familia, rareza).color
+	local vale = if primero then 4 else rareza -- entre mejor, más luz
+	local vueltas = if Dibujo.quieta() then 0 else 1 -- con «Reducir movimiento» sube sin girar
+	local velo = if propio then 0 else 0.4 -- la de otro no te tapa la vista
+	task.wait(ESPERA)
+	local hacia = (cam.CFrame.Position - pos) * V(1, 0, 1)
+	hacia = if hacia.Magnitude > 1 then hacia.Unit else V(0, 0, 1)
+	local cabe = techo(pos)
+	local largo = math.clamp(cabe - 2.2, 4, LARGO)
+	local boca, arriba = pos + ARRIBA * 1.2, pos + ARRIBA * math.min(6.8, cabe - largo * 0.45) + hacia * (3 + (LARGO - largo) * 0.4) -- entre el cofre y tú: por delante de su tapa y de las plantas
+	local base = parte(Enum.PartType.Block, Vector3.one * 0.2, CFrame.new(boca), BLANCO, NEON, 1)
+	local m = Modelos.reliquia(base, CFrame.identity, familia, rareza, 0)
+	m.Parent = base.Parent
+	local centro = Modelos.ajustar(m, largo)
+	local function poner(p: Vector3, giro: number) -- de perfil para quien mira, con la punta hacia arriba
+		local ve = cam.CFrame.LookVector
+		base.CFrame = CFrame.new(p) * CFrame.Angles(0, math.atan2(-ve.X, -ve.Z) + giro, 0) * CFrame.Angles(0, 0, math.rad(48)) * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(-centro)
+	end
+	local dura = SUBE + LUCE
+	local fondo = (10 + math.min(vale, 6) * 0.8) * largo / LARGO
+	local atras = CFrame.new(arriba - hacia * 0.7)
+	Vfx.motas("FxHalo", atras, { n = 1, color = color, tam = { fondo * 0.3, fondo, fondo * 0.94, fondo }, vida = { dura }, alfa = { 0.5 + velo, 0.05 + velo, 0.1 + velo, 1 }, brillo = 1.6, suma = 0.55, z = -0.3 })
+	Vfx.motas("FxRayos", atras, { n = 1, color = color, tam = { fondo * 0.4, fondo * 1.35, fondo * 1.3, fondo * 1.35 }, vida = { dura }, alfa = { 0.4 + velo, 0.15 + velo, 0.2 + velo, 1 }, giro = { 0, 360 }, gira = { 28 * vueltas, 28 * vueltas }, brillo = 1.8, suma = 0.6, z = -0.3 })
+	Vfx.motas("FxCuadritos", CFrame.new(arriba), { cada = 8 + vale * 3, dura = dura - 0.4, color = color, area = V(4, 3, 4), tam = { 0, 0.5, 0.4, 0 }, vida = { 0.6, 1 }, vel = { 1, 3 }, sube = 3, abre = 20, giro = { 0, 90 }, brillo = 1.3, suma = 0.5 })
+	local lampara = parte(BOLA, Vector3.one * 0.2, CFrame.new(arriba + hacia * 4.5 + ARRIBA * 1.5), BLANCO, NEON, 1)
+	local foco = Instance.new("PointLight") -- de tu lado: con la luz de atrás sola, se vería a contraluz
+	foco.Color, foco.Range, foco.Brightness, foco.Shadows = BLANCO:Lerp(color, 0.25), 12, 2.4, false
+	foco.Parent = lampara
+	Debris:AddItem(lampara, dura + VUELA)
+	tendido("FxOndas", pos - ARRIBA * 0.6, 2, 5 + vale * 0.4, dura, color, { entra = 0.25, gira = 1.5, brillo = 1.4, alfa = { 0, 0.15, 0.25, 1 } })
+	sonido("encanto", pos, 0.85 + vale * 0.05, 0.8)
+	if vale >= 4 then
+		task.delay(SUBE * 0.8, function() -- al llegar arriba, un golpe de luz
+			Vfx.estrella(arriba, 5 + vale * 0.5, color, 0.3)
+			Vfx.aro(arriba, cam.CFrame.LookVector, 4 + vale * 0.3, color, 0.45)
+		end)
+		if not primero then -- el dorado ya trae su coro
+			sonido("angel", pos, 1.05, 0.7)
+		end
+	end
+	Dibujo.durante(SUBE, function(f)
+		local x = f - 1
+		poner(boca:Lerp(arriba, 1 + 2.2 * x ^ 3 + 1.2 * x ^ 2), (1 - f) ^ 2 * 7 * vueltas) -- se pasa un poco y se asienta
+	end)
+	task.wait(SUBE)
+	Dibujo.durante(LUCE, function(f)
+		poner(arriba + ARRIBA * math.sin(f * math.pi * 2) * 0.2 * vueltas, math.sin(f * math.pi * 2) * 0.35 * vueltas)
+	end)
+	task.wait(LUCE)
+	if repetida then
+		m:Destroy()
+		Vfx.motas("FxCuadritos", CFrame.new(arriba), { n = 18, color = ORO, color2 = ORO_CLARO, tam = { 0.9, 0.8, 0.5 }, vida = { 0.6, 1 }, vel = { 8, 15 }, abre = 70, cae = 46, giro = { 0, 90 }, gira = { -220, 220 }, brillo = 1.3 })
+		sonido("recoger", arriba, 1.15)
+	else
+		Dibujo.durante(VUELA, function(f)
+			local r = if a then a:FindFirstChild("HumanoidRootPart") else nil
+			poner(arriba:Lerp(if r and r:IsA("BasePart") then r.Position else pos, f * f), f * f * 5 * vueltas)
+		end)
+		task.wait(VUELA)
+		local fin = base.Position
+		m:Destroy()
+		Vfx.halo(fin, 6, color, 0.35, 1.1)
+		Vfx.aro(fin, ARRIBA, 3.4, color, 0.4)
+		sonido("ascenso", fin, 1.25, 0.6)
+	end
+	base:Destroy()
 end
 
 -- ===== Moverse =====

@@ -288,6 +288,8 @@ El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco
 - Los exclusivos suben solos, junto con la mejor arma (o poder) que tengas ganada jugando. Su forma final se paga aparte y cuesta lo mismo que el camino entero de las demás.
 - Los números están en `Config.Reliquia.Evolucion`, `Botin.Rarezas` y `Botin.Tipos`; el tope y el nombre final de cada una, en `Habilidades`.
 
+**Cuando sale de un cofre se ve.** La reliquia sube del cofre, se queda de perfil frente a ti con la luz de su categoría por detrás y se va contigo; si ya la tenías, se deshace en monedas (`Efectos.tesoro`; lo revisa `pruebas/tesoro.luau`).
+
 ### Entre más alta, más fuerte y más difícil de abrir
 
 Cada arma y cada poder tiene su propio nivel (1 a 50) y **sólo sube si lo usas**: por la vida que quitas con él y por los enemigos o jugadores que vences usándolo. Si peleas con los dos, cada uno aprende según el daño que hizo. No se suben con monedas, ni por llevarlos puestos, ni con cofres, ni con tu nivel de jugador.

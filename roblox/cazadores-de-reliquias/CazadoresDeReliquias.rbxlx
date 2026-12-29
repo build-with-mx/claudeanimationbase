@@ -5139,6 +5139,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 	if ahora < listo or (cofre.tipo == "Elegido" and listo > 0) then
 		return -- vacío: se ve abierto y con lo que le falta
 	end
+	local salio: Jugadores.Salio? = nil -- la reliquia que traía
 	if cofre.tipo == "Elegido" then
 		p.cofres[cofre.id] = 1
 		j:SetAttribute("Cofre_" .. cofre.id, 1)
@@ -5149,7 +5150,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 				table.insert(poderes, id)
 			end
 		end
-		Jugadores.darObjeto(j, poderes[azar:NextInteger(1, #poderes)], 1, info.nombre)
+		salio = Jugadores.darObjeto(j, poderes[azar:NextInteger(1, #poderes)], 1, info.nombre)
 		Jugadores.darConsumible(j, "PocionVida", 3)
 		Jugadores.mision(j, "cofre")
 		Jugadores.revisarMision(j) -- quien llegó aquí sin haber hablado con el cazador
@@ -5157,7 +5158,7 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 		p.cofres[cofre.id] = ahora + info.espera
 		j:SetAttribute("Cofre_" .. cofre.id, ahora + info.espera)
 		Jugadores.ganarMonedas(j, info.monedas)
-		Jugadores.sortear(j, cofre.tipo, info.nombre)
+		salio = Jugadores.sortear(j, cofre.tipo, info.nombre)
 		Jugadores.darExp(j, info.exp)
 		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
 		if cofre.tipo == "Infernal" then
@@ -5170,7 +5171,9 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 		Jugadores.mision(j, "cofres")
 		Jugadores.hizo(j, "cofre")
 	end
-	Combate.efecto("cofre", cofre.parte.Position, { pos = cofre.parte.Position, tipo = cofre.tipo })
+	Combate.efecto("cofre", cofre.parte.Position, {
+		pos = cofre.parte.Position, tipo = cofre.tipo, quien = j.UserId, sale = if salio then salio.clave else nil, repetida = salio ~= nil and salio.repetida,
+	})
 end
 
 -- Se abren con sólo llegar: ni letrero ni botón que estorbe en el celular.
@@ -19570,16 +19573,23 @@ function Jugadores.ajustarPases(e: Estado)
 end
 
 -- Una reliquia nueva (o la misma en un paso más alto: la tuya sube y conserva nivel y ataques). Si ya la tenías igual o mejor, se vende.
-function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string)
+-- Devuelve qué salió y si ya la tenía, para la escena del cofre.
+export type Salio = { clave: string, repetida: boolean }
+function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen: string): Salio?
 	local e = estados[j]
 	if not e then
-		return
+		return nil
 	end
 	local p, f = e.partida, Habilidades.Familias[familia]
 	local repetida = rareza <= (p.reliquias[familia] or 0)
 	if repetida then
 		p.monedas += Botin.de(familia, rareza).venta
 	else
+		local lleva = 0
+		for _ in p.reliquias do
+			lleva += 1
+		end
+		warn(`[Testigo] reliquia {familia}|{rareza} de {origen}: nivel {p.nivel}, tenía {lleva}, antes {p.reliquias[familia] or 0}`)
 		p.reliquias[familia] = rareza
 		if p.poder == "" and f.tipo == "poder" then
 			p.poder = familia -- el primero se une solo
@@ -19590,7 +19600,8 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 	publicar(e)
 	mandarInventario(e)
 	-- Un exclusivo llega ya con la rareza de lo mejor que tienes: que la tarjeta diga esa.
-	Remotos.Botin:FireClient(j, Botin.clave(familia, if repetida then rareza else p.reliquias[familia] or rareza), repetida, origen)
+	local salio: Salio = { clave = Botin.clave(familia, if repetida then rareza else p.reliquias[familia] or rareza), repetida = repetida }
+	Remotos.Botin:FireClient(j, salio.clave, repetida, origen)
 	if (rareza >= 5 or f.origen == "escondida") and not repetida then
 		local suya = Botin.de(familia, rareza)
 		for _, otro in Players:GetPlayers() do
@@ -19599,6 +19610,7 @@ function Jugadores.darObjeto(j: Player, familia: string, rareza: number, origen:
 			end
 		end
 	end
+	return salio
 end
 
 -- Una pieza de equipo es suya. Si no lleva nada en ese lugar, se la pone.
@@ -19666,10 +19678,10 @@ function Jugadores.suerte(j: Player, merito: number?): number
 end
 
 -- Objeto al azar de una tabla de probabilidades (cofres y jefes).
-function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?)
+function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: number?): Salio?
 	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
 	local opciones = Botin.salen(rareza) -- primero la categoría; luego cuál, entre las que llegan a ella
-	Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
+	return Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end
 
 -- La runa de un jefe: la primera vez en I; repetida, la tuya sube un nivel (hasta V).
@@ -30037,7 +30049,11 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	cofre = function(d)
 		Cofres.revisar() -- si lo abriste tú, la tapa salta al mismo tiempo que el brillo
-		Efectos.cofre(d.pos, d.tipo)
+		Efectos.cofre(d.pos, d.tipo, d.sale ~= nil)
+		if d.sale then
+			local quien = Players:GetPlayerByUserId(d.quien)
+			Efectos.tesoro(d.pos, d.tipo, d.sale, d.repetida, if quien then quien.Character else nil, d.quien == yo.UserId)
+		end
 	end,
 }
 Remotos.Efecto.OnClientEvent:Connect(function(tipo: string, d: any)
@@ -30716,7 +30732,7 @@ type Cofre = {
 	id: string, tipo: string, base: CFrame, modelo: Model, tapa: { Pieza }, bisagra: Vector3, -- lo que gira al abrirse
 	tesoro: { BasePart }, luces: { BasePart }, finas: { BasePart }, -- se quitan cuando no hacen falta
 	brillos: { { p: BasePart, color: Color3 } }, flotan: { Flotante }, -- sólo en los propios
-	letra: TextLabel, reloj: GuiObject, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
+	letra: TextLabel, reloj: GuiObject, calla: number, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
 }
 type Donde = "caja" | "fina" | "tapa" | "tesoro" | "luz"
 type Pon = (donde: Donde, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
@@ -30880,7 +30896,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	m.Name = "CofreDibujado"
 	local c: Cofre = {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = {}, bisagra = BISAGRA, tesoro = {}, luces = {}, finas = {}, brillos = {}, flotan = {},
-		letra = nil :: any, reloj = nil :: any, lleno = true, listo = false, simple = false, propio = true,
+		letra = nil :: any, reloj = nil :: any, calla = 0, lleno = true, listo = false, simple = false, propio = true,
 	}
 	local alto, peana = 0, nil :: BasePart?
 	for _, original in plantilla:GetChildren() do
@@ -31050,7 +31066,7 @@ local function armar(id: string, tipo: string, base: CFrame): Cofre
 	local letra, reloj = vestir(m, tipo, rendija, peana, if tipo == "Elegido" then 6.4 else 4.8, pon)
 	return {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = tapa, bisagra = BISAGRA, tesoro = tesoro, luces = luces, finas = finas,
-		brillos = {}, flotan = {}, letra = letra, reloj = reloj, lleno = true, listo = false, simple = false, propio = false,
+		brillos = {}, flotan = {}, letra = letra, reloj = reloj, calla = 0, lleno = true, listo = false, simple = false, propio = false,
 	}
 end
 
@@ -31068,6 +31084,7 @@ end
 -- Se abre de golpe, rebota un poco, y las monedas vuelan hacia ti.
 local function abrir(c: Cofre)
 	c.lleno = false
+	c.calla = os.clock() + 2.6 -- primero lo que salió; luego, cuánto falta para que se llene
 	encender(c, false)
 	mostrar(c, c.luces, false)
 	mostrar(c, c.tesoro, true)
@@ -31172,7 +31189,8 @@ function Cofres.revisar()
 		if cerca then
 			local info = Config.Cofres[c.tipo]
 			c.letra.Text = if lleno then Idioma.di(info.nombre) elseif c.tipo == "Elegido" then "" else string.format("%d:%02d", resta // 60, resta % 60)
-			c.reloj.Visible = not lleno and c.tipo ~= "Elegido"
+			c.letra.Visible = os.clock() >= c.calla
+			c.reloj.Visible = not lleno and c.tipo ~= "Elegido" and c.letra.Visible
 			c.letra.TextColor3 = if lleno then ESTILOS[c.tipo].brillo else Color3.fromRGB(200, 200, 214)
 		end
 	end
@@ -35641,6 +35659,7 @@ local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Musica = require(script.Parent:WaitForChild("Musica"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
+local Modelos = require(script.Parent:WaitForChild("Modelos"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local azar, parte, animar, desvanecer = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.desvanecer
@@ -36047,14 +36066,15 @@ function Efectos.objeto(pos: Vector3, objeto: string, color: Color3)
 end
 
 local LUZ_COFRE = { Comun = Color3.fromRGB(255, 206, 110), Raro = Color3.fromRGB(96, 196, 255), Infernal = Color3.fromRGB(255, 88, 30), Elegido = Color3.fromRGB(255, 226, 130) }
-function Efectos.cofre(pos: Vector3, tipo: string)
+-- `trae`: viene saliendo una reliquia (Efectos.tesoro), y es ella la que brilla.
+function Efectos.cofre(pos: Vector3, tipo: string, trae: boolean)
 	local color = LUZ_COFRE[tipo]
 	local centro = pos + ARRIBA * 2
-	columna(pos, 1.8, 30, color, BLANCO, 1)
-	Vfx.estrella(centro, 8, color, 0.36)
-	Vfx.rayos(centro, 2, 8, color, 0.34)
 	tendido("FxAro", pos + ARRIBA * 0.3, 1, 8, 0.45, color, { brillo = 2 })
-	Vfx.chispas(centro, ARRIBA, 12, 52, 60, BLANCO, color)
+	if not trae then
+		Vfx.estrella(centro, 6, color, 0.36)
+		Vfx.chispas(centro, ARRIBA, 12, 52, 60, BLANCO, color)
+	end
 	Vfx.motas("FxBrillo", CFrame.new(centro), { n = 12, color = color, color2 = BLANCO, tam = { 1.3, 1, 0 }, vida = { 0.7, 1.2 }, vel = { 12, 26 }, abre = 50, cae = 30, gira = { -120, 120 }, brillo = 2.6, suma = 1 })
 	sonido("chasquido", pos, 0.7)
 	sonido("recoger", pos, 0.8)
@@ -36063,6 +36083,98 @@ function Efectos.cofre(pos: Vector3, tipo: string)
 	elseif tipo == "Elegido" then
 		sonido("angel", pos, 1.1, 0.7)
 	end
+end
+
+-- La reliquia que traía el cofre: se levanta de él dando una vuelta, se queda de perfil hacia tu cámara con la luz de su categoría por detrás y
+-- se va con quien lo abrió (`a`). La que ya tenía se deshace en monedas. Tu primer poder (el del cofre dorado) sale con su propio color.
+local LEJOS_TESORO = 90 -- studs: la de otro, más allá no se dibuja
+local LARGO = 8 -- studs: lo que mide la reliquia a la vista (bajo un techo, lo que quepa)
+-- A qué altura sobre el cofre hay techo (una gruta, un arco): hasta 14 studs.
+local function techo(pos: Vector3): number
+	local mapa = workspace:FindFirstChild("Mapa")
+	if not mapa then
+		return 14
+	end
+	local filtro = RaycastParams.new()
+	filtro.FilterType = Enum.RaycastFilterType.Include
+	filtro.FilterDescendantsInstances = { mapa }
+	local r = workspace:Raycast(pos + ARRIBA * 3, ARRIBA * 11, filtro)
+	return if r then r.Position.Y - pos.Y else 14
+end
+local ESPERA, SUBE, LUCE, VUELA = 0.18, 0.55, 1.15, 0.36 -- segundos: lo que tarda la tapa, en subir, a la vista y en irse
+function Efectos.tesoro(pos: Vector3, tipo: string, clave: string, repetida: boolean, a: Model?, propio: boolean)
+	local familia, rareza = Botin.leer(clave)
+	local cam = workspace.CurrentCamera
+	if not familia or not cam or (not propio and (cam.CFrame.Position - pos).Magnitude > LEJOS_TESORO) then
+		return
+	end
+	local primero = tipo == "Elegido"
+	local color = if primero then Habilidades.colores(familia) else Botin.de(familia, rareza).color
+	local vale = if primero then 4 else rareza -- entre mejor, más luz
+	local vueltas = if Dibujo.quieta() then 0 else 1 -- con «Reducir movimiento» sube sin girar
+	local velo = if propio then 0 else 0.4 -- la de otro no te tapa la vista
+	task.wait(ESPERA)
+	local hacia = (cam.CFrame.Position - pos) * V(1, 0, 1)
+	hacia = if hacia.Magnitude > 1 then hacia.Unit else V(0, 0, 1)
+	local cabe = techo(pos)
+	local largo = math.clamp(cabe - 2.2, 4, LARGO)
+	local boca, arriba = pos + ARRIBA * 1.2, pos + ARRIBA * math.min(6.8, cabe - largo * 0.45) + hacia * (3 + (LARGO - largo) * 0.4) -- entre el cofre y tú: por delante de su tapa y de las plantas
+	local base = parte(Enum.PartType.Block, Vector3.one * 0.2, CFrame.new(boca), BLANCO, NEON, 1)
+	local m = Modelos.reliquia(base, CFrame.identity, familia, rareza, 0)
+	m.Parent = base.Parent
+	local centro = Modelos.ajustar(m, largo)
+	local function poner(p: Vector3, giro: number) -- de perfil para quien mira, con la punta hacia arriba
+		local ve = cam.CFrame.LookVector
+		base.CFrame = CFrame.new(p) * CFrame.Angles(0, math.atan2(-ve.X, -ve.Z) + giro, 0) * CFrame.Angles(0, 0, math.rad(48)) * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(-centro)
+	end
+	local dura = SUBE + LUCE
+	local fondo = (10 + math.min(vale, 6) * 0.8) * largo / LARGO
+	local atras = CFrame.new(arriba - hacia * 0.7)
+	Vfx.motas("FxHalo", atras, { n = 1, color = color, tam = { fondo * 0.3, fondo, fondo * 0.94, fondo }, vida = { dura }, alfa = { 0.5 + velo, 0.05 + velo, 0.1 + velo, 1 }, brillo = 1.6, suma = 0.55, z = -0.3 })
+	Vfx.motas("FxRayos", atras, { n = 1, color = color, tam = { fondo * 0.4, fondo * 1.35, fondo * 1.3, fondo * 1.35 }, vida = { dura }, alfa = { 0.4 + velo, 0.15 + velo, 0.2 + velo, 1 }, giro = { 0, 360 }, gira = { 28 * vueltas, 28 * vueltas }, brillo = 1.8, suma = 0.6, z = -0.3 })
+	Vfx.motas("FxCuadritos", CFrame.new(arriba), { cada = 8 + vale * 3, dura = dura - 0.4, color = color, area = V(4, 3, 4), tam = { 0, 0.5, 0.4, 0 }, vida = { 0.6, 1 }, vel = { 1, 3 }, sube = 3, abre = 20, giro = { 0, 90 }, brillo = 1.3, suma = 0.5 })
+	local lampara = parte(BOLA, Vector3.one * 0.2, CFrame.new(arriba + hacia * 4.5 + ARRIBA * 1.5), BLANCO, NEON, 1)
+	local foco = Instance.new("PointLight") -- de tu lado: con la luz de atrás sola, se vería a contraluz
+	foco.Color, foco.Range, foco.Brightness, foco.Shadows = BLANCO:Lerp(color, 0.25), 12, 2.4, false
+	foco.Parent = lampara
+	Debris:AddItem(lampara, dura + VUELA)
+	tendido("FxOndas", pos - ARRIBA * 0.6, 2, 5 + vale * 0.4, dura, color, { entra = 0.25, gira = 1.5, brillo = 1.4, alfa = { 0, 0.15, 0.25, 1 } })
+	sonido("encanto", pos, 0.85 + vale * 0.05, 0.8)
+	if vale >= 4 then
+		task.delay(SUBE * 0.8, function() -- al llegar arriba, un golpe de luz
+			Vfx.estrella(arriba, 5 + vale * 0.5, color, 0.3)
+			Vfx.aro(arriba, cam.CFrame.LookVector, 4 + vale * 0.3, color, 0.45)
+		end)
+		if not primero then -- el dorado ya trae su coro
+			sonido("angel", pos, 1.05, 0.7)
+		end
+	end
+	Dibujo.durante(SUBE, function(f)
+		local x = f - 1
+		poner(boca:Lerp(arriba, 1 + 2.2 * x ^ 3 + 1.2 * x ^ 2), (1 - f) ^ 2 * 7 * vueltas) -- se pasa un poco y se asienta
+	end)
+	task.wait(SUBE)
+	Dibujo.durante(LUCE, function(f)
+		poner(arriba + ARRIBA * math.sin(f * math.pi * 2) * 0.2 * vueltas, math.sin(f * math.pi * 2) * 0.35 * vueltas)
+	end)
+	task.wait(LUCE)
+	if repetida then
+		m:Destroy()
+		Vfx.motas("FxCuadritos", CFrame.new(arriba), { n = 18, color = ORO, color2 = ORO_CLARO, tam = { 0.9, 0.8, 0.5 }, vida = { 0.6, 1 }, vel = { 8, 15 }, abre = 70, cae = 46, giro = { 0, 90 }, gira = { -220, 220 }, brillo = 1.3 })
+		sonido("recoger", arriba, 1.15)
+	else
+		Dibujo.durante(VUELA, function(f)
+			local r = if a then a:FindFirstChild("HumanoidRootPart") else nil
+			poner(arriba:Lerp(if r and r:IsA("BasePart") then r.Position else pos, f * f), f * f * 5 * vueltas)
+		end)
+		task.wait(VUELA)
+		local fin = base.Position
+		m:Destroy()
+		Vfx.halo(fin, 6, color, 0.35, 1.1)
+		Vfx.aro(fin, ARRIBA, 3.4, color, 0.4)
+		sonido("ascenso", fin, 1.25, 0.6)
+	end
+	base:Destroy()
 end
 
 -- ===== Moverse =====
@@ -39954,7 +40066,7 @@ local Ingles: { [string]: string } = {
 	["REFUGIO"] = "REFUGE",
 	["ZONA ROJA"] = "RED ZONE",
 	["ZONA SEGURA"] = "SAFE ZONE",
-	["SEGURA"] = "SAFE",
+	["SEGURA"] = "100%",
 	["COFRE COMÚN"] = "COMMON CHEST",
 	["CAZADORES"] = "HUNTERS",
 	-- La hoja de pruebas (sólo la ve quien hizo el juego)
@@ -60643,13 +60755,13 @@ end
 
 -- De dónde sale una reliquia que no tienes.
 function Datos.deDonde(familia: string): string
-	for _, tipo in Config.OrdenJefes do
+	local origen = Habilidades.Familias[familia].origen
+	for _, tipo in if origen == "jefe" then Config.OrdenJefes else {} do
 		local jefe = Config.Enemigos[tipo].jefe
 		if jefe and jefe.poder == familia then
 			return `Sólo lo suelta: {Config.Enemigos[tipo].nombre}`
 		end
 	end
-	local origen = Habilidades.Familias[familia].origen
 	return if origen == "pase" then "Exclusivo: está en la Tienda" elseif origen == "escondida" then "Arma escondida: mira Mapa → Secretos" else "Sale en cofres y jefes"
 end
 
@@ -66099,6 +66211,36 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 		luzEnPunta(punta, if despierta >= 1 then c1 else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)
 	end
 	return m, satelites
+end
+
+-- Agranda (o achica) un modelo soldado a su base hasta que su lado más largo mida `largo`. Devuelve su centro, visto desde ella: para que
+-- gire sobre sí mismo.
+function Modelos.ajustar(m: Model, largo: number): Vector3
+	local desde, hasta = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, p in m:GetDescendants() do
+		local w = if p:IsA("BasePart") then p:FindFirstChildOfClass("Weld") else nil
+		if p:IsA("BasePart") and w and p.Transparency < 0.9 then
+			local cf, medio = w.C0 * w.C1:Inverse(), p.Size / 2
+			local x, y, z = cf.RightVector * medio.X, cf.UpVector * medio.Y, cf.LookVector * medio.Z
+			for i, eje in { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis } do
+				local va = cf.Position:Dot(eje)
+				local lado = math.abs(x:Dot(eje)) + math.abs(y:Dot(eje)) + math.abs(z:Dot(eje))
+				desde[i], hasta[i] = math.min(desde[i], va - lado), math.max(hasta[i], va + lado)
+			end
+		end
+	end
+	if hasta[1] <= desde[1] then
+		return Vector3.zero
+	end
+	local k = largo / math.max(hasta[1] - desde[1], hasta[2] - desde[2], hasta[3] - desde[3])
+	for _, p in m:GetDescendants() do
+		local w = if p:IsA("BasePart") then p:FindFirstChildOfClass("Weld") else nil
+		if p:IsA("BasePart") and w then
+			p.Size *= k
+			w.C0 = CFrame.new(w.C0.Position * k) * w.C0.Rotation
+		end
+	end
+	return Vector3.new(desde[1] + hasta[1], desde[2] + hasta[2], desde[3] + hasta[3]) / 2 * k
 end
 
 local AGARRE = P(0, -0.15, 0)

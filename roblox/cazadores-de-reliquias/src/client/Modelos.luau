@@ -602,6 +602,36 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 	return m, satelites
 end
 
+-- Agranda (o achica) un modelo soldado a su base hasta que su lado más largo mida `largo`. Devuelve su centro, visto desde ella: para que
+-- gire sobre sí mismo.
+function Modelos.ajustar(m: Model, largo: number): Vector3
+	local desde, hasta = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, p in m:GetDescendants() do
+		local w = if p:IsA("BasePart") then p:FindFirstChildOfClass("Weld") else nil
+		if p:IsA("BasePart") and w and p.Transparency < 0.9 then
+			local cf, medio = w.C0 * w.C1:Inverse(), p.Size / 2
+			local x, y, z = cf.RightVector * medio.X, cf.UpVector * medio.Y, cf.LookVector * medio.Z
+			for i, eje in { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis } do
+				local va = cf.Position:Dot(eje)
+				local lado = math.abs(x:Dot(eje)) + math.abs(y:Dot(eje)) + math.abs(z:Dot(eje))
+				desde[i], hasta[i] = math.min(desde[i], va - lado), math.max(hasta[i], va + lado)
+			end
+		end
+	end
+	if hasta[1] <= desde[1] then
+		return Vector3.zero
+	end
+	local k = largo / math.max(hasta[1] - desde[1], hasta[2] - desde[2], hasta[3] - desde[3])
+	for _, p in m:GetDescendants() do
+		local w = if p:IsA("BasePart") then p:FindFirstChildOfClass("Weld") else nil
+		if p:IsA("BasePart") and w then
+			p.Size *= k
+			w.C0 = CFrame.new(w.C0.Position * k) * w.C0.Rotation
+		end
+	end
+	return Vector3.new(desde[1] + hasta[1], desde[2] + hasta[2], desde[3] + hasta[3]) / 2 * k
+end
+
 local AGARRE = P(0, -0.15, 0)
 -- Lo que se lleva en la mano derecha: "Espada|3" (reliquia) o "PocionVida" (objeto). `palma` = la izquierda, donde flota un poder.
 function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma: BasePart?): (Model?, { Satelite })

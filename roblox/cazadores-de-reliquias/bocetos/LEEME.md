@@ -1,10 +1,22 @@
-# Bocetos: mapa más grande y jefes nuevos
+# Bocetos: zonas nuevas, mapa más grande y jefes
 
 **Nada de esta carpeta entra en el juego** (`default.project.json` sólo empaqueta `src/`). Son dibujos para decidir; se construye lo que se elija.
 
 ## Falta decidir
 
-El mapa: **A** (por secciones; es la recomendación) o **B** (un solo mapa más grande). Los nueve jefes ya están decididos y esculpidos en pixel art; así quedarían en el A:
+**Cuál zona nueva se hace primero.** Cada una tendría su tema y enemigos para los niveles 20 a 45 (hoy los campamentos llegan al 17):
+
+| 1 · Desierto | 2 · Nieve |
+|---|---|
+| ![El esqueleto de un gigante al atardecer](zonas/desierto.png) | ![Un coloso dormido dentro del glaciar](zonas/nieve.png) |
+
+| 3 · Volcán | 4 · Mar |
+|---|---|
+| ![Un templo al pie del volcán, con la lava saliendo por su puerta](zonas/volcan.png) | ![Una tortuga con una isla en el lomo](zonas/mar.png) |
+
+Son postales, no el juego. Las pintan `zonas/{desierto,nieve,volcan,mar}.py` con `zonas/motor.py` (cubitos, sol y niebla, terminado en pixel art de 480 × 270) y `zonas/cazador2d.py` (los dibujitos a mano): se corren dentro de la carpeta, con `numpy` y `pillow`.
+
+**El mapa:** **A** (por secciones; es la recomendación) o **B** (un solo mapa más grande). Los nueve jefes ya están decididos y esculpidos en pixel art; así quedarían en el A:
 
 ![Opción A con los nueve jefes](mapas/mapa-opcion-A-jefes.jpg)
 
@@ -44,7 +56,7 @@ Por si se quieren más: Rey del Invierno (nieve) y una serpiente emplumada de ja
 
 - `jefes/<jefe>.luau` construye el lugar y el cuerpo quieto del jefe con las herramientas de `src/server/Obra.luau` (unas 250 piezas cada uno, la mitad del jefe). En una **copia** del juego se guarda como `src/server/Idea.luau`, con `jefes/_escena.luau` como `pruebas/vistas/idea.luau`, y se corre `simular.py <copia> idea --vista`. `jefes/_tarjetas.py` les pone los letreros.
 - `mapas/`: `geo.py` tiene las medidas de las dos opciones; `Opcion.luau` arma el mundo, `pinta.py` lo dibuja desde arriba, `letras.py` le pone los nombres y `numeros.py` cuenta piezas y segundos.
-- Los guiones de Python apuntan a la carpeta temporal donde se hicieron: antes de usarlos hay que cambiar la ruta `S`.
+- Los guiones de Python de `jefes/` y `mapas/` apuntan a la carpeta temporal donde se hicieron: antes de usarlos hay que cambiar la ruta `S`.
 - Pendientes ya vistos: la punta de la manecilla baja del Guardián del Tiempo queda a unos 7 studs y un salto normal no la libra (hay que bajarla).
 
 ## Los nueve jefes

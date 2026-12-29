@@ -45,7 +45,7 @@ type Cofre = {
 	id: string, tipo: string, base: CFrame, modelo: Model, tapa: { Pieza }, bisagra: Vector3, -- lo que gira al abrirse
 	tesoro: { BasePart }, luces: { BasePart }, finas: { BasePart }, -- se quitan cuando no hacen falta
 	brillos: { { p: BasePart, color: Color3 } }, flotan: { Flotante }, -- sólo en los propios
-	letra: TextLabel, reloj: GuiObject, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
+	letra: TextLabel, reloj: GuiObject, calla: number, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
 }
 type Donde = "caja" | "fina" | "tapa" | "tesoro" | "luz"
 type Pon = (donde: Donde, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
@@ -209,7 +209,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	m.Name = "CofreDibujado"
 	local c: Cofre = {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = {}, bisagra = BISAGRA, tesoro = {}, luces = {}, finas = {}, brillos = {}, flotan = {},
-		letra = nil :: any, reloj = nil :: any, lleno = true, listo = false, simple = false, propio = true,
+		letra = nil :: any, reloj = nil :: any, calla = 0, lleno = true, listo = false, simple = false, propio = true,
 	}
 	local alto, peana = 0, nil :: BasePart?
 	for _, original in plantilla:GetChildren() do
@@ -379,7 +379,7 @@ local function armar(id: string, tipo: string, base: CFrame): Cofre
 	local letra, reloj = vestir(m, tipo, rendija, peana, if tipo == "Elegido" then 6.4 else 4.8, pon)
 	return {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = tapa, bisagra = BISAGRA, tesoro = tesoro, luces = luces, finas = finas,
-		brillos = {}, flotan = {}, letra = letra, reloj = reloj, lleno = true, listo = false, simple = false, propio = false,
+		brillos = {}, flotan = {}, letra = letra, reloj = reloj, calla = 0, lleno = true, listo = false, simple = false, propio = false,
 	}
 end
 
@@ -397,6 +397,7 @@ end
 -- Se abre de golpe, rebota un poco, y las monedas vuelan hacia ti.
 local function abrir(c: Cofre)
 	c.lleno = false
+	c.calla = os.clock() + 2.6 -- primero lo que salió; luego, cuánto falta para que se llene
 	encender(c, false)
 	mostrar(c, c.luces, false)
 	mostrar(c, c.tesoro, true)
@@ -501,7 +502,8 @@ function Cofres.revisar()
 		if cerca then
 			local info = Config.Cofres[c.tipo]
 			c.letra.Text = if lleno then Idioma.di(info.nombre) elseif c.tipo == "Elegido" then "" else string.format("%d:%02d", resta // 60, resta % 60)
-			c.reloj.Visible = not lleno and c.tipo ~= "Elegido"
+			c.letra.Visible = os.clock() >= c.calla
+			c.reloj.Visible = not lleno and c.tipo ~= "Elegido" and c.letra.Visible
 			c.letra.TextColor3 = if lleno then ESTILOS[c.tipo].brillo else Color3.fromRGB(200, 200, 214)
 		end
 	end
