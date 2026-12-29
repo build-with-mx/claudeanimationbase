@@ -115,6 +115,8 @@ local azar = Random.new(77)
 -- encimados, el oro del Faraón sobre la chatarra del Autómata. `repetidas`: los nombres que traen dos juegos distintos (debe estar vacía).
 local APODO: { [string]: { [string]: string } } = { Fundicion = { MontonA = "ChatarraA", MontonB = "ChatarraB" } }
 Paisaje.repetidas = {} :: { string }
+-- Lo que alguien quiso poner antes de que llegara: se queda sin ello para siempre (debe estar vacía; ver `con` en TRAJES).
+Paisaje.faltaron = {} :: { [string]: boolean }
 
 local function alistar(kit: Model)
 	local apodos = APODO[kit.Name] or {}
@@ -196,6 +198,9 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 	local puestas = {}
 	local lugar = lugarDe(cf.Position)
 	local donde = if lugar then apartes[lugar].f else carpeta
+	if not piezas[nombre] then
+		Paisaje.faltaron[nombre] = true
+	end
 	for _, x in piezas[nombre] or {} do
 		if not x.vista then
 			x.vista = true
@@ -427,8 +432,9 @@ end
 
 -- `suyas`: ahí deja las piezas que se tengan que mover o cambiar de color con su jefe (ver `animar`).
 type Hacer = (cf: CFrame, mas: Vector3, luz: Color3?, suerte: Random, suyas: { BasePart }) -> ()
--- `con`: una pieza que tiene que haber llegado. Lo que no está aquí se cubre con la pieza de su mismo nombre.
-local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
+-- `con`: una pieza que tiene que haber llegado; `y`: otra, si lleva las de dos modelos (cada uno llega cuando puede). Lo que no está aquí se
+-- cubre con la pieza de su mismo nombre.
+local TRAJES: { [string]: { con: string, y: string?, hacer: Hacer } } = {
 	-- mas: alto del fuste, si está entera, y hacia dónde cayó el pedazo
 	Columna = { con = "Fuste", hacer = function(cf, mas, luz, suerte)
 		local entera = mas.Y == 1
@@ -535,10 +541,10 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 		end
 	end },
 	-- mas: qué número de sello es
-	PedestalSello = { con = "Pedestal", hacer = function(cf, mas, _, _, _)
+	PedestalSello = { con = "Pedestal", y = "EmblemaPiedra", hacer = function(cf, mas, _, _, _)
 		Sellos.pedestal(poner, cf, mas.X)
 	end },
-	EmblemaEstela = { con = "Pedestal", hacer = function(cf, mas, _, _, _)
+	EmblemaEstela = { con = "EmblemaPiedra", hacer = function(cf, mas, _, _, _)
 		Sellos.estela(poner, cf, mas.X)
 	end },
 	DiscoSellos = { con = "DiscoSellos", hacer = function(cf, _, _, _, _)
@@ -546,7 +552,7 @@ local TRAJES: { [string]: { con: string, hacer: Hacer } } = {
 	end },
 }
 for que, t in Salas.trajes(poner) do
-	TRAJES[que] = t
+	TRAJES[que] = { con = t.con, hacer = t.hacer }
 end
 
 -- ===== Lo que se cubre =====
@@ -921,7 +927,8 @@ local function vestir()
 	local quedan: { Guia } = {}
 	for _, g in guias do
 		local traje, lugar = TRAJES[g.que], lugarDe(g.cf.Position)
-		if not piezas[if traje then traje.con else g.que] or lugar and not apartes[lugar].pedido then
+		local falta = not piezas[if traje then traje.con else g.que] or traje and traje.y and not piezas[traje.y]
+		if falta or lugar and not apartes[lugar].pedido then
 			table.insert(quedan, g)
 			continue
 		end
@@ -961,8 +968,15 @@ local function vestir()
 	end
 	guias = quedan
 end
+-- Zonas del mapa con su propio cielo: en las pantallas táctiles no se baja hasta que vas llegando (ver Cine).
+local CON_CIELO, AL_LLEGAR = { Config.Orilla, Config.Templo, Config.Tumba, Config.Campo }, 25
 -- Cuelga lo que vas a ver y guarda lo que dejaste atrás.
 local function acercarse(p: Vector3)
+	for _, z in CON_CIELO do
+		if math.max(z.x0 - p.X, p.X - z.x1, z.z0 - p.Z, p.Z - z.z1) < AL_LLEGAR then
+			task.spawn(Cine.traer, z.clima)
+		end
+	end
 	for nombre, a in apartes do
 		local cerca = Config.dentro(a.zona, p)
 		for _, e in a.entradas do -- (la plaza del último sólo para quien ya tenga sus ocho sellos: su puerta está junto al refugio)
@@ -1474,7 +1488,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio" } do
+		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

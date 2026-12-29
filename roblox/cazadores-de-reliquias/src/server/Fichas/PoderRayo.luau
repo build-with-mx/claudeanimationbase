@@ -1,7 +1,8 @@
--- Armado de PoderRayo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo f6ad4e6133029801.
+-- Armado de PoderRayo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo af3802f2ba2430c3.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 31.506,
+	pesa = 0.1,
 	piezas = {
 		{ n = "RayoA", de = "RayoA", centro = V(-0.75, 15.5, 0.25), junta = "RayoA", padre = "", pivote = V(0, 0, 0), luz = C("#FEFEFF") },
 		{ n = "RayoA_luz", de = "RayoA", centro = V(-0.75, 15.5, 0.25), luz = C("#7F7F80") },

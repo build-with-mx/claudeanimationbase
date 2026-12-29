@@ -638,8 +638,12 @@ function derrumbar(c: Cuerpo, como: unknown)
 		Visuales.poseEnemigo(c, os.clock(), 0, partes, cfs)
 		workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
-	for _, h in c.huesos do
-		h.p.LocalTransparencyModifier = 0 -- su final se ve completo
+	local piezas: { BasePart } = {}
+	for i, h in c.huesos do
+		piezas[i] = h.p
+		if c.jefe or Config.Enemigos[c.tipo].jefe then
+			h.p.LocalTransparencyModifier = 0 -- su final se ve completo
+		end
 	end
 	local familia, mas = string.match(if type(como) == "string" then como else "", "^(%a+)(%+?)$")
 	local con = if familia and Habilidades.Familias[familia] then familia else "Espada"
@@ -652,6 +656,7 @@ function derrumbar(c: Cuerpo, como: unknown)
 	elseif Config.Enemigos[c.tipo].jefe then
 		task.spawn(finalDeJefe, c, con, rework)
 	else
+		Dibujo.restos(c.modelo, piezas)
 		romper(c, con, rework)
 	end
 end
@@ -1121,6 +1126,9 @@ end
 -- enfrente (su escudo, una pata). Ésas se aclaran solas.
 local PEGADA = 7
 local MIEMBRO = Vector3.one * 0.4
+-- Un enemigo chico te rodea y se te mete por la espalda, junto a la cámara: ahí su pecho solo llenaba la pantalla. Se quita entero mientras
+-- esté pegado a ella; y su arma, por su cuenta, que le alcanza la cámara desde más lejos.
+local CHICO, ARMA, FILO = 14, 2, 4 -- desde dónde se le mira, de qué medio largo ya es su arma y a cuánto de su filo se empieza a quitar
 local function cruza(l: Vector3, va: Vector3, m: Vector3): boolean -- todo visto desde la pieza: el ojo, lo que falta hasta ti y su medio tamaño
 	local a, b = (-m - l) / va, (m - l) / va
 	local entra = math.max(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
@@ -1128,11 +1136,24 @@ local function cruza(l: Vector3, va: Vector3, m: Vector3): boolean -- todo visto
 end
 local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: boolean, tu: Vector3?)
 	local meta = if si then 0.8 else 0
-	if c.claro == meta and not (toca and c.jefe) then
-		return
+	local junto = false
+	if c.jefe then
+		if c.claro == meta and not toca then
+			return
+		end
+	else
+		local info, centro = Config.Enemigos[c.tipo], c.cf.Position
+		junto = (centro - ojo).Magnitude < CHICO
+		if junto then
+			meta = math.max(meta, Dibujo.pegado(ojo, centro, info.radio * 0.8, info.altura / 2, 7))
+		end
+		if c.claro == meta and c.mas == meta and not (toca and junto) then
+			return
+		end
 	end
+	local va0 = c.claro
 	c.claro += (meta - c.claro) * (1 - math.exp(-14 * dt))
-	if math.abs(meta - c.claro) < 0.02 then
+	if math.abs(meta - c.claro) < 0.02 or meta > 0.9 and meta - va0 > 0.5 then
 		c.claro = meta
 	end
 	local mas = c.claro
@@ -1148,6 +1169,14 @@ local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: b
 			f = if math.abs(f - era) < 0.05 then f else era + (f - era) * 0.45 -- (se mira uno de cada tres cuadros)
 			h.cruza = f
 			claro = math.max(claro, f)
+		elseif junto then
+			local m = p.Size / 2
+			if math.max(m.X, m.Y, m.Z) > ARMA then
+				local l = p.CFrame:PointToObjectSpace(ojo)
+				local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
+				local filo = Dibujo.cerca(FILO)
+				claro = math.max(claro, math.clamp((filo - separa) / (filo - 1), 0, 1))
+			end
 		end
 		mas = math.max(mas, claro)
 		if p.LocalTransparencyModifier ~= claro then

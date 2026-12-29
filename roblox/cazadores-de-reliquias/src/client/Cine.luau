@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
 local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
@@ -137,13 +138,16 @@ local function bajar(s: Sky)
 	end)
 	traidos[s] = true
 end
+local encargados: { [string]: boolean } = {}
 function Cine.traer(clima: string)
-	local s = cieloDe(Config.Climas[clima])
+	local s = not encargados[clima] and cieloDe(Config.Climas[clima])
 	if s and not traidos[s] then
+		encargados[clima] = true
 		bajar(s)
 	end
 end
--- Los del mapa se piden al último, de uno en uno. Los de lugares apartados, hasta que te acercas a su entrada (Paisaje).
+-- Los del mapa se piden al último, de uno en uno. Los de lugares apartados, hasta que te acercas a su entrada (Paisaje); en las pantallas táctiles,
+-- que son las que tienen poca memoria, también los de las zonas del mapa: cada cielo son seis dibujos grandes.
 local function traerLosDelMapa()
 	local aparte = {}
 	for _, z in Config.Aparte do
@@ -151,7 +155,7 @@ local function traerLosDelMapa()
 		aparte[Config.Climas[z.clima].furia or ""] = true
 	end
 	for nombre in Config.Climas do
-		if not aparte[nombre] then
+		if not aparte[nombre] and (nombre == Config.Pueblo.clima or not UserInputService.TouchEnabled) then
 			Encargos.pide(Encargos.LEJOS, function()
 				Cine.traer(nombre)
 			end)
@@ -168,10 +172,11 @@ local function colgar(s: Sky)
 end
 
 function Cine.clima(c: Config.Clima, t: number)
-	local s = cieloDe(c)
-	local cambia = s ~= nil and s ~= puesto
-	puesto = s or puesto
-	if s and t == 0 then
+	local s, antes = cieloDe(c), puesto
+	local cambia = s ~= nil and s ~= antes
+	puesto = s or antes
+	local espera = s ~= nil and cambia and antes ~= nil and not traidos[s] -- todavía no baja: sigue el de antes, que es mejor que uno negro
+	if s and t == 0 and not espera then
 		colgar(s)
 	end
 	normal, normalAire = luzDe(c), aireDe(c)
@@ -187,7 +192,7 @@ function Cine.clima(c: Config.Clima, t: number)
 		task.delay(0.25, function()
 			if s and puesto == s then
 				colgar(s)
-				animar(tono, t, { TintColor = c.tinte })
+				animar(tono, math.max(t, 0.5), { TintColor = c.tinte })
 			end
 		end)
 	end
@@ -196,7 +201,7 @@ function Cine.clima(c: Config.Clima, t: number)
 		return
 	end
 	animar(tono, t, { TintColor = c.tinte })
-	if s and cambia and t > 0 then -- todavía no baja: sigue el de antes, que es mejor que uno negro
+	if s and espera then
 		task.spawn(function()
 			bajar(s)
 			if puesto == s then

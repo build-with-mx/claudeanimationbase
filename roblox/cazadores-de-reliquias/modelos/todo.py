@@ -3,8 +3,9 @@
     python todo.py                      # todo (unos 5 minutos)
     python todo.py nido fenix           # sólo ésos (el nombre de su archivo)
 
-Cada .py de esta carpeta esculpe lo suyo en `sal/`; aquí se corren varios a la vez y su resultado se copia a
-`.herramientas/mallas` y `.herramientas/imagenes`, de donde lo toman el simulador y `herramientas/modelos.py`, `imagenes.py` y `texturas.py`.
+Cada .py de esta carpeta esculpe lo suyo en `sal/`; aquí se corren varios a la vez. Los modelos se guardan enteros en `.herramientas/mallas/enteras`,
+se les adelgaza la textura (ver `adelgaza.py`) y quedan en `.herramientas/mallas`; las imágenes, en `.herramientas/imagenes`. De ahí los toman el
+simulador y `herramientas/modelos.py`, `imagenes.py` y `texturas.py`.
 """
 import re
 import shutil
@@ -13,12 +14,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import adelgaza
 import laminas
 
 AQUI = Path(__file__).resolve().parent
 HERRAMIENTAS = AQUI.parents[2] / ".herramientas"
 CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", "brujo"]
-VECINOS = ["herrera", "mercader", "guardiana", "maestra", "cartografo", "hortelana", "abuelo"]
+VECINOS = ["herrera", "mercader", "guardiana", "maestra", "cartografo", "hortelana", "abuelo", "cazador"]
 JEFES = ["guardian", "alba", "faraon", "automata", "guerra", "fenix", "leviatan", "dragon", "dios"]
 KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "atrio", "selva", "hitos", "rio", "aldea", "batalla", "gigantes", "templo_guardian", "tumba", "fortaleza", "suelos", "alborada", "armas"]
 PODERES = ["hielo", "golpe", "formas_a", "formas_b", "formas_c", "poder_mar", "poder_jade", "poder_divino", "escombros"]
@@ -42,12 +44,16 @@ def main() -> None:
             for nombre, bien, texto in grupo.map(correr, tanda):
                 mal += not bien
                 print(("bien  " if bien else "MAL   ") + nombre + ("" if bien else "\n" + texto), flush=True)
-    for carpeta in ("mallas", "imagenes", "baldosas"):
+    enteras = HERRAMIENTAS / "mallas/enteras"
+    for carpeta in ("mallas/enteras", "imagenes", "baldosas"):
         (HERRAMIENTAS / carpeta).mkdir(parents=True, exist_ok=True)
-    for glb in (AQUI / "sal").glob("*.glb"):
-        if "_" not in glb.stem and "Losa" not in glb.stem:  # sin respaldos ni muestras de piso
-            shutil.copy(glb, HERRAMIENTAS / "mallas")
-            shutil.copy(glb.with_suffix(".json"), HERRAMIENTAS / "mallas")
+    hechos = [glb for glb in (AQUI / "sal").glob("*.glb") if "_" not in glb.stem and "Losa" not in glb.stem]  # sin respaldos ni muestras de piso
+    for glb in hechos:
+        shutil.copy(glb, enteras)
+        shutil.copy(glb.with_suffix(".json"), enteras)
+    if hechos:
+        tipos = {glb.stem for glb in hechos}
+        adelgaza.adelgazar(enteras, HERRAMIENTAS / "mallas", tipos | ({"Puertas"} if tipos & set(adelgaza.PUERTAS) else set()))
     for imagen in (AQUI / "imagenes").glob("*.png"):
         if imagen.stem != "Iconos" and not re.search("_hoja|_panorama|_vista", imagen.stem):  # ésas son para mirarlas
             shutil.copy(imagen, HERRAMIENTAS / "imagenes")

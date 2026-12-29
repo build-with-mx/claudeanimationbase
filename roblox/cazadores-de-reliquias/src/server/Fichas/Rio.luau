@@ -2,6 +2,7 @@
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 33.2,
+	pesa = 5.3,
 	piezas = {
 		{ n = "Rio1", de = "Rio1", centro = V(0, -0.25, 0), junta = "Rio1", padre = "", pivote = V(0, 0, 0), tono = C("#5CA4A4") },
 		{ n = "Rio2", de = "Rio2", centro = V(0, -0.25, 0), junta = "Rio2", padre = "", pivote = V(0, 0, 0), tono = C("#58A2A3") },

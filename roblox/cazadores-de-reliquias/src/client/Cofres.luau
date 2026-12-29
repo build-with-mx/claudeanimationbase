@@ -46,6 +46,7 @@ type Cofre = {
 	tesoro: { BasePart }, luces: { BasePart }, finas: { BasePart }, -- se quitan cuando no hacen falta
 	brillos: { { p: BasePart, color: Color3 } }, flotan: { Flotante }, -- sólo en los propios
 	letra: TextLabel, reloj: GuiObject, calla: number, lleno: boolean, listo: boolean, simple: boolean, propio: boolean,
+	partes: { BasePart }, velo: number, -- todas sus piezas, y qué tan quitado va porque la cámara lo tiene pegado
 }
 type Donde = "caja" | "fina" | "tapa" | "tesoro" | "luz"
 type Pon = (donde: Donde, pos: Vector3, tam: Vector3, color: Color3, material: Enum.Material?, giro: CFrame?, forma: Enum.PartType?) -> Part
@@ -157,6 +158,16 @@ local function mostrar(c: Cofre, piezas: { BasePart }, si: boolean)
 	end
 end
 
+local function todas(m: Model): { BasePart }
+	local r: { BasePart } = {}
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(r, p)
+		end
+	end
+	return r
+end
+
 -- Lo que tienen todos: la luz que dice «está lleno» y su letrero. `alto`: hasta dónde llega el cofre.
 local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart, alto: number, pon: Pon): (TextLabel, GuiObject)
 	local e = ESTILOS[tipo]
@@ -209,7 +220,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	m.Name = "CofreDibujado"
 	local c: Cofre = {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = {}, bisagra = BISAGRA, tesoro = {}, luces = {}, finas = {}, brillos = {}, flotan = {},
-		letra = nil :: any, reloj = nil :: any, calla = 0, lleno = true, listo = false, simple = false, propio = true,
+		letra = nil :: any, reloj = nil :: any, calla = 0, lleno = true, listo = false, simple = false, propio = true, partes = {}, velo = 0,
 	}
 	local alto, peana = 0, nil :: BasePart?
 	for _, original in plantilla:GetChildren() do
@@ -255,6 +266,7 @@ local function armarPropio(id: string, tipo: string, base: CFrame, plantilla: Mo
 	-- la luz del tesoro se escapa por la rendija de la tapa
 	local rendija = pon("luz", V(0, c.bisagra.Y, 0), V(ANCHO - 0.7, 0.08, FONDO - 0.5), e.brillo)
 	c.letra, c.reloj = vestir(m, tipo, rendija, peana or rendija, alto, pon)
+	c.partes = todas(m)
 	return c
 end
 
@@ -380,6 +392,7 @@ local function armar(id: string, tipo: string, base: CFrame): Cofre
 	return {
 		id = id, tipo = tipo, base = base, modelo = m, tapa = tapa, bisagra = BISAGRA, tesoro = tesoro, luces = luces, finas = finas,
 		brillos = {}, flotan = {}, letra = letra, reloj = reloj, calla = 0, lleno = true, listo = false, simple = false, propio = false,
+		partes = todas(m), velo = 0,
 	}
 end
 
@@ -509,11 +522,21 @@ function Cofres.revisar()
 	end
 end
 
--- Los adornos sueltos giran despacio y suben y bajan, sólo cerca de ti.
+-- Los adornos sueltos giran despacio y suben y bajan, sólo cerca de ti. Y al darle la espalda a un cofre la cámara pasa por encima: mientras
+-- lo tenga pegado, se quita.
 local reloj = 0
+local MEDIO_ANCHO, MEDIO_ALTO = 3.4, 2.6
 RunService.Heartbeat:Connect(function(dt)
 	reloj += dt
+	local cam = workspace.CurrentCamera
+	local ojo = if cam then cam.CFrame.Position else nil
 	for _, c in todos do
+		if c.modelo.Parent and ojo and ojo == ojo then -- (una posición imposible no es igual ni a sí misma)
+			local meta = Dibujo.pegado(ojo, c.base.Position + V(0, MEDIO_ALTO, 0), MEDIO_ANCHO, MEDIO_ALTO, 9)
+			if c.velo ~= meta then
+				c.velo = Dibujo.quitar(c.partes, c.velo, meta, dt)
+			end
+		end
 		if c.modelo.Parent and not c.simple then
 			for _, x in c.flotan do
 				local centro = CFrame.new(x.pivote + V(0, math.sin(reloj * 1.7 + x.fase) * x.sube, 0))

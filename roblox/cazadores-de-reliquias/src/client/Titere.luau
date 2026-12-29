@@ -304,10 +304,14 @@ function Titere.paso(t: Titere, suelo: CFrame, velocidad: number, dt: number, pa
 	local mezcla = if t.dura > 0 then math.clamp((t.reloj - t.cambio) / t.dura, 0, 1) else 1
 	mezcla = mezcla * mezcla * (3 - 2 * mezcla)
 
-	-- golpe recibido e inclinación al arrancar, frenar y girar
-	local k = t.sacude
-	t.sacudeV += (k * -190 - t.sacudeV * 15) * paso
-	t.sacude = k + t.sacudeV * paso
+	-- golpe recibido e inclinación al arrancar, frenar y girar. El resorte avanza de a poquito: de una décima de segundo en una décima (un
+	-- enemigo lejano, en un celular a 30 cuadros) el sacudón crecía en vez de pasarse, hasta dejarlo sin torso
+	local k, v, veces = t.sacude, t.sacudeV, math.ceil(paso / 0.034)
+	for _ = 1, veces do
+		v += (k * -190 - v * 15) * (paso / veces)
+		k += v * (paso / veces)
+	end
+	t.sacude, t.sacudeV = k, v
 	if antes and not salto and paso > 0 then
 		local va = suelo:VectorToObjectSpace(suelo.Position - antes.Position) / paso / math.max(1, vC)
 		local giro = antes.LookVector:Cross(suelo.LookVector).Y / paso

@@ -1,11 +1,12 @@
--- Armado de Hielo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 9d512ccb299a5cd4.
+-- Armado de Hielo (lo escribe herramientas/modelos.py: no se edita a mano). Modelo bec76f8132d9ad5f.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 17.2545,
+	pesa = 0.6,
 	piezas = {
-		{ n = "RacimoA", de = "RacimoA", centro = V(0.5, 5.5, 0.5), junta = "RacimoA", padre = "", pivote = V(0, 0, 0), tono = C("#5A8BC4") },
+		{ n = "RacimoA", de = "RacimoA", centro = V(0.5, 5.5, 0.5), junta = "RacimoA", padre = "", pivote = V(0, 0, 0), tono = C("#5A8CC4") },
 		{ n = "RacimoA_luz", de = "RacimoA", centro = V(0.131, 5.631, 0.5), luz = C("#EAFBFF") },
-		{ n = "RacimoB", de = "RacimoB", centro = V(-0.25, 3.5, 0.5), junta = "RacimoB", padre = "", pivote = V(0, 0, 0), tono = C("#6797CC") },
+		{ n = "RacimoB", de = "RacimoB", centro = V(-0.25, 3.5, 0.5), junta = "RacimoB", padre = "", pivote = V(0, 0, 0), tono = C("#6697CB") },
 		{ n = "RacimoB_luz", de = "RacimoB", centro = V(-0.125, 3.5, 0.25), luz = C("#EAFBFF") },
 		{ n = "RacimoC", de = "RacimoC", centro = V(-0.175, 1.925, -0.35), junta = "RacimoC", padre = "", pivote = V(0, 0, 0), tono = C("#6796CB") },
 		{ n = "RacimoC_luz", de = "RacimoC", centro = V(-0.2625, 1.9292, -0.175), luz = C("#EAFBFF") },
@@ -13,7 +14,7 @@ return {
 		{ n = "Ola1_luz", de = "Ola1", centro = V(-0.125, 2, -1.5), luz = C("#EAFBFF") },
 		{ n = "Ola2", de = "Ola2", centro = V(0.25, 3, -1.5), junta = "Ola2", padre = "", pivote = V(0, 0, 0), tono = C("#6290C5") },
 		{ n = "Ola2_luz", de = "Ola2", centro = V(0.375, 3, -1.25), luz = C("#EAFBFF") },
-		{ n = "Ola3", de = "Ola3", centro = V(0, 4.5, -2), junta = "Ola3", padre = "", pivote = V(0, 0, 0), tono = C("#5C8DC4") },
+		{ n = "Ola3", de = "Ola3", centro = V(0, 4.5, -2), junta = "Ola3", padre = "", pivote = V(0, 0, 0), tono = C("#5D8EC5") },
 		{ n = "Ola3_luz", de = "Ola3", centro = V(-0.125, 4.25, -2), luz = C("#EAFBFF") },
 		{ n = "Ola4", de = "Ola4", centro = V(0.25, 6.25, -2), junta = "Ola4", padre = "", pivote = V(0, 0, 0), tono = C("#5C8AC2") },
 		{ n = "Ola4_luz", de = "Ola4", centro = V(0.381, 6, -2.5), luz = C("#EAFBFF") },
@@ -23,17 +24,17 @@ return {
 		{ n = "FlorMedio_luz", de = "FlorMedio", centro = V(-1.3125, 6, 0.75), luz = C("#EAFBFF") },
 		{ n = "FlorDentro", de = "FlorDentro", centro = V(0.6, 7.5, 0.6), junta = "FlorDentro", padre = "", pivote = V(0, 0, 0), tono = C("#5E8EC5") },
 		{ n = "FlorDentro_luz", de = "FlorDentro", centro = V(0.45, 7.8, 0.6), luz = C("#EAFBFF") },
-		{ n = "FlorCorazon", de = "FlorCorazon", centro = V(-0.375, 8.25, -0.375), junta = "FlorCorazon", padre = "", pivote = V(0, 0, 0), tono = C("#5D98D1") },
+		{ n = "FlorCorazon", de = "FlorCorazon", centro = V(-0.375, 8.25, -0.375), junta = "FlorCorazon", padre = "", pivote = V(0, 0, 0), tono = C("#5C97D1") },
 		{ n = "FlorCorazon_luz", de = "FlorCorazon", centro = V(0.1875, 9.759, -0.375), luz = C("#EAFBFF") },
-		{ n = "Daga", de = "Daga", centro = V(0, -0, -1.925), junta = "Daga", padre = "", pivote = V(0, 0, 0), tono = C("#6893C7") },
+		{ n = "Daga", de = "Daga", centro = V(0, -0, -1.925), junta = "Daga", padre = "", pivote = V(0, 0, 0), tono = C("#6994C8") },
 		{ n = "Daga_luz", de = "Daga", centro = V(0.0875, -0, -2.6292), luz = C("#EAFBFF") },
 		{ n = "Carambano", de = "Carambano", centro = V(0.175, -4.375, 0.175), junta = "Carambano", padre = "", pivote = V(0, 0, 0), tono = C("#568DC6") },
 		{ n = "Carambano_luz", de = "Carambano", centro = V(0.0875, -4.5542, 0.175), luz = C("#EAFBFF") },
 		{ n = "Pedazo", de = "Pedazo", centro = V(0, 1, 0), junta = "Pedazo", padre = "", pivote = V(0, 0, 0), tono = C("#5C8FC9") },
 		{ n = "Pedazo_luz", de = "Pedazo", centro = V(-0.0625, 1.125, 0), luz = C("#EAFBFF") },
-		{ n = "PedazoB", de = "PedazoB", centro = V(0.25, 0.25, -0), junta = "PedazoB", padre = "", pivote = V(0, 0, 0), tono = C("#84B2DF") },
+		{ n = "PedazoB", de = "PedazoB", centro = V(0.25, 0.25, -0), junta = "PedazoB", padre = "", pivote = V(0, 0, 0), tono = C("#85B2DF") },
 		{ n = "PedazoB_luz", de = "PedazoB", centro = V(0.375, 0.1905, -0), luz = C("#EAFBFF") },
-		{ n = "Losas", de = "Losas", centro = V(1.125, -0, 0.375), junta = "Losas", padre = "", pivote = V(0, 0, 0), tono = C("#7DC1EF") },
-		{ n = "Nube", de = "Nube", centro = V(0.375, 1.5, 0), junta = "Nube", padre = "", pivote = V(0, 0, 0), tono = C("#95B2E0") },
+		{ n = "Losas", de = "Losas", centro = V(1.125, -0, 0.375), junta = "Losas", padre = "", pivote = V(0, 0, 0), tono = C("#7EC1EF") },
+		{ n = "Nube", de = "Nube", centro = V(0.375, 1.5, 0), junta = "Nube", padre = "", pivote = V(0, 0, 0), tono = C("#94B2E0") },
 	},
 }

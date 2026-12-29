@@ -1,11 +1,12 @@
--- Armado de PoderJade (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 829c906b25765d08.
+-- Armado de PoderJade (lo escribe herramientas/modelos.py: no se edita a mano). Modelo f3ce63705d9888cc.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 26.006,
+	pesa = 0.1,
 	piezas = {
 		{ n = "CristalJadeA", de = "CristalJadeA", centro = V(0, 3.5, 0.25), junta = "CristalJadeA", padre = "", pivote = V(0, 0, 0), tono = C("#CBD5D0") },
 		{ n = "CristalJadeA_luz", de = "CristalJadeA", centro = V(-0.75, 2.75, -0.256), luz = C("#BEBEBF") },
-		{ n = "CristalJadeB", de = "CristalJadeB", centro = V(0, 5.5, 0.25), junta = "CristalJadeB", padre = "", pivote = V(0, 0, 0), tono = C("#C5D0CA") },
+		{ n = "CristalJadeB", de = "CristalJadeB", centro = V(0, 5.5, 0.25), junta = "CristalJadeB", padre = "", pivote = V(0, 0, 0), tono = C("#C5D1CB") },
 		{ n = "CristalJadeB_luz", de = "CristalJadeB", centro = V(-1, 4.5, -0.256), luz = C("#BEBEBF") },
 		{ n = "CristalJadeC", de = "CristalJadeC", centro = V(0, 7.5, 0.25), junta = "CristalJadeC", padre = "", pivote = V(0, 0, 0), tono = C("#C0CCC6") },
 		{ n = "CristalJadeC_luz", de = "CristalJadeC", centro = V(-1.006, 6.244, -0.256), luz = C("#BEBEBF") },

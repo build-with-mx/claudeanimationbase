@@ -1883,7 +1883,7 @@ local function pesarLugar(clima: string) -- cuánta memoria lleva y cuánto cues
 		pesado[clima] = true
 		task.delay(8, function()
 			warn(
-				`[Testigo] en {clima}: {math.round(Stats:GetTotalMemoryUsageMb())} MB, {Stats.InstanceCount} cosas, {Stats.SceneDrawcallCount} dibujos con {math.round(Stats.SceneTriangleCount / 1000)} mil triángulos, `
+				`[Testigo] en {clima}: {math.round(Stats:GetTotalMemoryUsageMb())} MB (programas {gcinfo() // 1024}), {Stats.InstanceCount} cosas, {Stats.SceneDrawcallCount} dibujos con {math.round(Stats.SceneTriangleCount / 1000)} mil triángulos, `
 					.. `sombras {Stats.ShadowsDrawcallCount} con {math.round(Stats.ShadowsTriangleCount / 1000)} mil, pantalla {Stats.UI2DDrawcallCount}, `
 					.. string.format("tarjeta %.4f, procesador %.4f", Stats.RenderGPUFrameTime, Stats.RenderCPUFrameTime)
 			)
@@ -1891,7 +1891,7 @@ local function pesarLugar(clima: string) -- cuánta memoria lleva y cuánto cues
 	end
 end
 task.spawn(function()
-	warn(`[Testigo] memoria al entrar: {math.round(Stats:GetTotalMemoryUsageMb())} MB; idioma {Idioma.cual()} ({yo.LocaleId})`)
+	warn(`[Testigo] memoria al entrar: {math.round(Stats:GetTotalMemoryUsageMb())} MB, programas {gcinfo() // 1024}; idioma {Idioma.cual()} ({yo.LocaleId})`)
 	for _, espera in { 40, 80, 120, 180, 240, 300, 300, 300 } do
 		task.wait(espera)
 		local lista: { Gasto } = {}
@@ -1912,7 +1912,7 @@ task.spawn(function()
 				table.insert(dice, `{x.que} {math.round(x.mb)}`)
 			end
 		end
-		warn(`[Testigo] memoria: {math.round(Stats:GetTotalMemoryUsageMb())} MB ({table.concat(dice, ", ")})`)
+		warn(`[Testigo] memoria: {math.round(Stats:GetTotalMemoryUsageMb())} MB, programas {gcinfo() // 1024} ({table.concat(dice, ", ")})`)
 	end
 end)
 

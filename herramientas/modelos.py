@@ -8,8 +8,8 @@ Por cada `<Tipo>.glb` + `<Tipo>.json`:
      cada cambio es un modelo nuevo, así que conviene subir cuando ya quedó);
   2. sube también su imagen de color, agrandada sin suavizar: es la que se ve en un aparato mientras Roblox le prepara el paquete de
      textura bueno (tarda horas la primera vez), y a su tamaño saldría borrosa. En el juego se llama `Piel<Tipo>`;
-  3. escribe `src/server/Fichas/<Tipo>.luau`: qué pieza cuelga de cuál, dónde gira, en qué fase se ve y su color promedio, que es con el que se
-     ve mientras baja su textura.
+  3. escribe `src/server/Fichas/<Tipo>.luau`: qué pieza cuelga de cuál, dónde gira, en qué fase se ve, su color promedio, que es con el que se
+     ve mientras baja su textura, y cuánta memoria de un celular ocupa (`pesa`, en MB).
 
 Los números de los modelos se guardan en .herramientas/nube/<juego>.json, que no va a git; `nube.py publicar` se los pone
 al archivo que sube. Usa la misma llave que nube.py, con el permiso `assets` (leer y escribir). Para las imágenes pide Pillow.
@@ -131,6 +131,20 @@ def tonos(archivo: Path) -> dict:
     return sale
 
 
+def memoria(archivo: Path) -> float:
+    """Los MB que ocupan sus texturas en un celular: en pixel art Roblox las guarda completas, cuatro bytes por punto, más sus reducciones."""
+    from PIL import Image
+
+    d, datos, _ = abrir(archivo)
+    puntos = 0
+    for i in d["images"]:
+        v = d["bufferViews"][i["bufferView"]]
+        desde = v.get("byteOffset", 0)
+        im = Image.open(io.BytesIO(datos[desde : desde + v["byteLength"]]))
+        puntos += im.width * im.height
+    return puntos * 4 * 4 / 3 / 2**20
+
+
 def agrandada(archivo: Path, destino: Path) -> Path:
     """La imagen de color de un .glb, agrandada cuadrito por cuadrito."""
     from PIL import Image
@@ -146,7 +160,7 @@ def num(x: float) -> str:
     return f"{x:.4f}".rstrip("0").rstrip(".") or "0"
 
 
-def ficha(tipo: str, d: dict, huella: str, colores: dict) -> str:
+def ficha(tipo: str, d: dict, huella: str, colores: dict, pesa: float) -> str:
     """El armado como módulo de Luau. Medidas en studs, desde el piso, con el frente en -Z. La huella dice de cuál .glb es."""
     v = lambda p: f"V({', '.join(num(x) for x in p)})"
     piezas = d["piezas"]
@@ -177,7 +191,7 @@ def ficha(tipo: str, d: dict, huella: str, colores: dict) -> str:
         filas.append("\t\t{ " + ", ".join(t) + " },")
     return (f"-- Armado de {tipo} (lo escribe herramientas/modelos.py: no se edita a mano). Modelo {huella}.\n"
             + ("local V, C = Vector3.new, Color3.fromHex\n" if any(p["luz"] or p["nombre"] in colores for p in piezas) else "local V = Vector3.new\n") +
-            f"return {{\n\talto = {num(alto)},\n\tpiezas = {{\n" + "\n".join(filas) + "\n\t},\n}\n")
+            f"return {{\n\talto = {num(alto)},\n\tpesa = {pesa:.1f},\n\tpiezas = {{\n" + "\n".join(filas) + "\n\t},\n}\n")
 
 
 def main() -> None:
@@ -192,7 +206,7 @@ def main() -> None:
             continue
         d = json.loads(archivo.with_suffix(".json").read_text("utf-8"))
         huella = hashlib.sha256(archivo.read_bytes()).hexdigest()[:16]
-        (destino / f"{tipo}.luau").write_text(ficha(tipo, d, huella, tonos(archivo)), "utf-8")
+        (destino / f"{tipo}.luau").write_text(ficha(tipo, d, huella, tonos(archivo), memoria(archivo)), "utf-8")
         if guardados.get(tipo, {}).get("huella") == huella:
             print(f"  {tipo}: ya está subido tal cual")
         else:

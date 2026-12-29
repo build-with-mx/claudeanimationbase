@@ -1,9 +1,12 @@
--- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | icono | carga.
+-- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | fenix | dios | icono | carga.
 -- Se toman al doble (ESCALA=2) y modelos/pases.py las deja en imagenes/ a su medida.
 local ESCENAS = {
 	guardian = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 4.2, 36 }, cam = { 12, 4, 47 }, mira = { -16, 10, 0 }, campo = 54, reliquia = "Espada", equipo = "JefeAlba" },
 	dragon = { jefe = "JefeDragon", que = "fase", t = 0.74, donde = { 6, 31 }, cam = { 12, 2.6, 42.5 }, mira = { -6, 16.5, 0 }, campo = 60, reliquia = "Espada", equipo = "JefeAlba" },
 	leviatan = { jefe = "JefeLeviatan", que = "fase", t = 0.7, donde = { 5, 33 }, cam = { 12, 3, 45 }, mira = { -6, 13, 0 }, campo = 58, reliquia = "Fuego", equipo = "JefeFaraon" },
+	fenix = { jefe = "JefeFenix", que = "alerta", t = 1.3, donde = { -2.8, 17.5 }, cam = { 7, 4.6, 32.5 }, mira = { -3.5, 12.6, 0 }, campo = 55, reliquia = "Hielo", equipo = "JefeLeviatan" },
+	-- sin la mano de dos dedos (en una foto quieta parece una seña), ni lo que le daría vueltas enfrente
+	dios = { jefe = "JefeDios", que = "rueda", t = 0.7, donde = { -3.4, 21 }, cam = { 8, 3, 37 }, mira = { -4, 15.5, 0 }, campo = 48, reliquia = "Dragon", equipo = "JefeFenix", sin = { "^ManoAltaI", "^ReliquiaMascara", "^BrilloMascara", "^Disco_luz" } },
 	icono = { jefe = "JefePiedra", que = "furia1", t = 0.42, donde = { 26, 44 }, cam = { -9, 4.5, 33 }, mira = { 0.6, 17, 0 }, campo = 41, reliquia = "Espada", equipo = "JefeAlba", ancho = 512, alto = 512 },
 	-- el fondo de la pantalla de carga: el cazador más a la derecha, para que a la izquierda quepa el título
 	carga = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 5.2, 35.3 }, cam = { 12, 4, 47 }, mira = { -23.2, 7.5, 0 }, campo = 50, reliquia = "Espada", equipo = "JefeAlba", ancho = 1024, alto = 576 },
@@ -42,6 +45,11 @@ M.workspace.CurrentCamera.ViewportSize = { X = E.ancho or 960, Y = E.alto or 540
 local function foto(a, b, de)
 	for _, x in M.workspace:GetDescendants() do -- sin letreros sobre las cabezas
 		if x:IsA("BillboardGui") and x.Name ~= "Estampa" then M.lanzarEn(de or j, function() x.Enabled = false end) end
+	end
+	for _, cual in E.sin or {} do -- piezas que en esta toma no van
+		for _, x in M.workspace:GetDescendants() do
+			if x:IsA("BasePart") and string.find(x.Name, cual) then M.lanzarEn(de or j, function() x.LocalTransparencyModifier, x.Transparency = 1, 1 end) end
+		end
 	end
 	M.foto({ nombre = nombre, de = de or j, campo = E.campo, lejos = 420, cam = { a.X, a.Y, a.Z, b.X, b.Y, b.Z } })
 end

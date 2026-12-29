@@ -45,7 +45,7 @@ V3.__tostring = function(a) return string.format("%.1f, %.1f, %.1f", a.X, a.Y, a
 V3.m = {
 	Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end,
 	Cross = function(a, b) return v3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end,
-	Lerp = function(a, b, t) return a + (b - a) * t end,
+	Lerp = function(a, b, t) return v3(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t) end,
 	Min = function(a, b) return v3(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z)) end,
 	Max = function(a, b) return v3(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) end,
 }
@@ -54,43 +54,41 @@ function Vector3.FromNormalId(cara)
 	return ({ Right = v3(1, 0, 0), Left = v3(-1, 0, 0), Top = v3(0, 1, 0), Bottom = v3(0, -1, 0), Back = v3(0, 0, 1), Front = v3(0, 0, -1) })[cara.Name]
 end
 
+-- En estas cuentas se va la mitad del tiempo de una prueba: van desenrolladas, para no hacer un vector o un marco por cada paso intermedio.
 local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
 	return setmetatable({ x = x, y = y, z = z, a = a, b = b, c = c, d = d, e = e, f = f, g = g, h = h, i = i }, CF)
 end
 CF.__type = "CFrame"
 CF.__index = function(s, k)
 	if k == "Position" then return v3(s.x, s.y, s.z)
-	elseif k == "XVector" then return v3(s.a, s.d, s.g) elseif k == "YVector" then return v3(s.b, s.e, s.h) elseif k == "ZVector" then return v3(s.c, s.f, s.i)
-	elseif k == "X" then return s.x elseif k == "Y" then return s.y elseif k == "Z" then return s.z
 	elseif k == "LookVector" then return v3(-s.c, -s.f, -s.i)
-	elseif k == "RightVector" then return v3(s.a, s.d, s.g)
-	elseif k == "UpVector" then return v3(s.b, s.e, s.h)
+	elseif k == "X" then return s.x elseif k == "Y" then return s.y elseif k == "Z" then return s.z
+	elseif k == "RightVector" or k == "XVector" then return v3(s.a, s.d, s.g)
+	elseif k == "UpVector" or k == "YVector" then return v3(s.b, s.e, s.h)
+	elseif k == "ZVector" then return v3(s.c, s.f, s.i)
 	elseif k == "Rotation" then return cf(0, 0, 0, s.a, s.b, s.c, s.d, s.e, s.f, s.g, s.h, s.i) end
 	local f = CF.m[k]
 	if not f then error("CFrame no tiene " .. tostring(k), 2) end
 	return f
 end
-local function rotar(s, v)
-	return v3(s.a * v.X + s.b * v.Y + s.c * v.Z, s.d * v.X + s.e * v.Y + s.f * v.Z, s.g * v.X + s.h * v.Y + s.i * v.Z)
-end
 CF.__mul = function(p, q)
+	local a, b, c, d, e, f, g, h, i = p.a, p.b, p.c, p.d, p.e, p.f, p.g, p.h, p.i
 	if getmetatable(q) == V3 then
-		local r = rotar(p, q)
-		return v3(r.X + p.x, r.Y + p.y, r.Z + p.z)
+		local x, y, z = q.X, q.Y, q.Z
+		return v3(a * x + b * y + c * z + p.x, d * x + e * y + f * z + p.y, g * x + h * y + i * z + p.z)
 	end
-	local t = rotar(p, v3(q.x, q.y, q.z))
-	return cf(t.X + p.x, t.Y + p.y, t.Z + p.z,
-		p.a * q.a + p.b * q.d + p.c * q.g, p.a * q.b + p.b * q.e + p.c * q.h, p.a * q.c + p.b * q.f + p.c * q.i,
-		p.d * q.a + p.e * q.d + p.f * q.g, p.d * q.b + p.e * q.e + p.f * q.h, p.d * q.c + p.e * q.f + p.f * q.i,
-		p.g * q.a + p.h * q.d + p.i * q.g, p.g * q.b + p.h * q.e + p.i * q.h, p.g * q.c + p.h * q.f + p.i * q.i)
+	local x, y, z = q.x, q.y, q.z
+	local qa, qb, qc, qd, qe, qf, qg, qh, qi = q.a, q.b, q.c, q.d, q.e, q.f, q.g, q.h, q.i
+	return cf(a * x + b * y + c * z + p.x, d * x + e * y + f * z + p.y, g * x + h * y + i * z + p.z,
+		a * qa + b * qd + c * qg, a * qb + b * qe + c * qh, a * qc + b * qf + c * qi,
+		d * qa + e * qd + f * qg, d * qb + e * qe + f * qh, d * qc + e * qf + f * qi,
+		g * qa + h * qd + i * qg, g * qb + h * qe + i * qh, g * qc + h * qf + i * qi)
 end
 CF.__add = function(p, v) return cf(p.x + v.X, p.y + v.Y, p.z + v.Z, p.a, p.b, p.c, p.d, p.e, p.f, p.g, p.h, p.i) end
-CF.__sub = function(p, v) return p + -v end
+CF.__sub = function(p, v) return cf(p.x - v.X, p.y - v.Y, p.z - v.Z, p.a, p.b, p.c, p.d, p.e, p.f, p.g, p.h, p.i) end
 CF.__eq = function(p, q)
-	for _, k in { "x", "y", "z", "a", "b", "c", "d", "e", "f", "g", "h", "i" } do
-		if rawget(p, k) ~= rawget(q, k) then return false end
-	end
-	return true
+	return p.x == q.x and p.y == q.y and p.z == q.z and p.a == q.a and p.b == q.b and p.c == q.c
+		and p.d == q.d and p.e == q.e and p.f == q.f and p.g == q.g and p.h == q.h and p.i == q.i
 end
 -- Mezcla de giros por el camino corto (cuaterniones), como Roblox.
 local function cuat(p)
@@ -147,23 +145,37 @@ CF.m = {
 	end,
 	FuzzyEq = function(p, q, e)
 		e = e or 1e-5
-		for _, k in { "x", "y", "z", "a", "b", "c", "d", "e", "f", "g", "h", "i" } do
-			if math.abs(rawget(p, k) - rawget(q, k)) > e then return false end
-		end
-		return true
+		return not (math.abs(p.x - q.x) > e or math.abs(p.y - q.y) > e or math.abs(p.z - q.z) > e
+			or math.abs(p.a - q.a) > e or math.abs(p.b - q.b) > e or math.abs(p.c - q.c) > e or math.abs(p.d - q.d) > e or math.abs(p.e - q.e) > e
+			or math.abs(p.f - q.f) > e or math.abs(p.g - q.g) > e or math.abs(p.h - q.h) > e or math.abs(p.i - q.i) > e)
 	end,
 	ToObjectSpace = function(p, q) return p:Inverse() * q end,
 	ToWorldSpace = function(p, q) return p * q end,
 	PointToWorldSpace = function(p, v) return p * v end,
-	VectorToObjectSpace = function(p, v) return rotar(p:Inverse(), v) end,
-	VectorToWorldSpace = function(p, v) return rotar(p, v) end,
-	Inverse = function(p)
-		local r = cf(0, 0, 0, p.a, p.d, p.g, p.b, p.e, p.h, p.c, p.f, p.i)
-		local t = rotar(r, v3(p.x, p.y, p.z))
-		return cf(-t.X, -t.Y, -t.Z, p.a, p.d, p.g, p.b, p.e, p.h, p.c, p.f, p.i)
+	VectorToObjectSpace = function(p, v)
+		local x, y, z = v.X, v.Y, v.Z
+		return v3(p.a * x + p.d * y + p.g * z, p.b * x + p.e * y + p.h * z, p.c * x + p.f * y + p.i * z)
 	end,
-	PointToObjectSpace = function(p, v) return p:Inverse() * v end,
+	VectorToWorldSpace = function(p, v)
+		local x, y, z = v.X, v.Y, v.Z
+		return v3(p.a * x + p.b * y + p.c * z, p.d * x + p.e * y + p.f * z, p.g * x + p.h * y + p.i * z)
+	end,
+	Inverse = function(p)
+		local x, y, z, a, b, c, d, e, f, g, h, i = p.x, p.y, p.z, p.a, p.b, p.c, p.d, p.e, p.f, p.g, p.h, p.i
+		return cf(-(a * x + d * y + g * z), -(b * x + e * y + h * z), -(c * x + f * y + i * z), a, d, g, b, e, h, c, f, i)
+	end,
+	PointToObjectSpace = function(p, v)
+		local x, y, z, X, Y, Z = p.x, p.y, p.z, v.X, v.Y, v.Z
+		local a, b, c, d, e, f, g, h, i = p.a, p.b, p.c, p.d, p.e, p.f, p.g, p.h, p.i
+		return v3(a * X + d * Y + g * Z - (a * x + d * y + g * z), b * X + e * Y + h * Z - (b * x + e * y + h * z), c * X + f * Y + i * Z - (c * x + f * y + i * z))
+	end,
 }
+local rotar = CF.m.VectorToWorldSpace
+-- ¿Trae algo que no es un número, o un infinito? (Roblox no avisa: la pieza nada más desaparece.)
+local function roto(p)
+	local s = p.x + p.y + p.z + p.a + p.b + p.c + p.d + p.e + p.f + p.g + p.h + p.i
+	return s - s ~= 0
+end
 local CFrame = {}
 function CFrame.new(x, y, z, a, b, c, d, e, f, g, h, i)
 	if x == nil then return cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) end
@@ -177,10 +189,13 @@ function CFrame.new(x, y, z, a, b, c, d, e, f, g, h, i)
 end
 function CFrame.Angles(x, y, z)
 	local cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
-	return cf(0, 0, 0, 1, 0, 0, 0, cx, -sx, 0, sx, cx) * cf(0, 0, 0, cy, 0, sy, 0, 1, 0, -sy, 0, cy) * cf(0, 0, 0, cz, -sz, 0, sz, cz, 0, 0, 0, 1)
+	local d, g = sx * sy, -(cx * sy)
+	return cf(0, 0, 0, cy * cz, -(cy * sz), sy, d * cz + cx * sz, cx * cz - d * sz, -(sx * cy), g * cz + sx * sz, sx * cz - g * sz, cx * cy)
 end
 function CFrame.fromEulerAnglesYXZ(x, y, z)
-	return CFrame.Angles(0, y, 0) * CFrame.Angles(x, 0, 0) * CFrame.Angles(0, 0, z)
+	local cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
+	local b, h = sy * sx, cy * sx
+	return cf(0, 0, 0, cy * cz + b * sz, b * cz - cy * sz, sy * cx, cx * sz, cx * cz, -sx, h * sz - sy * cz, sy * sz + h * cz, cy * cx)
 end
 CFrame.fromOrientation = CFrame.fromEulerAnglesYXZ
 function CFrame.fromAxisAngle(eje, ang)
@@ -188,13 +203,16 @@ function CFrame.fromAxisAngle(eje, ang)
 	return deCuat(0, 0, 0, u.X * m, u.Y * m, u.Z * m, math.cos(ang / 2))
 end
 function CFrame.lookAt(p, q, arriba)
-	local d = q - p
-	if d.Magnitude < 1e-9 then return CFrame.new(p) end
-	local b = -d.Unit
-	local r = (arriba or v3(0, 1, 0)):Cross(b)
-	r = if r.Magnitude < 1e-6 then v3(1, 0, 0) else r.Unit
-	local u = b:Cross(r)
-	return cf(p.X, p.Y, p.Z, r.X, u.X, b.X, r.Y, u.Y, b.Y, r.Z, u.Z, b.Z)
+	local bx, by, bz = p.X - q.X, p.Y - q.Y, p.Z - q.Z
+	local m = math.sqrt(bx * bx + by * by + bz * bz)
+	if m < 1e-9 then return CFrame.new(p) end
+	bx, by, bz = bx / m, by / m, bz / m
+	local ax, ay, az = 0, 1, 0
+	if arriba then ax, ay, az = arriba.X, arriba.Y, arriba.Z end
+	local rx, ry, rz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+	m = math.sqrt(rx * rx + ry * ry + rz * rz)
+	if m < 1e-6 then rx, ry, rz = 1, 0, 0 else rx, ry, rz = rx / m, ry / m, rz / m end
+	return cf(p.X, p.Y, p.Z, rx, by * rz - bz * ry, bx, ry, bz * rx - bx * rz, by, rz, bx * ry - by * rx, bz)
 end
 function CFrame.lookAlong(p, d, arriba) return CFrame.lookAt(p, p + d, arriba) end
 CFrame.identity = CFrame.new()
@@ -707,19 +725,37 @@ local function senalDe(d, k)
 	d.sen[k] = d.sen[k] or senal()
 	return d.sen[k]
 end
+local SEGUN = {} -- [propiedad] = function(objeto) → ¿contesta?, qué: las que dependen de quién pregunta (se llenan más abajo)
 Inst.__index = function(self, k)
 	local d = rawget(self, "d")
+	if not d.loc and not M.red then -- lo de casi siempre: una propiedad que ningún cliente ha cambiado a solas (ningún método se llama igual que una)
+		local v = d.p[k]
+		if v ~= nil and not SEGUN[k] then return v end
+	end
 	if k == "Parent" then return d.padre end
 	if k == "ClassName" then return d.clase end
-	local f = met[d.clase] and met[d.clase][k]
+	local segun = SEGUN[k]
+	if segun then
+		local si, v = segun(self)
+		if si then return v end
+	end
+	local suyos = met[d.clase]
+	local f = suyos and suyos[k]
 	if f then return f end
-	local suyo = d.loc and d.loc[lado]
-	if suyo and suyo[k] ~= nil then return suyo[k] end
+	local loc = d.loc
+	if loc then
+		local suyo = loc[lado]
+		if suyo then
+			local v = suyo[k]
+			if v ~= nil then return v end
+		end
+	end
 	if M.red and rastros[d] and (k == "CFrame" or k == "Position") then
 		local cf = seVe(d)
 		if cf then return if k == "CFrame" then cf else cf.Position end
 	end
-	if d.p[k] ~= nil then return d.p[k] end
+	local v = d.p[k]
+	if v ~= nil then return v end
 	if k == "Position" and d.p.CFrame then return self.CFrame.Position end
 	if k == "TouchEnabled" then return d.p.PreferredInput == Enum.PreferredInput.Touch end -- una prueba puede fijarlo aparte (celular con mando)
 	if d.clase == "Attachment" and (k == "WorldPosition" or k == "WorldCFrame") then
@@ -831,7 +867,7 @@ Inst.__newindex = function(self, k, v)
 	elseif k == "WorldCFrame" or k == "WorldPosition" then
 		error("El simulador no cambia " .. k .. " de un ancla", 2)
 	end
-	if k == "CFrame" and v.x ~= v.x then error("NaN en la posición de " .. d.p.Name, 2) end
+	if (k == "CFrame" or k == "Transform" or k == "C0" or k == "C1") and roto(v) then error("NaN en la posición o el giro de " .. d.p.Name .. "." .. k, 2) end
 	if d.lado == nil and deCliente() and not (FISICA[k] and d.padre == lado.d.p.Character) then
 		-- cambio que sólo ve este cliente
 		d.loc = d.loc or {}
@@ -1672,7 +1708,16 @@ met.PathfindingService = { CreatePath = function(_, como)
 end }
 met.Workspace = {
 	GetServerTimeNow = function() return M.HORA0 + T end,
-	BulkMoveTo = function(_, ps, cs) for i, p in ps do if p.d.lado == nil and deCliente() then p.CFrame = cs[i] else p.d.p.CFrame = cs[i] end end end,
+	BulkMoveTo = function(_, ps, cs)
+		for i, p in ps do
+			if p.d.lado == nil and deCliente() then
+				p.CFrame = cs[i]
+			else
+				if roto(cs[i]) then error("NaN en la posición o el giro de " .. p.d.p.Name, 2) end
+				p.d.p.CFrame = cs[i]
+			end
+		end
+	end,
 	Raycast = function(_, o, d, params)
 		M.rayosLanzados += 1
 		local suyas = {}
@@ -1695,18 +1740,34 @@ met.Workspace = {
 			for _, rejilla in suyas do for _, info in rejilla[k] or {} do
 				if not visto[info] and info.p.d.p.CanQuery and not (params.RespectCanCollide and not info.p.d.p.CanCollide) then
 					visto[info] = true
-					local lo, ld = info.inv * o, rotar(info.inv, d)
+					local lo, ld, mitad = info.inv * o, rotar(info.inv, d), info.m
 					local t0, t1, por = -math.huge, math.huge, "Y"
-					for _, e in { "X", "Y", "Z" } do
-						local a, b, m = lo[e], ld[e], info.m[e]
-						if math.abs(b) < 1e-9 then
-							if math.abs(a) > m then t0, t1 = 1, 0 end
-						else
-							local u, w = (-m - a) / b, (m - a) / b
-							if u > w then u, w = w, u end
-							if u > t0 then t0, por = u, e end
-							t1 = math.min(t1, w)
-						end
+					local a, b, m = lo.X, ld.X, mitad.X -- (los tres ejes, desenrollados: esto corre miles de veces por segundo simulado)
+					if math.abs(b) < 1e-9 then
+						if math.abs(a) > m then t0, t1 = 1, 0 end
+					else
+						local u, w = (-m - a) / b, (m - a) / b
+						if u > w then u, w = w, u end
+						if u > t0 then t0, por = u, "X" end
+						t1 = math.min(t1, w)
+					end
+					a, b, m = lo.Y, ld.Y, mitad.Y
+					if math.abs(b) < 1e-9 then
+						if math.abs(a) > m then t0, t1 = 1, 0 end
+					else
+						local u, w = (-m - a) / b, (m - a) / b
+						if u > w then u, w = w, u end
+						if u > t0 then t0, por = u, "Y" end
+						t1 = math.min(t1, w)
+					end
+					a, b, m = lo.Z, ld.Z, mitad.Z
+					if math.abs(b) < 1e-9 then
+						if math.abs(a) > m then t0, t1 = 1, 0 end
+					else
+						local u, w = (-m - a) / b, (m - a) / b
+						if u > w then u, w = w, u end
+						if u > t0 then t0, por = u, "Z" end
+						t1 = math.min(t1, w)
 					end
 					if info.cuna then -- la rampa: baja por -Z y sube hasta +Z
 						local a, b = lo.Y / info.m.Y - lo.Z / info.m.Z, ld.Y / info.m.Y - ld.Z / info.m.Z
@@ -1934,8 +1995,10 @@ met.Players.CreateHumanoidModelFromDescriptionAsync = function(_, d)
 	m.d.rig = nil
 	return m
 end
+-- M.tardaKit = { Puertas = 9 }: lo que tarda cada juego de piezas, para probar que da igual en qué orden lleguen (los demás, M.tardaCuerpos).
+M.tardaKit, M.kitDe = {}, {}
 met.InsertService = { LoadAsset = function(_, id)
-	task.wait(M.tardaCuerpos)
+	task.wait(M.tardaKit[M.kitDe[id]] or M.tardaCuerpos)
 	if M.sinCuerpos then error("Roblox no contestó (a propósito)") end
 	local m = crear("Model")
 	if M.modelos[id] then
@@ -1959,6 +2022,7 @@ function M.ponerModelos(tipos)
 		n += 1
 		table.insert(numeros, `"{tipo}":{n}`)
 		local tam = M.mallas[tipo] or {}
+		M.kitDe[n] = tipo
 		M.modelos[n] = function(m)
 			for _, pieza in nombres do
 				local t = tam[pieza]
@@ -2121,13 +2185,9 @@ local function entorno(script)
 	return setmetatable(env, { __index = getfenv(0) })
 end
 -- Players.LocalPlayer y las señales de RunService dependen de quién pregunta
-local indice = Inst.__index
-Inst.__index = function(self, k)
-	if k == "LocalPlayer" and self == Players then return if deCliente() then lado else nil end
-	if k == "CurrentCamera" and self == workspace and deCliente() then return lado.d.camara end
-	if k == "ViewportSize" then return camara.d.p.ViewportSize end
-	return indice(self, k)
-end
+SEGUN.LocalPlayer = function(x) return x == Players, if deCliente() then lado else nil end
+SEGUN.CurrentCamera = function(x) if x == workspace and deCliente() then return true, lado.d.camara end return false end
+SEGUN.ViewportSize = function() return true, camara.d.p.ViewportSize end
 
 local function poner(nodo, padre)
 	local yaEsta = if padre == game then servicios[nodo.name] else nil

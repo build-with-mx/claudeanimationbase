@@ -45,6 +45,7 @@ local OFICIOS: { [string]: Oficio } = {
 type Vecino = {
 	id: string, nombre: string, suelo: CFrame, alto: number, oficio: Oficio, raiz: BasePart?, modelo: Model?, t: Titere.Titere?,
 	debe: number, cambia: number, trabaja: boolean, golpes: number, calla: number, agua: ParticleEmitter?, arma: BasePart?,
+	partes: { BasePart }, velo: number, -- sus piezas, y qué tan quitado va porque la cámara lo tiene pegado
 }
 local vecinos: { Vecino } = {}
 -- Quien tiene más que decir que su globo. Devuelve true si se encargó. `solo`: habló por su cuenta, porque te paraste junto; si no, tocaste
@@ -427,6 +428,12 @@ local function vivir(v: Vecino, dt: number, cam: CFrame, r: BasePart?, partes: {
 	if not seVe then
 		return
 	end
+	if (d < 18 or v.velo > 0) and d == d then
+		local meta = Dibujo.pegado(cam.Position, v.suelo.Position + V(0, v.alto / 2, 0), 1.8, v.alto / 2, 8)
+		if v.velo ~= meta then
+			v.velo = Dibujo.quitar(v.partes, v.velo, meta, dt)
+		end
+	end
 	v.debe += dt
 	if v.debe < (if d > 14 and hacia:Dot(cam.LookVector) < 0 then 0.25 elseif d > 90 then 0.12 elseif d > 55 then 0.06 else 0) then
 		return -- de lejos, o a tu espalda, se mueve menos veces
@@ -486,6 +493,7 @@ local function llegar(v: Vecino)
 	for _, z in piezas do
 		local q = z.p.Size
 		z.p.CastShadow = z.p.CastShadow and q.X * q.Y * q.Z > 1.6 -- la de lo chiquito no se nota y cuesta igual
+		table.insert(v.partes, z.p)
 	end
 	v.cambia = t.reloj + azar:NextNumber(0.5, 3)
 	v.modelo, v.t = m, t
@@ -512,7 +520,7 @@ function Vecinos.iniciar()
 		local o = OFICIOS[q.id]
 		local v: Vecino = {
 			id = q.id, nombre = q.nombre, alto = q.alto, oficio = o, suelo = CFrame.new(q.x, o.sube or 0, q.z) * CFrame.Angles(0, math.rad(q.giro), 0),
-			raiz = nil, modelo = nil, t = nil, debe = 0, cambia = 0, trabaja = false, golpes = 0, calla = 0, agua = nil, arma = nil,
+			raiz = nil, modelo = nil, t = nil, debe = 0, cambia = 0, trabaja = false, golpes = 0, calla = 0, agua = nil, arma = nil, partes = {}, velo = 0,
 		}
 		table.insert(vecinos, v)
 		task.spawn(function()

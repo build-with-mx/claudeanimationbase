@@ -540,7 +540,7 @@ local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
 end
 -- Los gigantes viven cada uno en su modelo: aquí se apuntan sus piezas, para que también se aclaren.
 -- `velo` contesta qué tan transparente va entero, aunque no te tape.
-type Gigante = { m: Instance, piezas: { BasePart }, velo: () -> number, dentro: number }
+type Gigante = { m: Instance, piezas: { BasePart }, velo: () -> number, dentro: number, resto: boolean? }
 local gigantes: { Gigante } = {}
 function Dibujo.gigante(m: Instance, piezas: { BasePart }, velo: () -> number): () -> number
 	local g: Gigante = { m = m, piezas = piezas, velo = velo, dentro = 0 }
@@ -548,6 +548,10 @@ function Dibujo.gigante(m: Instance, piezas: { BasePart }, velo: () -> number): 
 	return function()
 		return g.dentro
 	end
+end
+-- Un enemigo chico que se deshace: sus pedazos salen para todos lados, también hacia la cámara. Cada uno se aclara por su cuenta.
+function Dibujo.restos(m: Instance, piezas: { BasePart })
+	table.insert(gigantes, { m = m, piezas = piezas, velo = function() return 0 end, dentro = 0, resto = true })
 end
 -- `tu`: dónde estás, si se te ve desde fuera. `velo`: lo menos que se aclara. `suyo`: es de un gigante. Ésos son decenas de piezas encimadas
 -- y, aun casi transparentes, entre todas tapan la pelea: junto a la cámara se quitan del todo. Contesta si está junto a ella.
@@ -625,6 +629,35 @@ local function losDemas(ojo: Vector3, tu: Vector3?)
 	end
 end
 
+-- Lo que anda por el mundo sin ser un efecto: enemigos chicos, vecinos, cofres. A un paso de la cámara, un solo pecho o una tapa llenan la
+-- pantalla. Cuánto hay que quitarlo, de 0 a 1, según lo que le falte a la cámara para tocarlo: nada a más de `hasta` studs, todo a un paso.
+-- `radio` y `medio`: lo que mide a los lados y la mitad de su alto.
+local TOCA = 1.5
+-- Con un muro a tu espalda la cámara se te pega a la nuca, y en primera persona está en tu cabeza: ahí lo que tienes enfrente (el cofre que
+-- abres, el vecino que te habla, quien te pega) también le queda cerca, y ése sí lo quieres ver. La distancia se encoge con lo que se te acerque.
+local atras = 13 -- a cuánto está la cámara de ti
+function Dibujo.cerca(desde: number): number
+	return math.clamp(atras * 0.7, 2, desde)
+end
+function Dibujo.pegado(ojo: Vector3, centro: Vector3, radio: number, medio: number, hasta: number): number
+	local desde = Dibujo.cerca(hasta)
+	local va = centro - ojo
+	local lado = math.max(0, math.sqrt(va.X * va.X + va.Z * va.Z) - radio)
+	local alto = math.max(0, math.abs(va.Y) - medio)
+	return math.clamp((desde - math.sqrt(lado * lado + alto * alto)) / (desde - TOCA), 0, 1)
+end
+-- Lo va quitando hasta `meta`, desde lo quitado que iba (`va`), y contesta cómo quedó. Si se te metió de golpe, de una vez.
+function Dibujo.quitar(partes: { BasePart }, va: number, meta: number, dt: number): number
+	local queda = va + (meta - va) * (1 - math.exp(-14 * dt))
+	if math.abs(meta - queda) < 0.03 or meta > 0.9 and meta - va > 0.5 then
+		queda = meta
+	end
+	for _, p in partes do
+		p.LocalTransparencyModifier = queda
+	end
+	return queda
+end
+
 local function despejar()
 	turno = (turno + 1) % 3 -- veinte veces por segundo sobran
 	local cam = workspace.CurrentCamera
@@ -637,8 +670,10 @@ local function despejar()
 	end
 	local yo = Players.LocalPlayer and Players.LocalPlayer.Character
 	local raiz = yo and yo:FindFirstChild("HumanoidRootPart")
-	local tu = if raiz and raiz:IsA("BasePart") and (raiz.Position - ojo).Magnitude > 4 then raiz.Position else nil
+	local lejos = if raiz and raiz:IsA("BasePart") then (raiz.Position - ojo).Magnitude else 13
+	local tu = if raiz and raiz:IsA("BasePart") and lejos > 4 then raiz.Position else nil
 	tuyo = tu
+	atras = if lejos == lejos then lejos else 13
 	for _, p in carpeta:GetChildren() do
 		if p:IsA("BasePart") then
 			aclara(p, ojo, tu, 0, false)
@@ -648,6 +683,11 @@ local function despejar()
 		local g = gigantes[i]
 		if not g.m.Parent then
 			table.remove(gigantes, i)
+			continue
+		elseif g.resto then
+			for _, p in g.piezas do
+				aclara(p, ojo, tu, 0, false)
+			end
 			continue
 		end
 		-- con muchas de sus piezas junto a la cámara, ella quedó dentro de él (corriste, y se quedó atrás): se quita entero
