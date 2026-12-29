@@ -694,7 +694,7 @@ python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/mu
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, que todo lo que se vende con Robux existe en Roblox, que desde el refugio se llega caminando a cada lugar del mapa, y que cuerpos de verdad pueden embestir por las ruinas sin tropezarse. (En la nube no se pueden cargar los programas del juego: donde una prueba dice `--[[incluye src/…]]`, `nube.py` copia ahí ese programa.)
+`pruebas/nube/` comprueba ahí que el servidor arranca sin un solo error ni aviso, que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, que todo lo que se vende con Robux existe en Roblox, que desde el refugio se llega caminando a cada lugar del mapa, y que cuerpos de verdad pueden embestir por las ruinas sin tropezarse. (En la nube no se pueden cargar los programas del juego: donde una prueba dice `--[[incluye src/…]]`, `nube.py` copia ahí ese programa.)
 
 ### A prueba de trampas y de fallas
 
