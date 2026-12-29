@@ -91,7 +91,7 @@ def main() -> None:
     motor = "".join(
         f"local {n} = (function()\n" + (AQUI / f).read_text("utf-8") + "\nend)()\n" for n, f in (("PERMISOS", "permisos.luau"), ("M", "motor.luau")))
     base = (
-        ("M.diferido = true\n" if diferido else "") + (mallas() + texturas() + cielos() if vista else "") + efectos() +
+        ("M.diferido = true\n" if diferido else "") + ("M.vista = true\n" if vista else "") + (mallas() + texturas() + cielos() if vista else "") + efectos() +
         "local FUENTES = " + nodo(juego, arbol, proyecto["tree"]) + "\n" + (comun.read_text("utf-8") if comun.exists() else "")
     )
     pruebas = sorted(p for p in (juego / "pruebas" / ("vistas" if vista else "")).glob("*.luau") if p != comun)

@@ -43,7 +43,7 @@ export type Partida = {
 	runas: { [string]: number }, -- jefe -> nivel de su runa (1 a 5)
 	ranuras: { string }, -- runa puesta en cada lugar ("" = vacío)
 	faltas: { [string]: number }, -- victorias seguidas sobre cada jefe sin sacar su runa
-	ajustes: { meme: string, musica: boolean, destellos: boolean, oirMemes: boolean },
+	ajustes: { meme: string, musica: boolean, destellos: boolean, oirMemes: boolean, idioma: string }, -- idioma: "es", "en" o "" (el de su Roblox)
 	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
 	mision: number,
 	avance: number, -- cuánto lleva de ella. Completa, si su premio lo da el cazador, se queda así hasta que vaya por él
@@ -99,7 +99,7 @@ function Datos.nueva(): Partida
 		intentos = {}, vencidos = {}, infernales = 0, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
-		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true },
+		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true, idioma = "" },
 		cofres = {}, mision = 1, avance = 0, evoluciones = 0, trabajo = "", trabajoVa = 0, hechos = 0, victorias = 0,
 		prueba = "", antes = nil,
 	}
@@ -204,6 +204,7 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	p.ajustes.musica = ajustes.musica ~= false
 	p.ajustes.destellos = ajustes.destellos ~= false
 	p.ajustes.oirMemes = ajustes.oirMemes ~= false
+	p.ajustes.idioma = if ajustes.idioma == "es" or ajustes.idioma == "en" then ajustes.idioma else ""
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
 	-- Desde la versión 85 se guarda cuál es por su nombre. En las partidas de antes sólo venía su lugar en la lista, y las misiones que se
 	-- metieron después recorren ésa y las que siguen. { desde qué versión, en qué lugar }

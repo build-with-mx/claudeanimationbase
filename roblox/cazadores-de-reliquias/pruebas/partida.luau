@@ -7,7 +7,14 @@ local j = M.entrar("Robo")
 local r = robot(j)
 M.avanzar(3)
 local e = J.estado(j)
-local muertes, antesVivo = 0, true
+local muertes = 0
+M.lanzarEn("servidor", function() -- todas: también si cae en el camino, no sólo peleando
+	local function cuenta(c)
+		c:WaitForChild("Humanoid").Died:Once(function() muertes += 1 end)
+	end
+	j.CharacterAdded:Connect(cuenta)
+	if j.Character then cuenta(j.Character) end
+end)
 local function mision() return Config.Misiones[e.partida.mision].id end
 local function lista() return atr(j, "MisionLista") == true end
 local function nivelDe(f) return atr(j, "Rel" .. f) end
@@ -20,7 +27,6 @@ local function pelear(filtro, segundos, hasta)
 	local limite = M.tiempo() + segundos
 	while M.tiempo() < limite and not hasta() and #M.errores == 0 do
 		if vivo(j) then
-			antesVivo = true
 			local pos = raiz(j).Position
 			local x, d = enemigoCerca(pos, filtro)
 			local bajo = hum(j).Health < hum(j).MaxHealth * 0.35
@@ -38,9 +44,6 @@ local function pelear(filtro, segundos, hasta)
 				r.destino, r.cerca = v3(0, 3, -20), 3 -- a curarse
 				M.avanzar(1.5)
 			end
-		elseif antesVivo then
-			muertes += 1
-			antesVivo = false
 		end
 		M.avanzar(0.12)
 	end

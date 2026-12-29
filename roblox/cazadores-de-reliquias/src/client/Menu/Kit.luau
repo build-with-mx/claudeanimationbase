@@ -15,6 +15,7 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent.Parent:WaitForChild("Dibujo"))
+local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Letra = require(script.Parent.Parent:WaitForChild("Letra"))
 local Lamina = require(script.Parent:WaitForChild("Lamina"))
 
@@ -326,8 +327,10 @@ local function alinear(l: TextLabel, donde: string?)
 	l.TextXAlignment = if donde == "der" then Enum.TextXAlignment.Right elseif donde == "centro" then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 end
 -- `lado`: puntos por letra, si no son 16 (24 también sale nítida).
+-- (Todo texto se escribe en español y aquí sale en el idioma de quien juega: quien mida su ancho, que mida `Idioma.di(t)`.)
 function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number, h: number, color: Color3?, donde: string?, lado: number?): TextLabel
 	local z = lado or 16
+	t = Idioma.di(t)
 	local function hacer(dy: number, c: Color3, nombre: string): TextLabel
 		local l = Instance.new("TextLabel")
 		l.Name = nombre
@@ -348,16 +351,12 @@ function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number,
 	end)
 	return l
 end
--- Mayúsculas de verdad: string.upper no sube las letras con acento.
-local ALTAS = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
-function Kit.mayusculas(t: string): string
-	return (string.gsub(string.upper(t), "[\195][\128-\191]", ALTAS))
-end
+Kit.mayusculas = Idioma.mayusculas
 -- Un rótulo en mayúsculas de la letra de píxeles, centrado en su caja. En esa letra las mayúsculas con acento salen
 -- encogidas (parecen minúsculas): aquí la letra va sin acento y la tilde se pinta encima con dos cuadritos.
 local LISAS = { ["Á"] = "A", ["É"] = "E", ["Í"] = "I", ["Ó"] = "O", ["Ú"] = "U" }
 function Kit.titulo(padre: Instance, t: string, x: number, y: number, w: number, color: Color3?): TextLabel
-	t = Kit.mayusculas(t)
+	t = Idioma.ya(Kit.mayusculas(Idioma.di(t)))
 	local n = utf8.len(t) or #t
 	local x0, k = x + (w - n * 16) / 2, 0
 	local suyo = color or Kit.BLANCO
@@ -385,7 +384,7 @@ function Kit.texto(padre: Instance, t: string, x: number, y: number, w: number, 
 	l.Font = Enum.Font.Oswald
 	l.TextSize = px(Kit.tam(tam or 18))
 	l.TextColor3 = color or Kit.CLARO
-	l.Text = t
+	l.Text = Idioma.di(t)
 	l.TextWrapped = envuelve == true
 	l.TextTruncate = if envuelve then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
 	if envuelve then
@@ -407,6 +406,7 @@ function Kit.sinEmoji(t: string): string
 end
 -- Cuántos renglones ocupa un texto de Oswald en ese ancho (a ojo: una letra mide 0.3 del renglón).
 function Kit.renglones(t: string, ancho: number, tam: number): number
+	t = Idioma.di(t)
 	local n, por = utf8.len(t) or #t, math.max(8, math.floor(ancho / (Kit.tam(tam) * 0.3)))
 	return math.max(1, math.ceil(n / por))
 end

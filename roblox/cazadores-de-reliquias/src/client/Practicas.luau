@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Aldea = require(Compartido:WaitForChild("Aldea"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
@@ -102,9 +103,9 @@ local function escribir(segundo: number, fuerte: number, total: number)
 	end
 	mejor = math.max(mejor, segundo)
 	numero(g, miles(segundo), ANCHO - 40, 57, 92)
-	u.Text = "de daño por segundo"
+	Idioma.pon(u, "de daño por segundo")
 	for i, t in { `Golpe más fuerte: {miles(fuerte)}`, `En total: {miles(total)}`, `Tu mejor marca: {miles(mejor)}` } do
-		renglones[i].Text = t
+		Idioma.pon(renglones[i], t)
 	end
 end
 local function tablero(donde: Instance)
@@ -115,6 +116,7 @@ local function tablero(donde: Instance)
 	p.Transparency, p.Size = 1, V(ANCHO / 50, ALTO / 50, 0.05)
 	p.CFrame = lugar(t.x, t.z, t.giro) * CFrame.new(-0.06, 7.31, -0.42)
 	local gui = Instance.new("SurfaceGui")
+	Idioma.propio(gui)
 	gui.Name = "Cuadro"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 50

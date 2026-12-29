@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
 local Lamina = require(script.Parent:WaitForChild("Menu"):WaitForChild("Lamina"))
 local yo = Players.LocalPlayer
@@ -50,6 +51,7 @@ function Piezas.pantalla(nombre: string, orden: number, bordes: Enum.ScreenInset
 	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	g.ScreenInsets = bordes
 	g.DisplayOrder = orden -- los botones táctiles de Roblox van en 0
+	Idioma.propio(g)
 	g.Parent = yo:WaitForChild("PlayerGui")
 	return g
 end
@@ -67,12 +69,13 @@ function Piezas.tonoDeNivel(mas: number): Color3
 	return if mas >= 5 then Color3.fromRGB(255, 118, 102) elseif mas >= 3 then Color3.fromRGB(255, 190, 90) else Piezas.BLANCO
 end
 -- ===== Letras =====
--- Renglones y explicaciones: Oswald, la misma del menú. Crece hasta llenar su caja (`tope` la detiene).
+-- Renglones y explicaciones: Oswald, la misma del menú. Crece hasta llenar su caja (`tope` la detiene). El texto se escribe en español y
+-- sale en el idioma de quien juega.
 function Piezas.texto(padre: Instance, t: string, tam: UDim2, pos: UDim2, izquierda: boolean?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Size, l.Position = tam, pos
-	l.Text = t
+	Idioma.pon(l, t)
 	l.Font = Enum.Font.Oswald
 	l.TextScaled = true
 	l.TextColor3 = Piezas.BLANCO
@@ -115,7 +118,8 @@ end
 -- Todo en medidas del lienzo; `s` = su escala; `em` = lo más que puede medir cada letra (0: siempre la de leer).
 local NITIDAS = { 24, 16, 12, 32 / 3, 8 } -- puntos por letra con los que cada pixel suyo cae en pixeles enteros
 function Piezas.renglon(l: TextLabel, t: string, tam: UDim2, pos: UDim2, ancho: number, em: number, s: number)
-	local cabe = math.min(em, ancho / math.max(utf8.len(t) or #t, 1))
+	local dice = Idioma.di(t)
+	local cabe = math.min(em, ancho / math.max(utf8.len(dice) or #dice, 1))
 	local pixeles = cabe * s >= 7.4
 	if pixeles then
 		for _, q in NITIDAS do
@@ -125,7 +129,8 @@ function Piezas.renglon(l: TextLabel, t: string, tam: UDim2, pos: UDim2, ancho: 
 			end
 		end
 	end
-	l.Text, l.Size = t, tam
+	Idioma.pon(l, t)
+	l.Size = tam
 	l.Position = if pixeles then pos - UDim2.fromOffset(0, cabe * 0.11) else pos
 	l.Font = if pixeles then Enum.Font.Arcade else Enum.Font.Oswald
 	l.TextStrokeTransparency = if pixeles then 0 else 0.35

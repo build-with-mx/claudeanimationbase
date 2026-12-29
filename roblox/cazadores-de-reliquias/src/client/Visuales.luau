@@ -17,6 +17,7 @@ local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Pixel = require(script.Parent:WaitForChild("Pixel"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
@@ -86,6 +87,7 @@ local LETRA = (if UserInputService.TouchEnabled then 13 else 15) + math.min(4, m
 local NOMBRE_LEJOS = 42 -- studs desde ti: más allá, sin letrero
 local function letrero(raiz: BasePart, info: Config.InfoEnemigo): (Frame, TextLabel)
 	local b = Instance.new("BillboardGui")
+	Idioma.propio(b)
 	b.Size = UDim2.fromOffset(130, LETRA + 9)
 	b.StudsOffset = Vector3.new(0, info.altura / 2 + 1, 0)
 	b.MaxDistance = 75
@@ -131,7 +133,7 @@ local function nombrar(desde: Vector3, cam: Camera)
 		local c, info = q.c, Config.Enemigos[q.c.tipo]
 		local p = cam.CFrame:PointToObjectSpace(c.raiz.Position + Vector3.new(0, info.altura / 2 + 1, 0))
 		local entero = not dicho[c.tipo]
-		local t = if entero then `Nv {info.nivel} · {info.nombre}` else `Nv {info.nivel}`
+		local t = Idioma.di(if entero then `Nv {info.nivel} · {info.nombre}` else `Nv {info.nivel}`)
 		local x, y, medio = p.X / -p.Z * pantalla, p.Y / -p.Z * pantalla, (utf8.len(t) or 0) * LETRA * 0.16 + 4
 		local cabe = p.Z < -1
 		for _, o in puestos do

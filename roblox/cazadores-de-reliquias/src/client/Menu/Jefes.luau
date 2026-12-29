@@ -9,6 +9,7 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
+local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
@@ -170,13 +171,13 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			vuelve.Name = "Vuelve"
 			l.cada(function()
 				local falta = Interfaz.vuelve(elegido)
-				vuelve.Text = if falta then `Vuelve en {Interfaz.reloj(falta)}` else ""
+				vuelve.Text = if falta then Idioma.di(`Vuelve en {Interfaz.reloj(falta)}`) else ""
 			end)
 			y += 68
 			local function trucos()
 				titulo("Cómo se le gana")
 				for _, t in Config.TrucosJefe[elegido] do
-					local alto = if (utf8.len(t) or 0) * 4.4 > ancho - 20 then 38 else 20 -- cabe en un renglón, o en dos
+					local alto = if (utf8.len(Idioma.di(t)) or 0) * 4.4 > ancho - 20 then 38 else 20 -- cabe en un renglón, o en dos
 					Kit.liso(lienzo, 4, y + 7, 6, 6, colorDe(elegido)).Name = "Truco"
 					Kit.texto(lienzo, t, 18, y, ancho - 20, alto, 15, Kit.CLARO, nil, true)
 					y += alto + 3

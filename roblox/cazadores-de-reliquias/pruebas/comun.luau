@@ -4,7 +4,9 @@ local v3 = M.v3
 local function revisar(nombre, ok, detalle)
 	print((if ok then "ok     " else "FALLA  ") .. nombre .. (if detalle ~= nil then "  →  " .. tostring(detalle) else ""))
 end
+local faltaIngles = nil -- con `--dato idioma=en` (ver más abajo, después de `fuente`)
 local function fin()
+	if faltaIngles then faltaIngles() end
 	for _, e in M.errores do
 		print("FALLA  error al ejecutar: " .. e)
 	end
@@ -142,6 +144,38 @@ local function fuente(camino)
 		n = sigue
 	end
 	return n
+end
+-- Con `--dato idioma=en` todos juegan en inglés. Al terminar se revisa cada texto que se pintó: si trae una palabra que no está en el inglés del
+-- juego (ni es el nombre de alguien), es que se quedó en español.
+if M.datos.idioma == "en" then
+	M.textos = {}
+	local sabe = {}
+	local function palabras(t, f)
+		t = string.gsub(string.lower(t), "[\194\196-\244][\128-\191]+", " ") -- fuera guiones, comillas y emojis
+		for x in string.gmatch(t, "[%a\195\128-\191]+") do if #x > 1 then f(x) end end
+	end
+	for _, donde in { "StarterPlayer/StarterPlayerScripts/Ingles", "ReplicatedFirst/Lengua" } do
+		for en in string.gmatch(fuente(donde).fuente, '%] = "([^\n]*)",\n') do
+			palabras(string.gsub(en, "\\n", " "), function(x) sabe[x] = true end)
+		end
+	end
+	local igual = { CAZADORES = true, DE = true, RELIQUIAS = true, ["Español"] = true, English = true } -- el título del juego y los botones de cada idioma
+	local entrar = M.entrar
+	M.entrar = function(nombre, ...)
+		palabras(nombre, function(x) sabe[x] = true end)
+		return entrar(nombre, ...)
+	end
+	faltaIngles = function()
+		local lista = {}
+		for t, donde in M.textos do
+			local rara = nil
+			if not igual[t] then palabras(t, function(x) rara = rara or (not sabe[x] and not string.find(x, "^[ivx]+$") and x) or nil end) end -- («III»)
+			if rara then table.insert(lista, (string.gsub(`{t}  ({donde}: «{rara}»)`, "\n", "\\n"))) end
+		end
+		table.sort(lista)
+		if M.vista then print("en inglés, faltan", #lista) else revisar("Todo lo que salió en pantalla está en inglés", #lista == 0, #lista) end
+		for _, x in lista do print("  sin inglés: " .. x) end
+	end
 end
 -- Las piezas de un modelo propio, según su armado (src/server/Fichas).
 local function piezasDe(tipo)

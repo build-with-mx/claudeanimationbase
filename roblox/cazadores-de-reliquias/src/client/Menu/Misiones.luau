@@ -9,6 +9,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Rumbo = require(Compartido:WaitForChild("Rumbo"))
 local Trabajos = require(Compartido:WaitForChild("Trabajos"))
+local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 local Invita = require(script.Parent.Parent:WaitForChild("Invita"))
 local Rastro = require(script.Parent.Parent:WaitForChild("Rastro"))
@@ -178,7 +179,7 @@ local function camino(ctx: Kit.Ctx, f: Frame, w: number, h: number)
 	s.CanvasPosition = Vector2.new(0, Kit.px(math.max(0, (van - 2) * fila)))
 	if invita then
 		local ancho = wd - 12
-		local dice = if ancho >= 276 then "INVITAR AMIGOS" else "INVITAR"
+		local dice = Idioma.di(if ancho >= 276 then "INVITAR AMIGOS" else "INVITAR")
 		local letras = #dice * 16
 		local b = Kit.boton(f, "Turq", x, y0 + alto - 46, ancho, 48, Invita.abrir)
 		b.Name = "Invitar"
@@ -308,7 +309,8 @@ function Misiones.pintar(ctx: Kit.Ctx)
 		f.ZIndex = 5
 		local x = 0
 		for _, p in SECCIONES do
-			local si, letras = p[1] == vista, #p[2] * 16
+			local nombre = Idioma.di(p[2])
+			local si, letras = p[1] == vista, #nombre * 16
 			local ancho = letras + (if conDibujo then 58 else 20)
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
 				if vista ~= p[1] then
@@ -320,7 +322,7 @@ function Misiones.pintar(ctx: Kit.Ctx)
 			if conDibujo then
 				Kit.icono(b, p[3], 8, 3, 32)
 			end
-			Kit.arcade(b, p[2], if conDibujo then 46 else 10, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
+			Kit.arcade(b, nombre, if conDibujo then 46 else 10, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
 			x += ancho + 6
 		end
 	end)

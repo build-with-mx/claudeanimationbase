@@ -12,6 +12,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Rastro = require(script.Parent.Parent:WaitForChild("Rastro"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
@@ -162,6 +163,7 @@ local function loQuePide(f: Instance, x: number, y: number, w: number, h: number
 end
 -- Un rótulo de letra cuadrada que se achica si el botón es angosto.
 local function rotulo(b: TextButton, t: string, ancho: number, color: Color3)
+	t = Idioma.di(t)
 	local letras = utf8.len(t) or #t
 	if letras * 16 + 10 <= ancho then
 		Kit.rotulo(b, t, color)
@@ -331,7 +333,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			Kit.pieza(volver, "Volver", 13, 9)
 			Kit.icono(f, if i == 1 then e else e .. i, 72, 6, 64)
 			Kit.texto(f, hab.nombre, 140, 14, sw - 160 - rework * 18, 24, 22, (Habilidades.colores(e, rework)))
-			estrellas(f, math.min(sw - 20 - rework * 18, 146 + (utf8.len(hab.nombre) or 10) * 9.5), 16, rework)
+			estrellas(f, math.min(sw - 20 - rework * 18, 146 + (utf8.len(Idioma.di(hab.nombre)) or 10) * 9.5), 16, rework)
 			local arriba = Kit.texto(f, if listo then `¡Despertó! Así subió con el {paso.nombre}` elseif sig and paso then `Con el {paso.nombre} sube todo` elseif paso then "Despierto al máximo: así subió" else "",
 				140, 40, sw - 156, 18, 16, if listo then GANA else Kit.TENUE)
 			if listo then
@@ -656,7 +658,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 	end, function(f)
 		f.ZIndex = 5
 		if hojaAbierta() and elegida then
-			local nombre = Kit.mayusculas(Habilidades.Familias[elegida].corto)
+			local nombre = Kit.mayusculas(Idioma.di(Habilidades.Familias[elegida].corto))
 			local ancho = (utf8.len(nombre) or #nombre) * 16 + 26
 			Kit.pieza(f, "LosaLisa", 0, 0, ancho, 32)
 			Kit.titulo(f, nombre, 0, 10, ancho, Kit.ORO)
@@ -665,7 +667,8 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		local conDibujo = anchoIzq >= 330 -- en lo más angosto sólo cabe el nombre
 		local x = 0
 		for _, p in SECCIONES do
-			local si, letras = p[1] == tipoVisto(), #p[2] * 16
+			local nombre = Idioma.di(p[2])
+			local si, letras = p[1] == tipoVisto(), #nombre * 16
 			local ancho = letras + (if conDibujo then 58 else 24)
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
 				if tipoVisto() ~= p[1] then
@@ -677,7 +680,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 			if conDibujo then
 				Kit.icono(b, p[3], 8, 3, 32)
 			end
-			Kit.arcade(b, p[2], ancho - letras - 12, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
+			Kit.arcade(b, nombre, ancho - letras - 12, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
 			x += ancho + 6
 		end
 	end)

@@ -19,6 +19,7 @@ local Rumbo = require(Compartido:WaitForChild("Rumbo"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
 local Efectos = require(script.Parent:WaitForChild("Efectos"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
 
@@ -236,6 +237,7 @@ local function juntar(a: Anuncio, antes: Anuncio)
 	a.urge = a.urge or antes.urge -- lo urgente no pierde su lugar porque le llegue su «+60 monedas»
 end
 function Interfaz.anunciar(a: Anuncio)
+	a.titulo, a.sub = Idioma.di(a.titulo), if a.sub then Idioma.di(a.sub) else nil
 	local ahora = visto
 	if ahora and ((a.grupo and ahora.grupo == a.grupo) or (a.fugaz and ahora.fugaz)) then
 		if ahora.grupo == a.grupo then
@@ -263,6 +265,7 @@ function Interfaz.anunciar(a: Anuncio)
 	task.spawn(pasar)
 end
 -- «¡Nivel 17! 7 puntos por repartir», «Venciste a Beto · +120 monedas», «Refugio (zona segura)»: lo primero es el título y lo demás va abajo.
+-- (Llega ya en el idioma de quien juega: partido antes, los pedazos no se podrían traducir.)
 local function partir(t: string): (string, string?)
 	local parte: number, sigue: number = #t, #t
 	for _, q in { { " · ", 0 }, { "! ", 1 }, { ": ", 0 }, { " (", 0 } } :: { { any } } do
@@ -275,11 +278,12 @@ local function partir(t: string): (string, string?)
 		return t, nil
 	end
 	local detalle = string.gsub(string.sub(t, sigue), "^([^(]*)%)$", "%1") -- lo que iba entre paréntesis
-	return string.sub(t, 1, parte), string.upper(string.sub(detalle, 1, 1)) .. string.sub(detalle, 2)
+	return Idioma.ya(string.sub(t, 1, parte)), Idioma.ya(string.upper(string.sub(detalle, 1, 1)) .. string.sub(detalle, 2))
 end
 -- Un texto del servidor. Los «no se puede» pasan primero, duran poco y tarde ya no se entienden.
 Interfaz.desvio = nil :: ((t: string, tipo: string) -> boolean)? -- con el menú abierto, él enseña los avisos cortos
 function Interfaz.avisar(t: string, tipo: string, grupo: string?)
+	t = Idioma.di(t) -- entero, antes de partirlo
 	local otro = Interfaz.desvio
 	if otro and otro(t, tipo) then
 		return
@@ -295,7 +299,7 @@ end
 -- Al entrar a un lugar: con la cara de su jefe, o el mapa si no hay peligro. Lo de la zona roja no espera a nadie: es lo que hay que saber.
 function Interfaz.zona(z: Config.Zona, peligro: boolean)
 	local icono = if peligro then "Pelea" elseif z == Config.Pueblo then "Refugio" else "Secretos"
-	local titulo, sub = partir(z.nombre)
+	local titulo, sub = partir(Idioma.di(z.nombre))
 	if Iconos.lamina() then
 		titulo = string.match(titulo, "^%S+%s+(.+)$") or titulo -- sin su emoji
 	end
@@ -426,6 +430,7 @@ local function ranura(padre: Instance, nombre: string, emoji: string): Ranura
 	}
 end
 local function rotular(r: Ranura, t: string)
+	t = Idioma.di(t)
 	if r.tecla.Text ~= t then
 		r.tecla.Text = t
 		r.placa.Visible = t ~= ""
@@ -857,7 +862,7 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 	placaGema.Visible, placaFondo.Visible = objeto == nil, objeto == nil
 	if objeto then
 		Piezas.cambiar(placaDibujo, txt("EnMano"), objeto.icono)
-		placaTxt.Text, placaCambio.Text = `{objeto.nombre} x{num("Obj_" .. txt("EnMano"))}`, ""
+		placaTxt.Text, placaCambio.Text = Idioma.di(`{objeto.nombre} x{num("Obj_" .. txt("EnMano"))}`), ""
 		placaPanel.filo(objeto.color)
 	end
 	local misma = familia == cargada
@@ -878,7 +883,7 @@ function Interfaz.refrescarRanuras(recargas: { [string]: { fin: number, total: n
 		local suya = Botin.de(familia, rareza)
 		Piezas.cambiar(placaGema, Iconos.rareza(suya.gema), suya.icono)
 		placaMas.Text = if suya.final then "★" elseif suya.mas > 0 then `+{suya.mas}` else ""
-		placaTxt.Text, placaCambio.Text = `{f.corto} Nv {nivel}`, cambio
+		placaTxt.Text, placaCambio.Text = Idioma.di(`{f.corto} Nv {nivel}`), Idioma.di(cambio)
 		placaNivel.Size = UDim2.fromScale(if pide > 0 then math.clamp(lleva / pide, 0, 1) else 1, 1)
 		if llevaba ~= lleva then
 			llevaba, aprendio = lleva, ahora -- acaba de aprender algo: la barrita brilla
@@ -934,6 +939,7 @@ end
 
 -- ===== A quién y cómo se golpea =====
 local marca = Instance.new("BillboardGui")
+Idioma.propio(marca)
 marca.Name = "Marca"
 marca.Size = UDim2.fromOffset(26, 26)
 marca.AlwaysOnTop = true
@@ -1023,11 +1029,11 @@ function Interfaz.pistaDeGolpe(cual: string?) -- "golpe", "combo", o el ataque f
 	if cual then
 		local modo = aparato()
 		pistaEscala.Scale = (if esCelular() then 1.1 else 1) * (1 + math.sin(os.clock() * 5) * 0.03) -- respira
-		pistaTxt.Text = if cual == "combo" then "Pega 4 veces seguidas: el último remata"
+		pistaTxt.Text = Idioma.di(if cual == "combo" then "Pega 4 veces seguidas: el último remata"
 			elseif i then (if modo == "pc" then `Tecla {TECLAS.pc[i - 1]}: ataque fuerte` else `{if modo == "mando" then "Aprieta" else "Toca"} el botón que brilla: ataque fuerte`)
 			elseif modo == "tactil" then "Toca la pantalla para golpear"
 			elseif modo == "mando" then "Aprieta R2 para golpear"
-			else "Haz clic para golpear"
+			else "Haz clic para golpear")
 	end
 end
 
@@ -1096,7 +1102,7 @@ Interfaz.jalonBoton, Interfaz.soltarBoton = jalonBoton, soltarBoton
 local jalonMando, soltarMando = dibujoMando(jalonBoton, 44, UDim2.new(0, -22, 0.5, -22)), dibujoMando(soltarBoton, 36, UDim2.new(1, -18, 0.5, -18))
 function Interfaz.jalando(si: boolean)
 	local modo = aparato()
-	jalonBotonTxt.Text = if modo == "pc" then "¡Clic rápido!" elseif modo == "mando" then "¡Rápido!" else "¡Toca rápido!"
+	Idioma.pon(jalonBotonTxt, if modo == "pc" then "¡Clic rápido!" elseif modo == "mando" then "¡Rápido!" else "¡Toca rápido!")
 	pintarMando(jalonMando, Enum.KeyCode.ButtonX)
 	pintarMando(soltarMando, Enum.KeyCode.ButtonB)
 	guiJalon.Enabled = si
@@ -1186,7 +1192,7 @@ local function dibujoDeMision(): string
 end
 local dibujada = "Mision"
 local function ponerMision()
-	local m, d = Interfaz.encargo(), dibujoDeMision()
+	local m, d = Idioma.di(Interfaz.encargo()), dibujoDeMision()
 	if d ~= dibujada then
 		dibujada = d
 		Piezas.cambiar(misionDibujo, d, Iconos.emoji(d) or "🎯")
@@ -1204,6 +1210,7 @@ end
 
 -- ===== Flecha de misión ===== (o, si pediste que te guíen a un lugar, la suya: turquesa)
 local flecha = Instance.new("BillboardGui")
+Idioma.propio(flecha)
 flecha.Name = "Flecha"
 flecha.Size = UDim2.fromOffset(70, 80)
 flecha.StudsOffset = Vector3.new(0, 7, 0)
@@ -1276,7 +1283,7 @@ end
 
 -- ===== Refrescar =====
 local function refrescar()
-	tituloNivel.Text = "Nivel " .. num("Nivel")
+	tituloNivel.Text = Idioma.di("Nivel " .. num("Nivel"))
 	monedas.Text = tostring(num("Monedas"))
 	ponerMision()
 	local sube = num("ExpSubir")
@@ -1307,5 +1314,9 @@ end)
 refrescar()
 pintarEnergia()
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refrescar)
+Idioma.alCambiar(function()
+	acomodar()
+	refrescar()
+end)
 
 return Interfaz

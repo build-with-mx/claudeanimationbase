@@ -13,6 +13,7 @@ local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Ventas = require(Compartido:WaitForChild("Ventas"))
+local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
 local Vista3D = require(script.Parent:WaitForChild("Vista3D"))
@@ -516,7 +517,7 @@ function Tienda.pintar(ctx: Kit.Ctx)
 	-- ===== Montados sobre la orilla: los botones de las cuatro partes =====
 	local letras = 0
 	for _, p in PARTES do
-		letras += #p.nombre * 16
+		letras += #Idioma.di(p.nombre) * 16
 	end
 	local conDibujo = w >= letras + 4 * 58 + 60
 	local hueco = if conDibujo then 58 else math.clamp(math.floor((w - 36 - letras) / 4), 12, 28)
@@ -526,7 +527,7 @@ function Tienda.pintar(ctx: Kit.Ctx)
 		f.ZIndex = 5
 		local x = 0
 		for _, p in PARTES do
-			local si, largo = p.clave == parte, #p.nombre * 16
+			local si, largo = p.clave == parte, #Idioma.di(p.nombre) * 16
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, largo + hueco, 44, function()
 				if parte ~= p.clave or reinicia then
 					parte, reinicia = p.clave, false

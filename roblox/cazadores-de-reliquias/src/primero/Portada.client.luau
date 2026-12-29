@@ -3,7 +3,7 @@
 -- no pide ningún módulo de afuera. Cuánto falta se lo dice el cliente (client/Carga) con el atributo «Carga» del jugador, de 0 a 1.
 -- La primera vez en un aparato hay que bajar todo: mientras llega su imagen, la portada es un boceto hecho de marcos (Boceto) con el título en
 -- letras, y aquí mismo se piden, antes que nada, las láminas de los botones y del menú. Si algo se atora se puede tocar para entrar, y al
--- final se abre sola: nadie se queda viendo la portada.
+-- final se abre sola: nadie se queda viendo la portada. Los textos están en español, y Lengua los da en inglés a quien no lo habla.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
@@ -48,6 +48,12 @@ local yo = Players.LocalPlayer
 local pantallas = yo:WaitForChild("PlayerGui")
 local azar = Random.new()
 
+-- (Si Lengua no llegara, la portada sale en español: no se queda esperándola.)
+local lengua = script.Parent and script.Parent:WaitForChild("Lengua", 2)
+local di = function(t: string): string
+	return t
+end
+
 local g = Instance.new("ScreenGui")
 g.Name = "Carga"
 g.IgnoreGuiInset = true
@@ -55,6 +61,11 @@ g.ScreenInsets = Enum.ScreenInsets.None
 g.DisplayOrder = 1000
 g.ResetOnSpawn = false
 g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+if lengua then
+	local Lengua = require(lengua) :: { portada: (string) -> string, propio: (GuiBase2d) -> () }
+	di = Lengua.portada
+	Lengua.propio(g)
+end
 
 local function marco(padre: Instance, color: Color3, z: number, transparencia: number?): Frame
 	local f = Instance.new("Frame")
@@ -236,7 +247,7 @@ barra.AnchorPoint = Vector2.new(0.5, 0.5)
 local filo, hueco = marco(barra, COBRE, 1), marco(barra, HUECO, 2)
 local lleno = marco(hueco, ORO, 1)
 local claro, bajo = marco(lleno, LUZ, 2), marco(lleno, COBRE, 2)
-local estado = letra(PASOS[1].dice, Enum.Font.Arcade, BLANCO, 6)
+local estado = letra(di(PASOS[1].dice), Enum.Font.Arcade, BLANCO, 6)
 local consejo = letra("", Enum.Font.Oswald, Color3.fromRGB(222, 218, 236), 6)
 consejo.TextWrapped, consejo.TextYAlignment = true, Enum.TextYAlignment.Top
 estado.Name, consejo.Name = "Estado", "Consejo"
@@ -409,15 +420,15 @@ local function esperar()
 			dice = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Toca para entrar" else "Pulsa para entrar"
 			estado.TextTransparency = if ahora % 1 < 0.7 then 0 else 0.6
 		end
-		estado.Text = dice
+		estado.Text = di(dice)
 		if ahora > sigue or not explico and ahora - desde > LENTA then
 			sigue = ahora + 5
 			if ahora - desde > LENTA and not explico then
 				explico, sigue = true, ahora + 9
-				consejo.Text = PRIMERA_VEZ
+				consejo.Text = di(PRIMERA_VEZ)
 			else
 				turno = turno % #CONSEJOS + 1
-				consejo.Text = CONSEJOS[turno]
+				consejo.Text = di(CONSEJOS[turno])
 			end
 		end
 		for _, b in brasas do

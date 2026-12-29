@@ -22,9 +22,11 @@ local Efectos = require(script.Parent:WaitForChild("Efectos"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Visuales = require(script.Parent:WaitForChild("Visuales"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Invita = require(script.Parent:WaitForChild("Invita"))
 local Letreros = require(script.Parent:WaitForChild("Letreros"))
+local Marcador = require(script.Parent:WaitForChild("Marcador"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Despeje = require(script.Parent:WaitForChild("Despeje"))
@@ -1559,12 +1561,14 @@ if yo.Character then
 	task.spawn(alAparecer, yo.Character)
 end
 
+Idioma.iniciar()
 Efectos.iniciar()
 Empuje.iniciar()
 Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Rivales.iniciar()
+Marcador.iniciar()
 Paisaje.iniciar()
 Vecinos.iniciar()
 Cazador.iniciar()
@@ -1879,7 +1883,7 @@ local function pesarLugar(clima: string) -- cuánta memoria lleva y cuánto cues
 	end
 end
 task.spawn(function()
-	warn(`[Testigo] memoria al entrar: {math.round(Stats:GetTotalMemoryUsageMb())} MB`)
+	warn(`[Testigo] memoria al entrar: {math.round(Stats:GetTotalMemoryUsageMb())} MB; idioma {Idioma.cual()} ({yo.LocaleId})`)
 	for _, espera in { 40, 80, 120, 180, 240, 300, 300, 300 } do
 		task.wait(espera)
 		local lista: { Gasto } = {}

@@ -6,6 +6,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
 local num = Datos.num
@@ -138,7 +139,7 @@ function Guia.pintar(ctx: Kit.Ctx)
 				y += math.max(26, n * 17 + 6)
 			end
 			if cerca and fam.conjuro then
-				local t = `De cerca · {fam.conjuro}: {string.lower(cerca.texto)}`
+				local t = Idioma.ya(`{Idioma.di("De cerca")} · {Idioma.di(fam.conjuro)}: {string.lower(Idioma.di(cerca.texto))}`)
 				local n = Kit.renglones(t, ancho - 48, 16)
 				Kit.texto(lienzo, t, 48, y, ancho - 48, n * 17, 16, Kit.TENUE, nil, true)
 				y += n * 17 + 6

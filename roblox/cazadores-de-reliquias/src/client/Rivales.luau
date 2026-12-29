@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
@@ -22,6 +23,7 @@ local Rivales = {}
 local function hacer(cuerpo: Model, cabeza: BasePart, h: Humanoid): Placa
 	h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	local g = Instance.new("BillboardGui")
+	Idioma.propio(g)
 	g.Name = "PlacaDeJugador"
 	g.Size = UDim2.fromOffset(170, LETRA + 9)
 	g.StudsOffsetWorldSpace = Vector3.new(0, cabeza.Size.Y / 2 + 0.5, 0)
@@ -75,7 +77,7 @@ local function mirar()
 			local p = placas[j] or hacer(cuerpo, cabeza, h)
 			placas[j] = p
 			local nivel = j:GetAttribute("Nivel")
-			local texto = if type(nivel) == "number" then `Nv {nivel} · {j.DisplayName}` else j.DisplayName
+			local texto = if type(nivel) == "number" then `{Idioma.di("Nv")} {nivel} · {j.DisplayName}` else j.DisplayName -- su nombre, tal cual
 			p.letra.Text = texto
 			p.cartel.Enabled = h.Health > 0
 			-- sólo donde se puede pelear importa si es mucho para ti

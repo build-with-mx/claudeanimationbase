@@ -260,6 +260,7 @@ local function publicar(e: Estado)
 	j:SetAttribute("AjusteMusica", p.ajustes.musica)
 	j:SetAttribute("AjusteDestellos", p.ajustes.destellos)
 	j:SetAttribute("AjusteOirMemes", p.ajustes.oirMemes)
+	j:SetAttribute("AjusteIdioma", p.ajustes.idioma)
 	for _, a in Config.Atributos do
 		j:SetAttribute("Atr" .. a, p.atributos[a])
 	end
@@ -272,11 +273,7 @@ local function publicar(e: Estado)
 	j:SetAttribute("TrabajoVa", p.trabajoVa)
 	j:SetAttribute("Trabajo", p.trabajo)
 	j:SetAttribute("Hechos", p.hechos)
-	local marcador = j:FindFirstChild("leaderstats")
-	if marcador then
-		(marcador:FindFirstChild("Nivel") :: IntValue).Value = p.nivel;
-		(marcador:FindFirstChild("Victorias") :: IntValue).Value = p.victorias
-	end
+	j:SetAttribute("Victorias", p.victorias) -- con esto y su nivel, cada aparato llena la lista de jugadores (client/Marcador)
 	revisarSecretos(e)
 end
 Jugadores.publicar = publicar
@@ -1074,10 +1071,11 @@ local function alEntrar(j: Player)
 	Datos.abrir(j.UserId)
 	if not puedeGuardar and not RunService:IsStudio() then
 		-- Dejarlo jugar en blanco sería peor: perdería todo lo que haga. En Studio sí se puede, para probar sin publicar.
+		-- (Va en los dos idiomas: el servidor no sabe cuál habla.)
 		j:Kick(
 			if atrasado
-				then "Este servidor todavía tiene la versión anterior del juego. Tu partida está a salvo: vuelve a entrar para ir a uno nuevo."
-				else "No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar."
+				then "Este servidor todavía tiene la versión anterior del juego. Tu partida está a salvo: vuelve a entrar para ir a uno nuevo.\n\nThis server still runs the previous version of the game. Your progress is safe: join again to get a new one."
+				else "No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.\n\nWe couldn't open your saved game. It's safe: wait about 5 minutes and join again."
 		)
 		return
 	end
@@ -1133,15 +1131,6 @@ local function alEntrar(j: Player)
 	end
 	estados[j] = e
 	j.DevEnableMouseLock = false -- Shift se usa para esquivar
-
-	local marcador = Instance.new("Folder")
-	marcador.Name = "leaderstats"
-	for _, nombre in { "Nivel", "Victorias" } do
-		local v = Instance.new("IntValue")
-		v.Name = nombre
-		v.Parent = marcador
-	end
-	marcador.Parent = j
 
 	publicar(e)
 	for id, hora in partida.cofres do

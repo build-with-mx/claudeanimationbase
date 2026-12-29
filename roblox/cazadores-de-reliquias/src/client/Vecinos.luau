@@ -14,6 +14,7 @@ local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Biblioteca = require(script.Parent:WaitForChild("Biblioteca"))
 local Charlas = require(script.Parent:WaitForChild("Charlas"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Letra = require(script.Parent:WaitForChild("Letra"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
@@ -135,6 +136,8 @@ local function medir(t: string, tam: number, tope: number): (number, number)
 	return mas * cada, n
 end
 local function abrir(raiz: BasePart, arriba: number, nombre: string, t: string): Globo
+	nombre = Idioma.di(nombre)
+	t = Idioma.di(t)
 	local s = Interfaz.escala.Scale
 	local dedo = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local mas = math.min(4, Letra.mas()) -- quien agrandó las letras en Roblox también las quiere aquí
@@ -147,6 +150,7 @@ local function abrir(raiz: BasePart, arriba: number, nombre: string, t: string):
 
 	local g = Instance.new("BillboardGui")
 	g.Name = "Globo"
+	Idioma.propio(g)
 	g.AlwaysOnTop, g.ClipsDescendants, g.ResetOnSpawn = true, false, false
 	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	g.MaxDistance = 40

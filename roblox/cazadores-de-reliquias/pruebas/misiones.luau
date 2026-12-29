@@ -1,6 +1,6 @@
 -- El viejo cazador de punta a punta: te llama, te da misiones, te las paga, la Herrera te enseña la forja (el dedo dice dónde tocar) y los
 -- encargos que no se acaban. Todo con los botones que salen en la pantalla.
--- PARTES: parte=camino | parte=forja | parte=encargos | parte=trampas | parte=tamanos,letra=0 | parte=tamanos,letra=4 | parte=tamanos,letra=9
+-- PARTES: parte=camino | parte=forja | parte=encargos | parte=trampas | parte=tamanos,letra=0 | parte=tamanos,letra=4 | parte=tamanos,letra=9 | parte=tamanos,letra=9,idioma=en
 -- MINUTOS: 9
 local PARTE = M.datos.parte
 if M.datos.letra then M.letra = tonumber(M.datos.letra) end

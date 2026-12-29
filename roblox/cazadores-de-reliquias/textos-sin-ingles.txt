@@ -1,0 +1,64 @@
+# Textos del código que no necesitan su pareja en src/client/Ingles.luau. Los revisa herramientas/textos.py.
+# --- Nadie los ve: van al registro, o son nombres de Roblox y del programa
+{1} MB, del mundo faltan {2} de {3}, vestido {4}%, en fila {5}, Roblox {6}, prestadas {7}
+lo de pelear
+los sonidos
+las canciones
+los cielos
+ya se puede tocar
+todavía no se puede tocar
+misión nueva
+{1} s de pelea, {2} con {3} y {4} con {5}, {6} fuertes, {7} esquivas, {8} pociones
+sin consejo
+sin jefe
+llega a {1}
+sombras {1} con {2} mil, pantalla {3},
+con su imagen suelta
+sin permiso
+un jugador a {1}
+{1} caídas, misión «{2}», prueba «{3}»
+trae {1} y {2}, en la mano {3}, vida {4} de {5},
+energía {1}, camina {2}, escena {3}
+cerca: {1}
+acaba de pasar: {1}
+cielo {1}
+Left Arm
+Right Arm
+Left Leg
+Right Leg
+sin cuerpo
+Á
+É
+Í
+Ó
+Ú
+^Failed to load (.+)%.SurfaceAppearance%. PBR
+[Reporte {1}] no se pudo anotar lo demás: {2}
+está
+no está
+arma de {1}
+# --- Se arman por pedazos: en Ingles.luau está cada forma completa
+hacerle un rework a
+Para {1} {2} pido esto. {3}
+{1} {2}: tu progreso se guarda y regresas solo
+💠 +{1} esencia{2} antigua{3} (sirven para los reworks)
+se le suma
+va entero en
+más seguidos
+área +
+de daño a jefes
+energía −
+te cura
+de lo que pegas
+evolucionar en la forja
+hacerle un rework
+Usa {1} hasta su nivel {2} y podrás {3} ({4}/{5})
+el rework de
+Consigue una esencia para {1} {2}: vence otra vez {3}
+Junta {1} monedas para {2} {3} en la forja ({4}/{5})
+de nivel {1} o más
+# --- Ya van en los dos idiomas, o son iguales en los dos
+Español
+Este servidor todavía tiene la versión anterior del juego. Tu partida está a salvo: vuelve a entrar para ir a uno nuevo.\n\nThis server still runs the previous version of the game. Your progress is safe: join again to get a new one.
+No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.\n\nWe couldn't open your saved game. It's safe: wait about 5 minutes and join again.
+Rival de prueba

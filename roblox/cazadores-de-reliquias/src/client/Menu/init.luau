@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Kit = require(script:WaitForChild("Kit"))
@@ -274,7 +275,7 @@ local function abrirPagina(dato: any?)
 		Kit.pieza(marco, "Musgo", w - 84, 3).ZIndex = 4
 	end
 	-- El nombre de la pestaña, en una placa montada sobre la orilla (las que tienen partes ponen ahí sus botones).
-	local nombre = TITULOS[pestana]
+	local nombre = Idioma.di(TITULOS[pestana])
 	local ancho = (utf8.len(nombre) or #nombre) * 16 + 26
 	local placa = Kit.caja(r, plano.x + x0 + 12, plano.y - 12, ancho, 32)
 	l.al(function()
@@ -379,7 +380,7 @@ local function avisar(t: string, tipo: string): boolean
 	if aviso then
 		aviso:Destroy()
 	end
-	t = Kit.sinEmoji(t)
+	t = Idioma.di(Kit.sinEmoji(t))
 	numeroAviso += 1
 	local este = numeroAviso
 	local w = math.min(plano.w - 100, 40 + (utf8.len(t) or #t) * 8.4)
@@ -686,6 +687,11 @@ function Menu.inventario(nuevas: { [string]: number }, piezas: { string })
 	pedirRefresco()
 end
 Menu.revisar = pedirRefresco -- cambió algo que no es un atributo
+Idioma.alCambiar(function() -- escogió otro idioma en Ajustes: todo se vuelve a escribir
+	if abierto then
+		armar(nil)
+	end
+end)
 -- Lo que salió de un cofre comprado: si el menú está abierto, el cofre se abre aquí mismo (y dice que sí). `alAbrir`: cuando ya se ve.
 function Menu.premio(clave: string, repetida: boolean, alAbrir: () -> ()): boolean
 	local familia = Botin.leer(clave)

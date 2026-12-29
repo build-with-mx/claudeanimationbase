@@ -10,6 +10,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
@@ -182,6 +183,7 @@ local function vestir(m: Model, tipo: string, rendija: BasePart, peana: BasePart
 		end
 	end
 	local letrero = Instance.new("BillboardGui")
+	Idioma.propio(letrero)
 	letrero.Size = UDim2.fromOffset(190, 24)
 	letrero.StudsOffset = V(0, alto + 1.6, 0)
 	letrero.MaxDistance = 44
@@ -498,7 +500,7 @@ function Cofres.revisar()
 		end
 		if cerca then
 			local info = Config.Cofres[c.tipo]
-			c.letra.Text = if lleno then info.nombre elseif c.tipo == "Elegido" then "" else string.format("%d:%02d", resta // 60, resta % 60)
+			c.letra.Text = if lleno then Idioma.di(info.nombre) elseif c.tipo == "Elegido" then "" else string.format("%d:%02d", resta // 60, resta % 60)
 			c.reloj.Visible = not lleno and c.tipo ~= "Elegido"
 			c.letra.TextColor3 = if lleno then ESTILOS[c.tipo].brillo else Color3.fromRGB(200, 200, 214)
 		end

@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Kit = require(script.Parent:WaitForChild("Menu"):WaitForChild("Kit"))
@@ -91,14 +92,14 @@ local function mide(t: string, tam: number, ancho: number?): Vector2 -- con la l
 	return TextService:GetTextSize(t, px(Kit.tam(tam)), Enum.Font.Oswald, Vector2.new(if ancho then px(ancho) else 1e5, 1e5)) / Kit.E
 end
 local function altoDe(p: Pagina, w: number): number
-	return math.min(math.max(mide(p.t, TAM, w - 44).Y, 30), 112) + (if p.tarea or p.fichas then 46 else 0) + 34
+	return math.min(math.max(mide(Idioma.di(p.t), TAM, w - 44).Y, 30), 112) + (if p.tarea or p.fichas then 46 else 0) + 34
 end
 
 -- ===== Fichas =====
 -- Un dato con su dibujo («+40», «Nivel 3 de 3»). Devuelve lo que mide de ancho; sin `padre`, sólo lo mide.
 local function ficha(padre: Instance?, x: number, y: number, f: Ficha): number
 	local numero = string.match(f.texto, "^[%+%d]+$") ~= nil
-	local letras = if numero then #f.texto * 16 else math.ceil(mide(f.texto, 18).X) + 2
+	local letras = if numero then #f.texto * 16 else math.ceil(mide(Idioma.di(f.texto), 18).X) + 2
 	local w = 36 + letras + (if f.bien ~= nil then 30 else 0) + 8
 	if padre then
 		local c = Kit.caja(padre, x, y, w, 36)
@@ -165,14 +166,15 @@ local function pintar(entra: boolean)
 	local caja = Kit.caja(todo, x0, y0, w, h)
 	caja.Name, caja.ZIndex = "Cuadro", 2
 	Kit.pieza(caja, "Losa", 0, 0, w, h)
-	local placa = #q.nombre * 16 + 28
+	local dice, nombre = Idioma.di(p.t), Idioma.di(q.nombre)
+	local placa = #nombre * 16 + 28
 	local titulo = Kit.caja(todo, x0 + (if hoja then BUSTO + 20 else 14), y0 - 16, placa, 32)
 	titulo.Name, titulo.ZIndex = "Quien", 3
 	Kit.pieza(titulo, "LosaLisa", 0, 0, placa, 32)
-	Kit.titulo(titulo, q.nombre, 0, 9, placa, Kit.ORO)
+	Kit.titulo(titulo, nombre, 0, 9, placa, Kit.ORO)
 
 	local conFichas = p.tarea ~= nil or p.fichas ~= nil
-	local letras = Kit.texto(caja, p.t, 22, 20, w - 44, h - 34 - (if conFichas then 46 else 0), TAM, Kit.BLANCO, nil, true)
+	local letras = Kit.texto(caja, dice, 22, 20, w - 44, h - 34 - (if conFichas then 46 else 0), TAM, Kit.BLANCO, nil, true)
 	letras.Name = "Dice"
 	if conFichas then
 		local y, derecha = h - 52, w - 20
@@ -207,12 +209,13 @@ local function pintar(entra: boolean)
 	-- Botones: el principal, a la derecha, donde queda el pulgar.
 	local xb = x0 + w - 6
 	for i, b in p.botones or {} do
-		local ancho = math.max(112, (utf8.len(b.texto) or #b.texto) * 16 + 34)
+		local rotulo = Idioma.di(b.texto)
+		local ancho = math.max(112, (utf8.len(rotulo) or #rotulo) * 16 + 34)
 		xb -= ancho
 		local estilo = b.estilo or (if i == 1 then "Oro" else "Piedra")
 		local boton = Kit.boton(todo, estilo, xb, y0 - 54, ancho, 50, b.hacer)
 		boton.Name, boton.ZIndex = b.nombre, 3
-		Kit.rotulo(boton, b.texto, if estilo == "Oro" or estilo == "Turq" then Kit.TINTA else Kit.BLANCO)
+		Kit.rotulo(boton, rotulo, if estilo == "Oro" or estilo == "Turq" then Kit.TINTA else Kit.BLANCO)
 		xb -= 6
 		if i == 1 then
 			principal = boton
@@ -225,7 +228,7 @@ local function pintar(entra: boolean)
 	sigue.Name, sigue.Visible = "HayMas", false
 
 	-- Las letras, la boca y el parpadeo.
-	local n = utf8.len(p.t) or #p.t
+	local n = utf8.len(dice) or #dice
 	local quieto = GuiService.ReducedMotionEnabled
 	corre, escrito = os.clock(), quieto
 	letras.MaxVisibleGraphemes = if quieto then -1 else 0

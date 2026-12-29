@@ -81,6 +81,11 @@ for juego in "${JUEGOS[@]}"; do
 	else
 		echo "   sin errores de sintaxis ni de tipos"
 	fi
+
+	# 5. Si el juego está en inglés, que no quede un texto sin su pareja.
+	if [ -f "$juego/src/client/Ingles.luau" ]; then
+		python3 "$RAIZ/herramientas/textos.py" "$juego" || fallos=$((fallos + 1))
+	fi
 done
 
 exit $((fallos > 0))

@@ -5,6 +5,7 @@
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
@@ -27,6 +28,7 @@ local function crear(p: ProximityPrompt, donde: Instance, entrada: Enum.Proximit
 	local letra, chica = if dedo then 32 / 3 / s else 12.4, if dedo then 14 / s else 17
 
 	local g = Instance.new("BillboardGui")
+	Idioma.propio(g)
 	g.Name = "Letrero"
 	g.Active, g.AlwaysOnTop, g.ClipsDescendants = true, true, false
 	g.ResetOnSpawn = false
@@ -81,6 +83,8 @@ local function crear(p: ProximityPrompt, donde: Instance, entrada: Enum.Proximit
 		if falta then -- venció hace poco: su sala está vacía
 			c = `Vuelve en {Interfaz.reloj(falta)}`
 		end
+		a = Idioma.di(a)
+		c = Idioma.di(c)
 		accion.Text, cosa.Text = a, c
 		Piezas.cambiar(dibujo, if type(icono) == "string" then icono else "Secretos", "✋")
 		claro.Visible = sombra

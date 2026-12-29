@@ -4,7 +4,7 @@
 -- semilla=n  minutos=n (del juego)  gente=n (cuántos monos a la vez)  dueno=1 (el primero, con todo al máximo)  aparato=celular|tableta|pc
 -- red=lenta (aparato nuevo: los dibujos tardan 25 s y las texturas 90) o red=mala (nunca llegan)  datos=1 (a ratos no se puede guardar)
 -- historia=1 (cuenta todo lo que hicieron)  botones=1 (qué botones alcanzaron a tocar)
--- PARTES: semilla=1,minutos=3 | semilla=2,dueno=1,minutos=3 | semilla=3,aparato=tableta,datos=1,minutos=3 | semilla=4,aparato=pc,ping=0.2,minutos=3 | semilla=5,gente=3,minutos=2 | semilla=6,red=lenta,minutos=2
+-- PARTES: semilla=1,minutos=3 | semilla=2,dueno=1,minutos=3 | semilla=3,aparato=tableta,datos=1,minutos=3 | semilla=4,aparato=pc,ping=0.2,minutos=3 | semilla=5,gente=3,minutos=2 | semilla=6,red=lenta,minutos=2 | semilla=7,idioma=en,minutos=2
 -- MINUTOS: 9
 local D = M.datos
 local MINUTOS, GENTE, aparato = tonumber(D.minutos) or 5, tonumber(D.gente) or 1, D.aparato or "celular"

@@ -12,6 +12,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
+local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
 local Rastro = require(script.Parent.Parent:WaitForChild("Rastro"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
@@ -172,6 +173,7 @@ local function pintarMundo(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		local q = LaminaMapa.Liston[zona]
 		if q then
 			local roja = zona == "ZonaRoja"
+			nombre = Idioma.di(nombre)
 			local ancho = #nombre * 16 + 44
 			local i = pieza(capa, if roja then "ListonRojo" else "Liston", q[1] * 2, q[2] * 2, ancho)
 			i.ScaleType = Enum.ScaleType.Slice
@@ -371,7 +373,7 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		debajo.Name = "Vuelve"
 		l.cada(function()
 			local falta = Interfaz.vuelve(tipo)
-			debajo.Text = if falta then `Vuelve en {Interfaz.reloj(falta)}` else lema
+			debajo.Text = Idioma.di(if falta then `Vuelve en {Interfaz.reloj(falta)}` else lema)
 			debajo.TextColor3 = if falta then Kit.ORO_CLARO else Kit.TENUE
 		end)
 	end
@@ -467,7 +469,9 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		return
 	end
 	local activo = Rastro.a() == s.id
-	local aw = if jefe then math.floor(dentro * 0.6) else dentro
+	local dice = Idioma.di(if activo then "DEJAR" else "GUÍAME")
+	local largo = (utf8.len(dice) or 0) * 16 + 14
+	local aw = if jefe then math.clamp(largo, math.floor(dentro * 0.6), dentro - 66) else dentro
 	local guia = Kit.boton(f, if activo then "Rojo" else "Oro", 12, by, aw, 44, function()
 		if activo then
 			Rastro.guiar(nil)
@@ -478,7 +482,12 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		end
 	end)
 	guia.Name = "Guiame"
-	Kit.titulo(guia, if activo then "DEJAR" else "GUÍAME", 0, 11, aw, if activo then Kit.BLANCO else Kit.TINTA)
+	local tono = if activo then Kit.BLANCO else Kit.TINTA
+	if largo <= aw then
+		Kit.titulo(guia, dice, 0, 11, aw, tono)
+	else -- «GUIDE ME» en la ficha más angosta: con la letra chica
+		Kit.arcade(guia, dice, 0, 11, aw, 16, tono, "centro", 12)
+	end
 	if jefe and s.tipo then
 		local tipo = s.tipo
 		local ver = Kit.boton(f, "Piedra", 12 + aw + 4, by, dentro - aw - 4, 44, function()
@@ -539,7 +548,8 @@ function Mapa.pintar(ctx: Kit.Ctx)
 		local conDibujo = anchoIzq >= 380 -- en lo más angosto sólo caben los nombres
 		local x = 0
 		for _, p in SECCIONES do
-			local si, letras = p[1] == vista, #p[2] * 16
+			local nombre = Idioma.di(p[2])
+			local si, letras = p[1] == vista, #nombre * 16
 			local ancho = letras + (if conDibujo then 58 else 24)
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
 				if vista ~= p[1] then
@@ -551,7 +561,7 @@ function Mapa.pintar(ctx: Kit.Ctx)
 			if conDibujo then
 				Kit.icono(b, p[3], 8, 3, 32)
 			end
-			Kit.arcade(b, p[2], ancho - letras - 12, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
+			Kit.arcade(b, nombre, ancho - letras - 12, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
 			x += ancho + 6
 		end
 	end)

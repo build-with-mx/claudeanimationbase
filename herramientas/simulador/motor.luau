@@ -520,7 +520,7 @@ local POR_CLASE = {
 	TextButton = function(p) p.Text, p.Modal, p.Active, p.Selectable, p.AutoButtonColor = "Button", false, true, true, true end,
 	ScrollingFrame = function(p) p.CanvasSize, p.ScrollBarThickness, p.ScrollingDirection, p.AbsoluteSize = UDim2.new(0, 0, 2, 0), 12, Enum.ScrollingDirection.XY, v2(0, 0) end,
 	UIListLayout = function(p) p.SortOrder, p.FillDirection, p.HorizontalAlignment, p.Padding = Enum.SortOrder.Name, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, ud(0, 0) end,
-	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn = true, Enum.ZIndexBehavior.Global, true end,
+	LayerCollector = function(p) p.Enabled, p.ZIndexBehavior, p.ResetOnSpawn, p.AutoLocalize = true, Enum.ZIndexBehavior.Global, true, true end,
 	ScreenGui = function(p)
 		local v = servicios.Workspace.d.p.CurrentCamera.d.p.ViewportSize
 		p.DisplayOrder, p.ScreenInsets, p.AbsoluteSize, p.AbsolutePosition = 0, Enum.ScreenInsets.CoreUISafeInsets, v2(v.X - 2 * M.muesca, v.Y - 58), v2(M.muesca, 0)
@@ -578,7 +578,7 @@ local POR_CLASE = {
 		for _, x in { "SkyboxFt", "SkyboxBk", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SkyboxDn", "SunTextureId", "MoonTextureId" } do p[x] = "" end
 		p.SkyboxOrientation, p.StarCount, p.CelestialBodiesShown, p.SunAngularSize, p.MoonAngularSize = v3(), 3000, true, 21, 11
 	end,
-	Player = function(p) p.DisplayName = "" end,
+	Player = function(p) p.DisplayName, p.LocaleId = "", "" end,
 	Tool = function(p) p.RequiresHandle, p.CanBeDropped, p.ManualActivationOnly, p.Enabled, p.ToolTip, p.TextureId = true, true, false, true, "", "" end,
 }
 M.instancias = 0
@@ -818,8 +818,10 @@ local cerradas = setmetatable({}, { __index = function(t, clase)
 	t[clase] = suyas
 	return suyas
 end })
+M.textos = nil -- si una prueba pone aquí una tabla, se anota todo texto que se pinte: [texto] = nombre del letrero
 Inst.__newindex = function(self, k, v)
 	local d = rawget(self, "d")
+	if k == "Text" and M.textos and type(v) == "string" then M.textos[v] = d.p.Name end
 	if k == "Parent" then return ponerPadre(self, v) end
 	if k == "TextScaled" and v == true then self.TextWrapped = true end -- Roblox lo enciende solo
 	if type(v) == "number" and v ~= v then error("NaN en " .. d.p.Name .. "." .. k, 2) end
@@ -1648,6 +1650,7 @@ function M.ruta(a, b)
 end
 servicio("PathfindingService")
 servicio("PhysicsService")
+servicio("LocalizationService")
 met.PathfindingService = { CreatePath = function(_, como)
 	local c, puntos = { Status = Enum.PathStatus.NoPath }, {}
 	function c.ComputeAsync(_, a, b)
@@ -2134,10 +2137,16 @@ end
 
 -- ===== Uso =====
 M.HORA0 = 1.8e9
+-- En qué idioma tiene cada quien su Roblox: M.idiomas[nombre] = "pt-br"; si no, el del dato `idioma` (`--dato idioma=en`); si no, español.
+M.idiomas = {}
+local DE_ALLA = { es = "es-mx", en = "en-us", pt = "pt-br" }
+local function idiomaDe(nombre) return M.idiomas[nombre] or DE_ALLA[M.datos and M.datos.idioma or "es"] or M.datos.idioma end
 M.fisica = {} -- funciones (dt) que mueven a los robots
 function M.iniciar(fuentes)
 	local ping = tonumber(M.datos and M.datos.ping) or 0
 	if ping > 0 then M.red, M.ping = true, ping end
+	local l = servicios.LocalizationService.d.p
+	l.RobloxLocaleId, l.SystemLocaleId = idiomaDe(), idiomaDe()
 	for _, h in fuentes.children do poner(h, game) end
 	for _, x in servicios.ServerScriptService:GetDescendants() do
 		if x.d.clase == "Script" then ejecutar(x, "servidor") end
@@ -2152,7 +2161,7 @@ local id = 1000
 function M.entrar(nombre, userId)
 	id += 1
 	local j = crear("Player", nombre)
-	j.d.p.UserId, j.d.p.DisplayName = userId or id, nombre
+	j.d.p.UserId, j.d.p.DisplayName, j.d.p.LocaleId = userId or id, nombre, idiomaDe(nombre)
 	M.clientes[j] = true
 	crear("PlayerGui").Parent = j
 	local ps = crear("Folder", "PlayerScripts")

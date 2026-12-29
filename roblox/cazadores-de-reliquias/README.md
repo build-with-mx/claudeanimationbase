@@ -89,6 +89,19 @@ Todo está dibujado en **pixel art**: botones, barras, recuadros, avisos, letrer
 
 Lo prueban `pruebas/carga.luau`, `pruebas/pantalla.luau`, `pruebas/letreros.luau`, `pruebas/reales.luau` y `pruebas/menu.luau`; `pruebas/vistas/celular.luau` lo dibuja en el tamaño de un celular de verdad, con su muesca.
 
+### En el idioma de cada quien
+
+Quien tiene su Roblox en español lo ve en **español**; quien lo tiene en cualquier otro idioma, en **inglés**, todos en la misma partida y sin hacer nada. En menú → Ajustes hay un botón para cada uno: cambia en ese momento y queda guardado en su partida.
+
+- El código, el servidor y el registro siguen en español: cada texto se traduce **al pintarlo** (`src/client/Idioma.luau`), con las parejas de `src/client/Ingles.luau`. Los de la pantalla de carga van aparte, en `src/primero/Lengua.luau`, porque sale antes que todo; ahí está también a quién le toca cada idioma.
+- Una pareja puede tener huecos: `"Vence a {1} enemigos"` sirve para todas las cantidades. Los nombres de las personas van con `{=1}`: nunca se traducen, aunque alguien se llame «Fuego».
+- **Un texto nuevo necesita su inglés.** `herramientas/revisar.sh` lo avisa con archivo y renglón (lo busca `herramientas/textos.py`); lo que sólo va al registro se apunta en `textos-sin-ingles.txt`. Quien mida un texto —letras, renglones— tiene que medir `Idioma.di(texto)`; escribirlo ya lo traducen `Kit`, `Piezas` e `Interfaz`.
+- La lista de jugadores de Roblox la llena cada aparato (`src/client/Marcador.luau`), para que diga «Nivel» o «Level» según quién mira.
+- Roblox puede traducir solo los juegos a quien lo prenda en su cuenta. En español y en inglés le decimos que no toque lo nuestro; en los demás idiomas sí lo dejamos.
+- El nombre y la descripción de la página, y lo que dice la ventana de compra, los traduce Roblox en Creator Hub → Audiencia → Localización: el juego no los puede cambiar.
+
+Lo prueba `pruebas/ingles.luau`. Además, cualquier otra prueba se puede jugar en inglés con `--dato idioma=en`: al terminar dice qué salió en pantalla sin traducir.
+
 ## El mundo
 
 | Zona | Dónde | Qué hay |
@@ -619,6 +632,8 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/primero/Portada.client.luau`, `Boceto.luau`, `src/client/Carga.luau` | La pantalla de carga: `Portada` llega antes que todo lo demás y no depende de nada (ahí está la placa «BETA» del título: se quita cuando deje de serlo); `Boceto` es la escena en cuadros grandes que se ve mientras baja el dibujo (la escribe `modelos/boceto.py`); `Carga` cuenta lo que ya llegó, apura el decorado mientras nadie lo ve y tiene lista la pantalla de juego detrás |
 | `src/client/Interfaz.luau`, `Piezas.luau` | Pantalla de juego: qué se enseña y dónde; `Piezas` tiene los recuadros, barras, medallones y letras de pixel art con que se arma |
 | `src/client/Rivales.luau` | La placa sobre los demás jugadores: nivel, nombre, vida y la flechita de quién le gana a quién |
+| `src/client/Idioma.luau`, `Ingles.luau`, `src/primero/Lengua.luau` | El juego en español o en inglés: quién lo ve en cuál, cómo se traduce un texto al pintarlo y todas las parejas |
+| `src/client/Marcador.luau` | El nivel y las victorias en la lista de jugadores de Roblox |
 | `src/client/Letreros.luau` | Los letreros de «usar» del mapa: dedo, tecla o botón del mando, y cuánto falta al mantenerlo apretado. Los pone el servidor con `Viajes.letrero`, con el icono que les toca |
 | `src/client/Menu/` | El menú: `init` (marco, pestañas, abrir y cerrar), `Kit` (piezas de pixel art), `Vista3D`, `Datos`, `Premio` (el cofre comprado que se abre) y un archivo por pestaña |
 | `src/client/Cliente.client.luau` | Controles y apuntado |
@@ -628,7 +643,7 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 
 ```
 python roblox/cazadores-de-reliquias/modelos/todo.py                                    # arma los modelos y las imágenes
-herramientas/revisar.sh roblox/cazadores-de-reliquias                                  # sintaxis y tipos
+herramientas/revisar.sh roblox/cazadores-de-reliquias                                  # sintaxis, tipos y textos sin su inglés
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias                # lógica con robots
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --diferido     # igual, con las señales diferidas
 python3 herramientas/simulador/simular.py roblox/cazadores-de-reliquias --vista        # imágenes aproximadas

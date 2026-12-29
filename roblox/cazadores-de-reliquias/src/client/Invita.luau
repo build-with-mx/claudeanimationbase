@@ -4,6 +4,8 @@
 local Players = game:GetService("Players")
 local SocialService = game:GetService("SocialService")
 
+local Idioma = require(script.Parent:WaitForChild("Idioma"))
+
 local yo = Players.LocalPlayer
 local Invita = {}
 local puede = false
@@ -18,7 +20,7 @@ function Invita.abrir()
 	end
 	hasta = os.clock() + 1.5
 	local como = Instance.new("ExperienceInviteOptions")
-	como.PromptMessage = "¡Trae a tus amigos a cazar jefes!"
+	como.PromptMessage = Idioma.di("¡Trae a tus amigos a cazar jefes!")
 	local bien, falla = pcall(function()
 		SocialService:PromptGameInvite(yo, como)
 	end)

@@ -1,5 +1,5 @@
 -- El menú nuevo de punta a punta: cada pestaña y cada botón, con dedo, ratón y mando, en celular, tablet y PC.
--- PARTES: letra=0 | letra=4 | letra=9
+-- PARTES: letra=0 | letra=4 | letra=9 | letra=0,idioma=en | letra=9,idioma=en
 M.studio = true
 M.ponerVentas({ Monedas1 = 501, Monedas2 = 502, Monedas3 = 503, Reinicio = 504, Equipo_hombros_JefePiedra = 601, Equipo_cabeza_JefeFaraon = 602, Pase_Dragon = 701, Pase_Cosmos = 702 })
 M.precios = { [501] = 49, [502] = 149, [503] = false, [504] = 75, [601] = 39, [602] = 59, [701] = 299, [702] = 299 } -- por el 503 Roblox no contesta
@@ -85,6 +85,7 @@ local function conexiones() -- todo lo que sigue escuchando: teclas, dedos, cada
 end
 local function menu() M.pulsar(j, "Menu") M.avanzar(0.4) end
 local function elegido() local x M.lanzarEn(j, function() x = GS.SelectedObject end) return x end
+local function suyo(t) M.lanzarEn(j, function() t = M.modulo("Players/Ana/PlayerScripts/Idioma").di(t) end) return t end -- como lo lee Ana
 
 -- ===== abrir y cerrar =====
 local alEmpezar = conexiones()
@@ -95,13 +96,13 @@ M.avanzar(0.25)
 revisar("…y en un cuarto de segundo ya se quitaron", cuenta("Frame", "Puerta") == 0)
 M.avanzar(0.3)
 revisar("Abierto se oscurece el mundo y se esconden el HUD, la barra y el chat", velo.Enabled and not hud.Enabled and M.coreGui[j].Backpack == false and M.coreGui[j].PlayerList == false)
-revisar("Con puntos por repartir abre en Héroe", titulo() == "HÉROE", titulo())
+revisar("Con puntos por repartir abre en Héroe", titulo() == suyo("HÉROE"), titulo())
 local cab = gui.Raiz.Cabecera
 local function enCabecera(t) for _, x in cab:GetDescendants() do if x.ClassName == "TextLabel" and x.Text == t then return true end end return false end
 revisar("La franja de arriba trae nivel, monedas y esencias", enCabecera("16") and enCabecera("2640") and enCabecera("5"))
-M.lanzarEn("servidor", function() J.aviso(j, "Esto esperará a que cierres", "bien") J.aviso(j, "Te faltan monedas", "mal") end) M.avanzar(0.3)
+M.lanzarEn("servidor", function() J.aviso(j, "💫 Aprendiste el paso veloz", "bien") J.aviso(j, "Te faltan monedas", "mal") end) M.avanzar(0.3)
 local aviso = gui.Raiz:FindFirstChild("Aviso")
-revisar("Un «no se puede» sale sobre el menú; los anuncios largos esperan", aviso ~= nil and dice("Te faltan monedas") ~= nil)
+revisar("Un «no se puede» sale sobre el menú; los anuncios largos esperan", aviso ~= nil and dice(suyo("Te faltan monedas")) ~= nil)
 
 -- ===== las pestañas =====
 local nombres = { Misiones = "MISIONES", Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
@@ -144,6 +145,13 @@ local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo
 				if pide > h then cortados[l.Text] = `{donde}: «{l.Text}» pide {pide} de alto y tiene {math.floor(h)}` end
 			elseif largo > w + 0.5 then
 				cortados[l.Text] = `{donde}: «{l.Text}» mide {math.floor(largo)} de {math.floor(w)}`
+			end
+		elseif l.ClassName == "TextLabel" and l.Font == M.Enum.Font.Arcade and not l.TextScaled and l.Text ~= "" then -- las letras de un botón, adentro de él
+			local b = l.Parent
+			while b ~= gui and b.ClassName ~= "TextButton" do b = b.Parent end
+			if b ~= gui and b.Size.X.Scale == 0 then
+				local largo = M.ancho(l.Text, l.Font, M.tamano(l))
+				if largo > b.Size.X.Offset - 2 then cortados[l.Text] = `{donde}: «{l.Text}» mide {math.floor(largo)} y su botón {math.floor(b.Size.X.Offset)}` end
 			end
 		end
 	end
@@ -201,6 +209,30 @@ local function recorrer(minimo)
 		if gui.Raiz:FindFirstChild("Ayuda") then table.insert(mal, t .. ": la ayuda no cierra") end
 	end
 	return mal, chico, vistas, visitadas
+end
+local APARATOS = { { "Tablet", 1180, 820, "Touch", 44 }, { "PC", 1280, 720, "KeyboardAndMouse", 32 }, { "PC chico", 1024, 600, "KeyboardAndMouse", 32 }, { "Celular chico", 667, 375, "Touch", 44 }, { "Celular grande", 932, 430, "Touch", 44 } }
+local function en(x) -- el menú completo en ese aparato
+	aparato(x[2], x[3], x[4])
+	fallas = {}
+	menu()
+	local mal, chico, _, visitadas = recorrer(x[5])
+	revisar(`{x[1]}: todo abre, nada se sale ni se encima y los botones miden al menos {x[5]}`, abierto() and visitadas == #ORDEN and #mal == 0 and #fallas == 0, if #mal == 0 then `el más chico, {math.floor(chico)}; {table.concat(fallas, ", ")}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
+	sinCortar(x[1])
+	local entero = true
+	for _, g in gui:GetDescendants() do -- los pixeles del arte, enteros: la escala va en pasos
+		if g.ClassName == "ImageLabel" and g.ScaleType == M.Enum.ScaleType.Slice and (g.SliceScale * 2) % 1 ~= 0 then entero = false end
+	end
+	revisar(`{x[1]}: la escala del arte va en pasos (pixeles enteros)`, entero)
+	menu()
+end
+if M.datos.idioma == "en" then -- en inglés sólo se mide que todo quepa: lo que sigue busca los letreros en español
+	for k, n in nombres do nombres[k] = suyo(n) end
+	revisar("El menú está en inglés", nombres.Misiones == "QUESTS" and nombres.Tienda == "SHOP" and titulo() == "HERO", titulo())
+	menu()
+	en({ "Celular", 812, 375, "Touch", 44 })
+	for _, x in APARATOS do en(x) end
+	fin()
+	return
 end
 local mal, chico, vistas, visitadas = recorrer(44)
 revisar("Celular: las 9 pestañas abren, con su nombre y su ayuda «?»", visitadas == 9 and #fallas == 0, `{visitadas} pestañas; {table.concat(fallas, ", ")}`)
@@ -570,20 +602,7 @@ M.tecla(j, "ButtonB") M.avanzar(0.3)
 revisar("B cierra primero la ayuda y luego el menú", soloAyuda and not abierto() and elegido() == nil)
 
 -- ===== tablet, PC y celular chico =====
-for _, x in { { "Tablet", 1180, 820, "Touch", 44 }, { "PC", 1280, 720, "KeyboardAndMouse", 32 }, { "PC chico", 1024, 600, "KeyboardAndMouse", 32 }, { "Celular chico", 667, 375, "Touch", 44 }, { "Celular grande", 932, 430, "Touch", 44 } } do
-	aparato(x[2], x[3], x[4])
-	fallas = {}
-	menu()
-	mal, chico, vistas, visitadas = recorrer(x[5])
-	revisar(`{x[1]}: todo abre, nada se sale ni se encima y los botones miden al menos {x[5]}`, abierto() and visitadas == #ORDEN and #mal == 0 and #fallas == 0, if #mal == 0 then `el más chico, {math.floor(chico)}; {table.concat(fallas, ", ")}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
-	sinCortar(x[1])
-	local entero = true
-	for _, g in gui:GetDescendants() do -- los pixeles del arte, enteros: la escala va en pasos
-		if g.ClassName == "ImageLabel" and g.ScaleType == M.Enum.ScaleType.Slice and (g.SliceScale * 2) % 1 ~= 0 then entero = false end
-	end
-	revisar(`{x[1]}: la escala del arte va en pasos (pixeles enteros)`, entero)
-	menu()
-end
+for _, x in APARATOS do en(x) end
 aparato(1280, 720, "KeyboardAndMouse")
 M.tecla(j, "M") M.avanzar(0.4)
 local conM = abierto()
