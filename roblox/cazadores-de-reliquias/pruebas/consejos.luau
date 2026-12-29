@@ -114,9 +114,13 @@ revisar("Si al jefe le quedaba poco, se lo dice", not vivo(a) and letrero(a, "¡
 revisar("…y el registro guarda con cuánta vida lo dejó", apuntado("JefePiedra al 12%") ~= nil, apuntado("JefePiedra al "))
 M.avanzar(9)
 conElJefe()
+M.lanzarEn("servidor", function() guardian.listo = 1e9 end)
+M.avanzar(16) -- se queda un buen rato sin que nadie pegue, como el Leviatán cuando se sumerge: sigue siendo la misma pelea
 M.lanzarEn("servidor", function() Combate.golpear(ea.entidad, guardian.entidad, 1e6, { familia = "Espada", rareza = 1, fuerza = 1 }) end)
 M.avanzar(2)
 revisar("Y al vencerlo, cuánto duró la pelea", apuntado("venció a JefePiedra (") ~= nil, apuntado("venció a"))
+local duro = tonumber(string.match(apuntado("venció a JefePiedra (") or "", "%((%d+) s de pelea"))
+revisar("…completa, aunque a la mitad nadie pegara en un buen rato", duro ~= nil and duro >= 18 and duro < 40, tostring(duro))
 local con = apuntado("sin jefe; ") -- la pelea de las pociones: catorce golpes de espada, y uno con ella para empezar
 revisar("…y con qué se peleó: cuántos golpes con el arma y cuántos con el poder", con ~= nil and tonumber(string.match(con, "(%d+) con Espada|3 y 0 con ")) == 14, con)
 M.avanzar(4)

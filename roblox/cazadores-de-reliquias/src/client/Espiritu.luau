@@ -8,6 +8,7 @@ local Cliente = script.Parent
 local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
 local Dibujo = require(Cliente:WaitForChild("Dibujo"))
 local Encargos = require(Cliente:WaitForChild("Encargos"))
+local Gasto = require(Cliente:WaitForChild("Gasto"))
 local Jefes = require(Cliente:WaitForChild("Jefes"))
 local Marioneta = require(Cliente:WaitForChild("Marioneta"))
 local Paisaje = require(Cliente:WaitForChild("Paisaje"))
@@ -290,6 +291,7 @@ function Espiritu.llama(tipo: string, op: OpJefe): boolean
 	if not caben(op.vale or 0) then
 		return false
 	end
+	Gasto.estrena("Espiritu" .. tipo)
 	local plantilla = Marioneta.plantilla(tipo)
 	local guion = if plantilla then Jefes.de(tipo) else nil
 	local mide = if plantilla then plantilla:GetAttribute("Mide") else nil

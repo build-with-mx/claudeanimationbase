@@ -20,6 +20,7 @@ local Letra = require(script.Parent:WaitForChild("Letra"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Titere = require(script.Parent:WaitForChild("Titere"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Vecinos = {}
 local yo = Players.LocalPlayer
@@ -538,7 +539,7 @@ function Vecinos.iniciar()
 			end
 		end)
 	end
-	RunService.PreRender:Connect(mover)
+	RunService.PreRender:Connect(Gasto.de("vecinos", mover))
 end
 
 return Vecinos

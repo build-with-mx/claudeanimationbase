@@ -54,6 +54,7 @@ export type Partida = {
 	trabajo: string, -- el encargo que tomó, con su clave de Trabajos ("" = ninguno), y cuánto lleva
 	trabajoVa: number,
 	hechos: number, -- encargos cumplidos
+	diario: number, -- de qué día es el último encargo del día que cobró (Trabajos.dia). 0: ninguno
 	victorias: number,
 	prueba: string, -- "" = partida normal · "todo" = probando con todo al máximo · "libre" = probando con las ayudas · "no" = ya volvió a la suya · "prestado" = trae el nivel que le prestó quien hizo el juego
 	antes: Partida?, -- mientras prueba, su partida normal espera aquí sin que nada la toque
@@ -106,7 +107,7 @@ function Datos.nueva(): Partida
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true, idioma = "" },
-		cofres = {}, mision = 1, avance = 0, novedades = #Novedades, evoluciones = 0, trabajo = "", trabajoVa = 0, hechos = 0, victorias = 0,
+		cofres = {}, mision = 1, avance = 0, novedades = #Novedades, evoluciones = 0, trabajo = "", trabajoVa = 0, hechos = 0, diario = 0, victorias = 0,
 		prueba = "", antes = nil,
 	}
 end
@@ -235,6 +236,7 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	p.novedades = entero(crudo.novedades, 0, 0, #Novedades) -- quien jugó antes de que hubiera nota no ha visto ninguna
 	p.evoluciones = entero(crudo.evoluciones, 0, 0, 1e6)
 	p.hechos = entero(crudo.hechos, 0, 0, 1e6)
+	p.diario = entero(crudo.diario, 0, 0, 1e6)
 	local trabajo = Trabajos.leer(crudo.trabajo)
 	if trabajo then
 		p.trabajo, p.trabajoVa = trabajo.id, entero(crudo.trabajoVa, 0, 0, trabajo.meta - 1)

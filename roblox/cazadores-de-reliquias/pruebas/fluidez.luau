@@ -1,3 +1,4 @@
+-- CUADROS: 30
 -- El movimiento de los jugadores: sin tirones, con los golpes a tiempo y con los pies en el piso.
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -160,7 +161,7 @@ M.avanzar(3.5)
 revisar("Recién peleado se queda en guardia y luego descansa", guardia < -8 and math.abs((grado(juntas(), "RightKnee"))) < 1, `{math.floor(guardia)}°`)
 
 -- Un dato imposible no descompone el cuerpo.
-raiz(j).AssemblyLinearVelocity = v3(0 / 0, 0, 0)
+raiz(j).d.p.AssemblyLinearVelocity = v3(0 / 0, 0, 0) -- por dentro: lo manda su propio aparato, no un programa del juego
 M.avanzar(0.2)
 local sano = true
 for _, q in juntas() do sano = sano and q.x == q.x and q.a == q.a end

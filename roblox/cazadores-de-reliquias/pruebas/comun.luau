@@ -285,7 +285,8 @@ local function peleaDeJefe(tipo, equipo, limite)
 					M.usarHerramienta(j)
 				end
 				if turno % 13 == 0 then
-					hum(j).MoveDirection = (b.Position - pos):Cross(v3(0, 1, 0)).Unit
+					local lado = (b.Position - pos):Cross(v3(0, 1, 0)) -- justo debajo del jefe no hay hacia dónde
+					hum(j).MoveDirection = if lado.Magnitude > 0.1 then lado.Unit else v3(1, 0, 0)
 					M.pulsar(j, "Esquivar")
 				end
 			elseif antes[j] then

@@ -56,6 +56,7 @@ local function vamos()
 	Rastro.seguir(true)
 	Dialogo.cerrar()
 end
+local deHoy = 0 -- el encargo del día del que ya te contó: una vez basta
 local function verEncargos()
 	Dialogo.cerrar()
 	Menu.abrir("Misiones", "encargos")
@@ -78,6 +79,10 @@ local function explicar(antes: { string }?): { Dialogo.Pagina }
 	if t then -- lo que trae entre manos va primero
 		table.insert(paginas, { t = Relatos.EncargoAMedias, tarea = { icono = t.icono, texto = Interfaz.encargo() }, botones = botones })
 		return paginas
+	end
+	if num("Diario") > 0 and num("Diario") ~= deHoy and conEncargos() then
+		deHoy = num("Diario")
+		table.insert(paginas, { t = Relatos.EncargoDelDia, animo = "contento" })
 	end
 	for _, x in Relatos.da(m.id) do
 		table.insert(paginas, { t = Interfaz.pista(x) })
@@ -246,6 +251,17 @@ function Cazador.iniciar()
 	end
 	yo:GetAttributeChangedSignal("Encargo"):Connect(guiar)
 	guiar()
+	-- al entrar, y a medianoche si sigues jugando: hay encargo del día
+	local anuncio = 0
+	local function anunciar()
+		local dia = num("Diario")
+		if dia > 0 and dia ~= anuncio and conEncargos() and txt("Trabajo") == "" then
+			anuncio = dia
+			Interfaz.anunciar({ titulo = "Hay encargo del día", sub = "Cúmplelo y el viejo cazador te regala un cofre", color = Color3.fromRGB(255, 205, 80), dura = 3, icono = "Encargos", grupo = "diario" })
+		end
+	end
+	yo:GetAttributeChangedSignal("Diario"):Connect(anunciar)
+	anunciar()
 end
 
 return Cazador

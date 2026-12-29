@@ -27,6 +27,7 @@ local Salas = require(script.Parent:WaitForChild("Salas"))
 local Selva = require(script.Parent:WaitForChild("Selva"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
 local Vecindario = require(script.Parent:WaitForChild("Vecindario"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Paisaje = {}
 local V = Vector3.new
@@ -1454,11 +1455,11 @@ function Paisaje.iniciar()
 	Mosaicos.iniciar()
 	Vecindario.suelo(carpeta)
 	Vecindario.iniciar()
-	RunService.Heartbeat:Connect(avanzar)
-	RunService.Heartbeat:Connect(mover)
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(Gasto.de("paisaje", avanzar))
+	RunService.Heartbeat:Connect(Gasto.de("paisaje", mover))
+	RunService.Heartbeat:Connect(Gasto.de("despeje", function(dt)
 		Despeje.mirar(dondeEstas(), dt)
-	end)
+	end))
 	Firme.cada(0.1, function()
 		local pos = dondeEstas()
 		if pos then

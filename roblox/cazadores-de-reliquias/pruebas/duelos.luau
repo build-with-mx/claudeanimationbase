@@ -115,7 +115,7 @@ local function llega(y, i, d)
 	return d < math.min(h.alcance * 0.75, 46)
 end
 local function esquiva(y, hacia)
-	hum(y.j).MoveDirection = hacia.Unit
+	hum(y.j).MoveDirection = if hacia.Magnitude > 0.1 then hacia.Unit else M.v3(1, 0, 0) -- encimados no hay hacia dónde
 	M.pulsar(y.j, "Esquivar")
 end
 local function piensa(y, t)

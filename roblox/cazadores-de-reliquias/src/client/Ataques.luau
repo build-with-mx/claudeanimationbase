@@ -18,6 +18,7 @@ local Vfx = require(script.Parent:WaitForChild("Vfx"))
 local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Ecos = require(script.Parent:WaitForChild("Ecos"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local parte, animar, sonido, sacudir = Dibujo.parte, Dibujo.animar, Dibujo.sonidoGolpe, Dibujo.sacudirGolpe
 local BLOQUE, NEON = Enum.PartType.Block, Enum.Material.Neon
@@ -256,13 +257,13 @@ local function volar(v: Vuelo, dt: number)
 	v.suyo.mueve(cf, v.giro, avance)
 end
 function Ataques.iniciar()
-	RunService.PreRender:Connect(function(dt)
+	RunService.PreRender:Connect(Gasto.de("disparos", function(dt)
 		for id, v in vuelos do
 			if not Firme.hacer(volar, v, dt) or v.queda <= 0 then
 				Firme.hacer(Ataques.terminar, id)
 			end
 		end
-	end)
+	end))
 end
 
 return Ataques

@@ -6,7 +6,7 @@ local Cuerpos = {}
 local NEON, PIEDRA = Enum.Material.Neon, Enum.Material.Slate
 
 -- `color`: el suyo, mientras parpadea en blanco. `fino`: un detalle que de lejos no se nota.
-export type Hueso = { p: BasePart, base: CFrame, grupo: string, pivote: Vector3?, fase: number, color: Color3?, fino: boolean?, cruza: number? }
+export type Hueso = { p: BasePart, base: CFrame, grupo: string, pivote: Vector3?, fase: number, color: Color3?, fino: boolean?, cruza: number?, luz: boolean? }
 -- Articulaciones del lado derecho (el izquierdo es el espejo). `flota`: no tiene piernas ni camina.
 export type Esqueleto = { hombro: Vector3, codo: Vector3, cadera: Vector3, rodilla: Vector3, mano: Vector3, flota: boolean? }
 export type Pose = { [string]: number } -- grados: hD/hI hombros, cD/cI codos, zD/zI abrir brazos, tX/tY torso, m muñeca; alza en studs

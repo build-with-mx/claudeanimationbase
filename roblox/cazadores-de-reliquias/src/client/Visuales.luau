@@ -33,6 +33,7 @@ local Letra = require(script.Parent:WaitForChild("Letra"))
 local Marioneta = require(script.Parent:WaitForChild("Marioneta"))
 local Jefes = require(script.Parent:WaitForChild("Jefes"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Visuales = {}
 local NEON, CIL, BOLA = Enum.Material.Neon, Enum.PartType.Cylinder, Enum.PartType.Ball
@@ -193,7 +194,7 @@ local function armar(c: Cuerpo)
 			if bien then
 				c.modelo, c.jefe, c.huesos, c.detalles = m, j, {}, nil
 				for i, z in j.piezas do
-					c.huesos[i] = { p = z.p, base = z.base, grupo = z.de, fase = 0 }
+					c.huesos[i] = { p = z.p, base = z.base, grupo = z.de, fase = 0, luz = string.find(z.p.Name, "_luz", 1, true) ~= nil }
 				end
 				local fase = c.raiz:GetAttribute("Fase")
 				if type(fase) == "number" and fase > 1 then -- llegó con la pelea empezada
@@ -1122,9 +1123,10 @@ local function teTapa(c: Cuerpo, ojo: Vector3, tu: Vector3): boolean
 	local alto = ojo.Y + (tu.Y - ojo.Y) * t / largo
 	return (rel - hacia / largo * t).Magnitude < info.radio and alto < centro.Y + info.altura / 2 + 1
 end
--- Y aunque él no te tape, una pieza suya sí puede: la que pasa pegada a la cámara (una espada o un puño que vuela) y la que se te pone
--- enfrente (su escudo, una pata). Ésas se aclaran solas.
-local PEGADA = 7
+-- Y aunque él no te tape, una pieza suya sí puede: la que pasa pegada a la cámara (una espada o un puño que vuela) se quita entera, y la
+-- que se te pone enfrente (su escudo, una pata) se aclara. De un jefe medio transparente tampoco se dibujan sus luces: son la tercera parte de
+-- sus piezas, y encimadas unas con otras ensuciaban la pantalla y le pesaban al celular.
+local PEGADA = 10
 local MIEMBRO = Vector3.one * 0.4
 -- Un enemigo chico te rodea y se te mete por la espalda, junto a la cámara: ahí su pecho solo llenaba la pantalla. Se quita entero mientras
 -- esté pegado a ella; y su arma, por su cuenta, que le alcanza la cámara desde más lejos.
@@ -1158,17 +1160,18 @@ local function aclarar(c: Cuerpo, si: boolean, dt: number, ojo: Vector3, toca: b
 	end
 	local mas = c.claro
 	local va = if tu and (tu - ojo).Magnitude > 2 then tu + Vector3.new(0.01, 1, 0.01) - ojo else nil
+	local pegada = Dibujo.cerca(PEGADA) -- (con la cámara junto a tu cabeza, menos: lo que tienes enfrente se tiene que ver)
 	for _, h in c.huesos do
 		local p, claro = h.p, c.claro
 		if c.jefe then
 			local m, l = p.Size / 2, p.CFrame:PointToObjectSpace(ojo)
 			local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
-			claro = math.max(claro, 0.95 * math.clamp(1 - separa / PEGADA, 0, 1))
+			claro = math.max(claro, math.clamp((pegada - separa) / (pegada * 0.6), 0, 1))
 			local era = h.cruza or 0
 			local f = if va and claro < 0.8 and cruza(l, p.CFrame:VectorToObjectSpace(va), m + MIEMBRO) then 0.8 else 0
 			f = if math.abs(f - era) < 0.05 then f else era + (f - era) * 0.45 -- (se mira uno de cada tres cuadros)
 			h.cruza = f
-			claro = math.max(claro, f)
+			claro = if h.luz and c.claro > 0.4 then 1 else math.max(claro, f)
 		elseif junto then
 			local m = p.Size / 2
 			if math.max(m.X, m.Y, m.Z) > ARMA then
@@ -1421,7 +1424,7 @@ function Visuales.iniciar()
 			end
 		end
 	end
-	RunService.PreRender:Connect(function(dt)
+	local function paso(dt: number)
 		cuadro += 1
 		local cam = workspace.CurrentCamera
 		if not cam then
@@ -1436,9 +1439,12 @@ function Visuales.iniciar()
 		end
 		estampas = nil
 		for _, c in cuerpos do
-			local n = #partes
+			local n, desde = #partes, os.clock()
 			if not Firme.hacer(dibujar, c, dt, ahora, ojo, tu, partes, cfs) then -- uno que falla no congela a los demás
 				Firme.recortar(n, partes, cfs)
+			end
+			if c.jefe then
+				Gasto.anota("(jefe)", desde)
 			end
 		end
 		Pixel.viste(estampas)
@@ -1474,7 +1480,8 @@ function Visuales.iniciar()
 				Modelos.mecer(capa, ahora, math.clamp(Vector3.new(vel.X, vel.Y * 0.4, vel.Z).Magnitude / 45, 0, 1))
 			end
 		end
-	end)
+	end
+	RunService.PreRender:Connect(Gasto.de("figuras", paso)) -- (el jefe va adentro de esta cuenta)
 
 	Firme.cada(0.2, function()
 		for _, j in Players:GetPlayers() do

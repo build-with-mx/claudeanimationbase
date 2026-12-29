@@ -30,6 +30,7 @@ function Misiones.ayuda(): { string }
 		"GUÍAME pinta flechas doradas en el piso hasta donde toca ir, y cambian solas cuando cambia la misión.",
 		`Encargos: vence {Config.alJefe(Config.Encargos.Abre)} y se abren. Tomas uno de tres, se paga solo al cumplirlo y ya hay otros tres. No se acaban.`,
 		`Cada {Config.Encargos.Sellos} encargos, el cazador te regala un cofre raro.`,
+		"El ENCARGO DEL DÍA, el de la orilla dorada, regala ese cofre él solo. Cambia cada noche, y si un día faltas no pierdes nada.",
 		"INVITAR AMIGOS abre la ventana de Roblox: tú escoges a quién le llega el aviso para venir a jugar contigo.",
 		"Las misiones dan experiencia tuya y monedas. Las armas y los poderes sólo suben de nivel usándolos.",
 	}
@@ -40,6 +41,10 @@ local function vencio(jefe: string): boolean
 end
 local function abiertos(): boolean
 	return Trabajos.abiertos(vencio)
+end
+local function diario(): number? -- de qué día es el encargo del día que te falta (nil: ya lo cobraste)
+	local dia = num("Diario")
+	return if dia > 0 then dia else nil
 end
 local function lista(): boolean
 	return yo:GetAttribute("MisionLista") == true
@@ -205,7 +210,7 @@ local function sellos(f: Frame, w: number, h: number)
 			Kit.pieza(c, "Hueco", x + 2, 8, 28, 28)
 		end
 	end
-	Kit.texto(c, if van == cada - 1 then "¡Uno más y te regala un cofre!" else `Cada {cada} encargos, un cofre raro de regalo`, 14, 12, x - 22, 20, 18, Kit.ORO)
+	Kit.texto(c, if diario() then "El encargo del día te regala un cofre" elseif van == cada - 1 then "¡Uno más y te regala un cofre!" else `Cada {cada} encargos, un cofre raro de regalo`, 14, 12, x - 22, 20, 18, Kit.ORO)
 end
 local function encargos(ctx: Kit.Ctx, f: Frame, w: number, h: number)
 	local y0 = 40
@@ -234,7 +239,11 @@ local function encargos(ctx: Kit.Ctx, f: Frame, w: number, h: number)
 		Kit.texto(c, suyo.texto, 86, 40, wc - 98, 22, 18, Kit.BLANCO)
 		avance(c, 86, 70, wc - 104, math.min(num("TrabajoVa"), suyo.meta), suyo.meta)
 		Kit.texto(c, "Paga", 16, 104, 44, 20, 17, Kit.TENUE)
-		local ocupo = paga(c, 58, 98, { { "Nivel", "+" .. suyo.exp }, { "Monedas", "+" .. suyo.monedas } })
+		local cobra = { { "Nivel", "+" .. suyo.exp }, { "Monedas", "+" .. suyo.monedas } }
+		if suyo.dia then
+			table.insert(cobra, { "Cofre", "+1" })
+		end
+		local ocupo = paga(c, 58, 98, cobra)
 		Kit.texto(c, "Se cobra solo", 64 + ocupo, 104, wc - 80 - ocupo, 20, 15, Kit.TENUE)
 		local pregunta = os.clock() < seguro
 		local dejar = Kit.boton(c, if pregunta then "Rojo" else "Piedra", wc - 158, alto - 60, 148, 50, function()
@@ -252,7 +261,7 @@ local function encargos(ctx: Kit.Ctx, f: Frame, w: number, h: number)
 		botonesDeGuia(ctx, c, 10, alto - 60, wc - 174)
 		return
 	end
-	local ofertas = Trabajos.ofertas(num("Nivel"), num("Hechos"), vencio)
+	local ofertas = Trabajos.ofertas(num("Nivel"), num("Hechos"), vencio, diario(), txt("Poder") == "")
 	local wt = (w - 28 - 8 * (#ofertas - 1)) / math.max(#ofertas, 3)
 	local x = (w - wt * #ofertas - 8 * (#ofertas - 1)) / 2
 	local junta = alto < 205 -- en pantallas bajitas todo va más pegado
@@ -260,8 +269,11 @@ local function encargos(ctx: Kit.Ctx, f: Frame, w: number, h: number)
 		local c = Kit.caja(f, x, y0, wt, alto)
 		c.Name = "Oferta" .. i
 		Kit.pieza(c, "Tarjeta", 0, 0, wt, alto)
-		Kit.pieza(c, "TarjetaFilo", 0, 0, wt, alto, Kit.PIEDRA)
+		Kit.pieza(c, "TarjetaFilo", 0, 0, wt, alto, if t.dia then Kit.ORO else Kit.PIEDRA)
 		Kit.icono(c, t.icono, wt / 2 - 32, if junta then 0 else 6, 64)
+		if t.dia then -- lo que lo hace especial: el cofre
+			Kit.icono(c, "Cofre", wt - 42, 6, 32).Name = "Regalo"
+		end
 		local y = if junta then 62 else 72
 		Kit.texto(c, t.nombre, 6, y, wt - 12, 20, 18, Kit.ORO, "centro")
 		Kit.texto(c, t.texto, 8, y + 20, wt - 16, 34, 15, Kit.BLANCO, "centro", true)
@@ -272,7 +284,7 @@ local function encargos(ctx: Kit.Ctx, f: Frame, w: number, h: number)
 		end
 		paga(c, (wt - ancho + 6) / 2, alto - 86, cobra)
 		local b = Kit.boton(c, "Oro", 10, alto - 54, wt - 20, 48, function()
-			Remotos.Mision:FireServer("tomar", i)
+			Remotos.Mision:FireServer("tomar", i, t.id)
 		end)
 		b.Name = "Tomar" .. i
 		Kit.rotulo(b, "TOMAR", Kit.TINTA)
@@ -288,7 +300,7 @@ function Misiones.pintar(ctx: Kit.Ctx)
 	end
 	seguro = 0
 	ctx.seccion(0, 0, w, h, function()
-		local t = { vista, txt("Encargo"), tostring(lista()), tostring(num("MisionVa")), Interfaz.encargo(), txt("Trabajo"), tostring(num("TrabajoVa")), tostring(num("Hechos")), tostring(Rastro.sigue), tostring(Invita.puede()), tostring(os.clock() < seguro), tostring(num("Nivel")) }
+		local t = { vista, txt("Encargo"), tostring(lista()), tostring(num("MisionVa")), Interfaz.encargo(), txt("Trabajo"), tostring(num("TrabajoVa")), tostring(num("Hechos")), tostring(diario()), tostring(Rastro.sigue), tostring(Invita.puede()), tostring(os.clock() < seguro), tostring(num("Nivel")), tostring(txt("Poder") == "") }
 		for _, tipo in Config.OrdenJefes do
 			table.insert(t, if vencio(tipo) then "1" else "0")
 		end

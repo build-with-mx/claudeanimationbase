@@ -219,6 +219,10 @@ CFrame.identity = CFrame.new()
 
 local function simple(mt, nombre, campos, metodos)
 	mt.__type = nombre
+	mt.__eq = function(a, b) -- como en Roblox: dos colores iguales son iguales aunque se hayan hecho aparte
+		for _, c in campos do if a[c] ~= b[c] then return false end end
+		return true
+	end
 	mt.__index = function(_, k)
 		local f = metodos and metodos[k]
 		if f == nil then error(nombre .. " no tiene " .. tostring(k), 2) end
@@ -368,6 +372,11 @@ M.lanzarEn = lanzarEn
 local orden = 0
 local PASO = 1 / 30
 local pasoN = 0
+-- A cuántos cuadros por segundo va el aparato (antes de que empiece nada): lo que sólo falla en uno lento, o en uno muy rápido, no se ve a 30.
+function M.aCuantos(cuadros)
+	assert(pasoN == 0 and cuadros > 0, "se escoge antes de empezar")
+	PASO = 1 / cuadros
+end
 -- La cola está repartida por cuadros: cola[n] = lo que despierta en el cuadro n.
 local function programar(cuando, co, ...)
 	orden += 1
@@ -855,12 +864,24 @@ local cerradas = setmetatable({}, { __index = function(t, clase)
 	return suyas
 end })
 M.textos = nil -- si una prueba pone aquí una tabla, se anota todo texto que se pinte: [texto] = nombre del letrero
+-- Lo mismo en lo que trae varios números juntos: un vector o un color. (Una fuerza sí puede ser infinita; un tamaño no.)
+local function torcido(k, v)
+	local de = getmetatable(v)
+	if de == V3 then
+		return v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z or k == "Size" and math.max(math.abs(v.X), math.abs(v.Y), math.abs(v.Z)) == math.huge
+	elseif de == V2 then
+		return v.X ~= v.X or v.Y ~= v.Y
+	elseif de == C3 then
+		return v.R ~= v.R or v.G ~= v.G or v.B ~= v.B
+	end
+	return false
+end
 Inst.__newindex = function(self, k, v)
 	local d = rawget(self, "d")
 	if k == "Text" and M.textos and type(v) == "string" then M.textos[v] = d.p.Name end
 	if k == "Parent" then return ponerPadre(self, v) end
 	if k == "TextScaled" and v == true then self.TextWrapped = true end -- Roblox lo enciende solo
-	if type(v) == "number" and v ~= v then error("NaN en " .. d.p.Name .. "." .. k, 2) end
+	if type(v) == "number" and v ~= v or type(v) == "table" and torcido(k, v) then error("NaN en " .. d.p.Name .. "." .. k, 2) end
 	if cerradas[d.clase][k] then error(`The current thread cannot write '{k}' (lacking capability {cerradas[d.clase][k]})`, 2) end
 	if k == "Position" and d.p.CFrame then
 		k, v = "CFrame", self.CFrame.Rotation + v
@@ -1577,7 +1598,7 @@ met.CollectionService = {
 do
 	local cuentas = servicio("Stats")
 	cuentas.MemoryTrackingEnabled = true
-	for _, n in { "InstanceCount", "SceneDrawcallCount", "SceneTriangleCount", "ShadowsDrawcallCount", "ShadowsTriangleCount", "UI2DDrawcallCount", "RenderGPUFrameTime", "RenderCPUFrameTime" } do
+	for _, n in { "InstanceCount", "SceneDrawcallCount", "SceneTriangleCount", "ShadowsDrawcallCount", "ShadowsTriangleCount", "UI2DDrawcallCount", "UI3DDrawcallCount", "RenderGPUFrameTime", "RenderCPUFrameTime", "FrameTime", "HeartbeatTime" } do
 		cuentas.d.p[n] = 0
 	end
 end

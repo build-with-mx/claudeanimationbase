@@ -14,6 +14,7 @@ local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Practicas = require(script.Parent:WaitForChild("Practicas"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Vecindario = {}
 local V = Vector3.new
@@ -319,7 +320,7 @@ end
 function Vecindario.iniciar()
 	agua()
 	Practicas.iniciar(carpeta)
-	RunService.Heartbeat:Connect(mover)
+	RunService.Heartbeat:Connect(Gasto.de("adornos", mover))
 end
 
 return Vecindario

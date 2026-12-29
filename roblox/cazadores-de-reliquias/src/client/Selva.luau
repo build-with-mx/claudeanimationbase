@@ -11,6 +11,7 @@ local Canciones = require(Compartido:WaitForChild("Canciones"))
 local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Selva = {}
 local V = Vector3.new
@@ -186,14 +187,14 @@ function Selva.vestir(kit: string, donde: Instance, poner: Poner, luego: Luego)
 	end
 end
 function Selva.iniciar()
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(Gasto.de("adornos", function(dt)
 		local c = Players.LocalPlayer.Character
 		local x = c and c:FindFirstChild("HumanoidRootPart")
 		local r = if x and x:IsA("BasePart") and x.Position == x.Position then x else nil
 		mover(dt)
 		mojar(r, dt)
 		pajaros(r, dt)
-	end)
+	end))
 end
 
 return Selva

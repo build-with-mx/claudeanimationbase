@@ -38,6 +38,16 @@ function Consejero.anota(que: string)
 		cuenta[que] += 1
 	end
 end
+-- Sigues encerrado con el jefe: aunque se sumerja o vuele un buen rato y nadie pegue, es la misma pelea.
+function Consejero.sigue()
+	local ahora = os.clock()
+	if ahora - ultimo <= CALMA then
+		ultimo = ahora
+	end
+end
+function Consejero.acaba() -- caíste o ganaste: lo que siga ya es otra
+	ultimo = -CALMA
+end
 function Consejero.pelea(): (number, number, number, number) -- cuánto duró, y cuántos ataques fuertes, esquivas y bebidas
 	local dura = if os.clock() - ultimo > CALMA then 0 else ultimo - desde -- lo que te tiró no fue una pelea (la lava…)
 	return dura, cuenta.fuerte, cuenta.esquiva, cuenta.bebida

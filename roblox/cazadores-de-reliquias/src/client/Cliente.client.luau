@@ -56,6 +56,7 @@ local Leccion = require(script.Parent:WaitForChild("Leccion"))
 local Senal = require(script.Parent:WaitForChild("Senal"))
 local Reporte = require(script.Parent:WaitForChild("Reporte"))
 local Consejero = require(script.Parent:WaitForChild("Consejero"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local yo = Players.LocalPlayer
 local recargas: { [string]: { fin: number, total: number } } = {}
@@ -64,10 +65,11 @@ local function reloj(familia: string, i: number): string -- el golpe básico lle
 end
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
-local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999, empezo = os.clock(), caidas = 0, mision = "" }
+local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999, empezo = os.clock(), caidas = 0, mision = "", clima = "" }
 -- …y cuánto le pesa a este aparato cada ataque y cada pelea con un jefe: los menos cuadros por segundo que hubo y el cuadro más largo.
 local peso: { [string]: { veces: number, menos: number, largo: number } } = {}
-local mide = { que = "", hasta = 0, cuadros = 0, largo = 0, desde = os.clock() }
+-- (con, sin: medios segundos con algo recién estrenado en pantalla y sin nada nuevo, y cuántos de ésos fueron lentos)
+local mide = { que = "", hasta = 0, cuadros = 0, largo = 0, desde = os.clock(), lento = -1e9, lentos = 0, con = 0, conLento = 0, sin = 0, sinLento = 0, texturas = 0 }
 local function pesar(que: string, cuenta: boolean)
 	local x = peso[que] or { veces = 0, menos = 999, largo = 0 }
 	x.veces += if cuenta then 1 else 0
@@ -129,6 +131,7 @@ for _, jefe in Config.OrdenJefes do
 		local van = Interfaz.num("Vencido" .. jefe)
 		if van == antes + 1 and Consejero.pelea() > 0 then -- (sin pelea: entró o salió del modo de prueba)
 			porDonde(`venció a {jefe} ({comoPeleo()})`)
+			Consejero.acaba()
 		end
 		antes = van
 	end)
@@ -1447,6 +1450,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 				local cual, consejo = Consejero.elige(p)
 				local queda = if p.jefe and p.queda then math.max(1, math.ceil(p.queda * 100)) else 100
 				porDonde(`cayó ({if cual == "" then "sin consejo" else cual}; {if p.jefe then p.jefe .. " al " .. queda .. "%" else "sin jefe"}; {comoPeleo()})`)
+				Consejero.acaba()
 				Interfaz.anunciar({
 					titulo = if vencidoPor then `Te venció {vencidoPor.DisplayName}` elseif queda <= 25 then `¡Casi! Le quedaba {queda} %` else "Caíste",
 					icono = "Pelea", sub = consejo or "Vuelves al refugio en un momento…",
@@ -1648,7 +1652,7 @@ local function marcar()
 	end
 end
 
-RunService.PreRender:Connect(function()
+RunService.PreRender:Connect(Gasto.de("pantalla", function()
 	seguirToques()
 	marcar()
 	local flecha = not fijo or Menu.abierto() or Dialogo.abierto() or Novedades.abierto() -- con la mirada fija el ratón está en el centro: estorba a la mira
@@ -1682,7 +1686,7 @@ RunService.PreRender:Connect(function()
 			r.CFrame = CFrame.lookAt(r.Position, r.Position + mirar)
 		end
 	end
-end)
+end))
 
 -- Un jefe mide como cuatro personas (y hay gigantes de siete): al entrar a su lugar la cámara se aleja sola, lo que pida su tamaño, y al
 -- salir vuelve a como estaba. Cada quien la puede acercar o alejar cuando quiera.
@@ -1815,29 +1819,55 @@ task.spawn(function()
 end)
 
 local empezo, tirones = os.clock(), 0
+local function acaba(hace: number): string -- lo que acababa de pasar
+	local dice = {}
+	for _, x in pasos do
+		if os.clock() - x.cuando < hace then
+			table.insert(dice, `{x.que} hace {string.format("%.1f", os.clock() - x.cuando)}`)
+		end
+	end
+	return table.concat(dice, " · ")
+end
+-- Quién se está tardando: la tarjeta de video, el procesador que le manda los dibujos o nuestros programas (Gasto), y cuánto hay que dibujar.
+local function cuesta(): string
+	return string.format("tarjeta %.1f ms, procesador %.1f, cuadro %.1f, latido %.1f", Stats.RenderGPUFrameTime * 1000, Stats.RenderCPUFrameTime * 1000, Stats.FrameTime * 1000, Stats.HeartbeatTime * 1000)
+		.. `; programas: {Gasto.dice()}; {Stats.SceneDrawcallCount} dibujos con {math.round(Stats.SceneTriangleCount / 1000)} mil triángulos, `
+		.. `sombras {Stats.ShadowsDrawcallCount}, pantalla {Stats.UI2DDrawcallCount} y {Stats.UI3DDrawcallCount}`
+end
 RunService:BindToRenderStep("Testigo", Enum.RenderPriority.Last.Value, function(dt)
 	mide.cuadros += 1
 	mide.largo = math.max(mide.largo, dt)
 	local ahora = os.clock()
 	if dt > 0.15 and ahora - empezo > 12 and tirones < 12 then
 		tirones += 1
-		local dice = {}
-		for _, x in pasos do
-			if ahora - x.cuando < dt + 1.5 then
-				table.insert(dice, `{x.que} hace {string.format("%.1f", ahora - x.cuando)}`)
-			end
-		end
-		warn(`[Testigo] tirón de {math.floor(dt * 1000)} ms a los {math.floor(ahora - empezo)} s (vestido {math.floor(Paisaje.vestido() * 100)}%): {table.concat(dice, " · ")}`)
+		warn(`[Testigo] tirón de {math.floor(dt * 1000)} ms a los {math.floor(ahora - empezo)} s (vestido {math.floor(Paisaje.vestido() * 100)}%): {acaba(dt + 1.5)}; estrenó {Gasto.estrenos()}`)
 	end
 	local van = ahora - mide.desde
 	if van < 0.5 then
 		return
+	end
+	local estreno, antes = Gasto.corta(mide.cuadros), mide.texturas
+	mide.texturas = if Stats.MemoryTrackingEnabled then Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.GraphicsTexture) else 0
+	if ahora - empezo > 20 then
+		local malo = if mide.cuadros / van < 40 then 1 else 0
+		if estreno then
+			mide.con += 1
+			mide.conLento += malo
+		else
+			mide.sin += 1
+			mide.sinLento += malo
+		end
+	end
+	if mide.cuadros / van < 28 and ahora - empezo > 20 and ahora - mide.lento > 4 and mide.lentos < 15 then
+		mide.lento, mide.lentos = ahora, mide.lentos + 1
+		warn(`[Testigo] lento: {math.floor(mide.cuadros / van)} cuadros (el más largo, {math.floor(mide.largo * 1000)} ms) a los {math.floor(ahora - empezo)} s en {testigo.clima}: {cuesta()}; estrenó {Gasto.estrenos()}; texturas {math.round(mide.texturas)} MB ({string.format("%+.1f", mide.texturas - antes)}); {acaba(2)}`)
 	end
 	local que = { mide.que }
 	for _, tipo in Config.OrdenJefes do
 		if Cortina.adentro(tipo) then
 			pesar(tipo, false)
 			table.insert(que, tipo)
+			Consejero.sigue()
 		end
 	end
 	for _, q in que do
@@ -1879,13 +1909,12 @@ type Gasto = { que: string, mb: number }
 local pesado: { [string]: boolean } = {}
 local function pesarLugar(clima: string) -- cuánta memoria lleva y cuánto cuesta dibujar cada lugar, al rato de llegar por primera vez
 	anotarPaso(`llega a {clima}`)
+	testigo.clima = clima
 	if not pesado[clima] then
 		pesado[clima] = true
 		task.delay(8, function()
 			warn(
-				`[Testigo] en {clima}: {math.round(Stats:GetTotalMemoryUsageMb())} MB (programas {gcinfo() // 1024}), {Stats.InstanceCount} cosas, {Stats.SceneDrawcallCount} dibujos con {math.round(Stats.SceneTriangleCount / 1000)} mil triángulos, `
-					.. `sombras {Stats.ShadowsDrawcallCount} con {math.round(Stats.ShadowsTriangleCount / 1000)} mil, pantalla {Stats.UI2DDrawcallCount}, `
-					.. string.format("tarjeta %.4f, procesador %.4f", Stats.RenderGPUFrameTime, Stats.RenderCPUFrameTime)
+				`[Testigo] en {clima}: {math.round(Stats:GetTotalMemoryUsageMb())} MB (programas {gcinfo() // 1024}), {Stats.InstanceCount} cosas; {cuesta()}`
 			)
 		end)
 	end
@@ -1913,6 +1942,7 @@ task.spawn(function()
 			end
 		end
 		warn(`[Testigo] memoria: {math.round(Stats:GetTotalMemoryUsageMb())} MB, programas {gcinfo() // 1024} ({table.concat(dice, ", ")})`)
+		warn(`[Testigo] medios segundos a menos de 40 cuadros: {mide.conLento} de {mide.con} con algo recién estrenado, {mide.sinLento} de {mide.sin} sin nada nuevo`)
 	end
 end)
 

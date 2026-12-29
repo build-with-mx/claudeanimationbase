@@ -11,6 +11,7 @@ local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Terreno = require(script.Parent:WaitForChild("Terreno"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Roja = {}
 local V = Vector3.new
@@ -147,7 +148,7 @@ function Roja.vestir(kit: string, donde: Instance, poner: Terreno.Poner, luego: 
 	luego(empezar, 0, TIERRA.Z0)
 end
 function Roja.iniciar()
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(Gasto.de("adornos", function(dt)
 		local c = Players.LocalPlayer.Character
 		local x = c and c:FindFirstChild("HumanoidRootPart")
 		local r = if x and x:IsA("BasePart") and x.Position == x.Position then x else nil
@@ -161,7 +162,7 @@ function Roja.iniciar()
 		if v then
 			Terreno.pisar(v, pisa, r, 0.5, dt)
 		end
-	end)
+	end))
 end
 
 return Roja

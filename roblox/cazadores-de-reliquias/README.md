@@ -23,7 +23,7 @@ En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, lo
 
 **Prestar nivel.** En esa misma pestaña salen los demás que están en tu partida, cada uno con tres botones: 10, 25 y 50 (con 50, todo al máximo). Juega con una copia que trae sus puntos repartidos, su arma y su poder ya crecidos y lo de los jefes de por ahí; **su partida de verdad espera guardada aparte** y regresa a ella, tal como estaba, al salir del juego, con «Volver a mi partida», cuando se lo quites o a los tres minutos de que te vayas. Lo que gane así no se queda —ni el premio de un jefe al que le pegó con lo prestado— y la copia prestada nunca se guarda (lo que compre con Robux, sí: va a su partida de verdad), y sólo puede pelear contigo o con otro que traiga nivel prestado: a los demás los aplastaría. Los niveles están en `Config.Prestamos` y lo que trae cada uno en `src/server/Pruebas.luau`; prueba `prestamo`.
 
-Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`), y cómo le fue con él: con cuánta vida lo dejó al caer, cuánto duró la pelea y cuántos golpes dio con el arma y cuántos con el poder; se leen con `nube.py partidas`.
+Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`), y cómo le fue con él: con cuánta vida lo dejó al caer, cuánto duró la pelea y cuántos golpes dio con el arma y cuántos con el poder; se leen con `nube.py partidas`. Si baja de 28 cuadros por segundo, apunta además en qué lugar, cuánto tardaron la tarjeta de video y el procesador, cuánto se llevó cada uno de nuestros programas (`src/client/Gasto.luau`) y qué acababa de pasar (`[Testigo] lento`).
 
 > Antes de abrir el juego al público: «Volver a mi partida» (con todo al máximo las peleas entre jugadores no serían justas) y quitar los `[Testigo]` de `Cliente.client.luau`.
 
@@ -157,7 +157,7 @@ Las ruinas del norte tienen terreno de verdad: **lomas en escalones** que se sub
 - **Las peleas siguen al terreno**: los golpes, los avisos en el piso y lo que se avienta suben y bajan con las lomas, los enemigos trepan los escalones y donde hay un campamento el piso es parejo.
 - Nada te tapa la pelea: lo que queda entre la cámara y tú, o entre la cámara y el enemigo al que le vas a pegar (copas, troncos, plantas, postes, columnas), se vuelve casi transparente hasta que deja de estorbar. También los ataques: una llamarada que se atraviesa se aclara y sigues viendo a tu personaje. Y las antorchas: si la cámara pasa pegada a una, su llama se aclara en vez de llenarte la pantalla. El jefe igual: si queda entre la cámara y tú se aclara entero, y si es sólo una pieza (su escudo, una pata), ella sola; el blanco de tus golpes le pinta entonces nada más la orilla. Lo que tenga a la cámara adentro no se dibuja. Con un poste a la espalda la cámara se queda en su lugar en vez de pegarse a tu cabeza; un muro sí la detiene. Con la espalda en un muro la cámara se te pega: ahí tu golpe sale más chico, pero nunca sin dibujo. **En las salas de los jefes nada la detiene** (la pelea te arrincona, y brincaba a tu nuca a cada rato): las columnas, los montones y lo que cuelga se aclaran, y el muro que le queda delante deja de dibujarse mientras tanto. Sólo la Tumba, que es un cuarto cerrado, conserva sus muros.
 - Y nada que ande suelto se te pega a la cámara: un enemigo chico que se te mete por la espalda (con su arma y, al caer, con sus pedazos), un cofre al que ya le diste la espalda o un vecino se quitan solos al quedar junto a ella, y se ven enteros en cuanto se separan (`pegado` y `restos` en `src/client/Dibujo.luau`, prueba `pruebas/pegado.luau`).
-- Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`); en pantallas táctiles, de entrada crece la mitad.
+- Si un celular va a tropezones, el juego quita solo el pasto suelto (`Paisaje.aligerar`) y suelta menos adornos en cada golpe, según a cuántos cuadros vaya (`Dibujo.cupo`); en pantallas táctiles, de entrada crece la mitad. Los estallidos iguales salen del mismo emisor (`Vfx.motas`: cambiarle algo a uno le cuesta a un celular), y de un jefe medio transparente no se dibujan sus luces ni lo que quede pegado a la cámara. Lo prueba `pruebas/veloz.luau`.
 
 Lo prueban `pruebas/relieve.luau`, `pruebas/paisaje.luau` y `pruebas/lugares.luau`.
 
@@ -302,7 +302,7 @@ El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco
 | Infernal | 75% | 76 de cada 100 |
 
 - El primer cofre del mapa de tu vida siempre trae una que no tienes. Cuando un cofre no trae nada nuevo, paga el doble de monedas.
-- Siempre traen una: el dorado (Fuego o Hielo), el de la Tienda (1,000 monedas ganadas jugando) y el que regala el cazador cada cinco encargos.
+- Siempre traen una: el dorado (Fuego o Hielo), el de la Tienda (1,000 monedas ganadas jugando) y el que regala el cazador cada cinco encargos o por el del día.
 - Los jefes: 35% de una al azar y, aparte, la suya (10%, más 5% por cada victoria sin que salga). El Rayo sólo lo suelta el Autómata en Ruinas.
 - Tu probabilidad de hoy está en el menú (Jefes → Cofres). Los números: `Config.Cofres`, `Config.SubeCofre`, `Config.PrimerCofre`, `Config.Jefe` y `Botin.Tablas`; `pruebas/tesoro.luau` abre miles de cofres con el servidor de verdad para comprobarlos.
 
@@ -364,6 +364,7 @@ Veinte, de «El viejo cazador» a «Leyenda viva»: las primeras nueve enseñan 
 - **Ninguna deja atorado a nadie**: las lecciones se dan por hechas si ya juegas como si las supieras (por ejemplo, con nivel 4 ya no te pide tu primera cacería).
 - **La forja enseña el rework**: la primera vez la Herrera explica qué es y qué te falta, con palomitas y taches, y un dedo señala dónde tocar hasta que queda hecho.
 - **Encargos**: al vencer al Guardián se abren. Tres a escoger (cazar a los de tu nivel, pegar con tu poder, abrir cofres, esquivar a tiempo o la revancha con un jefe); se pagan solos al cumplirlos y ya hay otros tres. Cada cinco, un cofre raro gratis. Pagan más o menos la mitad de lo que ya da hacer eso: ayudan, no reemplazan jugar.
+- **Encargo del día**: una vez al día, el primero de los tres lleva la orilla dorada, pide un poco más (12 enemigos, 4 cofres, 6 esquivas, dos jefes…) y regala el cofre él solo. Es el mismo para todos los de tu nivel, cambia a la medianoche del centro de México (las 6:00 UTC; también con el juego abierto) y avisa una vez al entrar. Sin rachas ni cuentas regresivas: quien falta un día no pierde nada, y si terminas el de ayer, el de hoy te sigue esperando. Lo prueba `pruebas/diario.luau`.
 - Nada de esto da nivel de reliquia: armas y poderes sólo suben usándolos.
 - Las listas y premios están en `Config.Misiones`; los encargos se calculan en `src/shared/Trabajos.luau`; lo que se dice, en `src/client/Relatos.luau`. El servidor decide y paga (`src/server/Misiones.luau`): el aparato sólo platica. Lo prueba `pruebas/misiones.luau`.
 
@@ -641,6 +642,7 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/client/Selva.luau`, `Roja.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua y la lava que se mueve |
 | `src/client/Empuje.luau` | Lo que mueve a tu personaje de golpe (embestidas, esquivas, empujones): mide el camino, lo lleva por ahí sin chocar y lo suelta donde cabe |
 | `src/client/Despeje.luau` | Lo que se hace casi transparente cuando te tapa (en todo el mapa), y qué bloques delgados no detienen a la cámara; las columnas gruesas sí la detienen y se aclaran si las tiene pegadas. En las salas de los jefes la dejan pasar todas: lo suelto está en `SUELTOS` (y no se dibuja si la cámara se le metió adentro) y los muros en `MUROS` (una pieza nueva de una sala se apunta ahí; un bloque sin vestir, con `Obra.muro`). Lo prueba `pruebas/despeje.luau` |
+| `src/client/Gasto.luau` | Cuánto tiempo se lleva cada programa que trabaja en todos los cuadros; el testigo lo apunta cuando el aparato va lento |
 | `src/server/EscenarioRefugio.luau`, `Practica.luau` | Las casas, el mercado, las estelas y todo lo que choca en el refugio; los muñecos del patio y su cuenta |
 | `src/server/Misiones.luau`, `Llegadas.luau` | Hablar con el viejo cazador, tomar y dejar encargos y cobrarlos; el aviso de quien llega invitado |
 | `src/client/Vecinos.luau`, `Charlas.luau` | Los vecinos: sus oficios, cuándo voltean a verte y qué te dicen |

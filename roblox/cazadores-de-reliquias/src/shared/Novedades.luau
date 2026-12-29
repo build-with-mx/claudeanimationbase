@@ -15,6 +15,9 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Cofre", titulo = "Las reliquias valen más", texto = "Ya no todos los cofres traen una. Si no trae, te da más monedas y más suerte para el siguiente." },
 		{ icono = "Rayo", titulo = "El Rayo tiene dueño", texto = "Ahora sólo lo suelta el Autómata en Ruinas. Si ya lo tenías, sigue siendo tuyo." },
 	},
+	{ -- el encargo del día
+		{ icono = "Encargos", titulo = "Encargo del día", texto = "El viejo cazador tiene uno especial cada día. Si lo cumples, te regala un cofre." },
+	},
 }
 
 return Novedades

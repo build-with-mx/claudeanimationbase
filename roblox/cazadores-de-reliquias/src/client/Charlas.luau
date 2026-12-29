@@ -90,7 +90,10 @@ local TODAS: { [string]: { Renglon } } = {
 	},
 	Cazador = {
 		function()
-			return if Datos.vencido(Config.Encargos.Abre) and Datos.txt("Trabajo") == "" then "Tengo encargos en mi tablero. Háblame y escoge uno: pagan bien." else nil
+			if not Datos.vencido(Config.Encargos.Abre) or Datos.txt("Trabajo") ~= "" then
+				return nil
+			end
+			return if num("Diario") > 0 then "Hoy tengo un encargo especial. Quien me lo cumpla se lleva un cofre." else "Tengo encargos en mi tablero. Háblame y escoge uno: pagan bien."
 		end,
 		fijo("¿No sabes por dónde seguir? En el menú, en Misiones, aprieta GUÍAME y sigue el rastro dorado."),
 		fijo("Cuatro golpes seguidos, y el último pega más fuerte. Cuéntalos."),

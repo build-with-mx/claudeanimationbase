@@ -14,6 +14,7 @@ local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Encargos = require(script.Parent:WaitForChild("Encargos"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Dibujo = {}
 local azar = Random.new()
@@ -155,10 +156,11 @@ end)
 function Dibujo.tarda(): number
 	return tarda
 end
--- De `n` adornos, cuántos caben ahora mismo (al menos 1).
+-- De `n` adornos, cuántos caben ahora mismo (al menos 1). En un aparato que se quedó atrás caben menos: todos con 29 cuadros por segundo o
+-- más, la mitad con 20 y la tercera parte de 16 para abajo.
 local function cupo(n: number): number
 	gastar(0)
-	return math.max(1, math.floor(n * math.clamp(1.3 - gasto / 420, 0.12, 1) * (if Dibujo.tarda() > 1 / 26 then 0.6 else 1) + 0.5))
+	return math.max(1, math.floor(n * math.clamp(1.3 - gasto / 420, 0.12, 1) * math.clamp((1 / tarda - 10) / 19, 0.35, 1) + 0.5))
 end
 Dibujo.cupo = cupo
 
@@ -701,8 +703,8 @@ local function despejar()
 end
 
 function Dibujo.iniciar()
-	RunService.PreRender:Connect(mover)
-	RunService.PreRender:Connect(despejar)
+	RunService.PreRender:Connect(Gasto.de("dibujos", mover))
+	RunService.PreRender:Connect(Gasto.de("aclarar", despejar))
 	-- después de la cámara de Roblox, para que el temblor no se pierda
 	RunService:BindToRenderStep("Temblor", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		local cam = workspace.CurrentCamera

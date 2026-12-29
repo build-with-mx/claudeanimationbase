@@ -14,6 +14,7 @@ local Estampas = require(script.Parent:WaitForChild("Estampas"))
 local Firme = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Firme"))
 local Formas = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Formas"))
 local Imagenes = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Imagenes"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 local azar = Dibujo.azar
 
 local Pixel = {}
@@ -231,7 +232,7 @@ local function latir(dt: number)
 		workspace:BulkMoveTo(partes, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
-RunService.PreRender:Connect(latir)
+RunService.PreRender:Connect(Gasto.de("cubos", latir))
 
 -- ===== Piezas que se reutilizan =====
 local LEJOS = CFrame.new(0, 4000, 0)
@@ -264,6 +265,7 @@ local cajon: { [string]: { Cuerpo } } = {}
 local sueltos = 0
 local TOPE_CUERPOS = 72
 local function sacar(nombre: string, color: Color3, tinte: Color3?, siempre: boolean?): Cuerpo?
+	Gasto.estrena(nombre)
 	if sueltos >= TOPE_CUERPOS and not siempre then
 		return nil
 	end
@@ -461,6 +463,7 @@ export type OpCapa = { largo: number?, corre: number?, cara: boolean?, z: number
 -- Una cinta con dibujo entre dos anclas que alguien más mueve. `largo` = cada cuántos studs se repite su dibujo; `cara` = siempre de
 -- frente a la cámara (si no, su ancho sigue el lado de arriba de las anclas).
 local function capa(a: Attachment, b: Attachment, que: string, w0: number, w1: number, color: Color3, color2: Color3, brillo: number, suma: number, op: OpCapa?): Beam
+	Gasto.estrena(que)
 	local o: OpCapa = op or {}
 	local v = Instance.new("Beam")
 	v.Attachment0, v.Attachment1, v.Width0, v.Width1 = a, b, w0, w1

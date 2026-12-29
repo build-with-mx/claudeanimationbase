@@ -4,6 +4,7 @@
 local RunService = game:GetService("RunService")
 local Firme = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Firme"))
 local Fluidez = require(script.Parent.Fluidez)
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Animaciones = {}
 
@@ -1069,7 +1070,7 @@ local function animar(personaje: Model, c: Cuerpo, ojo: Vector3, ahora: number, 
 	mover(c, parte, ahora, dt, pasos)
 end
 function Animaciones.iniciar()
-	RunService.PreSimulation:Connect(function(dt)
+	RunService.PreSimulation:Connect(Gasto.de("cuerpos", function(dt)
 		local ahora = os.clock()
 		dt = math.clamp(dt, 0.001, 0.1)
 		local pasos = Fluidez.pasos(dt)
@@ -1082,7 +1083,7 @@ function Animaciones.iniciar()
 				cuerpos[personaje] = nil
 			end
 		end
-	end)
+	end))
 end
 
 return Animaciones

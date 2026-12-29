@@ -134,7 +134,7 @@ function Rumbo.encargo(yo: Yo, pos: Vector3?): Paso?
 		return nil
 	end
 	local va: string? = nil
-	if t.clase == "jefe" then
+	if t.clase == "jefe" or t.clase == "jefes" then
 		va = t.tipo
 	elseif t.clase == "caza" then
 		va = campamento(Config.NivelMaximo, pos, t.tipo).id

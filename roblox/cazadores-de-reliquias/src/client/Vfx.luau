@@ -12,6 +12,7 @@ local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
 local Encargos = require(script.Parent:WaitForChild("Encargos"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 
 local azar, parte, animar, ancla, cupo, durante = Dibujo.azar, Dibujo.parte, Dibujo.animar, Dibujo.ancla, Dibujo.cupo, Dibujo.durante
@@ -73,7 +74,8 @@ local function detalle(p: Vector3): number
 		sueltan = contar()
 	end
 	local cam = workspace.CurrentCamera
-	local lejos = if cam then math.clamp(1.35 - (cam.CFrame.Position - p).Magnitude / 200, 0.3, 1) else 1
+	-- (con max y min, y no con clamp, una cámara en un lugar imposible no contagia a las partículas)
+	local lejos = if cam then math.max(0.3, math.min(1, 1.35 - (cam.CFrame.Position - p).Magnitude / 200)) else 1
 	return lejos * math.clamp(1 - (sueltan - MUCHOS) / (DEMASIADOS - MUCHOS) * 0.6, 0.4 + 0.22 * Dibujo.cuanto(p), 1)
 end
 
@@ -122,6 +124,7 @@ end
 export type Trozo = { p: BasePart, tam: Vector3, base: Vector3, luz: boolean, tono: number? }
 -- Copia una pieza sin ponerla todavía en el mundo. `color` = el de sus luces; `tinte` = baño para su textura.
 local function copiar(nombre: string, color: Color3?, tinte: Color3?): { Trozo }
+	Gasto.estrena(nombre)
 	local r: { Trozo } = {}
 	for _, x in moldes[nombre] or {} :: { Molde } do
 		local p = x.p:Clone()
@@ -449,16 +452,19 @@ export type Motas = {
 	area: Vector3?, -- salen repartidas en una caja de este tamaño
 	pega: boolean?, -- se mueven con su emisor
 }
-type Emisor = { p: Part, e: ParticleEmitter, libre: number }
+-- libre: cuándo se le acaba lo que soltó; comparte: desde cuándo puede soltar otro golpe igual; m: cómo quedó puesto la última vez
+type Emisor = { p: Part, e: ParticleEmitter, libre: number, comparte: number, m: Motas?, fuerte: boolean? }
 local pozo: { [string]: { Emisor } } = {}
+local acaban: { number } = {} -- cuándo se apaga cada cosa que se soltó
 function contar(): number
-	local n, ahora = 0, os.clock()
-	for _, lista in pozo do
-		for _, x in lista do
-			n += if x.libre > ahora then 1 else 0
+	local ahora = os.clock()
+	for i = #acaban, 1, -1 do
+		if acaban[i] <= ahora then
+			acaban[i] = acaban[#acaban]
+			acaban[#acaban] = nil
 		end
 	end
-	return n
+	return #acaban
 end
 local deposito = Instance.new("Folder")
 deposito.Name = "Motas"
@@ -486,7 +492,7 @@ local function emisor(que: string): Emisor
 	e.Enabled, e.LightInfluence = false, 0
 	e.Parent = p
 	p.Parent = deposito
-	local x = { p = p, e = e, libre = 0 }
+	local x: Emisor = { p = p, e = e, libre = 0, comparte = 0 }
 	local lista = pozo[que] or {}
 	pozo[que] = lista
 	table.insert(lista, x)
@@ -509,15 +515,48 @@ local function vestir(e: ParticleEmitter, m: Motas, que: string)
 	e.Orientation = m.mira or Enum.ParticleOrientation.FacingCamera
 	e.ZOffset = m.z or 0
 	e.LockedToPart = m.pega == true
+	if m.sube then -- empujón hacia arriba sin importar para dónde salgan
+		e.Acceleration += ARRIBA * m.sube
+	end
+end
+-- Cambiarle algo a un emisor le sale caro a un celular (guía de rendimiento de Roblox), y un golpe que se repite pide siempre lo mismo: si
+-- hay uno que quedó puesto igual, se usa ése sin tocarle nada, aunque lo que soltó hace un momento siga en el aire (salvo los que van
+-- soltando seguido o se mueven con algo: ésos son de un solo dueño).
+local LISTAS = { "tam", "vida", "vel", "alfa", "giro", "gira", "estira" }
+local SUELTOS = { "color", "color2", "abre", "sube", "cae", "freno", "brillo", "suma", "mira", "z", "pega" }
+local function mismas(a: any, b: any): boolean
+	for _, k in SUELTOS do
+		if a[k] ~= b[k] then
+			return false
+		end
+	end
+	for _, k in LISTAS do
+		local x, y = a[k], b[k]
+		if x ~= y then
+			if not x or not y or #x ~= #y then
+				return false
+			end
+			for i, v in x do
+				if y[i] ~= v then
+					return false
+				end
+			end
+		end
+	end
+	return true
 end
 -- Suelta partículas con el dibujo `que`. Salen hacia el lado de arriba de `cf`. Devuelve el emisor por si hay que moverlo.
 function Vfx.motas(que: string, cf: CFrame, m: Motas): BasePart
-	local ahora = os.clock()
+	Gasto.estrena(que)
+	local ahora, fuerte = os.clock(), Dibujo.destellos()
 	local x: Emisor? = nil
+	local puesto = false
 	for _, y in pozo[que] or {} :: { Emisor } do
-		if y.libre <= ahora then
-			x = y
+		if y.comparte <= ahora and y.m and y.fuerte == fuerte and mismas(y.m, m) then
+			x, puesto = y, true
 			break
+		elseif y.libre <= ahora and (not x or y.libre < x.libre) then
+			x = y -- si ninguno quedó igual, el que lleva más tiempo sin usarse
 		end
 	end
 	local nuevo = x == nil
@@ -525,12 +564,15 @@ function Vfx.motas(que: string, cf: CFrame, m: Motas): BasePart
 	local p, e = z.p, z.e
 	p.Size = m.area or Vector3.one * 0.2
 	p.CFrame = cf
-	vestir(e, m, que)
-	if m.sube then -- empujón hacia arriba sin importar para dónde salgan
-		e.Acceleration += ARRIBA * m.sube
+	if not puesto then
+		vestir(e, m, que)
+		z.m, z.fuerte = m, fuerte
 	end
 	local dura = m.dura or 0
-	z.libre = ahora + dura + (m.vida[2] or m.vida[1]) + 0.15
+	local hasta = ahora + dura + (m.vida[2] or m.vida[1]) + 0.15
+	z.libre = math.max(z.libre, hasta)
+	z.comparte = if m.cada or m.pega then z.libre else ahora + math.max(0.1, Dibujo.tarda() * 3)
+	table.insert(acaban, hasta)
 	local k = detalle(cf.Position)
 	if m.cada then
 		e.Rate = m.cada * k
@@ -556,6 +598,7 @@ function Vfx.calla(p: BasePart)
 			if x.p == p then
 				x.e.Enabled = false
 				x.libre = math.min(x.libre, os.clock() + x.e.Lifetime.Max + 0.15)
+				x.comparte = x.libre
 			end
 		end
 	end
@@ -643,6 +686,7 @@ local ESTAMPAS = { DePie = 40, Tendida = 14 } -- a la vez
 -- son iguales, el que está por acabar.
 local CASI = 0.55 -- a esta parte de su vida ya casi no se nota que se quite
 local function letrero(modo: string, que: string, pos: Vector3): Letrero?
+	Gasto.estrena(que)
 	local lista, vale = letreros[modo], Dibujo.cuanto(pos, que)
 	local menos: Letrero? = nil
 	local gana = CASI
@@ -1028,6 +1072,7 @@ export type Piso = { gira: number?, entra: number?, brillo: number?, suma: numbe
 local ACUESTA = A(0, -math.pi / 2, 0) * A(math.pi / 2, 0, 0) -- la cinta corre hacia atrás y su ancho va de lado a lado
 -- Dibujo grande tendido en el plano XZ de `cf` (sellos, ondas, grietas). Crece de r0 a r1 y se apaga según `alfa`.
 function Vfx.lamina(que: string, cf: CFrame, r0: number, r1: number, t: number, color: Color3, op: Piso?)
+	Gasto.estrena(que)
 	local o: Piso = op or {}
 	local id = Imagenes.de(que)
 	if not id then
@@ -1068,6 +1113,7 @@ end
 
 -- Un dibujo tendido que alguien más mueve (una mira, un sello que gira bajo los pies): la pieza trae puesta su cinta.
 function Vfx.disco(que: string, radio: number, color: Color3, brillo: number?, suma: number?): (BasePart, Beam)
+	Gasto.estrena(que)
 	local p = parte(BLOQUE, Vector3.one * 0.1, CFrame.new(0, -60, 0), color, NEON, 1)
 	local v = Instance.new("Beam")
 	v.Attachment0, v.Attachment1 = ancla(CFrame.new(0, 0, -radio) * ACUESTA, p), ancla(CFrame.new(0, 0, radio) * ACUESTA, p)
@@ -1332,6 +1378,7 @@ end
 export type Raya = { entra: number?, veces: number?, corre: number?, brillo: number?, suma: number?, w0: number?, color2: Color3?, queda: number? }
 -- Cinta recta de frente a la cámara: sale de `de`, llega a `a` y se adelgaza. `veces` = cuántas veces se repite su dibujo.
 function Vfx.raya(que: string, de: Vector3, a: Vector3, grueso: number, color: Color3, t: number, op: Raya?)
+	Gasto.estrena(que)
 	local o: Raya = op or {}
 	local cam, ancho = workspace.CurrentCamera, grueso
 	if cam then -- si pasa pegada a la cámara se adelgaza, para no borrar la pantalla
@@ -1360,6 +1407,7 @@ export type Cinta = {
 }
 -- Cinta curva de frente a la cámara que pasa por esos puntos: se va dibujando, se queda y se adelgaza desde la cola.
 function Vfx.cinta(que: string, puntos: { Vector3 }, ancho: number, color: Color3, t: number, op: Cinta?)
+	Gasto.estrena(que)
 	local o: Cinta = op or {}
 	local n = #puntos - 1
 	local id = Imagenes.de(que) or ""
@@ -1471,6 +1519,7 @@ end
 
 -- Estela con dibujo que va dejando una pieza que se mueve. `suma` baja (0.1 a 0.3): se ve oscura, tapa en vez de alumbrar.
 function Vfx.cola(p: BasePart, que: string, ancho: number, color: Color3, color2: Color3, t: number, plana: boolean?, suma: number?)
+	Gasto.estrena(que)
 	local c = Instance.new("Trail")
 	local medio = ancho * Vfx.talla / 2
 	local lado = if plana then V(medio, 0, 0) else V(0, medio, 0)

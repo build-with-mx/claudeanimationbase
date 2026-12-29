@@ -13,7 +13,9 @@ misión nueva
 sin consejo
 sin jefe
 llega a {1}
-sombras {1} con {2} mil, pantalla {3},
+tarjeta %.1f ms, procesador %.1f, cuadro %.1f, latido %.1f
+; programas: {1}; {2} dibujos con {3} mil triángulos,
+sombras {1}, pantalla {2} y {3}
 con su imagen suelta
 sin permiso
 un jugador a {1}

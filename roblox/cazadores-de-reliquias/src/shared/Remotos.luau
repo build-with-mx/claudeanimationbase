@@ -45,7 +45,7 @@ return {
 	Ajustar = evento("Ajustar"), -- ajuste, valor
 	Jalar = evento("Jalar"), -- true = un jalón, false = soltar el arma escondida
 	Runa = evento("Runa"), -- lugar (1 a 3), jefe de la runa ("" = dejarlo vacío)
-	Mision = evento("Mision"), -- "hablar" con el cazador (y cobrar) | "tomar", cuál de sus tres encargos | "dejar" el que llevas
+	Mision = evento("Mision"), -- "hablar" con el cazador (y cobrar) | "tomar", cuál de sus tres encargos y su clave | "dejar" el que llevas
 	-- los dos sentidos, siempre con el UserId de quien sea. Del aparato: "invitar" | "aceptar" | "no", y "salir" solo. Del servidor: "invita" (te
 	-- invitó) | "quita" (esa invitación ya no) | "espera" (le llegó la tuya) | "contesto" (ya no la tiene)
 	Fiesta = evento("Fiesta"),

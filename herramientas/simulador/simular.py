@@ -10,7 +10,9 @@ haya en .herramientas/mallas (`<Tipo>.glb` y `<Tipo>.json`).
 Con `--diferido` las señales llegan al final del momento (Workspace.SignalBehavior = Deferred): Roblox avisa que
 algún día será lo normal, así que las pruebas deben pasar de las dos formas.
 Con `--dato clave=valor` la prueba recibe ese dato en `M.datos.clave` (ver medir_jefes.py). `--dato ping=0.15` hace que cualquier prueba corra
-como por internet: los mensajes tardan y cada pantalla ve a los demás donde estaban hace un momento.
+como por internet: los mensajes tardan y cada pantalla ve a los demás donde estaban hace un momento. `--dato cuadros=12` la corre como en un
+aparato que va a tropezones, y `cuadros=60` como en uno rápido (de fábrica va a 30; la que mide cuadro por cuadro, y no por segundos, trae
+`-- CUADROS: 30` y siempre va así).
 Una prueba larga puede partirse sola: si su archivo trae `-- PARTES: familia=Hielo | familia=Fuego`, corre una vez por cada parte.
 Cada una tiene 8 minutos para terminar (con la máquina ocupada tardan el triple); la que necesite más lo dice con `-- MINUTOS: 9`.
 Con `--corto` sólo se escribe lo que falló; con `--todo`, todo lo que imprima la prueba. `--a-la-vez=2` usa menos núcleos.
@@ -33,6 +35,7 @@ sys.path.insert(0, str(AQUI.parent))
 from sourcemap import desde_arbol  # noqa: E402
 
 LUAU = RAIZ / ".herramientas/bin/luau"
+CUADROS = "if M.datos.cuadros then M.aCuantos(tonumber(M.datos.cuadros)) end\n"
 
 
 def cadena(t: str) -> str:
@@ -121,9 +124,11 @@ def main() -> None:
         def correr(tarea):
             p, nombre, suyos = tarea
             archivo = Path(tmp) / f"{tareas.index(tarea)}-{p.stem}.luau"
-            suyos = ", ".join(f"[{json.dumps(k)}] = {json.dumps(v)}" for k, v in suyos.items())
             prueba = p.read_text("utf-8")
-            archivo.write_text(motor + f"M.datos = {{ {suyos} }}\n" + base + "\n" + prueba, "utf-8")
+            if fijo := re.search(r"^-- CUADROS: (\d+)", prueba, re.M):
+                suyos = suyos | {"cuadros": fijo[1]}
+            suyos = ", ".join(f"[{json.dumps(k)}] = {json.dumps(v)}" for k, v in suyos.items())
+            archivo.write_text(motor + f"M.datos = {{ {suyos} }}\n" + CUADROS + base + "\n" + prueba, "utf-8")
             minutos = int((re.search(r"^-- MINUTOS: (\d+)", prueba, re.M) or (0, 8))[1])
             inicio = time.time()
             try:

@@ -261,6 +261,7 @@ if PARTE == "encargos" then
 	p.nivel, p.puntos = 10, 0
 	p.mision, p.avance = mision("fin"), 0
 	for _, t in Config.OrdenJefes do p.vencidos[t] = if t == "JefePiedra" then nil else 1 end
+	p.diario = Trabajos.dia(M.HORA0 + M.tiempo()) -- el del día ya lo cobró hoy (ése se prueba en `diario`)
 	servidor(function() J.publicar(e) end) M.avanzar(0.3)
 	M.remoto(j, "Mision", "tomar", 1) M.avanzar(0.4)
 	revisar("Antes de vencer al Guardián no hay encargos", p.trabajo == "", p.trabajo)
@@ -437,6 +438,7 @@ if PARTE == "tamanos" then
 	end
 	table.insert(textos, { t = Relatos.Encargos })
 	table.insert(textos, { t = Relatos.EncargoAMedias, m = Config.mision("jefe") })
+	table.insert(textos, { t = Relatos.EncargoDelDia, m = Config.mision("jefe") })
 	for _, q in Relatos.Forja do for _, t in q do table.insert(textos, { t = t, herrera = true }) end end
 	for _, t in { Relatos.ForjaLista, Relatos.ForjaFalta } do table.insert(textos, { t = "Para hacerle un rework a tu Katana del Dragón pido esto. " .. t, herrera = true, pide = true }) end
 	for _, q in { { 896, 414, "Touch", true }, { 640, 320, "Touch" }, { 667, 375, "Touch" }, { 1180, 820, "Touch" }, { 1024, 768, "Touch" }, { 1366, 768, "KeyboardAndMouse" }, { 1920, 1080, "KeyboardAndMouse" }, { 1280, 720, "Gamepad" } } do

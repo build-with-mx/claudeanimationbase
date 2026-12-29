@@ -77,7 +77,8 @@ for cual, tipo in Config.OrdenJefes do
 				atacar(j, 1, con)
 			end
 			if turno % 13 == 0 then
-				h.MoveDirection = (b.Position - pos):Cross(v3(0, 1, 0)).Unit
+				local lado = (b.Position - pos):Cross(v3(0, 1, 0)) -- justo debajo del jefe no hay hacia dónde
+				h.MoveDirection = if lado.Magnitude > 0.1 then lado.Unit else v3(1, 0, 0)
 				M.pulsar(j, "Esquivar")
 			end
 			M.avanzar(0.12)

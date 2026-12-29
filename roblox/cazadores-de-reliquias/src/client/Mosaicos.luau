@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 local Imagenes = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Imagenes"))
+local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
 local Mosaicos = {}
 type Modo = { mide: number, cara: Enum.NormalId } -- `mide`: studs que ocupa el dibujo antes de repetirse
@@ -58,7 +59,7 @@ function Mosaicos.iniciar()
 	for _, p in CollectionService:GetTagged("Mosaico") do
 		pintar(p)
 	end
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(Gasto.de("adornos", function(dt)
 		reloj += dt
 		if reloj < RITMO then
 			return
@@ -72,7 +73,7 @@ function Mosaicos.iniciar()
 			t.Transparency = 1
 		end
 		va = sigue
-	end)
+	end))
 end
 
 return Mosaicos
