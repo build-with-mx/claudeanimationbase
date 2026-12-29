@@ -113,7 +113,7 @@ local DENTRO = {
 	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Casilla_obj_PocionVida" }, { "Casilla_obj_PiedraRegreso" }, { "Volver" } },
 	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
-	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
+	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_amigos" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
 	Tienda = { {}, { "Seccion_objetos", "Comprar_ReiniciarPuntos" }, { "Reinicio_volver" }, { "Seccion_monedas" }, { "Seccion_equipo" }, { "Jefe_JefeDios" }, { "Seccion_exclusivos" }, { "Seccion_objetos" } },
 }
 local cortados = {}

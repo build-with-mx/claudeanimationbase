@@ -567,6 +567,7 @@ local function esCelular(): boolean
 	local cam = workspace.CurrentCamera
 	return aparato() == "tactil" and cam ~= nil and math.min(cam.ViewportSize.X, cam.ViewportSize.Y) <= 500
 end
+Interfaz.esCelular = esCelular
 local function acomodarChat(alto: number) -- alto: lo que queda libre abajo del menú
 	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
 	if chat and not esCelular() then -- en celular el chat está cerrado hasta que lo tocan: se queda como viene
@@ -611,6 +612,13 @@ task.spawn(function() -- al entrar, Roblox puede tardar un momento en tenerlos l
 		task.wait(0.5)
 	end
 end)
+-- Debajo del menú van los de tu fiesta, un renglón por cabeza (los pinta client/Fiesta): aquí se les aparta el lugar.
+local compania = marco(lienzo, UDim2.fromOffset(200, 100), UDim2.new())
+compania.Name = "Compania"
+local renglones = 0
+local esquina = Vector2.new(282, 186) -- hasta dónde llega lo de arriba a la izquierda, en medidas del lienzo
+local libreDe, libreA = 290, 700 -- lo que queda libre bajo los anuncios, de la vida a los botones de la derecha
+Interfaz.compania, Interfaz.renglon = compania, 30 -- cuánto mide de alto cada renglón, en medidas del lienzo
 local centro = 480 -- ancho que queda libre en medio, arriba
 -- La barra de arriba de Roblox está vacía en medio: esta pantalla (sin nada adentro) sólo sirve para medir ese hueco.
 local hueco = Piezas.pantalla("HuecoDeArriba", 0, Enum.ScreenInsets.TopbarSafeInsets)
@@ -705,7 +713,14 @@ local function acomodar()
 	menuDibujo.Position = UDim2.fromScale(if corto then 0.05 else 0.03, 0.05)
 	botonMenu.Size = UDim2.fromOffset(if corto then 48 elseif esCelular() then 150 else 120, alto)
 	botonMenu.Position = if cabe or corto then UDim2.fromOffset(286, 9) else UDim2.fromOffset(12, 120)
-	acomodarChat(gui.AbsoluteSize.Y - 190 * escala.Scale)
+	esquina = if cabe or corto then Vector2.new(286 + botonMenu.Size.X.Offset, 112) else Vector2.new(282, 120 + alto)
+	local bajo = if cabe or corto then 120 else 120 + alto + 8
+	if tactil and not cabeArriba then -- ahí ya está la misión
+		bajo = puesto.y + puesto.alto + 8
+	end
+	Interfaz.renglon = (if celular then 27 elseif tactil then 42 else 30 * s) / s
+	compania.Position = UDim2.fromOffset(12, bajo)
+	acomodarChat(gui.AbsoluteSize.Y - math.max(190, if renglones > 0 then bajo + renglones * Interfaz.renglon + 6 else 0) * s)
 
 	-- Los botones se miden en píxeles de verdad: el dedo mide lo mismo en cualquier pantalla.
 	local lado = if celular then (if gui.AbsoluteSize.X < 600 then 52 else 60) elseif tactil then 78 else 64 * s
@@ -762,6 +777,8 @@ local function acomodar()
 			x += chico + 8
 		end
 		poner(fija.boton, x, y)
+		-- en la tableta, además, a la derecha está la lista de jugadores (en el celular no sale)
+		libreDe, libreA = esquina.X + 8, (gui.AbsoluteSize.X - (if celular then x + chico / 2 + 8 else 332)) / s
 		-- El paso veloz, junto a la esquiva: el mismo pulgar llega a los dos. En un celular angosto ahí ya está la barra de Roblox (que se
 		-- queda con el toque) o la placa de lo que llevas: entonces va por fuera del arco, entre la esquiva y el primer ataque o más arriba.
 		local sx, sy, salto = saltar()
@@ -777,6 +794,7 @@ local function acomodar()
 		end
 		poner(veloz.boton, vx, vy)
 	else
+		libreDe, libreA = math.max(esquina.X + 8, tira.x - centro / 2), tira.x + centro / 2
 		poner(fija.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s), 78 + lado * 0.4)
 		poner(veloz.boton, 16 * s + lado * 0.4 + 4 * (lado + 9 * s) + chico + 9 * s, 78 + lado * 0.4)
 	end
@@ -798,6 +816,33 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(acomodar)
 hueco:GetPropertyChangedSignal("AbsoluteSize"):Connect(acomodar)
 hueco:GetPropertyChangedSignal("AbsolutePosition"):Connect(acomodar)
 acomodar()
+function Interfaz.acompanar(cuantos: number) -- cuántos renglones de tu fiesta hay que enseñar
+	renglones = cuantos
+	acomodar()
+end
+-- Justo debajo de los anuncios y de la barra del jefe, en medidas del lienzo: ahí sale la tarjeta de quien te invita. Dice dónde va su centro, a
+-- qué altura y cuánto puede medir de ancho sin tapar la vida ni los botones.
+function Interfaz.bajoLosAvisos(quiere: number): (number, number, number)
+	local suyo = tira.hayJefe and tira.cabeJefe
+	local y = (if suyo then tira.conJefe else tira.y) + cartel.Size.Y.Offset + 8
+	if tira.hayJefe and not suyo then
+		y = math.max(y, tira.arriba.Y.Offset + 47)
+	end
+	local ancho = math.min(quiere, libreA - libreDe)
+	return math.clamp(tira.x, libreDe + ancho / 2, libreA - ancho / 2), math.max(y, 8), ancho
+end
+-- Hasta dónde llega lo de arriba a la izquierda (tu vida y el botón del menú), en píxeles de la pantalla entera: lo que flota en el mundo se
+-- recorre para no quedar debajo.
+function Interfaz.esquina(): (number, number)
+	local cam, s = workspace.CurrentCamera, escala.Scale
+	local muesca = if cam then math.max(0, cam.ViewportSize.X - gui.AbsoluteSize.X) / 2 else 0
+	return muesca + esquina.X * s, GuiService:GetGuiInset().Y + esquina.Y * s
+end
+-- ¿Está escribiendo en el chat? Entonces las teclas son letras.
+function Interfaz.escribe(): boolean
+	local chat = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration") -- la caja del chat no sale en GetFocusedTextBox
+	return UserInputService:GetFocusedTextBox() ~= nil or (chat ~= nil and chat.IsFocused)
+end
 
 local function equipada(tipo: string): (string?, number)
 	return Botin.leer(txt(if tipo == "poder" then "Poder" else "Arma"))

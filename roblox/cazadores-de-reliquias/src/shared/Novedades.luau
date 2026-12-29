@@ -1,0 +1,16 @@
+--!strict
+-- Lo nuevo de cada actualización, en tandas de la más vieja a la más nueva. Quien ya había jugado ve una sola vez las que le faltan, al entrar
+-- (client/Novedades), y se pueden volver a leer en el menú, en Guía. Para anunciar algo, agrega otra tanda al final: con cuatro renglones o
+-- menos se lee de un vistazo. No quites tandas viejas: cada partida guarda cuántas ha visto.
+export type Novedad = { icono: string, titulo: string, texto: string }
+
+local Novedades: { { Novedad } } = {
+	{ -- la fiesta
+		{ icono = "Amigos", titulo = "Arma tu fiesta", texto = "En Menú → Mapa → AMIGOS invitas a quien quieras. Ves su vida en tu pantalla y no se hacen daño." },
+		{ icono = "Secretos", titulo = "Tus amigos, en el mapa", texto = "Mira por dónde andan y toca GUÍAME: las flechas del piso te llevan con ellos." },
+		{ icono = "Encargos", titulo = "El viejo cazador", texto = "En la plaza del refugio te da misiones y encargos, te paga y te enseña a hacer rework." },
+		{ icono = "Ajustes", titulo = "En español y en inglés", texto = "El juego sale en el idioma de tu Roblox. Si quieres el otro, cámbialo en Ajustes." },
+	},
+}
+
+return Novedades

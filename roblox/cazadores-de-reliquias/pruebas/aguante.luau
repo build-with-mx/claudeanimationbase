@@ -138,6 +138,17 @@ function tandas.gente()
 	-- una vuelta por el mapa y un cofre
 	for _, p in { { 0, 20 }, { 0, -120 }, { 150, -200 }, { -150, -400 }, { 0, -500 }, { 110, -48 } } do llevar(ana, p[1], p[2]) M.avanzar(2) end
 	abrirCofre(ana, "comun1") M.avanzar(3)
+	-- arman su fiesta, dejan que el piso los junte, y uno se va del juego sin despedirse
+	llevar(ana, -60, -30) llevar(v, 60, 40) M.avanzar(2.5)
+	M.remoto(v, "Fiesta", "invitar", ana.UserId) M.avanzar(0.6)
+	M.tocarNombre(ana, "Aceptar") M.avanzar(1)
+	revisar(`(vuelta {visitas}: ya van juntos)`, atr(ana, "Fiesta") ~= nil and atr(ana, "Fiesta") == atr(v, "Fiesta"))
+	for _, x in { "Mapa", "Seccion_amigos", `Guiame_{v.UserId}` } do
+		if x == "Mapa" then M.pulsar(ana, "Menu") M.avanzar(0.5) end
+		M.tocarNombre(ana, x) M.avanzar(0.8)
+	end
+	robots[v].destino, robots[v].cerca = v3(20, 3, 40), 3
+	M.avanzar(3)
 	cuerpos[v.Character] = v.Name
 	M.salir(v)
 	robots[v], idos[v] = nil, v.Name

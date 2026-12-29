@@ -1,7 +1,8 @@
 --!strict
 -- Pestaña Mapa: el mundo entero, pintado. Se recorre con el dedo; ves dónde estás, qué jefe vive en cada lugar y de qué nivel es cada
 -- campamento (verde: a tu medida; amarillo: te va a costar; rojo: peligroso). Tocas un lugar y a la derecha sale su ficha, con el botón que te
--- guía hasta él por el piso (Rastro). Su otra mitad es SECRETOS: las pistas de las armas escondidas.
+-- guía hasta él por el piso (Rastro). También ves a tus compañeros de fiesta y a tus amigos. Sus otras partes son AMIGOS (quién está en la
+-- partida, tu fiesta) y SECRETOS: las pistas de las armas escondidas.
 -- El dibujo y dónde está cada cosa en él los hace modelos/mapa.py (LaminaMapa). Aquí no salen los cofres ni los lugares secretos.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,9 +13,12 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
+local Fiesta = require(script.Parent.Parent:WaitForChild("Fiesta"))
 local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
+local Piezas = require(script.Parent.Parent:WaitForChild("Piezas"))
 local Rastro = require(script.Parent.Parent:WaitForChild("Rastro"))
+local Amigos = require(script.Parent:WaitForChild("Amigos"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
 local LaminaMapa = require(script.Parent:WaitForChild("LaminaMapa"))
@@ -31,7 +35,7 @@ local HOJAS = { "MapaMundo", "MapaMundoB" } -- dos dibujos en cada imagen, uno j
 local VERDE, AMBAR, ROJO = Kit.VERDE, Kit.ORO, Kit.ROJO
 
 type Lugar = { centro: { number }, placa: { number }, caja: { number } }
-local vista = "mundo" -- o "secretos"
+local vista = "mundo" -- "amigos" o "secretos"
 local elegido: string? = nil -- el lugar de la ficha
 
 function Mapa.ayuda(): { string }
@@ -41,6 +45,7 @@ function Mapa.ayuda(): { string }
 		"GUÍAME enciende flechas de luz en el piso: síguelas y te llevan hasta ahí. Se apagan al llegar.",
 		"Las placas con corona son jefes. Los de las orillas viven muy lejos: se entra por su puerta, y ahí te lleva la guía.",
 		"Abajo está la zona roja: ahí otros jugadores te pueden atacar.",
+		"En AMIGOS invitas a tu fiesta: entre ustedes no se hacen daño. En el mapa, las flechas turquesa son tus compañeros y las doradas, tus amigos.",
 		"En SECRETOS hay armas clavadas en lugares escondidos, con una pista cada una. No salen en cofres: hay que encontrarlas, ser digno y sacarlas a jalones. Una está viva: despierta y hay que vencerla.",
 	}
 end
@@ -54,9 +59,8 @@ local function letraDe(nivel: number): string -- de qué color va su placa
 	local de = nivel - num("Nivel")
 	return if de <= 0 then "V" elseif de <= 3 then "A" else "R"
 end
--- Dónde vas, en puntos del mapa, y hacia dónde ves (0: arriba, y sigue como el reloj).
-local function miLugar(): (number?, number?, number)
-	local c = yo.Character
+-- Dónde va alguien, en puntos del mapa, y hacia dónde ve (0: arriba, y sigue como el reloj).
+local function lugarDe(c: Model?): (number?, number?, number)
 	local r = c and c:FindFirstChild("HumanoidRootPart")
 	if not (r and r:IsA("BasePart")) then
 		return nil, nil, 0
@@ -280,10 +284,62 @@ local function pintarMundo(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 	local function poner(i: ImageLabel, x: number, y: number)
 		i.Position = UDim2.fromOffset(Kit.px(math.floor(x + 0.5)) - i.Size.X.Offset // 2, Kit.px(math.floor(y + 0.5)) - i.Size.Y.Offset // 2)
 	end
+	-- tus compañeros (turquesa) y tus amigos (dorado): su flecha y su nombre
+	local otros: { [number]: { punta: ImageLabel, nombre: TextLabel } } = {}
+	local NOMBRE = { -28, 14, -44, 30, -60, 46 } -- arriba de su flecha; si ahí ya hay otro nombre (van juntos), abajo o más allá
+	local function moverOtros()
+		local hay: { [number]: boolean } = {}
+		local puestos: { { number } } = {}
+		for _, j in Players:GetPlayers() do
+			local x: number?, y: number?, rumbo = nil, nil, 0
+			if j ~= yo and Fiesta.seVe(j) then
+				x, y, rumbo = lugarDe(j.Character)
+			end
+			if x and y then
+				local id = j.UserId
+				local o = otros[id]
+				if not o then
+					local suya = pieza(capa, "Yo0", 0, 0)
+					suya.Name, suya.ZIndex = "Amigo_" .. id, 5
+					local n = Kit.texto(capa, "", 0, 0, 120, 18, 16, Kit.BLANCO, "centro")
+					n.Text, n.Name, n.ZIndex = j.DisplayName, "NombreDeAmigo", 5
+					Piezas.contorno(n, 1.5)
+					o = { punta = suya, nombre = n }
+					otros[id] = o
+				end
+				hay[id] = true
+				vestir(o.punta, "Yo" .. rumbo)
+				local color = if Config.juntos(yo, j) then Kit.TURQUESA else Kit.ORO
+				o.punta.ImageColor3, o.nombre.TextColor3 = color, color
+				poner(o.punta, x, y)
+				local ny = y + NOMBRE[1]
+				for _, dy in NOMBRE do
+					local libre = true
+					for _, q in puestos do
+						libre = libre and (math.abs(q[1] - x) > 90 or math.abs(q[2] - y - dy) > 14)
+					end
+					if libre then
+						ny = y + dy
+						break
+					end
+				end
+				table.insert(puestos, { x, ny })
+				o.nombre.Position = UDim2.fromOffset(Kit.px(math.clamp(x - 60, 0, ANCHO - 120)), Kit.px(math.max(0, ny)))
+			end
+		end
+		for id, o in otros do
+			if not hay[id] then
+				o.punta:Destroy()
+				o.nombre:Destroy()
+				otros[id] = nil
+			end
+		end
+	end
 	local function mover(ahora: number)
 		if ahora >= revisa then
 			revisa = ahora + 0.2
-			local x, y, rumbo = miLugar()
+			moverOtros()
+			local x, y, rumbo = lugarDe(yo.Character)
 			mx = x
 			my = y
 			punta.Visible = x ~= nil
@@ -499,12 +555,14 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 end
 
 -- ===== La pestaña =====
-local SECCIONES = { { "mundo", "MUNDO", "Secretos" }, { "secretos", "SECRETOS", "Fuerza" } }
+local SECCIONES = { { "mundo", "MUNDO", "Secretos" }, { "amigos", "AMIGOS", "Amigos" }, { "secretos", "SECRETOS", "Fuerza" } }
 function Mapa.pintar(ctx: Kit.Ctx)
 	local w, h = ctx.w, ctx.h
 	quedo = nil
 	local dato = ctx.dato
-	vista = if dato == "secretos" then "secretos" else "mundo" -- se llama Mapa: siempre abre en el mapa
+	local bajada: Amigos.Bajada = { baja = 0 }
+	-- se llama Mapa: abre en el mapa, salvo que alguien te esté esperando para su fiesta
+	vista = if dato == "secretos" then "secretos" elseif dato == "amigos" or (dato == nil and Fiesta.invitacion() ~= nil) then "amigos" else "mundo"
 	elegido = if type(dato) == "string" and Sitios.de(dato) then dato else Rastro.a() or elegido or Datos.conviene()
 	local anchoDer = math.clamp(math.floor(w - ANCHO - 18), 206, 320)
 	local anchoIzq = w - anchoDer - 2
@@ -525,10 +583,12 @@ function Mapa.pintar(ctx: Kit.Ctx)
 	end
 
 	ctx.seccion(0, 0, w, h, function()
-		return if vista == "mundo" then `mundo {num("Nivel")} {vencidos()}` else "secretos " .. Secretos.firma()
+		return if vista == "mundo" then `mundo {num("Nivel")} {vencidos()}` elseif vista == "amigos" then Amigos.firma() else "secretos " .. Secretos.firma()
 	end, function(f, l, sw, sh)
 		if vista == "mundo" then
 			pintarMundo(ctx, f, l, anchoIzq, sh, elegir)
+		elseif vista == "amigos" then
+			Amigos.dibujar(ctx, f, l, sw, sh, bajada)
 		else
 			Secretos.dibujar(f, sw, sh)
 		end
@@ -540,17 +600,28 @@ function Mapa.pintar(ctx: Kit.Ctx)
 			pintarFicha(ctx, f, l, sw, sh, elegir)
 		end
 	end)
-	-- Montados sobre la orilla: los botones de sus dos mitades.
-	ctx.seccion(12, -12, 330, 44, function()
-		return vista
+	local revisa = 0
+	ctx.l.cada(function(_, ahora)
+		if vista == "amigos" and ahora > revisa then -- la gente llega, se va y contesta: se repinta sólo si algo cambió
+			revisa = ahora + 0.4
+			ctx.refrescar()
+		end
+	end)
+	-- Montados sobre la orilla: los botones de sus tres partes.
+	ctx.seccion(12, -12, w - 262, 44, function()
+		return `{vista} {Fiesta.invitacion() ~= nil}`
 	end, function(f)
 		f.ZIndex = 5
-		local conDibujo = anchoIzq >= 380 -- en lo más angosto sólo caben los nombres
+		local todas = 12
+		for _, p in SECCIONES do
+			todas += #Idioma.di(p[2]) * 16 + 58
+		end
 		local x = 0
 		for _, p in SECCIONES do
-			local nombre = Idioma.di(p[2])
-			local si, letras = p[1] == vista, #nombre * 16
-			local ancho = letras + (if conDibujo then 58 else 24)
+			local si = p[1] == vista
+			local nombre = if si or todas <= w - 262 then Idioma.di(p[2]) else "" -- si no caben, de los otros sólo su dibujo
+			local letras = #nombre * 16
+			local ancho = if nombre == "" then 48 else letras + 58
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
 				if vista ~= p[1] then
 					vista = p[1]
@@ -558,10 +629,13 @@ function Mapa.pintar(ctx: Kit.Ctx)
 				end
 			end)
 			b.Name = "Seccion_" .. p[1]
-			if conDibujo then
-				Kit.icono(b, p[3], 8, 3, 32)
+			Kit.icono(b, p[3], 8, 3, 32)
+			if nombre ~= "" then
+				Kit.arcade(b, nombre, ancho - letras - 12, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
 			end
-			Kit.arcade(b, nombre, ancho - letras - 12, 11, letras, 16, if si then Kit.TINTA else Kit.BLANCO)
+			if p[1] == "amigos" and not si and Fiesta.invitacion() then
+				Kit.pieza(b, "Punto", ancho - 14, -4)
+			end
 			x += ancho + 6
 		end
 	end)

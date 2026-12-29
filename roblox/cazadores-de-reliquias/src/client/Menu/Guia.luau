@@ -6,6 +6,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Novedades = require(Compartido:WaitForChild("Novedades"))
 local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
@@ -46,6 +47,16 @@ function Guia.pintar(ctx: Kit.Ctx)
 			end
 			Kit.texto(lienzo, t, x, y, ancho - x, n * 18, 17, color or Kit.CLARO, nil, true)
 			y += math.max(n * 18, if icono then 30 else 0) + 7
+		end
+		titulo("Lo nuevo")
+		for i = #Novedades, math.max(1, #Novedades - 1), -1 do -- las dos últimas actualizaciones
+			for _, x in Novedades[i] do
+				local n = Kit.renglones(x.texto, ancho - 38, 17)
+				Kit.icono(lienzo, x.icono, 0, y + (n * 18 - 12) / 2, 32)
+				Kit.texto(lienzo, x.titulo, 38, y, ancho - 38, 20, 18, Kit.BLANCO)
+				Kit.texto(lienzo, x.texto, 38, y + 20, ancho - 38, n * 18, 17, Kit.CLARO, nil, true)
+				y += 20 + n * 18 + 9
+			end
 		end
 		titulo("A dónde ir")
 		parrafo("Mision", "¿No sabes qué sigue? Habla con el viejo cazador, en la plaza del refugio: te da misiones y te paga al terminarlas. En el menú, en Misiones, GUÍAME te lleva.")

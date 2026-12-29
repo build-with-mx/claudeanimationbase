@@ -261,6 +261,7 @@ local function publicar(e: Estado)
 	j:SetAttribute("AjusteDestellos", p.ajustes.destellos)
 	j:SetAttribute("AjusteOirMemes", p.ajustes.oirMemes)
 	j:SetAttribute("AjusteIdioma", p.ajustes.idioma)
+	j:SetAttribute("Novedades", p.novedades)
 	for _, a in Config.Atributos do
 		j:SetAttribute("Atr" .. a, p.atributos[a])
 	end
@@ -853,6 +854,16 @@ function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: b
 end
 
 -- ===== PvP =====
+-- Ya van del mismo lado: lo que se hayan pegado antes no cuenta para saber quién venció a quién.
+function Jugadores.paz(a: Player, b: Player)
+	local ea, eb = estados[a], estados[b]
+	if ea and ea.agresor == b then
+		ea.agresor = nil
+	end
+	if eb and eb.agresor == a then
+		eb.agresor = nil
+	end
+end
 -- Quien vence dos veces seguidas a la misma persona sólo cobra una. Se guarda por cuenta y no en su partida: salir y volver a entrar no lo borra.
 local cobradas: { [number]: { [number]: number } } = {}
 local function derrotaPvP(e: Estado)

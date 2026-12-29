@@ -19,6 +19,7 @@ local Pases = require(script.Pases)
 local Practica = require(script.Practica)
 local Pruebas = require(script.Pruebas)
 local Actualiza = require(script.Actualiza)
+local Fiesta = require(script.Fiesta)
 
 Plantillas.iniciar() -- los cuerpos llegan mientras se levanta el mundo
 local mapa = Mapa.construir()
@@ -34,6 +35,7 @@ Viajes.iniciar(mapa)
 Lava.iniciar()
 Pases.iniciar()
 Compras.iniciar()
+Fiesta.iniciar()
 Pruebas.iniciar(mapa) -- sólo le sirven a quien hizo el juego
 Llegadas.iniciar()
 Jugadores.iniciar()

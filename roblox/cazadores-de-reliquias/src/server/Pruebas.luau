@@ -3,6 +3,9 @@
 -- Sólo le sirven a quien hizo el juego (Roblox dice qué cuenta es) y a cualquiera dentro de Studio: a los demás no se les hace caso.
 -- En el juego publicado, quien lo hizo entra con todo al máximo hasta que pida volver a la suya. Su partida normal espera aparte
 -- (`antes`): ninguna ayuda la toca.
+-- También puede prestarle nivel a alguien de su partida, para probar algo juntos: juega con una copia y al salir del juego (o cuando
+-- quiera) regresa a la suya, tal como estaba. Lo que gane con nivel prestado no se queda, y con quien no lo tiene no pelea (Config.desiguales).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -14,6 +17,7 @@ local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
+local Cortinas = require(script.Parent.Cortinas)
 local Datos = require(script.Parent.Datos)
 local Enemigos = require(script.Parent.Enemigos)
 local Escondidas = require(script.Parent.Escondidas)
@@ -26,7 +30,7 @@ local Pruebas = {}
 local lugares: { [string]: CFrame } = {}
 local ACCIONES: { [string]: (e: Estado, a: unknown, b: unknown, c: unknown, d: unknown) -> () } = {}
 -- Las que no cambian nada de lo que se guarda; antes de cualquier otra, la partida normal se pone aparte.
-local INOFENSIVAS: { [string]: boolean } = { ir = true, jefes = true, mitad = true, inmortal = true, muerte = true, victoria = true, volver = true }
+local INOFENSIVAS: { [string]: boolean } = { prestar = true, quitar = true, ir = true, jefes = true, mitad = true, inmortal = true, muerte = true, victoria = true, volver = true }
 local BOLSA = { monedas = 50000, esencias = 500 }
 
 local function puede(j: Player): boolean
@@ -290,6 +294,12 @@ local function estrenar(e: Estado, p: Datos.Partida)
 	olvidarCofres(e)
 	Escondidas.dormir(j)
 	j:SetAttribute("Inmortal", nil)
+	-- Lo que iba a la mitad era de la otra: nadie cobra en su partida lo que hizo con nivel prestado.
+	Combate.olvidar(e.entidad)
+	for _, x in Players:GetPlayers() do
+		Jugadores.paz(j, x)
+	end
+	e.muerto = true -- mientras sale su personaje nuevo no está en el mundo: tampoco abre el cofre junto al que lo dejó la otra
 	e.partida = p
 	e.pases, e.avisadas, e.recargas, e.sueltos, e.renace = {}, {}, {}, {}, 0
 	for _, familia in Config.OrdenPases do
@@ -332,6 +342,117 @@ function ACCIONES.volver(e)
 	end
 end
 
+-- ===== Nivel prestado =====
+local TRAE: { [number]: { paso: number, reliquia: number } } = { [10] = { paso = 3, reliquia = 14 }, [25] = { paso = 5, reliquia = 26 } } -- hasta qué categoría y qué nivel llegan su arma y su poder
+local SIN_DUENO = 180 -- segundos que sigue prestado si quien lo prestó se va
+-- Como la tendría alguien que llegó jugando a ese nivel: sus puntos parejos, su arma y su poder ya crecidos, y lo de los jefes de por ahí.
+local function conNivel(suya: Datos.Partida, nivel: number): Datos.Partida
+	local p = Datos.copia(suya)
+	p.prueba, p.antes = "prestado", suya -- la misma, no una copia: lo que compre mientras tanto, y lo que ya se estaba guardando, es ella
+	local ultimo = 0
+	for i, jefe in Config.OrdenJefes do
+		local info = Config.Enemigos[jefe].jefe
+		if info and info.nivel <= nivel then
+			p.vencidos[jefe] = math.max(p.vencidos[jefe] or 0, 1)
+			ultimo = i
+		end
+	end
+	p.mision, p.avance = #Config.Misiones, 0 -- lo que se aprende al empezar ya no; si le falta un jefe, esa misión regresa sola
+	local trae = TRAE[nivel]
+	if not trae then
+		llenar(p)
+		return p
+	end
+	p.nivel, p.exp = nivel, 0
+	local cuantos, total = #Config.Atributos, Datos.puntosEnTotal(p)
+	for i, nombre in Config.Atributos do
+		p.atributos[nombre] = total // cuantos + (if i <= total % cuantos then 1 else 0)
+	end
+	p.puntos = 0
+	if p.poder == "" then
+		p.poder = "Fuego"
+	end
+	for _, familia in { p.arma, p.poder } do
+		local r = math.max(p.reliquias[familia] or 1, trae.paso)
+		p.reliquias[familia] = r
+		p.experiencia[familia] = math.max(p.experiencia[familia] or 0, Config.expHasta(trae.reliquia))
+		local n = Config.nivelReliquia(p.experiencia[familia])
+		p.abiertos[familia] = math.max(p.abiertos[familia] or 1, Config.ataquesAbiertos(r, n))
+		for i = 1, 4 do
+			if n >= Config.nivelQuePide(r, i, 1) then
+				p.reworks[familia][i] = math.max(p.reworks[familia][i], 1)
+			end
+		end
+	end
+	for i = 1, ultimo do
+		local jefe = Config.OrdenJefes[i]
+		p.runas[jefe] = math.max(p.runas[jefe] or 0, 1)
+		for _, puesto in Config.Puestos do
+			p.equipo[puesto .. "|" .. jefe] = true
+			if (table.find(Config.OrdenJefes, p.puesto[puesto]) or 0) < i then
+				p.puesto[puesto] = jefe
+			end
+		end
+	end
+	for i = 1, Runas.lugares(nivel) do -- las de los más fuertes
+		p.ranuras[i] = Config.OrdenJefes[ultimo + 1 - i] or ""
+	end
+	for _, id in Config.OrdenObjetos do
+		p.consumibles[id] = math.max(p.consumibles[id] or 0, 10)
+	end
+	return p
+end
+
+local function deQuien(e: Estado, quien: unknown): Player? -- alguien más de esta partida
+	local a = if type(quien) == "number" and quien == quien then Players:GetPlayerByUserId(quien) else nil
+	return if a ~= e.jugador then a else nil
+end
+function ACCIONES.prestar(e, quien, nivel)
+	local j, a = e.jugador, deQuien(e, quien)
+	if not a or type(nivel) ~= "number" or not table.find(Config.Prestamos, nivel) then
+		return
+	end
+	local suyo = Jugadores.estado(a)
+	if not suyo then
+		Jugadores.aviso(j, `{a.DisplayName} todavía está entrando · Prueba en un momento`, "mal")
+		return
+	elseif Cortinas.con(a) or os.clock() - suyo.entidad.peleando < Config.PvP.EnCombate then -- lo sacaría de ahí, y perdería lo que ya llevaba
+		Jugadores.aviso(j, `{a.DisplayName} está en plena pelea · Prueba cuando termine`, "mal")
+		return
+	end
+	local suya = suyo.partida
+	if Datos.probando(suya) and suya.antes then -- ya traía prestado: se le cambia, y la que espera es la misma
+		suya = suya.antes
+	end
+	if suya.nivel >= nivel and nivel < Config.NivelMaximo then
+		Jugadores.aviso(j, `{a.DisplayName} ya es nivel {suya.nivel}`, "mal")
+		return
+	end
+	a:SetAttribute("Prestado", nivel)
+	Jugadores.aviso(a, `⭐ {j.DisplayName} te prestó nivel {nivel} · Al salir del juego regresas a tu partida, tal como estaba`, "nivel")
+	estrenar(suyo, conNivel(suya, nivel))
+	warn(`[Testigo] nivel {nivel} prestado`)
+	Jugadores.aviso(j, `⭐ {a.DisplayName} ya trae nivel {nivel} · Al salir regresa a su partida`, "bien")
+end
+local function regresar(e: Estado): boolean
+	local suya = e.partida.antes
+	if e.partida.prueba ~= "prestado" or not suya then
+		return false
+	end
+	suya.prueba = ""
+	e.jugador:SetAttribute("Prestado", nil)
+	estrenar(e, suya)
+	Jugadores.aviso(e.jugador, "🏠 De vuelta en tu partida, tal como estaba", "bien")
+	return true
+end
+function ACCIONES.quitar(e, quien)
+	local a = deQuien(e, quien)
+	local suyo = if a then Jugadores.estado(a) else nil
+	if a and suyo and regresar(suyo) then
+		Jugadores.aviso(e.jugador, `🏠 {a.DisplayName} regresó a su partida`, "bien")
+	end
+end
+
 local function parado(x: number, z: number, hacia: Vector3): CFrame
 	local y = 4 + Relieve.piso(x, z)
 	return CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(hacia.X, y, hacia.Z))
@@ -339,6 +460,10 @@ end
 
 function Pruebas.iniciar(mapa: Mapa.Datos)
 	Jugadores.alAbrir = function(j: Player, partida: Datos.Partida): Datos.Partida
+		if partida.prueba == "prestado" and partida.antes then -- lo prestado se acaba al salir
+			partida = partida.antes
+			partida.prueba = ""
+		end
 		if not puede(j) then
 			local normal = partida.antes or partida -- (si el juego cambia de dueño, el anterior sigue con lo que ganó jugando)
 			normal.prueba = ""
@@ -383,6 +508,12 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 	end
 	Remotos.Probar.OnServerEvent:Connect(function(j, accion: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
 		local e = Jugadores.estado(j)
+		if e and accion == "devolver" then -- esto sí lo puede pedir cualquiera: regresar a lo suyo
+			if Jugadores.permitir(e, "Probar", 0.1) then
+				regresar(e)
+			end
+			return
+		end
 		local f = if type(accion) == "string" then ACCIONES[accion] else nil
 		if e and f and puede(j) and Jugadores.permitir(e, "Probar", 0.1) then
 			if not INOFENSIVAS[accion :: string] then
@@ -390,6 +521,25 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 			end
 			f(e, a, b, c, d)
 			j:SetAttribute("Prueba", e.partida.prueba)
+		end
+	end)
+	local falta = 0 -- segundos que lleva la partida sin quien prestó
+	Firme.cada(2, function(dt)
+		local esta, prestados = false, {} :: { Estado }
+		for j, e in Jugadores.todos() do
+			if j:GetAttribute("Prestado") then
+				table.insert(prestados, e)
+			elseif puede(j) then
+				esta = true
+			end
+		end
+		falta = if esta then 0 else falta + dt
+		if falta > SIN_DUENO then
+			for _, e in prestados do
+				task.spawn(function()
+					regresar(e)
+				end)
+			end
 		end
 	end)
 	Firme.cada(0.5, function()

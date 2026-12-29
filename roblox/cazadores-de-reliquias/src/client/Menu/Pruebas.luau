@@ -16,13 +16,18 @@ local num = Datos.num
 
 local yo = Players.LocalPlayer
 local Pruebas = {}
+local PRESTA = "Préstale nivel a alguien de tu partida. Al salir del juego regresa a lo suyo:"
 local prueba = { familia = "Fuego", rareza = Botin.FINAL, nivel = 50, rework = 2 }
 
 function Pruebas.ayuda(): { string }
+	if yo:GetAttribute("Prestado") then
+		return { "Tu partida de verdad está guardada aparte: nada de lo que hagas con nivel prestado la cambia." }
+	end
 	return {
 		"Esta pestaña sólo te sale a ti, que hiciste el juego.",
 		"Mientras pruebas, tu partida normal está guardada aparte: nada de lo que hagas aquí la cambia.",
 		"«Volver a mi partida» te regresa a ella tal como estaba. Cuando quieras probar otra vez, vuelve a esta pestaña.",
+		"Puedes prestarle nivel a alguien que esté jugando contigo, para probar algo juntos. Lo que gane así no se queda, y no puede pelear con quien no lo tiene.",
 		"Con todo al máximo los jefes caen muy rápido. Para sentir qué tan difíciles son, juega en tu partida normal.",
 	}
 end
@@ -31,12 +36,61 @@ local function pedir(accion: string, ...: any)
 	Remotos.Probar:FireServer(accion, ...)
 end
 
+-- Lo que ve alguien a quien le prestaron nivel: de quién es la idea y cómo regresar.
+local function pintarPrestado(ctx: Kit.Ctx)
+	ctx.seccion(0, 0, ctx.w, ctx.h, function()
+		return tostring(yo:GetAttribute("Prestado"))
+	end, function(f, _, w, h)
+		Kit.pieza(f, "Losa", 0, 0, w, h)
+		local ancho = math.min(w - 48, 560)
+		local x = (w - ancho) / 2
+		local dice = "Úsalo para probar armas, poderes y jefes. Lo que ganes así no se queda: tu partida de verdad está guardada, tal como estaba, y regresas a ella al salir del juego o con este botón."
+		local n = Kit.renglones(dice, ancho, 18)
+		local y = math.max(24, (h - 64 - 34 - n * 20 - 70) / 2)
+		Kit.icono(f, "Nivel", (w - 64) / 2, y, 64)
+		Kit.titulo(f, `Nivel {yo:GetAttribute("Prestado")} prestado`, 0, y + 72, w, Kit.ORO)
+		Kit.texto(f, dice, x, y + 100, ancho, n * 20, 18, Kit.CLARO, "centro", true)
+		local b = Kit.boton(f, "Oro", (w - 260) / 2, y + 112 + n * 20, 260, 50, function()
+			pedir("devolver")
+			ctx.cerrar()
+		end)
+		b.Name = "Devolver"
+		Kit.rotuloChico(b, "Volver a mi partida", 19, Kit.TINTA)
+	end)
+end
+
 function Pruebas.pintar(ctx: Kit.Ctx)
+	if yo:GetAttribute("Prestado") and not yo:GetAttribute("Prueba") then
+		pintarPrestado(ctx)
+		return
+	end
+	local function otros(): { Player }
+		local r = {}
+		for _, j in Players:GetPlayers() do
+			if j ~= yo then
+				table.insert(r, j)
+			end
+		end
+		table.sort(r, function(a: Player, b: Player)
+			return a.UserId < b.UserId
+		end)
+		return r
+	end
+	local revisa, baja = 0, 0
+	ctx.l.cada(function(_, ahora)
+		if ahora > revisa then -- alguien llegó, se fue o ya trae otro nivel
+			revisa = ahora + 0.5
+			ctx.refrescar()
+		end
+	end)
 	ctx.seccion(0, 0, ctx.w, ctx.h, function()
 		local t = { prueba.familia, tostring(prueba.rareza), tostring(prueba.nivel), tostring(prueba.rework), tostring(yo:GetAttribute("Inmortal") == true) }
 		table.insert(t, `{yo:GetAttribute("Prueba")} {yo:GetAttribute("Arma")} {yo:GetAttribute("Poder")}`)
 		for _, jefe in Config.OrdenJefes do
 			table.insert(t, tostring(num("Runa_" .. jefe)))
+		end
+		for _, j in otros() do
+			table.insert(t, `{j.UserId} {j:GetAttribute("Nivel")} {j:GetAttribute("Prestado")}`)
 		end
 		return table.concat(t, "|")
 	end, function(f, _, w, h)
@@ -54,7 +108,7 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 			for i, c in celdas do
 				local b = Kit.boton(lienzo, c[2], ((i - 1) % columnas) * paso, y + ((i - 1) // columnas) * 50, paso - 4, 46, c[3])
 				b.Name = c[4] or c[1]
-				Kit.rotuloChico(b, c[1], if columnas >= 7 then 14 else 16)
+				Kit.rotuloChico(b, c[1], if columnas >= 7 then 14 else 16, if c[2] == "Oro" then Kit.TINTA else nil)
 			end
 			y += math.ceil(#celdas / columnas) * 50 + 6
 		end
@@ -79,6 +133,32 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 			end })
 		end
 		rejilla(2, celdas)
+		local gente = otros()
+		if #gente > 0 then
+			titulo(PRESTA)
+			for _, j in gente do
+				local trae, nivel = j:GetAttribute("Prestado"), j:GetAttribute("Nivel")
+				Kit.pieza(lienzo, "Hueco", 0, y, ancho, 48)
+				local xb = ancho - 4 - #Config.Prestamos * 62 - 92
+				local quien = Kit.texto(lienzo, "", 12, y + 4, xb - 20, 21, 19, Kit.BLANCO)
+				quien.Name, quien.Text = "Nombre", j.DisplayName -- su nombre, tal cual
+				Kit.texto(lienzo, if trae then `Nivel {trae} prestado` else `Nivel {nivel or 1}`, 12, y + 26, xb - 20, 16, 15, if trae then Kit.ORO else Kit.CLARO)
+				for i, n in Config.Prestamos do
+					local b = Kit.boton(lienzo, if trae == n then "Verde" else "Piedra", xb + (i - 1) * 62, y + 1, 58, 46, function()
+						pedir("prestar", j.UserId, n)
+					end)
+					b.Name = `Prestar_{j.UserId}_{n}`
+					Kit.rotulo(b, tostring(n))
+				end
+				local quita = Kit.boton(lienzo, if trae then "Rojo" else "Apagado", ancho - 4 - 88, y + 1, 88, 46, if trae then function()
+					pedir("quitar", j.UserId)
+				end else nil)
+				quita.Name = "Quitar_" .. j.UserId
+				Kit.rotuloChico(quita, "Quitar", 16)
+				y += 52
+			end
+			y += 6
+		end
 		local paso = (ancho + 4) / 7
 		for _, tipo in { "arma", "poder" } do
 			titulo(if tipo == "arma" then "1. ARMAS: toca una y sal a probarla" else "PODERES: toca uno y sal a probarlo (aquí no hace falta el altar)")
@@ -183,6 +263,10 @@ function Pruebas.pintar(ctx: Kit.Ctx)
 		end })
 		rejilla(3, celdas)
 		lienzo.CanvasSize = UDim2.fromOffset(0, Kit.px(y + 6))
+		lienzo.CanvasPosition = Vector2.new(0, baja) -- si se repinta, se queda donde ibas
+		lienzo:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			baja = lienzo.CanvasPosition.Y
+		end)
 	end)
 end
 

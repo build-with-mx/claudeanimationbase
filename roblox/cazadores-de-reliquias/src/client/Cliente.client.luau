@@ -6,7 +6,6 @@ local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
-local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserGameSettings = UserSettings():GetService("UserGameSettings")
 local UserInputService = game:GetService("UserInputService")
@@ -32,7 +31,9 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Despeje = require(script.Parent:WaitForChild("Despeje"))
 local Empuje = require(script.Parent:WaitForChild("Empuje"))
 local Escenas = require(script.Parent:WaitForChild("Escenas"))
+local Fiesta = require(script.Parent:WaitForChild("Fiesta"))
 local Lugares = require(script.Parent:WaitForChild("Lugares"))
+local Novedades = require(script.Parent:WaitForChild("Novedades"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Practicas = require(script.Parent:WaitForChild("Practicas"))
 local Rastro = require(script.Parent:WaitForChild("Rastro"))
@@ -225,7 +226,7 @@ local function rivales(): { Rival }
 			local c = j.Character
 			local r = c and c:FindFirstChild("HumanoidRootPart")
 			local h = c and c:FindFirstChildOfClass("Humanoid")
-			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and j:GetAttribute("Expuesto") then
+			if j ~= yo and r and r:IsA("BasePart") and h and h.Health > 0 and j:GetAttribute("Expuesto") and not Config.enPaz(yo, j) then
 				table.insert(lista, { pieza = r, medio = Vector3.new(2, 3, 2) })
 			end
 		end
@@ -411,7 +412,7 @@ end
 -- 1 es el golpe básico; 2, 3 y 4 son las habilidades de lo que llevas en la mano, sea arma o poder.
 local function usar(i: number)
 	local ahora = os.clock()
-	if ahora < ritmo or Dialogo.abierto() or (i == 1 and Interfaz.enMano() == "objeto") then
+	if ahora < ritmo or Dialogo.abierto() or Novedades.abierto() or (i == 1 and Interfaz.enMano() == "objeto") then
 		return -- con un objeto en la mano, el toque lo usa (lo hace la barra de Roblox)
 	end
 	local c, r, cuerpo = miCuerpo()
@@ -614,10 +615,7 @@ local function accion(nombre: string, teclas: { Enum.KeyCode }): InputAction
 	return a
 end
 
-local function escribiendo(): boolean
-	local chat = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration") -- la caja del chat no sale en GetFocusedTextBox
-	return UserInputService:GetFocusedTextBox() ~= nil or (chat ~= nil and chat.IsFocused)
-end
+local escribiendo = Interfaz.escribe
 -- GetGuiObjectsAtPosition devuelve también lo que está dentro de algo escondido o apagado.
 local function seVe(g: GuiObject): boolean
 	local x: Instance? = g
@@ -826,11 +824,15 @@ UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 end)
 alTocar(B.fijar, alternarMirada)
 local function alternarMenu()
-	if not escribiendo() and not Cine.dirigiendo() then
+	if not escribiendo() and not Cine.dirigiendo() and not Novedades.abierto() then
 		Efectos.sonido("boton")
 		anotarPaso("menú")
 		Dialogo.cerrar()
-		Menu.alternar()
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and not Menu.abierto() and Fiesta.invitacion() then
+			Menu.abrir("Mapa", "amigos") -- con el mando, a la invitación se le contesta ahí
+		else
+			Menu.alternar()
+		end
 	end
 end
 Interfaz.alTocarMision = function()
@@ -1568,12 +1570,14 @@ Cortina.iniciar()
 Animaciones.iniciar()
 Visuales.iniciar()
 Rivales.iniciar()
+Fiesta.iniciar()
 Marcador.iniciar()
 Paisaje.iniciar()
 Vecinos.iniciar()
 Cazador.iniciar()
 Senal.iniciar()
 Invita.iniciar(Menu.revisar)
+Novedades.iniciar()
 Carga.iniciar(contexto)
 task.spawn(Divino.iniciar)
 task.delay(5, function()
@@ -1643,7 +1647,7 @@ end
 RunService.PreRender:Connect(function()
 	seguirToques()
 	marcar()
-	local flecha = not fijo or Menu.abierto() or Dialogo.abierto() -- con la mirada fija el ratón está en el centro: estorba a la mira
+	local flecha = not fijo or Menu.abierto() or Dialogo.abierto() or Novedades.abierto() -- con la mirada fija el ratón está en el centro: estorba a la mira
 	if UserInputService.MouseIconEnabled ~= flecha then
 		UserInputService.MouseIconEnabled = flecha
 	end

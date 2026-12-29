@@ -21,6 +21,8 @@ En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, lo
 4. **Reliquia a la medida**: cualquiera de las 14 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
 5. **Runas**: subirlas de una en una o quitarlas.
 
+**Prestar nivel.** En esa misma pestaña salen los demás que están en tu partida, cada uno con tres botones: 10, 25 y 50 (con 50, todo al máximo). Juega con una copia que trae sus puntos repartidos, su arma y su poder ya crecidos y lo de los jefes de por ahí; **su partida de verdad espera guardada aparte** y regresa a ella, tal como estaba, al salir del juego, con «Volver a mi partida», cuando se lo quites o a los tres minutos de que te vayas. Lo que gane así no se queda —ni el premio de un jefe al que le pegó con lo prestado— y la copia prestada nunca se guarda (lo que compre con Robux, sí: va a su partida de verdad), y sólo puede pelear contigo o con otro que traiga nivel prestado: a los demás los aplastaría. Los niveles están en `Config.Prestamos` y lo que trae cada uno en `src/server/Pruebas.luau`; prueba `prestamo`.
+
 Mientras el juego está en pruebas, cada aparato anota cuántos cuadros por segundo hubo durante cada ataque y cada pelea con un jefe (`[Testigo] cuadros por segundo`), y cómo le fue con él: con cuánta vida lo dejó al caer, cuánto duró la pelea y cuántos golpes dio con el arma y cuántos con el poder; se leen con `nube.py partidas`.
 
 > Antes de abrir el juego al público: «Volver a mi partida» (con todo al máximo las peleas entre jugadores no serían justas) y quitar los `[Testigo]` de `Cliente.client.luau`.
@@ -72,6 +74,8 @@ Mientras llega el juego se ve su **pantalla de carga**: el Guardián, el título
 - Detrás de la portada se trabaja sin miedo a trabarse: más de la mitad de cada cuadro es para vestir el mundo, así un celular lento avanza lo mismo por segundo que uno rápido.
 - No se abre a medias: espera a que estén los botones y lo que te rodea. Si algo se atora, a los 12 segundos ya se puede entrar con un toque (a los 30, si lo que falta son los botones), a los 45 entra solo y al minuto y medio se quita pase lo que pase.
 - Si aun así falta algo, nada se ve descompuesto: cada pieza del mundo sale de su color, sin su textura; los botones, en círculos lisos con su dibujito, y el menú, con recuadros de colores. Conforme llega, cada cosa toma su lugar.
+
+**Novedades.** A quien ya había jugado le sale una sola vez una nota corta con lo nuevo desde su última partida: en el refugio, ya sin la portada, y se cierra con un toque. Para anunciar algo se agrega otra tanda al final de `src/shared/Novedades.luau` (cuatro renglones o menos; las viejas no se quitan, porque cada partida guarda cuántas ha visto). Las dos últimas se pueden volver a leer en menú → Guía. La pinta `src/client/Novedades.luau`; prueba `novedades`.
 
 ### Una pantalla que no estorba
 
@@ -329,6 +333,7 @@ Eliges un lugar en el mapa y en el piso aparecen flechas de luz que corren hacia
 - A los jefes que viven aparte (Fundición, Nido, Fosa, Cima, Atrio) te lleva hasta su puerta. Si ya estás en uno de esos lugares y quieres ir a otro, primero te lleva a la salida.
 - Encerrado con un jefe, en una escena o con el menú abierto no se ve: ahí estorbaría.
 - El Pedestal del Alba sale como un dibujo a tinta con un «?» hasta que lo encuentres.
+- También te lleva con un amigo (menú → Mapa → AMIGOS): lo sigue aunque se mueva y se apaga al llegar con él.
 - Los lugares están en `src/shared/Sitios.luau`; dónde va cada uno en el dibujo, en `src/client/Menu/LaminaMapa.luau` (lo escribe `modelos/mapa.py`). La prueba `sitios` revisa que coincidan con el mundo.
 
 ### Las misiones del viejo cazador
@@ -345,6 +350,20 @@ Veinte, de «El viejo cazador» a «Leyenda viva»: las primeras nueve enseñan 
 ### Invitar amigos
 
 «INVITAR AMIGOS» (menú → Misiones, y con el cazador antes del primer jefe) abre la ventana de Roblox, donde cada quien escoge a quién mandarle el aviso. Sale sólo si Roblox dice que esa cuenta puede invitar (los controles de los papás pueden apagarlo) y no se regala nada por invitar. Cuando el invitado llega a la misma partida, se les avisa a los dos (`src/client/Invita.luau`, `src/server/Llegadas.luau`, prueba `invita`).
+
+Al que llega así le sale también la invitación a la fiesta de quien lo trajo, y lo espera minuto y medio, porque todavía está entrando.
+
+### La fiesta y tus amigos en el mapa
+
+En menú → Mapa → **AMIGOS** están todos los de la partida: primero quien te está invitando, luego tu fiesta, tus amigos de Roblox y los demás.
+
+- **Fiesta**: hasta cuatro. Cualquiera invita y cada quien se sale cuando quiere; no hay jefe ni se puede sacar a nadie. A quien invitas le sale una tarjeta arriba, con dos botones (en PC, Y y N; con mando se contesta en el menú); si no contesta en 25 segundos se quita, y si dice que no, no puedes insistirle por dos minutos.
+- **Entre los de una fiesta no hay daño**, ni en la zona roja: ni golpes, ni zonas, ni fuego. Al salir quedan cinco segundos de paz para que nadie traicione a quemarropa.
+- En tu pantalla ves la **vida de cada compañero** y con qué pelea, y su placa sale turquesa y a través de los muros.
+- Si a alguien se le va el internet y regresa antes de tres minutos, vuelve a la misma fiesta.
+- **En el mapa** salen tus compañeros (turquesa) y tus amigos (dorado), con «GUÍAME» para llegar con ellos. Dónde anda exactamente alguien sólo lo ven sus amigos y su fiesta; de los demás se ve nada más la zona. Y en la **zona roja** a un amigo que no va en tu fiesta no se le ve: el mapa no sirve para cazar a nadie.
+- La fiesta no reparte experiencia ni sube reliquias: cada quien gana por lo que pega, igual que siempre.
+- Los números están en `Config.Fiesta`. Decide el servidor (`src/server/Fiesta.luau`, y `Combate.seVale` pregunta antes de cada golpe); el aparato pinta (`src/client/Fiesta.luau`, `Menu/Amigos.luau`). Pruebas `fiesta` e `invita`.
 
 ### La misión y la flecha dorada
 
@@ -499,6 +518,7 @@ El **equipo** se ve puesto en tu personaje: cascos y coronas (+15 vida), hombrer
 - **Quien recibe también ve la pelea**: cada pantalla acomoda los ataques de los demás a su manera. El sello del piso, las grietas y lo que revienta salen donde de verdad pegan; el jefe o el arma gigante del ataque más fuerte (y el del remate) sale detrás de quien ataca, de frente a ti, nunca encima de tu cámara (`Vfx.foro`). Lo que revienta sobre tu cuerpo ocupa cuando mucho media pantalla, y un rival que te queda pegado a la cámara, o entre ella y tú, se ve transparente. Si otro jugador te pega desde fuera de tu vista, una **flecha roja** dice por un momento de dónde vino. Lo prueba `pruebas/victima.luau`.
 - **Con muchos peleando**, lo que hacen los demás cambia el mundo, no tu pantalla. El blanco y negro y el destello de un ataque ajeno sólo te llegan si te da, más suaves y nunca más de tres destellos por segundo (hay a quien le hacen daño); la noche, si es a tu lado; y la cámara casi no tiembla con golpes ajenos. Los dibujos, los gigantes y los sonidos que caben a la vez se reparten por lo que te importa (`Dibujo.cuanto`): primero tu ataque, luego lo que te cae y lo de jefes y enemigos, y al final lo que se hacen otros entre ellos. El gigante de una pelea ajena que te queda cerca se vuelve medio transparente, y sus números de daño salen chicos y pálidos. Prueba: `pruebas/multitud.luau`.
 - **Placas**: sobre cada jugador se lee su nivel y su nombre y, si está herido, cuánta vida le queda (`src/client/Rivales.luau`, prueba `pruebas/rivales.luau`). En la zona roja, una flechita verde dice que lo que traes en la mano le gana a lo suyo, y una roja, que pierde; quien te lleva tres niveles o más sale en anaranjado, y cinco o más en rojo. Un muro la tapa: nadie delata a quien se esconde.
+- Los de tu fiesta no te pueden hacer daño, ni tú a ellos (ver «La fiesta»). Quien trae nivel prestado sólo pelea con quien se lo prestó o con otro igual.
 - **Muertes**: cada arma o poder derrota de una forma distinta (congelado y roto, estatua que se desmorona, ceniza, tragado por la sombra…).
 - **Sonido de victoria**: 16 a elegir en el menú → Ajustes (el engrane), cada uno con su dibujo, que salta con confeti sobre quien cayó y sale en el aviso. Para agregar otro basta una línea en `Config.Memes` con el número del sonido y su icono (`Meme<Nombre>` en `modelos/iconos.py`). Usa sólo sonidos con permiso (los de la tienda de creadores de Roblox); un audio famoso sin licencia puede hacer que Roblox lo borre.
 
@@ -607,10 +627,12 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/client/Dialogo.luau`, `Cazador.luau`, `Leccion.luau`, `Relatos.luau` | El cuadro grande donde te hablan; cuándo habla el viejo cazador; la lección de la forja; y todo lo que dicen |
 | `src/client/Senal.luau` | El dedo que señala dónde tocar en las misiones que enseñan (la barra, el menú, la forja) |
 | `src/client/Invita.luau` | «Invitar amigos» |
+| `src/server/Fiesta.luau`, `src/client/Fiesta.luau`, `Menu/Amigos.luau` | La fiesta: quién va con quién y sus invitaciones; la vida de los compañeros y la tarjeta en pantalla; la hoja AMIGOS del mapa |
+| `src/shared/Novedades.luau`, `src/client/Novedades.luau` | Lo nuevo de cada actualización y la nota que lo enseña una vez |
 | `src/client/Vecindario.luau`, `Practicas.luau` | El piso, el pasto, los animales y lo sembrado; cómo se mecen los muñecos y qué enseña su tablero |
 | `src/server/Refugio.luau`, `Cofres.luau`, `Escondidas.luau`, `Viajes.luau` | Forja, altar, tienda, cofres, armas escondidas y viajes a los lugares lejanos |
 | `src/shared/Ventas.luau`, `src/server/Compras.luau`, `src/server/Pases.luau` | Lo que se vende con Robux, sus recibos y los exclusivos |
-| `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo para quien hizo el juego) y su partida con todo al máximo |
+| `src/server/Pruebas.luau` | Lo que hace la pestaña Pruebas (sólo para quien hizo el juego), su partida con todo al máximo y el nivel prestado |
 | `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan. También el gesto con el que cada reliquia remata en el Rework II |
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |

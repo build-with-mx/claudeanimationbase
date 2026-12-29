@@ -2,6 +2,7 @@
 -- «Guíame»: un rastro de flechas de luz que corre por el piso, siguiendo los caminos y los puentes, hasta el lugar que elegiste en el mapa
 -- del menú; allá, una columna de luz, y encima la flecha turquesa con lo que falta (Interfaz). Se acaba al llegar.
 -- También puede llevarte por tus misiones (`Rastro.seguir`): va en dorado, como su flecha, y cambia solo de lugar cuando cambia la misión.
+-- Y con alguien (`Rastro.con`): un compañero de tu fiesta o un amigo; el camino se va corrigiendo mientras se mueve.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Sitios = require(Compartido:WaitForChild("Sitios"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Cortina = require(script.Parent:WaitForChild("Cortina"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
+local Fiesta = require(script.Parent:WaitForChild("Fiesta"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Vfx = require(script.Parent:WaitForChild("Vfx"))
 
@@ -28,6 +30,7 @@ local COMO = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, AgentCanCl
 local LADOS = { Vector3.zero, Vector3.new(0, 0, 6), Vector3.new(6, 0, 0), Vector3.new(-6, 0, 0), Vector3.new(0, 0, -6), Vector3.new(0, 0, 12), Vector3.new(0, 0, -12) }
 
 local meta: Sitios.Sitio? = nil
+local persona: number? = nil -- con quién te lleva: su número, no su Player, para no guardar a quien ya se fue
 Rastro.sigue = false -- ¿te va llevando por tus misiones?
 local puntos: { Vector3 } = {} -- el camino, a ras del suelo…
 local largos: { number } = {} -- …y cuánto se ha andado hasta cada punto
@@ -230,13 +233,12 @@ function Rastro.a(): string?
 	return if meta then meta.id else nil
 end
 -- A qué lugar te lleva (nil: ya no te lleva a ninguno).
-function Rastro.guiar(id: string?)
-	local s = if id then Sitios.de(id) else nil
-	meta = s
+local function empezar(s: Sitios.Sitio?, quien: number?)
+	meta, persona = s, quien
 	pedido += 1
 	buscando, listo = false, 0
 	puntos, largos, hacia = {}, {}, nil
-	if s then
+	if s or quien then
 		encender(false)
 	else
 		apagar()
@@ -245,19 +247,29 @@ function Rastro.guiar(id: string?)
 		Rastro.alCambiar()
 	end
 end
+function Rastro.guiar(id: string?)
+	empezar(if id then Sitios.de(id) else nil, nil)
+end
+function Rastro.quien(): number?
+	return persona
+end
+function Rastro.con(id: number)
+	empezar(nil, id)
+end
 -- El punto al que hay que caminar ahora: el lugar o, si estás en uno de los que quedan aparte, primero su salida.
-local function destino(s: Sitios.Sitio, pos: Vector3): Vector3?
+local function destino(zona: Config.Zona?, pos: Vector3, a: () -> Vector3?): Vector3?
 	local lejos = Sitios.aparte(pos)
-	if lejos and lejos ~= s.zona then
+	if lejos and lejos ~= zona then
 		local mapa = workspace:FindFirstChild("Mapa")
 		local salida = mapa and mapa:FindFirstChild("Salida" .. lejos.clima)
 		return if salida and salida:IsA("BasePart") then salida.Position else nil
 	end
-	return Sitios.donde(s)
+	return a()
 end
--- Que el camino pintado lleve ahí: se busca otro si cambió el lugar o si te saliste.
-local function mantener(pos: Vector3, a: Vector3)
-	local otro = hacia == nil or plano(hacia, a) > 3
+-- Que el camino pintado lleve ahí: se busca otro si cambió el lugar o si te saliste. `camina`: es alguien que se mueve, y buscar el camino
+-- a cada paso suyo saldría caro: sólo cuando ya se alejó, y no más de una vez por segundo.
+local function mantener(pos: Vector3, a: Vector3, camina: boolean?)
+	local otro = hacia == nil or (plano(hacia, a) > (if camina then 12 else 3) and (not camina or os.clock() > listo))
 	if not buscando and (otro or os.clock() > listo) then
 		local _, lejos = voy(pos)
 		if otro or lejos > DESVIO then
@@ -267,7 +279,7 @@ local function mantener(pos: Vector3, a: Vector3)
 end
 function Rastro.seguir(si: boolean)
 	Rastro.sigue = si
-	if not si and not meta then
+	if not si and not meta and not persona then
 		Rastro.guiar(nil)
 	end
 end
@@ -284,20 +296,63 @@ local function porLaMision(pos: Vector3?)
 		Rastro.guiar(nil)
 	end
 end
+-- Con quien va: hasta tenerlo a un lado. Se acaba si se va del juego o si ya no te toca verlo (dejó tu fiesta, entró a la zona roja).
+local function porAlguien(pos: Vector3?, id: number): Vector3?
+	local j = Players:GetPlayerByUserId(id)
+	local r = if j and j.Character then j.Character:FindFirstChild("HumanoidRootPart") else nil
+	if not j or (r and not Fiesta.seVe(j)) then
+		local dice = "Se fue del juego"
+		if j then
+			dice = if Fiesta.amigo(id) then `{j.DisplayName} entró a la zona roja · Sólo a los de tu fiesta los puedes seguir ahí` else `{j.DisplayName} ya no va en tu fiesta`
+		end
+		Interfaz.avisar(dice, "mal", "guia")
+		Rastro.guiar(nil)
+		return nil
+	elseif not pos or not r or not r:IsA("BasePart") then -- cayó: en un momento reaparece
+		return nil
+	end
+	local el = r.Position
+	local lejos = Sitios.aparte(el)
+	local a = destino(lejos, pos, function(): Vector3?
+		if lejos and lejos ~= Sitios.aparte(pos) then -- está en una de las arenas lejanas: hasta su puerta
+			for _, s in Sitios.Todos do
+				if s.zona == lejos then
+					return Sitios.donde(s)
+				end
+			end
+		end
+		return el
+	end)
+	if (el - pos).Magnitude < 10 then
+		Interfaz.avisar(`¡Llegaste con {j.DisplayName}!`, "bien", "guia")
+		Dibujo.sonido("encanto")
+		Rastro.guiar(nil)
+		return nil
+	elseif not a then
+		return nil
+	end
+	plantar(a)
+	mantener(pos, a, true)
+	return if oculto then nil else a
+end
 local MUNDO = 4000 -- más allá no hay nada: buscar camino desde ahí (un tramposo, quien se cae del mundo) atoraría el aparato
 -- Lo llama el juego cuatro veces por segundo. Devuelve dónde va la flecha de encima.
 function Rastro.revisar(donde: Vector3?): Vector3?
 	local pos = if donde and math.abs(donde.X) < MUNDO and math.abs(donde.Y) < MUNDO and math.abs(donde.Z) < MUNDO then donde else nil
 	local s = meta
 	oculto = estorba()
-	if not s then
+	if persona then
+		return porAlguien(pos, persona)
+	elseif not s then
 		porLaMision(pos)
 		return nil
 	end
 	if not pos then
 		return nil
 	end
-	local a = destino(s, pos)
+	local a = destino(s.zona, pos, function(): Vector3?
+		return Sitios.donde(s)
+	end)
 	if not a then
 		return nil
 	end

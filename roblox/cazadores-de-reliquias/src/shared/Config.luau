@@ -79,6 +79,36 @@ function Config.parejo(familia: string, paso: number): number
 	return if x then x[1] + (x[2] - x[1]) * math.clamp((paso - 4) / 5, 0, 1) else 1
 end
 
+-- La fiesta (server/Fiesta): unos cuantos que van del mismo lado. Entre ellos no se hacen daño, ni en la zona roja.
+Config.Fiesta = {
+	Tope = 4, -- cuántos caben: con más, una sola fiesta se quedaría con la zona roja
+	Invitacion = 25, -- segundos para contestar
+	Llegada = 90, -- a quien llega por la invitación de un amigo se le espera más: apenas está entrando
+	Cartas = 4, -- cuántas invitaciones pueden estar esperando a la misma persona
+	Rechazo = 120, -- a quien le dijeron que no: cuánto espera para volver a invitar a esa persona
+	Tregua = 5, -- al salir de la fiesta todavía no se hacen daño: es lo que tienen para separarse
+	Regreso = 180, -- a quien se le va el internet lo esperan este tiempo
+}
+-- ¿Van en la misma? El servidor le pone a cada quien el número de la suya.
+function Config.juntos(a: Player, b: Player): boolean
+	local suya = a:GetAttribute("Fiesta")
+	return suya ~= nil and suya == b:GetAttribute("Fiesta")
+end
+-- Quien trae nivel prestado (ver server/Pruebas) sólo pelea con quien también lo trae o con quien se lo prestó: a los demás los aplastaría.
+Config.Prestamos = { 10, 25, 50 } -- los niveles que se pueden prestar; con el último, todo al máximo
+function Config.desiguales(a: Player, b: Player): boolean
+	local suyo, otro = a:GetAttribute("Prestado"), b:GetAttribute("Prestado")
+	if (suyo ~= nil) == (otro ~= nil) then
+		return false
+	end
+	local prueba = (if suyo ~= nil then b else a):GetAttribute("Prueba")
+	return prueba ~= "todo" and prueba ~= "libre"
+end
+-- ¿Esos dos no se pueden pegar, estén donde estén?
+function Config.enPaz(a: Player, b: Player): boolean
+	return Config.juntos(a, b) or Config.desiguales(a, b)
+end
+
 -- Zonas (rectángulos vistos desde arriba)
 export type Zona = { nombre: string, x0: number, x1: number, z0: number, z1: number, clima: string }
 Config.Pueblo = { nombre = "🏛️ Refugio (zona segura)", x0 = -90, x1 = 90, z0 = -80, z1 = 80, clima = "Ruinas" } :: Zona

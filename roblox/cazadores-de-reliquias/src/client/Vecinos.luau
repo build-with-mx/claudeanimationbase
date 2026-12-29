@@ -115,7 +115,7 @@ local function miRaiz(): BasePart?
 end
 
 -- ===== El globo =====
-type Globo = { letras: TextLabel, desde: number, cuantas: number, quitar: () -> () }
+type Globo = { letras: TextLabel, desde: number, cuantas: number, quitar: () -> (), acomodar: () -> () }
 local pantalla: ScreenGui? = nil
 local PAPEL = Color3.fromRGB(255, 244, 214)
 local P = Piezas.P
@@ -163,10 +163,12 @@ local function abrir(raiz: BasePart, arriba: number, nombre: string, t: string):
 	escala.Parent = lienzo
 	local caja = Piezas.marco(lienzo, UDim2.fromOffset(ancho, alto), UDim2.fromOffset(0, arribaTag))
 	Piezas.panel(caja, PAPEL, 0, Piezas.BLANCO).filo(Piezas.BLANCO)
-	for i = 0, 2 do -- la colita que señala a quien habla
+	local colita = Piezas.marco(caja, UDim2.new(), UDim2.fromScale(0.5, 1)) -- señala a quien habla
+	colita.ZIndex = 2
+	for i = 0, 2 do
 		local w = (7 - 2 * i) * P
-		Piezas.marco(caja, UDim2.fromOffset(w, P + 1), UDim2.new(0.5, -w / 2, 1, i * P - 1), Piezas.TINTA)
-		Piezas.marco(caja, UDim2.fromOffset(w - 2 * P, P + 1), UDim2.new(0.5, P - w / 2, 1, (i - 1) * P - 1), PAPEL).ZIndex = 2
+		Piezas.marco(colita, UDim2.fromOffset(w, P + 1), UDim2.fromOffset(-w / 2, i * P - 1), Piezas.TINTA)
+		Piezas.marco(colita, UDim2.fromOffset(w - 2 * P, P + 1), UDim2.fromOffset(P - w / 2, (i - 1) * P - 1), PAPEL).ZIndex = 2
 	end
 	local titulo = Piezas.marco(lienzo, UDim2.fromOffset(placa, chica + 4 * P), UDim2.fromOffset(3 * P, 0), Piezas.TINTA)
 	titulo.ZIndex = 3
@@ -185,7 +187,29 @@ local function abrir(raiz: BasePart, arriba: number, nombre: string, t: string):
 	g.Parent = donde
 	escala.Scale = s * 0.6
 	TweenService:Create(escala, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = s }):Play()
+	-- Si queda debajo de tu vida o del botón del menú, se recorre a la derecha lo justo; la colita sigue señalando a quien habla.
+	local corrido = 0
+	local function acomodar()
+		local cam = workspace.CurrentCamera
+		local p = if cam then cam.CFrame:PointToObjectSpace(raiz.Position + V(0, arriba, 0)) else V()
+		local corre = 0
+		if cam and p.Z < -1 then
+			local lejos = cam.ViewportSize.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) / -p.Z
+			local x, y = cam.ViewportSize.X / 2 + p.X * lejos, cam.ViewportSize.Y / 2 - p.Y * lejos
+			local hastaX, hastaY = Interfaz.esquina()
+			if y - (alto + arribaTag + cola) * s < hastaY then
+				corre = math.clamp(hastaX + 8 - (x - ancho * s / 2), 0, (ancho / 2 - 7 * P) * s)
+			end
+		end
+		if math.abs(corre - corrido) >= 0.5 then
+			corrido = corre
+			g.SizeOffset = Vector2.new(corre / (ancho * s), 0.5)
+			colita.Position = UDim2.new(0.5, -corre / s, 1, 0)
+		end
+	end
+	acomodar()
 	return {
+		acomodar = acomodar,
 		letras = l, desde = os.clock(), cuantas = utf8.len(t) or #t,
 		quitar = function()
 			TweenService:Create(escala, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = s * 0.5 }):Play()
@@ -304,6 +328,7 @@ local function atender(dt: number)
 		local g = globo
 		if g then
 			g.letras.MaxVisibleGraphemes = math.floor((os.clock() - g.desde) * 48)
+			g.acomodar()
 		end
 		if not Interfaz.gui.Enabled or os.clock() > hasta or not r or (r.Position - v.suelo.Position).Magnitude > alcanza then
 			callar()

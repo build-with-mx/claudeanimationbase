@@ -28,6 +28,7 @@ Piezas.ROJO = Color3.fromRGB(194, 38, 58)
 Piezas.MADERA = Color3.fromRGB(132, 82, 46)
 Piezas.GANA = Color3.fromRGB(120, 236, 96) -- las flechitas de quién le gana a quién: verde, bueno para ti; roja, malo
 Piezas.PIERDE = Color3.fromRGB(255, 120, 96)
+Piezas.ALIADO = Color3.fromRGB(112, 238, 222) -- los de tu fiesta
 -- Un cuadrito mide P medidas del lienzo de la interfaz: en el celular, dos puntos de pantalla.
 local P = 3
 Piezas.P = P

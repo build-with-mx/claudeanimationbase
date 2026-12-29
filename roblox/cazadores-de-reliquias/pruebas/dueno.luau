@@ -11,7 +11,7 @@ local guardado = "User_" .. M.DUENO
 -- lo que llevaba jugado
 M.almacen.Reliquias_v1 = M.almacen.Reliquias_v1 or {}
 M.almacen.Reliquias_v1[guardado] = { datos = {
-	version = 5, nivel = 7, exp = 30, monedas = 321, esencias = 4, mision = 10, avance = 0, victorias = 2,
+	version = 5, novedades = 99, nivel = 7, exp = 30, monedas = 321, esencias = 4, mision = 10, avance = 0, victorias = 2, -- (la nota de lo nuevo ya la leyó)
 	atributos = { Vida = 6, Arma = 5, Poder = 4 }, reliquias = { Espada = 3, Rayo = 2, Lanza = 1 }, arma = "Lanza", poder = "Rayo",
 	experiencia = { Espada = Config.expHasta(12), Rayo = Config.expHasta(4) }, abiertos = { Espada = 3, Rayo = 2 }, reworks = { Espada = { 1, 0, 0, 0 } },
 	vencidos = { JefePiedra = 1 }, intentos = { JefePiedra = 2 }, consumibles = { PocionVida = 3 }, equipo = { ["cabeza|JefePiedra"] = true }, puesto = { cabeza = "JefePiedra" },
@@ -161,8 +161,8 @@ revisar("Quien deja de ser dueño vuelve a su partida normal", p().nivel == 7 an
 M.juego.CreatorId = M.DUENO
 -- la partida normal que quedó aparte es de cuando había un jefe menos: su misión se recorre una vez, ni más ni menos
 M.salir(a) M.avanzar(3)
-local suya = { version = 5, nivel = 34, monedas = 99, mision = 15, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1, JefeFenix = 1, JefeLeviatan = 1 } }
-M.almacen.Reliquias_v1[guardado] = { datos = { version = 5, nivel = 50, mision = 15, prueba = "todo", antes = suya } }
+local suya = { version = 5, novedades = 99, nivel = 34, monedas = 99, mision = 15, vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeAutomata = 1, JefeGuerra = 1, JefeFenix = 1, JefeLeviatan = 1 } }
+M.almacen.Reliquias_v1[guardado] = { datos = { version = 5, novedades = 99, nivel = 50, mision = 15, prueba = "todo", antes = suya } }
 local function idMision(x) return Config.Misiones[x.mision].id end
 a = M.entrar("Duena", M.DUENO) robot(a) M.avanzar(4) e = J.estado(a)
 revisar("La partida que espera aparte sigue en su misión, que ahora es una más allá", idMision(p().antes) == "secreta" and p().antes.monedas == 99, idMision(p().antes))

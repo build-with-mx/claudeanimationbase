@@ -41,6 +41,7 @@ export type Entidad = {
 	ardeDe: Entidad?,
 	ardeCon: string?, -- reliquia que encendió el fuego
 	brasas: { [Entidad]: Brasa }, -- las del don Infernal, de cada quien que se las prendió
+	vuelta: number, -- cambia cuando estrena otra partida: lo que empezó con la anterior ya no pega
 	porCurar: number, porCurarDesde: number, -- lo que todavía le deja curarse el don Divino
 	usos: { [Player]: { [string]: number } }, -- vida que le ha quitado cada jugador con cada reliquia
 	golpeado: number, -- último golpe recibido
@@ -79,6 +80,8 @@ Combate.entidades = {} :: { [Entidad]: boolean }
 Combate.alDanar = nil :: ((j: Player, familia: string, vida: number) -> ())?
 -- Alguien se quitó justo antes de que le dieran (lo conecta Jugadores).
 Combate.alEsquivar = nil :: ((j: Player, de: Entidad) -> ())?
+-- ¿Van del mismo lado? Entonces no se hacen daño (lo conecta Fiesta).
+Combate.juntos = nil :: ((a: Player, b: Player) -> boolean)?
 
 -- `a` le quita esa vida a `b` con una reliquia. Se llama justo antes de restarla: puede ser el golpe que lo vence.
 function Combate.anotar(b: Entidad, a: Entidad?, con: string?, vida: number)
@@ -150,7 +153,7 @@ function Combate.nueva(datos: {
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
 		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
-		brasas = {}, porCurar = 0, porCurarDesde = -100,
+		brasas = {}, porCurar = 0, porCurarDesde = -100, vuelta = 0,
 		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
 	}
 	Combate.entidades[e] = true
@@ -205,6 +208,9 @@ local function explicar(a: Entidad?, b: Entidad)
 	if j and b.posicion() and desdeFuera(a, b) and os.clock() > (avisados[j] or 0) then
 		avisados[j] = os.clock() + 4
 		Remotos.Aviso:FireClient(j, if b.arena then "Desde la puerta no le haces daño: entra a la arena" else "Desde el refugio no puedes atacar: sal a pelear", "mal")
+	elseif j and b.jugador and Config.desiguales(j, b.jugador) and os.clock() > (avisados[j] or 0) then
+		avisados[j] = os.clock() + 6
+		Remotos.Aviso:FireClient(j, if j:GetAttribute("Prestado") then "Con nivel prestado no peleas con quien no lo tiene" else `{b.jugador.DisplayName} trae nivel prestado: contra ti no pelea`, "mal")
 	end
 end
 
@@ -237,6 +243,9 @@ local function seVale(a: Entidad?, b: Entidad): boolean
 		return false
 	end
 	if a and a.jugador and b.jugador then
+		if (Combate.juntos and Combate.juntos(a.jugador, b.jugador)) or Config.desiguales(a.jugador, b.jugador) then
+			return false
+		end
 		local pa = a.posicion()
 		return pa ~= nil and Combate.expuesto(a, pa) and Combate.expuesto(b, pb)
 	end
@@ -575,16 +584,23 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	if indice == 1 then
 		conRemate, golpes = conRemate and fuerte, C.Golpes
 	end
+	local vuelta = a.vuelta
 	local function remate(centro: Vector3, sobreMi: boolean?)
 		if not conRemate then
 			return
 		end
 		task.wait(0.35)
+		if a.vuelta ~= vuelta then
+			return
+		end
 		-- quien embiste ya pasó de largo y tiene al vencido a la espalda: ahí revienta, y su figura sale enfrente, donde la ve
 		local yo = if h.forma == "embestida" then a.posicion() else nil
 		local frente = if yo then Relieve.avanza(yo, direccion * math.min(9, Combate.despejado(yo, direccion, 9))) else nil
 		Combate.efecto("remate", centro, { pos = centro, familia = familia, rareza = rareza, dir = direccion, sobre = sobreMi, cual = indice, frente = frente, quien = a.jugador and a.jugador.UserId })
 		task.wait(0.15)
+		if a.vuelta ~= vuelta then
+			return
+		end
 		golpe.efecto, golpe.centro, golpe.fuerte = nil, centro, nil
 		for _, b in enCirculo(a, centro, Config.Reliquia.RadioRemate) do
 			Combate.golpear(a, b, h.dano * golpes * Config.Reliquia.Remate, golpe)
@@ -596,7 +612,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 	local empezo = os.clock()
 	local function sigueAhi(aqui: Vector3): boolean
 		local va = aqui - (origen :: Vector3)
-		return not a.jugador or Vector3.new(va.X, 0, va.Z).Magnitude <= 50 + 60 * (os.clock() - empezo)
+		return not a.jugador or (a.vuelta == vuelta and Vector3.new(va.X, 0, va.Z).Magnitude <= 50 + 60 * (os.clock() - empezo))
 	end
 	task.spawn(function()
 		if retraso > 0 then
@@ -686,6 +702,29 @@ local function pasoProyectiles(dt: number)
 			table.remove(proyectiles, i)
 			Combate.efecto("fin", fin, { id = p.id })
 			task.spawn(p.alChocar, fin)
+		end
+	end
+end
+
+-- Estrena otra partida (nivel prestado, o probando): lo que hizo con la anterior ya no es suyo. Ni la vida que le quitó a alguien —el premio se
+-- lo pagarían a la que trae ahora—, ni el fuego que dejó, ni lo que lanzó y todavía vuela, ni el ataque que iba a la mitad.
+function Combate.olvidar(a: Entidad)
+	a.vuelta += 1
+	local j = a.jugador
+	for b in Combate.entidades do
+		if j then
+			b.usos[j] = nil
+		end
+		b.brasas[a] = nil
+		if b.ardeDe == a then
+			b.arde, b.ardeDe = 0, nil
+		end
+	end
+	for i = #proyectiles, 1, -1 do
+		local p = proyectiles[i]
+		if p.a == a then
+			table.remove(proyectiles, i)
+			Combate.efecto("fin", p.pos, { id = p.id })
 		end
 	end
 end

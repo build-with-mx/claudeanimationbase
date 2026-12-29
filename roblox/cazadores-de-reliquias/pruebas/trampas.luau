@@ -100,6 +100,7 @@ if parte == "basura" then
 		Usar = { "Espada", 1, aqui, 1 }, Esquivar = { "Esquivar" }, Saltar = {}, PasoVeloz = { aqui }, Cambiar = {}, Equipar = { "Espada" }, Casillas = { true },
 		UsarObjeto = { "PocionVida" }, Vincular = { "Fuego" }, Mejorar = { "Espada", 1 }, Evolucionar = { "Espada" }, SubirAtributo = { "Vida" }, Comprar = { "PocionVida" },
 		ComprarPase = { "Dragon" }, ComprarProducto = { "Monedas1" }, Ponerse = { "cabeza", "JefePiedra" }, Ajustar = { "Musica", true }, Jalar = { true }, Runa = { 1, "JefePiedra" }, Probar = { "monedas", 5 },
+		Fiesta = { "invitar", b.UserId },
 	}
 	local faltan = {}
 	for _, canal in CANALES do if not BUENAS[canal] then table.insert(faltan, canal) end end

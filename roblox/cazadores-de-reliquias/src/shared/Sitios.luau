@@ -96,6 +96,19 @@ function Sitios.donde(s: Sitio): Vector3?
 	return nil
 end
 
+-- Todas las zonas, en el orden en que se revisan: las ruinas y la orilla tocan a otras, así que van al final.
+local zonas: { Config.Zona } = { Config.Pueblo, Config.ZonaRoja }
+table.move(Config.Arenas, 1, #Config.Arenas, 3, zonas)
+table.insert(zonas, Config.Ruinas)
+table.insert(zonas, Config.Orilla)
+function Sitios.zonaDe(p: Vector3): Config.Zona?
+	for _, z in zonas do
+		if Config.dentro(z, p) then
+			return z
+		end
+	end
+	return nil
+end
 -- En qué lugar apartado (de los que no se llega caminando) está ese punto.
 function Sitios.aparte(p: Vector3): Config.Zona?
 	for _, z in Config.Aparte do

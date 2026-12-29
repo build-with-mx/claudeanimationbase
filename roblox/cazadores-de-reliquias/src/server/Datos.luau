@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Botin = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Botin"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
 local Habilidades = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Habilidades"))
+local Novedades = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Novedades"))
 local Runas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Runas"))
 local Trabajos = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Trabajos"))
 
@@ -46,13 +47,14 @@ export type Partida = {
 	ajustes: { meme: string, musica: boolean, destellos: boolean, oirMemes: boolean, idioma: string }, -- idioma: "es", "en" o "" (el de su Roblox)
 	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
 	mision: number,
+	novedades: number, -- cuántas tandas de novedades ya vio (ver shared/Novedades)
 	avance: number, -- cuánto lleva de ella. Completa, si su premio lo da el cazador, se queda así hasta que vaya por él
 	evoluciones: number, -- cuántas veces ha subido de categoría una reliquia en la forja
 	trabajo: string, -- el encargo que tomó, con su clave de Trabajos ("" = ninguno), y cuánto lleva
 	trabajoVa: number,
 	hechos: number, -- encargos cumplidos
 	victorias: number,
-	prueba: string, -- "" = partida normal · "todo" = probando con todo al máximo · "libre" = probando con las ayudas · "no" = ya volvió a la suya
+	prueba: string, -- "" = partida normal · "todo" = probando con todo al máximo · "libre" = probando con las ayudas · "no" = ya volvió a la suya · "prestado" = trae el nivel que le prestó quien hizo el juego
 	antes: Partida?, -- mientras prueba, su partida normal espera aquí sin que nada la toque
 }
 
@@ -84,7 +86,7 @@ end
 
 -- Los puntos de atributo que le tocan, repartidos o no: los que da su nivel (probando con todo, los que hacen falta para llenarlo).
 function Datos.puntosEnTotal(p: Partida): number
-	return if p.prueba == "todo" then #Config.Atributos * Config.TopeAtributo else (p.nivel - 1) * Config.PuntosPorNivel
+	return if p.prueba == "todo" or (p.prueba == "prestado" and p.nivel >= Config.NivelMaximo) then #Config.Atributos * Config.TopeAtributo else (p.nivel - 1) * Config.PuntosPorNivel
 end
 
 function Datos.nueva(): Partida
@@ -100,7 +102,7 @@ function Datos.nueva(): Partida
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
 		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true, idioma = "" },
-		cofres = {}, mision = 1, avance = 0, evoluciones = 0, trabajo = "", trabajoVa = 0, hechos = 0, victorias = 0,
+		cofres = {}, mision = 1, avance = 0, novedades = #Novedades, evoluciones = 0, trabajo = "", trabajoVa = 0, hechos = 0, victorias = 0,
 		prueba = "", antes = nil,
 	}
 end
@@ -219,6 +221,7 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 		end
 	end
 	p.avance = entero(crudo.avance, 0, 0, Config.Misiones[p.mision].meta or 1)
+	p.novedades = entero(crudo.novedades, 0, 0, #Novedades) -- quien jugó antes de que hubiera nota no ha visto ninguna
 	p.evoluciones = entero(crudo.evoluciones, 0, 0, 1e6)
 	p.hechos = entero(crudo.hechos, 0, 0, 1e6)
 	local trabajo = Trabajos.leer(crudo.trabajo)
@@ -233,8 +236,8 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 			gastados += p.atributos[nombre]
 		end
 	end
-	-- Sólo quien hizo el juego llega a tener esto (ver server/Pruebas). Su partida normal pasa por la misma revisión.
-	if crudo.prueba == "todo" or crudo.prueba == "libre" or crudo.prueba == "no" then
+	-- Sólo quien hizo el juego, o alguien a quien le prestó nivel, llega a tener esto (ver server/Pruebas). Su partida normal pasa por la misma revisión.
+	if crudo.prueba == "todo" or crudo.prueba == "libre" or crudo.prueba == "no" or crudo.prueba == "prestado" then
 		p.prueba = crudo.prueba
 	end
 	if Datos.probando(p) and type(crudo.antes) == "table" then
@@ -261,9 +264,9 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	return p
 end
 
--- ¿Está jugando con las ayudas de prueba?
+-- ¿Está jugando con las ayudas de prueba, o con nivel prestado? Su partida de verdad espera en `antes`.
 function Datos.probando(p: Partida): boolean
-	return p.prueba == "todo" or p.prueba == "libre"
+	return p.prueba == "todo" or p.prueba == "libre" or p.prueba == "prestado"
 end
 -- Una copia aparte, como partida normal.
 function Datos.copia(p: any): Partida
@@ -342,7 +345,7 @@ function Datos.abrir(userId: number)
 end
 
 -- soltar = true al salir: guarda y libera el candado para el siguiente servidor. Contesta si de verdad quedó escrita.
--- Sin partida, sólo suelta el candado: lo guardado no se toca.
+-- Sin partida, sólo suelta el candado: lo guardado no se toca. Con nivel prestado se guarda la suya, nunca la prestada: esa se acaba al salir.
 function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): boolean
 	local store = almacen
 	if not store or cerrados[userId] then
@@ -371,8 +374,9 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 					return nil -- otro servidor tiene la partida, o ya la abrió, la jugó y la soltó mientras aquí se insistía: no la pisamos
 				end
 				if partida then
-					registro.datos, registro.version = partida, VERSION
-					registro.mision = Config.Misiones[partida.mision].id
+					local suya = if partida.prueba == "prestado" and partida.antes then partida.antes else partida
+					registro.datos, registro.version = suya, VERSION
+					registro.mision = Config.Misiones[suya.mision].id
 				end
 				registro.candado = if soltar then nil else { servidor = SERVIDOR, hora = os.time() }
 				return registro, duenos(userId)

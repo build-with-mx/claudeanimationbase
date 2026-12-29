@@ -13,6 +13,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Idioma = require(script.Parent:WaitForChild("Idioma"))
+local Fiesta = require(script.Parent:WaitForChild("Fiesta"))
 local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Piezas = require(script.Parent:WaitForChild("Piezas"))
 local Kit = require(script:WaitForChild("Kit"))
@@ -34,7 +35,7 @@ local PESTANAS: { [string]: Kit.Pestana } = {
 local GRANDES = { { "Misiones", "Mision" }, { "Heroe", "Cabeza" }, { "Reliquias", "Fuerza" }, { "Jefes", "JefePiedra" }, { "Mapa", "Secretos" }, { "Tienda", "Tienda" } }
 local function chicas(): { { string } }
 	local lista = { { "Guia", "Guia" }, { "Ajustes", "Ajustes" } }
-	if yo:GetAttribute("Prueba") then -- el servidor se lo pone sólo a quien puede usarla
+	if yo:GetAttribute("Prueba") or yo:GetAttribute("Prestado") then -- el servidor se lo pone sólo a quien hizo el juego, y a quien él le prestó nivel
 		table.insert(lista, { "Pruebas", "PocionEnergia" })
 	end
 	return lista
@@ -474,10 +475,10 @@ local function armarRiel(r: Frame)
 			dibujo.ResampleMode = Enum.ResamplerMode.Pixelated -- en celular cada punto son varios pixeles: así también sale nítido
 		end
 		botonDe[p[1]] = b
-		if p[1] == "Heroe" or p[1] == "Misiones" then -- hay puntos por repartir, o un premio esperándote
+		if p[1] == "Heroe" or p[1] == "Misiones" or p[1] == "Mapa" then -- hay puntos por repartir, un premio esperándote o una invitación
 			local punto = Kit.pieza(b, "Punto", 48, 4)
 			table.insert(alCambiar, function()
-				punto.Visible = if p[1] == "Heroe" then num("Puntos") > 0 else yo:GetAttribute("MisionLista") == true
+				punto.Visible = if p[1] == "Heroe" then num("Puntos") > 0 elseif p[1] == "Mapa" then Fiesta.invitacion() ~= nil else yo:GetAttribute("MisionLista") == true
 			end)
 		end
 	end
@@ -603,6 +604,10 @@ local function mostrar(dato: any?)
 		abrirPuertas(r)
 	end
 	l.con(yo.AttributeChanged:Connect(function(nombre)
+		if nombre == "Prestado" then -- cambió de partida (se la prestaron, o ya regresó a la suya): nada de lo que se ve aquí sigue siendo cierto
+			Menu.cerrar()
+			return
+		end
 		local si = MIRA[nombre] or false
 		for _, inicio in INICIOS do
 			si = si or string.sub(nombre, 1, #inicio) == inicio

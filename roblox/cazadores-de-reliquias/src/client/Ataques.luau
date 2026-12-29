@@ -1,6 +1,7 @@
 --!strict
 -- Reparte los ataques: cada familia se dibuja sola (Poderes/). Aquí va lo de todas: preparar sus datos, la cámara de quien ataca, el cuarto
 -- golpe, el remate del Rework II, lo que vuela, lo que revienta y los avisos en el piso de los enemigos chicos.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
@@ -109,6 +110,12 @@ local function colores(familia: string, rareza: number, rework: number?): (Color
 	return c1, if suya.gema >= 5 then suya.color else c2
 end
 
+-- Hasta dónde llega contra ti lo que lanzó `quien`. Lo de alguien de tu fiesta no te hace nada: ni te sacude ni se dibuja como si te cayera.
+local function contraTi(quien: Model?, radio: number): number
+	local j = if quien then Players:GetPlayerFromCharacter(quien) else nil
+	return if j and Config.enPaz(Players.LocalPlayer, j) then -math.huge else radio
+end
+
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
 -- entonces se dibuja un poco adelante, para que no le caiga encima y se vea. `cual`: de qué ataque viene; después del más fuerte su
 -- figura ya salió, y no se vuelve a dibujar. `frente`: una embestida dejó atrás a quien venció; ése revienta y la figura sale aquí.
@@ -119,7 +126,8 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		local c1, c2 = colores(familia, rareza, rework)
 		local suelo = Vfx.suelo(pos) + ARRIBA * 0.6
 		local alcanza = Config.Reliquia.RadioRemate
-		local de: Cine.DeOtro = { ajena = ajena, radio = alcanza, vale = if not ajena then 2 elseif Dibujo.ajeno(suelo, suelo, 2.5, 26, familia, suelo, alcanza) then 1 else 0 }
+		local llega = contraTi(quien, alcanza)
+		local de: Cine.DeOtro = { ajena = ajena, radio = llega, vale = if not ajena then 2 elseif Dibujo.ajeno(suelo, suelo, 2.5, 26, familia, suelo, llega) then 1 else 0 }
 		Cine.impacto(suelo, c1, de)
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
 		Vfx.piso("FxOndas", suelo, 2, alcanza, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
@@ -153,7 +161,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 		end
 		if indice == 4 and h.forma ~= "proyectil" and familia ~= "Cosmos" then
 			task.delay(retraso, function()
-				Cine.impacto(if h.forma == "area" then punto elseif h.forma == "linea" then Cine.masCerca(pos, pos + dir * h.alcance) else pos, color, { ajena = not propio, radio = h.radio })
+				Cine.impacto(if h.forma == "area" then punto elseif h.forma == "linea" then Cine.masCerca(pos, pos + dir * h.alcance) else pos, color, { ajena = not propio, radio = contraTi(quien, h.radio) })
 			end)
 		end
 	end
@@ -169,7 +177,7 @@ function Ataques.habilidad(familia: string, indice: number, rareza: number, pos:
 	if propio then
 		Dibujo.mio(pos, llega, dura, ancho, familia)
 	else
-		d.vale = if Dibujo.ajeno(pos, llega, dura, ancho, familia, if h.forma == "area" then punto else pos, h.radio) then 1 else 0
+		d.vale = if Dibujo.ajeno(pos, llega, dura, ancho, familia, if h.forma == "area" then punto else pos, contraTi(quien, h.radio)) then 1 else 0
 	end
 	if rework > 0 and indice > 1 then -- despierta: su sello bajo los pies
 		local suma = Estampas.eco(familia, rework >= Habilidades.CAMBIA)

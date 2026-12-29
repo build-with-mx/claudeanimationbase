@@ -7,6 +7,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Novedades = require(Compartido:WaitForChild("Novedades"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
@@ -202,7 +203,7 @@ local function vincular(j: Player, familia: unknown)
 		Jugadores.gastar(p, Config.Altar.Monedas)
 	end
 	if p.poder ~= "" then
-		p.proximoCambio = if p.prueba == "todo" then 0 else os.time() + Config.Altar.Espera
+		p.proximoCambio = if p.prueba == "todo" or p.prueba == "prestado" then 0 else os.time() + Config.Altar.Espera
 		Mochila.poner(j, p.poder, 0)
 	end
 	p.poder = familia
@@ -264,6 +265,11 @@ local function ajustar(j: Player, ajuste: unknown, valor: unknown)
 		a.meme = valor
 	elseif ajuste == "idioma" and (valor == "es" or valor == "en") then
 		a.idioma = valor
+	elseif ajuste == "novedades" and valor == #Novedades then
+		e.partida.novedades = #Novedades
+		if e.partida.antes then -- está probando: que tampoco le salga en la suya
+			e.partida.antes.novedades = #Novedades
+		end
 	elseif type(valor) == "boolean" then
 		if ajuste == "musica" then
 			a.musica = valor

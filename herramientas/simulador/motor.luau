@@ -1568,6 +1568,7 @@ servicios.StarterPlayer.d.p.CameraMinZoomDistance, servicios.StarterPlayer.d.p.C
 met.Players = {
 	GetPlayers = function(s) local r = {} for _, h in s.d.hijos do if h.d.clase == "Player" then table.insert(r, h) end end return r end,
 	GetPlayerByUserId = function(s, id) for _, h in s.d.hijos do if h.d.p.UserId == id then return h end end return nil end,
+	GetPlayerFromCharacter = function(s, c) for _, h in s.d.hijos do if c and h.d.p.Character == c then return h end end return nil end,
 }
 
 -- DataStore de mentira: guarda copias (como el de verdad) y puede fallar a propósito.
@@ -2057,7 +2058,13 @@ local function aparecer(j, r15)
 	senalDe(j.d, "CharacterAdded"):Fire(c) -- se avisa antes de meter el personaje al mundo
 	c.Parent = workspace
 end
-met.Player = { GetJoinData = function(j) return M.llegadas[j.UserId] or {} end, GetNetworkPing = function() return M.ping end, Kick = function(j, mensaje)
+M.amigos = {} -- quiénes son amigos en Roblox: M.amigos["71|72"] = true (el número menor primero)
+met.Player = { IsFriendsWithAsync = function(j, id)
+	task.wait(0.2)
+	assert(not M.sinAmigos, "HTTP 503 (Service Unavailable)")
+	local a, b = math.min(j.d.p.UserId, id), math.max(j.d.p.UserId, id)
+	return M.amigos[`{a}|{b}`] == true
+end, GetJoinData = function(j) return M.llegadas[j.UserId] or {} end, GetNetworkPing = function() return M.ping end, Kick = function(j, mensaje)
 	M.expulsados[j.UserId] = mensaje
 	task.delay(0.05, function() M.salir(j) end)
 end, LoadCharacterAsync = function(j)

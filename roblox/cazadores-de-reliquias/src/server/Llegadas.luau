@@ -1,6 +1,10 @@
 --!strict
--- Quien llega por la invitación de alguien que está jugando aquí: se le avisa a los dos. Roblox dice quién invitó; puede tardar unos segundos.
+-- Quien llega por la invitación de alguien que está jugando aquí: se le avisa a los dos y le sale la invitación a su fiesta. Roblox dice quién
+-- invitó; puede tardar unos segundos.
 local Players = game:GetService("Players")
+local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
+local Fiesta = require(script.Parent.Fiesta)
 local Jugadores = require(script.Parent.Jugadores)
 
 local Llegadas = {}
@@ -33,8 +37,9 @@ local function recibir(j: Player)
 	local suyo = Players:GetPlayerByUserId(id)
 	warn(`[Testigo] llegó por invitación; quien invitó {if suyo then "está" else "no está"} en esta partida`)
 	if suyo and Jugadores.estado(suyo) then
-		Jugadores.aviso(suyo, `👥 ¡Llegó {j.DisplayName}! · Aceptó tu invitación`, "bien")
 		Jugadores.aviso(j, `👥 Te invitó {suyo.DisplayName} · Está jugando aquí contigo`, "bien")
+		local llego = Fiesta.invitar(suyo, j, Config.Fiesta.Llegada)
+		Jugadores.aviso(suyo, if llego then `👥 ¡Llegó {j.DisplayName}! · Le llegó la invitación a tu fiesta` else `👥 ¡Llegó {j.DisplayName}! · Ya está jugando aquí contigo`, "bien")
 	end
 end
 

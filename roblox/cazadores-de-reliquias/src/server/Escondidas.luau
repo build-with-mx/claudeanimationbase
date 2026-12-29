@@ -40,12 +40,6 @@ local function marcar(j: Player, id: string, si: boolean)
 	despiertas[j] = suyas
 	j:SetAttribute("Despierta" .. id, if si then true else nil)
 end
--- Las vuelve a dormir en su piedra (pestaña de pruebas).
-function Escondidas.dormir(j: Player)
-	for id in table.clone(despiertas[j] or {}) do
-		marcar(j, id, false)
-	end
-end
 
 -- La cámara gira a su alrededor mientras la levanta en ese lugar.
 local function escena(e: Jugadores.Estado, id: string, rareza: number, piedra: BasePart)
@@ -85,6 +79,14 @@ local function soltar(j: Player, motivo: string?)
 		if motivo then
 			Jugadores.aviso(j, motivo, "mal")
 		end
+	end
+end
+
+-- Estrena otra partida (pestaña de pruebas): si estaba jalando una la suelta, y las que despertó vuelven a dormir en su piedra.
+function Escondidas.dormir(j: Player)
+	soltar(j)
+	for id in table.clone(despiertas[j] or {}) do
+		marcar(j, id, false)
 	end
 end
 

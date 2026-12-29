@@ -2,9 +2,11 @@
 -- La placa de los demás jugadores: su nivel, su nombre y, si está herido, su vida, en la misma letra chica que los enemigos.
 -- Donde se puede pelear, una flechita dice si lo que traes en la mano le gana a lo suyo (verde, hacia arriba) o pierde.
 -- La de Roblox no dice el nivel ni es de pixel art: se apaga. Detrás de un muro no se ve (nadie delata a quien se esconde).
+-- La de un compañero de tu fiesta es turquesa, trae siempre su vida y se ve de lejos y a través de los muros: para encontrarse.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Idioma = require(script.Parent:WaitForChild("Idioma"))
@@ -13,7 +15,8 @@ local Piezas = require(script.Parent:WaitForChild("Piezas"))
 
 local yo = Players.LocalPlayer
 local LETRA = (if UserInputService.TouchEnabled then 13 else 15) + math.min(4, math.round(Letra.mas())) -- quien las agrandó en Roblox, también aquí
-local LEJOS = 90 -- studs
+local LEJOS, LEJISIMOS = 90, 600 -- studs; el segundo, los de tu fiesta
+local ROJO, VERDE = Color3.fromRGB(226, 44, 60), Color3.fromRGB(104, 214, 92)
 
 type Placa = { cuerpo: Model, cartel: BillboardGui, letra: TextLabel, fondo: Frame, barra: Frame, lado: Frame, punta: GuiObject }
 local placas: { [Player]: Placa } = {}
@@ -41,7 +44,7 @@ local function hacer(cuerpo: Model, cabeza: BasePart, h: Humanoid): Placa
 	local borde = Instance.new("UIStroke") -- un contorno de un cuadrito, sin redondear
 	borde.Color, borde.Thickness, borde.LineJoinMode = Piezas.TINTA, 1.5, Enum.LineJoinMode.Miter
 	borde.Parent = fondo
-	local barra = Piezas.marco(fondo, UDim2.fromScale(1, 1), UDim2.new(), Color3.fromRGB(226, 44, 60))
+	local barra = Piezas.marco(fondo, UDim2.fromScale(1, 1), UDim2.new(), ROJO)
 	Piezas.marco(barra, UDim2.new(1, 0, 0, 2), UDim2.new(), Color3.new(1, 1, 1), 0.6)
 	local lado = Piezas.marco(g, UDim2.fromOffset(11, 11), UDim2.new(), Piezas.BLANCO, 1)
 	lado.Visible = false
@@ -80,9 +83,11 @@ local function mirar()
 			local texto = if type(nivel) == "number" then `{Idioma.di("Nv")} {nivel} · {j.DisplayName}` else j.DisplayName -- su nombre, tal cual
 			p.letra.Text = texto
 			p.cartel.Enabled = h.Health > 0
+			local aliado = Config.juntos(yo, j)
+			p.cartel.AlwaysOnTop, p.cartel.MaxDistance = aliado, if aliado then LEJISIMOS else LEJOS
 			-- sólo donde se puede pelear importa si es mucho para ti
-			local pelea = j:GetAttribute("Expuesto") == true and yo:GetAttribute("Expuesto") == true
-			p.letra.TextColor3 = if pelea and type(nivel) == "number" and type(mio) == "number" then Piezas.tonoDeNivel(nivel - mio) else Piezas.BLANCO
+			local pelea = j:GetAttribute("Expuesto") == true and yo:GetAttribute("Expuesto") == true and not Config.enPaz(yo, j)
+			p.letra.TextColor3 = if aliado then Piezas.ALIADO elseif pelea and type(nivel) == "number" and type(mio) == "number" then Piezas.tonoDeNivel(nivel - mio) else Piezas.BLANCO
 			local v = if pelea then ventaja(j) else 1
 			p.lado.Visible = v ~= 1
 			if v ~= 1 then
@@ -95,7 +100,8 @@ local function mirar()
 				Piezas.pintarFlecha(p.punta, if v > 1 then Piezas.GANA else Piezas.PIERDE)
 			end
 			local parte = math.clamp(h.Health / math.max(1, h.MaxHealth), 0, 1)
-			p.fondo.Visible = parte > 0 and parte < 0.995
+			p.fondo.Visible = parte > 0 and (aliado or parte < 0.995)
+			p.barra.BackgroundColor3 = if aliado then VERDE else ROJO
 			p.barra.Size = UDim2.fromScale(parte, 1)
 		end
 	end

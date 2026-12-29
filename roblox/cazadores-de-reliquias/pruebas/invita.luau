@@ -74,9 +74,19 @@ M.salir(b) M.salir(c) M.avanzar(1)
 oye(a)
 M.llegadas[10] = { ReferredByPlayerId = 7 }
 local d = M.entrar("Dani", 10) robot(d) oye(d) M.avanzar(4)
-revisar("A quien invitó se le avisa que ya llegó su amigo", dijo(a, "Dani") and dijo(a, "Aceptó tu invitación"), table.concat(dichos[a], " | "))
+revisar("A quien invitó se le avisa que ya llegó su amigo", dijo(a, "Dani") and dijo(a, "Le llegó la invitación a tu fiesta"), table.concat(dichos[a], " | "))
 revisar("…y al invitado, quién lo trajo", dijo(d, "Te invitó Ana"), table.concat(dichos[d], " | "))
-M.salir(d) M.avanzar(1)
+M.avanzar(40)
+revisar("…con la invitación a su fiesta, que lo espera mientras entra", hay(d, "Aceptar") and hay(d, "Rechazar"))
+M.tocarNombre(d, "Aceptar") M.avanzar(0.6)
+revisar("…y con un toque ya van juntos", atr(a, "Fiesta") ~= nil and atr(a, "Fiesta") == atr(d, "Fiesta") and not hay(d, "Aceptar"))
+-- llega otro y en la fiesta ya no caben: a Ana no se le dice que le llegó
+M.modulo("ReplicatedStorage/Compartido/Config").Fiesta.Tope = 2
+table.clear(dichos[a])
+M.llegadas[9] = { ReferredByPlayerId = 7 }
+local f = M.entrar("Fer", 9) robot(f) M.avanzar(5)
+revisar("Si ya no caben en su fiesta, sólo se le dice que llegó", dijo(a, "¡Llegó Fer!") and not dijo(a, "Le llegó la invitación") and not dijo(a, "está llena") and not hay(f, "Aceptar"), table.concat(dichos[a], " | "))
+M.salir(f) M.salir(d) M.avanzar(1)
 for i, raro in { 0 / 0, 1 / 0, -5, 0, "7", {}, 11 + 5, 999999 } do -- (la 6.ª persona, la 16, dice que se invitó sola)
 	table.clear(dichos[a])
 	M.llegadas[10 + i] = { ReferredByPlayerId = raro }
