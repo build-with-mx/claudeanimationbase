@@ -137,8 +137,8 @@ function Jefes.pintar(ctx: Kit.Ctx)
 			c.Name = "Fila"
 			Kit.pieza(c, "Hueco", 0, 0, ancho, 36)
 			Kit.icono(c, icono, 4, 2, 32, modo)
-			Kit.texto(c, nombre, 42, 8, ancho - 42 - #valor * 16 - 12, 20, 18, Kit.BLANCO)
-			Kit.arcade(c, valor, ancho - #valor * 16 - 8, 10, #valor * 16, 16, color or Kit.ORO_CLARO, "der")
+			Kit.texto(c, nombre, 42, 8, ancho - 42 - Kit.largo(valor) - 12, 20, 18, Kit.BLANCO)
+			Kit.arcade(c, valor, ancho - Kit.largo(valor) - 8, 10, Kit.largo(valor), 16, color or Kit.ORO_CLARO, "der")
 			y += 39
 		end
 		-- `minimo`: la categoría de la que no baja (lo que saldría menos cuenta como esa).

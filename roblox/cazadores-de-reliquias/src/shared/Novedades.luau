@@ -9,7 +9,7 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Amigos", titulo = "Arma tu fiesta", texto = "En Menú → Mapa → AMIGOS invitas a quien quieras. Ves su vida en tu pantalla y no se hacen daño." },
 		{ icono = "Secretos", titulo = "Tus amigos, en el mapa", texto = "Mira por dónde andan y toca GUÍAME: las flechas del piso te llevan con ellos." },
 		{ icono = "Encargos", titulo = "El viejo cazador", texto = "En la plaza del refugio te da misiones y encargos, te paga y te enseña a hacer rework." },
-		{ icono = "Ajustes", titulo = "En español y en inglés", texto = "El juego sale en el idioma de tu Roblox. Si quieres el otro, cámbialo en Ajustes." },
+		{ icono = "Ajustes", titulo = "En español, inglés y portugués", texto = "El juego sale en el idioma de tu Roblox. Si quieres otro, cámbialo en Ajustes." },
 	},
 }
 

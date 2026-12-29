@@ -29,6 +29,7 @@ local PASOS: { { desde: number, dice: string } } = {
 	{ desde = 0.9, dice = "Afilando tu espada" },
 }
 local PRIMERA_VEZ = "La primera vez tarda más: están bajando los dibujos. Después entras en segundos."
+local YA_PUEDES = "Ya puedes entrar: lo que falta llega mientras juegas."
 local CONSEJOS = {
 	"Pega 4 veces seguidas: el último golpe es un remate.",
 	"Esquiva justo antes de que te peguen y tu siguiente golpe será un remate.",
@@ -252,6 +253,11 @@ local consejo = letra("", Enum.Font.Oswald, Color3.fromRGB(222, 218, 236), 6)
 consejo.TextWrapped, consejo.TextYAlignment = true, Enum.TextYAlignment.Top
 estado.Name, consejo.Name = "Estado", "Consejo"
 estado.AnchorPoint, consejo.AnchorPoint = Vector2.new(0.5, 0.5), Vector2.new(0.5, 0)
+-- Cuando ya se puede entrar aunque falte algo, el estado se vuelve un botón de oro. Sólo es el dibujo: vale tocar donde sea (`todo`).
+local puerta = marco(g, TINTA, 5)
+puerta.Name, puerta.AnchorPoint, puerta.Visible = "Puerta", Vector2.new(0.5, 0.5), false
+local cara = marco(puerta, ORO, 1)
+local arriba, abajo = marco(cara, LUZ, 2), marco(cara, COBRE, 2)
 
 -- brasas de oro y turquesa que suben
 type Brasa = { f: Frame, x: number, y: number, va: number, mece: number, fase: number }
@@ -311,10 +317,24 @@ local function acomodar()
 	hueco.Size, hueco.Position = UDim2.fromOffset(dentro, bh - 4 * p), UDim2.fromOffset(2 * p, 2 * p)
 	claro.Size = UDim2.new(1, 0, 0, p)
 	bajo.Size, bajo.Position = UDim2.new(1, 0, 0, p), UDim2.new(0, 0, 1, -p)
-	fija(estado, em * 1.75)
-	estado.Size, estado.Position = UDim2.fromOffset(ancho * 1.1, em * 2), UDim2.fromOffset(cx, by + 11 * p)
+	local ey, baja = by + 11 * p, em * 1.9 -- dónde va el estado, y cuánto más abajo el consejo
+	if puerta.Visible then
+		local grande = em * 1.5
+		local largo, alto = math.round(((utf8.len(estado.Text) or 0) + 3) * grande / p) * p, math.round(grande * 3.4 / p) * p
+		ey += alto // 2 - 3 * p
+		baja = alto / 2 + 3 * p
+		fija(estado, grande * 1.75)
+		puerta.Size, puerta.Position = UDim2.fromOffset(largo, alto), UDim2.fromOffset(cx, ey)
+		cara.Size, cara.Position = UDim2.fromOffset(largo - 2 * p, alto - 2 * p), UDim2.fromOffset(p, p)
+		arriba.Size = UDim2.new(1, 0, 0, p)
+		abajo.Size, abajo.Position = UDim2.new(1, 0, 0, 2 * p), UDim2.new(0, 0, 1, -2 * p)
+		ey -= p // 2 -- la letra, centrada en la cara y no en el canto
+	else
+		fija(estado, em * 1.75)
+	end
+	estado.Size, estado.Position = UDim2.fromOffset(ancho * 1.1, em * 2), UDim2.fromOffset(cx, ey)
 	fija(consejo, math.max(15, 23 * s), 3)
-	consejo.Size, consejo.Position = UDim2.fromOffset(ancho * 0.92, consejo.TextSize * 3.6), UDim2.fromOffset(cx, by + 11 * p + em * 1.9)
+	consejo.Size, consejo.Position = UDim2.fromOffset(ancho * 0.92, consejo.TextSize * 3.6), UDim2.fromOffset(cx, ey + baja)
 end
 g:GetPropertyChangedSignal("AbsoluteSize"):Connect(acomodar)
 g.Parent = pantallas
@@ -416,11 +436,21 @@ local function esperar()
 			end
 		end
 		if sePuede() then
-			g:SetAttribute("Toca", true) -- para el testigo de client/Carga
-			dice = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Toca para entrar" else "Pulsa para entrar"
-			estado.TextTransparency = if ahora % 1 < 0.7 then 0 else 0.6
+			dice = di(if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Toca para entrar" else "Pulsa para entrar")
+			if estado.Text ~= dice then
+				estado.Text = dice
+				if not puerta.Visible then
+					g:SetAttribute("Toca", true) -- para el testigo de client/Carga
+					puerta.Visible, estado.TextColor3, estado.TextStrokeTransparency = true, TINTA, 1
+					explico, sigue = true, ahora + 12
+					consejo.Text = di(YA_PUEDES)
+				end
+				acomodar()
+			end
+			cara.BackgroundColor3 = ORO:Lerp(LUZ, 0.35 + 0.35 * math.sin(ahora * 5))
+		else
+			estado.Text = `{di(dice)} {math.floor(avance * 100)}%` -- que se vea que avanza
 		end
-		estado.Text = di(dice)
 		if ahora > sigue or not explico and ahora - desde > LENTA then
 			sigue = ahora + 5
 			if ahora - desde > LENTA and not explico then
@@ -476,7 +506,7 @@ local function abrir()
 	if fondo then
 		fondo:Destroy()
 	end
-	for _, x in { barra, estado, consejo, beta } :: { GuiObject } do
+	for _, x in { barra, estado, consejo, beta, puerta } :: { GuiObject } do
 		x.Visible = false
 	end
 	for _, b in brasas do

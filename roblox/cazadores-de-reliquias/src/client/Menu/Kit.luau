@@ -352,20 +352,32 @@ function Kit.arcade(padre: Instance, t: string, x: number, y: number, w: number,
 	return l
 end
 Kit.mayusculas = Idioma.mayusculas
+-- Lo que ocupa un texto en la letra de pixeles: 16 por letra (las que llevan acento son dos bytes, pero una sola letra).
+function Kit.largo(t: string): number
+	return (utf8.len(t) or #t) * 16
+end
 -- Un rótulo en mayúsculas de la letra de píxeles, centrado en su caja. En esa letra las mayúsculas con acento salen
--- encogidas (parecen minúsculas): aquí la letra va sin acento y la tilde se pinta encima con dos cuadritos.
-local LISAS = { ["Á"] = "A", ["É"] = "E", ["Í"] = "I", ["Ó"] = "O", ["Ú"] = "U" }
+-- encogidas (parecen minúsculas): aquí la letra va sin acento y la tilde se pinta encima con unos cuadritos.
+local LISAS = {
+	["Á"] = "A", ["É"] = "E", ["Í"] = "I", ["Ó"] = "O", ["Ú"] = "U", ["À"] = "A", ["Â"] = "A", ["Ê"] = "E", ["Ô"] = "O", ["Ã"] = "A", ["Õ"] = "O",
+}
+-- cada cuadrito: a cuánto de la orilla de su letra, a cuánto por encima, y qué tan ancho
+local AGUDA, GRAVE = { { 8, -5, 4 }, { 6, -3, 4 } }, { { 4, -5, 4 }, { 6, -3, 4 } }
+local GORRO, ONDA = { { 6, -5, 4 }, { 4, -3, 2 }, { 10, -3, 2 } }, { { 4, -5, 4 }, { 12, -5, 2 }, { 2, -3, 2 }, { 8, -3, 4 } }
+local TILDES: { [string]: { { number } } } = { ["À"] = GRAVE, ["Â"] = GORRO, ["Ê"] = GORRO, ["Ô"] = GORRO, ["Ã"] = ONDA, ["Õ"] = ONDA }
 function Kit.titulo(padre: Instance, t: string, x: number, y: number, w: number, color: Color3?): TextLabel
 	t = Idioma.ya(Kit.mayusculas(Idioma.di(t)))
 	local n = utf8.len(t) or #t
 	local x0, k = x + (w - n * 16) / 2, 0
 	local suyo = color or Kit.BLANCO
 	for _, c in utf8.codes(t) do
-		if LISAS[utf8.char(c)] then
-			for _, q in { { 8, -5, 2 }, { 6, -3, 2 }, { 8, -5, 0 }, { 6, -3, 0 } } do -- dos cuadritos en escalera, y abajo su sombra
-				if q[3] == 0 or suyo ~= Kit.TINTA then -- en letra oscura la sombra lo pegaría a la letra
-					Kit.liso(padre, x0 + k * 16 + q[1], y + q[2] + q[3], 4, 2, if q[3] == 0 then suyo else Kit.TINTA).ZIndex = if q[3] == 0 then 3 else 2
+		local letra = utf8.char(c)
+		if LISAS[letra] then
+			for _, q in TILDES[letra] or AGUDA do
+				if suyo ~= Kit.TINTA then -- en letra oscura la sombra lo pegaría a la letra
+					Kit.liso(padre, x0 + k * 16 + q[1], y + q[2] + 2, q[3], 2, Kit.TINTA).ZIndex = 2
 				end
+				Kit.liso(padre, x0 + k * 16 + q[1], y + q[2], q[3], 2, suyo).ZIndex = 3
 			end
 		end
 		k += 1

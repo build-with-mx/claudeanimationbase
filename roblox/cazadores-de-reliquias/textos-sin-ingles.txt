@@ -1,4 +1,4 @@
-# Textos del código que no necesitan su pareja en src/client/Ingles.luau. Los revisa herramientas/textos.py.
+# Textos del código que no necesitan pareja en src/client/Ingles.luau ni en Portugues.luau. Los revisa herramientas/textos.py.
 # --- Nadie los ve: van al registro, o son nombres de Roblox y del programa
 {1} MB, del mundo faltan {2} de {3}, vestido {4}%, en fila {5}, Roblox {6}, prestadas {7}
 lo de pelear

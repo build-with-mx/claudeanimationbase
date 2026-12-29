@@ -206,7 +206,7 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	p.ajustes.musica = ajustes.musica ~= false
 	p.ajustes.destellos = ajustes.destellos ~= false
 	p.ajustes.oirMemes = ajustes.oirMemes ~= false
-	p.ajustes.idioma = if ajustes.idioma == "es" or ajustes.idioma == "en" then ajustes.idioma else ""
+	p.ajustes.idioma = if type(ajustes.idioma) == "string" and Config.Idiomas[ajustes.idioma] then ajustes.idioma else ""
 	p.mision = entero(crudo.mision, 1, 1, #Config.Misiones)
 	-- Desde la versión 85 se guarda cuál es por su nombre. En las partidas de antes sólo venía su lugar en la lista, y las misiones que se
 	-- metieron después recorren ésa y las que siguen. { desde qué versión, en qué lugar }

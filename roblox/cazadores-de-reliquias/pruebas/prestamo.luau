@@ -1,5 +1,5 @@
 -- Quien hizo el juego le presta nivel a alguien de su partida: sirve para jugar juntos, no cambia nada de lo suyo y no aplasta a nadie.
--- PARTES: parte=reglas | parte=pelea | parte=premio | parte=sale | parte=hoja | parte=hoja,letra=9,idioma=en
+-- PARTES: parte=reglas | parte=pelea | parte=premio | parte=sale | parte=hoja | parte=hoja,letra=9,idioma=en | parte=hoja,letra=9,idioma=pt
 local parte = M.datos.parte or "reglas"
 if M.datos.letra then M.letra = tonumber(M.datos.letra) end
 M.iniciar(FUENTES)

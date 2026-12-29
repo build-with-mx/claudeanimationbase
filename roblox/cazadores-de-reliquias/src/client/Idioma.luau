@@ -1,6 +1,6 @@
 --!strict
 -- El idioma de cada quien. El juego está escrito en español, y así se queda en el código y en el servidor: cada texto se traduce al pintarlo, con
--- las parejas de `Ingles`. A quién le toca cada idioma lo dice primero/Lengua, que también lo usa la portada.
+-- las parejas de `Ingles` o las de `Portugues`. A quién le toca cada idioma lo dice primero/Lengua, que también lo usa la portada.
 --
 -- `Idioma.di(texto)` da el texto como hay que pintarlo; decirlo dos veces no hace nada. Las funciones que escriben (Kit, Piezas, Interfaz) ya lo
 -- hacen: sólo quien mida un texto (letras, renglones) tiene que pasarlo por aquí antes de medirlo.
@@ -13,14 +13,23 @@ local yo = Players.LocalPlayer
 local Idioma = {}
 
 -- ===== Las parejas =====
+local PAREJAS: { [string]: string } = { en = "Ingles", pt = "Portugues" } -- qué módulo trae las de cada idioma
+local Y: { [string]: string } = { en = "and", pt = "e" }
+local suyo = "es" -- en cuál lo ve
 type Molde = { pide: string, pedazo: string, da: string, peso: number, junta: boolean } -- un texto con huecos: «Vence a {1} enemigos»
 local TEXTOS: { [string]: string } = {}
 local ALTOS: { [string]: string } = {} -- lo mismo, escrito en mayúsculas
 local moldes: { Molde } = {}
 local alistado = false
 
-local ALTAS: { [string]: string } = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
-local BAJAS: { [string]: string } = { ["Á"] = "á", ["É"] = "é", ["Í"] = "í", ["Ó"] = "ó", ["Ú"] = "ú", ["Ñ"] = "ñ", ["Ü"] = "ü" }
+local ALTAS: { [string]: string } = {
+	["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü",
+	["à"] = "À", ["â"] = "Â", ["ê"] = "Ê", ["ô"] = "Ô", ["ã"] = "Ã", ["õ"] = "Õ", ["ç"] = "Ç",
+}
+local BAJAS: { [string]: string } = {}
+for baja, alta in ALTAS do
+	BAJAS[alta] = baja
+end
 -- Mayúsculas de verdad: string.upper no sube las letras con acento.
 function Idioma.mayusculas(t: string): string
 	return (string.gsub(string.upper(t), "[\195][\128-\191]", ALTAS))
@@ -44,7 +53,7 @@ local function molde(es: string, en: string): Molde
 	end
 	return { pide = pide .. "$", pedazo = pedazo, da = en, peso = peso, junta = string.find(es, " · ", 1, true) ~= nil }
 end
--- Los huecos se numeran como salen en el inglés: aquí se guarda en qué orden vienen en el español.
+-- Los huecos se numeran como salen en el otro idioma: aquí se guarda en qué orden vienen en el español.
 local function ordenar(es: string, en: string): string
 	local orden, n = {}, 0
 	for cual in string.gmatch(es, "{#?(%d)}") do
@@ -58,14 +67,14 @@ local function ordenar(es: string, en: string): string
 end
 local function alistar()
 	alistado = true
-	local parejas = require(script.Parent:WaitForChild("Ingles")) :: { [string]: string }
+	local parejas = (require :: any)(script.Parent:WaitForChild(PAREJAS[suyo] or PAREJAS.en)) :: { [string]: string }
 	for es, en in parejas do
 		if string.find(es, "{", 1, true) then
 			table.insert(moldes, molde(es, ordenar(es, en)))
 		else
 			TEXTOS[es] = en
 			if #es <= 40 then
-				ALTOS[Idioma.mayusculas(es)] = string.upper(en)
+				ALTOS[Idioma.mayusculas(es)] = Idioma.mayusculas(en)
 			end
 		end
 	end
@@ -253,7 +262,7 @@ local function armar(t: string): (string, boolean)
 		local a, si = traducir(uno)
 		local b, tambien = traducir(otro)
 		if si and tambien then
-			return `{a} and {b}`, true
+			return `{a} {Y[suyo] or Y.en} {b}`, true
 		end
 	end
 	-- por partes
@@ -299,13 +308,12 @@ function traducir(t: string): (string, boolean)
 end
 
 -- ===== De quién es cada idioma =====
-local ingles = false
 Idioma.propio = Lengua.propio -- quien haga un ScreenGui, un BillboardGui o un SurfaceGui con letras lo pasa por aquí
 function Idioma.cual(): string
-	return if ingles then "en" else "es"
+	return suyo
 end
 function Idioma.di(t: string): string
-	if not ingles or t == "" then
+	if suyo == "es" or t == "" then
 		return t
 	end
 	if not alistado then
@@ -319,7 +327,7 @@ function Idioma.di(t: string): string
 end
 -- Esto ya está como hay que pintarlo (lo armó el código con pedazos traducidos).
 function Idioma.ya(t: string): string
-	if ingles and not hechos[t] and not TEXTOS[t] then
+	if suyo ~= "es" and not hechos[t] and not TEXTOS[t] then
 		hechos[t] = { en = t, bien = true }
 		cuantos += 1
 	end
@@ -334,7 +342,7 @@ function Idioma.pon(l: TextLabel | TextButton, t: string)
 		l:SetAttribute("Es", nil)
 	end
 end
--- ¿Está completo en inglés? (para las pruebas)
+-- ¿Está completo en su idioma? (para las pruebas; quien lo ve en español, contra el inglés)
 function Idioma.completo(t: string): (boolean, string)
 	if not alistado then
 		alistar()
@@ -385,11 +393,15 @@ function Idioma.alCambiar(f: () -> ())
 	table.insert(alCambiar, f)
 end
 local function revisar()
-	local ahora = Lengua.enIngles()
-	if ahora == ingles then
+	local ahora = Lengua.cual()
+	if ahora == suyo then
 		return
 	end
-	ingles = ahora
+	suyo, alistado, cuantos = ahora, false, 0
+	table.clear(TEXTOS)
+	table.clear(ALTOS)
+	table.clear(moldes)
+	table.clear(hechos)
 	for _, donde in { yo:FindFirstChildOfClass("Backpack") :: Instance?, yo.Character :: Instance? } do
 		for _, t in if donde then donde:GetChildren() else {} do
 			local es = t:GetAttribute("Es")
@@ -414,7 +426,7 @@ local function revisar()
 		task.spawn(f)
 	end
 end
-ingles = Lengua.enIngles()
+suyo = Lengua.cual()
 yo:GetAttributeChangedSignal("AjusteIdioma"):Connect(revisar)
 yo:GetPropertyChangedSignal("LocaleId"):Connect(revisar)
 

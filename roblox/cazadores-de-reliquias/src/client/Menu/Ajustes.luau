@@ -27,7 +27,7 @@ function Ajustes.ayuda(): { string }
 	}
 end
 
-local IDIOMAS = { { "es", "Español" }, { "en", "English" } } -- cada uno se escribe en su idioma: así lo encuentra quien lo busca
+local IDIOMAS = { { "es", "Español" }, { "en", "English" }, { "pt", "Português" } } -- cada uno se escribe en su idioma: así lo encuentra quien lo busca
 local INTERRUPTORES = { { "musica", "AjusteMusica", "Música" }, { "destellos", "AjusteDestellos", "Destellos fuertes" }, { "oirMemes", "AjusteOirMemes", "Oír sonidos de victoria" } }
 
 function Ajustes.pintar(ctx: Kit.Ctx)
@@ -91,15 +91,15 @@ function Ajustes.pintar(ctx: Kit.Ctx)
 		avisar.Name = "AvisarFalla"
 		Kit.rotuloChico(avisar, "Avisar de una falla", 19, Kit.TINTA)
 		-- a la derecha, el idioma
-		local lado = math.min((ancho - 262 - 6) / 2, 132)
+		local lado = math.min((ancho - 262 - 6 * (#IDIOMAS - 1)) / #IDIOMAS, 100)
 		for i, q in IDIOMAS do
-			local b = Kit.boton(f, if Idioma.cual() == q[1] then "Verde" else "Piedra", 18 + ancho - (3 - i) * lado - (2 - i) * 6, h - 14 - 46, lado, 46, function()
+			local b = Kit.boton(f, if Idioma.cual() == q[1] then "Verde" else "Piedra", 18 + ancho - (#IDIOMAS + 1 - i) * lado - (#IDIOMAS - i) * 6, h - 14 - 46, lado, 46, function()
 				Remotos.Ajustar:FireServer("idioma", q[1])
 			end)
 			b.Name = "Idioma_" .. q[1]
 			Kit.rotuloChico(b, Idioma.ya(q[2]), 18)
 		end
-		local queda = ancho - 262 - lado * 2 - 6
+		local queda = ancho - 262 - lado * #IDIOMAS - 6 * (#IDIOMAS - 1)
 		if queda >= 80 then
 			Kit.texto(f, "Idioma", 18 + 262, h - 14 - 46 + 12, queda - 10, 20, 17, Kit.CLARO, "der")
 		end

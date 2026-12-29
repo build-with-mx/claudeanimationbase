@@ -1,5 +1,5 @@
 -- La fiesta: invitar, aceptar, no hacerse daño, salir, y que se te vaya el internet.
--- PARTES: parte=reglas | parte=regreso | parte=basura | parte=pantalla | parte=mapa | parte=aparatos,cuales=2-9 | parte=aparatos,cuales=1-1,letra=9,idioma=en | parte=aparatos,cuales=2-9,letra=9,idioma=en
+-- PARTES: parte=reglas | parte=regreso | parte=basura | parte=pantalla | parte=mapa | parte=aparatos,cuales=2-9 | parte=aparatos,cuales=1-1,letra=9,idioma=en | parte=aparatos,cuales=2-9,letra=9,idioma=en | parte=aparatos,cuales=2-9,letra=9,idioma=pt
 if M.datos.cuales == "1-1" then M.conMuesca() end -- el primer aparato trae muesca: va solo, que eso no cambia a media partida
 if M.datos.letra then M.letra = tonumber(M.datos.letra) end
 M.invitan.todos = true

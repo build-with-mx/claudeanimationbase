@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Busca textos que se quedarían en español para quien juega en inglés.
+"""Busca textos que se quedarían en español para quien juega en otro idioma.
 
     herramientas/textos.py roblox/<juego>          # lo llama revisar.sh si el juego tiene src/client/Ingles.luau
-    herramientas/textos.py roblox/<juego> --todos  # enseña cada texto con el inglés que le toca
+    herramientas/textos.py roblox/<juego> --todos  # enseña cada texto con lo que le toca en cada idioma
+
+Los idiomas son los de la tabla IDIOMAS de aquí abajo que el juego tenga (src/client/Ingles.luau, src/client/Portugues.luau). Además de buscar lo
+que falta, revisa que todos traigan las mismas parejas y los mismos huecos.
 
 Saca del código cada texto que parece una frase, le pone un número o una palabra en cada hueco, y lo pasa por el `Idioma` de verdad (con el
 intérprete `luau` que baja revisar.sh). Lo que es sólo para el registro o nunca se pinta va en `<juego>/textos-sin-ingles.txt`, un texto por
@@ -17,6 +20,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 LETRA = "A-Za-zÁÉÍÓÚÑÜáéíóúñü"
+IDIOMAS = {"en": "Ingles", "pt": "Portugues"}  # cómo lo dice Roblox y qué módulo trae sus parejas
+NOMBRES = {"en": "inglés", "pt": "portugués"}
 
 
 def cadenas(t):
@@ -107,17 +112,17 @@ def lua(t):
 
 PROGRAMA = """
 local function senal() return {{ Connect = function() end }} end
-local yo = {{ LocaleId = "en-us", GetAttribute = function() return nil end, GetAttributeChangedSignal = senal, GetPropertyChangedSignal = senal }}
+local yo = {{ LocaleId = "{cual}", GetAttribute = function() return nil end, GetAttributeChangedSignal = senal, GetPropertyChangedSignal = senal }}
 local game = {{ GetService = function(_, n)
 	if n == "Players" then return {{ LocalPlayer = yo }} end
-	return {{ RobloxLocaleId = "en-us", SystemLocaleId = "en-us", WaitForChild = function(_, x) return x end }}
+	return {{ RobloxLocaleId = "{cual}", SystemLocaleId = "{cual}", WaitForChild = function(_, x) return x end }}
 end }}
 local workspace, task = {{}}, {{ spawn = function(f) f() end }}
 local MODULOS = {{}}
 local function require(x) return MODULOS[x]() end
 local script = {{ Parent = {{ WaitForChild = function(_, x) return x end }} }}
-MODULOS.Ingles = function()
-{ingles}
+MODULOS.{modulo} = function()
+{parejas}
 end
 MODULOS.Lengua = function()
 {lengua}
@@ -136,28 +141,46 @@ end
 """
 
 
-def traducir(juego, textos):
-    """Lo que da `Idioma` para cada texto: (completo, inglés, lo que saldría de traducirlo otra vez si cambia)."""
+def traducir(juego, textos, cual):
+    """Lo que da `Idioma` para cada texto: (completo, cómo queda, lo que saldría de traducirlo otra vez si cambia)."""
     fuente = {n: (juego / r).read_text("utf-8").replace("--!strict", "") for n, r in
-              {"ingles": "src/client/Ingles.luau", "lengua": "src/primero/Lengua.luau", "idioma": "src/client/Idioma.luau"}.items()}
+              {"parejas": f"src/client/{IDIOMAS[cual]}.luau", "lengua": "src/primero/Lengua.luau", "idioma": "src/client/Idioma.luau"}.items()}
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "textos.luau"
-        f.write_text(PROGRAMA.format(textos="\n".join(lua(t) + "," for t in textos), **fuente), "utf-8")
+        f.write_text(PROGRAMA.format(textos="\n".join(lua(t) + "," for t in textos), cual=cual, modulo=IDIOMAS[cual], **fuente), "utf-8")
         r = subprocess.run([RAIZ / ".herramientas/bin/luau", f], capture_output=True, text=True, timeout=60)
     if r.returncode:
         sys.exit(f"   textos.py: {r.stdout[-300:]}{r.stderr[:800]}")
     return [tuple([x.split("\t")[0] == "si", *x.split("\t")[1:]]) for x in r.stdout.splitlines()]
 
 
+def iguales(juego, hay):
+    """¿Traen todos los idiomas las mismas parejas, y en cada una los mismos huecos?"""
+    def huecos(t):
+        return sorted(re.findall(r"\{=?\d\}", t))
+    pares = {i: dict(re.findall(r'^\s*\["((?:[^"\\]|\\.)*)"\] = "((?:[^"\\]|\\.)*)",', (juego / f"src/client/{IDIOMAS[i]}.luau").read_text("utf-8"), re.M)) for i in hay}
+    primero, mal = pares[hay[0]], 0
+    for i in hay[1:]:
+        for es in sorted(set(primero) ^ set(pares[i])):
+            mal += 1
+            print(f"   sin {NOMBRES[i if es in primero else hay[0]]}: {es!r}")
+        for es in primero.keys() & pares[i].keys():
+            if huecos(primero[es]) != huecos(pares[i][es]):
+                mal += 1
+                print(f"   no coinciden los huecos en {NOMBRES[i]}: {es!r}  →  {pares[i][es]}")
+    return mal
+
+
 def main():
     juego = Path(sys.argv[1]).resolve()
+    hay = [i for i, m in IDIOMAS.items() if (juego / f"src/client/{m}.luau").exists()]
     aparte = juego / "textos-sin-ingles.txt"
     no = {x.replace("\\n", "\n") for x in aparte.read_text("utf-8").splitlines() if x and not x.startswith("# ")} if aparte.exists() else set()
     vistos, usados = {}, set()
     portada = {s for _, s in cadenas((juego / "src/primero/Lengua.luau").read_text("utf-8"))}
     for f in sorted((juego / "src").rglob("*.luau")):
         corto = str(f.relative_to(juego))
-        if "/Fichas/" in corto or f.name in ("Ingles.luau", "Lengua.luau", "Idioma.luau"):
+        if "/Fichas/" in corto or f.stem in (*IDIOMAS.values(), "Lengua", "Idioma"):
             continue
         for renglon, s in cadenas(f.read_text("utf-8")):
             if "/primero/" in corto and s in portada:
@@ -170,24 +193,25 @@ def main():
                     vistos.setdefault(s, f"{corto}:{renglon}")
     # Un hueco casi siempre es un número o el nombre de algo: basta con que quede bien de una de las dos formas.
     formas = [(s, re.sub(r"\{\d+\}|\[(poder|golpe|menu)\]", x, s)) for s in vistos for x in ("7", "Espada")]
-    dan = {}
-    for (s, forma), r in zip(formas, traducir(juego, [q for _, q in formas])):
-        if s not in dan or (r[0] and not dan[s][1][0]):
-            dan[s] = (forma, r)
-    faltan = 0
-    for s, (forma, (bien, en, otra)) in dan.items():
-        if "--todos" in sys.argv:
-            print(f"{s!r} => {en}")
-        if not bien:
-            faltan += 1
-            print(f"   {vistos[s]}: sin inglés: {s!r}  →  {en}")
-        elif otra:
-            faltan += 1
-            print(f"   {vistos[s]}: al traducirlo dos veces cambia: {en!r}  →  {otra}")
+    faltan = iguales(juego, hay)
+    for cual in hay:
+        dan = {}
+        for (s, forma), r in zip(formas, traducir(juego, [q for _, q in formas], cual)):
+            if s not in dan or (r[0] and not dan[s][1][0]):
+                dan[s] = (forma, r)
+        for s, (forma, (bien, dice, otra)) in dan.items():
+            if "--todos" in sys.argv:
+                print(f"{cual} {s!r} => {dice}")
+            if not bien:
+                faltan += 1
+                print(f"   {vistos[s]}: sin {NOMBRES[cual]}: {s!r}  →  {dice}")
+            elif otra:
+                faltan += 1
+                print(f"   {vistos[s]}: al traducirlo dos veces cambia ({NOMBRES[cual]}): {dice!r}  →  {otra}")
     for s in sorted(no - usados):
         print(f"   textos-sin-ingles.txt: ya no está en el código: {s!r}")
     if faltan:
-        print(f"   {faltan} textos sin inglés: van en src/client/Ingles.luau (o en textos-sin-ingles.txt si nadie los ve)")
+        print(f"   {faltan} textos por arreglar: van en {' y '.join(f'src/client/{IDIOMAS[i]}.luau' for i in hay)} (o en textos-sin-ingles.txt si nadie los ve)")
     sys.exit(faltan > 0)
 
 

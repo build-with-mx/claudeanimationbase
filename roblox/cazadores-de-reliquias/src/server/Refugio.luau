@@ -263,7 +263,7 @@ local function ajustar(j: Player, ajuste: unknown, valor: unknown)
 	local a = e.partida.ajustes
 	if ajuste == "meme" and type(valor) == "string" and (valor == "sorpresa" or Config.meme(valor)) then
 		a.meme = valor
-	elseif ajuste == "idioma" and (valor == "es" or valor == "en") then
+	elseif ajuste == "idioma" and type(valor) == "string" and Config.Idiomas[valor] then
 		a.idioma = valor
 	elseif ajuste == "novedades" and valor == #Novedades then
 		e.partida.novedades = #Novedades

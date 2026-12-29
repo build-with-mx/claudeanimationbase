@@ -108,9 +108,28 @@ if PARTE == "atorada" then -- las piezas del mundo nunca terminan de llegar
 	local g = portada(a)
 	M.dedo(a, 600, 200).soltar()
 	M.avanzar(0.3)
-	revisar("Los primeros segundos se espera, y dice por qué tarda", not abre(a) and g.Estado.Text ~= "Toca para entrar" and string.find(g.Consejo.Text, "La primera vez") ~= nil, `{g.Estado.Text} / {g.Consejo.Text}`)
+	revisar("Los primeros segundos se espera, y dice por qué tarda y cuánto lleva", not abre(a) and string.find(g.Estado.Text, " %d+%%$") ~= nil and not g.Puerta.Visible and string.find(g.Consejo.Text, "La primera vez") ~= nil, `{g.Estado.Text} / {g.Consejo.Text}`)
 	M.avanzar(4)
 	revisar("Si algo se atora, avisa que ya se puede entrar", g.Estado.Text == "Toca para entrar", g.Estado.Text)
+	local function boton(q, w, h) -- el botón de oro: a la vista, dentro de la ventana, con su letrero adentro y el consejo abajo
+		local b, e, t = q.Puerta, q.Estado, q.Consejo
+		local bw, bh, by = b.Size.X.Offset, b.Size.Y.Offset, b.Position.Y.Offset
+		local letra = M.ancho(e.Text, e.Font, e.TextSize)
+		return b.Visible and bw >= 120 and bh >= 28 and b.Position.X.Offset - bw / 2 >= 0 and letra <= bw - 8 and e.TextSize <= bh and math.abs(e.Position.Y.Offset - by) <= 3
+			and t.Position.Y.Offset >= by + bh / 2 and t.Position.Y.Offset + t.TextSize * 2.4 <= h and by - bh / 2 >= q.Barra.Position.Y.Offset + q.Barra.Size.Y.Offset / 2, `{w}×{h}: botón {bw}×{bh} en {by}, letrero {math.floor(letra)}, consejo {t.Position.Y.Offset}`
+	end
+	revisar("Y se ve como un botón", boton(g, 896, 414))
+	revisar("Que dice que lo demás llega jugando", string.find(g.Consejo.Text, "Ya puedes entrar", 1, true) ~= nil, g.Consejo.Text)
+	local mal = {}
+	for _, x in { { 568, 320 }, { 640, 320 }, { 667, 375 }, { 812, 375 }, { 1024, 768 }, { 1366, 1024 }, { 1920, 1080 } } do
+		ventana(x[1], x[2], "Touch")
+		M.avanzar(0.2)
+		local bien, como = boton(g, x[1], x[2])
+		if not bien then table.insert(mal, como) end
+	end
+	revisar("En cualquier pantalla", #mal == 0, table.concat(mal, " · "))
+	ventana(896, 414, "Touch")
+	M.avanzar(0.2)
 	M.dedo(a, 600, 200).soltar()
 	M.avanzar(0.2)
 	revisar("Un toque abre", abre(a))

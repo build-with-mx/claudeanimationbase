@@ -1,5 +1,5 @@
 -- La nota de novedades: sólo a quien ya había jugado, una sola vez, y que se lea en cualquier pantalla.
--- PARTES: parte=una | parte=aparatos | parte=aparatos,letra=9,idioma=en
+-- PARTES: parte=una | parte=aparatos | parte=aparatos,letra=9,idioma=en | parte=aparatos,letra=9,idioma=pt
 local parte = M.datos.parte or "una"
 if M.datos.letra then M.letra = tonumber(M.datos.letra) end
 local VIEJA = { datos = { version = 8, nivel = 6, mision = 9, monedas = 300, vencidos = { JefePiedra = 0 }, reliquias = { Espada = 2 } }, version = 85 }

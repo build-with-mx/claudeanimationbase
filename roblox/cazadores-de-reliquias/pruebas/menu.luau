@@ -1,5 +1,5 @@
 -- El menú nuevo de punta a punta: cada pestaña y cada botón, con dedo, ratón y mando, en celular, tablet y PC.
--- PARTES: letra=0 | letra=4 | letra=9 | letra=0,idioma=en | letra=9,idioma=en
+-- PARTES: letra=0 | letra=4 | letra=9 | letra=0,idioma=en | letra=9,idioma=en | letra=0,idioma=pt | letra=9,idioma=pt
 M.studio = true
 M.ponerVentas({ Monedas1 = 501, Monedas2 = 502, Monedas3 = 503, Reinicio = 504, Equipo_hombros_JefePiedra = 601, Equipo_cabeza_JefeFaraon = 602, Pase_Dragon = 701, Pase_Cosmos = 702 })
 M.precios = { [501] = 49, [502] = 149, [503] = false, [504] = 75, [601] = 39, [602] = 59, [701] = 299, [702] = 299 } -- por el 503 Roblox no contesta
@@ -225,9 +225,10 @@ local function en(x) -- el menú completo en ese aparato
 	revisar(`{x[1]}: la escala del arte va en pasos (pixeles enteros)`, entero)
 	menu()
 end
-if M.datos.idioma == "en" then -- en inglés sólo se mide que todo quepa: lo que sigue busca los letreros en español
+if M.datos.idioma then -- en otro idioma sólo se mide que todo quepa: lo que sigue busca los letreros en español
+	local suyos = ({ en = { "QUESTS", "SHOP", "HERO" }, pt = { "MISSÕES", "LOJA", "HERÓI" } })[M.datos.idioma]
 	for k, n in nombres do nombres[k] = suyo(n) end
-	revisar("El menú está en inglés", nombres.Misiones == "QUESTS" and nombres.Tienda == "SHOP" and titulo() == "HERO", titulo())
+	revisar("El menú está en su idioma", nombres.Misiones == suyos[1] and nombres.Tienda == suyos[2] and titulo() == suyos[3], `{nombres.Misiones}, {nombres.Tienda}, {titulo()}`)
 	menu()
 	en({ "Celular", 812, 375, "Touch", 44 })
 	for _, x in APARATOS do en(x) end

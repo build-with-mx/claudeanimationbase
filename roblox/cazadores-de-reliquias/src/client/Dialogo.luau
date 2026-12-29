@@ -167,7 +167,7 @@ local function pintar(entra: boolean)
 	caja.Name, caja.ZIndex = "Cuadro", 2
 	Kit.pieza(caja, "Losa", 0, 0, w, h)
 	local dice, nombre = Idioma.di(p.t), Idioma.di(q.nombre)
-	local placa = #nombre * 16 + 28
+	local placa = Kit.largo(nombre) + 28
 	local titulo = Kit.caja(todo, x0 + (if hoja then BUSTO + 20 else 14), y0 - 16, placa, 32)
 	titulo.Name, titulo.ZIndex = "Quien", 3
 	Kit.pieza(titulo, "LosaLisa", 0, 0, placa, 32)

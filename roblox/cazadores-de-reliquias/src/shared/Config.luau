@@ -94,6 +94,8 @@ function Config.juntos(a: Player, b: Player): boolean
 	local suya = a:GetAttribute("Fiesta")
 	return suya ~= nil and suya == b:GetAttribute("Fiesta")
 end
+-- En qué idiomas está el juego (los mismos que primero/Lengua); lo que cada quien escoge en Ajustes se guarda con su partida.
+Config.Idiomas = { es = true, en = true, pt = true } :: { [string]: boolean }
 -- Quien trae nivel prestado (ver server/Pruebas) sólo pelea con quien también lo trae o con quien se lo prestó: a los demás los aplastaría.
 Config.Prestamos = { 10, 25, 50 } -- los niveles que se pueden prestar; con el último, todo al máximo
 function Config.desiguales(a: Player, b: Player): boolean

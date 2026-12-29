@@ -178,12 +178,12 @@ local function pintarMundo(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		if q then
 			local roja = zona == "ZonaRoja"
 			nombre = Idioma.di(nombre)
-			local ancho = #nombre * 16 + 44
+			local ancho = Kit.largo(nombre) + 44
 			local i = pieza(capa, if roja then "ListonRojo" else "Liston", q[1] * 2, q[2] * 2, ancho)
 			i.ScaleType = Enum.ScaleType.Slice
 			i.SliceCenter = Rect.new(24, 2, 48, i.ImageRectSize.Y - 2)
 			i.SliceScale = Kit.E
-			Kit.arcade(i, nombre, 1, 5, ancho, 16, if roja then Kit.ORO_CLARO else Kit.CAFE, "centro")
+			Kit.titulo(i, nombre, 1, 5, ancho, if roja then Kit.ORO_CLARO else Kit.CAFE)
 		end
 	end
 
@@ -620,7 +620,7 @@ function Mapa.pintar(ctx: Kit.Ctx)
 		for _, p in SECCIONES do
 			local si = p[1] == vista
 			local nombre = if si or todas <= w - 262 then Idioma.di(p[2]) else "" -- si no caben, de los otros sólo su dibujo
-			local letras = #nombre * 16
+			local letras = Kit.largo(nombre)
 			local ancho = if nombre == "" then 48 else letras + 58
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
 				if vista ~= p[1] then

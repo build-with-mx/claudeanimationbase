@@ -180,7 +180,7 @@ local function camino(ctx: Kit.Ctx, f: Frame, w: number, h: number)
 	if invita then
 		local ancho = wd - 12
 		local dice = Idioma.di(if ancho >= 276 then "INVITAR AMIGOS" else "INVITAR")
-		local letras = #dice * 16
+		local letras = Kit.largo(dice)
 		local b = Kit.boton(f, "Turq", x, y0 + alto - 46, ancho, 48, Invita.abrir)
 		b.Name = "Invitar"
 		Kit.icono(b, "Amigos", (ancho - letras - 40) / 2, 5, 32)
@@ -310,7 +310,7 @@ function Misiones.pintar(ctx: Kit.Ctx)
 		local x = 0
 		for _, p in SECCIONES do
 			local nombre = Idioma.di(p[2])
-			local si, letras = p[1] == vista, #nombre * 16
+			local si, letras = p[1] == vista, Kit.largo(nombre)
 			local ancho = letras + (if conDibujo then 58 else 20)
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
 				if vista ~= p[1] then

@@ -668,7 +668,7 @@ function Reliquias.pintar(ctx: Kit.Ctx)
 		local x = 0
 		for _, p in SECCIONES do
 			local nombre = Idioma.di(p[2])
-			local si, letras = p[1] == tipoVisto(), #nombre * 16
+			local si, letras = p[1] == tipoVisto(), Kit.largo(nombre)
 			local ancho = letras + (if conDibujo then 58 else 24)
 			local b = Kit.boton(f, if si then "Oro" else "Piedra", x, 0, ancho, 44, function()
 				if tipoVisto() ~= p[1] then
