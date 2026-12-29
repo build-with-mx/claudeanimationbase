@@ -8,6 +8,7 @@
     "🔴 Zona roja: ahí peleas contra otros cazadores. En el resto del mapa ningún jugador te puede pegar.",
     "💎 Cofres, runas, equipo y armas escondidas esperando a alguien digno.",
     "🗺️ Un mapa que te guía a donde quieras ir.",
+    "👥 Arma tu fiesta: tus amigos salen en el mapa y entre ustedes no se hacen daño.",
     "📱 Para celular, tablet y computadora.",
     "",
     "🔧 Estamos en BETA: el juego se actualiza seguido y tu progreso se guarda solo."
@@ -19,12 +20,20 @@
       "dice": "Un cazador frente al Leviatán en su templo hundido"
     },
     {
-      "imagen": "imagenes/portada-guardian.png",
-      "dice": "Un cazador frente al Guardián de Piedra en su templo"
+      "imagen": "imagenes/portada-fenix.png",
+      "dice": "Un cazador frente al Fénix de Ceniza, con las alas abiertas"
     },
     {
       "imagen": "imagenes/portada-dragon.png",
       "dice": "Un cazador frente al Dragón de Jade, de noche"
+    },
+    {
+      "imagen": "imagenes/portada-dios.png",
+      "dice": "Un cazador frente al Dios Olvidado, una estatua gigante de muchas manos"
+    },
+    {
+      "imagen": "imagenes/portada-guardian.png",
+      "dice": "Un cazador frente al Guardián de Piedra en su templo"
     }
   ]
 }
