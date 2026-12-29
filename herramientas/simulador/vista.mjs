@@ -23,7 +23,13 @@ import {ShaderPass} from 'x/postprocessing/ShaderPass.js';
 import {GLTFLoader} from 'x/loaders/GLTFLoader.js';
 const geo={Block:new T.BoxGeometry(1,1,1),Ball:new T.SphereGeometry(.5,20,14),Cylinder:new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),Wedge:cuna()};
 function cuna(){const a=[-.5,-.5,-.5],b=[-.5,-.5,.5],c=[-.5,.5,.5],d=[.5,-.5,-.5],e=[.5,-.5,.5],f=[.5,.5,.5];const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([a,b,c,d,f,e,a,d,e,a,e,b,b,e,f,b,f,c,a,c,f,a,f,d].flat(),3));g.computeVertexNormals();return g}
-const DPR=window.devicePixelRatio||1;const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(DPR);document.getElementById('c').append(r.domElement);
+const DPR=window.devicePixelRatio||1;const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(DPR);
+// El cuadro ya dibujado se pasa a un lienzo común, que es el que se ve: con la máquina muy ocupada, a veces el de WebGL salía negro en la foto.
+const copia=document.createElement('canvas'),papel=copia.getContext('2d',{willReadFrequently:true});document.getElementById('c').append(copia);
+const pasar=()=>{const d=r.domElement;copia.width=d.width;copia.height=d.height;copia.style.width=d.width/DPR+'px';copia.style.height=d.height/DPR+'px';papel.drawImage(d,0,0);
+ for(const y of [.2,.4,.6,.8]){const q=papel.getImageData(0,Math.floor(d.height*y),d.width,1).data;for(let i=0;i<q.length;i+=4)if(q[i]+q[i+1]+q[i+2]>0)return true}
+ return false}; // todo negro: hay que dibujarlo otra vez
+
 r.shadowMap.enabled=true;r.toneMapping=T.ACESFilmicToneMapping;
 let sem=1;const az=()=>(sem=sem*48271%2147483647)/2147483647;
 // Texto como TextScaled de Roblox: la letra más grande que quepa, partiendo en renglones (TextSize = alto del renglón).
@@ -203,7 +209,8 @@ window.dibujar=f=>{
  for(const q of f.azulejos||[])azulejo(s,q);
  for(const q of f.tableros||[])tablero(s,q);
  particulas(s,f.nubes,cam,ojo,.25+.75*dia);
- componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
+ const pinta=()=>componer(W,H,s,cam,f.filtros.filter(q=>Math.abs(q[0])+Math.abs(q[1])+Math.abs(q[2])+Math.abs(3-q[3]-q[4]-q[5])>.004));
+ pinta();let bien=pasar();for(let v=0;v<3&&!bien;v++){pinta();bien=pasar()}window.negro=!bien;
  sol.dispose();s.traverse(o=>{if(o.propia)o.geometry.dispose()}); // los materiales no se tiran: sus sombreadores ya compilados sirven para el siguiente cuadro
  const g=document.getElementById('g');g.innerHTML='';const rgba=c=>'rgba('+c.join(',')+')';
  const poner=(t,x,y,w,h,st)=>{const e=document.createElement('div');Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},st);
@@ -273,6 +280,8 @@ await Promise.all([0, 1, 2, 3].map(async () => {
     await p.setViewportSize({ width: f.ancho, height: f.alto });
     const chicas = await p.evaluate((q) => window.dibujar(q), f); // letra que en la pantalla de verdad no se lee, o palabras partidas
     if (chicas.length && f.nombre !== 'peleando') console.log(`letra mal en ${actual}:\n   ${chicas.join('\n   ')}`);
+    // si aun así quedó negro, es que la tarjeta simulada se soltó: se le da un momento para que regrese y se dibuja de nuevo
+    for (let v = 0; v < 4 && await p.evaluate(() => window.negro); v++) { await p.waitForTimeout(250); await p.evaluate((q) => window.dibujar(q), f); }
     writeFileSync(join(dir, `${n}-${String(i).padStart(3, '0')}-${f.nombre}.png`), await p.screenshot());
   }
 }));

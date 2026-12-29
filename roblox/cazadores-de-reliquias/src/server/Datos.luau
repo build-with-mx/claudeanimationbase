@@ -59,6 +59,9 @@ export type Partida = {
 }
 
 local CANDADO_VENCE = 4 * 60 -- se renueva en cada guardado automático (90 s): si pasa esto, aquel servidor se cayó
+-- Segundos que se insiste en abrir una partida antes de pedir que vuelvan más tarde. A ratos Roblox contesta «demasiadas peticiones» durante
+-- medio minuto, aunque haya una sola persona; y el servidor del que viene puede tardar en soltarla.
+local PACIENCIA = 75
 local SERVIDOR = if RunService:IsStudio() then "studio-" .. HttpService:GenerateGUID(false) else game.JobId
 -- Con cada versión que se publica, Roblox le sube a este número. Mientras un servidor viejo termina de cerrar, no debe abrir lo que ya
 -- guardó uno nuevo: no conocería todo lo que trae y al guardarlo lo recortaría.
@@ -285,20 +288,29 @@ local function duenos(userId: number): { number }?
 end
 
 local enFila: { [number]: number } = {} -- escrituras sin terminar de cada jugador
+local pendientes = 0 -- partidas abriéndose o guardándose
+local cerrando = false -- el servidor se está apagando
 
--- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco). Lo tercero: si fue porque este
--- servidor es de una versión anterior a la que la guardó.
-function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boolean, boolean)
+-- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco). Lo tercero, por qué no se pudo: «atrasado»
+-- (la guardó una versión más nueva del juego), «fila» (lo último que jugó aquí todavía no se guarda) o nada (Roblox, u otro servidor que la tiene).
+-- Mientras insiste, `avisa` dice qué espera: a «roblox» o a que otro servidor la suelte («ocupada»).
+local function abrirla(userId: number, sigueAqui: () -> boolean, avisa: (string) -> ()): (Partida, boolean, string?)
 	local store = almacen
 	if not store then
-		return Datos.nueva(), false, false
+		return Datos.nueva(), false, nil
+	end
+	local desde, espera, fallas = os.clock(), 1, 0
+	local function vale(): boolean -- ¿todavía vale la pena esperarla?
+		return sigueAqui() and not cerrando and os.clock() - desde < PACIENCIA
 	end
 	-- Si salió y volvió enseguida a este mismo servidor, su último guardado puede seguir en la fila.
 	while (enFila[userId] or 0) > 0 do
+		if not vale() then
+			return Datos.nueva(), false, "fila"
+		end
 		task.wait(0.1)
 	end
-	local intentos = if RunService:IsStudio() then 1 else 5
-	for intento = 1, intentos do
+	while true do
 		local ocupada, atrasado = false, false
 		local ok, resultado = pcall(function()
 			return (store :: any):UpdateAsync(clave(userId), function(viejo: any)
@@ -315,41 +327,55 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 			end)
 		end)
 		if ok and atrasado then
-			return Datos.nueva(), false, true
+			return Datos.nueva(), false, "atrasado"
 		end
 		if ok and not ocupada then
+			if fallas > 0 then
+				warn(`[Testigo] una partida tardó {math.round(os.clock() - desde)} s en abrirse: {fallas} intentos fallidos`)
+			end
 			local registro: any = if type(resultado) == "table" then resultado else {}
-			return Datos.normalizar(registro.datos, registro.mision), true, false
+			return Datos.normalizar(registro.datos, registro.mision), true, nil
 		end
-		if not ok then
+		fallas += 1
+		if not ok and fallas <= 3 then
 			warn("[Datos] No se pudo cargar:", resultado)
 		end
-		if intento < intentos then
-			task.wait(intento * 2)
+		if RunService:IsStudio() or not vale() then
+			break
 		end
+		avisa(if ok then "ocupada" else "roblox")
+		task.wait(espera)
+		espera = math.min(espera + 1, 4)
 		if not sigueAqui() then
 			break -- se fue mientras esperaba: si ya volvió, su nueva entrada carga por su cuenta
 		end
 	end
-	return Datos.nueva(), false, false
+	return Datos.nueva(), false, nil
+end
+function Datos.cargar(userId: number, sigueAqui: () -> boolean, avisa: (string) -> ()): (Partida, boolean, string?)
+	pendientes += 1 -- quien entra y se sale enseguida no debe dejar puesto su candado: el servidor que se apaga también espera a ésta
+	local partida, sePudo, porque = abrirla(userId, sigueAqui, avisa)
+	pendientes -= 1
+	return partida, sePudo, porque
 end
 
-local INTENTOS, AL_SALIR = 2, 10 -- cuántas veces se intenta guardar: lo de siempre se repite pronto solo; lo último, ya no
+-- Lo de siempre se intenta pocas veces, porque se repite pronto solo. Lo último ya no se repite: se insiste estos segundos, o lo que Roblox deje si
+-- el servidor se está apagando.
+local INTENTOS, AL_SALIR = 2, 170
 local turno: { [number]: thread | boolean } = {}
 local cerrados: { [number]: boolean } = {}
-local pendientes = 0
-local cerrando = false
 
 function Datos.abrir(userId: number)
 	cerrados[userId] = nil
 end
 
--- soltar = true al salir: guarda y libera el candado para el siguiente servidor. Contesta si de verdad quedó escrita.
+-- soltar = true al salir: guarda y libera el candado para el siguiente servidor. Contesta si de verdad quedó escrita; y si no, si fue porque otro
+-- servidor ya la abrió.
 -- Sin partida, sólo suelta el candado: lo guardado no se toca. Con nivel prestado se guarda la suya, nunca la prestada: esa se acaba al salir.
-function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): boolean
+function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): (boolean, boolean)
 	local store = almacen
 	if not store or cerrados[userId] then
-		return false
+		return false, false
 	end
 	if soltar then
 		cerrados[userId] = true -- nada más se guarda después de esta
@@ -360,11 +386,12 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 		task.wait(0.1)
 	end
 	turno[userId] = true
-	local exito = false
+	local exito, ajena = false, false
 	-- La fila no respeta quién llegó primero: si mientras esperaba ya se guardó la de salida, ésta no se escribe (volvería a poner el candado).
-	local veces = if soltar then AL_SALIR elseif cerrados[userId] then 0 else INTENTOS
-	for intento = 1, veces do
-		local ajena = false
+	local veces = if soltar then math.huge elseif cerrados[userId] then 0 else INTENTOS
+	local intento, desde = 0, os.clock()
+	while intento < veces and os.clock() - desde < AL_SALIR do
+		intento += 1
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(clave(userId), function(viejo: any)
 				local registro = if type(viejo) == "table" then viejo else {}
@@ -386,7 +413,9 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 			exito = not ajena
 			break
 		end
-		warn("[Datos] No se pudo guardar:", err)
+		if intento <= 3 then
+			warn("[Datos] No se pudo guardar:", err)
+		end
 		if intento < veces then
 			task.wait(math.min(intento, if cerrando then 3 else 6)) -- apagándose quedan menos de 30 s: se insiste más seguido
 		end
@@ -394,10 +423,10 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 	turno[userId] = nil
 	pendientes -= 1
 	enFila[userId] = if enFila[userId] > 1 then enFila[userId] - 1 else nil
-	return exito
+	return exito, ajena
 end
 
--- Al apagarse el servidor: espera a que terminen todas las escrituras. (Roblox lo apaga a los 30 s, haya terminado o no.)
+-- Al apagarse el servidor: espera a que terminen todas las partidas que se estén guardando o abriendo. (Roblox lo apaga a los 30 s, haya terminado o no.)
 function Datos.esperarPendientes(segundos: number)
 	cerrando = true
 	local limite = os.clock() + segundos

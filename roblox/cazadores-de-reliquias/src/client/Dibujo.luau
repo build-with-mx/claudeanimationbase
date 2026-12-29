@@ -540,21 +540,34 @@ local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
 end
 -- Los gigantes viven cada uno en su modelo: aquí se apuntan sus piezas, para que también se aclaren.
 -- `velo` contesta qué tan transparente va entero, aunque no te tape.
-local gigantes: { { m: Instance, piezas: { BasePart }, velo: () -> number } } = {}
-function Dibujo.gigante(m: Instance, piezas: { BasePart }, velo: () -> number)
-	table.insert(gigantes, { m = m, piezas = piezas, velo = velo })
+type Gigante = { m: Instance, piezas: { BasePart }, velo: () -> number, dentro: number }
+local gigantes: { Gigante } = {}
+function Dibujo.gigante(m: Instance, piezas: { BasePart }, velo: () -> number): () -> number
+	local g: Gigante = { m = m, piezas = piezas, velo = velo, dentro = 0 }
+	table.insert(gigantes, g)
+	return function()
+		return g.dentro
+	end
 end
--- `tu`: dónde estás, si se te ve desde fuera. `velo`: lo menos que se aclara.
-local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
+-- `tu`: dónde estás, si se te ve desde fuera. `velo`: lo menos que se aclara. `suyo`: es de un gigante. Ésos son decenas de piezas encimadas
+-- y, aun casi transparentes, entre todas tapan la pelea: junto a la cámara se quitan del todo. Contesta si está junto a ella.
+local JUNTO, APARTE = 6, 15
+local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number, suyo: boolean): boolean
 	local m = p.Size / 2
 	local delgado, largo = math.min(m.X, m.Y, m.Z), math.max(m.X, m.Y, m.Z)
 	local claro = 0
+	local junto = false
 	if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
 		local l = p.CFrame:PointToObjectSpace(ojo)
 		local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
 		claro = if separa < 0 then 1 else math.clamp(1 - separa / CERCA, 0, 1) * 0.92 -- con la cámara adentro, sus caras teñían toda la pantalla
-		if tu and claro < 0.75 and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
-			claro = 0.75
+		if suyo then
+			claro = math.max(claro, math.clamp((APARTE - separa) / (APARTE - JUNTO), 0, 1))
+			junto = separa < JUNTO + 3
+		end
+		local tope = if suyo then 0.92 else 0.75
+		if tu and claro < tope and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
+			claro = tope
 		end
 	end
 	claro = math.max(claro, velo)
@@ -562,6 +575,7 @@ local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
 	if va ~= claro then -- lo que nace encima de ti, de golpe: a medias alcanzaría a cegarte
 		p.LocalTransparencyModifier = if claro == 1 or math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
 	end
+	return junto
 end
 
 -- Los demás jugadores. Al embestirte, el rival acaba a tu espalda, junto a tu cámara: él o el arma que trae te taparían media pantalla.
@@ -627,7 +641,7 @@ local function despejar()
 	tuyo = tu
 	for _, p in carpeta:GetChildren() do
 		if p:IsA("BasePart") then
-			aclara(p, ojo, tu, 0)
+			aclara(p, ojo, tu, 0, false)
 		end
 	end
 	for i = #gigantes, 1, -1 do
@@ -636,10 +650,12 @@ local function despejar()
 			table.remove(gigantes, i)
 			continue
 		end
-		local velo = g.velo()
+		-- con muchas de sus piezas junto a la cámara, ella quedó dentro de él (corriste, y se quedó atrás): se quita entero
+		local velo, juntas = math.max(g.velo(), g.dentro), 0
 		for _, p in g.piezas do
-			aclara(p, ojo, tu, velo)
+			juntas += if aclara(p, ojo, tu, velo, true) then 1 else 0
 		end
+		g.dentro = math.clamp((juntas / math.max(1, #g.piezas) - 0.15) / 0.15, 0, 1)
 	end
 	losDemas(ojo, tu)
 end

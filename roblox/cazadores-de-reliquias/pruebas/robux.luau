@@ -187,7 +187,7 @@ revisar("Al volver se cierra el recibo sin entregarlo otra vez", #M.recibos == 0
 -- el servidor se cae sin guardar: la compra no se pierde
 M.fallosDatos = 1000
 M.cobrar(a, 501) M.avanzar(1)
-M.salir(a) M.avanzar(60) -- (lo último se intenta guardar unos 45 segundos)
+M.salir(a) M.avanzar(185) -- (lo último se insiste casi tres minutos)
 M.fallosDatos = 0
 M.almacen.Reliquias_v1.User_7.candado = nil
 revisar("(se cayó sin guardar)", guardada().monedas == antes + 12000 and #M.recibos == 1)
@@ -258,6 +258,18 @@ M.avanzar(12)
 local suya = M.almacen.Reliquias_v1.User_44.datos
 revisar("Un recibo que se quedó esperando no regresa la partida a como estaba", traia == 1500 and suya.monedas == 5000 and suya.nivel == 9, `volvió con {traia}; guardado: {suya.monedas} monedas, nivel {suya.nivel}`)
 M.salir(y) M.avanzar(2)
+
+-- Los datos vuelven cuando lo último de quien compró y se salió todavía se está insistiendo: ahí va su compra, y no se le da otra vez.
+local z = M.entrar("Zaira", 45) robot(z) M.avanzar(4)
+M.fallosDatos = 1000
+M.cobrar(z, 501) M.avanzar(1)
+M.salir(z) M.avanzar(60)
+revisar("(todavía no se guarda, y el recibo espera)", (M.almacen.Reliquias_v1.User_45.datos or {}).monedas ~= 1500 and #M.recibos == 1)
+M.fallosDatos = 0
+z = M.entrar("Zaira", 45) robot(z) M.avanzar(16)
+local pz = J.estado(z).partida
+revisar("Si los datos vuelven a tiempo, la compra se guarda con lo último y el recibo se cierra sin darla dos veces", pz.monedas == 1500 and pz.compradas == 1500 and #M.recibos == 0 and M.almacen.Reliquias_v1.User_45.datos.monedas == 1500, `{pz.monedas} monedas, {#M.recibos} recibos`)
+M.salir(z) M.avanzar(2)
 
 -- ===== Quien hizo el juego, probando con todo al máximo =====
 local d = M.entrar("Duna", M.DUENO) robot(d) oye(d) M.avanzar(4)

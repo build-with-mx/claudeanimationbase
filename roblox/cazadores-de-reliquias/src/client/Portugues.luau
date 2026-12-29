@@ -1448,6 +1448,8 @@ local Portugues: { [string]: string } = {
 	["{1} dijo que por ahora no"] = "{=1} disse que agora não",
 	["{1} regresó a la fiesta"] = "{=1} voltou ao grupo",
 	["Regresaste a la fiesta de {1}"] = "Você voltou ao grupo de {=1}",
+	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "O Roblox está demorando para salvar seu progresso: não saia ainda",
+	["Tu partida ya quedó guardada"] = "Seu progresso já foi salvo",
 }
 
 return Portugues

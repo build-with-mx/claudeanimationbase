@@ -283,7 +283,7 @@ end
 -- Cristales que brotan en fila: uno cada 6 studs, el frente corre a `vel` cuando acaba el `aviso`. Se quedan `queda` segundos, o hasta
 -- que llegue su «rompe».
 export type Cristales = { id: number, pos: Vector3, dir: Vector3, largo: number, vel: number, aviso: number, queda: number, tono: string }
-type Cristal = { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, mide: number, hondo: number?, salio: boolean? } -- `hondo`: cuánto está bajo el piso
+type Cristal = { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, mide: number, hondo: number?, salio: boolean?, paso: number? } -- `hondo`: cuánto está bajo el piso; `paso`: qué tan encendido va al irse a tronar
 type Fila = { t: number, fin: number, rompe: number?, dur: number, trozos: { Cristal } }
 -- Brotan enteros; ya clavados se hunden hasta quedar bajitos, que no te tapen ni a ti ni al Dragón, y al irse a tronar vuelven a crecer.
 local ENTERO, BAJITO, SE_HUNDE = 0.7, 0.36, 0.5
@@ -340,11 +340,14 @@ function Jade.cristales(d: Cristales)
 				c.hondo = hondo
 				Vfx.colocar(c.x, c.cf * CFrame.new(if rompe then math.sin(fila.t * 60 + i) * 0.16 else 0, -hondo, 0), V(c.k, c.k, c.k))
 			end
-			if rompe then -- parpadea cada vez más claro
-				local claro = math.floor(fila.t * 14) % 2 == 0
-				for _, p in c.x do
-					if p.luz then
-						p.p.Color = if claro then colores[1] else colores[2]
+			if rompe then -- se va encendiendo a escalones (prender y apagar varias filas a la vez sería un parpadeo)
+				local paso = math.floor(math.clamp(1 - (rompe - fila.t) / math.max(fila.dur, 0.01), 0, 1) * 5) / 5
+				if paso ~= c.paso then
+					c.paso = paso
+					for _, p in c.x do
+						if p.luz then
+							p.p.Color = colores[2]:Lerp(colores[1], paso)
+						end
 					end
 				end
 			end
@@ -352,7 +355,7 @@ function Jade.cristales(d: Cristales)
 		return true
 	end)
 end
--- La fila `id` parpadea `dur` segundos y truena (0 = se deshace ya, sin tronar).
+-- La fila `id` se enciende `dur` segundos y truena (0 = se deshace ya, sin tronar).
 function Jade.rompe(d: { id: number, dur: number })
 	local fila = filas[d.id]
 	if fila then

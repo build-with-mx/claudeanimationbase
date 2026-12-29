@@ -56,6 +56,9 @@ Lengua.Portada.en = {
 	["Toca para entrar"] = "Tap to enter",
 	["Ya puedes entrar: lo que falta llega mientras juegas."] = "You can enter now: the rest arrives while you play.",
 	["Pulsa para entrar"] = "Press to enter",
+	["Abriendo tu partida"] = "Opening your save",
+	["Roblox tarda en entregar tu partida. Está a salvo: no te salgas, seguimos intentando."] = "Roblox is slow to hand over your save. It's safe: don't leave, we're still trying.",
+	["Tu partida sigue abierta en otro lado. En cuanto se cierre allá, entras aquí."] = "Your save is still open somewhere else. As soon as it closes there, you're in.",
 } :: { [string]: string }
 Lengua.Portada.pt = {
 	["Buscando el camino"] = "Procurando o caminho",
@@ -78,6 +81,9 @@ Lengua.Portada.pt = {
 	["Toca para entrar"] = "Toque para entrar",
 	["Ya puedes entrar: lo que falta llega mientras juegas."] = "Você já pode entrar: o resto chega enquanto você joga.",
 	["Pulsa para entrar"] = "Aperte para entrar",
+	["Abriendo tu partida"] = "Abrindo seu progresso",
+	["Roblox tarda en entregar tu partida. Está a salvo: no te salgas, seguimos intentando."] = "O Roblox está demorando para entregar seu progresso. Ele está salvo: não saia, seguimos tentando.",
+	["Tu partida sigue abierta en otro lado. En cuanto se cierre allá, entras aquí."] = "Seu progresso ainda está aberto em outro lugar. Assim que fechar lá, você entra aqui.",
 } :: { [string]: string }
 function Lengua.portada(t: string): string
 	local suyas = Lengua.Portada[Lengua.cual()]

@@ -82,6 +82,9 @@ Lengua.Portada.en = {
 	["Toca para entrar"] = "Tap to enter",
 	["Ya puedes entrar: lo que falta llega mientras juegas."] = "You can enter now: the rest arrives while you play.",
 	["Pulsa para entrar"] = "Press to enter",
+	["Abriendo tu partida"] = "Opening your save",
+	["Roblox tarda en entregar tu partida. Está a salvo: no te salgas, seguimos intentando."] = "Roblox is slow to hand over your save. It's safe: don't leave, we're still trying.",
+	["Tu partida sigue abierta en otro lado. En cuanto se cierre allá, entras aquí."] = "Your save is still open somewhere else. As soon as it closes there, you're in.",
 } :: { [string]: string }
 Lengua.Portada.pt = {
 	["Buscando el camino"] = "Procurando o caminho",
@@ -104,6 +107,9 @@ Lengua.Portada.pt = {
 	["Toca para entrar"] = "Toque para entrar",
 	["Ya puedes entrar: lo que falta llega mientras juegas."] = "Você já pode entrar: o resto chega enquanto você joga.",
 	["Pulsa para entrar"] = "Aperte para entrar",
+	["Abriendo tu partida"] = "Abrindo seu progresso",
+	["Roblox tarda en entregar tu partida. Está a salvo: no te salgas, seguimos intentando."] = "O Roblox está demorando para entregar seu progresso. Ele está salvo: não saia, seguimos tentando.",
+	["Tu partida sigue abierta en otro lado. En cuanto se cierre allá, entras aquí."] = "Seu progresso ainda está aberto em outro lugar. Assim que fechar lá, você entra aqui.",
 } :: { [string]: string }
 function Lengua.portada(t: string): string
 	local suyas = Lengua.Portada[Lengua.cual()]
@@ -143,6 +149,13 @@ local PASOS: { { desde: number, dice: string } } = {
 }
 local PRIMERA_VEZ = "La primera vez tarda más: están bajando los dibujos. Después entras en segundos."
 local YA_PUEDES = "Ya puedes entrar: lo que falta llega mientras juegas."
+-- Si el servidor no logra abrir su partida lo dice con el atributo «Abriendo» del jugador (server/Datos), y pasados unos segundos aquí se explica.
+local ABRIENDO = "Abriendo tu partida"
+local ESPERANDO: { [string]: string } = {
+	roblox = "Roblox tarda en entregar tu partida. Está a salvo: no te salgas, seguimos intentando.",
+	ocupada = "Tu partida sigue abierta en otro lado. En cuanto se cierre allá, entras aquí.",
+}
+local EXPLICA = 4
 local CONSEJOS = {
 	"Pega 4 veces seguidas: el último golpe es un remate.",
 	"Esquiva justo antes de que te peguen y tu siguiente golpe será un remate.",
@@ -467,6 +480,12 @@ local function prenderRoblox(si: boolean)
 end
 prenderRoblox(false)
 task.delay(NUNCA, function()
+	for _ = 1, NUNCA do -- mientras se siga abriendo su partida no tiene personaje: atrás no hay nada que ver
+		if not g.Parent or yo:GetAttribute("Abriendo") == nil then
+			break
+		end
+		task.wait(1)
+	end
 	if g.Parent then
 		g:Destroy()
 	end
@@ -538,6 +557,10 @@ local function esperar()
 		if not llego and game:IsLoaded() then
 			llego = ahora
 		end
+		local porque: any = yo:GetAttribute("Abriendo")
+		if porque and llego then
+			llego = ahora -- sin su partida no hay quien entre: la cuenta empieza cuando se abra
+		end
 		local suya = yo:GetAttribute("Carga")
 		local meta = if type(suya) == "number" then 0.2 + 0.8 * suya else math.min(0.18, (ahora - desde) * 0.03)
 		avance = math.max(avance, avance + (meta - avance) * (1 - math.exp(-dt * 5)))
@@ -548,7 +571,11 @@ local function esperar()
 				dice = x.dice
 			end
 		end
-		if sePuede() then
+		if porque and ahora - desde > EXPLICA then
+			estado.Text = `{di(ABRIENDO)} {math.floor(ahora - desde)} s` -- que se vea que sigue vivo
+			explico, sigue = true, ahora + 3
+			consejo.Text = di(ESPERANDO[porque] or ESPERANDO.roblox)
+		elseif sePuede() then
 			dice = di(if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Toca para entrar" else "Pulsa para entrar")
 			if estado.Text ~= dice then
 				estado.Text = dice
@@ -6473,6 +6500,9 @@ export type Partida = {
 }
 
 local CANDADO_VENCE = 4 * 60 -- se renueva en cada guardado automático (90 s): si pasa esto, aquel servidor se cayó
+-- Segundos que se insiste en abrir una partida antes de pedir que vuelvan más tarde. A ratos Roblox contesta «demasiadas peticiones» durante
+-- medio minuto, aunque haya una sola persona; y el servidor del que viene puede tardar en soltarla.
+local PACIENCIA = 75
 local SERVIDOR = if RunService:IsStudio() then "studio-" .. HttpService:GenerateGUID(false) else game.JobId
 -- Con cada versión que se publica, Roblox le sube a este número. Mientras un servidor viejo termina de cerrar, no debe abrir lo que ya
 -- guardó uno nuevo: no conocería todo lo que trae y al guardarlo lo recortaría.
@@ -6699,20 +6729,29 @@ local function duenos(userId: number): { number }?
 end
 
 local enFila: { [number]: number } = {} -- escrituras sin terminar de cada jugador
+local pendientes = 0 -- partidas abriéndose o guardándose
+local cerrando = false -- el servidor se está apagando
 
--- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco). Lo tercero: si fue porque este
--- servidor es de una versión anterior a la que la guardó.
-function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boolean, boolean)
+-- Devuelve la partida y si se podrá guardar (false = no se pudo abrir la suya: ésta es una en blanco). Lo tercero, por qué no se pudo: «atrasado»
+-- (la guardó una versión más nueva del juego), «fila» (lo último que jugó aquí todavía no se guarda) o nada (Roblox, u otro servidor que la tiene).
+-- Mientras insiste, `avisa` dice qué espera: a «roblox» o a que otro servidor la suelte («ocupada»).
+local function abrirla(userId: number, sigueAqui: () -> boolean, avisa: (string) -> ()): (Partida, boolean, string?)
 	local store = almacen
 	if not store then
-		return Datos.nueva(), false, false
+		return Datos.nueva(), false, nil
+	end
+	local desde, espera, fallas = os.clock(), 1, 0
+	local function vale(): boolean -- ¿todavía vale la pena esperarla?
+		return sigueAqui() and not cerrando and os.clock() - desde < PACIENCIA
 	end
 	-- Si salió y volvió enseguida a este mismo servidor, su último guardado puede seguir en la fila.
 	while (enFila[userId] or 0) > 0 do
+		if not vale() then
+			return Datos.nueva(), false, "fila"
+		end
 		task.wait(0.1)
 	end
-	local intentos = if RunService:IsStudio() then 1 else 5
-	for intento = 1, intentos do
+	while true do
 		local ocupada, atrasado = false, false
 		local ok, resultado = pcall(function()
 			return (store :: any):UpdateAsync(clave(userId), function(viejo: any)
@@ -6729,41 +6768,55 @@ function Datos.cargar(userId: number, sigueAqui: () -> boolean): (Partida, boole
 			end)
 		end)
 		if ok and atrasado then
-			return Datos.nueva(), false, true
+			return Datos.nueva(), false, "atrasado"
 		end
 		if ok and not ocupada then
+			if fallas > 0 then
+				warn(`[Testigo] una partida tardó {math.round(os.clock() - desde)} s en abrirse: {fallas} intentos fallidos`)
+			end
 			local registro: any = if type(resultado) == "table" then resultado else {}
-			return Datos.normalizar(registro.datos, registro.mision), true, false
+			return Datos.normalizar(registro.datos, registro.mision), true, nil
 		end
-		if not ok then
+		fallas += 1
+		if not ok and fallas <= 3 then
 			warn("[Datos] No se pudo cargar:", resultado)
 		end
-		if intento < intentos then
-			task.wait(intento * 2)
+		if RunService:IsStudio() or not vale() then
+			break
 		end
+		avisa(if ok then "ocupada" else "roblox")
+		task.wait(espera)
+		espera = math.min(espera + 1, 4)
 		if not sigueAqui() then
 			break -- se fue mientras esperaba: si ya volvió, su nueva entrada carga por su cuenta
 		end
 	end
-	return Datos.nueva(), false, false
+	return Datos.nueva(), false, nil
+end
+function Datos.cargar(userId: number, sigueAqui: () -> boolean, avisa: (string) -> ()): (Partida, boolean, string?)
+	pendientes += 1 -- quien entra y se sale enseguida no debe dejar puesto su candado: el servidor que se apaga también espera a ésta
+	local partida, sePudo, porque = abrirla(userId, sigueAqui, avisa)
+	pendientes -= 1
+	return partida, sePudo, porque
 end
 
-local INTENTOS, AL_SALIR = 2, 10 -- cuántas veces se intenta guardar: lo de siempre se repite pronto solo; lo último, ya no
+-- Lo de siempre se intenta pocas veces, porque se repite pronto solo. Lo último ya no se repite: se insiste estos segundos, o lo que Roblox deje si
+-- el servidor se está apagando.
+local INTENTOS, AL_SALIR = 2, 170
 local turno: { [number]: thread | boolean } = {}
 local cerrados: { [number]: boolean } = {}
-local pendientes = 0
-local cerrando = false
 
 function Datos.abrir(userId: number)
 	cerrados[userId] = nil
 end
 
--- soltar = true al salir: guarda y libera el candado para el siguiente servidor. Contesta si de verdad quedó escrita.
+-- soltar = true al salir: guarda y libera el candado para el siguiente servidor. Contesta si de verdad quedó escrita; y si no, si fue porque otro
+-- servidor ya la abrió.
 -- Sin partida, sólo suelta el candado: lo guardado no se toca. Con nivel prestado se guarda la suya, nunca la prestada: esa se acaba al salir.
-function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): boolean
+function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): (boolean, boolean)
 	local store = almacen
 	if not store or cerrados[userId] then
-		return false
+		return false, false
 	end
 	if soltar then
 		cerrados[userId] = true -- nada más se guarda después de esta
@@ -6774,11 +6827,12 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 		task.wait(0.1)
 	end
 	turno[userId] = true
-	local exito = false
+	local exito, ajena = false, false
 	-- La fila no respeta quién llegó primero: si mientras esperaba ya se guardó la de salida, ésta no se escribe (volvería a poner el candado).
-	local veces = if soltar then AL_SALIR elseif cerrados[userId] then 0 else INTENTOS
-	for intento = 1, veces do
-		local ajena = false
+	local veces = if soltar then math.huge elseif cerrados[userId] then 0 else INTENTOS
+	local intento, desde = 0, os.clock()
+	while intento < veces and os.clock() - desde < AL_SALIR do
+		intento += 1
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(clave(userId), function(viejo: any)
 				local registro = if type(viejo) == "table" then viejo else {}
@@ -6800,7 +6854,9 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 			exito = not ajena
 			break
 		end
-		warn("[Datos] No se pudo guardar:", err)
+		if intento <= 3 then
+			warn("[Datos] No se pudo guardar:", err)
+		end
 		if intento < veces then
 			task.wait(math.min(intento, if cerrando then 3 else 6)) -- apagándose quedan menos de 30 s: se insiste más seguido
 		end
@@ -6808,10 +6864,10 @@ function Datos.guardar(userId: number, partida: Partida?, soltar: boolean): bool
 	turno[userId] = nil
 	pendientes -= 1
 	enFila[userId] = if enFila[userId] > 1 then enFila[userId] - 1 else nil
-	return exito
+	return exito, ajena
 end
 
--- Al apagarse el servidor: espera a que terminen todas las escrituras. (Roblox lo apaga a los 30 s, haya terminado o no.)
+-- Al apagarse el servidor: espera a que terminen todas las partidas que se estén guardando o abriendo. (Roblox lo apaga a los 30 s, haya terminado o no.)
 function Datos.esperarPendientes(segundos: number)
 	cerrando = true
 	local limite = os.clock() + segundos
@@ -19036,6 +19092,8 @@ export type Estado = {
 	avisadas: { [string]: boolean }, -- armas escondidas que ya sabe que puede sacar
 	ultimaPos: Vector3?,
 	sospechas: number,
+	sinGuardar: number, -- veces seguidas que Roblox no recibió su partida
+	guardando: boolean,
 	margen: number, -- cuánto se puede mover de golpe sin que sea trampa: se rellena con el tiempo
 	huellas: { { hora: number, pos: Vector3 } }, -- por dónde anduvo en el último medio segundo (ver `estaAhi`)
 	pisa: number, -- desde cuándo se vuelven a apuntar
@@ -20071,9 +20129,13 @@ local function alEntrar(j: Player)
 	if estados[j] then
 		return
 	end
-	local partida, puedeGuardar, atrasado = Datos.cargar(j.UserId, function()
+	j:SetAttribute("Abriendo", "roblox") -- la portada no se abre sin su partida, y si tarda se lo explica
+	local partida, puedeGuardar, porque = Datos.cargar(j.UserId, function()
 		return j.Parent ~= nil
+	end, function(que)
+		j:SetAttribute("Abriendo", que)
 	end)
+	j:SetAttribute("Abriendo", nil)
 	if not j.Parent then
 		-- Se fue mientras cargaba: se suelta su partida, salvo que ya haya vuelto a entrar aquí mismo (la está usando). Lo que se cargó no se
 		-- escribe: si esta carga tardó tanto que entre tanto volvió, jugó y se fue, sería regresarlo a su partida vieja.
@@ -20083,13 +20145,15 @@ local function alEntrar(j: Player)
 		end
 		return
 	end
-	Datos.abrir(j.UserId)
-	if not puedeGuardar and not RunService:IsStudio() then
+	if puedeGuardar then
+		Datos.abrir(j.UserId)
+	elseif not RunService:IsStudio() then
 		-- Dejarlo jugar en blanco sería peor: perdería todo lo que haga. En Studio sí se puede, para probar sin publicar.
 		-- (Va en los dos idiomas: el servidor no sabe cuál habla.)
 		j:Kick(
-			if atrasado
+			if porque == "atrasado"
 				then "Este servidor todavía tiene la versión anterior del juego. Tu partida está a salvo: vuelve a entrar para ir a uno nuevo.\n\nThis server still runs the previous version of the game. Your progress is safe: join again to get a new one."
+				elseif porque == "fila" then "Roblox está tardando en guardar lo último que jugaste, y seguimos intentando. Espera unos 5 minutos y vuelve a entrar.\n\nRoblox is taking a while to save your latest progress, and we're still trying. Wait about 5 minutes and join again."
 				else "No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.\n\nWe couldn't open your saved game. It's safe: wait about 5 minutes and join again."
 		)
 		return
@@ -20138,7 +20202,7 @@ local function alEntrar(j: Player)
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "", pocas = false,
 		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, preguntas = {}, avisadas = {},
-		ultimaPos = nil, sospechas = 0, margen = MARGEN, huellas = {}, pisa = 0, viajes = 0, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
+		ultimaPos = nil, sospechas = 0, sinGuardar = 0, guardando = false, margen = MARGEN, huellas = {}, pisa = 0, viajes = 0, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
@@ -20178,6 +20242,34 @@ local function alSalir(j: Player)
 	Combate.quitar(e.entidad)
 	if e.puedeGuardar then
 		Datos.guardar(j.UserId, e.partida, true)
+	end
+end
+
+-- El guardado de cada rato. Si Roblox lleva dos sin recibirlo, se le dice: que nadie se salga sin saber que perdería lo último.
+local function guardarSeguido(j: Player, e: Estado)
+	if e.guardando then
+		return -- el anterior sigue esperando a Roblox, y escribirá lo que haya en ese momento
+	end
+	e.guardando = true
+	local sinError, bien, ajena = pcall(Datos.guardar, j.UserId, e.partida, false)
+	e.guardando = false
+	if estados[j] ~= e then
+		return -- ya se fue: lo último se guarda aparte
+	end
+	if sinError and ajena then -- lo que hiciera aquí ya no se guardaría nunca
+		j:Kick("Tu partida se abrió en otro servidor. Vuelve a entrar para seguir donde ibas.\n\nYour save was opened in another server. Join again to continue where you left off.")
+		return
+	end
+	if sinError and bien then
+		if e.sinGuardar >= 2 then
+			Jugadores.aviso(j, "✅ Tu partida ya quedó guardada", "bien")
+		end
+		e.sinGuardar = 0
+	else
+		e.sinGuardar += 1
+		if e.sinGuardar == 2 then
+			Jugadores.aviso(j, "⏳ Roblox tarda en guardar tu partida: no te salgas todavía", "mal")
+		end
 	end
 end
 
@@ -20692,10 +20784,12 @@ function Jugadores.iniciar()
 			Firme.hacer(vigilar, e)
 		end
 	end)
-	Firme.cada(90, function()
+	local vuelta = 0
+	Firme.cada(30, function() -- cada 90 s; a quien Roblox no le recibió la última, cada 30
+		vuelta += 1
 		for j, e in estados do
-			if e.puedeGuardar then
-				task.spawn(Datos.guardar, j.UserId, e.partida, false)
+			if e.puedeGuardar and (vuelta % 3 == 0 or e.sinGuardar > 0) then
+				task.spawn(guardarSeguido, j, e)
 			end
 		end
 	end)
@@ -27532,7 +27626,7 @@ function Carga.iniciar(teclas: InputContext)
 				break
 			end
 			local ahora = os.clock()
-			warn(`[Testigo] sigue la portada: {a} s ({porque(listo)}; {math.round(cuadros / (ahora - antes))} cuadros por segundo; {if portada:GetAttribute("Toca") then "ya se puede tocar" else "todavía no se puede tocar"}; {Carga.cuenta()})`)
+			warn(`[Testigo] sigue la portada: {a} s ({porque(listo)}; {math.round(cuadros / (ahora - antes))} cuadros por segundo; {if yo:GetAttribute("Abriendo") then "su partida no abre" elseif portada:GetAttribute("Toca") then "ya se puede tocar" else "todavía no se puede tocar"}; {Carga.cuenta()})`)
 			cuadros, antes = 0, ahora
 		end
 		cuenta:Disconnect()
@@ -28019,23 +28113,25 @@ local function poner(c: ColorCorrectionEffect, brillo: number, contraste: number
 	end
 end
 
--- «Cuadro de impacto»: dos cuadros en alto contraste cuando algo pega muy fuerte cerca. Nunca más de dos por segundo; los de otro
--- (`de`), sólo si te da y cada dos segundos.
-local ultimo = -10
+-- El cuadro de impacto y el pantallazo cambian de golpe la pantalla entera, y los ataques ya traen sus propias luces. Más de tres destellos
+-- en un segundo le pueden hacer daño a quien es sensible a la luz: entre los dos sale, cuando mucho, uno por segundo.
+local CALMA = 1
+local ultimoGolpe = -10
+local function puede(espera: number): boolean
+	if os.clock() - ultimoGolpe < espera then
+		return false
+	end
+	ultimoGolpe = os.clock()
+	return true
+end
+-- «Cuadro de impacto»: un instante a pura tinta (sin colores y con mucho contraste) cuando algo pega muy fuerte cerca. Con estos números la
+-- escena conserva su luz: impresiona sin ser un destello. El de otro (`de`), sólo si te da y cada dos segundos.
 function Cine.impacto(pos: Vector3, color: Color3, de: DeOtro?)
-	local distancia, ajena = lejos(pos), de ~= nil and de.ajena
-	if not destellos() or distancia > 75 or os.clock() - ultimo < (if ajena then 2 else 0.5) or (de and ajena and not meDa(de, pos)) then
+	local ajena = de ~= nil and de.ajena
+	if not destellos() or lejos(pos) > 75 or (de and ajena and not meDa(de, pos)) or not puede(if ajena then 2 else CALMA) then
 		return
 	end
-	ultimo = os.clock()
-	if distancia < 26 then -- de cerca todo brilla: se oscurece en vez de quemarse en blanco
-		poner(golpe, -0.3, 0.8, -1, BLANCO)
-	else
-		poner(golpe, 0.18, 1.3, -1, BLANCO)
-	end
-	task.delay(0.05, function()
-		poner(golpe, -0.12, 0.9, -1, color:Lerp(BLANCO, 0.35))
-	end)
+	poner(golpe, -0.12, 0.7, -1, color:Lerp(BLANCO, 0.8))
 	task.delay(0.1, poner, golpe, 0, 0, 0, BLANCO, 0.16)
 end
 
@@ -28187,18 +28283,22 @@ end
 
 local velo = Piezas.marco(gui, UDim2.fromScale(1, 1), UDim2.new(), BLANCO, 1)
 velo.ZIndex = 9
--- Pantallazo de color que se apaga solo. El de un ataque de otro (`de`, que cae en `donde`) apenas se nota. Nunca más de tres por
--- segundo: hay gente a la que le hace daño que la pantalla parpadee.
+-- Pantallazo de color que se apaga solo; siempre deja ver la pelea. El de un ataque de otro (`de`, que cae en `donde`) apenas se nota.
 local viajando = false
-local ultimoVelo = -10
 function Cine.fogonazo(color: Color3, t: number, de: DeOtro?, donde: Vector3?)
-	local pasaron, ajena = os.clock() - ultimoVelo, de ~= nil and de.ajena
-	if viajando or pasaron < 0.34 or (de and ajena and (pasaron < 1.5 or not donde or not meDa(de, donde))) then
+	local ajena = de ~= nil and de.ajena
+	if viajando or (de and ajena and (not donde or not meDa(de, donde))) or not puede(if ajena then 1.5 else CALMA) then
 		return
 	end
-	ultimoVelo = os.clock()
 	velo.BackgroundColor3 = color
-	velo.BackgroundTransparency = 1 - (if destellos() then 1 else 0.35) * (if ajena then 0.35 else 1)
+	velo.BackgroundTransparency = 1 - (if destellos() then 0.45 else 0.2) * (if ajena then 0.4 else 1)
+	animar(velo, t, { BackgroundTransparency = 1 })
+end
+
+-- El blanco que tapa un cambio de toma en una escena: ése sí cubre todo, una sola vez.
+function Cine.corte(t: number)
+	ultimoGolpe = os.clock()
+	velo.BackgroundColor3, velo.BackgroundTransparency = BLANCO, if destellos() then 0 else 0.5
 	animar(velo, t, { BackgroundTransparency = 1 })
 end
 
@@ -29988,7 +30088,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			terminarJalon()
 			Visuales.quitarPiedra(d.familia)
 			pantallaLimpia(true)
-			Cine.fogonazo(Color3.new(1, 1, 1), 0.55)
+			Cine.corte(0.55)
 			if d.piedra then
 				subirse(d.piedra) -- a su piedra ya se había subido; al pedestal donde la venció, no
 				Cine.sacar(d.piedra, function()
@@ -30016,7 +30116,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			hoja = suya
 			terminarJalon()
 			pantallaLimpia(true)
-			Cine.fogonazo(Color3.new(1, 1, 1), 0.45)
+			Cine.corte(0.45)
 			Cine.huye(d.piedra, suya, dura)
 			task.delay(dura - 0.5, Cine.viajar, Color3.fromRGB(255, 236, 226), 0.45, function()
 				Cine.soltar()
@@ -34177,21 +34277,34 @@ local function entre(a: Vector3, b: Vector3, m: Vector3): boolean
 end
 -- Los gigantes viven cada uno en su modelo: aquí se apuntan sus piezas, para que también se aclaren.
 -- `velo` contesta qué tan transparente va entero, aunque no te tape.
-local gigantes: { { m: Instance, piezas: { BasePart }, velo: () -> number } } = {}
-function Dibujo.gigante(m: Instance, piezas: { BasePart }, velo: () -> number)
-	table.insert(gigantes, { m = m, piezas = piezas, velo = velo })
+type Gigante = { m: Instance, piezas: { BasePart }, velo: () -> number, dentro: number }
+local gigantes: { Gigante } = {}
+function Dibujo.gigante(m: Instance, piezas: { BasePart }, velo: () -> number): () -> number
+	local g: Gigante = { m = m, piezas = piezas, velo = velo, dentro = 0 }
+	table.insert(gigantes, g)
+	return function()
+		return g.dentro
+	end
 end
--- `tu`: dónde estás, si se te ve desde fuera. `velo`: lo menos que se aclara.
-local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
+-- `tu`: dónde estás, si se te ve desde fuera. `velo`: lo menos que se aclara. `suyo`: es de un gigante. Ésos son decenas de piezas encimadas
+-- y, aun casi transparentes, entre todas tapan la pelea: junto a la cámara se quitan del todo. Contesta si está junto a ella.
+local JUNTO, APARTE = 6, 15
+local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number, suyo: boolean): boolean
 	local m = p.Size / 2
 	local delgado, largo = math.min(m.X, m.Y, m.Z), math.max(m.X, m.Y, m.Z)
 	local claro = 0
+	local junto = false
 	if delgado > 0.25 and m.X + m.Y + m.Z - delgado - largo > 0.6 then
 		local l = p.CFrame:PointToObjectSpace(ojo)
 		local separa = math.max(math.abs(l.X) - m.X, math.abs(l.Y) - m.Y, math.abs(l.Z) - m.Z)
 		claro = if separa < 0 then 1 else math.clamp(1 - separa / CERCA, 0, 1) * 0.92 -- con la cámara adentro, sus caras teñían toda la pantalla
-		if tu and claro < 0.75 and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
-			claro = 0.75
+		if suyo then
+			claro = math.max(claro, math.clamp((APARTE - separa) / (APARTE - JUNTO), 0, 1))
+			junto = separa < JUNTO + 3
+		end
+		local tope = if suyo then 0.92 else 0.75
+		if tu and claro < tope and entre(l, p.CFrame:PointToObjectSpace(tu), m * 0.85) then
+			claro = tope
 		end
 	end
 	claro = math.max(claro, velo)
@@ -34199,6 +34312,7 @@ local function aclara(p: BasePart, ojo: Vector3, tu: Vector3?, velo: number)
 	if va ~= claro then -- lo que nace encima de ti, de golpe: a medias alcanzaría a cegarte
 		p.LocalTransparencyModifier = if claro == 1 or math.abs(claro - va) < 0.06 or claro - va > 0.5 then claro else va + (claro - va) * 0.5
 	end
+	return junto
 end
 
 -- Los demás jugadores. Al embestirte, el rival acaba a tu espalda, junto a tu cámara: él o el arma que trae te taparían media pantalla.
@@ -34264,7 +34378,7 @@ local function despejar()
 	tuyo = tu
 	for _, p in carpeta:GetChildren() do
 		if p:IsA("BasePart") then
-			aclara(p, ojo, tu, 0)
+			aclara(p, ojo, tu, 0, false)
 		end
 	end
 	for i = #gigantes, 1, -1 do
@@ -34273,10 +34387,12 @@ local function despejar()
 			table.remove(gigantes, i)
 			continue
 		end
-		local velo = g.velo()
+		-- con muchas de sus piezas junto a la cámara, ella quedó dentro de él (corriste, y se quedó atrás): se quita entero
+		local velo, juntas = math.max(g.velo(), g.dentro), 0
 		for _, p in g.piezas do
-			aclara(p, ojo, tu, velo)
+			juntas += if aclara(p, ojo, tu, velo, true) then 1 else 0
 		end
+		g.dentro = math.clamp((juntas / math.max(1, #g.piezas) - 0.15) / 0.15, 0, 1)
 	end
 	losDemas(ojo, tu)
 end
@@ -37377,7 +37493,7 @@ export type OpJefe = Op & {
 export type OpArma = Op & {
 	grueso: number?, -- cuántas veces más ancha que la de la mano: de lejos, un asta de tamaño justo se ve como un hilo
 }
-type Trozo = { p: BasePart, cf: CFrame, tam: Vector3, v: Vector3, eje: Vector3, vida: number, etapa: number }
+type Trozo = { p: BasePart, cf: CFrame, tam: Vector3, v: Vector3, eje: Vector3, vida: number, etapa: number, k: number }
 type Cuadro = (number, { BasePart }, { CFrame }) -> boolean
 
 -- ===== Lo que tienen todos =====
@@ -37387,7 +37503,7 @@ local BRASA = 0.34
 -- El de una pelea ajena que te queda cerca llenaría tu pantalla, o taparía a tu rival, sin tener que ver contigo: a menos de dos veces su
 -- tamaño se va volviendo fantasma.
 local FANTASMA = 0.72
-local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePart }, { CFrame }) -> (), () -> number)
+local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePart }, { CFrame }, number) -> (), () -> number)
 	local velo = 0
 	local luz = Instance.new("Highlight")
 	luz.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -37401,7 +37517,7 @@ local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePa
 	lampara.Parent = m
 	farol.Parent = lampara
 	local crece = op.crece or 0
-	return function(t, centro, partes, cfs)
+	return function(t, centro, partes, cfs, dentro) -- `dentro`: de 0 a 1, qué tan metida quedó tu cámara en él
 		local nace = if op.arde then 1 - math.clamp(op.arde(t), 0, 1) else math.clamp((t - crece * 0.6 - 0.06) / 0.3, 0, 1)
 		local camara = workspace.CurrentCamera
 		local hacia = if camara then camara.CFrame.Position - centro.Position else V(0, 1, 0)
@@ -37409,7 +37525,7 @@ local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePa
 		local pegado = math.clamp((tam * 0.75 - hacia.Magnitude) / (tam * 0.25), 0, 1)
 		local cubre = BRASA + (0.75 - BRASA) * nace
 		velo = if op.vale == 0 then FANTASMA * math.clamp((2 - hacia.Magnitude / tam) / 0.7, 0, 1) else 0
-		pegado = math.max(pegado, velo)
+		pegado = math.max(pegado, velo, dentro)
 		luz.FillTransparency, luz.FillColor = cubre + (1 - cubre) * pegado, op.claro:Lerp(tono, math.max(nace, 0.35))
 		luz.OutlineTransparency = pegado
 		table.insert(partes, lampara)
@@ -37419,7 +37535,14 @@ local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePa
 	end
 end
 
--- Se vuelve luz y sale en pedazos que se achican a saltos.
+-- Se vuelve luz y sale en pedazos que se achican a saltos. Son lisos: junto a tu cámara uno grande sería una pared de color, así que ahí
+-- salen chicos.
+local PARTE = 0.45 -- lo más que mide un pedazo, en partes de lo que le falta para llegar a tu cámara
+local function cabe(cf: CFrame, tam: Vector3): number
+	local cam = workspace.CurrentCamera
+	local hondo = if cam then (cf.Position - cam.CFrame.Position):Dot(cam.CFrame.LookVector) else 100
+	return math.max(1, math.floor(math.clamp(hondo * PARTE / math.max(tam.X, tam.Y, tam.Z), 0, 1) * 8 + 0.5)) / 8
+end
 local function deshacer(piezas: { BasePart }, corazon: Vector3, tam: number, op: Op): Cuadro
 	local lista: { Trozo } = {}
 	for _, p in piezas do
@@ -37437,9 +37560,14 @@ local function deshacer(piezas: { BasePart }, corazon: Vector3, tam: number, op:
 		p.Material, p.Color = NEON, if azar:NextNumber() < 0.45 then op.claro else op.color
 		local d = p.Position - corazon
 		d = if d.Magnitude > 0.5 then d.Unit else azar:NextUnitVector()
+		local entero = p.Size
+		local k = cabe(p.CFrame, entero)
+		if k < 1 then
+			p.Size = entero * k
+		end
 		table.insert(lista, {
-			p = p, cf = p.CFrame, tam = p.Size, v = (d + azar:NextUnitVector() * 0.5) * tam * azar:NextNumber(0.5, 1.5) + V(0, tam * azar:NextNumber(0.4, 1.2), 0),
-			eje = azar:NextUnitVector() * azar:NextNumber(2, 7), vida = azar:NextNumber(0.35, 0.75), etapa = 0,
+			p = p, cf = p.CFrame, tam = entero, v = (d + azar:NextUnitVector() * 0.5) * tam * azar:NextNumber(0.5, 1.5) + V(0, tam * azar:NextNumber(0.4, 1.2), 0),
+			eje = azar:NextUnitVector() * azar:NextNumber(2, 7), vida = azar:NextNumber(0.35, 0.75), etapa = 0, k = k,
 		})
 	end
 	Vfx.halo(corazon, tam * 1.5, op.color, 0.4, 1.4)
@@ -37451,12 +37579,13 @@ local function deshacer(piezas: { BasePart }, corazon: Vector3, tam: number, op:
 		for _, x in lista do
 			local f = t / x.vida
 			local etapa = if f >= 1 then 4 elseif f > 0.75 then 3 elseif f > 0.5 then 2 elseif f > 0.25 then 1 else 0
-			if etapa ~= x.etapa then
-				x.etapa = etapa
+			local k = if etapa < 4 then cabe(x.cf, x.tam) else x.k
+			if etapa ~= x.etapa or k ~= x.k then
+				x.etapa, x.k = etapa, k
 				if etapa == 4 then
 					x.p.Transparency = 1
 				else
-					x.p.Size = x.tam * (1 - etapa * 0.27)
+					x.p.Size = x.tam * (1 - etapa * 0.27) * k
 				end
 			end
 			if etapa < 4 then
@@ -37523,7 +37652,7 @@ local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, 
 	local rompe: Cuadro? = nil
 	m.Name = "Espiritu"
 	m.Parent = Dibujo.carpeta
-	Dibujo.gigante(m, piezas(), velo)
+	local dentro = Dibujo.gigante(m, piezas(), velo)
 	Pixel.animar(function(dt, partes, cfs)
 		local sigue: boolean
 		if rompe then
@@ -37533,7 +37662,7 @@ local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, 
 			local centro = mueve(t, dt, partes, cfs)
 			sigue = centro ~= nil
 			if centro then
-				alumbra(t, centro, partes, cfs)
+				alumbra(t, centro, partes, cfs, dentro())
 				if t >= op.dura then
 					local luz = m:FindFirstChildOfClass("Highlight")
 					if luz then
@@ -40325,6 +40454,8 @@ local Ingles: { [string]: string } = {
 	["{1} dijo que por ahora no"] = "{=1} said not now",
 	["{1} regresó a la fiesta"] = "{=1} is back in the party",
 	["Regresaste a la fiesta de {1}"] = "You're back in {=1}'s party",
+	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "Roblox is slow to save your progress: don't leave yet",
+	["Tu partida ya quedó guardada"] = "Your progress is saved now",
 }
 
 return Ingles
@@ -42030,7 +42161,7 @@ end
 -- Cristales que brotan en fila: uno cada 6 studs, el frente corre a `vel` cuando acaba el `aviso`. Se quedan `queda` segundos, o hasta
 -- que llegue su «rompe».
 export type Cristales = { id: number, pos: Vector3, dir: Vector3, largo: number, vel: number, aviso: number, queda: number, tono: string }
-type Cristal = { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, mide: number, hondo: number?, salio: boolean? } -- `hondo`: cuánto está bajo el piso
+type Cristal = { x: { Vfx.Trozo }, cf: CFrame, nace: number, k: number, mide: number, hondo: number?, salio: boolean?, paso: number? } -- `hondo`: cuánto está bajo el piso; `paso`: qué tan encendido va al irse a tronar
 type Fila = { t: number, fin: number, rompe: number?, dur: number, trozos: { Cristal } }
 -- Brotan enteros; ya clavados se hunden hasta quedar bajitos, que no te tapen ni a ti ni al Dragón, y al irse a tronar vuelven a crecer.
 local ENTERO, BAJITO, SE_HUNDE = 0.7, 0.36, 0.5
@@ -42087,11 +42218,14 @@ function Jade.cristales(d: Cristales)
 				c.hondo = hondo
 				Vfx.colocar(c.x, c.cf * CFrame.new(if rompe then math.sin(fila.t * 60 + i) * 0.16 else 0, -hondo, 0), V(c.k, c.k, c.k))
 			end
-			if rompe then -- parpadea cada vez más claro
-				local claro = math.floor(fila.t * 14) % 2 == 0
-				for _, p in c.x do
-					if p.luz then
-						p.p.Color = if claro then colores[1] else colores[2]
+			if rompe then -- se va encendiendo a escalones (prender y apagar varias filas a la vez sería un parpadeo)
+				local paso = math.floor(math.clamp(1 - (rompe - fila.t) / math.max(fila.dur, 0.01), 0, 1) * 5) / 5
+				if paso ~= c.paso then
+					c.paso = paso
+					for _, p in c.x do
+						if p.luz then
+							p.p.Color = colores[2]:Lerp(colores[1], paso)
+						end
 					end
 				end
 			end
@@ -42099,7 +42233,7 @@ function Jade.cristales(d: Cristales)
 		return true
 	end)
 end
--- La fila `id` parpadea `dur` segundos y truena (0 = se deshace ya, sin tronar).
+-- La fila `id` se enciende `dur` segundos y truena (0 = se deshace ya, sin tronar).
 function Jade.rompe(d: { id: number, dur: number })
 	local fila = filas[d.id]
 	if fila then
@@ -78578,6 +78712,8 @@ local Portugues: { [string]: string } = {
 	["{1} dijo que por ahora no"] = "{=1} disse que agora não",
 	["{1} regresó a la fiesta"] = "{=1} voltou ao grupo",
 	["Regresaste a la fiesta de {1}"] = "Você voltou ao grupo de {=1}",
+	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "O Roblox está demorando para salvar seu progresso: não saia ainda",
+	["Tu partida ya quedó guardada"] = "Seu progresso já foi salvo",
 }
 
 return Portugues
@@ -81979,11 +82115,18 @@ local function colocar(trozos: { Trozo }, cf: CFrame, k: Vector3)
 end
 Vfx.colocar = colocar
 Vfx.talla = 1 -- de qué tamaño nace lo que se arma ahora mismo: Ataques la baja mientras arma lo que avienta un enemigo
--- Igual, para lo que va volando: al pasar junto a la cámara se achica, que no tape la pantalla.
+local JUNTO = 6 -- a menos de esto de la cámara, algo está pegado a ella
+-- Igual, para lo que va volando: al pasar junto a la cámara se achica, que no tape la pantalla. Y una pieza larga nunca le acerca la punta a
+-- menos de `JUNTO`, aunque su centro todavía ande lejos.
 function Vfx.llevar(trozos: { Trozo }, cf: CFrame, k: Vector3)
 	local cam = workspace.CurrentCamera
 	local lejos = if cam then (cam.CFrame.Position - cf.Position).Magnitude else 99
-	colocar(trozos, cf, k * math.clamp((lejos - 4) / 11, 0.05, 1))
+	local medio = 1
+	for _, x in trozos do
+		local tam = x.tam * k
+		medio = math.max(medio, tam.X / 2, tam.Y / 2, tam.Z / 2)
+	end
+	colocar(trozos, cf, k * math.clamp(math.min((lejos - 4) / 11, (lejos - JUNTO) / medio), 0.05, 1))
 end
 
 -- Forro de luz que cubre una pieza: recién nacida sale al rojo blanco y se enfría.
@@ -82563,7 +82706,6 @@ end
 local CLARO = 0.7 -- lo que se atraviesa se vuelve así de transparente
 -- A menos de estos studs de la cámara no se dibuja nada, salvo lo que sale de tu propio cuerpo: con la espalda en un muro la cámara se te
 -- pega, y sin esto tu golpe se quedaría sin dibujo (sale más chico).
-local JUNTO = 6
 local function estorba(que: string, pos: Vector3, lejos: number): boolean
 	local tu = if lejos < JUNTO then Dibujo.tuCuerpo() else nil
 	return lejos < JUNTO and not (tu and (tu - pos).Magnitude < 4 and Dibujo.cuanto(pos, que) == 2)
@@ -82603,8 +82745,14 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 			local ojo = cam.CFrame
 			local entre_ = ojo.Position - aqui
 			local cuanto = entre_.Magnitude
-			k = math.min(k, cuanto * parte_ * math.clamp((cuanto - 1) / (JUNTO - 1), 0.1, 1)) -- si la cámara se le acerca (al correr, al embestir), se achica
-			aqui += entre_ * (math.min(z, cuanto * 0.5) / math.max(cuanto, 0.1))
+			local salto = math.min(z, cuanto * 0.5) / math.max(cuanto, 0.1)
+			aqui += entre_ * salto
+			-- Si la cámara se le acerca (al correr, al embestir), se achica. Cuenta qué tan al fondo está, no la distancia: el dibujo se
+			-- pinta de frente, y uno que le pasa por abajo o a un lado, aunque su centro ande lejos, llenaría la pantalla. Adelantarlo (`z`)
+			-- lo hace verse más grande: de cerca, cuando mucho una cuarta parte más.
+			local hondo = math.max(0, -entre_:Dot(ojo.LookVector))
+			local queda = hondo * (1 - salto) * (1.25 + 0.75 * math.clamp((hondo - 12) / 10, 0, 1))
+			k = math.min(k, math.min(hondo, queda) * parte_ * math.clamp((hondo - 1) / (JUNTO - 1), 0.1, 1))
 			if cae then
 				local v = ojo:VectorToObjectSpace(cae)
 				l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
@@ -82745,10 +82893,11 @@ function Vfx.foro(d: DeQuien, pie: Vector3, alto: number, detras: number?): Foro
 end
 
 -- ===== Luces de un solo dibujo =====
--- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de la distancia a la que está.
+-- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de qué tan al fondo está.
 local function cabe(pos: Vector3, tam: number, parte: number): number
 	local cam = workspace.CurrentCamera
-	return if cam then math.min(tam, math.max(3, (cam.CFrame.Position - pos).Magnitude * parte)) else tam
+	local hondo = if cam then math.abs((pos - cam.CFrame.Position):Dot(cam.CFrame.LookVector)) else 100
+	return math.min(tam, math.max(if hondo < JUNTO then 0.4 else 3, hondo * parte))
 end
 Vfx.cabe = cabe
 function Vfx.halo(pos: Vector3, grande: number, color: Color3, t: number, brillo: number?)
@@ -83481,6 +83630,7 @@ type Cuerpo = {
 	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
 	mas: number, -- y qué tan clara va su pieza más aclarada
 	pausa: number, -- hasta cuándo no vuelve a ponerse blanco por un golpe
+	entero: number, -- y si es un jefe, hasta cuándo un golpe sólo le enciende la orilla
 	turno: number, atrasado: number, -- los que están lejos se mueven uno de cada 4 cuadros
 	oculto: boolean, -- tan lejos que ni se dibuja
 	detalles: Model?, simple: boolean, -- las piezas finas, y si ahora están guardadas
@@ -83739,7 +83889,7 @@ local function agregarEnemigo(raiz: Instance)
 	local suelo = raiz:GetAttribute("Piso")
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = Instance.new("Model"), huesos = {}, esqueleto = {} :: any, quieto = {}, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, mas = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
+		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, mas = 0, pausa = 0, entero = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
 		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil, jefe = nil,
 		piso = if type(suelo) == "number" then suelo else 0, medio = info.altura / 2,
 	}
@@ -84621,7 +84771,11 @@ local function velo(c: Cuerpo, dt: number)
 	end
 end
 
--- Con la guardia abierta (se cansó, se atoró…) le late un contorno dorado: es el momento de pegarle.
+-- Un jefe llena media pantalla: si cada golpe lo pintara de blanco sería un parpadeo, y más de tres por segundo le hacen daño a quien es
+-- sensible a la luz. Se pinta cada `CADA_BLANCO` segundos; los golpes de en medio sólo le encienden la orilla.
+local CADA_BLANCO = 0.6
+
+-- Con la guardia abierta (se cansó, se atoró…) le late un contorno dorado: es el momento de pegarle. Late la orilla; el cuerpo, no.
 local DORADO = Color3.fromRGB(255, 214, 74)
 local function guardia(c: Cuerpo, ahora: number, dt: number)
 	local si = c.jefe ~= nil and c.raiz:GetAttribute("Abierto") == true
@@ -84638,7 +84792,7 @@ local function guardia(c: Cuerpo, ahora: number, dt: number)
 		c.abierto = nil
 	elseif a then
 		local paso = math.floor(ahora * 6) % 3 -- a saltos, como todo lo de cuadritos
-		a.h.FillTransparency = 1 - (0.3 - paso * 0.1) * lleno(c)
+		a.h.FillTransparency, a.h.OutlineTransparency = 1 - 0.2 * lleno(c), paso * 0.3
 		a.h.Enabled = c.brillo == nil -- el blanco del golpe manda
 		a.chispa += dt
 		if a.chispa > 0.09 then
@@ -84784,7 +84938,15 @@ function Visuales.iniciar()
 				if encendido and not c.brillo then
 					local b = Instance.new("Highlight")
 					local queda = lleno(c)
-					b.FillColor, b.OutlineColor = blanco, if queda < 0.5 then blanco else Color3.new(0, 0, 0)
+					if c.jefe then
+						if ahora < c.entero then
+							queda = 0
+						else
+							queda *= 0.7
+							c.entero = ahora + CADA_BLANCO
+						end
+					end
+					b.FillColor, b.OutlineColor = blanco, if queda < 0.35 then blanco else Color3.new(0, 0, 0)
 					b.FillTransparency = 1 - 0.9 * queda
 					b.DepthMode = Enum.HighlightDepthMode.Occluded
 					b.Parent = c.modelo

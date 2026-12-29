@@ -1356,7 +1356,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			terminarJalon()
 			Visuales.quitarPiedra(d.familia)
 			pantallaLimpia(true)
-			Cine.fogonazo(Color3.new(1, 1, 1), 0.55)
+			Cine.corte(0.55)
 			if d.piedra then
 				subirse(d.piedra) -- a su piedra ya se había subido; al pedestal donde la venció, no
 				Cine.sacar(d.piedra, function()
@@ -1384,7 +1384,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 			hoja = suya
 			terminarJalon()
 			pantallaLimpia(true)
-			Cine.fogonazo(Color3.new(1, 1, 1), 0.45)
+			Cine.corte(0.45)
 			Cine.huye(d.piedra, suya, dura)
 			task.delay(dura - 0.5, Cine.viajar, Color3.fromRGB(255, 236, 226), 0.45, function()
 				Cine.soltar()

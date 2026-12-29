@@ -71,23 +71,25 @@ local function poner(c: ColorCorrectionEffect, brillo: number, contraste: number
 	end
 end
 
--- «Cuadro de impacto»: dos cuadros en alto contraste cuando algo pega muy fuerte cerca. Nunca más de dos por segundo; los de otro
--- (`de`), sólo si te da y cada dos segundos.
-local ultimo = -10
+-- El cuadro de impacto y el pantallazo cambian de golpe la pantalla entera, y los ataques ya traen sus propias luces. Más de tres destellos
+-- en un segundo le pueden hacer daño a quien es sensible a la luz: entre los dos sale, cuando mucho, uno por segundo.
+local CALMA = 1
+local ultimoGolpe = -10
+local function puede(espera: number): boolean
+	if os.clock() - ultimoGolpe < espera then
+		return false
+	end
+	ultimoGolpe = os.clock()
+	return true
+end
+-- «Cuadro de impacto»: un instante a pura tinta (sin colores y con mucho contraste) cuando algo pega muy fuerte cerca. Con estos números la
+-- escena conserva su luz: impresiona sin ser un destello. El de otro (`de`), sólo si te da y cada dos segundos.
 function Cine.impacto(pos: Vector3, color: Color3, de: DeOtro?)
-	local distancia, ajena = lejos(pos), de ~= nil and de.ajena
-	if not destellos() or distancia > 75 or os.clock() - ultimo < (if ajena then 2 else 0.5) or (de and ajena and not meDa(de, pos)) then
+	local ajena = de ~= nil and de.ajena
+	if not destellos() or lejos(pos) > 75 or (de and ajena and not meDa(de, pos)) or not puede(if ajena then 2 else CALMA) then
 		return
 	end
-	ultimo = os.clock()
-	if distancia < 26 then -- de cerca todo brilla: se oscurece en vez de quemarse en blanco
-		poner(golpe, -0.3, 0.8, -1, BLANCO)
-	else
-		poner(golpe, 0.18, 1.3, -1, BLANCO)
-	end
-	task.delay(0.05, function()
-		poner(golpe, -0.12, 0.9, -1, color:Lerp(BLANCO, 0.35))
-	end)
+	poner(golpe, -0.12, 0.7, -1, color:Lerp(BLANCO, 0.8))
 	task.delay(0.1, poner, golpe, 0, 0, 0, BLANCO, 0.16)
 end
 
@@ -239,18 +241,22 @@ end
 
 local velo = Piezas.marco(gui, UDim2.fromScale(1, 1), UDim2.new(), BLANCO, 1)
 velo.ZIndex = 9
--- Pantallazo de color que se apaga solo. El de un ataque de otro (`de`, que cae en `donde`) apenas se nota. Nunca más de tres por
--- segundo: hay gente a la que le hace daño que la pantalla parpadee.
+-- Pantallazo de color que se apaga solo; siempre deja ver la pelea. El de un ataque de otro (`de`, que cae en `donde`) apenas se nota.
 local viajando = false
-local ultimoVelo = -10
 function Cine.fogonazo(color: Color3, t: number, de: DeOtro?, donde: Vector3?)
-	local pasaron, ajena = os.clock() - ultimoVelo, de ~= nil and de.ajena
-	if viajando or pasaron < 0.34 or (de and ajena and (pasaron < 1.5 or not donde or not meDa(de, donde))) then
+	local ajena = de ~= nil and de.ajena
+	if viajando or (de and ajena and (not donde or not meDa(de, donde))) or not puede(if ajena then 1.5 else CALMA) then
 		return
 	end
-	ultimoVelo = os.clock()
 	velo.BackgroundColor3 = color
-	velo.BackgroundTransparency = 1 - (if destellos() then 1 else 0.35) * (if ajena then 0.35 else 1)
+	velo.BackgroundTransparency = 1 - (if destellos() then 0.45 else 0.2) * (if ajena then 0.4 else 1)
+	animar(velo, t, { BackgroundTransparency = 1 })
+end
+
+-- El blanco que tapa un cambio de toma en una escena: ése sí cubre todo, una sola vez.
+function Cine.corte(t: number)
+	ultimoGolpe = os.clock()
+	velo.BackgroundColor3, velo.BackgroundTransparency = BLANCO, if destellos() then 0 else 0.5
 	animar(velo, t, { BackgroundTransparency = 1 })
 end
 

@@ -51,6 +51,7 @@ type Cuerpo = {
 	claro: number, -- 0 = sólido; se aclara cuando te tapa la vista
 	mas: number, -- y qué tan clara va su pieza más aclarada
 	pausa: number, -- hasta cuándo no vuelve a ponerse blanco por un golpe
+	entero: number, -- y si es un jefe, hasta cuándo un golpe sólo le enciende la orilla
 	turno: number, atrasado: number, -- los que están lejos se mueven uno de cada 4 cuadros
 	oculto: boolean, -- tan lejos que ni se dibuja
 	detalles: Model?, simple: boolean, -- las piezas finas, y si ahora están guardadas
@@ -309,7 +310,7 @@ local function agregarEnemigo(raiz: Instance)
 	local suelo = raiz:GetAttribute("Piso")
 	local c: Cuerpo = {
 		raiz = raiz, tipo = tipo, modelo = Instance.new("Model"), huesos = {}, esqueleto = {} :: any, quieto = {}, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
-		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, mas = 0, pausa = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
+		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, mas = 0, pausa = 0, entero = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
 		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil, jefe = nil,
 		piso = if type(suelo) == "number" then suelo else 0, medio = info.altura / 2,
 	}
@@ -1191,7 +1192,11 @@ local function velo(c: Cuerpo, dt: number)
 	end
 end
 
--- Con la guardia abierta (se cansó, se atoró…) le late un contorno dorado: es el momento de pegarle.
+-- Un jefe llena media pantalla: si cada golpe lo pintara de blanco sería un parpadeo, y más de tres por segundo le hacen daño a quien es
+-- sensible a la luz. Se pinta cada `CADA_BLANCO` segundos; los golpes de en medio sólo le encienden la orilla.
+local CADA_BLANCO = 0.6
+
+-- Con la guardia abierta (se cansó, se atoró…) le late un contorno dorado: es el momento de pegarle. Late la orilla; el cuerpo, no.
 local DORADO = Color3.fromRGB(255, 214, 74)
 local function guardia(c: Cuerpo, ahora: number, dt: number)
 	local si = c.jefe ~= nil and c.raiz:GetAttribute("Abierto") == true
@@ -1208,7 +1213,7 @@ local function guardia(c: Cuerpo, ahora: number, dt: number)
 		c.abierto = nil
 	elseif a then
 		local paso = math.floor(ahora * 6) % 3 -- a saltos, como todo lo de cuadritos
-		a.h.FillTransparency = 1 - (0.3 - paso * 0.1) * lleno(c)
+		a.h.FillTransparency, a.h.OutlineTransparency = 1 - 0.2 * lleno(c), paso * 0.3
 		a.h.Enabled = c.brillo == nil -- el blanco del golpe manda
 		a.chispa += dt
 		if a.chispa > 0.09 then
@@ -1354,7 +1359,15 @@ function Visuales.iniciar()
 				if encendido and not c.brillo then
 					local b = Instance.new("Highlight")
 					local queda = lleno(c)
-					b.FillColor, b.OutlineColor = blanco, if queda < 0.5 then blanco else Color3.new(0, 0, 0)
+					if c.jefe then
+						if ahora < c.entero then
+							queda = 0
+						else
+							queda *= 0.7
+							c.entero = ahora + CADA_BLANCO
+						end
+					end
+					b.FillColor, b.OutlineColor = blanco, if queda < 0.35 then blanco else Color3.new(0, 0, 0)
 					b.FillTransparency = 1 - 0.9 * queda
 					b.DepthMode = Enum.HighlightDepthMode.Occluded
 					b.Parent = c.modelo

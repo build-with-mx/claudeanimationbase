@@ -1450,6 +1450,8 @@ local Ingles: { [string]: string } = {
 	["{1} dijo que por ahora no"] = "{=1} said not now",
 	["{1} regresó a la fiesta"] = "{=1} is back in the party",
 	["Regresaste a la fiesta de {1}"] = "You're back in {=1}'s party",
+	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "Roblox is slow to save your progress: don't leave yet",
+	["Tu partida ya quedó guardada"] = "Your progress is saved now",
 }
 
 return Ingles

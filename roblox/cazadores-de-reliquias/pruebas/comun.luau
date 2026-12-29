@@ -696,3 +696,56 @@ local function escenario(tipo, extras)
 	sinJefe(function() toma("furia", v3(0, 9, atras + 14), v3(0, 16, -80)) end)
 	fin()
 end
+
+-- ===== Para filmar (pruebas/vistas/video-*.luau; se usan desde video/filma.py) =====
+-- La cámara de una toma: "t:x,y,z>x,y,z:campo|t:…" = en qué segundo, dónde está, a dónde mira y cuánto abarca. Devuelve f(t) → ojo, mira, campo.
+function M.camino(texto)
+	local claves = {}
+	for _, x in string.split(texto, "|") do
+		local t, ojo, mira, campo = string.match(x, "^([^:]+):([^>]+)>([^:]+):(.+)$")
+		local a, b = string.split(ojo, ","), string.split(mira, ",")
+		table.insert(claves, {
+			t = tonumber(t), campo = tonumber(campo),
+			ojo = v3(tonumber(a[1]), tonumber(a[2]), tonumber(a[3])), mira = v3(tonumber(b[1]), tonumber(b[2]), tonumber(b[3])),
+		})
+	end
+	return function(t)
+		local a, b = claves[1], claves[1]
+		for i, c in claves do
+			if t >= c.t then a, b = c, claves[i + 1] or c end
+		end
+		local f = if b.t > a.t then math.clamp((t - a.t) / (b.t - a.t), 0, 1) else 0
+		f = f * f * (3 - 2 * f)
+		return a.ojo:Lerp(b.ojo, f), a.mira:Lerp(b.mira, f), a.campo + (b.campo - a.campo) * f
+	end
+end
+-- Viste a un robot de cazador: el equipo de un jefe, y piel y ropa de colores ({ r, g, b }).
+function M.disfraza(j, ropa, piel, tela)
+	local J = M.modulo("ServerScriptService/Juego/Jugadores")
+	local e = J.estado(j)
+	M.lanzarEn("servidor", function()
+		for _, p in { "cabeza", "hombros", "espalda" } do
+			J.ponerPieza(e.partida, p, ropa)
+			e.partida.puesto[p] = ropa
+		end
+		J.publicar(e)
+	end)
+	M.avanzar(1)
+	piel, tela = piel or { 226, 178, 142 }, tela or { 44, 40, 84 }
+	for _, p in j.Character:GetChildren() do
+		if p:IsA("BasePart") then
+			local suya = p.Name == "Head" or string.find(p.Name, "Hand") ~= nil
+			local c = if suya then piel else tela
+			local k = if suya or p.Name == "UpperTorso" or string.find(p.Name, "Arm") then 1 else 0.8
+			p.Color = M.Color3.fromRGB(c[1] * k, c[2] * k, c[3] * k)
+		end
+	end
+end
+-- Toma los cuadros de una toma, uno por uno. `camara(t)` → ojo, mira, campo en el mundo; `paso(dt)` adelanta el juego (por defecto, M.avanzar).
+function M.filma(j, de, a, cps, camara, paso)
+	for k = 0, math.floor((a - de) * cps + 0.5) - 1 do
+		local o, q, campo = camara(k / cps)
+		M.foto({ nombre = string.format("%03d", k), de = j, cam = { o.X, o.Y, o.Z, q.X, q.Y, q.Z }, campo = campo, lejos = 420, fijo = "video" })
+		if paso then paso(1 / cps) else M.avanzar(1 / cps - 1e-4) end -- (justo un cuadro: 1/30 a secas a veces adelanta dos)
+	end
+end

@@ -155,11 +155,18 @@ local function colocar(trozos: { Trozo }, cf: CFrame, k: Vector3)
 end
 Vfx.colocar = colocar
 Vfx.talla = 1 -- de qué tamaño nace lo que se arma ahora mismo: Ataques la baja mientras arma lo que avienta un enemigo
--- Igual, para lo que va volando: al pasar junto a la cámara se achica, que no tape la pantalla.
+local JUNTO = 6 -- a menos de esto de la cámara, algo está pegado a ella
+-- Igual, para lo que va volando: al pasar junto a la cámara se achica, que no tape la pantalla. Y una pieza larga nunca le acerca la punta a
+-- menos de `JUNTO`, aunque su centro todavía ande lejos.
 function Vfx.llevar(trozos: { Trozo }, cf: CFrame, k: Vector3)
 	local cam = workspace.CurrentCamera
 	local lejos = if cam then (cam.CFrame.Position - cf.Position).Magnitude else 99
-	colocar(trozos, cf, k * math.clamp((lejos - 4) / 11, 0.05, 1))
+	local medio = 1
+	for _, x in trozos do
+		local tam = x.tam * k
+		medio = math.max(medio, tam.X / 2, tam.Y / 2, tam.Z / 2)
+	end
+	colocar(trozos, cf, k * math.clamp(math.min((lejos - 4) / 11, (lejos - JUNTO) / medio), 0.05, 1))
 end
 
 -- Forro de luz que cubre una pieza: recién nacida sale al rojo blanco y se enfría.
@@ -739,7 +746,6 @@ end
 local CLARO = 0.7 -- lo que se atraviesa se vuelve así de transparente
 -- A menos de estos studs de la cámara no se dibuja nada, salvo lo que sale de tu propio cuerpo: con la espalda en un muro la cámara se te
 -- pega, y sin esto tu golpe se quedaría sin dibujo (sale más chico).
-local JUNTO = 6
 local function estorba(que: string, pos: Vector3, lejos: number): boolean
 	local tu = if lejos < JUNTO then Dibujo.tuCuerpo() else nil
 	return lejos < JUNTO and not (tu and (tu - pos).Magnitude < 4 and Dibujo.cuanto(pos, que) == 2)
@@ -779,8 +785,14 @@ function Vfx.dibujo(que: string, pos: Vector3, tam: number, t: number, op: Estam
 			local ojo = cam.CFrame
 			local entre_ = ojo.Position - aqui
 			local cuanto = entre_.Magnitude
-			k = math.min(k, cuanto * parte_ * math.clamp((cuanto - 1) / (JUNTO - 1), 0.1, 1)) -- si la cámara se le acerca (al correr, al embestir), se achica
-			aqui += entre_ * (math.min(z, cuanto * 0.5) / math.max(cuanto, 0.1))
+			local salto = math.min(z, cuanto * 0.5) / math.max(cuanto, 0.1)
+			aqui += entre_ * salto
+			-- Si la cámara se le acerca (al correr, al embestir), se achica. Cuenta qué tan al fondo está, no la distancia: el dibujo se
+			-- pinta de frente, y uno que le pasa por abajo o a un lado, aunque su centro ande lejos, llenaría la pantalla. Adelantarlo (`z`)
+			-- lo hace verse más grande: de cerca, cuando mucho una cuarta parte más.
+			local hondo = math.max(0, -entre_:Dot(ojo.LookVector))
+			local queda = hondo * (1 - salto) * (1.25 + 0.75 * math.clamp((hondo - 12) / 10, 0, 1))
+			k = math.min(k, math.min(hondo, queda) * parte_ * math.clamp((hondo - 1) / (JUNTO - 1), 0.1, 1))
 			if cae then
 				local v = ojo:VectorToObjectSpace(cae)
 				l.Rotation = math.deg(math.atan2(-v.X, -v.Y))
@@ -921,10 +933,11 @@ function Vfx.foro(d: DeQuien, pie: Vector3, alto: number, detras: number?): Foro
 end
 
 -- ===== Luces de un solo dibujo =====
--- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de la distancia a la que está.
+-- Pegado a la cámara, un resplandor llenaría la pantalla: su tamaño nunca pasa de una parte de qué tan al fondo está.
 local function cabe(pos: Vector3, tam: number, parte: number): number
 	local cam = workspace.CurrentCamera
-	return if cam then math.min(tam, math.max(3, (cam.CFrame.Position - pos).Magnitude * parte)) else tam
+	local hondo = if cam then math.abs((pos - cam.CFrame.Position):Dot(cam.CFrame.LookVector)) else 100
+	return math.min(tam, math.max(if hondo < JUNTO then 0.4 else 3, hondo * parte))
 end
 Vfx.cabe = cabe
 function Vfx.halo(pos: Vector3, grande: number, color: Color3, t: number, brillo: number?)

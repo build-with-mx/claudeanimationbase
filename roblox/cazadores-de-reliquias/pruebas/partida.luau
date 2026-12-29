@@ -83,15 +83,23 @@ repartir()
 revisar("Misión de atributos", mision() == "usar" or mision() == "cofres", mision())
 local function niveles() return `espada nivel {nivelDe("Espada")}, poder nivel {nivelDe(e.partida.poder)}` end
 revisar("Pega con su poder las veces que le piden", pelear(normal, 240, function() return mision() ~= "usar" end), `{math.floor(M.tiempo())} s, {niveles()}`)
-for _, c in { { "comun1", -70, -118 }, { "comun2", 85, -157 } } do -- el de adentro de la ceiba y el del claro
+-- El de adentro de la ceiba y el del claro; los otros dos, por si peleando pasó junto a uno: se abren solos y tardan en volverse a llenar.
+local abiertos, vacios = {}, {}
+for _, c in { { "comun1", -70, -118 }, { "comun2", 85, -157 }, { "comun3", -144, -186 }, { "comun4", 130, -242 } } do
+	if #abiertos == 2 then break end
+	if (atr(j, "Cofre_" .. c[1]) or 0) > M.HORA0 + M.tiempo() then
+		table.insert(vacios, c[1])
+		continue
+	end
 	local llego = ir(c[2], c[3], 5, 90)
 	if not llego then teletransportar(j, c[2], c[3]) M.avanzar(2.5) end
 	r.destino = nil -- si no, se vuelve a alejar antes de que se abra
 	abrirCofre(j, c[1]) M.avanzar(0.5)
+	table.insert(abiertos, c[1])
 end
-revisar("Abre 2 cofres", mision() == "subir" or mision() == "jefe", mision())
+revisar("Abre 2 cofres", mision() == "subir" or mision() == "jefe", `{mision()}; abrió {table.concat(abiertos, ", ")}; vacíos {table.concat(vacios, ", ")}`)
 local antes = e.partida.monedas
-abrirCofre(j, "comun2") M.avanzar(0.3)
+abrirCofre(j, abiertos[#abiertos]) M.avanzar(0.3)
 revisar("El cofre no se abre dos veces seguidas", e.partida.monedas == antes)
 revisar("Usándolos, uno llega a nivel 4", pelear(normal, 600, function() return mision() ~= "subir" or lista() end), `{math.floor(M.tiempo() / 60)} min, {niveles()}`)
 local traia = e.partida.consumibles.PocionVida or 0

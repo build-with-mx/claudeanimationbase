@@ -109,7 +109,7 @@ function Carga.iniciar(teclas: InputContext)
 				break
 			end
 			local ahora = os.clock()
-			warn(`[Testigo] sigue la portada: {a} s ({porque(listo)}; {math.round(cuadros / (ahora - antes))} cuadros por segundo; {if portada:GetAttribute("Toca") then "ya se puede tocar" else "todavía no se puede tocar"}; {Carga.cuenta()})`)
+			warn(`[Testigo] sigue la portada: {a} s ({porque(listo)}; {math.round(cuadros / (ahora - antes))} cuadros por segundo; {if yo:GetAttribute("Abriendo") then "su partida no abre" elseif portada:GetAttribute("Toca") then "ya se puede tocar" else "todavía no se puede tocar"}; {Carga.cuenta()})`)
 			cuadros, antes = 0, ahora
 		end
 		cuenta:Disconnect()

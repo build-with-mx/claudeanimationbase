@@ -78,7 +78,7 @@ export type OpJefe = Op & {
 export type OpArma = Op & {
 	grueso: number?, -- cuántas veces más ancha que la de la mano: de lejos, un asta de tamaño justo se ve como un hilo
 }
-type Trozo = { p: BasePart, cf: CFrame, tam: Vector3, v: Vector3, eje: Vector3, vida: number, etapa: number }
+type Trozo = { p: BasePart, cf: CFrame, tam: Vector3, v: Vector3, eje: Vector3, vida: number, etapa: number, k: number }
 type Cuadro = (number, { BasePart }, { CFrame }) -> boolean
 
 -- ===== Lo que tienen todos =====
@@ -88,7 +88,7 @@ local BRASA = 0.34
 -- El de una pelea ajena que te queda cerca llenaría tu pantalla, o taparía a tu rival, sin tener que ver contigo: a menos de dos veces su
 -- tamaño se va volviendo fantasma.
 local FANTASMA = 0.72
-local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePart }, { CFrame }) -> (), () -> number)
+local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePart }, { CFrame }, number) -> (), () -> number)
 	local velo = 0
 	local luz = Instance.new("Highlight")
 	luz.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -102,7 +102,7 @@ local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePa
 	lampara.Parent = m
 	farol.Parent = lampara
 	local crece = op.crece or 0
-	return function(t, centro, partes, cfs)
+	return function(t, centro, partes, cfs, dentro) -- `dentro`: de 0 a 1, qué tan metida quedó tu cámara en él
 		local nace = if op.arde then 1 - math.clamp(op.arde(t), 0, 1) else math.clamp((t - crece * 0.6 - 0.06) / 0.3, 0, 1)
 		local camara = workspace.CurrentCamera
 		local hacia = if camara then camara.CFrame.Position - centro.Position else V(0, 1, 0)
@@ -110,7 +110,7 @@ local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePa
 		local pegado = math.clamp((tam * 0.75 - hacia.Magnitude) / (tam * 0.25), 0, 1)
 		local cubre = BRASA + (0.75 - BRASA) * nace
 		velo = if op.vale == 0 then FANTASMA * math.clamp((2 - hacia.Magnitude / tam) / 0.7, 0, 1) else 0
-		pegado = math.max(pegado, velo)
+		pegado = math.max(pegado, velo, dentro)
 		luz.FillTransparency, luz.FillColor = cubre + (1 - cubre) * pegado, op.claro:Lerp(tono, math.max(nace, 0.35))
 		luz.OutlineTransparency = pegado
 		table.insert(partes, lampara)
@@ -120,7 +120,14 @@ local function vestir(m: Model, op: Op, tam: number): ((number, CFrame, { BasePa
 	end
 end
 
--- Se vuelve luz y sale en pedazos que se achican a saltos.
+-- Se vuelve luz y sale en pedazos que se achican a saltos. Son lisos: junto a tu cámara uno grande sería una pared de color, así que ahí
+-- salen chicos.
+local PARTE = 0.45 -- lo más que mide un pedazo, en partes de lo que le falta para llegar a tu cámara
+local function cabe(cf: CFrame, tam: Vector3): number
+	local cam = workspace.CurrentCamera
+	local hondo = if cam then (cf.Position - cam.CFrame.Position):Dot(cam.CFrame.LookVector) else 100
+	return math.max(1, math.floor(math.clamp(hondo * PARTE / math.max(tam.X, tam.Y, tam.Z), 0, 1) * 8 + 0.5)) / 8
+end
 local function deshacer(piezas: { BasePart }, corazon: Vector3, tam: number, op: Op): Cuadro
 	local lista: { Trozo } = {}
 	for _, p in piezas do
@@ -138,9 +145,14 @@ local function deshacer(piezas: { BasePart }, corazon: Vector3, tam: number, op:
 		p.Material, p.Color = NEON, if azar:NextNumber() < 0.45 then op.claro else op.color
 		local d = p.Position - corazon
 		d = if d.Magnitude > 0.5 then d.Unit else azar:NextUnitVector()
+		local entero = p.Size
+		local k = cabe(p.CFrame, entero)
+		if k < 1 then
+			p.Size = entero * k
+		end
 		table.insert(lista, {
-			p = p, cf = p.CFrame, tam = p.Size, v = (d + azar:NextUnitVector() * 0.5) * tam * azar:NextNumber(0.5, 1.5) + V(0, tam * azar:NextNumber(0.4, 1.2), 0),
-			eje = azar:NextUnitVector() * azar:NextNumber(2, 7), vida = azar:NextNumber(0.35, 0.75), etapa = 0,
+			p = p, cf = p.CFrame, tam = entero, v = (d + azar:NextUnitVector() * 0.5) * tam * azar:NextNumber(0.5, 1.5) + V(0, tam * azar:NextNumber(0.4, 1.2), 0),
+			eje = azar:NextUnitVector() * azar:NextNumber(2, 7), vida = azar:NextNumber(0.35, 0.75), etapa = 0, k = k,
 		})
 	end
 	Vfx.halo(corazon, tam * 1.5, op.color, 0.4, 1.4)
@@ -152,12 +164,13 @@ local function deshacer(piezas: { BasePart }, corazon: Vector3, tam: number, op:
 		for _, x in lista do
 			local f = t / x.vida
 			local etapa = if f >= 1 then 4 elseif f > 0.75 then 3 elseif f > 0.5 then 2 elseif f > 0.25 then 1 else 0
-			if etapa ~= x.etapa then
-				x.etapa = etapa
+			local k = if etapa < 4 then cabe(x.cf, x.tam) else x.k
+			if etapa ~= x.etapa or k ~= x.k then
+				x.etapa, x.k = etapa, k
 				if etapa == 4 then
 					x.p.Transparency = 1
 				else
-					x.p.Size = x.tam * (1 - etapa * 0.27)
+					x.p.Size = x.tam * (1 - etapa * 0.27) * k
 				end
 			end
 			if etapa < 4 then
@@ -224,7 +237,7 @@ local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, 
 	local rompe: Cuadro? = nil
 	m.Name = "Espiritu"
 	m.Parent = Dibujo.carpeta
-	Dibujo.gigante(m, piezas(), velo)
+	local dentro = Dibujo.gigante(m, piezas(), velo)
 	Pixel.animar(function(dt, partes, cfs)
 		local sigue: boolean
 		if rompe then
@@ -234,7 +247,7 @@ local function vivir(m: Model, piezas: () -> { BasePart }, tam: number, op: Op, 
 			local centro = mueve(t, dt, partes, cfs)
 			sigue = centro ~= nil
 			if centro then
-				alumbra(t, centro, partes, cfs)
+				alumbra(t, centro, partes, cfs, dentro())
 				if t >= op.dura then
 					local luz = m:FindFirstChildOfClass("Highlight")
 					if luz then

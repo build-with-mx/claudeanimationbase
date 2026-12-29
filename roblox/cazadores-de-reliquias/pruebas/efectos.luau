@@ -88,7 +88,7 @@ end
 libre = golpe(150, -40, 180)
 revisar("Con la espalda en un muro tu golpe básico se dibuja y no te tapa la pantalla", cerca > 4 and cerca < 6 and #pegado == 0 and libre > 8, `cámara a {math.round(cerca * 10) / 10}, en campo abierto mide {math.round(libre)}; mal: {table.concat(pegado, ", ")}`)
 -- lo que avienta un enemigo es más chico que lo tuyo, y lo esculpido se achica al pasar junto a la cámara: nada tapa la pantalla
-local mide, lejos, cerquita, talla = {}, 0, 0, 0
+local mide, lejos, cerquita, talla, larga = {}, 0, 0, 0, {}
 M.lanzarEn(j, function()
 	local Vfx, Ataques = M.modulo("Players/Ana/PlayerScripts/Vfx"), M.modulo("Players/Ana/PlayerScripts/Ataques")
 	local dibujo, aqui = Vfx.dibujo, j.Character.HumanoidRootPart.Position
@@ -107,10 +107,16 @@ M.lanzarEn(j, function()
 	lejos = pieza[1].p.Size.X
 	Vfx.llevar(pieza, M.CFrame.new(camara + v3(0, 0, -3)), v3(1, 1, 1))
 	cerquita = pieza[1].p.Size.X
+	for i, d in { 40, 16, 10 } do -- una de 16 studs de largo: con la cámara a 10 (la espalda en un muro) su punta llegaría hasta ella
+		Vfx.llevar(pieza, M.CFrame.new(camara + v3(0, 0, -d)), v3(1, 1, 16 / pieza[1].tam.Z))
+		larga[i] = pieza[1].p.Size.Z
+	end
 	Vfx.quita(pieza)
 end)
 revisar("Lo que avienta un enemigo se ve más chico que lo tuyo", #mide == 6 and mide[2] < mide[1] * 0.7 and mide[4] < mide[3] * 0.7 and mide[6] < mide[5] * 0.7 and talla == 1, `{#mide} dibujos, talla {talla}`)
 revisar("Lo que pasa junto a la cámara se achica", cerquita < lejos * 0.2, `{cerquita} contra {lejos}`)
+revisar("Con la cámara de siempre, una pieza larga sale entera", math.abs(larga[1] - 16) < 0.1 and math.abs(larga[2] - 16) < 0.1, `{larga[2]} contra {larga[1]}`)
+revisar("Y pegada a un muro, su punta no se le acerca", 10 - larga[3] / 2 > 5.5, `llega a {10 - larga[3] / 2}`)
 M.avanzar(3)
 -- cada sonido que se pide por su nombre existe (uno mal escrito no falla: sólo no se oye)
 local sonidos, mudos = fuente("StarterPlayer/StarterPlayerScripts/Dibujo") or fuente("StarterPlayer/StarterPlayerScripts/Cliente/Dibujo"), {}

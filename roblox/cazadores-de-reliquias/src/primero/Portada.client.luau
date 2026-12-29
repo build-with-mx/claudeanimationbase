@@ -30,6 +30,13 @@ local PASOS: { { desde: number, dice: string } } = {
 }
 local PRIMERA_VEZ = "La primera vez tarda más: están bajando los dibujos. Después entras en segundos."
 local YA_PUEDES = "Ya puedes entrar: lo que falta llega mientras juegas."
+-- Si el servidor no logra abrir su partida lo dice con el atributo «Abriendo» del jugador (server/Datos), y pasados unos segundos aquí se explica.
+local ABRIENDO = "Abriendo tu partida"
+local ESPERANDO: { [string]: string } = {
+	roblox = "Roblox tarda en entregar tu partida. Está a salvo: no te salgas, seguimos intentando.",
+	ocupada = "Tu partida sigue abierta en otro lado. En cuanto se cierre allá, entras aquí.",
+}
+local EXPLICA = 4
 local CONSEJOS = {
 	"Pega 4 veces seguidas: el último golpe es un remate.",
 	"Esquiva justo antes de que te peguen y tu siguiente golpe será un remate.",
@@ -354,6 +361,12 @@ local function prenderRoblox(si: boolean)
 end
 prenderRoblox(false)
 task.delay(NUNCA, function()
+	for _ = 1, NUNCA do -- mientras se siga abriendo su partida no tiene personaje: atrás no hay nada que ver
+		if not g.Parent or yo:GetAttribute("Abriendo") == nil then
+			break
+		end
+		task.wait(1)
+	end
 	if g.Parent then
 		g:Destroy()
 	end
@@ -425,6 +438,10 @@ local function esperar()
 		if not llego and game:IsLoaded() then
 			llego = ahora
 		end
+		local porque: any = yo:GetAttribute("Abriendo")
+		if porque and llego then
+			llego = ahora -- sin su partida no hay quien entre: la cuenta empieza cuando se abra
+		end
 		local suya = yo:GetAttribute("Carga")
 		local meta = if type(suya) == "number" then 0.2 + 0.8 * suya else math.min(0.18, (ahora - desde) * 0.03)
 		avance = math.max(avance, avance + (meta - avance) * (1 - math.exp(-dt * 5)))
@@ -435,7 +452,11 @@ local function esperar()
 				dice = x.dice
 			end
 		end
-		if sePuede() then
+		if porque and ahora - desde > EXPLICA then
+			estado.Text = `{di(ABRIENDO)} {math.floor(ahora - desde)} s` -- que se vea que sigue vivo
+			explico, sigue = true, ahora + 3
+			consejo.Text = di(ESPERANDO[porque] or ESPERANDO.roblox)
+		elseif sePuede() then
 			dice = di(if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Toca para entrar" else "Pulsa para entrar")
 			if estado.Text ~= dice then
 				estado.Text = dice

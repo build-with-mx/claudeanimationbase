@@ -1572,8 +1572,8 @@ met.Players = {
 }
 
 -- DataStore de mentira: guarda copias (como el de verdad) y puede fallar a propósito.
--- M.datosCaidos = t: todo falla hasta el segundo t. M.tardaRespuesta = s: la siguiente llamada escribe a tiempo, pero contesta s segundos después.
-M.almacen, M.userIds, M.fallosDatos, M.datosCaidos, M.tardaRespuesta, M.escrituras = {}, {}, 0, 0, 0, 0
+-- M.datosCaidos = t: todo falla hasta el segundo t (y M.tardaFalla = s: cada falla se hace esperar s segundos). M.tardaRespuesta = s: la siguiente llamada escribe a tiempo, pero contesta s segundos después.
+M.almacen, M.userIds, M.fallosDatos, M.datosCaidos, M.tardaFalla, M.tardaRespuesta, M.escrituras = {}, {}, 0, 0, 0, 0, 0
 local function copia(x, camino)
 	local t = type(x)
 	if t == "table" then
@@ -1597,7 +1597,10 @@ met.DataStoreService = { GetDataStore = function(_, nombre)
 	return { UpdateAsync = function(_, clave, f)
 		task.wait(0.15)
 		if M.fallosDatos > 0 then M.fallosDatos -= 1 error("DataStore caído (a propósito)") end
-		if M.tiempo() < M.datosCaidos then error("DataStore caído (a propósito)") end
+		if M.tiempo() < M.datosCaidos then
+			if M.tardaFalla > 0 then task.wait(M.tardaFalla) end
+			error("DataStore caído (a propósito)")
+		end
 		local nuevo, ids = f(if t[clave] then copia(t[clave], clave) else nil)
 		if nuevo == nil then return nil end
 		M.escrituras += 1

@@ -1,5 +1,5 @@
 -- La pantalla de carga: tapa todo mientras llega el mundo, nadie se queda atorado en ella y al irse queda el juego como siempre.
--- PARTES: parte=normal | parte=atorada | parte=letras | parte=lenta | parte=eterna | parte=medidas y cuales=1-3 | parte=medidas y cuales=4-7
+-- PARTES: parte=normal | parte=abriendo | parte=atorada | parte=letras | parte=lenta | parte=eterna | parte=medidas y cuales=1-3 | parte=medidas y cuales=4-7
 local PARTE = M.datos.parte or "normal"
 local function portada(j) return j.PlayerGui:FindFirstChild("Carga") end
 local function abre(j) local g = portada(j) return g == nil or g:GetAttribute("Abre") == true end
@@ -157,6 +157,58 @@ if PARTE == "atorada" then -- las piezas del mundo nunca terminan de llegar
 	M.avanzar(8)
 	revisar("…pero al minuto y medio se quita y queda el juego", portada(d) == nil and d.PlayerGui.Reliquias.Enabled and deRoblox(d, "Backpack") == true)
 	M.cargando = false
+end
+
+if PARTE == "abriendo" then -- Roblox no entrega su partida: la portada espera, lo explica, y entra en cuanto se abre
+	vestir()
+	empezar()
+	ventana(896, 414, "Touch")
+	M.almacen.Reliquias_v1 = M.almacen.Reliquias_v1 or {}
+	M.almacen.Reliquias_v1.User_61 = { datos = { version = 8, nivel = 6, monedas = 321, mision = 9, novedades = 99 } }
+	M.datosCaidos = M.tiempo() + 58
+	local entro = M.tiempo()
+	local j = M.entrar("Ana", 61)
+	robot(j)
+	M.avanzar(2.5)
+	local g = portada(j)
+	revisar("Los primeros segundos no dice nada: casi siempre se abre luego luego", not string.find(g.Estado.Text, "Abriendo") and string.find(g.Estado.Text, "%%") ~= nil, g.Estado.Text)
+	M.avanzar(4)
+	revisar("Después explica qué se está esperando, con los segundos que van", string.find(g.Estado.Text, "^Abriendo tu partida %d+ s$") ~= nil and string.find(g.Consejo.Text, "Roblox tarda") ~= nil and string.find(g.Consejo.Text, "a salvo") ~= nil, g.Estado.Text .. " / " .. g.Consejo.Text)
+	local texto, quieto = g.Estado.Text, true
+	for _ = 1, 20 do M.avanzar(0.5) quieto = quieto and string.find(g.Consejo.Text, "Roblox tarda") ~= nil end
+	revisar("La explicación no se cambia por un consejo, y los segundos avanzan", quieto and g.Estado.Text ~= texto, g.Estado.Text)
+	M.tocar(j, 448, 300) M.avanzar(0.3)
+	M.avanzar(33)
+	revisar("A los 50 segundos no se ha abierto a un mundo vacío, ni tocando", not abre(j) and not g.Puerta.Visible and j.Character == nil and M.expulsados[61] == nil, string.format("%.0f s", M.tiempo() - entro))
+	local tardo = espera(j, 30)
+	revisar("En cuanto Roblox la entrega, entra con lo suyo", tardo < 16 and vivo(j) and atr(j, "Monedas") == 321, string.format("%.1f s después", tardo))
+	M.avanzar(2)
+	revisar("Y ya no queda portada", portada(j) == nil and j.PlayerGui.Reliquias.Enabled)
+	-- lo mismo con el juego en los otros idiomas, y cuando la partida sigue abierta en otro servidor
+	for idioma, dice in { ["en-us"] = { "Opening your save", "still open" }, ["pt-br"] = { "Abrindo seu progresso", "ainda está aberto" } } do
+		local id = if idioma == "en-us" then 62 else 63
+		M.almacen.Reliquias_v1["User_" .. id] = { datos = { version = 8, nivel = 3, mision = 5, novedades = 99 }, candado = { servidor = "otro", hora = M.HORA0 + M.tiempo() } }
+		M.idiomas["J" .. id] = idioma
+		local k = M.entrar("J" .. id, id)
+		M.avanzar(7)
+		local h = portada(k)
+		revisar(`Quien juega en {idioma} lo lee en el suyo`, string.find(h.Estado.Text, dice[1], 1, true) == 1 and string.find(h.Consejo.Text, dice[2], 1, true) ~= nil, h.Estado.Text .. " / " .. h.Consejo.Text)
+		M.almacen.Reliquias_v1["User_" .. id].candado = nil
+		local t = espera(k, 20)
+		revisar("…y entra en cuanto la sueltan", t < 12 and vivo(k), string.format("%.1f s", t))
+		M.salir(k) M.avanzar(2)
+	end
+	-- Roblox ni falla ni contesta: la primera respuesta tarda más de un minuto
+	M.tardaRespuesta = 62
+	local lento = M.entrar("Lento", 64)
+	robot(lento)
+	M.avanzar(9)
+	local h = portada(lento)
+	revisar("Si Roblox ni siquiera contesta, también lo explica", string.find(h.Estado.Text, "^Abriendo tu partida %d+ s$") ~= nil and string.find(h.Consejo.Text, "Roblox tarda") ~= nil, h.Estado.Text)
+	M.avanzar(46)
+	revisar("…y tampoco se abre a un mundo vacío", portada(lento) ~= nil and not abre(lento) and lento.Character == nil)
+	local t = espera(lento, 20)
+	revisar("…hasta que tiene con quién entrar", t < 10 and vivo(lento), string.format("%.1f s", t))
 end
 
 if PARTE == "letras" then -- una copia del juego sin sus imágenes ni sus modelos

@@ -41,6 +41,8 @@ export type Estado = {
 	avisadas: { [string]: boolean }, -- armas escondidas que ya sabe que puede sacar
 	ultimaPos: Vector3?,
 	sospechas: number,
+	sinGuardar: number, -- veces seguidas que Roblox no recibió su partida
+	guardando: boolean,
 	margen: number, -- cuánto se puede mover de golpe sin que sea trampa: se rellena con el tiempo
 	huellas: { { hora: number, pos: Vector3 } }, -- por dónde anduvo en el último medio segundo (ver `estaAhi`)
 	pisa: number, -- desde cuándo se vuelven a apuntar
@@ -1076,9 +1078,13 @@ local function alEntrar(j: Player)
 	if estados[j] then
 		return
 	end
-	local partida, puedeGuardar, atrasado = Datos.cargar(j.UserId, function()
+	j:SetAttribute("Abriendo", "roblox") -- la portada no se abre sin su partida, y si tarda se lo explica
+	local partida, puedeGuardar, porque = Datos.cargar(j.UserId, function()
 		return j.Parent ~= nil
+	end, function(que)
+		j:SetAttribute("Abriendo", que)
 	end)
+	j:SetAttribute("Abriendo", nil)
 	if not j.Parent then
 		-- Se fue mientras cargaba: se suelta su partida, salvo que ya haya vuelto a entrar aquí mismo (la está usando). Lo que se cargó no se
 		-- escribe: si esta carga tardó tanto que entre tanto volvió, jugó y se fue, sería regresarlo a su partida vieja.
@@ -1088,13 +1094,15 @@ local function alEntrar(j: Player)
 		end
 		return
 	end
-	Datos.abrir(j.UserId)
-	if not puedeGuardar and not RunService:IsStudio() then
+	if puedeGuardar then
+		Datos.abrir(j.UserId)
+	elseif not RunService:IsStudio() then
 		-- Dejarlo jugar en blanco sería peor: perdería todo lo que haga. En Studio sí se puede, para probar sin publicar.
 		-- (Va en los dos idiomas: el servidor no sabe cuál habla.)
 		j:Kick(
-			if atrasado
+			if porque == "atrasado"
 				then "Este servidor todavía tiene la versión anterior del juego. Tu partida está a salvo: vuelve a entrar para ir a uno nuevo.\n\nThis server still runs the previous version of the game. Your progress is safe: join again to get a new one."
+				elseif porque == "fila" then "Roblox está tardando en guardar lo último que jugaste, y seguimos intentando. Espera unos 5 minutos y vuelve a entrar.\n\nRoblox is taking a while to save your latest progress, and we're still trying. Wait about 5 minutes and join again."
 				else "No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.\n\nWe couldn't open your saved game. It's safe: wait about 5 minutes and join again."
 		)
 		return
@@ -1143,7 +1151,7 @@ local function alEntrar(j: Player)
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "", pocas = false,
 		recargas = {}, combo = { familia = "", van = 0, hasta = 0 }, contra = 0, ultima = {}, agresor = nil, agresorHora = -100, ultimoGolpe = nil, quieto = 0, sueltos = {}, pases = {}, preguntas = {}, avisadas = {},
-		ultimaPos = nil, sospechas = 0, margen = MARGEN, huellas = {}, pisa = 0, viajes = 0, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
+		ultimaPos = nil, sospechas = 0, sinGuardar = 0, guardando = false, margen = MARGEN, huellas = {}, pisa = 0, viajes = 0, muerto = true, enRoja = false, avisoOrilla = 0, sabeRoja = false,
 		renace = 0,
 	} :: Estado
 	for _, familia in Config.OrdenPases do -- se respeta lo guardado hasta que Pases lo confirme con Roblox
@@ -1183,6 +1191,34 @@ local function alSalir(j: Player)
 	Combate.quitar(e.entidad)
 	if e.puedeGuardar then
 		Datos.guardar(j.UserId, e.partida, true)
+	end
+end
+
+-- El guardado de cada rato. Si Roblox lleva dos sin recibirlo, se le dice: que nadie se salga sin saber que perdería lo último.
+local function guardarSeguido(j: Player, e: Estado)
+	if e.guardando then
+		return -- el anterior sigue esperando a Roblox, y escribirá lo que haya en ese momento
+	end
+	e.guardando = true
+	local sinError, bien, ajena = pcall(Datos.guardar, j.UserId, e.partida, false)
+	e.guardando = false
+	if estados[j] ~= e then
+		return -- ya se fue: lo último se guarda aparte
+	end
+	if sinError and ajena then -- lo que hiciera aquí ya no se guardaría nunca
+		j:Kick("Tu partida se abrió en otro servidor. Vuelve a entrar para seguir donde ibas.\n\nYour save was opened in another server. Join again to continue where you left off.")
+		return
+	end
+	if sinError and bien then
+		if e.sinGuardar >= 2 then
+			Jugadores.aviso(j, "✅ Tu partida ya quedó guardada", "bien")
+		end
+		e.sinGuardar = 0
+	else
+		e.sinGuardar += 1
+		if e.sinGuardar == 2 then
+			Jugadores.aviso(j, "⏳ Roblox tarda en guardar tu partida: no te salgas todavía", "mal")
+		end
 	end
 end
 
@@ -1697,10 +1733,12 @@ function Jugadores.iniciar()
 			Firme.hacer(vigilar, e)
 		end
 	end)
-	Firme.cada(90, function()
+	local vuelta = 0
+	Firme.cada(30, function() -- cada 90 s; a quien Roblox no le recibió la última, cada 30
+		vuelta += 1
 		for j, e in estados do
-			if e.puedeGuardar then
-				task.spawn(Datos.guardar, j.UserId, e.partida, false)
+			if e.puedeGuardar and (vuelta % 3 == 0 or e.sinGuardar > 0) then
+				task.spawn(guardarSeguido, j, e)
 			end
 		end
 	end)

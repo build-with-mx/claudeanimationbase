@@ -104,7 +104,21 @@ do -- lo que se atraviesa entre la cámara y tú se aclara solo; y el blanco de 
 	M.camaraDe[uno] = function(r) return M.CFrame.lookAt(r.Position + (r.Position - medio).Unit * 14 + v3(0, 6, 0), medio) end
 	M.avanzar(1)
 	local enfrente = blanco()
-	revisar("…y enfrente de ti se ve completo", enfrente ~= nil and enfrente > 0.8, tostring(enfrente))
+	revisar("…y enfrente de ti se pinta casi completo", enfrente ~= nil and enfrente > 0.55, tostring(enfrente))
+	-- entre varios, que le peguen sin parar no lo vuelve un parpadeo: se pinta dos veces por segundo cuando mucho, y los demás golpes le encienden la orilla
+	M.avanzar(1)
+	local llenos, orillas, antes, desde = 0, 0, nil, M.tiempo()
+	while M.tiempo() < desde + 3 do
+		if M.tiempo() * 10 % 1 < 0.4 then M.lanzarEn("servidor", function() m.entidad.quitarVida(1, nil, "Espada") end) end
+		M.avanzar(1 / 30)
+		local h
+		for _, x in cuerpo:GetChildren() do if x.ClassName == "Highlight" and x.FillColor.G > 0.99 then h = x end end
+		if h and h ~= antes then
+			if h.FillTransparency < 0.95 then llenos += 1 else orillas += 1 end
+		end
+		antes = h
+	end
+	revisar("Pegándole diez veces por segundo se pinta de blanco cuando mucho dos", llenos >= 4 and llenos <= 6 and orillas >= 4, `{llenos} blancos y {orillas} orillas en 3 s`)
 	raiz(uno).CFrame = estaba
 end
 M.camaraDe[uno] = nil

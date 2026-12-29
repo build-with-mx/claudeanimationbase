@@ -1,5 +1,5 @@
 -- Guardado: salir y volver, fallos, candado entre servidores y apagado.
--- PARTES: parte=vueltas | parte=misiones | parte=caidas
+-- PARTES: parte=vueltas | parte=misiones | parte=caidas | parte=lentas
 -- MINUTOS: 9
 local parte = M.datos.parte
 M.iniciar(FUENTES)
@@ -58,6 +58,8 @@ if not parte or parte == "vueltas" then
 	-- otro servidor tiene la partida
 	M.almacen.Reliquias_v1.User_8 = { datos = { monedas = 50, nivel = 4 }, candado = { servidor = "otro", hora = M.HORA0 + M.tiempo() } }
 	local b = M.entrar("Beto", 8) M.avanzar(40)
+	revisar("Partida abierta en otro servidor: la espera un rato, y su aparato sabe por qué", M.expulsados[8] == nil and b.Parent ~= nil and atr(b, "Abriendo") == "ocupada" and b.Character == nil, tostring(atr(b, "Abriendo")))
+	M.avanzar(45)
 	revisar("Partida abierta en otro servidor: no lo deja jugar en blanco, le pide volver en unos minutos", M.expulsados[8] ~= nil and string.find(M.expulsados[8], "minutos") ~= nil and b.Parent == nil and J.estado(b) == nil, M.expulsados[8])
 	revisar("…y queda intacta", M.almacen.Reliquias_v1.User_8.datos.monedas == 50 and M.almacen.Reliquias_v1.User_8.candado.servidor == "otro")
 	M.almacen.Reliquias_v1.User_8.candado.hora = M.HORA0 + M.tiempo() - 4 * 60 - 1
@@ -180,17 +182,101 @@ if not parte or parte == "caidas" then
 	local suya3 = M.almacen.Reliquias_v1.User_122
 	revisar("…y lo que contesta tarde no la regresa a la partida vieja", suya3.datos.monedas == 500 and suya3.candado == nil, suya3.datos.monedas)
 
+	-- Roblox contesta «demasiadas peticiones» un rato: se insiste, y entra en cuanto deja
+	M.almacen.Reliquias_v1.User_130 = { datos = { version = 8, monedas = 640 } }
+	M.datosCaidos = M.tiempo() + 50
+	local q = M.entrar("Quique", 130) M.avanzar(0.5)
+	revisar("Si Roblox no entrega la partida, su aparato lo sabe enseguida", atr(q, "Abriendo") == "roblox" and q.Character == nil, tostring(atr(q, "Abriendo")))
+	M.avanzar(47)
+	revisar("…y a los 47 segundos nadie lo ha sacado", M.expulsados[130] == nil and q.Parent ~= nil and J.estado(q) == nil)
+	M.avanzar(6.5)
+	revisar("…y a los 4 de que Roblox contesta ya está jugando con lo suyo", vivo(q) and J.estado(q).partida.monedas == 640 and atr(q, "Abriendo") == nil and atr(q, "Guardado") == true)
+	-- salió con los datos caídos y volvió al mismo servidor: espera a que se guarde lo último
+	J.estado(q).partida.monedas = 650
+	M.datosCaidos = M.tiempo() + 30
+	M.salir(q) M.avanzar(1)
+	q = M.entrar("Quique", 130) M.avanzar(20)
+	revisar("Quien sale y vuelve mientras no se puede guardar, espera a lo último que hizo", J.estado(q) == nil and atr(q, "Abriendo") == "roblox" and M.expulsados[130] == nil)
+	M.avanzar(20)
+	revisar("…y juega con ello", vivo(q) and J.estado(q).partida.monedas == 650, J.estado(q) and J.estado(q).partida.monedas)
+	-- jugando, Roblox deja de recibir su partida
+	local dijo = {}
+	M.lanzarEn(q, function()
+		M.juego:GetService("ReplicatedStorage").Remotos.Aviso.OnClientEvent:Connect(function(t) table.insert(dijo, t) end)
+	end)
+	local function oyo(que) for _, t in dijo do if string.find(t, que, 1, true) then return true end end return false end
+	J.estado(q).partida.monedas = 660
+	M.avanzar(91)
+	revisar("Mientras se guarda bien no dice nada", not oyo("guarda") and M.almacen.Reliquias_v1.User_130.datos.monedas == 660, M.almacen.Reliquias_v1.User_130.datos.monedas)
+	J.estado(q).partida.monedas = 670
+	M.datosCaidos = M.tiempo() + 170
+	M.avanzar(100)
+	revisar("Con un guardado fallido todavía no lo asusta", not oyo("no te salgas"))
+	M.avanzar(35)
+	revisar("Con dos le pide que no se salga, una sola vez", oyo("no te salgas") and #dijo == 1, #dijo)
+	M.avanzar(75)
+	revisar("…y al medio minuto de que Roblox regresa ya quedó, y se lo dice", oyo("ya quedó guardada") and M.almacen.Reliquias_v1.User_130.datos.monedas == 670, M.almacen.Reliquias_v1.User_130.datos.monedas)
+	-- el último guardado, con los datos caídos más de un minuto y el servidor todavía con gente
+	local r = M.entrar("Rosa", 131) M.avanzar(4)
+	J.estado(r).partida.monedas = 88
+	M.datosCaidos = M.tiempo() + 100
+	M.salir(r) M.avanzar(115)
+	revisar("Si quedan otros jugando, lo último de quien se fue se guarda aunque Roblox tarde minuto y medio", M.almacen.Reliquias_v1.User_131.datos.monedas == 88 and M.almacen.Reliquias_v1.User_131.candado == nil, M.almacen.Reliquias_v1.User_131.datos.monedas)
+	M.salir(q) M.avanzar(3)
 	-- los datos de Roblox están caídos
 	M.fallosDatos = 1000
-	local f = M.entrar("Fede", 12) M.avanzar(60)
-	revisar("Con los datos de Roblox caídos tampoco se juega en blanco", M.expulsados[12] ~= nil and f.Parent == nil)
+	local f = M.entrar("Fede", 12) M.avanzar(70)
+	revisar("Con los datos de Roblox caídos se espera más de un minuto…", M.expulsados[12] == nil and f.Parent ~= nil)
+	M.avanzar(15)
+	revisar("…y al final tampoco se juega en blanco: se le pide volver, y que su partida está a salvo", M.expulsados[12] ~= nil and f.Parent == nil and string.find(M.expulsados[12], "a salvo") ~= nil)
 	M.fallosDatos = 0
 	M.avanzar(3)
+	-- otro servidor abrió la partida de alguien que sigue aquí: lo que haga ya no se guardaría nunca
+	local t = M.entrar("Tere", 132) M.avanzar(4)
+	dijo = {}
+	M.lanzarEn(t, function()
+		M.juego:GetService("ReplicatedStorage").Remotos.Aviso.OnClientEvent:Connect(function(x) table.insert(dijo, x) end)
+	end)
+	local suya4 = M.almacen.Reliquias_v1.User_132
+	suya4.datos, suya4.ultimo, suya4.candado = { version = 8, monedas = 4000 }, "otro", { servidor = "otro", hora = M.HORA0 + M.tiempo() }
+	M.avanzar(95)
+	revisar("Si otro servidor abrió su partida, se le pide volver a entrar (y no se le culpa a Roblox)", M.expulsados[132] ~= nil and string.find(M.expulsados[132], "otro servidor") ~= nil and t.Parent == nil and not oyo("Roblox tarda"), M.expulsados[132])
+	revisar("…sin tocar lo que hizo allá", M.almacen.Reliquias_v1.User_132.datos.monedas == 4000 and M.almacen.Reliquias_v1.User_132.candado.servidor == "otro")
 	-- apagado con varios jugadores
 	local c, d = M.entrar("Caro", 9), M.entrar("Dani", 10) M.avanzar(3)
 	J.estado(c).partida.monedas, J.estado(d).partida.monedas = 11, 22
 	M.datosCaidos = M.tiempo() + 24
 	revisar("El servidor cierra bien", M.cerrar())
 	revisar("Al apagarse guarda a todos, aunque los datos de Roblox tarden 24 s en regresar", M.almacen.Reliquias_v1.User_9.datos.monedas == 11 and M.almacen.Reliquias_v1.User_10.datos.monedas == 22 and M.almacen.Reliquias_v1.User_9.candado == nil)
+end
+
+if parte == "lentas" then -- Roblox no falla luego luego: cada respuesta se hace esperar
+	-- sale y vuelve a este mismo servidor, y lo último que jugó no se ha podido guardar
+	M.tardaFalla = 25
+	local a = M.entrar("Ana", 7) M.avanzar(3)
+	J.estado(a).partida.monedas = 999
+	local otro = M.entrar("Otro", 6) M.avanzar(3) -- (queda gente: el servidor no se apaga)
+	M.datosCaidos = M.tiempo() + 600
+	local salio = M.tiempo()
+	M.salir(a) M.avanzar(1)
+	a = M.entrar("Ana", 7) M.avanzar(70)
+	revisar("Mientras se guarda lo último que jugó, espera", M.expulsados[7] == nil and atr(a, "Abriendo") == "roblox" and a.Character == nil)
+	M.avanzar(10)
+	revisar("Si no se pudo guardar, no le dice que ya está a salvo", M.expulsados[7] ~= nil and string.find(M.expulsados[7], "seguimos intentando") ~= nil and string.find(M.expulsados[7], "a salvo") == nil, M.expulsados[7])
+	M.expulsados[7] = nil
+	-- lo último se insiste por tiempo, no por vueltas: con respuestas de 25 s no se queda media hora
+	M.avanzar(240 - (M.tiempo() - salio))
+	M.datosCaidos = 0
+	a = M.entrar("Ana", 7) M.avanzar(6)
+	revisar("A los cuatro minutos ya nadie la tiene tomada: vuelve y entra enseguida", vivo(a) and M.expulsados[7] == nil and atr(a, "Guardado") == true)
+	M.salir(a) M.avanzar(3)
+	-- entra y se sale en el primer segundo, y el servidor se apaga: no debe quedarse puesto su candado
+	M.almacen.Reliquias_v1.User_141 = { datos = { version = 8, monedas = 300 } }
+	M.tardaRespuesta = 6
+	local z = M.entrar("Zoe", 141) M.avanzar(0.4)
+	revisar("(el candado ya estaba puesto cuando se fue)", M.almacen.Reliquias_v1.User_141.candado ~= nil and J.estado(z) == nil)
+	M.salir(z) M.salir(otro)
+	revisar("El servidor cierra bien", M.cerrar())
+	revisar("Quien entró y se salió enseguida no deja su partida tomada", M.almacen.Reliquias_v1.User_141.candado == nil and M.almacen.Reliquias_v1.User_141.datos.monedas == 300)
 end
 fin()

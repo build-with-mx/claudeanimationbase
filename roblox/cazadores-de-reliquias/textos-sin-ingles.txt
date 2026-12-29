@@ -7,6 +7,7 @@ las canciones
 los cielos
 ya se puede tocar
 todavía no se puede tocar
+su partida no abre
 misión nueva
 {1} s de pelea, {2} con {3} y {4} con {5}, {6} fuertes, {7} esquivas, {8} pociones
 sin consejo
@@ -61,4 +62,6 @@ de nivel {1} o más
 Español
 Este servidor todavía tiene la versión anterior del juego. Tu partida está a salvo: vuelve a entrar para ir a uno nuevo.\n\nThis server still runs the previous version of the game. Your progress is safe: join again to get a new one.
 No pudimos abrir tu partida guardada. Está a salvo: espera unos 5 minutos y vuelve a entrar.\n\nWe couldn't open your saved game. It's safe: wait about 5 minutes and join again.
+Roblox está tardando en guardar lo último que jugaste, y seguimos intentando. Espera unos 5 minutos y vuelve a entrar.\n\nRoblox is taking a while to save your latest progress, and we're still trying. Wait about 5 minutes and join again.
+Tu partida se abrió en otro servidor. Vuelve a entrar para seguir donde ibas.\n\nYour save was opened in another server. Join again to continue where you left off.
 Rival de prueba
