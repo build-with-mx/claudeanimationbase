@@ -206,7 +206,10 @@ Pixel.usa = {
 type Paso = (number, { BasePart }, { CFrame }) -> boolean
 local vivos: { Paso } = {}
 function Pixel.animar(paso: Paso)
-	table.insert(vivos, paso)
+	local r = Dibujo.suRitmo() -- lo de un jefe enojado corre al paso de su muñeco
+	table.insert(vivos, if r == 1 then paso else function(dt: number, partes: { BasePart }, cfs: { CFrame }): boolean
+		return Dibujo.aRitmo(r, paso, dt * r, partes, cfs)
+	end)
 end
 local sigue = false
 local function dar(paso: Paso, dt: number, partes: { BasePart }, cfs: { CFrame })
@@ -611,7 +614,7 @@ function Pixel.cuadros(centro: Vector3, tam: number, colores: Colores, dura: num
 	sombra(centro, tam * 1.15, dura)
 	Vfx.piso(que, centro, r * 0.25, r, dura * 1.1, colores[3], { entra = dura * 0.55, brillo = 1.9, suma = 0.6, alfa = { 0, 0, 0.2, 0.55, 1 }, alto = PISO + 0.1 })
 	if tam > 12 and Dibujo.cupo(10) > 5 then -- la segunda viene detrás, más honda
-		task.delay(dura * 0.16, function()
+		Dibujo.espera(dura * 0.16, function()
 			Vfx.piso(que, centro, r * 0.12, r * 0.7, dura * 0.95, colores[4], { entra = dura * 0.6, brillo = 1.8, suma = 0.6, alfa = { 0, 0.05, 0.3, 1 }, alto = PISO + 0.16, giro = if cuadrado then math.pi / 4 else 0 })
 		end)
 	end
@@ -1450,7 +1453,7 @@ local function tajada(d: Barrido, colores: Colores)
 	local n = Dibujo.cupo(math.ceil(d.angulo / 24))
 	for i = 1, n do
 		local f = (i - 0.5) / n
-		task.delay(d.dura * f, function()
+		Dibujo.espera(d.dura * f, function()
 			local radio = azar:NextNumber(0.62, 0.96) * d.r1
 			local hacia = base * A(0, math.rad(desde + (hasta - desde) * f), 0)
 			local pie = (hacia * CFrame.new(0, 0.4, -radio)).Position
@@ -1467,7 +1470,7 @@ function Pixel.barrido(d: Barrido)
 	local colores = Pixel.tono(d.tono)
 	if d.dura < 0.7 then
 		if d.aviso > 0 then
-			task.delay(d.aviso, function()
+			Dibujo.espera(d.aviso, function()
 				tajada(d, colores)
 			end)
 		else
@@ -1692,7 +1695,7 @@ end
 local CAIDA = 0.5
 function Pixel.caer(pos: Vector3, medio: number, dura: number, tono: unknown)
 	local colores = Pixel.tono(tono)
-	task.delay(math.max(0, dura - CAIDA), function()
+	Dibujo.espera(math.max(0, dura - CAIDA), function()
 		local lado = medio * 1.2
 		local luz = luzDe(colores)
 		local suyo = luz.cae -- un carbón con sus llamas hacia arriba, en vez del bloque
@@ -1705,7 +1708,7 @@ function Pixel.caer(pos: Vector3, medio: number, dura: number, tono: unknown)
 		capa(a, b, "FxCintaEnergia", lado * 1.1, lado * 0.2, colores[2], colores[3], 2.6, 0.95, { largo = 30, corre = 4, cara = true, z = 0.3 })
 		capa(a, b, "FxCintaHaz", lado * 0.5, 0.2, colores[1], colores[2], 3, 1, { largo = 24, corre = 5, cara = true, z = 0.6 })
 		local halo = Vfx.motas("FxHalo", LEJOS, { cada = 16, dura = CAIDA, color = colores[3], tam = { lado * 1.8, lado * 2.3 }, vida = { 0.14 }, alfa = { 0.3, 0.8 }, pega = true, brillo = 1.6, suma = 1 })
-		local fuego = Vfx.motas("FxLlamarada", LEJOS, { cada = 34, dura = CAIDA, color = colores[3], color2 = colores[1], area = Vector3.one * lado * 0.7, tam = { lado * 0.6, lado, lado * 0.8 }, vida = { 0.25, 0.5 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, brillo = 2.2, suma = 0.7 })
+		local fuego = Vfx.motas("FxLlamarada", LEJOS, { cada = 24, dura = CAIDA, color = colores[3], color2 = colores[1], area = Vector3.one * lado * 0.7, tam = { lado * 0.6, lado, lado * 0.8 }, vida = { 0.25, 0.5 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, brillo = 2.2, suma = 0.7 })
 		local eje = azar:NextUnitVector()
 		local t = 0
 		Pixel.animar(function(dt, partes, cfs)

@@ -21,7 +21,7 @@ local suyo: Suyo = { de = nil, pelea = -1, frente = Vector3.new(0, 0, 1), pegado
 
 local GIRA, GIRA_FURIA = 90, 110 -- grados por segundo: el torso, sobre el engrane de su cintura (las patas llegan después)
 local CERCA, HARTO, DE_NUEVO = 15, 1.6, 7 -- a menos de esto estás pegado; tantos segundos lo aguanta, y no castiga dos veces seguidas
-local ONDA, OTRA_ONDA = 1.1, 0.65 -- lo que pega la onda que levantan sus golpes contra el piso (se salta); enojado, detrás viene otra
+local ONDA, OTRA_ONDA = 0.8, 0.7 -- lo que pega la onda que levantan sus golpes contra el piso (se salta); enojado, detrás viene otra: dos saltos, o uno doble
 
 local function derecha(dir: Vector3): Vector3
 	return Vector3.new(-dir.Z, 0, dir.X)
@@ -56,7 +56,7 @@ local function de(m: Enemigo): Suyo
 			if suyo ~= s then
 				return false
 			end
-			if os.clock() < m.ocupado or os.clock() < m.entidad.aturdido then
+			if Tacticas.ahora(m) < m.ocupado or os.clock() < m.entidad.aturdido then
 				s.frente = m.mira -- a media acción manda la acción
 			else
 				local _, pos = Tacticas.buscar(m)
@@ -74,7 +74,7 @@ local function de(m: Enemigo): Suyo
 				s.pegado = math.max(0, s.pegado - dt * 2)
 			end
 			return true
-		end)
+		end, true)
 	end
 	return suyo
 end
@@ -106,15 +106,10 @@ local function onda(m: Enemigo, centro: Vector3, desde: number, hasta: number, v
 		end)
 	end
 end
--- Lo que tarda cada quien en ver las cosas (ver Tacticas).
-local function tarda(b: Combate.Entidad): number
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
-end
 
--- ===== Puño de pistón ===== : su firma. Echa el brazo atrás, apunta 0.4 s y ahí se fija: una franja de 7 hasta el blanco y un
+-- ===== Puño de pistón ===== : su firma. Echa el brazo atrás, apunta 0.3 s y ahí se fija: una franja de 7 hasta el blanco y un
 -- cuadro de 14 donde revienta. Se queda clavado con las rejas abiertas, y al recogerlo regresa por la misma franja empujando.
-local CARGA, FIJA = 1.1, 0.4
+local CARGA, FIJA = 1.1, 0.3
 local CLAVADO, PRISA = 1.6, 0.6 -- lo que se queda clavado; con prisa (el primero de dos) casi nada
 local RECOGE = 0.7 -- aviso del regreso
 local LARGO_PUNO, CORTO_PUNO = 40, 13
@@ -164,8 +159,8 @@ local function unPuno(m: Enemigo, pos: Vector3, quien: Player?, clavado: number,
 		local largo = (blanco - hombro).Magnitude
 		local una = {}
 		franja.pos, franja.dir, franja.largo, franja.ancho = hombro + tiro * 3, tiro, math.max(2, largo - 10), 7
-		zonaAvisada(m, franja, CARGA - FIJA, m.info.dano * 1.5, "empujar", { una = una, direccion = derecha(tiro) })
-		zonaAvisada(m, { tipo = "cuadro", pos = blanco, dir = tiro, medio = 7, orden = "fuera" }, CARGA - FIJA, m.info.dano * 1.5, "empujar", { una = una })
+		zonaAvisada(m, franja, CARGA - FIJA, m.info.dano * 1.6, "empujar", { una = una, direccion = derecha(tiro) })
+		zonaAvisada(m, { tipo = "cuadro", pos = blanco, dir = tiro, medio = 7, orden = "fuera" }, CARGA - FIJA, m.info.dano * 1.6, "empujar", { una = una })
 		luego(m, CARGA - FIJA, function()
 			if ultimo then
 				Tacticas.abrir(m, clavado)
@@ -214,7 +209,7 @@ local function tanda(m: Enemigo, desde: Vector3, dir: Vector3, rumbos: { number 
 		local largo = math.max(4, libre(m, desde + d * SALE, d, 110) - 1.5)
 		carriles[i] = { d, largo }
 		mayor = math.max(mayor, largo)
-		Combate.efecto("zona", desde, { forma = { tipo = "carril", pos = desde + d * SALE, dir = d, largo = largo, ancho = CARRIL, orden = "dentro" }, dur = aviso, tono = "BRASA" })
+		Tacticas.efecto(m, "zona", desde, { forma = { tipo = "carril", pos = desde + d * SALE, dir = d, largo = largo, ancho = CARRIL, orden = "dentro" }, dur = aviso, tono = "BRASA" })
 	end
 	anunciar(m, "engranes", aviso, { carriles = carriles, vel = RUEDA, sale = SALE })
 	local t = -aviso
@@ -225,7 +220,7 @@ local function tanda(m: Enemigo, desde: Vector3, dir: Vector3, rumbos: { number 
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
 			if p and p.Y - m.pos.Y < 12 then
 				local q = plano(p) - desde
-				local va = RUEDA * (t - tarda(b)) -- por dónde van en su pantalla
+				local va = RUEDA * (t - Tacticas.tarda(m, b)) -- por dónde van en su pantalla
 				for _, c in carriles do
 					local d: Vector3, largo: number = c[1], c[2]
 					local a, l = q:Dot(d) - SALE, q:Dot(derecha(d))
@@ -288,14 +283,14 @@ local function barrida(m: Enemigo, dir: Vector3, aviso: number, barre: number)
 	s.sentido = -s.sentido
 	local sentido = s.sentido
 	anunciar(m, "ojo", aviso, { dura = barre, arco = ARCO, r0 = R0, r1 = R1, sentido = sentido, dir = dir })
-	Combate.efecto("zona", centro, { forma = { tipo = "abanico", pos = centro, dir = dir, r0 = R0, r1 = R1, angulo = ARCO, orden = if sentido > 0 then "izquierda" else "derecha" }, dur = aviso })
+	Tacticas.efecto(m, "zona", centro, { forma = { tipo = "abanico", pos = centro, dir = dir, r0 = R0, r1 = R1, angulo = ARCO, orden = if sentido > 0 then "izquierda" else "derecha" }, dur = aviso })
 	local t = -aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	mientras(m, function(dt)
 		t += dt
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
-			local va = t - tarda(b)
+			local va = t - Tacticas.tarda(m, b)
 			if p and va > 0 and va < barre + dt and p.Y - centro.Y < 4.9 then
 				local q = plano(p - centro)
 				local r = q.Magnitude
@@ -340,7 +335,7 @@ local function azote(m: Enemigo, ahora: number)
 	m.mira = dir
 	anunciar(m, "azote", ALZA)
 	local centro = plano(m.pos)
-	zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 55), r0 = 0, r1 = 18, angulo = 150, orden = "dentro" }, ALZA, m.info.dano * 1.5, "empujar")
+	zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 55), r0 = 0, r1 = 18, angulo = 150, orden = "dentro" }, ALZA, m.info.dano * 1.6, "empujar")
 	-- y el martillazo levanta una onda que corre por el piso: se salta
 	luego(m, ALZA, function()
 		onda(m, centro, 9, 25, 28)
@@ -354,7 +349,7 @@ local function zarpa(m: Enemigo, dir: Vector3): Vector3
 	return plano(m.pos) + dir * 13 - derecha(dir) * 7
 end
 local DE_LADO = math.deg(math.atan2(7, 13)) -- la garra cae a la izquierda de su frente: tuerce de más para que caiga donde estás
-local PERSIGUE = 0.35 -- con la garra en alto todavía voltea hacia ti; luego se fija
+local PERSIGUE = 0.2 -- con la garra en alto todavía voltea hacia ti; luego se fija
 local function garrazo(m: Enemigo, aviso: number)
 	local s = de(m)
 	anunciar(m, "garrazo", aviso, { atorada = ATORADA })
@@ -372,7 +367,7 @@ local function garrazo(m: Enemigo, aviso: number)
 		end
 		local dir = s.frente
 		local cae = zarpa(m, dir)
-		zonaAvisada(m, { tipo = "cuadro", pos = cae, dir = dir, medio = 6.5, orden = "fuera" }, aviso - t, m.info.dano * 1.55, "aturdir")
+		zonaAvisada(m, { tipo = "cuadro", pos = cae, dir = dir, medio = 6.5, orden = "fuera" }, aviso - t, m.info.dano * 1.6, "aturdir")
 		luego(m, aviso - t, function()
 			Tacticas.abrir(m, ATORADA)
 			onda(m, cae, 6.5, 24, 28) -- la onda del zarpazo: se salta
@@ -472,7 +467,7 @@ local function chorros(m: Enemigo)
 	end
 end
 
-local RESPIRO, RESPIRO_FURIA = 0.15, 0.05
+local RESPIRO, RESPIRO_FURIA = 0.3, 0.2
 -- Antes de cada ataque: ¿alguien lleva rato pegado? Entonces le toca el castigo, y la ronda sigue donde iba.
 local function con(ataque: Tacticas.Ataque): Tacticas.Ataque
 	return function(m, pos, ahora, furia)
@@ -500,9 +495,9 @@ local function con(ataque: Tacticas.Ataque): Tacticas.Ataque
 				end)
 			end
 		end
-		-- descansa poco entre un ataque y el siguiente (el reloj común le daría 1.1 s y 0.5 s)
+		-- descansa poco entre un ataque y el siguiente (menos que los demás)
 		luego(m, m.ocupado - ahora, function()
-			m.listo = math.min(m.listo, math.max(m.ocupado, os.clock()) + (if furia then RESPIRO_FURIA else RESPIRO))
+			m.listo = math.min(m.listo, math.max(m.ocupado, Tacticas.ahora(m)) + (if furia then RESPIRO_FURIA else RESPIRO))
 		end)
 	end
 end
@@ -535,7 +530,7 @@ local Plan: Tacticas.Plan = {
 		s.pegado, s.estrena = 0, false
 		anunciar(m, "fase", CERRADURA, { sigue = CAMBIO - CERRADURA })
 		m.ocupado = ahora + CAMBIO + 0.3
-		m.entidad.invulnerable = ahora + CAMBIO - 0.2
+		Tacticas.intocable(m, CAMBIO - 0.2)
 		luego(m, 1, function()
 			m.raiz:SetAttribute("Fase", 2)
 		end)

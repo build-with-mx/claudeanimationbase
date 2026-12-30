@@ -125,7 +125,7 @@ function Estampas.de(familia: string, trato: Trato, otro: boolean?, mezcla: bool
 		local costado = if va.Magnitude > 0.1 then V(-va.Z, 0, va.X).Unit else V(1, 0, 0)
 		for i = 1, n do
 			local f, x = i / (n + 1), E.toca(i)
-			task.delay(f * t, function()
+			Dibujo.espera(f * t, function()
 				local s = Vfx.suelo(a + va * f + costado * (if i % 2 == 0 then 1.6 else -1.6))
 				Vfx.dibujo(x.nombre("Brota"), s + ARRIBA * 0.3, alto * (0.55 + 0.45 * f), 0.75, { pie = true, cabe = 0.3, espejo = i % 2 == 0, brillo = x.brillo })
 				Vfx.piso(x.nombre("Huella"), s, 2, 4.2, 1.6, BLANCO, { entra = 0.1, brillo = x.brillo, suma = 0, alfa = { 0, 0, 0, 0.3, 1 }, giro = i * 1.3, alto = 0.3, cede = cede })
@@ -145,7 +145,7 @@ function Estampas.de(familia: string, trato: Trato, otro: boolean?, mezcla: bool
 		local costado = V(-dir.Z, 0, dir.X)
 		for i = 1, n do
 			local f = (i - 0.35) / n
-			task.delay(f * t, function()
+			Dibujo.espera(f * t, function()
 				for lado = -1, 1, 2 do
 					local s = Vfx.suelo(a + dir * (largo * f) + costado * lado * (10 + 7 * f + azar:NextNumber(-1, 1)))
 					E.toca(if lado < 0 then i else i + 1).brote(s, alto * (0.6 + 0.4 * f) * azar:NextNumber(0.9, 1.1), dura - f * t * 0.5, 0.4)
@@ -158,7 +158,7 @@ function Estampas.de(familia: string, trato: Trato, otro: boolean?, mezcla: bool
 		local base = math.atan2(dir.Z, dir.X)
 		for i = 1, n do
 			local k = (i - (n + 1) / 2) / ((n + 1) / 2)
-			task.delay(math.abs(k) * (tarda or 0.35), function()
+			Dibujo.espera(math.abs(k) * (tarda or 0.35), function()
 				local a = base + k * 1.75
 				E.toca(i).brote(s + V(math.cos(a), 0, math.sin(a)) * radio, alto * (1 - math.abs(k) * 0.4) * azar:NextNumber(0.88, 1.12), t, 0.7)
 			end)

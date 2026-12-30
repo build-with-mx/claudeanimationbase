@@ -277,7 +277,10 @@ export type InfoEnemigo = {
 	lanza: string?, -- con qué le tira a quien se le trepa (tono de client/Pixel); si no, una piedra
 	-- mira: hacia dónde queda su entrada · cubre: lo que dice su barra cuando no le entra nada · lema: lo que dice su letrero al entrar
 	-- cerca: a qué distancia deja de acercarse (12) · prisa: cuántas veces más rápido camina enfurecido · casa: dónde espera, si no es en medio
-	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, casa: Vector3?, lema: string, cortina: Cortina }?,
+	-- ritmo: qué tan aprisa corre su reloj, tranquilo y enojado, si no es el de todos (Config.Jefe.Ritmo) · descanso: cuánto para entre ataques, igual
+	-- acosa: lo que le revienta a quien pelea de lejos (server/Tacticas): cada cuántos segundos, tranquilo y enojado (sin número, no lo hace), cuántas
+	-- veces su daño, de qué color y si cae del cielo
+	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, casa: Vector3?, lema: string, cortina: Cortina, ritmo: { Calma: number, Furia: number }?, descanso: { Calma: number, Furia: number, Final: number }?, acosa: { calma: number?, furia: number?, veces: number, tono: string, enojado: string?, cae: boolean? }? }?,
 	color: Color3?, -- de qué color se ve lo suyo, si no es el de su elemento
 }
 Config.Enemigos = {
@@ -335,6 +338,7 @@ Config.Enemigos = {
 		nombre = "Guardián de Piedra", vida = 1700, dano = 18, velocidad = 11, alerta = 85, correa = 110,
 		alcance = 16, espera = 2.2, radio = 8, altura = 24, exp = 350, monedas = 200, reaparece = 120, elemento = "Runas",
 		jefe = { zona = Config.Templo, mira = Vector3.new(0, 0, 1), tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2, lema = "Nadie ha cruzado su templo",
+			ritmo = { Calma = 1, Furia = 1.1 }, descanso = { Calma = 1.1, Furia = 0.5, Final = 0.3 }, acosa = { furia = 3.6, veces = 0.9, tono = "NUCLEO", cae = true },
 			cortina = { en = Vector3.new(0, 0, -480.2), adentro = Vector3.new(0, 0, -1), ancho = 26, alto = 27, tarda = 0, tono = "ORO", furia = "BRASA", sello = "FxSelloRunas" },
 		},
 	},
@@ -342,6 +346,7 @@ Config.Enemigos = {
 		nombre = "Alba, la Espada Viviente", vida = 2500, dano = 21, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 20, espera = 2.1, radio = 5, altura = 25, exp = 520, monedas = 290, reaparece = 135, elemento = "Alba",
 		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado: ¡no le pegues!", lema = "Una espada sin dueño",
+			ritmo = { Calma = 1.05, Furia = 1.15 }, acosa = { calma = 4, furia = 3, veces = 1.4, tono = "ALBA" },
 			cortina = { en = Vector3.new(-1940.8, 0, -560), adentro = Vector3.new(-1, 0, 0), ancho = 19, alto = 23, tarda = 1.2, tono = "ALBA", furia = "ORO", sello = "FxSelloAlba" },
 		},
 	},
@@ -349,6 +354,7 @@ Config.Enemigos = {
 		nombre = "Faraón Maldito", vida = 3400, dano = 26, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4, lema = "Mil años sin dormir",
+			ritmo = { Calma = 1.05, Furia = 1.15 }, acosa = { calma = 5, furia = 3.6, veces = 1, tono = "VENENO" },
 			cortina = { en = Vector3.new(-225.8, 0, -260), adentro = Vector3.new(-1, 0, 0), ancho = 24.6, alto = 20, tarda = 0, tono = "VENENO", furia = "VENENO", sello = "FxSelloMaldicion" },
 		},
 	},
@@ -356,6 +362,7 @@ Config.Enemigos = {
 		nombre = "Autómata en Ruinas", vida = 5500, dano = 36, velocidad = 8, alerta = 85, correa = 110,
 		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
 		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5, lema = "Aún cumple su última orden",
+			ritmo = { Calma = 1.05, Furia = 1.15 }, acosa = { calma = 3.4, furia = 2.6, veces = 0.9, tono = "ORO" },
 			cortina = { en = Vector3.new(1950, 0, -560), adentro = Vector3.new(1, 0, 0), ancho = 24, alto = 24, radio = 12.6, tarda = 1.2, tono = "CELESTE", furia = "BRASA", sello = "FxSelloEngrane" },
 		},
 	},
@@ -363,18 +370,20 @@ Config.Enemigos = {
 		nombre = "Señor de la Guerra", vida = 7200, dano = 43, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6, lema = "El último de su ejército",
+			ritmo = { Calma = 1.2, Furia = 1.3 }, acosa = { calma = 1.8, furia = 1.3, veces = 1.1, tono = "BRASA", enojado = "ESPECTRO" },
 			cortina = { en = Vector3.new(226.1, 0, -260), adentro = Vector3.new(1, 0, 0), ancho = 38.6, alto = 34, tarda = 0, tono = "SANGRE", furia = "ESPECTRO", sello = "FxSelloGuerra" },
 		},
 	},
 	JefeFenix = {
-		nombre = "Fénix de Ceniza", vida = 9300, dano = 53, velocidad = 16, alerta = 85, correa = 110,
+		nombre = "Fénix de Ceniza", vida = 9700, dano = 57, velocidad = 16, alerta = 85, correa = 110,
 		alcance = 24, espera = 1.8, radio = 6, altura = 24.3, exp = 2150, monedas = 1100, reaparece = 195, elemento = "Fuego",
 		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7, lema = "Morir es sólo el principio",
+			acosa = { calma = 3, veces = 0.8, tono = "LUMBRE", cae = true }, -- renacido, su cráter escupe brasas él solo
 			cortina = { en = Vector3.new(2060, 0, 560), adentro = Vector3.new(-1, 0, 0), ancho = 16, alto = 24, radio = 8.4, tarda = 1.2, tono = "LUMBRE", furia = "CELESTE", sello = "FxSelloFenix" },
 		},
 	},
 	JefeLeviatan = { -- su altura es la de sus aletas; mira desde 26
-		nombre = "Leviatán del Abismo", vida = 15000, dano = 86, velocidad = 9, alerta = 85, correa = 110,
+		nombre = "Leviatán del Abismo", vida = 15000, dano = 80, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.7, radio = 7, altura = 38.8, exp = 3000, monedas = 1500, reaparece = 210, elemento = "Hielo",
 		jefe = { zona = Config.Abismo, mira = Vector3.new(-1, 0, 0), tabla = "JefeLeviatan", poder = "Hielo", icono = "🌊", nivel = 30, mision = "leviatan", esencias = 8, lema = "Lo que el mar escondió",
 			cortina = { en = Vector3.new(-2066, 0, 560), adentro = Vector3.new(1, 0, 0), ancho = 16, alto = 26, radio = 8.4, tarda = 1.2, tono = "MAREA", furia = "ABISMO", sello = "FxSelloAbismo" },
@@ -384,13 +393,15 @@ Config.Enemigos = {
 		nombre = "Dragón de Jade", vida = 25000, dano = 100, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 30, espera = 1.6, radio = 8, altura = 39.6, exp = 4200, monedas = 2000, reaparece = 225, elemento = "Dragon",
 		jefe = { zona = Config.Cima, mira = Vector3.new(0, 0, 1), tabla = "JefeDragon", poder = "Lanza", icono = "🐉", nivel = 36, mision = "dragon", esencias = 9, cerca = 19, prisa = 1.3, lema = "Tú lo despertaste",
+			ritmo = { Calma = 1.12, Furia = 1.22 },
 			cortina = { en = Vector3.new(2000, 0, -1620.4), adentro = Vector3.new(0, 0, -1), ancho = 28, alto = 26, tarda = 1.2, tono = "JADE", furia = "DRAGON", sello = "FxSelloDragon" },
 		},
 	},
 	JefeDios = { -- flota sentado: su altura es la de su disco
-		nombre = "El Dios Olvidado", vida = 34000, dano = 125, velocidad = 9, alerta = 85, correa = 110,
+		nombre = "El Dios Olvidado", vida = 35000, dano = 115, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.6, radio = 8.5, altura = 30.2, exp = 6000, monedas = 2800, reaparece = 240, elemento = "Cosmos", color = Color3.fromRGB(255, 214, 110),
 		jefe = { zona = Config.Atrio, mira = Vector3.new(0, 0, 1), tabla = "JefeDios", poder = "Espada", icono = "🌞", nivel = 45, mision = "dios", esencias = 12, cerca = 20, prisa = 1.3, casa = Vector3.new(-2000, 0, -1746), cubre = "El último recuerdo: ¡aguanta!", lema = "Nadie recuerda su nombre",
+			ritmo = { Calma = 1.12, Furia = 1.25 },
 			cortina = { en = Vector3.new(-2000, 0, -1625.5), adentro = Vector3.new(0, 0, -1), ancho = 14, alto = 18, tarda = 1.2, tono = "DIVINO", furia = "ECLIPSE", sello = "FxSelloSol" },
 		},
 	},
@@ -483,7 +494,37 @@ Config.Jefe = {
 	Abierto = 1.5, -- cuánto más se le pega mientras tiene la guardia abierta: cansado, atorado o con la armadura rota
 	EsenciasDelMejor = 1, -- de más para el mejor de la ronda
 	NivelDeMas = 15, -- quien le lleva más niveles que esto al jefe no pasa de ×1 ni es «el mejor de la ronda»
+	Crece = { Vida = 0.8, Dano = 0.7, MasVida = 0.003, MasDano = 0.005 }, -- contra quien le lleva nivel, qué tanto de lo que esa persona ganó gana también él, y cuánto más por cada nivel que le lleve (ver Config.crece)
+	PremioCrece = true, -- …y paga de más lo mismo que aguanta de más
+	Ritmo = { Calma = 1.1, Furia = 1.2 }, -- a qué ritmo corre su reloj (ver Tacticas.ahora), si en su ficha no dice otro
+	Apura = { Niveles = 25, Calma = 1.15, Furia = 1.25 }, -- si a todos los que están adentro les sobran tantos niveles, el que iba más tranquilo corre a este paso (con menos, a medio camino)
+	Descanso = { Calma = 0.8, Furia = 0.3, Final = 0.05 }, -- segundos entre un ataque y el que sigue: tranquilo, enojado y acorralado
+	Acorralado = 0.25, -- con menos de esta parte de su vida ya casi no para
+	Lejos = 20, -- a cuántos studs de su cuerpo ya se pelea «de lejos» (ver Tacticas.acosa)
 }
+-- Un jefe mide a cada quien por separado. A quien llega con más nivel del que pide le aguanta más y le pega más fuerte, como si el jefe también
+-- hubiera subido, pero menos que esa persona: ser más fuerte siempre conviene. A quien pelea a su lado con menos nivel no le cambia nada.
+-- Contesta cuántas veces más vale eso suyo (`campo`) contra alguien de ese nivel; 1 = lo de siempre.
+export type Campo = "vida" | "dano" | "exp" | "monedas"
+-- Cuánta vida tiene y cuántas veces pega lo de un principiante alguien de ese nivel, con el equipo, las runas y la categoría que suele traer.
+local function suVida(nivel: number): number
+	return 85 + 8.9 * nivel
+end
+local function suGolpe(nivel: number): number
+	return 0.75 + 0.066 * nivel + 0.0006 * nivel * nivel
+end
+function Config.crece(jefe: string, nivel: number, campo: Campo): number
+	local info = Config.Enemigos[jefe]
+	local suyo = if info and info.jefe then info.jefe.nivel else nil
+	if not suyo or nivel <= suyo then
+		return 1
+	end
+	local c, lleva = Config.Jefe.Crece, nivel - suyo
+	if campo == "dano" then
+		return (suVida(nivel) / suVida(suyo)) ^ math.min(1, c.Dano + lleva * c.MasDano)
+	end
+	return (suGolpe(nivel) / suGolpe(suyo)) ^ math.min(1, c.Vida + lleva * c.MasVida)
+end
 
 -- Runas de jefe (cuáles hay y qué dan: Runas.luau).
 Config.RanurasRuna = { 1, 15, 30 } -- nivel al que se abre cada lugar para llevar una
@@ -496,15 +537,16 @@ Config.Renacer = { Espera = 300, Invulnerable = 2.5 } -- la runa de Ceniza
 Config.Lava = { Dano = 12, Parte = 0.06, Altura = 4.6, Hondo = 2.7 }
 
 -- `reliquia`: cada cuántas veces (en %) trae una. Si no trae, deja el doble de monedas y la probabilidad del siguiente sube `SubeCofre`, hasta que
--- salga una y vuelva a empezar (la misma regla que el poder de un jefe). Con eso, de cada 100 traen: unos 22 comunes, 41 raros y 76 infernales.
+-- salga una y vuelva a empezar (la misma regla que el poder de un jefe). Con eso, de cada 100 traen: unos 9 comunes, 13 raros y 27 infernales.
+-- `espera`: segundos en volver a llenarse. `objeto`: cada cuántas veces (en %) trae además una poción o algo así.
 Config.Cofres = {
-	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10, reliquia = 10 },
-	Raro = { nombre = "Cofre raro", espera = 480, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30, reliquia = 35 },
-	Infernal = { nombre = "Cofre infernal", espera = 900, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 75 },
-	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0, reliquia = 100 },
-} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number } }
-Config.SubeCofre = 5
-Config.PrimerCofre = 18 -- quien empieza llega como si ya llevara tantos cofres vacíos: el primero que abre en su vida trae reliquia segura
+	Comun = { nombre = "Cofre común", espera = 600, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10, reliquia = 2, objeto = 35 },
+	Raro = { nombre = "Cofre raro", espera = 1800, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30, reliquia = 8, objeto = 60 },
+	Infernal = { nombre = "Cofre infernal", espera = 3600, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 25, objeto = 100 },
+	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0, reliquia = 100, objeto = 100 },
+} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number, objeto: number } }
+Config.SubeCofre = 1
+Config.PrimerCofre = 98 -- quien empieza llega como si ya llevara tantos cofres vacíos: el primero que abre en su vida trae reliquia segura
 
 export type Evolucion = { nivel: number, esencias: number, monedas: number }
 -- Nivel de cada arma y cada poder: sube SÓLO al usarlo (nada de monedas ni por llevarlo puesto).
@@ -722,7 +764,7 @@ Config.TopeObjetos = 20 -- de cada uno
 Config.EsperaObjeto = 6 -- segundos entre un objeto y otro
 Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
-Config.Tienda = { CofreComun = 1000, ReiniciarPorNivel = 100 }
+Config.Tienda = { CofreComun = 2500, ReiniciarPorNivel = 100 }
 -- Repartir otra vez tus puntos de atributo: más caro mientras más has crecido, y al alcance de quien va empezando y se equivocó.
 function Config.precioReinicio(nivel: number): number
 	return Config.Tienda.ReiniciarPorNivel * nivel
@@ -731,7 +773,7 @@ end
 -- El viejo cazador, en la plaza del refugio: da las misiones, entrega sus premios y, desde que vences al primer jefe, encargos (ver Trabajos).
 Config.Cazador = { Vecino = "Cazador", Alcance = 20 } -- quién es en Aldea.Vecinos; desde qué tan lejos se le cobra
 -- Con quién se abren y en qué misión; cada cuántos regala un cofre, y de cuáles.
-Config.Encargos = { Abre = "JefePiedra", Mision = "jefe", Sellos = 5, Cofre = "Raro" }
+Config.Encargos = { Abre = "JefePiedra", Mision = "jefe", Sellos = 10, Cofre = "Raro" }
 
 export type Mision = {
 	id: string, nombre: string, texto: string, icono: string,

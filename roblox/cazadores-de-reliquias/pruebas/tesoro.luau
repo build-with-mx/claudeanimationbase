@@ -34,8 +34,8 @@ if M.datos.parte == "cuentas" then
 		and Botin.trae("Raro", Config.PrimerCofre, 1) == 100 and Botin.trae("Infernal", Config.PrimerCofre, 1) == 100, p.secos)
 	revisar("…y no está regalado de más: con uno menos ya no sería seguro el común", Botin.trae("Comun", Config.PrimerCofre - 1, 1) < 100)
 	local raras = {}
-	for _, x in { { nil, 0 }, { 7, 7 }, { -3, 0 }, { 1e9, 100 }, { 2.7, 2 }, { "nueve", 0 }, { true, 0 }, { {}, 0 } } do
-		local q = Datos.normalizar({ version = 8, nivel = 6, reliquias = { Espada = 2, Fuego = 1, Lanza = 1 }, secos = x[1] })
+	for _, x in { { nil, 0 }, { 7, 7 }, { -3, 0 }, { 1e9, 100 }, { 2.7, 2 }, { "nueve", 0 }, { true, 0 }, { {}, 0 }, { 7, 35, 8 }, { 18, Config.PrimerCofre, 8 }, { 40, Config.PrimerCofre, 8 }, { 0, 0, 8 }, { "nueve", 0, 8 } } do
+		local q = Datos.normalizar({ version = x[3] or 9, nivel = 6, reliquias = { Espada = 2, Fuego = 1, Lanza = 1 }, secos = x[1] })
 		if q.secos ~= x[2] then table.insert(raras, `{tostring(x[1])} → {tostring(q.secos)}`) end
 	end
 	revisar("Una partida vieja, o con basura, empieza la cuenta bien", #raras == 0, table.concat(raras, "; "))
@@ -96,7 +96,7 @@ if M.datos.parte == "cuentas" then
 		end
 		-- lo que debe salir a la larga con esa base y esa racha
 		local largo, sigue = 0, 1
-		for s = 0, 100 do
+		for s = 0, 200 do
 			largo += sigue
 			sigue *= 1 - Botin.trae(tipo, s, 1) / 100
 		end
@@ -195,10 +195,10 @@ if M.datos.parte == "mapa" then
 		if not dice(pag, quiere) then table.insert(faltan, `{tipo} {quiere}`) end
 	end
 	revisar("La hoja de cofres dice tu probabilidad de hoy en cada uno", #faltan == 0, table.concat(faltan, ", "))
-	p.secos = 18
+	p.secos = Config.PrimerCofre
 	servidor(function() J.publicar(e) end)
 	M.avanzar(0.6)
-	revisar("…y si cambia con la hoja abierta, se repinta", dice(pag, "SEGURA") ~= nil and dice(pag, "25%") == nil)
+	revisar("…y si cambia con la hoja abierta, se repinta", dice(pag, "SEGURA") ~= nil and dice(pag, "11%") == nil)
 	M.tocarNombre(a, "Cerrar") M.avanzar(0.5)
 	local D
 	M.lanzarEn(a, function() D = M.modulo("Players/Ana/PlayerScripts/Menu/Datos") end)

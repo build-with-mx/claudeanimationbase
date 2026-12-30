@@ -43,8 +43,8 @@ local function tapa(m: Enemigo, dir: Vector3): (Vector3) -> boolean
 	end
 end
 -- Enciende el pedestal del jefe al que recuerda.
-local function recuerda(jefe: string, dura: number)
-	Combate.efecto("sello", CENTRO, { jefe = jefe, dura = dura })
+local function recuerda(m: Enemigo, jefe: string, dura: number)
+	Tacticas.efecto(m, "sello", CENTRO, { jefe = jefe, dura = dura })
 end
 local function objetivo(m: Enemigo, pos: Vector3): Vector3 -- dónde está ahora a quien persigue
 	local _, p = Tacticas.buscar(m)
@@ -147,7 +147,7 @@ local function tanda(m: Enemigo, pos: Vector3, color: string, equis: boolean)
 	end)
 end
 local function bloques(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefePiedra", CAEN + 1)
+	recuerda(m, "JefePiedra", CAEN + 1)
 	m.mira = hacia(m, pos)
 	anunciar(m, "bloques", CAEN, { eco = if furia then ECO else nil })
 	tanda(m, pos, LUZ, true)
@@ -165,7 +165,7 @@ local PREPARA, VUELTA, GIRA, LARGA, LATE, RENDIDO = 1.4, 22, 5, 68, 1.5, 3
 local PARA, REGRESA, DE_VUELTA = 0.6, 3, 30
 local function rueda(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
 	local dura = GIRA + (if furia then PARA + REGRESA else 0)
-	recuerda("JefeAutomata", PREPARA + dura)
+	recuerda(m, "JefeAutomata", PREPARA + dura)
 	Tacticas.irA(m, CENTRO, 1.1)
 	local va = objetivo(m, pos) - CENTRO
 	local lado, sentido = volado(), volado()
@@ -205,7 +205,7 @@ local function corte(m: Enemigo, centro: Vector3, dir: Vector3, color: string)
 	end
 end
 local function filo(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefeAlba", CORTA + SIGUE * 2)
+	recuerda(m, "JefeAlba", CORTA + SIGUE * 2)
 	local dir = hacia(m, pos)
 	m.mira = dir
 	anunciar(m, "filo", CORTA, { sigue = SIGUE, cortes = if furia then 3 else 2 })
@@ -236,7 +236,7 @@ local function blanco(m: Enemigo, nombre: string, lugar: Vector3, radio: number,
 	local jefe = m.info.jefe
 	local vive = { si = true }
 	local e = Combate.nueva({
-		nombre = nombre, jugador = nil, radio = radio, pesado = true, arena = if jefe then jefe.zona else nil,
+		nombre = nombre, jugador = nil, radio = radio, pesado = true, jefe = m.tipo, arena = if jefe then jefe.zona else nil,
 		posicion = function()
 			return if vive.si and m.vivo then V(lugar.X, m.casa.Y + 3.5, lugar.Z) else nil
 		end,
@@ -263,7 +263,7 @@ local function aplasta(m: Enemigo, fijo: Vector3, dir: Vector3, color: string)
 	})
 end
 local function palmada(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefeGuerra", JUNTA + CLAVA + PEGADAS)
+	recuerda(m, "JefeGuerra", JUNTA + CLAVA + PEGADAS)
 	m.mira = hacia(m, pos)
 	anunciar(m, "palmada", JUNTA + CLAVA, { mano = "M", sigue = JUNTA, eco = if furia then ECO else nil, pegadas = PEGADAS })
 	Tacticas.voltear(m, JUNTA)
@@ -317,7 +317,7 @@ local function ojos(m: Enemigo, rostro: Vector3, aviso: number)
 	for i = 0, 2 do -- media mirada: no basta con voltearse un instante
 		luego(m, aviso + i * VE / 2, function()
 			for _, b in Tacticas.presentes(m) do
-				luego(m, Tacticas.tarda(b), function()
+				luego(m, Tacticas.tarda(m, b), function()
 					if not vistos[b] and loVe(b, rostro) then
 						vistos[b] = true
 						Combate.golpear(m.entidad, b, m.info.dano * D.mirada, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = "lento", duracion = 2, centro = rostro })
@@ -328,7 +328,7 @@ local function ojos(m: Enemigo, rostro: Vector3, aviso: number)
 	end
 end
 local function mirada(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefeFaraon", ABRE + VE + (if furia then ENTRE_OJOS else 0))
+	recuerda(m, "JefeFaraon", ABRE + VE + (if furia then ENTRE_OJOS else 0))
 	if furia then
 		explicar(m, "espalda", "🎭 ¡Ahora hay otra máscara detrás de ti: voltéate a tiempo!")
 	else
@@ -337,15 +337,15 @@ local function mirada(m: Enemigo, pos: Vector3, _: number, furia: boolean): (num
 	local dir = hacia(m, pos)
 	m.mira = dir
 	local rostro = plano(m.pos) + dir * 13
-	local rostros = { { pos = rostro, dir = dir, aviso = ABRE, tono = LUZ } }
+	local rostros = { { pos = rostro, dir = dir, aviso = ABRE / m.ritmo, tono = LUZ } }
 	ojos(m, rostro, ABRE)
 	if furia then
 		local otro = enPlaza(plano(pos) + dir * 26)
-		table.insert(rostros, { pos = otro, dir = -dir, aviso = ABRE + ENTRE_OJOS, tono = SOMBRA })
+		table.insert(rostros, { pos = otro, dir = -dir, aviso = (ABRE + ENTRE_OJOS) / m.ritmo, tono = SOMBRA })
 		ojos(m, otro, ABRE + ENTRE_OJOS)
 	end
 	anunciar(m, "mirada", ABRE, { ve = VE, otra = if furia then ENTRE_OJOS else nil })
-	Combate.efecto("mirada", rostro, { rostros = rostros, ve = VE })
+	Tacticas.efecto(m, "mirada", rostro, { rostros = rostros, ve = VE })
 	return ABRE + VE + (if furia then ENTRE_OJOS else 0) + 0.3, 0
 end
 
@@ -367,7 +367,7 @@ end
 local function llanto(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
 	local tandas = if furia then 2 else OLAS
 	local dura = LLORA + (tandas - 1) * CADA_OLA * (if furia then 1.5 else 1)
-	recuerda("JefeLeviatan", dura + 1)
+	recuerda(m, "JefeLeviatan", dura + 1)
 	m.mira = hacia(m, pos)
 	local de = V(0, 0, 1) -- la primera sale del trono
 	anunciar(m, "llanto", LLORA, { dura = dura, olas = tandas })
@@ -403,7 +403,7 @@ local function juicio(m: Enemigo, pos: Vector3): (number, number)
 		end)
 		t += aviso
 	end
-	callado = os.clock() + t
+	callado = os.clock() + t / m.ritmo
 	luego(m, t + 0.2, function()
 		anunciar(m, "rendido", CAIDO)
 		Tacticas.abrir(m, CAIDO)
@@ -432,7 +432,7 @@ local function pajaro(m: Enemigo, c: Vector3, dir: Vector3, color: string)
 	end)
 end
 local function constelacion(m: Enemigo, pos: Vector3): (number, number)
-	recuerda("JefeFenix", BAJAN + TRAZA + OTRA)
+	recuerda(m, "JefeFenix", BAJAN + TRAZA + OTRA)
 	local dir = hacia(m, pos)
 	m.mira = dir
 	anunciar(m, "constelacion", BAJAN, { traza = TRAZA, otra = OTRA })
@@ -457,7 +457,7 @@ local function arrancar()
 	end
 end
 local function semilla(m: Enemigo, pos: Vector3): (number, number)
-	recuerda("JefeDragon", SIEMBRA + MADURA)
+	recuerda(m, "JefeDragon", SIEMBRA + MADURA)
 	explicar(m, "semilla", "💎 ¡Rompe el cristal de jade antes de que madure, o él se cura!")
 	arrancar()
 	m.mira = hacia(m, pos)
@@ -572,7 +572,7 @@ local function saetas(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Cortarlo =====
@@ -610,7 +610,7 @@ function tumbar(m: Enemigo, segundos: number, gesto: string)
 	cortar(m)
 	anunciar(m, gesto, segundos)
 	Tacticas.abrir(m, segundos)
-	m.ocupado = os.clock() + segundos + 0.3
+	m.ocupado = Tacticas.ahora(m) + segundos + 0.3
 	m.listo = m.ocupado + 0.3
 end
 
@@ -631,7 +631,7 @@ function ultimo(m: Enemigo)
 	cortar(m)
 	local todos = JUNTAN + #Config.Sellos * CADA_SELLO + 0.5 -- cuándo avisan los ocho juntos
 	local dura = todos + TODOS + 0.2
-	m.ocupado = os.clock() + dura + VACIO + 0.3
+	m.ocupado = Tacticas.ahora(m) + dura + VACIO + 0.3
 	m.listo = m.ocupado + 0.3
 	Tacticas.cerrar(m, dura)
 	anunciar(m, "recuerdo", dura, { junta = JUNTAN, cada = CADA_SELLO, todos = todos + TODOS })
@@ -639,7 +639,7 @@ function ultimo(m: Enemigo)
 	Tacticas.voltear(m, dura)
 	for i, s in Config.Sellos do
 		luego(m, JUNTAN + (i - 1) * CADA_SELLO, function()
-			recuerda(s.jefe, dura - JUNTAN - (i - 1) * CADA_SELLO)
+			recuerda(m, s.jefe, dura - JUNTAN - (i - 1) * CADA_SELLO)
 			local p = Tacticas.alguien(m)
 			if p then
 				dispara(m, i, p, APUNTA, D.sello, nil)
@@ -692,7 +692,7 @@ local Plan: Tacticas.Plan = {
 	},
 	cambio = function(m: Enemigo, ahora: number)
 		limpiar()
-		m.entidad.invulnerable = ahora + CAMBIA
+		Tacticas.intocable(m, CAMBIA)
 		m.ocupado = ahora + CAMBIA + 0.3
 		anunciar(m, "fase", CAMBIA, { cae = CAE_MASCARA, parte = SE_PARTE, oscurece = OSCURECE })
 		Tacticas.irA(m, enPlaza(m.pos, 24), 1)

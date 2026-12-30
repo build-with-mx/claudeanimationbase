@@ -9,7 +9,7 @@ ya se puede tocar
 todavía no se puede tocar
 su partida no abre
 misión nueva
-{1} s de pelea, {2} con {3} y {4} con {5}, {6} fuertes, {7} esquivas, {8} pociones
+{1} s de pelea, {2} con {3} y {4} con {5}, {6} fuertes, {7} esquivas, {8} pociones, {9} barras
 sin consejo
 sin jefe
 llega a {1}

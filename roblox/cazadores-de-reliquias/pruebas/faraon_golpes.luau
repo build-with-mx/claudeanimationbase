@@ -1,6 +1,7 @@
 -- El Faraón Maldito golpe por golpe: cada uno pega cuando se ve, a quien se ve, y se esquiva como dice.
 M.ponerModelos({ JefeFaraon = piezasDe("JefeFaraon") })
 M.iniciar(FUENTES)
+M.sinPrisa()
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Combate = M.modulo("ServerScriptService/Juego/Combate")

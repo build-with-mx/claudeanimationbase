@@ -359,6 +359,31 @@ local function preparar(j, nivel, reliquias, nivelRel, rework)
 	return e
 end
 -- Número de una misión por su nombre.
+-- Cambia números de Config para medirlos antes de escribirlos: --dato config=Jefe.Ritmo.Calma:1.1+Enemigos.JefePiedra.vida:1900
+function M.ajustar()
+	local Config = M.modulo("ReplicatedStorage/Compartido/Config")
+	for donde, n in string.gmatch(M.datos.config or "", "([%w%.]+):([%d%.]+)") do
+		local t, partes = Config, string.split(donde, ".")
+		for i = 1, #partes - 1 do t = t[partes[i]] end
+		assert(type(t[partes[#partes]]) == "number", donde)
+		t[partes[#partes]] = tonumber(n)
+	end
+end
+-- Para mirar los ataques de un jefe uno por uno. `sinAcoso`: no le revienta nada a quien está parado lejos esperando su turno. `sinPrisa`: además
+-- va al paso con que está escrito su guion (que el paso y el acoso de verdad funcionen lo cuida `medida`).
+function M.sinAcoso()
+	for _, info in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do
+		if info.jefe then info.jefe.acosa = nil end
+	end
+end
+function M.sinPrisa()
+	M.sinAcoso()
+	local apura = M.modulo("ReplicatedStorage/Compartido/Config").Jefe.Apura
+	apura.Calma, apura.Furia = 1, 1
+	for _, info in M.modulo("ReplicatedStorage/Compartido/Config").Enemigos do
+		if info.jefe then info.jefe.ritmo = { Calma = 1, Furia = 1 } end
+	end
+end
 local function mision(id)
 	for i, m in M.modulo("ReplicatedStorage/Compartido/Config").Misiones do if m.id == id then return i end end
 	error("No existe la misión " .. id)

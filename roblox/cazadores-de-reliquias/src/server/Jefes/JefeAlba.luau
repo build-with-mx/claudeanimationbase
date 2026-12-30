@@ -5,13 +5,14 @@
 -- A media vida aparece el caballero de luz que la empuña: lo mismo, más rápido, y además el abanico de olas, el Juicio y las Alas.
 local Tacticas = require(script.Parent.Parent.Tacticas)
 local Combate = require(script.Parent.Parent.Combate)
+local Formas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Formas"))
 
 type Enemigo = Tacticas.Enemigo
 local anunciar, luego, mientras, plano, azar = Tacticas.anunciar, Tacticas.luego, Tacticas.mientras, Tacticas.plano, Tacticas.azar
 local V = Vector3.new
 local TONO = "ALBA"
 -- Cuánto pega cada cosa, en veces su daño base. Ninguna pasa de 2: ni el golpe más fuerte llega a 42 % de la vida de alguien de su nivel.
-local D = { picada = 2, onda = 1.3, trompo = 2, lluvia = 1.6, ola = 2, contra = 1, juicio = 2, marca = 1.5, grieta = 0.3, ala = 1.7 }
+local D = { picada = 2, onda = 1.3, trompo = 1.6, lluvia = 1.6, ola = 2, contra = 1, juicio = 2, marca = 1.5, grieta = 0.3, ala = 1.7 }
 
 -- Lo suyo de cada pelea va en atributos de su pieza: cuándo vuelve a cerrar el ojo y si ya contestó un golpe con él cerrado.
 local function proximoOjo(m: Enemigo, ahora: number): number
@@ -63,11 +64,6 @@ local function girado(dir: Vector3, grados: number): Vector3
 end
 local function llevar(m: Enemigo, a: Vector3) -- vuela: su altura no cambia
 	m.pos = V(a.X, m.pos.Y, a.Z)
-end
--- Lo que tarda en llegarle a cada quien (igual que en Tacticas).
-local function tarda(b: Combate.Entidad): number
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
 end
 
 -- Sube y vuela hasta quedar encima de alguien; a los `sigue` segundos se detiene (ahí se marca el piso) y ya no se mueve de ese lugar.
@@ -125,8 +121,8 @@ local function pasada(m: Enemigo, pos: Vector3, aviso: number, rapidez: number, 
 	dura = math.max(largo / rapidez, 0.6) -- si la pared no la deja avanzar, gira en su lugar
 	datos.dura, datos.rapidez = dura, rapidez
 	anunciar(m, "trompo", aviso, datos)
-	local franja = { tipo = "carril", pos = desde - dir * RADIO, dir = dir, largo = largo + RADIO * 2, ancho = RADIO * 2, paso = 4, alto = 4.6 }
-	Combate.efecto("zona", desde, { forma = franja, dur = aviso, tono = TONO })
+	local franja: Formas.Forma = { tipo = "carril", pos = desde - dir * RADIO, dir = dir, largo = largo + RADIO * 2, ancho = RADIO * 2, paso = 4, alto = 4.6 }
+	Tacticas.efecto(m, "zona", desde, { forma = franja, dur = aviso, tono = TONO })
 	local t, tocados = -aviso, {} :: { [Combate.Entidad]: boolean }
 	mientras(m, function(dt)
 		t += dt
@@ -140,8 +136,8 @@ local function pasada(m: Enemigo, pos: Vector3, aviso: number, rapidez: number, 
 			if p and p.Y - m.pos.Y < 4.6 then
 				local q = plano(p) - desde
 				local frente, lado = q:Dot(dir), q.Z * dir.X - q.X * dir.Z
-				local suyo = math.max(0, va - rapidez * tarda(b)) -- por dónde va en su pantalla
-				if math.abs(lado) <= RADIO and math.abs(frente - suyo) <= RADIO then
+				local suyo = math.max(0, va - rapidez * Tacticas.tarda(m, b)) -- por dónde va en su pantalla
+				if math.abs(lado) <= RADIO and math.abs(frente - suyo) <= RADIO and Formas.dentro(franja, p) then -- sólo donde está pintado
 					tocados[b] = true
 					Combate.golpear(m.entidad, b, m.info.dano * D.trompo, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = "empujar", duracion = 0.8, centro = desde + dir * suyo, empuja = 70 })
 				end
@@ -191,7 +187,7 @@ local function lluvia(m: Enemigo, pos: Vector3, ahora: number, furia: boolean)
 			if i % 2 == 0 and antes then -- las pares caen adelante de donde va: correr derecho no salva
 				local va = (p - antes.p) / math.max(os.clock() - antes.t, 0.05)
 				if va.Magnitude > 4 then
-					p += va.Unit * math.min(va.Magnitude, 22) * aviso
+					p += va.Unit * math.min(va.Magnitude, 22) * aviso / m.ritmo
 				end
 			end
 			for n, q in gente do
@@ -231,7 +227,7 @@ local function tajo(m: Enemigo, pos: Vector3, aviso: number, grados: { number })
 	for _, g in grados do
 		local d = girado(dir, g)
 		local nace = desde + d * 4
-		Combate.efecto("zona", nace, { forma = { tipo = "carril", pos = nace, dir = d, largo = 60, ancho = 7 }, dur = aviso, tono = TONO })
+		Tacticas.efecto(m, "zona", nace, { forma = { tipo = "carril", pos = nace, dir = d, largo = 60, ancho = 7 }, dur = aviso, tono = TONO })
 		Tacticas.muro(m, { pos = nace, dir = d, ancho = 7, huecos = {}, recorre = 60, vel = 70, alto = 8, aviso = aviso, tono = TONO, luz = true, dano = m.info.dano * D.ola, efecto = "empujar", empuja = 40 })
 	end
 end
@@ -248,7 +244,7 @@ end
 -- y da un giro completo que barre el cuadro de 20 a su alrededor. No pegarle; si ya pasó, salir del cuadro.
 local CIERRA, CERRADO, CONTRA = 0.3, 2.5, 0.6
 local function contragolpe(m: Enemigo)
-	local ahora = os.clock()
+	local ahora = Tacticas.ahora(m)
 	if contesto(m) then
 		return
 	end
@@ -291,7 +287,7 @@ local function ojo(m: Enemigo, ahora: number, furia: boolean)
 		return true
 	end)
 	-- su siguiente ataque empieza justo cuando lo abre
-	m.ocupado = ahora + CIERRA + CERRADO + 0.1 - (if furia then 0.5 else 1.1)
+	m.ocupado = ahora + CIERRA + CERRADO + 0.1 - Tacticas.descanso(m, furia)
 end
 -- Cuando ya le toca cerrar el ojo, lo cierra antes de su siguiente ataque (que queda para después).
 local function turno(ataque: Tacticas.Ataque): Tacticas.Ataque
@@ -355,7 +351,7 @@ local function alas(m: Enemigo, pos: Vector3, ahora: number)
 			if i % 2 == 0 and antes then
 				local va = (p - antes) / math.max(os.clock() - cuando, 0.05)
 				if va.Magnitude > 4 then
-					meta += va.Unit * math.min(va.Magnitude, 22) * ALA
+					meta += va.Unit * math.min(va.Magnitude, 22) * ALA / m.ritmo
 				end
 			end
 			antes, cuando = p, os.clock()
@@ -390,7 +386,7 @@ local Plan: Tacticas.Plan = {
 		Tacticas.descubrir(m)
 		anunciar(m, "fase", FASE)
 		m.ocupado = ahora + FASE + 0.9
-		m.entidad.invulnerable = ahora + FASE + 0.4
+		Tacticas.intocable(m, FASE + 0.4)
 		ojoHasta(m, ahora, ahora + FASE + azar:NextNumber(8, 10))
 		luego(m, 1, function()
 			m.raiz:SetAttribute("Fase", 2)

@@ -16,6 +16,7 @@ M.tardaCuerpos = 6
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
+M.modulo("ReplicatedStorage/Compartido/Config").Cofres.Comun.espera = 20 -- de verdad tarda mucho más: aquí sólo importa que se vuelva a llenar
 local j = M.entrar("Ana")
 robot(j)
 M.avanzar(2)
@@ -54,7 +55,7 @@ revisar("Al abrirlo salta la tapa hacia atrás y se ve el tesoro", J.estado(j).p
 M.avanzar(1.5)
 revisar("…luego queda vacío, abierto y apagado", m:FindFirstChild("Tesoro") == nil and donde("Tapa").Z > 2 and m:FindFirstChild("Caja_luz0").Material ~= M.Enum.Material.Neon)
 acercar(c)
-M.avanzar(181)
+M.avanzar(21)
 acercar(c) M.avanzar(1)
 revisar("Cuando le toca otra vez, se cierra y se enciende", (donde("Tapa") - v3(0, 3.75, 0)).Magnitude < 0.02 and m:FindFirstChild("Caja_luz0").Material == M.Enum.Material.Neon)
 local r = cofre("raro1")

@@ -11,6 +11,7 @@ do
 	assert(n == 1, "no encontré las saetas")
 end
 M.iniciar(FUENTES)
+M.sinPrisa()
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Combate = M.modulo("ServerScriptService/Juego/Combate")

@@ -48,7 +48,7 @@ local function lanzar(lista, i, furia)
 	M.avanzar(2.5)
 	servidor(function()
 		t0 = M.tiempo()
-		Plan[lista][i](m, J.posicion(uno), M.tiempo(), furia or false)
+		Plan[lista][i](m, J.posicion(uno), Tacticas.ahora(m), furia or false) -- la hora de él: su reloj va más aprisa
 		m.listo = 1e9
 	end)
 end
@@ -58,10 +58,10 @@ local function gesto(nombre, segundos)
 	servidor(function()
 		t0 = M.tiempo()
 		Tacticas.anunciar(m, nombre, segundos)
-		m.ocupado, m.listo = M.tiempo() + segundos + 1, 1e9
+		m.ocupado, m.listo = Tacticas.ahora(m) + segundos + 1, 1e9
 	end)
 end
-local function hasta(t) M.avanzar(math.max(0, t0 + t - M.tiempo())) m.listo = 1e9 end
+local function hasta(t) M.avanzar(math.max(0, t0 + t / m.ritmo - M.tiempo())) m.listo = 1e9 end -- `t`: en su reloj, que va más aprisa
 local function descansa() M.avanzar(7) m.listo = 1e9 end
 -- la cabeza tendida al alcance de una espada: a 25 por delante de su centro y pegada al piso
 local function tendida()
@@ -173,7 +173,7 @@ descansa()
 M.avanzar(3)
 
 -- ===== enfurecido =====
-servidor(function() m.fase = 2 Plan.cambio(m, M.tiempo()) m.listo = 1e9 end)
+servidor(function() m.fase = 2 Plan.cambio(m, Tacticas.ahora(m)) m.listo = 1e9 end)
 M.avanzar(8)
 m.listo = 1e9
 revisar("Enfurecido ya no trae peto, tejas ni estandartes", ninguna({ "^PlacaPecho", "^Teja", "^Estandarte" }) == 0, ninguna({ "^PlacaPecho", "^Teja", "^Estandarte" }))

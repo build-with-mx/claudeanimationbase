@@ -56,6 +56,7 @@ export type Jefe = {
 	gesto: Gesto?, otros: { Gesto }, -- lo que hace, y lo que todavía no acaba de lo anterior
 	fase: number, desdeFase: number, resortes: { [string]: Resorte }, propio: any, muerto: boolean,
 	callado: boolean?, -- sólo se mueve: ni ruidos ni efectos de pelea (ver Espiritu)
+	ritmo: number, -- qué tan aprisa va: lo dice cada gesto del servidor (ver Tacticas.ahora)
 }
 
 -- ===== Curvas ===== : de 0 a 1.
@@ -227,7 +228,7 @@ function Marioneta.nuevo(tipo: string, guion: Guion, m: Model, alto: number, med
 		tipo = tipo, guion = guion, modelo = m, alto = alto, k = alto / medido, juntas = orden, piezas = piezas, fases = fases, luces = luces, tonos = tonos,
 		reloj = 0, andado = 0, velocidad = 0, suelo = CFrame.new(), centro = CFrame.new(), vista = nil, pose = {}, libre = {}, marcos = {},
 		tallas = {}, todo = 1, hacia = nil, pivotes = {},
-		canal = {}, desde = {}, cambio = -100, tarda = 0.1, gesto = nil, otros = {}, fase = 1, desdeFase = -100, resortes = {}, propio = nil, muerto = false,
+		canal = {}, desde = {}, cambio = -100, tarda = 0.1, gesto = nil, otros = {}, fase = 1, desdeFase = -100, resortes = {}, propio = nil, muerto = false, ritmo = 1,
 	}
 	for _, x in orden do
 		j.pivotes[x.nombre] = x.pivote
@@ -240,6 +241,9 @@ end
 -- Enseña sólo las piezas de su fase.
 function Marioneta.fase(j: Jefe, n: number)
 	j.fase, j.desdeFase = n, j.reloj
+	if n == 1 then
+		j.ritmo = 1
+	end
 	local sin = j.guion.sinCuerpo
 	for i, grupo in j.fases do
 		grupo.Parent = if i == n or i == 0 and not (sin and sin[n]) then j.modelo else nil
@@ -319,11 +323,12 @@ local function marcar(j: Jefe, g: Gesto)
 end
 
 -- Un cuadro. `centro`: el centro del cuerpo (lo que manda el servidor), mirando hacia donde mira.
-function Marioneta.paso(j: Jefe, centro: CFrame, velocidad: number, dt: number, partes: { BasePart }, cfs: { CFrame })
+function Marioneta.paso(j: Jefe, centro: CFrame, velocidad: number, real: number, partes: { BasePart }, cfs: { CFrame })
+	local dt = real * j.ritmo
 	j.reloj += dt
 	j.centro = centro
 	j.velocidad += (velocidad - j.velocidad) * (1 - math.exp(-9 * dt))
-	j.andado += velocidad * dt
+	j.andado += velocidad * real -- lo caminado es lo caminado: si no, resbalaría
 	local mira = centro.LookVector
 	local va = j.suelo.LookVector:Lerp(Vector3.new(mira.X, 0, mira.Z), 1 - math.exp(-(j.guion.gira or 6) * dt))
 	local pos = centro.Position - Vector3.new(0, j.alto / 2, 0)
@@ -459,6 +464,7 @@ end
 
 -- Su final: hace la acción «muerte» completa y se desarma. Desde aquí se mueve solo: el servidor ya lo quitó.
 function Marioneta.morir(j: Jefe, familia: string, dura: number)
+	j.ritmo = 1 -- cae con calma
 	Marioneta.gesto(j, "muerte", dura, { familia = familia })
 	j.muerto = true
 	local quieto = j.centro

@@ -185,6 +185,33 @@ local function cupo(n: number): number
 end
 Dibujo.cupo = cupo
 
+-- ===== A qué ritmo =====
+-- Un jefe enojado va más aprisa (Tacticas.ahora, en el servidor). Todo lo que su muñeco empieza a dibujar —piezas que crecen, cubos que vuelan, lo
+-- que espera su turno— va al mismo paso: si no, la luz seguiría juntándose cuando el puño ya cayó.
+local ritmo = 1
+function Dibujo.suRitmo(): number
+	return ritmo
+end
+-- Hace `f(...)` a ese ritmo y contesta lo que ella conteste. No puede esperar (task.wait) adentro: para eso está `espera`.
+function Dibujo.aRitmo(r: number, f: any, ...: any): any
+	local antes = ritmo
+	ritmo = r
+	local bien, x = pcall(f, ...)
+	ritmo = antes
+	if not bien then
+		error(x, 0)
+	end
+	return x
+end
+-- task.delay, al ritmo de quien lo pide.
+function Dibujo.espera(segundos: number, f: any, ...: any)
+	if ritmo == 1 then
+		task.delay(segundos, f, ...)
+	else
+		task.delay(segundos / ritmo, Dibujo.aRitmo, ritmo, f, ...)
+	end
+end
+
 -- ===== Piezas básicas =====
 local function parte(forma: Enum.PartType, tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, transp: number?): Part
 	gastar(1)
@@ -207,7 +234,7 @@ end
 Dibujo.parte = parte
 
 local function animar(p: Instance, t: number, meta: { [string]: any }, estilo: Enum.EasingStyle?, dir: Enum.EasingDirection?)
-	TweenService:Create(p, TweenInfo.new(t, estilo or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), meta):Play()
+	TweenService:Create(p, TweenInfo.new(t / ritmo, estilo or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), meta):Play()
 end
 Dibujo.animar = animar
 
@@ -220,9 +247,7 @@ end
 Dibujo.desvanecer = desvanecer
 -- Se queda `espera` segundos y luego se desvanece.
 local function luego(espera: number, p: BasePart, t: number, meta: { [string]: any }?)
-	task.delay(espera, function()
-		desvanecer(p, t, meta)
-	end)
+	Dibujo.espera(espera, desvanecer, p, t, meta)
 end
 Dibujo.luego = luego
 
@@ -409,10 +434,10 @@ export type Pieza = { p: BasePart, cf: CFrame }
 
 -- ===== Movimientos cuadro a cuadro =====
 -- Llama a f(avance de 0 a 1) en cada cuadro durante t segundos (lo que un Tween no puede: giros, enjambres…).
-type Movimiento = { inicio: number, t: number, f: (number) -> () }
+type Movimiento = { inicio: number, t: number, f: (number) -> (), ritmo: number }
 local movimientos: { Movimiento } = {}
 function Dibujo.durante(t: number, f: (number) -> ())
-	table.insert(movimientos, { inicio = os.clock(), t = t, f = f })
+	table.insert(movimientos, { inicio = os.clock(), t = t / ritmo, f = f, ritmo = ritmo })
 	f(0)
 end
 local function mover()
@@ -420,7 +445,10 @@ local function mover()
 	for i = #movimientos, 1, -1 do
 		local m = movimientos[i]
 		local avance = math.min(1, (ahora - m.inicio) / m.t)
-		if not Firme.hacer(m.f, avance) or avance >= 1 then -- uno que falla se acaba: los demás siguen
+		ritmo = m.ritmo -- lo que ponga por el camino también es suyo
+		local bien = Firme.hacer(m.f, avance)
+		ritmo = 1
+		if not bien or avance >= 1 then -- uno que falla se acaba: los demás siguen
 			table.remove(movimientos, i)
 		end
 	end

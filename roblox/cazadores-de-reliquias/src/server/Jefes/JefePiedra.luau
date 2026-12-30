@@ -111,7 +111,7 @@ local function estallido(m: Enemigo, pos: Vector3, ahora: number)
 	for i = 0, 7 do
 		local a = i * math.pi / 4
 		local dir = base:VectorToWorldSpace(Vector3.new(math.sin(a), 0, -math.cos(a)))
-		Combate.efecto("avisoLinea", centro, { pos = centro, dir = dir, largo = 42, ancho = 7.5, dur = 1 })
+		Tacticas.efecto(m, "avisoLinea", centro, { pos = centro, dir = dir, largo = 42, ancho = 7.5, dur = 1 })
 	end
 	local function toca(p: Vector3): boolean
 		local r = base:VectorToObjectSpace(plano(p) - centro)
@@ -173,7 +173,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m, ahora)
 		anunciar(m, "fase", DE_RODILLAS)
 		m.ocupado = ahora + DE_RODILLAS + 1.7
-		m.entidad.invulnerable = ahora + DE_RODILLAS + 0.6
+		Tacticas.intocable(m, DE_RODILLAS + 0.6)
 		luego(m, DE_RODILLAS, function()
 			m.raiz:SetAttribute("Fase", 2)
 			Tacticas.ondaCuadrada(m, plano(m.pos), 10, 62, 36, m.info.dano * 0.6)

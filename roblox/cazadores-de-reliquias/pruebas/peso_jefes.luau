@@ -26,6 +26,8 @@ robot(j)
 M.avanzar(3)
 J.estado(j).entidad.invulnerable = 1e9
 Config.Enemigos[tipo].velocidad = 0
+local acosa = Config.Enemigos[tipo].jefe.acosa -- lo que le revienta a quien pelea de lejos se mide aparte
+M.sinAcoso()
 local base = BASES[tipo]
 local m
 for _, x in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if x.tipo == tipo then m = x end end
@@ -36,7 +38,7 @@ end
 local alerta = Plan.alerta
 Plan.alerta = function() end
 local function sitio()
-	local p = base * v3(4, 0, 27)
+	local p = base * v3(4, 0, tonumber(D.dist) or 27)
 	teletransportar(j, p.X, p.Z)
 	mirar(j, base * v3(0, 8, 0))
 end
@@ -108,6 +110,20 @@ local function mide(nombre, dispara, dura)
 	end
 	alto.nombre = nombre
 	table.insert(filas, alto)
+end
+local lejos
+if acosa then
+	enCalma(1)
+	mide("de lejos", function()
+		local e = J.estado(j).entidad
+		Config.Enemigos[tipo].jefe.acosa = table.clone(acosa)
+		Config.Enemigos[tipo].jefe.acosa.calma = acosa.calma or acosa.furia
+		m.turno, m.acoso, m.huellas[e] = math.max(1, m.turno), 0, { p = J.posicion(j) * v3(1, 0, 1), va = v3(0, 0, 0), lejos = 99 }
+	end, 2.6)
+	M.sinAcoso()
+	M.avanzar(3)
+	lejos = filas[1]
+	revisar(`{tipo}: lo que le revienta a quien pelea de lejos es ligero`, lejos.p >= 1 and lejos.p <= 60 and lejos.c <= 25 and lejos.m <= 110 and lejos.d <= 12, `{lejos.p} piezas, {lejos.c} cintas, {lejos.m} motas, {lejos.e} emisores, {lejos.d} dibujos`)
 end
 for _, lista in { "calma", "furia" } do
 	if D.parte and D.parte ~= lista then continue end

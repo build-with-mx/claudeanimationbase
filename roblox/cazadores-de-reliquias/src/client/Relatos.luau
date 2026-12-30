@@ -50,7 +50,7 @@ local PAGA: { [string]: string } = {
 	dios = "Los ocho sellos, la puerta y el Dios Olvidado. Desde hoy, soy yo quien te pide consejo.",
 	secreta = "¡La encontraste! Yo la busqué treinta años… junto a la piedra equivocada.",
 }
-Relatos.Encargos = "Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada cinco, te regalo un cofre."
+Relatos.Encargos = "Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada diez, te regalo un cofre."
 Relatos.EncargoDelDia = "Hoy tengo un ENCARGO ESPECIAL, el de la orilla dorada. Si me lo cumples, además de la paga te llevas un cofre."
 Relatos.EncargoAMedias = "Traes un encargo a medias. Cúmplelo y se te paga solo, donde quiera que estés."
 

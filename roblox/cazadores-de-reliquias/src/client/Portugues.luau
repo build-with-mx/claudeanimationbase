@@ -230,7 +230,7 @@ local Portugues: { [string]: string } = {
 	["Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {1}."] = "Primeiro sai a categoria e depois qual relíquia é, entre as que chegam a ela (todas com a mesma chance). {1}.",
 	["El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2."] = "A arma ou o poder próprio de um chefe sobe os passos que a categoria disser, mesmo que passe do limite: por exemplo, Lendário +2.",
 	["Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola."] = "Se sair uma relíquia que você já tem em categoria melhor, a sua sobe e mantém o nível e os ataques. Se for igual ou pior, é vendida na hora.",
-	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto."] = "Baú raro: {1}% de chance de uma essência. Baú infernal: sempre uma. Os baús do mapa também dão um item.",
+	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa a veces dan también un objeto."] = "Baú raro: {1}% de chance de uma essência. Baú infernal: sempre uma. Os baús do mapa às vezes também dão um item.",
 	["Los enemigos sueltan un objeto {1}% de las veces."] = "Os inimigos soltam um item {1}% das vezes.",
 	["Los cofres se ganan jugando: nunca se venden por Robux."] = "Os baús são ganhos jogando: nunca são vendidos por Robux.",
 	["Todos los % ya cuentan la suerte de tus runas (×{1})."] = "As chances já contam a sorte das suas runas (×{1}).",
@@ -439,7 +439,7 @@ local Portugues: { [string]: string } = {
 	["Cuarenta años esperando ver esto. No estoy llorando: se me metió jade en el ojo."] = "Quarenta anos esperando para ver isso. Não estou chorando: entrou jade no meu olho.",
 	["Los ocho sellos, la puerta y el Dios Olvidado. Desde hoy, soy yo quien te pide consejo."] = "Os oito selos, a porta e o Deus Esquecido. A partir de hoje, sou eu quem pede conselho a você.",
 	["¡La encontraste! Yo la busqué treinta años… junto a la piedra equivocada."] = "Você a encontrou! Eu procurei por trinta anos… ao lado da pedra errada.",
-	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada cinco, te regalo un cofre."] = "A partir de hoje tenho CONTRATOS para você: trabalhos curtos e bem pagos. A cada cinco, dou um baú de presente.",
+	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada diez, te regalo un cofre."] = "A partir de hoje tenho CONTRATOS para você: trabalhos curtos e bem pagos. A cada dez, dou um baú de presente.",
 	["Hoy tengo un ENCARGO ESPECIAL, el de la orilla dorada. Si me lo cumples, además de la paga te llevas un cofre."] = "Hoje tenho um CONTRATO ESPECIAL, o da borda dourada. Se você cumprir, além do pagamento leva um baú.",
 	["Traes un encargo a medias. Cúmplelo y se te paga solo, donde quiera que estés."] = "Você tem um contrato pela metade. Cumpra e o pagamento cai na hora, onde quer que você esteja.",
 	["Un consejo contra él. {1}"] = "Uma dica para essa luta. {1}",
@@ -484,6 +484,7 @@ local Portugues: { [string]: string } = {
 	["Sin premio esta vez · Hay que quitarle al jefe al menos {1}% de su vida"] = "Sem prêmio desta vez · É preciso tirar pelo menos {1}% da vida do chefe",
 	["{1} te baja de ahí: ¡pelea de frente!"] = "{1} derruba você daí: lute de frente!",
 	["{1} es muy fuerte: se recomienda nivel {2}"] = "{1} é forte demais: recomendado nível {2}",
+	["{1} siente tu nivel: contra ti pelea más fuerte"] = "{1} sente o seu nível: luta mais forte contra você",
 	["{1} recupera fuerzas: ¡vuelve a su arena!"] = "{1} está se recuperando: volte à arena!",
 	-- server/EscenarioRefugio
 	["Elegir poder"] = "Escolher poder",
@@ -1492,6 +1493,14 @@ local Portugues: { [string]: string } = {
 	["Regresaste a la fiesta de {1}"] = "Você voltou ao grupo de {=1}",
 	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "O Roblox está demorando para salvar seu progresso: não saia ainda",
 	["Tu partida ya quedó guardada"] = "Seu progresso já foi salvo",
+	["Los jefes despertaron de malas"] = "Os chefes acordaram zangados",
+	["Atacan más seguido, encadenan golpes al enojarse y ya no dejan en paz a quien les pelea de lejos."] = "Atacam mais vezes, encadeiam golpes quando se zangam e não dão sossego a quem luta de longe.",
+	["Ahora miden tu nivel"] = "Agora eles medem o seu nível",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte. También te paga más."] = "Se você tem mais nível que um chefe, contra você ele aguenta mais e bate mais forte. Também paga mais.",
+	["Cofres más difíciles"] = "Baús mais difíceis",
+	["Las reliquias salen mucho menos y cada cofre tarda más en llenarse otra vez. Lo raro ahora sí es raro."] = "As relíquias saem bem menos e cada baú demora mais para encher de novo. O raro agora é raro mesmo.",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte, y te paga más. Se mide a cada quien: tu nivel no se los pone más difícil a tus amigos."] = "Se você tem mais nível que um chefe, contra você ele aguenta mais e bate mais forte, e paga mais. Cada um é medido à parte: o seu nível não deixa a luta mais difícil para os seus amigos.",
+	["Tu nivel lo hace más fuerte: aguanta ×{1} y pega ×{2}"] = "Seu nível o deixa mais forte: aguenta ×{1} e bate ×{2}",
 }
 
 return Portugues

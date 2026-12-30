@@ -8,6 +8,7 @@
 -- PARTES: tramo=1-3 | tramo=3-5 | tramo=5-6 | tramo=6-7 | tramo=7-8 | tramo=8-99
 -- MINUTOS: 9
 M.iniciar(FUENTES)
+M.ajustar()
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Config, Runas = M.modulo("ReplicatedStorage/Compartido/Config"), M.modulo("ReplicatedStorage/Compartido/Runas")
@@ -42,7 +43,7 @@ local previo
 for cual, tipo in Config.OrdenJefes do
 	if (SOLO and tipo ~= SOLO) or cual < DE or cual > A then continue end
 	local info = Config.Enemigos[tipo]
-	local n, z = info.jefe.nivel, info.jefe.zona
+	local n, z = tonumber(M.datos.nivel) or info.jefe.nivel, info.jefe.zona
 	local e = J.estado(j)
 	for k in e.partida.atributos do e.partida.atributos[k] = 0 end
 	preparar(j, n, { "Martillo|" .. rareza(n), "Rayo|" .. rareza(n) }, math.min(50, n + 2), if n >= 24 then 2 elseif n >= 14 then 1 else 0)
@@ -57,7 +58,8 @@ for cual, tipo in Config.OrdenJefes do
 		for _, puesto in Config.Puestos do e.partida.puesto[puesto] = "" end
 		for i in e.partida.ranuras do e.partida.ranuras[i] = "" end
 		M.lanzarEn("servidor", function() J.ajustarVida(e) J.publicar(e) end)
-		local sx, sz = cx + (vez * 2 - VECES - 1) * 9, cz + 21 + vez * 4
+		local k = (vez - 1) % 4 + 1 -- cuatro lugares: más a la orilla puede tocarle detrás de una columna, y el robot no sabe rodear
+		local sx, sz = cx + (k * 2 - 5) * 9, cz + 21 + k * 4
 		teletransportar(j, sx, sz) M.avanzar(1.2 + vez * 0.23) teletransportar(j, sx, sz)
 		local h = hum(j)
 		local toda = h.MaxHealth

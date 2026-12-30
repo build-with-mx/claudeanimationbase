@@ -2,6 +2,7 @@
 -- que sus picos lo hagan estrellarse y que nada de lo que deja (picos, escudo) se quede tirado.
 M.ponerModelos({ JefeGuerra = piezasDe("JefeGuerra") })
 M.iniciar(FUENTES)
+M.sinPrisa()
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Combate = M.modulo("ServerScriptService/Juego/Combate")
@@ -117,15 +118,15 @@ revisar("El tajo no pega mientras avisa", #golpes == 0, #golpes)
 hasta(t0, 1.02)
 local filo = pieza("Filo5").Position
 revisar("El tajo pega al de enfrente y no al que está pegado a sus botas", cuantos(uno) == 1 and cuantos(dos) == 0, `{cuantos(uno)} y {cuantos(dos)}`)
-revisar("…cuando la espada pasa a ras del piso", filo.Y < 7 and primero(uno) ~= nil and math.abs(primero(uno).t - t0 - 0.9) < 0.12, `punta a {f1(filo.Y)} de alto`)
+revisar("…cuando la espada pasa a ras del piso", filo.Y < 7 and primero(uno) ~= nil and math.abs(primero(uno).t - t0 - 0.85) < 0.12, `punta a {f1(filo.Y)} de alto`)
 revisar("…y no quita más de media vida", primero(uno) ~= nil and primero(uno).dano < hum(uno).MaxHealth * 0.45, primero(uno) and `{primero(uno).dano} de {hum(uno).MaxHealth}`)
 -- ===== …y si sigues cerca, encadena el pisotón =====
 sitio(uno, 0, 44)
 golpes = {}
-hasta(t0, 2)
+hasta(t0, 1.88)
 revisar("Después del tajo levanta la pierna: todavía no pisa", #golpes == 0 and m.ocupado > M.tiempo(), #golpes)
 hasta(t0, 2.3)
-revisar("El que se escondió junto a sus botas se lleva el pisotón", cuantos(dos) == 1 and cuantos(uno) == 0 and math.abs(primero(dos).t - t0 - 2.1) < 0.12, `{cuantos(dos)} y {cuantos(uno)}`)
+revisar("El que se escondió junto a sus botas se lleva el pisotón", cuantos(dos) == 1 and cuantos(uno) == 0 and math.abs(primero(dos).t - t0 - 1.95) < 0.12, `{cuantos(dos)} y {cuantos(uno)}`)
 M.avanzar(1.5)
 quieto() sanos() sitio(uno, 0, 20) sitio(dos, 12, -14)
 M.avanzar(0.3)
@@ -144,10 +145,12 @@ M.avanzar(0.3)
 t0 = lanza("calma", 1, 0, 40)
 hasta(t0, 1.1)
 sitio(uno, 0, 22) sitio(dos, 5.95, 22.2) -- uno sobre la grieta de enfrente, el otro entre dos grietas
-hasta(t0, 2.22)
+hasta(t0, 2.05)
 revisar("La grieta todavía no llega a media distancia cuando pisa", #golpes == 0, #golpes)
 hasta(t0, 2.65)
-revisar("La grieta revienta por tramos y entre dos grietas no pasa nada", cuantos(uno) == 1 and cuantos(dos) == 0 and math.abs(primero(uno).t - t0 - 2.3) < 0.12, `{cuantos(uno)} y {cuantos(dos)}`)
+revisar("La grieta revienta por tramos y entre dos grietas no pasa nada", cuantos(uno) == 1 and cuantos(dos) == 0 and math.abs(primero(uno).t - t0 - 2.15) < 0.12, `{cuantos(uno)} y {cuantos(dos)}`)
+hasta(t0, 3.1)
+revisar("Luego truena otra vez por los huecos, y a quien ya le dio no le hace nada", cuantos(uno) == 1 and cuantos(dos) == 1 and math.abs(primero(dos).t - t0 - 2.8) < 0.12, `{cuantos(uno)} y {cuantos(dos)}`)
 M.avanzar(1.5)
 quieto() sanos() sitio(uno, 0, 40) sitio(dos, 20, 40)
 M.avanzar(0.3)
@@ -155,13 +158,13 @@ t0 = lanza("calma", 1, 0, 40)
 hasta(t0, 1.1)
 sitio(uno, 0, 9) -- dentro del cuadro y sobre el primer tramo de una grieta
 hasta(t0, 2.7)
-revisar("Junto a su pie pega una sola vez (cuadro y grieta no se suman)", cuantos(uno) == 1 and cuantos(dos) == 0 and math.abs(primero(uno).t - t0 - 2.1) < 0.12, `{cuantos(uno)} y {cuantos(dos)}`)
+revisar("Junto a su pie pega una sola vez (cuadro y grieta no se suman)", cuantos(uno) == 1 and cuantos(dos) == 0 and math.abs(primero(uno).t - t0 - 1.95) < 0.12, `{cuantos(uno)} y {cuantos(dos)}`)
 M.avanzar(1.5)
 
 -- ===== juicio de obsidiana =====
 quieto() sanos() sitio(uno, -2, 31) sitio(dos, 6, 31) -- la cruz nace en (-2, 11): uno en su brazo largo, el otro fuera
 M.avanzar(0.3)
-t0 = lanza("calma", 3, 0, 30)
+t0 = lanza("calma", 4, 0, 30)
 hasta(t0, 1.1)
 revisar("El juicio no pega ni abre su guardia mientras alza la espada", #golpes == 0 and not abierto(), #golpes)
 hasta(t0, 1.4)
@@ -169,9 +172,9 @@ filo = pieza("Filo5").Position
 revisar("La cruz pega en su brazo y no fuera", cuantos(uno) == 1 and cuantos(dos) == 0, `{cuantos(uno)} y {cuantos(dos)}`)
 revisar("La espada queda clavada donde nace la cruz", plano(filo - (C + v3(-2, 0, 11))).Magnitude < 5 and filo.Y < 5, `a {f1(plano(filo - (C + v3(-2, 0, 11))).Magnitude)} y {f1(filo.Y)} de alto`)
 revisar("Brotan sus picos, uno por cuadro", sueltos(uno, "Pico") == 16, sueltos(uno, "Pico"))
-hasta(t0, 2.7)
+hasta(t0, 2.45)
 local sigue = pieza("Filo5").Position
-revisar("Sigue atorada, y él con la guardia abierta, al menos 1.6 s", abierto() and (sigue - filo).Magnitude < 2.5, f1((sigue - filo).Magnitude))
+revisar("Sigue atorada, y él con la guardia abierta, al menos 1.2 s", abierto() and (sigue - filo).Magnitude < 2.5, f1((sigue - filo).Magnitude))
 hasta(t0, 3.1)
 revisar("…y luego la saca y cierra la guardia", not abierto())
 
@@ -200,7 +203,7 @@ revisar("Los picos se hunden solos a los 6 s", sueltos(uno, "Pico") == 0 and sue
 -- ===== un pico de la orilla del carril no lo detiene =====
 quieto() sanos() sitio(uno, -2, 40) sitio(dos, 30, 40)
 M.avanzar(0.6)
-t0 = lanza("calma", 3, 0, 30)
+t0 = lanza("calma", 4, 0, 30)
 hasta(t0, 0.9)
 sitio(uno, 30, 44) -- se sale de la cruz
 hasta(t0, 3.7)
@@ -248,7 +251,7 @@ M.avanzar(1.5)
 -- ===== lo pendiente de una pelea que se reinició =====
 quieto() sanos() sitio(uno, -2, 31) sitio(dos, 0, 12)
 M.avanzar(0.3)
-lanza("calma", 3, 0, 30)
+lanza("calma", 4, 0, 30)
 lanza("calma", 1, 0, 12)
 M.avanzar(0.3)
 m.pelea += 1
@@ -347,27 +350,52 @@ hasta(t0, 1.45)
 revisar("Juicio doble: primero la cruz", cuantos(dos) == 1 and cuantos(uno) == 0, `{cuantos(dos)} y {cuantos(uno)}`)
 hasta(t0, 2.25)
 revisar("…y 0.8 s después la equis", cuantos(uno) == 1 and abierto(), cuantos(uno))
-hasta(t0, 3.4)
+hasta(t0, 3.25)
 revisar("Con dos cruces su espada se queda atorada más tiempo", abierto())
 hasta(t0, 4.6)
 
 -- ===== tajo largo y revés =====
-quieto() sanos() sitio(uno, 0, 30) sitio(dos, 0, 36)
+quieto() sanos() sitio(uno, 0, 27) sitio(dos, 0, 36)
 M.avanzar(0.3)
-t0 = lanza("furia", 1, 0, 30, true)
+t0 = lanza("furia", 1, 0, 27, true)
 hasta(t0, 1.0)
 revisar("Con el látigo el tajo llega a 32", cuantos(uno) == 1 and cuantos(dos) == 0, `{cuantos(uno)} y {cuantos(dos)}`)
 sitio(uno, 0, 20)
-hasta(t0, 1.55)
+hasta(t0, 1.4)
 revisar("El revés avisa antes de volver", cuantos(uno) == 1, cuantos(uno))
 hasta(t0, 1.8)
 revisar("…y regresa por donde vino: pega otra vez a quien no se quitó", cuantos(uno) == 2 and cuantos(dos) == 0, `{cuantos(uno)} y {cuantos(dos)}`)
 M.avanzar(6)
 
+-- ===== quedarse lejos no te salva: el látigo, la cruz y las grietas se alargan hasta donde estás =====
+quieto() sanos() sitio(uno, 0, 43) sitio(dos, 0, 54)
+M.avanzar(0.6)
+t0 = lanza("furia", 1, 0, 43, true)
+hasta(t0, 0.7)
+revisar("De lejos el látigo también avisa antes", #golpes == 0, #golpes)
+hasta(t0, 1.0)
+revisar("…y se alarga hasta donde estás; un poco más atrás ya no llega", cuantos(uno) == 1 and cuantos(dos) == 0, `{cuantos(uno)} y {cuantos(dos)}`)
+M.avanzar(6)
+quieto() sanos() sitio(uno, -2, 47) sitio(dos, 8, 47)
+M.avanzar(0.6)
+t0 = lanza("calma", 4, 0, 46)
+hasta(t0, 1.4)
+revisar("La cruz llega hasta donde estás, y a un lado no pasa nada", cuantos(uno) == 1 and cuantos(dos) == 0, `{cuantos(uno)} y {cuantos(dos)}`)
+revisar("…con más picos en el brazo largo", sueltos(uno, "Pico") > 16 and sueltos(uno, "Pico") <= 20, sueltos(uno, "Pico"))
+M.avanzar(8)
+quieto() sanos() sitio(uno, 0, 43) sitio(dos, 12, 43)
+M.avanzar(0.6)
+t0 = lanza("furia", 4, 0, 43, true)
+hasta(t0, 1.1)
+revisar("Las grietas todavía van en camino", #golpes == 0, #golpes)
+hasta(t0, 1.35)
+revisar("…y llegan hasta donde estás; entre dos grietas no pasa nada", cuantos(uno) == 1 and cuantos(dos) == 0, `{cuantos(uno)} y {cuantos(dos)}`)
+M.avanzar(3)
+
 -- ===== nada pasa de media vida =====
 local mayor = 0
 for _, g in golpes do mayor = math.max(mayor, g.dano) end
-revisar("Su golpe más fuerte (1.4 veces su daño) no llega a 45% de la vida de alguien de su nivel", mayor > 0 and mayor <= DANO * 1.4 + 0.01 and DANO * 1.4 < hum(uno).MaxHealth * 0.45, `{mayor} de {hum(uno).MaxHealth}`)
+revisar("Su golpe más fuerte (1.25 veces su daño) no llega a 45% de la vida de alguien de su nivel", mayor > 0 and mayor <= DANO * 1.25 + 0.01 and DANO * 1.25 < hum(uno).MaxHealth * 0.45, `{mayor} de {hum(uno).MaxHealth}`)
 
 -- ===== la pelea completa y su final =====
 Config.Enemigos.JefeGuerra.velocidad = rapido

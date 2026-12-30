@@ -232,7 +232,7 @@ local Ingles: { [string]: string } = {
 	["Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {1}."] = "First the tier is rolled, then which relic it is, among those that reach that tier (all equally likely). {1}.",
 	["El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2."] = "A boss's own weapon or power goes up as many steps as the tier rolled, even past its cap: for example, Legendary +2.",
 	["Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola."] = "If you get a relic you already own but in a better tier, yours goes up and keeps its level and attacks. If it's the same or worse, it's sold automatically.",
-	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto."] = "Rare chest: {1}% chance of an essence. Infernal chest: always one. Chests on the map also give an item.",
+	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa a veces dan también un objeto."] = "Rare chest: {1}% chance of an essence. Infernal chest: always one. Chests on the map sometimes give an item too.",
 	["Los enemigos sueltan un objeto {1}% de las veces."] = "Enemies drop an item {1}% of the time.",
 	["Los cofres se ganan jugando: nunca se venden por Robux."] = "Chests are earned by playing: they're never sold for Robux.",
 	["Todos los % ya cuentan la suerte de tus runas (×{1})."] = "All percentages already include the luck from your runes (×{1}).",
@@ -441,7 +441,7 @@ local Ingles: { [string]: string } = {
 	["Cuarenta años esperando ver esto. No estoy llorando: se me metió jade en el ojo."] = "Forty years waiting to see this. I'm not crying: I've got jade in my eye.",
 	["Los ocho sellos, la puerta y el Dios Olvidado. Desde hoy, soy yo quien te pide consejo."] = "The eight seals, the door and the Forgotten God. From today on, I'm the one asking you for advice.",
 	["¡La encontraste! Yo la busqué treinta años… junto a la piedra equivocada."] = "You found it! I looked for it for thirty years… next to the wrong stone.",
-	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada cinco, te regalo un cofre."] = "From today on I have BOUNTIES for you: short jobs with good pay. For every five, I'll give you a chest.",
+	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada diez, te regalo un cofre."] = "From today on I have BOUNTIES for you: short jobs with good pay. For every ten, I'll give you a chest.",
 	["Hoy tengo un ENCARGO ESPECIAL, el de la orilla dorada. Si me lo cumples, además de la paga te llevas un cofre."] = "I have a SPECIAL BOUNTY today, the one with the golden edge. Finish it and, on top of the pay, you get a chest.",
 	["Traes un encargo a medias. Cúmplelo y se te paga solo, donde quiera que estés."] = "You have an unfinished bounty. Finish it and you get paid automatically, wherever you are.",
 	["Un consejo contra él. {1}"] = "A tip for beating this one. {1}",
@@ -486,6 +486,7 @@ local Ingles: { [string]: string } = {
 	["Sin premio esta vez · Hay que quitarle al jefe al menos {1}% de su vida"] = "No reward this time · You need to take off at least {1}% of the boss's health",
 	["{1} te baja de ahí: ¡pelea de frente!"] = "{1} knocks you down from there: fight face to face!",
 	["{1} es muy fuerte: se recomienda nivel {2}"] = "{1} is very strong: level {2} recommended",
+	["{1} siente tu nivel: contra ti pelea más fuerte"] = "{1} senses your level: it fights harder against you",
 	["{1} recupera fuerzas: ¡vuelve a su arena!"] = "{1} is recovering: go back to its arena!",
 	-- server/EscenarioRefugio
 	["Elegir poder"] = "Choose a power",
@@ -1494,6 +1495,14 @@ local Ingles: { [string]: string } = {
 	["Regresaste a la fiesta de {1}"] = "You're back in {=1}'s party",
 	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "Roblox is slow to save your progress: don't leave yet",
 	["Tu partida ya quedó guardada"] = "Your progress is saved now",
+	["Los jefes despertaron de malas"] = "The bosses woke up angry",
+	["Atacan más seguido, encadenan golpes al enojarse y ya no dejan en paz a quien les pelea de lejos."] = "They attack more often, chain hits when enraged, and won't leave you alone if you fight from afar.",
+	["Ahora miden tu nivel"] = "They size you up now",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte. También te paga más."] = "If you out-level a boss, it lasts longer and hits harder against you. It also pays you more.",
+	["Cofres más difíciles"] = "Tougher chests",
+	["Las reliquias salen mucho menos y cada cofre tarda más en llenarse otra vez. Lo raro ahora sí es raro."] = "Relics drop far less often and every chest takes longer to refill. Rare now really means rare.",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte, y te paga más. Se mide a cada quien: tu nivel no se los pone más difícil a tus amigos."] = "If you out-level a boss, it lasts longer and hits harder against you, and pays you more. Everyone is measured apart: your level doesn't make it harder for your friends.",
+	["Tu nivel lo hace más fuerte: aguanta ×{1} y pega ×{2}"] = "Your level makes it stronger: lasts ×{1}, hits ×{2}",
 }
 
 return Ingles

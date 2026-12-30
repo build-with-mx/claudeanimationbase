@@ -202,14 +202,9 @@ local function sellos(f: Frame, w: number, h: number)
 	Kit.pieza(c, "Hueco", 0, 0, w - 28, 44)
 	local x = w - 28 - 44
 	Kit.icono(c, "Cofre", x, 6, 32)
-	for i = cada, 1, -1 do
-		x -= 38
-		if i <= van then
-			Kit.icono(c, "Cumplida", x, 6, 32)
-		else
-			Kit.pieza(c, "Hueco", x + 2, 8, 28, 28)
-		end
-	end
+	x -= 180
+	Kit.barra(c, x, 15, 172, 14, Kit.ORO, van / cada)
+	Kit.arcade(c, `{van}/{cada}`, x, 18, 172, 8, Kit.BLANCO, "centro")
 	Kit.texto(c, if diario() then "El encargo del día te regala un cofre" elseif van == cada - 1 then "¡Uno más y te regala un cofre!" else `Cada {cada} encargos, un cofre raro de regalo`, 14, 12, x - 22, 20, 18, Kit.ORO)
 end
 local function encargos(ctx: Kit.Ctx, f: Frame, w: number, h: number)

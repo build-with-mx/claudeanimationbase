@@ -64,7 +64,7 @@ local function lanzar(lista, i)
 	M.avanzar(2.5)
 	servidor(function()
 		t0 = M.tiempo()
-		suyos[lista][i](m, J.posicion(uno), M.tiempo(), lista == "furia")
+		suyos[lista][i](m, J.posicion(uno), M.modulo("ServerScriptService/Juego/Tacticas").ahora(m), lista == "furia")
 		m.listo = 1e9
 	end)
 end

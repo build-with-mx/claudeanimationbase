@@ -14,9 +14,9 @@ type Enemigo = Tacticas.Enemigo
 local anunciar, luego, plano, azar = Tacticas.anunciar, Tacticas.luego, Tacticas.plano, Tacticas.azar
 local V = Vector3.new
 local TONO, ALTA = "VENENO", 4.9 -- lo que se salta pasa por debajo de esta altura (como las ondas)
--- Cuánto pega cada cosa, en veces su daño base. Ninguna pasa de 2: así, ni sumada al charco (0.3) llega a media vida de alguien
--- de su nivel.
-local D = { gancho = 1.8, mayal = 2, onda = 1.2, plaga = 2, muro = 2, sello = 2, charco = 0.3, juicio = 2, vaso = 2, cerco = 2, mordida = 1.2 }
+-- Cuánto pega cada cosa, en veces su daño base: lo que se ve venir de frente (el gancho, el mayal), más; lo que te busca de lejos (la plaga, el
+-- muro, la cobra), menos. Ninguna, ni sumada al charco (0.3), llega a media vida de alguien de su nivel.
+local D = { gancho = 2.3, mayal = 2.2, onda = 1.3, plaga = 1.1, muro = 1.2, sello = 1.8, charco = 0.3, juicio = 1.9, vaso = 1.7, cerco = 1.4, mordida = 0.9 }
 
 -- Quiénes están en su arena, por su lugar en el piso.
 local function presentes(m: Enemigo): { Vector3 }
@@ -57,14 +57,14 @@ local function morder(m: Enemigo, pos: Vector3)
 end
 -- En la raíz: `Cobra`, cuándo vuelve a morder; `CobraCerca`, hasta cuándo sólo alcanza a los que están pegados a él.
 local function despertar(m: Enemigo, espera: number)
-	m.raiz:SetAttribute("Cobra", os.clock() + espera)
+	m.raiz:SetAttribute("Cobra", Tacticas.ahora(m) + espera)
 	m.raiz:SetAttribute("CobraCerca", 0)
 	Tacticas.mientras(m, function()
-		local ahora = os.clock()
+		local ahora = Tacticas.ahora(m)
 		local sigue = m.raiz:GetAttribute("Cobra")
 		if m.fase ~= 2 or type(sigue) ~= "number" then
 			return false
-		elseif ahora < (m.entidad.abierto or 0) then
+		elseif os.clock() < (m.entidad.abierto or 0) then
 			if sigue < ahora + 1 then
 				m.raiz:SetAttribute("Cobra", ahora + 1)
 			end
@@ -87,8 +87,8 @@ end
 -- La siguiente mordida sale en `espera` segundos; durante `pegados`, sólo a quien esté junto a él.
 local function azuzar(m: Enemigo, espera: number, pegados: number?)
 	if m.raiz:GetAttribute("Cobra") then
-		m.raiz:SetAttribute("Cobra", os.clock() + espera)
-		m.raiz:SetAttribute("CobraCerca", os.clock() + (pegados or 0))
+		m.raiz:SetAttribute("Cobra", Tacticas.ahora(m) + espera)
+		m.raiz:SetAttribute("CobraCerca", Tacticas.ahora(m) + (pegados or 0))
 	end
 end
 
@@ -103,7 +103,7 @@ local function enganchar(m: Enemigo, pos: Vector3, aviso: number, remata: boolea
 	local lejos = math.clamp(plano(pos - m.pos).Magnitude + 6, 20, 32)
 	local f: Formas.Forma = { tipo = "carril", pos = centro + dir * 5, dir = dir, largo = lejos - 5, ancho = 4, orden = "fuera" }
 	anunciar(m, "gancho", aviso, { lejos = lejos, remata = remata })
-	Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = TONO })
+	Tacticas.efecto(m, "zona", f.pos, { forma = f, dur = aviso, tono = TONO })
 	luego(m, aviso, function()
 		local una = {}
 		for _, x in { { 0, CERCA, 0 }, { CERCA, MEDIO, 45 }, { MEDIO, 99, 90 } } do -- todos quedan frente a él, nadie lo atraviesa
@@ -378,7 +378,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m, ahora)
 		anunciar(m, "fase", SILENCIO, { ruge = RUGE })
 		m.ocupado = ahora + TOTAL
-		m.entidad.invulnerable = ahora + TOTAL
+		Tacticas.intocable(m, TOTAL)
 		luego(m, SILENCIO, function()
 			m.raiz:SetAttribute("Fase", 2)
 			local centro = plano(m.pos)

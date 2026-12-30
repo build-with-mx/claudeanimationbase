@@ -28,7 +28,12 @@ export type Enemigo = {
 	altos: { [Player]: number }, -- segundos que lleva cada quien parado donde no lo alcanza
 	despierta: number?, -- cuándo le toca despertar: un momento después de que se cierra su cortina
 	respiro: number?, -- lo que espera de más antes de atacar, si alguien lo ve por primera vez; ya despierto, 0
+	ritmo: number, base: number, desde: number, -- su propio reloj (ver Tacticas.ahora)
+	sobra: number, -- qué tanto les sobra nivel a todos los que pelean con él, de 0 a 1 (ver Tacticas.sobran)
+	acoso: number, huellas: { [Combate.Entidad]: Huella }, -- a quién presiona de lejos (ver Tacticas.acosa)
 }
+-- Por dónde anda alguien, hacia dónde va y cuánto lleva lejos del jefe.
+export type Huella = { p: Vector3, va: Vector3, lejos: number }
 export type Ataque = (m: Enemigo, pos: Vector3, ahora: number, furia: boolean) -> ()
 -- Cómo pelea un jefe. Los ataques se usan en orden.
 export type Plan = {
@@ -37,6 +42,7 @@ export type Plan = {
 	alerta: ((m: Enemigo, ahora: number) -> ())?, -- al ver entrar al primero
 	cambio: ((m: Enemigo, ahora: number) -> ())?, -- cómo se transforma a media vida (una vez por pelea)
 	acercarse: number?, -- cuál ataque usa si el primero no te alcanza
+	acercarseFuria: number?, -- …y cuál, si con menos de media vida es otro
 	vuelve: ((m: Enemigo) -> ())?, -- la pelea vuelve a empezar: que no quede nada de la anterior
 }
 
@@ -48,6 +54,53 @@ function Tacticas.plano(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 local plano = Tacticas.plano
+
+-- ===== El reloj de un jefe =====
+-- Enojado, todo lo suyo va más aprisa: lo que avisa, lo que vuela, lo que camina y su muñeco en cada pantalla (cada gesto le dice a qué ritmo va).
+-- Sus ataques cuentan el tiempo en ese reloj: `ahora`, `ocupado`, `listo`, lo que espera `luego` y el `dt` de `mientras`. Lo que comparte con los demás
+-- (aturdido, lento, intocable, abierto, cerrado) va en el de todos, os.clock(). Con ritmo 1 los dos marcan lo mismo.
+function Tacticas.ahora(m: Enemigo): number
+	return m.base + (os.clock() - m.desde) * m.ritmo
+end
+-- Cambia de ritmo sin que la hora brinque. Sólo entre un ataque y otro: lo que ya empezó termina parejo.
+function Tacticas.acelera(m: Enemigo, ritmo: number)
+	if ritmo ~= m.ritmo then
+		local t = os.clock()
+		m.base, m.desde, m.ritmo = m.base + (t - m.desde) * m.ritmo, t, ritmo
+	end
+end
+-- Lo que descansa entre un ataque y el que sigue. Acorralado casi no para: encadena.
+function Tacticas.descanso(m: Enemigo, furia: boolean): number
+	local comun = Config.Jefe.Descanso
+	local suyo = (m.info.jefe and m.info.jefe.descanso) or comun
+	local function entre(a: number, b: number): number -- a quienes les sobra nivel, ni el más tranquilo les da respiro
+		return a + (math.min(a, b) - a) * m.sobra
+	end
+	return if not furia then entre(suyo.Calma, comun.Calma)
+		elseif m.vida < m.vidaMax * Config.Jefe.Acorralado then entre(suyo.Final, comun.Final)
+		else entre(suyo.Furia, comun.Furia)
+end
+-- No le entra nada durante esos segundos suyos.
+function Tacticas.intocable(m: Enemigo, segundos: number)
+	m.entidad.invulnerable = os.clock() + segundos / m.ritmo
+end
+-- Lo que sale a las pantallas va en el tiempo de todos: lo que dura se acorta y lo que corre se apura.
+local DURAN, CORREN = { "dur", "dura", "aviso", "nace", "queda", "ve" }, { "vel" }
+function Tacticas.efecto(m: Enemigo, tipo: string, pos: Vector3, d: { [string]: any })
+	if m.ritmo ~= 1 then
+		for _, campo in DURAN do
+			if d[campo] then
+				d[campo] /= m.ritmo
+			end
+		end
+		for _, campo in CORREN do
+			if d[campo] then
+				d[campo] *= m.ritmo
+			end
+		end
+	end
+	Combate.efecto(tipo, pos, d)
+end
 
 -- ===== A quién =====
 -- ¿Este jugador puede ser perseguido? No dentro del refugio; los jefes, en toda su arena y nada más;
@@ -117,6 +170,18 @@ function Tacticas.presentes(m: Enemigo): { Combate.Entidad }
 	end
 	return lista
 end
+-- Qué tanto les sobra nivel, de 0 a 1. Manda el de menos nivel de los que están adentro: con uno solo del suyo (o de menos) pelea a su paso de
+-- siempre, para que nadie pague por el nivel de sus amigos.
+function Tacticas.sobran(m: Enemigo): number
+	local jefe, menos = m.info.jefe, math.huge
+	for _, b in Tacticas.presentes(m) do
+		local e = if b.jugador then Jugadores.estado(b.jugador) else nil
+		if e then
+			menos = math.min(menos, e.partida.nivel)
+		end
+	end
+	return if jefe and menos < math.huge then math.clamp((menos - jefe.nivel) / Config.Jefe.Apura.Niveles, 0, 1) else 0
+end
 function Tacticas.alguien(m: Enemigo): Vector3?
 	local lista = Tacticas.presentes(m)
 	return if #lista > 0 then lista[azar:NextInteger(1, #lista)].posicion() else nil
@@ -124,7 +189,7 @@ end
 -- Él se mueve solo hasta `a` en `seg` segundos.
 function Tacticas.irA(m: Enemigo, a: Vector3, seg: number)
 	local de, t = plano(m.pos), 0
-	Tacticas.mientras(m, function(dt)
+	Tacticas.mientras(m, function(dt: number)
 		t += dt
 		local f = math.clamp(t / seg, 0, 1)
 		local p = de:Lerp(plano(a), f * f * (3 - 2 * f))
@@ -135,7 +200,7 @@ end
 -- Voltea poco a poco hacia quien persigue, durante `seg` segundos.
 function Tacticas.voltear(m: Enemigo, seg: number)
 	local t = 0
-	Tacticas.mientras(m, function(dt)
+	Tacticas.mientras(m, function(dt: number)
 		t += dt
 		local _, p = Tacticas.buscar(m)
 		if p then
@@ -170,6 +235,7 @@ end
 function Tacticas.anunciar(m: Enemigo, gesto: string, segundos: number, datos: { [string]: any }?)
 	local d: { [string]: any } = datos or {}
 	d.raiz, d.gesto, d.dur = m.raiz, gesto, segundos
+	d.ritmo = if m.ritmo ~= 1 then m.ritmo else nil -- lo demás va en su reloj: su muñeco lleva el mismo
 	Combate.efecto("gesto", m.pos, d)
 end
 local anunciar = Tacticas.anunciar
@@ -188,7 +254,7 @@ end
 
 -- `cubo`: si es de los que vuelan como cubo con símbolo, su color.
 function Tacticas.orbe(m: Enemigo, dir: Vector3, velocidad: number, dano: number, alcance: number, cubo: string?)
-	Combate.proyectil(m.entidad, m.pos + Vector3.new(0, 3, 0) + dir * m.info.radio, dir, velocidad, alcance, 1.5, m.info.elemento or "Hielo", 3, function(centro)
+	Combate.proyectil(m.entidad, m.pos + Vector3.new(0, 3, 0) + dir * m.info.radio, dir, velocidad * m.ritmo, alcance, 1.5, m.info.elemento or "Hielo", 3, function(centro)
 		if not cubo then
 			Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento, radio = 4, grande = false })
 		end
@@ -220,7 +286,7 @@ function Tacticas.embestir(m: Enemigo, pos: Vector3, ahora: number, descanso: nu
 	m.cargados = {}
 	m.cargaHasta = ahora + 0.9 + m.cargaTiempo
 	m.ocupado = m.cargaHasta + descanso -- queda cansado: momento de atacar
-	Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = if como then como.largo + m.info.radio else 65, ancho = if como then como.ancho else 16, dur = 0.9 })
+	Tacticas.efecto(m, "avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = if como then como.largo + m.info.radio else 65, ancho = if como then como.ancho else 16, dur = 0.9 })
 end
 
 -- ===== Lo que dura varios cuadros ===== : una onda que corre, un rayo que barre. Termina cuando la función contesta false.
@@ -238,16 +304,17 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 end)
--- Sólo mientras siga la misma pelea.
-function Tacticas.mientras(m: Enemigo, f: (number) -> boolean)
-	local pelea = m.pelea
-	table.insert(vivos, function(dt)
-		return m.vivo and m.pelea == pelea and f(dt)
+-- Sólo mientras siga la misma pelea. Un ataque termina al paso con que empezó, que es como se dibujó; lo que corre toda la pelea (`siempre`), al
+-- que lleve el jefe.
+function Tacticas.mientras(m: Enemigo, f: (number) -> boolean, siempre: boolean?)
+	local pelea, suyo = m.pelea, m.ritmo
+	table.insert(vivos, function(dt: number)
+		return m.vivo and m.pelea == pelea and f(dt * (if siempre then m.ritmo else suyo))
 	end)
 end
 function Tacticas.luego(m: Enemigo, segundos: number, f: () -> ())
 	local pelea = m.pelea
-	task.delay(segundos, function()
+	task.delay(segundos / m.ritmo, function()
 		if m.vivo and m.pelea == pelea then
 			f()
 		end
@@ -258,11 +325,14 @@ end
 -- conexión en ir y venir. Por eso a cada jugador se le revisa cuando ya llegó lo que hizo al verlo: si en su pantalla
 -- alcanzó a quitarse, se salvó.
 local TARDE = 0.25 -- a quien tiene peor conexión que esto ya no se le espera más
-local function tarda(b: Combate.Entidad): number
+local function demora(b: Combate.Entidad): number
 	local j = b.jugador
 	return if j then math.clamp(j:GetNetworkPing(), 0, TARDE) else 0
 end
-Tacticas.tarda = tarda
+function Tacticas.tarda(m: Enemigo, b: Combate.Entidad): number -- …contado en el reloj del jefe
+	return demora(b) * m.ritmo
+end
+local tarda = Tacticas.tarda
 local GRUESO, ALTA = 1.6, 4.9 -- de una onda o un muro bajito: llegan a medio cuerpo, con un salto normal pasan por debajo
 -- `toca`: si ese lugar recibe el golpe.
 export type Mas = {
@@ -276,7 +346,7 @@ local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efect
 	local pelea = m.pelea
 	for b in Combate.entidades do
 		if b.jugador then
-			task.delay(tarda(b), function()
+			task.delay(demora(b), function()
 				local p = b.posicion()
 				if m.vivo and m.pelea == pelea and p and toca(p) and primera(mas and mas.una, b) then
 					local hacia = mas and mas.direccion
@@ -313,7 +383,7 @@ end
 -- aparece ahí al golpear, si tiene su propio dibujo; `como.bajo`: se salta.
 function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, brota: boolean?, color: string?, que: string?, bajo: boolean? }?)
 	local bajo = como ~= nil and como.bajo == true
-	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color, que = como and como.que, bajo = bajo })
+	Tacticas.efecto(m, "cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color, que = como and como.que, bajo = bajo })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
 			return enCuadro(p, centro, medio) and not (bajo and p.Y - centro.Y >= ALTA)
@@ -323,7 +393,7 @@ end
 
 -- Marca en el piso una forma cualquiera (ver Formas) y golpea ahí después de `aviso` segundos.
 function Tacticas.zonaAvisada(m: Enemigo, f: Formas.Forma, aviso: number, dano: number, efecto: any, mas: Mas?)
-	Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = mas and mas.tono, que = mas and mas.que })
+	Tacticas.efecto(m, "zona", f.pos, { forma = f, dur = aviso, tono = mas and mas.tono, que = mas and mas.que })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
 			return Formas.dentro(f, p)
@@ -334,7 +404,7 @@ end
 -- El piso queda ardiendo (o maldito) con esa forma: a quien esté encima le pega cada `CADA` segundos. No llega a quien salta.
 local CADA = 0.6
 function Tacticas.charco(m: Enemigo, f: Formas.Forma, dura: number, dano: number, tono: string?)
-	Combate.efecto("charco", f.pos, { forma = f, dur = dura, tono = tono })
+	Tacticas.efecto(m, "charco", f.pos, { forma = f, dur = dura, tono = tono })
 	local t = 0
 	local listos: { [Combate.Entidad]: number } = {}
 	Tacticas.mientras(m, function(dt)
@@ -366,7 +436,7 @@ local function aLaVista(_: Vector3): boolean -- nada tapa a nadie
 end
 function Tacticas.muro(m: Enemigo, d: Muro)
 	local pos, dir = d.pos, d.dir
-	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar, recta = d.recta, plumas = d.plumas })
+	Tacticas.efecto(m, "muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar, recta = d.recta, plumas = d.plumas })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	local salta = if d.alto < 5 then ALTA else d.alto
@@ -378,7 +448,7 @@ function Tacticas.muro(m: Enemigo, d: Muro)
 			if p and p.Y - pos.Y < salta then
 				local q = plano(p - pos)
 				local frente, derecha = q:Dot(dir), q.Z * dir.X - q.X * dir.Z
-				local va = d.vel * (t - tarda(b)) -- por dónde va en su pantalla
+				local va = d.vel * (t - tarda(m, b)) -- por dónde va en su pantalla
 				local libre = math.abs(derecha) > d.ancho / 2
 				for _, h in d.huecos do
 					libre = libre or (derecha > h[1] - 0.6 and derecha < h[2] + 0.6)
@@ -389,7 +459,7 @@ function Tacticas.muro(m: Enemigo, d: Muro)
 				end
 			end
 		end
-		return d.vel * (t - TARDE) < d.recorre
+		return d.vel * (t - TARDE * m.ritmo) < d.recorre
 	end)
 end
 
@@ -403,15 +473,15 @@ export type Barrido = {
 function Tacticas.barrido(m: Enemigo, d: Barrido)
 	local pos, dir = d.pos, d.dir
 	local salva: (Vector3) -> boolean = d.salva or aLaVista
-	Combate.efecto("zona", pos, { forma = { tipo = "abanico", pos = pos, dir = dir, r0 = d.r0, r1 = d.r1, angulo = d.angulo, orden = if d.sentido > 0 then "izquierda" else "derecha" }, dur = d.aviso })
-	Combate.efecto("barrido", pos, { pos = pos, dir = dir, angulo = d.angulo, r0 = d.r0, r1 = d.r1, aviso = d.aviso, dura = d.dura, sentido = d.sentido, tono = d.tono })
+	Tacticas.efecto(m, "zona", pos, { forma = { tipo = "abanico", pos = pos, dir = dir, r0 = d.r0, r1 = d.r1, angulo = d.angulo, orden = if d.sentido > 0 then "izquierda" else "derecha" }, dur = d.aviso })
+	Tacticas.efecto(m, "barrido", pos, { pos = pos, dir = dir, angulo = d.angulo, r0 = d.r0, r1 = d.r1, aviso = d.aviso, dura = d.dura, sentido = d.sentido, tono = d.tono })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	Tacticas.mientras(m, function(dt)
 		t += dt
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
-			local suyo = t - tarda(b) -- cuándo va en su pantalla
+			local suyo = t - tarda(m, b) -- cuándo va en su pantalla
 			if p and suyo > 0 and suyo < d.dura + dt and p.Y - pos.Y < (d.alto or ALTA) then
 				local q = plano(p - pos)
 				local r = q.Magnitude
@@ -426,7 +496,7 @@ function Tacticas.barrido(m: Enemigo, d: Barrido)
 				end
 			end
 		end
-		return t < d.dura + TARDE
+		return t < d.dura + TARDE * m.ritmo
 	end)
 end
 
@@ -440,7 +510,7 @@ export type Banda = {
 function Tacticas.banda(m: Enemigo, d: Banda)
 	local pos, dir = d.pos, d.dir
 	local salva: (Vector3) -> boolean = d.salva or aLaVista
-	Combate.efecto("rayo", pos, { pos = pos, dir = dir, largo = d.largo, ancho = d.ancho, aviso = d.aviso, tono = d.tono, que = d.que, bajo = d.bajo })
+	Tacticas.efecto(m, "rayo", pos, { pos = pos, dir = dir, largo = d.largo, ancho = d.ancho, aviso = d.aviso, tono = d.tono, que = d.que, bajo = d.bajo })
 	Tacticas.luego(m, d.aviso, function()
 		pegar(m, function(p)
 			local q = plano(p - pos)
@@ -457,13 +527,21 @@ export type Aspas = { pos: Vector3, dir: Vector3, aspas: { Aspa }, aviso: number
 local MEDIA, GRACIA = 1.9, 0.7 -- la mitad de su grueso; cuánto tardan en volver a pegarte
 function Tacticas.aspas(m: Enemigo, d: Aspas)
 	local pos = plano(d.pos)
-	Combate.efecto("aspas", pos, { pos = pos, dir = d.dir, aspas = d.aspas, aviso = d.aviso, dura = d.dura, regreso = d.regreso })
+	local giran: { Aspa } = {} -- como se ven en las pantallas, en el tiempo de todos
+	for i, x in d.aspas do
+		giran[i] = { a = x.a, vel = x.vel * m.ritmo, tramos = x.tramos, alto = x.alto, tono = x.tono }
+	end
+	local r = d.regreso
+	Tacticas.efecto(m, "aspas", pos, {
+		pos = pos, dir = d.dir, aspas = giran, aviso = d.aviso, dura = d.dura,
+		regreso = if r then { en = r.en / m.ritmo, para = r.para / m.ritmo, vel = r.vel, bajo = r.bajo } else nil,
+	})
 	local t = -d.aviso
 	local listos: { [Combate.Entidad]: number } = {}
 	Tacticas.mientras(m, function(dt)
 		t += dt
 		for b in Combate.entidades do
-			local p, suyo = if b.jugador and t >= (listos[b] or 0) then b.posicion() else nil, t - tarda(b) -- cuándo va en su pantalla
+			local p, suyo = if b.jugador and t >= (listos[b] or 0) then b.posicion() else nil, t - tarda(m, b) -- cuándo va en su pantalla
 			if p and suyo > 0 and suyo <= d.dura then
 				local q = plano(p) - pos
 				local r = q.Magnitude
@@ -486,17 +564,17 @@ function Tacticas.aspas(m: Enemigo, d: Aspas)
 				end
 			end
 		end
-		return t < d.dura + TARDE
+		return t < d.dura + TARDE * m.ritmo
 	end)
 end
 
 -- Se le abre la guardia: se cansó, se atoró, se le rompió la armadura. Mientras dura recibe más daño (Config.Jefe.Abierto) y
 -- todas las pantallas lo enseñan.
 function Tacticas.abrir(m: Enemigo, segundos: number)
-	local hasta = math.max(m.entidad.abierto or 0, os.clock() + segundos)
-	m.entidad.abierto = hasta
+	local dura = segundos / m.ritmo
+	m.entidad.abierto = math.max(m.entidad.abierto or 0, os.clock() + dura)
 	m.raiz:SetAttribute("Abierto", true)
-	task.delay(segundos + 0.02, function()
+	task.delay(dura + 0.02, function()
 		if os.clock() >= (m.entidad.abierto or 0) then
 			m.raiz:SetAttribute("Abierto", nil)
 		end
@@ -505,15 +583,15 @@ end
 
 -- Se cubre: mientras dure no le entra nada. `alGolpe`: qué hace la primera vez que le pegan así.
 function Tacticas.cerrar(m: Enemigo, segundos: number, alGolpe: ((a: Combate.Entidad) -> ())?)
-	local e = m.entidad
-	local hasta = os.clock() + segundos
+	local e, dura = m.entidad, segundos / m.ritmo
+	local hasta = os.clock() + dura
 	e.cerrado = hasta
 	e.alCerrado = if alGolpe then function(a: Combate.Entidad)
 		e.alCerrado = nil
 		alGolpe(a)
 	end else nil
 	m.raiz:SetAttribute("Cerrado", true)
-	task.delay(segundos + 0.02, function()
+	task.delay(dura + 0.02, function()
 		if e.cerrado == hasta then
 			Tacticas.descubrir(m)
 		end
@@ -530,7 +608,7 @@ end
 local NACE, DE_GOLPE = 0.3, 5
 function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta: number, vel: number, dano: number, color: string?)
 	local nace = if desde >= DE_GOLPE then NACE else 0
-	Combate.efecto("onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color, nace = nace })
+	Tacticas.efecto(m, "onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color, nace = nace })
 	local t = -nace
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	Tacticas.mientras(m, function(dt)
@@ -538,7 +616,7 @@ function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
 			if p and p.Y - centro.Y < ALTA then
-				local r = desde + vel * (t - tarda(b)) -- por dónde va la onda en su pantalla
+				local r = desde + vel * (t - tarda(m, b)) -- por dónde va la onda en su pantalla
 				local d = math.max(math.abs(p.X - centro.X), math.abs(p.Z - centro.Z))
 				if r <= hasta and d <= r + GRUESO and d >= r - GRUESO - vel * dt and r >= desde then
 					tocados[b] = true
@@ -546,7 +624,7 @@ function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta
 				end
 			end
 		end
-		return desde + vel * (t - TARDE) < hasta
+		return desde + vel * (t - TARDE * m.ritmo) < hasta
 	end)
 end
 
@@ -582,6 +660,65 @@ function Tacticas.seguir(m: Enemigo, desde: Vector3, sigue: number, alFijar: (Ve
 	end)
 end
 
+-- ===== A quien pelea de lejos =====
+-- Nadie le gana gratis desde la otra orilla. A quien lleva un rato fuera de su alcance le revienta algo justo donde está o, si va corriendo, adonde
+-- va a llegar: hay que frenar, dar la vuelta o esquivar. Con la guardia abierta (tu premio), cubierto o transformándose se calma, y no empieza
+-- antes que su primer ataque. Sólo lo hacen los que traen `acosa` en su ficha: los demás ya tienen lo suyo (géiseres, faroles, saetas).
+local AVISO_LEJOS, MEDIO_LEJOS, CORRE, ENTRE_UNO_Y_OTRO = 0.95, 5, 24, 0.6
+function Tacticas.acosa(m: Enemigo, dt: number)
+	local jefe = m.info.jefe
+	local como = if jefe then jefe.acosa else nil
+	if not jefe or not como or dt <= 0 then
+		return
+	elseif not next(m.vistos) then -- nadie en su arena
+		if next(m.huellas) then
+			m.huellas = {}
+		end
+		return
+	end
+	local e, hora = m.entidad, os.clock()
+	local cada = if m.fase == 2 then como.furia else como.calma
+	local calla = cada == nil or m.turno == 0 or hora < math.max(e.invulnerable, e.aturdido, e.abierto or 0, e.cerrado or 0)
+	local a, lleva = nil :: Huella?, cada or 0
+	local siguen: { [Combate.Entidad]: Huella } = {}
+	for _, b in Tacticas.presentes(m) do
+		local aqui = b.posicion()
+		if not aqui then
+			continue
+		end
+		local p = plano(aqui)
+		local x = m.huellas[b] or { p = p, va = Vector3.zero, lejos = 0 }
+		siguen[b] = x
+		x.va = x.va:Lerp((p - x.p) / dt, 1 - math.exp(-10 * dt))
+		x.p = p
+		local lejos = plano(p - m.pos).Magnitude - m.info.radio > Config.Jefe.Lejos
+		x.lejos = if m.turno == 0 then 0 elseif calla then x.lejos elseif lejos then x.lejos + dt * m.ritmo else math.max(0, x.lejos - dt * 2)
+		if x.lejos >= lleva then
+			a, lleva = x, x.lejos
+		end
+	end
+	m.huellas = siguen -- quien se fue o cayó empieza de cero al volver
+	if not a then
+		return
+	elseif calla or hora < m.acoso then
+		return
+	end
+	m.acoso = hora + ENTRE_UNO_Y_OTRO
+	a.lejos = 0
+	local va = a.va.Magnitude
+	local meta = a.p + (if va > 4 then a.va.Unit * math.min(va, CORRE) * AVISO_LEJOS / m.ritmo else Vector3.zero)
+	local z = jefe.zona
+	meta = Vector3.new( -- parejo con los cuadritos del piso
+		math.floor(math.clamp(meta.X, z.x0 + MEDIO_LEJOS, z.x1 - MEDIO_LEJOS) / 2) * 2 + 1, 0,
+		math.floor(math.clamp(meta.Z, z.z0 + MEDIO_LEJOS, z.z1 - MEDIO_LEJOS) / 2) * 2 + 1)
+	local tono = if m.fase == 2 then como.enojado or como.tono else como.tono
+	if como.cae then
+		Tacticas.cuadroAvisado(m, meta, MEDIO_LEJOS, AVISO_LEJOS, m.info.dano * como.veces, nil, { cae = true, color = tono })
+	else
+		Tacticas.zonaAvisada(m, { tipo = "cuadro", pos = meta, medio = MEDIO_LEJOS, orden = "fuera" }, AVISO_LEJOS, m.info.dano * como.veces, nil, { tono = tono })
+	end
+end
+
 -- Un rayo quema el piso persiguiendo a alguien: es más lento que tú al principio y no puede dar vueltas cerradas.
 function Tacticas.rayoQuePersigue(m: Enemigo, desde: Vector3, dura: number, radio: number, dano: number)
 	local jefe = m.info.jefe
@@ -612,13 +749,13 @@ function Tacticas.rayoQuePersigue(m: Enemigo, desde: Vector3, dura: number, radi
 			Tacticas.apuntar(m, punto)
 		end
 		table.insert(antes, { t = t, p = punto })
-		while #antes > 2 and antes[2].t < t - TARDE - 0.15 do
+		while #antes > 2 and antes[2].t < t - TARDE * m.ritmo - 0.15 do
 			table.remove(antes, 1)
 		end
 		for b in Combate.entidades do
 			local q = if b.jugador and t > (quemado[b] or 0) then b.posicion() else nil
 			if q then
-				local visto = t - tarda(b) - 0.06 -- lo que además tarda su pantalla en suavizarlo
+				local visto = t - tarda(m, b) - 0.06 -- lo que además tarda su pantalla en suavizarlo
 				local donde = antes[1].p
 				for _, x in antes do
 					if x.t <= visto then

@@ -1160,6 +1160,9 @@ local function alEntrar(j: Player)
 		defensa = function()
 			return runa(e, "defensa") * peso(e)
 		end,
+		nivel = function()
+			return e.partida.nivel
+		end,
 	})
 	e = {
 		jugador = j, partida = partida, puedeGuardar = puedeGuardar, entidad = entidad, energia = 100, modo = "", enMano = "", pocas = false,

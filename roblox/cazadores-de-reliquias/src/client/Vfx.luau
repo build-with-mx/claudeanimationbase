@@ -287,7 +287,7 @@ function Vfx.brota(nombre: string, cf: CFrame, escala: Vector3 | number, op: Bro
 		x.p.Parent = Dibujo.carpeta
 		animar(x.p, entra, meta, BACK)
 	end
-	task.delay(entra + queda, function()
+	Dibujo.espera(entra + queda, function()
 		local sale = o.sale or "rompe"
 		if sale == "rompe" then
 			local mayor: Trozo? = nil
@@ -359,7 +359,7 @@ function Vfx.lanza(nombre: string, de: CFrame, a: CFrame, escala: Vector3 | numb
 			p:Destroy()
 		end
 	end
-	task.delay(t, function()
+	Dibujo.espera(t, function()
 		if o.alLlegar then
 			o.alLlegar()
 		end
@@ -368,7 +368,7 @@ function Vfx.lanza(nombre: string, de: CFrame, a: CFrame, escala: Vector3 | numb
 				Dibujo.luego(queda, p, sale)
 			end
 		elseif queda > 0 then
-			task.delay(queda, borra)
+			Dibujo.espera(queda, borra)
 		else
 			borra()
 		end
@@ -577,7 +577,7 @@ function Vfx.motas(que: string, cf: CFrame, m: Motas): BasePart
 	if m.cada then
 		e.Rate = m.cada * k
 		e.Enabled = true
-		task.delay(dura, function()
+		Dibujo.espera(dura, function()
 			e.Enabled = false
 		end)
 	end
@@ -613,7 +613,7 @@ function Vfx.prende(base: BasePart, lugar: CFrame, que: string, m: Motas)
 	e.Rate = (m.cada or 20) * detalle(base.Position)
 	e.Parent = a
 	if m.dura then
-		task.delay(m.dura, function()
+		Dibujo.espera(m.dura, function()
 			e.Enabled = false
 		end)
 		Debris:AddItem(a, m.dura + (m.vida[2] or m.vida[1]) + 0.1)
@@ -1004,7 +1004,7 @@ function Vfx.alumbra(pos: Vector3, rango: number, color: Color3, brillo: number,
 	l.Color, l.Range, l.Brightness, l.Shadows = color, rango, 0, false
 	l.Parent = p
 	animar(l, 0.15, { Brightness = brillo })
-	task.delay(math.max(0.15, t - 0.3), function()
+	Dibujo.espera(math.max(0.15, t - 0.3), function()
 		animar(l, 0.3, { Brightness = 0 })
 	end)
 	Debris:AddItem(p, t + 0.05)
@@ -1352,7 +1352,7 @@ function Vfx.barrida(base: CFrame, radio: number, desde: number, hasta: number, 
 			local gira = A(0, math.rad(desde) + paso * i, 0)
 			local x = ancla(gira * CFrame.new(0, 0, -r) * cara * CFrame.new(0, -w / 2, 0), eje)
 			anclas[i + 1] = x
-			task.delay(entra * 0.8, function()
+			Dibujo.espera(entra * 0.8, function()
 				animar(x, dura, { Position = gira * V(0, 0, -(r * crece - w * 0.06)) }, QUAD, SALE)
 			end)
 		end
@@ -1362,7 +1362,7 @@ function Vfx.barrida(base: CFrame, radio: number, desde: number, hasta: number, 
 			v:SetTextureOffset((i - 1) / n)
 			v.CurveSize0, v.CurveSize1, v.ZOffset, v.FaceCamera = mango * (r - w / 2), mango * (r - w / 2), z, false
 			animar(v, entra, { Width0 = w, Width1 = w }, QUAD, SALE)
-			task.delay(entra * 0.8, function()
+			Dibujo.espera(entra * 0.8, function()
 				animar(v, dura, { CurveSize0 = mango * r * crece, CurveSize1 = mango * r * crece, Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
 			end)
 		end
@@ -1391,7 +1391,7 @@ function Vfx.raya(que: string, de: Vector3, a: Vector3, grueso: number, color: C
 	local v = cinta(Imagenes.de(que) or "", p, q, (o.w0 or 1) * ancho, ancho, o.color2 or color, color, o.brillo or 2.6, o.suma or 1)
 	v.TextureLength, v.TextureSpeed, v.FaceCamera, v.Segments = o.veces or 1, o.corre or 0, true, 1
 	animar(q, entra, { Position = a }, QUAD, SALE)
-	task.delay(entra + queda, function()
+	Dibujo.espera(entra + queda, function()
 		animar(v, t, { Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
 	end)
 	Debris:AddItem(p, entra + queda + t + 0.05)
@@ -1430,7 +1430,7 @@ function Vfx.cinta(que: string, puntos: { Vector3 }, ancho: number, color: Color
 	for i = 1, n do
 		local a, b = anclas[i], anclas[i + 1]
 		local largo = (puntos[i + 1] - puntos[i]).Magnitude
-		task.delay((i - 1) / n * entra, function()
+		Dibujo.espera((i - 1) / n * entra, function()
 			if not a.Parent then
 				return
 			end
@@ -1440,7 +1440,7 @@ function Vfx.cinta(que: string, puntos: { Vector3 }, ancho: number, color: Color
 			v:SetTextureOffset((i - 1) / n * veces % 1)
 			v.CurveSize0, v.CurveSize1, v.Segments = largo / 3, largo / 3, 6
 			animar(v, 0.06, { Width0 = w0, Width1 = w1 })
-			task.delay(entra * (1 - (i - 1) / n * 0.6) + queda, function()
+			Dibujo.espera(entra * (1 - (i - 1) / n * 0.6) + queda, function()
 				animar(v, t, { Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
 			end)
 		end)

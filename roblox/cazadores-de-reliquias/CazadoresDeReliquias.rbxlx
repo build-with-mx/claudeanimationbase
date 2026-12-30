@@ -1102,9 +1102,9 @@ end
 
 -- Porcentajes en el orden de Rarezas. Cada fila suma 100.
 Botin.Tablas = {
-	Comun = { 70, 24, 5, 0.85, 0.1, 0.03, 0.015, 0.005 },
-	Raro = { 35, 43, 17, 3.9, 0.8, 0.2, 0.07, 0.03 },
-	Infernal = { 0, 45, 35, 15, 3.5, 1, 0.3, 0.2 },
+	Comun = { 80, 17, 2.7, 0.25, 0.04, 0.007, 0.002, 0.001 },
+	Raro = { 52, 37, 9.7, 1, 0.22, 0.05, 0.02, 0.01 },
+	Infernal = { 0, 64, 30, 5, 0.8, 0.15, 0.03, 0.02 },
 	JefePiedra = { 0, 50, 32, 13, 3.5, 1, 0.3, 0.2 },
 	JefeAlba = { 0, 41, 36, 16.5, 4.7, 1.25, 0.35, 0.2 },
 	JefeFaraon = { 0, 30, 40, 21, 6.5, 1.8, 0.45, 0.25 },
@@ -1612,7 +1612,10 @@ export type InfoEnemigo = {
 	lanza: string?, -- con qué le tira a quien se le trepa (tono de client/Pixel); si no, una piedra
 	-- mira: hacia dónde queda su entrada · cubre: lo que dice su barra cuando no le entra nada · lema: lo que dice su letrero al entrar
 	-- cerca: a qué distancia deja de acercarse (12) · prisa: cuántas veces más rápido camina enfurecido · casa: dónde espera, si no es en medio
-	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, casa: Vector3?, lema: string, cortina: Cortina }?,
+	-- ritmo: qué tan aprisa corre su reloj, tranquilo y enojado, si no es el de todos (Config.Jefe.Ritmo) · descanso: cuánto para entre ataques, igual
+	-- acosa: lo que le revienta a quien pelea de lejos (server/Tacticas): cada cuántos segundos, tranquilo y enojado (sin número, no lo hace), cuántas
+	-- veces su daño, de qué color y si cae del cielo
+	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, casa: Vector3?, lema: string, cortina: Cortina, ritmo: { Calma: number, Furia: number }?, descanso: { Calma: number, Furia: number, Final: number }?, acosa: { calma: number?, furia: number?, veces: number, tono: string, enojado: string?, cae: boolean? }? }?,
 	color: Color3?, -- de qué color se ve lo suyo, si no es el de su elemento
 }
 Config.Enemigos = {
@@ -1670,6 +1673,7 @@ Config.Enemigos = {
 		nombre = "Guardián de Piedra", vida = 1700, dano = 18, velocidad = 11, alerta = 85, correa = 110,
 		alcance = 16, espera = 2.2, radio = 8, altura = 24, exp = 350, monedas = 200, reaparece = 120, elemento = "Runas",
 		jefe = { zona = Config.Templo, mira = Vector3.new(0, 0, 1), tabla = "JefePiedra", poder = "Runas", icono = "🗿", nivel = 5, mision = "jefe", esencias = 2, lema = "Nadie ha cruzado su templo",
+			ritmo = { Calma = 1, Furia = 1.1 }, descanso = { Calma = 1.1, Furia = 0.5, Final = 0.3 }, acosa = { furia = 3.6, veces = 0.9, tono = "NUCLEO", cae = true },
 			cortina = { en = Vector3.new(0, 0, -480.2), adentro = Vector3.new(0, 0, -1), ancho = 26, alto = 27, tarda = 0, tono = "ORO", furia = "BRASA", sello = "FxSelloRunas" },
 		},
 	},
@@ -1677,6 +1681,7 @@ Config.Enemigos = {
 		nombre = "Alba, la Espada Viviente", vida = 2500, dano = 21, velocidad = 14, alerta = 85, correa = 110,
 		alcance = 20, espera = 2.1, radio = 5, altura = 25, exp = 520, monedas = 290, reaparece = 135, elemento = "Alba",
 		jefe = { zona = Config.Pedestal, mira = Vector3.new(-1, 0, 0), tabla = "JefeAlba", poder = "Alba", icono = "🌅", nivel = 8, mision = "secreta", esencias = 3, cubre = "Tiene el ojo cerrado: ¡no le pegues!", lema = "Una espada sin dueño",
+			ritmo = { Calma = 1.05, Furia = 1.15 }, acosa = { calma = 4, furia = 3, veces = 1.4, tono = "ALBA" },
 			cortina = { en = Vector3.new(-1940.8, 0, -560), adentro = Vector3.new(-1, 0, 0), ancho = 19, alto = 23, tarda = 1.2, tono = "ALBA", furia = "ORO", sello = "FxSelloAlba" },
 		},
 	},
@@ -1684,6 +1689,7 @@ Config.Enemigos = {
 		nombre = "Faraón Maldito", vida = 3400, dano = 26, velocidad = 12, alerta = 85, correa = 110,
 		alcance = 40, espera = 2, radio = 5, altura = 21, exp = 750, monedas = 400, reaparece = 150, elemento = "Maldicion",
 		jefe = { zona = Config.Tumba, mira = Vector3.new(1, 0, 0), tabla = "JefeFaraon", poder = "Maldicion", icono = "💀", nivel = 12, mision = "faraon", esencias = 4, lema = "Mil años sin dormir",
+			ritmo = { Calma = 1.05, Furia = 1.15 }, acosa = { calma = 5, furia = 3.6, veces = 1, tono = "VENENO" },
 			cortina = { en = Vector3.new(-225.8, 0, -260), adentro = Vector3.new(-1, 0, 0), ancho = 24.6, alto = 20, tarda = 0, tono = "VENENO", furia = "VENENO", sello = "FxSelloMaldicion" },
 		},
 	},
@@ -1691,6 +1697,7 @@ Config.Enemigos = {
 		nombre = "Autómata en Ruinas", vida = 5500, dano = 36, velocidad = 8, alerta = 85, correa = 110,
 		alcance = 22, espera = 1.9, radio = 7, altura = 24, exp = 1080, monedas = 570, reaparece = 165, elemento = "Rayo",
 		jefe = { zona = Config.Fundicion, mira = Vector3.new(-1, 0, 0), tabla = "JefeAutomata", poder = "Rayo", icono = "⚙️", nivel = 16, mision = "automata", esencias = 5, lema = "Aún cumple su última orden",
+			ritmo = { Calma = 1.05, Furia = 1.15 }, acosa = { calma = 3.4, furia = 2.6, veces = 0.9, tono = "ORO" },
 			cortina = { en = Vector3.new(1950, 0, -560), adentro = Vector3.new(1, 0, 0), ancho = 24, alto = 24, radio = 12.6, tarda = 1.2, tono = "CELESTE", furia = "BRASA", sello = "FxSelloEngrane" },
 		},
 	},
@@ -1698,18 +1705,20 @@ Config.Enemigos = {
 		nombre = "Señor de la Guerra", vida = 7200, dano = 43, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 18, espera = 1.8, radio = 6, altura = 22, exp = 1500, monedas = 800, reaparece = 180, elemento = "Sombra",
 		jefe = { zona = Config.Campo, mira = Vector3.new(-1, 0, 0), tabla = "JefeGuerra", poder = "Sombra", icono = "👹", nivel = 20, mision = "guerra", esencias = 6, lema = "El último de su ejército",
+			ritmo = { Calma = 1.2, Furia = 1.3 }, acosa = { calma = 1.8, furia = 1.3, veces = 1.1, tono = "BRASA", enojado = "ESPECTRO" },
 			cortina = { en = Vector3.new(226.1, 0, -260), adentro = Vector3.new(1, 0, 0), ancho = 38.6, alto = 34, tarda = 0, tono = "SANGRE", furia = "ESPECTRO", sello = "FxSelloGuerra" },
 		},
 	},
 	JefeFenix = {
-		nombre = "Fénix de Ceniza", vida = 9300, dano = 53, velocidad = 16, alerta = 85, correa = 110,
+		nombre = "Fénix de Ceniza", vida = 9700, dano = 57, velocidad = 16, alerta = 85, correa = 110,
 		alcance = 24, espera = 1.8, radio = 6, altura = 24.3, exp = 2150, monedas = 1100, reaparece = 195, elemento = "Fuego",
 		jefe = { zona = Config.Nido, mira = Vector3.new(1, 0, 0), tabla = "JefeFenix", poder = "Fuego", icono = "🔥", nivel = 25, mision = "fenix", esencias = 7, lema = "Morir es sólo el principio",
+			acosa = { calma = 3, veces = 0.8, tono = "LUMBRE", cae = true }, -- renacido, su cráter escupe brasas él solo
 			cortina = { en = Vector3.new(2060, 0, 560), adentro = Vector3.new(-1, 0, 0), ancho = 16, alto = 24, radio = 8.4, tarda = 1.2, tono = "LUMBRE", furia = "CELESTE", sello = "FxSelloFenix" },
 		},
 	},
 	JefeLeviatan = { -- su altura es la de sus aletas; mira desde 26
-		nombre = "Leviatán del Abismo", vida = 15000, dano = 86, velocidad = 9, alerta = 85, correa = 110,
+		nombre = "Leviatán del Abismo", vida = 15000, dano = 80, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.7, radio = 7, altura = 38.8, exp = 3000, monedas = 1500, reaparece = 210, elemento = "Hielo",
 		jefe = { zona = Config.Abismo, mira = Vector3.new(-1, 0, 0), tabla = "JefeLeviatan", poder = "Hielo", icono = "🌊", nivel = 30, mision = "leviatan", esencias = 8, lema = "Lo que el mar escondió",
 			cortina = { en = Vector3.new(-2066, 0, 560), adentro = Vector3.new(1, 0, 0), ancho = 16, alto = 26, radio = 8.4, tarda = 1.2, tono = "MAREA", furia = "ABISMO", sello = "FxSelloAbismo" },
@@ -1719,13 +1728,15 @@ Config.Enemigos = {
 		nombre = "Dragón de Jade", vida = 25000, dano = 100, velocidad = 10, alerta = 85, correa = 110,
 		alcance = 30, espera = 1.6, radio = 8, altura = 39.6, exp = 4200, monedas = 2000, reaparece = 225, elemento = "Dragon",
 		jefe = { zona = Config.Cima, mira = Vector3.new(0, 0, 1), tabla = "JefeDragon", poder = "Lanza", icono = "🐉", nivel = 36, mision = "dragon", esencias = 9, cerca = 19, prisa = 1.3, lema = "Tú lo despertaste",
+			ritmo = { Calma = 1.12, Furia = 1.22 },
 			cortina = { en = Vector3.new(2000, 0, -1620.4), adentro = Vector3.new(0, 0, -1), ancho = 28, alto = 26, tarda = 1.2, tono = "JADE", furia = "DRAGON", sello = "FxSelloDragon" },
 		},
 	},
 	JefeDios = { -- flota sentado: su altura es la de su disco
-		nombre = "El Dios Olvidado", vida = 34000, dano = 125, velocidad = 9, alerta = 85, correa = 110,
+		nombre = "El Dios Olvidado", vida = 35000, dano = 115, velocidad = 9, alerta = 85, correa = 110,
 		alcance = 34, espera = 1.6, radio = 8.5, altura = 30.2, exp = 6000, monedas = 2800, reaparece = 240, elemento = "Cosmos", color = Color3.fromRGB(255, 214, 110),
 		jefe = { zona = Config.Atrio, mira = Vector3.new(0, 0, 1), tabla = "JefeDios", poder = "Espada", icono = "🌞", nivel = 45, mision = "dios", esencias = 12, cerca = 20, prisa = 1.3, casa = Vector3.new(-2000, 0, -1746), cubre = "El último recuerdo: ¡aguanta!", lema = "Nadie recuerda su nombre",
+			ritmo = { Calma = 1.12, Furia = 1.25 },
 			cortina = { en = Vector3.new(-2000, 0, -1625.5), adentro = Vector3.new(0, 0, -1), ancho = 14, alto = 18, tarda = 1.2, tono = "DIVINO", furia = "ECLIPSE", sello = "FxSelloSol" },
 		},
 	},
@@ -1818,7 +1829,37 @@ Config.Jefe = {
 	Abierto = 1.5, -- cuánto más se le pega mientras tiene la guardia abierta: cansado, atorado o con la armadura rota
 	EsenciasDelMejor = 1, -- de más para el mejor de la ronda
 	NivelDeMas = 15, -- quien le lleva más niveles que esto al jefe no pasa de ×1 ni es «el mejor de la ronda»
+	Crece = { Vida = 0.8, Dano = 0.7, MasVida = 0.003, MasDano = 0.005 }, -- contra quien le lleva nivel, qué tanto de lo que esa persona ganó gana también él, y cuánto más por cada nivel que le lleve (ver Config.crece)
+	PremioCrece = true, -- …y paga de más lo mismo que aguanta de más
+	Ritmo = { Calma = 1.1, Furia = 1.2 }, -- a qué ritmo corre su reloj (ver Tacticas.ahora), si en su ficha no dice otro
+	Apura = { Niveles = 25, Calma = 1.15, Furia = 1.25 }, -- si a todos los que están adentro les sobran tantos niveles, el que iba más tranquilo corre a este paso (con menos, a medio camino)
+	Descanso = { Calma = 0.8, Furia = 0.3, Final = 0.05 }, -- segundos entre un ataque y el que sigue: tranquilo, enojado y acorralado
+	Acorralado = 0.25, -- con menos de esta parte de su vida ya casi no para
+	Lejos = 20, -- a cuántos studs de su cuerpo ya se pelea «de lejos» (ver Tacticas.acosa)
 }
+-- Un jefe mide a cada quien por separado. A quien llega con más nivel del que pide le aguanta más y le pega más fuerte, como si el jefe también
+-- hubiera subido, pero menos que esa persona: ser más fuerte siempre conviene. A quien pelea a su lado con menos nivel no le cambia nada.
+-- Contesta cuántas veces más vale eso suyo (`campo`) contra alguien de ese nivel; 1 = lo de siempre.
+export type Campo = "vida" | "dano" | "exp" | "monedas"
+-- Cuánta vida tiene y cuántas veces pega lo de un principiante alguien de ese nivel, con el equipo, las runas y la categoría que suele traer.
+local function suVida(nivel: number): number
+	return 85 + 8.9 * nivel
+end
+local function suGolpe(nivel: number): number
+	return 0.75 + 0.066 * nivel + 0.0006 * nivel * nivel
+end
+function Config.crece(jefe: string, nivel: number, campo: Campo): number
+	local info = Config.Enemigos[jefe]
+	local suyo = if info and info.jefe then info.jefe.nivel else nil
+	if not suyo or nivel <= suyo then
+		return 1
+	end
+	local c, lleva = Config.Jefe.Crece, nivel - suyo
+	if campo == "dano" then
+		return (suVida(nivel) / suVida(suyo)) ^ math.min(1, c.Dano + lleva * c.MasDano)
+	end
+	return (suGolpe(nivel) / suGolpe(suyo)) ^ math.min(1, c.Vida + lleva * c.MasVida)
+end
 
 -- Runas de jefe (cuáles hay y qué dan: Runas.luau).
 Config.RanurasRuna = { 1, 15, 30 } -- nivel al que se abre cada lugar para llevar una
@@ -1831,15 +1872,16 @@ Config.Renacer = { Espera = 300, Invulnerable = 2.5 } -- la runa de Ceniza
 Config.Lava = { Dano = 12, Parte = 0.06, Altura = 4.6, Hondo = 2.7 }
 
 -- `reliquia`: cada cuántas veces (en %) trae una. Si no trae, deja el doble de monedas y la probabilidad del siguiente sube `SubeCofre`, hasta que
--- salga una y vuelva a empezar (la misma regla que el poder de un jefe). Con eso, de cada 100 traen: unos 22 comunes, 41 raros y 76 infernales.
+-- salga una y vuelva a empezar (la misma regla que el poder de un jefe). Con eso, de cada 100 traen: unos 9 comunes, 13 raros y 27 infernales.
+-- `espera`: segundos en volver a llenarse. `objeto`: cada cuántas veces (en %) trae además una poción o algo así.
 Config.Cofres = {
-	Comun = { nombre = "Cofre común", espera = 180, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10, reliquia = 10 },
-	Raro = { nombre = "Cofre raro", espera = 480, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30, reliquia = 35 },
-	Infernal = { nombre = "Cofre infernal", espera = 900, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 75 },
-	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0, reliquia = 100 },
-} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number } }
-Config.SubeCofre = 5
-Config.PrimerCofre = 18 -- quien empieza llega como si ya llevara tantos cofres vacíos: el primero que abre en su vida trae reliquia segura
+	Comun = { nombre = "Cofre común", espera = 600, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10, reliquia = 2, objeto = 35 },
+	Raro = { nombre = "Cofre raro", espera = 1800, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30, reliquia = 8, objeto = 60 },
+	Infernal = { nombre = "Cofre infernal", espera = 3600, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 25, objeto = 100 },
+	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0, reliquia = 100, objeto = 100 },
+} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number, objeto: number } }
+Config.SubeCofre = 1
+Config.PrimerCofre = 98 -- quien empieza llega como si ya llevara tantos cofres vacíos: el primero que abre en su vida trae reliquia segura
 
 export type Evolucion = { nivel: number, esencias: number, monedas: number }
 -- Nivel de cada arma y cada poder: sube SÓLO al usarlo (nada de monedas ni por llevarlo puesto).
@@ -2057,7 +2099,7 @@ Config.TopeObjetos = 20 -- de cada uno
 Config.EsperaObjeto = 6 -- segundos entre un objeto y otro
 Config.CaeObjeto = 0.15 -- probabilidad de que un enemigo normal suelte uno
 
-Config.Tienda = { CofreComun = 1000, ReiniciarPorNivel = 100 }
+Config.Tienda = { CofreComun = 2500, ReiniciarPorNivel = 100 }
 -- Repartir otra vez tus puntos de atributo: más caro mientras más has crecido, y al alcance de quien va empezando y se equivocó.
 function Config.precioReinicio(nivel: number): number
 	return Config.Tienda.ReiniciarPorNivel * nivel
@@ -2066,7 +2108,7 @@ end
 -- El viejo cazador, en la plaza del refugio: da las misiones, entrega sus premios y, desde que vences al primer jefe, encargos (ver Trabajos).
 Config.Cazador = { Vecino = "Cazador", Alcance = 20 } -- quién es en Aldea.Vecinos; desde qué tan lejos se le cobra
 -- Con quién se abren y en qué misión; cada cuántos regala un cofre, y de cuáles.
-Config.Encargos = { Abre = "JefePiedra", Mision = "jefe", Sellos = 5, Cofre = "Raro" }
+Config.Encargos = { Abre = "JefePiedra", Mision = "jefe", Sellos = 10, Cofre = "Raro" }
 
 export type Mision = {
 	id: string, nombre: string, texto: string, icono: string,
@@ -2183,6 +2225,7 @@ export type Forma = {
 	paso: number?, -- lado de los cuadritos; sin decirlo, 2 (4 si es enorme; en el tablero, media casilla)
 	orden: string?, -- cómo se va encendiendo: dentro (de `pos` hacia fuera), fuera, derecha (empieza por su derecha) o izquierda
 	alto: number?, -- hasta qué altura pega (14: ni saltando te salvas)
+	junta: boolean?, -- se enciende de un jalón y no por tiempos: menos piezas, para lo que va en muchos pedazos
 }
 
 local function frente(f: Forma): (number, number)
@@ -2333,7 +2376,7 @@ function Formas.renglones(f: Forma, grupos: number): { Renglon }
 		local fila = {}
 		for ix = x0 - 1, x1 + 1 do
 			local si, a, d = celda(f, ix, iz, p, fx, fz)
-			fila[ix - x0 + 2] = if si then math.min(grupos, 1 + math.floor(cuando(f, a, d) * grupos)) * 2 else 0
+			fila[ix - x0 + 2] = if not si then 0 elseif f.junta then 2 else math.min(grupos, 1 + math.floor(cuando(f, a, d) * grupos)) * 2
 		end
 		claves[iz - z0 + 2] = fila
 	end
@@ -2344,11 +2387,12 @@ function Formas.renglones(f: Forma, grupos: number): { Renglon }
 	end
 	-- las casillas de un tablero se leen solas; y una tira angosta de cuadritos grandes sería toda orilla
 	local contorno = f.tipo ~= "tablero" and not (p >= 4 and f.tipo ~= "abanico" and f.tipo ~= "corona" and ((f.ancho or 99) < p * 4 or f.huecos ~= nil))
+	local toda = f.tipo == "carril" and (f.ancho or 99) <= p * 2 -- y una de dos cuadritos no tiene en medio: toda es orilla
 	local orillas: { { boolean } } = {}
 	for q = 1, alto do
 		local fila = {}
 		for c = 1, ancho do
-			fila[c] = contorno and llena(c, q) and not (llena(c - 1, q) and llena(c + 1, q) and llena(c, q - 1) and llena(c, q + 1))
+			fila[c] = contorno and llena(c, q) and (toda or not (llena(c - 1, q) and llena(c + 1, q) and llena(c, q - 1) and llena(c, q + 1)))
 		end
 		orillas[q] = fila
 	end
@@ -3465,6 +3509,11 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Valle", titulo = "El Valle del Coloso Dormido", texto = "Una zona nueva para los niveles 20 a 45. Se entra por una grieta de hielo, al fondo de las ruinas." },
 		{ icono = "Alfa", titulo = "Los que viven en la nieve", texto = "Lobos de cristal con su alfa y guerreros escarchados. Dan mucha más experiencia que los de las ruinas." },
 		{ icono = "Cofre", titulo = "Tres cofres nuevos", texto = "Dos raros y uno infernal esperan en el hielo. ¿Los encuentras?" },
+	},
+	{ -- jefes y cofres más difíciles
+		{ icono = "JefePiedra", titulo = "Los jefes despertaron de malas", texto = "Atacan más seguido, encadenan golpes al enojarse y ya no dejan en paz a quien les pelea de lejos." },
+		{ icono = "Nivel", titulo = "Ahora miden tu nivel", texto = "Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte. También te paga más." },
+		{ icono = "Cofre", titulo = "Cofres más difíciles", texto = "Las reliquias salen mucho menos y cada cofre tarda más en llenarse otra vez. Lo raro ahora sí es raro." },
 	},
 }
 
@@ -5741,7 +5790,9 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 			Jugadores.aviso(j, `🪙 +{monedas} monedas · Sin reliquia esta vez: +{Config.SubeCofre}% para el próximo cofre`, "bien", "cofre")
 		end
 		Jugadores.darExp(j, info.exp)
-		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
+		if azar:NextNumber() * 100 < info.objeto then
+			Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
+		end
 		if cofre.tipo == "Infernal" then
 			p.infernales += 1
 			j:SetAttribute("Infernales", p.infernales)
@@ -5831,6 +5882,8 @@ export type Entidad = {
 	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
+	nivel: (() -> number)?, -- el de un jugador…
+	jefe: string?, -- …y de qué jefe es esto (él, o algo suyo a lo que se le pega): cada quien pelea con él a su altura
 	arena: Config.Zona?, cortina: Config.Cortina?, -- los jefes sólo reciben daño de quien está dentro de su arena, pasando la cortina
 	defensa: (() -> number)?, -- runas: parte del daño que no le llega
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
@@ -5928,12 +5981,12 @@ Combate.pared = pared
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
 	quitarVida: (number, Entidad?, string?, string?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
-	arena: Config.Zona?, cortina: Config.Cortina?, defensa: (() -> number)?,
+	arena: Config.Zona?, cortina: Config.Cortina?, defensa: (() -> number)?, nivel: (() -> number)?, jefe: string?,
 }): Entidad
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
-		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa,
+		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa, nivel = datos.nivel, jefe = datos.jefe,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		brasas = {}, porCurar = 0, porCurarDesde = -100, vuelta = 0,
 		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
@@ -6094,6 +6147,14 @@ local function leLlega(b: Entidad, amuleto: number): number
 	return 1 - math.min(amuleto + (if b.defensa then b.defensa() else 0), Config.TopeDefensa)
 end
 
+-- A quien le lleva niveles, un jefe le pega más fuerte (`suben`) y le aguanta más: de lo que le pega, le quita menos (`leQuita`).
+local function suben(a: Entidad?, b: Entidad): number
+	return if a and a.jefe and b.nivel then Config.crece(a.jefe, b.nivel(), "dano") else 1
+end
+local function leQuita(a: Entidad?, b: Entidad, dano: number): number
+	return if a and a.nivel and b.jefe then dano / Config.crece(b.jefe, a.nivel(), "vida") else dano
+end
+
 -- El don Infernal: una parte del golpe se queda ardiendo. Lo que ya ardía no se pierde: se suma y vuelve a empezar la cuenta.
 local function dejarBrasas(a: Entidad, b: Entidad, cuanto: number, con: string)
 	local x = b.brasas[a] or { falta = 0, hasta = 0, con = con }
@@ -6162,6 +6223,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	local abierto = ahora < (b.abierto or 0)
 	dano *= if abierto then Config.Jefe.Abierto else 1
 	dano *= if don and b.pesado then 1 + don.jefes else 1
+	dano *= suben(a, b)
 	dano = math.max(1, math.floor(dano + 0.5))
 	if a and a.pesado and b.jugador then -- dos golpes de un jefe encimados cuentan como el más fuerte, no como la suma: un error se paga una vez
 		local antes = if ahora < b.encimaHasta then b.encima else 0
@@ -6208,7 +6270,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		de = if a and a.jugador then a.jugador.UserId else nil, rework = golpe.rework,
 	})
 	b.despierto = if (golpe.rework or 0) >= Habilidades.CAMBIA then familia else nil
-	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
+	b.quitarVida(leQuita(a, b, dano), a, familia) -- al final: puede morir y desaparecer
 	return dano
 end
 
@@ -6521,13 +6583,13 @@ local function arder(b: Entidad)
 	local function quemar(dano: number, de: Entidad?, con: string?)
 		b.golpeado = ahora
 		Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", brasa = true, quien = b.jugador and b.jugador.UserId, de = de and de.jugador and de.jugador.UserId })
-		b.quitarVida(dano, de, "Fuego", con)
+		b.quitarVida(leQuita(de, b, dano), de, "Fuego", con)
 	end
 	if ahora < (b.cerrado or 0) then
 		return -- cubierto no le entra nada: las brasas esperan
 	end
 	if ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
-		quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5)), b.ardeDe, b.ardeCon)
+		quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) * suben(b.ardeDe, b) + 0.5)), b.ardeDe, b.ardeCon)
 	end
 	for de, x in table.clone(b.brasas) do
 		-- lo que falta, repartido entre los segundos que quedan: al final siempre quemó lo que tenía que quemar
@@ -7034,7 +7096,7 @@ function Datos.nueva(): Partida
 		reworks[familia] = { 0, 0, 0, 0 }
 	end
 	return {
-		version = 8, nivel = 1, exp = 0, puntos = 0,
+		version = 9, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, compradas = 0, compras = {}, reinicios = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, secos = Config.PrimerCofre, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
@@ -7118,6 +7180,9 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	-- Quien ya jugaba cuando todos los cofres traían reliquia empieza desde cero; quien apenas lleva la espada y su primer poder conserva el
 	-- primer cofre seguro.
 	p.secos = entero(crudo.secos, if lleva > 2 then 0 else Config.PrimerCofre, 0, 100)
+	if entero(crudo.version, 1, 1, 1e6) < 9 then -- hasta la versión 8 cada cofre vacío sumaba 5%, y con 18 ya era seguro: lo que llevaba juntado vale lo mismo
+		p.secos = if p.secos >= 18 then Config.PrimerCofre else p.secos * 5
+	end
 	for _, familia in Config.OrdenPases do
 		p.finales[familia] = if tabla("finales")[familia] == true then true else nil
 	end
@@ -7414,6 +7479,7 @@ local AIRE = 1.2 -- cuánto espacio se dejan entre ellos, contra lo que miden
 local SUBE = 18 -- studs por segundo que sube o baja al pisar una loma: un escalón de 2, en un décimo de segundo
 local TREPADO = 6.5 -- a quien está parado más arriba que esto ya no lo alcanzan con las manos…
 local TECHO = 14.5 -- …y un jefe, con nada
+local NOTA = 1.25 -- desde cuánto más le aguanta a alguien por su nivel se lo dice al entrar
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
@@ -7427,9 +7493,12 @@ end
 
 -- Lo que se lleva cada quien que peleó: monedas y experiencia (para él y para las reliquias que usó).
 local function pagar(m: Enemigo, j: Player, usos: { [string]: number })
-	Jugadores.ganarMonedas(j, m.info.monedas)
-	Jugadores.darExp(j, m.info.exp)
-	Jugadores.expVictoria(j, m.info.exp * Config.Reliquia.ExpPorVictoria, usos)
+	local e = Jugadores.estado(j)
+	local nivel = if e and Config.Jefe.PremioCrece then e.partida.nivel else 1
+	local exp = math.floor(m.info.exp * Config.crece(m.tipo, nivel, "exp") + 0.5)
+	Jugadores.ganarMonedas(j, m.info.monedas * Config.crece(m.tipo, nivel, "monedas"))
+	Jugadores.darExp(j, exp)
+	Jugadores.expVictoria(j, exp * Config.Reliquia.ExpPorVictoria, usos)
 end
 
 type Peleador = { jugador: Player, usos: { [string]: number }, dano: number, sobrado: boolean }
@@ -7575,7 +7644,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	raiz:SetAttribute("VidaMax", info.vida)
 	local m: Enemigo = nil :: any -- se llena abajo
 	local entidad = Combate.nueva({
-		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil, arena = if info.jefe then info.jefe.zona else nil, cortina = if info.jefe then info.jefe.cortina else nil,
+		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil, jefe = if info.jefe then tipo else nil, arena = if info.jefe then info.jefe.zona else nil, cortina = if info.jefe then info.jefe.cortina else nil,
 		posicion = function()
 			return if m.vivo then m.pos + Vector3.new(0, 3, 0) else nil
 		end,
@@ -7613,7 +7682,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = if info.jefe then info.jefe.mira else Vector3.new(0, 0, 1), -- un jefe espera viendo hacia su entrada
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0, persigue = 0, callado = 0,
 		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargaVel = 58, cargaAncho = 16, cargados = {}, vistos = {}, vacio = 0, recupera = false,
-		fase = 1, pelea = 0, altos = {},
+		fase = 1, pelea = 0, altos = {}, ritmo = 1, base = 0, desde = 0, sobra = 0, acoso = 0, huellas = {},
 	} :: Enemigo
 	raiz.CFrame = CFrame.lookAlong(casa + Vector3.new(0, info.altura / 2, 0), m.mira)
 	raiz.Parent = carpeta
@@ -7627,19 +7696,26 @@ end
 local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
 	local plan = Jefes[m.tipo]
 	local furia = m.fase == 2 or m.vida < m.vidaMax * 0.5
-	if furia and m.fase == 1 and plan.cambio then
+	local cambia = furia and m.fase == 1 and plan.cambio ~= nil
+	local ritmo = (m.info.jefe and m.info.jefe.ritmo) or Config.Jefe.Ritmo
+	local apura = Config.Jefe.Apura
+	m.sobra = Tacticas.sobran(m)
+	local suyo, vivo = if furia then ritmo.Furia else ritmo.Calma, if furia then apura.Furia else apura.Calma
+	Tacticas.acelera(m, if cambia then 1 else suyo + math.max(0, vivo - suyo) * m.sobra) -- transformarse lo hace con calma
+	if cambia and plan.cambio then
 		m.fase, m.turno = 2, 0
 		plan.cambio(m, ahora)
 		acomodar(m.tipo, false)
 	else
 		local ataques = if furia then plan.furia else plan.calma
 		m.turno = m.turno % #ataques + 1
-		if m.turno == 1 and plan.acercarse and plano(pos - m.pos).Magnitude > 30 then
-			m.turno = plan.acercarse
+		local llega = if furia then plan.acercarseFuria or plan.acercarse else plan.acercarse
+		if m.turno == 1 and llega and plano(pos - m.pos).Magnitude > 30 then
+			m.turno = llega
 		end
 		ataques[m.turno](m, pos, ahora, furia)
 	end
-	m.listo = m.ocupado + (if furia then 0.5 else 1.1)
+	m.listo = m.ocupado + Tacticas.descanso(m, furia)
 end
 
 -- Cuánto lleva alguien parado a más de `alto` sobre el piso del enemigo. De un salto no cuenta, pero brincar allá arriba no borra la cuenta.
@@ -7687,6 +7763,8 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 				local e = Jugadores.estado(j)
 				if jefe and e and e.partida.nivel < jefe.nivel then
 					Jugadores.aviso(j, `{m.info.nombre} es muy fuerte: se recomienda nivel {jefe.nivel}`, "mal")
+				elseif e and Config.crece(m.tipo, e.partida.nivel, "vida") >= NOTA then
+					Jugadores.aviso(j, `{m.info.nombre} siente tu nivel: contra ti pelea más fuerte`, "mal")
 				end
 			end
 		end
@@ -7731,6 +7809,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		m.vistos, m.entidad.usos, m.turno, m.carga, m.ocupado, m.despierta = {}, {}, 0, nil, 0, nil
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
+		Tacticas.acelera(m, 1)
 		m.raiz:SetAttribute("Fase", 1)
 		m.raiz:SetAttribute("Despierto", nil)
 		acomodar(m.tipo, true)
@@ -7911,18 +7990,20 @@ local function rodear(m: Enemigo, pos: Vector3): Vector3
 	return Vector3.new(mio.Z, 0, -mio.X).Unit * math.clamp(giro * 1.6, -1, 1)
 end
 
-local function pensar(m: Enemigo, dt: number, ahora: number)
+local function pensar(m: Enemigo, paso: number, hora: number)
 	local jefe = m.info.jefe
 	if jefe then
-		vigilarArena(m, dt, ahora)
+		vigilarArena(m, paso, Tacticas.ahora(m))
+		Tacticas.acosa(m, paso)
 	end
-	if ahora < m.empujeHasta then
-		andar(m, if m.empuje.Magnitude > 0.1 then m.empuje.Unit else m.mira, m.empuje.Magnitude * dt)
+	if hora < m.empujeHasta then
+		andar(m, if m.empuje.Magnitude > 0.1 then m.empuje.Unit else m.mira, m.empuje.Magnitude * paso)
 	end
-	if ahora < m.entidad.aturdido then
+	if hora < m.entidad.aturdido then
 		return
 	end
-	local rapidez = m.info.velocidad * (if ahora < m.entidad.lento then 0.5 else 1) * (if jefe and m.fase == 2 then jefe.prisa or 1 else 1)
+	local ahora, dt = if jefe then Tacticas.ahora(m) else hora, paso * m.ritmo -- de aquí en adelante, en su reloj
+	local rapidez = m.info.velocidad * (if hora < m.entidad.lento then 0.5 else 1) * (if jefe and m.fase == 2 then jefe.prisa or 1 else 1)
 
 	-- embestida en curso
 	local carga = m.carga
@@ -15294,13 +15375,14 @@ return Jefes
 -- A media vida aparece el caballero de luz que la empuña: lo mismo, más rápido, y además el abanico de olas, el Juicio y las Alas.
 local Tacticas = require(script.Parent.Parent.Tacticas)
 local Combate = require(script.Parent.Parent.Combate)
+local Formas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Formas"))
 
 type Enemigo = Tacticas.Enemigo
 local anunciar, luego, mientras, plano, azar = Tacticas.anunciar, Tacticas.luego, Tacticas.mientras, Tacticas.plano, Tacticas.azar
 local V = Vector3.new
 local TONO = "ALBA"
 -- Cuánto pega cada cosa, en veces su daño base. Ninguna pasa de 2: ni el golpe más fuerte llega a 42 % de la vida de alguien de su nivel.
-local D = { picada = 2, onda = 1.3, trompo = 2, lluvia = 1.6, ola = 2, contra = 1, juicio = 2, marca = 1.5, grieta = 0.3, ala = 1.7 }
+local D = { picada = 2, onda = 1.3, trompo = 1.6, lluvia = 1.6, ola = 2, contra = 1, juicio = 2, marca = 1.5, grieta = 0.3, ala = 1.7 }
 
 -- Lo suyo de cada pelea va en atributos de su pieza: cuándo vuelve a cerrar el ojo y si ya contestó un golpe con él cerrado.
 local function proximoOjo(m: Enemigo, ahora: number): number
@@ -15352,11 +15434,6 @@ local function girado(dir: Vector3, grados: number): Vector3
 end
 local function llevar(m: Enemigo, a: Vector3) -- vuela: su altura no cambia
 	m.pos = V(a.X, m.pos.Y, a.Z)
-end
--- Lo que tarda en llegarle a cada quien (igual que en Tacticas).
-local function tarda(b: Combate.Entidad): number
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
 end
 
 -- Sube y vuela hasta quedar encima de alguien; a los `sigue` segundos se detiene (ahí se marca el piso) y ya no se mueve de ese lugar.
@@ -15414,8 +15491,8 @@ local function pasada(m: Enemigo, pos: Vector3, aviso: number, rapidez: number, 
 	dura = math.max(largo / rapidez, 0.6) -- si la pared no la deja avanzar, gira en su lugar
 	datos.dura, datos.rapidez = dura, rapidez
 	anunciar(m, "trompo", aviso, datos)
-	local franja = { tipo = "carril", pos = desde - dir * RADIO, dir = dir, largo = largo + RADIO * 2, ancho = RADIO * 2, paso = 4, alto = 4.6 }
-	Combate.efecto("zona", desde, { forma = franja, dur = aviso, tono = TONO })
+	local franja: Formas.Forma = { tipo = "carril", pos = desde - dir * RADIO, dir = dir, largo = largo + RADIO * 2, ancho = RADIO * 2, paso = 4, alto = 4.6 }
+	Tacticas.efecto(m, "zona", desde, { forma = franja, dur = aviso, tono = TONO })
 	local t, tocados = -aviso, {} :: { [Combate.Entidad]: boolean }
 	mientras(m, function(dt)
 		t += dt
@@ -15429,8 +15506,8 @@ local function pasada(m: Enemigo, pos: Vector3, aviso: number, rapidez: number, 
 			if p and p.Y - m.pos.Y < 4.6 then
 				local q = plano(p) - desde
 				local frente, lado = q:Dot(dir), q.Z * dir.X - q.X * dir.Z
-				local suyo = math.max(0, va - rapidez * tarda(b)) -- por dónde va en su pantalla
-				if math.abs(lado) <= RADIO and math.abs(frente - suyo) <= RADIO then
+				local suyo = math.max(0, va - rapidez * Tacticas.tarda(m, b)) -- por dónde va en su pantalla
+				if math.abs(lado) <= RADIO and math.abs(frente - suyo) <= RADIO and Formas.dentro(franja, p) then -- sólo donde está pintado
 					tocados[b] = true
 					Combate.golpear(m.entidad, b, m.info.dano * D.trompo, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = "empujar", duracion = 0.8, centro = desde + dir * suyo, empuja = 70 })
 				end
@@ -15480,7 +15557,7 @@ local function lluvia(m: Enemigo, pos: Vector3, ahora: number, furia: boolean)
 			if i % 2 == 0 and antes then -- las pares caen adelante de donde va: correr derecho no salva
 				local va = (p - antes.p) / math.max(os.clock() - antes.t, 0.05)
 				if va.Magnitude > 4 then
-					p += va.Unit * math.min(va.Magnitude, 22) * aviso
+					p += va.Unit * math.min(va.Magnitude, 22) * aviso / m.ritmo
 				end
 			end
 			for n, q in gente do
@@ -15520,7 +15597,7 @@ local function tajo(m: Enemigo, pos: Vector3, aviso: number, grados: { number })
 	for _, g in grados do
 		local d = girado(dir, g)
 		local nace = desde + d * 4
-		Combate.efecto("zona", nace, { forma = { tipo = "carril", pos = nace, dir = d, largo = 60, ancho = 7 }, dur = aviso, tono = TONO })
+		Tacticas.efecto(m, "zona", nace, { forma = { tipo = "carril", pos = nace, dir = d, largo = 60, ancho = 7 }, dur = aviso, tono = TONO })
 		Tacticas.muro(m, { pos = nace, dir = d, ancho = 7, huecos = {}, recorre = 60, vel = 70, alto = 8, aviso = aviso, tono = TONO, luz = true, dano = m.info.dano * D.ola, efecto = "empujar", empuja = 40 })
 	end
 end
@@ -15537,7 +15614,7 @@ end
 -- y da un giro completo que barre el cuadro de 20 a su alrededor. No pegarle; si ya pasó, salir del cuadro.
 local CIERRA, CERRADO, CONTRA = 0.3, 2.5, 0.6
 local function contragolpe(m: Enemigo)
-	local ahora = os.clock()
+	local ahora = Tacticas.ahora(m)
 	if contesto(m) then
 		return
 	end
@@ -15580,7 +15657,7 @@ local function ojo(m: Enemigo, ahora: number, furia: boolean)
 		return true
 	end)
 	-- su siguiente ataque empieza justo cuando lo abre
-	m.ocupado = ahora + CIERRA + CERRADO + 0.1 - (if furia then 0.5 else 1.1)
+	m.ocupado = ahora + CIERRA + CERRADO + 0.1 - Tacticas.descanso(m, furia)
 end
 -- Cuando ya le toca cerrar el ojo, lo cierra antes de su siguiente ataque (que queda para después).
 local function turno(ataque: Tacticas.Ataque): Tacticas.Ataque
@@ -15644,7 +15721,7 @@ local function alas(m: Enemigo, pos: Vector3, ahora: number)
 			if i % 2 == 0 and antes then
 				local va = (p - antes) / math.max(os.clock() - cuando, 0.05)
 				if va.Magnitude > 4 then
-					meta += va.Unit * math.min(va.Magnitude, 22) * ALA
+					meta += va.Unit * math.min(va.Magnitude, 22) * ALA / m.ritmo
 				end
 			end
 			antes, cuando = p, os.clock()
@@ -15679,7 +15756,7 @@ local Plan: Tacticas.Plan = {
 		Tacticas.descubrir(m)
 		anunciar(m, "fase", FASE)
 		m.ocupado = ahora + FASE + 0.9
-		m.entidad.invulnerable = ahora + FASE + 0.4
+		Tacticas.intocable(m, FASE + 0.4)
 		ojoHasta(m, ahora, ahora + FASE + azar:NextNumber(8, 10))
 		luego(m, 1, function()
 			m.raiz:SetAttribute("Fase", 2)
@@ -15716,7 +15793,7 @@ local suyo: Suyo = { de = nil, pelea = -1, frente = Vector3.new(0, 0, 1), pegado
 
 local GIRA, GIRA_FURIA = 90, 110 -- grados por segundo: el torso, sobre el engrane de su cintura (las patas llegan después)
 local CERCA, HARTO, DE_NUEVO = 15, 1.6, 7 -- a menos de esto estás pegado; tantos segundos lo aguanta, y no castiga dos veces seguidas
-local ONDA, OTRA_ONDA = 1.1, 0.65 -- lo que pega la onda que levantan sus golpes contra el piso (se salta); enojado, detrás viene otra
+local ONDA, OTRA_ONDA = 0.8, 0.7 -- lo que pega la onda que levantan sus golpes contra el piso (se salta); enojado, detrás viene otra: dos saltos, o uno doble
 
 local function derecha(dir: Vector3): Vector3
 	return Vector3.new(-dir.Z, 0, dir.X)
@@ -15751,7 +15828,7 @@ local function de(m: Enemigo): Suyo
 			if suyo ~= s then
 				return false
 			end
-			if os.clock() < m.ocupado or os.clock() < m.entidad.aturdido then
+			if Tacticas.ahora(m) < m.ocupado or os.clock() < m.entidad.aturdido then
 				s.frente = m.mira -- a media acción manda la acción
 			else
 				local _, pos = Tacticas.buscar(m)
@@ -15769,7 +15846,7 @@ local function de(m: Enemigo): Suyo
 				s.pegado = math.max(0, s.pegado - dt * 2)
 			end
 			return true
-		end)
+		end, true)
 	end
 	return suyo
 end
@@ -15801,15 +15878,10 @@ local function onda(m: Enemigo, centro: Vector3, desde: number, hasta: number, v
 		end)
 	end
 end
--- Lo que tarda cada quien en ver las cosas (ver Tacticas).
-local function tarda(b: Combate.Entidad): number
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
-end
 
--- ===== Puño de pistón ===== : su firma. Echa el brazo atrás, apunta 0.4 s y ahí se fija: una franja de 7 hasta el blanco y un
+-- ===== Puño de pistón ===== : su firma. Echa el brazo atrás, apunta 0.3 s y ahí se fija: una franja de 7 hasta el blanco y un
 -- cuadro de 14 donde revienta. Se queda clavado con las rejas abiertas, y al recogerlo regresa por la misma franja empujando.
-local CARGA, FIJA = 1.1, 0.4
+local CARGA, FIJA = 1.1, 0.3
 local CLAVADO, PRISA = 1.6, 0.6 -- lo que se queda clavado; con prisa (el primero de dos) casi nada
 local RECOGE = 0.7 -- aviso del regreso
 local LARGO_PUNO, CORTO_PUNO = 40, 13
@@ -15859,8 +15931,8 @@ local function unPuno(m: Enemigo, pos: Vector3, quien: Player?, clavado: number,
 		local largo = (blanco - hombro).Magnitude
 		local una = {}
 		franja.pos, franja.dir, franja.largo, franja.ancho = hombro + tiro * 3, tiro, math.max(2, largo - 10), 7
-		zonaAvisada(m, franja, CARGA - FIJA, m.info.dano * 1.5, "empujar", { una = una, direccion = derecha(tiro) })
-		zonaAvisada(m, { tipo = "cuadro", pos = blanco, dir = tiro, medio = 7, orden = "fuera" }, CARGA - FIJA, m.info.dano * 1.5, "empujar", { una = una })
+		zonaAvisada(m, franja, CARGA - FIJA, m.info.dano * 1.6, "empujar", { una = una, direccion = derecha(tiro) })
+		zonaAvisada(m, { tipo = "cuadro", pos = blanco, dir = tiro, medio = 7, orden = "fuera" }, CARGA - FIJA, m.info.dano * 1.6, "empujar", { una = una })
 		luego(m, CARGA - FIJA, function()
 			if ultimo then
 				Tacticas.abrir(m, clavado)
@@ -15909,7 +15981,7 @@ local function tanda(m: Enemigo, desde: Vector3, dir: Vector3, rumbos: { number 
 		local largo = math.max(4, libre(m, desde + d * SALE, d, 110) - 1.5)
 		carriles[i] = { d, largo }
 		mayor = math.max(mayor, largo)
-		Combate.efecto("zona", desde, { forma = { tipo = "carril", pos = desde + d * SALE, dir = d, largo = largo, ancho = CARRIL, orden = "dentro" }, dur = aviso, tono = "BRASA" })
+		Tacticas.efecto(m, "zona", desde, { forma = { tipo = "carril", pos = desde + d * SALE, dir = d, largo = largo, ancho = CARRIL, orden = "dentro" }, dur = aviso, tono = "BRASA" })
 	end
 	anunciar(m, "engranes", aviso, { carriles = carriles, vel = RUEDA, sale = SALE })
 	local t = -aviso
@@ -15920,7 +15992,7 @@ local function tanda(m: Enemigo, desde: Vector3, dir: Vector3, rumbos: { number 
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
 			if p and p.Y - m.pos.Y < 12 then
 				local q = plano(p) - desde
-				local va = RUEDA * (t - tarda(b)) -- por dónde van en su pantalla
+				local va = RUEDA * (t - Tacticas.tarda(m, b)) -- por dónde van en su pantalla
 				for _, c in carriles do
 					local d: Vector3, largo: number = c[1], c[2]
 					local a, l = q:Dot(d) - SALE, q:Dot(derecha(d))
@@ -15983,14 +16055,14 @@ local function barrida(m: Enemigo, dir: Vector3, aviso: number, barre: number)
 	s.sentido = -s.sentido
 	local sentido = s.sentido
 	anunciar(m, "ojo", aviso, { dura = barre, arco = ARCO, r0 = R0, r1 = R1, sentido = sentido, dir = dir })
-	Combate.efecto("zona", centro, { forma = { tipo = "abanico", pos = centro, dir = dir, r0 = R0, r1 = R1, angulo = ARCO, orden = if sentido > 0 then "izquierda" else "derecha" }, dur = aviso })
+	Tacticas.efecto(m, "zona", centro, { forma = { tipo = "abanico", pos = centro, dir = dir, r0 = R0, r1 = R1, angulo = ARCO, orden = if sentido > 0 then "izquierda" else "derecha" }, dur = aviso })
 	local t = -aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	mientras(m, function(dt)
 		t += dt
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
-			local va = t - tarda(b)
+			local va = t - Tacticas.tarda(m, b)
 			if p and va > 0 and va < barre + dt and p.Y - centro.Y < 4.9 then
 				local q = plano(p - centro)
 				local r = q.Magnitude
@@ -16035,7 +16107,7 @@ local function azote(m: Enemigo, ahora: number)
 	m.mira = dir
 	anunciar(m, "azote", ALZA)
 	local centro = plano(m.pos)
-	zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 55), r0 = 0, r1 = 18, angulo = 150, orden = "dentro" }, ALZA, m.info.dano * 1.5, "empujar")
+	zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 55), r0 = 0, r1 = 18, angulo = 150, orden = "dentro" }, ALZA, m.info.dano * 1.6, "empujar")
 	-- y el martillazo levanta una onda que corre por el piso: se salta
 	luego(m, ALZA, function()
 		onda(m, centro, 9, 25, 28)
@@ -16049,7 +16121,7 @@ local function zarpa(m: Enemigo, dir: Vector3): Vector3
 	return plano(m.pos) + dir * 13 - derecha(dir) * 7
 end
 local DE_LADO = math.deg(math.atan2(7, 13)) -- la garra cae a la izquierda de su frente: tuerce de más para que caiga donde estás
-local PERSIGUE = 0.35 -- con la garra en alto todavía voltea hacia ti; luego se fija
+local PERSIGUE = 0.2 -- con la garra en alto todavía voltea hacia ti; luego se fija
 local function garrazo(m: Enemigo, aviso: number)
 	local s = de(m)
 	anunciar(m, "garrazo", aviso, { atorada = ATORADA })
@@ -16067,7 +16139,7 @@ local function garrazo(m: Enemigo, aviso: number)
 		end
 		local dir = s.frente
 		local cae = zarpa(m, dir)
-		zonaAvisada(m, { tipo = "cuadro", pos = cae, dir = dir, medio = 6.5, orden = "fuera" }, aviso - t, m.info.dano * 1.55, "aturdir")
+		zonaAvisada(m, { tipo = "cuadro", pos = cae, dir = dir, medio = 6.5, orden = "fuera" }, aviso - t, m.info.dano * 1.6, "aturdir")
 		luego(m, aviso - t, function()
 			Tacticas.abrir(m, ATORADA)
 			onda(m, cae, 6.5, 24, 28) -- la onda del zarpazo: se salta
@@ -16167,7 +16239,7 @@ local function chorros(m: Enemigo)
 	end
 end
 
-local RESPIRO, RESPIRO_FURIA = 0.15, 0.05
+local RESPIRO, RESPIRO_FURIA = 0.3, 0.2
 -- Antes de cada ataque: ¿alguien lleva rato pegado? Entonces le toca el castigo, y la ronda sigue donde iba.
 local function con(ataque: Tacticas.Ataque): Tacticas.Ataque
 	return function(m, pos, ahora, furia)
@@ -16195,9 +16267,9 @@ local function con(ataque: Tacticas.Ataque): Tacticas.Ataque
 				end)
 			end
 		end
-		-- descansa poco entre un ataque y el siguiente (el reloj común le daría 1.1 s y 0.5 s)
+		-- descansa poco entre un ataque y el siguiente (menos que los demás)
 		luego(m, m.ocupado - ahora, function()
-			m.listo = math.min(m.listo, math.max(m.ocupado, os.clock()) + (if furia then RESPIRO_FURIA else RESPIRO))
+			m.listo = math.min(m.listo, math.max(m.ocupado, Tacticas.ahora(m)) + (if furia then RESPIRO_FURIA else RESPIRO))
 		end)
 	end
 end
@@ -16230,7 +16302,7 @@ local Plan: Tacticas.Plan = {
 		s.pegado, s.estrena = 0, false
 		anunciar(m, "fase", CERRADURA, { sigue = CAMBIO - CERRADURA })
 		m.ocupado = ahora + CAMBIO + 0.3
-		m.entidad.invulnerable = ahora + CAMBIO - 0.2
+		Tacticas.intocable(m, CAMBIO - 0.2)
 		luego(m, 1, function()
 			m.raiz:SetAttribute("Fase", 2)
 		end)
@@ -16286,8 +16358,8 @@ local function tapa(m: Enemigo, dir: Vector3): (Vector3) -> boolean
 	end
 end
 -- Enciende el pedestal del jefe al que recuerda.
-local function recuerda(jefe: string, dura: number)
-	Combate.efecto("sello", CENTRO, { jefe = jefe, dura = dura })
+local function recuerda(m: Enemigo, jefe: string, dura: number)
+	Tacticas.efecto(m, "sello", CENTRO, { jefe = jefe, dura = dura })
 end
 local function objetivo(m: Enemigo, pos: Vector3): Vector3 -- dónde está ahora a quien persigue
 	local _, p = Tacticas.buscar(m)
@@ -16390,7 +16462,7 @@ local function tanda(m: Enemigo, pos: Vector3, color: string, equis: boolean)
 	end)
 end
 local function bloques(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefePiedra", CAEN + 1)
+	recuerda(m, "JefePiedra", CAEN + 1)
 	m.mira = hacia(m, pos)
 	anunciar(m, "bloques", CAEN, { eco = if furia then ECO else nil })
 	tanda(m, pos, LUZ, true)
@@ -16408,7 +16480,7 @@ local PREPARA, VUELTA, GIRA, LARGA, LATE, RENDIDO = 1.4, 22, 5, 68, 1.5, 3
 local PARA, REGRESA, DE_VUELTA = 0.6, 3, 30
 local function rueda(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
 	local dura = GIRA + (if furia then PARA + REGRESA else 0)
-	recuerda("JefeAutomata", PREPARA + dura)
+	recuerda(m, "JefeAutomata", PREPARA + dura)
 	Tacticas.irA(m, CENTRO, 1.1)
 	local va = objetivo(m, pos) - CENTRO
 	local lado, sentido = volado(), volado()
@@ -16448,7 +16520,7 @@ local function corte(m: Enemigo, centro: Vector3, dir: Vector3, color: string)
 	end
 end
 local function filo(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefeAlba", CORTA + SIGUE * 2)
+	recuerda(m, "JefeAlba", CORTA + SIGUE * 2)
 	local dir = hacia(m, pos)
 	m.mira = dir
 	anunciar(m, "filo", CORTA, { sigue = SIGUE, cortes = if furia then 3 else 2 })
@@ -16479,7 +16551,7 @@ local function blanco(m: Enemigo, nombre: string, lugar: Vector3, radio: number,
 	local jefe = m.info.jefe
 	local vive = { si = true }
 	local e = Combate.nueva({
-		nombre = nombre, jugador = nil, radio = radio, pesado = true, arena = if jefe then jefe.zona else nil,
+		nombre = nombre, jugador = nil, radio = radio, pesado = true, jefe = m.tipo, arena = if jefe then jefe.zona else nil,
 		posicion = function()
 			return if vive.si and m.vivo then V(lugar.X, m.casa.Y + 3.5, lugar.Z) else nil
 		end,
@@ -16506,7 +16578,7 @@ local function aplasta(m: Enemigo, fijo: Vector3, dir: Vector3, color: string)
 	})
 end
 local function palmada(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefeGuerra", JUNTA + CLAVA + PEGADAS)
+	recuerda(m, "JefeGuerra", JUNTA + CLAVA + PEGADAS)
 	m.mira = hacia(m, pos)
 	anunciar(m, "palmada", JUNTA + CLAVA, { mano = "M", sigue = JUNTA, eco = if furia then ECO else nil, pegadas = PEGADAS })
 	Tacticas.voltear(m, JUNTA)
@@ -16560,7 +16632,7 @@ local function ojos(m: Enemigo, rostro: Vector3, aviso: number)
 	for i = 0, 2 do -- media mirada: no basta con voltearse un instante
 		luego(m, aviso + i * VE / 2, function()
 			for _, b in Tacticas.presentes(m) do
-				luego(m, Tacticas.tarda(b), function()
+				luego(m, Tacticas.tarda(m, b), function()
 					if not vistos[b] and loVe(b, rostro) then
 						vistos[b] = true
 						Combate.golpear(m.entidad, b, m.info.dano * D.mirada, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = "lento", duracion = 2, centro = rostro })
@@ -16571,7 +16643,7 @@ local function ojos(m: Enemigo, rostro: Vector3, aviso: number)
 	end
 end
 local function mirada(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
-	recuerda("JefeFaraon", ABRE + VE + (if furia then ENTRE_OJOS else 0))
+	recuerda(m, "JefeFaraon", ABRE + VE + (if furia then ENTRE_OJOS else 0))
 	if furia then
 		explicar(m, "espalda", "🎭 ¡Ahora hay otra máscara detrás de ti: voltéate a tiempo!")
 	else
@@ -16580,15 +16652,15 @@ local function mirada(m: Enemigo, pos: Vector3, _: number, furia: boolean): (num
 	local dir = hacia(m, pos)
 	m.mira = dir
 	local rostro = plano(m.pos) + dir * 13
-	local rostros = { { pos = rostro, dir = dir, aviso = ABRE, tono = LUZ } }
+	local rostros = { { pos = rostro, dir = dir, aviso = ABRE / m.ritmo, tono = LUZ } }
 	ojos(m, rostro, ABRE)
 	if furia then
 		local otro = enPlaza(plano(pos) + dir * 26)
-		table.insert(rostros, { pos = otro, dir = -dir, aviso = ABRE + ENTRE_OJOS, tono = SOMBRA })
+		table.insert(rostros, { pos = otro, dir = -dir, aviso = (ABRE + ENTRE_OJOS) / m.ritmo, tono = SOMBRA })
 		ojos(m, otro, ABRE + ENTRE_OJOS)
 	end
 	anunciar(m, "mirada", ABRE, { ve = VE, otra = if furia then ENTRE_OJOS else nil })
-	Combate.efecto("mirada", rostro, { rostros = rostros, ve = VE })
+	Tacticas.efecto(m, "mirada", rostro, { rostros = rostros, ve = VE })
 	return ABRE + VE + (if furia then ENTRE_OJOS else 0) + 0.3, 0
 end
 
@@ -16610,7 +16682,7 @@ end
 local function llanto(m: Enemigo, pos: Vector3, _: number, furia: boolean): (number, number)
 	local tandas = if furia then 2 else OLAS
 	local dura = LLORA + (tandas - 1) * CADA_OLA * (if furia then 1.5 else 1)
-	recuerda("JefeLeviatan", dura + 1)
+	recuerda(m, "JefeLeviatan", dura + 1)
 	m.mira = hacia(m, pos)
 	local de = V(0, 0, 1) -- la primera sale del trono
 	anunciar(m, "llanto", LLORA, { dura = dura, olas = tandas })
@@ -16646,7 +16718,7 @@ local function juicio(m: Enemigo, pos: Vector3): (number, number)
 		end)
 		t += aviso
 	end
-	callado = os.clock() + t
+	callado = os.clock() + t / m.ritmo
 	luego(m, t + 0.2, function()
 		anunciar(m, "rendido", CAIDO)
 		Tacticas.abrir(m, CAIDO)
@@ -16675,7 +16747,7 @@ local function pajaro(m: Enemigo, c: Vector3, dir: Vector3, color: string)
 	end)
 end
 local function constelacion(m: Enemigo, pos: Vector3): (number, number)
-	recuerda("JefeFenix", BAJAN + TRAZA + OTRA)
+	recuerda(m, "JefeFenix", BAJAN + TRAZA + OTRA)
 	local dir = hacia(m, pos)
 	m.mira = dir
 	anunciar(m, "constelacion", BAJAN, { traza = TRAZA, otra = OTRA })
@@ -16700,7 +16772,7 @@ local function arrancar()
 	end
 end
 local function semilla(m: Enemigo, pos: Vector3): (number, number)
-	recuerda("JefeDragon", SIEMBRA + MADURA)
+	recuerda(m, "JefeDragon", SIEMBRA + MADURA)
 	explicar(m, "semilla", "💎 ¡Rompe el cristal de jade antes de que madure, o él se cura!")
 	arrancar()
 	m.mira = hacia(m, pos)
@@ -16815,7 +16887,7 @@ local function saetas(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Cortarlo =====
@@ -16853,7 +16925,7 @@ function tumbar(m: Enemigo, segundos: number, gesto: string)
 	cortar(m)
 	anunciar(m, gesto, segundos)
 	Tacticas.abrir(m, segundos)
-	m.ocupado = os.clock() + segundos + 0.3
+	m.ocupado = Tacticas.ahora(m) + segundos + 0.3
 	m.listo = m.ocupado + 0.3
 end
 
@@ -16874,7 +16946,7 @@ function ultimo(m: Enemigo)
 	cortar(m)
 	local todos = JUNTAN + #Config.Sellos * CADA_SELLO + 0.5 -- cuándo avisan los ocho juntos
 	local dura = todos + TODOS + 0.2
-	m.ocupado = os.clock() + dura + VACIO + 0.3
+	m.ocupado = Tacticas.ahora(m) + dura + VACIO + 0.3
 	m.listo = m.ocupado + 0.3
 	Tacticas.cerrar(m, dura)
 	anunciar(m, "recuerdo", dura, { junta = JUNTAN, cada = CADA_SELLO, todos = todos + TODOS })
@@ -16882,7 +16954,7 @@ function ultimo(m: Enemigo)
 	Tacticas.voltear(m, dura)
 	for i, s in Config.Sellos do
 		luego(m, JUNTAN + (i - 1) * CADA_SELLO, function()
-			recuerda(s.jefe, dura - JUNTAN - (i - 1) * CADA_SELLO)
+			recuerda(m, s.jefe, dura - JUNTAN - (i - 1) * CADA_SELLO)
 			local p = Tacticas.alguien(m)
 			if p then
 				dispara(m, i, p, APUNTA, D.sello, nil)
@@ -16935,7 +17007,7 @@ local Plan: Tacticas.Plan = {
 	},
 	cambio = function(m: Enemigo, ahora: number)
 		limpiar()
-		m.entidad.invulnerable = ahora + CAMBIA
+		Tacticas.intocable(m, CAMBIA)
 		m.ocupado = ahora + CAMBIA + 0.3
 		anunciar(m, "fase", CAMBIA, { cae = CAE_MASCARA, parte = SE_PARTE, oscurece = OSCURECE })
 		Tacticas.irA(m, enPlaza(m.pos, 24), 1)
@@ -17009,10 +17081,6 @@ end
 local function llevar(m: Enemigo, a: Vector3)
 	m.pos = V(a.X, m.casa.Y, a.Z)
 end
-local function tarda(b: Entidad): number -- lo que tarda en llegarle a cada quien (igual que en Tacticas)
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
-end
 -- Quiénes pelean en su patio.
 local function presentes(m: Enemigo): { Entidad }
 	local lista: { Entidad } = {}
@@ -17085,7 +17153,7 @@ local function corre(m: Enemigo, f: Formas.Forma, aviso: number, vel: number, mi
 		for _, b in if t > 0 then presentes(m) else {} do
 			local p = if tocados[b] then nil else b.posicion()
 			if p and Formas.dentro(f, p) then
-				local va, a = vel * (t - tarda(b)), (plano(p) - base):Dot(dir)
+				local va, a = vel * (t - Tacticas.tarda(m, b)), (plano(p) - base):Dot(dir)
 				if va > 0 and a <= va + 1 and a >= va - mide - vel * dt then
 					tocados[b] = true
 					Combate.golpear(m.entidad, b, m.info.dano * veces, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = base })
@@ -17129,7 +17197,7 @@ local REMATA, MANOS = 0.65, 10
 local FILO, VUELO = 62, 55 -- hasta dónde vuela el filo, y qué tan rápido
 local function filo(m: Enemigo, base: Vector3, dir: Vector3, ancho: number, aviso: number)
 	local sale = base + dir * 20
-	Combate.efecto("zona", sale, { forma = { tipo = "carril", pos = sale, dir = dir, largo = FILO, ancho = ancho + 2, orden = "dentro", paso = GORDO }, dur = aviso, tono = tono(m) })
+	Tacticas.efecto(m, "zona", sale, { forma = { tipo = "carril", pos = sale, dir = dir, largo = FILO, ancho = ancho + 2, orden = "dentro", paso = GORDO }, dur = aviso, tono = tono(m) })
 	luego(m, aviso, function()
 		Tacticas.muro(m, {
 			pos = sale, dir = dir, ancho = ancho, huecos = {}, recorre = FILO, vel = VUELO, alto = 8, aviso = 0, tono = tono(m), dano = m.info.dano * D.ola, efecto = "empujar", empuja = 60, luz = true,
@@ -17182,13 +17250,13 @@ local function truena(m: Enemigo, f: Fila, una: any)
 		return
 	end
 	table.remove(filas, i)
-	Combate.efecto("rompe", f.pos, { id = f.id, dur = TRUENA })
+	Tacticas.efecto(m, "rompe", f.pos, { id = f.id, dur = TRUENA })
 	Tacticas.zonaAvisada(m, { tipo = "carril", pos = f.pos, dir = f.dir, largo = FILA, ancho = TRONIDO, orden = "dentro", paso = GORDO }, TRUENA, m.info.dano * D.truena, nil, { una = una, tono = tono(m) })
 end
 local function siembra(m: Enemigo, sale: Vector3, dir: Vector3, largo: number, aviso: number, queda: number): Fila
 	serie += 1
 	local f = { id = serie, pos = sale, dir = dir }
-	Combate.efecto("cristales", sale, { id = f.id, pos = sale, dir = dir, largo = largo, vel = BROTAN, aviso = aviso, queda = queda, tono = tono(m) })
+	Tacticas.efecto(m, "cristales", sale, { id = f.id, pos = sale, dir = dir, largo = largo, vel = BROTAN, aviso = aviso, queda = queda, tono = tono(m) })
 	return f
 end
 local function tanda(m: Enemigo, dir: Vector3, n: number, abre: number, aviso: number)
@@ -17201,7 +17269,7 @@ local function tanda(m: Enemigo, dir: Vector3, n: number, abre: number, aviso: n
 		local f = siembra(m, carril.pos, d, FILA, aviso, QUEDAN)
 		table.insert(filas, f)
 		nuevas[i] = f
-		Combate.efecto("zona", carril.pos, { forma = carril, dur = aviso, tono = tono(m) })
+		Tacticas.efecto(m, "zona", carril.pos, { forma = carril, dur = aviso, tono = tono(m) })
 		corre(m, carril, aviso, BROTAN, 3, D.cristal, "elevar", tocados)
 	end
 	luego(m, aviso + QUEDAN, function()
@@ -17371,7 +17439,7 @@ local function cazadora(m: Enemigo, pos: Vector3): (number, number)
 		local suya: Perla = { pos = plano(m.pos) + m.mira * 14, dano = 0 }
 		perla = suya
 		local e = Combate.nueva({
-			nombre = "Perla", jugador = nil, radio = 4, pesado = true, arena = if jefe then jefe.zona else nil,
+			nombre = "Perla", jugador = nil, radio = 4, pesado = true, jefe = m.tipo, arena = if jefe then jefe.zona else nil,
 			posicion = function()
 				return if perla == suya and m.vivo then suya.pos + V(0, m.casa.Y + 4.5, 0) else nil
 			end,
@@ -17442,7 +17510,7 @@ local function trenza(m: Enemigo, pos: Vector3)
 	local sale, tocados = plano(m.pos) + dir * 18, {}
 	for i = 0, 1 do
 		local f: Formas.Forma = { tipo = "sierpe", pos = sale, dir = dir, largo = CAMINO, ancho = CUERPO, onda = SERPEA, vuelta = TRENZA, fase = i * math.pi, alto = 9 }
-		Combate.efecto("espiritu", sale, { forma = f, vel = NADA, aviso = EXHALA, mide = MIDEN, tono = tono(m) })
+		Tacticas.efecto(m, "espiritu", sale, { forma = f, vel = NADA, aviso = EXHALA, mide = MIDEN, tono = tono(m) })
 		corre(m, f, EXHALA, NADA, MIDEN, D.espiritu, "empujar", tocados)
 	end
 end
@@ -17462,7 +17530,7 @@ local DESPEGA, SOMBRA, FIJA, PLOMO, OTRA_ONDA, HUNDIDO = 0.9, 1.5, 0.75, 12, 0.6
 local BROTE, BRAZOS = 0.6, 44
 local function caida(m: Enemigo, pos: Vector3): (number, number)
 	anunciar(m, "caida", DESPEGA, { mano = "V", sigue = SOMBRA, fija = FIJA, hundido = HUNDIDO, medio = PLOMO })
-	m.entidad.invulnerable = os.clock() + DESPEGA + SOMBRA + FIJA
+	Tacticas.intocable(m, DESPEGA + SOMBRA + FIJA)
 	luego(m, DESPEGA, function()
 		vuela = true
 		m.raiz:SetAttribute("Vuela", true)
@@ -17512,7 +17580,7 @@ local function vendaval(m: Enemigo, pos: Vector3): (number, number)
 	local base = plano(m.pos)
 	anunciar(m, "vendaval", ALAS, { tandas = TANDAS, entre = ENTRE })
 	luego(m, ALAS * 0.7, function()
-		Combate.efecto("corriente", base, { pos = base, dir = dir, radio = 124, ancho = ANCHAS, vel = SOPLO, gira = 0, dura = TANDAS * ENTRE + 1, raiz = m.raiz, tono = tono(m) })
+		Combate.efecto("corriente", base, { pos = base, dir = dir, radio = 124, ancho = ANCHAS, vel = SOPLO, gira = 0, dura = (TANDAS * ENTRE + 1) / m.ritmo, raiz = m.raiz, tono = tono(m) })
 	end)
 	for i = 1, TANDAS do
 		luego(m, (i - 1) * ENTRE, function()
@@ -17632,7 +17700,7 @@ local function malditas(m: Enemigo)
 		t = 0
 		if cual then
 			local c: Campana = cual
-			Combate.efecto("campana", c.lugar, { pos = c.lugar, maldita = true, aviso = TANE, tono = tono(m) })
+			Tacticas.efecto(m, "campana", c.lugar, { pos = c.lugar, maldita = true, aviso = TANE, tono = tono(m) })
 			luego(m, TANE, function()
 				if os.clock() >= c.duerme then
 					Tacticas.ondaCuadrada(m, enRaya(plano(c.lugar)), 4, HASTA_DONDE, 28, m.info.dano * D.campana, tono(m))
@@ -17640,7 +17708,7 @@ local function malditas(m: Enemigo)
 			end)
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Los faroles ===== : su rugido descuelga los que flotan en el cielo; caen donde haya alguien, también entre ataque y ataque.
@@ -17660,7 +17728,7 @@ local function faroles(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- Lo que corre toda la pelea. Se vuelve a encender cada vez que algo la corta.
@@ -17690,7 +17758,7 @@ function tumbar(m: Enemigo, segundos: number, gesto: string)
 		frente = DELANTE
 	end)
 	Tacticas.abrir(m, segundos)
-	m.ocupado = os.clock() + segundos + 0.3
+	m.ocupado = Tacticas.ahora(m) + segundos + 0.3
 	m.listo = m.ocupado + 0.3
 end
 
@@ -17734,8 +17802,8 @@ local function turno(ataque: Suyo, descanso: number, lejos: boolean?): Tacticas.
 		m.ocupado = ahora + 9 -- mientras: ya con su ataque se sabe cuánto
 		luego(m, ALETEA + ATRASADO, function()
 			local _, p = Tacticas.buscar(m)
-			hacer(m, p or pos, os.clock(), furia)
-			m.listo = m.ocupado + (if furia then 0.5 else 1.1)
+			hacer(m, p or pos, Tacticas.ahora(m), furia)
+			m.listo = m.ocupado + Tacticas.descanso(m, furia)
 		end)
 	end
 end
@@ -17771,7 +17839,7 @@ local Plan: Tacticas.Plan = {
 	acercarse = 2,
 	cambio = function(m: Enemigo, ahora: number)
 		limpiar(m)
-		m.entidad.invulnerable = ahora + CAMBIA
+		Tacticas.intocable(m, CAMBIA)
 		m.ocupado = ahora + CAMBIA + 0.3
 		anunciar(m, "fase", CAMBIA, { rompe = ROMPE, ruge = RUGE })
 		irA(m, enPatio(m, m.pos, 22), 1)
@@ -17813,9 +17881,9 @@ type Enemigo = Tacticas.Enemigo
 local anunciar, luego, plano, azar = Tacticas.anunciar, Tacticas.luego, Tacticas.plano, Tacticas.azar
 local V = Vector3.new
 local TONO, ALTA = "VENENO", 4.9 -- lo que se salta pasa por debajo de esta altura (como las ondas)
--- Cuánto pega cada cosa, en veces su daño base. Ninguna pasa de 2: así, ni sumada al charco (0.3) llega a media vida de alguien
--- de su nivel.
-local D = { gancho = 1.8, mayal = 2, onda = 1.2, plaga = 2, muro = 2, sello = 2, charco = 0.3, juicio = 2, vaso = 2, cerco = 2, mordida = 1.2 }
+-- Cuánto pega cada cosa, en veces su daño base: lo que se ve venir de frente (el gancho, el mayal), más; lo que te busca de lejos (la plaga, el
+-- muro, la cobra), menos. Ninguna, ni sumada al charco (0.3), llega a media vida de alguien de su nivel.
+local D = { gancho = 2.3, mayal = 2.2, onda = 1.3, plaga = 1.1, muro = 1.2, sello = 1.8, charco = 0.3, juicio = 1.9, vaso = 1.7, cerco = 1.4, mordida = 0.9 }
 
 -- Quiénes están en su arena, por su lugar en el piso.
 local function presentes(m: Enemigo): { Vector3 }
@@ -17856,14 +17924,14 @@ local function morder(m: Enemigo, pos: Vector3)
 end
 -- En la raíz: `Cobra`, cuándo vuelve a morder; `CobraCerca`, hasta cuándo sólo alcanza a los que están pegados a él.
 local function despertar(m: Enemigo, espera: number)
-	m.raiz:SetAttribute("Cobra", os.clock() + espera)
+	m.raiz:SetAttribute("Cobra", Tacticas.ahora(m) + espera)
 	m.raiz:SetAttribute("CobraCerca", 0)
 	Tacticas.mientras(m, function()
-		local ahora = os.clock()
+		local ahora = Tacticas.ahora(m)
 		local sigue = m.raiz:GetAttribute("Cobra")
 		if m.fase ~= 2 or type(sigue) ~= "number" then
 			return false
-		elseif ahora < (m.entidad.abierto or 0) then
+		elseif os.clock() < (m.entidad.abierto or 0) then
 			if sigue < ahora + 1 then
 				m.raiz:SetAttribute("Cobra", ahora + 1)
 			end
@@ -17886,8 +17954,8 @@ end
 -- La siguiente mordida sale en `espera` segundos; durante `pegados`, sólo a quien esté junto a él.
 local function azuzar(m: Enemigo, espera: number, pegados: number?)
 	if m.raiz:GetAttribute("Cobra") then
-		m.raiz:SetAttribute("Cobra", os.clock() + espera)
-		m.raiz:SetAttribute("CobraCerca", os.clock() + (pegados or 0))
+		m.raiz:SetAttribute("Cobra", Tacticas.ahora(m) + espera)
+		m.raiz:SetAttribute("CobraCerca", Tacticas.ahora(m) + (pegados or 0))
 	end
 end
 
@@ -17902,7 +17970,7 @@ local function enganchar(m: Enemigo, pos: Vector3, aviso: number, remata: boolea
 	local lejos = math.clamp(plano(pos - m.pos).Magnitude + 6, 20, 32)
 	local f: Formas.Forma = { tipo = "carril", pos = centro + dir * 5, dir = dir, largo = lejos - 5, ancho = 4, orden = "fuera" }
 	anunciar(m, "gancho", aviso, { lejos = lejos, remata = remata })
-	Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = TONO })
+	Tacticas.efecto(m, "zona", f.pos, { forma = f, dur = aviso, tono = TONO })
 	luego(m, aviso, function()
 		local una = {}
 		for _, x in { { 0, CERCA, 0 }, { CERCA, MEDIO, 45 }, { MEDIO, 99, 90 } } do -- todos quedan frente a él, nadie lo atraviesa
@@ -18177,7 +18245,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m, ahora)
 		anunciar(m, "fase", SILENCIO, { ruge = RUGE })
 		m.ocupado = ahora + TOTAL
-		m.entidad.invulnerable = ahora + TOTAL
+		Tacticas.intocable(m, TOTAL)
 		luego(m, SILENCIO, function()
 			m.raiz:SetAttribute("Fase", 2)
 			local centro = plano(m.pos)
@@ -18238,10 +18306,6 @@ end
 local function llevar(m: Enemigo, a: Vector3)
 	m.pos = V(a.X, m.casa.Y, a.Z)
 end
-local function tarda(b: Entidad): number -- lo que tarda en llegarle a cada quien (igual que en Tacticas)
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
-end
 -- Quiénes pelean en su cráter.
 local function presentes(m: Enemigo): { Entidad }
 	local lista: { Entidad } = {}
@@ -18273,7 +18337,7 @@ end
 -- Varias ondas cuadradas que salen juntas y se cruzan: se saltan, y a cada quien le pega una sola.
 local function ondas(m: Enemigo, centros: { Vector3 }, desde: number, hasta: number, vel: number, veces: number, empuja: number?, color: string)
 	for _, c in centros do
-		Combate.efecto("onda", c, { pos = c, desde = desde, hasta = hasta, vel = vel, color = color })
+		Tacticas.efecto(m, "onda", c, { pos = c, desde = desde, hasta = hasta, vel = vel, color = color })
 	end
 	local t = 0
 	local tocados: { [Entidad]: boolean } = {}
@@ -18282,7 +18346,7 @@ local function ondas(m: Enemigo, centros: { Vector3 }, desde: number, hasta: num
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
 			if p and p.Y - m.casa.Y < ALTA then
-				local r = desde + vel * (t - tarda(b)) -- por dónde van en su pantalla
+				local r = desde + vel * (t - Tacticas.tarda(m, b)) -- por dónde van en su pantalla
 				for _, c in centros do
 					local d = math.max(math.abs(p.X - c.X), math.abs(p.Z - c.Z))
 					if r >= desde and r <= hasta and d <= r + 1.6 and d >= r - 1.6 - vel * dt then
@@ -18353,7 +18417,7 @@ end
 local function pasada(m: Enemigo, o: Vector3, d: Vector3, medio: number, espera: number, arde: number)
 	local color = tono(m)
 	local carril: Formas.Forma = { tipo = "carril", pos = o - d * medio, dir = d, largo = medio * 2, ancho = ANCHO }
-	Combate.efecto("zona", carril.pos, { forma = carril, dur = espera, tono = color })
+	Tacticas.efecto(m, "zona", carril.pos, { forma = carril, dur = espera, tono = color })
 	local t, puesto = -espera, -medio
 	local tocados: { [Entidad]: boolean } = {}
 	mientras(m, function(dt)
@@ -18374,7 +18438,7 @@ local function pasada(m: Enemigo, o: Vector3, d: Vector3, medio: number, espera:
 			if p and p.Y - m.casa.Y < 14 and Formas.dentro(carril, p) then
 				local q = plano(p) - o
 				local frente, lado = q:Dot(d), q.Z * d.X - q.X * d.Z
-				local suyo = va - RAPIDO * tarda(b) -- por dónde va en su pantalla
+				local suyo = va - RAPIDO * Tacticas.tarda(m, b) -- por dónde va en su pantalla
 				if suyo >= frente - 3 and suyo <= frente + 3 + RAPIDO * dt then
 					tocados[b] = true
 					local fuera = V(-d.Z, 0, d.X) * (if lado >= 0 then 1 else -1) -- lo avienta de lado, fuera del fuego
@@ -18489,7 +18553,7 @@ local function abanico(m: Enemigo, pos: Vector3, _: number, furia: boolean): (nu
 				if largos[k][i] > CERCA + 2 then
 					local f: Formas.Forma = { tipo = "carril", pos = desde + d * CERCA, dir = d, largo = largos[k][i] - CERCA, ancho = 4 }
 					table.insert(formas, f)
-					Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = color })
+					Tacticas.efecto(m, "zona", f.pos, { forma = f, dur = aviso, tono = color })
 				end
 			end
 			local t = -aviso
@@ -18503,7 +18567,7 @@ local function abanico(m: Enemigo, pos: Vector3, _: number, furia: boolean): (nu
 					local p = if b.jugador and not tocados[b] then b.posicion() else nil
 					if p then
 						local lejos = (plano(p) - desde).Magnitude
-						if CERCA + FILO * (t - tarda(b)) >= lejos then
+						if CERCA + FILO * (t - Tacticas.tarda(m, b)) >= lejos then
 							for _, f in formas do
 								if Formas.dentro(f, p) then
 									tocados[b] = true
@@ -18633,7 +18697,7 @@ local function vigilar(m: Enemigo)
 			m.raiz:SetAttribute("Pegado", paso)
 		end
 		return true
-	end)
+	end, true)
 end
 local function coletazo(m: Enemigo, hacia: Vector3): (number, number)
 	local desde = plano(m.pos)
@@ -18741,7 +18805,7 @@ local function rueda(m: Enemigo, pos: Vector3): (number, number)
 	local sentido = if azar:NextNumber() < 0.5 then 1 else -1
 	anunciar(m, "rueda", SUELTA, { dir = dir, sentido = sentido, gira = GIRA, para = PARA, grados = GRADOS, centro = c, respira = RESPIRA })
 	irA(m, c, SUELTA - 0.4)
-	Combate.efecto("zona", c, { forma = { tipo = "cruz", pos = c, dir = dir, ancho = 4, frente = ARENA, lados = ARENA, atras = ARENA, paso = 2, orden = "dentro" }, dur = SUELTA, tono = "CELESTE" })
+	Tacticas.efecto(m, "zona", c, { forma = { tipo = "cruz", pos = c, dir = dir, ancho = 4, frente = ARENA, lados = ARENA, atras = ARENA, paso = 2, orden = "dentro" }, dur = SUELTA, tono = "CELESTE" })
 	local t = -SUELTA
 	local listos: { [Entidad]: { number } } = {}
 	local a0 = math.deg(math.atan2(dir.X, dir.Z))
@@ -18752,7 +18816,7 @@ local function rueda(m: Enemigo, pos: Vector3): (number, number)
 		end
 		for b in Combate.entidades do
 			local p = if b.jugador then b.posicion() else nil
-			local suyo = t - (if p then tarda(b) else 0) -- cuándo va en su pantalla
+			local suyo = t - (if p then Tacticas.tarda(m, b) else 0) -- cuándo va en su pantalla
 			if p and suyo > 0 and suyo < GIRA and p.Y - m.casa.Y < ALTA then
 				local q = plano(p) - c
 				local r = q.Magnitude
@@ -18799,8 +18863,8 @@ local function turno(ataque: Suyo, descanso: number): Tacticas.Ataque
 			luego(m, dura + cansado, function()
 				local _, p = Tacticas.buscar(m)
 				m.turno = m.turno % #Plan.furia + 1
-				Plan.furia[m.turno](m, p or pos, os.clock(), true)
-				m.listo = m.ocupado + 0.5
+				Plan.furia[m.turno](m, p or pos, Tacticas.ahora(m), true)
+				m.listo = m.ocupado + Tacticas.descanso(m, true)
 				m.raiz:SetAttribute("Seguido", nil)
 			end)
 			m.ocupado = ahora + dura + cansado + 0.6 -- el encadenado pone el suyo cuando empieza
@@ -18837,17 +18901,17 @@ local function craterVivo(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 local function renacer(m: Enemigo, mareado: boolean)
-	local ahora = os.clock()
+	local ahora = Tacticas.ahora(m)
 	local centro = plano(m.pos)
 	anunciar(m, "renace", ROMPE, { mareado = mareado, abre = SE_ABRE, mareo = MAREO })
 	Tacticas.zonaAvisada(m, { tipo = "corona", pos = centro, r0 = 0, r1 = 26, paso = 2, orden = "dentro" }, ROMPE, m.info.dano * D.renacer, "empujar", { tono = "CELESTE", empuja = 100 })
 	m.ocupado = ahora + ROMPE + SE_ABRE + (if mareado then MAREO else 0.3)
 	m.listo = m.ocupado + 0.4
 	luego(m, ROMPE, function()
-		m.entidad.invulnerable = os.clock() + SE_ABRE -- no le entra nada hasta que termina de abrirse
+		Tacticas.intocable(m, SE_ABRE) -- no le entra nada hasta que termina de abrirse
 		m.entidad.abierto = 0
 		m.raiz:SetAttribute("Abierto", nil)
 		m.raiz:SetAttribute("Fase", 2)
@@ -18921,7 +18985,7 @@ Plan = {
 	cambio = function(m: Enemigo, ahora: number)
 		m.raiz:SetAttribute("Seguido", nil)
 		anunciar(m, "fase", MUERE)
-		m.entidad.invulnerable = ahora + MUERE
+		Tacticas.intocable(m, MUERE)
 		m.ocupado = ahora + MUERE + HUEVO + ROMPE + SE_ABRE + 0.3
 		irA(m, enCrater(m, m.pos, 24), 0.9) -- el huevo cae por dentro del anillo de columnas
 		luego(m, MUERE - 0.5, function()
@@ -18947,7 +19011,7 @@ local anunciar, luego, plano, zonaAvisada, haciaJugador = Tacticas.anunciar, Tac
 -- Dónde dejó picos en esta pelea (se estrella con ellos mientras sigan en pie). Sólo hay un Señor de la Guerra a la vez:
 -- cuando llega otro, o la pelea vuelve a empezar, lo anterior se olvida.
 type Pico = { pos: Vector3, hasta: number }
-type Suyo = { de: Enemigo?, pelea: number, picos: { Pico } }
+type Suyo = { de: Enemigo?, pelea: number, picos: { Pico }, corrio: boolean? }
 local suyo: Suyo = { de = nil, pelea = 0, picos = {} }
 local function de(m: Enemigo): Suyo
 	if suyo.de ~= m or suyo.pelea ~= m.pelea then
@@ -18982,55 +19046,69 @@ local function encara(m: Enemigo, pos: Vector3): Vector3
 	return dir
 end
 
--- En calma descansa esto entre un ataque y el siguiente (el reloj común le daría 1.1 s: para un titán que no suelta, de más).
-local RESPIRO = 0.55
+-- Quedarse lejos no te salva: el látigo, la cruz y las grietas se alargan hasta donde estás (con un tope).
+local function alcanza(m: Enemigo, pos: Vector3, corto: number, tope: number): number
+	return math.clamp(plano(pos - m.pos).Magnitude + 5, corto, tope)
+end
+
+-- En calma descansa esto entre un ataque y el siguiente (un poco menos que los demás: es un titán que no suelta).
+local RESPIRO = 0.45
 local function enCalma(ataque: (Enemigo, Vector3, number, boolean) -> ()): (Enemigo, Vector3, number, boolean) -> ()
 	return function(m, pos, ahora, furia)
 		ataque(m, pos, ahora, furia)
 		luego(m, m.ocupado - ahora, function()
-			m.listo = math.min(m.listo, math.max(m.ocupado, os.clock()) + RESPIRO)
+			m.listo = math.min(m.listo, math.max(m.ocupado, Tacticas.ahora(m)) + RESPIRO)
 		end)
 	end
 end
 
--- ===== Pisotón de grietas ===== : el cuadro pega al pisar y cinco grietas revientan de dentro hacia fuera, por tramos.
-local PISA, TRAMO = 0.7, 8
+-- ===== Pisotón de grietas ===== : el cuadro pega al pisar y cinco grietas revientan de dentro hacia fuera, por tramos. Luego el
+-- piso truena otra vez, por los huecos que dejaron: hay que volver a donde ya reventó. A quien le dio la primera, la segunda no le hace nada.
+local PISA, TRAMO, ECO = 0.7, 8, 0.7
+local CALLA = 0.15 -- lo que espera el eco para pintarse: que las grietas no se encimen con sus huecos
 local function pisoton(m: Enemigo, pos: Vector3, ahora: number)
 	local dir = encara(m, pos)
 	local centro = plano(m.pos)
 	local una = {}
-	anunciar(m, "pisoton", PISA)
-	zonaAvisada(m, { tipo = "cuadro", pos = centro, medio = 10 }, PISA, m.info.dano * 1.4, "empujar", { una = una })
+	local tramos = math.ceil(alcanza(m, pos, 4 * TRAMO, 7 * TRAMO) / TRAMO) - 1 -- tres, o hasta seis si estás lejos
+	anunciar(m, "pisoton", PISA, { tramos = tramos, eco = CALLA + ECO })
+	zonaAvisada(m, { tipo = "cuadro", pos = centro, medio = 10 }, PISA, m.info.dano * 0.65, "empujar", { una = una })
 	for _, grados in { -60, -30, 0, 30, 60 } do
 		local d = girar(dir, grados)
-		for i = 1, 3 do -- el primer tramo queda dentro del cuadro
-			zonaAvisada(m, { tipo = "carril", pos = centro + d * (i * TRAMO), dir = d, largo = TRAMO, ancho = 4 }, PISA + i * 0.1, m.info.dano * 1.2, nil, { una = una })
+		for i = 1, tramos do -- el primer tramo queda dentro del cuadro
+			zonaAvisada(m, { tipo = "carril", pos = centro + d * (i * TRAMO), dir = d, largo = TRAMO, ancho = 4, junta = true }, PISA + i * 0.1, m.info.dano * 0.65, nil, { una = una })
 		end
 	end
+	luego(m, PISA + CALLA, function()
+		for _, grados in { -45, -15, 15, 45 } do
+			local d = girar(dir, grados)
+			zonaAvisada(m, { tipo = "carril", pos = centro + d * TRAMO, dir = d, largo = tramos * TRAMO, ancho = 4, orden = "dentro" }, ECO, m.info.dano * 0.65, nil, { una = una })
+		end
+	end)
 	m.ocupado = ahora + PISA + 0.3 + 0.2 -- echa a andar mientras termina de enderezarse
 	m.listo = m.ocupado + RESPIRO -- (cuando viene encadenado nadie más le pone el descanso)
 end
 
 -- ===== Tajo de media luna ===== : barre de su derecha a su izquierda. Pegado a sus botas no llega... pero si después del tajo
 -- sigues cerca, encadena el pisotón sin descansar. Con el látigo no pisa: el látigo regresa por donde vino (el revés).
-local SIGUE, REVES, CERCA = 0.5, 0.75, 24 -- cerca: hasta donde todavía te alcanzan bien las grietas
+local SIGUE, REVES, CERCA = 0.4, 0.65, 24 -- cerca: hasta donde todavía te alcanzan bien las grietas
 local function tajo(m: Enemigo, pos: Vector3, ahora: number, furia: boolean)
 	local dir = encara(m, pos)
-	local aviso = if furia then 0.8 else 0.9
-	local largo = if furia then 32 else 26
-	anunciar(m, "tajo", aviso, { latigo = furia })
-	zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "derecha", paso = 2 }, aviso, m.info.dano * 1.35, "empujar")
+	local aviso = if furia then 0.75 else 0.85
+	local largo = if furia then alcanza(m, pos, 32, 58) else 26
+	anunciar(m, "tajo", aviso, { latigo = furia, largo = largo })
+	zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "derecha", paso = 2 }, aviso, m.info.dano * 1.05, "empujar")
 	if furia then
 		luego(m, aviso + 0.1, function()
-			anunciar(m, "reves", REVES)
-			zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "izquierda", paso = 2 }, REVES, m.info.dano * 1.25, "empujar")
+			anunciar(m, "reves", REVES, { largo = largo })
+			zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "izquierda", paso = 2 }, REVES, m.info.dano, "empujar")
 		end)
 		m.ocupado = ahora + aviso + 0.1 + REVES + 0.7
 	else
 		luego(m, aviso + SIGUE, function()
 			local p, d = cercano(m)
 			if p and d < CERCA then
-				pisoton(m, p, os.clock())
+				pisoton(m, p, Tacticas.ahora(m))
 			end
 		end)
 		m.ocupado = ahora + aviso + SIGUE + 0.2 -- lo que le falta para enderezarse si no pisa
@@ -19039,26 +19117,29 @@ end
 
 -- ===== Juicio de obsidiana ===== : clava la espada y brota una cruz de picos; la espada queda atorada y él, abierto.
 -- Con el látigo la cruz sale primero recta y luego en equis.
-local CLAVA, ATORADA, OTRA = 1.2, 1.7, 0.8
+local CLAVA, ATORADA, OTRA = 1.2, 1.35, 0.8
 local FRENTE, LADOS, ATRAS, ANCHO = 27, 21, 15, 6
+local AL_FRENTE = 11 -- a qué distancia de él la clava
 local DURAN = 6 -- los picos, de estorbo
 local function juicio(m: Enemigo, pos: Vector3, ahora: number, furia: boolean)
 	local dir = encara(m, pos)
-	local punto = plano(m.pos) + dir * 11 + derecha(dir) * 2 -- el brazo largo de la cruz pasa por donde estabas
+	local punto = plano(m.pos) + dir * AL_FRENTE + derecha(dir) * 2 -- el brazo largo de la cruz pasa por donde estabas…
+	local frente = alcanza(m, pos, FRENTE + AL_FRENTE, 58) - AL_FRENTE -- …y llega hasta ahí
 	local abierto = ATORADA + (if furia then OTRA else 0)
-	anunciar(m, "juicio", CLAVA, { punto = punto, dir = dir, doble = furia, atorada = abierto, frente = FRENTE, lados = LADOS, atras = ATRAS, ancho = ANCHO, duran = DURAN })
-	zonaAvisada(m, { tipo = "cruz", pos = punto, dir = dir, ancho = ANCHO, frente = FRENTE, lados = LADOS, atras = ATRAS }, CLAVA, m.info.dano * 1.4, if furia then "empujar" else "elevar")
+	anunciar(m, "juicio", CLAVA, { punto = punto, dir = dir, doble = furia, atorada = abierto, frente = frente, lados = LADOS, atras = ATRAS, ancho = ANCHO, duran = DURAN })
+	local una = {} -- a quien le dio la primera cruz, la equis ya no le hace nada
+	zonaAvisada(m, { tipo = "cruz", pos = punto, dir = dir, ancho = ANCHO, frente = frente, lados = LADOS, atras = ATRAS }, CLAVA, m.info.dano * 1.25, if furia then "empujar" else "elevar", { una = una })
 	luego(m, CLAVA, function()
 		Tacticas.abrir(m, abierto)
 		local s = de(m)
-		local hasta = os.clock() + DURAN
-		for _, brazo in { { dir, FRENTE }, { derecha(dir), LADOS }, { -derecha(dir), LADOS }, { -dir, ATRAS } } :: { { any } } do
+		local hasta = Tacticas.ahora(m) + DURAN
+		for _, brazo in { { dir, frente }, { derecha(dir), LADOS }, { -derecha(dir), LADOS }, { -dir, ATRAS } } :: { { any } } do
 			for i = 1, math.floor((brazo[2] + ANCHO / 2) / ANCHO) do
 				table.insert(s.picos, { pos = punto + brazo[1] * (i * ANCHO), hasta = hasta })
 			end
 		end
 		if furia then
-			zonaAvisada(m, { tipo = "cruz", pos = punto, dir = girar(dir, 45), ancho = ANCHO, frente = LADOS, lados = LADOS, atras = LADOS }, OTRA, m.info.dano * 1.3, "elevar")
+			zonaAvisada(m, { tipo = "cruz", pos = punto, dir = girar(dir, 45), ancho = ANCHO, frente = LADOS, lados = LADOS, atras = LADOS }, OTRA, m.info.dano * 1.15, "elevar", { una = una })
 		end
 	end)
 	m.ocupado = ahora + CLAVA + abierto + 0.55
@@ -19099,14 +19180,14 @@ local function ariete(m: Enemigo, pos: Vector3, ahora: number)
 		local a, d = r:Dot(dir), r:Dot(derecha(dir))
 		-- los que tiene pegados los atropella sin sentirlos, y a los de la orilla los roza: para estrellarse necesita venir con
 		-- vuelo y darle de lleno. (La cruz nace a un lado de donde te apuntó: hay que acomodarse detrás de ella a propósito.)
-		if a > VUELO and a - 5 < donde and math.abs(d) < DE_LLENO and p.hasta > os.clock() + TOMA + (a - 5) / RAPIDO then
+		if a > VUELO and a - 5 < donde and math.abs(d) < DE_LLENO and p.hasta > Tacticas.ahora(m) + TOMA + (a - 5) / RAPIDO then
 			choca, donde = p, a - 5
 		end
 	end
 	local corre = donde / RAPIDO
 	local carril: Formas.Forma = { tipo = "carril", pos = desde, dir = dir, largo = donde + (if choca then 5 else 0), ancho = MEDIO_CARRIL * 2 }
 	anunciar(m, "ariete", TOMA, { corre = corre, pico = choca and choca.pos, largo = donde })
-	Combate.efecto("zona", desde, { forma = carril, dur = TOMA })
+	Tacticas.efecto(m, "zona", desde, { forma = carril, dur = TOMA })
 	local una = {}
 	local fin = desde + dir * donde
 	luego(m, TOMA, function()
@@ -19126,7 +19207,7 @@ local function ariete(m: Enemigo, pos: Vector3, ahora: number)
 				local r = plano(q) - desde
 				local a = r:Dot(dir)
 				return a >= antes - 2 and a <= va + 6 and math.abs(r:Dot(derecha(dir))) <= MEDIO_CARRIL and Formas.dentro(carril, q)
-			end, m.info.dano * 1.4, "empujar", nil, { una = una, direccion = (dir + derecha(dir) * 0.5).Unit, empuja = 70 })
+			end, m.info.dano * 1.25, "empujar", nil, { una = una, direccion = (dir + derecha(dir) * 0.5).Unit, empuja = 70 })
 			return va < donde
 		end)
 	end)
@@ -19148,7 +19229,7 @@ local function ariete(m: Enemigo, pos: Vector3, ahora: number)
 		-- remata con el canto del escudo donde termina
 		local remate = math.max(0.6, corre + 0.25)
 		luego(m, TOMA + corre + 0.25 - remate, function()
-			zonaAvisada(m, { tipo = "cuadro", pos = fin + dir * 4, medio = 8 }, remate, m.info.dano * 1.2, "empujar", { una = una })
+			zonaAvisada(m, { tipo = "cuadro", pos = fin + dir * 4, medio = 8 }, remate, m.info.dano * 1.1, "empujar", { una = una })
 		end)
 		m.ocupado = ahora + TOMA + corre + 0.25 + 0.45
 	end
@@ -19163,11 +19244,11 @@ local function circulo(m: Enemigo, pos: Vector3, ahora: number)
 	local una = {}
 	anunciar(m, "circulo", GIRA, { vuelta = VUELTA, recoge = RECOGE, enredado = ENREDADO })
 	for i = 0, 7 do -- (46 y no 45 grados: que entre dos gajos no quede una rendija)
-		zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 157.5 - i * 45), r0 = 10, r1 = 32, angulo = 46, orden = "derecha", alto = 4.6 }, GIRA + (i + 0.5) * VUELTA / 8, m.info.dano * 1.25, "empujar", { una = una })
+		zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 157.5 - i * 45), r0 = 10, r1 = 32, angulo = 46, orden = "derecha", alto = 4.6 }, GIRA + (i + 0.5) * VUELTA / 8, m.info.dano * 1.15, "empujar", { una = una })
 	end
 	local aviso = 0.9
 	luego(m, GIRA + VUELTA + RECOGE - aviso, function()
-		zonaAvisada(m, { tipo = "corona", pos = centro, r0 = 0, r1 = 14, orden = "fuera" }, aviso, m.info.dano * 1.1, nil)
+		zonaAvisada(m, { tipo = "corona", pos = centro, r0 = 0, r1 = 14, orden = "fuera" }, aviso, m.info.dano, nil)
 	end)
 	luego(m, GIRA + VUELTA + RECOGE, function()
 		Tacticas.abrir(m, ENREDADO)
@@ -19203,12 +19284,12 @@ local function tijera(m: Enemigo, ahora: number)
 	anunciar(m, "tijera", CORTE, { puntos = puntos, otra = SEGUNDO })
 	local unaEquis, unaRecta = {}, {}
 	for _, c in puntos do
-		zonaAvisada(m, { tipo = "cruz", pos = c, dir = EQUIS, ancho = 6, frente = 17, lados = 17, atras = 17 }, CORTE, m.info.dano * 1.2, nil, { una = unaEquis, tono = "ESPECTRO" })
+		zonaAvisada(m, { tipo = "cruz", pos = c, dir = EQUIS, ancho = 6, frente = 17, lados = 17, atras = 17 }, CORTE, m.info.dano * 1.1, nil, { una = unaEquis, tono = "ESPECTRO" })
 	end
 	local aviso = 0.6
 	luego(m, CORTE + SEGUNDO - aviso, function()
 		for _, c in puntos do
-			zonaAvisada(m, { tipo = "cruz", pos = c, dir = RECTA, ancho = 6, frente = 17, lados = 17, atras = 17 }, aviso, m.info.dano * 1.2, nil, { una = unaRecta, tono = "ESPECTRO" })
+			zonaAvisada(m, { tipo = "cruz", pos = c, dir = RECTA, ancho = 6, frente = 17, lados = 17, atras = 17 }, aviso, m.info.dano * 1.1, nil, { una = unaRecta, tono = "ESPECTRO" })
 		end
 	end)
 	m.ocupado = ahora + 0.55 -- sólo se detiene a mandarlas (y lo que siga no cae junto con la cruz)
@@ -19217,8 +19298,9 @@ end
 local DE_PIE = 1.4 -- cuándo revienta la armadura, dentro de sus 3.2 s de transformación
 local CAMBIO = 3.2
 local Plan: Tacticas.Plan = {
-	-- si al empezar su ronda estás lejos usa el segundo: en calma embiste; con el látigo manda la tijera, que llega a todos lados
+	-- si al empezar su ronda estás lejos, en calma embiste y con la espada encima; el látigo no lo necesita: se alarga hasta donde estás
 	acercarse = 2,
+	acercarseFuria = 1,
 	alerta = function(m, ahora)
 		local _, pos = Tacticas.buscar(m)
 		if pos then
@@ -19227,9 +19309,24 @@ local Plan: Tacticas.Plan = {
 		anunciar(m, "alerta", 0.5)
 		m.ocupado = ahora + 1.6
 	end,
-	-- presión (tajo y, si no te alejas, pisotón), el ariete que cruza la arena y el juicio, que lo deja atorado. Quien después
+	-- presión (tajo y, si no te alejas, pisotón), el ariete que cruza la arena (y otro tajo al llegar, si venía de lejos) y el juicio, que lo deja atorado. Quien después
 	-- del juicio se aleja detrás de los picos lo hace embestir contra ellos.
-	calma = { enCalma(tajo), enCalma(ariete), enCalma(juicio) },
+	calma = {
+		enCalma(tajo),
+		enCalma(function(m, pos, ahora)
+			de(m).corrio = plano(pos - m.pos).Magnitude > 30
+			ariete(m, pos, ahora)
+		end),
+		enCalma(function(m, pos, ahora, furia)
+			if de(m).corrio then -- tuvo que cruzar la arena por ti: llega con el tajo
+				tajo(m, pos, ahora, furia)
+			else
+				m.turno = 4
+				juicio(m, pos, ahora, furia)
+			end
+		end),
+		enCalma(juicio),
+	},
 	furia = {
 		tajo,
 		function(m, pos, ahora, furia)
@@ -19237,7 +19334,7 @@ local Plan: Tacticas.Plan = {
 			if m.vida < m.vidaMax * 0.3 then -- al final la tijera se encima con el tajo
 				luego(m, 0.35, function()
 					local _, p = Tacticas.buscar(m)
-					tajo(m, p or pos, os.clock(), furia)
+					tajo(m, p or pos, Tacticas.ahora(m), furia)
 				end)
 				m.ocupado = ahora + 0.35 + 0.8 + 0.1 + REVES + 0.7
 			end
@@ -19255,7 +19352,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m, ahora)
 		anunciar(m, "fase", DE_PIE, { sigue = CAMBIO - DE_PIE })
 		m.ocupado = ahora + CAMBIO + 0.2
-		m.entidad.invulnerable = ahora + CAMBIO - 0.3
+		Tacticas.intocable(m, CAMBIO - 0.3)
 		de(m).picos = {}
 		luego(m, DE_PIE, function()
 			m.raiz:SetAttribute("Fase", 2)
@@ -19312,10 +19409,6 @@ local function enFosa(m: Enemigo, p: Vector3, radio: number): Vector3
 end
 local function llevar(m: Enemigo, a: Vector3)
 	m.pos = V(a.X, m.casa.Y, a.Z)
-end
-local function tarda(b: Entidad): number -- lo que tarda en llegarle a cada quien (igual que en Tacticas)
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
 end
 -- Quiénes pelean en su fosa.
 local function presentes(m: Enemigo): { Entidad }
@@ -19376,7 +19469,7 @@ local function clavar(m: Enemigo, a: Vector3, segundos: number)
 	m.entidad.cuerpo = tramo
 	m.raiz:SetAttribute("Cabeza", V(a.X, 0.4, a.Z))
 	Tacticas.abrir(m, segundos)
-	task.delay(segundos, function()
+	task.delay(segundos / m.ritmo, function()
 		if m.entidad.cuerpo == tramo then
 			levantar(m)
 		end
@@ -19462,7 +19555,7 @@ local function chorro(m: Enemigo, pos: Vector3, _: number, furia: boolean): (num
 		m.raiz:SetAttribute("ChorroD", V(dir.X * largo, serie, dir.Z * largo))
 		local color = tono(m)
 		local carril: Formas.Forma = { tipo = "carril", pos = base + dir * 5, dir = dir, largo = largo - 5, ancho = ANCHO, orden = "dentro" }
-		Combate.efecto("zona", base, { forma = carril, dur = APUNTA - FIJA, tono = color })
+		Tacticas.efecto(m, "zona", base, { forma = carril, dur = APUNTA - FIJA, tono = color })
 		local t, puesto = -(APUNTA - FIJA), 5
 		local tocados: { [Entidad]: boolean } = {}
 		mientras(m, function(dt)
@@ -19480,7 +19573,7 @@ local function chorro(m: Enemigo, pos: Vector3, _: number, furia: boolean): (num
 				local p = if b.jugador and not tocados[b] then b.posicion() else nil
 				if p and p.Y - m.casa.Y < 14 and Formas.dentro(carril, p) then
 					local frente = (plano(p) - base):Dot(dir)
-					if llega - CORRE * tarda(b) >= frente then
+					if llega - CORRE * Tacticas.tarda(m, b) >= frente then
 						tocados[b] = true
 						golpear(m, b, D.chorro, { efecto = "empujar", direccion = dir, empuja = 60 })
 					end
@@ -19554,7 +19647,7 @@ end
 -- desde el piso; con el impulso cae tendido.
 local BRINCA, CAZA, SOMBRA, MARCA, CAIDA, VARADO = 0.9, 3.4, 0.5, 0.6, 0.9, 2.2
 local function sale(m: Enemigo, pos: Vector3)
-	m.entidad.invulnerable = os.clock() + SOMBRA + MARCA
+	Tacticas.intocable(m, SOMBRA + MARCA)
 	anunciar(m, "salto", SOMBRA + MARCA, { mano = "Z", sigue = SOMBRA, cae = CAIDA, varado = VARADO })
 	Tacticas.seguir(m, pos, SOMBRA, function(fijo)
 		local a = enRaya(enFosa(m, fijo, ORILLA + 14))
@@ -19614,7 +19707,7 @@ local function zambullida(m: Enemigo, pos: Vector3, _: number, furia: boolean): 
 			for _, b in presentes(m) do
 				local q = b.posicion()
 				if q and q.Y - m.casa.Y < ALTA and t > (tocados[b] or 0.2) then
-					local visto, lugar = t - tarda(b) - 0.06, antes[1].p
+					local visto, lugar = t - Tacticas.tarda(m, b) - 0.06, antes[1].p
 					for _, x in antes do
 						if x.t <= visto then
 							lugar = x.p
@@ -19646,11 +19739,12 @@ local function haceAgua(m: Enemigo)
 			local lista = presentes(m)
 			local p = if #lista > 0 then lista[azar:NextInteger(1, #lista)].posicion() else nil
 			if p then
-				Tacticas.cuadroAvisado(m, enRaya(enFosa(m, p, ARENA - 6)), GEISER, HIERVE, m.info.dano * D.geiser, nil, { brota = true, color = tono(m) })
+				-- hasta el último rincón: lo demás no llega a la orilla y ahí se podía pelear de lejos sin que pasara nada
+				Tacticas.cuadroAvisado(m, enRaya(enFosa(m, p, ARENA + 6)), GEISER, HIERVE, m.info.dano * D.geiser, nil, { brota = true, color = tono(m) })
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Los tentáculos ===== (enfurecido): cada uno vive donde rompió una columna y azota a quien se le acerca.
@@ -19658,7 +19752,7 @@ type Tentaculo = { casa: Vector3, libre: number }
 local brazos: { Tentaculo } = {}
 local TENTACULO, TENDIDO = 30, 1.1 -- hasta dónde pega; cuánto se queda tendido
 local function azota(m: Enemigo, i: number, desde: Vector3, dir: Vector3, aviso: number, veces: number, una: any)
-	brazos[i].libre = os.clock() + aviso + TENDIDO + 0.6
+	brazos[i].libre = Tacticas.ahora(m) + aviso + TENDIDO + 0.6
 	anunciar(m, "tentaculo", aviso, { i = i, desde = desde, dir = dir, largo = TENTACULO, tendido = TENDIDO, casa = brazos[i].casa })
 	Tacticas.zonaAvisada(m, { tipo = "carril", pos = desde, dir = dir, largo = TENTACULO, ancho = 5, orden = "dentro" }, aviso, m.info.dano * veces, nil, { una = una, tono = "ABISMO" })
 end
@@ -19688,7 +19782,7 @@ local function sueltos(m: Enemigo)
 		if t >= CADA then
 			local cual, dir, cuanto = 0, Vector3.zero, TENTACULO + 4
 			for i, x in brazos do
-				if os.clock() > x.libre then
+				if Tacticas.ahora(m) > x.libre then
 					for _, b in presentes(m) do
 						local p = b.posicion()
 						local d = if p then plano(p) - x.casa else nil
@@ -19704,7 +19798,7 @@ local function sueltos(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Azote ===== (enfurecido): los cuatro se hunden, salen en cruz alrededor de quien esté más lejos y pegan uno tras otro hacia el
@@ -19764,9 +19858,9 @@ local function remolino(m: Enemigo): (number, number)
 	anunciar(m, "remolino", JUNTA, { centro = c, radio = JALA_A, fondo = FONDO, traga = TRAGA, clavada = TRAGO })
 	irA(m, c + fuera * 24, JUNTA)
 	m.mira = -fuera
-	Combate.efecto("zona", c, { forma = { tipo = "corona", pos = c, r0 = FONDO + 4, r1 = JALA_A, orden = "fuera" }, dur = JUNTA, tono = "ABISMO" })
+	Tacticas.efecto(m, "zona", c, { forma = { tipo = "corona", pos = c, r0 = FONDO + 4, r1 = JALA_A, orden = "fuera" }, dur = JUNTA, tono = "ABISMO" })
 	luego(m, JUNTA, function()
-		Combate.efecto("corriente", c, { pos = c, radio = JALA_A, vel = JALA, gira = 5, dura = TRAGA, raiz = m.raiz })
+		Combate.efecto("corriente", c, { pos = c, radio = JALA_A, vel = JALA, gira = 5, dura = TRAGA / m.ritmo, raiz = m.raiz })
 		Tacticas.charco(m, { tipo = "cuadro", pos = c, medio = FONDO, alto = 4.6 }, TRAGA, m.info.dano * D.fondo, "ABISMO")
 	end)
 	luego(m, JUNTA + TRAGA - AVISA, function()
@@ -19821,7 +19915,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m: Enemigo, ahora: number)
 		levantar(m)
 		m.raiz:SetAttribute("Hundido", nil)
-		m.entidad.invulnerable = ahora + CAMBIA
+		Tacticas.intocable(m, CAMBIA)
 		m.ocupado = ahora + CAMBIA + 0.3
 		brazos = {}
 		for i, p in casas(m) do
@@ -19965,7 +20059,7 @@ local function estallido(m: Enemigo, pos: Vector3, ahora: number)
 	for i = 0, 7 do
 		local a = i * math.pi / 4
 		local dir = base:VectorToWorldSpace(Vector3.new(math.sin(a), 0, -math.cos(a)))
-		Combate.efecto("avisoLinea", centro, { pos = centro, dir = dir, largo = 42, ancho = 7.5, dur = 1 })
+		Tacticas.efecto(m, "avisoLinea", centro, { pos = centro, dir = dir, largo = 42, ancho = 7.5, dur = 1 })
 	end
 	local function toca(p: Vector3): boolean
 		local r = base:VectorToObjectSpace(plano(p) - centro)
@@ -20027,7 +20121,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m, ahora)
 		anunciar(m, "fase", DE_RODILLAS)
 		m.ocupado = ahora + DE_RODILLAS + 1.7
-		m.entidad.invulnerable = ahora + DE_RODILLAS + 0.6
+		Tacticas.intocable(m, DE_RODILLAS + 0.6)
 		luego(m, DE_RODILLAS, function()
 			m.raiz:SetAttribute("Fase", 2)
 			Tacticas.ondaCuadrada(m, plano(m.pos), 10, 62, 36, m.info.dano * 0.6)
@@ -21196,6 +21290,9 @@ local function alEntrar(j: Player)
 		end,
 		defensa = function()
 			return runa(e, "defensa") * peso(e)
+		end,
+		nivel = function()
+			return e.partida.nivel
 		end,
 	})
 	e = {
@@ -24552,7 +24649,12 @@ export type Enemigo = {
 	altos: { [Player]: number }, -- segundos que lleva cada quien parado donde no lo alcanza
 	despierta: number?, -- cuándo le toca despertar: un momento después de que se cierra su cortina
 	respiro: number?, -- lo que espera de más antes de atacar, si alguien lo ve por primera vez; ya despierto, 0
+	ritmo: number, base: number, desde: number, -- su propio reloj (ver Tacticas.ahora)
+	sobra: number, -- qué tanto les sobra nivel a todos los que pelean con él, de 0 a 1 (ver Tacticas.sobran)
+	acoso: number, huellas: { [Combate.Entidad]: Huella }, -- a quién presiona de lejos (ver Tacticas.acosa)
 }
+-- Por dónde anda alguien, hacia dónde va y cuánto lleva lejos del jefe.
+export type Huella = { p: Vector3, va: Vector3, lejos: number }
 export type Ataque = (m: Enemigo, pos: Vector3, ahora: number, furia: boolean) -> ()
 -- Cómo pelea un jefe. Los ataques se usan en orden.
 export type Plan = {
@@ -24561,6 +24663,7 @@ export type Plan = {
 	alerta: ((m: Enemigo, ahora: number) -> ())?, -- al ver entrar al primero
 	cambio: ((m: Enemigo, ahora: number) -> ())?, -- cómo se transforma a media vida (una vez por pelea)
 	acercarse: number?, -- cuál ataque usa si el primero no te alcanza
+	acercarseFuria: number?, -- …y cuál, si con menos de media vida es otro
 	vuelve: ((m: Enemigo) -> ())?, -- la pelea vuelve a empezar: que no quede nada de la anterior
 }
 
@@ -24572,6 +24675,53 @@ function Tacticas.plano(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 local plano = Tacticas.plano
+
+-- ===== El reloj de un jefe =====
+-- Enojado, todo lo suyo va más aprisa: lo que avisa, lo que vuela, lo que camina y su muñeco en cada pantalla (cada gesto le dice a qué ritmo va).
+-- Sus ataques cuentan el tiempo en ese reloj: `ahora`, `ocupado`, `listo`, lo que espera `luego` y el `dt` de `mientras`. Lo que comparte con los demás
+-- (aturdido, lento, intocable, abierto, cerrado) va en el de todos, os.clock(). Con ritmo 1 los dos marcan lo mismo.
+function Tacticas.ahora(m: Enemigo): number
+	return m.base + (os.clock() - m.desde) * m.ritmo
+end
+-- Cambia de ritmo sin que la hora brinque. Sólo entre un ataque y otro: lo que ya empezó termina parejo.
+function Tacticas.acelera(m: Enemigo, ritmo: number)
+	if ritmo ~= m.ritmo then
+		local t = os.clock()
+		m.base, m.desde, m.ritmo = m.base + (t - m.desde) * m.ritmo, t, ritmo
+	end
+end
+-- Lo que descansa entre un ataque y el que sigue. Acorralado casi no para: encadena.
+function Tacticas.descanso(m: Enemigo, furia: boolean): number
+	local comun = Config.Jefe.Descanso
+	local suyo = (m.info.jefe and m.info.jefe.descanso) or comun
+	local function entre(a: number, b: number): number -- a quienes les sobra nivel, ni el más tranquilo les da respiro
+		return a + (math.min(a, b) - a) * m.sobra
+	end
+	return if not furia then entre(suyo.Calma, comun.Calma)
+		elseif m.vida < m.vidaMax * Config.Jefe.Acorralado then entre(suyo.Final, comun.Final)
+		else entre(suyo.Furia, comun.Furia)
+end
+-- No le entra nada durante esos segundos suyos.
+function Tacticas.intocable(m: Enemigo, segundos: number)
+	m.entidad.invulnerable = os.clock() + segundos / m.ritmo
+end
+-- Lo que sale a las pantallas va en el tiempo de todos: lo que dura se acorta y lo que corre se apura.
+local DURAN, CORREN = { "dur", "dura", "aviso", "nace", "queda", "ve" }, { "vel" }
+function Tacticas.efecto(m: Enemigo, tipo: string, pos: Vector3, d: { [string]: any })
+	if m.ritmo ~= 1 then
+		for _, campo in DURAN do
+			if d[campo] then
+				d[campo] /= m.ritmo
+			end
+		end
+		for _, campo in CORREN do
+			if d[campo] then
+				d[campo] *= m.ritmo
+			end
+		end
+	end
+	Combate.efecto(tipo, pos, d)
+end
 
 -- ===== A quién =====
 -- ¿Este jugador puede ser perseguido? No dentro del refugio; los jefes, en toda su arena y nada más;
@@ -24641,6 +24791,18 @@ function Tacticas.presentes(m: Enemigo): { Combate.Entidad }
 	end
 	return lista
 end
+-- Qué tanto les sobra nivel, de 0 a 1. Manda el de menos nivel de los que están adentro: con uno solo del suyo (o de menos) pelea a su paso de
+-- siempre, para que nadie pague por el nivel de sus amigos.
+function Tacticas.sobran(m: Enemigo): number
+	local jefe, menos = m.info.jefe, math.huge
+	for _, b in Tacticas.presentes(m) do
+		local e = if b.jugador then Jugadores.estado(b.jugador) else nil
+		if e then
+			menos = math.min(menos, e.partida.nivel)
+		end
+	end
+	return if jefe and menos < math.huge then math.clamp((menos - jefe.nivel) / Config.Jefe.Apura.Niveles, 0, 1) else 0
+end
 function Tacticas.alguien(m: Enemigo): Vector3?
 	local lista = Tacticas.presentes(m)
 	return if #lista > 0 then lista[azar:NextInteger(1, #lista)].posicion() else nil
@@ -24648,7 +24810,7 @@ end
 -- Él se mueve solo hasta `a` en `seg` segundos.
 function Tacticas.irA(m: Enemigo, a: Vector3, seg: number)
 	local de, t = plano(m.pos), 0
-	Tacticas.mientras(m, function(dt)
+	Tacticas.mientras(m, function(dt: number)
 		t += dt
 		local f = math.clamp(t / seg, 0, 1)
 		local p = de:Lerp(plano(a), f * f * (3 - 2 * f))
@@ -24659,7 +24821,7 @@ end
 -- Voltea poco a poco hacia quien persigue, durante `seg` segundos.
 function Tacticas.voltear(m: Enemigo, seg: number)
 	local t = 0
-	Tacticas.mientras(m, function(dt)
+	Tacticas.mientras(m, function(dt: number)
 		t += dt
 		local _, p = Tacticas.buscar(m)
 		if p then
@@ -24694,6 +24856,7 @@ end
 function Tacticas.anunciar(m: Enemigo, gesto: string, segundos: number, datos: { [string]: any }?)
 	local d: { [string]: any } = datos or {}
 	d.raiz, d.gesto, d.dur = m.raiz, gesto, segundos
+	d.ritmo = if m.ritmo ~= 1 then m.ritmo else nil -- lo demás va en su reloj: su muñeco lleva el mismo
 	Combate.efecto("gesto", m.pos, d)
 end
 local anunciar = Tacticas.anunciar
@@ -24712,7 +24875,7 @@ end
 
 -- `cubo`: si es de los que vuelan como cubo con símbolo, su color.
 function Tacticas.orbe(m: Enemigo, dir: Vector3, velocidad: number, dano: number, alcance: number, cubo: string?)
-	Combate.proyectil(m.entidad, m.pos + Vector3.new(0, 3, 0) + dir * m.info.radio, dir, velocidad, alcance, 1.5, m.info.elemento or "Hielo", 3, function(centro)
+	Combate.proyectil(m.entidad, m.pos + Vector3.new(0, 3, 0) + dir * m.info.radio, dir, velocidad * m.ritmo, alcance, 1.5, m.info.elemento or "Hielo", 3, function(centro)
 		if not cubo then
 			Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento, radio = 4, grande = false })
 		end
@@ -24744,7 +24907,7 @@ function Tacticas.embestir(m: Enemigo, pos: Vector3, ahora: number, descanso: nu
 	m.cargados = {}
 	m.cargaHasta = ahora + 0.9 + m.cargaTiempo
 	m.ocupado = m.cargaHasta + descanso -- queda cansado: momento de atacar
-	Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = if como then como.largo + m.info.radio else 65, ancho = if como then como.ancho else 16, dur = 0.9 })
+	Tacticas.efecto(m, "avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = if como then como.largo + m.info.radio else 65, ancho = if como then como.ancho else 16, dur = 0.9 })
 end
 
 -- ===== Lo que dura varios cuadros ===== : una onda que corre, un rayo que barre. Termina cuando la función contesta false.
@@ -24762,16 +24925,17 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 end)
--- Sólo mientras siga la misma pelea.
-function Tacticas.mientras(m: Enemigo, f: (number) -> boolean)
-	local pelea = m.pelea
-	table.insert(vivos, function(dt)
-		return m.vivo and m.pelea == pelea and f(dt)
+-- Sólo mientras siga la misma pelea. Un ataque termina al paso con que empezó, que es como se dibujó; lo que corre toda la pelea (`siempre`), al
+-- que lleve el jefe.
+function Tacticas.mientras(m: Enemigo, f: (number) -> boolean, siempre: boolean?)
+	local pelea, suyo = m.pelea, m.ritmo
+	table.insert(vivos, function(dt: number)
+		return m.vivo and m.pelea == pelea and f(dt * (if siempre then m.ritmo else suyo))
 	end)
 end
 function Tacticas.luego(m: Enemigo, segundos: number, f: () -> ())
 	local pelea = m.pelea
-	task.delay(segundos, function()
+	task.delay(segundos / m.ritmo, function()
 		if m.vivo and m.pelea == pelea then
 			f()
 		end
@@ -24782,11 +24946,14 @@ end
 -- conexión en ir y venir. Por eso a cada jugador se le revisa cuando ya llegó lo que hizo al verlo: si en su pantalla
 -- alcanzó a quitarse, se salvó.
 local TARDE = 0.25 -- a quien tiene peor conexión que esto ya no se le espera más
-local function tarda(b: Combate.Entidad): number
+local function demora(b: Combate.Entidad): number
 	local j = b.jugador
 	return if j then math.clamp(j:GetNetworkPing(), 0, TARDE) else 0
 end
-Tacticas.tarda = tarda
+function Tacticas.tarda(m: Enemigo, b: Combate.Entidad): number -- …contado en el reloj del jefe
+	return demora(b) * m.ritmo
+end
+local tarda = Tacticas.tarda
 local GRUESO, ALTA = 1.6, 4.9 -- de una onda o un muro bajito: llegan a medio cuerpo, con un salto normal pasan por debajo
 -- `toca`: si ese lugar recibe el golpe.
 export type Mas = {
@@ -24800,7 +24967,7 @@ local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efect
 	local pelea = m.pelea
 	for b in Combate.entidades do
 		if b.jugador then
-			task.delay(tarda(b), function()
+			task.delay(demora(b), function()
 				local p = b.posicion()
 				if m.vivo and m.pelea == pelea and p and toca(p) and primera(mas and mas.una, b) then
 					local hacia = mas and mas.direccion
@@ -24837,7 +25004,7 @@ end
 -- aparece ahí al golpear, si tiene su propio dibujo; `como.bajo`: se salta.
 function Tacticas.cuadroAvisado(m: Enemigo, centro: Vector3, medio: number, aviso: number, dano: number, efecto: any, como: { cae: boolean?, brota: boolean?, color: string?, que: string?, bajo: boolean? }?)
 	local bajo = como ~= nil and como.bajo == true
-	Combate.efecto("cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color, que = como and como.que, bajo = bajo })
+	Tacticas.efecto(m, "cuadro", centro, { pos = centro, medio = medio, dur = aviso, cae = como and como.cae, brota = como and como.brota, color = como and como.color, que = como and como.que, bajo = bajo })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
 			return enCuadro(p, centro, medio) and not (bajo and p.Y - centro.Y >= ALTA)
@@ -24847,7 +25014,7 @@ end
 
 -- Marca en el piso una forma cualquiera (ver Formas) y golpea ahí después de `aviso` segundos.
 function Tacticas.zonaAvisada(m: Enemigo, f: Formas.Forma, aviso: number, dano: number, efecto: any, mas: Mas?)
-	Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = mas and mas.tono, que = mas and mas.que })
+	Tacticas.efecto(m, "zona", f.pos, { forma = f, dur = aviso, tono = mas and mas.tono, que = mas and mas.que })
 	Tacticas.luego(m, aviso, function()
 		pegar(m, function(p)
 			return Formas.dentro(f, p)
@@ -24858,7 +25025,7 @@ end
 -- El piso queda ardiendo (o maldito) con esa forma: a quien esté encima le pega cada `CADA` segundos. No llega a quien salta.
 local CADA = 0.6
 function Tacticas.charco(m: Enemigo, f: Formas.Forma, dura: number, dano: number, tono: string?)
-	Combate.efecto("charco", f.pos, { forma = f, dur = dura, tono = tono })
+	Tacticas.efecto(m, "charco", f.pos, { forma = f, dur = dura, tono = tono })
 	local t = 0
 	local listos: { [Combate.Entidad]: number } = {}
 	Tacticas.mientras(m, function(dt)
@@ -24890,7 +25057,7 @@ local function aLaVista(_: Vector3): boolean -- nada tapa a nadie
 end
 function Tacticas.muro(m: Enemigo, d: Muro)
 	local pos, dir = d.pos, d.dir
-	Combate.efecto("muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar, recta = d.recta, plumas = d.plumas })
+	Tacticas.efecto(m, "muro", pos, { pos = pos, dir = dir, ancho = d.ancho, huecos = d.huecos, recorre = d.recorre, vel = d.vel, alto = d.alto, aviso = d.aviso, tono = d.tono, luz = d.luz, mar = d.mar, recta = d.recta, plumas = d.plumas })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	local salta = if d.alto < 5 then ALTA else d.alto
@@ -24902,7 +25069,7 @@ function Tacticas.muro(m: Enemigo, d: Muro)
 			if p and p.Y - pos.Y < salta then
 				local q = plano(p - pos)
 				local frente, derecha = q:Dot(dir), q.Z * dir.X - q.X * dir.Z
-				local va = d.vel * (t - tarda(b)) -- por dónde va en su pantalla
+				local va = d.vel * (t - tarda(m, b)) -- por dónde va en su pantalla
 				local libre = math.abs(derecha) > d.ancho / 2
 				for _, h in d.huecos do
 					libre = libre or (derecha > h[1] - 0.6 and derecha < h[2] + 0.6)
@@ -24913,7 +25080,7 @@ function Tacticas.muro(m: Enemigo, d: Muro)
 				end
 			end
 		end
-		return d.vel * (t - TARDE) < d.recorre
+		return d.vel * (t - TARDE * m.ritmo) < d.recorre
 	end)
 end
 
@@ -24927,15 +25094,15 @@ export type Barrido = {
 function Tacticas.barrido(m: Enemigo, d: Barrido)
 	local pos, dir = d.pos, d.dir
 	local salva: (Vector3) -> boolean = d.salva or aLaVista
-	Combate.efecto("zona", pos, { forma = { tipo = "abanico", pos = pos, dir = dir, r0 = d.r0, r1 = d.r1, angulo = d.angulo, orden = if d.sentido > 0 then "izquierda" else "derecha" }, dur = d.aviso })
-	Combate.efecto("barrido", pos, { pos = pos, dir = dir, angulo = d.angulo, r0 = d.r0, r1 = d.r1, aviso = d.aviso, dura = d.dura, sentido = d.sentido, tono = d.tono })
+	Tacticas.efecto(m, "zona", pos, { forma = { tipo = "abanico", pos = pos, dir = dir, r0 = d.r0, r1 = d.r1, angulo = d.angulo, orden = if d.sentido > 0 then "izquierda" else "derecha" }, dur = d.aviso })
+	Tacticas.efecto(m, "barrido", pos, { pos = pos, dir = dir, angulo = d.angulo, r0 = d.r0, r1 = d.r1, aviso = d.aviso, dura = d.dura, sentido = d.sentido, tono = d.tono })
 	local t = -d.aviso
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	Tacticas.mientras(m, function(dt)
 		t += dt
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
-			local suyo = t - tarda(b) -- cuándo va en su pantalla
+			local suyo = t - tarda(m, b) -- cuándo va en su pantalla
 			if p and suyo > 0 and suyo < d.dura + dt and p.Y - pos.Y < (d.alto or ALTA) then
 				local q = plano(p - pos)
 				local r = q.Magnitude
@@ -24950,7 +25117,7 @@ function Tacticas.barrido(m: Enemigo, d: Barrido)
 				end
 			end
 		end
-		return t < d.dura + TARDE
+		return t < d.dura + TARDE * m.ritmo
 	end)
 end
 
@@ -24964,7 +25131,7 @@ export type Banda = {
 function Tacticas.banda(m: Enemigo, d: Banda)
 	local pos, dir = d.pos, d.dir
 	local salva: (Vector3) -> boolean = d.salva or aLaVista
-	Combate.efecto("rayo", pos, { pos = pos, dir = dir, largo = d.largo, ancho = d.ancho, aviso = d.aviso, tono = d.tono, que = d.que, bajo = d.bajo })
+	Tacticas.efecto(m, "rayo", pos, { pos = pos, dir = dir, largo = d.largo, ancho = d.ancho, aviso = d.aviso, tono = d.tono, que = d.que, bajo = d.bajo })
 	Tacticas.luego(m, d.aviso, function()
 		pegar(m, function(p)
 			local q = plano(p - pos)
@@ -24981,13 +25148,21 @@ export type Aspas = { pos: Vector3, dir: Vector3, aspas: { Aspa }, aviso: number
 local MEDIA, GRACIA = 1.9, 0.7 -- la mitad de su grueso; cuánto tardan en volver a pegarte
 function Tacticas.aspas(m: Enemigo, d: Aspas)
 	local pos = plano(d.pos)
-	Combate.efecto("aspas", pos, { pos = pos, dir = d.dir, aspas = d.aspas, aviso = d.aviso, dura = d.dura, regreso = d.regreso })
+	local giran: { Aspa } = {} -- como se ven en las pantallas, en el tiempo de todos
+	for i, x in d.aspas do
+		giran[i] = { a = x.a, vel = x.vel * m.ritmo, tramos = x.tramos, alto = x.alto, tono = x.tono }
+	end
+	local r = d.regreso
+	Tacticas.efecto(m, "aspas", pos, {
+		pos = pos, dir = d.dir, aspas = giran, aviso = d.aviso, dura = d.dura,
+		regreso = if r then { en = r.en / m.ritmo, para = r.para / m.ritmo, vel = r.vel, bajo = r.bajo } else nil,
+	})
 	local t = -d.aviso
 	local listos: { [Combate.Entidad]: number } = {}
 	Tacticas.mientras(m, function(dt)
 		t += dt
 		for b in Combate.entidades do
-			local p, suyo = if b.jugador and t >= (listos[b] or 0) then b.posicion() else nil, t - tarda(b) -- cuándo va en su pantalla
+			local p, suyo = if b.jugador and t >= (listos[b] or 0) then b.posicion() else nil, t - tarda(m, b) -- cuándo va en su pantalla
 			if p and suyo > 0 and suyo <= d.dura then
 				local q = plano(p) - pos
 				local r = q.Magnitude
@@ -25010,17 +25185,17 @@ function Tacticas.aspas(m: Enemigo, d: Aspas)
 				end
 			end
 		end
-		return t < d.dura + TARDE
+		return t < d.dura + TARDE * m.ritmo
 	end)
 end
 
 -- Se le abre la guardia: se cansó, se atoró, se le rompió la armadura. Mientras dura recibe más daño (Config.Jefe.Abierto) y
 -- todas las pantallas lo enseñan.
 function Tacticas.abrir(m: Enemigo, segundos: number)
-	local hasta = math.max(m.entidad.abierto or 0, os.clock() + segundos)
-	m.entidad.abierto = hasta
+	local dura = segundos / m.ritmo
+	m.entidad.abierto = math.max(m.entidad.abierto or 0, os.clock() + dura)
 	m.raiz:SetAttribute("Abierto", true)
-	task.delay(segundos + 0.02, function()
+	task.delay(dura + 0.02, function()
 		if os.clock() >= (m.entidad.abierto or 0) then
 			m.raiz:SetAttribute("Abierto", nil)
 		end
@@ -25029,15 +25204,15 @@ end
 
 -- Se cubre: mientras dure no le entra nada. `alGolpe`: qué hace la primera vez que le pegan así.
 function Tacticas.cerrar(m: Enemigo, segundos: number, alGolpe: ((a: Combate.Entidad) -> ())?)
-	local e = m.entidad
-	local hasta = os.clock() + segundos
+	local e, dura = m.entidad, segundos / m.ritmo
+	local hasta = os.clock() + dura
 	e.cerrado = hasta
 	e.alCerrado = if alGolpe then function(a: Combate.Entidad)
 		e.alCerrado = nil
 		alGolpe(a)
 	end else nil
 	m.raiz:SetAttribute("Cerrado", true)
-	task.delay(segundos + 0.02, function()
+	task.delay(dura + 0.02, function()
 		if e.cerrado == hasta then
 			Tacticas.descubrir(m)
 		end
@@ -25054,7 +25229,7 @@ end
 local NACE, DE_GOLPE = 0.3, 5
 function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta: number, vel: number, dano: number, color: string?)
 	local nace = if desde >= DE_GOLPE then NACE else 0
-	Combate.efecto("onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color, nace = nace })
+	Tacticas.efecto(m, "onda", centro, { pos = centro, desde = desde, hasta = hasta, vel = vel, color = color, nace = nace })
 	local t = -nace
 	local tocados: { [Combate.Entidad]: boolean } = {}
 	Tacticas.mientras(m, function(dt)
@@ -25062,7 +25237,7 @@ function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
 			if p and p.Y - centro.Y < ALTA then
-				local r = desde + vel * (t - tarda(b)) -- por dónde va la onda en su pantalla
+				local r = desde + vel * (t - tarda(m, b)) -- por dónde va la onda en su pantalla
 				local d = math.max(math.abs(p.X - centro.X), math.abs(p.Z - centro.Z))
 				if r <= hasta and d <= r + GRUESO and d >= r - GRUESO - vel * dt and r >= desde then
 					tocados[b] = true
@@ -25070,7 +25245,7 @@ function Tacticas.ondaCuadrada(m: Enemigo, centro: Vector3, desde: number, hasta
 				end
 			end
 		end
-		return desde + vel * (t - TARDE) < hasta
+		return desde + vel * (t - TARDE * m.ritmo) < hasta
 	end)
 end
 
@@ -25106,6 +25281,65 @@ function Tacticas.seguir(m: Enemigo, desde: Vector3, sigue: number, alFijar: (Ve
 	end)
 end
 
+-- ===== A quien pelea de lejos =====
+-- Nadie le gana gratis desde la otra orilla. A quien lleva un rato fuera de su alcance le revienta algo justo donde está o, si va corriendo, adonde
+-- va a llegar: hay que frenar, dar la vuelta o esquivar. Con la guardia abierta (tu premio), cubierto o transformándose se calma, y no empieza
+-- antes que su primer ataque. Sólo lo hacen los que traen `acosa` en su ficha: los demás ya tienen lo suyo (géiseres, faroles, saetas).
+local AVISO_LEJOS, MEDIO_LEJOS, CORRE, ENTRE_UNO_Y_OTRO = 0.95, 5, 24, 0.6
+function Tacticas.acosa(m: Enemigo, dt: number)
+	local jefe = m.info.jefe
+	local como = if jefe then jefe.acosa else nil
+	if not jefe or not como or dt <= 0 then
+		return
+	elseif not next(m.vistos) then -- nadie en su arena
+		if next(m.huellas) then
+			m.huellas = {}
+		end
+		return
+	end
+	local e, hora = m.entidad, os.clock()
+	local cada = if m.fase == 2 then como.furia else como.calma
+	local calla = cada == nil or m.turno == 0 or hora < math.max(e.invulnerable, e.aturdido, e.abierto or 0, e.cerrado or 0)
+	local a, lleva = nil :: Huella?, cada or 0
+	local siguen: { [Combate.Entidad]: Huella } = {}
+	for _, b in Tacticas.presentes(m) do
+		local aqui = b.posicion()
+		if not aqui then
+			continue
+		end
+		local p = plano(aqui)
+		local x = m.huellas[b] or { p = p, va = Vector3.zero, lejos = 0 }
+		siguen[b] = x
+		x.va = x.va:Lerp((p - x.p) / dt, 1 - math.exp(-10 * dt))
+		x.p = p
+		local lejos = plano(p - m.pos).Magnitude - m.info.radio > Config.Jefe.Lejos
+		x.lejos = if m.turno == 0 then 0 elseif calla then x.lejos elseif lejos then x.lejos + dt * m.ritmo else math.max(0, x.lejos - dt * 2)
+		if x.lejos >= lleva then
+			a, lleva = x, x.lejos
+		end
+	end
+	m.huellas = siguen -- quien se fue o cayó empieza de cero al volver
+	if not a then
+		return
+	elseif calla or hora < m.acoso then
+		return
+	end
+	m.acoso = hora + ENTRE_UNO_Y_OTRO
+	a.lejos = 0
+	local va = a.va.Magnitude
+	local meta = a.p + (if va > 4 then a.va.Unit * math.min(va, CORRE) * AVISO_LEJOS / m.ritmo else Vector3.zero)
+	local z = jefe.zona
+	meta = Vector3.new( -- parejo con los cuadritos del piso
+		math.floor(math.clamp(meta.X, z.x0 + MEDIO_LEJOS, z.x1 - MEDIO_LEJOS) / 2) * 2 + 1, 0,
+		math.floor(math.clamp(meta.Z, z.z0 + MEDIO_LEJOS, z.z1 - MEDIO_LEJOS) / 2) * 2 + 1)
+	local tono = if m.fase == 2 then como.enojado or como.tono else como.tono
+	if como.cae then
+		Tacticas.cuadroAvisado(m, meta, MEDIO_LEJOS, AVISO_LEJOS, m.info.dano * como.veces, nil, { cae = true, color = tono })
+	else
+		Tacticas.zonaAvisada(m, { tipo = "cuadro", pos = meta, medio = MEDIO_LEJOS, orden = "fuera" }, AVISO_LEJOS, m.info.dano * como.veces, nil, { tono = tono })
+	end
+end
+
 -- Un rayo quema el piso persiguiendo a alguien: es más lento que tú al principio y no puede dar vueltas cerradas.
 function Tacticas.rayoQuePersigue(m: Enemigo, desde: Vector3, dura: number, radio: number, dano: number)
 	local jefe = m.info.jefe
@@ -25136,13 +25370,13 @@ function Tacticas.rayoQuePersigue(m: Enemigo, desde: Vector3, dura: number, radi
 			Tacticas.apuntar(m, punto)
 		end
 		table.insert(antes, { t = t, p = punto })
-		while #antes > 2 and antes[2].t < t - TARDE - 0.15 do
+		while #antes > 2 and antes[2].t < t - TARDE * m.ritmo - 0.15 do
 			table.remove(antes, 1)
 		end
 		for b in Combate.entidades do
 			local q = if b.jugador and t > (quemado[b] or 0) then b.posicion() else nil
 			if q then
-				local visto = t - tarda(b) - 0.06 -- lo que además tarda su pantalla en suavizarlo
+				local visto = t - tarda(m, b) - 0.06 -- lo que además tarda su pantalla en suavizarlo
 				local donde = antes[1].p
 				for _, x in antes do
 					if x.t <= visto then
@@ -29989,7 +30223,7 @@ cambioMision()
 local function comoPeleo(): string
 	local dura, sacados, esquivas, bebidas = Consejero.pelea()
 	local arma, poder = Consejero.ataques()
-	return `{math.floor(dura)} s de pelea, {arma} con {Interfaz.txt("Arma")} y {poder} con {Interfaz.txt("Poder")}, {sacados} fuertes, {esquivas} esquivas, {bebidas} pociones`
+	return `{math.floor(dura)} s de pelea, {arma} con {Interfaz.txt("Arma")} y {poder} con {Interfaz.txt("Poder")}, {sacados} fuertes, {esquivas} esquivas, {bebidas} pociones, {string.format("%.1f", Consejero.perdiste())} barras`
 end
 for _, jefe in Config.OrdenJefes do
 	local antes = Interfaz.num("Vencido" .. jefe)
@@ -30265,6 +30499,10 @@ local function alLado(pos: Vector3, dir: Vector3, alcance: number): boolean
 end
 -- Un arma que se queda corta por poco da un paso hacia el rival.
 local function acercarse(pos: Vector3, dir: Vector3, alcance: number)
+	local e = recargas.Esquivar
+	if e and os.clock() - (e.fin - e.total) < Config.Esquivar.Duracion then
+		return -- a media esquiva no: ese paso la cortaba y te regresaba a donde iba a caer el golpe
+	end
 	local falta = math.huge
 	for _, x in rivales() do
 		local hacia, d = rumbo(pos, x)
@@ -31417,7 +31655,12 @@ end)
 local LEJOS = { Min = yo.CameraMinZoomDistance, Max = yo.CameraMaxZoomDistance }
 local function alAparecer(c: Model)
 	local h = c:WaitForChild("Humanoid") :: Humanoid
+	local tenia = 0
 	local function vida()
+		if h.Health < tenia and h.MaxHealth > 0 then
+			Consejero.duele((tenia - math.max(0, h.Health)) / h.MaxHealth)
+		end
+		tenia = h.Health
 		Interfaz.vida(h.Health, h.MaxHealth)
 	end
 	h.HealthChanged:Connect(vida)
@@ -32599,6 +32842,7 @@ local CALMA = 10 -- segundos sin pegar ni que te peguen: lo que siga ya es otra 
 local CORTA = 8 -- en una pelea más corta no dio tiempo de esquivar ni de sacar nada
 local desde, ultimo = 0, -CALMA
 local cuenta: { [string]: number } = { fuerte = 0, esquiva = 0, bebida = 0, arma = 0, poder = 0 }
+local perdida, dolio = 0, -1 -- cuánta vida te han quitado en esta pelea (1 = una barra completa; si te curas puede ser más), y cuándo fue la última
 local dicho = "" -- el último consejo: si hay otro que dar, no se repite
 local tocan: { [string]: number } = {} -- cuál truco de cada jefe sigue
 
@@ -32611,11 +32855,25 @@ function Consejero.anota(que: string)
 			for k in cuenta do
 				cuenta[k] = 0
 			end
+			if ahora - dolio > 1 then -- (el golpe con que empezó puede llegar antes que su aviso)
+				perdida = 0
+			end
 		end
 		ultimo = ahora
 	else
 		cuenta[que] += 1
 	end
+end
+-- Te quitaron esa parte de tu vida.
+function Consejero.duele(parte: number)
+	local ahora = os.clock()
+	if ahora - ultimo > CALMA and ahora - dolio > 1 then
+		perdida = 0
+	end
+	perdida, dolio = perdida + parte, ahora
+end
+function Consejero.perdiste(): number
+	return perdida
 end
 -- Sigues encerrado con el jefe: aunque se sumerja o vuele un buen rato y nadie pegue, es la misma pelea.
 function Consejero.sigue()
@@ -35168,6 +35426,33 @@ local function cupo(n: number): number
 end
 Dibujo.cupo = cupo
 
+-- ===== A qué ritmo =====
+-- Un jefe enojado va más aprisa (Tacticas.ahora, en el servidor). Todo lo que su muñeco empieza a dibujar —piezas que crecen, cubos que vuelan, lo
+-- que espera su turno— va al mismo paso: si no, la luz seguiría juntándose cuando el puño ya cayó.
+local ritmo = 1
+function Dibujo.suRitmo(): number
+	return ritmo
+end
+-- Hace `f(...)` a ese ritmo y contesta lo que ella conteste. No puede esperar (task.wait) adentro: para eso está `espera`.
+function Dibujo.aRitmo(r: number, f: any, ...: any): any
+	local antes = ritmo
+	ritmo = r
+	local bien, x = pcall(f, ...)
+	ritmo = antes
+	if not bien then
+		error(x, 0)
+	end
+	return x
+end
+-- task.delay, al ritmo de quien lo pide.
+function Dibujo.espera(segundos: number, f: any, ...: any)
+	if ritmo == 1 then
+		task.delay(segundos, f, ...)
+	else
+		task.delay(segundos / ritmo, Dibujo.aRitmo, ritmo, f, ...)
+	end
+end
+
 -- ===== Piezas básicas =====
 local function parte(forma: Enum.PartType, tam: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, transp: number?): Part
 	gastar(1)
@@ -35190,7 +35475,7 @@ end
 Dibujo.parte = parte
 
 local function animar(p: Instance, t: number, meta: { [string]: any }, estilo: Enum.EasingStyle?, dir: Enum.EasingDirection?)
-	TweenService:Create(p, TweenInfo.new(t, estilo or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), meta):Play()
+	TweenService:Create(p, TweenInfo.new(t / ritmo, estilo or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), meta):Play()
 end
 Dibujo.animar = animar
 
@@ -35203,9 +35488,7 @@ end
 Dibujo.desvanecer = desvanecer
 -- Se queda `espera` segundos y luego se desvanece.
 local function luego(espera: number, p: BasePart, t: number, meta: { [string]: any }?)
-	task.delay(espera, function()
-		desvanecer(p, t, meta)
-	end)
+	Dibujo.espera(espera, desvanecer, p, t, meta)
 end
 Dibujo.luego = luego
 
@@ -35392,10 +35675,10 @@ export type Pieza = { p: BasePart, cf: CFrame }
 
 -- ===== Movimientos cuadro a cuadro =====
 -- Llama a f(avance de 0 a 1) en cada cuadro durante t segundos (lo que un Tween no puede: giros, enjambres…).
-type Movimiento = { inicio: number, t: number, f: (number) -> () }
+type Movimiento = { inicio: number, t: number, f: (number) -> (), ritmo: number }
 local movimientos: { Movimiento } = {}
 function Dibujo.durante(t: number, f: (number) -> ())
-	table.insert(movimientos, { inicio = os.clock(), t = t, f = f })
+	table.insert(movimientos, { inicio = os.clock(), t = t / ritmo, f = f, ritmo = ritmo })
 	f(0)
 end
 local function mover()
@@ -35403,7 +35686,10 @@ local function mover()
 	for i = #movimientos, 1, -1 do
 		local m = movimientos[i]
 		local avance = math.min(1, (ahora - m.inicio) / m.t)
-		if not Firme.hacer(m.f, avance) or avance >= 1 then -- uno que falla se acaba: los demás siguen
+		ritmo = m.ritmo -- lo que ponga por el camino también es suyo
+		local bien = Firme.hacer(m.f, avance)
+		ritmo = 1
+		if not bien or avance >= 1 then -- uno que falla se acaba: los demás siguen
 			table.remove(movimientos, i)
 		end
 	end
@@ -39275,7 +39561,7 @@ function Estampas.de(familia: string, trato: Trato, otro: boolean?, mezcla: bool
 		local costado = if va.Magnitude > 0.1 then V(-va.Z, 0, va.X).Unit else V(1, 0, 0)
 		for i = 1, n do
 			local f, x = i / (n + 1), E.toca(i)
-			task.delay(f * t, function()
+			Dibujo.espera(f * t, function()
 				local s = Vfx.suelo(a + va * f + costado * (if i % 2 == 0 then 1.6 else -1.6))
 				Vfx.dibujo(x.nombre("Brota"), s + ARRIBA * 0.3, alto * (0.55 + 0.45 * f), 0.75, { pie = true, cabe = 0.3, espejo = i % 2 == 0, brillo = x.brillo })
 				Vfx.piso(x.nombre("Huella"), s, 2, 4.2, 1.6, BLANCO, { entra = 0.1, brillo = x.brillo, suma = 0, alfa = { 0, 0, 0, 0.3, 1 }, giro = i * 1.3, alto = 0.3, cede = cede })
@@ -39295,7 +39581,7 @@ function Estampas.de(familia: string, trato: Trato, otro: boolean?, mezcla: bool
 		local costado = V(-dir.Z, 0, dir.X)
 		for i = 1, n do
 			local f = (i - 0.35) / n
-			task.delay(f * t, function()
+			Dibujo.espera(f * t, function()
 				for lado = -1, 1, 2 do
 					local s = Vfx.suelo(a + dir * (largo * f) + costado * lado * (10 + 7 * f + azar:NextNumber(-1, 1)))
 					E.toca(if lado < 0 then i else i + 1).brote(s, alto * (0.6 + 0.4 * f) * azar:NextNumber(0.9, 1.1), dura - f * t * 0.5, 0.4)
@@ -39308,7 +39594,7 @@ function Estampas.de(familia: string, trato: Trato, otro: boolean?, mezcla: bool
 		local base = math.atan2(dir.Z, dir.X)
 		for i = 1, n do
 			local k = (i - (n + 1) / 2) / ((n + 1) / 2)
-			task.delay(math.abs(k) * (tarda or 0.35), function()
+			Dibujo.espera(math.abs(k) * (tarda or 0.35), function()
 				local a = base + k * 1.75
 				E.toca(i).brote(s + V(math.cos(a), 0, math.sin(a)) * radio, alto * (1 - math.abs(k) * 0.4) * azar:NextNumber(0.88, 1.12), t, 0.7)
 			end)
@@ -41158,7 +41444,7 @@ local Ingles: { [string]: string } = {
 	["Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {1}."] = "First the tier is rolled, then which relic it is, among those that reach that tier (all equally likely). {1}.",
 	["El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2."] = "A boss's own weapon or power goes up as many steps as the tier rolled, even past its cap: for example, Legendary +2.",
 	["Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola."] = "If you get a relic you already own but in a better tier, yours goes up and keeps its level and attacks. If it's the same or worse, it's sold automatically.",
-	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto."] = "Rare chest: {1}% chance of an essence. Infernal chest: always one. Chests on the map also give an item.",
+	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa a veces dan también un objeto."] = "Rare chest: {1}% chance of an essence. Infernal chest: always one. Chests on the map sometimes give an item too.",
 	["Los enemigos sueltan un objeto {1}% de las veces."] = "Enemies drop an item {1}% of the time.",
 	["Los cofres se ganan jugando: nunca se venden por Robux."] = "Chests are earned by playing: they're never sold for Robux.",
 	["Todos los % ya cuentan la suerte de tus runas (×{1})."] = "All percentages already include the luck from your runes (×{1}).",
@@ -41367,7 +41653,7 @@ local Ingles: { [string]: string } = {
 	["Cuarenta años esperando ver esto. No estoy llorando: se me metió jade en el ojo."] = "Forty years waiting to see this. I'm not crying: I've got jade in my eye.",
 	["Los ocho sellos, la puerta y el Dios Olvidado. Desde hoy, soy yo quien te pide consejo."] = "The eight seals, the door and the Forgotten God. From today on, I'm the one asking you for advice.",
 	["¡La encontraste! Yo la busqué treinta años… junto a la piedra equivocada."] = "You found it! I looked for it for thirty years… next to the wrong stone.",
-	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada cinco, te regalo un cofre."] = "From today on I have BOUNTIES for you: short jobs with good pay. For every five, I'll give you a chest.",
+	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada diez, te regalo un cofre."] = "From today on I have BOUNTIES for you: short jobs with good pay. For every ten, I'll give you a chest.",
 	["Hoy tengo un ENCARGO ESPECIAL, el de la orilla dorada. Si me lo cumples, además de la paga te llevas un cofre."] = "I have a SPECIAL BOUNTY today, the one with the golden edge. Finish it and, on top of the pay, you get a chest.",
 	["Traes un encargo a medias. Cúmplelo y se te paga solo, donde quiera que estés."] = "You have an unfinished bounty. Finish it and you get paid automatically, wherever you are.",
 	["Un consejo contra él. {1}"] = "A tip for beating this one. {1}",
@@ -41412,6 +41698,7 @@ local Ingles: { [string]: string } = {
 	["Sin premio esta vez · Hay que quitarle al jefe al menos {1}% de su vida"] = "No reward this time · You need to take off at least {1}% of the boss's health",
 	["{1} te baja de ahí: ¡pelea de frente!"] = "{1} knocks you down from there: fight face to face!",
 	["{1} es muy fuerte: se recomienda nivel {2}"] = "{1} is very strong: level {2} recommended",
+	["{1} siente tu nivel: contra ti pelea más fuerte"] = "{1} senses your level: it fights harder against you",
 	["{1} recupera fuerzas: ¡vuelve a su arena!"] = "{1} is recovering: go back to its arena!",
 	-- server/EscenarioRefugio
 	["Elegir poder"] = "Choose a power",
@@ -42420,6 +42707,14 @@ local Ingles: { [string]: string } = {
 	["Regresaste a la fiesta de {1}"] = "You're back in {=1}'s party",
 	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "Roblox is slow to save your progress: don't leave yet",
 	["Tu partida ya quedó guardada"] = "Your progress is saved now",
+	["Los jefes despertaron de malas"] = "The bosses woke up angry",
+	["Atacan más seguido, encadenan golpes al enojarse y ya no dejan en paz a quien les pelea de lejos."] = "They attack more often, chain hits when enraged, and won't leave you alone if you fight from afar.",
+	["Ahora miden tu nivel"] = "They size you up now",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte. También te paga más."] = "If you out-level a boss, it lasts longer and hits harder against you. It also pays you more.",
+	["Cofres más difíciles"] = "Tougher chests",
+	["Las reliquias salen mucho menos y cada cofre tarda más en llenarse otra vez. Lo raro ahora sí es raro."] = "Relics drop far less often and every chest takes longer to refill. Rare now really means rare.",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte, y te paga más. Se mide a cada quien: tu nivel no se los pone más difícil a tus amigos."] = "If you out-level a boss, it lasts longer and hits harder against you, and pays you more. Everyone is measured apart: your level doesn't make it harder for your friends.",
+	["Tu nivel lo hace más fuerte: aguanta ×{1} y pega ×{2}"] = "Your level makes it stronger: lasts ×{1}, hits ×{2}",
 }
 
 return Ingles
@@ -42805,7 +43100,7 @@ function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?,
 		jefeBarra.color(if cerrado then Piezas.PANEL elseif abierto then Color3.fromRGB(226, 150, 30) else color:Lerp(Color3.new(0, 0, 0), 0.35))
 		jefeBarra.pon(v / math.max(max, 1))
 		Piezas.cambiar(jefeDibujo, tipo :: string, info.jefe.icono)
-		Piezas.renglon(jefeTxt, if cerrado then info.jefe.cubre or "Se cubre: ¡no le pegues!" elseif abierto then "¡Guardia abierta! Pégale ahora" else `{info.nombre}  {math.ceil(v)}`, -- cuánto le falta lo dice la barra
+		Piezas.renglon(jefeTxt, if cerrado then info.jefe.cubre or "Se cubre: ¡no le pegues!" elseif abierto then "¡Guardia abierta! Pégale ahora" else `{info.nombre}  {math.ceil(v * Config.crece(tipo :: string, Interfaz.num("Nivel"), "vida"))}`, -- cuánto le falta lo dice la barra
 			UDim2.new(1, -62, 1, -10), UDim2.fromOffset(50, 5), jefe.Size.X.Offset - 62, 16 / escala.Scale, escala.Scale)
 	end
 end
@@ -45124,7 +45419,7 @@ local function dispararEspada(j: Jefe, e: Suyo, i: number, dir: Vector3, largo: 
 				local roza = cercaDeCamara(carga, hasta) < 18 -- si pasa junto a la cámara, delgada y sin sumar: no ciega
 				local r = if roza then Pixel.rayo(0.12, 0.35, { CORAL, CORAL, MAGENTA, MAGENTA }) else Pixel.rayo(0.4, 1.5, ALBA)
 				r.poner(carga, dir, corre - 6)
-				task.delay(0.16, r.quitar)
+				Dibujo.espera(0.16, r.quitar)
 				Vfx.raya("FxCintaEnergia", carga, hasta, if roza then 1 else 2.6, CORAL, 0.34, { entra = VUELO, veces = 2, corre = -4, brillo = if roza then 1 else 1.4, suma = if roza then 0 else 0.4, color2 = MAGENTA, w0 = 0.3 })
 				if not roza then
 					Vfx.aro(carga + dir * 2, dir, 3.4, CORAL, 0.26)
@@ -45717,7 +46012,7 @@ acciones.juicio = {
 				intentos += 1
 				if not lugarDeJuicio(j, g) then
 					if intentos < 10 then
-						task.delay(0.05, mandar)
+						Dibujo.espera(0.05, mandar)
 					end
 					return
 				end
@@ -45853,7 +46148,7 @@ local function marcasDeFase(dur: number): { Marioneta.Marca }
 			sonar("retumbo", p, 0.7, 1.2)
 			sonar("latido", p, 0.8, 1.2)
 			for i = 0, 2 do
-				task.delay(0.1 + i * 0.1, sonar, "chasquido", p, 0.85 - i * 0.12, 1.2)
+				Dibujo.espera(0.1 + i * 0.1, sonar, "chasquido", p, 0.85 - i * 0.12, 1.2)
 			end
 		end },
 		{ t = 0.6 - dur, haz = function(j: Jefe) -- se sueltan la roca y las cadenas
@@ -45882,7 +46177,7 @@ local function marcasDeFase(dur: number): { Marioneta.Marca }
 				ver(e, "Brillo" .. i, false)
 			end
 			for n = 0, 4 do
-				task.delay(n * 0.05, function()
+				Dibujo.espera(n * 0.05, function()
 					if not j.muerto then
 						Pixel.destello(Marioneta.lugar(j, "Espada", V(0, 1.5 + n * 3.3, -1)), 4.5, ALBA, 0.2)
 					end
@@ -46143,7 +46438,7 @@ local function final(j: Jefe, _: string)
 	Vfx.motas("FxBrillo", CFrame.new(ojo), { cada = 14, dura = QUEDA, color = SOL, color2 = C_CLARO, area = V(5, 16 * k, 5), tam = { 0.6, 1.4, 0 }, vida = { 0.8, 1.4 }, vel = { 8, 20 }, abre = 6, brillo = 2.6, suma = 0.8 })
 	Vfx.motas("FxPluma", CFrame.new(ojo), { cada = 5, dura = QUEDA, color = C_CLARO, color2 = CORAL, area = V(8, 14 * k, 8), tam = { 1.2, 1.8, 1.4 }, vida = { 1, 1.8 }, vel = { 2, 8 }, abre = 30, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -90, 90 }, brillo = 1.6, suma = 0.5 })
 	for i = 0, 3 do
-		task.delay(i * 0.4, function()
+		Dibujo.espera(i * 0.4, function()
 			local de = ojo + V(math.cos(i * 2.1) * 3, 0, math.sin(i * 2.1) * 3)
 			Vfx.raya("FxCintaEnergia", de, de + ARRIBA * 60, 2.6, if i % 2 == 0 then SOL else CORAL, 0.5, { entra = 0.4, veces = 3, corre = -5, brillo = 1.6, suma = 0.6, color2 = MAGENTA, w0 = 0.3 })
 		end)
@@ -46235,7 +46530,7 @@ local function final(j: Jefe, _: string)
 		end
 		return true
 	end)
-	task.delay(QUEDA, function()
+	Dibujo.espera(QUEDA, function()
 		Dibujo.sonido("victoria", nil, 0.9)
 	end)
 end
@@ -47046,7 +47341,7 @@ acciones.puno = {
 				return
 			end
 			for i = 0, math.floor(((g.d.clavado or 1.6) - 0.35) / 0.3) do
-				task.delay(i * 0.3, function()
+				Dibujo.espera(i * 0.3, function()
 					if j.gesto == g and j.modelo.Parent then
 						local q = V(b.X, j.suelo.Position.Y + 1.2, b.Z) + azar:NextUnitVector() * 1.6 * j.k
 						Vfx.chispas(q, ARRIBA, 5, 32, 70, C_CLARO, C_AMBAR)
@@ -47074,21 +47369,21 @@ acciones.puno = {
 table.insert(acciones.puno.marcas :: { Marca }, { t = 0.46, haz = function(j: Jefe, g: Gesto)
 	local clavado: number, recoge: number = g.d.clavado or 1.6, g.d.recoge or 0.45
 	local b = g.punto
-	task.delay(math.max(clavado - 0.46, 0), function()
+	Dibujo.espera(math.max(clavado - 0.46, 0), function()
 		if j.gesto == g and b and j.modelo.Parent then
 			sonar("cadenas", b, 1.1, 0.9)
 			sonar("raspar", b, 0.8, 0.8)
 			local mano = lugar(j, "PistonD", LOMO)
 			for i = 1, 4 do
 				local q = b:Lerp(V(mano.X, b.Y, mano.Z), i / 5)
-				task.delay(recoge * i / 5, function()
+				Dibujo.espera(recoge * i / 5, function()
 					if j.gesto == g then
 						chispas(q + V(0, 0.4, 0), 3, 9)
 						Pixel.polvo(q, 2, 2.4, 6, POLVO)
 					end
 				end)
 			end
-			task.delay(recoge, function()
+			Dibujo.espera(recoge, function()
 				if j.gesto == g then
 					clonc(j, "PistonD", VASTAGO, 0.8)
 					Marioneta.empujar(j, "antenas", 90)
@@ -47151,7 +47446,7 @@ acciones.engranes = {
 				table.insert(ruedas, r)
 			end
 			sonar("raspar", centro, 0.6, 0.8)
-			task.delay(BROTAN, function() -- cada uno deja su corte al rojo en el piso
+			Dibujo.espera(BROTAN, function() -- cada uno deja su corte al rojo en el piso
 				if j.gesto == g and j.modelo.Parent then
 					for _, r in ruedas do
 						alRojo(centro + r.d * sale + V(0, 0.5, 0), centro + r.d * (sale + r.largo) + V(0, 0.5, 0), 2.2, r.largo / vel, 0.9)
@@ -47291,7 +47586,7 @@ acciones.vapor = {
 }
 table.insert(acciones.vapor.marcas :: { Marca }, { t = 0.05, haz = function(j: Jefe, g: Gesto)
 	local sopla: number = g.d.sopla or 1.3
-	task.delay(sopla, function()
+	Dibujo.espera(sopla, function()
 		if j.gesto == g and j.modelo.Parent then
 			resoplar(j, 4, 4)
 			sonar("soplo", lugar(j, "Torso", CHIMENEAS[1]), 0.8, 0.5)
@@ -47374,7 +47669,7 @@ acciones.ojo = {
 table.insert(acciones.ojo.marcas :: { Marca }, { t = 0.01, haz = function(j: Jefe, g: Gesto)
 	local e: Suyo = j.propio
 	local misRayos = e.rayos
-	task.delay((g.d.dura or 1.4) - 0.01, function()
+	Dibujo.espera((g.d.dura or 1.4) - 0.01, function()
 		if e.rayos == misRayos then
 			for _, r in misRayos do
 				r.quitar()
@@ -47533,7 +47828,7 @@ acciones.garrazo = {
 }
 for _, cuando in { 0.45, 0.78 } do -- los dos jalones para desatorarla
 	table.insert(acciones.garrazo.marcas :: { Marca }, { t = 0.41 + cuando * 0.01, haz = function(j: Jefe, g: Gesto)
-		task.delay((g.d.atorada or 1.8) * cuando - 0.42, function()
+		Dibujo.espera((g.d.atorada or 1.8) * cuando - 0.42, function()
 			if j.gesto == g and j.modelo.Parent then
 				local q = lugar(j, "GarraPalma", PALMA)
 				sonar("raspar", q, 0.7, 0.7)
@@ -47585,7 +47880,7 @@ acciones.descarga = {
 		end },
 		{ t = -0.78, haz = function(j: Jefe, g: Gesto)
 			for i = 0, 6 do -- carga: arcos entre los dedos, cada vez más largos
-				task.delay(i * 0.11, function()
+				Dibujo.espera(i * 0.11, function()
 					if j.gesto == g and j.modelo.Parent then
 						local p = lugar(j, "GarraPalma", PALMA)
 						arco(p, p + azar:NextUnitVector() * (3 + i * 0.6) * j.k, 1.1, 0.12)
@@ -47619,7 +47914,7 @@ acciones.descarga = {
 			chatarra(fin - V(0, 1.5, 0), 3, 4, 0.8)
 			Marioneta.empujar(j, "antenas", 150)
 			local mios = e.rayos
-			task.delay(0.32, function()
+			Dibujo.espera(0.32, function()
 				if e.rayos == mios then
 					for _, r in mios do
 						r.quitar()
@@ -47796,7 +48091,7 @@ acciones.fase = {
 			for i = 1, 6 do
 				local a = i / 6 * math.pi * 2
 				local cae = V(hombro.X + cos(a) * 13, piso.Y + 0.5, hombro.Z + sin(a) * 13)
-				task.delay(i * 0.05, function()
+				Dibujo.espera(i * 0.05, function()
 					arco(hombro, cae, 3.6, 0.32)
 					Vfx.chispas(cae, ARRIBA, 4, 30, 60, C_BLANCO, C_CELESTE)
 				end)
@@ -47905,7 +48200,7 @@ table.insert(acciones.muerte.marcas :: { Marca }, { t = -2.45, haz = function(j:
 	local piso = j.suelo.Position
 	Cine.oscurecer(lugar(j, "Torso", HORNO), C_OSCURECE, 3)
 	Vfx.piso("FxSelloEngrane", piso, 16, 16, 1.2, C_AMBAR, { entra = 0.3, gira = 1.5, brillo = 1.6, alfa = { 0.3, 0.2, 0.6 } })
-	task.delay(1.1, function()
+	Dibujo.espera(1.1, function()
 		if j.gesto == g and j.modelo.Parent then
 			Vfx.piso("FxSelloEngrane", piso, 16, 17, 1.35, C_CLARO, { entra = 0.1, gira = 7, brillo = 2, alfa = { 0.6, 0.2, 0.1, 1 } })
 		end
@@ -48013,7 +48308,7 @@ local function final(j: Jefe, _: string)
 			Vfx.vaho(p + V(0, 6, 0), 9, 6, 1.8, VAHO_GRIS, VAHO, 0.25, 1.1)
 			Vfx.piso("FxSelloEngrane", p, 14, 11, 2.4, C_APAGADO:Lerp(C_AMBAR, 0.5), { entra = 0.3, gira = 0.3, brillo = 1.3, alfa = { 0.2, 0.3, 1 } })
 			sonar("derrumbe", p, 0.8, 1)
-			task.delay(0.5, function()
+			Dibujo.espera(0.5, function()
 				Dibujo.sonido("victoria", nil, 0.9)
 			end)
 		end
@@ -52159,7 +52454,7 @@ acciones.gancho = {
 			sonar("golpazo", p, 1.1, 0.8)
 			Dibujo.sacudir(0.6, p)
 			for i = 1, 5 do -- lo recoge raspando el piso
-				task.delay(0.05 + i * 0.04, function()
+				Dibujo.espera(0.05 + i * 0.04, function()
 					local q = enPiso(j.centro.Position + d * (lejos - (lejos - 15) * i / 5))
 					Pixel.cubos(q, 4, Pixel.ARENA, 14, 0.55, 0.5, { hacia = -d + V(0, 0.8, 0), abre = 0.5, material = Enum.Material.SmoothPlastic })
 					Pixel.cubos(q, 2, Pixel.VENENO, 10, 0.4, 0.4)
@@ -52263,7 +52558,7 @@ acciones.plaga = {
 			end
 			for i = 0, olas - 1 do
 				-- salen un poco antes para caer justo cuando pega su casilla
-				task.delay(math.max(0, 1 + i * ola - 0.35), function()
+				Dibujo.espera(math.max(0, 1 + i * ola - 0.35), function()
 					if j.muerto or not j.modelo.Parent then
 						return
 					end
@@ -52275,7 +52570,7 @@ acciones.plaga = {
 							Pixel.cubos(q + V(0, 16.5, 0), 2, HONDA, 44, 0.45, 0.4, { hacia = V(0, -1, 0), abre = 0.08, cae = 30 })
 						end
 					end)
-					task.delay(0.33, function() -- las casillas revientan en verde
+					Dibujo.espera(0.33, function() -- las casillas revientan en verde
 						local cuenta = 0
 						casillas(d, i % 2, function(q: Vector3)
 							cuenta += 1
@@ -52291,7 +52586,7 @@ acciones.plaga = {
 							end
 						end)
 					end)
-					task.delay(0.3, function()
+					Dibujo.espera(0.3, function()
 						sonar("chillido", p, 1.5, 0.5)
 						sonar("golpe", p, 0.7, 0.8)
 						Dibujo.sacudir(0.35, p)
@@ -52358,7 +52653,7 @@ local function tronar(j: Jefe, g: Gesto)
 	end
 	for i, p in puntos do
 		if typeof(p) == "Vector3" and i <= 12 then
-			task.delay(tonumber(esperas[i]) or 0, function()
+			Dibujo.espera(tonumber(esperas[i]) or 0, function()
 				if not j.modelo.Parent then
 					return
 				end
@@ -52464,7 +52759,7 @@ acciones.juicio = {
 			local rayo: Pixel.Rayo = e.rayo or Pixel.rayo(1.3, 4.6, Pixel.VENENO, 3)
 			if not e.rayo then
 				e.rayo = rayo
-				task.delay(barrido + 0.6, function() -- por si lo quitan del mundo a media acción
+				Dibujo.espera(barrido + 0.6, function() -- por si lo quitan del mundo a media acción
 					if e.rayo == rayo then
 						quitarRayo(e)
 					end
@@ -52484,7 +52779,7 @@ acciones.juicio = {
 			end, 10, 26, Pixel.VENENO, 0.5, 0.85)
 			sonar("succion", boca(j), 0.8, 1.2)
 			for i = 0, 2 do -- la boca traga almas
-				task.delay(i * 0.28, function()
+				Dibujo.espera(i * 0.28, function()
 					if not j.muerto and j.modelo.Parent then
 						Vfx.junta(boca(j), 8 * j.k + 3, 5, if i % 2 == 0 then LLAMA else PALIDO, 0.28)
 						Vfx.motas("FxCalavera", CFrame.new(boca(j)), { n = 2, color = LLAMA, color2 = PALIDO, area = V(9, 6, 9), tam = { 2.6, 1.6, 0 }, vida = { 0.3, 0.4 }, vel = { 0 }, alfa = { 1, 0.2, 0 }, brillo = 2.4, suma = 0.9 })
@@ -52604,7 +52899,7 @@ acciones.cerco = {
 			local dura = (tonumber(g.d.quieto) or 0.8) + (tonumber(g.d.cierra) or 1.5) - 0.1
 			e.lazos = lazos
 			e.lazosHasta = j.reloj + dura
-			task.delay(dura + 0.4, function() -- por si lo quitan del mundo a media acción
+			Dibujo.espera(dura + 0.4, function() -- por si lo quitan del mundo a media acción
 				for _, p in lazos do
 					p:Destroy()
 				end
@@ -52883,7 +53178,7 @@ acciones.muerte = {
 				e.arena.Rate = 40
 			end
 			for i, l in ULTIMOS do
-				task.delay(2.7 + l, function()
+				Dibujo.espera(2.7 + l, function()
 					if not j.modelo.Parent then
 						return
 					end
@@ -52896,7 +53191,7 @@ acciones.muerte = {
 			end
 			if j.fase == 2 then -- los vasos se quiebran uno por uno
 				for i = 1, 4 do
-					task.delay(0.75 + i * 0.36, function()
+					Dibujo.espera(0.75 + i * 0.36, function()
 						if not j.modelo.Parent then
 							return
 						end
@@ -52993,7 +53288,7 @@ local function final(j: Jefe, _: string)
 	Vfx.motas("FxArena", Vfx.hacia(base + ARRIBA * 9, viento + ARRIBA * 0.2), { cada = 12, dura = DURA, color = ARENA, area = V(9, 14, 9), tam = { 4, 8, 10 }, vida = { 0.8, 1.3 }, vel = { 8, 18 }, abre = 16, alfa = { 0.2, 0.4, 1 }, giro = { 0, 360 }, brillo = 1.2, suma = 0.12 })
 	Vfx.espiral(base, 9, 3, 20, 2, 6, C3("#C48C3C"), ORO, 0.6, { entra = 0.5, queda = DURA - 1, suma = 0.15 })
 	for i = 0, 2 do
-		task.delay(0.3 + i * 0.5, function()
+		Dibujo.espera(0.3 + i * 0.5, function()
 			local de = base + ARRIBA * (14 - i * 4)
 			Vfx.cinta("FxCintaArena", { de, de + viento * 9 + ARRIBA * 2, de + viento * 22 + ARRIBA * 5 }, 6, ARENA, 0.8, { entra = 0.5, brillo = 1.3, suma = 0.2, color2 = ORO })
 			almas(de, 1, 3, 8)
@@ -53035,16 +53330,16 @@ local function final(j: Jefe, _: string)
 		for _, p in corazon do
 			Dibujo.animar(p, 0.8, { Transparency = 1 })
 		end
-		task.delay(0.9, function()
+		Dibujo.espera(0.9, function()
 			j.modelo:Destroy()
 		end)
 		return false
 	end)
-	task.delay(DURA, function()
+	Dibujo.espera(DURA, function()
 		Pixel.cuadros(base, 30, Pixel.ARENA, 0.9)
 		sonar("golpe", base, 0.6, 1)
 	end)
-	task.delay(0.7, function()
+	Dibujo.espera(0.7, function()
 		Dibujo.sonido("victoria", nil, 0.9)
 	end)
 end
@@ -53306,7 +53601,7 @@ local function guia(lee: () -> CFrame?, cuelga: number): BasePart
 	Pixel.animar(function(_, partes, cfs)
 		local cf = lee()
 		if not cf then
-			task.delay(cuelga, p.Destroy, p)
+			Dibujo.espera(cuelga, p.Destroy, p)
 			return false
 		end
 		table.insert(partes, p)
@@ -53883,7 +54178,7 @@ acciones.alerta = {
 			sonar("viento", p, 1.2, 0.9)
 			Dibujo.sacudir(0.5, p)
 			for i = 1, 5 do
-				task.delay(0.12 + i * 0.075, function()
+				Dibujo.espera(0.12 + i * 0.075, function()
 					if not j.muerto then
 						sonar("chasquido", Marioneta.lugar(j, "ColaOjo" .. i, OJOS_COLA[i]), 0.9 + i * 0.12, 0.6)
 					end
@@ -53898,7 +54193,7 @@ acciones.alerta = {
 			Vfx.brota(ROJO.anillo, CFrame.new(suelo - V(0, 0.4, 0)), V(1.25, 1.1, 1.25), { entra = 0.13, queda = 0.75, calor = 0.1, ardor = ROJO.vivo, sale = "apaga", desde = V(0.5, 0.05, 0.5) })
 			Vfx.fogonazo(p + grito * 3, 8, ROJO.vivo, 0.3)
 			for i = 0, 3 do -- el grito se ve: aros que se abren
-				task.delay(i * 0.11, function()
+				Dibujo.espera(i * 0.11, function()
 					Vfx.aro(p + grito * (3 + i * 3), grito, 3 + i * 1.2, ROJO.vivo, 0.34, 1.6)
 				end)
 			end
@@ -54110,7 +54405,7 @@ acciones.estela = {
 			local p, f = pie(j, 0, 0), fuegoDe(j)
 			sonar("soplo", p, 0.7, 1.3)
 			sonar("chillido", picoDe(j), 1.1, 1)
-			task.delay(AGACHA, function() -- el salto: un anillo de ceniza y fuego donde estaba
+			Dibujo.espera(AGACHA, function() -- el salto: un anillo de ceniza y fuego donde estaba
 				Pixel.polvo(p, 12, 2.4, 24, CENIZA)
 				Vfx.piso("FxOndas", p, 3, 20, 0.55, f.vivo, { entra = 0.5, brillo = 2 })
 				bocanada(f, p + V(0, 1, 0), ARRIBA, 8, 5, 34, 30, 5)
@@ -54521,7 +54816,7 @@ local function tirarColumnas(j: Jefe)
 		Pixel.polvo(suelo + V(0, 5, 0), 10, 3.4, 20, CENIZA)
 		Vfx.piso("FxGrietas", suelo, 4, 10, 1.6, ROJO.vivo, { entra = 0.14, brillo = 2.2, alfa = { 0, 0, 0.3, 1 }, giro = n })
 		Pixel.cubos(suelo + V(0, 6, 0), 5, BASALTO, 20, 1.2, 1, { material = LISO, radio = 4, hacia = (fuera + ARRIBA).Unit, abre = 0.6 })
-		task.delay(lejos / 90, function()
+		Dibujo.espera(lejos / 90, function()
 			sonar("derrumbe", suelo, 0.75 + n * 0.05, 1)
 			Dibujo.sacudir(0.5, suelo)
 		end)
@@ -54614,7 +54909,7 @@ acciones.fase = {
 		end },
 		{ t = 0.75 - MUERE, haz = function(j: Jefe) -- ceniza de la cresta y de las puntas de las alas
 			for n = 0, 5 do
-				task.delay(n * 0.09, function()
+				Dibujo.espera(n * 0.09, function()
 					if j.fase ~= 1 then
 						return
 					end
@@ -54734,7 +55029,7 @@ local function alasDeLuz(j: Jefe)
 		end
 		return true
 	end)
-	task.delay(0.8, function()
+	Dibujo.espera(0.8, function()
 		if not j.muerto then
 			plumas(CELESTE, Marioneta.lugar(j, "Torso", V(12, 24, 4)), 9, 12, 9)
 			plumas(CELESTE, Marioneta.lugar(j, "Torso", V(-12, 24, 4)), 9, 12, 9)
@@ -54829,10 +55124,10 @@ acciones.renace = {
 			local pisa = CFrame.new(suelo - V(0, 0.4, 0))
 			Vfx.pilar(suelo, 9, 90, CELESTE.vivo, CELESTE.hondo, 0.9)
 			Vfx.brota(CELESTE.florA, pisa, 1.55, { entra = 0.14, queda = 0.8, calor = 0.12, ardor = CELESTE.vivo, sale = "apaga", desde = V(0.25, 0.05, 0.25) })
-			task.delay(0.07, function()
+			Dibujo.espera(0.07, function()
 				Vfx.brota(CELESTE.florB, pisa * CFrame.Angles(0, 0.5, 0), 1.5, { entra = 0.16, queda = 0.6, calor = 0.12, ardor = CELESTE.claro, sale = "apaga", desde = V(0.4, 0.05, 0.4) })
 			end)
-			task.delay(0.12, function()
+			Dibujo.espera(0.12, function()
 				Vfx.brota(CELESTE.anillo, pisa, V(1.9, 1.3, 1.9), { entra = 0.14, queda = 0.6, calor = 0.1, ardor = CELESTE.vivo, sale = "apaga", desde = V(0.4, 0.05, 0.4) })
 			end)
 			Vfx.crater(suelo, 14, CELESTE.vivo, TIZNE, 1.6)
@@ -54867,7 +55162,7 @@ acciones.renace = {
 			Vfx.piso("FxSelloFenix", suelo, 6, 24, 1.5, CELESTE.vivo, { entra = 0.3, gira = -1.4, brillo = 2.4, alfa = { 0, 0, 0.1, 1 } })
 			Vfx.fogonazo(p + grito * 3, 9, CELESTE.vivo, 0.3)
 			for i = 0, 3 do
-				task.delay(i * 0.11, function()
+				Dibujo.espera(i * 0.11, function()
 					Vfx.aro(p + grito * (3 + i * 3), grito, 3.4 + i * 1.3, CELESTE.vivo, 0.36, 1.6)
 				end)
 			end
@@ -55122,7 +55417,7 @@ local function partirHalo(j: Jefe)
 			partes[n], rel[n] = x.p, CFrame.new(x.base * k)
 		end
 		table.insert(trozos, { partes = partes, rel = rel, cf = cf, v = fuera * Dibujo.azar:NextNumber(6, 13) + V(0, Dibujo.azar:NextNumber(4, 12), 0), w = Dibujo.azar:NextUnitVector() * Dibujo.azar:NextNumber(4, 9), medio = 0.4 })
-		task.delay(0.6 + i * 0.05, function() -- se apagan en el aire: se quedan sin su velo de luz
+		Dibujo.espera(0.6 + i * 0.05, function() -- se apagan en el aire: se quedan sin su velo de luz
 			for _, p in partes do
 				if p.Material == NEON then
 					p.Color = FRIO:Lerp(AZUL, 0.2)
@@ -55180,7 +55475,7 @@ local function alma(centro: Vector3, frente: Vector3)
 		sonar("angel", alto, 1.1, 1)
 	end })
 	for i = 1, 5 do -- anillos de calor que deja al subir
-		task.delay(i * 0.4, function()
+		Dibujo.espera(i * 0.4, function()
 			Vfx.aro(camino(i * 0.4 / TARDA), ARRIBA, 4 + i, ROJO.vivo, 0.45, 1.6)
 		end)
 	end
@@ -55246,7 +55541,7 @@ acciones.muerte = {
 			bocanada(f, c, ARRIBA, 12, 5, 26, 70, 7)
 			plumas(f, c, 16, 36, 6)
 			for i = 0, 6 do
-				task.delay(0.12 + i * 0.19, function()
+				Dibujo.espera(0.12 + i * 0.19, function()
 					if j.modelo.Parent and j.fase ~= 3 then
 						fuga(j, f, 13 + i * 2.5, 0.5 + i * 2.4)
 					end
@@ -55268,7 +55563,7 @@ acciones.muerte = {
 		end },
 		{ t = -1.8, haz = function(j: Jefe) -- las plumas de luz se sueltan y suben
 			for n = 0, 4 do
-				task.delay(n * 0.09, function()
+				Dibujo.espera(n * 0.09, function()
 					for _, x in LADOS do
 						local p, f = Marioneta.lugar(j, "Ala3" .. x.q, V(x.s * (22 - n * 2), 17, -1.5)), fuegoDe(j)
 						Vfx.motas("FxPluma", CFrame.new(p), { n = 3, color = f.vivo, color2 = f.claro, area = V(3, 2, 3), tam = { 1.6, 2.8, 0 }, vida = { 1, 1.9 }, vel = { 3, 9 }, abre = 30, sube = 9, giro = { 0, 360 }, gira = { -120, 120 }, brillo = 2, suma = 0.8 })
@@ -55389,7 +55684,7 @@ local function final(j: Jefe, _: string)
 			Pixel.polvo(centro + V(0, 2, 0), 4, 1.4, 7, CENIZA)
 			sonar("chasquido", centro, 1.5, 0.7)
 			Dibujo.sonido("victoria", nil, 0.85)
-			task.delay(0.35, alma, centro, frente)
+			Dibujo.espera(0.35, alma, centro, frente)
 		end
 		chispa += dt
 		if chispa > 0.3 and t < DURA - 1 then -- brasas que suben despacio
@@ -55844,7 +56139,7 @@ local function reposo(j: Jefe, C: Canales, dt: number)
 		local toca = (t + 3) % 7.5
 		local sube = claves(toca, { { 0, 0 }, { 0.5, 1, "suave" }, { 0.62, 1.1 }, { 0.74, 0, "cae" } }) * quieto
 		if toca < e.toque and quieto > 0.9 and not j.gesto then
-			task.delay(0.74, function()
+			Dibujo.espera(0.74, function()
 				if j.modelo.Parent and not j.gesto and j.fase == 1 then
 					local p = enPiso(j, -11.5, -8.6)
 					Pixel.polvo(p, 5, 1.3, 9)
@@ -56313,7 +56608,7 @@ acciones.alerta = {
 
 -- ===== Tajo de media luna ===== : carga la espada baja a su derecha, con la cadera torcida, y barre todo el frente a ras del piso.
 local function chispasDeTajo(j: Jefe, g: Gesto)
-	local r = if g.d.latigo then 32 else 26
+	local r: number = g.d.largo or 26
 	for _, grados in { 55, 15, -25, -60 } do
 		local p = j.suelo.Position + j.suelo.Rotation * rumbo(grados) * (r * 0.72) + V(0, 0.6, 0)
 		Pixel.cubos(p, 2, Pixel.BRASA, 16, 0.6, 0.5, { hacia = j.suelo.Rotation * rumbo(grados - 70) + V(0, 0.6, 0), abre = 0.5 })
@@ -56353,8 +56648,9 @@ acciones.tajo = {
 		C.pieD = claves(t, { { a, CERO }, { a + 0.14, V(0.8, 1.3, 1.6) }, { a + 0.3, V(1.6, 0, 3.4), "acelera" }, { -0.13, V(1.6, 0, 3.4) }, { -0.05, V(1.2, 1.7, -0.6) }, { 0.03, V(0.4, 0, -5.2), "acelera" } })
 		C.brillo = claves(t, { { a, 0 }, { -0.12, 0.85 }, { 0, 1 }, { 0.12, 1 }, { 0.6, 0 } })
 		C.tiembla = claves(t, { { -0.34, 0 }, { -0.2, 0.22 }, { -0.1, 0 } })
-		if lat then -- con el látigo llega más lejos: se estira al soltarlo y la punta llega tarde
-			C.estira = claves(t, { { a, 1.5 }, { -0.13, 1.7 }, { 0.03, 2.9, "acelera" }, { 0.25, 2.6 }, { 0.6, 1.5 } })
+		if lat then -- con el látigo llega más lejos: se estira al soltarlo (tanto como haga falta para alcanzarte) y la punta llega tarde
+			local mas = (g.d.largo or 32) / 32
+			C.estira = claves(t, { { a, 1.5 }, { -0.13, 1.7 }, { 0.03, 2.9 * mas, "acelera" }, { 0.25, 2.6 * mas }, { 0.6, 1.5 } })
 			C.tenso = claves(t, { { -0.13, 0 }, { 0, 0.85 }, { 0.1, 0.85 }, { 0.3, 0 } })
 			C.rizo = claves(t, { { a, 1 }, { -0.13, -0.5 }, { 0.05, 0.25 }, { 0.3, 1.6 }, { 0.6, 1 } })
 		end
@@ -56389,7 +56685,7 @@ acciones.tajo = {
 		{ t = -0.055, haz = function(j: Jefe, g: Gesto)
 			local lat = g.d.latigo == true
 			local p = j.suelo.Position
-			Pixel.barrido({ pos = p, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = if lat then 32 else 26, aviso = 0, dura = 0.11, sentido = -1, tono = if lat then "BRASA" else "ORO" })
+			Pixel.barrido({ pos = p, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = g.d.largo or 26, aviso = 0, dura = 0.11, sentido = -1, tono = if lat then "BRASA" else "ORO" })
 			sonar("filo", pecho(j), 0.55, 1.4)
 			sonar("viento", pecho(j), 0.7, 1)
 		end },
@@ -56431,7 +56727,8 @@ acciones.reves = {
 		C.firme = claves(t, { { -0.2, 0 }, { -0.1, 1 }, { 0.12, 1 }, { 0.3, 0 } })
 		pon(C, "munI", claves(t, { { a, V(-14, 13, 0) }, { -0.12, V(-16, 14, 2), "frena" }, { 0.06, V(-9, 13, -9), "acelera" }, { 0.6, V(-11, 12, -7) } }), w)
 		C.brillo = claves(t, { { a, 0.2 }, { -0.12, 0.85 }, { 0, 1 }, { 0.12, 1 }, { 0.6, 0 } })
-		C.estira = claves(t, { { a, 1.5 }, { -0.12, 1.7 }, { 0.03, 2.9, "acelera" }, { 0.25, 2.6 }, { 0.6, 1.5 } })
+		local mas = (g.d.largo or 32) / 32
+		C.estira = claves(t, { { a, 1.5 }, { -0.12, 1.7 }, { 0.03, 2.9 * mas, "acelera" }, { 0.25, 2.6 * mas }, { 0.6, 1.5 } })
 		C.tenso = claves(t, { { -0.13, 0 }, { 0, 0.85 }, { 0.1, 0.85 }, { 0.3, 0 } })
 		C.rizo = claves(t, { { a, 1.6 }, { -0.13, 2 }, { 0.05, -0.25 }, { 0.3, -1.4 }, { 0.6, 1 } })
 	end,
@@ -56439,13 +56736,12 @@ acciones.reves = {
 		{ t = -0.3, haz = function(j: Jefe)
 			sonar("cadenas", punta(j), 1.1, 0.7)
 		end },
-		{ t = -0.055, haz = function(j: Jefe)
-			Pixel.barrido({ pos = j.suelo.Position, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = 32, aviso = 0, dura = 0.11, sentido = 1, tono = "BRASA" })
+		{ t = -0.055, haz = function(j: Jefe, g: Gesto)
+			Pixel.barrido({ pos = j.suelo.Position, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = g.d.largo or 32, aviso = 0, dura = 0.11, sentido = 1, tono = "BRASA" })
 			sonar("filo", pecho(j), 0.65, 1.3)
 			sonar("viento", pecho(j), 0.8, 1)
 		end },
 		{ t = 0.02, haz = function(j: Jefe, g: Gesto)
-			g.d.latigo = true
 			chispasDeTajo(j, g)
 			Dibujo.sacudir(0.6, pecho(j))
 			sonar("trueno", punta(j), 1.7, 0.7)
@@ -56454,7 +56750,7 @@ acciones.reves = {
 }
 
 -- ===== Pisotón de grietas ===== : sube la rodilla hasta el pecho, abre los brazos y deja caer todo su peso.
-local GRIETAS = { -60, -30, 0, 30, 60 }
+local GRIETAS, HUECOS = { -60, -30, 0, 30, 60 }, { -45, -15, 15, 45 }
 acciones.pisoton = {
 	sigue = 1, entra = 0.2, sale = 0.45,
 	poner = function(j: Jefe, C: Canales, t: number, _: number, g: Gesto)
@@ -56478,8 +56774,9 @@ acciones.pisoton = {
 		{ t = -9, haz = function(j: Jefe)
 			sonar("rugido", cabeza(j), 0.7, 0.7)
 		end },
-		{ t = 0, haz = function(j: Jefe)
+		{ t = 0, haz = function(j: Jefe, g: Gesto)
 			local e: Suyo = j.propio
+			local tramos: number = g.d.tramos or 3
 			local p = enPiso(j, ABRE_PIES + 1.2, -3.8)
 			Marioneta.empujar(j, "peso", -7)
 			golpazo(p, 15, 1.1, Pixel.BRASA)
@@ -56489,17 +56786,31 @@ acciones.pisoton = {
 			-- las grietas revientan por tramos, de dentro hacia fuera
 			local piso, giro = j.suelo.Position + V(0, 0.5, 0), j.suelo.Rotation
 			for _, grados in GRIETAS do
-				grieta(piso + giro * rumbo(grados) * 5, piso + giro * rumbo(grados) * 29, 2.2, 0.3, 1.1)
+				grieta(piso + giro * rumbo(grados) * 5, piso + giro * rumbo(grados) * (tramos * 8 + 5), 2.2, tramos * 0.1, 1.1)
 			end
 			esquirlas(p, 5, 7, 1.1)
-			for i = 1, 3 do
-				task.delay(i * 0.1, function()
+			for i = 1, tramos do
+				Dibujo.espera(i * 0.1, function()
 					for _, grados in GRIETAS do
 						local q = piso + giro * rumbo(grados) * (i * 8 + 4)
 						Pixel.cubos(q, 2, if i % 2 == 0 then Pixel.BRASA else Pixel.OBSIDIANA, 20, 0.8, 0.6, { sube = 1.6, radio = 1.6 })
 					end
 					sonar("rocas", piso + giro * FRENTE * (i * 8), 0.9 + i * 0.12, 0.7)
 					Dibujo.sacudir(0.45, piso)
+				end)
+			end
+			-- el eco: truena otra vez por los huecos, de un jalón
+			if g.d.eco then
+				Dibujo.espera(g.d.eco, function()
+					for _, grados in HUECOS do
+						local d = giro * rumbo(grados)
+						grieta(piso + d * 8, piso + d * (tramos * 8 + 8), 2.2, 0.16, 0.9)
+						for i = 1, tramos, 2 do
+							Pixel.cubos(piso + d * (i * 8 + 4), 2, Pixel.OBSIDIANA, 20, 0.8, 0.6, { material = Enum.Material.SmoothPlastic, sube = 1.6, radio = 1.6 })
+						end
+					end
+					sonar("rocas", piso, 0.75, 1)
+					Dibujo.sacudir(0.5, piso)
 				end)
 			end
 		end },
@@ -56914,8 +57225,8 @@ acciones.tijera = {
 					Dibujo.sacudir(0.5, q)
 				end
 			end
-			task.delay(g.dur, corte, 0.8)
-			task.delay(g.dur + otra, corte, 1)
+			Dibujo.espera(g.dur, corte, 0.8)
+			Dibujo.espera(g.dur + otra, corte, 1)
 		end },
 	},
 }
@@ -57206,7 +57517,7 @@ acciones.muerte = {
 			end
 			-- y las últimas almas suben despacio de la armadura vacía
 			for i = 1, 3 do
-				task.delay(0.5 + i * 0.6, function()
+				Dibujo.espera(0.5 + i * 0.6, function()
 					if j.modelo.Parent then
 						Vfx.motas("FxAlma", CFrame.new(centro + V(0, 2, 0)), { n = 3, color = MORADO, color2 = BLANCA, area = V(9, 1, 9), tam = { 3, 4, 3 }, vida = { 1.8, 2.6 }, vel = { 3, 6 }, abre = 8, alfa = { 0, 0.15, 1 }, brillo = 2, suma = 0.85 })
 					end
@@ -57287,7 +57598,7 @@ local function final(j: Jefe, _: string)
 			end)
 			Pixel.polvo(p, 18, 4, 18, { C3("#6A6670"), C3("#3A363E") })
 			sonar("derrumbe", p, 0.9, 1)
-			task.delay(0.5, function()
+			Dibujo.espera(0.5, function()
 				Dibujo.sonido("victoria", nil, 0.9)
 			end)
 		end
@@ -59815,7 +60126,7 @@ acciones.alzar = {
 			local p = pie(j, 0, 0)
 			sonar("retumbo", p, 0.9, 1.2)
 			for i = 1, 5 do -- el piso suelta piedras hacia arriba
-				task.delay(i * 0.13, function()
+				Dibujo.espera(i * 0.13, function()
 					local a = i * 1.7
 					Pixel.cubos(p + V(math.cos(a) * 15, 0.5, math.sin(a) * 15), 7, Pixel.TEMPLO, 26, 1, 0.9, { cae = 12, sube = 1.5, radio = 4, material = Enum.Material.SmoothPlastic })
 					Dibujo.sacudir(0.3, p)
@@ -59865,7 +60176,7 @@ acciones.estallido = {
 				local dir = j.suelo:VectorToWorldSpace(V(math.sin(a), 0, -math.cos(a)))
 				Vfx.raya("FxCintaEnergia", p, suelo + dir * 40 + V(0, 3, 0), 5, FUEGO, 0.5, { entra = 0.24, veces = 3, corre = -4, brillo = 1.8, color2 = ORO, w0 = 0.4 })
 				Vfx.piso("FxGrietas", suelo + dir * 22, 4, 20, 1.2, FUEGO, { entra = 0.2, brillo = 2, alfa = { 0, 0, 0.4, 1 }, giro = a }, dir)
-				task.delay(0.22, function()
+				Dibujo.espera(0.22, function()
 					local q = suelo + dir * 38
 					Vfx.brota(if i % 2 == 0 then "OlaRoca2" else "OlaRoca3", CFrame.lookAt(q, q + dir), 0.6, { entra = 0.1, queda = 0.6, calor = 0.1, ardor = FUEGO, sale = "rompe", trozo = "FxRoca", tinte = Pixel.TEMPLO[2], desde = V(0.5, 0.05, 0.4) })
 					Vfx.chispas(q + V(0, 1, 0), dir + V(0, 1, 0), 4, 30, 40, ORO, FUEGO)
@@ -59944,14 +60255,14 @@ acciones.fase = {
 			sonar("ascenso", ojoDe(j), 0.6, 1.3)
 			sonar("retumbo", ojoDe(j), 1, 1.2)
 			for i = 1, 9 do
-				task.delay(i * 0.085, function()
+				Dibujo.espera(i * 0.085, function()
 					local c = Marioneta.lugar(j, "Corazon", CENTRO)
 					local d = Dibujo.azar:NextUnitVector()
 					d = V(d.X, math.abs(d.Y) * 0.7 - 0.1, -math.abs(d.Z)).Unit
 					Pixel.cubos(c + d * 8, 5, Pixel.NUCLEO, 24, 0.7, 0.6, { hacia = d, cae = 20 })
 					local r = Pixel.rayo(0.35, 1.5, Pixel.NUCLEO)
 					r.poner(c + d * 5, d, 15)
-					task.delay(0.55 - i * 0.03, r.quitar)
+					Dibujo.espera(0.55 - i * 0.03, r.quitar)
 					Dibujo.sacudir(0.2 + i * 0.06, c)
 				end)
 			end
@@ -60015,7 +60326,7 @@ acciones.muerte = {
 			sonar("rugido", p, 0.5, 1.5)
 			sonar("retumbo", p, 0.9, 1.2)
 			for i, l in LATIDOS do
-				task.delay(2.6 + l, function()
+				Dibujo.espera(2.6 + l, function()
 					local c = Marioneta.lugar(j, "Corazon", CENTRO)
 					sonar("latido", c, 0.7 + i * 0.07, 1.6)
 					Pixel.cuadros(V(c.X, 0.42, c.Z), 14 + i * 3, Pixel.ORO, 0.4)
@@ -60026,7 +60337,7 @@ acciones.muerte = {
 						d = V(d.X, math.abs(d.Y), d.Z)
 						local r = Pixel.rayo(0.5, 2.4, Pixel.ORO)
 						r.poner(c + d * 4, d, 26)
-						task.delay(0.3, r.quitar)
+						Dibujo.espera(0.3, r.quitar)
 					end
 				end)
 			end
@@ -60086,7 +60397,7 @@ local function final(j: Jefe, _: string)
 	sonar("explosion", c, 0.5, 1.7)
 	sonar("derrumbe", c, 0.7, 1.6)
 	Dibujo.sacudir(1.6, c)
-	task.delay(0.7, function()
+	Dibujo.espera(0.7, function()
 		Dibujo.sonido("victoria", nil, 0.9)
 	end)
 end
@@ -61409,6 +61720,7 @@ export type Jefe = {
 	gesto: Gesto?, otros: { Gesto }, -- lo que hace, y lo que todavía no acaba de lo anterior
 	fase: number, desdeFase: number, resortes: { [string]: Resorte }, propio: any, muerto: boolean,
 	callado: boolean?, -- sólo se mueve: ni ruidos ni efectos de pelea (ver Espiritu)
+	ritmo: number, -- qué tan aprisa va: lo dice cada gesto del servidor (ver Tacticas.ahora)
 }
 
 -- ===== Curvas ===== : de 0 a 1.
@@ -61580,7 +61892,7 @@ function Marioneta.nuevo(tipo: string, guion: Guion, m: Model, alto: number, med
 		tipo = tipo, guion = guion, modelo = m, alto = alto, k = alto / medido, juntas = orden, piezas = piezas, fases = fases, luces = luces, tonos = tonos,
 		reloj = 0, andado = 0, velocidad = 0, suelo = CFrame.new(), centro = CFrame.new(), vista = nil, pose = {}, libre = {}, marcos = {},
 		tallas = {}, todo = 1, hacia = nil, pivotes = {},
-		canal = {}, desde = {}, cambio = -100, tarda = 0.1, gesto = nil, otros = {}, fase = 1, desdeFase = -100, resortes = {}, propio = nil, muerto = false,
+		canal = {}, desde = {}, cambio = -100, tarda = 0.1, gesto = nil, otros = {}, fase = 1, desdeFase = -100, resortes = {}, propio = nil, muerto = false, ritmo = 1,
 	}
 	for _, x in orden do
 		j.pivotes[x.nombre] = x.pivote
@@ -61593,6 +61905,9 @@ end
 -- Enseña sólo las piezas de su fase.
 function Marioneta.fase(j: Jefe, n: number)
 	j.fase, j.desdeFase = n, j.reloj
+	if n == 1 then
+		j.ritmo = 1
+	end
 	local sin = j.guion.sinCuerpo
 	for i, grupo in j.fases do
 		grupo.Parent = if i == n or i == 0 and not (sin and sin[n]) then j.modelo else nil
@@ -61672,11 +61987,12 @@ local function marcar(j: Jefe, g: Gesto)
 end
 
 -- Un cuadro. `centro`: el centro del cuerpo (lo que manda el servidor), mirando hacia donde mira.
-function Marioneta.paso(j: Jefe, centro: CFrame, velocidad: number, dt: number, partes: { BasePart }, cfs: { CFrame })
+function Marioneta.paso(j: Jefe, centro: CFrame, velocidad: number, real: number, partes: { BasePart }, cfs: { CFrame })
+	local dt = real * j.ritmo
 	j.reloj += dt
 	j.centro = centro
 	j.velocidad += (velocidad - j.velocidad) * (1 - math.exp(-9 * dt))
-	j.andado += velocidad * dt
+	j.andado += velocidad * real -- lo caminado es lo caminado: si no, resbalaría
 	local mira = centro.LookVector
 	local va = j.suelo.LookVector:Lerp(Vector3.new(mira.X, 0, mira.Z), 1 - math.exp(-(j.guion.gira or 6) * dt))
 	local pos = centro.Position - Vector3.new(0, j.alto / 2, 0)
@@ -61812,6 +62128,7 @@ end
 
 -- Su final: hace la acción «muerte» completa y se desarma. Desde aquí se mueve solo: el servidor ya lo quitó.
 function Marioneta.morir(j: Jefe, familia: string, dura: number)
+	j.ritmo = 1 -- cae con calma
 	Marioneta.gesto(j, "muerte", dura, { familia = familia })
 	j.muerto = true
 	local quieto = j.centro
@@ -63741,6 +64058,7 @@ function Jefes.ayuda(): { string }
 		"Los % son los que te tocan hoy peleando solo.",
 		`Entre varios, cada quien sortea lo suyo y pesa su daño: el mejor de la ronda tiene suerte ×{g.Mejor}; los demás, de ×{g.Piso} a ×{g.Techo}.`,
 		`Hay que quitarle al jefe al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida.`,
+		"Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte, y te paga más. Se mide a cada quien: tu nivel no se los pone más difícil a tus amigos.",
 		`Con cada amigo que pelea, el jefe aguanta {Config.Jefe.VidaPorJugadorExtra * 100}% más si tiene el nivel que pide, y menos mientras más le falte.`,
 		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
@@ -63749,7 +64067,7 @@ function Jefes.ayuda(): { string }
 		"El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2.",
 		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
 		`Un cofre del mapa no siempre trae reliquia. Si no trae, te deja el doble de monedas y la probabilidad del siguiente sube {Config.SubeCofre}%. Si ya era segura, será una que no tengas.`,
-		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
+		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa a veces dan también un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
 	}
@@ -63812,7 +64130,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 
 	-- ===== La ficha =====
 	ctx.seccion(anchoIzq + 2, 0, anchoDer, h, function()
-		local t = { elegido, tostring(Datos.suerte()), tostring(num("Secos")) }
+		local t = { elegido, tostring(Datos.suerte()), tostring(num("Secos")), tostring(num("Nivel")) }
 		if Config.Enemigos[elegido] then
 			table.insert(t, tostring(num("Runa_" .. elegido)) .. "." .. num("Faltas" .. elegido) .. "." .. num("Intentos" .. elegido) .. "." .. tostring(Datos.vencido(elegido)) .. "." .. tostring(Datos.porGanar(elegido)) .. "." .. Datos.runaPuestaEn(elegido))
 			for _, p in Config.Puestos do
@@ -63852,11 +64170,11 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				lista[i] = 0
 			end
 			local col = ancho / 4
-			local tam = math.clamp(math.floor((col - 31) / 2.9), 12, 16) -- que «0.005%» quepa en un renglón
+			local tam = math.clamp(math.floor((col - 31) / 3.1), 12, 16) -- que «0.005%» quepa en un renglón
 			for i, p in lista do
 				local x, yy = ((i - 1) % 4) * col, y + ((i - 1) // 4) * 36
 				Kit.gema(lienzo, i, x, yy, 32)
-				Kit.texto(lienzo, if p > 0 then pct(p) else "–", x + 31, yy + 7, col - 31, 18, tam, Botin.Rarezas[i].color).TextTruncate = Enum.TextTruncate.None
+				Kit.texto(lienzo, if p > 0 then pct(p) else "–", x + 30, yy + 7, col - 28, 18, tam, Botin.Rarezas[i].color).TextTruncate = Enum.TextTruncate.None
 			end
 			y += math.ceil(#lista / 4) * 36 + 2
 		end
@@ -63877,6 +64195,11 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				vuelve.Text = if falta then Idioma.di(`Vuelve en {Interfaz.reloj(falta)}`) else ""
 			end)
 			y += 68
+			local pega = Config.crece(elegido, num("Nivel"), "dano")
+			if pega >= 1.05 then -- le llevas nivel: que se sepa antes de entrar
+				Kit.texto(lienzo, `Tu nivel lo hace más fuerte: aguanta ×{Datos.corto(Config.crece(elegido, num("Nivel"), "vida"))} y pega ×{Datos.corto(pega)}`, 2, y, ancho, 18, 15, Kit.ORO_CLARO).Name = "Crece"
+				y += 21
+			end
 			local function trucos()
 				titulo("Cómo se le gana")
 				for _, t in Config.TrucosJefe[elegido] do
@@ -65628,14 +65951,9 @@ local function sellos(f: Frame, w: number, h: number)
 	Kit.pieza(c, "Hueco", 0, 0, w - 28, 44)
 	local x = w - 28 - 44
 	Kit.icono(c, "Cofre", x, 6, 32)
-	for i = cada, 1, -1 do
-		x -= 38
-		if i <= van then
-			Kit.icono(c, "Cumplida", x, 6, 32)
-		else
-			Kit.pieza(c, "Hueco", x + 2, 8, 28, 28)
-		end
-	end
+	x -= 180
+	Kit.barra(c, x, 15, 172, 14, Kit.ORO, van / cada)
+	Kit.arcade(c, `{van}/{cada}`, x, 18, 172, 8, Kit.BLANCO, "centro")
 	Kit.texto(c, if diario() then "El encargo del día te regala un cofre" elseif van == cada - 1 then "¡Uno más y te regala un cofre!" else `Cada {cada} encargos, un cofre raro de regalo`, 14, 12, x - 22, 20, 18, Kit.ORO)
 end
 local function encargos(ctx: Kit.Ctx, f: Frame, w: number, h: number)
@@ -72123,7 +72441,10 @@ Pixel.usa = {
 type Paso = (number, { BasePart }, { CFrame }) -> boolean
 local vivos: { Paso } = {}
 function Pixel.animar(paso: Paso)
-	table.insert(vivos, paso)
+	local r = Dibujo.suRitmo() -- lo de un jefe enojado corre al paso de su muñeco
+	table.insert(vivos, if r == 1 then paso else function(dt: number, partes: { BasePart }, cfs: { CFrame }): boolean
+		return Dibujo.aRitmo(r, paso, dt * r, partes, cfs)
+	end)
 end
 local sigue = false
 local function dar(paso: Paso, dt: number, partes: { BasePart }, cfs: { CFrame })
@@ -72528,7 +72849,7 @@ function Pixel.cuadros(centro: Vector3, tam: number, colores: Colores, dura: num
 	sombra(centro, tam * 1.15, dura)
 	Vfx.piso(que, centro, r * 0.25, r, dura * 1.1, colores[3], { entra = dura * 0.55, brillo = 1.9, suma = 0.6, alfa = { 0, 0, 0.2, 0.55, 1 }, alto = PISO + 0.1 })
 	if tam > 12 and Dibujo.cupo(10) > 5 then -- la segunda viene detrás, más honda
-		task.delay(dura * 0.16, function()
+		Dibujo.espera(dura * 0.16, function()
 			Vfx.piso(que, centro, r * 0.12, r * 0.7, dura * 0.95, colores[4], { entra = dura * 0.6, brillo = 1.8, suma = 0.6, alfa = { 0, 0.05, 0.3, 1 }, alto = PISO + 0.16, giro = if cuadrado then math.pi / 4 else 0 })
 		end)
 	end
@@ -73367,7 +73688,7 @@ local function tajada(d: Barrido, colores: Colores)
 	local n = Dibujo.cupo(math.ceil(d.angulo / 24))
 	for i = 1, n do
 		local f = (i - 0.5) / n
-		task.delay(d.dura * f, function()
+		Dibujo.espera(d.dura * f, function()
 			local radio = azar:NextNumber(0.62, 0.96) * d.r1
 			local hacia = base * A(0, math.rad(desde + (hasta - desde) * f), 0)
 			local pie = (hacia * CFrame.new(0, 0.4, -radio)).Position
@@ -73384,7 +73705,7 @@ function Pixel.barrido(d: Barrido)
 	local colores = Pixel.tono(d.tono)
 	if d.dura < 0.7 then
 		if d.aviso > 0 then
-			task.delay(d.aviso, function()
+			Dibujo.espera(d.aviso, function()
 				tajada(d, colores)
 			end)
 		else
@@ -73609,7 +73930,7 @@ end
 local CAIDA = 0.5
 function Pixel.caer(pos: Vector3, medio: number, dura: number, tono: unknown)
 	local colores = Pixel.tono(tono)
-	task.delay(math.max(0, dura - CAIDA), function()
+	Dibujo.espera(math.max(0, dura - CAIDA), function()
 		local lado = medio * 1.2
 		local luz = luzDe(colores)
 		local suyo = luz.cae -- un carbón con sus llamas hacia arriba, en vez del bloque
@@ -73622,7 +73943,7 @@ function Pixel.caer(pos: Vector3, medio: number, dura: number, tono: unknown)
 		capa(a, b, "FxCintaEnergia", lado * 1.1, lado * 0.2, colores[2], colores[3], 2.6, 0.95, { largo = 30, corre = 4, cara = true, z = 0.3 })
 		capa(a, b, "FxCintaHaz", lado * 0.5, 0.2, colores[1], colores[2], 3, 1, { largo = 24, corre = 5, cara = true, z = 0.6 })
 		local halo = Vfx.motas("FxHalo", LEJOS, { cada = 16, dura = CAIDA, color = colores[3], tam = { lado * 1.8, lado * 2.3 }, vida = { 0.14 }, alfa = { 0.3, 0.8 }, pega = true, brillo = 1.6, suma = 1 })
-		local fuego = Vfx.motas("FxLlamarada", LEJOS, { cada = 34, dura = CAIDA, color = colores[3], color2 = colores[1], area = Vector3.one * lado * 0.7, tam = { lado * 0.6, lado, lado * 0.8 }, vida = { 0.25, 0.5 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, brillo = 2.2, suma = 0.7 })
+		local fuego = Vfx.motas("FxLlamarada", LEJOS, { cada = 24, dura = CAIDA, color = colores[3], color2 = colores[1], area = Vector3.one * lado * 0.7, tam = { lado * 0.6, lado, lado * 0.8 }, vida = { 0.25, 0.5 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, brillo = 2.2, suma = 0.7 })
 		local eje = azar:NextUnitVector()
 		local t = 0
 		Pixel.animar(function(dt, partes, cfs)
@@ -79535,7 +79856,7 @@ local Portugues: { [string]: string } = {
 	["Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {1}."] = "Primeiro sai a categoria e depois qual relíquia é, entre as que chegam a ela (todas com a mesma chance). {1}.",
 	["El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2."] = "A arma ou o poder próprio de um chefe sobe os passos que a categoria disser, mesmo que passe do limite: por exemplo, Lendário +2.",
 	["Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola."] = "Se sair uma relíquia que você já tem em categoria melhor, a sua sobe e mantém o nível e os ataques. Se for igual ou pior, é vendida na hora.",
-	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto."] = "Baú raro: {1}% de chance de uma essência. Baú infernal: sempre uma. Os baús do mapa também dão um item.",
+	["Cofre raro: {1}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa a veces dan también un objeto."] = "Baú raro: {1}% de chance de uma essência. Baú infernal: sempre uma. Os baús do mapa às vezes também dão um item.",
 	["Los enemigos sueltan un objeto {1}% de las veces."] = "Os inimigos soltam um item {1}% das vezes.",
 	["Los cofres se ganan jugando: nunca se venden por Robux."] = "Os baús são ganhos jogando: nunca são vendidos por Robux.",
 	["Todos los % ya cuentan la suerte de tus runas (×{1})."] = "As chances já contam a sorte das suas runas (×{1}).",
@@ -79744,7 +80065,7 @@ local Portugues: { [string]: string } = {
 	["Cuarenta años esperando ver esto. No estoy llorando: se me metió jade en el ojo."] = "Quarenta anos esperando para ver isso. Não estou chorando: entrou jade no meu olho.",
 	["Los ocho sellos, la puerta y el Dios Olvidado. Desde hoy, soy yo quien te pide consejo."] = "Os oito selos, a porta e o Deus Esquecido. A partir de hoje, sou eu quem pede conselho a você.",
 	["¡La encontraste! Yo la busqué treinta años… junto a la piedra equivocada."] = "Você a encontrou! Eu procurei por trinta anos… ao lado da pedra errada.",
-	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada cinco, te regalo un cofre."] = "A partir de hoje tenho CONTRATOS para você: trabalhos curtos e bem pagos. A cada cinco, dou um baú de presente.",
+	["Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada diez, te regalo un cofre."] = "A partir de hoje tenho CONTRATOS para você: trabalhos curtos e bem pagos. A cada dez, dou um baú de presente.",
 	["Hoy tengo un ENCARGO ESPECIAL, el de la orilla dorada. Si me lo cumples, además de la paga te llevas un cofre."] = "Hoje tenho um CONTRATO ESPECIAL, o da borda dourada. Se você cumprir, além do pagamento leva um baú.",
 	["Traes un encargo a medias. Cúmplelo y se te paga solo, donde quiera que estés."] = "Você tem um contrato pela metade. Cumpra e o pagamento cai na hora, onde quer que você esteja.",
 	["Un consejo contra él. {1}"] = "Uma dica para essa luta. {1}",
@@ -79789,6 +80110,7 @@ local Portugues: { [string]: string } = {
 	["Sin premio esta vez · Hay que quitarle al jefe al menos {1}% de su vida"] = "Sem prêmio desta vez · É preciso tirar pelo menos {1}% da vida do chefe",
 	["{1} te baja de ahí: ¡pelea de frente!"] = "{1} derruba você daí: lute de frente!",
 	["{1} es muy fuerte: se recomienda nivel {2}"] = "{1} é forte demais: recomendado nível {2}",
+	["{1} siente tu nivel: contra ti pelea más fuerte"] = "{1} sente o seu nível: luta mais forte contra você",
 	["{1} recupera fuerzas: ¡vuelve a su arena!"] = "{1} está se recuperando: volte à arena!",
 	-- server/EscenarioRefugio
 	["Elegir poder"] = "Escolher poder",
@@ -80797,6 +81119,14 @@ local Portugues: { [string]: string } = {
 	["Regresaste a la fiesta de {1}"] = "Você voltou ao grupo de {=1}",
 	["Roblox tarda en guardar tu partida: no te salgas todavía"] = "O Roblox está demorando para salvar seu progresso: não saia ainda",
 	["Tu partida ya quedó guardada"] = "Seu progresso já foi salvo",
+	["Los jefes despertaron de malas"] = "Os chefes acordaram zangados",
+	["Atacan más seguido, encadenan golpes al enojarse y ya no dejan en paz a quien les pelea de lejos."] = "Atacam mais vezes, encadeiam golpes quando se zangam e não dão sossego a quem luta de longe.",
+	["Ahora miden tu nivel"] = "Agora eles medem o seu nível",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte. También te paga más."] = "Se você tem mais nível que um chefe, contra você ele aguenta mais e bate mais forte. Também paga mais.",
+	["Cofres más difíciles"] = "Baús mais difíceis",
+	["Las reliquias salen mucho menos y cada cofre tarda más en llenarse otra vez. Lo raro ahora sí es raro."] = "As relíquias saem bem menos e cada baú demora mais para encher de novo. O raro agora é raro mesmo.",
+	["Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte, y te paga más. Se mide a cada quien: tu nivel no se los pone más difícil a tus amigos."] = "Se você tem mais nível que um chefe, contra você ele aguenta mais e bate mais forte, e paga mais. Cada um é medido à parte: o seu nível não deixa a luta mais difícil para os seus amigos.",
+	["Tu nivel lo hace más fuerte: aguanta ×{1} y pega ×{2}"] = "Seu nível o deixa mais forte: aguenta ×{1} e bate ×{2}",
 }
 
 return Portugues
@@ -81382,7 +81712,7 @@ local PAGA: { [string]: string } = {
 	dios = "Los ocho sellos, la puerta y el Dios Olvidado. Desde hoy, soy yo quien te pide consejo.",
 	secreta = "¡La encontraste! Yo la busqué treinta años… junto a la piedra equivocada.",
 }
-Relatos.Encargos = "Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada cinco, te regalo un cofre."
+Relatos.Encargos = "Desde hoy tengo ENCARGOS para ti: trabajos cortos con buena paga. Por cada diez, te regalo un cofre."
 Relatos.EncargoDelDia = "Hoy tengo un ENCARGO ESPECIAL, el de la orilla dorada. Si me lo cumples, además de la paga te llevas un cofre."
 Relatos.EncargoAMedias = "Traes un encargo a medias. Cúmplelo y se te paga solo, donde quiera que estés."
 
@@ -84585,7 +84915,7 @@ function Vfx.brota(nombre: string, cf: CFrame, escala: Vector3 | number, op: Bro
 		x.p.Parent = Dibujo.carpeta
 		animar(x.p, entra, meta, BACK)
 	end
-	task.delay(entra + queda, function()
+	Dibujo.espera(entra + queda, function()
 		local sale = o.sale or "rompe"
 		if sale == "rompe" then
 			local mayor: Trozo? = nil
@@ -84657,7 +84987,7 @@ function Vfx.lanza(nombre: string, de: CFrame, a: CFrame, escala: Vector3 | numb
 			p:Destroy()
 		end
 	end
-	task.delay(t, function()
+	Dibujo.espera(t, function()
 		if o.alLlegar then
 			o.alLlegar()
 		end
@@ -84666,7 +84996,7 @@ function Vfx.lanza(nombre: string, de: CFrame, a: CFrame, escala: Vector3 | numb
 				Dibujo.luego(queda, p, sale)
 			end
 		elseif queda > 0 then
-			task.delay(queda, borra)
+			Dibujo.espera(queda, borra)
 		else
 			borra()
 		end
@@ -84875,7 +85205,7 @@ function Vfx.motas(que: string, cf: CFrame, m: Motas): BasePart
 	if m.cada then
 		e.Rate = m.cada * k
 		e.Enabled = true
-		task.delay(dura, function()
+		Dibujo.espera(dura, function()
 			e.Enabled = false
 		end)
 	end
@@ -84911,7 +85241,7 @@ function Vfx.prende(base: BasePart, lugar: CFrame, que: string, m: Motas)
 	e.Rate = (m.cada or 20) * detalle(base.Position)
 	e.Parent = a
 	if m.dura then
-		task.delay(m.dura, function()
+		Dibujo.espera(m.dura, function()
 			e.Enabled = false
 		end)
 		Debris:AddItem(a, m.dura + (m.vida[2] or m.vida[1]) + 0.1)
@@ -85302,7 +85632,7 @@ function Vfx.alumbra(pos: Vector3, rango: number, color: Color3, brillo: number,
 	l.Color, l.Range, l.Brightness, l.Shadows = color, rango, 0, false
 	l.Parent = p
 	animar(l, 0.15, { Brightness = brillo })
-	task.delay(math.max(0.15, t - 0.3), function()
+	Dibujo.espera(math.max(0.15, t - 0.3), function()
 		animar(l, 0.3, { Brightness = 0 })
 	end)
 	Debris:AddItem(p, t + 0.05)
@@ -85650,7 +85980,7 @@ function Vfx.barrida(base: CFrame, radio: number, desde: number, hasta: number, 
 			local gira = A(0, math.rad(desde) + paso * i, 0)
 			local x = ancla(gira * CFrame.new(0, 0, -r) * cara * CFrame.new(0, -w / 2, 0), eje)
 			anclas[i + 1] = x
-			task.delay(entra * 0.8, function()
+			Dibujo.espera(entra * 0.8, function()
 				animar(x, dura, { Position = gira * V(0, 0, -(r * crece - w * 0.06)) }, QUAD, SALE)
 			end)
 		end
@@ -85660,7 +85990,7 @@ function Vfx.barrida(base: CFrame, radio: number, desde: number, hasta: number, 
 			v:SetTextureOffset((i - 1) / n)
 			v.CurveSize0, v.CurveSize1, v.ZOffset, v.FaceCamera = mango * (r - w / 2), mango * (r - w / 2), z, false
 			animar(v, entra, { Width0 = w, Width1 = w }, QUAD, SALE)
-			task.delay(entra * 0.8, function()
+			Dibujo.espera(entra * 0.8, function()
 				animar(v, dura, { CurveSize0 = mango * r * crece, CurveSize1 = mango * r * crece, Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
 			end)
 		end
@@ -85689,7 +86019,7 @@ function Vfx.raya(que: string, de: Vector3, a: Vector3, grueso: number, color: C
 	local v = cinta(Imagenes.de(que) or "", p, q, (o.w0 or 1) * ancho, ancho, o.color2 or color, color, o.brillo or 2.6, o.suma or 1)
 	v.TextureLength, v.TextureSpeed, v.FaceCamera, v.Segments = o.veces or 1, o.corre or 0, true, 1
 	animar(q, entra, { Position = a }, QUAD, SALE)
-	task.delay(entra + queda, function()
+	Dibujo.espera(entra + queda, function()
 		animar(v, t, { Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
 	end)
 	Debris:AddItem(p, entra + queda + t + 0.05)
@@ -85728,7 +86058,7 @@ function Vfx.cinta(que: string, puntos: { Vector3 }, ancho: number, color: Color
 	for i = 1, n do
 		local a, b = anclas[i], anclas[i + 1]
 		local largo = (puntos[i + 1] - puntos[i]).Magnitude
-		task.delay((i - 1) / n * entra, function()
+		Dibujo.espera((i - 1) / n * entra, function()
 			if not a.Parent then
 				return
 			end
@@ -85738,7 +86068,7 @@ function Vfx.cinta(que: string, puntos: { Vector3 }, ancho: number, color: Color
 			v:SetTextureOffset((i - 1) / n * veces % 1)
 			v.CurveSize0, v.CurveSize1, v.Segments = largo / 3, largo / 3, 6
 			animar(v, 0.06, { Width0 = w0, Width1 = w1 })
-			task.delay(entra * (1 - (i - 1) / n * 0.6) + queda, function()
+			Dibujo.espera(entra * (1 - (i - 1) / n * 0.6) + queda, function()
 				animar(v, t, { Width0 = 0, Width1 = 0 }, QUAD, ENTRA)
 			end)
 		end)
@@ -86635,11 +86965,13 @@ function Visuales.gesto(raiz: unknown, gesto: string, dur: number, d: { [string]
 	if not c then
 		return false
 	end
-	c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur
+	local ritmo = d.ritmo or 1 -- los tiempos de un jefe vienen en su reloj
+	c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur / ritmo
 	if c.actor then
 		Actores.gesto(c.actor, gesto, dur, d.cual)
 	elseif c.jefe then
-		Marioneta.gesto(c.jefe, gesto, dur, d)
+		c.jefe.ritmo = ritmo
+		Dibujo.aRitmo(ritmo, Marioneta.gesto, c.jefe, gesto, dur, d)
 	end
 	return c.jefe ~= nil
 end
@@ -86708,7 +87040,7 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 			return if typeof(p) == "Vector3" then p else nil
 		end, dt)
 		local van = #partes
-		local bien, por = pcall(Marioneta.paso, jefe, c.cf, velocidad, dt, partes, cfs)
+		local bien, por = pcall(Dibujo.aRitmo, jefe.ritmo, Marioneta.paso, jefe, c.cf, velocidad, dt, partes, cfs)
 		if not bien then
 			for i = #partes, van + 1, -1 do
 				partes[i], cfs[i] = nil, nil

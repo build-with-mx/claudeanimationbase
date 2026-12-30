@@ -1,6 +1,7 @@
 -- Alba, la Espada Viviente, golpe por golpe: cada uno pega cuando se ve, a quien se ve, y se esquiva como dice.
 M.ponerModelos({ JefeAlba = piezasDe("JefeAlba") })
 M.iniciar(FUENTES)
+M.sinPrisa()
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
 local Combate = M.modulo("ServerScriptService/Juego/Combate")

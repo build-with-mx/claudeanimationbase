@@ -555,7 +555,7 @@ local function dispararEspada(j: Jefe, e: Suyo, i: number, dir: Vector3, largo: 
 				local roza = cercaDeCamara(carga, hasta) < 18 -- si pasa junto a la cámara, delgada y sin sumar: no ciega
 				local r = if roza then Pixel.rayo(0.12, 0.35, { CORAL, CORAL, MAGENTA, MAGENTA }) else Pixel.rayo(0.4, 1.5, ALBA)
 				r.poner(carga, dir, corre - 6)
-				task.delay(0.16, r.quitar)
+				Dibujo.espera(0.16, r.quitar)
 				Vfx.raya("FxCintaEnergia", carga, hasta, if roza then 1 else 2.6, CORAL, 0.34, { entra = VUELO, veces = 2, corre = -4, brillo = if roza then 1 else 1.4, suma = if roza then 0 else 0.4, color2 = MAGENTA, w0 = 0.3 })
 				if not roza then
 					Vfx.aro(carga + dir * 2, dir, 3.4, CORAL, 0.26)
@@ -1148,7 +1148,7 @@ acciones.juicio = {
 				intentos += 1
 				if not lugarDeJuicio(j, g) then
 					if intentos < 10 then
-						task.delay(0.05, mandar)
+						Dibujo.espera(0.05, mandar)
 					end
 					return
 				end
@@ -1284,7 +1284,7 @@ local function marcasDeFase(dur: number): { Marioneta.Marca }
 			sonar("retumbo", p, 0.7, 1.2)
 			sonar("latido", p, 0.8, 1.2)
 			for i = 0, 2 do
-				task.delay(0.1 + i * 0.1, sonar, "chasquido", p, 0.85 - i * 0.12, 1.2)
+				Dibujo.espera(0.1 + i * 0.1, sonar, "chasquido", p, 0.85 - i * 0.12, 1.2)
 			end
 		end },
 		{ t = 0.6 - dur, haz = function(j: Jefe) -- se sueltan la roca y las cadenas
@@ -1313,7 +1313,7 @@ local function marcasDeFase(dur: number): { Marioneta.Marca }
 				ver(e, "Brillo" .. i, false)
 			end
 			for n = 0, 4 do
-				task.delay(n * 0.05, function()
+				Dibujo.espera(n * 0.05, function()
 					if not j.muerto then
 						Pixel.destello(Marioneta.lugar(j, "Espada", V(0, 1.5 + n * 3.3, -1)), 4.5, ALBA, 0.2)
 					end
@@ -1574,7 +1574,7 @@ local function final(j: Jefe, _: string)
 	Vfx.motas("FxBrillo", CFrame.new(ojo), { cada = 14, dura = QUEDA, color = SOL, color2 = C_CLARO, area = V(5, 16 * k, 5), tam = { 0.6, 1.4, 0 }, vida = { 0.8, 1.4 }, vel = { 8, 20 }, abre = 6, brillo = 2.6, suma = 0.8 })
 	Vfx.motas("FxPluma", CFrame.new(ojo), { cada = 5, dura = QUEDA, color = C_CLARO, color2 = CORAL, area = V(8, 14 * k, 8), tam = { 1.2, 1.8, 1.4 }, vida = { 1, 1.8 }, vel = { 2, 8 }, abre = 30, alfa = { 0, 0, 0.2, 1 }, giro = { 0, 360 }, gira = { -90, 90 }, brillo = 1.6, suma = 0.5 })
 	for i = 0, 3 do
-		task.delay(i * 0.4, function()
+		Dibujo.espera(i * 0.4, function()
 			local de = ojo + V(math.cos(i * 2.1) * 3, 0, math.sin(i * 2.1) * 3)
 			Vfx.raya("FxCintaEnergia", de, de + ARRIBA * 60, 2.6, if i % 2 == 0 then SOL else CORAL, 0.5, { entra = 0.4, veces = 3, corre = -5, brillo = 1.6, suma = 0.6, color2 = MAGENTA, w0 = 0.3 })
 		end)
@@ -1666,7 +1666,7 @@ local function final(j: Jefe, _: string)
 		end
 		return true
 	end)
-	task.delay(QUEDA, function()
+	Dibujo.espera(QUEDA, function()
 		Dibujo.sonido("victoria", nil, 0.9)
 	end)
 end

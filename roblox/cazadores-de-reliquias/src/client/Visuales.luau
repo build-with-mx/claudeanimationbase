@@ -669,11 +669,13 @@ function Visuales.gesto(raiz: unknown, gesto: string, dur: number, d: { [string]
 	if not c then
 		return false
 	end
-	c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur
+	local ritmo = d.ritmo or 1 -- los tiempos de un jefe vienen en su reloj
+	c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur / ritmo
 	if c.actor then
 		Actores.gesto(c.actor, gesto, dur, d.cual)
 	elseif c.jefe then
-		Marioneta.gesto(c.jefe, gesto, dur, d)
+		c.jefe.ritmo = ritmo
+		Dibujo.aRitmo(ritmo, Marioneta.gesto, c.jefe, gesto, dur, d)
 	end
 	return c.jefe ~= nil
 end
@@ -742,7 +744,7 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 			return if typeof(p) == "Vector3" then p else nil
 		end, dt)
 		local van = #partes
-		local bien, por = pcall(Marioneta.paso, jefe, c.cf, velocidad, dt, partes, cfs)
+		local bien, por = pcall(Dibujo.aRitmo, jefe.ritmo, Marioneta.paso, jefe, c.cf, velocidad, dt, partes, cfs)
 		if not bien then
 			for i = #partes, van + 1, -1 do
 				partes[i], cfs[i] = nil, nil

@@ -44,10 +44,6 @@ end
 local function llevar(m: Enemigo, a: Vector3)
 	m.pos = V(a.X, m.casa.Y, a.Z)
 end
-local function tarda(b: Entidad): number -- lo que tarda en llegarle a cada quien (igual que en Tacticas)
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
-end
 -- Quiénes pelean en su cráter.
 local function presentes(m: Enemigo): { Entidad }
 	local lista: { Entidad } = {}
@@ -79,7 +75,7 @@ end
 -- Varias ondas cuadradas que salen juntas y se cruzan: se saltan, y a cada quien le pega una sola.
 local function ondas(m: Enemigo, centros: { Vector3 }, desde: number, hasta: number, vel: number, veces: number, empuja: number?, color: string)
 	for _, c in centros do
-		Combate.efecto("onda", c, { pos = c, desde = desde, hasta = hasta, vel = vel, color = color })
+		Tacticas.efecto(m, "onda", c, { pos = c, desde = desde, hasta = hasta, vel = vel, color = color })
 	end
 	local t = 0
 	local tocados: { [Entidad]: boolean } = {}
@@ -88,7 +84,7 @@ local function ondas(m: Enemigo, centros: { Vector3 }, desde: number, hasta: num
 		for b in Combate.entidades do
 			local p = if b.jugador and not tocados[b] then b.posicion() else nil
 			if p and p.Y - m.casa.Y < ALTA then
-				local r = desde + vel * (t - tarda(b)) -- por dónde van en su pantalla
+				local r = desde + vel * (t - Tacticas.tarda(m, b)) -- por dónde van en su pantalla
 				for _, c in centros do
 					local d = math.max(math.abs(p.X - c.X), math.abs(p.Z - c.Z))
 					if r >= desde and r <= hasta and d <= r + 1.6 and d >= r - 1.6 - vel * dt then
@@ -159,7 +155,7 @@ end
 local function pasada(m: Enemigo, o: Vector3, d: Vector3, medio: number, espera: number, arde: number)
 	local color = tono(m)
 	local carril: Formas.Forma = { tipo = "carril", pos = o - d * medio, dir = d, largo = medio * 2, ancho = ANCHO }
-	Combate.efecto("zona", carril.pos, { forma = carril, dur = espera, tono = color })
+	Tacticas.efecto(m, "zona", carril.pos, { forma = carril, dur = espera, tono = color })
 	local t, puesto = -espera, -medio
 	local tocados: { [Entidad]: boolean } = {}
 	mientras(m, function(dt)
@@ -180,7 +176,7 @@ local function pasada(m: Enemigo, o: Vector3, d: Vector3, medio: number, espera:
 			if p and p.Y - m.casa.Y < 14 and Formas.dentro(carril, p) then
 				local q = plano(p) - o
 				local frente, lado = q:Dot(d), q.Z * d.X - q.X * d.Z
-				local suyo = va - RAPIDO * tarda(b) -- por dónde va en su pantalla
+				local suyo = va - RAPIDO * Tacticas.tarda(m, b) -- por dónde va en su pantalla
 				if suyo >= frente - 3 and suyo <= frente + 3 + RAPIDO * dt then
 					tocados[b] = true
 					local fuera = V(-d.Z, 0, d.X) * (if lado >= 0 then 1 else -1) -- lo avienta de lado, fuera del fuego
@@ -295,7 +291,7 @@ local function abanico(m: Enemigo, pos: Vector3, _: number, furia: boolean): (nu
 				if largos[k][i] > CERCA + 2 then
 					local f: Formas.Forma = { tipo = "carril", pos = desde + d * CERCA, dir = d, largo = largos[k][i] - CERCA, ancho = 4 }
 					table.insert(formas, f)
-					Combate.efecto("zona", f.pos, { forma = f, dur = aviso, tono = color })
+					Tacticas.efecto(m, "zona", f.pos, { forma = f, dur = aviso, tono = color })
 				end
 			end
 			local t = -aviso
@@ -309,7 +305,7 @@ local function abanico(m: Enemigo, pos: Vector3, _: number, furia: boolean): (nu
 					local p = if b.jugador and not tocados[b] then b.posicion() else nil
 					if p then
 						local lejos = (plano(p) - desde).Magnitude
-						if CERCA + FILO * (t - tarda(b)) >= lejos then
+						if CERCA + FILO * (t - Tacticas.tarda(m, b)) >= lejos then
 							for _, f in formas do
 								if Formas.dentro(f, p) then
 									tocados[b] = true
@@ -439,7 +435,7 @@ local function vigilar(m: Enemigo)
 			m.raiz:SetAttribute("Pegado", paso)
 		end
 		return true
-	end)
+	end, true)
 end
 local function coletazo(m: Enemigo, hacia: Vector3): (number, number)
 	local desde = plano(m.pos)
@@ -547,7 +543,7 @@ local function rueda(m: Enemigo, pos: Vector3): (number, number)
 	local sentido = if azar:NextNumber() < 0.5 then 1 else -1
 	anunciar(m, "rueda", SUELTA, { dir = dir, sentido = sentido, gira = GIRA, para = PARA, grados = GRADOS, centro = c, respira = RESPIRA })
 	irA(m, c, SUELTA - 0.4)
-	Combate.efecto("zona", c, { forma = { tipo = "cruz", pos = c, dir = dir, ancho = 4, frente = ARENA, lados = ARENA, atras = ARENA, paso = 2, orden = "dentro" }, dur = SUELTA, tono = "CELESTE" })
+	Tacticas.efecto(m, "zona", c, { forma = { tipo = "cruz", pos = c, dir = dir, ancho = 4, frente = ARENA, lados = ARENA, atras = ARENA, paso = 2, orden = "dentro" }, dur = SUELTA, tono = "CELESTE" })
 	local t = -SUELTA
 	local listos: { [Entidad]: { number } } = {}
 	local a0 = math.deg(math.atan2(dir.X, dir.Z))
@@ -558,7 +554,7 @@ local function rueda(m: Enemigo, pos: Vector3): (number, number)
 		end
 		for b in Combate.entidades do
 			local p = if b.jugador then b.posicion() else nil
-			local suyo = t - (if p then tarda(b) else 0) -- cuándo va en su pantalla
+			local suyo = t - (if p then Tacticas.tarda(m, b) else 0) -- cuándo va en su pantalla
 			if p and suyo > 0 and suyo < GIRA and p.Y - m.casa.Y < ALTA then
 				local q = plano(p) - c
 				local r = q.Magnitude
@@ -605,8 +601,8 @@ local function turno(ataque: Suyo, descanso: number): Tacticas.Ataque
 			luego(m, dura + cansado, function()
 				local _, p = Tacticas.buscar(m)
 				m.turno = m.turno % #Plan.furia + 1
-				Plan.furia[m.turno](m, p or pos, os.clock(), true)
-				m.listo = m.ocupado + 0.5
+				Plan.furia[m.turno](m, p or pos, Tacticas.ahora(m), true)
+				m.listo = m.ocupado + Tacticas.descanso(m, true)
 				m.raiz:SetAttribute("Seguido", nil)
 			end)
 			m.ocupado = ahora + dura + cansado + 0.6 -- el encadenado pone el suyo cuando empieza
@@ -643,17 +639,17 @@ local function craterVivo(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 local function renacer(m: Enemigo, mareado: boolean)
-	local ahora = os.clock()
+	local ahora = Tacticas.ahora(m)
 	local centro = plano(m.pos)
 	anunciar(m, "renace", ROMPE, { mareado = mareado, abre = SE_ABRE, mareo = MAREO })
 	Tacticas.zonaAvisada(m, { tipo = "corona", pos = centro, r0 = 0, r1 = 26, paso = 2, orden = "dentro" }, ROMPE, m.info.dano * D.renacer, "empujar", { tono = "CELESTE", empuja = 100 })
 	m.ocupado = ahora + ROMPE + SE_ABRE + (if mareado then MAREO else 0.3)
 	m.listo = m.ocupado + 0.4
 	luego(m, ROMPE, function()
-		m.entidad.invulnerable = os.clock() + SE_ABRE -- no le entra nada hasta que termina de abrirse
+		Tacticas.intocable(m, SE_ABRE) -- no le entra nada hasta que termina de abrirse
 		m.entidad.abierto = 0
 		m.raiz:SetAttribute("Abierto", nil)
 		m.raiz:SetAttribute("Fase", 2)
@@ -727,7 +723,7 @@ Plan = {
 	cambio = function(m: Enemigo, ahora: number)
 		m.raiz:SetAttribute("Seguido", nil)
 		anunciar(m, "fase", MUERE)
-		m.entidad.invulnerable = ahora + MUERE
+		Tacticas.intocable(m, MUERE)
 		m.ocupado = ahora + MUERE + HUEVO + ROMPE + SE_ABRE + 0.3
 		irA(m, enCrater(m, m.pos, 24), 0.9) -- el huevo cae por dentro del anillo de columnas
 		luego(m, MUERE - 0.5, function()

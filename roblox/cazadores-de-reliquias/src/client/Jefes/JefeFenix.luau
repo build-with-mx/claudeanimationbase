@@ -249,7 +249,7 @@ local function guia(lee: () -> CFrame?, cuelga: number): BasePart
 	Pixel.animar(function(_, partes, cfs)
 		local cf = lee()
 		if not cf then
-			task.delay(cuelga, p.Destroy, p)
+			Dibujo.espera(cuelga, p.Destroy, p)
 			return false
 		end
 		table.insert(partes, p)
@@ -826,7 +826,7 @@ acciones.alerta = {
 			sonar("viento", p, 1.2, 0.9)
 			Dibujo.sacudir(0.5, p)
 			for i = 1, 5 do
-				task.delay(0.12 + i * 0.075, function()
+				Dibujo.espera(0.12 + i * 0.075, function()
 					if not j.muerto then
 						sonar("chasquido", Marioneta.lugar(j, "ColaOjo" .. i, OJOS_COLA[i]), 0.9 + i * 0.12, 0.6)
 					end
@@ -841,7 +841,7 @@ acciones.alerta = {
 			Vfx.brota(ROJO.anillo, CFrame.new(suelo - V(0, 0.4, 0)), V(1.25, 1.1, 1.25), { entra = 0.13, queda = 0.75, calor = 0.1, ardor = ROJO.vivo, sale = "apaga", desde = V(0.5, 0.05, 0.5) })
 			Vfx.fogonazo(p + grito * 3, 8, ROJO.vivo, 0.3)
 			for i = 0, 3 do -- el grito se ve: aros que se abren
-				task.delay(i * 0.11, function()
+				Dibujo.espera(i * 0.11, function()
 					Vfx.aro(p + grito * (3 + i * 3), grito, 3 + i * 1.2, ROJO.vivo, 0.34, 1.6)
 				end)
 			end
@@ -1053,7 +1053,7 @@ acciones.estela = {
 			local p, f = pie(j, 0, 0), fuegoDe(j)
 			sonar("soplo", p, 0.7, 1.3)
 			sonar("chillido", picoDe(j), 1.1, 1)
-			task.delay(AGACHA, function() -- el salto: un anillo de ceniza y fuego donde estaba
+			Dibujo.espera(AGACHA, function() -- el salto: un anillo de ceniza y fuego donde estaba
 				Pixel.polvo(p, 12, 2.4, 24, CENIZA)
 				Vfx.piso("FxOndas", p, 3, 20, 0.55, f.vivo, { entra = 0.5, brillo = 2 })
 				bocanada(f, p + V(0, 1, 0), ARRIBA, 8, 5, 34, 30, 5)
@@ -1464,7 +1464,7 @@ local function tirarColumnas(j: Jefe)
 		Pixel.polvo(suelo + V(0, 5, 0), 10, 3.4, 20, CENIZA)
 		Vfx.piso("FxGrietas", suelo, 4, 10, 1.6, ROJO.vivo, { entra = 0.14, brillo = 2.2, alfa = { 0, 0, 0.3, 1 }, giro = n })
 		Pixel.cubos(suelo + V(0, 6, 0), 5, BASALTO, 20, 1.2, 1, { material = LISO, radio = 4, hacia = (fuera + ARRIBA).Unit, abre = 0.6 })
-		task.delay(lejos / 90, function()
+		Dibujo.espera(lejos / 90, function()
 			sonar("derrumbe", suelo, 0.75 + n * 0.05, 1)
 			Dibujo.sacudir(0.5, suelo)
 		end)
@@ -1557,7 +1557,7 @@ acciones.fase = {
 		end },
 		{ t = 0.75 - MUERE, haz = function(j: Jefe) -- ceniza de la cresta y de las puntas de las alas
 			for n = 0, 5 do
-				task.delay(n * 0.09, function()
+				Dibujo.espera(n * 0.09, function()
 					if j.fase ~= 1 then
 						return
 					end
@@ -1677,7 +1677,7 @@ local function alasDeLuz(j: Jefe)
 		end
 		return true
 	end)
-	task.delay(0.8, function()
+	Dibujo.espera(0.8, function()
 		if not j.muerto then
 			plumas(CELESTE, Marioneta.lugar(j, "Torso", V(12, 24, 4)), 9, 12, 9)
 			plumas(CELESTE, Marioneta.lugar(j, "Torso", V(-12, 24, 4)), 9, 12, 9)
@@ -1772,10 +1772,10 @@ acciones.renace = {
 			local pisa = CFrame.new(suelo - V(0, 0.4, 0))
 			Vfx.pilar(suelo, 9, 90, CELESTE.vivo, CELESTE.hondo, 0.9)
 			Vfx.brota(CELESTE.florA, pisa, 1.55, { entra = 0.14, queda = 0.8, calor = 0.12, ardor = CELESTE.vivo, sale = "apaga", desde = V(0.25, 0.05, 0.25) })
-			task.delay(0.07, function()
+			Dibujo.espera(0.07, function()
 				Vfx.brota(CELESTE.florB, pisa * CFrame.Angles(0, 0.5, 0), 1.5, { entra = 0.16, queda = 0.6, calor = 0.12, ardor = CELESTE.claro, sale = "apaga", desde = V(0.4, 0.05, 0.4) })
 			end)
-			task.delay(0.12, function()
+			Dibujo.espera(0.12, function()
 				Vfx.brota(CELESTE.anillo, pisa, V(1.9, 1.3, 1.9), { entra = 0.14, queda = 0.6, calor = 0.1, ardor = CELESTE.vivo, sale = "apaga", desde = V(0.4, 0.05, 0.4) })
 			end)
 			Vfx.crater(suelo, 14, CELESTE.vivo, TIZNE, 1.6)
@@ -1810,7 +1810,7 @@ acciones.renace = {
 			Vfx.piso("FxSelloFenix", suelo, 6, 24, 1.5, CELESTE.vivo, { entra = 0.3, gira = -1.4, brillo = 2.4, alfa = { 0, 0, 0.1, 1 } })
 			Vfx.fogonazo(p + grito * 3, 9, CELESTE.vivo, 0.3)
 			for i = 0, 3 do
-				task.delay(i * 0.11, function()
+				Dibujo.espera(i * 0.11, function()
 					Vfx.aro(p + grito * (3 + i * 3), grito, 3.4 + i * 1.3, CELESTE.vivo, 0.36, 1.6)
 				end)
 			end
@@ -2065,7 +2065,7 @@ local function partirHalo(j: Jefe)
 			partes[n], rel[n] = x.p, CFrame.new(x.base * k)
 		end
 		table.insert(trozos, { partes = partes, rel = rel, cf = cf, v = fuera * Dibujo.azar:NextNumber(6, 13) + V(0, Dibujo.azar:NextNumber(4, 12), 0), w = Dibujo.azar:NextUnitVector() * Dibujo.azar:NextNumber(4, 9), medio = 0.4 })
-		task.delay(0.6 + i * 0.05, function() -- se apagan en el aire: se quedan sin su velo de luz
+		Dibujo.espera(0.6 + i * 0.05, function() -- se apagan en el aire: se quedan sin su velo de luz
 			for _, p in partes do
 				if p.Material == NEON then
 					p.Color = FRIO:Lerp(AZUL, 0.2)
@@ -2123,7 +2123,7 @@ local function alma(centro: Vector3, frente: Vector3)
 		sonar("angel", alto, 1.1, 1)
 	end })
 	for i = 1, 5 do -- anillos de calor que deja al subir
-		task.delay(i * 0.4, function()
+		Dibujo.espera(i * 0.4, function()
 			Vfx.aro(camino(i * 0.4 / TARDA), ARRIBA, 4 + i, ROJO.vivo, 0.45, 1.6)
 		end)
 	end
@@ -2189,7 +2189,7 @@ acciones.muerte = {
 			bocanada(f, c, ARRIBA, 12, 5, 26, 70, 7)
 			plumas(f, c, 16, 36, 6)
 			for i = 0, 6 do
-				task.delay(0.12 + i * 0.19, function()
+				Dibujo.espera(0.12 + i * 0.19, function()
 					if j.modelo.Parent and j.fase ~= 3 then
 						fuga(j, f, 13 + i * 2.5, 0.5 + i * 2.4)
 					end
@@ -2211,7 +2211,7 @@ acciones.muerte = {
 		end },
 		{ t = -1.8, haz = function(j: Jefe) -- las plumas de luz se sueltan y suben
 			for n = 0, 4 do
-				task.delay(n * 0.09, function()
+				Dibujo.espera(n * 0.09, function()
 					for _, x in LADOS do
 						local p, f = Marioneta.lugar(j, "Ala3" .. x.q, V(x.s * (22 - n * 2), 17, -1.5)), fuegoDe(j)
 						Vfx.motas("FxPluma", CFrame.new(p), { n = 3, color = f.vivo, color2 = f.claro, area = V(3, 2, 3), tam = { 1.6, 2.8, 0 }, vida = { 1, 1.9 }, vel = { 3, 9 }, abre = 30, sube = 9, giro = { 0, 360 }, gira = { -120, 120 }, brillo = 2, suma = 0.8 })
@@ -2332,7 +2332,7 @@ local function final(j: Jefe, _: string)
 			Pixel.polvo(centro + V(0, 2, 0), 4, 1.4, 7, CENIZA)
 			sonar("chasquido", centro, 1.5, 0.7)
 			Dibujo.sonido("victoria", nil, 0.85)
-			task.delay(0.35, alma, centro, frente)
+			Dibujo.espera(0.35, alma, centro, frente)
 		end
 		chispa += dt
 		if chispa > 0.3 and t < DURA - 1 then -- brasas que suben despacio

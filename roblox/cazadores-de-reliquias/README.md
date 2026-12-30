@@ -48,7 +48,7 @@ Hay **un solo grupo de botones**: el de lo que llevas en la mano, sea arma o pod
 
 - **Combo de cuatro**: el cuarto golpe seguido es un remate: pega 60% más, abarca más y empuja. Los tres primeros frenan un poco al rival. Si pasas 0.75 segundos sin pegar, vuelve a empezar.
 - **Un solo ritmo**: el golpe básico tarda lo mismo aunque cambies entre arma y poder: cambiar de mano no da golpes de más.
-- **Esquivar**: 0.4 segundos sin recibir daño (0.2 contra otra persona). Con la mirada fija se brinca de lado o hacia atrás sin dejar de ver al rival.
+- **Esquivar**: 0.4 segundos sin recibir daño (0.2 contra otra persona). Con la mirada fija se brinca de lado o hacia atrás sin dejar de ver al rival. Pegar a media esquiva no la corta: primero acabas de quitarte.
 - **Esquiva justa**: si un golpe te pasa justo al empezar a esquivar, tu siguiente golpe es el remate.
 - **Saltos en el aire**: cada uno gasta 10 de energía. Se recuperan al pisar.
 - **Paso veloz**: apareces hasta 46 pasos adelante (en celular, junto al rival señalado). No atraviesa paredes y descansa 15 segundos.
@@ -306,16 +306,18 @@ El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco
 - Los exclusivos suben solos, junto con la mejor arma (o poder) que tengas ganada jugando. Su forma final se paga aparte y cuesta lo mismo que el camino entero de las demás.
 - Los números están en `Config.Reliquia.Evolucion`, `Botin.Rarezas` y `Botin.Tipos`; el tope y el nombre final de cada una, en `Habilidades`.
 
-**Qué tan seguido sale una.** Los cofres del mapa no siempre traen reliquia. Cada cofre seguido sin ella sube 5% la probabilidad del siguiente (es una sola cuenta para todos los cofres) y regresa a cero cuando sale una:
+**Qué tan seguido sale una.** Los cofres del mapa no siempre traen reliquia. Cada cofre seguido sin ella sube 1% la probabilidad del siguiente (es una sola cuenta para todos los cofres) y regresa a cero cuando sale una:
 
-| Cofre | Empieza en | A la larga |
-|---|---|---|
-| Común | 10% | 22 de cada 100 |
-| Raro | 35% | 41 de cada 100 |
-| Infernal | 75% | 76 de cada 100 |
+| Cofre | Empieza en | A la larga | Vuelve a llenarse en |
+|---|---|---|---|
+| Común | 2% | 9 de cada 100 | 10 minutos |
+| Raro | 8% | 13 de cada 100 | 30 minutos |
+| Infernal | 25% | 27 de cada 100 | 1 hora |
+
+Dando vueltas al mapa sin parar salen unas seis por hora (antes de la versión 97, más de treinta), y una Legendaria cada cinco horas, más o menos.
 
 - El primer cofre del mapa de tu vida siempre trae una que no tienes. Cuando un cofre no trae nada nuevo, paga el doble de monedas.
-- Siempre traen una: el dorado (Fuego o Hielo), el de la Tienda (1,000 monedas ganadas jugando) y el que regala el cazador cada cinco encargos o por el del día.
+- Siempre traen una: el dorado (Fuego o Hielo), el de la Tienda (2,500 monedas ganadas jugando) y el que regala el cazador cada diez encargos o por el del día.
 - Los jefes: 35% de una al azar y, aparte, la suya (10%, más 5% por cada victoria sin que salga). El Rayo sólo lo suelta el Autómata en Ruinas.
 - Tu probabilidad de hoy está en el menú (Jefes → Cofres). Los números: `Config.Cofres`, `Config.SubeCofre`, `Config.PrimerCofre`, `Config.Jefe` y `Botin.Tablas`; `pruebas/tesoro.luau` abre miles de cofres con el servidor de verdad para comprobarlos.
 
@@ -376,7 +378,7 @@ Veinte, de «El viejo cazador» a «Leyenda viva»: las primeras nueve enseñan 
 - Unas se pagan solas; las que dicen **«regresa»** se cobran con él. Hasta el primer jefe, unas flechas doradas en el piso te llevan de una a otra.
 - **Ninguna deja atorado a nadie**: las lecciones se dan por hechas si ya juegas como si las supieras (por ejemplo, con nivel 4 ya no te pide tu primera cacería).
 - **La forja enseña el rework**: la primera vez la Herrera explica qué es y qué te falta, con palomitas y taches, y un dedo señala dónde tocar hasta que queda hecho.
-- **Encargos**: al vencer al Guardián se abren. Tres a escoger (cazar a los de tu nivel, pegar con tu poder, abrir cofres, esquivar a tiempo o la revancha con un jefe); se pagan solos al cumplirlos y ya hay otros tres. Cada cinco, un cofre raro gratis. Pagan más o menos la mitad de lo que ya da hacer eso: ayudan, no reemplazan jugar.
+- **Encargos**: al vencer al Guardián se abren. Tres a escoger (cazar a los de tu nivel, pegar con tu poder, abrir cofres, esquivar a tiempo o la revancha con un jefe); se pagan solos al cumplirlos y ya hay otros tres. Cada diez, un cofre raro gratis. Pagan más o menos la mitad de lo que ya da hacer eso: ayudan, no reemplazan jugar.
 - **Encargo del día**: una vez al día, el primero de los tres lleva la orilla dorada, pide un poco más (12 enemigos, 4 cofres, 6 esquivas, dos jefes…) y regala el cofre él solo. Es el mismo para todos los de tu nivel, cambia a la medianoche del centro de México (las 6:00 UTC; también con el juego abierto) y avisa una vez al entrar. Sin rachas ni cuentas regresivas: quien falta un día no pierde nada, y si terminas el de ayer, el de hoy te sigue esperando. Lo prueba `pruebas/diario.luau`.
 - Nada de esto da nivel de reliquia: armas y poderes sólo suben usándolos.
 - Las listas y premios están en `Config.Misiones`; los encargos se calculan en `src/shared/Trabajos.luau`; lo que se dice, en `src/client/Relatos.luau`. El servidor decide y paga (`src/server/Misiones.luau`): el aparato sólo platica. Lo prueba `pruebas/misiones.luau`.
@@ -477,7 +479,7 @@ Cuando uno de sus golpes suelta una **onda por el piso**, la onda primero se lev
 | 🌅 Alba, la Espada Viviente | Cae de punta desde el cielo, gira acostada por una franja, hace llover sus seis espadas y manda tajos de luz de ida y vuelta. Cada tanto cierra el ojo: si le pegas así, contesta con un giro | Suelta la roca y las cadenas, y aparece el caballero que la empuña: tajos en abanico, las seis espadas salen de sus alas como flechas, y el Juicio, donde se clava entre dos ondas y una cruz de luz |
 | 💀 Faraón Maldito | Gancho y mayal, plaga de escarabajos por casillas, muro de arena con dos huecos y sellos que revientan | Se le parte la máscara: rayo del cráneo que barre la sala, cerco de sus cuatro vasos y mordida de cobra |
 | ⚙️ Autómata en Ruinas | Dispara el puño con una cadena y se le queda clavado, lanza engranes por carriles (la segunda tanda sale por los huecos de la primera), echa vapor que empuja, barre la sala con el rayo del ojo (se salta o te escondes tras una columna), y si te le pegas te azota. Además **su fundición pelea con él**: las losas revientan bajo tus pies | Se arma con chatarra el brazo que le faltaba: garrazos que vuelven a apuntar, un imán que te jala antes del garrazo, descargas de tres en tres, el rayo va y vuelve, y las ondas salen dobles |
-| 👹 Señor de la Guerra | Tajo de media luna, embestida con el escudo (si choca con sus propios picos se estrella) y cruz de obsidiana que le deja la espada atorada | Revienta su armadura y suelta el escudo: látigo en círculo, tijera de brazos de sombra y doble cruz |
+| 👹 Señor de la Guerra | Tajo de media luna, pisotón que abre cinco grietas y luego truena por los huecos que dejaron, embestida con el escudo (si choca con sus propios picos se estrella) y cruz de obsidiana que le deja la espada atorada | Revienta su armadura y suelta el escudo: látigo que se estira hasta donde estés, látigo en círculo, tijera de brazos de sombra y doble cruz |
 | 🔥 Fénix de Ceniza | Cruza la sala volando y deja un camino en llamas, lanza abanicos de plumas (las columnas bajas las detienen), hace llover brasas donde pisas y aletea ondas de fuego que se saltan. Si te le quedas a la espalda, te barre con la cola | Se consume y queda hecho huevo: hay 7 segundos para pegarle, y si lo rompes antes nace mareado. Renace con fuego celeste, tira las columnas y suma columnas de fuego y una rueda de cuatro rayos para saltar |
 | 🌊 Leviatán del Abismo | No camina: asoma el cuello, el lomo y la cola por donde quiere. Muerde donde estás, barre con la cola de ida y vuelta (se salta), dispara un chorro que deja el agua hirviendo (las columnas lo detienen), manda una ola que cruza la sala (se pasa por sus huecos o detrás de una columna) y se zambulle para cazarte con la aleta de fuera, como tiburón. Además **el templo hace agua**: bajo tus pies revientan géiseres | Rompe cuatro columnas y por ahí salen cuatro tentáculos que azotan por su cuenta. Muerde dos veces, el chorro barre la sala, brotan espinas por casillas y un remolino jala a todos hacia el centro |
 | 🐉 Dragón de Jade | Mide sesenta studs: importa por dónde lo rodeas. Zarpazos con las dos manos que sueltan un filo volando, filas de cristales que al rato truenan, un aliento que barre medio patio (te salvas bajo su barbilla o detrás de un pilar), la cola a ras del piso y luego la maza, y dos brincos encima de ti. Con su rugido caen los faroles que flotan en el cielo. **Si le pegas a una campana encendida, se corta lo que esté haciendo y queda aturdido** | Se le rompe la piel de estatua y se ilumina de violeta: su perla sale a cazarte (pégale a ella y se desploma), suelta dos dragones de luz trenzados, vuela y se deja caer sobre ti, y bate las alas con filas de plumas con huecos. Sus campanas, malditas, doblan solas |
@@ -495,21 +497,57 @@ No basta con que pegue más: el jugador también crece. Por eso `pruebas/escaler
 
 | Jefe | Nivel recomendado | Vida | Daño | Quita al robot | Dura |
 |---|---|---|---|---|---|
-| Guardián de Piedra | 5 | 1,700 | 18 | 3.0 barras | 51 s |
-| Alba, la Espada Viviente | 8 | 2,500 | 21 | 4.2 barras | 63 s |
-| Faraón Maldito | 12 | 3,400 | 26 | 5.7 barras | 71 s |
-| Autómata en Ruinas | 16 | 5,500 | 36 | 6.6 barras | 75 s |
-| Señor de la Guerra | 20 | 7,200 | 43 | 7.6 barras | 92 s |
-| Fénix de Ceniza | 25 | 9,300 | 53 | 8.7 barras | 102 s |
-| Leviatán del Abismo | 30 | 15,000 | 86 | 10.1 barras | 107 s |
-| Dragón de Jade | 36 | 25,000 | 100 | 11.7 barras | 127 s |
-| El Dios Olvidado | 45 | 34,000 | 125 | 13.6 barras | 156 s |
+| Guardián de Piedra | 5 | 1,700 | 18 | 4.1 barras | 56 s |
+| Alba, la Espada Viviente | 8 | 2,500 | 21 | 4.7 barras | 64 s |
+| Faraón Maldito | 12 | 3,400 | 26 | 5.3 barras | 74 s |
+| Autómata en Ruinas | 16 | 5,500 | 36 | 6.2 barras | 77 s |
+| Señor de la Guerra | 20 | 7,200 | 43 | 9.5 barras | 97 s |
+| Fénix de Ceniza | 25 | 9,700 | 57 | 11.1 barras | 116 s |
+| Leviatán del Abismo | 30 | 15,000 | 80 | 12.8 barras | 144 s |
+| Dragón de Jade | 36 | 25,000 | 100 | 15.7 barras | 139 s |
+| El Dios Olvidado | 45 | 35,000 | 115 | 17.7 barras | 164 s |
 
-(Promedio de 12 a 24 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.)
+(Promedio de 8 peleas con cada uno. El robot casi no esquiva y golpea sin parar: una persona recibe menos y tarda más.)
 
-**Que no sea un muro.** `escalera` compara a los jefes entre sí, pero no dice si una persona les gana. Eso lo mide `pruebas/persona.luau` con otro robot, que pelea como la gente en un celular: da vueltas alrededor del jefe, falla uno de cada cinco golpes, tarda en reaccionar, se quita de tres de cada cuatro cosas que ve venir, toma sus cinco pociones cuando va mal y tiene una sola vida por intento. Está ajustado a dos peleas reales del registro. Con el nivel que piden, a los dos primeros les gana; a los de en medio, casi siempre de lejos y pocas veces de cerca; el Leviatán, el Dragón y el Dios casi siempre le ganan a él: piden más nivel, runas, pociones o amistades (con todo al máximo, al Dios sí le gana). Sirve para probar otra vida u otro daño antes de cambiarlos: `--dato cambia=JefeAlba:2500:21`.
+**Cada quien a su ritmo.** Cada jefe tiene su propio reloj (`Tacticas.ahora`): si corre a ×1.2, todo lo suyo va 20% más rápido (lo que avisa, el golpe, el cuerpo que se mueve y su sonido). `Config.Jefe.Ritmo` dice a cuánto corre tranquilo y a cuánto enojado, y la ficha de cada uno puede traer el suyo (`jefe.ritmo`): el Guardián va despacio, porque es el primero; el Señor de la Guerra, el Dragón y el Dios, más aprisa que los demás. Entre un ataque y otro descansan poco (`Config.Jefe.Descanso`), enojados menos, y **con menos de un cuarto de su vida ya casi no paran**.
 
-**Con amigos.** Cada persona más que pelea le da al jefe 80% de vida extra si tiene el nivel que pide; a quien le falta nivel le suma en proporción (alguien de nivel 5 contra el de 25, sólo 16%), para que venir a ayudar nunca estorbe. Con `--dato gente=2` van dos (uno con su poder y otro con su arma) y el que cae regresa a los 35 segundos; se pierde sólo si no queda nadie adentro. Con el nivel que pide cada uno, dos les ganan a los ocho primeros, de cero a tres caídas entre los dos; el Dios Olvidado todavía los tumba.
+**Lejos no es un lugar seguro.** A quien lleva un rato peleando a más de 20 studs de un jefe se le marca el piso donde está parado (o adonde va corriendo) y ahí le revienta algo de ese jefe: hay que moverse o acercarse. Cada cuánto y qué tan fuerte está en su ficha (`jefe.acosa`). Con la guardia abierta te deja en paz: ese rato es tu premio. Al Señor de la Guerra, además, el látigo, la cruz y las grietas se le estiran hasta donde estés. El Leviatán, el Dragón y el Dios ya traían lo suyo (géiseres, faroles y flechas de luz). Tampoco hay esquinas donde no te alcancen: `pruebas/rincones.luau` para a alguien en cada pedazo de las nueve arenas y revisa que a todos les llegue algo.
+
+**Cada jefe mide tu nivel.** A quien llega con más nivel del que pide, el jefe le aguanta más y le pega más fuerte, como si él también hubiera subido; siempre menos que esa persona, para que subir de nivel siempre convenga (`Config.crece`). Al Guardián, que es de nivel 5:
+
+| Llegas en nivel | Te aguanta | Te pega |
+|---|---|---|
+| 5 | ×1.0 | ×1.0 |
+| 10 | ×1.3 | ×1.2 |
+| 15 | ×1.6 | ×1.5 |
+| 20 | ×1.9 | ×1.7 |
+| 25 | ×2.2 | ×2.0 |
+| 30 | ×2.6 | ×2.3 |
+| 35 | ×3.0 | ×2.6 |
+| 40 | ×3.5 | ×2.9 |
+| 50 | ×4.6 | ×3.7 |
+
+Se mide persona por persona: tu nivel no se lo pone más difícil a quien pelea a tu lado. La barra de vida del jefe enseña la que tiene contra ti, al cerrarse la puerta te avisa que «siente tu nivel», y su página en el menú → Jefes dice cuántas veces más. Paga de más lo mismo que aguanta de más (`Config.Jefe.PremioCrece`). Y si a **todos** los que están adentro les sobra nivel, los jefes que iban más tranquilos también se apuran y descansan menos (`Config.Jefe.Apura`); con uno solo de su nivel pelean a su paso de siempre, para que nadie pague por el nivel de sus amigos. Todo esto lo cuida `pruebas/medida.luau`.
+
+**Que no sea un muro.** `escalera` compara a los jefes entre sí, pero no dice si una persona les gana. Eso lo mide `pruebas/persona.luau` con otro robot, que pelea como la gente en un celular: da vueltas alrededor del jefe, falla golpes, tarda en reaccionar, se quita de una parte de lo que ve venir y tiene una sola vida por intento. Se le dice qué tan bueno es (`ritmo`, `falla`, `esquiva`, `alerta`), de dónde pelea (`estilo=lejos|cerca|mixto`), cuántas pociones lleva y qué trae. El más hábil está ajustado a las peleas del registro de una persona que juega bien: con lo que ella traía, tarda más o menos lo mismo que ella con cada jefe. Con el nivel que piden y **sin una sola poción**:
+
+| Jefe | El hábil, de lejos | Uno bueno, de lejos y de cerca |
+|---|---|---|
+| Guardián de Piedra | 4 de 4 | 7 de 8 |
+| Alba, la Espada Viviente | 4 de 4 | 5 de 8 |
+| Faraón Maldito | 2 de 4 | 5 de 8 |
+| Autómata en Ruinas | 1 de 4 | 3 de 8 (24%) |
+| Señor de la Guerra | 3 de 4 | 8 de 8 |
+| Fénix de Ceniza | 3 de 4 | 1 de 8 (36%) |
+| Leviatán del Abismo | 0 de 4 (62%) | 0 de 8 (55%) |
+| Dragón de Jade | 0 de 4 (57%) | 0 de 8 (59%) |
+| El Dios Olvidado | 0 de 4 (48%) | 0 de 8 (67%) |
+
+(Peleas ganadas; entre paréntesis, cuánta vida le quedaba al jefe cuando casi siempre pierde.)
+
+Las pociones son la salida para quien se atora: cada una devuelve 40% de la vida y caben veinte. Sirve para probar otra vida u otro daño antes de cambiarlos (`--dato cambia=JefeAlba:2500:21`) o cualquier número de `Config` (`--dato config=Jefe.Ritmo.Calma:1.2`).
+
+**Con amigos.** Cada persona más que pelea le da al jefe 80% de vida extra si tiene el nivel que pide; a quien le falta nivel le suma en proporción (alguien de nivel 5 contra el de 25, sólo 16%), para que venir a ayudar nunca estorbe. Con `--dato gente=2` van dos (uno con su poder y otro con su arma; `nuevos=5` le pone ese nivel al amigo) y el que cae regresa a los 35 segundos; se pierde sólo si no queda nadie adentro.
 
 ### Lo que sueltan
 
@@ -520,7 +558,7 @@ Siempre dan monedas y esencias. Lo demás es suerte, cada cosa con su propio sor
 | Su runa | De 4% a 20% según el jefe; sube cada vez que no sale |
 | Su poder | 10%, y sube 5% cada vez que no sale |
 | Pieza de su equipo | 30% (si te falta alguna) |
-| Reliquia normal | 70% si no salió su poder |
+| Reliquia normal | 35% si no salió su poder |
 | Objeto para la barra | 40%; seguro si no salió nada más |
 
 **Si lo vencen entre varios, cada quien tiene su propio sorteo y recibe cosas distintas.** Entre más daño hiciste, más suerte: el mejor de la ronda tiene el doble (también para que lo que salga sea de rareza más alta) y se lleva una esencia extra; quien hizo su parte justa queda en ×1 y quien hizo poco en ×0.75, nunca en cero. Quien le lleva más de 15 niveles al jefe no pasa de ×1: así los de nivel alto no les ganan los premios a los que van empezando. El menú → Jefes enseña tus porcentajes de verdad.

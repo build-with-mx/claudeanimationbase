@@ -49,6 +49,8 @@ export type Entidad = {
 	encima: number, encimaHasta: number, -- lo que ya le quitó un jefe en este mismo instante
 	peleando: number, -- último golpe dado o recibido contra otro jugador
 	pesado: boolean, -- los jefes no se aturden ni se empujan
+	nivel: (() -> number)?, -- el de un jugador…
+	jefe: string?, -- …y de qué jefe es esto (él, o algo suyo a lo que se le pega): cada quien pelea con él a su altura
 	arena: Config.Zona?, cortina: Config.Cortina?, -- los jefes sólo reciben daño de quien está dentro de su arena, pasando la cortina
 	defensa: (() -> number)?, -- runas: parte del daño que no le llega
 	abierto: number?, -- jefes: hasta cuándo se les pega más fuerte (se cansaron, se atoraron, se les abrió la armadura)
@@ -146,12 +148,12 @@ Combate.pared = pared
 function Combate.nueva(datos: {
 	nombre: string, jugador: Player?, radio: number, posicion: () -> Vector3?, elemento: () -> string?, arma: () -> string?,
 	quitarVida: (number, Entidad?, string?, string?) -> (), curar: (number) -> (), mover: ((Vector3, number) -> ())?, pesado: boolean,
-	arena: Config.Zona?, cortina: Config.Cortina?, defensa: (() -> number)?,
+	arena: Config.Zona?, cortina: Config.Cortina?, defensa: (() -> number)?, nivel: (() -> number)?, jefe: string?,
 }): Entidad
 	local e: Entidad = {
 		nombre = datos.nombre, jugador = datos.jugador, radio = datos.radio, posicion = datos.posicion,
 		elemento = datos.elemento, arma = datos.arma, quitarVida = datos.quitarVida, curar = datos.curar,
-		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa,
+		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa, nivel = datos.nivel, jefe = datos.jefe,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		brasas = {}, porCurar = 0, porCurarDesde = -100, vuelta = 0,
 		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
@@ -312,6 +314,14 @@ local function leLlega(b: Entidad, amuleto: number): number
 	return 1 - math.min(amuleto + (if b.defensa then b.defensa() else 0), Config.TopeDefensa)
 end
 
+-- A quien le lleva niveles, un jefe le pega más fuerte (`suben`) y le aguanta más: de lo que le pega, le quita menos (`leQuita`).
+local function suben(a: Entidad?, b: Entidad): number
+	return if a and a.jefe and b.nivel then Config.crece(a.jefe, b.nivel(), "dano") else 1
+end
+local function leQuita(a: Entidad?, b: Entidad, dano: number): number
+	return if a and a.nivel and b.jefe then dano / Config.crece(b.jefe, a.nivel(), "vida") else dano
+end
+
 -- El don Infernal: una parte del golpe se queda ardiendo. Lo que ya ardía no se pierde: se suma y vuelve a empezar la cuenta.
 local function dejarBrasas(a: Entidad, b: Entidad, cuanto: number, con: string)
 	local x = b.brasas[a] or { falta = 0, hasta = 0, con = con }
@@ -380,6 +390,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	local abierto = ahora < (b.abierto or 0)
 	dano *= if abierto then Config.Jefe.Abierto else 1
 	dano *= if don and b.pesado then 1 + don.jefes else 1
+	dano *= suben(a, b)
 	dano = math.max(1, math.floor(dano + 0.5))
 	if a and a.pesado and b.jugador then -- dos golpes de un jefe encimados cuentan como el más fuerte, no como la suma: un error se paga una vez
 		local antes = if ahora < b.encimaHasta then b.encima else 0
@@ -426,7 +437,7 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		de = if a and a.jugador then a.jugador.UserId else nil, rework = golpe.rework,
 	})
 	b.despierto = if (golpe.rework or 0) >= Habilidades.CAMBIA then familia else nil
-	b.quitarVida(dano, a, familia) -- al final: puede morir y desaparecer
+	b.quitarVida(leQuita(a, b, dano), a, familia) -- al final: puede morir y desaparecer
 	return dano
 end
 
@@ -739,13 +750,13 @@ local function arder(b: Entidad)
 	local function quemar(dano: number, de: Entidad?, con: string?)
 		b.golpeado = ahora
 		Combate.efecto("dano", pos, { pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = 1, familia = "Fuego", brasa = true, quien = b.jugador and b.jugador.UserId, de = de and de.jugador and de.jugador.UserId })
-		b.quitarVida(dano, de, "Fuego", con)
+		b.quitarVida(leQuita(de, b, dano), de, "Fuego", con)
 	end
 	if ahora < (b.cerrado or 0) then
 		return -- cubierto no le entra nada: las brasas esperan
 	end
 	if ahora < b.arde and Combate.puedeDanar(b.ardeDe, b) then
-		quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) + 0.5)), b.ardeDe, b.ardeCon)
+		quemar(math.max(1, math.floor(b.ardeDano * leLlega(b, 0) * suben(b.ardeDe, b) + 0.5)), b.ardeDe, b.ardeCon)
 	end
 	for de, x in table.clone(b.brasas) do
 		-- lo que falta, repartido entre los segundos que quedan: al final siempre quemó lo que tenía que quemar

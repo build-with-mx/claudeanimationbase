@@ -43,10 +43,6 @@ end
 local function llevar(m: Enemigo, a: Vector3)
 	m.pos = V(a.X, m.casa.Y, a.Z)
 end
-local function tarda(b: Entidad): number -- lo que tarda en llegarle a cada quien (igual que en Tacticas)
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
-end
 -- Quiénes pelean en su fosa.
 local function presentes(m: Enemigo): { Entidad }
 	local lista: { Entidad } = {}
@@ -106,7 +102,7 @@ local function clavar(m: Enemigo, a: Vector3, segundos: number)
 	m.entidad.cuerpo = tramo
 	m.raiz:SetAttribute("Cabeza", V(a.X, 0.4, a.Z))
 	Tacticas.abrir(m, segundos)
-	task.delay(segundos, function()
+	task.delay(segundos / m.ritmo, function()
 		if m.entidad.cuerpo == tramo then
 			levantar(m)
 		end
@@ -192,7 +188,7 @@ local function chorro(m: Enemigo, pos: Vector3, _: number, furia: boolean): (num
 		m.raiz:SetAttribute("ChorroD", V(dir.X * largo, serie, dir.Z * largo))
 		local color = tono(m)
 		local carril: Formas.Forma = { tipo = "carril", pos = base + dir * 5, dir = dir, largo = largo - 5, ancho = ANCHO, orden = "dentro" }
-		Combate.efecto("zona", base, { forma = carril, dur = APUNTA - FIJA, tono = color })
+		Tacticas.efecto(m, "zona", base, { forma = carril, dur = APUNTA - FIJA, tono = color })
 		local t, puesto = -(APUNTA - FIJA), 5
 		local tocados: { [Entidad]: boolean } = {}
 		mientras(m, function(dt)
@@ -210,7 +206,7 @@ local function chorro(m: Enemigo, pos: Vector3, _: number, furia: boolean): (num
 				local p = if b.jugador and not tocados[b] then b.posicion() else nil
 				if p and p.Y - m.casa.Y < 14 and Formas.dentro(carril, p) then
 					local frente = (plano(p) - base):Dot(dir)
-					if llega - CORRE * tarda(b) >= frente then
+					if llega - CORRE * Tacticas.tarda(m, b) >= frente then
 						tocados[b] = true
 						golpear(m, b, D.chorro, { efecto = "empujar", direccion = dir, empuja = 60 })
 					end
@@ -284,7 +280,7 @@ end
 -- desde el piso; con el impulso cae tendido.
 local BRINCA, CAZA, SOMBRA, MARCA, CAIDA, VARADO = 0.9, 3.4, 0.5, 0.6, 0.9, 2.2
 local function sale(m: Enemigo, pos: Vector3)
-	m.entidad.invulnerable = os.clock() + SOMBRA + MARCA
+	Tacticas.intocable(m, SOMBRA + MARCA)
 	anunciar(m, "salto", SOMBRA + MARCA, { mano = "Z", sigue = SOMBRA, cae = CAIDA, varado = VARADO })
 	Tacticas.seguir(m, pos, SOMBRA, function(fijo)
 		local a = enRaya(enFosa(m, fijo, ORILLA + 14))
@@ -344,7 +340,7 @@ local function zambullida(m: Enemigo, pos: Vector3, _: number, furia: boolean): 
 			for _, b in presentes(m) do
 				local q = b.posicion()
 				if q and q.Y - m.casa.Y < ALTA and t > (tocados[b] or 0.2) then
-					local visto, lugar = t - tarda(b) - 0.06, antes[1].p
+					local visto, lugar = t - Tacticas.tarda(m, b) - 0.06, antes[1].p
 					for _, x in antes do
 						if x.t <= visto then
 							lugar = x.p
@@ -376,11 +372,12 @@ local function haceAgua(m: Enemigo)
 			local lista = presentes(m)
 			local p = if #lista > 0 then lista[azar:NextInteger(1, #lista)].posicion() else nil
 			if p then
-				Tacticas.cuadroAvisado(m, enRaya(enFosa(m, p, ARENA - 6)), GEISER, HIERVE, m.info.dano * D.geiser, nil, { brota = true, color = tono(m) })
+				-- hasta el último rincón: lo demás no llega a la orilla y ahí se podía pelear de lejos sin que pasara nada
+				Tacticas.cuadroAvisado(m, enRaya(enFosa(m, p, ARENA + 6)), GEISER, HIERVE, m.info.dano * D.geiser, nil, { brota = true, color = tono(m) })
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Los tentáculos ===== (enfurecido): cada uno vive donde rompió una columna y azota a quien se le acerca.
@@ -388,7 +385,7 @@ type Tentaculo = { casa: Vector3, libre: number }
 local brazos: { Tentaculo } = {}
 local TENTACULO, TENDIDO = 30, 1.1 -- hasta dónde pega; cuánto se queda tendido
 local function azota(m: Enemigo, i: number, desde: Vector3, dir: Vector3, aviso: number, veces: number, una: any)
-	brazos[i].libre = os.clock() + aviso + TENDIDO + 0.6
+	brazos[i].libre = Tacticas.ahora(m) + aviso + TENDIDO + 0.6
 	anunciar(m, "tentaculo", aviso, { i = i, desde = desde, dir = dir, largo = TENTACULO, tendido = TENDIDO, casa = brazos[i].casa })
 	Tacticas.zonaAvisada(m, { tipo = "carril", pos = desde, dir = dir, largo = TENTACULO, ancho = 5, orden = "dentro" }, aviso, m.info.dano * veces, nil, { una = una, tono = "ABISMO" })
 end
@@ -418,7 +415,7 @@ local function sueltos(m: Enemigo)
 		if t >= CADA then
 			local cual, dir, cuanto = 0, Vector3.zero, TENTACULO + 4
 			for i, x in brazos do
-				if os.clock() > x.libre then
+				if Tacticas.ahora(m) > x.libre then
 					for _, b in presentes(m) do
 						local p = b.posicion()
 						local d = if p then plano(p) - x.casa else nil
@@ -434,7 +431,7 @@ local function sueltos(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Azote ===== (enfurecido): los cuatro se hunden, salen en cruz alrededor de quien esté más lejos y pegan uno tras otro hacia el
@@ -494,9 +491,9 @@ local function remolino(m: Enemigo): (number, number)
 	anunciar(m, "remolino", JUNTA, { centro = c, radio = JALA_A, fondo = FONDO, traga = TRAGA, clavada = TRAGO })
 	irA(m, c + fuera * 24, JUNTA)
 	m.mira = -fuera
-	Combate.efecto("zona", c, { forma = { tipo = "corona", pos = c, r0 = FONDO + 4, r1 = JALA_A, orden = "fuera" }, dur = JUNTA, tono = "ABISMO" })
+	Tacticas.efecto(m, "zona", c, { forma = { tipo = "corona", pos = c, r0 = FONDO + 4, r1 = JALA_A, orden = "fuera" }, dur = JUNTA, tono = "ABISMO" })
 	luego(m, JUNTA, function()
-		Combate.efecto("corriente", c, { pos = c, radio = JALA_A, vel = JALA, gira = 5, dura = TRAGA, raiz = m.raiz })
+		Combate.efecto("corriente", c, { pos = c, radio = JALA_A, vel = JALA, gira = 5, dura = TRAGA / m.ritmo, raiz = m.raiz })
 		Tacticas.charco(m, { tipo = "cuadro", pos = c, medio = FONDO, alto = 4.6 }, TRAGA, m.info.dano * D.fondo, "ABISMO")
 	end)
 	luego(m, JUNTA + TRAGA - AVISA, function()
@@ -551,7 +548,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m: Enemigo, ahora: number)
 		levantar(m)
 		m.raiz:SetAttribute("Hundido", nil)
-		m.entidad.invulnerable = ahora + CAMBIA
+		Tacticas.intocable(m, CAMBIA)
 		m.ocupado = ahora + CAMBIA + 0.3
 		brazos = {}
 		for i, p in casas(m) do

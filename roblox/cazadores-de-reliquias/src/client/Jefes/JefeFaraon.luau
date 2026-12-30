@@ -474,7 +474,7 @@ acciones.gancho = {
 			sonar("golpazo", p, 1.1, 0.8)
 			Dibujo.sacudir(0.6, p)
 			for i = 1, 5 do -- lo recoge raspando el piso
-				task.delay(0.05 + i * 0.04, function()
+				Dibujo.espera(0.05 + i * 0.04, function()
 					local q = enPiso(j.centro.Position + d * (lejos - (lejos - 15) * i / 5))
 					Pixel.cubos(q, 4, Pixel.ARENA, 14, 0.55, 0.5, { hacia = -d + V(0, 0.8, 0), abre = 0.5, material = Enum.Material.SmoothPlastic })
 					Pixel.cubos(q, 2, Pixel.VENENO, 10, 0.4, 0.4)
@@ -578,7 +578,7 @@ acciones.plaga = {
 			end
 			for i = 0, olas - 1 do
 				-- salen un poco antes para caer justo cuando pega su casilla
-				task.delay(math.max(0, 1 + i * ola - 0.35), function()
+				Dibujo.espera(math.max(0, 1 + i * ola - 0.35), function()
 					if j.muerto or not j.modelo.Parent then
 						return
 					end
@@ -590,7 +590,7 @@ acciones.plaga = {
 							Pixel.cubos(q + V(0, 16.5, 0), 2, HONDA, 44, 0.45, 0.4, { hacia = V(0, -1, 0), abre = 0.08, cae = 30 })
 						end
 					end)
-					task.delay(0.33, function() -- las casillas revientan en verde
+					Dibujo.espera(0.33, function() -- las casillas revientan en verde
 						local cuenta = 0
 						casillas(d, i % 2, function(q: Vector3)
 							cuenta += 1
@@ -606,7 +606,7 @@ acciones.plaga = {
 							end
 						end)
 					end)
-					task.delay(0.3, function()
+					Dibujo.espera(0.3, function()
 						sonar("chillido", p, 1.5, 0.5)
 						sonar("golpe", p, 0.7, 0.8)
 						Dibujo.sacudir(0.35, p)
@@ -673,7 +673,7 @@ local function tronar(j: Jefe, g: Gesto)
 	end
 	for i, p in puntos do
 		if typeof(p) == "Vector3" and i <= 12 then
-			task.delay(tonumber(esperas[i]) or 0, function()
+			Dibujo.espera(tonumber(esperas[i]) or 0, function()
 				if not j.modelo.Parent then
 					return
 				end
@@ -779,7 +779,7 @@ acciones.juicio = {
 			local rayo: Pixel.Rayo = e.rayo or Pixel.rayo(1.3, 4.6, Pixel.VENENO, 3)
 			if not e.rayo then
 				e.rayo = rayo
-				task.delay(barrido + 0.6, function() -- por si lo quitan del mundo a media acción
+				Dibujo.espera(barrido + 0.6, function() -- por si lo quitan del mundo a media acción
 					if e.rayo == rayo then
 						quitarRayo(e)
 					end
@@ -799,7 +799,7 @@ acciones.juicio = {
 			end, 10, 26, Pixel.VENENO, 0.5, 0.85)
 			sonar("succion", boca(j), 0.8, 1.2)
 			for i = 0, 2 do -- la boca traga almas
-				task.delay(i * 0.28, function()
+				Dibujo.espera(i * 0.28, function()
 					if not j.muerto and j.modelo.Parent then
 						Vfx.junta(boca(j), 8 * j.k + 3, 5, if i % 2 == 0 then LLAMA else PALIDO, 0.28)
 						Vfx.motas("FxCalavera", CFrame.new(boca(j)), { n = 2, color = LLAMA, color2 = PALIDO, area = V(9, 6, 9), tam = { 2.6, 1.6, 0 }, vida = { 0.3, 0.4 }, vel = { 0 }, alfa = { 1, 0.2, 0 }, brillo = 2.4, suma = 0.9 })
@@ -919,7 +919,7 @@ acciones.cerco = {
 			local dura = (tonumber(g.d.quieto) or 0.8) + (tonumber(g.d.cierra) or 1.5) - 0.1
 			e.lazos = lazos
 			e.lazosHasta = j.reloj + dura
-			task.delay(dura + 0.4, function() -- por si lo quitan del mundo a media acción
+			Dibujo.espera(dura + 0.4, function() -- por si lo quitan del mundo a media acción
 				for _, p in lazos do
 					p:Destroy()
 				end
@@ -1198,7 +1198,7 @@ acciones.muerte = {
 				e.arena.Rate = 40
 			end
 			for i, l in ULTIMOS do
-				task.delay(2.7 + l, function()
+				Dibujo.espera(2.7 + l, function()
 					if not j.modelo.Parent then
 						return
 					end
@@ -1211,7 +1211,7 @@ acciones.muerte = {
 			end
 			if j.fase == 2 then -- los vasos se quiebran uno por uno
 				for i = 1, 4 do
-					task.delay(0.75 + i * 0.36, function()
+					Dibujo.espera(0.75 + i * 0.36, function()
 						if not j.modelo.Parent then
 							return
 						end
@@ -1308,7 +1308,7 @@ local function final(j: Jefe, _: string)
 	Vfx.motas("FxArena", Vfx.hacia(base + ARRIBA * 9, viento + ARRIBA * 0.2), { cada = 12, dura = DURA, color = ARENA, area = V(9, 14, 9), tam = { 4, 8, 10 }, vida = { 0.8, 1.3 }, vel = { 8, 18 }, abre = 16, alfa = { 0.2, 0.4, 1 }, giro = { 0, 360 }, brillo = 1.2, suma = 0.12 })
 	Vfx.espiral(base, 9, 3, 20, 2, 6, C3("#C48C3C"), ORO, 0.6, { entra = 0.5, queda = DURA - 1, suma = 0.15 })
 	for i = 0, 2 do
-		task.delay(0.3 + i * 0.5, function()
+		Dibujo.espera(0.3 + i * 0.5, function()
 			local de = base + ARRIBA * (14 - i * 4)
 			Vfx.cinta("FxCintaArena", { de, de + viento * 9 + ARRIBA * 2, de + viento * 22 + ARRIBA * 5 }, 6, ARENA, 0.8, { entra = 0.5, brillo = 1.3, suma = 0.2, color2 = ORO })
 			almas(de, 1, 3, 8)
@@ -1350,16 +1350,16 @@ local function final(j: Jefe, _: string)
 		for _, p in corazon do
 			Dibujo.animar(p, 0.8, { Transparency = 1 })
 		end
-		task.delay(0.9, function()
+		Dibujo.espera(0.9, function()
 			j.modelo:Destroy()
 		end)
 		return false
 	end)
-	task.delay(DURA, function()
+	Dibujo.espera(DURA, function()
 		Pixel.cuadros(base, 30, Pixel.ARENA, 0.9)
 		sonar("golpe", base, 0.6, 1)
 	end)
-	task.delay(0.7, function()
+	Dibujo.espera(0.7, function()
 		Dibujo.sonido("victoria", nil, 0.9)
 	end)
 end

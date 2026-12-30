@@ -100,7 +100,7 @@ function Datos.nueva(): Partida
 		reworks[familia] = { 0, 0, 0, 0 }
 	end
 	return {
-		version = 8, nivel = 1, exp = 0, puntos = 0,
+		version = 9, nivel = 1, exp = 0, puntos = 0,
 		atributos = Datos.sinPuntos(),
 		monedas = 0, compradas = 0, compras = {}, reinicios = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, secos = Config.PrimerCofre, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
@@ -184,6 +184,9 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	-- Quien ya jugaba cuando todos los cofres traían reliquia empieza desde cero; quien apenas lleva la espada y su primer poder conserva el
 	-- primer cofre seguro.
 	p.secos = entero(crudo.secos, if lleva > 2 then 0 else Config.PrimerCofre, 0, 100)
+	if entero(crudo.version, 1, 1, 1e6) < 9 then -- hasta la versión 8 cada cofre vacío sumaba 5%, y con 18 ya era seguro: lo que llevaba juntado vale lo mismo
+		p.secos = if p.secos >= 18 then Config.PrimerCofre else p.secos * 5
+	end
 	for _, familia in Config.OrdenPases do
 		p.finales[familia] = if tabla("finales")[familia] == true then true else nil
 	end

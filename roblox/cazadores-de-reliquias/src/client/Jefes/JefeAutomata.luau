@@ -794,7 +794,7 @@ acciones.puno = {
 				return
 			end
 			for i = 0, math.floor(((g.d.clavado or 1.6) - 0.35) / 0.3) do
-				task.delay(i * 0.3, function()
+				Dibujo.espera(i * 0.3, function()
 					if j.gesto == g and j.modelo.Parent then
 						local q = V(b.X, j.suelo.Position.Y + 1.2, b.Z) + azar:NextUnitVector() * 1.6 * j.k
 						Vfx.chispas(q, ARRIBA, 5, 32, 70, C_CLARO, C_AMBAR)
@@ -822,21 +822,21 @@ acciones.puno = {
 table.insert(acciones.puno.marcas :: { Marca }, { t = 0.46, haz = function(j: Jefe, g: Gesto)
 	local clavado: number, recoge: number = g.d.clavado or 1.6, g.d.recoge or 0.45
 	local b = g.punto
-	task.delay(math.max(clavado - 0.46, 0), function()
+	Dibujo.espera(math.max(clavado - 0.46, 0), function()
 		if j.gesto == g and b and j.modelo.Parent then
 			sonar("cadenas", b, 1.1, 0.9)
 			sonar("raspar", b, 0.8, 0.8)
 			local mano = lugar(j, "PistonD", LOMO)
 			for i = 1, 4 do
 				local q = b:Lerp(V(mano.X, b.Y, mano.Z), i / 5)
-				task.delay(recoge * i / 5, function()
+				Dibujo.espera(recoge * i / 5, function()
 					if j.gesto == g then
 						chispas(q + V(0, 0.4, 0), 3, 9)
 						Pixel.polvo(q, 2, 2.4, 6, POLVO)
 					end
 				end)
 			end
-			task.delay(recoge, function()
+			Dibujo.espera(recoge, function()
 				if j.gesto == g then
 					clonc(j, "PistonD", VASTAGO, 0.8)
 					Marioneta.empujar(j, "antenas", 90)
@@ -899,7 +899,7 @@ acciones.engranes = {
 				table.insert(ruedas, r)
 			end
 			sonar("raspar", centro, 0.6, 0.8)
-			task.delay(BROTAN, function() -- cada uno deja su corte al rojo en el piso
+			Dibujo.espera(BROTAN, function() -- cada uno deja su corte al rojo en el piso
 				if j.gesto == g and j.modelo.Parent then
 					for _, r in ruedas do
 						alRojo(centro + r.d * sale + V(0, 0.5, 0), centro + r.d * (sale + r.largo) + V(0, 0.5, 0), 2.2, r.largo / vel, 0.9)
@@ -1039,7 +1039,7 @@ acciones.vapor = {
 }
 table.insert(acciones.vapor.marcas :: { Marca }, { t = 0.05, haz = function(j: Jefe, g: Gesto)
 	local sopla: number = g.d.sopla or 1.3
-	task.delay(sopla, function()
+	Dibujo.espera(sopla, function()
 		if j.gesto == g and j.modelo.Parent then
 			resoplar(j, 4, 4)
 			sonar("soplo", lugar(j, "Torso", CHIMENEAS[1]), 0.8, 0.5)
@@ -1122,7 +1122,7 @@ acciones.ojo = {
 table.insert(acciones.ojo.marcas :: { Marca }, { t = 0.01, haz = function(j: Jefe, g: Gesto)
 	local e: Suyo = j.propio
 	local misRayos = e.rayos
-	task.delay((g.d.dura or 1.4) - 0.01, function()
+	Dibujo.espera((g.d.dura or 1.4) - 0.01, function()
 		if e.rayos == misRayos then
 			for _, r in misRayos do
 				r.quitar()
@@ -1281,7 +1281,7 @@ acciones.garrazo = {
 }
 for _, cuando in { 0.45, 0.78 } do -- los dos jalones para desatorarla
 	table.insert(acciones.garrazo.marcas :: { Marca }, { t = 0.41 + cuando * 0.01, haz = function(j: Jefe, g: Gesto)
-		task.delay((g.d.atorada or 1.8) * cuando - 0.42, function()
+		Dibujo.espera((g.d.atorada or 1.8) * cuando - 0.42, function()
 			if j.gesto == g and j.modelo.Parent then
 				local q = lugar(j, "GarraPalma", PALMA)
 				sonar("raspar", q, 0.7, 0.7)
@@ -1333,7 +1333,7 @@ acciones.descarga = {
 		end },
 		{ t = -0.78, haz = function(j: Jefe, g: Gesto)
 			for i = 0, 6 do -- carga: arcos entre los dedos, cada vez más largos
-				task.delay(i * 0.11, function()
+				Dibujo.espera(i * 0.11, function()
 					if j.gesto == g and j.modelo.Parent then
 						local p = lugar(j, "GarraPalma", PALMA)
 						arco(p, p + azar:NextUnitVector() * (3 + i * 0.6) * j.k, 1.1, 0.12)
@@ -1367,7 +1367,7 @@ acciones.descarga = {
 			chatarra(fin - V(0, 1.5, 0), 3, 4, 0.8)
 			Marioneta.empujar(j, "antenas", 150)
 			local mios = e.rayos
-			task.delay(0.32, function()
+			Dibujo.espera(0.32, function()
 				if e.rayos == mios then
 					for _, r in mios do
 						r.quitar()
@@ -1544,7 +1544,7 @@ acciones.fase = {
 			for i = 1, 6 do
 				local a = i / 6 * math.pi * 2
 				local cae = V(hombro.X + cos(a) * 13, piso.Y + 0.5, hombro.Z + sin(a) * 13)
-				task.delay(i * 0.05, function()
+				Dibujo.espera(i * 0.05, function()
 					arco(hombro, cae, 3.6, 0.32)
 					Vfx.chispas(cae, ARRIBA, 4, 30, 60, C_BLANCO, C_CELESTE)
 				end)
@@ -1653,7 +1653,7 @@ table.insert(acciones.muerte.marcas :: { Marca }, { t = -2.45, haz = function(j:
 	local piso = j.suelo.Position
 	Cine.oscurecer(lugar(j, "Torso", HORNO), C_OSCURECE, 3)
 	Vfx.piso("FxSelloEngrane", piso, 16, 16, 1.2, C_AMBAR, { entra = 0.3, gira = 1.5, brillo = 1.6, alfa = { 0.3, 0.2, 0.6 } })
-	task.delay(1.1, function()
+	Dibujo.espera(1.1, function()
 		if j.gesto == g and j.modelo.Parent then
 			Vfx.piso("FxSelloEngrane", piso, 16, 17, 1.35, C_CLARO, { entra = 0.1, gira = 7, brillo = 2, alfa = { 0.6, 0.2, 0.1, 1 } })
 		end
@@ -1761,7 +1761,7 @@ local function final(j: Jefe, _: string)
 			Vfx.vaho(p + V(0, 6, 0), 9, 6, 1.8, VAHO_GRIS, VAHO, 0.25, 1.1)
 			Vfx.piso("FxSelloEngrane", p, 14, 11, 2.4, C_APAGADO:Lerp(C_AMBAR, 0.5), { entra = 0.3, gira = 0.3, brillo = 1.3, alfa = { 0.2, 0.3, 1 } })
 			sonar("derrumbe", p, 0.8, 1)
-			task.delay(0.5, function()
+			Dibujo.espera(0.5, function()
 				Dibujo.sonido("victoria", nil, 0.9)
 			end)
 		end

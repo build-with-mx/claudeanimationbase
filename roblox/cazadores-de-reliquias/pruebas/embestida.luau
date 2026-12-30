@@ -141,6 +141,40 @@ revisar("Mientras se lanza, su cuerpo no choca", raiz(a):FindFirstChild("Impulso
 M.avanzar(0.6)
 local va = plano(raiz(a).Position - de).Magnitude
 revisar("Pasa de largo a quien está en medio y llega a donde dice", va > 27 and va < 42 and raiz(a):FindFirstChild("Impulso") == nil and chocan(a) == 3, `{va} studs`)
+-- pegar a media esquiva no la corta: el paso que da el golpe hacia el rival te regresaba a donde iba a caer el ataque
+do
+	local muneco, hacia = nil, nil
+	for _, m in M.workspace.Practica:GetChildren() do
+		if not muneco and m:IsA("BasePart") then
+			for k = 0, 7 do -- que haya por dónde quitarse
+				local d = v3(math.cos(k * math.pi / 4), 0, math.sin(k * math.pi / 4))
+				local lejos = m.Position + d * 36
+				if not hacia and Config.dentro(Config.Pueblo, lejos) and not rayo(m.Position + d * 3 + v3(0, 1, 0), d * 34) then muneco, hacia = m, d end
+			end
+		end
+	end
+	local golpes = contarUsos()
+	local function seQuita(pega)
+		local p = muneco.Position + hacia * (muneco.Size.X / 2 + 6)
+		teletransportar(a, p.X, p.Z) M.avanzar(1.5)
+		mirar(a, muneco.Position) M.avanzar(0.4)
+		atacar(a, 1) M.avanzar(0.5) -- viene pegándole: ése es su blanco, aunque se dé la vuelta
+		local sale = raiz(a).Position
+		hum(a).MoveDirection = hacia
+		M.pulsar(a, "Esquivar")
+		M.avanzar(0.05)
+		local antes = golpes(a)
+		if pega then atacar(a, 1) end
+		hum(a).MoveDirection = v3(0, 0, 0)
+		M.avanzar(0.5)
+		return (raiz(a).Position - sale):Dot(hacia), golpes(a) - antes
+	end
+	atacar(a, 1, "arma") -- que ya la traiga en la mano
+	local sola = seQuita(false)
+	local pegando, dio = seQuita(true)
+	revisar("(a media esquiva sí salió el golpe)", dio == 1, dio)
+	revisar("Pegar a media esquiva no te regresa hacia el rival", sola > 12 and pegando > sola * 0.85, `sin pegar te quitas {sola} studs; pegando, {pegando}`)
+end
 -- con la puerta de un jefe cerrada nadie se escapa embistiendo
 preparar(a, 50, { "Espada|4" }, 50, 0)
 local Cortinas = M.modulo("ServerScriptService/Juego/Cortinas")

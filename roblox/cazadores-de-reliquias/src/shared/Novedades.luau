@@ -23,6 +23,11 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Alfa", titulo = "Los que viven en la nieve", texto = "Lobos de cristal con su alfa y guerreros escarchados. Dan mucha más experiencia que los de las ruinas." },
 		{ icono = "Cofre", titulo = "Tres cofres nuevos", texto = "Dos raros y uno infernal esperan en el hielo. ¿Los encuentras?" },
 	},
+	{ -- jefes y cofres más difíciles
+		{ icono = "JefePiedra", titulo = "Los jefes despertaron de malas", texto = "Atacan más seguido, encadenan golpes al enojarse y ya no dejan en paz a quien les pelea de lejos." },
+		{ icono = "Nivel", titulo = "Ahora miden tu nivel", texto = "Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte. También te paga más." },
+		{ icono = "Cofre", titulo = "Cofres más difíciles", texto = "Las reliquias salen mucho menos y cada cofre tarda más en llenarse otra vez. Lo raro ahora sí es raro." },
+	},
 }
 
 return Novedades

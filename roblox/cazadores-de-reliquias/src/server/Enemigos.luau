@@ -32,6 +32,7 @@ local AIRE = 1.2 -- cuánto espacio se dejan entre ellos, contra lo que miden
 local SUBE = 18 -- studs por segundo que sube o baja al pisar una loma: un escalón de 2, en un décimo de segundo
 local TREPADO = 6.5 -- a quien está parado más arriba que esto ya no lo alcanzan con las manos…
 local TECHO = 14.5 -- …y un jefe, con nada
+local NOTA = 1.25 -- desde cuánto más le aguanta a alguien por su nivel se lo dice al entrar
 local carpeta = Instance.new("Folder")
 carpeta.Name = "Enemigos"
 carpeta.Parent = workspace
@@ -45,9 +46,12 @@ end
 
 -- Lo que se lleva cada quien que peleó: monedas y experiencia (para él y para las reliquias que usó).
 local function pagar(m: Enemigo, j: Player, usos: { [string]: number })
-	Jugadores.ganarMonedas(j, m.info.monedas)
-	Jugadores.darExp(j, m.info.exp)
-	Jugadores.expVictoria(j, m.info.exp * Config.Reliquia.ExpPorVictoria, usos)
+	local e = Jugadores.estado(j)
+	local nivel = if e and Config.Jefe.PremioCrece then e.partida.nivel else 1
+	local exp = math.floor(m.info.exp * Config.crece(m.tipo, nivel, "exp") + 0.5)
+	Jugadores.ganarMonedas(j, m.info.monedas * Config.crece(m.tipo, nivel, "monedas"))
+	Jugadores.darExp(j, exp)
+	Jugadores.expVictoria(j, exp * Config.Reliquia.ExpPorVictoria, usos)
 end
 
 type Peleador = { jugador: Player, usos: { [string]: number }, dano: number, sobrado: boolean }
@@ -193,7 +197,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	raiz:SetAttribute("VidaMax", info.vida)
 	local m: Enemigo = nil :: any -- se llena abajo
 	local entidad = Combate.nueva({
-		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil, arena = if info.jefe then info.jefe.zona else nil, cortina = if info.jefe then info.jefe.cortina else nil,
+		nombre = tipo, jugador = nil, radio = info.radio, pesado = info.jefe ~= nil, jefe = if info.jefe then tipo else nil, arena = if info.jefe then info.jefe.zona else nil, cortina = if info.jefe then info.jefe.cortina else nil,
 		posicion = function()
 			return if m.vivo then m.pos + Vector3.new(0, 3, 0) else nil
 		end,
@@ -231,7 +235,7 @@ function crear(tipo: string, casa: Vector3): Enemigo
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = if info.jefe then info.jefe.mira else Vector3.new(0, 0, 1), -- un jefe espera viendo hacia su entrada
 		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0, persigue = 0, callado = 0,
 		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargaVel = 58, cargaAncho = 16, cargados = {}, vistos = {}, vacio = 0, recupera = false,
-		fase = 1, pelea = 0, altos = {},
+		fase = 1, pelea = 0, altos = {}, ritmo = 1, base = 0, desde = 0, sobra = 0, acoso = 0, huellas = {},
 	} :: Enemigo
 	raiz.CFrame = CFrame.lookAlong(casa + Vector3.new(0, info.altura / 2, 0), m.mira)
 	raiz.Parent = carpeta
@@ -245,19 +249,26 @@ end
 local function ataqueJefe(m: Enemigo, pos: Vector3, ahora: number)
 	local plan = Jefes[m.tipo]
 	local furia = m.fase == 2 or m.vida < m.vidaMax * 0.5
-	if furia and m.fase == 1 and plan.cambio then
+	local cambia = furia and m.fase == 1 and plan.cambio ~= nil
+	local ritmo = (m.info.jefe and m.info.jefe.ritmo) or Config.Jefe.Ritmo
+	local apura = Config.Jefe.Apura
+	m.sobra = Tacticas.sobran(m)
+	local suyo, vivo = if furia then ritmo.Furia else ritmo.Calma, if furia then apura.Furia else apura.Calma
+	Tacticas.acelera(m, if cambia then 1 else suyo + math.max(0, vivo - suyo) * m.sobra) -- transformarse lo hace con calma
+	if cambia and plan.cambio then
 		m.fase, m.turno = 2, 0
 		plan.cambio(m, ahora)
 		acomodar(m.tipo, false)
 	else
 		local ataques = if furia then plan.furia else plan.calma
 		m.turno = m.turno % #ataques + 1
-		if m.turno == 1 and plan.acercarse and plano(pos - m.pos).Magnitude > 30 then
-			m.turno = plan.acercarse
+		local llega = if furia then plan.acercarseFuria or plan.acercarse else plan.acercarse
+		if m.turno == 1 and llega and plano(pos - m.pos).Magnitude > 30 then
+			m.turno = llega
 		end
 		ataques[m.turno](m, pos, ahora, furia)
 	end
-	m.listo = m.ocupado + (if furia then 0.5 else 1.1)
+	m.listo = m.ocupado + Tacticas.descanso(m, furia)
 end
 
 -- Cuánto lleva alguien parado a más de `alto` sobre el piso del enemigo. De un salto no cuenta, pero brincar allá arriba no borra la cuenta.
@@ -305,6 +316,8 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 				local e = Jugadores.estado(j)
 				if jefe and e and e.partida.nivel < jefe.nivel then
 					Jugadores.aviso(j, `{m.info.nombre} es muy fuerte: se recomienda nivel {jefe.nivel}`, "mal")
+				elseif e and Config.crece(m.tipo, e.partida.nivel, "vida") >= NOTA then
+					Jugadores.aviso(j, `{m.info.nombre} siente tu nivel: contra ti pelea más fuerte`, "mal")
 				end
 			end
 		end
@@ -349,6 +362,7 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 		m.vistos, m.entidad.usos, m.turno, m.carga, m.ocupado, m.despierta = {}, {}, 0, nil, 0, nil
 		m.fase = 1
 		m.pelea += 1 -- lo que dejó a medias ya no pega
+		Tacticas.acelera(m, 1)
 		m.raiz:SetAttribute("Fase", 1)
 		m.raiz:SetAttribute("Despierto", nil)
 		acomodar(m.tipo, true)
@@ -529,18 +543,20 @@ local function rodear(m: Enemigo, pos: Vector3): Vector3
 	return Vector3.new(mio.Z, 0, -mio.X).Unit * math.clamp(giro * 1.6, -1, 1)
 end
 
-local function pensar(m: Enemigo, dt: number, ahora: number)
+local function pensar(m: Enemigo, paso: number, hora: number)
 	local jefe = m.info.jefe
 	if jefe then
-		vigilarArena(m, dt, ahora)
+		vigilarArena(m, paso, Tacticas.ahora(m))
+		Tacticas.acosa(m, paso)
 	end
-	if ahora < m.empujeHasta then
-		andar(m, if m.empuje.Magnitude > 0.1 then m.empuje.Unit else m.mira, m.empuje.Magnitude * dt)
+	if hora < m.empujeHasta then
+		andar(m, if m.empuje.Magnitude > 0.1 then m.empuje.Unit else m.mira, m.empuje.Magnitude * paso)
 	end
-	if ahora < m.entidad.aturdido then
+	if hora < m.entidad.aturdido then
 		return
 	end
-	local rapidez = m.info.velocidad * (if ahora < m.entidad.lento then 0.5 else 1) * (if jefe and m.fase == 2 then jefe.prisa or 1 else 1)
+	local ahora, dt = if jefe then Tacticas.ahora(m) else hora, paso * m.ritmo -- de aquí en adelante, en su reloj
+	local rapidez = m.info.velocidad * (if hora < m.entidad.lento then 0.5 else 1) * (if jefe and m.fase == 2 then jefe.prisa or 1 else 1)
 
 	-- embestida en curso
 	local carga = m.carga

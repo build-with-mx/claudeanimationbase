@@ -123,7 +123,7 @@ cambioMision()
 local function comoPeleo(): string
 	local dura, sacados, esquivas, bebidas = Consejero.pelea()
 	local arma, poder = Consejero.ataques()
-	return `{math.floor(dura)} s de pelea, {arma} con {Interfaz.txt("Arma")} y {poder} con {Interfaz.txt("Poder")}, {sacados} fuertes, {esquivas} esquivas, {bebidas} pociones`
+	return `{math.floor(dura)} s de pelea, {arma} con {Interfaz.txt("Arma")} y {poder} con {Interfaz.txt("Poder")}, {sacados} fuertes, {esquivas} esquivas, {bebidas} pociones, {string.format("%.1f", Consejero.perdiste())} barras`
 end
 for _, jefe in Config.OrdenJefes do
 	local antes = Interfaz.num("Vencido" .. jefe)
@@ -399,6 +399,10 @@ local function alLado(pos: Vector3, dir: Vector3, alcance: number): boolean
 end
 -- Un arma que se queda corta por poco da un paso hacia el rival.
 local function acercarse(pos: Vector3, dir: Vector3, alcance: number)
+	local e = recargas.Esquivar
+	if e and os.clock() - (e.fin - e.total) < Config.Esquivar.Duracion then
+		return -- a media esquiva no: ese paso la cortaba y te regresaba a donde iba a caer el golpe
+	end
 	local falta = math.huge
 	for _, x in rivales() do
 		local hacia, d = rumbo(pos, x)
@@ -1551,7 +1555,12 @@ end)
 local LEJOS = { Min = yo.CameraMinZoomDistance, Max = yo.CameraMaxZoomDistance }
 local function alAparecer(c: Model)
 	local h = c:WaitForChild("Humanoid") :: Humanoid
+	local tenia = 0
 	local function vida()
+		if h.Health < tenia and h.MaxHealth > 0 then
+			Consejero.duele((tenia - math.max(0, h.Health)) / h.MaxHealth)
+		end
+		tenia = h.Health
 		Interfaz.vida(h.Health, h.MaxHealth)
 	end
 	h.HealthChanged:Connect(vida)

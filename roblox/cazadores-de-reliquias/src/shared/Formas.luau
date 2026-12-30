@@ -19,6 +19,7 @@ export type Forma = {
 	paso: number?, -- lado de los cuadritos; sin decirlo, 2 (4 si es enorme; en el tablero, media casilla)
 	orden: string?, -- cómo se va encendiendo: dentro (de `pos` hacia fuera), fuera, derecha (empieza por su derecha) o izquierda
 	alto: number?, -- hasta qué altura pega (14: ni saltando te salvas)
+	junta: boolean?, -- se enciende de un jalón y no por tiempos: menos piezas, para lo que va en muchos pedazos
 }
 
 local function frente(f: Forma): (number, number)
@@ -169,7 +170,7 @@ function Formas.renglones(f: Forma, grupos: number): { Renglon }
 		local fila = {}
 		for ix = x0 - 1, x1 + 1 do
 			local si, a, d = celda(f, ix, iz, p, fx, fz)
-			fila[ix - x0 + 2] = if si then math.min(grupos, 1 + math.floor(cuando(f, a, d) * grupos)) * 2 else 0
+			fila[ix - x0 + 2] = if not si then 0 elseif f.junta then 2 else math.min(grupos, 1 + math.floor(cuando(f, a, d) * grupos)) * 2
 		end
 		claves[iz - z0 + 2] = fila
 	end
@@ -180,11 +181,12 @@ function Formas.renglones(f: Forma, grupos: number): { Renglon }
 	end
 	-- las casillas de un tablero se leen solas; y una tira angosta de cuadritos grandes sería toda orilla
 	local contorno = f.tipo ~= "tablero" and not (p >= 4 and f.tipo ~= "abanico" and f.tipo ~= "corona" and ((f.ancho or 99) < p * 4 or f.huecos ~= nil))
+	local toda = f.tipo == "carril" and (f.ancho or 99) <= p * 2 -- y una de dos cuadritos no tiene en medio: toda es orilla
 	local orillas: { { boolean } } = {}
 	for q = 1, alto do
 		local fila = {}
 		for c = 1, ancho do
-			fila[c] = contorno and llena(c, q) and not (llena(c - 1, q) and llena(c + 1, q) and llena(c, q - 1) and llena(c, q + 1))
+			fila[c] = contorno and llena(c, q) and (toda or not (llena(c - 1, q) and llena(c + 1, q) and llena(c, q - 1) and llena(c, q + 1)))
 		end
 		orillas[q] = fila
 	end

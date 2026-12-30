@@ -12,7 +12,7 @@ local anunciar, luego, plano, zonaAvisada, haciaJugador = Tacticas.anunciar, Tac
 -- Dónde dejó picos en esta pelea (se estrella con ellos mientras sigan en pie). Sólo hay un Señor de la Guerra a la vez:
 -- cuando llega otro, o la pelea vuelve a empezar, lo anterior se olvida.
 type Pico = { pos: Vector3, hasta: number }
-type Suyo = { de: Enemigo?, pelea: number, picos: { Pico } }
+type Suyo = { de: Enemigo?, pelea: number, picos: { Pico }, corrio: boolean? }
 local suyo: Suyo = { de = nil, pelea = 0, picos = {} }
 local function de(m: Enemigo): Suyo
 	if suyo.de ~= m or suyo.pelea ~= m.pelea then
@@ -47,55 +47,69 @@ local function encara(m: Enemigo, pos: Vector3): Vector3
 	return dir
 end
 
--- En calma descansa esto entre un ataque y el siguiente (el reloj común le daría 1.1 s: para un titán que no suelta, de más).
-local RESPIRO = 0.55
+-- Quedarse lejos no te salva: el látigo, la cruz y las grietas se alargan hasta donde estás (con un tope).
+local function alcanza(m: Enemigo, pos: Vector3, corto: number, tope: number): number
+	return math.clamp(plano(pos - m.pos).Magnitude + 5, corto, tope)
+end
+
+-- En calma descansa esto entre un ataque y el siguiente (un poco menos que los demás: es un titán que no suelta).
+local RESPIRO = 0.45
 local function enCalma(ataque: (Enemigo, Vector3, number, boolean) -> ()): (Enemigo, Vector3, number, boolean) -> ()
 	return function(m, pos, ahora, furia)
 		ataque(m, pos, ahora, furia)
 		luego(m, m.ocupado - ahora, function()
-			m.listo = math.min(m.listo, math.max(m.ocupado, os.clock()) + RESPIRO)
+			m.listo = math.min(m.listo, math.max(m.ocupado, Tacticas.ahora(m)) + RESPIRO)
 		end)
 	end
 end
 
--- ===== Pisotón de grietas ===== : el cuadro pega al pisar y cinco grietas revientan de dentro hacia fuera, por tramos.
-local PISA, TRAMO = 0.7, 8
+-- ===== Pisotón de grietas ===== : el cuadro pega al pisar y cinco grietas revientan de dentro hacia fuera, por tramos. Luego el
+-- piso truena otra vez, por los huecos que dejaron: hay que volver a donde ya reventó. A quien le dio la primera, la segunda no le hace nada.
+local PISA, TRAMO, ECO = 0.7, 8, 0.7
+local CALLA = 0.15 -- lo que espera el eco para pintarse: que las grietas no se encimen con sus huecos
 local function pisoton(m: Enemigo, pos: Vector3, ahora: number)
 	local dir = encara(m, pos)
 	local centro = plano(m.pos)
 	local una = {}
-	anunciar(m, "pisoton", PISA)
-	zonaAvisada(m, { tipo = "cuadro", pos = centro, medio = 10 }, PISA, m.info.dano * 1.4, "empujar", { una = una })
+	local tramos = math.ceil(alcanza(m, pos, 4 * TRAMO, 7 * TRAMO) / TRAMO) - 1 -- tres, o hasta seis si estás lejos
+	anunciar(m, "pisoton", PISA, { tramos = tramos, eco = CALLA + ECO })
+	zonaAvisada(m, { tipo = "cuadro", pos = centro, medio = 10 }, PISA, m.info.dano * 0.65, "empujar", { una = una })
 	for _, grados in { -60, -30, 0, 30, 60 } do
 		local d = girar(dir, grados)
-		for i = 1, 3 do -- el primer tramo queda dentro del cuadro
-			zonaAvisada(m, { tipo = "carril", pos = centro + d * (i * TRAMO), dir = d, largo = TRAMO, ancho = 4 }, PISA + i * 0.1, m.info.dano * 1.2, nil, { una = una })
+		for i = 1, tramos do -- el primer tramo queda dentro del cuadro
+			zonaAvisada(m, { tipo = "carril", pos = centro + d * (i * TRAMO), dir = d, largo = TRAMO, ancho = 4, junta = true }, PISA + i * 0.1, m.info.dano * 0.65, nil, { una = una })
 		end
 	end
+	luego(m, PISA + CALLA, function()
+		for _, grados in { -45, -15, 15, 45 } do
+			local d = girar(dir, grados)
+			zonaAvisada(m, { tipo = "carril", pos = centro + d * TRAMO, dir = d, largo = tramos * TRAMO, ancho = 4, orden = "dentro" }, ECO, m.info.dano * 0.65, nil, { una = una })
+		end
+	end)
 	m.ocupado = ahora + PISA + 0.3 + 0.2 -- echa a andar mientras termina de enderezarse
 	m.listo = m.ocupado + RESPIRO -- (cuando viene encadenado nadie más le pone el descanso)
 end
 
 -- ===== Tajo de media luna ===== : barre de su derecha a su izquierda. Pegado a sus botas no llega... pero si después del tajo
 -- sigues cerca, encadena el pisotón sin descansar. Con el látigo no pisa: el látigo regresa por donde vino (el revés).
-local SIGUE, REVES, CERCA = 0.5, 0.75, 24 -- cerca: hasta donde todavía te alcanzan bien las grietas
+local SIGUE, REVES, CERCA = 0.4, 0.65, 24 -- cerca: hasta donde todavía te alcanzan bien las grietas
 local function tajo(m: Enemigo, pos: Vector3, ahora: number, furia: boolean)
 	local dir = encara(m, pos)
-	local aviso = if furia then 0.8 else 0.9
-	local largo = if furia then 32 else 26
-	anunciar(m, "tajo", aviso, { latigo = furia })
-	zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "derecha", paso = 2 }, aviso, m.info.dano * 1.35, "empujar")
+	local aviso = if furia then 0.75 else 0.85
+	local largo = if furia then alcanza(m, pos, 32, 58) else 26
+	anunciar(m, "tajo", aviso, { latigo = furia, largo = largo })
+	zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "derecha", paso = 2 }, aviso, m.info.dano * 1.05, "empujar")
 	if furia then
 		luego(m, aviso + 0.1, function()
-			anunciar(m, "reves", REVES)
-			zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "izquierda", paso = 2 }, REVES, m.info.dano * 1.25, "empujar")
+			anunciar(m, "reves", REVES, { largo = largo })
+			zonaAvisada(m, { tipo = "abanico", pos = plano(m.pos), dir = dir, r0 = 7, r1 = largo, angulo = 150, orden = "izquierda", paso = 2 }, REVES, m.info.dano, "empujar")
 		end)
 		m.ocupado = ahora + aviso + 0.1 + REVES + 0.7
 	else
 		luego(m, aviso + SIGUE, function()
 			local p, d = cercano(m)
 			if p and d < CERCA then
-				pisoton(m, p, os.clock())
+				pisoton(m, p, Tacticas.ahora(m))
 			end
 		end)
 		m.ocupado = ahora + aviso + SIGUE + 0.2 -- lo que le falta para enderezarse si no pisa
@@ -104,26 +118,29 @@ end
 
 -- ===== Juicio de obsidiana ===== : clava la espada y brota una cruz de picos; la espada queda atorada y él, abierto.
 -- Con el látigo la cruz sale primero recta y luego en equis.
-local CLAVA, ATORADA, OTRA = 1.2, 1.7, 0.8
+local CLAVA, ATORADA, OTRA = 1.2, 1.35, 0.8
 local FRENTE, LADOS, ATRAS, ANCHO = 27, 21, 15, 6
+local AL_FRENTE = 11 -- a qué distancia de él la clava
 local DURAN = 6 -- los picos, de estorbo
 local function juicio(m: Enemigo, pos: Vector3, ahora: number, furia: boolean)
 	local dir = encara(m, pos)
-	local punto = plano(m.pos) + dir * 11 + derecha(dir) * 2 -- el brazo largo de la cruz pasa por donde estabas
+	local punto = plano(m.pos) + dir * AL_FRENTE + derecha(dir) * 2 -- el brazo largo de la cruz pasa por donde estabas…
+	local frente = alcanza(m, pos, FRENTE + AL_FRENTE, 58) - AL_FRENTE -- …y llega hasta ahí
 	local abierto = ATORADA + (if furia then OTRA else 0)
-	anunciar(m, "juicio", CLAVA, { punto = punto, dir = dir, doble = furia, atorada = abierto, frente = FRENTE, lados = LADOS, atras = ATRAS, ancho = ANCHO, duran = DURAN })
-	zonaAvisada(m, { tipo = "cruz", pos = punto, dir = dir, ancho = ANCHO, frente = FRENTE, lados = LADOS, atras = ATRAS }, CLAVA, m.info.dano * 1.4, if furia then "empujar" else "elevar")
+	anunciar(m, "juicio", CLAVA, { punto = punto, dir = dir, doble = furia, atorada = abierto, frente = frente, lados = LADOS, atras = ATRAS, ancho = ANCHO, duran = DURAN })
+	local una = {} -- a quien le dio la primera cruz, la equis ya no le hace nada
+	zonaAvisada(m, { tipo = "cruz", pos = punto, dir = dir, ancho = ANCHO, frente = frente, lados = LADOS, atras = ATRAS }, CLAVA, m.info.dano * 1.25, if furia then "empujar" else "elevar", { una = una })
 	luego(m, CLAVA, function()
 		Tacticas.abrir(m, abierto)
 		local s = de(m)
-		local hasta = os.clock() + DURAN
-		for _, brazo in { { dir, FRENTE }, { derecha(dir), LADOS }, { -derecha(dir), LADOS }, { -dir, ATRAS } } :: { { any } } do
+		local hasta = Tacticas.ahora(m) + DURAN
+		for _, brazo in { { dir, frente }, { derecha(dir), LADOS }, { -derecha(dir), LADOS }, { -dir, ATRAS } } :: { { any } } do
 			for i = 1, math.floor((brazo[2] + ANCHO / 2) / ANCHO) do
 				table.insert(s.picos, { pos = punto + brazo[1] * (i * ANCHO), hasta = hasta })
 			end
 		end
 		if furia then
-			zonaAvisada(m, { tipo = "cruz", pos = punto, dir = girar(dir, 45), ancho = ANCHO, frente = LADOS, lados = LADOS, atras = LADOS }, OTRA, m.info.dano * 1.3, "elevar")
+			zonaAvisada(m, { tipo = "cruz", pos = punto, dir = girar(dir, 45), ancho = ANCHO, frente = LADOS, lados = LADOS, atras = LADOS }, OTRA, m.info.dano * 1.15, "elevar", { una = una })
 		end
 	end)
 	m.ocupado = ahora + CLAVA + abierto + 0.55
@@ -164,14 +181,14 @@ local function ariete(m: Enemigo, pos: Vector3, ahora: number)
 		local a, d = r:Dot(dir), r:Dot(derecha(dir))
 		-- los que tiene pegados los atropella sin sentirlos, y a los de la orilla los roza: para estrellarse necesita venir con
 		-- vuelo y darle de lleno. (La cruz nace a un lado de donde te apuntó: hay que acomodarse detrás de ella a propósito.)
-		if a > VUELO and a - 5 < donde and math.abs(d) < DE_LLENO and p.hasta > os.clock() + TOMA + (a - 5) / RAPIDO then
+		if a > VUELO and a - 5 < donde and math.abs(d) < DE_LLENO and p.hasta > Tacticas.ahora(m) + TOMA + (a - 5) / RAPIDO then
 			choca, donde = p, a - 5
 		end
 	end
 	local corre = donde / RAPIDO
 	local carril: Formas.Forma = { tipo = "carril", pos = desde, dir = dir, largo = donde + (if choca then 5 else 0), ancho = MEDIO_CARRIL * 2 }
 	anunciar(m, "ariete", TOMA, { corre = corre, pico = choca and choca.pos, largo = donde })
-	Combate.efecto("zona", desde, { forma = carril, dur = TOMA })
+	Tacticas.efecto(m, "zona", desde, { forma = carril, dur = TOMA })
 	local una = {}
 	local fin = desde + dir * donde
 	luego(m, TOMA, function()
@@ -191,7 +208,7 @@ local function ariete(m: Enemigo, pos: Vector3, ahora: number)
 				local r = plano(q) - desde
 				local a = r:Dot(dir)
 				return a >= antes - 2 and a <= va + 6 and math.abs(r:Dot(derecha(dir))) <= MEDIO_CARRIL and Formas.dentro(carril, q)
-			end, m.info.dano * 1.4, "empujar", nil, { una = una, direccion = (dir + derecha(dir) * 0.5).Unit, empuja = 70 })
+			end, m.info.dano * 1.25, "empujar", nil, { una = una, direccion = (dir + derecha(dir) * 0.5).Unit, empuja = 70 })
 			return va < donde
 		end)
 	end)
@@ -213,7 +230,7 @@ local function ariete(m: Enemigo, pos: Vector3, ahora: number)
 		-- remata con el canto del escudo donde termina
 		local remate = math.max(0.6, corre + 0.25)
 		luego(m, TOMA + corre + 0.25 - remate, function()
-			zonaAvisada(m, { tipo = "cuadro", pos = fin + dir * 4, medio = 8 }, remate, m.info.dano * 1.2, "empujar", { una = una })
+			zonaAvisada(m, { tipo = "cuadro", pos = fin + dir * 4, medio = 8 }, remate, m.info.dano * 1.1, "empujar", { una = una })
 		end)
 		m.ocupado = ahora + TOMA + corre + 0.25 + 0.45
 	end
@@ -228,11 +245,11 @@ local function circulo(m: Enemigo, pos: Vector3, ahora: number)
 	local una = {}
 	anunciar(m, "circulo", GIRA, { vuelta = VUELTA, recoge = RECOGE, enredado = ENREDADO })
 	for i = 0, 7 do -- (46 y no 45 grados: que entre dos gajos no quede una rendija)
-		zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 157.5 - i * 45), r0 = 10, r1 = 32, angulo = 46, orden = "derecha", alto = 4.6 }, GIRA + (i + 0.5) * VUELTA / 8, m.info.dano * 1.25, "empujar", { una = una })
+		zonaAvisada(m, { tipo = "abanico", pos = centro, dir = girar(dir, 157.5 - i * 45), r0 = 10, r1 = 32, angulo = 46, orden = "derecha", alto = 4.6 }, GIRA + (i + 0.5) * VUELTA / 8, m.info.dano * 1.15, "empujar", { una = una })
 	end
 	local aviso = 0.9
 	luego(m, GIRA + VUELTA + RECOGE - aviso, function()
-		zonaAvisada(m, { tipo = "corona", pos = centro, r0 = 0, r1 = 14, orden = "fuera" }, aviso, m.info.dano * 1.1, nil)
+		zonaAvisada(m, { tipo = "corona", pos = centro, r0 = 0, r1 = 14, orden = "fuera" }, aviso, m.info.dano, nil)
 	end)
 	luego(m, GIRA + VUELTA + RECOGE, function()
 		Tacticas.abrir(m, ENREDADO)
@@ -268,12 +285,12 @@ local function tijera(m: Enemigo, ahora: number)
 	anunciar(m, "tijera", CORTE, { puntos = puntos, otra = SEGUNDO })
 	local unaEquis, unaRecta = {}, {}
 	for _, c in puntos do
-		zonaAvisada(m, { tipo = "cruz", pos = c, dir = EQUIS, ancho = 6, frente = 17, lados = 17, atras = 17 }, CORTE, m.info.dano * 1.2, nil, { una = unaEquis, tono = "ESPECTRO" })
+		zonaAvisada(m, { tipo = "cruz", pos = c, dir = EQUIS, ancho = 6, frente = 17, lados = 17, atras = 17 }, CORTE, m.info.dano * 1.1, nil, { una = unaEquis, tono = "ESPECTRO" })
 	end
 	local aviso = 0.6
 	luego(m, CORTE + SEGUNDO - aviso, function()
 		for _, c in puntos do
-			zonaAvisada(m, { tipo = "cruz", pos = c, dir = RECTA, ancho = 6, frente = 17, lados = 17, atras = 17 }, aviso, m.info.dano * 1.2, nil, { una = unaRecta, tono = "ESPECTRO" })
+			zonaAvisada(m, { tipo = "cruz", pos = c, dir = RECTA, ancho = 6, frente = 17, lados = 17, atras = 17 }, aviso, m.info.dano * 1.1, nil, { una = unaRecta, tono = "ESPECTRO" })
 		end
 	end)
 	m.ocupado = ahora + 0.55 -- sólo se detiene a mandarlas (y lo que siga no cae junto con la cruz)
@@ -282,8 +299,9 @@ end
 local DE_PIE = 1.4 -- cuándo revienta la armadura, dentro de sus 3.2 s de transformación
 local CAMBIO = 3.2
 local Plan: Tacticas.Plan = {
-	-- si al empezar su ronda estás lejos usa el segundo: en calma embiste; con el látigo manda la tijera, que llega a todos lados
+	-- si al empezar su ronda estás lejos, en calma embiste y con la espada encima; el látigo no lo necesita: se alarga hasta donde estás
 	acercarse = 2,
+	acercarseFuria = 1,
 	alerta = function(m, ahora)
 		local _, pos = Tacticas.buscar(m)
 		if pos then
@@ -292,9 +310,24 @@ local Plan: Tacticas.Plan = {
 		anunciar(m, "alerta", 0.5)
 		m.ocupado = ahora + 1.6
 	end,
-	-- presión (tajo y, si no te alejas, pisotón), el ariete que cruza la arena y el juicio, que lo deja atorado. Quien después
+	-- presión (tajo y, si no te alejas, pisotón), el ariete que cruza la arena (y otro tajo al llegar, si venía de lejos) y el juicio, que lo deja atorado. Quien después
 	-- del juicio se aleja detrás de los picos lo hace embestir contra ellos.
-	calma = { enCalma(tajo), enCalma(ariete), enCalma(juicio) },
+	calma = {
+		enCalma(tajo),
+		enCalma(function(m, pos, ahora)
+			de(m).corrio = plano(pos - m.pos).Magnitude > 30
+			ariete(m, pos, ahora)
+		end),
+		enCalma(function(m, pos, ahora, furia)
+			if de(m).corrio then -- tuvo que cruzar la arena por ti: llega con el tajo
+				tajo(m, pos, ahora, furia)
+			else
+				m.turno = 4
+				juicio(m, pos, ahora, furia)
+			end
+		end),
+		enCalma(juicio),
+	},
 	furia = {
 		tajo,
 		function(m, pos, ahora, furia)
@@ -302,7 +335,7 @@ local Plan: Tacticas.Plan = {
 			if m.vida < m.vidaMax * 0.3 then -- al final la tijera se encima con el tajo
 				luego(m, 0.35, function()
 					local _, p = Tacticas.buscar(m)
-					tajo(m, p or pos, os.clock(), furia)
+					tajo(m, p or pos, Tacticas.ahora(m), furia)
 				end)
 				m.ocupado = ahora + 0.35 + 0.8 + 0.1 + REVES + 0.7
 			end
@@ -320,7 +353,7 @@ local Plan: Tacticas.Plan = {
 	cambio = function(m, ahora)
 		anunciar(m, "fase", DE_PIE, { sigue = CAMBIO - DE_PIE })
 		m.ocupado = ahora + CAMBIO + 0.2
-		m.entidad.invulnerable = ahora + CAMBIO - 0.3
+		Tacticas.intocable(m, CAMBIO - 0.3)
 		de(m).picos = {}
 		luego(m, DE_PIE, function()
 			m.raiz:SetAttribute("Fase", 2)

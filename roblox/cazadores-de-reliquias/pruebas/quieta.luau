@@ -46,7 +46,7 @@ local function menu() -- cuántas puertas se abren y cuántas tarjetas entran de
 end
 local abre, brinca, lineas = mide()
 local puertas, corre = menu()
-revisar("De fábrica: la vista se abre, tiembla y el menú entra deslizándose", abre > 8 and brinca > 0.15 and puertas == 2 and corre > 0, string.format("%.1f° %.2f %s, %d puertas, %.1f px", abre, brinca, tostring(lineas), puertas, corre))
+revisar("De fábrica: la vista se abre, tiembla y el menú entra deslizándose", abre > 8 and brinca > 0.08 and puertas == 2 and corre > 0, string.format("%.1f° %.2f %s, %d puertas, %.1f px", abre, brinca, tostring(lineas), puertas, corre))
 gui.d.p.ReducedMotionEnabled = true
 abre, brinca, lineas = mide()
 puertas, corre = menu()

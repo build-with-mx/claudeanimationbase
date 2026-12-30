@@ -380,7 +380,7 @@ function Interfaz.jefe(tipo: string?, v: number, max: number, abierto: boolean?,
 		jefeBarra.color(if cerrado then Piezas.PANEL elseif abierto then Color3.fromRGB(226, 150, 30) else color:Lerp(Color3.new(0, 0, 0), 0.35))
 		jefeBarra.pon(v / math.max(max, 1))
 		Piezas.cambiar(jefeDibujo, tipo :: string, info.jefe.icono)
-		Piezas.renglon(jefeTxt, if cerrado then info.jefe.cubre or "Se cubre: ¡no le pegues!" elseif abierto then "¡Guardia abierta! Pégale ahora" else `{info.nombre}  {math.ceil(v)}`, -- cuánto le falta lo dice la barra
+		Piezas.renglon(jefeTxt, if cerrado then info.jefe.cubre or "Se cubre: ¡no le pegues!" elseif abierto then "¡Guardia abierta! Pégale ahora" else `{info.nombre}  {math.ceil(v * Config.crece(tipo :: string, Interfaz.num("Nivel"), "vida"))}`, -- cuánto le falta lo dice la barra
 			UDim2.new(1, -62, 1, -10), UDim2.fromOffset(50, 5), jefe.Size.X.Offset - 62, 16 / escala.Scale, escala.Scale)
 	end
 end

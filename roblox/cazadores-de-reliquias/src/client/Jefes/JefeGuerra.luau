@@ -432,7 +432,7 @@ local function reposo(j: Jefe, C: Canales, dt: number)
 		local toca = (t + 3) % 7.5
 		local sube = claves(toca, { { 0, 0 }, { 0.5, 1, "suave" }, { 0.62, 1.1 }, { 0.74, 0, "cae" } }) * quieto
 		if toca < e.toque and quieto > 0.9 and not j.gesto then
-			task.delay(0.74, function()
+			Dibujo.espera(0.74, function()
 				if j.modelo.Parent and not j.gesto and j.fase == 1 then
 					local p = enPiso(j, -11.5, -8.6)
 					Pixel.polvo(p, 5, 1.3, 9)
@@ -901,7 +901,7 @@ acciones.alerta = {
 
 -- ===== Tajo de media luna ===== : carga la espada baja a su derecha, con la cadera torcida, y barre todo el frente a ras del piso.
 local function chispasDeTajo(j: Jefe, g: Gesto)
-	local r = if g.d.latigo then 32 else 26
+	local r: number = g.d.largo or 26
 	for _, grados in { 55, 15, -25, -60 } do
 		local p = j.suelo.Position + j.suelo.Rotation * rumbo(grados) * (r * 0.72) + V(0, 0.6, 0)
 		Pixel.cubos(p, 2, Pixel.BRASA, 16, 0.6, 0.5, { hacia = j.suelo.Rotation * rumbo(grados - 70) + V(0, 0.6, 0), abre = 0.5 })
@@ -941,8 +941,9 @@ acciones.tajo = {
 		C.pieD = claves(t, { { a, CERO }, { a + 0.14, V(0.8, 1.3, 1.6) }, { a + 0.3, V(1.6, 0, 3.4), "acelera" }, { -0.13, V(1.6, 0, 3.4) }, { -0.05, V(1.2, 1.7, -0.6) }, { 0.03, V(0.4, 0, -5.2), "acelera" } })
 		C.brillo = claves(t, { { a, 0 }, { -0.12, 0.85 }, { 0, 1 }, { 0.12, 1 }, { 0.6, 0 } })
 		C.tiembla = claves(t, { { -0.34, 0 }, { -0.2, 0.22 }, { -0.1, 0 } })
-		if lat then -- con el látigo llega más lejos: se estira al soltarlo y la punta llega tarde
-			C.estira = claves(t, { { a, 1.5 }, { -0.13, 1.7 }, { 0.03, 2.9, "acelera" }, { 0.25, 2.6 }, { 0.6, 1.5 } })
+		if lat then -- con el látigo llega más lejos: se estira al soltarlo (tanto como haga falta para alcanzarte) y la punta llega tarde
+			local mas = (g.d.largo or 32) / 32
+			C.estira = claves(t, { { a, 1.5 }, { -0.13, 1.7 }, { 0.03, 2.9 * mas, "acelera" }, { 0.25, 2.6 * mas }, { 0.6, 1.5 } })
 			C.tenso = claves(t, { { -0.13, 0 }, { 0, 0.85 }, { 0.1, 0.85 }, { 0.3, 0 } })
 			C.rizo = claves(t, { { a, 1 }, { -0.13, -0.5 }, { 0.05, 0.25 }, { 0.3, 1.6 }, { 0.6, 1 } })
 		end
@@ -977,7 +978,7 @@ acciones.tajo = {
 		{ t = -0.055, haz = function(j: Jefe, g: Gesto)
 			local lat = g.d.latigo == true
 			local p = j.suelo.Position
-			Pixel.barrido({ pos = p, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = if lat then 32 else 26, aviso = 0, dura = 0.11, sentido = -1, tono = if lat then "BRASA" else "ORO" })
+			Pixel.barrido({ pos = p, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = g.d.largo or 26, aviso = 0, dura = 0.11, sentido = -1, tono = if lat then "BRASA" else "ORO" })
 			sonar("filo", pecho(j), 0.55, 1.4)
 			sonar("viento", pecho(j), 0.7, 1)
 		end },
@@ -1019,7 +1020,8 @@ acciones.reves = {
 		C.firme = claves(t, { { -0.2, 0 }, { -0.1, 1 }, { 0.12, 1 }, { 0.3, 0 } })
 		pon(C, "munI", claves(t, { { a, V(-14, 13, 0) }, { -0.12, V(-16, 14, 2), "frena" }, { 0.06, V(-9, 13, -9), "acelera" }, { 0.6, V(-11, 12, -7) } }), w)
 		C.brillo = claves(t, { { a, 0.2 }, { -0.12, 0.85 }, { 0, 1 }, { 0.12, 1 }, { 0.6, 0 } })
-		C.estira = claves(t, { { a, 1.5 }, { -0.12, 1.7 }, { 0.03, 2.9, "acelera" }, { 0.25, 2.6 }, { 0.6, 1.5 } })
+		local mas = (g.d.largo or 32) / 32
+		C.estira = claves(t, { { a, 1.5 }, { -0.12, 1.7 }, { 0.03, 2.9 * mas, "acelera" }, { 0.25, 2.6 * mas }, { 0.6, 1.5 } })
 		C.tenso = claves(t, { { -0.13, 0 }, { 0, 0.85 }, { 0.1, 0.85 }, { 0.3, 0 } })
 		C.rizo = claves(t, { { a, 1.6 }, { -0.13, 2 }, { 0.05, -0.25 }, { 0.3, -1.4 }, { 0.6, 1 } })
 	end,
@@ -1027,13 +1029,12 @@ acciones.reves = {
 		{ t = -0.3, haz = function(j: Jefe)
 			sonar("cadenas", punta(j), 1.1, 0.7)
 		end },
-		{ t = -0.055, haz = function(j: Jefe)
-			Pixel.barrido({ pos = j.suelo.Position, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = 32, aviso = 0, dura = 0.11, sentido = 1, tono = "BRASA" })
+		{ t = -0.055, haz = function(j: Jefe, g: Gesto)
+			Pixel.barrido({ pos = j.suelo.Position, dir = j.suelo.LookVector, angulo = 150, r0 = 7, r1 = g.d.largo or 32, aviso = 0, dura = 0.11, sentido = 1, tono = "BRASA" })
 			sonar("filo", pecho(j), 0.65, 1.3)
 			sonar("viento", pecho(j), 0.8, 1)
 		end },
 		{ t = 0.02, haz = function(j: Jefe, g: Gesto)
-			g.d.latigo = true
 			chispasDeTajo(j, g)
 			Dibujo.sacudir(0.6, pecho(j))
 			sonar("trueno", punta(j), 1.7, 0.7)
@@ -1042,7 +1043,7 @@ acciones.reves = {
 }
 
 -- ===== Pisotón de grietas ===== : sube la rodilla hasta el pecho, abre los brazos y deja caer todo su peso.
-local GRIETAS = { -60, -30, 0, 30, 60 }
+local GRIETAS, HUECOS = { -60, -30, 0, 30, 60 }, { -45, -15, 15, 45 }
 acciones.pisoton = {
 	sigue = 1, entra = 0.2, sale = 0.45,
 	poner = function(j: Jefe, C: Canales, t: number, _: number, g: Gesto)
@@ -1066,8 +1067,9 @@ acciones.pisoton = {
 		{ t = -9, haz = function(j: Jefe)
 			sonar("rugido", cabeza(j), 0.7, 0.7)
 		end },
-		{ t = 0, haz = function(j: Jefe)
+		{ t = 0, haz = function(j: Jefe, g: Gesto)
 			local e: Suyo = j.propio
+			local tramos: number = g.d.tramos or 3
 			local p = enPiso(j, ABRE_PIES + 1.2, -3.8)
 			Marioneta.empujar(j, "peso", -7)
 			golpazo(p, 15, 1.1, Pixel.BRASA)
@@ -1077,17 +1079,31 @@ acciones.pisoton = {
 			-- las grietas revientan por tramos, de dentro hacia fuera
 			local piso, giro = j.suelo.Position + V(0, 0.5, 0), j.suelo.Rotation
 			for _, grados in GRIETAS do
-				grieta(piso + giro * rumbo(grados) * 5, piso + giro * rumbo(grados) * 29, 2.2, 0.3, 1.1)
+				grieta(piso + giro * rumbo(grados) * 5, piso + giro * rumbo(grados) * (tramos * 8 + 5), 2.2, tramos * 0.1, 1.1)
 			end
 			esquirlas(p, 5, 7, 1.1)
-			for i = 1, 3 do
-				task.delay(i * 0.1, function()
+			for i = 1, tramos do
+				Dibujo.espera(i * 0.1, function()
 					for _, grados in GRIETAS do
 						local q = piso + giro * rumbo(grados) * (i * 8 + 4)
 						Pixel.cubos(q, 2, if i % 2 == 0 then Pixel.BRASA else Pixel.OBSIDIANA, 20, 0.8, 0.6, { sube = 1.6, radio = 1.6 })
 					end
 					sonar("rocas", piso + giro * FRENTE * (i * 8), 0.9 + i * 0.12, 0.7)
 					Dibujo.sacudir(0.45, piso)
+				end)
+			end
+			-- el eco: truena otra vez por los huecos, de un jalón
+			if g.d.eco then
+				Dibujo.espera(g.d.eco, function()
+					for _, grados in HUECOS do
+						local d = giro * rumbo(grados)
+						grieta(piso + d * 8, piso + d * (tramos * 8 + 8), 2.2, 0.16, 0.9)
+						for i = 1, tramos, 2 do
+							Pixel.cubos(piso + d * (i * 8 + 4), 2, Pixel.OBSIDIANA, 20, 0.8, 0.6, { material = Enum.Material.SmoothPlastic, sube = 1.6, radio = 1.6 })
+						end
+					end
+					sonar("rocas", piso, 0.75, 1)
+					Dibujo.sacudir(0.5, piso)
 				end)
 			end
 		end },
@@ -1502,8 +1518,8 @@ acciones.tijera = {
 					Dibujo.sacudir(0.5, q)
 				end
 			end
-			task.delay(g.dur, corte, 0.8)
-			task.delay(g.dur + otra, corte, 1)
+			Dibujo.espera(g.dur, corte, 0.8)
+			Dibujo.espera(g.dur + otra, corte, 1)
 		end },
 	},
 }
@@ -1794,7 +1810,7 @@ acciones.muerte = {
 			end
 			-- y las últimas almas suben despacio de la armadura vacía
 			for i = 1, 3 do
-				task.delay(0.5 + i * 0.6, function()
+				Dibujo.espera(0.5 + i * 0.6, function()
 					if j.modelo.Parent then
 						Vfx.motas("FxAlma", CFrame.new(centro + V(0, 2, 0)), { n = 3, color = MORADO, color2 = BLANCA, area = V(9, 1, 9), tam = { 3, 4, 3 }, vida = { 1.8, 2.6 }, vel = { 3, 6 }, abre = 8, alfa = { 0, 0.15, 1 }, brillo = 2, suma = 0.85 })
 					end
@@ -1875,7 +1891,7 @@ local function final(j: Jefe, _: string)
 			end)
 			Pixel.polvo(p, 18, 4, 18, { C3("#6A6670"), C3("#3A363E") })
 			sonar("derrumbe", p, 0.9, 1)
-			task.delay(0.5, function()
+			Dibujo.espera(0.5, function()
 				Dibujo.sonido("victoria", nil, 0.9)
 			end)
 		end

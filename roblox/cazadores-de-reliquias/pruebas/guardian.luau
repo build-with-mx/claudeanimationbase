@@ -159,7 +159,7 @@ M.ping = 0
 -- ===== dos puños seguidos, cada uno a su lugar =====
 sanos() quieto() sitio(uno, 0, 26) sitio(dos, -60, 60)
 M.avanzar(0.3) M.mandadosHasta()
-servidor(function() Plan.calma[1](m, J.posicion(uno), M.tiempo(), false) m.listo = 1e9 end)
+servidor(function() Plan.calma[1](m, J.posicion(uno), M.modulo("ServerScriptService/Juego/Tacticas").ahora(m), false) m.listo = 1e9 end)
 M.avanzar(0.7)
 sitio(uno, 24, 30) -- el primero ya está fijo: se quita, y el otro lo persigue hasta aquí
 local cuadros = {}
@@ -176,7 +176,7 @@ M.avanzar(3)
 local function rayo(corre)
 	sanos() quieto() sitio(uno, 0, 30) sitio(dos, -60, 60)
 	for _, j in equipo do J.estado(j).entidad.invulnerable = 0 end
-	servidor(function() Plan.furia[2](m, J.posicion(uno), M.tiempo(), true) m.listo = 1e9 end)
+	servidor(function() Plan.furia[2](m, J.posicion(uno), M.modulo("ServerScriptService/Juego/Tacticas").ahora(m), true) m.listo = 1e9 end)
 	M.avanzar(1)
 	if corre then robots[uno].destino = C + v3(62, 0, 40) end
 	M.avanzar(3.2)

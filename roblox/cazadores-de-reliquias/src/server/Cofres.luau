@@ -56,7 +56,9 @@ local function abrir(j: Player, e: Jugadores.Estado, cofre: Mapa.Cofre)
 			Jugadores.aviso(j, `🪙 +{monedas} monedas · Sin reliquia esta vez: +{Config.SubeCofre}% para el próximo cofre`, "bien", "cofre")
 		end
 		Jugadores.darExp(j, info.exp)
-		Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
+		if azar:NextNumber() * 100 < info.objeto then
+			Jugadores.darConsumible(j, Config.OrdenObjetos[azar:NextInteger(1, #Config.OrdenObjetos)], if cofre.tipo == "Infernal" then 2 else 1)
+		end
 		if cofre.tipo == "Infernal" then
 			p.infernales += 1
 			j:SetAttribute("Infernales", p.infernales)

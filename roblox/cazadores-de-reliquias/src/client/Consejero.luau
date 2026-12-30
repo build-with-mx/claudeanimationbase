@@ -20,6 +20,7 @@ local CALMA = 10 -- segundos sin pegar ni que te peguen: lo que siga ya es otra 
 local CORTA = 8 -- en una pelea más corta no dio tiempo de esquivar ni de sacar nada
 local desde, ultimo = 0, -CALMA
 local cuenta: { [string]: number } = { fuerte = 0, esquiva = 0, bebida = 0, arma = 0, poder = 0 }
+local perdida, dolio = 0, -1 -- cuánta vida te han quitado en esta pelea (1 = una barra completa; si te curas puede ser más), y cuándo fue la última
 local dicho = "" -- el último consejo: si hay otro que dar, no se repite
 local tocan: { [string]: number } = {} -- cuál truco de cada jefe sigue
 
@@ -32,11 +33,25 @@ function Consejero.anota(que: string)
 			for k in cuenta do
 				cuenta[k] = 0
 			end
+			if ahora - dolio > 1 then -- (el golpe con que empezó puede llegar antes que su aviso)
+				perdida = 0
+			end
 		end
 		ultimo = ahora
 	else
 		cuenta[que] += 1
 	end
+end
+-- Te quitaron esa parte de tu vida.
+function Consejero.duele(parte: number)
+	local ahora = os.clock()
+	if ahora - ultimo > CALMA and ahora - dolio > 1 then
+		perdida = 0
+	end
+	perdida, dolio = perdida + parte, ahora
+end
+function Consejero.perdiste(): number
+	return perdida
 end
 -- Sigues encerrado con el jefe: aunque se sumerja o vuele un buen rato y nadie pegue, es la misma pelea.
 function Consejero.sigue()

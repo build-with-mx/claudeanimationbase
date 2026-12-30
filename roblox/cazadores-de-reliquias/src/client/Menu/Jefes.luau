@@ -39,6 +39,7 @@ function Jefes.ayuda(): { string }
 		"Los % son los que te tocan hoy peleando solo.",
 		`Entre varios, cada quien sortea lo suyo y pesa su daño: el mejor de la ronda tiene suerte ×{g.Mejor}; los demás, de ×{g.Piso} a ×{g.Techo}.`,
 		`Hay que quitarle al jefe al menos {Config.Jefe.DanoMinimoParaPremio * 100}% de su vida.`,
+		"Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte, y te paga más. Se mide a cada quien: tu nivel no se los pone más difícil a tus amigos.",
 		`Con cada amigo que pelea, el jefe aguanta {Config.Jefe.VidaPorJugadorExtra * 100}% más si tiene el nivel que pide, y menos mientras más le falte.`,
 		`De runa, poder, equipo y reliquia salen a lo más {Config.Jefe.TopePremios} por victoria. Si no sale ninguno, te toca un objeto seguro (si ya no te caben, su precio en monedas).`,
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
@@ -47,7 +48,7 @@ function Jefes.ayuda(): { string }
 		"El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2.",
 		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
 		`Un cofre del mapa no siempre trae reliquia. Si no trae, te deja el doble de monedas y la probabilidad del siguiente sube {Config.SubeCofre}%. Si ya era segura, será una que no tengas.`,
-		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa también dan un objeto.`,
+		`Cofre raro: {Config.EsenciaCofre.Raro * 100}% de una esencia. Cofre infernal: siempre una. Los cofres del mapa a veces dan también un objeto.`,
 		`Los enemigos sueltan un objeto {Config.CaeObjeto * 100}% de las veces.`,
 		"Los cofres se ganan jugando: nunca se venden por Robux.",
 	}
@@ -110,7 +111,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 
 	-- ===== La ficha =====
 	ctx.seccion(anchoIzq + 2, 0, anchoDer, h, function()
-		local t = { elegido, tostring(Datos.suerte()), tostring(num("Secos")) }
+		local t = { elegido, tostring(Datos.suerte()), tostring(num("Secos")), tostring(num("Nivel")) }
 		if Config.Enemigos[elegido] then
 			table.insert(t, tostring(num("Runa_" .. elegido)) .. "." .. num("Faltas" .. elegido) .. "." .. num("Intentos" .. elegido) .. "." .. tostring(Datos.vencido(elegido)) .. "." .. tostring(Datos.porGanar(elegido)) .. "." .. Datos.runaPuestaEn(elegido))
 			for _, p in Config.Puestos do
@@ -150,11 +151,11 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				lista[i] = 0
 			end
 			local col = ancho / 4
-			local tam = math.clamp(math.floor((col - 31) / 2.9), 12, 16) -- que «0.005%» quepa en un renglón
+			local tam = math.clamp(math.floor((col - 31) / 3.1), 12, 16) -- que «0.005%» quepa en un renglón
 			for i, p in lista do
 				local x, yy = ((i - 1) % 4) * col, y + ((i - 1) // 4) * 36
 				Kit.gema(lienzo, i, x, yy, 32)
-				Kit.texto(lienzo, if p > 0 then pct(p) else "–", x + 31, yy + 7, col - 31, 18, tam, Botin.Rarezas[i].color).TextTruncate = Enum.TextTruncate.None
+				Kit.texto(lienzo, if p > 0 then pct(p) else "–", x + 30, yy + 7, col - 28, 18, tam, Botin.Rarezas[i].color).TextTruncate = Enum.TextTruncate.None
 			end
 			y += math.ceil(#lista / 4) * 36 + 2
 		end
@@ -175,6 +176,11 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				vuelve.Text = if falta then Idioma.di(`Vuelve en {Interfaz.reloj(falta)}`) else ""
 			end)
 			y += 68
+			local pega = Config.crece(elegido, num("Nivel"), "dano")
+			if pega >= 1.05 then -- le llevas nivel: que se sepa antes de entrar
+				Kit.texto(lienzo, `Tu nivel lo hace más fuerte: aguanta ×{Datos.corto(Config.crece(elegido, num("Nivel"), "vida"))} y pega ×{Datos.corto(pega)}`, 2, y, ancho, 18, 15, Kit.ORO_CLARO).Name = "Crece"
+				y += 21
+			end
 			local function trucos()
 				titulo("Cómo se le gana")
 				for _, t in Config.TrucosJefe[elegido] do

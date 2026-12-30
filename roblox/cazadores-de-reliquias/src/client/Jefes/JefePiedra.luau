@@ -605,7 +605,7 @@ acciones.alzar = {
 			local p = pie(j, 0, 0)
 			sonar("retumbo", p, 0.9, 1.2)
 			for i = 1, 5 do -- el piso suelta piedras hacia arriba
-				task.delay(i * 0.13, function()
+				Dibujo.espera(i * 0.13, function()
 					local a = i * 1.7
 					Pixel.cubos(p + V(math.cos(a) * 15, 0.5, math.sin(a) * 15), 7, Pixel.TEMPLO, 26, 1, 0.9, { cae = 12, sube = 1.5, radio = 4, material = Enum.Material.SmoothPlastic })
 					Dibujo.sacudir(0.3, p)
@@ -655,7 +655,7 @@ acciones.estallido = {
 				local dir = j.suelo:VectorToWorldSpace(V(math.sin(a), 0, -math.cos(a)))
 				Vfx.raya("FxCintaEnergia", p, suelo + dir * 40 + V(0, 3, 0), 5, FUEGO, 0.5, { entra = 0.24, veces = 3, corre = -4, brillo = 1.8, color2 = ORO, w0 = 0.4 })
 				Vfx.piso("FxGrietas", suelo + dir * 22, 4, 20, 1.2, FUEGO, { entra = 0.2, brillo = 2, alfa = { 0, 0, 0.4, 1 }, giro = a }, dir)
-				task.delay(0.22, function()
+				Dibujo.espera(0.22, function()
 					local q = suelo + dir * 38
 					Vfx.brota(if i % 2 == 0 then "OlaRoca2" else "OlaRoca3", CFrame.lookAt(q, q + dir), 0.6, { entra = 0.1, queda = 0.6, calor = 0.1, ardor = FUEGO, sale = "rompe", trozo = "FxRoca", tinte = Pixel.TEMPLO[2], desde = V(0.5, 0.05, 0.4) })
 					Vfx.chispas(q + V(0, 1, 0), dir + V(0, 1, 0), 4, 30, 40, ORO, FUEGO)
@@ -734,14 +734,14 @@ acciones.fase = {
 			sonar("ascenso", ojoDe(j), 0.6, 1.3)
 			sonar("retumbo", ojoDe(j), 1, 1.2)
 			for i = 1, 9 do
-				task.delay(i * 0.085, function()
+				Dibujo.espera(i * 0.085, function()
 					local c = Marioneta.lugar(j, "Corazon", CENTRO)
 					local d = Dibujo.azar:NextUnitVector()
 					d = V(d.X, math.abs(d.Y) * 0.7 - 0.1, -math.abs(d.Z)).Unit
 					Pixel.cubos(c + d * 8, 5, Pixel.NUCLEO, 24, 0.7, 0.6, { hacia = d, cae = 20 })
 					local r = Pixel.rayo(0.35, 1.5, Pixel.NUCLEO)
 					r.poner(c + d * 5, d, 15)
-					task.delay(0.55 - i * 0.03, r.quitar)
+					Dibujo.espera(0.55 - i * 0.03, r.quitar)
 					Dibujo.sacudir(0.2 + i * 0.06, c)
 				end)
 			end
@@ -805,7 +805,7 @@ acciones.muerte = {
 			sonar("rugido", p, 0.5, 1.5)
 			sonar("retumbo", p, 0.9, 1.2)
 			for i, l in LATIDOS do
-				task.delay(2.6 + l, function()
+				Dibujo.espera(2.6 + l, function()
 					local c = Marioneta.lugar(j, "Corazon", CENTRO)
 					sonar("latido", c, 0.7 + i * 0.07, 1.6)
 					Pixel.cuadros(V(c.X, 0.42, c.Z), 14 + i * 3, Pixel.ORO, 0.4)
@@ -816,7 +816,7 @@ acciones.muerte = {
 						d = V(d.X, math.abs(d.Y), d.Z)
 						local r = Pixel.rayo(0.5, 2.4, Pixel.ORO)
 						r.poner(c + d * 4, d, 26)
-						task.delay(0.3, r.quitar)
+						Dibujo.espera(0.3, r.quitar)
 					end
 				end)
 			end
@@ -876,7 +876,7 @@ local function final(j: Jefe, _: string)
 	sonar("explosion", c, 0.5, 1.7)
 	sonar("derrumbe", c, 0.7, 1.6)
 	Dibujo.sacudir(1.6, c)
-	task.delay(0.7, function()
+	Dibujo.espera(0.7, function()
 		Dibujo.sonido("victoria", nil, 0.9)
 	end)
 end

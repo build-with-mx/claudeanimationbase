@@ -49,10 +49,6 @@ end
 local function llevar(m: Enemigo, a: Vector3)
 	m.pos = V(a.X, m.casa.Y, a.Z)
 end
-local function tarda(b: Entidad): number -- lo que tarda en llegarle a cada quien (igual que en Tacticas)
-	local j = b.jugador
-	return if j then math.clamp(j:GetNetworkPing(), 0, 0.25) else 0
-end
 -- Quiénes pelean en su patio.
 local function presentes(m: Enemigo): { Entidad }
 	local lista: { Entidad } = {}
@@ -125,7 +121,7 @@ local function corre(m: Enemigo, f: Formas.Forma, aviso: number, vel: number, mi
 		for _, b in if t > 0 then presentes(m) else {} do
 			local p = if tocados[b] then nil else b.posicion()
 			if p and Formas.dentro(f, p) then
-				local va, a = vel * (t - tarda(b)), (plano(p) - base):Dot(dir)
+				local va, a = vel * (t - Tacticas.tarda(m, b)), (plano(p) - base):Dot(dir)
 				if va > 0 and a <= va + 1 and a >= va - mide - vel * dt then
 					tocados[b] = true
 					Combate.golpear(m.entidad, b, m.info.dano * veces, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = efecto, duracion = 0.8, centro = base })
@@ -169,7 +165,7 @@ local REMATA, MANOS = 0.65, 10
 local FILO, VUELO = 62, 55 -- hasta dónde vuela el filo, y qué tan rápido
 local function filo(m: Enemigo, base: Vector3, dir: Vector3, ancho: number, aviso: number)
 	local sale = base + dir * 20
-	Combate.efecto("zona", sale, { forma = { tipo = "carril", pos = sale, dir = dir, largo = FILO, ancho = ancho + 2, orden = "dentro", paso = GORDO }, dur = aviso, tono = tono(m) })
+	Tacticas.efecto(m, "zona", sale, { forma = { tipo = "carril", pos = sale, dir = dir, largo = FILO, ancho = ancho + 2, orden = "dentro", paso = GORDO }, dur = aviso, tono = tono(m) })
 	luego(m, aviso, function()
 		Tacticas.muro(m, {
 			pos = sale, dir = dir, ancho = ancho, huecos = {}, recorre = FILO, vel = VUELO, alto = 8, aviso = 0, tono = tono(m), dano = m.info.dano * D.ola, efecto = "empujar", empuja = 60, luz = true,
@@ -222,13 +218,13 @@ local function truena(m: Enemigo, f: Fila, una: any)
 		return
 	end
 	table.remove(filas, i)
-	Combate.efecto("rompe", f.pos, { id = f.id, dur = TRUENA })
+	Tacticas.efecto(m, "rompe", f.pos, { id = f.id, dur = TRUENA })
 	Tacticas.zonaAvisada(m, { tipo = "carril", pos = f.pos, dir = f.dir, largo = FILA, ancho = TRONIDO, orden = "dentro", paso = GORDO }, TRUENA, m.info.dano * D.truena, nil, { una = una, tono = tono(m) })
 end
 local function siembra(m: Enemigo, sale: Vector3, dir: Vector3, largo: number, aviso: number, queda: number): Fila
 	serie += 1
 	local f = { id = serie, pos = sale, dir = dir }
-	Combate.efecto("cristales", sale, { id = f.id, pos = sale, dir = dir, largo = largo, vel = BROTAN, aviso = aviso, queda = queda, tono = tono(m) })
+	Tacticas.efecto(m, "cristales", sale, { id = f.id, pos = sale, dir = dir, largo = largo, vel = BROTAN, aviso = aviso, queda = queda, tono = tono(m) })
 	return f
 end
 local function tanda(m: Enemigo, dir: Vector3, n: number, abre: number, aviso: number)
@@ -241,7 +237,7 @@ local function tanda(m: Enemigo, dir: Vector3, n: number, abre: number, aviso: n
 		local f = siembra(m, carril.pos, d, FILA, aviso, QUEDAN)
 		table.insert(filas, f)
 		nuevas[i] = f
-		Combate.efecto("zona", carril.pos, { forma = carril, dur = aviso, tono = tono(m) })
+		Tacticas.efecto(m, "zona", carril.pos, { forma = carril, dur = aviso, tono = tono(m) })
 		corre(m, carril, aviso, BROTAN, 3, D.cristal, "elevar", tocados)
 	end
 	luego(m, aviso + QUEDAN, function()
@@ -411,7 +407,7 @@ local function cazadora(m: Enemigo, pos: Vector3): (number, number)
 		local suya: Perla = { pos = plano(m.pos) + m.mira * 14, dano = 0 }
 		perla = suya
 		local e = Combate.nueva({
-			nombre = "Perla", jugador = nil, radio = 4, pesado = true, arena = if jefe then jefe.zona else nil,
+			nombre = "Perla", jugador = nil, radio = 4, pesado = true, jefe = m.tipo, arena = if jefe then jefe.zona else nil,
 			posicion = function()
 				return if perla == suya and m.vivo then suya.pos + V(0, m.casa.Y + 4.5, 0) else nil
 			end,
@@ -482,7 +478,7 @@ local function trenza(m: Enemigo, pos: Vector3)
 	local sale, tocados = plano(m.pos) + dir * 18, {}
 	for i = 0, 1 do
 		local f: Formas.Forma = { tipo = "sierpe", pos = sale, dir = dir, largo = CAMINO, ancho = CUERPO, onda = SERPEA, vuelta = TRENZA, fase = i * math.pi, alto = 9 }
-		Combate.efecto("espiritu", sale, { forma = f, vel = NADA, aviso = EXHALA, mide = MIDEN, tono = tono(m) })
+		Tacticas.efecto(m, "espiritu", sale, { forma = f, vel = NADA, aviso = EXHALA, mide = MIDEN, tono = tono(m) })
 		corre(m, f, EXHALA, NADA, MIDEN, D.espiritu, "empujar", tocados)
 	end
 end
@@ -502,7 +498,7 @@ local DESPEGA, SOMBRA, FIJA, PLOMO, OTRA_ONDA, HUNDIDO = 0.9, 1.5, 0.75, 12, 0.6
 local BROTE, BRAZOS = 0.6, 44
 local function caida(m: Enemigo, pos: Vector3): (number, number)
 	anunciar(m, "caida", DESPEGA, { mano = "V", sigue = SOMBRA, fija = FIJA, hundido = HUNDIDO, medio = PLOMO })
-	m.entidad.invulnerable = os.clock() + DESPEGA + SOMBRA + FIJA
+	Tacticas.intocable(m, DESPEGA + SOMBRA + FIJA)
 	luego(m, DESPEGA, function()
 		vuela = true
 		m.raiz:SetAttribute("Vuela", true)
@@ -552,7 +548,7 @@ local function vendaval(m: Enemigo, pos: Vector3): (number, number)
 	local base = plano(m.pos)
 	anunciar(m, "vendaval", ALAS, { tandas = TANDAS, entre = ENTRE })
 	luego(m, ALAS * 0.7, function()
-		Combate.efecto("corriente", base, { pos = base, dir = dir, radio = 124, ancho = ANCHAS, vel = SOPLO, gira = 0, dura = TANDAS * ENTRE + 1, raiz = m.raiz, tono = tono(m) })
+		Combate.efecto("corriente", base, { pos = base, dir = dir, radio = 124, ancho = ANCHAS, vel = SOPLO, gira = 0, dura = (TANDAS * ENTRE + 1) / m.ritmo, raiz = m.raiz, tono = tono(m) })
 	end)
 	for i = 1, TANDAS do
 		luego(m, (i - 1) * ENTRE, function()
@@ -672,7 +668,7 @@ local function malditas(m: Enemigo)
 		t = 0
 		if cual then
 			local c: Campana = cual
-			Combate.efecto("campana", c.lugar, { pos = c.lugar, maldita = true, aviso = TANE, tono = tono(m) })
+			Tacticas.efecto(m, "campana", c.lugar, { pos = c.lugar, maldita = true, aviso = TANE, tono = tono(m) })
 			luego(m, TANE, function()
 				if os.clock() >= c.duerme then
 					Tacticas.ondaCuadrada(m, enRaya(plano(c.lugar)), 4, HASTA_DONDE, 28, m.info.dano * D.campana, tono(m))
@@ -680,7 +676,7 @@ local function malditas(m: Enemigo)
 			end)
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- ===== Los faroles ===== : su rugido descuelga los que flotan en el cielo; caen donde haya alguien, también entre ataque y ataque.
@@ -700,7 +696,7 @@ local function faroles(m: Enemigo)
 			end
 		end
 		return true
-	end)
+	end, true)
 end
 
 -- Lo que corre toda la pelea. Se vuelve a encender cada vez que algo la corta.
@@ -730,7 +726,7 @@ function tumbar(m: Enemigo, segundos: number, gesto: string)
 		frente = DELANTE
 	end)
 	Tacticas.abrir(m, segundos)
-	m.ocupado = os.clock() + segundos + 0.3
+	m.ocupado = Tacticas.ahora(m) + segundos + 0.3
 	m.listo = m.ocupado + 0.3
 end
 
@@ -774,8 +770,8 @@ local function turno(ataque: Suyo, descanso: number, lejos: boolean?): Tacticas.
 		m.ocupado = ahora + 9 -- mientras: ya con su ataque se sabe cuánto
 		luego(m, ALETEA + ATRASADO, function()
 			local _, p = Tacticas.buscar(m)
-			hacer(m, p or pos, os.clock(), furia)
-			m.listo = m.ocupado + (if furia then 0.5 else 1.1)
+			hacer(m, p or pos, Tacticas.ahora(m), furia)
+			m.listo = m.ocupado + Tacticas.descanso(m, furia)
 		end)
 	end
 end
@@ -811,7 +807,7 @@ local Plan: Tacticas.Plan = {
 	acercarse = 2,
 	cambio = function(m: Enemigo, ahora: number)
 		limpiar(m)
-		m.entidad.invulnerable = ahora + CAMBIA
+		Tacticas.intocable(m, CAMBIA)
 		m.ocupado = ahora + CAMBIA + 0.3
 		anunciar(m, "fase", CAMBIA, { rompe = ROMPE, ruge = RUGE })
 		irA(m, enPatio(m, m.pos, 22), 1)
