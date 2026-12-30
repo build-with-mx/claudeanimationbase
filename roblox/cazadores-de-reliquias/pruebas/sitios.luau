@@ -19,15 +19,17 @@ end)
 
 -- ===== la lista de lugares =====
 local repetidos, sinDibujo, sinPunto, vistos = {}, {}, {}, {}
+local dibujados = {}
+for _, s in Sitios.EnMapa do dibujados[s.id] = true end
 for _, s in Sitios.Todos do
 	if vistos[s.id] then table.insert(repetidos, s.id) end
 	vistos[s.id] = true
-	if not Lamina.Lugares[s.id] then table.insert(sinDibujo, s.id) end
+	if (Lamina.Lugares[s.id] ~= nil) ~= (dibujados[s.id] == true) or not dibujados[Sitios.visible(s).id] then table.insert(sinDibujo, s.id) end -- los de un lugar apartado salen con la puerta de ese lugar
 	if not s.secreto and not Sitios.donde(s) then table.insert(sinPunto, s.id) end
 end
 local faltan = {}
 for _, tipo in Config.OrdenJefes do if not vistos[tipo] then table.insert(faltan, tipo) end end
-revisar("Todos los jefes, los 16 campamentos, el altar, la forja y el coliseo están en la lista, una vez cada uno", #faltan == 0 and #repetidos == 0 and #Sitios.Todos == #Config.OrdenJefes + 16 + 3, `{#Sitios.Todos} lugares; faltan {table.concat(faltan, ", ")}; repetidos {table.concat(repetidos, ", ")}`)
+revisar("Todos los jefes, los campamentos, el altar, la forja, el coliseo y el valle están en la lista, una vez cada uno", #faltan == 0 and #repetidos == 0 and #Sitios.Todos == #Config.OrdenJefes + #Config.Campamentos + 4, `{#Sitios.Todos} lugares; faltan {table.concat(faltan, ", ")}; repetidos {table.concat(repetidos, ", ")}`)
 revisar("Cada uno tiene su dibujo en el mapa y un punto al que ir", #sinDibujo == 0 and #sinPunto == 0, table.concat(sinDibujo, ", ") .. " / " .. table.concat(sinPunto, ", "))
 local lejos = {}
 for _, s in Sitios.Todos do -- lo pintado queda donde está de verdad (los que quedan aparte van en su estampa, y ahí se mira su puerta)
@@ -35,7 +37,7 @@ for _, s in Sitios.Todos do -- lo pintado queda donde está de verdad (los que q
 	local puerta = s.zona and Lamina.Puertas[s.zona.clima]
 	if p and q and (puerta or s.clase ~= "jefe") then
 		local x, y = 120 + p.X / 4, 180 + p.Z / 4
-		local c = if puerta then { puerta[1], puerta[2] } else q.centro
+		local c = if puerta then { puerta[1], puerta[2] } elseif s.clase == "zona" then { q.centro[1], q.caja[4] } else q.centro -- (la grieta se dibuja de pie sobre su lugar)
 		local d = ((x - c[1]) ^ 2 + (y - c[2]) ^ 2) ^ 0.5
 		if d > 9 then table.insert(lejos, `{s.id} a {math.floor(d * 4)} studs`) end
 	end
@@ -59,7 +61,7 @@ local function nombre() local n = boton("Nombre") return n and n.Text end
 teletransportar(j, 0, 40) M.avanzar(0.5)
 abre()
 local sinBoton = {}
-for _, s in Sitios.Todos do if not boton("Lugar_" .. s.id) then table.insert(sinBoton, s.id) end end
+for _, s in Sitios.EnMapa do if not boton("Lugar_" .. s.id) then table.insert(sinBoton, s.id) end end
 revisar("Se puede tocar cada lugar", #sinBoton == 0, table.concat(sinBoton, ", "))
 local E = boton("Marcas").Size.X.Offset / 480
 local function yo() local i = boton("Yo") return (i.Position.X.Offset + i.Size.X.Offset / 2) / E, (i.Position.Y.Offset + i.Size.Y.Offset / 2) / E end
@@ -94,7 +96,7 @@ revisar("Ya bajado, no dice que se está bajando", boton("Bajando") ~= nil and n
 -- la ficha de cada uno
 local sinFicha = {}
 local empieza = nombre()
-for i = 1, #Sitios.Todos do
+for i = 1, #Sitios.EnMapa do
 	toca("Despues")
 	local s
 	for _, x in Sitios.Todos do if x.nombre == nombre() then s = x end end
@@ -236,7 +238,7 @@ e.partida.nivel = 50
 e.partida.vencidos = { JefePiedra = 1, JefeFaraon = 1 }
 M.lanzarEn("servidor", function() J.publicar(e) end)
 guia("JefeFaraon")
-teletransportar(j, 0, -455) M.avanzar(0.5)
+teletransportar(j, 0, -455) M.avanzar(1.6) -- (el camino nuevo se pide hasta un segundo después del anterior)
 revisar("Lejos de una pelea sí se ve", #flechas() >= 7, #flechas())
 abrirCortina("JefePiedra") M.avanzar(0.1)
 teletransportar(j, 0, -548) M.avanzar(9)

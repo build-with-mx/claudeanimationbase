@@ -2,7 +2,7 @@
 M.tardaCuerpos = 6 -- Roblox contesta tarde: primero salen los de bloques
 do
 	local modelos = {}
-	for _, tipo in { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" } do modelos[tipo] = piezasDe(tipo) end
+	for _, tipo in { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "LoboCristal", "Escarchado", "Alfa" } do modelos[tipo] = piezasDe(tipo) end
 	M.ponerModelos(modelos)
 end
 M.iniciar(FUENTES)
@@ -25,7 +25,7 @@ local function deTipo(tipo)
 	for _, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if m.tipo == tipo then return m end end
 end
 local carpeta = M.servicios.ReplicatedStorage:FindFirstChild("Cuerpos")
-local chicos = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
+local chicos = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "LoboCristal", "Escarchado", "Alfa" }
 M.modulo("ServerScriptService/Juego/Jugadores").estado(j).entidad.invulnerable = 1e9
 local s = deTipo("Saqueador")
 teletransportar(j, s.pos.X, s.pos.Z + 16) M.avanzar(0.5)
@@ -37,7 +37,7 @@ for _, t in chicos do
 	local m = carpeta:FindFirstChild(t)
 	if not m or #m:GetChildren() ~= m:GetAttribute("Piezas") or #m:GetChildren() < 16 then table.insert(faltan, t) end
 end
-revisar("Los 7 cuerpos llegan completos", #faltan == 0, table.concat(faltan, ", "))
+revisar("Los 10 cuerpos llegan completos", #faltan == 0, table.concat(faltan, ", "))
 local viejos = 0
 for _, t in chicos do for _, m in cuerpos(t) do if not m:FindFirstChild("UpperTorso") then viejos += 1 end end end
 revisar("…y sustituyen a los de bloques que ya andaban por ahí", viejos == 0 and #cuerpos("Saqueador") > 0, viejos)
@@ -71,7 +71,7 @@ for _, tipo in chicos do
 	revisar(`{tipo}: de su tamaño y en su lugar`, bien,
 		string.format("de %.1f a %.1f sobre el piso, mide %.1f", bajo - piso, alto - piso, info.altura))
 	-- respira: algo se mueve aunque esté quieto; y al golpear, se mueve mucho más
-	local mano = m:FindFirstChild("RightHand")
+	local mano = m:FindFirstChild(if m:FindFirstChild("Quijada") then "Head" else "RightHand") -- las fieras tienen las manos bien plantadas: se les ve en la cabeza
 	local function recorre(segundos, antesDe)
 		local suma, previo = 0, mano.Position
 		if antesDe then antesDe() end

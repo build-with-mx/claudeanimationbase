@@ -65,7 +65,7 @@ local function reloj(familia: string, i: number): string -- el golpe básico lle
 end
 local ritmo = 0 -- hasta cuándo no se puede usar otra habilidad
 -- Testigo mientras el juego está en pruebas: cuántas veces tocó, atacó y conectó. Queda en el registro de Roblox (nube.py partidas).
-local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999, empezo = os.clock(), caidas = 0, mision = "", clima = "" }
+local testigo = { toques = 0, botones = 0, trabados = 0, cansado = 0, ataques = 0, conecto = 0, cerca = 999, empezo = os.clock(), caidas = 0, mision = "", clima = "", valle = false }
 -- …y cuánto le pesa a este aparato cada ataque y cada pelea con un jefe: los menos cuadros por segundo que hubo y el cuadro más largo.
 local peso: { [string]: { veces: number, menos: number, largo: number } } = {}
 -- (con, sin: medios segundos con algo recién estrenado en pantalla y sin nada nuevo, y cuántos de ésos fueron lentos)
@@ -1044,6 +1044,7 @@ local VIAJES: { [string]: { color: Color3, sonido: string, tono: number } } = {
 	Marea = { color = Color3.fromRGB(24, 92, 128), sonido = "zambullida", tono = 0.8 },
 	Campana = { color = Color3.fromRGB(214, 206, 255), sonido = "campana", tono = 0.55 },
 	Sellos = { color = Color3.fromRGB(255, 236, 190), sonido = "aparicion", tono = 1 },
+	Ventisca = { color = Color3.fromRGB(180, 208, 238), sonido = "viento", tono = 0.75 },
 }
 -- Los sellos de la puerta del último jefe (al vencer a cada uno de los otros ocho).
 Sellos.alPrender = function(donde: Vector3, tono: string)
@@ -1339,8 +1340,14 @@ local RECIBIR: { [string]: (any) -> () } = {
 	end,
 	gesto = function(d)
 		local suyo = Visuales.gesto(d.raiz, d.gesto, d.dur, d)
-		if not suyo and (d.gesto == "carga" or d.gesto == "alzar") then
-			Efectos.sonido("rugido", (d.raiz and d.raiz.Position) or nil, 0.9)
+		local donde = (d.raiz and d.raiz.Position) or nil
+		local quien = if d.raiz then Config.Enemigos[d.raiz:GetAttribute("Tipo") or ""] else nil
+		if d.gesto == "aullido" then
+			Efectos.sonido("aullido", donde, 0.9)
+		elseif quien and quien.salta and (d.gesto == "alerta" or d.gesto == "carga") then -- los lobos gruñen; entre más grande, más grave
+			Efectos.sonido("grunido", donde, 6 / quien.altura + 0.1, if d.gesto == "carga" then 1.2 else 0.7)
+		elseif not suyo and (d.gesto == "carga" or d.gesto == "alzar") then
+			Efectos.sonido("rugido", donde, 0.9)
 		end
 	end,
 	reliquia = function(d)
@@ -2044,7 +2051,7 @@ local function climaDe(z: Config.Zona): string
 end
 local zonaActual, climaActual = "", ""
 local zonas = { Config.Pueblo, Config.ZonaRoja }
-table.move(Config.Arenas, 1, #Config.Arenas, 3, zonas)
+table.move(Config.Lugares, 1, #Config.Lugares, 3, zonas)
 table.insert(zonas, Config.Ruinas)
 
 -- Lo que se anota cuando alguien avisa de una falla (menú → Ajustes): dónde está, qué trae, quién anda cerca, qué acaba de pasar y cómo va su
@@ -2108,7 +2115,18 @@ local function mirarAlrededor()
 					zonaActual = z.nombre
 					pesarLugar(z.clima)
 					task.spawn(encuadrar, paraVerlo(z))
-					Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)
+					local cara = if z == Config.Nieve and not testigo.valle then Paisaje.coloso() else nil -- la primera vez, se te enseña a quién duerme al fondo
+					if cara and Cine.llegada(cara, function()
+						pantallaLimpia(false)
+						Interfaz.acciones.Visible = not Menu.abierto()
+					end) then
+						testigo.valle = true
+						Menu.cerrar() -- si lo abrió en el camino, taparía la escena
+						pantallaLimpia(true)
+						Cine.tarjeta("NIVELES 20 A 45", "El Valle del Coloso Dormido", "Camina despacio: todavía sueña", Color3.fromRGB(124, 255, 226), 3.6, "Valle")
+					else
+						Interfaz.zona(z, z ~= Config.Pueblo and z ~= Config.Ruinas)
+					end
 				end
 				sonar(z)
 				break

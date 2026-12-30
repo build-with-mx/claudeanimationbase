@@ -12,6 +12,7 @@ return {
 	JefeGuerra = { dura = 129.16, bucle = { 10.32, 65.36 }, furia = { entra = 66.22, bucle = { 74.32, 126.16 } } }, -- 955220f414311b87
 	JefeLeviatan = { dura = 155.148, bucle = { 10.464, 80.224 }, furia = { entra = 81.532, bucle = { 90.068, 152.148 } } }, -- 6a16b774bc811b18
 	JefePiedra = { dura = 144.06, bucle = { 10.67, 72.75 }, furia = { entra = 73.72, bucle = { 82.82, 141.06 } } }, -- 52dac94162cddcd8
+	Nieve = { dura = 124.24, bucle = { 13.36, 120.24 } }, -- 98752899161e7ad4
 	Nivel = { dura = 1.79 }, -- a3f97904f765a30e
 	Refugio = { dura = 111.8, bucle = { 10.88, 108.8 } }, -- 51715202f753f902
 	Reliquia = { dura = 3.8 }, -- 9e6d823b9443434b

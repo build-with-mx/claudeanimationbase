@@ -25,7 +25,7 @@ local function caza(tipo, nivel)
 	local j = M.entrar("Ana" .. tipo .. nivel)
 	local r = robot(j)
 	M.avanzar(3)
-	local rareza = if nivel < 5 then 1 elseif nivel < 14 then 2 else 3
+	local rareza = tonumber(M.datos.rareza) or (if nivel < 5 then 1 elseif nivel < 14 then 2 elseif nivel < 22 then 3 elseif nivel < 32 then 4 else 5)
 	local e = preparar(j, nivel, { "Espada|" .. rareza, "Hielo|" .. rareza }, nivel + 2, if nivel >= 8 then 1 else 0)
 	e.partida.mision, e.partida.avance = mision("fin"), 0
 	e.partida.consumibles.PocionVida = 0
@@ -115,7 +115,8 @@ if not MIDE then
 		for _, d in { { 8, 0 }, { -8, 0 }, { 0, 8 }, { 0, -8 } } do
 			teletransportar(a, c.x + d[1], c.z + d[2]) M.avanzar(0.1)
 			for _, m in Enemigos.lista() do
-				if not m.info.jefe and m.tipo ~= c.tipo and Tacticas.valido(m, a) then table.insert(seMeten, `{m.tipo} al de {c.tipo} ({math.floor(plano(m.casa - raiz(a).Position).Magnitude)})`) end
+				local suyo = c.con and m.tipo == c.con.tipo and plano(m.casa - v3(c.x, 0, c.z)).Magnitude < 20 -- la manada del alfa es del mismo campamento
+				if not m.info.jefe and m.tipo ~= c.tipo and not suyo and Tacticas.valido(m, a) then table.insert(seMeten, `{m.tipo} al de {c.tipo} ({math.floor(plano(m.casa - raiz(a).Position).Magnitude)})`) end
 			end
 		end
 	end

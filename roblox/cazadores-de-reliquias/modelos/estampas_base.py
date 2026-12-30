@@ -112,6 +112,19 @@ class Lienzo:
 _T = np.random.RandomState(11).rand(128, 128)
 
 
+def migajas(L, borde, ancho, tono, escala, sem=0, cubo=2):
+    """La orilla de una mancha del piso que se deshace en migajas: pedacitos sueltos de `cubo` pixeles, en grupos y cada vez más ralos hacia
+    afuera. `borde` = qué tan adentro queda cada pixel (0 = la orilla de afuera); a `ancho` ya es macizo. (En tablero, uno sí y uno no, sobre
+    la nieve parecía bandera de carreras.)"""
+    g = np.random.RandomState(100 + sem)
+    n = -(-L.n // cubo)
+    crece = lambda q: q.repeat(cubo, 0).repeat(cubo, 1)[:L.n, :L.n]
+    v, u = np.mgrid[0:n, 0:n]
+    azar = crece(0.5 * g.uniform(size=(n, n)) + 0.5 * ruido(u * 0.55, v * 0.55, sem + 3))
+    k = np.clip(crece(np.broadcast_to(borde, (L.n, L.n))[cubo // 2::cubo, cubo // 2::cubo]) / ancho, 0, 1)
+    L.pon((k > 0) & (azar < 0.14 + 0.72 * k), tono, escala)
+
+
 def ruido(u, v, sem=0):
     u, v = np.asarray(u, float) + sem * 17.3, np.asarray(v, float) + sem * 9.1
     i, j = np.floor(u).astype(int), np.floor(v).astype(int)

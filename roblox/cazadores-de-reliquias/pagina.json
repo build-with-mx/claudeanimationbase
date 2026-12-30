@@ -5,6 +5,7 @@
     "",
     "⚔️ 14 armas y poderes con 4 ataques cada uno. Se abren y mejoran mientras los usas.",
     "🗿 9 jefes gigantes. Cada uno tiene su escenario, su canción y premios que sólo él suelta.",
+    "❄️ Valle del Coloso Dormido: una zona de nieve para niveles 20 a 45, con lobos de cristal y un gigante que abre los ojos en su hielo.",
     "🔴 Zona roja: ahí peleas contra otros cazadores. En el resto del mapa ningún jugador te puede pegar.",
     "💎 Cofres, runas, equipo y armas escondidas esperando a alguien digno.",
     "🗺️ Un mapa que te guía a donde quieras ir.",
@@ -18,6 +19,10 @@
     {
       "imagen": "imagenes/portada-leviatan.png",
       "dice": "Un cazador frente al Leviatán en su templo hundido"
+    },
+    {
+      "imagen": "imagenes/portada-valle.png",
+      "dice": "Un cazador y el lobo alfa, que aúlla, frente al coloso dormido en el hielo, bajo la aurora"
     },
     {
       "imagen": "imagenes/portada-fenix.png",

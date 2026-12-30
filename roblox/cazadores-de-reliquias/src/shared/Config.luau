@@ -133,10 +133,15 @@ Config.Abismo = { nombre = "🌊 La Fosa del Abismo", x0 = -2082, x1 = -1918, z0
 Config.Cima = { nombre = "🐉 La Cima del Dragón Dormido", x0 = 1918, x1 = 2082, z0 = -1802, z1 = -1598, clima = "Cima" } :: Zona
 -- Una plaza que flota en el cielo: se llega por la puerta del refugio que cierran los sellos de los otros ocho jefes (server/EscenarioAtrio).
 Config.Atrio = { nombre = "☀️ El Atrio del Cielo Olvidado", x0 = -2082, x1 = -1918, z0 = -1802, z1 = -1598, clima = "Atrio" } :: Zona
+-- Un valle nevado entre riscos, para quien ya le quedan chicos los campamentos de las ruinas: no tiene jefe, sólo a quien duerme al fondo. Se
+-- llega por la Grieta Helada, detrás del acueducto roto (server/EscenarioNieve). Su terreno: `modelos/valle.py`.
+Config.Nieve = { nombre = "🏔️ El Valle del Coloso Dormido", x0 = 1880, x1 = 2120, z0 = 1500, z1 = 1760, clima = "Nieve" } :: Zona
 Config.Ruinas = { nombre = "🌿 Ruinas olvidadas", x0 = -200, x1 = 200, z0 = -480, z1 = -80, clima = "Ruinas" } :: Zona
 Config.Arenas = { Config.Templo, Config.Pedestal, Config.Tumba, Config.Fundicion, Config.Campo, Config.Nido, Config.Abismo, Config.Cima, Config.Atrio } -- donde hay un jefe
+Config.Lugares = table.clone(Config.Arenas) -- y todo lo que tiene nombre propio
+table.insert(Config.Lugares, Config.Nieve)
 -- A éstas no se llega caminando. Cada pantalla las viste y trae su cielo hasta que te acercas a su entrada (client/Paisaje).
-Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo, Config.Cima, Config.Atrio }
+Config.Aparte = { Config.Pedestal, Config.Fundicion, Config.Nido, Config.Abismo, Config.Cima, Config.Atrio, Config.Nieve }
 
 -- Cómo se cruza a cada lugar apartado, por el clima de su zona. `por`: qué viaje es (cada uno se ve distinto, ver Cliente); `a`: adónde regresa.
 Config.Cruces = {
@@ -145,7 +150,8 @@ Config.Cruces = {
 	Abismo = { jefe = "JefeLeviatan", va = "Sumergirte", que = "El Barco Encallado", regresa = "Salir a flote", por = "Marea" },
 	Cima = { jefe = "JefeDragon", va = "Tocarla", que = "La Campana Dormida", regresa = "Bajar a la selva", por = "Campana" },
 	Atrio = { jefe = "JefeDios", va = "Cruzar", que = "La Puerta de los Ocho Sellos", regresa = "Volver", por = "Sellos", a = "El refugio" },
-} :: { [string]: { jefe: string, va: string, que: string, regresa: string, por: string, a: string? } }
+	Nieve = { nivel = 20, icono = "Valle", va = "Entrar", que = "La Grieta Helada", regresa = "Volver", por = "Ventisca" },
+} :: { [string]: { jefe: string?, nivel: number?, icono: string?, va: string, que: string, regresa: string, por: string, a: string? } } -- sin jefe: para qué nivel es, y su dibujo
 
 -- Luz, cielo, niebla y música de cada lugar. Al entrar a una zona se pasa poco a poco a la suya.
 -- `hora` siempre entre 12 y 23.9: así el sol nunca da la vuelta entera al cambiar de una a otra.
@@ -211,6 +217,11 @@ Config.Climas = {
 		aire = Color3.fromRGB(150, 146, 206), lejania = Color3.fromRGB(66, 58, 122), densidad = 0.24, bruma = 1, tinte = Color3.fromRGB(255, 250, 246),
 		cielo = "Cima", giro = Vector3.zero,
 	},
+	Nieve = { -- el valle del coloso: noche clara de aurora. La nieve devuelve la luz, así que todo se ve; lo lejano se va al azul sin perderse
+		musica = "Nieve", hora = 21.4, brillo = 3.2, techado = Color3.fromRGB(150, 164, 200), afuera = Color3.fromRGB(176, 190, 224),
+		aire = Color3.fromRGB(110, 178, 200), lejania = Color3.fromRGB(34, 58, 116), densidad = 0.24, bruma = 1, tinte = Color3.fromRGB(250, 252, 255),
+		cielo = "Nieve", giro = Vector3.zero,
+	},
 	Atrio = { -- el Dios Olvidado: mediodía por encima de todo; su sol está pintado detrás del hueco redondo de su trono
 		musica = "JefeDios", hora = 13.5, brillo = 2.8, techado = Color3.fromRGB(112, 112, 128), afuera = Color3.fromRGB(140, 140, 160),
 		aire = Color3.fromRGB(244, 222, 184), lejania = Color3.fromRGB(120, 140, 190), densidad = 0.2, bruma = 0.5, tinte = Color3.fromRGB(255, 250, 240),
@@ -261,6 +272,9 @@ export type InfoEnemigo = {
 	-- a la vez, y si además enciende el suelo bajo tus pies.
 	barrido: number?, tarda: number?, efecto: string?, orbes: number?, suelo: boolean?,
 	golpe: string?, -- con qué dibujo pega de cerca (EstChicos…)
+	salta: number?, -- cuánto se avienta hacia ti al morder
+	trucos: { string }?, -- lo que hace en cada ataque, por turnos: "golpe", "carga" (embiste) o "aullido" (llama a los suyos y escarcha alrededor)
+	lanza: string?, -- con qué le tira a quien se le trepa (tono de client/Pixel); si no, una piedra
 	-- mira: hacia dónde queda su entrada · cubre: lo que dice su barra cuando no le entra nada · lema: lo que dice su letrero al entrar
 	-- cerca: a qué distancia deja de acercarse (12) · prisa: cuántas veces más rápido camina enfurecido · casa: dónde espera, si no es en medio
 	jefe: { zona: Zona, mira: Vector3, tabla: string, poder: string, icono: string, nivel: number, mision: string, esencias: number, cubre: string?, cerca: number?, prisa: number?, casa: Vector3?, lema: string, cortina: Cortina }?,
@@ -300,6 +314,20 @@ Config.Enemigos = {
 	Brujo = {
 		nombre = "Brujo de brasas", nivel = 17, vida = 210, dano = 9, velocidad = 14, alerta = 52, correa = 48,
 		alcance = 38, espera = 2.8, radio = 2.6, altura = 7, exp = 145, monedas = 27, reaparece = 22, elemento = "Fuego", orbes = 1, suelo = true,
+	},
+	-- El Valle del Coloso Dormido, para los que ya vencieron a los del este
+	LoboCristal = {
+		nombre = "Lobo de cristal", nivel = 22, vida = 430, dano = 14, velocidad = 19, alerta = 44, correa = 48,
+		alcance = 12, espera = 1.9, radio = 3, altura = 5.6, exp = 160, monedas = 32, reaparece = 22, elemento = "Hielo", barrido = 5.5, tarda = 0.55, golpe = "Colmillos", salta = 6, lanza = "TURQUESA",
+	},
+	Escarchado = {
+		nombre = "Guerrero escarchado", nivel = 32, vida = 720, dano = 18, velocidad = 11, alerta = 44, correa = 50,
+		alcance = 10, espera = 2.4, radio = 3, altura = 7.4, exp = 380, monedas = 50, reaparece = 24, elemento = "Hielo", barrido = 7.5, tarda = 0.85, golpe = "Mazo", efecto = "lento", lanza = "CELESTE",
+	},
+	Alfa = { -- el más fuerte de los chicos: uno solo, con su manada
+		nombre = "Lobo alfa", nivel = 40, vida = 1500, dano = 23, velocidad = 17, alerta = 50, correa = 60,
+		alcance = 14, espera = 2.1, radio = 4.4, altura = 9, exp = 700, monedas = 80, reaparece = 45, elemento = "Hielo", barrido = 7, tarda = 0.65, golpe = "Garra", salta = 8, lanza = "ESPECTRO",
+		trucos = { "golpe", "golpe", "carga", "golpe", "aullido" }, color = Color3.fromRGB(185, 140, 255),
 	},
 	-- Los jefes van en escalera: cada uno es más difícil que el anterior PARA alguien de su nivel recomendado (que también creció).
 	-- pruebas/escalera.luau lo mide con un robot. Al agregar uno, va en su lugar de OrdenJefes y se ajusta hasta que pase.
@@ -370,6 +398,8 @@ Config.Enemigos = {
 -- Dónde viven los chicos. Entre más lejos del refugio, más fuertes. Al oeste, los del Faraón; al este, los del Señor de la Guerra.
 -- Los construye server/Campamentos y los enseña el mapa del menú. `giro`: hacia dónde da su frente: los senderos entran por el frente o por
 -- los lados, y su espalda queda libre para lo grande.
+-- `dentro`: el lugar apartado donde está (primero hay que cruzar su puerta). `con`: a quién más trae, además de los suyos.
+export type Campamento = { tipo: string, x: number, z: number, cuantos: number, giro: number, dentro: Zona?, con: { tipo: string, cuantos: number }? }
 Config.Campamentos = {
 	{ tipo = "Saqueador", x = -50, z = -174, cuantos = 4, giro = -170 },
 	{ tipo = "Saqueador", x = 48, z = -146, cuantos = 4, giro = -175 },
@@ -388,7 +418,13 @@ Config.Campamentos = {
 	{ tipo = "Centinela", x = -84, z = 192, cuantos = 3, giro = -58 },
 	{ tipo = "Esqueleto", x = -116, z = 384, cuantos = 4, giro = -54 },
 	{ tipo = "Brujo", x = 116, z = 386, cuantos = 3, giro = 53 },
-} :: { { tipo: string, x: number, z: number, cuantos: number, giro: number } }
+	-- el valle nevado (los mismos lugares que en modelos/valle.py)
+	{ tipo = "LoboCristal", x = 1942, z = 1696, cuantos = 4, giro = -90, dentro = Config.Nieve },
+	{ tipo = "LoboCristal", x = 1942, z = 1600, cuantos = 4, giro = -90, dentro = Config.Nieve },
+	{ tipo = "Escarchado", x = 2062, z = 1690, cuantos = 3, giro = 90, dentro = Config.Nieve },
+	{ tipo = "Escarchado", x = 2060, z = 1600, cuantos = 3, giro = 90, dentro = Config.Nieve },
+	{ tipo = "Alfa", x = 2000, z = 1554, cuantos = 1, giro = 180, dentro = Config.Nieve, con = { tipo = "LoboCristal", cuantos = 3 } },
+} :: { Campamento }
 
 Config.OrdenJefes = { "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios" }
 
@@ -735,6 +771,6 @@ function Config.mision(id: string): Mision?
 	return nil
 end
 -- Al llegar a la zona, la flecha ya no hace falta (si no, señalaría hacia atrás: a la entrada).
-Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo, EntradaCima = Config.Cima, EntradaAtrio = Config.Atrio }
+Config.ZonaDeEntrada = { EntradaRuinas = Config.Ruinas, EntradaTemplo = Config.Templo, EntradaTumba = Config.Tumba, EntradaFundicion = Config.Fundicion, EntradaCampo = Config.Campo, EntradaNido = Config.Nido, EntradaAbismo = Config.Abismo, EntradaCima = Config.Cima, EntradaAtrio = Config.Atrio, EntradaNieve = Config.Nieve }
 
 return Config

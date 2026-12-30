@@ -1,4 +1,4 @@
--- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | fenix | dios | icono | carga.
+-- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | fenix | dios | valle | icono | carga.
 -- Se toman al doble (ESCALA=2) y modelos/pases.py las deja en imagenes/ a su medida.
 local ESCENAS = {
 	guardian = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 4.2, 36 }, cam = { 12, 4, 47 }, mira = { -16, 10, 0 }, campo = 54, reliquia = "Espada", equipo = "JefeAlba" },
@@ -10,11 +10,14 @@ local ESCENAS = {
 	icono = { jefe = "JefePiedra", que = "furia1", t = 0.42, donde = { 26, 44 }, cam = { -9, 4.5, 33 }, mira = { 0.6, 17, 0 }, campo = 41, reliquia = "Espada", equipo = "JefeAlba", ancho = 512, alto = 512 },
 	-- el fondo de la pantalla de carga: el cazador más a la derecha, para que a la izquierda quepa el título
 	carga = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 5.2, 35.3 }, cam = { 12, 4, 47 }, mira = { -23.2, 7.5, 0 }, campo = 50, reliquia = "Espada", equipo = "JefeAlba", ancho = 1024, alto = 576 },
+	-- el Alfa aúlla y, atrás, el coloso en su hielo con los ojos abiertos (medido desde el centro del valle)
+	valle = { jefe = "Alfa", que = "aullido", t = 1.1, donde = { 6.8, -66.5 }, hacia = { -1, -86 }, lobo = { -6.2, -74 }, ve = { 4, -65 }, cam = { 2, 9.2, -56 }, mira = { 0, 20.3, -94 }, campo = 74, reliquia = "Espada", equipo = "JefeFenix" },
 	duelo = { jefe = "JefeFenix", reliquia = "Hielo", equipo = "JefeDragon", campo = 66 }, -- en el coliseo: dos cazadores y, atrás de cada uno, el gigante de su poder
 }
 local nombre = M.datos.escena or "guardian"
 local E = ESCENAS[nombre]
-vestir(E.jefe, "JefeLeviatan")
+if nombre == "valle" then M.CIELOS = { "Nieve", "Ruinas" } end
+vestir(E.jefe, "JefeLeviatan", E.equipo)
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -40,7 +43,7 @@ local function cazador(quien, reliquia, equipo)
 	end
 	return j
 end
-local j = cazador("Ana", E.reliquia, E.equipo)
+local j = cazador("Ana", M.datos.reliquia or E.reliquia, E.equipo)
 M.workspace.CurrentCamera.ViewportSize = { X = E.ancho or 960, Y = E.alto or 540 }
 local function foto(a, b, de)
 	for _, x in M.workspace:GetDescendants() do -- sin letreros sobre las cabezas
@@ -98,6 +101,39 @@ if nombre == "duelo" then
 	end
 	M.avanzar(0.48)
 	foto(ojo, mira, c)
+elseif nombre == "valle" then
+	for k, x in M.datos do -- para probar otras tomas: cam=x,y,z mira=x,y,z donde=x,z lobo=x,z ve=x,z (a dónde voltea) hacia=x,z (a dónde ve el cazador) campo=n que=gesto t=segundo
+		if k == "escena" then continue end
+		local l = string.split(x, ",")
+		for i, n in l do l[i] = tonumber(n) or n end
+		E[k] = if #l > 1 then l else l[1]
+	end
+	local centro, Relieve = v3(2000, 0, 1630), M.modulo("ReplicatedStorage/Compartido/Relieve")
+	local function en(p) return centro + v3(p[1], p[2], p[3]) end
+	local function piso(p) local q = centro + v3(p[1], 0, p[2]) return v3(q.X, Relieve.piso(q.X, q.Z), q.Z) end
+	local alfa = nil
+	for _, x in Config.Enemigos do x.alerta = 0 end
+	servidor(function()
+		for i, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do
+			m.listo, m.info.velocidad = 1e9, 0
+			m.casa = if m.tipo == "Alfa" then piso(E.lobo) else centro + v3((i % 18) * 5 - 45, 0, 78) -- los demás, atrás de la cámara
+			m.pos = m.casa
+			if m.tipo == "Alfa" then alfa = m end
+		end
+	end)
+	local p, ojo = piso(E.donde), en(E.cam)
+	teletransportar(j, p.X, p.Z)
+	M.camaraDe[j] = function() return M.CFrame.lookAt(ojo, en(E.mira)) end
+	M.avanzar(6) -- a que llegue el valle y pase el parpadeo del cielo
+	teletransportar(j, p.X, p.Z) mirar(j, if E.hacia then piso(E.hacia) else alfa.pos)
+	servidor(function() alfa.pos, alfa.mira = alfa.casa, (((if E.ve then piso(E.ve) else p) - alfa.casa) * v3(1, 0, 1)).Unit end)
+	M.avanzar(1)
+	M.grabando = true
+	M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Valle").saluda() end)
+	M.avanzar(1.2)
+	servidor(function() M.modulo("ServerScriptService/Juego/Combate").efecto("gesto", alfa.pos, { raiz = alfa.raiz, gesto = E.que, dur = 1.7 }) end)
+	M.avanzar(E.t)
+	foto(ojo, en(E.mira))
 else
 	local base, m = BASES[E.jefe], nil
 	local Plan, Tacticas = M.modulo("ServerScriptService/Juego/Jefes")[E.jefe], M.modulo("ServerScriptService/Juego/Tacticas")

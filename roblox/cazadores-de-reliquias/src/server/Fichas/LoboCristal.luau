@@ -1,0 +1,32 @@
+-- Armado de LoboCristal (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 0bed547a51abf220.
+local V, C = Vector3.new, Color3.fromHex
+return {
+	alto = 5.6,
+	pesa = 0.1,
+	piezas = {
+		{ n = "LowerTorso", de = "LowerTorso", centro = V(0.005, 4.0687, 1.5), junta = "LowerTorso", padre = "", pivote = V(0, 3.5, 1.625), tono = C("#495B63") },
+		{ n = "LowerTorso_luz", de = "LowerTorso", centro = V(0.0667, 4.6312, 1.5), luz = C("#57E8D8") },
+		{ n = "UpperTorso", de = "UpperTorso", centro = V(0, 4.0625, -0.8125), junta = "UpperTorso", padre = "LowerTorso", pivote = V(0, 3.625, 0.25), tono = C("#52676E") },
+		{ n = "UpperTorso_luz", de = "UpperTorso", centro = V(-0.0632, 5.1875, -0.6875), luz = C("#57E8D8") },
+		{ n = "Cuello", de = "Cuello", centro = V(0.0063, 4.13, -2.495), junta = "Cuello", padre = "UpperTorso", pivote = V(0, 3.875, -1.625), tono = C("#3E3D48") },
+		{ n = "Melena", de = "Melena", centro = V(0.0063, 3.755, -1.995), junta = "Melena", padre = "UpperTorso", pivote = V(0, 3.875, -1.625), tono = C("#63626B") },
+		{ n = "Head", de = "Head", centro = V(0, 4.8125, -3.25), junta = "Head", padre = "Cuello", pivote = V(0, 4.75, -2.5), tono = C("#72727A") },
+		{ n = "Head_luz", de = "Head", centro = V(0, 5.0625, -3.3125), luz = C("#57E8D8") },
+		{ n = "Quijada", de = "Quijada", centro = V(0, 4.375, -3.4375), junta = "Quijada", padre = "Head", pivote = V(0, 4.25, -2.875), tono = C("#B3B0B5") },
+		{ n = "Orejas", de = "Orejas", centro = V(0, 5.6875, -2.75), junta = "Orejas", padre = "Head", pivote = V(0, 5.25, -2.625), tono = C("#322E3B") },
+		{ n = "Cola", de = "Cola", centro = V(0, 3.4375, 3.0625), junta = "Cola", padre = "LowerTorso", pivote = V(0, 3.75, 2.5), tono = C("#3E3D48") },
+		{ n = "Cola2", de = "Cola2", centro = V(0.0063, 2.3175, 3.9425), junta = "Cola2", padre = "Cola", pivote = V(0, 3, 3.625), tono = C("#6F6E76") },
+		{ n = "RightUpperArm", de = "RightUpperArm", centro = V(0.8125, 2.875, -1), junta = "RightUpperArm", padre = "UpperTorso", pivote = V(0.625, 3.25, -1.5), tono = C("#615F69") },
+		{ n = "LeftUpperArm", de = "LeftUpperArm", centro = V(-0.8125, 2.875, -1), junta = "LeftUpperArm", padre = "UpperTorso", pivote = V(-0.625, 3.25, -1.5), tono = C("#615F69") },
+		{ n = "RightLowerArm", de = "RightLowerArm", centro = V(0.695, 1.4375, -0.9325), junta = "RightLowerArm", padre = "RightUpperArm", pivote = V(0.75, 2.125, -0.6875), tono = C("#73717B") },
+		{ n = "LeftLowerArm", de = "LeftLowerArm", centro = V(-0.695, 1.4375, -0.9325), junta = "LeftLowerArm", padre = "LeftUpperArm", pivote = V(-0.75, 2.125, -0.6875), tono = C("#73717B") },
+		{ n = "RightHand", de = "RightHand", centro = V(0.6813, 0.4375, -1.4438), junta = "RightHand", padre = "RightLowerArm", pivote = V(0.75, 0.625, -1.125), tono = C("#939199") },
+		{ n = "LeftHand", de = "LeftHand", centro = V(-0.6813, 0.4375, -1.4438), junta = "LeftHand", padre = "LeftLowerArm", pivote = V(-0.75, 0.625, -1.125), tono = C("#939199") },
+		{ n = "RightUpperLeg", de = "RightUpperLeg", centro = V(0.8125, 2.9375, 1.6875), junta = "RightUpperLeg", padre = "LowerTorso", pivote = V(0.625, 3.25, 1.75), tono = C("#5D5C66") },
+		{ n = "LeftUpperLeg", de = "LeftUpperLeg", centro = V(-0.8125, 2.9375, 1.6875), junta = "LeftUpperLeg", padre = "LowerTorso", pivote = V(-0.625, 3.25, 1.75), tono = C("#5D5C66") },
+		{ n = "RightLowerLeg", de = "RightLowerLeg", centro = V(0.695, 1.625, 1.63), junta = "RightLowerLeg", padre = "RightUpperLeg", pivote = V(0.75, 2, 1.25), tono = C("#706E79") },
+		{ n = "LeftLowerLeg", de = "LeftLowerLeg", centro = V(-0.695, 1.625, 1.63), junta = "LeftLowerLeg", padre = "LeftUpperLeg", pivote = V(-0.75, 2, 1.25), tono = C("#706E79") },
+		{ n = "RightFoot", de = "RightFoot", centro = V(0.6813, 0.75, 1.8062), junta = "RightFoot", padre = "RightLowerLeg", pivote = V(0.75, 1.125, 2.25), tono = C("#828189") },
+		{ n = "LeftFoot", de = "LeftFoot", centro = V(-0.6813, 0.75, 1.8062), junta = "LeftFoot", padre = "LeftLowerLeg", pivote = V(-0.75, 1.125, 2.25), tono = C("#828189") },
+	},
+}

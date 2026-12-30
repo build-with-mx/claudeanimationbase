@@ -500,7 +500,7 @@ function Pruebas.iniciar(mapa: Mapa.Datos)
 	end
 	for clima, p in mapa.puertas do
 		local c = Config.Cruces[clima]
-		lugares[c.jefe], lugares[c.por] = p.llegada, p.vuelta
+		lugares[c.jefe or clima], lugares[c.por] = p.llegada, p.vuelta
 	end
 	for id, piedra in mapa.escondidas do
 		local p = piedra.Position - piedra.CFrame.LookVector * 8

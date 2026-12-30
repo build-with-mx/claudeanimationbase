@@ -588,6 +588,181 @@ TODAS["Glacier"] = glacier
 MUESTRA["Glacier"] = (24, 84, 108)
 
 
+# --- El Valle del Coloso Dormido: nieve, hielo del lago y hielo viejo. De 16 studs los tres. ---
+NIEVE = [(.80, .85, .95), (.85, .89, .965), (.90, .93, .98), (.95, .965, .99), (1, 1, 1)]
+HIELO = [(.50, .65, .82), (.60, .74, .88), (.69, .81, .92), (.78, .87, .95), (.88, .94, .98), (1, 1, 1)]
+VIEJO = [(.66, .74, .87), (.74, .81, .91), (.81, .87, .94), (.875, .92, .965), (.94, .96, .985), (1, 1, 1)]
+
+
+def _ruido_p(r, n, celdas):
+    """Ruido suave que da la vuelta completa (sin costura): una rejilla de azar agrandada con curva."""
+    g = r.random((celdas, celdas))
+    u = np.arange(n) * celdas / n
+    i, f = u.astype(int), u % 1
+    f = f * f * (3 - 2 * f)
+    a, b = g[i % celdas], g[(i + 1) % celdas]
+    filas = a * (1 - f[:, None]) + b * f[:, None]
+    return filas[:, i % celdas] * (1 - f[None]) + filas[:, (i + 1) % celdas] * f[None]
+
+
+def _placas(r, n, k, cubo=0.0, mordida=0.0):
+    """Placas por semilla más cercana, dando la vuelta. Devuelve de quién es cada cuadrito y qué tan cerca está la junta."""
+    P = r.integers(0, n, (k, 2))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    D = []
+    for px, py in P:
+        dx, dy = np.abs(X - px), np.abs(Y - py)
+        dx, dy = np.minimum(dx, n - dx), np.minimum(dy, n - dy)
+        D.append(np.hypot(dx, dy) * (1 - cubo) + (np.maximum(dx, dy) + .45 * np.minimum(dx, dy)) * cubo)
+    D = np.array(D) + r.random((k, 1, 1)) * 4
+    if mordida:
+        D += np.repeat(np.repeat(r.random((1, n // 2, n // 2)) * mordida, 2, 1), 2, 2)
+    o = np.sort(D, 0)
+    return np.argmin(D, 0), o[1] - o[0], P
+
+
+def snow():
+    """Nieve: montoncitos suaves con su sombra azulada abajo a la derecha y su filo claro arriba a la izquierda, surcos de viento y brillos."""
+    n = 128
+    L = Lienzo(n, 151, NIEVE, 3)
+    r = L.r
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    # ondulaciones grandes, apenas un tono abajo: que no sea una plasta
+    L.manchas(26, (20, 60), -1)                                   # hondonadas chicas, apenas un tono abajo
+    L.t = np.clip(L.t, 2, 3)
+    # montoncitos: más anchos que altos, repartidos sin encimarse mucho
+    hechos, puestos = [], 0
+    while puestos < 34:
+        cx, cy = r.integers(0, n, 2)
+        rx = int(r.integers(6, 14)); ry = max(3, int(rx * r.uniform(.45, .65)))
+        if any(min(abs(cx - a), n - abs(cx - a)) < (rx + b) * .9 and min(abs(cy - c_), n - abs(cy - c_)) < (ry + d) * 1.3 for a, c_, b, d in hechos):
+            continue
+        hechos.append((cx, cy, rx, ry)); puestos += 1
+        dx = (X - cx + n // 2) % n - n // 2; dy = (Y - cy + n // 2) % n - n // 2
+        u, v = dx / rx, dy / ry
+        d = np.hypot(u, v); lado = (u + v * 1.25) / 1.6          # > 0 abajo a la derecha
+        dentro = d <= 1
+        L.t[dentro] = 3
+        L.t[dentro & (lado < -.45) & (d > .42)] = 4               # filo claro
+        L.t[dentro & (lado > .50) & (d > .50)] = 2                # panza en sombra
+        L.t[dentro & (lado > .70) & (d > .72)] = 1
+        fuera = (np.hypot((dx - 1.5) / (rx + 1), (dy - 1.5) / (ry + 1)) <= 1) & ~dentro & (lado > .2)
+        L.t[fuera] = np.minimum(L.t[fuera], 2)                    # su sombra en el piso
+    # surcos de viento: rayitas cortas, casi acostadas, con su filo claro arriba
+    for _ in range(34):
+        x, y = r.integers(0, n, 2)
+        for i in range(int(r.integers(5, 12))):
+            L.pon(x + i, y, 2); L.pon(x + i, y - 1, 4)
+            if r.random() < .22:
+                y += 1
+    # brillos: cuadritos blancos sueltos sobre lo claro, pocos
+    q = 0
+    while q < 46:
+        x, y = r.integers(0, n, 2)
+        if L.t[y, x] == 3:
+            L.pon(x, y, 4); q += 1
+    return L
+
+
+def ice():
+    """Lago congelado: placas grandes con grietas blancas que se ramifican, vetas claras en diagonal, burbujas en grupitos y zonas hondas."""
+    n = 128
+    L = Lienzo(n, 163, HIELO, 2)
+    r = L.r
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    quien, borde, P = _placas(r, n, 6)
+    L.t[:] = 2
+    hondo = _ruido_p(r, n, 8) * .6 + _ruido_p(r, n, 13) * .4      # zonas hondas: más oscuras, en dos escalones
+    L.t[hondo < .40] -= 1
+    # vetas en diagonal, como los rayos del bloque del coloso: en manojos de dos o tres
+    veta = np.zeros((n, n), bool)
+    for _ in range(18):
+        x, y = r.integers(0, n, 2)
+        for k in range(int(r.integers(2, 4))):
+            largo, x0, y0 = int(r.integers(10, 30)), x + k * int(r.integers(4, 8)), y + int(r.integers(-3, 4))
+            for i in range(largo):
+                veta[(y0 - i) % n, (x0 + i) % n] = veta[(y0 - i) % n, (x0 + i + 1) % n] = True
+    L.t[veta] += 1
+    # grietas: las juntas de las placas, blancas, con un cuadrito de sombra debajo
+    raja = (quien != np.roll(quien, 1, 0)) | (quien != np.roll(quien, 1, 1))   # un hilo de un cuadrito: sin cuñas
+    L.junta = raja.copy()
+    bajo = np.roll(raja, 1, 0) & ~raja
+    L.t[bajo] = np.maximum(L.t[bajo] - 1, 0)
+    L.t[raja] = 5
+    # ramitas: salen de una grieta y se meten a la placa en diagonal, se bifurcan y se acaban antes de tocar otra
+    ys, xs = np.nonzero(raja)
+    for _ in range(44):
+        i = int(r.integers(0, len(xs))); x, y = int(xs[i]), int(ys[i])
+        dx, dy = int(r.choice([-1, 1])), int(r.choice([-1, 1]))
+        ramas = [(x, y, dx, dy, int(r.integers(12, 34)))]
+        while ramas:
+            x, y, dx, dy, largo = ramas.pop()
+            for k in range(largo):
+                x += dx if r.random() < .8 else 0
+                y += dy if r.random() < .62 else 0
+                if k > 2 and L.junta[(y + dy) % n, (x + dx) % n]:
+                    break
+                if not L.junta[y % n, x % n]:
+                    L.pon(x, y, 5 if k < largo * .6 else 4); L.junta[y % n, x % n] = True
+                if k == largo // 2 and largo > 9 and r.random() < .6:
+                    ramas.append((x, y, dx, -dy if r.random() < .5 else 0 or dy, largo // 2))
+    # burbujas atrapadas: grupitos de puntos claros con su sombrita
+    for _ in range(13):
+        x, y = r.integers(0, n, 2)
+        for _ in range(int(r.integers(3, 7))):
+            bx, by = x + int(r.integers(-5, 6)), y + int(r.integers(-4, 5))
+            if L.junta[by % n, bx % n] or L.junta[(by + 1) % n, (bx + 1) % n]:
+                continue
+            L.pon(bx, by, 5); L.mas(bx + 1, by + 1, -1)
+            if r.random() < .35:
+                L.pon(bx + 1, by, 4)
+    return L
+
+
+def salt():
+    """Hielo viejo y opaco (material Salt): caras facetadas grandes en escalones, con nieve metida en las juntas."""
+    n = 128
+    L = Lienzo(n, 173, VIEJO, 2)
+    r = L.r
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    quien, borde, P = _placas(r, n, 8, cubo=1.0, mordida=1.2)
+    k = len(P)
+    tono = r.choice([2, 2, 3], k)
+    L.t = tono[quien]
+    # cada bloque se parte en dos caras por una diagonal que pasa por su centro: una más clara que la otra
+    px, py = P[quien, 0], P[quien, 1]
+    dx = (X - px + n // 2) % n - n // 2; dy = (Y - py + n // 2) % n - n // 2
+    inc = r.choice([-1.0, -.5, .5, 1.0], k)[quien]
+    cara = (dy - dx * inc + r.integers(-4, 5, k)[quien]) < 0
+    L.t[cara] += 1
+    cara2 = (dy + dx * inc * .6 - 9 - r.integers(0, 8, k)[quien]) > 0                # otra faceta, abajo: en sombra
+    L.t[cara2] -= 1
+    arista = cara & ~np.roll(cara, 1, 0)                           # la arista entre las dos caras, un hilo de luz
+    L.t[arista & (borde > 3)] += 1
+    # escalón: luz en la orilla de arriba a la izquierda, sombra en la de abajo a la derecha
+    junta = borde < 1.5
+    L.junta = junta
+    L.t[(np.roll(junta, 1, 0) | np.roll(junta, 1, 1)) & ~junta] += 1
+    som = (np.roll(junta, -1, 0) | np.roll(junta, -1, 1) | np.roll(junta, -2, 0)) & ~junta
+    L.t[som] -= 1
+    L.t = np.clip(L.t, 0, 4)
+    # nieve en las juntas: blanca, más gorda a ratos, con su sombra azul abajo
+    gorda = _ruido_p(r, n, 8)
+    nieve = junta | ((borde < 3.4) & (gorda > .5))
+    L.t[np.roll(nieve, 1, 0) & ~nieve] = np.maximum(L.t[np.roll(nieve, 1, 0) & ~nieve] - 1, 0)
+    L.t[nieve] = 5
+    L.t[nieve & np.roll(~nieve, -1, 0) & (gorda < .5)] = 4
+    L.junta = nieve
+    L.manchas(26, (4, 10), -1)
+    L.manchas(18, (3, 7), 1)
+    L.t = np.where(nieve, L.t, np.clip(L.t, 0, 4))
+    return L
+
+
+TODAS.update({"Snow": snow, "Ice": ice, "Salt": salt})
+MUESTRA.update({"Snow": (176, 194, 226), "Ice": (118, 190, 228), "Salt": (158, 198, 234)})
+
+
 def main():
     SAL.mkdir(parents=True, exist_ok=True)
     pide = sys.argv[1:] or list(TODAS)

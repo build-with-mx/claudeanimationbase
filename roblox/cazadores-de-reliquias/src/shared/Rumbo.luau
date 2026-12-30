@@ -29,11 +29,11 @@ local CHICOS = 3 -- con tantos niveles más que él, un campamento ya te queda c
 local LEJOS = 10 -- …que no sea de tantos niveles menos que tú
 
 -- Cuál de esos campamentos: el más fuerte que ya aguantas (o de ese enemigo) y, entre iguales, el que te quede más cerca. Nunca uno de la
--- zona roja.
+-- zona roja, ni el de uno que vive solo: para ganar niveles se tendría que esperar a que regrese.
 local function campamento(nivel: number, pos: Vector3?, tipo: string?): Sitios.Sitio
 	local mejor: Sitios.Sitio, cerca = Sitios.Todos[1], math.huge
 	for _, s in Sitios.Todos do
-		if s.clase == "campamento" and not s.roja and s.nivel <= math.max(nivel, 1) and (not tipo or s.tipo == tipo) then
+		if s.clase == "campamento" and not s.roja and s.nivel <= math.max(nivel, 1) and (if tipo then s.tipo == tipo else s.cuantos ~= 1) then
 			local d = if pos and s.punto then Vector3.new(pos.X - s.punto.X, 0, pos.Z - s.punto.Z).Magnitude else 0
 			if mejor.clase ~= "campamento" or s.nivel > mejor.nivel or (s.nivel == mejor.nivel and d < cerca) then
 				mejor, cerca = s, d
@@ -127,6 +127,11 @@ local function irALaForja(yo: Yo, que: string, pos: Vector3?): Paso?
 	return { texto = if evoluciona then `Evoluciona {suya} en la forja del refugio: sube de categoría` else `Haz el rework de un ataque de {suya} en la forja del refugio`, va = "Forja" }
 end
 
+-- En las ruinas y en el valle nevado hay campamentos y cofres de sobra: de ahí no te saca la flecha para buscarlos.
+local function dondeHay(pos: Vector3?): boolean
+	return pos ~= nil and (Config.dentro(Config.Ruinas, pos) or Config.dentro(Config.Nieve, pos))
+end
+
 -- Un encargo: lo que pide, cuánto llevas y a dónde ir. Los cofres se encuentran jugando: ahí la flecha sólo lleva a las ruinas.
 function Rumbo.encargo(yo: Yo, pos: Vector3?): Paso?
 	local t = Trabajos.leer(yo.trabajo)
@@ -140,7 +145,7 @@ function Rumbo.encargo(yo: Yo, pos: Vector3?): Paso?
 		va = campamento(Config.NivelMaximo, pos, t.tipo).id
 	elseif t.clase ~= "cofres" then
 		va = campamento(yo.nivel, pos).id
-	elseif not pos or not Config.dentro(Config.Ruinas, pos) then
+	elseif not dondeHay(pos) then
 		va = "EntradaRuinas"
 	end
 	return { texto = `Encargo: {string.lower(string.sub(t.texto, 1, 1))}{string.sub(t.texto, 2)}{if t.meta > 1 then ` ({yo.trabajoVa}/{t.meta})` else ""}`, va = va }
@@ -160,7 +165,7 @@ function Rumbo.mision(yo: Yo, pos: Vector3?): Paso
 		return {}
 	end
 	if m.id == "cazar" or m.id == "usar" then -- primero a las ruinas y, ya ahí, al campamento
-		return { va = if pos and Config.dentro(Config.Ruinas, pos) then campamento(yo.nivel, pos).id else "EntradaRuinas" }
+		return { va = if dondeHay(pos) then campamento(yo.nivel, pos).id else "EntradaRuinas" }
 	elseif m.id == "subir" then
 		return { texto = `Sube tu arma o tu poder a nivel 4: así abren más ataques ({math.min(math.max(yo.mejor("arma"), yo.mejor("poder")), 4)}/4)`, va = entrena(yo, pos).id }
 	elseif m.id == "evolucionar" or m.id == "rework" then

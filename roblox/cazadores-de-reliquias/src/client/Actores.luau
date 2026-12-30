@@ -4,15 +4,12 @@
 -- Los movimientos están hechos a mano como POSES (cadera, pecho, cabeza, manos con la dirección del arma y pies) y
 -- se convierten en giros de cada articulación al crear el primer cuerpo de cada tipo, con las medidas de ese cuerpo:
 -- así las manos llegan donde se pide, el arma apunta a donde se quiere y los pies pisan sin patinar.
+local Fieras = require(script.Parent:WaitForChild("Fieras"))
+local Huesos = require(script.Parent:WaitForChild("Huesos"))
 local Titere = require(script.Parent:WaitForChild("Titere"))
 
 type Clip = Titere.Clip
--- `gestos`: varias maneras del mismo aviso, que se van turnando. `flota`: qué tan alto va del piso.
--- `desdeCorrer` / `desdeCaminar`: el mismo movimiento arrancando desde esa postura.
-export type Papel = {
-	andar: Titere.Andar, gestos: { [string]: { Clip } }, cae: Clip, aterriza: Clip, flota: number?,
-	desdeCorrer: { [Clip]: Clip }?, desdeCaminar: { [Clip]: Clip }?,
-}
+export type Papel = Titere.Papel
 export type Actor = {
 	t: Titere.Titere, papel: Papel, turnos: { [string]: number }, cayendo: boolean, fase: number, reloj: number,
 	pega: number, hasta: number, -- entre qué momentos el arma deja estela
@@ -42,36 +39,7 @@ export type Pose = {
 
 local NADA = CFrame.identity
 local CERO = Vector3.zero
-local function perp(v: Vector3): Vector3
-	local c = v:Cross(Vector3.yAxis)
-	if c.Magnitude < 0.1 then
-		c = v:Cross(Vector3.xAxis)
-	end
-	return c.Unit
-end
--- el giro más corto que lleva la dirección a hasta la b
-local function deA(a: Vector3, b: Vector3): CFrame
-	local u, v = a.Unit, b.Unit
-	local c = u:Cross(v)
-	local m = c.Magnitude
-	if m > 1e-6 then
-		return CFrame.fromAxisAngle(c / m, math.atan2(m, u:Dot(v)))
-	elseif u:Dot(v) < 0 then
-		return CFrame.fromAxisAngle(perp(u), math.pi)
-	end
-	return NADA
-end
--- un marco con x en el primer eje y el segundo lo más cerca posible de y
-local function marco(x: Vector3, y: Vector3): CFrame
-	local a = x.Unit
-	local b = y - a * y:Dot(a)
-	b = if b.Magnitude > 1e-5 then b.Unit else perp(a)
-	local c = a:Cross(b)
-	return CFrame.new(0, 0, 0, a.X, b.X, c.X, a.Y, b.Y, c.Y, a.Z, b.Z, c.Z)
-end
-local function grados(x: number, y: number, z: number): CFrame
-	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
-end
+local perp, deA, marco, grados, dosHuesos, curva = Huesos.perp, Huesos.deA, Huesos.marco, Huesos.grados, Huesos.dosHuesos, Huesos.curva
 -- orientación de una mano: azimut (0 al frente, 90 a su derecha), elevación y cuánto rueda la hoja (o la palma)
 local function apunta(az: number, el: number, rodar: number): CFrame
 	local a, e = math.rad(az), math.rad(el)
@@ -193,24 +161,6 @@ local function entre(a: Intento, b: Intento, u: number): Intento
 end
 
 -- ---------- de la pose a los giros de cada articulación
--- Dos huesos (brazo o pierna): giros del primero y del segundo para que la punta llegue a `d` (desde su origen), con el
--- codo o la rodilla hacia `polo`. `lado` +1 dobla como codo y -1 como rodilla.
-local function dosHuesos(e: Vector3, w: Vector3, d: Vector3, polo: Vector3, lado: number): (CFrame, CFrame)
-	local A = e.Y * w.Y + e.Z * w.Z
-	local B = e.Z * w.Y - e.Y * w.Z
-	local R = math.sqrt(A * A + B * B)
-	local base = e:Dot(e) + w:Dot(w) + 2 * e.X * w.X
-	local largo = math.clamp(d.Magnitude, math.sqrt(math.max(0, base - 2 * R)) + 0.02, math.sqrt(base + 2 * R) - 0.004)
-	local ang = math.atan2(B, A) + lado * math.acos(math.clamp((largo * largo - base) / 2 / R, -1, 1))
-	local segundo = CFrame.Angles(ang, 0, 0)
-	local v = (e + segundo:VectorToWorldSpace(w)).Unit
-	-- hacia dónde sale el codo se mide desde su bisagra (eje x): así doblar o estirar no retuerce el hueso de arriba
-	local pv = v:Cross(Vector3.xAxis) * lado + Vector3.new(0, 0, 0.1 * lado)
-	local u = d.Unit
-	local p1 = polo - u * polo:Dot(u)
-	return marco(u, p1) * marco(v, pv):Inverse(), segundo
-end
-
 -- Lo que se recuerda del cuadro anterior para que ningún hueso dé un salto: hacia dónde quedó cada codo, cuánto
 -- torcía cada antebrazo y cómo rodeaba la mano izquierda el mango. `dt`: cuánto tiempo pasó (nil = primer cuadro).
 -- `meta`: los codos de la guardia; `tira`: cuánto hay que volver a ellos (al final de cada movimiento)
@@ -558,21 +508,6 @@ local function unirPose(a: Pose, b: Pose): Pose
 	return r
 end
 
-local function curva(e: string?, u: number): number
-	if e == "a" then
-		return u * u
-	elseif e == "A" then
-		return u * u * u
-	elseif e == "g" then
-		return 1 - (1 - u) * (1 - u)
-	elseif e == "G" then
-		return 1 - (1 - u) ^ 3
-	elseif e == "s" then
-		return u * u * (3 - 2 * u)
-	end
-	return u
-end
-
 -- Poses con su momento. En los que se repiten se cierra solo (la última vuelve a ser la primera).
 local function deClaves(c: Cuerpo, guardia: Pose, claves: { Pose }, bucle: boolean, largo: number): (number) -> Intento
 	local lista: { { t: number, e: string?, x: Intento } } = {}
@@ -641,7 +576,7 @@ type Marcha = {
 	bote: number, agacha: number, lado: number?, -- rebote (+ caminar, - correr), agachado, vaivén
 	inclina: number?, cadera: number?, contra: number?, cabeza: number?, -- cabeceo, giro de cadera, contragiro del pecho
 	brazoD: number?, brazoI: number?, sube: number?, -- cuánto se mecen las manos
-	cojo: { apoyo: number, alza: number, punta: number, giro: number }?, -- la pierna derecha arrastrada
+	cojo: { apoyo: number, alza: number, punta: number, giro: number, lado: number? }?, -- una pierna arrastrada: la derecha o, con lado = -1, la izquierda
 	extra: ((number, Pose) -> ())?, -- lo que las manos o la cabeza hagan de más en cada momento del ciclo
 }
 local function marcha(c: Cuerpo, base: Pose, m: Marcha): Clip
@@ -651,7 +586,7 @@ local function marcha(c: Cuerpo, base: Pose, m: Marcha): Clip
 		local function pie(fase: number, lado: number): Num
 			local apoyo, alzar, talon, puntilla, giro = m.apoyo, m.alza, m.talon or 14, m.puntilla or 28, -lado * (m.afuera or 4)
 			local cojo = m.cojo
-			if cojo and lado > 0 then
+			if cojo and lado == (cojo.lado or 1) then
 				apoyo, alzar, talon, puntilla, giro = cojo.apoyo, cojo.alza, 0, cojo.punta, cojo.giro
 			end
 			local viaje = m.vel * apoyo * m.largo -- lo que recorre mientras pisa
@@ -1300,6 +1235,94 @@ PAPELES.Esqueleto = function(c: Cuerpo): Papel
 	}, paseo, embiste)
 end
 
+-- ---------- ESCARCHADO: un guardia que salió andando del hielo. Tieso y pesado: camina con el mazo a rastras y, cuando lo alza, se va con él.
+PAPELES.Escarchado = function(c: Cuerpo): Papel
+	local G: Pose = { -- el mazo recargado en la nieve, a su derecha, y las dos manos en el mango
+		c = { -0.05, -0.16, 0.02, -4, 10, -2 }, p = { -10, -10, -3 }, h = { 2, 2, 5 },
+		dm = { 0.95, 2.6, -0.85, 40, -24, 0 }, a = -0.55, cd = { 1, -0.3, 0.3 }, ci = { -0.8, -0.8, 0.1 },
+		D = { 0.68, 0.3, -26 }, I = { -0.68, -0.34, 10 },
+	}
+	c.guardia = intento(c, G)
+	local quieto = bucleDe(c, G, 4.8, {
+		{ t = 0, e = "c" },
+		-- se le va congelando el cuerpo: se dobla, se le cae la cabeza… y se sacude para no volver a quedarse
+		{ t = 1.5, e = "c", c = { -0.02, -0.26, 0, -5, 10, -3 }, p = { -18, -10, -5 }, h = { -10, 4, 9 }, dm = { 0.95, 2.45, -0.85, 40, -22, 0 } },
+		{ t = 3.0, e = "c", c = { 0.02, -0.34, 0, -6, 9, -4 }, p = { -24, -8, -6 }, h = { -20, 2, 12 }, dm = { 0.95, 2.36, -0.85, 40, -21, 0 } },
+		{ t = 3.5, e = "s", c = { -0.06, -0.08, 0.04, -1, 11, -1 }, p = { -2, -14, 0 }, h = { 12, -12, -6 }, dm = { 0.95, 2.75, -0.82, 40, -25, 0 } },
+		{ t = 3.95, e = "s", p = { -5, -6, -2 }, h = { 8, 14, 5 } },
+	})
+	local paseo: Pose = unirPose(G, {
+		c = { 0, -0.14, 0, -7, 0, 0 }, p = { -10, -10, 0 }, h = { 2, 8, 0 },
+		d = { 1.3, 2.25, 0.3, 158, -37, 0 }, cd = { 0.8, -0.3, 0.8 }, i = { -1.05, 2.0, -0.35, 0, -70, 0 }, ci = { -0.8, -0.5, 0.6 },
+	})
+	local camina = marcha(c, paseo, {
+		largo = 0.9, vel = 11 / c.s / 2, apoyo = 0.58, ancho = 0.62, alza = 0.34, bote = 0.08, agacha = -0.06, lado = 0.17,
+		cadera = 8, contra = 1.2, cabeza = 3, brazoI = 0.4, brazoD = 0.03, talon = 12, puntilla = 22, afuera = 10,
+		cojo = { lado = -1, apoyo = 0.5, alza = 0.12, punta = 14, giro = 18 }, -- la pierna que se le quedó en el hielo
+	})
+	local embiste: Pose = unirPose(G, {
+		c = { 0, -0.26, -0.2, -18, 0, 0 }, p = { -16, -22, 0 }, h = { 8, 12, 0 },
+		dm = { 1.2, 2.4, 0.05, 146, -24.5, 40 }, a = -0.5, cd = { 0.9, -0.4, 0.6 }, ci = { -0.7, -0.9, 0 },
+	})
+	local corre = marcha(c, embiste, {
+		largo = 0.62, vel = 11 / c.s, apoyo = 0.4, ancho = 0.5, alza = 0.55, bote = -0.1, agacha = 0, lado = 0.08,
+		cadera = 11, contra = 1.0, brazoD = 0.06, talon = 6, puntilla = 30, centro = 0.06,
+	})
+
+	-- mazazo: lo alza con todo el cuerpo, se le va hacia atrás y lo deja caer
+	local mazazo = accion(c, G, 1.9, 0.7, 0.85, {
+		{ t = 0 },
+		{ t = 0.2, e = "s", c = { 0, -0.36, 0.08, -6, 8, 0 }, p = { -22, -8, 0 }, h = { 6, 0, 0 }, dm = { 0.9, 2.35, -0.85, 34, -21, 0 } },
+		{ t = 0.5, e = "s", c = { 0, -0.1, 0.22, 8, -6, 0 }, p = { 16, -8, 0 }, h = { 6, 4, 0 }, dm = { 0.62, 4.5, -0.1, 170, 62, 0 }, cd = { 1, -0.4, 0.2 }, ci = { -1, -0.5, 0.2 }, D = { 0.7, 0.55, -30 } },
+		{ t = 0.7, e = "s", c = { 0, 0.02, 0.32, 13, -6, 0 }, p = { 26, -8, 0 }, dm = { 0.6, 4.7, 0.25, 176, 40, 0 } },
+		{ t = 0.78, e = "a", c = { 0, -0.25, -0.1, -6, 0, 0 }, p = { -8, 0, 0 }, dm = { 0.3, 4.4, -1.0, 4, 68, 0 }, I = { -0.68, -0.8, 8, 0.12 } },
+		{ t = 0.85, c = { 0, -0.7, -0.5, -16, 0, 0 }, p = { -40, 0, 0 }, h = { 6, 0, 0 }, dm = { 0.12, 2.05, -1.55, 0, -19, 0 }, I = { -0.68, -1.05, 8 }, D = { 0.72, 0.6, -30 } },
+		{ t = 0.95, e = "g", c = { 0, -0.82, -0.54, -18, 0, 0 }, p = { -46, 0, 0 }, dm = { 0.12, 1.9, -1.55, 0, -21, 0 } },
+		{ t = 1.3, e = "s", c = { 0, -0.76, -0.5, -17, 0, 0 }, p = { -42, 0, 0 }, h = { 24, 0, 0 } },
+		{ t = 1.9, e = "s", base = true },
+	})
+	-- barrida: de lado a lado, y el mazo se lo lleva de paso
+	local barrida = accion(c, G, 1.85, 0.68, 0.85, {
+		{ t = 0 },
+		{ t = 0.24, e = "s", c = { 0.1, -0.3, 0.08, -4, -26, 0 }, p = { -6, -26, 0 }, dm = { 1.3, 2.5, -0.15, 112, -8, 90 }, cd = { 1, -0.4, 0.5 }, ci = { -0.4, -1, -0.3 } },
+		{ t = 0.55, e = "s", c = { 0.16, -0.42, 0.2, -3, -42, 0 }, p = { 0, -50, 3 }, h = { -4, 22, 0 }, dm = { 1.2, 2.75, 0.35, 156, 6, 90 }, D = { 0.7, 0.6, -45 } },
+		{ t = 0.68, e = "s", c = { 0.18, -0.46, 0.22, -3, -46, 0 }, p = { 2, -56, 4 }, dm = { 1.15, 2.8, 0.45, 168, 8, 90 } },
+		{ t = 0.77, e = "a", c = { 0, -0.36, -0.12, -6, -10, 0 }, p = { -8, -10, 0 }, h = { -4, 6, 0 }, dm = { 1.05, 2.6, -1.25, 62, -4, 90 }, I = { -0.68, -0.8, 8, 0.12 } },
+		{ t = 0.85, c = { -0.05, -0.46, -0.44, -10, 14, 0 }, p = { -14, 18, -3 }, dm = { 0.2, 2.4, -1.7, -4, -8, 90 }, I = { -0.68, -1.0, 8 } },
+		{ t = 1.0, e = "g", c = { -0.14, -0.46, -0.48, -10, 34, 0 }, p = { -10, 54, -5 }, h = { -4, -12, 0 }, dm = { -1.0, 2.5, -1.05, -104, -2, 90 } },
+		{ t = 1.28, e = "s", c = { -0.22, -0.52, -0.4, -8, 42, -4 }, p = { -16, 58, -8 }, h = { -8, -20, 0 }, dm = { -1.1, 2.35, -0.85, -122, -14, 90 } },
+		{ t = 1.85, e = "s", base = true },
+	})
+	-- desde abajo: lo trae de atrás rozando la nieve y remata por encima del hombro
+	local cucharon = accion(c, G, 1.8, 0.66, 0.85, {
+		{ t = 0 },
+		{ t = 0.25, e = "s", c = { 0.1, -0.35, 0.1, -6, -22, 0 }, p = { -16, -26, 0 }, h = { 2, 14, 0 }, dm = { 1.25, 2.3, 0.0, 132, -20, 30 }, cd = { 1, -0.3, 0.6 }, ci = { -0.5, -1, -0.2 } },
+		{ t = 0.55, e = "s", c = { 0.16, -0.3, 0.25, 0, -36, 0 }, p = { -4, -46, 6 }, h = { 0, 24, 0 }, dm = { 1.25, 2.8, 0.45, 166, 4, 30 }, D = { 0.7, 0.62, -40 } },
+		{ t = 0.66, e = "s", c = { 0.18, -0.32, 0.28, 0, -40, 0 }, p = { -2, -52, 7 }, dm = { 1.2, 2.95, 0.5, 172, 10, 30 } },
+		{ t = 0.77, e = "a", c = { 0.02, -0.66, -0.1, -10, -8, 0 }, p = { -28, -12, 0 }, h = { 4, 6, 0 }, dm = { 1.0, 1.95, -1.0, 72, -17, 50 }, I = { -0.68, -0.85, 8, 0.08 } },
+		{ t = 0.85, c = { -0.04, -0.5, -0.45, -10, 10, 0 }, p = { -20, 14, 0 }, dm = { 0.35, 2.15, -1.8, 4, -4, 50 }, I = { -0.68, -1.05, 8 } },
+		{ t = 1.02, e = "g", c = { -0.08, -0.1, -0.36, 2, 28, 0 }, p = { 8, 40, -4 }, h = { 12, -10, 0 }, dm = { -0.75, 4.2, -0.9, -66, 56, 50 }, cd = { 0.6, -0.8, 0 } },
+		{ t = 1.25, e = "s", c = { -0.1, -0.06, -0.3, 4, 32, 0 }, p = { 12, 44, -5 }, dm = { -0.8, 4.35, -0.7, -90, 62, 50 } },
+		{ t = 1.8, e = "s", base = true },
+	})
+	-- ¡te vi!: levanta el mazo, lo deja caer en la nieve y ruge
+	local alerta = accion(c, G, 1.0, 0.42, 0.5, {
+		{ t = 0 },
+		{ t = 0.22, e = "s", c = { 0, -0.04, 0.1, 5, 6, 0 }, p = { 10, -6, 0 }, h = { 10, 0, 0 }, dm = { 0.95, 3.3, -0.75, 38, -4, 0 } },
+		{ t = 0.42, e = "s", c = { 0, 0, 0.12, 6, 6, 0 }, dm = { 0.95, 3.45, -0.72, 38, 2, 0 } },
+		{ t = 0.5, e = "a", c = { 0, -0.42, -0.06, -8, 8, 0 }, p = { -24, -8, 0 }, h = { 14, 0, 0 }, dm = { 0.95, 2.3, -0.92, 40, -21, 0 } },
+		{ t = 0.62, e = "s", c = { 0, -0.3, 0, -4, 8, 0 }, p = { -8, -10, 0 }, h = { 28, 0, 9 } },
+		{ t = 0.76, e = "s", h = { 26, 0, -9 } },
+		{ t = 1.0, e = "s", base = true },
+	})
+	local cae, aterriza = caidas(c, G, { 80, -6 }, 0, { t = 0.36, e = "s", c = { 0, -0.3, 0, -3, 6, 0 }, p = { -10, -4, 0 }, d = { 1.4, 2.7, -0.6, 62, -14, 0 } })
+	return conEntradas(c, {
+		andar = { quieto = quieto, camina = camina, corre = corre },
+		gestos = { golpe = { mazazo, barrida, cucharon }, alerta = { alerta } },
+		cae = cae, aterriza = aterriza,
+	}, paseo, embiste)
+end
+
 -- ---------- BRUJO: encapuchado de las brasas. Agazapado y siniestro, con las garras siempre tejiendo algo.
 PAPELES.Brujo = function(c: Cuerpo): Papel
 	local G: Pose = {
@@ -1401,12 +1424,28 @@ PAPELES.Brujo = function(c: Cuerpo): Papel
 end
 
 local hechos: { [string]: Papel } = {}
+local paraFieras: Fieras.Taller = { -- sus movimientos los va haciendo el mismo ayudante
+	encargar = function(clip: Clip, hacer: () -> ())
+		porHacer[clip] = hacer
+		table.insert(cola, clip)
+	end,
+	descanso = descanso,
+}
 local function preparar(tipo: string, juntas: { Titere.Junta }, piezas: { Titere.Pieza }): Papel?
-	local hacer, cuerpo = PAPELES[tipo], medir(juntas, piezas)
-	if not hacer or not cuerpo then
-		return nil
+	local nuevo: Papel
+	if Fieras.sabe(tipo) then
+		local cuerpo = Fieras.medir(juntas, piezas)
+		if not cuerpo then
+			return nil
+		end
+		nuevo = Fieras.papel(tipo, cuerpo, paraFieras)
+	else
+		local hacer, cuerpo = PAPELES[tipo], medir(juntas, piezas)
+		if not hacer or not cuerpo then
+			return nil
+		end
+		nuevo = hacer(cuerpo)
 	end
-	local nuevo = hacer(cuerpo)
 	listo(nuevo.andar.quieto)
 	listo(nuevo.andar.camina)
 	local corre = nuevo.andar.corre
@@ -1462,7 +1501,7 @@ end)
 
 -- Deja listo un tipo de enemigo antes de mostrarlo. Espera a que quede, sin trabar la pantalla. Primero los de menor `turno`.
 function Actores.calentar(tipo: string, juntas: { Titere.Junta }, piezas: { Titere.Pieza }, turno: number)
-	if hechos[tipo] or not PAPELES[tipo] then
+	if hechos[tipo] or not (PAPELES[tipo] or Fieras.sabe(tipo)) then
 		return
 	end
 	local acabo = false
@@ -1488,6 +1527,7 @@ function Actores.nuevo(tipo: string, juntas: { Titere.Junta }, piezas: { Titere.
 	end
 	local t = Titere.nuevo(juntas, piezas, alto, papel.andar)
 	t.reloj = turno * 0.73 -- que no respiren todos a la vez
+	t.fiera = papel.fiera == true
 	return { t = t, papel = papel, turnos = {}, cayendo = false, fase = turno * 1.7, reloj = 0, pega = 0, hasta = 0, velocidad = 0, brazos = {}, frenados = {} }
 end
 
@@ -1498,13 +1538,13 @@ function Actores.prepararTodo()
 	end
 end
 
--- El servidor avisó: `real` segundos después cae el golpe.
-function Actores.gesto(a: Actor, gesto: string, real: number)
+-- El servidor avisó: `real` segundos después cae el golpe. `cual`: de sus maneras de hacerlo, ésa; si no dice, se van turnando.
+function Actores.gesto(a: Actor, gesto: string, real: number, cual: number?)
 	local lista = a.papel.gestos[gesto]
 	if not lista or a.cayendo then
 		return
 	end
-	local i = a.turnos[gesto] or 0
+	local i = if cual then cual - 1 else a.turnos[gesto] or 0
 	a.turnos[gesto] = i + 1
 	local x = lista[i % #lista + 1]
 	-- si viene corriendo (o paseando) usa la versión que arranca desde esa postura
@@ -1519,7 +1559,7 @@ function Actores.gesto(a: Actor, gesto: string, real: number)
 	local c = listo(otro or x)
 	Titere.hacer(a.t, c, real, 0.14)
 	local golpe = c.golpe
-	if golpe and gesto ~= "alerta" and gesto ~= "suelo" then
+	if golpe and (gesto == "golpe" or gesto == "orbes") then
 		a.pega, a.hasta = a.reloj + real - math.min(golpe - (c.carga or golpe * 0.7), real * 0.45) - 0.03, a.reloj + real + 0.12
 	end
 end
@@ -1598,7 +1638,9 @@ function Actores.paso(a: Actor, centro: CFrame, arriba: number, velocidad: numbe
 		Titere.hacer(t, listo(papel.aterriza), nil, 0.06)
 	end
 	Titere.paso(t, suelo, velocidad, dt, partes, cfs)
-	suavizar(a, math.min(dt, 0.1), cfs, #cfs - #t.piezas)
+	if not t.fiera then
+		suavizar(a, math.min(dt, 0.1), cfs, #cfs - #t.piezas)
+	end
 end
 
 return Actores

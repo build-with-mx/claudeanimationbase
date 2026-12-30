@@ -69,7 +69,7 @@ local function lugarDe(c: Model?): (number?, number?, number)
 	local rumbo = math.floor(math.atan2(v.X, -v.Z) / (math.pi / 4) + 0.5) % 8
 	local lejos = Sitios.aparte(r.Position)
 	if lejos then -- en la estampa de ese lugar
-		for _, s in Sitios.Todos do
+		for _, s in Sitios.EnMapa do
 			local q = LaminaMapa.Lugares[s.id]
 			if s.zona == lejos and q then
 				return q.caja[1] * 2 + 20, q.caja[4] * 2 - 20, rumbo
@@ -211,7 +211,7 @@ local function pintarMundo(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 	end
 
 	-- cada lugar: lo que se toca y su placa
-	for _, sitio in Sitios.Todos do
+	for _, sitio in Sitios.EnMapa do
 		local q = LaminaMapa.Lugares[sitio.id]
 		if not q then
 			continue
@@ -374,7 +374,7 @@ local function pintarMundo(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 		end
 	end
 	-- se abre donde estás; si sólo se repintó, donde lo dejaste
-	local primero = Sitios.de(elegido or "") or Sitios.Todos[1]
+	local primero = Sitios.de(elegido or "") or Sitios.EnMapa[1]
 	local q = LaminaMapa.Lugares[primero.id]
 	if q then
 		apuntar(primero, q)
@@ -412,7 +412,7 @@ local function cuesta(nivel: number): (string, Color3)
 	return "Peligroso para ti", ROJO
 end
 local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: number, elegir: (string) -> ())
-	local s = Sitios.de(elegido or "") or Sitios.Todos[1]
+	local s = Sitios.de(elegido or "") or Sitios.EnMapa[1]
 	local sabido = conocido(s)
 	local info = if s.tipo then Config.Enemigos[s.tipo] else nil
 	local jefe = if info then info.jefe else nil
@@ -422,6 +422,7 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 	local lema = if not sabido then "Nadie sabe cómo se llega"
 		elseif jefe then Kit.sinEmoji(jefe.zona.nombre)
 		elseif info then `{s.cuantos} de estos: {string.lower(info.nombre)}`
+		elseif s.clase == "zona" then "Muy lejos: se entra por una grieta"
 		elseif s.roja then "Zona roja" else "En el refugio"
 	local debajo = Kit.texto(f, lema, 12, 32, dentro, 17, 15, Kit.TENUE, "centro")
 	if jefe and s.tipo and sabido then -- si alguien lo acaba de vencer, en vez del nombre del lugar va cuánto le falta para regresar
@@ -456,10 +457,10 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 	end
 	local function otro(paso: number)
 		local i = 1
-		for k, x in Sitios.Todos do
+		for k, x in Sitios.EnMapa do
 			i = if x.id == s.id then k else i
 		end
-		elegir(Sitios.Todos[(i - 1 + paso) % #Sitios.Todos + 1].id)
+		elegir(Sitios.EnMapa[(i - 1 + paso) % #Sitios.EnMapa + 1].id)
 	end
 	local antes = Kit.boton(f, "Piedra", 4, y + alto / 2 - 22, 44, 44, function()
 		otro(-1)
@@ -505,6 +506,20 @@ local function pintarFicha(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, w: number, h: 
 			Kit.texto(f, `+{info.exp}`, 48, y + 7, 50, 20, 18, Kit.ORO)
 			Kit.icono(f, "Monedas", w / 2 + 2, y, 32)
 			Kit.texto(f, `+{info.monedas} c/u`, w / 2 + 36, y + 7, w / 2 - 44, 20, 18, Kit.ORO)
+		elseif s.zona then -- quiénes viven ahí, y de qué nivel es cada uno
+			local hay: { string } = {}
+			for _, c in Config.Campamentos do
+				if c.dentro == s.zona and not table.find(hay, c.tipo) then
+					table.insert(hay, c.tipo)
+				end
+			end
+			local paso = math.floor(dentro / math.max(1, #hay))
+			for i, tipo in hay do
+				local nivel = Config.Enemigos[tipo].nivel or 1
+				local x = 12 + (i - 1) * paso
+				Kit.icono(f, tipo, x, y, 32)
+				Kit.texto(f, tostring(nivel), x + 36, y + 7, paso - 36, 20, 18, select(2, cuesta(nivel)))
+			end
 		end
 	else
 		Kit.texto(f, DICE[s.id] or "", 14, y, w - 28, 56, 16, Kit.CLARO, "centro", true)

@@ -26,6 +26,7 @@ local Roja = require(script.Parent:WaitForChild("Roja"))
 local Salas = require(script.Parent:WaitForChild("Salas"))
 local Selva = require(script.Parent:WaitForChild("Selva"))
 local Sellos = require(script.Parent:WaitForChild("Sellos"))
+local Valle = require(script.Parent:WaitForChild("Valle"))
 local Vecindario = require(script.Parent:WaitForChild("Vecindario"))
 local Gasto = require(script.Parent:WaitForChild("Gasto"))
 
@@ -110,7 +111,7 @@ local piezas: { [string]: { Parte } } = {}
 local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
 local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
 local sinBano: { [string]: boolean } = {} -- las que ya traen los colores de su tierra (ver `tierraDe`)
-local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true, Alborada = true } -- los juegos hechos para un solo lugar
+local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true, Alborada = true, Glaciar = true, Nieve = true } -- los juegos hechos para un solo lugar
 local azar = Random.new(77)
 -- Aquí cada pieza se busca por su nombre. La Tumba y la Fundición hicieron, cada una, sus «montones»: con el mismo nombre salían los dos
 -- encimados, el oro del Faraón sobre la chatarra del Autómata. `repetidas`: los nombres que traen dos juegos distintos (debe estar vacía).
@@ -154,25 +155,26 @@ local MATA, ORILLA = 130, 250
 local RALOS: { [string]: number } = {
 	PastoA = MATA, PastoB = MATA, PastoC = MATA, FlorA = MATA, FlorB = MATA, FlorC = MATA, Trebol = MATA, MataFlor = MATA, Nenufar = MATA, MataCeniza = MATA, FlorBrasa = MATA, Huesitos = MATA,
 	TaludA = ORILLA, TaludB = ORILLA, TaludC = ORILLA, TaludD = ORILLA, TaludRocaA = ORILLA, TaludRocaB = ORILLA, TaludRocaC = ORILLA, OrillaLosa = ORILLA, Laja = ORILLA, Huella = ORILLA,
+	MataNieveA = MATA, MataNieveB = MATA, HuesosNieve = MATA, OrillaNieveA = ORILLA, OrillaNieveB = ORILLA, OrillaNieveC = ORILLA, OrillaNieveD = ORILLA, HuellaNieve = ORILLA,
 	CenizaA = ORILLA, CenizaB = ORILLA, CenizaC = ORILLA, CenizaD = ORILLA, PenaA = ORILLA, PenaB = ORILLA, PenaC = ORILLA, BrasaA = ORILLA, BrasaB = ORILLA, BrasaC = ORILLA,
 }
 -- Las sombras, igual: en un celular de verdad dibujarlas cuesta tanto como dibujar todo lo demás, y de lejos el piso se ve de canto y no se
 -- notan. Hace sombra lo que tienes cerca; lo muy alto (acantilados, torres, espadas gigantes), desde más lejos.
 local SOMBRA, SOMBRA_ALTA, ALTISIMO = 120, 220, 36
 local CUADRO, DE_A = 64, 160 -- lo que mide cada cuadro; cuántas piezas cambian por vez
-type Cuadro = { x: number, z: number, lejos: number, sombra: boolean, partes: { BasePart }, puesto: boolean }
+type Cuadro = { x: number, z: number, lejos: number, sombra: boolean, partes: { BasePart }, puesto: boolean, donde: Instance }
 local cuadros: { [string]: Cuadro } = {}
 local function mostrar(c: Cuadro, p: BasePart)
 	if c.sombra then
 		p.CastShadow = c.puesto
 	else
-		p.Parent = if c.puesto then carpeta else nil
+		p.Parent = if c.puesto then c.donde else nil
 	end
 end
-local function anotar(p: BasePart, lejos: number, sombra: boolean)
+local function anotar(p: BasePart, donde: Instance, lejos: number, sombra: boolean)
 	local x, z = p.Position.X // CUADRO, p.Position.Z // CUADRO
 	local clave = `{x},{z},{lejos},{sombra}`
-	local c = cuadros[clave] or { x = (x + 0.5) * CUADRO, z = (z + 0.5) * CUADRO, lejos = lejos, sombra = sombra, partes = {}, puesto = true }
+	local c = cuadros[clave] or { x = (x + 0.5) * CUADRO, z = (z + 0.5) * CUADRO, lejos = lejos, sombra = sombra, partes = {}, puesto = true, donde = donde }
 	cuadros[clave] = c
 	table.insert(c.partes, p)
 	if not c.puesto then
@@ -194,6 +196,7 @@ local function ventilar(desde: Vector3)
 	end
 end
 
+local GRANDE = "Nieve" -- de los lugares apartados, el único tan grande que lo chico también se guarda lejos
 local recientes: { BasePart }? = nil -- lo que va poniendo el traje de turno
 local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, tinte: Color3?, sinSombra: boolean?): { BasePart }
 	local puestas = {}
@@ -228,12 +231,12 @@ local function poner(nombre: string, cf: CFrame, escala: Vector3, luz: Color3?, 
 		if recientes then
 			table.insert(recientes, p)
 		end
-		if donde == carpeta and UserInputService.TouchEnabled then
+		if (donde == carpeta or lugar == GRANDE) and UserInputService.TouchEnabled then
 			if RALOS[nombre] then
-				anotar(p, RALOS[nombre], false)
+				anotar(p, donde, RALOS[nombre], false)
 			end
 			if p.CastShadow then
-				anotar(p, if p.Size.Y > ALTISIMO then SOMBRA_ALTA else SOMBRA, true)
+				anotar(p, donde, if p.Size.Y > ALTISIMO then SOMBRA_ALTA else SOMBRA, true)
 			end
 		end
 	end
@@ -550,6 +553,9 @@ local TRAJES: { [string]: { con: string, y: string?, hacer: Hacer } } = {
 	end },
 	DiscoSellos = { con = "DiscoSellos", hacer = function(cf, _, _, _, _)
 		Sellos.puerta(poner, cf)
+	end },
+	ColosoHielo = { con = "ColosoHielo", hacer = function(cf, _, _, _, _)
+		Valle.coloso(poner, cf)
 	end },
 }
 for que, t in Salas.trajes(poner) do
@@ -909,6 +915,7 @@ function Paisaje.furia(jefe: string, enojado: boolean)
 		end
 	end
 end
+Paisaje.coloso = Valle.saluda -- el que duerme en el valle nevado
 -- Quita o regresa los montones que ese jefe se lleva en su segunda fase. Devuelve dónde están, para que su animación los haga volar.
 function Paisaje.montones(jefe: string, estan: boolean): { Monton }
 	local lista = montones[jefe] or {}
@@ -924,6 +931,7 @@ function Paisaje.montones(jefe: string, estan: boolean): { Monton }
 end
 
 -- Cubre todo lo que ya se pueda con las piezas que han llegado.
+local nevado = false -- si ya se puso lo suelto del valle
 local function vestir()
 	local quedan: { Guia } = {}
 	for _, g in guias do
@@ -968,6 +976,12 @@ local function vestir()
 		end
 	end
 	guias = quedan
+	if not nevado and apartes.Nieve.pedido and piezas.OrillaNieveA then
+		nevado = true
+		Valle.vestir(poner, function(f)
+			table.insert(urgentes, f)
+		end)
+	end
 end
 -- Zonas del mapa con su propio cielo: en las pantallas táctiles no se baja hasta que vas llegando (ver Cine).
 local CON_CIELO, AL_LLEGAR = { Config.Orilla, Config.Templo, Config.Tumba, Config.Campo }, 25
@@ -1227,6 +1241,7 @@ local AIRE: { [string]: { Mota } } = {
 	Nido = { { dibujo = "Rombo", colores = { rgb(176, 168, 172), rgb(92, 86, 96) }, tam = 0.4, vida = 9, ritmo = 14, vel = 1, cae = V(0.5, -1.3, 0.3), luz = 0, gira = true }, BRASAS[1] }, -- ceniza que cae y brasas que suben
 	Abismo = { { dibujo = "Burbuja", colores = { rgb(214, 248, 255), rgb(120, 220, 255) }, tam = 0.45, vida = 7, ritmo = 9, vel = 0.8, cae = V(0.15, 0.7, 0.1), luz = 0.8 }, { dibujo = "Luciernaga", colores = { rgb(150, 226, 240) }, tam = 0.2, vida = 8, ritmo = 8, vel = 0.5, cae = V(0.1, -0.1, 0.05), luz = 0.5 } }, -- burbujas y nieve de mar
 	Cima = { { dibujo = "Hoja", colores = { rgb(236, 112, 62), rgb(255, 186, 88) }, tam = 0.9, vida = 9, ritmo = 1.6, vel = 1.6, cae = V(0.9, -1, 0.35), luz = 0 }, { dibujo = "Luciernaga", colores = { rgb(255, 226, 160), rgb(255, 179, 71) }, tam = 0.34, vida = 8, ritmo = 5, vel = 0.7, cae = V(0.1, 0.4, 0.1), luz = 1 } }, -- hojas de arce y pavesas de farol
+	Nieve = { { dibujo = "Rombo", colores = { rgb(244, 250, 255), rgb(206, 230, 255) }, tam = 0.36, vida = 8, ritmo = 20, vel = 1.4, cae = V(-0.35, -0.9, 0.25), luz = 0.35 } }, -- la nevada: pocos copos, que en un celular cuestan
 	Atrio = { { dibujo = "Rombo", colores = { rgb(255, 246, 210), rgb(255, 206, 104) }, tam = 0.34, vida = 8, ritmo = 9, vel = 0.9, cae = V(0.2, 0.55, 0.1), luz = 1 }, MOTAS[1] }, -- polvo de oro que sube
 	Eclipse = { { dibujo = "Rombo", colores = { rgb(238, 224, 255), rgb(178, 107, 255) }, tam = 0.42, vida = 8, ritmo = 12, vel = 1.1, cae = V(-0.2, 0.8, 0), luz = 1 }, { dibujo = "Luciernaga", colores = { rgb(199, 155, 255) }, tam = 0.3, vida = 7, ritmo = 6, vel = 0.7, cae = V(0.1, -0.2, 0.1), luz = 1 } }, -- estrellas que se sueltan
 }
@@ -1452,6 +1467,7 @@ function Paisaje.iniciar()
 	carpeta.Parent = workspace
 	Selva.iniciar()
 	Roja.iniciar()
+	Valle.iniciar()
 	Mosaicos.iniciar()
 	Vecindario.suelo(carpeta)
 	Vecindario.iniciar()
@@ -1489,7 +1505,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas" } do
+		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

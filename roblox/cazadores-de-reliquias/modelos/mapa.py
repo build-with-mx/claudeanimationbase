@@ -35,7 +35,7 @@ def datos():
     def lista(n): return [[q, px(x), py(z), float(k)] for q, x, z, k in re.findall(r'\{ "(\w+)", (-?[\d.]+), (-?[\d.]+), ([\d.]+)', bloque(n))]
     enemigos = config[config.index('Config.Enemigos'):]
     def nivel(tipo): return int(re.search(r'\n\t' + tipo + r' = \{.*?\bnivel = (\d+)', enemigos, re.S)[1])
-    campos = re.search(r'Config\.Campamentos = \{(.*?)\n\}', config, re.S)[1]
+    campos = '\n'.join(x for x in re.search(r'Config\.Campamentos = \{(.*?)\n\}', config, re.S)[1].split('\n') if 'dentro = ' not in x)  # los de los lugares apartados no salen en este mapa: ahí se entra por su puerta
     return dict(
         terreno=dict(en=[70, 15], filas=re.findall(r'"([^"]+)"', bloque('Filas'))),
         arboles=lista('Arboles'), rocas=lista('Rocas'), matas=lista('Matas'),
@@ -54,7 +54,7 @@ def datos():
                      puerta_sellos=p(-150, 0), altar=p(-28, 0), forja=p(50, 0), cofre_elegido=p(0, 5), estatua=p(-47, 0), arco_norte=p(0, -82),
                      arco_sur=p(0, 82), aparicion=p(0, 40), coliseo=p(0, 300), colosos=[p(34, 386)],  # su gemelo queda bajo la placa de los esqueletos
                     
-                     puerta_tumba=p(-214, -260), puerta_fortaleza=p(214, -260)),
+                     puerta_tumba=p(-214, -260), puerta_fortaleza=p(214, -260), grieta=p(158, -478)),  # grieta: por ahí se entra al valle nevado
         vinetas=dict(cima=[5, 34, 60, 88], abismo=[5, 138, 60, 174], atrio=[5, 178, 60, 214], nido=[180, 34, 235, 88], fundicion=[180, 138, 235, 174],
                      pedestal=[180, 178, 235, 214]),
     )
@@ -633,6 +633,34 @@ CAMPANARIO = borde(spr('''
 .S..hg..R..
 .S......R..
 .Scccccba..''')[:, :11])
+GRIETA = borde(spr('''
+..ZZ...........
+.ZZZZ..........
+.ZZXXN.........
+ZZXXNMK........
+ZXXNNMK...KZZZ.
+XXNNMMLK.KZZZZZ
+XNNMMMLKwwKXZZZ
+XNNMMLKwxKLXXZZ
+NNMMLKwxKLMNXXZ
+NNMMLKwxwKLMNXX
+NMMLLLKwxwKLMNN
+NMMLLKwxxwKLMNN
+ZMLLKwxxZxwKLMZ
+ZZZKwxZxxZxwKZZ'''))      # la Grieta Helada: peña alta a la izquierda, peña baja y ancha a la derecha, y entre las dos la rajada turquesa, abierta por arriba
+NIEVE_M = (spr('.ZZZ..\nZZZZZd\n.dZZd.'), spr('..ZZ.\ndZZZZ\n.ddd.'), spr('ZZZ\ndZd'))      # manchas de nieve sobre el pasto
+
+
+def escarcha(s):
+    """el mismo árbol, escarchado: sus verdes pasan a azul verdoso claro"""
+    o = s.copy()
+    v = (s[:, :, 3] > 0) & (s[:, :, 1].astype(int) > s[:, :, 0]) & (s[:, :, 1].astype(int) > s[:, :, 2])
+    luz = s[:, :, :3].astype(int).sum(2)
+    for tope, col in ((1000, 'f0ffff'), (520, 'bcecec'), (400, '78c4c8'), (290, '3a808c')):
+        o[v & (luz < tope), :3] = hx(col)
+    return o
+
+
 BARCO = borde(spr('''
 .....n......
 ...BBnB.....
@@ -780,6 +808,7 @@ def selva(L, cosas):
         libres.append((g[0], g[1], 4, 3, 10))
     for a in lug['acueducto']:
         libres.append((a[0], a[1], 5, 8, 8))
+    libres.append((lug['grieta'][0], lug['grieta'][1] - 2, 13, 17, 2))
 
     def libre(x, y, ancho=4):
         for (cx, cy, rx, arr, aba) in libres:
@@ -856,6 +885,15 @@ def selva(L, cosas):
         cx, cy = lug[nombre]
         caja = None
         cosas.append((cy + dy, s, cx, cy + dy, 'cb', True, nombre))
+    cx, cy = lug['grieta']       # la entrada al valle nevado: detrás del acueducto roto, lo único azul de esa esquina
+    gx, gy = int(round(cx)), int(round(cy)) - 3
+    for s, dx, dy in ((NIEVE_M[0], -10, 0), (NIEVE_M[2], 8, -6), (NIEVE_M[2], -9, -9), (NIEVE_M[1], -1, 1), (NIEVE_M[2], -16, -5)):
+        cosas.append((gy - 60, s, gx + dx, gy + dy, 'cb', False))
+    for t, dx, dy in (('ArbolA', -11, -2), ('ArbolB', -13, -10)):
+        cosas.append((gy + dy, escarcha(ARBOL[t]), gx + dx, gy + dy, 'cb', True))
+    cosas.append((gy - 1, escarcha(ARBUSTO), gx + 8, gy, 'cb', False))
+    cosas.append((gy, GRIETA, gx, gy, 'cb', True, 'Valle'))
+    ANIMA.append(('grieta', int(round(gx - (GRIETA.shape[1] - 1) / 2.0)), gy - GRIETA.shape[0] + 1, 0))
     ac = np.zeros((11, 23, 4), np.uint8)
     def r_(x0, y0, x1, y1, c):
         ac[y0:y1 + 1, x0:x1 + 1, :3] = c; ac[y0:y1 + 1, x0:x1 + 1, 3] = 255
@@ -2816,6 +2854,10 @@ def anima(L, f, AGUA_M):
             punto(L, x - 1 + 2 * (f % 2), y + 2, AGUA[3])
         elif que == 'vecino':
             pon(L, VECINO[e], x, y + (0, 1, 2, 1)[f], 'cb')
+        elif que == 'grieta':       # el brillo turquesa de la abertura parpadea despacio
+            for k, (dx, dy) in enumerate(((9, 11), (8, 13), (9, 14), (8, 10), (9, 12), (8, 8))):      # de 4 a 6 cuadritos que cambian
+                if f == 2 or (f in (1, 3) and k < 4):
+                    punto(L, x + dx, y + dy, hx('ffffff') if (k + f) % 2 == 0 else PAL['x'])
         elif que == 'brillo':
             if f == e:
                 punto(L, x, y, hx('ffffff'))
@@ -3207,6 +3249,7 @@ def grande(a, k):
     return np.repeat(np.repeat(a, k, 0), k, 1)
 
 
+PLACA_VALLE = (161, 34)
 LETRERO = {'Altar': (105, 180), 'Forja': (145, 178)}    # a un lado de su dibujo: arriba taparían el mercado y el patio de práctica
 LISTON = {'Ruinas': (120, 8), 'Refugio': (120, 207), 'ZonaRoja': (120, 303)}
 AJUSTE = {'Brujo1': (165, 91), 'Centinela1': (141, 132), 'Centinela2': (90, 147), 'Centinela5': (87, 229), 'Saqueador3': (153, 227), 'Esqueleto2': (104, 278), 'Brujo2': (160, 277)}     # placas de campamento que se mueven un poco para no tapar a su vecino
@@ -3230,6 +3273,9 @@ def lugares_json():
     for k in ('Altar', 'Forja', 'Coliseo'):
         x0, y0, x1, y1 = LUGARES[k]['caja']
         out[k] = dict(centro=[(x0 + x1) // 2, (y0 + y1) // 2], placa=list(LETRERO.get(k, ((x0 + x1) // 2, y0 - (5 if k != 'Coliseo' else -22)))), caja=[x0, y0, x1, y1])
+    x0, y0, x1, y1 = LUGARES['Valle']['caja']      # la Grieta Helada: su placa va arriba, donde no tapa el acueducto, la cascada ni el Nido
+    out['Valle'] = dict(centro=[(x0 + x1) // 2, (y0 + y1) // 2], placa=list(PLACA_VALLE), caja=[x0, y0, x1, y1],
+                        nivel=int(re.search(r'Nieve = \{ nivel = (\d+)', lee('shared/Config.luau'))[1]))
     nombres = dict(campanario='PuertaCima', barco='PuertaAbismo', puerta_sellos='PuertaAtrio', pluma_eterna='PuertaNido', elevador='PuertaFundicion')
     for a, b in nombres.items():
         x0, y0, x1, y1 = LUGARES[a]['caja']

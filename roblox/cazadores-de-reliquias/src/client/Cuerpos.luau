@@ -1033,6 +1033,33 @@ local function deidad(m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	return h, { hombro = V(3, 2.6, -0.6), codo = V(3.3, 0.9, -0.6), cadera = V(2.8, -0.6, -0.6), rodilla = V(2.8, -1.2, -0.6), mano = V(3.3, 0.9, -0.6) }, {}
 end
 
+-- Los lobos del valle, mientras llega su modelo. En cuatro patas: las de adelante son sus brazos.
+local function lobo(m: Model, s: number, alfa: boolean): ({ Hueso }, Esqueleto, Pose)
+	local h, pon, colgar = taller(m, s)
+	local lomo, panza, negro, luz = if alfa then rgb(44, 48, 74) else rgb(92, 104, 138), if alfa then rgb(140, 150, 180) else rgb(170, 182, 210), rgb(30, 32, 48), if alfa then rgb(185, 140, 255) else rgb(87, 232, 216)
+	pon("torso", V(0, 0.9, -1.2), V(2.3, 2.5, 2.8), lomo, TELA)
+	pon("torso", V(0, 0.8, 1.6), V(1.9, 2.1, 3.2), lomo, TELA)
+	pon("torso", V(0, 0, -0.72), V(1.7, 1.2, 2.7), panza, TELA)
+	for i = 0, 2 do -- los cristales del lomo
+		pon("torso", V((i - 1) * 0.3, 2.3 - i * 0.2, -1 + i * 1.2), V(0.6, 1.5 - i * 0.3, 0.6), luz, NEON, gira(-16, i * 30, (i - 1) * 14))
+	end
+	pon("tela", V(0, 0.6, 3.9), V(0.8, 0.8, 2.6), panza, TELA, gira(28, 0, 0))
+	colgar(V(0, 1.2, 3), 1, pon)
+	pon("cabeza", V(0, 2.4, -3.1), V(1.8, 1.7, 1.7), lomo, TELA)
+	pon("cabeza", V(0, 2.1, -4.4), V(0.9, 0.9, 1.4), panza, TELA)
+	pon("cabeza", V(0, 2.4, -5.1), V(0.5, 0.4, 0.3), negro, LISO)
+	for _, lado in { -1, 1 } do
+		local L = if lado == 1 then "D" else "I"
+		pon("cabeza", V(lado * 0.6, 3.5, -2.9), V(0.5, 0.9, 0.3), lomo, TELA)
+		pon("cabeza", V(lado * 0.5, 2.6, -3.98), V(0.4, 0.24, 0.1), luz, NEON)
+		pon("brazo" .. L, V(lado * 0.8, -0.9, -1.8), V(0.8, 1.9, 0.9), lomo, TELA)
+		pon("antebrazo" .. L, V(lado * 0.8, -2.6, -1.8), V(0.6, 1.8, 0.7), panza, TELA)
+		pon("pierna" .. L, V(lado * 0.8, -0.8, 2.4), V(0.9, 1.9, 1.3), lomo, TELA)
+		pon("espinilla" .. L, V(lado * 0.8, -2.6, 2.6), V(0.6, 1.8, 0.7), panza, TELA)
+	end
+	return h, { hombro = V(0.8, 0, -1.8), codo = V(0.8, -1.7, -1.8), cadera = V(0.8, 0.1, 2.4), rodilla = V(0.8, -1.7, 2.5), mano = V(0.8, -3, -1.8) }, {}
+end
+
 -- Arma el cuerpo de un enemigo dentro de `m`. Devuelve sus piezas, sus articulaciones y cómo se para.
 function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto, Pose)
 	if tipo == "JefePiedra" then
@@ -1063,6 +1090,8 @@ function Cuerpos.crear(tipo: string, m: Model, s: number): ({ Hueso }, Esqueleto
 		return esqueleto(m, s)
 	elseif tipo == "Espiritu" or tipo == "Brujo" then
 		return espectro(m, s, tipo == "Brujo")
+	elseif tipo == "LoboCristal" or tipo == "Alfa" then
+		return lobo(m, s, tipo == "Alfa")
 	end
 	return centinela(m, s)
 end

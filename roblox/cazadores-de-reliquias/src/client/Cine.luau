@@ -582,6 +582,31 @@ function Cine.entrada(c: Config.Cortina, jefe: BasePart, alTerminar: () -> ())
 	end)
 end
 
+-- Llegas por primera vez a un lugar y al fondo hay algo enorme: la cámara empieza junto a su cara y se aleja hasta quedar detrás de ti.
+-- Contesta si hubo escena (con «Reducir movimiento», no).
+function Cine.llegada(cara: Vector3, alTerminar: () -> ()): boolean
+	local personaje = yo.Character
+	local r = personaje and personaje:FindFirstChild("HumanoidRootPart")
+	if quieta() or director or not (r and r:IsA("BasePart")) then
+		return false
+	end
+	local cerca, vuelve = 1.8, 2.4
+	formato(true)
+	dirigir(function(t)
+		local hacia = (r.Position - cara) * Vector3.new(1, 0, 1)
+		hacia = if hacia.Magnitude > 1 then hacia.Unit else Vector3.zAxis
+		local junto = cara + hacia * (27 + 5 * suave(t / cerca)) + hacia:Cross(ARRIBA) * 10 - ARRIBA * 8
+		local k = suave((t - cerca) / vuelve)
+		local donde = junto:Lerp(r.Position + hacia * 12.5 + ARRIBA * 6, k) + ARRIBA * math.sin(k * math.pi) * 14
+		return CFrame.lookAt(donde, cara:Lerp(r.Position + ARRIBA * 2, suave(k * 2.2 - 1.2))), 60 + 10 * k
+	end)
+	task.delay(cerca + vuelve + 0.1, function()
+		Cine.soltar()
+		alTerminar()
+	end)
+	return true
+end
+
 -- ===== Letreros =====
 local function letrero(t: string, alto: number, x: number, y: number, ancho: number, pixeles: boolean): TextLabel
 	local l = Piezas.texto(gui, t, UDim2.fromScale(ancho, alto), UDim2.fromScale(x, y), true)

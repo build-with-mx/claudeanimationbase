@@ -16,7 +16,7 @@ Esta pestaña **sólo le sale a quien hizo el juego** (Roblox dice qué cuenta e
 En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, los 5 atributos llenos, las 14 armas y poderes en su forma final, al nivel 50 y con los 4 ataques despiertos (Rework II), todo el equipo, las runas al máximo y 20 de cada objeto. Se repone cada vez que entra. **Su partida normal espera guardada aparte** y nada de esta pestaña la cambia: con «Volver a mi partida» regresa a ella tal como estaba.
 
 1. **Un toque y a probar**: primero las armas y luego los poderes; eliges uno y sales con él en la mano (los poderes, sin pasar por el altar).
-2. **Viajes**: refugio, altar, ruinas, zona roja, los nueve jefes, las tres armas escondidas y las puertas de los lugares lejanos: el elevador, la Pluma Eterna, el barco encallado, el campanario y la Puerta de los Ocho Sellos.
+2. **Viajes**: refugio, altar, ruinas, zona roja, el valle nevado, los nueve jefes, las tres armas escondidas y las puertas de los lugares lejanos: el elevador, la Pluma Eterna, el barco encallado, el campanario y la Puerta de los Ocho Sellos.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
 4. **Reliquia a la medida**: cualquiera de las 14 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
 5. **Runas**: subirlas de una en una o quitarlas.
@@ -122,6 +122,7 @@ Lo prueba `pruebas/ingles.luau`. Además, cualquier otra prueba se puede jugar e
 | 🌊 La Fosa del Abismo | El fondo del mar: se llega metiéndose a la bodega de un barco encallado en plena selva, entre el refugio y las ruinas (X −146, Z −102) | Leviatán del Abismo (nivel 30) |
 | 🐉 La Cima del Dragón Dormido | El patio de un templo en la punta de una montaña, por encima de las nubes: se llega tocando la campana dormida de un campanario que se comió la selva, al fondo de las ruinas (X −126, Z −350) | Dragón de Jade (nivel 36) |
 | ☀️ El Atrio del Cielo Olvidado | Una plaza que flota en el cielo. Se llega por la Puerta de los Ocho Sellos, al final del camino de las estelas, al oeste del refugio (X −150, Z 0): cada jefe que vences enciende su sello y su estela, y con los ocho encendidos la piedra rueda y se abre | El Dios Olvidado (nivel 45) |
+| ❄️ El Valle del Coloso Dormido | Un valle nevado donde siempre es de noche, con aurora. Se entra a pie por la Grieta Helada, un pasillo de hielo entre las peñas del fondo de las ruinas (X 158, Z −478) | Cinco campamentos para los niveles 22 a 45, dos cofres raros y uno infernal, y un coloso que duerme de pie adentro del hielo |
 | ☠️ Zona roja | Sur: el campo de batalla de los gigantes, con un río de lava, dos fortines y un trono | PvP, con un coliseo en el centro, cuatro campamentos y cofres infernales |
 
 Cada lugar tiene su propia luz, cielo, niebla y música (`Config.Climas` y `Efectos.luau`); cambian al entrar.
@@ -172,9 +173,21 @@ Aquí pelearon unos gigantes y dejaron todo clavado: se entra por debajo de dos 
 
 La prueban `pruebas/relieve.luau` (parte `roja`), `pruebas/pvp.luau` y `pruebas/lugares.luau`.
 
+### El valle nevado
+
+Para los niveles 22 a 45: los jefes de ahí ya te quedaban grandes y los enemigos de las ruinas, chicos.
+
+- **Al llegar**, la primera vez de cada partida la cámara te presenta al **coloso**: una montaña de piedra azul encerrada en el hielo. Respira cada 13 segundos, abre los ojos un momento y se oye retumbar. No pelea ni se le puede pegar.
+- **Quién vive ahí**: el **lobo de cristal** (nivel 22, de cuatro en cuatro: se avienta, muerde o da un zarpazo), el **guerrero escarchado** (32, lento, con un mazo que escarcha) y el **lobo alfa** (40), que está solo con tres de su manada: a él le toca atacar primero, embiste a quien le corre sin dejarse alcanzar y con su aullido te frena y te echa encima a los demás. El primero de la manada que te ve se planta y gruñe. Ver `trucos`, `salta` y `con` en `Config`.
+- **Se mueven en cuatro patas** (`src/client/Fieras.luau`): cada pata pisa donde le toca según a qué velocidad van, el lomo se dobla y la cola y las orejas van detrás. En un escalón se paran como una mesa, mirando qué tan alto está el piso debajo de cada pata, para que ninguna se entierre (`mesa` en `Visuales.luau`).
+- El terreno (lago congelado, camino, terrazas) se decide en `modelos/valle.py`, que lo escribe en `src/shared/NieveDatos.luau`; `src/server/EscenarioNieve.luau` pone lo que choca y `src/client/Valle.luau` lo que sólo se ve. Está lejos del mapa, como las salas de los jefes apartados: sus texturas, su cielo y sus sonidos se bajan hasta que te acercas a la grieta.
+- El hielo del lago resbala menos de un paso: se midió en un servidor de Roblox para que no estorbe al pelear.
+
+Lo prueban `pruebas/valle.luau`, `pruebas/relieve.luau`, `pruebas/campamentos.luau` y `pruebas/lugares.luau`.
+
 ### La música
 
-Toda es propia: el refugio suena a **ocarina** antigua, las ruinas y la zona roja tienen su tema, y **cada jefe tiene su canción de pelea**, con un golpe al
+Toda es propia: el refugio suena a **ocarina** antigua, las ruinas y la zona roja tienen su tema, el valle nevado duerme con una canción de cuna de cajita de música, y **cada jefe tiene su canción de pelea**, con un golpe al
 cerrarse la puerta, una parte tranquila que da vueltas y otra furiosa a la que salta cuando baja de media vida. También hay tonadas cortas para la victoria,
 una reliquia nueva, subir de nivel y caer. Se escriben nota por nota en [`modelos/musica/`](modelos/musica/LEEME.md) y las toca `src/client/Musica.luau`; si una
 no ha cargado en 8 segundos, suena en su lugar una de la biblioteca gratuita de Roblox.
@@ -183,14 +196,14 @@ no ha cargado en 8 segundos, suena en su lugar una de la biblioteca gratuita de 
 
 Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por cuadrito. El servidor las pide a Roblox al encender; **si alguna no llega, en su lugar queda la versión de bloques** y el juego sigue igual.
 
-- **Seres**: los 7 enemigos chicos, los 4 cofres y los jefes, con piezas sueltas que se mueven, flotan y brillan.
+- **Seres**: los 10 enemigos chicos, los 4 cofres y los jefes, con piezas sueltas que se mueven, flotan y brillan.
 - **Lo que llevas**: las 14 armas (y cómo se ven despiertas), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de su categoría, y en su forma final sueltan lo de su tipo.
 - **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición, el Nido, la Fosa) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
-- **La pantalla**: los 163 iconos salen de `modelos/iconos.py`. Ningún texto enseña un emoji de fábrica, ni en el menú ni en los avisos ni en el mundo: los que manda el servidor se cambian por su dibujo (`src/shared/Iconos.luau`), y el emoji sólo se ve mientras la lámina no ha bajado. Lo revisa `pruebas/emojis.luau`.
+- **La pantalla**: los 180 iconos salen de `modelos/iconos.py`. Ningún texto enseña un emoji de fábrica, ni en el menú ni en los avisos ni en el mundo: los que manda el servidor se cambian por su dibujo (`src/shared/Iconos.luau`), y el emoji sólo se ve mientras la lámina no ha bajado. Lo revisa `pruebas/emojis.luau`.
 - **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
 - **Cabe en un celular con poca memoria.** Según su documentación, en pixel art Roblox guarda enteras las texturas, sin comprimir, así que cada modelo trae la suya del tamaño justo (`modelos/adelgaza.py`) y cada quien carga sólo con lo que ve: al entrar, unos 55 MB del mapa (antes 193; son cuentas sin comprimir: un Android de verdad reportó bastante menos); la sala de un jefe apartado y el cielo de cada zona, hasta que llega ahí (si llega de golpe, de un viaje, sigue el de antes mientras baja). Lo cuida `pruebas/ligero.luau`.
 - **Da igual en qué orden lleguen los modelos**: lo que lleva piezas de dos espera a los dos (`con` e `y` en `src/client/Paisaje.luau`); `pruebas/orden.luau` los entrega en cuatro órdenes distintos y nada se puede quedar incompleto.
-- **El suelo y la piedra** usan 16 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
+- **El suelo y la piedra** usan 19 texturas propias en lugar de las de fábrica, teñidas con el color de cada pieza. Las pone `herramientas/nube.py` al publicar; si abres el archivo del repositorio a mano, verás los materiales de fábrica y los modelos de bloques.
 - Para volver a los materiales de fábrica: `python3 herramientas/texturas.py roblox/cazadores-de-reliquias --quitar Slate Grass …` y publicar.
 
 ![El mapa del mundo, como sale en el menú](imagenes/mapa.png)
@@ -350,7 +363,7 @@ losas, botones, tarjetas) y el arte lo pinta `modelos/interfaz.py` (el del mapa,
 Eliges un lugar en el mapa y en el piso aparecen flechas de luz que corren hacia allá por los caminos y los puentes, una columna de luz en la meta y, encima, una flecha turquesa con lo que falta. Se apaga sola al llegar (o con «DEJAR»).
 
 - El camino lo busca cada aparato con el buscador de rutas de Roblox. Si te sales más de 14 studs, busca otro; si no hay por dónde, al menos señala derecho.
-- A los jefes que viven aparte (Fundición, Nido, Fosa, Cima, Atrio) te lleva hasta su puerta. Si ya estás en uno de esos lugares y quieres ir a otro, primero te lleva a la salida.
+- A los jefes que viven aparte (Fundición, Nido, Fosa, Cima, Atrio) y al valle nevado te lleva hasta su puerta. Si ya estás en uno de esos lugares y quieres ir a otro, primero te lleva a la salida.
 - Encerrado con un jefe, en una escena o con el menú abierto no se ve: ahí estorbaría.
 - El Pedestal del Alba sale como un dibujo a tinta con un «?» hasta que lo encuentres.
 - También te lleva con un amigo (menú → Mapa → AMIGOS): lo sigue aunque se mueva y se apaga al llegar con él.
@@ -627,7 +640,7 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/shared/Habilidades.luau` | Los 56 ataques y las debilidades |
 | `src/shared/Canciones.luau`, `Partituras.luau` | Las canciones: con cuál suplirlas si no cargan, y en qué segundo da la vuelta cada una y a dónde salta con la furia |
 | `src/shared/Imagenes.luau` | Sabe si están puestas las imágenes (cielos, fuego, humo, estampas) y con qué número |
-| `src/shared/Iconos.luau` | Los 176 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
+| `src/shared/Iconos.luau` | Los 180 iconos de pixel art de la pantalla y en qué casilla de la lámina está cada uno (si no han cargado, se ve el emoji) |
 | `src/server/Mapa.luau`, `Obra.luau` | Construye el mundo; `Obra` son las herramientas (piedras, raíces, cascadas, fuego, humo…) |
 | `src/server/EscenarioTemplo.luau`, `EscenarioTumba.luau`, `EscenarioGuerra.luau`, `EscenarioAlba.luau`, `EscenarioFundicion.luau`, `EscenarioNido.luau`, `EscenarioAbismo.luau`, `EscenarioCima.luau`, `EscenarioAtrio.luau`, `Lava.luau` | El escenario de cada jefe y la lava que quema |
 | `src/server/Combate.luau`, `Enemigos.luau` | Daño, efectos, enemigos y jefes |
@@ -637,9 +650,9 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/server/Jugadores.luau`, `Mochila.luau`, `Datos.luau` | Partida de cada jugador, barra y guardado |
 | `src/server/Actualiza.luau` | Avisa cuánto falta para que el servidor se reinicie porque salió una versión nueva, y dice cuál es ésta |
 | `src/shared/Aldea.luau`, `Afueras.luau` | El plano del refugio y de lo que lo rodea, y dónde están sus vecinos, animales, muñecos, huertas y estelas |
-| `src/shared/Relieve.luau`, `RelieveDatos.luau`, `RojaDatos.luau` | Qué tan alto está el piso en cada punto y qué tiene encima; el terreno de la selva y el de la zona roja |
-| `src/server/EscenarioSelva.luau`, `EscenarioRoja.luau`, `ChoquesGigantes.luau`, `Terreno.luau`, `Campamentos.luau` | Lo que choca en la selva y en la zona roja: piso, puentes, troncos, fortines, las armas gigantes (sus bloques salen de medir la pieza esculpida) y el rincón de cada campamento |
-| `src/client/Selva.luau`, `Roja.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua y la lava que se mueve |
+| `src/shared/Relieve.luau`, `RelieveDatos.luau`, `RojaDatos.luau`, `NieveDatos.luau` | Qué tan alto está el piso en cada punto y qué tiene encima; el terreno de la selva, el de la zona roja y el del valle nevado |
+| `src/server/EscenarioSelva.luau`, `EscenarioRoja.luau`, `EscenarioNieve.luau`, `ChoquesGigantes.luau`, `ChoquesNieve.luau`, `Terreno.luau`, `Campamentos.luau` | Lo que choca en la selva, en la zona roja y en el valle nevado: piso, puentes, troncos, fortines, las armas gigantes (sus bloques salen de medir la pieza esculpida) y el rincón de cada campamento |
+| `src/client/Selva.luau`, `Roja.luau`, `Valle.luau`, `Terreno.luau`, `Mosaicos.luau` | Lo que ahí sólo se ve: orillas, plantas, el agua y la lava que se mueve, el coloso que respira |
 | `src/client/Empuje.luau` | Lo que mueve a tu personaje de golpe (embestidas, esquivas, empujones): mide el camino, lo lleva por ahí sin chocar y lo suelta donde cabe |
 | `src/client/Despeje.luau` | Lo que se hace casi transparente cuando te tapa (en todo el mapa), y qué bloques delgados no detienen a la cámara; las columnas gruesas sí la detienen y se aclaran si las tiene pegadas. En las salas de los jefes la dejan pasar todas: lo suelto está en `SUELTOS` (y no se dibuja si la cámara se le metió adentro) y los muros en `MUROS` (una pieza nueva de una sala se apunta ahí; un bloque sin vestir, con `Obra.muro`). Lo prueba `pruebas/despeje.luau` |
 | `src/client/Gasto.luau` | Cuánto tiempo se lleva cada programa que trabaja en todos los cuadros; el testigo lo apunta cuando el aparato va lento |
@@ -658,6 +671,7 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/client/Animaciones.luau`, `Fluidez.luau` | Las poses de pelea y lo que las hace fluidas: resortes por articulación, inclinarse al correr, piernas hacia donde caminas, rodillas que amortiguan. También el gesto con el que cada reliquia remata en el Rework II |
 | `src/client/Modelos.luau`, `Visuales.luau` | Armas y cuerpos |
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
+| `src/client/Fieras.luau`, `Huesos.luau` | Los que andan en cuatro patas: reposo, trote, galope, sus tres mordidas, el aullido y la embestida, escritos a mano; `Huesos` dobla una pata para que llegue a donde pisa |
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
 | `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, estampas de pie o tendidas, cintas de luz, sellos, partículas |
@@ -718,7 +732,7 @@ python3 herramientas/canciones.py roblox/cazadores-de-reliquias .herramientas/mu
 
 Con Roblox Studio abierto en una computadora y su servidor MCP prendido (Asistente → … → Gestionar servidores MCP), `herramientas/studio.py` lo maneja desde esa misma computadora: abrir el juego, jugarlo, leer la consola y tomar fotos (`python studio.py lista` enseña todo lo que puede hacer).
 
-`pruebas/nube/` comprueba ahí que el servidor arranca sin un solo error ni aviso, que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, que todo lo que se vende con Robux existe en Roblox, que desde el refugio se llega caminando a cada lugar del mapa, y que cuerpos de verdad pueden embestir por las ruinas sin tropezarse. (En la nube no se pueden cargar los programas del juego: donde una prueba dice `--[[incluye src/…]]`, `nube.py` copia ahí ese programa.)
+`pruebas/nube/` comprueba ahí que el servidor arranca sin un solo error ni aviso, que el mapa se construye completo, que la luz es la pensada, que llegan todos los cuerpos, cofres y texturas de pixel art, que la música propia carga, que la pantalla de carga va adentro con sus dibujos, que todo lo que se vende con Robux existe en Roblox, que desde el refugio se llega caminando a cada lugar del mapa, que cuerpos de verdad pueden embestir por las ruinas sin tropezarse, y que en el valle nevado se camina hasta cada campamento y cada cofre, sin poder salirse por los riscos ni quedar atrapado. (En la nube no se pueden cargar los programas del juego: donde una prueba dice `--[[incluye src/…]]`, `nube.py` copia ahí ese programa.)
 
 ### A prueba de trampas y de fallas
 

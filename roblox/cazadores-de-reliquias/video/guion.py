@@ -1,10 +1,15 @@
-"""El guion del video: qué se filma, en qué orden sale, cuánto dura cada toma y qué letreros lleva. Lo usan filma.py, calma.py y arma.py."""
+"""El guion del video: qué se filma, en qué orden sale, cuánto dura cada toma y qué letreros lleva. Lo usan filma.py, calma.py y arma.py.
+
+Éste es el de los jefes. Con `GUION=valle` antes de la orden se usa el de guion_valle.py, y sus tomas quedan en su propia carpeta."""
+import importlib
+import os
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 JUEGO = AQUI.parent
 RAIZ = JUEGO.parents[1]
-TRABAJO = RAIZ / ".herramientas" / "video"      # (fuera de git)
+CUAL = os.environ.get("GUION", "")
+TRABAJO = RAIZ / ".herramientas" / "video" / CUAL      # (fuera de git)
 TOMAS, CALMA = TRABAJO / "tomas", TRABAJO / "calma"
 ANCHO, ALTO, CPS = 1080, 1920, 30
 
@@ -12,6 +17,8 @@ ANCHO, ALTO, CPS = 1080, 1920, 30
 CANCION, ENTRA, PPM = "JefeDragon", 74.52, 144.578
 B = 60 / PPM                                    # un pulso
 ANTES = 4.15
+CUNA = None                                     # (grabación, segundo) de otra canción que suena hasta ANTES; sin ella, la misma pero lejana
+TRUENOS = [(8, 0.55), (16, 0.55), (20, 0.55), (24, 0.7)]    # golpes hondos: en qué pulso contado desde ANTES, y qué tan fuertes
 
 # ----- Lo que se filma: toma → (vista del simulador, datos) -----
 _lejos = "cam=0:5,4,40>0,12,0:72|0.9:4.4,4,38>0,13,0:71"
@@ -73,6 +80,9 @@ LETREROS = {
 }
 COLOR = dict(gua=(110, 240, 220), alb=(255, 190, 215), far=(150, 255, 120), aut=(255, 205, 120), gue=(205, 165, 255), fen=(255, 160, 80),
              dio=(255, 240, 190), dra=(120, 245, 190), hie=(140, 225, 255), fue=(255, 165, 70), esp=(255, 214, 110), ray=(210, 180, 255))
+
+if CUAL:
+    globals().update({k: v for k, v in vars(importlib.import_module(f"guion_{CUAL}")).items() if k.isupper()})
 
 
 def cuadros_de(toma, op):

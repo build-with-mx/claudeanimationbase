@@ -9,7 +9,7 @@ import numpy as np
 AQUI = os.path.dirname(os.path.abspath(__file__)); SAL = AQUI + "/sal"; REPO = os.path.abspath(AQUI + "/../../.."); SRC = AQUI + "/../src/client/"; LUAU = REPO + "/.herramientas/bin/luau"
 R15 = [("Root", "LowerTorso", ""), ("Waist", "UpperTorso", "LowerTorso"), ("Neck", "Head", "UpperTorso")] + [(l + a, l + b, (c if c.endswith("Torso") else l + c)) for l in ("Left", "Right") for a, b, c in (("Shoulder", "UpperArm", "UpperTorso"), ("Elbow", "LowerArm", "UpperArm"), ("Wrist", "Hand", "LowerArm"), ("Hip", "UpperLeg", "LowerTorso"), ("Knee", "LowerLeg", "UpperLeg"), ("Ankle", "Foot", "LowerLeg"))]
 JUNTA = {h: j for j, h, _ in R15}
-CHICOS = {"Saqueador": 6, "Centinela": 6.8, "Espiritu": 6.4, "Momia": 6.6, "Chacal": 7, "Esqueleto": 7, "Brujo": 7, "Ejemplo": 6}  # alto en el juego
+CHICOS = {"Saqueador": 6, "Centinela": 6.8, "Espiritu": 6.4, "Momia": 6.6, "Chacal": 7, "Esqueleto": 7, "Brujo": 7, "Ejemplo": 6, "LoboCristal": 5.6, "Alfa": 9, "Escarchado": 7.4}  # alto en el juego
 COMO = {"Ejemplo": "Saqueador"}  # con las animaciones de quién
 def M(c): m = np.eye(4); m[:3, 3] = c[:3]; m[:3, :3] = np.array(c[3:]).reshape(3, 3); return m
 def T(x, y, z): m = np.eye(4); m[:3, 3] = (x, y, z); return m
@@ -51,14 +51,14 @@ def escena(actores, fps=30, extra=""):
         dur = max(dur, t); J = ", ".join(_junta(j, c["f"]) for j in c["juntas"]); P = ", ".join('{ p = { Name = "%s", Size = Vector3.new(%.4f, %.4f, %.4f) }, de = "%s", base = %s }' % (p["n"], *(p.get("tam") or [1, 1, 1]), p["de"], _cf(p["base"])) for p in c["piezas"])
         E = ", ".join('{ t = %g, k = "%s", %s }' % (e[0], e[1], f'g = "{e[2]}", real = {e[3]}' if e[1] == "hace" else f'g = "{e[2]}", v = {e[3]}' if e[1] == "turno" else f"v = {e[2]}") for e in ev)
         L.append(f'{{ a = Actores.nuevo("{COMO.get(tipo, tipo)}", {{ {J} }}, {{ {P} }}, {c["alto"]}, {i + 1}), cf = CFrame.new({x}, {c["alto"] / 2}, {z}) * CFrame.Angles(0, {math.radians(giro):.5f}, 0), vel = 0, va = 0, giro = 0, vuelo = -9, dura = 1, i = 1, E = {{ {E} }} }}')
-    fuentes = ",\n".join(f"{n} = [=====[{open(SRC + n + '.luau').read()}]=====]" for n in ("Biblioteca", "Titere", "Actores"))
-    codigo = f"""local M = (function()\n{motor}\nend)()\nlocal CFrame, Vector3, Vector2, typeof = M.clases.CFrame, M.clases.Vector3, M.clases.Vector2, M.clases.typeof
+    fuentes = ",\n".join(f"{n} = [=====[{open(SRC + n + '.luau').read()}]=====]" for n in ("Biblioteca", "Huesos", "Titere", "Fieras", "Actores"))
+    codigo = f"""local PERMISOS = {{}}\nlocal M = (function()\n{motor}\nend)()\nlocal CFrame, Vector3, Vector2, typeof = M.clases.CFrame, M.clases.Vector3, M.clases.Vector2, M.clases.typeof
 local F, hechos = {{ {fuentes} }}, {{}}
 local function traer(n)
 	if hechos[n] == nil then
 		local f, e = loadstring(F[n], "=" .. n)
 		if not f then error(e) end
-		setfenv(f, setmetatable({{ CFrame = CFrame, Vector3 = Vector3, Vector2 = Vector2, typeof = typeof, task = {{ spawn = function() end }}, script = {{ Parent = {{ WaitForChild = function(_, x) return x end }} }}, require = traer }}, {{ __index = getfenv(0) }}))
+		setfenv(f, setmetatable({{ CFrame = CFrame, Vector3 = Vector3, Vector2 = Vector2, typeof = typeof, task = {{ spawn = function() end, wait = function() end }}, warn = print, script = {{ Parent = {{ WaitForChild = function(_, x) return x end }} }}, require = traer }}, {{ __index = getfenv(0) }}))
 		hechos[n] = f()
 	end
 	return hechos[n]
@@ -175,12 +175,12 @@ def video(E, salida, vista="tresq", tam=(640, 640), desde=0, hasta=None, partes=
 
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageDraw, ImageFont
-VEL = {"Saqueador": 15, "Centinela": 12, "Espiritu": 14, "Momia": 13, "Chacal": 14, "Esqueleto": 14, "Brujo": 14}
+VEL = {"Saqueador": 15, "Centinela": 12, "Espiritu": 14, "Momia": 13, "Chacal": 14, "Esqueleto": 14, "Brujo": 14, "Escarchado": 11}
 NOMBRES = {
     "Saqueador": ["TAJO", "TAJO DE VUELTA", "TORBELLINO"], "Centinela": ["MACHAQUE", "BARRIDO", "ALZADA"],
     "Espiritu": ["MEDIA LUNA", "REMOLINO", "ALZADA"], "Momia": ["DOBLE ZARPAZO", "MANOTAZO", "AGARRÓN"],
     "Chacal": ["CETRO", "MOLINETE", "ESTAMPA"], "Esqueleto": ["HACHAZO", "SIEGA", "MOLINO"],
-    "Brujo": ["PALMAS", "LANZAMIENTO", "ZARPAS"],
+    "Brujo": ["PALMAS", "LANZAMIENTO", "ZARPAS"], "Escarchado": ["MAZAZO", "BARRIDA", "DESDE ABAJO"],
 }
 COL, TAM = 8, (220, 240)
 

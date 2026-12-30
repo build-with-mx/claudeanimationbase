@@ -3401,6 +3401,154 @@ def burbuja():
     Image.fromarray(f.astype(np.uint8)).resize((576, 192), Image.NEAREST).save(os.path.join(SAL, "Burbuja_hoja.png"))
 
 
+# ----------------------------------------------------------------------------
+# CIELO NIEVE (El Valle del Coloso Dormido): noche azul con la aurora grande naciendo detrás del coloso (azimut 270)
+# ----------------------------------------------------------------------------
+COLOSO_NIEVE = 270.0
+BANDAS_NIEVE = [(-90, "#0D1F46"), (-30, "#102650"), (-12, "#142F5E"), (-4, "#1B4470"),
+                (0, "#2C8496"), (5, "#287A92"), (9, "#226B8C"), (13, "#1D5C84"), (18, "#194E7A"), (24, "#16426F"), (31, "#133764"),
+                (39, "#102D59"), (48, "#0E254E"), (58, "#0C1F45"), (69, "#0A1A3D"), (80, "#091636")]
+AURORA_NIEVE = [None, (hx("#6E52CC"), 0.36), (hx("#2A8FC8"), 0.46), (hx("#1FC4AE"), 0.62), (hx("#3CEBC0"), 0.80), (hx("#9CFFD8"), 0.92)]
+SIERRA_NIEVE = [  # (base, alto, frecuencias, semilla, cuerpo, sombra, nieve, nieve en sombra) de lejos a cerca: cada capa más pálida que la de adelante
+    (8.5, 8.0, (5, 11, 23), 1.0, "#3F8AA6", "#357A9C", "#B4E6EA", "#7FC2D6"),
+    (6.5, 6.5, (7, 13, 29), 2.3, "#2B6890", "#235A84", "#8FD0E0", "#5FA6C8"),
+    (4.5, 5.0, (9, 17, 31), 4.1, "#1C4A78", "#173E6A", "#6DB4D2", "#4688B6"),
+]
+
+
+def _tri(x):
+    return np.abs(((x / math.pi) % 2.0) - 1.0)
+
+
+def pinta_nieve(L, sellos=True):
+    rng = np.random.default_rng(85)
+    a = L.az * G
+    da0 = (L.az - COLOSO_NIEVE + 180.0) % 360.0 - 180.0
+    # el horizonte se aclara a turquesa frío, un poco más del lado del coloso
+    L.rgb[:] = bandas(L, L.el - 3.0 * np.exp(-(da0 / 70.0) ** 2) * (L.el > 0), BANDAS_NIEVE)
+
+    # --- franja de estrellas: un círculo máximo inclinado, apenas más claro ---
+    ea, eb = direccion(20 * G, 0), direccion(110 * G, 58 * G)
+    nv = np.cross(ea, eb); nv /= np.linalg.norm(nv)
+    eb2 = np.cross(nv, ea)
+    delta = np.arcsin(np.clip(L.D @ nv, -1, 1)) / G
+    largo = np.arctan2(L.D @ eb2, L.D @ ea)
+    dl = np.abs(delta + 2.2 * np.sin(3 * largo + 0.4) + 1.0 * np.sin(7 * largo + 2.0)) + (L.bayer - 0.5) * 2.2
+    an = 7.5 + 2.5 * np.sin(2 * largo + 1.0)
+    L.rgb[(dl < an) & (L.el > 0)] += np.array([4, 8, 20.0])
+    L.rgb[(dl < 0.4 * an) & (L.el > 0)] += np.array([8, 12, 26.0])
+
+    if sellos:
+        def cerca(v):
+            d = abs(math.asin(max(-1, min(1, float(v @ nv))))) / G
+            return 0.14 + 0.86 * math.exp(-(d / 9.0) ** 2)
+        uno, dos = np.array([[1.0]]), np.ones((2, 2))
+        tres = np.array([[.45, 1, .45], [1, 1, 1], [.45, 1, .45]])      # cuadro de 3 con las esquinas apagadas (ni cruz ni rombo de cuatro puntas)
+        raya = np.array([[.5, 1, 1, .5]])
+        estrellas(L, rng, 1300, uno, [(120, 160, 215, 0.5), (150, 190, 230, 0.65), (110, 190, 200, 0.5), (170, 170, 228, 0.5)], cerca, el_min=14.0)
+        estrellas(L, rng, 420, uno, [(210, 230, 250, 0.9), (190, 245, 240, 0.9)], cerca, el_min=14.0)
+        estrellas(L, rng, 120, dos, [(214, 232, 252, 0.95), (188, 240, 236, 0.9)], cerca, el_min=16.0)
+        estrellas(L, rng, 30, tres, [(232, 244, 255, 1.0), (200, 255, 246, 1.0)], el_min=20.0)
+        estrellas(L, rng, 12, raya, [(232, 244, 255, 0.9)], el_min=24.0)
+
+    # --- la aurora: cortinas con la orilla de abajo viva, rayitos hacia arriba y puntas violetas ---
+    nivel = np.zeros(len(L.D), dtype=np.int64)
+    velos = [  # (centro, medio ancho, altura de la orilla en el centro, cuánto sube hacia los lados, alto, semilla, fuerza)
+        (270.0, 84.0, 18.5, 18.0, 23.0, 1, 1.30),      # la grande: nace detrás del coloso y sube a los dos lados
+        (246.0, 112.0, 39.0, 5.0, 18.0, 2, 0.92, 0.11), # la segunda, más arriba: un listón que cruza en diagonal     # la segunda, más arriba y más abierta
+        (300.0, 72.0, 56.0, 4.0, 12.0, 3, 0.60, -0.10),# la tercera, alta y tenue, inclinada al otro lado       # la tercera, alta y tenue
+        (90.0, 66.0, 30.0, 3.0, 15.0, 4, 0.66, 0.07),       # velos que envuelven el resto del cielo
+        (5.0, 52.0, 37.0, 3.0, 13.0, 5, 0.58, -0.06),
+        (172.0, 50.0, 38.0, 3.0, 13.0, 6, 0.56, 0.05),
+    ]
+    for (c0, mitad, e0, sube, alto, sem, fuerza, *cae) in velos:
+        da = (L.az - c0 + 180.0) % 360.0 - 180.0
+        x = da * G
+        borde = e0 + (cae[0] * da if cae else 0.0) + sube * (np.abs(da) / mitad) ** 1.35 + 2.4 * np.sin(6.0 * x + sem) + 1.2 * np.sin(13.0 * x + 2.3 * sem) + 2.6 * np.sin(2.0 * x + 0.7 * sem)
+        env = np.clip(1 - (np.abs(da) / mitad) ** 4, 0, 1)
+        rayo = azar_az(L.az, 0.72, sem)
+        rayo2 = azar_az(L.az, 3.6, sem + 9)
+        pliegue = 0.74 + 0.26 * np.sin(9.0 * x + 1.3 * sem)             # la tela: tramos que dan la cara y tramos de canto
+        hh = L.el - borde
+        alt = alto * (0.5 + 0.5 * rayo2) * (0.62 + 0.38 * rayo)
+        v = np.where(hh >= 0, np.exp(-np.maximum(hh, 0) / alt * 2.3), np.where(hh > -0.55, 0.42, 0.0))
+        inten = fuerza * env * (0.70 + 0.30 * rayo) * v * (0.78 + 0.22 * rayo2) * pliegue * np.clip((76.0 - L.el) / 14.0, 0, 1)
+        inten = inten + (L.bayer - 0.5) * 0.06
+        n = np.zeros(len(L.D), dtype=np.int64)
+        for k, u in enumerate((0.07, 0.13, 0.24, 0.40, 0.62)):
+            n[inten > u] = k + 1
+        nivel = np.maximum(nivel, n)
+    nivel[L.el < 0] = 0
+    for k in range(1, 6):
+        col, alfa = AURORA_NIEVE[k]
+        m = nivel == k
+        L.rgb[m] = L.rgb[m] * (1 - alfa) + col * alfa
+
+    # --- pocas nubes, delgadas y altas, con la panza teñida por la aurora ---
+    for (c0, e0, mitad, grueso, sem) in ((28.0, 48.0, 30.0, 1.0, 1.0), (140.0, 22.0, 26.0, 0.9, 2.0), (212.0, 50.0, 22.0, 0.8, 3.0)):
+        da = (L.az - c0 + 180.0) % 360.0 - 180.0
+        x = da * G
+        centro = e0 + 1.3 * np.sin(4.0 * x + sem) + 0.25 * da * 0.2
+        g = grueso * np.clip(1 - (da / mitad) ** 2, 0, 1) * (0.55 + 0.45 * np.sin(11.0 * x + sem) ** 2)
+        d = L.el - centro
+        nube = (np.abs(d) < g) & (g > 0.25)
+        L.rgb[nube] = hx("#1F4674")
+        L.rgb[nube & (d < -g * 0.35)] = hx("#27808E")
+
+    # --- la cordillera lejana: tres capas de picos nevados, cada una más pálida ---
+    for (base, alto, fr, sem, cuerpo, sombra, nieve, nieve_s) in SIERRA_NIEVE:
+        def cresta(aa, fino=0.15):
+            return base + alto * (0.55 * _tri(aa * fr[0] + sem) + 0.30 * _tri(aa * fr[1] + 2.1 * sem) + fino * _tri(aa * fr[2] + 0.7 * sem))
+        h = cresta(a)
+        sube = cresta(a + 0.004, 0.0) > cresta(a, 0.0)                                     # de qué lado cae la ladera: el que sube queda alumbrado
+        m = L.el < h
+        L.rgb[m] = np.where(sube[m][:, None], hx(cuerpo), hx(sombra))
+        orilla = base + alto * 0.42 + 1.3 * _tri(a * 61 + sem)            # hasta dónde baja la nieve, en picos
+        nv_ = m & (L.el > orilla)
+        L.rgb[nv_] = np.where(sube[nv_][:, None], hx(nieve), hx(nieve_s))
+    piso = L.el < 1.5
+    L.rgb[piso] = bandas(L, np.minimum(L.el, -4.5), BANDAS_NIEVE)[piso]
+
+
+def _monigote_nieve(cubo, az, cab, medio=15.0, alto=18.0):
+    """Como se verá en el juego: el piso de nieve, los riscos y el bloque de hielo con el coloso adentro."""
+    img = vista(cubo, az, cab)
+    f, r = direccion(az * G, cab * G), derecha(az * G)
+    u = np.cross(r, f)
+    u = -u if u[1] < 0 else u
+    t = math.tan(35 * G)
+    X, Y = np.meshgrid((np.arange(1280) + 0.5 - 640) / 360 * t, -(np.arange(720) + 0.5 - 360) / 360 * t)
+    d = f[None, None] + X[..., None] * r + Y[..., None] * u
+    d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    e = np.arcsin(d[..., 1]) / G
+    z = (np.arctan2(d[..., 2], d[..., 0]) / G - COLOSO_NIEVE + 180.0) % 360.0 - 180.0
+    risco = e < 6.0 + 4.0 * azar_az(z + 180.0, 7.0, 3) * (np.abs(z) > medio * 0.8)
+    img[risco] = (44, 70, 128)
+    img[risco & (e > 5.2 + 4.0 * azar_az(z + 180.0, 7.0, 3) * (np.abs(z) > medio * 0.8))] = (214, 230, 248)
+    k = alto / 18.0
+    bloque = (np.abs(z) < medio * (1 - 0.25 * np.clip(e / alto, 0, 1))) & (e < alto - np.abs(z) * 0.25 * k) & (e > -1)
+    img[bloque] = (74, 146, 214)
+    coloso = (np.abs(z) < 5.5 * k) & (e < 13 * k) & (e > 0) | (np.hypot(z, (e - 14.2 * k)) < 2.6 * k)
+    img[bloque & coloso] = (40, 78, 150)
+    img[(np.abs(np.abs(z) - 1.0 * k) < 0.45 * k) & (np.abs(e - 14.5 * k) < 0.3 * k)] = (255, 200, 90)
+    img[e < -1.0] = (176, 194, 226)
+    return img
+
+
+def nieve():
+    L = Lienzo(CARAS[:5], N)
+    pinta_nieve(L, True)
+    Ld = Lienzo(["Dn"], 64)
+    pinta_nieve(Ld, False)
+    cubo = guardar_cielo("Nieve", L, Ld)
+    informe_costuras("Nieve", cubo)
+    a = COLOSO_NIEVE
+    vistas("Nieve", cubo, (a, 12), (a, 35), extra=[((180, 16), None), ((0, 16), None), ((90, 16), None), ((a, 62), None)])
+    Image.fromarray(_monigote_nieve(cubo, a, 10)).save(os.path.join(SAL, "CieloNieve_vista7.png"))                 # desde la llegada
+    Image.fromarray(_monigote_nieve(cubo, a, 26, 34.0, 45.0)).save(os.path.join(SAL, "CieloNieve_vista8.png"))    # ya cerca del coloso
+
+
+
 def agua():
     olas(); burbuja()
 
@@ -3426,6 +3574,8 @@ if __name__ == "__main__":
         abismo()
     if todo or "cima" in que:
         cima()
+    if todo or "nieve" in que:
+        nieve()
     if todo or "atrio" in que:
         atrio()
     if todo or "eclipse" in que:

@@ -1,8 +1,8 @@
 --!strict
 -- El relieve: qué tan alto está el piso en cada lugar. Con esto el servidor levanta las lomas y hace que golpes y enemigos las sigan, y cada
--- pantalla las viste y dibuja los efectos a la altura del suelo. Hay dos terrenos: la selva, al norte, y el campo de batalla de la zona roja,
--- al sur. Fuera de ellos todo es parejo: altura 0.
--- Los datos los escriben `modelos/relieve.py` (RelieveDatos) y `modelos/roja.py` (RojaDatos).
+-- pantalla las viste y dibuja los efectos a la altura del suelo. Hay tres terrenos: la selva, al norte, el campo de batalla de la zona roja,
+-- al sur, y el valle nevado, que queda lejísimos de los dos. Fuera de ellos todo es parejo: altura 0.
+-- Los datos los escriben `modelos/relieve.py` (RelieveDatos), `modelos/roja.py` (RojaDatos) y `modelos/valle.py` (NieveDatos).
 local Relieve = {}
 Relieve.ESCALON = 2 -- se sube caminando
 Relieve.AGUA = -0.9 -- la superficie del río (o de la lava)…
@@ -35,7 +35,7 @@ local function terreno(d: any): Terreno
 	local nx, nz = #d.Filas[1], #d.Filas
 	local niveles = buffer.create(nx * nz)
 	local letras: { [string]: number } = d.Alturas or {}
-	for i, fila in d.Filas :: { string } do
+	for i, fila in (d.Niveles or d.Filas) :: { string } do -- Niveles: donde la letra dice de qué es el suelo pero no qué tan alto está
 		for k = 1, nx do
 			local b = string.byte(fila, k)
 			local n = if b == 126 then -1 elseif b >= 48 and b <= 57 then b - 48 else letras[string.char(b)] or 0
@@ -55,7 +55,8 @@ local function terreno(d: any): Terreno
 end
 local SELVA = terreno(require(script.Parent:WaitForChild("RelieveDatos")))
 local ROJA = terreno(require(script.Parent:WaitForChild("RojaDatos")))
-Relieve.Selva, Relieve.Roja = SELVA, ROJA
+local NIEVE = terreno(require(script.Parent:WaitForChild("NieveDatos")))
+Relieve.Selva, Relieve.Roja, Relieve.Nieve = SELVA, ROJA, NIEVE
 
 -- El centro del dibujo del río: el de sus cuadros de agua (igual lo calcula `modelos/rio.py`).
 do
@@ -72,7 +73,7 @@ end
 
 -- En qué terreno cae ese lugar. nil: en ninguno.
 local function en(x: number, z: number): Terreno?
-	local t = if z < 0 then SELVA else ROJA
+	local t = if x > 1000 then NIEVE elseif z < 0 then SELVA else ROJA
 	return if x >= t.X0 and x < t.X1 and z >= t.Z0 and z < t.Z1 then t else nil
 end
 Relieve.en = en
@@ -129,11 +130,14 @@ end
 function Relieve.tapa(x: number, z: number): number
 	return math.max(piso(x, z), Relieve.AGUA)
 end
+local function junto(t: Terreno, x: number, z: number, radio: number): boolean
+	return x + radio >= t.X0 and x - radio < t.X1 and z + radio >= t.Z0 and z - radio < t.Z1
+end
 -- Lo más alto que hay a esa distancia: un aviso tendido ahí se ve completo, no lo tapa ningún escalón.
 function Relieve.cima(x: number, z: number, radio: number): number
 	local alto = Relieve.tapa(x, z)
-	if z - radio >= SELVA.Z1 and z + radio < ROJA.Z0 or math.abs(x) - radio >= SELVA.X1 then
-		return alto -- lejos de los dos terrenos
+	if not junto(SELVA, x, z, radio) and not junto(ROJA, x, z, radio) and not junto(NIEVE, x, z, radio) then
+		return alto
 	end
 	for vuelta = 1, 2 do
 		for i = 0, 7 do

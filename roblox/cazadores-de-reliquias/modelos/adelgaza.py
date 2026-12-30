@@ -10,8 +10,8 @@ celular de 2 a 4 GB se queda sin memoria. Aquí:
   2. las caras iguales se guardan una sola vez, también si una es la otra en espejo o acostada;
   3. en los escenarios la hoja de brillo se vuelve de 4×4: piedra, oro y jade brillan parejo. De cerca casi no se nota, y los techos ya no se queman en
      blanco con el sol. Jefes, armas, equipo y cofres conservan su brillo punto por punto;
-  4. lo que se ve desde el mapa de cinco lugares apartados (`PUERTAS`: la entrada de cada jefe) se va a un modelo aparte. Sin eso, quien anda en la
-     selva cargaba con la sala completa del Autómata, del Fénix, del Leviatán, del Dragón y del Dios por una sola pieza de cada una.
+  4. lo que se ve desde el mapa de seis lugares apartados (`PUERTAS`: la entrada de cada jefe) se va a un modelo aparte. Sin eso, quien anda en la
+     selva cargaba con la sala completa del Autómata, del Fénix, del Leviatán, del Dragón y del Dios, y con el valle nevado, por una pieza de cada uno.
 
 Comprueba cara por cara que el color haya quedado igual. `todo.py` lo corre solo: los modelos enteros quedan en `.herramientas/mallas/enteras`, y los
 que se suben, en `.herramientas/mallas`.
@@ -27,7 +27,7 @@ import numpy as np
 from PIL import Image
 
 ESCENARIOS = {"Aldea", "Riscos", "Plantas", "Selva", "Ruinas", "Campamento", "Hitos", "Roja", "Gigantes", "Suelos", "Templo", "Tumba", "Fortaleza",
-              "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas"}  # brillan parejo
+              "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Glaciar", "Nieve", "Puertas"}  # brillan parejo
 BRILLA = 0.12  # los demás guardan su brillo punto por punto si de su superficie brilla más que esto
 PUERTAS = {
     "Atrio": ["PuertaSellos", "DiscoSellos", "EscalonSellos", "EmblemaPiedra", "EmblemaAlba", "EmblemaFaraon", "EmblemaAutomata", "EmblemaGuerra", "EmblemaFenix", "EmblemaLeviatan", "EmblemaDragon"],
@@ -35,7 +35,9 @@ PUERTAS = {
     "Nido": ["PlumaEterna"],
     "Abismo": ["BarcoEncallado"],
     "Cima": ["Campana", "Campanario"],
+    "Glaciar": ["GrietaHelada"],
 }
+DOBLE = {"Glaciar": 2}  # los que el juego agranda al ponerlos (JUEGOS en server/Plantillas): lo suyo que va a Puertas, que no se agranda, sale ya de su tamaño
 MULTIPLO, LADO = 16, 1024  # con lados múltiplos de 16, las primeras reducciones de la hoja quedan exactas
 
 
@@ -256,7 +258,7 @@ def pesa(W, H, brillo):
 
 
 def adelgazar(de: Path, a: Path, tipos=()):
-    """Pasa los modelos de una carpeta a otra. `Puertas` sólo se rehace si están los cinco de donde sale."""
+    """Pasa los modelos de una carpeta a otra. `Puertas` sólo se rehace si están los seis de donde sale."""
     a.mkdir(parents=True, exist_ok=True)
     antes = ahora = 0.0
     puertas, meta = [], {}
@@ -289,6 +291,10 @@ def adelgazar(de: Path, a: Path, tipos=()):
             lleva = set(PUERTAS[f.stem])
             va = [p for p in piezas if (p["nombre"] if p["ficha"]["junta"] else p["ficha"]["padre"]) in lleva]
             assert {p["nombre"] for p in va if p["ficha"]["junta"]} == lleva, f"{f.stem}: le falta alguna de {sorted(lleva)}"
+            for p in va:
+                k = DOBLE.get(f.stem, 1)
+                p["V"], p["en"] = p["V"] * np.float32(k), [x * k for x in p["en"]]
+                p["ficha"].update({c: [round(x * k, 4) for x in p["ficha"][c]] for c in ("articulacion", "centro", "tam")})
             puertas += va
             piezas = [p for p in piezas if all(p is not q for q in va)]
         if f.stem in pide:

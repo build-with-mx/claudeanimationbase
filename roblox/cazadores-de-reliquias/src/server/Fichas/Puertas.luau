@@ -1,14 +1,14 @@
--- Armado de Puertas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo 382bfb8ec3b4ad6d.
+-- Armado de Puertas (lo escribe herramientas/modelos.py: no se edita a mano). Modelo c5b7c41c9a45d656.
 local V, C = Vector3.new, Color3.fromHex
 return {
 	alto = 38.003,
 	pesa = 3.4,
 	piezas = {
-		{ n = "BarcoEncallado", de = "BarcoEncallado", centro = V(0, 14.8196, 1.7167), junta = "BarcoEncallado", padre = "", pivote = V(0, 0, 0), tono = C("#707542") },
+		{ n = "BarcoEncallado", de = "BarcoEncallado", centro = V(0, 14.8196, 1.7167), junta = "BarcoEncallado", padre = "", pivote = V(0, 0, 0), tono = C("#6F7542") },
 		{ n = "BarcoEncallado_luz", de = "BarcoEncallado", centro = V(0, 14.5009, -4.0622), luz = C("#2BD9FF") },
 		{ n = "BarcoEncallado_luz2", de = "BarcoEncallado", centro = V(0, 6.5738, -8.3914), luz = C("#D6F8FF") },
 		{ n = "EmblemaPiedra", de = "EmblemaPiedra", centro = V(0, 0, -0.375), junta = "EmblemaPiedra", padre = "", pivote = V(0, 0, 0), tono = C("#A19A91") },
-		{ n = "EmblemaAlba", de = "EmblemaAlba", centro = V(0, 0, -0.375), junta = "EmblemaAlba", padre = "", pivote = V(0, 0, 0), tono = C("#A59E96") },
+		{ n = "EmblemaAlba", de = "EmblemaAlba", centro = V(0, 0, -0.375), junta = "EmblemaAlba", padre = "", pivote = V(0, 0, 0), tono = C("#A59F96") },
 		{ n = "EmblemaFaraon", de = "EmblemaFaraon", centro = V(0, 0, -0.375), junta = "EmblemaFaraon", padre = "", pivote = V(0, 0, 0), tono = C("#9C958D") },
 		{ n = "EmblemaAutomata", de = "EmblemaAutomata", centro = V(0, 0, -0.375), junta = "EmblemaAutomata", padre = "", pivote = V(0, 0, 0), tono = C("#958E87") },
 		{ n = "EmblemaGuerra", de = "EmblemaGuerra", centro = V(0, 0, -0.375), junta = "EmblemaGuerra", padre = "", pivote = V(0, 0, 0), tono = C("#A7A097") },
@@ -18,8 +18,8 @@ return {
 		{ n = "PuertaSellos", de = "PuertaSellos", centro = V(0, 19, 0), junta = "PuertaSellos", padre = "", pivote = V(0, 0, 0), tono = C("#9A8256") },
 		{ n = "PuertaSellos_luz", de = "PuertaSellos", centro = V(0, 36.25, 1), luz = C("#FFF2B8") },
 		{ n = "DiscoSellos", de = "DiscoSellos", centro = V(0, 0, 0), junta = "DiscoSellos", padre = "", pivote = V(0, 0, 0), tono = C("#9C9082") },
-		{ n = "EscalonSellos", de = "EscalonSellos", centro = V(0, 0.5, 0), junta = "EscalonSellos", padre = "", pivote = V(0, 0, 0), tono = C("#B6A667") },
-		{ n = "Campana", de = "Campana", centro = V(0, -4.75, 0), junta = "Campana", padre = "", pivote = V(0, 0, 0), tono = C("#839073") },
+		{ n = "EscalonSellos", de = "EscalonSellos", centro = V(0, 0.5, 0), junta = "EscalonSellos", padre = "", pivote = V(0, 0, 0), tono = C("#B09F64") },
+		{ n = "Campana", de = "Campana", centro = V(0, -4.75, 0), junta = "Campana", padre = "", pivote = V(0, 0, 0), tono = C("#829074") },
 		{ n = "Campana_luz", de = "Campana", centro = V(-0, -4.8125, -0), luz = C("#FFB347") },
 		{ n = "Campanario", de = "Campanario", centro = V(0, 16, 0.25), junta = "Campanario", padre = "", pivote = V(0, 0, 0), tono = C("#938762") },
 		{ n = "BrazoCaido", de = "BrazoCaido", centro = V(0.2349, 2.8717, -0.1875), junta = "BrazoCaido", padre = "", pivote = V(0, 0, 0), tono = C("#6E7647") },
@@ -30,7 +30,9 @@ return {
 		{ n = "JaulaF", de = "JaulaF", centro = V(0, 11.125, 0), junta = "JaulaF", padre = "", pivote = V(0, 0, 0), tono = C("#584D46") },
 		{ n = "JaulaF_luz", de = "JaulaF", centro = V(0, 17.375, -8.125), luz = C("#FFE9A6") },
 		{ n = "JaulaF_luz2", de = "JaulaF", centro = V(0, 17.375, -8.125), luz = C("#FFB629") },
-		{ n = "PlumaEterna", de = "PlumaEterna", centro = V(0.1453, 10.2259, -0.5253), junta = "PlumaEterna", padre = "", pivote = V(0, 0, 0), tono = C("#5E3E3D") },
+		{ n = "GrietaHelada", de = "GrietaHelada", centro = V(0, 13.98, -0.0134), junta = "GrietaHelada", padre = "", pivote = V(0, 0, 0), tono = C("#6E819B") },
+		{ n = "GrietaHelada_luz", de = "GrietaHelada", centro = V(0, 6.5, 0), luz = C("#57E8D8") },
+		{ n = "PlumaEterna", de = "PlumaEterna", centro = V(0.1453, 10.2259, -0.5253), junta = "PlumaEterna", padre = "", pivote = V(0, 0, 0), tono = C("#5E3F3D") },
 		{ n = "PlumaEterna_luz", de = "PlumaEterna", centro = V(0.2982, 11.9883, 0.4185), luz = C("#FF6A14") },
 		{ n = "PlumaEterna_luz2", de = "PlumaEterna", centro = V(-1.2367, 17.2665, 1.0241), luz = C("#FFD34A") },
 	},

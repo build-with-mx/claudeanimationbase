@@ -281,8 +281,7 @@ def _(L, i, t):
     x, y = L.X, L.Y - L.n / 2
     r, a = np.hypot(x, y), np.arctan2(y, x)
     orilla = 31 + 7 * ruido(np.cos(a) * 3 + 5, np.sin(a) * 3 + 5, 1) + 9 * np.abs(np.sin(a * 5.5 + 1)) ** 5 + 4 * np.abs(np.sin(a * 9.5 + 2)) ** 4
-    trama = (np.floor(L.X) + np.floor(L.Y)) % 2 == 0
-    L.pon((r < orilla) & trama, 6, S)
+    migajas(L, orilla - r, 4, 6, S, 4)
     L.pon(r < orilla - 3, 6, S)
     L.pon((r < orilla - 3) & (r > orilla - 4.6), 4, S)
     L.pon((r < orilla - 8) & (ruido(x * 0.2, y * 0.2, 2) > 0.6), 5, S)

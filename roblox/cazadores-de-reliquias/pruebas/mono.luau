@@ -2,9 +2,10 @@
 -- y se revisa que nada se quedó atorado: que se vea la pantalla, que la cámara regrese, que se pueda caminar y golpear. Lo que un jugador
 -- reportaría como «me trabé».
 -- semilla=n  minutos=n (del juego)  gente=n (cuántos monos a la vez)  dueno=1 (el primero, con todo al máximo)  aparato=celular|tableta|pc
+-- donde=valle (sin salir del valle nevado)
 -- red=lenta (aparato nuevo: los dibujos tardan 25 s y las texturas 90) o red=mala (nunca llegan)  datos=1 (a ratos no se puede guardar)
 -- historia=1 (cuenta todo lo que hicieron)  botones=1 (qué botones alcanzaron a tocar)
--- PARTES: semilla=1,minutos=3 | semilla=2,dueno=1,minutos=3 | semilla=3,aparato=tableta,datos=1,minutos=3 | semilla=4,aparato=pc,ping=0.2,minutos=3 | semilla=5,gente=3,minutos=2 | semilla=6,red=lenta,minutos=2 | semilla=7,idioma=en,minutos=2 | semilla=8,idioma=pt,minutos=2
+-- PARTES: semilla=1,minutos=3 | semilla=2,dueno=1,minutos=3 | semilla=3,aparato=tableta,datos=1,minutos=3 | semilla=4,aparato=pc,ping=0.2,minutos=3 | semilla=5,gente=3,minutos=2 | semilla=6,red=lenta,minutos=2 | semilla=7,idioma=en,minutos=2 | semilla=8,idioma=pt,minutos=2 | semilla=9,gente=3,donde=valle,minutos=2
 -- MINUTOS: 9
 local D = M.datos
 local MINUTOS, GENTE, aparato = tonumber(D.minutos) or 5, tonumber(D.gente) or 1, D.aparato or "celular"
@@ -58,12 +59,15 @@ local function sigue(m) -- si el juego lo sacó (no se pudo abrir su partida), v
 end
 
 -- ===== Lo que hace =====
+local VALLE = { { 2000, 1720 }, { 2000, 1690 }, { 1942, 1690 }, { 1942, 1606 }, { 2062, 1684 }, { 2060, 1606 }, { 2000, 1566 }, { 1912, 1612 }, { 2094, 1633 }, { 2044, 1556 }, { 1993, 1625 } }
 local SITIOS = {
 	{ 0, 20 }, { -28, 14 }, { 20, 0 }, { 60, -40 }, { -150, 0 }, { 110, -48 }, -- el refugio
 	{ -50, -174 }, { 48, -146 }, { -52, -324 }, { -126, -306 }, { 118, -314 }, { 0, -470 }, { -216, -260 }, { 216, -260 }, -- las ruinas
 	{ 0, 120 }, { 82, 192 }, { 0, 300 }, { 60, 240 }, { 0, 280 }, { 10, 290 }, -- la zona roja
 	{ 0, -540 }, { -300, -260 }, { 300, -260 }, { -1985, -560 }, { 1985, -560 }, { 2030, 560 }, { -2030, 560 }, { 2000, -1660 }, { -2000, -1660 }, -- con los jefes
+	{ 158, -466 }, { 2000, 1720 }, { 1942, 1690 }, { 2000, 1566 }, -- la grieta y el valle nevado
 }
+if D.donde == "valle" then SITIOS = VALLE end
 local function botones(m)
 	local l, vp = {}, M.workspace.CurrentCamera.ViewportSize
 	for _, q in M.foto({ gui = m.j, soloPantalla = true }) do

@@ -257,8 +257,8 @@ def _(L, i, t):
     x, y = L.X, L.Y - L.n / 2
     r, a = np.hypot(x, y), np.arctan2(y, x)
     orilla = 38 + 9 * ruido(np.cos(a) * 3 + 5, np.sin(a) * 3 + 5, 1) - 4 * np.abs(np.sin(a * 7 + 1)) ** 3
-    m, trama = ruido(x * 0.22, y * 0.22, 2), (np.floor(L.X) + np.floor(L.Y)) % 2 == 0
-    L.pon((r < orilla) & trama, 5, "Humo")  # la orilla se deshace en tablero
+    m = ruido(x * 0.22, y * 0.22, 2)
+    migajas(L, orilla - r, 9, 5, "Humo", 1)  # la orilla se deshace en hollín
     L.pon(r < orilla - 5 - 4 * m, 5, "Humo")
     L.pon((r < orilla - 8 - 4 * m) & (m > 0.5), 4, "Humo")
     g = np.random.RandomState(6)

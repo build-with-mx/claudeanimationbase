@@ -243,7 +243,9 @@ function Datos.conocido(s: Sitios.Sitio): boolean
 end
 -- El lugar que más te conviene hoy (con las mismas cuentas que la misión y su flecha).
 function Datos.conviene(): string
-	return Rumbo.conviene(Interfaz.quien(), Datos.conocido)
+	local id = Rumbo.conviene(Interfaz.quien(), Datos.conocido)
+	local s = Sitios.de(id)
+	return if s then Sitios.visible(s).id else id
 end
 
 return Datos

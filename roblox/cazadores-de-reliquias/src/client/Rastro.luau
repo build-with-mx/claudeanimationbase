@@ -350,16 +350,15 @@ function Rastro.revisar(donde: Vector3?): Vector3?
 	if not pos then
 		return nil
 	end
-	local a = destino(s.zona, pos, function(): Vector3?
-		return Sitios.donde(s)
+	local a = destino(s.zona or s.dentro, pos, function(): Vector3?
+		return Sitios.donde(s, pos)
 	end)
 	if not a then
 		return nil
 	end
-	local fuera = Sitios.aparte(pos)
-	if (s.zona and Config.dentro(s.zona, pos)) or (plano(pos, a) <= s.cerca and (fuera == nil or fuera == s.zona)) then
-		local jefe = if s.tipo then Config.Enemigos[s.tipo].jefe else nil
-		local cruce = if jefe then Config.Cruces[jefe.zona.clima] else nil
+	local fuera = Sitios.aparte(pos) -- lo que queda adentro de un lugar apartado: en su puerta todavía no llegas
+	if (s.zona and Config.dentro(s.zona, pos)) or (plano(pos, a) <= s.cerca and (if s.dentro then fuera == s.dentro else fuera == nil or fuera == s.zona)) then
+		local cruce = if s.zona then Config.Cruces[s.zona.clima] else nil
 		if cruce and s.zona and not Config.dentro(s.zona, pos) then -- los que quedan aparte: hasta su puerta
 			Interfaz.avisar(`¡Llegaste! Por aquí se entra: {string.lower(string.sub(cruce.que, 1, 1)) .. string.sub(cruce.que, 2)}`, "bien", "guia")
 		else

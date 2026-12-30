@@ -65,6 +65,7 @@ type Cuerpo = {
 	velo: { h: Highlight, f: number }?, -- el jefe se cubre: queda a oscuras
 	farol: { a: Attachment, l: PointLight }?, -- la luz que siempre le da de frente al jefe
 	piso: number, medio: number, -- a qué altura está el suelo de su casa, y su centro sobre él
+	apoyo: { number }?, -- el que anda en cuatro patas: a qué altura está el piso debajo de cada una
 }
 local yo = Players.LocalPlayer
 local cuerpos: { [Instance]: Cuerpo } = {}
@@ -313,7 +314,7 @@ local function agregarEnemigo(raiz: Instance)
 		raiz = raiz, tipo = tipo, modelo = Instance.new("Model"), huesos = {}, esqueleto = {} :: any, quieto = {}, cf = raiz.CFrame, paso = 0, gesto = "", gestoInicio = 0,
 		gestoDur = 1, escala = info.altura / 7, destello = 0, claro = 0, mas = 0, pausa = 0, entero = 0, turno = armados, atrasado = 0, oculto = false, detalles = nil, simple = false,
 		barra = barra, letra = letra, nombrado = false, actor = nil, estela = nil, brillo = nil, jefe = nil,
-		piso = if type(suelo) == "number" then suelo else 0, medio = info.altura / 2,
+		piso = if type(suelo) == "number" then suelo else 0, medio = info.altura / 2, apoyo = nil,
 	}
 	armar(c)
 	cuerpos[raiz] = c
@@ -670,7 +671,7 @@ function Visuales.gesto(raiz: unknown, gesto: string, dur: number, d: { [string]
 	end
 	c.gesto, c.gestoInicio, c.gestoDur = gesto, os.clock(), dur
 	if c.actor then
-		Actores.gesto(c.actor, gesto, dur)
+		Actores.gesto(c.actor, gesto, dur, d.cual)
 	elseif c.jefe then
 		Marioneta.gesto(c.jefe, gesto, dur, d)
 	end
@@ -710,6 +711,25 @@ local PROPIOS: { [string]: { [string]: { Pose } } } = {
 	Chacal = BACULO, Brujo = BACULO,
 }
 
+-- Una fiera se para como una mesa. `lejos`: qué tan adelante del centro tiene cada pata (las de atrás, negativo); `pisos`: a qué altura está el
+-- suelo debajo de cada una. De cada par, una de adelante y una de atrás, manda el que la deja más alta a la mitad: así ninguna se hunde.
+-- Regresa cuánto se inclina (hacia arriba, positivo) y a qué altura queda su centro.
+local function mesa(lejos: { number }, pisos: { number }, minimo: number): (number, number)
+	local cuesta, alta = 0, -math.huge
+	for i = 1, 2 do
+		for k = 3, 4 do
+			local f, a = math.max(minimo, lejos[i]), math.max(minimo, -lejos[k])
+			local medio = (pisos[i] * a + pisos[k] * f) / (f + a)
+			if medio > alta then
+				cuesta, alta = math.clamp(math.atan2(pisos[i] - pisos[k], f + a), -0.5, 0.5), medio
+			end
+		end
+	end
+	for i, x in lejos do
+		alta = math.max(alta, pisos[i] - x * math.tan(cuesta))
+	end
+	return cuesta, alta
+end
 function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { BasePart }, cfs: { CFrame })
 	local meta = c.raiz.CFrame
 	local antes = c.cf.Position
@@ -738,7 +758,23 @@ function Visuales.poseEnemigo(c: Cuerpo, ahora: number, dt: number, partes: { Ba
 	if actor then
 		local loma = Relieve.letra(c.cf.X, c.cf.Z) ~= nil -- en la selva el piso cambia: bajar un escalón no es ir volando
 		local arriba = c.cf.Y - c.medio - (if loma then Relieve.piso(c.cf.X, c.cf.Z) else c.piso)
-		Actores.paso(actor, c.cf, if loma and arriba < 2.4 then 0 else math.max(0, arriba), velocidad, dt, partes, cfs)
+		local info, donde = Config.Enemigos[c.tipo], c.cf
+		local patas = if info.salta and loma then Titere.patas(actor.t) else nil
+		if patas then -- en cuatro patas: cada una en su escalón
+			local base, mira, lado = c.cf.Y - c.medio, c.cf.LookVector, c.cf.RightVector
+			local va, lejos = c.apoyo or { base, base, base, base }, { 0, 0, 0, 0 }
+			c.apoyo = va
+			for i, p in patas do
+				local d = p - antes
+				lejos[i] = d:Dot(mira)
+				local en = c.cf.Position + mira * lejos[i] + lado * d:Dot(lado)
+				local falta = (if arriba >= 2.4 then base else Relieve.piso(en.X, en.Z)) - va[i]
+				va[i] += falta * (1 - math.exp((if falta > 0 then -30 else -12) * dt)) -- sube luego luego y baja con calma
+			end
+			local cuesta, alta = mesa(lejos, va, info.altura * 0.16)
+			donde *= CFrame.new(0, alta - base - c.medio, 0) * CFrame.Angles(cuesta, 0, 0) * CFrame.new(0, c.medio, 0)
+		end
+		Actores.paso(actor, donde, if loma and arriba < 2.4 then 0 else math.max(0, arriba), velocidad, dt, partes, cfs)
 		local estela = c.estela
 		if estela then
 			local corta = actor.reloj > actor.pega and actor.reloj < actor.hasta
@@ -1365,6 +1401,10 @@ function Visuales.iniciar()
 		end
 		if c.actor then
 			c.actor.t.mira = if tu and lejos < 60 then tu else nil -- voltea a verte
+			if not c.pidio and tu and lejos < 130 then -- el dibujo de su golpe, listo antes de que pegue
+				c.pidio = true
+				Vfx.pide({ dibujos = { "EstChicos" .. (Config.Enemigos[c.tipo].golpe or "Estalla") } })
+			end
 		elseif c.jefe then
 			c.jefe.vista = if tu and lejos < 130 then tu else nil
 			estampas = if c.jefe.vista then c.jefe.guion.estampas else estampas

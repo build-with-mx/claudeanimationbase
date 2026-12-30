@@ -1,4 +1,4 @@
--- Los enemigos chicos que pegan de cerca dan su golpe con su propio dibujo (sable, puño de piedra, mano vendada, hacha en llamas),
+-- Los enemigos chicos que pegan de cerca dan su golpe con su propio dibujo (sable, puño de piedra, mano vendada, hacha en llamas, colmillos, garra y mazo de hielo),
 -- justo cuando el golpe llega, y sin dibujo revienta como siempre.
 vestir(table.unpack(CHICOS))
 M.iniciar(FUENTES)
@@ -20,7 +20,7 @@ for tipo, info in Config.Enemigos do
 	end
 end
 table.sort(cerca)
-revisar("Los que pegan de cerca tienen cada uno su dibujo", #cerca == 4 and #sin == 0, `{table.concat(cerca, " ")}; sin dibujo: {table.concat(sin, " ")}`)
+revisar("Los que pegan de cerca tienen cada uno su dibujo", #cerca == 7 and #sin == 0, `{table.concat(cerca, " ")}; sin dibujo: {table.concat(sin, " ")}`)
 
 local function veo(nombre) -- ¿lo tengo en pantalla?
 	local id
@@ -41,6 +41,7 @@ end
 for _, tipo in cerca do
 	local info, suyo = Config.Enemigos[tipo], nil
 	for _, m in Enemigos.lista() do if m.tipo == tipo and m.vida > 0 then suyo = suyo or m end end
+	for _, m in Enemigos.lista() do m.listo = if m == suyo then 0 else 1e9 end -- sólo él: al alfa lo acompañan tres que muerden antes
 	e.entidad.invulnerable = 0
 	hum(j).MaxHealth, hum(j).Health = 1e6, 1e6
 	teletransportar(j, suyo.pos.X, suyo.pos.Z + 5) mirar(j, suyo.pos)

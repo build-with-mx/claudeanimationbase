@@ -248,3 +248,205 @@ def _(L, i, t):
         en_pedazos(L, antes, rompe, 0, y0, 5, 24, 17, 22)
         L.limpia(3)
     brasas(L, t, 3, 14, 30, R, 0, y0, cae=12, desde=0.2)
+
+
+# ---------------------------------------------------------------- los tres de la nieve: lobo de cristal, lobo alfa y guerrero escarchado
+K, F, Z, B = "Colmillo", "Fauces", "Mazo", "Zuncho"
+for _k, _v in {
+    K: "E6FFFA 7CFFEA 35C4C4 1D8F98 13636E 0D3C48 06181F",  # cristal turquesa
+    F: "F6EAFF DDB8FF B07CFF 8A52E0 4F1FA8 2A1460 120828",  # violeta y casi negro
+    Z: "F4FCFF CFF4FA 8FD0E8 4E9FDC 2C68B8 16356E 0A1734",  # hielo azul
+    B: "FFF6D2 F4D58A CFA24C 94702E 5E4620 3A2A14 0A1734",  # el bronce de los aros y del mango
+}.items():
+    ESCALAS[_k] = [C(x) for x in _v.split()]
+
+
+def astillas(L, t, sem, n, y0, escala, desde=0.26, lejos=30.0, cae=9.0, largo=7.0):
+    """Astillas de cristal que saltan a los dos lados de la mordida, giran un poco y caen."""
+    r = np.random.RandomState(sem)
+    for j in range(n):
+        lado = 1 if j % 2 else -1
+        k = (t - desde - r.uniform(0, 0.08)) / r.uniform(0.45, 0.7)
+        v, sube, l, giro = lejos * r.uniform(0.45, 1.0), r.uniform(-7, 12), largo * r.uniform(0.6, 1.2), r.uniform(-0.9, 0.9)
+        if not 0 <= k < 1:
+            continue
+        s = 1 - (1 - k) ** 2.2
+        x, y = lado * (4 + v * s), y0 + sube * s - cae * k * k
+        a = (0 if lado > 0 else np.pi) + giro + lado * 1.6 * k
+        g = l * (1 - k) ** 0.7
+        if g > 1.6:
+            cristal(L, x - np.cos(a) * g / 2, y - np.sin(a) * g / 2, a, g, max(0.9, g * 0.26), escala, (0, 1, 2, 3) if k < 0.5 else (1, 2, 3, 4))
+        else:
+            cuadro(L, x, y, 1.4, 2, escala)
+
+
+def mordida_luz(L, t, y0, escala, de=0.19, a=0.36):
+    """El destello de la mordida: chispazos inclinados, todos para el mismo lado, donde chocan los colmillos. (Una raya acostada con un
+    colmillo claro en medio se leía como una cruz.)"""
+    if not de <= t <= a:
+        return
+    f = 1 - (t - de) / (a - de)
+    for x, l in ((-25, 6), (-14, 9), (-4, 7), (7, 11), (18, 8), (27, 5)):
+        for w, tono in ((2.6, 1), (1.5, 0)):
+            pico(L, x, y0, 1.05, -l * (0.5 + 0.5 * f), l * (0.5 + 0.5 * f), w * f + 0.5, tono, escala)
+
+
+@estampa("EstChicosColmillos", amplia=2, nota="la mordida del lobo de cristal: dos hileras de colmillos de hielo turquesa, desparejos, que se cierran de golpe con un destello en la línea de la mordida y saltan en astillas; de frente y centrado")
+def _(L, i, t):
+    y0 = L.n / 2
+    cierra = suave(0.0, 0.2, t)
+    abre = 15.0 * (1 - cierra) ** 1.6 + 1.2 * suave(0.36, 0.6, t)      # qué tan separadas van las dos hileras
+    crece = 0.55 + 0.45 * suave(-0.1, 0.16, t)
+    rompe = suave(0.4, 0.95, t)
+    arriba = ((-19, 7.5, 2.6), (-12.5, 16.5, 3.6), (-5.5, 9.5, 2.8), (1.5, 7.0, 2.5), (8.5, 15.0, 3.4), (15.5, 9.0, 2.7), (21.5, 6.0, 2.2))      # (x, largo, medio ancho): dos largos y varios chicos
+    abajo = ((-22, 5.5, 2.2), (-16, 9.5, 2.7), (-9, 7.0, 2.5), (-2, 14.5, 3.3), (5, 8.0, 2.6), (12, 16.0, 3.5), (18.5, 8.5, 2.6))
+    for fila, sube in ((arriba, 1), (abajo, -1)):
+        for x, l, w in fila:
+            x, l, w = x * 1.22, l * crece * 1.5, w * crece * 1.45
+            raiz = y0 + sube * (abre + 18.5 * crece - 0.009 * x * x)                 # las raíces van en arco: la boca es redonda
+            cristal(L, x * (0.9 + 0.1 * crece), raiz, -sube * np.pi / 2, l, w, K, hombro=0.35)
+    L.contorno(K)
+    if rompe > 0:
+        antes = (L.tono.copy(), L.cual.copy())
+        L.tono[:] = -1
+        en_pedazos(L, antes, rompe, 0, y0, 7, 30, 20, 13)
+        L.limpia(3)
+    mordida_luz(L, t, y0, K)
+    astillas(L, t, 5, 14, y0, K)
+    if 0.19 <= t <= 0.3:
+        L.contorno(K, 4)
+
+
+def colmillo_curvo(L, x, y, sube, lado, largo, ancho, escala):
+    """Una garra curva: nace en (x, y), baja (sube = -1) o sube (sube = 1) y se encorva hacia `lado`."""
+    px, an = [], []
+    for q in np.linspace(0, 1, 9):
+        px.append((x + lado * largo * 0.30 * q * q, y + sube * largo * q))
+        an.append(ancho * (1 - q) ** 0.75 * (0.8 + 0.2 * np.sin(np.pi * min(q * 2.2, 1))))
+    an[-1] = 0.0
+    tira(L, px, an, 4, escala)
+    tira(L, [(a - lado * 0.5, b) for a, b in px[:-1]], [w * 0.62 for w in an[:-1]], 2, escala)
+    tira(L, [(a - lado * w * 0.42, b) for (a, b), w in zip(px[1:-2], an[1:-2])], [max(0.6, w * 0.22) for w in an[1:-2]], 0, escala)
+
+
+@estampa("EstChicosGarra", amplia=2, nota="el zarpazo del lobo alfa: tres surcos gruesos y curvos, casi paralelos, que corren en diagonal de arriba a la derecha hacia abajo a la izquierda, con el centro casi blanco y el borde casi negro, y astillas de cristal violeta; de frente y centrado")
+def _(L, i, t):
+    surcos = ((55.5, 6.6, -25, -65, 0.03), (71.5, 9.2, -17, -72, 0.0), (87.5, 6.6, -29, -62, 0.05))      # (radio, grueso, de dónde, a dónde, cuánto tarda): el de en medio, más largo y más gordo
+    acaba = 1 - 0.75 * suave(0.4, 0.9, t)
+    ms = []
+    for j, (r_, g, a0, a1, tarda) in enumerate(surcos):
+        m = barrido(L, t - tarda, -49, 76, r_, r_, 0, a0, a1, cab=(-0.02, 0.22), col=(0.2, 1.05))
+        ms.append(m)
+        f, u, s = m["f"], m["u"], m["s"]
+        f = f + 75 * np.clip(u - 0.7, 0, 1) ** 2 + 45 * np.clip(0.22 - u, 0, 1) ** 2     # los extremos en gancho: se encorvan hacia adentro
+        lleno = np.sin(np.pi * np.clip(s, 0, 1) ** 0.8) ** 0.7                 # grueso en medio, en punta en los dos extremos
+        medio = g * lleno * acaba / 2
+        d = np.abs(f) / np.maximum(medio, 1e-3)
+        hila = 0.10 + 0.32 * ruido(f * 0.9 + 7 * j, u * 2.0, 4 + j)             # la cola se deshilacha: unas hebras se quedan más atrás que otras
+        si = m["visto"] & (d < 1) & (medio > 0.7) & (s > hila * (1 - 0.6 * lleno))
+        si &= ruido(L.X * 0.2, L.Y * 0.2 - t * 5, 5 + j) > suave(0.55, 1.0, t) * 0.95 - 0.02
+        L.pon(si, 5, F)
+        L.pon(si & (d < 0.86), 4, F)
+        L.pon(si & (d < 0.66), 3, F)
+        L.pon(si & (d < 0.46), 2, F)
+        L.pon(si & (d < 0.27), 1, F)
+        L.pon(si & (d < 0.13) & (t < 0.75), 0, F)
+        if 0.04 < t - tarda < 0.3:  # la cabeza brillante, por delante
+            x, y = m["punta"](m["cabeza"], 0)
+            x2, y2 = m["punta"](max(m["cabeza"] - 0.14, 0), 0)
+            linea(L, (x2, y2), (x, y), g * 0.3, 0.7, 0, F)
+    L.limpia(4)
+    L.contorno(F)
+    if t < 0.1:      # las puntas de las tres garras que abren el corte
+        for j, m in enumerate(ms):
+            x, y = m["punta"](0.0, 0)
+            colmillo_curvo(L, x + 3 - 2 * t * 30, y + 6 - 2 * t * 30, -1, -1.3, 13 + 3 * (j == 1), 3.6 + 0.8 * (j == 1), F)
+        L.contorno(F)
+    r = np.random.RandomState(6)
+    for k in range(15):  # astillas de cristal: saltan del surco por donde va pasando la cabeza
+        m = ms[k % 3]
+        q, lado = r.uniform(0.15, 0.95), (1 if k % 2 else -1)
+        e = (t - 0.05 - q * 0.2 - surcos[k % 3][4]) / r.uniform(0.4, 0.62)
+        sale, giro, l = r.uniform(5, 11), r.uniform(0, 6.28), r.uniform(4.5, 7.5)
+        if not 0 <= e < 1:
+            continue
+        x, y = m["punta"](q, lado * (3 + sale * (1 - (1 - e) ** 2)))
+        g = l * (1 - e) ** 0.7
+        if g > 1.8:
+            cristal(L, x, y - 7 * e * e, giro + 2 * e, g, max(0.9, g * 0.28), F, (0, 1, 2, 4))
+        else:
+            cuadro(L, x, y - 7 * e * e, 1.4, 2, F)
+    L.contorno(F)
+
+
+def temp_mazo(L, x, y, k, destello=0.0, ladeo=0.2):
+    """El mazo, visto por quien lo recibe: un témpano cuadrado con dos aros de bronce y su mango, un poco ladeado. k = tamaño (1 = 30 de lado)."""
+    a = 14 * k
+    X, Y = L.X, L.Y
+    L.X, L.Y = x + (X - x) * np.cos(ladeo) + (Y - y) * np.sin(ladeo), y - (X - x) * np.sin(ladeo) + (Y - y) * np.cos(ladeo)
+    mango = (np.abs(L.X - x) < 3.4 * k) & (L.Y > y) & (L.Y < y + a + 30 * k)
+    L.pon(mango, 5, B)
+    L.pon(mango & (L.X < x + 0.6 * k), 4, B)
+    L.pon(mango & (np.mod(L.Y - y + (L.X - x) * 0.6, 7 * k) < 2.2 * k), 3, B)                  # la correa que lo envuelve
+    L.pon((np.abs(L.X - x) < 6.5 * k) & (np.abs(L.Y - y - a - 1.5 * k) < 2.6 * k), 2.6 - destello, B)
+    L.pon((np.abs(L.X - x) < a + 1) & (np.abs(L.Y - y) < a + 1), 6, Z)
+    bloque(L, x - a, x + a, y - a, y + a, 3.0 - destello, 2.6 * k, Z)
+    cara = (np.abs(L.X - x) < a - 1.5 * k) & (np.abs(L.Y - y) < a - 1.5 * k)
+    for corre, ancho, tono in ((0, 2.6, 2), (5, 1.0, 1)):                                      # dos vetas del hielo, no una reja
+        L.pon(cara & (np.abs(L.X - x + (L.Y - y) - (corre - 1) * k) < ancho * k), tono - destello, Z)
+    for s in (-1, 1):                                                                         # los dos aros
+        zy = y + s * 9.4 * k
+        m = (np.abs(L.Y - zy) < 2.7 * k) & (np.abs(L.X - x) < a + 1.4 * k)
+        L.pon(m, 2.8 - destello, B)
+        L.pon(m & (L.Y > zy + 1.0 * k), 1.4 - destello, B)
+        L.pon(m & (L.Y < zy - 1.5 * k), 4.4, B)
+    L.X, L.Y = X, Y
+
+
+@estampa("EstChicosMazo", amplia=2, nota="el mazazo del guerrero escarchado: el témpano cuadrado de su mazo cae desde arriba, pega con un destello blanco azulado y revienta una corona de picos de hielo con nieve que vuela; de frente y centrado")
+def _(L, i, t):
+    piso = 13.0
+    cae = suave(-0.04, 0.21, t)
+    k = 0.42 + 0.58 * cae
+    tiembla = -2.0 if 0.2 < t < 0.3 else 0.0
+    ym = piso + 15 * k + 34 * (1 - cae) ** 1.5 + tiembla                 # el centro del témpano: baja hasta apoyarse en el piso
+    brota = suave(0.2, 0.36, t)
+    seca = suave(0.52, 0.9, t)
+    if brota > 0:        # la corona: picos desparejos que salen del piso hacia arriba y hacia los lados
+        r = np.random.RandomState(4)
+        for a, l, w in ((14, 23, 3.4), (33, 17, 2.8), (52, 29, 4.2), (71, 20, 3.0), (93, 33, 4.6), (114, 19, 3.0), (131, 27, 4.0), (150, 16, 2.8), (167, 22, 3.2)):
+            f = np.clip(brota * 1.25 - 0.25 * r.uniform(), 0, 1) * (1 - seca) ** (0.7 + 0.6 * r.uniform())
+            if l * f > 3:
+                b = np.radians(a)
+                cristal(L, np.cos(b) * 9.0, piso - 2 + np.sin(b) * 3.0 - 5 * seca, b, l * f * 1.32, w * 1.2 * (0.5 + 0.5 * f) * (1 - 0.5 * seca), Z, hombro=0.3)
+        L.limpia(3)
+        L.contorno(Z)
+    if t < 0.5:
+        rompe = suave(0.3, 0.5, t)
+        fondo = (L.tono.copy(), L.cual.copy())
+        L.tono[:] = -1
+        temp_mazo(L, 0, ym, k, 1.6 if 0.2 < t < 0.3 else 0.0)
+        L.contorno(Z)
+        if rompe > 0:
+            antes = (L.tono.copy(), L.cual.copy())
+            L.tono[:] = -1
+            en_pedazos(L, antes, rompe, 0, ym, 3, 20, 16, 20)
+            L.limpia(3)
+        vacio = L.tono < 0
+        L.tono[vacio], L.cual[vacio] = fondo[0][vacio], fondo[1][vacio]
+    if 0.2 < t < 0.4:    # el destello del golpe, a ras del piso
+        f = 1 - (t - 0.2) / 0.2
+        for lado in (0.0, np.pi):
+            pico(L, 0, piso, lado, -2, 31, 3.2 * f + 1.8, 2, Z)
+            pico(L, 0, piso, lado, -2, 28, 2.4 * f + 0.6, 0, Z)
+    r = np.random.RandomState(8)
+    for j in range(11):  # montoncitos de nieve que vuelan y caen
+        a, v, vive = np.radians(r.uniform(18, 162)), r.uniform(17, 31), r.uniform(0.5, 0.75)
+        q = (t - 0.21 - 0.05 * r.uniform()) / vive
+        if 0 <= q < 1:
+            s = 1 - (1 - q) ** 2
+            bola(L, np.cos(a) * v * s * 1.1, piso + np.sin(a) * v * s * 1.5 - 26 * q * q, 3.6 * (1 - q) ** 0.8 * r.uniform(0.7, 1.2), 0.6 + 2.2 * q, Z, volumen=1.2)
+    L.contorno(Z)
+    if t <= 0.2:     # las rayas de la caída: a los lados del mango, por donde vino
+        for j, dx in enumerate((-13, -7, 11, 16)):
+            linea(L, (dx * k * 1.2, ym + 16 * k + 4), (dx * k * 1.2, min(63, ym + 16 * k + 13 + 6 * (j % 2))), 0.6, 0.4, 3, Z)

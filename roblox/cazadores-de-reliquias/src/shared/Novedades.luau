@@ -18,6 +18,11 @@ local Novedades: { { Novedad } } = {
 	{ -- el encargo del día
 		{ icono = "Encargos", titulo = "Encargo del día", texto = "El viejo cazador tiene uno especial cada día. Si lo cumples, te regala un cofre." },
 	},
+	{ -- el valle nevado
+		{ icono = "Valle", titulo = "El Valle del Coloso Dormido", texto = "Una zona nueva para los niveles 20 a 45. Se entra por una grieta de hielo, al fondo de las ruinas." },
+		{ icono = "Alfa", titulo = "Los que viven en la nieve", texto = "Lobos de cristal con su alfa y guerreros escarchados. Dan mucha más experiencia que los de las ruinas." },
+		{ icono = "Cofre", titulo = "Tres cofres nuevos", texto = "Dos raros y uno infernal esperan en el hielo. ¿Los encuentras?" },
+	},
 }
 
 return Novedades

@@ -20,7 +20,7 @@ local function deTipo(tipo)
 	for _, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if m.tipo == tipo then return m end end
 end
 local carpeta = M.servicios.ReplicatedStorage:FindFirstChild("Cuerpos")
-local chicos = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
+local chicos = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" } -- a los del valle nevado no les queda ninguno
 M.modulo("ServerScriptService/Juego/Jugadores").estado(j).entidad.invulnerable = 1e9
 local s = deTipo("Saqueador")
 teletransportar(j, s.pos.X, s.pos.Z + 16) M.avanzar(0.5)
@@ -50,4 +50,12 @@ for _ = 1, 30 do
 	end
 end
 revisar("Con cuerpo prestado también se mueve", suma > 0.001, suma)
+-- los del valle: sin su modelo se quedan con el de bloques, en cuatro patas o en dos, y no se rompe nada
+for _, t in { "LoboCristal", "Escarchado", "Alfa" } do
+	local x = deTipo(t)
+	M.lanzarEn("servidor", function() local J = M.modulo("ServerScriptService/Juego/Jugadores") J.llevar(J.estado(j), M.CFrame.new(x.pos.X, x.pos.Y + 4, x.pos.Z + 16)) end) M.avanzar(1.5)
+	local c = cuerpos(t)[1]
+	revisar(`{t}: sin su modelo sale con el de bloques`, carpeta:FindFirstChild(t) == nil and c ~= nil and #c:GetChildren() > 5, c and #c:GetChildren())
+end
+revisar("Sin errores", #M.errores == 0, M.errores[1])
 fin()

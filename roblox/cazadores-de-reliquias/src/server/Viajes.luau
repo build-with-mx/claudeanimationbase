@@ -1,8 +1,8 @@
 --!strict
 -- Viajes a los lugares que quedan lejísimos de todo: la torre de Alba (Escondidas), la Fundición Hundida, adonde se baja en
 -- elevador desde las ruinas, el Nido de Ceniza, adonde te sube una pluma que nunca se apagó, la Fosa del Abismo, por la bodega de
--- un barco encallado, la Cima del Dragón, que contesta si tocas la campana dormida, y el Atrio del Cielo, detrás de la Puerta de los
--- Ocho Sellos: ésa sólo se abre para quien ya venció a los otros ocho jefes.
+-- un barco encallado, la Cima del Dragón, que contesta si tocas la campana dormida, el Atrio del Cielo, detrás de la Puerta de los
+-- Ocho Sellos: ésa sólo se abre para quien ya venció a los otros ocho jefes, y el valle nevado, por una grieta que no se derrite.
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Combate = require(script.Parent.Combate)
@@ -78,18 +78,23 @@ local FALTA: { [string]: (j: Player) -> string? } = { Atrio = faltan } -- qué l
 function Viajes.iniciar(mapa: Mapa.Datos)
 	for clima, p in mapa.puertas do
 		local c, falta = Config.Cruces[clima], FALTA[clima]
-		local jefe = Config.Enemigos[c.jefe].jefe
-		Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else 1})`, c.jefe, function(j)
+		local quien = c.jefe
+		local jefe = if quien then Config.Enemigos[quien].jefe else nil
+		local entra = Viajes.letrero(p.entra, c.va, `{c.que} (nivel {if jefe then jefe.nivel else c.nivel or 1})`, quien or c.icono or "Secretos", function(j)
 			local nada = if falta then falta(j) else nil
 			if nada then
 				Jugadores.aviso(j, nada, "mal", "sellos")
 			else
 				Viajes.cruzar(j, p.entra, p.llegada, c.por)
 			end
-		end):SetAttribute("Jefe", c.jefe) -- si está vencido, el letrero dice cuánto falta para que regrese
-		Cortinas.salida(c.jefe, Viajes.letrero(p.sale, c.regresa, c.a or "Las ruinas", "Secretos", function(j)
+		end)
+		local sale = Viajes.letrero(p.sale, c.regresa, c.a or "Las ruinas", "Secretos", function(j)
 			Viajes.cruzar(j, p.sale, p.vuelta, c.por)
-		end))
+		end)
+		if quien then
+			entra:SetAttribute("Jefe", quien) -- si está vencido, el letrero dice cuánto falta para que regrese
+			Cortinas.salida(quien, sale)
+		end
 	end
 end
 

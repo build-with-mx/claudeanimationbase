@@ -67,6 +67,7 @@ return {
 		Altar = { centro = { 114, 180 }, placa = { 105, 180 }, caja = { 110, 175, 119, 185 } },
 		Forja = { centro = { 132, 180 }, placa = { 145, 178 }, caja = { 126, 174, 138, 186 } },
 		Coliseo = { centro = { 120, 255 }, placa = { 120, 257 }, caja = { 97, 235, 143, 276 } },
+		Valle = { centro = { 160, 49 }, placa = { 161, 34 }, caja = { 152, 42, 168, 57 } },
 	} :: { [string]: { centro: { number }, placa: { number }, caja: { number } } },
 	Liston = { Ruinas = { 120, 8 }, Refugio = { 120, 207 }, ZonaRoja = { 120, 303 } } :: { [string]: { number } },
 	-- Por dónde se entra a los lugares que quedan aparte.

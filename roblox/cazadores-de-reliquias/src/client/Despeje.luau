@@ -11,18 +11,20 @@ local V = Vector3.new
 -- Lo que tiene hojas: desde qué parte de su alto empiezan (más abajo sólo está su tronco). El pasto y las flores no llegan a estorbar.
 local HOJAS: { [string]: number } = {
 	ArbolA = 0.42, ArbolB = 0.45, ArbolC = 0.35, Palmera = 0.6, Platanera = 0.3, ArbolBrasa = 0.4, ArbolMuerto = 0.45, ArceRojo = 0.35, ArceChico = 0.3,
+	PinoNieveA = 0.1, PinoNieveB = 0.12, PinoNieveC = 0.08, PinoSeco = 0.4,
 	Bambu = 0, MataA = 0, MataB = 0, Helecho = 0, HojaGigante = 0, MataFlor = 0, Junco = 0,
 }
 local ANCHO, ALTO = 7, 3 -- lo delgado: hasta cuánto mide de lado a lado, y desde qué alto cuenta
 local GRANDE = 28.5 -- una pieza más ancha que esto no se aclara por un pedacito que estorbe
 local VELO_HOJAS, VELO_DURO = 0.82, 0.78 -- qué tan transparente se vuelve
 -- Hay cosas delgadas y otras que no (una torre: sus patas y su piso). De éstas, lo delgado cuenta aparte.
-local TAMBIEN: { [string]: boolean } = { Atalaya = true, Toldo = true, Pabellon = true, Tendedero = true }
+local TAMBIEN: { [string]: boolean } = { Atalaya = true, Toldo = true, Pabellon = true, Tendedero = true, TorreHelada = true }
 -- Lo que rodea a los campamentos: se aclara aunque sea ancho, que ahí es donde más se pelea.
-local ENTERAS: { [string]: boolean } = { Reja = true, Empalizada = true, Tienda = true, EsfingeChica = true, Carreta = true }
+local ENTERAS: { [string]: boolean } = { Reja = true, Empalizada = true, Tienda = true, EsfingeChica = true, Carreta = true, MuroHelado = true, MuroHeladoRoto = true, TiendaNieve = true, Trineo = true }
 -- Las columnas gruesas de las salas de los jefes y las rocas sueltas: detienen a la cámara, pero pegadas a ella taparían media pantalla.
 local GRUESAS: { [string]: boolean } = {
 	Pilar = true, PilarG = true, PilarGB = true, PilarTumba = true, Columna = true, PenascoA = true, PenascoB = true, BasaltoA = true, BasaltoB = true, BasaltoC = true,
+	RocaNieveA = true, RocaNieveB = true, RocaNieveC = true, EstatuaHieloA = true, EstatuaHieloB = true,
 }
 
 -- ===== Las salas de los jefes =====

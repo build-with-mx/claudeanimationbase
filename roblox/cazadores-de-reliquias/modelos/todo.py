@@ -19,10 +19,10 @@ import laminas
 
 AQUI = Path(__file__).resolve().parent
 HERRAMIENTAS = AQUI.parents[2] / ".herramientas"
-CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", "brujo"]
+CHICOS = ["saqueador", "centinela", "espiritu", "momia", "chacal", "esqueleto", "brujo", "lobo_cristal", "alfa", "escarchado"]
 VECINOS = ["herrera", "mercader", "guardiana", "maestra", "cartografo", "hortelana", "abuelo", "cazador"]
 JEFES = ["guardian", "alba", "faraon", "automata", "guerra", "fenix", "leviatan", "dragon", "dios"]
-KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "atrio", "selva", "hitos", "rio", "aldea", "batalla", "gigantes", "templo_guardian", "tumba", "fortaleza", "suelos", "alborada", "armas"]
+KITS = ["cofres", "naturaleza", "ruinas", "fundicion", "nido", "abismo", "cima", "atrio", "selva", "hitos", "rio", "aldea", "batalla", "gigantes", "templo_guardian", "tumba", "fortaleza", "suelos", "alborada", "armas", "glaciar", "nieve"]
 PODERES = ["hielo", "golpe", "formas_a", "formas_b", "formas_c", "poder_mar", "poder_jade", "poder_divino", "escombros"]
 IMAGENES = ["cielos", "baldosas", "iconos", "efectos", "estampas", "interfaz", "lava", "agua", "mapa"]
 SIN_FOTOS = {"formas_a": ["nofotos"]}

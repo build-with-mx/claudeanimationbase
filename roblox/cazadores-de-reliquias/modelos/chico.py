@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from taller import *
 
-ALTO = dict(Saqueador=6, Centinela=6.8, Espiritu=6.4, Momia=6.6, Chacal=7, Esqueleto=7, Brujo=7)  # studs, del piso a la coronilla (cuernos, orejas y penachos pueden pasarse)
+ALTO = dict(Saqueador=6, Centinela=6.8, Espiritu=6.4, Momia=6.6, Chacal=7, Esqueleto=7, Brujo=7, Escarchado=7.4)  # studs, del piso a la coronilla (cuernos, orejas y penachos pueden pasarse)
 CENTRO = {"LowerTorso": ("", "raiz"), "UpperTorso": ("LowerTorso", "cintura"), "Head": ("UpperTorso", "cuello")}
 LADO = {"UpperArm": ("UpperTorso", "hombro"), "LowerArm": ("UpperArm", "codo"), "Hand": ("LowerArm", "muneca"),
         "UpperLeg": ("LowerTorso", "cadera"), "LowerLeg": ("UpperLeg", "rodilla"), "Foot": ("LowerLeg", "tobillo")}

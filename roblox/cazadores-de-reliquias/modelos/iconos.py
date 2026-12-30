@@ -2969,6 +2969,115 @@ def _(L):
     L.p(elip(22.5, 11.5, 4.8, 1.9, -32), 'negro', 1)
     L.lin([(20, 5), (19, 3)], lat[3]); L.lin([(25, 5), (28, 2)], lat[3]); L.lin([(28, 9), (30, 8)], lat[3])   # el sonido
 
+@icono('Valle')              # el Valle del Coloso Dormido: pico de hielo nevado, la aurora verde agua detrás y los dos ojos ámbar del coloso
+def _(L):
+    noche = ['0c1a40', '12285a', '1a3a74', '2a5a9a']
+    aur = ['5a48c0', '1fc4ae', '3cebc0', 'b4ffe0']
+    hie = ['24509c', '3f82d0', '78bcf0', 'd4f0ff']
+    L.p(rect(2, 2, 29, 29), noche, 1)
+    L.p(rect(2, 2, 29, 5), noche, 0)
+    banda = trazo(suave([(1, 13), (8, 9), (16, 12), (24, 8), (31, 11)]), 3.2)       # la orilla viva de la aurora
+    for x in range(2, 30):                                                        # sus rayitos hacia arriba, con la punta violeta
+        ys = np.nonzero(banda[:, x])[0]
+        if len(ys) == 0:
+            continue
+        alto = (5, 8, 4, 7, 9, 5, 6)[x % 7]
+        L.p(rect(x, ys.min() - alto, x, ys.min()), aur, 1)
+        L.p(rect(x, ys.min() - alto, x, ys.min() - alto + 1), aur, 0)
+    L.p(banda, aur, 2)
+    L.p(mueve(banda, 0, 1) & banda & mueve(banda, 0, -1), aur, 3)
+    L.px([(5, 4), (26, 3), (14, 3)], '#e8f4ff')
+    pico = poli((15.5, 7), (20, 12), (22, 11), (28, 22), (29, 29), (2, 29), (4, 21), (9, 14), (11, 15))
+    L.p(pico, hie, 'b', cont=True)
+    L.p(pico & (XX >= 17) & ero(pico), hie, 0)                                    # la cara en sombra
+    L.p(pico & ero(pico) & ((XX - YY) % 7 == 0) & (XX < 17), hie, 3)              # vetas del hielo, en diagonal
+    nieve = poli((15.5, 7), (20, 12), (22, 11), (24, 15), (21, 14), (19, 17), (16, 13), (13, 17), (11, 15), (9, 14), (7, 17), (9, 14), (11, 15))
+    L.p(nieve & pico, 'gris', 3)
+    L.p(nieve & pico & (XX >= 18), 'Hielo', 2)
+    L.p(rect(10, 19, 21, 23), hie, 0)                                             # la sombra del coloso dentro del hielo
+    L.p(rect(11, 20, 13, 21) | rect(18, 20, 20, 21), 'oro', 2)                    # sus ojos
+    L.px([(11, 20), (18, 20)], 'oro', 3)
+    L.p(poli((2, 29), (2, 26), (8, 25), (15, 27), (23, 25), (29, 27), (29, 29)), 'gris', 3, cont=True)      # la nieve del piso
+    L.p(rect(2, 29, 29, 29), 'Hielo', 2)
+
+def _lobo(L, pelo, claro, ojo, cristal, grande=False):
+    """cabeza de lobo de frente: orejas puntiagudas, cristales del lomo asomando detrás, ojos encendidos y hocico claro"""
+    k = 1.35 if grande else 1.0
+    ore = poli((4, 16), (2, 6), (3, 3), (5, 3), (12, 11), (12, 15))
+    den = poli((5, 13), (4, 7), (9, 12), (9, 14))
+    for m, d in ((ore, den), (espejo(ore), espejo(den))):
+        L.p(m, pelo, 'b', cont=True)
+        L.p(d, ['5a2a4a'] * 4, 0)
+    for (x, y, h, g, inc) in ((16.5, 11, 6.5 * k, 2.4 * k, 2.0), (12.5, 11, 4.5 * k, 1.8, 1.0), (20, 11, 4 * k, 1.6, 1.5)):      # los cristales del lomo, asomando entre las orejas
+        cr = poli((x - g, y + 2), (x - g * 0.3 + inc, y - h), (x + g * 0.6 + inc, y - h + 1.5), (x + g, y + 2))
+        L.p(cr, cristal, 'b', cont=True)
+        L.p(cr & (XX <= x) & ero(cr), cristal, 3)
+    cab = poli((8, 10), (23, 10), (26, 14), (29, 20), (25, 21), (26, 24), (22, 24), (20, 27), (11, 27), (9, 24), (5, 24), (6, 21), (2, 20), (5, 14))
+    L.p(cab, pelo, 'b', cont=True)
+    L.p(rect(14, 11, 17, 15) & cab, pelo, 2)                                      # la frente, un tono arriba
+    mej = poli((2, 20), (8, 18), (10, 24), (5, 24), (6, 21))
+    L.p((mej | espejo(mej)) & cab & ero(cab), claro, 1)                           # las mejillas en punta, más claras
+    L.p(rect(6, 21, 8, 22) | rect(23, 21, 25, 22), claro, 2)
+    ceja = poli((6, 14), (13, 16), (13, 17), (6, 15))
+    L.p((ceja | espejo(ceja)), pelo, 0)                                           # el ceño
+    ojo_m = poli((7, 16), (13, 18), (13, 19), (9, 19), (7, 18))
+    L.oscuro(dil(ojo_m | espejo(ojo_m)) & cab & (YY >= 16))
+    L.p(ojo_m | espejo(ojo_m), ojo, 1)
+    L.p(rect(9, 17, 11, 18) | rect(20, 17, 22, 18), ojo, 2)
+    L.px([(9, 17), (22, 17)], ojo[3])
+    hoc = poli((12, 18), (19, 18), (21, 22), (20, 28), (11, 28), (10, 22))
+    L.p(hoc, claro, 'b', cont=True)
+    L.p(rect(13, 18, 18, 20), pelo, 1)                                            # el puente de la nariz, oscuro
+    L.p(rect(14, 21, 17, 23), CONT_M, 0); L.px([(14, 21)], claro[3])              # la nariz
+    L.p(rect(11, 26, 20, 26), CONT_M, 0)
+    L.p(rect(12, 26, 13, 28) | rect(18, 26, 19, 28), 'marfil', 3, cont=True)      # los colmillos
+
+@icono('LoboCristal')        # lobo de cristal: gris azulado, ojos turquesa encendidos y cristales verde agua en el lomo
+def _(L):
+    _lobo(L, ['1e2236', '3c4662', '5e6c8c', '8e9cba'], ['4a5674', '8a96b4', 'b8c4dc', 'eef4ff'], ['0c7a84', '22d8cc', '8cfff0', 'ffffff'], ['0e6a70', '1fb8b0', '5ce8d8', 'c8fff4'])
+
+@icono('Alfa')               # el alfa: lobo negro con melena gris, ojos lila, colmillos largos y un cristal morado enorme
+def _(L):
+    mel = poli((2, 14), (5, 12), (26, 12), (29, 14), (29, 24), (26, 29), (5, 29), (2, 24))      # la melena gris, erizada
+    L.p(mel, ['4a5068', '767e98', 'a4acc4', 'd8deec'], 'b', cont=True)
+    L.p(mel & ero(mel) & ((XX + 2 * YY) % 5 == 0), ['4a5068', '767e98', 'a4acc4', 'd8deec'], 0)
+    _lobo(L, ['0e0e1a', '22243a', '3c4058', '6a7090'], ['2a2c44', '555a78', '8a90ac', 'c8cee0'], ['6a2cc0', 'b06cff', 'e6c4ff', 'ffffff'], ['4a1a9a', '8a48e0', 'b888ff', 'ecd8ff'], grande=True)
+    L.p(rect(11, 26, 13, 29) | rect(18, 26, 20, 29), 'marfil', 3, cont=True)      # colmillos más largos
+    L.p(rect(10, 13, 12, 14) | rect(19, 13, 21, 14), ['4a5068', '767e98', 'a4acc4', 'd8deec'], 2)       # cejas canosas
+
+@icono('Escarchado')         # guerrero escarchado: yelmo verde olivo de ala ancha, ojos azules encendidos y medio cuerpo tomado por el hielo
+def _(L):
+    oli = ['2e3a2c', '55683e', '7e9450', 'b4c478']
+    hie = ['2f6ab8', '58a8e8', '9cd8f8', 'e8faff']
+    ojo = ['1a6ae0', '4ab8ff', 'b4ecff', 'ffffff']
+    for (x, y, h, g, inc) in ((25, 13, 11, 3, 1.5), (28, 17, 7, 2, 1.0), (21, 9, 7, 2.4, 1.5)):       # los cristales que le crecen de un lado
+        cr = poli((x - g, y + 4), (x - 0.5 + inc, y - h), (x + 1 + inc, y - h + 1), (x + g, y + 4))
+        L.p(cr, hie, 'b', cont=True)
+        L.p(cr & ero(cr) & ((XX - YY) % 3 == 0), hie, 3)
+    L.p(poli((2, 29), (4, 25), (27, 25), (29, 29)), oli, 'b')                     # los hombros: uno de armadura y uno de hielo
+    L.p(poli((18, 29), (19, 25), (27, 25), (29, 29)), hie, 'b')
+    L.p(rect(3, 27, 13, 27), 'arena', 1)
+    L.p(rect(7, 13, 24, 26), oli, 'b', cont=True)                                 # las carrilleras del yelmo
+    L.p(rect(8, 23, 9, 23) | rect(8, 19, 9, 19), 'arena', 1)
+    L.p(rect(10, 14, 21, 20), 'negro', 0)                                         # la cara, a oscuras
+    L.p(rect(11, 17, 13, 18) | rect(18, 17, 20, 18), ojo, 1)                      # los ojos encendidos
+    L.p(rect(12, 17, 13, 18) | rect(18, 17, 19, 18), ojo, 2)
+    L.px([(13, 18), (18, 18)], ojo[3])
+    L.px([(11, 16), (20, 16)], ojo[0])                                            # el ceño
+    barba = poli((10, 21), (21, 21), (21, 25), (19, 28), (17, 25), (15.5, 29), (14, 25), (12, 28), (10, 25))      # la barba de carámbanos
+    L.p(barba, hie, 'b', cont=True)
+    L.p(barba & ero(barba) & (XX % 3 == 1), hie, 3)
+    media = poli((21, 13), (24, 13), (24, 26), (22, 26), (22, 20))                # la carrillera de ese lado, ya de hielo
+    L.p(media, hie, 'b', cont=True)
+    ala = poli((2, 13), (6, 9), (25, 9), (29, 13), (28, 14), (3, 14))            # el ala del yelmo
+    copa = poli((8, 9), (11, 4), (14, 2), (17, 2), (20, 4), (23, 9))
+    L.p(copa, oli, 'b', cont=True)
+    L.p(copa & (YY % 3 == 0) & ero(copa), oli, 0)                                 # las hiladas de la copa
+    L.p(rect(14, 2, 17, 3), 'arena', 2, cont=True)
+    L.p(ala, oli, 'b', cont=True)
+    L.p(rect(3, 13, 28, 13) & ala, 'arena', 1)                                    # el canto claro del ala
+    L.p(rect(3, 13, 12, 13), 'arena', 2)
+
 # --- fin ---
 # ================================================================== láminas
 def pinta_icono(nombre):

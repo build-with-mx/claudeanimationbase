@@ -16,6 +16,12 @@ export type Flotante = { eje: Vector3, gira: number, sube: number, fase: number 
 export type Junta = { nombre: string, hijo: string, padre: string, lugar: CFrame, vuelta: CFrame, cuelga: Colgante?, flota: Flotante? }
 export type Pieza = { p: BasePart, de: string, base: CFrame }
 export type Andar = { quieto: Clip, camina: Clip, corre: Clip? }
+-- Todo lo que sabe hacer un enemigo (lo arman Actores y Fieras). `gestos`: varias maneras del mismo aviso, que se van turnando. `flota`: qué tan alto
+-- va del piso. `desdeCorrer` / `desdeCaminar`: el mismo movimiento arrancando desde esa postura. `fiera`: anda en cuatro patas.
+export type Papel = {
+	andar: Andar, gestos: { [string]: { Clip } }, cae: Clip, aterriza: Clip, flota: number?,
+	desdeCorrer: { [Clip]: Clip }?, desdeCaminar: { [Clip]: Clip }?, fiera: boolean?,
+}
 type Cuelga = { punta: Vector3, largo: number, tope: number, dura: number, atras: boolean, q: Vector3?, v: Vector3 }
 type Flota = { eje: Vector3, gira: number, sube: number, fase: number }
 export type Titere = {
@@ -24,11 +30,16 @@ export type Titere = {
 	accion: Clip?, inicio: number, real: number?, ritmo: number, queda: boolean,
 	postura: { [string]: CFrame }, desde: { [string]: CFrame }, cambio: number, dura: number,
 	cuelgan: { [string]: Cuelga }, flotan: { [string]: Flota },
-	sacude: Vector3, sacudeV: Vector3, mira: Vector3?, atiende: boolean, cuello: Vector3, antes: CFrame?, inclina: Vector3,
+	sacude: Vector3, sacudeV: Vector3, mira: Vector3?, atiende: boolean, cuello: Vector3, antes: CFrame?, inclina: Vector3, fiera: boolean,
+	huellas: { Vector3 }, -- las patas de una fiera, como descansan en su modelo
 }
 
 local NADA = CFrame.new()
 local PIERNAS = { Root = true, LeftHip = true, LeftKnee = true, LeftAnkle = true, RightHip = true, RightKnee = true, RightAnkle = true }
+local PATAS = table.clone(PIERNAS) -- de una fiera: también las de adelante, y el lomo que las lleva
+for _, nombre in { "Waist", "LeftShoulder", "LeftElbow", "LeftWrist", "RightShoulder", "RightElbow", "RightWrist" } do
+	PATAS[nombre] = true
+end
 
 -- Lee un cuerpo ya preparado por el servidor (Plantillas): cada pieza dice de qué parte cuelga y dónde descansa.
 function Titere.leer(m: Model): ({ Junta }, { Pieza })
@@ -83,6 +94,7 @@ function Titere.nuevo(juntas: { Junta }, piezas: { Pieza }, alto: number, andar:
 		juntas = juntas, piezas = piezas, alto = alto, escala = cadera / 2, marcos = {}, andar = andar, fase = 0, anda = 0, reloj = 0,
 		accion = nil, inicio = 0, real = nil, ritmo = 1, queda = false, postura = {}, desde = {}, cambio = -1, dura = 0.1,
 		cuelgan = {}, flotan = {}, sacude = Vector3.zero, sacudeV = Vector3.zero, mira = nil, atiende = false, cuello = Vector3.zero, antes = nil, inclina = Vector3.zero,
+		fiera = false, huellas = {},
 	}
 	for _, j in juntas do
 		local cu, fl = j.cuelga, j.flota
@@ -332,6 +344,8 @@ function Titere.paso(t: Titere, suelo: CFrame, velocidad: number, dt: number, pa
 	t.cuello = t.cuello:Lerp(quiereCuello, 1 - math.exp(-5 * paso))
 
 	local marcos, postura = t.marcos, t.postura
+	local fiera = t.fiera
+	local sueltan = if fiera then PATAS else PIERNAS
 	marcos[""] = suelo
 	local quieto = an.quieto
 	local tQuieto = t.reloj % quieto.largo
@@ -347,13 +361,21 @@ function Titere.paso(t: Titere, suelo: CFrame, velocidad: number, dt: number, pa
 		end
 		if accion then
 			local a = poner(accion, cuando, nombre)
-			T = if libera > 0 and PIERNAS[nombre] then a:Lerp(T, libera) else a
+			T = if libera > 0 and sueltan[nombre] then a:Lerp(T, libera) else a
 		end
 		if mezcla < 1 then
 			T = (t.desde[nombre] or T):Lerp(T, mezcla)
 		end
 		postura[nombre] = T
-		if nombre == "Waist" then
+		if fiera then -- en cuatro patas se dobla el cuello; el cuerpo sólo se ladea, para que las de adelante no se despeguen
+			if nombre == "Root" then
+				T *= CFrame.Angles(t.sacude.X * 0.3 + t.inclina.X * 0.5, 0, t.sacude.Z * 0.45 + t.inclina.Z * 0.7)
+			elseif nombre == "Cuello" then
+				T = CFrame.Angles(t.sacude.X + t.cuello.X * 0.4, t.cuello.Y * 0.45, t.sacude.Z) * T
+			elseif nombre == "Neck" then
+				T = CFrame.Angles(t.sacude.X * 0.6 + t.cuello.X * 0.6, t.cuello.Y * 0.4, t.sacude.Z * 0.5) * T
+			end
+		elseif nombre == "Waist" then
 			T = CFrame.Angles(t.sacude.X + t.inclina.X, t.cuello.Y * 0.25, t.sacude.Z + t.inclina.Z) * T
 		elseif nombre == "Neck" then
 			T = CFrame.Angles(t.sacude.X * 0.7 + t.cuello.X, t.cuello.Y * 0.75, t.sacude.Z * 0.7) * T
@@ -403,6 +425,29 @@ end
 function Titere.punto(t: Titere, hijo: string, p: Vector3): Vector3
 	local m = t.marcos[hijo]
 	return if m then m:PointToWorldSpace(p) else p
+end
+
+-- Dónde tenía cada pata una fiera en el último cuadro: primero las dos de adelante. nil si todavía no da ni un paso.
+local HUELLAS = { "RightHand", "LeftHand", "RightFoot", "LeftFoot" }
+function Titere.patas(t: Titere): { Vector3 }?
+	if #t.huellas == 0 then
+		for _, nombre in HUELLAS do
+			for _, z in t.piezas do
+				if z.de == nombre then
+					table.insert(t.huellas, z.base.Position)
+					break
+				end
+			end
+		end
+	end
+	if not t.antes or #t.huellas ~= #HUELLAS then
+		return nil
+	end
+	local estan = table.create(#HUELLAS, Vector3.zero)
+	for i, en in t.huellas do
+		estan[i] = Titere.punto(t, HUELLAS[i], en)
+	end
+	return estan
 end
 
 return Titere

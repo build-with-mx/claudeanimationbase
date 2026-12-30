@@ -1278,11 +1278,14 @@ local function destino(va: string, pos: Vector3): (Vector3?, number, boolean)
 		return nil, 0, true
 	end
 	local aparte = Sitios.aparte(pos)
-	local p = if mapa then mapa:FindFirstChild(if aparte then "Salida" .. aparte.clima else va) else nil -- de los que quedan aparte, primero hay que salir
+	local sale = aparte ~= nil and not (s and s.dentro == aparte) -- de los que quedan aparte, primero hay que salir (si no es ahí mismo)
+	local p = if mapa then mapa:FindFirstChild(if aparte and sale then "Salida" .. aparte.clima else va) else nil
 	if p and p:IsA("BasePart") then
 		return p.Position, 14, false
+	elseif not s or sale then
+		return nil, 14, false
 	end
-	return if s and not aparte then Sitios.donde(s) else nil, if s and s.punto then s.cerca else 14, false
+	return Sitios.donde(s, pos), if s.punto and (aparte or not s.dentro) then s.cerca else 14, false
 end
 -- A dónde lleva lo que toca ahora, desde qué tan cerca ya llegaste (nil: a ningún lado, o ya estás ahí) y qué lugar es.
 function Interfaz.meta(miPos: Vector3): (Vector3?, number, string?)

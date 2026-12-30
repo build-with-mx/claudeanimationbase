@@ -10,7 +10,7 @@ M.workspace.CurrentCamera.ViewportSize = { X = 760, Y = 640 }
 J.estado(j).entidad.invulnerable = 1e9
 teletransportar(j, 0, -100) M.avanzar(2.5)
 -- los chicos: de frente, en guardia, preparando el golpe y soltándolo
-local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
+local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "LoboCristal", "Escarchado", "Alfa" }
 for _, tipo in CHICOS do Config.Enemigos[tipo].alerta, Config.Enemigos[tipo].velocidad = 0, 0 end
 for _, tipo in CHICOS do
 	local g, suyo

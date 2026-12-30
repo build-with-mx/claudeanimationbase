@@ -42,7 +42,7 @@ function Dibujo.quieta(): boolean
 end
 
 -- ===== Sonido =====
-local SONIDOS: { [string]: { id: number, vol: number, dura: number? } } = {
+local SONIDOS: { [string]: { id: number, vol: number, dura: number?, lejos: boolean? } } = { -- `lejos`: es de un lugar apartado, no se baja hasta que alguien va para allá
 	tajo = { id = 12222216, vol = 0.5 }, golpe = { id = 12222046, vol = 0.5 }, muerte = { id = 12222152, vol = 0.6 },
 	boton = { id = 12221967, vol = 0.5 }, victoria = { id = 12222253, vol = 0.7 }, chasquido = { id = 12222140, vol = 0.5 },
 	choque = { id = 12221984, vol = 0.6 }, resorte = { id = 12222124, vol = 0.4 }, recoger = { id = 17208319162, vol = 0.6 },
@@ -70,6 +70,8 @@ local SONIDOS: { [string]: { id: number, vol: number, dura: number? } } = {
 	vado = { id = 9120609820, vol = 0.4, dura = 5 },
 	ave1 = { id = 9114892161, vol = 0.3, dura = 8 }, ave2 = { id = 9114892411, vol = 0.3, dura = 8 }, ave3 = { id = 9114892615, vol = 0.26, dura = 7 },
 	ave4 = { id = 9117236763, vol = 0.24, dura = 4 }, ave5 = { id = 9113844972, vol = 0.24, dura = 3 },
+	-- los lobos del valle nevado
+	aullido = { id = 9120790529, vol = 0.6, dura = 5, lejos = true }, manada = { id = 9120052030, vol = 0.5, dura = 10, lejos = true }, grunido = { id = 9120790555, vol = 0.55, lejos = true },
 }
 local function sonar(id: number, volumen: number, tono: number, dura: number, donde: Vector3?): Sound
 	local s = Instance.new("Sound")
@@ -95,25 +97,27 @@ Dibujo.sonar = sonar
 -- Roblox baja cada sonido la primera vez que se usa, y entonces llega tarde. Se piden todos en cuanto ya bajó lo que se ve al entrar, y se
 -- quedan guardados sin sonar: si nadie usa un sonido, Roblox lo olvida y la siguiente vez llegaría tarde otra vez.
 local BASICOS = { "tajo", "golpe", "choque", "chasquido", "soplo", "filo", "muerte", "recoger", "boton" } -- con lo que empieza todo el mundo
-function Dibujo.precargar(otros: { number })
-	local listos = Instance.new("Folder")
-	listos.Name = "SonidosListos"
-	listos.Parent = SoundService
-	local function pedir(ids: { number })
-		local lista: { Instance } = {}
-		for _, id in ids do
-			local s = Instance.new("Sound")
-			s.SoundId = "rbxassetid://" .. id
-			s.Parent = listos
-			table.insert(lista, s)
-		end
-		pcall(function()
-			ContentProvider:PreloadAsync(lista)
-		end)
+local listos = Instance.new("Folder")
+listos.Name = "SonidosListos"
+local function pedir(ids: { number })
+	local lista: { Instance } = {}
+	for _, id in ids do
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. id
+		s.Parent = listos
+		table.insert(lista, s)
 	end
+	pcall(function()
+		ContentProvider:PreloadAsync(lista)
+	end)
+end
+function Dibujo.precargar(otros: { number })
+	listos.Parent = SoundService
 	local primero, pelea = {}, {}
 	for nombre, info in SONIDOS do
-		table.insert(if table.find(BASICOS, nombre) then primero else pelea, info.id)
+		if not info.lejos then
+			table.insert(if table.find(BASICOS, nombre) then primero else pelea, info.id)
+		end
 	end
 	Encargos.pide(Encargos.PELEA, function()
 		pedir(primero)
@@ -127,6 +131,23 @@ end
 -- Para uno que se queda sonando (lo cuida quien lo pide).
 function Dibujo.ruido(nombre: string): string
 	return "rbxassetid://" .. SONIDOS[nombre].id
+end
+-- Y los de lejos, cuando alguien va para allá.
+local traidos = false
+function Dibujo.traerLejanos()
+	if traidos then
+		return
+	end
+	traidos = true
+	local lista = {}
+	for _, info in SONIDOS do
+		if info.lejos then
+			table.insert(lista, info.id)
+		end
+	end
+	Encargos.pide(Encargos.SONIDOS, function()
+		pedir(lista)
+	end)
 end
 function Dibujo.sonido(nombre: string, donde: Vector3?, tono: number?, volumen: number?)
 	local info = SONIDOS[nombre]

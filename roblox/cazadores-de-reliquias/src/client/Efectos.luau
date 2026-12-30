@@ -154,19 +154,22 @@ end
 -- Cada uno pega con su propio dibujo (`golpe` en Config.Enemigos), entre él y tú: detrás de ti, que te sigas viendo. El reventón de su
 -- elemento sale abajo y chico, para no tapar el golpe. Devuelve false si no hay dibujo: que reviente como siempre.
 local CHICOS = Estampas.de("Chicos", { luz = Color3.fromRGB(214, 84, 30), vivo = Color3.fromRGB(240, 120, 60), hondo = Color3.fromRGB(150, 30, 24), brillo = 1.15 })
-type Golpe = { tam: number, alto: number, z: number, t: number, luz: Color3, tono: number } -- z: cuánto se viene hacia la cámara
+type Golpe = { tam: number, alto: number, z: number, t: number, luz: Color3, tono: number, suena: string?, lejos: number? } -- z: cuánto se viene hacia la cámara; lejos: a cuánto del que pega
 local GOLPES: { [string]: Golpe } = {
 	Sable = { tam = 16, alto = 4.8, z = 3.2, t = 0.42, luz = Color3.fromRGB(214, 60, 22), tono = 1.25 },
 	Puno = { tam = 12, alto = 6.8, z = 2, t = 0.55, luz = Color3.fromRGB(230, 140, 30), tono = 0.75 },
 	Vendas = { tam = 14.5, alto = 5.8, z = 3, t = 0.6, luz = Color3.fromRGB(56, 180, 36), tono = 0.95 },
 	Hacha = { tam = 17, alto = 6, z = 3.2, t = 0.5, luz = Color3.fromRGB(230, 84, 14), tono = 0.85 },
+	Colmillos = { tam = 14, alto = 4.6, z = 3, t = 0.5, luz = Color3.fromRGB(53, 196, 196), tono = 1.2, suena = "chasquido", lejos = 3.4 },
+	Garra = { tam = 18, alto = 6.4, z = 3.2, t = 0.5, luz = Color3.fromRGB(138, 82, 224), tono = 0.8, suena = "tajo", lejos = 4.5 },
+	Mazo = { tam = 17, alto = 7.2, z = 2, t = 0.7, luz = Color3.fromRGB(78, 159, 220), tono = 0.85, suena = "golpazo", lejos = 6 },
 }
 function Efectos.golpeChico(cual: string, familia: string, de: Vector3, dir: Vector3, centro: Vector3): boolean
 	local g, cam = GOLPES[cual], workspace.CurrentCamera
 	if not (g and cam and Imagenes.de(`EstChicos{cual}`)) then
 		return false
 	end
-	local pos = de + dir * 2.6 + ARRIBA * g.alto
+	local pos = de + dir * (g.lejos or 2.6) + ARRIBA * g.alto
 	local suDerecha = dir:Cross(ARRIBA):Dot(cam.CFrame.RightVector) > 0 -- el arma va en su derecha: el dibujo sale de ese lado
 	Vfx.halo(pos, g.tam * 0.8, g.luz, g.t * 0.6, 0.7)
 	Vfx.dibujo(`EstChicos{cual}`, pos, g.tam, g.t, { z = g.z, cabe = 0.8, espejo = not suDerecha, brillo = 1.15 })
@@ -179,7 +182,7 @@ function Efectos.golpeChico(cual: string, familia: string, de: Vector3, dir: Vec
 		Vfx.tendida(`Est{familia}Onda`, Vfx.suelo(centro), 7.5, 0.42, { brillo = Vfx.brillos[familia] })
 	end
 	Vfx.chispas(centro + ARRIBA, ARRIBA, 6, 38, 70, Color3.fromRGB(251, 224, 166), g.luz)
-	sonido("choque", centro, g.tono, 0.7)
+	sonido(g.suena or "choque", centro, g.tono, 0.7)
 	return true
 end
 

@@ -2,7 +2,7 @@
 local HttpService = game:GetService("HttpService")
 local carpeta = game:GetService("ReplicatedStorage"):WaitForChild("Cuerpos", 10)
 assert(carpeta, "no está la carpeta Cuerpos")
-local esperados = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo" }
+local esperados = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "LoboCristal", "Escarchado", "Alfa" }
 local propios = {}
 local nota = game:GetService("ServerStorage"):FindFirstChild("Modelos")
 if nota then

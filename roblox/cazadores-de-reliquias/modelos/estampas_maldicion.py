@@ -464,10 +464,10 @@ def _(L, i, t):
     x, y = L.X, L.Y - L.n / 2
     r, a = np.hypot(x, y), np.arctan2(y, x)
     orilla = 39 + 8 * ruido(np.cos(a) * 3 + 5, np.sin(a) * 3 + 5, 3) - 4 * np.abs(np.sin(a * 6 + 1)) ** 3
-    m, trama = ruido(x * 0.22, y * 0.22, 5), (np.floor(L.X) + np.floor(L.Y)) % 2 == 0
-    L.pon((r < orilla) & trama, 3, AR)
+    m = ruido(x * 0.22, y * 0.22, 5)
+    migajas(L, orilla - r, 7, 3, AR, 2)
     L.pon(r < orilla - 4 - 3 * m, 3 + (m > 0.55), AR)
-    L.pon((r < orilla - 11 - 5 * m) & trama, 5, TU)
+    migajas(L, orilla - 11 - 5 * m - r, 5, 5, TU, 3)
     L.pon(r < orilla - 15 - 5 * m, 5, TU)
     L.pon((r < orilla - 19 - 4 * m) & (m > 0.5), 4, TU)
     g = np.random.RandomState(9)

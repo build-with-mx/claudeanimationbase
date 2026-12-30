@@ -6,6 +6,7 @@ FluidR3 GM, los dos con licencia MIT). No se usa ninguna melodía de otro juego.
 | Programa | Canciones |
 |---|---|
 | `temas_mundo.py` | Refugio (ocarina), Ruinas, Roja |
+| `temas_zonas.py` | las de cada tierra nueva: Nieve (la canción de cuna del coloso) |
 | `temas_jefes.py`, `temas_jefes2.py`, `temas_jefes3.py`, `temas_dios.py` | una por jefe: golpe de entrada, vuelta tranquila y parte furiosa |
 | `tonadas.py` | Victoria, Reliquia, Nivel, Caida |
 | `ambiente.py` | Cascada: el agua del acueducto, un ruido que da vueltas sin que se note la costura |

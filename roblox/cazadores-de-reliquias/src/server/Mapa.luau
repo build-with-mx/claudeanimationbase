@@ -14,6 +14,7 @@ local EscenarioRefugio = require(script.Parent.EscenarioRefugio)
 local EscenarioAbismo = require(script.Parent.EscenarioAbismo)
 local EscenarioCima = require(script.Parent.EscenarioCima)
 local EscenarioAtrio = require(script.Parent.EscenarioAtrio)
+local EscenarioNieve = require(script.Parent.EscenarioNieve)
 local EscenarioRoja = require(script.Parent.EscenarioRoja)
 local EscenarioSelva = require(script.Parent.EscenarioSelva)
 local EscenarioTemplo = require(script.Parent.EscenarioTemplo)
@@ -374,7 +375,7 @@ function Mapa.construir(): Datos
 	end
 	pieza("Suelo", Vector3.new(400, 4, 30), CFrame.new(0, -2.05, 475), ceniza, Enum.Material.Ground)
 	pieza("Suelo", Vector3.new(400, 4, 10), CFrame.new(0, -2.05, -665), pasto, Enum.Material.Grass)
-	local lomas = Instance.new("Folder") -- el piso de los dos terrenos
+	local lomas = Instance.new("Folder") -- el piso de los tres terrenos
 	lomas.Name = "Lomas"
 	EscenarioSelva.construir(f, lomas)
 	EscenarioRoja.construir(f, lomas)
@@ -448,6 +449,11 @@ function Mapa.construir(): Datos
 	end
 	local cima = EscenarioSelva.PIRAMIDE.Position
 	cofre("raro3", "Raro", cima.X, cima.Z, 16, Vector3.new(0, 0, cima.Z))
+	-- en el valle: al fondo de la cueva, detrás de la cascada y en la terraza del coloso, a la vista del Alfa
+	local nieve = Vector3.new((Config.Nieve.x0 + Config.Nieve.x1) / 2, 0, (Config.Nieve.z0 + Config.Nieve.z1) / 2)
+	for _, c in { { "raro6", "Raro", -97, -22, 0, -60, -22 }, { "raro7", "Raro", 100, 3, 0, 100, 40 }, { "infernal4", "Infernal", 44, -80, 6, 0, -40 } } :: { { any } } do
+		cofre(c[1], c[2], nieve.X + c[3], nieve.Z + c[4], c[5], nieve + Vector3.new(c[6], 0, c[7]))
+	end
 
 	for _, z in { -120, -188, -256, -392, -460 } do -- las del puente las lleva él
 		antorcha(-13, z, Color3.fromRGB(255, 170, 70))
@@ -484,6 +490,7 @@ function Mapa.construir(): Datos
 	puerta(Config.Abismo, EscenarioAbismo.construir(apartado(Config.Abismo, -90)), EscenarioAbismo.entrada(CFrame.new(-146, 0, -102) * CFrame.Angles(0, math.rad(-80), 0)))
 	puerta(Config.Cima, EscenarioCima.construir(apartado(Config.Cima, 0)), EscenarioCima.entrada(CFrame.new(-126, 0, -350) * CFrame.Angles(0, math.rad(-110), 0)))
 	puerta(Config.Atrio, EscenarioAtrio.construir(apartado(Config.Atrio, 0)), EscenarioAtrio.entrada(CFrame.new(-150, 0, 0) * CFrame.Angles(0, math.rad(-90), 0))) -- de cara al refugio
+	puerta(Config.Nieve, EscenarioNieve.construir(f, lomas), EscenarioNieve.entrada(CFrame.new(158, -0.05, -478) * CFrame.Angles(0, math.pi, 0))) -- detrás del acueducto
 	pieza("Camino", Vector3.new(46, 4, 18), CFrame.new(-112, -1.93, 0), ARENISCA, Enum.Material.Cobblestone)
 	escondidas.Alba:SetAttribute("LlevaA", Config.Pedestal.clima)
 	for x = -190, 190, 20 do -- borde bien visible: estandartes y lanzas clavadas; por en medio está la puerta

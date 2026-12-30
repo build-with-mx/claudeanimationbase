@@ -1054,5 +1054,29 @@
   "nombre": "Novedades",
   "grupo": "aviso",
   "que": "Qué hay de nuevo: cuerno de caza de latón con correa y tres rayitas de sonido"
+ },
+ {
+  "celda": 176,
+  "nombre": "Valle",
+  "grupo": "lugar",
+  "que": "El Valle del Coloso Dormido: pico de hielo nevado con la aurora verde agua detrás y los ojos ámbar del coloso"
+ },
+ {
+  "celda": 177,
+  "nombre": "LoboCristal",
+  "grupo": "chico",
+  "que": "Lobo de cristal: cabeza gris azulada, ojos turquesa y cristales verde agua"
+ },
+ {
+  "celda": 178,
+  "nombre": "Alfa",
+  "grupo": "chico",
+  "que": "El alfa: lobo negro de melena gris, ojos lila, colmillos largos y un cristal morado grande"
+ },
+ {
+  "celda": 179,
+  "nombre": "Escarchado",
+  "grupo": "chico",
+  "que": "Guerrero escarchado: yelmo olivo de ala ancha, ojos azules y media cara tomada por el hielo"
  }
 ]

@@ -16,6 +16,7 @@ Canciones.Todas = {
 	Refugio = { respaldo = 1844106749 }, -- A Curious Adventure
 	Ruinas = { respaldo = 1844106749 },
 	Roja = { respaldo = 1837301451 }, -- Epic Battle Simulator
+	Nieve = { respaldo = 1839021867 }, -- Frozen Lake
 	JefePiedra = { respaldo = 1846862498 }, -- Jungle Fight
 	JefeAlba = { respaldo = 1837301451 },
 	JefeFaraon = { respaldo = 1836703883 }, -- Pharaohs Curse

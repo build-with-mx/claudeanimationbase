@@ -4,6 +4,7 @@
 local Compartido = game:GetService("ReplicatedStorage"):WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
+local EscenarioNieve = require(script.Parent.EscenarioNieve)
 local Obra = require(script.Parent.Obra)
 local pieza, adorno, cilindro, bola, barra, luz, traje = Obra.pieza, Obra.adorno, Obra.cilindro, Obra.bola, Obra.barra, Obra.luz, Obra.traje
 
@@ -27,7 +28,8 @@ end
 -- ¿A cuánto pasa el sendero más cercano?
 local function alSendero(p: Vector3): number
 	local cerca = math.huge
-	for _, h in (if p.Z < 0 then Relieve.Selva else Relieve.Roja).Huellas do
+	local tierra = Relieve.en(p.X, p.Z)
+	for _, h in if tierra then tierra.Huellas else {} do
 		local a = math.rad(h[3])
 		local dx, dz, vx, vz = p.X - h[1], p.Z - h[2], math.cos(a), -math.sin(a) -- cada huella mide 10 a lo largo
 		local t = math.clamp(dx * vx + dz * vz, -5, 5)
@@ -75,7 +77,25 @@ local function atalaya(c: CFrame, farol: Color3)
 	Obra.poner(escalera)
 end
 
-local ADORNOS: { [string]: (CFrame) -> () } = {
+-- ===== El valle nevado =====
+local HIELO, LUNA = Color3.fromRGB(111, 196, 255), Color3.fromRGB(87, 232, 216)
+-- Sin nada que choque: un bloquito para que cada pantalla sepa dónde va su dibujo.
+local function regado(que: string, cf: CFrame, talla: number?)
+	traje(que, cf, UNO * (talla or 1), nil, function()
+		adorno(pieza(que, Vector3.new(1.6, 0.6, 1.2), cf * CFrame.new(0, 0.3, 0), HUESO, LAJA))
+	end)
+end
+local function hoguera(c: CFrame, talla: number)
+	traje("FogataAzul", c, UNO * talla, nil, function()
+		adorno(pieza("Piedra", Vector3.new(4.6, 0.8, 4.6) * talla, c * CFrame.new(0, 0.4 * talla, 0), Color3.fromRGB(84, 98, 142), ROCA))
+	end)
+	local llama = adorno(bola("Llama", 1.4, c * Vector3.new(0, 1.2 * talla, 0), HIELO, NEON))
+	luz(llama, HIELO, 36, 2)
+	Obra.fuego(llama, HIELO, 6)
+end
+
+-- `n`: cuál de los que hay de ese tipo, para que no sean dos iguales.
+local ADORNOS: { [string]: (CFrame, number) -> () } = {
 	Saqueador = function(c) -- fogata, carpa y cajas robadas, detrás de una empalizada con su atalaya
 		local tronco, tela, fuego = Color3.fromRGB(96, 66, 44), Color3.fromRGB(150, 48, 44), Color3.fromRGB(255, 150, 60)
 		traje("Fogata", c, UNO * 1.15, nil, function()
@@ -363,15 +383,81 @@ local ADORNOS: { [string]: (CFrame) -> () } = {
 	end,
 }
 
+ADORNOS.LoboCristal = function(c: CFrame, n: number) -- lo que quedó de su última presa, entre peñas y cristales
+	local obra = EscenarioNieve.obra
+	if n == 1 then -- el de la guarida: una bestia chica, ya en los puros huesos
+		local presa = c * gira(0, 64, 0)
+		for i, talla in { 0.3, 0.36, 0.34, 0.27 } do
+			obra("CostillaBestia", presa * CFrame.new(0, 0, i * 2.9 - 6.4), talla)
+		end
+		obra("CraneoNieve", presa * CFrame.new(0.6, 0, -7.6) * gira(0, 12, 0), 0.34)
+		obra("RocaNieveA", c * CFrame.new(16, 0, 13) * gira(0, 40, 0))
+		obra("RocaNieveB", c * CFrame.new(-17, 0, 9) * gira(0, 200, 0))
+		obra("CristalB", c * CFrame.new(-14, 0, 14.5) * gira(0, 30, 0))
+	else -- el de la cueva: un tronco caído y los cristales con que se afilan los dientes
+		obra("TroncoNieve", c * CFrame.new(1, 0, 1.5) * gira(0, 24, 0))
+		obra("RocaNieveC", c * CFrame.new(17, 0, 9) * gira(0, 110, 0), 0.9)
+		obra("CristalB", c * CFrame.new(-6.4, 0, 3.6) * gira(0, 80, 0), 1.1)
+		obra("CristalB", c * CFrame.new(10.5, 0, 14) * gira(0, 200, 0))
+	end
+	luz(Obra.vacio("Resplandor", UNO, c * CFrame.new(0, 7, 4)), LUNA, 32, 1.3)
+	for i, d in { { 6, -4, 20 }, { -7, -6, 130 }, { 9, 4, 250 }, { -10.5, 1, 310 } } do
+		regado("HuesosNieve", c * CFrame.new(d[1], 0, d[2]) * gira(0, d[3] + n * 40, 0), 0.9 + i % 2 * 0.2)
+	end
+end
+ADORNOS.Escarchado = function(c: CFrame, n: number) -- el puesto de guardia donde los agarró el invierno: su lumbre azul sigue prendida
+	local obra = EscenarioNieve.obra
+	hoguera(c, 1)
+	if n == 1 then
+		obra("TorreHelada", c * CFrame.new(-14, 0, 13) * gira(0, -42, 0))
+		obra("TiendaNieve", c * CFrame.new(3.5, 0, 15) * gira(0, 6, 0))
+	else
+		obra("TiendaNieve", c * CFrame.new(-7, 0, 14) * gira(0, -18, 0))
+		obra("TiendaNieve", c * CFrame.new(8.5, 0, 13.5) * gira(0, 22, 0), 0.9)
+	end
+	obra("Trineo", c * CFrame.new(-14.5, 0, -8.5) * gira(0, 128, 0))
+	for _, k in { -1, 1 } do
+		obra("PendonHielo", c * CFrame.new(k * 9.5, 0, -17.5) * gira(0, k * 10, 0))
+	end
+	orilla(c, 21, -112, 112, 44.8, 9, function(cf, i)
+		if not (n == 1 and i == 3 or n == 2 and i == 4) then -- detrás de la torre y de la tienda no hace falta
+			obra(if i % 2 == 0 then "MuroHelado" else "MuroHeladoRoto", cf)
+		end
+	end)
+end
+ADORNOS.Alfa = function(c: CFrame) -- su peña, donde aúlla, y lo que le traen los suyos
+	local obra = EscenarioNieve.obra
+	obra("PiedraAlfa", c * CFrame.new(0, 0, 13))
+	for _, k in { -1, 1 } do
+		local cf = c * CFrame.new(k * 15.5, 0, 12.5) * gira(0, k * 50, 0)
+		obra("CristalB", cf, 1.25 - k * 0.1)
+		luz(Obra.vacio("Resplandor", UNO, cf * CFrame.new(0, 5, -4)), HIELO, 26, 1.4)
+	end
+	for i, d in { { 8, 3, 70 }, { -9, 2, 200 }, { -5, 6.4, 320 }, { 12, -5, 140 } } do
+		regado("HuesosNieve", c * CFrame.new(d[1], 0, d[2]) * gira(0, d[3], 0), 1 + i % 2 * 0.25)
+	end
+end
+
 -- Los levanta todos y dice dónde nace cada enemigo: al frente y a los lados del centro, nunca donde está lo grande.
 local PUESTOS = { [3] = { 0, 100, -100 }, [4] = { 28, -28, 92, -92 } } :: { [number]: { number } } -- grados desde el frente
 function Campamentos.construir(): { { tipo: string, pos: Vector3 } }
-	local lista = {}
+	local lista: { { tipo: string, pos: Vector3 } } = {}
+	local van: { [string]: number } = {}
 	for _, d in Campamentos.Lista do
-		local c = CFrame.new(d.x, 0, d.z) * gira(0, d.giro, 0)
-		ADORNOS[d.tipo](c)
-		for _, a in PUESTOS[d.cuantos] do
-			table.insert(lista, { tipo = d.tipo, pos = c * gira(0, a, 0) * Vector3.new(0, 0, -13) })
+		local c = CFrame.new(d.x, Relieve.piso(d.x, d.z), d.z) * gira(0, d.giro, 0)
+		van[d.tipo] = (van[d.tipo] or 0) + 1
+		ADORNOS[d.tipo](c, van[d.tipo])
+		local function nacen(tipo: string, cuantos: number)
+			for _, a in PUESTOS[cuantos] or {} do
+				table.insert(lista, { tipo = tipo, pos = c * gira(0, a, 0) * Vector3.new(0, 0, -13) })
+			end
+		end
+		if d.cuantos == 1 then -- el que manda, en medio, delante de lo suyo
+			table.insert(lista, { tipo = d.tipo, pos = c * Vector3.new(0, 0, -4) })
+		end
+		nacen(d.tipo, d.cuantos)
+		if d.con then
+			nacen(d.con.tipo, d.con.cuantos)
 		end
 	end
 	return lista

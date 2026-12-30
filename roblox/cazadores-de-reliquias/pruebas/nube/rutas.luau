@@ -17,7 +17,7 @@ for _, p in workspace:GetDescendants() do
 		table.insert(metas, { nombre = `{p:GetAttribute("CofreId")}`, donde = ((p :: BasePart).CFrame * CFrame.new(0, 0, -4)).Position, alcance = 4.5 })
 	end
 end
-assert(cofres == 17, `sólo hay {cofres} cofres`)
+assert(cofres == 20, `sólo hay {cofres} cofres`)
 for _, m in workspace.Enemigos:GetChildren() do -- hasta sus pies: hay jefes de casi cuarenta studs
 	local cuerpo = m :: BasePart
 	table.insert(metas, { nombre = m.Name, donde = cuerpo.Position - Vector3.new(0, cuerpo.Size.Y / 2 - 3, 0), alcance = 12 })
@@ -33,11 +33,11 @@ local campos = string.match(texto, "Config%.Campamentos = (%b{})") or ""
 for tipo, x, z in string.gmatch(campos, '{ tipo = "(%w+)", x = (%-?[%d%.]+), z = (%-?[%d%.]+)') do
 	guia(tipo, Vector3.new(tonumber(x) :: number, 0, tonumber(z) :: number), 24)
 end
-for _, marca in { "EntradaTemplo", "EntradaTumba", "EntradaCampo", "EntradaFundicion", "EntradaNido", "EntradaAbismo", "EntradaCima", "EntradaAtrio", "AltarPoderes", "Forja" } do
+for _, marca in { "EntradaTemplo", "EntradaTumba", "EntradaCampo", "EntradaFundicion", "EntradaNido", "EntradaAbismo", "EntradaCima", "EntradaAtrio", "EntradaNieve", "AltarPoderes", "Forja" } do
 	guia(marca, (workspace.Mapa:FindFirstChild(marca) :: BasePart).Position, if string.find(marca, "^Entrada") then 14 else 10)
 end
 guia("Coliseo", Vector3.new(0, 0, 300), 56)
-assert(guias == 27, `sólo leí {guias} lugares del menú`) -- 16 campamentos, 8 puertas de jefe, altar, forja y coliseo
+assert(guias == 33, `sólo leí {guias} lugares del menú`) -- 21 campamentos, 8 puertas de jefe, la del valle, altar, forja y coliseo
 local llegadas = {}
 for _, p in workspace.Mapa:GetDescendants() do
 	local l = p:GetAttribute("Llegada")
@@ -46,7 +46,7 @@ end
 for _, m in metas do
 	m.desde = desde
 	for _, l in llegadas do
-		if (l.donde - m.donde).Magnitude < 150 then
+		if (l.donde - m.donde).Magnitude < 300 then -- el valle mide 260 de largo; de una arena lejana a otra hay más de 500
 			m.desde = l.donde
 			l.metas += 1
 		end

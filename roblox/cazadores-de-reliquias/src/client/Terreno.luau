@@ -126,6 +126,49 @@ function Terreno.orillas(t: Relieve.Terreno, con: Orillas, poner: Poner, luego: 
 	end
 end
 
+-- Donde dos suelos parejos se tocan (la nieve y el hielo del lago), un fleco encima de la raya: recta se ve como papel recortado.
+-- `letras`: los suelos a los que se les mete el fleco; `largas`: las piezas de 8; `corta`: la de 4.
+function Terreno.flecos(t: Relieve.Terreno, letras: string, largas: { string }, corta: string, poner: Poner, luego: Luego)
+	local LADO, NX, NZ = t.Lado, t.NX, t.NZ
+	local function suelo(k: number, i: number): (boolean, number)
+		return string.find(letras, string.sub(t.Filas[i + 1], k + 1, k + 1), 1, true) ~= nil, buffer.readi8(t.niveles, i * NX + k)
+	end
+	for _, porX in { true, false } do -- las rayas que van a lo largo de X y luego las de Z
+		local hasta = if porX then NX else NZ
+		for linea = 0, (if porX then NZ else NX) - 2 do
+			local desde: number, lado: number, nivel: number = 0, 0, 0 -- lado: 1, el otro suelo queda antes de la raya; -1, después; 0, no hay raya
+			for p = 0, hasta do
+				local es: number, alto: number = 0, 0
+				if p < hasta then
+					local a, deA = suelo(if porX then p else linea, if porX then linea else p)
+					local b, deB = suelo(if porX then p else linea + 1, if porX then linea + 1 else p)
+					if a ~= b and deA == deB then
+						es, alto = if a then 1 else -1, deA
+					end
+				end
+				if es == lado and alto == nivel then
+					continue
+				end
+				if lado ~= 0 then
+					local va, giro = desde, (if lado > 0 then 0 else math.pi) + (if porX then 0 else math.pi / 2)
+					local y = nivel * SUBE + PISO + (if porX then -0.02 else 0.02) -- las que se cruzan en una esquina no quedan a la misma altura
+					while va < p do
+						local cuantos = math.min(2, p - va)
+						local medio, raya = (va + cuantos / 2) * LADO, (linea + 1) * LADO
+						local x, z = t.X0 + (if porX then medio else raya), t.Z0 + (if porX then raya else medio)
+						local que = if cuantos < 2 then corta else largas[(linea * 5 + va) % #largas + 1]
+						luego(function()
+							poner(que, CFrame.new(x, y, z) * CFrame.Angles(0, giro, 0), UNO, nil, nil, true)
+						end, x, z)
+						va += cuantos
+					end
+				end
+				desde, lado, nivel = p, es, alto
+			end
+		end
+	end
+end
+
 -- Las losas de los caminos. `que`: su pieza.
 function Terreno.senderos(t: Relieve.Terreno, que: string, poner: Poner, luego: Luego)
 	for _, h in t.Huellas do

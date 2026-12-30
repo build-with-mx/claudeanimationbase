@@ -229,8 +229,8 @@ function crear(tipo: string, casa: Vector3): Enemigo
 	})
 	m = {
 		tipo = tipo, info = info, raiz = raiz, entidad = entidad, casa = casa, pos = casa, mira = if info.jefe then info.jefe.mira else Vector3.new(0, 0, 1), -- un jefe espera viendo hacia su entrada
-		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0,
-		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargados = {}, vistos = {}, vacio = 0, recupera = false,
+		vida = info.vida, vidaMax = info.vida, vivo = true, objetivo = nil, paseo = casa, ocupado = 0, listo = 0, ataca = 0, golpes = 0, persigue = 0, callado = 0,
+		empuje = Vector3.zero, empujeHasta = 0, vuelo = -100, turno = 0, carga = nil, cargaHasta = 0, cargaTiempo = 1.1, cargaVel = 58, cargaAncho = 16, cargados = {}, vistos = {}, vacio = 0, recupera = false,
 		fase = 1, pelea = 0, altos = {},
 	} :: Enemigo
 	raiz.CFrame = CFrame.lookAlong(casa + Vector3.new(0, info.altura / 2, 0), m.mira)
@@ -364,12 +364,15 @@ local function vigilarArena(m: Enemigo, dt: number, ahora: number)
 	end
 end
 
--- ¿Le toca pegar? Nunca se te echa encima el campamento completo.
+-- ¿Le toca pegar? Nunca se te echa encima el campamento completo. El que manda (el que tiene trucos) va primero: los suyos le guardan lugar.
 local function leToca(m: Enemigo, ahora: number): boolean
 	local otros = 0
 	for _, o in lista do
-		if o ~= m and o.objetivo == m.objetivo and ahora < o.ataca and not o.info.jefe then
-			otros += 1
+		if o ~= m and o.vivo and o.objetivo == m.objetivo and not o.info.jefe then
+			local espera = o.info.trucos ~= nil and m.info.trucos == nil and ahora > o.listo and plano(o.pos - m.pos).Magnitude < 40
+			if ahora < o.ataca or espera then
+				otros += 1
+			end
 		end
 	end
 	return otros < A_LA_VEZ
@@ -380,16 +383,80 @@ local function haciaArriba(m: Enemigo, pos: Vector3): Vector3
 	return (Relieve.aplana(pos) - Relieve.aplana(m.pos) - Vector3.new(0, 3, 0)).Unit
 end
 
+-- De cerca. Los que muerden se avientan al final del aviso: mucho con el salto, poco con la dentellada y el zarpazo (sus tres maneras, por turnos).
+local SALTOS, VUELA = { 1, 0.4, 0.4 }, 0.2
+local function golpear(m: Enemigo, pos: Vector3, ahora: number)
+	local info = m.info
+	local tarda, ancho = info.tarda or 0.6, info.barrido or 6
+	local cual: number? = nil
+	local salta = 0
+	if info.salta then
+		local turno = (m.golpes - 1) % #SALTOS + 1
+		cual = turno
+		salta = math.clamp(plano(pos - m.pos).Magnitude - 4, 0, info.salta * SALTOS[turno])
+	end
+	anunciar(m, "golpe", tarda, { cual = cual })
+	golpeAvisado(m, m.pos + m.mira * (salta + ancho - 1), ancho, tarda, info.dano, info.efecto)
+	if salta > 0 then
+		Tacticas.luego(m, tarda - VUELA, function()
+			if os.clock() > m.entidad.aturdido then
+				m.empuje, m.empujeHasta = m.mira * (salta / VUELA), os.clock() + VUELA
+			end
+		end)
+	end
+	m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + TANDA
+end
+
+-- El aullido del Alfa: escarcha todo a su alrededor y le echa encima a los suyos. Mientras aúlla no se defiende.
+local AULLA, ALREDEDOR, MANADA = 1, 13, 30
+local function aullar(m: Enemigo, ahora: number)
+	anunciar(m, "aullido", AULLA)
+	golpeAvisado(m, m.pos, ALREDEDOR, AULLA, m.info.dano * 0.8, "lento", true)
+	m.ocupado, m.ataca = ahora + AULLA + 0.8, ahora + TANDA
+	for _, o in lista do
+		if o ~= m and o.info.salta and not o.objetivo and plano(o.casa - m.casa).Magnitude < MANADA then
+			o.objetivo = m.objetivo
+		end
+	end
+end
+-- Se avienta corriendo. No sólo cuando le toca: también si lleva un rato detrás de ti y no te dejas alcanzar.
+local EMBISTE, SE_CANSA = { vel = 46, largo = 34, ancho = 9 }, 2
+local function embestirte(m: Enemigo, pos: Vector3, ahora: number)
+	Tacticas.embestir(m, pos, ahora, 0.9, EMBISTE)
+	m.ataca, m.persigue = m.cargaHasta, 0
+	m.listo = math.max(m.listo, m.ocupado)
+end
+-- «¡Te vi!»: el primero de la manada que te descubre se planta y gruñe; los demás ya vienen corriendo.
+local TE_VE, CALLAN = 0.5, 12
+local function grunir(m: Enemigo, pos: Vector3, ahora: number)
+	m.persigue = 0
+	if ahora < m.callado then
+		return
+	end
+	for _, o in lista do
+		if o.info.salta and plano(o.casa - m.casa).Magnitude < MANADA then
+			o.callado = ahora + CALLAN
+		end
+	end
+	m.mira = Tacticas.haciaJugador(m, pos)
+	anunciar(m, "alerta", TE_VE)
+	m.ocupado = ahora + TE_VE
+end
+
 local function atacarChico(m: Enemigo, pos: Vector3, ahora: number, arriba: boolean)
 	local info = m.info
 	m.golpes += 1
 	m.listo = ahora + info.espera * azar:NextNumber(0.9, 1.25)
 	local orbes = info.orbes
-	if not orbes then -- de cerca
-		local tarda, ancho = info.tarda or 0.6, info.barrido or 6
-		anunciar(m, "golpe", tarda)
-		golpeAvisado(m, m.pos + m.mira * (ancho - 1), ancho, tarda, info.dano, info.efecto)
-		m.ocupado, m.ataca = ahora + tarda + 0.35, ahora + TANDA
+	if not orbes then
+		local truco = if info.trucos then info.trucos[(m.golpes - 1) % #info.trucos + 1] else "golpe"
+		if truco == "carga" then
+			embestirte(m, pos, ahora)
+		elseif truco == "aullido" then
+			aullar(m, ahora)
+		else
+			golpear(m, pos, ahora)
+		end
 		return
 	end
 	if info.suelo and m.golpes % 2 == 0 and not arriba then
@@ -410,16 +477,16 @@ local function atacarChico(m: Enemigo, pos: Vector3, ahora: number, arriba: bool
 	end)
 end
 
--- A quien se le trepa donde no llega, le avienta una piedra.
+-- A quien se le trepa donde no llega, le avienta una piedra (o lo suyo).
 local function apedrear(m: Enemigo, j: Player, ahora: number)
 	m.golpes += 1
 	m.listo = ahora + m.info.espera * azar:NextNumber(0.9, 1.25)
 	m.ocupado, m.ataca = ahora + 0.9, ahora + 1
-	anunciar(m, "golpe", 0.6)
+	anunciar(m, "golpe", 0.6, if m.info.salta then { cual = 2 } else nil)
 	task.delay(0.6, function()
 		local pos = Jugadores.posicion(j)
 		if pos and m.vivo and os.clock() > m.entidad.aturdido then
-			orbe(m, haciaArriba(m, pos), 62, m.info.dano * 0.8, 70, "PIEDRA")
+			orbe(m, haciaArriba(m, pos), 62, m.info.dano * 0.8, 70, m.info.lanza or "PIEDRA")
 		end
 	end)
 end
@@ -475,21 +542,21 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 	end
 	local rapidez = m.info.velocidad * (if ahora < m.entidad.lento then 0.5 else 1) * (if jefe and m.fase == 2 then jefe.prisa or 1 else 1)
 
-	-- embestida del jefe en curso
+	-- embestida en curso
 	local carga = m.carga
-	if carga and jefe then
+	if carga then
 		if ahora > m.cargaHasta then
 			m.carga = nil
 		elseif ahora > m.cargaHasta - m.cargaTiempo then
 			local antes = m.pos
-			local nueva = m.pos + carga * 58 * dt
-			if workspace:Raycast(m.pos + Vector3.new(0, 2.5, 0), carga * (58 * dt + m.info.radio), Combate.rayos) then
+			local nueva = m.pos + carga * m.cargaVel * dt
+			if workspace:Raycast(m.pos + Vector3.new(0, 2.5, 0), carga * (m.cargaVel * dt + m.info.radio), Combate.rayos) then
 				m.carga = nil -- se estrelló contra algo: queda atontado y es el momento de pegarle
 				Combate.efecto("explosion", m.pos, { pos = m.pos + carga * m.info.radio + Vector3.new(0, 3, 0), familia = m.info.elemento, radio = 8, grande = false })
-			elseif Config.dentro(jefe.zona, nueva + carga * 8) then
+			elseif if jefe then Config.dentro(jefe.zona, nueva + carga * 8) else plano(nueva - m.casa).Magnitude < m.info.correa and not Config.dentro(Config.Pueblo, nueva) then
 				m.pos = nueva
 			end
-			for _, b in Combate.enCirculo(m.entidad, antes + Vector3.new(0, 3, 0), 9) do
+			for _, b in Combate.enCirculo(m.entidad, antes + Vector3.new(0, 3, 0), m.cargaAncho / 2 + (if jefe then 1 else -1)) do -- la de un chico, sólo donde se ve su franja
 				if b.jugador and not m.cargados[b] then
 					if Combate.golpear(m.entidad, b, m.info.dano * 1.3, { familia = m.info.elemento, rareza = 1, fuerza = 1, efecto = "empujar", centro = m.pos }) > 0 then
 						m.cargados[b] = true
@@ -503,8 +570,11 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 		return
 	end
 
+	local antes = m.objetivo
 	local quien, pos = buscar(m)
-	if quien and pos and not (jefe and not Cortinas.cerrada(m.tipo)) then -- un jefe no se mueve mientras su puerta siga abierta
+	if quien and pos and not antes and m.info.salta then
+		grunir(m, pos, ahora)
+	elseif quien and pos and not (jefe and not Cortinas.cerrada(m.tipo)) then -- un jefe no se mueve mientras su puerta siga abierta
 		local hacia = plano(pos - m.pos)
 		local d = hacia.Magnitude
 		if d > 0.1 then
@@ -525,6 +595,8 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 			end
 		elseif d < m.info.alcance and ahora > m.listo and leToca(m, ahora) then
 			atacarChico(m, pos, ahora, arriba)
+		elseif m.info.trucos and m.persigue > SE_CANSA and d < EMBISTE.largo - 4 and ahora > m.listo and leToca(m, ahora) then
+			embestirte(m, pos, ahora)
 		elseif m.info.orbes then -- guarda su distancia
 			if d > m.info.alcance * 0.8 then
 				andar(m, m.mira, rapidez * dt)
@@ -533,6 +605,7 @@ local function pensar(m: Enemigo, dt: number, ahora: number)
 			end
 		else
 			local lado = rodear(m, pos)
+			m.persigue = if d < m.info.alcance then 0 else m.persigue + dt
 			if d > m.info.alcance * 0.7 then
 				andar(m, (m.mira + lado).Unit, math.min(rapidez * dt, d))
 			elseif lado.Magnitude > 0 then

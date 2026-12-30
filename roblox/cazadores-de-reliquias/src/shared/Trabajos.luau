@@ -21,6 +21,7 @@ export type Trabajo = {
 
 local PRESA: { [string]: string } = {
 	Saqueador = "saqueadores", Centinela = "centinelas", Espiritu = "espíritus", Momia = "momias", Chacal = "chacales", Esqueleto = "esqueletos", Brujo = "brujos",
+	LoboCristal = "lobos de cristal", Escarchado = "guerreros escarchados", Alfa = "lobos alfa",
 }
 function Trabajos.presa(tipo: string?): string
 	return PRESA[tipo or ""] or "enemigos"
@@ -100,9 +101,9 @@ local CUANTOS: { [string]: number } = { caza = 8, arma = 8, poder = 8, cofres = 
 -- pantalla y en el servidor, y no cambian por salir y volver a entrar. `dia` (Trabajos.deHoy): si falta el del día, va primero, en lugar del
 -- que más se le parezca. `sinPoder`: todavía no tiene ninguno, así que no se le pide usarlo.
 function Trabajos.ofertas(nivel: number, hechos: number, vencio: (jefe: string) -> boolean, dia: number?, sinPoder: boolean?): { Trabajo }
-	local campos: { string } = {} -- a quién caza alguien de su nivel, del más fuerte al más débil. Los de la zona roja no: ahí pegan los jugadores
+	local campos: { string } = {} -- a quién caza alguien de su nivel, del más fuerte al más débil. Los de la zona roja no: ahí pegan los jugadores. Uno que vive solo, tampoco
 	for _, c in Config.Campamentos do
-		if not Config.dentro(Config.ZonaRoja, Vector3.new(c.x, 0, c.z)) and not table.find(campos, c.tipo) and (Config.Enemigos[c.tipo].nivel or 1) <= math.max(nivel, 1) then
+		if c.cuantos > 1 and not Config.dentro(Config.ZonaRoja, Vector3.new(c.x, 0, c.z)) and not table.find(campos, c.tipo) and (Config.Enemigos[c.tipo].nivel or 1) <= math.max(nivel, 1) then
 			table.insert(campos, c.tipo)
 		end
 	end

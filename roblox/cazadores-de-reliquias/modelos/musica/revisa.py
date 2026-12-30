@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 
 from taller_musica import FS, OBRA, SAL, RANGOS, lee_wav, nombre
 
-ORDEN = ["Refugio", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra",
+ORDEN = ["Refugio", "Ruinas", "Roja", "Nieve", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra",
          "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios", "Victoria", "Reliquia", "Nivel", "Caida"]
 
 

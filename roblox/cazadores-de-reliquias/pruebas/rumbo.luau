@@ -96,6 +96,11 @@ local e2, h2 = encargo("jefe|JefePiedra|1", 0)
 local e3, h3 = encargo("cofres|Momia|3", 1)
 local _, h4 = encargo("cofres|Momia|3", 1, M.v3(0, 0, -200))
 revisar("Un encargo dice qué pide, cuánto llevas y a dónde ir", e1 == "Encargo: vence a 8 momias (3/8)" and Sitios.de(h1).tipo == "Momia" and e2 == "Encargo: vence otra vez al Guardián de Piedra" and h2 == "JefePiedra" and e3 == "Encargo: abre 3 cofres de las ruinas (1/3)" and h3 == "EntradaRuinas" and h4 == nil, `{e1} → {h1} | {e2} → {h2} | {e3} → {h3}, {h4}`)
+local enElValle = M.v3(2000, 0, 1700)
+local _, h5 = encargo("cofres|Momia|3", 1, enElValle)
+local _, caza = dice({ mision = "cazar", nivel = 25 }, enElValle)
+local _, chico = dice({ mision = "cazar", nivel = 6 }, enElValle)
+revisar("En el valle nevado también hay cofres y enemigos: la flecha no te saca… si ya es de tu nivel", h5 == nil and Sitios.de(caza).tipo == "LoboCristal" and Sitios.de(chico).tipo == "Espiritu", `{h5}, {caza}, {chico}`)
 local todos = {}
 for _, x in Config.OrdenJefes do todos[x] = x ~= "JefeAlba" and x ~= "JefeDios" end
 t, va = dice({ mision = "dios", nivel = 46, vencio = todos })

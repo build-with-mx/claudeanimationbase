@@ -21,7 +21,8 @@ export type Enemigo = {
 	ataca: number, golpes: number, -- hasta cuándo le toca su turno de pegar, y cuántos lleva
 	listo: number, empuje: Vector3, empujeHasta: number, vuelo: number, -- vuelo: cuándo lo levantaron por los aires
 	-- jefe
-	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number, recupera: boolean,
+	persigue: number, callado: number, -- cuánto lleva detrás de alguien sin alcanzarlo, y hasta cuándo no vuelve a gruñir
+	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargaVel: number, cargaAncho: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number, recupera: boolean,
 	fase: number, -- 2 desde que se transforma a media vida
 	pelea: number, -- cambia cada vez que la pelea vuelve a empezar: lo que quedó pendiente de la anterior ya no cuenta
 	altos: { [Player]: number }, -- segundos que lleva cada quien parado donde no lo alcanza
@@ -208,14 +209,18 @@ function Tacticas.anilloOrbes(m: Enemigo, cuantos: number, velocidad: number, cu
 	end
 end
 
-function Tacticas.embestir(m: Enemigo, pos: Vector3, ahora: number, descanso: number)
+-- `como`: qué tan rápido, qué tan lejos y qué tan ancho; si no se dice, como un jefe.
+function Tacticas.embestir(m: Enemigo, pos: Vector3, ahora: number, descanso: number, como: { vel: number, largo: number, ancho: number }?)
 	anunciar(m, "carga", 0.9)
+	if como then
+		m.cargaVel, m.cargaTiempo, m.cargaAncho = como.vel, como.largo / como.vel, como.ancho
+	end
 	local dir = haciaJugador(m, pos)
 	m.carga, m.mira = dir, dir
 	m.cargados = {}
 	m.cargaHasta = ahora + 0.9 + m.cargaTiempo
 	m.ocupado = m.cargaHasta + descanso -- queda cansado: momento de atacar
-	Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = 65, ancho = 16, dur = 0.9 })
+	Combate.efecto("avisoLinea", m.pos, { pos = m.pos, dir = dir, largo = if como then como.largo + m.info.radio else 65, ancho = if como then como.ancho else 16, dur = 0.9 })
 end
 
 -- ===== Lo que dura varios cuadros ===== : una onda que corre, un rayo que barre. Termina cuando la función contesta false.
@@ -285,14 +290,14 @@ local function pegar(m: Enemigo, toca: (Vector3) -> boolean, dano: number, efect
 end
 Tacticas.pegar = pegar
 
--- Los enemigos chicos: marca un círculo en el suelo y golpea ahí después de `aviso` segundos.
-function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any)
+-- Los enemigos chicos: marca un círculo en el suelo y golpea ahí después de `aviso` segundos. `suelto`: no pega con las manos, revienta su elemento.
+function Tacticas.golpeAvisado(m: Enemigo, centro: Vector3, radio: number, aviso: number, dano: number, efecto: any, suelto: boolean?)
 	Combate.efecto("aviso", centro, { pos = centro, radio = radio, dur = aviso })
 	task.delay(aviso, function()
 		if not m.vivo or os.clock() < m.entidad.aturdido then
 			return
 		end
-		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10, golpe = m.info.golpe, de = m.pos, dir = m.mira })
+		Combate.efecto("explosion", centro, { pos = centro, familia = m.info.elemento or "Martillo", radio = radio, grande = radio > 10, golpe = if suelto then nil else m.info.golpe, de = m.pos, dir = m.mira })
 		local alto = Relieve.aplana(centro).Y
 		pegar(m, function(p)
 			return plano(p - centro).Magnitude <= radio + 1 and math.abs(Relieve.aplana(p).Y - alto) < 17
