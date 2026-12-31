@@ -53,6 +53,7 @@ local ORDEN = {
 	"Punos", "Punos2", "Punos3", "Punos4", "Jungla", "Jungla2", "Jungla3", "Jungla4",
 	"Cadenas", "Cadenas2", "Cadenas3", "Cadenas4", "Tiempo", "Tiempo2", "Tiempo3", "Tiempo4",
 	"Tridente", "Tridente2", "Tridente3", "Tridente4",
+	"Serpiente", "Serpiente2", "Serpiente3", "Serpiente4",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -91,7 +92,7 @@ end
 -- Los textos que manda el servidor empiezan con un emoji: qué dibujo le toca a cada uno.
 local EMOJIS: { { string } } = {
 	{ "🗡️", "Espada" }, { "🔱", "Lanza" }, { "🔨", "Martillo" }, { "🌅", "Alba" }, { "🏹", "Arco" }, { "🌘", "Guadana" }, { "🌑", "Sombra" }, { "🐉", "Dragon" },
-	{ "🔥", "Fuego" }, { "❄️", "Hielo" }, { "⚡", "Rayo" }, { "🔶", "Runas" }, { "💀", "Maldicion" }, { "🌌", "Cosmos" }, { "🐞", "Dagas" }, { "🐚", "Marea" }, { "🥊", "Punos" }, { "🌺", "Jungla" }, { "⛓️", "Cadenas" }, { "🕰️", "Tiempo" }, { "🪸", "Tridente" },
+	{ "🔥", "Fuego" }, { "❄️", "Hielo" }, { "⚡", "Rayo" }, { "🔶", "Runas" }, { "💀", "Maldicion" }, { "🌌", "Cosmos" }, { "🐍", "Serpiente" }, { "🐞", "Dagas" }, { "🐚", "Marea" }, { "🥊", "Punos" }, { "🌺", "Jungla" }, { "⛓️", "Cadenas" }, { "🕰️", "Tiempo" }, { "🪸", "Tridente" },
 	{ "🔓", "Rework" }, { "🔒", "Candado" }, { "⭐", "Nivel" }, { "🪙", "Monedas" }, { "💠", "Esencia" }, { "📦", "Cofre" }, { "🗝️", "Secretos" }, { "🐾", "Huella" },
 	{ "🔮", "Altar" }, { "☠️", "Pelea" }, { "🧪", "PocionVida" }, { "🔋", "PocionEnergia" }, { "🛡️", "Amuleto" }, { "🌀", "PiedraRegreso" }, { "🎯", "Mision" }, { "🏆", "Exclusivo" },
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },

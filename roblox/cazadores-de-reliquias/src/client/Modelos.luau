@@ -93,6 +93,12 @@ local function esculpida(m: Model, base: BasePart, origen: CFrame, nombre: strin
 	return principal, partes
 end
 
+-- Para lo que se arma en otro módulo (ver Estola): si ya llegó una pieza, y la misma función que la pega.
+function Modelos.hay(nombre: string): boolean
+	return esculpidas[nombre] ~= nil
+end
+Modelos.pega = esculpida
+
 -- Mesa de trabajo: devuelve el modelo y la función que le pega piezas. `k` agranda todo. `en` = agregar a un modelo que ya existe.
 local function taller(base: BasePart, nombre: string, origen: CFrame, k: number, en: Model?): (Model, Pon)
 	local m = en or Instance.new("Model")
@@ -488,6 +494,25 @@ local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 		end
 		return (pon(V(0.18, 0.42, 0.42), P(0, 0, -5.4) * FILO, c1))
 	end,
+	-- Una pluma de quetzal hecha espada: el nervio de luz, barbas que se enciman y la punta coral; sale de la boca de una serpiente de oro.
+	Serpiente = function(pon, c1, c2, brillo, despierta)
+		local oro, selva = rgb(214, 160, 62), rgb(24, 128, 92)
+		pon(V(0.32, 0.36, 1.3), P(0, 0, 0.15), rgb(14, 96, 104), CUERO)
+		pon(V(0.4, 0.5, 0.5), P(0, 0, 0.95) * FILO, brillo)
+		pon(V(0.5, 0.56, 0.8), P(0, 0.14, -0.85), oro, METAL)
+		pon(V(0.44, 0.2, 0.7), P(0, -0.3, -0.95) * gira(14), oro, METAL)
+		pon(V(0.54, 0.16, 0.18), P(0, 0.26, -0.9), rgb(255, 180, 60))
+		for i, x in { { -1.75, 1 }, { -2.65, 1.36 }, { -3.55, 1.28 }, { -4.35, 0.9 } } do
+			pon(V(0.12 + i % 2 * 0.03, x[2], 1.04), P(0, 0.04 * i, x[1]) * gira(i * 2 - 4), if i % 2 == 0 then selva else c1:Lerp(NEGRO, 0.18), PASTO)
+		end
+		pon(V(0.2, 0.14, 3.9), P(0, 0.1, -3), c1)
+		if despierta >= 1 then -- tres plumitas echadas hacia atrás
+			for i = -1, 1 do
+				pon(V(0.16 + i * 0.03, 0.26, 1), P(0, 0.7, -0.5 + i * 0.3) * gira(-46 + i * 14), if i == 0 then c2 else brillo) -- (de distinto grueso: iguales parpadearían)
+			end
+		end
+		return (pon(V(0.17, 0.52, 0.9), P(0, 0.26, -5.1) * gira(10), c2))
+	end,
 	-- Un relámpago tieso: zigzag hacia adelante y hacia atrás de la empuñadura.
 	Rayo = function(pon, c1, c2, brillo, despierta)
 		pon(V(0.32, 0.36, 1.2), P(0, 0, 0), rgb(48, 44, 82), METAL)
@@ -640,6 +665,14 @@ local PODERES: { [string]: (Pon, Color3, Color3, number) -> Part } = {
 			pon(V(0.14, 1.3, 0.14) * t, P(y * 0.46 * t, 0, 0), rgb(52, 48, 112), METAL)
 		end
 		return (pon(V(0.3, 0.62, 0.3) * t, P(0, 0, 0), c1))
+	end,
+	Serpiente = function(pon, c1, c2, t) -- un huevo con su banda de oro y una crestita de plumas
+		pon(V(0.94, 1.24, 0.94) * t, P(0, 0, 0), rgb(26, 150, 160), LISO, BOLA)
+		pon(V(0.98, 0.24, 0.98) * t, P(0, -0.08 * t, 0), rgb(214, 160, 62), METAL, BOLA)
+		for i = -1, 1 do
+			pon(V(0.14, 0.44, 0.14) * t, P(i * 0.16 * t, 0.72 * t, 0) * gira(0, 0, -i * 24), if i == 0 then c1 else c2)
+		end
+		return (pon(V(0.5, 0.14, 0.2) * t, P(0, 0.22 * t, -0.42 * t), rgb(255, 190, 80)))
 	end,
 	Rayo = function(pon, c1, c2, t)
 		local p = pon(V(0.8, 0.8, 0.8) * t, P(0, 0, 0), BLANCO, NEON, BOLA)

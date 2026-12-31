@@ -67,6 +67,9 @@ TONOS = {
     # arrecife vivo: el nácar se vuelve mar de atardecer (violeta abajo, durazno arriba: roja, el agua parecería sangre) y su chispa de coral, agua marina
     'Tridente': [(entre(335, 70, .035), ['#06303e', '#0f7c92', '#3fd4ea', '#a6f6ff', '#f0ffff']),
                  (entre(200, 315, .008), ['#140e36', '#3e2670', '#7a4aa8', '#c88ad6', '#ffb8a4', '#ffe6d8', '#ffffff'])],
+    # guacamaya: el quetzal turquesa se vuelve escarlata con la punta naranja, y su plumón coral, amarillo de sol
+    'Serpiente': [(entre(150, 285, .03), [(.2, '#22081a'), (.36, '#74102c'), (.5, '#b01a2a'), (.66, '#dc2c2a'), (.79, '#f4482e'), (.87, '#ff7a3c'), (.97, '#ffe9b8')]),
+                  (entre(335, 75, .05), [(.3, '#0a1838'), (.5, '#17407e'), (.62, '#2a78d6'), (.655, '#3a8cf0'), (.675, '#ffb81c'), (.8, '#ffd44a'), (.9, '#ffeca0'), (.98, '#fffbe6')])],
     # del sol a la luna llena: plata y violeta
     'Arco': [(entre(180, 230, .03), ['#1a0a44', '#5a24c0', '#9a5cff']),
              (entre(50, 120, 0, .78), [(.80, '#8fa4e8'), (.88, '#c3d2ff'), (.95, '#eef3ff'), (1, '#ffffff')])],
@@ -98,6 +101,8 @@ EN_PISO = {
     'Lanza': [(entre(260, 320, .05), ['#1e0c14', '#4c1a28', '#a8465a', '#ffb0b4'])],
     'Tridente': [(entre(335, 70, .035), ['#5a3a34', '#c89a8c', '#ffe0d2', '#fff8f2']),
                  (entre(200, 315, .008), ['#062430', '#0e4a5c', '#1f8ea2', '#58d8e6', '#b6f6fb', '#f0ffff'])],
+    'Serpiente': [(entre(150, 285, .03), ['#0a1838', '#17407e', '#2a78d6', '#66b4ff', '#bfe4ff', '#f6fcff']),
+                  (entre(335, 75, .05), ['#4a2a06', '#b07810', '#ffc83c', '#ffe68a', '#fffbe0'])],
     'Dragon': [(entre(220, 270, .03), ['#1c100c', '#4a2412', '#9a5418']), (entre(150, 180, .015), ['#ffa21c', '#ffc93c', '#ffeb94', '#fffbe4'])],
     'Rayo': [(entre(260, 300, .03), [(.20, '#14080e'), (.34, '#2e121c'), (.48, '#5c2836'), (.61, '#e87c8a'), (.77, '#ffb8c0'), (.92, '#ffeaec')]),
              (entre(50, 110, .05, .8), [(.83, '#ffc0a0'), (.91, '#ffe0cc'), (.97, '#fff6f0')])],

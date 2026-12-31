@@ -115,7 +115,7 @@ local DENTRO = {
 	Mascotas = { {}, { "Mascota_JefePiedra" }, { "Mascota_JefeFaraon" }, { "Mascota_JefeDios" }, { "Mascota_JefeFenix" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
 	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_amigos" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
-	Tienda = { {}, { "Seccion_objetos", "Comprar_ReiniciarPuntos" }, { "Reinicio_volver" }, { "Seccion_monedas" }, { "Seccion_equipo" }, { "Jefe_JefeDios" }, { "Seccion_exclusivos" }, { "Seccion_objetos" } },
+	Tienda = { {}, { "Seccion_objetos", "Comprar_ReiniciarPuntos" }, { "Reinicio_volver" }, { "Seccion_monedas" }, { "Seccion_equipo" }, { "Jefe_JefeDios" }, { "Seccion_exclusivos" }, { "Exclusivo_Dragon" }, { "Exclusivo_Serpiente" }, { "Seccion_objetos" } },
 }
 local cortados = {}
 local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo y ningún botón queda encima de otro
@@ -503,20 +503,27 @@ toca("VerJefe")
 revisar("…y su botón te lleva a la página de ese jefe", titulo() == "JEFES" and dice(Config.Enemigos.JefeDios.nombre) ~= nil)
 -- exclusivos
 toca("Tienda", "Seccion_exclusivos") M.avanzar(0.3)
-revisar("Exclusivos: los dos, con su precio y la leyenda honesta", boton("Pase_Dragon") and boton("Pase_Cosmos") and dice("299 Robux") ~= nil and dice("No son más fuertes") ~= nil and dice("EXCLUSIVOS") ~= nil)
+local salen = 0
+for _, familia in Config.OrdenPases do -- cada uno se toca en el álbum y sale con sus datos y su precio
+	toca("Exclusivo_" .. familia) M.avanzar(0.3)
+	if boton("Pase_" .. familia) and boton("Ver_" .. familia) and dice(Hab.Familias[familia].nombre) and dice(Hab.Familias[familia].presume) and gui:FindFirstChildWhichIsA("ViewportFrame", true) then salen += 1 end
+end
+revisar("Exclusivos: todos en el álbum, cada uno con sus datos y puesto en tu personaje", salen == #Config.OrdenPases, `{salen}`)
+toca("Exclusivo_Cosmos") M.avanzar(0.3)
+revisar("…con su precio y la leyenda honesta", dice("299 Robux") ~= nil and dice("Entre jugadores pegan igual que los demás") ~= nil and dice(`+{Config.MasQueElPromedio}% contra enemigos y jefes`) ~= nil and dice("EXCLUSIVOS") ~= nil)
 M.compras = {}
 toca("Pase_Cosmos")
 revisar("…y su botón abre la ventana de Roblox", #M.compras == 1 and M.compras[1].pase == 702)
 M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Menu").abrir("Tienda") end) M.avanzar(0.3)
 revisar("El mercader abre siempre en los objetos", cuenta("TextButton", "Comprar_") == #Config.OrdenObjetos + 2)
 M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Menu").abrir("Exclusivos") end) M.avanzar(0.3)
-revisar("…y quien pide los exclusivos llega a ellos", boton("Pase_Dragon") ~= nil)
+revisar("…y quien pide los exclusivos llega a ellos", boton("Exclusivo_Dragon") ~= nil and boton("Pase_Cosmos") ~= nil)
 -- lejos del refugio
 teletransportar(j, 0, -120) M.avanzar(1)
 toca("Seccion_objetos")
 revisar("Lejos del refugio lo dice antes de que toques", dice("dentro del refugio") ~= nil)
 teletransportar(j, 40, 0) M.avanzar(1)
-toca("Heroe", "Tienda", "Seccion_exclusivos")
+toca("Heroe", "Tienda", "Seccion_exclusivos", "Exclusivo_Dragon")
 toca("Ver_Dragon")
 revisar("Tocar un exclusivo enseña sus ataques en Reliquias, sin regalarlo", titulo() == "RELIQUIAS" and dice(Hab.Familias.Dragon.nombre) ~= nil and dice("NO LA TIENES") ~= nil and p.reliquias.Dragon == nil)
 

@@ -416,7 +416,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 local CUAL: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "piedra", Maldicion = "piedra", Fuego = "ceniza",
 	Hielo = "hielo", Rayo = "rayo", Sombra = "sombra", Guadana = "sombra", Alba = "luz", Arco = "luz", Cosmos = "cosmos", Dagas = "corte", Marea = "agua",
-	Punos = "golpe", Jungla = "flores", Cadenas = "golpe", Tiempo = "piedra", Tridente = "agua",
+	Punos = "golpe", Jungla = "flores", Cadenas = "golpe", Tiempo = "piedra", Tridente = "agua", Serpiente = "flores",
 }
 -- Del color del golpe que lo venció: con `rework` de los que cambian de color, el segundo de esa reliquia.
 function Escenas.caida(personaje: Model, familia: string?, pos: Vector3, rework: number?)

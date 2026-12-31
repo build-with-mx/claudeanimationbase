@@ -2209,6 +2209,13 @@ end
 SEGUN.LocalPlayer = function(x) return x == Players, if deCliente() then lado else nil end
 SEGUN.CurrentCamera = function(x) if x == workspace and deCliente() then return true, lado.d.camara end return false end
 SEGUN.ViewportSize = function() return true, camara.d.p.ViewportSize end
+-- Todas las piezas de un cuerpo van a la velocidad del cuerpo entero (en Roblox, la de su ensamble): preguntarle al torso es preguntarle a la raíz.
+SEGUN.AssemblyLinearVelocity = function(x)
+	local c = x.d.padre
+	local raiz = if c and c.d.rig then hijoLlamado(c.d, "HumanoidRootPart") else nil
+	if raiz and raiz ~= x then return true, raiz.AssemblyLinearVelocity end
+	return false
+end
 
 local function poner(nodo, padre)
 	local yaEsta = if padre == game then servicios[nodo.name] else nil

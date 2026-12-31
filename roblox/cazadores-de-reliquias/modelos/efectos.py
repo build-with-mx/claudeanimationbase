@@ -10,7 +10,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import efectos_base as B  # noqa: E402
 import efectos_t1  # noqa: E402,F401
-for _m in ("efectos_t2", "efectos_t3", "efectos_t4", "efectos_t5", "efectos_t6", "efectos_px", "efectos_t7", "efectos_dagas", "efectos_marea", "efectos_punos", "efectos_jungla", "efectos_cadenas", "efectos_tiempo", "efectos_tridente"):
+for _m in ("efectos_t2", "efectos_t3", "efectos_t4", "efectos_t5", "efectos_t6", "efectos_px", "efectos_t7", "efectos_dagas", "efectos_marea", "efectos_punos", "efectos_jungla", "efectos_cadenas", "efectos_tiempo", "efectos_tridente", "efectos_serpiente"):
     try:
         __import__(_m)
     except ImportError:

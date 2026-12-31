@@ -26,6 +26,7 @@ export type Familia = {
 	tope: number, forma: string, -- su tipo: hasta qué categoría llega (4 a 8, ver Botin) y cómo se llama su forma final
 	habilidades: { Habilidad },
 	conjuro: string?, cerca: Habilidad?, -- sólo los poderes: su arma y el golpe que da con ella
+	presume: string?, -- sólo las exclusivas: lo que se lee de ella en la tienda
 }
 
 -- Lo que una reliquia gana por ser de su tipo (los números están en Botin.Dones). Todo es una parte: 0.15 = 15%.
@@ -180,6 +181,7 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(35, 225, 170), color2 = Color3.fromRGB(40, 130, 255),
 		despierta = { nombre = "Dragón de oro", color = Color3.fromRGB(255, 186, 56), color2 = Color3.fromRGB(240, 76, 30) },
 		tope = 6, forma = "Garra del Dragón Celeste",
+		presume = "Sus tajos dejan una estela de jade. En el último ataque, un dragón entero sale de la espada.",
 		habilidades = {
 			{ nombre = "Garra de dragón", icono = "🐉", forma = "cono", dano = 9, energia = 0, espera = 0.42, alcance = 10, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Combo de tajos con estela de jade" },
 			{ nombre = "Colmillo", icono = "🦷", forma = "embestida", dano = 26, energia = 20, espera = 7, alcance = 36, radio = 6, pose = "Estocada", texto = "Las fauces del dragón se cierran al final" },
@@ -329,6 +331,7 @@ Habilidades.Familias = {
 		color = Color3.fromRGB(90, 220, 255), color2 = Color3.fromRGB(255, 90, 220),
 		despierta = { nombre = "Supernova", color = Color3.fromRGB(255, 120, 92), color2 = Color3.fromRGB(255, 220, 120) },
 		tope = 6, forma = "Corazón de Galaxia",
+		presume = "Avientas estrellas y viajas como una de ellas. En el último ataque abres un agujero negro que se traga todo.",
 		habilidades = {
 			{ nombre = "Polvo estelar", icono = "✨", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 100, texto = "Una estrella pequeña" },
 			{ nombre = "Anillos de Saturno", icono = "🪐", forma = "circulo", dano = 25, energia = 24, espera = 8, alcance = 0, radio = 16, pose = "Explosion", retraso = 0.25, efecto = "empujar", texto = "Anillos de colores que se abren de golpe" },
@@ -338,11 +341,26 @@ Habilidades.Familias = {
 		conjuro = "Disco de Saturno",
 		cerca = { nombre = "Corte orbital", icono = "🪐", forma = "cono", dano = 10.5, energia = 0, espera = 0.5, alcance = 11, radio = 0, pose = "Tajo", retraso = 0.1, texto = "El disco gira y corta" },
 	},
+	Serpiente = { -- la llevas viva en los hombros (ver Estola); al atacar, crece
+		nombre = "Serpiente Emplumada", corto = "Serpiente", icono = "🐍", tipo = "poder", origen = "pase",
+		color = Color3.fromRGB(46, 214, 220), color2 = Color3.fromRGB(255, 122, 104),
+		despierta = { nombre = "Guacamaya", color = Color3.fromRGB(255, 96, 66), color2 = Color3.fromRGB(255, 214, 74) },
+		tope = 7, forma = "Viento del Quinto Sol",
+		presume = "Va viva en tus hombros. Al atacar crece: muerde de lejos, te lleva de pie en su cabeza y se levanta como cobra gigante.",
+		habilidades = {
+			{ nombre = "Pluma de viento", icono = "🪶", forma = "proyectil", dano = 8, energia = 0, espera = 0.5, alcance = 70, radio = 2.5, pose = "Soltar", retraso = 0.08, velocidad = 105, texto = "Una pluma que vuela girando" },
+			{ nombre = "Mordida relámpago", icono = "🐍", forma = "linea", dano = 24, energia = 22, espera = 7.6, alcance = 46, radio = 6, pose = "Muerde", retraso = 0.3, efecto = "aturdir", duracion = 0.7, texto = "La serpiente crece, salta de tu hombro y los atonta de una mordida" },
+			{ nombre = "Montar el viento", icono = "💨", forma = "embestida", dano = 20, energia = 20, espera = 7.2, alcance = 42, radio = 7, pose = "Monta", efecto = "empujar", texto = "Te lleva de pie en su cabeza y aparta a quien se cruce" },
+			{ nombre = "Vuelo de la serpiente", icono = "🌤️", forma = "area", dano = 45, energia = 42, espera = 15.5, alcance = 55, radio = 15, pose = "Cabalga", retraso = 0.95, efecto = "elevar", duracion = 0.9, texto = "Te subes en ella, se levanta como cobra gigante y les cae encima con la boca abierta" },
+		},
+		conjuro = "Pluma Real",
+		cerca = { nombre = "Corte de pluma", icono = "🪶", forma = "cono", dano = 10.5, energia = 0, espera = 0.5, alcance = 12, radio = 0, pose = "Tajo", retraso = 0.1, texto = "Una pluma larga que corta como espada" },
+	},
 } :: { [string]: Familia }
 
 Habilidades.Orden = {
 	"Espada", "Lanza", "Martillo", "Dagas", "Cadenas", "Alba", "Arco", "Guadana", "Punos", "Tridente", "Dragon",
-	"Fuego", "Hielo", "Jungla", "Marea", "Rayo", "Runas", "Maldicion", "Sombra", "Tiempo", "Cosmos",
+	"Fuego", "Hielo", "Jungla", "Marea", "Rayo", "Runas", "Maldicion", "Sombra", "Tiempo", "Cosmos", "Serpiente",
 }
 
 -- Los números de un ataque con su rework y con el don de su reliquia (lo da `Botin.con`): sube todo lo que tenga. En un golpe en cono,

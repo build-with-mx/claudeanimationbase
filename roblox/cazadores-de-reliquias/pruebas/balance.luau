@@ -75,10 +75,21 @@ for n = 1, #familias, #parejas do
 		hum(d.b).Health = 100
 	end
 end
+local ganadas, cuantasGanadas = {}, {} -- el promedio de las que se ganan jugando: contra ése se comparan las de pago
 for _, x in filas do
-	local r, media = x[4] / NORMAL, x[4] / (suma[x[2]] / cuantas[x[2]]) -- contra una medida fija: la media baja o sube con cada una que se agrega
-	local paga = Hab.Familias[x[1]].origen == "pase" -- lo de pago no puede pegar más que lo de todos
-	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.86 and r < 1.14 and (not paga or media < 1.02), string.format("%.0f%% de lo normal, %.0f%% de la media de su tipo", r * 100, media * 100))
+	if Hab.Familias[x[1]].origen ~= "pase" then
+		ganadas[x[2]] = (ganadas[x[2]] or 0) + x[4]
+		cuantasGanadas[x[2]] = (cuantasGanadas[x[2]] or 0) + 1
+	end
+end
+for _, x in filas do
+	local r, media = x[4] / NORMAL, x[4] / (ganadas[x[2]] / cuantasGanadas[x[2]]) -- contra una medida fija: la media baja o sube con cada una que se agrega
+	local paga = Hab.Familias[x[1]].origen == "pase" -- entre jugadores (como aquí) no puede pegar más que lo de todos
+	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.86 and r < 1.14 and (not paga or media < 1.04), string.format("%.0f%% de lo normal, %.0f%% de la media de su tipo", r * 100, media * 100))
+	if paga then
+		local demas = (media * (Config.PegaMas[x[1]] or 1) - 1) * 100
+		revisar(`…y contra enemigos y jefes, {Config.MasQueElPromedio}% más que el promedio, como dice la tienda`, math.abs(demas - Config.MasQueElPromedio) < 2, string.format("%.1f%%", demas))
+	end
 end
 for tipo, total in suma do -- las armas y los poderes valen parecido: la media de cada tipo queda cerca de la misma medida
 	local r = total / cuantas[tipo] / NORMAL

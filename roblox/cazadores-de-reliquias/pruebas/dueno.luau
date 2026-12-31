@@ -103,8 +103,8 @@ M.tocarNombre(a, "Seccion_equipo") M.avanzar(0.3) M.tocarNombre(a, "Jefe_JefeDio
 local delDios = lee("Ya son tuyas por estar probando. En tu país: 79 Robux.")
 M.tocarNombre(a, "Jefe_JefePiedra") M.avanzar(0.6)
 revisar("Probando con todo, la tienda le dice a cuánto se vende el equipo de cada jefe", delDios and lee("En tu país: 39 Robux."))
-M.tocarNombre(a, "Seccion_exclusivos") M.avanzar(0.6)
-revisar("…y los exclusivos", lee("En tu país cuestan 299 Robux cada uno, una sola vez."))
+M.tocarNombre(a, "Seccion_exclusivos") M.avanzar(0.6) M.tocarNombre(a, "Exclusivo_Dragon") M.avanzar(0.6)
+revisar("…y los exclusivos", lee("Ya es tuya por estar probando. En tu país: 299 Robux, una sola vez."))
 M.lanzarEn("servidor", function() for clave in CADA do numeros:SetAttribute(clave, nil) end end)
 M.precios = {}
 abrir() M.avanzar(0.4)

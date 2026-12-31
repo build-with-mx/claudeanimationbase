@@ -5,10 +5,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Botin = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Botin"))
 local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
+local Habilidades = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Habilidades"))
 local Mascotas = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Mascotas"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Crias = require(script.Parent.Parent:WaitForChild("Crias"))
+local Estola = require(script.Parent.Parent:WaitForChild("Estola"))
 local Modelos = require(script.Parent.Parent:WaitForChild("Modelos"))
 local Titere = require(script.Parent.Parent:WaitForChild("Titere"))
 
@@ -150,6 +153,39 @@ local function suelas(c: Instance): number?
 	return y
 end
 
+-- Fuera del mundo las uniones no acomodan nada: cada parte va a su lugar a mano.
+local function acomodar(m: Instance)
+	for _, w in m:GetDescendants() do
+		local a, b = if w:IsA("Weld") then w.Part0 else nil, if w:IsA("Weld") then w.Part1 else nil
+		if w:IsA("Weld") and a and b then
+			b.CFrame = a.CFrame * w.C0
+		end
+	end
+end
+-- Le pone en las manos a la copia de tu personaje una reliquia que quizá todavía no es tuya (y la serpiente, en los hombros).
+local function lucir(copia: Model, familia: string)
+	for _, x in copia:GetChildren() do
+		if x.Name == "EnMano" or x.Name == "Estola" or x:IsA("Tool") then
+			x:Destroy()
+		end
+	end
+	local function de(r15: string, r6: string): BasePart?
+		local p = copia:FindFirstChild(r15) or copia:FindFirstChild(r6)
+		return if p and p:IsA("BasePart") then p else nil
+	end
+	local mano, torso = de("RightHand", "Right Arm"), de("UpperTorso", "Torso")
+	if mano then
+		local m = Modelos.enMano(mano, Botin.clave(familia, Habilidades.Familias[familia].tope), 0, de("LeftHand", "Left Arm"))
+		if m then
+			acomodar(m)
+			m.Parent = copia
+		end
+	end
+	if familia == "Serpiente" and torso then
+		Estola.luce(copia, torso, false)
+	end
+end
+
 -- Le pone a la copia de tu personaje el equipo completo de un jefe en lugar del suyo (y nada en la mano), para ver cómo le queda.
 local function probar(copia: Model, jefe: string)
 	for _, x in copia:GetChildren() do
@@ -166,19 +202,15 @@ local function probar(copia: Model, jefe: string)
 		end
 		local suyo = Modelos.equipo(copia, puesto, jefe)
 		for _, m in if suyo then suyo.modelos else {} do
-			for _, w in m:GetDescendants() do -- fuera del mundo las uniones no acomodan nada: cada parte va a su lugar a mano
-				if w:IsA("Weld") and w.Part0 and w.Part1 then
-					w.Part1.CFrame = w.Part0.CFrame * w.C0
-				end
-			end
+			acomodar(m)
 		end
 	end
 end
 
--- Tu personaje como está ahora mismo: con su arma en la mano y su equipo. Con `jefe`, probándose el de ese jefe: da vueltas para que se vea
--- también la capa. nil si todavía no hay personaje.
+-- Tu personaje como está ahora mismo: con su arma en la mano y su equipo. Con `jefe`, probándose el de ese jefe; con `reliquia`, probándose ésa:
+-- da vueltas para que se vea también por atrás. nil si todavía no hay personaje.
 -- `pies`: a cuántos puntos de la orilla de abajo quedan sus suelas (ahí va el pedestal).
-function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, pies: number, jefe: string?): Vista?
+function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, pies: number, jefe: string?, reliquia: string?): Vista?
 	local c = yo.Character
 	local raiz = c and c:FindFirstChild("HumanoidRootPart")
 	if not c or not raiz or not raiz:IsA("BasePart") then
@@ -191,8 +223,12 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 	if not copia then
 		return nil
 	end
+	local prueba = jefe ~= nil or reliquia ~= nil
 	if jefe then
 		probar(copia, jefe)
+	end
+	if reliquia then
+		lucir(copia, reliquia)
 	end
 	limpiar(copia)
 	-- se mide el cuerpo con su equipo (lo que queda junto a su centro), sin lo que lleva en la mano
@@ -208,15 +244,15 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 		end
 	end
 	medir(copia)
-	local centro, lejos = encuadre(cuerpo, w, h, if jefe then 1 else 1.15)
+	local centro, lejos = encuadre(cuerpo, w, h, if prueba then 1 else 1.15)
 	if not centro then
 		copia:Destroy()
 		return nil
 	end
 	-- De frente: la cámara empieza delante de él, un poco de lado. Para probarse algo cuenta hacia dónde da su pecho: en guardia va de lado.
-	local pecho = if jefe then copia:FindFirstChild("UpperTorso") or copia:FindFirstChild("Torso") else nil
+	local pecho = if prueba then copia:FindFirstChild("UpperTorso") or copia:FindFirstChild("Torso") else nil
 	local mira = (if pecho and pecho:IsA("BasePart") then pecho else raiz).CFrame.LookVector
-	local frente = math.deg(math.atan2(mira.X, mira.Z)) + (if jefe then 20 else 38) -- de tres cuartos
+	local frente = math.deg(math.atan2(mira.X, mira.Z)) + (if prueba then 20 else 38) -- de tres cuartos
 	-- lo que lleva en la mano también cabe a lo ancho, sin que por un arma enorme se vea chiquito: se mide cuánto se sale visto desde ahí
 	local a = math.rad(frente)
 	local lado = Vector3.new(math.cos(a), 0, -math.sin(a))
@@ -240,7 +276,7 @@ function Vista3D.heroe(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 		local k = baja * math.sqrt(lejos * lejos + alto * alto) / (math.cos(inclina) - baja * math.sin(inclina))
 		centro = Vector3.new(centro.X, suelo + k, centro.Z)
 	end
-	return montar(l, padre, x, y, w, h, copia, centro, lejos, alto, frente, if jefe then 28 else nil)
+	return montar(l, padre, x, y, w, h, copia, centro, lejos, alto, frente, if prueba then 28 else nil)
 end
 
 -- Un arma (o lo que forma un poder) sola, flotando. nil si su modelo todavía no llega: quien llama enseña su icono. `inclina`: cuántos

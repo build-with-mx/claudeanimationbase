@@ -1,4 +1,4 @@
--- Exclusivos con Robux: sólo se entregan si Roblox confirma el pase, y no son más fuertes.
+-- Exclusivos con Robux: sólo se entregan si Roblox confirma el pase, y sólo pegan más contra enemigos y jefes.
 M.iniciar(FUENTES)
 local Config = M.modulo("ReplicatedStorage/Compartido/Config")
 M.avanzar(1)
@@ -85,4 +85,27 @@ M.pases[7] = { [111] = true }
 a = M.entrar("Ana", 7) robot(a) M.avanzar(3)
 revisar("Si vuelve, conserva su nivel", atr(a, "RelDragon") == 6 and J.estado(a).partida.reliquias.Dragon == 5)
 revisar("Un exclusivo pide los mismos niveles que su rareza (mítico: 6, 12 y 18)", atr(a, "AbreDragon") == 2, atr(a, "AbreDragon"))
+-- Cuánto pegan: lo de más es contra enemigos, no entre jugadores, ni cuando es un enemigo el que pega con ese mismo elemento
+local C = M.modulo("ServerScriptService/Juego/Combate")
+local d = M.entrar("Dora", 10) robot(d) M.avanzar(7)
+local suyo, otro = J.estado(a).entidad, J.estado(d).entidad
+local bicho
+for _, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do if not m.info.jefe then bicho = m break end end
+bicho.vida, bicho.vidaMax, bicho.listo = 1e9, 1e9, 1e9
+teletransportar(a, -40, 172) teletransportar(d, -40, 180) M.avanzar(2)
+local function pega(quien, aQuien, base, familia)
+	local dano = 0
+	M.lanzarEn("servidor", function() dano = C.golpear(quien, aQuien, base, { familia = familia, rareza = 1, fuerza = 1 }) end)
+	return dano
+end
+for _, f in Config.OrdenPases do
+	local contra, normal = pega(suyo, bicho.entidad, 100, f), pega(suyo, bicho.entidad, 100)
+	revisar(`{f}: contra enemigos pega de más`, normal == 100 and math.abs(contra - 100 * Config.PegaMas[f]) < 1, `{normal} → {contra}`)
+	local suya, base = pega(suyo, otro, 10, f), pega(suyo, otro, 10)
+	revisar("…entre jugadores, igual que las demás", base > 0 and suya == base, `{base} → {suya}`)
+	hum(d).Health = hum(d).MaxHealth
+	local jefe, siempre = pega(bicho.entidad, otro, 10, f), pega(bicho.entidad, otro, 10)
+	revisar("…y un enemigo con su elemento tampoco", siempre > 0 and jefe == siempre, `{siempre} → {jefe}`)
+	hum(d).Health = hum(d).MaxHealth
+end
 fin()

@@ -3785,6 +3785,90 @@ def _(L):
     L.p(rect(10, 13, 11, 14), CORA, 1); L.oscuro(rect(9, 12, 12, 12)); L.px([(10, 13)], '#ffffff')  # el ojo encendido
     L.oscuro(rect(5, 21, 5, 21)); L.oscuro(rect(6, 23, 9, 23))
 
+SERP = ['0d4a6c', '1b98b4', '3fdcdc', 'c4fff0']        # turquesa de la Serpiente Emplumada
+CORL = ['8e2846', 'f0604e', 'ff9c80', 'ffe0cc']        # el coral de sus plumas
+PANZ = ['a8764a', 'ecc688', 'fff0c4', 'ffffff']        # su panza y sus colmillos
+AIRE = ['7f9ab0', 'cfe0e6', 'f2fbfb', 'ffffff']        # viento
+
+def _pluma(L, x, y, ang, largo, ancho=4.6, mat=None, pun=None):
+    """una pluma de hoja: el cañón en (x,y), la punta hacia ang, con su raya clara y la punta de otro color"""
+    mat, pun = mat or SERP, pun or CORL
+    f = giro(x, y, ang)
+    a = ancho / 2
+    hoja = poli(*f((0, -0.5), (largo * 0.3, -a * 0.8), (largo * 0.68, -a), (largo, 0), (largo * 0.68, a), (largo * 0.3, a * 0.8), (0, 0.5)))
+    L.p(hoja, mat, 1, cont=True)
+    L.p(hoja & poli(*f((0, 0), (largo * 0.3, f.lado * a), (largo * 0.7, f.lado * a * 1.1), (largo, 0))), mat, 2)
+    L.p(hoja & poli(*f((largo * 0.66, -a * 1.3), (largo + 1, -a), (largo + 1, a), (largo * 0.66, a * 1.3))), pun, 1)
+    L.p(trazo(f((0, 0), (largo * 0.62, 0)), 1), mat, 3)
+
+@icono('Serpiente')          # Serpiente Emplumada: su cabeza de perfil, con el penacho abierto y el cuello en curva
+def _(L):
+    cue = suave([(6, 31), (7, 25), (12, 20.5), (17, 16)])
+    L.p(trazo(cue, 9.5, 8), SERP, 'b', cont=True)                                                  # el cuello
+    L.p(trazo([(x + 2.2, y + 2.4) for x, y in cue], 3.6, 3), PANZ, 1); L.p(trazo([(x + 1.6, y + 1.8) for x, y in cue], 1), PANZ, 2)
+    for ang, l in ((196, 11), (170, 13.5), (145, 15), (120, 15), (96, 13)):                        # el penacho
+        _pluma(L, 15.5, 13.5, ang, l, 5)
+    cab = poli((12, 9), (18, 7.5), (24, 9), (30, 13), (30, 16), (25, 18), (18, 20), (13, 18))
+    L.p(cab, SERP, 'b', cont=True)
+    L.p(poli((14, 9), (18, 8), (24, 10), (29, 13), (24, 12), (18, 11)), SERP, 3)                   # la luz de arriba
+    qui = poli((15, 19), (22, 18.5), (28, 19), (27, 22), (21, 23.5), (15, 22))
+    L.p(qui, SERP, 1, cont=True); L.p(poli((17, 19), (27, 19), (25, 20.5), (18, 21)), CORL, 0)     # la quijada, entreabierta
+    L.p(poli((25, 17.5), (28, 17), (26.6, 21.6)), PANZ, 3)                                         # el colmillo
+    L.oscuro(rect(18, 12, 22, 15)); L.p(rect(19, 12, 21, 14), ['c8741e', 'ffc83c', 'ffe48c', 'ffffff'], 1); L.oscuro(rect(20, 12, 20, 14)); L.px([(19, 12)], '#ffffff')
+    L.oscuro(rect(28, 14, 28, 14))
+
+@icono('Serpiente2')         # Mordida relámpago: la boca abierta que se lanza, con los colmillos por delante y las rayas de lo rápido que va
+def _(L):
+    for y, x0 in ((6, 1), (16, 0), (26, 2)):
+        L.p(rect(x0, y, x0 + 7, y), AIRE, 2)
+    for ang, l in ((150, 12), (180, 13), (210, 12)):
+        _pluma(L, 13, 15.5, ang, l, 5)
+    arr = poli((8, 11), (13, 5), (21, 3), (29, 6), (30, 9), (27, 11), (20, 12), (14, 16), (9, 17))
+    aba = poli((8, 16), (13, 18), (19, 22), (26, 23), (29, 25), (26, 28), (18, 28.5), (11, 25))
+    L.p(poli((11, 12), (20, 12), (27, 11), (26, 23), (19, 22), (11, 19)), ['4a1024', '7c1c34', 'b03048', 'd8566a'], 1, cont=True)   # adentro de la boca
+    L.p(trazo(suave([(12, 16.5), (16, 18), (21, 18.4)]), 2.2, 1.2), CORL, 1)                       # la lengua
+    L.p(arr, SERP, 'b', cont=True); L.p(poli((13, 7), (21, 4), (28, 7), (21, 6.5), (14, 10)), SERP, 3)
+    L.p(aba, SERP, 'b', cont=True); L.p(poli((14, 20), (20, 24), (27, 25), (20, 26), (13, 23)), PANZ, 1)
+    for x, y, l in ((26, 11, 6), (20.5, 12, 3.4), (16, 13.4, 2.4)):                                # los colmillos de arriba
+        L.p(poli((x - 1.2, y - 0.4), (x + 1.2, y - 0.4), (x + 0.4, y + l)), PANZ, 3)
+    for x, y, l in ((23.4, 23, 4), (18.4, 21.4, 2.6)):                                             # y los de abajo
+        L.p(poli((x - 1, y + 0.4), (x + 1, y + 0.4), (x, y - l)), PANZ, 3)
+    L.oscuro(rect(15, 7, 19, 10)); L.p(rect(16, 8, 18, 9), ['c8741e', 'ffc83c', 'ffe48c', 'ffffff'], 1); L.oscuro(rect(17, 8, 17, 9)); L.px([(16, 8)], '#ffffff')
+
+@icono('Serpiente3')         # Montar el viento: ella ondula hacia adelante, echada, con el viento por encima
+def _(L):
+    for pts in ([(1, 6), (8, 4), (15, 6), (22, 4.5)], [(4, 11), (10, 9.4), (16, 11)]):
+        c = suave(pts); L.p(trazo(c, 2.2, 1), AIRE, 1, cont=True); L.p(trazo(c, 1), AIRE, 3)
+    cue = suave([(1, 21), (5, 26), (11, 26), (15, 20.5), (20, 18), (24, 20)])
+    L.p(trazo(cue, 5, 7.6), SERP, 'b', cont=True)
+    L.p(trazo([(x, y + 2.2) for x, y in cue], 1.4, 2.4), PANZ, 1)
+    for f in (0.2, 0.42, 0.62):                                                                    # las plumas del lomo, peinadas para atrás
+        i = int(f * (len(cue) - 1)); x, y = cue[i]
+        _pluma(L, x + 1, y - 2.2, 158, 8, 4)
+    for ang, l in ((182, 9), (156, 11), (132, 10)):
+        _pluma(L, 21, 17, ang, l, 4.4)
+    cab = poli((18, 16), (23, 14), (28, 17), (31, 21), (30, 24), (24, 25), (19, 23))
+    L.p(cab, SERP, 'b', cont=True); L.p(poli((20, 16), (23, 15), (28, 18), (30, 21), (25, 18)), SERP, 3)
+    L.p(rect(22, 23, 30, 23), PANZ, 1)
+    L.oscuro(rect(23, 18, 26, 20)); L.p(rect(24, 18, 25, 19), ['c8741e', 'ffc83c', 'ffe48c', 'ffffff'], 1); L.px([(24, 18)], '#ffffff')
+    L.p(trazo(suave([(3, 30), (12, 31), (20, 29.4), (28, 30)]), 1.6, 1), AIRE, 2)
+
+@icono('Serpiente4')         # Vuelo de la serpiente: de frente, levantada, con el penacho abierto y la boca abierta
+def _(L):
+    for ang, l in ((-4, 14), (184, 14), (20, 15.5), (160, 15.5), (44, 16), (136, 16), (67, 16), (113, 16), (90, 16)):
+        _pluma(L, 16, 16.5, ang, l, 6)
+    cab = poli((9, 13), (12, 9), (20, 9), (23, 13), (23, 18), (20, 21), (12, 21), (9, 18))
+    L.p(cab, SERP, 'b', cont=True); L.p(poli((12, 10), (20, 10), (21, 12), (11, 12)), SERP, 3)
+    boca = poli((11, 20), (21, 20), (21, 27), (18.5, 30), (13.5, 30), (11, 27))
+    L.p(boca, ['4a1024', '7c1c34', 'b03048', 'd8566a'], 1, cont=True); L.p(poli((14, 25), (18, 25), (18, 28), (14, 28)), CORL, 1)
+    L.p(poli((12, 28), (20, 28), (18, 31), (14, 31)), SERP, 1, cont=True)
+    for x in (12.6, 19.4):
+        L.p(poli((x - 1.4, 20), (x + 1.4, 20), (x, 25.4)), PANZ, 3)
+    for x, s in ((12, 1), (18, -1)):
+        L.oscuro(rect(x - 1, 13, x + 2, 16)); L.p(rect(x, 14, x + 1, 15), ['c8741e', 'ffc83c', 'ffe48c', 'ffffff'], 1); L.px([(x if s > 0 else x + 1, 14)], '#ffffff')
+    L.p(poli((10, 11), (14, 13), (14, 12), (11, 10)), SERP, 0); L.p(poli((22, 11), (18, 13), (18, 12), (21, 10)), SERP, 0)
+    L.oscuro(rect(14, 18, 14, 18)); L.oscuro(rect(18, 18, 18, 18))
+
 def pinta_icono(nombre):
     L = Lienzo()
     if nombre in ICONOS:

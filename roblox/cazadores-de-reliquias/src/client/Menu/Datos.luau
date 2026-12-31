@@ -149,7 +149,7 @@ function Datos.ataque(familia: string, i: number, rework: number): { Dato }
 		table.insert(lista, { icono = icono, nombre = nombre, valor = valor, texto = t })
 	end
 	local dano = h.dano * r.dano * Config.fuerza(num(if f.tipo == "arma" then "AtrArma" else "AtrPoder"), num("Rel" .. familia), rework)
-		* (1 + conRunas("fuerza") + conRunas(f.tipo))
+		* (1 + conRunas("fuerza") + conRunas(f.tipo)) * (Config.PegaMas[familia] or 1) -- contra enemigos
 	pon("Fuerza", "Daño", dano, tostring(math.floor(dano + 0.5)) .. (if h.golpes then ` x{h.golpes}` else ""))
 	local area = if h.forma == "cono" then h.alcance else h.radio
 	pon("Poder", "Área", area, Datos.corto(area))

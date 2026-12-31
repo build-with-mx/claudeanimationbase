@@ -71,7 +71,7 @@ Config.PvP = {
 	Parejo = {
 		Espada = { 1, 1.03 }, Lanza = { 0.92, 0.95 }, Martillo = { 0.88, 0.85 }, Alba = { 0.96, 1.01 }, Arco = { 1.2, 1.38 }, Guadana = { 1.09, 1.15 },
 		Dragon = { 1, 0.86 }, Punos = { 1.02, 1.11 }, Tridente = { 1, 1.02 }, Dagas = { 1.08, 1.22 }, Cadenas = { 1.1, 1.18 }, Tiempo = { 1, 0.97 }, Jungla = { 1.04, 1.06 }, Marea = { 1.08, 1 }, Fuego = { 1.03, 1.06 }, Hielo = { 0.92, 0.86 }, Rayo = { 0.92, 0.92 }, Runas = { 1, 1.05 },
-		Maldicion = { 1.05, 0.88 }, Sombra = { 1, 1.07 }, Cosmos = { 1, 0.91 },
+		Maldicion = { 1.05, 0.88 }, Sombra = { 1, 1.07 }, Cosmos = { 1, 0.91 }, Serpiente = { 1, 1 },
 	} :: { [string]: { number } },
 }
 function Config.parejo(familia: string, paso: number): number
@@ -733,10 +733,15 @@ Config.Equipo = {
 } :: { [string]: { [string]: string } }
 Config.ProbabilidadEquipo = 30 -- % de que un jefe suelte una pieza suya que te falte
 
--- Exclusivos con Robux (pases de juego). No son más fuertes: su rareza iguala a tu mejor arma (o tu mejor poder)
--- ganada jugando y empiezan en nivel 1. Lo que cuestan, junto con lo demás que se vende, está en Ventas.
-Config.OrdenPases = { "Dragon", "Cosmos" }
-Config.Pases = { Dragon = true, Cosmos = true } :: { [string]: boolean }
+-- Exclusivos con Robux (pases de juego). Su rareza iguala a tu mejor arma (o tu mejor poder) ganada jugando y empiezan en nivel 1.
+-- Lo que cuestan, junto con lo demás que se vende, está en Ventas.
+Config.OrdenPases = { "Dragon", "Cosmos", "Serpiente" }
+Config.Pases = { Dragon = true, Cosmos = true, Serpiente = true } :: { [string]: boolean }
+-- Contra enemigos, jefes y muñecos pegan más que las que se ganan jugando (lo decidió el dueño): ese tanto por ciento arriba del promedio de
+-- su tipo. `PegaMas` es por cuánto se multiplica cada una para quedar ahí; lo mide la prueba `balance`. Entre jugadores no cuenta: en la
+-- zona roja manda PvP.Parejo y todas quedan iguales, para que nadie gane por haber pagado.
+Config.MasQueElPromedio = 15
+Config.PegaMas = { Dragon = 1.28, Cosmos = 1.21, Serpiente = 1.22 } :: { [string]: number }
 
 -- Sonido que se oye cuando vences a otro jugador (lo elige cada quien). Todos son de Pro Sound Effects,
 -- con licencia para cualquier juego de Roblox. Para agregar uno tuyo basta otra línea con su id.

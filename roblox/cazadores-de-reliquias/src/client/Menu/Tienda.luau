@@ -1,6 +1,6 @@
 --!strict
 -- Pestaña Tienda, en cuatro partes: los objetos, que se pagan con monedas, y lo que se compra con Robux: monedas, el equipo de un jefe que ya
--- venciste (se ve puesto en tu personaje) y los exclusivos. Reiniciar tus atributos está con los objetos y se paga de las dos formas: por ser caro,
+-- venciste (se ve puesto en tu personaje) y los exclusivos (también te los pruebas). Reiniciar tus atributos está con los objetos y se paga de las dos formas: por ser caro,
 -- primero abre su hoja. Qué se vende está en Ventas; el precio que se enseña es el que diga Roblox.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -8,12 +8,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Botin = require(Compartido:WaitForChild("Botin"))
 local Config = require(Compartido:WaitForChild("Config"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
 local Ventas = require(Compartido:WaitForChild("Ventas"))
+local Estola = require(script.Parent.Parent:WaitForChild("Estola"))
 local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
+local Modelos = require(script.Parent.Parent:WaitForChild("Modelos"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Datos = require(script.Parent:WaitForChild("Datos"))
 local Vista3D = require(script.Parent:WaitForChild("Vista3D"))
@@ -42,7 +45,7 @@ function Tienda.ayuda(): { string }
 		"MONEDAS, EQUIPO y EXCLUSIVOS se compran con Robux. Nada de eso hace falta para avanzar: todo el juego se puede ganar jugando.",
 		"Las monedas compradas sirven para la forja, el altar y los objetos. Se gastan antes que las ganadas, y si te derrotan en la zona roja no las pierdes.",
 		"El equipo de un jefe se abre cuando ya lo venciste. Es el mismo que él suelta: todas las piezas del mismo lugar dan lo mismo.",
-		"Exclusivos: se compran una sola vez y son para siempre. No son más fuertes: van en la misma categoría que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas, como los demás.",
+		`Exclusivos: se compran una sola vez y son para siempre. Contra enemigos y jefes pegan {Config.MasQueElPromedio}% más que el promedio; entre jugadores, igual que los demás. Van en la misma categoría que tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y sólo suben si los usas.`,
 		"Su forma final también se gana jugando: cuesta lo mismo que todo el camino de las otras.",
 		"Un poder exclusivo se une a ti en el Altar: la primera vez es gratis.",
 		"Los cofres, las runas, las esencias y los niveles nunca se venden por Robux.",
@@ -366,48 +369,74 @@ local function pintarPiezas(ctx: Kit.Ctx, f: Frame, sw: number, sh: number)
 end
 
 -- ===== Exclusivos =====
-local function pintarExclusivos(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, sw: number, sh: number)
-	local pie, n = 22, #Config.OrdenPases
-	local ancho, alto = (sw - 2 * ORILLA - 8 * (n - 1)) / n, sh - arriba - ORILLA - pie
-	for i, familia in Config.OrdenPases do
-		local fam = Habilidades.Familias[familia]
-		local c = Kit.caja(f, ORILLA + (i - 1) * (ancho + 8), arriba, ancho, alto)
-		c.Name = "Exclusivo"
-		Kit.pieza(c, "Tarjeta", 0, 0, ancho, alto)
-		Kit.pieza(c, "TarjetaVelo", 0, 0, ancho, alto, fam.color)
-		Kit.pieza(c, "TarjetaFilo", 0, 0, ancho, alto, fam.color)
-		local aw = math.floor(ancho * 0.44)
-		Kit.pieza(c, "Hueco", 10, 10, aw, alto - 20)
-		local luz = Kit.pieza(c, "Halo", 10 + aw / 2 - 72, alto / 2 - 72, 144, 144, fam.color)
-		luz.ImageTransparency = 0.45
-		local vista = if fam.tipo == "arma" then Vista3D.reliquia(l, c, 12, 12, aw - 4, alto - 24, familia, fam.tope, 0, -56) else nil
-		if not vista then
-			Kit.icono(c, familia, 10 + (aw - 128) / 2, (alto - 128) / 2, 128)
-		end
-		local x, dentro = 10 + aw + 10, ancho - aw - 30
-		Kit.texto(c, fam.nombre, x, 10, dentro, 22, 20, fam.color)
-		Kit.texto(c, if fam.tipo == "arma" then "Arma exclusiva" else "Poder exclusivo", x, 32, dentro, 17, 15, Kit.CLARO)
-		for k = 2, #fam.habilidades do -- sus tres ataques fuertes
-			Kit.icono(c, familia .. k, x + (k - 2) * 38, 54, 32)
-		end
-		Kit.texto(c, fam.habilidades[4].texto, x, 91, dentro, alto - 91 - 10 - 100, 16, Kit.CLARO, nil, true)
-		local ver = Kit.boton(c, "Piedra", x, alto - 10 - 46 - 50, dentro, 46, function()
-			ctx.ir("Reliquias", familia) -- ahí se lee cada uno
-		end)
-		ver.Name = "Ver_" .. familia
-		Kit.rotuloChico(ver, "Ver sus ataques", 17)
-		local clave = Ventas.pase(familia)
-		if yo:GetAttribute("Pase" .. familia) == true then
-			Kit.pieza(c, "Palomita", x + 4, alto - 10 - 34)
-			Kit.texto(c, if fam.tipo == "arma" then "Ya es tuya" else "Ya es tuyo", x + 34, alto - 10 - 34, dentro - 34, 22, 19, Kit.VERDE)
-		else
-			vender(ctx, c, clave, x, alto - 10 - 46, dentro).Name = "Pase_" .. familia
+local cual = "" -- el que se está viendo
+local function suyo(familia: string): boolean
+	return yo:GetAttribute("Pase" .. familia) == true
+end
+-- Se abre en el más nuevo que todavía no es tuyo.
+local function elegirExclusivo()
+	if cual ~= "" then
+		return
+	end
+	for _, familia in Config.OrdenPases do
+		if cual == "" or not suyo(familia) or suyo(cual) then
+			cual = familia
 		end
 	end
-	local cuesta = enTuPais(ctx, Ventas.pase(Config.OrdenPases[1]))
-	Kit.texto(f, if cuesta then `Ya son tuyos por estar probando. En tu país cuestan {cuesta} cada uno, una sola vez.`
-		else "No son más fuertes: igualan tu mejor categoría y empiezan en nivel 1. Se compran una vez y son para siempre.",
-		ORILLA, sh - ORILLA - pie + 4, sw - 2 * ORILLA, 19, 15, if cuesta then Kit.ORO else Kit.CLARO, "centro")
+end
+local function pintarAlbum(ctx: Kit.Ctx, f: Frame, l: Kit.Limpia, sw: number, sh: number, columnas: number)
+	local paso, alto = sw / columnas, math.min(96, sh / math.ceil(#Config.OrdenPases / columnas))
+	for i, familia in Config.OrdenPases do
+		local cw, ch = paso - 4, alto - 4
+		local t = Kit.tarjeta(l, f, ((i - 1) % columnas) * paso, ((i - 1) // columnas) * alto, cw, ch, Habilidades.Familias[familia].color, 0, function()
+			cual = familia
+			ctx.refrescar()
+		end)
+		t.boton.Name = "Exclusivo_" .. familia
+		Kit.icono(t.boton, familia, (cw - 64) / 2, (ch - 64) / 2, 64)
+		if suyo(familia) then
+			Kit.pieza(t.boton, "Palomita", cw - 26, ch - 24)
+		end
+		if familia == cual then
+			Kit.pieza(t.boton, "Eleccion", -4, -4, cw + 8, ch + 8, Kit.ORO)
+		end
+	end
+end
+-- Tu personaje probándoselo.
+local function pintarLuce(f: Frame, l: Kit.Limpia, sw: number, sh: number)
+	Kit.pieza(f, "Arco", 0, 0, sw, sh)
+	local luz = Kit.pieza(f, "Halo", sw / 2 - 72, sh - 196, 144, 144, Habilidades.Familias[cual].color)
+	luz.ImageTransparency = 0.35
+	Kit.pieza(f, "Pedestal", sw / 2 - 72, sh - 66)
+	if not Vista3D.heroe(l, f, 4, 10, sw - 8, sh - 10 - 40, 17, nil, cual) then -- todavía no hay personaje
+		Kit.icono(f, cual, sw / 2 - 64, sh - 178, 128)
+	end
+end
+local function pintarExclusivo(ctx: Kit.Ctx, f: Frame, sw: number, sh: number)
+	local fam = Habilidades.Familias[cual]
+	local arma, mio = fam.tipo == "arma", suyo(cual)
+	Kit.pieza(f, "Hueco", 0, 0, sw, sh)
+	Kit.texto(f, fam.nombre, 10, 6, sw - 20, 24, 21, fam.color)
+	Kit.gema(f, fam.tope, 8, 31, 32)
+	Kit.texto(f, if arma then "Arma exclusiva" else "Poder exclusivo", 44, 30, sw - 54, 17, 15, Kit.CLARO)
+	Kit.texto(f, `Llega a {Botin.Rarezas[fam.tope].nombre}`, 44, 46, sw - 54, 17, 15, Botin.Rarezas[fam.tope].color)
+	for k = 2, #fam.habilidades do -- sus tres ataques fuertes
+		Kit.icono(f, cual .. k, 10 + (k - 2) * 40, 68, 32)
+	end
+	Kit.texto(f, `+{Config.MasQueElPromedio}% contra enemigos y jefes`, 134, 66, sw - 144, 36, 16, Kit.ORO, nil, true)
+	Kit.texto(f, fam.presume or fam.habilidades[4].texto, 10, 105, sw - 20, sh - 105 - 60, 16, Kit.CLARO, nil, true)
+	local mitad = math.floor((sw - 20 - 6) / 2)
+	local ver = Kit.boton(f, "Piedra", 10, sh - 54, mitad, 46, function()
+		ctx.ir("Reliquias", cual) -- ahí se lee cada ataque
+	end)
+	ver.Name = "Ver_" .. cual
+	Kit.rotuloChico(ver, "Ver sus ataques", 17)
+	if mio then
+		Kit.pieza(f, "Palomita", 10 + mitad + 12, sh - 42)
+		Kit.texto(f, if arma then "Ya es tuya" else "Ya es tuyo", 10 + mitad + 42, sh - 42, mitad - 42, 22, 19, Kit.VERDE)
+	else
+		vender(ctx, f, Ventas.pase(cual), 10 + mitad + 6, sh - 54, mitad).Name = "Pase_" .. cual
+	end
 end
 
 function Tienda.pintar(ctx: Kit.Ctx)
@@ -424,6 +453,7 @@ function Tienda.pintar(ctx: Kit.Ctx)
 		end
 	end
 	elegirJefe()
+	elegirExclusivo()
 	reinicia = false
 	local tenia = 0 -- los puntos que había repartidos cuando se pintó su hoja
 
@@ -445,9 +475,7 @@ function Tienda.pintar(ctx: Kit.Ctx)
 				table.insert(t, precios[clave] or "")
 			end
 		elseif parte == "exclusivos" then
-			for _, familia in Config.OrdenPases do
-				table.insert(t, tostring(yo:GetAttribute("Pase" .. familia) == true) .. (precios[Ventas.pase(familia)] or ""))
-			end
+			table.insert(t, cual .. (precios[Ventas.pase(cual)] or ""))
 		end
 		return table.concat(t, "|")
 	end, function(f, l, sw, sh)
@@ -467,10 +495,13 @@ function Tienda.pintar(ctx: Kit.Ctx)
 		elseif parte == "monedas" then
 			pintarMonedas(ctx, f, sw, sh)
 		elseif parte == "exclusivos" then
-			pintarExclusivos(ctx, f, l, sw, sh)
+			local cuesta, arma = enTuPais(ctx, Ventas.pase(cual)), Habilidades.Familias[cual].tipo == "arma"
+			Kit.texto(f, if cuesta then (if arma then `Ya es tuya por estar probando. En tu país: {cuesta}, una sola vez.` else `Ya es tuyo por estar probando. En tu país: {cuesta}, una sola vez.`)
+				else "Entre jugadores pegan igual que los demás. Se compran una vez y son para siempre.",
+				ORILLA, sh - ORILLA - 18, sw - 2 * ORILLA, 19, 15, if cuesta then Kit.ORO else Kit.CLARO, "centro")
 		end
 	end)
-	-- El equipo va en tres pedazos: así el personaje no se vuelve a copiar cada vez que llega un precio.
+	-- El equipo y los exclusivos van en tres pedazos: así el personaje no se vuelve a copiar cada vez que llega un precio.
 	local y, alto = arriba + 2, h - arriba - 2 - ORILLA
 	local izq, der = if w >= 690 then 3 * 70 else 3 * 58, math.clamp(math.floor(w * 0.39), 250, 310)
 	local medio = w - 2 * ORILLA - izq - der - 4
@@ -511,6 +542,39 @@ function Tienda.pintar(ctx: Kit.Ctx)
 	end, function(f, _, sw, sh)
 		if parte == "equipo" then
 			pintarPiezas(ctx, f, sw, sh)
+		end
+	end)
+	local columnas = if #Config.OrdenPases > 4 then 2 else 1
+	local album, dice, alza = columnas * (if w >= 690 then 80 else 72), math.clamp(math.floor(w * 0.42), 250, 330), alto - 22
+	ctx.seccion(ORILLA, y, album, alza + 4, function()
+		if parte ~= "exclusivos" then
+			return ""
+		end
+		local t = { cual }
+		for _, familia in Config.OrdenPases do
+			table.insert(t, tostring(suyo(familia)))
+		end
+		return table.concat(t, "|")
+	end, function(f, l, sw, sh)
+		if parte == "exclusivos" then
+			pintarAlbum(ctx, f, l, sw, sh, columnas)
+		end
+	end)
+	ctx.seccion(ORILLA + album, y, w - 2 * ORILLA - album - dice - 4, alza, function()
+		return if parte == "exclusivos" then cual .. Modelos.version else ""
+	end, function(f, l, sw, sh)
+		if parte == "exclusivos" and sw >= 90 then
+			if cual == "Serpiente" then
+				Estola.pide(ctx.refrescar)
+			end
+			pintarLuce(f, l, sw, sh)
+		end
+	end)
+	ctx.seccion(w - ORILLA - dice, y, dice, alza, function()
+		return if parte == "exclusivos" then `{cual}|{suyo(cual)}|{probando()}|{precios[Ventas.pase(cual)]}` else ""
+	end, function(f, _, sw, sh)
+		if parte == "exclusivos" then
+			pintarExclusivo(ctx, f, sw, sh)
 		end
 	end)
 

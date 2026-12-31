@@ -1,4 +1,4 @@
--- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | fenix | dios | valle | mascotas | icono | carga.
+-- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | fenix | dios | valle | mascotas | serpiente | icono | carga.
 -- Se toman al doble (ESCALA=2) y modelos/pases.py las deja en imagenes/ a su medida.
 local ESCENAS = {
 	guardian = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 4.2, 36 }, cam = { 12, 4, 47 }, mira = { -16, 10, 0 }, campo = 54, reliquia = "Espada", equipo = "JefeAlba" },
@@ -14,11 +14,13 @@ local ESCENAS = {
 	carga = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 5.2, 35.3 }, cam = { 12, 4, 47 }, mira = { -23.2, 7.5, 0 }, campo = 50, reliquia = "Espada", equipo = "JefeAlba", ancho = 1024, alto = 576 },
 	-- el Alfa aúlla y, atrás, el coloso en su hielo con los ojos abiertos (medido desde el centro del valle)
 	valle = { jefe = "Alfa", que = "aullido", t = 1.1, donde = { 6.8, -66.5 }, hacia = { -1, -86 }, lobo = { -6.2, -74 }, ve = { 4, -65 }, cam = { 2, 9.2, -56 }, mira = { 0, 20.3, -94 }, campo = 74, reliquia = "Espada", equipo = "JefeFenix" },
+	-- la Serpiente Emplumada ya crecida, enroscada atrás del cazador, bajo la aurora del valle (medido desde su lugar en la nieve)
+	serpiente = { jefe = "JefeLeviatan", donde = { 11, 2.5 }, cam = { 9.5, 2.4, 18.5 }, mira = { -1.5, 10.8, -18 }, campo = 55, reliquia = "Serpiente", rework = 0, equipo = "JefeAlba" },
 	duelo = { jefe = "JefeFenix", reliquia = "Hielo", equipo = "JefeDragon", campo = 66 }, -- en el coliseo: dos cazadores y, atrás de cada uno, el gigante de su poder
 }
 local nombre = M.datos.escena or "guardian"
 local E = ESCENAS[nombre]
-if nombre == "valle" then M.CIELOS = { "Nieve", "Ruinas" } end
+if nombre == "valle" or nombre == "serpiente" then M.CIELOS = { "Nieve", "Ruinas" } end
 vestir(E.jefe, "JefeLeviatan", E.equipo, E.cria)
 if E.cria then
 	local f, n = fuente("StarterPlayer/StarterPlayerScripts/Mascotas"), 0
@@ -40,7 +42,7 @@ local function cazador(quien, reliquia, equipo)
 	robot(j)
 	M.avanzar(3)
 	J.estado(j).entidad.invulnerable = 1e9
-	darReliquia(j, reliquia, 6, 50, 2)
+	darReliquia(j, reliquia, 6, 50, E.rework or 2)
 	servidor(function() for _ = 1, 60 do J.premioJefe(j, equipo) end end)
 	for _, puesto in { "cabeza", "hombros", "espalda" } do M.remoto(j, "Ponerse", puesto, equipo) M.avanzar(0.3) end
 	for _, q in j.Character:GetChildren() do
@@ -146,6 +148,45 @@ elseif nombre == "valle" then
 	M.avanzar(1.2)
 	servidor(function() M.modulo("ServerScriptService/Juego/Combate").efecto("gesto", alfa.pos, { raiz = alfa.raiz, gesto = E.que, dur = 1.7 }) end)
 	M.avanzar(E.t)
+	foto(ojo, en(E.mira))
+elseif nombre == "serpiente" then
+	local base, Relieve = M.CFrame.new(2010, 0, 1664), M.modulo("ReplicatedStorage/Compartido/Relieve")
+	local function en(p) return base * v3(p[1], p[2], p[3]) end
+	for _, x in Config.Enemigos do x.alerta = 0 end
+	servidor(function()
+		for i, m in M.modulo("ServerScriptService/Juego/Enemigos").lista() do -- los del valle, atrás de la cámara
+			m.listo, m.info.velocidad = 1e9, 0
+			if (m.pos - base.Position).Magnitude < 200 then m.casa = v3(1955 + (i % 18) * 5, 0, 1712) m.pos = m.casa end
+		end
+	end)
+	local e = J.estado(j)
+	e.partida.mision, e.partida.mascota = mision("fin"), "" -- ni rastro dorado ni cría
+	servidor(function() J.publicar(e) end)
+	local p, ojo = base * v3(E.donde[1], 0, E.donde[2]), en(E.cam)
+	p = v3(p.X, Relieve.piso(p.X, p.Z), p.Z)
+	teletransportar(j, p.X, p.Z)
+	M.camaraDe[j] = function() return M.CFrame.lookAt(ojo, en(E.mira)) end
+	M.avanzar(6)
+	M.lanzarEn(j, function() local P = M.modulo("Players/Ana/PlayerScripts/Paisaje") for _ = 1, 200 do P.prisa(true) if P.vestido() >= 1 then break end task.wait() end end)
+	M.avanzar(5)
+	teletransportar(j, p.X, p.Z) mirar(j, en({ -1, 2, -20 }))
+	M.lanzarEn(j, function() M.modulo("Players/Ana/PlayerScripts/Estola").sale(j.Character, 99) end) -- la de los hombros es la que creció
+	M.avanzar(1.4)
+	-- viene por la derecha, da la vuelta por atrás de él y se levanta; cada punto con hacia dónde da su lomo
+	local nudos, lomos = {}, {}
+	for i, x in {
+		{ 34, 1.6, -4, 0, 1, 0 }, { 16, 2.2, -14, 0, 1, 0 }, { -2, 2.4, -19, 0, 1, 0 }, { -18, 2.6, -26, 0, 1, 0 }, { -20, 3, -38, 0, 1, 0 }, { -10, 4.5, -42, 0, 0.6, -1 },
+		{ -10, 11, -39, 0, 0, -1 }, { -12, 17, -33, -0.2, 0.5, -1 }, { -11, 20, -26, -0.2, 1, -0.5 }, { -6, 19.5, -20, -0.2, 1, -0.2 }, { 1, 17, -15, -0.3, 1, 0 },
+	} do
+		nudos[i], lomos[i] = en(x), v3(x[4], x[5], x[6]).Unit
+	end
+	M.lanzarEn(j, function()
+		local Sierpe, k = M.modulo("Players/Ana/PlayerScripts/Sierpe"), 2.9
+		local camino = Sierpe.traza(nudos, lomos)
+		local ella = Sierpe.nueva({ tramos = math.floor((camino.total - Sierpe.COLA * k * 0.6) / (Sierpe.TRAMO * k)) })
+		ella.poner(camino, camino.total, k, 0.65, { nace = 60, delgada = 0.4, ve = en({ 20, 8, 6 }), cuanto = 0.85 })
+	end)
+	M.avanzar(0.1)
 	foto(ojo, en(E.mira))
 else
 	local base, m = BASES[E.jefe], nil

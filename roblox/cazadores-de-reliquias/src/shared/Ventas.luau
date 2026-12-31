@@ -63,13 +63,14 @@ for i, jefe in Config.OrdenJefes do -- por la escalera de los jefes: de tres en 
 		})
 	end
 end
+local EXCLUSIVAS: { [string]: number } = { Dragon = 299, Cosmos = 299, Serpiente = 399 } -- las demás, mientras el dueño no diga otra cosa, igual
 for _, familia in Config.OrdenPases do
 	local f = Habilidades.Familias[familia]
 	local arma = f.tipo == "arma"
 	anadir({
-		clave = Ventas.pase(familia), clase = "pase", nombre = f.nombre, robux = 299, familia = familia,
-		texto = if arma then "Arma exclusiva, tuya para siempre. No es más fuerte: empieza en nivel 1, en la categoría de tu mejor arma, y sube usándola."
-			else "Poder exclusivo, tuyo para siempre. No es más fuerte: empieza en nivel 1, en la categoría de tu mejor poder, y sube usándolo.",
+		clave = Ventas.pase(familia), clase = "pase", nombre = f.nombre, robux = EXCLUSIVAS[familia] or 299, familia = familia,
+		texto = if arma then `Arma exclusiva, tuya para siempre. Contra enemigos y jefes pega {Config.MasQueElPromedio}% más que el promedio; entre jugadores, igual que las demás. Empieza en nivel 1, en la categoría de tu mejor arma, y sube usándola.`
+			else `Poder exclusivo, tuyo para siempre. Contra enemigos y jefes pega {Config.MasQueElPromedio}% más que el promedio; entre jugadores, igual que los demás. Empieza en nivel 1, en la categoría de tu mejor poder, y sube usándolo.`,
 	})
 end
 

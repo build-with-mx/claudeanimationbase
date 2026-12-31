@@ -63,11 +63,14 @@ def encima(L, dibujo):
     return L
 
 
-def redondo(L):
-    """Un exclusivo, de 64 x 64: el aro va por donde Roblox recorta."""
+def redondo(L, encima=None):
+    """Un exclusivo, de 64 x 64: el aro va por donde Roblox recorta. Lo de `encima` (una mascara) se queda por delante del aro."""
+    antes = L.copy()
     d = np.hypot(pases.X - 31.5, pases.Y - 31.5)
     L[d > 29.6] = (248, 203, 74)
     L[d > 31] = pases.TINTA
+    if encima is not None:
+        L[encima] = antes[encima]
     return L
 
 
@@ -95,3 +98,4 @@ if __name__ == "__main__":
             guardar(encima(fondo(color, 40 + i * 3 + j), icono(dice + jefe)), VECES, salida / f"Equipo_{puesto}_Jefe{jefe}.png")
     guardar(redondo(pases.katana_del_dragon(dibujos)), 8, salida / "Pase_Dragon.png")
     guardar(redondo(pases.poder_del_cosmos(dibujos)), 8, salida / "Pase_Cosmos.png")
+    guardar(redondo(*pases.serpiente_emplumada(dibujos)), 8, salida / "Pase_Serpiente.png")

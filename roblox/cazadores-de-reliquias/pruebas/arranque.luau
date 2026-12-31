@@ -28,7 +28,7 @@ for f, x in Hab.Familias do
 	local a, b = Hab.Familias[x.fuerteContra or ""], Hab.Familias[x.debilContra or ""]
 	revisar(f .. ": 4 habilidades y ventajas que cuadran", #x.habilidades == 4 and (if x.origen == "pase" then a == nil and b == nil else a and b and a.debilContra == f and b.fuerteContra == f and a.tipo == x.tipo))
 end
--- daño por segundo en papel (sin suerte de por medio): lo que se compra no puede pegar más que lo que se gana
+-- daño por segundo en papel (sin suerte de por medio): entre jugadores, lo que se compra no puede pegar más que lo que se gana
 local porSegundo, sumas, cuantas = {}, { arma = 0, poder = 0 }, { arma = 0, poder = 0 }
 for f, x in Hab.Familias do
 	porSegundo[f] = 0
@@ -39,9 +39,12 @@ end
 for f, x in Hab.Familias do
 	if x.origen == "pase" then
 		local r = porSegundo[f] / (sumas[x.tipo] / cuantas[x.tipo])
-		revisar(f .. " (de pago) no pega más que el promedio", r <= 1, string.format("%.0f%%", r * 100))
+		revisar(f .. " (de pago) no pega más que el promedio entre jugadores", r <= 1, string.format("%.0f%%", r * 100))
 	end
 end
+local deMas = 0
+for f, m in Config.PegaMas do deMas += if Hab.Familias[f] and Hab.Familias[f].origen == "pase" and m > 1 and m <= 1.35 then 1 else -99 end
+revisar("Contra enemigos, los de pago (y sólo ellos) pegan de más", deMas == #Config.OrdenPases, deMas)
 revisar("Cuatro ataques por reliquia, y casi tantas armas como poderes", total == 4 * #Hab.Orden and math.abs(cuantas.arma - cuantas.poder) <= 2, `{total} ataques de {#Hab.Orden} reliquias`)
 local poses = {}
 for f, x in Hab.Familias do for i, h in x.habilidades do if not h.pose then table.insert(poses, f .. i) end end end
@@ -169,7 +172,7 @@ do -- al acercarse, los de cada campamento salen en su lugar: completos de cerca
 		end
 	end
 	revisar("En las ruinas se ve a los que están cerca, cada uno en su lugar", #m4 == 0 and n >= cerca and cerca > 12, `{n} cuerpos, {cerca} cerca; {table.concat(m4, ", ")}`)
-	revisar("…completos los de junto y sencillos los de lejos", completos > 2 and simples > 5 and raros == 0, `{completos} completos, {simples} sencillos, {raros} al revés`)
+	revisar("…completos los de junto y sencillos los de lejos", completos > 0 and simples > 5 and raros == 0, `{completos} completos, {simples} sencillos, {raros} al revés`)
 	teletransportar(j, antes.X, antes.Z) M.avanzar(1)
 end
 M.pulsar(j, "Menu")

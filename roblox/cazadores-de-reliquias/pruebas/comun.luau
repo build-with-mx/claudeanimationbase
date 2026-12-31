@@ -447,8 +447,8 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "LoboCristal", "Escarchado", "Alfa" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Cazador", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve", "Armas", "Armas2", "Armas3", "Armas4", "Armas5", "ManosColoso", "Gruta", "Equipo", "Hielo", "Golpe", "Escombros",
-		"PoderAlas", "PoderCadenas", "PoderColoso", "PoderCosmos", "PoderDagas", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderJungla", "PoderLuz", "PoderMar", "PoderMarea", "PoderPunos", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", "PoderTiempo", "PoderTridente", ... } do
+	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Cazador", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve", "Armas", "Armas2", "Armas3", "Armas4", "Armas5", "Armas6", "ManosColoso", "Gruta", "Equipo", "Hielo", "Golpe", "Escombros",
+		"PoderAlas", "PoderCadenas", "PoderColoso", "PoderCosmos", "PoderDagas", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderJungla", "PoderLuz", "PoderMar", "PoderMarea", "PoderPunos", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSerpiente", "PoderSombra", "PoderTiempo", "PoderTridente", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do

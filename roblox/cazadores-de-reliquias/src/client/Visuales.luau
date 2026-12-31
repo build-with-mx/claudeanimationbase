@@ -25,6 +25,7 @@ local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
 local Cadena = require(script.Parent:WaitForChild("Cadena"))
+local Estola = require(script.Parent:WaitForChild("Estola"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cuerpos = require(script.Parent:WaitForChild("Cuerpos"))
@@ -430,7 +431,7 @@ end
 
 local ESTILO: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "golpe", Fuego = "ceniza", Hielo = "hielo", Rayo = "rayo",
-	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos", Dagas = "corte", Marea = "agua", Punos = "golpe", Jungla = "flores", Cadenas = "golpe", Tiempo = "arena", Tridente = "agua",
+	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos", Dagas = "corte", Marea = "agua", Punos = "golpe", Jungla = "flores", Cadenas = "golpe", Tiempo = "arena", Tridente = "agua", Serpiente = "flores",
 }
 local function romper(c: Cuerpo, familia: string, rework: number)
 	local c1, c2 = Habilidades.colores(familia, rework)
@@ -1057,6 +1058,14 @@ local function revisarEquipo(j: Player, personaje: Model)
 	end
 end
 
+-- La serpiente viva en los hombros de quien la tiene por poder, traiga lo que traiga en la mano.
+local function revisarEstola(j: Player, personaje: Model)
+	local poder = Botin.leer(tostring(j:GetAttribute("Poder")))
+	local torso = if poder == "Serpiente" then parteDe(personaje, "UpperTorso", "Torso") else nil
+	local capa = j:GetAttribute("Puesto_espalda")
+	Estola.toma(personaje, torso, Config.despertar(j:GetAttribute("ReworkSerpiente")) >= 2, type(capa) == "string" and capa ~= "")
+end
+
 -- Mientras alguien jala un arma escondida, todos ven su esfuerzo.
 local jalando: { [Model]: boolean } = {}
 local function revisarJalon(j: Player, personaje: Model)
@@ -1367,7 +1376,7 @@ local function vestir(j: Player, personaje: Model)
 		return
 	end
 	local bien = true
-	for _, f in { revisarMano, revisarEquipo, revisarJalon } do
+	for _, f in { revisarMano, revisarEquipo, revisarEstola, revisarJalon } do
 		bien = Firme.hacer(f, j, personaje) and bien
 	end
 	if not bien then
@@ -1398,7 +1407,7 @@ function Visuales.iniciar()
 		end
 	end)
 
-	for _, nombre in { "Armas", "Armas2", "Armas3", "Armas4", "Armas5", "Equipo" } do
+	for _, nombre in { "Armas", "Armas2", "Armas3", "Armas4", "Armas5", "Armas6", "Equipo" } do
 		task.spawn(function()
 			local kit = Paisaje.recibir(nombre)
 			if kit then
@@ -1549,6 +1558,7 @@ function Visuales.iniciar()
 			end
 		end
 		Cadena.paso(dt, ahora, ojo)
+		Estola.paso(dt, ahora, ojo)
 		for personaje, suyo in vestidos do -- la tela de las capas
 			local v = suyo.espalda
 			local capa = v and v.puesto.capa
@@ -1576,6 +1586,7 @@ function Visuales.iniciar()
 			end
 		end
 		Cadena.limpia()
+		Estola.limpia()
 		revisarPiedras()
 	end)
 end

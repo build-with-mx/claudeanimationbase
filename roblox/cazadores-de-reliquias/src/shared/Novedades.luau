@@ -52,6 +52,11 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Tridente", titulo = "Tridente del Abismo", texto = "Arma nueva y escondida: se avienta y regresa a tu mano, y llama a los caballos de espuma. Su pista está en SECRETOS." },
 		{ icono = "Guadana", titulo = "Y la rueda sigue", texto = "Ahora la Guadaña le gana al Tridente y el Tridente a los Puños." },
 	},
+	{ -- la Serpiente Emplumada
+		{ icono = "Serpiente", titulo = "Serpiente Emplumada", texto = "Poder exclusivo: vive en tus hombros, y al atacar crece, muerde y te lleva montado por el aire." },
+		{ icono = "Fuerza", titulo = "Los exclusivos pegan más", texto = "Contra enemigos y jefes, 15% más que el promedio. Entre jugadores siguen igual que los demás." },
+		{ icono = "Exclusivo", titulo = "Pruébatelos antes", texto = "En la Tienda, los exclusivos ya salen puestos en tu personaje para que los veas por todos lados." },
+	},
 }
 
 return Novedades

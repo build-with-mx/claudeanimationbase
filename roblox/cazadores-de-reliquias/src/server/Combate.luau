@@ -396,6 +396,9 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 		ventaja = Habilidades.ventaja(familia, if info and info.tipo == "arma" then b.arma() else b.elemento())
 	end
 	local fuerza, multiplica, parejo = golpe.fuerza, if suya then suya.dano else 1, 1
+	if familia and a and a.jugador then -- (un jefe también pega con «Dragon» o «Cosmos»: ése no)
+		parejo = Config.PegaMas[familia] or 1
+	end
 	if entreJugadores then
 		fuerza = 1 + (fuerza - 1) * Config.PvP.PesoAtributos
 		multiplica = 1 + (multiplica - 1) * Config.PvP.PesoRareza

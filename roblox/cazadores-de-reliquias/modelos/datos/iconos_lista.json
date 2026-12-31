@@ -1306,5 +1306,29 @@
   "nombre": "Tridente4",
   "grupo": "ataque",
   "que": "Estampida del mar: caballo de espuma con crin de ola"
+ },
+ {
+  "celda": 218,
+  "nombre": "Serpiente",
+  "grupo": "familia",
+  "que": "Serpiente Emplumada: la cabeza turquesa con su corona de plumas"
+ },
+ {
+  "celda": 219,
+  "nombre": "Serpiente2",
+  "grupo": "ataque",
+  "que": "Mordida relámpago: la boca abierta que se lanza"
+ },
+ {
+  "celda": 220,
+  "nombre": "Serpiente3",
+  "grupo": "ataque",
+  "que": "Montar el viento: el cuerpo en ola con un cazador encima"
+ },
+ {
+  "celda": 221,
+  "nombre": "Serpiente4",
+  "grupo": "ataque",
+  "que": "Vuelo de la serpiente: baja del cielo en curva, con la boca abierta"
  }
 ]

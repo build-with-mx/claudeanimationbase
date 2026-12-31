@@ -210,12 +210,12 @@ Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por 
 
 Lo pinta `modelos/mapa.py` con los datos del propio juego: si el terreno o un campamento cambian de lugar, se vuelve a correr y se suben sus imágenes.
 
-## Reliquias: 11 armas y 10 poderes, 84 ataques (y 10 armas conjuradas)
+## Reliquias: 11 armas y 11 poderes, 88 ataques (y 11 armas conjuradas)
 
 | | De cofres y jefes | De un jefe | Escondidas | Con pase |
 |---|---|---|---|---|
 | **Armas** | Espada, Lanza, Martillo, Dagas del Escarabajo, Cadenas del Carcelero | | Hoja del Alba, Arco de Ra, Guadaña del Olvido, Puños del Coloso, Tridente del Abismo | Katana del Dragón |
-| **Poderes** | Fuego, Hielo, Marea, Selva, Tiempo (sólo en los infernales) | Guardián, Faraón, Rayo, Eclipse | | Cosmos |
+| **Poderes** | Fuego, Hielo, Marea, Selva, Tiempo (sólo en los infernales) | Guardián, Faraón, Rayo, Eclipse | | Cosmos, Serpiente Emplumada |
 
 ### Cómo se ve cada una
 
@@ -239,7 +239,7 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | 🐞 Dagas | Tornasol | 🐚 Marea | Abismo |
 | 🥊 Puños | Corazón encendido | 🌺 Selva | Primavera |
 | ⛓️ Cadenas | Oro macizo | 🕰️ Tiempo | Medianoche |
-| 🪸 Tridente | Arrecife vivo | | |
+| 🪸 Tridente | Arrecife vivo | 🐍 Serpiente | Guacamaya |
 
 **Con el ataque 4 sale alguien de verdad**, esculpido y del tamaño de un jefe, detrás de donde pegas y de frente a ti: oscurece, aparece hecho de luz, golpe y reventón. La cámara se voltea un poco hacia allá y abre la vista para que quepa entero (se apaga con «Destellos», en Ajustes). Si el aparato va a tropezones salen menos figuras gigantes, y el ataque se dibuja con sus estampas.
 
@@ -261,7 +261,7 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | 🐞 Mil escarabajos | La Reina abre las alas, suelta su enjambre y da el último corte | 🐚 Maremoto | Una ballena de agua salta de la ola |
 | 🥊 Furia del gigante | El coloso del valle sale de la tierra y golpea con los dos puños juntos | 🌺 Flor devoradora | Una flor gigante se abre bajo el rival y se cierra de un mordisco |
 | ⛓️ Bajo llave | El Carcelero, un gigante de hierro con cabeza de candado, deja caer una celda (a un jefe se la avienta) y la cierra | 🕰️ Hora detenida | La Tortuga del Tiempo, con un reloj por caparazón, deja caer las patas cuando sus manecillas llegan a las doce |
-| 🪸 Estampida del mar | Tres caballos de espuma galopan hacia ti y caen con las patas sobre el rival; donde pisan brota un arrecife | | |
+| 🪸 Estampida del mar | Tres caballos de espuma galopan hacia ti y caen con las patas sobre el rival; donde pisan brota un arrecife | 🐍 Vuelo de la serpiente | La Serpiente Emplumada te lleva montado, rodea al rival, se levanta sobre él como cobra y le cae con la boca abierta (con Rework II son dos, una de cada color) |
 
 | Familia | Su figura | En los ataques |
 |---|---|---|
@@ -286,6 +286,7 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | 🕰️ Tiempo | La Tortuga del Tiempo | Agujas de reloj, un reloj de arena que frena a todos, un deslice entre dos segundos y la tortuga que para su reloj. A quien detiene se le ve la carátula a los pies, con sus engranes trabados y la arena quieta en el aire. Remate: el reloj de arena gigante se voltea |
 | 🌑 Eclipse | El sol negro con ojo | Espinas, tentáculos y el eclipse que abre su ojo. Remate: dos manos de sombra |
 | 🌌 Cosmos | La galaxia | Noche estrellada, Saturno y una galaxia que se vuelve agujero negro y luego supernova |
+| 🐍 Serpiente | La serpiente emplumada | Vive en tus hombros mientras es tu poder: respira, te mira, sigue con la vista al enemigo y muerde cuando pegas (`src/client/Estola.luau`, la cuida `pruebas/estola.luau`). Al atacar crece y su cuerpo pasa por donde pasó su cabeza, como un tren por su vía (`src/client/Sierpe.luau`): se lanza a morder, te lleva de pie en su cabeza y, en el último, se levanta como cobra. Remate: una columna de plumas que se enrosca y muerde arriba |
 
 Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%; entre jugadores, la mitad: se nota, pero no decide la pelea): espada > lanza > dagas > martillo > cadenas > espada; alba > guadaña > tridente > puños > arco > alba; fuego > hielo > selva > guardián > rayo > faraón > eclipse > tiempo > marea > fuego. Los de pase no tienen ventajas ni debilidades.
 
@@ -298,7 +299,7 @@ No todas llegan a Infernal. Cada reliquia tiene un **tipo**, y su tipo decide ha
 | 🟡 Legendario | **Maestría** | Todos sus ataques vuelven 13% antes y llegan 12% más lejos | Espada «Filo del Primer Rey», Lanza «Colmillo del Gran Cazador» |
 | 🔴 Mítico | **Coloso** | +20% de área, efectos 50% más largos y +15% de daño a jefes | Martillo «Puño del Titán», Hielo «Invierno sin Fin», Selva «Primavera Eterna», Runas «Corazón del Coloso» |
 | 🟢 Secreto | **Manantial** | Sus habilidades gastan 30% menos energía y vuelven 30% antes | Katana «Garra del Dragón Celeste», Maldición «Ira de las Arenas», Marea «Mar sin Orillas», Cosmos «Corazón de Galaxia» |
-| 🌟 Divino | **Bendición** | Te cura 15% de lo que pegas (cuando mucho, 1% de tu vida por segundo) | Dagas «Enjambre Eterno», Hoja del Alba «Amanecer Eterno», Arco «Ojo de Ra», Rayo «Juicio del Cielo», Tridente «Siete Mares», Tiempo «Instante Eterno» |
+| 🌟 Divino | **Bendición** | Te cura 15% de lo que pegas (cuando mucho, 1% de tu vida por segundo) | Dagas «Enjambre Eterno», Hoja del Alba «Amanecer Eterno», Arco «Ojo de Ra», Rayo «Juicio del Cielo», Tridente «Siete Mares», Tiempo «Instante Eterno», Serpiente «Viento del Quinto Sol» |
 | 🔥 Infernal | **Brasa eterna** | Lo que golpea sigue ardiendo: 15% más de daño en 3 segundos | Fuego «Sol Enterrado», Eclipse «Eclipse Total», Guadaña «Última Cosecha», Puños «Corazón de la Montaña», Cadenas «Cadena Perpetua» |
 
 El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco valen parecido: en una pelea larga contra un jefe, tener tu forma final equivale a pegar entre 11% y 15% más (lo revisa `pruebas/finales.luau`).
@@ -318,7 +319,7 @@ El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco
 | 9 | **Forma final** | +105% | 15% antes | 50 | 27 | 12 000 |
 
 - Los cofres y los jefes nunca sueltan una reliquia por encima de su tope, ni una forma final: esa sólo se forja.
-- Los exclusivos suben solos, junto con la mejor arma (o poder) que tengas ganada jugando. Su forma final se paga aparte y cuesta lo mismo que el camino entero de las demás.
+- Los exclusivos suben solos, junto con la mejor arma (o poder) que tengas ganada jugando. Contra enemigos y jefes pegan 15% más que el promedio de las que se ganan jugando (`Config.PegaMas`; lo decidió el dueño); entre jugadores, igual que las demás. Su forma final se paga aparte y cuesta lo mismo que el camino entero de las demás.
 - Los números están en `Config.Reliquia.Evolucion`, `Botin.Rarezas` y `Botin.Tipos`; el tope y el nombre final de cada una, en `Habilidades`.
 
 **Qué tan seguido sale una.** Los cofres del mapa no siempre traen reliquia. Cada cofre seguido sin ella sube 1% la probabilidad del siguiente (es una sola cuenta para todos los cofres) y regresa a cero cuando sale una:
@@ -442,7 +443,7 @@ Dicen siempre algo que **ya puedes hacer con tu nivel** (lo decide `src/shared/R
 
 ### Los poderes no se cambian como si nada
 
-El poder queda unido a ti. Para cambiarlo hay que ir al **altar del refugio**, pagar 150 monedas y después esperar 10 minutos. Cada poder conserva su nivel. El poder exclusivo (Cosmos) se une gratis la primera vez.
+El poder queda unido a ti. Para cambiarlo hay que ir al **altar del refugio**, pagar 150 monedas y después esperar 10 minutos. Cada poder conserva su nivel. Los poderes exclusivos (Cosmos y Serpiente) se unen gratis la primera vez.
 
 ## Armas escondidas
 
@@ -654,7 +655,7 @@ Nada de esto hace falta para avanzar ni da ventaja sobre otra persona. Está en 
 | **Monedas**: 1,500, 5,000 o 12,000 | 49, 149 y 299 Robux | Para la forja, el altar y los objetos. Se cuentan aparte de las ganadas jugando: se gastan primero, no pagan cofres al azar y no se pierden en la zona roja. No compran el camino de nadie: las mejoras piden además nivel de la reliquia (sólo usándola) y esencias (sólo de jefes) |
 | **Equipo de un jefe**: 27 piezas | 39 (Guardián, Alba, Faraón), 59 (Autómata, Guerra, Fénix) y 79 (Leviatán, Dragón, Dios) | Sólo de los jefes que ya venciste y sólo lo que te falte. Son las mismas piezas que él suelta, y todas las de un mismo lugar dan lo mismo |
 | **Reiniciar atributos** | 75 Robux, o 100 monedas por cada nivel que tengas (nivel 10: 1,000; nivel 50: 5,000) | Te devuelve todos tus puntos para repartirlos otra vez. De las dos formas da lo mismo. Si pagas con Robux y ya saliste del refugio, o estás peleando, no se hace en ese momento: te espera en la Tienda hasta que lo uses |
-| **Exclusivos**: Katana del Dragón y Reliquia del Cosmos | 299 Robux cada uno | Son pases: se pagan una vez y son para siempre. Van en la categoría de tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y piden los mismos niveles que las demás |
+| **Exclusivos**: Katana del Dragón, Reliquia del Cosmos y Serpiente Emplumada | 299 Robux los dos primeros y 399 la Serpiente (los precios los puso el dueño) | Te los pruebas en tu propio personaje antes de comprarlos. Son pases: se pagan una vez y son para siempre. Van en la categoría de tu mejor arma (o poder) ganada jugando, empiezan en nivel 1 y piden los mismos niveles que las demás. Contra enemigos y jefes pegan 15% más que el promedio; en la zona roja, igual que las demás: ahí nadie gana por haber pagado |
 
 **Nunca se vende**: cofres, runas, esencias, niveles, armas escondidas ni las armas y poderes de los jefes. Los cofres al azar sólo se pagan con monedas ganadas jugando: así nada que salga al azar cuesta Robux.
 
@@ -755,6 +756,7 @@ Si una actualización cambia alguna respuesta (por ejemplo, vender algo que dé 
 | `src/client/Titere.luau`, `Actores.luau`, `Biblioteca.luau` | Cómo se mueven los enemigos chicos: capturas de movimiento libres (CC0, de Quaternius) y sus coreografías |
 | `src/client/Fieras.luau`, `Huesos.luau` | Los que andan en cuatro patas: reposo, trote, galope, sus tres mordidas, el aullido y la embestida, escritos a mano; `Huesos` dobla una pata para que llegue a donde pisa |
 | `src/client/Marioneta.luau`, `src/client/Jefes/` | Cómo se mueven los jefes de pixel art |
+| `src/client/Estola.luau`, `Sierpe.luau` | La Serpiente Emplumada: la que vive en los hombros y la que crece para atacar |
 | `src/client/Poderes/`, `Ataques.luau` | Cómo se ve cada ataque: un archivo por arma o poder, y quién los llama |
 | `src/client/Vfx.luau` | Caja de herramientas de los efectos: formas esculpidas que brotan, vuelan y se rompen, estampas de pie o tendidas, cintas de luz, sellos, partículas |
 | `src/client/Espiritu.luau` | Los jefes y las armas gigantes que salen con el ataque 4: usan los modelos y movimientos de los jefes de verdad. Al terminar, los jefes se deshacen en pedazos de luz y las armas se rompen en cubos. Máximo tres a la vez en tu pantalla; si su modelo no ha llegado, el ataque se dibuja con estampas |
