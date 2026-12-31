@@ -156,12 +156,12 @@ return function(otro: boolean, mezcla: boolean)
 			local der = derecha(d.dir)
 			local golpe = 0.95
 			local alto = 33 + d.rework * 1.5
-			local foro = Vfx.foro(d, s, alto, 14) -- el centro de la siega
+			local foro = Vfx.foro(d, s, alto, { detras = 14 }) -- el centro de la siega
 			local centro, fondo = foro.pie, foro.dir
 			alto *= foro.k
 			local k = alto / 24
 			local largo = (34 + d.rework) * foro.k
-			local lado = if azar:NextNumber() < 0.5 then 1 else -1
+			local lado = if Vfx.conJefe(s) or azar:NextNumber() < 0.5 then 1 else -1 -- a un jefe, del lado en que su cuerpo queda por fuera: él lo taparía
 			local doble = d.rework >= 2
 			local dura = if doble then 2.3 else 2.0
 			local costado = V(-fondo.Z, 0, fondo.X)

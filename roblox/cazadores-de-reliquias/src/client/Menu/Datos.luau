@@ -84,7 +84,7 @@ function Datos.deDonde(familia: string): string
 			return `Sólo lo suelta: {Config.Enemigos[tipo].nombre}`
 		end
 	end
-	return if origen == "pase" then "Exclusivo: está en la Tienda" elseif origen == "escondida" then "Arma escondida: mira Mapa → Secretos" else "Sale en cofres y jefes"
+	return if origen == "pase" then "Exclusivo: está en la Tienda" elseif origen == "escondida" then "Arma escondida: mira Mapa → Secretos" elseif origen == "infernal" then "Sólo sale en cofres infernales" else "Sale en cofres y jefes"
 end
 
 -- ¿Estoy junto al altar del refugio?

@@ -139,7 +139,7 @@ return function(otro: boolean, mezcla: boolean)
 			local s = Vfx.suelo(c0)
 			local alto = 34 + d.rework * 1.5
 			local lado = if azar:NextNumber() < 0.5 then 1 else -1
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 29), alto, 10) -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 29), alto, { detras = 10, ancho = 9 }) -- sobre la línea, de frente a quien la llamó: una espada con alas, de pie
 			local sitio, fondo = foro.pie, foro.dir
 			alto *= foro.k
 			local mira = (-fondo - V(-fondo.Z, 0, fondo.X) * lado * 0.17).Unit

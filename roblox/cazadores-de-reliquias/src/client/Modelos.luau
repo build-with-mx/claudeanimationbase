@@ -70,7 +70,7 @@ function Modelos.alistar(kit: Model)
 	Modelos.version += 1
 end
 
-type Pegada = { p: BasePart, w: Weld, base: CFrame }
+export type Pegada = { p: BasePart, w: Weld, base: CFrame }
 -- Pega a `base` la pieza `nombre` con su origen en `origen`, agrandada `k` veces (un número, o cuánto en cada lado). Devuelve la que
 -- lleva la textura y todas sus partes (`base`: dónde va cada una respecto al origen). nil si esa pieza no ha llegado.
 local function esculpida(m: Model, base: BasePart, origen: CFrame, nombre: string, veces: number | Vector3, familia: Color3?, rareza: Color3?): (BasePart?, { Pegada })
@@ -222,7 +222,47 @@ local ARMAS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 		end
 		return (pon(V(0.14, 0.4, 0.7), P(0, -0.3, -3.1) * gira(-18), c1))
 	end,
+	-- Uno de los dos: puño de granito azul con su corazón de ámbar en el dorso. Los nudillos van hacia -Z.
+	Punos = function(pon, _, c2, brillo, despierta)
+		local granito, claro, bronce = rgb(36, 54, 96), rgb(76, 114, 180), rgb(162, 116, 58)
+		pon(V(2.2, 2, 1.7), P(0, 0, 0.1), granito, PIEDRA)
+		for i = 0, 3 do -- los nudillos
+			pon(V(0.52, 1.6, 0.8), P(-0.81 + i * 0.54, -0.12, -1), if i % 2 == 0 then claro else granito, PIEDRA)
+		end
+		pon(V(2.1, 0.18, 0.7), P(0, 0.76, -0.95), rgb(234, 246, 255)) -- escarcha
+		pon(V(1.9, 1.7, 0.9), P(0, 0, 1.35), rgb(106, 74, 44), METAL)
+		pon(V(2.06, 1.86, 0.24), P(0, 0, 1.62), bronce, METAL)
+		if despierta >= 1 then -- cristales de ámbar en el dorso
+			for _, x in { -0.62, 0.62 } do
+				pon(V(0.34, 0.95, 0.34), P(x, 1.25, 0.2) * gira(-22, 0, -x * 34), c2)
+			end
+		end
+		return (pon(V(0.8, 0.3, 0.8), P(0, 1.02, 0.1), brillo))
+	end,
 	-- Espada larga blanca: la guarda es un sol que amanece.
+	Tridente = function(pon, c1, c2, brillo, despierta)
+		local nacar, sombra = rgb(214, 228, 248), rgb(132, 150, 190)
+		pon(V(0.3, 0.3, 6), P(0, 0, -0.2), sombra, METAL)
+		for _, z in { -0.9, 0.9 } do -- la cinta junto a la mano
+			pon(V(0.36, 0.36, 0.24), P(0, 0, z), c2)
+		end
+		pon(V(0.5, 0.52, 0.5), P(0, 0, 2.8) * FILO, nacar, METAL)
+		pon(V(0.44, 1.3, 0.5), P(0, 0, -2.85), sombra, METAL) -- la concha, en dos escalones
+		pon(V(0.52, 2.36, 0.62), P(0, 0, -3.4), nacar, METAL)
+		pon(V(0.62, 0.44, 0.44), P(0, 0, -3.36) * FILO, brillo)
+		for i = -1, 1 do -- las tres puntas, parejas
+			local largo = if i == 0 then 1.7 else 1.4
+			pon(V(0.24, 0.5, largo), P(0, i * 0.92, -3.7 - largo / 2), nacar, METAL)
+			pon(V(0.3, 0.12, largo * 0.8), P(0, i * 0.92, -3.7 - largo / 2), c1)
+		end
+		if despierta >= 1 then -- el coral que le creció
+			for _, y in { -1, 1 } do
+				pon(V(0.36, 0.34, 1), P(0, y * 1.3, -3.5) * gira(y * -24), c1)
+				pon(V(0.32, 0.3, 0.6), P(0, y * 0.78, -2.6) * gira(y * 40), c2)
+			end
+		end
+		return (pon(V(0.2, 0.36, 0.36), P(0, 0, -5.4) * FILO, c1))
+	end,
 	Alba = function(pon, c1, c2, brillo, despierta)
 		local dorado = rgb(236, 184, 82)
 		pon(V(0.27, 0.34, 1.5), P(0, 0, 0.05), rgb(238, 230, 214), CUERO)
@@ -390,6 +430,25 @@ local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 		pon(V(0.4, 0.32, 2.4), P(0, 0, -5.46), c2)
 		return (pon(V(0.24, 0.66, 0.66), P(0, 0, -6.6) * FILO, c1))
 	end,
+	-- Una hoja de plátano hecha espada, con una flor por guarda.
+	Jungla = function(pon, c1, c2, brillo, despierta)
+		local honda = c1:Lerp(NEGRO, 0.45)
+		pon(V(0.32, 0.36, 1.5), P(0, 0, 0.15), rgb(104, 122, 60), MADERA)
+		for i = 0, 4 do -- los pétalos
+			pon(V(0.3, 0.62, 0.62), P(0, 0, -0.8) * gira(i * 72) * P(0, 0.44, 0), c2, LISO)
+		end
+		pon(V(0.46, 0.46, 0.46), P(0, 0, -0.8) * FILO, brillo)
+		for i, x in { { -1.75, 1.05 }, { -2.7, 1.5 }, { -3.7, 1.45 }, { -4.65, 1.05 } } do
+			pon(V(0.12 + i % 2 * 0.03, x[2], 1.06), P(0, 0, x[1]) * gira(i * 3 - 7), if i % 2 == 0 then honda else c1:Lerp(NEGRO, 0.2), PASTO)
+		end
+		pon(V(0.2, 0.14, 4.6), P(0, 0.05, -3.2), c1) -- el nervio
+		if despierta >= 1 then -- florecitas en el lomo
+			for i = 0, 2 do
+				pon(V(0.34, 0.42, 0.42), P(0, 0.72 - i * 0.08, -2.2 - i * 1.1) * FILO, c2)
+			end
+		end
+		return (pon(V(0.16, 0.5, 0.9), P(0, -0.06, -5.5) * gira(-8), c1))
+	end,
 	-- Hoja de agua que se levanta como una ola, con una concha por guarda.
 	Marea = function(pon, c1, c2, brillo, despierta)
 		local nacar, coral = rgb(238, 214, 220), rgb(236, 120, 128)
@@ -409,6 +468,25 @@ local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 			end
 		end
 		return (pon(V(0.16, 0.44, 0.8), P(0, -0.34, -5) * gira(-30), c2))
+	end,
+	-- La manecilla de un reloj enorme, hecha espada: dos guías, un rombo ancho y la punta de lanza.
+	Tiempo = function(pon, c1, c2, brillo, despierta)
+		local rosa, noche = rgb(206, 138, 118), rgb(52, 48, 112)
+		pon(V(0.32, 0.36, 1.3), P(0, 0, 0.15), noche, CUERO)
+		pon(V(0.4, 0.5, 0.5), P(0, 0, 0.95) * FILO, rgb(238, 226, 214), METAL)
+		pon(V(0.42, 0.62, 0.62), P(0, 0, -0.75) * FILO, rosa, METAL)
+		pon(V(0.46, 0.34, 0.34), P(0, 0, -0.75) * FILO, brillo)
+		for _, y in { -0.26, 0.26 } do -- las guías que la abrazan
+			pon(V(0.26, 0.18, 1.5), P(0, y, -1.75), rosa, METAL)
+		end
+		pon(V(0.14, 0.2, 4.4), P(0, 0, -3.3), c1)
+		pon(V(0.24, 1.02, 1.02), P(0, 0, -3.9) * FILO, rosa, METAL)
+		pon(V(0.2, 0.5, 1.3), P(0, 0, -4.7), rosa, METAL)
+		if despierta >= 1 then -- la manecilla corta asoma por el lomo, con su hora
+			pon(V(0.12, 0.24, 1.5), P(0, 0.62, -2.5) * gira(24), c2)
+			pon(V(0.18, 0.4, 0.4), P(0, 0.98, -3.2) * FILO, brillo)
+		end
+		return (pon(V(0.18, 0.42, 0.42), P(0, 0, -5.4) * FILO, c1))
 	end,
 	-- Un relámpago tieso: zigzag hacia adelante y hacia atrás de la empuñadura.
 	Rayo = function(pon, c1, c2, brillo, despierta)
@@ -542,12 +620,26 @@ local PODERES: { [string]: (Pon, Color3, Color3, number) -> Part } = {
 		end
 		return (pon(V(0.7, 0.7, 0.7) * t, gira(45, 0, 35), c2, VIDRIO))
 	end,
+	Jungla = function(pon, c1, c2, t) -- una semilla partida de la que asoma una flor
+		pon(V(1, 0.8, 1) * t, P(0, -0.24 * t, 0), rgb(116, 78, 46), MADERA, BOLA)
+		pon(V(0.24, 0.6, 0.24) * t, P(0, 0.32 * t, 0), c1)
+		pon(V(0.7, 0.16, 0.7) * t, P(0, 0.62 * t, 0), c2, LISO)
+		return (pon(V(0.5, 0.3, 0.5) * t, P(0, 0.72 * t, 0) * gira(0, 45), c2))
+	end,
 	Marea = function(pon, c1, c2, t) -- un caracol de mar que gotea luz
 		for i = 0, 3 do
 			pon(V(0.95 - i * 0.2, 0.3, 0.95 - i * 0.2) * t, P(0.06 * i, 0.24 * i * t, 0.05 * i) * gira(0, i * 28), if i % 2 == 0 then rgb(244, 224, 226) else rgb(232, 150, 158), LISO)
 		end
 		pon(V(0.44, 0.3, 0.3) * t, P(0, 0, -0.5 * t), c2)
 		return (pon(V(0.8, 0.5, 0.9) * t, P(0, -0.16 * t, -0.1), c1))
+	end,
+	Tiempo = function(pon, c1, c2, t) -- un reloj de arena
+		for _, y in { -1, 1 } do
+			pon(V(1.1, 0.2, 0.94) * t, P(0, y * 0.72 * t, 0), rgb(238, 226, 214), METAL)
+			pon(V(0.72, 0.34, 0.7) * t, P(0, y * 0.45 * t, 0), if y < 0 then c1 else c2:Lerp(BLANCO, 0.5), if y < 0 then NEON else VIDRIO)
+			pon(V(0.14, 1.3, 0.14) * t, P(y * 0.46 * t, 0, 0), rgb(52, 48, 112), METAL)
+		end
+		return (pon(V(0.3, 0.62, 0.3) * t, P(0, 0, 0), c1))
 	end,
 	Rayo = function(pon, c1, c2, t)
 		local p = pon(V(0.8, 0.8, 0.8) * t, P(0, 0, 0), BLANCO, NEON, BOLA)
@@ -616,23 +708,106 @@ local AURAS: { [number]: string } = { [4] = "FxEstrellitas", [5] = "FxCuadritos"
 
 local AGARRE = P(0, -0.15, 0)
 -- Las que van de a dos, una en cada mano: cada una girada sobre su propio eje, de plano a quien la trae y con los filos hacia adentro, como
--- las pinzas de un escarabajo. Donde no hay otra mano (el menú, un cofre) se cruzan.
-type Par = { mano: CFrame, otra: CFrame, cruza: CFrame, cruzaOtra: CFrame }
+-- las pinzas de un escarabajo; los puños se calzan a lo largo del brazo. Donde no hay otra mano (el menú, un cofre) van juntas en la misma
+-- base. `izquierda`: la pieza de esa mano, si no es igual a la otra.
+type Par = { mano: CFrame, otra: CFrame, cruza: CFrame, cruzaOtra: CFrame, izquierda: string? }
 local PARES: { [string]: Par } = {
 	Dagas = { mano = gira(0, 0, -90), otra = gira(0, 0, 90), cruza = P(0.3, -1.3, 1.1) * gira(34), cruzaOtra = P(-0.3, 1.3, 1.1) * gira(-34) * gira(0, 0, 180) },
+	Punos = {
+		mano = gira(-90), otra = gira(-90), izquierda = "PunosIzq",
+		cruza = P(0, -1.3, 0.2) * gira(8) * gira(0, 0, -90), cruzaOtra = P(0, 1.3, -0.2) * gira(-8) * gira(0, 0, -90),
+	},
 }
+
+-- Las Cadenas del Carcelero: del aro del mango salen los eslabones, uno parado y uno acostado, y al final el candado. Aquí quedan colgando
+-- quietos, que es como salen en el menú y en un cofre; en la mano de alguien los mueve Cadena, pieza por pieza.
+export type Sarta = { aro: CFrame, k: number, eslabones: { { Pegada } }, candado: { Pegada } }
+Modelos.PASO_ESLABON = 0.56 -- cuánto avanza cada uno
+local ARO = P(0, 0, -1.34) -- el centro del aro, visto desde la mano
+local CUELGA = { 6, 30, 58, 82, 96, 98 } -- cuánto baja cada eslabón: el primero sale de frente
+local function sarta(m: Model, base: BasePart, origen: CFrame, k: number, c1: Color3, c2: Color3, brillo: Color3, despierta: number): (BasePart, Sarta)
+	local hierro, claro = rgb(58, 60, 78), rgb(150, 156, 182)
+	local suyo = "" -- cuando despierta, toda la cadena se vuelve de oro macizo
+	if despierta >= 1 then
+		hierro, claro, suyo = rgb(214, 140, 34), rgb(255, 222, 128), "Oro"
+	end
+	local function pieza(nombre: string, lugar: CFrame, bloques: (Pon) -> Part): (BasePart, { Pegada })
+		local p, partes = esculpida(m, base, lugar, nombre, k, c1, brillo)
+		if p then
+			return p, partes
+		end
+		local _, suelta = taller(base, "EnMano", lugar, k, m)
+		return bloques(function(tam, cf, color, material, forma)
+			local q, w = suelta(tam, cf, color, material, forma)
+			table.insert(partes, { p = q, w = w, base = CFrame.new(cf.Position * k) * cf.Rotation })
+			return q, w
+		end), partes
+	end
+	pieza("CadenasMango" .. suyo, origen, function(pon)
+		pon(V(0.34, 0.36, 1.6), P(0, 0, 0.05), cuero, CUERO)
+		pon(V(0.44, 0.44, 0.26), P(0, 0, 0.94), oro, METAL)
+		pon(V(0.24, 0.84, 0.18), P(0, 0, -0.98), claro, METAL)
+		for _, y in { -0.31, 0.31 } do
+			pon(V(0.2, 0.16, 0.7), P(0, y, -1.34), hierro, METAL)
+		end
+		return (pon(V(0.24, 0.84, 0.18), P(0, 0, -1.7), claro, METAL))
+	end)
+	local eslabones: { { Pegada } } = {}
+	local punto = (origen * CFrame.new(ARO.Position * k)).Position
+	for i, baja in CUELGA do
+		local rumbo = origen.Rotation * gira(-baja)
+		local largo = rumbo.LookVector * Modelos.PASO_ESLABON * k
+		local _, partes = pieza("CadenasEslabon" .. suyo, (rumbo + punto + largo / 2) * (if i % 2 == 1 then gira(0, 0, 90) else CFrame.identity), function(pon)
+			pon(V(0.5, 0.2, 0.18), P(0, 0, 0.3), hierro, METAL)
+			for _, x in { -0.18, 0.18 } do
+				pon(V(0.16, 0.18, 0.5), P(x, 0, 0), claro, METAL)
+			end
+			return (pon(V(0.48, 0.22, 0.18), P(0, 0, -0.3), hierro, METAL))
+		end)
+		eslabones[i] = partes
+		punto += largo
+	end
+	local cuelga = origen.Rotation * gira(-90) + punto
+	local cuerpo, candado = pieza("CadenasCandado" .. suyo, cuelga, function(pon)
+		for _, x in { -0.4, 0.4 } do
+			pon(V(0.2, 0.24, 0.7), P(x, 0, -0.28), claro, METAL)
+		end
+		pon(V(1, 0.26, 0.2), P(0, 0, 0.02), claro, METAL)
+		pon(V(1.6, 0.5, 1.3), P(0, 0, -1.25), oro, METAL)
+		pon(V(0.3, 0.72, 0.3), P(0, 0, -1.1), c1)
+		pon(V(0.16, 0.7, 0.5), P(0, 0, -1.4), c1)
+		return (pon(V(1.44, 0.64, 1.14), P(0, 0, -1.25), rgb(40, 40, 56), METAL))
+	end)
+	if despierta >= 1 then -- las cuatro puntas y la llave de luz que se le queda metida
+		local _, suyas = pieza("CadenasDespierta", cuelga, function(pon)
+			for i = -1.5, 1.5 do
+				pon(V(0.2, 0.26, 0.34), P(i * 0.4, 0, -2.04), oro, METAL)
+			end
+			pon(V(0.46, 2.3, 0.2), P(0, 0, -1.06), brillo)
+			return (pon(V(0.2, 2.5, 0.46), P(0, 0, -1.06), c2))
+		end)
+		table.move(suyas, 1, #suyas, #candado + 1, candado)
+	end
+	return cuerpo, { aro = origen * CFrame.new(ARO.Position * k), k = k, eslabones = eslabones, candado = candado }
+end
 
 -- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada). Un poder forma su arma ahí y flota sobre `palma`; ahí mismo va
 -- la segunda de las que son dos.
-function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite })
+function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite }, Sarta?)
 	local f = Habilidades.Familias[familia]
 	local r = Botin.de(familia, rareza)
 	local c1, c2 = Habilidades.colores(familia, despierta)
 	local brillo = if rareza >= 2 then r.color else c2
 	local m = taller(base, "EnMano", origen, 1)
 	local crece = 1 + math.max(0, despierta - 1) * 0.08
-	local function una(de: BasePart, lugar: CFrame): BasePart
-		local hecha = esculpida(m, de, lugar, familia, crece, c1, brillo)
+	local cadena: Sarta? = nil
+	local function una(de: BasePart, lugar: CFrame, pieza: string?): BasePart
+		if familia == "Cadenas" then
+			local candado, suya = sarta(m, de, lugar, crece, c1, c2, brillo, despierta)
+			cadena = suya
+			return candado
+		end
+		local hecha = esculpida(m, de, lugar, pieza or familia, crece, c1, brillo)
 		if hecha and despierta >= 1 then -- alas, púas y runas que le salen al despertar
 			esculpida(m, de, lugar, familia .. "Despierta", crece, c1, brillo)
 		end
@@ -644,7 +819,7 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 	end
 	local par = PARES[familia]
 	local punta = una(base, if par then origen * (if palma then par.mano else par.cruza) else origen)
-	local otra = if not par then nil elseif palma then una(palma, AGARRE * par.otra) else una(base, origen * par.cruzaOtra)
+	local otra = if not par then nil elseif palma then una(palma, AGARRE * par.otra, par.izquierda) else una(base, origen * par.cruzaOtra, par.izquierda)
 	local satelites = if f.tipo == "poder" and palma then orbe(m, palma, familia, brillo, despierta) else {}
 	if f.tipo == "poder" then -- es energía: siempre suelta algo
 		local llama = familia == "Fuego" or familia == "Maldicion"
@@ -665,7 +840,7 @@ function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rarez
 	if rareza >= 4 or despierta >= 1 then
 		luzEnPunta(punta, if despierta >= 1 then c1 else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)
 	end
-	return m, satelites
+	return m, satelites, cadena
 end
 
 -- Agranda (o achica) un modelo soldado a su base hasta que su lado más largo mida `largo`. Devuelve su centro, visto desde ella: para que
@@ -700,12 +875,12 @@ end
 
 -- Lo que se lleva en la mano derecha: "Espada|3" (reliquia) o "PocionVida" (objeto). `palma` = la izquierda, donde flota un poder o va la
 -- segunda daga.
-function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma: BasePart?): (Model?, { Satelite })
+function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma: BasePart?): (Model?, { Satelite }, Sarta?)
 	local objeto = Config.Objetos[clave]
 	if objeto then
 		local m, pon = taller(mano, "EnMano", AGARRE, 1)
 		if esculpida(m, mano, AGARRE, clave, 1, objeto.color, objeto.color) then
-			return m, {}
+			return m, {}, nil
 		elseif string.sub(clave, 1, 6) == "Pocion" then
 			pon(V(1.1, 1.1, 1.1), P(0, 0, -0.7), objeto.color, VIDRIO, BOLA)
 			pon(V(0.42, 0.42, 0.6), P(0, 0, -1.4), rgb(210, 230, 235), VIDRIO)
@@ -714,13 +889,79 @@ function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma:
 			pon(V(1.1, 1.1, 0.3), P(0, 0, -0.8) * ROMBO, rgb(90, 86, 84), PIEDRA)
 			pon(V(0.6, 0.6, 0.42), P(0, 0, -0.8) * ROMBO, objeto.color)
 		end
-		return m, {}
+		return m, {}, nil
 	end
 	local familia, rareza = Botin.leer(clave)
 	if familia and Habilidades.Familias[familia] then
 		return Modelos.reliquia(mano, AGARRE, familia, rareza, despierta, palma)
 	end
-	return nil, {}
+	return nil, {}, nil
+end
+
+-- Lo que lleva en la mano sale volando: se le quita de la mano y se devuelve una copia suelta, idéntica, para llevarla por el aire. `lleva` la
+-- pone donde se le diga (su origen es el puño; pega hacia -Z). Al `acaba` vuelve a su mano; y si nadie lo llama, vuelve sola. A quien cayó
+-- mientras volaba ya no le vuelve: su cuerpo se está deshaciendo.
+export type Suelta = { lleva: (cf: CFrame, k: number?) -> (), acaba: () -> () }
+function Modelos.suelta(personaje: Model?, dura: number): Suelta?
+	local m = if personaje then personaje:FindFirstChild("EnMano") else nil
+	if not personaje or not m then
+		return nil
+	end
+	local h = personaje:FindFirstChildOfClass("Humanoid")
+	local copias: { { p: BasePart, base: CFrame, tam: Vector3 } } = {}
+	local suyas: { [BasePart]: number } = {}
+	local prendidos: { any } = {} -- lo que suelta y lo que alumbra: también se va con ella
+	for _, p in m:GetChildren() do
+		local w = if p:IsA("BasePart") then p:FindFirstChildOfClass("Weld") else nil
+		if p:IsA("BasePart") and w and p.Transparency < 1 then
+			local q = p:Clone()
+			local soldada = q:FindFirstChildOfClass("Weld")
+			if soldada then
+				soldada:Destroy()
+			end
+			q.Anchored, q.LocalTransparencyModifier = true, 0
+			q.Parent = Dibujo.carpeta
+			table.insert(copias, { p = q, base = AGARRE:Inverse() * w.C0 * w.C1:Inverse(), tam = p.Size })
+			suyas[p] = p.Transparency
+			p.Transparency = 1
+			for _, x in p:GetDescendants() do
+				if (x:IsA("ParticleEmitter") or x:IsA("Light")) and x.Enabled then
+					x.Enabled = false
+					table.insert(prendidos, x)
+				end
+			end
+		end
+	end
+	local listo = false
+	local function acaba()
+		if listo then
+			return
+		end
+		listo = true
+		for _, x in copias do
+			x.p:Destroy()
+		end
+		if h and h.Health <= 0 then
+			return
+		end
+		for p, era in suyas do
+			p.Transparency = era
+		end
+		for _, x in prendidos do
+			x.Enabled = true
+		end
+	end
+	task.delay(dura, acaba)
+	return {
+		lleva = function(cf: CFrame, k: number?)
+			local kk = k or 1
+			for _, x in copias do
+				x.p.Size = x.tam * kk
+				x.p.CFrame = cf * CFrame.new(x.base.Position * kk) * x.base.Rotation
+			end
+		end,
+		acaba = acaba,
+	}
 end
 
 -- ===== Equipo de jefes =====

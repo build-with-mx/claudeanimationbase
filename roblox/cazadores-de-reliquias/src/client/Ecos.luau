@@ -40,6 +40,8 @@ local VOCES: { [string]: { que: string, tono: number, fuerza: number } } = {
 	Runas = { que = "magia", tono = 0.8, fuerza = 0.7 }, Maldicion = { que = "cadenas", tono = 0.8, fuerza = 0.7 },
 	Sombra = { que = "alreves", tono = 0.9, fuerza = 0.8 }, Cosmos = { que = "cielo", tono = 0.75, fuerza = 0.8 },
 	Dagas = { que = "encanto", tono = 1.5, fuerza = 0.7 }, Marea = { que = "ballena", tono = 1.3, fuerza = 0.5 },
+	Tridente = { que = "oleaje", tono = 1.3, fuerza = 0.7 }, Punos = { que = "hondo", tono = 0.7, fuerza = 0.8 }, Jungla = { que = "carillon", tono = 1.4, fuerza = 0.6 },
+	Cadenas = { que = "cadenas", tono = 0.6, fuerza = 0.9 }, Tiempo = { que = "campanada", tono = 1.5, fuerza = 0.5 },
 }
 
 local function alLado(dir: Vector3): Vector3

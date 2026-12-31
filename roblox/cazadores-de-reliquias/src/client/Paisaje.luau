@@ -111,7 +111,7 @@ local piezas: { [string]: { Parte } } = {}
 local mide: { [string]: Vector3 } = {} -- ancho, alto y fondo de cada una
 local frente: { [string]: number } = {} -- hasta dónde sale su cara (-Z)
 local sinBano: { [string]: boolean } = {} -- las que ya traen los colores de su tierra (ver `tierraDe`)
-local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true, Alborada = true, Glaciar = true, Nieve = true } -- los juegos hechos para un solo lugar
+local PINTADOS: { [string]: boolean } = { Roja = true, Gigantes = true, Tumba = true, Fortaleza = true, Templo = true, Suelos = true, Alborada = true, Glaciar = true, Nieve = true, ManosColoso = true, Gruta = true } -- los juegos hechos para un solo lugar
 local azar = Random.new(77)
 -- Aquí cada pieza se busca por su nombre. La Tumba y la Fundición hicieron, cada una, sus «montones»: con el mismo nombre salían los dos
 -- encimados, el oro del Faraón sobre la chatarra del Autómata. `repetidas`: los nombres que traen dos juegos distintos (debe estar vacía).
@@ -1505,7 +1505,7 @@ function Paisaje.iniciar()
 			end
 		end)
 		local sitios = table.clone(guias)
-		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve" } do
+		for _, nombre in { "Riscos", "Ruinas", "Aldea", "Campamento", "Plantas", "Selva", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Templo", "Suelos", "Alborada", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve", "ManosColoso", "Gruta" } do
 			task.spawn(function()
 				local kit = Paisaje.recibir(nombre)
 				if not kit then

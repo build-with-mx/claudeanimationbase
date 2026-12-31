@@ -74,7 +74,7 @@ local function combo(f)
 end
 local ojo = j.d.camara
 local peorTiron, donde, peorMano, cual, suma, sumaPura = 0, "", 0, "", 0, 0
-for _, f in { "Espada", "Lanza", "Martillo", "Arco", "Guadana", "Dragon", "Dagas", "Fuego", "Marea", "Rayo", "Runas" } do
+for _, f in { "Espada", "Lanza", "Martillo", "Arco", "Guadana", "Dragon", "Dagas", "Punos", "Tridente", "Cadenas", "Fuego", "Marea", "Jungla", "Tiempo", "Rayo", "Runas" } do
 	darReliquia(j, f, 3, 30, 0)
 	local pura, conResorte
 	for vez = 1, 2 do

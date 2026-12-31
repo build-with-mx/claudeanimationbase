@@ -240,7 +240,9 @@ return function(otro: boolean, mezcla: boolean)
 			local costado = V(-d.dir.Z, 0, d.dir.X)
 			local largo = d.alcance
 			local cae = 0.85 -- cuando pega
-			local blanco = Vfx.suelo(s + d.dir * largo * 0.62)
+			-- le cae al primero que se le atraviese; si no hay nadie, a medio carril
+			local toca = Vfx.primero(d, d.radio)
+			local blanco = Vfx.suelo(s + d.dir * (if toca then math.clamp((toca - s):Dot(d.dir), 6, largo) else largo * 0.62))
 			Cine.oscurecer(blanco, NOCHE, 2.4, d.ajena)
 			E.aura(d, 11, 0.8)
 			E.sello(s, 2, 9, 1.2, 2)
@@ -281,11 +283,16 @@ return function(otro: boolean, mezcla: boolean)
 			end
 			E.pasillo(d.pos + d.dir * 3, blanco, 0.6, 12 + d.rework * 2, 1.7)
 			-- la ballena
-			local foro = Vfx.foro(d, blanco, 24)
+			local foro = Vfx.foro(d, blanco, 24, { ancho = 10 })
 			local k = (3 + d.rework * 0.2) * foro.k
 			local lado = V(-foro.dir.Z, 0, foro.dir.X)
+			local brinco = 36
+			if foro.afuera then -- junto a un jefe entra por afuera, que por adentro le pasaría por detrás, y de más cerca: que quepa
+				lado *= if foro.afuera:Dot(lado) > 0 then -1 else 1
+				brinco = 26
+			end
 			local sale = 0.24
-			local ancho, alto = 36 * foro.k, 14 * foro.k
+			local ancho, alto = brinco * foro.k, 14 * foro.k
 			local de = Vfx.suelo(foro.pie - lado * ancho)
 			salta(foro.pie, lado, k, ancho, alto, sale, cae)
 			if d.rework >= 2 then -- despierta: otra, del otro color, le sale al encuentro

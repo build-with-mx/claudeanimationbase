@@ -117,6 +117,54 @@ local function acueducto()
 	Obra.nube(Obra.vacio("Rocio", V(9, 1, 9), CFrame.new(C.X, Relieve.AGUA + 0.6, C.Z)), { color = Color3.fromRGB(206, 240, 246), tamano = 2.4, tamano2 = 5, vida = 1.6, rapidez = 5, porSegundo = 9, clara = 0.72, abre = 50 })
 end
 
+-- ===== La gruta ===== : una peña recargada en el acantilado, a la orilla de la laguna del barco. De su labio cae una cascada, y detrás del
+-- agua está la boca. Adentro, bajo un tragaluz, la almeja que guarda el Tridente (la pone Mapa, con las demás armas escondidas).
+-- Los bloques que chocan, vistos desde el centro del cuarto con la boca hacia -Z: de x a x, de y a y, de z a z.
+local PENA = {
+	{ -13, -6.5, 0, 17, -9.4, 10.4 }, { 6.5, 13, 0, 17, -9.3, 10.3 }, { -6.5, 6.5, 0, 17, 6.5, 10.5 }, -- las tres paredes
+	{ -6.5, -5, 0, 10, -9.2, -6.5 }, { 5, 6.5, 0, 10, -9.2, -6.5 }, { -6.5, 6.5, 10, 17, -9.1, -6.5 }, { -6.4, 6.4, 10, 13, -12, -9.1 }, -- la boca y su labio
+	{ -11.4, -3.5, 15.6, 19.4, -8.2, 10.2 }, { 3.5, 9, 15.6, 19.2, -8.1, 8.7 }, { -3.5, 3.5, 15.6, 19, -8.2, -3.3 }, { -3.5, 3.5, 15.6, 19.3, 3.3, 10.1 }, -- el techo, con su tragaluz
+	{ -9.4, -3.6, 19.4, 25, -4.4, 8.9 }, { 6.6, 11.4, 14.4, 17, -4, 10.2 },
+	{ -14.8, -10, -2.2, 6.7, -11.7, -7.5 }, { -15, -12.6, -2.2, 3.2, -13, -10.5 }, { -14, -8.6, 0, 11.4, -10, 2.4 }, -- las rocas sueltas, al este…
+	{ 9, 14.7, -2.2, 4.7, -11.2, -7 }, { 11.6, 15, -2.2, 2.2, -12.4, -10 }, { 7.6, 13.9, 0, 9.4, -9.5, 1.4 }, -- …y al oeste
+}
+local ESPUMA = Color3.fromRGB(196, 232, 240)
+function Selva.gruta(): CFrame
+	local cf = CFrame.new(Relieve.GRUTA)
+	local perla, roca = Color3.fromRGB(190, 236, 255), Color3.fromRGB(150, 126, 90)
+	traje("PenaGruta", cf, UNO, nil, function()
+		for _, b in PENA do
+			pieza("Pena", V(b[2] - b[1], b[4] - b[3], b[6] - b[5]), cf * CFrame.new((b[1] + b[2]) / 2, (b[3] + b[4]) / 2, (b[5] + b[6]) / 2), roca, ROCA)
+		end
+	end)
+	pieza("ArenaGruta", V(13, 0.5, 17.4), cf * CFrame.new(0, 0, -1), Color3.fromRGB(226, 206, 170), Enum.Material.Sand)
+	-- El agua: el chorro que sale del labio y, un paso atrás, dos hilos que cierran la boca. No choca: se pasa caminando.
+	for _, c in { { 0, 13.2, 6.6, -12.4 }, { -4.1, 10.2, 2.8, -11.7 }, { 4.2, 10.2, 2.7, -11.6 } } do
+		local alto = c[2] - Relieve.AGUA
+		local agua = adorno(pieza("CortinaGruta", V(c[3], alto, 0.4), cf * CFrame.new(c[1], Relieve.AGUA + alto / 2, c[4]), ESPUMA, Enum.Material.SmoothPlastic))
+		agua.CastShadow = false
+		agua:SetAttribute("DosCaras", true)
+		Obra.mosaico(agua, "AguaCae")
+	end
+	Obra.nube(Obra.vacio("Rocio", V(10, 1, 3), cf * CFrame.new(0, Relieve.AGUA + 0.5, -12.8)), { color = Color3.fromRGB(206, 240, 246), tamano = 1.6, tamano2 = 3.4, vida = 1.2, rapidez = 4, porSegundo = 9, clara = 0.7, abre = 50 })
+	-- Conchas encendidas en las paredes (su espalda, en +Z) y la luz que baja por el tragaluz.
+	for i, c in { { -6.45, 6.4, -2.6, -90 }, { 6.45, 7.4, 1.4, 90 }, { -6.45, 9.6, 3, -90 }, { 6.45, 4.6, -4.2, 90 } } do
+		local pared = cf * CFrame.new(c[1], c[2], c[3]) * CFrame.Angles(0, math.rad(c[4]), 0)
+		traje("ConchaLuz", pared, UNO, perla, function()
+			local foco = adorno(pieza("ConchaLuz", V(1.4, 1.6, 0.7), pared * CFrame.new(0, 0, -0.35), perla, Enum.Material.Neon))
+			if i <= 2 then
+				Obra.luz(foco, perla, 16, 1.1)
+			end
+		end)
+	end
+	for _, r in { { -1.3, -0.7, 1.2 }, { 1.5, 0.4, 0.6 }, { 0.5, 1.9, 0.8 } } do
+		local rayo = adorno(pieza("RayoDeLuz", V(r[3], 16.6, r[3]), cf * CFrame.new(r[1], 8.6, r[2]) * CFrame.Angles(math.rad(5), 0, math.rad(-6)), Color3.fromRGB(206, 240, 255), Enum.Material.Neon))
+		rayo.Transparency = 0.9
+		rayo.CastShadow = false
+	end
+	return cf * CFrame.Angles(0, math.pi, 0) -- la piedra da la espalda a la boca: quien jala, de cara a ella
+end
+
 -- ===== Restos a la orilla de los caminos =====
 local function restos()
 	local puerta = CFrame.new(0, 0, -204) -- por aquí se entra a la selva honda

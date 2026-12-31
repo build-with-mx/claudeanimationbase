@@ -27,25 +27,31 @@ local function pintar(p: Instance)
 		return
 	end
 	local puestos: { Texture } = {}
+	local caras = { modo.cara }
+	if p:GetAttribute("DosCaras") then -- se le ve también por detrás
+		table.insert(caras, Enum.NormalId.Back)
+	end
 	for i = 1, 4 do
 		local id = Imagenes.de(dibujo .. i)
 		if not id then
 			return
 		end
-		local t = Instance.new("Texture")
-		t.Name = "Cuadro" .. i
-		t.Texture = id
-		t.Face = modo.cara
-		t.StudsPerTileU, t.StudsPerTileV = modo.mide, modo.mide
-		pcall(function() -- a veces Roblox cierra una propiedad sin decirlo en su documentación: si pasa, que se vea aunque sea sin tanto filo
-			t.ResampleMode = Enum.ResamplerMode.Pixelated
-		end)
-		t.Transparency = if i == va then 0 else 1
-		puestos[i] = t
+		for _, cara in caras do
+			local t = Instance.new("Texture")
+			t.Name = "Cuadro" .. i
+			t.Texture = id
+			t.Face = cara
+			t.StudsPerTileU, t.StudsPerTileV = modo.mide, modo.mide
+			pcall(function() -- a veces Roblox cierra una propiedad sin decirlo en su documentación: si pasa, que se vea aunque sea sin tanto filo
+				t.ResampleMode = Enum.ResamplerMode.Pixelated
+			end)
+			t.Transparency = if i == va then 0 else 1
+			table.insert(puestos, t)
+		end
 	end
 	for i, t in puestos do
 		t.Parent = p
-		table.insert(cuadros[i], t)
+		table.insert(cuadros[(i - 1) // #caras + 1], t)
 	end
 	task.spawn(function() -- los cuatro de una vez: si no, la primera vuelta parpadea
 		pcall(function()

@@ -104,6 +104,8 @@ local TODAS: { [string]: { Renglon } } = {
 		pista("Alba"),
 		pista("Arco"),
 		pista("Guadana"),
+		pista("Punos"),
+		pista("Tridente"),
 		fijo("Ocho sellos cierran la puerta del oeste. Cada jefe que vences enciende el suyo."),
 		fijo("En el camino del oeste hay una estela por cada jefe. Acércate a leerla y sabrás dónde buscarlo."),
 		fijo("El chocolate se toma despacio. A los jefes también: mira primero, pega después."),

@@ -33,6 +33,7 @@ end
 local DE: { [string]: { color: Color3, material: Enum.Material } } = {
 	ColosoHielo = { color = HONDO, material = M.Ice }, GuaridaLobos = { color = PENA, material = M.Rock }, PiedraAlfa = { color = PENA, material = M.Rock },
 	CostillaBestia = { color = HUESO, material = M.Slate }, CraneoNieve = { color = HUESO, material = M.Slate },
+	ManoColoso = { color = PENA, material = M.Rock }, ManoColosoIzq = { color = PENA, material = M.Rock },
 	TorreHelada = { color = PENA, material = M.Rock }, MuroHelado = { color = PENA, material = M.Rock }, MuroHeladoRoto = { color = PENA, material = M.Rock },
 	RocaNieveA = { color = PENA, material = M.Rock }, RocaNieveB = { color = PENA, material = M.Rock }, RocaNieveC = { color = PENA, material = M.Rock }, TroncoNieve = { color = PALO, material = M.Wood },
 	Trineo = { color = PALO, material = M.Wood }, TiendaNieve = { color = PALO, material = M.Fabric }, PendonHielo = { color = PALO, material = M.Wood },
@@ -49,6 +50,11 @@ function Escenario.obra(que: string, cf: CFrame, talla: number?, nombre: string?
 	end)
 end
 local obra = Escenario.obra
+-- La roca de los Puños del Coloso: en el rincón de atrás, entre las dos manos de piedra que los cuidan. La levanta Mapa, con las demás.
+function Escenario.secreto(): CFrame
+	local s = Datos.Secreto :: { number }
+	return en(s[1], s[2], s[3])
+end
 
 -- ===== El piso =====
 local LOOK: Terreno.Look = {

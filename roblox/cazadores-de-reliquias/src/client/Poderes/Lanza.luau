@@ -170,7 +170,7 @@ return function(otro: boolean, mezcla: boolean)
 		-- quedan clavadas como una corona; con el último golpe revientan y cae en medio la mayor, la despierta, de oro.
 		function(d: Vfx.Datos)
 			local r, s = d.radio, Vfx.suelo(d.punto)
-			local foro = Vfx.foro(d, s, 40, 9) -- donde se clava la mayor
+			local foro = Vfx.foro(d, s, 40, { detras = 9 }) -- donde se clava la mayor
 			local fondo = foro.dir
 			local ancho = alLado(fondo)
 			local primero, cada, cae = 0.5, 0.25, 0.13

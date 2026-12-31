@@ -1,6 +1,6 @@
 -- Armas, objetos y equipo de pixel art: se arman completos, con los colores de su familia y su categoría, y si su modelo
 -- tarda en llegar mientras tanto se ven los de bloques.
-M.ponerModelos({ Armas = piezasDe("Armas"), Armas2 = piezasDe("Armas2"), Equipo = piezasDe("Equipo") })
+M.ponerModelos({ Armas = piezasDe("Armas"), Armas2 = piezasDe("Armas2"), Armas3 = piezasDe("Armas3"), Armas4 = piezasDe("Armas4"), Armas5 = piezasDe("Armas5"), Equipo = piezasDe("Equipo") })
 M.iniciar(FUENTES)
 M.avanzar(3)
 local J, Hab = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ReplicatedStorage/Compartido/Habilidades")

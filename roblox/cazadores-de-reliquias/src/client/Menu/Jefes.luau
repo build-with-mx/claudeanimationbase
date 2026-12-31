@@ -46,6 +46,7 @@ function Jefes.ayuda(): { string }
 		`Si le sacas más de {Config.Jefe.NivelDeMas} niveles a un jefe, tu suerte no pasa de ×1 y no cuentas como el mejor de la ronda.`,
 		`Cada vez que un jefe no suelta su poder, esa probabilidad sube {Config.Jefe.SuertePorIntento}%. La de su runa sube lo que dice su ficha.`,
 		`Primero sale la categoría y luego cuál reliquia es, entre las que llegan a ella (todas igual de seguido). {table.concat(salen, " · ")}.`,
+		`La {Habilidades.Familias.Tiempo.nombre} sólo sale en los cofres infernales: es una de cada {math.floor(1 / Config.PartePropia + 0.5)} reliquias que dan.`,
 		"El arma o el poder propio de un jefe sube los pasos que diga la categoría, aunque pasen de su tope: por ejemplo, Legendario +2.",
 		"Si te sale una reliquia que ya tienes en mejor categoría, la tuya sube y conserva su nivel y sus ataques. Si es igual o peor, se vende sola.",
 		`Un cofre del mapa no siempre trae reliquia. Si no trae, te deja el doble de monedas y la probabilidad del siguiente sube {Config.SubeCofre}%. Si ya era segura, será una que no tengas.`,
@@ -274,6 +275,13 @@ function Jefes.pintar(ctx: Kit.Ctx)
 				local trae = Botin.trae(tipo, num("Secos"), suerte)
 				titulo(Config.Cofres[tipo].nombre)
 				fila("Cofre", "Una reliquia", if trae >= 100 then "SEGURA" else pct(trae))
+				local propia = Config.Cofres[tipo].propia
+				if propia then
+					Kit.pieza(lienzo, "Hueco", 0, y, ancho, 40)
+					Kit.icono(lienzo, propia, 4, y + 4, 32)
+					Kit.texto(lienzo, `De cada {math.floor(1 / Config.PartePropia + 0.5)} reliquias que da, una es la {Habilidades.Familias[propia].nombre}: sólo sale aquí.`, 42, y + 2, ancho - 48, 36, 14, Kit.CLARO, nil, true)
+					y += 43
+				end
 				Kit.texto(lienzo, "Y su categoría:", 2, y, ancho, 17, 14, Kit.TENUE)
 				y += 19
 				tabla(tipo)

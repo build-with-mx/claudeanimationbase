@@ -1,5 +1,5 @@
 -- Las armas de pixel art en la mano: sin rework y despiertas del todo. (--dato cual=Dagas,Marea para ver sólo ésas · lado=atras|frente · guardia=1: en guardia, recién pegado)
-M.ponerModelos({ Armas = piezasDe("Armas"), Armas2 = piezasDe("Armas2"), Equipo = piezasDe("Equipo") })
+M.ponerModelos({ Armas = piezasDe("Armas"), Armas2 = piezasDe("Armas2"), Armas3 = piezasDe("Armas3"), Armas4 = piezasDe("Armas4"), Armas5 = piezasDe("Armas5"), Equipo = piezasDe("Equipo") })
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J, Hab = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ReplicatedStorage/Compartido/Habilidades")

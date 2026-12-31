@@ -147,6 +147,37 @@ montones = v.sembrar("mata", 14, {"MonticuloA": 2, "MonticuloB": 3}, 17, 4.6, la
 matas = v.sembrar("mata", 84, {"MataNieveA": 4, "MataNieveB": 5}, 7, 1.2, lambda x, z: es(x, z, NIEVE + "tp") and fuera(x, z, -3, 5.5, 1), 30000)
 matas += v.sembrar("mata", 12, {"HuesosNieve": 1}, 13, 2, lambda x, z: es(x, z, "t0h") and min(np.hypot(x - a, z - b) for q, a, b, _ in CAMPOS if q == "LoboCristal") < 30
                    and np.hypot(x - LAGO[0], z - LAGO[1]) > 30 and all(np.hypot(x - a, z - b) > 8 for _, a, b, _ in CAMPOS) and fuera(x, z, -14, 6, 1), 20000)
+# ===== El escondite de los Puños del Coloso =====: el rincón que tapan las losas amontonadas. Se abrió cuando el valle ya estaba sembrado: aquí se
+# empareja, se corre la losa que cerraba el paso y se quita lo que estorba, sin volver a sembrar lo demás.
+SECRETO = (-93, -103, 45)  # la roca: x, z y hacia dónde da la cara (45: al sureste, por donde se llega)
+
+
+def del_secreto(x, z, giro=0):  # de sus medidas a las del valle
+    a = np.radians(SECRETO[2])
+    return (round(SECRETO[0] + x * np.cos(a) + z * np.sin(a), 1), round(SECRETO[1] - x * np.sin(a) + z * np.cos(a), 1), (giro + SECRETO[2]) % 360)
+
+
+MANOS = [("ManoColoso", *del_secreto(8.5, -3, 135), 0), ("ManoColosoIzq", *del_secreto(-8.5, -3, -135), 0)]
+LOSA = OBRAS.index(("LosaHieloC", -78, -100, 200, 7))
+OBRAS[LOSA] = ("LosaHieloC", -69, -92, 200, 7)
+OBRAS += MANOS
+PASO = [SECRETO[:2], (-85, -92), (-84, -78)]  # por dónde se entra
+rincon = np.minimum(np.hypot(X - SECRETO[0], Z - SECRETO[1]) - 15, a_la_linea(PASO) - 6)
+nivel = T.suaviza(np.where((rincon < 0) & (nivel > SUBE), SUBE, nivel))
+azul = np.hypot(X - SECRETO[0], Z - SECRETO[1]) / 11 + (ruido(9, 61) - .5) * .5 < 1  # hielo viejo alrededor de la roca
+otro = nivel != alt
+letra[otro] = nivel.astype(str).astype("<U1")[otro]
+letra[azul & (nivel == SUBE)] = "g"
+
+
+def estorba(x, z, r=0):
+    return np.hypot(x - SECRETO[0], z - SECRETO[1]) < 14 + r or a_la_linea(PASO, x, z) < 4.5 + r or np.hypot(x + 69, z + 92) < 9 + r
+
+
+pinos = [q for q in pinos if not estorba(q[1], q[2], 1.5)]
+rocas = [q for q in rocas if not estorba(q[1], q[2], 2)]
+matas = [q for q in matas if not estorba(q[1], q[2])]
+montones = [q for q in montones if not estorba(q[1], q[2], 2)]
 huellas = T.huellas(VEREDAS, lambda x, z: en(letra, x, z) not in "h" and all((x - a) ** 2 + (z - b) ** 2 > 12 ** 2 for _, a, b, _ in CAMPOS)
                     and not (abs(x) < ESCALERA and TERRAZA - 4 < z < TERRAZA + 14))
 
@@ -174,6 +205,7 @@ def escribe(camino):
     L += ["\t-- Lo grande: qué, x, z, giro y talla."] + tabla("Obras", al_mundo([(q, x, z, g, TALLAS.get(x, 1) if q == "CostillaBestia" else 1) for q, x, z, g, _ in OBRAS]))
     L += ["\t-- Los riscos de alrededor: x, z y giro."] + tabla("Riscos", al_mundo(RISCOS, 0), 10)
     L += ["\t-- Los cristales encendidos: qué, x, z y giro."] + tabla("Cristales", al_mundo(CRISTALES))
+    L += ["\t-- La roca de los Puños del Coloso: x, z y hacia dónde da la cara.", f"\tSecreto = {{ {SECRETO[0] + EN[0]}, {SECRETO[1] + EN[1]}, {SECRETO[2]} }},"]
     L += ["\tPuentes = {}, Cauce = {},"]
     L += ["\t-- Los senderos: x, z y hacia dónde van."] + tabla("Huellas", al_mundo(huellas, 0), 12)
     open(camino, "w").write("\n".join(L + ["}", ""]))
@@ -241,7 +273,7 @@ def dibuja(salida, E=16):
         r, col = copa[que]
         bola(x, z, r * talla, fill=col)
     tam = {"ColosoHielo": (84, 28, -14), "LosaHieloA": (26, 13, 0), "LosaHieloB": (18, 11, 0), "LosaHieloC": (17, 11, 0), "CuevaHielo": (34, 26, 0), "CascadaHelada": (28, 14, -7), "GrietaHelada": (26, 13, 0),
-           "EstatuaHieloA": (9, 8, 0), "EstatuaHieloB": (9, 8, 0), "GuaridaLobos": (30, 19, 0), "CraneoNieve": (18, 24, 0), "CostillaBestia": (29, 4.5, 0)}
+           "EstatuaHieloA": (9, 8, 0), "EstatuaHieloB": (9, 8, 0), "ManoColoso": (13, 5, 0), "ManoColosoIzq": (13, 5, 0), "GuaridaLobos": (30, 19, 0), "CraneoNieve": (18, 24, 0), "CostillaBestia": (29, 4.5, 0)}
     for n, x, z, giro, _ in OBRAS:
         k = TALLAS.get(x, 1) if n == "CostillaBestia" else 1
         caja(x, z, tam[n][0] * k, tam[n][1] * k, giro, tam[n][2], fill=(70, 150, 220, 235) if "Hiel" in n or "Hela" in n else (226, 224, 214, 255), outline=(20, 30, 60, 255))
@@ -253,6 +285,7 @@ def dibuja(salida, E=16):
     for n, x, z, r in CAMPOS:
         bola(x, z, 19, outline=(255, 90, 60, 255), width=3)
         d.text((q(x, z)[0] - 26, q(x, z)[1] - 5), n, fill=(160, 20, 10, 255))
+    bola(*SECRETO[:2], 3.4, fill=(255, 170, 40, 255), outline=(0, 0, 0, 255))
     for x, z in COFRES:
         bola(x, z, 3, fill=(255, 220, 0, 255), outline=(0, 0, 0, 255))
     bola(*LLEGADA, 2, fill=(255, 255, 255, 255), outline=(0, 0, 0, 255))

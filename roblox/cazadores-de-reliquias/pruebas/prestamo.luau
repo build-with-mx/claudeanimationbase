@@ -1,5 +1,5 @@
 -- Quien hizo el juego le presta nivel a alguien de su partida: sirve para jugar juntos, no cambia nada de lo suyo y no aplasta a nadie.
--- PARTES: parte=reglas | parte=pelea | parte=premio | parte=sale | parte=hoja | parte=hoja,letra=9,idioma=en | parte=hoja,letra=9,idioma=pt
+-- PARTES: parte=reglas | parte=pelea | parte=premio | parte=sale | parte=exclusivo | parte=hoja | parte=hoja,letra=9,idioma=en | parte=hoja,letra=9,idioma=pt
 local parte = M.datos.parte or "reglas"
 if M.datos.letra then M.letra = tonumber(M.datos.letra) end
 M.iniciar(FUENTES)
@@ -259,6 +259,24 @@ elseif parte == "sale" then
 	presta(d, c, 25)
 	revisar("A quien todavía está entrando no se le puede", dijo(d, "Cata todavía está entrando"), table.concat(dichos[d], " | "))
 	M.tardaRespuesta = 0
+elseif parte == "exclusivo" then -- lo compra mientras trae nivel prestado
+	M.lanzarEn("servidor", function() M.servicios.ReplicatedStorage.Ventas:SetAttribute("Pase_Dragon", 111) end)
+	local d = dueno("no")
+	local a = entra("Ana", 71, SUYA)
+	M.avanzar(5)
+	presta(d, a, 25)
+	M.remoto(a, "ComprarPase", "Dragon") M.avanzar(0.3)
+	revisar("Con nivel prestado también se abre la ventana de Roblox", #M.compras == 1 and M.compras[1].pase == 111)
+	M.terminarCompra(a, 111, false) M.avanzar(0.5)
+	revisar("Si se arrepiente no recibe nada", p(a).reliquias.Dragon == nil and atr(a, "PaseDragon") ~= true)
+	M.avanzar(1) M.remoto(a, "ComprarPase", "Dragon") M.avanzar(0.3)
+	M.terminarCompra(a, 111, true) M.avanzar(0.5)
+	revisar("Al comprarlo le llega ahí mismo", p(a).prueba == "prestado" and p(a).reliquias.Dragon ~= nil and atr(a, "PaseDragon") == true)
+	M.remoto(a, "Probar", "devolver") M.avanzar(1.5)
+	revisar("…y también en su partida de verdad", p(a).prueba == "" and p(a).nivel == 3 and p(a).reliquias.Dragon ~= nil and atr(a, "PaseDragon") == true)
+	M.salir(a) M.avanzar(3)
+	local g = M.almacen.Reliquias_v1.User_71.datos
+	revisar("…y así se guarda", g.nivel == 3 and (g.reliquias.Dragon or 0) > 0)
 else
 	local d = dueno("no")
 	local a, b = entra("Ana", 71, SUYA), entra("Maximiliano_Valderra", 72)

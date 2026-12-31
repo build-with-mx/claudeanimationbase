@@ -605,7 +605,7 @@ function Mapa.pintar(ctx: Kit.Ctx)
 		elseif vista == "amigos" then
 			Amigos.dibujar(ctx, f, l, sw, sh, bajada)
 		else
-			Secretos.dibujar(f, sw, sh)
+			Secretos.dibujar(ctx, f, sw, sh)
 		end
 	end)
 	ctx.seccion(w - anchoDer, 0, anchoDer, h, function()

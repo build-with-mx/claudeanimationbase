@@ -42,7 +42,7 @@ for f, x in Hab.Familias do
 		revisar(f .. " (de pago) no pega más que el promedio", r <= 1, string.format("%.0f%%", r * 100))
 	end
 end
-revisar("Cuatro ataques por reliquia, la mitad armas y la mitad poderes", total == 4 * #Hab.Orden and cuantas.arma == cuantas.poder, `{total} ataques de {#Hab.Orden} reliquias`)
+revisar("Cuatro ataques por reliquia, y casi tantas armas como poderes", total == 4 * #Hab.Orden and math.abs(cuantas.arma - cuantas.poder) <= 2, `{total} ataques de {#Hab.Orden} reliquias`)
 local poses = {}
 for f, x in Hab.Familias do for i, h in x.habilidades do if not h.pose then table.insert(poses, f .. i) end end end
 revisar("Cada ataque tiene su animación", #poses == 0, table.concat(poses, " "))

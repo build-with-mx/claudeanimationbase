@@ -3437,8 +3437,354 @@ def _(L):
         L.p(trazo([(x, 20), (x - 1, 26)], 1.4), MARC, 0)
     L.chispa([(5, 9), (26, 10), (11, 11), (20, 11)], MARC[2])
 
+GRAN = ['24387a', '3c60b0', '6a98ec', 'a6caff']
+NIEV = ['a6caff', 'e0efff', 'ffffff', 'ffffff']
+AMB = ['b4641a', 'f2a028', 'ffd255', 'fff0a6']
+HOJA = ['1c6a2c', '38a844', '60d654', 'b4f08c']
+FUCS = ['8a1c5c', 'd83c8c', 'ff5caa', 'ffb0d8']
+
+def _puno(L, x0, y0, alto, largo, brazo=0, abajo=False, eco=None):
+    """Puño de granito que pega hacia la derecha (o hacia abajo): cuatro dedos doblados, uno por renglón, con nieve en los nudillos; el pulgar
+    cruzado encima, la pulsera de ámbar y, si `brazo`, lo que se ve del brazo. `alto`: el grueso de cada dedo; `largo`: el de los dedos. `eco`: todo en esa rampa, como
+    el puño de hace un momento."""
+    GR, NI, AM = (eco, eco, eco) if eco else (GRAN, NIEV, AMB)
+    def r(u0, v0, u1, v1):
+        return rect(x0 + v0, y0 + u0, x0 + v1, y0 + u1) if abajo else rect(x0 + u0, y0 + v0, x0 + u1, y0 + v1)
+    paso = alto + 1
+    todo = 4 * paso - 2                                                                           # el último renglón de los cuatro dedos
+    banda = 2 if alto < 3 else 3
+    if brazo:
+        L.p(r(0, paso // 2 + 1, brazo - 1, todo - paso // 2 - 1), GR, 'b', cont=True)
+    b = brazo
+    L.p(r(b + banda, 0, b + banda + largo - 2, todo), GR, 1, cont=True)                         # la mano
+    for i in range(4):
+        v = i * paso
+        saca = 1 if i in (1, 2) else 0                                                            # los de en medio salen un poco más
+        d = r(b + banda + 2, v, b + banda + largo - 1 + saca, v + alto - 1)
+        L.p(d, GR, 'b', cont=True)
+        L.p(r(b + banda + largo - 3 + saca, v, b + banda + largo - 1 + saca, v + alto - 1), NI, 2)
+        L.p(r(b + banda + largo - 3 + saca, v + alto - 1, b + banda + largo - 1 + saca, v + alto - 1), NI, 0)
+    p = r(b + banda, paso - 1, b + banda + max(3, largo // 2), todo - paso - 1)                   # el pulgar
+    L.p(p, GR, 2, cont=True)
+    L.p(r(b + banda, paso - 1, b + banda + max(3, largo // 2), paso - 1), GR, 3)
+    L.p(r(b, 1, b + banda - 1, todo - 1), AM, 1, cont=True)                                      # la pulsera
+    L.p(r(b, 1, b, todo - 1), AM, 3); L.p(r(b + 1, 1, b + 1, todo - 1), AM, 2)
+
+@icono('Punos')              # Puños del Coloso: un puño de granito que pega de frente, con nieve en los nudillos, pulsera de ámbar y las chispas del golpe
+def _(L):
+    _puno(L, 1, 6, 4, 13, brazo=6)
+    for y, s in ((6, -1), (24, 1)):                                                               # lo que salta del golpe
+        L.px([(26, y), (27, y + s), (28, y + 2 * s), (27, y), (28, y + s)], AMB[2]); L.px([(29, y + 3 * s)], AMB[3])
+    L.p(rect(28, 15, 30, 15), AMB, 2)
+    L.chispa([(22, 2), (22, 28), (30, 9), (30, 21)], NIEV[1])
+
+@icono('Punos2')             # Ráfaga de montaña: el puño que sale tantas veces que se ven, atrás, los de hace un momento
+def _(L):
+    _puno(L, 1, 16, 3, 10, eco=['24387a', '2c458e', '3450a0', '3c5cb0'])
+    _puno(L, 8, 9, 3, 10, eco=['4a70c4', '6a98ec', '8ab4f8', 'a6caff'])
+    _puno(L, 15, 2, 3, 11)
+    for y in (4, 7):                                                                              # la estela
+        L.p(rect(4, y, 10, y), NIEV, 2)
+    L.chispa([(26, 22), (29, 26), (22, 28), (2, 11)], NIEV[1])
+
+@icono('Punos3')             # Avalancha: el puño que cae de nudillos, con rayas de caída, sobre la ola de nieve que se abre a los lados
+def _(L):
+    for x, y0 in ((8, 3), (23, 3), (25, 7), (6, 7)):
+        L.p(rect(x, y0, x, y0 + 5), NIEV, 0)
+    ola = poli((2, 30), (2, 25), (5, 20), (8, 21), (11, 26), (20, 26), (23, 21), (26, 20), (29, 25), (29, 30))
+    L.p(ola, NIEV, 1, cont=True)
+    L.p(ola & ~mueve(ola, 0, 2), NIEV, 2)
+    L.p(ola & (YY >= 29), NIEV, 0)
+    _puno(L, 9, 1, 3, 13, brazo=6, abajo=True)
+    for x, y in ((3, 18), (28, 18), (2, 14), (29, 14)):
+        L.p(rect(x - 1, y - 1, x, y), NIEV, 2, cont=True)
+
+@icono('Punos4')             # Furia del gigante: la cara del coloso, de granito, con nieve en la frente, ojos y corazón de ámbar
+def _(L):
+    L.p(rect(2, 23, 29, 29), GRAN, 'b', cont=True)                                                # los hombros
+    L.p(rect(2, 23, 8, 24) | rect(23, 23, 29, 24), NIEV, 2)
+    L.p(rect(14, 26, 17, 29), AMB, 2); L.p(rect(15, 27, 16, 28), AMB, 3)                          # el corazón
+    cab = rect(7, 3, 24, 22)
+    L.p(cab, GRAN, 'b', cont=True)
+    L.p(rect(7, 3, 24, 5), NIEV, 2); L.p(rect(7, 6, 24, 6) & ((XX % 4) < 2), NIEV, 1)             # nieve en la frente
+    L.p(rect(8, 10, 23, 11), GRAN, 0)                                                             # el ceño
+    for x in (10, 18):
+        L.p(rect(x, 12, x + 3, 15), AMB, 2, cont=True); L.p(rect(x + 1, 12, x + 2, 13), AMB, 3)   # los ojos
+    L.p(rect(15, 14, 16, 17), GRAN, 2)
+    L.p(rect(11, 19, 20, 19), GRAN, 0)                                                            # la boca, una junta
+    L.p(rect(13, 20, 13, 22) | rect(18, 20, 18, 22), GRAN, 0)
+    L.px([(8, 16), (9, 17), (9, 18)], AMB[2])                                                     # una grieta encendida
+
+def _petalos(L, cx, cy, r, w, n=5, rot=-90, mat=None, punta=False):
+    mat = mat or FUCS
+    for i in range(n):
+        a = math.radians(rot + i * 360 / n)
+        m = elip(cx + math.cos(a) * r, cy + math.sin(a) * r, w * 1.25, w, -math.degrees(a))
+        L.p(m, mat, 'o', cont=True)
+        L.p(trazo([(cx + math.cos(a) * r * 0.5, cy + math.sin(a) * r * 0.5), (cx + math.cos(a) * r * 1.3, cy + math.sin(a) * r * 1.3)], 1) & m, mat, 0)
+
+@icono('Jungla')             # Reliquia de la Selva: la flor fucsia de cinco pétalos redondos, con su centro de oro y una hoja
+def _(L):
+    L.p(trazo(suave([(15, 18), (13, 24), (15, 29)]), 2), HOJA, 1, cont=True)                      # el tallo
+    hoja = poli(*suave([(15, 26), (21, 20), (29, 21)]), *suave([(29, 21), (24, 28), (15, 26)]))
+    L.p(hoja, HOJA, 'b', cont=True); L.p(trazo([(16, 26), (27, 22)], 1) & hoja, HOJA, 0)
+    _petalos(L, 15.5, 12, 6.2, 4.2)
+    L.p(elip(15.5, 12, 3.2), ORO5, 'o', cont=True)
+    L.px([(14, 11), (15, 10)], ORO5[3])
+
+@icono('Jungla2')            # Raíces hambrientas: raíces que brotan del piso y se cierran en jaula, con espinas y un brote adentro
+def _(L):
+    raiz = ['3c2a18', '6a4a26', '9a7038', 'c8a060']
+    L.p(elip(15.5, 21, 3, 3.4), FUCS, 'o', cont=True)                                             # el brote, atrapado
+    L.p(rect(15, 24, 16, 27), HOJA, 1)
+    for pts, g in (([(4, 29), (3, 18), (8, 8), (15, 4)], 3.4), ([(27, 29), (28, 18), (23, 8), (16, 4)], 3.4),
+                   ([(10, 29), (9, 19), (12, 11), (15.5, 7)], 2.6), ([(21, 29), (22, 19), (19, 11), (15.5, 7)], 2.6)):
+        L.p(trazo(suave(pts), g, 1.2), raiz, 'b', cont=True)
+    L.p(trazo(suave([(15.5, 29), (15.5, 16), (15.5, 9)]), 2.2, 1.2), raiz, 2, cont=True)
+    for x, y, dx in ((3, 20, -1), (5, 13, -1), (28, 20, 1), (26, 13, 1)):                         # las espinas
+        L.p(poli((x, y - 1), (x + dx * 3, y - 2), (x, y + 1)), raiz, 3, cont=True)
+    L.p(rect(2, 28, 29, 29), HOJA, 1); L.p(rect(2, 28, 29, 28) & ((XX % 3) == 0), HOJA, 3)
+    for x, y in ((14, 3), (18, 2)):
+        L.p(rect(x, y, x + 1, y + 1), HOJA, 2, cont=True)                                         # hojitas en la punta
+
+@icono('Jungla3')            # Flor de vida: la flor abierta vista de arriba, con el centro de oro que alumbra y motas de luz que suben
+def _(L):
+    _petalos(L, 15.5, 18, 8.4, 4.4, n=7, rot=-90, mat=['d83c8c', 'ff8cc4', 'ffc4e0', 'fff0f8'])
+    L.p(elip(15.5, 18, 6.4), ORO5, 2, cont=True)                                                   # el resplandor de oro
+    L.p(elip(15.5, 18, 6.4) & (((XX + YY) % 2) == 0), ORO5, 3)
+    L.p(elip(15.5, 18, 3.6), ['ffce54', 'fff4b0', 'ffffff', 'ffffff'], 'o')
+    for x, y, g in ((6, 6, 1), (15, 3, 1), (25, 7, 1), (10, 9, 0), (21, 4, 0), (28, 13, 0), (3, 12, 0)):   # la luz que sube
+        L.p(rect(x, y, x + g, y + g), ORO5, 3 if g else 2, cont=bool(g))
+    L.px([(15, 8), (16, 9)], ORO5[2])
+
+@icono('Jungla4')            # Flor devoradora: la flor gigante con la boca abierta y colmillos, sobre su tallo con hojas
+def _(L):
+    L.p(trazo(suave([(15.5, 20), (14, 25), (15.5, 29)]), 3), HOJA, 1, cont=True)
+    for s in (-1, 1):
+        h = poli((15.5, 27), (15.5 + s * 6, 22), (15.5 + s * 13, 24), (15.5 + s * 7, 29))
+        L.p(h, HOJA, 'b', cont=True)
+    arr = poli((3, 13), (5, 6), (10, 2), (15.5, 4), (21, 2), (26, 6), (28, 13), (22, 12), (15.5, 13), (9, 12))   # la quijada de arriba
+    aba = poli((3, 15), (9, 17), (15.5, 16), (22, 17), (28, 15), (25, 21), (19, 24), (12, 24), (6, 21))          # la de abajo
+    boca = poli((4, 12), (27, 12), (27, 17), (4, 17))
+    L.p(boca, ['3a0c28', '5c1440', '5c1440', '5c1440'], 1, cont=True)
+    L.p(arr, FUCS, 'o', cont=True); L.p(aba, FUCS, 'b', cont=True)
+    for x, y in ((8, 5), (13, 7), (20, 6), (24, 9), (10, 21), (20, 21)):                           # las pintas
+        L.p(rect(x, y, x + 1, y + 1), FUCS, 3)
+    for x in (6, 11, 17, 23):                                                                     # los colmillos
+        L.p(poli((x, 12), (x + 3, 12), (x + 1.5, 16)), 'marfil', 2, cont=True)
+    for x in (9, 14, 20):
+        L.p(poli((x, 17.5), (x + 3, 17.5), (x + 1.5, 14)), 'marfil', 2, cont=True)
+    L.px([(10, 8), (22, 8)], '#fff27a')
+
 # --- fin ---
 # ================================================================== láminas
+HIER = ['232840', '4c5474', '8a93b4', 'd6dcee']        # hierro del Carcelero, con la orilla de acero claro
+CARM = ['8a1034', 'e02c50', 'ff4e68', 'ffc4cc']        # su luz
+BRON = ['5a3420', 'a8683a', 'e2a452', 'fff0b4']        # bronce de reloj
+DURA = ['a8583c', 'f0946c', 'ffb08c', 'ffe2c8']        # arena de durazno
+VIOL = ['34328c', '5c58cc', '8e8aff', 'd8d6ff']        # violeta del Tiempo
+
+def _eslabon(L, x, y, ang, largo=7.0, ancho=4.6, de_canto=False, mat=None):
+    """un eslabón: de frente es un aro alargado; de canto, una barra"""
+    mat = mat or HIER
+    if de_canto:
+        a = math.radians(ang)
+        dx, dy = math.cos(a) * largo / 2, -math.sin(a) * largo / 2
+        L.p(trazo([(x - dx, y - dy), (x + dx, y + dy)], 2.0), mat, 'b', cont=True)
+    else:
+        L.p(elip(x, y, largo / 2 + 0.6, ancho / 2 + 0.4, ang) & ~elip(x, y, largo / 2 - 1.4, ancho / 2 - 1.5, ang), mat, 'b', cont=True)
+
+def _ojo(L, cx, y, k=1, brillo=2):
+    """el ojo de la llave: redondo arriba y abierto abajo, simétrico. cx: columna izquierda de las dos del centro"""
+    m = rect(cx - k, y, cx + 1 + k, y + 1 + 2 * k) & ~(rect(cx - k, y, cx - k, y) | rect(cx + 1 + k, y, cx + 1 + k, y)) if k > 1 else rect(cx - 1, y, cx + 2, y + 2)
+    m |= rect(cx, y + 2 + k, cx + 1, y + 3 + 2 * k)
+    m |= rect(cx - 1, y + 3 + 2 * k, cx + 2, y + 3 + 2 * k)
+    L.oscuro(dil(m) & ~m)
+    L.p(m, CARM, brillo); L.px([(cx, y + 1), (cx + 1, y + 1)], CARM[3])
+
+def _candado(L, x, y, w, h, k=2):
+    """el candado del Carcelero, cerrado (w par): cuerpo de hierro con el canto de arriba claro y el ojo de la llave encendido"""
+    cx = x + w // 2 - 1
+    r = w // 3
+    m = rect(cx - r, y - r - 1, cx + 1 + r, y + 1) & ~rect(cx - r + 2, y - r + 1, cx - 1 + r, y + 1)
+    m &= ~(rect(cx - r, y - r - 1, cx - r, y - r - 1) | rect(cx + 1 + r, y - r - 1, cx + 1 + r, y - r - 1))
+    L.p(m, HIER, 'b', cont=True); L.p(m & ~mueve(m, 1, 0) & ~mueve(m, 0, 1), HIER, 3)
+    L.p(rect(x, y, x + w - 1, y + h - 1), HIER, 'b', cont=True)
+    L.p(rect(x, y, x + w - 1, y), HIER, 3); L.p(rect(x, y + h - 2, x + w - 1, y + h - 1), HIER, 0)
+    _ojo(L, cx, y + (3 if k > 1 else 2), k)
+
+@icono('Cadenas')            # Cadenas del Carcelero: el candado de hierro con el ojo de la llave encendido, colgando de su cadena
+def _(L):
+    _eslabon(L, 6.5, 7, -50, 9.5, 7.0)
+    _eslabon(L, 11.5, 10.5, -20, 8.0, 4.6, de_canto=True)
+    _candado(L, 10, 15, 18, 15)
+    L.px([(12, 17), (25, 17), (12, 26), (25, 26)], HIER[3])                                       # remaches
+    L.chispa([(6, 20), (4, 16), (7, 25), (28, 8)], CARM[2])
+
+@icono('Cadenas2')           # Ven para acá: la cadena tirante y en la punta el gancho del candado abierto; las rayas jalan hacia ti
+def _(L):
+    _eslabon(L, 6, 25, 40, 9.5, 6.6)
+    _eslabon(L, 10.5, 21, 40, 8, 4, de_canto=True)
+    gan = trazo(suave([(18, 14), (17.5, 7), (22, 3.6), (27, 6), (27.5, 12)]), 3.6, 3.0)            # el arco, abierto
+    L.p(gan, HIER, 'b', cont=True)
+    L.p(poli((25, 11), (30, 11), (26, 17)), HIER, 3, cont=True)                                    # y su punta
+    cu = rect(12, 13, 21, 21)
+    L.p(cu, HIER, 'b', cont=True); L.p(rect(12, 13, 21, 13), HIER, 3)
+    L.p(rect(15, 16, 18, 18), CARM, 2, cont=True); L.px([(15, 16), (16, 16)], CARM[3])
+    for x0, x1, y in ((22, 29, 20), (18, 28, 24), (14, 24, 28)):                                   # el jalón
+        L.p(rect(x0, y, x1, y), CARM, 1); L.p(rect(x0, y, x0 + 3, y), CARM, 3)
+
+@icono('Cadenas3')           # Torbellino de hierro: la cadena entera girando en rueda, con el candado en la punta y su estela roja
+def _(L):
+    for a0, a1, r in ((95, 215, 5.2), (275, 395, 5.2)):                                            # el viento, adentro
+        L.p(trazo(arco(15.5, 15.5, r, r, a0, a1), 2.4, 0.8), CARM, 1)
+        L.p(trazo(arco(15.5, 15.5, r, r, a0, a0 + 60), 1), CARM, 3)
+    n = 9
+    for i in range(1, n):                                                                          # los eslabones, uno parado y otro acostado
+        a = 330 + i * 360 / n
+        x, y = 15.5 + 11 * math.cos(math.radians(a)), 15.5 - 11 * math.sin(math.radians(a))
+        _eslabon(L, x, y, a + 90, 8.4, 5.4, de_canto=i % 2 == 0)
+    _candado(L, 19, 19, 10, 10, k=1)
+
+@icono('Cadenas4')           # Bajo llave: la jaula de hierro colgada de su aro, con la luz roja entre los barrotes y el candado cerrado al frente
+def _(L):
+    L.p(aro(15.5, 4, 3.4, 3, 1.6), HIER, 2, cont=True)
+    dentro = rect(5, 9, 26, 26)
+    L.p(dentro, CARM, 0); L.p(elip(15.5, 18, 9, 7.5) & dentro, CARM, 1); L.p(elip(15.5, 18, 5.5, 5) & dentro, CARM, 2)
+    for x in (4, 8, 12, 18, 22, 26):
+        L.p(rect(x, 9, x + 1, 27), HIER, 1); L.p(rect(x, 9, x, 27), HIER, 3)
+    tapa = poli((4, 10), (6, 8), (12, 6), (19, 6), (25, 8), (27, 10))
+    L.p(tapa, HIER, 'b', cont=True)
+    L.p(rect(3, 26, 28, 29), HIER, 'b', cont=True); L.p(rect(3, 26, 28, 26), HIER, 3)
+    _candado(L, 10, 17, 12, 11, k=1)
+
+def _caratula(L, cx, cy, r, h, m, cara=None, marca=True):
+    """carátula de reloj: aro de bronce, cara de arena clara y dos manecillas violetas (h, m: ángulo en grados; 90 = arriba)"""
+    L.p(elip(cx, cy, r), BRON, 'o', cont=True)
+    L.oscuro(aro(cx, cy, r - 2.2, r - 2.2, 1.0))
+    L.p(elip(cx, cy, r - 3.0), cara or DURA, 3)
+    L.p(elip(cx, cy, r - 3.0) & ~mueve(elip(cx, cy, r - 3.0), -1, -1), cara or DURA, 2)
+    if marca:
+        for i in range(12):
+            a = math.radians(i * 30)
+            q = r - 4.4
+            L.px([(cx + math.cos(a) * q, cy - math.sin(a) * q)], BRON[1])
+    for a, largo, g in ((h, r * 0.42, 2.2), (m, r * 0.64, 1.6)):
+        a = math.radians(a)
+        L.p(trazo([(cx, cy), (cx + math.cos(a) * largo, cy - math.sin(a) * largo)], g, 1.0), VIOL, 0)
+    L.p(elip(cx, cy, 1.4), BRON, 2)
+
+@icono('Tiempo')             # Reliquia del Tiempo: reloj de bronce con cara de arena y manecillas violetas, medio enterrado en su arena
+def _(L):
+    L.p(rect(13, 2, 18, 5), BRON, 'b', cont=True)                                                  # la corona
+    _caratula(L, 15.5, 15.5, 11.6, 35, 118)
+    duna = poli((2, 29), (2, 27), (6, 25), (10, 26), (15, 24.5), (21, 26.5), (26, 24), (29, 26), (29, 29))
+    L.p(duna, DURA, 1, cont=True); L.p(duna & ~mueve(duna, 0, 1), DURA, 3); L.p(duna & (YY >= 29), DURA, 0)
+    L.px([(12, 7), (11, 8)], '#ffffff')
+    L.chispa([(3, 6), (28, 5), (2, 18)], VIOL[2])
+
+@icono('Tiempo2')            # Arenas lentas: el reloj de arena que se voltea sobre un remolino de arena que corre alrededor
+def _(L):
+    L.p(elip(15.5, 24, 13.4, 5), DURA, 0, cont=True)                                               # el remolino, en el piso
+    L.p(elip(15.5, 23.4, 12.6, 4.2), DURA, 1); L.p(aro(15.5, 23.4, 12.6, 4.2, 1.6), DURA, 2)
+    L.p(trazo(arco(15.5, 23.6, 9.4, 2.8, 170, 330), 1), DURA, 3); L.p(trazo(arco(15.5, 23.4, 12, 3.8, 20, 110), 1), DURA, 3)
+    f = giro(15.5, 13, 66)
+    vid = poli(*f((-7.6, -5), (-7.6, 5), (-1.2, 1), (1.2, 1), (7.6, 5), (7.6, -5), (1.2, -1), (-1.2, -1)))
+    L.p(vid, ['8e8aff', 'c4c2ff', 'e6e5ff', 'ffffff'], 2, cont=True)
+    L.p(poli(*f((2.4, -1.6), (2.4, 1.6), (7, 4.6), (7, -4.6))) & vid, DURA, 1)
+    L.p(poli(*f((-7.6, -5), (-7.6, 5), (-5, 3.2), (-5, -3.2))) & vid, DURA, 1)
+    L.p(trazo(f((-5, 0), (3, 0)), 1), DURA, 0)
+    for u in (-9, 9):
+        L.p(poli(*f((u - 1.4, -6.4), (u + 1.4, -6.4), (u + 1.4, 6.4), (u - 1.4, 6.4))), BRON, 'b', cont=True)
+    for x, y in ((4, 17), (3, 13), (27, 15), (28, 19), (25, 10)):                                   # granos que suben con la vuelta
+        L.p(rect(x, y, x + 1, y + 1), DURA, 2, cont=True)
+    L.chispa([(6, 6), (28, 5)], VIOL[2])
+
+@icono('Tiempo3')            # Segundo robado: el cronómetro sale disparado y deja atrás dos copias suyas, cada vez más claras
+def _(L):
+    for x, r, t in ((6.5, 5.0, 1), (11.5, 6.6, 2)):
+        L.p(elip(x, 17, r), VIOL, t, cont=True); L.p(elip(x, 17, r - 2), VIOL, t - 1)
+    L.p(rect(18, 5, 22, 8), BRON, 'b', cont=True)
+    L.p(rect(25, 8, 27, 10), BRON, 1, cont=True)
+    _caratula(L, 19.6, 17.4, 9.4, 0, 60, marca=False)
+    for y, x0, x1 in ((6, 3, 10), (28, 4, 12), (26, 2, 6)):
+        L.p(rect(x0, y, x1, y), DURA, 2)
+
+@icono('Tiempo4')            # Hora detenida: la tortuga del tiempo de frente, con su caparazón de reloj y su sonrisa tranquila
+def _(L):
+    pie = ['2a2f86', '4a55c8', '7c88f2', 'c4ccff']                                                # azul noche, como en el juego
+    for x in (3, 23):
+        L.p(rect(x, 22, x + 5, 29), pie, 'b', cont=True); L.p(rect(x, 28, x + 5, 29), pie, 0)      # las patas
+    L.p(elip(15.5, 13, 13, 11), ['1c2258', '343e9c', '5461d0', '9aa6ff'], 'o', cont=True)          # el caparazón
+    L.p(aro(15.5, 12, 10.2, 9.2, 1.4), BRON, 1)
+    L.oscuro(aro(15.5, 12, 9.6, 8.6, 1.0))
+    L.p(elip(15.5, 12, 8.8, 7.8), DURA, 3)
+    for i in range(12):
+        a = math.radians(i * 30)
+        L.px([(15.5 + math.cos(a) * 7.2, 12 - math.sin(a) * 6.2)], BRON[1])
+    L.p(rect(15, 6, 16, 14), VIOL, 0); L.p(rect(14, 9, 17, 11), VIOL, 0); L.p(rect(15, 6, 15, 13), VIOL, 1)   # las dos en las doce
+    cab = rect(10, 17, 21, 28) & ~(rect(10, 17, 10, 17) | rect(21, 17, 21, 17) | rect(10, 28, 10, 28) | rect(21, 28, 21, 28))
+    L.p(cab, pie, 'b', cont=True); L.p(rect(11, 18, 20, 19), pie, 3)
+    for x in (12, 18):
+        L.p(rect(x, 21, x + 1, 23), ['1c2436'], 0); L.px([(x, 21)], '#ffffff')
+    L.p(rect(13, 26, 18, 26), pie, 0); L.px([(12, 25), (19, 25)], pie[0])                           # la sonrisa
+
+NACA = ['5c6c9c', 'aebfe0', 'e4edfb', 'ffffff']        # nácar del Tridente
+CORA = ['8a2a44', 'e0605c', 'ff8e7c', 'ffd0c2']        # su coral
+ESPU = ['3f7fb8', '8cc8ec', 'dcf2ff', 'ffffff']        # espuma
+
+def _tridente(L, x, y, ang, largo, w=5.4, g=2.4, punta=11.0, asta=2.6, cinta=(0.4,), perla=1.6):
+    """el tridente de nácar: cola en (x,y), puntas hacia ang; tres puntas parejas que salen de una concha"""
+    f = giro(x, y, ang)
+    s = f.lado
+    b = largo - punta
+    L.p(trazo(f((0, 0), (b, 0)), asta), NACA, 'b', cont=True)
+    for u in cinta:
+        L.p(trazo(f((b * u, 0), (b * u + 1, 0)), asta), CORA, 2)
+    for v in (-w, w, 0):                                                                           # las puntas, parejas: la de en medio, más larga
+        l = largo if v == 0 else largo - 2.6
+        q = punta * 0.42                                                                            # lo que mide el filo de la punta
+        L.p(poli(*f((b, v - g / 2), (l - q, v - g / 2 - 0.4), (l + 0.6, v), (l - q, v + g / 2 + 0.4), (b, v + g / 2))), NACA, 1, cont=True)
+        L.p(trazo(f((b + 1, v + s * g * 0.3), (l - 1.6, v + s * g * 0.2)), 1), NACA, 3)
+    con = poli(*f((b - 4, -1.4), (b - 1.6, -w - 0.6), (b + 0.8, -w - 1.6), (b + 1.8, 0), (b + 0.8, w + 1.6), (b - 1.6, w + 0.6), (b - 4, 1.4)))
+    L.p(con, NACA, 'b', cont=True)                                                                 # la concha de abanico
+    px, py = f((b - 0.8, 0))[0]
+    L.p(elip(px, py, perla), CORA, 'o', cont=True)                                                 # la perla
+
+@icono('Tridente')           # Tridente del Abismo: la cabeza de nácar, con su concha, su perla y las tres puntas parejas
+def _(L):
+    _tridente(L, 3, 28.5, 47, 35.5, w=7, g=2.6, punta=16.5, asta=3.2, cinta=(0.25, 0.6), perla=2.2)
+    L.chispa([(4, 10), (6, 13), (26, 27), (22, 29)], CORA[2])
+
+@icono('Tridente2')          # Ida y vuelta: sale derecho, y una ola lo trae de regreso
+def _(L):
+    vuelta = suave([(28, 13), (28, 22), (20, 27), (10, 26.5)])
+    L.p(trazo(vuelta, 2.4, 5.0), ESPU, 0, cont=True); L.p(trazo(vuelta, 1.2, 2.8), ESPU, 1); L.p(trazo(vuelta, 1, 1, ini=0.35), ESPU, 3)
+    L.p(poli((11, 21), (11, 31), (3, 26.5)), ESPU, 1, cont=True); L.p(poli((10, 24), (10, 27), (5, 26.4)), ESPU, 3)
+    _tridente(L, 3, 20.5, 36, 28, w=5.4, g=2, punta=13, asta=2.2)
+
+@icono('Tridente3')          # Remolque: el tridente jala derecho, montado en la ola que levanta
+def _(L):
+    ola = poli((2, 29), (2, 25), (7, 23), (12, 19), (18, 17), (24, 18), (28, 22), (29, 26), (26, 24), (23, 23), (21, 25), (23, 29))
+    L.p(ola, ESPU, 1, cont=True); L.p(ola & (YY >= 27), ESPU, 0)
+    L.p(ola & ~mueve(ola, 0, 1), ESPU, 3); L.p(trazo(suave([(6, 26), (12, 22.5), (18, 20.5), (22, 20.5)]), 1), ESPU, 3)
+    _tridente(L, 2, 10, 0, 28, w=5.4, g=2.2, punta=12.5, asta=2.6)
+    L.chispa([(27, 14), (29, 19), (3, 19), (7, 17)], ESPU[2])
+
+@icono('Tridente4')          # Estampida del mar: un caballo de espuma con la crin hecha ola
+def _(L):
+    cue = poli((14, 10), (24, 9), (29, 18), (29, 29), (12, 29), (15, 21))                         # el cuello
+    L.p(cue, ESPU, 1); L.p(poli((13, 29), (16, 20), (19, 22), (18, 29)), ESPU, 0)
+    cab = poli((12, 6), (18, 5), (21, 12), (17, 20), (12, 22), (9, 25), (5, 25), (3, 22), (4, 18), (8, 12))
+    L.p(cab, ESPU, 2, cont=True)
+    L.p(poli((8, 12), (12, 6), (13, 7), (9, 14), (5, 19), (4, 19)), ESPU, 3)                       # la luz del hocico
+    L.p(poli((17, 20), (12, 22), (9, 25), (7, 25), (11, 20), (16, 17)), ESPU, 1)                   # la quijada
+    L.p(poli((12, 8), (12, 2), (17, 6)), ESPU, 3, cont=True); L.p(poli((13, 7), (13, 4), (15, 6)), CORA, 2)   # la oreja
+    for x, y, r in ((27, 25, 3.6), (27, 18, 3.9), (24, 11.5, 3.9), (19, 6.5, 3.4)):                # la crin: rizos de ola
+        L.p(elip(x, y, r), ESPU, 1, cont=True); L.p(elip(x - 0.7, y - 0.8, r - 1.2), ESPU, 3)
+    L.p(rect(10, 13, 11, 14), CORA, 1); L.oscuro(rect(9, 12, 12, 12)); L.px([(10, 13)], '#ffffff')  # el ojo encendido
+    L.oscuro(rect(5, 21, 5, 21)); L.oscuro(rect(6, 23, 9, 23))
+
 def pinta_icono(nombre):
     L = Lienzo()
     if nombre in ICONOS:

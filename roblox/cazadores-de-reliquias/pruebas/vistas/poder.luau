@@ -35,6 +35,14 @@ local CAMARAS = {
 	atras = { X - 17, 9, Z + 5, X + 14, 4, Z - 1 },
 	alta = { X - 22, 17, Z + 9, X + 18, 5, Z - 1 },
 }
+do -- sin misión no hay rastro dorado en el piso
+	local J2 = M.modulo("ServerScriptService/Juego/Jugadores")
+	for _, e in J2.todos() do
+		e.partida.mision = mision("fin")
+		J2.publicar(e)
+	end
+	M.avanzar(1.5)
+end
 local APUNTA = tonumber(D.punto) or 60
 if D.blanco then
 	local info = M.modulo("ReplicatedStorage/Compartido/Config").Enemigos[D.blanco]

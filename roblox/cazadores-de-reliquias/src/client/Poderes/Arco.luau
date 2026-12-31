@@ -99,7 +99,8 @@ return function(otro: boolean, mezcla: boolean)
 		function(d: Vfx.Datos)
 			local largo = if d.largo > 1 then d.largo else d.alcance
 			local de, a = boca(d, 2.5), boca(d, 0) + d.dir * largo
-			local hasta = math.clamp((d.punto - de):Dot(d.dir), 9, math.max(9, largo - 2)) -- a qué distancia está a quien le apunta
+			local toca = Vfx.primero(d, d.radio)
+			local hasta = math.clamp(if toca then (toca - de):Dot(d.dir) else largo * 0.6, 9, math.max(9, largo - 2)) -- a qué distancia está el primero que atraviesa
 			local blanco = de + d.dir * hasta
 			E.aura(d, 8.5, 0.5)
 			Vfx.raya("FxCintaFilo", de, a, 0.7, d.color2, 0.34, { entra = 0.2, brillo = 1.6, w0 = 0.6 })
@@ -208,7 +209,8 @@ return function(otro: boolean, mezcla: boolean)
 		-- Lluvia de Ra: se hace tarde y el Ojo de Ra se abre contra el cielo, encima de la zona; de su iris cae una flecha por golpe
 		function(d: Vfx.Datos)
 			local s, r = Vfx.suelo(d.punto), d.radio
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 10), 26, 14)
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 10), 26, { detras = 14, fondo = 14, tras = 10 })
+			local jefe = Vfx.conJefe(s) -- detrás de él, más grande y más arriba: que se le asomen la cabeza y las dos alas
 			local fondo = foro.dir
 			local lado = derecha(fondo)
 			E.sello(s, r * 0.3, r * 0.85, 2.2, 1)
@@ -216,8 +218,8 @@ return function(otro: boolean, mezcla: boolean)
 			-- el Halcón gigante: detrás del blanco, de frente a quien ataca desde el primer instante; cada golpe es un aletazo
 			local sale, final = 0.6 - 0.11, 0.6 - 0.11 + 5 * 0.22
 			local gigante = Vfx.hay("HalconCuerpo") and Vfx.hay("HalconAlaD") and Vfx.hay("FlechaRa")
-			local talla = (3.6 + d.rework * 0.2) * foro.k -- unos 46 studs de punta a punta
-			local mano = foro.pie + ARRIBA * 13 * foro.k
+			local talla = (3.6 + d.rework * 0.2) * foro.k * (if jefe then 1.2 else 1) -- unos 46 studs de punta a punta
+			local mano = foro.pie + ARRIBA * (if jefe then 22 else 13) * foro.k
 			local parado = (-fondo * 0.8 - ARRIBA * 0.6).Unit -- se cierne de cara a quien mira, con el lomo y las alas a la vista
 			local banda = if azar:NextNumber() < 0.5 then 1 else -1
 			local function posa(p: Vector3): CFrame

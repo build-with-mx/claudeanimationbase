@@ -52,6 +52,21 @@ TONOS = {
               (entre(150, 240, .02), ['#180a3e', '#4a1cae', '#8a44f6', '#bc84ff', '#ecd8ff', '#fbf4ff'])],
     # el agua del abismo: verde que brilla, sobre un fondo violeta
     'Marea': [(entre(160, 285, .015), [(.24, '#160a3c'), (.40, '#3a2296'), (.58, '#1e8c86'), (.76, '#38e2a8'), (.88, '#a2ffd8'), (.97, '#f0fff8'), (1, '#ffffff')])],
+    # el corazón de la montaña se enciende: el granito arde en ámbar y lo que era ámbar es escarcha
+    'Punos': [(entre(230, 310, .02), ['#1c0c08', '#6a2c0c', '#d07414', '#ffac34', '#ffd87c', '#fff2c8', '#ffffff']),
+              (entre(40, 110, .04), ['#122a6a', '#2a70e4', '#7cbcff', '#d6edff', '#ffffff'])],
+    # primavera: la hoja se vuelve cerezo en flor y la flor, oro y crema
+    'Jungla': [(entre(95, 200, .03), ['#2c0a2a', '#8a2264', '#e45aa4', '#ff9ccc', '#ffd8ea', '#fff6fa']),
+               (entre(310, 20, .04), ['#5a2a14', '#c8702a', '#ffb84c', '#ffe08c', '#fff6d2', '#ffffff'])],
+    # oro macizo: el hierro se vuelve oro y su luz carmesí, blanco de fragua
+    'Cadenas': [(entre(335, 45, .04), ['#3a2208', '#a8782c', '#ffdf96', '#fff4d2', '#ffffff']),
+                (entre(230, 310, .008), ['#241004', '#6e3a08', '#c8800c', '#ffc132', '#ffe68a', '#fffbe2'])],
+    # medianoche: la arena se vuelve cielo de noche y el violeta, luz de luna
+    'Tiempo': [(entre(265, 325, .03), ['#2e1c10', '#94642a', '#ffca62', '#ffe8a8', '#fffbec']),
+               (entre(325, 110, .02), ['#0a0828', '#2a2888', '#5854e8', '#8c88ff', '#cecbff', '#ffffff'])],
+    # arrecife vivo: el nácar se vuelve mar de atardecer (violeta abajo, durazno arriba: roja, el agua parecería sangre) y su chispa de coral, agua marina
+    'Tridente': [(entre(335, 70, .035), ['#06303e', '#0f7c92', '#3fd4ea', '#a6f6ff', '#f0ffff']),
+                 (entre(200, 315, .008), ['#140e36', '#3e2670', '#7a4aa8', '#c88ad6', '#ffb8a4', '#ffe6d8', '#ffffff'])],
     # del sol a la luna llena: plata y violeta
     'Arco': [(entre(180, 230, .03), ['#1a0a44', '#5a24c0', '#9a5cff']),
              (entre(50, 120, 0, .78), [(.80, '#8fa4e8'), (.88, '#c3d2ff'), (.95, '#eef3ff'), (1, '#ffffff')])],
@@ -81,6 +96,8 @@ TONOS = {
 # Lo que se tiende en el piso nunca va de rojo: rojo en el piso es «aquí va a caer un golpe».
 EN_PISO = {
     'Lanza': [(entre(260, 320, .05), ['#1e0c14', '#4c1a28', '#a8465a', '#ffb0b4'])],
+    'Tridente': [(entre(335, 70, .035), ['#5a3a34', '#c89a8c', '#ffe0d2', '#fff8f2']),
+                 (entre(200, 315, .008), ['#062430', '#0e4a5c', '#1f8ea2', '#58d8e6', '#b6f6fb', '#f0ffff'])],
     'Dragon': [(entre(220, 270, .03), ['#1c100c', '#4a2412', '#9a5418']), (entre(150, 180, .015), ['#ffa21c', '#ffc93c', '#ffeb94', '#fffbe4'])],
     'Rayo': [(entre(260, 300, .03), [(.20, '#14080e'), (.34, '#2e121c'), (.48, '#5c2836'), (.61, '#e87c8a'), (.77, '#ffb8c0'), (.92, '#ffeaec')]),
              (entre(50, 110, .05, .8), [(.83, '#ffc0a0'), (.91, '#ffe0cc'), (.97, '#fff6f0')])],

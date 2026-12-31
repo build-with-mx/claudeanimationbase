@@ -186,7 +186,7 @@ return function(otro: boolean, mezcla: boolean)
 			local s, r = Vfx.suelo(d.pos), d.radio
 			-- el Autómata cae enfrente, de cara a quien lo llamó, y baja los rayos con los puños
 			local alto = 23 + d.rework -- más alto se le sale la cabeza de la pantalla
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 27), alto)
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 27), alto, { ancho = 11 })
 			local pie, fondo = foro.pie, foro.dir
 			alto *= foro.k
 			local lado = V(-fondo.Z, 0, fondo.X)

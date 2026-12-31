@@ -99,14 +99,14 @@ return function(otro: boolean, mezcla: boolean)
 			task.wait(0.22)
 			local alto = 28 + d.rework * 1.5
 			-- quien la recibe tiene la cámara pegada al círculo: las manos le salen del otro lado y más chicas, y a través del tornado ve a su rival
-			local foro = Vfx.foro(d, s, 20)
+			local foro = Vfx.foro(d, s, 20, { fondo = 12 })
 			local fondo, suya = foro.dir, foro.ajeno
-			tornado(s, alto, dura + 0.1, nil, if suya then 0.6 else 0.72, if suya then 0.5 else nil)
-			E.muralla(if suya then foro.pie else s + d.dir * 4, fondo, r * 1.35, 21 + d.rework * 1.5, 5, dura + 0.4) -- la lumbre verde los encierra por detrás
+			tornado(s, if suya then alto else alto * foro.k, dura + 0.1, nil, if suya then 0.6 else 0.72, if suya then 0.5 else nil)
+			E.muralla(if suya then foro.pie else foro.pie + d.dir * 4, fondo, r * 1.35, 21 + d.rework * 1.5, 5, dura + 0.4) -- la lumbre verde los encierra por detrás
 			local lado, vive = derecha(d.dir), cada * golpes + 0.3
 			for x = -1, 1, 2 do
 				local suyo = E.toca(if x < 0 then 1 else 2) -- con el Rework I, una mano de cada color
-				local base = Vfx.suelo(s + lado * x * (r * 0.95 + 2) + fondo * (if suya then 8 else -3))
+				local base = if suya then Vfx.suelo(s + lado * x * (r * 0.95 + 2) + fondo * 8) else Vfx.suelo(foro.pie + lado * x * (r * 0.95 + 2) - fondo * 3)
 				local mira = (lado * x * 0.3 - fondo).Unit -- enseña la palma con los dedos abiertos, y se ladea hacia el centro para apretar
 				Vfx.mueve("ManoMomia", vive, function(f: number)
 					local t = f * vive
@@ -114,7 +114,7 @@ return function(otro: boolean, mezcla: boolean)
 					local aprieta = math.max(0, 1 - ((t - 0.08) % cada) / cada * 1.7) * (if t < 0.08 then 0 else 1)
 					local cierra = math.clamp((t - cada * (golpes - 1) - 0.12) / 0.14, 0, 1)
 					local p = base - lado * x * (aprieta * 1.6 + cierra * r * 0.5) - ARRIBA * (18 * sale * sale + math.max(0, f - 0.9) * 90)
-					return CFrame.new(p) * CFrame.fromAxisAngle(fondo, -x * (0.1 + aprieta * 0.26 * (1 - cierra) + cierra * 0.16)) * CFrame.lookAlong(Vector3.zero, mira), if suya then 1.05 else 1.75 + d.rework * 0.12
+					return CFrame.new(p) * CFrame.fromAxisAngle(fondo, -x * (0.1 + aprieta * 0.26 * (1 - cierra) + cierra * 0.16)) * CFrame.lookAlong(Vector3.zero, mira), if suya then 1.05 else (1.75 + d.rework * 0.12) * foro.k
 				end, { color = if suyo == E then d.color else suyo.luz })
 				suyo.columna(base, 13, 0.7) -- sale entre lumbre
 				arena(base, 5, 5)
@@ -193,9 +193,9 @@ return function(otro: boolean, mezcla: boolean)
 			sonido("magia", s, 0.6, 0.8)
 			sonido("retumbo", s, 0.8, 1)
 			-- el Faraón sale de la arena detrás del blanco y azota el piso con las dos manos
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * r * 0.55), 35 + d.rework * 1.5, 14)
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * r * 0.55), 35 + d.rework * 1.5, { detras = 14, fondo = 14, tras = r * 0.55 + 4, ancho = 13 })
 			local fondo = foro.dir
-			local atras, alto = Vfx.encuadra((if foro.ajeno then foro.pie else s + d.dir * r * 0.55) + ARRIBA * 0.4, r * 2.1 * (1 + d.rework * 0.05), if foro.ajeno then 0 else nil)
+			local atras, alto = Vfx.encuadra(foro.pie + ARRIBA * 0.4, r * 2.1 * (1 + d.rework * 0.05), if foro.ajeno then 0 else nil)
 			local talla = (35 + d.rework * 1.5) * foro.k -- es un busto: de menos se ve chico, y un poco enterrado se le ve la corona completa
 			local sale = 0.4
 			E.pasillo(d.pos + d.dir * 2, s, 0.6, 13, 1.9)

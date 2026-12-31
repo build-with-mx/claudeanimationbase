@@ -1,1 +1,1 @@
-escenaDeAtaques({ "Alba", "Arco", "Guadana", "Dragon" }, 0)
+escenaDeAtaques({ "Alba", "Arco", "Guadana", "Punos", "Tridente", "Cadenas", "Dragon" }, 0)

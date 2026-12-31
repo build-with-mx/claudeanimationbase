@@ -469,7 +469,18 @@ J.darObjeto = function(quien, familia, ...) dio[familia] = (dio[familia] or 0) +
 teletransportar(j, 0, 12) M.avanzar(1)
 for _ = 1, 40 do e.partida.cofres.elegido = 0 abrirCofre(j, "elegido") end
 J.darObjeto = darObjeto
-revisar("El Cofre del Elegido da Fuego o Hielo", (dio.Fuego or 0) > 5 and (dio.Hielo or 0) > 5 and dio.Rayo == nil, `Fuego {dio.Fuego}, Hielo {dio.Hielo}, Rayo {dio.Rayo}`)
+do -- los que salen en cofres y no son débiles contra el primer jefe, todos; y ninguno más
+	local Hab, faltan, sobran = M.modulo("ReplicatedStorage/Compartido/Habilidades"), {}, {}
+	local primero = M.modulo("ReplicatedStorage/Compartido/Config").Enemigos.JefePiedra.elemento
+	for _, id in Hab.Orden do
+		local f = Hab.Familias[id]
+		local puede = f.tipo == "poder" and not f.origen and f.debilContra ~= primero
+		if puede and (dio[id] or 0) < 3 then table.insert(faltan, `{id} {dio[id] or 0}`) end
+		if not puede and dio[id] then table.insert(sobran, id) end
+	end
+	revisar("El Cofre del Elegido da cualquiera de los poderes que le sirven a quien empieza, y ninguno más", #faltan == 0 and #sobran == 0 and dio.Fuego ~= nil and dio.Rayo == nil,
+		`casi no salen: {table.concat(faltan, ", ")}; no deberían: {table.concat(sobran, ", ")}`)
+end
 
 -- en una escena tu cuerpo se ve aunque juegues en primera persona
 local piedra

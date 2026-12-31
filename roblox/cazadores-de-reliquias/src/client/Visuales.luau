@@ -24,6 +24,7 @@ local Poderes = require(script.Parent:WaitForChild("Poderes"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Animaciones = require(script.Parent:WaitForChild("Animaciones"))
 local Modelos = require(script.Parent:WaitForChild("Modelos"))
+local Cadena = require(script.Parent:WaitForChild("Cadena"))
 local Mano = require(script.Parent:WaitForChild("Mano"))
 local Paisaje = require(script.Parent:WaitForChild("Paisaje"))
 local Cuerpos = require(script.Parent:WaitForChild("Cuerpos"))
@@ -429,7 +430,7 @@ end
 
 local ESTILO: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "golpe", Fuego = "ceniza", Hielo = "hielo", Rayo = "rayo",
-	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos", Dagas = "corte", Marea = "agua",
+	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos", Dagas = "corte", Marea = "agua", Punos = "golpe", Jungla = "flores", Cadenas = "golpe", Tiempo = "arena", Tridente = "agua",
 }
 local function romper(c: Cuerpo, familia: string, rework: number)
 	local c1, c2 = Habilidades.colores(familia, rework)
@@ -513,7 +514,7 @@ local function romper(c: Cuerpo, familia: string, rework: number)
 			t.v *= 0.35
 		end
 	elseif estilo == "arena" then -- se vuelve arena y se escurre
-		pintar(trozos, Color3.fromRGB(214, 184, 118), 0.9, Enum.Material.Sand)
+		pintar(trozos, if familia == "Tiempo" then f.color:Lerp(Color3.new(1, 1, 1), 0.3) else Color3.fromRGB(214, 184, 118), 0.9, Enum.Material.Sand)
 		Vfx.motas("Humo", CFrame.new(centro), { n = 12, color = Color3.fromRGB(180, 150, 90), color2 = Color3.fromRGB(220, 196, 130), area = Vector3.new(4, 6, 4) * k, tam = { 1.6 * k, 2.6 * k, 3 * k }, vida = { 0.6, 1.1 }, vel = { 1, 5 * k }, abre = 180, cae = 16, freno = 2, brillo = 1, suma = 0, alfa = { 0.35, 0.55, 1 }, giro = { 0, 360 } })
 		Dibujo.sonido("raspar", centro, 1.2, 1.6)
 		for _, t in trozos do
@@ -532,6 +533,16 @@ local function romper(c: Cuerpo, familia: string, rework: number)
 		for _, t in trozos do
 			t.v = Vector3.new(t.v.X * 0.35, t.v.Y * 0.1, t.v.Z * 0.35)
 			t.espera = math.clamp(1 - (t.cf.Y - pie.Y) / (7 * k), 0, 1) * 0.12
+		end
+	elseif estilo == "flores" then -- se cubre de hojas y se deshace en pétalos
+		pintar(trozos, f.color:Lerp(Color3.new(0, 0, 0), 0.35), 0.85, Enum.Material.Grass)
+		Vfx.motas("Hoja", CFrame.new(centro), { n = 8, color = f.color, area = Vector3.new(4, 6, 4) * k, tam = { 0.8 * k, 1.2 * k, 0.9 * k }, vida = { 0.8, 1.4 }, vel = { 4, 11 * k }, abre = 180, cae = 14, freno = 2, giro = { 0, 360 }, gira = { -180, 180 }, brillo = 1.3 })
+		Vfx.motas("FxPetalo", CFrame.new(centro), { n = 14, color = f.color2, color2 = Color3.new(1, 1, 1), area = Vector3.new(4, 6, 4) * k, tam = { 0.7 * k, 1.2 * k, 0.8 * k }, vida = { 0.9, 1.6 }, vel = { 5, 13 * k }, abre = 180, cae = 9, freno = 2, giro = { 0, 360 }, gira = { -160, 160 }, brillo = 1.6 })
+		Dibujo.sonido("soplo", centro, 1.2, 0.9)
+		Dibujo.sonido("carillon", centro, 1.3, 0.5)
+		for _, t in trozos do
+			t.v = Vector3.new(t.v.X * 0.4, t.v.Y * 0.3, t.v.Z * 0.4)
+			t.espera = math.clamp((t.cf.Y - pie.Y) / (7 * k), 0, 1) * 0.2
 		end
 	elseif estilo == "luz" then -- se vuelve luz y asciende
 		pintar(trozos, f.color, 0.85, NEON)
@@ -961,10 +972,11 @@ local function revisarMano(j: Player, personaje: Model)
 	if viejo and viejo.modelo then
 		viejo.modelo:Destroy()
 	end
-	local modelo, satelites = Modelos.enMano(mano, texto, despierta, parteDe(personaje, "LeftHand", "Left Arm"))
+	local modelo, satelites, sarta = Modelos.enMano(mano, texto, despierta, parteDe(personaje, "LeftHand", "Left Arm"))
 	if modelo then
 		modelo.Parent = personaje
 	end
+	Cadena.toma(personaje, mano, sarta)
 	enMano[personaje] = { modelo = modelo, firma = firma, version = Modelos.version, satelites = satelites, tool = tool, id = id }
 	if viejo and viejo.firma == firma then
 		return -- es la misma: sólo le llegó su modelo
@@ -1062,13 +1074,18 @@ end
 type Clavada = { base: BasePart, modelo: Model, version: number, lugar: CFrame, colores: { [BasePart]: Color3 } }
 local clavadas: { [string]: Clavada } = {}
 local AGARRE = 3.15 -- altura de la empuñadura sobre la piedra
+local HUNDE: { [string]: number } = { Punos = 1.85, Tridente = -1.3 } -- las que no tienen hoja que clavar van más abajo; el tridente, más arriba: que se le vean las puntas
+local ENCIENDE: { [string]: Color3 } = { Punos = Color3.fromRGB(255, 200, 104) } -- de qué color se encienden al jalarlas: una hoja delgada, de blanco; algo tan ancho, así, taparía todo
+local function altura(id: unknown): number
+	return AGARRE - (if type(id) == "string" then HUNDE[id] or 0 else 0)
+end
 local mias: { [string]: number }? = nil -- reliquias que ya tengo (llega del servidor)
 local piedras: { BasePart } = {} -- se buscan una vez: el mapa no cambia
 function Visuales.inventario(reliquias: { [string]: number })
 	mias = reliquias
 end
 local function clavar(id: string, piedra: BasePart, rareza: number): Clavada
-	local lugar = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2 + AGARRE, 0) * gira(0, 90, 0) * gira(-90, 0, 0)
+	local lugar = piedra.CFrame * CFrame.new(0, piedra.Size.Y / 2 + altura(id), 0) * gira(0, 90, 0) * gira(-90, 0, 0)
 	local base = Dibujo.parte(Enum.PartType.Block, Vector3.one * 0.2, lugar, Color3.new(1, 1, 1), NEON, 1)
 	local m = Modelos.reliquia(base, CFrame.new(), id, rareza, 0)
 	m.Parent = base
@@ -1121,15 +1138,20 @@ local function revisarPiedras()
 		end
 	end
 end
--- `f` de 0 a 1: el arma tiembla, sube un poco y se va poniendo blanca.
+-- ¿Es de las anchas? La cámara la mira desde más lejos.
+function Visuales.ancha(piedra: BasePart): boolean
+	local id = piedra:GetAttribute("Escondida")
+	return type(id) == "string" and HUNDE[id] ~= nil
+end
+-- `f` de 0 a 1: el arma tiembla, sube un poco y se va encendiendo.
 function Visuales.jalarPiedra(id: string, f: number)
 	local c = clavadas[id]
 	if c then
-		local t = f * 0.09
+		local t, claro = f * 0.09, ENCIENDE[id] or Color3.new(1, 1, 1)
 		c.base.CFrame = CFrame.new(0, f * 0.7, 0) * c.lugar * CFrame.Angles(azar:NextNumber(-t, t), azar:NextNumber(-t, t), 0)
 		for p, color in c.colores do
-			p.Color = color:Lerp(Color3.new(1, 1, 1), f)
-			if f > 0.55 then
+			p.Color = color:Lerp(claro, f)
+			if f > (if ENCIENDE[id] then 0.8 else 0.55) then
 				p.Material = NEON
 				local piel = p:FindFirstChildWhichIsA("SurfaceAppearance")
 				if piel then
@@ -1141,7 +1163,7 @@ function Visuales.jalarPiedra(id: string, f: number)
 end
 -- Dónde está la empuñadura (para la cámara y las chispas).
 function Visuales.agarre(piedra: BasePart): Vector3
-	return piedra.Position + Vector3.new(0, piedra.Size.Y / 2 + AGARRE, 0)
+	return piedra.Position + Vector3.new(0, piedra.Size.Y / 2 + math.min(AGARRE, altura(piedra:GetAttribute("Escondida"))), 0) -- la que sobresale más se agarra a la misma altura
 end
 -- Se vuelve a armar en la siguiente revisión si todavía no es tuya.
 function Visuales.quitarPiedra(id: string)
@@ -1376,7 +1398,7 @@ function Visuales.iniciar()
 		end
 	end)
 
-	for _, nombre in { "Armas", "Armas2", "Equipo" } do
+	for _, nombre in { "Armas", "Armas2", "Armas3", "Armas4", "Armas5", "Equipo" } do
 		task.spawn(function()
 			local kit = Paisaje.recibir(nombre)
 			if kit then
@@ -1526,6 +1548,7 @@ function Visuales.iniciar()
 				q.w.C0 = q.centro * CFrame.Angles(0.4, ang, 0) * CFrame.new(0, math.sin(ang * 1.7) * 0.25, -q.radio) * CFrame.Angles(ang, ang, 0)
 			end
 		end
+		Cadena.paso(dt, ahora, ojo)
 		for personaje, suyo in vestidos do -- la tela de las capas
 			local v = suyo.espalda
 			local capa = v and v.puesto.capa
@@ -1552,6 +1575,7 @@ function Visuales.iniciar()
 				end
 			end
 		end
+		Cadena.limpia()
 		revisarPiedras()
 	end)
 end

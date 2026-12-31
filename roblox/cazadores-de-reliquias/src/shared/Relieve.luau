@@ -8,6 +8,7 @@ Relieve.ESCALON = 2 -- se sube caminando
 Relieve.AGUA = -0.9 -- la superficie del río (o de la lava)…
 Relieve.FONDO = -2 -- …y su fondo: llega a las rodillas
 Relieve.CASCADA = Vector3.new(112.6, 31.5, -447) -- de donde cae el agua del acueducto roto
+Relieve.GRUTA = Vector3.new(-184, 0, -81.5) -- la cueva de la laguna donde encalló el barco; su boca, detrás del agua que cae, mira al norte
 
 export type Cosa = { que: string, x: number, z: number, talla: number, giro: number } -- giro: en grados
 -- Un puente, visto desde su centro y a lo largo de su camino: qué tan alto va, hasta dónde es plano, dónde acaba y cuánto mide de cada lado.

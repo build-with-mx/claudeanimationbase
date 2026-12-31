@@ -72,6 +72,7 @@ export type Golpe = {
 	direccion: Vector3?,
 	centro: Vector3?,
 	empuja: number?, -- con qué velocidad empuja o jala, si no es la de siempre (dura 0.2 s)
+	trae: Vector3?, -- lo engancha y lo trae hasta aquí
 	frena: number?, -- segundos que deja más lento, además de su efecto (golpes seguidos)
 	fuerte: boolean?, -- es el cuarto golpe seguido: se dibuja más grande
 	rework: number?, -- el del ataque: de qué color revienta sobre quien lo recibe
@@ -274,6 +275,7 @@ local function fallo(a: Entidad?, b: Entidad)
 	explicar(a, b)
 end
 
+local DEJA_CERCA = 6 -- a cuántos studs de ti queda quien traes con un gancho
 local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugadores: boolean)
 	local ahora = os.clock()
 	local efecto = golpe.efecto
@@ -297,7 +299,7 @@ local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugado
 		if efecto == "elevar" and mover then
 			mover(Vector3.new(0, 45, 0), 0.25)
 		end
-		Combate.efecto("estado", pos, { pos = pos, efecto = efecto, dur = dur, quien = b.jugador and b.jugador.UserId, nombre = b.nombre })
+		Combate.efecto("estado", pos, { pos = pos, efecto = efecto, dur = dur, familia = golpe.familia, rework = golpe.rework, quien = b.jugador and b.jugador.UserId, nombre = b.nombre })
 	elseif (efecto == "empujar" or efecto == "atraer") and mover then
 		local centro = golpe.centro
 		local hacia = golpe.direccion or Vector3.zero
@@ -308,7 +310,16 @@ local function aplicarEfecto(b: Entidad, pos: Vector3, golpe: Golpe, entreJugado
 			end
 		end
 		local v = if efecto == "empujar" then hacia * (golpe.empuja or 55) + Vector3.new(0, 18, 0) else hacia * -(golpe.empuja or 50)
-		mover(v, 0.2)
+		local trae = golpe.trae
+		if trae then -- el gancho: hasta quien lo lanzó, sin pasarse
+			local va = Vector3.new(trae.X - pos.X, 0, trae.Z - pos.Z)
+			local falta = va.Magnitude - DEJA_CERCA
+			if falta < 1 then
+				return
+			end
+			v = va.Unit * (falta / 0.25)
+		end
+		mover(v, if trae then 0.25 else 0.2)
 	end
 end
 
@@ -650,6 +661,7 @@ function Combate.ejecutar(a: Entidad, familia: string, indice: number, rareza: n
 			elseif h.forma == "circulo" then
 				repartir(enCirculo(a, aqui, radio), aqui)
 			elseif h.forma == "linea" then
+				golpe.trae = if h.trae then aqui else nil
 				repartir(enLinea(a, aqui, direccion, h.alcance + gracia, radio), nil)
 			elseif h.forma == "embestida" then
 				local mover = a.mover

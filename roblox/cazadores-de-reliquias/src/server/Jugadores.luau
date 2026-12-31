@@ -773,6 +773,7 @@ function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: num
 	local e = estados[j]
 	local rareza = Botin.sortear(tabla, azar:NextNumber(), suerte or Jugadores.suerte(j))
 	local opciones = Botin.salen(rareza) -- primero la categoría; luego cuál, entre las que llegan a ella
+	local faltan = true -- le falta alguna de ésas
 	if estrena and e then
 		local nuevas = {}
 		for _, familia in opciones do
@@ -780,7 +781,13 @@ function Jugadores.sortear(j: Player, tabla: string, origen: string, suerte: num
 				table.insert(nuevas, familia)
 			end
 		end
-		opciones = if #nuevas > 0 then nuevas else opciones
+		faltan = #nuevas > 0
+		opciones = if faltan then nuevas else opciones
+	end
+	local propia = if Config.Cofres[tabla] then Config.Cofres[tabla].propia else nil -- la que sólo guarda ese cofre
+	local ya = estrena and e and propia and e.partida.reliquias[propia]
+	if propia and not ya and Habilidades.Familias[propia].tope >= rareza and (not faltan or azar:NextNumber() < Config.PartePropia) then
+		return Jugadores.darObjeto(j, propia, rareza, origen)
 	end
 	return Jugadores.darObjeto(j, opciones[azar:NextInteger(1, #opciones)], rareza, origen)
 end

@@ -146,8 +146,8 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		deshacer(d.personaje, 0.7)
 	end },
 	piedra = { pose = "MuertePiedra", f = function(d)
-		local arena = d.familia == "Maldicion"
-		local color = if arena then Color3.fromRGB(216, 184, 112) else Color3.fromRGB(118, 116, 122)
+		local arena = d.familia == "Maldicion" or d.familia == "Tiempo"
+		local color = if d.familia == "Tiempo" then d.c1:Lerp(BLANCO, 0.35) elseif arena then Color3.fromRGB(216, 184, 112) else Color3.fromRGB(118, 116, 122)
 		silueta(d.personaje, color, 0.45, 0.42)
 		estatua(d.personaje, color, if arena then Enum.Material.Sand else PIEDRA, 0.45)
 		Vfx.piso("FxSello" .. d.familia, d.pie, 1.5, 6, 1.35, d.c1, { entra = 0.3, gira = 1.5, brillo = 1.8, alfa = { 0, 0.1, 0.2, 1 } })
@@ -345,6 +345,47 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		Vfx.motas("FxSalpica", CFrame.new(d.pie + ARRIBA * 0.6), { n = 5, color = d.c1, color2 = espuma, area = V(6, 0.3, 6), tam = { 1.6, 3.6, 2.8 }, vida = { 0.3, 0.5 }, vel = { 2, 6 }, abre = 40, giro = { -20, 20 }, brillo = 1.5, suma = 0.35 })
 		sonido("salpica", d.pie, 0.8, 0.8)
 	end },
+	flores = { pose = "MuerteFlores", f = function(d)
+		Vfx.pide({ kits = { "PoderJungla" }, dibujos = { "FxPetalo", "Hoja" } })
+		local h = silueta(d.personaje, d.c1, 0.4, 0.6)
+		local hoja = d.c1:Lerp(BLANCO, 0.35)
+		-- tres raíces lo abrazan
+		for i = 1, 3 do
+			local a = i / 3 * math.pi * 2 + 0.5
+			Vfx.brota("RaizGarfio", CFrame.new(d.pie + V(math.cos(a), 0, math.sin(a)) * 3) * A(0, math.pi / 2 - a, 0), 0.7, { entra = 0.16, queda = 1.05, calor = 0, sale = "hunde", color = hoja, desde = V(0.5, 0.05, 0.5) })
+		end
+		Vfx.polvo(d.pie, 6, 4)
+		sonido("rocas", d.pie, 1.5, 0.7)
+		task.wait(0.2)
+		-- cinco pétalos se cierran sobre él y se vuelven a abrir: ya no hay nadie
+		local petalos = {}
+		for i = 1, 5 do
+			petalos[i] = Vfx.cuerpo("FlorPetalo", BLANCO, nil, d.c2, 0.7)
+		end
+		local total, cierra, abre = 1.55, 0.24, 0.95
+		durante(total, function(f)
+			local s = f * total
+			local g = if s < cierra then 78 * (1 - (s / cierra) ^ 2) elseif s < abre then math.sin((s - cierra) * 16) * 2 else math.min(84, 84 * ((s - abre) / 0.16) ^ 0.5)
+			local k = 0.92 * math.min(1, s / 0.12) * math.min(1, (1 - f) * 5)
+			for i, x in petalos do
+				if f >= 1 then
+					Vfx.quita(x)
+				else
+					Vfx.colocar(x, CFrame.new(d.pie) * A(0, i / 5 * math.pi * 2, 0) * CFrame.new(0, 0, 1.6 * k) * A(math.rad(g), 0, 0), Vector3.one * math.max(0.02, k))
+				end
+			end
+		end)
+		sonido("soplo", d.centro, 0.9, 1)
+		task.wait(0.95)
+		animar(h, 0.05, { FillTransparency = 1 })
+		deshacer(d.personaje, 0)
+		Vfx.motas("FxPetalo", CFrame.new(d.centro), { n = 20, color = d.c2, color2 = BLANCO, area = V(2, 3, 2), tam = { 0.8, 1.4, 0.9 }, vida = { 1, 1.9 }, vel = { 8, 20 }, abre = 90, cae = 8, freno = 2.2, giro = { 0, 360 }, gira = { -160, 160 }, brillo = 1.7 })
+		Vfx.motas("Hoja", CFrame.new(d.centro), { n = 8, color = d.c1, area = V(2, 3, 2), tam = { 0.8, 1.2, 0.8 }, vida = { 0.9, 1.6 }, vel = { 6, 16 }, abre = 90, cae = 12, freno = 2, giro = { 0, 360 }, gira = { -180, 180 }, brillo = 1.3 })
+		Vfx.halo(d.centro, 11, d.c2, 0.4, 1.1)
+		Vfx.piso("FxOndas", d.pie, 2, 10, 0.7, d.c1, { brillo = 1.6, alfa = { 0, 0.1, 0.5, 1 } })
+		sonido("carillon", d.centro, 1.2, 1)
+		sonido("soplo", d.centro, 1.4, 0.9)
+	end },
 	cosmos = { pose = "MuerteCosmos", f = function(d)
 		local hoyo = d.centro + ARRIBA * 4.6
 		local traga = 1.24
@@ -375,6 +416,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 local CUAL: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "piedra", Maldicion = "piedra", Fuego = "ceniza",
 	Hielo = "hielo", Rayo = "rayo", Sombra = "sombra", Guadana = "sombra", Alba = "luz", Arco = "luz", Cosmos = "cosmos", Dagas = "corte", Marea = "agua",
+	Punos = "golpe", Jungla = "flores", Cadenas = "golpe", Tiempo = "piedra", Tridente = "agua",
 }
 -- Del color del golpe que lo venció: con `rework` de los que cambian de color, el segundo de esa reliquia.
 function Escenas.caida(personaje: Model, familia: string?, pos: Vector3, rework: number?)
@@ -612,13 +654,14 @@ function Escenas.huye(personaje: Model?, familia: string, piedra: BasePart, hoja
 end
 
 -- La escena de sacarla. Los tiempos son los de las cámaras (Cine.Tiempos).
+local EN_ALTO: { [string]: number } = { Punos = 5 } -- a qué altura cae el rayo: en la punta de la hoja en alto, o donde chocan los puños
 function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedra: BasePart, propio: boolean)
 	local T = Cine.Tiempos
 	local f, r = Habilidades.Familias[familia], Botin.de(familia, rareza)
 	local c1, c2 = f.color, f.color2
 	local cima = piedra.Position + ARRIBA * piedra.Size.Y / 2
 	local suelo = Vector3.new(piedra.Position.X, 0.6, piedra.Position.Z)
-	local punta = cima + ARRIBA * 12.6 -- la hoja en alto
+	local punta = cima + ARRIBA * (EN_ALTO[familia] or 12.6)
 	local inicio = os.clock()
 	local function hasta(t: number)
 		local falta = t - (os.clock() - inicio)
@@ -627,7 +670,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 		end
 	end
 	if personaje then
-		Animaciones.tocar(personaje, "Sacar")
+		Animaciones.sacar(personaje, familia)
 	end
 	-- sale: pantallazo, piedras y una ola de luz
 	Vfx.pide({ dibujos = { "FxSello" .. familia } })
@@ -706,7 +749,7 @@ function Escenas.sacar(personaje: Model?, familia: string, rareza: number, piedr
 	hasta(T.Cerca)
 	if propio then
 		Cine.fogonazo(c1, 0.35)
-		Cine.tarjeta(if Config.Escondidas[familia].guarda then "LA VENCISTE: AHORA ES TUYA" else "ARMA ESCONDIDA", f.nombre, `{r.nombre} · {f.habilidades[4].nombre}`, c1, T.Fin - T.Cerca - 0.6, familia)
+		Cine.tarjeta(if Config.Escondidas[familia].guarda then "LA VENCISTE: AHORA ES TUYA" else "ARMA ESCONDIDA", f.nombre, `{r.nombre} · {f.habilidades[4].nombre}`, if EN_ALTO[familia] then c2 else c1, T.Fin - T.Cerca - 0.6, familia)
 		sonido("victoria", nil, 0.85)
 	end
 	local falta = T.Fin - 0.6 - (os.clock() - inicio)

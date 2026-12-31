@@ -181,7 +181,7 @@ return function(otro: boolean, mezcla: boolean)
 			local golpes, cada = 5, 0.32
 			local abre, gira = 0.75, golpes * cada + 0.1
 			local hondo = Vfx.hay("AgujeroNegro") and Vfx.hay("PlanetaA")
-			local foro = Vfx.foro(d, s, 26, 14)
+			local foro = Vfx.foro(d, s, 26, { detras = 14, fondo = 14, ancho = 15 })
 			local fondo = foro.dir
 			local centro = foro.pie + ARRIBA * (if hondo then 11 else 7.5)
 			Cine.oscurecer(s, if hondo then OCASO else CLARO, 3.1, d.ajena)

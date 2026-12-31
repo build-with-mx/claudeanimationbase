@@ -1186,5 +1186,125 @@
   "nombre": "Marea4",
   "grupo": "ataque",
   "que": "Maremoto: la ola gigante con la cola de una ballena"
+ },
+ {
+  "celda": 198,
+  "nombre": "Punos",
+  "grupo": "familia",
+  "que": "Puños del Coloso: el par de puños de granito con nieve y ámbar"
+ },
+ {
+  "celda": 199,
+  "nombre": "Punos2",
+  "grupo": "ataque",
+  "que": "Ráfaga de montaña (linea): tres puños en ráfaga"
+ },
+ {
+  "celda": 200,
+  "nombre": "Punos3",
+  "grupo": "ataque",
+  "que": "Avalancha (embestida): el puño que cae con la ola de nieve"
+ },
+ {
+  "celda": 201,
+  "nombre": "Punos4",
+  "grupo": "ataque",
+  "que": "Furia del gigante (area): la cara del coloso con ojos de ámbar"
+ },
+ {
+  "celda": 202,
+  "nombre": "Jungla",
+  "grupo": "familia",
+  "que": "Reliquia de la Selva: flor fucsia de cinco pétalos con hoja"
+ },
+ {
+  "celda": 203,
+  "nombre": "Jungla2",
+  "grupo": "ataque",
+  "que": "Raíces hambrientas: raíces en jaula"
+ },
+ {
+  "celda": 204,
+  "nombre": "Jungla3",
+  "grupo": "ataque",
+  "que": "Flor de vida: flor abierta con luz de oro"
+ },
+ {
+  "celda": 205,
+  "nombre": "Jungla4",
+  "grupo": "ataque",
+  "que": "Flor devoradora: flor con colmillos"
+ },
+ {
+  "celda": 206,
+  "nombre": "Cadenas",
+  "grupo": "familia",
+  "que": "Cadenas del Carcelero: candado encendido y su cadena"
+ },
+ {
+  "celda": 207,
+  "nombre": "Cadenas2",
+  "grupo": "ataque",
+  "que": "Ven para acá: candado como anzuelo que jala"
+ },
+ {
+  "celda": 208,
+  "nombre": "Cadenas3",
+  "grupo": "ataque",
+  "que": "Torbellino de hierro: la cadena en aro con el candado"
+ },
+ {
+  "celda": 209,
+  "nombre": "Cadenas4",
+  "grupo": "ataque",
+  "que": "Bajo llave: celda con candado"
+ },
+ {
+  "celda": 210,
+  "nombre": "Tiempo",
+  "grupo": "familia",
+  "que": "Reliquia del Tiempo: reloj de bronce y arena"
+ },
+ {
+  "celda": 211,
+  "nombre": "Tiempo2",
+  "grupo": "ataque",
+  "que": "Arenas lentas: reloj de arena que da la vuelta"
+ },
+ {
+  "celda": 212,
+  "nombre": "Tiempo3",
+  "grupo": "ataque",
+  "que": "Segundo robado: cronómetro que sale disparado con sus copias"
+ },
+ {
+  "celda": 213,
+  "nombre": "Tiempo4",
+  "grupo": "ataque",
+  "que": "Hora detenida: la tortuga con caparazón de reloj"
+ },
+ {
+  "celda": 214,
+  "nombre": "Tridente",
+  "grupo": "familia",
+  "que": "Tridente del Abismo: cabeza de nácar con concha, perla de coral y tres puntas parejas"
+ },
+ {
+  "celda": 215,
+  "nombre": "Tridente2",
+  "grupo": "ataque",
+  "que": "Ida y vuelta: el tridente sale y una ola lo trae de regreso"
+ },
+ {
+  "celda": 216,
+  "nombre": "Tridente3",
+  "grupo": "ataque",
+  "que": "Remolque: el tridente jala montado en la ola"
+ },
+ {
+  "celda": 217,
+  "nombre": "Tridente4",
+  "grupo": "ataque",
+  "que": "Estampida del mar: caballo de espuma con crin de ola"
  }
 ]

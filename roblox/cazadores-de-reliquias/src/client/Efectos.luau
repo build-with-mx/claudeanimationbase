@@ -70,8 +70,10 @@ end
 -- `abierto`: el jefe tenía la guardia abierta y el golpe entró más fuerte. `fuerte`: era el cuarto golpe seguido.
 -- El número del daño, en letra de pixeles (`em` = lo que mide cada una): sale en blanco y más grande, y al instante se queda en su color. La
 -- flecha dice si ese golpe entró más fuerte (arriba) o más flojo por quién le gana a quién: verde si te conviene, roja si no.
-local function numero(pos: Vector3, texto: string, em: number, color: Color3, ventaja: number, aMi: boolean, palido: number?)
-	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))), BLANCO, NEON, 1)
+-- `aparte`: lo que sigue ardiendo sale abajo y a un lado del golpe; en el mismo renglón, un «36» y un «5» se leían «365».
+local function numero(pos: Vector3, texto: string, em: number, color: Color3, ventaja: number, aMi: boolean, palido: number?, aparte: boolean?)
+	local corre = if aparte then Vector3.zero else Vector3.new(azar:NextNumber(-1.5, 1.5), 0, azar:NextNumber(-1.5, 1.5))
+	local ancla = parte(BOLA, Vector3.one, CFrame.new(pos + corre), BLANCO, NEON, 1)
 	local b = Instance.new("BillboardGui")
 	b.Size = UDim2.fromOffset(em * (#texto + 4), em * 2)
 	b.AlwaysOnTop = true
@@ -83,7 +85,9 @@ local function numero(pos: Vector3, texto: string, em: number, color: Color3, ve
 		t.TextColor3 = color
 		Letra.fija(t, em * 1.75)
 	end)
-	animar(b, 0.75, { StudsOffset = Vector3.new(0, 4, 0) })
+	local desde = if aparte then Vector3.new(2.6, -3.4, 0) else Vector3.zero
+	b.StudsOffset = desde
+	animar(b, 0.75, { StudsOffset = desde + Vector3.new(0, if aparte then 1.6 else 4, 0) })
 	animar(t, 0.75, { TextTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 	animar(orilla, 0.75, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 	if ventaja ~= 1 then
@@ -120,7 +124,9 @@ function Efectos.dano(d: Dano, aMi: boolean, ajeno: boolean?)
 		suyo2 = claro(d.familia, d.rework)
 	end
 	local color = if aMi then Color3.fromRGB(255, 84, 72) elseif abierto then Color3.fromRGB(255, 214, 74) elseif f then suyo:Lerp(BLANCO, 0.3) else BLANCO
-	if ajeno then
+	if d.brasa then
+		numero(pos, tostring(math.floor(cantidad)), if ajeno then 8 else 12, color, 1, aMi, if ajeno then 0.5 else 0.1, true)
+	elseif ajeno then
 		numero(pos, tostring(math.floor(cantidad)), 9, color, 1, aMi, 0.35)
 	else
 		numero(pos, tostring(math.floor(cantidad)) .. (if abierto then "!" else ""), if grande then 24 else 16, color, ventaja, aMi)
@@ -205,8 +211,22 @@ function Efectos.rebote(pos: Vector3)
 	sonido("acero", pos, 1.3, 0.9)
 end
 
-function Efectos.estado(pos: Vector3, efecto: string, dur: number)
-	if efecto == "congelar" then
+function Efectos.estado(pos: Vector3, efecto: string, dur: number, familia: string?, rework: number?)
+	if efecto == "congelar" and familia == "Tiempo" then -- el tiempo se le para: la carátula a sus pies, dos engranes trabados y la arena quieta en el aire
+		local pie = Vfx.suelo(pos)
+		local c1, c2 = Habilidades.colores(familia, rework)
+		Vfx.piso("FxSelloTiempo", pie, 1, 5, dur, c1, { entra = 0.1, brillo = 1.7 })
+		Vfx.motas("FxCuadritos", CFrame.new(pie + ARRIBA * 3.4), { n = 9, color = c1, color2 = c2, area = Vector3.new(6, 6, 6), tam = { 0, 0.6, 0.6, 0.6, 0 }, vida = { dur, dur }, vel = { 0 }, brillo = 1.6, suma = 0.4 })
+		if Vfx.hay("Engrane") then
+			for i = -1, 1, 2 do
+				Vfx.brota("Engrane", CFrame.new(pie + Vector3.new(i * 2.3, 2.4 + i * 0.7, 0)) * CFrame.Angles(math.rad(74), i * 0.5, 0), 0.52, { entra = 0.1, queda = math.max(0.1, dur - 0.1), calor = 0, color = c2, desde = Vector3.one * 0.3 })
+			end
+		end
+		sonido("campanada", pos, 1.7, 0.5)
+		task.delay(dur, function()
+			sonido("chasquido", pos, 1.6, 0.8)
+		end)
+	elseif efecto == "congelar" then
 		local pie, frio = Vfx.suelo(pos), Color3.fromRGB(130, 214, 255)
 		for i = 1, 5 do -- los cristales lo agarran hasta el pecho; al soltarlo se hacen pedazos
 			local a = i / 5 * math.pi * 2

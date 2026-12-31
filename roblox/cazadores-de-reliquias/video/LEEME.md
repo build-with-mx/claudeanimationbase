@@ -8,6 +8,7 @@ que al publicarlo hay que decir que son escenas de prueba. No se usa nada presta
 |---|---|
 | `guion.py` | **Lo que se cambia para hacer otro video**: qué se filma, en qué orden, cuánto dura cada toma y qué dice en cada idioma |
 | `guion_valle.py` | el guion del valle nevado: se escoge con `GUION=valle` antes de cada orden, y sus tomas quedan aparte |
+| `guion_mascotas.py` | el de las mascotas (`GUION=mascotas`): el Dragón cae, su cría nace y se va contigo, y las otras ocho frente a sus jefes |
 | `filma.py` | filma las tomas del guion con las vistas `pruebas/vistas/video-*.luau` |
 | `calma.py` | quita el parpadeo y estira las tomas a lo que duran en el video (cámara lenta) |
 | `arma.py` | junta las tomas con sus letreros, el logo y la música |
@@ -28,12 +29,13 @@ python3 $V/destellos.py video.mp4                      # tiene que decir «Pasa�
 tranquila para el principio (`CUNA`; en el del valle, `Nieve.wav`), su grabación va en la misma carpeta. Todo lo demás queda en
 `.herramientas/video/`, fuera de git.
 
-## Las cinco vistas
+## Las seis vistas
 
 - `video-jefe`: un jefe haciendo un ataque frente al cazador. `que=calma3`, `furia1`, `alerta`, `fase`, `muerte` o `quieto`.
 - `video-poder`: un ataque de una reliquia, visto desde atrás de quien lo lanza. De noche (`cielo=Cima`) luce mucho más.
 - `video-cofre`: el cazador llega a un cofre y sale su reliquia.
 - `video-amigos`: varios cazadores contra un jefe, cada quien con su ataque y su momento.
+- `video-mascota`: una cría nace donde cayó su jefe (`que=nace`), se presenta frente a él (`retrato`), corre contigo (`paseo`), pega (`pega`) o salen las nueve (`todas`).
 - `video-valle`: el valle nevado. El coloso abre los ojos, los lobos se te vienen encima, el alfa aúlla, o la grieta de las ruinas.
 
 La cámara se escribe como `cam=segundo:x,y,z>x,y,z:campo|…`: dónde está, a dónde mira y cuánto abarca, medido desde el jefe o el cofre
@@ -46,5 +48,6 @@ La cámara se escribe como `cam=segundo:x,y,z>x,y,z:campo|…`: dónde está, a 
 - El corte principal cae justo cuando entra la parte fuerte de la canción, y los demás van a su pulso.
 - Una cámara que vuela rápido sobre franjas claras y oscuras (escalones con nieve) parpadea, y al quitarle el parpadeo sale borrosa: más lento.
 - Un enemigo que corre derecho a la cámara vale más que verlo pelear de lado: se corta justo antes de que pase junto a ella.
+- Las criaturas de colores resaltan mucho más sobre la nieve, con el glaciar atrás, que entre el pasto.
 - Abajo del 73 % de la pantalla y en la orilla derecha van los botones de la aplicación: ahí no se pone nada que haya que leer.
 - Antes de darlo por bueno hay que verlo cuadro por cuadro: un mástil inclinado o una espada frente a un sol pueden parecer otro símbolo.

@@ -1,7 +1,7 @@
 -- PARTES: tipo=arma | tipo=poder
 -- ¿Qué tan parejas son las armas y poderes? Daño en 20 s contra un rival quieto, con energía real y sin atributos.
 -- Cada parte prueba un tipo: así tarda la mitad, y las dos se comparan con la misma medida (NORMAL).
-local NORMAL = 410 -- lo que quita en 20 s una familia cualquiera
+local NORMAL = 375 -- lo que quita en 20 s una familia cualquiera
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -43,7 +43,8 @@ for n = 1, #familias, #parejas do
 		hum(d.b).Health = 5e5
 		d.antes, d.total, d.combo, d.libre = hum(d.b).Health, 0, 0, 0
 	end
-	for paso = 1, 200 do
+	-- Toca en cada cuadro, como quien deja el dedo puesto. Tocando cada 0.1 s, según cómo cayera el reloj unas pegaban cada 0.5 s y otras cada 0.6.
+	for paso = 1, 600 do
 		for _, d in parejas do
 			if not d.f then continue end
 			if plano(raiz(d.a).Position - raiz(d.b).Position).Magnitude > 9 then acomoda(d) end
@@ -54,13 +55,13 @@ for n = 1, #familias, #parejas do
 				if i == 1 or (paso >= d.libre and d.ea.energia > d.carga - 8) then atacar(d.a, i) end
 			end
 		end
-		M.avanzar(0.1)
+		M.avanzar(1 / 30 - 1e-4)
 		for _, d in parejas do
-			if d.f and d.ea.energia < d.carga - 8 then d.libre = paso + 5 end -- gastó energía: soltó uno
+			if d.f and d.ea.energia < d.carga - 8 then d.libre = paso + 15 end -- gastó energía: soltó uno
 			local v = hum(d.b).Health
 			d.total += math.max(0, d.antes - v) -- golpe por golpe: con tanta vida, la que se cura sola taparía los golpes
 			d.antes = v
-			if paso == 50 then d.combo = d.total end
+			if paso == 150 then d.combo = d.total end
 		end
 	end
 	for _, d in parejas do
@@ -75,12 +76,12 @@ for n = 1, #familias, #parejas do
 	end
 end
 for _, x in filas do
-	local r = x[4] / (suma[x[2]] / cuantas[x[2]])
-	local tope = if Hab.Familias[x[1]].origen == "pase" then 1.08 else 1.25 -- lo de pago no puede ser lo mejor (hay ±6% de suerte)
-	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.8 and r < tope, string.format("%.0f%% de la media de su tipo", r * 100))
+	local r, media = x[4] / NORMAL, x[4] / (suma[x[2]] / cuantas[x[2]]) -- contra una medida fija: la media baja o sube con cada una que se agrega
+	local paga = Hab.Familias[x[1]].origen == "pase" -- lo de pago no puede pegar más que lo de todos
+	revisar(string.format("%-9s 5 s: %3d   20 s: %3d", x[1], x[3], x[4]), r > 0.86 and r < 1.14 and (not paga or media < 1.02), string.format("%.0f%% de lo normal, %.0f%% de la media de su tipo", r * 100, media * 100))
 end
 for tipo, total in suma do -- las armas y los poderes valen parecido: la media de cada tipo queda cerca de la misma medida
 	local r = total / cuantas[tipo] / NORMAL
-	revisar(`La media de cada {tipo} es la de siempre`, r > 0.86 and r < 1.16, string.format("%.2f", r))
+	revisar(`La media de cada {tipo} es la de siempre`, r > 0.93 and r < 1.07, string.format("%.2f", r))
 end
 fin()

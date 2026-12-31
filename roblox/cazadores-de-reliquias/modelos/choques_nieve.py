@@ -13,10 +13,15 @@ def num(x):
     return f"{round(x, 2):g}"
 
 
+# Las dos manos que cuidan los Puños (su roca, PiedraPunos, la levanta Mapa con las demás) (`armas_nuevas2.py`): muñeca con su nieve, palma y pulgar. Los dedos quedan arriba de la cabeza: no chocan.
+MANOS = {q: [[0, .75, 0, 7.5, 1.5, 5, 0, 0, 0], [0, 4, 0, 8.5, 5.5, 2.75, 0, 0, 0], [k * 6.2, 4.6, -.3, 4, 5.5, 2.5, 0, 0, 0]] for q, k in (("ManoColoso", 1), ("ManoColosoIzq", -1))}
+
+
 def lee(carpeta):
     piezas = {k: [list(b) for b in v] for k, v in json.loads((carpeta / "Glaciar_choques.json").read_text()).items()}
     for k, v in json.loads((carpeta / "Nieve_choques.json").read_text())["piezas"].items():
         piezas[k] = [b["centro"] + b["tam"] + b["giro"] for b in v]
+    piezas.update(MANOS)
     return piezas
 
 

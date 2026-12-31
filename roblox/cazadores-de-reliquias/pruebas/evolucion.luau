@@ -106,16 +106,18 @@ revisar("Avisa una vez, al llegar al nivel que lo permite", antesDe == 0 and alL
 
 -- ===== Lo que sale en cofres y jefes nunca pasa de su tope =====
 mal = {}
-local cuenta, dar = {}, J.darObjeto
+local cuenta, dar, deCual = {}, J.darObjeto, ""
 J.darObjeto = function(_, f, paso)
 	local fam = Hab.Familias[f]
-	if fam.origen or paso > fam.tope or paso < 1 then mal[`{f}|{paso}`] = true end
+	local propia = Config.Cofres[deCual] and Config.Cofres[deCual].propia -- la que sólo sale en ese cofre
+	if (fam.origen and f ~= propia) or paso > fam.tope or paso < 1 then mal[`{f}|{paso}`] = true end
 	cuenta[paso] = (cuenta[paso] or 0) + 1
 end
 local tablas = 0
 servidor(function()
 	for tabla in Botin.Tablas do
 		tablas += 1
+		deCual = tabla
 		for _ = 1, 1500 do J.sortear(a, tabla, "p", 1.5) end
 	end
 end)

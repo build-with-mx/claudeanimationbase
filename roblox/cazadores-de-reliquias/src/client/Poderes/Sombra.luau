@@ -171,7 +171,7 @@ return function(otro: boolean, mezcla: boolean)
 			sonido("latido", s, 0.7, 1)
 			-- el Señor de la Guerra se planta enfrente, bajo el sol negro, y barre el círculo con el mandoble
 			local alto = 29 + d.rework * 1.5
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 22), alto)
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 22), alto, { ancho = 11 })
 			local planta, fondo = foro.pie, foro.dir
 			alto *= foro.k
 			local pie = if foro.ajeno then planta else Vfx.suelo(s + d.dir * r * 0.82)

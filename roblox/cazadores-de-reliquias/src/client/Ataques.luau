@@ -120,7 +120,8 @@ end
 -- El remate del Rework II: cada familia termina a su manera sobre lo que venció. `sobre`: el golpe es alrededor de quien lo lanzó;
 -- entonces se dibuja un poco adelante, para que no le caiga encima y se vea. `cual`: de qué ataque viene; después del más fuerte su
 -- figura ya salió, y no se vuelve a dibujar. `frente`: una embestida dejó atrás a quien venció; ése revienta y la figura sale aquí.
--- `ajena`: lo lanzó otro (`quien`). En la pantalla de quien lo recibe, el que revienta es él y la figura sale detrás de quien ataca.
+-- `ajena`: lo lanzó otro (`quien`). En la pantalla de quien lo recibe, el que revienta es él y la figura sale detrás de quien ataca. A un
+-- jefe le cae en un costado: encima quedaría dentro de él.
 function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vector3, sobre: boolean?, cual: number?, frente: Vector3?, quien: Model?, ajena: boolean?, rework: number?)
 	local suyo = Poderes.de(familia, rework)
 	if suyo then
@@ -133,7 +134,7 @@ function Ataques.remate(familia: string, rareza: number, pos: Vector3, dir: Vect
 		Vfx.alumbra(suelo + ARRIBA * 3, 45, c1, 5, 0.5)
 		Vfx.piso("FxOndas", suelo, 2, alcanza, 0.6, c1, { brillo = 1.8 }) -- hasta aquí alcanza a los demás
 		local aqui = if frente then Vfx.suelo(frente) + ARRIBA * 0.6 elseif sobre then suelo + dir * 8 else suelo
-		local foro = Vfx.foro({ pos = pos, dir = dir, quien = quien, ajena = ajena }, aqui, 30, 10)
+		local foro = Vfx.foro({ pos = pos, dir = dir, quien = quien, ajena = ajena }, aqui, 30, { detras = 10, flanco = true })
 		if frente or foro.ajeno then
 			task.spawn(function()
 				Ataques.explosion(familia, pos, 7, false, rework)

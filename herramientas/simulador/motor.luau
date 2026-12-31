@@ -2570,9 +2570,9 @@ function M.casillas(j)
 	return c
 end
 -- `cual`: parte del nombre de la herramienta, o el número de la casilla que toca.
-function M.tocarBarra(j, cual)
+function M.tocarBarra(j, cual) -- por su lugar, por el nombre de su reliquia («Jungla») o por el que se lee en la barra («Selva»)
 	local t = if type(cual) == "number" then M.casillas(j)[cual] else nil
-	for _, x in if type(cual) == "string" then M.barra(j) else {} do t = t or if string.find(x.Name, cual, 1, true) then x else nil end
+	for _, x in if type(cual) == "string" then M.barra(j) else {} do t = t or if x:GetAttribute("Id") == cual or string.find(x.Name, cual, 1, true) then x else nil end
 	if t then
 		local h = j.Character:FindFirstChildOfClass("Humanoid")
 		lanzarEn("servidor", function() if t.Parent == j.Character then h:UnequipTools() else h:EquipTool(t) end end)

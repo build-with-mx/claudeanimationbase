@@ -70,6 +70,7 @@ if M.datos.parte == "cuentas" then
 	local salen, categorias = {}, {}
 	for _, tipo in TIPOS do
 		local traen, racha, peor, malas, tabla = 0, 0, 0, {}, {}
+		local propia, propias = Config.Cofres[tipo].propia, 0 -- la que sólo sale en ese cofre
 		p.secos = 0
 		for i = 1, VECES do
 			servidor(function()
@@ -79,7 +80,7 @@ if M.datos.parte == "cuentas" then
 				if familia then
 					traen += 1
 					peor, racha = math.max(peor, racha), 0
-					salen[familia] = (salen[familia] or 0) + 1
+					if familia == propia then propias += 1 else salen[familia] = (salen[familia] or 0) + 1 end
 					tabla[rareza] = (tabla[rareza] or 0) + 1
 					if p.secos ~= 0 then table.insert(malas, `la racha no regresa a cero ({p.secos})`) end
 					if monedas ~= (if repetida then base * 2 else base) then table.insert(malas, `{monedas} monedas con {if repetida then "repetida" else "nueva"}`) end
@@ -116,6 +117,10 @@ if M.datos.parte == "cuentas" then
 			if math.abs(debe - hubo) > 3.4 * math.sqrt(debe * (100 - debe) / math.max(1, traen)) + 0.6 then table.insert(mal, string.format("%s %.1f en vez de %.1f", Botin.Rarezas[r].nombre, hubo, debe)) end
 		end
 		revisar("…de la categoría que dice su tabla", #mal == 0, table.concat(mal, "; "))
+		if propia then
+			local quiere, hubo = Config.PartePropia * 100, propias / math.max(1, traen) * 100
+			revisar(`…y {Habilidades.Familias[propia].nombre}, que sólo sale ahí, es {quiere} de cada 100`, math.abs(hubo - quiere) < 3.4 * math.sqrt(quiere * (100 - quiere) / math.max(1, traen)), string.format("salió %.1f de %d", hubo, traen))
+		end
 	end
 	local deMas, falta, suma = {}, {}, 0
 	for id, n in salen do suma += n if not table.find(DE_COFRE, id) then table.insert(deMas, `{id} ×{n}`) end end
@@ -154,6 +159,21 @@ if M.datos.parte == "cuentas" then
 	local bien = false
 	servidor(function() local familia, _, repetida, monedas = abre("Comun") bien = familia ~= nil and repetida == true and monedas == Config.Cofres.Comun.monedas * 2 end)
 	revisar("Con todas ya, la repetida se vende y el cofre paga doble", bien)
+
+	for _, tipo in TIPOS do
+		local propia, otras = Config.Cofres[tipo].propia, 0
+		if not propia then continue end
+		for _ = 1, 40 do
+			p.reliquias, p.poder = {}, ""
+			for _, id in DE_COFRE do p.reliquias[id] = Habilidades.Familias[id].tope end
+			p.secos = Config.PrimerCofre
+			servidor(function()
+				local familia, rareza = abre(tipo)
+				if familia ~= propia and Habilidades.Familias[propia].tope >= rareza then otras += 1 end
+			end)
+		end
+		revisar(`A quien sólo le falta {Habilidades.Familias[propia].nombre}, su cofre seguro le da ésa`, otras == 0, `{otras} de 40 dieron otra`)
+	end
 
 	-- ===== Con runas de suerte y de monedas =====
 	p.runas, p.ranuras = { JefeFaraon = 5 }, { "JefeFaraon", "", "" }
@@ -206,7 +226,7 @@ if M.datos.parte == "mapa" then
 	for _, id in Habilidades.Orden do
 		local dice0, origen = nil, Habilidades.Familias[id].origen
 		M.lanzarEn(a, function() dice0 = D.deDonde(id) end)
-		if (string.find(dice0, "Sólo lo suelta", 1, true) ~= nil) ~= (origen == "jefe") or (string.find(dice0, "cofres", 1, true) ~= nil) ~= (origen == nil) then table.insert(mal, `{id} ({origen or "cofres"}): {dice0}`) end
+		if (string.find(dice0, "Sólo lo suelta", 1, true) ~= nil) ~= (origen == "jefe") or (string.find(dice0, "cofres", 1, true) ~= nil) ~= (origen == nil or origen == "infernal") then table.insert(mal, `{id} ({origen or "cofres"}): {dice0}`) end
 	end
 	revisar("Cada reliquia dice de dónde sale de verdad", #mal == 0, table.concat(mal, " / "))
 

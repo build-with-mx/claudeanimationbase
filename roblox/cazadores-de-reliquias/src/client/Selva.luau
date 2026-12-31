@@ -89,6 +89,18 @@ local function correr(poner: Poner, que: string, cf: CFrame, ritmo: number): boo
 	table.insert(corrientes, { cuadros = cuadros, ritmo = ritmo, reloj = 0, va = 1 })
 	return true
 end
+-- El ruido del agua que cae.
+local function ruido(padre: Instance, fuerza: number, cerca: number, lejos: number)
+	local id, mia = Canciones.de("Cascada")
+	if id and mia then
+		local s = Instance.new("Sound")
+		s.Name = "Cascada"
+		s.SoundId, s.Looped, s.Volume = id, true, fuerza
+		s.RollOffMinDistance, s.RollOffMaxDistance = cerca, lejos
+		s.Parent = padre
+		s:Play()
+	end
+end
 local function rio(poner: Poner)
 	if correr(poner, "Rio", CFrame.new(Relieve.RIO.x, Relieve.AGUA + 0.04, Relieve.RIO.z), 0.2) then
 		local lomas = workspace:FindFirstChild("Lomas")
@@ -104,17 +116,14 @@ local function rio(poner: Poner)
 	local largo = TIERRA.X1 - C.X -- lo que mide el canal, hasta el acantilado
 	local canal = Terreno.bloque("Part", "Canal", V(largo, 0.4, 3.3), CFrame.new(C.X + largo / 2 + 1, C.Y + 0.6, C.Z), Color3.fromRGB(46, 150, 154), Enum.Material.SmoothPlastic)
 	canal.Parent = carpeta
-	local id, mia = Canciones.de("Cascada")
-	if id and mia then
-		local a = Instance.new("Attachment")
-		a.Position = V(-largo / 2 - 3, 6 - C.Y, 0)
-		a.Parent = canal
-		local s = Instance.new("Sound")
-		s.Name = "Cascada"
-		s.SoundId, s.Looped, s.Volume = id, true, 0.32
-		s.RollOffMinDistance, s.RollOffMaxDistance = 16, 130
-		s.Parent = a
-		s:Play()
+	local a = Instance.new("Attachment")
+	a.Position = V(-largo / 2 - 3, 6 - C.Y, 0)
+	a.Parent = canal
+	ruido(a, 0.32, 16, 130)
+	local mapa = workspace:FindFirstChild("Mapa")
+	local gruta = mapa and mapa:FindFirstChild("CortinaGruta") -- la que esconde la cueva del barco: más chica, se oye al llegar a su laguna
+	if gruta then
+		ruido(gruta, 0.24, 9, 62)
 	end
 end
 local function mover(dt: number)

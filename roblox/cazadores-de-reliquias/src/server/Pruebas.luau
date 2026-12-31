@@ -264,7 +264,7 @@ function ACCIONES.escondidas(e)
 	Jugadores.mandarInventario(e)
 	Jugadores.tomar(e.jugador, p.arma)
 	Jugadores.revisarMision(e.jugador)
-	Jugadores.aviso(e.jugador, "🗝️ Las 3 armas escondidas te esperan: viaja a cada una", "nivel")
+	Jugadores.aviso(e.jugador, "🗝️ Las 4 armas escondidas te esperan: viaja a cada una", "nivel")
 end
 
 function ACCIONES.inmortal(e)

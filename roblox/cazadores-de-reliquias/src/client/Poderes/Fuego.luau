@@ -121,7 +121,10 @@ return function(otro: boolean, mezcla: boolean)
 			sonido("ascenso", s, 0.7, 0.5)
 			-- entra por un lado, a la vista de quien lo lanzó: de frente al cielo quedaría fuera de la pantalla
 			local alto = (31 + d.rework * 2) * k
-			local foro = Vfx.foro(d, Vfx.suelo(s - d.dir * 5 * k), alto) -- donde renace
+			if Vfx.conJefe(s) then
+				alto *= 1.25 -- renace detrás de él: que se le asomen la cabeza y las dos alas
+			end
+			local foro = Vfx.foro(d, Vfx.suelo(s - d.dir * 5 * k), alto, { fondo = 16, tras = -5 * k }) -- donde renace
 			local fondo = foro.dir
 			alto *= foro.k
 			local lado = V(-fondo.Z, 0, fondo.X) * (if azar:NextNumber() < 0.5 then 1 else -1)
@@ -184,7 +187,7 @@ return function(otro: boolean, mezcla: boolean)
 			task.wait(cae)
 			-- el golpe: el reventón queda detrás del ave, y el incendio al fondo
 			Cine.fogonazo(OCASO, 0.22, d, s)
-			E.estalla(if foro.ajeno then s + fondo * 4 elseif ave then s + d.dir * 9 * k else s, r, d.color, d.color2, 1.25)
+			E.estalla(if foro.ajeno then s + fondo * 4 elseif ave then foro.pie + fondo * 14 * k else s, r, d.color, d.color2, 1.25)
 			Vfx.vuelan(PEDAZOS, s + ARRIBA * 2, 9, r * 1.4, 1.7 * k, 1, { cae = 70 })
 			Vfx.alumbra(s + ARRIBA * 10, 60, CLARO, 5, 1.9)
 			sonido("explosion", s, 0.7, 1.8)

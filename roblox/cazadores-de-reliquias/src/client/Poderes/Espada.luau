@@ -180,7 +180,7 @@ return function(otro: boolean, mezcla: boolean)
 			local s = Vfx.suelo(d.pos)
 			local lado = if azar:NextNumber() < 0.5 then 1 else -1
 			local largo = 37 + d.rework * 2
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 13), largo * 1.1, 8) -- el plano que barre la hoja
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 13), largo * 1.1, { detras = 8 }) -- el plano que barre la hoja
 			local fondo = foro.dir
 			largo *= foro.k
 			local costado = V(-fondo.Z, 0, fondo.X)

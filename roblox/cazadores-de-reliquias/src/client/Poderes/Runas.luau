@@ -45,10 +45,13 @@ return function(otro: boolean, mezcla: boolean)
 		Vfx.motas(E.nombre("Estela"), CFrame.new(p), { n = n, color = BLANCO, tam = { tam * 0.5, tam, tam * 1.1 }, vida = { t * 0.7, t }, vel = { 0, 3 }, abre = 180, giro = { 0 }, alfa = { 0 }, brillo = BRILLO, suma = 0, z = 1 })
 	end
 	-- Monolitos que brotan en arco alrededor de `s`, de `a0` a `a1` (radianes), uno tras otro.
-	local function monolitos(s: Vector3, radio: number, n: number, alto: number, t: number, a0: number, a1: number, cada: number)
+	local function monolitos(s: Vector3, radio: number, n: number, alto: number, t: number, a0: number, a1: number, cada: number, libre: boolean?)
 		for i = 1, n do
 			local a = a0 + (a1 - a0) * (if n > 1 then (i - 1) / (n - 1) else 0.5)
-			task.delay((i - 1) * cada, E.toca(i).columna, s + V(math.cos(a), 0, math.sin(a)) * radio, alto * (if i % 2 == 0 then 1.15 else 0.9), t)
+			local p = s + V(math.cos(a), 0, math.sin(a)) * radio
+			if not (libre and Vfx.estorba(p)) then -- `libre`: ninguno entre la cámara y quien ataca
+				task.delay((i - 1) * cada, E.toca(i).columna, p, alto * (if i % 2 == 0 then 1.15 else 0.9), t)
+			end
 		end
 	end
 	-- El haz dorado de `de` a `a`: revienta donde llega.
@@ -112,10 +115,11 @@ return function(otro: boolean, mezcla: boolean)
 			task.wait(0.46)
 			local n = 5 + math.min(1, d.rework)
 			local giro = azar:NextNumber(0, 6)
-			monolitos(s, r * 1.05, n, 15 + d.rework, 1.15, giro, giro + math.pi * 2 * (n - 1) / n, 0.012)
+			monolitos(s, r * 1.05, n, 15 + d.rework, 1.15, giro, giro + math.pi * 2 * (n - 1) / n, 0.012, true)
 			E.muralla(s + d.dir * 4, d.dir, r * 2, 26 + d.rework * 2, 6, 1.1) -- al fondo: el círculo ocupa la pantalla, no sólo su columna
 			E.golpe(s + d.dir * 8 + ARRIBA * 9, r * 2.6, 0.6, -3)
-			haz(s + ARRIBA * (24 + d.rework * 2), s + ARRIBA * 0.5, 0.75)
+			local eje = if d.ajena then s else s + d.dir * 6 -- a espaldas de quien ataca: encima, medio segundo no se veía a sí mismo
+			haz(eje + ARRIBA * (24 + d.rework * 2), eje + ARRIBA * 0.5, 0.75)
 			E.onda(s, r * 1.3, 0.55)
 			E.huella(s, r * 0.9, 2)
 			pedrada(s, r * 0.9, 6)
@@ -160,7 +164,7 @@ return function(otro: boolean, mezcla: boolean)
 			local pie = Vfx.suelo(d.pos)
 			local cada = 0.4
 			local alto = 29 + d.rework -- con los puños en alto mide casi el doble: más grande se le cortaba la cara
-			local foro = Vfx.foro(d, Vfx.suelo(pie + d.dir * 34), alto, 16) -- sus puños alcanzan 18: caen enfrente de quien lo llamó, no encima
+			local foro = Vfx.foro(d, Vfx.suelo(pie + d.dir * 34), alto, { detras = 16, ancho = 13 }) -- sus puños alcanzan 18: caen enfrente de quien lo llamó, no encima
 			local sitio, fondo = foro.pie, foro.dir
 			alto *= foro.k
 			local der = derecha(fondo)

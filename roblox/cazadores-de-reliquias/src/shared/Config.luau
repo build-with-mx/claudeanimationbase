@@ -69,8 +69,8 @@ Config.PvP = {
 	-- segundos: con el Manantial todo se usa casi el doble, y lo último que prende la Brasa ya no alcanza a quemar. Sale de cientos de
 	-- duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
 	Parejo = {
-		Espada = { 1, 0.99 }, Lanza = { 0.92, 0.88 }, Martillo = { 0.88, 0.82 }, Alba = { 0.96, 1.01 }, Arco = { 1.2, 1.4 }, Guadana = { 1.12, 1.41 },
-		Dragon = { 1, 0.83 }, Dagas = { 1.08, 1.22 }, Marea = { 1.08, 0.97 }, Fuego = { 1.08, 1.24 }, Hielo = { 0.92, 0.82 }, Rayo = { 0.92, 0.92 }, Runas = { 1, 1.1 },
+		Espada = { 1, 1.03 }, Lanza = { 0.92, 0.95 }, Martillo = { 0.88, 0.85 }, Alba = { 0.96, 1.01 }, Arco = { 1.2, 1.38 }, Guadana = { 1.09, 1.15 },
+		Dragon = { 1, 0.86 }, Punos = { 1.02, 1.11 }, Tridente = { 1, 1.02 }, Dagas = { 1.08, 1.22 }, Cadenas = { 1.1, 1.18 }, Tiempo = { 1, 0.97 }, Jungla = { 1.04, 1.06 }, Marea = { 1.08, 1 }, Fuego = { 1.03, 1.06 }, Hielo = { 0.92, 0.86 }, Rayo = { 0.92, 0.92 }, Runas = { 1, 1.05 },
 		Maldicion = { 1.05, 0.88 }, Sombra = { 1, 1.07 }, Cosmos = { 1, 0.91 },
 	} :: { [string]: { number } },
 }
@@ -542,9 +542,10 @@ Config.Lava = { Dano = 12, Parte = 0.06, Altura = 4.6, Hondo = 2.7 }
 Config.Cofres = {
 	Comun = { nombre = "Cofre común", espera = 600, color = Color3.fromRGB(150, 100, 60), monedas = 15, exp = 10, reliquia = 2, objeto = 35 },
 	Raro = { nombre = "Cofre raro", espera = 1800, color = Color3.fromRGB(60, 130, 230), monedas = 50, exp = 30, reliquia = 8, objeto = 60 },
-	Infernal = { nombre = "Cofre infernal", espera = 3600, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 25, objeto = 100 },
+	Infernal = { nombre = "Cofre infernal", espera = 3600, color = Color3.fromRGB(190, 30, 30), monedas = 120, exp = 70, reliquia = 25, objeto = 100, propia = "Tiempo" },
 	Elegido = { nombre = "Cofre del Elegido", espera = 0, color = Color3.fromRGB(240, 200, 80), monedas = 0, exp = 0, reliquia = 100, objeto = 100 },
-} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number, objeto: number } }
+} :: { [string]: { nombre: string, espera: number, color: Color3, monedas: number, exp: number, reliquia: number, objeto: number, propia: string? } }
+Config.PartePropia = 0.25 -- `propia`: la reliquia que sólo sale en ese cofre; de cada cuatro que da, una es ésa
 Config.SubeCofre = 1
 Config.PrimerCofre = 98 -- quien empieza llega como si ya llevara tantos cofres vacíos: el primero que abre en su vida trae reliquia segura
 
@@ -660,7 +661,7 @@ Config.Altar = { Monedas = 150, Espera = 600, Radio = 18 }
 
 -- Armas escondidas: una sola de cada una por jugador, sin azar. Se sacan cumpliendo los requisitos.
 export type Requisito = { atributo: string, valor: number, texto: string }
-Config.OrdenEscondidas = { "Alba", "Arco", "Guadana" }
+Config.OrdenEscondidas = { "Alba", "Arco", "Guadana", "Punos", "Tridente" }
 Config.Escondidas = {
 	Alba = {
 		rareza = 4, guarda = "JefeAlba", pista = "Donde terminan las ruinas del noroeste, la hiedra guarda una puerta que no lo parece.",
@@ -684,6 +685,22 @@ Config.Escondidas = {
 			{ atributo = "Nivel", valor = 22, texto = "Ser nivel 22" },
 			{ atributo = "VencidoJefeGuerra", valor = 1, texto = "Vencer al Señor de la Guerra" },
 			{ atributo = "Infernales", valor = 2, texto = "Abrir 2 cofres infernales" },
+		},
+	},
+	Punos = {
+		rareza = 6, pista = "Al fondo del valle nevado, detrás del hielo amontonado, dos manos de piedra guardan algo que no sueltan.",
+		requisitos = {
+			{ atributo = "Nivel", valor = 28, texto = "Ser nivel 28" },
+			{ atributo = "VencidoJefeFenix", valor = 1, texto = "Vencer al Fénix de Ceniza" },
+			{ atributo = "RelMartillo", valor = 10, texto = "Martillo del Titán en nivel 10" },
+		},
+	},
+	Tridente = {
+		rareza = 6, pista = "Un barco encalló en plena selva. Detrás de la cascada de su laguna quedó algo que el mar no se llevó.",
+		requisitos = {
+			{ atributo = "Nivel", valor = 34, texto = "Ser nivel 34" },
+			{ atributo = "VencidoJefeLeviatan", valor = 1, texto = "Vencer al Leviatán del Abismo" },
+			{ atributo = "RelLanza", valor = 12, texto = "Lanza del Cazador en nivel 12" },
 		},
 	},
 } :: { [string]: { rareza: number, pista: string, requisitos: { Requisito }, guarda: string? } } -- guarda: el jefe en que se convierte; es tuya si lo vences

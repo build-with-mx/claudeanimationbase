@@ -2,7 +2,7 @@
 -- también si su cuerpo termina de cargar después, y quien usa el cuerpo viejo (R6) entra con uno R15.
 for _, c in M.cuerpos do M.cuerpo[c] = c end
 M.r6.Rufo = true
-M.ponerModelos({ Armas = piezasDe("Armas"), Armas2 = piezasDe("Armas2"), Equipo = piezasDe("Equipo") }) -- piezas de 1 × 1 × 1: su tamaño puesto es su escala
+M.ponerModelos({ Armas = piezasDe("Armas"), Armas2 = piezasDe("Armas2"), Armas3 = piezasDe("Armas3"), Armas4 = piezasDe("Armas4"), Armas5 = piezasDe("Armas5"), Equipo = piezasDe("Equipo") }) -- piezas de 1 × 1 × 1: su tamaño puesto es su escala
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")

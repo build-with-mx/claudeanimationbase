@@ -103,12 +103,14 @@ end
 -- ===== Lugares secretos =====
 -- La piedra donde está clavada el arma. El arma la dibuja cada cliente (sólo si ese jugador aún no la tiene).
 local escondidas: { [string]: BasePart } = {}
-local function piedraSecreta(id: string, cf: CFrame, color: Color3, brillo: Color3)
-	Obra.traje("PiedraEspada", cf, Vector3.one, brillo, function()
+-- `respaldo`: su roca tiene algo alto detrás de quien jala (así la filma Cine) y está esculpida de cara a la entrada.
+local function piedraSecreta(id: string, cf: CFrame, color: Color3, brillo: Color3, roca: string?, respaldo: boolean?)
+	Obra.traje(roca or "PiedraEspada", if respaldo then cf * CFrame.Angles(0, math.pi, 0) else cf, Vector3.one, brillo, function()
 		pieza("Peana", Vector3.new(11, 0.8, 11), cf * CFrame.new(0, 0.4, 0) * CFrame.Angles(0, math.rad(45), 0), color:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Slate)
 		pieza("Peana", Vector3.new(8.4, 0.8, 8.4), cf * CFrame.new(0, 1, 0), color, Enum.Material.Slate)
 		local piedra = pieza("PiedraSecreta", Vector3.new(4.6, 2.6, 4.6), cf * CFrame.new(0, 2.6, 0), color, Enum.Material.Rock)
 		piedra:SetAttribute("Escondida", id)
+		piedra:SetAttribute("Respaldo", respaldo)
 		luz(piedra, brillo, 18, 1.6)
 		escondidas[id] = piedra
 	end)
@@ -127,6 +129,12 @@ end
 
 -- `camara`: el cuarto oculto de la tumba, que construye su propio escenario.
 local function secretos(camara: CFrame)
+	-- Puños del Coloso: en el valle nevado, entre las dos manos que asoman detrás de las losas de hielo (EscenarioNieve).
+	piedraSecreta("Punos", EscenarioNieve.secreto(), Color3.fromRGB(84, 98, 142), Color3.fromRGB(255, 194, 74), "PiedraPunos")
+
+	-- Tridente del Abismo: en la gruta que hay detrás de la cascada, en la laguna donde encalló el barco (EscenarioSelva).
+	piedraSecreta("Tridente", EscenarioSelva.gruta(), Color3.fromRGB(166, 140, 100), Color3.fromRGB(176, 226, 255), "PiedraTridente", true)
+
 	-- Hoja del Alba: al noroeste, pasando las ruinas. La hiedra de la puerta se atraviesa.
 	local sol = Color3.fromRGB(255, 232, 170)
 	local base = CFrame.new(-186, 0, -505) * CFrame.Angles(0, math.rad(90), 0)

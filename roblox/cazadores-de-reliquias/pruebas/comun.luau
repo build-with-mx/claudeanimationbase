@@ -439,7 +439,7 @@ local function dibujado(j)
 end
 local function iconos() -- la lámina y el dibujo suelto de cada arma y poder (los de la barra)
 	local r = { "Iconos" }
-	for _, n in { "Espada", "Lanza", "Martillo", "Dagas", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Marea", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos",
+	for _, n in { "Espada", "Lanza", "Martillo", "Dagas", "Cadenas", "Punos", "Tridente", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Marea", "Jungla", "Rayo", "Runas", "Maldicion", "Sombra", "Tiempo", "Cosmos",
 		"PocionVida", "PocionEnergia", "PiedraRegreso", "Amuleto" } do table.insert(r, "Icono_" .. n) end
 	return r
 end
@@ -447,8 +447,8 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "LoboCristal", "Escarchado", "Alfa" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Cazador", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve", "Armas", "Armas2", "Equipo", "Hielo", "Golpe", "Escombros",
-		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDagas", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderMarea", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
+	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Cazador", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve", "Armas", "Armas2", "Armas3", "Armas4", "Armas5", "ManosColoso", "Gruta", "Equipo", "Hielo", "Golpe", "Escombros",
+		"PoderAlas", "PoderCadenas", "PoderColoso", "PoderCosmos", "PoderDagas", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderJungla", "PoderLuz", "PoderMar", "PoderMarea", "PoderPunos", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", "PoderTiempo", "PoderTridente", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do
@@ -547,13 +547,18 @@ local function sacarEscondida(id)
 	for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") == id then piedra = x end end
 	local e = J.estado(j)
 	local p = piedra.Position
-	teletransportar(j, p.X, p.Z + 9) mirar(j, p) M.avanzar(1)
+	local frente = -piedra.CFrame.LookVector * 9 -- la del Tridente está de cara a la boca de su cueva
+	if piedra:GetAttribute("Respaldo") then teletransportar(j, p.X + frente.X, p.Z + frente.Z) else teletransportar(j, p.X, p.Z + 9) end
+	mirar(j, p) M.avanzar(1)
 	M.letrero(j, piedra) M.avanzar(0.5)
 	M.foto({ nombre = "falta", gui = j })
-	e.partida.nivel, e.partida.infernales = 25, 2
-	e.partida.vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1 }
-	e.partida.reliquias.Espada, e.partida.reliquias.Lanza = 3, 3
-	e.partida.experiencia.Espada, e.partida.experiencia.Lanza = Config.expHasta(9), Config.expHasta(9)
+	e.partida.nivel, e.partida.infernales = 30, 2
+	e.partida.vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1, JefeFenix = 1 }
+	for _, f in { "Espada", "Lanza", "Martillo" } do e.partida.reliquias[f], e.partida.experiencia[f] = 3, Config.expHasta(12) end
+	for _, r in Config.Escondidas[id].requisitos do -- y lo que ésta pida de más
+		local jefe = string.match(r.atributo, "^Vencido(.+)$")
+		if jefe then e.partida.vencidos[jefe] = r.valor elseif r.atributo == "Nivel" then e.partida.nivel = math.max(e.partida.nivel, r.valor) end
+	end
 	M.lanzarEn("servidor", function() J.publicar(e) end)
 	M.avanzar(8)
 	M.grabando = true

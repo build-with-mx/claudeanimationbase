@@ -200,10 +200,13 @@ return function(otro: boolean, mezcla: boolean)
 			sonido("retumbo", s, 0.8)
 			sonido("ascenso", s, 0.8, 0.7)
 			local largo = (37 + d.rework * 3) * k -- del puño a la cabeza
-			local foro = Vfx.foro(d, s, largo)
+			local foro = Vfx.foro(d, s, largo, { fondo = 10, ancho = 13 * k })
 			local yunque, fondo = foro.pie, foro.dir -- donde se ve caer
 			largo *= foro.k
 			local costado = alLado(fondo) * (if azar:NextNumber() < 0.5 then 1 else -1)
+			if foro.ajeno and not d.ajena and costado:Dot(yunque - s) < 0 then
+				costado = -costado -- junto a un jefe: viene de afuera, no a través de él
+			end
 			task.wait(0.1)
 			local si, romper = blande(yunque, fondo, costado, largo, d.rework > 0, 0.8, 2.6, d.vale)
 			Vfx.halo(yunque + costado * largo * 0.9 + ARRIBA * largo, 30 * k * foro.k, BRASA, 0.7, 1.4)

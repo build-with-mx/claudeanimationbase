@@ -168,7 +168,7 @@ return function(otro: boolean, mezcla: boolean)
 			-- derecho y de frente, detrás del blanco: sale del piso con las aletas en abanico y con el último golpe se echa a morder
 			local alto = (26 + d.rework) * k
 			local sale, ultimo = 0.35, 0.4 + 5 * 0.4
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 6 * k), alto)
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 6 * k), alto, { fondo = 14, ancho = 14 * k })
 			local pie, fondo = foro.pie, foro.dir
 			local lado = V(-fondo.Z, 0, fondo.X)
 			alto *= foro.k
@@ -215,7 +215,7 @@ return function(otro: boolean, mezcla: boolean)
 			-- el último golpe: la mordida
 			Cine.fogonazo(NOCHE, 0.2, d, s)
 			E.estalla(if sierpe then pie + fondo * 14 * k else s, r * (if sierpe then 0.75 else 0.95), d.color, NIEVE, 1.15)
-			flor(s, k * (if foro.ajeno then 0.42 else 0.9), 0.75) -- a quien la recibe lo encierra; más grande se tragaría su cámara
+			flor(s, k * (if foro.ajeno and d.ajena then 0.42 else 0.9), 0.75) -- a quien la recibe lo encierra; más grande se tragaría su cámara
 			for i = 1, 6 + d.rework do
 				local a = i / (6 + d.rework) * math.pi * 2
 				task.delay(i * 0.03, E.toca(i).columna, s + V(math.cos(a), 0, math.sin(a)) * r * 0.86, azar:NextNumber(12, 17) * k, 0.95)

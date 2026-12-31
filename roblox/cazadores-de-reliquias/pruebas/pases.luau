@@ -57,6 +57,13 @@ revisar("Si Roblox tarda en confirmar el pago, se le avisa", avisado and J.estad
 M.avanzar(30)
 revisar("…y le llega en cuanto contesta, sin volver a entrar", J.estado(b).partida.reliquias.Dragon ~= nil and atr(b, "PaseDragon") == true)
 M.salir(b) M.avanzar(2)
+-- Lo compró en la página del juego estando dentro: al tocar «comprar» Roblox cierra la ventana diciendo que ya es suyo
+local c = M.entrar("Cata", 9) robot(c) M.avanzar(3)
+M.remoto(c, "ComprarPase", "Dragon") M.avanzar(0.3)
+M.pases[9] = { [111] = true }
+M.terminarCompra(c, 111, false) M.avanzar(0.5)
+revisar("Si lo compró en la página estando dentro, le llega sin salir", J.estado(c).partida.reliquias.Dragon ~= nil and atr(c, "PaseDragon") == true)
+M.salir(c) M.avanzar(2)
 -- Roblox no contesta: se respeta lo guardado
 M.pasesCaidos = 100
 a = M.entrar("Ana", 7) robot(a) M.avanzar(20)

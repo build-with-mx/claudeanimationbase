@@ -236,7 +236,7 @@ return function(otro: boolean, mezcla: boolean)
 			sonido("raspar", d.pos, 1.3, 0.8)
 			sonido("aleteo", s, 1.3, 1)
 			local alto = 34 + d.rework
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * (r * 0.25)), alto)
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * (r * 0.25)), alto, { ancho = 11 })
 			local punta = reina(foro.pie, alto * foro.k, ultimo + 0.04, -foro.dir * r * 0.5 - ARRIBA * 1.5)
 			-- el enjambre da vueltas alrededor del blanco, cada vez más cerrado
 			if Vfx.hay("EscarabajoB") then

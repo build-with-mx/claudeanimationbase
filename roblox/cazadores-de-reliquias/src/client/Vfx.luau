@@ -5,9 +5,11 @@
 -- tiñen (imágenes Fx…): gris claro = lo que quema, gris oscuro = el color puro.
 local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
+local Config = require(Compartido:WaitForChild("Config"))
 local Imagenes = require(Compartido:WaitForChild("Imagenes"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Dibujo = require(script.Parent:WaitForChild("Dibujo"))
@@ -222,6 +224,61 @@ function Vfx.mueve(nombre: string, t: number, paso: (f: number) -> (CFrame, Vect
 		end
 		local cf, k = paso(f)
 		colocar(trozos, cf, if type(k) == "number" then Vector3.one * math.max(0.01, k) else k)
+	end)
+end
+-- El pasado de alguien: su cuerpo tal como está en este instante (cualquier avatar, en la pose que traiga), hecho de luz de un solo color.
+-- `paso(f)` dice, de 0 a 1, cuánto se ha movido de ahí y qué tan transparente va. Pegado a la cámara no se dibuja.
+local PEGADO, LIBRE = 5, 9
+function Vfx.pasado(quien: Model?, color: Color3, t: number, paso: (f: number) -> (Vector3, number), acaba: (() -> ())?)
+	local cuerpo: { { p: BasePart, cf: CFrame } } = {}
+	local medio = Vector3.zero
+	local function copia(x: Instance?)
+		if x and x:IsA("BasePart") and x.Transparency < 0.9 and #cuerpo < 20 then
+			local p = x:Clone()
+			p:ClearAllChildren()
+			if p:IsA("MeshPart") then
+				p.TextureContent = Content.none
+			end
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+			p.Material, p.Color, p.Transparency = NEON, color, 1
+			p.CFrame = x.CFrame
+			p.Parent = Dibujo.carpeta
+			table.insert(cuerpo, { p = p, cf = x.CFrame })
+			medio += x.CFrame.Position
+		end
+	end
+	local suyo = if quien then quien:GetChildren() else {}
+	for _, x in suyo do
+		copia(x)
+	end
+	for _, x in suyo do -- el pelo y el sombrero; la ropa que se amolda al cuerpo, no: suelta se ve torcida
+		local asa = if x:IsA("Accessory") then x:FindFirstChild("Handle") else nil
+		if asa and not asa:FindFirstChildWhichIsA("BaseWrap") then
+			copia(asa)
+		end
+	end
+	if #cuerpo == 0 then
+		return
+	end
+	medio /= #cuerpo
+	Dibujo.gastar(#cuerpo)
+	durante(t, function(f)
+		if f >= 1 then
+			for _, x in cuerpo do
+				x.p:Destroy()
+			end
+			if acaba then
+				acaba()
+			end
+			return
+		end
+		local va, alfa = paso(f)
+		local cam = workspace.CurrentCamera
+		local lejos = if cam then (cam.CFrame.Position - medio - va).Magnitude else 99
+		alfa = 1 - (1 - math.clamp(alfa, 0, 1)) * math.clamp((lejos - PEGADO) / (LIBRE - PEGADO), 0, 1)
+		for _, x in cuerpo do
+			x.p.CFrame, x.p.Transparency = x.cf + va, alfa
+		end
 	end)
 end
 -- Un ave (Halcon, Ave) que vuela por un camino batiendo las alas `aletea` veces.
@@ -932,7 +989,7 @@ end
 
 -- ===== El foro: dónde se planta lo gigante =====
 -- Los gigantes de los ataques más fuertes se acomodan para la cámara de quien los lanza: detrás del blanco y de cara a él. A quien recibe
--- el golpe le quedarían encima de su propia cámara, a ciegas. Para él, y para quien los tenga mal puestos, salen detrás de quien ataca,
+-- el golpe le quedarían encima de su propia cámara, a ciegas. Para él, y para quien los tenga mal puestos o a la espalda, salen detrás de quien ataca,
 -- de frente y tan grandes como quepan en su pantalla: así ve quién es y qué trae. Lo que pega (el sello, las grietas, el reventón) no se
 -- mueve nunca de su lugar.
 export type Foro = {
@@ -940,38 +997,214 @@ export type Foro = {
 	dir: Vector3, -- hacia el fondo de la escena: el gigante mira al revés
 	k: number, -- qué tan grande va (1 = como lo pide el ataque)
 	ajeno: boolean, -- se movió, para quien está mirando
+	afuera: Vector3?, -- y si fue por un jefe: de él hacia acá
 }
 local PLANO = V(1, 0, 1)
 local muros = RaycastParams.new()
 muros.FilterType = Enum.RaycastFilterType.Include
--- `pie` y `alto`: dónde lo pone el ataque y cuánto mide. `detras`: a cuántos studs de quien ataca sale para los demás (def 12).
-function Vfx.foro(d: DeQuien, pie: Vector3, alto: number, detras: number?): Foro
+-- Lo gigante se ve entero con el blanco a unos treinta studs. Con el blanco pegado a quien ataca, a él le taparía la pantalla: se planta más
+-- al fondo (hasta `max` studs, o hasta donde haya muro) y lo que falte lo pone más chico: se ve del tamaño de siempre. El golpe no se mueve.
+local LEJOS = 43 -- de la cámara al blanco, a esa distancia
+-- `tras`: a cuántos studs detrás del blanco lo planta ya el ataque.
+function Vfx.aparta(pie: Vector3, max: number, tras: number?): (Vector3, number)
+	local cam = workspace.CurrentCamera
+	local va = if cam then (pie - cam.CFrame.Position) * PLANO else Vector3.zero
+	local lejos, meta = va.Magnitude, LEJOS + (tras or 0)
+	if not (lejos >= 1 and lejos < meta) then
+		return pie, 1
+	end
+	local fondo = math.min(max, meta - lejos)
+	local mapa = workspace:FindFirstChild("Mapa")
+	if mapa and fondo > 0 then
+		muros.FilterDescendantsInstances = { mapa }
+		local topa = workspace:Raycast(pie + ARRIBA * 4, va.Unit * (fondo + 8), muros)
+		if topa then
+			fondo = math.clamp(topa.Distance - 8, 0, fondo)
+		end
+	end
+	return if fondo > 0 then Vfx.suelo(pie + va.Unit * fondo) else pie, math.max(0.5, (lejos + fondo) / meta)
+end
+-- Si `p` queda pegado a la cámara, o apenas delante de quien la lleva: lo que brote ahí le taparía a su propio personaje.
+function Vfx.estorba(p: Vector3, mas: number?): boolean -- `mas`: a cuántos studs más atrás de su dueño también
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return false
+	end
+	local ojo, tuyo = cam.CFrame.Position, Dibujo.tuCuerpo()
+	local lejos = if tuyo then math.max(18, ((tuyo - ojo) * PLANO).Magnitude + 4) else 18 -- con un jefe la cámara se aleja
+	return ((p - ojo) * PLANO).Magnitude < lejos + (mas or 0)
+end
+-- Los jefes en pie: dónde están y cuánto ocupan a cada lado, con todo y brazos (los del Guardián salen más que los de nadie).
+local BRAZOS: { [string]: number } = { JefePiedra = 17 }
+type EnPie = { pos: Vector3, ocupa: number, cuerpo: number } -- `cuerpo`: su puro cuerpo, sin los brazos
+local function jefes(): { EnPie }
+	local r: { EnPie } = {}
+	local enemigos = workspace:FindFirstChild("Enemigos")
+	for _, x in if enemigos then enemigos:GetChildren() else {} do
+		local info = Config.Enemigos[x.Name]
+		if info and info.jefe and x:IsA("BasePart") and not x:GetAttribute("Caida") then
+			table.insert(r, { pos = x.Position, ocupa = BRAZOS[x.Name] or info.radio * 1.6, cuerpo = info.radio })
+		end
+	end
+	return r
+end
+-- ¿Lo que cae en `p` le cae a un jefe?
+function Vfx.conJefe(p: Vector3): boolean
+	for _, x in jefes() do
+		if ((x.pos - p) * PLANO).Magnitude < x.ocupa + 4 then
+			return true
+		end
+	end
+	return false
+end
+-- En un ataque de línea nadie dice a quién iba: el primero que se le atraviesa, que ahí debe pegar lo que se dibuja. `medio`: la mitad del ancho
+-- de su carril. De un jefe da su orilla, no su centro.
+function Vfx.primero(d: Datos, medio: number): Vector3?
+	local aqui = Vfx.centroDe(d)
+	local mejor, donde = d.largo, nil :: Vector3?
+	local function mira(p: Vector3, radio: number)
+		local va = (p - aqui) * PLANO
+		local lejos = va:Dot(d.dir) - radio * 0.6
+		if lejos > -radio and lejos < mejor and (va - d.dir * va:Dot(d.dir)).Magnitude < medio + radio and math.abs(p.Y - aqui.Y) < 14 + radio then
+			mejor, donde = lejos, p - d.dir * radio * 0.6
+		end
+	end
+	for _, nombre in { "Enemigos", "Practica" } do
+		local carpeta = workspace:FindFirstChild(nombre)
+		for _, x in if carpeta then carpeta:GetChildren() else {} do
+			if x:IsA("BasePart") and not x:GetAttribute("Caida") then
+				mira(x.Position, x.Size.X / 2)
+			end
+		end
+	end
+	local suyo = if d.quien then Players:GetPlayerFromCharacter(d.quien) else nil
+	if suyo and suyo:GetAttribute("Expuesto") then
+		for _, j in Players:GetPlayers() do
+			local c = j.Character
+			local r = c and c:FindFirstChild("HumanoidRootPart")
+			if j ~= suyo and r and r:IsA("BasePart") and j:GetAttribute("Expuesto") and not Config.enPaz(suyo, j) then
+				mira(r.Position, 2)
+			end
+		end
+	end
+	return donde
+end
+-- Un jefe es más grande que casi todo: lo que saliera detrás de él no se vería. Si desde la cámara alguno tapa `pie`, dice dónde se ve completo:
+-- a un lado del jefe y un poco al fondo, de donde no haya muro, viéndolo a él y a quien mira. `medio`: la mitad del ancho de lo gigante.
+local function alLado(cam: Camera, pie: Vector3, alto: number, medio: number): Foro?
+	local ojo, tuyo = cam.CFrame.Position, Dibujo.tuCuerpo()
+	local aTi = if tuyo then ((tuyo - ojo) * PLANO).Magnitude else 0
+	local orilla = math.tan(math.rad(cam.FieldOfView / 2)) * cam.ViewportSize.X / math.max(1, cam.ViewportSize.Y) * 0.92 -- la de la pantalla, por cada stud al fondo
+	for _, x in jefes() do
+		local va, vp = (x.pos - ojo) * PLANO, (pie - ojo) * PLANO
+		local lejos, suyo = va.Magnitude, x.ocupa
+		if not (lejos > math.max(6, aTi - 4)) or ((x.pos - pie) * PLANO).Magnitude > 70 then
+			continue -- (el que queda entre tu cámara y tú se vuelve transparente: no tapa nada)
+		end
+		local u = va.Unit
+		local lado, hasta = V(-u.Z, 0, u.X), u:Dot(vp) -- `hasta`: qué tan al fondo queda, viendo hacia el jefe
+		if hasta < math.max(1, lejos - suyo) then
+			continue -- queda delante de él, o el jefe está a espaldas de quien mira
+		end
+		if math.abs(lado:Dot(vp)) * lejos / hasta > suyo then
+			continue -- se asoma por un lado: así se ve bien
+		end
+		local base = Vfx.suelo(x.pos + u * 5)
+		local _, mide = Vfx.encuadra(base, alto, 0)
+		local k = math.min(mide / alto, math.max(0.3, ((lejos + 5) * orilla - suyo - 2) / (medio * 2))) -- que quepa hacia arriba y hacia el lado
+		local ancho = medio * k
+		local sale = suyo + ancho + 2
+		local banda, libre = if azar:NextNumber() < 0.5 then 1 else -1, 0
+		local mapa = workspace:FindFirstChild("Mapa")
+		if mapa then
+			muros.FilterDescendantsInstances = { mapa }
+		end
+		for _, b in { banda, -banda } do
+			local topa = if mapa then workspace:Raycast(base + ARRIBA * 4, lado * b * (sale + ancho), muros) else nil
+			local hay = if topa then topa.Distance else sale + ancho
+			if hay > libre + 1 then
+				banda, libre = b, hay
+			end
+		end
+		sale = math.min(sale, libre - ancho * 0.6)
+		if sale < suyo + ancho * 0.3 then
+			continue -- no hay lugar: detrás de él, como siempre
+		end
+		local lugar = Vfx.suelo(base + lado * banda * sale)
+		return { pie = lugar, dir = (((lugar - ojo) * PLANO).Unit + lado * banda * 0.3).Unit, k = k, ajeno = true, afuera = lado * banda }
+	end
+	return nil
+end
+-- Y lo que le cae encima quedaría dentro de él, o detrás: le cae en un costado, por delante. Si le cae a alguien que nada más está cerca, no.
+local function alFlanco(cam: Camera, pie: Vector3): Foro?
+	for _, x in jefes() do
+		local va, de = (x.pos - cam.CFrame.Position) * PLANO, (pie - x.pos) * PLANO
+		if not (va.Magnitude > 6 and de.Magnitude < x.ocupa + 4) then
+			continue
+		end
+		local u = va.Unit
+		local lado = V(-u.Z, 0, u.X) * (if azar:NextNumber() < 0.5 then 1 else -1)
+		if de.Magnitude < x.cuerpo + 3 or u:Dot(de) > 0 and math.abs(lado:Dot(de)) < x.cuerpo then
+			local lugar = Vfx.suelo(x.pos + (lado * 0.86 - u * 0.5) * x.ocupa)
+			return { pie = lugar, dir = ((lugar - cam.CFrame.Position) * PLANO).Unit, k = 1, ajeno = true }
+		end
+	end
+	return nil
+end
+export type Planta = {
+	detras: number?, -- a cuántos studs de quien ataca sale para los demás (def 12)
+	fondo: number?, tras: number?, -- para quien ataca con el blanco pegado: cuánto se puede recorrer y qué tan detrás del blanco estaba (ver `aparta`)
+	ancho: number?, -- la mitad de su ancho: si un jefe lo tapa, sale a su lado
+	cima: number?, -- y hasta dónde llega con lo que levanta (def: lo que mide)
+	flanco: boolean?, -- cae encima de su blanco: a un jefe, en un costado
+}
+-- `pie` y `alto`: dónde lo pone el ataque y cuánto mide.
+function Vfx.foro(d: DeQuien, pie: Vector3, alto: number, op: Planta?): Foro
+	local o: Planta = op or {}
 	local suyo: Foro = { pie = pie, dir = d.dir, k = 1, ajeno = false }
 	local cam = workspace.CurrentCamera
-	if not d.ajena or not cam then
+	if not cam then
 		return suyo
 	end
 	local ojo, mira = cam.CFrame.Position, cam.CFrame.LookVector * PLANO
 	local va = (pie - ojo) * PLANO
-	if va.Magnitude > alto * 0.95 and mira.Magnitude > 0.01 and va.Unit:Dot(mira.Unit) > 0.4 then
+	local c = Vfx.centroDe(d)
+	local enfrente, seVe = 1, true -- 1: justo adonde mira la cámara; 0: a un lado
+	if mira.Magnitude > 0.01 then
+		mira = mira.Unit
+		local hondo = mira:Dot(va)
+		enfrente = hondo / math.max(1, va.Magnitude)
+		-- quien le pega a alguien que quedó entre él y su cámara, o atrás de ella (en el celular pasa al huir pegando), tampoco lo vería bien
+		seVe = enfrente > 0.25 and (d.ajena or hondo > mira:Dot((c - ojo) * PLANO) - 4)
+	end
+	local junto = if not seVe then nil elseif o.flanco then alFlanco(cam, pie) elseif o.ancho then alLado(cam, pie, o.cima or alto, o.ancho) else nil
+	if junto then
+		return junto
+	end
+	if not d.ajena and seVe then
+		if o.fondo then
+			suyo.pie, suyo.k = Vfx.aparta(pie, o.fondo, o.tras)
+		end
+		return suyo
+	end
+	if d.ajena and va.Magnitude > alto * 0.95 and enfrente > 0.4 then
 		return suyo -- desde aquí se ve entero, y en su lugar
 	end
-	local c = Vfx.centroDe(d)
 	local u = (c - ojo) * PLANO
 	if u ~= u then
 		return suyo -- un tramposo en una posición imposible
 	end
-	local fondo = math.max(detras or 12, 26 - u.Magnitude) -- si lo tienes encima, más allá: pegado a la cámara taparía todo
+	local lejos = math.max(o.detras or 12, 26 - u.Magnitude) -- si lo tienes encima, más allá: pegado a la cámara taparía todo
 	u = if u.Magnitude > 1 then u.Unit else -d.dir
 	local mapa = workspace:FindFirstChild("Mapa")
 	if mapa then -- con un muro a la espalda, se queda de este lado
 		muros.FilterDescendantsInstances = { mapa }
-		local topa = workspace:Raycast(c + ARRIBA * 4, u * (fondo + 5), muros)
+		local topa = workspace:Raycast(c + ARRIBA * 4, u * (lejos + 5), muros)
 		if topa then
-			fondo = math.clamp(topa.Distance - 5, 3, fondo)
+			lejos = math.clamp(topa.Distance - 5, 3, lejos)
 		end
 	end
-	local lugar = Vfx.suelo(c + u * fondo)
+	local lugar = Vfx.suelo(c + u * lejos)
 	local _, mide = Vfx.encuadra(lugar, alto, 0)
 	return { pie = lugar, dir = u, k = mide / alto, ajeno = true }
 end

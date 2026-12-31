@@ -53,6 +53,7 @@ local MUROS: { [string]: number } = {
 	TorreGuerra = CARA, MurallaGuerra = CARA, MurallaF = CARA, MurallaFB = CARA, TorreF = CARA, TorreFTramo = CARA, Ciudadela = -1.5, BocaLava = CARA, CaidaLava = CARA, Pendon = CARA,
 	CraterA = CARA, CraterB = CARA, Colada = CARA, MuroMarA = CARA, MuroMarB = CARA, Cascada = CARA, MuroJadeA = CARA, MuroJadeB = CARA, PuertaLuna = CARA, EstandarteJade = CARA,
 	BarandalCielo = CARA, BarandalRoto = CARA, Trono = CARA,
+	PiedraTridente = -3.9, -- la almeja de la gruta: su valva está parada atrás, y si volteas a la salida la cámara se le va a la espalda
 }
 
 type Caja = { cf: CFrame, medio: Vector3 }
@@ -128,6 +129,8 @@ local function cascada(p: Instance)
 	if p.Name == "CaidaLava" and p:IsA("BasePart") then
 		Despeje.pieza(p.Name, { p })
 		muros[#muros].dibujado = true
+	elseif p.Name == "CortinaGruta" and p:IsA("BasePart") then -- al revés: se quita cuando ya la pasaste y la cámara se quedó afuera
+		table.insert(muros, { partes = { p }, cara = p.Position, adentro = -p.CFrame.LookVector, velo = 0, dibujado = true })
 	end
 end
 

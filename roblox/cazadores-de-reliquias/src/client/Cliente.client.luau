@@ -936,7 +936,7 @@ local function empezarJalon(id: string)
 	Interfaz.acciones.Visible = false
 	Interfaz.jalando(true)
 	Animaciones.repetir(c, "Jalar")
-	Cine.jalar(piedra, agarre)
+	Cine.jalar(piedra, agarre, Visuales.ancha(piedra))
 	Efectos.sonido("retumbo", agarre, 1.2, 0.7)
 end
 local function darJalon()
@@ -1178,7 +1178,7 @@ local RECIBIR: { [string]: (any) -> () } = {
 		Efectos.objeto(d.pos, d.objeto, Config.Objetos[d.objeto].color)
 	end,
 	estado = function(d)
-		Efectos.estado(d.pos, d.efecto, d.dur)
+		Efectos.estado(d.pos, d.efecto, d.dur, d.familia, d.rework)
 	end,
 	esquivar = function(d)
 		local quien = personajeDe(d.quien)

@@ -42,7 +42,7 @@ revisar("En el paso 1 con nivel 20: 4 ataques, Rework I en todos y II en el prim
 
 -- viajes
 local lejos = {}
-for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios", "Alba", "Arco", "Guadana", "Elevador", "Pluma", "Marea", "Campana", "Sellos" } do
+for _, l in { "Refugio", "Altar", "Ruinas", "Roja", "JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon", "JefeDios", "Alba", "Arco", "Guadana", "Punos", "Tridente", "Elevador", "Pluma", "Marea", "Campana", "Sellos" } do
 	e.entidad.invulnerable = 1e9
 	M.remoto(a, "Probar", "ir", l) M.avanzar(0.2)
 	local pos = a.Character.HumanoidRootPart.Position

@@ -13,12 +13,12 @@ Mundo abierto en ruinas antiguas para Roblox: supervivencia contra guardianes y 
 
 Esta pestaña **sólo le sale a quien hizo el juego** (Roblox dice qué cuenta es) y a cualquiera dentro de Roblox Studio. A los demás jugadores no les aparece y, aunque un tramposo mandara los pedidos, el servidor no les hace caso.
 
-En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, los 5 atributos llenos, las 16 armas y poderes en su forma final, al nivel 50 y con los 4 ataques despiertos (Rework II), todo el equipo, las runas al máximo y 20 de cada objeto. Se repone cada vez que entra. **Su partida normal espera guardada aparte** y nada de esta pestaña la cambia: con «Volver a mi partida» regresa a ella tal como estaba.
+En el juego publicado, quien lo hizo entra **con todo al máximo**: nivel 50, los 5 atributos llenos, las 21 armas y poderes en su forma final, al nivel 50 y con los 4 ataques despiertos (Rework II), todo el equipo, las runas al máximo y 20 de cada objeto. Se repone cada vez que entra. **Su partida normal espera guardada aparte** y nada de esta pestaña la cambia: con «Volver a mi partida» regresa a ella tal como estaba.
 
 1. **Un toque y a probar**: primero las armas y luego los poderes; eliges uno y sales con él en la mano (los poderes, sin pasar por el altar).
-2. **Viajes**: refugio, altar, ruinas, zona roja, el valle nevado, los nueve jefes, las tres armas escondidas y las puertas de los lugares lejanos: el elevador, la Pluma Eterna, el barco encallado, el campanario y la Puerta de los Ocho Sellos.
+2. **Viajes**: refugio, altar, ruinas, zona roja, el valle nevado, los nueve jefes, las cinco armas escondidas y las puertas de los lugares lejanos: el elevador, la Pluma Eterna, el barco encallado, el campanario y la Puerta de los Ocho Sellos.
 3. **Ayudas**: nivel 50, monedas y esencias, objetos, equipo de jefes, cumplir lo que piden las armas escondidas (y volver a clavarlas para repetir la escena), altar sin espera, cofres llenos, jefes de vuelta, no poder morir, ver una victoria PvP y empezar de cero.
-4. **Reliquia a la medida**: cualquiera de las 16 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
+4. **Reliquia a la medida**: cualquiera de las 21 en el paso (1 a 9), el nivel y el rework que quieras, para ver cómo la tiene alguien que va empezando. También enseña cómo mueres con ella.
 5. **Runas**: subirlas de una en una o quitarlas.
 
 **Prestar nivel.** En esa misma pestaña salen los demás que están en tu partida, cada uno con tres botones: 10, 25 y 50 (con 50, todo al máximo). Juega con una copia que trae sus puntos repartidos, su arma y su poder ya crecidos y lo de los jefes de por ahí; **su partida de verdad espera guardada aparte** y regresa a ella, tal como estaba, al salir del juego, con «Volver a mi partida», cuando se lo quites o a los tres minutos de que te vayas. Lo que gane así no se queda —ni el premio de un jefe al que le pegó con lo prestado— y la copia prestada nunca se guarda (lo que compre con Robux, sí: va a su partida de verdad), y sólo puede pelear contigo o con otro que traiga nivel prestado: a los demás los aplastaría. Los niveles están en `Config.Prestamos` y lo que trae cada uno en `src/server/Pruebas.luau`; prueba `prestamo`.
@@ -197,7 +197,7 @@ no ha cargado en 8 segundos, suena en su lugar una de la biblioteca gratuita de 
 Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por cuadrito. El servidor las pide a Roblox al encender; **si alguna no llega, en su lugar queda la versión de bloques** y el juego sigue igual.
 
 - **Seres**: los 10 enemigos chicos, los 4 cofres y los jefes, con piezas sueltas que se mueven, flotan y brillan.
-- **Lo que llevas**: las 16 armas y poderes (y cómo se ven despiertos), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de su categoría, y en su forma final sueltan lo de su tipo.
+- **Lo que llevas**: las 21 armas y poderes (y cómo se ven despiertos), las gemas de los poderes, los objetos de la barra y el equipo de los jefes. Sus luces toman el color de la familia y de su categoría, y en su forma final sueltan lo de su tipo.
 - **El paisaje**: riscos e islas flotantes, árboles, lianas, helechos, columnas, muros, arcos, braseros, tiendas y las ruinas gigantes (cabezas, manos y arcos rotos). Lo viste cada pantalla por su cuenta (`src/client/Paisaje.luau`): el servidor sólo pone los bloques con los que se choca, así que en un celular se dibuja menos sin que cambie el mapa. Los lugares apartados (la torre de Alba, la Fundición, el Nido, la Fosa) se visten cuando te acercas a su entrada y se guardan al rato de irte. Cada tierra tiñe su piedra: arenisca al oeste, basalto al este, quemada en la zona roja.
 - **La pantalla**: los 198 iconos salen de `modelos/iconos.py`. Ningún texto enseña un emoji de fábrica, ni en el menú ni en los avisos ni en el mundo: los que manda el servidor se cambian por su dibujo (`src/shared/Iconos.luau`), y el emoji sólo se ve mientras la lámina no ha bajado. Lo revisa `pruebas/emojis.luau`.
 - **Cielo, fuego y aire**: un cielo pintado por lugar, con su sol, su luna o su eclipse; llamas de cuadritos; hojas, luciérnagas, polvo o chispas según dónde estés.
@@ -210,22 +210,22 @@ Las piezas están hechas de cubitos y pintadas a mano por código, cuadrito por 
 
 Lo pinta `modelos/mapa.py` con los datos del propio juego: si el terreno o un campamento cambian de lugar, se vuelve a correr y se suben sus imágenes.
 
-## Reliquias: 8 armas y 8 poderes, 64 ataques (y 8 armas conjuradas)
+## Reliquias: 11 armas y 10 poderes, 84 ataques (y 10 armas conjuradas)
 
 | | De cofres y jefes | De un jefe | Escondidas | Con pase |
 |---|---|---|---|---|
-| **Armas** | Espada, Lanza, Martillo, Dagas del Escarabajo | | Hoja del Alba, Arco de Ra, Guadaña del Olvido | Katana del Dragón |
-| **Poderes** | Fuego, Hielo, Marea | Guardián, Faraón, Rayo, Eclipse | | Cosmos |
+| **Armas** | Espada, Lanza, Martillo, Dagas del Escarabajo, Cadenas del Carcelero | | Hoja del Alba, Arco de Ra, Guadaña del Olvido, Puños del Coloso, Tridente del Abismo | Katana del Dragón |
+| **Poderes** | Fuego, Hielo, Marea, Selva, Tiempo (sólo en los infernales) | Guardián, Faraón, Rayo, Eclipse | | Cosmos |
 
 ### Cómo se ve cada una
 
 Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con su figura propia. El cuarto golpe seguido, el ataque 4 y el remate del Rework II son los más vistosos.
 
-**Cada rework se nota a simple vista, porque cada reliquia tiene un segundo color.** Con el Rework I el ataque es el mismo, pero lo que sale en fila va uno de cada color y se le suman piezas nuevas (`src/client/Ecos.luau`). Con el Rework II va entero en el segundo color, lo que se le suma va en el de siempre y al final remata. La forma nunca cambia, para que el rival sepa qué viene, y nada se dibuja más allá de donde de verdad pega. Con ese mismo color cae quien recibe el golpe final, jugador o enemigo, y también lo toma el altar cuando la reliquia que se une a ti ya está despierta. Si el segundo color no ha bajado todavía, sale el de siempre. Lo revisan `pruebas/peso.luau` (los 64 ataques, con cada rework) y `pruebas/colores.luau`.
+**Cada rework se nota a simple vista, porque cada reliquia tiene un segundo color.** Con el Rework I el ataque es el mismo, pero lo que sale en fila va uno de cada color y se le suman piezas nuevas (`src/client/Ecos.luau`). Con el Rework II va entero en el segundo color, lo que se le suma va en el de siempre y al final remata. La forma nunca cambia, para que el rival sepa qué viene, y nada se dibuja más allá de donde de verdad pega. Con ese mismo color cae quien recibe el golpe final, jugador o enemigo, y también lo toma el altar cuando la reliquia que se une a ti ya está despierta. Si el segundo color no ha bajado todavía, sale el de siempre. Lo revisan `pruebas/peso.luau` (todos los ataques, con cada rework) y `pruebas/colores.luau`.
 
-**También cambian el cuerpo y el sonido.** Despierto, cada ataque tiene su propia pose, más grande y en el aire (las que acaban en `+` en `src/client/Animaciones.luau`), y a los fuertes se les suma un sonido propio de la reliquia (`VOCES` en `Ecos.luau`). Con el Rework II, además, **tu personaje remata con el mismo gesto que su figura gigante**: levanta la espada y la baja junto con la gigante, llama al rayo con el brazo en alto, guarda la katana justo cuando cae el dragón, cierra las manos con las de sombra… Son dieciséis, uno por reliquia (`Remate<Familia>`; en `REMATE` está a los cuántos segundos pega cada uno). Si ya empezaste otra cosa manda lo que pediste, y si vas corriendo (o echas a correr a medio gesto) sólo se mueve de la cintura para arriba. Lo prueba `pruebas/gestos.luau`.
+**También cambian el cuerpo y el sonido.** Despierto, cada ataque tiene su propia pose, más grande y en el aire (las que acaban en `+` en `src/client/Animaciones.luau`), y a los fuertes se les suma un sonido propio de la reliquia (`VOCES` en `Ecos.luau`). Con el Rework II, además, **tu personaje remata con el mismo gesto que su figura gigante**: levanta la espada y la baja junto con la gigante, llama al rayo con el brazo en alto, guarda la katana justo cuando cae el dragón, cierra las manos con las de sombra… Hay uno por reliquia (`Remate<Familia>`; en `REMATE` está a los cuántos segundos pega cada uno). Si ya empezaste otra cosa manda lo que pediste, y si vas corriendo (o echas a correr a medio gesto) sólo se mueve de la cintura para arriba. Lo prueba `pruebas/gestos.luau`.
 
-**Tu propio ataque nunca tapa el aviso de un enemigo.** Los sellos, las huellas y las ondas que un jugador tiende en el piso se aclaran mientras un aviso les queda encima, y luego vuelven (`avisa` y `cede`, en `src/client/Vfx.luau`). Lo que tienden los jefes no cambia. Lo prueba `pruebas/avisos.luau` con los 64 ataques.
+**Tu propio ataque nunca tapa el aviso de un enemigo.** Los sellos, las huellas y las ondas que un jugador tiende en el piso se aclaran mientras un aviso les queda encima, y luego vuelven (`avisa` y `cede`, en `src/client/Vfx.luau`). Lo que tienden los jefes no cambia. Lo prueba `pruebas/avisos.luau` con todos los ataques.
 
 | Arma | Su segundo color | Poder | Su segundo color |
 |---|---|---|---|
@@ -237,6 +237,9 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | 🌙 Guadaña | Fuego de almas | 🌑 Eclipse | Corona de sol |
 | 🐉 Katana | Dragón de oro | 🌌 Cosmos | Supernova |
 | 🐞 Dagas | Tornasol | 🐚 Marea | Abismo |
+| 🥊 Puños | Corazón encendido | 🌺 Selva | Primavera |
+| ⛓️ Cadenas | Oro macizo | 🕰️ Tiempo | Medianoche |
+| 🪸 Tridente | Arrecife vivo | | |
 
 **Con el ataque 4 sale alguien de verdad**, esculpido y del tamaño de un jefe, detrás de donde pegas y de frente a ti: oscurece, aparece hecho de luz, golpe y reventón. La cámara se voltea un poco hacia allá y abre la vista para que quepa entero (se apaga con «Destellos», en Ajustes). Si el aparato va a tropezones salen menos figuras gigantes, y el ataque se dibuja con sus estampas.
 
@@ -256,6 +259,9 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | 🌘 Luna negra | El Segador, con una guadaña más grande que él | 🌑 Eclipse | El Señor de la Guerra |
 | 🐉 Dragón celeste | El Dragón de Jade lanza su espíritu | 🌌 Agujero negro | El hoyo se lo traga todo y revienta |
 | 🐞 Mil escarabajos | La Reina abre las alas, suelta su enjambre y da el último corte | 🐚 Maremoto | Una ballena de agua salta de la ola |
+| 🥊 Furia del gigante | El coloso del valle sale de la tierra y golpea con los dos puños juntos | 🌺 Flor devoradora | Una flor gigante se abre bajo el rival y se cierra de un mordisco |
+| ⛓️ Bajo llave | El Carcelero, un gigante de hierro con cabeza de candado, deja caer una celda (a un jefe se la avienta) y la cierra | 🕰️ Hora detenida | La Tortuga del Tiempo, con un reloj por caparazón, deja caer las patas cuando sus manecillas llegan a las doce |
+| 🪸 Estampida del mar | Tres caballos de espuma galopan hacia ti y caen con las patas sobre el rival; donde pisan brota un arrecife | | |
 
 | Familia | Su figura | En los ataques |
 |---|---|---|
@@ -267,16 +273,21 @@ Los ataques son dibujos grandes de pixel art a todo color (las *estampas*), con 
 | 🌘 Guadaña | La segadora | Medias lunas violetas con calaveras y almas; en Luna negra aparece la segadora delante de la luna. Remate: siega de lado a lado |
 | 🐉 Katana | El dragón entero | Zarpazos de jade y fauces que muerden; un dragón que ondula sube en la Espiral y sale volando en Dragón celeste (despierto, dos que se cruzan). Remate: cae en picada y asoma rugiendo |
 | 🐞 Dagas | La Reina escarabajo | Una hoja en cada mano: cortes de lado a lado, muy seguidos. Danza de filos con dos hojas gigantes, Vuelo con alas de caparazón y el enjambre. Remate: el caparazón se cierra sobre el rival |
+| 🥊 Puños | El coloso del valle | Uno, dos… puñetazos que revientan en piedra, nieve y ámbar. Ráfaga con puños de montaña, uno de cada lado; Avalancha con una ola de nieve que corre contigo, y Furia del gigante. Remate: un puño de piedra cae del cielo |
+| 🪸 Tridente | Los caballos del mar | Cada estocada saca tres chorros de agua que siguen de largo. Lo avientas y regresa a tu mano con el mar detrás; te jala por encima del agua, entre dos delfines, y la Estampida. Remate: el tridente gigante cae del cielo y a su alrededor crece un arrecife |
 | 🔥 Fuego | El fénix | Llamaradas, anillo y meteoro. Remate: el fénix abre las alas |
 | ❄️ Hielo | El ciervo de escarcha | Picos y flor de hielo gigante. Remate: el ciervo |
 | 🐚 Marea | La ballena de agua | Gotas que revientan, un remolino que jala, una ola que se monta y el maremoto. Remate: la ola se levanta y la ballena salta encima |
+| 🌺 Selva | La flor gigante | Espinas que florecen donde pegan, una jaula de raíces, la Flor de vida que te cura y la flor devoradora: se abre de frente, se clava sobre el rival y revienta en pétalos. Remate: la flor brota del piso y estalla |
 | ⚡ Rayo | El león | Relámpagos y una nube de tormenta que cubre el cielo. Remate: el león |
 | 🗿 Guardián | El coloso | Monolitos, puños de piedra que caen y el coloso con su rayo |
 | 💀 Faraón | La máscara y la calavera | Calaveras en llamas, tornado de arena con escarabajos y la máscara de oro con rayos en los ojos. Remate: la calavera gigante que ríe |
+| ⛓️ Cadenas | El Carcelero | La cadena de su mano cuelga con su propio peso y se estira al golpear (`src/client/Cadena.luau`): latigazos y un candado que revienta. Un anzuelo que trae al rival hasta ti, un torbellino de tres vueltas y la celda que cae y se cierra. Remate: el candado gigante se cierra de golpe |
+| 🕰️ Tiempo | La Tortuga del Tiempo | Agujas de reloj, un reloj de arena que frena a todos, un deslice entre dos segundos y la tortuga que para su reloj. A quien detiene se le ve la carátula a los pies, con sus engranes trabados y la arena quieta en el aire. Remate: el reloj de arena gigante se voltea |
 | 🌑 Eclipse | El sol negro con ojo | Espinas, tentáculos y el eclipse que abre su ojo. Remate: dos manos de sombra |
 | 🌌 Cosmos | La galaxia | Noche estrellada, Saturno y una galaxia que se vuelve agujero negro y luego supernova |
 
-Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%; entre jugadores, la mitad: se nota, pero no decide la pelea): espada > lanza > dagas > martillo > espada; alba > guadaña > arco > alba; fuego > hielo > guardián > rayo > faraón > eclipse > marea > fuego. Los de pase no tienen ventajas ni debilidades.
+Debilidades (armas: +15% o −13% de daño; poderes: +30% o −23%; entre jugadores, la mitad: se nota, pero no decide la pelea): espada > lanza > dagas > martillo > cadenas > espada; alba > guadaña > tridente > puños > arco > alba; fuego > hielo > selva > guardián > rayo > faraón > eclipse > tiempo > marea > fuego. Los de pase no tienen ventajas ni debilidades.
 
 ### Cada una con su tope: categorías por tipo y formas finales
 
@@ -285,10 +296,10 @@ No todas llegan a Infernal. Cada reliquia tiene un **tipo**, y su tipo decide ha
 | Tipo (su tope) | Su don | En su forma final | Quiénes y cómo se llaman al final |
 |---|---|---|---|
 | 🟡 Legendario | **Maestría** | Todos sus ataques vuelven 13% antes y llegan 12% más lejos | Espada «Filo del Primer Rey», Lanza «Colmillo del Gran Cazador» |
-| 🔴 Mítico | **Coloso** | +20% de área, efectos 50% más largos y +15% de daño a jefes | Martillo «Puño del Titán», Hielo «Invierno sin Fin», Runas «Corazón del Coloso» |
+| 🔴 Mítico | **Coloso** | +20% de área, efectos 50% más largos y +15% de daño a jefes | Martillo «Puño del Titán», Hielo «Invierno sin Fin», Selva «Primavera Eterna», Runas «Corazón del Coloso» |
 | 🟢 Secreto | **Manantial** | Sus habilidades gastan 30% menos energía y vuelven 30% antes | Katana «Garra del Dragón Celeste», Maldición «Ira de las Arenas», Marea «Mar sin Orillas», Cosmos «Corazón de Galaxia» |
-| 🌟 Divino | **Bendición** | Te cura 15% de lo que pegas (cuando mucho, 1% de tu vida por segundo) | Dagas «Enjambre Eterno», Hoja del Alba «Amanecer Eterno», Arco «Ojo de Ra», Rayo «Juicio del Cielo» |
-| 🔥 Infernal | **Brasa eterna** | Lo que golpea sigue ardiendo: 15% más de daño en 3 segundos | Fuego «Sol Enterrado», Eclipse «Eclipse Total», Guadaña «Última Cosecha» |
+| 🌟 Divino | **Bendición** | Te cura 15% de lo que pegas (cuando mucho, 1% de tu vida por segundo) | Dagas «Enjambre Eterno», Hoja del Alba «Amanecer Eterno», Arco «Ojo de Ra», Rayo «Juicio del Cielo», Tridente «Siete Mares», Tiempo «Instante Eterno» |
+| 🔥 Infernal | **Brasa eterna** | Lo que golpea sigue ardiendo: 15% más de daño en 3 segundos | Fuego «Sol Enterrado», Eclipse «Eclipse Total», Guadaña «Última Cosecha», Puños «Corazón de la Montaña», Cadenas «Cadena Perpetua» |
 
 El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco valen parecido: en una pelea larga contra un jefe, tener tu forma final equivale a pegar entre 11% y 15% más (lo revisa `pruebas/finales.luau`).
 
@@ -321,7 +332,8 @@ El don despierta a la mitad en el paso 4 y completo en la forma final. Los cinco
 Dando vueltas al mapa sin parar salen unas seis por hora (antes de la versión 97, más de treinta), y una Legendaria cada cinco horas, más o menos.
 
 - El primer cofre del mapa de tu vida siempre trae una que no tienes. Cuando un cofre no trae nada nuevo, paga el doble de monedas.
-- Siempre traen una: el dorado (Fuego, Hielo o Marea), el de la Tienda (2,500 monedas ganadas jugando) y el que regala el cazador cada diez encargos o por el del día.
+- Siempre traen una: el dorado (Fuego, Hielo, Marea o Selva), el de la Tienda (2,500 monedas ganadas jugando) y el que regala el cazador cada diez encargos o por el del día.
+- **La Reliquia del Tiempo sólo sale en los cofres infernales**: es una de cada cuatro reliquias que dan (`propia` en `Config.Cofres.Infernal` y `Config.PartePropia`).
 - Los jefes: 35% de una al azar y, aparte, la suya (10%, más 5% por cada victoria sin que salga). El Rayo sólo lo suelta el Autómata en Ruinas.
 - Tu probabilidad de hoy está en el menú (Jefes → Cofres). Los números: `Config.Cofres`, `Config.SubeCofre`, `Config.PrimerCofre`, `Config.Jefe` y `Botin.Tablas`; `pruebas/tesoro.luau` abre miles de cofres con el servidor de verdad para comprobarlos.
 
@@ -441,6 +453,8 @@ No salen en cofres. Hay una de cada una por jugador; se sacan a jalones (tocar r
 | 🌅 Hoja del Alba (legendaria) | Rincón noroeste de las ruinas, puerta tapada con hiedra (X −186, Z −505) | Nivel 8, vencer al Guardián, Espada en nivel 5… y vencerla a ella |
 | 🏹 Arco de Ra (mítico) | Tumba del Faraón, detrás de la puerta pintada del fondo a la izquierda; por debajo sale un hilo de sol (X −376, Z −188) | Nivel 14, vencer al Faraón, Lanza en nivel 7 |
 | 🌘 Guadaña del Olvido (secreta) | Cripta al oeste de la zona roja (X −187, Z 300) | Nivel 22, vencer al Señor de la Guerra, abrir 2 cofres infernales |
+| 🥊 Puños del Coloso (secreta) | Valle nevado, rincón noroeste de la terraza, detrás de las losas de hielo y entre dos manos de piedra (X 1907, Z 1527) | Nivel 28, vencer al Fénix, Martillo en nivel 10 |
+| 🪸 Tridente del Abismo (secreto) | La cueva que tapa la cascada de la laguna del barco encallado, en su orilla sur (X −184, Z −81) | Nivel 34, vencer al Leviatán, Lanza en nivel 12 |
 
 ## Jefes
 
@@ -615,7 +629,7 @@ Los números están en `shared/Mascotas.luau`; quién la lleva y cuándo pega, e
 - Sólo en la zona roja y con el daño a la mitad para que las peleas duren. Cruzar la línea en plena pelea no salva: te siguen pegando hasta que llegas al refugio o pasan 10 segundos sin golpes.
 - Quien pierde deja 15% de sus monedas (máximo 500); nunca reliquias. Vencer varias veces a la misma persona no da premio, y desconectarse en plena pelea cuenta como perder.
 - Quien hizo el juego y está **probando con todo al máximo** puede pelear, pero esa pelea no mueve monedas, experiencia ni victorias de nadie: a los dos les sale «pelea de prueba».
-- **Quien recibe también ve la pelea**: cada pantalla acomoda los ataques de los demás a su manera. El sello del piso, las grietas y lo que revienta salen donde de verdad pegan; el jefe o el arma gigante del ataque más fuerte (y el del remate) sale detrás de quien ataca, de frente a ti, nunca encima de tu cámara (`Vfx.foro`). Lo que revienta sobre tu cuerpo ocupa cuando mucho media pantalla, y un rival que te queda pegado a la cámara, o entre ella y tú, se ve transparente. Si otro jugador te pega desde fuera de tu vista, una **flecha roja** dice por un momento de dónde vino. Lo prueba `pruebas/victima.luau`.
+- **Quien recibe también ve la pelea**: cada pantalla acomoda los ataques de los demás a su manera. El sello del piso, las grietas y lo que revienta salen donde de verdad pegan; el jefe o el arma gigante del ataque más fuerte (y el del remate) sale detrás de quien ataca, de frente a ti, nunca encima de tu cámara (`Vfx.foro`). A quien ataca le pasa igual: con el rival pegado, su gigante se hace para atrás y cabe en la pantalla; si huye y le pega a alguien que quedó a espaldas de su cámara, le sale enfrente; contra un jefe, que lo taparía, sale a su lado (el fénix y el halcón se quedan detrás, más grandes, con las alas abiertas a los dos lados; el Carcelero le avienta la celda), y los remates le caen en el costado (`pruebas/victima.luau`, partes `pegado` y `jefe`). Lo que revienta sobre tu cuerpo ocupa cuando mucho media pantalla, y un rival que te queda pegado a la cámara, o entre ella y tú, se ve transparente. Si otro jugador te pega desde fuera de tu vista, una **flecha roja** dice por un momento de dónde vino. Lo prueba `pruebas/victima.luau`.
 - **Con muchos peleando**, lo que hacen los demás cambia el mundo, no tu pantalla. El blanco y negro y el destello de un ataque ajeno sólo te llegan si te da, más suaves y menos seguidos; la noche, si es a tu lado; y la cámara casi no tiembla con golpes ajenos. Los dibujos, los gigantes y los sonidos que caben a la vez se reparten por lo que te importa (`Dibujo.cuanto`): primero tu ataque, luego lo que te cae y lo de jefes y enemigos, y al final lo que se hacen otros entre ellos. El gigante de una pelea ajena que te queda cerca se vuelve medio transparente, y sus números de daño salen chicos y pálidos. Prueba: `pruebas/multitud.luau`.
 - **Placas**: sobre cada jugador se lee su nivel y su nombre y, si está herido, cuánta vida le queda (`src/client/Rivales.luau`, prueba `pruebas/rivales.luau`). En la zona roja, una flechita verde dice que lo que traes en la mano le gana a lo suyo, y una roja, que pierde; quien te lleva tres niveles o más sale en anaranjado, y cinco o más en rojo. Un muro la tapa: nadie delata a quien se esconde.
 - Los de tu fiesta no te pueden hacer daño, ni tú a ellos (ver «La fiesta»). Quien trae nivel prestado sólo pelea con quien se lo prestó o con otro igual.
@@ -648,7 +662,7 @@ Nada de esto hace falta para avanzar ni da ventaja sobre otra persona. Está en 
 
 **Cambiar un precio** no necesita publicar: [create.roblox.com](https://create.roblox.com/dashboard/creations) → el juego → **Monetización / Monetization** → **Productos / Developer Products** o **Pases / Passes**. El juego enseña siempre el que diga Roblox. Lo que saques de la venta dice «No disponible». El precio según el país (más barato donde el dinero rinde menos, nunca más caro) se activa en **Monetización → Managed Pricing**, cosa por cosa; `tienda.py ver` dice cuáles lo tienen, y el juego le enseña a cada quien el suyo. Con eso activado Roblox también puede probar otros precios por su cuenta, pero sólo en juegos que venden muchísimo.
 
-**Cobrar y entregar** (`src/server/Compras.luau`, prueba `pruebas/robux.luau`): Roblox le pasa un recibo al servidor; se entrega, se guarda la partida con el número del recibo y sólo entonces se le contesta que sí. Si algo falla en medio (se cae el servidor, no se puede guardar, la persona se sale), el recibo sigue abierto y se entrega la próxima vez, sin dar ni cobrar dos veces. Si alguien paga una pieza que consiguió mientras tanto, recibe monedas por lo que gastó. Los pases no traen recibo: se le pregunta a Roblox si son de esa persona, y si no contesta se sigue preguntando (`src/server/Pases.luau`).
+**Cobrar y entregar** (`src/server/Compras.luau`, prueba `pruebas/robux.luau`): Roblox le pasa un recibo al servidor; se entrega, se guarda la partida con el número del recibo y sólo entonces se le contesta que sí. Si algo falla en medio (se cae el servidor, no se puede guardar, la persona se sale), el recibo sigue abierto y se entrega la próxima vez, sin dar ni cobrar dos veces. Si alguien paga una pieza que consiguió mientras tanto, recibe monedas por lo que gastó. Los pases no traen recibo: se le pregunta a Roblox si son de esa persona, y si no contesta se sigue preguntando (`src/server/Pases.luau`, prueba `pruebas/pases.luau`). Quien compra uno con nivel prestado lo recibe ahí mismo, y otra vez al volver a su partida; quien lo compró en la página del juego estando dentro lo recibe al tocar el botón de comprar, sin salir.
 
 **Ojo**: las compras cobran Robux de verdad también en la beta. En Studio se simulan.
 

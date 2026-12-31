@@ -38,6 +38,20 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Marea", titulo = "Reliquia de la Marea", texto = "Poder nuevo: un remolino, una ola que montas y una ballena de agua. Sale en los cofres." },
 		{ icono = "Sombra", titulo = "Cambia quién le gana a quién", texto = "La Marea le gana al Fuego y al Fénix. El Eclipse ahora le gana a la Marea, ya no al Fuego." },
 	},
+	{ -- Puños del Coloso y Selva
+		{ icono = "Punos", titulo = "Puños del Coloso", texto = "Arma nueva y escondida: dos manos de piedra la cuidan en el valle nevado. Su pista está en SECRETOS." },
+		{ icono = "Jungla", titulo = "Reliquia de la Selva", texto = "Poder nuevo: raíces que atrapan, flores que te curan y una flor gigante que muerde. Sale en los cofres." },
+		{ icono = "Hielo", titulo = "Nuevos rivales", texto = "El Hielo ahora le gana a la Selva, la Selva al Guardián y la Guadaña a los Puños." },
+	},
+	{ -- Cadenas y Tiempo
+		{ icono = "Cadenas", titulo = "Cadenas del Carcelero", texto = "Arma nueva: un látigo de hierro que pega de lejos y te trae al enemigo de un jalón. Sale en los cofres." },
+		{ icono = "Tiempo", titulo = "Reliquia del Tiempo", texto = "Poder nuevo: frena a todos a tu alrededor y para el reloj. Sólo sale en los cofres infernales." },
+		{ icono = "Martillo", titulo = "Otra vuelta a la rueda", texto = "Ahora el Martillo le gana a las Cadenas, las Cadenas a la Espada, el Eclipse al Tiempo y el Tiempo a la Marea." },
+	},
+	{ -- Tridente del Abismo
+		{ icono = "Tridente", titulo = "Tridente del Abismo", texto = "Arma nueva y escondida: se avienta y regresa a tu mano, y llama a los caballos de espuma. Su pista está en SECRETOS." },
+		{ icono = "Guadana", titulo = "Y la rueda sigue", texto = "Ahora la Guadaña le gana al Tridente y el Tridente a los Puños." },
+	},
 }
 
 return Novedades

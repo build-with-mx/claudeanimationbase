@@ -37,7 +37,7 @@ local function comprobar(j: Player, familia: string, compro: boolean?)
 	if not e then
 		return
 	end
-	if Datos.probando(e.partida) then -- quien hizo el juego prueba también los exclusivos (los que se haya dado)
+	if Datos.probando(e.partida) and not compro then -- quien hizo el juego prueba también los exclusivos (los que se haya dado)
 		if e.partida.reliquias[familia] then
 			entregar(j, familia, true)
 		end
@@ -60,7 +60,9 @@ local function comprobar(j: Player, familia: string, compro: boolean?)
 		if Jugadores.estado(j) ~= e or e.preguntas[familia] ~= esta then -- se fue, o ya se preguntó de nuevo
 			return
 		elseif ok then
-			entregar(j, familia, suyo == true)
+			if suyo or not Datos.probando(e.partida) then -- con nivel prestado, lo que compre le llega ahí mismo, y otra vez al volver a su partida
+				entregar(j, familia, suyo == true)
+			end
 			return
 		end
 		intento += 1
@@ -101,10 +103,12 @@ function Pases.iniciar()
 	Jugadores.alCargar = Pases.revisar
 	Remotos.ComprarPase.OnServerEvent:Connect(comprar)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(j, id, comprado)
-		if comprado and j:IsDescendantOf(Players) then
+		if j:IsDescendantOf(Players) then
 			for _, familia in Config.OrdenPases do
 				if Ventas.id(Ventas.pase(familia)) == id then
-					comprobar(j :: Player, familia, true) -- no se confía en el aviso: se vuelve a preguntar
+					-- No se confía en el aviso: se vuelve a preguntar. Aunque diga que no compró: si ya era suyo (lo compró en la página del
+					-- juego estando dentro), Roblox cierra la ventana así.
+					comprobar(j :: Player, familia, comprado)
 				end
 			end
 		end

@@ -1,7 +1,7 @@
 -- Cuánto pesa cada ataque para un celular, sin rework y con los dos: piezas, cintas, partículas y dibujos grandes vivos al mismo tiempo, y que a los
 -- pocos segundos no quede nada. De paso, que cada rework salga con sus colores.
 --   simular.py … peso [--dato familia=Hielo] [--dato lista=1 (enseña todos)]
--- PARTES: familia=Espada | familia=Lanza | familia=Martillo | familia=Dagas | familia=Alba | familia=Arco | familia=Guadana | familia=Dragon | familia=Fuego | familia=Hielo | familia=Marea | familia=Rayo | familia=Runas | familia=Maldicion | familia=Sombra | familia=Cosmos
+-- PARTES: familia=Espada | familia=Lanza | familia=Martillo | familia=Dagas | familia=Punos | familia=Tridente | familia=Cadenas | familia=Alba | familia=Arco | familia=Guadana | familia=Dragon | familia=Fuego | familia=Hielo | familia=Marea | familia=Jungla | familia=Rayo | familia=Runas | familia=Maldicion | familia=Sombra | familia=Tiempo | familia=Cosmos
 local D = M.datos
 vestir("JefePiedra", "JefeAlba", "JefeFaraon", "JefeAutomata", "JefeGuerra", "JefeFenix", "JefeLeviatan", "JefeDragon") -- salen como espíritus en el ataque más fuerte
 M.iniciar(FUENTES)

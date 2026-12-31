@@ -178,7 +178,7 @@ return function(otro: boolean, mezcla: boolean)
 			local s = Vfx.suelo(d.pos)
 			local lado = if azar:NextNumber() < 0.5 then 1 else -1
 			local alto = 38 + d.rework * 1.5
-			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 36 + V(-d.dir.Z, 0, d.dir.X) * lado * 5), alto, 18) -- detrás del blanco, casi al centro
+			local foro = Vfx.foro(d, Vfx.suelo(s + d.dir * 36 + V(-d.dir.Z, 0, d.dir.X) * lado * 5), alto, { detras = 18, ancho = 10 }) -- detrás del blanco, casi al centro
 			local sitio, fondo = foro.pie, foro.dir
 			alto *= foro.k
 			local mira = (-fondo - V(-fondo.Z, 0, fondo.X) * lado * 0.3).Unit -- de frente, apenas girado: el cuello viene a la cámara y las alas quedan detrás

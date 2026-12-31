@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 AQUI = Path(__file__).resolve().parent
-FAMILIAS = "Espada Lanza Martillo Dagas Alba Arco Guadana Dragon Fuego Hielo Marea Rayo Runas Maldicion Sombra Cosmos".split()
+FAMILIAS = "Espada Lanza Martillo Dagas Cadenas Alba Arco Guadana Punos Tridente Dragon Fuego Hielo Marea Jungla Rayo Runas Maldicion Sombra Tiempo Cosmos".split()
 COLUMNAS = 16  # la misma que en iconos.py y en src/shared/Iconos.luau
 OBJETOS = "PocionVida PocionEnergia Amuleto PiedraRegreso".split()
 

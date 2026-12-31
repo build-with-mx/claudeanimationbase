@@ -480,16 +480,22 @@ local function suave(f: number): number
 end
 
 -- Mientras se jala: plano general y luego, muy de cerca, las manos en la empuñadura.
-function Cine.jalar(piedra: BasePart, agarre: Vector3)
+function Cine.jalar(piedra: BasePart, agarre: Vector3, ancha: boolean?)
 	local frente, lado = -piedra.CFrame.LookVector, piedra.CFrame.RightVector
+	local lejos = if piedra:GetAttribute("Respaldo") then 10.2 else 12.5 -- (la del Tridente: sin salirse de su cueva)
 	formato(true)
 	dirigir(function(t)
 		if t < 1.3 then
 			local k = suave(t / 1.3)
-			return toma(agarre + frente * (12.5 - k * 3) + lado * (k * 2 - 3) - ARRIBA * (2.6 - k), agarre + ARRIBA * 0.6), 66
+			return toma(agarre + frente * (lejos - k * (lejos - 9.5)) + lado * (k * 2 - 3) - ARRIBA * (2.6 - k), agarre + ARRIBA * 0.6), 66
 		end
 		local avance = Piezas.num("Jalon")
 		local s = t - 1.3
+		if ancha then -- no tapa la cara de quien la jala
+			local medio = piedra.Position + ARRIBA * (piedra.Size.Y / 2 + 2.2)
+			local desde = medio + frente * (8.4 - avance * 1.2) + lado * (3.4 + math.sin(s * 0.7) * 0.6) + ARRIBA * (avance * 0.3)
+			return toma(desde, medio + ARRIBA * 0.8), 60 - avance * 10
+		end
 		local desde = agarre + frente * (4.6 - avance * 1.1) + lado * (2.4 + math.sin(s * 0.7) * 0.5) - ARRIBA * (1.9 - avance * 0.5)
 		return toma(desde, agarre + ARRIBA * 0.35), 60 - avance * 12
 	end)
@@ -502,20 +508,25 @@ function Cine.sacar(piedra: BasePart, alTerminar: () -> ())
 	local frente, lado = -piedra.CFrame.LookVector, piedra.CFrame.RightVector
 	local pie = piedra.Position + ARRIBA * piedra.Size.Y / 2 -- donde pisa
 	local cara = pie + ARRIBA * 4.7
+	local cueva = piedra:GetAttribute("Respaldo") == true -- un cuarto chico, con algo alto a la espalda
+	local sube, gira, hondo = if cueva then 5.2 else 7.2, if cueva then 20 else 30, if cueva then 0.8 else 1
 	formato(true)
 	dirigir(function(t)
 		if t < T.Espalda then -- de frente: la cámara sube desde el suelo siguiendo la hoja hasta la punta
 			local k = suave(t / T.Espalda)
-			return toma(pie + frente * (8.6 - k * 0.8) + lado * (1.8 - k * 2.6) + ARRIBA * (k * 7.2 - 1.2), pie + ARRIBA * (5 + k * 3.6)), 68 - k * 6
+			return toma(pie + frente * (8.6 - k * 0.8) + lado * (1.8 - k * 2.6) + ARRIBA * (k * sube - 1.2), pie + ARRIBA * (5 + k * 3.6)), 68 - k * 6
 		elseif t < T.Rayo then -- por la espalda y desde abajo: la silueta con el arma en alto, mientras se junta la tormenta
 			local k = suave((t - T.Espalda) / (T.Rayo - T.Espalda))
+			if cueva then -- por encima del respaldo: la silueta contra la luz de la entrada
+				return toma(pie - frente * (5.7 + k * 0.2) - lado * (2.8 - k * 1.8) + ARRIBA * (4.4 - k * 0.6), pie + ARRIBA * (8.6 + k * 0.6)), 90
+			end
 			return toma(pie - frente * (5.4 + k * 0.7) - lado * (3.4 - k * 2.4) + ARRIBA * (1.6 + k * 1.2), pie + ARRIBA * (6 + k * 0.6)), 90
 		elseif t < T.Cerca then -- el rayo cae sobre la hoja
 			local k = suave((t - T.Rayo) / (T.Cerca - T.Rayo))
-			return toma(pie + frente * (12.5 - k * 2) + lado * (5 - k * 2) + ARRIBA * 0.4, pie + ARRIBA * (7.4 - k)), 82 - k * 12
+			return toma(pie + frente * (12.5 - k * 2) * hondo + lado * (5 - k * 2) * hondo + ARRIBA * 0.4, pie + ARRIBA * (7.4 - k)), 82 - k * 12
 		end
 		local k = suave((t - T.Cerca) / (T.Fin - T.Cerca)) -- con el arma entera y acercándose a la cara; a la izquierda queda el nombre
-		local a = math.rad(30 - 42 * k)
+		local a = math.rad(gira - (gira + 12) * k)
 		local dir, lejos = frente * math.cos(a) + lado * math.sin(a), 11.5 - 4 * k
 		return toma(pie + dir * lejos + ARRIBA * (3.2 + k * 0.4), cara + ARRIBA * (2.1 - 1.8 * k) + dir:Cross(ARRIBA) * lejos * 0.25), 54 - k * 2
 	end)

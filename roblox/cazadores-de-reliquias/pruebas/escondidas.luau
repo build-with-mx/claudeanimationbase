@@ -10,16 +10,17 @@ M.avanzar(3)
 local ea, eb = J.estado(a), J.estado(b)
 local piedras = {}
 for _, x in M.workspace.Mapa:GetChildren() do if x:GetAttribute("Escondida") then piedras[x:GetAttribute("Escondida")] = x end end
-revisar("Hay tres armas escondidas en el mapa", piedras.Alba and piedras.Arco and piedras.Guadana ~= nil)
+revisar("Hay cinco armas escondidas en el mapa", piedras.Alba and piedras.Arco and piedras.Guadana and piedras.Punos and piedras.Tridente ~= nil)
 for _, x in Config.Enemigos do x.alerta = 0 end -- aquí nadie estorba
 local usos = contarUsos()
 local function ira(j, id) local p = piedras[id].Position teletransportar(j, p.X, p.Z + 5) M.avanzar(0.6) end
 local function cumplir(e, id)
-	e.partida.nivel = 25
-	e.partida.vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1 }
+	e.partida.nivel = 30
+	e.partida.vencidos = { JefePiedra = 1, JefeFaraon = 1, JefeGuerra = 1, JefeFenix = 1 }
 	e.partida.infernales = 2
 	e.partida.reliquias.Lanza = e.partida.reliquias.Lanza or 1
-	e.partida.experiencia.Espada, e.partida.experiencia.Lanza = Config.expHasta(9), Config.expHasta(9)
+	e.partida.reliquias.Martillo = e.partida.reliquias.Martillo or 1
+	e.partida.experiencia.Espada, e.partida.experiencia.Lanza, e.partida.experiencia.Martillo = Config.expHasta(9), Config.expHasta(9), Config.expHasta(12)
 	M.lanzarEn("servidor", function() J.publicar(e) end)
 	M.avanzar(0.1)
 end
@@ -163,8 +164,8 @@ M.letrero(a, piedras.Arco) M.avanzar(0.4)
 revisar("No se saca dos veces", atr(a, "Jalando") == nil)
 M.avanzar(4)
 
--- la otra
-for _, id in { "Guadana" } do
+-- las otras
+for _, id in { "Guadana", "Punos" } do
 	ira(a, id) M.letrero(a, piedras[id]) M.avanzar(0.5)
 	jalones(a, 60, 7)
 	revisar(`También sale: {id}`, ea.partida.reliquias[id] == Config.Escondidas[id].rareza and atr(a, "Arma") == `{id}|{Config.Escondidas[id].rareza}`)

@@ -136,6 +136,7 @@ local function medir(donde, minimo) -- nada se sale, nada mide menos que un dedo
 			chico = math.min(chico, q.w, q.h)
 		end
 		if q.clase == "TextLabel" and q.t ~= "" and not q.clip and (q.x + q.w < 0 or q.x > vp.X or q.y + q.h < 0 or q.y > vp.Y) then table.insert(mal, `{donde}: letrero fuera «{q.t}»`) end
+		if q.clase == "TextLabel" and q.t ~= "" and not q.clip and not q.envuelve and q.y + q.h > vp.Y + 2 then table.insert(mal, `{donde}: se corta abajo «{q.t}»`) end
 	end
 	for _, l in gui:GetDescendants() do -- lo escrito cabe en su lugar (como el «+1.5% de daño con…» de la tableta, el 28 de diciembre)
 		if l.ClassName == "TextLabel" and l.Font == M.Enum.Font.Oswald and not l.TextScaled and l.Text ~= "" then
@@ -409,10 +410,11 @@ revisar("Cofres: la categoría que sale en cada uno, con todos sus %", faltan ==
 toca("Mapa", "Seccion_secretos")
 local pistas, piden = 0, 0
 for _, id in Config.OrdenEscondidas do
+	toca("Secreto_" .. id)
 	if dice(Config.Escondidas[id].pista) then pistas += 1 end
 	for _, q in Config.Escondidas[id].requisitos do if dice(q.texto) then piden += 1 end end
 end
-revisar("Secretos: las 3 armas escondidas con su pista y lo que piden", pistas == 3 and piden >= 6 and dice("Arma escondida") ~= nil, `{pistas} pistas, {piden} requisitos`)
+revisar("Secretos: todas las armas escondidas con su pista y lo que piden", pistas == #Config.OrdenEscondidas and piden == 3 * pistas and dice("Arma escondida") ~= nil, `{pistas} pistas, {piden} requisitos`)
 
 -- ===== Tienda =====
 toca("Tienda")
